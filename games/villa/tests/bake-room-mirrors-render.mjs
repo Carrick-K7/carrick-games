@@ -16,11 +16,11 @@ export const capturePolicy = {
   // The closed privacy leaves and closed master wardrobe are real geometry.
   staticRoots:['villa-fabric-and-joinery','villa-stair-and-balustrades','villa-mortised-pergola','villa-terraces-and-pool',
     'villa-estate-fence','villa-smart-home',furniture,'Villa garden','villa-driving-course','villa-estate-additions',
-    'villa-north-stream','villa-peripheral-copses','villa-shelter-planting','villa-cultivated-ground','villa-distant-ridges',
+    'villa-north-stream','villa-alpine-foothills','villa-valley-airfield','villa-shelter-planting','villa-cultivated-ground','villa-distant-ridges',
     'estate-lawn','estate-turf-shoulder','villa-contact-shadows'],
   furniture:['Batched villa details','Villa master bedroom','villa-suite-fittings','villa-snooker-table','bath-doors'],
   measuredGlass:{master:[2.394,1.274],dressing:[1.416,2.316],ensuite:[4.037,1.217],bath:[1.440,1.340],gym:[2.357,1.857]},
-  excluded:'players, pets/dishes/shadows, aquarium life, all vehicles, carried chair/swing, vacuum, moving balls/cue, screens, rain, all silver',
+  excluded:'players, pets/dishes/shadows, aquarium life, drivable vehicles, carried chair/swing, vacuum, moving balls/cue, screens, rain, all silver; permanent civil airfield scenery remains',
 };
 
 /** Local camera right/up/front --> Villa world. This yields -X screen-right
@@ -116,6 +116,11 @@ export async function startCapture({release, recipe}) {
     if(owner.roomMirrors) await owner.roomMirrors.ready; // ignored during capture; only the independently baked study needs them
     const panes=measureGlass(scene,recipe.sites,owner.camera), furnitureRoot=scene.getObjectByName(furniture);
     assert(furnitureRoot && capturePolicy.furniture.every(n=>furnitureRoot.children.some(o=>o.name===n)), 'Incomplete fitted furniture roots');
+    for(const name of ['villa-alpine-foothills','villa-distant-ridges','villa-valley-airfield']) {
+      const landscape=scene.children.find(o=>o.name===name);let faces=0;
+      landscape?.traverseVisible(o=>{if(o.isMesh)faces+=o.geometry.index?.count??o.geometry.attributes.position.count;});
+      assert(faces>0,'Missing permanent landscape in the room survey: '+name);
+    }
     const keepRoots=new Set(capturePolicy.staticRoots), keptDirect=o=>o===owner.sun||o===owner.hemi||o===owner.ambient||
       (!o.name&&o.isMesh&&(o.material===owner.sky||o.geometry.type==='PlaneGeometry'&&o.renderOrder===9999));
     const exclude=[];

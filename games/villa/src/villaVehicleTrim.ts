@@ -22,9 +22,34 @@ export function trimDoor(b: VillaModelBuilder, hull: ReturnType<typeof coachHull
     return at(uu,v,baseInset(uu,v)-.008*Math.cos(2*Math.PI*v));
   };
   coachPanel(b,board,upholstery,[-side,0,0],[side*.026,0,0],14,8);
-  const trimV=(u:number)=> utes ? .84-.065*Math.cos(Math.PI*u) : gt ? .84-.10*Math.sin(u*Math.PI*1.4) : .82-.095*Math.sin(Math.PI*u);
-  coachPanel(b,(u,v)=>{const s=mix(.035,.965,u);return at(s,trimV(s)+v*(utes?.045:.068),.061);},inlay,[-side,0,0],[side*.014,0,0],18,2);
-  coachLine(b,t=>{const u=mix(.035,.965,t);return at(u,trimV(u)+.003,.063);},bright,.0026,18);
+  // The three trimmers share the steel and the pocket tools, not the card.
+  // This entire upper door gets a shaped return, rather than a stripe stuck
+  // to the old flat slab. Keep the lower bin's lip clear of every insert.
+  const trimV=(u:number)=> utes ? .77-.115*Math.exp(-((u-.32)**2)/.08) : gt ? .78-.12*Math.sin(u*Math.PI*1.27) : .75-.17*Math.sin(Math.PI*u);
+  const edge=(u:number)=>.040+.926*u;
+  const topBand=(u:number,v:number):P3=>{
+    const a=edge(u),t=trimV(a), high=utes?.91:gt?.92:.884;
+    return at(a,mix(t,high+.023*a,v),.060+.015*Math.sin(Math.PI*v)+.010*(1-v));
+  };
+  coachPanel(b,topBand,utes?dark:inlay,[-side,0,0],[side*.015,0,0],28,5);
+  if(gt) {
+    // Reeded fillet follows the same lower rail as the dashboard timber.
+    for(let i=1;i<25;i++) {const u=i/25;
+      b.geometry(coachSheet(2,5,(a,v)=>{const p=topBand(u+(a-.5)*.014+.009*v,.07+.84*v);p[0]-=side*(.001+.003*Math.sin(Math.PI*a));return p;},[-side,0,0]),arm);
+    }
+  }
+  const armField=(u:number,v:number):P3=>{
+    const a=.07+.85*u,low=(utes?.408:.383)+.031*Math.cos(Math.PI*u);
+    const tall=trimV(a)-.018;
+    return at(a,mix(low,tall,v),.061+.025*Math.sin(Math.PI*u)*Math.sin(Math.PI*v));
+  };
+  coachPanel(b,armField,arm,[-side,0,0],[side*.014,0,0],20,6);
+  coachLine(b,t=>topBand(t,.025),utes?arm:bright,.0035,22);
+  if(utes){
+    // A workman's stitched web with reinforcing lands, bolted into the card
+    // at its ends. The sash leaves a finger gap above the lower pocket.
+    for(const u of [.15,.19,.77,.81]) b.geometry(coachSheet(2,3,(a,v)=>{const p=armField(u+a*.010,.12+.74*v);p[0]-=side*.002;return p;},[-side,0,0]),upholstery);
+  }
   // A bucket with a closed outer foot, turned mouth, inner wall and a deep
   // floor. A downward probe inside the lip can reach the bottom of the pocket.
   const binMiddle=utes?.42:gt?.365:.39, binLength=(z1-z0)*(utes?.50:.48);

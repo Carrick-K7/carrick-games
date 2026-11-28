@@ -4,11 +4,13 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
 import { createVillaSuv, registerVillaSuvColliders, VILLA_SUV, VILLA_SUV_LIMITS, type VillaSuvState } from './villaSuv.js';
-import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSeat, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
+import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
-import { cabinMap, cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
+import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
+import { saddleCascade, stowedShade } from './villaCockpitArchitecture.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
+import { trimmedSeat, quarterTrim, finishCabinStock } from './villaCockpitUpholstery.js';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Original grand-touring SUV: broad shoulders, substantial glazed cabin and a
@@ -21,7 +23,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   const root = new THREE.Group(); root.name = 'villa-suv'; root.userData = { kind: 'vehicle', style: 'coupe-suv', forward: '+Z', driverSide: '+X', hollowCabin: true }; parent.add(root);
   const paint = new THREE.MeshPhysicalMaterial({ color: 0x496f83, metalness: .25, roughness: .34, clearcoat: .81, clearcoatRoughness: .20 });
   const dark = villaMaterial(0x1d262a, .63), rubber = villaMaterial(0x191d20, .91), metal = villaMaterial(0xc7d0d3, .35, .30);
-  const leather = villaMaterial(0x966746, .82), insert = villaMaterial(0xb0835c, .91), stitch = villaMaterial(0xceba99, .8), wood = villaMaterial(0x514131, .74);
+  const leather = villaMaterial(0x966746, .82), insert = villaMaterial(0xc49163, .86), stitch = villaMaterial(0xdfc3a1, .8), wood = villaMaterial(0x82563c, .60);
   const glass = coachGlass(0x465e6c, .68);
   const headlight = new THREE.MeshPhysicalMaterial({ color: 0xcfdfdf, emissive: 0xb1cbce, emissiveIntensity: .50, roughness: .22, clearcoat: .94, clearcoatRoughness: .10 });
   const taillight = new THREE.MeshPhysicalMaterial({ color: 0x8e1c30, emissive: 0xa71e30, emissiveIntensity: .21, roughness: .28, clearcoat: .96, clearcoatRoughness: .11 });
@@ -70,7 +72,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   coachPanel(body, canopy.roof, paint, [0, 1, 0], [0, -.038, 0], 28, 32);
   canopy.frame(roofHeaders, paint, dark);
   cabin.geometry(coachSheet(24, 24, (u, v) => { const p = canopy.roof(u, v); p[1] -= .042; return p; }, [0, -1, 0]), stitch);
-  for (const side of [-1, 1]) cabin.box(side * .44, 1.609, .065, .35, .026, .15, leather, .010);
+  for (const side of [-1, 1]) stowedShade(cabin, canopy.roof, side, stitch, insert);
   for (const front of [true, false]) canopy.windPane(glazing, glass, front, 24);
   for (const side of [-1, 1]) {
     canopy.pane(glazing, glass, side, -2.08, -.62);
@@ -89,36 +91,15 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
     // Leave clearance behind the stamped waist even with the driver leaf shut.
     cabin.box(side * .844, .655, .68, .05, .54, .43, dark, .012);
     cabin.box(side * .52, .407, .39, .53, .016, .63, rubber, .016);
-    coachSeat(cabin, side * .52, .662, -.26, .575, leather, insert, dark, stitch, .55);
+    trimmedSeat(cabin, 'saddle', side * .52, .662, -.26, .575, .55, leather, insert, dark, stitch);
     cabin.beam([side * .84, 1.41, -.66], [side * .79, .66, -.72], .011, dark, 6);
-    coachSeat(cabin, side * .47, .638, -1.24, .57, leather, insert, dark, stitch, .46);
+    quarterTrim(cabin,hull,side,true,leather,insert,wood);
+    trimmedSeat(cabin, 'saddle', side * .47, .638, -1.24, .57, .46, leather, insert, dark, stitch, true);
   }
   cabin.box(0, .64, -1.28, .39, .13, .47, leather, .035);
   cabin.box(0, .925, -1.54, .38, .44, .10, leather, .035);
-  // Curved leather fascia has a sculpted brow and a recessed walnut passenger
-  // wing. Screens face the occupants (-Z), with readable gauge/map geometry.
-  coachPanel(cabin, (u, v) => {
-    const x = u * 2 - 1;
-    return [x * .854, coachMix(.91, 1.065, v) - .025 * x * x, .90 - .255 * (1 - v) + .035 * x * x];
-  }, dark, [0, 0, -1], [0, 0, .05], 32, 10);
-  cabin.box(0, .945, .626, 1.62, .051, .021, wood, .010);
-  cabin.box(0, 1.008, .647, 1.61, .019, .027, rubber, .004);
-  for (const x of [-.73, .73]) for (let i = 0; i < 4; i++) cabin.box(x, .977+i*.010, .627-i*.002, .20, .003, .008, metal, 0);
-  cabin.box(.49, 1.166, .719, .374, .172, .039, dark, .023);
-  cabin.box(.49, 1.161, .695, .333, .129, .006, screen, .006);
-  for (const x of [.393, .585]) {
-    cabin.geometry(new THREE.TorusGeometry(.043, .0025, 5, 24, Math.PI * 1.6), graphic, [x, 1.159, .69], [0, 0, -.3]);
-    cabin.beam([x, 1.159, .688], [x - .017, 1.183, .688], .002, stitch, 5);
-  }
-  cabin.box(-.11, 1.164, .687, .56, .223, .028, dark, .013);
-  cabin.box(-.11, 1.166, .669, .518, .18, .004, screen, .004);
-  cabinMap(cabin,-.11,1.166,.666,.518,.180,graphic,stitch,'touring');
-  // Copper edge-lit haptic strip under the wide glass, with a shallow locating ridge.
-  cabin.box(-.11,1.046,.676,.40,.013,.012,wood,.002);
-  for(const xx of [-.245,-.195,-.025,.025]) cabin.box(xx,1.046,.668,.018,.003,.003,graphic,0);
+  const readSpeed=saddleCascade(cabin,{skin:leather,insert,dark,rubber,metal,wood,thread:stitch,glass:screen,ink:graphic});
   cupConsole(cabin,-.055,.95,.29,.40,1.011,[-.07,.085],dark,wood,rubber,metal);
-  cabin.box(0, 1.039, -.38, .28, .075, .29, leather, .023);
-  cabin.box(0, 1.02, .29, .17, .018, .21, rubber, .015);
   for (const [x, w] of [[.44, .11], [.61, .08]] as const) cabin.box(x, .58, .827, w, .13, .024, metal, .006);
   cabin.beam([0, 1.674, .12], [0, 1.51, .37], .010, dark);
   cabin.box(0, 1.492, .375, .25, .07, .031, dark, .011);
@@ -153,6 +134,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
     doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.23 : -.012, .28, -1.69), new THREE.Vector3(side === 1 ? .012 : .23, 1.70, .015)) });
   }
   for (const builder of [body, cabin, glazing, roofHeaders]) builder.finish();
+  finishCabinStock(root, 'saddle', wood, insert);
   finishCoachPaint(root,paint,axles,.42);
   const updateContact=motorContact(root,tyres,.858,1.45,2.44);
   const localBody = new THREE.Box3(new THREE.Vector3(-VILLA_SUV_LIMITS.halfWidth, 0, -VILLA_SUV_LIMITS.halfLength), new THREE.Vector3(VILLA_SUV_LIMITS.halfWidth, VILLA_SUV_LIMITS.height, VILLA_SUV_LIMITS.halfLength));
@@ -186,7 +168,8 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
       if (Math.abs(progress - target) < 1e-9) progress = target;
     }
     previousTime = time;
-    if (!moved && before === progress) return false;
+    const speedChanged=readSpeed(pose.speed);
+    if (!moved && before === progress) return speedChanged;
     if (moved) updateContact();
     for (const door of doors) door.root.rotation.y = door.root.userData.side === 1 ? -1.13 * smooth(progress) : 0;
     updateColliders(); return true;

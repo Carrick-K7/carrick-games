@@ -8,9 +8,11 @@ import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { atelierViews } from './atelier-views.mjs';
+import { alpineViews } from './alpine-views.mjs';
 import { exteriorViews } from './exterior-views.mjs';
 import { interiorViews } from './interior-inspection-views.mjs';
 import { renderExteriorStudy } from './exterior-study-render.mjs';
+import { cabinVisibilityStudy } from './cabin-visibility-study.mjs';
 const base = process.env.VILLA_AUDIT_BASE ?? 'http://127.0.0.1:8091';
 const out = process.env.VILLA_AUDIT_OUT ?? path.resolve('games/villa/test-results/map-audit');
 export const views = [
@@ -67,7 +69,7 @@ export const views = [
   ['south-fields', -17, 0, 49, -10, 60, -.1],
   ['pond', -2, 0, 69, -14, 80, -.08],
   ['scenic-hills', 29, 0, 114, 20, 131, .02],
-  ...atelierViews, ...exteriorViews, ...interiorViews,
+  ...atelierViews, ...exteriorViews, ...interiorViews, ...alpineViews,
 ];
 const selected = process.argv.slice(2);
 for(const name of selected) if(!views.some(v=>v[0]===name)) throw new Error(`Unknown audit view: ${name}`);
@@ -145,7 +147,11 @@ try {
       const riding = ['car','suv','pickup','scooter','racing'].includes(driver);
       const sitting = driver?.startsWith('sofa-') || driver?.startsWith('stool-') || driver?.startsWith('chair-');
       if (riding || sitting) {
-        if (riding) g.takeSeat(driver);
+        if (riding) {
+          g.takeSeat(driver);
+          if (g.state.seated!==driver) throw new Error(`${name}: not the requested driver eye`);
+          if (Number.isFinite(pose[8])) g.yaw+=pose[8];
+        }
         else {
           g.takeRelaxSeat(driver);
           if (g.state.relaxSeatId !== driver) throw new Error(`${name}: wrong seat`);
@@ -199,7 +205,7 @@ try {
         pitch:g.scene.camera.rotation.x, fov:g.scene.camera.fov,aspect:g.scene.camera.aspect,time:g.time,light:g.state.home.timeOfDay,weather:g.state.home.weather,liveShadowPass:renderer.shadowMap.enabled,
         floorSupport: support, occupancy: riding || sitting ? driver : crouched ? 'crouching' : 'standing', inspectedState: driver ?? null,
         standable, frame: after, drawCalls, triangles, uncull, png: g.canvas.toDataURL('image/png') };
-    }, {pose,compare:process.env.VILLA_AUDIT_COMPARE_VISIBILITY==='1',closeView:[...atelierViews,...exteriorViews,...interiorViews].some(v=>v[0]===pose[0])});
+    }, {pose,compare:process.env.VILLA_AUDIT_COMPARE_VISIBILITY==='1',closeView:[...atelierViews,...exteriorViews,...interiorViews,...alpineViews].some(v=>v[0]===pose[0])});
     const { png, ...info } = record;
     if(process.env.VILLA_AUDIT_LAMPS!==undefined)info.roomSwitches=process.env.VILLA_AUDIT_LAMPS;
     await writeFile(path.join(out, `${info.name}.png`), Buffer.from(png.split(',')[1], 'base64'));
@@ -209,6 +215,10 @@ try {
       if(image.camera.some((v,i)=>Math.abs(v-info.camera[i])>.001))throw Error('Inspection eye changed');
       await writeFile(path.join(out,`${info.name}-${study}.png`),Buffer.from(image.png.split(',')[1],'base64'));
       info.study={mode:study,width:image.width,height:image.height};
+      if(study==='finish'&&process.env.VILLA_AUDIT_CABIN_MASK==='1'&&['car','suv','pickup'].includes(info.occupancy)){
+        const mask=await page.evaluate(cabinVisibilityStudy,{driver:info.occupancy,width:image.width,height:image.height});
+        await writeFile(path.join(out,`${info.name}-visible-cabin.png`),Buffer.from(mask.split(',')[1],'base64'));
+      }
     }
     results.push(info); console.log(JSON.stringify(info));
   }

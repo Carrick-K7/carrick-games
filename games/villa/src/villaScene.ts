@@ -21,6 +21,7 @@ import { createVillaPoolside } from './villaPoolside.js';
 import {poolCirculation} from './villaPoolCirculation.js';
 import { createVillaPoolFinishMaps } from './villaWeatheredPool.js';
 import { addVillaDistantRidges } from './villaDistantRidges.js';
+import { addVillaValleyAirfield } from './villaValleyAirfield.js';
 import { VillaStaticView } from './villaStaticView.js';
 import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
 import { VillaFrameReadback } from './villaFrameReadback.js';
@@ -396,6 +397,7 @@ export class VillaScene {
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene);
     this.updatePond=estate.updatePond;
     this.stream = createVillaStreamModel(this.scene); createVillaPeripheralLandscape(this.scene);
+    addVillaValleyAirfield(this.scene); // remote civil apron, no playable support or vehicle obstacles
     dressSurveyedHardscape(this.scene,this.groundSwatches.maps);
     this.outdoorModel = createVillaOutdoorModel(this.scene);
     this.outdoorModel.update(this.fallbackOutdoor, this.primaryView, this.primaryView.yaw);

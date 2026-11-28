@@ -4,11 +4,13 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
 import { createVillaPickup, registerVillaPickupColliders, VILLA_PICKUP, VILLA_PICKUP_LIMITS, type VillaPickupState } from './villaPickup.js';
-import { coachCanopy, coachCoolingFins, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSeat, coachSheet, coachTailLens, coachWheels } from './villaCoachwork.js';
+import { coachCanopy, coachCoolingFins, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachTailLens, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
-import { cabinMap, cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
+import { utilityBench } from './villaCockpitArchitecture.js';
+import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
+import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
 import { sectionLoft, type P2, type P3 } from './villaVehicleSections.js';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -22,7 +24,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   const root = new THREE.Group(); root.name = 'villa-pickup'; root.userData = { kind: 'vehicle', style: 'utility-pickup', forward: '+Z', driverSide: '+X', hollowCabin: true, openCargoBed: true }; parent.add(root);
   const paint = new THREE.MeshPhysicalMaterial({ color: 0x829b88, metalness: .07, roughness: .46, clearcoat: .48, clearcoatRoughness: .31 });
   const dark = villaMaterial(0x27302e, .65), rubber = villaMaterial(0x1d2221, .92), metal = villaMaterial(0xc2cac4, .38, .28);
-  const fabric = villaMaterial(0x806e55, .9), insert = villaMaterial(0xbaa58a, .96), stitch = villaMaterial(0xd6c9b0, .84);
+  const fabric = villaMaterial(0x5f6c60, .88), insert = villaMaterial(0xc1aa87, .96), stitch = villaMaterial(0xd6c9b0, .84);
   const glass = coachGlass(0x597277, .62);
   const headlight = new THREE.MeshStandardMaterial({ color: 0xf2ecd2, emissive: 0xe7e4c4, emissiveIntensity: .44, roughness: .26 });
   const tail = new THREE.MeshPhysicalMaterial({ color: 0xa6352d, emissive: 0xa02d24, emissiveIntensity: .20, roughness: .36, clearcoat: .86, clearcoatRoughness: .16 });
@@ -157,37 +159,11 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   for (const side of [-1, 1]) {
     cabin.box(side * .954, .88, 1.025, .06, .58, .34, dark, .012);
     cabin.box(side * .52, .602, .76, .57, .014, .48, rubber, .014);
-    coachSeat(cabin, side * .52, .82, .17, .66, fabric, insert, dark, stitch, .60);
+    trimmedSeat(cabin, 'utility', side * .52, .82, .17, .66, .60, fabric, insert, dark, stitch);
     cabin.beam([side * .947, 1.64, -.49], [side * .81, .84, -.43], .012, dark, 6);
   }
-  // Folded soft-touch dashboard, hooded twin analogue dials, embedded map and
-  // tangible heater knobs. Purposeful utility, not the sedan's floating tablet.
-  coachPanel(cabin, (u, v) => {
-    const x = u * 2 - 1;
-    return [x * .945, coachMix(1.115, 1.32, v) - .022 * x * x, coachMix(.935, 1.195, v) + .025 * x * x];
-  }, dark, [0, 0, -1], [0, 0, .046], 28, 10);
-  cabin.box(0, 1.187, .91, 1.78, .072, .027, fabric, .008);
-  cabin.box(.52, 1.399, 1.087, .40, .188, .054, dark, .026);
-  cabin.box(.52, 1.397, 1.055, .349, .139, .006, screen, .006);
-  for (const x of [.415, .625]) {
-    cabin.geometry(new THREE.TorusGeometry(.052, .003, 6, 32, Math.PI * 1.65), metal, [x, 1.399, 1.05], [0, 0, -.28]);
-    for (let i = 0; i < 9; i++) {
-      const a = i * Math.PI * 1.65 / 8 - .28;
-      cabin.beam([x + Math.cos(a) * .042, 1.399 + Math.sin(a) * .042, 1.045], [x + Math.cos(a) * .048, 1.399 + Math.sin(a) * .048, 1.045], .0017, graphic, 5);
-    }
-    cabin.beam([x, 1.399, 1.043], [x - .018, 1.43, 1.043], .0025, headlight, 5);
-  }
-  cabin.box(0, 1.324, .941, .34, .232, .035, dark, .018);
-  cabin.box(0, 1.337, .919, .291, .161, .005, screen, .004);
-  cabinMap(cabin,0,1.337,.915,.291,.161,graphic,headlight,'utility');
-  for (const x of [-.112, 0, .112]) cabin.cylinder(x, 1.188, .918, .021, .021, .022, metal, [Math.PI / 2, 0, 0], 16);
-  for (const x of [-.80, -.29, .29, .80]) {
-    cabin.box(x, 1.282, .944, .154, .076, .015, rubber, .010);
-    for (let i = 0; i < 4; i++) cabin.box(x, 1.255 + i * .017, .933, .12, .003, .005, metal, .001);
-  }
-  cupConsole(cabin,.19,.80,.29,.59,1.138,[.13,.275],dark,insert,rubber,metal);
-  cabin.box(0, 1.161, -.069, .29, .077, .26, fabric, .022);
-  cabin.box(0, 1.149, .442, .20, .019, .197, rubber, .012);
+  const updateBench=utilityBench(cabin,{skin:fabric,insert,dark,rubber,metal,wood:insert,thread:stitch,glass:screen,ink:graphic});
+  cupConsole(cabin,.13,.64,.29,.59,1.138,[.13,.275],dark,insert,rubber,metal);
   for (const [x, w] of [[.44, .11], [.61, .085]] as const) cabin.box(x, .75, 1.137, w, .135, .026, metal, .005);
   cabin.beam([0, 1.922, .63], [0, 1.79, .885], .011, dark);
   cabin.box(0, 1.765, .895, .25, .075, .034, dark, .012); cabin.box(0, 1.765, .875, .22, .058, .004, metal, .003);
@@ -212,6 +188,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
     doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.16 : -.18, .43, -1.79), new THREE.Vector3(side === 1 ? .18 : .16, 1.94, .04)) });
   }
   for (const builder of [body, cabin, glazing, bed]) builder.finish();
+  finishCabinStock(root, 'utility', fabric, insert);
   finishCoachPaint(root,paint,[-1.725,1.725],.41);
   const updateContact=motorContact(root,tyres,.967,1.725,2.80);
   const localBody = new THREE.Box3(new THREE.Vector3(-VILLA_PICKUP_LIMITS.halfWidth, 0, -VILLA_PICKUP_LIMITS.halfLength), new THREE.Vector3(VILLA_PICKUP_LIMITS.halfWidth, VILLA_PICKUP_LIMITS.height, VILLA_PICKUP_LIMITS.halfLength));
@@ -245,7 +222,8 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
       if (Math.abs(progress - target) < 1e-9) progress = target;
     }
     previousTime = time;
-    if (!moved && before === progress) return false;
+    const instrumentsChanged=updateBench(pose.speed,pose.yaw,pose.distance);
+    if (!moved && before === progress) return instrumentsChanged;
     if (moved) updateContact();
     for (const door of doors) door.root.rotation.y = door.root.userData.side === 1 ? -1.13 * smooth(progress) : 0;
     updateColliders(); return true;

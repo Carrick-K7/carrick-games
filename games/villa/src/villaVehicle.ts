@@ -4,10 +4,12 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
 import { registerVillaVehicleColliders, type VillaDrivingState } from './villaDriving.js';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
-import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSeat, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
+import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
-import { cabinMap, cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
+import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
+import { pearlBridge } from './villaCockpitArchitecture.js';
+import { trimmedSeat, quarterTrim, finishCabinStock } from './villaCockpitUpholstery.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
 import { roundedLoop, sectionLoft, type P3 } from './villaVehicleSections.js';
 
@@ -24,7 +26,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   car.userData = { kind: 'vehicle', style: 'electric-fastback-sedan', forward: '+Z', driverSide: '+X', hollowCabin: true }; parent.add(car);
   const paint = new THREE.MeshPhysicalMaterial({ color: 0xd3ddda, roughness: .34, metalness: .20, clearcoat: .86, clearcoatRoughness: .19 });
   const dark = villaMaterial(0x20292d, .64), rubber = villaMaterial(0x151719, .91), silver = villaMaterial(0xc2cdcf, .35, .28);
-  const upholstery = villaMaterial(0xe2dfd1, .86), insert = villaMaterial(0xc9c6b8, .92), seam = villaMaterial(0x8e9995, .78), wood = villaMaterial(0x867058, .74);
+  const upholstery = villaMaterial(0xe2dfd1, .86), insert = villaMaterial(0xb8c0b5, .90), seam = villaMaterial(0x88948e, .78), wood = villaMaterial(0xa1704a, .64);
   const glass = coachGlass(0x526974, .65);
   const roofGlass = new THREE.MeshPhysicalMaterial({ color: 0x243238, roughness: .23, metalness: .23, clearcoat: 1, clearcoatRoughness: .16 });
   const headlight = new THREE.MeshPhysicalMaterial({ color: 0xc9dfea, emissive: 0xb8d9e8, emissiveIntensity: .55, roughness: .24, clearcoat: .94, clearcoatRoughness: .10 });
@@ -84,9 +86,10 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   footwell.root.userData = { kind: 'opaque-front-footwell', joinsFloor: true, joinsDashboard: true }; footwell.finish();
   for (const side of [-1, 1]) {
     cabin.box(side * .43, .295, .41, .56, .012, .53, rubber, .020);
-    coachSeat(cabin, side * .43, .453, -.02, .525, upholstery, insert, dark, seam, .515);
+    trimmedSeat(cabin, 'pearl', side * .43, .453, -.02, .525, .515, upholstery, insert, dark, seam);
     cabin.beam([side * .80, 1.10, -.33], [side * .74, .45, -.42], .010, dark, 6);
-    coachSeat(cabin, side * .45, .447, -1.10, .53, upholstery, insert, dark, seam, .43);
+    quarterTrim(cabin,hull,side,false,upholstery,insert,wood);
+    trimmedSeat(cabin, 'pearl', side * .45, .447, -1.10, .53, .43, upholstery, insert, dark, seam, true);
   }
   cabin.box(0, .452, -1.14, .39, .12, .46, upholstery, .037);
   cabin.box(0, .706, -1.375, .38, .40, .12, upholstery, .035);
@@ -94,14 +97,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   for (const [x, w] of [[.38, .11], [.53, .085]] as const) {
     cabin.box(x, .40, .86, w, .135, .022, silver, .004); cabin.box(x, .41, .845, w - .032, .105, .012, rubber, .003);
   }
-  // A soft, continuous wing-shaped fascia replaces the old rectangular stack.
-  coachPanel(cabin, (u, v) => {
-    const x = u * 2 - 1;
-    return [x * .832, coachMix(.81, .925, v) - .018 * x * x, coachMix(.692, .913, v) + .020 * x * x];
-  }, dark, [0, 0, -1], [0, 0, .04], 32, 10);
-  coachLine(cabin, t => [coachMix(-.80, .80, t), .848, .690 + .020 * (t * 2 - 1) ** 2], wood, .019, 30);
-  cabin.box(0, .888, .712, 1.54, .012, .019, rubber, .003);
-  for (const x of [-.71, .71]) for (let i = 0; i < 4; i++) cabin.box(x, .842 + i * .009, .669, .18, .002, .003, silver, 0);
+  const stock = { skin: upholstery, insert, dark, rubber, metal: silver, thread: seam, wood, glass: displayAccent, ink: display };
   cupConsole(cabin,.086,.96,.265,.287,.628,[-.005,.147],dark,wood,rubber,silver);
   cabin.box(0, .650, -.254, .26, .078, .30, upholstery, .025);
   const chargers = new VillaModelBuilder(car, 'vehicle-dual-phone-chargers');
@@ -117,16 +113,8 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   chargers.finish();
   const instruments = new VillaModelBuilder(car, 'vehicle-driver-instruments');
   instruments.root.userData = { kind: 'driver-instrument-cluster', behindSteeringWheel: true, driverX: .43 };
-  instruments.box(.43, .999, .762, .326, .117, .048, dark, .021);
-  instruments.box(.43, .999, .735, .291, .091, .005, display, .006);
-  instruments.box(.43, 1.061, .758, .341, .016, .070, dark, .008);
-  for (const x of [.344, .516]) instruments.geometry(new THREE.TorusGeometry(.032, .002, 5, 24, Math.PI * 1.65), displayAccent, [x, .999, .731], [0, 0, -.3]);
-  instruments.beam([.412, .964, .731], [.422, 1.032, .731], .002, displayAccent, 5);
-  instruments.beam([.449, .964, .731], [.439, 1.032, .731], .002, displayAccent, 5);
-  instruments.box(.43, .987, .729, .013, .030, .003, upholstery, .003); instruments.finish();
-  cabin.box(0, .927, .607, .407, .258, .024, dark, .012);
-  cabin.box(0, .929, .592, .376, .225, .003, display, .002);
-  cabinMap(cabin,0,.929,.589,.376,.225,displayAccent,upholstery,'fastback');
+  const bridge = pearlBridge(cabin, instruments, stock); instruments.finish();
+  bridge.moveMap(VILLA_CAR.center.x, VILLA_CAR.center.z, 0);
   cabin.beam([0, 1.439, .19], [0, 1.304, .30], .010, dark);
   cabin.box(0, 1.286, .309, .235, .066, .03, dark, .011); cabin.box(0, 1.286, .291, .208, .047, .004, silver, .003);
   // Fixed tilted column; only the centred wheel rotor turns.
@@ -157,6 +145,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
     door.finish(); windows.finish();
   }
   for (const builder of [body, cabin, glazing, steering, wheel]) builder.finish();
+  finishCabinStock(car, 'pearl', wood, insert);
   finishCoachPaint(car,paint,axles,.355);
   const updateContact=motorContact(car,tyres,.875,1.46,2.34); updateContact();
   car.traverse(node => {
@@ -207,6 +196,8 @@ export function createVillaVehicle(parent: THREE.Object3D): {
       const pose = state.driving;
       const x = pose?.x ?? VILLA_CAR.center.x, z = pose?.z ?? VILLA_CAR.center.z, yaw = pose?.yaw ?? 0;
       const wheelAngle = THREE.MathUtils.clamp(pose?.steering ?? 0, -.56, .56) * 4.5;
+      bridge.moveMap(x, z, yaw);
+      const readoutChanged = bridge.readSpeed(pose?.speed ?? 0);
       const moved = car.position.x !== x || car.position.z !== z || car.rotation.y !== yaw || wheel.root.rotation.z !== wheelAngle;
       wheel.root.rotation.z = wheelAngle;
       const terrain = villaTerrainOrientation(x, z, yaw);
@@ -214,17 +205,17 @@ export function createVillaVehicle(parent: THREE.Object3D): {
       if (moved) { updateContact(); updateCollider(); }
       const target = state.carDoorOpen ? 1 : 0;
       if (time === 0 || (previousTime !== undefined && time < previousTime)) {
-        const changed = moved || progress !== target;
+        const changed = moved || readoutChanged || progress !== target;
         progress = target; previousTime = time; doorPivot.rotation.y = -1.1 * smooth(progress); passengerPivot.rotation.y = 0; updateCollider(); return changed;
       }
       const elapsed = previousTime === undefined ? 0 : Math.max(0, time - previousTime); previousTime = time;
-      if (target === progress) return moved;
+      if (target === progress) return moved || readoutChanged;
       let next = target > progress ? Math.min(1, progress + elapsed / CAR_DOOR_SECONDS) : Math.max(0, progress - elapsed / CAR_DOOR_SECONDS);
       if (Math.abs(next - target) < 1e-9) next = target;
-      if (next === progress) return moved;
+      if (next === progress) return moved || readoutChanged;
       progress = next;
       const angle = -1.1 * smooth(progress);
-      if (doorPivot.rotation.y === angle) return moved;
+      if (doorPivot.rotation.y === angle) return moved || readoutChanged;
       doorPivot.rotation.y = angle; passengerPivot.rotation.y = 0; updateCollider(); return true;
     },
   };

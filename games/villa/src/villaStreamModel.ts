@@ -1,16 +1,11 @@
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { fieldStone } from './villaNatureGeometry.js';
-import { addVillaMeadowTuft, addVillaUnderstory, addVillaWoodlandTree } from './villaWoodlandArt.js';
-import { createVillaTreelineAtlas, SHOOT, shootU, shootV, woodRandom } from './villaTreelineAtlas.js';
-import { addVillaStandTree, villaTreelinePlots } from './villaTreelineStands.js';
 import { addRiparianStreamWater } from './villaRiparianWater.js';
 import { addStreamHabitat } from './villaRiparianBanks.js';
 import { RiparianTrail } from './villaRiparianTrail.js';
 import { sawnGrain, timberMember } from './villaOutdoorJoinery.js';
 import type { VillaCollider } from './villaWorld.js';
 import {
-  VILLA_LANDSCAPE_CLUSTERS, VILLA_LANDSCAPE_TREES, VILLA_LANDSCAPE_RENDER_BUDGET,
   VILLA_STREAM, VILLA_STREAM_BRIDGE, VILLA_STREAM_PATH, VILLA_STREAM_RENDER_BUDGET,
   villaStreamBridgeHeight,
 } from './villaStream.js';
@@ -19,28 +14,6 @@ function geometry(positions: number[], indices: number[]) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setIndex(indices); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
-function rock(b: VillaModelBuilder, x: number, y: number, z: number, sx: number, sy: number, sz: number, material: THREE.Material, yaw: number) {
-  b.geometry(fieldStone(yaw, sx, sy, sz), material, [x, y, z], [0, yaw, 0]);
-}
-/** One vertex-coloured draw per compass region gives useful frustum culling
- * without paying a draw for every tree or every foliage shade. */
-class LandscapeRegionBuilder extends VillaModelBuilder {
-  constructor(parent: THREE.Object3D, name: string, private readonly surface: THREE.MeshStandardMaterial) { super(parent, name); }
-  override geometry(g: THREE.BufferGeometry, paint: THREE.Material, position: [number, number, number] = [0, 0, 0], rotation: [number, number, number] = [0, 0, 0]) {
-    const color = (paint as THREE.MeshStandardMaterial).color, count = g.getAttribute('position').count, colors = new Float32Array(count * 3);
-    const shade = g.getAttribute('color');
-    if (!g.hasAttribute('uv')) {
-      // Tubes/field stones sample solid white. They can therefore share the
-      // cutout material without either a fifth draw or an accidental bark hole.
-      const uv = new Float32Array(count * 2), u = shootU(SHOOT.solid,.5), v = shootV(SHOOT.solid,.5);
-      for (let i = 0; i < count; i++) { uv[i * 2] = u; uv[i * 2 + 1] = v; }
-      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    }
-    for (let i = 0; i < count; i++) { const k = shade?.getX(i) ?? 1; colors[i * 3] = color.r * k; colors[i * 3 + 1] = color.g * k; colors[i * 3 + 2] = color.b * k; }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); super.geometry(g, this.surface, position, rotation);
-  }
-}
-
 /** Scene-owned stream/basin, timber bridge and low planting. No network, DOM,
  * timers, reflection passes or per-frame geometry uploads. Host scene traversal
  * disposes every resource. update() writes only bounded water phases and rain
@@ -136,49 +109,5 @@ export function createVillaStreamModel(parent: THREE.Object3D): {
   return { root, colliders: b.colliders, update: flow.update };
 }
 
-/** The open near meadow, wooded middle distance and planted uplands remain
- * outside the playable fence. The exterior grass plane is at -1.14, NOT the
- * in-fence terrain height; ridge sites additionally sample the actual folds. */
-export function createVillaPeripheralLandscape(parent: THREE.Object3D, groundHeight: (x: number, z: number) => number = () => -1.14): { root: THREE.Group; colliders: VillaCollider[] } {
-  const root = new THREE.Group(); root.name = 'villa-peripheral-copses'; parent.add(root);
-  const material = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1, map:createVillaTreelineAtlas(),
-    alphaTest:.45, side:THREE.DoubleSide }); material.name = 'villa/regional-woodland';
-  const regions = { west: new LandscapeRegionBuilder(root, 'landscape-west', material), east: new LandscapeRegionBuilder(root, 'landscape-east', material),
-    north: new LandscapeRegionBuilder(root, 'landscape-north', material), south: new LandscapeRegionBuilder(root, 'landscape-south', material) };
-  const bark = villaMaterial('#716354',1), birch = villaMaterial('#cdc9ad',1), dark = villaMaterial('#536b53',1);
-  const oak = villaMaterial('#839865',1), lime = villaMaterial('#a5b77c',1), pine = villaMaterial('#6c8875',1);
-  const shrub = villaMaterial('#8a9a61',1), grass = villaMaterial('#99a66d',1), straw = villaMaterial('#bcb178',1), stone = villaMaterial('#a5a495',1);
-  const paint = {bark,birch,dark,oak,lime,pine}, palette = [...Object.values(paint),shrub,grass,straw,stone];
-  palette.forEach(p => { p.vertexColors = true; });
-  VILLA_LANDSCAPE_TREES.forEach((tree, i) => {
-    const b = regions[tree.side], { x, z, scale: s, kind } = tree, y = groundHeight(x, z);
-    const marker = new THREE.Object3D(); marker.name = `landscape-${tree.side}-${kind}`; marker.position.set(x, y, z); marker.userData = { ...tree, sceneryOnly: true }; b.root.add(marker);
-    b.at(x, y, z, tree.yaw, () => addVillaWoodlandTree(b, kind, s, i * 2.399, paint));
-  });
-  VILLA_LANDSCAPE_CLUSTERS.forEach((cluster, i) => {
-    const b = regions[cluster.side], rand = woodRandom(41.6 + i);
-    for (let j = 0; j < 10; j++) {
-      const angle = j * 2.399 + i * .73 + rand() * .42, r = cluster.radius * (.22 + .76 * Math.sqrt(rand()));
-      const x = cluster.x + Math.cos(angle) * r, z = cluster.z + Math.sin(angle) * r, y = groundHeight(x,z);
-      if (j === 0 && i % 2 === 0) rock(b,x,y + .15,z,.56 + rand() * .7,.43,.62,stone,angle);
-      if (j < 4) b.at(x,y,z,angle,() => addVillaUnderstory(b,1.10 + rand() * 1.30,angle,bark,shrub,j % 2 ? lime : oak));
-      // Low grasses run around, not through, the exposed stems. The pocket
-      // itself ends; do not string identical bushes along the whole fence.
-      const gx = x + Math.cos(angle) * .80, gz = z + Math.sin(angle) * .80;
-      b.at(gx,groundHeight(gx,gz),gz,angle,() => addVillaMeadowTuft(b,.76 + rand() * .55,angle,grass,straw));
-    }
-  });
-  const {plots,floor} = villaTreelinePlots(groundHeight);
-  for (const p of plots) {
-    const b = regions[p.side]; b.at(p.x,p.y,p.z,0,() => addVillaStandTree(b,p,paint,floor));
-  }
-  Object.values(regions).forEach(b => b.finish());
-  // These swatches never reach WebGL. The one retained surface exposes its
-  // atlas through .map for the scene's ordinary deduplicating disposal pass.
-  palette.forEach(p => p.dispose());
-  root.traverse(node => { if (node instanceof THREE.Mesh) { node.castShadow = false; node.receiveShadow = false; } });
-  root.userData = { renderBudget: VILLA_LANDSCAPE_RENDER_BUDGET, sceneryOnly:true, outsideWalkableFence:true,
-    trees:VILLA_LANDSCAPE_TREES.length, clusters:VILLA_LANDSCAPE_CLUSTERS.length, meadowWood:plots.filter(p => !p.fell).length,
-    ridgeWood:plots.filter(p => p.fell).length, species:['oak','birch','pine'] };
-  return { root, colliders: [] };
-}
+// Retain the scene entry without coupling the creek's terrain or habitats to the distant valley.
+export { createVillaPeripheralLandscape } from './villaAlpineFoothills.js';

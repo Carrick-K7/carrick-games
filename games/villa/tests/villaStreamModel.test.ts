@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createVillaPeripheralLandscape, createVillaStreamModel } from '../src/villaStreamModel.js';
-import { VILLA_LANDSCAPE_RENDER_BUDGET, VILLA_LANDSCAPE_TREES, VILLA_STREAM, VILLA_STREAM_BRIDGE, VILLA_STREAM_RENDER_BUDGET, VILLA_STREAM_SECTIONS, villaStreamBridgeHeight, villaStreamContains, villaStreamSectionAt, villaStreamTerrainHeight } from '../src/villaStream.js';
+import { createVillaStreamModel } from '../src/villaStreamModel.js';
+import { VILLA_STREAM, VILLA_STREAM_BRIDGE, VILLA_STREAM_RENDER_BUDGET, VILLA_STREAM_SECTIONS, villaStreamBridgeHeight, villaStreamContains, villaStreamSectionAt, villaStreamTerrainHeight } from '../src/villaStream.js';
 import { fitStreamSurfaceChart } from '../src/villaStreamSurfaceChart.js';
 
 const meshesIn = (root: THREE.Object3D) => { const meshes: THREE.Mesh[] = []; root.traverse(n => { if (n instanceof THREE.Mesh) meshes.push(n); }); return meshes; };
@@ -134,26 +134,5 @@ describe('Villa stream model geometry, resources and support fidelity', () => {
     expect(uniform.value).toBe(phase); expect(material.customProgramCacheKey()).toBe(key); expect(material.version).toBe(program); expect(map.version).toBe(upload);
     expect(Array.from(p.array)).toEqual(values); expect(p.version).toBe(version);
     expect(shader.vertexShader).toContain('villaSection = waterSection'); expect(shader.fragmentShader).toContain('villaAlong(ripple, normalize(villaSection.xy))');
-  });
-});
-
-describe('Villa regional peripheral scenery batches', () => {
-  it('makes mixed, grounded all-sides views with four cullable batches and no gameplay obstacles', () => {
-    const scene = new THREE.Group(), scenery = createVillaPeripheralLandscape(scene), meshes = meshesIn(scene);
-    try {
-      expect(scenery.colliders).toEqual([]); expect(meshes).toHaveLength(4);
-      expect(meshes.length).toBeLessThanOrEqual(VILLA_LANDSCAPE_RENDER_BUDGET.maxMeshes);
-      expect(triangles(meshes)).toBeLessThanOrEqual(VILLA_LANDSCAPE_RENDER_BUDGET.maxTriangles);
-      let trees = 0;
-      scene.traverse(n => { if (n.userData.sceneryOnly && n.userData.kind) { trees++; expect(n.position.y).toBe(-1.14); } });
-      expect(trees).toBe(VILLA_LANDSCAPE_TREES.length);
-      for (const mesh of meshes) {
-        expect(mesh.castShadow).toBe(false); expect(mesh.frustumCulled).toBe(true);
-        const p = mesh.geometry.getAttribute('position'), c = mesh.geometry.getAttribute('color'); expect(c.count).toBe(p.count);
-        expect(Array.from(p.array).every(Number.isFinite)).toBe(true);
-        for (let i = 0; i < p.count; i++) expect(p.getX(i) < -42 || p.getX(i) > 64 || p.getZ(i) < -60 || p.getZ(i) > 164).toBe(true);
-        mesh.geometry.computeBoundingBox(); expect(mesh.geometry.boundingBox!.min.y).toBeLessThan(-1.14);
-      }
-    } finally { dispose(scene); }
   });
 });

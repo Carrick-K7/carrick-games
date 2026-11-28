@@ -1,0 +1,54 @@
+import * as THREE from 'three';
+import { afterAll,beforeAll,describe,expect,it } from 'vitest';
+import { APRON_Y, addVillaValleyAirfield, VILLA_AIRFIELD_STANDS } from '../src/villaValleyAirfield.js';
+import { VILLA_ESTATE_BOUNDS } from '../src/villaEstateLayout.js';
+
+const scene=new THREE.Scene(),parts:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]=[];
+let air:THREE.Group,ground:THREE.Mesh,fleet:THREE.Mesh;
+const down=(mesh:THREE.Object3D,x:number,z:number,y=25)=>new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(0,-1,0),0,40).intersectObject(mesh,true)[0];
+const tint=(h:THREE.Intersection)=>{const face=h.face!,c=(h.object as THREE.Mesh).geometry.getAttribute('color');return new THREE.Color(c.getX(face.a),c.getY(face.a),c.getZ(face.a)).getHex();};
+beforeAll(()=>{air=addVillaValleyAirfield(scene);scene.updateMatrixWorld(true);air.traverse(o=>{if(o instanceof THREE.Mesh)parts.push(o);});[ground,fleet]=parts;});
+afterAll(()=>{for(const g of new Set(parts.map(o=>o.geometry)))g.dispose();for(const m of new Set(parts.map(o=>o.material)))m.dispose();scene.clear();});
+
+describe('the static regional airport outside the eastern fence',()=>{
+  it('keeps all submitted vertices out of the play area in two opaque batches, without a photo plane, extra lights or texture',()=>{
+    expect(parts).toHaveLength(2);expect(new Set(parts.map(p=>p.material)).size).toBe(1);
+    let count=0,invalid=0;const a=new THREE.Vector3(),b=a.clone(),c=a.clone(),n=a.clone();
+    for(const m of parts){const g=m.geometry,p=g.getAttribute('position'),norm=g.getAttribute('normal'),index=g.index;
+      expect(m.material.vertexColors&&!m.material.transparent&&!m.material.map&&!m.castShadow&&!m.receiveShadow&&m.frustumCulled).toBe(true);
+      for(let j=0;j<(index?.count??p.count);j+=3){const id=(k:number)=>index?.getX(j+k)??j+k;
+        a.fromBufferAttribute(p,id(0));b.fromBufferAttribute(p,id(1));c.fromBufferAttribute(p,id(2));
+        if(Math.min(a.x,b.x,c.x)<VILLA_ESTATE_BOUNDS.maxX+10)invalid++;
+        const f=b.sub(a).cross(c.sub(a));if(f.lengthSq()<1e-16)invalid++;f.normalize();
+        for(let k=0;k<3;k++){n.fromBufferAttribute(norm,id(k));if(!Number.isFinite(n.lengthSq())||Math.abs(n.length()-1)>.001||f.dot(n)<-.001)invalid++;}count++;
+      }
+    }
+    expect(invalid).toBe(0);expect(count).toBeLessThan(15_500);expect(air.children.every(o=>o instanceof THREE.Group)).toBe(true);
+  });
+  it('grounds three physically different parked planes on nine gear bearings, leaving clear space between wing and nose gear',()=>{
+    expect(VILLA_AIRFIELD_STANDS.map(s=>s.kind)).toEqual(['regional','commuter','club']);
+    const p=fleet.geometry.getAttribute('position'),near=new Map<string,Set<string>>();
+    for(const stand of VILLA_AIRFIELD_STANDS)near.set(stand.kind,new Set());
+    for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-APRON_Y)<.006){
+      const x=p.getX(i),z=p.getZ(i),s=VILLA_AIRFIELD_STANDS.reduce((a,b)=>Math.hypot(x-a.x,z-a.z)<Math.hypot(x-b.x,z-b.z)?a:b);
+      const dx=x-s.x,dz=z-s.z,lx=dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw),lz=dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw);
+      near.get(s.kind)!.add(lz>1?'fore':lx<0?'port':'starboard');expect(down(ground,x,z,APRON_Y+.12)!.point.y).toBeCloseTo(APRON_Y,2);
+    }
+    const roofs:number[]=[];
+    for(const s of VILLA_AIRFIELD_STANDS){expect(near.get(s.kind)).toEqual(new Set(['fore','port','starboard']));
+      const c=Math.cos(s.yaw),sn=Math.sin(s.yaw),sample=(x:number,z:number)=>down(fleet,s.x+x*c+z*sn,s.z-x*sn+z*c);
+      roofs.push(sample(0,0)!.point.y);
+      for(const hand of [-1,1]){expect(sample(hand*(s.kind==='club'?3:6),s.kind==='regional'?-1:0)).toBeDefined();
+        expect(sample(hand*(s.kind==='club'?3:6),s.kind==='club'?2.1:5.4)).toBeUndefined();}
+    }
+    expect(roofs[0]).toBeGreaterThan(roofs[1]+.45);expect(roofs[1]).toBeGreaterThan(roofs[2]+1);
+  });
+  it('lays stripes on an open runway, connects each taxiway to the apron and gives the tower an elevated glazed cab',()=>{
+    const stripe=down(ground,140.8,8)!,gap=down(ground,140.8,13)!,side=down(ground,133.58,6)!;
+    expect(tint(stripe)).toBe(0xe6ddc5);expect(tint(side)).toBe(tint(stripe));expect(tint(gap)).not.toBe(tint(stripe));
+    expect(stripe.point.y-gap.point.y).toBeGreaterThan(.005);expect(down(fleet,140.8,8)).toBeUndefined();
+    for(const z of [-29,35])for(const x of [124,126.2,129.3,133.6])expect(Math.abs(down(ground,x,z)!.point.y-APRON_Y)).toBeLessThan(.04);
+    const canopy=down(ground,123.9,55.1)!,roof=down(ground,111.7,59)!;expect(canopy.point.y-roof.point.y).toBeGreaterThan(6.5);
+    const glass=new THREE.Raycaster(new THREE.Vector3(114,APRON_Y+10.5,55.1),new THREE.Vector3(1,0,0),0,9).intersectObject(ground)[0];expect(tint(glass)).toBe(0x536e7b);
+  });
+});

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  VILLA_LANDSCAPE_CLUSTERS, VILLA_LANDSCAPE_TREES, VILLA_STREAM, VILLA_STREAM_BRIDGE,
+  VILLA_STREAM, VILLA_STREAM_BRIDGE,
   VILLA_STREAM_CUTOUTS, VILLA_STREAM_SECTIONS, VILLA_STREAM_WATER_OUTLINE, VILLA_STREAM_WATER_POLYGONS,
-  villaLandscapeTreeBounds, villaStreamBasinGeometry, villaStreamBasinRows, villaStreamBridgeHeight,
+  villaStreamBasinGeometry, villaStreamBasinRows, villaStreamBridgeHeight,
   villaStreamContains, villaStreamDistance, villaStreamIntersectsPolygon, villaStreamSectionAt, villaStreamTerrainHeight,
 } from '../src/villaStream.js';
 
@@ -124,23 +124,5 @@ describe('Villa one-source stream, banks and crossing safety', () => {
     expect(villaStreamContains(NaN, -38)).toBe(false); expect(villaStreamContains(0, Infinity)).toBe(false);
     expect(villaStreamTerrainHeight(NaN, -38)).toBeNull(); expect(villaStreamBridgeHeight(Infinity, -38)).toBeNull();
     expect(villaStreamIntersectsPolygon([])).toBe(false); expect(villaStreamIntersectsPolygon([{ x: NaN, z: 0 }, ...rect(0, 1, -39, -38)])).toBe(false);
-  });
-});
-
-describe('Villa composed all-sides peripheral planting', () => {
-  it('preserves a broad meadow and keeps whole crowns outside the walkable fence', () => {
-    expect(VILLA_LANDSCAPE_TREES.length).toBeGreaterThan(45); expect(VILLA_LANDSCAPE_TREES.length).toBeLessThan(75);
-    for (const side of ['north', 'east', 'south', 'west']) {
-      const clusters = VILLA_LANDSCAPE_CLUSTERS.filter(c => c.side === side), trees = VILLA_LANDSCAPE_TREES.filter(t => t.side === side);
-      expect(clusters.length).toBeGreaterThanOrEqual(3); expect(new Set(trees.map(t => t.kind)).size).toBe(3);
-    }
-    for (const t of VILLA_LANDSCAPE_TREES) {
-      const b = villaLandscapeTreeBounds(t);
-      expect(b.maxX < -42 || b.minX > 64 || b.maxZ < -60 || b.minZ > 164, JSON.stringify(t)).toBe(true);
-    }
-    for (let i = 0; i < VILLA_LANDSCAPE_CLUSTERS.length; i++) for (let j = i + 1; j < VILLA_LANDSCAPE_CLUSTERS.length; j++) {
-      const a = VILLA_LANDSCAPE_CLUSTERS[i]!, b = VILLA_LANDSCAPE_CLUSTERS[j]!;
-      expect(Math.hypot(a.x - b.x, a.z - b.z) - a.radius - b.radius).toBeGreaterThan(7);
-    }
   });
 });

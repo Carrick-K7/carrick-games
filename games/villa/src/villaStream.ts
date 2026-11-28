@@ -158,36 +158,4 @@ export function villaStreamDistance(x: number, z: number): number {
   return Math.sqrt(squared);
 }
 
-/** Asymmetric copses separated by broad meadow views, never a hedge perimeter.
- * The cluster radius is only a compositional footprint, NOT a solid collider. */
-export const VILLA_LANDSCAPE_CLUSTERS = [
-  { side: 'west', x: -52, z: -25, count: 4, radius: 5.0 },
-  { side: 'west', x: -60, z: 24, count: 5, radius: 7.2 },
-  { side: 'west', x: -51, z: 76, count: 3, radius: 5.0 },
-  { side: 'west', x: -64, z: 131, count: 5, radius: 7.4 },
-  { side: 'east', x: 77, z: -21, count: 4, radius: 5.5 },
-  { side: 'east', x: 85, z: 35, count: 5, radius: 7.5 },
-  { side: 'east', x: 75, z: 89, count: 3, radius: 5.5 },
-  { side: 'east', x: 86, z: 143, count: 4, radius: 7.0 },
-  { side: 'north', x: -30, z: -70, count: 5, radius: 6.0 },
-  { side: 'north', x: -6, z: -79, count: 3, radius: 5.8 },
-  { side: 'north', x: 27, z: -72, count: 4, radius: 5.6 },
-  { side: 'north', x: 53, z: -82, count: 5, radius: 7.2 },
-  { side: 'south', x: -26, z: 180, count: 4, radius: 6.0 },
-  { side: 'south', x: 8, z: 188, count: 5, radius: 7.0 },
-  { side: 'south', x: 43, z: 180, count: 4, radius: 6.0 },
-] as const;
-export type VillaLandscapeTreeKind = 'oak' | 'birch' | 'pine';
-export const VILLA_LANDSCAPE_TREES = VILLA_LANDSCAPE_CLUSTERS.flatMap((cluster, index) => Array.from({ length: cluster.count }, (_, j) => {
-  const a = j * 2.399 + index * .83, r = cluster.radius * (.28 + .56 * Math.sqrt(j / cluster.count));
-  return { x: cluster.x + Math.cos(a) * r, z: cluster.z + Math.sin(a) * r,
-    scale: .85 + ((index * 7 + j * 3) % 9) * .065, yaw: a,
-    kind: (['oak', 'birch', 'pine'] as const)[(index + j) % 3]!, side: cluster.side, cluster: index };
-}));
-/** These bounds include visible crown tips, not just the trunk. */
-export function villaLandscapeTreeBounds(tree: typeof VILLA_LANDSCAPE_TREES[number]): VillaStreamBounds {
-  const radius = (tree.kind === 'pine' ? 1.9 : tree.kind === 'birch' ? 2.1 : 3.1) * tree.scale;
-  return { minX: tree.x - radius, maxX: tree.x + radius, minZ: tree.z - radius, maxZ: tree.z + radius };
-}
 export const VILLA_STREAM_RENDER_BUDGET = { maxMeshes: 15, maxTriangles: 18000 } as const;
-export const VILLA_LANDSCAPE_RENDER_BUDGET = { maxMeshes: 9, maxTriangles: 42000, trees: VILLA_LANDSCAPE_TREES.length } as const;
