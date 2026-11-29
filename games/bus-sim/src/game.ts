@@ -75,11 +75,12 @@ export class BusGame extends BaseGame {
     const byAction = (action: string) => this.ui!.querySelector<HTMLButtonElement>(`[data-bus="${action}"]`)!;
     byAction('toggle').onclick = () => { if (!this.simulation) return; this.simulation.toggle(); this.updateHud(); };
     byAction('reset').onclick = () => { if (!this.simulation) return; this.simulation.reset(); this.scene?.resetPerformance(); this.updateHud(); };
-    for (const button of this.ui.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => {
-      const view = button.dataset.busView as ViewMode;
-      this.scene?.setView(view);
-      for (const other of this.ui!.querySelectorAll('[data-bus-view]')) other.setAttribute('aria-pressed', String(other === button));
-    };
+    for (const button of this.ui.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
+  }
+
+  private setView(view: ViewMode) {
+    this.scene?.setView(view);
+    for (const button of this.ui?.querySelectorAll('[data-bus-view]') ?? []) button.setAttribute('aria-pressed', String(button.getAttribute('data-bus-view') === view));
   }
 
   private updateHud() {
@@ -123,7 +124,7 @@ export class BusGame extends BaseGame {
     if (!(event instanceof KeyboardEvent) || event.type !== 'keydown' || event.repeat || event.target instanceof HTMLButtonElement) return;
     if (event.key === ' ') { event.preventDefault(); this.simulation?.toggle(); this.updateHud(); }
     else if (event.key.toLowerCase() === 'r') { this.simulation?.reset(); this.scene?.resetPerformance(); this.updateHud(); }
-    else if (['1', '2', '3'].includes(event.key)) this.scene?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
+    else if (['1', '2', '3'].includes(event.key)) this.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
   }
 
   getShellSnapshot() { return {}; }

@@ -6,7 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { ROOT, DIST, fileDigests, filesUnder, gameIds, gameWorkspace, json, posix, shellWorkspace } from './workspaces.mjs';
-import { classifyLockChanges, classifyManifestChanges, compareSemver, impactOfPaths, selectAffected } from './affected.mjs';
+import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, impactOfPaths, selectAffected } from './affected.mjs';
 import { canonical, fetchProductionSnapshot, fetchReleaseJSON, installPublishedArtifact, isIntentionalDelist, validateProductionCatalog, validateProductionSnapshot, RELEASE_ORIGIN } from './release-store.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -14,6 +14,7 @@ const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CI_DIR = join(ROOT, '.ci');
 const PLAN = join(CI_DIR, 'plan.json');
 const FULL_STAMP = join(CI_DIR, 'full-verified.json');
+const PROFILE_PATH = 'tests/support/profiles.ts';
 const SSH_TIMEOUT_ARGS = ['-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4'];
 export const PUBLISH_TIMEOUT_MS = 600_000;
 const PUBLISH_STDERR_LINES = 20;
@@ -173,6 +174,9 @@ export async function createPlan({ environment = process.env, snapshot = null } 
     }
   }
   const triggerPaths = triggerBase ? changedPaths(triggerBase, revision) : ['tsconfig.json'];
+  const triggerProfileIds = mode === 'pr' && triggerBase && triggerPaths.includes(PROFILE_PATH)
+    ? classifyProfileDiff(git(['diff', '--unified=0', triggerBase, revision, '--', PROFILE_PATH]))
+    : null;
   const triggerLockChanges = triggerBase ? lockChanges(triggerBase, revision, records) : { global: true, owners: [] };
   const triggerManifestChanges = triggerBase ? manifestChanges(triggerBase, revision) : { runtime: true };
   const pendingPathsById = {};
@@ -201,7 +205,7 @@ export async function createPlan({ environment = process.env, snapshot = null } 
       manifestChangesById[component.id] = manifestChanges(base, revision);
     }
   }
-  const selection = selectReleaseTargets({ snapshot, ...records, pendingPathsById, triggerPaths, lockChangesById, triggerLockChanges,
+  const selection = selectReleaseTargets({ snapshot, ...records, pendingPathsById, triggerPaths, triggerProfileIds, lockChangesById, triggerLockChanges,
     manifestChangesById, triggerManifestChanges,
     unknownBaseIds, bootstrap: snapshot.bootstrap && mode === 'main', mode });
   const targets = selection.targets.filter(target => snapshot.bootstrap || !aheadIds.has(target.id)).map(selected => {
@@ -368,6 +372,7 @@ export async function verify(plan, id) {
   const candidate = await prepareStore(plan, id);
   await node('scripts/check.mjs', ['types', id]);
   await packageUnitTests(plan, id);
+  if (id !== 'shell') await node('node_modules/vitest/vitest.mjs', ['run', 'tests/unit/workspace-contract.test.ts'], { CG_TEST_CATALOG: '' });
   const environment = { CG_TEST_CATALOG: join(DIST, 'games/index.json'), GAME_ID: id === 'shell' ? '' : id };
   if (id === 'shell') {
     // Generic shell tests never import a game's implementation. The store is
