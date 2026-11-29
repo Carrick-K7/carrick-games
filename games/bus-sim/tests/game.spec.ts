@@ -195,3 +195,30 @@ test('Carrick Bus Sim switches lines in place without leaving the running game',
   await maskHidden();
   expect(errors).toEqual([]);
 });
+
+type CameraAudit = {
+  __CARRICK_BUS_SIM_AUDIT__?: {
+    diagnostics: () => { camera?: { view: string; frameDeltaSeconds: number; distanceToBusMeters: number; position: [number, number, number] } }
+    getState?: () => { distance: number; speedKmh: number }
+  }
+}
+
+test('Carrick Bus Sim chase camera keeps up with the bus at shell frame rates', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
+  await page.locator('[data-bus="toggle"]').click();
+  await expect(page.locator('[data-bus="toggle"]')).toHaveText('暂停');
+  // 0.4.0's shell path passed dt=0 to the chase smoothing, so on this SwiftShader
+  // renderer the camera sat ~95 m behind the bus after 60 s. 15 s of auto driving
+  // is enough to fail that regression long before the bus reaches the first stop.
+  await page.waitForTimeout(15_000);
+  const camera = await page.evaluate(() => (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.diagnostics().camera ?? null);
+  const state = await page.evaluate(() => (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.getState?.() ?? null);
+  expect(state?.distance, `bus only moved ${state?.distance} m`).toBeGreaterThan(40);
+  expect(camera, 'scene diagnostics must expose the chase camera').not.toBeNull();
+  expect(camera!.view).toBe('follow');
+  expect(camera!.frameDeltaSeconds, `frameDeltaSeconds=${camera!.frameDeltaSeconds}`).toBeGreaterThan(0);
+  expect(camera!.distanceToBusMeters, `distanceToBusMeters=${camera!.distanceToBusMeters} position=${camera!.position.join(',')}`).toBeLessThanOrEqual(40);
+});

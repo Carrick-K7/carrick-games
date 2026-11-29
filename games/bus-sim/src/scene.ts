@@ -15,6 +15,7 @@ import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
+import { aimSmoothing, chaseSmoothing } from './camera';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -163,6 +164,7 @@ export class BusScene {
   private lastBusPosition: { x: number; y: number } | null = null;
   private lastDistance = 0;
   private lastSnapshot: BusSnapshot | null = null;
+  private lastCameraDeltaSeconds = 0;
   private lastTierSignature = '';
   private lastCountSignature = '';
   private firstFrameDataUrl: string | null = null;
@@ -1439,6 +1441,7 @@ export class BusScene {
 
   render(snapshot: BusSnapshot, dt: number, rawFrameSeconds = dt) {
     if (this.auditing) return;
+    this.lastCameraDeltaSeconds = dt;
     const { x, y, heading } = snapshot;
     this.lastSnapshot = snapshot;
     this.lastBusPosition = { x, y };
@@ -1479,13 +1482,13 @@ export class BusScene {
       // Low chase camera behind and slightly to the bus's right: the road reads close and the
       // K8 front/middle doors stay visible along the body instead of a top-down diorama.
       const behind = bus.clone().addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
-      const smoothing = 1 - Math.exp(-Math.max(0.001, dt) * 6);
+      const smoothing = chaseSmoothing(dt);
       // Keep the orbit pivot on a stable base camera. Feeding the already-orbited
       // camera back into the chase smoothing makes free look spiral toward the roof.
       if (this.orbitActive() || this.baseCamera.distanceTo(behind) > 90) this.baseCamera.copy(behind);
       else this.baseCamera.lerp(behind, smoothing);
       const target = bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7);
-      this.cameraTarget.lerp(target, Math.min(1, Math.max(0.05, dt * 8)));
+      this.cameraTarget.lerp(target, aimSmoothing(dt));
     }
     this.camera.position.copy(this.baseCamera);
     this.aimCamera(bus, this.cameraTarget);
@@ -1532,7 +1535,26 @@ export class BusScene {
       },
       signalBasis: this.driving.signalTiming.source,
       landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
+      camera: this.cameraDiagnostics(),
       loading: this.loadingAudit(),
+    };
+  }
+
+  /**
+   * Chase-camera telemetry for the frame-rate gate. `frameDeltaSeconds` is the dt
+   * this frame actually fed to the smoothing; `distanceToBusMeters` is the
+   * horizontal gap between the camera and the bus, i.e. what a player sees when
+   * the camera falls behind on a slow renderer.
+   */
+  private cameraDiagnostics() {
+    const bus = this.lastBusPosition ?? { x: 0, y: 0 };
+    const dx = this.camera.position.x - bus.x;
+    const dz = this.camera.position.z + bus.y;
+    return {
+      view: this.view,
+      frameDeltaSeconds: this.lastCameraDeltaSeconds,
+      distanceToBusMeters: Math.hypot(dx, dz),
+      position: [this.camera.position.x, this.camera.position.y, this.camera.position.z] as [number, number, number],
     };
   }
 
