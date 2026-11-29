@@ -161,6 +161,69 @@ describe('M288 playable bus simulation', () => {
     expect(maxAccel).toBeLessThanOrEqual(k8MaxYawRateRadPerS(52 / 3.6) / AUTO_YAW_TAU_S + 0.8);
   }, 30000);
 
+  describe('manual takeover (0.3.2)', () => {
+    function manualBus(): BusSimulation {
+      const bus = new BusSimulation(fixture(), driving());
+      bus.jumpTo(200);
+      bus.setMode('manual');
+      bus.start();
+      return bus;
+    }
+
+    it('holds still with no input: <0.5 m and <0.5° over five seconds', () => {
+      const bus = manualBus();
+      const start = bus.snapshot();
+      for (let index = 0; index < 50; index++) bus.update(0.1);
+      const end = bus.snapshot();
+      expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeLessThan(0.5);
+      expect(Math.abs(end.heading - start.heading)).toBeLessThan(0.5 * Math.PI / 180);
+      expect(end.speedKmh).toBe(0);
+      expect(end.odometerMeters).toBe(0);
+    });
+
+    it('takes over from a moving auto bus and holds it, not coasting', () => {
+      const bus = new BusSimulation(fixture(), driving());
+      bus.start();
+      for (let index = 0; index < 80; index++) bus.update(0.1);
+      expect(bus.snapshot().speedKmh).toBeGreaterThan(20);
+      bus.setMode('manual');
+      const atSwitch = bus.snapshot();
+      for (let index = 0; index < 50; index++) bus.update(0.1);
+      const after = bus.snapshot();
+      expect(after.speedKmh).toBe(0);
+      expect(Math.hypot(after.x - atSwitch.x, after.y - atSwitch.y)).toBeLessThan(0.5);
+    });
+
+    it('only moves on throttle, brakes on S, and keeps heading without steering', () => {
+      const bus = manualBus();
+      const start = bus.snapshot();
+      bus.setManualInput({ throttle: true });
+      for (let index = 0; index < 30; index++) bus.update(0.1);
+      const moving = bus.snapshot();
+      expect(moving.speedKmh).toBeGreaterThan(1);
+      expect(moving.odometerMeters).toBeGreaterThan(0.5);
+      expect(Math.abs(moving.heading - start.heading)).toBeLessThan(0.5 * Math.PI / 180);
+      // 直线推进行程与里程计一致（同一几何行驶距离）。
+      expect(moving.odometerMeters).toBeCloseTo(Math.hypot(moving.x - start.x, moving.y - start.y), 1);
+
+      bus.setManualInput({ throttle: false, brake: true });
+      for (let index = 0; index < 20; index++) bus.update(0.1);
+      expect(bus.snapshot().speedKmh).toBe(0);
+    });
+
+    it('steers only on A/D and follows the steering angle at the front axle', () => {
+      const bus = manualBus();
+      bus.setManualInput({ throttle: true });
+      for (let index = 0; index < 20; index++) bus.update(0.1);
+      const straight = bus.snapshot();
+      bus.setManualInput({ left: true });
+      for (let index = 0; index < 20; index++) bus.update(0.1);
+      const turning = bus.snapshot();
+      expect(turning.steerAngle).toBeGreaterThan(0.1);
+      expect(turning.heading).toBeGreaterThan(straight.heading + 0.02);
+    });
+  });
+
   it('samples position and heading along the actual route, clamped to its endpoints', () => {
     const points = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
     expect(sampleRoute(points, 150)).toEqual({ x: 100, y: 50, heading: Math.PI / 2 });

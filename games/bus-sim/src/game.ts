@@ -102,7 +102,24 @@ export class BusGame extends BaseGame {
   private exposeAuditHook() {
     if (typeof window === 'undefined') return;
     if (!['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname)) return;
+    const state = () => this.simulation?.snapshot() ?? null;
     (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
+      getState: state,
+      setDistance: (distance: number) => { this.simulation?.jumpTo(distance); return state(); },
+      setRunning: (running: boolean) => { if (running) this.simulation?.start(); else this.simulation?.pause(); return state(); },
+      setMode: (mode: 'auto' | 'manual') => { this.simulation?.setMode(mode); return state(); },
+      setManualInput: (input: Partial<{ throttle: boolean; brake: boolean; left: boolean; right: boolean }>) => { this.simulation?.setManualInput(input); return state(); },
+      setSignalConstraint: (enabled: boolean) => { this.simulation?.setSignalConstraint(enabled); return state(); },
+      step: (seconds: number) => {
+        if (!Number.isFinite(seconds) || seconds < 0 || seconds > 7200) throw new Error('Step must be within 0–7200 seconds');
+        if (!this.simulation || !this.scene) throw new Error('bus not ready');
+        for (let elapsed = 0; elapsed < seconds; elapsed += 0.1) this.simulation.update(Math.min(0.1, seconds - elapsed));
+        const snapshot = this.simulation.snapshot();
+        this.scene.render(snapshot, 0.1, 0.1);
+        this.updateHud();
+        return snapshot;
+      },
+      wheelState: () => this.scene?.wheelState() ?? null,
       surfaceAudit: () => this.scene?.surfaceAudit() ?? null,
       roadCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
         ? this.scene.roadCoverageAudit(options)

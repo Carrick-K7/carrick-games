@@ -3,6 +3,34 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { QualityLevel } from './quality';
 import { K8_SPECS } from './driving';
 
+/** 前轴单胎：前两个 wheel group 参与转向，后四个只滚。 */
+export const FRONT_WHEEL_COUNT = 2;
+export interface WheelPose {
+  /** Signed path length since reset/jump; forward is positive. */
+  odometerMeters: number;
+  /** Front-wheel steer angle in radians (positive = left yaw in map frame). */
+  steerAngleRad: number;
+}
+
+/** Rolling angle for a travelled distance: delta = distance / radius, sign follows direction. */
+export function wheelSpinRadians(odometerMeters: number, radiusM: number): number {
+  return odometerMeters / Math.max(0.05, Math.abs(radiusM));
+}
+
+/**
+ * Apply real geometry rotation: every wheel spins about its axle by distance / radius,
+ * and the front pair yaws to the steering angle. Euler order YXZ keeps the spin axis
+ * aligned with the steered wheel instead of the chassis.
+ */
+export function applyWheelPose(wheels: THREE.Group[], pose: WheelPose): void {
+  for (const [index, wheel] of wheels.entries()) {
+    const radius = Number(wheel.userData.radius) || 0.4783;
+    wheel.rotation.order = 'YXZ';
+    wheel.rotation.y = index < FRONT_WHEEL_COUNT ? pose.steerAngleRad : 0;
+    wheel.rotation.x = wheelSpinRadians(pose.odometerMeters, radius);
+  }
+}
+
 export interface K8BusModel {
   root: THREE.Group;
   body: THREE.Group;

@@ -5,7 +5,7 @@ import { ChunkStream, type ChunkDescriptor } from './chunks';
 import { loadChunk, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
-import { buildK8Bus, type K8BusModel } from './bus-model';
+import { applyWheelPose, buildK8Bus, wheelSpinRadians, type K8BusModel } from './bus-model';
 import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
@@ -126,6 +126,7 @@ export class BusScene {
   private readonly sky: THREE.Mesh;
   private readonly skyTexture: THREE.CanvasTexture;
   private readonly cameraTarget = new THREE.Vector3(0, 2, 0);
+  private lastOdometer = 0;
   private horizon: THREE.Group | null = null;
   private landmarksGroup: THREE.Group | null = null;
   private signalWorld: SignalWorld | null = null;
@@ -412,6 +413,22 @@ export class BusScene {
       })() : null,
       ring: ring ? { visible: ring.visible, position: ring.position.toArray(), opacity: (ring.material as THREE.MeshBasicMaterial).opacity } : null,
       orbit: { ...this.orbit }, routeTotal: this.routeTotal,
+    };
+  }
+
+  /** QA hook: prove the wheel meshes actually rotate from distance, not a texture trick. */
+  wheelState() {
+    const front = this.bus.wheels[0], rear = this.bus.wheels[this.bus.wheels.length - 1];
+    const radius = Number(front?.userData.radius) || Number.NaN;
+    return {
+      wheels: this.bus.wheels.length,
+      radiusM: Number.isFinite(radius) ? Number(radius.toFixed(4)) : null,
+      frontSpinRadians: Number((front?.rotation.x ?? 0).toFixed(6)),
+      rearSpinRadians: Number((rear?.rotation.x ?? 0).toFixed(6)),
+      frontSteerRadians: Number((front?.rotation.y ?? 0).toFixed(6)),
+      rearSteerRadians: Number((rear?.rotation.y ?? 0).toFixed(6)),
+      expectedSpinRadians: Number.isFinite(radius) ? Number(wheelSpinRadians(this.lastOdometer, radius).toFixed(6)) : null,
+      odometerMeters: Number(this.lastOdometer.toFixed(4)),
     };
   }
 
@@ -833,6 +850,7 @@ export class BusScene {
     this.sunTarget.position.set(x, 0, -y);
     this.sun.position.copy(bus).add(SUN_OFFSET);
     this.sunTarget.updateMatrixWorld();
+    this.lastOdometer = snapshot.odometerMeters;
     this.bus.root.position.set(x, 0.05, -y);
     this.bus.root.rotation.y = Math.atan2(Math.cos(heading), -Math.sin(heading));
     this.busShadow.position.set(x, 0.02, -y); this.busShadow.rotation.z = -this.bus.root.rotation.y;
@@ -840,6 +858,7 @@ export class BusScene {
     this.bus.body.rotation.z = snapshot.roll;
     this.bus.body.position.y = snapshot.heave;
     this.bus.setDoors(snapshot.doors.front, snapshot.doors.middle);
+    applyWheelPose(this.bus.wheels, { odometerMeters: snapshot.odometerMeters, steerAngleRad: snapshot.steerAngle });
     this.stream.update({ x, y });
     if (this.signalWorld) updateSignalLights(this.signalWorld, this.driving, snapshot.clockSeconds);
     if (this.view === 'overview') {
