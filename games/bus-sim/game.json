@@ -10,8 +10,8 @@
   },
   "name": "Carrick Bus Sim",
   "nameZh": "深圳公交 3D 模拟",
-  "desc": "Drive the real M288 outbound route with the BYD K8 bus, manual and automatic modes, real signals and OSM landmarks.",
-  "descZh": "驾驶比亚迪 K8 沿深圳 M288 真实去程线路行驶：自动/手动驾驶、真实站点、信号灯与 OSM 地标。",
+  "desc": "Drive the real M288, M198 and M584 outbound routes with the BYD K8 bus, manual and automatic modes, real signals and OSM landmarks.",
+  "descZh": "驾驶比亚迪 K8 沿深圳 M288、M198、M584 三条真实去程线路行驶：自动/手动驾驶、真实站点、信号灯与 OSM 地标。",
   "canvasSize": {
     "width": 1120,
     "height": 700

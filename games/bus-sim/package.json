@@ -1,6 +1,6 @@
 {
   "name": "@carrick/game-bus-sim",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
@@ -14,7 +14,10 @@
     "build:driving": "node scripts/build-driving.mjs",
     "audit:road": "node scripts/road-coverage.mjs",
     "snapshot:top": "node scripts/top-down.mjs",
-    "record:corner": "node scripts/record-corner.mjs"
+    "record:corner": "node scripts/record-corner.mjs",
+    "build:longgang": "node scripts/build-packs.mjs --group longgang",
+    "build:driving:all": "node scripts/build-driving.mjs --line all",
+    "build:lines": "node scripts/build-line-registry.mjs"
   },
   "dependencies": {
     "@carrick/game-sdk": "*",

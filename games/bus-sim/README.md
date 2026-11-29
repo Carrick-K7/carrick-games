@@ -1,4 +1,40 @@
-# Carrick Bus Sim · 深圳 M288（0.3.7）
+# Carrick Bus Sim · 深圳公交（0.4.0）
+
+## 0.4.0：M198 / M584 两条新线（W11）
+
+0.4.0 在 M288 之外加了 **M198（皇庭广场公交首末站 → 山厦路口）** 和 **M584（观景路中 → 科学馆地铁公交接驳站）**。一个游戏三条真实线路，HUD 左上角三个文字按钮原地切换；预览入口 `/bus/m198`、`/bus/m584`（`/bus`、`/bus/m288` 仍是 M288），线上 `/#/bus-sim` 默认 M288。线路数据仍全部离线冻结，运行时不访问高德/OSM/在线瓦片。
+
+| 线路 | 冻结里程 | 站数 | 吸附里程（偏差） | OSM way | 信号组 | 限速段 | OSM 地标 | 预览入口 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| M288 | 15.668 km | 31 | 15.752 km（+0.54%） | 50 | 28 | 5 | 9（固定 ID） | `/bus`、`/bus/m288` |
+| M198 | 30.153 km | 29 | 30.196 km（+0.14%） | 84 | 44 | 15 | 6（按线路派生） | `/bus/m198` |
+| M584 | 28.403 km | 33 | 28.596 km（+0.68%） | 78 | 37 | 3 | 7（按线路派生） | `/bus/m584` |
+
+“吸附里程”是首站到末站的站间里程；“路线全长”另算（M198 30.2825 km、M584 28.6509 km）。三条线都只做冻结快照的第一个方向（去程）。
+
+**共用走廊（按 OSM way 判定，不预设）**：M198 与 M584 在 25 m 内重合 **5.10 km**（占 M198 16.8%，分 4 段：5.32–8.20 / 13.34–15.20 / 18.72–19.34 / 26.38–26.82 km），与高德折线粗测的 4.3–4.5 km 同一量级。但 OSM 把这条走廊画成两条单向车道，**两线 way id 交集为 0**；因此构建产物中不存在任何被建两次的 way（测试逐段断言无重复）。两条新线共用同一个 500 m chunk 集：383 块、8,406,684 B，运行时按当前线路的 route 选取道路。
+
+**两处按高德线补/放宽的匹配口径**（都写进 `scripts/lines.mjs` 并留了证据）：
+
+- M198 鸡公山隧道：高德折线在隧道内是稀疏示意（相邻点最远 810 m，隧道内无 GPS），对 OSM 隧道最大偏离 124 m；这一条走廊的候选半径放宽到 150 m、候选条数 8、每条 way 最多 2 个候选，让 Viterbi 沿真实隧道走，而不是被隧道口小路带偏。
+- M584 五和大道–雪岗北路路口：OSM 两段五和大道之间有 22.3 m 缺口（节点 6465994787 → 6465994786），高德线从这个缺口穿过；不补时匹配会绕 700 m 的五和大道环，补 22.3 m 连接段后 M584 吸附里程从 29.215 km（+2.86%）回到 28.596 km（+0.68%）。
+
+**一处 OSM 数据修正（只作用于新走廊）**：M198 起点皇庭广场公交首末站在连城新天地地下商业街上方，OSM 把该地下建筑标成 `building=retail`、`building:levels=0`、`layer=-1`、`location=underground`。按普通建筑挤出会在总站上方生成 3 m 体块，既挡住车又与加载探针冲突（探针读到 building，遮罩永不开）。`longgang` 走廊构建时剔除 `location=underground` / `layer<0` 的地下 footprint；M288 的冻结分块保持原样不动（其 12 个地下 footprint 不在本次改动范围）。
+
+**一处渲染接缝修正（三条线共享）**：同一个 way 内的缓和弯（例如 M584 在 7,525 m 的 5.2° 弯）不属于路口，原来的两块路面四边形会在弯外侧留一条草地楔形；0.4.0 在每个真弯折节点加一块略低于路面（-0.7 mm）的沥青接缝圆盘，M584 该点从 ground 恢复为 road。M288 的数据与分块不变，只是同样的接缝更严；M288/M198/M584 的路面 identity 门禁都重跑过。
+
+**数据管线**：`scripts/lines.mjs` 是唯一的线路/走廊注册表；`prepare-data.mjs --group longgang` 用 700 m 走廊缓冲（100 m 网格）从本机 Geofabrik PBF 建 `longgang-corridor.sqlite`（106,752 节点 / 11,831 way，12.2 MB），`build-packs.mjs --group longgang` 一次匹配两条线并只写一套 500 m 分块，`build-driving.mjs --line <id>` 写每线的信号/限速/地标，`build-line-registry.mjs` 写 `public/packs/lines.json`。**M288 用同一套脚本重建后 266 个 chunk、`m288-route.json`（`7d1f0bf9…`）、`driving.json`（`14702df6…`）与 `manifest.json`（`8ef7342d…`）逐文件哈希不变**，见证据目录。
+
+**运行时**：`loadBusData(lineId)` 先读 `packs/lines.json`，再取该线的 manifest/route/driving；`?line=m198` 与 `/bus/m198` 都可选线，线上在 HUD 内切换。车头 LED、车侧线路牌、车尾显示、报站、下一站、终点、站牌都跟当前线路（M288 的原文本不变）；小线路牌用首末站名的通用简称（去掉“公交首末站/总站/地铁公交接驳站”等后缀），不新增站名。
+
+**机器断言**（0.4.0 新增，全部进 CI）：
+
+- `tests/lines.test.ts`：注册表/每条 manifest-route-driving 一致性；站数、顺序、首末站名与冻结数据逐项一致；吸附里程 ≤3%；引导线每 10 m 覆盖 100%（3 条线合计 6,300+ 采样点）；车心每 10 m 落在已画路面内（任一同线 way 的 0.25 m 余量即可）；共用 chunk 集无重复路段、共线走廊 ≥3 km、way id 交集为空有记录；冻结站 id 全部可回收。
+- `tests/route-alignment.test.ts`：三条线每 50 m 的横向门禁（M288 原 316 点保留）。
+- `tests/game.spec.ts`：M198/M584 各自在真实构建 shell 里跑每 10 m 引导线 identity 渲染 + 每 50 m 路面 identity 渲染，并断言无 pageerror、无跨发行版资源；另有一条 M288→M198→M584→M288 的原地切换测试。引导线模式仍是单像素（0.52 m 线宽，邻域容差会把缺线放过）；路面模式读中心 3×3 邻域，容忍共享网格边在 48 px 离屏渲染里落下的单像素栅格接缝（真实遮挡会让 9 个像素全非路面，仍然失败）。长线审计期间分块会继续流入，新分块在审计中按 identity 色绘制，所以引导线模式每个采样点都会重新隐藏建筑/家具/信号/地标，避免把屋顶误报成断线（M198 首次跑出 1,556 个 building 样本，正是这个原因）。
+- `tests/loading.spec.ts`：M288/M198/M584 各跑一次 0.3.5 逐帧冷启动门禁（遮罩或路/标线像素，命中率 100%），阈值不放宽。
+
+**边界**：不做回程、不做乘客 AI、信号配时仍为推定；M198 隧道段与 M584 起终点附近的匹配偏差在 README 与测试里写明，不当作实测轨迹；M288 的既有外观/文本/数据未回退。
 
 ## 0.3.7：K8 正交侧视图（W17-4 量图补齐）
 
@@ -95,7 +131,7 @@ npm ci
 npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --strictPort
 ```
 
-打开 <http://127.0.0.1:5188/bus>。端口固定 5188，被占用时启动失败，不会自动换口。
+打开 <http://127.0.0.1:5188/bus>（M288）或 `/bus/m198`、`/bus/m584`；页面里 HUD 左上角也能原地切线路。端口固定 5188，被占用时启动失败，不会自动换口。
 
 - 自动模式：点击「开始」，车辆自动按 31 站停靠、开关门、遵守推定信号灯和路段限速。
 - 手动模式：点击「手动」，键盘 `W/S` 加减速、`A/D` 转向；触控使用屏幕上的加速、刹车、左、右按钮。手动模式可勾选/取消「遵守信号」。
@@ -130,15 +166,26 @@ npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --
 
 运行时只读取 `public/packs/`，不访问高德/OSM/在线瓦片：
 
+- `public/packs/lines.json`：三条线路的运行时注册表（默认 M288），每项指向自己的 manifest。
 - `public/packs/m288-route.json`：原第一版冻结的高德→OSM 有向车道路径、31 站顺序与里程。v2 不改这个文件。
+- `public/packs/m198-route.json`、`m584-route.json`：新增两线的有向车道路径、站点与补线连接段。
+- `public/packs/lg-chunk-*.json`：M198/M584 共用的 383 块 500 m 分块（8,406,684 B）。
+- `public/packs/m198-manifest.json`、`m584-manifest.json`：两线的 manifest（同一套 chunk，各自的 route/driving）。
 - `public/packs/driving.json`：v2 新增的派生数据：OSM 地标、信号灯位置、限速区间与推定配时依据。
 - `data/snapshots/amap/`：冻结高德去程原始/归一化快照。
-- `data/snapshots/osm/m288-corridor.sqlite`：Geofabrik China 走廊库。
+- `data/snapshots/osm/m288-corridor.sqlite`：Geofabrik China 走廊库（M288，bbox 选择）。
+- `data/snapshots/osm/longgang-corridor.sqlite`：M198+M584 共用的 700 m 缓冲走廊库（106,752 节点 / 11,831 way）。
+- `data/snapshots/amap/m198-outbound.raw.json`、`m584-outbound.raw.json`：冻结高德快照，sha256 `f51748f45d95c953…` / `a1c49faa752451e0…`（与 `/root/projects/carrick-bus-routes/FREEZE.json` 一致）。
 
 重建：
 
 ```bash
-npm run build:driving --workspace @carrick/game-bus-sim
+# M288（历史产物逐字节可复现）
+node scripts/prepare-data.mjs --group m288 && node scripts/build-packs.mjs --group m288 && node scripts/build-driving.mjs --line m288
+# M198/M584（共用走廊；需要本机 Geofabrik China PBF）
+node scripts/prepare-data.mjs --group longgang && node scripts/build-packs.mjs --group longgang
+for line in m198 m584; do node scripts/build-driving.mjs --line $line; done
+node scripts/build-line-registry.mjs
 ```
 
 路线吸附仍由有向 OSM 路网匹配生成；0.3.0 在坂雪岗大道补了一处高德线有、OSM 无的掉头连接段（13.7 m，`source=amap-inferred`），并把双向车道的公交车道修正到行驶方向右侧。站点顺序和 31 站不变。

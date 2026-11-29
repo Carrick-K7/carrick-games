@@ -153,7 +153,13 @@ function textPlane(text: string, width: number, height: number, foreground = '#e
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
     const context = canvas.getContext('2d')!;
     if (background) { context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height); }
-    context.fillStyle = foreground; context.font = `700 ${fontPx}px sans-serif`; context.textAlign = 'center'; context.textBaseline = 'middle';
+    context.fillStyle = foreground; context.textAlign = 'center'; context.textBaseline = 'middle';
+    // Long line/destination names must shrink, never clip: fit inside the 512×128 texture.
+    let font = fontPx;
+    context.font = `700 ${font}px sans-serif`;
+    while (font > 16 && context.measureText(text).width > canvas.width - 20) {
+      font -= 2; context.font = `700 ${font}px sans-serif`;
+    }
     context.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
     texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
     mesh.material = new THREE.MeshBasicMaterial({ map: texture, transparent: background === null });
@@ -335,7 +341,20 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
 // W17-4 验收车高 3.20 m（公告 3150/3250），验收轮径 1.02 m（275/70R22.5 推定）。
 // Livery is the 西部公汽 blue/white "city silhouette" scheme; exact paint values
 // are 推定 from public photos, not a published colour table.
-export function buildK8Bus(quality: QualityLevel): K8BusModel {
+export interface K8Livery {
+  /** Line shown on the front LED, rear display, side decals and plate, e.g. M198. */
+  lineName?: string
+  /** Terminal shown next to the line name on the front LED. */
+  destination?: string
+  /** Short origin/destination for the side decal; defaults preserve the M288 livery. */
+  sideFrom?: string
+  sideTo?: string
+  plate?: string
+}
+export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusModel {
+  const lineName = livery.lineName ?? 'M288';
+  const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
+  const plateText = `粤B · ${livery.plate ?? lineName}`;
   const root = new THREE.Group(); root.name = 'BYD K8 CK6100LGEV2';
   const body = new THREE.Group(); body.name = 'body'; root.add(body);
 
@@ -448,7 +467,7 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
     wiper.position.set(side * 0.55, 1.50, 5.225); wiper.rotation.z = side * 0.48; body.add(wiper);
   }
   // 路牌、灯组、格栅、保险杠、车牌。
-  const destination = textPlane('M288  文澜', 2.18, 0.34, '#ffbe45', '#0e0e0e', 54);
+  const destination = textPlane(`${lineName}  ${livery.destination ?? '文澜'}`, 2.18, 0.34, '#ffbe45', '#0e0e0e', 54);
   destination.mesh.position.set(0, 2.73, 5.2455); body.add(destination.mesh);
   for (const side of [-1, 1] as const) {
     body.add(rounded(0.72, 0.26, 0.04, 0.05, dark, quality, { x: side * 0.86, y: 0.76, z: 5.224 }));
@@ -462,7 +481,7 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.003, dark, quality, { y: 0.60 + slat * 0.07, z: 5.2435 }));
   const badge = textPlane('BYD', 0.5, 0.16, '#f2f6f8', null, 64);
   badge.mesh.position.set(0, 0.98, 5.2455); body.add(badge.mesh);
-  const frontPlate = textPlane('粤B · M288', 1.0, 0.22, '#17202a', '#f2d36b', 56);
+  const frontPlate = textPlane(plateText, 1.0, 0.22, '#17202a', '#f2d36b', 56);
   frontPlate.mesh.position.set(0, 0.55, 5.2455); body.add(frontPlate.mesh);
 
   // ---- 圆角车尾：带后窗开口的尾围 + 灯组 + 保险杠 ----
@@ -474,7 +493,7 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   rearBlue.position.set(0, 0.91, -5.175); rearBlue.rotation.y = Math.PI; body.add(rearBlue);
   const rearWindow = pane(1.98, 0.98, 0.13, glass, quality);
   rearWindow.position.set(0, 2.10, -5.21); rearWindow.rotation.y = Math.PI; body.add(rearWindow);
-  const rearDisplay = textPlane('M288', 2.14, 0.32, '#ffbe45', '#0e0e0e', 62);
+  const rearDisplay = textPlane(lineName, 2.14, 0.32, '#ffbe45', '#0e0e0e', 62);
   rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.73, -5.2455); body.add(rearDisplay.mesh);
   for (const side of [-1, 1] as const) {
     body.add(rounded(0.36, 0.58, 0.04, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: -5.224 }));
@@ -485,7 +504,7 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
   body.add(rearBumper);
   body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: -5.21 }));
-  const rearPlate = textPlane('粤B · M288', 1.05, 0.22, '#17202a', '#f2d36b', 56);
+  const rearPlate = textPlane(plateText, 1.05, 0.22, '#17202a', '#f2d36b', 56);
   rearPlate.mesh.rotation.y = Math.PI; rearPlate.mesh.position.set(0, 0.62, -5.2455); body.add(rearPlate.mesh);
   const rearBadge = textPlane('BYD', 0.46, 0.15, '#f2f6f8', null, 64);
   rearBadge.mesh.rotation.y = Math.PI; rearBadge.mesh.position.set(0, 1.05, -5.2455); body.add(rearBadge.mesh);
@@ -605,10 +624,10 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   const frontDoor = makeDoor('front door', frontDoorCenter, frontDoorWidth);
   const middleDoor = makeDoor('middle door', middleDoorCenter, middleDoorWidth);
 
-  // ---- 线路标识（M288） ----
-  const rightSide = textPlane('M288  坂田 ↔ 文澜', 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
+  // ---- 线路标识（按当前线路） ----
+  const rightSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
   rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.002, 1.27, 2.35); body.add(rightSide.mesh);
-  const leftSide = textPlane('M288  坂田 ↔ 文澜', 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
+  const leftSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
   leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - 0.002, 1.27, 3.1); body.add(leftSide.mesh);
   if (detailed) {
     const operator = textPlane('西部公汽', 0.95, 0.22, '#f4f8fb', '#0b4f96', 48);

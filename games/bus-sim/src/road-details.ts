@@ -358,7 +358,38 @@ function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuil
     const polygon = [from.clone().add(normal), to.clone().add(normal), to.clone().sub(normal), from.clone().sub(normal)];
     builder.polygon(polygonToWorld(polygon, roadSurfaceY(meta.highway)));
   }
+  // A gentle bend inside one way is not classified as a junction (both dirs are nearly
+  // opposite), so its two quads meet with a small grass wedge on the outer side. 0.4.0
+  // M584 measured exactly one such wedge (5.2° bend at 7,525 m) as a single ground pixel.
+  // Cap every genuine bend node with a small asphalt disk just below the road rank.
+  for (const [key, list] of network.ends) {
+    if (list.length !== 2 || network.junctions.has(key)) continue;
+    if (list[0].dir.dot(list[1].dir) < -0.9995) continue;
+    const radius = Math.max(list[0].halfWidth, list[1].halfWidth);
+    const node = list[0].node;
+    const y = ROAD_Y - 0.0007;
+    const ring: THREE.Vector3[] = [];
+    for (let index = 0; index < 12; index++) {
+      const angle = index / 12 * Math.PI * 2;
+      ring.push(world(new THREE.Vector2(node.x + Math.cos(angle) * radius, node.y + Math.sin(angle) * radius), y));
+    }
+    base.fan(world(node, y), ring);
+  }
   for (const junction of network.junctions.values()) {
+    // The trimmed stub-to-node strip is part of the junction surface but is not covered by
+    // the carriageway quads (they end at the trim). Fill each approach's strip with asphalt
+    // just under the road rank: 0.4.0 M584 caught a ground pixel 10 m inside one of them.
+    for (const end of network.ends.get(junction.key) ?? []) {
+      const normal = new THREE.Vector2(-end.dir.y, end.dir.x);
+      const stub = end.node.clone().addScaledVector(end.dir, end.trim);
+      const quad = [
+        stub.clone().addScaledVector(normal, end.halfWidth),
+        end.node.clone().addScaledVector(normal, end.halfWidth),
+        end.node.clone().addScaledVector(normal, -end.halfWidth),
+        stub.clone().addScaledVector(normal, -end.halfWidth),
+      ];
+      base.polygon(polygonToWorld(quad, ROAD_Y - 0.0009));
+    }
     // Exact fan over the trimmed stub corners: this is the visible junction surface.
     const y = ROAD_Y + 0.0002 + (hashString(junction.key) % 5) * 0.0004;
     const boundary = junction.boundary.map(point => world(point, y));
@@ -453,7 +484,7 @@ function roadText(text: string) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
   return mesh;
 }
-function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder) {
+function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder, lineName: string) {
   const tangent = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
   const right = new THREE.Vector2(Math.sin(heading), -Math.cos(heading));
   const anchor = new THREE.Vector2(stop.anchorX ?? stop.x, stop.anchorY ?? stop.y);
@@ -473,7 +504,7 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   platform.position.y = 0.2; mount.add(platform);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.9, 6), material('metal', quality));
   pole.position.set(depth / 2 - 0.18, 1.75, length / 2 - 0.55); mount.add(pole);
-  const sign = makeLabel(`M288 · ${stop.sequence}  ${stop.name}`, 3.8, 0.95, { font: 40 });
+  const sign = makeLabel(`${stop.line ?? lineName} · ${stop.sequence}  ${stop.name}`, 3.8, 0.95, { font: 40 });
   sign.mesh.position.set(depth / 2 - 0.18, 2.75, length / 2 - 0.55);
   sign.mesh.rotation.y = Math.PI / 2; mount.add(sign.mesh);
   if (settings.stopDetail >= 2) {
@@ -625,7 +656,7 @@ function buildingColor(id: string) {
   return (['building-a', 'building-b', 'building-c'] as const)[Math.abs(hash) % 3];
 }
 
-export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full') {
+export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288') {
   const settings = QUALITY[quality];
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   const network = buildNetwork(data.roads);
@@ -641,7 +672,7 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
   for (const run of runs) buildSidewalks(run, settings, sidewalk, curb);
   for (const run of runs) buildMarkings(run, settings, white, yellow);
   // Bus-stop bays paint into the same white marking batch, so they must be built before it is merged.
-  const stopGroups = data.stops.map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white));
+  const stopGroups = data.stops.map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white, lineName));
   for (const [builder, kind, name] of [[sidewalk, 'sidewalk', 'sidewalks'], [curb, 'curb', 'kerbs'], [white, 'white', 'lane markings'], [yellow, 'yellow', 'centre line']] as const) {
     const mesh = mergeInto(builder, kind, quality, name);
     if (mesh) group.add(mesh);

@@ -19,8 +19,8 @@
     "osm": "WGS84",
     "runtime": "local ENU metres"
   },
-  "generator": "build-packs.mjs v1",
-  "routeMatching": "global directed-road matching v1",
+  "generator": "build-packs.mjs v2",
+  "routeMatching": "global directed-road matching v2",
   "route": {
     "sourceDistanceMeters": 15668,
     "snappedDistanceMeters": 15752.12053888523,

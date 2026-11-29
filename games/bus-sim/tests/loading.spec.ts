@@ -48,6 +48,7 @@ interface LoadingAudit {
 }
 
 interface BusAuditHandle {
+  lineId: () => string
   loadingAudit: () => LoadingAudit
   getState: () => { distance: number; mode: string }
   setRunning: (running: boolean) => unknown
@@ -56,14 +57,23 @@ interface BusAuditHandle {
   step: (seconds: number) => { distance: number }
 }
 
-test('cold start never shows bare ground before the bus is drivable', async ({ page }) => {
+const COLD_START_LINES = [
+  { id: 'm288', label: 'M288', url: '/#/bus-sim' },
+  { id: 'm198', label: 'M198', url: '/?line=m198#/bus-sim' },
+  { id: 'm584', label: 'M584', url: '/?line=m584#/bus-sim' },
+] as const;
+
+for (const line of COLD_START_LINES) test(`cold start never shows bare ground before the bus is drivable (${line.label})`, async ({ page }) => {
   test.setTimeout(240_000);
   const release = builtCatalog().games.find(game => game.id === 'bus-sim');
   if (!release) throw new Error('bus-sim is not in the built catalog');
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/#/bus-sim');
+  await page.goto(line.url);
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
+  // The shell flips data-game-running before the game's async load attaches its QA hook.
+  await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
+  expect(await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.lineId())).toBe(line.id);
   await page.waitForFunction(() => {
     const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => LoadingAudit } }).__CARRICK_BUS_SIM_AUDIT__?.loadingAudit?.();
     return Boolean(audit && audit.scene && audit.scene.masked === false && audit.metrics.drivableAt !== null);

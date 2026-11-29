@@ -8,13 +8,12 @@ import { describe, expect, it } from 'vitest';
  * exists and the depth-tested render shows road, not ground) lives in
  * tests/game.spec.ts as `roadCoverageAudit`; this file covers the lateral half so a
  * future routing change cannot push the lane centre off the drawn carriageway.
+ *
+ * 0.4.0 runs the same gate for every selectable line (M288, M198, M584).
  */
 const APP = resolve(import.meta.dirname, '..');
 const read = path => JSON.parse(readFileSync(resolve(APP, path), 'utf8'));
-const manifest = read('public/packs/manifest.json');
-const route = read('public/packs/m288-route.json');
-const roads = manifest.chunks.flatMap(chunk => read(`public/${chunk.url}`).roads);
-const routeWays = new Set(route.wayIds.map(String));
+const registry = read('public/packs/lines.json');
 
 function pointAt(points, distance) {
   let travelled = 0;
@@ -31,21 +30,26 @@ function pointAt(points, distance) {
   return { x: b.x, y: b.y };
 }
 
-function nearestMatchedRoad(point) {
-  let best = null;
-  for (const road of roads) {
-    if (!routeWays.has(String(road.wayId))) continue;
-    const dx = road.b.x - road.a.x, dy = road.b.y - road.a.y;
-    const length2 = dx * dx + dy * dy;
-    const t = Math.max(0, Math.min(1, ((point.x - road.a.x) * dx + (point.y - road.a.y) * dy) / length2));
-    const q = { x: road.a.x + t * dx, y: road.a.y + t * dy };
-    const distance = Math.hypot(point.x - q.x, point.y - q.y);
-    if (!best || distance < best.distance) best = { road, distance, cross: (point.x - road.a.x) * dy - (point.y - road.a.y) * dx };
-  }
-  return best;
-}
+describe.each(registry.lines.map(line => [line.id, line]))('%s route-to-road geometry, every 50 m', (lineId, line) => {
+  const manifest = read(`public/${line.manifestUrl}`);
+  const route = read(`public/${manifest.routeUrl}`);
+  const roads = manifest.chunks.flatMap(chunk => read(`public/${chunk.url}`).roads);
+  const routeWays = new Set(route.wayIds.map(String));
 
-describe('M288 route-to-road geometry, every 50 m', () => {
+  function nearestMatchedRoad(point) {
+    let best = null;
+    for (const road of roads) {
+      if (!routeWays.has(String(road.wayId))) continue;
+      const dx = road.b.x - road.a.x, dy = road.b.y - road.a.y;
+      const length2 = dx * dx + dy * dy;
+      const t = Math.max(0, Math.min(1, ((point.x - road.a.x) * dx + (point.y - road.a.y) * dy) / length2));
+      const q = { x: road.a.x + t * dx, y: road.a.y + t * dy };
+      const distance = Math.hypot(point.x - q.x, point.y - q.y);
+      if (!best || distance < best.distance) best = { road, distance, cross: (point.x - road.a.x) * dy - (point.y - road.a.y) * dx };
+    }
+    return best;
+  }
+
   const samples = [];
   for (let distance = 0; distance <= route.snappedDistanceMeters; distance += 50) samples.push({ distance, point: pointAt(route.points, distance) });
 
@@ -57,8 +61,7 @@ describe('M288 route-to-road geometry, every 50 m', () => {
       const lateral = Math.sign(hit.cross) * hit.distance;
       const clearance = hit.road.width / 2 - Math.abs(lateral);
       // 0.25 m is the acceptance floor: the centre is inside the drawn edge, not merely
-      // within the OSM polygon's rounding noise. 0.3.1 measures 0/316 failures, the
-      // tightest sample being 0.43 m from the edge.
+      // within the OSM polygon's rounding noise. 0.3.1 measured 0/316 failures on M288.
       if (clearance <= 0.25) failures.push({ distance: Math.round(distance), lateral: +lateral.toFixed(2), width: hit.road.width, clearance: +clearance.toFixed(2), wayId: hit.road.wayId });
     }
     expect(failures).toEqual([]);

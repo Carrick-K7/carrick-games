@@ -27,6 +27,11 @@ export interface PerformanceSnapshot {
   triangles: number;
 }
 
+/** LED/side-sign short form: drop the generic terminus suffix from a frozen Amap stop name. */
+function shortStopName(name: string) {
+  return name.replace(/(?:公交首末站|地铁公交接驳站|地铁站|总站|站)$/u, '') || name;
+}
+
 const FOG_COLOR = 0xd2e0e0;
 const SUN_OFFSET = new THREE.Vector3(-210, 300, 160);
 const TEXTURE_SLOTS = [
@@ -138,6 +143,7 @@ export class BusScene {
   private readonly assetUrl?: AssetResolver;
   private readonly stopHeadings = new Map<string, number>();
   private auditing = false;
+  private disposed = false;
   private readonly routeMileage: number[] = [];
   private readonly routeTotal: number;
   private readonly orbit = { yaw: 0, pitch: 0, zoom: 1 };
@@ -194,7 +200,7 @@ export class BusScene {
     if (!context) throw new Error('Bus display needs a 2D context');
     this.displayContext = context;
     if (this.ownsDisplay) {
-      this.display.setAttribute('aria-label', 'M288 去程三维场景；完整站序见画面外的站点列表');
+      this.display.setAttribute('aria-label', `${this.manifest.title} 三维场景；完整站序见画面外的站点列表`);
       this.display.setAttribute('role', 'img');
       this.display.className = 'bus-canvas'; container.append(this.display);
     }
@@ -221,7 +227,14 @@ export class BusScene {
     this.createGuidance();
     const shadow = this.createBlobShadow();
     this.busShadow = shadow.mesh; this.shadowTexture = shadow.texture;
-    this.bus = buildK8Bus(this.quality); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
+    const lastStop = this.route.stops[this.route.stops.length - 1];
+    this.bus = buildK8Bus(this.quality, this.route.id === 'm288' ? undefined : {
+      lineName: this.route.name,
+      destination: shortStopName(lastStop.name),
+      sideFrom: shortStopName(this.route.stops[0].name),
+      sideTo: shortStopName(lastStop.name),
+      plate: this.route.name,
+    }); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
     this.rebuildWorld();
     this.stream = this.makeStream(onError);
     // Fetch the 0-200 m ring while the rest of the scene is still being built; the first
@@ -550,6 +563,19 @@ export class BusScene {
     });
   }
 
+  /** Hide props that legitimately sit above a ground line (roofs, signs, shelters). */
+  private hideGuidanceBlockers() {
+    this.scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || object === this.guidanceRibbon || !object.visible) return;
+      const category = sceneObjectCategory(object);
+      if (category === 'building' || category === 'furniture' || category === 'signal' || category === 'landmark' || category === 'other') {
+        object.userData.coverageVisible = true;
+        object.visible = false;
+      }
+    });
+  }
+
   private restoreCoverage(root: THREE.Object3D) {
     root.traverse(object => {
       const mesh = object as THREE.Mesh;
@@ -601,21 +627,7 @@ export class BusScene {
     if (this.guidanceRing) this.guidanceRing.visible = false;
     this.routeLine.visible = false;
     this.paintCoverage(this.scene, { includeGuidance: mode === 'guidance' });
-    if (mode === 'guidance') {
-      // A ground line stays drawn under a tree crown or a sign board; the driver still
-      // sees the line on the ground where it is not physically shadowed by that prop.
-      // Keep only driving/background surfaces so overhead props cannot turn a drawn line
-      // into a reported break.
-      this.scene.traverse(object => {
-        const mesh = object as THREE.Mesh;
-        if (!mesh.isMesh || object === this.guidanceRibbon || !object.visible) return;
-        const category = sceneObjectCategory(object);
-        if (category === 'building' || category === 'furniture' || category === 'signal' || category === 'landmark' || category === 'other') {
-          object.userData.coverageVisible = true;
-          object.visible = false;
-        }
-      });
-    }
+    if (mode === 'guidance') this.hideGuidanceBlockers();
     const groundVisible = this.ground.visible;
     if (options.hideGround) this.ground.visible = false;
     const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, stencilBuffer: false });
@@ -624,7 +636,7 @@ export class BusScene {
     // grazing follow camera: the strip is 0.52 m wide, and at 48-128 px a follow-camera
     // pixel can land beside it even when the line is perfectly continuous.
     const guidanceCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
-    const pixels = new Uint8Array(4);
+    const pixels = new Uint8Array(9 * 4);
     const raycaster = new THREE.Raycaster();
     raycaster.camera = camera; // sprites need a camera for their raycast
     const down = new THREE.Vector3(0, -1, 0);
@@ -649,6 +661,10 @@ export class BusScene {
         }
         { const requests = this.chunkRequests({ x: point.x, y: point.y }); this.stream.update(requests.wanted, requests.retain); }
         await this.waitForChunks(chunkTimeout);
+        // Chunks stream in while the audit walks a 30 km line; a chunk built mid-audit is
+        // identity-painted, so its buildings must be hidden again or they read as a guide
+        // line "break" (0.4.0 M198 measured 1,556 such samples).
+        if (mode === 'guidance') this.hideGuidanceBlockers();
         const projected = new THREE.Vector3(point.x, mode === 'guidance' ? GUIDANCE_Y : 0.02, -point.y).project(activeCamera);
         const onScreen = projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1;
         let category: SurfaceCategory = 'unknown';
@@ -656,14 +672,36 @@ export class BusScene {
         if (onScreen) {
           const px = Math.min(size - 1, Math.max(0, Math.floor((projected.x * 0.5 + 0.5) * size)));
           const py = Math.min(size - 1, Math.max(0, Math.floor((projected.y * 0.5 + 0.5) * size)));
+          // Guidance stays a single pixel: a 3x3 read would let the carriageway beside a
+          // missing 0.52 m line pass. Road mode reads a 3x3 block because a 48 px
+          // offscreen render can put a sub-pixel rasterisation seam (a shared mesh edge)
+          // exactly on the sampled pixel; 0.4.0 M584 hit 2 such seams in 2,866 samples
+          // while the raycast still found the road mesh at the exact point. A real
+          // occlusion (0.3.0 buried the whole carriageway) still turns all 9 pixels
+          // non-road and fails.
+          const read = mode === 'guidance' ? 1 : 3;
+          const ox = Math.min(size - read, Math.max(0, px - (read - 1) / 2));
+          const oy = Math.min(size - read, Math.max(0, py - (read - 1) / 2));
           this.renderer.setRenderTarget(target);
           this.renderer.setClearColor(0x0000ff, 1);
           this.renderer.clear(true, true, false);
           this.renderer.render(this.scene, activeCamera);
-          this.renderer.readRenderTargetPixels(target, px, py, 1, 1, pixels);
+          this.renderer.readRenderTargetPixels(target, ox, oy, read, read, pixels.subarray(0, read * read * 4));
           this.renderer.setRenderTarget(null);
-          category = categoryOfPixel(pixels[0], pixels[1], pixels[2], pixels[3]);
-          rgba = [pixels[0], pixels[1], pixels[2], pixels[3]];
+          const centerOffset = (read === 1 ? 0 : 4) * 4;
+          const center = categoryOfPixel(pixels[centerOffset], pixels[centerOffset + 1], pixels[centerOffset + 2], pixels[centerOffset + 3]);
+          category = center;
+          rgba = [pixels[centerOffset], pixels[centerOffset + 1], pixels[centerOffset + 2], pixels[centerOffset + 3]];
+          if (mode !== 'guidance' && center !== 'road' && center !== 'paint') {
+            for (let index = 0; index < read * read; index++) {
+              const candidate = categoryOfPixel(pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2], pixels[index * 4 + 3]);
+              if (candidate === 'road' || candidate === 'paint') {
+                category = candidate;
+                rgba = [pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2], pixels[index * 4 + 3]];
+                break;
+              }
+            }
+          }
         }
         const hit = mode === 'guidance'
           ? (() => {
@@ -1016,6 +1054,7 @@ export class BusScene {
     if (pending) return pending;
     const promise = loadChunkTimed(chunk, new AbortController().signal, this.assetUrl).then(result => {
       recordFetch(result.networkMs, result.parseMs, result.bytes);
+      if (this.disposed) return result.data;
       this.chunkData.set(chunk.key, result.data);
       this.chunkDataPending.delete(chunk.key);
       setChunkCounts(this.manifest.chunks.length, this.chunkData.size, this.stream?.loadedCount ?? 0);
@@ -1030,7 +1069,7 @@ export class BusScene {
 
   private buildChunk(data: ChunkData, detail: ChunkDetail) {
     const started = performance.now();
-    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings, detail);
+    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name);
     recordMeshBuild(performance.now() - started);
     group.name = `500m chunk ${data.key}`;
     group.userData.detail = detail;
@@ -1497,6 +1536,19 @@ export class BusScene {
     };
   }
 
+  /** QA-only: what the current scene is doing when a line switch looks stuck. */
+  debugState() {
+    return {
+      auditing: this.auditing, loadingMasked: this.loadingMasked, loadingIdentity: this.loadingIdentity,
+      chunks: this.manifest.chunks.length, data: this.chunkData.size, pending: this.chunkDataPending.size,
+      streamLoaded: this.stream?.loadedCount ?? 0, streamPending: this.stream?.pendingCount ?? 0,
+      streamQueued: this.stream?.queuedCount ?? 0,
+      lastDistance: this.lastDistance, hasSnapshot: Boolean(this.lastSnapshot), revealed: this.loadingRevealedAt !== null,
+      lastProbeCategory: this.lastProbeCategory, nearReady: this.nearChunkReady(), startPosition: this.startPosition(),
+      title: this.manifest.title,
+    };
+  }
+
   /** QA hook: cold-start samples, three timing metrics and the tier/breakdown report. */
   loadingAudit() {
     return {
@@ -1529,6 +1581,7 @@ export class BusScene {
   }
 
   dispose() {
+    this.disposed = true;
     this.resizeObserver?.disconnect(); this.stream.dispose();
     this.display.removeEventListener('pointerdown', this.pointerDownHandler);
     this.display.removeEventListener('pointermove', this.pointerMoveHandler);

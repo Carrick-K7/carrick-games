@@ -1,5 +1,5 @@
 import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } from '@carrick/game-sdk/game';
-import { loadBusData } from './data';
+import { loadBusData, type BusLineData } from './data';
 import { BusScene, type ViewMode } from './scene';
 import { BusSimulation } from './simulation';
 import { BusControls } from './ui';
@@ -15,6 +15,9 @@ export class BusGame extends BaseGame {
   private loadToken = 0;
   private lastUpdate = 0;
   private rawDt = 0;
+  private lineId = '';
+  private switching = false;
+  private frames = 0;
 
   constructor(host?: GameHost) {
     super(host ?? createDefaultGameHost('gameCanvas', 1120, 700));
@@ -22,10 +25,11 @@ export class BusGame extends BaseGame {
 
   init() {
     try { startLoadingAudit() } catch { /* diagnostics must never block the game */ }
+    this.lineId = '';
     this.simulation = null; this.controls?.dispose(); this.controls = null;
     this.scene?.dispose(); this.scene = null;
     this.lastUpdate = performance.now(); this.rawDt = 0;
-    this.canvas.setAttribute('aria-label', 'Carrick Bus Sim 深圳 M288 去程。使用按钮开始、暂停、复位、切换视角和画质');
+    this.canvas.setAttribute('aria-label', 'Carrick Bus Sim 深圳公交三维模拟。使用按钮开始、暂停、复位、切换视角、线路和画质');
     this.createUi();
     void this.load(++this.loadToken);
   }
@@ -36,25 +40,59 @@ export class BusGame extends BaseGame {
     const root = document.createElement('div'); root.className = 'bus-game-ui';
     root.innerHTML = `
       <div class="bus-error" role="alert" hidden></div>
-      <ol class="visually-hidden" aria-label="M288 去程 31 站" data-bus="stations"></ol>
+      <ol class="visually-hidden" aria-label="公交站序" data-bus="stations"></ol>
       <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-bus="announcer"></div>
     `;
     mount.append(root); this.ui = root;
   }
-  private async load(token: number) {
+  private async load(token: number, lineId?: string) {
     try {
-      const { manifest, route, driving } = await loadBusData(undefined, this.host.assetUrl);
+      const data = await loadBusData(lineId, undefined, this.host.assetUrl);
       if (token !== this.loadToken || !this.ui) return;
-      this.simulation = new BusSimulation(route, driving);
-      this.scene?.dispose();
-      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-      this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, route, manifest, driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered' });
-      this.exposeAuditHook();
-      const stations = this.ui.querySelector('[data-bus="stations"]')!;
-      for (const stop of route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; stations.append(item); }
-      this.controls = new BusControls(this.ui, this.simulation, this.scene);
-      this.updateHud();
+      this.mount(data);
     } catch (error) { if (token === this.loadToken) this.showError(error); }
+  }
+  private mount(data: BusLineData) {
+    if (!this.ui) return;
+    this.lineId = data.line.id;
+    this.canvas.setAttribute('aria-label', `${data.line.name} ${data.line.direction} ${data.line.stops} 站三维模拟。使用按钮开始、暂停、复位、切换视角、线路和画质`);
+    this.simulation = new BusSimulation(data.route, data.driving);
+    this.scene?.dispose();
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered' });
+    this.exposeAuditHook();
+    const stations = this.ui.querySelector('[data-bus="stations"]')!;
+    stations.replaceChildren();
+    stations.setAttribute('aria-label', `${data.line.name} ${data.line.direction} ${data.line.stops} 站`);
+    for (const stop of data.route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; stations.append(item); }
+    this.controls = new BusControls(this.ui, this.simulation, this.scene, {
+      lines: data.registry.lines,
+      current: data.line.id,
+      onSelect: id => { void this.switchLine(id); },
+    });
+    this.updateHud();
+  }
+  private async switchLine(id: string) {
+    if (!this.ui || this.switching || id === this.lineId) return;
+    this.switching = true;
+    this.controls?.setLineBusy(true);
+    const token = ++this.loadToken;
+    try {
+      const data = await loadBusData(id, undefined, this.host.assetUrl);
+      if (token !== this.loadToken || !this.ui) return;
+      this.controls?.dispose(); this.controls = null;
+      this.scene?.dispose(); this.scene = null;
+      this.simulation = null;
+      const stations = this.ui.querySelector('[data-bus="stations"]');
+      stations?.replaceChildren();
+      startLoadingAudit();
+      this.mount(data);
+    } catch (error) {
+      this.controls?.setLineBusy(false);
+      this.showError(error);
+    } finally {
+      this.switching = false;
+    }
   }
   private updateHud() {
     if (!this.ui || !this.simulation) return;
@@ -73,10 +111,11 @@ export class BusGame extends BaseGame {
     if (!this.presentationPaused && !document.hidden) this.simulation?.update(dt);
   }
   draw(_ctx: CanvasRenderingContext2D) {
+    this.frames++;
     if (this.scene && this.simulation) { this.scene.render(this.simulation.snapshot(), 0, this.rawDt); this.updateHud(); return; }
     this.ctx.fillStyle = '#102a36'; this.ctx.fillRect(0, 0, this.width, this.height);
     this.ctx.fillStyle = '#eef6f4'; this.ctx.textAlign = 'center'; this.ctx.font = '500 24px sans-serif';
-    this.ctx.fillText('Carrick Bus Sim · 深圳 M288', this.width / 2, this.height / 2 - 18);
+    this.ctx.fillText('Carrick Bus Sim · 深圳公交', this.width / 2, this.height / 2 - 18);
     this.ctx.font = '16px sans-serif'; this.ctx.fillText('正在载入本地线路与 500m 分块…', this.width / 2, this.height / 2 + 24);
   }
   setViewport(viewport: GameViewport) { this.resizeLogicalViewport(viewport); }
@@ -100,7 +139,7 @@ export class BusGame extends BaseGame {
   getFrameTelemetry() { return null; }
   getDiagnostics() {
     return {
-      ...(this.simulation?.snapshot() || {}), ...(this.scene?.diagnostics() || {}),
+      ...(this.simulation?.snapshot() || {}), ...(this.scene?.diagnostics() || {}), line: this.lineId,
       surfaces: this.scene?.surfaceAudit() || null,
       performance: this.scene?.performanceSnapshot() || null, dataSource: 'frozen Amap + Geofabrik OSM',
     };
@@ -116,6 +155,10 @@ export class BusGame extends BaseGame {
     const state = () => this.simulation?.snapshot() ?? null;
     (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
       getState: state,
+      lineId: () => this.lineId,
+      frames: () => this.frames,
+      sceneDebug: () => this.scene?.debugState() ?? null,
+      switchLine: (id: string) => { void this.switchLine(id); return id; },
       setDistance: (distance: number) => { this.simulation?.jumpTo(distance); return state(); },
       setRunning: (running: boolean) => { if (running) this.simulation?.start(); else this.simulation?.pause(); return state(); },
       setMode: (mode: 'auto' | 'manual') => { this.simulation?.setMode(mode); return state(); },
