@@ -1,6 +1,6 @@
 # Carrick Games
 
-A repository of 29 browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
+A repository of 30 browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
 
 Live site: https://games.carrick7.com/
 
@@ -8,10 +8,11 @@ Live site: https://games.carrick7.com/
 
 ## Games
 
-The repository contains these 29 playable games. The live game's library follows `/games/index.json`; delisted workspaces and their historical resources are retained:
+The repository contains these 30 playable games. The live game's library follows `/games/index.json`; delisted workspaces and their historical resources are retained:
 
 | Game | Chinese | Type |
 |------|---------|------|
+| Carrick Bus Sim | 深圳公交 3D 模拟 | Casual |
 | Gacha | 抽卡 | Casual |
 | Parking | 停车 | Casual |
 | Warm Villa | 暖居别墅 | Casual |
@@ -99,7 +100,7 @@ Opening the library refreshes the catalog without swapping a running release. **
 ```text
 apps/shell/           Thin host: navigation, loading, preferences and shell UI
   src/ public/ tests/
-games/<id>/          29 independent @carrick/game-<id> packages
+games/<id>/          30 independent @carrick/game-<id> packages
   package.json       Own SemVer and declared dependencies
   game.json          Localized metadata, controls, icon and cover references
   src/index.ts       id, version, apiVersion: 1, create(host)
@@ -110,7 +111,7 @@ scripts/             Workspace validation, builds and release orchestration
 tests/               Generic shell/release contracts and reusable support
 ```
 
-This is an npm-workspaces monorepo with **one root lockfile** and **Node.js ≥22.18.0**. It uses TypeScript, Vite, Canvas 2D, Vitest and Playwright. The existing `three` dependency is limited to CS, CS Kimi and Villa; no new runtime dependency is introduced.
+This is an npm-workspaces monorepo with **one root lockfile** and **Node.js ≥22.18.0**. It uses TypeScript, Vite, Canvas 2D, Vitest and Playwright. The existing `three` dependency is limited to CS, CS Kimi, Villa and Carrick Bus Sim; no additional external runtime library is introduced.
 
 - `/games/index.json` is the permanent API-1 discovery endpoint.
 - Each game owns `/games/<id>/<SemVer>/<40-character-sha>/entry.js` and its CSS, chunks, bundled SDK/dependencies, assets, icon and `cover.webp` in the same immutable release.

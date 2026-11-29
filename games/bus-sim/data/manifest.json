@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "project": "Carrick Bus Sim",
+  "line": "M288",
+  "direction": "outbound",
+  "sources": {
+    "amap": {
+      "file": "data/snapshots/amap/m288-outbound.raw.json",
+      "sha256": "674c50ef0132e4d0b5b15edd8db32ea853973b0d4a73087e033f3356f8ed9173"
+    },
+    "geofabrik": {
+      "sourceUrl": "https://download.geofabrik.de/asia/china.html",
+      "sha256": "da94d1e76b43b829298dd319888a6a5b1b0fd17dd0e556bcb900d901566365fc",
+      "database": "data/snapshots/osm/m288-corridor.sqlite"
+    }
+  },
+  "coordinateSystems": {
+    "amap": "GCJ-02",
+    "osm": "WGS84",
+    "runtime": "local ENU metres"
+  },
+  "generator": "build-packs.mjs v1",
+  "routeMatching": "global directed-road matching v1",
+  "route": {
+    "sourceDistanceMeters": 15668,
+    "snappedDistanceMeters": 15913.189227767103,
+    "distanceDelta": 0.015649044406886848,
+    "stops": 31,
+    "wayIds": [
+      "1062096247",
+      "1268709982",
+      "776892286",
+      "1229880327",
+      "797641303",
+      "776892284",
+      "1050458821",
+      "733419318",
+      "724737800",
+      "948167846",
+      "727096113",
+      "948167833",
+      "1463853516",
+      "948167831",
+      "1463853515",
+      "496932790",
+      "730435933",
+      "730435944",
+      "534700542",
+      "1349868271",
+      "1349868274",
+      "270556241",
+      "313268142",
+      "1211996355",
+      "1211996349",
+      "1211996347",
+      "1215698222",
+      "1131870234",
+      "1350045119",
+      "1350045122",
+      "1211996350",
+      "270556948",
+      "534700485",
+      "779736127",
+      "1408596253",
+      "589440335",
+      "779736141",
+      "1075663916",
+      "1075663918",
+      "1075663915",
+      "779736143",
+      "166442840",
+      "779736121",
+      "779736122",
+      "589440339",
+      "977879487",
+      "1350045117",
+      "1239573686",
+      "977879488",
+      "977879479"
+    ]
+  },
+  "runtime": {
+    "manifest": "public/packs/manifest.json",
+    "bytes": 55382,
+    "sha256": "a87c94b60a1c84a0539909280c1a62e603f36ee219f2fcc11d145f502aef58a0"
+  }
+}

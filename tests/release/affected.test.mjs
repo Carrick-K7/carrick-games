@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyLockChanges, classifyManifestChanges, compareSemver, impactOfPaths, selectAffected } from '../../scripts/affected.mjs';
+import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, impactOfPaths, selectAffected } from '../../scripts/affected.mjs';
 
 // Tiny data-only fixtures: deliberately no application parser, Git, filesystem or cache.
 const workspace = (id, dir, dependencies = {}) => ({ id, dir, pkg: { name: `@fixture/${id}`, version: '1.0.0', dependencies } });
@@ -443,6 +443,65 @@ test('PR ignores pending baselines and docs-only PRs select nothing', () => {
 
 test('PR version-only workspace lock changes stay owner-only and never publish', () => {
   assert.deepEqual(flags(select({ mode: 'pr', triggerPaths: ['package-lock.json'], triggerLockChanges: { global: false, owners: ['snake'] } })), expected(['snake'], true, false));
+});
+
+test('PR complete profile entries target only their owners without the shared full gate', () => {
+  const diff = [
+    'diff --git a/tests/support/profiles.ts b/tests/support/profiles.ts',
+    '@@ -1,0 +1,1 @@',
+    "+  { id: 'snake', keys: ['Space'], delayMs: 1500 },",
+    "-  { id: 'pong', keys: ['ArrowUp'], delayMs: 2000 },",
+  ].join('\n');
+  const profileIds = classifyProfileDiff(diff);
+  assert.deepEqual(profileIds, ['pong', 'snake']);
+  const result = select({ mode: 'pr', triggerPaths: ['tests/support/profiles.ts'], triggerProfileIds: profileIds });
+  assert.deepEqual(flags(result), expected(['snake', 'pong'], false, false));
+  assert.equal(result.full, false);
+  assert.match(result.targets[0].reasons.join(' '), /trigger:profile:snake/);
+});
+
+test('PR selector and contract edits rely on the plan job, not the shared full gate', () => {
+  const contractPaths = ['scripts/affected.mjs', 'scripts/ci.mjs', 'tests/release/affected.test.mjs'];
+  for (const path of contractPaths) {
+    assert.deepEqual(select({ mode: 'pr', triggerPaths: [path] }), { targets: [], full: false });
+  }
+  const mixed = select({ mode: 'pr', triggerPaths: [...contractPaths, 'games/snake/src/index.ts'] });
+  assert.equal(mixed.full, false);
+  assert.deepEqual(flags(mixed), expected(['snake'], true, false));
+});
+
+test('main and other verification inputs still require the shared full gate in PRs', () => {
+  for (const path of ['scripts/affected.mjs', 'scripts/ci.mjs', 'tests/release/affected.test.mjs']) {
+    const result = select({ mode: 'main', triggerPaths: [path] });
+    assert.equal(result.full, true);
+    assert.deepEqual(targetIds(result), ids);
+  }
+  for (const path of ['scripts/check.mjs', 'scripts/release-store.mjs', '.github/workflows/deploy.yml', 'tests/fixtures/state.json']) {
+    const result = select({ mode: 'pr', triggerPaths: [path] });
+    assert.equal(result.full, true);
+    assert.deepEqual(targetIds(result), ids);
+  }
+});
+
+test('main never uses the PR profile shortcut', () => {
+  const result = select({ mode: 'main', triggerPaths: ['tests/support/profiles.ts'], triggerProfileIds: ['snake'] });
+  assert.equal(result.full, true);
+  assert.deepEqual(flags(result), expected(ids, false, false, true));
+});
+
+test('partial or shared profile edits fail safe to full PR verification', () => {
+  for (const line of ["+  keys: ['Space'],", "+  delayMs: 1000,", '+  // comment', '+function helper() {}']) {
+    assert.equal(classifyProfileDiff(line), null);
+  }
+  const result = select({ mode: 'pr', triggerPaths: ['tests/support/profiles.ts'], triggerProfileIds: null });
+  assert.equal(result.full, true);
+  assert.deepEqual(targetIds(result), ids);
+});
+
+test('an unknown profile owner also forces full verification', () => {
+  const result = select({ mode: 'pr', triggerPaths: ['tests/support/profiles.ts'], triggerProfileIds: ['not-a-game'] });
+  assert.equal(result.full, true);
+  assert.deepEqual(targetIds(result), ids);
 });
 
 test('unknown source baseline forces full verification and blocks only its target', () => {

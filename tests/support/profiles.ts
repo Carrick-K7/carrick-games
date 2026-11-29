@@ -28,6 +28,7 @@ export const KEYBOARD_GAMES: GameProfile[] = [
   { id: 'bubbleshooter', keys: ['ArrowLeft', 'ArrowRight', 'Space'], delayMs: 2000 },
   { id: '2048', keys: ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'], delayMs: 1500 },
   { id: 'red-homestead', keys: ['ArrowLeft', 'ArrowRight', 'b', 'Escape'], delayMs: 500 },
+  { id: 'bus-sim', keys: ['Space', '1', '2', '3', 'r'], delayMs: 1500 },
 ];
 
 export const CLICK_GAMES: GameProfile[] = [

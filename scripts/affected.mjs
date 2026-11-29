@@ -89,6 +89,17 @@ function verificationPath(path) {
     || path.startsWith('.github/');
 }
 
+// The plan job runs `node --test tests/release/*.test.mjs` before selection. A PR
+// that changes only the selector or its contract tests is already checked there;
+// sending that PR through every game's full suite cannot exercise the change
+// further. Keep this PR-only and narrow: main and every other verification path
+// still require the shared full gate.
+const PR_SELECTION_CONTRACT_PATHS = new Set(['scripts/affected.mjs', 'scripts/ci.mjs']);
+function prSelectionContractPath(path) {
+  return PR_SELECTION_CONTRACT_PATHS.has(path)
+    || /^tests\/release\/[^/]+\.test\.mjs$/.test(path);
+}
+
 // Developer tooling that neither the build nor any test consumes. Its only output
 // is tracked game assets, which are classified on their own, so changing it alone
 // cannot alter a published byte or a verification result. Treating such a file as
@@ -270,15 +281,38 @@ export function classifyManifestChanges(beforeManifest, afterManifest) {
 }
 
 /**
+ * A PR may target game profiles only when every changed source line is a complete
+ * profile entry with an explicit id. Shared helper edits, partial entries and
+ * unrecognised changes return null, so the caller keeps full verification.
+ */
+export function classifyProfileDiff(diff) {
+  if (typeof diff !== 'string' || !diff) return null;
+  const ids = new Set();
+  for (const line of diff.split('\n')) {
+    if (!/^[+-]/.test(line) || /^(?:\+\+|---)/.test(line)) continue;
+    const text = line.slice(1).trim();
+    if (!text) continue;
+    const match = /^\{\s*id:\s*'([a-z0-9]+(?:-[a-z0-9]+)*)',/.exec(text);
+    if (!match) return null;
+    ids.add(match[1]);
+  }
+  return ids.size ? [...ids].sort() : null;
+}
+
+/**
  * selectAffected({components, libraries=[], pendingPathsById={}, triggerPaths=[],
  *   lockChangesById={}, triggerLockChanges=null, manifestChangesById={},
- *   triggerManifestChanges=null, unknownBaseIds=[], bootstrap=false, mode='main'})
+ *   triggerManifestChanges=null, unknownBaseIds=[], bootstrap=false, mode='main', triggerProfileIds=null})
  * -> {targets:[{id, runtime, test, publish, full, error?, reasons:string[]}], full}
  *
  * Main: inspect EACH component's own handledRevision..HEAD paths for runtime only;
  * never union baselines. Event before..HEAD paths select verification only. Thus an
  * unshipped runtime edit survives a later docs push, but old test/CI changes do not.
  * PR: trigger paths are merge-base..merge-commit; ignore pending diffs, never publish.
+ * PR profile entries can target explicit game ids supplied by the caller. Ambiguous,
+ * partial or unknown profile edits keep full verification; main never uses this shortcut.
+ * PR-only selector/contract edits rely on the plan job's release tests instead of the
+ * shared full gate; main still verifies them across every component.
  * Shared pending runtime changes require full verification, but only components
  * whose own baselines contain them can publish. `full` is copied to each target.
  * Unknown bases force full verification and a per-id publication-blocking error;
@@ -290,10 +324,11 @@ export function selectAffected({
   components, libraries = [], pendingPathsById = {}, triggerPaths = [],
   lockChangesById = {}, triggerLockChanges = null, unknownBaseIds = [],
   manifestChangesById = {}, triggerManifestChanges = null,
-  bootstrap = false, mode = 'main',
+  bootstrap = false, mode = 'main', triggerProfileIds = null,
 }) {
   if (!['main', 'pr'].includes(mode)) throw new TypeError(`Unknown selection mode: ${mode}`);
   if (!object(pendingPathsById) || !object(lockChangesById) || !object(manifestChangesById) || !Array.isArray(unknownBaseIds)) throw new TypeError('Invalid baseline inputs');
+  if (triggerProfileIds !== null && (!Array.isArray(triggerProfileIds) || !triggerProfileIds.every(id => typeof id === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)))) throw new TypeError('Invalid profile target ids');
   const index = workspaceIndex(components, libraries);
   const targets = new Map();
   let full = false;
@@ -304,8 +339,18 @@ export function selectAffected({
   const merge = (id, target, prefix, runtime) => {
     for (const reason of target.reasons) addImpact(targets, id, runtime, `${prefix}:${reason}`);
   };
-  const trigger = pathImpact(triggerPaths, index, triggerLockChanges, false, triggerManifestChanges);
+  const profilePath = 'tests/support/profiles.ts';
+  const directedProfiles = mode === 'pr' && triggerPaths.includes(profilePath) && triggerProfileIds !== null;
+  const impactPaths = triggerPaths.filter(path => !(directedProfiles && path === profilePath)
+    && !(mode === 'pr' && prSelectionContractPath(path)));
+  const trigger = pathImpact(impactPaths, index, triggerLockChanges, false, triggerManifestChanges);
   full ||= trigger.full;
+  if (directedProfiles) {
+    for (const id of triggerProfileIds) {
+      if (!index.byId.get(id)?.component) verifyAll(`profile-unknown:${id}`);
+      else addImpact(targets, id, false, `trigger:profile:${id}`);
+    }
+  }
   for (const [id, target] of trigger.targets) merge(id, target, 'trigger', mode === 'pr' && target.runtime);
   if (mode === 'main') {
     for (const { id } of components) {
