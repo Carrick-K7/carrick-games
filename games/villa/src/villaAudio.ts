@@ -44,7 +44,7 @@ interface Engine extends AudioGraph {
   filter: BiquadFilterNode;
 }
 interface LocalLoop extends AudioGraph { gain: GainNode }
-const OUTDOOR_ROOMS = new Set(['garden', 'fields', 'driving-course', 'pond', 'stream', 'terrace', 'balcony']);
+const OUTDOOR_ROOMS = new Set(['garden', 'fields', 'driving-course', 'airport-road', 'airport-terminal', 'pond', 'stream', 'terrace', 'balcony']);
 const GESTURES = new Set(['keydown', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'click']);
 const MAX_VOICES = 24;
 const MIX_INTERVAL = 1 / 20;

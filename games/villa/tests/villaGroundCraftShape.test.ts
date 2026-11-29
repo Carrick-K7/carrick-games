@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { addVillaDistantRidges } from '../src/villaDistantRidges.js';
+import { addVillaRollingDowns } from '../src/villaRollingDowns.js';
 import { addVillaFenceRail, addVillaFencePost } from '../src/villaEstateCraft.js';
 import { VillaModelBuilder, villaMaterial } from '../src/villaModel.js';
 import { fieldStone } from '../src/villaNatureGeometry.js';
@@ -8,8 +8,7 @@ import { createVillaOutdoorModel } from '../src/villaOutdoorModel.js';
 import { VILLA_SWING } from '../src/villaOutdoor.js';
 import { createVillaEstateModel } from '../src/villaEstateModel.js';
 import { VILLA_ESTATE_FIELDS, villaTerrainHeight, VILLA_POND } from '../src/villaEstateLayout.js';
-import { createVillaPeripheralLandscape } from '../src/villaAlpineFoothills.js';
-import { VillaAlpineRoad } from '../src/villaAlpineRoad.js';
+import { VILLA_AIRFIELD_STANDS } from '../src/villaValleyAirfield.js';
 import { createVillaStreamModel } from '../src/villaStreamModel.js';
 import { VILLA_STREAM_BRIDGE, villaStreamBridgeHeight } from '../src/villaStream.js';
 
@@ -21,22 +20,19 @@ function top(mesh: THREE.Object3D, x: number, z: number, from = 80) {
   const hit = new THREE.Raycaster(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0)).intersectObject(mesh)[0]; return hit?.point.y;
 }
 describe('folded terrain, timber joints, rocks and canvas sections', () => {
-  it('has a real lower spur, a basin and a higher separate divide on every side', () => {
-    const r = fixture(), hill = addVillaDistantRidges(r,11,52); createVillaPeripheralLandscape(r); r.updateMatrixWorld(true);
-    // Actual distances down four differently oriented valley cross-sections, not four copies of an ellipse.
-    for (const [axis,along,lo,hi] of [['west',48,108,203],['north',8,64,173],['east',15,170.5,212],['south',4,184,248]] as const) {
-      const heights: number[] = [];
-      for (let k=lo;k<hi;k+=.75) {
-        const x=axis==='west'?-k:axis==='east'?k:along, z=axis==='north'?-k:axis==='south'?k:along;
-        heights.push(top(r,x,z,120) ?? -1.14); // the actual exterior grass plane below the folds
+  it('models near shoulders, intervening swales, and more distant crests as real metre-scale relief', () => {
+    const r = addVillaRollingDowns(fixture()); r.updateMatrixWorld(true);
+    // Look outward through the west terrace, north walk, apron and road bend.
+    // Sample the rendered triangles, not the spline data or the finish colours.
+    for (const [side,x,z,dx,dz] of [['west',-40,5.7,-1,0],['north',-4,-52,0,-1],['east',164,3,1,0],['south',55,195,0,1]] as const) {
+      const h=Array.from({length:111},(_,i)=>Math.max(-1.14,top(r,x+2*i*dx,z+2*i*dz)??-1.14));
+      let swale=false;
+      for(let i=6;i<h.length-6;i++) {
+        if (Math.max(...h.slice(0,i-5))-h[i]!>1 && Math.max(...h.slice(i+6))-h[i]!>5) swale=true;
       }
-      let divides = 0;
-      for(let i=1;i<heights.length-1;i++) if (heights[i-1]>heights[i] && heights[i+1]>=heights[i]) {
-        if(Math.max(...heights.slice(0,i))-heights[i]>3 && Math.max(...heights.slice(i))-heights[i]>8) divides++;
-      }
-      expect(divides,axis+' folded cross-section').toBeGreaterThan(0);
+      expect(swale,`${side} has an actual hollow between different shoulders`).toBe(true);
     }
-    expect(top(hill,11,52)).toBeUndefined(); expect(meshes(hill)).toHaveLength(1);
+    expect(top(r,11,52)).toBeUndefined();
   });
   it('uses differing non-radial stone bedding planes, rather than rotating the same icosahedron', () => {
     const signatures = new Set<string>();
@@ -76,15 +72,15 @@ describe('folded terrain, timber joints, rocks and canvas sections', () => {
     for (let i = 0; i < p.count; i++) if (p.getZ(i) < .002 && p.getZ(i) > -.002 && p.getY(i) > .91 && p.getY(i) < .945) ends.add(Math.round(Math.abs(p.getX(i)) * 1000));
     expect(ends.has(23)).toBe(true); expect(ends.has(32)).toBe(false);
   });
-  it('carries the public road on a real five-span masonry vault with daylight between each pair of piers', () => {
-    const r=fixture(), road=new VillaAlpineRoad(); createVillaPeripheralLandscape(r); r.updateMatrixWorld(true);
-    const stone=r.getObjectByName('alpine/west')!, span=(road.bridgeEnd-road.bridgeStart)/5;
-    const across=(s:number,h:number)=>{ const p=road.at(s);return new THREE.Raycaster(new THREE.Vector3(p.x+5*p.nx,p.y+h,p.z+5*p.nz),new THREE.Vector3(-p.nx,0,-p.nz),0,10).intersectObject(stone); };
-    for(let i=0;i<5;i++) {
-      const mid=road.bridgeStart+(i+.5)*span;
-      expect(across(mid,-1.72),`daylight in span ${i}`).toHaveLength(0);
-      expect(across(mid,-.51)[0]?.distance,'actual stone spandrel').toBeLessThan(1.1);
-      if (i) expect(across(road.bridgeStart+i*span,-3.1)[0]?.distance,'pier meeting the water and springer').toBeLessThan(1.1);
+  it('leaves apron-level aircraft, terminal and runway sightlines open from low and terrace eyes', () => {
+    const r=addVillaRollingDowns(fixture()); r.updateMatrixWorld(true);
+    const targets=[...VILLA_AIRFIELD_STANDS,{x:110,z:59},{x:140.8,z:-65},{x:140.8,z:83}];
+    for(const [x,y,z] of [[-18,8.85,5.7],[23.8,8.85,3.2],[62,1.65,15],[-37,1.65,-51],[14,2.3,161],[54,2.7,194]]) {
+      const eye=new THREE.Vector3(x,y,z);
+      for(const t of targets) {
+        const direction=new THREE.Vector3(t.x,.84,t.z).sub(eye), range=direction.length();
+        expect(new THREE.Raycaster(eye,direction.normalize(),0,range).intersectObject(r)).toHaveLength(0);
+      }
     }
   });
   it('slings camping fabric between its side rails and rounds the swing cushion between sewn welts', () => {

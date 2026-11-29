@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { VILLA_GARAGE_EXTENT, villaTerrainHeight } from './villaEstateLayout.js';
+import { VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, villaTerrainHeight } from './villaEstateLayout.js';
+import { VILLA_SOUTH_GATE } from './villaSouthGateLayout.js';
 import { villaStreamBridgeHeight } from './villaStream.js';
 
 export type TyreCut = 'aero' | 'utility' | 'split' | 'scooter';
@@ -85,11 +86,18 @@ export type MotorTyre = ReturnType<ReturnType<typeof motorTyreStock>['mount']>;
  * apron, shoulder and overlapping junction heights without a second road layout,
  * raycasting the estate on every frame, or any changes to vehicle suspension. */
 const roadFields = new WeakMap<THREE.Object3D, ReturnType<typeof readRoad>>();
-function readRoad(road: THREE.Object3D) {
+const airportFields = new WeakMap<THREE.Object3D, () => ReturnType<typeof readRoad>>();
+/** The approach is installed after the vehicle rigs. Index its single opaque
+ * batch once per scene, only when the first vehicle reaches the throat. */
+export function registerVillaAirportContact(scene:THREE.Object3D, approach:THREE.Object3D) {
+  let field:ReturnType<typeof readRoad>|undefined;
+  airportFields.set(scene,()=>field??=readRoad(approach,true));
+}
+function readRoad(road: THREE.Object3D, wholeBatch=false) {
   const cell = 3, key = (x: number, z: number) => x + 2048 * z;
   const surfaces: { p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; ix: THREE.BufferAttribute | null; bins: Map<number, number[]> }[] = [];
   for (const mesh of road.children) {
-    if (!(mesh instanceof THREE.Mesh) || !['estate-road-asphalt','estate-road-shoulder'].includes(mesh.material.name)) continue;
+    if (!(mesh instanceof THREE.Mesh) || !wholeBatch && !['estate-road-asphalt','estate-road-shoulder'].includes(mesh.material.name)) continue;
     const p = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index, bins = new Map<number, number[]>();
     for (let i = 0; i < (ix?.count ?? p.count); i += 3) {
       const a = ix?.getX(i) ?? i, b = ix?.getX(i+1) ?? i+1, c = ix?.getX(i+2) ?? i+2;
@@ -152,10 +160,13 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
   // The receiver is NOT a body part; it has its own yaw-only frame and neither
   // swings with a kickstand nor enlarges the solid vehicle's leaf/collider bounds.
   let prevX=NaN,prevZ=NaN,prevYaw=NaN,road:ReturnType<typeof readRoad>|undefined;
+  let airport:typeof road, activeAirport:typeof road;
   const meadow=parent.getObjectByName('estate-lawn');
   const inGarage=(x:number,z:number)=>x>=VILLA_GARAGE_EXTENT.minX && x<=VILLA_GARAGE_EXTENT.maxX && z>=VILLA_GARAGE_EXTENT.minZ && z<=VILLA_GARAGE_EXTENT.maxZ;
   const ground=(x:number,z:number)=>{
-    const height=inGarage(x,z) ? .015 : villaStreamBridgeHeight(x,z) ?? (villaTerrainHeight(x,z) - (meadow ? .022 : 0));
+    const finish=activeAirport?.(x,z,-Infinity)??-Infinity;
+    if(finish!==-Infinity && (x>VILLA_ESTATE_BOUNDS.maxX||z>VILLA_ESTATE_BOUNDS.maxZ))return finish;
+    const height=Math.max(finish,inGarage(x,z) ? .015 : villaStreamBridgeHeight(x,z) ?? (villaTerrainHeight(x,z) - (meadow ? .022 : 0)));
     return road ? road(x,z,height) : height;
   };
   const bearing=new THREE.Vector3(),inverse=new THREE.Matrix4(),local=new THREE.Matrix4();
@@ -163,6 +174,9 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
     let addedRoad=false;
     if (!road) { const r=parent.getObjectByName('garden-road'); if(r){road=roadFields.get(r)??readRoad(r);roadFields.set(r,road);addedRoad=true;} }
     const {x,y,z}=root.position, yaw=root.rotation.y, c=Math.cos(yaw),s=Math.sin(yaw);
+    const atAirport=x>VILLA_ESTATE_BOUNDS.maxX||z>VILLA_ESTATE_BOUNDS.maxZ||(z>146&&Math.abs(x-VILLA_SOUTH_GATE.x)<17);
+    if(atAirport&&!airport){airport=airportFields.get(parent)?.();if(airport)addedRoad=true;}
+    activeAirport=atAirport?airport:undefined;
     if (addedRoad||x!==prevX||z!==prevZ||yaw!==prevYaw) {
       mesh.position.set(x,y,z); mesh.rotation.y=yaw;
       for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getZ(i);p.setY(i,ground(x+c*a+s*b,z-s*a+c*b)-y+.004);}
@@ -173,7 +187,7 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
       skin.updateWorldMatrix(true,false); local.multiplyMatrices(inverse,skin.matrixWorld);
       bearing.set(0,-hub,0).applyMatrix4(local);
       // No lawn/road mesh in an isolated rig: keep the nominal terrain tangent datum.
-      const finish = meadow || road || inGarage(bearing.x,bearing.z) ? ground(bearing.x,bearing.z)-bearing.y : 0;
+      const finish = meadow || road || activeAirport || inGarage(bearing.x,bearing.z) ? ground(bearing.x,bearing.z)-bearing.y : 0;
       skin.morphTargetInfluences![0]=THREE.MathUtils.clamp(finish / (.07*local.elements[5]),-.46,1);
     }
   };

@@ -1,5 +1,6 @@
 import { VILLA_ESTATE_ROAD_PATHS } from './villaDrivingCourse.js';
-import { VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT } from './villaEstateLayout.js';
+import { VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, villaEstateContains } from './villaEstateLayout.js';
+import { VILLA_AIRPORT_APPROACH_STATIONS, villaAirportApproachContains } from './villaAirportApproachLayout.js';
 import type { VillaDrivingInput, VillaDrivingPose } from './villaDriving.js';
 
 /** One-key parking: build a route from wherever a car stands to its own bay and
@@ -25,6 +26,18 @@ export interface VillaParkRun {
   failed: '' | 'blocked' | 'lost';
 }
 export const VILLA_PARK_CRUISE = 4.6;
+// Plans are immutable after engagement. Do not remeasure hundreds of road
+// segments every frame just to decide whether the car is still advancing.
+const lengths = new WeakMap<VillaParkPoint[], Float64Array>();
+function remainingLengths(points: VillaParkPoint[]) {
+  let distances=lengths.get(points);
+  if (!distances) {
+    distances=new Float64Array(points.length);
+    for(let i=points.length-2;i>=0;i--){const a=points[i]!,b=points[i+1]!;distances[i]=distances[i+1]!+Math.hypot(b.x-a.x,b.z-a.z);}
+    lengths.set(points,distances);
+  }
+  return distances;
+}
 const VILLA_PARK_SAMPLE = 1.6;
 /** Two paths meet where their samples come this close; the authored junctions
  *  are 4-6 m apart, so a tighter value would split the network. */
@@ -83,7 +96,7 @@ function roadGraph(): { nodes: Node[]; edges: number[][] } {
 }
 let cachedGraph: { nodes: Node[]; edges: number[][] } | null = null;
 const graph = () => (cachedGraph ??= roadGraph());
-function nearestNode(points: VillaParkPoint[] | Node[], x: number, z: number): number {
+function nearestNode(points: readonly VillaParkPoint[], x: number, z: number): number {
   let best = 0, bestDistance = Infinity;
   for (let i = 0; i < points.length; i++) {
     const d = Math.hypot(points[i].x - x, points[i].z - z);
@@ -133,6 +146,8 @@ function smoothRoute(points: VillaParkPoint[]): VillaParkPoint[] {
 /** Route from the vehicle to its bay: the apron and bay last, the road graph in
  *  between, and a short straight leg first when the car is off the network. */
 export function villaParkRoute(vehicle: VillaParkVehicle, pose: VillaDrivingPose): VillaParkPoint[] {
+  const exterior = !villaEstateContains(pose.x,pose.z);
+  if (exterior && !villaAirportApproachContains(pose.x,pose.z)) return [];
   const bay = villaParkBay(vehicle);
   const apron = { ...APRIL_ENTRY }, tail: VillaParkPoint[] = [apron, { x: bay.x, z: apron.z }, { x: bay.x, z: bay.z }];
   // Inside the garage but not in its bay: leave through the nearest door first,
@@ -146,14 +161,24 @@ export function villaParkRoute(vehicle: VillaParkVehicle, pose: VillaDrivingPose
   // On the apron or the drive: straight in through the bay's own door.
   if (pose.x > VILLA_GARAGE_EXTENT.minX - 2 && pose.z < VILLA_GARAGE_EXTENT.maxZ + 8) return [{ x: pose.x, z: pose.z }, ...tail];
   const { nodes, edges } = graph();
-  const start = nearestNode(nodes, pose.x, pose.z), goal = nearestNode(nodes, apron.x, apron.z);
+  // The original graph is unchanged: do not connect a close-looking point
+  // on the east side to a road on the other side of the property fence.
+  const spur = VILLA_AIRPORT_APPROACH_STATIONS, join = exterior ? spur[0]! : pose;
+  const start = nearestNode(nodes, join.x, join.z), goal = nearestNode(nodes, apron.x, apron.z);
   const route = shortestPath(nodes, edges, start, goal).map(index => ({ x: nodes[index]!.x, z: nodes[index]!.z }));
-  return [{ x: pose.x, z: pose.z }, ...smoothRoute(route), ...tail];
+  if (!exterior) return [{ x: pose.x, z: pose.z }, ...smoothRoute(route), ...tail];
+  const approach: VillaParkPoint[] = [{ x:pose.x,z:pose.z }];
+  for (let i=nearestNode(spur,pose.x,pose.z);i>0;i--) {
+    const p=spur[i]!, a=approach[approach.length-1]!;
+    if (Math.hypot(p.x-a.x,p.z-a.z)>.15) approach.push({x:p.x,z:p.z});
+  }
+  return [...smoothRoute([...approach,...route]),...tail];
 }
 /** Auto-park needs a car that is out on the estate or already sitting in its
  *  bay. One left sideways on the garage floor has to be driven out first: no
  *  amount of pursuit gets a 5 m car out of that corner honestly. */
 export function villaParkAvailable(vehicle: VillaParkVehicle, pose: VillaDrivingPose): boolean {
+  if (!villaEstateContains(pose.x,pose.z)) return villaAirportApproachContains(pose.x,pose.z);
   const insideGarage = pose.x > VILLA_GARAGE_EXTENT.minX - 1 && pose.x < VILLA_GARAGE_EXTENT.maxX + 1
     && pose.z > VILLA_GARAGE_EXTENT.minZ - 1 && pose.z < VILLA_GARAGE_EXTENT.maxZ + 2;
   return !insideGarage || villaVehicleParked(vehicle, pose);
@@ -162,6 +187,7 @@ export function villaParkAvailable(vehicle: VillaParkVehicle, pose: VillaDriving
  *  are authored clear of buildings, but the controller cuts corners, so every
  *  waypoint is tested with the caller's own blocking predicate first. */
 export function villaParkRouteClear(points: VillaParkPoint[], blocked: (pose: VillaDrivingPose) => boolean, step = 2): boolean {
+  if (points.length < 2) return false;
   for (let i = 0; i < points.length; i += step) {
     const a = points[i]!, b = points[Math.min(points.length - 1, i + step)]!;
     const yaw = Math.atan2(b.x - a.x, b.z - a.z);
@@ -230,8 +256,8 @@ export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPo
   if (!run.reversing && angle > Math.PI / 2 + .22) run.reversing = true;
   else if (run.reversing && angle < Math.PI / 2 - .22) run.reversing = false;
   run.reverseFor = 0;
-  let routeRemaining = closestDistance + Math.hypot(points[Math.min(points.length - 1, closest + 1)]!.x - projection.x, points[Math.min(points.length - 1, closest + 1)]!.z - projection.z);
-  for (let i = closest + 1; i < points.length - 1; i++) routeRemaining += Math.hypot(points[i + 1]!.x - points[i]!.x, points[i + 1]!.z - points[i]!.z);
+  const following = Math.min(points.length - 1, closest + 1);
+  const routeRemaining = closestDistance + Math.hypot(points[following]!.x - projection.x, points[following]!.z - projection.z) + remainingLengths(points)[following]!;
   if (routeRemaining < run.best - .02) { run.best = routeRemaining; run.noProgress = 0; } else run.noProgress += dt;
   // Pure pursuit: curvature from the bearing to the look-ahead point. Positive
   // steer decreases yaw (villaDriving: right input rolls the nose right), so the

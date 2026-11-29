@@ -1,7 +1,8 @@
 import { VILLA_CAR } from './villaActivities.js';
 import { PLAYER_RADIUS, POOL, villaSupportAt, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { villaStreamContains, villaStreamIntersectsPolygon } from './villaStream.js';
-import { VILLA_ESTATE_BOUNDS, villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainAnchor, villaTerrainBounds, villaTerrainHeight, villaTerrainOrientation } from './villaEstateLayout.js';
+import { VILLA_ESTATE_BOUNDS, villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainAnchor, villaTerrainBounds, villaTerrainHeight, villaTerrainOrientation, villaVehicleLandFits } from './villaEstateLayout.js';
+import { villaAirportApproachContains, villaAirportGateStandingCapFits } from './villaAirportApproachLayout.js';
 
 export interface VillaDrivingState {
   x: number; z: number; yaw: number; speed: number; steering: number;
@@ -80,7 +81,11 @@ function villaVehicleCorridorTouchesBox(a: VillaPosition, b: VillaPosition, box:
 }
 /** No snapping to a floor above/below the terrain, nor unsupported pond exits. */
 export function villaVehicleGroundClear(x: number, z: number, height: number, radius = 0): boolean {
-  if (!villaEstateContains(x, z, radius) || villaPondContains(x, z, radius) || villaStreamContains(x, z, radius)) return false;
+  // Only dismount/standing probes have radius; their whole route may use the
+  // narrow shoulder. Wheels and body edges may not drive off the asphalt.
+  if (!villaEstateContains(x, z, radius)) return villaAirportApproachContains(x,z,radius,radius>0)
+    || villaAirportGateStandingCapFits(x,z,radius,VILLA_ESTATE_BOUNDS.maxZ);
+  if (villaPondContains(x, z, radius) || villaStreamContains(x, z, radius)) return false;
   const probes = radius ? [[0, 0], [-radius, -radius], [-radius, radius], [radius, -radius], [radius, radius]] : [[0, 0]];
   return probes.every(([dx, dz]) => {
     const y = villaTerrainHeight(x + dx, z + dz), support = villaSupportAt(x + dx, z + dz, y, height);
@@ -134,10 +139,12 @@ export function villaCarOverlaps(pose: VillaDrivingPose, box: VillaCollider, pro
 export function villaDrivingPoseBlocked(pose: VillaDrivingPose, obstacles: readonly VillaCollider[], profile = VILLA_SEDAN_PROFILE): boolean {
   if (!validPose(pose)) return true;
   const footprint = villaCarFootprint(pose, profile), l = profile.limits, bounds = villaTerrainBounds(pose, l.halfWidth, l.halfLength, l.height), b = VILLA_DRIVING_BOUNDS;
-  return bounds.minX < b.minX || bounds.maxX > b.maxX || bounds.minZ < b.minZ || bounds.maxZ > b.maxZ
-    || !villaVehicleGroundClear(pose.x, pose.z, l.height) || footprint.some(p => !villaVehicleGroundClear(p.x, p.z, l.height))
+  if (!villaVehicleLandFits(pose,footprint,bounds,l.halfWidth,l.halfLength,l.height)) return true;
+  const touchesEstate = bounds.minX <= b.maxX && bounds.minZ <= b.maxZ;
+  if (touchesEstate && (!villaVehicleGroundClear(pose.x, pose.z, l.height) || footprint.some(p => !villaVehicleGroundClear(p.x, p.z, l.height))
     || villaPondIntersectsPolygon(footprint) || villaStreamIntersectsPolygon(footprint)
-    || VILLA_DRIVING_FIXED_COLLIDERS.some(o => villaCarOverlaps(pose, o, profile)) || obstacles.some(o => villaCarOverlaps(pose, o, profile));
+    || VILLA_DRIVING_FIXED_COLLIDERS.some(o => villaCarOverlaps(pose, o, profile)))) return true;
+  return obstacles.some(o => villaCarOverlaps(pose, o, profile));
 }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const approach = (n: number, target: number, amount: number) => n + clamp(target - n, -amount, amount);

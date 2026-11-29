@@ -1,6 +1,6 @@
 import { PLAYER_RADIUS, POOL, STAIR_HOLE, VILLA_WALL_COLLIDERS, VILLA_RAILS, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { VILLA_ELEVATOR } from './villaElevator.js';
-import { VILLA_ESTATE_BOUNDS, villaPondIntersectsPolygon, villaTerrainAnchor, villaTerrainBounds, villaTerrainHeight, villaTerrainOrientation } from './villaEstateLayout.js';
+import { VILLA_ESTATE_BOUNDS, villaPondIntersectsPolygon, villaTerrainAnchor, villaTerrainBounds, villaTerrainHeight, villaTerrainOrientation, villaVehicleLandFits } from './villaEstateLayout.js';
 import { villaVehicleGroundClear } from './villaDriving.js';
 import { villaStreamIntersectsPolygon } from './villaStream.js';
 
@@ -64,8 +64,9 @@ function groundClear(x: number, z: number, radius = 0): boolean {
 export function villaScooterPoseBlocked(pose: VillaScooterPose, obstacles: readonly VillaCollider[]): boolean {
   if (!validPose(pose)) return true;
   const footprint = villaScooterFootprint(pose), bounds = villaTerrainBounds(pose, VILLA_SCOOTER_LIMITS.halfWidth, VILLA_SCOOTER_LIMITS.halfLength, VILLA_SCOOTER_LIMITS.height), b = VILLA_SCOOTER_BOUNDS;
-  if (bounds.minX < b.minX || bounds.maxX > b.maxX || bounds.minZ < b.minZ || bounds.maxZ > b.maxZ || villaPondIntersectsPolygon(footprint) || villaStreamIntersectsPolygon(footprint)) return true;
-  if (!groundClear(pose.x, pose.z) || footprint.some(p => !groundClear(p.x, p.z))) return true;
+  if (!villaVehicleLandFits(pose,footprint,bounds,VILLA_SCOOTER_LIMITS.halfWidth,VILLA_SCOOTER_LIMITS.halfLength,VILLA_SCOOTER_LIMITS.height)) return true;
+  if (bounds.minX <= b.maxX && bounds.minZ <= b.maxZ && (villaPondIntersectsPolygon(footprint) || villaStreamIntersectsPolygon(footprint)
+    || !groundClear(pose.x, pose.z) || footprint.some(p => !groundClear(p.x, p.z)))) return true;
   return [VILLA_SCOOTER_FIXED_COLLIDERS, VILLA_WALL_COLLIDERS, VILLA_RAILS, obstacles].some(list => list.some(box => villaScooterOverlaps(pose, box)));
 }
 /** Conservative capsule-route test: expanded AABB slabs also protect tight corners. */

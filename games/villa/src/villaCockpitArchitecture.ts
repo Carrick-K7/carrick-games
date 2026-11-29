@@ -3,6 +3,8 @@ import { type VillaModelBuilder } from './villaModel.js';
 import { coachSheet } from './villaCoachwork.js';
 import { bentRail, mix, ovalLoop, roundedLoop, sectionLoft, type P2, type P3 } from './villaVehicleSections.js';
 import { VILLA_ESTATE_ROAD_PATHS } from './villaDrivingCourse.js';
+import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
+import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_ESTATE_BUILDINGS, VILLA_ESTATE_FIELDS, VILLA_POND } from './villaEstateLayout.js';
 import { VILLA_STREAM_SECTIONS } from './villaStream.js';
 
@@ -92,12 +94,16 @@ function estateChart(b:VillaModelBuilder,glass:THREE.MeshBasicMaterial,
     }
   };
   const rect=(l:number,bot:number,r:number,top:number,col:number,layer:number)=>poly([[l,bot],[r,bot],[r,top],[l,top]],col,layer);
-  const bounds=VILLA_ESTATE_BOUNDS,scale=Math.min((w-.017)/(bounds.maxZ-bounds.minZ),(h-.013)/(bounds.maxX-bounds.minX));
-  const project=(x:number,z:number):P2=>[((bounds.minZ+bounds.maxZ)*.5-z)*scale,(x-(bounds.minX+bounds.maxX)*.5)*scale];
+  type Extent = { minX:number;maxX:number;minZ:number;maxZ:number };
+  const survey=(b:Extent)=>({ x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,scale:Math.min((w-.017)/(b.maxZ-b.minZ),(h-.013)/(b.maxX-b.minX)) });
+  const bounds=VILLA_ESTATE_BOUNDS,home=survey(bounds),region=survey(VILLA_AIRPORT_MAP_BOUNDS),scale=home.scale;
+  let view=home;
+  const project=(x:number,z:number):P2=>[(view.z-z)*view.scale,(x-view.x)*view.scale];
   const box=(a:{minX:number;maxX:number;minZ:number;maxZ:number},col:number,layer:number)=>{
     const [l,bot]=project(a.minX,a.maxZ),[r,top]=project(a.maxX,a.minZ);rect(l,bot,r,top,col,layer);
   };
   poly(roundedLoop(w,h,.009),0xbcc9b2,0);
+  const inkStart=pos.length/3;
   // The orchard terrace, plots, service buildings, pool, creek and pond are
   // printed below the roads. No raster, remote tile service, timer or canvas.
   const patch=(pts:P2[],col:number)=>poly(pts.map(([x,z])=>project(x,z)),col,1);
@@ -122,9 +128,31 @@ function estateChart(b:VillaModelBuilder,glass:THREE.MeshBasicMaterial,
     };
     strip(scale*(road===5?1.2:3.25),0x8b8e79,3);strip(scale*(road===5?.79:2.25),road===2||road===1?0xfaefc8:0xf3f0de,4);
   });
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();
-  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3)); glass.vertexColors=true;glass.color.setHex(0xffffff); b.geometry(g,glass);
-  return project;
+  const homeCount=pos.length/3;
+  view=region;
+  const {terminal,runway}=VILLA_AIRFIELD;
+  box(runway,0x8b8e79,2);box({minX:terminal.x-terminal.width/2,maxX:terminal.x+terminal.width/2,minZ:terminal.z-terminal.depth/2,maxZ:terminal.z+terminal.depth/2},0x897c6e,2);
+  poly(VILLA_AIRPORT_ASPHALT_OUTLINE.filter((_,i)=>i%4===0).map(p=>project(p.x,p.z)),0xfaefc8,4);
+  view=home;
+  const g=new THREE.BufferGeometry(),p=new THREE.Float32BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('position',p);g.computeVertexNormals();g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setDrawRange(0,homeCount);
+  glass.vertexColors=true;glass.color.setHex(0xffffff);
+  const chart=new THREE.Mesh(g,glass);chart.name='landside-navigation-chart';chart.userData.kind='navigation-chart';b.root.add(chart);
+  const [ox,oy,oz]=plane(0,0),turn=plane(1,0)[2]-oz,rake=plane(0,1)[2]-oz;
+  // A single ink batch, not two maps. Change scale once at the southern exit
+  // and back inside (with hysteresis); neither the glass nor the car's moving
+  // pointer is scaled. The terminal/route occupy only the regional draw tail.
+  const select=(x:number,z:number)=>{
+    const next=x>bounds.maxX||z>(view===home?150:143)?region:home;if(next===view)return false;
+    for(let i=inkStart;i<homeCount;i++){
+      const u=p.getX(i)-ox,v=p.getY(i)-oy;
+      const dx=(u/view.scale+next.z-view.z)*next.scale-u,dy=(v/view.scale+view.x-next.x)*next.scale-v;
+      p.setXYZ(i,p.getX(i)+dx,p.getY(i)+dy,p.getZ(i)+turn*dx+rake*dy);
+    }
+    p.clearUpdateRanges();p.addUpdateRange(inkStart*3,(homeCount-inkStart)*3);p.needsUpdate=true;
+    g.setDrawRange(0,next===home?homeCount:p.count);view=next;return true;
+  };
+  return {project,select};
 }
 function estateCursor(b:VillaModelBuilder,ink:THREE.MeshBasicMaterial,plane:Frame,d:number,project:(x:number,z:number)=>P2) {
   // Position and yaw affect only this rigid five-sided location pointer. It
@@ -218,7 +246,7 @@ export function pearlBridge(b:VillaModelBuilder,cluster:VillaModelBuilder,s:Cock
   b.geometry(sectionLoft([shell(.361,.185,.104,.054),shell(.487,.255,.037,.049),shell(.503,.265,.010,.044),
     shell(.494,.258,-.001,.041),shell(.464,.225,-.002,.027),shell(.455,.216,.010,.020)],true,false,front),s.skin);
   rim(b,s.dark,f,.465,.228,.026,.011,.018);
-  const project=estateChart(b,s.glass,f,.446,.209,.009),moveMap=estateCursor(b,s.ink,f,.009,project);
+  const chart=estateChart(b,s.glass,f,.446,.209,.009),moveMap=estateCursor(b,s.ink,f,.009,(x,z)=>{chart.select(x,z);return chart.project(x,z);});
   vaneDuct(b,s,face(.004,.783,.564,.34,.085),.357,.039,1);
   // Cluster: shroud tapers into the broad wing rather than a second monitor
   // rising behind the wheel. It retains the original instrument envelope.
@@ -322,7 +350,7 @@ export function saddleCascade(b:VillaModelBuilder,s:CockpitStock) {
   b.geometry(sectionLoft([mouth(.413,.143,.048,.032),mouth(.455,.172,.017,.036),mouth(.455,.170,-.001,.035),
     mouth(.437,.151,-.005,.025),mouth(.427,.140,.012,.021)],true,false,front),s.skin);
   rim(b,s.wood,f,.438,.150,.026,.008,.020);
-  estateChart(b,s.glass,f,.425,.135,.008,true);
+  const chart=estateChart(b,s.glass,f,.425,.135,.008,true);
   // The central outlet sits on the lower step of the cascade, with real
   // aluminium-edged vents and two substantial crowned rotary controllers.
   vaneDuct(b,s,face(-.070,1.093,.478,.72,.19),.244,.041,1);
@@ -336,7 +364,7 @@ export function saddleCascade(b:VillaModelBuilder,s:CockpitStock) {
     b.geometry(sectionLoft(stations.map(([z,inner,outer,low,top]):P3[]=>[[sign*inner,low,z],[sign*(outer-.014),low+.008,z],
       [sign*outer,top-.030,z],[sign*(outer-.003),top-.010,z],[sign*(outer-.012),top,z],[sign*inner,top-.002,z]])),s.skin);
   }
-  return updateSpeed;
+  return (pose:{x:number;z:number;speed:number})=>{const scaled=chart.select(pose.x,pose.z);return updateSpeed(pose.speed)||scaled;};
 }
 
 /** The stamp on the utility truck's enamel dials is native triangle ink. Ink

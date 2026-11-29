@@ -55,6 +55,7 @@ export function addSurveyedSun(
   root: THREE.Scene,
   resolveAsset?: (path: string) => string,
   onReady?: () => void,
+  softwareSurvey = false,
 ) {
   const f = VILLA_SUN_FIELD;
   let sunMap = createNeutralSunMap();
@@ -79,7 +80,7 @@ export function addSurveyedSun(
   // so camera-following directional shadows never exhibit a hard seam at the edge.
   const stockShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
   const liveExpr = stockShadow.slice('directLight.color *= '.length, -1);
-  const lights = 'vec3 roomLight = villaRoomLight(vEstateSun);vec2 floorLight=villaFixedFloor(vEstateSun,roomLight.b);roomLight.r=min(roomLight.r,mix(1.,floorLight.g,villaRoomClimate.x));\n' + villaLocalLampLoop(THREE.ShaderChunk.lights_fragment_begin).replace(stockShadow, `{
+  const lights = 'vec3 roomLight = villaRoomLight(vEstateSun);vec2 floorLight=villaFixedFloor(vEstateSun,roomLight.b);roomLight.r=min(roomLight.r,mix(1.,floorLight.g,villaRoomClimate.x));\n' + villaLocalLampLoop(THREE.ShaderChunk.lights_fragment_begin, softwareSurvey).replace(stockShadow, `{
     vec3 win=vDirectionalShadowCoord[ i ].xyz/vDirectionalShadowCoord[ i ].w;
     vec3 edge=min(win,vec3(1.)-win);
     float liveBlend=smoothstep(0.0,0.05,min(edge.x,edge.y))*step(0.0,edge.z);
@@ -117,7 +118,7 @@ export function addSurveyedSun(
       #include <lights_fragment_end>`);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v3|local-lamp-loop-v1';
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v3|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {

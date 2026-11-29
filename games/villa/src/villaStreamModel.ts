@@ -108,6 +108,3 @@ export function createVillaStreamModel(parent: THREE.Object3D): {
   trail.finish(b); addStreamHabitat(b); flow.chartFrom(b.finish());
   return { root, colliders: b.colliders, update: flow.update };
 }
-
-// Retain the scene entry without coupling the creek's terrain or habitats to the distant valley.
-export { createVillaPeripheralLandscape } from './villaAlpineFoothills.js';

@@ -6,6 +6,7 @@ import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_STREAM, VILLA_STREAM_BOUNDS, VILLA_STREAM_PATH, villaStreamContains, villaStreamSectionAt } from './villaStream.js';
 import { NatureMesh } from './villaNatureGeometry.js';
 import { lawnPatch, lawnPhotoUV } from './villaLawnFinish.js';
+import { villaAirportMouthExcludesPlant } from './villaAirportApproachMouth.js';
 
 // A gardener can walk to all four sides of each raised bed. The dressing is part of
 // the walking surface, NOT a fifth raised box or a collider across the pet route.
@@ -24,7 +25,17 @@ export function kitchenCourtDistance(x:number,z:number){
 function courtRadius(a:number){const x=Math.cos(a),z=Math.sin(a);let lo=0,hi=Math.hypot(hx,hz)+.2;for(let i=0;i<14;i++){const m=(lo+hi)*.5;if(kitchenCourtDistance(cx+m*x,cz+m*z)<0)lo=m;else hi=m;}return (lo+hi)*.5;}
 const courtHeight=(x:number,z:number)=>.008+.0023*Math.sin(x*2.4+z*.7)+.0028*Math.cos(z*2.5-x*.7);
 function surface(m:NatureMesh,x:number,y:number,z:number,c:THREE.Color,shade:number,scale=1){return m.point([x,y,z],1,[x/scale,z/scale],[c.r*shade,c.g*shade,c.b*shade]);}
-function finish(root:THREE.Group,name:string,mesh:NatureMesh,mat:THREE.Material){if(!mesh.indices.length)return;const g=mesh.geometry(true);g.userData.villaRigidBatch=true;g.computeBoundingBox();g.computeBoundingSphere();const o=new THREE.Mesh(g,mat);o.name=name;o.receiveShadow=true;root.add(o);}
+function trimPavedTillers(g:THREE.BufferGeometry) {
+  // Keep the surveyed five-vertex blade records, normals, UVs and pigments
+  // intact. Omit only the three submitted triangles of each now-paved root.
+  const p=g.getAttribute('position'),ids=g.index!.array;let from=0,to=0;
+  for(let i=0;i<ids.length;i+=9) {
+    const root=ids[i]!;if(!villaAirportMouthExcludesPlant(p.getX(root),p.getZ(root)))continue;
+    if(to!==from)ids.copyWithin(to,from,i);to+=i-from;from=i+9;
+  }
+  if(from!==to){ids.copyWithin(to,from);g.setIndex(new THREE.BufferAttribute(ids.subarray(0,to+ids.length-from),1));}
+}
+function finish(root:THREE.Group,name:string,mesh:NatureMesh,mat:THREE.Material,trim?:(g:THREE.BufferGeometry)=>void){if(!mesh.indices.length)return;const g=mesh.geometry(true);trim?.(g);g.userData.villaRigidBatch=true;g.computeBoundingBox();g.computeBoundingSphere();const o=new THREE.Mesh(g,mat);o.name=name;o.receiveShadow=true;root.add(o);}
 const neutral=new THREE.Color(1,1,1);
 /** Aggregate is part-buried. Individual near-edge chips catch light and produce
  * parallax against the turf. Dense millimetre-scale gravel between them is sampled by its finish. */
@@ -195,7 +206,7 @@ export function createCultivatedGround(parent:THREE.Object3D,gravel:THREE.MeshSt
   buildCourt(root,gravel,chips,soil);
   const rand=rng(849023);for(const t of VILLA_GARDEN_TREES)rootSkirt(soil,litter,turf,t.x,t.z,t.scale,rand,isRoad);
   plantLawn(turf,rand,isRoad);
-  finish(root,'garden-substrate/stone-chips',chips,granular);finish(root,'garden-substrate/soil-collars',soil,granular);finish(root,'garden-substrate/grass-tillers',turf,grass);finish(root,'garden-substrate/leaf-litter',litter,leaf);return root;
+  finish(root,'garden-substrate/stone-chips',chips,granular);finish(root,'garden-substrate/soil-collars',soil,granular);finish(root,'garden-substrate/grass-tillers',turf,grass,trimPavedTillers);finish(root,'garden-substrate/leaf-litter',litter,leaf);return root;
 }
 /** Finish only: one metric chart for both the clipped estate and its separate fence shoulder.
  * The original metre grid, normals, winding, holes and support remain authoritative. */

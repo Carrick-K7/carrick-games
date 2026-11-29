@@ -43,6 +43,12 @@ describe('the static regional airport outside the eastern fence',()=>{
     }
     expect(roofs[0]).toBeGreaterThan(roofs[1]+.45);expect(roofs[1]).toBeGreaterThan(roofs[2]+1);
   });
+  it('faces a glazed entrance and supported canopy towards the actual new landside arrival, not the runway',()=>{
+    const face=(x:number,y:number)=>new THREE.Raycaster(new THREE.Vector3(x,APRON_Y+y,75),new THREE.Vector3(0,0,-1),0,15).intersectObject(ground)[0];
+    const door=face(110.46,1.65),handle=face(110.148,1.21),sign=face(112.83,3.47),canopy=down(ground,107,65.88);
+    expect(tint(door)).toBe(0x537582);expect(handle.point.z-door.point.z).toBeGreaterThan(.085);
+    expect(sign.point.z).toBeGreaterThan(65.95);expect(tint(sign)).toBe(0x314f52);expect(canopy!.point.y-APRON_Y).toBeGreaterThan(3.10);
+  });
   it('lays stripes on an open runway, connects each taxiway to the apron and gives the tower an elevated glazed cab',()=>{
     const stripe=down(ground,140.8,8)!,gap=down(ground,140.8,13)!,side=down(ground,133.58,6)!;
     expect(tint(stripe)).toBe(0xe6ddc5);expect(tint(side)).toBe(tint(stripe));expect(tint(gap)).not.toBe(tint(stripe));
