@@ -115,6 +115,8 @@ export class BusScene {
   private readonly sun: THREE.DirectionalLight;
   private readonly sunTarget = new THREE.Object3D();
   private readonly busShadow: THREE.Mesh;
+  private terminalApron: THREE.Group | null = null;
+  private routeRibbon: THREE.Mesh | null = null;
   private readonly shadowTexture: THREE.Texture;
   private readonly ground: THREE.Mesh;
   private groundGeometry!: THREE.PlaneGeometry;
@@ -135,12 +137,12 @@ export class BusScene {
     this.assetUrl = options.assetUrl;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
     for (const stop of route.stops) this.stopHeadings.set(stop.id, sampleRoute(route.points, stop.routeDistance).heading);
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: QUALITY[this.quality].antialias, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = QUALITY[this.quality].toneMappingExposure;
     this.renderer.shadowMap.enabled = QUALITY[this.quality].shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = QUALITY[this.quality].shadowFilter === 'soft' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
     this.ownsDisplay = !options.canvas;
     this.display = options.canvas ?? document.createElement('canvas');
     const context = this.display.getContext('2d');
@@ -161,6 +163,8 @@ export class BusScene {
     this.ground = this.createGround();
     this.scene.add(this.ground);
     this.routeLine = this.createRouteLine();
+    this.createTerminalApron();
+    this.createRouteRibbon();
     const shadow = this.createBlobShadow();
     this.busShadow = shadow.mesh; this.shadowTexture = shadow.texture;
     this.bus = buildK8Bus(this.quality); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
@@ -210,6 +214,38 @@ export class BusScene {
     ground.receiveShadow = true;
     ground.userData.qualityLevel = this.quality;
     return ground;
+  }
+
+  private createTerminalApron() {
+    if (this.terminalApron) { this.scene.remove(this.terminalApron); disposeObject(this.terminalApron); }
+    const group = new THREE.Group(); group.name = 'terminal aprons';
+    const material = new THREE.MeshLambertMaterial({ color: 0x3d484d });
+    for (const [point, heading] of [[this.route.points[0], sampleRoute(this.route.points, 0).heading], [this.route.points[this.route.points.length - 1], sampleRoute(this.route.points, this.route.points.length - 1).heading]] as const) {
+      const apron = new THREE.Mesh(new THREE.PlaneGeometry(24, 52), material);
+      apron.rotation.x = -Math.PI / 2; apron.rotation.z = -Math.atan2(Math.cos(heading), -Math.sin(heading));
+      apron.position.set(point.x, 0.012, -point.y); group.add(apron);
+    }
+    this.terminalApron = group; this.scene.add(group);
+  }
+
+  private createRouteRibbon() {
+    if (this.routeRibbon) { this.scene.remove(this.routeRibbon); disposeObject(this.routeRibbon); }
+    const points = this.route.points, positions: number[] = [], indices: number[] = [];
+    for (let index = 0; index < points.length; index++) {
+      const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)];
+      const dx = after.x - before.x, dy = after.y - before.y, length = Math.hypot(dx, dy) || 1;
+      const nx = -dy / length * 6.4, ny = dx / length * 6.4;
+      positions.push(points[index].x + nx, 0.008, -(points[index].y + ny), points[index].x - nx, 0.008, -(points[index].y - ny));
+      if (index < points.length - 1) {
+        const base = index * 2;
+        indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices); geometry.computeVertexNormals();
+    const material = new THREE.MeshLambertMaterial({ color: 0x3d484d });
+    this.routeRibbon = new THREE.Mesh(geometry, material); this.routeRibbon.name = 'M288 fallback asphalt ribbon'; this.scene.add(this.routeRibbon);
   }
 
   private createRouteLine() {
@@ -310,7 +346,7 @@ export class BusScene {
     if (this.horizon) { this.scene.remove(this.horizon); disposeObject(this.horizon); this.horizon = null; }
     const settings = QUALITY[this.quality];
     const count = this.quality === 'ultra' ? 84 : this.quality === 'high' ? 64 : 40;
-    const radius = settings.fogFar * 0.62;
+    const radius = settings.skylineDistance;
     const geometries: THREE.BufferGeometry[] = [];
     for (let index = 0; index < count; index++) {
       const angle = index / count * Math.PI * 2 + (index % 3) * 0.02;
@@ -349,6 +385,8 @@ export class BusScene {
   private applyQualitySettings() {
     const settings = QUALITY[this.quality];
     this.renderer.shadowMap.enabled = settings.shadows;
+    this.renderer.toneMappingExposure = settings.toneMappingExposure;
+    this.renderer.shadowMap.type = settings.shadowFilter === 'soft' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
     this.sun.castShadow = settings.shadows;
     if (settings.shadows) {
       this.sun.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
@@ -369,7 +407,7 @@ export class BusScene {
       const room = new RoomEnvironment();
       this.environmentTexture = pmrem.fromScene(room, 0.04).texture;
       this.scene.environment = this.environmentTexture;
-      this.scene.environmentIntensity = this.quality === 'ultra' ? 0.9 : 0.65;
+      this.scene.environmentIntensity = settings.environmentIntensity;
       pmrem.dispose(); room.dispose();
     }
     if (this.ground.userData.qualityLevel !== this.quality) {
@@ -380,6 +418,7 @@ export class BusScene {
       if (!Array.isArray(previousMaterial)) disposeMaterial(previousMaterial);
     }
     this.rebuildHorizon();
+    this.setView(this.view);
     this.applyFog();
     if (this.ownsDisplay) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.pixelRatio));
     setShadow(this.bus.root, settings.shadows);
@@ -405,7 +444,7 @@ export class BusScene {
 
   setView(view: ViewMode) {
     this.view = view;
-    this.camera.far = view === 'overview' ? Math.max(5000, this.overviewExtent * 4) : (this.quality === 'ultra' ? 3200 : 2200);
+    this.camera.far = view === 'overview' ? Math.max(5000, this.overviewExtent * 4) : QUALITY[this.quality].viewDistance;
     this.camera.updateProjectionMatrix();
     this.applyFog();
     this.routeLine.visible = view === 'overview';

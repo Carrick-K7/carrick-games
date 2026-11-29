@@ -53,13 +53,13 @@ try {
   await page.locator('[data-bus="reset"]').click();
   await page.locator('[data-bus="toggle"]').click();
   for (let attempt = 0; attempt < 600; attempt++) {
-    await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(1));
+    await page.evaluate(() => window.__CARRICK_BUS_SIM__.advance(1));
     if (await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().doors.state === 'open')) break;
   }
   const docked = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());
   assert(docked.speedKmh === 0 && docked.doors.interlock && docked.doors.front === 1 && docked.doors.middle === 1, 'Doors opened without a stable stop');
   assert((await page.locator('[data-bus="dock"]').textContent()).includes('停站完成'), 'Missing docking prompt');
-  await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(10));
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.advance(10));
   assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().doors.state === 'closed'), 'Doors did not close');
   await page.screenshot({ path: resolve('test-results/bus-sim-follow.png'), fullPage: true });
   await page.locator('[data-bus="reset"]').click();

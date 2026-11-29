@@ -85,6 +85,11 @@ async function bootstrap() {
         for (let elapsed = 0; elapsed < seconds; elapsed += 0.1) simulation.update(Math.min(0.1, seconds - elapsed));
         const snapshot = simulation.snapshot(); scene.render(snapshot, 0.1); updateHud(snapshot, true); return debug.getState();
       },
+      advance(seconds: number) {
+        if (!Number.isFinite(seconds) || seconds < 0 || seconds > 7200) throw new Error('Advance must be within 0–7200 seconds');
+        for (let elapsed = 0; elapsed < seconds; elapsed += 0.1) simulation.update(Math.min(0.1, seconds - elapsed));
+        return debug.getState();
+      },
       setMode: (mode: 'auto' | 'manual') => { simulation.setMode(mode); return debug.getState(); },
       setManualInput: (input: Partial<{ throttle: boolean; brake: boolean; left: boolean; right: boolean }>) => { simulation.setManualInput(input); return debug.getState(); },
       setSignalConstraint: (enabled: boolean) => { simulation.setSignalConstraint(enabled); return debug.getState(); },

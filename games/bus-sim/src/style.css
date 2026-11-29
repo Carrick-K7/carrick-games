@@ -89,3 +89,39 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .bus-attribution { right: 12px; top: 8px; max-width: 210px; font-size: 9px; }
 }
 @media (pointer: coarse) { button, select { min-height: 48px; } }
+
+/* v2 dashboard (line C markup); appended by integration. */
+.bus-dashboard .hud { width: min(560px, calc(100% - 32px)); padding: 16px 18px; }
+.hud-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(153,246,228,.2); }
+.hud-route { display:flex; align-items:center; gap:9px; min-width:0; }
+.hud-route-badge { flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:50px; height:25px; border-radius:4px; background:#0b4f91; color:#fff; font-size:13px; letter-spacing:.03em; }
+.hud-route-text { color:#9fc4c2; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hud-mode { flex:none; padding:3px 9px; border:1px solid #3b6669; border-radius:999px; color:#99f6e4; font-size:12px; }
+.hud-stations { margin:12px 0 9px; grid-template-columns:1.15fr 1fr; gap:10px 18px; }
+.hud-stations .station-value dd { font-size:24px; line-height:1.2; }
+.hud-stations .station-value.next dd { color:#d8f7ef; }
+.hud-stations .station-distance { margin-top:2px; color:#8fb5b2; font-size:13px; font-weight:400; }
+.hud-readout { margin:9px 0 8px; grid-template-columns:1fr 1fr; gap:9px 18px; }
+.hud-readout .speed-value dd { font-size:46px; line-height:1; color:#7df3d7; }
+.hud-readout .limit-value dd { font-size:25px; }
+.hud-readout .signal-value dd, .hud-readout .door-value dd { font-size:17px; line-height:1.25; }
+.hud-lamp { display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:50%; background:#50656b; vertical-align:1px; box-shadow:0 0 0 2px rgba(0,0,0,.25); }
+.hud[data-signal-state="green"] .hud-lamp { background:#36e68b; box-shadow:0 0 10px #36e68b; }
+.hud[data-signal-state="amber"] .hud-lamp { background:#fbbf24; box-shadow:0 0 10px #fbbf24; }
+.hud[data-signal-state="red"] .hud-lamp { background:#ff4d4d; box-shadow:0 0 10px #ff4d4d; }
+.signal-distance { display:block; margin-top:2px; color:#8fb5b2; font-size:12px; font-weight:400; }
+.hud[data-door-state="opening"] .door-value dd, .hud[data-door-state="open"] .door-value dd, .hud[data-door-state="closing"] .door-value dd { color:#fbbf24; }
+.hud-meta { margin:4px 0 0; grid-template-columns:1fr 1fr 1fr; gap:7px 14px; padding-top:9px; border-top:1px solid rgba(153,246,228,.14); }
+.hud-meta dt { font-size:10px; }
+.hud-meta dd { font-size:14px; }
+.hud-basis { margin:8px 0 0; color:#8aa9a7; font-size:10px; line-height:1.4; }
+.hud[data-mode="manual"] { border-color:rgba(251,191,36,.55); }
+@media (max-width:760px) {
+  .bus-dashboard .hud { width: calc(100% - 20px); padding:11px 12px; }
+  .hud-stations .station-value dd { font-size:18px; }
+  .hud-readout .speed-value dd { font-size:34px; }
+  .hud-readout .limit-value dd { font-size:19px; }
+  .hud-readout .signal-value dd, .hud-readout .door-value dd { font-size:14px; }
+  .hud-route-text { font-size:10px; }
+  .hud-basis { display:none; }
+}
