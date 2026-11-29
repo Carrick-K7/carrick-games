@@ -131,6 +131,10 @@ export class BusGame extends BaseGame {
       roadCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
         ? this.scene.roadCoverageAudit(options)
         : Promise.reject(new Error('bus scene not ready')),
+      guidanceCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
+        ? this.scene.guidanceCoverageAudit(options)
+        : Promise.reject(new Error('bus scene not ready')),
+      guidanceAudit: () => this.scene?.guidanceAudit() ?? null,
     };
   }
   destroy() {

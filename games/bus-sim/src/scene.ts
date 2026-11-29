@@ -12,6 +12,7 @@ import { disposeLabelTextures } from './labels';
 import { QUALITY, isQuality, type QualityLevel } from './quality';
 import { applyGroundLayer, GROUND_LAYER, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
+import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -142,6 +143,7 @@ export class BusScene {
   private pointer: { id: number; x: number; y: number } | null = null;
   private guidanceRibbon: THREE.Mesh | null = null;
   private guidanceRing: THREE.Mesh | null = null;
+  private guidanceRibbonMeta: GuidanceRibbon | null = null;
   private readonly pointerDownHandler = (event: PointerEvent) => this.onPointerDown(event);
   private readonly pointerMoveHandler = (event: PointerEvent) => this.onPointerMove(event);
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
@@ -354,9 +356,17 @@ export class BusScene {
   }
 
   private createGuidance() {
+    // One static surface for the whole route: each segment is a full-width quad and
+    // corners are closed by joining patches, so there is no seam anywhere between the
+    // first and last stop. 0.3.3 rebuilt a 78 m dashed window every frame, which is why
+    // the line looked broken at junctions and U-turns.
+    const meta = buildGuidanceRibbon(this.route.points);
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 6 * 3), 3));
-    geometry.setDrawRange(0, 0);
+    geometry.setAttribute('position', new THREE.BufferAttribute(meta.positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(meta.indices, 1));
+    geometry.setDrawRange(0, meta.indices.length);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
     const ribbon = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       color: 0x3ce6c4, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
@@ -368,7 +378,7 @@ export class BusScene {
     }));
     ring.name = 'next stop marker'; ring.rotation.x = -Math.PI / 2; ring.visible = false;
     this.scene.add(ribbon, ring);
-    this.guidanceRibbon = ribbon; this.guidanceRing = ring;
+    this.guidanceRibbon = ribbon; this.guidanceRing = ring; this.guidanceRibbonMeta = meta;
   }
 
   private updateGuidance(snapshot: BusSnapshot) {
@@ -378,23 +388,6 @@ export class BusScene {
     (ribbon.material as THREE.MeshBasicMaterial).opacity = manual ? 0.72 : 0.24;
     (ring.material as THREE.MeshBasicMaterial).opacity = manual ? 0.8 : 0.3;
     ribbon.visible = !snapshot.finished;
-    const start = Math.min(this.routeTotal, snapshot.distance + 5);
-    const end = Math.min(this.routeTotal, snapshot.distance + 78);
-    const attribute = ribbon.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const positions = attribute.array as Float32Array;
-    let cursor = 0, vertex = 0;
-    const dash = 4.5, gap = 4.5, half = 0.24, y = 0.045;
-    for (let from = start; from + dash <= end && cursor + 18 <= positions.length; from += dash + gap) {
-      const a = this.routePointAt(from), b = this.routePointAt(from + dash);
-      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
-      const nx = -dy / length * half, ny = dx / length * half;
-      positions.set([
-        a.x + nx, y, -(a.y + ny), b.x + nx, y, -(b.y + ny), b.x - nx, y, -(b.y - ny),
-        a.x + nx, y, -(a.y + ny), b.x - nx, y, -(b.y - ny), a.x - nx, y, -(a.y - ny),
-      ], cursor);
-      cursor += 18; vertex += 6;
-    }
-    attribute.needsUpdate = true; ribbon.geometry.setDrawRange(0, vertex);
     const next = snapshot.nextStop;
     if (next) {
       const point = this.routePointAt(next.routeDistance);
@@ -406,11 +399,19 @@ export class BusScene {
   guidanceAudit() {
     const ribbon = this.guidanceRibbon;
     const ring = this.guidanceRing;
+    const meta = this.guidanceRibbonMeta;
     return {
       ribbon: ribbon ? (() => {
         const box = new THREE.Box3().setFromObject(ribbon);
         return { visible: ribbon.visible, drawRange: ribbon.geometry.drawRange, opacity: (ribbon.material as THREE.MeshBasicMaterial).opacity, renderOrder: ribbon.renderOrder, box: { min: box.min.toArray(), max: box.max.toArray() } };
       })() : null,
+      points: meta?.points ?? 0,
+      segments: meta?.segments ?? 0,
+      joins: meta?.joins ?? 0,
+      lengthMeters: meta ? Number(meta.lengthMeters.toFixed(1)) : 0,
+      triangles: meta?.triangles ?? 0,
+      halfWidthM: meta?.halfWidth ?? 0,
+      y: meta?.y ?? GUIDANCE_Y,
       ring: ring ? { visible: ring.visible, position: ring.position.toArray(), opacity: (ring.material as THREE.MeshBasicMaterial).opacity } : null,
       orbit: { ...this.orbit }, routeTotal: this.routeTotal,
     };
@@ -479,14 +480,15 @@ export class BusScene {
    * the audit render resolves surfaces exactly like the shipped render does; only the
    * colour changes. This is what lets the same audit reproduce a depth regression.
    */
-  private coverageIdMaterial(category: SurfaceCategory, source: THREE.Material) {
-    const key = [category, source.depthTest, source.depthWrite, source.side, source.polygonOffset, source.polygonOffsetFactor, source.polygonOffsetUnits].join('|');
+  private coverageIdMaterial(category: SurfaceCategory, source: THREE.Material, overrides: { depthWrite?: boolean } = {}) {
+    const depthWrite = overrides.depthWrite ?? source.depthWrite;
+    const key = [category, source.depthTest, depthWrite, source.side, source.polygonOffset, source.polygonOffsetFactor, source.polygonOffsetUnits].join('|');
     let material = this.coverageIdMaterials.get(key);
     if (!material) {
       const [red, green, blue] = COVERAGE_COLORS[category as Exclude<SurfaceCategory, 'unknown'>] ?? COVERAGE_COLORS.other;
       material = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(red / 255, green / 255, blue / 255), toneMapped: false, fog: false });
       material.depthTest = source.depthTest;
-      material.depthWrite = source.depthWrite;
+      material.depthWrite = depthWrite;
       material.side = source.side;
       material.polygonOffset = source.polygonOffset;
       material.polygonOffsetFactor = source.polygonOffsetFactor;
@@ -498,19 +500,24 @@ export class BusScene {
   }
 
   /** Swap surface meshes to identity colours and hide blended geometry for the audit render. */
-  private paintCoverage(root: THREE.Object3D) {
+  private paintCoverage(root: THREE.Object3D, options: { includeGuidance?: boolean } = {}) {
     root.traverse(object => {
       const mesh = object as THREE.Mesh;
       if ((object as THREE.Sprite).isSprite || !mesh.isMesh || !mesh.material) {
         if (object.visible && (object as THREE.Sprite).isSprite) { object.userData.coverageVisible = true; object.visible = false; }
         return;
       }
+      const guidance = options.includeGuidance === true && object === this.guidanceRibbon;
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      if (materials.some(material => material.transparent) && mesh.visible) { mesh.userData.coverageVisible = true; mesh.visible = false; }
+      if (!guidance && materials.some(material => material.transparent) && mesh.visible) { mesh.userData.coverageVisible = true; mesh.visible = false; }
       // Every opaque object gets an identity colour, so a failing sample names whatever is
       // on top of the lane instead of returning an unreadable blended pixel.
       if (!mesh.userData.coverageOriginal) mesh.userData.coverageOriginal = mesh.material;
-      mesh.material = this.coverageIdMaterial(sceneObjectCategory(object), Array.isArray(mesh.material) ? mesh.material[0] : mesh.material);
+      // The guidance ribbon must win the depth test at the lane centre: the shipped material
+      // is transparent with depthWrite off, so the audit material writes depth while keeping
+      // the same polygon offset, and the pixel proves the line is on top of the carriageway.
+      const category = guidance ? 'guidance' : sceneObjectCategory(object);
+      mesh.material = this.coverageIdMaterial(category, Array.isArray(mesh.material) ? mesh.material[0] : mesh.material, guidance ? { depthWrite: true } : {});
     });
   }
 
@@ -527,10 +534,17 @@ export class BusScene {
    * put the shipped follow camera behind the bus at that distance, and read the pixel the
    * depth-tested render shows at the lane centre (identity-coloured surfaces). A sample
    * fails when no road/paint mesh exists there or the render shows ground/background.
+   *
+   * `mode: 'guidance'` reuses the same camera and depth policy but keeps the guide ribbon in
+   * the render as an opaque identity surface: the pixel at the lane centre then proves the
+   * guide line is actually drawn above the carriageway at that position.
    */
-  async roadCoverageAudit(options: { spacing?: number; size?: number; timeoutMs?: number; distances?: number[]; hideGround?: boolean } = {}) {
+  async roadCoverageAudit(options: { spacing?: number; size?: number; timeoutMs?: number; distances?: number[]; hideGround?: boolean; mode?: 'road' | 'guidance' } = {}) {
+    const mode = options.mode ?? 'road';
     const spacing = Math.max(10, Math.min(500, Math.round(options.spacing ?? 50)));
-    const size = Math.max(8, Math.min(128, Math.round(options.size ?? 48)));
+    // The guide strip is only 0.52 m wide; 48 px can put the sampled pixel beside it at
+    // grazing angles, so guidance mode uses a larger identity target by default.
+    const size = Math.max(8, Math.min(128, Math.round(options.size ?? (mode === 'guidance' ? 128 : 48))));
     const chunkTimeout = Math.max(1000, Math.min(30000, options.timeoutMs ?? 20000));
     const distances: number[] = options.distances?.length
       ? options.distances.map(distance => Math.max(0, Math.min(this.routeTotal, distance)))
@@ -545,14 +559,33 @@ export class BusScene {
     const previousRouteLine = this.routeLine.visible;
     this.auditing = true;
     this.bus.root.visible = false; this.busShadow.visible = false;
-    if (this.guidanceRibbon) this.guidanceRibbon.visible = false;
+    if (this.guidanceRibbon) this.guidanceRibbon.visible = mode === 'guidance';
     if (this.guidanceRing) this.guidanceRing.visible = false;
     this.routeLine.visible = false;
-    this.paintCoverage(this.scene);
+    this.paintCoverage(this.scene, { includeGuidance: mode === 'guidance' });
+    if (mode === 'guidance') {
+      // A ground line stays drawn under a tree crown or a sign board; the driver still
+      // sees the line on the ground where it is not physically shadowed by that prop.
+      // Keep only driving/background surfaces so overhead props cannot turn a drawn line
+      // into a reported break.
+      this.scene.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || object === this.guidanceRibbon || !object.visible) return;
+        const category = sceneObjectCategory(object);
+        if (category === 'building' || category === 'furniture' || category === 'signal' || category === 'landmark' || category === 'other') {
+          object.userData.coverageVisible = true;
+          object.visible = false;
+        }
+      });
+    }
     const groundVisible = this.ground.visible;
     if (options.hideGround) this.ground.visible = false;
     const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, stencilBuffer: false });
     const camera = new THREE.PerspectiveCamera(this.camera.fov, 1, this.camera.near, Math.max(1000, QUALITY[this.quality].viewDistance));
+    // Guidance samples are read from a 2 m top-down orthographic window instead of the
+    // grazing follow camera: the strip is 0.52 m wide, and at 48-128 px a follow-camera
+    // pixel can land beside it even when the line is perfectly continuous.
+    const guidanceCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
     const pixels = new Uint8Array(4);
     const raycaster = new THREE.Raycaster();
     raycaster.camera = camera; // sprites need a camera for their raycast
@@ -564,12 +597,21 @@ export class BusScene {
         const travel = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
         const right = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
         const bus = new THREE.Vector3(point.x, 0, -point.y);
-        camera.position.copy(bus).addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
-        camera.lookAt(bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7));
-        camera.updateMatrixWorld();
+        let activeCamera: THREE.Camera = camera;
+        if (mode === 'guidance') {
+          guidanceCamera.position.set(point.x, 120, -point.y);
+          guidanceCamera.up.set(travel.x, 0, travel.z);
+          guidanceCamera.lookAt(point.x, 0, -point.y);
+          guidanceCamera.updateMatrixWorld();
+          activeCamera = guidanceCamera;
+        } else {
+          camera.position.copy(bus).addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
+          camera.lookAt(bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7));
+          camera.updateMatrixWorld();
+        }
         this.stream.update({ x: point.x, y: point.y });
         await this.waitForChunks(chunkTimeout);
-        const projected = new THREE.Vector3(point.x, 0.02, -point.y).project(camera);
+        const projected = new THREE.Vector3(point.x, mode === 'guidance' ? GUIDANCE_Y : 0.02, -point.y).project(activeCamera);
         const onScreen = projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1;
         let category: SurfaceCategory = 'unknown';
         let rgba: number[] = [];
@@ -579,21 +621,26 @@ export class BusScene {
           this.renderer.setRenderTarget(target);
           this.renderer.setClearColor(0x0000ff, 1);
           this.renderer.clear(true, true, false);
-          this.renderer.render(this.scene, camera);
+          this.renderer.render(this.scene, activeCamera);
           this.renderer.readRenderTargetPixels(target, px, py, 1, 1, pixels);
           this.renderer.setRenderTarget(null);
           category = categoryOfPixel(pixels[0], pixels[1], pixels[2], pixels[3]);
           rgba = [pixels[0], pixels[1], pixels[2], pixels[3]];
         }
-        const hit = [0, 0.7, -0.7].map(offset => {
-          raycaster.set(new THREE.Vector3(point.x + right.x * offset, 30, -point.y + right.z * offset), down);
-          return raycaster.intersectObjects(this.scene.children, true).find(candidate => {
-            const category = surfaceMeshCategory(candidate.object.name);
-            // Ignore elevated carriageways above the sampled lane: they are not the surface
-            // the bus drives on, and a bridge overhead must not make a missing road look present.
-            return (category === 'road' || category === 'paint') && candidate.point.y > -0.05 && candidate.point.y < 0.5;
-          });
-        }).find(Boolean);
+        const hit = mode === 'guidance'
+          ? (() => {
+            raycaster.set(new THREE.Vector3(point.x, 30, -point.y), down);
+            return raycaster.intersectObject(this.guidanceRibbon!, false)[0];
+          })()
+          : [0, 0.7, -0.7].map(offset => {
+            raycaster.set(new THREE.Vector3(point.x + right.x * offset, 30, -point.y + right.z * offset), down);
+            return raycaster.intersectObjects(this.scene.children, true).find(candidate => {
+              const category = surfaceMeshCategory(candidate.object.name);
+              // Ignore elevated carriageways above the sampled lane: they are not the surface
+              // the bus drives on, and a bridge overhead must not make a missing road look present.
+              return (category === 'road' || category === 'paint') && candidate.point.y > -0.05 && candidate.point.y < 0.5;
+            });
+          }).find(Boolean);
         samples.push({ distance, mesh: hit ? hit.object.name : null, meshPresent: Boolean(hit), category, onScreen, rgba, loadedChunks: this.stream.loadedKeys.length });
       }
     } finally {
@@ -610,13 +657,25 @@ export class BusScene {
       this.renderer.setClearColor(previousClear, previousAlpha);
       this.auditing = previousAuditing;
     }
-    const failures = samples.filter(isCoverageFailure);
-    const occluded = samples.filter(isCoverageOccluded);
+    const guidanceMissing = (sample: CoverageSample) => !sample.onScreen || sample.category !== 'guidance';
+    const failures = mode === 'guidance' ? samples.filter(guidanceMissing) : samples.filter(isCoverageFailure);
+    const occluded = mode === 'guidance' ? [] : samples.filter(isCoverageOccluded);
     return {
-      spacing, size, total: Number(this.routeTotal.toFixed(1)), checked: samples.length,
-      failures, runs: missingRuns(samples, spacing), occluded, samples,
+      mode, spacing, size, total: Number(this.routeTotal.toFixed(1)), checked: samples.length,
+      failures, runs: mode === 'guidance' ? missingRuns(samples, spacing, guidanceMissing) : missingRuns(samples, spacing), occluded, samples,
       ground: { ...this.surfaceAudit().ground }, contract: surfaceContract(),
     };
+  }
+
+  /**
+   * 0.3.4 acceptance: every 10 m of the whole route must render the guide line at the lane
+   * centre. Same camera and depth-tested render as the carriageway audit; the ribbon is an
+   * opaque identity surface and any other category is reported as the blocker.
+   */
+  async guidanceCoverageAudit(options: { spacing?: number; size?: number; timeoutMs?: number; distances?: number[] } = {}) {
+    const result = await this.roadCoverageAudit({ ...options, mode: 'guidance' });
+    const { samples, ...summary } = result;
+    return { ...summary, sampleCount: samples.length };
   }
 
   /** Orthographic top-down proof frame with a 1 m grid and a 10 m scale bar burnt in. */

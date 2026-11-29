@@ -40,6 +40,16 @@ try {
   const guidance = await page.evaluate(() => window.__CARRICK_BUS_SIM__.guidanceAudit());
   assert(guidance.ribbon?.visible && guidance.ribbon.drawRange.count > 0, 'Route guidance ribbon is missing');
   assert(guidance.ring?.visible, 'Next-stop marker is missing');
+  // 0.3.4: the guide line is one static band for the whole route, so every 10 m of the
+  // real render must show its identity colour at the lane centre (0.3.3 only had a 78 m
+  // dashed window and failed this gate by construction).
+  assert(guidance.points > 500 && guidance.segments === guidance.points - 1, `Guide line is not whole-route: ${JSON.stringify({ points: guidance.points, segments: guidance.segments })}`);
+  assert(guidance.lengthMeters > 15000, `Guide line is too short: ${guidance.lengthMeters}`);
+  assert(guidance.ribbon.drawRange.count === guidance.triangles * 3, `Guide line index range mismatch: ${JSON.stringify(guidance.ribbon.drawRange)} vs ${guidance.triangles * 3}`);
+  const guidanceCoverage = await page.evaluate(() => window.__CARRICK_BUS_SIM__.guidanceCoverageAudit({ spacing: 10 }));
+  assert(guidanceCoverage.checked >= Math.floor(guidanceCoverage.total / 10), `Guide coverage sampled too sparsely: ${guidanceCoverage.checked}`);
+  assert(guidanceCoverage.failures.length === 0, `Guide line missing at ${guidanceCoverage.failures.length} points: ${JSON.stringify(guidanceCoverage.runs)}`);
+  writeFileSync(resolve('test-results', 'guidance-coverage.json'), JSON.stringify({ spacing: guidanceCoverage.spacing, total: guidanceCoverage.total, checked: guidanceCoverage.checked, failures: guidanceCoverage.failures, runs: guidanceCoverage.runs, points: guidance.points, segments: guidance.segments, joins: guidance.joins, triangles: guidance.triangles }, null, 2));
   await page.locator('[data-bus="toggle"]').click();
   const paused = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(30));

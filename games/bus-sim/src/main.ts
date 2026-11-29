@@ -105,6 +105,7 @@ async function bootstrap() {
       surfaceAudit: () => scene.surfaceAudit(),
       wheelState: () => scene.wheelState(),
       roadCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene.roadCoverageAudit(options),
+      guidanceCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene.guidanceCoverageAudit(options),
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene.topDownSnapshot(options),
       guidanceAudit: () => scene.guidanceAudit(),
       setMarkingWidthScale: (scale: number) => { scene.setMarkingWidthScale(scale); return scene.getMarkingWidthScale(); },
