@@ -9,3 +9,6 @@ playwright-report/
 .codex
 *.patch
 .ci/
+
+# 各分支的工作树统一收在仓库内，不再散落到 /root/projects
+.worktrees/
