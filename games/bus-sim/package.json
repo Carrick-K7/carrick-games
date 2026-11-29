@@ -15,8 +15,5 @@
   "dependencies": {
     "@carrick/game-sdk": "*",
     "three": "^0.185.1"
-  },
-  "devDependencies": {
-    "osm-pbf-parser": "^2.3.0"
   }
 }

@@ -2,7 +2,7 @@ import { createReadStream, readFileSync, renameSync, statSync, writeFileSync } f
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import osmPbfParser from 'osm-pbf-parser';
+import { scanOsmPbf } from './osm-pbf.mjs';
 import { localReference, parseAmapLine, toLocal } from './geo.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
@@ -37,15 +37,10 @@ async function hashFile(path) {
 }
 
 async function scan(pbf, onItems) {
-  const input = createReadStream(pbf), parser = osmPbfParser();
   let count = 0;
-  await new Promise((resolve, reject) => {
-    parser.on('data', items => {
-      onItems(items); count += items.length;
-      if (count % 5000000 < items.length) console.log(`Parsed ${count} OSM objects`);
-    });
-    parser.on('end', resolve); parser.on('error', reject); input.on('error', reject);
-    input.pipe(parser);
+  await scanOsmPbf(pbf, items => {
+    onItems(items); count += items.length;
+    if (count % 5000000 < items.length) console.log(`Parsed ${count} OSM objects`);
   });
   return count;
 }

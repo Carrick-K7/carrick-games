@@ -23,8 +23,8 @@
   "routeMatching": "global directed-road matching v1",
   "route": {
     "sourceDistanceMeters": 15668,
-    "snappedDistanceMeters": 15913.189227768926,
-    "distanceDelta": 0.01564904440700318,
+    "snappedDistanceMeters": 15913.189227767103,
+    "distanceDelta": 0.015649044406886848,
     "stops": 31,
     "wayIds": [
       "1062096247",
@@ -82,6 +82,6 @@
   "runtime": {
     "manifest": "public/packs/manifest.json",
     "bytes": 55382,
-    "sha256": "d603cd310be8e8f4b744b5906a8173b1edd363baf444d8c718a0e8a0f34ec823"
+    "sha256": "a87c94b60a1c84a0539909280c1a62e603f36ee219f2fcc11d145f502aef58a0"
   }
 }

@@ -75,4 +75,4 @@ node apps/bus-sim/tests/browser.mjs
 
 ## 性能实测
 
-详见 [PERFORMANCE.md](./PERFORMANCE.md)。本机在 SwiftShader 软件渲染、1920×1080 下测得平均 **14.92 fps**、1% low **8.56 fps**，**未达到 60 fps**；5 分钟内 JS 堆 10.11MB → 10.11MB，驻留 9 块。没有 GTX 1650 实测数据
+详见 [PERFORMANCE.md](./PERFORMANCE.md)。本机在 SwiftShader 软件渲染、1920×1080 下测得平均 **17.08 fps**、1% low **11.99 fps**，**未达到 60 fps**；5 分钟内 JS 堆 13.64MB → 13.64MB，驻留 9 块。没有 GTX 1650 实测数据

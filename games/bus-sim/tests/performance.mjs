@@ -10,16 +10,12 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, de
 try {
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), { timeout: 30000 });
-  const environment = await page.evaluate(() => {
-    const canvas = document.querySelector('canvas'), gl = canvas.getContext('webgl2');
-    const extension = gl?.getExtension('WEBGL_debug_renderer_info');
-    return {
-      userAgent: navigator.userAgent,
-      renderer: extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : null,
-      viewport: { width: innerWidth, height: innerHeight },
-      devicePixelRatio,
-    };
-  });
+  const environment = await page.evaluate(() => ({
+    userAgent: navigator.userAgent,
+    renderer: window.__CARRICK_BUS_SIM__.getState().graphics?.renderer ?? null,
+    viewport: { width: innerWidth, height: innerHeight },
+    devicePixelRatio,
+  }));
   await page.locator('#toggle').click();
   await page.waitForTimeout(5000); // Warm-up is excluded from the measured window.
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.resetPerformance());

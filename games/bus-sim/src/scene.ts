@@ -228,7 +228,11 @@ export class BusScene {
     };
   }
   diagnostics() {
-    return { loadedChunks: this.stream.loadedKeys, pendingChunks: this.stream.pendingCount, queuedChunks: this.stream.queuedCount, view: this.view };
+    const gl = this.renderer.getContext(), extension = gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      loadedChunks: this.stream.loadedKeys, pendingChunks: this.stream.pendingCount, queuedChunks: this.stream.queuedCount, view: this.view,
+      graphics: { renderer: extension ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : null },
+    };
   }
 
   private resize() {
