@@ -9,7 +9,7 @@ const busEntry = {
 };
 function rewriteBusEntry(req: any, _res: any, next: () => void) {
   const path = new URL(req.url || '/', 'http://localhost').pathname.replace(/\/$/, '');
-  if (path === '/bus' || path === '/bus/m288') req.url = '/bus/';
+  if (path === '/bus' || ['/bus/m288', '/bus/m198', '/bus/m584'].includes(path)) req.url = '/bus/';
   next();
 }
 export default defineConfig({

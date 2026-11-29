@@ -157,7 +157,7 @@ export class BusSimulation {
   private lateralAccel = 0;
 
   constructor(route: SimRoute, driving?: DrivingData) {
-    if (route.stops.length !== 31) throw new Error(`M288 requires 31 stops, got ${route.stops.length}`);
+    if (route.stops.length < 2) throw new Error(`A bus route needs at least two stops, got ${route.stops.length}`);
     route.stops.forEach((stop, index) => {
       if (stop.sequence !== index + 1 || (index && stop.routeDistance < route.stops[index - 1].routeDistance)) throw new Error('Stops must have continuous ascending order');
     });

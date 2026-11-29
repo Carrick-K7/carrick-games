@@ -1,5 +1,6 @@
 import type { BusScene, ViewMode } from './scene';
 import type { BusSimulation, BusSnapshot } from './simulation';
+import type { BusLineInfo } from './data';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
@@ -28,14 +29,23 @@ export class BusControls {
   };
   private held = new Set<string>();
 
-  constructor(root: HTMLElement, simulation: BusSimulation, scene: BusScene) {
+  constructor(
+    root: HTMLElement,
+    simulation: BusSimulation,
+    scene: BusScene,
+    options: { lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void } = {},
+  ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
+    const currentLine = options.current ?? options.lines?.[0]?.id ?? 'm288';
+    const lineButtons = (options.lines ?? []).length > 1
+      ? `<span class="hud-lines" role="group" aria-label="线路切换">${options.lines!.map(line => `<button type="button" class="hud-line" data-bus-line="${line.id}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.name}</button>`).join('')}</span>`
+      : '';
     const mount = document.createElement('div');
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
         <div class="hud-head">
-          <span class="hud-route"><b class="hud-route-badge">M288</b><span class="hud-route-text">去程</span></span>
+          <span class="hud-route"><b class="hud-route-badge" data-bus="line-name">${options.lines?.find(line => line.id === currentLine)?.name ?? 'M288'}</b>${lineButtons}<span class="hud-route-text" data-bus="line-direction">${options.lines?.find(line => line.id === currentLine)?.direction ?? '去程'}</span></span>
           <span class="hud-mode" data-bus="mode">自动</span>
         </div>
         <div class="hud-main">
@@ -100,6 +110,9 @@ export class BusControls {
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
+    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line]')) {
+      button.onclick = () => { if (!button.disabled) options.onSelect?.(button.dataset.busLine!); };
+    }
     this.refs.constraint.onchange = () => this.simulation.setSignalConstraint(this.refs.constraint.checked);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-manual]')) {
       const key = button.dataset.manual! as 'throttle' | 'brake' | 'left' | 'right';
@@ -114,6 +127,9 @@ export class BusControls {
   setView(view: ViewMode) {
     this.scene.setView(view);
     for (const button of this.root.querySelectorAll<HTMLElement>('[data-bus-view]')) button.setAttribute('aria-pressed', String(button.dataset.busView === view));
+  }
+  setLineBusy(busy: boolean) {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-line]')) button.disabled = busy;
   }
   manualKey(key: string, active: boolean) {
     if (this.held.has(key) === active) return;

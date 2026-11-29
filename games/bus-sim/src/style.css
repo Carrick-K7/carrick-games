@@ -97,6 +97,11 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .hud-route-badge { flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:50px; height:25px; border-radius:4px; background:#0b4f91; color:#fff; font-size:13px; letter-spacing:.03em; }
 .hud-route-text { color:#9fc4c2; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .hud-mode { flex:none; padding:3px 9px; border:1px solid #3b6669; border-radius:999px; color:#99f6e4; font-size:12px; }
+.hud-lines { display:inline-flex; gap:4px; }
+.hud-line { appearance:none; min-height:22px; padding:3px 6px; border:1px solid #3b6669; border-radius:4px; background:transparent; color:#9fc4c2; font:600 11px/1 sans-serif; letter-spacing:.02em; cursor:pointer; }
+.hud-line[aria-pressed="true"] { background:#0b4f91; border-color:#0b4f91; color:#fff; }
+.hud-line:disabled { opacity:.55; cursor:default; }
+@media (pointer: coarse) { .hud-line { min-height:36px; } }
 .hud-stations { margin:12px 0 9px; grid-template-columns:1.15fr 1fr; gap:10px 18px; }
 .hud-stations .station-value dd { font-size:24px; line-height:1.2; }
 .hud-stations .station-value.next dd { color:#d8f7ef; }

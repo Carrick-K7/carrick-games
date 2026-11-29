@@ -3,16 +3,41 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { scanOsmPbf } from './osm-pbf.mjs';
-import { localReference, parseAmapLine, toLocal } from './geo.mjs';
+import { gcjToWgs, localReference, toLocal } from './geo.mjs';
+import { GROUPS, LINES, linesOfGroup } from './lines.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
-const AMAP = resolve(APP, 'data/snapshots/amap/m288-outbound.raw.json');
 const PBF = resolve(process.env.BUS_OSM_PBF || '/root/projects/carrick-games-data/geofabrik/china/2026-11-29/china-latest.osm.pbf');
-const OUT = resolve(APP, 'data/snapshots/osm/m288-corridor.sqlite');
-const TEMP = resolve(APP, 'data/snapshots/osm/m288-corridor.sqlite.tmp');
 
-export function corridorBounds(line, padding = 0.005) {
-  const points = [...line.polyline, ...line.stops];
+/** Parse one frozen Amap busline into GCJ-02 and WGS84 coordinates. */
+export function parseAmapLine(raw, select = {}) {
+  let line;
+  if (select.startStop && select.endStop) {
+    line = raw.buslines?.find(item => item.start_stop === select.startStop && item.end_stop === select.endStop);
+    if (!line) throw new Error(`Line ${select.startStop} → ${select.endStop} is missing from the Amap snapshot`);
+  } else {
+    line = raw.buslines?.[select.lineIndex ?? 0];
+    if (!line) throw new Error(`Amap snapshot has no busline at index ${select.lineIndex ?? 0}`);
+  }
+  if (select.stops !== undefined && line.busstops?.length !== select.stops) throw new Error(`Expected ${select.stops} stops, got ${line.busstops?.length}`);
+  const parse = value => {
+    const [lng, lat] = value.split(',').map(Number);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) throw new Error('Invalid Amap coordinate');
+    return { lng, lat };
+  };
+  const polylineGcj = line.polyline.split(';').map(parse);
+  const stopsGcj = line.busstops.map(stop => ({ id: stop.id, name: stop.name, sequence: Number(stop.sequence), ...parse(stop.location) }));
+  stopsGcj.forEach((stop, index) => { if (stop.sequence !== index + 1) throw new Error(`Non-contiguous stop order at ${index}`); });
+  return {
+    id: line.id, name: line.name, distanceMeters: Number(line.distance) * 1000,
+    polylineGcj, stopsGcj,
+    polyline: polylineGcj.map(gcjToWgs),
+    stops: stopsGcj.map(stop => ({ ...stop, ...gcjToWgs(stop) })),
+  };
+}
+
+export function corridorBounds(lines, padding = 0.005) {
+  const points = lines.flatMap(line => [...line.polyline, ...line.stops]);
   return {
     south: Math.min(...points.map(p => p.lat)) - padding,
     north: Math.max(...points.map(p => p.lat)) + padding,
@@ -30,6 +55,27 @@ export function normalizeOsmNode(item, origin) {
   return { id: String(item.id), lat: item.lat, lng: item.lon, ...local, tags: item.tags || {} };
 }
 
+/** 100 m cell set covering a buffer around the group's route polylines. */
+export function corridorCells(lines, origin, { bufferM = 700, cellM = 100 } = {}) {
+  const cells = new Set();
+  const pad = bufferM + cellM;
+  const markSegment = (a, b) => {
+    const minX = Math.floor((Math.min(a.x, b.x) - pad) / cellM), maxX = Math.floor((Math.max(a.x, b.x) + pad) / cellM);
+    const minY = Math.floor((Math.min(a.y, b.y) - pad) / cellM), maxY = Math.floor((Math.max(a.y, b.y) + pad) / cellM);
+    const dx = b.x - a.x, dy = b.y - a.y, length2 = dx * dx + dy * dy;
+    for (let cx = minX; cx <= maxX; cx++) for (let cy = minY; cy <= maxY; cy++) {
+      const px = (cx + 0.5) * cellM, py = (cy + 0.5) * cellM;
+      const t = length2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / length2)) : 0;
+      if (Math.hypot(px - (a.x + dx * t), py - (a.y + dy * t)) <= bufferM + cellM * 0.7072) cells.add(`${cx},${cy}`);
+    }
+  };
+  for (const line of lines) {
+    const local = line.polyline.map(point => toLocal(point, origin));
+    for (let index = 1; index < local.length; index++) markSegment(local[index - 1], local[index]);
+  }
+  return cells;
+}
+
 async function hashFile(path) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
@@ -45,7 +91,7 @@ async function scan(pbf, onItems) {
   return count;
 }
 
-function createDatabase(path, bounds, line, rawHash, pbfHash) {
+function createDatabase(path, bounds, lines, metadata) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
@@ -55,24 +101,39 @@ function createDatabase(path, bounds, line, rawHash, pbfHash) {
     CREATE INDEX ways_kind ON ways(kind);
   `);
   const insert = db.prepare('INSERT INTO metadata(key,value) VALUES(?,?)');
-  for (const [key, value] of Object.entries({
-    schemaVersion: 1, source: 'Geofabrik China extract', sourceUrl: 'https://download.geofabrik.de/asia/china.html',
-    pbfPath: PBF, pbfSha256: pbfHash, amapSha256: rawHash, bounds: JSON.stringify(bounds),
-    lineId: line.id, origin: JSON.stringify(localReference(line.polyline)),
-  })) insert.run(key, String(value));
+  for (const [key, value] of Object.entries(metadata)) insert.run(key, String(value));
   return db;
 }
 
-export async function prepareData() {
-  const rawText = readFileSync(AMAP, 'utf8'), raw = JSON.parse(rawText), line = parseAmapLine(raw);
-  const rawHash = createHash('sha256').update(rawText).digest('hex');
+/**
+ * Build the OSM corridor database and the normalized Amap snapshots of one line group.
+ * `bbox` groups keep the historical M288 selection (every way with a node in the
+ * padded bounding box); `buffer` groups select by 100 m cells around the routes so a
+ * 50 km two-line corridor stays the size of the 15 km M288 corridor.
+ */
+export async function prepareData(groupId = 'm288') {
+  const group = GROUPS[groupId];
+  if (!group) throw new Error(`Unknown line group ${groupId}`);
+  const lines = linesOfGroup(groupId);
+  const parsed = lines.map(line => ({ line, rawText: readFileSync(resolve(APP, line.raw), 'utf8') }));
+  for (const item of parsed) item.value = parseAmapLine(JSON.parse(item.rawText), item.line.select);
+  const originLine = lines.find(line => line.id === group.originFrom) ?? lines[0];
+  const origin = localReference(parsed.find(item => item.line.id === originLine.id).value.polyline);
+  const bounds = corridorBounds(parsed.map(item => item.value));
+  const cells = group.corridor.mode === 'buffer' ? corridorCells(parsed.map(item => item.value), origin, group.corridor) : null;
+  const sourceHashes = Object.fromEntries(parsed.map(item => [item.line.id, createHash('sha256').update(item.rawText).digest('hex')]));
   const pbfHash = await hashFile(PBF);
-  const bounds = corridorBounds(line), origin = localReference(line.polyline);
   const nodes = new Map(), ways = new Map();
-  console.log('Pass 1: select corridor nodes and referenced ways', bounds);
+  const selectNode = item => {
+    if (!inside(item, bounds)) return false;
+    if (!cells) return true;
+    const local = toLocal({ lng: item.lon, lat: item.lat }, origin);
+    return cells.has(`${Math.floor(local.x / group.corridor.cellM)},${Math.floor(local.y / group.corridor.cellM)}`);
+  };
+  console.log(`Pass 1: select corridor nodes and referenced ways (group=${groupId}, mode=${group.corridor.mode}, bounds=${JSON.stringify(bounds)})`);
   await scan(PBF, items => {
     for (const item of items) {
-      if (item.type === 'node' && inside(item, bounds)) {
+      if (item.type === 'node' && selectNode(item)) {
         const node = normalizeOsmNode(item, origin);
         nodes.set(node.id, node);
       } else if (item.type === 'way' && (item.tags?.highway || item.tags?.building || item.tags?.landuse || item.tags?.natural)) {
@@ -94,20 +155,47 @@ export async function prepareData() {
     }
   });
   if (required.size) console.warn(`${required.size} referenced nodes lie outside the China extract and remain unresolved`);
-  const db = createDatabase(TEMP, bounds, line, rawHash, pbfHash);
+  const databasePath = resolve(APP, group.database);
+  const tempPath = `${databasePath}.tmp`;
+  const metadata = {
+    schemaVersion: 1, source: 'Geofabrik China extract', sourceUrl: 'https://download.geofabrik.de/asia/china.html',
+    pbfPath: PBF, pbfSha256: pbfHash, bounds: JSON.stringify(bounds), origin: JSON.stringify(origin),
+  };
+  if (group.corridor.mode === 'bbox') {
+    Object.assign(metadata, { amapSha256: sourceHashes[lines[0].id], lineId: parsed[0].value.id });
+  } else {
+    Object.assign(metadata, {
+      group: groupId, lines: lines.map(line => line.id).join(','), amapSha256: JSON.stringify(sourceHashes),
+      bufferM: String(group.corridor.bufferM), cellM: String(group.corridor.cellM),
+    });
+  }
+  const db = createDatabase(tempPath, bounds, parsed.map(item => item.value), metadata);
   const insertNode = db.prepare('INSERT INTO nodes(id,lat,lng,x,y,tags) VALUES(?,?,?,?,?,?)');
   const insertWay = db.prepare('INSERT INTO ways(id,refs,tags,kind) VALUES(?,?,?,?)');
   db.exec('BEGIN');
   for (const node of nodes.values()) insertNode.run(node.id, node.lat, node.lng, node.x, node.y, JSON.stringify(node.tags));
   for (const way of ways.values()) insertWay.run(way.id, JSON.stringify(way.refs), JSON.stringify(way.tags), way.kind);
   db.exec('COMMIT'); db.close();
-  if (!resolve(TEMP).startsWith(resolve(APP, 'data/snapshots/osm'))) throw new Error('Unsafe database output path');
-  renameSync(TEMP, OUT);
-  const normalized = { ...line, origin, bounds };
-  writeFileSync(resolve(APP, 'data/snapshots/amap/m288-outbound.normalized.json'), JSON.stringify(normalized, null, 2) + '\n');
-  console.log(JSON.stringify({ database: OUT, bytes: statSync(OUT).size, nodes: nodes.size, ways: ways.size, rawHash, pbfHash, bounds }, null, 2));
+  if (!resolve(tempPath).startsWith(resolve(APP, 'data/snapshots/osm'))) throw new Error('Unsafe database output path');
+  renameSync(tempPath, databasePath);
+  for (const item of parsed) {
+    const normalized = group.corridor.mode === 'bbox'
+      ? { ...item.value, origin, bounds }
+      : { ...item.value, origin, bounds, group: groupId };
+    writeFileSync(resolve(APP, item.line.normalized), JSON.stringify(normalized, null, 2) + '\n');
+    console.log(`Wrote ${item.line.normalized}`);
+  }
+  const summary = {
+    group: groupId, database: databasePath, bytes: statSync(databasePath).size,
+    nodes: nodes.size, ways: ways.size, lines: lines.map(line => line.id),
+    sourceHashes, pbfSha256: pbfHash, bounds,
+    ...(cells ? { cells: cells.size, bufferM: group.corridor.bufferM } : {}),
+  };
+  console.log(JSON.stringify(summary, null, 2));
+  return summary;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
-  await prepareData();
+  const index = process.argv.indexOf('--group');
+  await prepareData(index >= 0 ? process.argv[index + 1] : 'm288');
 }

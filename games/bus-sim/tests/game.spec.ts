@@ -114,3 +114,84 @@ test('Carrick Bus Sim keeps a drawn carriageway along the whole route', async ({
   expect(result.failures).toEqual([]);
   expect(result.runs).toEqual([]);
 });
+
+type LineAudit = {
+  __CARRICK_BUS_SIM_AUDIT__?: {
+    lineId: () => string
+    guidanceCoverageAudit: (options: { spacing?: number }) => Promise<{ checked: number; total: number; sampleCount: number; failures: unknown[]; runs: unknown[] }>
+    roadCoverageAudit: (options: { spacing?: number }) => Promise<{ checked: number; total: number; failures: unknown[]; runs: unknown[]; occluded: unknown[] }>
+    surfaceAudit: () => { groundBackground: boolean; ground: { depthTest: boolean; depthWrite: boolean } }
+  }
+}
+
+const NEW_LINES = [
+  { id: 'm198', label: 'M198', firstStop: '皇庭广场公交首末站', lastStop: '山厦路口' },
+  { id: 'm584', label: 'M584', firstStop: '观景路中', lastStop: '科学馆地铁公交接驳站' },
+] as const;
+
+for (const line of NEW_LINES) {
+  test(`Carrick Bus Sim ${line.label} keeps its own frozen line, guide and carriageway`, async ({ page }) => {
+    test.setTimeout(600_000);
+    const release = builtCatalog().games.find(game => game.id === 'bus-sim');
+    if (!release) throw new Error('bus-sim is not in the built catalog');
+    const errors: string[] = [], wrongPaths: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes('restapi.amap') || path.includes('geofabrik')) wrongPaths.push(request.url());
+      if (path.includes('/packs/') && !path.startsWith(release.assetBase)) wrongPaths.push(request.url());
+    });
+    await page.goto(`/?line=${line.id}#/bus-sim`);
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
+    await expect(page.locator('[data-bus="current"]')).toContainText(line.firstStop, { timeout: 60_000 });
+    await expect(page.locator(`[data-bus-line="${line.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
+    const lineId = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.lineId());
+    expect(lineId).toBe(line.id);
+    const surfaces = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.surfaceAudit());
+    expect(surfaces.groundBackground).toBe(true);
+    expect(surfaces.ground.depthTest).toBe(false);
+    expect(surfaces.ground.depthWrite).toBe(false);
+    // Same two machine gates as M288: guide line visible at every 10 m, carriageway at
+    // every 50 m, both read back from the identity render of the real built shell.
+    const guidance = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.guidanceCoverageAudit({ spacing: 10 }));
+    expect(guidance.checked).toBeGreaterThanOrEqual(Math.floor(guidance.total / 10));
+    expect(guidance.sampleCount).toBe(guidance.checked);
+    expect(guidance.failures).toEqual([]);
+    expect(guidance.runs).toEqual([]);
+    const road = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.roadCoverageAudit({ spacing: 50 }));
+    expect(road.checked).toBeGreaterThanOrEqual(Math.floor(road.total / 50));
+    expect(road.failures).toEqual([]);
+    expect(road.runs).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(wrongPaths).toEqual([]);
+    console.log(`[${line.id}] ` + JSON.stringify({ checked: guidance.checked, total: guidance.total, roadChecked: road.checked, roadTotal: road.total }));
+  });
+}
+
+test('Carrick Bus Sim switches lines in place without leaving the running game', async ({ page }) => {
+  test.setTimeout(180_000);
+  const release = builtCatalog().games.find(game => game.id === 'bus-sim');
+  if (!release) throw new Error('bus-sim is not in the built catalog');
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
+  // The 0.3.5 mask covers the HUD until the new line's first carriageway frame; wait it out
+  // before clicking the next line, exactly like a player would.
+  const maskHidden = () => expect(page.locator('[data-bus="loading-mask"]')).toHaveClass(/is-hidden/, { timeout: 90_000 });
+  await page.locator('[data-bus-line="m198"]').click();
+  await expect(page.locator('[data-bus-line="m198"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('皇庭广场公交首末站', { timeout: 60_000 });
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+  await maskHidden();
+  await page.locator('[data-bus-line="m584"]').click();
+  await expect(page.locator('[data-bus="current"]')).toContainText('观景路中', { timeout: 60_000 });
+  await maskHidden();
+  await page.locator('[data-bus-line="m288"]').click();
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 60_000 });
+  await maskHidden();
+  expect(errors).toEqual([]);
+});
