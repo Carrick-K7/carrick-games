@@ -4,6 +4,7 @@ import { BusScene, type ViewMode } from './scene';
 import { BusSimulation, type BusSnapshot } from './simulation';
 import { BusControls } from './ui';
 import { loadingAudit, startLoadingAudit } from './loading';
+import type { OrthographicView } from './model-views';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -110,7 +111,7 @@ async function bootstrap() {
       guidanceCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene.guidanceCoverageAudit(options),
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene.topDownSnapshot(options),
       modelAudit: () => scene.modelAudit(),
-      orthographicSnapshot: (view: 'top' | 'front', options: { widthMeters?: number; heightMeters?: number; title?: string } = {}) => scene.orthographicSnapshot(view, options),
+      orthographicSnapshot: (view: OrthographicView, options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean } = {}) => scene.orthographicSnapshot(view, options),
       guidanceAudit: () => scene.guidanceAudit(),
       loadingAudit: () => ({ ...loadingAudit(), scene: scene.loadingAudit() }),
       setMarkingWidthScale: (scale: number) => { scene.setMarkingWidthScale(scale); return scene.getMarkingWidthScale(); },

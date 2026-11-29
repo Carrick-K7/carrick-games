@@ -1,16 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
+import type { OrthographicView } from '../src/model-views';
 
 /**
- * W17-4 gate: the real built shell must expose the measured K8 envelope and two
- * orthographic proof frames (top + front) with a 1 m grid and scale bar. The
- * numbers are hard-coded from the acceptance sheet, matching the unit test; this
- * case is the render-path check (software GL in CI included).
+ * W17-4 gate: the real built shell must expose the measured K8 envelope and the
+ * orthographic proof frames with a 1 m grid and scale bar.
+ *
+ * 0.3.6 shipped the top and front frames. 0.3.7 adds the side frame (the body
+ * side cannot be measured from the other two) plus a 72°-open variant that shows
+ * the two double inward-swing doors and their openings. The numbers are
+ * hard-coded from the acceptance sheet, matching the unit tests; this case is
+ * the render-path check (software GL in CI included).
  */
 
-interface K8DoorAudit { widthM: number; heightM: number; thresholdM: number; leafCount: number; swingDeg: number }
+interface K8DoorAudit { widthM: number; heightM: number; thresholdM: number; centerZM: number; leafCount: number; swingDeg: number }
 interface K8ModelAudit {
   model: string
   dimensions: { lengthM: number; widthM: number; heightM: number }
@@ -25,7 +31,8 @@ interface K8ModelAudit {
 }
 
 interface OrthographicResult {
-  view: 'top' | 'front'
+  view: OrthographicView
+  doorsOpen: boolean
   dataUrl: string
   widthMeters: number
   heightMeters: number
@@ -35,10 +42,27 @@ interface OrthographicResult {
   audit: K8ModelAudit
 }
 
+interface PixelStats {
+  /** Pixels that are not the flat 0x101820 clear colour. */
+  nonBackground: number
+  /** Blue livery pixels (b > r + 25, b > 70); informative, view dependent. */
+  livery: number
+  /** Gold annotation pixels (dimension lines, arrows, labels). */
+  gold: number
+  /** Non-background pixels inside the projected bus envelope / envelope area. */
+  bodyFraction: number
+  total: number
+}
+
 interface BusAuditHandle {
   modelAudit: () => K8ModelAudit | null
-  orthographicSnapshot: (view: 'top' | 'front', options?: { widthMeters?: number; heightMeters?: number; title?: string }) => OrthographicResult
+  orthographicSnapshot: (
+    view: OrthographicView,
+    options?: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean },
+  ) => OrthographicResult
 }
+
+interface Capture { shot: OrthographicResult; pixels: PixelStats }
 
 const ACCEPTANCE = {
   lengthM: 10.49, widthM: 2.5, heightM: 3.2,
@@ -62,11 +86,84 @@ function pngSize(dataUrl: string): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-test('K8 model meets W17-4 dimensions and renders two orthographic views', async ({ page }) => {
-  test.setTimeout(180_000);
+function pngBytes(dataUrl: string): Buffer {
+  return Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
+}
+
+type Page = Parameters<Parameters<typeof test>[1]>[0]['page'];
+
+/** Render one frame through the real audit hook and measure what actually reached the pixels. */
+async function capture(page: Page, view: OrthographicView, options: { doorsOpen?: boolean } = {}): Promise<Capture> {
+  return page.evaluate(async ({ view, options }) => {
+    const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__;
+    const shot = handle.orthographicSnapshot(view, options);
+    const image = new Image();
+    image.src = shot.dataUrl;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const data = context.getImageData(0, 0, image.width, image.height).data;
+    // Projected bus envelope in screen pixels; if the render were empty this box
+    // would only hold background plus the sparse 1 m grid lines.
+    const ppm = shot.pixelsPerMetre;
+    const centerX = image.width / 2;
+    const groundY = image.height / 2 + 1.6 * ppm;
+    const halfLength = shot.audit.dimensions.lengthM / 2 * ppm;
+    const halfWidth = shot.audit.dimensions.widthM / 2 * ppm;
+    const bodyTop = groundY - shot.audit.dimensions.heightM * ppm;
+    const box = view === 'top'
+      ? { x0: centerX - halfLength, x1: centerX + halfLength, y0: image.height / 2 - halfWidth, y1: image.height / 2 + halfWidth }
+      : view === 'front'
+        ? { x0: centerX - halfWidth, x1: centerX + halfWidth, y0: bodyTop, y1: groundY }
+        : { x0: centerX - halfLength, x1: centerX + halfLength, y0: bodyTop, y1: groundY };
+    let nonBackground = 0, livery = 0, gold = 0, bodyPixels = 0;
+    const x0 = Math.max(0, Math.floor(box.x0)), x1 = Math.min(image.width, Math.ceil(box.x1));
+    const y0 = Math.max(0, Math.floor(box.y0)), y1 = Math.min(image.height, Math.ceil(box.y1));
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const index = (y * image.width + x) * 4;
+        const red = data[index], green = data[index + 1], blue = data[index + 2];
+        const notBackground = Math.abs(red - 0x10) + Math.abs(green - 0x18) + Math.abs(blue - 0x20) > 24;
+        if (notBackground) nonBackground++;
+        if (blue > red + 25 && blue > 70) livery++;
+        if (red > 200 && green > 170 && blue < 140) gold++;
+        if (notBackground && x >= x0 && x < x1 && y >= y0 && y < y1) bodyPixels++;
+      }
+    }
+    const bodyArea = Math.max(1, (x1 - x0) * (y1 - y0));
+    return { shot, pixels: { nonBackground, livery, gold, bodyFraction: bodyPixels / bodyArea, total: image.width * image.height } };
+  }, { view, options });
+}
+
+/** Count pixels that differ between two PNG data URLs; `exact` ignores anti-aliasing tolerance. */
+async function diffFrames(page: Page, first: string, second: string, exact = false): Promise<{ total: number; changed: number }> {
+  return page.evaluate(async ({ first, second, exact }) => {
+    const load = async (source: string) => {
+      const image = new Image(); image.src = source; await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height).data;
+    };
+    const left = await load(first), right = await load(second);
+    if (left.length !== right.length) return { total: 0, changed: -1 };
+    let changed = 0;
+    for (let index = 0; index < left.length; index += 4) {
+      const delta = Math.abs(left[index] - right[index]) + Math.abs(left[index + 1] - right[index + 1]) + Math.abs(left[index + 2] - right[index + 2]);
+      if (exact ? delta !== 0 : delta > 12) changed++;
+    }
+    return { total: left.length / 4, changed };
+  }, { first, second, exact });
+}
+
+test('K8 model meets W17-4 dimensions and renders top, front and side orthographic views', async ({ page }) => {
+  test.setTimeout(240_000);
   const release = builtCatalog().games.find(game => game.id === 'bus-sim');
   if (!release) throw new Error('bus-sim is not in the built catalog');
-  const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-036-model';
+  const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-037-model';
   mkdirSync(evidenceDir, { recursive: true });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -76,6 +173,18 @@ test('K8 model meets W17-4 dimensions and renders two orthographic views', async
     const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__;
     return Boolean(handle?.modelAudit?.());
   }, { timeout: 60_000 });
+
+  // The 0.3.5 loading gate paints the whole scene with identity colours; wait until it has
+  // lifted (firstRoadFrameAt) or the proof frames would capture that flat fake.
+  await page.waitForFunction(() => {
+    const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: {
+      loadingAudit?: () => { metrics?: { firstRoadFrameAt?: number | null } }
+    } }).__CARRICK_BUS_SIM_AUDIT__;
+    const firstRoadFrameAt = handle?.loadingAudit?.()?.metrics?.firstRoadFrameAt;
+    return Number.isFinite(firstRoadFrameAt);
+  }, { timeout: 120_000 });
+  await expect(page.locator('[data-bus="loading-mask"]')).toBeHidden();
+  await page.waitForTimeout(150);
 
   const audit = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.modelAudit()!);
   expect(audit.model).toBe('CK6100LGEV2');
@@ -99,6 +208,9 @@ test('K8 model meets W17-4 dimensions and renders two orthographic views', async
     near(door.heightM, ACCEPTANCE.doorHeightM, 0.02, 'door height');
     near(door.thresholdM, ACCEPTANCE.doorThresholdM, 0.05, 'door threshold');
   }
+  // The side view annotates the doors by their measured centres: front ahead of middle.
+  expect(audit.doors.front.centerZM).toBeGreaterThan(audit.doors.middle.centerZM);
+  expect(audit.doors.front.centerZM - audit.doors.middle.centerZM).toBeGreaterThan(2);
   near(audit.windows.bottomM, ACCEPTANCE.windowBottomM, 0.02, 'window sill');
   near(audit.windows.bandToHeightRatio, ACCEPTANCE.windowBandToHeightRatio, 0.05, 'window band/height');
   near(audit.windows.pillarWidthM, ACCEPTANCE.windowPillarM, 0.05, 'window pillar');
@@ -107,29 +219,90 @@ test('K8 model meets W17-4 dimensions and renders two orthographic views', async
   expect(audit.fascia.frontCornerRadiusM).toBeCloseTo(ACCEPTANCE.frontCornerRadiusM, 2);
   expect(audit.fascia.rearCornerRadiusM).toBeCloseTo(ACCEPTANCE.rearCornerRadiusM, 2);
 
-  const views: Record<string, unknown> = {};
-  for (const view of ['top', 'front'] as const) {
-    const shot = await page.evaluate(v => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.orthographicSnapshot(v), view);
-    expect(shot.view).toBe(view);
-    expect(shot.gridStepM).toBe(1);
-    expect(shot.pixelsPerMetre).toBeGreaterThan(20);
-    expect(shot.scaleBarMeters).toBeGreaterThanOrEqual(1);
-    expect(shot.dataUrl.startsWith('data:image/png;base64,')).toBe(true);
-    const size = pngSize(shot.dataUrl);
+  const evidence: Record<string, unknown> = {};
+  const closed: Partial<Record<OrthographicView, Capture>> = {};
+  for (const view of ['top', 'front', 'side'] as const) {
+    const shot = await capture(page, view);
+    closed[view] = shot;
+    expect(shot.shot.view).toBe(view);
+    expect(shot.shot.doorsOpen).toBe(false);
+    expect(shot.shot.gridStepM).toBe(1);
+    expect(shot.shot.pixelsPerMetre).toBeGreaterThan(20);
+    expect(shot.shot.scaleBarMeters).toBeGreaterThanOrEqual(1);
+    expect(shot.shot.dataUrl.startsWith('data:image/png;base64,')).toBe(true);
+    const size = pngSize(shot.shot.dataUrl);
     expect(size.width).toBeGreaterThanOrEqual(640);
     expect(size.height).toBeGreaterThanOrEqual(360);
-    near(shot.audit.dimensions.lengthM, audit.dimensions.lengthM, 0.001, `${view} snapshot length`);
-    near(shot.audit.dimensions.heightM, audit.dimensions.heightM, 0.001, `${view} snapshot height`);
+    // The returned frame must match the pixels it produced: px/m = image width / view width.
+    // Both fields are rounded to 2 decimals, so allow 0.5 px/m of rounding slack.
+    expect(Math.abs(shot.shot.pixelsPerMetre - size.width / shot.shot.widthMeters)).toBeLessThan(0.5);
+    expect(Math.abs(shot.shot.heightMeters - size.height / shot.shot.pixelsPerMetre)).toBeLessThan(0.05);
+    // Same 1 m grid and gold dimension lines as 0.3.6, plus the side frame's annotations.
+    expect(shot.pixels.gold).toBeGreaterThan(200);
+    // The vehicle really rendered: its screen-space envelope is not empty background.
+    expect(shot.pixels.bodyFraction, `${view} body coverage`).toBeGreaterThan(0.5);
+    if (view === 'top') {
+      expect(shot.shot.widthMeters).toBeCloseTo(11.6, 2);
+      expect(shot.shot.scaleBarMeters).toBe(5);
+    } else if (view === 'front') {
+      expect(shot.shot.heightMeters).toBeCloseTo(3.8, 2);
+      expect(shot.shot.scaleBarMeters).toBe(1);
+    } else {
+      // Side view: 11.6 m wide by default, 1 m scale bar, body spans the whole length.
+      expect(shot.shot.widthMeters).toBeCloseTo(11.6, 2);
+      expect(shot.shot.scaleBarMeters).toBe(1);
+      // The side silhouette runs the full 10.49 m body: no empty gap along it.
+      expect(shot.pixels.bodyFraction, 'side body coverage').toBeGreaterThan(0.6);
+    }
+    near(shot.shot.audit.dimensions.lengthM, audit.dimensions.lengthM, 0.001, `${view} snapshot length`);
+    near(shot.shot.audit.dimensions.heightM, audit.dimensions.heightM, 0.001, `${view} snapshot height`);
+    const bytes = pngBytes(shot.shot.dataUrl);
     const file = join(evidenceDir, `bus-k8-${view}-view.png`);
-    writeFileSync(file, Buffer.from(shot.dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
-    views[view] = { ...shot, dataUrl: undefined, file, png: size };
-    console.log(`[model-views] ${view}: ${size.width}x${size.height}px ${shot.pixelsPerMetre}px/m grid=${shot.gridStepM}m bar=${shot.scaleBarMeters}m -> ${file}`);
+    writeFileSync(file, bytes);
+    evidence[view] = {
+      ...shot.shot, dataUrl: undefined, file, png: size, pixels: shot.pixels,
+      bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+    };
+    console.log(`[model-views] ${view}: ${size.width}x${size.height}px ${shot.shot.pixelsPerMetre}px/m grid=${shot.shot.gridStepM}m bar=${shot.shot.scaleBarMeters}m body=${(shot.pixels.bodyFraction * 100).toFixed(1)}% livery=${shot.pixels.livery} gold=${shot.pixels.gold} -> ${file}`);
   }
-  writeFileSync(join(evidenceDir, 'model-audit.json'), JSON.stringify({
+
+  // 0.3.7: the same side frame with both double inward-swing doors at 72°.
+  const open = await capture(page, 'side', { doorsOpen: true });
+  expect(open.shot.view).toBe('side');
+  expect(open.shot.doorsOpen).toBe(true);
+  expect(open.shot.gridStepM).toBe(1);
+  const closedSide = closed.side!;
+  expect(open.shot.audit.dimensions).toEqual(closedSide.shot.audit.dimensions);
+  expect(open.shot.audit.doors).toEqual(closedSide.shot.audit.doors);
+  expect(open.pixels.bodyFraction).toBeGreaterThan(0.6);
+  expect(open.pixels.gold).toBeGreaterThan(200);
+  const openBytes = pngBytes(open.shot.dataUrl);
+  const openFile = join(evidenceDir, 'bus-k8-side-open.png');
+  writeFileSync(openFile, openBytes);
+  evidence.sideOpen = {
+    ...open.shot, dataUrl: undefined, file: openFile, png: pngSize(open.shot.dataUrl), pixels: open.pixels,
+    bytes: openBytes.length, sha256: createHash('sha256').update(openBytes).digest('hex'),
+  };
+  console.log(`[model-views] side-open: body=${(open.pixels.bodyFraction * 100).toFixed(1)}% livery=${open.pixels.livery} gold=${open.pixels.gold} -> ${openFile}`);
+
+  // Only the door leaves may change between the two side frames.
+  const doorDiff = await diffFrames(page, closedSide.shot.dataUrl, open.shot.dataUrl);
+  expect(doorDiff.total).toBeGreaterThan(0);
+  expect(doorDiff.changed).toBeGreaterThan(2000);
+  expect(doorDiff.changed).toBeLessThan(doorDiff.total * 0.25);
+
+  // The closed frame must be repeatable pixel-for-pixel, or the diff above proves nothing.
+  const closedAgain = await capture(page, 'side');
+  const reproducibility = await diffFrames(page, closedSide.shot.dataUrl, closedAgain.shot.dataUrl, true);
+  expect(reproducibility.changed, 'the closed side frame must be byte-stable between calls').toBe(0);
+  console.log(`[model-views] door-open diff: ${doorDiff.changed}/${doorDiff.total} px changed`);
+
+  writeFileSync(join(evidenceDir, 'model-audit-037.json'), JSON.stringify({
     capturedAt: new Date().toISOString(),
     url: 'http://localhost/#/bus-sim',
     release: { id: release.id, version: release.version, revision: release.revision },
-    audit, views,
+    audit, views: evidence,
+    doorOpenPixelDiff: doorDiff, closedFrameReproducibility: reproducibility,
   }, null, 2));
   await page.screenshot({ path: join(evidenceDir, 'bus-k8-shell.png') });
   expect(errors).toEqual([]);

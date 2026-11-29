@@ -1,4 +1,17 @@
-# Carrick Bus Sim · 深圳 M288（0.3.6）
+# Carrick Bus Sim · 深圳 M288（0.3.7）
+
+## 0.3.7：K8 正交侧视图（W17-4 量图补齐）
+
+0.3.6 的正交俯视/正视图看不到车身侧面，而 W17-4 要求门宽/门高/门槛、侧窗带/窗柱、轴距/前后悬、轮径/轮拱都「量图对照」。0.3.7 只补这一张侧视图和它的机器断言，**不改模型几何**（0.3.6 的量测值逐项不变）。
+
+- 入口：`BusScene.orthographicSnapshot('side', { doorsOpen?: boolean })`，本机 shell 也可用 `window.__CARRICK_BUS_SIM_AUDIT__.orthographicSnapshot('side', { doorsOpen: true })`。
+- 相机：车身 +X 侧（装载前门/中门的一侧）`(40, 1.6, 0)` 看向 `(0, 1.6, 0)`、up `(0, 1, 0)`；屏幕右 = −Z，所以车头朝左。默认取景 11.6 × 3.8 m，实际帧按画布比例只增不减（16:9 时为 11.6 × 6.53 m）。
+- 标注：1 m 网格、1 m 比例尺；尺寸线给总高 3.20 m、前悬 2.33 m / 轴距 5.00 m / 后悬 3.16 m、总长 10.49 m。`doorsOpen: true` 时门叶摆到 72°（双内摆），并追加前门 1.10 m、中门 1.35 m 净宽、门高 2.00 m、门槛 340 mm 的尺寸线与标注。
+- 门开不改变量测：`measureK8Bus()` 始终在关门静态姿态下量，量完恢复门叶；单测 `tests/model-side-view.test.ts` 断言 72° 开门前后整车包围盒长/宽/高完全一致、量测值一致，且开门状态下量测不会把门叶复位（渲染帧仍是开门）。
+- 加载门槛：遮罩未揭幕时场景按 identity 色绘制，此时调用 `orthographicSnapshot()` 会抛 `Orthographic snapshot needs the loading gate lifted first`，避免把假帧当验收图；门禁里先等 `loadingAudit().metrics.firstRoadFrameAt` 再出图。
+- 门禁：`tests/model-views.spec.ts` 在真实构建 shell 里出俯视/正视/侧视三帧，断言三视角的 `view/widthMeters/heightMeters/pixelsPerMetre/gridStepM/scaleBarMeters`、侧视车身像素非空、开门帧与关门帧量测值相同、两帧像素差只落在门叶区域（>2,000 px 且 <25%）、关门帧两次调用逐像素可复现。
+- 回归：本次改动只新增视角分支，俯视/正视图的相机、网格、尺寸线、标题与比例尺参数不变；本地用同机位与 0.3.6 构建产物逐像素比对，差异 0（见证据 `top-front-pixel-unchanged.json`）。
+- 证据：`/root/bus-037-evidence/`（`bus-k8-side-view.png` 关门、`bus-k8-side-open.png` 开门 72°、同构建 `bus-k8-top-view.png` / `bus-k8-front-view.png`、`model-audit-037.json`、`side-view-scope.md`）。
 
 ## 0.3.6：K8 建模标准（W17-4）
 

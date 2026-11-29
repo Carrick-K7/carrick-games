@@ -4,6 +4,7 @@ import { BusScene, type ViewMode } from './scene';
 import { BusSimulation } from './simulation';
 import { BusControls } from './ui';
 import { loadingAudit, startLoadingAudit } from './loading';
+import type { OrthographicView } from './model-views';
 import './style.css';
 
 export class BusGame extends BaseGame {
@@ -131,7 +132,7 @@ export class BusGame extends BaseGame {
       },
       wheelState: () => this.scene?.wheelState() ?? null,
       modelAudit: () => this.scene?.modelAudit() ?? null,
-      orthographicSnapshot: (view: 'top' | 'front', options: { widthMeters?: number; heightMeters?: number; title?: string } = {}) => {
+      orthographicSnapshot: (view: OrthographicView, options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean } = {}) => {
         if (!this.scene) throw new Error('bus scene not ready');
         return this.scene.orthographicSnapshot(view, options);
       },
