@@ -174,9 +174,15 @@ export class BusScene {
   }
 
   private groundMaterial(level: QualityLevel) {
-    return QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
+    // Push the huge ground sheet away from the camera in depth so the 500 m road surface wins
+    // even at overview distance, where z precision alone would let the ground cover the road.
+    const base = QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
       ? new THREE.MeshLambertMaterial({ color: 0x6f9067 })
       : new THREE.MeshStandardMaterial({ color: 0x6f9067, roughness: 0.97, metalness: 0 });
+    base.polygonOffset = true;
+    base.polygonOffsetFactor = 2;
+    base.polygonOffsetUnits = 2;
+    return base;
   }
 
   private createSky() {
@@ -200,7 +206,7 @@ export class BusScene {
     this.groundGeometry = new THREE.PlaneGeometry(size.x + margin * 2, size.z + margin * 2);
     const ground = new THREE.Mesh(this.groundGeometry, this.groundMaterial(this.quality));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(center.x, -0.06, center.z);
+    ground.position.set(center.x, -0.1, center.z);
     ground.receiveShadow = true;
     ground.userData.qualityLevel = this.quality;
     return ground;
@@ -256,16 +262,14 @@ export class BusScene {
       const color = material.color?.getHex();
       if (color === undefined) return;
       if (MARKING_COLORS.has(color)) {
-        mesh.position.y = -0.145;
+        // Bring flat paint from 16 cm down to 3 cm, just above the asphalt.
+        mesh.position.y = -0.13;
         mesh.renderOrder = 2;
-        material.polygonOffset = true; material.polygonOffsetFactor = -2; material.polygonOffsetUnits = -2;
       } else if (color === ASPHALT) {
-        const clone = material.clone();
-        clone.polygonOffset = true;
-        clone.polygonOffsetFactor = 1 + asphaltIndex * 0.4;
-        clone.polygonOffsetUnits = 1 + asphaltIndex * 0.4;
+        // Overlapping road quads at identical height shimmer at junctions. A per-mesh 4 mm
+        // lift keeps each asphalt sheet above the ground and resolves the crossing order.
+        mesh.position.y = 0.018 + asphaltIndex * 0.004;
         asphaltIndex++;
-        mesh.material = clone;
       }
     });
   }
@@ -431,18 +435,18 @@ export class BusScene {
       this.camera.lookAt(this.overviewTarget);
       this.cameraTarget.copy(this.overviewTarget);
     } else if (this.view === 'street') {
-      const position = bus.clone().addScaledVector(travel, 8).addScaledVector(right, 17).setY(5.6);
+      const position = bus.clone().addScaledVector(travel, 7).addScaledVector(right, 9.5).setY(4.2);
       this.camera.position.copy(position);
-      this.cameraTarget.copy(bus).addScaledVector(travel, 5).setY(2.1);
+      this.cameraTarget.copy(bus).addScaledVector(travel, 2).setY(2.0);
       this.camera.lookAt(this.cameraTarget);
     } else {
       // Low chase camera behind and slightly to the bus's right: the road reads close and the
       // K8 front/middle doors stay visible along the body instead of a top-down diorama.
-      const behind = bus.clone().addScaledVector(travel, -15).addScaledVector(right, 3.2).setY(5.6);
+      const behind = bus.clone().addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
       const smoothing = 1 - Math.exp(-Math.max(0.001, dt) * 6);
       if (this.camera.position.distanceTo(behind) > 90) this.camera.position.copy(behind);
       else this.camera.position.lerp(behind, smoothing);
-      const target = bus.clone().addScaledVector(travel, 24).addScaledVector(right, -0.4).setY(1.9);
+      const target = bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7);
       this.cameraTarget.lerp(target, Math.min(1, Math.max(0.05, dt * 8)));
       this.camera.lookAt(this.cameraTarget);
     }
@@ -483,7 +487,7 @@ export class BusScene {
       graphics: {
         renderer: extension ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : null,
         shadows: this.renderer.shadowMap.enabled, shadowMapSize: QUALITY[this.quality].shadowSize,
-        shadowMapAllocated: Boolean(this.sun.shadow.map), environment: this.scene.environment !== null,
+        shadowMapAllocated: Boolean(this.sun.shadow.map), sunCastShadow: this.sun.castShadow, environment: this.scene.environment !== null,
         toneMapping: this.renderer.toneMapping, fog: this.scene.fog instanceof THREE.Fog ? [this.scene.fog.near, this.scene.fog.far] : null,
       },
       signalBasis: this.driving.signalTiming.source,
