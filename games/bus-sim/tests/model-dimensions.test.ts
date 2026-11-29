@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { buildK8Bus, K8_MODEL, measureK8Bus, type K8ModelAudit } from '../src/bus-model';
+
+/**
+ * W17-4 acceptance numbers are hard-coded here, not imported from the model, so
+ * the test cannot be satisfied by merely changing the model's own constants.
+ *
+ * Sources: 公告 CK6100LGEV2 (length 10490, width 2500, wheelbase 5000,
+ * overhangs 2330/3160); W17-4 sheet (height 3200, wheel diameter 1.02 m,
+ * threshold ≈340 mm); 参考照片比例 (arch/wheel 1.24, window sill 1.54,
+ * band 32.5% of height, pillar 0.10, windshield rake 8°, fascia radii 0.26/0.24).
+ */
+const ACCEPTANCE = {
+  lengthM: 10.49,
+  widthM: 2.5,
+  heightM: 3.2,
+  lengthToWidth: 4.196,
+  heightToLength: 0.305,
+  wheelDiameterM: 1.02,
+  archToDiameterRatio: 1.24,
+  diameterToHeightRatio: 1.02 / 3.2,
+  wheelbaseM: 5.0,
+  frontOverhangM: 2.33,
+  rearOverhangM: 3.16,
+  frontDoorWidthM: 1.1,
+  middleDoorWidthM: 1.35,
+  doorHeightM: 2.0,
+  doorThresholdM: 0.34,
+  windowBottomM: 1.54,
+  windowBandToHeightRatio: 1.04 / 3.2,
+  windowPillarM: 0.1,
+  windshieldRakeDeg: 8,
+  frontCornerRadiusM: 0.26,
+  rearCornerRadiusM: 0.24,
+} as const;
+
+function auditFor(quality: 'low' | 'high'): { audit: K8ModelAudit; model: ReturnType<typeof buildK8Bus> } {
+  const model = buildK8Bus(quality);
+  return { audit: measureK8Bus(model), model };
+}
+
+function relativeError(value: number, target: number): number {
+  return Math.abs(value - target) / Math.abs(target);
+}
+
+function expectNear(value: number, target: number, tolerance: number, label: string) {
+  expect(relativeError(value, target), `${label}: measured ${value}, target ${target}, tolerance ${tolerance * 100}%`).toBeLessThanOrEqual(tolerance);
+}
+
+describe('K8 model envelope (W17-4)', () => {
+  for (const quality of ['high', 'low'] as const) {
+    it(`meets the announced/acceptance envelope and ratios at ${quality} quality`, () => {
+      const { audit } = auditFor(quality);
+      expect(audit.dimensions.lengthM).toBeCloseTo(ACCEPTANCE.lengthM, 2);
+      expect(audit.dimensions.widthM).toBeCloseTo(ACCEPTANCE.widthM, 2);
+      expect(audit.dimensions.heightM).toBeCloseTo(ACCEPTANCE.heightM, 2);
+      expectNear(audit.ratios.lengthToWidth, ACCEPTANCE.lengthToWidth, 0.03, 'length:width');
+      expectNear(audit.ratios.heightToLength, ACCEPTANCE.heightToLength, 0.03, 'height:length');
+      // Each linear dimension must be within 3% on its own as well.
+      for (const [label, value, target] of [
+        ['length', audit.dimensions.lengthM, ACCEPTANCE.lengthM],
+        ['width', audit.dimensions.widthM, ACCEPTANCE.widthM],
+        ['height', audit.dimensions.heightM, ACCEPTANCE.heightM],
+      ] as const) expectNear(value, target, 0.03, label);
+      expectNear(audit.axles.wheelbaseM, ACCEPTANCE.wheelbaseM, 0.01, 'wheelbase');
+      expectNear(audit.axles.frontOverhangM, ACCEPTANCE.frontOverhangM, 0.01, 'front overhang');
+      expectNear(audit.axles.rearOverhangM, ACCEPTANCE.rearOverhangM, 0.01, 'rear overhang');
+    });
+
+    it(`meets the wheel/arch/height ratios at ${quality} quality`, () => {
+      const { audit } = auditFor(quality);
+      expectNear(audit.wheel.diameterM, ACCEPTANCE.wheelDiameterM, 0.05, 'wheel diameter');
+      expectNear(audit.wheel.archToDiameterRatio, ACCEPTANCE.archToDiameterRatio, 0.05, 'arch/wheel');
+      expectNear(audit.wheel.diameterToHeightRatio, ACCEPTANCE.diameterToHeightRatio, 0.05, 'wheel/height');
+    });
+
+    it(`models two double inward-swing doors with threshold at 340 mm (${quality})`, () => {
+      const { audit, model } = auditFor(quality);
+      expect(audit.doors.front.leafCount).toBe(2);
+      expect(audit.doors.middle.leafCount).toBe(2);
+      expectNear(audit.doors.front.widthM, ACCEPTANCE.frontDoorWidthM, 0.02, 'front door width');
+      expectNear(audit.doors.middle.widthM, ACCEPTANCE.middleDoorWidthM, 0.02, 'middle door width');
+      expectNear(audit.doors.front.heightM, ACCEPTANCE.doorHeightM, 0.02, 'door height');
+      expectNear(audit.doors.front.thresholdM, ACCEPTANCE.doorThresholdM, 0.05, 'door threshold');
+      expect(audit.doors.front.swingDeg).toBe(72);
+      // Closed leaves must sit in the openings: two hinge pivots, opening - 1 cm apart.
+      for (const door of [model.doors.front, model.doors.middle]) {
+        const opening = Number(door.userData.openingWidthM);
+        const leaves = door.userData.leaves as import('three').Group[];
+        expect(leaves).toHaveLength(2);
+        const pivots = leaves.map(leaf => leaf.position.z).sort((left, right) => left - right);
+        expect(pivots[1] - pivots[0]).toBeCloseTo(opening - 0.01, 6);
+      }
+    });
+
+    it(`keeps the side window band and pillar widths (${quality})`, () => {
+      const { audit } = auditFor(quality);
+      expectNear(audit.windows.bottomM, ACCEPTANCE.windowBottomM, 0.02, 'window sill');
+      expectNear(audit.windows.bandToHeightRatio, ACCEPTANCE.windowBandToHeightRatio, 0.05, 'window band/height');
+      expectNear(audit.windows.pillarWidthM, ACCEPTANCE.windowPillarM, 0.05, 'window pillar width');
+      expect(audit.windows.pillarCount).toBeGreaterThan(0);
+      expect(audit.windows.topM).toBeGreaterThan(audit.windows.bottomM);
+    });
+
+    it(`rakes the windshield and rounds both fascias (${quality})`, () => {
+      const { audit, model } = auditFor(quality);
+      expectNear(audit.windshield.rakeDeg, ACCEPTANCE.windshieldRakeDeg, 0.05, 'windshield rake');
+      expect(audit.fascia.frontCornerRadiusM).toBeCloseTo(ACCEPTANCE.frontCornerRadiusM, 2);
+      expect(audit.fascia.rearCornerRadiusM).toBeCloseTo(ACCEPTANCE.rearCornerRadiusM, 2);
+      let windshieldRotation: number | null = null;
+      model.root.traverse(object => { if (object.userData.windshield) windshieldRotation = object.rotation.x; });
+      expect(windshieldRotation).not.toBeNull();
+      expect(windshieldRotation!).toBeCloseTo(-ACCEPTANCE.windshieldRakeDeg * Math.PI / 180, 6);
+    });
+  }
+
+  it('keeps the model constants aligned with the acceptance sheet', () => {
+    expect(K8_MODEL.lengthM).toBe(ACCEPTANCE.lengthM);
+    expect(K8_MODEL.widthM).toBe(ACCEPTANCE.widthM);
+    expect(K8_MODEL.heightM).toBe(ACCEPTANCE.heightM);
+    expect(K8_MODEL.wheelRadiusM * 2).toBeCloseTo(ACCEPTANCE.wheelDiameterM, 6);
+    expect(K8_MODEL.frontDoorWidthM).toBe(ACCEPTANCE.frontDoorWidthM);
+    expect(K8_MODEL.middleDoorWidthM).toBe(ACCEPTANCE.middleDoorWidthM);
+    expect(K8_MODEL.doorThresholdM).toBe(ACCEPTANCE.doorThresholdM);
+    expect(K8_MODEL.windshieldRakeDeg).toBe(ACCEPTANCE.windshieldRakeDeg);
+  });
+
+  it('prints the measured audit for the evidence table', () => {
+    const { audit } = auditFor('high');
+    console.log('[model-audit] ' + JSON.stringify(audit));
+  });
+});

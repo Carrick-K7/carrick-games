@@ -5,7 +5,7 @@ import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type
 import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
-import { applyWheelPose, buildK8Bus, wheelSpinRadians, type K8BusModel } from './bus-model';
+import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8ModelAudit } from './bus-model';
 import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
@@ -758,6 +758,173 @@ export class BusScene {
       dataUrl: display.toDataURL('image/png'), distance: Number(distance.toFixed(1)),
       widthMeters, heightMeters: Number(heightMeters.toFixed(2)), pixelsPerMetre: Number(pixelsPerMetre.toFixed(2)), gridStepM: 1,
     };
+  }
+
+  /** QA hook: measured K8 envelope, axles, wheel, doors, window band, windshield and fascia radii. */
+  modelAudit(): K8ModelAudit & { quality: QualityLevel; placement: { position: number[]; rotationY: number } } {
+    return {
+      ...measureK8Bus(this.bus),
+      quality: this.quality,
+      placement: { position: this.bus.root.position.toArray(), rotationY: this.bus.root.rotation.y },
+    };
+  }
+
+  /**
+   * Vehicle-only orthographic proof frame. The whole world is hidden for the render so the
+   * silhouette is unambiguous; a 1 m grid, dimension lines and a scale bar are burnt into
+   * the 2D display canvas. Returns the PNG data URL plus the same measurements as modelAudit().
+   */
+  orthographicSnapshot(view: 'top' | 'front', options: { widthMeters?: number; heightMeters?: number; title?: string } = {}) {
+    const display = this.display, context = this.displayContext;
+    const width = display.width, height = display.height;
+    if (width < 2 || height < 2) throw new Error('Orthographic snapshot needs a sized display canvas');
+    const aspect = width / height;
+    const targetWidth = Math.max(2, options.widthMeters ?? (view === 'top' ? 11.6 : 3.0));
+    const targetHeight = Math.max(2, options.heightMeters ?? (view === 'top' ? 3.0 : 3.8));
+    const viewWidthMeters = Math.max(targetWidth, targetHeight * aspect);
+    const viewHeightMeters = viewWidthMeters / aspect;
+    const pixelsPerMetre = width / viewWidthMeters;
+
+    const previousAuditing = this.auditing;
+    const previousTarget = this.renderer.getRenderTarget();
+    const previousClear = this.renderer.getClearColor(new THREE.Color());
+    const previousAlpha = this.renderer.getClearAlpha();
+    const previousFog = this.scene.fog;
+    const previousSun = this.sun.position.clone();
+    const previousSunTarget = this.sunTarget.position.clone();
+    const previousRootPosition = this.bus.root.position.clone();
+    const previousRootRotation = this.bus.root.rotation.clone();
+    const previousBodyPosition = this.bus.body.position.clone();
+    const previousBodyRotation = this.bus.body.rotation.clone();
+    const previousBusVisible = this.bus.root.visible;
+    const doorRotations = Object.values(this.bus.doors).flatMap(door => (door.userData.leaves as THREE.Group[] | undefined ?? []).map(leaf => leaf.rotation.clone()));
+    const hidden: Array<{ object: THREE.Object3D; visible: boolean }> = [];
+    let rendererResized = false;
+    this.auditing = true;
+    try {
+      for (const child of this.scene.children) {
+        if (child === this.bus.root || (child as THREE.Light).isLight) continue;
+        hidden.push({ object: child, visible: child.visible });
+        child.visible = false;
+      }
+      this.scene.fog = null;
+      this.bus.root.visible = true;
+      this.bus.root.position.set(0, 0, 0);
+      this.bus.root.rotation.set(0, view === 'top' ? Math.PI / 2 : 0, 0);
+      this.bus.body.position.set(0, 0, 0);
+      this.bus.body.rotation.set(0, 0, 0);
+      this.bus.setDoors(0, 0);
+      this.sun.position.set(-210, 300, 160);
+      this.sunTarget.position.set(0, 0, 0);
+      this.sunTarget.updateMatrixWorld();
+      this.bus.root.updateMatrixWorld(true);
+
+      const camera = new THREE.OrthographicCamera(-viewWidthMeters / 2, viewWidthMeters / 2, viewHeightMeters / 2, -viewHeightMeters / 2, 0.1, 100);
+      if (view === 'top') {
+        camera.position.set(0, 40, 0);
+        camera.up.set(0, 0, -1);
+        camera.lookAt(0, 0, 0);
+      } else {
+        camera.position.set(0, 1.6, 40);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(0, 1.6, 0);
+      }
+      camera.updateMatrixWorld();
+      if (this.renderer.domElement.width !== width || this.renderer.domElement.height !== height) {
+        this.renderer.setSize(width, height, false);
+        rendererResized = true;
+      }
+      this.renderer.setRenderTarget(null);
+      this.renderer.setClearColor(0x101820, 1);
+      this.renderer.clear(true, true, false);
+      this.renderer.render(this.scene, camera);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(this.renderer.domElement, 0, 0, width, height);
+
+      const audit = measureK8Bus(this.bus);
+      const centerX = width / 2, centerY = height / 2;
+      const groundY = centerY + 1.6 * pixelsPerMetre;
+      const halfLengthPx = audit.dimensions.lengthM / 2 * pixelsPerMetre;
+      const halfWidthPx = audit.dimensions.widthM / 2 * pixelsPerMetre;
+      const titleFont = Math.max(15, Math.round(width / 52));
+      const labelFont = Math.max(12, Math.round(width / 78));
+      context.save();
+      context.lineWidth = Math.max(1, width / 1400);
+      // 1 m grid: verticals on the centreline, horizontals on the ground (front) or centre (top).
+      const gridOriginY = view === 'top' ? centerY : groundY;
+      for (let metre = -40; metre <= 40; metre++) {
+        const gridX = centerX + metre * pixelsPerMetre;
+        if (gridX >= 0 && gridX <= width) {
+          context.strokeStyle = metre === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.14)';
+          context.beginPath(); context.moveTo(gridX, 0); context.lineTo(gridX, height); context.stroke();
+        }
+        const gridY = gridOriginY - metre * pixelsPerMetre;
+        if (gridY >= 0 && gridY <= height) {
+          context.strokeStyle = metre === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.14)';
+          context.beginPath(); context.moveTo(0, gridY); context.lineTo(width, gridY); context.stroke();
+        }
+      }
+      // Dimension lines: length/width for the top view, height/width for the front view.
+      context.strokeStyle = 'rgba(255,214,102,0.95)'; context.fillStyle = 'rgba(255,214,102,0.95)';
+      context.lineWidth = 2; context.font = `600 ${labelFont}px sans-serif`;
+      const dimensionLine = (x1: number, y1: number, x2: number, y2: number, label: string, labelX: number, labelY: number) => {
+        context.beginPath(); context.moveTo(x1, y1); context.lineTo(x2, y2); context.stroke();
+        for (const [x, y] of [[x1, y1], [x2, y2]]) {
+          context.beginPath(); context.moveTo(x - 5, y - 5); context.lineTo(x, y); context.lineTo(x + 5, y - 5); context.stroke();
+        }
+        context.textAlign = 'center'; context.textBaseline = 'middle';
+        context.fillText(label, labelX, labelY);
+      };
+      if (view === 'top') {
+        const y = centerY - halfWidthPx - 26;
+        dimensionLine(centerX - halfLengthPx, y, centerX + halfLengthPx, y, `长 ${audit.dimensions.lengthM.toFixed(2)} m`, centerX, y - labelFont);
+        const x = centerX + halfLengthPx + 26;
+        dimensionLine(x, centerY - halfWidthPx, x, centerY + halfWidthPx, `宽 ${audit.dimensions.widthM.toFixed(2)} m`, x - 46, centerY);
+      } else {
+        const x = centerX - halfWidthPx - 26;
+        dimensionLine(x, groundY, x, groundY - audit.dimensions.heightM * pixelsPerMetre, `高 ${audit.dimensions.heightM.toFixed(2)} m`, x - 12, groundY - audit.dimensions.heightM * pixelsPerMetre / 2);
+        const y = groundY + 26;
+        dimensionLine(centerX - halfWidthPx, y, centerX + halfWidthPx, y, `宽 ${audit.dimensions.widthM.toFixed(2)} m`, centerX, y - labelFont * 0.8);
+      }
+      // Scale bar and title.
+      const scaleBarMeters = view === 'top' ? 5 : 1;
+      const barLength = scaleBarMeters * pixelsPerMetre, barX = width - barLength - 26, barY = height - 28;
+      context.strokeStyle = 'rgba(255,255,255,0.95)'; context.fillStyle = 'rgba(255,255,255,0.95)'; context.lineWidth = 4;
+      context.beginPath(); context.moveTo(barX, barY); context.lineTo(barX + barLength, barY); context.stroke();
+      for (const x of [barX, barX + barLength]) { context.beginPath(); context.moveTo(x, barY - 7); context.lineTo(x, barY + 7); context.stroke(); }
+      context.font = `600 ${labelFont}px sans-serif`; context.textAlign = 'right'; context.textBaseline = 'alphabetic';
+      context.fillText(`${scaleBarMeters} m`, barX + barLength, barY - 12);
+      context.textAlign = 'left'; context.font = `600 ${titleFont}px sans-serif`;
+      const defaultTitle = view === 'top' ? 'K8 正交俯视 · 1 m 网格 · 车头向右' : 'K8 正视图 · 1 m 网格 · 前挡倾角 ' + audit.windshield.rakeDeg.toFixed(0) + '°';
+      context.fillText(options.title ?? defaultTitle, 18, titleFont + 14);
+      context.font = `500 ${labelFont}px sans-serif`; context.fillStyle = 'rgba(255,255,255,0.72)';
+      context.fillText(`${audit.dimensions.lengthM.toFixed(2)} × ${audit.dimensions.widthM.toFixed(2)} × ${audit.dimensions.heightM.toFixed(2)} m · 轮径 ${audit.wheel.diameterM.toFixed(2)} m · 比例尺 ${(pixelsPerMetre).toFixed(1)} px/m`, 18, titleFont + 14 + labelFont + 6);
+      context.restore();
+      return {
+        view, dataUrl: display.toDataURL('image/png'),
+        widthMeters: Number(viewWidthMeters.toFixed(2)), heightMeters: Number(viewHeightMeters.toFixed(2)),
+        pixelsPerMetre: Number(pixelsPerMetre.toFixed(2)), gridStepM: 1, scaleBarMeters,
+        audit,
+      };
+    } finally {
+      for (const { object, visible } of hidden) object.visible = visible;
+      this.scene.fog = previousFog;
+      this.sun.position.copy(previousSun);
+      this.sunTarget.position.copy(previousSunTarget);
+      this.sunTarget.updateMatrixWorld();
+      this.bus.root.position.copy(previousRootPosition);
+      this.bus.root.rotation.copy(previousRootRotation);
+      this.bus.root.visible = previousBusVisible;
+      this.bus.body.position.copy(previousBodyPosition);
+      this.bus.body.rotation.copy(previousBodyRotation);
+      let index = 0;
+      for (const door of Object.values(this.bus.doors)) for (const leaf of (door.userData.leaves as THREE.Group[] | undefined ?? [])) leaf.rotation.copy(doorRotations[index++]);
+      this.bus.root.updateMatrixWorld(true);
+      this.renderer.setRenderTarget(previousTarget);
+      this.renderer.setClearColor(previousClear, previousAlpha);
+      if (rendererResized) this.resize();
+      this.auditing = previousAuditing;
+    }
   }
 
   private createBlobShadow() {
