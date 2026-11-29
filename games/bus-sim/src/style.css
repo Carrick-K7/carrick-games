@@ -156,3 +156,13 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .hud-status { font-size: 11px; margin-top: 8px; }
   .hud-route-text { font-size: 10px; }
 }
+
+/* 0.3.5 loading gate: opaque until the identity probe sees a carriageway under the bus. */
+.bus-loading-mask {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-items: center;
+  background: #0f2b34; color: #eaf6f3; transition: opacity 160ms ease;
+}
+.bus-loading-mask.is-hidden { opacity: 0; pointer-events: none; }
+.bus-loading-card { display: flex; flex-direction: column; gap: 6px; align-items: center; font: 500 16px/1.4 sans-serif; }
+.bus-loading-card strong { font-size: 18px; font-weight: 650; letter-spacing: .02em; }
+.bus-loading-card span { opacity: .72; font-size: 13px; }

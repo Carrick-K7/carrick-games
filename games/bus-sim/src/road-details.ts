@@ -625,7 +625,7 @@ function buildingColor(id: string) {
   return (['building-a', 'building-b', 'building-c'] as const)[Math.abs(hash) % 3];
 }
 
-export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map()) {
+export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full') {
   const settings = QUALITY[quality];
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   const network = buildNetwork(data.roads);
@@ -647,8 +647,10 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
     if (mesh) group.add(mesh);
   }
 
-  group.add(buildBuildings(data.buildings, quality, landmarkIds));
-  for (const stopGroup of stopGroups) group.add(stopGroup);
-  if (settings.treeSpacing > 0 || settings.lampSpacing > 0) group.add(buildFurniture(runs, data.stops, settings, quality));
+  if (detail === 'full') {
+    group.add(buildBuildings(data.buildings, quality, landmarkIds));
+    for (const stopGroup of stopGroups) group.add(stopGroup);
+    if (settings.treeSpacing > 0 || settings.lampSpacing > 0) group.add(buildFurniture(runs, data.stops, settings, quality));
+  }
   return group;
 }

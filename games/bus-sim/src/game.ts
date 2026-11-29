@@ -3,6 +3,7 @@ import { loadBusData } from './data';
 import { BusScene, type ViewMode } from './scene';
 import { BusSimulation } from './simulation';
 import { BusControls } from './ui';
+import { loadingAudit, startLoadingAudit } from './loading';
 import './style.css';
 
 export class BusGame extends BaseGame {
@@ -19,6 +20,7 @@ export class BusGame extends BaseGame {
   }
 
   init() {
+    try { startLoadingAudit() } catch { /* diagnostics must never block the game */ }
     this.simulation = null; this.controls?.dispose(); this.controls = null;
     this.scene?.dispose(); this.scene = null;
     this.lastUpdate = performance.now(); this.rawDt = 0;
@@ -44,7 +46,8 @@ export class BusGame extends BaseGame {
       if (token !== this.loadToken || !this.ui) return;
       this.simulation = new BusSimulation(route, driving);
       this.scene?.dispose();
-      this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, route, manifest, driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas });
+      const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, route, manifest, driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered' });
       this.exposeAuditHook();
       const stations = this.ui.querySelector('[data-bus="stations"]')!;
       for (const stop of route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; stations.append(item); }
@@ -135,6 +138,7 @@ export class BusGame extends BaseGame {
         ? this.scene.guidanceCoverageAudit(options)
         : Promise.reject(new Error('bus scene not ready')),
       guidanceAudit: () => this.scene?.guidanceAudit() ?? null,
+      loadingAudit: () => ({ ...loadingAudit(), scene: this.scene?.loadingAudit() ?? null }),
     };
   }
   destroy() {
