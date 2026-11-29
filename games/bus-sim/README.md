@@ -1,6 +1,6 @@
-# Carrick Bus Sim · 深圳 M288（0.3.0）
+# Carrick Bus Sim · 深圳 M288（0.3.1）
 
-M288 去程（坂田旭景佳园总站 → 文澜有轨电车站），15.668 km、31 站。0.3.0 修正左右转向、把地面标线放回路面之上、把自动转向改成连续横摆；同时重做 K8 圆角车身、精简 HUD、加入自由环视和线路引导线。线路以高德折线为基准，OSM 只提供路面几何；一处 OSM 缺失的掉头连接段按高德线补了 13.7 m。
+M288 去程（坂田旭景佳园总站 → 文澜有轨电车站），15.668 km、31 站。0.3.1 修掉 0.3.0 的整片路面被地面压掉：地面改为不参与深度的背景层，路面改为结构化的分层契约；同时给路口加凸包沥青底，消除路口楔形缺口，并新增全线 50 m 采样的机器检查。线路仍以高德折线为基准，OSM 只提供路面几何；一处 OSM 缺失的掉头连接段按高德线补了 13.7 m。
 
 ## 本地预览
 
@@ -87,6 +87,32 @@ npm run build:driving --workspace @carrick/game-bus-sim
 
 全线实际驶过的 50 条 OSM way 中，0 条有 `width`、14 条有 `lanes`/`lanes:*`（按驶过长度占 24.6%）；其余用等级映射。K8 车宽 2.5 m，在 3.5 m 车道内两侧各余 0.5 m。俯视比例截图见交付证据（`test-results/` 为本地产物，不进仓库）。
 
+## 路面分层与覆盖检查（0.3.1）
+
+「谁在路面上面」不再靠 Y 方向加 offset，而是固定分层：
+
+| 层 | 高度 / 深度策略 | 实现 |
+|---|---|---|
+| 天空 | 无深度，最先画 | `sky dome`，renderOrder -100 |
+| 地面 | **不测深度、不写深度**，背景层 | `ground plane`，renderOrder -50；`GROUND_LAYER` |
+| 路面 | 正常深度，贴地 0.004–0.0115 m | `road surface`，按道路等级递增 |
+| 路面底衬 | 路口凸包，0.0034 m，深度偏移更远 | `junction base`；只补路口楔形缺口 |
+| 标线 | 0.020 m，高于最高等级路面 8.5 mm | `MARK_Y`；负向偏移只作用于「标线 vs 路面」 |
+
+地面是一整块约 38 km 见方的大四边形。0.3.0 让它以 10 cm 高差和路面做深度比较，软件光栅器把这块巨大三角形的深度插值算近了 0.5 m 以上，整片路面被草地盖住；标线靠 -4 的偏移逃过一劫。0.3.1 让地面根本不进入深度比较，所以任何相机角度、任何光栅器精度都不能再发生同类遮挡。
+
+机器检查（CI 与发布契约共用）：
+
+```bash
+# 全线每 50 m 一点：路面网格存在 + 该点渲染是路面/标线，不是草地/天空；失败退出码 1
+BUS_URL=http://127.0.0.1:5199/bus npm run audit:road --workspace @carrick/game-bus-sim -- --spacing 50 --out test-results/road-coverage.json
+
+# 正交俯视比例图（1 m 网格 + 10 m 比例尺烧进图里）
+BUS_URL=http://127.0.0.1:5199/bus npm run snapshot:top --workspace @carrick/game-bus-sim -- --distance 7317 --width 24 --quality high --out test-results/ratio-top-ortho.png
+```
+
+判定分两级：`failures`（无路面网格、渲染成草地/天空/未知）为失败，退出码 1；`occluded`（被站台、地标建筑、信号杆等压在路面上方）单独列出、不阻断，但会进入报告。检查使用真实跟车机位和带真实深度策略的 identity 渲染，所以能复现 0.3.0 的回归：0.3.0 全线 317 个采样点里 263 个失败、连续缺失 13,150 m；0.3.1 为 0 失败。
+
 ## 地标、信号与限速依据
 
 ### 地标
@@ -124,6 +150,7 @@ OSM 提供 `highway=traffic_signals` 节点位置。走廊内 80 m 范围内的 
 
 - 跟车录屏：`test-results/bus-v2-follow.mp4`（本地生成，未提交二进制）
 - 录制命令：`node scripts/record-follow.mjs`（先启动 5188 预览）
+- 过弯录屏：`BUS_QUALITY=high BUS_START_M=6080 BUS_CORNER_OUT=test-results/bus-031-corner-high.mp4 node scripts/record-corner.mjs`；`BUS_QUALITY=ultra` 为极高画质同机位版本。
 
 ## 边界
 
@@ -131,4 +158,4 @@ OSM 提供 `highway=traffic_signals` 节点位置。走廊内 80 m 范围内的 
 - 不做乘客 AI；只做车门动画、联锁和停站流程。
 - 信号配时为推定；没有真实配时数据。
 - 没有 GTX/RTX 实机性能数据，没有真实设备 FPS 声明。
-- v0.3.0 通过常规发布链路发布；线上入口与游戏清单以 `games.carrick7.com` 为准。
+- v0.3.1 通过常规发布链路发布；线上入口与游戏清单以 `games.carrick7.com` 为准。

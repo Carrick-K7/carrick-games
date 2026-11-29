@@ -45,6 +45,7 @@ export class BusGame extends BaseGame {
       this.simulation = new BusSimulation(route, driving);
       this.scene?.dispose();
       this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, route, manifest, driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas });
+      this.exposeAuditHook();
       const stations = this.ui.querySelector('[data-bus="stations"]')!;
       for (const stop of route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; stations.append(item); }
       this.controls = new BusControls(this.ui, this.simulation, this.scene);
@@ -93,9 +94,25 @@ export class BusGame extends BaseGame {
       performance: this.scene?.performanceSnapshot() || null, dataSource: 'frozen Amap + Geofabrik OSM',
     };
   }
+  /**
+   * Localhost-only QA hook for the release contract: the shell embeds this game without
+   * `main.ts`, so the Playwright coverage gate needs a callable entry to the scene audit.
+   * It is not attached on any public host.
+   */
+  private exposeAuditHook() {
+    if (typeof window === 'undefined') return;
+    if (!['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname)) return;
+    (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
+      surfaceAudit: () => this.scene?.surfaceAudit() ?? null,
+      roadCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
+        ? this.scene.roadCoverageAudit(options)
+        : Promise.reject(new Error('bus scene not ready')),
+    };
+  }
   destroy() {
     this.loadToken++; this.simulation = null; this.controls?.dispose(); this.controls = null;
     this.scene?.dispose(); this.scene = null; this.ui?.remove(); this.ui = null;
+    delete (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__;
     this.host.presentation?.setActions?.([]); super.destroy();
   }
 }
