@@ -10,8 +10,8 @@
   },
   "name": "Carrick Bus Sim",
   "nameZh": "深圳公交 3D 模拟",
-  "desc": "Drive the real M288 outbound route through Shenzhen, stopping at 31 ordered stations.",
-  "descZh": "沿深圳 M288 真实去程线路行驶，按顺序停靠 31 个站点。",
+  "desc": "Drive the real M288 outbound route with the BYD K8 bus, manual and automatic modes, real signals and OSM landmarks.",
+  "descZh": "驾驶比亚迪 K8 沿深圳 M288 真实去程线路行驶：自动/手动驾驶、真实站点、信号灯与 OSM 地标。",
   "canvasSize": {
     "width": 1120,
     "height": 700
@@ -19,33 +19,57 @@
   "controls": {
     "keyboard": [
       {
-        "keys": ["Space"],
-        "action": "Start or pause the bus",
-        "actionZh": "开始或暂停公交"
+        "keys": [
+          "Space"
+        ],
+        "action": "Start or pause",
+        "actionZh": "开始或暂停"
       },
       {
-        "keys": ["R"],
+        "keys": [
+          "R"
+        ],
         "action": "Reset to the first station",
         "actionZh": "复位到起点站"
       },
       {
-        "keys": ["1", "2", "3"],
+        "keys": [
+          "1",
+          "2",
+          "3"
+        ],
         "action": "Follow, street-side and overview cameras",
         "actionZh": "跟车、街旁和总览视角"
+      },
+      {
+        "keys": [
+          "W",
+          "S"
+        ],
+        "action": "Manual throttle and brake",
+        "actionZh": "手动加速和刹车"
+      },
+      {
+        "keys": [
+          "A",
+          "D"
+        ],
+        "action": "Manual steering",
+        "actionZh": "手动转向"
       }
     ],
     "touch": [
       {
         "icon": "tap",
-        "action": "Use the native Start, Pause, Reset and camera buttons",
-        "actionZh": "点击开始、暂停、复位和视角按钮"
+        "action": "Use native Start, Pause, Reset, camera, quality and manual driving controls",
+        "actionZh": "点击开始、暂停、复位、视角、画质和手动驾驶按钮"
       }
     ],
     "notes": [
       {
         "audience": "all",
-        "text": "The first skeleton covers the outbound M288 route only. It starts paused at the first station, uses frozen offline data and does not submit scores.",
-        "textZh": "第一版仅包含 M288 去程，默认停在起点站；使用冻结的离线数据，不上传成绩。"
+        "text": "Outbound M288 only; data is frozen offline. Signal timing is an explicit default marked as inferred, not surveyed.",
+        "textZh": "仅 M288 去程；数据离线冻结。信号配时无 OSM 实测，使用明确标注为推定的默认周期。"
       }
     ]
   }
