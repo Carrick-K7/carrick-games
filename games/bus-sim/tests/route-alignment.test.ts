@@ -1,0 +1,75 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * 0.3.1 acceptance, assertion ①: at every 50 m the bus centre must sit inside the
+ * matched carriageway, not on the kerb/sidewalk. The second assertion (the road mesh
+ * exists and the depth-tested render shows road, not ground) lives in
+ * tests/game.spec.ts as `roadCoverageAudit`; this file covers the lateral half so a
+ * future routing change cannot push the lane centre off the drawn carriageway.
+ */
+const APP = resolve(import.meta.dirname, '..');
+const read = path => JSON.parse(readFileSync(resolve(APP, path), 'utf8'));
+const manifest = read('public/packs/manifest.json');
+const route = read('public/packs/m288-route.json');
+const roads = manifest.chunks.flatMap(chunk => read(`public/${chunk.url}`).roads);
+const routeWays = new Set(route.wayIds.map(String));
+
+function pointAt(points, distance) {
+  let travelled = 0;
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1], b = points[index];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (travelled + length >= distance) {
+      const t = (distance - travelled) / length;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    travelled += length;
+  }
+  const a = points.at(-2), b = points.at(-1);
+  return { x: b.x, y: b.y };
+}
+
+function nearestMatchedRoad(point) {
+  let best = null;
+  for (const road of roads) {
+    if (!routeWays.has(String(road.wayId))) continue;
+    const dx = road.b.x - road.a.x, dy = road.b.y - road.a.y;
+    const length2 = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((point.x - road.a.x) * dx + (point.y - road.a.y) * dy) / length2));
+    const q = { x: road.a.x + t * dx, y: road.a.y + t * dy };
+    const distance = Math.hypot(point.x - q.x, point.y - q.y);
+    if (!best || distance < best.distance) best = { road, distance, cross: (point.x - road.a.x) * dy - (point.y - road.a.y) * dx };
+  }
+  return best;
+}
+
+describe('M288 route-to-road geometry, every 50 m', () => {
+  const samples = [];
+  for (let distance = 0; distance <= route.snappedDistanceMeters; distance += 50) samples.push({ distance, point: pointAt(route.points, distance) });
+
+  it('keeps the bus centre inside the matched carriageway at every 50 m sample', () => {
+    const failures = [];
+    for (const { distance, point } of samples) {
+      const hit = nearestMatchedRoad(point);
+      if (!hit) { failures.push({ distance, reason: 'no matched road' }); continue; }
+      const lateral = Math.sign(hit.cross) * hit.distance;
+      const clearance = hit.road.width / 2 - Math.abs(lateral);
+      // 0.25 m is the acceptance floor: the centre is inside the drawn edge, not merely
+      // within the OSM polygon's rounding noise. 0.3.1 measures 0/316 failures, the
+      // tightest sample being 0.43 m from the edge.
+      if (clearance <= 0.25) failures.push({ distance: Math.round(distance), lateral: +lateral.toFixed(2), width: hit.road.width, clearance: +clearance.toFixed(2), wayId: hit.road.wayId });
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('finds a matched carriageway for every 50 m sample', () => {
+    const failures = [];
+    for (const { distance, point } of samples) {
+      const hit = nearestMatchedRoad(point);
+      if (!hit || hit.distance > hit.road.width / 2 + 0.01) failures.push({ distance: Math.round(distance), distanceToRoadM: hit ? +hit.distance.toFixed(2) : null, wayId: hit?.road.wayId ?? null });
+    }
+    expect(failures).toEqual([]);
+  });
+});
