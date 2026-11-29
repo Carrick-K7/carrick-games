@@ -1,0 +1,52 @@
+{
+  "id": "bus-sim",
+  "group": "casual",
+  "order": 0.5,
+  "icon": "icon.svg",
+  "cover": {
+    "src": "cover.webp",
+    "width": 640,
+    "height": 400
+  },
+  "name": "Carrick Bus Sim",
+  "nameZh": "深圳公交 3D 模拟",
+  "desc": "Drive the real M288 outbound route through Shenzhen, stopping at 31 ordered stations.",
+  "descZh": "沿深圳 M288 真实去程线路行驶，按顺序停靠 31 个站点。",
+  "canvasSize": {
+    "width": 1120,
+    "height": 700
+  },
+  "controls": {
+    "keyboard": [
+      {
+        "keys": ["Space"],
+        "action": "Start or pause the bus",
+        "actionZh": "开始或暂停公交"
+      },
+      {
+        "keys": ["R"],
+        "action": "Reset to the first station",
+        "actionZh": "复位到起点站"
+      },
+      {
+        "keys": ["1", "2", "3"],
+        "action": "Follow, street-side and overview cameras",
+        "actionZh": "跟车、街旁和总览视角"
+      }
+    ],
+    "touch": [
+      {
+        "icon": "tap",
+        "action": "Use the native Start, Pause, Reset and camera buttons",
+        "actionZh": "点击开始、暂停、复位和视角按钮"
+      }
+    ],
+    "notes": [
+      {
+        "audience": "all",
+        "text": "The first skeleton covers the outbound M288 route only. It starts paused at the first station, uses frozen offline data and does not submit scores.",
+        "textZh": "第一版仅包含 M288 去程，默认停在起点站；使用冻结的离线数据，不上传成绩。"
+      }
+    ]
+  }
+}

@@ -1,8 +1,9 @@
 {
-  "name": "@carrick/bus-sim",
+  "name": "@carrick/game-bus-sim",
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": "./src/index.ts",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,6 +13,7 @@
     "test:performance": "node tests/performance.mjs"
   },
   "dependencies": {
+    "@carrick/game-sdk": "*",
     "three": "^0.185.1"
   },
   "devDependencies": {

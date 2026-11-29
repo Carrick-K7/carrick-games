@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ChunkStream, type ChunkDescriptor } from './chunks';
-import { loadChunk, type BusManifest, type BusRoute, type ChunkData } from './data';
+import { loadChunk, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
 import { sampleRoute, type BusSnapshot } from './simulation';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
@@ -68,7 +68,10 @@ export class BusScene {
   private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.2, 1800);
   private readonly bus = buildBus();
   private readonly stream: ChunkStream<THREE.Group>;
-  private readonly resizeObserver: ResizeObserver;
+  private readonly resizeObserver: ResizeObserver | null;
+  private readonly display: HTMLCanvasElement;
+  private readonly displayContext: CanvasRenderingContext2D;
+  private readonly ownsDisplay: boolean;
   private view: ViewMode = 'follow';
   private readonly routeBounds = new THREE.Box3();
   private readonly overviewPosition = new THREE.Vector3();
@@ -78,20 +81,29 @@ export class BusScene {
   private frameCount = 0;
   private frameIndex = 0;
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, manifest: BusManifest, onError: (error: Error) => void) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, manifest: BusManifest, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement } = {}) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.domElement.setAttribute('aria-label', 'M288 去程三维场景；完整站序见画面外的站点列表');
-    this.renderer.domElement.setAttribute('role', 'img');
-    this.renderer.domElement.className = 'bus-canvas'; container.append(this.renderer.domElement);
+    this.ownsDisplay = !options.canvas;
+    this.display = options.canvas ?? document.createElement('canvas');
+    const context = this.display.getContext('2d');
+    if (!context) throw new Error('Bus display needs a 2D context');
+    this.displayContext = context;
+    if (this.ownsDisplay) {
+      this.display.setAttribute('aria-label', 'M288 去程三维场景；完整站序见画面外的站点列表');
+      this.display.setAttribute('role', 'img');
+      this.display.className = 'bus-canvas'; container.append(this.display);
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    }
     this.scene.background = new THREE.Color(0xb9d5df); this.scene.fog = new THREE.Fog(0xb9d5df, 350, 1450);
     this.scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x55705a, 2.1));
     const sun = new THREE.DirectionalLight(0xfff3d8, 2.4); sun.position.set(-400, 700, 300); this.scene.add(sun);
     this.scene.add(this.bus);
     this.createGround(); this.createRouteLine();
-    this.stream = new ChunkStream<THREE.Group>(manifest.chunks, async (chunk, signal) => this.buildChunk(await loadChunk(chunk, signal)), group => this.unloadChunk(group), () => {}, onError);
-    this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(container); this.resize();
+    this.stream = new ChunkStream<THREE.Group>(manifest.chunks, async (chunk, signal) => this.buildChunk(await loadChunk(chunk, signal, options.assetUrl)), group => this.unloadChunk(group), () => {}, onError);
+    this.resizeObserver = this.ownsDisplay ? new ResizeObserver(() => this.resize()) : null;
+    if (this.resizeObserver) this.resizeObserver.observe(container);
+    this.resize();
     this.setView('overview'); this.setView('follow');
   }
 
@@ -194,7 +206,10 @@ export class BusScene {
       const ahead = new THREE.Vector3(x + Math.cos(heading) * 14, 2, -y - Math.sin(heading) * 14);
       this.camera.lookAt(ahead);
     }
+    if (!this.ownsDisplay && (this.renderer.domElement.width !== this.display.width || this.renderer.domElement.height !== this.display.height)) this.resize();
     this.renderer.render(this.scene, this.camera);
+    this.displayContext.clearRect(0, 0, this.display.width, this.display.height);
+    this.displayContext.drawImage(this.renderer.domElement, 0, 0, this.display.width, this.display.height);
     if (rawFrameSeconds > 0 && rawFrameSeconds < 10) { this.frames[this.frameIndex] = rawFrameSeconds * 1000; this.frameIndex = (this.frameIndex + 1) % this.frames.length; this.frameCount = Math.min(this.frames.length, this.frameCount + 1); }
   }
 
@@ -217,13 +232,22 @@ export class BusScene {
   }
 
   private resize() {
-    const width = Math.max(1, this.container.clientWidth), height = Math.max(1, this.container.clientHeight);
-    this.renderer.setSize(width, height, false); this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
+    if (this.ownsDisplay) {
+      const width = Math.max(1, this.container.clientWidth), height = Math.max(1, this.container.clientHeight);
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setSize(width, height, false);
+      if (this.display.width !== this.renderer.domElement.width || this.display.height !== this.renderer.domElement.height) {
+        this.display.width = this.renderer.domElement.width; this.display.height = this.renderer.domElement.height;
+      }
+    } else if (this.renderer.domElement.width !== this.display.width || this.renderer.domElement.height !== this.display.height) {
+      this.renderer.setSize(this.display.width, this.display.height, false);
+    }
+    this.camera.aspect = this.renderer.domElement.width / Math.max(1, this.renderer.domElement.height); this.camera.updateProjectionMatrix();
   }
 
   dispose() {
-    this.resizeObserver.disconnect(); this.stream.dispose();
+    this.resizeObserver?.disconnect(); this.stream.dispose();
     this.bus.traverse(object => { const mesh = object as THREE.Mesh; mesh.geometry?.dispose(); });
-    this.renderer.dispose(); this.renderer.domElement.remove();
+    this.renderer.dispose(); if (this.ownsDisplay) this.display.remove();
   }
 }

@@ -33,5 +33,5 @@
 - 300 秒内没有观察到 JS 堆持续增长，9 个驻留分块有上限；这不等于完成所有浏览器或全天运行的泄漏证明
 - 全线 31 站另由浏览器自动化通过开发调试接口快进验收；300 秒实时性能窗口只到第 6 站，二者不混写
 - 原始帧时间与车辆模拟钳制时间分开记录，最长帧不再被 250 ms 模拟钳制掩盖
-- 可复测命令：`npm run test:performance --workspace @carrick/bus-sim`
+- 可复测命令：`npm run test:performance --workspace @carrick/game-bus-sim`
 - 原始机器输出写入被 Git 忽略的 `test-results/performance.json`

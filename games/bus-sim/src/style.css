@@ -72,3 +72,19 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   footer { padding-inline: 12px; }
 }
 @media (pointer: coarse) { button { min-height: 48px; min-width: 48px; } }
+
+/* In the catalog game, the shell owns the canvas and permanent targets. */
+.bus-game-ui { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.bus-game-ui .hud { top: 68px; pointer-events: none; }
+.bus-game-ui .controls { pointer-events: auto; }
+.bus-game-ui button, .bus-game-ui a { pointer-events: auto; }
+.bus-attribution {
+  position: absolute; top: 14px; right: 116px; max-width: 340px; padding: 5px 8px;
+  border-radius: 5px; background: rgba(8, 29, 38, .82); color: #d4e7e3; font-size: 11px; pointer-events: auto;
+}
+.bus-attribution a { color: #ccfbf1; }
+.bus-error { position: absolute; left: 16px; right: 16px; bottom: 82px; padding: 12px; border-radius: 6px; background: #7f1d1d; pointer-events: auto; }
+@media (max-width: 640px) {
+  .bus-game-ui .hud { top: 62px; }
+  .bus-attribution { right: 12px; top: 8px; max-width: 210px; font-size: 9px; }
+}

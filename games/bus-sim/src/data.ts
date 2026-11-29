@@ -25,26 +25,27 @@ export interface RoadSegment { a: SimPoint; b: SimPoint; width: number; highway:
 export interface BuildingBlock { id: string; polygon: SimPoint[]; height: number; source: string }
 export interface ChunkData { key: string; roads: RoadSegment[]; buildings: BuildingBlock[]; stops: SimStop[] }
 interface SimPoint { x: number; y: number }
+export type AssetResolver = (path: string) => string;
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Invalid bus data: ${message}`);
 }
-function localUrl(path: string) {
+function localUrl(path: string, assetUrl?: AssetResolver) {
   check(/^packs\/[a-zA-Z0-9_.-]+\.json$/.test(path) && !path.includes('..'), 'non-local pack URL');
-  return new URL(path, new URL(import.meta.env.BASE_URL, window.location.origin));
+  return assetUrl ? assetUrl(path) : new URL(path, new URL(import.meta.env.BASE_URL, window.location.origin));
 }
-async function fetchJson(path: string, signal?: AbortSignal) {
-  const response = await fetch(localUrl(path), { signal, cache: 'no-cache' });
+async function fetchJson(path: string, signal?: AbortSignal, assetUrl?: AssetResolver) {
+  const response = await fetch(localUrl(path, assetUrl), { signal, cache: 'no-cache' });
   if (!response.ok) throw new Error(`Pack ${path} returned HTTP ${response.status}`);
   return response.json();
 }
 
-export async function loadBusData(signal?: AbortSignal): Promise<{ manifest: BusManifest; route: BusRoute }> {
-  const manifest = await fetchJson('packs/manifest.json', signal) as BusManifest;
+export async function loadBusData(signal?: AbortSignal, assetUrl?: AssetResolver): Promise<{ manifest: BusManifest; route: BusRoute }> {
+  const manifest = await fetchJson('packs/manifest.json', signal, assetUrl) as BusManifest;
   check(manifest.schemaVersion === 1 && manifest.project === 'Carrick Bus Sim', 'project or schema');
   check(manifest.title === 'Carrick Bus Sim · 深圳 M288', 'page title');
   check(manifest.chunkSize === 500 && Array.isArray(manifest.chunks), '500m chunk manifest');
-  const route = await fetchJson(manifest.routeUrl, signal) as BusRoute;
+  const route = await fetchJson(manifest.routeUrl, signal, assetUrl) as BusRoute;
   check(route.id === 'm288' && route.schemaVersion === 1, 'route identity');
   check(route.stops.length === 31, '31 outbound stops');
   check(Math.abs(route.sourceDistanceMeters - 15668) < 0.01, 'source distance');
@@ -53,6 +54,6 @@ export async function loadBusData(signal?: AbortSignal): Promise<{ manifest: Bus
   return { manifest, route };
 }
 
-export function loadChunk(chunk: ChunkDescriptor, signal: AbortSignal): Promise<ChunkData> {
-  return fetchJson(chunk.url, signal);
+export function loadChunk(chunk: ChunkDescriptor, signal: AbortSignal, assetUrl?: AssetResolver): Promise<ChunkData> {
+  return fetchJson(chunk.url, signal, assetUrl);
 }

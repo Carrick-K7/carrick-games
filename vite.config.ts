@@ -11,6 +11,6 @@ export default defineConfig({
   build: { outDir: resolve(root, 'dist'), manifest: true, sourcemap: false },
   test: {
     root,
-    include: ['tests/unit/**/*.test.ts', 'apps/shell/**/*.test.ts', 'apps/bus-sim/**/*.test.ts', 'games/*/**/*.test.ts', 'packages/*/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'apps/shell/**/*.test.ts', 'games/*/**/*.test.ts', 'packages/*/**/*.test.ts'],
   },
 });

@@ -8,7 +8,7 @@
 
 ```bash
 npm ci
-npm run dev --workspace @carrick/bus-sim -- --host 127.0.0.1 --port 5188 --strictPort
+npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --strictPort
 ```
 
 打开 <http://127.0.0.1:5188/bus>。服务保持前台运行，端口固定 5188；端口被占用时启动会失败，不会自动换口
@@ -41,8 +41,8 @@ node apps/bus-sim/scripts/fetch-amap.mjs --refresh
 
 ```bash
 BUS_OSM_PBF=/root/projects/carrick-games-data/geofabrik/china/2026-11-29/china-latest.osm.pbf \
-  npm run prepare:data --workspace @carrick/bus-sim
-npm run build:data --workspace @carrick/bus-sim
+  npm run prepare:data --workspace @carrick/game-bus-sim
+npm run build:data --workspace @carrick/game-bus-sim
 ```
 
 PBF 解析与 SQLite 建库仅在离线构建期执行。浏览器不导入解析器，不访问 Geofabrik、Overpass、Nominatim、高德或在线瓦片
@@ -56,7 +56,7 @@ PBF 解析与 SQLite 建库仅在离线构建期执行。浏览器不导入解�
 ```bash
 npx vitest run apps/bus-sim
 npx tsc --noEmit --pretty false
-npm run build --workspace @carrick/bus-sim
+npm run build --workspace @carrick/game-bus-sim
 ```
 
 浏览器试玩检查在预览运行后执行：
