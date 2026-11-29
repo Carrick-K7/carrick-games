@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ChunkStream, type ChunkDescriptor } from './chunks';
-import { loadChunk, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
+import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type ChunkDetail, type ChunkWanted } from './chunks';
+import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, wheelSpinRadians, type K8BusModel } from './bus-model';
@@ -13,6 +13,7 @@ import { QUALITY, isQuality, type QualityLevel } from './quality';
 import { applyGroundLayer, GROUND_LAYER, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
+import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -144,13 +145,33 @@ export class BusScene {
   private guidanceRibbon: THREE.Mesh | null = null;
   private guidanceRing: THREE.Mesh | null = null;
   private guidanceRibbonMeta: GuidanceRibbon | null = null;
+  private loadingMasked = false;
+  private loadingIdentity = false;
+  private loadingRevealedAt: number | null = null;
+  private loadingMask: HTMLElement | null = null;
+  private loadingProbeTarget: THREE.WebGLRenderTarget | null = null;
+  private readonly loadingProbeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+  private readonly probePixels = new Uint8Array(9 * 4);
+  private lastProbeCategory: string | null = null;
+  private lastBusPosition: { x: number; y: number } | null = null;
+  private lastDistance = 0;
+  private lastSnapshot: BusSnapshot | null = null;
+  private lastTierSignature = '';
+  private lastCountSignature = '';
+  private firstFrameDataUrl: string | null = null;
+  private readonly chunkData = new Map<string, ChunkData>();
+  private readonly chunkDataPending = new Map<string, Promise<ChunkData>>();
+  private allChunksStarted = false;
+  private allChunksDone = false;
+  private readonly legacyLoading: boolean;
   private readonly pointerDownHandler = (event: PointerEvent) => this.onPointerDown(event);
   private readonly pointerMoveHandler = (event: PointerEvent) => this.onPointerMove(event);
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy' } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
+    this.legacyLoading = options.loading === 'legacy';
     this.assetUrl = options.assetUrl;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
     let mileage = 0; this.routeMileage.push(0);
@@ -202,11 +223,18 @@ export class BusScene {
     this.bus = buildK8Bus(this.quality); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
     this.rebuildWorld();
     this.stream = this.makeStream(onError);
+    // Fetch the 0-200 m ring while the rest of the scene is still being built; the first
+    // render then only has to build its mesh instead of waiting for a cold request.
+    const start = this.startPosition();
+    for (const chunk of this.manifest.chunks) {
+      if (chunkDistance(chunk, start) <= 200) void this.chunkDataFor(chunk);
+    }
     this.resizeObserver = this.ownsDisplay ? new ResizeObserver(() => this.resize()) : null;
     if (this.resizeObserver) this.resizeObserver.observe(container);
     this.resize();
     this.applyQualitySettings();
     this.setView('overview'); this.setView('follow');
+    this.beginLoadingGate();
   }
 
   private groundMaterial(level: QualityLevel) {
@@ -539,8 +567,17 @@ export class BusScene {
    * the render as an opaque identity surface: the pixel at the lane centre then proves the
    * guide line is actually drawn above the carriageway at that position.
    */
+  /** Audits paint their own identity scene, so they must not run on top of the loading gate. */
+  private async waitForReveal(timeoutMs: number) {
+    if (!this.loadingMasked) return true;
+    const deadline = performance.now() + timeoutMs;
+    while (this.loadingMasked && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+    return !this.loadingMasked;
+  }
+
   async roadCoverageAudit(options: { spacing?: number; size?: number; timeoutMs?: number; distances?: number[]; hideGround?: boolean; mode?: 'road' | 'guidance' } = {}) {
     const mode = options.mode ?? 'road';
+    if (!(await this.waitForReveal(20000))) this.revealLoading();
     const spacing = Math.max(10, Math.min(500, Math.round(options.spacing ?? 50)));
     // The guide strip is only 0.52 m wide; 48 px can put the sampled pixel beside it at
     // grazing angles, so guidance mode uses a larger identity target by default.
@@ -609,7 +646,7 @@ export class BusScene {
           camera.lookAt(bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7));
           camera.updateMatrixWorld();
         }
-        this.stream.update({ x: point.x, y: point.y });
+        { const requests = this.chunkRequests({ x: point.x, y: point.y }); this.stream.update(requests.wanted, requests.retain); }
         await this.waitForChunks(chunkTimeout);
         const projected = new THREE.Vector3(point.x, mode === 'guidance' ? GUIDANCE_Y : 0.02, -point.y).project(activeCamera);
         const onScreen = projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1;
@@ -736,16 +773,249 @@ export class BusScene {
   }
 
   private makeStream(onError: (error: Error) => void) {
-    return new ChunkStream<THREE.Group>(this.manifest.chunks, async (chunk: ChunkDescriptor, signal: AbortSignal) => this.buildChunk(await loadChunk(chunk, signal, this.assetUrl)), group => this.unloadChunk(group), () => {}, error => { console.error('bus chunk failed', error); onError(error); });
+    return new ChunkStream<THREE.Group>(
+      this.manifest.chunks,
+      async (chunk: ChunkDescriptor, _signal: AbortSignal, detail: ChunkDetail) => this.buildChunk(await this.chunkDataFor(chunk), detail),
+      group => this.unloadChunk(group), () => {}, error => { console.error('bus chunk failed', error); onError(error); }, 3,
+    );
   }
 
-  private buildChunk(data: ChunkData) {
-    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings);
+  /** Shared fetch cache: mesh building and the all-chunks preload never fetch twice. */
+  private chunkDataFor(chunk: ChunkDescriptor): Promise<ChunkData> {
+    const cached = this.chunkData.get(chunk.key);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.chunkDataPending.get(chunk.key);
+    if (pending) return pending;
+    const promise = loadChunkTimed(chunk, new AbortController().signal, this.assetUrl).then(result => {
+      recordFetch(result.networkMs, result.parseMs, result.bytes);
+      this.chunkData.set(chunk.key, result.data);
+      this.chunkDataPending.delete(chunk.key);
+      setChunkCounts(this.manifest.chunks.length, this.chunkData.size, this.stream?.loadedCount ?? 0);
+      return result.data;
+    }).catch(error => {
+      this.chunkDataPending.delete(chunk.key);
+      throw error;
+    });
+    this.chunkDataPending.set(chunk.key, promise);
+    return promise;
+  }
+
+  private buildChunk(data: ChunkData, detail: ChunkDetail) {
+    const started = performance.now();
+    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings, detail);
+    recordMeshBuild(performance.now() - started);
     group.name = `500m chunk ${data.key}`;
+    group.userData.detail = detail;
     setShadow(group, QUALITY[this.quality].shadows);
-    if (this.auditing) this.paintCoverage(group);
+    if (this.auditing || this.loadingIdentity) this.paintCoverage(group);
     this.scene.add(group);
     return group;
+  }
+
+  /**
+   * 0.3.5 loading gate. The canvas stays behind an opaque mask until the identity
+   * render (the same owner-colour technique as the coverage audit) sees a carriageway
+   * under the bus. While masked, the whole scene is painted with identity colours and
+   * the probe reads a 4x4 top-down window; that makes "bare ground" mechanically
+   * readable without touching the shipped frame once the mask lifts.
+   */
+  private beginLoadingGate() {
+    if (this.legacyLoading) {
+      // 0.3.4 behaviour, kept for before/after measurement on the same build.
+      this.loadingMasked = false;
+      registerLoadingProbe(() => this.loadingProbe());
+      return;
+    }
+    this.loadingMasked = true;
+    this.loadingIdentity = true;
+    this.paintCoverage(this.scene, { includeGuidance: false });
+    const mask = document.createElement('div');
+    mask.className = 'bus-loading-mask';
+    mask.setAttribute('data-bus', 'loading-mask');
+    mask.innerHTML = '<div class="bus-loading-card"><strong>正在装载线路</strong><span>500 m 分块 · 车底优先</span></div>';
+    this.container.append(mask);
+    this.loadingMask = mask;
+    registerLoadingProbe(() => this.loadingProbe());
+  }
+
+  /** Answer the 100 ms loading sampler and end the masked state exactly once. */
+  private loadingProbe(): LoadingProbe {
+    const position = this.lastBusPosition ?? this.startPosition();
+    if (!this.loadingMasked) {
+      const owner = this.ownerAt(position);
+      if (this.legacyLoading && (owner === 'road' || owner === 'paint') && this.loadingRevealedAt === null) {
+        // Before-measurement path: 0.3.4 had no gate, so "drivable" is the first sample
+        // that already shows road. Only the metric is recorded; nothing is gated.
+        this.loadingRevealedAt = performance.now();
+        markFirstRoadFrame();
+        markDrivable();
+      }
+      return { masked: false, category: owner, distanceMeters: this.lastDistance };
+    }
+    // Nothing can show a carriageway under the bus before its chunk mesh exists; skip the
+    // identity render until then so the probe never competes with the first build.
+    if (!this.nearChunkReady()) return { masked: true, category: null, distanceMeters: this.lastDistance };
+    const category = this.identityCategoryAt(position);
+    this.lastProbeCategory = category;
+    if ((category === 'road' || category === 'paint') && this.nearChunkReady()) {
+      this.revealLoading();
+      return { masked: false, category, distanceMeters: this.lastDistance };
+    }
+    return { masked: true, category, distanceMeters: this.lastDistance };
+  }
+
+  private startPosition() {
+    const stop = this.route.stops[0];
+    return this.routePointAt(stop?.routeDistance ?? 0);
+  }
+
+  /**
+   * Identity render owner under the bus. A 2 m top-down window at 8x8 is read as a 3x3
+   * block around the centre: that covers roughly the 1 m radius from the spec, and the
+   * worst pixel decides, so a single ground pixel keeps the mask up.
+   */
+  private identityCategoryAt(position: { x: number; y: number }): string {
+    if (!this.loadingProbeTarget) this.loadingProbeTarget = new THREE.WebGLRenderTarget(8, 8, { depthBuffer: true, stencilBuffer: false });
+    const camera = this.loadingProbeCamera;
+    camera.position.set(position.x, 120, -position.y);
+    camera.up.set(1, 0, 0);
+    camera.lookAt(position.x, 0, -position.y);
+    camera.updateMatrixWorld();
+    const previousBus = this.bus.root.visible, previousShadow = this.busShadow.visible;
+    const previousGuidance = this.guidanceRibbon?.visible ?? false;
+    const previousRing = this.guidanceRing?.visible ?? false;
+    const previousRouteRibbon = this.routeRibbon?.visible ?? false;
+    const previousRouteLine = this.routeLine.visible;
+    this.bus.root.visible = false; this.busShadow.visible = false;
+    if (this.guidanceRibbon) this.guidanceRibbon.visible = false;
+    if (this.guidanceRing) this.guidanceRing.visible = false;
+    if (this.routeRibbon) this.routeRibbon.visible = false;
+    this.routeLine.visible = false;
+    this.sky.visible = false;
+    const previousTarget = this.renderer.getRenderTarget();
+    try {
+      this.renderer.setRenderTarget(this.loadingProbeTarget);
+      this.renderer.setClearColor(0x0000ff, 1);
+      this.renderer.clear(true, true, false);
+      this.renderer.render(this.scene, camera);
+      this.renderer.readRenderTargetPixels(this.loadingProbeTarget, 3, 3, 3, 3, this.probePixels);
+      let worst = 'road';
+      for (let index = 0; index < 9; index++) {
+        const category = categoryOfPixel(this.probePixels[index * 4], this.probePixels[index * 4 + 1], this.probePixels[index * 4 + 2], this.probePixels[index * 4 + 3]);
+        if (category === 'road' || category === 'paint') continue;
+        worst = category;
+        break;
+      }
+      return worst;
+    } finally {
+      this.renderer.setRenderTarget(previousTarget);
+      this.bus.root.visible = previousBus; this.busShadow.visible = previousShadow;
+      if (this.guidanceRibbon) this.guidanceRibbon.visible = previousGuidance;
+      if (this.guidanceRing) this.guidanceRing.visible = previousRing;
+      if (this.routeRibbon) this.routeRibbon.visible = previousRouteRibbon;
+      this.routeLine.visible = previousRouteLine;
+      this.sky.visible = true;
+    }
+  }
+
+  /** Owner by name for the unmasked (legacy) before-measurement path. */
+  private ownerAt(position: { x: number; y: number }): string {
+    const ray = new THREE.Raycaster(new THREE.Vector3(position.x, 30, -position.y), new THREE.Vector3(0, -1, 0));
+    ray.camera = this.camera; // sprites need a camera for their raycast
+    const hits = ray.intersectObjects(this.scene.children, true);
+    for (const hit of hits) {
+      const name = hit.object.name;
+      // The fallback lane ribbon and the guide band exist before any chunk does, so they
+      // must not count as the first real carriageway frame in the before-measurement path.
+      if (name === 'M288 fallback lane ribbon' || name === 'terminal apron' || name === 'terminal aprons' || name === 'route guidance' || name === 'next stop marker') continue;
+      const direct = surfaceMeshCategory(name);
+      if (direct) return direct;
+    }
+    return 'unknown';
+  }
+
+  /** The chunk under the bus must be meshed at full detail before the mask lifts. */
+  private nearChunkReady(): boolean {
+    const position = this.lastBusPosition ?? this.startPosition();
+    const key = `${Math.floor(position.x / 500)},${Math.floor(position.y / 500)}`;
+    return this.stream?.loadedDetail(key) === 'full';
+  }
+
+  private revealLoading() {
+    if (!this.loadingMasked) return;
+    this.loadingMasked = false;
+    this.loadingIdentity = false;
+    this.restoreCoverage(this.scene);
+    for (const material of this.coverageIdMaterials.values()) material.dispose();
+    this.coverageIdMaterials.clear();
+    // Paint one correct frame before the mask disappears: restoring identity materials
+    // and hiding the overlay in the same tick would otherwise flash identity colours.
+    // dt=1 snaps the chase camera and look target before the first visible frame;
+    // with dt=0 the smoothing keeps the pre-start look target and the bus can be off frame.
+    if (this.lastSnapshot) this.render(this.lastSnapshot, 1, 0);
+    this.firstFrameDataUrl = this.display.toDataURL('image/png');
+    if (this.loadingMask) {
+      this.loadingMask.classList.add('is-hidden');
+      this.loadingMask.setAttribute('hidden', '');
+    }
+    this.loadingRevealedAt = performance.now();
+    markFirstRoadFrame();
+    markDrivable();
+    this.startChunkPreload();
+  }
+
+  /** Fetch + parse every chunk in the background once the first road frame is up. */
+  private startChunkPreload() {
+    if (this.allChunksStarted || this.legacyLoading) return;
+    this.allChunksStarted = true;
+    const chunks = this.manifest.chunks;
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < chunks.length) {
+        const chunk = chunks[cursor++];
+        try { await this.chunkDataFor(chunk); } catch { /* recorded by the stream when its own build fails */ }
+        if (this.chunkData.size >= chunks.length && !this.allChunksDone) {
+          this.allChunksDone = true;
+          markAllChunks();
+        }
+      }
+    };
+    for (let index = 0; index < 16; index++) void worker();
+  }
+
+  /** Distance-tiered wanted list: <=200 m full detail, <=800 m medium, beyond deferred. */
+  private chunkRequests(position: { x: number; y: number }) {
+    const wanted: ChunkWanted[] = [];
+    const retain = new Set<string>();
+    if (this.legacyLoading) {
+      const keys = new Set(wantedChunkKeys(this.manifest.chunks, position));
+      for (const chunk of this.manifest.chunks) {
+        if (!keys.has(chunk.key)) continue;
+        wanted.push({ key: chunk.key, detail: 'full', distance: chunkDistance(chunk, position) });
+        retain.add(chunk.key);
+      }
+      return { wanted, retain };
+    }
+    let full = 0, medium = 0;
+    // While the loading gate is up, only the 0-200 m ring is allowed to build: the near
+    // chunk must not compete with medium-detail work for the first road frame. The wider
+    // ring starts immediately after reveal.
+    const radius = this.loadingMasked ? 200 : 800;
+    for (const chunk of this.manifest.chunks) {
+      const distance = chunkDistance(chunk, position);
+      if (distance <= radius) {
+        const detail: ChunkDetail = distance <= 200 ? 'full' : 'medium';
+        wanted.push({ key: chunk.key, detail, distance });
+        if (detail === 'full') full++; else medium++;
+      }
+      if (distance <= (this.loadingMasked ? 300 : 1000)) retain.add(chunk.key);
+    }
+    const tierSignature = `${full}/${medium}/${this.manifest.chunks.length - wanted.length}`;
+    if (tierSignature !== this.lastTierSignature) {
+      this.lastTierSignature = tierSignature;
+      setTierCounts({ full, medium, none: this.manifest.chunks.length - wanted.length });
+    }
+    return { wanted, retain };
   }
 
   private unloadChunk(group: THREE.Group) {
@@ -903,6 +1173,10 @@ export class BusScene {
   render(snapshot: BusSnapshot, dt: number, rawFrameSeconds = dt) {
     if (this.auditing) return;
     const { x, y, heading } = snapshot;
+    this.lastSnapshot = snapshot;
+    this.lastBusPosition = { x, y };
+    this.lastDistance = snapshot.distance;
+    if (this.loadingMasked) recordFrameGap(rawFrameSeconds * 1000);
     const travel = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
     const right = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
     const bus = new THREE.Vector3(x, 0, -y);
@@ -918,7 +1192,13 @@ export class BusScene {
     this.bus.body.position.y = snapshot.heave;
     this.bus.setDoors(snapshot.doors.front, snapshot.doors.middle);
     applyWheelPose(this.bus.wheels, { odometerMeters: snapshot.odometerMeters, steerAngleRad: snapshot.steerAngle });
-    this.stream.update({ x, y });
+    const requests = this.chunkRequests({ x, y });
+    this.stream.update(requests.wanted, requests.retain);
+    const countSignature = `${this.chunkData.size}/${this.stream.loadedCount}`;
+    if (countSignature !== this.lastCountSignature) {
+      this.lastCountSignature = countSignature;
+      setChunkCounts(this.manifest.chunks.length, this.chunkData.size, this.stream.loadedCount);
+    }
     if (this.signalWorld) updateSignalLights(this.signalWorld, this.driving, snapshot.clockSeconds);
     if (this.view === 'overview') {
       this.overviewTarget.copy(bus);
@@ -985,6 +1265,24 @@ export class BusScene {
       },
       signalBasis: this.driving.signalTiming.source,
       landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
+      loading: this.loadingAudit(),
+    };
+  }
+
+  /** QA hook: cold-start samples, three timing metrics and the tier/breakdown report. */
+  loadingAudit() {
+    return {
+      masked: this.loadingMasked,
+      revealedAt: this.loadingRevealedAt,
+      firstFrameDataUrl: this.firstFrameDataUrl,
+      dataLoaded: this.chunkData.size,
+      dataTotal: this.manifest.chunks.length,
+      meshed: this.stream.loadedCount,
+      tiers: this.chunkRequests(this.lastBusPosition ?? this.startPosition()).wanted.reduce(
+        (counts, item) => { if (item.detail === 'full') counts.full += 1; else counts.medium += 1; return counts },
+        { full: 0, medium: 0, none: 0 },
+      ),
+      metrics: loadingAudit(),
     };
   }
 
@@ -1017,6 +1315,9 @@ export class BusScene {
     disposeObject(this.bus.root);
     this.busShadow.geometry.dispose(); disposeMaterial(this.busShadow.material as THREE.Material);
     this.shadowTexture.dispose();
+    stopLoadingAudit();
+    this.loadingMask?.remove(); this.loadingMask = null;
+    this.loadingProbeTarget?.dispose(); this.loadingProbeTarget = null;
     this.routeLine.geometry.dispose(); disposeMaterial(this.routeLine.material as THREE.Material);
     this.groundGeometry.dispose(); disposeMaterial(this.ground.material as THREE.Material);
     if (this.landmarksGroup) disposeObject(this.landmarksGroup);

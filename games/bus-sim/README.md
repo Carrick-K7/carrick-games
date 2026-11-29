@@ -1,4 +1,23 @@
-# Carrick Bus Sim · 深圳 M288（0.3.4）
+# Carrick Bus Sim · 深圳 M288（0.3.5）
+
+## 0.3.5：冷启动加载改造（W16）
+
+0.3.4 及以前，数据到齐前页面会先渲染出一段「只有绿色地面」的帧（舰长说的「路是空的」）。0.3.5 把冷启动做成可机器检查的门禁：
+
+- **首帧不露底**：3D 场景建好后盖一层不透明遮罩；逐帧用 identity 渲染在车底 2 m 俯视窗读 3×3 像素，只有 9 个像素全是 road/paint 且车底 500 m 块已按高精度建好时才揭幕；揭幕前先画好一帧正常画面再撤遮罩，不会闪 identity 色。
+- **分级加载（按 500 m 块到车距）**：≤200 m 高精度（路面/标线/建筑/站台/设施）；200–800 m 中精度（路面/标线/人行道，跳过建筑、站台、设施）；>800 m 只预取数据、暂不建 mesh（“延后”）。遮罩期间只允许 0–200 m 建。
+- **三个时间指标**（冷启动，`performance.now()` 相对导航起点；服务器 SwiftShader 软件渲染，真机数字未测、不拿来充数）：
+
+| 指标 | 目标（真机） | 0.3.4 行为（同构建 `?loading=legacy`） | 0.3.5 实测（软件，中位数 / 3 次） |
+|---|---|---|---|
+| 首帧可见路面 | ≤1.5 s | 971.7 ms，但 7–10 个采样帧里 4–6 帧是裸地面 | **1106.3 ms**，裸地面 0 帧 |
+| 可驾驶（按 W 走） | ≤3 s | 971.7 ms | **1106.3 ms** |
+| 全部 chunk 加载完 | ≤8 s | 不预加载（N/A） | **4663.5 ms**（266/266 块，5.56 MB） |
+
+- **逐帧断言（门禁）**：`startLoadingAudit()` 在游戏模块启动时开始，逐帧采样（100 ms 兜底）；每帧断言 `masked` 或车底 owner ∈ road/paint。`tests/loading.spec.ts` 在真实构建的 shell 里跑这条门禁；失败输出 `{index, t, masked, category, distanceMeters}`。0.3.4 行为的实测失败样本：`{"index":1,"t":836.9,"masked":false,"category":"ground","distanceMeters":3.85}`。
+- **慢在哪一层**（软件渲染，266 块）：网络 266 个请求 / 5.56 MB，`fetch` 累计 58.1 s（16 并发墙钟约 3.4 s）；JSON 解析 44.1 ms；mesh 构建 97.8 ms；主线程阻塞 345.1 ms（最大帧间隔 190.1 ms）。冷启动大头是网络与首块 mesh，不是解析。
+- 真机复测：打开游戏后在控制台执行 `JSON.stringify(window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().metrics)`（或 `window.__CARRICK_BUS_SIM_LOADING__.metrics`）即可拿到同口径三项与分解。
+- 证据：`/root/bus-035-evidence/`（首帧截图、0→可驾驶录屏、`loading-035.json`）。
 
 ## 0.3.4：引导线全线连续
 

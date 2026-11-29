@@ -3,6 +3,7 @@ import { loadBusData } from './data';
 import { BusScene, type ViewMode } from './scene';
 import { BusSimulation, type BusSnapshot } from './simulation';
 import { BusControls } from './ui';
+import { loadingAudit, startLoadingAudit } from './loading';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -37,7 +38,8 @@ async function bootstrap() {
   for (const stop of route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; list.append(item); }
   const simulation = new BusSimulation(route, driving);
   const { BusScene: Scene } = await import('./scene');
-  const scene: BusScene = new Scene(byId('scene'), route, manifest, driving, showError);
+  const previewParams = new URLSearchParams(window.location.search);
+  const scene: BusScene = new Scene(byId('scene'), route, manifest, driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered' });
   const controls = new BusControls(byId('scene'), simulation, scene);
   let previous = performance.now(), frameId = 0, lastHud = 0, announcedStop = '';
   let manualHeld = new Set<string>();
@@ -108,6 +110,7 @@ async function bootstrap() {
       guidanceCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene.guidanceCoverageAudit(options),
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene.topDownSnapshot(options),
       guidanceAudit: () => scene.guidanceAudit(),
+      loadingAudit: () => ({ ...loadingAudit(), scene: scene.loadingAudit() }),
       setMarkingWidthScale: (scale: number) => { scene.setMarkingWidthScale(scale); return scene.getMarkingWidthScale(); },
       setFramePaused: (paused: boolean) => { framePaused = Boolean(paused); return framePaused; },
       resetPerformance: () => scene.resetPerformance(),
@@ -118,4 +121,5 @@ async function bootstrap() {
   void manualHeld;
 }
 
+try { startLoadingAudit() } catch { /* diagnostics must never block the game */ }
 bootstrap().catch(showError);

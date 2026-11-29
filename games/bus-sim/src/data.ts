@@ -79,3 +79,24 @@ export async function loadBusData(signal?: AbortSignal, assetUrl?: AssetResolver
 export function loadChunk(chunk: ChunkDescriptor, signal: AbortSignal, assetUrl?: AssetResolver): Promise<ChunkData> {
   return fetchJson(chunk.url, signal, assetUrl);
 }
+
+export interface TimedChunk {
+  data: ChunkData
+  /** Time spent acquiring the bytes over the network (ms). */
+  networkMs: number
+  /** Time spent decoding + JSON.parse (ms). */
+  parseMs: number
+  bytes: number
+}
+
+/** Chunk fetch split into network and parse time so the loading report can show where time goes. */
+export async function loadChunkTimed(chunk: ChunkDescriptor, signal: AbortSignal, assetUrl?: AssetResolver): Promise<TimedChunk> {
+  const started = performance.now();
+  const response = await fetch(localUrl(chunk.url, assetUrl), { signal, cache: 'no-cache' });
+  if (!response.ok) throw new Error(`Pack ${chunk.url} returned HTTP ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  const networkMs = performance.now() - started;
+  const parseStarted = performance.now();
+  const data = JSON.parse(new TextDecoder().decode(buffer)) as ChunkData;
+  return { data, networkMs, parseMs: performance.now() - parseStarted, bytes: buffer.byteLength };
+}
