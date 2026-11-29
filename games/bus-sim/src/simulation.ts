@@ -1,4 +1,7 @@
-import { nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal } from './driving';
+import {
+  K8_DYNAMICS, K8_SPECS, k8BrakeDecelMps2, k8DoorsMayOpen, k8OperatingMassKg, k8ResistanceAccelMps2,
+  k8TractionAccelMps2, nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal,
+} from './driving';
 
 export interface SimPoint { x: number; y: number }
 export interface SimStop {
@@ -65,18 +68,10 @@ export interface BusSnapshot {
 
 // Public CK6100LGEV2 data: 12,650 kg curb, 17,800 kg gross, 69 km/h.
 // 13,950 kg models curb + 20 passengers at 65 kg; handling forces use this load.
-export const K8_MASS_KG = 13950;
-export const K8_MAX_SPEED_KMH = 69;
-export const K8_WHEELBASE_M = 5.0;
-export const K8_MAX_STEER_RAD = 0.42; // ~24°, gives an 11.5 m turning radius at the wheelbase
-const MOTOR_POWER_W = 90000; // public peak power
-const MAX_TRACTION_N = 13000; // inferred launch limit, not a published torque figure
-const SERVICE_BRAKE_MAX = 4.85; // inferred service/emergency envelope
-const AUTO_CRUISE_CAP_KMH = 52;
-const STATION_DECEL = 1.8;
-const SIGNAL_DECEL = 2.2;
-const BRAKE_DEADBAND = 0.04;
-const STEER_RATE = 0.62; // bus steering is slow to build, not car-quick
+export const K8_MASS_KG = k8OperatingMassKg();
+export const K8_MAX_SPEED_KMH = K8_SPECS.maxSpeedKmh;
+export const K8_WHEELBASE_M = K8_SPECS.wheelbaseM;
+export const K8_MAX_STEER_RAD = K8_DYNAMICS.maxSteerAngleRad;
 
 export function sampleRoute(points: SimPoint[], distance: number) {
   if (points.length < 2) throw new Error('Route requires two points');
@@ -205,32 +200,31 @@ export class BusSimulation {
     }
   }
   private tractionAccel(speed: number, throttle: number) {
-    const force = Math.min(MAX_TRACTION_N, MOTOR_POWER_W / Math.max(2.2, speed)) * throttle;
-    return force / K8_MASS_KG;
+    return k8TractionAccelMps2(speed, throttle, K8_MASS_KG);
   }
   private brakeDecel(pedal: number) {
-    if (pedal <= BRAKE_DEADBAND) return 0;
-    const effective = (pedal - BRAKE_DEADBAND) / (1 - BRAKE_DEADBAND);
-    return 0.25 + SERVICE_BRAKE_MAX * effective ** 1.55;
+    return k8BrakeDecelMps2(pedal);
   }
   private resistanceAccel(speed: number) {
-    return 0.012 * 9.81 + 0.5 * 1.2 * 6.4 * speed * speed / K8_MASS_KG;
+    return k8ResistanceAccelMps2(speed, K8_MASS_KG);
   }
   private integrateSpeed(dt: number, throttle: number, brake: number) {
-    this.throttlePedal += Math.max(-2.5 * dt, Math.min(2.5 * dt, throttle - this.throttlePedal));
-    this.brakePedal += Math.max(-3.2 * dt, Math.min(3.2 * dt, brake - this.brakePedal));
+    const throttleRate = 2.5, brakeApply = K8_DYNAMICS.brakeApplyRatePerS, brakeRelease = K8_DYNAMICS.brakeReleaseRatePerS;
+    this.throttlePedal += Math.max(-throttleRate * dt, Math.min(throttleRate * dt, throttle - this.throttlePedal));
+    const rate = brake > this.brakePedal ? brakeApply : brakeRelease;
+    this.brakePedal += Math.max(-rate * dt, Math.min(rate * dt, brake - this.brakePedal));
     const previous = this.speed;
     const accel = this.tractionAccel(this.speed, this.throttlePedal) - this.brakeDecel(this.brakePedal) - this.resistanceAccel(this.speed);
     this.speed = Math.max(0, Math.min(this.maxSpeed, this.speed + accel * dt));
-    if (this.speed < 0.015 && this.brakePedal > 0.2) this.speed = 0;
+    if (this.speed < K8_DYNAMICS.stopLatchSpeedMps && this.brakePedal > 0.2) this.speed = 0;
     const raw = (this.speed - previous) / Math.max(dt, 1e-4);
     this.longitudinalAccel += (raw - this.longitudinalAccel) * Math.min(1, dt * 8);
   }
   private bodyState(dt: number, routeCurvature: number) {
-    const targetRoll = Math.max(-0.075, Math.min(0.075, -this.lateralAccel * 0.026));
-    const targetPitch = Math.max(-0.045, Math.min(0.045, this.longitudinalAccel * 0.012));
-    this.roll += (targetRoll - this.roll) * Math.min(1, dt * 7);
-    this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * 6);
+    const targetRoll = Math.max(-K8_DYNAMICS.bodyRollMaxRad, Math.min(K8_DYNAMICS.bodyRollMaxRad, -this.lateralAccel * K8_DYNAMICS.rollPerLateralMps2));
+    const targetPitch = Math.max(-K8_DYNAMICS.bodyPitchMaxRad, Math.min(K8_DYNAMICS.bodyPitchMaxRad, this.longitudinalAccel * K8_DYNAMICS.pitchPerLongitudinalMps2));
+    this.roll += (targetRoll - this.roll) * Math.min(1, dt * K8_DYNAMICS.rollResponsePerS);
+    this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * K8_DYNAMICS.pitchResponsePerS);
     this.heave = Math.sin(this.clockSeconds * 8.5) * 0.012 + Math.sin(this.clockSeconds * 2.2) * 0.006;
     void routeCurvature;
   }
@@ -245,7 +239,7 @@ export class BusSimulation {
     this.speed = 0; this.throttlePedal = 0; this.brakePedal = 1;
     this.currentIndex = stationIndex;
     this.doorStation = stationIndex; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0;
-    this.doorSettle = 0.45; this.doorHold = 0;
+    this.doorSettle = K8_DYNAMICS.doorSettleSeconds; this.doorHold = 0;
     this.lastDockedStop = this.route.stops[stationIndex].id;
   }
   private updateDoors(dt: number) {
@@ -254,9 +248,9 @@ export class BusSimulation {
     if (this.doorSettle > 0) { this.doorSettle = Math.max(0, this.doorSettle - dt); return; }
     if (this.doorState === 'closed') { this.doorState = 'opening'; return; }
     if (this.doorState === 'opening') {
-      this.doorFront = Math.min(1, this.doorFront + dt / 0.85);
-      if (this.doorFront > 0.18) this.doorMiddle = Math.min(1, this.doorMiddle + dt / 0.85);
-      if (this.doorFront >= 1 && this.doorMiddle >= 1) { this.doorState = 'open'; this.doorHold = 4; }
+      this.doorFront = Math.min(1, this.doorFront + dt / K8_DYNAMICS.doorOpenSeconds);
+      if (this.doorFront > 0.18) this.doorMiddle = Math.min(1, this.doorMiddle + dt / K8_DYNAMICS.doorOpenSeconds);
+      if (this.doorFront >= 1 && this.doorMiddle >= 1) { this.doorState = 'open'; this.doorHold = K8_DYNAMICS.doorDwellSeconds; }
       return;
     }
     if (this.doorState === 'open') {
@@ -264,8 +258,8 @@ export class BusSimulation {
       if (this.doorHold === 0) this.doorState = 'closing';
       return;
     }
-    this.doorFront = Math.max(0, this.doorFront - dt / 1.05);
-    if (this.doorFront < 0.84) this.doorMiddle = Math.max(0, this.doorMiddle - dt / 1.05);
+    this.doorFront = Math.max(0, this.doorFront - dt / K8_DYNAMICS.doorCloseSeconds);
+    if (this.doorFront < 0.84) this.doorMiddle = Math.max(0, this.doorMiddle - dt / K8_DYNAMICS.doorCloseSeconds);
     if (this.doorFront === 0 && this.doorMiddle === 0) {
       const station = this.doorStation;
       this.doorState = 'closed'; this.doorStation = null;
@@ -284,9 +278,9 @@ export class BusSimulation {
   private autoTarget(): { target: number; signal: TrafficSignal | null; red: boolean } {
     const next = this.route.stops[this.currentIndex + 1];
     const limit = speedLimitAt(this.driving, this.distance).limitKmh;
-    let target = Math.min(limit, AUTO_CRUISE_CAP_KMH) / 3.6;
+    let target = Math.min(limit, K8_DYNAMICS.autoCruiseCapKmh) / 3.6;
     const remaining = next ? Math.max(0, next.routeDistance - this.distance) : 0;
-    target = Math.min(target, Math.sqrt(2 * STATION_DECEL * Math.max(0, remaining - 0.25)));
+    target = Math.min(target, Math.sqrt(2 * K8_DYNAMICS.stationDecelMps2 * Math.max(0, remaining - 0.25)));
     const signal = nextSignal(this.driving, this.distance);
     let red = false;
     if (signal) {
@@ -294,7 +288,7 @@ export class BusSimulation {
       if (signal.routeDistance - this.distance < 50) target = Math.min(target, 25 / 3.6);
       if (this.phase(signal).state !== 'green' && toLine >= -0.3) {
         red = true;
-        target = Math.min(target, Math.sqrt(2 * SIGNAL_DECEL * Math.max(0, toLine - 0.2)));
+        target = Math.min(target, Math.sqrt(2 * K8_DYNAMICS.signalDecelMps2 * Math.max(0, toLine - 0.2)));
       }
     }
     return { target, signal, red };
@@ -339,13 +333,13 @@ export class BusSimulation {
     let brake = input.brake ? 1 : 0;
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const steerTarget = steer * K8_MAX_STEER_RAD;
-    const steerStep = (steer ? STEER_RATE : STEER_RATE * 1.8) * dt;
+    const steerStep = (steer ? K8_DYNAMICS.steerRateRadPerS : K8_DYNAMICS.steerReturnRateRadPerS) * dt;
     this.steerAngle += Math.max(-steerStep, Math.min(steerStep, steerTarget - this.steerAngle));
     const signal = nextSignal(this.driving, this.distance);
     if (signal && this.signalConstraint) {
       const phase = this.phase(signal), toLine = signal.stopLineDistance - this.distance;
       if (phase.state !== 'green' && toLine >= -0.2 && toLine < 90) {
-        const allowed = Math.sqrt(2 * SIGNAL_DECEL * Math.max(0, toLine - 0.2));
+        const allowed = Math.sqrt(2 * K8_DYNAMICS.signalDecelMps2 * Math.max(0, toLine - 0.2));
         if (this.speed > allowed) brake = Math.max(brake, Math.min(1, (this.speed - allowed) * 0.55 + 0.15));
       }
     }
@@ -363,13 +357,13 @@ export class BusSimulation {
     this.checkSignalCrossing(previousDistance);
     if (this.lastDockedStop !== null) {
       const docked = this.route.stops.find(stop => stop.id === this.lastDockedStop);
-      if (docked && Math.abs(this.distance - docked.routeDistance) > 15) this.lastDockedStop = null;
+      if (docked && Math.abs(this.distance - docked.routeDistance) > K8_DYNAMICS.dockRangeM * 1.5) this.lastDockedStop = null;
     }
     if (this.distance >= this.route.stops[this.route.stops.length - 1].routeDistance - 0.2) {
       this.distance = this.route.stops[this.route.stops.length - 1].routeDistance; this.speed = 0;
       this.beginDoorStop(this.route.stops.length - 1);
-    } else if (this.speed < 0.08 && this.lastDockedStop === null) {
-      const stopIndex = this.route.stops.findIndex(stop => Math.abs(stop.routeDistance - this.distance) <= 10);
+    } else if (k8DoorsMayOpen(this.speed * 3.6) && this.lastDockedStop === null) {
+      const stopIndex = this.route.stops.findIndex(stop => Math.abs(stop.routeDistance - this.distance) <= K8_DYNAMICS.dockRangeM);
       if (stopIndex >= 0) this.beginDoorStop(stopIndex);
     }
     this.bodyState(dt, 0);
