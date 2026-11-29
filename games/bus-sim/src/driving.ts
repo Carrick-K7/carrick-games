@@ -77,8 +77,8 @@ export const K8_SPECS = {
   lengthM: 10.49,
   /** 整车宽 mm 2500 → m（不含后视镜） */
   widthM: 2.5,
-  /** 整车高 mm 3150 → m（标准顶，选装顶置膨胀水箱为 3250） */
-  heightM: 3.15,
+  /** 整车高 mm 3200 → m（W17-4 验收；公告外形 3150/3250，选装顶置膨胀水箱 3250） */
+  heightM: 3.2,
   /** 轴距 mm 5000 */
   wheelbaseM: 5.0,
   /** 前悬 mm 2330 */
@@ -91,8 +91,8 @@ export const K8_SPECS = {
   rearTrackM: 1.904,
   /** 轮胎规格 275/70R22.5 */
   tireSpec: '275/70R22.5',
-  /** 推定：按 275/70R22.5 断面计算（22.5 in 轮辋 + 2 × 192.5 mm 胎侧），非公告值 */
-  tireOuterRadiusM: 0.4783,
+  /** 推定：W17-4 验收轮径 1.02 m；275/70R22.5 名义断面外径 0.9565 m（22.5 in 轮辋 + 2 × 192.5 mm 胎侧） */
+  tireOuterRadiusM: 0.51,
   /** 整备质量 kg 12650 */
   curbMassKg: 12650,
   /** 总质量 kg 17800 */
@@ -117,14 +117,14 @@ export const K8_SPEC_SOURCES: Record<K8SpecKey, string> = {
   alias: '深交资料页（CK6100LGEV2 别名 K8）',
   lengthM: '工信部公告：整车长 10490 mm',
   widthM: '工信部公告：整车宽 2500 mm',
-  heightM: '工信部公告：整车高 3150/3250 mm，本作取标准顶 3150',
+  heightM: 'W17-4 验收规格 3200 mm；工信部公告外形高 3150/3250 mm（选装顶置膨胀水箱 3250），3200 位于两公告值之间',
   wheelbaseM: '工信部公告：轴距 5000 mm',
   frontOverhangM: '工信部公告：前悬 2330 mm',
   rearOverhangM: '工信部公告：后悬 3160 mm',
   frontTrackM: '工信部公告：前轮距 2089 mm',
   rearTrackM: '工信部公告：后轮距 1904 mm',
   tireSpec: '工信部公告：轮胎 275/70R22.5',
-  tireOuterRadiusM: '推定：按 275/70R22.5 断面计算（22.5in 轮辋 + 2×192.5mm 胎侧），非公告值',
+  tireOuterRadiusM: '推定：W17-4 验收轮径 1.02 m；275/70R22.5 名义断面外径 0.9565 m（22.5in 轮辋 + 2×192.5mm 胎侧），公告未给轮径',
   curbMassKg: '工信部公告：整备质量 12650 kg',
   grossMassKg: '工信部公告：总质量 17800 kg',
   passengerCapacity: '工信部公告：额定载客 79/20-39',

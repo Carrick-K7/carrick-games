@@ -130,6 +130,11 @@ export class BusGame extends BaseGame {
         return snapshot;
       },
       wheelState: () => this.scene?.wheelState() ?? null,
+      modelAudit: () => this.scene?.modelAudit() ?? null,
+      orthographicSnapshot: (view: 'top' | 'front', options: { widthMeters?: number; heightMeters?: number; title?: string } = {}) => {
+        if (!this.scene) throw new Error('bus scene not ready');
+        return this.scene.orthographicSnapshot(view, options);
+      },
       surfaceAudit: () => this.scene?.surfaceAudit() ?? null,
       roadCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
         ? this.scene.roadCoverageAudit(options)

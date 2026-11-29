@@ -24,23 +24,92 @@ export function wheelSpinRadians(odometerMeters: number, radiusM: number): numbe
  */
 export function applyWheelPose(wheels: THREE.Group[], pose: WheelPose): void {
   for (const [index, wheel] of wheels.entries()) {
-    const radius = Number(wheel.userData.radius) || 0.4783;
+    const radius = Number(wheel.userData.radius) || K8_MODEL.wheelRadiusM;
     wheel.rotation.order = 'YXZ';
     wheel.rotation.y = index < FRONT_WHEEL_COUNT ? pose.steerAngleRad : 0;
     wheel.rotation.x = wheelSpinRadians(pose.odometerMeters, radius);
   }
 }
 
+/**
+ * W17-4 modeling contract (0.3.6). Length/width/wheelbase/overhangs are the
+ * type-approval values; height and wheel diameter are the acceptance values the
+ * W17-4 sheet sets (公告外形高 3150/3250, 验收 3200; 轮径 1.02 m 推定). Everything
+ * marked 推定 below is measured from reference photographs, not a published table.
+ */
+export const K8_MODEL = {
+  model: K8_SPECS.model,
+  /** 公告 10490 mm */
+  lengthM: K8_SPECS.lengthM,
+  /** 公告 2500 mm（不含后视镜） */
+  widthM: K8_SPECS.widthM,
+  /** W17-4 验收 3200 mm（公告 3150/3250，选装顶置膨胀水箱 3250） */
+  heightM: K8_SPECS.heightM,
+  /** 公告 5000 mm */
+  wheelbaseM: K8_SPECS.wheelbaseM,
+  /** 公告 2330 mm */
+  frontOverhangM: K8_SPECS.frontOverhangM,
+  /** 公告 3160 mm */
+  rearOverhangM: K8_SPECS.rearOverhangM,
+  /** W17-4 验收轮径 1.02 m；275/70R22.5 名义断面外径 0.9565 m（推定） */
+  wheelRadiusM: K8_SPECS.tireOuterRadiusM,
+  /** 轮拱开口直径（推定量自参考照片：轮拱内缘 / 轮胎外廓 ≈ 1.24） */
+  wheelArchOpeningM: 1.27,
+  /** 前门净宽（推定：同型低地板双内摆 1.0–1.2 m） */
+  frontDoorWidthM: 1.10,
+  /** 中门净宽（推定：同型双内摆 1.2–1.4 m） */
+  middleDoorWidthM: 1.35,
+  /** 门洞净高（推定：低入口公交 1.9–2.1 m） */
+  doorHeightM: 2.0,
+  /** 一级踏步 / 门槛离地（W17-4 ≈340 mm） */
+  doorThresholdM: 0.34,
+  /** 侧窗下沿（参考照片比例推定） */
+  windowBottomM: 1.54,
+  /** 侧窗上沿（参考照片比例推定） */
+  windowTopM: 2.58,
+  /** 窗柱宽（参考照片比例推定） */
+  windowPillarM: 0.10,
+  /** 前挡风玻璃与铅垂面夹角（参考照片比例推定） */
+  windshieldRakeDeg: 8,
+  /** 前围上圆角半径（参考照片比例推定） */
+  frontCornerRadiusM: 0.26,
+  /** 后围上圆角半径（参考照片比例推定） */
+  rearCornerRadiusM: 0.24,
+  /** 双内摆门开启角（推定） */
+  doorSwingDeg: 72,
+} as const;
+
+const DOOR_SWING_RAD = K8_MODEL.doorSwingDeg * Math.PI / 180;
+
 export interface K8BusModel {
   root: THREE.Group;
   body: THREE.Group;
   doors: { front: THREE.Group; middle: THREE.Group };
   wheels: THREE.Group[];
+  axles: { frontZ: number; rearZ: number };
   setDoors(front: number, middle: number): void;
 }
 
-/** K8 两门都是双内摆门（公开资料），开门时门叶向车内折入约 72°。 */
-const DOOR_SWING_RAD = 1.26;
+export interface K8DoorAudit {
+  widthM: number;
+  heightM: number;
+  thresholdM: number;
+  leafCount: number;
+  swingDeg: number;
+}
+
+export interface K8ModelAudit {
+  model: string;
+  dimensions: { lengthM: number; widthM: number; heightM: number };
+  ratios: { lengthToWidth: number; heightToLength: number };
+  axles: { wheelbaseM: number; frontOverhangM: number; rearOverhangM: number; frontAxleZ: number; rearAxleZ: number };
+  wheel: { diameterM: number; radiusM: number; archOpeningM: number; archToDiameterRatio: number; diameterToHeightRatio: number };
+  doors: { front: K8DoorAudit; middle: K8DoorAudit };
+  windows: { bottomM: number; topM: number; bandM: number; bandToHeightRatio: number; pillarWidthM: number; pillarCount: number };
+  windshield: { rakeDeg: number };
+  fascia: { frontCornerRadiusM: number; rearCornerRadiusM: number };
+  measurement: { method: string; excluded: string[]; unit: 'm' };
+}
 
 type MaterialOptions = { metalness?: number; roughness?: number; emissive?: number };
 function material(color: number, quality: QualityLevel, options: MaterialOptions = {}) {
@@ -72,40 +141,56 @@ function rounded(width: number, height: number, depth: number, radius: number, c
   mesh.position.set(options.x ?? 0, options.y ?? 0, options.z ?? 0);
   return mesh;
 }
+/** Text/plate decals never count toward the envelope measurement: they sit millimetres proud of the paint. */
 function textPlane(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76) {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
-  const context = canvas.getContext('2d')!;
-  if (background) { context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height); }
-  context.fillStyle = foreground; context.font = `700 ${fontPx}px sans-serif`; context.textAlign = 'center'; context.textBaseline = 'middle';
-  context.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
-  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
-  const opaque = background !== null;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, transparent: !opaque }));
+  let texture: THREE.CanvasTexture | null = null;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), background !== null
+    ? new THREE.MeshBasicMaterial({ color: foreground })
+    : new THREE.MeshBasicMaterial({ color: foreground, transparent: true }));
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+    const context = canvas.getContext('2d')!;
+    if (background) { context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height); }
+    context.fillStyle = foreground; context.font = `700 ${fontPx}px sans-serif`; context.textAlign = 'center'; context.textBaseline = 'middle';
+    context.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
+    texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
+    mesh.material = new THREE.MeshBasicMaterial({ map: texture, transparent: background === null });
+  }
+  mesh.userData.auditExclude = true;
+  mesh.userData.decal = true;
   return { mesh, texture };
 }
-function roundedRectShape(width: number, height: number, radiusTop: number, radiusBottom: number) {
+function roundedRectShape(width: number, height: number, radiusTop: number, radiusBottom: number, centerY = 0) {
   const halfWidth = width / 2, halfHeight = height / 2;
   const top = Math.max(0.01, Math.min(radiusTop, halfWidth - 0.01, halfHeight - 0.01));
   const bottom = Math.max(0.01, Math.min(radiusBottom, halfWidth - 0.01, halfHeight - 0.01));
   const shape = new THREE.Shape();
-  shape.moveTo(-halfWidth + bottom, -halfHeight);
-  shape.lineTo(halfWidth - bottom, -halfHeight);
-  shape.quadraticCurveTo(halfWidth, -halfHeight, halfWidth, -halfHeight + bottom);
-  shape.lineTo(halfWidth, halfHeight - top);
-  shape.quadraticCurveTo(halfWidth, halfHeight, halfWidth - top, halfHeight);
-  shape.lineTo(-halfWidth + top, halfHeight);
-  shape.quadraticCurveTo(-halfWidth, halfHeight, -halfWidth, halfHeight - top);
-  shape.lineTo(-halfWidth, -halfHeight + bottom);
-  shape.quadraticCurveTo(-halfWidth, -halfHeight, -halfWidth + bottom, -halfHeight);
+  shape.moveTo(-halfWidth + bottom, centerY - halfHeight);
+  shape.lineTo(halfWidth - bottom, centerY - halfHeight);
+  shape.quadraticCurveTo(halfWidth, centerY - halfHeight, halfWidth, centerY - halfHeight + bottom);
+  shape.lineTo(halfWidth, centerY + halfHeight - top);
+  shape.quadraticCurveTo(halfWidth, centerY + halfHeight, halfWidth - top, centerY + halfHeight);
+  shape.lineTo(-halfWidth + top, centerY + halfHeight);
+  shape.quadraticCurveTo(-halfWidth, centerY + halfHeight, -halfWidth, centerY + halfHeight - top);
+  shape.lineTo(-halfWidth, centerY - halfHeight + bottom);
+  shape.quadraticCurveTo(-halfWidth, centerY - halfHeight, -halfWidth + bottom, centerY - halfHeight);
   return shape;
 }
-/** Rounded front/rear silhouette extruded a few centimetres. */
-function fascia(width: number, height: number, radiusTop: number, radiusBottom: number, depth: number, color: number, quality: QualityLevel) {
-  const geometry = new THREE.ExtrudeGeometry(roundedRectShape(width, height, radiusTop, radiusBottom), {
+/** Rounded front/rear silhouette extruded a few centimetres, optionally pierced by a glass opening. */
+function fascia(
+  width: number, height: number, radiusTop: number, radiusBottom: number, depth: number,
+  color: number, quality: QualityLevel,
+  options: { end: 'front' | 'rear'; opening?: { width: number; height: number; centerY: number; radius: number } },
+) {
+  const shape = roundedRectShape(width, height, radiusTop, radiusBottom);
+  if (options.opening) shape.holes.push(roundedRectShape(options.opening.width, options.opening.height, options.opening.radius, options.opening.radius, options.opening.centerY));
+  const geometry = new THREE.ExtrudeGeometry(shape, {
     depth, bevelEnabled: quality !== 'low', bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2, curveSegments: 10,
   });
   geometry.translate(0, 0, -depth / 2);
-  return new THREE.Mesh(geometry, material(color, quality, { metalness: 0.05, roughness: 0.48 }));
+  const mesh = new THREE.Mesh(geometry, material(color, quality, { metalness: 0.05, roughness: 0.48 }));
+  mesh.userData.fascia = { ...options, cornerRadiusM: radiusTop, widthM: width, heightM: height };
+  return mesh;
 }
 /** Flat rounded glass pane facing +Z; put it on a fascia or mirror housing. */
 function pane(width: number, height: number, radius: number, color: number, quality: QualityLevel) {
@@ -113,21 +198,152 @@ function pane(width: number, height: number, radius: number, color: number, qual
   return new THREE.Mesh(geometry, glassMaterial(color, quality));
 }
 
-// CK6100LGEV2 / K8, public type-approval dimensions: 10.49 m x 2.50 m x 3.15 m,
-// wheelbase 5.00 m, front overhang 2.33 m, rear overhang 3.16 m. Livery is the
-// 西部公汽 blue/white "city silhouette" scheme; exact paint values are 推定 from
-// public photos, not a published colour table.
+function auditExcluded(object: THREE.Object3D): boolean {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    if (current.userData.auditExclude) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function auditNumber(value: number, digits = 4): number {
+  return Number(value.toFixed(digits));
+}
+
+/**
+ * Pure measurement of a built K8. It reads the real geometry (Mesh bounding boxes,
+ * tyre cylinder radius, glass pane rotation, wheel-arch torus radius) instead of
+ * repeating the build constants. Decals and mirrors are excluded because the
+ * type-approval width does not include mirrors.
+ */
+export function measureK8Bus(model: K8BusModel): K8ModelAudit {
+  const bodyPosition = model.body.position.clone();
+  const bodyRotation = model.body.rotation.clone();
+  const leafRotations = Object.values(model.doors).flatMap(door => (door.userData.leaves as THREE.Group[] | undefined ?? []).map(leaf => leaf.rotation.clone()));
+  try {
+    // Audit the static model, not a pitched/rolled frame or an open-door pose.
+    model.body.position.set(0, 0, 0); model.body.rotation.set(0, 0, 0);
+    for (const door of Object.values(model.doors)) for (const leaf of (door.userData.leaves as THREE.Group[] | undefined ?? [])) leaf.rotation.set(0, 0, 0);
+    model.root.updateMatrixWorld(true);
+    const inverseRoot = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
+    const bounds = new THREE.Box3();
+    const windowBounds = new THREE.Box3();
+    const found: { windshield?: THREE.Mesh; frontFascia?: THREE.Mesh; rearFascia?: THREE.Mesh; wheelArch?: THREE.Mesh } = {};
+    const pillars: THREE.Mesh[] = [];
+    const localMatrix = new THREE.Matrix4();
+    const transformed = new THREE.Box3();
+    model.root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      if (mesh.userData.windshield) found.windshield = mesh;
+      if (mesh.userData.fascia) {
+        // The front/rear cap is built from an upper (rounded) and a lower (bumper)
+        // fascia; the envelope radius is the larger upper-corner value.
+        const fascia = mesh.userData.fascia as { end: 'front' | 'rear'; cornerRadiusM: number };
+        if (fascia.end === 'front' && (!found.frontFascia || fascia.cornerRadiusM > Number(found.frontFascia.userData.fascia.cornerRadiusM))) found.frontFascia = mesh;
+        if (fascia.end === 'rear' && (!found.rearFascia || fascia.cornerRadiusM > Number(found.rearFascia.userData.fascia.cornerRadiusM))) found.rearFascia = mesh;
+      }
+      if (mesh.userData.wheelArch) found.wheelArch = mesh;
+      if (mesh.userData.windowPillar) pillars.push(mesh);
+      if (auditExcluded(mesh)) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      localMatrix.multiplyMatrices(inverseRoot, mesh.matrixWorld);
+      transformed.copy(mesh.geometry.boundingBox!).applyMatrix4(localMatrix);
+      bounds.union(transformed);
+      if (mesh.userData.windowBand) windowBounds.union(transformed);
+    });
+
+    const lengthM = bounds.max.z - bounds.min.z;
+    const widthM = bounds.max.x - bounds.min.x;
+    const heightM = bounds.max.y - bounds.min.y;
+    const frontOverhangM = bounds.max.z - model.axles.frontZ;
+    const rearOverhangM = model.axles.rearZ - bounds.min.z;
+    const wheelbaseM = model.axles.frontZ - model.axles.rearZ;
+
+    const tire = model.wheels[0]?.children[0] as THREE.Mesh | undefined;
+    const tireParameters = (tire?.geometry as THREE.CylinderGeometry | undefined)?.parameters;
+    const wheelDiameterM = tireParameters ? tireParameters.radiusTop * 2 : K8_MODEL.wheelRadiusM * 2;
+    const archParameters = (found.wheelArch?.geometry as THREE.TorusGeometry | undefined)?.parameters;
+    const archOpeningM = archParameters ? (archParameters.radius + archParameters.tube) * 2 : K8_MODEL.wheelArchOpeningM;
+
+    let rakeDeg = 0;
+    if (found.windshield) {
+      const windshield = found.windshield;
+      if (!windshield.geometry.boundingBox) windshield.geometry.computeBoundingBox();
+      windshield.updateMatrix();
+      const paneBounds = windshield.geometry.boundingBox!.clone().applyMatrix4(windshield.matrix);
+      rakeDeg = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(paneBounds.max.z - paneBounds.min.z), Math.abs(paneBounds.max.y - paneBounds.min.y)));
+    }
+
+    const doorAudit = (door: THREE.Group): K8DoorAudit => ({
+      widthM: auditNumber(Number(door.userData.openingWidthM)),
+      heightM: auditNumber(Number(door.userData.openingHeightM)),
+      thresholdM: auditNumber(Number(door.userData.thresholdM)),
+      leafCount: (door.userData.leaves as THREE.Group[] | undefined ?? []).length,
+      swingDeg: Number(door.userData.swingDeg),
+    });
+    const pillarWidths = pillars.map(pillar => (pillar.geometry as THREE.BoxGeometry).parameters?.depth ?? 0).filter(width => width > 0);
+    const pillarWidthM = pillarWidths.length ? pillarWidths.reduce((sum, value) => sum + value, 0) / pillarWidths.length : 0;
+    const windowBottomM = windowBounds.isEmpty() ? 0 : windowBounds.min.y;
+    const windowTopM = windowBounds.isEmpty() ? 0 : windowBounds.max.y;
+    const windowBandM = windowTopM - windowBottomM;
+
+    return {
+      model: K8_MODEL.model,
+      dimensions: { lengthM: auditNumber(lengthM), widthM: auditNumber(widthM), heightM: auditNumber(heightM) },
+      ratios: {
+        lengthToWidth: auditNumber(lengthM / widthM, 3),
+        heightToLength: auditNumber(heightM / lengthM, 3),
+      },
+      axles: {
+        wheelbaseM: auditNumber(wheelbaseM), frontOverhangM: auditNumber(frontOverhangM), rearOverhangM: auditNumber(rearOverhangM),
+        frontAxleZ: auditNumber(model.axles.frontZ), rearAxleZ: auditNumber(model.axles.rearZ),
+      },
+      wheel: {
+        diameterM: auditNumber(wheelDiameterM), radiusM: auditNumber(wheelDiameterM / 2),
+        archOpeningM: auditNumber(archOpeningM), archToDiameterRatio: auditNumber(archOpeningM / wheelDiameterM, 3),
+        diameterToHeightRatio: auditNumber(wheelDiameterM / heightM, 4),
+      },
+      doors: { front: doorAudit(model.doors.front), middle: doorAudit(model.doors.middle) },
+      windows: {
+        bottomM: auditNumber(windowBottomM), topM: auditNumber(windowTopM), bandM: auditNumber(windowBandM),
+        bandToHeightRatio: auditNumber(windowBandM / heightM, 4), pillarWidthM: auditNumber(pillarWidthM), pillarCount: pillars.length,
+      },
+      windshield: { rakeDeg: auditNumber(rakeDeg, 2) },
+      fascia: {
+        frontCornerRadiusM: auditNumber(Number(found.frontFascia?.userData.fascia?.cornerRadiusM)),
+        rearCornerRadiusM: auditNumber(Number(found.rearFascia?.userData.fascia?.cornerRadiusM)),
+      },
+      measurement: {
+        method: 'Mesh 包围盒（车体坐标，前挡按玻璃平面 z/y 跨度反算倾角，轮径取轮胎圆柱 radiusTop×2，轮拱取圆环 radius+tube 外径）',
+        excluded: ['文字/车牌贴花', '后视镜'], unit: 'm',
+      },
+    };
+  } finally {
+    model.body.position.copy(bodyPosition); model.body.rotation.copy(bodyRotation);
+    let index = 0;
+    for (const door of Object.values(model.doors)) for (const leaf of (door.userData.leaves as THREE.Group[] | undefined ?? [])) leaf.rotation.copy(leafRotations[index++]);
+    model.root.updateMatrixWorld(true);
+  }
+}
+
+// CK6100LGEV2 / K8. 公告尺寸 10.49 × 2.50 m，轴距 5.00 m，前/后悬 2.33/3.16 m；
+// W17-4 验收车高 3.20 m（公告 3150/3250），验收轮径 1.02 m（275/70R22.5 推定）。
+// Livery is the 西部公汽 blue/white "city silhouette" scheme; exact paint values
+// are 推定 from public photos, not a published colour table.
 export function buildK8Bus(quality: QualityLevel): K8BusModel {
   const root = new THREE.Group(); root.name = 'BYD K8 CK6100LGEV2';
   const body = new THREE.Group(); body.name = 'body'; root.add(body);
 
-  const length = K8_SPECS.lengthM, width = K8_SPECS.widthM, height = K8_SPECS.heightM;
+  const length = K8_MODEL.lengthM, width = K8_MODEL.widthM, height = K8_MODEL.heightM;
   const halfLength = length / 2;                          // 5.245 bumper faces
   const wallHalf = width / 2;                             // 1.25 body side
   const wallEnd = halfLength - 0.045;                     // 5.20 wall/fascia joint
-  const frontAxleZ = halfLength - K8_SPECS.frontOverhangM; // 2.915
-  const rearAxleZ = -halfLength + K8_SPECS.rearOverhangM;  // -2.085
-  const wheelRadius = K8_SPECS.tireOuterRadiusM;           // 0.4783 (推定 tire radius)
+  const frontAxleZ = halfLength - K8_MODEL.frontOverhangM; // 2.915
+  const rearAxleZ = -halfLength + K8_MODEL.rearOverhangM;  // -2.085
+  const wheelRadius = K8_MODEL.wheelRadiusM;               // 0.51 (1.02 m diameter)
+  const archHalf = K8_MODEL.wheelArchOpeningM / 2;         // 0.635
   const detailed = quality !== 'low';
   const pbr = quality === 'high' || quality === 'ultra';
 
@@ -140,146 +356,161 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   body.add(box(2.28, 0.04, 10.2, cabin, quality, { y: 1.06 }));
 
   // ---- 侧墙：白腰带 + 玻璃带 + 蓝裙边；右侧留前门/中门两个真开洞 ----
-  const frontDoorCenter = 4.15, frontDoorWidth = 1.05;
-  const middleDoorCenter = -0.7, middleDoorWidth = 1.34;
+  const frontDoorCenter = 4.15, frontDoorWidth = K8_MODEL.frontDoorWidthM;
+  const middleDoorCenter = -0.7, middleDoorWidth = K8_MODEL.middleDoorWidthM;
   const frontDoorStart = frontDoorCenter - frontDoorWidth / 2, frontDoorEnd = frontDoorCenter + frontDoorWidth / 2;
   const middleDoorStart = middleDoorCenter - middleDoorWidth / 2, middleDoorEnd = middleDoorCenter + middleDoorWidth / 2;
   const rightSegments: Array<[number, number]> = [
     [-wallEnd, middleDoorStart], [middleDoorEnd, frontDoorStart], [frontDoorEnd, wallEnd],
   ];
-  const archHalf = 0.64;
   const frontArchStart = frontAxleZ - archHalf, frontArchEnd = frontAxleZ + archHalf;
   const rearArchStart = rearAxleZ - archHalf, rearArchEnd = rearAxleZ + archHalf;
+  const beltBottom = 1.09, beltTop = K8_MODEL.windowBottomM;        // 1.09–1.54
+  const windowBottom = K8_MODEL.windowBottomM, windowTop = K8_MODEL.windowTopM; // 1.54–2.58
+  const windowBand = windowTop - windowBottom;                       // 1.04
+  const roofBottom = 2.66, roofTop = 2.98;
+  const pillarWidth = K8_MODEL.windowPillarM;
 
   const addWall = (side: 1 | -1, zFrom: number, zTo: number) => {
     const len = zTo - zFrom;
     if (len <= 0.02) return;
-    const x = side * (wallHalf - 0.025), z = (zFrom + zTo) / 2;
-    body.add(box(0.05, 0.36, len, white, quality, { x, y: 1.28, z }));                    // 白腰带 1.10–1.46
-    body.add(box(0.02, 0.08, len, sky, quality, { x: side * (wallHalf - 0.005), y: 1.50, z })); // 天蓝细条
-    body.add(box(0.045, 1.04, len, glass, quality, { x: side * 1.232, y: 2.06, z, metalness: 0.55, roughness: 0.12 })); // 侧窗 1.54–2.58
-    body.add(box(0.035, 1.04, 0.07, dark, quality, { x: side * 1.25, y: 2.06, z: zFrom + 0.035 }));
-    body.add(box(0.035, 1.04, 0.07, dark, quality, { x: side * 1.25, y: 2.06, z: zTo - 0.035 }));
-    // 深色上下窗框 + 细窗柱：公交侧窗是黑胶条分格，不是白色车柱。
-    body.add(box(0.03, 0.06, len, dark, quality, { x: side * 1.252, y: 2.555, z }));
-    body.add(box(0.03, 0.06, len, dark, quality, { x: side * 1.252, y: 1.565, z }));
+    const z = (zFrom + zTo) / 2;
+    body.add(box(0.05, beltTop - beltBottom, len, white, quality, { x: side * (wallHalf - 0.025), y: (beltBottom + beltTop) / 2, z })); // 白腰带 1.09–1.54
+    body.add(box(0.012, 0.04, len, sky, quality, { x: side * (wallHalf - 0.006), y: 1.48, z })); // 天蓝细条
+    const sideGlass = box(0.04, windowBand, len, glass, quality, { x: side * (wallHalf - 0.028), y: (windowBottom + windowTop) / 2, z, metalness: 0.55, roughness: 0.12 });
+    sideGlass.userData.windowBand = true;
+    body.add(sideGlass);
+    body.add(box(0.05, 0.1, len, white, quality, { x: side * (wallHalf - 0.025), y: windowTop + 0.05, z })); // 窗上白边 2.58–2.68
+    body.add(box(0.028, 0.05, len, dark, quality, { x: side * (wallHalf - 0.014), y: windowTop - 0.025, z })); // 上窗框
+    body.add(box(0.028, 0.05, len, dark, quality, { x: side * (wallHalf - 0.014), y: windowBottom + 0.025, z })); // 下窗框
+    // 公交侧窗是黑胶条分格，不是白色车柱；窗柱宽度进 audit。
     for (let pz = zFrom + 1.55; pz < zTo - 0.45; pz += 1.55) {
-      body.add(box(0.03, 1.0, 0.055, dark, quality, { x: side * 1.252, y: 2.06, z: pz }));
+      const pillar = box(0.03, 1.0, pillarWidth, dark, quality, { x: side * (wallHalf - 0.015), y: (windowBottom + windowTop) / 2, z: pz });
+      pillar.userData.windowPillar = true;
+      body.add(pillar);
     }
+    for (const edge of [zFrom + 0.035, zTo - 0.035]) body.add(box(0.028, windowBand, 0.07, dark, quality, { x: side * (wallHalf - 0.014), y: (windowBottom + windowTop) / 2, z: edge }));
     // “城市剪影”涂装：白腰带上的蓝灰色建筑轮廓（推定色值）。
     if (detailed) {
       const silhouettes = [0.16, 0.09, 0.24, 0.12, 0.2, 0.1, 0.26, 0.14];
       let index = 0;
       for (let pz = zFrom + 0.3; pz < zTo - 0.3; pz += 0.62) {
         const h = silhouettes[index++ % silhouettes.length];
-        body.add(box(0.018, h, 0.24, sky, quality, { x: side * 1.252, y: 1.12 + h / 2, z: pz }));
+        body.add(box(0.015, h, 0.24, sky, quality, { x: side * (wallHalf - 0.007), y: beltBottom + 0.03 + h / 2, z: pz }));
       }
     }
   };
   const addSkirt = (side: 1 | -1, zFrom: number, zTo: number) => {
     const len = zTo - zFrom;
     if (len <= 0.02) return;
-    body.add(box(0.035, 0.78, len, blue, quality, { x: side * (wallHalf - 0.01), y: 0.71, z: (zFrom + zTo) / 2 }));
-    body.add(box(0.02, 0.045, len, sky, quality, { x: side * 1.252, y: 1.055, z: (zFrom + zTo) / 2 }));
+    body.add(box(0.05, beltBottom - 0.32, len, blue, quality, { x: side * (wallHalf - 0.025), y: (0.32 + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
+    body.add(box(0.012, 0.045, len, sky, quality, { x: side * (wallHalf - 0.006), y: 1.055, z: (zFrom + zTo) / 2 }));
   };
 
   addWall(-1, -wallEnd, wallEnd);
   for (const [from, to] of rightSegments) addWall(1, from, to);
   addSkirt(-1, -wallEnd, rearArchStart); addSkirt(-1, rearArchEnd, frontArchStart); addSkirt(-1, frontArchEnd, wallEnd);
   addSkirt(1, -wallEnd, rearArchStart); addSkirt(1, rearArchEnd, middleDoorStart);
-  addSkirt(1, middleDoorEnd, frontArchStart); addSkirt(1, frontArchEnd, frontDoorStart);
-  addSkirt(1, frontDoorEnd, wallEnd);
+  addSkirt(1, middleDoorEnd, frontArchStart); addSkirt(1, frontArchEnd, frontDoorStart); addSkirt(1, frontDoorEnd, wallEnd);
 
-  // A 柱：把前挡和侧窗真正分开，侧窗带止于 A 柱后。
+  // A 柱：把前挡和侧窗真正分开，侧窗带止于 A 柱后。外表面与车身同宽（1.25 m）。
   for (const side of [-1, 1] as const) {
-    body.add(box(0.075, 1.02, 0.28, white, quality, { x: side * (wallHalf - 0.012), y: 2.07, z: wallEnd - 0.24 }));
-    body.add(box(0.03, 0.06, 0.3, dark, quality, { x: side * 1.253, y: 2.575, z: wallEnd - 0.24 }));
+    body.add(box(0.05, 1.02, 0.28, white, quality, { x: side * (wallHalf - 0.025), y: 2.07, z: wallEnd - 0.24 }));
+    body.add(box(0.028, 0.06, 0.3, dark, quality, { x: side * (wallHalf - 0.014), y: 2.575, z: wallEnd - 0.24 }));
   }
 
-  // ---- 圆角前脸：白色上围 + 深蓝下围 + 独立前挡 ----
-  const frontWhite = fascia(2.47, 1.78, 0.26, 0.06, 0.10, white, quality);
-  frontWhite.position.set(0, 1.96, wallEnd - 0.05); body.add(frontWhite);
-  const frontBlue = fascia(2.5, 0.82, 0.06, 0.16, 0.12, blue, quality);
-  frontBlue.position.set(0, 0.72, wallEnd - 0.04); body.add(frontBlue);
-  const windshieldBase = 5.228;
-  body.add(new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(2.3, 1.18, 0.12, 0.12), 10), material(dark, quality, { metalness: 0.2, roughness: 0.25 })).translateZ(windshieldBase));
-  const windshield = pane(2.22, 1.1, 0.11, glass, quality);
-  windshield.position.set(0, 2.08, windshieldBase + 0.012); body.add(windshield);
-  // 前挡下方车身色横梁和雨刷。
-  body.add(box(2.24, 0.1, 0.03, white, quality, { y: 1.48, z: windshieldBase + 0.006 }));
+  // ---- 圆角前脸：带前挡开口的白围 + 深蓝下围 + 倾斜前挡 ----
+  const windshieldRake = THREE.MathUtils.degToRad(K8_MODEL.windshieldRakeDeg);
+  const windshieldBottom = 1.46, windshieldHeight = 1.12, windshieldCenterY = 2.02;
+  const frontWhite = fascia(2.46, 1.90, K8_MODEL.frontCornerRadiusM, 0.08, 0.10, white, quality, {
+    end: 'front', opening: { width: 2.26, height: 1.16, centerY: 2.02 - 1.90, radius: 0.12 },
+  });
+  frontWhite.position.set(0, 1.90, 5.177); body.add(frontWhite);
+  const frontBlue = fascia(2.46, 0.36, 0.08, 0.12, 0.10, blue, quality, { end: 'front' });
+  frontBlue.position.set(0, 0.91, 5.175); body.add(frontBlue);
+  // 前挡玻璃：底边 1.46 m 在保险杠上方，顶边向后倾 8°（W17-4 推定）。
+  const windshieldCenterZ = 5.16;
+  const windshieldBacking = pane(2.32, 1.22, 0.12, dark, quality);
+  windshieldBacking.rotation.x = -windshieldRake;
+  windshieldBacking.position.set(0, windshieldCenterY, windshieldCenterZ - 0.025);
+  body.add(windshieldBacking);
+  const windshield = pane(2.20, 1.10, 0.11, glass, quality);
+  windshield.rotation.x = -windshieldRake;
+  windshield.position.set(0, windshieldCenterY, windshieldCenterZ);
+  windshield.userData.windshield = true;
+  body.add(windshield);
+  // 前围下缘车身色横梁和雨刷。
   for (const side of [-1, 1] as const) {
     const wiper = box(0.018, 0.48, 0.018, dark, quality);
-    wiper.position.set(side * 0.55, 1.52, windshieldBase + 0.03); wiper.rotation.z = side * 0.48; body.add(wiper);
+    wiper.position.set(side * 0.55, 1.50, 5.225); wiper.rotation.z = side * 0.48; body.add(wiper);
   }
   // 路牌、灯组、格栅、保险杠、车牌。
-  body.add(box(2.18, 0.34, 0.035, dark, quality, { y: 2.73, z: wallEnd + 0.045 }));
-  const destination = textPlane('M288  文澜', 1.92, 0.24, '#ffbe45', '#0e0e0e', 54);
-  destination.mesh.position.set(0, 2.73, wallEnd + 0.066); body.add(destination.mesh);
+  const destination = textPlane('M288  文澜', 2.18, 0.34, '#ffbe45', '#0e0e0e', 54);
+  destination.mesh.position.set(0, 2.73, 5.2455); body.add(destination.mesh);
   for (const side of [-1, 1] as const) {
-    body.add(rounded(0.72, 0.26, 0.04, 0.05, dark, quality, { x: side * 0.86, y: 0.76, z: wallEnd + 0.035 }));
-    body.add(box(0.32, 0.11, 0.02, 0xf8f2d6, quality, { x: side * 0.94, y: 0.79, z: wallEnd + 0.058, emissive: 0x4a4322 }));
-    body.add(box(0.17, 0.08, 0.02, amber, quality, { x: side * 0.71, y: 0.78, z: wallEnd + 0.058, emissive: 0x3a2408 }));
-    body.add(box(0.08, 0.06, 0.02, red, quality, { x: side * 1.08, y: 0.55, z: wallEnd + 0.05, emissive: 0x2a0504 }));
+    body.add(rounded(0.72, 0.26, 0.04, 0.05, dark, quality, { x: side * 0.86, y: 0.76, z: 5.224 }));
+    body.add(box(0.32, 0.11, 0.003, 0xf8f2d6, quality, { x: side * 0.94, y: 0.79, z: 5.2435, emissive: 0x4a4322 }));
+    body.add(box(0.17, 0.08, 0.003, amber, quality, { x: side * 0.71, y: 0.78, z: 5.2435, emissive: 0x3a2408 }));
+    body.add(box(0.08, 0.06, 0.003, red, quality, { x: side * 1.08, y: 0.55, z: 5.2435, emissive: 0x2a0504 }));
   }
-  body.add(rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.47, z: wallEnd - 0.02 }));
-  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: wallEnd + 0.02 }));
-  for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.02, dark, quality, { y: 0.56 + slat * 0.07, z: wallEnd + 0.048 }));
+  const frontBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: 5.175 });
+  body.add(frontBumper);
+  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: 5.21 }));
+  for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.003, dark, quality, { y: 0.60 + slat * 0.07, z: 5.2435 }));
   const badge = textPlane('BYD', 0.5, 0.16, '#f2f6f8', null, 64);
-  badge.mesh.position.set(0, 0.98, wallEnd + 0.05); body.add(badge.mesh);
+  badge.mesh.position.set(0, 0.98, 5.2455); body.add(badge.mesh);
   const frontPlate = textPlane('粤B · M288', 1.0, 0.22, '#17202a', '#f2d36b', 56);
-  frontPlate.mesh.position.set(0, 0.5, wallEnd + 0.075); body.add(frontPlate.mesh);
+  frontPlate.mesh.position.set(0, 0.55, 5.2455); body.add(frontPlate.mesh);
 
-  // ---- 圆角车尾：独立后窗 + 灯组 + 保险杠 ----
-  const rearWhite = fascia(2.47, 1.78, 0.24, 0.06, 0.10, white, quality);
-  rearWhite.position.set(0, 1.96, -wallEnd + 0.05); rearWhite.rotation.y = Math.PI; body.add(rearWhite);
-  const rearBlue = fascia(2.5, 0.82, 0.06, 0.16, 0.12, blue, quality);
-  rearBlue.position.set(0, 0.72, -wallEnd + 0.04); rearBlue.rotation.y = Math.PI; body.add(rearBlue);
-  const rearBase = -5.228;
-  const rearGasket = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(2.08, 1.02, 0.14, 0.14), 10), material(dark, quality, { metalness: 0.2, roughness: 0.25 }));
-  rearGasket.position.set(0, 2.12, rearBase); rearGasket.rotation.y = Math.PI; body.add(rearGasket);
-  const rearWindow = pane(1.98, 0.92, 0.13, glass, quality);
-  rearWindow.position.set(0, 2.12, rearBase - 0.012); rearWindow.rotation.y = Math.PI; body.add(rearWindow);
-  body.add(box(2.14, 0.32, 0.035, dark, quality, { y: 2.73, z: -wallEnd - 0.045 }));
-  const rearDisplay = textPlane('M288', 1.3, 0.24, '#ffbe45', '#0e0e0e', 62);
-  rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.73, -wallEnd - 0.066); body.add(rearDisplay.mesh);
+  // ---- 圆角车尾：带后窗开口的尾围 + 灯组 + 保险杠 ----
+  const rearWhite = fascia(2.46, 1.90, K8_MODEL.rearCornerRadiusM, 0.08, 0.10, white, quality, {
+    end: 'rear', opening: { width: 2.10, height: 1.06, centerY: 2.10 - 1.90, radius: 0.13 },
+  });
+  rearWhite.position.set(0, 1.90, -5.177); rearWhite.rotation.y = Math.PI; body.add(rearWhite);
+  const rearBlue = fascia(2.46, 0.36, 0.08, 0.12, 0.10, blue, quality, { end: 'rear' });
+  rearBlue.position.set(0, 0.91, -5.175); rearBlue.rotation.y = Math.PI; body.add(rearBlue);
+  const rearWindow = pane(1.98, 0.98, 0.13, glass, quality);
+  rearWindow.position.set(0, 2.10, -5.21); rearWindow.rotation.y = Math.PI; body.add(rearWindow);
+  const rearDisplay = textPlane('M288', 2.14, 0.32, '#ffbe45', '#0e0e0e', 62);
+  rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.73, -5.2455); body.add(rearDisplay.mesh);
   for (const side of [-1, 1] as const) {
-    body.add(rounded(0.36, 0.58, 0.04, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: -wallEnd - 0.035 }));
-    body.add(box(0.27, 0.4, 0.02, red, quality, { x: side * 0.94, y: 0.98, z: -wallEnd - 0.06, emissive: 0x3a0a07 }));
-    body.add(box(0.22, 0.08, 0.02, amber, quality, { x: side * 0.94, y: 0.74, z: -wallEnd - 0.06, emissive: 0x2a1a04 }));
+    body.add(rounded(0.36, 0.58, 0.04, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: -5.224 }));
+    body.add(box(0.27, 0.4, 0.003, red, quality, { x: side * 0.94, y: 0.98, z: -5.2435, emissive: 0x3a0a07 }));
+    body.add(box(0.22, 0.08, 0.003, amber, quality, { x: side * 0.94, y: 0.74, z: -5.2435, emissive: 0x2a1a04 }));
   }
-  for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -wallEnd - 0.075 }));
-  body.add(rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.47, z: -wallEnd + 0.02 }));
-  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: -wallEnd - 0.02 }));
+  for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
+  const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
+  body.add(rearBumper);
+  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: -5.21 }));
   const rearPlate = textPlane('粤B · M288', 1.05, 0.22, '#17202a', '#f2d36b', 56);
-  rearPlate.mesh.rotation.y = Math.PI; rearPlate.mesh.position.set(0, 0.62, -wallEnd - 0.075); body.add(rearPlate.mesh);
+  rearPlate.mesh.rotation.y = Math.PI; rearPlate.mesh.position.set(0, 0.62, -5.2455); body.add(rearPlate.mesh);
   const rearBadge = textPlane('BYD', 0.46, 0.15, '#f2f6f8', null, 64);
-  rearBadge.mesh.rotation.y = Math.PI; rearBadge.mesh.position.set(0, 1.05, -wallEnd - 0.075); body.add(rearBadge.mesh);
+  rearBadge.mesh.rotation.y = Math.PI; rearBadge.mesh.position.set(0, 1.05, -5.2455); body.add(rearBadge.mesh);
 
-  // ---- 圆角车顶 + 空调罩 + 检修口，最高点对齐公告 3150 mm ----
-  const roof = rounded(2.48, 0.32, 10.2, 0.1, white, quality, { y: 2.74 });
-  body.add(roof);
-  body.add(rounded(2.34, 0.035, 9.9, 0.02, 0xe6edf0, quality, { y: 2.902 }));
-  body.add(rounded(1.95, 0.19, 3.2, 0.06, 0xdde5e8, quality, { y: 3.0, z: -1.55, metalness: 0.25, roughness: 0.48 }));
-  body.add(rounded(1.72, 0.08, 2.6, 0.03, 0xcfd8db, quality, { y: 3.085, z: -1.55, metalness: 0.2, roughness: 0.5 }));
-  for (const z of [-2.9, -2.55, -2.2]) body.add(box(1.9, 0.02, 0.06, dark, quality, { y: 2.94, z }));
-  body.add(rounded(1.7, 0.2, 2.0, 0.05, 0xe3eaec, quality, { y: 2.99, z: 2.15, metalness: 0.2, roughness: 0.5 }));
-  body.add(rounded(0.72, 0.03, 0.72, 0.02, 0xcfd8db, quality, { y: 2.925, z: 4.15 }));
+  // ---- 圆角车顶 + 空调罩 + 检修口，最高点对齐 W17-4 验收 3200 mm ----
+  body.add(rounded(2.48, 0.32, 10.2, 0.1, white, quality, { y: 2.82 }));          // 2.66–2.98
+  body.add(rounded(2.34, 0.03, 9.9, 0.02, 0xe6edf0, quality, { y: 2.96 }));       // 车顶顶板
+  body.add(rounded(1.95, 0.18, 3.2, 0.05, 0xdde5e8, quality, { y: 3.07, z: -1.55, metalness: 0.25, roughness: 0.48 })); // 2.98–3.16
+  body.add(rounded(1.72, 0.04, 2.6, 0.01, 0xcfd8db, quality, { y: 3.18, z: -1.55, metalness: 0.2, roughness: 0.5 }));   // 3.16–3.20
+  for (const z of [-2.9, -2.55, -2.2]) body.add(box(1.9, 0.02, 0.06, dark, quality, { y: 2.955, z }));
+  body.add(rounded(1.7, 0.2, 2.0, 0.05, 0xe3eaec, quality, { y: 3.00, z: 2.15, metalness: 0.2, roughness: 0.5 }));
+  body.add(rounded(0.72, 0.03, 0.72, 0.02, 0xcfd8db, quality, { y: 2.985, z: 4.15 }));
   body.add(box(0.025, 0.16, 0.025, dark, quality, { x: 0.8, y: 3.08, z: -4.6 }));
   if (detailed) {
-    body.add(box(1.2, 0.025, 0.13, dark, quality, { y: 3.125, z: -0.2 }));
-    body.add(box(1.2, 0.025, 0.13, dark, quality, { y: 3.125, z: 2.2 }));
-    body.add(box(1.2, 0.025, 0.13, dark, quality, { y: 3.125, z: -2.9 }));
+    for (const z of [-0.2, 2.2, -2.9]) body.add(box(1.2, 0.025, 0.13, dark, quality, { y: 2.985, z }));
   }
 
-  // ---- 后视镜：双支撑臂 + 圆角镜壳 + 镜面 ----
+  // ---- 后视镜：双支撑臂 + 圆角镜壳 + 镜面；不计入公告宽（auditExclude） ----
   for (const side of [-1, 1] as const) {
+    const mirrorGroup = new THREE.Group(); mirrorGroup.userData.auditExclude = true;
     const arm = box(0.42, 0.045, 0.045, dark, quality, { x: side * 1.38, y: 2.56, z: 4.82 });
-    arm.rotation.z = -side * 0.08; body.add(arm);
-    body.add(box(0.05, 0.2, 0.05, dark, quality, { x: side * 1.56, y: 2.48, z: 4.82 }));
-    body.add(rounded(0.16, 0.4, 0.28, 0.05, dark, quality, { x: side * 1.6, y: 2.4, z: 4.82 }));
+    arm.rotation.z = -side * 0.08; mirrorGroup.add(arm);
+    mirrorGroup.add(box(0.05, 0.2, 0.05, dark, quality, { x: side * 1.56, y: 2.48, z: 4.82 }));
+    mirrorGroup.add(rounded(0.16, 0.4, 0.28, 0.05, dark, quality, { x: side * 1.6, y: 2.4, z: 4.82 }));
     const mirror = pane(0.22, 0.3, 0.03, 0x9fc4d8, quality);
-    mirror.position.set(side * 1.6, 2.4, 4.675); mirror.rotation.y = side > 0 ? 0 : Math.PI; body.add(mirror);
-    body.add(box(0.06, 0.05, 0.05, amber, quality, { x: side * 1.585, y: 2.26, z: 4.7, emissive: 0x3a2408 }));
+    mirror.position.set(side * 1.6, 2.4, 4.675); mirror.rotation.y = side > 0 ? 0 : Math.PI; mirrorGroup.add(mirror);
+    mirrorGroup.add(box(0.06, 0.05, 0.05, amber, quality, { x: side * 1.585, y: 2.26, z: 4.7, emissive: 0x3a2408 }));
+    body.add(mirrorGroup);
   }
 
   // ---- 车轮：前单胎 + 后双胎，轮距来自公告；挂在 root 上，车身侧倾时不跟着歪 ----
@@ -290,7 +521,7 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   const wheels: THREE.Group[] = [];
   const addWheel = (x: number, z: number, wheelWidth: number) => {
     const wheel = new THREE.Group(); wheel.position.set(x, wheelRadius, z);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, wheelSegments), tireMaterial);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, wheelSegments, 1, false, Math.PI / 2), tireMaterial);
     tire.rotation.z = Math.PI / 2; wheel.add(tire);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, wheelWidth + 0.012, Math.max(10, wheelSegments / 2)), hubMaterial);
     hub.rotation.z = Math.PI / 2; wheel.add(hub);
@@ -310,10 +541,12 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
   if (detailed) {
     const linerMaterial = material(0x090d10, quality, { roughness: 0.9 });
     for (const side of [-1, 1] as const) for (const axle of [frontAxleZ, rearAxleZ]) {
-      const liner = new THREE.Mesh(new THREE.CircleGeometry(0.65, 20, 0, Math.PI), linerMaterial);
+      const liner = new THREE.Mesh(new THREE.CircleGeometry(archHalf - 0.015, 20, 0, Math.PI), linerMaterial);
       liner.position.set(side * 1.17, wheelRadius, axle); liner.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; body.add(liner);
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 6, 18, Math.PI), linerMaterial);
-      arch.position.set(side * (wallHalf + 0.004), wheelRadius, axle); arch.rotation.y = Math.PI / 2; body.add(arch);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(archHalf - 0.045, 0.045, 6, 18, Math.PI), linerMaterial);
+      arch.position.set(side * (wallHalf - 0.045), wheelRadius, axle); arch.rotation.y = Math.PI / 2;
+      arch.userData.wheelArch = { openingM: archHalf * 2 };
+      body.add(arch);
     }
     for (const side of [-1, 1] as const) {
       const flap = box(0.22, 0.34, 0.02, rubber, quality, { x: side * 0.99, y: 0.28, z: rearAxleZ - 0.48 });
@@ -321,20 +554,21 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
     }
   }
 
-  // ---- 车门：真开洞 + 门槽 + 双内摆门叶，门楣带门灯 ----
+  // ---- 车门：真开洞 + 门槽 + 双内摆门叶，门楣带门灯；门洞/门槛尺寸进 audit ----
   const makeDoor = (name: string, center: number, opening: number) => {
     const group = new THREE.Group(); group.name = name; group.position.z = center;
+    const threshold = K8_MODEL.doorThresholdM, doorHeight = K8_MODEL.doorHeightM;
     const leafWidth = opening / 2 - 0.005;
     const makeLeaf = (pivotZ: number, toward: 1 | -1) => {
       const hinge = new THREE.Group(); hinge.position.set(wallHalf - 0.062, 0, pivotZ);
       const panel = new THREE.Group(); panel.position.z = toward * leafWidth / 2;
-      panel.add(box(0.04, 0.56, leafWidth - 0.02, blue, quality, { y: 0.73 }));
-      panel.add(box(0.04, 0.1, leafWidth, white, quality, { y: 1.05 }));
-      panel.add(box(0.03, 1.38, leafWidth - 0.06, glass, quality, { y: 1.79, metalness: 0.5, roughness: 0.14 }));
-      panel.add(box(0.05, 2.02, 0.04, dark, quality, { y: 1.45, z: -(leafWidth / 2 - 0.02) }));
-      panel.add(box(0.05, 2.02, 0.04, dark, quality, { y: 1.45, z: leafWidth / 2 - 0.02 }));
-      panel.add(box(0.04, 0.06, leafWidth, dark, quality, { y: 2.48 }));
-      panel.add(box(0.04, 0.05, leafWidth, dark, quality, { y: 0.47 }));
+      panel.add(box(0.04, 0.64, leafWidth - 0.02, blue, quality, { y: threshold + 0.32 }));
+      panel.add(box(0.04, 0.10, leafWidth, white, quality, { y: threshold + 0.69 }));
+      panel.add(box(0.03, 1.20, leafWidth - 0.06, glass, quality, { y: threshold + 1.27, metalness: 0.5, roughness: 0.14 }));
+      panel.add(box(0.05, doorHeight, 0.04, dark, quality, { y: threshold + doorHeight / 2, z: -(leafWidth / 2 - 0.02) }));
+      panel.add(box(0.05, doorHeight, 0.04, dark, quality, { y: threshold + doorHeight / 2, z: leafWidth / 2 - 0.02 }));
+      panel.add(box(0.04, 0.06, leafWidth, dark, quality, { y: threshold + doorHeight - 0.03 }));
+      panel.add(box(0.04, 0.05, leafWidth, dark, quality, { y: threshold + 0.025 }));
       hinge.add(panel);
       return hinge;
     };
@@ -345,19 +579,23 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
     for (const z of [center - opening / 2 + 0.03, center + opening / 2 - 0.03]) {
       body.add(box(0.08, 2.12, 0.06, white, quality, { x: wallHalf - 0.04, y: 1.45, z }));
     }
-    body.add(box(0.09, 0.16, opening, white, quality, { x: wallHalf - 0.04, y: 2.53, z: center }));
-    body.add(box(0.08, 0.12, opening, blue, quality, { x: wallHalf - 0.04, y: 0.37, z: center }));
-    body.add(box(0.05, 0.05, 0.2, amber, quality, { x: wallHalf + 0.008, y: 2.56, z: center, emissive: 0x3a2408 }));
-    // 内侧暗腔与不锈钢门槛。
-    body.add(box(0.05, 2.08, opening - 0.04, cabin, quality, { x: 1.15, y: 1.45, z: center }));
-    body.add(box(0.3, 0.04, opening - 0.08, silver, quality, { x: wallHalf - 0.02, y: 0.39, z: center }));
-    body.add(box(0.02, 0.03, opening - 0.08, amber, quality, { x: wallHalf + 0.012, y: 0.405, z: center }));
+    body.add(box(0.09, 0.24, opening, white, quality, { x: wallHalf - 0.045, y: threshold + doorHeight + 0.12, z: center }));
+    body.add(box(0.08, 0.12, opening, blue, quality, { x: wallHalf - 0.04, y: 0.31, z: center }));
+    body.add(box(0.05, 0.05, 0.2, amber, quality, { x: wallHalf - 0.025, y: 2.56, z: center, emissive: 0x3a2408 }));
+    // 内侧暗腔与不锈钢门槛（一级踏步面 = 0.34 m）。
+    body.add(box(0.05, doorHeight, opening - 0.04, cabin, quality, { x: 1.15, y: threshold + doorHeight / 2, z: center }));
+    body.add(box(0.30, 0.04, opening - 0.08, silver, quality, { x: wallHalf - 0.15, y: threshold - 0.02, z: center }));
+    body.add(box(0.02, 0.03, opening - 0.08, amber, quality, { x: wallHalf - 0.011, y: threshold + 0.005, z: center }));
     // 外圈胶条：让门槽从远处也看得出来。
     for (const z of [center - opening / 2, center + opening / 2]) {
-      body.add(box(0.012, 2.14, 0.035, dark, quality, { x: wallHalf + 0.006, y: 1.46, z }));
+      body.add(box(0.012, 2.14, 0.035, dark, quality, { x: wallHalf - 0.006, y: 1.46, z }));
     }
-    body.add(box(0.012, 0.035, opening, dark, quality, { x: wallHalf + 0.006, y: 2.535, z: center }));
+    body.add(box(0.012, 0.035, opening, dark, quality, { x: wallHalf - 0.006, y: threshold + doorHeight + 0.02, z: center }));
     group.userData.leaves = [frontLeaf, rearLeaf];
+    group.userData.openingWidthM = opening;
+    group.userData.openingHeightM = doorHeight;
+    group.userData.thresholdM = threshold;
+    group.userData.swingDeg = K8_MODEL.doorSwingDeg;
     body.add(group);
     return group;
   };
@@ -366,12 +604,12 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
 
   // ---- 线路标识（M288） ----
   const rightSide = textPlane('M288  坂田 ↔ 文澜', 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
-  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.016, 1.27, 2.35); body.add(rightSide.mesh);
+  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.002, 1.27, 2.35); body.add(rightSide.mesh);
   const leftSide = textPlane('M288  坂田 ↔ 文澜', 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
-  leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - 0.016, 1.27, 3.1); body.add(leftSide.mesh);
+  leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - 0.002, 1.27, 3.1); body.add(leftSide.mesh);
   if (detailed) {
     const operator = textPlane('西部公汽', 0.95, 0.22, '#f4f8fb', '#0b4f96', 48);
-    operator.mesh.rotation.y = Math.PI / 2; operator.mesh.position.set(wallHalf + 0.016, 1.27, -3.7); body.add(operator.mesh);
+    operator.mesh.rotation.y = Math.PI / 2; operator.mesh.position.set(wallHalf + 0.002, 1.27, -3.7); body.add(operator.mesh);
   }
 
   const setDoors = (front: number, middle: number) => {
@@ -383,6 +621,8 @@ export function buildK8Bus(quality: QualityLevel): K8BusModel {
     }
   };
 
-  root.userData.spec = { length, width, height, wheelbase: K8_SPECS.wheelbaseM, wheelRadius, pbr };
-  return { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, setDoors };
+  const axles = { frontZ: frontAxleZ, rearZ: rearAxleZ };
+  root.userData.spec = { length, width, height, wheelbase: K8_MODEL.wheelbaseM, wheelRadius, pbr, model: K8_MODEL.model };
+  root.userData.axles = axles;
+  return { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, setDoors };
 }
