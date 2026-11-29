@@ -18,10 +18,18 @@ try {
   assert(await page.locator('#station-list li').count() === 31, 'Expected 31 stations');
   assert((await page.locator('[data-bus="current"]').textContent()).includes('坂田旭景佳园总站'), 'Wrong initial station');
   assert((await page.locator('[data-bus="next"]').textContent()).includes('五园小学'), 'Wrong next station');
+  // Paint must sit above every rendered asphalt rank. The 0.2.0 regression buried
+  // it 13 cm below the road; this checks the actual scene meshes, not a constant.
+  const surfaces = await page.evaluate(() => window.__CARRICK_BUS_SIM__.surfaceAudit());
+  assert(surfaces.paintAboveRoad === true, `Markings are not above the road: ${JSON.stringify(surfaces)}`);
+  assert(surfaces.paintMinY > surfaces.roadMaxY + 0.002, `Paint clearance is too small: ${JSON.stringify(surfaces)}`);
   await page.locator('[data-bus="toggle"]').click();
   let state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(20));
   assert(state.travelledMeters > 0, 'Bus did not move');
   assert(state.speedKmh > 0, 'Bus did not accelerate');
+  const guidance = await page.evaluate(() => window.__CARRICK_BUS_SIM__.guidanceAudit());
+  assert(guidance.ribbon?.visible && guidance.ribbon.drawRange.count > 0, 'Route guidance ribbon is missing');
+  assert(guidance.ring?.visible, 'Next-stop marker is missing');
   await page.locator('[data-bus="toggle"]').click();
   const paused = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(30));
@@ -31,6 +39,21 @@ try {
     assert(await page.locator(`[data-bus-view="${view}"]`).getAttribute('aria-pressed') === 'true', `View ${view} did not activate`);
     assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().view) === view, `Scene view ${view} mismatch`);
   }
+  // Free look: drag rotates, wheel zooms, and a view button resets both.
+  const canvasBox = await page.locator('.bus-canvas').boundingBox();
+  await page.mouse.move(canvasBox.x + canvasBox.width * 0.72, canvasBox.y + canvasBox.height * 0.48);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox.x + canvasBox.width * 0.55, canvasBox.y + canvasBox.height * 0.58, { steps: 6 });
+  await page.mouse.up();
+  const dragged = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getOrbit());
+  assert(Math.abs(dragged.yaw) > 0.01, 'Pointer drag did not orbit the camera');
+  await page.mouse.wheel(0, -500);
+  const zoomed = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getOrbit());
+  // Wheel up moves the camera closer: orbit.zoom is a radius multiplier.
+  assert(zoomed.zoom < dragged.zoom, 'Wheel did not zoom the camera');
+  await page.locator('[data-bus-view="follow"]').click();
+  const resetOrbit = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getOrbit());
+  assert(resetOrbit.yaw === 0 && resetOrbit.zoom === 1, 'View button did not reset the orbit');
   // Manual mode preserves the current distance and exposes the driving pad and signal constraint.
   const beforeManual = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
   await page.locator('[data-bus-mode="manual"]').click();
@@ -44,6 +67,12 @@ try {
   state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(8));
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.setManualInput({ throttle: false }));
   assert(state.speedKmh > 0 && state.mode === 'manual', 'Manual throttle did not move the bus');
+  const headingBeforeLeft = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().heading);
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.setManualInput({ left: true }));
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(2));
+  const headingAfterLeft = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().heading);
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.setManualInput({ left: false }));
+  assert(headingAfterLeft > headingBeforeLeft + 0.01, 'Left input did not increase heading (steering is still inverted)');
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.setMode('auto'));
   assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().mode) === 'auto', 'Auto mode did not resume');
   // Quality switch is immediate and persisted.
@@ -77,7 +106,13 @@ try {
   assert(state.nextStop === null && state.speedKmh === 0, 'Bus did not stop at the terminus');
   assert(errors.length === 0, `Browser errors: ${errors.join('; ')}`);
   assert(external.length === 0, `Unexpected external requests: ${external.join(', ')}`);
-  const receipt = { result: 'passed', title: await page.title(), stops: 31, completedDistanceMeters: state.travelledMeters, loadedChunks: state.loadedChunks.length, quality: state.quality, doors: state.doors, externalRequests: external.length, browserErrors: errors.length };
+  const receipt = {
+    result: 'passed', title: await page.title(), stops: 31, completedDistanceMeters: state.travelledMeters,
+    loadedChunks: state.loadedChunks.length, quality: state.quality, doors: state.doors,
+    surfaces, guidance: { ribbonVertices: guidance.ribbon.drawRange.count, ring: guidance.ring.visible },
+    steering: { leftIncreasedHeading: headingAfterLeft > headingBeforeLeft },
+    externalRequests: external.length, browserErrors: errors.length,
+  };
   writeFileSync(resolve('test-results/browser.json'), JSON.stringify(receipt, null, 2) + '\n');
   console.log(JSON.stringify(receipt, null, 2));
 } finally {

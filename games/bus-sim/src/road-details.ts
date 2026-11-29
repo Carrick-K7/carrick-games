@@ -10,13 +10,22 @@ const COLORS: Record<MaterialKind, number> = {
   'building-a': 0xb8ad9b, 'building-b': 0xc9beaa, 'building-c': 0x9ba5a4, shelter: 0x295369, glass: 0x8cc6d4, metal: 0x394e58,
   tree: 0x5b4631, leaf: 0x436f3b, lamp: 0x2e3d43, 'lamp-head': 0xf4e2a1,
 };
-const ROAD_Y = 0.004;
-const MARK_Y = 0.02;
+export const ROAD_Y = 0.004;
+export const MARK_Y = 0.02;
+// Debug-only A/B knob for the marking-width diagnostic. Production keeps 1.
+let markingWidthScale = 1;
+export function setMarkingWidthScale(scale: number) { markingWidthScale = Math.max(0.1, Math.min(8, Number.isFinite(scale) ? scale : 1)); }
+export function getMarkingWidthScale() { return markingWidthScale; }
 const CURB_TOP = 0.17;
 const WALK_TOP = 0.16;
 const UP = new THREE.Vector3(0, 1, 0);
 const SIDEWALK_HIGHWAYS = new Set(['primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'living_street', 'unclassified']);
 const HIGHWAY_RANK: Record<string, number> = { motorway: 5, trunk: 4, primary: 3, secondary: 3, tertiary: 2, residential: 1, living_street: 1, unclassified: 1, service: 0 };
+
+/** Height of a carriageway surface. Paint must stay above every rank. */
+export function roadSurfaceY(highway: string) {
+  return ROAD_Y + roadRank(highway) * 0.0015;
+}
 
 const buildingTextureCache = new Map<number, THREE.CanvasTexture>();
 function buildingTexture(size: number) {
@@ -40,19 +49,25 @@ function buildingTexture(size: number) {
 function material(kind: MaterialKind, quality: QualityLevel) {
   const settings = QUALITY[quality];
   const color = COLORS[kind];
+  let result: THREE.Material;
   if (kind === 'glass') {
-    if (settings.materialTier === 'physical') return new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity: 0.42, metalness: 0.35, roughness: 0.16, clearcoat: 0.8, envMapIntensity: settings.environmentIntensity });
-    if (settings.materialTier === 'standard') return new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.42, metalness: 0.3, roughness: 0.2, envMapIntensity: settings.environmentIntensity });
-    return new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.36 });
-  }
-  if (settings.materialTier !== 'lambert') {
+    if (settings.materialTier === 'physical') result = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity: 0.42, metalness: 0.35, roughness: 0.16, clearcoat: 0.8, envMapIntensity: settings.environmentIntensity });
+    else if (settings.materialTier === 'standard') result = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.42, metalness: 0.3, roughness: 0.2, envMapIntensity: settings.environmentIntensity });
+    else result = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.36 });
+  } else if (settings.materialTier !== 'lambert') {
     const metal = kind === 'metal' || kind === 'lamp' || kind === 'shelter';
     const roughness = kind === 'asphalt' ? 0.94 : metal ? 0.42 : 0.68;
     const MaterialClass = settings.materialTier === 'physical' && metal ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-    const pbr = new MaterialClass({ color, roughness, metalness: metal ? 0.45 : 0.04, envMapIntensity: settings.environmentIntensity });
-    return pbr as THREE.Material;
+    result = new MaterialClass({ color, roughness, metalness: metal ? 0.45 : 0.04, envMapIntensity: settings.environmentIntensity });
+  } else {
+    result = new THREE.MeshLambertMaterial({ color });
   }
-  return new THREE.MeshLambertMaterial({ color });
+  // Asphalt and paint share a height plane within a few millimetres. A stable
+  // polygon bias keeps paint visible from the low chase camera and from the
+  // 700 m overview without ever floating it above the road.
+  const factor = kind === 'white' || kind === 'yellow' ? -4 : kind === 'asphalt' ? 1 : 0;
+  if (factor) { result.polygonOffset = true; result.polygonOffsetFactor = factor; result.polygonOffsetUnits = factor; }
+  return result;
 }
 function buildingMaterial(kind: MaterialKind, quality: QualityLevel) {
   const settings = QUALITY[quality];
@@ -130,17 +145,21 @@ function roadRank(highway: string) {
 }
 function polygonToWorld(points: THREE.Vector2[], y: number) { return points.map(point => world(point, y)); }
 
-interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: number; dir: THREE.Vector2; width: number; highway: string; }
+interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: number; dir: THREE.Vector2; width: number; highway: string; oneway: boolean; lanes: number; laneWidth: number; }
 interface RoadEnd { road: RoadMeta; atStart: boolean; node: THREE.Vector2; dir: THREE.Vector2; halfWidth: number; trim: number; }
 interface Junction { key: string; node: THREE.Vector2; boundary: THREE.Vector2[]; }
 interface Network { metas: RoadMeta[]; ends: Map<string, RoadEnd[]>; endA: RoadEnd[]; endB: RoadEnd[]; junctions: Map<string, Junction>; }
-interface Run { points: THREE.Vector2[]; widths: number[]; highway: string; startEnd: RoadEnd; endEnd: RoadEnd; }
+interface Run { points: THREE.Vector2[]; widths: number[]; highway: string; oneway: boolean; laneWidth: number; startEnd: RoadEnd; endEnd: RoadEnd; }
 
 function buildNetwork(roads: RoadSegment[]): Network {
   const metas: RoadMeta[] = roads.map((road, index) => {
     const a = new THREE.Vector2(road.a.x, road.a.y), b = new THREE.Vector2(road.b.x, road.b.y);
     const length = Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y));
-    return { index, a, b, length, dir: new THREE.Vector2((b.x - a.x) / length, (b.y - a.y) / length), width: Math.max(3, road.width), highway: road.highway };
+    return {
+      index, a, b, length, dir: new THREE.Vector2((b.x - a.x) / length, (b.y - a.y) / length),
+      width: Math.max(3, road.width), highway: road.highway,
+      oneway: road.oneway ?? false, lanes: Math.max(1, road.lanes ?? 2), laneWidth: road.laneWidth ?? 3.5,
+    };
   });
   const ends = new Map<string, RoadEnd[]>();
   const endA: RoadEnd[] = [], endB: RoadEnd[] = [];
@@ -216,7 +235,7 @@ function buildRuns(network: Network): Run[] {
       const far = other.atStart ? network.endB[other.road.index] : network.endA[other.road.index];
       points.unshift(far.node.clone()); widths.unshift(other.road.width); startEnd = far;
     }
-    if (points.length >= 2) runs.push({ points, widths, highway: meta.highway, startEnd, endEnd });
+    if (points.length >= 2) runs.push({ points, widths, highway: meta.highway, oneway: meta.oneway, laneWidth: meta.laneWidth, startEnd, endEnd });
   }
   return runs;
 }
@@ -282,7 +301,8 @@ function addLinePiece(builder: MeshBuilder, line: THREE.Vector2[], distances: Fl
   const start = pointAtDistance(line, distances, from), end = pointAtDistance(line, distances, to);
   const dx = end.x - start.x, dy = end.y - start.y, length = Math.hypot(dx, dy);
   if (length < 0.05) return;
-  const px = -dy / length * width / 2, py = dx / length * width / 2;
+  const renderedWidth = width * markingWidthScale;
+  const px = -dy / length * renderedWidth / 2, py = dx / length * renderedWidth / 2;
   addMarkingQuad(builder, [new THREE.Vector2(start.x + px, start.y + py), new THREE.Vector2(end.x + px, end.y + py), new THREE.Vector2(end.x - px, end.y - py), new THREE.Vector2(start.x - px, start.y - py)]);
 }
 function addSolidLine(builder: MeshBuilder, points: THREE.Vector2[], offset: number, width: number) {
@@ -368,34 +388,29 @@ function buildMarkings(run: Run, settings: QualitySettings, white: MeshBuilder, 
   addSolidLine(white, points, edge, 0.12);
   addSolidLine(white, points, -edge, 0.12);
   if (settings.laneMarkingDetail < 2) return;
-  const lanes = Math.max(1, Math.round(width / 3.5));
-  if (lanes >= 3) {
-    for (let lane = 1; lane < lanes; lane++) {
-      const offset = -width / 2 + lane * (width / lanes);
+  // The pack carries the OSM lane width and direction. A one-way OSM way is one
+  // carriageway (dashed lane dividers, no yellow centre); a two-way way gets a
+  // yellow centre and dashed dividers inside each half.
+  const laneCount = Math.max(2, Math.round(width / Math.max(2.8, run.laneWidth)));
+  if (run.oneway) {
+    for (let lane = 1; lane < laneCount; lane++) {
+      const offset = -width / 2 + lane * (width / laneCount);
       if (Math.abs(offset) > width / 2 - 0.6) continue;
       addDashedLine(white, points, offset, 0.13, 4, 6);
     }
-  } else if (lanes === 2) {
+  } else {
     if (settings.laneMarkingDetail >= 3) {
       addSolidLine(yellow, points, -0.14, 0.1);
       addSolidLine(yellow, points, 0.14, 0.1);
     } else addSolidLine(yellow, points, 0, 0.16);
+    for (let lane = 1; lane <= Math.floor((laneCount - 1) / 2); lane++) {
+      const offset = lane * (width / laneCount);
+      addDashedLine(white, points, offset, 0.13, 4, 6);
+      addDashedLine(white, points, -offset, 0.13, 4, 6);
+    }
   }
 }
 
-function nearestRoad(roads: RoadSegment[], point: THREE.Vector2) {
-  let best: { distance: number; projection: THREE.Vector2; road: RoadSegment; direction: THREE.Vector2 } | null = null;
-  for (const road of roads) {
-    const a = new THREE.Vector2(road.a.x, road.a.y), b = new THREE.Vector2(road.b.x, road.b.y);
-    const dx = b.x - a.x, dy = b.y - a.y, lengthSq = dx * dx + dy * dy;
-    if (lengthSq < 1e-6) continue;
-    const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSq));
-    const projection = new THREE.Vector2(a.x + dx * t, a.y + dy * t);
-    const distance = projection.distanceTo(point);
-    if (!best || distance < best.distance) best = { distance, projection, road, direction: new THREE.Vector2(dx, dy).normalize() };
-  }
-  return best;
-}
 function roadText(text: string) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 192;
   const context = canvas.getContext('2d')!;
@@ -406,59 +421,60 @@ function roadText(text: string) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
   return mesh;
 }
-function buildStop(stop: ChunkData['stops'][number], heading: number, roads: RoadSegment[], settings: QualitySettings, quality: QualityLevel, white: MeshBuilder) {
-  const headingDirection = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
+function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder) {
+  const tangent = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
   const right = new THREE.Vector2(Math.sin(heading), -Math.cos(heading));
-  const point = new THREE.Vector2(stop.x, stop.y);
-  const nearest = nearestRoad(roads, point);
-  const usable = nearest && nearest.distance <= 25;
-  const roadWidth = usable && nearest ? nearest.road.width : 10.5;
-  const tangent = usable && nearest ? nearest.direction.clone() : headingDirection.clone();
-  if (tangent.dot(headingDirection) < 0) tangent.negate();
-  const sideRight = new THREE.Vector2(tangent.y, -tangent.x);
-  const projection = usable && nearest ? nearest.projection : point;
-  const depth = Math.min(2.4, sidewalkWidth(usable && nearest ? nearest.road.highway : 'primary', settings));
+  const anchor = new THREE.Vector2(stop.anchorX ?? stop.x, stop.anchorY ?? stop.y);
+  const depth = Math.min(2.4, sidewalkWidth('primary', settings));
   const length = settings.stopDetail >= 3 ? 8.4 : settings.stopDetail >= 2 ? 7.2 : 6.2;
-  const center = projection.clone().addScaledVector(sideRight, roadWidth / 2 + 0.17 + depth / 2);
+  const laneHalf = Math.max(1.5, (stop.laneWidth ?? 3.5) / 2);
+  // Platform centre is the right kerb of the lane the bus uses: half lane width,
+  // 17 cm kerb, half platform depth. It comes from the Amap stop mileage; it is
+  // never re-snapped to a nearby side street or the opposite carriageway.
+  const center = anchor.clone().addScaledVector(right, laneHalf + 0.17 + depth / 2);
   const group = new THREE.Group(); group.name = `bus stop ${stop.sequence}`;
-  group.position.copy(world(center, 0));
-  group.rotation.y = Math.atan2(tangent.x, -tangent.y);
+  const mount = new THREE.Group();
+  mount.position.copy(world(center, 0));
+  mount.rotation.y = Math.atan2(tangent.x, -tangent.y);
+  group.add(mount);
   const platform = new THREE.Mesh(new THREE.BoxGeometry(depth, 0.28, length), material('sidewalk', quality));
-  platform.position.y = 0.2; group.add(platform);
+  platform.position.y = 0.2; mount.add(platform);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.9, 6), material('metal', quality));
-  pole.position.set(depth / 2 - 0.18, 1.75, length / 2 - 0.55); group.add(pole);
+  pole.position.set(depth / 2 - 0.18, 1.75, length / 2 - 0.55); mount.add(pole);
   const sign = makeLabel(`M288 · ${stop.sequence}  ${stop.name}`, 3.8, 0.95, { font: 40 });
   sign.mesh.position.set(depth / 2 - 0.18, 2.75, length / 2 - 0.55);
-  sign.mesh.rotation.y = Math.PI / 2; group.add(sign.mesh);
+  sign.mesh.rotation.y = Math.PI / 2; mount.add(sign.mesh);
   if (settings.stopDetail >= 2) {
     const shelterLength = length * 0.78;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(depth + 0.25, 0.12, shelterLength), material('shelter', quality));
-    roof.position.set(0.05, 2.72, 0); group.add(roof);
+    roof.position.set(0.05, 2.72, 0); mount.add(roof);
     for (const x of [-depth / 2 + 0.18, depth / 2 - 0.18]) for (const z of [-shelterLength / 2 + 0.25, shelterLength / 2 - 0.25]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.5, 0.09), material('metal', quality));
-      post.position.set(x, 1.47, z); group.add(post);
+      post.position.set(x, 1.47, z); mount.add(post);
     }
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.55, shelterLength * 0.9), material('glass', quality));
-    back.position.set(-depth / 2 + 0.08, 1.85, 0); group.add(back);
+    back.position.set(-depth / 2 + 0.08, 1.85, 0); mount.add(back);
     if (settings.stopDetail >= 3) {
       const bench = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 2.9), material('shelter', quality));
-      bench.position.set(0.62, 0.64, -0.3); group.add(bench);
+      bench.position.set(0.62, 0.64, -0.3); mount.add(bench);
       for (const z of [-1.65, 1.05]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), material('metal', quality));
-        leg.position.set(0.62, 0.42, z); group.add(leg);
+        leg.position.set(0.62, 0.42, z); mount.add(leg);
       }
       const light = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffe6ad }));
-      light.position.set(0.05, 2.64, 0); group.add(light);
+      light.position.set(0.05, 2.64, 0); mount.add(light);
       const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(depth * 0.7, 1.4, 0.05), material('glass', quality));
-      sideGlass.position.set(-0.1, 1.8, -shelterLength / 2 + 0.06); group.add(sideGlass);
+      sideGlass.position.set(-0.1, 1.8, -shelterLength / 2 + 0.06); mount.add(sideGlass);
     }
   }
-  if (settings.stopDetail >= 1 && usable) {
-    const bay = projection.clone().addScaledVector(sideRight, roadWidth / 2 - 0.75);
-    const tangentLine = (lateral: number, along: number) => bay.clone().addScaledVector(sideRight, lateral).addScaledVector(tangent, along);
+  if (settings.stopDetail >= 1) {
+    // The bay paint belongs to the lane edge, not the platform centre.
+    const bay = anchor.clone().addScaledVector(right, Math.max(0.6, laneHalf - 0.75));
+    const tangentLine = (lateral: number, along: number) => bay.clone().addScaledVector(right, lateral).addScaledVector(tangent, along);
     const addBayQuad = (a: THREE.Vector2, b: THREE.Vector2, halfWidth: number) => {
       const dx = b.x - a.x, dy = b.y - a.y, length2 = Math.hypot(dx, dy) || 1;
-      const px = -dy / length2 * halfWidth, py = dx / length2 * halfWidth;
+      const renderedHalf = halfWidth * markingWidthScale;
+      const px = -dy / length2 * renderedHalf, py = dx / length2 * renderedHalf;
       white.polygon([world(new THREE.Vector2(a.x + px, a.y + py), MARK_Y + 0.004), world(new THREE.Vector2(b.x + px, b.y + py), MARK_Y + 0.004), world(new THREE.Vector2(b.x - px, b.y - py), MARK_Y + 0.004), world(new THREE.Vector2(a.x - px, a.y - py), MARK_Y + 0.004)]);
     };
     const halfLength = length / 2 + 1.2;
@@ -591,7 +607,7 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
   for (const run of runs) buildSidewalks(run, settings, sidewalk, curb);
   for (const run of runs) buildMarkings(run, settings, white, yellow);
   // Bus-stop bays paint into the same white marking batch, so they must be built before it is merged.
-  const stopGroups = data.stops.map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, data.roads, settings, quality, white));
+  const stopGroups = data.stops.map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white));
   for (const [builder, kind, name] of [[sidewalk, 'sidewalk', 'sidewalks'], [curb, 'curb', 'kerbs'], [white, 'white', 'lane markings'], [yellow, 'yellow', 'centre line']] as const) {
     const mesh = mergeInto(builder, kind, quality, name);
     if (mesh) group.add(mesh);

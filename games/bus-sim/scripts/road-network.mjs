@@ -35,11 +35,14 @@ export function roadProfile(tags) {
   const parsedWidth = Number.parseFloat(tags.width);
   const validWidth = Number.isFinite(parsedWidth) && parsedWidth >= 2 && parsedWidth <= 100;
   const width = validWidth ? parsedWidth : (forward + backward) * laneWidth;
-  const validLanes = tags.lanes !== undefined && integer(tags.lanes, 0, 1, 16) !== 0;
+  const validLanes = tags.lanes !== undefined
+    ? integer(tags.lanes, 0, 1, 16) !== 0
+    : tags['lanes:forward'] !== undefined || tags['lanes:backward'] !== undefined;
   return {
     highway, lanes, laneWidth, width, oneway, forward, backward,
     maxspeed: Number.parseFloat(tags.maxspeed) || 40,
-    source: validWidth && validLanes ? 'osm' : 'inferred',
+    // width wins over lanes because it describes the carriageway actually drawn.
+    source: validWidth ? 'osm-width' : validLanes ? 'osm-lanes' : 'inferred',
   };
 }
 
@@ -60,9 +63,11 @@ export function buildRoadNetwork(wayRecords, nodeRecords) {
         const from = direction === 1 ? a : b, to = direction === 1 ? b : a;
         const lanes = direction === 1 ? profile.forward : profile.backward;
         // Right-hand traffic: positive offset is to the left of the directed way.
+        // A one-way OSM way is one carriageway: pick its rightmost lane. A two-way
+        // way is the whole road: the forward half lies to the right of its centreline.
         const laneOffset = profile.oneway
           ? -(profile.lanes / 2 - 0.5) * profile.laneWidth * direction
-          : (lanes - 0.5) * profile.laneWidth * direction;
+          : -(lanes - 0.5) * profile.laneWidth * direction;
         const edge = {
           id: `${way.id}:${i - 1}:${direction}`, wayId: String(way.id), wayTags: way.tags,
           from: String(from.id), to: String(to.id), points: [{ x: from.x, y: from.y }, { x: to.x, y: to.y }],

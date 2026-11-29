@@ -18,7 +18,7 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
   await expect(page.locator('[data-bus="next"]')).toContainText('五园小学');
   await page.locator('[data-bus="toggle"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-bus="speed"]')?.textContent !== '0 km/h');
+  await page.waitForFunction(() => document.querySelector('[data-bus="speed"]')?.textContent !== '0');
   await page.locator('[data-bus="toggle"]').click();
   await expect(page.locator('[data-bus="toggle"]')).toHaveText('开始');
   for (const view of ['street', 'overview', 'follow']) {
@@ -26,8 +26,8 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
     await expect(page.locator(`[data-bus-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
   }
   await page.locator('[data-bus="reset"]').click();
-  await expect(page.locator('[data-bus="current"]')).toContainText('1. 坂田旭景佳园总站');
-  await expect(page.locator('[data-bus="distance"]')).toHaveText('0.000 km');
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站');
+  await expect(page.locator('[data-bus="speed"]')).toHaveText('0');
   await page.locator('#gameCanvas').focus();
   for (const [key, view] of [['2', 'street'], ['3', 'overview'], ['1', 'follow']] as const) {
     await page.keyboard.press(key);

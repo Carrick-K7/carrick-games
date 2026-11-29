@@ -87,7 +87,11 @@ export class BusGame extends BaseGame {
   getShellSnapshot() { return {}; }
   getFrameTelemetry() { return null; }
   getDiagnostics() {
-    return { ...(this.simulation?.snapshot() || {}), ...(this.scene?.diagnostics() || {}), performance: this.scene?.performanceSnapshot() || null, dataSource: 'frozen Amap + Geofabrik OSM' };
+    return {
+      ...(this.simulation?.snapshot() || {}), ...(this.scene?.diagnostics() || {}),
+      surfaces: this.scene?.surfaceAudit() || null,
+      performance: this.scene?.performanceSnapshot() || null, dataSource: 'frozen Amap + Geofabrik OSM',
+    };
   }
   destroy() {
     this.loadToken++; this.simulation = null; this.controls?.dispose(); this.controls = null;

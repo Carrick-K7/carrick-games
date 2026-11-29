@@ -1,11 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DrivingData } from '../src/driving';
-import { BusSimulation, sampleRoute, type SimRoute } from '../src/simulation';
+import { AUTO_YAW_TAU_S, BusSimulation, k8MaxYawRateRadPerS, sampleRoute, type SimRoute } from '../src/simulation';
 
 function fixture(): SimRoute {
   return {
     points: [{ x: 0, y: 0 }, { x: 2000, y: 0 }], sourceDistanceMeters: 1800,
     stops: Array.from({ length: 31 }, (_, index) => ({ id: String(index + 1), name: `站${index + 1}`, sequence: index + 1, routeDistance: index * 60, x: index * 60, y: 0 })),
+  };
+}
+function longFixture(): SimRoute {
+  return {
+    points: [{ x: 0, y: 0 }, { x: 16000, y: 0 }], sourceDistanceMeters: 15668,
+    stops: Array.from({ length: 31 }, (_, index) => ({ id: String(index + 1), name: `站${index + 1}`, sequence: index + 1, routeDistance: index * 500, x: index * 500, y: 0 })),
   };
 }
 function driving(overrides: Partial<DrivingData> = {}): DrivingData {
@@ -100,6 +107,59 @@ describe('M288 playable bus simulation', () => {
     expect(state.speedKmh).toBe(0); expect(state.running).toBe(false); expect(state.finished).toBe(false);
     expect(state.doors.state).toBe('closed');
   });
+
+  it('steers left when the left key is held, not right', () => {
+    const bus = new BusSimulation(longFixture(), driving());
+    bus.start(); bus.setMode('manual'); bus.setManualInput({ throttle: true });
+    for (let i = 0; i < 40; i++) bus.update(0.05);
+    const beforeLeft = bus.snapshot();
+    bus.setManualInput({ left: true });
+    for (let i = 0; i < 30; i++) bus.update(0.05);
+    expect(bus.snapshot().heading).toBeGreaterThan(beforeLeft.heading + 0.02);
+    expect(bus.snapshot().offRouteMeters).toBeGreaterThan(0);
+    bus.reset(); bus.start(); bus.setMode('manual'); bus.setManualInput({ throttle: true });
+    for (let i = 0; i < 40; i++) bus.update(0.05);
+    const beforeRight = bus.snapshot();
+    bus.setManualInput({ left: false, right: true });
+    for (let i = 0; i < 30; i++) bus.update(0.05);
+    expect(bus.snapshot().heading).toBeLessThan(beforeRight.heading - 0.02);
+  });
+
+  it('accelerates 0-50 km/h in 12-15 s at full throttle', () => {
+    const bus = new BusSimulation(longFixture(), driving());
+    bus.start(); bus.setMode('manual'); bus.setManualInput({ throttle: true });
+    let elapsed = 0, speed = 0;
+    for (; elapsed < 30 && speed < 50; elapsed += 0.05) { bus.update(0.05); speed = bus.snapshot().speedKmh; }
+    expect(speed).toBeGreaterThanOrEqual(49.9);
+    expect(elapsed).toBeGreaterThanOrEqual(12);
+    expect(elapsed).toBeLessThanOrEqual(15);
+  });
+
+  it('keeps auto heading continuous and inside the K8 yaw envelope on the real route', () => {
+    const read = (path: string) => JSON.parse(readFileSync(new URL(`../public/packs/${path}`, import.meta.url), 'utf8'));
+    const bus = new BusSimulation(read('m288-route.json') as SimRoute, read('driving.json') as DrivingData);
+    bus.start();
+    const dt = 0.1;
+    let previous = bus.snapshot(), previousYaw = 0, maxDelta = 0, maxYaw = 0, maxAccel = 0, turnFrames = 0;
+    for (let i = 0; i < 200000 && !bus.snapshot().finished; i++) {
+      bus.update(dt);
+      const state = bus.snapshot();
+      const delta = Math.atan2(Math.sin(state.heading - previous.heading), Math.cos(state.heading - previous.heading));
+      const yaw = delta / dt;
+      maxDelta = Math.max(maxDelta, Math.abs(delta));
+      maxYaw = Math.max(maxYaw, Math.abs(yaw));
+      if (Math.abs(yaw) > 0.1) turnFrames++;
+      if (i) maxAccel = Math.max(maxAccel, Math.abs(yaw - previousYaw) / dt);
+      // The yaw applied during this frame is bounded by the speed at its start.
+      expect(Math.abs(yaw)).toBeLessThanOrEqual(k8MaxYawRateRadPerS(Math.max(previous.speedKmh, state.speedKmh) / 3.6) + 0.02);
+      previous = state; previousYaw = yaw;
+    }
+    expect(bus.snapshot().finished).toBe(true);
+    expect(turnFrames).toBeGreaterThan(20);
+    expect(maxDelta).toBeLessThan(0.14);
+    expect(maxYaw).toBeLessThanOrEqual(k8MaxYawRateRadPerS(52 / 3.6) + 0.02);
+    expect(maxAccel).toBeLessThanOrEqual(k8MaxYawRateRadPerS(52 / 3.6) / AUTO_YAW_TAU_S + 0.8);
+  }, 30000);
 
   it('samples position and heading along the actual route, clamped to its endpoints', () => {
     const points = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];

@@ -1,0 +1,748 @@
+{
+  "schemaVersion": 1,
+  "line": "M288 去程",
+  "generator": "scripts/route-audit.mjs v1",
+  "sources": {
+    "amap": "高德 M288 去程折线（GCJ-02 → WGS84 → 局部 ENU）",
+    "osm": "Geofabrik China 走廊库（WGS84）",
+    "drivingPack": "packs/driving.json"
+  },
+  "baseline": {
+    "officialDistanceM": 15668,
+    "polylineM": 15613.93,
+    "matchedStopSpanM": 15752.12,
+    "deltaFromOfficial": 0.005369,
+    "connector": {
+      "id": "m288-amap-uturn-1",
+      "note": "高德 M288 去程在此掉头；OSM 缺中央开口连接段，按高德线补 6 m 宽连接段",
+      "source": "amap-inferred",
+      "from": {
+        "x": 854.55,
+        "y": -5255
+      },
+      "to": {
+        "x": 868.24,
+        "y": -5255
+      },
+      "lengthM": 13.7
+    }
+  },
+  "deviation": {
+    "amapToLane": {
+      "meanM": 3.27,
+      "p95M": 7.91,
+      "maxM": 18.65
+    },
+    "laneToAmap": {
+      "meanM": 3.72,
+      "p95M": 9.29,
+      "maxM": 91.06
+    },
+    "worst": {
+      "distanceM": 18.65,
+      "at": {
+        "x": 722.5,
+        "y": -4808.7
+      },
+      "routeMileage": 3.8,
+      "nearRoad": {
+        "name": null,
+        "highway": "service",
+        "distanceM": 17.15
+      }
+    },
+    "note": "车道线在 OSM 路面中心线右侧 1.75–3.5 m（最右车道），所以约 3.3 m 的平均横向偏差是设计值，不是走错路。laneToAmap 的最大值在路线末端：匹配到的最后一条 OSM 边比高德折线多出约 90 m 尾段，不在站点范围内。"
+  },
+  "causes": {
+    "measured": {
+      "amapOfficialM": 15668,
+      "amapPolylineM": 15613.93,
+      "before": {
+        "stopSpanM": 15910.71,
+        "centerM": 15908.43,
+        "laneM": 16005.57,
+        "amapToLane": {
+          "meanM": 3.28,
+          "p95M": 7.91,
+          "maxM": 18.65
+        }
+      },
+      "after": {
+        "stopSpanM": 15752.12,
+        "deltaFromOfficial": 0.005369
+      }
+    },
+    "beforeMatchWithoutConnector": {
+      "stopSpanM": 15910.71,
+      "centerM": 15908.43,
+      "laneM": 16005.57
+    },
+    "connector": {
+      "id": "m288-amap-uturn-1",
+      "lengthM": 13.7,
+      "toAmapM": 0.16,
+      "savedStopSpanM": 158.59
+    },
+    "laneOffsetContributionM": 93.48,
+    "chordSimplification": {
+      "officialVsPolylineM": 54.07,
+      "note": "高德距离字段与高德折线本身相差约 54 m；折线约每 48 m 一个点，路口按弦切角，不是逐车道几何。"
+    },
+    "osmCoverage": {
+      "routeWays": 50,
+      "routeWayLengthM": 15908.43,
+      "withWidthTag": {
+        "ways": 0,
+        "lengthM": 0
+      },
+      "withLanesTag": {
+        "ways": 14,
+        "lengthM": 3910.8
+      },
+      "taggedShareByLength": 0.2458,
+      "note": "按实际驶过的 matched edge 长度统计；同一 OSM way 只计一次方向，不含反向图边。"
+    },
+    "amapOffRoadRuns": {
+      "points": 31,
+      "lengthM": 562.42,
+      "runs": [
+        {
+          "startM": 11331.7,
+          "endM": 11504.7,
+          "worstOverEdgeM": 5.27
+        },
+        {
+          "startM": 7953,
+          "endM": 8098.9,
+          "worstOverEdgeM": 13.3
+        },
+        {
+          "startM": 0,
+          "endM": 81.5,
+          "worstOverEdgeM": 14.15
+        },
+        {
+          "startM": 5101.7,
+          "endM": 5164.3,
+          "worstOverEdgeM": 1.31
+        },
+        {
+          "startM": 7777.3,
+          "endM": 7819.3,
+          "worstOverEdgeM": 8.86
+        },
+        {
+          "startM": 4512.6,
+          "endM": 4532.9,
+          "worstOverEdgeM": 1.4
+        },
+        {
+          "startM": 4263.4,
+          "endM": 4278.3,
+          "worstOverEdgeM": 1.23
+        },
+        {
+          "startM": 4619.2,
+          "endM": 4631.1,
+          "worstOverEdgeM": 2.29
+        }
+      ]
+    }
+  },
+  "stops": {
+    "count": 31,
+    "maxStopToRouteM": 18.65,
+    "maxStop": {
+      "sequence": 1,
+      "name": "坂田旭景佳园总站"
+    },
+    "meanStopToRouteM": 3.76,
+    "insideBuildingCount": 0,
+    "rows": [
+      {
+        "sequence": 1,
+        "name": "坂田旭景佳园总站",
+        "stopToRouteM": 18.65,
+        "platformOffsetFromRouteM": 2.87,
+        "platformToAmapM": 15.78,
+        "nearestBuildingM": 68.46,
+        "nearestBuildingId": "1451008784",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 721.288,
+          "y": -4790.058
+        }
+      },
+      {
+        "sequence": 2,
+        "name": "五园小学",
+        "stopToRouteM": 3.21,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 6.33,
+        "nearestBuildingM": 59.03,
+        "nearestBuildingId": "1450874416",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 866.861,
+          "y": -5161.926
+        }
+      },
+      {
+        "sequence": 3,
+        "name": "大族云峰东",
+        "stopToRouteM": 3.46,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 6.58,
+        "nearestBuildingM": 37.55,
+        "nearestBuildingId": "1451008740",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 819.105,
+          "y": -4598.065
+        }
+      },
+      {
+        "sequence": 4,
+        "name": "珠江旭景佳园",
+        "stopToRouteM": 2.91,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 6.03,
+        "nearestBuildingM": 59.19,
+        "nearestBuildingId": "1451008725",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 765.254,
+          "y": -4328.212
+        }
+      },
+      {
+        "sequence": 5,
+        "name": "富豪花园",
+        "stopToRouteM": 2.37,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 5.49,
+        "nearestBuildingM": 60.78,
+        "nearestBuildingId": "1451008710",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 728.313,
+          "y": -4097.856
+        }
+      },
+      {
+        "sequence": 6,
+        "name": "扬马市场",
+        "stopToRouteM": 3.66,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 6.78,
+        "nearestBuildingM": 54.5,
+        "nearestBuildingId": "1342039937",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 676.312,
+          "y": -3822.15
+        }
+      },
+      {
+        "sequence": 7,
+        "name": "金州嘉丽园",
+        "stopToRouteM": 2.18,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 5.3,
+        "nearestBuildingM": 129.19,
+        "nearestBuildingId": "1450163512",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 591.791,
+          "y": -3523.846
+        }
+      },
+      {
+        "sequence": 8,
+        "name": "坂田东村",
+        "stopToRouteM": 4.13,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 7.25,
+        "nearestBuildingM": 236.23,
+        "nearestBuildingId": "1450040876",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 453.042,
+          "y": -3150.39
+        }
+      },
+      {
+        "sequence": 9,
+        "name": "黄金山公园",
+        "stopToRouteM": 1.03,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 4.15,
+        "nearestBuildingM": 273.05,
+        "nearestBuildingId": "1451039624",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 336.642,
+          "y": -2857.349
+        }
+      },
+      {
+        "sequence": 10,
+        "name": "贝尔路地铁站",
+        "stopToRouteM": 0.97,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 2.15,
+        "nearestBuildingM": 26.48,
+        "nearestBuildingId": "1449934738",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 240.303,
+          "y": -2229.609
+        }
+      },
+      {
+        "sequence": 11,
+        "name": "龙外云和学校",
+        "stopToRouteM": 2.93,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 0.19,
+        "nearestBuildingM": 163.79,
+        "nearestBuildingId": "1336774229",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 244.3,
+          "y": -1704.091
+        }
+      },
+      {
+        "sequence": 12,
+        "name": "象角塘西",
+        "stopToRouteM": 3.06,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 0.06,
+        "nearestBuildingM": 119.23,
+        "nearestBuildingId": "1444974518",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 567.886,
+          "y": -956.208
+        }
+      },
+      {
+        "sequence": 13,
+        "name": "岗头地铁站",
+        "stopToRouteM": 3.78,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 6.9,
+        "nearestBuildingM": 68.16,
+        "nearestBuildingId": "1337933853",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 938.89,
+          "y": -535.972
+        }
+      },
+      {
+        "sequence": 14,
+        "name": "佳兆业城市广场",
+        "stopToRouteM": 4.89,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 8.01,
+        "nearestBuildingM": 32.27,
+        "nearestBuildingId": "1264989183",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 1032.138,
+          "y": -329.493
+        }
+      },
+      {
+        "sequence": 15,
+        "name": "金园单身公寓",
+        "stopToRouteM": 1.03,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 4.15,
+        "nearestBuildingM": 51.51,
+        "nearestBuildingId": "1451079960",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 122.404,
+          "y": 278.83
+        }
+      },
+      {
+        "sequence": 16,
+        "name": "广东实验中学深圳学校",
+        "stopToRouteM": 5.4,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 8.52,
+        "nearestBuildingM": 67.58,
+        "nearestBuildingId": "720384493",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 199.256,
+          "y": 849.635
+        }
+      },
+      {
+        "sequence": 17,
+        "name": "台菱大厦",
+        "stopToRouteM": 6.18,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 9.3,
+        "nearestBuildingM": 66.15,
+        "nearestBuildingId": "720384490",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 396.504,
+          "y": 1046.26
+        }
+      },
+      {
+        "sequence": 18,
+        "name": "五和金科天桥",
+        "stopToRouteM": 6.12,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 9.24,
+        "nearestBuildingM": 196.34,
+        "nearestBuildingId": "496932798",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 599.668,
+          "y": 1651.976
+        }
+      },
+      {
+        "sequence": 19,
+        "name": "致君制药",
+        "stopToRouteM": 1.24,
+        "platformOffsetFromRouteM": 3,
+        "platformToAmapM": 4.23,
+        "nearestBuildingM": 97.7,
+        "nearestBuildingId": "496932799",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 630.425,
+          "y": 2101.191
+        }
+      },
+      {
+        "sequence": 20,
+        "name": "澜清一路中",
+        "stopToRouteM": 1.28,
+        "platformOffsetFromRouteM": 3,
+        "platformToAmapM": 4.27,
+        "nearestBuildingM": 66.84,
+        "nearestBuildingId": "1264989172",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 448.125,
+          "y": 2287.165
+        }
+      },
+      {
+        "sequence": 21,
+        "name": "翰宇药业龙华总部",
+        "stopToRouteM": 2.86,
+        "platformOffsetFromRouteM": 3,
+        "platformToAmapM": 0.15,
+        "nearestBuildingM": 44.9,
+        "nearestBuildingId": "1183516124",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 177.114,
+          "y": 2139.377
+        }
+      },
+      {
+        "sequence": 22,
+        "name": "泰豪科技",
+        "stopToRouteM": 7.86,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 10.98,
+        "nearestBuildingM": 189.37,
+        "nearestBuildingId": "1183516124",
+        "insideBuilding": false,
+        "anchor": {
+          "x": 42.042,
+          "y": 2073.066
+        }
+      },
+      {
+        "sequence": 23,
+        "name": "观湖中心公园西",
+        "stopToRouteM": 1.36,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 4.48,
+        "nearestBuildingM": 234.52,
+        "nearestBuildingId": "1560747865",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -370.285,
+          "y": 2338.231
+        }
+      },
+      {
+        "sequence": 24,
+        "name": "宝德科技",
+        "stopToRouteM": 6.9,
+        "platformOffsetFromRouteM": 3,
+        "platformToAmapM": 3.9,
+        "nearestBuildingM": 290.74,
+        "nearestBuildingId": "1264989160",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -242.712,
+          "y": 2612.162
+        }
+      },
+      {
+        "sequence": 25,
+        "name": "观澜高新园",
+        "stopToRouteM": 1.39,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 4.51,
+        "nearestBuildingM": 215.75,
+        "nearestBuildingId": "1264989157",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -92.329,
+          "y": 2832.281
+        }
+      },
+      {
+        "sequence": 26,
+        "name": "大和工业区",
+        "stopToRouteM": 2.18,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 5.3,
+        "nearestBuildingM": 268.14,
+        "nearestBuildingId": "1287281246",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -766.36,
+          "y": 2929.423
+        }
+      },
+      {
+        "sequence": 27,
+        "name": "美中学校",
+        "stopToRouteM": 6.04,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 9.16,
+        "nearestBuildingM": 42.52,
+        "nearestBuildingId": "1287281246",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -1040.405,
+          "y": 2974.374
+        }
+      },
+      {
+        "sequence": 28,
+        "name": "中航格澜郡",
+        "stopToRouteM": 2.47,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 5.59,
+        "nearestBuildingM": 251.83,
+        "nearestBuildingId": "1449271276",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -1839.977,
+          "y": 3099.838
+        }
+      },
+      {
+        "sequence": 29,
+        "name": "格兰云天酒店",
+        "stopToRouteM": 2.38,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 5.5,
+        "nearestBuildingM": 37.45,
+        "nearestBuildingId": "813384839",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -2163.049,
+          "y": 3152.665
+        }
+      },
+      {
+        "sequence": 30,
+        "name": "竹村地铁站东",
+        "stopToRouteM": 1.82,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 4.94,
+        "nearestBuildingM": 62.15,
+        "nearestBuildingId": "1343691271",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -2361.516,
+          "y": 2578.444
+        }
+      },
+      {
+        "sequence": 31,
+        "name": "文澜有轨电车站",
+        "stopToRouteM": 2.97,
+        "platformOffsetFromRouteM": 3.12,
+        "platformToAmapM": 6.09,
+        "nearestBuildingM": 17.29,
+        "nearestBuildingId": "1449271257",
+        "insideBuilding": false,
+        "anchor": {
+          "x": -1641.715,
+          "y": 2577.988
+        }
+      }
+    ],
+    "note": "站点纵向里程取高德坐标在路线上的投影；站台横向固定在公交车道右缘（半车道 + 路缘 + 半个站台），不再按最近道路二次吸附。"
+  },
+  "laneSections": {
+    "checked": 3,
+    "sections": [
+      {
+        "wayId": "496932790",
+        "name": "坂李大道",
+        "highway": "primary",
+        "tagKind": "osm",
+        "routeMileage": 7317.5,
+        "usedLengthM": 1331.2,
+        "osmTags": {
+          "lanes": "3",
+          "width": null,
+          "lanes:forward": null,
+          "lanes:backward": null,
+          "oneway": "yes",
+          "maxspeed": "50"
+        },
+        "mapped": {
+          "lanes": 3,
+          "laneWidthM": 3.5,
+          "widthM": 10.5,
+          "forwardLanes": 3,
+          "backwardLanes": 0,
+          "source": "osm-lanes"
+        },
+        "expectedBusLaneOffsetM": -3.5,
+        "measuredBusLaneOffsetM": -3.5,
+        "rendered": {
+          "widthM": 10.5,
+          "lanes": 3,
+          "laneWidthM": 3.5,
+          "oneway": true
+        }
+      },
+      {
+        "wayId": "948167846",
+        "name": "坂雪岗大道",
+        "highway": "primary",
+        "tagKind": "osm",
+        "routeMileage": 3116.1,
+        "usedLengthM": 667.5,
+        "osmTags": {
+          "lanes": "3",
+          "width": null,
+          "lanes:forward": null,
+          "lanes:backward": null,
+          "oneway": "yes",
+          "maxspeed": null
+        },
+        "mapped": {
+          "lanes": 3,
+          "laneWidthM": 3.5,
+          "widthM": 10.5,
+          "forwardLanes": 3,
+          "backwardLanes": 0,
+          "source": "osm-lanes"
+        },
+        "expectedBusLaneOffsetM": -3.5,
+        "measuredBusLaneOffsetM": -3.5,
+        "rendered": {
+          "widthM": 10.5,
+          "lanes": 3,
+          "laneWidthM": 3.5,
+          "oneway": true
+        }
+      },
+      {
+        "wayId": "1239573686",
+        "name": "翠幽路",
+        "highway": "secondary",
+        "tagKind": "osm",
+        "routeMileage": 15072.5,
+        "usedLengthM": 386.9,
+        "osmTags": {
+          "lanes": "2",
+          "width": null,
+          "lanes:forward": null,
+          "lanes:backward": null,
+          "oneway": "yes",
+          "maxspeed": null
+        },
+        "mapped": {
+          "lanes": 2,
+          "laneWidthM": 3.5,
+          "widthM": 7,
+          "forwardLanes": 2,
+          "backwardLanes": 0,
+          "source": "osm-lanes"
+        },
+        "expectedBusLaneOffsetM": -1.75,
+        "measuredBusLaneOffsetM": -1.75,
+        "rendered": {
+          "widthM": 7,
+          "lanes": 2,
+          "laneWidthM": 3.5,
+          "oneway": true
+        }
+      }
+    ],
+    "fallbackSection": {
+      "wayId": "779736127",
+      "name": "环观南路",
+      "highway": "primary",
+      "tagKind": "fallback",
+      "routeMileage": 12265.2,
+      "usedLengthM": 1410.7,
+      "osmTags": {
+        "lanes": null,
+        "width": null,
+        "lanes:forward": null,
+        "lanes:backward": null,
+        "oneway": "yes",
+        "maxspeed": null
+      },
+      "mapped": {
+        "lanes": 3,
+        "laneWidthM": 3.5,
+        "widthM": 10.5,
+        "forwardLanes": 3,
+        "backwardLanes": 0,
+        "source": "inferred"
+      },
+      "expectedBusLaneOffsetM": -3.5,
+      "measuredBusLaneOffsetM": -3.5,
+      "rendered": {
+        "widthM": 10.5,
+        "lanes": 3,
+        "laneWidthM": 3.5,
+        "oneway": true
+      }
+    },
+    "coverage": {
+      "routeWays": 50,
+      "routeWayLengthM": 15908.43,
+      "withWidthTag": {
+        "ways": 0,
+        "lengthM": 0
+      },
+      "withLanesTag": {
+        "ways": 14,
+        "lengthM": 3910.8
+      },
+      "taggedShareByLength": 0.2458,
+      "note": "按实际驶过的 matched edge 长度统计；同一 OSM way 只计一次方向，不含反向图边。"
+    },
+    "note": "渲染宽度直接读取 500 m 分块中该 wayId 的 RoadSegment.width；OSM 有 width 先用 width，否则用 lanes × 车道宽，都没有才用等级回退。前三个为带 OSM 标签的断面，fallbackSection 为无标签的等级回退断面。"
+  },
+  "overlay": null
+}
