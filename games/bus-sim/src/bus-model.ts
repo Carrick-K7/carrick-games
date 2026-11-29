@@ -94,6 +94,8 @@ export interface K8DoorAudit {
   widthM: number;
   heightM: number;
   thresholdM: number;
+  /** Door centre along the body axis, positive toward the front bumper (m). */
+  centerZM: number;
   leafCount: number;
   swingDeg: number;
 }
@@ -280,6 +282,7 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
       widthM: auditNumber(Number(door.userData.openingWidthM)),
       heightM: auditNumber(Number(door.userData.openingHeightM)),
       thresholdM: auditNumber(Number(door.userData.thresholdM)),
+      centerZM: auditNumber(door.position.z),
       leafCount: (door.userData.leaves as THREE.Group[] | undefined ?? []).length,
       swingDeg: Number(door.userData.swingDeg),
     });

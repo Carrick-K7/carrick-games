@@ -14,6 +14,7 @@ import { applyGroundLayer, GROUND_LAYER, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
+import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -774,16 +775,22 @@ export class BusScene {
    * silhouette is unambiguous; a 1 m grid, dimension lines and a scale bar are burnt into
    * the 2D display canvas. Returns the PNG data URL plus the same measurements as modelAudit().
    */
-  orthographicSnapshot(view: 'top' | 'front', options: { widthMeters?: number; heightMeters?: number; title?: string } = {}) {
+  orthographicSnapshot(
+    view: OrthographicView,
+    options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean } = {},
+  ) {
     const display = this.display, context = this.displayContext;
     const width = display.width, height = display.height;
     if (width < 2 || height < 2) throw new Error('Orthographic snapshot needs a sized display canvas');
+    // While the 0.3.5 gate is up the whole scene is painted with identity colours, so a
+    // proof frame taken now would be a flat fake. Fail loudly instead of shipping it.
+    if (this.loadingMasked) throw new Error('Orthographic snapshot needs the loading gate lifted first');
+    const plan = planOrthographicView(view, options);
     const aspect = width / height;
-    const targetWidth = Math.max(2, options.widthMeters ?? (view === 'top' ? 11.6 : 3.0));
-    const targetHeight = Math.max(2, options.heightMeters ?? (view === 'top' ? 3.0 : 3.8));
-    const viewWidthMeters = Math.max(targetWidth, targetHeight * aspect);
-    const viewHeightMeters = viewWidthMeters / aspect;
+    const { viewWidthMeters, viewHeightMeters } = fitOrthographicFrame(plan, aspect);
     const pixelsPerMetre = width / viewWidthMeters;
+    // 1 = the model's 72° swing; the door leaves are the only moving part.
+    const doorsOpen = options.doorsOpen === true;
 
     const previousAuditing = this.auditing;
     const previousTarget = this.renderer.getRenderTarget();
@@ -813,22 +820,19 @@ export class BusScene {
       this.bus.root.rotation.set(0, view === 'top' ? Math.PI / 2 : 0, 0);
       this.bus.body.position.set(0, 0, 0);
       this.bus.body.rotation.set(0, 0, 0);
-      this.bus.setDoors(0, 0);
-      this.sun.position.set(-210, 300, 160);
+      this.bus.setDoors(doorsOpen ? 1 : 0, doorsOpen ? 1 : 0);
+      // The side frame looks at the +X body side, so light it from that side; top/front
+      // keep the shipped key light (and therefore identical pixels).
+      const sunPosition: readonly [number, number, number] = view === 'side' ? [260, 300, 120] : [-210, 300, 160];
+      this.sun.position.set(...sunPosition);
       this.sunTarget.position.set(0, 0, 0);
       this.sunTarget.updateMatrixWorld();
       this.bus.root.updateMatrixWorld(true);
 
       const camera = new THREE.OrthographicCamera(-viewWidthMeters / 2, viewWidthMeters / 2, viewHeightMeters / 2, -viewHeightMeters / 2, 0.1, 100);
-      if (view === 'top') {
-        camera.position.set(0, 40, 0);
-        camera.up.set(0, 0, -1);
-        camera.lookAt(0, 0, 0);
-      } else {
-        camera.position.set(0, 1.6, 40);
-        camera.up.set(0, 1, 0);
-        camera.lookAt(0, 1.6, 0);
-      }
+      camera.position.fromArray(plan.camera.position);
+      camera.up.fromArray(plan.camera.up);
+      camera.lookAt(...plan.camera.lookAt);
       camera.updateMatrixWorld();
       if (this.renderer.domElement.width !== width || this.renderer.domElement.height !== height) {
         this.renderer.setSize(width, height, false);
@@ -850,8 +854,8 @@ export class BusScene {
       const labelFont = Math.max(12, Math.round(width / 78));
       context.save();
       context.lineWidth = Math.max(1, width / 1400);
-      // 1 m grid: verticals on the centreline, horizontals on the ground (front) or centre (top).
-      const gridOriginY = view === 'top' ? centerY : groundY;
+      // 1 m grid: verticals on the centreline, horizontals on the ground line (front/side) or centre (top).
+      const gridOriginY = plan.gridOrigin === 'ground' ? groundY : centerY;
       for (let metre = -40; metre <= 40; metre++) {
         const gridX = centerX + metre * pixelsPerMetre;
         if (gridX >= 0 && gridX <= width) {
@@ -864,7 +868,8 @@ export class BusScene {
           context.beginPath(); context.moveTo(0, gridY); context.lineTo(width, gridY); context.stroke();
         }
       }
-      // Dimension lines: length/width for the top view, height/width for the front view.
+      // Dimension lines: length/width for the top view, height/width for the front view,
+      // height/overhangs/wheelbase for the side view.
       context.strokeStyle = 'rgba(255,214,102,0.95)'; context.fillStyle = 'rgba(255,214,102,0.95)';
       context.lineWidth = 2; context.font = `600 ${labelFont}px sans-serif`;
       const dimensionLine = (x1: number, y1: number, x2: number, y2: number, label: string, labelX: number, labelY: number) => {
@@ -875,19 +880,72 @@ export class BusScene {
         context.textAlign = 'center'; context.textBaseline = 'middle';
         context.fillText(label, labelX, labelY);
       };
+      // Side-view labels sit over bus paint and windows, so they get a dark plate.
+      const plateLabel = (text: string, x: number, y: number, align: CanvasTextAlign = 'center', rotate = 0) => {
+        const metrics = context.measureText(text);
+        const plateWidth = metrics.width + 10, plateHeight = labelFont + 6;
+        context.save();
+        context.translate(x, y); context.rotate(rotate);
+        context.fillStyle = 'rgba(8, 14, 20, 0.84)';
+        context.fillRect(align === 'left' ? 0 : align === 'right' ? -plateWidth : -plateWidth / 2, -plateHeight / 2, plateWidth, plateHeight);
+        context.fillStyle = 'rgba(255,214,102,0.98)';
+        context.textAlign = align; context.textBaseline = 'middle';
+        context.fillText(text, 0, 0);
+        context.restore();
+        context.fillStyle = 'rgba(255,214,102,0.95)'; context.textAlign = 'center'; context.textBaseline = 'middle';
+      };
       if (view === 'top') {
         const y = centerY - halfWidthPx - 26;
         dimensionLine(centerX - halfLengthPx, y, centerX + halfLengthPx, y, `长 ${audit.dimensions.lengthM.toFixed(2)} m`, centerX, y - labelFont);
         const x = centerX + halfLengthPx + 26;
         dimensionLine(x, centerY - halfWidthPx, x, centerY + halfWidthPx, `宽 ${audit.dimensions.widthM.toFixed(2)} m`, x - 46, centerY);
-      } else {
+      } else if (view === 'front') {
         const x = centerX - halfWidthPx - 26;
         dimensionLine(x, groundY, x, groundY - audit.dimensions.heightM * pixelsPerMetre, `高 ${audit.dimensions.heightM.toFixed(2)} m`, x - 12, groundY - audit.dimensions.heightM * pixelsPerMetre / 2);
         const y = groundY + 26;
         dimensionLine(centerX - halfWidthPx, y, centerX + halfWidthPx, y, `宽 ${audit.dimensions.widthM.toFixed(2)} m`, centerX, y - labelFont * 0.8);
+      } else {
+        // Screen right is -Z, so the front bumper (z = +length/2) is on the left.
+        const zToScreen = (z: number) => centerX - z * pixelsPerMetre;
+        const frontBumperX = centerX - halfLengthPx, rearBumperX = centerX + halfLengthPx;
+        const frontAxleX = zToScreen(audit.axles.frontAxleZ), rearAxleX = zToScreen(audit.axles.rearAxleZ);
+        const bodyTopY = groundY - audit.dimensions.heightM * pixelsPerMetre;
+        // Overall height in the left margin, clear of the silhouette.
+        const heightX = Math.max(12, frontBumperX - 24);
+        dimensionLine(heightX, groundY, heightX, bodyTopY, '', heightX, groundY);
+        plateLabel(`高 ${audit.dimensions.heightM.toFixed(2)} m`, heightX + 8, bodyTopY - labelFont * 0.9, 'left');
+        // Overhang / wheelbase row directly under the ground line.
+        const axleRowY = groundY + labelFont * 3.4;
+        dimensionLine(frontBumperX, axleRowY, frontAxleX, axleRowY, '', frontBumperX, axleRowY);
+        plateLabel(`前悬 ${audit.axles.frontOverhangM.toFixed(2)} m`, (frontBumperX + frontAxleX) / 2, axleRowY - labelFont * 1.2);
+        dimensionLine(frontAxleX, axleRowY, rearAxleX, axleRowY, '', frontAxleX, axleRowY);
+        plateLabel(`轴距 ${audit.axles.wheelbaseM.toFixed(2)} m`, (frontAxleX + rearAxleX) / 2, axleRowY - labelFont * 1.2);
+        dimensionLine(rearAxleX, axleRowY, rearBumperX, axleRowY, '', rearAxleX, axleRowY);
+        plateLabel(`后悬 ${audit.axles.rearOverhangM.toFixed(2)} m`, (rearAxleX + rearBumperX) / 2, axleRowY - labelFont * 1.2);
+        // Overall length row below the overhangs.
+        const lengthRowY = axleRowY + labelFont * 3.0;
+        dimensionLine(frontBumperX, lengthRowY, rearBumperX, lengthRowY, '', frontBumperX, lengthRowY);
+        plateLabel(`长 ${audit.dimensions.lengthM.toFixed(2)} m`, centerX, lengthRowY + labelFont * 1.4);
+        if (doorsOpen) {
+          // Second frame: the leaves are visibly swung inward, so the openings can be
+          // measured against the grid — width on top, height at the rear edge,
+          // threshold at the front edge. All values come from measureK8Bus().
+          for (const [name, door] of [['前门', audit.doors.front], ['中门', audit.doors.middle]] as const) {
+            const openingLeftX = zToScreen(door.centerZM + door.widthM / 2);
+            const openingRightX = zToScreen(door.centerZM - door.widthM / 2);
+            const openingTopY = groundY - (door.thresholdM + door.heightM) * pixelsPerMetre;
+            const thresholdY = groundY - door.thresholdM * pixelsPerMetre;
+            dimensionLine(openingLeftX, openingTopY - 12, openingRightX, openingTopY - 12, '', openingLeftX, openingTopY);
+            plateLabel(`${name}净宽 ${door.widthM.toFixed(2)} m`, (openingLeftX + openingRightX) / 2, openingTopY - 12 - labelFont * 1.1);
+            dimensionLine(openingRightX, thresholdY, openingRightX, openingTopY, '', openingRightX, openingTopY);
+            plateLabel(`${name}门高 ${door.heightM.toFixed(2)} m`, openingRightX - 9, (thresholdY + openingTopY) / 2, 'center', -Math.PI / 2);
+            dimensionLine(openingLeftX, groundY, openingLeftX, thresholdY, '', openingLeftX, groundY);
+            plateLabel(`门槛 ${(door.thresholdM * 1000).toFixed(0)} mm`, openingLeftX + 8, (groundY + thresholdY) / 2, 'left');
+          }
+        }
       }
       // Scale bar and title.
-      const scaleBarMeters = view === 'top' ? 5 : 1;
+      const scaleBarMeters = plan.scaleBarMeters;
       const barLength = scaleBarMeters * pixelsPerMetre, barX = width - barLength - 26, barY = height - 28;
       context.strokeStyle = 'rgba(255,255,255,0.95)'; context.fillStyle = 'rgba(255,255,255,0.95)'; context.lineWidth = 4;
       context.beginPath(); context.moveTo(barX, barY); context.lineTo(barX + barLength, barY); context.stroke();
@@ -895,13 +953,16 @@ export class BusScene {
       context.font = `600 ${labelFont}px sans-serif`; context.textAlign = 'right'; context.textBaseline = 'alphabetic';
       context.fillText(`${scaleBarMeters} m`, barX + barLength, barY - 12);
       context.textAlign = 'left'; context.font = `600 ${titleFont}px sans-serif`;
-      const defaultTitle = view === 'top' ? 'K8 正交俯视 · 1 m 网格 · 车头向右' : 'K8 正视图 · 1 m 网格 · 前挡倾角 ' + audit.windshield.rakeDeg.toFixed(0) + '°';
+      const defaultTitle = view === 'front'
+        ? `${plan.defaultTitle} · 前挡倾角 ${audit.windshield.rakeDeg.toFixed(0)}°`
+        : plan.defaultTitle;
       context.fillText(options.title ?? defaultTitle, 18, titleFont + 14);
       context.font = `500 ${labelFont}px sans-serif`; context.fillStyle = 'rgba(255,255,255,0.72)';
-      context.fillText(`${audit.dimensions.lengthM.toFixed(2)} × ${audit.dimensions.widthM.toFixed(2)} × ${audit.dimensions.heightM.toFixed(2)} m · 轮径 ${audit.wheel.diameterM.toFixed(2)} m · 比例尺 ${(pixelsPerMetre).toFixed(1)} px/m`, 18, titleFont + 14 + labelFont + 6);
+      const doorNote = doorsOpen ? ` · 门开 ${audit.doors.front.swingDeg}°` : '';
+      context.fillText(`${audit.dimensions.lengthM.toFixed(2)} × ${audit.dimensions.widthM.toFixed(2)} × ${audit.dimensions.heightM.toFixed(2)} m · 轮径 ${audit.wheel.diameterM.toFixed(2)} m · 比例尺 ${(pixelsPerMetre).toFixed(1)} px/m${doorNote}`, 18, titleFont + 14 + labelFont + 6);
       context.restore();
       return {
-        view, dataUrl: display.toDataURL('image/png'),
+        view, doorsOpen, dataUrl: display.toDataURL('image/png'),
         widthMeters: Number(viewWidthMeters.toFixed(2)), heightMeters: Number(viewHeightMeters.toFixed(2)),
         pixelsPerMetre: Number(pixelsPerMetre.toFixed(2)), gridStepM: 1, scaleBarMeters,
         audit,
