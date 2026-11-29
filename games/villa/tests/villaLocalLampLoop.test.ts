@@ -20,6 +20,17 @@ describe('local lamp lighting in the actual Three fragment chunk', () => {
     const math = (s: string) => s.split('\n').map(l => l.trim()).filter(l => /^(pointLight =|getPointLightInfo\(|RE_Direct\()/.test(l));
     expect(math(bounded)).toEqual(math(fallback)); expect(math(bounded)).toHaveLength(3);
   });
+  it('opts into the compact survey loop only on software GL and skips only contributions with exactly zero radiance',()=>{
+    const guard='#elif !defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS == 0\n';
+    const hardware=villaLocalLampLoop(stock),software=villaLocalLampLoop(stock,true);
+    const i=software.indexOf(guard),end=software.indexOf('#else\n',i),body=software.slice(i+guard.length,end);
+    expect(i).toBeGreaterThan(0);expect(software.slice(0,i)+software.slice(end)).toBe(hardware);
+    const live=hardware.slice(hardware.indexOf(tag)+tag.length,hardware.indexOf('#else\n',hardware.indexOf(tag)+tag.length));
+    expect(body.replace('if ( directLight.visible ) RE_Direct(', 'RE_Direct(')).toBe(live);
+    expect(THREE.ShaderChunk.lights_pars_begin).toContain('light.visible = ( light.color != vec3( 0.0 ) );');
+    expect(body).not.toMatch(/pointShadowMap|discard|intensity/);
+    expect(villaLocalLampLoop('unrecognised',true)).toBe('unrecognised');
+  });
   it('follows the bound renderer array through empty, re-bound, and separately owned camera light lists', () => {
     const slot = { value: [] as unknown[] }, a = villaLocalLampCount(slot), b = villaLocalLampCount({ value: [1,2] });
     expect(a.value).toBe(0);slot.value=Array.from({length:8},(_,i)=>({intensity:i%2}));expect(a.value).toBe(8);

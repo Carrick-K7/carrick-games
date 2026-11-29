@@ -431,7 +431,7 @@ export class VillaScene {
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps);
     installVillaOrchardLight(this.scene);
-    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady);
+    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec);
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.staticView.sealEstateFinishes();
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
