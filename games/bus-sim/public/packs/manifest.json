@@ -2138,5 +2138,8 @@
       "sha256": "e0a711655e6eff2778ed719399970fea08a845db8a512dd4606c09db32cc8ffd"
     }
   ],
-  "attribution": "© OpenStreetMap contributors · ODbL 1.0 | 线路与站点：高德地图"
+  "attribution": "© OpenStreetMap contributors · ODbL 1.0 | 线路与站点：高德地图",
+  "drivingUrl": "packs/driving.json",
+  "drivingBytes": 29374,
+  "drivingSha256": "c29aead4c7fb35f36af03a73b8524d15c934eb9fcc7842b56b1a9098f89af1ac"
 }

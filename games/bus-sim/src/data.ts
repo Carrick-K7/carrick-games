@@ -1,11 +1,15 @@
 import type { ChunkDescriptor } from './chunks';
 import type { SimRoute, SimStop } from './simulation';
+import type { DrivingData } from './driving';
 
 export interface BusManifest {
   schemaVersion: 1;
   project: 'Carrick Bus Sim';
   title: 'Carrick Bus Sim · 深圳 M288';
   routeUrl: string;
+  drivingUrl: string;
+  drivingBytes: number;
+  drivingSha256: string;
   chunkSize: 500;
   chunks: ChunkDescriptor[];
   attribution: string;
@@ -40,18 +44,25 @@ async function fetchJson(path: string, signal?: AbortSignal, assetUrl?: AssetRes
   return response.json();
 }
 
-export async function loadBusData(signal?: AbortSignal, assetUrl?: AssetResolver): Promise<{ manifest: BusManifest; route: BusRoute }> {
+export async function loadBusData(signal?: AbortSignal, assetUrl?: AssetResolver): Promise<{ manifest: BusManifest; route: BusRoute; driving: DrivingData }> {
   const manifest = await fetchJson('packs/manifest.json', signal, assetUrl) as BusManifest;
   check(manifest.schemaVersion === 1 && manifest.project === 'Carrick Bus Sim', 'project or schema');
   check(manifest.title === 'Carrick Bus Sim · 深圳 M288', 'page title');
   check(manifest.chunkSize === 500 && Array.isArray(manifest.chunks), '500m chunk manifest');
   const route = await fetchJson(manifest.routeUrl, signal, assetUrl) as BusRoute;
+  check(typeof manifest.drivingUrl === 'string' && /^packs\/[a-zA-Z0-9_.-]+\.json$/.test(manifest.drivingUrl), 'driving pack URL');
+  const driving = await fetchJson(manifest.drivingUrl, signal, assetUrl) as DrivingData;
+  check(driving.schemaVersion === 1 && driving.routeId === 'm288', 'driving identity');
+  check(Array.isArray(driving.speedLimits) && driving.speedLimits.length > 0, 'speed limits');
+  check(Array.isArray(driving.signals) && driving.signals.length > 0, 'traffic signals');
+  check(Array.isArray(driving.landmarks) && driving.landmarks.length > 0, 'landmarks');
+  check(driving.signalTiming.cycleSeconds === 60 && driving.signalTiming.source.length > 0, 'signal timing basis');
   check(route.id === 'm288' && route.schemaVersion === 1, 'route identity');
   check(route.stops.length === 31, '31 outbound stops');
   check(Math.abs(route.sourceDistanceMeters - 15668) < 0.01, 'source distance');
   check(route.points.length >= 2 && route.points.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)), 'finite route points');
   route.stops.forEach((stop, index) => check(stop.sequence === index + 1, `stop order ${index + 1}`));
-  return { manifest, route };
+  return { manifest, route, driving };
 }
 
 export function loadChunk(chunk: ChunkDescriptor, signal: AbortSignal, assetUrl?: AssetResolver): Promise<ChunkData> {

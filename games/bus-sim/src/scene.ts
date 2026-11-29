@@ -1,8 +1,15 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ChunkStream, type ChunkDescriptor } from './chunks';
 import { loadChunk, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
+import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
+import { buildK8Bus, type K8BusModel } from './bus-model';
+import { buildChunkDetails } from './road-details';
+import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
+import { disposeLabelTextures } from './labels';
+import { QUALITY, isQuality, type QualityLevel } from './quality';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -15,75 +22,127 @@ export interface PerformanceSnapshot {
   triangles: number;
 }
 
-function textSprite(stop: { name: string; sequence: number }) {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
-  const context = canvas.getContext('2d')!;
-  context.fillStyle = 'rgba(10,35,48,.92)'; context.fillRect(0, 0, 512, 160);
-  context.fillStyle = '#5eead4'; context.font = '600 30px sans-serif'; context.fillText(`M288 · ${stop.sequence}`, 24, 45);
-  context.fillStyle = '#fff'; context.font = '500 38px sans-serif';
-  const name = stop.name.length > 12 ? `${stop.name.slice(0, 12)}…` : stop.name;
-  context.fillText(name, 24, 112);
-  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-  sprite.scale.set(8, 2.5, 1); return sprite;
-}
+const FOG_COLOR = 0xd2e0e0;
+const SUN_OFFSET = new THREE.Vector3(-210, 300, 160);
+const TEXTURE_SLOTS = [
+  'map', 'lightMap', 'aoMap', 'alphaMap', 'bumpMap', 'normalMap', 'displacementMap', 'emissiveMap',
+  'roughnessMap', 'metalnessMap', 'specularMap', 'envMap', 'clearcoatMap', 'clearcoatNormalMap',
+  'clearcoatRoughnessMap', 'sheenColorMap', 'sheenRoughnessMap', 'iridescenceMap', 'iridescenceThicknessMap',
+  'transmissionMap', 'thicknessMap', 'anisotropyMap',
+] as const;
 
-function roadGeometry(segment: ChunkData['roads'][number]) {
-  const dx = segment.b.x - segment.a.x, dy = segment.b.y - segment.a.y, length = Math.hypot(dx, dy);
-  if (length < 0.01) return null;
-  const nx = -dy / length * segment.width / 2, ny = dx / length * segment.width / 2;
-  const positions = new Float32Array([
-    segment.a.x + nx, 0, -(segment.a.y + ny),
-    segment.a.x - nx, 0, -(segment.a.y - ny),
-    segment.b.x + nx, 0, -(segment.b.y + ny),
-    segment.b.x - nx, 0, -(segment.b.y - ny),
-  ]);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setIndex([0, 1, 2, 2, 1, 3]); geometry.computeVertexNormals();
-  return geometry;
-}
-
-function buildBus() {
-  const bus = new THREE.Group(); bus.name = 'M288 bus';
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 8.4), new THREE.MeshLambertMaterial({ color: 0x0d9488 }));
-  body.position.y = 1.65; bus.add(body);
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.55, 8.45), new THREE.MeshLambertMaterial({ color: 0xf4f7f5 }));
-  lower.position.y = 0.8; bus.add(lower);
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.9, 5.8), new THREE.MeshLambertMaterial({ color: 0x183b4b }));
-  glass.position.set(0, 2.05, 0.35); bus.add(glass);
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.3, 0.2), new THREE.MeshLambertMaterial({ color: 0x14232b }));
-  bumper.position.set(0, 0.7, 4.3); bus.add(bumper);
-  const wheelGeometry = new THREE.CylinderGeometry(0.43, 0.43, 0.25, 12);
-  const wheelMaterial = new THREE.MeshLambertMaterial({ color: 0x101418 });
-  for (const x of [-1.34, 1.34]) for (const z of [-2.6, 2.6]) {
-    const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.48, z); bus.add(wheel);
+function detectDefaultQuality(): QualityLevel {
+  try {
+    const stored = localStorage.getItem('ds-bus-quality');
+    if (isQuality(stored)) return stored;
+  } catch {
   }
-  return bus;
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    const extension = gl?.getExtension('WEBGL_debug_renderer_info');
+    const renderer = extension && gl ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : '';
+    if (/swiftshader|llvmpipe|software/i.test(renderer)) return 'low';
+  } catch {
+  }
+  return 'high';
+}
+
+function disposeMaterial(material: THREE.Material) {
+  if (material.userData?.shared) return;
+  const record = material as unknown as Record<string, unknown>;
+  for (const slot of TEXTURE_SLOTS) {
+    const value = record[slot];
+    if (value instanceof THREE.Texture && !value.userData?.shared) value.dispose();
+  }
+  material.dispose();
+}
+
+/** Dispose a subtree without touching the shared Sprite geometry or cached/shared label textures. */
+function disposeObject(root: THREE.Object3D) {
+  root.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!(object as THREE.Sprite).isSprite && mesh.geometry) mesh.geometry.dispose();
+    if (!mesh.material) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) disposeMaterial(material);
+  });
+}
+
+function setShadow(root: THREE.Object3D, enabled: boolean) {
+  root.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = enabled;
+    mesh.receiveShadow = enabled;
+  });
+}
+
+function skyTexture() {
+  const canvas = document.createElement('canvas'); canvas.width = 4; canvas.height = 512;
+  const context = canvas.getContext('2d')!;
+  const gradient = context.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, '#5d9ac0');
+  gradient.addColorStop(0.3, '#8fb9cb');
+  gradient.addColorStop(0.46, '#c3d6db');
+  gradient.addColorStop(0.54, '#d2e0e0');
+  gradient.addColorStop(1, '#d2e0e0');
+  context.fillStyle = gradient; context.fillRect(0, 0, 4, 512);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
 }
 
 export class BusScene {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.2, 1800);
-  private readonly bus = buildBus();
-  private readonly stream: ChunkStream<THREE.Group>;
+  private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.2, 5000);
+  private bus: K8BusModel;
+  private stream!: ChunkStream<THREE.Group>;
   private readonly resizeObserver: ResizeObserver | null;
   private readonly display: HTMLCanvasElement;
   private readonly displayContext: CanvasRenderingContext2D;
   private readonly ownsDisplay: boolean;
   private view: ViewMode = 'follow';
+  private quality: QualityLevel;
   private readonly routeBounds = new THREE.Box3();
-  private readonly overviewPosition = new THREE.Vector3();
   private readonly overviewTarget = new THREE.Vector3();
   private overviewExtent = 0;
   private readonly frames = new Float32Array(36000);
   private frameCount = 0;
   private frameIndex = 0;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly sunTarget = new THREE.Object3D();
+  private readonly busShadow: THREE.Mesh;
+  private terminalApron: THREE.Group | null = null;
+  private routeRibbon: THREE.Mesh | null = null;
+  private readonly shadowTexture: THREE.Texture;
+  private readonly ground: THREE.Mesh;
+  private groundGeometry!: THREE.PlaneGeometry;
+  private readonly routeLine: THREE.Line;
+  private readonly sky: THREE.Mesh;
+  private readonly skyTexture: THREE.CanvasTexture;
+  private readonly cameraTarget = new THREE.Vector3(0, 2, 0);
+  private horizon: THREE.Group | null = null;
+  private landmarksGroup: THREE.Group | null = null;
+  private signalWorld: SignalWorld | null = null;
+  private environmentTexture: THREE.Texture | null = null;
+  private readonly landmarkIds: Set<string>;
+  private readonly assetUrl?: AssetResolver;
+  private readonly stopHeadings = new Map<string, number>();
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, manifest: BusManifest, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement } = {}) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel } = {}) {
+    this.quality = options.quality ?? detectDefaultQuality();
+    this.assetUrl = options.assetUrl;
+    this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
+    for (const stop of route.stops) this.stopHeadings.set(stop.id, sampleRoute(route.points, stop.routeDistance).heading);
+    this.renderer = new THREE.WebGLRenderer({ antialias: QUALITY[this.quality].antialias, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = QUALITY[this.quality].toneMappingExposure;
+    this.renderer.shadowMap.enabled = QUALITY[this.quality].shadows;
+    this.renderer.shadowMap.type = QUALITY[this.quality].shadowFilter === 'soft' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
     this.ownsDisplay = !options.canvas;
     this.display = options.canvas ?? document.createElement('canvas');
     const context = this.display.getContext('2d');
@@ -93,124 +152,356 @@ export class BusScene {
       this.display.setAttribute('aria-label', 'M288 去程三维场景；完整站序见画面外的站点列表');
       this.display.setAttribute('role', 'img');
       this.display.className = 'bus-canvas'; container.append(this.display);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     }
-    this.scene.background = new THREE.Color(0xb9d5df); this.scene.fog = new THREE.Fog(0xb9d5df, 350, 1450);
-    this.scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x55705a, 2.1));
-    const sun = new THREE.DirectionalLight(0xfff3d8, 2.4); sun.position.set(-400, 700, 300); this.scene.add(sun);
-    this.scene.add(this.bus);
-    this.createGround(); this.createRouteLine();
-    this.stream = new ChunkStream<THREE.Group>(manifest.chunks, async (chunk, signal) => this.buildChunk(await loadChunk(chunk, signal, options.assetUrl)), group => this.unloadChunk(group), () => {}, onError);
+    const sky = this.createSky();
+    this.sky = sky.mesh; this.skyTexture = sky.texture;
+    this.scene.add(this.sky);
+    this.scene.add(new THREE.HemisphereLight(0xdfefff, 0x51684f, 0.9));
+    this.sun = new THREE.DirectionalLight(0xfff1d8, 2.55);
+    this.sun.position.copy(SUN_OFFSET);
+    this.sun.target = this.sunTarget; this.scene.add(this.sun, this.sunTarget);
+    this.ground = this.createGround();
+    this.scene.add(this.ground);
+    this.routeLine = this.createRouteLine();
+    this.createTerminalApron();
+    this.createRouteRibbon();
+    const shadow = this.createBlobShadow();
+    this.busShadow = shadow.mesh; this.shadowTexture = shadow.texture;
+    this.bus = buildK8Bus(this.quality); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
+    this.rebuildWorld();
+    this.stream = this.makeStream(onError);
     this.resizeObserver = this.ownsDisplay ? new ResizeObserver(() => this.resize()) : null;
     if (this.resizeObserver) this.resizeObserver.observe(container);
     this.resize();
+    this.applyQualitySettings();
     this.setView('overview'); this.setView('follow');
   }
 
+  private groundMaterial(level: QualityLevel) {
+    // Push the huge ground sheet away from the camera in depth so the 500 m road surface wins
+    // even at overview distance, where z precision alone would let the ground cover the road.
+    const base = QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
+      ? new THREE.MeshLambertMaterial({ color: 0x6f9067 })
+      : new THREE.MeshStandardMaterial({ color: 0x6f9067, roughness: 0.97, metalness: 0 });
+    base.polygonOffset = true;
+    base.polygonOffsetFactor = 2;
+    base.polygonOffsetUnits = 2;
+    return base;
+  }
+
+  private createSky() {
+    const texture = skyTexture();
+    const material = new THREE.MeshBasicMaterial({
+      map: texture, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), material);
+    mesh.name = 'sky dome'; mesh.renderOrder = -100; mesh.frustumCulled = false;
+    return { mesh, texture };
+  }
+
+  /** Ground always reaches beyond the fog, so its edge can never cut a hard horizon line. */
   private createGround() {
     for (const point of this.route.points) this.routeBounds.expandByPoint(new THREE.Vector3(point.x, -1, -point.y));
     const size = this.routeBounds.getSize(new THREE.Vector3()), center = this.routeBounds.getCenter(new THREE.Vector3());
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(size.x + 1400, size.z + 1400), new THREE.MeshLambertMaterial({ color: 0x7f9f78 }));
-    ground.rotation.x = -Math.PI / 2; ground.position.set(center.x, -0.08, center.z); this.scene.add(ground);
     this.overviewTarget.copy(center).setY(0);
     const extent = Math.max(size.x, size.z);
     this.overviewExtent = extent;
-    this.overviewPosition.set(center.x + extent * 0.2, extent * 1.05, center.z + extent * 0.72);
+    const margin = Math.max(2800, extent * 1.8);
+    this.groundGeometry = new THREE.PlaneGeometry(size.x + margin * 2, size.z + margin * 2);
+    const ground = new THREE.Mesh(this.groundGeometry, this.groundMaterial(this.quality));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(center.x, -0.1, center.z);
+    ground.receiveShadow = true;
+    ground.userData.qualityLevel = this.quality;
+    return ground;
+  }
+
+  private createTerminalApron() {
+    if (this.terminalApron) { this.scene.remove(this.terminalApron); disposeObject(this.terminalApron); }
+    const group = new THREE.Group(); group.name = 'terminal aprons';
+    const material = new THREE.MeshLambertMaterial({ color: 0x3d484d });
+    for (const [point, heading] of [[this.route.points[0], sampleRoute(this.route.points, 0).heading], [this.route.points[this.route.points.length - 1], sampleRoute(this.route.points, this.route.points.length - 1).heading]] as const) {
+      const apron = new THREE.Mesh(new THREE.PlaneGeometry(24, 52), material);
+      apron.rotation.x = -Math.PI / 2; apron.rotation.z = -Math.atan2(Math.cos(heading), -Math.sin(heading));
+      apron.position.set(point.x, 0.012, -point.y); group.add(apron);
+    }
+    this.terminalApron = group; this.scene.add(group);
+  }
+
+  private createRouteRibbon() {
+    if (this.routeRibbon) { this.scene.remove(this.routeRibbon); disposeObject(this.routeRibbon); }
+    const points = this.route.points, positions: number[] = [], indices: number[] = [];
+    for (let index = 0; index < points.length; index++) {
+      const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)];
+      const dx = after.x - before.x, dy = after.y - before.y, length = Math.hypot(dx, dy) || 1;
+      const nx = -dy / length * 6.4, ny = dx / length * 6.4;
+      positions.push(points[index].x + nx, 0.008, -(points[index].y + ny), points[index].x - nx, 0.008, -(points[index].y - ny));
+      if (index < points.length - 1) {
+        const base = index * 2;
+        indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices); geometry.computeVertexNormals();
+    const material = new THREE.MeshLambertMaterial({ color: 0x3d484d });
+    this.routeRibbon = new THREE.Mesh(geometry, material); this.routeRibbon.name = 'M288 fallback asphalt ribbon'; this.scene.add(this.routeRibbon);
   }
 
   private createRouteLine() {
-    const points = this.route.points.map(point => new THREE.Vector3(point.x, 0.13, -point.y));
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
-    line.name = 'Snapped M288 lane path'; this.scene.add(line);
+    const points = this.route.points.map(point => new THREE.Vector3(point.x, 0.06, -point.y));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0xe4b94c, transparent: true, opacity: 0.5, depthWrite: false }));
+    line.name = 'Snapped M288 lane path'; line.visible = false; this.scene.add(line);
+    return line;
+  }
+
+  private createBlobShadow() {
+    const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+    const context = canvas.getContext('2d')!;
+    const gradient = context.createRadialGradient(64, 64, 8, 64, 64, 64);
+    gradient.addColorStop(0, 'rgba(0,0,0,.5)'); gradient.addColorStop(0.62, 'rgba(0,0,0,.25)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = gradient; context.fillRect(0, 0, 128, 128);
+    const texture = new THREE.CanvasTexture(canvas);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 11.6), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.02; this.scene.add(mesh);
+    return { mesh, texture };
+  }
+
+  private makeStream(onError: (error: Error) => void) {
+    return new ChunkStream<THREE.Group>(this.manifest.chunks, async (chunk: ChunkDescriptor, signal: AbortSignal) => this.buildChunk(await loadChunk(chunk, signal, this.assetUrl)), group => this.unloadChunk(group), () => {}, error => { console.error('bus chunk failed', error); onError(error); });
   }
 
   private buildChunk(data: ChunkData) {
-    const group = new THREE.Group(); group.name = `500m chunk ${data.key}`;
-    const byClass = new Map<string, THREE.BufferGeometry[]>();
-    for (const road of data.roads) {
-      const geometry = roadGeometry(road); if (!geometry) continue;
-      if (!byClass.has(road.highway)) byClass.set(road.highway, []);
-      byClass.get(road.highway)!.push(geometry);
-    }
-    for (const [highway, geometries] of byClass) {
-      const merged = mergeGeometries(geometries, false); geometries.forEach(geometry => geometry.dispose());
-      if (!merged) continue;
-      const primary = ['motorway', 'trunk', 'primary'].includes(highway);
-      group.add(new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: primary ? 0x46545b : 0x59645f })));
-    }
-    const buildings: THREE.BufferGeometry[] = [];
-    for (const building of data.buildings) {
-      try {
-        const shape = new THREE.Shape();
-        building.polygon.forEach((point, index) => index ? shape.lineTo(point.x, point.y) : shape.moveTo(point.x, point.y));
-        const geometry = new THREE.ExtrudeGeometry(shape, { depth: building.height, bevelEnabled: false, curveSegments: 1 });
-        geometry.rotateX(-Math.PI / 2); buildings.push(geometry);
-      } catch (error) { console.warn(`Simplified invalid building ${building.id}`, error); }
-    }
-    if (buildings.length) {
-      const merged = mergeGeometries(buildings, false); buildings.forEach(geometry => geometry.dispose());
-      if (merged) group.add(new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: 0xc8b9a4 })));
-    }
-    if (data.stops.length) {
-      const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 2.4, 0.12), new THREE.MeshLambertMaterial({ color: 0x263b44 }), data.stops.length);
-      const signs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.75, 0.1), new THREE.MeshLambertMaterial({ color: 0x0f766e }), data.stops.length);
-      const matrix = new THREE.Matrix4();
-      data.stops.forEach((stop, index) => {
-        matrix.makeTranslation(stop.x, 1.2, -stop.y); posts.setMatrixAt(index, matrix);
-        matrix.makeTranslation(stop.x, 2.55, -stop.y); signs.setMatrixAt(index, matrix);
-        const sprite = textSprite(stop); sprite.position.set(stop.x, 4.3, -stop.y); group.add(sprite);
-      });
-      group.add(posts, signs);
-    }
-    this.scene.add(group); return group;
+    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings);
+    group.name = `500m chunk ${data.key}`;
+    this.fixChunkSurfaces(group);
+    setShadow(group, QUALITY[this.quality].shadows);
+    this.scene.add(group);
+    return group;
   }
 
-  private unloadChunk(group: THREE.Group) {
-    this.scene.remove(group);
+  /**
+   * Scene-side cleanup for the shared road-details output (which line B owns):
+   * - road-details paints flat markings 16 cm above the asphalt, which reads as floating
+   *   bright plates from a low chase camera. Lower them onto the surface here.
+   * - overlapping road quads at the same height cause shimmering wedges at junctions;
+   *   give every asphalt mesh its own polygon offset so the crossing resolves deterministically.
+   */
+  private fixChunkSurfaces(group: THREE.Group) {
+    const MARKING_COLORS = new Set([0xf1f3e8, 0xe3b63c]);
+    const ASPHALT = 0x3d484d;
+    let asphaltIndex = 0;
     group.traverse(object => {
       const mesh = object as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-      for (const material of materials) {
-        const sprite = material as THREE.SpriteMaterial;
-        if (sprite.map) sprite.map.dispose();
-        material.dispose();
+      if (!mesh.isMesh || !mesh.material || Array.isArray(mesh.material)) return;
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      const color = material.color?.getHex();
+      if (color === undefined) return;
+      if (MARKING_COLORS.has(color)) {
+        // Bring flat paint from 16 cm down to 3 cm, just above the asphalt.
+        mesh.position.y = -0.13;
+        mesh.renderOrder = 2;
+      } else if (color === ASPHALT) {
+        // Overlapping road quads at identical height shimmer at junctions. A per-mesh 4 mm
+        // lift keeps each asphalt sheet above the ground and resolves the crossing order.
+        mesh.position.y = 0.018 + asphaltIndex * 0.004;
+        asphaltIndex++;
       }
     });
   }
 
+  private unloadChunk(group: THREE.Group) {
+    this.scene.remove(group); disposeObject(group);
+  }
+
+  private landmarkHeadings() {
+    const headings = new Map<string, number>();
+    const points = this.route.points;
+    const cumulative: number[] = [0];
+    for (let index = 0; index < points.length; index++) {
+      if (index) cumulative.push(cumulative[index - 1] + Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y));
+    }
+    for (const landmark of this.driving.landmarks) {
+      let best = Infinity, bestIndex = 0;
+      for (let index = 0; index < points.length; index += 2) {
+        const distance = (points[index].x - landmark.x) ** 2 + (points[index].y - landmark.y) ** 2;
+        if (distance < best) { best = distance; bestIndex = index; }
+      }
+      headings.set(landmark.id, sampleRoute(points, cumulative[bestIndex]).heading);
+    }
+    return headings;
+  }
+
+  private rebuildWorld() {
+    if (this.landmarksGroup) { this.scene.remove(this.landmarksGroup); disposeObject(this.landmarksGroup); this.landmarksGroup = null; }
+    if (this.signalWorld) { this.scene.remove(this.signalWorld.group); disposeObject(this.signalWorld.group); this.signalWorld = null; }
+    this.landmarksGroup = buildLandmarks(this.driving.landmarks, this.quality, this.landmarkHeadings());
+    this.signalWorld = buildSignalWorld(this.driving.signals, this.quality);
+    setShadow(this.landmarksGroup, QUALITY[this.quality].shadows);
+    setShadow(this.signalWorld.group, QUALITY[this.quality].shadows);
+    this.scene.add(this.landmarksGroup, this.signalWorld.group);
+  }
+
+  private rebuildHorizon() {
+    if (this.horizon) { this.scene.remove(this.horizon); disposeObject(this.horizon); this.horizon = null; }
+    const settings = QUALITY[this.quality];
+    const count = this.quality === 'ultra' ? 84 : this.quality === 'high' ? 64 : 40;
+    const radius = settings.skylineDistance;
+    const geometries: THREE.BufferGeometry[] = [];
+    for (let index = 0; index < count; index++) {
+      const angle = index / count * Math.PI * 2 + (index % 3) * 0.02;
+      const height = 42 + (index * 37) % 118;
+      const width = 46 + (index * 53) % 74;
+      const depth = width * (0.55 + (index % 5) * 0.08);
+      const box = new THREE.BoxGeometry(width, height, depth);
+      box.translate(Math.cos(angle) * radius, height / 2 - 1.5, Math.sin(angle) * radius);
+      geometries.push(box);
+    }
+    const merged = mergeGeometries(geometries, false);
+    geometries.forEach(geometry => geometry.dispose());
+    if (!merged) return;
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xaebfc2, transparent: true, opacity: this.quality === 'low' ? 0.32 : 0.48, depthWrite: false, fog: true,
+    });
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.name = 'distant skyline'; mesh.renderOrder = -5; mesh.frustumCulled = false;
+    this.horizon = new THREE.Group(); this.horizon.add(mesh); this.scene.add(this.horizon);
+  }
+
+  private applyFog() {
+    const settings = QUALITY[this.quality];
+    if (this.view === 'overview') {
+      this.scene.fog = new THREE.Fog(FOG_COLOR, Math.max(1600, this.overviewExtent * 0.5), Math.max(4200, this.overviewExtent * 1.6));
+    } else {
+      this.scene.fog = new THREE.Fog(FOG_COLOR, settings.fogNear, settings.fogFar);
+    }
+  }
+
+  private resetShadowMap() {
+    const map = this.sun.shadow.map;
+    if (map) { map.dispose(); this.sun.shadow.map = null; }
+  }
+
+  private applyQualitySettings() {
+    const settings = QUALITY[this.quality];
+    this.renderer.shadowMap.enabled = settings.shadows;
+    this.renderer.toneMappingExposure = settings.toneMappingExposure;
+    this.renderer.shadowMap.type = settings.shadowFilter === 'soft' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
+    this.sun.castShadow = settings.shadows;
+    if (settings.shadows) {
+      this.sun.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
+      this.resetShadowMap();
+      const camera = this.sun.shadow.camera;
+      camera.left = -170; camera.right = 170; camera.top = 170; camera.bottom = -170;
+      camera.near = 20; camera.far = 900;
+      camera.updateProjectionMatrix();
+      this.sun.shadow.bias = -0.0003;
+      this.sun.shadow.normalBias = 0.05;
+    }
+    this.busShadow.visible = !settings.shadows;
+    const previous = this.environmentTexture;
+    this.scene.environment = null; this.environmentTexture = null;
+    previous?.dispose();
+    if (settings.environment) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const room = new RoomEnvironment();
+      this.environmentTexture = pmrem.fromScene(room, 0.04).texture;
+      this.scene.environment = this.environmentTexture;
+      this.scene.environmentIntensity = settings.environmentIntensity;
+      pmrem.dispose(); room.dispose();
+    }
+    if (this.ground.userData.qualityLevel !== this.quality) {
+      const previousMaterial = this.ground.material;
+      const replacement = this.groundMaterial(this.quality);
+      this.ground.material = replacement;
+      this.ground.userData.qualityLevel = this.quality;
+      if (!Array.isArray(previousMaterial)) disposeMaterial(previousMaterial);
+    }
+    this.rebuildHorizon();
+    this.setView(this.view);
+    this.applyFog();
+    if (this.ownsDisplay) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.pixelRatio));
+    setShadow(this.bus.root, settings.shadows);
+    if (this.landmarksGroup) setShadow(this.landmarksGroup, settings.shadows);
+    if (this.signalWorld) setShadow(this.signalWorld.group, settings.shadows);
+    this.resize();
+  }
+
+  setQuality(level: QualityLevel) {
+    if (level === this.quality) return;
+    this.quality = level;
+    try { localStorage.setItem('ds-bus-quality', level); } catch {}
+    this.stream.dispose();
+    this.scene.remove(this.bus.root); disposeObject(this.bus.root);
+    this.bus = buildK8Bus(level); this.scene.add(this.bus.root);
+    setShadow(this.bus.root, QUALITY[level].shadows);
+    this.rebuildWorld();
+    this.applyQualitySettings();
+    this.stream = this.makeStream(error => console.warn('chunk load', error));
+    this.resize();
+  }
+  getQuality() { return this.quality; }
+
   setView(view: ViewMode) {
     this.view = view;
-    this.camera.far = view === 'overview' ? Math.max(1800, this.overviewExtent * 3) : 1800;
+    this.camera.far = view === 'overview' ? Math.max(5000, this.overviewExtent * 4) : QUALITY[this.quality].viewDistance;
     this.camera.updateProjectionMatrix();
-    this.scene.fog = view === 'overview' ? null : new THREE.Fog(0xb9d5df, 350, 1450);
+    this.applyFog();
+    this.routeLine.visible = view === 'overview';
+    if (this.horizon) this.horizon.visible = view !== 'overview';
   }
 
   render(snapshot: BusSnapshot, dt: number, rawFrameSeconds = dt) {
     const { x, y, heading } = snapshot;
-    this.bus.position.set(x, 0.05, -y);
-    this.bus.rotation.y = Math.atan2(Math.cos(heading), -Math.sin(heading));
+    const travel = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+    const right = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+    const bus = new THREE.Vector3(x, 0, -y);
+    this.sunTarget.position.set(x, 0, -y);
+    this.sun.position.copy(bus).add(SUN_OFFSET);
+    this.sunTarget.updateMatrixWorld();
+    this.bus.root.position.set(x, 0.05, -y);
+    this.bus.root.rotation.y = Math.atan2(Math.cos(heading), -Math.sin(heading));
+    this.busShadow.position.set(x, 0.02, -y); this.busShadow.rotation.z = -this.bus.root.rotation.y;
+    this.bus.body.rotation.x = -snapshot.pitch;
+    this.bus.body.rotation.z = snapshot.roll;
+    this.bus.body.position.y = snapshot.heave;
+    this.bus.setDoors(snapshot.doors.front, snapshot.doors.middle);
     this.stream.update({ x, y });
-    const target = new THREE.Vector3(x, 1.8, -y);
+    if (this.signalWorld) updateSignalLights(this.signalWorld, this.driving, snapshot.clockSeconds);
     if (this.view === 'overview') {
-      this.camera.position.copy(this.overviewPosition); this.camera.lookAt(this.overviewTarget);
+      this.overviewTarget.copy(bus);
+      this.camera.position.set(x + 420, 780, -y + 520);
+      this.camera.lookAt(this.overviewTarget);
+      this.cameraTarget.copy(this.overviewTarget);
     } else if (this.view === 'street') {
-      const stop = snapshot.nextStop || snapshot.currentStop, stopHeading = sampleRoute(this.route.points, stop.routeDistance).heading;
-      this.camera.position.set(stop.x + Math.cos(stopHeading + Math.PI / 2) * 18, 8, -stop.y - Math.sin(stopHeading + Math.PI / 2) * 18);
-      this.camera.lookAt(target);
+      const position = bus.clone().addScaledVector(travel, 7).addScaledVector(right, 9.5).setY(4.2);
+      this.camera.position.copy(position);
+      this.cameraTarget.copy(bus).addScaledVector(travel, 2).setY(2.0);
+      this.camera.lookAt(this.cameraTarget);
     } else {
-      const behind = new THREE.Vector3(x - Math.cos(heading) * 24, 13, -y + Math.sin(heading) * 24);
-      const smoothing = 1 - Math.exp(-Math.max(0.001, dt) * 5);
-      if (this.camera.position.distanceTo(behind) > 80) this.camera.position.copy(behind);
+      // Low chase camera behind and slightly to the bus's right: the road reads close and the
+      // K8 front/middle doors stay visible along the body instead of a top-down diorama.
+      const behind = bus.clone().addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
+      const smoothing = 1 - Math.exp(-Math.max(0.001, dt) * 6);
+      if (this.camera.position.distanceTo(behind) > 90) this.camera.position.copy(behind);
       else this.camera.position.lerp(behind, smoothing);
-      const ahead = new THREE.Vector3(x + Math.cos(heading) * 14, 2, -y - Math.sin(heading) * 14);
-      this.camera.lookAt(ahead);
+      const target = bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7);
+      this.cameraTarget.lerp(target, Math.min(1, Math.max(0.05, dt * 8)));
+      this.camera.lookAt(this.cameraTarget);
+    }
+    this.sky.position.copy(this.camera.position);
+    this.sky.scale.setScalar(this.camera.far * 0.9);
+    if (this.horizon) {
+      this.horizon.position.set(this.camera.position.x, -2, this.camera.position.z);
+      this.horizon.visible = this.view !== 'overview';
     }
     if (!this.ownsDisplay && (this.renderer.domElement.width !== this.display.width || this.renderer.domElement.height !== this.display.height)) this.resize();
     this.renderer.render(this.scene, this.camera);
     this.displayContext.clearRect(0, 0, this.display.width, this.display.height);
     this.displayContext.drawImage(this.renderer.domElement, 0, 0, this.display.width, this.display.height);
-    if (rawFrameSeconds > 0 && rawFrameSeconds < 10) { this.frames[this.frameIndex] = rawFrameSeconds * 1000; this.frameIndex = (this.frameIndex + 1) % this.frames.length; this.frameCount = Math.min(this.frames.length, this.frameCount + 1); }
+    if (rawFrameSeconds > 0 && rawFrameSeconds < 10) {
+      this.frames[this.frameIndex] = rawFrameSeconds * 1000; this.frameIndex = (this.frameIndex + 1) % this.frames.length; this.frameCount = Math.min(this.frames.length, this.frameCount + 1);
+    }
   }
 
   resetPerformance() { this.frameCount = 0; this.frameIndex = 0; }
@@ -231,14 +522,22 @@ export class BusScene {
     const gl = this.renderer.getContext(), extension = gl.getExtension('WEBGL_debug_renderer_info');
     return {
       loadedChunks: this.stream.loadedKeys, pendingChunks: this.stream.pendingCount, queuedChunks: this.stream.queuedCount, view: this.view,
-      graphics: { renderer: extension ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : null },
+      quality: this.quality, landmarks: this.driving.landmarks.length, signals: this.driving.signals.length,
+      graphics: {
+        renderer: extension ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : null,
+        shadows: this.renderer.shadowMap.enabled, shadowMapSize: QUALITY[this.quality].shadowSize,
+        shadowMapAllocated: Boolean(this.sun.shadow.map), sunCastShadow: this.sun.castShadow, environment: this.scene.environment !== null,
+        toneMapping: this.renderer.toneMapping, fog: this.scene.fog instanceof THREE.Fog ? [this.scene.fog.near, this.scene.fog.far] : null,
+      },
+      signalBasis: this.driving.signalTiming.source,
+      landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
     };
   }
 
   private resize() {
     if (this.ownsDisplay) {
       const width = Math.max(1, this.container.clientWidth), height = Math.max(1, this.container.clientHeight);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].pixelRatio));
       this.renderer.setSize(width, height, false);
       if (this.display.width !== this.renderer.domElement.width || this.display.height !== this.renderer.domElement.height) {
         this.display.width = this.renderer.domElement.width; this.display.height = this.renderer.domElement.height;
@@ -251,7 +550,17 @@ export class BusScene {
 
   dispose() {
     this.resizeObserver?.disconnect(); this.stream.dispose();
-    this.bus.traverse(object => { const mesh = object as THREE.Mesh; mesh.geometry?.dispose(); });
+    this.environmentTexture?.dispose(); this.environmentTexture = null; this.scene.environment = null;
+    disposeObject(this.bus.root);
+    this.busShadow.geometry.dispose(); disposeMaterial(this.busShadow.material as THREE.Material);
+    this.shadowTexture.dispose();
+    this.routeLine.geometry.dispose(); disposeMaterial(this.routeLine.material as THREE.Material);
+    this.groundGeometry.dispose(); disposeMaterial(this.ground.material as THREE.Material);
+    if (this.landmarksGroup) disposeObject(this.landmarksGroup);
+    if (this.signalWorld) disposeObject(this.signalWorld.group);
+    if (this.horizon) disposeObject(this.horizon);
+    this.sky.geometry.dispose(); disposeMaterial(this.sky.material as THREE.Material); this.skyTexture.dispose();
+    disposeLabelTextures();
     this.renderer.dispose(); if (this.ownsDisplay) this.display.remove();
   }
 }

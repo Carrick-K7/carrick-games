@@ -31,6 +31,10 @@ describe('frozen M288 runtime packs', () => {
     expect(manifest.project).toBe('Carrick Bus Sim');
     expect(manifest.title).toBe('Carrick Bus Sim · 深圳 M288');
     expect(manifest.chunkSize).toBe(500);
+    const driving = read('public/packs/driving.json');
+    expect(driving.routeId).toBe('m288');
+    expect(driving.landmarks.length).toBe(9);
+    expect(manifest.drivingSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(manifest.chunks.length).toBeGreaterThan(10);
     const stops = new Set<string>();
     for (const chunk of manifest.chunks) {

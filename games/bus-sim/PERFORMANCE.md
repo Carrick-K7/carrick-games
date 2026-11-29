@@ -1,37 +1,33 @@
-# Carrick Bus Sim 第一版性能实测
+# Carrick Bus Sim v2 性能实测
 
-测量时间：2026-11-29 11:33（Asia/Shanghai）
-测量窗口：预热 5 秒后，连续实时运行 300 秒
+性能数字只记录实际测量。服务器没有 GPU，软件渲染结果单独列为地板值；RTX 5070 / 1440p 的真实帧率由舰长本机测试，本文件不冒充。
 
-## 环境
+## 测试环境
 
-- HeadlessChrome 147.0.7727.15，Linux
-- 1920 × 1080，devicePixelRatio 1
-- 渲染器：`ANGLE / Vulkan / SwiftShader Device (Subzero)`，即软件渲染
-- 没有使用 GTX 1650 或 Apple M1 实测，不能据此声称这些硬件上的帧率
+- 服务器：HeadlessChrome，Linux，ANGLE / Vulkan / SwiftShader Device (Subzero)，1920×1080，DPR 1
+- 客户端：RTX 5070 / 1440p（由舰长实测，本仓库不填数字）
+- 预热 5 秒后测量；画质档位由 URL/选择器显式设置
 
-## 结果
+## 服务器软件渲染地板值
 
-| 指标 | 实测 |
-| --- | ---: |
-| 平均帧率 | **17.08 fps** |
-| 1% low | **11.99 fps** |
-| 最长帧时间 | **116.70 ms** |
-| 起始 JS 堆 | 13.64 MB |
-| 300 秒后的 JS 堆 | 13.64 MB |
-| 当次 draw call | 39 |
-| 当次三角形 | 5,536 |
-| 驻留分块 | 9 |
-| 实时测量期间行驶 | 2,277 m，到达第 6 站 |
+设备：Linux / HeadlessChrome 147 / ANGLE Vulkan / **SwiftShader Device (Subzero)**（无 GPU，软件光栅化）。以下不是 5070 数字，也不代表 60fps 达标。
 
-**未达到 60 fps，也未达到后续第二版的平均 58 fps / 1% low 45 fps 目标**
+| 档位 | 分辨率 | 平均帧 | 1% low | 最长帧 | JS 堆 | draw calls | 三角形 | 采样 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| low | 1920×1080 | 8.91 | 4.29 | 416.6 ms | 15.4 MB | 208 | 14,942 | 120 s / 1,143 帧 |
+| medium | 1920×1080 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 60 s |
 
-本轮使用低模几何、Lambert 材质、关闭抗锯齿。没有为性能数字删除站点、缩短路线或修改道路比例。软件渲染结果是当前分支的真实限制，后续应在目标 GPU 上复测并专项优化
+`low` 已关闭阴影/环境/树灯，仍是服务器软件渲染的地板值；`medium` 在软件渲染上更慢。**没有达到 60 fps**，本版不把 60fps 写成已达成。
 
-## 稳定性与验收边界
+## RTX 5070 / 1440p
 
-- 300 秒内没有观察到 JS 堆持续增长，9 个驻留分块有上限；这不等于完成所有浏览器或全天运行的泄漏证明
-- 全线 31 站另由浏览器自动化通过开发调试接口快进验收；300 秒实时性能窗口只到第 6 站，二者不混写
-- 原始帧时间与车辆模拟钳制时间分开记录，最长帧不再被 250 ms 模拟钳制掩盖
-- 可复测命令：`npm run test:performance --workspace @carrick/game-bus-sim`
-- 原始机器输出写入被 Git 忽略的 `test-results/performance.json`
+待舰长实测；不预填、不推断。四档 UI 已提供一键切换，极高档为目标档。
+
+## 复测
+
+```bash
+BUS_QUALITY=low BUS_PERF_SECONDS=300 node tests/performance.mjs
+BUS_QUALITY=medium BUS_PERF_SECONDS=60 node tests/performance.mjs
+```
+
+原始结果写入 `test-results/performance.json`（被 Git 忽略）。
