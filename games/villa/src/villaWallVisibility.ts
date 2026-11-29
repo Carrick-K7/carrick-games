@@ -16,7 +16,7 @@ function opaque(m: THREE.MeshStandardMaterial) {
     (m.onBeforeCompile === stock || m.onBeforeCompile === lighting.get(m));
 }
 function fixed(mesh: THREE.Mesh, g: THREE.BufferGeometry) {
-  for (const key in g.morphAttributes) return false;
+  if (Object.keys(g.morphAttributes).length) return false;
   return mesh.constructor === THREE.Mesh && mesh.count === 1 && mesh.matrixWorld.equals(identity) && !mesh.morphTargetInfluences &&
     !mesh.animations.length && !mesh.userData.animated && mesh.onBeforeRender === THREE.Object3D.prototype.onBeforeRender &&
     mesh.onAfterRender === THREE.Object3D.prototype.onAfterRender && g.constructor === THREE.BufferGeometry &&

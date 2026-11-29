@@ -38,7 +38,7 @@ import { gymEquipment } from './villaInteriorGym.js';
 import { bathFittings, spaStorage, treatmentTable, treatmentSupplies } from './villaInteriorBath.js';
 import { grillCart, grillHood, parasol, patioTable, poolLounger } from './villaFurnitureTerrace.js';
 import { stockroom, vacuumModel, workshop } from './villaInteriorWorkshop.js';
-import { bonsai, cueStand, pebble, rugFringe, teaFurniture, teaShelf, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
+import { bonsai, cueStand, rugFringe, teaFurniture, teaShelf, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
 
 export interface VillaFurnishingState {
   evening: boolean;

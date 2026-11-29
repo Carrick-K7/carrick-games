@@ -7,7 +7,7 @@ import { equipmentSurface, inletPrint, wrapCut } from './villaRecreationSurfaces
 type Driver = [x: number, y: number, radius: number];
 /** Real drive units seat into a pierced baffle. Surround rolls, dished cones and
  * convex dust caps sit at different depths; the taper continues around the back. */
-export function loudspeaker(k: FurnitureKit, w: number, h: number, d: number, drivers: Driver[], port?: Driver) {
+function loudspeaker(k: FurnitureKit, w: number, h: number, d: number, drivers: Driver[], port?: Driver) {
   const { put, m } = k, f = d / 2;
   put(loft([rectRing(w * .74, h * .91, w * .13, -f), rectRing(w * .81, h * .947, w * .15, -f * .91),
     rectRing(w * .97, h * .98, w * .13, -f * .15), rectRing(w, h, w * .097, f * .86), rectRing(w * .962, h * .987, w * .089, f)], true, false).rotateX(Math.PI / 2), m.walnut, 0, h / 2, 0);

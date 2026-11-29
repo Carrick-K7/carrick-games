@@ -1,4 +1,4 @@
-import { AlpineMesh, between, clamp, mix, multiply, pigment, smooth, type P3 } from './villaAlpineMesh.js';
+import { AlpineMesh, between, mix, multiply, pigment, smooth, type P3 } from './villaAlpineMesh.js';
 import { villaWestDivide } from './villaDistantRidges.js';
 
 export const ALPINE_LAKE_Y = -.84;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bent, board, casting, circleXY, loft, oval, rail, rectRing, rectXY, sheet, stock, turn, type FurnitureKit, type Point, type PutSurface } from './villaFurnitureForms.js';
-import { pull, vessel } from './villaFurnitureJoinery.js';
+import { pull } from './villaFurnitureJoinery.js';
 import { towelRoll } from './villaFurnitureTextiles.js';
 import { formedTube, vessel as sectionVessel } from './villaFittingGeometry.js';
 import { reededGlass } from './villaBathDoors.js';
@@ -44,7 +44,7 @@ function wovenSections(put: PutSurface, columns: number[], groups: [number[], TH
 
 /** Hem, back fall, wrapped crown and front fall are a continuous cut of cloth.
  * r is the actual support radius, not an imaginary hump on a flat towel. */
-export function hangingTowel(put:PutSurface, body:THREE.Material, border:THREE.Material,
+function hangingTowel(put:PutSurface, body:THREE.Material, border:THREE.Material,
   width:number, front:number, rear:number, r:number, cx=0, cy=0, cz=0, phase=0) {
   const circumference=Math.PI*(r+.0027), length=rear+circumference+front;
   const crown=(distance:number,u:number,under:boolean):Point=>{
@@ -81,7 +81,7 @@ export function mountedTowels(put:PutSurface, metal:THREE.Material, web:THREE.Ma
 const bathStation=(w:number,d:number,y:number,rise=0,cz=0)=>oval(w,d,y,32,.76).map(([x,yy,z]):Point=>{
   const t=z/(d/2); return [x*(1-.034*t), yy+rise*Math.abs(t)**3*(1+.16*t),cz+z];
 });
-export function tubShell() {
+function tubShell() {
   return loft([bathStation(.067,.067,.018,0,-.71),bathStation(1.38,2.79,.018),bathStation(1.54,3.02,.049),bathStation(1.65,3.17,.129,.009),
     bathStation(1.91,3.72,.32,.018),bathStation(2.22,4.10,.60,.054),bathStation(2.343,4.27,.674,.067),bathStation(2.35,4.277,.706,.069),
     bathStation(2.319,4.25,.725,.064),bathStation(2.216,4.131,.724,.063),bathStation(2.159,4.065,.690,.058),
@@ -92,7 +92,7 @@ export function tubShell() {
 /** The flared ceramic inner wall is the water's contact curve. A shallow
  * concave meniscus returns to a calm level. Low-amplitude waves deform the
  * normals but do not turn the surface into blue terrain. */
-export function bathWater() {
+function bathWater() {
   const rings=[bathStation(1.764,3.409,.326),bathStation(1.758,3.395,.3234),bathStation(1.731,3.356,.3225),
     ...[.62,.27].map((q,j)=>bathStation(1.731*q,3.356*q,.3225).map(([x,y,z],i):Point=>
       [x,y+.00065*Math.sin(i*.70+j*.84)*Math.sin(i*2*Math.PI/32),z])),bathStation(.050,.080,.3225)];

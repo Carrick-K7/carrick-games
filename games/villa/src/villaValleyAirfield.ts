@@ -12,7 +12,7 @@ export const VILLA_AIRFIELD_STANDS:ReadonlyArray<{kind:CivilAirframe;x:number;z:
   {kind:'club',x:92.8,z:33.6,yaw:-1.17},
 ];
 const p2=(x:number,y:number,z:number):P3=>[x,y,z];
-const mix=THREE.MathUtils.lerp, clip=THREE.MathUtils.clamp;
+const clip=THREE.MathUtils.clamp;
 function plinth(b:AirportStock) {
   const gravel=0x9b9d8c,cream=0xe6ddc5,benchY=.755;
   const c=(hex:number)=>new THREE.Color(hex),mixing=c(0),grass=c(0x809274),sunGrass=c(0xa5ab8c),asphalt=c(0x666e71),track=c(0x4a5358),paver=c(0xc2beb0),shadeTone=c(0x7b7b72);

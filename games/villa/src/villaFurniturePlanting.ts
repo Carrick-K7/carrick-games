@@ -3,10 +3,10 @@ import { sheet, stock, turn, type FurnitureKit, type Point, type PutSurface } fr
 import { outdoorPlanter } from './villaHedgePlanters.js';
 import { plantSeed } from './villaHedgeShoots.js';
 import { HOUSE_PRINT, inkUV, printChart } from './villaDomesticArt.js';
-import { NatureMesh, polar, type P3 } from './villaNatureGeometry.js';
+import { NatureMesh, polar } from './villaNatureGeometry.js';
 
 /** Thin folded lamina; its reverse is the underside of the same leaf. */
-export function leafBlade(width: number, length: number, arch: number) {
+function leafBlade(width: number, length: number, arch: number) {
   return sheet([-1, 0, 1], width < .046 ? [-1, -.50, .14, .70, 1] : [-1, -.63, -.14, .38, .81, 1], (u, v) => {
     const t = (v + 1) / 2, span = width * (.016 + .984 * Math.sin(t * Math.PI) ** .80) * (1.16 - t * .34);
     return [u * span + .11 * width * Math.sin(t * Math.PI), length * (.60 * t + arch * Math.sin(t * Math.PI)) + .16 * span * (1 - Math.abs(u)) + u * span * t * .21, length * (.62 * t + .32 * t * t)];

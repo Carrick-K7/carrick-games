@@ -25,7 +25,7 @@ export function mineralAggregate() {
 }
 
 type P={x:number;z:number};
-export function vergeWidth(p:P,side:number) {
+function vergeWidth(p:P,side:number) {
   // Cut into, never beyond, the retained 450 mm driving clearance. Vary with
   // site coordinates, not station ID, so clipping and adjoining strips agree.
   return .335+.069*Math.sin(.72*p.z+.29*p.x+side)+.037*Math.sin(1.17*p.x-.39*p.z+side*2.8);

@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { CAR_DOOR_SECONDS, VILLA_CAR, type VillaActivityState } from './villaActivities.js';
+import { VILLA_CAR, type VillaActivityState } from './villaActivities.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
+import type { VillaCollider } from './villaWorld.js';
 import { registerVillaVehicleColliders, type VillaDrivingState } from './villaDriving.js';
-import { villaTerrainOrientation } from './villaEstateLayout.js';
 import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
 
@@ -12,8 +11,8 @@ import { pearlBridge } from './villaCockpitArchitecture.js';
 import { trimmedSeat, quarterTrim, finishCabinStock } from './villaCockpitUpholstery.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
 import { roundedLoop, sectionLoft, type P3 } from './villaVehicleSections.js';
+import { bindVillaRoadVehicleRig } from './villaVehicleRig.js';
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Pearl electric fastback with a low prow, flowing shoulders and a fitted
  * dark canopy. Original local coachwork; no downloaded or branded assets. */
 export function createVillaVehicle(parent: THREE.Object3D): {
@@ -147,7 +146,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   for (const builder of [body, cabin, glazing, steering, wheel]) builder.finish();
   finishCabinStock(car, 'pearl', wood, insert);
   finishCoachPaint(car,paint,axles,.355);
-  const updateContact=motorContact(car,tyres,.875,1.46,2.34); updateContact();
+  const updateContact = motorContact(car, tyres, .875, 1.46, 2.34);
   car.traverse(node => {
     if (node instanceof THREE.Mesh) {
       const material = node.material as THREE.Material;
@@ -157,66 +156,26 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   });
   // Stable identities are registered once. Expanded local door bounds contain
   // its actual tapered window, while keeping the declared footprint unchanged.
-  const bodyCollider: VillaCollider = { ...VILLA_CAR.body };
-  const doorCollider: VillaCollider = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, minY: 0, maxY: 1.46 };
-  const localDoorBounds = new THREE.Box3(new THREE.Vector3(-.23, .245, -1.205), new THREE.Vector3(.011, 1.455, .013));
-  const worldDoorBounds = new THREE.Box3();
-  const localBodyBounds = new THREE.Box3(new THREE.Vector3(-.96, 0, -2.36), new THREE.Vector3(.96, 1.48, 2.36));
-  const worldBodyBounds = new THREE.Box3();
-  const passengerCollider: VillaCollider = { ...doorCollider }, passengerDoorBounds = new THREE.Box3(new THREE.Vector3(-.011, .245, -1.205), new THREE.Vector3(.23, 1.455, .013)), worldPassengerBounds = new THREE.Box3();
-  registerVillaVehicleColliders([bodyCollider, doorCollider, passengerCollider]);
-  const bodyInverse = new THREE.Matrix4(), doorInverse = new THREE.Matrix4(), passengerInverse = new THREE.Matrix4(), query = new THREE.Vector3();
-  for (const [collider, bounds, inverse] of [[bodyCollider, localBodyBounds, bodyInverse], [doorCollider, localDoorBounds, doorInverse], [passengerCollider, passengerDoorBounds, passengerInverse]] as const) {
-    setVillaColliderNarrowPhase(collider, p => {
-      query.set(p.x, p.y, p.z).applyMatrix4(inverse);
-      const dx = query.x - THREE.MathUtils.clamp(query.x, bounds.min.x, bounds.max.x), dz = query.z - THREE.MathUtils.clamp(query.z, bounds.min.z, bounds.max.z);
-      return dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS;
-    });
-  }
-  const updateCollider = () => {
-    doorPivot.updateWorldMatrix(true, false); passengerPivot.updateWorldMatrix(true, false);
-    bodyInverse.copy(car.matrixWorld).invert(); doorInverse.copy(doorPivot.matrixWorld).invert(); passengerInverse.copy(passengerPivot.matrixWorld).invert();
-    worldBodyBounds.copy(localBodyBounds).applyMatrix4(car.matrixWorld);
-    if (car.position.x === VILLA_CAR.center.x && car.position.z === VILLA_CAR.center.z && car.rotation.y === 0) Object.assign(bodyCollider, VILLA_CAR.body);
-    else Object.assign(bodyCollider, { minX: worldBodyBounds.min.x, maxX: worldBodyBounds.max.x, minZ: worldBodyBounds.min.z, maxZ: worldBodyBounds.max.z, minY: worldBodyBounds.min.y, maxY: worldBodyBounds.max.y });
-    worldDoorBounds.copy(localDoorBounds).applyMatrix4(doorPivot.matrixWorld);
-    doorCollider.minX = worldDoorBounds.min.x; doorCollider.maxX = worldDoorBounds.max.x;
-    doorCollider.minZ = worldDoorBounds.min.z; doorCollider.maxZ = worldDoorBounds.max.z;
-    doorCollider.minY = worldDoorBounds.min.y; doorCollider.maxY = worldDoorBounds.max.y;
-    worldPassengerBounds.copy(passengerDoorBounds).applyMatrix4(passengerPivot.matrixWorld);
-    Object.assign(passengerCollider, { minX: worldPassengerBounds.min.x, maxX: worldPassengerBounds.max.x, minZ: worldPassengerBounds.min.z, maxZ: worldPassengerBounds.max.z, minY: worldPassengerBounds.min.y, maxY: worldPassengerBounds.max.y });
-  };
-  updateCollider();
-  let progress = 0, previousTime: number | undefined;
-  return {
-    colliders: [bodyCollider, doorCollider, passengerCollider],
-    get doorProgress() { return progress; },
-    update(time, state) {
-      if (!Number.isFinite(time)) return false;
-      const pose = state.driving;
-      const x = pose?.x ?? VILLA_CAR.center.x, z = pose?.z ?? VILLA_CAR.center.z, yaw = pose?.yaw ?? 0;
-      const wheelAngle = THREE.MathUtils.clamp(pose?.steering ?? 0, -.56, .56) * 4.5;
-      bridge.moveMap(x, z, yaw);
-      const readoutChanged = bridge.readSpeed(pose?.speed ?? 0);
-      const moved = car.position.x !== x || car.position.z !== z || car.rotation.y !== yaw || wheel.root.rotation.z !== wheelAngle;
-      wheel.root.rotation.z = wheelAngle;
-      const terrain = villaTerrainOrientation(x, z, yaw);
-      car.position.set(x, terrain.y, z); car.rotation.set(terrain.pitch, yaw, terrain.roll, terrain.order);
-      if (moved) { updateContact(); updateCollider(); }
-      const target = state.carDoorOpen ? 1 : 0;
-      if (time === 0 || (previousTime !== undefined && time < previousTime)) {
-        const changed = moved || readoutChanged || progress !== target;
-        progress = target; previousTime = time; doorPivot.rotation.y = -1.1 * smooth(progress); passengerPivot.rotation.y = 0; updateCollider(); return changed;
-      }
-      const elapsed = previousTime === undefined ? 0 : Math.max(0, time - previousTime); previousTime = time;
-      if (target === progress) return moved || readoutChanged;
-      let next = target > progress ? Math.min(1, progress + elapsed / CAR_DOOR_SECONDS) : Math.max(0, progress - elapsed / CAR_DOOR_SECONDS);
-      if (Math.abs(next - target) < 1e-9) next = target;
-      if (next === progress) return moved || readoutChanged;
-      progress = next;
-      const angle = -1.1 * smooth(progress);
-      if (doorPivot.rotation.y === angle) return moved || readoutChanged;
-      doorPivot.rotation.y = angle; passengerPivot.rotation.y = 0; updateCollider(); return true;
+  return bindVillaRoadVehicleRig<VillaActivityState & { driving?: VillaDrivingState }, { x: number; z: number; yaw: number; steering?: number; speed?: number }>({
+    root: car,
+    wheelRotor: wheel.root,
+    localBody: new THREE.Box3(new THREE.Vector3(-.96, 0, -2.36), new THREE.Vector3(.96, 1.48, 2.36)),
+    initialBody: VILLA_CAR.body,
+    homeBodyOverride: { x: VILLA_CAR.center.x, z: VILLA_CAR.center.z, body: VILLA_CAR.body },
+    doors: [
+      { root: doorPivot, bounds: new THREE.Box3(new THREE.Vector3(-.23, .245, -1.205), new THREE.Vector3(.011, 1.455, .013)), driver: true },
+      { root: passengerPivot, bounds: new THREE.Box3(new THREE.Vector3(-.011, .245, -1.205), new THREE.Vector3(.23, 1.455, .013)), driver: false },
+    ],
+    openAngle: -1.1,
+    maxSteer: .56,
+    fallbackPose: { x: VILLA_CAR.center.x, z: VILLA_CAR.center.z, yaw: 0, steering: 0, speed: 0 },
+    selectPose: state => state.driving,
+    isDoorOpen: state => state.carDoorOpen,
+    registerColliders: registerVillaVehicleColliders,
+    updateContact,
+    updateCockpit: pose => {
+      bridge.moveMap(pose.x, pose.z, pose.yaw);
+      return bridge.readSpeed(pose.speed ?? 0);
     },
-  };
+  });
 }

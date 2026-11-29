@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PantryBuilder, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel } from './villaPantryCold.js';
 import { villaMaterial } from './villaModel.js';
-import { IndexedFittingBuilder, foldedLinen, formedTube, surround, vessel, panel } from './villaFittingGeometry.js';
+import { foldedLinen, formedTube, surround, vessel, panel } from './villaFittingGeometry.js';
 import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenCloth } from './villaCabinetDressings.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider, type VillaPosition } from './villaWorld.js';
 

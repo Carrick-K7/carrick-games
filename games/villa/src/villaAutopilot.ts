@@ -1,5 +1,5 @@
 import { VILLA_ESTATE_ROAD_PATHS } from './villaDrivingCourse.js';
-import { VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, villaTerrainHeight } from './villaEstateLayout.js';
+import { VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT } from './villaEstateLayout.js';
 import type { VillaDrivingInput, VillaDrivingPose } from './villaDriving.js';
 
 /** One-key parking: build a route from wherever a car stands to its own bay and
@@ -25,10 +25,10 @@ export interface VillaParkRun {
   failed: '' | 'blocked' | 'lost';
 }
 export const VILLA_PARK_CRUISE = 4.6;
-export const VILLA_PARK_SAMPLE = 1.6;
+const VILLA_PARK_SAMPLE = 1.6;
 /** Two paths meet where their samples come this close; the authored junctions
  *  are 4-6 m apart, so a tighter value would split the network. */
-export const VILLA_PARK_JUNCTION = 6;
+const VILLA_PARK_JUNCTION = 6;
 const BAY_BY_VEHICLE: Record<VillaParkVehicle, (typeof VILLA_GARAGE_BAYS)[number]> = {
   car: VILLA_GARAGE_BAYS[0], pickup: VILLA_GARAGE_BAYS[1], suv: VILLA_GARAGE_BAYS[3],
 };
@@ -268,5 +268,3 @@ export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPo
   if (run.stuck > 6) run.failed = 'blocked';
   return { input: { throttle, steer, brake: alongSpeed < -.04 || alongSpeed > wanted + Math.min(.12, wanted * .15), handbrake: false }, run, arrived: false };
 }
-/** Ground height at a route point, so the caller can keep the car seated. */
-export const villaParkHeight = (point: VillaParkPoint) => villaTerrainHeight(point.x, point.z);

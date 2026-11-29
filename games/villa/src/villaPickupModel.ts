@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { CAR_DOOR_SECONDS } from './villaActivities.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
-import { villaTerrainOrientation } from './villaEstateLayout.js';
+import type { VillaCollider } from './villaWorld.js';
 import { createVillaPickup, registerVillaPickupColliders, VILLA_PICKUP, VILLA_PICKUP_LIMITS, type VillaPickupState } from './villaPickup.js';
 import { coachCanopy, coachCoolingFins, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachTailLens, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
@@ -12,6 +10,7 @@ import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
 import { trimmedSeat, finishCabinStock } from './villaCockpitUpholstery.js';
 import { sectionLoft, type P2, type P3 } from './villaVehicleSections.js';
+import { bindVillaRoadVehicleRig, type VillaRoadVehicleDoorNode } from './villaVehicleRig.js';
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Original short-cab utility pickup. A softly folded cab and a genuinely
@@ -172,7 +171,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   const wheel = new VillaModelBuilder(mount, 'pickup-steering-wheel');
   trimSteeringWheel(wheel,'utility',.183,rubber,dark,metal);
   const marker = new THREE.Object3D(); marker.name = 'pickup-wheel-top-marker'; marker.position.set(0, .183, 0); wheel.root.add(marker); wheel.finish();
-  const doors: { root: THREE.Group; bounds: THREE.Box3 }[] = [];
+  const doors: VillaRoadVehicleDoorNode[] = [];
   for (const side of [1, -1]) {
     const pivot = new THREE.Group(); pivot.name = side === 1 ? 'pickup-driver-door' : 'pickup-passenger-door'; pivot.position.set(side * 1.02, 0, 1.21); pivot.userData = { animated: true, side, hinge: [side * 1.02, 0, 1.21] }; root.add(pivot);
     const door = new VillaModelBuilder(pivot, `pickup-door-${side}`);
@@ -185,49 +184,25 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
       doorMirror(door,side,[.981,1.35,.95],[1.13,1.442,1.016],.124,.137,.174,'utility',paint,dark,metal);
     });
     door.finish();
-    doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.16 : -.18, .43, -1.79), new THREE.Vector3(side === 1 ? .18 : .16, 1.94, .04)) });
+    doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.16 : -.18, .43, -1.79), new THREE.Vector3(side === 1 ? .18 : .16, 1.94, .04)), driver: side === 1 });
   }
   for (const builder of [body, cabin, glazing, bed]) builder.finish();
   finishCabinStock(root, 'utility', fabric, insert);
-  finishCoachPaint(root,paint,[-1.725,1.725],.41);
-  const updateContact=motorContact(root,tyres,.967,1.725,2.80);
-  const localBody = new THREE.Box3(new THREE.Vector3(-VILLA_PICKUP_LIMITS.halfWidth, 0, -VILLA_PICKUP_LIMITS.halfLength), new THREE.Vector3(VILLA_PICKUP_LIMITS.halfWidth, VILLA_PICKUP_LIMITS.height, VILLA_PICKUP_LIMITS.halfLength));
-  const nodes = [{ root, bounds: localBody }, ...doors], world = new THREE.Box3(), query = new THREE.Vector3();
-  const colliders: VillaCollider[] = nodes.map(() => ({ ...VILLA_PICKUP.body })), inverses = nodes.map(() => new THREE.Matrix4());
-  registerVillaPickupColliders(colliders);
-  for (let i = 0; i < nodes.length; i++) setVillaColliderNarrowPhase(colliders[i], (p, height) => {
-    if (p.y + height <= colliders[i].minY || p.y >= colliders[i].maxY) return false;
-    query.set(p.x, p.y, p.z).applyMatrix4(inverses[i]); const b = nodes[i].bounds;
-    return Math.hypot(query.x - THREE.MathUtils.clamp(query.x, b.min.x, b.max.x), query.z - THREE.MathUtils.clamp(query.z, b.min.z, b.max.z)) < PLAYER_RADIUS;
+  finishCoachPaint(root, paint, [-1.725, 1.725], .41);
+  return bindVillaRoadVehicleRig<{ pickup?: VillaPickupState; pickupDoorOpen?: boolean }, VillaPickupState>({
+    root,
+    wheelRotor: wheel.root,
+    localBody: new THREE.Box3(new THREE.Vector3(-VILLA_PICKUP_LIMITS.halfWidth, 0, -VILLA_PICKUP_LIMITS.halfLength), new THREE.Vector3(VILLA_PICKUP_LIMITS.halfWidth, VILLA_PICKUP_LIMITS.height, VILLA_PICKUP_LIMITS.halfLength)),
+    initialBody: VILLA_PICKUP.body,
+    doors,
+    openAngle: -1.13,
+    maxSteer: .53,
+    fallbackPose: createVillaPickup(),
+    selectPose: state => state.pickup,
+    isDoorOpen: state => Boolean(state.pickupDoorOpen),
+    registerColliders: registerVillaPickupColliders,
+    updateContact: motorContact(root, tyres, .967, 1.725, 2.80),
+    updateCockpit: pose => updateBench(pose.speed, pose.yaw, pose.distance),
+    seedState: {},
   });
-  const updateColliders = () => {
-    root.updateWorldMatrix(true, true);
-    for (let i = 0; i < nodes.length; i++) {
-      inverses[i].copy(nodes[i].root.matrixWorld).invert(); world.copy(nodes[i].bounds).applyMatrix4(nodes[i].root.matrixWorld);
-      Object.assign(colliders[i], { minX: world.min.x, maxX: world.max.x, minY: world.min.y, maxY: world.max.y, minZ: world.min.z, maxZ: world.max.z });
-    }
-  };
-  const fallback = createVillaPickup(); let progress = 0, previousTime: number | undefined, previousPose = '';
-  const update = (time: number, state: { pickup?: VillaPickupState; pickupDoorOpen?: boolean }): boolean => {
-    if (!Number.isFinite(time)) return false;
-    const candidate = state.pickup ?? fallback, pose = [candidate.x, candidate.z, candidate.yaw].every(Number.isFinite) ? candidate : fallback;
-    const terrain = villaTerrainOrientation(pose.x, pose.z, pose.yaw), wheelAngle = THREE.MathUtils.clamp(pose.steering || 0, -.53, .53) * 4.5;
-    const signature = [pose.x, terrain.y, pose.z, pose.yaw, wheelAngle].join('/'), moved = signature !== previousPose; previousPose = signature;
-    root.position.set(pose.x, terrain.y, pose.z); root.rotation.set(terrain.pitch, pose.yaw, terrain.roll, terrain.order); wheel.root.rotation.z = wheelAngle;
-    const target = state.pickupDoorOpen ? 1 : 0, before = progress;
-    if (time === 0 || (previousTime !== undefined && time < previousTime)) progress = target;
-    else if (previousTime !== undefined) {
-      const delta = Math.max(0, time - previousTime) / CAR_DOOR_SECONDS;
-      progress = target > progress ? Math.min(target, progress + delta) : Math.max(target, progress - delta);
-      if (Math.abs(progress - target) < 1e-9) progress = target;
-    }
-    previousTime = time;
-    const instrumentsChanged=updateBench(pose.speed,pose.yaw,pose.distance);
-    if (!moved && before === progress) return instrumentsChanged;
-    if (moved) updateContact();
-    for (const door of doors) door.root.rotation.y = door.root.userData.side === 1 ? -1.13 * smooth(progress) : 0;
-    updateColliders(); return true;
-  };
-  update(0, {});
-  return { colliders, update, get doorProgress() { return progress; } };
 }

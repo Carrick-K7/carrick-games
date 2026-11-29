@@ -25,7 +25,7 @@ export function restingPoolHeight(x:number,y:number){
   const margin=Math.min(W/2-Math.abs(x),L/2-Math.abs(y)),t=Math.min(1,Math.max(0,margin/.48));
   return t*t*(3-2*t)*(.008*Math.sin(2.94*x+3.1*y)+.005*Math.cos(4.28*x-2.4*y));
 }
-export const POOL_PHASES_GLSL='uniform vec4 poolPhase; uniform float poolRain;';
+const POOL_PHASES_GLSL='uniform vec4 poolPhase; uniform float poolRain;';
 const dims=`vec2(${W.toFixed(2)},${L.toFixed(2)})`;
 export const POOL_CREST_GLSL=`${POOL_PHASES_GLSL}
   vec3 poolCrest(vec2 p){

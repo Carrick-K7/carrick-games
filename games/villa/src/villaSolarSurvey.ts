@@ -41,7 +41,7 @@ function createNeutralSunMap(): THREE.DataTexture {
   return map;
 }
 
-export function createSunSurveyTexture(packed: Uint8Array): THREE.DataTexture {
+function createSunSurveyTexture(packed: Uint8Array): THREE.DataTexture {
   const f = VILLA_SUN_FIELD;
   const map = new THREE.DataTexture(unpackSurvey(packed, f.rows * f.cols), f.cols, f.rows, THREE.RedFormat);
   map.name = 'estate/static-sun-heights';

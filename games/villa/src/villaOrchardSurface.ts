@@ -127,7 +127,8 @@ function drawLeaves(kind: VillaFruitSpecies) {
 /** Strips measure 0.93 m around × 0.76 m up the cambium. Wrap V along the
  * limb, not world Y. U selects cherry's horizontal lenticels, fissured pome
  * wood, plated mango or the much smoother mottled citrus skins. */
-export const barkTileWidth = 128, barkTileHeight = 256;
+export const barkTileWidth = 128;
+const barkTileHeight = 256;
 function drawBark() {
   const w = barkTileWidth, h = barkTileHeight, width = w * orchardSpecies.length, data = new Uint8Array(width * h * 4);
   orchardSpecies.forEach((kind, k) => {

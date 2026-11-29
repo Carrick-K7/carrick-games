@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { bent, board, casting, circleXY, fieldFrame, loft, rail, rectRing, rectXY, sheet, stock, turn, type FurnitureKit } from './villaFurnitureForms.js';
 import { cabinet, pull, vessel } from './villaFurnitureJoinery.js';
-import { foldedLinen, formedTube } from './villaFittingGeometry.js';
 import { pantryPart, registerPantryFinish } from './villaPantryFinish.js';
 import { breakfastSetting, orchardBowl } from './villaPantryTable.js';
 import { prepCounter, westLarder } from './villaPantryPrep.js';

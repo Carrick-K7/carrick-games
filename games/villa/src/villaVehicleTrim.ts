@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type VillaModelBuilder } from './villaModel.js';
 import { coachLine, coachPanel, coachSheet, type coachHull } from './villaCoachwork.js';
-import { mix, ovalLoop, roundedLoop, sectionLoft, type P3, type P2 } from './villaVehicleSections.js';
+import { mix, ovalLoop, roundedLoop, sectionLoft, type P3 } from './villaVehicleSections.js';
 
 type DoorStyle = 'fastback' | 'utility' | 'touring';
 /** Door furniture is mounted in the same frame as the outer leaf. Distances in
@@ -131,29 +131,4 @@ export function wheelThumbPod(b:VillaModelBuilder,side:number,x:number,y:number,
   b.geometry(sectionLoft([contact,loop(.036,.020,.0005)],false,true,[0,0,-1]),housing);
   if(utility) b.geometry(sectionLoft([loop(.028,.010,-.0003),loop(.024,.009,-.003),loop(.019,.006,-.0045)]),mark);
   else for(const dy of [-.006,.005]) coachLine(b,t=>[side*(x+(t-.5)*.019),y+dy+.002*(t-.5),z-.0025],mark,.001,4);
-}
-
-/** Native-size raised markings on the actual cockpit glass. Paths are curved
- * roads with a junction and an oriented vehicle cursor, not a copied UI bitmap. */
-export function cabinMap(b:VillaModelBuilder,x:number,y:number,z:number,w:number,h:number,
-  ink:THREE.Material,cursor:THREE.Material,style:DoorStyle) {
-  const p=(a:number,c:number,d=0):P3=>[x+a*w,y+c*h,z-d];
-  const road=(points:P2[],girth:number,mat:THREE.Material,d=0)=>{
-    const curve=new THREE.CatmullRomCurve3(points.map(([a,c])=>new THREE.Vector3(a*w,c*h,0)));
-    b.geometry(coachSheet(18,1,(u,v)=>{const pt=curve.getPoint(u),t=curve.getTangent(u);return [x+pt.x+(v-.5)*girth*t.y,
-      y+pt.y-(v-.5)*girth*t.x,z-d];},[0,0,-1]),mat);
-  };
-  road([[-.47,-.23],[-.33,-.17],[-.24,.02],[-.08,.18],[.037,.17],[.13,.40]],.003,ink);
-  road([[-.43,.38],[-.31,.18],[-.24,.02],[-.1,-.11],[.04,-.24],[.18,-.22]],.0015,ink);
-  road([[-.29,-.40],[-.25,-.24],[-.21,-.17],[-.14,-.04],[-.08,.18]],.0016,ink);
-  const pointer=new THREE.Shape([new THREE.Vector2(0,.015),new THREE.Vector2(.008,-.010),new THREE.Vector2(0,-.006),new THREE.Vector2(-.008,-.010)]);
-  b.geometry(new THREE.ShapeGeometry(pointer),cursor,p(-.22,.018,.0016),[0,Math.PI,.4]);
-  const boundary=style==='utility'?.23:.19;
-  b.geometry(coachSheet(1,1,(u,v)=>p(boundary+.003*u,mix(-.43,.43,v)),[0,0,-1]),ink);
-  const n=style==='fastback'?3:2;
-  for(let i=0;i<n;i++) {
-    const yy=.24-i*(n===2?.33:.235);
-    b.geometry(coachSheet(8,1,(u,v)=>p(.29+u*.14,yy+v*.018+.008*Math.sin(u*Math.PI),.0005),[0,0,-1]),ink);
-    b.geometry(coachSheet(6,1,(u,v)=>p(.29+u*(i===1?.07:.10),yy-.051+v*.028,.0006),[0,0,-1]),cursor);
-  }
 }

@@ -45,7 +45,7 @@ export const VILLA_STREAM_CUTOUTS = VILLA_STREAM_SECTIONS.slice(1).map((b, i) =>
 export const VILLA_STREAM_WATER_POLYGONS = VILLA_STREAM_SECTIONS.slice(1).map((b, i) => strip(VILLA_STREAM_SECTIONS[i]!, b));
 const unsafeWater = VILLA_STREAM_WATER_POLYGONS.filter(p => p.bounds.maxX <= VILLA_STREAM_BRIDGE.minX || p.bounds.minX >= VILLA_STREAM_BRIDGE.maxX);
 export const VILLA_STREAM_BOUNDS = boundsOf(VILLA_STREAM_CUTOUTS.flatMap(p => p.polygon));
-export const VILLA_STREAM_WATER_BOUNDS = boundsOf(VILLA_STREAM_WATER_POLYGONS.flatMap(p => p.polygon));
+const VILLA_STREAM_WATER_BOUNDS = boundsOf(VILLA_STREAM_WATER_POLYGONS.flatMap(p => p.polygon));
 /** One simple outline, suitable for filling the map rather than stroking a fat,
  * misleading centreline. First half follows north bank, second follows south. */
 export const VILLA_STREAM_WATER_OUTLINE: readonly VillaStreamPoint[] = [

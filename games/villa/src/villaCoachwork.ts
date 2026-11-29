@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VillaModelBuilder } from './villaModel.js';
-import { bentRail, ovalLoop, roundedLoop, sectionLoft, turnedSection } from './villaVehicleSections.js';
+import { bentRail, roundedLoop, sectionLoft, turnedSection } from './villaVehicleSections.js';
 import { motorTyreStock, type MotorTyre } from './villaMotorFinish.js';
 import { along, cuts, edgePoint, pressFascia, type CoachOpening } from './villaCoachPressings.js';
 
@@ -229,7 +229,7 @@ export function coachCoolingFins(b: VillaModelBuilder, face: OpticalFace, vertic
 }
 /** A spun reflector around a smaller proud, convex optic. Both sit inside the
  * gasket on the local curved face, not world-Z facing dots glued to a bumper. */
-export function coachProjector(b: VillaModelBuilder, face: OpticalFace, center: number, halfWidth: number, metal: THREE.Material, lens: THREE.Material) {
+function coachProjector(b: VillaModelBuilder, face: OpticalFace, center: number, halfWidth: number, metal: THREE.Material, lens: THREE.Material) {
   const ring = (radius: number, lift: number) => Array.from({length:16},(_,i)=>{
     const a=i*Math.PI/8;
     return face(center+halfWidth*radius*Math.cos(a), .48+.324*radius*Math.sin(a),lift);
@@ -408,36 +408,4 @@ export function coachWheels(builder: VillaModelBuilder, options: { axles: readon
     }
   }
   return tyres;
-}
-
-/** Lofted upholstered cushions: shoulders taper above the lumbar region, with
- * rounded bolster edges instead of intersecting rectangular seat blocks. */
-export function coachSeat(builder: VillaModelBuilder, x: number, cushionY: number, z: number, width: number, fabric: THREE.Material, insert: THREE.Material, dark: THREE.Material, stitch: THREE.Material, backHeight = .53) {
-  builder.box(x, cushionY - .115, z, width * .79, .08, .48, dark, .022);
-  // One upholstered skirt rolls up into both bolsters, then down into the
-  // squab. Padding and inset share a sewn edge instead of overlapping pillows.
-  const seatRing = (w: number, d: number, h: number, wings: number) => ovalLoop(1, 1, 28, .53).map(([u,v]): CoachPoint =>
-    [x+u*width*w*(1-.07*v), cushionY+h+wings*u**4*(1-.32*v*v)+.013*v, z+v*d]);
-  const join = seatRing(.365,.224,.071,.019);
-  builder.geometry(sectionLoft([seatRing(.44,.25,-.088,0),seatRing(.50,.285,-.035,.012),
-    seatRing(.50,.289,.028,.062),seatRing(.45,.266,.073,.069),join], true, false), fabric);
-  builder.geometry(sectionLoft([join,seatRing(.25,.18,.070,.005),seatRing(.11,.09,.066,0)],false,true,[0,1,0]),insert);
-  const bottom = cushionY + .03, top = bottom + backHeight;
-  coachPanel(builder, (u, v) => {
-    const a = u * 2 - 1, w = width * coachMix(.50, .40, ease(v));
-    return [x + a * w, coachMix(bottom, top, v), z - .245 - .095 * v + .035 * (1 - a * a) + .027 * Math.sin(v * Math.PI)];
-  }, fabric, [0, 0, 1], [0, 0, -.095], 14, 18);
-  coachPanel(builder, (u, v) => {
-    const a = u * 2 - 1;
-    return [x + a * width * .27, coachMix(bottom + .065, top - .075, v), z - .214 - .075 * v + .014 * (1 - a * a) + .018 * Math.sin(v * Math.PI)];
-  }, insert, [0, 0, 1], [0, 0, -.012], 10, 12);
-  for (const sign of [-1, 1]) {
-    builder.beam([x + sign * .068, top - .025, z - .34], [x + sign * .068, top + .055, z - .34], .009, stitch, 8);
-    coachLine(builder, t => [x + sign * width * .295, coachMix(bottom + .09, top - .07, t), z - .202 - .075 * t], stitch, .0018, 12);
-  }
-  builder.geometry(sectionLoft([[-.078,.44,.139],[-.046,.52,.17],[.032,.51,.166],[.065,.43,.13]].map(([depth,w,h]) =>
-    roundedLoop(width*w,h,.045).map(([a,b]): CoachPoint => [x+a,top+.10+b,z-.35+depth-b*.13]))),fabric);
-  for (const v of [-.11,-.022,.066,.154]) coachLine(builder,t=>{
-    const a=t*2-1; return [x+a*width*.229,cushionY+.070+.006*a*a+.013*v/.25,z+v];
-  }, stitch,.0014,7);
 }

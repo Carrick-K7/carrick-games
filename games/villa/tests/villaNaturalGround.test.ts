@@ -1,8 +1,10 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import * as THREE from 'three';
 import { createCultivatedGround,kitchenCourtDistance,tintManagedLawn } from '../src/villaGardenFloor.js';
 import { VILLA_VEGETABLE_BEDS } from '../src/villaGarden.js';
+import { VILLA_GROUND_SCANS,VILLA_GROUND_SCAN_META } from '../src/villaGroundScanData.js';
 import { VILLA_SUN_PATH } from '../src/villaSunSurveyData.js';
 import { unpackSurvey,VILLA_SUN_FIELD } from '../src/villaSolarSurvey.js';
 import { NatureMesh } from '../src/villaNatureGeometry.js';
@@ -55,4 +57,5 @@ describe('wood joints, shade and botanical charts',()=>{
   it('maps older uncharted vertices to neutral coordinates and does not lose per-point pigment',()=>{const g=new NatureMesh();g.point([0,0,0],.75);g.point([1,0,0],.8,[.3,.4],[.29,.62,.18]);g.point([0,1,0],.89);g.tri(0,1,2);const result=g.geometry(true);expect(result.attributes.uv!.getX(0)).toBe(0);expect(result.attributes.uv!.getY(1)).toBeCloseTo(.4);expect(result.attributes.color!.getX(0)).toBeCloseTo(.75);expect(result.attributes.color!.getY(1)).toBeCloseTo(.62);expect(result.attributes.color!.getZ(2)).toBeCloseTo(.89);result.dispose();});
   it('decodes literal and run packets exactly and rejects incomplete or overflowing data',()=>{expect([...unpackSurvey(new Uint8Array([129,91, 2,2,7,3]),5)]).toEqual([91,91,2,7,3]);for(const [arr,n] of [[[131,1],3],[[127,2],128],[[128],1],[[128,1],3]] as const)expect(()=>unpackSurvey(Uint8Array.from(arr),n)).toThrow();});
   it('stores a real solid house section and alternating branch shadow and clear sky to the northeast of the fruit tree',()=>{const f=VILLA_SUN_FIELD,a=unpackSurvey(readFileSync(new URL(`../public/${VILLA_SUN_PATH}`,import.meta.url)),f.cols*f.rows);const y=(x:number,z:number)=>{const ix=Math.floor((x-f.left)*f.cols/f.width),iz=Math.floor((z-f.top)*f.rows/f.depth);return a[ix+iz*f.cols]!*(f.maxY-f.minY)/255+f.minY;};expect(y(4,-10)).toBeGreaterThan(6);const seen=[];for(let x=-13;x<=-6;x+=.20)for(let z=16;z<=23;z+=.20)seen.push(y(x,z));expect(seen.filter(k=>k>1.4).length).toBeGreaterThan(40);expect(seen.filter(k=>k<.2).length).toBeGreaterThan(65);});
+  it('matches attested ground WebP receipts on disk',()=>{for(const k of ['turf','gravel','timber'] as const){const buf=readFileSync(new URL(`../public/${VILLA_GROUND_SCANS[k]}`,import.meta.url));expect(buf.byteLength).toBe(VILLA_GROUND_SCAN_META[k].bytes);expect(createHash('sha256').update(buf).digest('hex')).toBe(VILLA_GROUND_SCAN_META[k].sha256);}});
 });

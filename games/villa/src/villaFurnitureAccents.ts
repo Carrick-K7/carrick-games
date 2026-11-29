@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bent, board, casting, circleXY, loft, oval, rectRing, rectXY, sheet, stock, turn, type FurnitureKit, type Point } from './villaFurnitureForms.js';
+import { board, casting, circleXY, loft, oval, rectXY, sheet, stock, turn, type FurnitureKit, type Point } from './villaFurnitureForms.js';
 import { prunedPrivet } from './villaHedgePrivet.js';
 import { teapot } from './villaInteriorKitchen.js';
 import { drainingBoat } from './villaKilnFinish.js';

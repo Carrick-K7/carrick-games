@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import { CAR_DOOR_SECONDS } from './villaActivities.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider } from './villaWorld.js';
-import { villaTerrainOrientation } from './villaEstateLayout.js';
+import type { VillaCollider } from './villaWorld.js';
 import { createVillaSuv, registerVillaSuvColliders, VILLA_SUV, VILLA_SUV_LIMITS, type VillaSuvState } from './villaSuv.js';
 import { coachCanopy, coachCoolingFins, coachFasciaPatch, coachGlass, coachHull, coachHeadlamp, coachLine, coachMix, coachPanel, coachSheet, coachHatch, coachWheels } from './villaCoachwork.js';
 import { finishCoachPaint, motorContact } from './villaMotorFinish.js';
@@ -11,8 +9,8 @@ import { cupConsole, doorMirror, trimDoor } from './villaVehicleTrim.js';
 import { saddleCascade, stowedShade } from './villaCockpitArchitecture.js';
 import { trimSteeringWheel } from './villaCabinWheel.js';
 import { trimmedSeat, quarterTrim, finishCabinStock } from './villaCockpitUpholstery.js';
+import { bindVillaRoadVehicleRig, type VillaRoadVehicleDoorNode } from './villaVehicleRig.js';
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Original grand-touring SUV: broad shoulders, substantial glazed cabin and a
  * gently falling tail. All panels are lofted skins, never a solid cabin block. */
 export function createVillaSuvModel(parent: THREE.Object3D): {
@@ -116,7 +114,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   for (const x of [-.12, .12]) wheel.box(x, .04, .04, .03, .06, .01, metal, .002);
   const wheelMarker = new THREE.Object3D(); wheelMarker.name = 'suv-wheel-top-marker'; wheelMarker.position.set(0, .19, 0); wheel.root.add(wheelMarker);
   wheel.root.userData = { localAxis: 'z', steeringRatio: 4.5, rightInputClockwiseFromSeat: true }; steering.finish(); wheel.finish();
-  const doors: { root: THREE.Group; bounds: THREE.Box3 }[] = [];
+  const doors: VillaRoadVehicleDoorNode[] = [];
   for (const side of [1, -1]) {
     const pivot = new THREE.Group(); pivot.name = side === 1 ? 'suv-driver-door' : 'suv-passenger-door'; pivot.position.set(side * .99, 0, 1.05); pivot.userData = { animated: true, side, hinge: [side * .99, 0, 1.05] }; root.add(pivot);
     const door = new VillaModelBuilder(pivot, `suv-door-${side}`);
@@ -131,49 +129,25 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
     door.finish();
     // Expanded upward with the refitted cabin. Same collider objects/hinges and
     // driver-only operation; bounds now contain the actual complete door leaf.
-    doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.23 : -.012, .28, -1.69), new THREE.Vector3(side === 1 ? .012 : .23, 1.70, .015)) });
+    doors.push({ root: pivot, bounds: new THREE.Box3(new THREE.Vector3(side === 1 ? -.23 : -.012, .28, -1.69), new THREE.Vector3(side === 1 ? .012 : .23, 1.70, .015)), driver: side === 1 });
   }
   for (const builder of [body, cabin, glazing, roofHeaders]) builder.finish();
   finishCabinStock(root, 'saddle', wood, insert);
-  finishCoachPaint(root,paint,axles,.42);
-  const updateContact=motorContact(root,tyres,.858,1.45,2.44);
-  const localBody = new THREE.Box3(new THREE.Vector3(-VILLA_SUV_LIMITS.halfWidth, 0, -VILLA_SUV_LIMITS.halfLength), new THREE.Vector3(VILLA_SUV_LIMITS.halfWidth, VILLA_SUV_LIMITS.height, VILLA_SUV_LIMITS.halfLength));
-  const nodes = [{ root, bounds: localBody }, ...doors], world = new THREE.Box3(), query = new THREE.Vector3();
-  const colliders: VillaCollider[] = nodes.map(() => ({ ...VILLA_SUV.body })), inverses = nodes.map(() => new THREE.Matrix4());
-  registerVillaSuvColliders(colliders);
-  for (let i = 0; i < nodes.length; i++) setVillaColliderNarrowPhase(colliders[i], (p, height) => {
-    if (p.y + height <= colliders[i].minY || p.y >= colliders[i].maxY) return false;
-    query.set(p.x, p.y, p.z).applyMatrix4(inverses[i]); const b = nodes[i].bounds;
-    return Math.hypot(query.x - THREE.MathUtils.clamp(query.x, b.min.x, b.max.x), query.z - THREE.MathUtils.clamp(query.z, b.min.z, b.max.z)) < PLAYER_RADIUS;
+  finishCoachPaint(root, paint, axles, .42);
+  return bindVillaRoadVehicleRig<{ suv?: VillaSuvState; suvDoorOpen?: boolean }, VillaSuvState>({
+    root,
+    wheelRotor: wheel.root,
+    localBody: new THREE.Box3(new THREE.Vector3(-VILLA_SUV_LIMITS.halfWidth, 0, -VILLA_SUV_LIMITS.halfLength), new THREE.Vector3(VILLA_SUV_LIMITS.halfWidth, VILLA_SUV_LIMITS.height, VILLA_SUV_LIMITS.halfLength)),
+    initialBody: VILLA_SUV.body,
+    doors,
+    openAngle: -1.13,
+    maxSteer: .55,
+    fallbackPose: createVillaSuv(),
+    selectPose: state => state.suv,
+    isDoorOpen: state => Boolean(state.suvDoorOpen),
+    registerColliders: registerVillaSuvColliders,
+    updateContact: motorContact(root, tyres, .858, 1.45, 2.44),
+    updateCockpit: pose => readSpeed(pose.speed),
+    seedState: {},
   });
-  const updateColliders = () => {
-    root.updateWorldMatrix(true, true);
-    for (let i = 0; i < nodes.length; i++) {
-      inverses[i].copy(nodes[i].root.matrixWorld).invert(); world.copy(nodes[i].bounds).applyMatrix4(nodes[i].root.matrixWorld);
-      Object.assign(colliders[i], { minX: world.min.x, maxX: world.max.x, minY: world.min.y, maxY: world.max.y, minZ: world.min.z, maxZ: world.max.z });
-    }
-  };
-  const fallback = createVillaSuv(); let progress = 0, previousTime: number | undefined, previousPose = '';
-  const update = (time: number, state: { suv?: VillaSuvState; suvDoorOpen?: boolean }): boolean => {
-    if (!Number.isFinite(time)) return false;
-    const candidate = state.suv ?? fallback, pose = [candidate.x, candidate.z, candidate.yaw].every(Number.isFinite) ? candidate : fallback;
-    const terrain = villaTerrainOrientation(pose.x, pose.z, pose.yaw), wheelAngle = THREE.MathUtils.clamp(pose.steering || 0, -.55, .55) * 4.5;
-    const signature = [pose.x, terrain.y, pose.z, pose.yaw, wheelAngle].join('/'), moved = signature !== previousPose; previousPose = signature;
-    root.position.set(pose.x, terrain.y, pose.z); root.rotation.set(terrain.pitch, pose.yaw, terrain.roll, terrain.order); wheel.root.rotation.z = wheelAngle;
-    const target = state.suvDoorOpen ? 1 : 0, before = progress;
-    if (time === 0 || (previousTime !== undefined && time < previousTime)) progress = target;
-    else if (previousTime !== undefined) {
-      const delta = Math.max(0, time - previousTime) / CAR_DOOR_SECONDS;
-      progress = target > progress ? Math.min(target, progress + delta) : Math.max(target, progress - delta);
-      if (Math.abs(progress - target) < 1e-9) progress = target;
-    }
-    previousTime = time;
-    const speedChanged=readSpeed(pose.speed);
-    if (!moved && before === progress) return speedChanged;
-    if (moved) updateContact();
-    for (const door of doors) door.root.rotation.y = door.root.userData.side === 1 ? -1.13 * smooth(progress) : 0;
-    updateColliders(); return true;
-  };
-  update(0, {});
-  return { colliders, update, get doorProgress() { return progress; } };
 }

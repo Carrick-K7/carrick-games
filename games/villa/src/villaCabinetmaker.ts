@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { board, casting, loft, rail, rectRing, sheet, stock, turn, type FurnitureKit, type Point } from './villaFurnitureForms.js';
+import { board, casting, loft, rail, sheet, stock, turn, type FurnitureKit } from './villaFurnitureForms.js';
 import { seatPad } from './villaFurnitureTextiles.js';
 
 /** Dressed timber has faces, not tubular rings. Project on the long axis of

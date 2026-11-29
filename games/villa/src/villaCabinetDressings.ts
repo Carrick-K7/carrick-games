@@ -36,7 +36,7 @@ export function fittedVeneer(color: string, tint: number) {
 /** Chart each piece BEFORE it is placed/batched. U is along the long stock,
  * the flat door's rails turn 90 degrees relative to its stiles. V is cross-grain.
  * Short end cuts pick up the cross-section rather than the broad face's chart. */
-export function fittedChart(g: THREE.BufferGeometry, mat: THREE.Material, offset = 0) {
+function fittedChart(g: THREE.BufferGeometry, mat: THREE.Material, offset = 0) {
   if (!mat.userData.villaInteriorFinish && !mat.userData.fittedCloth) return g;
   g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const p = g.getAttribute('position'), normal = g.getAttribute('normal'), uv = new Float32Array(2 * p.count);
