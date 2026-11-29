@@ -36,6 +36,8 @@ export interface SignalSnapshot {
 export interface BusSnapshot {
   distance: number;
   travelledMeters: number;
+  /** Signed path length since the last reset/jump; wheels spin from this, not route mileage. */
+  odometerMeters: number;
   speedKmh: number;
   running: boolean;
   finished: boolean;
@@ -134,7 +136,7 @@ export class BusSimulation {
   private currentIndex = 0;
   private mode: DriveMode = 'auto';
   private clockSeconds = 0;
-  private signalConstraint = true;
+  private signalConstraint = false;
   private signalViolations = 0;
   private readonly passedSignals = new Set<string>();
   private manualX = 0;
@@ -144,6 +146,7 @@ export class BusSimulation {
   private autoYawRate = 0;
   private offRoute = 0;
   private manualInput: ManualInput = { throttle: false, brake: false, left: false, right: false };
+  private odometer = 0;
   private throttlePedal = 0;
   private brakePedal = 0;
   private steerAngle = 0;
@@ -171,6 +174,7 @@ export class BusSimulation {
     this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0; this.pitch = 0; this.roll = 0; this.heave = 0;
     this.longitudinalAccel = 0; this.lateralAccel = 0;
     this.manualInput = { throttle: false, brake: false, left: false, right: false };
+    this.odometer = 0;
     const pose = sampleRoute(this.route.points, this.distance);
     this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading; this.offRoute = 0;
     this.autoHeading = this.tangentAt(this.distance); this.autoYawRate = 0;
@@ -185,6 +189,10 @@ export class BusSimulation {
       this.manualX = pose.x; this.manualY = pose.y;
       this.manualHeading = this.mode === 'auto' ? this.autoHeading : pose.heading;
       this.offRoute = 0;
+      // 手动接管 = 驾驶员接管：自动控制器与残留踏板全部归零，不给油就不动。
+      // 验收：手动模式 5 s 无输入位移 < 0.5 m（切换瞬间也不许靠惯性自己走）。
+      this.speed = 0; this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0;
+      this.autoYawRate = 0; this.longitudinalAccel = 0; this.lateralAccel = 0;
     } else {
       const nearest = nearestRoute(this.route.points, this.manualX, this.manualY);
       this.distance = nearest.mileage;
@@ -210,7 +218,7 @@ export class BusSimulation {
     const pose = sampleRoute(this.route.points, this.distance);
     this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading;
     this.autoHeading = this.tangentAt(this.distance); this.autoYawRate = 0;
-    this.offRoute = 0; this.longitudinalAccel = 0; this.lateralAccel = 0;
+    this.offRoute = 0; this.longitudinalAccel = 0; this.lateralAccel = 0; this.odometer = 0;
     // Do not immediately re-open the doors of the stop we were placed at.
     this.lastDockedStop = this.route.stops[this.currentIndex].id;
     this.passedSignals.clear();
@@ -289,6 +297,11 @@ export class BusSimulation {
     this.autoYawRate = Math.max(-limit, Math.min(limit, this.autoYawRate + change));
     const next = this.autoHeading + this.autoYawRate * dt;
     this.autoHeading = Math.atan2(Math.sin(next), Math.cos(next));
+    // 车轮要真的跟着转向：自动模式把实际横摆角速度反解成前轮转角。
+    const speed = Math.abs(this.speed);
+    this.steerAngle = speed < 0.3
+      ? 0
+      : Math.max(-K8_MAX_STEER_RAD, Math.min(K8_MAX_STEER_RAD, Math.atan((K8_WHEELBASE_M * this.autoYawRate) / speed)));
   }
   private autoCurvature() {
     const delta = Math.atan2(
@@ -385,6 +398,7 @@ export class BusSimulation {
       return;
     }
     this.distance += step;
+    this.odometer += step;
     const curvature = this.autoCurvature();
     this.lateralAccel = this.speed * this.speed * curvature;
     this.checkSignalCrossing(previousDistance);
@@ -415,6 +429,7 @@ export class BusSimulation {
     this.manualHeading += yawRate * dt;
     this.manualX += Math.cos(this.manualHeading) * this.speed * dt;
     this.manualY += Math.sin(this.manualHeading) * this.speed * dt;
+    this.odometer += this.speed * dt;
     this.lateralAccel = this.speed * yawRate;
     const nearest = nearestRoute(this.route.points, this.manualX, this.manualY);
     this.distance = nearest.mileage;
@@ -444,6 +459,7 @@ export class BusSimulation {
     return {
       distance: this.distance,
       travelledMeters: Math.max(0, this.distance - first),
+      odometerMeters: Math.max(0, this.odometer),
       speedKmh: this.speed * 3.6,
       running: this.running, finished: this.finished, dwelling: this.doorStation !== null,
       currentStop: this.route.stops[this.currentIndex], nextStop: this.route.stops[this.currentIndex + 1] || null,
