@@ -23,11 +23,22 @@ export interface BusRoute extends SimRoute {
   centerPoints: { x: number; y: number }[];
   amapReference: { x: number; y: number }[];
   wayIds: string[];
-  stops: SimStop[];
+  stops: RoadStop[];
+  inferredConnectors?: { id: string; note: string; source: string; from: SimPoint; to: SimPoint; lengthM: number }[];
 }
-export interface RoadSegment { a: SimPoint; b: SimPoint; width: number; highway: string; source: string }
+/** A stop keeps the Amap coordinate plus the lane anchor used to place its kerb platform. */
+export interface RoadStop extends SimStop {
+  anchorX?: number;
+  anchorY?: number;
+  laneWidth?: number;
+}
+export interface RoadSegment {
+  wayId?: string;
+  a: SimPoint; b: SimPoint; width: number; highway: string; source: string;
+  oneway?: boolean; lanes?: number; laneWidth?: number;
+}
 export interface BuildingBlock { id: string; polygon: SimPoint[]; height: number; source: string }
-export interface ChunkData { key: string; roads: RoadSegment[]; buildings: BuildingBlock[]; stops: SimStop[] }
+export interface ChunkData { key: string; roads: RoadSegment[]; buildings: BuildingBlock[]; stops: RoadStop[] }
 interface SimPoint { x: number; y: number }
 export type AssetResolver = (path: string) => string;
 

@@ -2,11 +2,66 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { chunkKey, localReference, polylineLength, toLocal } from './geo.mjs';
-import { attachStops, buildRoadNetwork, matchPolyline, matchedRoutePoints, roadProfile } from './road-network.mjs';
+import { chunkKey, localReference, pointAtDistance, polylineLength, toLocal } from './geo.mjs';
+import { attachStops, buildRoadNetwork, candidateEdges, matchPolyline, matchedRoutePoints, roadProfile } from './road-network.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const PACKS = resolve(APP, 'public/packs');
+
+// The Amap M288 outbound polyline turns around on 坂雪岗大道 at local y=-5255
+// (southbound carriageway to northbound carriageway). OSM maps the two
+// carriageways but not the median opening, so a pure OSM match detours 80 m
+// south to the roundabout and back. The connector below is derived from the
+// Amap line; it is the only synthetic road byte in the frozen corridor.
+const AMAP_INFERRED_CONNECTORS = [{
+  id: 'm288-amap-uturn-1',
+  aWay: '776892286',
+  bWay: '797641303',
+  y: -5255,
+  highway: 'service',
+  width: 6,
+  note: '高德 M288 去程在此掉头；OSM 缺中央开口连接段，按高德线补 6 m 宽连接段',
+}];
+
+function splitWayAtY(way, nodes, nodeById, y, nodeId) {
+  for (let index = 1; index < way.refs.length; index++) {
+    const a = nodeById.get(String(way.refs[index - 1])), b = nodeById.get(String(way.refs[index]));
+    if (!a || !b || Math.abs(b.y - a.y) < 0.01) continue;
+    if ((a.y - y) * (b.y - y) > 0) continue;
+    const t = (y - a.y) / (b.y - a.y);
+    if (t < 0 || t > 1) continue;
+    const node = { id: nodeId, x: a.x + (b.x - a.x) * t, y, tags: {} };
+    way.refs.splice(index, 0, nodeId);
+    nodeById.set(nodeId, node); nodes.push(node);
+    return node;
+  }
+  throw new Error(`Connector split failed on way ${way.id} at y=${y}`);
+}
+
+function addInferredConnectors(ways, nodes, nodeById) {
+  const added = [];
+  for (const spec of AMAP_INFERRED_CONNECTORS) {
+    const aWay = ways.find(way => String(way.id) === spec.aWay);
+    const bWay = ways.find(way => String(way.id) === spec.bWay);
+    if (!aWay || !bWay) throw new Error(`Connector ways ${spec.aWay}/${spec.bWay} are missing`);
+    const a = splitWayAtY(aWay, nodes, nodeById, spec.y, `${spec.id}-a`);
+    const b = splitWayAtY(bWay, nodes, nodeById, spec.y, `${spec.id}-b`);
+    ways.push({
+      id: spec.id, refs: [a.id, b.id], kind: 'road',
+      tags: {
+        highway: spec.highway, width: String(spec.width), lanes: '1', oneway: 'yes',
+        name: '坂雪岗大道掉头（高德线补）', 'm288:source': 'amap-inferred',
+      },
+    });
+    added.push({
+      id: spec.id, note: spec.note, source: 'amap-inferred',
+      from: { x: Number(a.x.toFixed(2)), y: Number(a.y.toFixed(2)) },
+      to: { x: Number(b.x.toFixed(2)), y: Number(b.y.toFixed(2)) },
+      lengthM: Number(Math.hypot(b.x - a.x, b.y - a.y).toFixed(2)),
+    });
+  }
+  return added;
+}
 
 function sha(text) { return createHash('sha256').update(text).digest('hex'); }
 function save(path, value, pretty = false) {
@@ -29,13 +84,28 @@ export function buildPacks() {
   const ways = wayRows.map(row => ({ ...row, refs: JSON.parse(row.refs), tags: JSON.parse(row.tags) }));
   const metadata = Object.fromEntries(db.prepare('SELECT key,value FROM metadata').all().map(row => [row.key, row.value]));
   db.close();
-  const origin = line.origin || localReference(line.polyline), nodeMap = new Map(nodes.map(node => [String(node.id), node]));
+  const origin = line.origin || localReference(line.polyline);
+  const nodeById = new Map(nodes.map(node => [String(node.id), node]));
+  const inferredConnectors = addInferredConnectors(ways, nodes, nodeById);
+  const nodeMap = new Map(nodes.map(node => [String(node.id), node]));
   const sourcePoints = line.polyline.map(point => toLocal(point, origin));
   const network = buildRoadNetwork(ways.filter(way => way.kind === 'road'), nodes);
   console.log(`Directed graph: ${network.edges.length} edges; matching ${sourcePoints.length} Amap points`);
   const match = matchPolyline(network, sourcePoints);
   const route = matchedRoutePoints(match);
-  const stops = attachStops(line, route.lane, origin);
+  const stops = attachStops(line, route.lane, origin).map(stop => {
+    // The stop coordinate stays the Amap coordinate. The anchor is the bus-lane
+    // point at the same mileage, so the rendered platform can sit on the right
+    // kerb of the lane the bus actually uses instead of being re-snapped to an
+    // arbitrary nearby road (a side street or the opposite carriageway).
+    const anchor = pointAtDistance(route.lane, stop.routeDistance);
+    const hit = candidateEdges(network, anchor, anchor.heading, 1)[0];
+    return {
+      ...stop,
+      anchorX: Number(anchor.x.toFixed(3)), anchorY: Number(anchor.y.toFixed(3)),
+      laneWidth: hit?.edge.profile.laneWidth ?? 3.5,
+    };
+  });
   const firstDistance = stops[0].routeDistance, lastDistance = stops.at(-1).routeDistance;
   const snappedDistanceMeters = lastDistance - firstDistance;
   const distanceDelta = Math.abs(snappedDistanceMeters - line.distanceMeters) / line.distanceMeters;
@@ -52,7 +122,14 @@ export function buildPacks() {
       if (!profile) continue;
       for (let i = 1; i < points.length; i++) {
         const a = points[i - 1], b = points[i], mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        chunk(chunkKey(mid)).roads.push({ a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, width: profile.width, highway: profile.highway, source: profile.source });
+        chunk(chunkKey(mid)).roads.push({
+          wayId: String(way.id),
+          a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, width: profile.width,
+          highway: profile.highway, source: profile.source,
+          oneway: profile.oneway !== 0,
+          lanes: profile.forward + profile.backward,
+          laneWidth: profile.laneWidth,
+        });
       }
     } else if (way.kind === 'building' && points.length >= 4) {
       const polygon = points.map(point => ({ x: point.x, y: point.y }));
@@ -63,9 +140,11 @@ export function buildPacks() {
     }
   }
   for (const stop of stops) {
-    const point = route.lane[Math.min(route.lane.length - 1, 0)];
     const at = toLocal(stop, origin);
-    chunk(chunkKey(at)).stops.push({ id: stop.id, name: stop.name, sequence: stop.sequence, x: at.x, y: at.y, routeDistance: stop.routeDistance });
+    chunk(chunkKey(at)).stops.push({
+      id: stop.id, name: stop.name, sequence: stop.sequence, x: at.x, y: at.y,
+      routeDistance: stop.routeDistance, anchorX: stop.anchorX, anchorY: stop.anchorY, laneWidth: stop.laneWidth,
+    });
   }
   mkdirSync(PACKS, { recursive: true });
   const chunkEntries = [];
@@ -79,7 +158,7 @@ export function buildPacks() {
     schemaVersion: 1, id: 'm288', name: 'M288', origin,
     sourceDistanceMeters: line.distanceMeters, snappedDistanceMeters,
     points: route.lane, centerPoints: route.center, amapReference: sourcePoints,
-    stops, wayIds: route.wayIds,
+    stops, wayIds: route.wayIds, inferredConnectors,
   };
   const routeReceipt = save(resolve(PACKS, 'm288-route.json'), routeValue);
   const manifest = {

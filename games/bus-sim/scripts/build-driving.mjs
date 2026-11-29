@@ -151,7 +151,13 @@ const driving = {
 };
 const receipt = save(resolve(PACKS, 'driving.json'), driving);
 const updated = { ...manifest, drivingUrl: 'packs/driving.json', drivingBytes: receipt.bytes, drivingSha256: receipt.sha256 };
-save(manifestPath, updated);
+const manifestReceipt = save(manifestPath, updated);
+// The version manifest is written by build-packs before the driving pack exists;
+// keep its runtime receipt in sync with the final public manifest.
+const versionPath = resolve(APP, 'data/manifest.json');
+const version = JSON.parse(readFileSync(versionPath, 'utf8'));
+version.runtime = { manifest: 'public/packs/manifest.json', bytes: manifestReceipt.bytes, sha256: manifestReceipt.sha256 };
+writeFileSync(versionPath, `${JSON.stringify(version, null, 2)}\n`);
 console.log(JSON.stringify({
   landmarks: landmarks.map(item => ({ name: item.name, mileage: item.mileage, height: item.height, heightSource: item.heightSource })),
   signals: signals.length, speedLimits: speedLimits.length, distanceMeters: driving.totalDistanceMeters,

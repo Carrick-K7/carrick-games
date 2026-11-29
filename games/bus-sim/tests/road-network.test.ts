@@ -8,6 +8,17 @@ describe('directed OSM road network', () => {
     expect(profile.forward).toBe(3); expect(profile.backward).toBe(0);
   });
 
+  it('prefers OSM width, then OSM lanes, and only then the class fallback', () => {
+    const width = roadProfile({ highway: 'primary', oneway: 'yes', lanes: '2', width: '8.2' });
+    expect(width.width).toBe(8.2); expect(width.source).toBe('osm-width');
+    const lanes = roadProfile({ highway: 'primary', oneway: 'yes', lanes: '2' });
+    expect(lanes.width).toBe(7); expect(lanes.source).toBe('osm-lanes');
+    const directional = roadProfile({ highway: 'primary', 'lanes:forward': '2', 'lanes:backward': '2' });
+    expect(directional.width).toBe(14); expect(directional.source).toBe('osm-lanes');
+    const fallback = roadProfile({ highway: 'primary', oneway: 'yes' });
+    expect(fallback.width).toBe(10.5); expect(fallback.source).toBe('inferred');
+  });
+
   it('honours explicit width/lanes and rejects bus-forbidden roads', () => {
     expect(roadProfile({ highway: 'secondary', lanes: '6', width: '18.5' }).width).toBe(18.5);
     expect(roadProfile({ highway: 'service', bus: 'no' })).toBeNull();
@@ -36,5 +47,19 @@ describe('directed OSM road network', () => {
     expect(route.wayIds).toEqual(['101']);
     expect(route.lane.every(point => Math.abs(point.y + 3.5) < 1e-8)).toBe(true);
     expect(route.lane[0].y).not.toBe(0);
+  });
+
+  it('puts the rightmost lane on the right of a two-way road', () => {
+    const nodes = [{ id: 1, x: 0, y: 0 }, { id: 2, x: 1000, y: 0 }];
+    const ways = [{ id: 201, refs: [1, 2], tags: { highway: 'primary', lanes: '4' } }];
+    const network = buildRoadNetwork(ways, nodes);
+    expect(network.edges).toHaveLength(2);
+    const forward = network.edges.find(edge => edge.heading < 1)!;
+    expect(forward.profile.oneway).toBe(0);
+    expect(forward.laneOffset).toBeCloseTo(-5.25, 8);
+    const source = Array.from({ length: 21 }, (_, i) => ({ x: i * 50, y: 0 }));
+    const route = matchedRoutePoints(matchPolyline(network, source));
+    expect(route.wayIds).toEqual(['201']);
+    expect(route.lane.every(point => Math.abs(point.y + 5.25) < 1e-8)).toBe(true);
   });
 });

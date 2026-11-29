@@ -1,6 +1,6 @@
 import {
-  K8_DYNAMICS, K8_SPECS, k8BrakeDecelMps2, k8DoorsMayOpen, k8OperatingMassKg, k8ResistanceAccelMps2,
-  k8TractionAccelMps2, nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal,
+  K8_DYNAMICS, K8_SPECS, k8BrakeDecelMps2, k8DoorsMayOpen, k8DriveAccelMps2, k8OperatingMassKg, k8ResistanceAccelMps2,
+  nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal,
 } from './driving';
 
 export interface SimPoint { x: number; y: number }
@@ -72,10 +72,27 @@ export const K8_MASS_KG = k8OperatingMassKg();
 export const K8_MAX_SPEED_KMH = K8_SPECS.maxSpeedKmh;
 export const K8_WHEELBASE_M = K8_SPECS.wheelbaseM;
 export const K8_MAX_STEER_RAD = K8_DYNAMICS.maxSteerAngleRad;
+/** First-order response of the auto-mode yaw rate (seconds). */
+export const AUTO_YAW_TAU_S = 0.15;
+/** Physical yaw-rate limit of the K8 at a given speed. */
+export function k8MaxYawRateRadPerS(speedMps: number) {
+  return Math.abs(speedMps) / K8_WHEELBASE_M * Math.tan(K8_MAX_STEER_RAD);
+}
+
+const routeLengthCache = new WeakMap<SimPoint[], number>();
+function cachedRouteLength(points: SimPoint[]) {
+  let total = routeLengthCache.get(points);
+  if (total === undefined) {
+    total = 0;
+    for (let index = 1; index < points.length; index++) total += Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y);
+    routeLengthCache.set(points, total);
+  }
+  return total;
+}
 
 export function sampleRoute(points: SimPoint[], distance: number) {
   if (points.length < 2) throw new Error('Route requires two points');
-  const total = points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
+  const total = cachedRouteLength(points);
   let target = Math.max(0, Math.min(total, distance)), walked = 0;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i], length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -123,6 +140,8 @@ export class BusSimulation {
   private manualX = 0;
   private manualY = 0;
   private manualHeading = 0;
+  private autoHeading = 0;
+  private autoYawRate = 0;
   private offRoute = 0;
   private manualInput: ManualInput = { throttle: false, brake: false, left: false, right: false };
   private throttlePedal = 0;
@@ -154,6 +173,7 @@ export class BusSimulation {
     this.manualInput = { throttle: false, brake: false, left: false, right: false };
     const pose = sampleRoute(this.route.points, this.distance);
     this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading; this.offRoute = 0;
+    this.autoHeading = this.tangentAt(this.distance); this.autoYawRate = 0;
   }
   start() { if (!this.finished) this.running = true; }
   pause() { this.running = false; }
@@ -162,13 +182,16 @@ export class BusSimulation {
     if (mode === this.mode) return;
     if (mode === 'manual') {
       const pose = sampleRoute(this.route.points, this.distance);
-      this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading;
+      this.manualX = pose.x; this.manualY = pose.y;
+      this.manualHeading = this.mode === 'auto' ? this.autoHeading : pose.heading;
       this.offRoute = 0;
     } else {
       const nearest = nearestRoute(this.route.points, this.manualX, this.manualY);
       this.distance = nearest.mileage;
       this.currentIndex = this.indexAtDistance(this.distance);
       this.offRoute = nearest.distance;
+      this.autoHeading = this.tangentAt(this.distance);
+      this.autoYawRate = 0;
     }
     this.mode = mode;
   }
@@ -176,6 +199,22 @@ export class BusSimulation {
     this.manualInput = { ...this.manualInput, ...input };
   }
   setSignalConstraint(enabled: boolean) { this.signalConstraint = enabled; }
+  /** Evidence/test hook: place the bus at a route mileage without changing routes. */
+  jumpTo(distance: number) {
+    const total = this.route.stops[this.route.stops.length - 1].routeDistance;
+    this.distance = Math.max(this.route.stops[0].routeDistance, Math.min(total, distance));
+    this.speed = 0; this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0;
+    this.doorStation = null; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorSettle = 0; this.doorHold = 0;
+    this.currentIndex = this.indexAtDistance(this.distance);
+    this.running = false; this.finished = false;
+    const pose = sampleRoute(this.route.points, this.distance);
+    this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading;
+    this.autoHeading = this.tangentAt(this.distance); this.autoYawRate = 0;
+    this.offRoute = 0; this.longitudinalAccel = 0; this.lateralAccel = 0;
+    // Do not immediately re-open the doors of the stop we were placed at.
+    this.lastDockedStop = this.route.stops[this.currentIndex].id;
+    this.passedSignals.clear();
+  }
 
   private indexAtDistance(distance: number) {
     let index = 0;
@@ -200,7 +239,7 @@ export class BusSimulation {
     }
   }
   private tractionAccel(speed: number, throttle: number) {
-    return k8TractionAccelMps2(speed, throttle, K8_MASS_KG);
+    return k8DriveAccelMps2(speed, throttle, K8_MASS_KG);
   }
   private brakeDecel(pedal: number) {
     return k8BrakeDecelMps2(pedal);
@@ -228,10 +267,34 @@ export class BusSimulation {
     this.heave = Math.sin(this.clockSeconds * 8.5) * 0.012 + Math.sin(this.clockSeconds * 2.2) * 0.006;
     void routeCurvature;
   }
+  /** Continuous tangent at a distance: centre difference over ±2 m. */
+  private tangentAt(distance: number) {
+    const a = sampleRoute(this.route.points, distance - 2), b = sampleRoute(this.route.points, distance + 2);
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  }
+  private maxYawRate() { return k8MaxYawRateRadPerS(this.speed); }
+  /**
+   * Auto steering: continuous tangent -> physical yaw-rate clamp -> first-order
+   * low pass (0.15 s). Segment bearings would jump every ~48 m; this never does.
+   */
+  private updateAutoHeading(dt: number) {
+    const target = this.tangentAt(this.distance);
+    const delta = Math.atan2(Math.sin(target - this.autoHeading), Math.cos(target - this.autoHeading));
+    const limit = this.maxYawRate();
+    // The low-pass can be expressed as a bounded change of yaw rate, so the
+    // angular acceleration is explicitly limited by the same physical envelope.
+    const maxYawAccel = limit / AUTO_YAW_TAU_S;
+    const desired = Math.max(-limit, Math.min(limit, delta / Math.max(dt, 1e-3)));
+    const change = Math.max(-maxYawAccel * dt, Math.min(maxYawAccel * dt, desired - this.autoYawRate));
+    this.autoYawRate = Math.max(-limit, Math.min(limit, this.autoYawRate + change));
+    const next = this.autoHeading + this.autoYawRate * dt;
+    this.autoHeading = Math.atan2(Math.sin(next), Math.cos(next));
+  }
   private autoCurvature() {
-    const a = sampleRoute(this.route.points, Math.max(0, this.distance - 4));
-    const b = sampleRoute(this.route.points, this.distance + 4);
-    const delta = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
+    const delta = Math.atan2(
+      Math.sin(this.tangentAt(this.distance + 4) - this.tangentAt(this.distance - 4)),
+      Math.cos(this.tangentAt(this.distance + 4) - this.tangentAt(this.distance - 4)),
+    );
     return delta / 8;
   }
 
@@ -273,6 +336,7 @@ export class BusSimulation {
     if (this.doorStation !== null) { this.updateDoors(dt); return; }
     if (this.mode === 'manual') { this.updateManual(dt); return; }
     this.updateAuto(dt);
+    this.updateAutoHeading(dt);
   }
 
   private autoTarget(): { target: number; signal: TrafficSignal | null; red: boolean } {
@@ -331,7 +395,9 @@ export class BusSimulation {
     const input = this.manualInput;
     const throttle = input.throttle ? 1 : 0;
     let brake = input.brake ? 1 : 0;
-    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    // Positive steer angle is a positive (left) yaw in the map frame. Pressing
+    // A/left must therefore increase heading; pressing D/right must decrease it.
+    const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const steerTarget = steer * K8_MAX_STEER_RAD;
     const steerStep = (steer ? K8_DYNAMICS.steerRateRadPerS : K8_DYNAMICS.steerReturnRateRadPerS) * dt;
     this.steerAngle += Math.max(-steerStep, Math.min(steerStep, steerTarget - this.steerAngle));
@@ -371,7 +437,10 @@ export class BusSimulation {
 
   snapshot(): BusSnapshot {
     const first = this.route.stops[0].routeDistance;
-    const pose = this.mode === 'manual' ? { x: this.manualX, y: this.manualY, heading: this.manualHeading } : sampleRoute(this.route.points, this.distance);
+    const routePose = sampleRoute(this.route.points, this.distance);
+    const pose = this.mode === 'manual'
+      ? { x: this.manualX, y: this.manualY, heading: this.manualHeading }
+      : { ...routePose, heading: this.autoHeading };
     return {
       distance: this.distance,
       travelledMeters: Math.max(0, this.distance - first),

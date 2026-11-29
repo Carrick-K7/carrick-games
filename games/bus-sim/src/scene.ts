@@ -6,7 +6,7 @@ import { loadChunk, type AssetResolver, type BusManifest, type BusRoute, type Ch
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { buildK8Bus, type K8BusModel } from './bus-model';
-import { buildChunkDetails } from './road-details';
+import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
 import { QUALITY, isQuality, type QualityLevel } from './quality';
@@ -131,12 +131,29 @@ export class BusScene {
   private readonly landmarkIds: Set<string>;
   private readonly assetUrl?: AssetResolver;
   private readonly stopHeadings = new Map<string, number>();
+  private readonly routeMileage: number[] = [];
+  private readonly routeTotal: number;
+  private readonly orbit = { yaw: 0, pitch: 0, zoom: 1 };
+  private readonly baseCamera = new THREE.Vector3();
+  private pointer: { id: number; x: number; y: number } | null = null;
+  private guidanceRibbon: THREE.Mesh | null = null;
+  private guidanceRing: THREE.Mesh | null = null;
+  private readonly pointerDownHandler = (event: PointerEvent) => this.onPointerDown(event);
+  private readonly pointerMoveHandler = (event: PointerEvent) => this.onPointerMove(event);
+  private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
+  private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
   constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
     this.assetUrl = options.assetUrl;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
-    for (const stop of route.stops) this.stopHeadings.set(stop.id, sampleRoute(route.points, stop.routeDistance).heading);
+    let mileage = 0; this.routeMileage.push(0);
+    for (let index = 1; index < route.points.length; index++) {
+      mileage += Math.hypot(route.points[index].x - route.points[index - 1].x, route.points[index].y - route.points[index - 1].y);
+      this.routeMileage.push(mileage);
+    }
+    this.routeTotal = mileage;
+    for (const stop of route.stops) this.stopHeadings.set(stop.id, this.tangentAt(stop.routeDistance));
     this.renderer = new THREE.WebGLRenderer({ antialias: QUALITY[this.quality].antialias, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -153,6 +170,14 @@ export class BusScene {
       this.display.setAttribute('role', 'img');
       this.display.className = 'bus-canvas'; container.append(this.display);
     }
+    // Free look is opt-in: the camera keeps its normal framing until the player
+    // drags or wheels, and every view button resets the orbit.
+    this.display.style.touchAction = 'none';
+    this.display.addEventListener('pointerdown', this.pointerDownHandler);
+    this.display.addEventListener('pointermove', this.pointerMoveHandler);
+    this.display.addEventListener('pointerup', this.pointerUpHandler);
+    this.display.addEventListener('pointercancel', this.pointerUpHandler);
+    this.display.addEventListener('wheel', this.wheelHandler, { passive: false });
     const sky = this.createSky();
     this.sky = sky.mesh; this.skyTexture = sky.texture;
     this.scene.add(this.sky);
@@ -165,6 +190,7 @@ export class BusScene {
     this.routeLine = this.createRouteLine();
     this.createTerminalApron();
     this.createRouteRibbon();
+    this.createGuidance();
     const shadow = this.createBlobShadow();
     this.busShadow = shadow.mesh; this.shadowTexture = shadow.texture;
     this.bus = buildK8Bus(this.quality); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
@@ -223,7 +249,7 @@ export class BusScene {
     for (const [point, heading] of [[this.route.points[0], sampleRoute(this.route.points, 0).heading], [this.route.points[this.route.points.length - 1], sampleRoute(this.route.points, this.route.points.length - 1).heading]] as const) {
       const apron = new THREE.Mesh(new THREE.PlaneGeometry(24, 52), material);
       apron.rotation.x = -Math.PI / 2; apron.rotation.z = -Math.atan2(Math.cos(heading), -Math.sin(heading));
-      apron.position.set(point.x, 0.012, -point.y); group.add(apron);
+      apron.position.set(point.x, -0.01, -point.y); group.add(apron);
     }
     this.terminalApron = group; this.scene.add(group);
   }
@@ -231,11 +257,15 @@ export class BusScene {
   private createRouteRibbon() {
     if (this.routeRibbon) { this.scene.remove(this.routeRibbon); disposeObject(this.routeRibbon); }
     const points = this.route.points, positions: number[] = [], indices: number[] = [];
+    // This is the fallback lane surface under the OSM carriageways. It only shows
+    // where OSM has no road (the documented Amap U-turn connector), so it is one
+    // lane wide and sits below every OSM surface instead of fighting with it.
+    const halfWidth = 2.0;
     for (let index = 0; index < points.length; index++) {
       const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)];
       const dx = after.x - before.x, dy = after.y - before.y, length = Math.hypot(dx, dy) || 1;
-      const nx = -dy / length * 6.4, ny = dx / length * 6.4;
-      positions.push(points[index].x + nx, 0.008, -(points[index].y + ny), points[index].x - nx, 0.008, -(points[index].y - ny));
+      const nx = -dy / length * halfWidth, ny = dx / length * halfWidth;
+      positions.push(points[index].x + nx, -0.012, -(points[index].y + ny), points[index].x - nx, -0.012, -(points[index].y - ny));
       if (index < points.length - 1) {
         const base = index * 2;
         indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
@@ -244,8 +274,8 @@ export class BusScene {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices); geometry.computeVertexNormals();
-    const material = new THREE.MeshLambertMaterial({ color: 0x3d484d });
-    this.routeRibbon = new THREE.Mesh(geometry, material); this.routeRibbon.name = 'M288 fallback asphalt ribbon'; this.scene.add(this.routeRibbon);
+    const material = new THREE.MeshLambertMaterial({ color: 0x3d484d, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+    this.routeRibbon = new THREE.Mesh(geometry, material); this.routeRibbon.name = 'M288 fallback lane ribbon'; this.scene.add(this.routeRibbon);
   }
 
   private createRouteLine() {
@@ -253,6 +283,157 @@ export class BusScene {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0xe4b94c, transparent: true, opacity: 0.5, depthWrite: false }));
     line.name = 'Snapped M288 lane path'; line.visible = false; this.scene.add(line);
     return line;
+  }
+
+  private routePointAt(distance: number) {
+    const clamped = Math.max(0, Math.min(this.routeTotal, distance));
+    let low = 1, high = this.routeMileage.length - 1;
+    while (low < high) { const mid = (low + high) >> 1; if (this.routeMileage[mid] < clamped) low = mid + 1; else high = mid; }
+    const index = low, before = this.routeMileage[index - 1], span = this.routeMileage[index] - before || 1;
+    const a = this.route.points[index - 1], b = this.route.points[index], t = (clamped - before) / span;
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  }
+
+  /** Continuous tangent at a distance: centre difference over ±2 m, never a segment bearing. */
+  private tangentAt(distance: number) {
+    const a = this.routePointAt(distance - 2), b = this.routePointAt(distance + 2);
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  }
+
+  private orbitActive() { return this.orbit.yaw !== 0 || this.orbit.pitch !== 0 || Math.abs(this.orbit.zoom - 1) > 1e-3; }
+
+  setOrbit(yaw = 0, pitch = 0, zoom = 1) {
+    this.orbit.yaw = Math.max(-Math.PI, Math.min(Math.PI, yaw));
+    this.orbit.pitch = Math.max(-0.35, Math.min(1.2, pitch));
+    this.orbit.zoom = Math.max(0.35, Math.min(4, zoom));
+  }
+  getOrbit() { return { ...this.orbit }; }
+
+  private onPointerDown(event: PointerEvent) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    this.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    try { this.display.setPointerCapture(event.pointerId); } catch {}
+    event.preventDefault();
+  }
+  private onPointerMove(event: PointerEvent) {
+    if (!this.pointer || this.pointer.id !== event.pointerId) return;
+    const dx = event.clientX - this.pointer.x, dy = event.clientY - this.pointer.y;
+    this.pointer.x = event.clientX; this.pointer.y = event.clientY;
+    this.setOrbit(this.orbit.yaw - dx * 0.006, this.orbit.pitch + dy * 0.004, this.orbit.zoom);
+    event.preventDefault();
+  }
+  private onPointerUp(event: PointerEvent) {
+    if (!this.pointer || this.pointer.id !== event.pointerId) return;
+    this.pointer = null;
+    try { this.display.releasePointerCapture(event.pointerId); } catch {}
+  }
+  private onWheel(event: WheelEvent) {
+    event.preventDefault();
+    this.setOrbit(this.orbit.yaw, this.orbit.pitch, this.orbit.zoom * Math.exp(event.deltaY * 0.0012));
+  }
+
+  private aimCamera(bus: THREE.Vector3, fallbackTarget: THREE.Vector3) {
+    if (!this.orbitActive()) { this.camera.lookAt(fallbackTarget); return; }
+    const pivot = bus.clone().setY(1.6);
+    const offset = this.camera.position.clone().sub(pivot);
+    const baseRadius = offset.length() || 1;
+    const radius = Math.max(2, Math.min(2400, baseRadius * this.orbit.zoom));
+    const baseYaw = Math.atan2(offset.x, offset.z);
+    const basePitch = Math.asin(Math.max(-0.99, Math.min(0.99, offset.y / baseRadius)));
+    const yaw = baseYaw + this.orbit.yaw;
+    const pitch = Math.max(-0.25, Math.min(1.35, basePitch + this.orbit.pitch));
+    this.camera.position.set(
+      pivot.x + Math.sin(yaw) * Math.cos(pitch) * radius,
+      pivot.y + Math.sin(pitch) * radius,
+      pivot.z + Math.cos(yaw) * Math.cos(pitch) * radius,
+    );
+    this.camera.lookAt(pivot);
+  }
+
+  private createGuidance() {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 6 * 3), 3));
+    geometry.setDrawRange(0, 0);
+    const ribbon = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+      color: 0x3ce6c4, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false,
+      side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    }));
+    ribbon.name = 'route guidance'; ribbon.frustumCulled = false;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.85, 40), new THREE.MeshBasicMaterial({
+      color: 0xf6c85b, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false,
+      side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    }));
+    ring.name = 'next stop marker'; ring.rotation.x = -Math.PI / 2; ring.visible = false;
+    this.scene.add(ribbon, ring);
+    this.guidanceRibbon = ribbon; this.guidanceRing = ring;
+  }
+
+  private updateGuidance(snapshot: BusSnapshot) {
+    const ribbon = this.guidanceRibbon, ring = this.guidanceRing;
+    if (!ribbon || !ring) return;
+    const manual = snapshot.mode === 'manual';
+    (ribbon.material as THREE.MeshBasicMaterial).opacity = manual ? 0.72 : 0.24;
+    (ring.material as THREE.MeshBasicMaterial).opacity = manual ? 0.8 : 0.3;
+    ribbon.visible = !snapshot.finished;
+    const start = Math.min(this.routeTotal, snapshot.distance + 5);
+    const end = Math.min(this.routeTotal, snapshot.distance + 78);
+    const attribute = ribbon.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const positions = attribute.array as Float32Array;
+    let cursor = 0, vertex = 0;
+    const dash = 4.5, gap = 4.5, half = 0.24, y = 0.045;
+    for (let from = start; from + dash <= end && cursor + 18 <= positions.length; from += dash + gap) {
+      const a = this.routePointAt(from), b = this.routePointAt(from + dash);
+      const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
+      const nx = -dy / length * half, ny = dx / length * half;
+      positions.set([
+        a.x + nx, y, -(a.y + ny), b.x + nx, y, -(b.y + ny), b.x - nx, y, -(b.y - ny),
+        a.x + nx, y, -(a.y + ny), b.x - nx, y, -(b.y - ny), a.x - nx, y, -(a.y - ny),
+      ], cursor);
+      cursor += 18; vertex += 6;
+    }
+    attribute.needsUpdate = true; ribbon.geometry.setDrawRange(0, vertex);
+    const next = snapshot.nextStop;
+    if (next) {
+      const point = this.routePointAt(next.routeDistance);
+      ring.position.set(point.x, 0.04, -point.y);
+      ring.visible = true;
+    } else ring.visible = false;
+  }
+
+  guidanceAudit() {
+    const ribbon = this.guidanceRibbon;
+    const ring = this.guidanceRing;
+    return {
+      ribbon: ribbon ? (() => {
+        const box = new THREE.Box3().setFromObject(ribbon);
+        return { visible: ribbon.visible, drawRange: ribbon.geometry.drawRange, opacity: (ribbon.material as THREE.MeshBasicMaterial).opacity, renderOrder: ribbon.renderOrder, box: { min: box.min.toArray(), max: box.max.toArray() } };
+      })() : null,
+      ring: ring ? { visible: ring.visible, position: ring.position.toArray(), opacity: (ring.material as THREE.MeshBasicMaterial).opacity } : null,
+      orbit: { ...this.orbit }, routeTotal: this.routeTotal,
+    };
+  }
+
+  surfaceAudit() {
+    this.scene.updateMatrixWorld(true);
+    const wanted = new Set(['road surface', 'lane markings', 'centre line', 'M288 fallback lane ribbon']);
+    const boxes = new Map<string, { min: number; max: number }>();
+    this.scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry || !wanted.has(mesh.name)) return;
+      const box = new THREE.Box3().setFromObject(mesh);
+      if (!Number.isFinite(box.min.y)) return;
+      const current = boxes.get(mesh.name);
+      boxes.set(mesh.name, { min: Math.min(current?.min ?? Infinity, box.min.y), max: Math.max(current?.max ?? -Infinity, box.max.y) });
+    });
+    const roads = boxes.get('road surface');
+    const paint = ['lane markings', 'centre line'].map(name => boxes.get(name)).filter((box): box is { min: number; max: number } => Boolean(box));
+    const paintMin = paint.length ? Math.min(...paint.map(box => box.min)) : null;
+    return {
+      boxes: Object.fromEntries([...boxes].map(([name, box]) => [name, { min: Number(box.min.toFixed(4)), max: Number(box.max.toFixed(4)) }])),
+      paintMinY: paintMin === null ? null : Number(paintMin.toFixed(4)),
+      roadMaxY: roads ? Number(roads.max.toFixed(4)) : null,
+      paintAboveRoad: paintMin !== null && roads ? paintMin > roads.max + 0.002 : null,
+    };
   }
 
   private createBlobShadow() {
@@ -274,40 +455,9 @@ export class BusScene {
   private buildChunk(data: ChunkData) {
     const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings);
     group.name = `500m chunk ${data.key}`;
-    this.fixChunkSurfaces(group);
     setShadow(group, QUALITY[this.quality].shadows);
     this.scene.add(group);
     return group;
-  }
-
-  /**
-   * Scene-side cleanup for the shared road-details output (which line B owns):
-   * - road-details paints flat markings 16 cm above the asphalt, which reads as floating
-   *   bright plates from a low chase camera. Lower them onto the surface here.
-   * - overlapping road quads at the same height cause shimmering wedges at junctions;
-   *   give every asphalt mesh its own polygon offset so the crossing resolves deterministically.
-   */
-  private fixChunkSurfaces(group: THREE.Group) {
-    const MARKING_COLORS = new Set([0xf1f3e8, 0xe3b63c]);
-    const ASPHALT = 0x3d484d;
-    let asphaltIndex = 0;
-    group.traverse(object => {
-      const mesh = object as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.material || Array.isArray(mesh.material)) return;
-      const material = mesh.material as THREE.MeshStandardMaterial;
-      const color = material.color?.getHex();
-      if (color === undefined) return;
-      if (MARKING_COLORS.has(color)) {
-        // Bring flat paint from 16 cm down to 3 cm, just above the asphalt.
-        mesh.position.y = -0.13;
-        mesh.renderOrder = 2;
-      } else if (color === ASPHALT) {
-        // Overlapping road quads at identical height shimmer at junctions. A per-mesh 4 mm
-        // lift keeps each asphalt sheet above the ground and resolves the crossing order.
-        mesh.position.y = 0.018 + asphaltIndex * 0.004;
-        asphaltIndex++;
-      }
-    });
   }
 
   private unloadChunk(group: THREE.Group) {
@@ -441,9 +591,17 @@ export class BusScene {
     this.resize();
   }
   getQuality() { return this.quality; }
+  setMarkingWidthScale(scale: number) {
+    setMarkingWidthScale(scale);
+    this.stream.dispose();
+    this.stream = this.makeStream(error => console.warn('chunk reload', error));
+    this.resize();
+  }
+  getMarkingWidthScale() { return getMarkingWidthScale(); }
 
   setView(view: ViewMode) {
     this.view = view;
+    this.setOrbit(0, 0, 1);
     this.camera.far = view === 'overview' ? Math.max(5000, this.overviewExtent * 4) : QUALITY[this.quality].viewDistance;
     this.camera.updateProjectionMatrix();
     this.applyFog();
@@ -470,25 +628,27 @@ export class BusScene {
     if (this.signalWorld) updateSignalLights(this.signalWorld, this.driving, snapshot.clockSeconds);
     if (this.view === 'overview') {
       this.overviewTarget.copy(bus);
-      this.camera.position.set(x + 420, 780, -y + 520);
-      this.camera.lookAt(this.overviewTarget);
+      this.baseCamera.set(x + 420, 780, -y + 520);
       this.cameraTarget.copy(this.overviewTarget);
     } else if (this.view === 'street') {
       const position = bus.clone().addScaledVector(travel, 7).addScaledVector(right, 9.5).setY(4.2);
-      this.camera.position.copy(position);
+      this.baseCamera.copy(position);
       this.cameraTarget.copy(bus).addScaledVector(travel, 2).setY(2.0);
-      this.camera.lookAt(this.cameraTarget);
     } else {
       // Low chase camera behind and slightly to the bus's right: the road reads close and the
       // K8 front/middle doors stay visible along the body instead of a top-down diorama.
       const behind = bus.clone().addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
       const smoothing = 1 - Math.exp(-Math.max(0.001, dt) * 6);
-      if (this.camera.position.distanceTo(behind) > 90) this.camera.position.copy(behind);
-      else this.camera.position.lerp(behind, smoothing);
+      // Keep the orbit pivot on a stable base camera. Feeding the already-orbited
+      // camera back into the chase smoothing makes free look spiral toward the roof.
+      if (this.orbitActive() || this.baseCamera.distanceTo(behind) > 90) this.baseCamera.copy(behind);
+      else this.baseCamera.lerp(behind, smoothing);
       const target = bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7);
       this.cameraTarget.lerp(target, Math.min(1, Math.max(0.05, dt * 8)));
-      this.camera.lookAt(this.cameraTarget);
     }
+    this.camera.position.copy(this.baseCamera);
+    this.aimCamera(bus, this.cameraTarget);
+    this.updateGuidance(snapshot);
     this.sky.position.copy(this.camera.position);
     this.sky.scale.setScalar(this.camera.far * 0.9);
     if (this.horizon) {
@@ -550,7 +710,16 @@ export class BusScene {
 
   dispose() {
     this.resizeObserver?.disconnect(); this.stream.dispose();
+    this.display.removeEventListener('pointerdown', this.pointerDownHandler);
+    this.display.removeEventListener('pointermove', this.pointerMoveHandler);
+    this.display.removeEventListener('pointerup', this.pointerUpHandler);
+    this.display.removeEventListener('pointercancel', this.pointerUpHandler);
+    this.display.removeEventListener('wheel', this.wheelHandler);
     this.environmentTexture?.dispose(); this.environmentTexture = null; this.scene.environment = null;
+    if (this.routeRibbon) { this.scene.remove(this.routeRibbon); disposeObject(this.routeRibbon); this.routeRibbon = null; }
+    if (this.terminalApron) { this.scene.remove(this.terminalApron); disposeObject(this.terminalApron); this.terminalApron = null; }
+    if (this.guidanceRibbon) { this.scene.remove(this.guidanceRibbon); disposeObject(this.guidanceRibbon); this.guidanceRibbon = null; }
+    if (this.guidanceRing) { this.scene.remove(this.guidanceRing); disposeObject(this.guidanceRing); this.guidanceRing = null; }
     disposeObject(this.bus.root);
     this.busShadow.geometry.dispose(); disposeMaterial(this.busShadow.material as THREE.Material);
     this.shadowTexture.dispose();

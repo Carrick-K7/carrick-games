@@ -1,1 +1,1 @@
-{"key":"3,8","roads":[{"a":{"x":1503.4588242382017,"y":3989.5309379476807},"b":{"x":1496.867950433957,"y":4038.7984476487673},"width":7,"highway":"primary","source":"inferred"}],"buildings":[],"stops":[]}
+{"key":"3,8","roads":[{"wayId":"313268118","a":{"x":1503.4588242382017,"y":3989.5309379476807},"b":{"x":1496.867950433957,"y":4038.7984476487673},"width":7,"highway":"primary","source":"osm-lanes","oneway":true,"lanes":2,"laneWidth":3.5}],"buildings":[],"stops":[]}

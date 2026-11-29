@@ -41,6 +41,9 @@ async function bootstrap() {
   const controls = new BusControls(byId('scene'), simulation, scene);
   let previous = performance.now(), frameId = 0, lastHud = 0, announcedStop = '';
   let manualHeld = new Set<string>();
+  // Evidence hook: freeze the real-time loop so a script can advance exactly one
+  // simulation step per rendered frame (the software renderer is far below 60 fps).
+  let framePaused = false;
 
   function updateHud(snapshot: BusSnapshot, force = false) {
     const now = performance.now();
@@ -54,8 +57,9 @@ async function bootstrap() {
   function frame(now: number) {
     if (document.hidden) { frameId = 0; return; }
     const rawDt = Math.max(0, (now - previous) / 1000), dt = Math.min(0.1, rawDt); previous = now;
-    simulation.update(dt); const snapshot = simulation.snapshot();
-    scene.render(snapshot, dt, rawDt); updateHud(snapshot);
+    if (!framePaused) simulation.update(dt);
+    const snapshot = simulation.snapshot();
+    scene.render(snapshot, framePaused ? 0 : dt, rawDt); updateHud(snapshot);
     frameId = requestAnimationFrame(frame);
   }
   function resumeRendering() { if (document.hidden || frameId) return; previous = performance.now(); frameId = requestAnimationFrame(frame); }
@@ -95,6 +99,13 @@ async function bootstrap() {
       setSignalConstraint: (enabled: boolean) => { simulation.setSignalConstraint(enabled); return debug.getState(); },
       setQuality: (level: 'low' | 'medium' | 'high' | 'ultra') => { scene.setQuality(level); return debug.getState(); },
       setView: (view: ViewMode) => { controls.setView(view); return debug.getState(); },
+      setDistance: (distance: number) => { simulation.jumpTo(distance); const state = simulation.snapshot(); scene.render(state, 0.1); updateHud(state, true); return debug.getState(); },
+      setOrbit: (yaw: number, pitch: number, zoom: number) => { scene.setOrbit(yaw, pitch, zoom); const state = simulation.snapshot(); scene.render(state, 0.1); updateHud(state, true); return scene.getOrbit(); },
+      getOrbit: () => scene.getOrbit(),
+      surfaceAudit: () => scene.surfaceAudit(),
+      guidanceAudit: () => scene.guidanceAudit(),
+      setMarkingWidthScale: (scale: number) => { scene.setMarkingWidthScale(scale); return scene.getMarkingWidthScale(); },
+      setFramePaused: (paused: boolean) => { framePaused = Boolean(paused); return framePaused; },
       resetPerformance: () => scene.resetPerformance(),
     };
     Object.defineProperty(window, '__CARRICK_BUS_SIM__', { value: debug, configurable: true });

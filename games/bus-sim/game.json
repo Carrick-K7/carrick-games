@@ -70,6 +70,11 @@
         "audience": "all",
         "text": "Outbound M288 only; data is frozen offline. Signal timing is an explicit default marked as inferred, not surveyed.",
         "textZh": "仅 M288 去程；数据离线冻结。信号配时无 OSM 实测，使用明确标注为推定的默认周期。"
+      },
+      {
+        "audience": "all",
+        "text": "Drag the scene to look around and use the wheel to zoom; any camera button resets free look.",
+        "textZh": "拖拽画面环视、滚轮缩放；点任一视角按钮复位。"
       }
     ]
   }

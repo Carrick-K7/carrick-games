@@ -153,6 +153,10 @@ export const K8_DYNAMICS = {
   maxTractionN: 13000,
   /** 推定：低速段功率计算下限，避免静止时力发散 */
   tractionSpeedFloorMps: 2.2,
+  /** 可玩性标定（非公告）：仿真轮上驱动功率；公告 90 kW 无法达到试玩要求的 0–50 km/h 成绩 */
+  drivePowerKw: 152,
+  /** 可玩性标定（非公告）：起步加速度上限，保留公交平顺起步 */
+  driveLaunchAccelMps2: 1.55,
   /** 推定：滚动阻力系数 0.012 */
   rollingResistanceCoeff: 0.012,
   /** 推定：迎风面积 × 风阻系数 ≈ 6.4 m² */
@@ -238,6 +242,8 @@ export const K8_DYNAMICS_SOURCES: Record<K8DynamicsKey, string> = {
   simMassKg: '计算值：整备 12650 + 20 × 65 = 13950 kg；总质量 17800 kg 由公告给出',
   maxTractionN: '推定：公告无轮上扭矩，按 90 kW 电机与公交起步限扭取 13000 N',
   tractionSpeedFloorMps: '推定：避免 P/v 在静止时发散的数值下限',
+  drivePowerKw: '可玩性标定，非公告：公告 90 kW 在 13.9 m/s 仅余约 6.4 kN，0–50 km/h 会慢到约 25 s；试玩要求 12–15 s，因此使用独立的仿真驱动包线',
+  driveLaunchAccelMps2: '可玩性标定，非公告：起步加速度上限 1.55 m/s²，保留十米级公交的平顺起步',
   rollingResistanceCoeff: '推定：城市公交滚动阻力经验值 0.012',
   aeroDragAreaM2: '推定：10 米级客车迎风面积 × 风阻系数经验值',
   airDensityKgM3: '物理常量：标准大气密度 1.2 kg/m³',
@@ -285,6 +291,19 @@ export function k8TractionAccelMps2(speedMps: number, throttle01: number, massKg
   const powerW = K8_SPECS.motorPeakKw * 1000;
   const force = Math.min(K8_DYNAMICS.maxTractionN, powerW / Math.max(K8_DYNAMICS.tractionSpeedFloorMps, speedMps));
   return force * clamp01(throttle01) / Math.max(1, massKg);
+}
+
+/**
+ * Simulation-only drive envelope. It is calibrated so a full-throttle launch
+ * reaches 50 km/h in about 13 s. It deliberately is not the published 90 kW
+ * motor curve: that motor is power-limited to ~6.4 kN at 13.9 m/s and would
+ * take roughly 25 s. Braking, steering and body motion keep their own inferred
+ * parameters, so the heavy-bus feel is preserved outside the launch.
+ */
+export function k8DriveAccelMps2(speedMps: number, throttle01: number, massKg: number = K8_DYNAMICS.simMassKg): number {
+  const speed = Math.max(0.5, Math.abs(speedMps));
+  const powerAccel = (K8_DYNAMICS.drivePowerKw * 1000) / (Math.max(1, massKg) * speed);
+  return Math.min(K8_DYNAMICS.driveLaunchAccelMps2, powerAccel) * clamp01(throttle01);
 }
 
 /** 制动减速度 m/s²；死区内为 0，轻踩缓、重踩接近 4.85 m/s²。 */

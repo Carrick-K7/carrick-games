@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 const base = process.env.BUS_URL || 'http://127.0.0.1:5188/bus';
 const quality = process.env.BUS_QUALITY || 'medium';
 const seconds = Number(process.env.BUS_SECONDS || 30);
+const startMeters = Number(process.env.BUS_START_M || 0);
 const rawDir = resolve('test-results/record-raw');
 const outMp4 = resolve('test-results/bus-v2-follow.mp4');
 mkdirSync(rawDir, { recursive: true });
@@ -25,6 +26,10 @@ try {
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), { timeout: 30000 });
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, { timeout: 30000 });
   await page.waitForTimeout(2500);
+  if (startMeters > 0) {
+    await page.evaluate(distance => window.__CARRICK_BUS_SIM__.setDistance(distance), startMeters);
+    await page.waitForTimeout(2000);
+  }
   await page.locator('[data-bus="toggle"]').click();
   await page.waitForTimeout(seconds * 1000);
   const state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());

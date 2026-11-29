@@ -21,8 +21,8 @@ export class BusControls {
   private readonly scene: BusScene;
   private readonly hud: HTMLElement;
   private readonly refs: {
-    current: HTMLElement; next: HTMLElement; nextDistance: HTMLElement; distance: HTMLElement; speed: HTMLElement; limit: HTMLElement;
-    mode: HTMLElement; signal: HTMLElement; signalDistance: HTMLElement; door: HTMLElement; interlock: HTMLElement; violations: HTMLElement;
+    current: HTMLElement; next: HTMLElement; nextDistance: HTMLElement; speed: HTMLElement;
+    mode: HTMLElement; signal: HTMLElement; door: HTMLElement;
     dock: HTMLElement; toggle: HTMLButtonElement; quality: HTMLSelectElement; constraint: HTMLInputElement;
     manualPad: HTMLElement; signalOption: HTMLElement;
   };
@@ -35,25 +35,28 @@ export class BusControls {
     mount.innerHTML = `
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
         <div class="hud-head">
-          <span class="hud-route"><b class="hud-route-badge">M288</b><span class="hud-route-text">去程 · 坂田旭景佳园总站 → 文澜有轨电车站</span></span>
+          <span class="hud-route"><b class="hud-route-badge">M288</b><span class="hud-route-text">去程</span></span>
           <span class="hud-mode" data-bus="mode">自动</span>
         </div>
-        <dl class="hud-stations">
-          <div class="station-value"><dt>当前站</dt><dd data-bus="current">—</dd></div>
-          <div class="station-value next"><dt>下一站</dt><dd data-bus="next">—</dd><dd class="station-distance" data-bus="next-distance">—</dd></div>
-        </dl>
-        <dl class="hud-readout">
-          <div class="speed-value"><dt>车速</dt><dd data-bus="speed">0 km/h</dd></div>
-          <div class="limit-value"><dt>限速</dt><dd data-bus="limit">—</dd></div>
-          <div class="signal-value"><dt>信号</dt><dd><span class="hud-lamp" aria-hidden="true"></span><span data-bus="signal">前方无信号</span><span class="signal-distance" data-bus="signal-distance"></span></dd></div>
-          <div class="door-value"><dt>车门</dt><dd data-bus="door">车门关闭</dd></div>
-        </dl>
-        <dl class="hud-meta">
-          <div><dt>已行驶</dt><dd data-bus="distance">0.000 km</dd></div>
-          <div><dt>开门联锁</dt><dd data-bus="interlock">—</dd></div>
-          <div><dt>信号违规</dt><dd data-bus="violations">0 次</dd></div>
-        </dl>
-        <p class="hud-basis">信号配时：60 s 固定周期（OSM 只有灯位、无配时，相位为推定）· 灯头按公交来向悬挂于停止线上方</p>
+        <div class="hud-main">
+          <div class="hud-station">
+            <span class="hud-label">当前站</span>
+            <strong data-bus="current">—</strong>
+          </div>
+          <div class="hud-speed">
+            <strong data-bus="speed">0</strong><span class="hud-speed-unit">km/h</span>
+          </div>
+        </div>
+        <div class="hud-next">
+          <span class="hud-label">下一站</span>
+          <span class="hud-next-name" data-bus="next">—</span>
+          <span class="hud-next-distance" data-bus="next-distance">—</span>
+        </div>
+        <div class="hud-status">
+          <span class="hud-status-signal"><span class="hud-lamp" aria-hidden="true"></span><span data-bus="signal">无信号</span></span>
+          <span class="hud-status-sep" aria-hidden="true">·</span>
+          <span class="hud-status-door" data-bus="door">车门关闭</span>
+        </div>
       </section>
       <div class="controls" aria-label="试玩控制">
         <div class="mode-switch" role="group" aria-label="驾驶模式">
@@ -85,8 +88,8 @@ export class BusControls {
     const q = <T extends HTMLElement>(name: string) => mount.querySelector<T>(`[data-bus="${name}"]`)!;
     this.hud = mount.querySelector<HTMLElement>('.hud')!;
     this.refs = {
-      current: q('current'), next: q('next'), nextDistance: q('next-distance'), distance: q('distance'), speed: q('speed'), limit: q('limit'),
-      mode: q('mode'), signal: q('signal'), signalDistance: q('signal-distance'), door: q('door'), interlock: q('interlock'), violations: q('violations'),
+      current: q('current'), next: q('next'), nextDistance: q('next-distance'), speed: q('speed'),
+      mode: q('mode'), signal: q('signal'), door: q('door'),
       dock: q('dock'), toggle: q<HTMLButtonElement>('toggle'),
       quality: mount.querySelector<HTMLSelectElement>('[data-bus-quality]')!, constraint: mount.querySelector<HTMLInputElement>('[data-bus-constraint]')!,
       manualPad: mount.querySelector<HTMLElement>('.manual-pad')!, signalOption: mount.querySelector<HTMLElement>('.signal-option')!,
@@ -121,24 +124,19 @@ export class BusControls {
   }
   update(snapshot: BusSnapshot) {
     const text = (name: string, value: string) => { const element = this.ref(name); if (element) element.textContent = value; };
-    text('current', `${snapshot.currentStop.sequence}. ${snapshot.currentStop.name}`);
-    text('next', snapshot.nextStop ? `${snapshot.nextStop.sequence}. ${snapshot.nextStop.name}` : '终点已到');
-    text('next-distance', snapshot.nextStop ? `还有 ${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m` : '终点已到');
-    text('distance', `${(snapshot.travelledMeters / 1000).toFixed(3)} km`);
-    text('speed', `${Math.round(snapshot.speedKmh)} km/h`);
-    text('limit', `${Math.round(snapshot.speedLimitKmh)} km/h`);
+    text('current', snapshot.currentStop.name);
+    text('next', snapshot.nextStop ? snapshot.nextStop.name : '终点已到');
+    text('next-distance', snapshot.nextStop ? `${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m` : '');
+    text('speed', String(Math.round(snapshot.speedKmh)));
     text('mode', snapshot.mode === 'manual' ? '手动' : '自动');
     const signal = snapshot.signal;
-    text('signal', signal ? `${SIGNAL_TEXT[signal.state]} ${Math.ceil(signal.remainingSeconds)}s` : '前方无信号');
-    text('signal-distance', signal ? `距停止线 ${Math.max(0, Math.round(signal.distanceToStopLine))} m` : '');
+    text('signal', signal ? `${SIGNAL_TEXT[signal.state]} ${Math.ceil(signal.remainingSeconds)}s` : '无信号');
     const doors = snapshot.doors;
-    const doorPercent = Math.round(Math.max(doors.front, doors.middle) * 100);
     const doorText = doors.state === 'closed' ? '车门关闭'
-      : doors.state === 'opening' ? `开门中 ${doorPercent}%`
-        : doors.state === 'open' ? `车门已开 ${doorPercent}%` : `关门中 ${doorPercent}%`;
+      : doors.state === 'opening' ? '开门中'
+        : doors.state === 'open' ? '车门已开' : '关门中';
     text('door', doorText);
-    text('interlock', doors.interlock ? '联锁生效 · 禁止起步' : '已解除');
-    text('violations', `${snapshot.signalViolations} 次`);
+    const doorPercent = Math.round(Math.max(doors.front, doors.middle) * 100);
     this.hud.dataset.signalState = signal ? signal.state : 'none';
     this.hud.dataset.doorState = DOOR_STATE_LABEL[doors.state];
     this.hud.dataset.mode = snapshot.mode;
