@@ -77,9 +77,16 @@ export class BusGame extends BaseGame {
   }
   setViewport(viewport: GameViewport) { this.resizeLogicalViewport(viewport); }
   handleInput(event: KeyboardEvent | TouchEvent | MouseEvent) {
-    if (!(event instanceof KeyboardEvent) || event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+    if (!(event instanceof KeyboardEvent)) return;
     const key = event.key.toLowerCase();
-    if (['w', 's', 'a', 'd'].includes(key)) { this.controls?.manualKey(key, event.type === 'keydown'); return; }
+    // 驾驶键优先于焦点判断：用户点过「开始/手动」后焦点停在按钮上，W/S/A/D 仍必须能开。
+    // （Space/Enter 例外，留给按钮自身的激活语义。）
+    if (['w', 's', 'a', 'd'].includes(key)) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      this.controls?.manualKey(key, event.type === 'keydown');
+      return;
+    }
+    if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.type !== 'keydown' || event.repeat) return;
     if (event.key === ' ') { event.preventDefault(); this.simulation?.toggle(); this.updateHud(); }
     else if (key === 'r') { this.simulation?.reset(); this.scene?.resetPerformance(); this.controls?.setView('follow'); this.updateHud(); }

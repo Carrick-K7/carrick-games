@@ -113,3 +113,26 @@ test('manual mode holds still, only drives on input, and wheels spin from distan
   expect(takeover.moved).toBeLessThan(0.5);
   expect(takeover.speed).toBe(0);
 });
+
+test('keyboard driving still works after clicking the HUD buttons', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
+  await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+  // 用户路径：点「手动」→ 点「开始」，焦点留在按钮上，再按 W。
+  await page.locator('[data-bus-mode="manual"]').click();
+  await page.locator('[data-bus="toggle"]').click();
+  const speedNow = () => page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__.getState().speedKmh);
+  await page.waitForTimeout(1000);
+  expect(await speedNow()).toBeLessThan(0.5);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(2500);
+  const throttleSpeed = await speedNow();
+  await page.keyboard.up('w');
+  expect(throttleSpeed).toBeGreaterThan(1);
+  await page.keyboard.down('s');
+  await page.waitForTimeout(2000);
+  const brakeSpeed = await speedNow();
+  await page.keyboard.up('s');
+  expect(brakeSpeed).toBeLessThan(throttleSpeed);
+});
