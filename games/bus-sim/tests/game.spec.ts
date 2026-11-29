@@ -39,3 +39,27 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="toggle"]')).toHaveText('开始');
   expect(errors).toEqual([]); expect(wrongPaths).toEqual([]);
 });
+
+test('Carrick Bus Sim keeps a drawn carriageway along the whole route', async ({ page }) => {
+  test.setTimeout(120_000);
+  const release = builtCatalog().games.find(game => game.id === 'bus-sim');
+  if (!release) throw new Error('bus-sim is not in the built catalog');
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
+  const surfaces = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { surfaceAudit: () => unknown } }).__CARRICK_BUS_SIM_AUDIT__?.surfaceAudit());
+  expect(surfaces).toBeTruthy();
+  const audit = surfaces as { groundBackground: boolean; ground: { depthTest: boolean; depthWrite: boolean } };
+  // Structural guarantee: the ground is a depth-inert background layer, not a 38 km plane
+  // competing with the carriageway 10 cm above it.
+  expect(audit.groundBackground).toBe(true);
+  expect(audit.ground.depthTest).toBe(false);
+  expect(audit.ground.depthWrite).toBe(false);
+  // Every 50 m on the real follow camera: carriageway mesh exists and the depth-tested
+  // render shows road/paint, never ground/background. 0.3.0 failed 263 of 317 samples.
+  const coverage = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { roadCoverageAudit: (o: unknown) => Promise<unknown> } }).__CARRICK_BUS_SIM_AUDIT__!.roadCoverageAudit({ spacing: 50 }));
+  const result = coverage as { checked: number; total: number; failures: unknown[]; runs: unknown[]; occluded: unknown[] };
+  expect(result.checked).toBeGreaterThanOrEqual(Math.floor(result.total / 50));
+  expect(result.failures).toEqual([]);
+  expect(result.runs).toEqual([]);
+});

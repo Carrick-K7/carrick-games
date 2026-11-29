@@ -103,6 +103,8 @@ async function bootstrap() {
       setOrbit: (yaw: number, pitch: number, zoom: number) => { scene.setOrbit(yaw, pitch, zoom); const state = simulation.snapshot(); scene.render(state, 0.1); updateHud(state, true); return scene.getOrbit(); },
       getOrbit: () => scene.getOrbit(),
       surfaceAudit: () => scene.surfaceAudit(),
+      roadCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene.roadCoverageAudit(options),
+      topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene.topDownSnapshot(options),
       guidanceAudit: () => scene.guidanceAudit(),
       setMarkingWidthScale: (scale: number) => { scene.setMarkingWidthScale(scale); return scene.getMarkingWidthScale(); },
       setFramePaused: (paused: boolean) => { framePaused = Boolean(paused); return framePaused; },

@@ -10,6 +10,8 @@ import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from '.
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
 import { QUALITY, isQuality, type QualityLevel } from './quality';
+import { applyGroundLayer, GROUND_LAYER, surfaceContract } from './surfaces';
+import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -131,6 +133,7 @@ export class BusScene {
   private readonly landmarkIds: Set<string>;
   private readonly assetUrl?: AssetResolver;
   private readonly stopHeadings = new Map<string, number>();
+  private auditing = false;
   private readonly routeMileage: number[] = [];
   private readonly routeTotal: number;
   private readonly orbit = { yaw: 0, pitch: 0, zoom: 1 };
@@ -204,15 +207,12 @@ export class BusScene {
   }
 
   private groundMaterial(level: QualityLevel) {
-    // Push the huge ground sheet away from the camera in depth so the 500 m road surface wins
-    // even at overview distance, where z precision alone would let the ground cover the road.
-    const base = QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
+    // The ground is a pure background layer: it never writes or tests depth, so the
+    // huge plane can never compete with the carriageway at any camera angle or depth
+    // precision. Height alone is not the guarantee; see surfaces.ts.
+    return QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
       ? new THREE.MeshLambertMaterial({ color: 0x6f9067 })
       : new THREE.MeshStandardMaterial({ color: 0x6f9067, roughness: 0.97, metalness: 0 });
-    base.polygonOffset = true;
-    base.polygonOffsetFactor = 2;
-    base.polygonOffsetUnits = 2;
-    return base;
   }
 
   private createSky() {
@@ -235,10 +235,12 @@ export class BusScene {
     const margin = Math.max(2800, extent * 1.8);
     this.groundGeometry = new THREE.PlaneGeometry(size.x + margin * 2, size.z + margin * 2);
     const ground = new THREE.Mesh(this.groundGeometry, this.groundMaterial(this.quality));
+    ground.name = 'ground plane';
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(center.x, -0.1, center.z);
+    ground.position.set(center.x, GROUND_LAYER.y, center.z);
     ground.receiveShadow = true;
     ground.userData.qualityLevel = this.quality;
+    applyGroundLayer(ground, ground.material as THREE.Material);
     return ground;
   }
 
@@ -428,11 +430,220 @@ export class BusScene {
     const roads = boxes.get('road surface');
     const paint = ['lane markings', 'centre line'].map(name => boxes.get(name)).filter((box): box is { min: number; max: number } => Boolean(box));
     const paintMin = paint.length ? Math.min(...paint.map(box => box.min)) : null;
+    const groundMaterial = this.ground.material as THREE.MeshLambertMaterial;
     return {
       boxes: Object.fromEntries([...boxes].map(([name, box]) => [name, { min: Number(box.min.toFixed(4)), max: Number(box.max.toFixed(4)) }])),
       paintMinY: paintMin === null ? null : Number(paintMin.toFixed(4)),
       roadMaxY: roads ? Number(roads.max.toFixed(4)) : null,
       paintAboveRoad: paintMin !== null && roads ? paintMin > roads.max + 0.002 : null,
+      ground: {
+        name: this.ground.name, y: Number(this.ground.position.y.toFixed(4)), renderOrder: this.ground.renderOrder,
+        depthTest: groundMaterial.depthTest, depthWrite: groundMaterial.depthWrite, polygonOffset: groundMaterial.polygonOffset,
+      },
+      groundBackground: this.ground.renderOrder < 0 && groundMaterial.depthTest === false && groundMaterial.depthWrite === false && groundMaterial.polygonOffset === false,
+      contract: surfaceContract(),
+    };
+  }
+
+  private async waitForChunks(timeoutMs: number) {
+    const deadline = performance.now() + timeoutMs;
+    while (this.stream.pendingCount > 0 || this.stream.queuedCount > 0) {
+      if (performance.now() > deadline) return false;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    return true;
+  }
+
+  /** Identity materials for the coverage audit, cached per category and depth policy. */
+  private coverageIdMaterials = new Map<string, THREE.MeshBasicMaterial>();
+
+  /**
+   * The identity material keeps the source material's depth policy and polygon offset so
+   * the audit render resolves surfaces exactly like the shipped render does; only the
+   * colour changes. This is what lets the same audit reproduce a depth regression.
+   */
+  private coverageIdMaterial(category: SurfaceCategory, source: THREE.Material) {
+    const key = [category, source.depthTest, source.depthWrite, source.side, source.polygonOffset, source.polygonOffsetFactor, source.polygonOffsetUnits].join('|');
+    let material = this.coverageIdMaterials.get(key);
+    if (!material) {
+      const [red, green, blue] = COVERAGE_COLORS[category as Exclude<SurfaceCategory, 'unknown'>] ?? COVERAGE_COLORS.other;
+      material = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(red / 255, green / 255, blue / 255), toneMapped: false, fog: false });
+      material.depthTest = source.depthTest;
+      material.depthWrite = source.depthWrite;
+      material.side = source.side;
+      material.polygonOffset = source.polygonOffset;
+      material.polygonOffsetFactor = source.polygonOffsetFactor;
+      material.polygonOffsetUnits = source.polygonOffsetUnits;
+      material.userData.shared = true;
+      this.coverageIdMaterials.set(key, material);
+    }
+    return material;
+  }
+
+  /** Swap surface meshes to identity colours and hide blended geometry for the audit render. */
+  private paintCoverage(root: THREE.Object3D) {
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if ((object as THREE.Sprite).isSprite || !mesh.isMesh || !mesh.material) {
+        if (object.visible && (object as THREE.Sprite).isSprite) { object.userData.coverageVisible = true; object.visible = false; }
+        return;
+      }
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (materials.some(material => material.transparent) && mesh.visible) { mesh.userData.coverageVisible = true; mesh.visible = false; }
+      // Every opaque object gets an identity colour, so a failing sample names whatever is
+      // on top of the lane instead of returning an unreadable blended pixel.
+      if (!mesh.userData.coverageOriginal) mesh.userData.coverageOriginal = mesh.material;
+      mesh.material = this.coverageIdMaterial(sceneObjectCategory(object), Array.isArray(mesh.material) ? mesh.material[0] : mesh.material);
+    });
+  }
+
+  private restoreCoverage(root: THREE.Object3D) {
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.userData?.coverageVisible) { object.visible = true; delete mesh.userData.coverageVisible; }
+      if (mesh.userData?.coverageOriginal) { mesh.material = mesh.userData.coverageOriginal; delete mesh.userData.coverageOriginal; }
+    });
+  }
+
+  /**
+   * Machine check for the 0.3.0 regression: walk the whole route every `spacing` metres,
+   * put the shipped follow camera behind the bus at that distance, and read the pixel the
+   * depth-tested render shows at the lane centre (identity-coloured surfaces). A sample
+   * fails when no road/paint mesh exists there or the render shows ground/background.
+   */
+  async roadCoverageAudit(options: { spacing?: number; size?: number; timeoutMs?: number; distances?: number[]; hideGround?: boolean } = {}) {
+    const spacing = Math.max(10, Math.min(500, Math.round(options.spacing ?? 50)));
+    const size = Math.max(8, Math.min(128, Math.round(options.size ?? 48)));
+    const chunkTimeout = Math.max(1000, Math.min(30000, options.timeoutMs ?? 20000));
+    const distances: number[] = options.distances?.length
+      ? options.distances.map(distance => Math.max(0, Math.min(this.routeTotal, distance)))
+      : (() => { const list: number[] = []; for (let distance = spacing / 2; distance <= this.routeTotal; distance += spacing) list.push(Number(distance.toFixed(1))); if (!list.length || list[list.length - 1] < this.routeTotal - spacing / 2) list.push(Number(this.routeTotal.toFixed(1))); return list; })();
+
+    const previousTarget = this.renderer.getRenderTarget();
+    const previousClear = this.renderer.getClearColor(new THREE.Color());
+    const previousAlpha = this.renderer.getClearAlpha();
+    const previousAuditing = this.auditing;
+    const previousBus = this.bus.root.visible, previousShadow = this.busShadow.visible;
+    const previousRibbon = this.guidanceRibbon?.visible ?? false, previousRing = this.guidanceRing?.visible ?? false;
+    const previousRouteLine = this.routeLine.visible;
+    this.auditing = true;
+    this.bus.root.visible = false; this.busShadow.visible = false;
+    if (this.guidanceRibbon) this.guidanceRibbon.visible = false;
+    if (this.guidanceRing) this.guidanceRing.visible = false;
+    this.routeLine.visible = false;
+    this.paintCoverage(this.scene);
+    const groundVisible = this.ground.visible;
+    if (options.hideGround) this.ground.visible = false;
+    const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, stencilBuffer: false });
+    const camera = new THREE.PerspectiveCamera(this.camera.fov, 1, this.camera.near, Math.max(1000, QUALITY[this.quality].viewDistance));
+    const pixels = new Uint8Array(4);
+    const raycaster = new THREE.Raycaster();
+    raycaster.camera = camera; // sprites need a camera for their raycast
+    const down = new THREE.Vector3(0, -1, 0);
+    const samples: CoverageSample[] = [];
+    try {
+      for (const distance of distances) {
+        const point = this.routePointAt(distance), heading = this.tangentAt(distance);
+        const travel = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+        const right = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+        const bus = new THREE.Vector3(point.x, 0, -point.y);
+        camera.position.copy(bus).addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0);
+        camera.lookAt(bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7));
+        camera.updateMatrixWorld();
+        this.stream.update({ x: point.x, y: point.y });
+        await this.waitForChunks(chunkTimeout);
+        const projected = new THREE.Vector3(point.x, 0.02, -point.y).project(camera);
+        const onScreen = projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1;
+        let category: SurfaceCategory = 'unknown';
+        let rgba: number[] = [];
+        if (onScreen) {
+          const px = Math.min(size - 1, Math.max(0, Math.floor((projected.x * 0.5 + 0.5) * size)));
+          const py = Math.min(size - 1, Math.max(0, Math.floor((projected.y * 0.5 + 0.5) * size)));
+          this.renderer.setRenderTarget(target);
+          this.renderer.setClearColor(0x0000ff, 1);
+          this.renderer.clear(true, true, false);
+          this.renderer.render(this.scene, camera);
+          this.renderer.readRenderTargetPixels(target, px, py, 1, 1, pixels);
+          this.renderer.setRenderTarget(null);
+          category = categoryOfPixel(pixels[0], pixels[1], pixels[2], pixels[3]);
+          rgba = [pixels[0], pixels[1], pixels[2], pixels[3]];
+        }
+        const hit = [0, 0.7, -0.7].map(offset => {
+          raycaster.set(new THREE.Vector3(point.x + right.x * offset, 30, -point.y + right.z * offset), down);
+          return raycaster.intersectObjects(this.scene.children, true).find(candidate => {
+            const category = surfaceMeshCategory(candidate.object.name);
+            // Ignore elevated carriageways above the sampled lane: they are not the surface
+            // the bus drives on, and a bridge overhead must not make a missing road look present.
+            return (category === 'road' || category === 'paint') && candidate.point.y > -0.05 && candidate.point.y < 0.5;
+          });
+        }).find(Boolean);
+        samples.push({ distance, mesh: hit ? hit.object.name : null, meshPresent: Boolean(hit), category, onScreen, rgba, loadedChunks: this.stream.loadedKeys.length });
+      }
+    } finally {
+      target.dispose();
+      this.restoreCoverage(this.scene);
+      for (const material of this.coverageIdMaterials.values()) material.dispose();
+      this.coverageIdMaterials.clear();
+      this.bus.root.visible = previousBus; this.busShadow.visible = previousShadow;
+      if (this.guidanceRibbon) this.guidanceRibbon.visible = previousRibbon;
+      if (this.guidanceRing) this.guidanceRing.visible = previousRing;
+      this.routeLine.visible = previousRouteLine;
+      this.ground.visible = groundVisible;
+      this.renderer.setRenderTarget(previousTarget);
+      this.renderer.setClearColor(previousClear, previousAlpha);
+      this.auditing = previousAuditing;
+    }
+    const failures = samples.filter(isCoverageFailure);
+    const occluded = samples.filter(isCoverageOccluded);
+    return {
+      spacing, size, total: Number(this.routeTotal.toFixed(1)), checked: samples.length,
+      failures, runs: missingRuns(samples, spacing), occluded, samples,
+      ground: { ...this.surfaceAudit().ground }, contract: surfaceContract(),
+    };
+  }
+
+  /** Orthographic top-down proof frame with a 1 m grid and a 10 m scale bar burnt in. */
+  topDownSnapshot(options: { distance?: number; widthMeters?: number; title?: string } = {}) {
+    const distance = Math.max(0, Math.min(this.routeTotal, options.distance ?? 0));
+    const widthMeters = Math.max(6, Math.min(120, options.widthMeters ?? 24));
+    const point = this.routePointAt(distance), heading = this.tangentAt(distance);
+    const canvas = this.renderer.domElement;
+    const display = this.display;
+    const context = this.displayContext;
+    const pixelsPerMetre = display.width / widthMeters;
+    const heightMeters = display.height / pixelsPerMetre;
+    const camera = new THREE.OrthographicCamera(-widthMeters / 2, widthMeters / 2, heightMeters / 2, -heightMeters / 2, 0.1, 400);
+    camera.position.set(point.x, 120, -point.y);
+    camera.up.set(Math.cos(heading), 0, -Math.sin(heading));
+    camera.lookAt(point.x, 0, -point.y);
+    const previousAuditing = this.auditing;
+    this.auditing = true;
+    try {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, camera);
+      context.clearRect(0, 0, display.width, display.height);
+      context.drawImage(canvas, 0, 0, display.width, display.height);
+    } finally { this.auditing = previousAuditing; }
+    const width = display.width, height = display.height;
+    context.strokeStyle = 'rgba(255, 255, 255, 0.28)'; context.lineWidth = Math.max(1, width / 1120);
+    for (let metre = 0; metre <= Math.max(widthMeters, heightMeters); metre++) {
+      const step = metre * pixelsPerMetre;
+      for (const x of [width / 2 + step, width / 2 - step]) if (x >= 0 && x <= width) { context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke(); }
+      for (const y of [height / 2 + step, height / 2 - step]) if (y >= 0 && y <= height) { context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke(); }
+    }
+    const barLength = 10 * pixelsPerMetre;
+    const barX = width - barLength - 28, barY = height - 26;
+    context.strokeStyle = 'rgba(255, 255, 255, 0.95)'; context.lineWidth = 4;
+    context.beginPath(); context.moveTo(barX, barY); context.lineTo(barX + barLength, barY); context.stroke();
+    context.beginPath(); context.moveTo(barX, barY - 7); context.lineTo(barX, barY + 7); context.moveTo(barX + barLength, barY - 7); context.lineTo(barX + barLength, barY + 7); context.stroke();
+    const font = Math.max(13, Math.round(width / 64));
+    context.font = `600 ${font}px sans-serif`; context.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    context.textAlign = 'right'; context.fillText('10 m', barX + barLength, barY - 12);
+    context.textAlign = 'left'; context.font = `600 ${font + 2}px sans-serif`;
+    context.fillText(options.title ?? `正交俯视 · 1 m 网格 · 里程 ${Math.round(distance)} m`, 18, font + 14);
+    return {
+      dataUrl: display.toDataURL('image/png'), distance: Number(distance.toFixed(1)),
+      widthMeters, heightMeters: Number(heightMeters.toFixed(2)), pixelsPerMetre: Number(pixelsPerMetre.toFixed(2)), gridStepM: 1,
     };
   }
 
@@ -456,12 +667,15 @@ export class BusScene {
     const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings);
     group.name = `500m chunk ${data.key}`;
     setShadow(group, QUALITY[this.quality].shadows);
+    if (this.auditing) this.paintCoverage(group);
     this.scene.add(group);
     return group;
   }
 
   private unloadChunk(group: THREE.Group) {
-    this.scene.remove(group); disposeObject(group);
+    this.scene.remove(group);
+    if (this.auditing) this.restoreCoverage(group);
+    disposeObject(group);
   }
 
   private landmarkHeadings() {
@@ -565,6 +779,7 @@ export class BusScene {
       const replacement = this.groundMaterial(this.quality);
       this.ground.material = replacement;
       this.ground.userData.qualityLevel = this.quality;
+      applyGroundLayer(this.ground, replacement);
       if (!Array.isArray(previousMaterial)) disposeMaterial(previousMaterial);
     }
     this.rebuildHorizon();
@@ -610,6 +825,7 @@ export class BusScene {
   }
 
   render(snapshot: BusSnapshot, dt: number, rawFrameSeconds = dt) {
+    if (this.auditing) return;
     const { x, y, heading } = snapshot;
     const travel = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
     const right = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));

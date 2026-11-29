@@ -26,7 +26,12 @@ try {
   await page.goto(base, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), { timeout: 30000 });
   await page.evaluate(distance => { window.__CARRICK_BUS_SIM__.setDistance(distance); window.__CARRICK_BUS_SIM__.setView('follow'); }, startMeters);
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, { timeout: 30000 });
+  // Wait for the full 3x3 chunk ring, not just the first chunk: at high/ultra a missing
+  // neighbour would be recorded as a hole and misread as a surface regression.
+  await page.waitForFunction(() => {
+    const state = window.__CARRICK_BUS_SIM__.getState();
+    return state.loadedChunks.length > 0 && state.pendingChunks === 0 && state.queuedChunks === 0;
+  }, { timeout: 120000 });
   await page.waitForTimeout(1200);
   await page.locator('[data-bus="toggle"]').click();
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.setFramePaused(true));
@@ -41,7 +46,7 @@ try {
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output], { stdio: 'inherit' });
   const start = headings[0], end = headings.at(-1);
   console.log(JSON.stringify({
-    result: 'recorded', output, seconds, quality, fps, frames: headings.length,
+    result: 'recorded', output, seconds, quality: await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().quality), fps, frames: headings.length,
     start: { t: start.t, distance: start.distance, speed: start.speed, heading: start.heading },
     end: { t: end.t, distance: end.distance, speed: end.speed, heading: end.heading },
     headingChangeDeg: Number(((end.heading - start.heading) * 180 / Math.PI).toFixed(1)),

@@ -23,6 +23,16 @@ try {
   const surfaces = await page.evaluate(() => window.__CARRICK_BUS_SIM__.surfaceAudit());
   assert(surfaces.paintAboveRoad === true, `Markings are not above the road: ${JSON.stringify(surfaces)}`);
   assert(surfaces.paintMinY > surfaces.roadMaxY + 0.002, `Paint clearance is too small: ${JSON.stringify(surfaces)}`);
+  // The ground must be a depth-inert background layer, not a 38 km plane competing with
+  // the carriageway 10 cm above it. This is the structural check for the 0.3.0 regression.
+  assert(surfaces.groundBackground === true, `Ground is not a background layer: ${JSON.stringify(surfaces.ground)}`);
+  assert(surfaces.ground.depthTest === false && surfaces.ground.depthWrite === false, `Ground writes depth: ${JSON.stringify(surfaces.ground)}`);
+  // Whole route, every 50 m, real follow camera: the carriageway must exist and the
+  // identity render must show road/paint, never grass or sky.
+  const coverage = await page.evaluate(() => window.__CARRICK_BUS_SIM__.roadCoverageAudit({ spacing: 50 }));
+  assert(coverage.checked >= Math.floor(coverage.total / 50), `Coverage sampled too sparsely: ${coverage.checked}/${coverage.total}`);
+  assert(coverage.failures.length === 0, `Road missing at ${coverage.failures.length} points: ${JSON.stringify(coverage.runs)}`);
+  writeFileSync(resolve('test-results', 'road-coverage.json'), JSON.stringify({ spacing: coverage.spacing, total: coverage.total, checked: coverage.checked, failures: coverage.failures, runs: coverage.runs, occluded: coverage.occluded }, null, 2));
   await page.locator('[data-bus="toggle"]').click();
   let state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(20));
   assert(state.travelledMeters > 0, 'Bus did not move');
