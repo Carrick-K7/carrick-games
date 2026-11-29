@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { nearestRoute, signalPhase, speedLimitAt, type DrivingData } from '../src/driving';
+
+const read = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+const pack = read('public/packs/driving.json') as DrivingData;
+
+describe('OSM-derived driving data', () => {
+  it('keeps the route pack and derived driving pack separate', () => {
+    expect(pack.schemaVersion).toBe(1); expect(pack.routeId).toBe('m288');
+    expect(pack.landmarks).toHaveLength(9);
+    expect(pack.landmarks.map(item => item.name)).toContain('坂田站');
+    expect(pack.landmarks.map(item => item.name)).toContain('华为站');
+    expect(pack.landmarks.map(item => item.name)).toContain('竹村站');
+    expect(pack.signals.length).toBeGreaterThan(10);
+    expect(pack.signalTiming.cycleSeconds).toBe(60);
+    expect(pack.signalTiming.source).toContain('推定');
+  });
+
+  it('covers the whole lane with ordered speed-limit intervals', () => {
+    expect(pack.speedLimits.length).toBeGreaterThan(2);
+    expect(pack.speedLimits[0].start).toBe(0);
+    expect(pack.speedLimits[pack.speedLimits.length - 1].end).toBeCloseTo(pack.totalDistanceMeters, 0);
+    for (let index = 1; index < pack.speedLimits.length; index++) {
+      expect(pack.speedLimits[index].start).toBeCloseTo(pack.speedLimits[index - 1].end, 1);
+      expect(pack.speedLimits[index].limitKmh).toBeLessThanOrEqual(60);
+    }
+    expect(speedLimitAt(pack, 1000).limitKmh).toBeGreaterThan(0);
+  });
+
+  it('runs an explicit fixed signal cycle and marks amber/red as stop states', () => {
+    const signal = pack.signals[0];
+    const green = signalPhase(pack.signalTiming, signal, -signal.offsetSeconds + 1);
+    const amber = signalPhase(pack.signalTiming, signal, -signal.offsetSeconds + 29);
+    const red = signalPhase(pack.signalTiming, signal, -signal.offsetSeconds + 40);
+    expect(green.state).toBe('green'); expect(amber.state).toBe('amber'); expect(red.state).toBe('red');
+    expect(red.remainingSeconds).toBeGreaterThan(0);
+  });
+
+  it('projects a manual position back onto the same route', () => {
+    const route = read('public/packs/m288-route.json');
+    const hit = nearestRoute(route.points, route.points[10].x, route.points[10].y + 2);
+    expect(hit.mileage).toBeGreaterThan(0);
+    expect(hit.distance).toBeLessThan(3);
+  });
+});

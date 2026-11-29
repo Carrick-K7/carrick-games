@@ -1,3 +1,5 @@
+import { nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal } from './driving';
+
 export interface SimPoint { x: number; y: number }
 export interface SimStop {
   id: string;
@@ -12,6 +14,22 @@ export interface SimRoute {
   stops: SimStop[];
   sourceDistanceMeters: number;
 }
+export type DriveMode = 'auto' | 'manual';
+export interface ManualInput {
+  throttle: boolean;
+  brake: boolean;
+  left: boolean;
+  right: boolean;
+}
+export interface SignalSnapshot {
+  id: string;
+  routeDistance: number;
+  stopLineDistance: number;
+  distanceToStopLine: number;
+  state: SignalState;
+  remainingSeconds: number;
+  source: string;
+}
 export interface BusSnapshot {
   distance: number;
   travelledMeters: number;
@@ -24,7 +42,41 @@ export interface BusSnapshot {
   x: number;
   y: number;
   heading: number;
+  mode: DriveMode;
+  clockSeconds: number;
+  speedLimitKmh: number;
+  signal: SignalSnapshot | null;
+  signalConstraint: boolean;
+  signalViolations: number;
+  offRouteMeters: number;
+  manualInput: ManualInput;
+  doors: { front: number; middle: number; state: 'closed' | 'opening' | 'open' | 'closing'; interlock: boolean; stationIndex: number | null; targetDistance: number };
+  throttle: number;
+  brake: number;
+  steerAngle: number;
+  pitch: number;
+  roll: number;
+  heave: number;
+  longitudinalAccel: number;
+  lateralAccel: number;
+  massKg: number;
+  maxSpeedKmh: number;
 }
+
+// Public CK6100LGEV2 data: 12,650 kg curb, 17,800 kg gross, 69 km/h.
+// 13,950 kg models curb + 20 passengers at 65 kg; handling forces use this load.
+export const K8_MASS_KG = 13950;
+export const K8_MAX_SPEED_KMH = 69;
+export const K8_WHEELBASE_M = 5.0;
+export const K8_MAX_STEER_RAD = 0.42; // ~24°, gives an 11.5 m turning radius at the wheelbase
+const MOTOR_POWER_W = 90000; // public peak power
+const MAX_TRACTION_N = 13000; // inferred launch limit, not a published torque figure
+const SERVICE_BRAKE_MAX = 4.85; // inferred service/emergency envelope
+const AUTO_CRUISE_CAP_KMH = 52;
+const STATION_DECEL = 1.8;
+const SIGNAL_DECEL = 2.2;
+const BRAKE_DEADBAND = 0.04;
+const STEER_RATE = 0.62; // bus steering is slow to build, not car-quick
 
 export function sampleRoute(points: SimPoint[], distance: number) {
   if (points.length < 2) throw new Error('Route requires two points');
@@ -42,69 +94,321 @@ export function sampleRoute(points: SimPoint[], distance: number) {
   return { x: b.x, y: b.y, heading: Math.atan2(b.y - a.y, b.x - a.x) };
 }
 
+function emptyDriving(route: SimRoute): DrivingData {
+  const total = route.points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - route.points[index].x, point.y - route.points[index].y), 0);
+  return {
+    schemaVersion: 1, routeId: 'm288', totalDistanceMeters: total,
+    basis: { speedLimits: 'fallback', signals: 'none', landmarks: 'none' },
+    signalTiming: { cycleSeconds: 60, greenSeconds: 28, amberSeconds: 3, allRedSeconds: 2, crossGreenSeconds: 25, crossAmberSeconds: 2, source: 'fallback' },
+    signals: [], speedLimits: [{ start: 0, end: total, limitKmh: 40, source: 'fallback' }], landmarks: [],
+  };
+}
+
 export class BusSimulation {
   readonly route: SimRoute;
-  private readonly acceleration = 1.15;
-  private readonly deceleration = 2.4;
-  private readonly cruiseSpeed = 30 / 3.6;
+  readonly driving: DrivingData;
+  private readonly maxSpeed = K8_MAX_SPEED_KMH / 3.6;
   private distance = 0;
   private speed = 0;
   private running = false;
   private finished = false;
-  private dwellRemaining = 0;
+  private doorState: 'closed' | 'opening' | 'open' | 'closing' = 'closed';
+  private doorFront = 0;
+  private doorMiddle = 0;
+  private doorStation: number | null = null;
+  private doorSettle = 0;
+  private doorHold = 0;
+  private lastDockedStop: string | null = null;
   private currentIndex = 0;
+  private mode: DriveMode = 'auto';
+  private clockSeconds = 0;
+  private signalConstraint = true;
+  private signalViolations = 0;
+  private readonly passedSignals = new Set<string>();
+  private manualX = 0;
+  private manualY = 0;
+  private manualHeading = 0;
+  private offRoute = 0;
+  private manualInput: ManualInput = { throttle: false, brake: false, left: false, right: false };
+  private throttlePedal = 0;
+  private brakePedal = 0;
+  private steerAngle = 0;
+  private pitch = 0;
+  private roll = 0;
+  private heave = 0;
+  private longitudinalAccel = 0;
+  private lateralAccel = 0;
 
-  constructor(route: SimRoute) {
-    if (route.stops.length !== 31) throw new Error(`M288 skeleton requires 31 stops, got ${route.stops.length}`);
+  constructor(route: SimRoute, driving?: DrivingData) {
+    if (route.stops.length !== 31) throw new Error(`M288 requires 31 stops, got ${route.stops.length}`);
     route.stops.forEach((stop, index) => {
       if (stop.sequence !== index + 1 || (index && stop.routeDistance < route.stops[index - 1].routeDistance)) throw new Error('Stops must have continuous ascending order');
     });
     this.route = route;
+    this.driving = driving ?? emptyDriving(route);
     this.reset();
   }
 
   reset() {
     this.distance = this.route.stops[0].routeDistance;
-    this.speed = 0; this.running = false; this.finished = false; this.dwellRemaining = 0; this.currentIndex = 0;
+    this.speed = 0; this.running = false; this.finished = false; this.currentIndex = 0; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorStation = null; this.doorSettle = 0; this.doorHold = 0;
+    this.lastDockedStop = this.route.stops[0].id;
+    this.mode = 'auto'; this.clockSeconds = 0; this.signalViolations = 0; this.passedSignals.clear();
+    this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0; this.pitch = 0; this.roll = 0; this.heave = 0;
+    this.longitudinalAccel = 0; this.lateralAccel = 0;
+    this.manualInput = { throttle: false, brake: false, left: false, right: false };
+    const pose = sampleRoute(this.route.points, this.distance);
+    this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading; this.offRoute = 0;
   }
   start() { if (!this.finished) this.running = true; }
   pause() { this.running = false; }
   toggle() { this.running ? this.pause() : this.start(); }
+  setMode(mode: DriveMode) {
+    if (mode === this.mode) return;
+    if (mode === 'manual') {
+      const pose = sampleRoute(this.route.points, this.distance);
+      this.manualX = pose.x; this.manualY = pose.y; this.manualHeading = pose.heading;
+      this.offRoute = 0;
+    } else {
+      const nearest = nearestRoute(this.route.points, this.manualX, this.manualY);
+      this.distance = nearest.mileage;
+      this.currentIndex = this.indexAtDistance(this.distance);
+      this.offRoute = nearest.distance;
+    }
+    this.mode = mode;
+  }
+  setManualInput(input: Partial<ManualInput>) {
+    this.manualInput = { ...this.manualInput, ...input };
+  }
+  setSignalConstraint(enabled: boolean) { this.signalConstraint = enabled; }
 
-  update(elapsedSeconds: number) {
-    if (!this.running || this.finished) return;
-    let dt = Math.max(0, Math.min(0.1, elapsedSeconds));
-    if (this.dwellRemaining > 0) {
-      this.dwellRemaining = Math.max(0, this.dwellRemaining - dt);
-      this.speed = 0;
+  private indexAtDistance(distance: number) {
+    let index = 0;
+    for (let i = 0; i < this.route.stops.length; i++) if (this.route.stops[i].routeDistance <= distance + 0.25) index = i;
+    return index;
+  }
+  private phase(signal: TrafficSignal) { return signalPhase(this.driving.signalTiming, signal, this.clockSeconds); }
+  private signalSnapshot(): SignalSnapshot | null {
+    const signal = nextSignal(this.driving, this.distance);
+    if (!signal) return null;
+    const phase = this.phase(signal);
+    return { id: signal.id, routeDistance: signal.routeDistance, stopLineDistance: signal.stopLineDistance, distanceToStopLine: signal.stopLineDistance - this.distance, state: phase.state, remainingSeconds: phase.remainingSeconds, source: signal.source };
+  }
+  private checkSignalCrossing(previousDistance: number) {
+    const now = this.distance;
+    for (const signal of this.driving.signals) {
+      if (previousDistance < signal.stopLineDistance && now >= signal.stopLineDistance) {
+        if (this.passedSignals.has(signal.id)) continue;
+        this.passedSignals.add(signal.id);
+        if (this.phase(signal).state !== 'green') this.signalViolations += 1;
+      }
+    }
+  }
+  private tractionAccel(speed: number, throttle: number) {
+    const force = Math.min(MAX_TRACTION_N, MOTOR_POWER_W / Math.max(2.2, speed)) * throttle;
+    return force / K8_MASS_KG;
+  }
+  private brakeDecel(pedal: number) {
+    if (pedal <= BRAKE_DEADBAND) return 0;
+    const effective = (pedal - BRAKE_DEADBAND) / (1 - BRAKE_DEADBAND);
+    return 0.25 + SERVICE_BRAKE_MAX * effective ** 1.55;
+  }
+  private resistanceAccel(speed: number) {
+    return 0.012 * 9.81 + 0.5 * 1.2 * 6.4 * speed * speed / K8_MASS_KG;
+  }
+  private integrateSpeed(dt: number, throttle: number, brake: number) {
+    this.throttlePedal += Math.max(-2.5 * dt, Math.min(2.5 * dt, throttle - this.throttlePedal));
+    this.brakePedal += Math.max(-3.2 * dt, Math.min(3.2 * dt, brake - this.brakePedal));
+    const previous = this.speed;
+    const accel = this.tractionAccel(this.speed, this.throttlePedal) - this.brakeDecel(this.brakePedal) - this.resistanceAccel(this.speed);
+    this.speed = Math.max(0, Math.min(this.maxSpeed, this.speed + accel * dt));
+    if (this.speed < 0.015 && this.brakePedal > 0.2) this.speed = 0;
+    const raw = (this.speed - previous) / Math.max(dt, 1e-4);
+    this.longitudinalAccel += (raw - this.longitudinalAccel) * Math.min(1, dt * 8);
+  }
+  private bodyState(dt: number, routeCurvature: number) {
+    const targetRoll = Math.max(-0.075, Math.min(0.075, -this.lateralAccel * 0.026));
+    const targetPitch = Math.max(-0.045, Math.min(0.045, this.longitudinalAccel * 0.012));
+    this.roll += (targetRoll - this.roll) * Math.min(1, dt * 7);
+    this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * 6);
+    this.heave = Math.sin(this.clockSeconds * 8.5) * 0.012 + Math.sin(this.clockSeconds * 2.2) * 0.006;
+    void routeCurvature;
+  }
+  private autoCurvature() {
+    const a = sampleRoute(this.route.points, Math.max(0, this.distance - 4));
+    const b = sampleRoute(this.route.points, this.distance + 4);
+    const delta = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
+    return delta / 8;
+  }
+
+  private beginDoorStop(stationIndex: number) {
+    this.speed = 0; this.throttlePedal = 0; this.brakePedal = 1;
+    this.currentIndex = stationIndex;
+    this.doorStation = stationIndex; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0;
+    this.doorSettle = 0.45; this.doorHold = 0;
+    this.lastDockedStop = this.route.stops[stationIndex].id;
+  }
+  private updateDoors(dt: number) {
+    if (this.doorStation === null) return;
+    this.speed = 0; this.throttlePedal = 0; this.brakePedal = 1;
+    if (this.doorSettle > 0) { this.doorSettle = Math.max(0, this.doorSettle - dt); return; }
+    if (this.doorState === 'closed') { this.doorState = 'opening'; return; }
+    if (this.doorState === 'opening') {
+      this.doorFront = Math.min(1, this.doorFront + dt / 0.85);
+      if (this.doorFront > 0.18) this.doorMiddle = Math.min(1, this.doorMiddle + dt / 0.85);
+      if (this.doorFront >= 1 && this.doorMiddle >= 1) { this.doorState = 'open'; this.doorHold = 4; }
       return;
     }
+    if (this.doorState === 'open') {
+      this.doorHold = Math.max(0, this.doorHold - dt);
+      if (this.doorHold === 0) this.doorState = 'closing';
+      return;
+    }
+    this.doorFront = Math.max(0, this.doorFront - dt / 1.05);
+    if (this.doorFront < 0.84) this.doorMiddle = Math.max(0, this.doorMiddle - dt / 1.05);
+    if (this.doorFront === 0 && this.doorMiddle === 0) {
+      const station = this.doorStation;
+      this.doorState = 'closed'; this.doorStation = null;
+      if (station === this.route.stops.length - 1) { this.finished = true; this.running = false; }
+    }
+  }
+  update(elapsedSeconds: number) {
+    if (!this.running || this.finished) return;
+    const dt = Math.max(0, Math.min(0.1, elapsedSeconds));
+    this.clockSeconds += dt;
+    if (this.doorStation !== null) { this.updateDoors(dt); return; }
+    if (this.mode === 'manual') { this.updateManual(dt); return; }
+    this.updateAuto(dt);
+  }
+
+  private autoTarget(): { target: number; signal: TrafficSignal | null; red: boolean } {
+    const next = this.route.stops[this.currentIndex + 1];
+    const limit = speedLimitAt(this.driving, this.distance).limitKmh;
+    let target = Math.min(limit, AUTO_CRUISE_CAP_KMH) / 3.6;
+    const remaining = next ? Math.max(0, next.routeDistance - this.distance) : 0;
+    target = Math.min(target, Math.sqrt(2 * STATION_DECEL * Math.max(0, remaining - 0.25)));
+    const signal = nextSignal(this.driving, this.distance);
+    let red = false;
+    if (signal) {
+      const toLine = signal.stopLineDistance - this.distance;
+      if (signal.routeDistance - this.distance < 50) target = Math.min(target, 25 / 3.6);
+      if (this.phase(signal).state !== 'green' && toLine >= -0.3) {
+        red = true;
+        target = Math.min(target, Math.sqrt(2 * SIGNAL_DECEL * Math.max(0, toLine - 0.2)));
+      }
+    }
+    return { target, signal, red };
+  }
+
+  private updateAuto(dt: number) {
     const next = this.route.stops[this.currentIndex + 1];
     if (!next) { this.finished = true; this.running = false; this.speed = 0; return; }
-    const remaining = Math.max(0, next.routeDistance - this.distance);
-    const brakingSpeed = Math.sqrt(2 * this.deceleration * Math.max(0, remaining - 0.25));
-    const desired = Math.min(this.cruiseSpeed, brakingSpeed);
-    if (this.speed < desired) this.speed = Math.min(desired, this.speed + this.acceleration * dt);
-    else this.speed = Math.max(desired, this.speed - this.deceleration * dt);
+    const { target, signal, red } = this.autoTarget();
+    const error = target - this.speed;
+    const throttle = error > 0.03 ? Math.max(0, Math.min(1, error * 0.55)) : 0;
+    const brake = error < -0.03 ? Math.max(0, Math.min(1, -error * 0.72)) : 0;
+    this.integrateSpeed(dt, throttle, brake);
+    const previousDistance = this.distance;
     const step = this.speed * dt;
-    if (remaining <= 0.3 || step >= remaining - 0.15) {
+    const toStop = next.routeDistance - this.distance;
+    const toLine = signal ? signal.stopLineDistance - this.distance : Infinity;
+    if (red && signal && toLine >= -0.25 && step >= Math.max(0, toLine - 0.05)) {
+      this.distance = Math.max(previousDistance, Math.min(signal.stopLineDistance, previousDistance + step));
+      this.speed = 0; this.brakePedal = 1;
+      this.checkSignalCrossing(previousDistance);
+      this.lateralAccel = 0; this.bodyState(dt, 0);
+      return;
+    }
+    if (toStop <= 0.35 || step >= toStop - 0.08) {
       this.distance = next.routeDistance; this.speed = 0; this.currentIndex++;
-      if (this.currentIndex === this.route.stops.length - 1) { this.finished = true; this.running = false; }
-      else this.dwellRemaining = 3;
+      this.checkSignalCrossing(previousDistance);
+      this.beginDoorStop(this.currentIndex);
+      this.lateralAccel = 0; this.bodyState(dt, 0);
       return;
     }
     this.distance += step;
+    const curvature = this.autoCurvature();
+    this.lateralAccel = this.speed * this.speed * curvature;
+    this.checkSignalCrossing(previousDistance);
+    this.bodyState(dt, curvature);
+  }
+
+  private updateManual(dt: number) {
+    const input = this.manualInput;
+    const throttle = input.throttle ? 1 : 0;
+    let brake = input.brake ? 1 : 0;
+    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const steerTarget = steer * K8_MAX_STEER_RAD;
+    const steerStep = (steer ? STEER_RATE : STEER_RATE * 1.8) * dt;
+    this.steerAngle += Math.max(-steerStep, Math.min(steerStep, steerTarget - this.steerAngle));
+    const signal = nextSignal(this.driving, this.distance);
+    if (signal && this.signalConstraint) {
+      const phase = this.phase(signal), toLine = signal.stopLineDistance - this.distance;
+      if (phase.state !== 'green' && toLine >= -0.2 && toLine < 90) {
+        const allowed = Math.sqrt(2 * SIGNAL_DECEL * Math.max(0, toLine - 0.2));
+        if (this.speed > allowed) brake = Math.max(brake, Math.min(1, (this.speed - allowed) * 0.55 + 0.15));
+      }
+    }
+    this.integrateSpeed(dt, throttle, brake);
+    const previousDistance = this.distance;
+    const yawRate = this.speed / K8_WHEELBASE_M * Math.tan(this.steerAngle);
+    this.manualHeading += yawRate * dt;
+    this.manualX += Math.cos(this.manualHeading) * this.speed * dt;
+    this.manualY += Math.sin(this.manualHeading) * this.speed * dt;
+    this.lateralAccel = this.speed * yawRate;
+    const nearest = nearestRoute(this.route.points, this.manualX, this.manualY);
+    this.distance = nearest.mileage;
+    this.offRoute = nearest.distance;
+    this.currentIndex = this.indexAtDistance(this.distance);
+    this.checkSignalCrossing(previousDistance);
+    if (this.lastDockedStop !== null) {
+      const docked = this.route.stops.find(stop => stop.id === this.lastDockedStop);
+      if (docked && Math.abs(this.distance - docked.routeDistance) > 15) this.lastDockedStop = null;
+    }
+    if (this.distance >= this.route.stops[this.route.stops.length - 1].routeDistance - 0.2) {
+      this.distance = this.route.stops[this.route.stops.length - 1].routeDistance; this.speed = 0;
+      this.beginDoorStop(this.route.stops.length - 1);
+    } else if (this.speed < 0.08 && this.lastDockedStop === null) {
+      const stopIndex = this.route.stops.findIndex(stop => Math.abs(stop.routeDistance - this.distance) <= 10);
+      if (stopIndex >= 0) this.beginDoorStop(stopIndex);
+    }
+    this.bodyState(dt, 0);
   }
 
   snapshot(): BusSnapshot {
     const first = this.route.stops[0].routeDistance;
+    const pose = this.mode === 'manual' ? { x: this.manualX, y: this.manualY, heading: this.manualHeading } : sampleRoute(this.route.points, this.distance);
     return {
       distance: this.distance,
       travelledMeters: Math.max(0, this.distance - first),
       speedKmh: this.speed * 3.6,
-      running: this.running, finished: this.finished, dwelling: this.dwellRemaining > 0,
+      running: this.running, finished: this.finished, dwelling: this.doorStation !== null,
       currentStop: this.route.stops[this.currentIndex], nextStop: this.route.stops[this.currentIndex + 1] || null,
-      ...sampleRoute(this.route.points, this.distance),
+      ...pose,
+      mode: this.mode,
+      clockSeconds: this.clockSeconds,
+      speedLimitKmh: speedLimitAt(this.driving, this.distance).limitKmh,
+      signal: this.signalSnapshot(),
+      signalConstraint: this.signalConstraint,
+      signalViolations: this.signalViolations,
+      offRouteMeters: this.offRoute,
+      manualInput: { ...this.manualInput },
+      doors: {
+        front: this.doorFront, middle: this.doorMiddle, state: this.doorState,
+        interlock: this.doorStation !== null || this.doorFront > 0 || this.doorMiddle > 0,
+        stationIndex: this.doorStation,
+        targetDistance: (this.route.stops[Math.min(this.currentIndex + 1, this.route.stops.length - 1)].routeDistance) - this.distance,
+      },
+      throttle: this.throttlePedal,
+      brake: this.brakePedal,
+      steerAngle: this.steerAngle,
+      pitch: this.pitch,
+      roll: this.roll,
+      heave: this.heave,
+      longitudinalAccel: this.longitudinalAccel,
+      lateralAccel: this.lateralAccel,
+      massKg: K8_MASS_KG,
+      maxSpeedKmh: K8_MAX_SPEED_KMH,
     };
   }
 }

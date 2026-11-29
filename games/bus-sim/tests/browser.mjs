@@ -1,5 +1,5 @@
 import { chromium } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const base = process.env.BUS_URL || 'http://127.0.0.1:5188/bus';
@@ -16,28 +16,59 @@ try {
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, { timeout: 30000 });
   assert(await page.title() === 'Carrick Bus Sim · 深圳 M288', 'Wrong page title');
   assert(await page.locator('#station-list li').count() === 31, 'Expected 31 stations');
-  assert((await page.locator('#current-stop').textContent()).includes('坂田旭景佳园总站'), 'Wrong initial station');
-  assert((await page.locator('#next-stop').textContent()).includes('五园小学'), 'Wrong next station');
-  await page.locator('#toggle').click();
+  assert((await page.locator('[data-bus="current"]').textContent()).includes('坂田旭景佳园总站'), 'Wrong initial station');
+  assert((await page.locator('[data-bus="next"]').textContent()).includes('五园小学'), 'Wrong next station');
+  await page.locator('[data-bus="toggle"]').click();
   let state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(20));
   assert(state.travelledMeters > 0, 'Bus did not move');
   assert(state.speedKmh > 0, 'Bus did not accelerate');
-  await page.locator('#toggle').click();
+  await page.locator('[data-bus="toggle"]').click();
   const paused = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(30));
   assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance) === paused, 'Pause did not freeze the bus');
   for (const view of ['street', 'overview', 'follow']) {
-    await page.locator(`[data-view="${view}"]`).click();
-    assert(await page.locator(`[data-view="${view}"]`).getAttribute('aria-pressed') === 'true', `View ${view} did not activate`);
+    await page.locator(`[data-bus-view="${view}"]`).click();
+    assert(await page.locator(`[data-bus-view="${view}"]`).getAttribute('aria-pressed') === 'true', `View ${view} did not activate`);
     assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().view) === view, `Scene view ${view} mismatch`);
   }
+  // Manual mode preserves the current distance and exposes the driving pad and signal constraint.
+  const beforeManual = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
+  await page.locator('[data-bus-mode="manual"]').click();
+  assert((await page.locator('[data-bus="mode"]').textContent()).includes('手动'), 'Manual mode did not activate');
+  assert(await page.locator('.manual-pad').isVisible(), 'Manual controls are hidden');
+  assert(await page.locator('.signal-option').isVisible(), 'Manual signal constraint is hidden');
+  const afterManual = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
+  assert(Math.abs(afterManual - beforeManual) < 0.5, 'Switching to manual moved the bus');
+  await page.locator('[data-bus="toggle"]').click();
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.setManualInput({ throttle: true }));
+  state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(8));
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.setManualInput({ throttle: false }));
+  assert(state.speedKmh > 0 && state.mode === 'manual', 'Manual throttle did not move the bus');
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.setMode('auto'));
+  assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().mode) === 'auto', 'Auto mode did not resume');
+  // Quality switch is immediate and persisted.
+  await page.locator('[data-bus-quality]').selectOption('medium');
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().quality === 'medium', { timeout: 15000 });
+  // Auto stop: advance until a station door opens, then verify the interlock blocks movement.
+  await page.locator('[data-bus="reset"]').click();
+  await page.locator('[data-bus="toggle"]').click();
+  for (let attempt = 0; attempt < 600; attempt++) {
+    await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(1));
+    if (await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().doors.state === 'open')) break;
+  }
+  const docked = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());
+  assert(docked.speedKmh === 0 && docked.doors.interlock && docked.doors.front === 1 && docked.doors.middle === 1, 'Doors opened without a stable stop');
+  assert((await page.locator('[data-bus="dock"]').textContent()).includes('停站完成'), 'Missing docking prompt');
+  await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(10));
+  assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().doors.state === 'closed'), 'Doors did not close');
   await page.screenshot({ path: resolve('test-results/bus-sim-follow.png'), fullPage: true });
-  await page.locator('#reset').click();
+  await page.locator('[data-bus="reset"]').click();
   state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());
   assert(state.travelledMeters === 0 && state.currentStop.sequence === 1, 'Reset did not restore the route');
-  await page.locator('[data-view="overview"]').click();
+  await page.locator('[data-bus-view="overview"]').click();
   await page.screenshot({ path: resolve('test-results/bus-sim-overview.png'), fullPage: true });
-  await page.locator('#toggle').click();
+  await page.locator('[data-bus-view="follow"]').click();
+  await page.locator('[data-bus="toggle"]').click();
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(7200));
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, { timeout: 30000 });
   state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());
@@ -46,7 +77,9 @@ try {
   assert(state.nextStop === null && state.speedKmh === 0, 'Bus did not stop at the terminus');
   assert(errors.length === 0, `Browser errors: ${errors.join('; ')}`);
   assert(external.length === 0, `Unexpected external requests: ${external.join(', ')}`);
-  console.log(JSON.stringify({ result: 'passed', title: await page.title(), stops: 31, completedDistanceMeters: state.travelledMeters, loadedChunks: state.loadedChunks.length, externalRequests: external.length, browserErrors: errors.length }, null, 2));
+  const receipt = { result: 'passed', title: await page.title(), stops: 31, completedDistanceMeters: state.travelledMeters, loadedChunks: state.loadedChunks.length, quality: state.quality, doors: state.doors, externalRequests: external.length, browserErrors: errors.length };
+  writeFileSync(resolve('test-results/browser.json'), JSON.stringify(receipt, null, 2) + '\n');
+  console.log(JSON.stringify(receipt, null, 2));
 } finally {
   await browser.close();
 }
