@@ -1,4 +1,6 @@
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
+import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
+import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
 import { VILLA_ELEVATOR } from './villaElevator.js';
 import {
@@ -69,7 +71,7 @@ function eased(progress: number): number {
 
 function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOptions) {
   const { zh, dark, compact, scale: s, panel, position, yaw, state } = opts;
-  const b = VILLA_ESTATE_BOUNDS;
+  const b = VILLA_AIRPORT_MAP_BOUNDS, estate = VILLA_ESTATE_BOUNDS;
   const top = panel.y + (compact ? 57 * s : 133), height = Math.max(20, panel.h - (compact ? 84 * s : 167));
   const scale = Math.min(Math.max(20, panel.w - 36 * s) / (b.maxX - b.minX), height / (b.maxZ - b.minZ));
   const left = panel.x + (panel.w - (b.maxX - b.minX) * scale) / 2;
@@ -78,7 +80,16 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     ctx.fillStyle = color; ctx.fillRect(mx(minX), mz(minZ), (maxX - minX) * scale, (maxZ - minZ) * scale);
   };
   ctx.save(); ctx.beginPath(); ctx.rect(left, top, (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale); ctx.clip();
-  rect(b.minX, b.maxX, b.minZ, b.maxZ, dark ? '#344736' : '#dce4ca');
+  rect(b.minX, b.maxX, b.minZ, b.maxZ, dark ? '#293e31' : '#c5d2b6');
+  rect(estate.minX, estate.maxX, estate.minZ, estate.maxZ, dark ? '#344736' : '#dce4ca');
+  const { terminal, runway } = VILLA_AIRFIELD;
+  // Airside landmarks use a muted ink distinct from traversable roads. The
+  // public ribbon ends at the landside forecourt, never at the runway stripe.
+  rect(runway.minX,runway.maxX,runway.minZ,runway.maxZ,dark?'#63716a':'#aab5a6');
+  for(let z=runway.minZ+6;z<runway.maxZ-5;z+=14)rect((runway.minX+runway.maxX)/2-.6,(runway.minX+runway.maxX)/2+.6,z,z+6,dark?'#9eaaa1':'#d8dfd0');
+  rect(terminal.x-terminal.width/2,terminal.x+terminal.width/2,terminal.z-terminal.depth/2,terminal.z+terminal.depth/2,dark?'#bdb6a3':'#e4d9bf');
+  ctx.fillStyle='#626b63';ctx.beginPath();
+  VILLA_AIRPORT_ASPHALT_OUTLINE.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.closePath();ctx.fill();
   ctx.strokeStyle = dark ? '#9eab86' : '#bac895'; ctx.lineWidth = Math.max(1, scale * .35);
   for (const radius of [16, 23, 30]) { ctx.beginPath(); ctx.ellipse(mx(14), mz(124), radius * scale, radius * 1.2 * scale, 0, 0, Math.PI * 2); ctx.stroke(); }
   ctx.strokeStyle = '#626b63'; ctx.lineWidth = VILLA_SCENIC_ROAD.width * scale; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -101,6 +112,7 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   ctx.fillStyle = '#70a3a4'; ctx.beginPath(); ctx.ellipse(mx((pond.minX + pond.maxX) / 2), mz((pond.minZ + pond.maxZ) / 2), (pond.maxX - pond.minX) * scale / 2, (pond.maxZ - pond.minZ) * scale / 2, 0, 0, Math.PI * 2); ctx.fill();
   ctx.font = `500 ${Math.min(12 * s, Math.max(9, scale * 4.8))}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#fff2d9' : '#354a3b';
   for (const [x, z, en, cn] of [[0, 0, 'Home', '主屋'], [39.6, -6, 'Garage', '车库'], [17, -46, 'North stream', '北侧小溪'], [-17.6, 48, 'Fields', '田地'], [-13, 78, 'Pond', '池塘'], [14, 126, 'Viewpoint', '缓坡观景']] as const) ctx.fillText(zh ? cn : en, mx(x), mz(z), Math.max(34, 20 * scale));
+  ctx.fillText(zh?'机场航站楼':'Airport terminal',mx(terminal.x),mz(terminal.z-6),Math.max(44,44*scale));
   const drawVehicle = (pose: { x: number; z: number; yaw: number }, color: string, width: number, length: number) => {
     ctx.save(); ctx.translate(mx(pose.x), mz(pose.z)); ctx.rotate(-pose.yaw); ctx.fillStyle = color;
     ctx.fillRect(-width * scale / 2, -length * scale / 2, Math.max(3, width * scale), Math.max(4, length * scale)); ctx.restore();
@@ -111,8 +123,9 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   }
   drawVehicle(state.scooter, '#839d8a', .8, 1.8);
   for (const pet of state.pets.pets) { ctx.fillStyle = '#edd6a0'; ctx.beginPath(); ctx.arc(mx(pet.x), mz(pet.z), 2, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore(); // The whole arrow stays visible even at the edge of a compact chart.
   ctx.save(); ctx.translate(mx(position.x), mz(position.z)); ctx.rotate(-yaw); ctx.fillStyle = '#d1774d'; ctx.strokeStyle = '#fff8e9'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5.5, 5.5); ctx.lineTo(0, 2); ctx.lineTo(-5.5, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); ctx.restore();
+  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5.5, 5.5); ctx.lineTo(0, 2); ctx.lineTo(-5.5, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   ctx.fillStyle = dark ? '#d1d4c0' : '#5b6654'; ctx.font = `${12 * s}px ${UI_FONT}`; ctx.textAlign = 'left';
   ctx.fillText(zh ? '↑ 北 N' : '↑ N', panel.x + 14 * s, top + 17 * s);
   ctx.fillText(zh ? '南 S ↓' : 'S ↓', panel.x + 14 * s, top + 39 * s);

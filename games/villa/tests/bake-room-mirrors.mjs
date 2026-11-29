@@ -168,6 +168,7 @@ async function main() {
         await writeFile(sourceFile,result.source);await writeFile(receiptFile,JSON.stringify(receipt,null,2)+'\n');
       } else {
         assert(await readFile(sourceFile,'utf8')===result.source,'Mirror plate source/pixels stale; check never writes');
+        for(const c of captures)assert((await readFile(new URL(`${c.room}.webp`,mirrorDir))).equals(Buffer.from(c.encoded,'base64')),`Stale shipped mirror pixels: ${c.room}`);
         verifyReceipt(JSON.parse(await readFile(receiptFile,'utf8')),result);
       }
       console.log(JSON.stringify({mode:opt.mode,...first.auth,sourceSha256:result.sourceSha256,totalBytes:result.totalBytes,chromium:authoring.chromium,gpu}));

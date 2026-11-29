@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { AirportStock } from './villaAirportStock.js';
+import { addVillaLandsideEntrance } from './villaTerminalEntrance.js';
 import { parkedAircraft, type CivilAirframe } from './villaParkedAircraft.js';
 import { roundedLoop, type P3 } from './villaVehicleSections.js';
 
-// Visual land only. The estate ends at x = 62. The separate terrace rolls
-// down to the existing exterior ground (-1.14 m), with a level apron so all
-// nine undercarriage stations remain on the same finished concrete plane.
-export const APRON_Y=.84;
+import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
+
+// Airside remains scenery only. The public approach ends at the southern face
+// of the terminal; the nine aircraft wheels stay on this level apron.
+export const APRON_Y=VILLA_AIRFIELD.pavementY;
 export const VILLA_AIRFIELD_STANDS:ReadonlyArray<{kind:CivilAirframe;x:number;z:number;yaw:number}>=[
   {kind:'regional',x:101.4,z:9.4,yaw:-.68}, {kind:'commuter',x:105.4,z:-20.2,yaw:-2.64},
   {kind:'club',x:92.8,z:33.6,yaw:-1.17},
@@ -14,7 +16,7 @@ export const VILLA_AIRFIELD_STANDS:ReadonlyArray<{kind:CivilAirframe;x:number;z:
 const p2=(x:number,y:number,z:number):P3=>[x,y,z];
 const clip=THREE.MathUtils.clamp;
 function plinth(b:AirportStock) {
-  const gravel=0x9b9d8c,cream=0xe6ddc5,benchY=.755;
+  const gravel=0x9b9d8c,cream=0xe6ddc5,benchY=VILLA_AIRFIELD.benchY,runway=VILLA_AIRFIELD.runway;
   const c=(hex:number)=>new THREE.Color(hex),mixing=c(0),grass=c(0x809274),sunGrass=c(0xa5ab8c),asphalt=c(0x666e71),track=c(0x4a5358),paver=c(0xc2beb0),shadeTone=c(0x7b7b72);
   const pads=VILLA_AIRFIELD_STANDS.map(s=>({...s,cos:Math.cos(s.yaw),sin:Math.sin(s.yaw)}));
   const rim=roundedLoop(73,172,19,6);
@@ -26,7 +28,7 @@ function plinth(b:AirportStock) {
     (x,y,z)=>mixing.copy(grass).lerp(sunGrass,clip(.05+(y+1.3)*.22+.14*Math.sin(x*.29+z*.13),0,1)).getHex(),[0,1,0],false,true);
   // Runway and taxiway share distinct surfaces at connected ends; the baked
   // runway values come from two tire traffic strips, not a black uniform slab.
-  b.sheet(12,24,(u,v)=>p2(133.1+u*15.4,APRON_Y-.012,-70+157*v),(x,_y,z)=>{
+  b.sheet(12,24,(u,v)=>p2(runway.minX+u*(runway.maxX-runway.minX),APRON_Y-.012,runway.minZ+(runway.maxZ-runway.minZ)*v),(x,_y,z)=>{
     const wear=Math.exp(-(((Math.abs(x-140.8)-2.04)/1.12)**2));return mixing.copy(asphalt).lerp(track,wear*(.45+.23*Math.cos((z+51)*.085))).getHex();},[0,1,0]);
   for(const x of [133.58,148.02])b.box(x,APRON_Y-.001,8.5,.133,.018,154.1,cream);
   for(let z=-52;z<=69;z+=12)b.box(140.8,APRON_Y+.001,z,.34,.018,6.3,cream);
@@ -74,7 +76,7 @@ function airportBuildings(b:AirportStock) {
   hangar(102,-54.0,20.4,12.0,6.45);hangar(122,-54.9,14.6,11.2,5.45);
   // Occupied-looking, modest civil terminal and tower at the far end of the
   // apron. Do not hide the lower fuselages with a giant building in front.
-  const x=110,z=59; b.box(x,APRON_Y+1.94,z,25.0,3.88,8.4,wall);b.box(x,APRON_Y+2.68,z-4.22,22.6,1.77,.13,glass);
+  const {x,z,width,depth}=VILLA_AIRFIELD.terminal; b.box(x,APRON_Y+1.94,z,width,3.88,depth,wall);b.box(x,APRON_Y+2.68,z-4.22,22.6,1.77,.13,glass);
   for(let i=-5;i<=5;i++)b.box(x+i*2.13,APRON_Y+2.69,z-4.34,.13,1.87,.17,frame);
   b.box(x,APRON_Y+2.62,z-6.04,20.4,.26,3.9,steel);for(const a of [-8.6,-2.8,3.0,8.6])b.rod([x+a,APRON_Y,z-7.6],[x+a,APRON_Y+2.57,z-7.6],.104,frame,8);
   b.box(x,APRON_Y+3.99,z,26.2,.31,9.3,roof);b.box(x,APRON_Y+1.94,z+.75,25.14,.18,7.2,cap);
@@ -95,7 +97,7 @@ function airportBuildings(b:AirportStock) {
 export function addVillaValleyAirfield(parent:THREE.Object3D){
   const root=new THREE.Group();root.name='villa-valley-airfield';parent.add(root);
   const finish=new THREE.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.78,metalness:.025});finish.name='valley / civil airfield finishes';
-  const field=new AirportStock(root,'airfield / apron-runway-and-terminal',finish);plinth(field);airportBuildings(field);field.finish();
+  const field=new AirportStock(root,'airfield / apron-runway-and-terminal',finish);plinth(field);airportBuildings(field);addVillaLandsideEntrance(field);field.finish();
   const fleet=new AirportStock(root,'airfield / parked civilian aircraft',finish);
   for(const s of VILLA_AIRFIELD_STANDS)fleet.at(s.x,APRON_Y,s.z,s.yaw,()=>parkedAircraft(fleet,s.kind));fleet.finish();
   return root;

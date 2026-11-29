@@ -9,6 +9,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { atelierViews } from './atelier-views.mjs';
 import { alpineViews } from './alpine-views.mjs';
+import { downlandViews, airportJourneyViews } from './downland-views.mjs';
 import { exteriorViews } from './exterior-views.mjs';
 import { interiorViews } from './interior-inspection-views.mjs';
 import { renderExteriorStudy } from './exterior-study-render.mjs';
@@ -69,7 +70,7 @@ export const views = [
   ['south-fields', -17, 0, 49, -10, 60, -.1],
   ['pond', -2, 0, 69, -14, 80, -.08],
   ['scenic-hills', 29, 0, 114, 20, 131, .02],
-  ...atelierViews, ...exteriorViews, ...interiorViews, ...alpineViews,
+  ...atelierViews, ...exteriorViews, ...interiorViews, ...alpineViews, ...downlandViews, ...airportJourneyViews,
 ];
 const selected = process.argv.slice(2);
 for(const name of selected) if(!views.some(v=>v[0]===name)) throw new Error(`Unknown audit view: ${name}`);
@@ -102,8 +103,11 @@ try {
     g.audio?.setEnabled(false); g.keys.clear();
     g.state.home.timeOfDay = 'day'; g.state.home.darkness = 0;
     window.__auditGame = g;
+    window.__surveyedGarage=Object.fromEntries(['driving','pickup','suv','scooter'].map(id=>[id,{...g.state[id]}]));
     const loaded=await g.scene.groundSwatches?.ready;
     if(g.scene.groundSwatches && (!loaded || ['turf','gravel','timber'].some(k=>loaded[k]!=='decoded')))throw Error('Study requires decoded ground swatches: '+JSON.stringify(loaded));
+    const field=await g.scene.surveyedSun?.ready;
+    if(!field || field.sun!=='decoded' || field.contact!=='decoded')throw Error('Study needs finished sun and indoor contact surveys: '+JSON.stringify(field));
     const rooms=await g.scene.roomSwatches?.ready;
     if(g.scene.roomSwatches && (!rooms || ['oak','limestone','plaster'].some(k=>rooms[k]!=='decoded')))throw Error('Study requires the actual indoor finish samples: '+JSON.stringify(rooms));
   }, release);
@@ -127,6 +131,8 @@ try {
     const record = await page.evaluate(({pose, compare, closeView}) => {
       const [name, x, y, z, tx, tz, pitch, driver] = pose, g = window.__auditGame;
       g.state.seated = null; g.state.relaxSeatId = null; g.transition = null;
+      for(const [id,parked] of Object.entries(window.__surveyedGarage))Object.assign(g.state[id],parked);
+      if(pose[9]){const [px,pz,heading]=pose[9];Object.assign(g.state[driver==='car'?'driving':driver],{x:px,z:pz,yaw:heading,speed:0,steering:0});}
       // Pose fixtures reset transient feedback with controller state, so a
       // previous cockpit's entry toast cannot label a later bedroom image.
       g.toast = ''; g.toastUntil = 0; g.toastTarget = ''; g.hudHintShown = true;
@@ -174,6 +180,12 @@ try {
       if (driver?.startsWith('door-') || g.scene.carDoorProgress || g.scene.pickupDoorProgress || g.scene.suvDoorProgress) {
         g.scene.updateActivities(0, {...g.state,carDoorOpen:false,pickupDoorOpen:false,suvDoorOpen:false}, g.position,g.yaw);
       }
+      if(g.scene.southGate){
+        // Visit from the stopped home pose, then let the production safety loops
+        // and motor settle at this visitor's real position. Don't pose the mesh.
+        g.scene.southGate.update(0,{x:0,z:0},{},g.state.home.darkness);
+        for(let frame=1;frame<=30;frame++)g.scene.southGate.update(frame*.12,g.position,g.state,g.state.home.darkness);
+      }
       // Auditing the same pose alone or after another room must yield the same sun, water and limbs.
       g.time = name === 'robot' ? 0 : 12;
       g.scene.softwareInputFrames = 0; g.scene.lastDrawAt = -Infinity;
@@ -182,6 +194,7 @@ try {
       const after = g.scene.renderer.info.render.frame;
       if (after <= before) throw new Error(`${name}: stale GL frame`);
       const eye = g.view();
+      if(pose[9] && (support===null || Math.abs(eye.x-pose[9][0])>1 || Math.abs(eye.z-pose[9][1])>1))throw Error(`${name}: wrong airport route or unsupported vehicle`);
       if (Math.abs(g.scene.camera.position.x - eye.x) > .001 || Math.abs(g.scene.camera.position.z - eye.z) > .001
         || Math.abs(g.scene.camera.position.y - eye.y - (eye.eyeHeight ?? 1.65)) > .001) throw new Error(`${name}: wrong camera`);
       if (driver?.startsWith('door-') && g.scene[`${driver.slice(5)}DoorProgress`] < .99) throw new Error(`${name}: door not open`);
@@ -205,7 +218,7 @@ try {
         pitch:g.scene.camera.rotation.x, fov:g.scene.camera.fov,aspect:g.scene.camera.aspect,time:g.time,light:g.state.home.timeOfDay,weather:g.state.home.weather,liveShadowPass:renderer.shadowMap.enabled,
         floorSupport: support, occupancy: riding || sitting ? driver : crouched ? 'crouching' : 'standing', inspectedState: driver ?? null,
         standable, frame: after, drawCalls, triangles, uncull, png: g.canvas.toDataURL('image/png') };
-    }, {pose,compare:process.env.VILLA_AUDIT_COMPARE_VISIBILITY==='1',closeView:[...atelierViews,...exteriorViews,...interiorViews,...alpineViews].some(v=>v[0]===pose[0])});
+    }, {pose,compare:process.env.VILLA_AUDIT_COMPARE_VISIBILITY==='1',closeView:[...atelierViews,...exteriorViews,...interiorViews,...alpineViews,...downlandViews,...airportJourneyViews].some(v=>v[0]===pose[0])});
     const { png, ...info } = record;
     if(process.env.VILLA_AUDIT_LAMPS!==undefined)info.roomSwitches=process.env.VILLA_AUDIT_LAMPS;
     await writeFile(path.join(out, `${info.name}.png`), Buffer.from(png.split(',')[1], 'base64'));

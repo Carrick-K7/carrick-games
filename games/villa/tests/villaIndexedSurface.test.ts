@@ -2,9 +2,7 @@ import { Buffer } from 'node:buffer';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { indexVillaRigidSurfaces } from '../src/villaIndexedSurface.js';
-import { createVillaPeripheralLandscape } from '../src/villaStreamModel.js';
-import { VILLA_ALPINE_FOOTHILLS_BUDGET } from '../src/villaAlpineFoothills.js';
-import { addVillaDistantRidges } from '../src/villaDistantRidges.js';
+import { addVillaRollingDowns } from '../src/villaRollingDowns.js';
 import { createVillaPetModel } from '../src/villaPetModel.js';
 import { createVillaPets } from '../src/villaPets.js';
 import { createVillaAquariumLife } from '../src/villaAquarium.js';
@@ -228,23 +226,20 @@ describe('lossless, scene-owned rigid batch indexing', () => {
     } finally { dispose(root); }
   });
 
-  it('losslessly welds the real alpine divided watersheds, four regional surfaces and metric charts, not their triangle count', () => {
-    const root = new THREE.Group(); createVillaPeripheralLandscape(root);
-    const regions=meshes(root); expect(regions).toHaveLength(4);
-    expect(regions.reduce((a,m)=>a+m.geometry.index!.count/3,0)).toBeLessThanOrEqual(VILLA_ALPINE_FOOTHILLS_BUDGET.maxTriangles);
-    addVillaDistantRidges(root,11,52);
+  it('losslessly welds the real downland positions, slope normals and grass pigments, not the triangle count', () => {
+    const root = addVillaRollingDowns(new THREE.Group());
     try {
-      // Production now authors shared vertices directly. Exercise the CPU weld on the exact real
-      // expanded triangle streams (including snow/rock, lake/shore, lanes and arch intrados).
+      // The scene ships pre-indexed, static quadrants without dynamic visible-range proxies.
+      // Exercise the general CPU weld on explicitly eligible copies of their actual corners.
       expect(indexVillaRigidSurfaces(root)).toEqual(noChange);
       const parts=meshes(root);
-      for(const m of parts) { const source=m.geometry; m.geometry=source.toNonIndexed(); m.geometry.userData={...source.userData}; source.dispose(); }
+      for(const m of parts) { const source=m.geometry; m.geometry=source.toNonIndexed(); m.geometry.userData.villaRigidBatch=true; source.dispose(); }
       const geometries = parts.map(m => m.geometry), originals = geometries.map(snapshot);
       const corners = geometries.map(g => g.getAttribute('position').count), before = corners.reduce((n, v) => n + v, 0);
       const storage = () => geometries.reduce((n, g) => n + (g.index?.array.byteLength ?? 0) + Object.values(g.attributes).reduce((s, a) => s + a.array.byteLength, 0), 0);
       const oldBytes = storage(), t = performance.now(), stats = indexVillaRigidSurfaces(root), ms = performance.now() - t, newBytes = storage();
-      expect(parts).toHaveLength(5); expect(stats.before).toBe(before); expect(before).toBeGreaterThan(60_000);
-      expect(before / 3).toBeLessThan(30_000);
+      expect(parts).toHaveLength(4); expect(stats.before).toBe(before); expect(Math.min(...corners)).toBeGreaterThanOrEqual(900);
+      expect(before / 3).toBeLessThan(10_000);
       let misses = 0;
       for (let i = 0; i < geometries.length; i++) {
         const g = geometries[i]; expect(parts[i].geometry).toBe(g); expect(g.index!.count).toBe(corners[i]); expectExactExpansion(g, originals[i]);

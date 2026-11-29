@@ -1,4 +1,6 @@
 import { VILLA_STREAM_BOUNDS, villaStreamTerrainHeight, villaStreamBridgeHeight } from './villaStream.js';
+import { villaAirportApproachContains, villaAirportFootprintFits, villaAirportRoadbedHeight, villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
+import { VILLA_SOUTH_GATE } from './villaSouthGateLayout.js';
 /** Authoritative metre-scale estate layout. +Z south/front, +X east.
  * Pure game-local datums: World, vehicles and scene all consume this file.
  */
@@ -67,7 +69,10 @@ export const VILLA_ESTATE_FENCE_SEGMENTS = [
   { from: { x: fenceWest, z: fenceNorth }, to: { x: fenceWest, z: fenceSouth } },
   { from: { x: fenceEast, z: fenceNorth }, to: { x: fenceEast, z: fenceSouth } },
   { from: { x: fenceWest, z: fenceNorth }, to: { x: fenceEast, z: fenceNorth } },
-  { from: { x: fenceWest, z: fenceSouth }, to: { x: fenceEast, z: fenceSouth } },
+  // Terminate both the visible timber and its broad-phase chunks against the
+  // masonry returns. There is no old invisible rail across the driving lane.
+  { from: { x: fenceWest, z: fenceSouth }, to: { x: VILLA_SOUTH_GATE.x - VILLA_SOUTH_GATE.fenceHalf, z: fenceSouth } },
+  { from: { x: fenceEast, z: fenceSouth }, to: { x: VILLA_SOUTH_GATE.x + VILLA_SOUTH_GATE.fenceHalf, z: fenceSouth } },
 ] as const;
 export const VILLA_POND_BOUNDS = { minX: -20, maxX: -6, minZ: 67, maxZ: 88 } as const;
 export const VILLA_POND = { x: -13, z: 77.5, radiusX: 7, radiusZ: 10.5, waterY: -.10 } as const;
@@ -123,7 +128,27 @@ export function villaTerrainGroundHeight(x: number, z: number): number {
 }
 /** Traversable surface includes timber, while the lawn mesh uses raw ground. */
 export function villaTerrainHeight(x: number, z: number): number {
+  if ((z > VILLA_ESTATE_BOUNDS.maxZ || x > VILLA_ESTATE_BOUNDS.maxX) && villaAirportRoadbedNear(x,z)) return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
   return villaStreamBridgeHeight(x, z) ?? villaTerrainGroundHeight(x, z);
+}
+type XZ = { x:number; z:number };
+/** Preserve the original transformed-box test on every estate update. Only
+ * an actual boundary crossing needs the indexed swept-road footprint test. */
+export function villaVehicleLandFits(pose:XZ & {yaw:number}, footprint:readonly XZ[], bounds:{ minX:number;maxX:number;minZ:number;maxZ:number }, halfWidth:number, halfLength:number, height:number) {
+  const b=VILLA_ESTATE_BOUNDS;
+  if(bounds.minX>=b.minX && bounds.maxX<=b.maxX && bounds.minZ>=b.minZ && bounds.maxZ<=b.maxZ)return true;
+  const seam=bounds.minZ<b.maxZ && bounds.maxZ>b.maxZ && Math.abs(pose.x-VILLA_SOUTH_GATE.x)<VILLA_SOUTH_GATE.clearHalf+halfLength;
+  if(!seam && !villaAirportApproachContains(pose.x,pose.z))return false;
+  // One inscribed disc suffices on the open road. The 20 cm also encloses
+  // the pickup's tilted roof even at the maximum designed grade.
+  if(villaAirportApproachContains(pose.x,pose.z,Math.hypot(halfWidth,halfLength)+.20))return true;
+  const t=villaTerrainOrientation(pose.x,pose.z,pose.yaw), cp=Math.cos(t.pitch),sp=Math.sin(t.pitch),cr=Math.cos(t.roll),sr=Math.sin(t.roll),c=Math.cos(pose.yaw),s=Math.sin(pose.yaw);
+  const projected=[...footprint];
+  for(const x of [-halfWidth,halfWidth])for(const y of [0,height])for(const z of [-halfLength,halfLength]){
+    const rx=cr*x-sr*y,rz=sp*(sr*x+cr*y)+cp*z;
+    projected.push({x:pose.x+c*rx+s*rz,z:pose.z-s*rx+c*rz});
+  }
+  return villaAirportFootprintFits(projected,seam?b.maxZ:undefined);
 }
 function normalAt(x: number, z: number, height: (x: number, z: number) => number) {
   const e = .025, dx = (height(x + e, z) - height(x - e, z)) / (2 * e);

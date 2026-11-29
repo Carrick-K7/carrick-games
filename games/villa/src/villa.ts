@@ -31,7 +31,8 @@ import { createVillaWardrobes, advanceVillaWardrobes, toggleVillaWardrobe, villa
 import { createVillaOutdoor, advanceVillaOutdoor, villaOutdoorSeat, villaSwingSeat, villaCampingSeat, pickUpVillaCampingChair, placeVillaCampingChair, type VillaOutdoorState } from './villaOutdoor.js';
 import { createVillaPickup, type VillaPickupState } from './villaPickup.js';
 import { createVillaSuv, type VillaSuvState } from './villaSuv.js';
-import { villaTerrainOrientation } from './villaEstateLayout.js';
+import { villaEstateContains, villaTerrainOrientation } from './villaEstateLayout.js';
+import { isVillaPoweredGateLeaf } from './villaSouthGateLayout.js';
 import { VillaAudio, type VillaAudioEngine } from './villaAudio.js';
 import { advanceVillaBathDoors, createVillaBathDoors, toggleVillaBathDoor, type VillaBathDoorState } from './villaBathDoors.js';
 import { advanceVillaPark, createVillaParkRun, villaParkAvailable, villaParkRouteClear, villaVehicleParked, villaParkRoute, type VillaParkRun } from './villaAutopilot.js';
@@ -442,7 +443,12 @@ export class VillaGame extends BaseGame {
     const points = villaParkRoute(id, state);
     // Never start a run that would scrape the estate: the route is validated with
     // the same blocking test the car itself uses before a wheel turns.
-    if (!villaParkRouteClear(points, pose => spec.blocked(pose, this.roadObstacles(id)))) {
+    const live = this.roadObstacles(id);
+    // This long-range survey can anticipate ONLY the two powered leaves: the
+    // gate senses unattended cars too. The drivetrain still tests both live
+    // leaves, all piers and every other obstacle on every physical substep.
+    const survey = villaEstateContains(state.x,state.z) ? live : live.filter(o => !isVillaPoweredGateLeaf(o));
+    if (!villaParkRouteClear(points, pose => spec.blocked(pose, survey))) {
       this.refuse(this.isZhLang() ? '到车库的路线被挡住了，无法自动泊车。' : 'The route home is blocked, so auto-park cannot start.');
       return;
     }
@@ -801,6 +807,7 @@ export class VillaGame extends BaseGame {
     const ly = +this.yaw.toFixed(3), lp = +this.pitch.toFixed(3);
     pub.setJson(data, 'villaLook', `${ly},${lp}`, () => ({ yaw: ly, pitch: lp }));
     pub.set(data, 'villaVersion', VILLA_VERSION);
+    pub.set(data, 'villaGateOpening', String(Math.round((this.scene?.gateOpening ?? 0)*100)));
     pub.set(data, 'villaTime', this.state.home.timeOfDay);
     pub.set(data, 'villaWeather', this.state.home.weather);
     const dk = +this.state.home.darkness.toFixed(3), rn = +this.state.home.rain.toFixed(3);

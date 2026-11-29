@@ -16,11 +16,11 @@ export const capturePolicy = {
   // The closed privacy leaves and closed master wardrobe are real geometry.
   staticRoots:['villa-fabric-and-joinery','villa-stair-and-balustrades','villa-mortised-pergola','villa-terraces-and-pool',
     'villa-estate-fence','villa-smart-home',furniture,'Villa garden','villa-driving-course','villa-estate-additions',
-    'villa-north-stream','villa-alpine-foothills','villa-valley-airfield','villa-shelter-planting','villa-cultivated-ground','villa-distant-ridges',
+    'villa-north-stream','villa-rolling-downs','villa-valley-airfield','villa-airport-approach','villa-south-gate','villa-shelter-planting','villa-cultivated-ground',
     'estate-lawn','estate-turf-shoulder','villa-contact-shadows'],
   furniture:['Batched villa details','Villa master bedroom','villa-suite-fittings','villa-snooker-table','bath-doors'],
   measuredGlass:{master:[2.394,1.274],dressing:[1.416,2.316],ensuite:[4.037,1.217],bath:[1.440,1.340],gym:[2.357,1.857]},
-  excluded:'players, pets/dishes/shadows, aquarium life, drivable vehicles, carried chair/swing, vacuum, moving balls/cue, screens, rain, all silver; permanent civil airfield scenery remains',
+  excluded:'players, pets/dishes/shadows, aquarium life, drivable vehicles, carried chair/swing, moving gate leaves, vacuum, moving balls/cue, screens, rain, all silver; fixed gate masonry, the sole airport approach and parked civil aircraft remain',
 };
 
 /** Local camera right/up/front --> Villa world. This yields -X screen-right
@@ -106,7 +106,8 @@ export async function startCapture({release, recipe}) {
       const state=await handle?.ready;
       assert(state && keys.every(k=>state[k]==='decoded'),'Refusing to photograph missing/fallback surface samples: '+JSON.stringify(state));
     }
-    if(owner.surveyedSun?.ready) await owner.surveyedSun.ready;
+    const survey=await owner.surveyedSun?.ready;
+    assert(survey?.sun==='decoded' && survey.contact==='decoded','Missing fixed exterior/room contact fields for mirror survey');
     const daylight=owner.surveyedSun?.room?.map;
     assert(daylight?.isData3DTexture && daylight.image.data?.length>1000,'Furnished room daylight field missing');
     const gl=renderer.getContext(), info=gl.getExtension('WEBGL_debug_renderer_info'), gpu=info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
@@ -117,7 +118,7 @@ export async function startCapture({release, recipe}) {
     if(owner.roomMirrors) await owner.roomMirrors.ready; // ignored during capture; only the independently baked study needs them
     const panes=measureGlass(scene,recipe.sites,owner.camera), furnitureRoot=scene.getObjectByName(furniture);
     assert(furnitureRoot && capturePolicy.furniture.every(n=>furnitureRoot.children.some(o=>o.name===n)), 'Incomplete fitted furniture roots');
-    for(const name of ['villa-alpine-foothills','villa-distant-ridges','villa-valley-airfield']) {
+    for(const name of ['villa-rolling-downs','villa-valley-airfield','villa-airport-approach','villa-south-gate']) {
       const landscape=scene.children.find(o=>o.name===name);let faces=0;
       landscape?.traverseVisible(o=>{if(o.isMesh)faces+=o.geometry.index?.count??o.geometry.attributes.position.count;});
       assert(faces>0,'Missing permanent landscape in the room survey: '+name);
@@ -125,6 +126,7 @@ export async function startCapture({release, recipe}) {
     const keepRoots=new Set(capturePolicy.staticRoots), keptDirect=o=>o===owner.sun||o===owner.hemi||o===owner.ambient||
       (!o.name&&o.isMesh&&(o.material===owner.sky||o.geometry.type==='PlaneGeometry'&&o.renderOrder===9999));
     const exclude=[];
+    for(const o of scene.getObjectByName('villa-south-gate').children)if(o.name!=='gate/masonry-and-fittings')exclude.push(o);
     for(const o of scene.children) if(!keptDirect(o)&&!keepRoots.has(o.name)) exclude.push(o);
     for(const o of furnitureRoot.children) if(!capturePolicy.furniture.includes(o.name)) exclude.push(o);
     // Keep actual road mesh and hardware, but no driving state or transient under it.

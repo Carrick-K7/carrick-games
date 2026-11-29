@@ -96,7 +96,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   }
   cabin.box(0, .64, -1.28, .39, .13, .47, leather, .035);
   cabin.box(0, .925, -1.54, .38, .44, .10, leather, .035);
-  const readSpeed=saddleCascade(cabin,{skin:leather,insert,dark,rubber,metal,wood,thread:stitch,glass:screen,ink:graphic});
+  const updateInstruments=saddleCascade(cabin,{skin:leather,insert,dark,rubber,metal,wood,thread:stitch,glass:screen,ink:graphic});
   cupConsole(cabin,-.055,.95,.29,.40,1.011,[-.07,.085],dark,wood,rubber,metal);
   for (const [x, w] of [[.44, .11], [.61, .08]] as const) cabin.box(x, .58, .827, w, .13, .024, metal, .006);
   cabin.beam([0, 1.674, .12], [0, 1.51, .37], .010, dark);
@@ -147,7 +147,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
     isDoorOpen: state => Boolean(state.suvDoorOpen),
     registerColliders: registerVillaSuvColliders,
     updateContact: motorContact(root, tyres, .858, 1.45, 2.44),
-    updateCockpit: pose => readSpeed(pose.speed),
+    updateCockpit: updateInstruments,
     seedState: {},
   });
 }

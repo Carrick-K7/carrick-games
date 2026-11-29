@@ -69,13 +69,13 @@ const leafPaths = [[...shadeTree, 'shelter/fixed-leaf-bearing-shoots'], ...['wes
 // furnishings, the garden frame, or the house does NOT get permission to cast by inheritance.
 const requiredCasters = [
   batch('villa-fabric-and-joinery'), batch('villa-stair-and-balustrades'), batch('villa-mortised-pergola'),
-  batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-smart-home', 'villa-room-light-fixtures'),
+  batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-south-gate','gate/masonry-and-fittings'), batch('villa-smart-home', 'villa-room-light-fixtures'),
   [furniture, 'Batched villa details'], batch(garden), batch('villa-driving-course', 'garden-road'),
   batch('villa-estate-additions', 'estate-landscape'), batch('villa-north-stream', 'villa-stream-bank-details'),
   batch('villa-outdoor-living', 'villa-swing-frame'), [...shadeTree, 'shelter/root-flare-forks-and-twigs'], ...leafPaths,
 ];
 // Mounted frames only: no swing pivot/seat, portable chair, pets, vehicles, scooter, doors, rain,
-// water or interactive furniture. Distant woodland explicitly disables castShadow and receiveShadow.
+// water, powered sliding gate leaves or interactive furniture. Only the gate's fixed masonry and hardware may imprint the drive.
 const orchard = ['pear', 'orange', 'cherry', 'mango', 'apple', 'lemon'];
 const masks = [
   ...orchard.map(s => ({ name: `orchard/${s}-sprigs`, root: garden, width: 256, height: 256, alphaTest: .32 })),

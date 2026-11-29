@@ -13,14 +13,17 @@ import { createVillaSuvModel } from './villaSuvModel.js';
 import { isVillaPickupCollider, type VillaPickupState } from './villaPickup.js';
 import { isVillaSuvCollider, type VillaSuvState } from './villaSuv.js';
 import { createVillaEstateModel } from './villaEstateModel.js';
-import { createVillaStreamModel, createVillaPeripheralLandscape } from './villaStreamModel.js';
+import { createVillaStreamModel } from './villaStreamModel.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
 import { createVillaEnvelope } from './villaEnvelope.js';
 import { createVillaStairAndGuards, createVillaPergola } from './villaCirculationModel.js';
 import { createVillaPoolside } from './villaPoolside.js';
 import {poolCirculation} from './villaPoolCirculation.js';
 import { createVillaPoolFinishMaps } from './villaWeatheredPool.js';
-import { addVillaDistantRidges } from './villaDistantRidges.js';
+import { addVillaRollingDowns } from './villaRollingDowns.js';
+import { addVillaAirportApproach } from './villaAirportApproach.js';
+import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
+import { createVillaSouthGate } from './villaSouthGate.js';
 import { addVillaValleyAirfield } from './villaValleyAirfield.js';
 import { VillaStaticView } from './villaStaticView.js';
 import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
@@ -213,6 +216,7 @@ export class VillaScene {
   private readonly gaming: ReturnType<typeof createVillaGaming>;
   private readonly elevator: ReturnType<typeof createVillaElevatorModel>;
   private readonly course: ReturnType<typeof createVillaDrivingCourse>;
+  private readonly southGate: ReturnType<typeof createVillaSouthGate>;
   private readonly snooker: ReturnType<typeof createVillaSnookerModel>;
   private readonly pets: ReturnType<typeof createVillaPetModel>;
   readonly drivingObstacles: VillaCollider[];
@@ -390,7 +394,8 @@ export class VillaScene {
     const gardenGravel=new THREE.MeshStandardMaterial({map:this.groundSwatches.maps.gravel,color:0xffffff,roughness:.99,vertexColors:true});gardenGravel.name='garden-workcourt-grit';
     createCultivatedGround(this.scene,gardenGravel);
     const shelterPlanting=createVillaShelterPlanting(this.scene);this.colliders.push(...shelterPlanting.colliders);
-    addVillaDistantRidges(this.scene, estateX, estateZ);
+    addVillaRollingDowns(this.scene);
+    this.southGate=createVillaSouthGate(this.scene,this.roomSwatches.maps.limestone);this.colliders.push(...this.southGate.colliders);
     this.furnishings = furnishVilla(this.scene);
     this.vehicle = createVillaVehicle(this.scene);
     this.pickup = createVillaPickupModel(this.scene);
@@ -402,8 +407,9 @@ export class VillaScene {
     this.snooker = createVillaSnookerModel(this.scene);
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene);
     this.updatePond=estate.updatePond;
-    this.stream = createVillaStreamModel(this.scene); createVillaPeripheralLandscape(this.scene);
-    addVillaValleyAirfield(this.scene); // remote civil apron, no playable support or vehicle obstacles
+    this.stream = createVillaStreamModel(this.scene);
+    addVillaValleyAirfield(this.scene); // road ends at the terminal; runway and parked aircraft remain scenery
+    addVillaAirportApproach(this.scene);
     dressSurveyedHardscape(this.scene,this.groundSwatches.maps);
     this.outdoorModel = createVillaOutdoorModel(this.scene);
     this.outdoorModel.update(this.fallbackOutdoor, this.primaryView, this.primaryView.yaw);
@@ -441,8 +447,12 @@ export class VillaScene {
    * without dirtying the 2048² shadow map during ordinary room-scale walking. */
   private updateSunShadowWindow(eye: VillaPosition): void {
     if (this.lowSpec || !this.renderer?.shadowMap?.enabled || !this.sun?.target) return;
-    const clampedX = Math.max(VILLA_ESTATE_BOUNDS.minX + 12, Math.min(VILLA_ESTATE_BOUNDS.maxX - 12, eye.x));
-    const clampedZ = Math.max(VILLA_ESTATE_BOUNDS.minZ + 12, Math.min(VILLA_ESTATE_BOUNDS.maxZ - 12, eye.z));
+    // The original target remains clamped throughout normal estate play. Past
+    // the gate, follow the strip itself so car and gate shadows don't stop at
+    // the old fence while the player is driving to the terminal.
+    const b=VILLA_ESTATE_BOUNDS, onApproach=(eye.z>b.maxZ || eye.x>b.maxX) && villaAirportRoadbedNear(eye.x,eye.z);
+    const clampedX = onApproach?eye.x:Math.max(b.minX + 12, Math.min(b.maxX - 12, eye.x));
+    const clampedZ = onApproach?eye.z:Math.max(b.minZ + 12, Math.min(b.maxZ - 12, eye.z));
     if (Math.hypot(clampedX - (this.sunFocusX ?? 0), clampedZ - (this.sunFocusZ ?? 0)) < 8.5) return;
     const fx = Math.round(clampedX / 4) * 4, fz = Math.round(clampedZ / 4) * 4;
     if (fx === this.sunFocusX && fz === this.sunFocusZ) return;
@@ -489,6 +499,7 @@ export class VillaScene {
     // Wardrobe hinges and narrow phases must be current for the controller's
     // tentative-advance/overlap/rollback, including all six cached input frames.
     const home = this.homeState(state);
+    if (this.southGate?.update(time,this.primaryView,state,home.darkness)) { this.renderer.shadowMap.needsUpdate=true; this.backdropKey=''; }
     if (this.furnishings.update(time, { ...state, roomLights: home.roomLights, nightFactor: home.darkness }, this.primaryView)) this.renderer.shadowMap.needsUpdate = true;
     if (this.vehicle.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     if (this.pickup.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
@@ -504,6 +515,7 @@ export class VillaScene {
   /** Keep the vehicle-only pet bounds in sync without dirtying baked sun shadows. */
   updatePets(time: number, state: VillaPetsState) { if (state) this.pets.update(time, state); }
 
+  get gateOpening(): number { return this.southGate.openFraction; }
   get carDoorProgress(): number { return this.vehicle.doorProgress; }
   get pickupDoorProgress(): number { return this.pickup.doorProgress; }
   get suvDoorProgress(): number { return this.suv.doorProgress; }
