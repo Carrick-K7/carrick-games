@@ -40,6 +40,57 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   expect(errors).toEqual([]); expect(wrongPaths).toEqual([]);
 });
 
+type BusGuidanceAudit = {
+  __CARRICK_BUS_SIM_AUDIT__?: {
+    guidanceAudit: () => {
+      points: number
+      segments: number
+      joins: number
+      lengthMeters: number
+      triangles: number
+      ribbon: { visible: boolean; drawRange: { count: number } } | null
+    }
+    setDistance: (distance: number) => unknown
+    guidanceCoverageAudit: (options: { spacing?: number }) => Promise<{
+      checked: number
+      total: number
+      failures: unknown[]
+      runs: unknown[]
+      sampleCount: number
+    }>
+  }
+}
+
+test('Carrick Bus Sim draws one continuous guide line for the whole route', async ({ page }) => {
+  test.setTimeout(300_000);
+  const release = builtCatalog().games.find(game => game.id === 'bus-sim');
+  if (!release) throw new Error('bus-sim is not in the built catalog');
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
+  // 0.3.3 rebuilt a 78 m dashed window every frame. The shipped line is one static strip
+  // spanning the whole route, and jumping the bus must not rebuild or shrink it.
+  const guidance = await page.evaluate(() => (window as unknown as BusGuidanceAudit).__CARRICK_BUS_SIM_AUDIT__!.guidanceAudit());
+  const before = guidance.ribbon!.drawRange.count;
+  await page.evaluate(() => (window as unknown as BusGuidanceAudit).__CARRICK_BUS_SIM_AUDIT__!.setDistance(12_000));
+  const after = await page.evaluate(() => (window as unknown as BusGuidanceAudit).__CARRICK_BUS_SIM_AUDIT__!.guidanceAudit().ribbon!.drawRange.count);
+  await page.evaluate(() => (window as unknown as BusGuidanceAudit).__CARRICK_BUS_SIM_AUDIT__!.setDistance(0));
+  expect(guidance.points).toBeGreaterThan(500);
+  expect(guidance.segments).toBe(guidance.points - 1);
+  expect(guidance.joins).toBeGreaterThan(0);
+  expect(guidance.lengthMeters).toBeGreaterThan(15_000);
+  expect(guidance.ribbon?.visible).toBe(true);
+  expect(before).toBe(guidance.triangles * 3);
+  expect(after).toBe(before);
+  // Real depth-tested render, every 10 m of the snapped route: the lane centre must show
+  // the guide identity colour, not the carriageway, the ground or the sky.
+  const coverage = await page.evaluate(() => (window as unknown as BusGuidanceAudit).__CARRICK_BUS_SIM_AUDIT__!.guidanceCoverageAudit({ spacing: 10 }));
+  expect(coverage.checked).toBeGreaterThanOrEqual(Math.floor(coverage.total / 10));
+  expect(coverage.sampleCount).toBe(coverage.checked);
+  expect(coverage.failures).toEqual([]);
+  expect(coverage.runs).toEqual([]);
+});
+
 test('Carrick Bus Sim keeps a drawn carriageway along the whole route', async ({ page }) => {
   test.setTimeout(120_000);
   const release = builtCatalog().games.find(game => game.id === 'bus-sim');

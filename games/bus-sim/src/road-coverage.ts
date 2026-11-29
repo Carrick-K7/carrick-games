@@ -1,4 +1,4 @@
-export type SurfaceCategory = 'road' | 'paint' | 'sidewalk' | 'ground' | 'background' | 'building' | 'furniture' | 'signal' | 'landmark' | 'other' | 'unknown';
+export type SurfaceCategory = 'road' | 'paint' | 'sidewalk' | 'ground' | 'background' | 'building' | 'furniture' | 'signal' | 'landmark' | 'guidance' | 'other' | 'unknown';
 
 /**
  * Identity colours for the coverage audit. The audit swaps every surface material for a
@@ -15,6 +15,7 @@ export const COVERAGE_COLORS: Record<Exclude<SurfaceCategory, 'unknown'>, [numbe
   furniture: [255, 128, 0],
   signal: [128, 0, 255],
   landmark: [255, 128, 128],
+  guidance: [255, 0, 128],
   other: [64, 64, 64],
 };
 
@@ -50,7 +51,8 @@ export function sceneObjectCategory(object: { name?: string; parent?: unknown } 
     if (name.startsWith('bus stop ')) return 'furniture';
     if (name === 'traffic signals and crossings') return 'signal';
     if (name === 'OSM named landmarks') return 'landmark';
-    if (name.startsWith('500m chunk') || name === 'route guidance' || name === 'next stop marker') return 'other';
+    if (name === 'route guidance') return 'guidance';
+    if (name.startsWith('500m chunk') || name === 'next stop marker') return 'other';
     node = node.parent as typeof node;
   }
   return 'other';
@@ -100,11 +102,11 @@ export function isCoverageOccluded(sample: CoverageSample) {
 }
 
 /** Collapse ordered samples into contiguous missing runs. Run length uses the sample spacing. */
-export function missingRuns(samples: CoverageSample[], spacing: number): MissingRun[] {
+export function missingRuns(samples: CoverageSample[], spacing: number, isMissing: (sample: CoverageSample) => boolean = isCoverageFailure): MissingRun[] {
   const runs: MissingRun[] = [];
   let start = -1;
   for (let index = 0; index <= samples.length; index++) {
-    const missing = index < samples.length && isCoverageFailure(samples[index]);
+    const missing = index < samples.length && isMissing(samples[index]);
     if (missing && start < 0) start = index;
     if (!missing && start >= 0) {
       const first = samples[start].distance, last = samples[index - 1].distance;
