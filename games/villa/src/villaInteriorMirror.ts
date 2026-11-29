@@ -15,22 +15,28 @@ export function createVillaRoomMirror(room: MirrorRoom, baseColor: THREE.ColorRe
 
 type MirrorHome = Pick<VillaHomeState,'darkness'|'rain'|'lightLevels'|'roomLights'>;
 type Outcome = 'pending' | 'decoded' | 'failed' | 'cancelled';
-const sat = (n: number) => Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+const sat = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 export function setVillaMirrorWeights(out: THREE.Vector4, room: MirrorRoom, home: MirrorHome) {
   const dark = sat(home.darkness), rain = sat(home.rain), lamp = VILLA_MIRROR_LIGHT[room];
   const level = sat(home.lightLevels[lamp] ?? Number(home.roomLights[lamp]));
-  // Clear endpoints are actual captures. Between them Home's eased sky and
-  // local lamp level are independent. Cloud reduces daylight, not lit fixtures.
-  const day = (1 - dark) * (1 - .30 * rain), night = 1 - day;
-  out.set(day*(1-level), day*level, night*(1-level), night*level);
+  // Clear endpoints are actual captures. Cloud dims outdoor daylight without
+  // blending midnight sky into a noon room or attenuating lit electric lamps.
+  const dayWindow = 1 - dark, night = dark;
+  const dayOff = dayWindow * (1 - .30 * rain) * (1 - level);
+  const dayLit = dayWindow * (1 - .30 * rain * (1 - .45 * level)) * level;
+  out.set(dayOff, dayLit, night * (1 - level), night * level);
 }
+
+const isAssetPath = (value: string) => /^(?:https?:\/\/|\/|\.{0,2}\/|assets\/)/i.test(value) || value.endsWith('.webp');
 
 /** Packed WebP is just transport. A 2D array keeps mip filtering confined to
  * the SAME lighting endpoint, down to 1×1. Top-down RGBA uploaded unflipped.
  * No object URL/fetch, long-lived canvas, external decoder, or module cache. */
-export function decodeVillaMirrorPlate(room: MirrorRoom, encoded: string, signal: AbortSignal): Promise<THREE.DataArrayTexture | null> {
+export function decodeVillaMirrorPlate(room: MirrorRoom, source: string, signal: AbortSignal): Promise<THREE.DataArrayTexture | null> {
   const n = VILLA_MIRROR_SIZE, layers = VILLA_MIRROR_LAYERS.length;
-  if (signal.aborted || !encoded || encoded.length > Math.ceil(VILLA_MIRROR_BUDGET.perRoomBytes / 3)*4
+  const asPath = !!source && isAssetPath(source);
+  if (signal.aborted || !source || (!asPath && source.length > Math.ceil(VILLA_MIRROR_BUDGET.perRoomBytes / 3)*4)
+    || (asPath && source.length > 2048)
     || typeof Image === 'undefined' || typeof document === 'undefined') return Promise.resolve(null);
   return new Promise(resolve => {
     let image: HTMLImageElement;
@@ -64,7 +70,7 @@ export function decodeVillaMirrorPlate(room: MirrorRoom, encoded: string, signal
       } catch { finish(null); } finally { if (c) c.width = c.height = 0; }
     };
     image.onerror = cancel;
-    try { image.decoding = 'async'; image.src = 'data:image/webp;base64,' + encoded; } catch { finish(null); }
+    try { image.decoding = 'async'; image.src = asPath ? source : 'data:image/webp;base64,' + source; } catch { finish(null); }
   });
 }
 
@@ -98,7 +104,7 @@ export interface VillaRoomMirrors {
 /** Install after furnishings/batches exist. Only an authenticated, decoded
  * same-room plate replaces the polished fallback. The scene owns materials;
  * this handle owns just its shader bindings and up to five array textures. */
-export function installVillaRoomMirrors(scene: THREE.Object3D, onReady?: () => void): VillaRoomMirrors {
+export function installVillaRoomMirrors(scene: THREE.Object3D, onReady?: () => void, resolveAsset: (path: string) => string = p => p): VillaRoomMirrors {
   const groups = VILLA_MIRROR_ROOMS.map(room => ({ room, materials: new Set<THREE.MeshStandardMaterial>(), weights:new THREE.Vector4(0,.57,0,.43) }));
   scene.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -110,7 +116,8 @@ export function installVillaRoomMirrors(scene: THREE.Object3D, onReady?: () => v
   const abort = new AbortController(), release: Array<() => void> = [];
   const releaseMap = (map: THREE.DataArrayTexture) => { map.dispose(); map.image.data = null; };
   const budget = groups.reduce((n,g) => {
-    const b = VILLA_MIRROR_PLATES[g.room]; return n + b.length / 4 * 3 - (b.endsWith('==') ? 2 : b.endsWith('=') ? 1 : 0);
+    const entry = VILLA_MIRROR_PLATES[g.room];
+    return isAssetPath(entry) ? n : n + entry.length / 4 * 3 - (entry.endsWith('==') ? 2 : entry.endsWith('=') ? 1 : 0);
   }, 0) <= VILLA_MIRROR_BUDGET.totalBytes;
   const ready = (async () => {
     for (const { room, materials, weights } of groups) {
@@ -118,7 +125,8 @@ export function installVillaRoomMirrors(scene: THREE.Object3D, onReady?: () => v
       if (!budget || !materials.size) { states[room] = 'failed'; continue; }
       // Serial decodes bound scratch image/canvas memory; never hold five
       // decoder canvases at once or delay a playable first frame.
-      const map = await decodeVillaMirrorPlate(room, VILLA_MIRROR_PLATES[room], abort.signal);
+      const raw = VILLA_MIRROR_PLATES[room], src = isAssetPath(raw) ? resolveAsset(raw) : raw;
+      const map = await decodeVillaMirrorPlate(room, src, abort.signal);
       if (abort.signal.aborted) { if (map) releaseMap(map); break; }
       if (!map) { states[room] = 'failed'; continue; }
       const unbind = [...materials].map(m => attach(m, room, map, weights));

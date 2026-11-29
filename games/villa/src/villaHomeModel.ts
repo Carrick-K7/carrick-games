@@ -3,7 +3,7 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { makeCeilingFixture, makePathLantern } from './villaLightFixtures.js';
 import { VILLA_HOME_LIGHTS, villaAtmosphere, type VillaHomeState } from './villaHome.js';
 import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH, VILLA_ESTATE_BUILDINGS, villaTerrainHeight } from './villaEstateLayout.js';
-import type { VillaPosition } from './villaWorld.js';
+import { VILLA_BLOCKS, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { VILLA_STREAM, villaStreamContains } from './villaStream.js';
 
 export interface VillaHomeModel {
@@ -13,6 +13,30 @@ export interface VillaHomeModel {
 }
 /** The stair pavilion moved west with the stairwell; rain must clear its roof. */
 export const VILLA_HEADHOUSE = { minX: -1.25, maxX: 3.37, minZ: -7.6, maxZ: 1.5, roofTop: 10.73 } as const;
+
+const OPAQUE_LIGHT_BLOCKERS: readonly VillaCollider[] = VILLA_BLOCKS
+  .filter(b => b.solid && b.material !== 'glass')
+  .map(b => ({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2, minY: b.y - b.h / 2, maxY: b.y + b.h / 2 }));
+
+const COMPACT_ENCLOSED_ROOMS = new Set(['tea-room', 'utility', 'cinema', 'wardrobe', 'ensuite', 'study', 'massage', 'bath']);
+
+function opaqueWallBlocksLight(from: VillaPosition, to: VillaPosition): boolean {
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  for (const c of OPAQUE_LIGHT_BLOCKERS) {
+    let lo = .04, hi = .94;
+    for (const [o, d, min, max] of [[from.x, dx, c.minX, c.maxX], [from.y, dy, c.minY, c.maxY], [from.z, dz, c.minZ, c.maxZ]] as const) {
+      if (Math.abs(d) < 1e-7) { if (o < min || o > max) { lo = 1; break; } }
+      else {
+        const a = (min - o) / d, b = (max - o) / d;
+        lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+        if (lo > hi) break;
+      }
+    }
+    if (lo <= hi) return true;
+  }
+  return false;
+}
+
 /** Rain starts above roofs instead of leaking into the occupied living spaces. */
 export function villaRainFloor(x: number, z: number): number {
   let floor = villaTerrainHeight(x, z);
@@ -55,19 +79,7 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     b.box(-1.7, floor * 3.6 + 3.27, 0, .028, .025, 17.35, glow(`gallery-${floor}`), .006);
   }
   const roof = glow('terrace');
-  // The old inward "rail strips" (four thin glowing boxes lying on the terrace
-  // floor) read as redundant white lines by day and are gone; only the outer
-  // fascia band below the parapet remains, visible from the driveway at night.
-  // A continuous recessed diffuser on the OUTER fascia, not a subpixel wire
-  // above the eave: still visibly lit from the driveway at software render scale.
-  // The storeys widen east to x=16 in 1.1.0, so the roof band follows them.
-  // Each box is centred on its outer edge, so the band covers the full side and
-  // the east/west strips corner exactly with the north/south ones.
-  // Segments run west edge -> centre -> east edge, with a 2 mm overlap at the
-  // seam. The centres are derived from the fascia faces, not guessed: the
-  // previous pair started 4.4 m west of the building and read as a floating strip.
   const bandWest = WEST.outer - .24 - .0175, bandEast = EAST.outer + .24 + .0175;
-  // 0.24 is the fascia's half-depth: the strip sits just outside its outer face.
   const bandNorth = NORTH.outer - .24 - .0175, bandSouth = SOUTH.outer + .24 + .0175, bandMid = (bandWest + bandEast) / 2;
   for (const z of [bandNorth, bandSouth]) {
     b.box((bandWest + bandMid) / 2, 7.045, z, bandMid - bandWest + .002, .085, .035, roof, .008);
@@ -90,16 +102,24 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
       const level = state.lightLevels[room.id] ?? 0;
       const floorBlend = Math.max(0, 1 - Math.abs(relativeY - (room.floor * 3.6 + 1.6)) / 3.6) ** 2;
       const distance = Math.hypot(position.x - view.x, position.y - view.y, position.z - view.z);
-      return { fixture, gain: level * floorBlend, distance };
+      const horizon = Math.max(0, Math.min(1, (23 - distance) / 6));
+      const wallAttenuation = distance > .6 && opaqueWallBlocksLight(view, { x: position.x, y: position.y - .15, z: position.z }) ? .24 : 1;
+      const gain = level * floorBlend * horizon * wallAttenuation;
+      const score = distance + (1 - gain) * 9;
+      return { fixture, gain, distance, score };
     }).filter(candidate => candidate.gain > .004 && candidate.distance < 23)
-      .sort((a, c) => (a.distance + (1 - a.gain) * 9) - (c.distance + (1 - c.gain) * 9));
+      .sort((a, c) => a.score - c.score);
+    const runnerUp = candidates[6];
     pool.forEach((light, index) => {
       const candidate = candidates[index];
       if (!candidate) { light.intensity = 0; return; }
-      const { fixture: { position, room }, gain } = candidate;
+      const { fixture: { position, room }, gain, score } = candidate;
+      // Taper the 6th slot smoothly as it approaches rank-7 tie so walking down
+      // corridors never pops a full-intensity lamp from one room to another.
+      const rankTaper = index === 5 && runnerUp ? Math.max(0, Math.min(1, (runnerUp.score - score) / 2.2)) : 1;
       light.position.set(position.x, position.y - .06, position.z);
-      light.intensity = (room.id === 'garden' ? 4 : 15) * atmosphere.lampStrength * gain;
-      light.distance = room.id === 'garage' ? 17 : room.id === 'garden' ? 6 : 14;
+      light.intensity = (room.id === 'garden' ? 4 : 15) * atmosphere.lampStrength * gain * rankTaper;
+      light.distance = room.id === 'garage' ? 17 : room.id === 'garden' ? 6 : COMPACT_ENCLOSED_ROOMS.has(room.id) ? 10.5 : 14;
       light.userData.room = room.id;
     });
   };

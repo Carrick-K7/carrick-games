@@ -118,11 +118,18 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const caption = document.createElement('figcaption'); figure.append(caption);
   const cameraList = document.createElement('div'); cameraList.className = 'vt-camera-list'; cameraLayout.append(cameraList);
   const cameraButtons = new Map<string, HTMLButtonElement>();
+  const setAttr = (el: HTMLElement, name: string, value: string) => {
+    if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  };
+  const setText = (el: HTMLElement, value: string) => {
+    if (el.textContent !== value) el.textContent = value;
+  };
   const refreshCamera = () => {
-    for (const [id, item] of cameraButtons) item.setAttribute('aria-pressed', String(id === camera));
+    for (const [id, item] of cameraButtons) setAttr(item, 'aria-pressed', String(id === camera));
     const info = VILLA_SECURITY_CAMERAS.find(item => item.id === camera)!;
-    caption.textContent = current?.zh ? `${info.zh} · 实时画面` : `${info.name} · Live view`;
-    monitor.setAttribute('aria-label', caption.textContent);
+    const label = current?.zh ? `${info.zh} · 实时画面` : `${info.name} · Live view`;
+    setText(caption, label);
+    setAttr(monitor, 'aria-label', label);
   };
   for (const info of VILLA_SECURITY_CAMERAS) {
     const item = button(info.name, info.zh, cameraList, () => { camera = info.id; refreshCamera(); });
@@ -183,29 +190,36 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
     if (actions.immersive) button('Immersive mode', '沉浸模式', fallback, actions.immersive).dataset.villaFallbackAction = 'villa-immersive';
   }
   selectTab(tab);
+  let lastDark: boolean | null = null;
   const update = (snapshot: VillaTerminalSnapshot) => {
     current = snapshot;
-    root.style.setProperty('--vt-bg', snapshot.dark ? '#1e2924' : '#f3f4ed'); root.style.setProperty('--vt-ink', snapshot.dark ? '#e3ebe2' : '#25352b');
-    root.style.setProperty('--vt-card', snapshot.dark ? '#28342d' : '#ffffff'); root.style.setProperty('--vt-line', snapshot.dark ? '#48534b' : '#d3dccf');
-    root.style.setProperty('--vt-muted', snapshot.dark ? '#a5b5a7' : '#677669'); root.style.setProperty('--vt-accent', '#789468'); root.style.setProperty('--vt-selected', snapshot.dark ? '#425940' : '#dce8d4');
-    for (const item of localizations) { const value = snapshot.zh ? item.zh : item.en; if (item.node.textContent !== value) item.node.textContent = value; }
-    sub.textContent = `Warm Villa ${snapshot.version}`;
-    close.setAttribute('aria-label', snapshot.zh ? '关闭智能终端' : 'Close smart terminal');
-    for (const [id, item] of lightButtons) item.setAttribute('aria-pressed', String(snapshot.home.roomLights[id]));
-    for (const [id, item] of timeButtons) item.setAttribute('aria-pressed', String(snapshot.home.timeOfDay === id));
-    for (const [id, item] of weatherButtons) item.setAttribute('aria-pressed', String(snapshot.home.weather === id));
-    fire.setAttribute('aria-pressed', String(snapshot.fireplace)); aquarium.setAttribute('aria-pressed', String(snapshot.aquarium)); guide.setAttribute('aria-pressed', String(snapshot.aimAssist));
-    sound.setAttribute('aria-pressed', String(snapshot.sound));
-    if (document.activeElement !== sensitivity) sensitivity.value = String(snapshot.home.lookSensitivity);
-    sensitivityValue.value = `${snapshot.home.lookSensitivity.toFixed(2)}×`;
-    shelter.textContent = snapshot.zh ? `已在室内：${snapshot.petsSheltered} / ${snapshot.petCount} 只小动物` : `Indoors: ${snapshot.petsSheltered} / ${snapshot.petCount} pets`;
+    if (lastDark !== snapshot.dark) {
+      lastDark = snapshot.dark;
+      root.style.setProperty('--vt-bg', snapshot.dark ? '#1e2924' : '#f3f4ed'); root.style.setProperty('--vt-ink', snapshot.dark ? '#e3ebe2' : '#25352b');
+      root.style.setProperty('--vt-card', snapshot.dark ? '#28342d' : '#ffffff'); root.style.setProperty('--vt-line', snapshot.dark ? '#48534b' : '#d3dccf');
+      root.style.setProperty('--vt-muted', snapshot.dark ? '#a5b5a7' : '#677669'); root.style.setProperty('--vt-accent', '#789468'); root.style.setProperty('--vt-selected', snapshot.dark ? '#425940' : '#dce8d4');
+    }
+    for (const item of localizations) setText(item.node, snapshot.zh ? item.zh : item.en);
+    setText(sub, `Warm Villa ${snapshot.version}`);
+    setAttr(close, 'aria-label', snapshot.zh ? '关闭智能终端' : 'Close smart terminal');
+    for (const [id, item] of lightButtons) setAttr(item, 'aria-pressed', String(snapshot.home.roomLights[id]));
+    for (const [id, item] of timeButtons) setAttr(item, 'aria-pressed', String(snapshot.home.timeOfDay === id));
+    for (const [id, item] of weatherButtons) setAttr(item, 'aria-pressed', String(snapshot.home.weather === id));
+    setAttr(fire, 'aria-pressed', String(snapshot.fireplace)); setAttr(aquarium, 'aria-pressed', String(snapshot.aquarium)); setAttr(guide, 'aria-pressed', String(snapshot.aimAssist));
+    setAttr(sound, 'aria-pressed', String(snapshot.sound));
+    const sensText = String(snapshot.home.lookSensitivity);
+    if (document.activeElement !== sensitivity && sensitivity.value !== sensText) sensitivity.value = sensText;
+    const sensDisplay = `${snapshot.home.lookSensitivity.toFixed(2)}×`;
+    if (sensitivityValue.value !== sensDisplay) sensitivityValue.value = sensDisplay;
+    setText(shelter, snapshot.zh ? `已在室内：${snapshot.petsSheltered} / ${snapshot.petCount} 只小动物` : `Indoors: ${snapshot.petsSheltered} / ${snapshot.petCount} pets`);
     for (const info of snapshot.vehicles) {
       const row = vehicleRows.get(info.id); if (!row) continue;
-      row.state.textContent = info.driving ? (snapshot.zh ? '正在自动泊车…' : 'Driving itself home…')
+      setText(row.state, info.driving ? (snapshot.zh ? '正在自动泊车…' : 'Driving itself home…')
         : info.parked ? (snapshot.zh ? '已在车库车位' : 'In its garage bay')
           : info.canPark ? (snapshot.zh ? '在庄园里 · 可自动泊车' : 'Out on the estate · can park itself')
-            : (snapshot.zh ? '在车库内，需要先开出来' : 'Inside the garage; drive it out first');
-      row.action.disabled = !info.canPark || info.driving || info.parked;
+            : (snapshot.zh ? '在车库内，需要先开出来' : 'Inside the garage; drive it out first'));
+      const nextDisabled = !info.canPark || info.driving || info.parked;
+      if (row.action.disabled !== nextDisabled) row.action.disabled = nextDisabled;
     }
     refreshCamera();
   };

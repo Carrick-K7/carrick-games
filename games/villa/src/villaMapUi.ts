@@ -1,0 +1,228 @@
+import { VILLA_SCENIC_ROAD } from './villaDriving.js';
+import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
+import { VILLA_ELEVATOR } from './villaElevator.js';
+import {
+  VILLA_EAST_WALL as EAST, VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FIELDS,
+  VILLA_GARAGE_EXTENT, VILLA_NORTH_WALL as NORTH, VILLA_POND_BOUNDS,
+  VILLA_SOUTH_WALL as SOUTH, VILLA_WEST_WALL as WEST,
+} from './villaEstateLayout.js';
+import { VILLA_VEGETABLE_BEDS } from './villaGarden.js';
+import { VILLA_BATH_SLIDING_LEAVES, type VillaBathDoorState } from './villaBathDoors.js';
+import { VILLA_ROAD_SPECS, VILLA_ROAD_VEHICLES } from './villaFleet.js';
+import { VILLA_STREAM_BRIDGE, VILLA_STREAM_PATH, VILLA_STREAM_WATER_OUTLINE } from './villaStream.js';
+import { POOL, STAIR_HOLE, VILLA_BLOCKS, VILLA_ROOMS, villaFloor, type VillaPosition } from './villaWorld.js';
+import type { VillaDrivingState } from './villaDriving.js';
+import type { VillaPetsState } from './villaPets.js';
+
+const UI_FONT = 'system-ui, -apple-system, sans-serif';
+
+export interface VillaMapButton {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+}
+
+export interface VillaMapDrawOptions {
+  zh: boolean;
+  dark: boolean;
+  compact: boolean;
+  touchMode: boolean;
+  scale: number;
+  mapFloor: number;
+  panel: { x: number; y: number; w: number; h: number };
+  close: { x: number; y: number; w: number; h: number };
+  tabs: readonly VillaMapButton[];
+  position: VillaPosition;
+  yaw: number;
+  state: {
+    driving: VillaDrivingState;
+    pickup: VillaDrivingState;
+    suv: VillaDrivingState;
+    scooter: { x: number; z: number; yaw: number };
+    pets: VillaPetsState;
+    bathDoors: VillaBathDoorState;
+  };
+}
+
+/** Auto-select the Estate & stream overview whenever the visitor stands outside
+ * the 1F plan bounds (north stream/bridge, south fields/pond/loop, or far flanks),
+ * so the orange position marker is always visible when opening the map. */
+export function villaDefaultMapFloor(p: VillaPosition): number {
+  const groundWest = Math.min(WEST.outer - 2, POOL.minX - 2);
+  const groundEast = VILLA_GARAGE_EXTENT.maxX + 3;
+  const northMinZ = NORTH.outer - 2;
+  if (p.z >= 24 || p.z < northMinZ || p.x < groundWest || p.x > groundEast) return -1;
+  return villaFloor(p.y);
+}
+
+function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius = 8) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
+}
+
+function eased(progress: number): number {
+  const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+  return p * p * (3 - 2 * p);
+}
+
+function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOptions) {
+  const { zh, dark, compact, scale: s, panel, position, yaw, state } = opts;
+  const b = VILLA_ESTATE_BOUNDS;
+  const top = panel.y + (compact ? 57 * s : 133), height = Math.max(20, panel.h - (compact ? 84 * s : 167));
+  const scale = Math.min(Math.max(20, panel.w - 36 * s) / (b.maxX - b.minX), height / (b.maxZ - b.minZ));
+  const left = panel.x + (panel.w - (b.maxX - b.minX) * scale) / 2;
+  const mx = (x: number) => left + (x - b.minX) * scale, mz = (z: number) => top + (z - b.minZ) * scale;
+  const rect = (minX: number, maxX: number, minZ: number, maxZ: number, color: string) => {
+    ctx.fillStyle = color; ctx.fillRect(mx(minX), mz(minZ), (maxX - minX) * scale, (maxZ - minZ) * scale);
+  };
+  ctx.save(); ctx.beginPath(); ctx.rect(left, top, (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale); ctx.clip();
+  rect(b.minX, b.maxX, b.minZ, b.maxZ, dark ? '#344736' : '#dce4ca');
+  ctx.strokeStyle = dark ? '#9eab86' : '#bac895'; ctx.lineWidth = Math.max(1, scale * .35);
+  for (const radius of [16, 23, 30]) { ctx.beginPath(); ctx.ellipse(mx(14), mz(124), radius * scale, radius * 1.2 * scale, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.strokeStyle = '#626b63'; ctx.lineWidth = VILLA_SCENIC_ROAD.width * scale; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const path of VILLA_ESTATE_ROAD_PATHS) {
+    ctx.beginPath(); path.forEach((point, i) => { if (i) ctx.lineTo(mx(point.x), mz(point.z)); else ctx.moveTo(mx(point.x), mz(point.z)); }); ctx.stroke();
+  }
+  rect(VILLA_GARAGE_EXTENT.minX, VILLA_GARAGE_EXTENT.maxX, VILLA_GARAGE_EXTENT.maxZ, VILLA_GARAGE_EXTENT.maxZ + 3, '#626b63');
+  rect(WEST.outer, EAST.outer, NORTH.outer, SOUTH.outer, dark ? '#c2b79c' : '#ece1c9');
+  rect(VILLA_GARAGE_EXTENT.minX, VILLA_GARAGE_EXTENT.maxX, VILLA_GARAGE_EXTENT.minZ, VILLA_GARAGE_EXTENT.maxZ, '#aaa58f');
+  rect(POOL.minX, POOL.maxX, POOL.minZ, POOL.maxZ, '#75afb6');
+  const bridge = VILLA_STREAM_BRIDGE, path = VILLA_STREAM_PATH;
+  rect(-path.halfWidth, path.halfWidth, path.minZ, bridge.approachMinZ, '#baae91');
+  rect(-path.halfWidth, path.halfWidth, bridge.approachMaxZ, path.maxZ, '#baae91');
+  ctx.fillStyle = '#629b9b'; ctx.beginPath();
+  VILLA_STREAM_WATER_OUTLINE.forEach((point, i) => i ? ctx.lineTo(mx(point.x), mz(point.z)) : ctx.moveTo(mx(point.x), mz(point.z)));
+  ctx.closePath(); ctx.fill();
+  rect(bridge.minX, bridge.maxX, bridge.approachMinZ, bridge.approachMaxZ, '#a9825c');
+  for (const field of VILLA_ESTATE_FIELDS) rect(field.minX, field.maxX, field.minZ, field.maxZ, field.crop === 'lavender' ? '#978ca1' : field.crop === 'corn' ? '#a2aa64' : '#7e9463');
+  const pond = VILLA_POND_BOUNDS;
+  ctx.fillStyle = '#70a3a4'; ctx.beginPath(); ctx.ellipse(mx((pond.minX + pond.maxX) / 2), mz((pond.minZ + pond.maxZ) / 2), (pond.maxX - pond.minX) * scale / 2, (pond.maxZ - pond.minZ) * scale / 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.font = `500 ${Math.min(12 * s, Math.max(9, scale * 4.8))}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#fff2d9' : '#354a3b';
+  for (const [x, z, en, cn] of [[0, 0, 'Home', '主屋'], [39.6, -6, 'Garage', '车库'], [17, -46, 'North stream', '北侧小溪'], [-17.6, 48, 'Fields', '田地'], [-13, 78, 'Pond', '池塘'], [14, 126, 'Viewpoint', '缓坡观景']] as const) ctx.fillText(zh ? cn : en, mx(x), mz(z), Math.max(34, 20 * scale));
+  const drawVehicle = (pose: { x: number; z: number; yaw: number }, color: string, width: number, length: number) => {
+    ctx.save(); ctx.translate(mx(pose.x), mz(pose.z)); ctx.rotate(-pose.yaw); ctx.fillStyle = color;
+    ctx.fillRect(-width * scale / 2, -length * scale / 2, Math.max(3, width * scale), Math.max(4, length * scale)); ctx.restore();
+  };
+  for (const id of VILLA_ROAD_VEHICLES) {
+    const spec = VILLA_ROAD_SPECS[id];
+    drawVehicle(spec.getState(state), spec.mapColor, spec.mapWidth, spec.mapLength);
+  }
+  drawVehicle(state.scooter, '#839d8a', .8, 1.8);
+  for (const pet of state.pets.pets) { ctx.fillStyle = '#edd6a0'; ctx.beginPath(); ctx.arc(mx(pet.x), mz(pet.z), 2, 0, Math.PI * 2); ctx.fill(); }
+  ctx.save(); ctx.translate(mx(position.x), mz(position.z)); ctx.rotate(-yaw); ctx.fillStyle = '#d1774d'; ctx.strokeStyle = '#fff8e9'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5.5, 5.5); ctx.lineTo(0, 2); ctx.lineTo(-5.5, 5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); ctx.restore();
+  ctx.fillStyle = dark ? '#d1d4c0' : '#5b6654'; ctx.font = `${12 * s}px ${UI_FONT}`; ctx.textAlign = 'left';
+  ctx.fillText(zh ? '↑ 北 N' : '↑ N', panel.x + 14 * s, top + 17 * s);
+  ctx.fillText(zh ? '南 S ↓' : 'S ↓', panel.x + 14 * s, top + 39 * s);
+  ctx.fillText(zh ? '北溪 · 西泳池 · 东车库 · 南田园池塘与环路' : 'N stream · W pool · E garage · S fields, pond & loop', panel.x + 8 * s, panel.y + panel.h - 12 * s, panel.w - 16 * s);
+}
+
+export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, height: number, opts: VillaMapDrawOptions) {
+  const { zh, dark, compact, touchMode, scale: s, mapFloor, panel: p, close, tabs, position, yaw, state } = opts;
+  ctx.fillStyle = 'rgba(19,27,24,.66)'; ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = dark ? '#222d28' : '#f4efe4'; rounded(ctx, p.x, p.y, p.w, p.h, 12);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = dark ? '#f5eddf' : '#3e4b40';
+  if (!compact) { ctx.font = `500 25px ${UI_FONT}`; ctx.fillText(zh ? '家的导览图' : 'Find your way home', p.x + 28, p.y + 42); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${28 * (compact ? s : 1)}px ${UI_FONT}`;
+  ctx.fillText('×', close.x + close.w / 2, close.y + close.h / 2);
+  for (const tab of tabs) {
+    const selected = Number(tab.id) === mapFloor;
+    ctx.fillStyle = selected ? (dark ? '#b9c9ad' : '#46614e') : (dark ? '#344039' : '#e2dfd2');
+    rounded(ctx, tab.x, tab.y, tab.w, tab.h);
+    ctx.fillStyle = selected ? (dark ? '#24342b' : '#ffffff') : (dark ? '#eee5d5' : '#4b5a4c');
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${15 * s}px ${UI_FONT}`;
+    ctx.fillText(tab.label, tab.x + tab.w / 2, tab.y + tab.h / 2);
+  }
+  ctx.textBaseline = 'alphabetic';
+  if (mapFloor === -1) { drawEstateOverview(ctx, opts); return; }
+
+  const shell = { minX: WEST.outer - 2, maxX: EAST.outer + 2, minZ: NORTH.outer - 2, maxZ: SOUTH.outer + 3 };
+  const groundWest = Math.min(shell.minX, POOL.minX - 2);
+  const range = mapFloor === 0
+    ? { x: groundWest, z: shell.minZ, w: VILLA_GARAGE_EXTENT.maxX + 3 - groundWest, d: 25 - shell.minZ }
+    : { x: shell.minX, z: shell.minZ, w: shell.maxX - shell.minX, d: shell.maxZ - shell.minZ };
+  const scale = Math.min((p.w - 50) / range.w, (p.h - (compact ? 80 * s : 185)) / range.d);
+  const left = p.x + (p.w - range.w * scale) / 2, top = p.y + (compact ? 57 * s : 133);
+  const mx = (x: number) => left + (x - range.x) * scale;
+  const mz = (z: number) => top + (z - range.z) * scale;
+  ctx.fillStyle = dark ? '#344736' : '#dce4ca';
+  ctx.fillRect(mx(range.x), mz(range.z), range.w * scale, range.d * scale);
+  ctx.fillStyle = dark ? '#707466' : '#ebe1ce';
+  ctx.fillRect(mx(WEST.inner), mz(NORTH.inner), (EAST.inner - WEST.inner) * scale, (SOUTH.inner - NORTH.inner) * scale);
+  if (mapFloor === 0) {
+    ctx.fillStyle = '#78b6bc'; ctx.fillRect(mx(POOL.minX), mz(POOL.minZ), (POOL.maxX - POOL.minX) * scale, (POOL.maxZ - POOL.minZ) * scale);
+    ctx.fillStyle = '#37505a'; ctx.font = `${12 * s}px ${UI_FONT}`; ctx.fillText(zh ? '泳池' : 'Pool', mx((POOL.minX + POOL.maxX) / 2), mz((POOL.minZ + POOL.maxZ) / 2), 7 * scale);
+    ctx.fillStyle = '#e9dfcb'; ctx.fillRect(mx(-1.7), mz(9), 3.4 * scale, 14 * scale);
+    ctx.save(); ctx.beginPath(); ctx.rect(mx(range.x), mz(range.z), range.w * scale, range.d * scale); ctx.clip();
+    ctx.strokeStyle = '#85897d'; ctx.lineJoin = 'round';
+    for (const path of VILLA_ESTATE_ROAD_PATHS) {
+      ctx.lineWidth = (path === VILLA_GARAGE_DRIVE ? VILLA_SCENIC_ROAD.drivewayWidth : VILLA_SCENIC_ROAD.width) * scale;
+      ctx.beginPath(); path.forEach((point, index) => index ? ctx.lineTo(mx(point.x), mz(point.z)) : ctx.moveTo(mx(point.x), mz(point.z))); ctx.stroke();
+    }
+    ctx.fillStyle = '#85897d'; ctx.fillRect(mx(29), mz(2), 21.2 * scale, 3 * scale); ctx.restore();
+    for (const bed of VILLA_VEGETABLE_BEDS) {
+      ctx.fillStyle = '#75634c'; ctx.fillRect(mx(bed.x - bed.w / 2), mz(bed.z - bed.d / 2), bed.w * scale, bed.d * scale);
+      ctx.fillStyle = '#a4b475'; ctx.fillRect(mx(bed.x - bed.w / 2) + 1, mz(bed.z - bed.d / 2) + 1, Math.max(1, bed.w * scale - 2), Math.max(1, bed.d * scale - 2));
+    }
+    ctx.fillStyle = dark ? '#f3e7c4' : '#3c4b3e'; ctx.textAlign = 'center'; ctx.font = `${touchMode ? 10 * s : 12}px ${UI_FONT}`;
+    ctx.fillText(zh ? '小伙伴' : 'Pets', mx(-17), mz(13.8), 9 * scale);
+    ctx.fillText(zh ? '菜地' : 'Veg beds', mx(-7.9), mz(16), 7 * scale);
+    for (const pet of state.pets.pets) {
+      if (pet.x < range.x || pet.x > range.x + range.w || pet.z < range.z || pet.z > range.z + range.d) continue;
+      ctx.fillStyle = '#ead9a8'; ctx.beginPath(); ctx.arc(mx(pet.x), mz(pet.z), 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = dark ? '#f3e7c4' : '#3c4b3e'; ctx.textAlign = 'center'; ctx.font = `${touchMode ? 10 * s : 12}px ${UI_FONT}`;
+    ctx.fillText(zh ? '↓ 南侧田园 · 庭院页查看' : '↓ South estate · see Estate tab', mx(6), mz(23), 25 * scale);
+  }
+  for (const room of VILLA_ROOMS.filter(r => r.floor === mapFloor)) {
+    ctx.fillStyle = dark ? '#697465' : '#e8ddc6';
+    ctx.fillRect(mx(room.minX) + 1, mz(room.minZ) + 1, (room.maxX - room.minX) * scale - 2, (room.maxZ - room.minZ) * scale - 2);
+    ctx.fillStyle = dark ? '#fff6e6' : '#485442'; ctx.textAlign = 'center'; ctx.font = `500 ${touchMode ? 11 * s : 13}px ${UI_FONT}`;
+    const label = zh ? room.zh.split(' · ')[0] : touchMode ? room.name.split(' ')[0] : room.name.replace(' & workshop', '').replace('Primary', 'Main');
+    ctx.fillText(label, mx((room.minX + room.maxX) / 2), mz((room.minZ + room.maxZ) / 2), (room.maxX - room.minX) * scale - 6);
+  }
+  const floorBase = mapFloor * 3.6;
+  // Distinguish load-bearing walls from glazed window bands (skipping 0.32m low sills).
+  ctx.fillStyle = dark ? '#8bc4cb' : '#79aeb5';
+  for (const b of VILLA_BLOCKS) {
+    if (!b.solid || b.material !== 'glass' || b.y < floorBase + 0.5 || b.y > floorBase + 2.6) continue;
+    ctx.fillRect(mx(b.x - b.w / 2), mz(b.z - b.d / 2), Math.max(1.2, b.w * scale), Math.max(1.2, b.d * scale));
+  }
+  ctx.fillStyle = dark ? '#ded8c4' : '#69705c';
+  for (const b of VILLA_BLOCKS) {
+    if (!b.solid || b.material === 'glass' || b.h < 0.8 || b.y < floorBase + 0.5 || b.y > floorBase + 2.6) continue;
+    if (b.material === 'bronze' && Math.max(b.w, b.d) < 0.12) continue;
+    ctx.fillRect(mx(b.x - b.w / 2), mz(b.z - b.d / 2), Math.max(1.6, b.w * scale), Math.max(1.6, b.d * scale));
+  }
+  if (mapFloor === 1) {
+    ctx.fillStyle = dark ? '#9ad0d6' : '#5f99a1';
+    for (const leaf of VILLA_BATH_SLIDING_LEAVES) {
+      const progress = leaf.which === 'west' ? state.bathDoors.progressW : state.bathDoors.progressE;
+      const cz = leaf.closedZ - leaf.travel * eased(progress);
+      ctx.fillRect(mx(leaf.x - 0.05), mz(cz - leaf.width / 2), Math.max(1.4, 0.1 * scale), Math.max(1.4, leaf.width * scale));
+    }
+  }
+  ctx.fillStyle = dark ? '#c1b38d' : '#baab86';
+  ctx.fillRect(mx(STAIR_HOLE.minX + .05), mz(STAIR_HOLE.minZ), (STAIR_HOLE.maxX - STAIR_HOLE.minX - .1) * scale, (STAIR_HOLE.maxZ - STAIR_HOLE.minZ) * scale);
+  ctx.strokeStyle = '#695c44'; ctx.lineWidth = 1;
+  for (let z = -5.5; z < 0.5; z += 0.5) { ctx.beginPath(); ctx.moveTo(mx(-0.7), mz(z)); ctx.lineTo(mx(3.1), mz(z)); ctx.stroke(); }
+  ctx.fillStyle = '#334339'; ctx.font = `bold 18px ${UI_FONT}`; ctx.fillText('↑ ↓', mx(1.2), mz(-3));
+  ctx.font = `12px ${UI_FONT}`; ctx.fillText(zh ? '楼梯' : 'Stairs', mx(1.2), mz(1.8));
+  ctx.fillStyle = dark ? '#c1b38d' : '#b6c6aa';
+  ctx.fillRect(mx(VILLA_ELEVATOR.minX), mz(VILLA_ELEVATOR.minZ), (VILLA_ELEVATOR.maxX - VILLA_ELEVATOR.minX) * scale, (VILLA_ELEVATOR.maxZ - VILLA_ELEVATOR.minZ) * scale);
+  ctx.fillStyle = '#334339'; ctx.font = `bold 14px ${UI_FONT}`;
+  ctx.fillText('↕', mx(VILLA_ELEVATOR.centerX), mz(VILLA_ELEVATOR.centerZ) + 4);
+  if (villaFloor(position.y) === mapFloor && position.x >= range.x && position.x <= range.x + range.w
+    && position.z >= range.z && position.z <= range.z + range.d) {
+    ctx.save(); ctx.translate(mx(position.x), mz(position.z)); ctx.rotate(-yaw);
+    ctx.fillStyle = '#d1774d'; ctx.strokeStyle = '#fff8e9'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6, 6); ctx.lineTo(0, 3); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  ctx.fillStyle = dark ? '#d1d4c0' : '#5b6654'; ctx.font = `${compact ? 11 * s : 14}px ${UI_FONT}`; ctx.textAlign = 'left';
+  const legend = compact ? (zh ? '橙色：你 · ↑↓楼梯 · ↕电梯' : 'Orange: you · ↑↓ stairs · ↕ lift')
+    : (zh ? '橙色箭头是你 · ↑↓ 楼梯 · ↕ 电梯：E 呼叫，进入后 1 / 2 / 3 选层 · 地图不传送' : 'Orange: you · ↑↓ stairs · ↕ elevator: E to call, 1 / 2 / 3 inside · Map does not teleport');
+  ctx.fillText(legend, p.x + 8 * s, p.y + p.h - (compact ? 8 * s : 21), p.w - 16 * s);
+  ctx.fillText(zh ? '↑ 北 N' : '↑ N', p.x + 10 * s, top + 18 * s);
+}

@@ -17,7 +17,7 @@ export function dressSurveyedHardscape(root:THREE.Object3D,maps:Record<GroundSwa
 const fallback:Record<GroundSwatch,readonly [string,number,number]>={turf:['#596f40',512,512],gravel:['#a69a83',1024,1024],timber:['#927552',1024,256]};
 /** Decode bundled photo studies, not mutable network assets. Keep a valid first paint and
  * fixed GPU dimensions; all three asynchronous completions are bound to this scene. */
-export function courtyardSwatches(onReady:()=>void){
+export function courtyardSwatches(onReady:()=>void, resolveAsset:(path:string)=>string=p=>p){
   type Outcome = 'decoded' | 'failed' | 'cancelled';
   let live=true;
   const maps={} as Record<GroundSwatch,THREE.Texture>, pending=new Set<()=>void>(), tasks:Promise<void>[]=[];
@@ -49,7 +49,7 @@ export function courtyardSwatches(onReady:()=>void){
         tex.needsUpdate=true;finish('decoded');onReady();
       };
       image.onerror=()=>finish('failed');
-      try { image.decoding='async';image.src=VILLA_GROUND_SCANS[kind]; } catch { finish('failed'); }
+      try { image.decoding='async';image.src=resolveAsset(VILLA_GROUND_SCANS[kind]); } catch { finish('failed'); }
     }));
   }
   return {maps,ready:Promise.all(tasks).then(()=>outcomes),dispose(){

@@ -49,7 +49,7 @@ describe('offline sun survey contract', () => {
     const a = { path: [['mesh',0]], positions: 'geometry A' }, b = { path: [['mesh',1]], alphaUV: 'chart B' };
     const { source, sourceSha256, encodedSha256 } = surveySource([a,b],packed);
     expect(sourceSha256).toMatch(/^[a-f0-9]{64}$/); expect(encodedSha256).toBe(digest(packed));
-    for (const part of [sourceSha256,encodedSha256,packed.toString('base64')]) expect(source).toContain(`'${part}'`);
+    for (const part of [`'${sourceSha256}'`, `'${encodedSha256}'`, `'assets/lighting/sun-survey.bin'`, String(packed.length)]) expect(source).toContain(part);
     expect(surveySource([a,b],packed).source).toBe(source);
     expect(surveySource([b,a],packed).sourceSha256).not.toBe(sourceSha256);
     expect(surveySource([a,{...b,alphaUV:'different chart'}],packed).sourceSha256).not.toBe(sourceSha256);

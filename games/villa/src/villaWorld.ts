@@ -411,6 +411,32 @@ export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   { id: 'grill-centre', x: 13.4, y: 7.2, z: -6.4, radius: 1.5, name: 'Open / close the centre grill', zh: '开合中间烤炉' },
   { id: 'grill-east', x: 11.9, y: 7.2, z: -9.2, radius: 1.5, name: 'Open / close the north grill', zh: '开合北侧烤炉' },
 ];
+export function villaWallOccludes(from: VillaPosition, to: VillaPosition, walls: readonly VillaCollider[] = VILLA_WALL_COLLIDERS): boolean {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  if (Math.hypot(dx, dz) < 0.05) return false;
+  const ox = from.x, oy = from.y + 1.0, oz = from.z;
+  const tx = to.x, ty = to.y + 1.0, tz = to.z, dy = ty - oy;
+  for (const c of walls) {
+    if (tx >= c.minX && tx <= c.maxX && ty >= c.minY && ty <= c.maxY && tz >= c.minZ && tz <= c.maxZ) continue;
+    let lo = 0.04, hi = 0.94;
+    for (const [o, d, min, max] of [
+      [ox, dx, c.minX, c.maxX],
+      [oy, dy, c.minY, c.maxY],
+      [oz, dz, c.minZ, c.maxZ],
+    ] as const) {
+      if (Math.abs(d) < 1e-7) {
+        if (o < min || o > max) { lo = 1; break; }
+      } else {
+        const a = (min - o) / d, b = (max - o) / d;
+        lo = Math.max(lo, Math.min(a, b));
+        hi = Math.min(hi, Math.max(a, b));
+      }
+    }
+    if (lo <= hi) return true;
+  }
+  return false;
+}
+
 export function nearestVillaHotspot(p: VillaPosition, car?: { door: VillaPosition; driverSide: boolean }, scooter?: VillaPosition, pickup?: { door: VillaPosition; driverSide: boolean }, suv?: { door: VillaPosition; driverSide: boolean }): VillaHotspot | null {
   let nearest: VillaHotspot | null = null;
   let distance = Infinity;
@@ -436,7 +462,7 @@ export function nearestVillaHotspot(p: VillaPosition, car?: { door: VillaPositio
     if (h.id === 'suv' && (suv ? !suv.driverSide : p.x < VILLA_SUV.body.maxX)) continue;
     if (h.id === 'elevator' && (p.z < VILLA_ELEVATOR.frontZ + 0.12 || Math.abs(p.x - VILLA_ELEVATOR.centerX) > 0.85)) continue;
     const d = Math.hypot(h.x - p.x, h.z - p.z);
-    if (d < (h.radius ?? 2.4) && d < distance) { nearest = h; distance = d; }
+    if (d < (h.radius ?? 2.4) && d < distance && !villaWallOccludes(p, h)) { nearest = h; distance = d; }
   }
   return nearest;
 }

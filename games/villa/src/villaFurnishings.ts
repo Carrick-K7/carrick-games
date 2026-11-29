@@ -17,7 +17,7 @@ import { createVillaTankStudy } from './villaTankStudy.js';
 import type { VillaTeaState } from './villaTea.js';
 import type { VillaWardrobeState } from './villaWardrobe.js';
 import { createVillaBathDoorModel, type VillaBathDoorState } from './villaBathDoors.js';
-import { villaRoomAt, type VillaCollider } from './villaWorld.js';
+import { villaRoomAt, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { createVillaFridge } from './villaWardrobe.js';
 import { createVillaSuiteFittings } from './villaSuiteFittings.js';
 import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
@@ -61,7 +61,7 @@ export interface VillaFurnishingState {
 export function furnishVilla(scene: THREE.Scene): {
   colliders: VillaCollider[];
   /** True only for changed wardrobe transforms (shadow refresh), not ambient clock ticks. */
-  update(time: number, state: VillaFurnishingState): boolean;
+  update(time: number, state: VillaFurnishingState, visitor?: VillaPosition): boolean;
 } {
   const root = new THREE.Group();
   root.name = 'Villa furnishings · oak, linen & terracotta';
@@ -589,11 +589,13 @@ export function furnishVilla(scene: THREE.Scene): {
   root.add(aquariumMarker);
   root.userData.furnishings = { colliders: colliders.length, staticBatches: batches.size, staticVertices, fish: aquariumLife.metadata.fish.count, pointLights: 2 };
   let previousTime = 0;
-  const update = (time: number, state: VillaFurnishingState): boolean => {
+  let vacuumPauseOffset = 0;
+  const update = (time: number, state: VillaFurnishingState, visitor?: VillaPosition): boolean => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0, feeding = t < state.fedUntil;
     faucet.update(t, !!state.faucetOn); teaBar.update(t, state.tea ?? t < (state.teaUntil ?? 0));
     const reset = t === 0 || t < previousTime;
     const dt = reset ? 0 : Math.max(0, t - previousTime); previousTime = t;
+    if (reset || !visitor) vacuumPauseOffset = 0;
     aquariumLife.update(t, dt, feeding);
     // Evaluate every updater before aggregating; short-circuit OR used to skip
     // fridge updates whenever the bedroom wardrobe was moving.
@@ -601,8 +603,14 @@ export function furnishVilla(scene: THREE.Scene): {
     const fridgeChanged = fridge.update(state.wardrobes);
     const doorsChanged = bathDoorModel.update(state.bathDoors);
     let shadowChanged = bedroomChanged || fridgeChanged || doorsChanged;
+    // Yield smoothly when the visitor stands directly in the ground-floor cleaning loop.
+    const tentativeCycle = ((t - vacuumPauseOffset) % 80 + 80) % 80;
+    const visitorBlocking = !!visitor && Math.abs(visitor.y) < 0.5
+      && tentativeCycle >= 6 && tentativeCycle < 76
+      && Math.hypot(visitor.x - vacuum.position.x, visitor.z - vacuum.position.z) < 0.85;
+    if (visitorBlocking && dt > 0) vacuumPauseOffset = (vacuumPauseOffset + dt) % 80;
     // A slow cleaning pass returns to its real dock, rather than orbiting forever.
-    const cycle = t % 80;
+    const cycle = ((t - vacuumPauseOffset) % 80 + 80) % 80;
     if (cycle < 6 || cycle >= 76) { vacuum.position.set(4.45, 0, -7.85); vacuum.rotation.y = 0; }
     else if (cycle < 10 || cycle >= 70) {
       const u = cycle < 10 ? (cycle - 6) / 4 : 1 - (cycle - 70) / 6;
@@ -612,7 +620,7 @@ export function furnishVilla(scene: THREE.Scene): {
       vacuum.position.set(4.4 + Math.sin(a) * .85, 0, -10.3 + Math.cos(a) * .85);
       vacuum.rotation.y = Math.atan2(Math.cos(a), -Math.sin(a));
     }
-    vacuumBrush.rotation.y = cycle >= 6 && cycle < 76 ? t * 10 : 0;
+    if (!visitorBlocking) vacuumBrush.rotation.y = cycle >= 6 && cycle < 76 ? (t - vacuumPauseOffset) * 10 : 0;
     // Grill lids ease toward their open/closed targets.
     for (let i = 0; i < grillLids.length; i++) {
       const target = state.grillLids?.[i] ? 1 : 0;

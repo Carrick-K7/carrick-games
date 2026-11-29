@@ -1,7 +1,6 @@
 """Reproduce the three Villa interior color maps from pinned local diffuse JPEGs; no network."""
 
 import argparse
-import base64
 import hashlib
 import io
 from pathlib import Path
@@ -20,6 +19,7 @@ SOURCES = {
                 'a1ebbe091bd1ae93d2abd5de8d69f9003a8d0ee6532bcf9a87c2492c97051f23'),
 }
 OUTPUT = Path(__file__).resolve().parents[1] / 'src' / 'villaInteriorSwatchData.ts'
+ASSET_DIR = Path(__file__).resolve().parents[1] / 'public' / 'assets' / 'swatches'
 LANCZOS = Image.Resampling.LANCZOS
 TRANSPOSE = Image.Transpose.TRANSPOSE
 
@@ -117,11 +117,16 @@ def rgba_mip_bytes(width, height):
 
 
 def build(inputs):
-    lines = [
+    path_lines = [
         '// Generated offline by ../assets-sources/prepare_interior_swatches.py. Poly Haven / CC0.',
-        '// Color maps only; see ../assets-sources/INTERIOR-FINISHES.md for UV metres and source pins.',
-        "export const VILLA_INTERIOR_SWATCHES: Readonly<Record<'oak' | 'limestone' | 'plaster', string>> = {",
+        '// Binary WebP files live in ../public/assets/swatches/; see ../assets-sources/INTERIOR-FINISHES.md.',
+        'export const VILLA_INTERIOR_SWATCHES = {',
     ]
+    meta_lines = [
+        '',
+        'export const VILLA_INTERIOR_SWATCH_META = {',
+    ]
+    files = {}
     compressed = 0
     mip_bytes = 0
     for key, (filename, byte_count, dims, sha) in SOURCES.items():
@@ -141,24 +146,38 @@ def build(inputs):
             if decoded.format != 'WEBP' or decoded.mode != 'RGB' or decoded.n_frames != 1 or decoded.size != rgb.size:
                 raise ValueError(f'{key}: expected single opaque WebP of size {rgb.size}')
             mean = ', '.join(f'{v:.2f}' for v in ImageStat.Stat(decoded).mean)
-        print(f'{key:9s} {rgb.width}×{rgb.height}  mean sRGB ({mean})  {len(payload):,} B  {hashlib.sha256(payload).hexdigest()}')
-        lines.append(f"  {key}: 'data:image/webp;base64,{base64.b64encode(payload).decode('ascii')}',")
+        digest = hashlib.sha256(payload).hexdigest()
+        print(f'{key:9s} {rgb.width}×{rgb.height}  mean sRGB ({mean})  {len(payload):,} B  {digest}')
+        path_lines.append(f"  {key}: 'assets/swatches/{key}.webp',")
+        meta_lines.append(
+            f"  {key}: {{ path: VILLA_INTERIOR_SWATCHES.{key}, width: {rgb.width}, height: {rgb.height}, bytes: {len(payload)}, sha256: '{digest}' }},"
+        )
+        files[key] = payload
         compressed += len(payload)
         mip_bytes += rgba_mip_bytes(*rgb.size)
     if compressed > 420_000 or mip_bytes > 10 * 1024**2:
         raise ValueError('Swatch payload exceeds the interior resource budget')
     print(f'Total: {compressed:,} WebP bytes; {mip_bytes:,} RGBA8 bytes with complete mip chains.')
-    return ('\n'.join([*lines, '};', ''])).encode('ascii')
+    module = ('\n'.join([*path_lines, '} as const;', *meta_lines, '} as const;', ''])).encode('ascii')
+    return module, files
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('inputs', type=Path, help='directory containing the three original JPEG files')
-    parser.add_argument('--write', action='store_true', help='replace the data module; default: read-only comparison')
+    parser.add_argument('--write', action='store_true', help='replace WebP files and manifest; default: read-only comparison')
     args = parser.parse_args()
-    module = build(args.inputs)
+    module, files = build(args.inputs)
     if args.write:
+        ASSET_DIR.mkdir(parents=True, exist_ok=True)
+        for key, payload in files.items():
+            (ASSET_DIR / f'{key}.webp').write_bytes(payload)
         OUTPUT.write_bytes(module)
-    elif not OUTPUT.is_file() or OUTPUT.read_bytes() != module:
-        raise SystemExit('Module differs: check source files and pinned versions; use --write only to regenerate.')
+    else:
+        for key, payload in files.items():
+            target = ASSET_DIR / f'{key}.webp'
+            if not target.is_file() or target.read_bytes() != payload:
+                raise SystemExit(f'{target.name} differs: check source files and pinned versions; use --write only to regenerate.')
+        if not OUTPUT.is_file() or OUTPUT.read_bytes() != module:
+            raise SystemExit('Module differs: check source files and pinned versions; use --write only to regenerate.')
     print(f'{OUTPUT.name}: {len(module):,} B  {hashlib.sha256(module).hexdigest()}')

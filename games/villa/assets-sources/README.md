@@ -1,6 +1,6 @@
 # Villa exterior color maps
 
-[`VILLA_GROUND_SCANS`](../src/villaGroundScanData.ts) contains three opaque, power-of-two WebP images as data URLs. They are data, not loaders. No duplicate bitmaps in `public`, external URLs in the module, normal/height maps, or build-time asset requests. Use `THREE.SRGBColorSpace` and a white base color as the neutral starting point; another saturated tint multiplies the photograph again. Use repeat wrapping and mipmapping for grazing views.
+[`VILLA_GROUND_SCANS`](../src/villaGroundScanData.ts) maps three opaque, power-of-two WebP images in `games/villa/public/assets/ground/` (`assets/ground/{turf,gravel,timber}.webp`) with SHA-256/dimension receipts in `VILLA_GROUND_SCAN_META`, resolved per instance via `assetUrl`. No external URLs in the module, normal/height maps, or build-time network requests. Use `THREE.SRGBColorSpace` and a white base color as the neutral starting point; another saturated tint multiplies the photograph again. Use repeat wrapping and mipmapping for grazing views.
 
 | Key / use | Decoded size | WebP bytes | One repeat in scene (U × V) | Mean decoded sRGB (0–255) |
 | --- | ---: | ---: | --- | --- |
@@ -8,7 +8,7 @@
 | `gravel` — packed, neutral pea-gravel finish | 1024 × 1024 | 152,322 | 1.00 × 1.00 m | 153, 147, 139 |
 | `timber` — weathered cedar face for modeled boards | 1024 × 256 | 33,102 | 2.50 m **along grain U** × 0.35 m across grain V | 133, 106, 83 |
 
-**Total: 284,174 compressed image bytes; 379,148 bytes for the entire inline module**, including base64 and TypeScript. If each texture is uploaded once as RGBA8, complete mip pyramids use 8,388,612 bytes (~8 MiB), excluding scene/driver/CPU overhead. Broad lawn mowing bands and individual wood joints are not painted into these maps. The timber is face grain, not end grain.
+**Total: 284,174 compressed image bytes** in `public/assets/ground/`, keeping binary WebPs out of `entry.js`. If each texture is uploaded once as RGBA8, complete mip pyramids use 8,388,612 bytes (~8 MiB), excluding scene/driver/CPU overhead. Broad lawn mowing bands and individual wood joints are not painted into these maps. The timber is face grain, not end grain.
 
 ## Sources and rights
 

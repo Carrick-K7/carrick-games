@@ -177,6 +177,7 @@ export class VillaScene {
   invalidateCameraFrame() {
     if (this.readback?.pending) this.readback.cancel();
     this.homeCutKey = null;
+    this.backdropKey = '';
     this.lastStateKey=''; this.softwareInputFrames=0; this.inputLeadSpent=false; this.resizing=this.resizeLead=false;
   }
 
@@ -245,6 +246,8 @@ export class VillaScene {
   private securityLastAt = -Infinity;
   private securityLastTime = -Infinity;
   private readonly cachedFrame = document.createElement('canvas');
+  private backdropFrame: HTMLCanvasElement | null = null;
+  private backdropKey = '';
   private readonly queuedCamera = new THREE.PerspectiveCamera();
   private readback: VillaFrameReadback | null = null;
   private requestedWidth=0; private requestedHeight=0; private cachedAspect=0;
@@ -256,6 +259,8 @@ export class VillaScene {
   private cachedTime = -1;
   private softwareInputFrames = 0;
   private inputLeadSpent = false;
+  private sunFocusX = 0;
+  private sunFocusZ = 0;
 
   /** A new movement gesture may arrive on the very RAF due to do a slow CPU draw.
    * Give simulation/input at most three cached RAFs to respond first. Auto-repeat or
@@ -283,7 +288,7 @@ export class VillaScene {
     this.softwareInputFrames = 0; this.lastStateKey = '';
   };
 
-  constructor() {
+  constructor(resolveAsset?: (path: string) => string) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
     const gl = this.renderer.getContext();
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
@@ -301,15 +306,16 @@ export class VillaScene {
     this.renderer.shadowMap.needsUpdate = true;
     this.camera.rotation.order = 'YXZ';
     this.scene.fog = new THREE.Fog(0xd6cbbb, 105, 330);
-    this.scene.add(this.hemi, this.ambient, this.sun);
+    this.scene.add(this.hemi, this.ambient, this.sun, this.sun.target);
     // Keep the reflection probe on hardware; CPU rasterizers retain diffuse
     // room lighting and baked contacts without paying for IBL on every surface.
     this.scene.environment = this.lowSpec ? null : this.environment;
     this.scene.environmentIntensity = 0.32;
+    this.sun.target.position.set(0, 0, 0);
     this.sun.position.set(-24, 26, 24);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 0.5, far: 100 });
+    Object.assign(this.sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 0.5, far: 120 });
     this.sun.shadow.camera.updateProjectionMatrix();
     // Small bias protects the 11cm soffit; large bias detached shadows from the treads.
     this.sun.shadow.bias = -0.00006;
@@ -349,11 +355,11 @@ export class VillaScene {
     skyDome.position.set(estateX, 0, estateZ); this.scene.add(skyDome);
 
     const finishReady=()=>{this.invalidateCameraFrame();this.securityKey='';};
-    this.groundSwatches=courtyardSwatches(finishReady);
+    this.groundSwatches=courtyardSwatches(finishReady, resolveAsset);
     // The pale fallback and each commissioned surface depict the SAME room and
     // camera. Let the next ordinary refresh pick them up; five sequential mirror
     // decodes must not each cancel Home or force a synchronous GL readback.
-    const indoorReady=()=>{this.securityKey='';};this.roomSwatches=interiorSwatches(indoorReady);
+    const indoorReady=()=>{this.securityKey='';this.backdropKey='';};this.roomSwatches=interiorSwatches(indoorReady, resolveAsset);
     const exteriorTimber=new THREE.MeshStandardMaterial({map:this.groundSwatches.maps.timber,roughness:.93,vertexColors:true});exteriorTimber.name='weathered-garden-joinery';
     const oak = texture('oak'), stone = texture('stone'), plaster = texture('plaster');
     const materials: Record<VillaMaterial, THREE.MeshStandardMaterial> & {exteriorTimber:THREE.MeshStandardMaterial} = {
@@ -413,21 +419,39 @@ export class VillaScene {
     // Rig setup is now complete: re-index only immutable, nondeforming source arrays.
     // Bounding/range preparation must see the final uploaded attributes and triangle stream.
     indexVillaRigidSurfaces(this.scene);
-    this.staticView = new VillaStaticView(this.scene, this.lowSpec);
+    this.staticView = new VillaStaticView(this.scene, this.lowSpec, this.sun);
     // Fragment-only sunlight sampling is installed after conservative static range classification.
     // It never moves a vertex or changes the bounds used for primary and security views.
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps);
     installVillaOrchardLight(this.scene);
-    this.surveyedSun=addSurveyedSun(this.scene);
-    this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady);
+    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady);
+    this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.staticView.sealEstateFinishes();
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
   }
 
-  private drawWorld(camera: THREE.PerspectiveCamera) {
-    if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera);
+  private drawWorld(camera: THREE.PerspectiveCamera, slot: 0 | 1 = 0) {
+    if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
     else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
+  }
+
+  /** Follow the hardware camera across the garage, scenic loop and north bridge with
+   * grid-snapped hysteresis so dynamic vehicles/pets cast live shadows everywhere
+   * without dirtying the 2048² shadow map during ordinary room-scale walking. */
+  private updateSunShadowWindow(eye: VillaPosition): void {
+    if (this.lowSpec || !this.renderer?.shadowMap?.enabled || !this.sun?.target) return;
+    const clampedX = Math.max(VILLA_ESTATE_BOUNDS.minX + 12, Math.min(VILLA_ESTATE_BOUNDS.maxX - 12, eye.x));
+    const clampedZ = Math.max(VILLA_ESTATE_BOUNDS.minZ + 12, Math.min(VILLA_ESTATE_BOUNDS.maxZ - 12, eye.z));
+    if (Math.hypot(clampedX - (this.sunFocusX ?? 0), clampedZ - (this.sunFocusZ ?? 0)) < 8.5) return;
+    const fx = Math.round(clampedX / 4) * 4, fz = Math.round(clampedZ / 4) * 4;
+    if (fx === this.sunFocusX && fz === this.sunFocusZ) return;
+    this.sunFocusX = fx; this.sunFocusZ = fz;
+    this.sun.target.position.set(fx, 0, fz);
+    this.sun.position.set(fx - 24, 26, fz + 24);
+    this.sun.target.updateMatrixWorld();
+    this.sun.updateMatrixWorld();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Cheap baked contact occlusion keeps furniture grounded even on software GL. */
@@ -465,7 +489,7 @@ export class VillaScene {
     // Wardrobe hinges and narrow phases must be current for the controller's
     // tentative-advance/overlap/rollback, including all six cached input frames.
     const home = this.homeState(state);
-    if (this.furnishings.update(time, { ...state, roomLights: home.roomLights, nightFactor: home.darkness })) this.renderer.shadowMap.needsUpdate = true;
+    if (this.furnishings.update(time, { ...state, roomLights: home.roomLights, nightFactor: home.darkness }, this.primaryView)) this.renderer.shadowMap.needsUpdate = true;
     if (this.vehicle.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     if (this.pickup.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     if (this.suv.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
@@ -544,8 +568,9 @@ export class VillaScene {
 
   /** Shared actual-render preparation; CCTV cannot depend on a hidden main
    * render refreshing furnishings, pets, room lights, water or rain first. */
-  private prepareVisuals(time: number, state: VillaSceneState, eye: VillaPosition): void {
+  private prepareVisuals(time: number, state: VillaSceneState, eye: VillaPosition, followSun = true): void {
     const home = this.homeState(state);
+    if (followSun) this.updateSunShadowWindow(eye);
     this.updateAtmosphere(home); this.homeModel.update(time, home, eye);
     // Read the simulation clock only on an actual world or security pass. No independent RAF, input-key revision or texture uploads.
     this.poolFlow.update(time,home.rain);this.stream.update(time,home.rain);this.updatePond(time,home.rain);
@@ -585,11 +610,11 @@ export class VillaScene {
     const primary = { ...this.primaryView }, eye = this.primaryEye();
     try {
       this.updateActivities(time, state); // cars, doors, pets, swing, carried chair
-      this.prepareVisuals(time, state, selected.position);
+      this.prepareVisuals(time, state, selected.position, false);
       this.securityCamera.position.set(selected.position.x, selected.position.y, selected.position.z);
       this.securityCamera.up.set(0, 1, 0); this.securityCamera.lookAt(selected.target.x, selected.target.y, selected.target.z); this.securityCamera.updateMatrixWorld(true);
       renderer.setRenderTarget(this.securitySceneTarget); renderer.setScissorTest(false); renderer.clear(true, true, true);
-      this.drawWorld(this.securityCamera);
+      this.drawWorld(this.securityCamera, 1);
       this.securityOutput!.render(renderer, this.securityTarget, this.securitySceneTarget!, 0, false);
       renderer.readRenderTargetPixels(this.securityTarget, 0, 0, width, height, this.securityPixels!);
       if (this.contextLost || renderer.getContext().isContextLost()) { this.securityKey = ''; return null; }
@@ -623,6 +648,44 @@ export class VillaScene {
     if (this.homeCutKey) return;
     const w=this.resizing && this.cachedAspect>0 ? height*this.cachedAspect : width;
     ctx.drawImage(this.cachedFrame,(width-w)/2,0,w,height);
+  }
+
+  /** Paint the real 3D villa behind the translucent Smart Terminal without
+   * forcing synchronous software WebGL frames during fast terminal transitions
+   * or re-rendering idle hardware frames. */
+  drawBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, view: VillaView, time: number, state: VillaSceneState): boolean {
+    if (this.disposed || this.contextLost) return false;
+    if (this.lowSpec) {
+      if (this.cachedFrame.width > 0 && this.cachedFrame.height > 0 && !this.homeCutKey) {
+        this.showWaitingWorld(ctx, width, height);
+        return true;
+      }
+      return false;
+    }
+    const { w, h } = villaRendererSize(width, height, pixelRatio, false);
+    const home = this.homeState(state);
+    const key = `${w}x${h}/${villaSceneInputKey(state)}/${Math.round(home.darkness * 40)}/${Math.round(home.rain * 40)}/${view.x.toFixed(2)},${view.y.toFixed(2)},${view.z.toFixed(2)},${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}`;
+    const backdrop = this.backdropFrame ??= document.createElement('canvas');
+    if (this.backdropKey !== key || backdrop.width !== w || backdrop.height !== h) {
+      if (this.renderer.domElement.width !== w || this.renderer.domElement.height !== h) this.renderer.setSize(w, h, false);
+      this.primaryView = { ...view };
+      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.updateProjectionMatrix();
+      this.camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
+      this.camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
+      this.prepareVisuals(time, state, this.camera.position);
+      this.drawWorld(this.camera);
+      if (backdrop.width !== w || backdrop.height !== h) {
+        backdrop.width = w; backdrop.height = h;
+      }
+      const bctx = backdrop.getContext('2d');
+      if (bctx) bctx.drawImage(this.renderer.domElement, 0, 0);
+      this.backdropKey = key;
+    }
+    if (backdrop.width > 0 && backdrop.height > 0) {
+      ctx.drawImage(backdrop, 0, 0, width, height);
+      return true;
+    }
+    return false;
   }
 
   render(ctx: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, view: VillaView, time: number, state: VillaSceneState): boolean {
@@ -729,5 +792,7 @@ export class VillaScene {
     this.sun.shadow.map?.dispose();
     this.renderer.dispose(); this.renderer.forceContextLoss(); this.scene.clear();
     this.cachedFrame.width = this.cachedFrame.height = 0;
+    if (this.backdropFrame) { this.backdropFrame.width = this.backdropFrame.height = 0; this.backdropFrame = null; }
+    this.backdropKey = '';
   }
 }

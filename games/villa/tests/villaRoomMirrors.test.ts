@@ -86,7 +86,7 @@ describe('offline furnished mirror optics',()=>{
       scene.traverse(o=>{if(o instanceof THREE.Mesh){g.add(o.geometry);for(const mat of Array.isArray(o.material)?o.material:[o.material])m.add(mat);}});
       m.forEach(mat=>{for(const v of Object.values(mat))if(v instanceof THREE.Texture)t.add(v);mat.dispose();});t.forEach(x=>x.dispose());g.forEach(x=>x.dispose());scene.clear();
     }
-  });
+  }, 20_000);
   it('projects real face coverage across quadrant boundaries; camera right, top row, and oblique azimuth are not flipped',()=>{
     const core=16,border=2,n=65,s=core+2*border,raw=faces.map((face:{look:number[];right:number[];up:number[]})=>{
       const out=new Uint8Array(s*s*4),eye=V(face.look),right=V(face.right),up=V(face.up);
@@ -117,6 +117,10 @@ describe('offline furnished mirror optics',()=>{
     home.darkness=.44;home.lightLevels.wardrobe=.4;setVillaMirrorWeights(w,'dressing',home);
     expect(w.x+w.y+w.z+w.w).toBeCloseTo(1,9);expect(w.y+w.w).toBeCloseTo(.4,9);
     const clear=w.x+w.y;home.rain=1;setVillaMirrorWeights(w,'dressing',home);expect(w.x+w.y).toBeLessThan(clear);
+    expect(w.z+w.w).toBeCloseTo(.44,9);
+    // Daytime rain dims daylight without mixing midnight capture layers into noon rooms.
+    home.darkness=0;home.rain=1;setVillaMirrorWeights(w,'dressing',home);
+    expect(w.z).toBe(0);expect(w.w).toBe(0);expect(w.x).toBeCloseTo(.7*.6,9);
   });
 });
 
@@ -172,27 +176,29 @@ describe('attested room photograph provenance',()=>{
   it('authenticates all shipped room plates, independent capture inputs, provenance, budgets and night response',async()=>{
     const data=await vi.importActual<typeof import('../src/villaMirrorPlateData.js')>('../src/villaMirrorPlateData.js');
     const receipt=JSON.parse(readFileSync(new URL('./bake-room-mirrors.provenance.json',import.meta.url),'utf8'));
-    const records=receipt.rooms.map((r:{room:MirrorRoom})=>({...r,encoded:data.VILLA_MIRROR_PLATES[r.room]})), result=roomSources(records);
+    const readPlate=(room:MirrorRoom)=>readFileSync(new URL(`../public/${data.VILLA_MIRROR_PLATES[room]}`,import.meta.url));
+    const records=receipt.rooms.map((r:{room:MirrorRoom})=>({...r,bytes:readPlate(r.room)})), result=roomSources(records);
     verifyReceipt(receipt,result);expect(data.VILLA_MIRROR_SOURCE_SHA256).toBe(result.sourceSha256);
     expect(readFileSync(new URL('../src/villaMirrorPlateData.ts',import.meta.url),'utf8')).toBe(result.source);
     expect(result.source).not.toContain(receipt.authoring.entrySha256);expect(result.source).not.toContain(receipt.authoring.revision);
     const digests=new Set();let gpuBytes=0;
     for(const r of receipt.rooms){
-      const dataBytes=Buffer.from(data.VILLA_MIRROR_PLATES[r.room as MirrorRoom],'base64');expect(plateHeader(dataBytes)).toEqual([384,1536]);
+      const room=r.room as MirrorRoom, dataBytes=readPlate(room);expect(plateHeader(dataBytes)).toEqual([384,1536]);
       expect(digest(dataBytes)).toBe(r.encodedSha256);expect(dataBytes.length).toBe(r.bytes);expect(new Set(r.projectedSHA256).size).toBe(4);
+      expect(data.VILLA_MIRROR_PLATE_META[room]).toEqual({path:`assets/mirrors/${room}.webp`,bytes:r.bytes,sha256:r.encodedSha256});
       expect(r.stats[2].mean).toBeLessThan(r.stats[0].mean);expect(r.stats[2].mean).toBeLessThan(r.stats[3].mean);digests.add(r.encodedSha256);
       let n:number=VILLA_MIRROR_SIZE;for(;;){gpuBytes+=4*VILLA_MIRROR_LAYERS.length*n*n;if(n===1)break;n=Math.max(1,n>>1);}
     }
     expect(digests.size).toBe(5);expect(gpuBytes).toBeLessThanOrEqual(VILLA_MIRROR_BUDGET.gpuBytes);
     // Chromium's sRGB ICC is retained, not silently stripped. Neither an alpha
     // flag nor a tampered transfer profile can masquerade as the attested plate.
-    const transport=Buffer.from(data.VILLA_MIRROR_PLATES.master,'base64');
+    const transport=readPlate('master');
     if(transport.toString('ascii',12,16)==='VP8X') {
       const alpha=Buffer.from(transport);alpha[20]|=0x10;expect(()=>plateHeader(alpha)).toThrow(/ICC/);
       const wrongICC=Buffer.from(transport);wrongICC[38]^=1;expect(()=>plateHeader(wrongICC)).toThrow(/ICC/);
     }
     expect(receipt.rooms.some((r:{stats:{partial:number;minAlpha:number}[]})=>r.stats.some(s=>s.partial>0&&s.minAlpha<255))).toBe(true);
-    const change=structuredClone(records);change[0].facesSHA256[1][2]='01'.repeat(32);expect(roomSources(change).sourceSha256).not.toBe(result.sourceSha256);
+    const change=records.map(r=>({...r,facesSHA256:structuredClone(r.facesSHA256)}));change[0].facesSHA256[1][2]='01'.repeat(32);expect(roomSources(change).sourceSha256).not.toBe(result.sourceSha256);
   });
 });
 

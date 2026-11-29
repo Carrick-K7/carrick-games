@@ -5,7 +5,7 @@ import { bindMillMaterial } from './villaMillFinish.js';
 export const ROOM_FINISH_DATA={oak:[1024,256,'#c3a989'],limestone:[1024,1024,'#cfc3ac'],plaster:[512,512,'#ded5c6']} as const;
 export type RoomSwatch=keyof typeof ROOM_FINISH_DATA;
 const roles=Object.keys(ROOM_FINISH_DATA) as RoomSwatch[];
-export function interiorSwatches(onReady:()=>void){
+export function interiorSwatches(onReady:()=>void, resolveAsset:(path:string)=>string=p=>p){
   type Outcome='decoded'|'failed'|'cancelled';
   const pending=new Set<()=>void>(),outcomes:Record<RoomSwatch,Outcome>={oak:'failed',limestone:'failed',plaster:'failed'};
   const maps={} as Record<RoomSwatch,THREE.CanvasTexture>,jobs:Promise<void>[]=[];let live=true;
@@ -26,7 +26,7 @@ export function interiorSwatches(onReady:()=>void){
           // full variegation makes a domestic soffit look damp at room distance.
           if(k==='plaster'){ctx.globalAlpha=.77;ctx.fillStyle='#e3dfd9';ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
         }catch{finish('failed');return;}t.needsUpdate=true;finish('decoded');onReady();};
-      image.onerror=()=>finish('failed');try{image.decoding='async';image.src=VILLA_INTERIOR_SWATCHES[k];}catch{finish('failed');}
+      image.onerror=()=>finish('failed');try{image.decoding='async';image.src=resolveAsset(VILLA_INTERIOR_SWATCHES[k]);}catch{finish('failed');}
     }));
   }
   return{maps,ready:Promise.all(jobs).then(()=>outcomes),dispose(){if(!live)return;live=false;for(const cancel of pending)cancel();for(const k of roles)maps[k].dispose();}};

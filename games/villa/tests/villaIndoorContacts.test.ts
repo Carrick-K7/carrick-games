@@ -1,6 +1,8 @@
 import {describe,it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {VILLA_INDOOR_CONTACT_GRID as g} from '../src/villaInteriorContactGrid.js';
+import {VILLA_CONTACT_PATH} from '../src/villaInteriorContactData.js';
 import {createIndoorContacts} from '../src/villaInteriorContacts.js';
 import {unpackSurvey} from '../src/villaSolarSurvey.js';
 import {isFixedRoomPart,nearestSurvey} from './villaInteriorContactBake.js';
@@ -19,7 +21,8 @@ describe('indoor fixed furniture receivers',()=>{
     p.name='villa-suite-fittings';m.transparent=true;expect(isFixedRoomPart(b)).toBe(false);m.transparent=false;m.alphaTest=.31;expect(isFixedRoomPart(b)).toBe(false);b.geometry.dispose();m.dispose();
   });
   it('places measured shadow beneath solid furniture and keeps the adjacent clear aisle bright at that same world floor',()=>{
-    const map=createIndoorContacts(unpackSurvey),bytes=map.image.data! as Uint8Array,off=g.w*g.h;
+    const packed=readFileSync(new URL(`../public/${VILLA_CONTACT_PATH}`,import.meta.url));
+    const map=createIndoorContacts(unpackSurvey,packed),bytes=map.image.data! as Uint8Array,off=g.w*g.h;
     const probe=(x:number,z:number,f=0)=>[bytes[2*(off*f+at(x,z))],bytes[2*(off*f+at(x,z))+1]];
     try{expect(map.format).toBe(THREE.RGFormat);expect(map.minFilter).toBe(THREE.LinearFilter);expect(bytes.byteLength).toBeLessThan(1.4e6);
       expect(probe(-17.5,2.1,1)[0]).toBeLessThan(193);expect(probe(-17.5,2.1,1)[1]).toBeLessThan(90);

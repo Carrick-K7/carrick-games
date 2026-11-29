@@ -106,6 +106,7 @@ export async function startCapture({release, recipe}) {
       const state=await handle?.ready;
       assert(state && keys.every(k=>state[k]==='decoded'),'Refusing to photograph missing/fallback surface samples: '+JSON.stringify(state));
     }
+    if(owner.surveyedSun?.ready) await owner.surveyedSun.ready;
     const daylight=owner.surveyedSun?.room?.map;
     assert(daylight?.isData3DTexture && daylight.image.data?.length>1000,'Furnished room daylight field missing');
     const gl=renderer.getContext(), info=gl.getExtension('WEBGL_debug_renderer_info'), gpu=info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL);

@@ -17,6 +17,7 @@ const assert=(ok,why)=>{if(!ok)throw Error(why);};
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const hex64=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const sourceFile=new URL('../src/villaMirrorPlateData.ts',import.meta.url);
+const mirrorDir=new URL('../public/assets/mirrors/',import.meta.url);
 const receiptFile=new URL('./bake-room-mirrors.provenance.json',import.meta.url);
 const helperFile=new URL('./bake-room-mirrors-render.mjs',import.meta.url);
 const studyDir=new URL('../test-results/room-mirrors/',import.meta.url);
@@ -56,7 +57,7 @@ async function attest(opt) {
   assert(desc.equals(localDesc)&&d.kind==='game'&&d.schemaVersion===1&&d.apiVersion===1&&d.id==='villa'&&d.meta?.id==='villa'&&d.version===release.version&&d.revision===release.revision&&d.entry==='entry.js','Immutable local/served descriptors disagree with Villa catalog');
   const [body,disk]=await get(release.entry,js,32<<20);
   const entrySha256=verifyMirrorEntry(opt.expected,d.files?.[d.entry],body,disk);
-  return {release,body,auth:{version:d.version,revision:d.revision,entrySha256,descriptorSha256:sha(desc),catalogSha256:sha(catalog)}};
+  return {release,body,files:d.files??{},auth:{version:d.version,revision:d.revision,entrySha256,descriptorSha256:sha(desc),catalogSha256:sha(catalog)}};
 }
 
 /** Strict transport: one still VP8 image. Chromium may additionally write its
@@ -80,13 +81,15 @@ export function plateHeader(bytes) {
 }
 export function roomSources(captures) {
   assert(captures.length===VILLA_MIRROR_ROOMS.length,'Need all five furnished room captures');
-  const rooms=[], entries=[]; let totalBytes=0;
+  const rooms=[], entries=[], metas=[]; let totalBytes=0;
   for(const [i,c] of captures.entries()) {
     assert(c.room===VILLA_MIRROR_ROOMS[i] && c.facesSHA256.length===4&&c.facesSHA256.every(a=>a.length===5&&a.every(hex64))&&c.projectedSHA256.length===4&&c.projectedSHA256.every(hex64),'Invalid room order/hemisphere capture fingerprint');
-    const bytes=Buffer.from(c.encoded,'base64'), [w,h]=plateHeader(bytes);
-    assert(bytes.toString('base64')===c.encoded&&bytes.length<=VILLA_MIRROR_BUDGET.perRoomBytes&&w===recipe.size&&h===recipe.size*4,'Wrong plate size/encoding');
-    totalBytes+=bytes.length; rooms.push({room:c.room,glass:c.glass,facesSHA256:c.facesSHA256,projectedSHA256:c.projectedSHA256,encodedSha256:sha(bytes),bytes:bytes.length,stats:c.stats});
-    entries.push(`  ${c.room}: '${c.encoded}'`);
+    const bytes=Buffer.isBuffer(c.bytes)?c.bytes:Buffer.from(c.encoded,'base64'), [w,h]=plateHeader(bytes);
+    assert((c.encoded===undefined||bytes.toString('base64')===c.encoded)&&bytes.length<=VILLA_MIRROR_BUDGET.perRoomBytes&&w===recipe.size&&h===recipe.size*4,'Wrong plate size/encoding');
+    const encodedSha256=sha(bytes), relPath=`assets/mirrors/${c.room}.webp`;
+    totalBytes+=bytes.length; rooms.push({room:c.room,glass:c.glass,facesSHA256:c.facesSHA256,projectedSHA256:c.projectedSHA256,encodedSha256,bytes:bytes.length,stats:c.stats});
+    entries.push(`  ${c.room}: '${relPath}'`);
+    metas.push(`  ${c.room}: { path: '${relPath}', bytes: ${bytes.length}, sha256: '${encodedSha256}' }`);
   }
   assert(totalBytes<=VILLA_MIRROR_BUDGET.totalBytes,'Room plate byte budget exceeded');
   // The input fingerprint includes the actual pre-encoding radiance and camera recipe,
@@ -97,7 +100,8 @@ export function roomSources(captures) {
     `// Input SHA-256: exact capture recipe, glass targets, ordered raw faces and projected RGBA (NOT the consuming entry).\n`+
     `import type { MirrorRoom } from './villaMirrorPlateLayout.js';\n`+
     `export const VILLA_MIRROR_SOURCE_SHA256 = '${sourceSha256}';\n`+
-    `export const VILLA_MIRROR_PLATES: Readonly<Record<MirrorRoom,string>> = {\n${entries.join(',\n')},\n};\n`;
+    `export const VILLA_MIRROR_PLATES: Readonly<Record<MirrorRoom,string>> = {\n${entries.join(',\n')},\n};\n`+
+    `export const VILLA_MIRROR_PLATE_META: Readonly<Record<MirrorRoom,{path:string;bytes:number;sha256:string}>> = {\n${metas.join(',\n')},\n};\n`;
   return {source,sourceSha256,rooms,totalBytes};
 }
 export function verifyReceipt(receipt,result) {
@@ -115,13 +119,23 @@ async function main() {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',msg=>{if(msg.type()==='error'&&/shader|webgl|three\./i.test(msg.text()))errors.push(msg.text());});
     const fixture=opt.origin+'/__villa-room-mirrors', moduleUrl=fixture+'/render.mjs';
-    await page.route('**/*',route=>{
+    await page.route('**/*',async route=>{
       const u=route.request().url();
       if(u===fixture)return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><main id="gameApp"><canvas></canvas></main>'});
-      // Pin actual imported module bytes. Only this local, test-owned recipe is
-      // additionally served. Unknown game chunks/assets cannot silently change art.
+      // Pin actual imported module and descriptor-attested release assets only.
       if(u===opt.origin+first.release.entry)return route.fulfill({contentType:'text/javascript',body:first.body});
       if(u===moduleUrl)return route.fulfill({contentType:'text/javascript',body:helper});
+      const prefix=opt.origin+first.release.base;
+      if(u.startsWith(prefix)){
+        const rel=u.slice(prefix.length), expectedSha=first.files[rel];
+        if(expectedSha){
+          const assetBytes=await readFile(resolve(opt.store,'.'+first.release.base+rel));
+          if(sha(assetBytes)===expectedSha){
+            const ct=rel.endsWith('.webp')?'image/webp':rel.endsWith('.js')?'text/javascript':'application/octet-stream';
+            return route.fulfill({contentType:ct,body:assetBytes});
+          }
+        }
+      }
       errors.push('Unexpected asset '+u);return route.abort();
     });
     await page.goto(fixture);
@@ -148,7 +162,10 @@ async function main() {
       const result=roomSources(captures), receipt={format:recipe.format,authoring,sourceSha256:result.sourceSha256,generatedSha256:sha(result.source),totalBytes:result.totalBytes,rooms:result.rooms};
       const last=await attest(opt);assert(JSON.stringify(last.auth)===JSON.stringify(first.auth),'Pinned preview changed while capturing; nothing written');
       if(opt.mode==='--write'){
-        verifyReceipt(receipt,result);await writeFile(sourceFile,result.source);await writeFile(receiptFile,JSON.stringify(receipt,null,2)+'\n');
+        verifyReceipt(receipt,result);
+        await mkdir(mirrorDir,{recursive:true});
+        for(const c of captures) await writeFile(new URL(`${c.room}.webp`,mirrorDir),Buffer.from(c.encoded,'base64'));
+        await writeFile(sourceFile,result.source);await writeFile(receiptFile,JSON.stringify(receipt,null,2)+'\n');
       } else {
         assert(await readFile(sourceFile,'utf8')===result.source,'Mirror plate source/pixels stale; check never writes');
         verifyReceipt(JSON.parse(await readFile(receiptFile,'utf8')),result);

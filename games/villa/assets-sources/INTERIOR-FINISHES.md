@@ -1,6 +1,6 @@
 # Villa interior finish swatches
 
-[`VILLA_INTERIOR_SWATCHES`](../src/villaInteriorSwatchData.ts) exports three **opaque sRGB WebP data URLs**, not textures or loaders. The oak is one photographed board face; the stone is real fine **terrazzo**, not a mineralogically identified limestone slab. All three are color maps only. Edges, bevels, grout, plank lengths, roughness, light and shadows belong to the scene, not these images.
+[`VILLA_INTERIOR_SWATCHES`](../src/villaInteriorSwatchData.ts) exports three **release-local relative WebP paths** (`assets/swatches/{oak,limestone,plaster}.webp`) paired with SHA-256/dimension receipts in `VILLA_INTERIOR_SWATCH_META`, resolved per instance via `assetUrl`. The oak is one photographed board face; the stone is real fine **terrazzo**, not a mineralogically identified limestone slab. All three are color maps only. Edges, bevels, grout, plank lengths, roughness, light and shadows belong to the scene, not these images.
 
 | Key / finish | Decoded pixels | One repeat (U × V, metres) | WebP bytes | Target / fallback sRGB | Actual decoded mean R, G, B (0–255) |
 | --- | ---: | --- | ---: | --- | --- |
@@ -8,7 +8,7 @@
 | `limestone` — warm ivory terrazzo | 1024 × 1024 | **1.00 × 1.00** | 211,154 | `#cfc3ac` | 207.01, 195.27, 171.97 |
 | `plaster` — warm chalk-colored mineral finish | 512 × 512 | **1.00 × 1.00** | 49,162 | `#ded5c6` | 222.18, 213.16, 197.97 |
 
-**317,342 compressed image bytes**, or **423,527 bytes** for the complete ASCII data module including base64. One upload of each as RGBA8 uses 6,291,456 bytes at the base level; complete mip pyramids use **8,388,612 bytes (~8 MiB)**. This is an allocation estimate, not measured VRAM; it excludes drivers, staging/CPU images and other textures. There is no linen, alpha, second map set, public bitmap copy or remote runtime dependency.
+**317,342 compressed image bytes** in `games/villa/public/assets/swatches/` (`assets/swatches/*.webp`), keeping binary media out of `entry.js` so initial script parse/compile stays lean. One upload of each as RGBA8 uses 6,291,456 bytes at the base level; complete mip pyramids use **8,388,612 bytes (~8 MiB)**. This is an allocation estimate, not measured VRAM; it excludes drivers, staging/CPU images and other textures. There is no linen, alpha, second map set or remote third-party runtime dependency.
 
 Use `THREE.SRGBColorSpace`, repeat wrapping and mipmapping. Fill a fallback with the tabulated **target** (rounded mean of the decoded image); after decoding, white is the neutral material multiplier, **not** that fallback color again. For a boarded floor or shelf, U is the stock length regardless of its world direction. A stable per-board UV phase is fine; end grain is a different cut. Sample all plaster in wall-local metres, not normalized to each entire wall. Keep decoded textures and their lifetime per owning game instance.
 

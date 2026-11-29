@@ -69,9 +69,9 @@ async function main(){
   const result=Buffer.concat(all.map(t=>Buffer.from(develop(t)))),plane=grid.w*grid.h*2;
   // Store channels as independent scanline planes so vacant floor areas compress together.
   const planar=Buffer.alloc(result.length);for(let f=0;f<2;f++)for(let j=0;j<2;j++)for(let i=0;i<plane/2;i++)planar[f*plane+j*plane/2+i]=result[f*plane+2*i+j]!;
-  const packed=packHeightfield(planar),shape=all.map(t=>[t.length/9,hash(t)]),url=new URL('../src/villaInteriorContactData.ts',import.meta.url);
-  const text=`// Fixed floor furniture only. Regenerate with tests/villaInteriorContactBake.ts --write-room-contact.\n// Triangle counts and position fingerprints: ${JSON.stringify(shape)}. Raw field: ${hash(planar)}.\nexport const VILLA_CONTACT_BYTES:string='${packed.toString('base64')}';\n`;
-  if(write)await writeFile(url,text);else if(await readFile(url,'utf8')!==text)throw Error('Fixed furniture contact data out of date. No source was changed.');
+  const packed=packHeightfield(planar),shape=all.map(t=>[t.length/9,hash(t)]),url=new URL('../src/villaInteriorContactData.ts',import.meta.url),binUrl=new URL('../public/assets/lighting/interior-contact.bin',import.meta.url);
+  const text=`// Fixed floor furniture only. Regenerate with tests/villaInteriorContactBake.ts --write-room-contact.\n// Triangle counts and position fingerprints: ${JSON.stringify(shape)}. Raw field: ${hash(planar)}.\nexport const VILLA_CONTACT_PATH = 'assets/lighting/interior-contact.bin';\nexport const VILLA_CONTACT_BYTES_LENGTH = ${packed.length};\nexport const VILLA_CONTACT_ENCODED_SHA256 = '${hash(packed)}';\nexport const VILLA_CONTACT_RAW_SHA256 = '${hash(planar)}';\n`;
+  if(write){await writeFile(binUrl,packed);await writeFile(url,text);}else if(await readFile(url,'utf8')!==text||!(await readFile(binUrl)).equals(packed))throw Error('Fixed furniture contact data out of date. No source was changed.');
   console.log(JSON.stringify({shape,packed:packed.length,bytes:planar.length,sha256:hash(planar)}));
 }
 if(process.argv.includes('--write-room-contact') || process.argv.includes('--check-room-contact'))await main();
