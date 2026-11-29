@@ -1,78 +1,104 @@
-# Carrick Bus Sim · 深圳 M288
+# Carrick Bus Sim · 深圳 M288（v2）
 
-第一版可试玩骨架：M288 去程（坂田旭景佳园总站 → 文澜有轨电车站），15.668 km、31 站。独立 `/bus` 页面，不属于现有游戏选择器，不修改 Villa
+M288 去程（坂田旭景佳园总站 → 文澜有轨电车站），15.668 km、31 站。v2 在现有骨架和冻结数据上增量实现：K8 车型、自动/手动驾驶、真实站序停靠与车门联锁、OSM 地标、道路细节、推定配时红绿灯、四档画质和跟车录像。
 
-## 本地试玩
+## 本地预览
 
-从本仓库根目录执行：
+从仓库根目录执行：
 
 ```bash
 npm ci
 npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --strictPort
 ```
 
-打开 <http://127.0.0.1:5188/bus>。服务保持前台运行，端口固定 5188；端口被占用时启动会失败，不会自动换口
+打开 <http://127.0.0.1:5188/bus>。端口固定 5188，被占用时启动失败，不会自动换口。
 
-- 默认停在「坂田旭景佳园总站」，点击「开始」后按 31 站顺序行驶
-- 「暂停」冻结车辆，「复位」回到起点
-- 「跟车 / 街旁 / 总览」切换观察视角
-- HUD 显示当前站、下一站、已行驶里程和当前速度
-- 画面中的黄色细线是吸附后的车道行驶线；车辆不直接使用高德原始折线
+- 自动模式：点击「开始」，车辆自动按 31 站停靠、开关门、遵守推定信号灯和路段限速。
+- 手动模式：点击「手动」，键盘 `W/S` 加减速、`A/D` 转向；触控使用屏幕上的加速、刹车、左、右按钮。手动模式可勾选/取消「遵守信号」。
+- `1/2/3` 或按钮切换跟车、街旁、总览；`R` 复位；`Space` 开始/暂停。
+- 画质选择「低/中/高/极高」立即生效并记忆。服务器 SwiftShader 默认低档，RTX 5070 默认高档；极高档为 1440p 目标配置预留。
+- 到站流程：停稳 → 前门/中门动画打开 → 停站 → 关门 → 起步。车门未关闭时联锁禁止起步；手动模式必须停在站台可开门范围才会触发。
 
-## 数据与重建
+## 车型与动力学
 
-运行时只读取 `public/packs/` 的本地数据，不需要高德 key 或在线地图服务
+车型为比亚迪 **CK6100LGEV2（K8）**，M288 配属西部公汽。尺寸和公开参数：
 
-- `data/snapshots/amap/m288-outbound.raw.json`：冻结的高德原始响应
-- `data/snapshots/amap/m288-outbound.normalized.json`：坐标转换后的去程数据
-- `data/snapshots/osm/m288-corridor.sqlite`：由 Geofabrik China PBF 生成的离线走廊库
-- `data/manifest.json`：来源、哈希、坐标系、吸附结果和运行时包版本
-- `data/overrides/route-matching.json`：人工选择记录；第一版无记录时为空数组
-- `public/packs/manifest.json`：500 m 分块清单
-- `public/packs/m288-route.json`：吸附后的车道行驶线与 31 站
+| 参数 | 取值 | 来源 / 性质 |
+|---|---:|---|
+| 长 × 宽 × 高 | 10490 × 2500 × 3150 mm | 工信部公告/车型页公开参数（高 3150/3250 选装） |
+| 轴距 / 前悬 / 后悬 | 5000 / 2330 / 3160 mm | 同上 |
+| 整备质量 / 总质量 | 12650 / 17800 kg | 同上 |
+| 电机峰值功率 | 90 kW | 公告页公开参数；部分资料写双轮边电机，本模拟按 90 kW 总额定 |
+| 最高车速 | 69 km/h | 公告页公开参数 |
+| 仿真整车质量 | 13950 kg | 12650 kg 整备 + 20 名乘客 × 65 kg（载客假设，推定） |
+| 转弯半径 | 约 11.5 m | 由 5.0 m 轴距和约 24° 最大转向角推算（推定） |
+| 制动减速包络 | 最大约 4.85 m/s²；轻踩 0.3–1 m/s² | 电回馈 + 气压制动的手感参数，推定 |
+| 0–50 km/h | 由 90 kW、约 14 t 质量、13 kN 牵引上限和阻力积分得到 | 牵引上限/阻力系数为推定，不是实测加速时间 |
+| 车门时间 | 开 0.85 s / 停 4 s / 关 1.05 s | 推定；仅用于本模拟，不是车辆实测 |
 
-重新冻结高德数据需要显式覆盖：
+动力学不是按时间插值：自动和手动都使用同一套纵向力模型（电机功率/牵引上限、滚阻/风阻、制动死区与迟滞、转向角速度、侧倾/俯仰弹簧）。自动模式的目标速度来自站点制动曲线、路口/信号目标速度、路段限速和出站加速；手动模式由踏板/方向输入驱动。
 
-```bash
-node apps/bus-sim/scripts/fetch-amap.mjs --refresh
-```
+公开来源：[工信部公告参数页](https://www.17vin.com/gonggao/72724/CK6100LGEV2.html)、[buses.cn 车型页](https://www.buses.cn/product/10244.html)、[深圳交通百科 CK6100LGEV2](https://sztrans.huijiwiki.com/wiki/CK6100LGEV2)。标「推定」的数值没有实测支撑，不能当作车辆实测。
 
-从冻结的 China PBF 重建走廊和 packs：
+## 路线与数据
 
-```bash
-BUS_OSM_PBF=/root/projects/carrick-games-data/geofabrik/china/2026-11-29/china-latest.osm.pbf \
-  npm run prepare:data --workspace @carrick/game-bus-sim
-npm run build:data --workspace @carrick/game-bus-sim
-```
+运行时只读取 `public/packs/`，不访问高德/OSM/在线瓦片：
 
-PBF 解析与 SQLite 建库仅在离线构建期执行。浏览器不导入解析器，不访问 Geofabrik、Overpass、Nominatim、高德或在线瓦片
+- `public/packs/m288-route.json`：原第一版冻结的高德→OSM 有向车道路径、31 站顺序与里程。v2 不改这个文件。
+- `public/packs/driving.json`：v2 新增的派生数据：OSM 地标、信号灯位置、限速区间与推定配时依据。
+- `data/snapshots/amap/`：冻结高德去程原始/归一化快照。
+- `data/snapshots/osm/m288-corridor.sqlite`：Geofabrik China 走廊库。
 
-## 第一版边界
-
-不做回程、精细标线、真实路口渠化、站台设施细节、建筑美术、三级 LOD 调优、60 fps 达标和正式录屏。性能只报告实际测量结果，未达标时明确写未达标
-
-## 检查
+重建：
 
 ```bash
-npx vitest run apps/bus-sim
-npx tsc --noEmit --pretty false
-npm run build --workspace @carrick/game-bus-sim
+npm run build:driving --workspace @carrick/game-bus-sim
 ```
 
-浏览器试玩检查在预览运行后执行：
+路线吸附与里程仍由第一版脚本生成；v2 不修改吸附结果、31 站顺序或 15.668 km/15.913 km 里程。
 
-```bash
-node apps/bus-sim/tests/browser.mjs
-```
+## 地标、信号与限速依据
 
-## 交接
+### 地标
 
-骨架交付后由舰长的 DeepSeek Flash 会话接手主线。同一时间只允许一个写者；Linus 退为后备，不与该会话并行修改同批文件
+只使用 OSM 有 `name`/`name:zh` 的真实建筑，固定 9 个 ID，名字原样复制，不虚构：
 
-## 合规
+坂田站、贝尔路站、华为站、维也纳酒店、世纪华茂百货、江南时代广场、岗头站、翰宇创新产业大楼、竹村站。
 
-页面固定显示 **© OpenStreetMap contributors**，链接到 OSM copyright / ODbL 说明。线路与站点来源为高德地图。原始高德响应不进入 `public/`；公开或对外交付前另行核查许可与署名要求
+没有 OSM `height`/`building:levels` 的地标按类型做体块高度推定；README 和 `driving.json` 的 `heightSource` 都标明推定。
 
-## 性能实测
+### 红绿灯
 
-详见 [PERFORMANCE.md](./PERFORMANCE.md)。本机在 SwiftShader 软件渲染、1920×1080 下测得平均 **17.08 fps**、1% low **11.99 fps**，**未达到 60 fps**；5 分钟内 JS 堆 13.64MB → 13.64MB，驻留 9 块。没有 GTX 1650 实测数据
+OSM 提供 `highway=traffic_signals` 节点位置。走廊内 80 m 范围内的 81 个节点按车道里程聚类为 28 组；OSM **没有**配时数据，因此使用明确标注为「推定」的固定周期：
+
+- 60 s：主路绿 28 s / 黄 3 s / 全红 2 s / 横路绿 25 s / 横路黄 2 s。
+- 相位偏移按交叉口序号确定性分配，不是实测相位差。
+- 自动模式在红灯/黄灯且可安全停车时停在停止线前；手动模式默认同样受约束，可关闭「遵守信号」。
+- 越过停止线时仍为红/黄会记录 `signalViolations`，HUD 能看出来。
+
+如果以后拿到真实配时，应替换 `driving.signalTiming` 和信号 offset，而不是改代码里的隐藏常量。
+
+### 速度
+
+- 有 OSM `maxspeed` 的路段用 OSM 值；没有时按既有 `highway` 等级回退。
+- 车辆公开最高 69 km/h；自动模式运营巡航上限 52 km/h，并受路段限速约束；手动模式可到 69 km/h。
+- 起步、进站、路口、信号、出站分别使用不同目标减速度，速度会变化而不是匀速。
+
+## 画质与性能
+
+画质四档：`low` / `medium` / `high` / `ultra`。极高档启用 PBR 材质、实时阴影、环境反射、更多建筑/树/灯/站台细节和更远雾距，面向 RTX 5070 / 1440p；低档是服务器 SwiftShader 兜底。实际 5070 帧率由舰长本机测试，本仓库不冒充。
+
+性能报告只写实测，见 [PERFORMANCE.md](./PERFORMANCE.md)。服务器没有 GPU，软件渲染数字单独列为地板值，不能与 5070 数字合并。
+
+## 录屏
+
+- 跟车录屏：`test-results/bus-v2-follow.mp4`（本地生成，未提交二进制）
+- 录制命令：`node scripts/record-follow.mjs`（先启动 5188 预览）
+
+## 边界
+
+- 只做 M288 去程，回程不在本版。
+- 不做乘客 AI；只做车门动画、联锁和停站流程。
+- 信号配时为推定；没有真实配时数据。
+- 没有 GTX/RTX 实机性能数据，没有真实设备 FPS 声明。
+- 本轮只本地预览，不合 main、不发布；发布由大肥鱼签。
