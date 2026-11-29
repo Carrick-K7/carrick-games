@@ -1,0 +1,20 @@
+{
+  "name": "@carrick/bus-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "prepare:data": "node scripts/prepare-data.mjs",
+    "build:data": "node scripts/build-packs.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:performance": "node tests/performance.mjs"
+  },
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "osm-pbf-parser": "^2.3.0"
+  }
+}

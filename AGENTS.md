@@ -63,6 +63,13 @@ apps/shell/
   public/brand/         Exact original SVG and genuine installation PNGs
   public/app.webmanifest  Browser installation identity, not deployment metadata
   tests/                Shell-owned unit tests
+apps/bus-sim/
+  package.json          @carrick/bus-sim; independent local preview, not a catalog game
+  index.html            Carrick Bus Sim · 深圳 M288 at /bus
+  src/                  Independent road scene, bus, camera and HUD; never imports Villa
+  data/                 Frozen Amap/OSM inputs, hashes and route-matching evidence
+  public/packs/         Rebuildable 500 m runtime chunks; no Amap key or raw responses
+  tests/                Bus-sim-owned unit and browser checks
 games/<id>/             29 @carrick/game-<id> workspaces
   package.json          Own SemVer and explicit runtime dependencies
   game.json             Pure localized discovery/presentation metadata
@@ -92,7 +99,7 @@ playwright.config.ts    Built-preview browser tests
 dist/                   Generated local release store; not source
 ```
 
-Use **Node.js ≥22.18.0** and npm workspaces (`apps/*`, `games/*`, `packages/*`) with one root install/lockfile. Do not add per-game lockfiles or runtime dependencies. The existing external runtime exception is `three`, declared only by `cs`, `cs-kimi` and `villa`, for real 3D rendered into the shared canvas contract. **Additional user approval (2026-10-30):** Red Homestead may introduce the RA2 VM/v86 original-EXE runtime for a native-experience validation, with the applicable GPL corresponding source, modification records and retained third-party notices. Limit adoption to execution, native frame/input/audio and resource/save mechanisms; React UI, PostHog, AI upscaling/agents, relay servers and host-service changes are not approved. Keep it isolated to a declared native-runtime library and the owning game, with game-owned immutable assets; do not pull runtime code from remote sites. This approval does not license original EA game files, authorize bypassing their checks, or permit publishing an unverified replacement. Other runtime dependencies require separate explicit user approval and documentation here.
+Use **Node.js ≥22.18.0** and npm workspaces (`apps/*`, `games/*`, `packages/*`) with one root install/lockfile. Do not add per-game lockfiles or runtime dependencies. The existing external runtime exception is `three`, declared only by `cs`, `cs-kimi`, `villa` and the standalone `apps/bus-sim` preview at `/bus`; the bus preview has its own canvas and never imports Villa. **Additional user approval (2026-10-30):** Red Homestead may introduce the RA2 VM/v86 original-EXE runtime for a native-experience validation, with the applicable GPL corresponding source, modification records and retained third-party notices. Limit adoption to execution, native frame/input/audio and resource/save mechanisms; React UI, PostHog, AI upscaling/agents, relay servers and host-service changes are not approved. Keep it isolated to a declared native-runtime library and the owning game, with game-owned immutable assets; do not pull runtime code from remote sites. This approval does not license original EA game files, authorize bypassing their checks, or permit publishing an unverified replacement. Other runtime dependencies require separate explicit user approval and documentation here.
 
 - No game-to-game imports, including disguised helper reuse. Share genuinely reusable ABI/geometry/art in a declared `packages/*` dependency instead.
 - Runtime source imports may not escape their workspace, use absolute source paths or fetch network code. Every bare library import must be declared in that workspace's `dependencies`, including internal libraries and transitive library-to-library edges.
