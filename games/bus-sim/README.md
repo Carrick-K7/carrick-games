@@ -1,4 +1,15 @@
-# Carrick Bus Sim · 深圳公交（0.4.0）
+# Carrick Bus Sim · 深圳公交（0.4.1）
+
+## 0.4.1：跟车镜头与帧率无关（生产回归）
+
+0.4.0 的发布外壳（shell）在 `game.draw()` 里把 `dt=0` 传给场景，跟车相机的平滑因子变成每帧 0.6%；帧率越低镜头落后越多。软件渲染（SwiftShader，13 fps）下自动开 60 s 后镜头已在车后 **95.4 m**，本地预览走的是真实 dt 所以看不出来。
+
+- 修复：`game.draw()` 把真实帧间隔 `this.rawDt` 同时作为相机 dt 传给 `scene.render()`；模拟步进、视图切换、自由环视与停站逻辑不变，首帧/tab 恢复时用合法帧间隔，复位仍走 `dt=1` 吸附。
+- 平滑因子抽成纯函数 `src/camera.ts`（`chaseSmoothing` / `aimSmoothing`），单测断言 `dt=0` 不收敛、`dt>0` 时 1 s 内收敛到 5% 以内。
+- 机器断言：`scene.diagnostics().camera` 暴露 `view / frameDeltaSeconds / distanceToBusMeters / position`；`tests/game.spec.ts` 在真实构建 shell 里自动开 15 s 后断言 `frameDeltaSeconds > 0` 且 `distanceToBusMeters ≤ 40 m`（0.4.0 实测 95.4 m，本地 60 s）。
+- 本地预览标题栏统一由 `src/line-title.ts` 的 `lineHeader()` 派生（document.title、副标题、stage aria、站序 aria），切换 M198/M584 不再可能残留 M288 文案。
+- 证据：`/root/bus-041-evidence/`（修复前 60 s 截图与 camera 数值、修复后同场景）。
+
 
 ## 0.4.0：M198 / M584 两条新线（W11）
 

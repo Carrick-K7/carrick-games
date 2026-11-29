@@ -112,7 +112,10 @@ export class BusGame extends BaseGame {
   }
   draw(_ctx: CanvasRenderingContext2D) {
     this.frames++;
-    if (this.scene && this.simulation) { this.scene.render(this.simulation.snapshot(), 0, this.rawDt); this.updateHud(); return; }
+    // Camera smoothing needs the real frame interval. Passing 0 (the 0.4.0 shell path)
+    // froze convergence at ~0.6% per frame, so a slow renderer left the chase camera
+    // ~95 m behind the bus after 60 s; the simulation step itself stays untouched.
+    if (this.scene && this.simulation) { this.scene.render(this.simulation.snapshot(), this.rawDt, this.rawDt); this.updateHud(); return; }
     this.ctx.fillStyle = '#102a36'; this.ctx.fillRect(0, 0, this.width, this.height);
     this.ctx.fillStyle = '#eef6f4'; this.ctx.textAlign = 'center'; this.ctx.font = '500 24px sans-serif';
     this.ctx.fillText('Carrick Bus Sim · 深圳公交', this.width / 2, this.height / 2 - 18);
@@ -155,6 +158,7 @@ export class BusGame extends BaseGame {
     const state = () => this.simulation?.snapshot() ?? null;
     (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
       getState: state,
+      diagnostics: () => this.getDiagnostics(),
       lineId: () => this.lineId,
       frames: () => this.frames,
       sceneDebug: () => this.scene?.debugState() ?? null,

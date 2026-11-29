@@ -5,6 +5,7 @@ import { BusSimulation, type BusSnapshot } from './simulation';
 import { BusControls } from './ui';
 import { loadingAudit, startLoadingAudit } from './loading';
 import type { OrthographicView } from './model-views';
+import { lineHeader } from './line-title';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -70,12 +71,13 @@ document.addEventListener('visibilitychange', () => {
 function mount(next: BusLineData) {
   data = next;
   startLoadingAudit();
-  document.title = next.manifest.title;
-  document.querySelector('[data-bus="line-subtitle"]')!.textContent = `${next.line.name} ${next.line.direction} · ${next.line.subtitle} · ${next.line.stops} 站 · K8 纯电动公交`;
-  document.querySelector('.stage')?.setAttribute('aria-label', `${next.line.name} ${next.line.direction} 可试玩三维场景`);
+  const header = lineHeader(next.line, next.manifest.title);
+  document.title = header.title;
+  document.querySelector('[data-bus="line-subtitle"]')!.textContent = header.subtitle;
+  document.querySelector('.stage')?.setAttribute('aria-label', header.stageLabel);
   const list = byId<HTMLOListElement>('station-list');
   list.replaceChildren();
-  list.setAttribute('aria-label', `${next.line.name} ${next.line.direction} ${next.line.stops} 站`);
+  list.setAttribute('aria-label', header.stationListLabel);
   for (const stop of next.route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; list.append(item); }
   simulation = new BusSimulation(next.route, next.driving);
   scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered' });
