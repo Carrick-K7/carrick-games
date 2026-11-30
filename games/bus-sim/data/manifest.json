@@ -82,6 +82,6 @@
   "runtime": {
     "manifest": "public/packs/manifest.json",
     "bytes": 55553,
-    "sha256": "8ef7342da8d44cf84460a15b596fea97527a0a2007fa80c2660374454eb5995c"
+    "sha256": "68f74f6d06db79d0ba0246da429235da410a3bf2b216142d6977ecb64fb24408"
   }
 }

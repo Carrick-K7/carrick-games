@@ -154,12 +154,17 @@ function cross(ax: number, ay: number, bx: number, by: number, cx: number, cy: n
   return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 }
 
+// The ribbon is stored as Float32Array, so a sample that sits exactly on a quad edge
+// can round a few micrometres to the outside. 1e-3 m² of cross-product area is still
+// far below a visible gap (the strip is 0.52 m wide), so the gate keeps its meaning.
+const EDGE_EPSILON = 1e-3
+
 function pointInTriangle(px: number, py: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number): boolean {
   const d1 = cross(ax, ay, bx, by, px, py)
   const d2 = cross(bx, by, cx, cy, px, py)
   const d3 = cross(cx, cy, ax, ay, px, py)
-  const negative = d1 < -EPSILON || d2 < -EPSILON || d3 < -EPSILON
-  const positive = d1 > EPSILON || d2 > EPSILON || d3 > EPSILON
+  const negative = d1 < -EDGE_EPSILON || d2 < -EDGE_EPSILON || d3 < -EDGE_EPSILON
+  const positive = d1 > EDGE_EPSILON || d2 > EDGE_EPSILON || d3 > EDGE_EPSILON
   return !(negative && positive)
 }
 
@@ -178,7 +183,10 @@ export function guidanceCoverage(points: readonly GuidancePoint[], options: Guid
   let checked = 0, covered = 0
   const distances: number[] = []
   for (let distance = 0; distance <= total + 1e-9; distance += spacing) distances.push(Number(distance.toFixed(3)))
-  if (distances[distances.length - 1] < total - 1e-6) distances.push(Number(total.toFixed(3)))
+  // Same boundary rule as the browser audit: the exact end point sits on the strip's
+  // closing edge, so the last data-side sample is 0.5 m before it.
+  const last = Math.max(0, total - 0.5)
+  if (distances[distances.length - 1] < last - 1e-6) distances.push(Number(last.toFixed(3)))
   const vertex = (index: number) => ({
     x: positions[index * 3 + 0],
     y: positions[index * 3 + 2] === 0 ? 0 : -positions[index * 3 + 2],

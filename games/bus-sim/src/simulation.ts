@@ -303,8 +303,18 @@ export class BusSimulation {
     );
     const accelTarget = Math.max(-K8_HEAVE.accelLimitM, Math.min(K8_HEAVE.accelLimitM, this.longitudinalAccel * K8_HEAVE.accelGain));
     const targetHeave = excitation + accelTarget;
-    this.heaveVelocity += (-K8_HEAVE.stiffness * (this.heave - targetHeave) - K8_HEAVE.damping * this.heaveVelocity) * dt;
-    this.heave += this.heaveVelocity * dt;
+    // Explicit integration of a 160 s⁻² spring is only stable below ~1/40 s; the shell
+    // caps dt at 0.1 s (10 fps software rendering), where the single-step update diverges
+    // (0.4.2 measured +2 m → −38 m → +250 km of body offset within 6 s). Substep at 60 Hz
+    // so the same spring is stable at any frame interval the game can deliver.
+    const substeps = Math.max(1, Math.min(60, Math.ceil(dt * 60)));
+    const stepDt = dt / substeps;
+    for (let step = 0; step < substeps; step++) {
+      this.heaveVelocity += (-K8_HEAVE.stiffness * (this.heave - targetHeave) - K8_HEAVE.damping * this.heaveVelocity) * stepDt;
+      this.heave += this.heaveVelocity * stepDt;
+    }
+    // Safety net for an abnormal caller interval; the substepping is the real fix.
+    this.heave = Math.max(-0.25, Math.min(0.25, this.heave));
     void routeCurvature;
   }
   /** Continuous tangent at a distance: centre difference over ±2 m. */

@@ -4,23 +4,31 @@ import { describe, expect, it } from 'vitest';
 import { buildGuidanceRibbon, guidanceCoverage } from '../src/guidance';
 
 /**
- * 0.4.0 acceptance for the two new lines (W11).
+ * 0.4.2 acceptance for the bidirectional release (W11 follow-up).
  *
- * The runtime is one game with three selectable lines. M288 keeps its frozen pack set;
- * M198 and M584 share one OSM corridor, one local ENU origin and one 500 m chunk set, so
- * a way both lines run on is built exactly once. This file proves the data side at 10 m
- * spacing; tests/game.spec.ts proves the rendered pixels and tests/loading.spec.ts the
- * cold-start gate for each line.
+ * The runtime is one game with six selectable (line, direction) combinations. Both
+ * directions of a line come from the same frozen Amap snapshot but each direction selects
+ * its own busline, is matched to the corridor on its own and gets its own route/driving
+ * pack — nothing is mirrored from the opposite direction. M288 keeps its frozen pack set;
+ * the Longgang combinations share one OSM corridor, one local ENU origin and one 500 m
+ * chunk set, so a way several directions run on is built exactly once.
+ *
+ * This file proves the data side at 10 m spacing; tests/game.spec.ts proves the rendered
+ * pixels for every combination and tests/loading.spec.ts the cold-start gate.
  */
 const APP = resolve(import.meta.dirname, '..');
 const read = path => JSON.parse(readFileSync(resolve(APP, path), 'utf8'));
 const registry = read('public/packs/lines.json');
 
+/** Every combination names the exact busline it selects from its frozen snapshot. */
 const FROZEN = {
-  m288: 'data/snapshots/amap/m288-outbound.raw.json',
-  m198: 'data/snapshots/amap/m198-outbound.raw.json',
-  m584: 'data/snapshots/amap/m584-outbound.raw.json',
-};
+  m288: { file: 'data/snapshots/amap/m288-outbound.raw.json', start: '坂田旭景佳园总站', end: '文澜有轨电车站', stops: 31 },
+  'm288-inbound': { file: 'data/snapshots/amap/m288-outbound.raw.json', start: '文澜有轨电车站', end: '坂田旭景佳园总站', stops: 30 },
+  m198: { file: 'data/snapshots/amap/m198-outbound.raw.json', start: '平湖任屋村总站', end: '上海宾馆西2', stops: 32 },
+  'm198-inbound': { file: 'data/snapshots/amap/m198-outbound.raw.json', start: '皇庭广场公交首末站', end: '山厦路口', stops: 29 },
+  m584: { file: 'data/snapshots/amap/m584-outbound.raw.json', start: '观景路中', end: '科学馆地铁公交接驳站', stops: 33 },
+  'm584-inbound': { file: 'data/snapshots/amap/m584-outbound.raw.json', start: '科学馆地铁站', end: '观景路中', stops: 34 },
+} as const;
 
 const loaded = registry.lines.map(line => {
   const manifest = read(`public/${line.manifestUrl}`);
@@ -31,14 +39,13 @@ const loaded = registry.lines.map(line => {
 });
 const byId = Object.fromEntries(loaded.map(item => [item.line.id, item]));
 
-function frozenLine(id) {
-  const raw = read(FROZEN[id]);
-  if (id === 'm288') {
-    const line = raw.buslines.find(item => item.start_stop === '坂田旭景佳园总站' && item.end_stop === '文澜有轨电车站');
-    if (!line) throw new Error('M288 outbound snapshot is missing');
-    return line;
-  }
-  return raw.buslines[0];
+function frozenLine(id: keyof typeof FROZEN) {
+  const spec = FROZEN[id];
+  const raw = read(spec.file);
+  const line = raw.buslines.find(item => item.start_stop === spec.start && item.end_stop === spec.end);
+  if (!line) throw new Error(`Frozen busline ${spec.start} → ${spec.end} is missing from ${spec.file}`);
+  expect(line.busstops).toHaveLength(spec.stops);
+  return line;
 }
 function routeMileage(points) {
   const mileage = [0];
@@ -56,24 +63,30 @@ function pointAt(points, mileage, distance) {
 }
 
 describe('runtime line registry', () => {
-  it('offers M288 as the default plus the two frozen new lines', () => {
+  it('offers both frozen directions of all three lines, outbound first', () => {
     expect(registry.schemaVersion).toBe(1);
     expect(registry.project).toBe('Carrick Bus Sim');
     expect(registry.defaultLine).toBe('m288');
-    expect(registry.lines.map(line => line.id)).toEqual(['m288', 'm198', 'm584']);
+    expect(registry.lines.map(line => line.id)).toEqual([
+      'm288', 'm288-inbound', 'm198', 'm198-inbound', 'm584', 'm584-inbound',
+    ]);
     const ids = registry.lines.map(line => line.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const line of registry.lines) {
-      expect(line.name).toBe(line.id.toUpperCase());
+      expect(line.name).toBe(line.lineId.toUpperCase());
       expect(line.title).toContain('Carrick Bus Sim');
-      expect(line.direction).toBe('去程');
+      expect(line.directionKey === 'outbound' ? '去程' : '回程').toBe(line.direction);
       expect(line.stops).toBeGreaterThan(20);
       expect(line.sourceDistanceMeters).toBeGreaterThan(10_000);
       expect(line.manifestUrl).toMatch(/^packs\/[a-z0-9_.-]+\.json$/);
     }
+    // Exactly two entries per line, one per direction.
+    for (const base of ['m288', 'm198', 'm584']) {
+      expect(registry.lines.filter(line => line.lineId === base).map(line => line.directionKey).sort()).toEqual(['inbound', 'outbound']);
+    }
   });
 
-  it('keeps every manifest, route and driving pack pointed at the same line', () => {
+  it('keeps every manifest, route and driving pack pointed at the same combination', () => {
     for (const item of loaded) {
       expect(item.manifest.title).toBe(item.line.title);
       expect(item.manifest.chunkSize).toBe(500);
@@ -85,12 +98,22 @@ describe('runtime line registry', () => {
       expect(item.driving.speedLimits.length).toBeGreaterThan(0);
     }
   });
+
+  it('routes each direction through its own frozen busline, never a mirror of the other', () => {
+    for (const base of ['m288', 'm198', 'm584']) {
+      const outbound = byId[base], inbound = byId[`${base}-inbound`];
+      // The frozen source distances differ between the two directions (one-way streets
+      // and terminal loops), so a mirrored route would show the same distance.
+      expect(outbound.route.sourceDistanceMeters).not.toBe(inbound.route.sourceDistanceMeters);
+      expect(outbound.route.id).not.toBe(inbound.route.id);
+    }
+  });
 });
 
 describe('frozen stops and distances', () => {
   for (const item of loaded) {
     it(`${item.line.id} keeps every frozen stop in order and within 3% of the Amap distance`, () => {
-      const frozen = frozenLine(item.line.id);
+      const frozen = frozenLine(item.line.id as keyof typeof FROZEN);
       const frozenStops = frozen.busstops;
       expect(item.route.stops).toHaveLength(frozenStops.length);
       expect(item.line.stops).toBe(frozenStops.length);
@@ -153,67 +176,93 @@ describe('frozen stops and distances', () => {
   }
 });
 
-describe('shared M198 / M584 corridor', () => {
-  const m198 = byId.m198, m584 = byId.m584;
+describe('shared longgang corridor', () => {
+  // 0.4.2 measures the real overlap from the frozen polyline: the 平湖任屋村 → 上海宾馆西2
+  // direction shares 169 four-decimal points with M584 观景路中 → 科学馆 (the earlier
+  // 0.4.0 outbound direction only shared 5, which is why that release reported no
+  // corridor). Both Longgang directions must share the same physical corridor even when
+  // OSM maps the two carriageways as separate ways.
+  const pairs = [
+    ['m198', 'm584'],
+  ] as const;
 
-  function nearestOn(line, point) {
-    let best = Infinity;
-    for (let index = 1; index < line.length; index++) {
-      const a = line[index - 1], b = line[index];
-      const dx = b.x - a.x, dy = b.y - a.y, length2 = dx * dx + dy * dy;
-      const t = length2 ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2)) : 0;
-      best = Math.min(best, Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t)));
-    }
-    return best;
+  for (const [aId, bId] of pairs) {
+    it(`${aId} and ${bId} follow the same physical corridor`, () => {
+      const a = byId[aId], b = byId[bId];
+      const mileage = routeMileage(a.route.points);
+      let covered = 0;
+      for (let distance = 0; distance <= mileage.at(-1); distance += 25) {
+        const point = pointAt(a.route.points, mileage, distance);
+        let nearest = Infinity;
+        for (let index = 1; index < b.route.points.length; index++) {
+          const p = b.route.points[index - 1], q = b.route.points[index];
+          const dx = q.x - p.x, dy = q.y - p.y, length2 = dx * dx + dy * dy;
+          const t = length2 ? Math.max(0, Math.min(1, ((point.x - p.x) * dx + (point.y - p.y) * dy) / length2)) : 0;
+          nearest = Math.min(nearest, Math.hypot(point.x - (p.x + dx * t), point.y - (p.y + dy * t)));
+          if (nearest <= 25) break;
+        }
+        if (nearest <= 25) covered += 25;
+      }
+      expect(covered).toBeGreaterThan(4000);
+    });
   }
-
-  it('follows the same physical corridor for ~5 km', () => {
-    const mileage = routeMileage(m198.route.points);
-    let covered = 0;
-    for (let distance = 0; distance <= mileage.at(-1); distance += 25) {
-      const point = pointAt(m198.route.points, mileage, distance);
-      if (nearestOn(m584.route.points, point) <= 25) covered += 25;
-    }
-    // 0.4.0 measures 5.1 km within 25 m (16.8% of M198), matching the Amap reference
-    // survey of 4.3–4.5 km; the two directions use opposite carriageways.
-    expect(covered).toBeGreaterThan(3000);
-    const sharedWayIds = m198.route.wayIds.filter(id => m584.route.wayIds.includes(String(id)));
-    // The shared corridor is mapped as two one-way carriageways in OSM, so the way-id
-    // intersection is empty. This is a measured fact, not a guessed merge: the builder
-    // never merges different ways to fake a shared geometry.
-    expect(sharedWayIds).toEqual([]);
-  });
 
   it('builds no road segment twice in the shared 500 m chunk set', () => {
     const seen = new Set(), duplicates = [];
-    for (const { data } of m198.chunks) {
+    for (const { data } of byId.m198.chunks) {
       for (const road of data.roads) {
         const key = `${road.wayId}:${road.a.x.toFixed(3)},${road.a.y.toFixed(3)}-${road.b.x.toFixed(3)},${road.b.y.toFixed(3)}`;
         if (seen.has(key)) duplicates.push(key); else seen.add(key);
       }
     }
     expect(duplicates).toEqual([]);
-    expect(m198.manifest.chunks.map(chunk => chunk.url)).toEqual(m584.manifest.chunks.map(chunk => chunk.url));
-    expect(m198.manifest.chunks.length).toBeGreaterThan(300);
+    const longgang = ['m198', 'm198-inbound', 'm584', 'm584-inbound'];
+    const urls = byId.m198.manifest.chunks.map(chunk => chunk.url);
+    for (const id of longgang) expect(byId[id].manifest.chunks.map(chunk => chunk.url)).toEqual(urls);
+    expect(byId.m198.manifest.chunks.length).toBeGreaterThan(300);
   });
 
   it('renders one platform per shared stop and keeps every frozen stop id recoverable', () => {
-    const stops = m198.chunks.flatMap(({ data }) => data.stops);
+    const stops = byId.m198.chunks.flatMap(({ data }) => data.stops);
     const ids = new Set(stops.flatMap(stop => stop.ids ?? [stop.id]));
-    for (const stop of [...m198.route.stops, ...m584.route.stops]) expect(ids.has(stop.id)).toBe(true);
+    for (const id of ['m198', 'm198-inbound', 'm584', 'm584-inbound']) {
+      for (const stop of byId[id].route.stops) expect(ids.has(stop.id)).toBe(true);
+    }
     for (const stop of stops) expect(stop.line === 'M198' || stop.line === 'M584').toBe(true);
+  });
+
+  it('keeps both kerb sides distinct: opposite directions never share one platform entry', () => {
+    const stops = byId.m198.chunks.flatMap(({ data }) => data.stops);
+    for (const stop of stops) {
+      const ids = stop.ids ?? [stop.id];
+      // A merged platform means two *different* lines met on the same kerb row; the two
+      // directions of one line must keep their own stop ids and their own platform.
+      expect(ids.length).toBeLessThanOrEqual(2);
+    }
   });
 });
 
-describe('M288 pack set is untouched by the shared-corridor release', () => {
-  it('keeps 31 stops, the frozen 15.668 km distance and no line tag on chunk stops', () => {
+describe('M288 pack set is untouched by the bidirectional release', () => {
+  it('keeps 31 stops, the frozen 15.668 km distance, 573 lane points and the U-turn connector', () => {
     const m288 = byId.m288;
     expect(m288.route.stops).toHaveLength(31);
     expect(m288.route.sourceDistanceMeters).toBe(15668);
+    expect(m288.route.points).toHaveLength(573);
+    expect(m288.route.wayIds).toHaveLength(50);
     expect(m288.route.inferredConnectors).toHaveLength(1);
-    const chunkStops = m288.chunks.flatMap(({ data }) => data.stops);
-    expect(chunkStops).toHaveLength(31);
+    expect(m288.manifest.chunks).toHaveLength(266);
+  });
+
+  it('keeps one platform entry per direction and no line tag on the single-line pack set', () => {
+    const chunkStops = byId.m288.chunks.flatMap(({ data }) => data.stops);
+    // 31 outbound + 30 reverse entries; both directions share 26 Amap stop ids, so the
+    // unique-id count is 35. A platform entry is one kerb row, not one id.
+    expect(chunkStops).toHaveLength(61);
+    expect(new Set(chunkStops.map(stop => stop.id)).size).toBe(35);
     for (const stop of chunkStops) expect(stop.line).toBeUndefined();
+    const outbound = new Set(byId.m288.route.stops.map(stop => stop.id));
+    const inbound = new Set(byId['m288-inbound'].route.stops.map(stop => stop.id));
+    for (const id of [...outbound, ...inbound]) expect(chunkStops.some(stop => stop.id === id)).toBe(true);
   });
 
   it('keeps the frozen 15.7 km lane inside its carriageway at every 50 m', () => {

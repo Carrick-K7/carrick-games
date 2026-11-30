@@ -264,6 +264,20 @@ describe('K8 body heave (0.4.2 C10)', () => {
     expect(std, 'heave must still respond to the road').toBeGreaterThan(0.001);
   });
 
+  it('stays bounded when frames arrive at the 0.1 s shell cap (10 fps software rendering)', () => {
+    // Real shell frame intervals reach the 0.1 s cap; a single-step explicit spring
+    // diverged there (body offset ran to +2 m → −38 m → +250 km in 6 s), which made the
+    // bus body leave the camera. Assert the capped-step path stays physically bounded.
+    const bus = new BusSimulation(longFixture(), driving());
+    bus.start();
+    bus.setMode('auto');
+    const samples: number[] = [];
+    for (let index = 0; index < 200; index++) { bus.update(0.1); const value = bus.snapshot().heave; samples.push(value); }
+    expect(samples.every(value => Number.isFinite(value))).toBe(true);
+    expect(Math.max(...samples.map(value => Math.abs(value))), 'peak |heave| at 10 fps').toBeLessThan(0.25);
+    expect(Math.abs(samples[samples.length - 1]), 'final |heave| at 10 fps').toBeLessThan(0.1);
+  });
+
   it('settles to rest within 3 s of stopping instead of bobbing forever', () => {
     const bus = heaveRun();
     bus.setManualInput({ brake: true });

@@ -616,7 +616,16 @@ export class BusScene {
     const chunkTimeout = Math.max(1000, Math.min(30000, options.timeoutMs ?? 20000));
     const distances: number[] = options.distances?.length
       ? options.distances.map(distance => Math.max(0, Math.min(this.routeTotal, distance)))
-      : (() => { const list: number[] = []; for (let distance = spacing / 2; distance <= this.routeTotal; distance += spacing) list.push(Number(distance.toFixed(1))); if (!list.length || list[list.length - 1] < this.routeTotal - spacing / 2) list.push(Number(this.routeTotal.toFixed(1))); return list; })();
+      : (() => {
+        const list: number[] = [];
+        for (let distance = spacing / 2; distance <= this.routeTotal; distance += spacing) list.push(Number(distance.toFixed(1)));
+        // The exact end point lies on the strip's closing edge; a pixel-centre readback
+        // there samples the neighbouring triangle and reads a false miss (0.4.2 M584
+        // reverse). 0.5 m back is still the same final quad, so the gate keeps its meaning.
+        const last = Math.max(0, this.routeTotal - 0.5);
+        if (!list.length || list[list.length - 1] < last - spacing / 2) list.push(Number(last.toFixed(1)));
+        return list;
+      })();
 
     const previousTarget = this.renderer.getRenderTarget();
     const previousClear = this.renderer.getClearColor(new THREE.Color());

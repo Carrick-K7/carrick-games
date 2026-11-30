@@ -36,16 +36,27 @@ export class BusControls {
     options: { lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
-    const currentLine = options.current ?? options.lines?.[0]?.id ?? 'm288';
-    const lineButtons = (options.lines ?? []).length > 1
-      ? `<span class="hud-lines" role="group" aria-label="线路切换">${options.lines!.map(line => `<button type="button" class="hud-line" data-bus-line="${line.id}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.name}</button>`).join('')}</span>`
+    const entries = options.lines ?? [];
+    const currentLine = options.current ?? entries[0]?.id ?? 'm288';
+    const currentEntry = entries.find(line => line.id === currentLine) ?? entries[0];
+    const currentBase = currentEntry?.lineId ?? currentEntry?.id ?? 'm288';
+    const baseIds = [...new Set(entries.map(line => line.lineId ?? line.id))];
+    const lineButtons = baseIds.length > 1
+      ? `<span class="hud-lines" role="group" aria-label="线路切换">${baseIds.map(id => {
+        const entry = entries.find(line => (line.lineId ?? line.id) === id)!;
+        return `<button type="button" class="hud-line" data-bus-line="${id}" aria-pressed="${id === currentBase}" title="${entry.subtitle}">${entry.name}</button>`;
+      }).join('')}</span>`
+      : '';
+    const directions = entries.filter(line => (line.lineId ?? line.id) === currentBase);
+    const directionButtons = directions.length > 1
+      ? `<span class="hud-lines" role="group" aria-label="方向切换">${directions.map(line => `<button type="button" class="hud-line" data-bus-dir="${line.directionKey ?? 'outbound'}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.direction ?? '去程'}</button>`).join('')}</span>`
       : '';
     const mount = document.createElement('div');
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
         <div class="hud-head">
-          <span class="hud-route"><b class="hud-route-badge" data-bus="line-name">${options.lines?.find(line => line.id === currentLine)?.name ?? 'M288'}</b>${lineButtons}<span class="hud-route-text" data-bus="line-direction">${options.lines?.find(line => line.id === currentLine)?.direction ?? '去程'}</span></span>
+          <span class="hud-route"><b class="hud-route-badge" data-bus="line-name">${currentEntry?.name ?? 'M288'}</b>${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</span>
           <span class="hud-mode" data-bus="mode">自动</span>
         </div>
         <div class="hud-main">
@@ -110,8 +121,17 @@ export class BusControls {
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
+    const selectDirection = (lineId: string, directionKey: string) => {
+      const entry = entries.find(line => (line.lineId ?? line.id) === lineId && (line.directionKey ?? 'outbound') === directionKey)
+        ?? entries.find(line => (line.lineId ?? line.id) === lineId);
+      if (entry) options.onSelect?.(entry.id);
+    };
+    const currentDirectionKey = currentEntry?.directionKey ?? 'outbound';
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line]')) {
-      button.onclick = () => { if (!button.disabled) options.onSelect?.(button.dataset.busLine!); };
+      button.onclick = () => { if (!button.disabled) selectDirection(button.dataset.busLine!, currentDirectionKey); };
+    }
+    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-dir]')) {
+      button.onclick = () => { if (!button.disabled) selectDirection(currentBase, button.dataset.busDir!); };
     }
     this.refs.constraint.onchange = () => this.simulation.setSignalConstraint(this.refs.constraint.checked);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-manual]')) {
@@ -129,7 +149,7 @@ export class BusControls {
     for (const button of this.root.querySelectorAll<HTMLElement>('[data-bus-view]')) button.setAttribute('aria-pressed', String(button.dataset.busView === view));
   }
   setLineBusy(busy: boolean) {
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-line]')) button.disabled = busy;
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-line], [data-bus-dir]')) button.disabled = busy;
   }
   manualKey(key: string, active: boolean) {
     if (this.held.has(key) === active) return;

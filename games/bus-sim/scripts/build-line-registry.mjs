@@ -14,10 +14,12 @@ export function buildLineRegistry() {
     const route = read(`public/${line.routeUrl}`);
     return {
       id: line.id,
+      lineId: line.lineId,
       name: line.name,
       title: line.title,
       subtitle: line.subtitle,
       direction: line.directionZh,
+      directionKey: line.direction,
       stops: route.stops.length,
       sourceDistanceMeters: route.sourceDistanceMeters,
       manifestUrl: line.manifestUrl,

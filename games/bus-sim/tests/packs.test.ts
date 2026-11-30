@@ -71,7 +71,7 @@ describe('frozen M288 runtime packs', () => {
     expect(distances.reduce((sum: number, value: number) => sum + value, 0) / distances.length).toBeLessThan(4.5);
   });
 
-  it('loads every stop once from local 500m chunk files', () => {
+  it('loads both directions of every stop from local 500m chunk files', () => {
     const manifest = read('public/packs/manifest.json');
     expect(manifest.project).toBe('Carrick Bus Sim');
     expect(manifest.title).toBe('Carrick Bus Sim · 深圳 M288');
@@ -82,6 +82,8 @@ describe('frozen M288 runtime packs', () => {
     expect(manifest.drivingSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(manifest.chunks.length).toBeGreaterThan(10);
     const stops = new Set<string>();
+    const stopCounts = new Map<string, number>();
+    let platformEntries = 0;
     for (const chunk of manifest.chunks) {
       expect(chunk.url).toMatch(/^packs\/[a-z0-9_.-]+\.json$/);
       const data = read(`public/${chunk.url}`);
@@ -90,13 +92,21 @@ describe('frozen M288 runtime packs', () => {
         expect(road.laneWidth).toBeGreaterThanOrEqual(3); expect(road.width).toBeGreaterThan(0);
         expect(['osm-width', 'osm-lanes', 'inferred']).toContain(road.source);
       }
+      platformEntries += data.stops.length;
       for (const stop of data.stops) {
         expect(chunkKey(stop)).toBe(chunk.key);
         expect(typeof stop.anchorX).toBe('number'); expect(typeof stop.anchorY).toBe('number');
-        expect(stops.has(stop.id)).toBe(false); stops.add(stop.id);
+        stops.add(stop.id);
+        const count = (stopCounts.get(stop.id) ?? 0) + 1;
+        stopCounts.set(stop.id, count);
+        // One platform per kerb row: outbound + reverse is at most two, never three.
+        expect(count).toBeLessThanOrEqual(2);
       }
     }
-    expect(stops.size).toBe(31);
+    const routeStops = read('public/packs/m288-route.json').stops as Array<{ id: string }>;
+    for (const stop of routeStops) expect(stops.has(stop.id)).toBe(true);
+    expect(platformEntries).toBe(61);
+    expect(stops.size).toBe(35);
   });
 
   it('pins the China PBF and both source hashes in the version manifest', () => {

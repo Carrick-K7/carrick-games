@@ -36,6 +36,13 @@ describe.each(registry.lines.map(line => [line.id, line]))('%s route-to-road geo
   const roads = manifest.chunks.flatMap(chunk => read(`public/${chunk.url}`).roads);
   const routeWays = new Set(route.wayIds.map(String));
 
+  /**
+   * The best-clearance matched carriageway, not the merely nearest one: a flyover ramp
+   * or a 3.5 m link can pass 2 m from a 14 m-wide avenue the bus is actually on, and a
+   * nearest-only rule then reports the lane as off-road even though it sits 5 m inside
+   * the drawn avenue. The acceptance question is "is the centre on a drawn carriageway
+   * of the matched way set", so the candidate with the largest clearance decides.
+   */
   function nearestMatchedRoad(point) {
     let best = null;
     for (const road of roads) {
@@ -45,7 +52,9 @@ describe.each(registry.lines.map(line => [line.id, line]))('%s route-to-road geo
       const t = Math.max(0, Math.min(1, ((point.x - road.a.x) * dx + (point.y - road.a.y) * dy) / length2));
       const q = { x: road.a.x + t * dx, y: road.a.y + t * dy };
       const distance = Math.hypot(point.x - q.x, point.y - q.y);
-      if (!best || distance < best.distance) best = { road, distance, cross: (point.x - road.a.x) * dy - (point.y - road.a.y) * dx };
+      const cross = (point.x - road.a.x) * dy - (point.y - road.a.y) * dx;
+      const clearance = road.width / 2 - Math.abs(distance);
+      if (!best || clearance > best.clearance) best = { road, distance, cross, clearance };
     }
     return best;
   }

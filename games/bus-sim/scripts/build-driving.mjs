@@ -199,7 +199,7 @@ export function buildDriving(lineId = 'm288') {
   const receipt = save(resolve(APP, 'public', line.drivingUrl), driving);
   const updated = { ...manifest, drivingUrl: line.drivingUrl, drivingBytes: receipt.bytes, drivingSha256: receipt.sha256 };
   const manifestReceipt = save(manifestPath, updated);
-  if (group.lines.length === 1) {
+  if (group.versionManifest && line.id === group.originFrom) {
     // The version manifest is written by build-packs before the driving pack exists;
     // keep its runtime receipt in sync with the final public manifest.
     const versionPath = resolve(APP, 'data/manifest.json');

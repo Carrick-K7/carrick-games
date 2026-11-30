@@ -16,14 +16,19 @@ export interface BusManifest {
   attribution: string;
 }
 
-/** One selectable bus line in `packs/lines.json`. */
+/** One selectable (line, direction) combination in `packs/lines.json`. */
 export interface BusLineInfo {
+  /** Unique combination id, e.g. `m198-inbound`. */
   id: string;
+  /** Base line id shared by both directions, e.g. `m198`. */
+  lineId: string;
   name: string;
   title: string;
   /** Human line description, e.g. 皇庭广场公交首末站 → 山厦路口. */
   subtitle: string;
+  /** Localized direction label shown in the HUD, e.g. 去程 / 回程. */
   direction: string;
+  directionKey: 'outbound' | 'inbound';
   stops: number;
   sourceDistanceMeters: number;
   manifestUrl: string;
@@ -99,6 +104,8 @@ function validateRegistry(value: unknown): BusLineRegistry {
   for (const line of registry.lines) {
     check(typeof line.id === 'string' && LINE_ID.test(line.id) && !seen.has(line.id), 'line id');
     seen.add(line.id);
+    check(typeof line.lineId === 'string' && LINE_ID.test(line.lineId), `line ${line.id} base line id`);
+    check(line.directionKey === 'outbound' || line.directionKey === 'inbound', `line ${line.id} direction key`);
     check(typeof line.name === 'string' && line.name.length > 0, `line ${line.id} name`);
     check(typeof line.title === 'string' && line.title.startsWith('Carrick Bus Sim'), `line ${line.id} title`);
     check(typeof line.subtitle === 'string' && line.subtitle.length > 0, `line ${line.id} subtitle`);
@@ -112,6 +119,11 @@ function validateRegistry(value: unknown): BusLineRegistry {
 }
 
 /** The line named in `?line=` or a `/bus/<id>` preview path wins; otherwise the registry default. */
+/** The direction entry of one base line, if the registry has it. */
+export function lineDirection(registry: BusLineRegistry, lineId: string, directionKey: 'outbound' | 'inbound'): BusLineInfo | undefined {
+  return registry.lines.find(line => line.lineId === lineId && line.directionKey === directionKey);
+}
+
 export function preferredLineId(registry: BusLineRegistry, requested?: string): string {
   const known = new Set(registry.lines.map(line => line.id));
   if (requested && known.has(requested)) return requested;
