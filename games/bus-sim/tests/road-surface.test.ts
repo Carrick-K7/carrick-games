@@ -14,7 +14,7 @@ describe('road surface cross-section gate', () => {
     const evidence = process.env.BUS_EVIDENCE_DIR;
     if (evidence) {
       mkdirSync(evidence, { recursive: true });
-      writeFileSync(`${evidence}/surface-audit.json`, JSON.stringify({ spacingM: 5, laneHalfWidthM: 1.25, results }, null, 2));
+      writeFileSync(`${evidence}/surface-audit.json`, JSON.stringify({ spacingM: 5, laneHalfWidthM: 1.2, offsetStepM: 0.2, results }, null, 2));
     }
     const summary = results.map(result =>
       `${result.line} ${result.direction}: sections=${result.sections} gaps=${result.gaps} steps=${result.steps} foreign=${result.foreign} (${result.elapsedMs} ms)`);
