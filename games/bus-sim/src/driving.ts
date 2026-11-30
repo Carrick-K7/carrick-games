@@ -154,9 +154,9 @@ export const K8_DYNAMICS = {
   /** 推定：低速段功率计算下限，避免静止时力发散 */
   tractionSpeedFloorMps: 2.2,
   /** 可玩性标定（非公告）：仿真轮上驱动功率；公告 90 kW 无法达到试玩要求的 0–50 km/h 成绩 */
-  drivePowerKw: 152,
+  drivePowerKw: 185,
   /** 可玩性标定（非公告）：起步加速度上限，保留公交平顺起步 */
-  driveLaunchAccelMps2: 1.55,
+  driveLaunchAccelMps2: 1.8,
   /** 推定：滚动阻力系数 0.012 */
   rollingResistanceCoeff: 0.012,
   /** 推定：迎风面积 × 风阻系数 ≈ 6.4 m² */
@@ -170,11 +170,11 @@ export const K8_DYNAMICS = {
   /** 推定：常用制动最大减速度 4.85 m/s²（非公告值） */
   serviceBrakeMaxMps2: 4.85,
   /** 推定：刚出死区时的最小减速度 0.25 m/s² */
-  brakeMinDecelMps2: 0.25,
+  brakeMinDecelMps2: 0.9,
   /** 推定：踏板-减速度非线性指数 1.55（轻踩缓、重踩陡） */
-  brakePedalExponent: 1.55,
+  brakePedalExponent: 1.25,
   /** 推定：踏板压下速率 3.2/s（气压建立需要时间） */
-  brakeApplyRatePerS: 3.2,
+  brakeApplyRatePerS: 7,
   /** 推定：踏板回位速率 2.4/s，比压下慢，形成迟滞 */
   brakeReleaseRatePerS: 2.4,
   /** 推定：气压制动建立延迟 0.25 s */
@@ -226,7 +226,7 @@ export const K8_DYNAMICS = {
   /** 推定：每 1 m/s² 横向加速度产生 0.026 rad 侧倾 */
   rollPerLateralMps2: 0.026,
   /** 推定：每 1 m/s² 纵向加速度产生 0.012 rad 点头 */
-  pitchPerLongitudinalMps2: 0.012,
+  pitchPerLongitudinalMps2: 0.0055,
   /** 推定：侧倾一阶响应 7/s */
   rollResponsePerS: 7,
   /** 推定：点头一阶响应 6/s */
@@ -242,16 +242,16 @@ export const K8_DYNAMICS_SOURCES: Record<K8DynamicsKey, string> = {
   simMassKg: '计算值：整备 12650 + 20 × 65 = 13950 kg；总质量 17800 kg 由公告给出',
   maxTractionN: '推定：公告无轮上扭矩，按 90 kW 电机与公交起步限扭取 13000 N',
   tractionSpeedFloorMps: '推定：避免 P/v 在静止时发散的数值下限',
-  drivePowerKw: '可玩性标定，非公告：公告 90 kW 在 13.9 m/s 仅余约 6.4 kN，0–50 km/h 会慢到约 25 s；试玩要求 12–15 s，因此使用独立的仿真驱动包线',
-  driveLaunchAccelMps2: '可玩性标定，非公告：起步加速度上限 1.55 m/s²，保留十米级公交的平顺起步',
+  drivePowerKw: '可玩性标定，非公告：公告 90 kW 在 13.9 m/s 仅余约 6.4 kN，0–50 km/h 会慢到约 25 s；0.4.9 起试玩要求 0–50 ≤11 s，仿真驱动包线取 185 kW（仍低于公告扭矩对应的轮上极限）',
+  driveLaunchAccelMps2: '可玩性标定，非公告：0.4.9 起步加速度上限 1.8 m/s²，保留十米级公交的平顺起步',
   rollingResistanceCoeff: '推定：城市公交滚动阻力经验值 0.012',
   aeroDragAreaM2: '推定：10 米级客车迎风面积 × 风阻系数经验值',
   airDensityKgM3: '物理常量：标准大气密度 1.2 kg/m³',
   brakeDeadband01: '推定：踏板自由行程 4%',
   serviceBrakeMaxMps2: '推定：常用制动 4.85 m/s²，公告未给制动减速度',
-  brakeMinDecelMps2: '推定：踏板刚出死区的最小减速度',
-  brakePedalExponent: '推定：轻踩缓、重踩陡的非线性指数',
-  brakeApplyRatePerS: '推定：气压制动踏板建立速率',
+  brakeMinDecelMps2: '推定：0.4.9 踏板刚出死区的减速度 0.9 m/s²（前段更跟脚）',
+  brakePedalExponent: '推定：0.4.9 非线性指数降到 1.25，前段更有力',
+  brakeApplyRatePerS: '推定：0.4.9 气压踏板建立速率 7/s，满踩约 0.14 s 到位',
   brakeReleaseRatePerS: '推定：回位慢于压下，形成迟滞',
   brakeAirLagSeconds: '推定：气压管路建立延迟',
   emergencyBrakeMps2: '推定：干沥青紧急制动 6.5 m/s²',
@@ -273,7 +273,7 @@ export const K8_DYNAMICS_SOURCES: Record<K8DynamicsKey, string> = {
   bodyRollMaxRad: '推定：最大侧倾约 4.3°',
   bodyPitchMaxRad: '推定：制动点头约 2.6°',
   rollPerLateralMps2: '推定：侧倾对横向加速度的增益',
-  pitchPerLongitudinalMps2: '推定：点头对纵向加速度的增益',
+  pitchPerLongitudinalMps2: '推定：点头对纵向加速度的增益；0.4.9 从 0.012 降到 0.0055（加速点头约减半）',
   rollResponsePerS: '推定：侧倾一阶时间常数约 0.14 s',
   pitchResponsePerS: '推定：点头一阶时间常数约 0.17 s',
 };
@@ -295,7 +295,7 @@ export function k8TractionAccelMps2(speedMps: number, throttle01: number, massKg
 
 /**
  * Simulation-only drive envelope. It is calibrated so a full-throttle launch
- * reaches 50 km/h in about 13 s. It deliberately is not the published 90 kW
+ * reaches 50 km/h in about 10.6 s (0.4.9 target ≤ 11 s). It deliberately is not the published 90 kW
  * motor curve: that motor is power-limited to ~6.4 kN at 13.9 m/s and would
  * take roughly 25 s. Braking, steering and body motion keep their own inferred
  * parameters, so the heavy-bus feel is preserved outside the launch.
