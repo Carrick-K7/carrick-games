@@ -1,0 +1,90 @@
+name: Nightly Corridor Map Audit
+
+# Full 82,902-point corridor audit, once a night. This is deliberately not a
+# pull_request/push job: PRs and main run the paid-down sampled audit
+# (games/bus-sim/tests/map-audit-sample.test.ts) plus the committed-report gate in
+# the bus-sim cell, so no PR ever waits for this and it never joins the shared gate.
+# The nightly run re-measures every point and then enforces the same approved
+# thresholds against the *fresh* report (MAP_AUDIT_REPORT), not the committed one.
+on:
+  schedule:
+    # 02:17 Asia/Shanghai (18:17 UTC). Off the hour: scheduled runs queue behind
+    # the top-of-hour burst and GitHub may delay them.
+    - cron: '17 18 * * *'
+  # Manual runs exist to measure this job or re-run it after a fix; nothing else
+  # triggers this workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carrick-games-map-audit-nightly
+  cancel-in-progress: false
+
+jobs:
+  full-audit:
+    name: Full corridor audit (82,902 points)
+    runs-on: ubuntu-24.04
+    # Observed cost is a few minutes of audit on top of install + build; a 45 min
+    # bound keeps a hung browser from burning hours and still fits the nightly slot.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --include=dev
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build the shell and the bus-sim preview
+        run: |
+          npm run build:shell
+          npm run build:game -- bus-sim
+      - name: Run the full corridor audit
+        env:
+          MAP_AUDIT: "1"
+          MAP_AUDIT_EVIDENCE: ${{ runner.temp }}/map-audit-evidence
+        run: npx playwright test games/bus-sim/tests/map-audit.spec.ts
+      - name: Enforce the approved thresholds on the fresh report
+        run: |
+          version="$(node -p "require('./games/bus-sim/package.json').version")"
+          MAP_AUDIT_REPORT="audit-${version}.json" \
+            npx vitest run games/bus-sim/tests/map-audit-gate.test.ts
+      - name: Keep the report and the evidence frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-audit-full-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            docs/bus-map-audit/
+            ${{ runner.temp }}/map-audit-evidence/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Alert the ops channel on failure
+        if: failure()
+        env:
+          # `carrick-alert@` is the host's systemd `OnFailure=` template; a GitHub-hosted
+          # runner cannot call it. When a minimal-scope Feishu custom-bot webhook (one
+          # chat, post-only) is wired into this secret, a failed night also lands in the
+          # same Feishu channel. Without the secret the failed run and GitHub's failure
+          # notification are the alert; nothing is swallowed.
+          FEISHU_ALERT_WEBHOOK: ${{ secrets.FEISHU_ALERT_WEBHOOK }}
+        run: |
+          text="[carrick-games] 夜间全量走廊审计失败：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          {
+            echo "### ❌ 夜间全量走廊审计失败"
+            echo ""
+            echo "- 运行：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- 先看阈值步骤与上传的 artifact。"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "${FEISHU_ALERT_WEBHOOK}" ]]; then
+            echo "::warning::FEISHU_ALERT_WEBHOOK is not configured; the failed run and GitHub's failure notification are the alert."
+            exit 0
+          fi
+          payload="$(printf '{"msg_type":"text","content":{"text":"%s"}}' "$text")"
+          curl -fsS -X POST "$FEISHU_ALERT_WEBHOOK" \
+            -H 'Content-Type: application/json' \
+            -d "$payload"

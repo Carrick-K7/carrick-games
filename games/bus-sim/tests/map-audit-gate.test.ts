@@ -19,7 +19,12 @@ const APP = resolve(import.meta.dirname, '..');
 const DOCS = resolve(APP, '../../docs/bus-map-audit');
 const thresholdsPath = resolve(DOCS, 'audit-thresholds.json');
 const thresholds = JSON.parse(readFileSync(thresholdsPath, 'utf8')) as Record<string, any>;
-const auditPath = resolve(DOCS, String(thresholds.audit ?? 'audit-missing.json'));
+// The nightly full audit (`.github/workflows/map-audit-nightly.yml`) regenerates
+// `audit-<version>.json` in the working tree. `MAP_AUDIT_REPORT` points this same
+// contract at that fresh file so a threshold regression fails the night even while
+// the committed report still passes. PRs keep the default: the committed report.
+const reportName = process.env.MAP_AUDIT_REPORT ?? String(thresholds.audit ?? 'audit-missing.json');
+const auditPath = resolve(DOCS, reportName);
 const hasAudit = existsSync(auditPath);
 const audit = hasAudit ? JSON.parse(readFileSync(auditPath, 'utf8')) as Record<string, any> : null;
 
