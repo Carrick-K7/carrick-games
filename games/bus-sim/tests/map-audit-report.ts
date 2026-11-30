@@ -140,7 +140,7 @@ export interface AuditDocument {
   findings: {
     missingRunsTop: Array<Pick<WayAudit, 'group' | 'wayId' | 'name' | 'highway' | 'lengthM' | 'longestMissingM'> & { run: WayAudit['missingRuns'][number] }>;
     widthExtremes: Array<Pick<WayAudit, 'group' | 'wayId' | 'name' | 'highway' | 'expectedWidthM' | 'renderedWidthM' | 'widthDeltaPct' | 'midX' | 'midY'>>;
-    heightSpreads: GroupAudit['surface']['topSpreads'];
+    heightSpreads: Array<{ group: string } & GroupAudit['surface']['topSpreads'][number]>;
     gaps: Array<{ group: string } & GroupAudit['surface']['worst'][number]>;
     isolated: Array<{ group: string } & GroupAudit['isolated']['isolated'][number]>;
     buildingsAboveGround: GroupAudit['buildings']['aboveGroundTop'];
@@ -179,7 +179,7 @@ export function buildAuditDocument(args: {
     .sort((a, b) => (b.renderedWidthM ?? 0) - (a.renderedWidthM ?? 0))
     .slice(0, 10)
     .map(way => ({ group: way.group, wayId: way.wayId, name: way.name, highway: way.highway, expectedWidthM: way.expectedWidthM, renderedWidthM: way.renderedWidthM, widthDeltaPct: way.widthDeltaPct, midX: way.midX, midY: way.midY }));
-  const heightSpreads = geometry.groups.flatMap(group => group.surface.topSpreads).sort((a, b) => b.spreadM - a.spreadM).slice(0, 10);
+  const heightSpreads = geometry.groups.flatMap(group => group.surface.topSpreads.map(item => ({ group: group.id, ...item }))).sort((a, b) => b.spreadM - a.spreadM).slice(0, 10);
   const gaps = geometry.groups.flatMap(group => group.surface.worst.filter(item => item.kind === 'gap').map(item => ({ group: group.id, ...item })));
   const isolated = geometry.groups.flatMap(group => group.isolated.isolated.map(item => ({ group: group.id, ...item })));
   const buildingsAboveGround = geometry.groups.flatMap(group => group.buildings.aboveGroundTop).sort((a, b) => b.areaM2 - a.areaM2).slice(0, 10);
@@ -304,6 +304,12 @@ ${doc.findings.classes.sort((a, b) => a.group.localeCompare(b.group) || b.ways -
 ### 2.3 可见覆盖缺口 vs 建筑压路
 
 见第 5 节。M288 线路 ${m288.route.samples} 个采样中 ${m288.route.undergroundBuildingSamples} 个被地下车站 block 盖住；Longgang 线路 ${lg.route.samples} 个采样中 ${lg.route.buildingSamples + lg.route.undergroundBuildingSamples} 个被建筑盖住。
+
+最长可见缺失段（路线上的建筑遮挡，按长度）：
+
+| 组 | way | 名称 | 等级 | 最长缺失 m | 起点坐标 |
+|---|---|---|---:|---:|---|
+${doc.findings.missingRunsTop.slice(0, 10).map(item => `| ${item.group} | ${item.wayId} | ${item.name ?? '—'} | ${item.highway} | ${item.longestMissingM} | (${item.run.x}, ${item.run.y}) |`).join('\n')}
 
 ## 3. 宽度保真
 
