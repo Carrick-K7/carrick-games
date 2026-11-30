@@ -126,12 +126,17 @@ type LineAudit = {
   }
 }
 
-const NEW_LINES = [
-  { id: 'm198', label: 'M198', firstStop: '皇庭广场公交首末站', lastStop: '山厦路口' },
-  { id: 'm584', label: 'M584', firstStop: '观景路中', lastStop: '科学馆地铁公交接驳站' },
+// Every selectable line+direction. M288 outbound is covered by the two dedicated tests
+// above; the loop below covers its reverse and all four Longgang combinations.
+const COMBOS = [
+  { id: 'm288-inbound', line: 'm288', dir: 'inbound', label: 'M288 回程', firstStop: '文澜有轨电车站', lastStop: '坂田旭景佳园总站' },
+  { id: 'm198', line: 'm198', dir: 'outbound', label: 'M198 去程', firstStop: '平湖任屋村总站', lastStop: '上海宾馆西2' },
+  { id: 'm198-inbound', line: 'm198', dir: 'inbound', label: 'M198 回程', firstStop: '皇庭广场公交首末站', lastStop: '山厦路口' },
+  { id: 'm584', line: 'm584', dir: 'outbound', label: 'M584 去程', firstStop: '观景路中', lastStop: '科学馆地铁公交接驳站' },
+  { id: 'm584-inbound', line: 'm584', dir: 'inbound', label: 'M584 回程', firstStop: '科学馆地铁站', lastStop: '观景路中' },
 ] as const;
 
-for (const line of NEW_LINES) {
+for (const line of COMBOS) {
   test(`Carrick Bus Sim ${line.label} keeps its own frozen line, guide and carriageway`, async ({ page }) => {
     test.setTimeout(600_000);
     const release = builtCatalog().games.find(game => game.id === 'bus-sim');
@@ -147,7 +152,9 @@ for (const line of NEW_LINES) {
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
     await expect(page.locator('[data-bus="current"]')).toContainText(line.firstStop, { timeout: 60_000 });
-    await expect(page.locator(`[data-bus-line="${line.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-bus="next"]')).not.toHaveText(line.firstStop);
+    await expect(page.locator(`[data-bus-line="${line.line}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`[data-bus-dir="${line.dir}"]`)).toHaveAttribute('aria-pressed', 'true');
     await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
     const lineId = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.lineId());
     expect(lineId).toBe(line.id);
@@ -184,15 +191,30 @@ test('Carrick Bus Sim switches lines in place without leaving the running game',
   // The 0.3.5 mask covers the HUD until the new line's first carriageway frame; wait it out
   // before clicking the next line, exactly like a player would.
   const maskHidden = () => expect(page.locator('[data-bus="loading-mask"]')).toHaveClass(/is-hidden/, { timeout: 90_000 });
+  const activeCombo = () => page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { lineId: () => string } }).__CARRICK_BUS_SIM_AUDIT__!.lineId());
   await page.locator('[data-bus-line="m198"]').click();
   await expect(page.locator('[data-bus-line="m198"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
-  await expect(page.locator('[data-bus="current"]')).toContainText('皇庭广场公交首末站', { timeout: 60_000 });
+  await expect(page.locator('[data-bus-dir="outbound"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-bus="current"]')).toContainText('平湖任屋村总站', { timeout: 60_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   await maskHidden();
-  await page.locator('[data-bus-line="m584"]').click();
-  await expect(page.locator('[data-bus="current"]')).toContainText('观景路中', { timeout: 60_000 });
+  expect(await activeCombo()).toBe('m198');
+  // Switching the direction keeps the line and reloads its own frozen reverse packs.
+  await page.locator('[data-bus-dir="inbound"]').click();
+  await expect(page.locator('[data-bus-dir="inbound"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('皇庭广场公交首末站', { timeout: 60_000 });
   await maskHidden();
+  expect(await activeCombo()).toBe('m198-inbound');
+  // A line switch keeps the current direction and lands on that line's reverse packs.
+  await page.locator('[data-bus-line="m584"]').click();
+  await expect(page.locator('[data-bus-dir="inbound"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-bus="current"]')).toContainText('科学馆地铁站', { timeout: 60_000 });
+  await maskHidden();
+  expect(await activeCombo()).toBe('m584-inbound');
   await page.locator('[data-bus-line="m288"]').click();
+  await expect(page.locator('[data-bus="current"]')).toContainText('文澜有轨电车站', { timeout: 60_000 });
+  await maskHidden();
+  await page.locator('[data-bus-dir="outbound"]').click();
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 60_000 });
   await maskHidden();
   expect(errors).toEqual([]);
@@ -309,7 +331,7 @@ test('K8 lamps follow the driving state and the doors stay on the right side', a
 
   // 0.4.2 B3: the doors are on the right of the bus on all three lines.
   const doorSides: Array<{ line: string; side: 'left' | 'right'; lateralMeters: number }> = [];
-  for (const [line, firstStop] of [['m288', '坂田旭景佳园总站'], ['m198', '皇庭广场公交首末站'], ['m584', '观景路中']] as const) {
+  for (const [line, firstStop] of [['m288', '坂田旭景佳园总站'], ['m198', '平湖任屋村总站'], ['m584', '观景路中']] as const) {
     if (line !== 'm288') {
       await page.locator(`[data-bus-line="${line}"]`).click();
       await expect(page.locator('[data-bus="current"]')).toContainText(firstStop, { timeout: 60_000 });

@@ -241,13 +241,35 @@ function appendPoint(points, point) {
   if (!last || Math.hypot(last.x - point.x, last.y - point.y) > 0.01) points.push(point);
 }
 
+/**
+ * Drop there-and-back spikes: an A→B→A reversal is never a legal bus movement, but the
+ * per-point DP can accept one when a side spur happens to sit on the Amap schematic
+ * (0.4.2 M584 inbound at 银湖: it walked a 12 m spur and back, which pushed the lane
+ * centre 4.4 m outside the drawn carriageway). The reversal is removed together with the
+ * outbound half of the spur; the rest of the route is untouched.
+ */
+function removeSpikes(edges) {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let index = 1; index < edges.length; index++) {
+      if (edges[index].from === edges[index - 1].to && edges[index].to === edges[index - 1].from) {
+        edges.splice(index - 1, 2);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return edges;
+}
+
 export function matchedRoutePoints(match) {
   const edgeUses = [];
   match.selected.forEach((hit, index) => {
     if (index) for (const edge of match.transitions[index - 1].edges) edgeUses.push(edge);
     edgeUses.push(hit.edge);
   });
-  const unique = edgeUses.filter((edge, index) => index === 0 || edge.id !== edgeUses[index - 1].id);
+  const unique = removeSpikes(edgeUses.filter((edge, index) => index === 0 || edge.id !== edgeUses[index - 1].id));
   const center = [];
   for (const edge of unique) {
     appendPoint(center, edge.points[0]); appendPoint(center, edge.points[1]);

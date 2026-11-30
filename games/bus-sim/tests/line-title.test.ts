@@ -4,13 +4,13 @@ import type { BusLineInfo } from '../src/data';
 
 const LINES: BusLineInfo[] = [
   {
-    id: 'm288', name: 'M288', title: 'Carrick Bus Sim · 深圳 M288',
-    subtitle: '坂田旭景佳园总站 → 文澜有轨电车站', direction: '去程', stops: 31,
+    id: 'm288', lineId: 'm288', name: 'M288', title: 'Carrick Bus Sim · 深圳 M288',
+    subtitle: '坂田旭景佳园总站 → 文澜有轨电车站', direction: '去程', directionKey: 'outbound', stops: 31,
     sourceDistanceMeters: 15668, manifestUrl: 'packs/manifest.json',
   },
   {
-    id: 'm198', name: 'M198', title: 'Carrick Bus Sim · 深圳 M198',
-    subtitle: '皇庭广场公交首末站 → 山厦路口', direction: '去程', stops: 29,
+    id: 'm198', lineId: 'm198', name: 'M198', title: 'Carrick Bus Sim · 深圳 M198',
+    subtitle: '皇庭广场公交首末站 → 山厦路口', direction: '去程', directionKey: 'outbound', stops: 29,
     sourceDistanceMeters: 30153, manifestUrl: 'packs/m198-manifest.json',
   },
 ];

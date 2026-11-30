@@ -1,0 +1,917 @@
+{
+  "schemaVersion": 1,
+  "routeId": "m198-inbound",
+  "totalDistanceMeters": 30282.5,
+  "basis": {
+    "speedLimits": "OSM maxspeed where tagged; otherwise highway-class fallback, capped at 60 km/h for the bus",
+    "signals": "OSM traffic_signals positions grouped within 25 m along the lane; timing is an explicit default, not surveyed",
+    "landmarks": "OSM named building polygons within 220 m, evenly spread along the route; names copied from OSM; missing heights are inferred by kind"
+  },
+  "signalTiming": {
+    "cycleSeconds": 60,
+    "greenSeconds": 28,
+    "amberSeconds": 3,
+    "allRedSeconds": 2,
+    "crossGreenSeconds": 25,
+    "crossAmberSeconds": 2,
+    "source": "推定：OSM 只有信号灯位置，没有配时；采用 60 秒固定周期（主路绿 28s / 黄 3s / 全红 2s / 横路绿 25s / 横路黄 2s），偏移按交叉口序号确定性分配"
+  },
+  "signals": [
+    {
+      "id": "7959602921+7959603209+7959602919",
+      "routeDistance": 209.7,
+      "stopLineDistance": 201.7,
+      "x": -2256.5,
+      "y": -9935.6,
+      "heading": 0.01834,
+      "offsetSeconds": 7,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "7959602918+6496420812+6496420813+7959602916",
+      "routeDistance": 423.5,
+      "stopLineDistance": 415.5,
+      "x": -2042.9,
+      "y": -9931.9,
+      "heading": 0.01878,
+      "offsetSeconds": 18,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "7959602914",
+      "routeDistance": 639.1,
+      "stopLineDistance": 631.1,
+      "x": -1827.3,
+      "y": -9928.2,
+      "heading": 0.01733,
+      "offsetSeconds": 29,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "7959602913",
+      "routeDistance": 706.1,
+      "stopLineDistance": 698.1,
+      "x": -1760.3,
+      "y": -9927.1,
+      "heading": 0.01749,
+      "offsetSeconds": 40,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "12089221640+9653865279+8516154913+8516154873+12089221660+7959602912",
+      "routeDistance": 924,
+      "stopLineDistance": 916,
+      "x": -1542.8,
+      "y": -9924.5,
+      "heading": 0.00384,
+      "offsetSeconds": 51,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8382967029+8382967028",
+      "routeDistance": 1070.6,
+      "stopLineDistance": 1062.6,
+      "x": -1397.2,
+      "y": -9915.4,
+      "heading": 0.23358,
+      "offsetSeconds": 2,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "1812925888+7992170582+2456776554+7992164366",
+      "routeDistance": 1890.3,
+      "stopLineDistance": 1882.3,
+      "x": -605.1,
+      "y": -9791.6,
+      "heading": 1.55387,
+      "offsetSeconds": 13,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "7992164365+7992164362",
+      "routeDistance": 2031.2,
+      "stopLineDistance": 2023.2,
+      "x": -606.9,
+      "y": -9650.6,
+      "heading": 1.58571,
+      "offsetSeconds": 24,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "6261187073+6261187074+6261187071+6261187072",
+      "routeDistance": 2881.1,
+      "stopLineDistance": 2873.1,
+      "x": -171.5,
+      "y": -9311.5,
+      "heading": 1.02784,
+      "offsetSeconds": 35,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8044291607+8044291610",
+      "routeDistance": 3143.6,
+      "stopLineDistance": 3135.6,
+      "x": -171.6,
+      "y": -9050.2,
+      "heading": 1.58791,
+      "offsetSeconds": 46,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8044291622+8044291681+277486650+8044279574",
+      "routeDistance": 3312.7,
+      "stopLineDistance": 3304.7,
+      "x": -174.4,
+      "y": -8881.1,
+      "heading": 1.58753,
+      "offsetSeconds": 57,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8044291640+8044291631+8044291680+8044279577",
+      "routeDistance": 3544.3,
+      "stopLineDistance": 3536.3,
+      "x": -178.3,
+      "y": -8649.5,
+      "heading": 1.58753,
+      "offsetSeconds": 8,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8044291655+564015803",
+      "routeDistance": 3725.2,
+      "stopLineDistance": 3717.2,
+      "x": -178.4,
+      "y": -8468.7,
+      "heading": 1.56864,
+      "offsetSeconds": 19,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "6055901750+564015881+6055901732+6055901740+8046357006+6055901777",
+      "routeDistance": 3822.4,
+      "stopLineDistance": 3814.4,
+      "x": -176.4,
+      "y": -8378.8,
+      "heading": 0.06902,
+      "offsetSeconds": 30,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8046357000",
+      "routeDistance": 3863.6,
+      "stopLineDistance": 3855.6,
+      "x": -135.4,
+      "y": -8376.2,
+      "heading": 0.02172,
+      "offsetSeconds": 41,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "8557133248+8557133249",
+      "routeDistance": 4075,
+      "stopLineDistance": 4067,
+      "x": 75.5,
+      "y": -8370.7,
+      "heading": 0.02084,
+      "offsetSeconds": 52,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "6055902293",
+      "routeDistance": 4341.8,
+      "stopLineDistance": 4333.8,
+      "x": 342.2,
+      "y": -8366,
+      "heading": -3.13691,
+      "offsetSeconds": 3,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "1123439542",
+      "routeDistance": 5368.5,
+      "stopLineDistance": 5360.5,
+      "x": 1359.5,
+      "y": -8340.5,
+      "heading": 1.61549,
+      "offsetSeconds": 14,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "12996136030+12996136031",
+      "routeDistance": 5622.4,
+      "stopLineDistance": 5614.4,
+      "x": 1356.5,
+      "y": -8086.9,
+      "heading": 1.59217,
+      "offsetSeconds": 25,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "6261187030+8602557885+6261187029+6261187031+277840268",
+      "routeDistance": 6102.9,
+      "stopLineDistance": 6094.9,
+      "x": 1346.2,
+      "y": -7606.8,
+      "heading": 1.78775,
+      "offsetSeconds": 36,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9557077319+9557077329+9198897059",
+      "routeDistance": 6417.7,
+      "stopLineDistance": 6409.7,
+      "x": 1212.8,
+      "y": -7322,
+      "heading": 2.01969,
+      "offsetSeconds": 47,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "3960223084",
+      "routeDistance": 13801.6,
+      "stopLineDistance": 13793.6,
+      "x": -1074.5,
+      "y": -997.8,
+      "heading": 1.66746,
+      "offsetSeconds": 58,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9190107479+9190107475",
+      "routeDistance": 14337,
+      "stopLineDistance": 14329,
+      "x": -1102.1,
+      "y": -463.5,
+      "heading": 1.65009,
+      "offsetSeconds": 9,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "7248969734+7248969733+7248969735+7248969736",
+      "routeDistance": 15164.8,
+      "stopLineDistance": 15156.8,
+      "x": -1249.8,
+      "y": 349.8,
+      "heading": 1.71885,
+      "offsetSeconds": 20,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9644814699",
+      "routeDistance": 15510.3,
+      "stopLineDistance": 15502.3,
+      "x": -1329.9,
+      "y": 685.5,
+      "heading": 1.90915,
+      "offsetSeconds": 31,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "598143448+6814118348+6814118285+6796972966",
+      "routeDistance": 16181,
+      "stopLineDistance": 16173,
+      "x": -1565.1,
+      "y": 1313.6,
+      "heading": 1.94594,
+      "offsetSeconds": 42,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "664958842",
+      "routeDistance": 16775.5,
+      "stopLineDistance": 16767.5,
+      "x": -1703.5,
+      "y": 1883.1,
+      "heading": 1.64244,
+      "offsetSeconds": 53,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "664958807",
+      "routeDistance": 16826.8,
+      "stopLineDistance": 16818.8,
+      "x": -1706,
+      "y": 1933.2,
+      "heading": 1.60295,
+      "offsetSeconds": 4,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "1755866336+6796972954",
+      "routeDistance": 17772.5,
+      "stopLineDistance": 17764.5,
+      "x": -1634.6,
+      "y": 2865.5,
+      "heading": 1.23949,
+      "offsetSeconds": 15,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "6549291946+9810950392+6549291945+6549291947",
+      "routeDistance": 18768.3,
+      "stopLineDistance": 18760.3,
+      "x": -1081.5,
+      "y": 3677.6,
+      "heading": 2.4138,
+      "offsetSeconds": 26,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "5185025004+2362296627",
+      "routeDistance": 19344.3,
+      "stopLineDistance": 19336.3,
+      "x": -1617.6,
+      "y": 3801.2,
+      "heading": 2.16424,
+      "offsetSeconds": 37,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "3960223253",
+      "routeDistance": 21405.1,
+      "stopLineDistance": 21397.1,
+      "x": 88.3,
+      "y": 3797.5,
+      "heading": 2.53475,
+      "offsetSeconds": 48,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "4810754061+11817874987",
+      "routeDistance": 21456,
+      "stopLineDistance": 21448,
+      "x": 130.5,
+      "y": 3773.8,
+      "heading": 0.53494,
+      "offsetSeconds": 59,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "11817874979",
+      "routeDistance": 21519.8,
+      "stopLineDistance": 21511.8,
+      "x": 120.1,
+      "y": 3835.5,
+      "heading": 1.83447,
+      "offsetSeconds": 10,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "2755779849+9064009010+7281240002",
+      "routeDistance": 25743.7,
+      "stopLineDistance": 25735.7,
+      "x": 262.7,
+      "y": 7627.7,
+      "heading": 1.19336,
+      "offsetSeconds": 21,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9064008734+9064008665+9064008736+7281239978",
+      "routeDistance": 26208.7,
+      "stopLineDistance": 26200.7,
+      "x": 682,
+      "y": 7810.2,
+      "heading": 0.5891,
+      "offsetSeconds": 32,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "7281239976+9064008693+7281239975+7281239974",
+      "routeDistance": 26800.9,
+      "stopLineDistance": 26792.9,
+      "x": 1026.9,
+      "y": 8271.3,
+      "heading": 0.28567,
+      "offsetSeconds": 43,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9063752806",
+      "routeDistance": 27718.9,
+      "stopLineDistance": 27710.9,
+      "x": 1906.4,
+      "y": 8224.1,
+      "heading": -0.49248,
+      "offsetSeconds": 54,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "2720854286+9063752776",
+      "routeDistance": 27798.9,
+      "stopLineDistance": 27790.9,
+      "x": 1963.8,
+      "y": 8230.6,
+      "heading": 1.11438,
+      "offsetSeconds": 5,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9063794911+9063752788",
+      "routeDistance": 28165.6,
+      "stopLineDistance": 28157.6,
+      "x": 2101.8,
+      "y": 8566.7,
+      "heading": 0.82623,
+      "offsetSeconds": 16,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9063752811+9063794902",
+      "routeDistance": 28189.9,
+      "stopLineDistance": 28181.9,
+      "x": 2120.9,
+      "y": 8581.7,
+      "heading": 0.49892,
+      "offsetSeconds": 27,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9063796324+10816684181",
+      "routeDistance": 28682.1,
+      "stopLineDistance": 28674.1,
+      "x": 2597,
+      "y": 8507.5,
+      "heading": -0.02669,
+      "offsetSeconds": 38,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "9060192802+5296488352+2720854000",
+      "routeDistance": 29232.6,
+      "stopLineDistance": 29224.6,
+      "x": 2620.9,
+      "y": 7974.3,
+      "heading": -1.56086,
+      "offsetSeconds": 49,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    {
+      "id": "5296488354+10816694372+9060192572+9060184059",
+      "routeDistance": 29682,
+      "stopLineDistance": 29674,
+      "x": 3045,
+      "y": 7844.1,
+      "heading": -0.27111,
+      "offsetSeconds": 0,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    }
+  ],
+  "speedLimits": [
+    {
+      "start": 0,
+      "end": 2880,
+      "limitKmh": 40,
+      "source": "highway-class fallback"
+    },
+    {
+      "start": 2880,
+      "end": 3820,
+      "limitKmh": 40,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 3820,
+      "end": 5350,
+      "limitKmh": 50,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 5350,
+      "end": 5370,
+      "limitKmh": 40,
+      "source": "highway-class fallback"
+    },
+    {
+      "start": 5370,
+      "end": 6110,
+      "limitKmh": 40,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 6110,
+      "end": 13430,
+      "limitKmh": 40,
+      "source": "highway-class fallback"
+    },
+    {
+      "start": 13430,
+      "end": 15180,
+      "limitKmh": 60,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 15180,
+      "end": 20180,
+      "limitKmh": 40,
+      "source": "highway-class fallback"
+    },
+    {
+      "start": 20180,
+      "end": 21460,
+      "limitKmh": 50,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 21460,
+      "end": 21530,
+      "limitKmh": 60,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 21530,
+      "end": 21540,
+      "limitKmh": 40,
+      "source": "highway-class fallback"
+    },
+    {
+      "start": 21540,
+      "end": 22830,
+      "limitKmh": 60,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 22830,
+      "end": 22840,
+      "limitKmh": 50,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 22840,
+      "end": 22940,
+      "limitKmh": 60,
+      "source": "OSM maxspeed"
+    },
+    {
+      "start": 22940,
+      "end": 30282.5,
+      "limitKmh": 40,
+      "source": "highway-class fallback"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "237818416",
+      "name": "深圳四季酒店",
+      "nameZh": "深圳四季酒店",
+      "kind": "hotel",
+      "mileage": 0,
+      "x": -2582.1,
+      "y": -10099.8,
+      "height": 75,
+      "heightSource": "OSM building:levels × 3m 推定",
+      "polygon": [
+        {
+          "x": -2592.5,
+          "y": -10127.1
+        },
+        {
+          "x": -2562.8,
+          "y": -10126.7
+        },
+        {
+          "x": -2569.4,
+          "y": -10058.9
+        },
+        {
+          "x": -2593.4,
+          "y": -10059.2
+        },
+        {
+          "x": -2592.5,
+          "y": -10127.1
+        }
+      ]
+    },
+    {
+      "id": "430119031",
+      "name": "全季酒店",
+      "nameZh": "全季酒店",
+      "kind": "hotel",
+      "mileage": 4459.9,
+      "x": 457.1,
+      "y": -8153.3,
+      "height": 69,
+      "heightSource": "OSM building:levels × 3m 推定",
+      "polygon": [
+        {
+          "x": 476.3,
+          "y": -8123.8
+        },
+        {
+          "x": 476.9,
+          "y": -8167.3
+        },
+        {
+          "x": 477.2,
+          "y": -8188.1
+        },
+        {
+          "x": 460.3,
+          "y": -8188.3
+        },
+        {
+          "x": 432.1,
+          "y": -8188.7
+        },
+        {
+          "x": 431.7,
+          "y": -8150.9
+        },
+        {
+          "x": 431.3,
+          "y": -8124.5
+        },
+        {
+          "x": 451.3,
+          "y": -8124.2
+        },
+        {
+          "x": 476.3,
+          "y": -8123.8
+        }
+      ]
+    },
+    {
+      "id": "1251562173",
+      "name": "体育馆",
+      "nameZh": null,
+      "kind": "yes",
+      "mileage": 7154.4,
+      "x": 977,
+      "y": -6596.7,
+      "height": 15,
+      "heightSource": "OSM building:levels × 3m 推定",
+      "polygon": [
+        {
+          "x": 934.8,
+          "y": -6591.4
+        },
+        {
+          "x": 944.1,
+          "y": -6626.9
+        },
+        {
+          "x": 948,
+          "y": -6625.8
+        },
+        {
+          "x": 950,
+          "y": -6633.6
+        },
+        {
+          "x": 1015.5,
+          "y": -6616.5
+        },
+        {
+          "x": 1013.5,
+          "y": -6609
+        },
+        {
+          "x": 1026.6,
+          "y": -6605.6
+        },
+        {
+          "x": 1017.2,
+          "y": -6569.9
+        },
+        {
+          "x": 1011.1,
+          "y": -6571.4
+        },
+        {
+          "x": 1004.1,
+          "y": -6573.3
+        },
+        {
+          "x": 1002.2,
+          "y": -6566.1
+        },
+        {
+          "x": 937,
+          "y": -6583.1
+        },
+        {
+          "x": 938.9,
+          "y": -6590.3
+        },
+        {
+          "x": 934.8,
+          "y": -6591.4
+        }
+      ]
+    },
+    {
+      "id": "1425709990",
+      "name": "坂田万科广场",
+      "nameZh": "坂田万科广场",
+      "kind": "retail",
+      "mileage": 15308.2,
+      "x": -1448.9,
+      "y": 450.8,
+      "height": 18,
+      "heightSource": "OSM 无高度，按类型体块推定",
+      "polygon": [
+        {
+          "x": -1434.6,
+          "y": 455.8
+        },
+        {
+          "x": -1431.9,
+          "y": 440.3
+        },
+        {
+          "x": -1363.1,
+          "y": 452.4
+        },
+        {
+          "x": -1325.3,
+          "y": 448.1
+        },
+        {
+          "x": -1318,
+          "y": 407.1
+        },
+        {
+          "x": -1499.5,
+          "y": 375.2
+        },
+        {
+          "x": -1502,
+          "y": 388.8
+        },
+        {
+          "x": -1503.1,
+          "y": 395.5
+        },
+        {
+          "x": -1500.6,
+          "y": 438.5
+        },
+        {
+          "x": -1496,
+          "y": 438.2
+        },
+        {
+          "x": -1494.4,
+          "y": 464.5
+        },
+        {
+          "x": -1471,
+          "y": 463.2
+        },
+        {
+          "x": -1470.3,
+          "y": 466.3
+        },
+        {
+          "x": -1468.6,
+          "y": 469.1
+        },
+        {
+          "x": -1466.2,
+          "y": 471.3
+        },
+        {
+          "x": -1463.3,
+          "y": 472.7
+        },
+        {
+          "x": -1460.1,
+          "y": 473.2
+        },
+        {
+          "x": -1456.8,
+          "y": 473.3
+        },
+        {
+          "x": -1453.6,
+          "y": 472.8
+        },
+        {
+          "x": -1450.5,
+          "y": 471.8
+        },
+        {
+          "x": -1447.6,
+          "y": 470.3
+        },
+        {
+          "x": -1443.9,
+          "y": 468.6
+        },
+        {
+          "x": -1440.8,
+          "y": 466
+        },
+        {
+          "x": -1438.2,
+          "y": 463
+        },
+        {
+          "x": -1436.1,
+          "y": 459.6
+        },
+        {
+          "x": -1434.6,
+          "y": 455.8
+        }
+      ]
+    },
+    {
+      "id": "387362581",
+      "name": "维也纳酒店",
+      "nameZh": null,
+      "kind": "hotel",
+      "mileage": 17990.2,
+      "x": -1499.7,
+      "y": 3039.2,
+      "height": 42,
+      "heightSource": "OSM 无高度，按类型体块推定",
+      "polygon": [
+        {
+          "x": -1499.9,
+          "y": 3081.7
+        },
+        {
+          "x": -1537.6,
+          "y": 3004.5
+        },
+        {
+          "x": -1522.4,
+          "y": 2995.3
+        },
+        {
+          "x": -1497.2,
+          "y": 2980.1
+        },
+        {
+          "x": -1456.2,
+          "y": 3057.5
+        },
+        {
+          "x": -1485.1,
+          "y": 3073.5
+        },
+        {
+          "x": -1499.9,
+          "y": 3081.7
+        }
+      ]
+    },
+    {
+      "id": "1364765722",
+      "name": "丽亭酒店",
+      "nameZh": null,
+      "kind": "hotel",
+      "mileage": 28633.4,
+      "x": 2556,
+      "y": 8623.2,
+      "height": 42,
+      "heightSource": "OSM 无高度，按类型体块推定",
+      "polygon": [
+        {
+          "x": 2531.8,
+          "y": 8630
+        },
+        {
+          "x": 2531.2,
+          "y": 8625.1
+        },
+        {
+          "x": 2536.1,
+          "y": 8617.1
+        },
+        {
+          "x": 2543.5,
+          "y": 8608.7
+        },
+        {
+          "x": 2556.5,
+          "y": 8609.8
+        },
+        {
+          "x": 2581.2,
+          "y": 8616.8
+        },
+        {
+          "x": 2585.3,
+          "y": 8620.9
+        },
+        {
+          "x": 2583.5,
+          "y": 8632.6
+        },
+        {
+          "x": 2579.4,
+          "y": 8640.9
+        },
+        {
+          "x": 2531.8,
+          "y": 8630
+        }
+      ]
+    }
+  ]
+}

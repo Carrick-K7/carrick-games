@@ -77,6 +77,22 @@ function addInferredConnectors(lines, ways, nodes, nodeById) {
   return added;
 }
 
+/**
+ * The Amap schematic cuts corners at junctions. Matching with the raw per-point heading
+ * lets a 10 m corner cut hug the side road it crosses (M288 inbound at 五和大道/清丽路,
+ * which cost a ~1 km U-turn detour). A ±2-point moving average keeps the heading on the
+ * carriageway the line actually follows without moving any snap point.
+ */
+function smoothedHeadings(points, radius = 2) {
+  return points.map((point, index) => {
+    let x = 0, y = 0, count = 0;
+    for (let cursor = Math.max(0, index - radius); cursor <= Math.min(points.length - 1, index + radius); cursor++) {
+      x += points[cursor].x; y += points[cursor].y; count++;
+    }
+    return { x: x / count, y: y / count };
+  });
+}
+
 function sha(text) { return createHash('sha256').update(text).digest('hex'); }
 function save(path, value, pretty = false) {
   const text = JSON.stringify(value, null, pretty ? 2 : 0) + '\n';
@@ -95,11 +111,18 @@ function buildingHeight(tags) {
   return tags.building === 'apartments' ? 18 : 9;
 }
 
-/** Shared stop platforms: one platform per physical stop when two lines name it the same. */
+/**
+ * Shared stop platforms: one platform per physical stop when two base lines name it the
+ * same. Opposite directions never merge — a real stop pair has a kerb on each side of the
+ * road, and the reverse row needs its own platform on its own side.
+ */
 function mergeStopEntries(entries) {
   const merged = [];
   for (const entry of entries) {
-    const hit = merged.find(item => item.name === entry.name && Math.hypot(item.x - entry.x, item.y - entry.y) < 40);
+    const hit = merged.find(item => item.lineName !== entry.lineName
+      && item.direction === entry.direction
+      && item.name === entry.name
+      && Math.hypot(item.x - entry.x, item.y - entry.y) < 40);
     if (hit) { hit.ids.push(entry.id); continue; }
     merged.push({ ...entry, ids: [entry.id] });
   }
@@ -110,6 +133,8 @@ export function buildPacks(groupId = 'm288') {
   const group = GROUPS[groupId];
   if (!group) throw new Error(`Unknown line group ${groupId}`);
   const lines = linesOfGroup(groupId);
+  // Several directions of one base line share the corridor but not the kerb side.
+  const multiBaseLines = new Set(lines.map(line => line.lineId)).size > 1;
   const sources = lines.map(line => ({
     line,
     normalized: JSON.parse(readFileSync(resolve(APP, line.normalized), 'utf8')),
@@ -161,7 +186,7 @@ export function buildPacks(groupId = 'm288') {
   const allStopEntries = [];
   for (const { line, normalized } of sources) {
     const sourcePoints = normalized.polyline.map(point => toLocal(point, origin));
-    const match = matchPolyline(network, sourcePoints, sourcePoints, { maxDistance: group.matchRadiusM ?? 100, candidateLimit: group.matchCandidates ?? 4, perWayLimit: group.matchPerWay ?? 0, debug: Boolean(process.env.BUS_MATCH_DEBUG) });
+    const match = matchPolyline(network, sourcePoints, smoothedHeadings(sourcePoints), { maxDistance: group.matchRadiusM ?? 100, candidateLimit: group.matchCandidates ?? 4, perWayLimit: group.matchPerWay ?? 0, debug: Boolean(process.env.BUS_MATCH_DEBUG) });
     const route = matchedRoutePoints(match);
     const stops = attachStops(normalized, route.lane, origin).map(stop => {
       // The stop coordinate stays the Amap coordinate. The anchor is the bus-lane
@@ -185,13 +210,19 @@ export function buildPacks(groupId = 'm288') {
       const at = toLocal(stop, origin);
       allStopEntries.push({
         id: stop.id, name: stop.name, sequence: stop.sequence, x: at.x, y: at.y,
-        ...(group.lines.length > 1 ? { line: line.name } : {}),
+        lineName: line.name, direction: line.direction,
         routeDistance: stop.routeDistance, anchorX: stop.anchorX, anchorY: stop.anchorY, laneWidth: stop.laneWidth,
       });
     }
   }
-  const chunkStops = group.lines.length > 1 ? mergeStopEntries(allStopEntries) : allStopEntries;
-  for (const stop of chunkStops) chunk(chunkKey(stop)).stops.push(stop);
+  const chunkStops = multiBaseLines ? mergeStopEntries(allStopEntries) : allStopEntries;
+  for (const stop of chunkStops) {
+    const { lineName, direction, ids, ...rest } = stop;
+    // Single-base-line groups keep the historical stop payload byte-for-byte; the reverse
+    // direction only adds its own entries. Multi-line groups keep the shared `line`/`ids`
+    // fields the runtime already reads.
+    chunk(chunkKey(stop)).stops.push(multiBaseLines ? { ...rest, ids, line: lineName } : rest);
+  }
   mkdirSync(PACKS, { recursive: true });
   const chunkEntries = [];
   for (const [key, value] of [...chunkMap].sort()) {
@@ -207,7 +238,7 @@ export function buildPacks(groupId = 'm288') {
     const connectors = inferredConnectors
       .filter(connector => connector.lineId === line.id)
       // Single-line pack sets keep the historical route-JSON shape byte-for-byte.
-      .map(({ lineId, ...connector }) => (group.lines.length > 1 ? { ...connector, lineId } : connector));
+      .map(({ lineId, ...connector }) => (multiBaseLines ? { ...connector, lineId } : connector));
     const routeValue = {
       schemaVersion: 1, id: line.id, name: line.name, origin,
       sourceDistanceMeters: normalized.distanceMeters, snappedDistanceMeters,
@@ -224,8 +255,9 @@ export function buildPacks(groupId = 'm288') {
     const manifestReceipt = save(resolve(APP, 'public', line.manifestUrl), manifest, true);
     routeFiles.push({ line, route: routeValue, manifest, manifestReceipt });
   }
-  if (group.lines.length === 1) {
-    const item = routes[0], line = item.line, receipt = routeFiles[0].manifestReceipt;
+  if (group.versionManifest) {
+    const item = routes.find(entry => entry.line.id === group.originFrom) ?? routes[0];
+    const line = item.line, receipt = routeFiles.find(entry => entry.line.id === line.id)?.manifestReceipt;
     const version = {
       schemaVersion: 1, project: 'Carrick Bus Sim', line: line.name, direction: line.direction,
       sources: {
@@ -247,7 +279,7 @@ export function buildPacks(groupId = 'm288') {
     })),
     chunks: chunkEntries.length, chunkBytes: chunkEntries.reduce((sum, item) => sum + item.bytes, 0),
     graphEdges: network.edges.length, sharedStops: chunkStops.length,
-    ...(group.lines.length === 1 ? {} : { sharedWays: routes.reduce((acc, item, index) => index === 0 ? new Set(item.route.wayIds) : new Set([...acc].filter(id => item.route.wayIds.includes(id))), new Set()).size }),
+    ...(lines.length > 1 ? { sharedWays: routes.reduce((acc, item, index) => index === 0 ? new Set(item.route.wayIds) : new Set([...acc].filter(id => item.route.wayIds.includes(id))), new Set()).size } : {}),
   };
   console.log(JSON.stringify(summary, null, 2));
   return { chunkEntries, routes: routeFiles, summary };

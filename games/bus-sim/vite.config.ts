@@ -9,7 +9,9 @@ const busEntry = {
 };
 function rewriteBusEntry(req: any, _res: any, next: () => void) {
   const path = new URL(req.url || '/', 'http://localhost').pathname.replace(/\/$/, '');
-  if (path === '/bus' || ['/bus/m288', '/bus/m198', '/bus/m584'].includes(path)) req.url = '/bus/';
+  // /bus/<combo> deep links (m288, m198-inbound, …) all boot the same preview; the
+  // runtime reads the path and picks that line+direction from the registry.
+  if (path === '/bus' || /^\/bus\/[a-z0-9-]+$/.test(path)) req.url = '/bus/';
   next();
 }
 export default defineConfig({
