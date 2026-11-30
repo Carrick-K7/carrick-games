@@ -728,7 +728,18 @@ function auditWidth(runtime: GroupRuntime, ways: OsmWay[], wayAudits: WayAudit[]
 function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, step: number, skip: boolean): SurfaceAudit {
   if (skip) return { sections: 0, sectionsWithGap: 0, sectionsWithStep: 0, gapSamples: 0, stepSamples: 0, maxSpreadM: 0, topSpreads: [], worst: [] };
   const result: SurfaceAudit = { sections: 0, sectionsWithGap: 0, sectionsWithStep: 0, gapSamples: 0, stepSamples: 0, maxSpreadM: 0, topSpreads: [], worst: [] };
+  // Keep a bounded top-K: the 1 cm contract has few failures, but the human-eye
+  // evidence still needs the five largest *passing* margins. Collecting every
+  // overlapping section would hold hundreds of thousands of tiny entries.
   const spreads: SurfaceAudit['topSpreads'] = [];
+  const SPREAD_LIMIT = 60;
+  const offerSpread = (entry: SurfaceAudit['topSpreads'][number]) => {
+    if (!(entry.spreadM > 0)) return;
+    if (spreads.length < SPREAD_LIMIT) { spreads.push(entry); return; }
+    let smallest = 0;
+    for (let index = 1; index < spreads.length; index++) if (spreads[index].spreadM < spreads[smallest].spreadM) smallest = index;
+    if (entry.spreadM > spreads[smallest].spreadM) spreads[smallest] = entry;
+  };
   for (const way of ways) {
     const width = Math.max(3, way.profile.width);
     const half = width / 2;
@@ -756,7 +767,7 @@ function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, st
         const heights = pieces.map(piece => piece.y);
         const spread = Math.max(...heights) - Math.min(...heights);
         if (spread > result.maxSpreadM) result.maxSpreadM = spread;
-        if (spread > 0.002) spreads.push({ wayId: way.id, highway: way.tags.highway, x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), distanceM: Number(distance.toFixed(1)), spreadM: Number(spread.toFixed(4)) });
+        if (spread > 0.0002) offerSpread({ wayId: way.id, highway: way.tags.highway, x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), distanceM: Number(distance.toFixed(1)), spreadM: Number(spread.toFixed(4)) });
         if (spread > 0.01) {
           result.stepSamples++;
           sectionStep = true;
