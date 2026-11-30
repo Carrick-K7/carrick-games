@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "kind": "carrick-bus-sim-corridor-map-audit",
  "version": "0.4.14",
- "generatedAt": "2026-11-30T18:49:16.384Z",
+ "generatedAt": "2026-11-30T19:04:04.524Z",
  "method": {
   "corridor": "6 条线路（M288/M198/M584 × 去/回）两侧 400 m 缓冲区的并集",
   "denominator": "走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列",
@@ -16,7 +16,7 @@
   "units": "每个走廊 group 各自的局部 ENU 米；m288 与 longgang 的 x/y 不相通"
  },
  "inputs": {
-  "commit": "6a20d6092a488fd6c960602b306479286e9162f4",
+  "commit": "c88c1bba273ddf4d61a61bfca16f718df49fb57d",
   "version": "0.4.14",
   "database": {
    "m288-corridor.sqlite": {
@@ -17212,14 +17212,14 @@
     "missingApproaches": 0
    },
    "timings": {
-    "loadMs": 2741,
-    "sampleMs": 1231,
-    "widthMs": 87,
-    "surfaceMs": 954,
-    "isolatedMs": 948,
-    "buildingsMs": 108,
-    "junctionsAndPhantomMs": 831,
-    "totalMs": 6899
+    "loadMs": 2580,
+    "sampleMs": 1311,
+    "widthMs": 91,
+    "surfaceMs": 871,
+    "isolatedMs": 899,
+    "buildingsMs": 133,
+    "junctionsAndPhantomMs": 810,
+    "totalMs": 6694
    }
   },
   {
@@ -77229,14 +77229,14 @@
     "missingApproaches": 0
    },
    "timings": {
-    "loadMs": 3241,
-    "sampleMs": 3764,
-    "widthMs": 110,
-    "surfaceMs": 2787,
-    "isolatedMs": 1830,
-    "buildingsMs": 260,
-    "junctionsAndPhantomMs": 2045,
-    "totalMs": 14037
+    "loadMs": 3117,
+    "sampleMs": 4049,
+    "widthMs": 121,
+    "surfaceMs": 3045,
+    "isolatedMs": 1952,
+    "buildingsMs": 259,
+    "junctionsAndPhantomMs": 2093,
+    "totalMs": 14637
    }
   }
  ],
@@ -77246,7 +77246,7 @@
   "samples": 82902,
   "renders": 450,
   "tiles": 450,
-  "elapsedMs": 18053,
+  "elapsedMs": 17758,
   "missingChunks": 0,
   "categories": {
    "road": 78834,
@@ -77267,10 +77267,10 @@
     "renders": 122,
     "tiles": 122,
     "missingChunks": 0,
-    "elapsedMs": 5171,
+    "elapsedMs": 5174,
     "quality": "high",
-    "wallMs": 7083,
-    "maxTileRenderMs": 53
+    "wallMs": 7400,
+    "maxTileRenderMs": 61
    },
    "longgang": {
     "samples": 62287,
@@ -77283,10 +77283,10 @@
     "renders": 328,
     "tiles": 328,
     "missingChunks": 0,
-    "elapsedMs": 12882,
+    "elapsedMs": 12584,
     "quality": "high",
-    "wallMs": 15602,
-    "maxTileRenderMs": 50
+    "wallMs": 15463,
+    "maxTileRenderMs": 49
    }
   },
   "pageErrors": []
@@ -77960,6 +77960,7 @@
     "name": "坂雪岗大道",
     "value": 260,
     "note": "0.4.12 被坂田站 block 盖住 260 m；同一机位",
+    "beforePath": "/root/bus-map-audit-evidence/before-1.png",
     "path": "/root/bus-map-audit-evidence/fixed-1-46828106.png"
    },
    {
@@ -77974,6 +77975,7 @@
     "name": "坂雪岗大道",
     "value": 260,
     "note": "0.4.12 被贝尔路站 block 盖住 260 m；同一机位",
+    "beforePath": "/root/bus-map-audit-evidence/before-2.png",
     "path": "/root/bus-map-audit-evidence/fixed-2-1463853516.png"
    },
    {
@@ -77988,6 +77990,7 @@
     "name": "坂雪岗大道",
     "value": 190,
     "note": "0.4.12 被岗头站 block 盖住 190 m；同一机位",
+    "beforePath": "/root/bus-map-audit-evidence/before-3.png",
     "path": "/root/bus-map-audit-evidence/fixed-3-948167846.png"
    },
    {
@@ -78002,6 +78005,7 @@
     "name": "坂雪岗大道",
     "value": 90,
     "note": "0.4.12 被华为站 block 盖住 90 m；同一机位",
+    "beforePath": "/root/bus-map-audit-evidence/before-4.png",
     "path": "/root/bus-map-audit-evidence/fixed-4-727096113.png"
    },
    {

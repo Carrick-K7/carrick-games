@@ -1,7 +1,7 @@
 # Carrick Bus Sim · 走廊地图建模合理性审计（0.4.14）
 
-- 生成时间：2026-11-30T18:49:16.384Z
-- 代码版本：6a20d6092a488fd6c960602b306479286e9162f4（bus-sim 0.4.14）
+- 生成时间：2026-11-30T19:04:04.524Z
+- 代码版本：c88c1bba273ddf4d61a61bfca16f718df49fb57d（bus-sim 0.4.14）
 - 走廊：6 条线路（M288/M198/M584 × 去/回）两侧 400 m 缓冲区的并集
 - 分母：2927 条 Drivable way / 843.1 km / 82902 个 10 m 采样点
 - 本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。
@@ -39,7 +39,7 @@
 - 分母：走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列。按任务给的 8 个等级单列（见 2.2），link/living_street 仍计入 Drivable 分母，避免把匝道从「可行驶道路」里漏掉。
 - 采样：中心线每 10 m 一个采样点；每 5 m 一个横断面，横向 0.5 m 步长；横断面最外侧采样点落在路缘上，缺失时先向中心线回探 0.1 m（与「缝隙 >0.1 m」阈值同口径），再判定为缝隙。
 - 覆盖：两个口径：表面覆盖=该点有沥青/路口补面（允许 0.1 m 接缝探针）；可见覆盖=没有被人行道/路缘或渲染出的建筑盖住（tunnel/covered way 豁免建筑规则）。
-- 身份渲染：每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量。本次 450 次 500×500 渲染、450 个 chunk tile、18.1 s，和几何结果逐点对比 **0 个不一致**。
+- 身份渲染：每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量。本次 450 次 500×500 渲染、450 个 chunk tile、17.8 s，和几何结果逐点对比 **0 个不一致**。
 - 凭空造路：只查最上层沥青：面片质心必须离 OSM 中心线 ≤3 m；已登记高德补线与路口 fan 补面单列，不算凭空造路。
 - 宽度：已建面片四边形的横断面宽度 vs pack 构建器用的 OSM lanes/width 映射（同一函数）；OSM 自身 lanes/width 冲突另列。
 - 建筑：建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；0.4.14 起 pack 构建期用同一份路面 plan 从 footprint 里扣掉沥青，所以这项是对「建出来的数据」的独立复核，不是对构建算法的同义反复。
@@ -191,13 +191,15 @@
 
 0.4.12 这张图上是三米高的地铁站体块盖住车道；同一机位、同一宽度，0.4.14 路面露出来。
 
-| 标题 | 说明 | 文件 |
+| 标题 | 0.4.12（改前） | 0.4.14（改后） |
 |---|---|---|
-| 回归机位 | 坂雪岗大道 260 m · 里程 10–270 m | 0.4.12 被坂田站 block 盖住 260 m；同一机位 | [fixed-1-46828106.png](</root/bus-map-audit-evidence/fixed-1-46828106.png>) |
-| 回归机位 | 坂雪岗大道 260 m · 里程 700–960 m | 0.4.12 被贝尔路站 block 盖住 260 m；同一机位 | [fixed-2-1463853516.png](</root/bus-map-audit-evidence/fixed-2-1463853516.png>) |
-| 回归机位 | 坂雪岗大道 190 m · 里程 470–660 m | 0.4.12 被岗头站 block 盖住 190 m；同一机位 | [fixed-3-948167846.png](</root/bus-map-audit-evidence/fixed-3-948167846.png>) |
-| 回归机位 | 坂雪岗大道 90 m · 里程 810–900 m | 0.4.12 被华为站 block 盖住 90 m；同一机位 | [fixed-4-727096113.png](</root/bus-map-audit-evidence/fixed-4-727096113.png>) |
-| 回归机位 | 坂雪岗大道 70 m · 里程 0–70 m | 0.4.12 被竹村站 block 盖住 70 m；同一机位 | [fixed-5-388700395.png](</root/bus-map-audit-evidence/fixed-5-388700395.png>) |
+| 坂雪岗大道 260 m · 里程 10–270 m | [before-1.png](</root/bus-map-audit-evidence/before-1.png>) | [fixed-1-46828106.png](</root/bus-map-audit-evidence/fixed-1-46828106.png>) |
+| 坂雪岗大道 260 m · 里程 700–960 m | [before-2.png](</root/bus-map-audit-evidence/before-2.png>) | [fixed-2-1463853516.png](</root/bus-map-audit-evidence/fixed-2-1463853516.png>) |
+| 坂雪岗大道 190 m · 里程 470–660 m | [before-3.png](</root/bus-map-audit-evidence/before-3.png>) | [fixed-3-948167846.png](</root/bus-map-audit-evidence/fixed-3-948167846.png>) |
+| 坂雪岗大道 90 m · 里程 810–900 m | [before-4.png](</root/bus-map-audit-evidence/before-4.png>) | [fixed-4-727096113.png](</root/bus-map-audit-evidence/fixed-4-727096113.png>) |
+| 坂雪岗大道 70 m · 里程 0–70 m | （0.4.12 抽检未收录该机位） | [fixed-5-388700395.png](</root/bus-map-audit-evidence/fixed-5-388700395.png>) |
+
+改前机位来自 0.4.12 报告第 9 节的同名证据（「before-*.png」为原图副本，避免后续审计覆盖）。固定宽度 220 m、正交俯视、20 m 比例尺，坐标系与颜色完全一致。
 
 ### 9.2 常规抽检（15 张）
 
