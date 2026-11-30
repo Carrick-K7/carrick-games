@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
 
 test('Carrick Bus Sim release loads frozen packs and usable native controls', async ({ page }) => {
@@ -221,4 +223,118 @@ test('Carrick Bus Sim chase camera keeps up with the bus at shell frame rates', 
   expect(camera!.view).toBe('follow');
   expect(camera!.frameDeltaSeconds, `frameDeltaSeconds=${camera!.frameDeltaSeconds}`).toBeGreaterThan(0);
   expect(camera!.distanceToBusMeters, `distanceToBusMeters=${camera!.distanceToBusMeters} position=${camera!.position.join(',')}`).toBeLessThanOrEqual(40);
+});
+
+type LightStateAudit = {
+  left: boolean; right: boolean; brake: boolean; position: boolean; phaseOn: boolean;
+  turnLeftInput: boolean; turnRightInput: boolean;
+  intensity: { turn: number; turnOff: number; brake: number; brakeOff: number; position: number };
+}
+type LampAudit = {
+  __CARRICK_BUS_SIM_AUDIT__?: {
+    lights: () => LightStateAudit | null
+    doorSide: () => { side: 'left' | 'right'; lateralMeters: number } | null
+    setMode: (mode: 'auto' | 'manual') => unknown
+    setManualInput: (input: { throttle?: boolean; brake?: boolean; left?: boolean; right?: boolean }) => unknown
+    setRunning: (running: boolean) => unknown
+    getState: () => { speedKmh: number; doors: { state: string } }
+  }
+}
+
+test('K8 lamps follow the driving state and the doors stay on the right side', async ({ page }) => {
+  test.setTimeout(180_000);
+  const release = builtCatalog().games.find(game => game.id === 'bus-sim');
+  if (!release) throw new Error('bus-sim is not in the built catalog');
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
+
+  const read = () => page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.lights() ?? null);
+  const sample = async (milliseconds: number) => {
+    const samples: LightStateAudit[] = [];
+    const deadline = Date.now() + milliseconds;
+    while (Date.now() < deadline) {
+      const state = await read();
+      if (state) samples.push(state);
+      await page.waitForTimeout(50);
+    }
+    return samples;
+  };
+
+  // Stationary, no input: both indicators dark for 2 s (the 0.4.1 lamps were always on).
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setRunning(true));
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setMode('manual'));
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ throttle: false, brake: false, left: false, right: false }));
+  const idle = await sample(2_000);
+  expect(idle.length).toBeGreaterThan(10);
+  expect(idle.every(state => !state.left && !state.right), 'stationary indicators must be dark').toBe(true);
+  expect(idle.every(state => state.position), 'position lamps must be always on').toBe(true);
+  expect(idle.every(state => !state.brake), 'brake lamp must be dark with no brake input').toBe(true);
+
+  // Left indicator: only the left side blinks, and the 1.5 Hz cycle is visible.
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ left: true }));
+  const leftSamples = await sample(1_800);
+  expect(leftSamples.some(state => state.left), 'left indicator never lit').toBe(true);
+  expect(leftSamples.some(state => !state.left), 'left indicator never dark (no blink)').toBe(true);
+  expect(leftSamples.every(state => !state.right), 'right indicator must stay dark while turning left').toBe(true);
+  const leftCycle = leftSamples.filter(state => state.left).length / leftSamples.length;
+  expect(leftCycle, `left duty=${leftCycle.toFixed(2)}`).toBeGreaterThan(0.25);
+  expect(leftCycle, `left duty=${leftCycle.toFixed(2)}`).toBeLessThan(0.75);
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ left: false }));
+
+  // Right indicator: mirror behaviour.
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ right: true }));
+  const rightSamples = await sample(1_800);
+  expect(rightSamples.some(state => state.right)).toBe(true);
+  expect(rightSamples.some(state => !state.right)).toBe(true);
+  expect(rightSamples.every(state => !state.left)).toBe(true);
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ right: false }));
+
+  // Brake lamp: on while the pedal is applied, off when released; brighter than position.
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ brake: true }));
+  await page.waitForTimeout(400);
+  const braking = await read();
+  expect(braking?.brake, 'brake lamp must light while braking').toBe(true);
+  expect(braking!.intensity.brake).toBeGreaterThan(braking!.intensity.position);
+  await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.setManualInput({ brake: false }));
+  // The pedal releases at its physical rate, so give it a real (bounded) window.
+  await page.waitForFunction(() => {
+    const state = (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.lights();
+    return state?.brake === false;
+  }, undefined, { timeout: 3_000 });
+  const released = await read();
+  expect(released?.brake, 'brake lamp must go dark when released').toBe(false);
+
+  // 0.4.2 B3: the doors are on the right of the bus on all three lines.
+  const doorSides: Array<{ line: string; side: 'left' | 'right'; lateralMeters: number }> = [];
+  for (const [line, firstStop] of [['m288', '坂田旭景佳园总站'], ['m198', '皇庭广场公交首末站'], ['m584', '观景路中']] as const) {
+    if (line !== 'm288') {
+      await page.locator(`[data-bus-line="${line}"]`).click();
+      await expect(page.locator('[data-bus="current"]')).toContainText(firstStop, { timeout: 60_000 });
+      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+    }
+    const side = await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.doorSide() ?? null);
+    expect(side, `${line} door side missing`).not.toBeNull();
+    expect(side!.side, `${line} doors must be on the right`).toBe('right');
+    expect(side!.lateralMeters, `${line} door lateral`).toBeGreaterThan(1.0);
+    expect(side!.lateralMeters, `${line} door lateral`).toBeLessThan(1.25);
+    doorSides.push({ line, side: side!.side, lateralMeters: side!.lateralMeters });
+  }
+
+  const evidenceDir = process.env.BUS_EVIDENCE_DIR;
+  if (evidenceDir) {
+    mkdirSync(evidenceDir, { recursive: true });
+    writeFileSync(join(evidenceDir, 'lights-stages.json'), JSON.stringify({
+      capturedAt: new Date().toISOString(),
+      idle: { samples: idle.length, allDark: idle.every(state => !state.left && !state.right), positionOn: idle.every(state => state.position), brakeOff: idle.every(state => !state.brake) },
+      left: { samples: leftSamples.length, on: leftSamples.filter(state => state.left).length, off: leftSamples.filter(state => !state.left).length, rightNeverLit: leftSamples.every(state => !state.right) },
+      right: { samples: rightSamples.length, on: rightSamples.filter(state => state.right).length, off: rightSamples.filter(state => !state.right).length, leftNeverLit: rightSamples.every(state => !state.left) },
+      brake: { whileBraking: braking?.brake, afterRelease: released?.brake, brakeIntensity: braking?.intensity.brake, positionIntensity: braking?.intensity.position },
+      doorSides,
+    }, null, 2));
+    await page.screenshot({ path: join(evidenceDir, 'production-042-lights.png') });
+  }
+  expect(errors).toEqual([]);
 });

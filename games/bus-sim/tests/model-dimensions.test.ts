@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { buildK8Bus, K8_MODEL, measureK8Bus, type K8ModelAudit } from '../src/bus-model';
 
 /**
@@ -128,5 +129,44 @@ describe('K8 model envelope (W17-4)', () => {
   it('prints the measured audit for the evidence table', () => {
     const { audit } = auditFor('high');
     console.log('[model-audit] ' + JSON.stringify(audit));
+  });
+});
+
+/**
+ * 0.4.2 B3: the passenger doors must be on the right-hand side of the bus in the
+ * world frame (kerb side when driving on the right), not on the left where 0.4.1
+ * had them. The check uses the real hinge world position, so moving the geometry
+ * without updating the claim cannot pass it.
+ */
+describe('K8 door side (0.4.2 B3)', () => {
+  const RIGHT = (heading: number) => new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
+
+  it('puts the front and middle doors on the right of the bus for every heading', () => {
+    for (const heading of [0, Math.PI / 2, 1.1, -2.3]) {
+      const model = buildK8Bus('low');
+      const root = new THREE.Group();
+      root.add(model.root);
+      root.rotation.y = Math.atan2(Math.cos(heading), -Math.sin(heading));
+      root.updateMatrixWorld(true);
+      const right = RIGHT(heading);
+      for (const [name, door] of Object.entries(model.doors)) {
+        const hinge = (door.userData.leaves as THREE.Group[])[0];
+        const world = hinge.getWorldPosition(new THREE.Vector3());
+        world.y = 0;
+        const lateral = world.dot(right) - root.position.dot(right);
+        // The hinge sits just inside the 1.25 m body side; 1.0 m is the acceptance floor.
+        expect(lateral, `${name} at heading ${heading.toFixed(2)}`).toBeGreaterThan(1.0);
+        expect(lateral, `${name} at heading ${heading.toFixed(2)}`).toBeLessThan(1.25);
+      }
+    }
+  });
+
+  it('keeps the audit side in sync with the geometry', () => {
+    const audit = measureK8Bus(buildK8Bus('low'));
+    for (const door of [audit.doors.front, audit.doors.middle]) {
+      expect(door.side).toBe('right');
+      expect(door.lateralOffsetM).toBeLessThan(0);
+      expect(Math.abs(door.lateralOffsetM)).toBeGreaterThan(1.0);
+    }
   });
 });

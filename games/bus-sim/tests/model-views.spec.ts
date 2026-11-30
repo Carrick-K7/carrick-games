@@ -16,7 +16,10 @@ import type { OrthographicView } from '../src/model-views';
  * the render-path check (software GL in CI included).
  */
 
-interface K8DoorAudit { widthM: number; heightM: number; thresholdM: number; centerZM: number; leafCount: number; swingDeg: number }
+interface K8DoorAudit {
+  widthM: number; heightM: number; thresholdM: number; centerZM: number;
+  side: 'right'; lateralOffsetM: number; leafCount: number; swingDeg: number;
+}
 interface K8ModelAudit {
   model: string
   dimensions: { lengthM: number; widthM: number; heightM: number }
@@ -58,7 +61,7 @@ interface BusAuditHandle {
   modelAudit: () => K8ModelAudit | null
   orthographicSnapshot: (
     view: OrthographicView,
-    options?: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean },
+    options?: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean; face?: 'door' | 'far' },
   ) => OrthographicResult
 }
 
@@ -93,7 +96,7 @@ function pngBytes(dataUrl: string): Buffer {
 type Page = Parameters<Parameters<typeof test>[1]>[0]['page'];
 
 /** Render one frame through the real audit hook and measure what actually reached the pixels. */
-async function capture(page: Page, view: OrthographicView, options: { doorsOpen?: boolean } = {}): Promise<Capture> {
+async function capture(page: Page, view: OrthographicView, options: { doorsOpen?: boolean; face?: 'door' | 'far' } = {}): Promise<Capture> {
   return page.evaluate(async ({ view, options }) => {
     const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__;
     const shot = handle.orthographicSnapshot(view, options);
@@ -163,7 +166,7 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
   test.setTimeout(240_000);
   const release = builtCatalog().games.find(game => game.id === 'bus-sim');
   if (!release) throw new Error('bus-sim is not in the built catalog');
-  const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-037-model';
+  const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-042-model';
   mkdirSync(evidenceDir, { recursive: true });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -202,6 +205,9 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
   near(audit.wheel.archToDiameterRatio, ACCEPTANCE.archToDiameterRatio, 0.05, 'arch/wheel');
   near(audit.wheel.diameterToHeightRatio, ACCEPTANCE.diameterToHeightRatio, 0.05, 'wheel/height');
   for (const [door, width] of [[audit.doors.front, ACCEPTANCE.frontDoorWidthM], [audit.doors.middle, ACCEPTANCE.middleDoorWidthM]] as const) {
+    // 0.4.2 B3: both doors sit on the right-hand side (body local -X).
+    expect(door.side).toBe('right');
+    expect(door.lateralOffsetM).toBeLessThan(-1);
     expect(door.leafCount).toBe(2);
     expect(door.swingDeg).toBe(72);
     near(door.widthM, width, 0.02, 'door width');
@@ -297,7 +303,25 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
   expect(reproducibility.changed, 'the closed side frame must be byte-stable between calls').toBe(0);
   console.log(`[model-views] door-open diff: ${doorDiff.changed}/${doorDiff.total} px changed`);
 
-  writeFileSync(join(evidenceDir, 'model-audit-037.json'), JSON.stringify({
+  // 0.4.2 B3: the right-hand door side and the far side must both render, and they
+  // cannot be the same picture: the doors only exist on the right of the bus.
+  const far = await capture(page, 'side', { face: 'far' });
+  expect(far.shot.view).toBe('side');
+  expect(far.shot.gridStepM).toBe(1);
+  expect(far.shot.widthMeters).toBeCloseTo(11.6, 2);
+  expect(far.pixels.bodyFraction, 'far side body coverage').toBeGreaterThan(0.5);
+  const farBytes = pngBytes(far.shot.dataUrl);
+  const farFile = join(evidenceDir, 'bus-k8-side-far.png');
+  writeFileSync(farFile, farBytes);
+  evidence.sideFar = {
+    ...far.shot, dataUrl: undefined, file: farFile, png: pngSize(far.shot.dataUrl), pixels: far.pixels,
+    bytes: farBytes.length, sha256: createHash('sha256').update(farBytes).digest('hex'),
+  };
+  const sideVsFar = await diffFrames(page, closedSide.shot.dataUrl, far.shot.dataUrl);
+  expect(sideVsFar.changed, 'door side and far side must not be the same frame').toBeGreaterThan(sideVsFar.total * 0.02);
+  console.log(`[model-views] far side: body=${(far.pixels.bodyFraction * 100).toFixed(1)}% diff=${sideVsFar.changed}/${sideVsFar.total} -> ${farFile}`);
+
+  writeFileSync(join(evidenceDir, 'model-audit-042.json'), JSON.stringify({
     capturedAt: new Date().toISOString(),
     url: 'http://localhost/#/bus-sim',
     release: { id: release.id, version: release.version, revision: release.revision },

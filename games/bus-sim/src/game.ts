@@ -159,6 +159,8 @@ export class BusGame extends BaseGame {
     (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
       getState: state,
       diagnostics: () => this.getDiagnostics(),
+      lights: () => this.scene?.lightsSnapshot() ?? null,
+      doorSide: () => this.scene?.doorWorldSide() ?? null,
       lineId: () => this.lineId,
       frames: () => this.frames,
       sceneDebug: () => this.scene?.debugState() ?? null,
@@ -179,7 +181,7 @@ export class BusGame extends BaseGame {
       },
       wheelState: () => this.scene?.wheelState() ?? null,
       modelAudit: () => this.scene?.modelAudit() ?? null,
-      orthographicSnapshot: (view: OrthographicView, options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean } = {}) => {
+      orthographicSnapshot: (view: OrthographicView, options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean; face?: 'door' | 'far' } = {}) => {
         if (!this.scene) throw new Error('bus scene not ready');
         return this.scene.orthographicSnapshot(view, options);
       },

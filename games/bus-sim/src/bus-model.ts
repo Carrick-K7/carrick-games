@@ -81,12 +81,24 @@ export const K8_MODEL = {
 
 const DOOR_SWING_RAD = K8_MODEL.doorSwingDeg * Math.PI / 180;
 
+export interface K8Lights {
+  /** Front amber turn lamps; +X body side is the left of the bus. */
+  frontTurn: Record<'left' | 'right', THREE.Mesh>;
+  /** Rear amber turn lamps. */
+  rearTurn: Record<'left' | 'right', THREE.Mesh>;
+  /** Rear red lamp: dim position light, bright when braking. */
+  brake: Record<'left' | 'right', THREE.Mesh>;
+  /** Front white position lamps. */
+  position: Record<'left' | 'right', THREE.Mesh>;
+}
+
 export interface K8BusModel {
   root: THREE.Group;
   body: THREE.Group;
   doors: { front: THREE.Group; middle: THREE.Group };
   wheels: THREE.Group[];
   axles: { frontZ: number; rearZ: number };
+  lights: K8Lights;
   setDoors(front: number, middle: number): void;
 }
 
@@ -96,6 +108,10 @@ export interface K8DoorAudit {
   thresholdM: number;
   /** Door centre along the body axis, positive toward the front bumper (m). */
   centerZM: number;
+  /** 0.4.2: which side of the bus the door serves; the right side is -X body local. */
+  side: 'right';
+  /** Door hinge lateral offset in body local metres (-X = right of the bus). */
+  lateralOffsetM: number;
   leafCount: number;
   swingDeg: number;
 }
@@ -284,14 +300,19 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
       rakeDeg = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(paneBounds.max.z - paneBounds.min.z), Math.abs(paneBounds.max.y - paneBounds.min.y)));
     }
 
-    const doorAudit = (door: THREE.Group): K8DoorAudit => ({
-      widthM: auditNumber(Number(door.userData.openingWidthM)),
-      heightM: auditNumber(Number(door.userData.openingHeightM)),
-      thresholdM: auditNumber(Number(door.userData.thresholdM)),
-      centerZM: auditNumber(door.position.z),
-      leafCount: (door.userData.leaves as THREE.Group[] | undefined ?? []).length,
-      swingDeg: Number(door.userData.swingDeg),
-    });
+    const doorAudit = (door: THREE.Group): K8DoorAudit => {
+      const hinge = (door.userData.leaves as THREE.Group[] | undefined ?? [])[0];
+      return {
+        widthM: auditNumber(Number(door.userData.openingWidthM)),
+        heightM: auditNumber(Number(door.userData.openingHeightM)),
+        thresholdM: auditNumber(Number(door.userData.thresholdM)),
+        centerZM: auditNumber(door.position.z),
+        side: 'right',
+        lateralOffsetM: auditNumber(hinge ? hinge.position.x : -1),
+        leafCount: (door.userData.leaves as THREE.Group[] | undefined ?? []).length,
+        swingDeg: Number(door.userData.swingDeg),
+      };
+    };
     const pillarWidths = pillars.map(pillar => (pillar.geometry as THREE.BoxGeometry).parameters?.depth ?? 0).filter(width => width > 0);
     const pillarWidthM = pillarWidths.length ? pillarWidths.reduce((sum, value) => sum + value, 0) / pillarWidths.length : 0;
     const windowBottomM = windowBounds.isEmpty() ? 0 : windowBounds.min.y;
@@ -382,7 +403,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const middleDoorCenter = -0.7, middleDoorWidth = K8_MODEL.middleDoorWidthM;
   const frontDoorStart = frontDoorCenter - frontDoorWidth / 2, frontDoorEnd = frontDoorCenter + frontDoorWidth / 2;
   const middleDoorStart = middleDoorCenter - middleDoorWidth / 2, middleDoorEnd = middleDoorCenter + middleDoorWidth / 2;
-  const rightSegments: Array<[number, number]> = [
+  // 0.4.2: the door side (-X, right of the bus) is the segmented wall; the far
+  // side (+X) is a continuous wall, otherwise the doors would sit on solid panels
+  // and the far side would show two black holes where the openings are.
+  const doorSegments: Array<[number, number]> = [
     [-wallEnd, middleDoorStart], [middleDoorEnd, frontDoorStart], [frontDoorEnd, wallEnd],
   ];
   const frontArchStart = frontAxleZ - archHalf, frontArchEnd = frontAxleZ + archHalf;
@@ -429,11 +453,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     body.add(box(0.012, 0.045, len, sky, quality, { x: side * (wallHalf - 0.006), y: 1.055, z: (zFrom + zTo) / 2 }));
   };
 
-  addWall(-1, -wallEnd, wallEnd);
-  for (const [from, to] of rightSegments) addWall(1, from, to);
-  addSkirt(-1, -wallEnd, rearArchStart); addSkirt(-1, rearArchEnd, frontArchStart); addSkirt(-1, frontArchEnd, wallEnd);
-  addSkirt(1, -wallEnd, rearArchStart); addSkirt(1, rearArchEnd, middleDoorStart);
-  addSkirt(1, middleDoorEnd, frontArchStart); addSkirt(1, frontArchEnd, frontDoorStart); addSkirt(1, frontDoorEnd, wallEnd);
+  addWall(1, -wallEnd, wallEnd);
+  for (const [from, to] of doorSegments) addWall(-1, from, to);
+  addSkirt(1, -wallEnd, rearArchStart); addSkirt(1, rearArchEnd, frontArchStart); addSkirt(1, frontArchEnd, wallEnd);
+  addSkirt(-1, -wallEnd, rearArchStart); addSkirt(-1, rearArchEnd, middleDoorStart);
+  addSkirt(-1, middleDoorEnd, frontArchStart); addSkirt(-1, frontArchEnd, frontDoorStart); addSkirt(-1, frontDoorEnd, wallEnd);
 
   // A 柱：把前挡和侧窗真正分开，侧窗带止于 A 柱后。外表面与车身同宽（1.25 m）。
   for (const side of [-1, 1] as const) {
@@ -469,10 +493,19 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   // 路牌、灯组、格栅、保险杠、车牌。
   const destination = textPlane(`${lineName}  ${livery.destination ?? '文澜'}`, 2.18, 0.34, '#ffbe45', '#0e0e0e', 54);
   destination.mesh.position.set(0, 2.73, 5.2455); body.add(destination.mesh);
+  const lampParts: {
+    frontTurn: Partial<Record<'left' | 'right', THREE.Mesh>>;
+    rearTurn: Partial<Record<'left' | 'right', THREE.Mesh>>;
+    brake: Partial<Record<'left' | 'right', THREE.Mesh>>;
+    position: Partial<Record<'left' | 'right', THREE.Mesh>>;
+  } = { frontTurn: {}, rearTurn: {}, brake: {}, position: {} };
   for (const side of [-1, 1] as const) {
+    const key = side > 0 ? 'left' : 'right';
     body.add(rounded(0.72, 0.26, 0.04, 0.05, dark, quality, { x: side * 0.86, y: 0.76, z: 5.224 }));
-    body.add(box(0.32, 0.11, 0.003, 0xf8f2d6, quality, { x: side * 0.94, y: 0.79, z: 5.2435, emissive: 0x4a4322 }));
-    body.add(box(0.17, 0.08, 0.003, amber, quality, { x: side * 0.71, y: 0.78, z: 5.2435, emissive: 0x3a2408 }));
+    const headlamp = box(0.32, 0.11, 0.003, 0xf8f2d6, quality, { x: side * 0.94, y: 0.79, z: 5.2435, emissive: 0x4a4322 });
+    body.add(headlamp); lampParts.position[key] = headlamp;
+    const frontTurn = box(0.17, 0.08, 0.003, amber, quality, { x: side * 0.71, y: 0.78, z: 5.2435, emissive: 0x3a2408 });
+    body.add(frontTurn); lampParts.frontTurn[key] = frontTurn;
     body.add(box(0.08, 0.06, 0.003, red, quality, { x: side * 1.08, y: 0.55, z: 5.2435, emissive: 0x2a0504 }));
   }
   const frontBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: 5.175 });
@@ -496,9 +529,12 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const rearDisplay = textPlane(lineName, 2.14, 0.32, '#ffbe45', '#0e0e0e', 62);
   rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.73, -5.2455); body.add(rearDisplay.mesh);
   for (const side of [-1, 1] as const) {
+    const key = side > 0 ? 'left' : 'right';
     body.add(rounded(0.36, 0.58, 0.04, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: -5.224 }));
-    body.add(box(0.27, 0.4, 0.003, red, quality, { x: side * 0.94, y: 0.98, z: -5.2435, emissive: 0x3a0a07 }));
-    body.add(box(0.22, 0.08, 0.003, amber, quality, { x: side * 0.94, y: 0.74, z: -5.2435, emissive: 0x2a1a04 }));
+    const tail = box(0.27, 0.4, 0.003, red, quality, { x: side * 0.94, y: 0.98, z: -5.2435, emissive: 0x3a0a07 });
+    body.add(tail); lampParts.brake[key] = tail;
+    const rearTurn = box(0.22, 0.08, 0.003, amber, quality, { x: side * 0.94, y: 0.74, z: -5.2435, emissive: 0x2a1a04 });
+    body.add(rearTurn); lampParts.rearTurn[key] = rearTurn;
   }
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
   const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
@@ -577,12 +613,16 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   }
 
   // ---- 车门：真开洞 + 门槽 + 双内摆门叶，门楣带门灯；门洞/门槛尺寸进 audit ----
+  // 0.4.2: the doors are on the RIGHT-hand side of the bus (kerb side in China).
+  // Body local +X is the left side, so every door part lives on -X; the hinges and
+  // the inward swing therefore mirror relative to the 0.4.1 model.
+  const doorSide = -1;
   const makeDoor = (name: string, center: number, opening: number) => {
     const group = new THREE.Group(); group.name = name; group.position.z = center;
     const threshold = K8_MODEL.doorThresholdM, doorHeight = K8_MODEL.doorHeightM;
     const leafWidth = opening / 2 - 0.005;
     const makeLeaf = (pivotZ: number, toward: 1 | -1) => {
-      const hinge = new THREE.Group(); hinge.position.set(wallHalf - 0.062, 0, pivotZ);
+      const hinge = new THREE.Group(); hinge.position.set(doorSide * (wallHalf - 0.062), 0, pivotZ);
       const panel = new THREE.Group(); panel.position.z = toward * leafWidth / 2;
       panel.add(box(0.04, 0.64, leafWidth - 0.02, blue, quality, { y: threshold + 0.32 }));
       panel.add(box(0.04, 0.10, leafWidth, white, quality, { y: threshold + 0.69 }));
@@ -599,20 +639,20 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     group.add(frontLeaf, rearLeaf);
     // 门槽：门框内缩 6 cm，门叶坐在槽里，外侧留一圈深色胶条。
     for (const z of [center - opening / 2 + 0.03, center + opening / 2 - 0.03]) {
-      body.add(box(0.08, 2.12, 0.06, white, quality, { x: wallHalf - 0.04, y: 1.45, z }));
+      body.add(box(0.08, 2.12, 0.06, white, quality, { x: doorSide * (wallHalf - 0.04), y: 1.45, z }));
     }
-    body.add(box(0.09, 0.24, opening, white, quality, { x: wallHalf - 0.045, y: threshold + doorHeight + 0.12, z: center }));
-    body.add(box(0.08, 0.12, opening, blue, quality, { x: wallHalf - 0.04, y: 0.31, z: center }));
-    body.add(box(0.05, 0.05, 0.2, amber, quality, { x: wallHalf - 0.025, y: 2.56, z: center, emissive: 0x3a2408 }));
+    body.add(box(0.09, 0.24, opening, white, quality, { x: doorSide * (wallHalf - 0.045), y: threshold + doorHeight + 0.12, z: center }));
+    body.add(box(0.08, 0.12, opening, blue, quality, { x: doorSide * (wallHalf - 0.04), y: 0.31, z: center }));
+    body.add(box(0.05, 0.05, 0.2, amber, quality, { x: doorSide * (wallHalf - 0.025), y: 2.56, z: center, emissive: 0x3a2408 }));
     // 内侧暗腔与不锈钢门槛（一级踏步面 = 0.34 m）。
-    body.add(box(0.05, doorHeight, opening - 0.04, cabin, quality, { x: 1.15, y: threshold + doorHeight / 2, z: center }));
-    body.add(box(0.30, 0.04, opening - 0.08, silver, quality, { x: wallHalf - 0.15, y: threshold - 0.02, z: center }));
-    body.add(box(0.02, 0.03, opening - 0.08, amber, quality, { x: wallHalf - 0.011, y: threshold + 0.005, z: center }));
+    body.add(box(0.05, doorHeight, opening - 0.04, cabin, quality, { x: doorSide * 1.15, y: threshold + doorHeight / 2, z: center }));
+    body.add(box(0.30, 0.04, opening - 0.08, silver, quality, { x: doorSide * (wallHalf - 0.15), y: threshold - 0.02, z: center }));
+    body.add(box(0.02, 0.03, opening - 0.08, amber, quality, { x: doorSide * (wallHalf - 0.011), y: threshold + 0.005, z: center }));
     // 外圈胶条：让门槽从远处也看得出来。
     for (const z of [center - opening / 2, center + opening / 2]) {
-      body.add(box(0.012, 2.14, 0.035, dark, quality, { x: wallHalf - 0.006, y: 1.46, z }));
+      body.add(box(0.012, 2.14, 0.035, dark, quality, { x: doorSide * (wallHalf - 0.006), y: 1.46, z }));
     }
-    body.add(box(0.012, 0.035, opening, dark, quality, { x: wallHalf - 0.006, y: threshold + doorHeight + 0.02, z: center }));
+    body.add(box(0.012, 0.035, opening, dark, quality, { x: doorSide * (wallHalf - 0.006), y: threshold + doorHeight + 0.02, z: center }));
     group.userData.leaves = [frontLeaf, rearLeaf];
     group.userData.openingWidthM = opening;
     group.userData.openingHeightM = doorHeight;
@@ -627,8 +667,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   // ---- 线路标识（按当前线路） ----
   const rightSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
   rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.002, 1.27, 2.35); body.add(rightSide.mesh);
+  // 0.4.2: the line decal on the door side sits between the two doors, so it cannot
+  // float across the front-door opening now that the doors moved to -X.
   const leftSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
-  leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - 0.002, 1.27, 3.1); body.add(leftSide.mesh);
+  leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - 0.002, 1.27, 1.5); body.add(leftSide.mesh);
   if (detailed) {
     const operator = textPlane('西部公汽', 0.95, 0.22, '#f4f8fb', '#0b4f96', 48);
     operator.mesh.rotation.y = Math.PI / 2; operator.mesh.position.set(wallHalf + 0.002, 1.27, -3.7); body.add(operator.mesh);
@@ -638,13 +680,21 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     for (const [door, progress] of [[frontDoor, front], [middleDoor, middle]] as const) {
       const leaves = door.userData.leaves as THREE.Group[];
       const angle = Math.max(0, Math.min(1, progress)) * DOOR_SWING_RAD;
-      leaves[0].rotation.y = angle;
-      leaves[1].rotation.y = -angle;
+      // Mirror the inward swing for the right-hand side: a positive hinge
+      // rotation would swing the leaves OUT of the body there.
+      leaves[0].rotation.y = -angle;
+      leaves[1].rotation.y = angle;
     }
   };
 
   const axles = { frontZ: frontAxleZ, rearZ: rearAxleZ };
   root.userData.spec = { length, width, height, wheelbase: K8_MODEL.wheelbaseM, wheelRadius, pbr, model: K8_MODEL.model };
   root.userData.axles = axles;
-  return { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, setDoors };
+  const lights: K8Lights = {
+    frontTurn: { left: lampParts.frontTurn.left!, right: lampParts.frontTurn.right! },
+    rearTurn: { left: lampParts.rearTurn.left!, right: lampParts.rearTurn.right! },
+    brake: { left: lampParts.brake.left!, right: lampParts.brake.right! },
+    position: { left: lampParts.position.left!, right: lampParts.position.right! },
+  };
+  return { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, lights, setDoors };
 }

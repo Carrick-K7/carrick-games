@@ -74,6 +74,28 @@ export const K8_MASS_KG = k8OperatingMassKg();
 export const K8_MAX_SPEED_KMH = K8_SPECS.maxSpeedKmh;
 export const K8_WHEELBASE_M = K8_SPECS.wheelbaseM;
 export const K8_MAX_STEER_RAD = K8_DYNAMICS.maxSteerAngleRad;
+/**
+ * 0.4.2 C10: passive body heave. The 0.4.1 model added two fixed sine waves to the
+ * clock, so the bus kept bobbing forever, including at a standstill. The body is
+ * now a damped spring excited by road roughness (scaled by speed) and by
+ * longitudinal acceleration; with no excitation it settles in well under 3 s.
+ */
+export const K8_HEAVE = {
+  /** Suspension stiffness, s^-2 (≈2 Hz body mode). */
+  stiffness: 160,
+  /** Damping coefficient, s^-1 (ζ ≈ 0.71 at the 2 Hz mode). */
+  damping: 18,
+  /** Road excitation at the 2.2 rad/s and 8.5 rad/s roughness modes (m). */
+  roadLow: 0.005,
+  roadHigh: 0.010,
+  /** Speed at which road excitation reaches full amplitude (m/s). */
+  speedScaleMps: 4,
+  /** Heave response to longitudinal acceleration (m per m/s²). */
+  accelGain: 0.003,
+  /** Excitation cap from acceleration so hard stops still look like a bus. */
+  accelLimitM: 0.02,
+} as const;
+
 /** First-order response of the auto-mode yaw rate (seconds). */
 export const AUTO_YAW_TAU_S = 0.15;
 /** Physical yaw-rate limit of the K8 at a given speed. */
@@ -153,6 +175,7 @@ export class BusSimulation {
   private pitch = 0;
   private roll = 0;
   private heave = 0;
+  private heaveVelocity = 0;
   private longitudinalAccel = 0;
   private lateralAccel = 0;
 
@@ -171,7 +194,7 @@ export class BusSimulation {
     this.speed = 0; this.running = false; this.finished = false; this.currentIndex = 0; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorStation = null; this.doorSettle = 0; this.doorHold = 0;
     this.lastDockedStop = this.route.stops[0].id;
     this.mode = 'auto'; this.clockSeconds = 0; this.signalViolations = 0; this.passedSignals.clear();
-    this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0; this.pitch = 0; this.roll = 0; this.heave = 0;
+    this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0; this.pitch = 0; this.roll = 0; this.heave = 0; this.heaveVelocity = 0;
     this.longitudinalAccel = 0; this.lateralAccel = 0;
     this.manualInput = { throttle: false, brake: false, left: false, right: false };
     this.odometer = 0;
@@ -272,7 +295,16 @@ export class BusSimulation {
     const targetPitch = Math.max(-K8_DYNAMICS.bodyPitchMaxRad, Math.min(K8_DYNAMICS.bodyPitchMaxRad, this.longitudinalAccel * K8_DYNAMICS.pitchPerLongitudinalMps2));
     this.roll += (targetRoll - this.roll) * Math.min(1, dt * K8_DYNAMICS.rollResponsePerS);
     this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * K8_DYNAMICS.pitchResponsePerS);
-    this.heave = Math.sin(this.clockSeconds * 8.5) * 0.012 + Math.sin(this.clockSeconds * 2.2) * 0.006;
+    // Road excitation fades with speed, so a stopped bus has a zero target; the
+    // spring then settles to rest instead of bobbing on the clock forever.
+    const speedFactor = Math.min(1, Math.abs(this.speed) / K8_HEAVE.speedScaleMps);
+    const excitation = speedFactor * (
+      Math.sin(this.clockSeconds * 8.5) * K8_HEAVE.roadHigh + Math.sin(this.clockSeconds * 2.2) * K8_HEAVE.roadLow
+    );
+    const accelTarget = Math.max(-K8_HEAVE.accelLimitM, Math.min(K8_HEAVE.accelLimitM, this.longitudinalAccel * K8_HEAVE.accelGain));
+    const targetHeave = excitation + accelTarget;
+    this.heaveVelocity += (-K8_HEAVE.stiffness * (this.heave - targetHeave) - K8_HEAVE.damping * this.heaveVelocity) * dt;
+    this.heave += this.heaveVelocity * dt;
     void routeCurvature;
   }
   /** Continuous tangent at a distance: centre difference over ±2 m. */
