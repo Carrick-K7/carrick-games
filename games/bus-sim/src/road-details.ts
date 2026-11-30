@@ -4,6 +4,7 @@ import type { BuildingBlock, ChunkData, RoadSegment } from './data';
 import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
 import { makeLabel } from './labels';
 import { PAINT_Y, ROAD_BASE_Y, roadSurfaceY as roadSurfaceYForRank } from './surfaces';
+import { planStreetFurniture } from './street-furniture';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -179,7 +180,7 @@ interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: 
 interface RoadEnd { road: RoadMeta; atStart: boolean; node: THREE.Vector2; dir: THREE.Vector2; halfWidth: number; trim: number; }
 interface Junction { key: string; node: THREE.Vector2; boundary: THREE.Vector2[]; hull: THREE.Vector2[]; center: THREE.Vector2; }
 interface Network { metas: RoadMeta[]; ends: Map<string, RoadEnd[]>; endA: RoadEnd[]; endB: RoadEnd[]; junctions: Map<string, Junction>; }
-interface Run { points: THREE.Vector2[]; widths: number[]; highway: string; oneway: boolean; laneWidth: number; startEnd: RoadEnd; endEnd: RoadEnd; }
+export interface Run { points: THREE.Vector2[]; widths: number[]; highway: string; oneway: boolean; laneWidth: number; startEnd: RoadEnd; endEnd: RoadEnd; }
 
 /** Andrew's monotone chain hull in 2D. Used to fill a junction without leaving wedges. */
 export function convexHull2D(points: THREE.Vector2[]): THREE.Vector2[] {
@@ -202,7 +203,7 @@ export function convexHull2D(points: THREE.Vector2[]): THREE.Vector2[] {
   return lower.concat(upper);
 }
 
-function buildNetwork(roads: RoadSegment[]): Network {
+export function buildNetwork(roads: RoadSegment[]): Network {
   const metas: RoadMeta[] = roads.map((road, index) => {
     const a = new THREE.Vector2(road.a.x, road.a.y), b = new THREE.Vector2(road.b.x, road.b.y);
     const length = Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y));
@@ -261,7 +262,7 @@ function buildNetwork(roads: RoadSegment[]): Network {
   return { metas, ends, endA, endB, junctions };
 }
 
-function buildRuns(network: Network): Run[] {
+export function buildRuns(network: Network): Run[] {
   const runs: Run[] = [];
   const visited = new Set<number>();
   const nextAt = (end: RoadEnd) => {
@@ -643,64 +644,30 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   return group;
 }
 
-interface Spot { position: THREE.Vector2; normal: THREE.Vector2; yaw: number; }
-function runSpots(run: Run, spacing: number, offset: number, side: number, stops: THREE.Vector2[], startPhase: number, limit: number, excludeStops: number) {
-  const spots: Spot[] = [];
-  const distances = cumulativeDistances(run.points), total = distances[distances.length - 1];
-  const from = run.startEnd.trim + 3, to = total - run.endEnd.trim - 3;
-  if (to - from < spacing) return spots;
-  for (let distance = from + startPhase; distance <= to && spots.length < limit; distance += spacing) {
-    const point = pointAtDistance(run.points, distances, distance);
-    let blocked = false;
-    for (const stop of stops) if (stop.distanceToSquared(point) < excludeStops * excludeStops) { blocked = true; break; }
-    if (blocked) continue;
-    const ahead = pointAtDistance(run.points, distances, Math.min(total, distance + 0.8));
-    const behind = pointAtDistance(run.points, distances, Math.max(0, distance - 0.8));
-    const dx = ahead.x - behind.x, dy = ahead.y - behind.y, length = Math.hypot(dx, dy) || 1;
-    const normal = new THREE.Vector2(-dy / length, dx / length);
-    spots.push({ position: point.clone().addScaledVector(normal, side * offset), normal: normal.multiplyScalar(side), yaw: Math.atan2(dy, dx) });
-  }
-  return spots;
-}
 function instancedMesh(geometry: THREE.BufferGeometry, meshMaterial: THREE.Material, matrices: THREE.Matrix4[]) {
   const mesh = new THREE.InstancedMesh(geometry, meshMaterial, matrices.length);
   matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
   mesh.instanceMatrix.needsUpdate = true;
   return mesh;
 }
-function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: QualitySettings, quality: QualityLevel) {
+function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: QualitySettings, quality: QualityLevel, chunkKey = 'chunk') {
   const group = new THREE.Group(); group.name = 'street furniture';
-  if (settings.treeSpacing <= 0 && settings.lampSpacing <= 0) return group;
-  const stopPoints = stops.map(stop => new THREE.Vector2(stop.x, stop.y));
-  const treeSpots: Spot[] = [], lampSpots: Spot[] = [];
-  const eligible = runs.filter(run => SIDEWALK_HIGHWAYS.has(run.highway) && Math.min(...run.widths) >= 5.5);
-  eligible.forEach((run, index) => {
-    const halfWidth = Math.max(...run.widths) / 2;
-    const walkWidth = sidewalkWidth(run.highway, settings);
-    const sides: number[] = settings.detail >= 2 ? [-1, 1] : [index % 2 === 0 ? 1 : -1];
-    for (const side of sides) {
-      if (settings.treeSpacing > 0 && treeSpots.length < 190) {
-        treeSpots.push(...runSpots(run, settings.treeSpacing, halfWidth + 0.17 + walkWidth * 0.55, side, stopPoints, settings.treeSpacing * (0.35 + (index % 3) * 0.15), 190 - treeSpots.length, 5.5));
-      }
-      if (settings.lampSpacing > 0 && lampSpots.length < 130) {
-        lampSpots.push(...runSpots(run, settings.lampSpacing, halfWidth + 0.5, side, stopPoints, settings.lampSpacing * (0.2 + (index % 4) * 0.16), 130 - lampSpots.length, 3.5));
-      }
-    }
-  });
-  if (treeSpots.length) {
+  const plan = planStreetFurniture(runs, stops, quality, chunkKey);
+  if (!plan.trees.length && !plan.lamps.length) return group;
+  if (plan.trees.length) {
     const detail = settings.treeDetail >= 2 ? 1 : 0;
     const trunkMatrices: THREE.Matrix4[] = [], crownMatrices: THREE.Matrix4[] = [];
-    treeSpots.forEach((spot, index) => {
-      const scale = 0.82 + (index % 5) * 0.06;
-      trunkMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 1.4 * scale, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(scale, scale, scale)));
-      crownMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 3.05 * scale, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(scale * 1.2, scale, scale * 1.2)));
+    plan.trees.forEach((spot) => {
+      const crown = spot.crownRadius;
+      trunkMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 1.2, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
+      crownMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 2.55, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(crown, crown, crown)));
     });
-    group.add(instancedMesh(new THREE.CylinderGeometry(0.14, 0.22, 2.8, 5), material('tree', quality), trunkMatrices));
-    group.add(instancedMesh(new THREE.IcosahedronGeometry(1.4, detail), material('leaf', quality), crownMatrices));
+    group.add(instancedMesh(new THREE.CylinderGeometry(0.13, 0.2, 2.4, 5), material('tree', quality), trunkMatrices));
+    group.add(instancedMesh(new THREE.IcosahedronGeometry(1, detail), material('leaf', quality), crownMatrices));
   }
-  if (lampSpots.length) {
+  if (plan.lamps.length) {
     const poleMatrices: THREE.Matrix4[] = [], armMatrices: THREE.Matrix4[] = [], headMatrices: THREE.Matrix4[] = [];
-    lampSpots.forEach(spot => {
+    plan.lamps.forEach(spot => {
       const towardRoad = spot.normal.clone().negate();
       const yaw = Math.atan2(towardRoad.y, towardRoad.x);
       const rotation = new THREE.Quaternion().setFromAxisAngle(UP, yaw);
@@ -710,10 +677,10 @@ function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: Qualit
     });
     group.add(instancedMesh(new THREE.CylinderGeometry(0.075, 0.11, 7.1, 6), material('lamp', quality), poleMatrices));
     if (settings.lampDetail >= 1) {
-      const armGeometry = new THREE.BoxGeometry(1.5, 0.1, 0.12); armGeometry.translate(0.75, 0, 0);
+      const armGeometry = new THREE.BoxGeometry(1.2, 0.1, 0.12); armGeometry.translate(0.6, 0, 0);
       group.add(instancedMesh(armGeometry, material('lamp', quality), armMatrices));
     }
-    const headGeometry = new THREE.BoxGeometry(1.1, 0.16, 0.3); headGeometry.translate(settings.lampDetail >= 1 ? 1.5 : 0, 0, 0);
+    const headGeometry = new THREE.BoxGeometry(0.9, 0.16, 0.3); headGeometry.translate(settings.lampDetail >= 1 ? 1.2 : 0, 0, 0);
     group.add(instancedMesh(headGeometry, material('lamp-head', quality), headMatrices));
   }
   return group;
@@ -869,7 +836,7 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
     }) : data.buildings;
     group.add(buildBuildings(buildings, quality, landmarkIds));
     for (const stopGroup of stopGroups) group.add(stopGroup);
-    if (settings.treeSpacing > 0 || settings.lampSpacing > 0) group.add(buildFurniture(runs, data.stops, settings, quality));
+    group.add(buildFurniture(runs, data.stops, settings, quality, data.key));
   }
   return group;
 }

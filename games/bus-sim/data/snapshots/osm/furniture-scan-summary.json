@@ -1,0 +1,34 @@
+{
+ "fetchedAt": "2026-11-30T06:35:28.745Z",
+ "pbf": "/root/projects/carrick-games-data/geofabrik/china/2026-11-29/china-latest.osm.pbf",
+ "bbox": {
+  "south": 22.52716633114763,
+  "north": 22.72438494405716,
+  "west": 114.02509120211616,
+  "east": 114.12642099634309
+ },
+ "counts": {
+  "m288": {
+   "trees": 0,
+   "lamps": 22,
+   "within30": 19,
+   "within50": 22
+  },
+  "m198": {
+   "trees": 1,
+   "lamps": 0,
+   "within30": 0,
+   "within50": 1
+  },
+  "m584": {
+   "trees": 0,
+   "lamps": 0,
+   "within30": 0,
+   "within50": 0
+  }
+ },
+ "totals": {
+  "trees": 318,
+  "lamps": 236
+ }
+}

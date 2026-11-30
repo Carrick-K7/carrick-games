@@ -1,0 +1,204 @@
+{
+ "line": "m288",
+ "trees": [],
+ "lamps": [
+  {
+   "id": "11747225600",
+   "lng": 114.0350655,
+   "lat": 22.6896539,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 13
+  },
+  {
+   "id": "11747225601",
+   "lng": 114.0351371,
+   "lat": 22.6899707,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 13.6
+  },
+  {
+   "id": "11747225602",
+   "lng": 114.0352109,
+   "lat": 22.6902863,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 12.8
+  },
+  {
+   "id": "11747225603",
+   "lng": 114.0353571,
+   "lat": 22.6909308,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 10.6
+  },
+  {
+   "id": "11747225604",
+   "lng": 114.03493979999999,
+   "lat": 22.6890876,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 21.4
+  },
+  {
+   "id": "11747225605",
+   "lng": 114.03487919999999,
+   "lat": 22.6888185,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 47.4
+  },
+  {
+   "id": "11747225606",
+   "lng": 114.0352387,
+   "lat": 22.688735599999998,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 42.8
+  },
+  {
+   "id": "11747225609",
+   "lng": 114.03553099999999,
+   "lat": 22.690195199999998,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 8.1
+  },
+  {
+   "id": "11747225610",
+   "lng": 114.0354682,
+   "lat": 22.6898986,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 8.9
+  },
+  {
+   "id": "11747225611",
+   "lng": 114.0350421,
+   "lat": 22.6887781,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 41.7
+  },
+  {
+   "id": "11747225612",
+   "lng": 114.0350962,
+   "lat": 22.6889972,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 17.8
+  },
+  {
+   "id": "11747225613",
+   "lng": 114.03536729999999,
+   "lat": 22.6902343,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 4.1
+  },
+  {
+   "id": "11747225614",
+   "lng": 114.03531029999999,
+   "lat": 22.689943799999998,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 4.4
+  },
+  {
+   "id": "11747225615",
+   "lng": 114.0357605,
+   "lat": 22.6919306,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 5.9
+  },
+  {
+   "id": "11747225616",
+   "lng": 114.0358189,
+   "lat": 22.6922407,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 6.5
+  },
+  {
+   "id": "11747225617",
+   "lng": 114.03585029999999,
+   "lat": 22.692552199999998,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 6.5
+  },
+  {
+   "id": "11747225618",
+   "lng": 114.0358613,
+   "lat": 22.6928697,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 5.2
+  },
+  {
+   "id": "11747225619",
+   "lng": 114.0358569,
+   "lat": 22.6931886,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 4.5
+  },
+  {
+   "id": "11747225620",
+   "lng": 114.0358467,
+   "lat": 22.693456899999997,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 3.4
+  },
+  {
+   "id": "11747225621",
+   "lng": 114.03571149999999,
+   "lat": 22.6917229,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 5.6
+  },
+  {
+   "id": "11747225622",
+   "lng": 114.0356808,
+   "lat": 22.6890781,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 4.5
+  },
+  {
+   "id": "11747225623",
+   "lng": 114.03601549999999,
+   "lat": 22.689076099999998,
+   "tags": {
+    "highway": "street_lamp"
+   },
+   "distance": 5.1
+  }
+ ]
+}
