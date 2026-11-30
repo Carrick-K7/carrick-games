@@ -224,6 +224,12 @@ export class BusGame extends BaseGame {
       roadCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
         ? this.scene.roadCoverageAudit(options)
         : Promise.reject(new Error('bus scene not ready')),
+      mapCoverageAudit: (points: Array<{ x: number; y: number }>, options: { detail?: 'medium' | 'full'; tileSize?: number } = {}) => this.scene
+        ? this.scene.mapCoverageAudit(points, options)
+        : Promise.reject(new Error('bus scene not ready')),
+      auditSnapshot: (options: { x: number; y: number; widthMeters?: number; title?: string }) => this.scene
+        ? this.scene.auditSnapshot(options)
+        : Promise.reject(new Error('bus scene not ready')),
       guidanceCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
         ? this.scene.guidanceCoverageAudit(options)
         : Promise.reject(new Error('bus scene not ready')),

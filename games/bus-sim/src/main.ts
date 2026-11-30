@@ -171,6 +171,8 @@ async function bootstrap() {
       surfaceAudit: () => scene?.surfaceAudit() ?? null,
       wheelState: () => scene?.wheelState() ?? null,
       roadCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene ? scene.roadCoverageAudit(options) : Promise.reject(new Error('bus not ready')),
+      mapCoverageAudit: (points: Array<{ x: number; y: number }>, options: { detail?: 'medium' | 'full'; tileSize?: number } = {}) => scene ? scene.mapCoverageAudit(points, options) : Promise.reject(new Error('bus not ready')),
+      auditSnapshot: (options: { x: number; y: number; widthMeters?: number; title?: string }) => scene ? scene.auditSnapshot(options) : Promise.reject(new Error('bus not ready')),
       guidanceCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene ? scene.guidanceCoverageAudit(options) : Promise.reject(new Error('bus not ready')),
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene?.topDownSnapshot(options) ?? null,
       modelAudit: () => scene?.modelAudit() ?? null,
