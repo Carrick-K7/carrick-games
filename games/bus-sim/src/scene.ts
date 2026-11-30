@@ -5,7 +5,7 @@ import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type
 import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
-import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8ModelAudit } from './bus-model';
+import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
 import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
@@ -112,6 +112,8 @@ export class BusScene {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.2, 5000);
   private bus: K8BusModel;
+  /** Livery is fixed per line; every quality rebuild must reuse it instead of the M288 default. */
+  private readonly livery: K8Livery;
   private stream!: ChunkStream<THREE.Group>;
   private readonly resizeObserver: ResizeObserver | null;
   private readonly display: HTMLCanvasElement;
@@ -251,13 +253,16 @@ export class BusScene {
     const shadow = this.createBlobShadow();
     this.busShadow = shadow.mesh; this.shadowTexture = shadow.texture;
     const lastStop = this.route.stops[this.route.stops.length - 1];
-    this.bus = buildK8Bus(this.quality, this.route.id === 'm288' ? undefined : {
+    // M288 keeps its reviewed default livery; other lines pass their own. The same object is
+    // reused by setQuality(), otherwise a quality switch silently rebrands the bus as M288.
+    this.livery = this.route.id === 'm288' ? {} : {
       lineName: this.route.name,
       destination: shortStopName(lastStop.name),
       sideFrom: shortStopName(this.route.stops[0].name),
       sideTo: shortStopName(lastStop.name),
       plate: this.route.name,
-    }); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
+    };
+    this.bus = buildK8Bus(this.quality, this.livery); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
     // 0.4.5: the 皇庭广场 架空层 terminal replaces the generic start apron on that line.
     if (this.terminalLayoutData) {
       this.terminalGroup = buildTerminalGroup(this.terminalLayoutData, this.quality);
@@ -1841,7 +1846,7 @@ export class BusScene {
     try { localStorage.setItem('ds-bus-quality', level); } catch {}
     this.stream.dispose();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
-    this.bus = buildK8Bus(level); this.scene.add(this.bus.root);
+    this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
     setShadow(this.bus.root, QUALITY[level].shadows);
     this.rebuildWorld();
     this.applyQualitySettings();
@@ -1983,6 +1988,7 @@ export class BusScene {
         toneMapping: this.renderer.toneMapping, fog: this.scene.fog instanceof THREE.Fog ? [this.scene.fog.near, this.scene.fog.far] : null,
       },
       signalBasis: this.driving.signalTiming.source,
+      busLivery: this.bus.root.userData.livery ?? null,
       landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
       landmarkList: this.driving.landmarks.map(landmark => ({ id: landmark.id, name: landmark.name, nameZh: landmark.nameZh, mileage: landmark.mileage })),
       terminal: this.terminalAudit(),

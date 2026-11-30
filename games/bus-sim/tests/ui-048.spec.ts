@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-048-ui';
 mkdirSync(evidenceDir, { recursive: true });
 
 interface AuditApi {
   getState(): { clockSeconds: number; running: boolean; speedKmh: number; lineId?: string };
-  diagnostics(): { landmarkNames?: string[]; landmarkList?: { id: string; name: string; nameZh: string | null; mileage: number }[]; paused?: boolean; pauseSource?: string | null; line?: string };
+  diagnostics(): { landmarkNames?: string[]; landmarkList?: { id: string; name: string; nameZh: string | null; mileage: number }[]; paused?: boolean; pauseSource?: string | null; line?: string; quality?: string; busLivery?: { lineName: string; destination: string | null; sideFrom: string | null; sideTo: string | null; plate: string | null } | null };
   landmarkLabels(): { id: string; name: string; u: number; v: number; distanceM: number }[] | null;
   pauseState(): { paused: boolean; pauseSource: string | null; overlayOpen: boolean };
   setRunning(running: boolean): unknown;
@@ -273,4 +273,63 @@ test('A8 0.4.10: every line has >=5 OSM-named landmarks, at most 3 labels, >=12p
     expect(seen, `${line} at least one landmark label must be visible near a landmark`).toBeGreaterThan(0);
   }
   await page.screenshot({ path: join(evidenceDir, 'landmarks-0410.png') });
+});
+
+
+// 0.4.12 hotfix: a quality rebuild used to call buildK8Bus(level) without the line livery, so
+// switching quality on M198/M584 silently rebranded the bus as M288. Assert the *built* model
+// (root.userData.livery) after real quality changes, not a stored field.
+test('A2 adjacent: quality rebuilds keep the active line livery', async ({ page }) => {
+  test.setTimeout(240_000);
+  await boot(page);
+  const livery = () => page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.diagnostics().busLivery ?? null);
+  const lineId = () => page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.lineId());
+
+  const switchLine = async (id: string, expected: string) => {
+    await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
+    await expect.poll(lineId, { timeout: 60_000 }).toBe(id);
+    await page.waitForFunction(
+      expectedName => window.__CARRICK_BUS_SIM_AUDIT__?.diagnostics().busLivery?.lineName === expectedName,
+      expected,
+      { timeout: 60_000 },
+    );
+  };
+  const setQuality = async (level: string, expected: string) => {
+    await page.selectOption('[data-bus-quality]', level);
+    await page.waitForFunction(
+      ({ next, name }) => {
+        const diagnostics = window.__CARRICK_BUS_SIM_AUDIT__?.diagnostics();
+        return diagnostics?.quality === next && diagnostics.busLivery?.lineName === name;
+      },
+      { next: level, name: expected },
+      { timeout: 60_000 },
+    );
+  };
+  const samples: Array<{ line: string; quality: string; livery: unknown }> = [];
+  const check = async (line: string, expected: string, quality: string) => {
+    const value = await livery();
+    samples.push({ line, quality, livery: value });
+    expect(value?.lineName, `${line} livery after quality=${quality}`).toBe(expected);
+    if (expected !== 'M288') expect(value?.destination, `${line} keeps a destination`).not.toBeNull();
+  };
+
+  await switchLine('m584-inbound', 'M584');
+  await check('m584-inbound', 'M584', 'loaded');
+  await setQuality('medium', 'M584');
+  await check('m584-inbound', 'M584', 'medium');
+  await setQuality('high', 'M584');
+  await check('m584-inbound', 'M584', 'high');
+
+  await switchLine('m288', 'M288');
+  await setQuality('high', 'M288');
+  await check('m288', 'M288', 'high');
+
+  await switchLine('m198', 'M198');
+  await setQuality('medium', 'M198');
+  await check('m198', 'M198', 'medium');
+  await setQuality('high', 'M198');
+  await check('m198', 'M198', 'high');
+
+  writeFileSync(join(evidenceDir, 'livery-switch.json'), JSON.stringify(samples, null, 2));
+  await page.screenshot({ path: join(evidenceDir, 'livery-after-quality.png') });
 });
