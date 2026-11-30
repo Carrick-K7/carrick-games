@@ -1,36 +1,47 @@
 /**
- * Fast CI gate for the committed corridor audit.
+ * Fast CI gate for the committed corridor audit (`npm run check:map-audit`).
  *
  * The full audit is a manual, minutes-long run (`MAP_AUDIT=1`, see map-audit.spec.ts).
- * This file keeps the committed result honest: it validates the document shape and
- * proves the frozen inputs are still the ones that were audited. The numeric
- * thresholds stay informational until the captain flips
- * `maps/audit-thresholds.json` to `status: approved`; after that a stale input hash
- * fails loudly instead of enforcing numbers that no longer describe the build.
+ * This file keeps the committed result honest:
+ *
+ *  - the document is structurally consistent;
+ *  - the frozen inputs it measured (packs + corridor SQLite) are still the committed ones,
+ *    so a rebuilt pack cannot silently inherit yesterday's numbers;
+ *  - every captain-approved threshold holds, and the only tolerated isolated pieces are
+ *    the whitelisted OSM stubs (a new one fails, a stale entry fails too).
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hashAuditInputs } from './map-audit-inputs';
 
 const APP = resolve(import.meta.dirname, '..');
-const MAPS = resolve(APP, 'maps');
-// Locate the newest committed audit instead of deriving it from package.json: an
-// audit-only branch may advance the package version for the release fence while the
-// measured numbers still describe the previous rendering build. Packs + SQLite are
-// the audit identity; `inputs.version` records which build the numbers describe.
-const auditFiles = existsSync(MAPS)
-  ? readdirSync(MAPS).filter(name => /^audit-\d+\.\d+\.\d+\.json$/.test(name)).sort((a, b) => statSync(resolve(MAPS, b)).mtimeMs - statSync(resolve(MAPS, a)).mtimeMs)
-  : [];
-const auditPath = auditFiles.length ? resolve(MAPS, auditFiles[0]) : resolve(MAPS, 'audit-none.json');
-const version = (JSON.parse(readFileSync(resolve(APP, 'package.json'), 'utf8')) as { version: string }).version;
+const DOCS = resolve(APP, '../../docs/bus-map-audit');
+const thresholdsPath = resolve(DOCS, 'audit-thresholds.json');
+const thresholds = JSON.parse(readFileSync(thresholdsPath, 'utf8')) as Record<string, any>;
+const auditPath = resolve(DOCS, String(thresholds.audit ?? 'audit-missing.json'));
 const hasAudit = existsSync(auditPath);
 const audit = hasAudit ? JSON.parse(readFileSync(auditPath, 'utf8')) as Record<string, any> : null;
-const thresholds = hasAudit ? JSON.parse(readFileSync(resolve(MAPS, 'audit-thresholds.json'), 'utf8')) as Record<string, any> : null;
 
 const sum = (items: Array<{ [key: string]: number }>, key: string) => items.reduce((total, item) => total + Number(item[key] ?? 0), 0);
 
-describe.skipIf(!hasAudit)(`committed corridor audit`, () => {
+interface IsolatedPiece { kind: string; wayId: string | null; x: number; y: number; areaM2: number }
+
+/** Distance in metres on the corridor's local ENU grid. */
+const near = (a: { x: number; y: number }, b: { x: number; y: number }, metres = 2) => Math.hypot(a.x - b.x, a.y - b.y) <= metres;
+
+describe('corridor audit thresholds', () => {
+  it('are approved, name a committed audit and list every tolerance explicitly', () => {
+    expect(thresholds.schemaVersion).toBe(2);
+    expect(thresholds.status).toBe('approved');
+    expect(thresholds.approvedBy).toBeTruthy();
+    expect(thresholds.approvedAt).toBeTruthy();
+    expect(typeof thresholds.audit).toBe('string');
+    expect(thresholds.values).toBeDefined();
+    expect(hasAudit, `audit ${thresholds.audit} is missing in docs/bus-map-audit`).toBe(true);
+    expect(Array.isArray(thresholds.isolatedWhitelist)).toBe(true);
+  });
+
   it('is internally consistent', () => {
     const document = audit!;
     expect(document.schemaVersion).toBe(1);
@@ -65,21 +76,14 @@ describe.skipIf(!hasAudit)(`committed corridor audit`, () => {
     const matches = current.packs.sha256 === stored.packs.sha256
       && current.database['m288-corridor.sqlite'].sha256 === stored.database['m288-corridor.sqlite'].sha256
       && current.database['longgang-corridor.sqlite'].sha256 === stored.database['longgang-corridor.sqlite'].sha256;
-    if (!matches) {
-      const message = `corridor audit inputs changed (audit ${stored.commit}, current ${current.commit}); re-run MAP_AUDIT=1 before trusting maps/audit-${version}.json`;
-      // Pending approval: the audit is advisory, a stale hash only warns.
-      if (thresholds!.status !== 'approved') { console.warn(message); return; }
-      expect(matches, message).toBe(true);
-    }
-    // The package version may legitimately advance for audit-only hooks; the measured
-    // build is recorded in the committed document, and the pack/DB hashes above are the
-    // actual freshness fence.
+    expect(matches, `corridor audit inputs changed (audit ${stored.commit}, current ${current.commit}); re-run MAP_AUDIT=1 to regenerate ${thresholds.audit}`).toBe(true);
   });
 
-  it('reports the approved thresholds, or lists what would fail', () => {
+  it('meets every approved threshold', () => {
     const document = audit!;
-    const values = thresholds!.values as Record<string, number>;
-    const actual = {
+    const values = thresholds.values as Record<string, number>;
+    const isolatedAsphalt = document.groups.flatMap((group: any) => group.isolated.isolated.filter((item: IsolatedPiece) => item.kind === 'asphalt'));
+    const actual: Record<string, number> = {
       coverageMin: document.totals.coverage,
       visibleCoverageMin: document.totals.visibleCoverage,
       phantomAreaMaxM2: document.totals.phantomAreaM2,
@@ -87,27 +91,34 @@ describe.skipIf(!hasAudit)(`committed corridor audit`, () => {
       widthDeviationCountMax: document.totals.widthDeviations,
       sectionGapMax: document.totals.sectionGaps,
       sectionStepMax: document.totals.sectionSteps,
-      isolatedSidewalkMax: document.groups.reduce((total: number, group: any) => total + group.isolated.isolated.filter((item: any) => item.kind === 'sidewalk').length, 0),
+      isolatedSidewalkMax: document.groups.reduce((total: number, group: any) => total + group.isolated.isolated.filter((item: IsolatedPiece) => item.kind === 'sidewalk').length, 0),
+      isolatedAsphaltMax: isolatedAsphalt.length,
       buildingAboveGroundMaxM2: document.groups.reduce((total: number, group: any) => total + group.buildings.aboveGroundAreaM2, 0),
       buildingUndergroundMaxM2: document.groups.reduce((total: number, group: any) => total + group.buildings.undergroundAreaM2, 0),
       routeBuildingUndergroundMaxM2: document.groups.reduce((total: number, group: any) => total + group.buildings.routeUndergroundAreaM2, 0),
       junctionFewerThanThreeMax: document.totals.junctionsFewerThanThree,
     };
-    const failures = Object.entries(values).filter(([key, limit]) => {
-      const value = actual[key as keyof typeof actual];
-      return key.endsWith('Min') ? value < limit : value > limit;
-    });
-    if (thresholds!.status !== 'approved') {
-      console.warn(`corridor audit thresholds are pending approval; ${failures.length} metric(s) would fail: ${failures.map(([key, limit]) => `${key}=${actual[key as keyof typeof actual]} (limit ${limit})`).join(', ')}`);
-      expect(thresholds!.status).toBe('pending-approval');
-      return;
+    const failures = Object.entries(values).map(([key, limit]) => {
+      const value = actual[key];
+      if (value === undefined) return `${key}: threshold has no measured counterpart`;
+      const broken = key.endsWith('Min') ? value < limit : value > limit;
+      return broken ? `${key}=${Number(value.toFixed(4))} (limit ${limit})` : null;
+    }).filter(Boolean);
+    expect(failures, failures.join('; ')).toEqual([]);
+  });
+
+  it('only tolerates the whitelisted OSM stubs as isolated asphalt', () => {
+    const pieces: IsolatedPiece[] = audit!.groups.flatMap((group: any) => group.isolated.isolated.filter((item: IsolatedPiece) => item.kind === 'asphalt'));
+    const whitelist = thresholds.isolatedWhitelist as Array<{ wayId: string; kind: string; x: number; y: number; note: string }>;
+    for (const piece of pieces) {
+      const entry = whitelist.find(candidate => candidate.wayId === piece.wayId && near(candidate, piece));
+      expect(entry, `unlisted isolated ${piece.kind} piece way ${piece.wayId} @ (${piece.x}, ${piece.y}) ${piece.areaM2} m² — fix it or whitelist it with a reason`).toBeTruthy();
+      expect(entry!.note, `whitelist entry ${entry!.wayId} has no reason`).toBeTruthy();
     }
-    expect(failures, failures.map(([key, limit]) => `${key}=${actual[key as keyof typeof actual]} (limit ${limit})`).join('; ')).toEqual([]);
+    for (const entry of whitelist) {
+      const hit = pieces.find(piece => piece.wayId === entry.wayId && near(entry, piece));
+      expect(hit, `stale whitelist entry ${entry.wayId} @ (${entry.x}, ${entry.y}) is no longer isolated; drop it`).toBeTruthy();
+    }
+    expect(pieces.length).toBeLessThanOrEqual(thresholds.values.isolatedAsphaltMax);
   });
 });
-
-if (!hasAudit) {
-  // Keep the skip visible in CI logs without failing unrelated work.
-  // eslint-disable-next-line no-console
-  console.warn(`corridor audit not committed yet: ${auditPath}`);
-}

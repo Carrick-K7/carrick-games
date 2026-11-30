@@ -1,8 +1,10 @@
-# Carrick Bus Sim · 走廊地图建模合理性审计（0.4.12）
+# Carrick Bus Sim · 走廊地图建模合理性审计（2026-12-01 · 构建 0.4.12）
 
 - 生成时间：2026-11-30T15:25:45.345Z
 - 代码版本：68ce14d6ab9b0ddf80d8ba9379915e3124e01bdc（bus-sim 0.4.12）
 - 走廊：6 条线路（M288/M198/M584 × 去/回）两侧 400 m 缓冲区的并集
+- 本报告只交付审计结果（数据），不包含审计入口代码与版本变更；审计运行器在 `feat/map-audit` 分支（未并入 main）。
+- **已被 `audit-0.4.14.md` 取代**：本件是 0.4.12 的「改前」基线，保留用于改前/改后对照；阈值门禁只读 `audit-thresholds.json` 里 `audit` 指向的那一份。
 - 分母：2927 条 Drivable way / 843.1 km / 82902 个 10 m 采样点
 - 本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。
 
@@ -223,7 +225,7 @@
 | 线路上的地下建筑压路 | 0 ㎡ | 12017 ㎡ | ❌ |
 | 路口接入 <3 | 0 个 | 0 | ✅ |
 
-阈值配置：`maps/audit-thresholds.json`（`status: pending-approval`；把 status 改为 `approved` 后 `map-audit-gate.test.ts` 会在输入哈希一致时强制这些值）。
+阈值配置：`docs/bus-map-audit/audit-thresholds.json`（`status: pending-approval`；把 status 改为 `approved` 后 `map-audit-gate.test.ts` 会在输入哈希一致时强制这些值）。
 
 ## 11. 复现
 
@@ -248,4 +250,4 @@ npx vitest run games/bus-sim/tests/map-audit-gate.test.ts
 - 孤立面片按 0.4.11 口径统计人行道；沥青孤立碎片另外列出并标注 wayId，其中 2.2/2.5 m 的 OSM 短头本身不连任何可行驶路。
 - 路口补面（junction fan）在 3 m 中心线圈外仍有 43k–127k ㎡；这是同一个路口构建器的凸包填充，不是凭空造路，单列报告。
 - 本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。
-- 审计数字对应已发布的 0.4.12 构建；本分支 0.4.13 只新增审计入口与证据，不改正常渲染路径。
+- 审计数字对应已发布的 0.4.12 构建；审计入口代码在 `feat/map-audit` 分支，未并入 main。

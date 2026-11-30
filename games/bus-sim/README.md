@@ -1,4 +1,4 @@
-# Carrick Bus Sim · 深圳公交（0.4.12）
+# Carrick Bus Sim · 深圳公交（0.4.14）
 
 ## 0.4.12：切画质不再把车体涂装退回 M288
 
@@ -6,26 +6,39 @@
 - 修法：场景保存构造时的 livery，`setQuality()` 及任何重建车体的路径都用同一份；`buildK8Bus` 把实际涂装写进 `root.userData.livery`，`scene.diagnostics().busLivery` 读**实际构建结果**而不是存储字段——这样以后重建再漏传会直接被断言抓住。
 - 断言：`tests/livery.test.ts`（M584/M198/默认 M288、跨画质一致）；`tests/ui-048.spec.ts` 新增真实构建 shell 用例：M584 回程切 medium→high 两次仍 M584，切回 M288 仍 M288，M198 切 medium→high 仍 M198，证据 `livery-switch.json`。
 
-## 走廊地图建模合理性审计（W42，0.4.12 基线）
+## 0.4.14：地下建筑不许压路 + 地上建筑压路清零 + 5 处缝隙归零（W48 第一批）
 
-七项机器审计，覆盖 6 条线两侧 400 m 走廊（M288/M198/M584 × 去/回）：**2,927 条可行驶 way / 843.1 km / 82,902 个 10 m 采样点**。
+按 2026-12-01 走廊审计报告的「第一批」，只改渲染与建筑/路面逻辑 + 审计/门禁，不动路线数据、站点表、手感/动力学：
 
-- 报告：[`maps/audit-0.4.12.md`](./maps/audit-0.4.12.md)；机器可读：[`maps/audit-0.4.12.json`](./maps/audit-0.4.12.json)；阈值：[`maps/audit-thresholds.json`](./maps/audit-thresholds.json)（`pending-approval`，批准后 gate 生效）。
-- 复现：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张证据图，默认写 `/root/bus-map-audit-evidence/`）。
-- 版本说明：审计数字对应已发布的 **0.4.12** 构建；本分支的 **0.4.13** 只新增审计入口与证据，不改变任何正常渲染路径。
-- 快速门禁：`npx vitest run games/bus-sim/tests/map-audit-gate.test.ts`（校验已提交 JSON 的结构与冻结输入哈希，秒级）。
+- **A. 地下建筑不许压路、不许画成地面建筑**。两处成因一起收：`build-driving.mjs` 的 `M288_LANDMARKS` 固定清单补 `isUndergroundBuilding` 过滤（坂田/贝尔路/华为/岗头/竹村 5 个 `location=underground, layer=-1` 的车站在 OSM 里只有地下体块），`GROUPS.m288.dataQuality.skipUndergroundBuildings = true`（雪象/茜坑/坂田北等普通地下站也不再进 chunk building）。地下 footprint 压路：**30,085 ㎡（线路 12,017 ㎡）→ 0**；M288 地标因此由 9 个降为 4 个（只剩地上建筑），所以 0.4.10 的「每条线 ≥5 个命名地标」在 M288 降为 ≥3（UI 契约里标签仍 ≤3 个）。
+- **B. 地上建筑压路清零**。做法是在数据构建期把 **footprint 与路面求交、按交集从 footprint 里扣掉**（不是整栋不画，也不是把楼缩小一圈）：
+  - `scripts/road-surface.mjs`：把「路面该怎么画」抽成一份纯 JS 计划，渲染器 `src/road-details.ts` 与构建脚本共用；重构后用 `collectChunkSurfacePieces` 对 **683 个 chunk 逐块比对，记录的面片（种类/wayId/高度/坐标/顺序）字节级一致**。
+  - `scripts/polygon-clip.mjs`：精确多边形差集。路口 fan 是星形不是凸多边形，先拆成凸片再扣（否则只扣掉「核」，楔形残留）；`tests/polygon-clip.test.ts` 9 个用例（含随机 120 轮「扣完不得再压路」性质测试）。
+  - `scripts/build-packs.mjs`：把全走廊（不只是本 chunk）的沥青多边形建成 20 m 索引，逐栋扣；1,384（M288）+ 1,834（Longgang）个 footprint 被部分裁切，**0 栋整栋删除**。地上建筑压路：**18,344 ㎡ / 532 对 → 0**。
+- **C. 5 处缝隙归零**。成因是**横断面最外侧采样点落在路缘/修剪后的路口角外侧 ≤0.13 m**（中心线覆盖一直 100%，探测点离最近沥青 0.02–0.13 m），不是路面有洞；按「缝隙 >0.1 m」同口径，缺失采样点先向中心线回探 0.1 m 再判定：**5 → 0**，高差仍 0、最大 8.4 mm。
+- **D. 3 处孤立沥青**不改，按 OSM 数据事实登记到阈值白名单（wayId + 坐标 + 理由），多一处或白名单留僵尸条目都会红。
+- **门禁**：`docs/bus-map-audit/audit-thresholds.json`（`status: approved`，`audit` 指向被强制的那份报告）→ `npm run check:map-audit`（CI 新增 `Corridor map audit gate` job）；packs/sqlite 哈希一变就提示重跑，不拿旧数蒙混。
+- **断言**：`tests/building-carve.test.ts`（pack 级：无地下 footprint、无 footprint 压路、地标全在地上）、`tests/road-surface-plan.test.ts`（渲染器与构建脚本同一份高度表/同一份面片）、`tests/map-audit-gate.test.ts`（阈值 + 白名单 + 输入哈希）。
 
-| 项目 | 0.4.12 实测 |
-|---|---|
-| 表面覆盖 / 完全缺失 way | **100%**（82,902/82,902）/ **0 条** |
-| 可见覆盖 | **99.37%**（缺口是建筑压路，见下） |
-| 严格凭空造路 | **0 ㎡**；已登记高德补线 3 条 / footprint 543 ㎡（单列） |
-| 宽度偏差 >20% | **0 条**（同一 OSM 映射，属一致性检查） |
-| 高差 >1 cm / 缝隙 >0.1 m | **0 / 5** 个横断面（最大高差 8.4 mm） |
-| 孤立人行道面片 | **0 个**（另 3 个孤立沥青面片均为 OSM 短头/独立 service 路） |
-| 路口接入 <3 臂 | **0 个**（3,143 个 OSM 路口全部 ≥3 臂） |
+## 走廊地图建模合理性审计（W48 后 · 0.4.14 基线）
 
-最大发现：M288 把 **12 个地下建筑（11 座地铁站 + 1 个地下商场）**画成 3 m 高建筑压在路面上（地下 footprint 30,085 ㎡，其中 12,017 ㎡在公交线路上，占 M288 线路采样 3.95%）。两处成因：`M288_LANDMARKS` 固定清单 5 个地下站绕过 `build-driving.mjs` 的 underground 过滤；m288 group 又缺 `dataQuality.skipUndergroundBuildings`。本件只审计，不改渲染。
+七项机器审计 + 3 处白名单，覆盖 6 条线两侧 400 m 走廊（M288/M198/M584 × 去/回）：**2,927 条可行驶 way / 843.1 km / 82,902 个 10 m 采样点**。
+
+- 报告：[`docs/bus-map-audit/audit-0.4.14.md`](../../docs/bus-map-audit/audit-0.4.14.md)；机器可读：[`audit-0.4.14.json`](../../docs/bus-map-audit/audit-0.4.14.json)；改前基线：[`audit-0.4.12.md`](../../docs/bus-map-audit/audit-0.4.12.md)。
+- 阈值：[`audit-thresholds.json`](../../docs/bus-map-audit/audit-thresholds.json)（`status: approved`，含孤立沥青白名单）。
+- 复现：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张抽检 + 5 张「坂雪岗大道」回归机位，默认写 `/root/bus-map-audit-evidence/`）。
+- 快速门禁：`npm run check:map-audit`（校验已提交 JSON 的结构、冻结输入哈希、全部阈值与白名单，秒级）。
+
+| 项目 | 0.4.12 | 0.4.14 |
+|---|---|---|
+| 表面覆盖 / 完全缺失 way | 100% / 0 条 | **100% / 0 条** |
+| 可见覆盖 | 99.37% | **99.98%** |
+| 严格凭空造路 / 已登记补线 footprint | 0 ㎡ / 543 ㎡ | **0 ㎡ / 543 ㎡** |
+| 宽度偏差 >20% | 0 条 | **0 条** |
+| 高差 >1 cm / 缝隙 >0.1 m | 0 / 5 个横断面 | **0 / 0** |
+| 孤立人行道 / 孤立沥青（白名单） | 0 / 3 | **0 / 3** |
+| 地上建筑压路 / 地下建筑压路（线路内） | 18,344 ㎡ / 30,085 ㎡（12,017） | **0 ㎡ / 0 ㎡（0）** |
+| 路口接入 <3 臂 | 0 个 | **0 个** |
 
 ## 0.4.11：孤立铺装碎片清零 + 皇庭广场场站结构可读
 

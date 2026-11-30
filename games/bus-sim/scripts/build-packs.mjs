@@ -2,8 +2,10 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { chunkKey, localReference, pointAtDistance, toLocal } from './geo.mjs';
+import { chunkKey, isUndergroundBuilding, localReference, pointAtDistance, toLocal } from './geo.mjs';
 import { attachStops, buildRoadNetwork, candidateEdges, matchPolyline, matchedRoutePoints, roadProfile } from './road-network.mjs';
+import { asphaltPolygons, polygonBox } from './road-surface.mjs';
+import { convexParts, subtractPolygons } from './polygon-clip.mjs';
 import { GROUPS, LINES, linesOfGroup } from './lines.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
@@ -99,11 +101,13 @@ function save(path, value, pretty = false) {
   mkdirSync(resolve(path, '..'), { recursive: true }); writeFileSync(path, text);
   return { bytes: Buffer.byteLength(text), sha256: sha(text) };
 }
-/** OSM underground-only footprints must not be extruded above ground. */
-function isUndergroundBuilding(tags) {
-  return tags.location === 'underground'
-    || Number.parseFloat(tags.layer) < 0
-    || (Number.parseFloat(tags['building:levels']) === 0 && Number.parseFloat(tags['building:levels:underground']) > 0);
+/** Absolute ring area in m² (shoelace), used only for the carve log. */
+function polygonAreaOf(points) {
+  let total = 0;
+  for (let index = 0, previous = points.length - 1; index < points.length; previous = index++) {
+    total += points[previous].x * points[index].y - points[index].x * points[previous].y;
+  }
+  return Math.abs(total) / 2;
 }
 function buildingHeight(tags) {
   if (Number.isFinite(Number.parseFloat(tags.height))) return Math.max(2, Math.min(300, Number.parseFloat(tags.height)));
@@ -182,6 +186,10 @@ export function buildPacks(groupId = 'm288') {
   const network = buildRoadNetwork(ways.filter(way => way.kind === 'road'), nodes);
   console.log(`Directed graph: ${network.edges.length} edges for group ${groupId} (${lines.map(line => line.id).join(', ')})`);
   const chunkMap = new Map();
+  // Building footprints are collected first: every chunk's carriageway has to exist before a
+  // footprint can be carved, because a building filed in one chunk can stand on a road that
+  // another chunk draws (the 500 m split is not a building boundary).
+  const buildingRecords = [];
   const chunk = key => {
     if (!chunkMap.has(key)) chunkMap.set(key, { key, roads: [], buildings: [], stops: [] });
     return chunkMap.get(key);
@@ -210,13 +218,73 @@ export function buildPacks(groupId = 'm288') {
       }
     } else if (way.kind === 'building' && points.length >= 4) {
       if (group.dataQuality?.skipUndergroundBuildings && isUndergroundBuilding(way.tags)) continue;
-      const polygon = points.map(point => ({ x: point.x, y: point.y }));
-      const first = polygon[0], last = polygon.at(-1);
-      if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01) polygon.push(first);
-      const center = polygon.reduce((sum, point) => ({ x: sum.x + point.x / polygon.length, y: sum.y + point.y / polygon.length }), { x: 0, y: 0 });
-      chunk(chunkKey(center)).buildings.push({ id: way.id, polygon, height: buildingHeight(way.tags), source: 'osm' });
+      buildingRecords.push({ wayId: String(way.id), points: points.map(point => ({ x: point.x, y: point.y })), height: buildingHeight(way.tags) });
     }
   }
+  // Building against carriageway: the corridor has 532 podium/service-road overlaps, and the
+  // map audit fails any rendered footprint standing on drawn asphalt. The index holds every
+  // chunk's visible carriageway polygon, so the subtraction is global, not chunk-local.
+  const asphaltIndex = new Map();
+  const indexCell = 20;
+  const indexKey = (x, y) => `${Math.floor(x / indexCell)},${Math.floor(y / indexCell)}`;
+  for (const value of chunkMap.values()) {
+    for (const polygon of asphaltPolygons(value.roads)) {
+      // Junction fans are star-shaped: index their convex pieces so the subtraction is exact.
+      for (const piece of convexParts(polygon.points)) {
+      const box = polygonBox(piece);
+      const entry = { points: piece, box };
+      for (let x = Math.floor(box.minX / indexCell); x <= Math.floor(box.maxX / indexCell); x++) {
+        for (let y = Math.floor(box.minY / indexCell); y <= Math.floor(box.maxY / indexCell); y++) {
+          const key = `${x},${y}`;
+          const list = asphaltIndex.get(key);
+          if (list) list.push(entry); else asphaltIndex.set(key, [entry]);
+        }
+      }
+      }
+    }
+  }
+  const overlappingAsphalt = box => {
+    const found = [];
+    const seen = new Set();
+    for (let x = Math.floor(box.minX / indexCell); x <= Math.floor(box.maxX / indexCell); x++) {
+      for (let y = Math.floor(box.minY / indexCell); y <= Math.floor(box.maxY / indexCell); y++) {
+        for (const entry of asphaltIndex.get(`${x},${y}`) ?? []) {
+          if (seen.has(entry)) continue;
+          seen.add(entry);
+          if (entry.box.maxX < box.minX || entry.box.minX > box.maxX || entry.box.maxY < box.minY || entry.box.minY > box.maxY) continue;
+          found.push(entry.points);
+        }
+      }
+    }
+    return found;
+  };
+  let carvedBuildings = 0, carvedAreaM2 = 0, droppedBuildings = 0;
+  for (const record of buildingRecords) {
+    const closed = record.points.slice();
+    const first = closed[0], last = closed.at(-1);
+    if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01) closed.push(first);
+    const box = polygonBox(closed);
+    const clips = overlappingAsphalt(box);
+    if (!clips.length) {
+      const center = closed.reduce((sum, point) => ({ x: sum.x + point.x / closed.length, y: sum.y + point.y / closed.length }), { x: 0, y: 0 });
+      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: closed, height: record.height, source: 'osm' });
+      continue;
+    }
+    const pieces = subtractPolygons(closed, clips, { minAreaM2: 0.05 }).map(piece => {
+      const ring = piece.slice();
+      const px = ring[0], py = ring.at(-1);
+      if (Math.hypot(px.x - py.x, px.y - py.y) > 0.01) ring.push({ x: px.x, y: px.y });
+      return ring;
+    });
+    if (!pieces.length) { droppedBuildings++; continue; }
+    const before = polygonAreaOf(closed), after = pieces.reduce((sum, piece) => sum + polygonAreaOf(piece), 0);
+    carvedBuildings++; carvedAreaM2 += Math.max(0, before - after);
+    for (const piece of pieces) {
+      const center = piece.reduce((sum, point) => ({ x: sum.x + point.x / piece.length, y: sum.y + point.y / piece.length }), { x: 0, y: 0 });
+      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: piece, height: record.height, source: 'osm' });
+    }
+  }
+  console.log(`Building/road carve: ${carvedBuildings} footprints trimmed by ${carvedAreaM2.toFixed(1)} m2, ${droppedBuildings} dropped entirely`);
   const routes = [];
   const allStopEntries = [];
   for (const { line, normalized } of sources) {

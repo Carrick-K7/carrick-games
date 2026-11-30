@@ -78,7 +78,8 @@ describe('frozen M288 runtime packs', () => {
     expect(manifest.chunkSize).toBe(500);
     const driving = read('public/packs/driving.json');
     expect(driving.routeId).toBe('m288');
-    expect(driving.landmarks.length).toBe(9);
+    // 0.4.14: five of the nine reviewed M288 landmark ids are underground-only stations.
+    expect(driving.landmarks.length).toBe(4);
     expect(manifest.drivingSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(manifest.chunks.length).toBeGreaterThan(10);
     const stops = new Set<string>();

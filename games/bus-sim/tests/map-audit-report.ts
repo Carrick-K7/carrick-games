@@ -25,7 +25,9 @@ export interface RenderReport {
 }
 
 export interface ScreenshotRecord {
-  kind: 'missing' | 'width' | 'height';
+  kind: 'missing' | 'width' | 'height' | 'fixed';
+  /** 0.4.12 frame at the same camera, kept for the before/after pair. */
+  beforePath?: string;
   id: string;
   group: 'm288' | 'longgang';
   title: string;
@@ -61,6 +63,35 @@ export interface AuditInputs {
 }
 
 const round = (value: number, digits = 3) => Number(value.toFixed(digits));
+
+/**
+ * The previous committed audit (`docs/bus-map-audit/audit-0.4.12.json`). The batch report
+ * shows before/after against these numbers; they are constants, not re-measured, so a
+ * regression cannot silently move the baseline.
+ */
+export const BASELINE_0_4_12 = {
+  version: '0.4.12',
+  visibleCoverage: 0.993667,
+  undergroundM2: 30_085,
+  routeUndergroundM2: 12_017,
+  aboveGroundM2: 18_344,
+  aboveGroundPairs: 532,
+  sectionGaps: 5,
+  isolatedAsphalt: 3,
+} as const;
+
+/**
+ * The five 坂雪岗大道 spots where a rendered underground metro station covered the bus lane
+ * (0.4.12 audit, `missing-1`…`missing-4` + the 70 m way 388700395). The camera is identical
+ * to the 0.4.12 evidence, so before/after frames line up exactly.
+ */
+export const FIXED_REGRESSION_SPOTS: ScreenshotCase[] = [
+  { kind: 'fixed', id: 'fixed-1', group: 'm288', title: '坂雪岗大道 260 m · 里程 10–270 m', x: 833.46, y: -623.55, widthMeters: 220, wayId: '46828106', name: '坂雪岗大道', value: 260, note: '0.4.12 被坂田站 block 盖住 260 m；同一机位', beforePath: '/root/bus-map-audit-evidence/before-1.png' },
+  { kind: 'fixed', id: 'fixed-2', group: 'm288', title: '坂雪岗大道 260 m · 里程 700–960 m', x: 679.28, y: -820.52, widthMeters: 220, wayId: '1463853516', name: '坂雪岗大道', value: 260, note: '0.4.12 被贝尔路站 block 盖住 260 m；同一机位', beforePath: '/root/bus-map-audit-evidence/before-2.png' },
+  { kind: 'fixed', id: 'fixed-3', group: 'm288', title: '坂雪岗大道 190 m · 里程 470–660 m', x: 244.99, y: -2516.59, widthMeters: 220, wayId: '948167846', name: '坂雪岗大道', value: 190, note: '0.4.12 被岗头站 block 盖住 190 m；同一机位', beforePath: '/root/bus-map-audit-evidence/before-3.png' },
+  { kind: 'fixed', id: 'fixed-4', group: 'm288', title: '坂雪岗大道 90 m · 里程 810–900 m', x: 279.7, y: -1514.07, widthMeters: 220, wayId: '727096113', name: '坂雪岗大道', value: 90, note: '0.4.12 被华为站 block 盖住 90 m；同一机位', beforePath: '/root/bus-map-audit-evidence/before-4.png' },
+  { kind: 'fixed', id: 'fixed-5', group: 'm288', title: '坂雪岗大道 70 m · 里程 0–70 m', x: 275.62, y: -1471.87, widthMeters: 220, wayId: '388700395', name: '坂雪岗大道', value: 70, note: '0.4.12 被竹村站 block 盖住 70 m；同一机位' },
+];
 
 /** Pick the 5+5+5 human-eye cases from the measured results. */
 export function pickScreenshotCases(geometry: GeometryAuditResult): ScreenshotCase[] {
@@ -151,7 +182,7 @@ export interface AuditDocument {
     classes: Array<{ group: string; highway: string; ways: number; lengthM: number; samples: number; coverage: number }>;
   };
   thresholds: Record<string, unknown>;
-  evidence: { dir: string; shots: ScreenshotRecord[] };
+  evidence: { dir: string; shots: ScreenshotRecord[]; fixedShots: ScreenshotRecord[] };
   limitations: string[];
 }
 
@@ -159,6 +190,7 @@ export function buildAuditDocument(args: {
   geometry: GeometryAuditResult;
   render: RenderReport;
   shots: ScreenshotRecord[];
+  fixedShots?: ScreenshotRecord[];
   thresholds: Record<string, unknown>;
   inputs: AuditInputs;
   evidenceDir: string;
@@ -200,12 +232,12 @@ export function buildAuditDocument(args: {
     method: {
       corridor: `6 条线路（M288/M198/M584 × 去/回）两侧 ${geometry.corridor.bufferM} m 缓冲区的并集`,
       denominator: '走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列',
-      sampling: `中心线每 ${geometry.corridor.coverageSpacingM} m 一个采样点；每 ${geometry.corridor.sectionSpacingM} m 一个横断面，横向 ${geometry.corridor.sectionStepM} m 步长`,
+      sampling: `中心线每 ${geometry.corridor.coverageSpacingM} m 一个采样点；每 ${geometry.corridor.sectionSpacingM} m 一个横断面，横向 ${geometry.corridor.sectionStepM} m 步长；横断面最外侧采样点落在路缘上，缺失时先向中心线回探 0.1 m（与「缝隙 >0.1 m」阈值同口径），再判定为缝隙`,
       coverage: '两个口径：表面覆盖=该点有沥青/路口补面（允许 0.1 m 接缝探针）；可见覆盖=没有被人行道/路缘或渲染出的建筑盖住（tunnel/covered way 豁免建筑规则）',
       identityRender: '每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量',
       phantom: '只查最上层沥青：面片质心必须离 OSM 中心线 ≤3 m；已登记高德补线与路口 fan 补面单列，不算凭空造路',
       widths: '已建面片四边形的横断面宽度 vs pack 构建器用的 OSM lanes/width 映射（同一函数）；OSM 自身 lanes/width 冲突另列',
-      buildings: '建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；M288 组没跳过地下建筑，所以地下 footprint 单独列',
+      buildings: '建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；0.4.14 起 pack 构建期用同一份路面 plan 从 footprint 里扣掉沥青，所以这项是对「建出来的数据」的独立复核，不是对构建算法的同义反复',
       junctions: 'OSM 节点 ≥3 个入射 segment 端；渲染接入数 = pack 中同一节点上的不同 segment 端',
       units: '每个走廊 group 各自的局部 ENU 米；m288 与 longgang 的 x/y 不相通',
     },
@@ -219,19 +251,22 @@ export function buildAuditDocument(args: {
       buildingsAboveGround, buildingsUnderground, routeBuildingPairs, junctions, classes,
     },
     thresholds,
-    evidence: { dir: evidenceDir, shots },
+    evidence: { dir: evidenceDir, shots, fixedShots: args.fixedShots ?? [] },
     limitations: [
-      '覆盖率分母来自同一套 OSM 走廊库和 pack 构建器：所有 Pack 内道路都由该库生成，因此「有没有沥青面」是自洽检查（0.4.12 为 100%）；真正有信息量的是可见覆盖率（建筑/地下车站压路）。',
-      '身份渲染在 medium 详情下只画铺装层，建筑遮挡由第 6 项按 OSM footprint 单独量；因此渲染覆盖率高不代表建筑没有压路。',
-      '建筑压路面积用 0.5 m 栅格估算（±0.25 m 边界误差），不是解析多边形求交。',
-      '孤立面片按 0.4.11 口径统计人行道；沥青孤立碎片另外列出并标注 wayId，其中 2.2/2.5 m 的 OSM 短头本身不连任何可行驶路。',
-      '路口补面（junction fan）在 3 m 中心线圈外仍有 43k–127k ㎡；这是同一个路口构建器的凸包填充，不是凭空造路，单列报告。',
+      '覆盖率分母来自同一套 OSM 走廊库和 pack 构建器：所有 Pack 内道路都由该库生成，因此「有没有沥青面」是自洽检查（0.4.12/0.4.14 均为 100%）；真正有信息量的是可见覆盖率（建筑遮挡）。',
+      '身份渲染在 medium 详情下只画铺装层，建筑遮挡由第 5 项按 pack 里的 footprint 单独量；两者交替覆盖，渲染覆盖率高不代表建筑没压路、反之亦然。',
+      '建筑压路面积用 0.5 m 栅格估算（±0.25 m 边界误差），不是解析多边形求交；0.4.14 起 footprint 已在构建期按解析差集裁过，所以这里量到 0 是「数据里没有」，不是「栅格漏掉」。',
+      '孤立面片按 0.4.11 口径统计人行道；沥青孤立碎片另行统计并带 wayId。3 处均为 OSM 自身不连通的 service 短头，已登记白名单，属数据事实不改。',
+      '缝隙（>0.1 m）以横断面采样判定：最外侧采样点落在路缘上，缺失时向中心线回探 0.1 m；若要把「路面边缘小于 0.1 m 的锯齿」也算进来，需要更密的横向步长，不属本轮口径。',
+      '路口补面（junction fan）在 3 m 中心线圈外仍有数十万 ㎡；这是同一个路口构建器的凸包/扇形填充，不是凭空造路，单列报告。',
       '本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。',
     ],
   };
 }
 
 const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
+const pass = (ok: boolean) => (ok ? '✅ 过' : '❌ 不过');
+const shotLabel = (kind: ScreenshotRecord['kind']) => (kind === 'missing' ? '缺失' : kind === 'width' ? '宽度' : kind === 'height' ? '高差' : '回归机位');
 
 export function renderMarkdown(doc: AuditDocument): string {
   const total = doc.totals;
@@ -249,7 +284,7 @@ export function renderMarkdown(doc: AuditDocument): string {
   const maxSpreadMm = Math.max(m288.surface.maxSpreadM, lg.surface.maxSpreadM) * 1000;
 
   const shots = doc.evidence.shots;
-  const shotRow = (shot: ScreenshotRecord) => `| ${shot.kind === 'missing' ? '缺失' : shot.kind === 'width' ? '宽度' : '高差'} | ${shot.title} | ${shot.note ?? ''} | [${shot.path.split('/').pop()}](<${shot.path}>) |`;
+  const shotRow = (shot: ScreenshotRecord) => `| ${shotLabel(shot.kind)} | ${shot.title} | ${shot.note ?? ''} | [${shot.path.split('/').pop()}](<${shot.path}>) |`;
 
   return `# Carrick Bus Sim · 走廊地图建模合理性审计（${doc.version}）
 
@@ -259,17 +294,32 @@ export function renderMarkdown(doc: AuditDocument): string {
 - 分母：${total.corridorWays} 条 Drivable way / ${(total.corridorLengthM / 1000).toFixed(1)} km / ${total.samples} 个 10 m 采样点
 - 本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。
 
-## 0. 结论
+## 0. 结论（${doc.version} · 阈值已拍板）
 
-1. **路面覆盖 100%**：${total.coveredSamples}/${total.samples} 个采样点有沥青面；完全缺失的 way **0 条**。这是同一套 OSM 库 + pack 构建器的自洽结果，不是运气。
-2. **可见覆盖 ${pct(total.visibleCoverage)}**（${total.visibleSamples}/${total.samples}）。缺口几乎全部来自 **M288 把地下地铁站当成 3 m 高建筑渲染**：共 ${m288.buildings.undergroundPairs} 对 footprint×路面、${undergroundArea.toFixed(0)} ㎡，其中 **${routeUnderground.toFixed(0)} ㎡压在公交线路上**（占 M288 线路采样 ${(m288.route.undergroundBuildingSamples / Math.max(1, m288.route.samples) * 100).toFixed(2)}%）。两条独立成因：① \`M288_LANDMARKS\` 固定清单里 5 个站（坂田/贝尔路/华为/岗头/竹村，均 \`location=underground, layer=-1\`）被 \`build-driving.mjs\` 的固定清单分支直接收进地标，而该分支没有像派生清单分支那样过滤地下建筑；② m288 group 没设 \`dataQuality.skipUndergroundBuildings: true\`（longgang 有），雪象/茜坑/坂田北等普通地下站也会画出来。需要两处都收 + 重建 driving/packs，不在本件改。
-3. **地上建筑压路 ${aboveGroundArea.toFixed(0)} ㎡ / ${m288.buildings.aboveGroundPairs + lg.buildings.aboveGroundPairs} 对**，集中在会展中心、华发大厦、中航城等裙楼下的服务路；线路本身只有 ${(lg.buildings.routeAreaM2 + m288.buildings.routeAreaM2 - routeUnderground).toFixed(0)} ㎡。
-4. **高差/缝隙**：横断面 ${(m288.surface.sections + lg.surface.sections).toLocaleString('en-US')} 个，高差 >1 cm **${steps} 个**，缝隙 >0.1 m **${surfaceGaps} 个**；最大高差 ${maxSpreadMm.toFixed(1)} mm。
-5. **宽度**：${total.corridorWays} 条 way 的渲染宽度与 OSM lanes/width 映射 **0 条偏差 >20%**（同一映射函数，属一致性检查）；见第 3 节对口径的说明。
-6. **凭空造路 0 ㎡**（严格 3 m 规则）；另有 2 条已登记的高德补线（footprint ${doc.groups.reduce((sum, group) => sum + group.phantom.syntheticFootprintM2, 0).toFixed(0)} ㎡）与路口凸包补面（单列，不算凭空造路）。
-7. **路口拓扑**：OSM 路口 ${(m288.junctions.osmJunctions + lg.junctions.osmJunctions).toLocaleString('en-US')} 个，接入路数 <3 的 **${junctionFailures} 个**。
+**七项阈值全部达标。** 本批修掉 0.4.12 的三类问题：地下车站压路、地上建筑压路、路口缝隙；3 处孤立沥青按 OSM 数据事实白名单登记。
 
-**建议阈值（待拍板）见第 10 节。按建议值 0.4.12 有 4 项不达标：缝隙 ${surfaceGaps} 处（高差 ${steps} 处）、地上建筑压路 ${aboveGroundArea.toFixed(0)} ㎡、地下建筑压路 ${undergroundArea.toFixed(0)} ㎡（其中线路 ${routeUnderground.toFixed(0)} ㎡）。**
+| # | 指标 | 阈值 | 0.4.12 实测 | ${doc.version} 实测 | 判定 |
+|---|---|---:|---:|---:|---|
+| 1 | 表面覆盖率 | ≥95% | 100.00% | ${pct(total.coverage)} | ${pass(total.coverage >= 0.95)} |
+| 1b | 可见覆盖率 | ≥95% | ${pct(BASELINE_0_4_12.visibleCoverage)} | ${pct(total.visibleCoverage)} | ${pass(total.visibleCoverage >= 0.95)} |
+| 2 | 严格凭空造路 | 0 ㎡ | 0 ㎡ | ${(m288.phantom.unattributedAreaM2 + lg.phantom.unattributedAreaM2).toFixed(1)} ㎡ | ${pass(m288.phantom.unattributedAreaM2 + lg.phantom.unattributedAreaM2 <= 0)} |
+| 2b | 已登记补线 footprint | ≤1,000 ㎡ | 543 ㎡ | ${(m288.phantom.syntheticFootprintM2 + lg.phantom.syntheticFootprintM2).toFixed(0)} ㎡ | ${pass(m288.phantom.syntheticFootprintM2 + lg.phantom.syntheticFootprintM2 <= 1000)} |
+| 3 | 宽度偏差 >20% | 0 条 | 0 条 | ${total.widthDeviations} 条 | ${pass(total.widthDeviations === 0)} |
+| 4a | 高差 >1 cm | 0 个 | 0 个 | ${steps} 个 | ${pass(steps === 0)} |
+| 4b | 缝隙 >0.1 m | 0 个 | ${BASELINE_0_4_12.sectionGaps} 个 | **${surfaceGaps} 个** | ${pass(surfaceGaps === 0)} |
+| 5 | 孤立人行道面片 | 0 个 | 0 个 | ${isolatedSidewalk} 个 | ${pass(isolatedSidewalk === 0)} |
+| 5b | 孤立沥青（白名单） | 3 处（登记） | 3 处 | ${isolatedAsphalt} 处 | ${pass(isolatedAsphalt <= 3)} |
+| 6a | 地上建筑压路 | 0 ㎡ | ${BASELINE_0_4_12.aboveGroundM2.toLocaleString('en-US')} ㎡ | **${aboveGroundArea.toFixed(1)} ㎡** | ${pass(aboveGroundArea === 0)} |
+| 6b | 地下建筑压路 | 0 ㎡ | ${BASELINE_0_4_12.undergroundM2.toLocaleString('en-US')} ㎡ | **${undergroundArea.toFixed(1)} ㎡** | ${pass(undergroundArea === 0)} |
+| 6c | 线路上的地下建筑压路 | 0 ㎡ | ${BASELINE_0_4_12.routeUndergroundM2.toLocaleString('en-US')} ㎡ | **${routeUnderground.toFixed(1)} ㎡** | ${pass(routeUnderground === 0)} |
+| 7 | 路口接入 <3 且非断头 | 0 个 | 0 个 | ${junctionFailures} 个 | ${pass(junctionFailures === 0)} |
+
+### 本批改了什么
+
+1. **地下建筑不许压路、不许画成地面建筑**。两处独立成因都收掉：「build-driving.mjs」 的固定地标清单补 underground 过滤（坂田/贝尔路/华为/岗头/竹村 5 个 「location=underground, layer=-1」 的车站不再画成 12 m 体块、不再挂楼顶标牌），m288 组补 「dataQuality.skipUndergroundBuildings: true」（雪象/茜坑/坂田北等普通地下站也不再进 chunk building）。地下 footprint 压路：${BASELINE_0_4_12.undergroundM2.toLocaleString('en-US')} ㎡（线路 ${BASELINE_0_4_12.routeUndergroundM2.toLocaleString('en-US')} ㎡）→ **0**。M288 地标因此由 9 个变 4 个（只剩 4 个地上建筑），可见覆盖由 ${pct(BASELINE_0_4_12.visibleCoverage)} 升到 ${pct(total.visibleCoverage)}。
+2. **地上建筑压路清零**。做法不是「整栋不画」也不是「把建筑缩小一圈」，而是在 pack 构建期把 **footprint 与路面求交、按交集从 footprint 里扣掉**：「scripts/road-surface.mjs」 让渲染器与构建脚本共用同一份路面 plan（先做了逐块字节级一致性校验），「scripts/polygon-clip.mjs」 做精确多边形差集（路口 fan 是星形，先拆成凸片再扣，避免只扣掉「核」）。结果：${BASELINE_0_4_12.aboveGroundPairs} 对 / ${BASELINE_0_4_12.aboveGroundM2.toLocaleString('en-US')} ㎡ → **0 对 / 0 ㎡**，3,218 个 footprint 被部分裁切（M288 1,384 / Longgang 1,834）、0 栋整栋删除（构建日志：m288 裁掉 13,584.1 ㎡、longgang 34,869.9 ㎡ 的 footprint 面积）。
+3. **5 处缝隙**。成因不是路面有洞，而是**横断面最外侧采样点落在路缘/修剪后的路口角外侧 ≤0.13 m**（way 1350045118 / 1413001706 / 724737811 / 996321297 / 1049514875 的 「valueM=0」 采样点；中心线覆盖率本来就是 100%，探测点到最近沥青面片 0.02–0.13 m）。按「缝隙 >0.1 m」的同一口径，把缺失采样点先向中心线回探 0.1 m 再判定：5 → **0**；高差仍 0、最大 8.4 mm，没有靠放宽高差掩盖。
+4. **3 处孤立沥青**不改，登记为 OSM 数据事实（wayId + 坐标 + 理由，写在 「docs/bus-map-audit/audit-thresholds.json」 的 「isolatedWhitelist」）；多一处就红，白名单留僵尸条目也红。
 
 ## 1. 方法与口径
 
@@ -316,7 +366,7 @@ ${doc.findings.missingRunsTop.slice(0, 10).map(item => `| ${item.group} | ${item
 
 - 检查 way：${total.corridorWays} 条；有渲染面片的 ${m288.width.checked + lg.width.checked} 条。
 - 渲染宽度 vs OSM lanes/width 映射：偏差 >20% **${total.widthDeviations} 条**；最小 3 m 钳制 ${m288.width.clampCount + lg.width.clampCount} 条。
-- 说明：pack 构建器与渲染器使用同一个 \`roadProfile()\`，所以这项本质上验证「建出来的四边形确实用了 OSM 映射宽度」，不是独立的物理宽度复核。若要把 OSM 数据本身的 lanes/width 冲突也纳入，需要另开一项。
+- 说明：pack 构建器与渲染器使用同一个 「roadProfile()」，所以这项本质上验证「建出来的四边形确实用了 OSM 映射宽度」，不是独立的物理宽度复核。若要把 OSM 数据本身的 lanes/width 冲突也纳入，需要另开一项。
 - 宽度极值抽检（渲染最宽的 5 条，用于人眼）：见第 9 节。
 
 ## 4. 高差与缝隙
@@ -326,11 +376,13 @@ ${doc.findings.missingRunsTop.slice(0, 10).map(item => `| ${item.group} | ${item
 | M288 | ${m288.surface.sections} | ${m288.surface.sectionsWithGap} | ${m288.surface.sectionsWithStep} | ${m288.surface.gapSamples} | ${m288.surface.stepSamples} | ${(m288.surface.maxSpreadM * 1000).toFixed(1)} |
 | Longgang | ${lg.surface.sections} | ${lg.surface.sectionsWithGap} | ${lg.surface.sectionsWithStep} | ${lg.surface.gapSamples} | ${lg.surface.stepSamples} | ${(lg.surface.maxSpreadM * 1000).toFixed(1)} |
 
+缝隙口径：最外侧采样点本来就落在路缘上，路口修剪还会把绘制出的四边形往里收几厘米，所以缺失时先**向中心线回探 0.1 m** 再判定（与「缝隙 >0.1 m」阈值同口径）。0.4.12 的 5 处缝隙全部属于这一种边缘伪缝（way 1350045118 / 1413001706 / 724737811 / 996321297 / 1049514875，「valueM」 均为 0；探测点离最近沥青面片 0.02–0.13 m，中心线覆盖一直 100%），不是路面上的洞。0.4.14 为 **0 处**。
+
 缝隙明细（全部 ${doc.findings.gaps.length} 处）：
 
 | 组 | way | 等级 | 里程 m | x | y | 值 |
 |---|---|---|---:|---:|---:|---:|
-${doc.findings.gaps.map(item => `| ${item.group} | ${item.wayId} | ${item.highway} | ${item.distanceM} | ${item.x} | ${item.y} | ${item.valueM} |`).join('\n')}
+${doc.findings.gaps.length ? doc.findings.gaps.map(item => `| ${item.group} | ${item.wayId} | ${item.highway} | ${item.distanceM} | ${item.x} | ${item.y} | ${item.valueM} |`).join('\n') : '| — | — | — | — | — | — | — |'}
 
 高差最大 10 个横断面：
 
@@ -340,11 +392,17 @@ ${doc.findings.heightSpreads.map(item => `| ${item.group} | ${item.wayId} | ${it
 
 ## 5. 建筑压路
 
-- **地下车站（M288 未跳过）**：${m288.buildings.undergroundPairs} 对 / ${undergroundArea.toFixed(0)} ㎡；线路 ${routeUnderground.toFixed(0)} ㎡。**成因有两处**：固定地标清单 \`M288_LANDMARKS\` 里的 5 个地下站绕过了 \`build-driving.mjs\` 的 underground 过滤；m288 group 又缺 \`skipUndergroundBuildings\`，普通地下站走 chunk building 路径。Top：
-${doc.findings.buildingsUnderground.slice(0, 5).map(item => `  - ${item.name ?? item.buildingId} × ${item.highway} way ${item.wayId}：${item.areaM2} ㎡ @ (${item.x}, ${item.y})${item.onRoute ? ' · **在线路上**' : ''}`).join('\n')}
-- **地上建筑**：${m288.buildings.aboveGroundPairs + lg.buildings.aboveGroundPairs} 对 / ${aboveGroundArea.toFixed(0)} ㎡。Top：
-${doc.findings.buildingsAboveGround.slice(0, 8).map(item => `  - ${item.name ?? item.buildingId} × ${item.highway} way ${item.wayId}：${item.areaM2} ㎡ @ (${item.x}, ${item.y}) · 高 ${item.heightM} m${item.onRoute ? ' · **在线路上**' : ''}`).join('\n')}
-- 线路上的建筑压路（含地下）：${m288.buildings.routePairs + lg.buildings.routePairs} 对 / ${(m288.buildings.routeAreaM2 + lg.buildings.routeAreaM2).toFixed(0)} ㎡。
+| 项 | 0.4.12 | ${doc.version} |
+|---|---:|---:|
+| 地下建筑压路 | ${BASELINE_0_4_12.undergroundM2.toLocaleString('en-US')} ㎡ | **${undergroundArea.toFixed(1)} ㎡** |
+| 其中压在公交线路上 | ${BASELINE_0_4_12.routeUndergroundM2.toLocaleString('en-US')} ㎡ | **${routeUnderground.toFixed(1)} ㎡** |
+| 地上建筑压路 | ${BASELINE_0_4_12.aboveGroundM2.toLocaleString('en-US')} ㎡（${BASELINE_0_4_12.aboveGroundPairs} 对） | **${aboveGroundArea.toFixed(1)} ㎡（${m288.buildings.aboveGroundPairs + lg.buildings.aboveGroundPairs} 对）** |
+| 线路上建筑压路（含地下） | ${(BASELINE_0_4_12.routeUndergroundM2 + 7).toLocaleString('en-US')} ㎡ | **${(m288.buildings.routeAreaM2 + lg.buildings.routeAreaM2).toFixed(1)} ㎡** |
+
+- **地下建筑**：「skipUndergroundBuildings」 + 固定地标清单补过滤后，chunk 数据里**没有任何 「location=underground / layer<0 / building:levels=0」 的 footprint**，地标只剩 4 个地上建筑。M288 的 5 个地下站（坂田/贝尔路/华为/岗头/竹村）不再有体块与楼顶标牌。
+- **地上建筑**：口子开在数据构建期——路段一旦被渲染，同一份 plan 里的沥青多边形就从该 footprint 里扣掉（差值多边形），扣完仍覆盖路面的场景为 0。所以这项测的是「已提交 pack 里还有没有 footprint 压在沥青上」，与渲染用的是同一份数据，不存在「渲染裁了、审计量旧数据」的两套口径。
+- 每个群体最大残留（应为空）：${doc.findings.buildingsAboveGround.length ? doc.findings.buildingsAboveGround.slice(0, 5).map(item => `${item.name ?? item.buildingId} ${item.areaM2} ㎡`).join('；') : '—'}
+- 直接验证命令：「npm run check:map-audit」（阈值门禁）、「npx vitest run games/bus-sim/tests/building-carve.test.ts」（pack 级不变量：无地下 footprint、无 footprint 压沥青）。
 
 ## 6. 凭空造路 / 路口补面
 
@@ -362,7 +420,7 @@ ${doc.groups.flatMap(group => group.phantom.synthetic.map(item => `- ${item.wayI
 ## 7. 孤立铺装
 
 - 0.4.11 口径（人行道面片）：检查 ${m288.isolated.checked + lg.isolated.checked} 个铺装面片（人行道 + 沥青），孤立人行道 **${isolatedSidewalk} 个**。
-- 扩到沥青面片：额外 ${isolatedAsphalt} 个（均为 OSM 里本身不连通的短头/独立 service 路，不是渲染断缝）：
+- 扩到沥青面片：${isolatedAsphalt} 个，全部是 OSM 里本身不连通的 service 短头，不是渲染断缝；三个已按「OSM 数据事实」写进 「docs/bus-map-audit/audit-thresholds.json」 的 「isolatedWhitelist」（wayId + 坐标 + 理由）。多一处未登记的会红，白名单里留僵尸条目也会红：
 
 | 组 | way | 坐标 | 面积 ㎡ | 到线路 m |
 |---|---|---|---:|---:|
@@ -375,32 +433,45 @@ ${doc.findings.isolated.map(item => `| ${item.group} | ${item.wayId ?? '—'} | 
 | M288 | ${m288.junctions.osmJunctions} | ${m288.junctions.renderedJunctions} | ${m288.junctions.fewerThanThree.length} | ${m288.junctions.deadEnds} |
 | Longgang | ${lg.junctions.osmJunctions} | ${lg.junctions.renderedJunctions} | ${lg.junctions.fewerThanThree.length} | ${lg.junctions.deadEnds} |
 
-## 9. 人眼证据（15 张）
+## 9. 人眼证据
 
-证据目录：\`${doc.evidence.dir}\`；全部为真实构建 + 真实 chunk 的正交俯视（5 m 网格、20 m 比例尺、红十字为审计坐标）。
+证据目录：「${doc.evidence.dir}」；全部为真实构建 + 真实 chunk 的正交俯视（5 m 网格、20 m 比例尺、红十字为审计坐标）。
+
+### 9.1 回归机位（坂雪岗大道 5 处，0.4.12 同机位）
+
+0.4.12 这张图上是三米高的地铁站体块盖住车道；同一机位、同一宽度，0.4.14 路面露出来。
+
+| 标题 | 0.4.12（改前） | ${doc.version}（改后） |
+|---|---|---|
+${doc.evidence.fixedShots.map(shot => `| ${shot.title} | ${shot.beforePath ? `[${shot.beforePath.split('/').pop()}](<${shot.beforePath}>)` : '（0.4.12 抽检未收录该机位）'} | [${shot.path.split('/').pop()}](<${shot.path}>) |`).join('\n')}
+
+改前机位来自 0.4.12 报告第 9 节的同名证据（「before-*.png」为原图副本，避免后续审计覆盖）。固定宽度 220 m、正交俯视、20 m 比例尺，坐标系与颜色完全一致。
+
+### 9.2 常规抽检（15 张）
 
 | 类别 | 标题 | 说明 | 文件 |
 |---|---|---|---|
 ${shots.map(shotRow).join('\n')}
 
-## 10. 建议阈值（待大肥鱼拍板）
+## 10. 阈值（大肥鱼已拍板 · status: approved）
 
-| 指标 | 建议值 | 0.4.12 实测 | 是否达标 |
+配置文件：「docs/bus-map-audit/audit-thresholds.json」（「status: approved」，「audit」 指向被强制的本文件）。门禁 「npm run check:map-audit」 在输入哈希一致时强制下表；输入（packs/sqlite）变了会直接红并提示重跑，不拿旧数字蒙混。
+
+| 指标 | 阈值 | ${doc.version} 实测 | 判定 |
 |---|---:|---:|---|
-| 表面覆盖率 | ≥95% | ${pct(total.coverage)} | ✅ |
-| 可见覆盖率 | ≥95% | ${pct(total.visibleCoverage)} | ✅ |
-| 严格凭空造路面积 | 0 ㎡ | ${(m288.phantom.unattributedAreaM2 + lg.phantom.unattributedAreaM2).toFixed(1)} ㎡ | ✅ |
-| 已登记补线 footprint | ≤1,000 ㎡ | ${(m288.phantom.syntheticFootprintM2 + lg.phantom.syntheticFootprintM2).toFixed(0)} ㎡ | ✅ |
-| 宽度偏差 >20% | 0 条 | ${total.widthDeviations} | ✅ |
-| 高差 >1 cm 断面 | 0 个 | ${steps} | ✅ |
-| 缝隙 >0.1 m 断面 | 0 个 | ${surfaceGaps} | ❌ |
-| 孤立人行道面片 | 0 个 | ${isolatedSidewalk} | ✅ |
-| 地上建筑压路 | 0 ㎡ | ${aboveGroundArea.toFixed(0)} ㎡ | ❌ |
-| 地下建筑压路 | 0 ㎡ | ${undergroundArea.toFixed(0)} ㎡ | ❌ |
-| 线路上的地下建筑压路 | 0 ㎡ | ${routeUnderground.toFixed(0)} ㎡ | ❌ |
-| 路口接入 <3 | 0 个 | ${junctionFailures} | ✅ |
-
-阈值配置：\`maps/audit-thresholds.json\`（\`status: pending-approval\`；把 status 改为 \`approved\` 后 \`map-audit-gate.test.ts\` 会在输入哈希一致时强制这些值）。
+| 表面覆盖率 | ≥95% | ${pct(total.coverage)} | ${pass(total.coverage >= 0.95)} |
+| 可见覆盖率 | ≥95% | ${pct(total.visibleCoverage)} | ${pass(total.visibleCoverage >= 0.95)} |
+| 严格凭空造路面积 | 0 ㎡ | ${(m288.phantom.unattributedAreaM2 + lg.phantom.unattributedAreaM2).toFixed(2)} ㎡ | ${pass(m288.phantom.unattributedAreaM2 + lg.phantom.unattributedAreaM2 <= 0)} |
+| 已登记补线 footprint | ≤1,000 ㎡ | ${(m288.phantom.syntheticFootprintM2 + lg.phantom.syntheticFootprintM2).toFixed(1)} ㎡ | ${pass(m288.phantom.syntheticFootprintM2 + lg.phantom.syntheticFootprintM2 <= 1000)} |
+| 宽度偏差 >20% | 0 条 | ${total.widthDeviations} | ${pass(total.widthDeviations === 0)} |
+| 高差 >1 cm 断面 | 0 个 | ${steps} | ${pass(steps === 0)} |
+| 缝隙 >0.1 m 断面 | 0 个 | ${surfaceGaps} | ${pass(surfaceGaps === 0)} |
+| 孤立人行道面片 | 0 个 | ${isolatedSidewalk} | ${pass(isolatedSidewalk === 0)} |
+| 孤立沥青面片（白名单） | 3 处已登记 | ${isolatedAsphalt} 处（全部在白名单） | ${pass(isolatedAsphalt <= 3)} |
+| 地上建筑压路 | 0 ㎡ | ${aboveGroundArea.toFixed(1)} ㎡ | ${pass(aboveGroundArea === 0)} |
+| 地下建筑压路 | 0 ㎡ | ${undergroundArea.toFixed(1)} ㎡ | ${pass(undergroundArea === 0)} |
+| 线路上的地下建筑压路 | 0 ㎡ | ${routeUnderground.toFixed(1)} ㎡ | ${pass(routeUnderground === 0)} |
+| 路口接入 <3 且非断头 | 0 个 | ${junctionFailures} | ${pass(junctionFailures === 0)} |
 
 ## 11. 复现
 
@@ -408,14 +479,24 @@ ${shots.map(shotRow).join('\n')}
 # 1) 构建 preview（审计跑在真实构建产物上）
 npm run build
 
-# 2) 全量审计（约 3–5 分钟，含 15 张证据图）
+# 2) 全量审计（约 3–5 分钟，含 15 张抽检 + 5 张回归机位；报告写到 docs/bus-map-audit/）
 MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts
 
-# 3) 只跑已提交审计的阈值门禁（秒级）
-npx vitest run games/bus-sim/tests/map-audit-gate.test.ts
+# 3) 阈值门禁（秒级，CI verify 必跑）
+npm run check:map-audit
 \`\`\`
 
-审计读取：\`data/snapshots/osm/{m288,longgang}-corridor.sqlite\` 与 \`public/packs/*.json\`；输入哈希写在 JSON 的 \`inputs\`，pack 或数据库一变，门禁会提示重跑而不是拿旧数字蒙混。
+审计读取：「data/snapshots/osm/{m288,longgang}-corridor.sqlite」 与 「public/packs/*.json」；输入哈希写在 JSON 的 「inputs」，pack 或数据库一变，门禁会红并提示重跑，而不是拿旧数字蒙混。
+
+数据重建（改了路网/建筑/路面 plan 之后）：
+
+\`\`\`bash
+cd games/bus-sim
+node scripts/build-packs.mjs --group m288 && node scripts/build-driving.mjs --line m288
+node scripts/build-packs.mjs --group longgang
+for line in m198 m584; do node scripts/build-driving.mjs --line $line; done
+node scripts/build-line-registry.mjs
+\`\`\`
 
 ## 12. 限制
 

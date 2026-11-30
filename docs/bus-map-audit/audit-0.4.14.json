@@ -1,23 +1,23 @@
 {
  "schemaVersion": 1,
  "kind": "carrick-bus-sim-corridor-map-audit",
- "version": "0.4.12",
- "generatedAt": "2026-11-30T15:25:45.345Z",
+ "version": "0.4.14",
+ "generatedAt": "2026-11-30T18:49:16.384Z",
  "method": {
   "corridor": "6 条线路（M288/M198/M584 × 去/回）两侧 400 m 缓冲区的并集",
   "denominator": "走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列",
-  "sampling": "中心线每 10 m 一个采样点；每 5 m 一个横断面，横向 0.5 m 步长",
+  "sampling": "中心线每 10 m 一个采样点；每 5 m 一个横断面，横向 0.5 m 步长；横断面最外侧采样点落在路缘上，缺失时先向中心线回探 0.1 m（与「缝隙 >0.1 m」阈值同口径），再判定为缝隙",
   "coverage": "两个口径：表面覆盖=该点有沥青/路口补面（允许 0.1 m 接缝探针）；可见覆盖=没有被人行道/路缘或渲染出的建筑盖住（tunnel/covered way 豁免建筑规则）",
   "identityRender": "每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量",
   "phantom": "只查最上层沥青：面片质心必须离 OSM 中心线 ≤3 m；已登记高德补线与路口 fan 补面单列，不算凭空造路",
-  "widths": "已建面片四边形的横断面宽度 vs pack 构建器用的 OSM lanes/width 映射（同一函数）；本次未把 OSM 自身 lanes/width 冲突计入，需另开一项",
-  "buildings": "建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；M288 组没跳过地下建筑，所以地下 footprint 单独列",
+  "widths": "已建面片四边形的横断面宽度 vs pack 构建器用的 OSM lanes/width 映射（同一函数）；OSM 自身 lanes/width 冲突另列",
+  "buildings": "建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；0.4.14 起 pack 构建期用同一份路面 plan 从 footprint 里扣掉沥青，所以这项是对「建出来的数据」的独立复核，不是对构建算法的同义反复",
   "junctions": "OSM 节点 ≥3 个入射 segment 端；渲染接入数 = pack 中同一节点上的不同 segment 端",
   "units": "每个走廊 group 各自的局部 ENU 米；m288 与 longgang 的 x/y 不相通"
  },
  "inputs": {
-  "commit": "68ce14d6ab9b0ddf80d8ba9379915e3124e01bdc",
-  "version": "0.4.12",
+  "commit": "6a20d6092a488fd6c960602b306479286e9162f4",
+  "version": "0.4.14",
   "database": {
    "m288-corridor.sqlite": {
     "bytes": 7909376,
@@ -29,9 +29,9 @@
    }
   },
   "packs": {
-   "files": 702,
-   "bytes": 16246096,
-   "sha256": "df6dccfd062356bb0ef46be6ce76f4dc94010f7acddbcdb7e5984f7494bd1838"
+   "files": 704,
+   "bytes": 20465232,
+   "sha256": "3153892c660e5e85b7523a399464c13607c8ffe84af0811740f4edff1465016a"
   }
  },
  "corridor": {
@@ -49,17 +49,17 @@
   "corridorLengthM": 843100.7,
   "samples": 82902,
   "coveredSamples": 82902,
-  "visibleSamples": 82377,
+  "visibleSamples": 82897,
   "coverage": 1,
-  "visibleCoverage": 0.993667,
+  "visibleCoverage": 0.99994,
   "missingWays": 0,
   "phantomAreaM2": 0,
   "syntheticAreaM2": 335.8,
   "widthDeviations": 0,
-  "sectionGaps": 5,
+  "sectionGaps": 0,
   "sectionSteps": 0,
   "isolatedPieces": 3,
-  "buildingOverlapAreaM2": 48428.3,
+  "buildingOverlapAreaM2": 0,
   "junctionsFewerThanThree": 0
  },
  "groups": [
@@ -75,9 +75,9 @@
    "corridorLengthM": 209146.9,
    "samples": 20615,
    "coveredSamples": 20615,
-   "visibleSamples": 20186,
+   "visibleSamples": 20615,
    "coverage": 1,
-   "visibleCoverage": 0.97919,
+   "visibleCoverage": 1,
    "classSummary": {
     "motorway": {
      "ways": 12,
@@ -167,9 +167,9 @@
    "route": {
     "ways": 97,
     "samples": 3927,
-    "visibleCoverage": 0.96053,
+    "visibleCoverage": 1,
     "buildingSamples": 0,
-    "undergroundBuildingSamples": 155
+    "undergroundBuildingSamples": 0
    },
    "ways": [
     {
@@ -232,11 +232,11 @@
      "lengthM": 1030.4,
      "samples": 103,
      "covered": 103,
-     "visible": 101,
+     "visible": 103,
      "coverage": 1,
-     "visibleCoverage": 0.9805825242718447,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 2,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -246,16 +246,8 @@
      "midX": -1158.07,
      "midY": 2234.52,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 520,
-       "toM": 540,
-       "lengthM": 20,
-       "x": -1164.91,
-       "y": 2227.46
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -500,12 +492,12 @@
      "lengthM": 15.3,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -514,16 +506,8 @@
      "midX": 689.63,
      "midY": -3946.98,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 686.98,
-       "y": -3946.64
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -534,12 +518,12 @@
      "lengthM": 972.2,
      "samples": 97,
      "covered": 97,
-     "visible": 59,
+     "visible": 97,
      "coverage": 1,
-     "visibleCoverage": 0.6082474226804123,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 38,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -548,23 +532,8 @@
      "midX": 526.97,
      "midY": -980.94,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 10,
-       "toM": 270,
-       "lengthM": 260,
-       "x": 833.46,
-       "y": -623.55
-      },
-      {
-       "fromM": 850,
-       "toM": 970,
-       "lengthM": 120,
-       "x": 342.82,
-       "y": -1299.73
-      }
-     ],
-     "longestMissingM": 260,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -3123,12 +3092,12 @@
      "lengthM": 834.5,
      "samples": 83,
      "covered": 83,
-     "visible": 74,
+     "visible": 83,
      "coverage": 1,
-     "visibleCoverage": 0.891566265060241,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 9,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -3137,23 +3106,8 @@
      "midX": 219,
      "midY": -1878.59,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 70,
-       "lengthM": 70,
-       "x": 275.62,
-       "y": -1471.87
-      },
-      {
-       "fromM": 810,
-       "toM": 830,
-       "lengthM": 20,
-       "x": 221.2,
-       "y": -2276.33
-      }
-     ],
-     "longestMissingM": 70,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -4308,12 +4262,12 @@
      "lengthM": 1180.9,
      "samples": 118,
      "covered": 118,
-     "visible": 117,
+     "visible": 118,
      "coverage": 1,
-     "visibleCoverage": 0.9915254237288136,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -4322,16 +4276,8 @@
      "midX": 306.09,
      "midY": -499.12,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 30,
-       "toM": 40,
-       "lengthM": 10,
-       "x": 838.29,
-       "y": -589.67
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -4680,12 +4626,12 @@
      "lengthM": 1260.7,
      "samples": 126,
      "covered": 126,
-     "visible": 101,
+     "visible": 126,
      "coverage": 1,
-     "visibleCoverage": 0.8015873015873016,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 25,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -4694,37 +4640,8 @@
      "midX": -2365.04,
      "midY": 3800.6,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 330,
-       "toM": 470,
-       "lengthM": 140,
-       "x": -2296.96,
-       "y": 4087.97
-      },
-      {
-       "fromM": 690,
-       "toM": 770,
-       "lengthM": 80,
-       "x": -2379.8,
-       "y": 3737.65
-      },
-      {
-       "fromM": 800,
-       "toM": 820,
-       "lengthM": 20,
-       "x": -2404.57,
-       "y": 3630.48
-      },
-      {
-       "fromM": 510,
-       "toM": 520,
-       "lengthM": 10,
-       "x": -2339.41,
-       "y": 3913.05
-      }
-     ],
-     "longestMissingM": 140,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -4839,12 +4756,12 @@
      "lengthM": 1313.1,
      "samples": 131,
      "covered": 131,
-     "visible": 101,
+     "visible": 131,
      "coverage": 1,
-     "visibleCoverage": 0.7709923664122137,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 30,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -4853,23 +4770,8 @@
      "midX": -2338.39,
      "midY": 3823.41,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 440,
-       "toM": 620,
-       "lengthM": 180,
-       "x": -2391.89,
-       "y": 3618.75
-      },
-      {
-       "fromM": 810,
-       "toM": 930,
-       "lengthM": 120,
-       "x": -2302.99,
-       "y": 3977.86
-      }
-     ],
-     "longestMissingM": 180,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -4880,12 +4782,12 @@
      "lengthM": 588.2,
      "samples": 58,
      "covered": 58,
-     "visible": 51,
+     "visible": 58,
      "coverage": 1,
-     "visibleCoverage": 0.8793103448275862,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 7,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -4894,23 +4796,8 @@
      "midX": -2397.71,
      "midY": 2871.65,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 530,
-       "toM": 580,
-       "lengthM": 50,
-       "x": -2448.07,
-       "y": 2636.06
-      },
-      {
-       "fromM": 430,
-       "toM": 450,
-       "lengthM": 20,
-       "x": -2427.69,
-       "y": 2733.96
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -5493,12 +5380,12 @@
      "lengthM": 1063.5,
      "samples": 106,
      "covered": 106,
-     "visible": 46,
+     "visible": 106,
      "coverage": 1,
-     "visibleCoverage": 0.4339622641509434,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 60,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 6.5,
@@ -5507,16 +5394,8 @@
      "midX": 1478.02,
      "midY": -654.89,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 440,
-       "toM": 1040,
-       "lengthM": 600,
-       "x": 1405.47,
-       "y": -607.34
-      }
-     ],
-     "longestMissingM": 600,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -5735,12 +5614,12 @@
      "lengthM": 906.6,
      "samples": 90,
      "covered": 90,
-     "visible": 76,
+     "visible": 90,
      "coverage": 1,
-     "visibleCoverage": 0.8444444444444444,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 14,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -5749,23 +5628,8 @@
      "midX": 231.41,
      "midY": -1871.07,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 810,
-       "toM": 900,
-       "lengthM": 90,
-       "x": 279.7,
-       "y": -1514.07
-      },
-      {
-       "fromM": 0,
-       "toM": 50,
-       "lengthM": 50,
-       "x": 238.15,
-       "y": -2319.31
-      }
-     ],
-     "longestMissingM": 90,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -5828,12 +5692,12 @@
      "lengthM": 648.3,
      "samples": 64,
      "covered": 64,
-     "visible": 41,
+     "visible": 64,
      "coverage": 1,
-     "visibleCoverage": 0.640625,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 23,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -5842,16 +5706,8 @@
      "midX": 3.14,
      "midY": -3053.08,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 330,
-       "toM": 560,
-       "lengthM": 230,
-       "x": -5.91,
-       "y": -3059.1
-      }
-     ],
-     "longestMissingM": 230,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -5888,12 +5744,12 @@
      "lengthM": 820.2,
      "samples": 82,
      "covered": 82,
-     "visible": 60,
+     "visible": 82,
      "coverage": 1,
-     "visibleCoverage": 0.7317073170731707,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 22,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -5902,16 +5758,8 @@
      "midX": -21.74,
      "midY": -3081.76,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 220,
-       "toM": 440,
-       "lengthM": 220,
-       "x": -174.33,
-       "y": -3186.58
-      }
-     ],
-     "longestMissingM": 220,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -6364,12 +6212,12 @@
      "lengthM": 98.1,
      "samples": 9,
      "covered": 9,
-     "visible": 8,
+     "visible": 9,
      "coverage": 1,
-     "visibleCoverage": 0.8888888888888888,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -6378,16 +6226,8 @@
      "midX": 661.28,
      "midY": -3911.23,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 70,
-       "toM": 80,
-       "lengthM": 10,
-       "x": 642.7,
-       "y": -3929
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -6398,12 +6238,12 @@
      "lengthM": 102.3,
      "samples": 10,
      "covered": 10,
-     "visible": 5,
+     "visible": 10,
      "coverage": 1,
-     "visibleCoverage": 0.5,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 5,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -6412,16 +6252,8 @@
      "midX": 661.39,
      "midY": -3967.62,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 50,
-       "lengthM": 50,
-       "x": 616.23,
-       "y": -3958.9
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -6432,12 +6264,12 @@
      "lengthM": 97.9,
      "samples": 9,
      "covered": 9,
-     "visible": 5,
+     "visible": 9,
      "coverage": 1,
-     "visibleCoverage": 0.5555555555555556,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 4,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -6446,16 +6278,8 @@
      "midX": 724.8,
      "midY": -3960.96,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 50,
-       "toM": 90,
-       "lengthM": 40,
-       "x": 729.44,
-       "y": -3957.04
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -6544,12 +6368,12 @@
      "lengthM": 21.5,
      "samples": 2,
      "covered": 2,
-     "visible": 1,
+     "visible": 2,
      "coverage": 1,
-     "visibleCoverage": 0.5,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -6558,16 +6382,8 @@
      "midX": 695.65,
      "midY": -3937.37,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 696.49,
-       "y": -3943.04
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -6578,12 +6394,12 @@
      "lengthM": 936.4,
      "samples": 93,
      "covered": 93,
-     "visible": 77,
+     "visible": 93,
      "coverage": 1,
-     "visibleCoverage": 0.8279569892473119,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 16,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -6592,16 +6408,8 @@
      "midX": 1163.84,
      "midY": -3946.72,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 160,
-       "lengthM": 160,
-       "x": 702.2,
-       "y": -3947.46
-      }
-     ],
-     "longestMissingM": 160,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -6612,12 +6420,12 @@
      "lengthM": 1619.5,
      "samples": 161,
      "covered": 161,
-     "visible": 159,
+     "visible": 161,
      "coverage": 1,
-     "visibleCoverage": 0.9875776397515528,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 2,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -6626,16 +6434,8 @@
      "midX": 824.1,
      "midY": -4743.03,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 20,
-       "lengthM": 20,
-       "x": 682.83,
-       "y": -3950.92
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -7400,12 +7200,12 @@
      "lengthM": 1728.6,
      "samples": 172,
      "covered": 172,
-     "visible": 171,
+     "visible": 172,
      "coverage": 1,
-     "visibleCoverage": 0.9941860465116279,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -7414,16 +7214,8 @@
      "midX": 846.66,
      "midY": -4798.52,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 1710,
-       "toM": 1720,
-       "lengthM": 10,
-       "x": 699.53,
-       "y": -3961.38
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8188,12 +7980,12 @@
      "lengthM": 930,
      "samples": 92,
      "covered": 92,
-     "visible": 89,
+     "visible": 92,
      "coverage": 1,
-     "visibleCoverage": 0.967391304347826,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 3,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -8202,16 +7994,8 @@
      "midX": 739.9,
      "midY": -1549.41,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 30,
-       "lengthM": 30,
-       "x": 298.59,
-       "y": -1421.54
-      }
-     ],
-     "longestMissingM": 30,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8508,12 +8292,12 @@
      "lengthM": 11.6,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -8522,16 +8306,8 @@
      "midX": 296.59,
      "midY": -1413.74,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 296.91,
-       "y": -1413
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8568,12 +8344,12 @@
      "lengthM": 15.2,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -8582,16 +8358,8 @@
      "midX": 305.41,
      "midY": -1412.38,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 307.63,
-       "y": -1413.72
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8602,12 +8370,12 @@
      "lengthM": 11.3,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -8616,16 +8384,8 @@
      "midX": 310.05,
      "midY": -1421.69,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 309.83,
-       "y": -1422.33
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8636,12 +8396,12 @@
      "lengthM": 81.6,
      "samples": 8,
      "covered": 8,
-     "visible": 4,
+     "visible": 8,
      "coverage": 1,
-     "visibleCoverage": 0.5,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 4,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -8650,16 +8410,8 @@
      "midX": 275.77,
      "midY": -1426.82,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 40,
-       "toM": 80,
-       "lengthM": 40,
-       "x": 277.14,
-       "y": -1430.78
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8670,12 +8422,12 @@
      "lengthM": 84.1,
      "samples": 8,
      "covered": 8,
-     "visible": 5,
+     "visible": 8,
      "coverage": 1,
-     "visibleCoverage": 0.625,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 3,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -8684,16 +8436,8 @@
      "midX": 323.35,
      "midY": -1441.81,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 30,
-       "lengthM": 30,
-       "x": 296.8,
-       "y": -1466.19
-      }
-     ],
-     "longestMissingM": 30,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8704,12 +8448,12 @@
      "lengthM": 99.8,
      "samples": 9,
      "covered": 9,
-     "visible": 6,
+     "visible": 9,
      "coverage": 1,
-     "visibleCoverage": 0.6666666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 3,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -8718,16 +8462,8 @@
      "midX": 333.33,
      "midY": -1408.91,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 60,
-       "toM": 90,
-       "lengthM": 30,
-       "x": 327.93,
-       "y": -1395.3
-      }
-     ],
-     "longestMissingM": 30,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8738,12 +8474,12 @@
      "lengthM": 91.4,
      "samples": 9,
      "covered": 9,
-     "visible": 4,
+     "visible": 9,
      "coverage": 1,
-     "visibleCoverage": 0.4444444444444444,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 5,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -8752,16 +8488,8 @@
      "midX": 290.99,
      "midY": -1392.19,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 50,
-       "lengthM": 50,
-       "x": 316.48,
-       "y": -1360.75
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8772,12 +8500,12 @@
      "lengthM": 54,
      "samples": 5,
      "covered": 5,
-     "visible": 4,
+     "visible": 5,
      "coverage": 1,
-     "visibleCoverage": 0.8,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -8786,16 +8514,8 @@
      "midX": 268.34,
      "midY": -1411.56,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 40,
-       "toM": 50,
-       "lengthM": 10,
-       "x": 285.65,
-       "y": -1416.57
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8806,12 +8526,12 @@
      "lengthM": 51.1,
      "samples": 5,
      "covered": 5,
-     "visible": 0,
+     "visible": 5,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 5,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -8820,16 +8540,8 @@
      "midX": 285.2,
      "midY": -1442.93,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 50,
-       "lengthM": 50,
-       "x": 292.48,
-       "y": -1423.73
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -8970,12 +8682,12 @@
      "lengthM": 667.5,
      "samples": 66,
      "covered": 66,
-     "visible": 47,
+     "visible": 66,
      "coverage": 1,
-     "visibleCoverage": 0.7121212121212122,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 19,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -8984,16 +8696,8 @@
      "midX": 266.24,
      "midY": -2656.06,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 470,
-       "toM": 660,
-       "lengthM": 190,
-       "x": 244.99,
-       "y": -2516.59
-      }
-     ],
-     "longestMissingM": 190,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9004,12 +8708,12 @@
      "lengthM": 96.8,
      "samples": 9,
      "covered": 9,
-     "visible": 6,
+     "visible": 9,
      "coverage": 1,
-     "visibleCoverage": 0.6666666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 3,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -9018,16 +8722,8 @@
      "midX": 264.26,
      "midY": -2361.84,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 60,
-       "toM": 90,
-       "lengthM": 30,
-       "x": 250.08,
-       "y": -2353.61
-      }
-     ],
-     "longestMissingM": 30,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9064,12 +8760,12 @@
      "lengthM": 120.1,
      "samples": 12,
      "covered": 12,
-     "visible": 11,
+     "visible": 12,
      "coverage": 1,
-     "visibleCoverage": 0.9166666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -9078,16 +8774,8 @@
      "midX": 206.16,
      "midY": -2352.8,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 220.44,
-       "y": -2300.76
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9098,12 +8786,12 @@
      "lengthM": 161.6,
      "samples": 16,
      "covered": 16,
-     "visible": 14,
+     "visible": 16,
      "coverage": 1,
-     "visibleCoverage": 0.875,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 2,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -9112,16 +8800,8 @@
      "midX": 230.99,
      "midY": -2371.59,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 60,
-       "toM": 80,
-       "lengthM": 20,
-       "x": 246.73,
-       "y": -2372.29
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9132,12 +8812,12 @@
      "lengthM": 494.3,
      "samples": 49,
      "covered": 49,
-     "visible": 45,
+     "visible": 49,
      "coverage": 1,
-     "visibleCoverage": 0.9183673469387755,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 4,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -9146,16 +8826,8 @@
      "midX": 260.35,
      "midY": -2691.59,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 30,
-       "toM": 70,
-       "lengthM": 40,
-       "x": 227.99,
-       "y": -2482.22
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9166,12 +8838,12 @@
      "lengthM": 104.9,
      "samples": 10,
      "covered": 10,
-     "visible": 8,
+     "visible": 10,
      "coverage": 1,
-     "visibleCoverage": 0.8,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 2,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -9180,16 +8852,8 @@
      "midX": 202.33,
      "midY": -2401.42,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 80,
-       "toM": 100,
-       "lengthM": 20,
-       "x": 218.9,
-       "y": -2428.64
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9200,12 +8864,12 @@
      "lengthM": 151.6,
      "samples": 15,
      "covered": 15,
-     "visible": 9,
+     "visible": 15,
      "coverage": 1,
-     "visibleCoverage": 0.6,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 6,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -9214,23 +8878,8 @@
      "midX": 220.74,
      "midY": -2371.63,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 40,
-       "lengthM": 40,
-       "x": 221.31,
-       "y": -2300.84
-      },
-      {
-       "fromM": 130,
-       "toM": 150,
-       "lengthM": 20,
-       "x": 224.59,
-       "y": -2430.69
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9241,12 +8890,12 @@
      "lengthM": 96.1,
      "samples": 9,
      "covered": 9,
-     "visible": 6,
+     "visible": 9,
      "coverage": 1,
-     "visibleCoverage": 0.6666666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 3,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -9255,16 +8904,8 @@
      "midX": 268.8,
      "midY": -2394.38,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 30,
-       "lengthM": 30,
-       "x": 243.01,
-       "y": -2426.02
-      }
-     ],
-     "longestMissingM": 30,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9275,12 +8916,12 @@
      "lengthM": 164,
      "samples": 16,
      "covered": 16,
-     "visible": 14,
+     "visible": 16,
      "coverage": 1,
-     "visibleCoverage": 0.875,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 2,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -9289,16 +8930,8 @@
      "midX": 234.11,
      "midY": -2387.96,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 80,
-       "toM": 100,
-       "lengthM": 20,
-       "x": 237.09,
-       "y": -2388.29
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9309,12 +8942,12 @@
      "lengthM": 66.9,
      "samples": 6,
      "covered": 6,
-     "visible": 5,
+     "visible": 6,
      "coverage": 1,
-     "visibleCoverage": 0.8333333333333334,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -9323,16 +8956,8 @@
      "midX": 344.36,
      "midY": -1424.43,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 50,
-       "toM": 60,
-       "lengthM": 10,
-       "x": 323.47,
-       "y": -1419.21
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -9343,12 +8968,12 @@
      "lengthM": 55,
      "samples": 5,
      "covered": 5,
-     "visible": 4,
+     "visible": 5,
      "coverage": 1,
-     "visibleCoverage": 0.8,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -9357,16 +8982,8 @@
      "midX": 272.6,
      "midY": -1400.44,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": 294.14,
-       "y": -1406.98
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -10027,12 +9644,12 @@
      "lengthM": 18.2,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 7,
@@ -10041,16 +9658,8 @@
      "midX": -2449.93,
      "midY": 2582.23,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": -2453.96,
-       "y": 2583.03
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -11699,12 +11308,12 @@
      "lengthM": 62.8,
      "samples": 6,
      "covered": 6,
-     "visible": 2,
+     "visible": 6,
      "coverage": 1,
-     "visibleCoverage": 0.3333333333333333,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 4,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -11713,16 +11322,8 @@
      "midX": 822.79,
      "midY": -614.08,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 20,
-       "toM": 60,
-       "lengthM": 40,
-       "x": 821.62,
-       "y": -607.9
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -11733,12 +11334,12 @@
      "lengthM": 65.7,
      "samples": 6,
      "covered": 6,
-     "visible": 5,
+     "visible": 6,
      "coverage": 1,
-     "visibleCoverage": 0.8333333333333334,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -11747,16 +11348,8 @@
      "midX": 852.07,
      "midY": -650.41,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 30,
-       "toM": 40,
-       "lengthM": 10,
-       "x": 854.18,
-       "y": -650.11
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -11793,12 +11386,12 @@
      "lengthM": 88.8,
      "samples": 8,
      "covered": 8,
-     "visible": 7,
+     "visible": 8,
      "coverage": 1,
-     "visibleCoverage": 0.875,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -11807,16 +11400,8 @@
      "midX": 852.87,
      "midY": -578.78,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 40,
-       "toM": 50,
-       "lengthM": 10,
-       "x": 852.29,
-       "y": -578.9
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -12399,12 +11984,12 @@
      "lengthM": 220.4,
      "samples": 22,
      "covered": 22,
-     "visible": 5,
+     "visible": 22,
      "coverage": 1,
-     "visibleCoverage": 0.22727272727272727,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 17,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -12413,16 +11998,8 @@
      "midX": 573.43,
      "midY": -3964.82,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 50,
-       "toM": 220,
-       "lengthM": 170,
-       "x": 519.01,
-       "y": -3974.26
-      }
-     ],
-     "longestMissingM": 170,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13551,12 +13128,12 @@
      "lengthM": 77.2,
      "samples": 7,
      "covered": 7,
-     "visible": 3,
+     "visible": 7,
      "coverage": 1,
-     "visibleCoverage": 0.42857142857142855,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 4,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 3.5,
@@ -13565,16 +13142,8 @@
      "midX": -2431.96,
      "midY": 2565.28,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 40,
-       "lengthM": 40,
-       "x": -2449.08,
-       "y": 2536.64
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13585,12 +13154,12 @@
      "lengthM": 63.9,
      "samples": 6,
      "covered": 6,
-     "visible": 4,
+     "visible": 6,
      "coverage": 1,
-     "visibleCoverage": 0.6666666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 2,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 17.5,
@@ -13599,16 +13168,8 @@
      "midX": -2457.11,
      "midY": 2500.61,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 40,
-       "toM": 60,
-       "lengthM": 20,
-       "x": -2454.53,
-       "y": 2513.39
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13619,12 +13180,12 @@
      "lengthM": 82.6,
      "samples": 8,
      "covered": 8,
-     "visible": 1,
+     "visible": 8,
      "coverage": 1,
-     "visibleCoverage": 0.125,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 7,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 14,
@@ -13633,16 +13194,8 @@
      "midX": -2416.59,
      "midY": 2698.56,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 70,
-       "lengthM": 70,
-       "x": -2424.09,
-       "y": 2663.05
-      }
-     ],
-     "longestMissingM": 70,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13653,12 +13206,12 @@
      "lengthM": 18.9,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 17.5,
@@ -13667,16 +13220,8 @@
      "midX": -2427.08,
      "midY": 2648.91,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": -2428,
-       "y": 2644.55
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13713,12 +13258,12 @@
      "lengthM": 7.5,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 14,
@@ -13727,16 +13272,8 @@
      "midX": -2440.26,
      "midY": 2584.13,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 7.5,
-       "lengthM": 7.5,
-       "x": -2440.01,
-       "y": 2585.36
-      }
-     ],
-     "longestMissingM": 7.5,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13747,12 +13284,12 @@
      "lengthM": 19.7,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 7,
@@ -13761,16 +13298,8 @@
      "midX": -2449.19,
      "midY": 2585.9,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": -2444.43,
-       "y": 2586.83
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13781,12 +13310,12 @@
      "lengthM": 52.9,
      "samples": 5,
      "covered": 5,
-     "visible": 0,
+     "visible": 5,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 5,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 14,
@@ -13795,16 +13324,8 @@
      "midX": -2434.28,
      "midY": 2613.73,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 50,
-       "lengthM": 50,
-       "x": -2438.53,
-       "y": 2592.7
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13815,12 +13336,12 @@
      "lengthM": 49.5,
      "samples": 4,
      "covered": 4,
-     "visible": 0,
+     "visible": 4,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 4,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 14,
@@ -13829,16 +13350,8 @@
      "midX": -2445.91,
      "midY": 2556.2,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 40,
-       "lengthM": 40,
-       "x": -2449.81,
-       "y": 2536.84
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -13979,12 +13492,12 @@
      "lengthM": 488.9,
      "samples": 48,
      "covered": 48,
-     "visible": 47,
+     "visible": 48,
      "coverage": 1,
-     "visibleCoverage": 0.9791666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 1,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -13993,16 +13506,8 @@
      "midX": 438.35,
      "midY": -3969.7,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 160,
-       "toM": 170,
-       "lengthM": 10,
-       "x": 516.72,
-       "y": -3956.6
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -14715,12 +14220,12 @@
      "lengthM": 632.7,
      "samples": 63,
      "covered": 63,
-     "visible": 55,
+     "visible": 63,
      "coverage": 1,
-     "visibleCoverage": 0.873015873015873,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 8,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
      "renderedWidthM": 10.5,
@@ -14729,16 +14234,8 @@
      "midX": -2525.25,
      "midY": 2274.69,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 80,
-       "lengthM": 80,
-       "x": -2459.86,
-       "y": 2579.1
-      }
-     ],
-     "longestMissingM": 80,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -16907,12 +16404,12 @@
      "lengthM": 969.3,
      "samples": 96,
      "covered": 96,
-     "visible": 58,
+     "visible": 96,
      "coverage": 1,
-     "visibleCoverage": 0.6041666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
      "buildingSamples": 0,
-     "undergroundBuildingSamples": 38,
+     "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": true,
      "renderedWidthM": 10.5,
@@ -16921,23 +16418,8 @@
      "midX": 539.43,
      "midY": -990.52,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 700,
-       "toM": 960,
-       "lengthM": 260,
-       "x": 679.28,
-       "y": -820.52
-      },
-      {
-       "fromM": 0,
-       "toM": 120,
-       "lengthM": 120,
-       "x": 313.7,
-       "y": -1411.66
-      }
-     ],
-     "longestMissingM": 260,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -17533,9 +17015,9 @@
    },
    "surface": {
     "sections": 41514,
-    "sectionsWithGap": 2,
+    "sectionsWithGap": 0,
     "sectionsWithStep": 0,
-    "gapSamples": 2,
+    "gapSamples": 0,
     "stepSamples": 0,
     "maxSpreadM": 0.0084,
     "topSpreads": [
@@ -17700,26 +17182,7 @@
       "spreadM": 0.0082
      }
     ],
-    "worst": [
-     {
-      "kind": "gap",
-      "wayId": "1350045118",
-      "highway": "primary",
-      "x": -26.42,
-      "y": 2812.45,
-      "distanceM": 1392.5,
-      "valueM": 0
-     },
-     {
-      "kind": "gap",
-      "wayId": "1413001706",
-      "highway": "primary",
-      "x": 31.35,
-      "y": 2802.19,
-      "distanceM": 42.5,
-      "valueM": 0
-     }
-    ]
+    "worst": []
    },
    "isolated": {
     "checked": 15030,
@@ -17727,1343 +17190,19 @@
     "isolated": []
    },
    "buildings": {
-    "pairs": 250,
-    "areaM2": 31517,
-    "aboveGroundPairs": 105,
-    "aboveGroundAreaM2": 1432.3,
-    "undergroundPairs": 145,
-    "undergroundAreaM2": 30084.8,
-    "routePairs": 55,
-    "routeAreaM2": 12016.8,
-    "routeUndergroundAreaM2": 12016.8,
-    "top": [
-     {
-      "buildingId": "1337933853",
-      "wayId": "46828106",
-      "areaM2": 2467.25,
-      "x": 724.3,
-      "y": -742.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1338218183",
-      "wayId": "724737797",
-      "areaM2": 2037,
-      "x": 1770.1,
-      "y": -849.5,
-      "heightM": 3,
-      "highway": "residential",
-      "underground": true,
-      "name": "雪象站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 1449.25,
-      "x": -2377.3,
-      "y": 3686.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096128",
-      "areaM2": 1438.75,
-      "x": -118.2,
-      "y": -3148,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1337933853",
-      "wayId": "1463853516",
-      "areaM2": 1016,
-      "x": 768.4,
-      "y": -719,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096116",
-      "areaM2": 986.75,
-      "x": -129.5,
-      "y": -3143.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1338218183",
-      "wayId": "724737797",
-      "areaM2": 967.75,
-      "x": 1562.2,
-      "y": -710.1,
-      "heightM": 3,
-      "highway": "residential",
-      "underground": true,
-      "name": "雪象站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1338218183",
-      "wayId": "724737797",
-      "areaM2": 784.25,
-      "x": 1446.9,
-      "y": -629.5,
-      "heightM": 3,
-      "highway": "residential",
-      "underground": true,
-      "name": "雪象站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "1130935654",
-      "areaM2": 746.25,
-      "x": 561.2,
-      "y": -3967,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1337933853",
-      "wayId": "1463853516",
-      "areaM2": 671.25,
-      "x": 685.8,
-      "y": -796.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 663.25,
-      "x": -2319.3,
-      "y": 3905.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 652.75,
-      "x": -2301.8,
-      "y": 4048.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "589440339",
-      "areaM2": 614.75,
-      "x": -2442,
-      "y": 2665.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1239573684",
-      "areaM2": 588,
-      "x": -2415.6,
-      "y": 2703.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "46828106",
-      "areaM2": 562.25,
-      "x": 337.4,
-      "y": -1314.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096116",
-      "areaM2": 535.5,
-      "x": -23,
-      "y": -3070.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 523.25,
-      "x": -2290,
-      "y": 4048.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 512.75,
-      "x": -2401.6,
-      "y": 3652.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 485.75,
-      "x": -2379.4,
-      "y": 3739.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096128",
-      "areaM2": 465,
-      "x": -18.3,
-      "y": -3079.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "1463853516",
-      "areaM2": 444,
-      "x": 346.8,
-      "y": -1327.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1312551105",
-      "areaM2": 434.5,
-      "x": -2467.9,
-      "y": 2540,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "776892285",
-      "areaM2": 432,
-      "x": 732.9,
-      "y": -3944.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 406.5,
-      "x": -2343.8,
-      "y": 3803.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "727096113",
-      "areaM2": 383.25,
-      "x": 236.4,
-      "y": -2281.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "776892285",
-      "areaM2": 377.75,
-      "x": 801.7,
-      "y": -3937.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "776892285",
-      "areaM2": 366,
-      "x": 837.4,
-      "y": -3934.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "1130935654",
-      "areaM2": 365,
-      "x": 643.5,
-      "y": -3952.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 327.5,
-      "x": -2362.1,
-      "y": 3813.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167851",
-      "areaM2": 312.75,
-      "x": 228.4,
-      "y": -2488.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "46828106",
-      "areaM2": 300.75,
-      "x": 308.7,
-      "y": -1382.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "1463853516",
-      "areaM2": 300.5,
-      "x": 322.6,
-      "y": -1388.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 296.75,
-      "x": -2336.4,
-      "y": 3925.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167851",
-      "areaM2": 291.75,
-      "x": 230.4,
-      "y": -2513.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "388700395",
-      "areaM2": 289.75,
-      "x": 252.8,
-      "y": -1529.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 289,
-      "x": 242.3,
-      "y": -2461.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 276,
-      "x": -2323.8,
-      "y": 3975.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "388700395",
-      "areaM2": 271.25,
-      "x": 266.3,
-      "y": -1509.3,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "388700395",
-      "areaM2": 262.75,
-      "x": 270.9,
-      "y": -1490.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1239573710",
-      "areaM2": 257.25,
-      "x": -2446,
-      "y": 2555.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 257,
-      "x": 243.3,
-      "y": -2487.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "1245151899",
-      "areaM2": 247.25,
-      "x": 545.1,
-      "y": -3952.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 236.75,
-      "x": -2348.9,
-      "y": 3871.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "727096113",
-      "areaM2": 217.25,
-      "x": 280.7,
-      "y": -1511,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1239573689",
-      "areaM2": 203,
-      "x": -2434.8,
-      "y": 2611.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "727096113",
-      "areaM2": 199.25,
-      "x": 287.1,
-      "y": -1491,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 186.25,
-      "x": 245.2,
-      "y": -2514.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 183.75,
-      "x": 239,
-      "y": -2348.3,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "727096113",
-      "areaM2": 172.25,
-      "x": 300.4,
-      "y": -1449.6,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1239573683",
-      "areaM2": 169.5,
-      "x": -2455.5,
-      "y": 2508.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": false
-     }
-    ],
-    "routeTop": [
-     {
-      "buildingId": "1337933853",
-      "wayId": "46828106",
-      "areaM2": 2467.25,
-      "x": 724.3,
-      "y": -742.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1337933853",
-      "wayId": "1463853516",
-      "areaM2": 1016,
-      "x": 768.4,
-      "y": -719,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1337933853",
-      "wayId": "1463853516",
-      "areaM2": 671.25,
-      "x": 685.8,
-      "y": -796.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "589440339",
-      "areaM2": 614.75,
-      "x": -2442,
-      "y": 2665.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1239573684",
-      "areaM2": 588,
-      "x": -2415.6,
-      "y": 2703.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "46828106",
-      "areaM2": 562.25,
-      "x": 337.4,
-      "y": -1314.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "1463853516",
-      "areaM2": 444,
-      "x": 346.8,
-      "y": -1327.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "727096113",
-      "areaM2": 383.25,
-      "x": 236.4,
-      "y": -2281.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167851",
-      "areaM2": 312.75,
-      "x": 228.4,
-      "y": -2488.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "46828106",
-      "areaM2": 300.75,
-      "x": 308.7,
-      "y": -1382.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "1463853516",
-      "areaM2": 300.5,
-      "x": 322.6,
-      "y": -1388.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167851",
-      "areaM2": 291.75,
-      "x": 230.4,
-      "y": -2513.2,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "388700395",
-      "areaM2": 289.75,
-      "x": 252.8,
-      "y": -1529.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 289,
-      "x": 242.3,
-      "y": -2461.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "388700395",
-      "areaM2": 271.25,
-      "x": 266.3,
-      "y": -1509.3,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "388700395",
-      "areaM2": 262.75,
-      "x": 270.9,
-      "y": -1490.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 257,
-      "x": 243.3,
-      "y": -2487.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "727096113",
-      "areaM2": 217.25,
-      "x": 280.7,
-      "y": -1511,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "727096113",
-      "areaM2": 199.25,
-      "x": 287.1,
-      "y": -1491,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774230",
-      "wayId": "948167846",
-      "areaM2": 186.25,
-      "x": 245.2,
-      "y": -2514.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "贝尔路站",
-      "onRoute": true
-     }
-    ],
-    "aboveGroundTop": [
-     {
-      "buildingId": "1016227536",
-      "wayId": "24555907",
-      "areaM2": 86.5,
-      "x": -1166.6,
-      "y": 2219.9,
-      "heightM": 9,
-      "highway": "motorway_link",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "1451008771",
-      "wayId": "440710921",
-      "areaM2": 61.75,
-      "x": 655.9,
-      "y": -4436.5,
-      "heightM": 33,
-      "highway": "service",
-      "underground": false,
-      "name": "5栋",
-      "onRoute": false
-     },
-     {
-      "buildingId": "387670317",
-      "wayId": "385581599",
-      "areaM2": 38.5,
-      "x": 301.2,
-      "y": -1198.2,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387806256",
-      "wayId": "369238328",
-      "areaM2": 35.25,
-      "x": 158.6,
-      "y": -1061.3,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "1449934739",
-      "wayId": "1449934728",
-      "areaM2": 30,
-      "x": 373.6,
-      "y": -2329.3,
-      "heightM": 18,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387526176",
-      "wayId": "369237463",
-      "areaM2": 29.75,
-      "x": 70.2,
-      "y": -1112.1,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "佳联百货",
-      "onRoute": false
-     },
-     {
-      "buildingId": "386959534",
-      "wayId": "369237463",
-      "areaM2": 28.75,
-      "x": 67,
-      "y": -1172.5,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "南北药行",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1451008761",
-      "wayId": "248183005",
-      "areaM2": 27,
-      "x": 69,
-      "y": -4958.9,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "395019797",
-      "wayId": "227501788",
-      "areaM2": 25.75,
-      "x": -370.9,
-      "y": -2597.3,
-      "heightM": 9,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "维也纳智好酒店",
-      "onRoute": false
-     },
-     {
-      "buildingId": "387806254",
-      "wayId": "369238328",
-      "areaM2": 25.75,
-      "x": 158.3,
-      "y": -1097.8,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387806255",
-      "wayId": "369238328",
-      "areaM2": 25,
-      "x": 158.5,
-      "y": -1079.1,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387806955",
-      "wayId": "369238327",
-      "areaM2": 25,
-      "x": 184,
-      "y": -1079.1,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "1451008706",
-      "wayId": "440710916",
-      "areaM2": 25,
-      "x": 599.5,
-      "y": -4032.5,
-      "heightM": 18,
-      "highway": "service",
-      "underground": false,
-      "name": "A5栋",
-      "onRoute": false
-     },
-     {
-      "buildingId": "387668356",
-      "wayId": "369237464",
-      "areaM2": 24.5,
-      "x": 105,
-      "y": -1108.6,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387807605",
-      "wayId": "369237727",
-      "areaM2": 24.5,
-      "x": 205.2,
-      "y": -1074.6,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387806952",
-      "wayId": "369238327",
-      "areaM2": 24,
-      "x": 182.7,
-      "y": -1135.3,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387362582",
-      "wayId": "385581599",
-      "areaM2": 23.5,
-      "x": 238.7,
-      "y": -1197.4,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "利民文体百货",
-      "onRoute": false
-     },
-     {
-      "buildingId": "387670289",
-      "wayId": "369269132",
-      "areaM2": 22.75,
-      "x": 232.3,
-      "y": -1323.6,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "387806949",
-      "wayId": "369237727",
-      "areaM2": 22.25,
-      "x": 191.8,
-      "y": -1178.5,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "发国烫染店",
-      "onRoute": false
-     },
-     {
-      "buildingId": "387807598",
-      "wayId": "369237727",
-      "areaM2": 22,
-      "x": 202.6,
-      "y": -1149.9,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "永盛电器百货",
-      "onRoute": false
-     }
-    ],
-    "undergroundTop": [
-     {
-      "buildingId": "1337933853",
-      "wayId": "46828106",
-      "areaM2": 2467.25,
-      "x": 724.3,
-      "y": -742.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1338218183",
-      "wayId": "724737797",
-      "areaM2": 2037,
-      "x": 1770.1,
-      "y": -849.5,
-      "heightM": 3,
-      "highway": "residential",
-      "underground": true,
-      "name": "雪象站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 1449.25,
-      "x": -2377.3,
-      "y": 3686.8,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096128",
-      "areaM2": 1438.75,
-      "x": -118.2,
-      "y": -3148,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1337933853",
-      "wayId": "1463853516",
-      "areaM2": 1016,
-      "x": 768.4,
-      "y": -719,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096116",
-      "areaM2": 986.75,
-      "x": -129.5,
-      "y": -3143.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1338218183",
-      "wayId": "724737797",
-      "areaM2": 967.75,
-      "x": 1562.2,
-      "y": -710.1,
-      "heightM": 3,
-      "highway": "residential",
-      "underground": true,
-      "name": "雪象站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1338218183",
-      "wayId": "724737797",
-      "areaM2": 784.25,
-      "x": 1446.9,
-      "y": -629.5,
-      "heightM": 3,
-      "highway": "residential",
-      "underground": true,
-      "name": "雪象站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1342039937",
-      "wayId": "1130935654",
-      "areaM2": 746.25,
-      "x": 561.2,
-      "y": -3967,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1337933853",
-      "wayId": "1463853516",
-      "areaM2": 671.25,
-      "x": 685.8,
-      "y": -796.9,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "岗头站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 663.25,
-      "x": -2319.3,
-      "y": 3905.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 652.75,
-      "x": -2301.8,
-      "y": 4048.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "589440339",
-      "areaM2": 614.75,
-      "x": -2442,
-      "y": 2665.1,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1343691271",
-      "wayId": "1239573684",
-      "areaM2": 588,
-      "x": -2415.6,
-      "y": 2703.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "竹村站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774229",
-      "wayId": "46828106",
-      "areaM2": 562.25,
-      "x": 337.4,
-      "y": -1314.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "华为站",
-      "onRoute": true
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096116",
-      "areaM2": 535.5,
-      "x": -23,
-      "y": -3070.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "589440337",
-      "areaM2": 523.25,
-      "x": -2290,
-      "y": 4048.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 512.75,
-      "x": -2401.6,
-      "y": 3652.7,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1343691270",
-      "wayId": "579811548",
-      "areaM2": 485.75,
-      "x": -2379.4,
-      "y": 3739.5,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "茜坑站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1336774228",
-      "wayId": "727096128",
-      "areaM2": 465,
-      "x": -18.3,
-      "y": -3079.4,
-      "heightM": 3,
-      "highway": "primary",
-      "underground": true,
-      "name": "坂田北站",
-      "onRoute": false
-     }
-    ]
+    "pairs": 0,
+    "areaM2": 0,
+    "aboveGroundPairs": 0,
+    "aboveGroundAreaM2": 0,
+    "undergroundPairs": 0,
+    "undergroundAreaM2": 0,
+    "routePairs": 0,
+    "routeAreaM2": 0,
+    "routeUndergroundAreaM2": 0,
+    "top": [],
+    "routeTop": [],
+    "aboveGroundTop": [],
+    "undergroundTop": []
    },
    "junctions": {
     "osmJunctions": 693,
@@ -19073,14 +17212,14 @@
     "missingApproaches": 0
    },
    "timings": {
-    "loadMs": 3379,
-    "sampleMs": 1583,
-    "widthMs": 111,
-    "surfaceMs": 1019,
-    "isolatedMs": 1088,
-    "buildingsMs": 259,
-    "junctionsAndPhantomMs": 1032,
-    "totalMs": 8472
+    "loadMs": 2741,
+    "sampleMs": 1231,
+    "widthMs": 87,
+    "surfaceMs": 954,
+    "isolatedMs": 948,
+    "buildingsMs": 108,
+    "junctionsAndPhantomMs": 831,
+    "totalMs": 6899
    }
   },
   {
@@ -19092,14 +17231,14 @@
     "m584",
     "m584-inbound"
    ],
-   "chunks": 415,
+   "chunks": 417,
    "corridorWays": 2286,
    "corridorLengthM": 633953.8,
    "samples": 62287,
    "coveredSamples": 62287,
-   "visibleSamples": 62191,
+   "visibleSamples": 62282,
    "coverage": 1,
-   "visibleCoverage": 0.998459,
+   "visibleCoverage": 0.99992,
    "classSummary": {
     "motorway": {
      "ways": 8,
@@ -19580,11 +17719,11 @@
      "lengthM": 308.8,
      "samples": 30,
      "covered": 30,
-     "visible": 25,
+     "visible": 30,
      "coverage": 1,
-     "visibleCoverage": 0.8333333333333334,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 5,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -19594,16 +17733,8 @@
      "midX": -18.91,
      "midY": -9050.86,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 150,
-       "toM": 200,
-       "lengthM": 50,
-       "x": -18.3,
-       "y": -9050.83
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -31366,11 +29497,11 @@
      "lengthM": 162.4,
      "samples": 16,
      "covered": 16,
-     "visible": 15,
+     "visible": 16,
      "coverage": 1,
-     "visibleCoverage": 0.9375,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 1,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -31380,16 +29511,8 @@
      "midX": 918.53,
      "midY": -7863.59,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 130,
-       "toM": 140,
-       "lengthM": 10,
-       "x": 915.95,
-       "y": -7825.71
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -36392,11 +34515,11 @@
      "lengthM": 137,
      "samples": 13,
      "covered": 13,
-     "visible": 10,
+     "visible": 13,
      "coverage": 1,
-     "visibleCoverage": 0.7692307692307693,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 3,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -36406,16 +34529,8 @@
      "midX": -162.82,
      "midY": 7529.02,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 50,
-       "toM": 80,
-       "lengthM": 30,
-       "x": -150.15,
-       "y": 7533.71
-      }
-     ],
-     "longestMissingM": 30,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -37440,11 +35555,11 @@
      "lengthM": 58,
      "samples": 5,
      "covered": 5,
-     "visible": 3,
+     "visible": 5,
      "coverage": 1,
-     "visibleCoverage": 0.6,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 2,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -37454,16 +35569,8 @@
      "midX": -99.51,
      "midY": -9251.64,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 30,
-       "toM": 50,
-       "lengthM": 20,
-       "x": -105.49,
-       "y": -9251.65
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -44000,11 +42107,11 @@
      "lengthM": 264.5,
      "samples": 26,
      "covered": 26,
-     "visible": 0,
+     "visible": 25,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 0.9615384615384616,
      "foreignSamples": 0,
-     "buildingSamples": 26,
+     "buildingSamples": 1,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -44016,14 +42123,14 @@
      "widthDeltaPct": 0,
      "missingRuns": [
       {
-       "fromM": 0,
-       "toM": 260,
-       "lengthM": 260,
-       "x": 1300.1,
-       "y": -9054.21
+       "fromM": 70,
+       "toM": 80,
+       "lengthM": 10,
+       "x": 1338.6,
+       "y": -9090.91
       }
      ],
-     "longestMissingM": 260,
+     "longestMissingM": 10,
      "renderCoverage": 1
     },
     {
@@ -44034,11 +42141,11 @@
      "lengthM": 26.7,
      "samples": 2,
      "covered": 2,
-     "visible": 0,
+     "visible": 2,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 2,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -44048,16 +42155,8 @@
      "midX": 1295.19,
      "midY": -9058.38,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 20,
-       "lengthM": 20,
-       "x": 1295.35,
-       "y": -9066.72
-      }
-     ],
-     "longestMissingM": 20,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -44068,11 +42167,11 @@
      "lengthM": 158.3,
      "samples": 15,
      "covered": 15,
-     "visible": 14,
+     "visible": 15,
      "coverage": 1,
-     "visibleCoverage": 0.9333333333333333,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 1,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -44082,16 +42181,8 @@
      "midX": 1108.86,
      "midY": -9222.85,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 90,
-       "toM": 100,
-       "lengthM": 10,
-       "x": 1124.71,
-       "y": -9222.67
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -44960,11 +43051,11 @@
      "lengthM": 155.5,
      "samples": 15,
      "covered": 15,
-     "visible": 9,
+     "visible": 15,
      "coverage": 1,
-     "visibleCoverage": 0.6,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 6,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -44974,16 +43065,8 @@
      "midX": 1727.81,
      "midY": -9415.31,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 90,
-       "toM": 150,
-       "lengthM": 60,
-       "x": 1711.16,
-       "y": -9418.69
-      }
-     ],
-     "longestMissingM": 60,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -45566,11 +43649,11 @@
      "lengthM": 549.5,
      "samples": 54,
      "covered": 54,
-     "visible": 49,
+     "visible": 54,
      "coverage": 1,
-     "visibleCoverage": 0.9074074074074074,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 5,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -45580,16 +43663,8 @@
      "midX": -2105.09,
      "midY": -9862.61,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 300,
-       "toM": 350,
-       "lengthM": 50,
-       "x": -2135.28,
-       "y": -9864.17
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -46640,11 +44715,11 @@
      "lengthM": 241.1,
      "samples": 24,
      "covered": 24,
-     "visible": 23,
+     "visible": 24,
      "coverage": 1,
-     "visibleCoverage": 0.9583333333333334,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 1,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -46654,16 +44729,8 @@
      "midX": -346.17,
      "midY": 3946.04,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 150,
-       "toM": 160,
-       "lengthM": 10,
-       "x": -316.57,
-       "y": 3929.39
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -46986,11 +45053,11 @@
      "lengthM": 98.2,
      "samples": 9,
      "covered": 9,
-     "visible": 7,
+     "visible": 8,
      "coverage": 1,
-     "visibleCoverage": 0.7777777777777778,
+     "visibleCoverage": 0.8888888888888888,
      "foreignSamples": 0,
-     "buildingSamples": 2,
+     "buildingSamples": 1,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -47002,14 +45069,14 @@
      "widthDeltaPct": 0,
      "missingRuns": [
       {
-       "fromM": 40,
+       "fromM": 50,
        "toM": 60,
-       "lengthM": 20,
-       "x": -111.19,
-       "y": -9349.25
+       "lengthM": 10,
+       "x": -101.19,
+       "y": -9349.19
       }
      ],
-     "longestMissingM": 20,
+     "longestMissingM": 10,
      "renderCoverage": 1
     },
     {
@@ -48242,11 +46309,11 @@
      "lengthM": 121.8,
      "samples": 12,
      "covered": 12,
-     "visible": 11,
+     "visible": 12,
      "coverage": 1,
-     "visibleCoverage": 0.9166666666666666,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 1,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -48256,16 +46323,8 @@
      "midX": -948.67,
      "midY": -10117.95,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 40,
-       "toM": 50,
-       "lengthM": 10,
-       "x": -946.96,
-       "y": -10133.49
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -48848,11 +46907,11 @@
      "lengthM": 213.5,
      "samples": 21,
      "covered": 21,
-     "visible": 17,
+     "visible": 21,
      "coverage": 1,
-     "visibleCoverage": 0.8095238095238095,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 4,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -48862,16 +46921,8 @@
      "midX": -2604.51,
      "midY": -9813.84,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 150,
-       "toM": 190,
-       "lengthM": 40,
-       "x": -2605.05,
-       "y": -9765.6
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -49402,11 +47453,11 @@
      "lengthM": 102.4,
      "samples": 10,
      "covered": 10,
-     "visible": 6,
+     "visible": 10,
      "coverage": 1,
-     "visibleCoverage": 0.6,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 4,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -49416,16 +47467,8 @@
      "midX": -529.08,
      "midY": -9957.31,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 40,
-       "toM": 80,
-       "lengthM": 40,
-       "x": -528.96,
-       "y": -9963.53
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -49930,11 +47973,11 @@
      "lengthM": 16.8,
      "samples": 1,
      "covered": 1,
-     "visible": 0,
+     "visible": 1,
      "coverage": 1,
-     "visibleCoverage": 0,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 1,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -49944,16 +47987,8 @@
      "midX": -1932.54,
      "midY": -10210.88,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 10,
-       "lengthM": 10,
-       "x": -1929.13,
-       "y": -10210.8
-      }
-     ],
-     "longestMissingM": 10,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -50120,11 +48155,11 @@
      "lengthM": 142.1,
      "samples": 14,
      "covered": 14,
-     "visible": 9,
+     "visible": 14,
      "coverage": 1,
-     "visibleCoverage": 0.6428571428571429,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 5,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -50134,16 +48169,8 @@
      "midX": 796.22,
      "midY": -6208.96,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 0,
-       "toM": 50,
-       "lengthM": 50,
-       "x": 758.93,
-       "y": -6154.86
-      }
-     ],
-     "longestMissingM": 50,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -60164,11 +58191,11 @@
      "lengthM": 637.1,
      "samples": 63,
      "covered": 63,
-     "visible": 58,
+     "visible": 62,
      "coverage": 1,
-     "visibleCoverage": 0.9206349206349206,
+     "visibleCoverage": 0.9841269841269841,
      "foreignSamples": 0,
-     "buildingSamples": 5,
+     "buildingSamples": 1,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -60180,14 +58207,14 @@
      "widthDeltaPct": 0,
      "missingRuns": [
       {
-       "fromM": 40,
-       "toM": 90,
-       "lengthM": 50,
-       "x": -2787.99,
-       "y": -10156.42
+       "fromM": 50,
+       "toM": 60,
+       "lengthM": 10,
+       "x": -2797.99,
+       "y": -10156.58
       }
      ],
-     "longestMissingM": 50,
+     "longestMissingM": 10,
      "renderCoverage": 1
     },
     {
@@ -60250,11 +58277,11 @@
      "lengthM": 398,
      "samples": 39,
      "covered": 39,
-     "visible": 34,
+     "visible": 38,
      "coverage": 1,
-     "visibleCoverage": 0.8717948717948718,
+     "visibleCoverage": 0.9743589743589743,
      "foreignSamples": 0,
-     "buildingSamples": 5,
+     "buildingSamples": 1,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -60266,14 +58293,14 @@
      "widthDeltaPct": 0,
      "missingRuns": [
       {
-       "fromM": 260,
-       "toM": 310,
-       "lengthM": 50,
-       "x": -2828.5,
-       "y": -10171
+       "fromM": 290,
+       "toM": 300,
+       "lengthM": 10,
+       "x": -2798.51,
+       "y": -10170.51
       }
      ],
-     "longestMissingM": 50,
+     "longestMissingM": 10,
      "renderCoverage": 1
     },
     {
@@ -66108,11 +64135,11 @@
      "lengthM": 164.1,
      "samples": 16,
      "covered": 16,
-     "visible": 3,
+     "visible": 15,
      "coverage": 1,
-     "visibleCoverage": 0.1875,
+     "visibleCoverage": 0.9375,
      "foreignSamples": 0,
-     "buildingSamples": 13,
+     "buildingSamples": 1,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -66124,21 +64151,14 @@
      "widthDeltaPct": 0,
      "missingRuns": [
       {
-       "fromM": 80,
+       "fromM": 150,
        "toM": 160,
-       "lengthM": 80,
-       "x": 712.72,
-       "y": -8723.49
-      },
-      {
-       "fromM": 20,
-       "toM": 70,
-       "lengthM": 50,
-       "x": 652.72,
-       "y": -8723.84
+       "lengthM": 10,
+       "x": 782.72,
+       "y": -8723.08
       }
      ],
-     "longestMissingM": 80,
+     "longestMissingM": 10,
      "renderCoverage": 1
     },
     {
@@ -68619,11 +66639,11 @@
      "lengthM": 246.6,
      "samples": 24,
      "covered": 24,
-     "visible": 20,
+     "visible": 24,
      "coverage": 1,
-     "visibleCoverage": 0.8333333333333334,
+     "visibleCoverage": 1,
      "foreignSamples": 0,
-     "buildingSamples": 4,
+     "buildingSamples": 0,
      "undergroundBuildingSamples": 0,
      "tunnel": false,
      "onRoute": false,
@@ -68633,16 +66653,8 @@
      "midX": 257.08,
      "midY": -9027.72,
      "widthDeltaPct": 0,
-     "missingRuns": [
-      {
-       "fromM": 170,
-       "toM": 210,
-       "lengthM": 40,
-       "x": 308.78,
-       "y": -9027.56
-      }
-     ],
-     "longestMissingM": 40,
+     "missingRuns": [],
+     "longestMissingM": 0,
      "renderCoverage": 1
     },
     {
@@ -78995,9 +77007,9 @@
    },
    "surface": {
     "sections": 125654,
-    "sectionsWithGap": 3,
+    "sectionsWithGap": 0,
     "sectionsWithStep": 0,
-    "gapSamples": 3,
+    "gapSamples": 0,
     "stepSamples": 0,
     "maxSpreadM": 0.0084,
     "topSpreads": [
@@ -79162,35 +77174,7 @@
       "spreadM": 0.0069
      }
     ],
-    "worst": [
-     {
-      "kind": "gap",
-      "wayId": "724737811",
-      "highway": "primary",
-      "x": 397.45,
-      "y": -5816.16,
-      "distanceM": 4392.5,
-      "valueM": 0
-     },
-     {
-      "kind": "gap",
-      "wayId": "996321297",
-      "highway": "secondary",
-      "x": -616.07,
-      "y": -9385.94,
-      "distanceM": 397.5,
-      "valueM": 0
-     },
-     {
-      "kind": "gap",
-      "wayId": "1049514875",
-      "highway": "primary",
-      "x": 1707.37,
-      "y": 9296.89,
-      "distanceM": 412.5,
-      "valueM": 0
-     }
-    ]
+    "worst": []
    },
    "isolated": {
     "checked": 56323,
@@ -79223,873 +77207,18 @@
     ]
    },
    "buildings": {
-    "pairs": 427,
-    "areaM2": 16911.3,
-    "aboveGroundPairs": 427,
-    "aboveGroundAreaM2": 16911.3,
+    "pairs": 0,
+    "areaM2": 0,
+    "aboveGroundPairs": 0,
+    "aboveGroundAreaM2": 0,
     "undergroundPairs": 0,
     "undergroundAreaM2": 0,
-    "routePairs": 1,
-    "routeAreaM2": 7,
+    "routePairs": 0,
+    "routeAreaM2": 0,
     "routeUndergroundAreaM2": 0,
-    "top": [
-     {
-      "buildingId": "146862823",
-      "wayId": "269974955",
-      "areaM2": 1622,
-      "x": -2518.7,
-      "y": -10371.8,
-      "heightM": 35,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "146862823",
-      "wayId": "269974975",
-      "areaM2": 1527.5,
-      "x": -2250.5,
-      "y": -10376.8,
-      "heightM": 35,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "146862823",
-      "wayId": "775171619",
-      "areaM2": 1437.25,
-      "x": -2521.3,
-      "y": -10373.2,
-      "heightM": 35,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "146862823",
-      "wayId": "775171618",
-      "areaM2": 1437.25,
-      "x": -2246.8,
-      "y": -10368.9,
-      "heightM": 35,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753081",
-      "wayId": "1115104132",
-      "areaM2": 464.5,
-      "x": 713.7,
-      "y": -8723.5,
-      "heightM": 18,
-      "highway": "residential",
-      "underground": false,
-      "name": "华发大厦",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "616351236",
-      "areaM2": 337.5,
-      "x": 37.9,
-      "y": -9087.4,
-      "heightM": 18,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "269978218",
-      "wayId": "778216088",
-      "areaM2": 312,
-      "x": -2158.7,
-      "y": -9864.5,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753053",
-      "wayId": "1115104132",
-      "areaM2": 300.25,
-      "x": 674.4,
-      "y": -8723.5,
-      "heightM": 75,
-      "highway": "residential",
-      "underground": false,
-      "name": "桑达雅苑",
-      "onRoute": false
-     },
-     {
-      "buildingId": "488896095",
-      "wayId": "1255153659",
-      "areaM2": 287.25,
-      "x": 324.5,
-      "y": -9027.6,
-      "heightM": 9,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "华强广场",
-      "onRoute": false
-     },
-     {
-      "buildingId": "269974974",
-      "wayId": "853286950",
-      "areaM2": 254.25,
-      "x": -2605.3,
-      "y": -9753.5,
-      "heightM": 12,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "深圳福田香格里拉大酒店",
-      "onRoute": false
-     },
-     {
-      "buildingId": "773719241",
-      "wayId": "996752253",
-      "areaM2": 250,
-      "x": -2817.3,
-      "y": -10156.9,
-      "heightM": 55,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 249,
-      "x": 1268.8,
-      "y": -9106.2,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "773719241",
-      "wayId": "996752260",
-      "areaM2": 216.75,
-      "x": -2815.9,
-      "y": -10170.8,
-      "heightM": 55,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "616351237",
-      "areaM2": 204.75,
-      "x": -48.9,
-      "y": -9015.8,
-      "heightM": 18,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "26920821",
-      "areaM2": 185,
-      "x": 14.2,
-      "y": -9049.3,
-      "heightM": 18,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 174,
-      "x": 1303.9,
-      "y": -9139.7,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "616351237",
-      "areaM2": 162.5,
-      "x": -49.9,
-      "y": -8980.6,
-      "heightM": 18,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 159,
-      "x": 1311.6,
-      "y": -9054,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753484",
-      "wayId": "193704140",
-      "areaM2": 157,
-      "x": 505.3,
-      "y": -8749.2,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "1386000264",
-      "wayId": "768475367",
-      "areaM2": 156,
-      "x": 1613.7,
-      "y": -8014.2,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "26920821",
-      "areaM2": 152.5,
-      "x": -18.6,
-      "y": -9050.8,
-      "heightM": 18,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "776141713",
-      "wayId": "776141710",
-      "areaM2": 150,
-      "x": -1922.3,
-      "y": -10314.2,
-      "heightM": 9,
-      "highway": "unclassified",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "665895627",
-      "wayId": "1037461595",
-      "areaM2": 147.25,
-      "x": 190.4,
-      "y": -9328.9,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "北方大厦",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1378236476",
-      "wayId": "1377987125",
-      "areaM2": 133.25,
-      "x": 1093.2,
-      "y": -6585.4,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 131.25,
-      "x": 1281.9,
-      "y": -9076.8,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "498524805",
-      "wayId": "890912668",
-      "areaM2": 129,
-      "x": 762.3,
-      "y": -6158.5,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "银湖汽车站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 119.75,
-      "x": 1338.2,
-      "y": -9077,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753466",
-      "wayId": "96935145",
-      "areaM2": 117.75,
-      "x": 66.5,
-      "y": -8549.6,
-      "heightM": 9,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "266553866",
-      "wayId": "478182514",
-      "areaM2": 106.5,
-      "x": 1164.5,
-      "y": 8488.3,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "857406056",
-      "wayId": "857406057",
-      "areaM2": 100.5,
-      "x": -529.1,
-      "y": -9950,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753059",
-      "wayId": "303794309",
-      "areaM2": 94.25,
-      "x": 585.7,
-      "y": -8542.2,
-      "heightM": 9,
-      "highway": "unclassified",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 92.25,
-      "x": 1331.1,
-      "y": -9131,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860739",
-      "areaM2": 91.5,
-      "x": 1265.3,
-      "y": -9101.2,
-      "heightM": 9,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1430831468",
-      "wayId": "1430832078",
-      "areaM2": 89.5,
-      "x": -2717.8,
-      "y": 4269.4,
-      "heightM": 9,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "Shenzhen KTC Technology Group",
-      "onRoute": false
-     },
-     {
-      "buildingId": "972013342",
-      "wayId": "534712192",
-      "areaM2": 82.25,
-      "x": -162.2,
-      "y": 7529.4,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "中国石化",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351239",
-      "wayId": "616351247",
-      "areaM2": 77.25,
-      "x": -132.9,
-      "y": -9218.1,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "上海宾馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1431909354",
-      "wayId": "296436609",
-      "areaM2": 74.5,
-      "x": 920.9,
-      "y": -7831.6,
-      "heightM": 84,
-      "highway": "service",
-      "underground": false,
-      "name": "5栋",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1420271010",
-      "wayId": "380960486",
-      "areaM2": 70.25,
-      "x": 760.4,
-      "y": -9348.3,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 68.5,
-      "x": 1339.2,
-      "y": -9111.4,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1430314568",
-      "wayId": "96941161",
-      "areaM2": 67.25,
-      "x": -367.1,
-      "y": -9904,
-      "heightM": 18,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "776141712",
-      "wayId": "886830577",
-      "areaM2": 66,
-      "x": -1935.6,
-      "y": -10210.9,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "1451008771",
-      "wayId": "440710921",
-      "areaM2": 61.5,
-      "x": -1293.1,
-      "y": -150,
-      "heightM": 33,
-      "highway": "service",
-      "underground": false,
-      "name": "5栋",
-      "onRoute": false
-     },
-     {
-      "buildingId": "1378236480",
-      "wayId": "1378236482",
-      "areaM2": 60,
-      "x": 1023.4,
-      "y": -6430.5,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "857406053",
-      "wayId": "857406051",
-      "areaM2": 58.5,
-      "x": -545.3,
-      "y": -10031.1,
-      "heightM": 9,
-      "highway": "living_street",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "813760045",
-      "wayId": "1385913929",
-      "areaM2": 58.25,
-      "x": 1472.5,
-      "y": -7641,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "71栋",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753474",
-      "wayId": "96935144",
-      "areaM2": 54.5,
-      "x": -39.2,
-      "y": -8596.3,
-      "heightM": 9,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "498524805",
-      "wayId": "890912668",
-      "areaM2": 54.5,
-      "x": 776.8,
-      "y": -6175.6,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "银湖汽车站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "498524805",
-      "wayId": "890912668",
-      "areaM2": 54.5,
-      "x": 771.8,
-      "y": -6168.9,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": "银湖汽车站",
-      "onRoute": false
-     },
-     {
-      "buildingId": "813760044",
-      "wayId": "1115104130",
-      "areaM2": 54.5,
-      "x": 1475,
-      "y": -7748.7,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "69栋",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753071",
-      "wayId": "771860752",
-      "areaM2": 54,
-      "x": 1145.8,
-      "y": -9222.4,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "华联大厦",
-      "onRoute": false
-     }
-    ],
-    "routeTop": [
-     {
-      "buildingId": "717440129",
-      "wayId": "675624106",
-      "areaM2": 7,
-      "x": -1417.1,
-      "y": 4144.8,
-      "heightM": 18,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "4栋B座",
-      "onRoute": true
-     }
-    ],
-    "aboveGroundTop": [
-     {
-      "buildingId": "146862823",
-      "wayId": "269974955",
-      "areaM2": 1622,
-      "x": -2518.7,
-      "y": -10371.8,
-      "heightM": 35,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "146862823",
-      "wayId": "269974975",
-      "areaM2": 1527.5,
-      "x": -2250.5,
-      "y": -10376.8,
-      "heightM": 35,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "146862823",
-      "wayId": "775171619",
-      "areaM2": 1437.25,
-      "x": -2521.3,
-      "y": -10373.2,
-      "heightM": 35,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "146862823",
-      "wayId": "775171618",
-      "areaM2": 1437.25,
-      "x": -2246.8,
-      "y": -10368.9,
-      "heightM": 35,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳会展中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753081",
-      "wayId": "1115104132",
-      "areaM2": 464.5,
-      "x": 713.7,
-      "y": -8723.5,
-      "heightM": 18,
-      "highway": "residential",
-      "underground": false,
-      "name": "华发大厦",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "616351236",
-      "areaM2": 337.5,
-      "x": 37.9,
-      "y": -9087.4,
-      "heightM": 18,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "269978218",
-      "wayId": "778216088",
-      "areaM2": 312,
-      "x": -2158.7,
-      "y": -9864.5,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753053",
-      "wayId": "1115104132",
-      "areaM2": 300.25,
-      "x": 674.4,
-      "y": -8723.5,
-      "heightM": 75,
-      "highway": "residential",
-      "underground": false,
-      "name": "桑达雅苑",
-      "onRoute": false
-     },
-     {
-      "buildingId": "488896095",
-      "wayId": "1255153659",
-      "areaM2": 287.25,
-      "x": 324.5,
-      "y": -9027.6,
-      "heightM": 9,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "华强广场",
-      "onRoute": false
-     },
-     {
-      "buildingId": "269974974",
-      "wayId": "853286950",
-      "areaM2": 254.25,
-      "x": -2605.3,
-      "y": -9753.5,
-      "heightM": 12,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "深圳福田香格里拉大酒店",
-      "onRoute": false
-     },
-     {
-      "buildingId": "773719241",
-      "wayId": "996752253",
-      "areaM2": 250,
-      "x": -2817.3,
-      "y": -10156.9,
-      "heightM": 55,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 249,
-      "x": 1268.8,
-      "y": -9106.2,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "773719241",
-      "wayId": "996752260",
-      "areaM2": 216.75,
-      "x": -2815.9,
-      "y": -10170.8,
-      "heightM": 55,
-      "highway": "tertiary",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "616351237",
-      "areaM2": 204.75,
-      "x": -48.9,
-      "y": -9015.8,
-      "heightM": 18,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "26920821",
-      "areaM2": 185,
-      "x": 14.2,
-      "y": -9049.3,
-      "heightM": 18,
-      "highway": "tertiary",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 174,
-      "x": 1303.9,
-      "y": -9139.7,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "616351232",
-      "wayId": "616351237",
-      "areaM2": 162.5,
-      "x": -49.9,
-      "y": -8980.6,
-      "heightM": 18,
-      "highway": "unclassified",
-      "underground": false,
-      "name": "中航城天虹购物中心",
-      "onRoute": false
-     },
-     {
-      "buildingId": "257397881",
-      "wayId": "771860747",
-      "areaM2": 159,
-      "x": 1311.6,
-      "y": -9054,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": "深圳科学馆",
-      "onRoute": false
-     },
-     {
-      "buildingId": "351753484",
-      "wayId": "193704140",
-      "areaM2": 157,
-      "x": 505.3,
-      "y": -8749.2,
-      "heightM": 9,
-      "highway": "residential",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     },
-     {
-      "buildingId": "1386000264",
-      "wayId": "768475367",
-      "areaM2": 156,
-      "x": 1613.7,
-      "y": -8014.2,
-      "heightM": 9,
-      "highway": "service",
-      "underground": false,
-      "name": null,
-      "onRoute": false
-     }
-    ],
+    "top": [],
+    "routeTop": [],
+    "aboveGroundTop": [],
     "undergroundTop": []
    },
    "junctions": {
@@ -80100,14 +77229,14 @@
     "missingApproaches": 0
    },
    "timings": {
-    "loadMs": 3857,
-    "sampleMs": 4047,
-    "widthMs": 103,
-    "surfaceMs": 4150,
-    "isolatedMs": 2269,
-    "buildingsMs": 385,
-    "junctionsAndPhantomMs": 2339,
-    "totalMs": 17150
+    "loadMs": 3241,
+    "sampleMs": 3764,
+    "widthMs": 110,
+    "surfaceMs": 2787,
+    "isolatedMs": 1830,
+    "buildingsMs": 260,
+    "junctionsAndPhantomMs": 2045,
+    "totalMs": 14037
    }
   }
  ],
@@ -80117,20 +77246,20 @@
   "samples": 82902,
   "renders": 450,
   "tiles": 450,
-  "elapsedMs": 22758,
+  "elapsedMs": 18053,
   "missingChunks": 0,
   "categories": {
    "road": 78834,
    "paint": 4068
   },
   "coverage": 1,
-  "visibleCoverage": 0.9936672215386843,
+  "visibleCoverage": 0.999939687824178,
   "mismatches": [],
   "perGroup": {
    "m288": {
     "samples": 20615,
     "coverage": 1,
-    "visibleCoverage": 0.9791899102595197,
+    "visibleCoverage": 1,
     "categories": {
      "road": 19515,
      "paint": 1100
@@ -80138,15 +77267,15 @@
     "renders": 122,
     "tiles": 122,
     "missingChunks": 0,
-    "elapsedMs": 6940,
+    "elapsedMs": 5171,
     "quality": "high",
-    "wallMs": 8729,
-    "maxTileRenderMs": 81
+    "wallMs": 7083,
+    "maxTileRenderMs": 53
    },
    "longgang": {
     "samples": 62287,
     "coverage": 1,
-    "visibleCoverage": 0.9984587474111772,
+    "visibleCoverage": 0.9999197264276655,
     "categories": {
      "road": 59319,
      "paint": 2968
@@ -80154,167 +77283,16 @@
     "renders": 328,
     "tiles": 328,
     "missingChunks": 0,
-    "elapsedMs": 15818,
+    "elapsedMs": 12882,
     "quality": "high",
-    "wallMs": 19392,
-    "maxTileRenderMs": 69
+    "wallMs": 15602,
+    "maxTileRenderMs": 50
    }
   },
   "pageErrors": []
  },
  "findings": {
-  "missingRunsTop": [
-   {
-    "group": "m288",
-    "wayId": "46828106",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 972.2,
-    "longestMissingM": 260,
-    "run": {
-     "fromM": 10,
-     "toM": 270,
-     "lengthM": 260,
-     "x": 833.46,
-     "y": -623.55
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "1463853516",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 969.3,
-    "longestMissingM": 260,
-    "run": {
-     "fromM": 700,
-     "toM": 960,
-     "lengthM": 260,
-     "x": 679.28,
-     "y": -820.52
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "948167846",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 667.5,
-    "longestMissingM": 190,
-    "run": {
-     "fromM": 470,
-     "toM": 660,
-     "lengthM": 190,
-     "x": 244.99,
-     "y": -2516.59
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "727096113",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 906.6,
-    "longestMissingM": 90,
-    "run": {
-     "fromM": 810,
-     "toM": 900,
-     "lengthM": 90,
-     "x": 279.7,
-     "y": -1514.07
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "388700395",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 834.5,
-    "longestMissingM": 70,
-    "run": {
-     "fromM": 0,
-     "toM": 70,
-     "lengthM": 70,
-     "x": 275.62,
-     "y": -1471.87
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "1239573684",
-    "name": "观澜大道",
-    "highway": "primary",
-    "lengthM": 82.6,
-    "longestMissingM": 70,
-    "run": {
-     "fromM": 0,
-     "toM": 70,
-     "lengthM": 70,
-     "x": -2424.09,
-     "y": 2663.05
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "589440339",
-    "name": "观澜大道",
-    "highway": "primary",
-    "lengthM": 588.2,
-    "longestMissingM": 50,
-    "run": {
-     "fromM": 530,
-     "toM": 580,
-     "lengthM": 50,
-     "x": -2448.07,
-     "y": 2636.06
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "948167839",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 51.1,
-    "longestMissingM": 50,
-    "run": {
-     "fromM": 0,
-     "toM": 50,
-     "lengthM": 50,
-     "x": 292.48,
-     "y": -1423.73
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "948167851",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 494.3,
-    "longestMissingM": 40,
-    "run": {
-     "fromM": 30,
-     "toM": 70,
-     "lengthM": 40,
-     "x": 227.99,
-     "y": -2482.22
-    }
-   },
-   {
-    "group": "m288",
-    "wayId": "948167854",
-    "name": "坂雪岗大道",
-    "highway": "primary",
-    "lengthM": 151.6,
-    "longestMissingM": 40,
-    "run": {
-     "fromM": 0,
-     "toM": 40,
-     "lengthM": 40,
-     "x": 221.31,
-     "y": -2300.84
-    }
-   }
-  ],
+  "missingRunsTop": [],
   "widthExtremes": [
    {
     "group": "m288",
@@ -80519,58 +77497,7 @@
     "spreadM": 0.0082
    }
   ],
-  "gaps": [
-   {
-    "group": "m288",
-    "kind": "gap",
-    "wayId": "1350045118",
-    "highway": "primary",
-    "x": -26.42,
-    "y": 2812.45,
-    "distanceM": 1392.5,
-    "valueM": 0
-   },
-   {
-    "group": "m288",
-    "kind": "gap",
-    "wayId": "1413001706",
-    "highway": "primary",
-    "x": 31.35,
-    "y": 2802.19,
-    "distanceM": 42.5,
-    "valueM": 0
-   },
-   {
-    "group": "longgang",
-    "kind": "gap",
-    "wayId": "724737811",
-    "highway": "primary",
-    "x": 397.45,
-    "y": -5816.16,
-    "distanceM": 4392.5,
-    "valueM": 0
-   },
-   {
-    "group": "longgang",
-    "kind": "gap",
-    "wayId": "996321297",
-    "highway": "secondary",
-    "x": -616.07,
-    "y": -9385.94,
-    "distanceM": 397.5,
-    "valueM": 0
-   },
-   {
-    "group": "longgang",
-    "kind": "gap",
-    "wayId": "1049514875",
-    "highway": "primary",
-    "x": 1707.37,
-    "y": 9296.89,
-    "distanceM": 412.5,
-    "valueM": 0
-   }
-  ],
+  "gaps": [],
   "isolated": [
    {
     "group": "longgang",
@@ -80600,372 +77527,9 @@
     "routeM": 228.5
    }
   ],
-  "buildingsAboveGround": [
-   {
-    "buildingId": "146862823",
-    "wayId": "269974955",
-    "areaM2": 1622,
-    "x": -2518.7,
-    "y": -10371.8,
-    "heightM": 35,
-    "highway": "tertiary",
-    "underground": false,
-    "name": "深圳会展中心",
-    "onRoute": false
-   },
-   {
-    "buildingId": "146862823",
-    "wayId": "269974975",
-    "areaM2": 1527.5,
-    "x": -2250.5,
-    "y": -10376.8,
-    "heightM": 35,
-    "highway": "tertiary",
-    "underground": false,
-    "name": "深圳会展中心",
-    "onRoute": false
-   },
-   {
-    "buildingId": "146862823",
-    "wayId": "775171619",
-    "areaM2": 1437.25,
-    "x": -2521.3,
-    "y": -10373.2,
-    "heightM": 35,
-    "highway": "service",
-    "underground": false,
-    "name": "深圳会展中心",
-    "onRoute": false
-   },
-   {
-    "buildingId": "146862823",
-    "wayId": "775171618",
-    "areaM2": 1437.25,
-    "x": -2246.8,
-    "y": -10368.9,
-    "heightM": 35,
-    "highway": "service",
-    "underground": false,
-    "name": "深圳会展中心",
-    "onRoute": false
-   },
-   {
-    "buildingId": "351753081",
-    "wayId": "1115104132",
-    "areaM2": 464.5,
-    "x": 713.7,
-    "y": -8723.5,
-    "heightM": 18,
-    "highway": "residential",
-    "underground": false,
-    "name": "华发大厦",
-    "onRoute": false
-   },
-   {
-    "buildingId": "616351232",
-    "wayId": "616351236",
-    "areaM2": 337.5,
-    "x": 37.9,
-    "y": -9087.4,
-    "heightM": 18,
-    "highway": "unclassified",
-    "underground": false,
-    "name": "中航城天虹购物中心",
-    "onRoute": false
-   },
-   {
-    "buildingId": "269978218",
-    "wayId": "778216088",
-    "areaM2": 312,
-    "x": -2158.7,
-    "y": -9864.5,
-    "heightM": 9,
-    "highway": "service",
-    "underground": false,
-    "name": null,
-    "onRoute": false
-   },
-   {
-    "buildingId": "351753053",
-    "wayId": "1115104132",
-    "areaM2": 300.25,
-    "x": 674.4,
-    "y": -8723.5,
-    "heightM": 75,
-    "highway": "residential",
-    "underground": false,
-    "name": "桑达雅苑",
-    "onRoute": false
-   },
-   {
-    "buildingId": "488896095",
-    "wayId": "1255153659",
-    "areaM2": 287.25,
-    "x": 324.5,
-    "y": -9027.6,
-    "heightM": 9,
-    "highway": "tertiary",
-    "underground": false,
-    "name": "华强广场",
-    "onRoute": false
-   },
-   {
-    "buildingId": "269974974",
-    "wayId": "853286950",
-    "areaM2": 254.25,
-    "x": -2605.3,
-    "y": -9753.5,
-    "heightM": 12,
-    "highway": "unclassified",
-    "underground": false,
-    "name": "深圳福田香格里拉大酒店",
-    "onRoute": false
-   }
-  ],
-  "buildingsUnderground": [
-   {
-    "buildingId": "1337933853",
-    "wayId": "46828106",
-    "areaM2": 2467.25,
-    "x": 724.3,
-    "y": -742.5,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "岗头站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1338218183",
-    "wayId": "724737797",
-    "areaM2": 2037,
-    "x": 1770.1,
-    "y": -849.5,
-    "heightM": 3,
-    "highway": "residential",
-    "underground": true,
-    "name": "雪象站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1343691270",
-    "wayId": "589440337",
-    "areaM2": 1449.25,
-    "x": -2377.3,
-    "y": 3686.8,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "茜坑站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1336774228",
-    "wayId": "727096128",
-    "areaM2": 1438.75,
-    "x": -118.2,
-    "y": -3148,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "坂田北站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1337933853",
-    "wayId": "1463853516",
-    "areaM2": 1016,
-    "x": 768.4,
-    "y": -719,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "岗头站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1336774228",
-    "wayId": "727096116",
-    "areaM2": 986.75,
-    "x": -129.5,
-    "y": -3143.5,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "坂田北站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1338218183",
-    "wayId": "724737797",
-    "areaM2": 967.75,
-    "x": 1562.2,
-    "y": -710.1,
-    "heightM": 3,
-    "highway": "residential",
-    "underground": true,
-    "name": "雪象站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1338218183",
-    "wayId": "724737797",
-    "areaM2": 784.25,
-    "x": 1446.9,
-    "y": -629.5,
-    "heightM": 3,
-    "highway": "residential",
-    "underground": true,
-    "name": "雪象站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1342039937",
-    "wayId": "1130935654",
-    "areaM2": 746.25,
-    "x": 561.2,
-    "y": -3967,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "坂田站",
-    "onRoute": false
-   },
-   {
-    "buildingId": "1337933853",
-    "wayId": "1463853516",
-    "areaM2": 671.25,
-    "x": 685.8,
-    "y": -796.9,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "岗头站",
-    "onRoute": true
-   }
-  ],
-  "routeBuildingPairs": [
-   {
-    "buildingId": "1337933853",
-    "wayId": "46828106",
-    "areaM2": 2467.25,
-    "x": 724.3,
-    "y": -742.5,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "岗头站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1337933853",
-    "wayId": "1463853516",
-    "areaM2": 1016,
-    "x": 768.4,
-    "y": -719,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "岗头站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1337933853",
-    "wayId": "1463853516",
-    "areaM2": 671.25,
-    "x": 685.8,
-    "y": -796.9,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "岗头站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1343691271",
-    "wayId": "589440339",
-    "areaM2": 614.75,
-    "x": -2442,
-    "y": 2665.1,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "竹村站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1343691271",
-    "wayId": "1239573684",
-    "areaM2": 588,
-    "x": -2415.6,
-    "y": 2703.4,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "竹村站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1336774229",
-    "wayId": "46828106",
-    "areaM2": 562.25,
-    "x": 337.4,
-    "y": -1314.4,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "华为站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1336774229",
-    "wayId": "1463853516",
-    "areaM2": 444,
-    "x": 346.8,
-    "y": -1327.4,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "华为站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1336774230",
-    "wayId": "727096113",
-    "areaM2": 383.25,
-    "x": 236.4,
-    "y": -2281.2,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "贝尔路站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1336774230",
-    "wayId": "948167851",
-    "areaM2": 312.75,
-    "x": 228.4,
-    "y": -2488.1,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "贝尔路站",
-    "onRoute": true
-   },
-   {
-    "buildingId": "1336774229",
-    "wayId": "46828106",
-    "areaM2": 300.75,
-    "x": 308.7,
-    "y": -1382.9,
-    "heightM": 3,
-    "highway": "primary",
-    "underground": true,
-    "name": "华为站",
-    "onRoute": true
-   }
-  ],
+  "buildingsAboveGround": [],
+  "buildingsUnderground": [],
+  "routeBuildingPairs": [],
   "junctions": [
    {
     "group": "m288",
@@ -81196,11 +77760,12 @@
   ]
  },
  "thresholds": {
-  "schemaVersion": 1,
-  "status": "pending-approval",
-  "note": "W42 走廊审计阈值。status 改为 approved 后，map-audit-gate.test.ts 会在输入哈希一致时强制 values；pending 时只做结构校验并打印不达标项。",
-  "approvedBy": null,
-  "approvedAt": null,
+  "schemaVersion": 2,
+  "status": "approved",
+  "audit": "audit-0.4.14.json",
+  "approvedBy": "大肥鱼（2026-12-01 W48 第一批阈值拍板）",
+  "approvedAt": "2026-12-01",
+  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。",
   "values": {
    "coverageMin": 0.95,
    "visibleCoverageMin": 0.95,
@@ -81210,85 +77775,42 @@
    "sectionGapMax": 0,
    "sectionStepMax": 0,
    "isolatedSidewalkMax": 0,
+   "isolatedAsphaltMax": 3,
    "buildingAboveGroundMaxM2": 0,
    "buildingUndergroundMaxM2": 0,
    "routeBuildingUndergroundMaxM2": 0,
    "junctionFewerThanThreeMax": 0
-  }
+  },
+  "isolatedWhitelist": [
+   {
+    "wayId": "1413408348",
+    "kind": "asphalt",
+    "x": -812.7,
+    "y": -9293.7,
+    "areaM2": 6.58,
+    "note": "OSM 数据事实：service 短头在 OSM 里本身不连任何可行驶路（不是渲染断缝），保留原样"
+   },
+   {
+    "wayId": "1413408349",
+    "kind": "asphalt",
+    "x": -812.2,
+    "y": -9352.9,
+    "areaM2": 7.49,
+    "note": "OSM 数据事实：同上，与 1413408348 同一处的另一段短头"
+   },
+   {
+    "wayId": "1451079937",
+    "kind": "asphalt",
+    "x": -1973.5,
+    "y": 4286.1,
+    "areaM2": 208.48,
+    "note": "OSM 数据事实：208 ㎡ service 短头，OSM 里孤立、无连接段；不改路线数据"
+   }
+  ]
  },
  "evidence": {
   "dir": "/root/bus-map-audit-evidence",
   "shots": [
-   {
-    "kind": "missing",
-    "id": "missing-1",
-    "group": "m288",
-    "title": "线路缺失 260 m · 坂雪岗大道",
-    "x": 833.46,
-    "y": -623.55,
-    "widthMeters": 220,
-    "wayId": "46828106",
-    "name": "坂雪岗大道",
-    "value": 260,
-    "note": "primary · way 46828106 · 里程 10–270 m",
-    "path": "/root/bus-map-audit-evidence/01-missing-m288-missing-1.png"
-   },
-   {
-    "kind": "missing",
-    "id": "missing-2",
-    "group": "m288",
-    "title": "线路缺失 260 m · 坂雪岗大道",
-    "x": 679.28,
-    "y": -820.52,
-    "widthMeters": 220,
-    "wayId": "1463853516",
-    "name": "坂雪岗大道",
-    "value": 260,
-    "note": "primary · way 1463853516 · 里程 700–960 m",
-    "path": "/root/bus-map-audit-evidence/02-missing-m288-missing-2.png"
-   },
-   {
-    "kind": "missing",
-    "id": "missing-3",
-    "group": "m288",
-    "title": "线路缺失 190 m · 坂雪岗大道",
-    "x": 244.99,
-    "y": -2516.59,
-    "widthMeters": 220,
-    "wayId": "948167846",
-    "name": "坂雪岗大道",
-    "value": 190,
-    "note": "primary · way 948167846 · 里程 470–660 m",
-    "path": "/root/bus-map-audit-evidence/03-missing-m288-missing-3.png"
-   },
-   {
-    "kind": "missing",
-    "id": "missing-4",
-    "group": "m288",
-    "title": "线路缺失 90 m · 坂雪岗大道",
-    "x": 279.7,
-    "y": -1514.07,
-    "widthMeters": 220,
-    "wayId": "727096113",
-    "name": "坂雪岗大道",
-    "value": 90,
-    "note": "primary · way 727096113 · 里程 810–900 m",
-    "path": "/root/bus-map-audit-evidence/04-missing-m288-missing-4.png"
-   },
-   {
-    "kind": "missing",
-    "id": "missing-5",
-    "group": "m288",
-    "title": "线路缺失 70 m · 观澜大道",
-    "x": -2424.09,
-    "y": 2663.05,
-    "widthMeters": 220,
-    "wayId": "1239573684",
-    "name": "观澜大道",
-    "value": 70,
-    "note": "primary · way 1239573684 · 里程 0–70 m",
-    "path": "/root/bus-map-audit-evidence/05-missing-m288-missing-5.png"
-   },
    {
     "kind": "width",
     "id": "width-1",
@@ -81301,7 +77823,7 @@
     "name": "观澜大道",
     "value": 17.5,
     "note": "primary · OSM 映射 17.5 m（osm-lanes）· 偏差 0%",
-    "path": "/root/bus-map-audit-evidence/06-width-m288-width-1.png"
+    "path": "/root/bus-map-audit-evidence/01-width-m288-width-1.png"
    },
    {
     "kind": "width",
@@ -81315,7 +77837,7 @@
     "name": "观澜大道",
     "value": 17.5,
     "note": "primary · OSM 映射 17.5 m（osm-lanes）· 偏差 0%",
-    "path": "/root/bus-map-audit-evidence/07-width-m288-width-2.png"
+    "path": "/root/bus-map-audit-evidence/02-width-m288-width-2.png"
    },
    {
     "kind": "width",
@@ -81329,7 +77851,7 @@
     "name": "珠三角环线高速",
     "value": 15,
     "note": "motorway · OSM 映射 15 m（osm-lanes）· 偏差 0%",
-    "path": "/root/bus-map-audit-evidence/08-width-m288-width-3.png"
+    "path": "/root/bus-map-audit-evidence/03-width-m288-width-3.png"
    },
    {
     "kind": "width",
@@ -81343,7 +77865,7 @@
     "name": "沈海高速 深岑高速",
     "value": 15,
     "note": "motorway · OSM 映射 15 m（osm-lanes）· 偏差 0%",
-    "path": "/root/bus-map-audit-evidence/09-width-m288-width-4.png"
+    "path": "/root/bus-map-audit-evidence/04-width-m288-width-4.png"
    },
    {
     "kind": "width",
@@ -81357,7 +77879,7 @@
     "name": "珠三角环线高速",
     "value": 15,
     "note": "motorway · OSM 映射 15 m（osm-lanes）· 偏差 0%",
-    "path": "/root/bus-map-audit-evidence/10-width-m288-width-5.png"
+    "path": "/root/bus-map-audit-evidence/05-width-m288-width-5.png"
    },
    {
     "kind": "height",
@@ -81370,7 +77892,7 @@
     "wayId": "24555907",
     "value": 0.0084,
     "note": "way 24555907 · 里程 982.5 m · 阈值 10 mm",
-    "path": "/root/bus-map-audit-evidence/11-height-m288-height-1.png"
+    "path": "/root/bus-map-audit-evidence/06-height-m288-height-1.png"
    },
    {
     "kind": "height",
@@ -81383,7 +77905,7 @@
     "wayId": "24555942",
     "value": 0.0084,
     "note": "way 24555942 · 里程 382.5 m · 阈值 10 mm",
-    "path": "/root/bus-map-audit-evidence/12-height-m288-height-2.png"
+    "path": "/root/bus-map-audit-evidence/07-height-m288-height-2.png"
    },
    {
     "kind": "height",
@@ -81396,7 +77918,7 @@
     "wayId": "376066067",
     "value": 0.0084,
     "note": "way 376066067 · 里程 1447.5 m · 阈值 10 mm",
-    "path": "/root/bus-map-audit-evidence/13-height-m288-height-3.png"
+    "path": "/root/bus-map-audit-evidence/08-height-m288-height-3.png"
    },
    {
     "kind": "height",
@@ -81409,7 +77931,7 @@
     "wayId": "376066067",
     "value": 0.0084,
     "note": "way 376066067 · 里程 1927.5 m · 阈值 10 mm",
-    "path": "/root/bus-map-audit-evidence/14-height-m288-height-4.png"
+    "path": "/root/bus-map-audit-evidence/09-height-m288-height-4.png"
    },
    {
     "kind": "height",
@@ -81422,17 +77944,89 @@
     "wayId": "376066067",
     "value": 0.0083,
     "note": "way 376066067 · 里程 2217.5 m · 阈值 10 mm",
-    "path": "/root/bus-map-audit-evidence/15-height-m288-height-5.png"
+    "path": "/root/bus-map-audit-evidence/10-height-m288-height-5.png"
+   }
+  ],
+  "fixedShots": [
+   {
+    "kind": "fixed",
+    "id": "fixed-1",
+    "group": "m288",
+    "title": "坂雪岗大道 260 m · 里程 10–270 m",
+    "x": 833.46,
+    "y": -623.55,
+    "widthMeters": 220,
+    "wayId": "46828106",
+    "name": "坂雪岗大道",
+    "value": 260,
+    "note": "0.4.12 被坂田站 block 盖住 260 m；同一机位",
+    "path": "/root/bus-map-audit-evidence/fixed-1-46828106.png"
+   },
+   {
+    "kind": "fixed",
+    "id": "fixed-2",
+    "group": "m288",
+    "title": "坂雪岗大道 260 m · 里程 700–960 m",
+    "x": 679.28,
+    "y": -820.52,
+    "widthMeters": 220,
+    "wayId": "1463853516",
+    "name": "坂雪岗大道",
+    "value": 260,
+    "note": "0.4.12 被贝尔路站 block 盖住 260 m；同一机位",
+    "path": "/root/bus-map-audit-evidence/fixed-2-1463853516.png"
+   },
+   {
+    "kind": "fixed",
+    "id": "fixed-3",
+    "group": "m288",
+    "title": "坂雪岗大道 190 m · 里程 470–660 m",
+    "x": 244.99,
+    "y": -2516.59,
+    "widthMeters": 220,
+    "wayId": "948167846",
+    "name": "坂雪岗大道",
+    "value": 190,
+    "note": "0.4.12 被岗头站 block 盖住 190 m；同一机位",
+    "path": "/root/bus-map-audit-evidence/fixed-3-948167846.png"
+   },
+   {
+    "kind": "fixed",
+    "id": "fixed-4",
+    "group": "m288",
+    "title": "坂雪岗大道 90 m · 里程 810–900 m",
+    "x": 279.7,
+    "y": -1514.07,
+    "widthMeters": 220,
+    "wayId": "727096113",
+    "name": "坂雪岗大道",
+    "value": 90,
+    "note": "0.4.12 被华为站 block 盖住 90 m；同一机位",
+    "path": "/root/bus-map-audit-evidence/fixed-4-727096113.png"
+   },
+   {
+    "kind": "fixed",
+    "id": "fixed-5",
+    "group": "m288",
+    "title": "坂雪岗大道 70 m · 里程 0–70 m",
+    "x": 275.62,
+    "y": -1471.87,
+    "widthMeters": 220,
+    "wayId": "388700395",
+    "name": "坂雪岗大道",
+    "value": 70,
+    "note": "0.4.12 被竹村站 block 盖住 70 m；同一机位",
+    "path": "/root/bus-map-audit-evidence/fixed-5-388700395.png"
    }
   ]
  },
  "limitations": [
-  "覆盖率分母来自同一套 OSM 走廊库和 pack 构建器：所有 Pack 内道路都由该库生成，因此「有没有沥青面」是自洽检查（0.4.12 为 100%）；真正有信息量的是可见覆盖率（建筑/地下车站压路）。",
-  "身份渲染在 medium 详情下只画铺装层，建筑遮挡由第 6 项按 OSM footprint 单独量；因此渲染覆盖率高不代表建筑没有压路。",
-  "建筑压路面积用 0.5 m 栅格估算（±0.25 m 边界误差），不是解析多边形求交。",
-  "孤立面片按 0.4.11 口径统计人行道；沥青孤立碎片另外列出并标注 wayId，其中 2.2/2.5 m 的 OSM 短头本身不连任何可行驶路。",
-  "路口补面（junction fan）在 3 m 中心线圈外仍有 43k–127k ㎡；这是同一个路口构建器的凸包填充，不是凭空造路，单列报告。",
-  "本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。",
-  "审计数字对应已发布的 0.4.12 构建；本分支 0.4.13 只新增审计入口与证据，不改正常渲染路径。"
+  "覆盖率分母来自同一套 OSM 走廊库和 pack 构建器：所有 Pack 内道路都由该库生成，因此「有没有沥青面」是自洽检查（0.4.12/0.4.14 均为 100%）；真正有信息量的是可见覆盖率（建筑遮挡）。",
+  "身份渲染在 medium 详情下只画铺装层，建筑遮挡由第 5 项按 pack 里的 footprint 单独量；两者交替覆盖，渲染覆盖率高不代表建筑没压路、反之亦然。",
+  "建筑压路面积用 0.5 m 栅格估算（±0.25 m 边界误差），不是解析多边形求交；0.4.14 起 footprint 已在构建期按解析差集裁过，所以这里量到 0 是「数据里没有」，不是「栅格漏掉」。",
+  "孤立面片按 0.4.11 口径统计人行道；沥青孤立碎片另行统计并带 wayId。3 处均为 OSM 自身不连通的 service 短头，已登记白名单，属数据事实不改。",
+  "缝隙（>0.1 m）以横断面采样判定：最外侧采样点落在路缘上，缺失时向中心线回探 0.1 m；若要把「路面边缘小于 0.1 m 的锯齿」也算进来，需要更密的横向步长，不属本轮口径。",
+  "路口补面（junction fan）在 3 m 中心线圈外仍有数十万 ㎡；这是同一个路口构建器的凸包/扇形填充，不是凭空造路，单列报告。",
+  "本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。"
  ]
 }

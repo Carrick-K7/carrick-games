@@ -8,10 +8,15 @@ const pack = read('public/packs/driving.json') as DrivingData;
 describe('OSM-derived driving data', () => {
   it('keeps the route pack and derived driving pack separate', () => {
     expect(pack.schemaVersion).toBe(1); expect(pack.routeId).toBe('m288');
-    expect(pack.landmarks).toHaveLength(9);
-    expect(pack.landmarks.map(item => item.name)).toContain('坂田站');
-    expect(pack.landmarks.map(item => item.name)).toContain('华为站');
-    expect(pack.landmarks.map(item => item.name)).toContain('竹村站');
+    // 0.4.14: the reviewed M288 list mixed above-ground buildings with five underground
+    // metro stations; the underground-only ones have no volume to build and are filtered.
+    expect(pack.landmarks).toHaveLength(4);
+    const names = pack.landmarks.map(item => item.name);
+    expect(names).toContain('维也纳酒店');
+    expect(names).toContain('翰宇创新产业大楼');
+    for (const undergroundOnly of ['坂田站', '贝尔路站', '华为站', '岗头站', '竹村站']) {
+      expect(names, `${undergroundOnly} is an underground-only station and must not be a landmark`).not.toContain(undergroundOnly);
+    }
     expect(pack.signals.length).toBeGreaterThan(10);
     expect(pack.signalTiming.cycleSeconds).toBe(60);
     expect(pack.signalTiming.source).toContain('推定');

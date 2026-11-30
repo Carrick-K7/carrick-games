@@ -20,6 +20,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "test:unit": "vitest run",
+    "check:map-audit": "vitest run games/bus-sim/tests/map-audit-gate.test.ts",
     "test:release": "node --test tests/release/*.test.mjs",
     "test:e2e": "npm run build && playwright test",
     "test:e2e:ui": "playwright test --ui"

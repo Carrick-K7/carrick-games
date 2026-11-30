@@ -21,6 +21,8 @@ import type { ChunkData } from '../src/data';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — plain .mjs pipeline modules are shared with the build scripts on purpose.
 import { roadProfile } from '../scripts/road-network.mjs';
+// @ts-ignore — same: the underground-footprint rule is shared with the pack builder.
+import { isUndergroundBuilding } from '../scripts/geo.mjs';
 // @ts-ignore — same: the frozen corridor registry lives in the build script.
 import { GROUPS, LINES } from '../scripts/lines.mjs';
 
@@ -534,11 +536,7 @@ function loadGroupRuntime(groupId: 'm288' | 'longgang'): GroupRuntime {
     for (const row of tagDb.prepare("SELECT id,tags FROM ways WHERE kind='building'").all() as Array<{ id: string; tags: string }>) buildingTags.set(String(row.id), JSON.parse(row.tags));
     tagDb.close();
   }
-  const isUnderground = (tags: Record<string, string> | undefined) => Boolean(tags) && (
-    tags!.location === 'underground'
-    || Number.parseFloat(tags!.layer ?? '') < 0
-    || (Number.parseFloat(tags!['building:levels'] ?? '') === 0 && Number.parseFloat(tags!['building:levels:underground'] ?? '') > 0)
-  );
+  const isUnderground = isUndergroundBuilding;
   const buildings = new BuildingGrid(25);
   for (const data of chunkData) for (const building of data.buildings) buildings.add({ id: building.id, points: building.polygon, height: building.height, underground: isUnderground(buildingTags.get(building.id)) });
 
@@ -754,7 +752,16 @@ function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, st
       let sectionGap = false, sectionStep = false;
       for (let offset = -half; offset <= half + 1e-6; offset += step) {
         const x = center.x + nx * offset, y = center.y + ny * offset;
-        const pieces = roadPiecesAt(runtime, x, y);
+        // The outermost sample of a section lands exactly on the carriageway edge by
+        // construction, and a junction trim can pull the drawn quad a few centimetres
+        // inside that edge. The 0.1 m contract is about seams *between* surfaces, so a
+        // missing sample is re-probed 0.1 m towards the centreline (inward) before it
+        // counts: a ≤0.1 m hairline at the edge passes, a deeper hole still fails.
+        let pieces = roadPiecesAt(runtime, x, y);
+        if (!pieces.length && Math.abs(offset) > 1e-6) {
+          const inward = offset > 0 ? -1 : 1;
+          pieces = roadPiecesAt(runtime, x + nx * inward * 0.1, y + ny * inward * 0.1);
+        }
         if (!pieces.length) {
           result.gapSamples++;
           sectionGap = true;

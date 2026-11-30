@@ -9,17 +9,18 @@
  *
  * It measures the frozen corridor SQLite + built packs (`map-audit.ts`), adds the
  * real identity-render pass (`BusScene.mapCoverageAudit`), takes 15 human-eye frames
- * (`BusScene.auditSnapshot`) and writes `maps/audit-<version>.{json,md}`.
+ * (`BusScene.auditSnapshot`) and writes `docs/bus-map-audit/audit-<version>.{json,md}`.
  */
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AuditSample } from './map-audit';
 import { hashAuditInputs } from './map-audit-inputs';
-import { buildAuditDocument, pickScreenshotCases, renderMarkdown, type RenderReport, type ScreenshotRecord } from './map-audit-report';
+import { FIXED_REGRESSION_SPOTS, buildAuditDocument, pickScreenshotCases, renderMarkdown, type RenderReport, type ScreenshotRecord } from './map-audit-report';
 
 const APP = resolve(import.meta.dirname, '..');
-const MAPS = resolve(APP, 'maps');
+// The report is data, not runtime input: it lives with the other corridor audit documents.
+const DOCS = resolve(APP, '../../docs/bus-map-audit');
 const EVIDENCE = process.env.MAP_AUDIT_EVIDENCE ?? '/root/bus-map-audit-evidence';
 
 interface CoverageResult {
@@ -55,7 +56,7 @@ test.describe('corridor map audit', () => {
 
   test('measures all seven items, renders identity coverage and captures evidence', async ({ page }) => {
     test.setTimeout(30 * 60_000);
-    mkdirSync(MAPS, { recursive: true });
+    mkdirSync(DOCS, { recursive: true });
     mkdirSync(EVIDENCE, { recursive: true });
 
     // --- 1. Geometry half (Node, frozen inputs) -------------------------------------
@@ -177,16 +178,37 @@ test.describe('corridor map audit', () => {
     }
     expect(shots.length).toBeGreaterThanOrEqual(10);
 
+    // --- 3b. The five 坂雪岗大道 spots that the 0.4.12 audit found covered ---------
+    // Same camera (x/y/width) as the 0.4.12 evidence, so before/after frames line up.
+    await activateLine(page, 'm288');
+    const fixedShots: ScreenshotRecord[] = [];
+    for (const item of FIXED_REGRESSION_SPOTS) {
+      const path = resolve(EVIDENCE, `${item.id}-${item.wayId}.png`);
+      const shot = await page.evaluate(async options => window.__CARRICK_BUS_SIM_AUDIT__!.auditSnapshot(options), {
+        x: item.x, y: item.y, widthMeters: item.widthMeters, title: item.title,
+      });
+      writeFileSync(path, Buffer.from(shot.dataUrl.split(',')[1], 'base64'));
+      fixedShots.push({ ...item, path, widthMeters: shot.widthMeters });
+      console.log(`[map-audit] fixed ${item.id} ${shot.elapsedMs} ms, ${shot.chunks} chunks`);
+    }
+    expect(fixedShots).toHaveLength(FIXED_REGRESSION_SPOTS.length);
+
     // --- 4. Report + thresholds -----------------------------------------------------
-    const thresholds = JSON.parse(readFileSync(resolve(MAPS, 'audit-thresholds.json'), 'utf8')) as Record<string, unknown>;
-    const document = buildAuditDocument({ geometry, render: renderReport, shots, thresholds, inputs, evidenceDir: EVIDENCE });
-    const jsonPath = resolve(MAPS, `audit-${geometry.version}.json`);
-    const mdPath = resolve(MAPS, `audit-${geometry.version}.md`);
+    const thresholds = JSON.parse(readFileSync(resolve(DOCS, 'audit-thresholds.json'), 'utf8')) as Record<string, unknown>;
+    // The committed thresholds keep pointing at the previously enforced audit until the
+    // report is reviewed; the document itself names the file it was written to.
+    const document = buildAuditDocument({
+      geometry, render: renderReport, shots, fixedShots, inputs, evidenceDir: EVIDENCE,
+      thresholds: { ...thresholds, audit: `audit-${geometry.version}.json` },
+    });
+    const jsonPath = resolve(DOCS, `audit-${geometry.version}.json`);
+    const mdPath = resolve(DOCS, `audit-${geometry.version}.md`);
     writeFileSync(jsonPath, `${JSON.stringify(document, null, 1)}\n`);
     writeFileSync(mdPath, renderMarkdown(document));
     console.log(`[map-audit] wrote ${jsonPath}`);
     console.log(`[map-audit] wrote ${mdPath}`);
     console.log(`[map-audit] totals ${JSON.stringify(document.totals)}`);
+    console.log(`[map-audit] point audit-thresholds.json -> audit=${thresholds.audit} (now measured ${geometry.version})`);
     expect(pageErrors).toEqual([]);
   });
 });
