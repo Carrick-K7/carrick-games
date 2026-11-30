@@ -269,7 +269,7 @@ export function renderMarkdown(doc: AuditDocument): string {
 6. **凭空造路 0 ㎡**（严格 3 m 规则）；另有 2 条已登记的高德补线（footprint ${doc.groups.reduce((sum, group) => sum + group.phantom.syntheticFootprintM2, 0).toFixed(0)} ㎡）与路口凸包补面（单列，不算凭空造路）。
 7. **路口拓扑**：OSM 路口 ${(m288.junctions.osmJunctions + lg.junctions.osmJunctions).toLocaleString('en-US')} 个，接入路数 <3 的 **${junctionFailures} 个**。
 
-**建议阈值（待拍板）见第 10 节。按建议值 0.4.12 有 3 项不达标：缝隙 ${surfaceGaps} 处（高差 ${steps} 处）、地上建筑压路 ${aboveGroundArea.toFixed(0)} ㎡、地下车站压路 ${undergroundArea.toFixed(0)} ㎡。**
+**建议阈值（待拍板）见第 10 节。按建议值 0.4.12 有 4 项不达标：缝隙 ${surfaceGaps} 处（高差 ${steps} 处）、地上建筑压路 ${aboveGroundArea.toFixed(0)} ㎡、地下建筑压路 ${undergroundArea.toFixed(0)} ㎡（其中线路 ${routeUnderground.toFixed(0)} ㎡）。**
 
 ## 1. 方法与口径
 
@@ -317,7 +317,7 @@ ${doc.findings.missingRunsTop.slice(0, 10).map(item => `| ${item.group} | ${item
 - 检查 way：${total.corridorWays} 条；有渲染面片的 ${m288.width.checked + lg.width.checked} 条。
 - 渲染宽度 vs OSM lanes/width 映射：偏差 >20% **${total.widthDeviations} 条**；最小 3 m 钳制 ${m288.width.clampCount + lg.width.clampCount} 条。
 - 说明：pack 构建器与渲染器使用同一个 \`roadProfile()\`，所以这项本质上验证「建出来的四边形确实用了 OSM 映射宽度」，不是独立的物理宽度复核。若要把 OSM 数据本身的 lanes/width 冲突也纳入，需要另开一项。
-- 宽度极值抽检（渲染最宽的 5 条，用于人眼）：见第 7 节。
+- 宽度极值抽检（渲染最宽的 5 条，用于人眼）：见第 9 节。
 
 ## 4. 高差与缝隙
 
@@ -357,11 +357,11 @@ ${doc.findings.buildingsAboveGround.slice(0, 8).map(item => `  - ${item.name ?? 
 | 其中 anchor >150 m（浅角汇入） | ${m288.phantom.junctionOverflowPieces + lg.phantom.junctionOverflowPieces} | — | 值得后续看一眼的过度补面 |
 
 补线明细：
-${doc.groups.flatMap(group => group.phantom.synthetic.map(item => `- ${item.wayId}：${item.areaM2} ㎡ @ (${item.x}, ${item.y}) — ${item.note}`)).join('\n')}
+${doc.groups.flatMap(group => group.phantom.synthetic.map(item => `- ${item.wayId}：${item.areaM2.toFixed(1)} ㎡ @ (${item.x}, ${item.y}) — ${item.note}`)).join('\n')}
 
 ## 7. 孤立铺装
 
-- 0.4.11 口径（人行道面片）：检查 ${m288.isolated.checked + lg.isolated.checked} 个，孤立 **${isolatedSidewalk} 个**。
+- 0.4.11 口径（人行道面片）：检查 ${m288.isolated.checked + lg.isolated.checked} 个铺装面片（人行道 + 沥青），孤立人行道 **${isolatedSidewalk} 个**。
 - 扩到沥青面片：额外 ${isolatedAsphalt} 个（均为 OSM 里本身不连通的短头/独立 service 路，不是渲染断缝）：
 
 | 组 | way | 坐标 | 面积 ㎡ | 到线路 m |
@@ -400,7 +400,7 @@ ${shots.map(shotRow).join('\n')}
 | 线路上的地下建筑压路 | 0 ㎡ | ${routeUnderground.toFixed(0)} ㎡ | ❌ |
 | 路口接入 <3 | 0 个 | ${junctionFailures} | ✅ |
 
-阈值配置：\`tests/../maps/audit-thresholds.json\`（\`status: pending-approval\`；把 status 改为 \`approved\` 后 \`map-audit-gate.test.ts\` 会在输入哈希一致时强制这些值）。
+阈值配置：\`maps/audit-thresholds.json\`（\`status: pending-approval\`；把 status 改为 \`approved\` 后 \`map-audit-gate.test.ts\` 会在输入哈希一致时强制这些值）。
 
 ## 11. 复现
 
