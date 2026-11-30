@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeLabel } from './labels';
 import type { BusRoute } from './data';
 import type { QualityLevel } from './quality';
 
@@ -45,6 +46,14 @@ export interface TerminalLayout {
   bays: TerminalBay[];
   parking: TerminalBay[];
   platform: TerminalBay;
+  /** 0.4.11 readable roof: solid segments, an open kerb-side band and a glazed skylight. */
+  roofPlan: {
+    /** Open band from the kerb edge; no slab above the platform front, so the follow
+     *  camera can see the bays/paint instead of a solid grey plane. */
+    openFrontM: number;
+    segments: Array<{ alongM: number; lateralM: number; lengthM: number; widthM: number }>;
+    openings: Array<{ alongM: number; lateralM: number; lengthM: number; widthM: number; glass: boolean }>;
+  };
   /** Frozen Amap stop coordinate, in the terminal. */
   frozenStop: { x: number; y: number; alongM: number; lateralM: number };
   /** Rendered boarding point: the kerb platform centre where the bus door opens. */
@@ -119,6 +128,30 @@ export function terminalLayout(route: BusRoute): TerminalLayout | null {
     }
   }
   const platformBay = { alongM: platform.alongM, lateralM: platform.lateralM, widthM: platform.widthM, lengthM: platform.lengthM };
+  // 0.4.11: a fully closed 120 x 62 m slab reads as a grey plane from the 6 m follow camera.
+  // Keep a 10 m open band along the kerb (beams + columns still read as the elevated slab)
+  // and a glazed 8 m skylight over the parking rows, so bays and parking paint are visible.
+  const openFront = 10;
+  const solidFrom = lateralFrom + openFront;
+  // Glazed bands directly above the bay row and the two parking rows, so the overview
+  // camera sees the paint slabs instead of a continuous grey slab.
+  const bayGlass = { from: lateralFrom + 28, to: lateralFrom + 36 };
+  const parkingGlass = { from: lateralFrom + 40, to: lateralFrom + 54 };
+  const middle = (alongFrom + alongTo) / 2, span = alongTo - alongFrom;
+  const glass = (from: number, to: number) => ({ alongM: middle, lateralM: (from + to) / 2, lengthM: span, widthM: to - from, glass: true });
+  const roofPlan = {
+    openFrontM: openFront,
+    segments: [
+      { alongM: middle, lateralM: (solidFrom + bayGlass.from) / 2, lengthM: span, widthM: bayGlass.from - solidFrom },
+      { alongM: middle, lateralM: (bayGlass.to + parkingGlass.from) / 2, lengthM: span, widthM: parkingGlass.from - bayGlass.to },
+      { alongM: middle, lateralM: (parkingGlass.to + lateralTo) / 2, lengthM: span, widthM: lateralTo - parkingGlass.to },
+    ],
+    openings: [
+      { alongM: middle, lateralM: (lateralFrom + solidFrom) / 2, lengthM: span, widthM: openFront, glass: false },
+      glass(bayGlass.from, bayGlass.to),
+      glass(parkingGlass.from, parkingGlass.to),
+    ],
+  };
   return {
     enabled: true,
     stopName: stop.name,
@@ -129,6 +162,7 @@ export function terminalLayout(route: BusRoute): TerminalLayout | null {
     bays,
     parking,
     platform: platformBay,
+    roofPlan,
     frozenStop: { x: stop.x, y: stop.y, alongM: frozen.along, lateralM: frozen.lateral },
     boarding: { ...boardingPoint, alongM: boarding.alongM, lateralM: boarding.lateralM, laneDistanceM: boarding.laneDistanceM, insidePlatform: boarding.insidePlatform },
     platformContainsFrozenStop: contains(platformBay, frozen.along, frozen.lateral),
@@ -168,9 +202,47 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   group.add(slab(alongToM - alongFromM, 0.18, lateralToM - lateralFromM, 0x6d7278, '场站地面', apron.x, apron.y, apron.z, rotation));
   // Roof slab: 4.3 m clear height under a 0.4 m podium slab, extended 2 m over the bus lane
   // edge so the stop reads as "inside the terminal", not a kerbside line.
-  const roof = layout.roof;
-  const roofPoint = place(roof.alongM, roof.lateralM, TERMINAL_SPEC.clearHeightM + 0.2);
-  group.add(slab(roof.lengthM, 0.4, roof.widthM, 0x8f9396, '场站顶棚', roofPoint.x, roofPoint.y, roofPoint.z, rotation));
+  const roofGroup = new THREE.Group(); roofGroup.name = '场站顶棚';
+  for (const segment of layout.roofPlan.segments) {
+    const point = place(segment.alongM, segment.lateralM, TERMINAL_SPEC.clearHeightM + 0.2);
+    roofGroup.add(slab(segment.lengthM, 0.4, segment.widthM, 0x8f9396, '顶棚板', point.x, point.y, point.z, rotation));
+  }
+  group.add(roofGroup);
+  // 0.4.11 structure cues: beams along the open kerb edge and across the open band, a
+  // glazed skylight over the parking rows, and a readable terminal name plate.
+  const beamY = TERMINAL_SPEC.clearHeightM + 0.12;
+  const frontEdge = layout.footprint.lateralFromM + layout.roofPlan.openFrontM;
+  {
+    const point = place(0, frontEdge, beamY);
+    group.add(slab(120, 0.45, 0.45, 0x3c4347, '顶棚梁', point.x, point.y, point.z, rotation));
+  }
+  for (const along of [-28, -12, 4, 20, 36, 52, 68, 86]) {
+    const point = place(along, layout.footprint.lateralFromM + layout.roofPlan.openFrontM / 2, beamY);
+    group.add(slab(0.35, 0.4, layout.roofPlan.openFrontM, 0x3c4347, '顶棚梁', point.x, point.y, point.z, rotation));
+  }
+  for (const opening of layout.roofPlan.openings.filter(item => item.glass)) {
+    const point = place(opening.alongM, opening.lateralM, TERMINAL_SPEC.clearHeightM + 0.1);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(opening.lengthM, 0.06, opening.widthM), new THREE.MeshLambertMaterial({ color: 0x9fc6d8, transparent: true, opacity: 0.35 }));
+    pane.name = '场站天窗';
+    pane.position.set(point.x, point.y, point.z);
+    pane.rotation.y = rotation;
+    group.add(pane);
+  }
+  {
+    const signPoint = place(6, frontEdge - 0.1, TERMINAL_SPEC.clearHeightM + 1.1);
+    let signMesh: THREE.Object3D | null = null;
+    try {
+      const label = makeLabel('皇庭广场公交场站', 9, 1.4, { font: 56 });
+      signMesh = label.mesh;
+      signMesh.position.set(signPoint.x, signPoint.y, signPoint.z);
+      signMesh.rotation.y = rotation + Math.PI / 2;
+    } catch {
+      // Node tests have no canvas; a plain plate keeps the structure audit meaningful.
+      signMesh = slab(0.16, 1.4, 9, 0xf4f0e6, '场站站名', signPoint.x, signPoint.y, signPoint.z, rotation);
+    }
+    signMesh.name = '场站站名';
+    group.add(signMesh);
+  }
   for (const along of [-28, 0, 30, 60, 88]) {
     for (const lateral of [lateralFromM + 1.2, lateralToM - 3]) {
       const point = place(along, lateral, TERMINAL_SPEC.clearHeightM / 2 + 0.09);
@@ -193,19 +265,20 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   // Parapet + eave + rooftop units so the 4.3 m deck reads as a podium roof, and an
   // unlit soffit plane under the slab so the street camera (4.2 m) under the terminal
   // sees a lit ceiling instead of a black underside.
-  perimeter(alongCenter, lateralFromM - 0.05 + 0.15, spanAlong, 0.3, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   perimeter(alongCenter, lateralToM - 0.15, spanAlong, 0.3, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   perimeter(alongFromM + 0.15, lateralCenter, 0.3, spanLateral, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   perimeter(alongToM - 0.15, lateralCenter, 0.3, spanLateral, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   for (const [along, lateral, widthM, depthM] of [[-18, lateralFromM + 8, 6, 4], [30, lateralFromM + 12, 7, 5], [66, lateralFromM + 6, 5, 4]] as const) {
     perimeter(along, lateral, widthM, depthM, 1.1, roofTopY + 0.55, '屋顶设备', 0x9a9c98);
   }
-  const soffitPoint = place(alongCenter, lateralCenter, TERMINAL_SPEC.clearHeightM - 0.035);
-  const soffit = new THREE.Mesh(new THREE.BoxGeometry(spanAlong, 0.05, spanLateral), new THREE.MeshBasicMaterial({ color: 0x8d9295 }));
-  soffit.name = '场站顶棚底面';
-  soffit.position.set(soffitPoint.x, soffitPoint.y, soffitPoint.z);
-  soffit.rotation.y = rotation;
-  group.add(soffit);
+  for (const segment of layout.roofPlan.segments) {
+    const soffitPoint = place(segment.alongM, segment.lateralM, TERMINAL_SPEC.clearHeightM - 0.035);
+    const soffit = new THREE.Mesh(new THREE.BoxGeometry(segment.lengthM, 0.05, segment.widthM), new THREE.MeshBasicMaterial({ color: 0x8d9295 }));
+    soffit.name = '场站顶棚底面';
+    soffit.position.set(soffitPoint.x, soffitPoint.y, soffitPoint.z);
+    soffit.rotation.y = rotation;
+    group.add(soffit);
+  }
   for (const along of [-12, 24, 60]) {
     const stripPoint = place(along, lateralFromM + 14, TERMINAL_SPEC.clearHeightM - 0.12);
     const strip = new THREE.Mesh(new THREE.BoxGeometry(24, 0.06, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff2cc }));
@@ -214,7 +287,7 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     strip.rotation.y = rotation;
     group.add(strip);
   }
-  perimeter(alongCenter, lateralFromM - 0.05 + 0.15, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
+  perimeter(alongCenter, lateralFromM + layout.roofPlan.openFrontM, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongCenter, lateralToM - 0.16, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongFromM + 0.16, lateralCenter, 0.32, spanLateral, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongToM - 0.16, lateralCenter, 0.32, spanLateral, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
@@ -253,4 +326,68 @@ export function terminalObjectCounts(group: THREE.Group): Record<string, number>
     counts[object.name] = (counts[object.name] ?? 0) + 1;
   });
   return counts;
+}
+
+export interface TerminalReadability {
+  follow: { bays: number; parking: number };
+  overview: { bays: number; parking: number };
+  edgeVisible: boolean;
+  roofSegments: number;
+  beams: number;
+}
+
+interface LocalPoint { along: number; lateral: number; height: number }
+
+/** Segment vs axis-aligned box (local terminal frame, metres). */
+function segmentHitsBox(a: LocalPoint, b: LocalPoint, min: LocalPoint, max: LocalPoint): boolean {
+  let t0 = 0, t1 = 1;
+  const axis = (origin: number, delta: number, lo: number, hi: number): boolean => {
+    if (Math.abs(delta) < 1e-9) return origin >= lo && origin <= hi;
+    let near = (lo - origin) / delta, far = (hi - origin) / delta;
+    if (near > far) [near, far] = [far, near];
+    t0 = Math.max(t0, near); t1 = Math.min(t1, far);
+    return t0 <= t1;
+  };
+  return axis(a.along, b.along - a.along, min.along, max.along)
+    && axis(a.lateral, b.lateral - a.lateral, min.lateral, max.lateral)
+    && axis(a.height, b.height - a.height, min.height, max.height);
+}
+
+/**
+ * 0.4.11 acceptance: from the shipped follow camera (15 m behind the bus, 1.9 m to the
+ * right, 6 m high) and from the overview camera, how many bay / parking paint slabs are
+ * actually visible (not blocked by the roof or its soffit)? The open kerb band and the
+ * glazed skylight exist so these counts stay non-zero instead of the camera seeing one
+ * continuous grey slab.
+ */
+export function terminalReadability(layout: TerminalLayout): TerminalReadability {
+  const tangent = { x: Math.cos(layout.heading), y: Math.sin(layout.heading) };
+  const right = { x: Math.sin(layout.heading), y: -Math.cos(layout.heading) };
+  const local = (worldX: number, worldY: number, height: number): LocalPoint => {
+    const dx = worldX - layout.anchor.x, dy = worldY - layout.anchor.y;
+    return { along: dx * tangent.x + dy * tangent.y, lateral: dx * right.x + dy * right.y, height };
+  };
+  const toWorld = (along: number, lateral: number) => ({
+    x: layout.anchor.x + tangent.x * along + right.x * lateral,
+    y: layout.anchor.y + tangent.y * along + right.y * lateral,
+  });
+  const followPoint = toWorld(-15, 1.9);
+  const followCamera = local(followPoint.x, followPoint.y, 6.0);
+  const overviewPoint = toWorld(0, 0);
+  const overviewCamera = local(overviewPoint.x + 420, overviewPoint.y - 520, 780);
+  const solids = layout.roofPlan.segments;
+  const blocks = (camera: LocalPoint, target: LocalPoint) => solids.some(segment => segmentHitsBox(camera, target, {
+    along: segment.alongM - segment.lengthM / 2, lateral: segment.lateralM - segment.widthM / 2, height: TERMINAL_SPEC.clearHeightM - 0.06,
+  }, {
+    along: segment.alongM + segment.lengthM / 2, lateral: segment.lateralM + segment.widthM / 2, height: TERMINAL_SPEC.clearHeightM + 0.4,
+  }));
+  const count = (camera: LocalPoint, gaps: Array<{ alongM: number; lateralM: number }>) => gaps.filter(gap => !blocks(camera, { along: gap.alongM, lateral: gap.lateralM, height: 0.2 })).length;
+  const edgeTarget = { along: 0, lateral: layout.footprint.lateralFromM + layout.roofPlan.openFrontM - 0.6, height: TERMINAL_SPEC.clearHeightM + 0.12 };
+  return {
+    follow: { bays: count(followCamera, layout.bays), parking: count(followCamera, layout.parking) },
+    overview: { bays: count(overviewCamera, layout.bays), parking: count(overviewCamera, layout.parking) },
+    edgeVisible: !blocks(followCamera, edgeTarget),
+    roofSegments: layout.roofPlan.segments.length,
+    beams: 0,
+  };
 }

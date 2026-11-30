@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BusRoute } from '../src/data';
-import { buildTerminalGroup, TERMINAL_SPEC, terminalLayout, terminalObjectCounts } from '../src/terminal';
+import { buildTerminalGroup, TERMINAL_SPEC, terminalLayout, terminalObjectCounts, terminalReadability } from '../src/terminal';
 
 /**
  * 0.4.5 皇庭广场架空层公交场站 (M198 回程首站).
@@ -62,6 +62,16 @@ describe('0.4.5 皇庭广场架空层场站', () => {
     expect(layout!.frozenStop.lateralM).toBeLessThan(layout!.footprint.lateralToM);
   });
 
+  it('keeps the bays and parking readable from the shipped follow camera', () => {
+    const readability = terminalReadability(layout!);
+    expect(readability.edgeVisible).toBe(true);
+    expect(readability.roofSegments).toBeGreaterThanOrEqual(2);
+    expect(readability.follow.bays, JSON.stringify(readability)).toBeGreaterThanOrEqual(4);
+    // The overview camera looks through the glazed bands at the bay and parking paint.
+    expect(readability.overview.bays, JSON.stringify(readability)).toBeGreaterThanOrEqual(4);
+    expect(readability.overview.parking, JSON.stringify(readability)).toBeGreaterThanOrEqual(6);
+  });
+
   it('renders named roof, platform, bays and parking objects', () => {
     const group = buildTerminalGroup(layout!, 'medium');
     const counts = terminalObjectCounts(group);
@@ -71,6 +81,10 @@ describe('0.4.5 皇庭广场架空层场站', () => {
     expect(counts['停车位']).toBe(EXPECTED.parking);
     expect(counts['场站立柱']).toBeGreaterThanOrEqual(8);
     expect(counts['场站地面']).toBe(1);
+    expect(counts['顶棚梁']).toBeGreaterThanOrEqual(6);
+    expect(counts['场站天窗']).toBe(2);
+    expect(counts['场站站名']).toBe(1);
+    expect(counts['场站檐口']).toBeGreaterThanOrEqual(4);
     expect(group.name).toContain(EXPECTED.stopName);
     expect(group.userData.terminal).toBe(layout);
     expect(TERMINAL_SPEC.areaM2).toBe(EXPECTED.areaM2);

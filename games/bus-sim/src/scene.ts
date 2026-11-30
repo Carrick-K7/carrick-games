@@ -16,7 +16,7 @@ import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
-import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, TERMINAL_SPEC, type TerminalLayout } from './terminal';
+import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
 import { applyLights, resolveLights, type LightState } from './lights';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
@@ -1069,6 +1069,11 @@ export class BusScene {
       parkingSpaces: counts['停车位'] ?? 0,
       eastPlatforms: counts['东侧站台'] ?? 0,
       columns: counts['场站立柱'] ?? 0,
+      beams: counts['顶棚梁'] ?? 0,
+      skylights: counts['场站天窗'] ?? 0,
+      terminalSigns: counts['场站站名'] ?? 0,
+      roofSegments: layout.roofPlan.segments.length,
+      readability: terminalReadability(layout),
       footprintAreaM2: Number(layout.footprint.areaM2.toFixed(2)),
       specAreaM2: TERMINAL_SPEC.areaM2,
       specClearHeightM: TERMINAL_SPEC.clearHeightM,
