@@ -190,18 +190,35 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   const roofTopY = TERMINAL_SPEC.clearHeightM + 0.4;
   const spanAlong = alongToM - alongFromM;
   const spanLateral = lateralToM - lateralFromM;
+  // Parapet + eave + rooftop units so the 4.3 m deck reads as a podium roof, and an
+  // unlit soffit plane under the slab so the street camera (4.2 m) under the terminal
+  // sees a lit ceiling instead of a black underside.
   perimeter(alongCenter, lateralFromM - 0.05 + 0.15, spanAlong, 0.3, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   perimeter(alongCenter, lateralToM - 0.15, spanAlong, 0.3, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   perimeter(alongFromM + 0.15, lateralCenter, 0.3, spanLateral, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
   perimeter(alongToM - 0.15, lateralCenter, 0.3, spanLateral, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
+  for (const [along, lateral, widthM, depthM] of [[-18, lateralFromM + 8, 6, 4], [30, lateralFromM + 12, 7, 5], [66, lateralFromM + 6, 5, 4]] as const) {
+    perimeter(along, lateral, widthM, depthM, 1.1, roofTopY + 0.55, '屋顶设备', 0x9a9c98);
+  }
+  const soffitPoint = place(alongCenter, lateralCenter, TERMINAL_SPEC.clearHeightM - 0.035);
+  const soffit = new THREE.Mesh(new THREE.BoxGeometry(spanAlong, 0.05, spanLateral), new THREE.MeshBasicMaterial({ color: 0x8d9295 }));
+  soffit.name = '场站顶棚底面';
+  soffit.position.set(soffitPoint.x, soffitPoint.y, soffitPoint.z);
+  soffit.rotation.y = rotation;
+  group.add(soffit);
+  for (const along of [-12, 24, 60]) {
+    const stripPoint = place(along, lateralFromM + 14, TERMINAL_SPEC.clearHeightM - 0.12);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(24, 0.06, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff2cc }));
+    strip.name = '场站照明';
+    strip.position.set(stripPoint.x, stripPoint.y, stripPoint.z);
+    strip.rotation.y = rotation;
+    group.add(strip);
+  }
   perimeter(alongCenter, lateralFromM - 0.05 + 0.15, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongCenter, lateralToM - 0.16, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongFromM + 0.16, lateralCenter, 0.32, spanLateral, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongToM - 0.16, lateralCenter, 0.32, spanLateral, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
   perimeter(alongCenter, lateralToM - 0.3, spanAlong - 0.6, 0.35, TERMINAL_SPEC.clearHeightM, TERMINAL_SPEC.clearHeightM / 2 + 0.09, '场站背景墙', 0x8a8577);
-  for (const [along, lateral, widthM, depthM] of [[-18, lateralFromM + 8, 6, 4], [30, lateralFromM + 12, 7, 5], [66, lateralFromM + 6, 5, 4]] as const) {
-    perimeter(along, lateral, widthM, depthM, 1.1, roofTopY + 0.55, '屋顶设备', 0x9a9c98);
-  }
   // East platform: 30 m along the kerb, 26 m deep, 0.34 m above the apron.
   const platformPoint = place(layout.platform.alongM, layout.platform.lateralM, 0.18 + 0.17);
   group.add(slab(layout.platform.lengthM, 0.34, layout.platform.widthM, 0xb9b3a4, '东侧站台', platformPoint.x, platformPoint.y, platformPoint.z, rotation));

@@ -902,7 +902,7 @@ export class BusScene {
     if (width < 2 || height < 2) throw new Error('Terminal snapshot needs a sized display canvas');
     if (this.loadingMasked) throw new Error('Terminal snapshot needs the loading gate lifted first');
     const roofParts: Array<{ object: THREE.Object3D; visible: boolean }> = [];
-    const cutawayParts = new Set(['场站顶棚', '屋顶设备', '场站女儿墙', '场站檐口']);
+    const cutawayParts = new Set(['场站顶棚', '场站顶棚底面', '屋顶设备', '场站女儿墙', '场站檐口']);
     group.traverse(object => { if (cutawayParts.has(object.name)) roofParts.push({ object, visible: object.visible }); });
     const previousTarget = this.renderer.getRenderTarget();
     const previousClear = this.renderer.getClearColor(new THREE.Color());

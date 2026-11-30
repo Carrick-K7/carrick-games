@@ -145,6 +145,9 @@ test('0.4.5 皇庭广场架空层场站 + 车厢内饰', async ({ page }) => {
   await page.locator('[data-bus-view="follow"]').click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(evidenceDir, 'terminal-follow.png') });
+  await page.locator('[data-bus-view="street"]').click();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: join(evidenceDir, 'terminal-street.png') });
   await page.locator('[data-bus-view="overview"]').click();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(evidenceDir, 'terminal-overview.png') });
