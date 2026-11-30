@@ -84,6 +84,7 @@
 - **PR / 分支只跑抽样版**：`games/bus-sim/tests/map-audit-sample.test.ts` —— 同一套 `runGeometryAudit`，每 500 m 一点、每 250 m 一个横断面（约 3,200 点，本机 16 s，预算 60 s），断言已拍板阈值；它随 bus-sim 单元的常规 vitest 跑，**不进浏览器/共享套件**。
 - **快速门禁**：`npm run check:map-audit -w @carrick/game-bus-sim`（`map-audit-gate.test.ts` + 上面的抽样版；校验已提交 JSON 的结构、冻结输入哈希、全部阈值与白名单）。
 - **全量审计：夜间 workflow 跑，PR 不跑也不等**：`.github/workflows/map-audit-nightly.yml`（`schedule: 17 18 * * *` = 每天 02:17 北京时间，`workflow_dispatch` 仅用于手动实测/重跑）依次执行 `npm run build:shell`、`npm run build:game -- bus-sim`、`MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`，最后 `MAP_AUDIT_REPORT=audit-<version>.json npx vitest run games/bus-sim/tests/map-audit-gate.test.ts` 把审批阈值强制在**本次新生成**的报告上（不是提交里的旧快照）。本地等价：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（含 15 张抽检 + 5 张「坂雪岗大道」回归机位，默认写 `/root/bus-map-audit-evidence/`）。`map-audit.spec.ts` 由 `MAP_AUDIT` 开关控制，**别把它加回 PR/共享浏览器套件**（曾经导致 shared suite 触到 70 分钟步进超时）；main push 也只跑抽样版。
+- **夜间审计失败 = 需要人处理**：失败时 run 页的 job summary 会列出全部 13 项阈值与「哪一项超、超多少」，同时打 `::error::` annotation；因为 GitHub 没有改已跑完 run 标题的接口，失败还会自动开一条**标题就是失败摘要**的红色告警 run（例如「❌ 夜间审计失败：缝隙 >0.1 m 5 个（限 0 个）」）。**谁来看：大肥鱼在每日检查里看这一条**（CI 结论进活动采集），不靠人盯 Actions 页面；看到红色标题就按摘要里超阈值的项去查 `docs/bus-map-audit/audit-<version>.json` 或当天 artifact。
 
 | 项目 | 0.4.12 | 0.4.14 |
 |---|---|---|

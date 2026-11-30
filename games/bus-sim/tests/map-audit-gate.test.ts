@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hashAuditInputs } from './map-audit-inputs';
+import { evaluateThresholds } from './map-audit-thresholds.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const DOCS = resolve(APP, '../../docs/bus-map-audit');
@@ -85,30 +86,11 @@ describe('corridor audit thresholds', () => {
   });
 
   it('meets every approved threshold', () => {
-    const document = audit!;
-    const values = thresholds.values as Record<string, number>;
-    const isolatedAsphalt = document.groups.flatMap((group: any) => group.isolated.isolated.filter((item: IsolatedPiece) => item.kind === 'asphalt'));
-    const actual: Record<string, number> = {
-      coverageMin: document.totals.coverage,
-      visibleCoverageMin: document.totals.visibleCoverage,
-      phantomAreaMaxM2: document.totals.phantomAreaM2,
-      syntheticFootprintMaxM2: document.groups.reduce((total: number, group: any) => total + group.phantom.syntheticFootprintM2, 0),
-      widthDeviationCountMax: document.totals.widthDeviations,
-      sectionGapMax: document.totals.sectionGaps,
-      sectionStepMax: document.totals.sectionSteps,
-      isolatedSidewalkMax: document.groups.reduce((total: number, group: any) => total + group.isolated.isolated.filter((item: IsolatedPiece) => item.kind === 'sidewalk').length, 0),
-      isolatedAsphaltMax: isolatedAsphalt.length,
-      buildingAboveGroundMaxM2: document.groups.reduce((total: number, group: any) => total + group.buildings.aboveGroundAreaM2, 0),
-      buildingUndergroundMaxM2: document.groups.reduce((total: number, group: any) => total + group.buildings.undergroundAreaM2, 0),
-      routeBuildingUndergroundMaxM2: document.groups.reduce((total: number, group: any) => total + group.buildings.routeUndergroundAreaM2, 0),
-      junctionFewerThanThreeMax: document.totals.junctionsFewerThanThree,
-    };
-    const failures = Object.entries(values).map(([key, limit]) => {
-      const value = actual[key];
-      if (value === undefined) return `${key}: threshold has no measured counterpart`;
-      const broken = key.endsWith('Min') ? value < limit : value > limit;
-      return broken ? `${key}=${Number(value.toFixed(4))} (limit ${limit})` : null;
-    }).filter(Boolean);
+    const results = evaluateThresholds(audit!, thresholds.values as Record<string, number>);
+    const failures = results.filter(result => result.broken).map(result => (
+      result.missing
+        ? `${result.key}: threshold has no measured counterpart`
+        : `${result.key}=${Number(result.actual.toFixed(4))} (limit ${result.limit})`));
     expect(failures, failures.join('; ')).toEqual([]);
   });
 
