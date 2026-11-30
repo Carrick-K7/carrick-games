@@ -1008,6 +1008,9 @@ export class BusScene {
     const heightMeters = widthMeters / aspect;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xb9cdd0);
+    // Share the shipped room environment so PBR materials read like the real frame
+    // instead of flat-lit dark asphalt in the evidence picture.
+    scene.environment = this.scene.environment;
     const groundGeometry = new THREE.PlaneGeometry(widthMeters * 3, heightMeters * 3);
     const groundMaterial = this.groundMaterial(this.quality);
     const ground = new THREE.Mesh(groundGeometry, groundMaterial);
@@ -1113,8 +1116,11 @@ export class BusScene {
       for (const point of polygon) { minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x); minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y); }
       if (maxX < options.x - widthMeters / 2 || minX > options.x + widthMeters / 2 || maxY < options.y - heightMeters / 2 || minY > options.y + heightMeters / 2) continue;
       const highlight = contains(polygon, options.x, options.y);
-      context.strokeStyle = highlight ? 'rgba(255,48,48,0.98)' : 'rgba(255,130,130,0.30)';
-      context.lineWidth = highlight ? 3 : 1;
+      // Only the footprint under the audit point gets an outline; drawing every
+      // building in the window would bury the one polygon that explains the frame.
+      if (!highlight) continue;
+      context.strokeStyle = 'rgba(255,48,48,0.98)';
+      context.lineWidth = 3;
       context.beginPath();
       polygon.forEach((point, index) => {
         const px = projectX(point.x), py = projectY(point.y);
