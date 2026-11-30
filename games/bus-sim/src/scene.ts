@@ -1638,6 +1638,31 @@ export class BusScene {
     return headings;
   }
 
+  /**
+   * Screen anchors for the named OSM landmarks around the bus. Coordinates are
+   * normalised 0..1 inside the display canvas so the DOM label layer never has to
+   * know the backing-store scale. Only landmarks within `maxAheadM` of the current
+   * mileage and in front of the camera are returned; empty OSM names are skipped.
+   */
+  landmarkLabels(snapshot: BusSnapshot, maxAheadM = 320, maxBehindM = 40) {
+    const labels: { id: string; name: string; nameZh: string | null; u: number; v: number; distanceM: number }[] = [];
+    for (const landmark of this.driving.landmarks) {
+      const name = (landmark.nameZh || landmark.name || '').trim();
+      if (!name) continue;
+      const along = landmark.mileage - snapshot.distance;
+      if (along < -maxBehindM || along > maxAheadM) continue;
+      const world = new THREE.Vector3(landmark.x, Math.max(6, landmark.height * 0.85), -landmark.y);
+      const projected = world.clone().project(this.camera);
+      if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
+      labels.push({
+        id: landmark.id, name, nameZh: landmark.nameZh,
+        u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
+        distanceM: Math.round(world.distanceTo(this.camera.position)),
+      });
+    }
+    return labels.sort((a, b) => a.distanceM - b.distanceM).slice(0, 6);
+  }
+
   private rebuildWorld() {
     if (this.landmarksGroup) { this.scene.remove(this.landmarksGroup); disposeObject(this.landmarksGroup); this.landmarksGroup = null; }
     if (this.signalWorld) { this.scene.remove(this.signalWorld.group); disposeObject(this.signalWorld.group); this.signalWorld = null; }
@@ -1883,6 +1908,7 @@ export class BusScene {
       },
       signalBasis: this.driving.signalTiming.source,
       landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
+      landmarkList: this.driving.landmarks.map(landmark => ({ id: landmark.id, name: landmark.name, nameZh: landmark.nameZh, mileage: landmark.mileage })),
       terminal: this.terminalAudit(),
       camera: this.cameraDiagnostics(),
       loading: this.loadingAudit(),

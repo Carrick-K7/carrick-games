@@ -1,0 +1,193 @@
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+
+const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-048-ui';
+mkdirSync(evidenceDir, { recursive: true });
+
+interface AuditApi {
+  getState(): { clockSeconds: number; running: boolean; speedKmh: number; lineId?: string };
+  diagnostics(): { landmarkNames?: string[]; landmarkList?: { id: string; name: string; nameZh: string | null; mileage: number }[]; paused?: boolean; pauseSource?: string | null; line?: string };
+  landmarkLabels(): { id: string; name: string; u: number; v: number; distanceM: number }[] | null;
+  pauseState(): { paused: boolean; pauseSource: string | null; overlayOpen: boolean };
+  setRunning(running: boolean): unknown;
+  setMode(mode: 'auto' | 'manual'): unknown;
+  setView(view: 'follow' | 'street' | 'overview'): unknown;
+  setDistance(distance: number): unknown;
+  switchLine(id: string): string;
+  lineId(): string;
+}
+
+declare global {
+  interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi }
+}
+
+async function boot(page: import('@playwright/test').Page) {
+  await page.goto('/#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+}
+
+function audit(page: import('@playwright/test').Page, fn: (api: AuditApi) => unknown) {
+  return page.evaluate(fn as unknown as () => unknown, undefined);
+}
+
+test('A1 Escape pauses and resumes in every view and mode, even with focus on a control', async ({ page }) => {
+  test.setTimeout(150_000);
+  await boot(page);
+  const api = () => page.evaluate(() => {
+    const a = window.__CARRICK_BUS_SIM_AUDIT__!;
+    return { clock: a.getState().clockSeconds, pause: a.pauseState(), view: a.diagnostics() };
+  });
+  for (const mode of ['auto', 'manual'] as const) {
+    for (const view of ['follow', 'street'] as const) {
+      await page.evaluate(([m, v]) => {
+        const a = window.__CARRICK_BUS_SIM_AUDIT__!;
+        a.setMode(m as 'auto' | 'manual');
+        a.setView(v as 'follow' | 'street');
+        a.setRunning(true);
+      }, [mode, view]);
+      await page.waitForTimeout(300);
+      await page.keyboard.press('Escape');
+      const pausedAt = await api();
+      expect(pausedAt.pause.paused, `${mode}/${view} should pause`).toBe(true);
+      expect(pausedAt.pause.pauseSource, `${mode}/${view} pause source`).toBe('escape');
+      await page.waitForTimeout(1500);
+      const still = await api();
+      expect(still.clock, `${mode}/${view} clock froze while paused`).toBe(pausedAt.clock);
+
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(1500);
+      const resumed = await api();
+      expect(resumed.pause.paused, `${mode}/${view} should resume`).toBe(false);
+      expect(resumed.clock, `${mode}/${view} clock advanced after resume`).toBeGreaterThan(still.clock + 0.5);
+    }
+  }
+  // Focus on a control must not swallow Escape (the input filter would otherwise eat it).
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true));
+  await page.locator('[data-bus="toggle"]').focus();
+  await page.keyboard.press('Escape');
+  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.pauseState())).paused).toBe(true);
+});
+
+async function barLayout(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const bar = document.querySelector('.controls') as HTMLElement;
+    const items = Array.from(bar.querySelectorAll('.ctl')) as HTMLElement[];
+    const centers = items.map(item => { const rect = item.getBoundingClientRect(); return rect.top + rect.height / 2; });
+    const centerSpread = Math.round(Math.max(...centers) - Math.min(...centers));
+    const groups = Array.from(bar.querySelectorAll('.ctl-group')) as HTMLElement[];
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      barWidth: Math.round(bar.getBoundingClientRect().width),
+      barHeight: Math.round(bar.getBoundingClientRect().height),
+      centerSpread,
+      minHeight: Math.min(...items.map(item => Math.round(item.getBoundingClientRect().height))),
+      groupCount: groups.length,
+      hasToggle: Boolean(bar.querySelector('[data-bus="toggle"]')),
+      hasQuality: Boolean(bar.querySelector('[data-bus-quality]')),
+      hasResetOutsideBar: !bar.querySelector('[data-bus="reset"]') && Boolean(document.querySelector('.hud [data-bus="reset"]')),
+      labels: items.filter(item => !item.classList.contains('ctl-quality')).map(item => (item.textContent ?? '').trim()),
+      hudOverflow: (() => { const hud = document.querySelector('.hud') as HTMLElement; return hud.scrollWidth - hud.clientWidth; })(),
+      attributionInsideHud: (() => {
+        const hud = document.querySelector('.hud')!.getBoundingClientRect();
+        const attribution = document.querySelector('.bus-attribution')!.getBoundingClientRect();
+        return attribution.top >= hud.top - 1 && attribution.bottom <= hud.bottom + 1;
+      })(),
+    };
+  });
+}
+
+test('A2 bottom bar is four groups, one row, no overflow at 1280 and 390', async ({ page }) => {
+  test.setTimeout(120_000);
+  await boot(page);
+  for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    const layout = await barLayout(page);
+    expect(layout.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(layout.innerWidth);
+    expect(layout.centerSpread, `${name} controls must stay on one row`).toBeLessThanOrEqual(16);
+    expect(layout.barHeight, `${name} bar height`).toBeLessThanOrEqual(72);
+    expect(layout.barWidth, `${name} bar width`).toBeLessThanOrEqual(layout.innerWidth);
+    expect(layout.minHeight, `${name} 44px targets`).toBeGreaterThanOrEqual(44);
+    expect(layout.groupCount, `${name} view/mode groups`).toBe(2);
+    expect(layout.hasToggle && layout.hasQuality, `${name} start + quality present`).toBe(true);
+    expect(layout.hasResetOutsideBar, `${name} reset moved out of the bar`).toBe(true);
+    expect(layout.labels, `${name} short labels`).toEqual(['开始', '跟车', '街旁', '总览', '自动', '手动']);
+    expect(layout.hudOverflow, `${name} HUD must not overflow horizontally`).toBeLessThanOrEqual(1);
+    expect(layout.attributionInsideHud, `${name} attribution must sit inside the HUD card`).toBe(true);
+    await page.screenshot({ path: join(evidenceDir, `controls-${name}.png`) });
+  }
+});
+
+async function visibleLabels(page: import('@playwright/test').Page) {
+  return page.evaluate(() => Array.from(document.querySelectorAll('.landmark-label'))
+    .filter(element => !(element as HTMLElement).hidden)
+    .map(element => (element.textContent ?? '').trim()));
+}
+
+async function noOverlap(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const labels = Array.from(document.querySelectorAll('.landmark-label')).filter(element => !(element as HTMLElement).hidden);
+    const blockers = Array.from(document.querySelectorAll('.hud, .controls')) as HTMLElement[];
+    return labels.every(label => {
+      const a = label.getBoundingClientRect();
+      return blockers.every(block => {
+        const b = block.getBoundingClientRect();
+        return a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top;
+      });
+    });
+  });
+}
+
+test('A8 landmark labels come from OSM names only, never cover the HUD, and appear on all six lines', async ({ page }) => {
+  test.setTimeout(240_000);
+  await boot(page);
+  const lines = ['m288', 'm288-inbound', 'm198', 'm198-inbound', 'm584', 'm584-inbound'];
+  const sampled: Record<string, string[]> = {};
+  for (const line of lines) {
+    await page.evaluate(id => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(id), line);
+    await page.waitForFunction(id => window.__CARRICK_BUS_SIM_AUDIT__!.lineId() === id, line, { timeout: 90_000 });
+    await page.waitForTimeout(800);
+    const diagnostics = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.diagnostics());
+    const named = (diagnostics.landmarkList ?? []).filter(item => (item.nameZh ?? item.name ?? '').trim());
+    expect(named.length, `${line} needs at least 3 named OSM landmarks`).toBeGreaterThanOrEqual(3);
+    const allowed = new Set(named.map(item => (item.nameZh || item.name).trim()));
+    sampled[line] = [];
+    let seen = false;
+    for (const landmark of named.slice(0, 3)) {
+      for (const gap of [140, 60, 240]) {
+        await page.evaluate(([distance]) => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(Math.max(0, distance as number)), [landmark.mileage - gap]);
+        await page.waitForTimeout(450);
+        const labels = await visibleLabels(page);
+        for (const label of labels) expect(allowed.has(label), `${line} label "${label}" must come from OSM names`).toBe(true);
+        if (labels.length > 0) { seen = true; sampled[line].push(...labels); break; }
+      }
+    }
+    expect(seen, `${line} should show at least one landmark label near a named landmark`).toBe(true);
+    expect(await noOverlap(page), `${line} labels must not cover HUD or controls`).toBe(true);
+  }
+  // Near/far screenshots on one urban line: pick a landmark with real mileage so the
+  // two shots are not both clamped to the route start.
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine('m198-inbound'));
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__!.lineId() === 'm198-inbound', undefined, { timeout: 90_000 });
+  await page.waitForTimeout(800);
+  const targets = (await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.diagnostics())).landmarkList ?? [];
+  let captured = 0;
+  for (const item of targets.filter(entry => entry.mileage > 300)) {
+    for (const gap of [240, 160, 80]) {
+      await page.evaluate(([distance]) => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(Math.max(0, distance as number)), [item.mileage - gap]);
+      await page.waitForTimeout(650);
+      const labels = await visibleLabels(page);
+      if (labels.length === 0) continue;
+      await page.screenshot({ path: join(evidenceDir, `landmarks-${gap}m.png`) });
+      captured += 1;
+      if (captured >= 2) break;
+    }
+    if (captured >= 2) break;
+  }
+  expect(captured, 'near/far screenshots should each show a landmark label').toBeGreaterThanOrEqual(2);
+  console.log('landmark samples', JSON.stringify(sampled));
+});

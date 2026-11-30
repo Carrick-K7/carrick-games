@@ -171,3 +171,77 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .bus-loading-card { display: flex; flex-direction: column; gap: 6px; align-items: center; font: 500 16px/1.4 sans-serif; }
 .bus-loading-card strong { font-size: 18px; font-weight: 650; letter-spacing: .02em; }
 .bus-loading-card span { opacity: .72; font-size: 13px; }
+
+/* 0.4.8 controls: four groups (start/pause, view, mode, quality) in one row. */
+.bus-dashboard .controls { flex-wrap: nowrap; gap: 4px; padding: 5px; bottom: 12px; }
+.ctl {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 44px; min-height: 44px; padding: 2px 6px; border: 1px solid #42616a; border-radius: 9px;
+  background: #173844; color: #eef6f4; font: inherit; white-space: nowrap;
+}
+.ctl:hover:not(:disabled) { background: #23505c; }
+.ctl-icon-pair { display: inline-flex; align-items: center; justify-content: center; height: 18px; }
+.ctl-icon { width: 17px; height: 17px; }
+.ctl-label { font-size: 11px; line-height: 1.05; letter-spacing: .02em; }
+.ctl-primary { background: #0f766e; border-color: #5eead4; }
+.ctl-primary:hover:not(:disabled) { background: #0d9488; }
+.ctl-primary .ctl-icon-pair svg:nth-child(2) { display: none; }
+.ctl-primary[data-state="pause"] .ctl-icon-pair svg:nth-child(1) { display: none; }
+.ctl-primary[data-state="pause"] .ctl-icon-pair svg:nth-child(2) { display: inline; }
+.ctl-group { display: inline-flex; gap: 2px; }
+.ctl-group .ctl { padding: 2px 5px; }
+.ctl[aria-pressed="true"] { background: #99f6e4; border-color: #99f6e4; color: #062c2c; }
+.ctl[aria-pressed="true"]:hover:not(:disabled) { background: #99f6e4; }
+.ctl-quality { flex-direction: row; gap: 3px; padding: 2px 5px; }
+.ctl-quality select {
+  min-height: 40px; height: 40px; width: 48px; padding: 0 2px; border: none; border-radius: 6px;
+  background: transparent; color: inherit; font-size: 11px; text-align: center;
+}
+.hud-head-actions { display: inline-flex; align-items: center; gap: 6px; }
+.hud-reset {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding: 3px;
+  border: 1px solid #3b6669; border-radius: 7px; background: transparent; color: #9fc4c2;
+}
+.hud-reset:hover:not(:disabled) { background: #23505c; color: #fff; }
+.hud-reset-icon { width: 14px; height: 14px; }
+.manual-pad {
+  position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 10px;
+  background: rgba(5, 20, 29, .95); border: 1px solid rgba(153, 246, 228, .28);
+}
+.manual-pad .signal-option { margin-left: 4px; }
+.dock-prompt { bottom: 138px; }
+.landmark-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.landmark-label {
+  position: absolute; transform: translate(-50%, -100%); padding: 2px 7px; border-radius: 999px;
+  background: rgba(5, 20, 29, .86); border: 1px solid rgba(153, 246, 228, .45); color: #eaf8f5;
+  font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+.landmark-label::after {
+  content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 8px;
+  background: rgba(153, 246, 228, .6);
+}
+@media (max-width: 760px) {
+  .bus-dashboard .controls { gap: 3px; padding: 4px; bottom: 8px; max-width: calc(100% - 8px); }
+  .ctl { min-width: 42px; padding: 2px 4px; }
+  .ctl-group { gap: 2px; }
+  .ctl-icon { width: 16px; height: 16px; }
+  .ctl-label { font-size: 10px; }
+  .ctl-quality { padding: 2px 4px; }
+  .ctl-quality select { width: 42px; font-size: 10px; }
+  .manual-pad { bottom: 64px; gap: 3px; padding: 4px; }
+  .manual-pad button { min-width: 42px; padding-inline: 6px; }
+  .dock-prompt { bottom: 124px; }
+  .landmark-label { font-size: 11px; }
+}
+
+/* 0.4.8: attribution sits inside the HUD card so the 390 px shell header cannot cover it. */
+.bus-dashboard .bus-attribution {
+  position: static; max-width: none; margin-top: 9px; padding: 7px 0 0;
+  border-top: 1px solid rgba(153, 246, 228, .14); background: none;
+  color: #8aa9a7; font-size: 10px; line-height: 1.35; pointer-events: auto;
+}
+.bus-dashboard .bus-attribution a { color: #9fd8d0; }
+@media (max-width: 760px) {
+  .bus-dashboard .bus-attribution { margin-top: 7px; padding-top: 6px; font-size: 9px; }
+}

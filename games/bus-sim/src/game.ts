@@ -18,6 +18,10 @@ export class BusGame extends BaseGame {
   private lineId = '';
   private switching = false;
   private frames = 0;
+  /** Why the simulation is manually paused; Esc and the primary button both record it. */
+  private pauseSource: 'button' | 'escape' | null = null;
+  /** Shell overlays own Escape while open; the game must not fight their close handler. */
+  private overlayOpen = false;
 
   constructor(host?: GameHost) {
     super(host ?? createDefaultGameHost('gameCanvas', 1120, 700));
@@ -69,6 +73,7 @@ export class BusGame extends BaseGame {
       lines: data.registry.lines,
       current: data.line.id,
       onSelect: id => { void this.switchLine(id); },
+      onTogglePause: () => this.togglePause('button'),
     });
     this.updateHud();
   }
@@ -93,6 +98,17 @@ export class BusGame extends BaseGame {
     } finally {
       this.switching = false;
     }
+  }
+  private togglePause(source: 'button' | 'escape') {
+    if (!this.simulation) return;
+    if (this.simulation.snapshot().running) { this.simulation.pause(); this.pauseSource = source; }
+    else { this.simulation.start(); this.pauseSource = null; }
+    this.updateHud();
+  }
+  /** The shell calls this when its menu/help overlay opens or closes. */
+  onShellOverlayChange(open: boolean) {
+    this.overlayOpen = open;
+    if (!open) this.pauseSource = this.simulation?.snapshot().running ? null : this.pauseSource;
   }
   private updateHud() {
     if (!this.ui || !this.simulation) return;
@@ -132,9 +148,17 @@ export class BusGame extends BaseGame {
       this.controls?.manualKey(key, event.type === 'keydown');
       return;
     }
+    if (event.key === 'Escape') {
+      if (event.type !== 'keydown' || event.repeat) return;
+      // An open shell overlay closes on its own Escape handler; only play gets the key.
+      if (this.overlayOpen || this.presentationPaused) return;
+      event.preventDefault();
+      this.togglePause('escape');
+      return;
+    }
     if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.type !== 'keydown' || event.repeat) return;
-    if (event.key === ' ') { event.preventDefault(); this.simulation?.toggle(); this.updateHud(); }
+    if (event.key === ' ') { event.preventDefault(); this.simulation?.toggle(); this.pauseSource = null; this.updateHud(); }
     else if (key === 'r') { this.simulation?.reset(); this.scene?.resetPerformance(); this.controls?.setView('follow'); this.updateHud(); }
     else if (['1', '2', '3'].includes(event.key)) this.controls?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
   }
@@ -143,6 +167,8 @@ export class BusGame extends BaseGame {
   getDiagnostics() {
     return {
       ...(this.simulation?.snapshot() || {}), ...(this.scene?.diagnostics() || {}), line: this.lineId,
+      paused: this.simulation ? !this.simulation.snapshot().running && !this.simulation.snapshot().finished : true,
+      pauseSource: this.pauseSource, overlayOpen: this.overlayOpen,
       surfaces: this.scene?.surfaceAudit() || null,
       performance: this.scene?.performanceSnapshot() || null, dataSource: 'frozen Amap + Geofabrik OSM',
     };
@@ -159,6 +185,8 @@ export class BusGame extends BaseGame {
     (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
       getState: state,
       diagnostics: () => this.getDiagnostics(),
+      landmarkLabels: () => (this.scene && this.simulation ? this.scene.landmarkLabels(this.simulation.snapshot()) : null),
+      pauseState: () => ({ paused: this.getDiagnostics().paused, pauseSource: this.pauseSource, overlayOpen: this.overlayOpen }),
       lights: () => this.scene?.lightsSnapshot() ?? null,
       doorSide: () => this.scene?.doorWorldSide() ?? null,
       lineId: () => this.lineId,
@@ -168,6 +196,7 @@ export class BusGame extends BaseGame {
       setDistance: (distance: number) => { this.simulation?.jumpTo(distance); return state(); },
       setRunning: (running: boolean) => { if (running) this.simulation?.start(); else this.simulation?.pause(); return state(); },
       setMode: (mode: 'auto' | 'manual') => { this.simulation?.setMode(mode); return state(); },
+      setView: (view: ViewMode) => { this.controls?.setView(view); return view; },
       setManualInput: (input: Partial<{ throttle: boolean; brake: boolean; left: boolean; right: boolean }>) => { this.simulation?.setManualInput(input); return state(); },
       setSignalConstraint: (enabled: boolean) => { this.simulation?.setSignalConstraint(enabled); return state(); },
       step: (seconds: number) => {

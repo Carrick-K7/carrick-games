@@ -39,6 +39,7 @@ let scene: BusScene | null = null;
 let controls: BusControls | null = null;
 let switching = false;
 let previous = performance.now(), frameId = 0, lastHud = 0, announcedStop = '';
+let pauseSource: 'button' | 'escape' | null = null;
 const manualHeld = new Set<string>();
 const previewParams = new URLSearchParams(window.location.search);
 // Evidence hook: freeze the real-time loop so a script can advance exactly one
@@ -68,6 +69,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { cancelAnimationFrame(frameId); frameId = 0; } else resumeRendering();
 });
 
+function togglePause(source: 'button' | 'escape') {
+  if (!simulation) return;
+  if (simulation.snapshot().running) { simulation.pause(); pauseSource = source; }
+  else { simulation.start(); pauseSource = null; }
+  updateHud(simulation.snapshot(), true);
+}
+
 function mount(next: BusLineData) {
   data = next;
   startLoadingAudit();
@@ -85,6 +93,7 @@ function mount(next: BusLineData) {
     lines: next.registry.lines,
     current: next.line.id,
     onSelect: id => { void switchLine(id); },
+    onTogglePause: () => togglePause('button'),
   });
   announcedStop = '';
   byId('error').hidden = true;
@@ -115,6 +124,12 @@ async function switchLine(id: string) {
 
 async function bootstrap() {
   const keyboard = (event: KeyboardEvent, down: boolean) => {
+    if (event.key === 'Escape') {
+      if (!down || event.repeat) return;
+      event.preventDefault();
+      togglePause('escape');
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (target && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target.isContentEditable)) return;
     if (event.repeat && down) return;
@@ -131,7 +146,8 @@ async function bootstrap() {
   const localPreview = ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname);
   if (import.meta.env.DEV || localPreview) {
     const debug = {
-      getState: () => (simulation && scene ? { ...simulation.snapshot(), ...scene.diagnostics(), performance: scene.performanceSnapshot(), drivingBasis: data?.driving.basis, signalTiming: data?.driving.signalTiming, line: data?.line.id } : null),
+      getState: () => (simulation && scene ? { ...simulation.snapshot(), ...scene.diagnostics(), performance: scene.performanceSnapshot(), drivingBasis: data?.driving.basis, signalTiming: data?.driving.signalTiming, line: data?.line.id, paused: !simulation.snapshot().running && !simulation.snapshot().finished, pauseSource } : null),
+      landmarkLabels: () => (scene && simulation ? scene.landmarkLabels(simulation.snapshot()) : null),
       step(seconds: number) {
         if (!simulation || !scene) throw new Error('bus not ready');
         if (!Number.isFinite(seconds) || seconds < 0 || seconds > 7200) throw new Error('Step must be within 0–7200 seconds');
