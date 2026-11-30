@@ -1,9 +1,10 @@
 {
-  "schemaVersion": 1,
-  "status": "pending-approval",
-  "note": "W42 走廊审计阈值。status 改为 approved 后，map-audit-gate.test.ts 会在输入哈希一致时强制 values；pending 时只做结构校验并打印不达标项。",
-  "approvedBy": null,
-  "approvedAt": null,
+  "schemaVersion": 2,
+  "status": "approved",
+  "audit": "audit-0.4.14.json",
+  "approvedBy": "大肥鱼（2026-12-01 W48 第一批阈值拍板）",
+  "approvedAt": "2026-12-01",
+  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。门禁入口：npm run check:map-audit -w @carrick/game-bus-sim（CI 的 bus-sim cell 会跑它）。",
   "values": {
     "coverageMin": 0.95,
     "visibleCoverageMin": 0.95,
@@ -13,9 +14,36 @@
     "sectionGapMax": 0,
     "sectionStepMax": 0,
     "isolatedSidewalkMax": 0,
+    "isolatedAsphaltMax": 3,
     "buildingAboveGroundMaxM2": 0,
     "buildingUndergroundMaxM2": 0,
     "routeBuildingUndergroundMaxM2": 0,
     "junctionFewerThanThreeMax": 0
-  }
+  },
+  "isolatedWhitelist": [
+    {
+      "wayId": "1413408348",
+      "kind": "asphalt",
+      "x": -812.7,
+      "y": -9293.7,
+      "areaM2": 6.58,
+      "note": "OSM 数据事实：service 短头在 OSM 里本身不连任何可行驶路（不是渲染断缝），保留原样"
+    },
+    {
+      "wayId": "1413408349",
+      "kind": "asphalt",
+      "x": -812.2,
+      "y": -9352.9,
+      "areaM2": 7.49,
+      "note": "OSM 数据事实：同上，与 1413408348 同一处的另一段短头"
+    },
+    {
+      "wayId": "1451079937",
+      "kind": "asphalt",
+      "x": -1973.5,
+      "y": 4286.1,
+      "areaM2": 208.48,
+      "note": "OSM 数据事实：208 ㎡ service 短头，OSM 里孤立、无连接段；不改路线数据"
+    }
+  ]
 }

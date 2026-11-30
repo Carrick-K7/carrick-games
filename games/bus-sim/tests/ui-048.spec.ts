@@ -234,7 +234,7 @@ const LINE_FILES: Record<string, string> = {
   'm584-inbound': 'm584-inbound-driving.json',
 };
 
-test('A8 0.4.10: every line has >=5 OSM-named landmarks, at most 3 labels, >=12px', async ({ page }) => {
+test('A8 0.4.10: every line has OSM-named landmarks (>=3; M288 4 after filtering underground stations), at most 3 labels, >=12px', async ({ page }) => {
   test.setTimeout(360_000);
   await boot(page);
   for (const [line, file] of Object.entries(LINE_FILES)) {
@@ -247,7 +247,8 @@ test('A8 0.4.10: every line has >=5 OSM-named landmarks, at most 3 labels, >=12p
       return list.filter(item => ((item.nameZh || item.name || '').trim().length > 0));
     });
     // Runtime list mirrors the driving pack; the pure test also checks the pack on disk.
-    expect(info.length, `${line} named landmarks in runtime`).toBeGreaterThanOrEqual(5);
+    // 0.4.14: M288's five underground-only stations are filtered, so the floor is 3.
+    expect(info.length, `${line} named landmarks in runtime`).toBeGreaterThanOrEqual(3);
     const names = new Set(info.map(item => (item.nameZh || item.name || '').trim()));
     let seen = 0;
     for (const candidate of info.slice(0, 6)) {

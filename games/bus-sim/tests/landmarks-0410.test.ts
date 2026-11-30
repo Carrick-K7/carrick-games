@@ -13,10 +13,15 @@ const read = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, imp
 
 describe('0.4.10 地标标注数据（A8）', () => {
   for (const [line, file] of Object.entries(LINES)) {
-    it(`${line}: 至少 5 个带 OSM 名字的地标，且都有 id`, () => {
+    it(`${line}: 至少 3 个带 OSM 名字的地标，且都有 id`, () => {
+      // 0.4.14：M288 固定清单里 5 个 `location=underground` 的地铁站被过滤（没有地上体块可建），
+      // M288 因此由 9 个降为 4 个；其余线路 6/7 个。标签显示上限仍是 3 个（A8 的 UI 契约）。
       const landmarks = (read(`public/packs/${file}`).landmarks ?? []) as { id?: string; name?: string; nameZh?: string | null; mileage?: number }[];
       const named = landmarks.filter(landmark => ((landmark.nameZh || landmark.name || '').trim().length > 0));
-      expect(named.length, `${line} named landmarks`).toBeGreaterThanOrEqual(5);
+      expect(named.length, `${line} named landmarks`).toBeGreaterThanOrEqual(3);
+      for (const station of ['坂田站', '贝尔路站', '华为站', '岗头站', '竹村站']) {
+        expect(named.some(landmark => (landmark.nameZh || landmark.name) === station), `${station} is underground-only and must be filtered`).toBe(false);
+      }
       for (const landmark of named) {
         expect(typeof landmark.id === 'string' && landmark.id.length > 0, `${line} landmark id`).toBe(true);
         expect(Number.isFinite(landmark.mileage), `${line} ${landmark.name} mileage`).toBe(true);

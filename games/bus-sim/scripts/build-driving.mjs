@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { nearestOnPolyline, pointAtDistance, polylineLength } from './geo.mjs';
+import { isUndergroundBuilding, nearestOnPolyline, pointAtDistance, polylineLength } from './geo.mjs';
 import { buildRoadNetwork, candidateEdges } from './road-network.mjs';
 import { GROUPS, LINES } from './lines.mjs';
 
@@ -34,8 +34,14 @@ const landmarkHeight = tags => {
 // names are copied verbatim and missing heights stay explicitly inferred.
 function fixedLandmarks(line, ways, nodes, distanceOf) {
   const landmarks = [];
+  const skippedUnderground = [];
+  let found = 0;
   for (const way of ways) {
     if (way.kind !== 'building' || !line.landmarkIds.includes(way.id)) continue;
+    found++;
+    // A metro station tagged `location=underground` has no above-ground volume to build:
+    // it must not become a 12 m block (and a rooftop name plate) standing on the lane.
+    if (isUndergroundBuilding(way.tags)) { skippedUnderground.push(way.tags['name:zh'] || way.tags.name || way.id); continue; }
     const points = way.refs.map(id => nodes.get(id)).filter(Boolean).map(point => ({ x: point.x, y: point.y }));
     if (points.length < 4) continue;
     const center = points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, y: sum.y + point.y / points.length }), { x: 0, y: 0 });
@@ -52,7 +58,9 @@ function fixedLandmarks(line, ways, nodes, distanceOf) {
     });
   }
   landmarks.sort((a, b) => a.mileage - b.mileage);
-  if (landmarks.length !== line.landmarkIds.length) throw new Error(`Expected ${line.landmarkIds.length} landmarks, got ${landmarks.length}`);
+  // Every reviewed id must still exist in OSM; underground-only ones are reported, not drawn.
+  if (found !== line.landmarkIds.length) throw new Error(`Expected ${line.landmarkIds.length} reviewed landmark ids, found ${found}`);
+  if (skippedUnderground.length) console.log(`Skipped underground-only landmarks: ${skippedUnderground.join(', ')}`);
   return landmarks;
 }
 

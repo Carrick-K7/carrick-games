@@ -144,6 +144,10 @@ export const GROUPS = {
     originFrom: 'm288',
     // data/manifest.json records the frozen M288 release inputs; only this group has one.
     versionManifest: true,
+    // OSM maps the 5 underground metro stations of the M288 corridor (坂田/贝尔路/华为/岗头/竹村)
+    // as `building=train_station, location=underground`; extruding them put 12,017 m² of
+    // station block on the bus lane. The corridor skips every underground-only footprint.
+    dataQuality: { skipUndergroundBuildings: true },
   },
   longgang: {
     id: 'longgang',

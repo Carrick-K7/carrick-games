@@ -3,7 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingBlock, ChunkData, RoadSegment } from './data';
 import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
 import { makeLabel } from './labels';
-import { PAINT_Y, ROAD_BASE_Y, roadSurfaceY as roadSurfaceYForRank } from './surfaces';
+import { PAINT_Y, ROAD_BASE_Y } from './surfaces';
+// @ts-ignore — plain build-pipeline module shared with scripts/build-packs.mjs on purpose.
+import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSurfaceY as planRoadSurfaceY } from '../scripts/road-surface.mjs';
 import { planStreetFurniture } from './street-furniture';
 import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
 
@@ -35,7 +37,7 @@ const HIGHWAY_RANK: Record<string, number> = {
 
 /** Height of a carriageway surface. Paint must stay above every rank. */
 export function roadSurfaceY(highway: string) {
-  return roadSurfaceYForRank(roadRank(highway));
+  return planRoadSurfaceY(highway);
 }
 
 const buildingTextureCache = new Map<number, THREE.CanvasTexture>();
@@ -180,87 +182,47 @@ function polygonToWorld(points: THREE.Vector2[], y: number) { return points.map(
 interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: number; dir: THREE.Vector2; width: number; highway: string; oneway: boolean; lanes: number; laneWidth: number; wayId?: string; }
 interface RoadEnd { road: RoadMeta; atStart: boolean; node: THREE.Vector2; dir: THREE.Vector2; halfWidth: number; trim: number; }
 interface Junction { key: string; node: THREE.Vector2; boundary: THREE.Vector2[]; hull: THREE.Vector2[]; center: THREE.Vector2; }
-interface Network { metas: RoadMeta[]; ends: Map<string, RoadEnd[]>; endA: RoadEnd[]; endB: RoadEnd[]; junctions: Map<string, Junction>; }
+interface Network { metas: RoadMeta[]; ends: Map<string, RoadEnd[]>; endA: RoadEnd[]; endB: RoadEnd[]; junctions: Map<string, Junction>; plan?: any; }
 export interface Run { points: THREE.Vector2[]; widths: number[]; highway: string; oneway: boolean; laneWidth: number; startEnd: RoadEnd; endEnd: RoadEnd; }
 
-/** Andrew's monotone chain hull in 2D. Used to fill a junction without leaving wedges. */
-export function convexHull2D(points: THREE.Vector2[]): THREE.Vector2[] {
-  const unique = points.filter((point, index) => points.findIndex(other => Math.abs(other.x - point.x) < 1e-6 && Math.abs(other.y - point.y) < 1e-6) === index);
-  if (unique.length <= 2) return unique;
-  const sorted = unique.slice().sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (origin: THREE.Vector2, a: THREE.Vector2, b: THREE.Vector2) => (a.x - origin.x) * (b.y - origin.y) - (a.y - origin.y) * (b.x - origin.x);
-  const lower: THREE.Vector2[] = [];
-  for (const point of sorted) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 1e-9) lower.pop();
-    lower.push(point);
-  }
-  const upper: THREE.Vector2[] = [];
-  for (let index = sorted.length - 1; index >= 0; index--) {
-    const point = sorted[index];
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 1e-9) upper.pop();
-    upper.push(point);
-  }
-  lower.pop(); upper.pop();
-  return lower.concat(upper);
-}
+export { convexHull2D } from '../scripts/road-surface.mjs';
 
 export function buildNetwork(roads: RoadSegment[]): Network {
-  const metas: RoadMeta[] = roads.map((road, index) => {
-    const a = new THREE.Vector2(road.a.x, road.a.y), b = new THREE.Vector2(road.b.x, road.b.y);
-    const length = Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y));
-    return {
-      index, a, b, length, dir: new THREE.Vector2((b.x - a.x) / length, (b.y - a.y) / length),
-      width: Math.max(3, road.width), highway: road.highway,
-      oneway: road.oneway ?? false, lanes: Math.max(1, road.lanes ?? 2), laneWidth: road.laneWidth ?? 3.5, wayId: road.wayId,
-    };
-  });
+  const plan = planRoadNetwork(roads);
+  const metas: RoadMeta[] = plan.metas.map((meta: any) => ({
+    ...meta,
+    a: new THREE.Vector2(meta.a.x, meta.a.y), b: new THREE.Vector2(meta.b.x, meta.b.y),
+    dir: new THREE.Vector2(meta.dir.x, meta.dir.y),
+  }));
+  // `ends`, `endA` and `endB` must share object identity: buildRuns walks `ends` and
+  // compares the ends it holds against the arrays by reference.
+  const converted = new Map<any, RoadEnd>();
+  const convertEnd = (end: any): RoadEnd => {
+    let hit = converted.get(end);
+    if (!hit) {
+      hit = {
+        road: metas[end.road.index], atStart: end.atStart,
+        node: new THREE.Vector2(end.node.x, end.node.y), dir: new THREE.Vector2(end.dir.x, end.dir.y),
+        halfWidth: end.halfWidth, trim: end.trim,
+      };
+      converted.set(end, hit);
+    }
+    return hit;
+  };
   const ends = new Map<string, RoadEnd[]>();
-  const endA: RoadEnd[] = [], endB: RoadEnd[] = [];
-  for (const meta of metas) {
-    const a: RoadEnd = { road: meta, atStart: true, node: meta.a, dir: meta.dir.clone(), halfWidth: meta.width / 2, trim: 0 };
-    const b: RoadEnd = { road: meta, atStart: false, node: meta.b, dir: meta.dir.clone().negate(), halfWidth: meta.width / 2, trim: 0 };
-    endA[meta.index] = a; endB[meta.index] = b;
-    for (const end of [a, b]) {
-      const key = nodeKey(end.node);
-      const list = ends.get(key);
-      if (list) list.push(end); else ends.set(key, [end]);
-    }
-  }
+  for (const [key, list] of plan.ends) ends.set(key, list.map(convertEnd));
   const junctions = new Map<string, Junction>();
-  for (const [key, list] of ends) {
-    if (list.length < 2) continue;
-    const straight = list.length === 2 && list[0].dir.dot(list[1].dir) < -0.995 && Math.abs(list[0].halfWidth - list[1].halfWidth) < 0.4;
-    if (straight) continue;
-    for (const end of list) {
-      let trim = 1;
-      for (const other of list) {
-        if (other === end) continue;
-        const sine = Math.abs(end.dir.x * other.dir.y - end.dir.y * other.dir.x);
-        trim = Math.max(trim, other.halfWidth / Math.max(0.35, sine));
-      }
-      end.trim = Math.min(trim + 0.3, end.road.length * 0.45);
-    }
-    const corners: THREE.Vector2[] = [];
-    for (const end of list) {
-      const normal = new THREE.Vector2(-end.dir.y, end.dir.x);
-      const base = end.node.clone().addScaledVector(end.dir, end.trim);
-      corners.push(base.clone().addScaledVector(normal, end.halfWidth), base.clone().addScaledVector(normal, -end.halfWidth));
-    }
-    // Sort the stub corners by angle so every road's cut edge becomes a boundary edge.
-    // The resulting polygon is star-shaped around the node, so a centre fan is a valid,
-    // non-overlapping triangulation that exactly stitches to all approaching road quads.
-    corners.sort((a, b) => Math.atan2(a.y - list[0].node.y, a.x - list[0].node.x) - Math.atan2(b.y - list[0].node.y, b.x - list[0].node.x));
-    // The angular fan can leave a wedge when a short side road pulls one boundary point
-    // behind another road's cut edge (observed at 6,975 m and 8,075 m). The convex hull of
-    // the same corners is star-shaped from any interior point, so a centroid fan over it
-    // cannot leave a hole; it only adds a small asphalt apron at the corners.
-    const hull = convexHull2D(corners);
-    const center = hull.length >= 3
-      ? new THREE.Vector2(hull.reduce((sum, point) => sum + point.x, 0) / hull.length, hull.reduce((sum, point) => sum + point.y, 0) / hull.length)
-      : list[0].node.clone();
-    if (corners.length >= 3) junctions.set(key, { key, node: list[0].node, boundary: corners, hull, center });
+  for (const [key, junction] of plan.junctions) {
+    junctions.set(key, {
+      key, node: new THREE.Vector2(junction.node.x, junction.node.y),
+      boundary: junction.boundary.map((point: any) => new THREE.Vector2(point.x, point.y)),
+      hull: junction.hull.map((point: any) => new THREE.Vector2(point.x, point.y)),
+      center: new THREE.Vector2(junction.center.x, junction.center.y),
+    });
   }
-  return { metas, ends, endA, endB, junctions };
+  // The plan is the draw order too; keep it on the network so buildRoadSurface and the offline
+  // building clip cannot disagree about where asphalt is.
+  return { metas, ends, endA: plan.endA.map(convertEnd), endB: plan.endB.map(convertEnd), junctions, plan };
 }
 
 export function buildRuns(network: Network): Run[] {
@@ -423,69 +385,14 @@ function addDashedLine(builder: MeshBuilder, points: THREE.Vector2[], offset: nu
 }
 
 function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuilder) {
-  for (const meta of network.metas) {
-    const start = network.endA[meta.index], end = network.endB[meta.index];
-    const from = meta.a.clone().addScaledVector(meta.dir, start.trim);
-    const to = meta.b.clone().addScaledVector(meta.dir, -end.trim);
-    if (from.distanceTo(to) < 0.05) continue;
-    const normal = new THREE.Vector2(-meta.dir.y, meta.dir.x).multiplyScalar(meta.width / 2);
-    const polygon = [from.clone().add(normal), to.clone().add(normal), to.clone().sub(normal), from.clone().sub(normal)];
-    builder.wayId = meta.wayId;
-    builder.polygon(polygonToWorld(polygon, roadSurfaceY(meta.highway)));
-    builder.wayId = undefined;
-  }
-  // A gentle bend inside one way is not classified as a junction (both dirs are nearly
-  // opposite), so its two quads meet with a small grass wedge on the outer side. 0.4.0
-  // M584 measured exactly one such wedge (5.2° bend at 7,525 m) as a single ground pixel.
-  // Cap every genuine bend node with a small asphalt disk just below the road rank.
-  for (const [key, list] of network.ends) {
-    if (list.length !== 2 || network.junctions.has(key)) continue;
-    if (list[0].dir.dot(list[1].dir) < -0.9995) continue;
-    const radius = Math.max(list[0].halfWidth, list[1].halfWidth) + 0.6;
-    const node = list[0].node;
-    const y = ROAD_Y - 0.0007;
-    const ring: THREE.Vector3[] = [];
-    for (let index = 0; index < 12; index++) {
-      const angle = index / 12 * Math.PI * 2;
-      ring.push(world(new THREE.Vector2(node.x + Math.cos(angle) * radius, node.y + Math.sin(angle) * radius), y));
-    }
-    base.fan(world(node, y), ring);
-  }
-  for (const junction of network.junctions.values()) {
-    // The trimmed stub-to-node strip is part of the junction surface but is not covered by
-    // the carriageway quads (they end at the trim). Fill each approach's strip with asphalt
-    // just under the road rank: 0.4.0 M584 caught a ground pixel 10 m inside one of them.
-    for (const end of network.ends.get(junction.key) ?? []) {
-      const normal = new THREE.Vector2(-end.dir.y, end.dir.x);
-      const stub = end.node.clone().addScaledVector(end.dir, end.trim);
-      const quad = [
-        stub.clone().addScaledVector(normal, end.halfWidth),
-        end.node.clone().addScaledVector(normal, end.halfWidth),
-        end.node.clone().addScaledVector(normal, -end.halfWidth),
-        stub.clone().addScaledVector(normal, -end.halfWidth),
-      ];
-      base.wayId = end.road.wayId;
-      base.polygon(polygonToWorld(quad, ROAD_Y - 0.0009));
-      base.wayId = undefined;
-    }
-    // Exact fan over the trimmed stub corners: this is the visible junction surface.
-    const y = ROAD_Y + 0.0002 + (hashString(junction.key) % 5) * 0.0004;
-    const boundary = junction.boundary.map(point => world(point, y));
-    builder.fan(world(junction.node, y), boundary);
-    // Safety disk just under every rank: the fan is a chord polygon and the trimmed stubs can
-    // leave a grass hole between the chords and the real carriageway edge (0.4.3 measured them
-    // at 1,210 m on M288 and 830 m on M198 inbound). Asphalt base fills it instead of grass.
-    const ends = network.ends.get(junction.key) ?? [];
-    const diskRadius = Math.max(...ends.map(end => end.halfWidth), 3) + 0.6;
-    const disk: THREE.Vector3[] = [];
-    for (let index = 0; index < 16; index++) {
-      const angle = index / 16 * Math.PI * 2;
-      disk.push(world(new THREE.Vector2(junction.node.x + Math.cos(angle) * diskRadius, junction.node.y + Math.sin(angle) * diskRadius), ROAD_Y - 0.0008));
-    }
-    base.fan(world(junction.node, ROAD_Y - 0.0008), disk);
-    // Convex-hull underlay, below every carriageway rank and pushed further away in depth:
-    // where the exact fan leaves a wedge, this asphalt base fills it instead of grass.
-    if (junction.hull.length >= 3) base.fan(world(junction.center, ROAD_Y - 0.0006), junction.hull.map(point => world(point, ROAD_Y - 0.0006)));
+  // One flat piece per planned op, in plan order: the offline building clip reads the same
+  // plan, so a building can never be placed where this function draws carriageway.
+  for (const op of planRoadSurface(network.plan) as any[]) {
+    const target = op.kind === 'asphalt' ? builder : base;
+    if (op.wayId !== undefined) target.wayId = op.wayId;
+    if (op.shape === 'poly') target.polygon(op.points.map((point: any) => world(new THREE.Vector2(point.x, point.y), op.y)));
+    else target.fan(world(new THREE.Vector2(op.center.x, op.center.y), op.y), op.boundary.map((point: any) => world(new THREE.Vector2(point.x, point.y), op.y)));
+    if (op.wayId !== undefined) target.wayId = undefined;
   }
 }
 function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuilder, curb: MeshBuilder, blocked?: PieceBlocker, clip?: ClipRect) {

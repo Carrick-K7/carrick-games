@@ -135,3 +135,15 @@ export function parseAmapLine(raw) {
     stops: stopsGcj.map(stop => ({ ...stop, ...gcjToWgs(stop) })),
   };
 }
+
+/**
+ * OSM buildings that exist only below ground. Rendering one as a surface block puts a
+ * metro station on top of the road it serves (the 2026-12-01 audit found 12,017 m² of it
+ * on the M288 lane alone), so the pack builder and the audit share this one test.
+ */
+export function isUndergroundBuilding(tags) {
+  if (!tags) return false;
+  return tags.location === 'underground'
+    || Number.parseFloat(tags.layer ?? '') < 0
+    || (Number.parseFloat(tags['building:levels'] ?? '') === 0 && Number.parseFloat(tags['building:levels:underground'] ?? '') > 0);
+}
