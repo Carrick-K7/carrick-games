@@ -372,6 +372,57 @@ export interface K8Livery {
   sideTo?: string
   plate?: string
 }
+/**
+ * 0.4.5 cabin interior. The 0.4.2 model hid the hollow body with a dark inner cavity;
+ * with real seats and grab poles that cavity is gone, so opening a door shows a cabin
+ * instead of a black panel. Everything here is tagged `userData.interior` so the
+ * interior audit can render the cabin in isolation.
+ */
+function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: number) {
+  const floorY = 0.36;
+  const colors = {
+    floor: 0x9aa0a3, ceiling: 0xe4e8ea, liner: 0xcfd6d8, seat: 0x24506e, cushion: 0x2f6d94,
+    pole: 0xb9c4c9, sign: 0x141b21, screen: 0x1f6f8f, reader: 0x2b3540,
+  };
+  const tag = <T extends THREE.Object3D>(object: T): T => { object.userData.interior = true; return object; };
+  const floor = tag(box(2.24, 0.05, 9.9, colors.floor, quality, { y: floorY }));
+  floor.name = '地板'; body.add(floor);
+  const ceiling = tag(box(2.2, 0.02, 9.8, colors.ceiling, quality, { y: 2.62 }));
+  ceiling.name = '车顶内饰'; body.add(ceiling);
+  for (const side of [-1, 1] as const) {
+    const liner = tag(box(0.02, 1.06, 9.9, colors.liner, quality, { x: side * 1.19, y: (1.54 + 2.58) / 2, z: 0.1 }));
+    liner.name = '侧窗内壁'; body.add(liner);
+  }
+  // 2 + 2 seating: rows every 0.9 m; the door side skips the two real door openings.
+  const doorZones: Array<[number, number]> = [[3.6, 4.7], [-1.38, -0.02]];
+  const rows: number[] = [];
+  for (let z = -4.0; z <= 3.55; z += 0.9) rows.push(Number(z.toFixed(2)));
+  for (const side of [-1, 1] as const) {
+    for (const z of rows) {
+      if (side === -1 && doorZones.some(([from, to]) => z + 0.22 > from && z - 0.22 < to)) continue;
+      const seat = new THREE.Group(); seat.name = '座椅'; seat.userData.interior = true;
+      seat.add(tag(box(0.44, 0.12, 0.44, colors.cushion, quality, { x: side * 0.86, y: floorY + 0.36, z })));
+      seat.add(tag(box(0.44, 0.56, 0.1, colors.seat, quality, { x: side * 0.86, y: floorY + 0.72, z: z - 0.19 })));
+      body.add(seat);
+    }
+  }
+  // Grab poles: four verticals per side plus one longitudinal bar over each side of the aisle.
+  for (const side of [-1, 1] as const) {
+    for (const z of [-3.6, -1.8, 1.9, 3.45]) {
+      const pole = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.26, 8), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
+      pole.name = '扶手立杆'; pole.position.set(side * 0.58, floorY + 1.13, z); body.add(pole);
+    }
+    const bar = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 8.6, 8), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
+    bar.name = '扶手横杆'; bar.rotation.x = Math.PI / 2; bar.position.set(side * 0.58, 2.3, 0.2); body.add(bar);
+  }
+  const sign = tag(box(1.5, 0.3, 0.06, colors.sign, quality, { y: 2.24, z: 4.6 }));
+  sign.name = '前部线路牌'; body.add(sign);
+  const screen = tag(box(1.34, 0.2, 0.02, colors.screen, quality, { y: 2.24, z: 4.56, emissive: 0x0d3d4d }));
+  screen.name = '前部线路牌屏'; body.add(screen);
+  const reader = tag(box(0.18, 0.3, 0.12, colors.reader, quality, { x: -0.86, y: 1.16, z: 3.85 }));
+  reader.name = '刷卡机'; body.add(reader);
+}
+
 export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusModel {
   const lineName = livery.lineName ?? 'M288';
   const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
@@ -394,9 +445,8 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const white = 0xf3f7f8, blue = 0x0b4f96, sky = 0x3d9fd0, dark = 0x151c21, glass = 0x1d3c48,
     rubber = 0x14181b, silver = 0xb9c4c9, amber = 0xe8a33d, red = 0xd63a30, cabin = 0x0a0f12;
 
-  // ---- 底架：挡住轮拱/门洞视线，不遮挡车轮 ----
-  body.add(box(1.4, 0.78, 10.2, dark, quality, { y: 0.7 }));
-  body.add(box(2.28, 0.04, 10.2, cabin, quality, { y: 1.06 }));
+  // ---- 底架：低地板下沿，0.4.5 起车内有真实内饰，不再用整块暗腔挡视线 ----
+  body.add(box(2.0, 0.28, 9.9, dark, quality, { y: 0.14 }));
 
   // ---- 侧墙：白腰带 + 玻璃带 + 蓝裙边；右侧留前门/中门两个真开洞 ----
   const frontDoorCenter = 4.15, frontDoorWidth = K8_MODEL.frontDoorWidthM;
@@ -644,8 +694,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     body.add(box(0.09, 0.24, opening, white, quality, { x: doorSide * (wallHalf - 0.045), y: threshold + doorHeight + 0.12, z: center }));
     body.add(box(0.08, 0.12, opening, blue, quality, { x: doorSide * (wallHalf - 0.04), y: 0.31, z: center }));
     body.add(box(0.05, 0.05, 0.2, amber, quality, { x: doorSide * (wallHalf - 0.025), y: 2.56, z: center, emissive: 0x3a2408 }));
-    // 内侧暗腔与不锈钢门槛（一级踏步面 = 0.34 m）。
-    body.add(box(0.05, doorHeight, opening - 0.04, cabin, quality, { x: doorSide * 1.15, y: threshold + doorHeight / 2, z: center }));
+    // 不锈钢门槛（一级踏步面 = 0.34 m）；0.4.5 起门洞后是真实车厢，不再是暗腔。
     body.add(box(0.30, 0.04, opening - 0.08, silver, quality, { x: doorSide * (wallHalf - 0.15), y: threshold - 0.02, z: center }));
     body.add(box(0.02, 0.03, opening - 0.08, amber, quality, { x: doorSide * (wallHalf - 0.011), y: threshold + 0.005, z: center }));
     // 外圈胶条：让门槽从远处也看得出来。
@@ -663,6 +712,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   };
   const frontDoor = makeDoor('front door', frontDoorCenter, frontDoorWidth);
   const middleDoor = makeDoor('middle door', middleDoorCenter, middleDoorWidth);
+
+  // ---- 0.4.5 车厢内饰：座椅、扶手立杆/横杆、地板、前部线路牌、刷卡机、侧窗内壁 ----
+  addCabinInterior(body, quality, wallHalf);
 
   // ---- 线路标识（按当前线路） ----
   const rightSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);

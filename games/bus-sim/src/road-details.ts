@@ -826,7 +826,7 @@ export function collectChunkSurfacePieces(data: ChunkData, quality: QualityLevel
   return pieces;
 }
 
-export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288') {
+export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null) {
   const settings = QUALITY[quality];
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   const network = buildNetwork(data.roads);
@@ -849,14 +849,25 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
   for (const run of runs) buildSidewalks(run, settings, sidewalk, curb, blocked, clip);
   for (const run of runs) buildMarkings(run, settings, white, yellow);
   // Bus-stop bays paint into the same white marking batch, so they must be built before it is merged.
-  const stopGroups = data.stops.map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white, lineName));
+  // 0.4.5: the 皇庭广场 terminal builds its own platform, so the kerbside platform is skipped there.
+  const stopGroups = data.stops.filter(stop => !skipStops.has(stop.id)).map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white, lineName));
   for (const [builder, kind, name] of [[sidewalk, 'sidewalk', 'sidewalks'], [curb, 'curb', 'kerbs'], [white, 'white', 'lane markings'], [yellow, 'yellow', 'centre line']] as const) {
     const mesh = mergeInto(builder, kind, quality, name);
     if (mesh) group.add(mesh);
   }
 
   if (detail === 'full') {
-    group.add(buildBuildings(data.buildings, quality, landmarkIds));
+    // 0.4.5: the 皇庭广场 terminal occupies the footprint of an OSM podium block; the
+    // block is cleared so the 架空层 station and its 4.3 m deck are visible instead of
+    // being buried inside an opaque 9 m box.
+    const buildings = clearRect ? data.buildings.filter(building => {
+      const xs = building.polygon.map(point => point.x);
+      const ys = building.polygon.map(point => point.y);
+      const overlaps = Math.max(...xs) >= clearRect.minX && Math.min(...xs) <= clearRect.maxX
+        && Math.max(...ys) >= clearRect.minY && Math.min(...ys) <= clearRect.maxY;
+      return !overlaps;
+    }) : data.buildings;
+    group.add(buildBuildings(buildings, quality, landmarkIds));
     for (const stopGroup of stopGroups) group.add(stopGroup);
     if (settings.treeSpacing > 0 || settings.lampSpacing > 0) group.add(buildFurniture(runs, data.stops, settings, quality));
   }
