@@ -83,26 +83,6 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  map-audit:
-    name: Corridor map audit gate
-    # The committed corridor audit (docs/bus-map-audit) is a data contract: below-threshold
-    # numbers, a stale input hash or an unlisted isolated piece fails the whole run, which keeps
-    # local autopublish from shipping a build the captain's thresholds do not accept.
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci --include=dev
-      - name: Enforce corridor map audit thresholds
-        run: npm run check:map-audit
-
   common:
     name: Verify actual shared changes or initial source store
     needs: plan

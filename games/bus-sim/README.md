@@ -26,8 +26,9 @@
 
 - 报告：[`docs/bus-map-audit/audit-0.4.14.md`](../../docs/bus-map-audit/audit-0.4.14.md)；机器可读：[`audit-0.4.14.json`](../../docs/bus-map-audit/audit-0.4.14.json)；改前基线：[`audit-0.4.12.md`](../../docs/bus-map-audit/audit-0.4.12.md)。
 - 阈值：[`audit-thresholds.json`](../../docs/bus-map-audit/audit-thresholds.json)（`status: approved`，含孤立沥青白名单）。
-- 复现：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张抽检 + 5 张「坂雪岗大道」回归机位，默认写 `/root/bus-map-audit-evidence/`）。
-- 快速门禁：`npm run check:map-audit -w @carrick/game-bus-sim`（校验已提交 JSON 的结构、冻结输入哈希、全部阈值与白名单，秒级）。
+- **PR / 分支只跑抽样版**：`games/bus-sim/tests/map-audit-sample.test.ts` —— 同一套 `runGeometryAudit`，每 500 m 一点、每 250 m 一个横断面（约 3,200 点，本机 16 s，预算 60 s），断言已拍板阈值；它随 bus-sim 单元的常规 vitest 跑，**不进浏览器/共享套件**。
+- **快速门禁**：`npm run check:map-audit -w @carrick/game-bus-sim`（`map-audit-gate.test.ts` + 上面的抽样版；校验已提交 JSON 的结构、冻结输入哈希、全部阈值与白名单）。
+- **全量审计只在 main / 定时 / 手动跑，不在 PR 跑**：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张抽检 + 5 张「坂雪岗大道」回归机位，默认写 `/root/bus-map-audit-evidence/`）。`map-audit.spec.ts` 由 `MAP_AUDIT` 开关控制，CI 默认跳过；**别把它加回 PR/共享浏览器套件**（曾经导致 shared suite 触到 70 分钟步进超时）。
 
 | 项目 | 0.4.12 | 0.4.14 |
 |---|---|---|

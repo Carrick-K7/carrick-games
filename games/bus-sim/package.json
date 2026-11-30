@@ -18,7 +18,7 @@
     "build:longgang": "node scripts/build-packs.mjs --group longgang",
     "build:driving:all": "node scripts/build-driving.mjs --line all",
     "build:lines": "node scripts/build-line-registry.mjs",
-    "check:map-audit": "cd ../.. && vitest run games/bus-sim/tests/map-audit-gate.test.ts"
+    "check:map-audit": "cd ../.. && vitest run games/bus-sim/tests/map-audit-gate.test.ts games/bus-sim/tests/map-audit-sample.test.ts"
   },
   "dependencies": {
     "@carrick/game-sdk": "*",
