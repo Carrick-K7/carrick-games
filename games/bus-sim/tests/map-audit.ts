@@ -728,17 +728,14 @@ function auditWidth(runtime: GroupRuntime, ways: OsmWay[], wayAudits: WayAudit[]
 function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, step: number, skip: boolean): SurfaceAudit {
   if (skip) return { sections: 0, sectionsWithGap: 0, sectionsWithStep: 0, gapSamples: 0, stepSamples: 0, maxSpreadM: 0, topSpreads: [], worst: [] };
   const result: SurfaceAudit = { sections: 0, sectionsWithGap: 0, sectionsWithStep: 0, gapSamples: 0, stepSamples: 0, maxSpreadM: 0, topSpreads: [], worst: [] };
-  // Keep a bounded top-K: the 1 cm contract has few failures, but the human-eye
-  // evidence still needs the five largest *passing* margins. Collecting every
-  // overlapping section would hold hundreds of thousands of tiny entries.
+  // The 1 cm contract has few failures, but the human-eye evidence still needs the
+  // five largest *passing* margins. Neighbouring 0.5 m samples of one junction share
+  // the same spread, so the candidates are deduped by a 50 m cell before the top 20;
+  // without that the whole list is one physical spot repeated 20 times.
   const spreads: SurfaceAudit['topSpreads'] = [];
-  const SPREAD_LIMIT = 60;
   const offerSpread = (entry: SurfaceAudit['topSpreads'][number]) => {
-    if (!(entry.spreadM > 0)) return;
-    if (spreads.length < SPREAD_LIMIT) { spreads.push(entry); return; }
-    let smallest = 0;
-    for (let index = 1; index < spreads.length; index++) if (spreads[index].spreadM < spreads[smallest].spreadM) smallest = index;
-    if (entry.spreadM > spreads[smallest].spreadM) spreads[smallest] = entry;
+    if (!(entry.spreadM > 0.0002)) return;
+    if (spreads.length < 50_000) spreads.push(entry);
   };
   for (const way of ways) {
     const width = Math.max(3, way.profile.width);
@@ -779,7 +776,16 @@ function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, st
     }
   }
   result.worst = result.worst.filter(item => item.kind === 'gap' || item.valueM > 0.01).sort((a, b) => b.valueM - a.valueM).slice(0, 100);
-  result.topSpreads = spreads.sort((a, b) => b.spreadM - a.spreadM).slice(0, 20);
+  const uniqueSpreads: SurfaceAudit['topSpreads'] = [];
+  const seenSpread = new Set<string>();
+  for (const item of spreads.sort((a, b) => b.spreadM - a.spreadM)) {
+    const key = `${Math.round(item.x / 50)},${Math.round(item.y / 50)}`;
+    if (seenSpread.has(key)) continue;
+    seenSpread.add(key);
+    uniqueSpreads.push(item);
+    if (uniqueSpreads.length >= 20) break;
+  }
+  result.topSpreads = uniqueSpreads;
   return result;
 }
 
