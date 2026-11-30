@@ -46,12 +46,28 @@ describe('K8 side orthographic view (0.3.7)', () => {
     expect(side.view).toBe('side');
     expect(side.widthMeters).toBe(11.6);
     expect(side.heightMeters).toBe(3.8);
-    expect(side.camera.position).toEqual([40, 1.6, 0]);
+    // 0.4.2: the doors live on the right of the bus (-X body side), so the proof
+    // frame looks from -X and the nose therefore points right on screen (+Z).
+    expect(side.camera.position).toEqual([-40, 1.6, 0]);
     expect(side.camera.up).toEqual([0, 1, 0]);
     expect(side.camera.lookAt).toEqual([0, 1.6, 0]);
+    expect(side.screenRightZ).toBe(1);
     expect(side.gridOrigin).toBe('ground');
     expect(side.scaleBarMeters).toBe(1);
-    expect(side.defaultTitle).toBe('K8 正交侧视 · 1 m 网格');
+    expect(side.defaultTitle).toBe('K8 正交侧视 · 车门侧（右） · 1 m 网格');
+  });
+
+  it('offers the far side as a flipped camera with the same body', () => {
+    const far = planOrthographicView('side', { face: 'far' });
+    expect(far.camera.position).toEqual([40, 1.6, 0]);
+    expect(far.screenRightZ).toBe(-1);
+    expect(far.defaultTitle).toBe('K8 正交侧视 · 非车门侧 · 1 m 网格');
+    expect(far.widthMeters).toBe(11.6);
+    expect(far.heightMeters).toBe(3.8);
+    // A face option only means something on the side view; other views keep their plan.
+    const front = planOrthographicView('front', { face: 'far' });
+    expect(front.camera.position).toEqual([0, 1.6, 40]);
+    expect(front.defaultTitle).toBe('K8 正视图 · 1 m 网格');
   });
 
   it('keeps the shipped top/front framing untouched', () => {
@@ -117,6 +133,11 @@ describe('K8 side orthographic view (0.3.7)', () => {
     const audit = measureK8Bus(buildK8Bus('low'));
     expect(audit.doors.front.centerZM).toBeCloseTo(4.15, 4);
     expect(audit.doors.middle.centerZM).toBeCloseTo(-0.7, 4);
+    // 0.4.2 B3: both doors are on the right side of the bus.
+    expect(audit.doors.front.side).toBe('right');
+    expect(audit.doors.middle.side).toBe('right');
+    expect(audit.doors.front.lateralOffsetM).toBeLessThan(-1);
+    expect(audit.doors.middle.lateralOffsetM).toBeLessThan(-1);
     expect(audit.doors.front.swingDeg).toBe(72);
     expect(audit.doors.middle.swingDeg).toBe(72);
     // Front door sits ahead of the middle door along the body axis.

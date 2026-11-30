@@ -158,7 +158,7 @@ async function bootstrap() {
       guidanceCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene ? scene.guidanceCoverageAudit(options) : Promise.reject(new Error('bus not ready')),
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene?.topDownSnapshot(options) ?? null,
       modelAudit: () => scene?.modelAudit() ?? null,
-      orthographicSnapshot: (view: OrthographicView, options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean } = {}) => {
+      orthographicSnapshot: (view: OrthographicView, options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean; face?: 'door' | 'far' } = {}) => {
         if (!scene) throw new Error('bus not ready');
         return scene.orthographicSnapshot(view, options);
       },

@@ -231,3 +231,65 @@ describe('M288 playable bus simulation', () => {
     expect(sampleRoute(points, -1).x).toBe(0);
   });
 });
+
+/**
+ * 0.4.2 C10: the 0.4.1 body heave was two sine waves added to the clock, so the
+ * bus kept bobbing forever, even parked. The body is now a damped spring: road
+ * excitation scales with speed, the spring settles to rest, and braking still
+ * produces a weight-transfer transient. Fix-before numbers: cruise std 9.46 mm
+ * but a stopped bus still swung 25.3 mm peak-to-peak in the last second.
+ */
+describe('K8 body heave (0.4.2 C10)', () => {
+  function heaveRun() {
+    const bus = new BusSimulation(longFixture(), driving());
+    bus.start();
+    bus.setMode('manual');
+    bus.setManualInput({ throttle: true });
+    for (let index = 0; index < 2000 && bus.snapshot().speedKmh < 30; index++) bus.update(0.05);
+    bus.setManualInput({ throttle: false });
+    // Let the acceleration transient finish before the cruise sample.
+    for (let index = 0; index < 100; index++) bus.update(0.05);
+    return bus;
+  }
+
+  it('keeps heave below 2 cm at a steady cruise', () => {
+    const bus = heaveRun();
+    const samples: number[] = [];
+    for (let index = 0; index < 200; index++) { bus.update(0.05); samples.push(bus.snapshot().heave); }
+    const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+    const std = Math.sqrt(samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / samples.length);
+    expect(bus.snapshot().speedKmh, 'cruise speed').toBeGreaterThan(15);
+    expect(std, `cruise heave std ${(std * 1000).toFixed(2)} mm`).toBeLessThan(0.02);
+    // Not a plank either: the road still moves the body a little.
+    expect(std, 'heave must still respond to the road').toBeGreaterThan(0.001);
+  });
+
+  it('settles to rest within 3 s of stopping instead of bobbing forever', () => {
+    const bus = heaveRun();
+    bus.setManualInput({ brake: true });
+    for (let index = 0; index < 400 && bus.snapshot().speedKmh > 0.01; index++) bus.update(0.05);
+    bus.setManualInput({ brake: false });
+    expect(bus.snapshot().speedKmh).toBe(0);
+    const samples: number[] = [];
+    for (let index = 0; index < 60; index++) { bus.update(0.05); samples.push(bus.snapshot().heave); }
+    const tail = samples.slice(-20); // last second of the 3 s window
+    const amplitude = Math.max(...tail) - Math.min(...tail);
+    expect(amplitude, `stopped heave amplitude ${(amplitude * 1000).toFixed(3)} mm`).toBeLessThan(0.002);
+    expect(Math.abs(samples[samples.length - 1]), 'final heave').toBeLessThan(0.001);
+    // A motionless bus must not keep a non-zero heave velocity either.
+    const rate = Math.abs(samples[samples.length - 1] - samples[samples.length - 2]) / 0.05;
+    expect(rate, 'final heave rate').toBeLessThan(0.01);
+  });
+
+  it('still transfers weight under braking', () => {
+    const bus = heaveRun();
+    bus.setManualInput({ brake: true });
+    let minimum = 0;
+    for (let index = 0; index < 60; index++) {
+      bus.update(0.05);
+      minimum = Math.min(minimum, bus.snapshot().heave);
+      if (bus.snapshot().speedKmh === 0) break;
+    }
+    expect(minimum, 'braking heave dip').toBeLessThan(-0.001);
+  });
+});

@@ -16,6 +16,7 @@ import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
+import { applyLights, resolveLights, type LightState } from './lights';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -164,6 +165,7 @@ export class BusScene {
   private lastBusPosition: { x: number; y: number } | null = null;
   private lastDistance = 0;
   private lastSnapshot: BusSnapshot | null = null;
+  private lightState: LightState | null = null;
   private lastCameraDeltaSeconds = 0;
   private lastTierSignature = '';
   private lastCountSignature = '';
@@ -817,7 +819,7 @@ export class BusScene {
    */
   orthographicSnapshot(
     view: OrthographicView,
-    options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean } = {},
+    options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean; face?: 'door' | 'far' } = {},
   ) {
     const display = this.display, context = this.displayContext;
     const width = display.width, height = display.height;
@@ -825,7 +827,7 @@ export class BusScene {
     // While the 0.3.5 gate is up the whole scene is painted with identity colours, so a
     // proof frame taken now would be a flat fake. Fail loudly instead of shipping it.
     if (this.loadingMasked) throw new Error('Orthographic snapshot needs the loading gate lifted first');
-    const plan = planOrthographicView(view, options);
+    const plan = planOrthographicView(view, { widthMeters: options.widthMeters, heightMeters: options.heightMeters, face: options.face });
     const aspect = width / height;
     const { viewWidthMeters, viewHeightMeters } = fitOrthographicFrame(plan, aspect);
     const pixelsPerMetre = width / viewWidthMeters;
@@ -861,9 +863,12 @@ export class BusScene {
       this.bus.body.position.set(0, 0, 0);
       this.bus.body.rotation.set(0, 0, 0);
       this.bus.setDoors(doorsOpen ? 1 : 0, doorsOpen ? 1 : 0);
-      // The side frame looks at the +X body side, so light it from that side; top/front
-      // keep the shipped key light (and therefore identical pixels).
-      const sunPosition: readonly [number, number, number] = view === 'side' ? [260, 300, 120] : [-210, 300, 160];
+      // The side frames light the body side they look at: -X is the door side (right
+      // of the bus) since 0.4.2, +X is the far side. Top/front keep the shipped key
+      // light and therefore identical pixels.
+      const sunPosition: readonly [number, number, number] = view === 'side'
+        ? (options.face === 'far' ? [260, 300, 120] : [-260, 300, 120])
+        : [-210, 300, 160];
       this.sun.position.set(...sunPosition);
       this.sunTarget.position.set(0, 0, 0);
       this.sunTarget.updateMatrixWorld();
@@ -945,13 +950,15 @@ export class BusScene {
         const y = groundY + 26;
         dimensionLine(centerX - halfWidthPx, y, centerX + halfWidthPx, y, `宽 ${audit.dimensions.widthM.toFixed(2)} m`, centerX, y - labelFont * 0.8);
       } else {
-        // Screen right is -Z, so the front bumper (z = +length/2) is on the left.
-        const zToScreen = (z: number) => centerX - z * pixelsPerMetre;
-        const frontBumperX = centerX - halfLengthPx, rearBumperX = centerX + halfLengthPx;
+        // plan.screenRightZ fixes which body axis points right on screen: the door
+        // side (-X camera) puts +Z on the right, the far side puts -Z on the right.
+        const zToScreen = (z: number) => centerX + plan.screenRightZ * z * pixelsPerMetre;
+        const frontBumperX = zToScreen(audit.dimensions.lengthM / 2);
+        const rearBumperX = zToScreen(-audit.dimensions.lengthM / 2);
         const frontAxleX = zToScreen(audit.axles.frontAxleZ), rearAxleX = zToScreen(audit.axles.rearAxleZ);
         const bodyTopY = groundY - audit.dimensions.heightM * pixelsPerMetre;
-        // Overall height in the left margin, clear of the silhouette.
-        const heightX = Math.max(12, frontBumperX - 24);
+        // Overall height in the outer margin, clear of the silhouette.
+        const heightX = Math.max(12, Math.min(frontBumperX, rearBumperX) - 24);
         dimensionLine(heightX, groundY, heightX, bodyTopY, '', heightX, groundY);
         plateLabel(`高 ${audit.dimensions.heightM.toFixed(2)} m`, heightX + 8, bodyTopY - labelFont * 0.9, 'left');
         // Overhang / wheelbase row directly under the ground line.
@@ -1462,6 +1469,8 @@ export class BusScene {
     this.bus.body.position.y = snapshot.heave;
     this.bus.setDoors(snapshot.doors.front, snapshot.doors.middle);
     applyWheelPose(this.bus.wheels, { odometerMeters: snapshot.odometerMeters, steerAngleRad: snapshot.steerAngle });
+    this.lightState = resolveLights(snapshot, snapshot.clockSeconds);
+    applyLights(this.bus.lights, this.lightState);
     const requests = this.chunkRequests({ x, y });
     this.stream.update(requests.wanted, requests.retain);
     const countSignature = `${this.chunkData.size}/${this.stream.loadedCount}`;
@@ -1522,6 +1531,25 @@ export class BusScene {
       drawCalls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles,
     };
   }
+  /** 0.4.2 B11: cheap accessor for the lamp state applied on the last frame. */
+  lightsSnapshot() { return this.lightState; }
+
+  /**
+   * 0.4.2 B3: where the passenger doors actually are relative to the bus heading.
+   * Positive lateral metres means the right-hand side (kerb side in China); this
+   * is sampled from the real middle-door hinge world position, not from a constant.
+   */
+  doorWorldSide() {
+    if (!this.lastSnapshot) return null;
+    const hinge = (this.bus.doors.middle.userData.leaves as THREE.Group[] | undefined ?? [])[0];
+    if (!hinge) return null;
+    this.bus.root.updateMatrixWorld(true);
+    const world = hinge.getWorldPosition(new THREE.Vector3());
+    const right = new THREE.Vector3(Math.sin(this.lastSnapshot.heading), 0, Math.cos(this.lastSnapshot.heading));
+    const lateralMeters = (world.x - this.bus.root.position.x) * right.x + (world.z - this.bus.root.position.z) * right.z;
+    return { side: lateralMeters > 0 ? 'right' : 'left', lateralMeters: Math.round(lateralMeters * 1000) / 1000 };
+  }
+
   diagnostics() {
     const gl = this.renderer.getContext(), extension = gl.getExtension('WEBGL_debug_renderer_info');
     return {
