@@ -1,7 +1,7 @@
 # Carrick Bus Sim · 走廊地图建模合理性审计（0.4.14）
 
-- 生成时间：2026-11-30T19:04:04.524Z
-- 代码版本：c88c1bba273ddf4d61a61bfca16f718df49fb57d（bus-sim 0.4.14）
+- 生成时间：2026-11-30T21:28:06.506Z
+- 代码版本：dc50b285071f3a5a678c588e48b0a5cc6a348a20（bus-sim 0.4.14）
 - 走廊：6 条线路（M288/M198/M584 × 去/回）两侧 400 m 缓冲区的并集
 - 分母：2927 条 Drivable way / 843.1 km / 82902 个 10 m 采样点
 - 本件是离线审计，不涉及帧率；渲染侧低帧率边界沿用 0.4.10 的 0.1 s / 5 fps 结论。
@@ -39,7 +39,7 @@
 - 分母：走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列。按任务给的 8 个等级单列（见 2.2），link/living_street 仍计入 Drivable 分母，避免把匝道从「可行驶道路」里漏掉。
 - 采样：中心线每 10 m 一个采样点；每 5 m 一个横断面，横向 0.5 m 步长；横断面最外侧采样点落在路缘上，缺失时先向中心线回探 0.1 m（与「缝隙 >0.1 m」阈值同口径），再判定为缝隙。
 - 覆盖：两个口径：表面覆盖=该点有沥青/路口补面（允许 0.1 m 接缝探针）；可见覆盖=没有被人行道/路缘或渲染出的建筑盖住（tunnel/covered way 豁免建筑规则）。
-- 身份渲染：每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量。本次 450 次 500×500 渲染、450 个 chunk tile、17.8 s，和几何结果逐点对比 **0 个不一致**。
+- 身份渲染：每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量。本次 450 次 500×500 渲染、450 个 chunk tile、17.2 s，和几何结果逐点对比 **0 个不一致**。
 - 凭空造路：只查最上层沥青：面片质心必须离 OSM 中心线 ≤3 m；已登记高德补线与路口 fan 补面单列，不算凭空造路。
 - 宽度：已建面片四边形的横断面宽度 vs pack 构建器用的 OSM lanes/width 映射（同一函数）；OSM 自身 lanes/width 冲突另列。
 - 建筑：建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；0.4.14 起 pack 构建期用同一份路面 plan 从 footprint 里扣掉沥青，所以这项是对「建出来的数据」的独立复核，不是对构建算法的同义反复。
@@ -148,7 +148,7 @@
 - **地下建筑**：「skipUndergroundBuildings」 + 固定地标清单补过滤后，chunk 数据里**没有任何 「location=underground / layer<0 / building:levels=0」 的 footprint**，地标只剩 4 个地上建筑。M288 的 5 个地下站（坂田/贝尔路/华为/岗头/竹村）不再有体块与楼顶标牌。
 - **地上建筑**：口子开在数据构建期——路段一旦被渲染，同一份 plan 里的沥青多边形就从该 footprint 里扣掉（差值多边形），扣完仍覆盖路面的场景为 0。所以这项测的是「已提交 pack 里还有没有 footprint 压在沥青上」，与渲染用的是同一份数据，不存在「渲染裁了、审计量旧数据」的两套口径。
 - 每个群体最大残留（应为空）：—
-- 直接验证命令：「npm run check:map-audit」（阈值门禁）、「npx vitest run games/bus-sim/tests/building-carve.test.ts」（pack 级不变量：无地下 footprint、无 footprint 压沥青）。
+- 直接验证命令：「npm run check:map-audit -w @carrick/game-bus-sim」（阈值门禁）、「npx vitest run games/bus-sim/tests/building-carve.test.ts」（pack 级不变量：无地下 footprint、无 footprint 压沥青）。
 
 ## 6. 凭空造路 / 路口补面
 
@@ -218,7 +218,7 @@
 
 ## 10. 阈值（大肥鱼已拍板 · status: approved）
 
-配置文件：「docs/bus-map-audit/audit-thresholds.json」（「status: approved」，「audit」 指向被强制的本文件）。门禁 「npm run check:map-audit」 在输入哈希一致时强制下表；输入（packs/sqlite）变了会直接红并提示重跑，不拿旧数字蒙混。
+配置文件：「docs/bus-map-audit/audit-thresholds.json」（「status: approved」，「audit」 指向被强制的本文件）。门禁 「npm run check:map-audit -w @carrick/game-bus-sim」 在输入哈希一致时强制下表；输入（packs/sqlite）变了会直接红并提示重跑，不拿旧数字蒙混。
 
 | 指标 | 阈值 | 0.4.14 实测 | 判定 |
 |---|---:|---:|---|
@@ -245,8 +245,8 @@ npm run build
 # 2) 全量审计（约 3–5 分钟，含 15 张抽检 + 5 张回归机位；报告写到 docs/bus-map-audit/）
 MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts
 
-# 3) 阈值门禁（秒级，CI verify 必跑）
-npm run check:map-audit
+# 3) 阈值门禁（秒级；CI 的 bus-sim cell 会跑它）
+npm run check:map-audit -w @carrick/game-bus-sim
 ```
 
 审计读取：「data/snapshots/osm/{m288,longgang}-corridor.sqlite」 与 「public/packs/*.json」；输入哈希写在 JSON 的 「inputs」，pack 或数据库一变，门禁会红并提示重跑，而不是拿旧数字蒙混。

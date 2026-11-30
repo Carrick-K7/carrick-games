@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "kind": "carrick-bus-sim-corridor-map-audit",
  "version": "0.4.14",
- "generatedAt": "2026-11-30T19:04:04.524Z",
+ "generatedAt": "2026-11-30T21:28:06.506Z",
  "method": {
   "corridor": "6 条线路（M288/M198/M584 × 去/回）两侧 400 m 缓冲区的并集",
   "denominator": "走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列",
@@ -16,7 +16,7 @@
   "units": "每个走廊 group 各自的局部 ENU 米；m288 与 longgang 的 x/y 不相通"
  },
  "inputs": {
-  "commit": "c88c1bba273ddf4d61a61bfca16f718df49fb57d",
+  "commit": "dc50b285071f3a5a678c588e48b0a5cc6a348a20",
   "version": "0.4.14",
   "database": {
    "m288-corridor.sqlite": {
@@ -17212,14 +17212,14 @@
     "missingApproaches": 0
    },
    "timings": {
-    "loadMs": 2580,
-    "sampleMs": 1311,
-    "widthMs": 91,
-    "surfaceMs": 871,
-    "isolatedMs": 899,
-    "buildingsMs": 133,
-    "junctionsAndPhantomMs": 810,
-    "totalMs": 6694
+    "loadMs": 2392,
+    "sampleMs": 1400,
+    "widthMs": 69,
+    "surfaceMs": 913,
+    "isolatedMs": 950,
+    "buildingsMs": 120,
+    "junctionsAndPhantomMs": 887,
+    "totalMs": 6732
    }
   },
   {
@@ -77229,14 +77229,14 @@
     "missingApproaches": 0
    },
    "timings": {
-    "loadMs": 3117,
-    "sampleMs": 4049,
-    "widthMs": 121,
-    "surfaceMs": 3045,
-    "isolatedMs": 1952,
-    "buildingsMs": 259,
-    "junctionsAndPhantomMs": 2093,
-    "totalMs": 14637
+    "loadMs": 3290,
+    "sampleMs": 4499,
+    "widthMs": 104,
+    "surfaceMs": 2988,
+    "isolatedMs": 1946,
+    "buildingsMs": 304,
+    "junctionsAndPhantomMs": 2015,
+    "totalMs": 15147
    }
   }
  ],
@@ -77246,7 +77246,7 @@
   "samples": 82902,
   "renders": 450,
   "tiles": 450,
-  "elapsedMs": 17758,
+  "elapsedMs": 17170,
   "missingChunks": 0,
   "categories": {
    "road": 78834,
@@ -77267,10 +77267,10 @@
     "renders": 122,
     "tiles": 122,
     "missingChunks": 0,
-    "elapsedMs": 5174,
+    "elapsedMs": 5093,
     "quality": "high",
-    "wallMs": 7400,
-    "maxTileRenderMs": 61
+    "wallMs": 7230,
+    "maxTileRenderMs": 56
    },
    "longgang": {
     "samples": 62287,
@@ -77283,10 +77283,10 @@
     "renders": 328,
     "tiles": 328,
     "missingChunks": 0,
-    "elapsedMs": 12584,
+    "elapsedMs": 12077,
     "quality": "high",
-    "wallMs": 15463,
-    "maxTileRenderMs": 49
+    "wallMs": 15027,
+    "maxTileRenderMs": 57
    }
   },
   "pageErrors": []
@@ -77765,7 +77765,7 @@
   "audit": "audit-0.4.14.json",
   "approvedBy": "大肥鱼（2026-12-01 W48 第一批阈值拍板）",
   "approvedAt": "2026-12-01",
-  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。",
+  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。门禁入口：npm run check:map-audit -w @carrick/game-bus-sim（CI 的 bus-sim cell 会跑它）。",
   "values": {
    "coverageMin": 0.95,
    "visibleCoverageMin": 0.95,
