@@ -125,14 +125,57 @@ describe('M288 playable bus simulation', () => {
     expect(bus.snapshot().heading).toBeLessThan(beforeRight.heading - 0.02);
   });
 
-  it('accelerates 0-50 km/h in 12-15 s at full throttle', () => {
+  it('launches 0-50 km/h in <=11 s with a launch pitch peak <=1.5 deg (0.4.9 C6/C9)', () => {
     const bus = new BusSimulation(longFixture(), driving());
     bus.start(); bus.setMode('manual'); bus.setManualInput({ throttle: true });
-    let elapsed = 0, speed = 0;
-    for (; elapsed < 30 && speed < 50; elapsed += 0.05) { bus.update(0.05); speed = bus.snapshot().speedKmh; }
+    let elapsed = 0, speed = 0, pitchPeak = 0;
+    for (; elapsed < 30 && speed < 50; elapsed += 0.01) {
+      bus.update(0.01);
+      const state = bus.snapshot();
+      speed = state.speedKmh;
+      pitchPeak = Math.max(pitchPeak, Math.abs(state.pitch));
+    }
     expect(speed).toBeGreaterThanOrEqual(49.9);
-    expect(elapsed).toBeGreaterThanOrEqual(12);
-    expect(elapsed).toBeLessThanOrEqual(15);
+    expect(elapsed, `0-50 ${elapsed.toFixed(2)} s`).toBeGreaterThanOrEqual(8.5);
+    expect(elapsed, `0-50 ${elapsed.toFixed(2)} s`).toBeLessThanOrEqual(11);
+    const pitchDeg = pitchPeak * 180 / Math.PI;
+    expect(pitchDeg, `launch pitch peak ${pitchDeg.toFixed(2)} deg`).toBeLessThanOrEqual(1.5);
+  });
+
+  it('brakes 60-0 km/h in the documented band with a firm pedal onset (0.4.9 C6)', () => {
+    const bus = new BusSimulation(longFixture(), driving());
+    bus.start(); bus.setMode('manual'); bus.setManualInput({ throttle: true });
+    while (bus.snapshot().speedKmh < 60) bus.update(0.01);
+    const start = bus.snapshot();
+    bus.setManualInput({ throttle: false, brake: true });
+    let elapsed = 0, onset = 0;
+    for (; elapsed < 15; elapsed += 0.01) {
+      bus.update(0.01);
+      const state = bus.snapshot();
+      if (Math.abs(elapsed - 0.3) < 0.005) onset = (start.speedKmh - state.speedKmh) / 3.6 / 0.3;
+      if (state.speedKmh <= 0.05) break;
+    }
+    const distance = bus.snapshot().distance - start.distance;
+    expect(distance, `60-0 distance ${distance.toFixed(2)} m`).toBeGreaterThanOrEqual(26);
+    expect(distance, `60-0 distance ${distance.toFixed(2)} m`).toBeLessThanOrEqual(32);
+    expect(elapsed, `60-0 time ${elapsed.toFixed(2)} s`).toBeGreaterThanOrEqual(3.0);
+    expect(elapsed, `60-0 time ${elapsed.toFixed(2)} s`).toBeLessThanOrEqual(3.8);
+    expect(onset, `first 0.3 s decel ${onset.toFixed(2)} m/s2`).toBeGreaterThanOrEqual(3.0);
+  });
+
+  it('stops from the 69 km/h vehicle limit inside a real-bus band (0.4.9 C6)', () => {
+    const bus = new BusSimulation(longFixture(), driving());
+    bus.start(); bus.setMode('manual'); bus.setManualInput({ throttle: true });
+    while (bus.snapshot().speedKmh < 68.9) bus.update(0.01);
+    const start = bus.snapshot();
+    bus.setManualInput({ throttle: false, brake: true });
+    let elapsed = 0;
+    for (; elapsed < 15; elapsed += 0.01) { bus.update(0.01); if (bus.snapshot().speedKmh <= 0.05) break; }
+    const distance = bus.snapshot().distance - start.distance;
+    expect(distance, `69-0 distance ${distance.toFixed(2)} m`).toBeGreaterThanOrEqual(32);
+    expect(distance, `69-0 distance ${distance.toFixed(2)} m`).toBeLessThanOrEqual(45);
+    expect(elapsed).toBeGreaterThanOrEqual(3.0);
+    expect(elapsed).toBeLessThanOrEqual(4.5);
   });
 
   it('keeps auto heading continuous and inside the K8 yaw envelope on the real route', () => {
