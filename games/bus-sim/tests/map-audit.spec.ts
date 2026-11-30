@@ -14,7 +14,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { runGeometryAudit, type AuditSample } from './map-audit';
+import type { AuditSample } from './map-audit';
 import { hashAuditInputs } from './map-audit-inputs';
 import { buildAuditDocument, pickScreenshotCases, renderMarkdown, type RenderReport, type ScreenshotRecord } from './map-audit-report';
 
@@ -59,6 +59,10 @@ test.describe('corridor map audit', () => {
     mkdirSync(EVIDENCE, { recursive: true });
 
     // --- 1. Geometry half (Node, frozen inputs) -------------------------------------
+    // Dynamic import keeps `node:sqlite` out of Playwright's collection path: this
+    // spec is skipped in normal CI and must not break test discovery on a Node build
+    // where the SQLite module needs a flag.
+    const { runGeometryAudit } = await import('./map-audit');
     const geometry = runGeometryAudit({ groups: ['m288', 'longgang'] });
     const inputs = hashAuditInputs();
     expect(inputs.version).toBe(geometry.version);
