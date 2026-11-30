@@ -866,6 +866,274 @@ export class BusScene {
     return { ...summary, sampleCount: samples.length };
   }
 
+  /**
+   * Corridor-wide identity-render coverage pass for the map audit.
+   *
+   * One 500x500 px, 1 px/m orthographic tile per 500 m chunk: the chunk's actual
+   * `buildChunkDetails` group is painted with the same identity materials as the
+   * 0.3.0/0.3.5 probes, a depth-inert identity ground sits underneath, and every
+   * requested point reads a 3x3 pixel window. `detail: 'medium'` keeps the pavement
+   * layers (road, junction base, markings, sidewalk, kerb) and skips buildings,
+   * stops and street furniture, so this pass answers "is a carriageway surface on
+   * top"; building occlusion is measured separately from the OSM footprints by the
+   * audit core.
+   */
+  async mapCoverageAudit(points: Array<{ x: number; y: number }>, options: { detail?: 'medium' | 'full'; tileSize?: number } = {}) {
+    if (!(await this.waitForReveal(20000))) this.revealLoading();
+    const detail = options.detail ?? 'medium';
+    const tileSize = Math.max(256, Math.min(1000, Math.round(options.tileSize ?? 500)));
+    const started = performance.now();
+    const previousTarget = this.renderer.getRenderTarget();
+    const previousClear = this.renderer.getClearColor(new THREE.Color());
+    const previousAlpha = this.renderer.getClearAlpha();
+    const previousAuditing = this.auditing;
+    this.auditing = true;
+    const target = new THREE.WebGLRenderTarget(tileSize, tileSize, { depthBuffer: true, stencilBuffer: false });
+    const camera = new THREE.OrthographicCamera(-tileSize / 2, tileSize / 2, tileSize / 2, -tileSize / 2, 0.1, 600);
+    const pixels = new Uint8Array(tileSize * tileSize * 4);
+    const auditScene = new THREE.Scene();
+    const bounds = points.reduce((box, point) => ({
+      minX: Math.min(box.minX, point.x), maxX: Math.max(box.maxX, point.x),
+      minY: Math.min(box.minY, point.y), maxY: Math.max(box.maxY, point.y),
+    }), { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+    const groundWidth = Math.max(500, bounds.maxX - bounds.minX + 200), groundDepth = Math.max(500, bounds.maxY - bounds.minY + 200);
+    const groundGeometry = new THREE.PlaneGeometry(groundWidth, groundDepth);
+    const groundMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(...COVERAGE_COLORS.ground) });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set((bounds.minX + bounds.maxX) / 2, GROUND_LAYER.y, -(bounds.minY + bounds.maxY) / 2);
+    ground.renderOrder = GROUND_LAYER.renderOrder;
+    groundMaterial.depthTest = false; groundMaterial.depthWrite = false;
+    auditScene.add(ground);
+
+    const categories: SurfaceCategory[] = new Array(points.length).fill('unknown');
+    const tiles: Array<{ key: string; points: number; buildMs: number; renderMs: number; triangles: number }> = [];
+    const failedTiles: Array<{ key: string; error: string }> = [];
+    const byKey = new Map<string, number[]>();
+    points.forEach((point, index) => {
+      const key = `${Math.floor(point.x / this.manifest.chunkSize)},${Math.floor(point.y / this.manifest.chunkSize)}`;
+      const list = byKey.get(key);
+      if (list) list.push(index); else byKey.set(key, [index]);
+    });
+    const chunkByKey = new Map(this.manifest.chunks.map(chunk => [chunk.key, chunk]));
+    let missingChunks = 0, renders = 0, triangles = 0;
+    const readCategory = (x: number, y: number): SurfaceCategory => {
+      const px = Math.min(tileSize - 1, Math.max(0, Math.floor(x)));
+      const py = Math.min(tileSize - 1, Math.max(0, Math.floor(y)));
+      const centerOffset = (py * tileSize + px) * 4;
+      const center = categoryOfPixel(pixels[centerOffset], pixels[centerOffset + 1], pixels[centerOffset + 2], pixels[centerOffset + 3]);
+      // A raster seam can put a neighbouring triangle on the sampled pixel; keep the
+      // 3x3 tolerance only when the centre is a background/ground/unknown pixel.
+      if (center === 'road' || center === 'paint' || center === 'building' || center === 'sidewalk') return center;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const x2 = Math.min(tileSize - 1, Math.max(0, px + dx)), y2 = Math.min(tileSize - 1, Math.max(0, py + dy));
+          const offset = (y2 * tileSize + x2) * 4;
+          const candidate = categoryOfPixel(pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]);
+          if (candidate === 'road' || candidate === 'paint') return candidate;
+          if (candidate === 'sidewalk' && center !== 'ground') return candidate;
+        }
+      }
+      return center;
+    };
+
+    try {
+      for (const [key, indices] of byKey) {
+        const chunk = chunkByKey.get(key);
+        if (!chunk) { missingChunks += indices.length; continue; }
+        const buildStarted = performance.now();
+        let group: THREE.Group | null = null;
+        try {
+          const data = await this.chunkDataFor(chunk);
+          group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, undefined, this.terminalClearRect);
+          auditScene.add(group);
+          this.paintCoverage(group);
+          const [gx, gy] = key.split(',').map(Number);
+          const centerX = gx * this.manifest.chunkSize + this.manifest.chunkSize / 2;
+          const centerY = gy * this.manifest.chunkSize + this.manifest.chunkSize / 2;
+          camera.position.set(centerX, 200, -centerY);
+          camera.up.set(0, 0, -1);
+          camera.lookAt(centerX, 0, -centerY);
+          camera.updateMatrixWorld();
+          const renderStarted = performance.now();
+          this.renderer.setRenderTarget(target);
+          this.renderer.setClearColor(0x0000ff, 1);
+          this.renderer.clear(true, true, false);
+          this.renderer.render(auditScene, camera);
+          this.renderer.readRenderTargetPixels(target, 0, 0, tileSize, tileSize, pixels);
+          this.renderer.setRenderTarget(null);
+          renders++;
+          triangles += this.renderer.info.render.triangles;
+          const buildMs = performance.now() - buildStarted;
+          const renderMs = performance.now() - renderStarted;
+          for (const index of indices) {
+            categories[index] = readCategory(points[index].x - gx * this.manifest.chunkSize, points[index].y - gy * this.manifest.chunkSize);
+          }
+          tiles.push({ key, points: indices.length, buildMs: Math.round(buildMs), renderMs: Math.round(renderMs), triangles: this.renderer.info.render.triangles });
+        } finally {
+          if (group) { auditScene.remove(group); this.restoreCoverage(group); disposeObject(group); }
+          for (const material of this.coverageIdMaterials.values()) material.dispose();
+          this.coverageIdMaterials.clear();
+        }
+      }
+    } finally {
+      target.dispose();
+      groundGeometry.dispose();
+      groundMaterial.dispose();
+      this.renderer.setRenderTarget(previousTarget);
+      this.renderer.setClearColor(previousClear, previousAlpha);
+      this.auditing = previousAuditing;
+    }
+    return {
+      categories, tiles, failedTiles, missingChunks, renders, triangles,
+      quality: this.quality, detail,
+      elapsedMs: Math.round(performance.now() - started),
+    };
+  }
+
+  /**
+   * Human-readable orthographic frame centred on an arbitrary world coordinate.
+   * Builds the chunk under the point plus its eight neighbours with normal materials
+   * and burns a 5 m grid, a scale bar and the coordinate into the display canvas.
+   * Audit-only: it never touches the live scene or the stream.
+   */
+  async auditSnapshot(options: { x: number; y: number; widthMeters?: number; title?: string }) {
+    const widthMeters = Math.max(20, Math.min(400, options.widthMeters ?? 120));
+    const display = this.display, context = this.displayContext;
+    const width = display.width, height = display.height;
+    if (width < 2 || height < 2) throw new Error('Audit snapshot needs a sized display canvas');
+    if (this.loadingMasked && !(await this.waitForReveal(20_000))) this.revealLoading();
+    const started = performance.now();
+    const aspect = width / height;
+    const heightMeters = widthMeters / aspect;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xb9cdd0);
+    const groundGeometry = new THREE.PlaneGeometry(widthMeters * 3, heightMeters * 3);
+    const groundMaterial = this.groundMaterial(this.quality);
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(options.x, GROUND_LAYER.y, -options.y);
+    applyGroundLayer(ground, groundMaterial as THREE.Material);
+    scene.add(ground);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x7d8d82, 3.4));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const sun = new THREE.DirectionalLight(0xffffff, 3.0);
+    sun.position.set(options.x - 90, 180, -options.y + 70);
+    scene.add(sun);
+    const chunkByKey = new Map(this.manifest.chunks.map(chunk => [chunk.key, chunk]));
+    const chunkSize = this.manifest.chunkSize;
+    const gx = Math.floor(options.x / chunkSize), gy = Math.floor(options.y / chunkSize);
+    const groups: THREE.Group[] = [];
+    const footprints: Array<Array<{ x: number; y: number }>> = [];
+    let built = 0;
+    // Landmark buildings are excluded from the per-chunk building mesh and built from
+    // `driving.landmarks` instead; without this group a landmark station block would be
+    // invisible in the audit frame even though the shipped scene draws it.
+    const landmarkGroup = buildLandmarks(this.driving.landmarks, this.quality, this.landmarkHeadings());
+    scene.add(landmarkGroup);
+    try {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const chunk = chunkByKey.get(`${gx + dx},${gy + dy}`);
+          if (!chunk) continue;
+          const data = await this.chunkDataFor(chunk);
+          for (const building of data.buildings) footprints.push(building.polygon);
+          const group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, 'full', this.route.name, undefined, this.terminalClearRect);
+          setShadow(group, false);
+          scene.add(group);
+          groups.push(group);
+          built++;
+        }
+      }
+      const camera = new THREE.OrthographicCamera(-widthMeters / 2, widthMeters / 2, heightMeters / 2, -heightMeters / 2, 0.1, 800);
+      camera.position.set(options.x, 300, -options.y);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(options.x, 0, -options.y);
+      camera.updateMatrixWorld();
+      const previousAuditing = this.auditing;
+      this.auditing = true;
+      // Render into an offscreen target and copy the pixels bottom-up into the 2D
+      // display: reading the live canvas here would race the running RAF loop.
+      const target = new THREE.WebGLRenderTarget(width, height, { depthBuffer: true, stencilBuffer: false });
+      const pixels = new Uint8Array(width * height * 4);
+      try {
+        this.renderer.setRenderTarget(target);
+        this.renderer.clear(true, true, false);
+        this.renderer.render(scene, camera);
+        this.renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+        this.renderer.setRenderTarget(null);
+        const image = context.createImageData(width, height);
+        for (let row = 0; row < height; row++) {
+          const source = (height - 1 - row) * width * 4;
+          image.data.set(pixels.subarray(source, source + width * 4), row * width * 4);
+        }
+        context.putImageData(image, 0, 0);
+      } finally {
+        target.dispose();
+        this.renderer.setRenderTarget(null);
+        this.auditing = previousAuditing;
+      }
+    } finally {
+      for (const group of groups) { scene.remove(group); disposeObject(group); }
+      scene.remove(landmarkGroup); disposeObject(landmarkGroup);
+      groundGeometry.dispose();
+      disposeMaterial(groundMaterial as THREE.Material);
+    }
+    // 5 m grid + 20 m scale bar + title/coordinate, matching the top-down proof frames.
+    const pixelsPerMetre = width / widthMeters;
+    context.strokeStyle = 'rgba(255,255,255,0.30)';
+    context.lineWidth = Math.max(1, width / 1120);
+    const step = 5 * pixelsPerMetre;
+    for (let x = width / 2 % step; x <= width; x += step) { context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke(); }
+    for (let y = height / 2 % step; y <= height; y += step) { context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke(); }
+    const barLength = 20 * pixelsPerMetre, barX = width - barLength - 28, barY = height - 28;
+    context.strokeStyle = 'rgba(255,255,255,0.95)'; context.lineWidth = 4;
+    context.beginPath(); context.moveTo(barX, barY); context.lineTo(barX + barLength, barY); context.stroke();
+    context.beginPath(); context.moveTo(barX, barY - 7); context.lineTo(barX, barY + 7); context.moveTo(barX + barLength, barY - 7); context.lineTo(barX + barLength, barY + 7); context.stroke();
+    const font = Math.max(13, Math.round(width / 64));
+    context.font = `600 ${font}px sans-serif`; context.fillStyle = 'rgba(255,255,255,0.95)';
+    context.textAlign = 'right'; context.fillText('20 m', barX + barLength, barY - 12);
+    context.textAlign = 'left'; context.font = `600 ${font + 2}px sans-serif`;
+    context.fillText(options.title ?? `审计实拍 · x=${options.x.toFixed(1)} y=${options.y.toFixed(1)}`, 18, font + 14);
+    // Building footprints as a thin red outline: the identity of a dark roof over a
+    // carriageway is otherwise hard to read in a top-down frame.
+    const projectX = (x: number) => (x - options.x) / widthMeters * width + width / 2;
+    const projectY = (y: number) => height / 2 - (y - options.y) / heightMeters * height;
+    const contains = (polygon: Array<{ x: number; y: number }>, x: number, y: number) => {
+      let hit = false;
+      for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index++) {
+        const a = polygon[index], b = polygon[previous];
+        if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+      }
+      return hit;
+    };
+    for (const polygon of footprints) {
+      if (polygon.length < 3) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const point of polygon) { minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x); minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y); }
+      if (maxX < options.x - widthMeters / 2 || minX > options.x + widthMeters / 2 || maxY < options.y - heightMeters / 2 || minY > options.y + heightMeters / 2) continue;
+      const highlight = contains(polygon, options.x, options.y);
+      context.strokeStyle = highlight ? 'rgba(255,48,48,0.98)' : 'rgba(255,130,130,0.30)';
+      context.lineWidth = highlight ? 3 : 1;
+      context.beginPath();
+      polygon.forEach((point, index) => {
+        const px = projectX(point.x), py = projectY(point.y);
+        if (index) context.lineTo(px, py); else context.moveTo(px, py);
+      });
+      context.closePath();
+      context.stroke();
+    }
+    // Crosshair on the audited coordinate.
+    context.strokeStyle = 'rgba(255,80,80,0.95)'; context.lineWidth = 2;
+    context.beginPath(); context.arc(width / 2, height / 2, 14, 0, Math.PI * 2); context.stroke();
+    context.beginPath(); context.moveTo(width / 2 - 22, height / 2); context.lineTo(width / 2 + 22, height / 2); context.moveTo(width / 2, height / 2 - 22); context.lineTo(width / 2, height / 2 + 22); context.stroke();
+    return {
+      dataUrl: display.toDataURL('image/png'), x: options.x, y: options.y,
+      widthMeters, heightMeters: Number(heightMeters.toFixed(2)), pixelsPerMetre: Number(pixelsPerMetre.toFixed(2)),
+      gridStepM: 5, scaleBarMeters: 20, chunks: built, elapsedMs: Math.round(performance.now() - started),
+    };
+  }
+
   /** Orthographic top-down proof frame with a 1 m grid and a 10 m scale bar burnt in. */
   topDownSnapshot(options: { distance?: number; widthMeters?: number; title?: string } = {}) {
     const distance = Math.max(0, Math.min(this.routeTotal, options.distance ?? 0));

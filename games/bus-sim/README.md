@@ -6,6 +6,26 @@
 - 修法：场景保存构造时的 livery，`setQuality()` 及任何重建车体的路径都用同一份；`buildK8Bus` 把实际涂装写进 `root.userData.livery`，`scene.diagnostics().busLivery` 读**实际构建结果**而不是存储字段——这样以后重建再漏传会直接被断言抓住。
 - 断言：`tests/livery.test.ts`（M584/M198/默认 M288、跨画质一致）；`tests/ui-048.spec.ts` 新增真实构建 shell 用例：M584 回程切 medium→high 两次仍 M584，切回 M288 仍 M288，M198 切 medium→high 仍 M198，证据 `livery-switch.json`。
 
+## 走廊地图建模合理性审计（W42，0.4.12 基线）
+
+七项机器审计，覆盖 6 条线两侧 400 m 走廊（M288/M198/M584 × 去/回）：**2,927 条可行驶 way / 843.1 km / 82,902 个 10 m 采样点**。
+
+- 报告：[`maps/audit-0.4.12.md`](./maps/audit-0.4.12.md)；机器可读：[`maps/audit-0.4.12.json`](./maps/audit-0.4.12.json)；阈值：[`maps/audit-thresholds.json`](./maps/audit-thresholds.json)（`pending-approval`，批准后 gate 生效）。
+- 复现：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张证据图，默认写 `/root/bus-map-audit-evidence/`）。
+- 快速门禁：`npx vitest run games/bus-sim/tests/map-audit-gate.test.ts`（校验已提交 JSON 的结构与冻结输入哈希，秒级）。
+
+| 项目 | 0.4.12 实测 |
+|---|---|
+| 表面覆盖 / 完全缺失 way | **100%**（82,902/82,902）/ **0 条** |
+| 可见覆盖 | **99.37%**（缺口是建筑压路，见下） |
+| 严格凭空造路 | **0 ㎡**；已登记高德补线 footprint 543 ㎡（单列） |
+| 宽度偏差 >20% | **0 条**（同一 OSM 映射，属一致性检查） |
+| 高差 >1 cm / 缝隙 >0.1 m | **0 / 5** 个横断面（最大高差 8.4 mm） |
+| 孤立人行道面片 | **0 个**（另 3 个孤立沥青面片均为 OSM 短头/独立 service 路） |
+| 路口接入 <3 臂 | **0 个**（3,143 个 OSM 路口全部 ≥3 臂） |
+
+最大发现：M288 把 **12 个地下建筑（11 座地铁站 + 1 个地下商场）**画成 3 m 高建筑压在路面上（地下 footprint 30,085 ㎡，其中 12,017 ㎡在公交线路上，占 M288 线路采样 3.95%）。两处成因：`M288_LANDMARKS` 固定清单 5 个地下站绕过 `build-driving.mjs` 的 underground 过滤；m288 group 又缺 `dataQuality.skipUndergroundBuildings`。本件只审计，不改渲染。
+
 ## 0.4.11：孤立铺装碎片清零 + 皇庭广场场站结构可读
 
 ### A. 孤立铺装碎片（M584 回程 市健研中心 右侧）
