@@ -129,6 +129,35 @@ function mergeStopEntries(entries) {
   return merged;
 }
 
+
+/** Split a straight plan segment at 500 m chunk borders (Liang–Barsky per chunk). */
+function chunkSplitSegment(a, b) {
+  const pieces = [];
+  const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
+  const minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  for (let gx = Math.floor(minX / 500); gx <= Math.floor((maxX - 1e-9) / 500); gx++) {
+    for (let gy = Math.floor(minY / 500); gy <= Math.floor((maxY - 1e-9) / 500); gy++) {
+      const x0 = gx * 500, x1 = x0 + 500, y0 = gy * 500, y1 = y0 + 500;
+      let t0 = 0, t1 = 1, ok = true;
+      const p = [-dx, dx, -dy, dy];
+      const q = [a.x - x0, x1 - a.x, a.y - y0, y1 - a.y];
+      for (let index = 0; index < 4; index++) {
+        if (p[index] === 0) { if (q[index] < 0) { ok = false; break; } continue; }
+        const r = q[index] / p[index];
+        if (p[index] < 0) { if (r > t1) { ok = false; break; } if (r > t0) t0 = r; }
+        else { if (r < t0) { ok = false; break; } if (r < t1) t1 = r; }
+      }
+      if (!ok || t1 - t0 < 1e-9) continue;
+      pieces.push({
+        key: `${gx},${gy}`,
+        a: { x: a.x + dx * t0, y: a.y + dy * t0 },
+        b: { x: a.x + dx * t1, y: a.y + dy * t1 },
+      });
+    }
+  }
+  return pieces;
+}
 export function buildPacks(groupId = 'm288') {
   const group = GROUPS[groupId];
   if (!group) throw new Error(`Unknown line group ${groupId}`);
@@ -163,15 +192,21 @@ export function buildPacks(groupId = 'm288') {
       const profile = roadProfile(way.tags);
       if (!profile) continue;
       for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1], b = points[i], mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        chunk(chunkKey(mid)).roads.push({
-          wayId: String(way.id),
-          a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, width: profile.width,
-          highway: profile.highway, source: profile.source,
-          oneway: profile.oneway !== 0,
-          lanes: profile.forward + profile.backward,
-          laneWidth: profile.laneWidth,
-        });
+        const a = points[i - 1], b = points[i];
+        // Split every road segment at the 500 m chunk boundaries. Filing a segment under its
+        // midpoint used to leave up to 250 m of carriageway inside a chunk whose own sidewalk
+        // builder could not see it — the light "slab over the road" at M288 8,435 m and M584
+        // 11,855 m. Per-chunk clipping keeps road and kerb data in the same chunk.
+        for (const piece of chunkSplitSegment(a, b)) {
+          chunk(piece.key).roads.push({
+            wayId: String(way.id),
+            a: piece.a, b: piece.b, width: profile.width,
+            highway: profile.highway, source: profile.source,
+            oneway: profile.oneway !== 0,
+            lanes: profile.forward + profile.backward,
+            laneWidth: profile.laneWidth,
+          });
+        }
       }
     } else if (way.kind === 'building' && points.length >= 4) {
       if (group.dataQuality?.skipUndergroundBuildings && isUndergroundBuilding(way.tags)) continue;

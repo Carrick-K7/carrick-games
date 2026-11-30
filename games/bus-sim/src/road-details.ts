@@ -20,8 +20,16 @@ export function getMarkingWidthScale() { return markingWidthScale; }
 const CURB_TOP = 0.17;
 const WALK_TOP = 0.16;
 const UP = new THREE.Vector3(0, 1, 0);
-const SIDEWALK_HIGHWAYS = new Set(['primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'residential', 'living_street', 'unclassified']);
-const HIGHWAY_RANK: Record<string, number> = { motorway: 5, trunk: 4, primary: 3, secondary: 3, tertiary: 2, residential: 1, living_street: 1, unclassified: 1, service: 0 };
+// Slip lanes are carriageways, not footpaths: giving a 3.5 m right-turn lane a 1.6 m kerb and
+// sidewalk on both sides was what put light "slabs" on top of the main road at 岗厦.
+const SIDEWALK_HIGHWAYS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified']);
+// A link road is the same asphalt plane as its parent class; the old -1 rank dropped it 1.5 mm
+// per class below the mainline and read as a sunken, separate fragment at every merge.
+const HIGHWAY_RANK: Record<string, number> = {
+  motorway: 5, motorway_link: 5, trunk: 4, trunk_link: 4,
+  primary: 3, primary_link: 3, secondary: 3, secondary_link: 3,
+  tertiary: 2, tertiary_link: 2, residential: 1, living_street: 1, unclassified: 1, service: 0,
+};
 
 /** Height of a carriageway surface. Paint must stay above every rank. */
 export function roadSurfaceY(highway: string) {
@@ -79,12 +87,31 @@ function buildingMaterial(kind: MaterialKind, quality: QualityLevel) {
   return new THREE.MeshLambertMaterial({ color: map ? 0xffffff : COLORS[kind], map });
 }
 
+export interface RecordedPiece {
+  kind: string;
+  /** World height of the flat piece; vertical wall pieces are never recorded. */
+  y: number;
+  /** Plan coordinates (x, y) matching RoadSegment and route points. */
+  points: Array<{ x: number; y: number }>;
+  wayId?: string;
+}
+export type PieceRecorder = (piece: RecordedPiece) => void;
+
 class MeshBuilder {
   private readonly positions: number[] = [];
   private readonly indices: number[] = [];
+  wayId?: string;
+  constructor(private readonly recorder?: PieceRecorder, readonly label = '') {}
   get empty() { return this.indices.length === 0; }
   get triangleCount() { return this.indices.length / 3; }
   private pushWorld(point: THREE.Vector3) { this.positions.push(point.x, point.y, point.z); return this.positions.length / 3 - 1; }
+  /** Record a flat piece for the surface audit; vertical faces (kerbs, walls) are skipped. */
+  private record(points: THREE.Vector3[]) {
+    if (!this.recorder || points.length < 3) return;
+    const y = points[0].y;
+    if (points.some(point => Math.abs(point.y - y) > 1e-6)) return;
+    this.recorder({ kind: this.label, y, points: points.map(point => ({ x: point.x, y: -point.z })), wayId: this.wayId });
+  }
   quad(points: THREE.Vector3[], hint: THREE.Vector3 = UP) {
     if (points.length !== 4) return;
     const normal = new THREE.Vector3().subVectors(points[1], points[0]).cross(new THREE.Vector3().subVectors(points[2], points[0]));
@@ -92,6 +119,7 @@ class MeshBuilder {
     const index = this.positions.length / 3;
     for (const point of ordered) this.pushWorld(point);
     this.indices.push(index, index + 1, index + 2, index, index + 2, index + 3);
+    this.record(ordered);
   }
   polygon(points: THREE.Vector3[], hint: THREE.Vector3 = UP) {
     if (points.length < 3) return;
@@ -100,6 +128,7 @@ class MeshBuilder {
     const index = this.positions.length / 3;
     for (const point of ordered) this.pushWorld(point);
     for (let i = 1; i < ordered.length - 1; i++) this.indices.push(index, index + i, index + i + 1);
+    this.record(ordered);
   }
   triangle(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, hint: THREE.Vector3 = UP) {
     const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
@@ -107,6 +136,7 @@ class MeshBuilder {
     const index = this.positions.length / 3;
     for (const point of ordered) this.pushWorld(point);
     this.indices.push(index, index + 1, index + 2);
+    this.record(ordered);
   }
   /** Triangulate a star-shaped junction boundary from its centre; always exactly one layer. */
   fan(center: THREE.Vector3, boundary: THREE.Vector3[], hint: THREE.Vector3 = UP) {
@@ -141,12 +171,11 @@ function worldDirection(direction: THREE.Vector2) { return new THREE.Vector3(dir
 function nodeKey(point: THREE.Vector2) { return `${Math.round(point.x * 100)}:${Math.round(point.y * 100)}`; }
 function hashString(value: string) { let hash = 0; for (const character of value) hash = (hash * 31 + character.charCodeAt(0)) | 0; return Math.abs(hash); }
 function roadRank(highway: string) {
-  const base = HIGHWAY_RANK[highway] ?? 1;
-  return highway.endsWith('_link') ? Math.max(0, base - 1) : base;
+  return HIGHWAY_RANK[highway] ?? 1;
 }
 function polygonToWorld(points: THREE.Vector2[], y: number) { return points.map(point => world(point, y)); }
 
-interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: number; dir: THREE.Vector2; width: number; highway: string; oneway: boolean; lanes: number; laneWidth: number; }
+interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: number; dir: THREE.Vector2; width: number; highway: string; oneway: boolean; lanes: number; laneWidth: number; wayId?: string; }
 interface RoadEnd { road: RoadMeta; atStart: boolean; node: THREE.Vector2; dir: THREE.Vector2; halfWidth: number; trim: number; }
 interface Junction { key: string; node: THREE.Vector2; boundary: THREE.Vector2[]; hull: THREE.Vector2[]; center: THREE.Vector2; }
 interface Network { metas: RoadMeta[]; ends: Map<string, RoadEnd[]>; endA: RoadEnd[]; endB: RoadEnd[]; junctions: Map<string, Junction>; }
@@ -180,7 +209,7 @@ function buildNetwork(roads: RoadSegment[]): Network {
     return {
       index, a, b, length, dir: new THREE.Vector2((b.x - a.x) / length, (b.y - a.y) / length),
       width: Math.max(3, road.width), highway: road.highway,
-      oneway: road.oneway ?? false, lanes: Math.max(1, road.lanes ?? 2), laneWidth: road.laneWidth ?? 3.5,
+      oneway: road.oneway ?? false, lanes: Math.max(1, road.lanes ?? 2), laneWidth: road.laneWidth ?? 3.5, wayId: road.wayId,
     };
   });
   const ends = new Map<string, RoadEnd[]>();
@@ -312,8 +341,51 @@ function offsetPolyline(points: THREE.Vector2[], offset: number) {
   }
   return output;
 }
-function addStrip(builder: MeshBuilder, inner: THREE.Vector2[], outer: THREE.Vector2[], y: number) {
-  for (let index = 0; index < inner.length - 1; index++) builder.quad([world(inner[index], y), world(outer[index], y), world(outer[index + 1], y), world(inner[index + 1], y)]);
+interface ClipRect { minX: number; minY: number; maxX: number; maxY: number }
+
+/** Sutherland–Hodgman clip of a plan polygon against a chunk rectangle. Keeps sidewalk strips
+ * from one 500 m chunk spilling into a neighbour's carriageway where its own road data cannot
+ * clip them (seen as a wide light slab crossing a primary road at M288 8,435 m). */
+function clipToRect(points: THREE.Vector2[], rect: ClipRect): THREE.Vector2[] {
+  let output = points.map(point => point.clone());
+  const edges: Array<{ inside: (p: THREE.Vector2) => boolean; at: (a: THREE.Vector2, b: THREE.Vector2) => THREE.Vector2 }> = [
+    { inside: p => p.x >= rect.minX, at: (a, b) => new THREE.Vector2(rect.minX, a.y + (b.y - a.y) * (rect.minX - a.x) / (b.x - a.x)) },
+    { inside: p => p.x <= rect.maxX, at: (a, b) => new THREE.Vector2(rect.maxX, a.y + (b.y - a.y) * (rect.maxX - a.x) / (b.x - a.x)) },
+    { inside: p => p.y >= rect.minY, at: (a, b) => new THREE.Vector2(a.x + (b.x - a.x) * (rect.minY - a.y) / (b.y - a.y), rect.minY) },
+    { inside: p => p.y <= rect.maxY, at: (a, b) => new THREE.Vector2(a.x + (b.x - a.x) * (rect.maxY - a.y) / (b.y - a.y), rect.maxY) },
+  ];
+  for (const edge of edges) {
+    if (!output.length) return output;
+    const input = output;
+    output = [];
+    for (let index = 0; index < input.length; index++) {
+      const a = input[index], b = input[(index + 1) % input.length];
+      const aIn = edge.inside(a), bIn = edge.inside(b);
+      if (aIn) output.push(a);
+      if (aIn !== bIn) output.push(edge.at(a, b));
+    }
+  }
+  return output;
+}
+
+/** True when the quad touches carriageway asphalt: any sample inside asphalt or any asphalt
+ * corner inside the quad. Both directions matter — a sidewalk strip can cross a road corner
+ * without any of its own corners landing inside the road. */
+type PieceBlocker = (points: Array<{ x: number; y: number }>) => boolean;
+function quadBlocked(blocker: PieceBlocker | undefined, points: THREE.Vector2[]) {
+  return blocker ? blocker(points) : false;
+}
+function addStrip(builder: MeshBuilder, inner: THREE.Vector2[], outer: THREE.Vector2[], y: number, blocked?: PieceBlocker, clip?: ClipRect) {
+  for (let index = 0; index < inner.length - 1; index++) {
+    const quad = [inner[index], outer[index], outer[index + 1], inner[index + 1]];
+    if (quadBlocked(blocked, quad)) continue;
+    if (clip) {
+      const clipped = clipToRect(quad, clip);
+      if (clipped.length >= 3) builder.polygon(polygonToWorld(clipped, y));
+      continue;
+    }
+    builder.quad([world(inner[index], y), world(outer[index], y), world(outer[index + 1], y), world(inner[index + 1], y)]);
+  }
 }
 function addWall(builder: MeshBuilder, points: THREE.Vector2[], yBottom: number, yTop: number, outward: THREE.Vector2) {
   const hint = worldDirection(outward);
@@ -356,7 +428,9 @@ function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuil
     if (from.distanceTo(to) < 0.05) continue;
     const normal = new THREE.Vector2(-meta.dir.y, meta.dir.x).multiplyScalar(meta.width / 2);
     const polygon = [from.clone().add(normal), to.clone().add(normal), to.clone().sub(normal), from.clone().sub(normal)];
+    builder.wayId = meta.wayId;
     builder.polygon(polygonToWorld(polygon, roadSurfaceY(meta.highway)));
+    builder.wayId = undefined;
   }
   // A gentle bend inside one way is not classified as a junction (both dirs are nearly
   // opposite), so its two quads meet with a small grass wedge on the outer side. 0.4.0
@@ -365,7 +439,7 @@ function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuil
   for (const [key, list] of network.ends) {
     if (list.length !== 2 || network.junctions.has(key)) continue;
     if (list[0].dir.dot(list[1].dir) < -0.9995) continue;
-    const radius = Math.max(list[0].halfWidth, list[1].halfWidth);
+    const radius = Math.max(list[0].halfWidth, list[1].halfWidth) + 0.6;
     const node = list[0].node;
     const y = ROAD_Y - 0.0007;
     const ring: THREE.Vector3[] = [];
@@ -388,22 +462,35 @@ function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuil
         end.node.clone().addScaledVector(normal, -end.halfWidth),
         stub.clone().addScaledVector(normal, -end.halfWidth),
       ];
+      base.wayId = end.road.wayId;
       base.polygon(polygonToWorld(quad, ROAD_Y - 0.0009));
+      base.wayId = undefined;
     }
     // Exact fan over the trimmed stub corners: this is the visible junction surface.
     const y = ROAD_Y + 0.0002 + (hashString(junction.key) % 5) * 0.0004;
     const boundary = junction.boundary.map(point => world(point, y));
     builder.fan(world(junction.node, y), boundary);
+    // Safety disk just under every rank: the fan is a chord polygon and the trimmed stubs can
+    // leave a grass hole between the chords and the real carriageway edge (0.4.3 measured them
+    // at 1,210 m on M288 and 830 m on M198 inbound). Asphalt base fills it instead of grass.
+    const ends = network.ends.get(junction.key) ?? [];
+    const diskRadius = Math.max(...ends.map(end => end.halfWidth), 3) + 0.6;
+    const disk: THREE.Vector3[] = [];
+    for (let index = 0; index < 16; index++) {
+      const angle = index / 16 * Math.PI * 2;
+      disk.push(world(new THREE.Vector2(junction.node.x + Math.cos(angle) * diskRadius, junction.node.y + Math.sin(angle) * diskRadius), ROAD_Y - 0.0008));
+    }
+    base.fan(world(junction.node, ROAD_Y - 0.0008), disk);
     // Convex-hull underlay, below every carriageway rank and pushed further away in depth:
     // where the exact fan leaves a wedge, this asphalt base fills it instead of grass.
     if (junction.hull.length >= 3) base.fan(world(junction.center, ROAD_Y - 0.0006), junction.hull.map(point => world(point, ROAD_Y - 0.0006)));
   }
 }
-function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuilder, curb: MeshBuilder) {
+function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuilder, curb: MeshBuilder, blocked?: PieceBlocker, clip?: ClipRect) {
   if (!SIDEWALK_HIGHWAYS.has(run.highway)) return;
   const distances = cumulativeDistances(run.points), total = distances[distances.length - 1];
-  const from = run.startEnd.trim > 0.01 ? run.startEnd.trim + 0.25 : 0;
-  const to = run.endEnd.trim > 0.01 ? total - run.endEnd.trim - 0.25 : total;
+  const from = run.startEnd.trim > 0.01 ? run.startEnd.trim + 1.2 : 0;
+  const to = run.endEnd.trim > 0.01 ? total - run.endEnd.trim - 1.2 : total;
   if (to - from < 3) return;
   const points = slicePolyline(run.points, from, to);
   if (points.length < 2) return;
@@ -413,8 +500,8 @@ function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuild
     const curbInner = offsetPolyline(points, side * (halfWidth + 0.02));
     const walkInner = offsetPolyline(points, side * (halfWidth + 0.17));
     const walkOuter = offsetPolyline(points, side * (halfWidth + 0.17 + walkWidth));
-    if (settings.sidewalkDetail >= 1) addStrip(curb, curbInner, walkInner, CURB_TOP);
-    addStrip(sidewalk, walkInner, walkOuter, WALK_TOP);
+    if (settings.sidewalkDetail >= 1) addStrip(curb, curbInner, walkInner, CURB_TOP, blocked, clip);
+    addStrip(sidewalk, walkInner, walkOuter, WALK_TOP, blocked, clip);
     // Kerb face toward the carriageway: this is the visible 15 cm step, never a floating slab.
     const faceNormals: THREE.Vector2[] = [];
     for (let index = 0; index < points.length - 1; index++) {
@@ -422,6 +509,8 @@ function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuild
       faceNormals.push(new THREE.Vector2(-dy / length, dx / length).multiplyScalar(-side));
     }
     for (let index = 0; index < points.length - 1; index++) {
+      if (blocked && blocked([curbInner[index], curbInner[index + 1]])) continue;
+      if (clip && (curbInner[index].x < clip.minX || curbInner[index].x > clip.maxX || curbInner[index].y < clip.minY || curbInner[index].y > clip.maxY)) continue;
       curb.quad([world(curbInner[index], ROAD_Y + 0.002), world(curbInner[index + 1], ROAD_Y + 0.002), world(curbInner[index + 1], CURB_TOP), world(curbInner[index], CURB_TOP)], worldDirection(faceNormals[index]));
       if (settings.sidewalkDetail >= 2) sidewalk.quad([world(walkOuter[index], 0), world(walkOuter[index + 1], 0), world(walkOuter[index + 1], WALK_TOP), world(walkOuter[index], WALK_TOP)], worldDirection(faceNormals[index].clone().negate()));
     }
@@ -656,20 +745,108 @@ function buildingColor(id: string) {
   return (['building-a', 'building-b', 'building-c'] as const)[Math.abs(hash) % 3];
 }
 
+/**
+ * Render-free surface inventory for the 5 m cross-section gate. Runs the exact builders the
+ * scene uses (road quads, junction fan/stub/hull/base, sidewalks and kerbs) and records every
+ * flat piece with its height and way id, so the audit cannot drift from what is drawn.
+ */
+function polygonContains(points: Array<{ x: number; y: number }>, x: number, y: number) {
+  let hit = false;
+  for (let index = 0, previous = points.length - 1; index < points.length; previous = index++) {
+    const a = points[index], b = points[previous];
+    if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+
+function segmentsIntersect(a1: { x: number; y: number }, a2: { x: number; y: number }, b1: { x: number; y: number }, b2: { x: number; y: number }) {
+  const cross = (o: { x: number; y: number }, p: { x: number; y: number }, q: { x: number; y: number }) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  const d1 = cross(b1, b2, a1), d2 = cross(b1, b2, a2), d3 = cross(a1, a2, b1), d4 = cross(a1, a2, b2);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+}
+
+function asphalBlocker(pieces: RecordedPiece[]): PieceBlocker {
+  const boxes = pieces.map(piece => {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const point of piece.points) {
+      if (point.x < minX) minX = point.x;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.y > maxY) maxY = point.y;
+    }
+    return { piece, minX, minY, maxX, maxY };
+  });
+  return (points) => {
+    const samples = [...points];
+    for (let index = 0; index < points.length; index++) {
+      const next = points[(index + 1) % points.length];
+      samples.push({ x: (points[index].x + next.x) / 2, y: (points[index].y + next.y) / 2 });
+    }
+    samples.push({ x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length });
+    let edgesCross = false;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const point of points) {
+      if (point.x < minX) minX = point.x;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.y > maxY) maxY = point.y;
+    }
+    for (const box of boxes) {
+      if (box.maxX < minX || box.minX > maxX || box.maxY < minY || box.minY > maxY) continue;
+      if (samples.some(sample => polygonContains(box.piece.points, sample.x, sample.y))) return true;
+      if (box.piece.points.some(point => polygonContains(points, point.x, point.y))) return true;
+      // A long strip can cross a road in a thin sliver that misses every sample: test edges too.
+      for (let a = 0; a < points.length && !edgesCross; a++) {
+        const a1 = points[a], a2 = points[(a + 1) % points.length];
+        for (let b = 0; b < box.piece.points.length; b++) {
+          const b1 = box.piece.points[b], b2 = box.piece.points[(b + 1) % box.piece.points.length];
+          if (segmentsIntersect(a1, a2, b1, b2)) { edgesCross = true; break; }
+        }
+      }
+      if (edgesCross) return true;
+    }
+    return false;
+  };
+}
+
+export function collectChunkSurfacePieces(data: ChunkData, quality: QualityLevel): RecordedPiece[] {
+  const settings = QUALITY[quality];
+  const pieces: RecordedPiece[] = [];
+  const network = buildNetwork(data.roads);
+  const roadPieces: RecordedPiece[] = [];
+  buildRoadSurface(network, new MeshBuilder(piece => roadPieces.push(piece), 'asphalt'), new MeshBuilder(piece => roadPieces.push(piece), 'base'));
+  pieces.push(...roadPieces);
+  const blocked = asphalBlocker(roadPieces);
+  const [gx, gy] = data.key.split(',').map(Number);
+  const clip = { minX: gx * 500, maxX: (gx + 1) * 500, minY: gy * 500, maxY: (gy + 1) * 500 };
+  const runs = buildRuns(network);
+  const sidewalk = new MeshBuilder(piece => pieces.push(piece), 'sidewalk');
+  const curb = new MeshBuilder(piece => pieces.push(piece), 'curb');
+  for (const run of runs) buildSidewalks(run, settings, sidewalk, curb, blocked, clip);
+  return pieces;
+}
+
 export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288') {
   const settings = QUALITY[quality];
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   const network = buildNetwork(data.roads);
-  const asphalt = new MeshBuilder(), junctionBase = new MeshBuilder();
+  const roadPieces: RecordedPiece[] = [];
+  const asphalt = new MeshBuilder(piece => roadPieces.push(piece), 'asphalt');
+  const junctionBase = new MeshBuilder(piece => roadPieces.push(piece), 'base');
   buildRoadSurface(network, asphalt, junctionBase);
   const asphaltMesh = mergeInto(asphalt, 'asphalt', quality, 'road surface');
   if (asphaltMesh) group.add(asphaltMesh);
   const junctionMesh = mergeInto(junctionBase, 'asphalt-base', quality, 'junction base');
   if (junctionMesh) group.add(junctionMesh);
 
+  // Sidewalk bands from neighbouring roads can fold across a carriageway at sharp corners.
+  // Clip them against the chunk's own asphalt so no light slab is ever drawn on the road.
+  const blocked = asphalBlocker(roadPieces);
+  const [gx, gy] = data.key.split(',').map(Number);
+  const clip = { minX: gx * 500, maxX: (gx + 1) * 500, minY: gy * 500, maxY: (gy + 1) * 500 };
   const runs = buildRuns(network);
   const sidewalk = new MeshBuilder(), curb = new MeshBuilder(), white = new MeshBuilder(), yellow = new MeshBuilder();
-  for (const run of runs) buildSidewalks(run, settings, sidewalk, curb);
+  for (const run of runs) buildSidewalks(run, settings, sidewalk, curb, blocked, clip);
   for (const run of runs) buildMarkings(run, settings, white, yellow);
   // Bus-stop bays paint into the same white marking batch, so they must be built before it is merged.
   const stopGroups = data.stops.map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white, lineName));

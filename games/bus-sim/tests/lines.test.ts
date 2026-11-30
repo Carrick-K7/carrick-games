@@ -250,7 +250,9 @@ describe('M288 pack set is untouched by the bidirectional release', () => {
     expect(m288.route.points).toHaveLength(573);
     expect(m288.route.wayIds).toHaveLength(50);
     expect(m288.route.inferredConnectors).toHaveLength(1);
-    expect(m288.manifest.chunks).toHaveLength(266);
+    // 0.4.4 splits road segments at the 500 m chunk borders; two boundary-only chunks gained
+    // their own slice of M288, so the set is 268 while the route itself is unchanged.
+    expect(m288.manifest.chunks).toHaveLength(268);
   });
 
   it('keeps one platform entry per direction and no line tag on the single-line pack set', () => {
