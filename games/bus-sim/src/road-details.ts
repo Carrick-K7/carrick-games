@@ -5,7 +5,7 @@ import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
 import { makeLabel } from './labels';
 import { PAINT_Y, ROAD_BASE_Y, roadSurfaceY as roadSurfaceYForRank } from './surfaces';
 import { planStreetFurniture } from './street-furniture';
-import { stopBodySpec, stopIsTerminal } from './stop-body';
+import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -594,6 +594,23 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   mount.rotation.y = Math.atan2(tangent.x, -tangent.y);
   group.add(mount);
   const category = (object: THREE.Object3D, name: string) => { object.name = name; object.userData.category = name; return object; };
+  // 0.4.11 pavement apron: the platform is deeper than narrow sidewalk bands, so its
+  // outer edge used to stand directly on grass (a light slab reading as a loose board).
+  // The apron fills from the kerb to past the platform edge at walking height and gets
+  // its own vertical kerb, keeping every stop on continuous pavement.
+  const apron = stopApronSpec(spec);
+  const apronMesh = new THREE.Mesh(new THREE.BoxGeometry(apron.depth, apron.height, apron.length), material('sidewalk', quality));
+  apronMesh.position.set(apron.margin / 2, apron.topY - apron.height / 2, 0);
+  mount.add(category(apronMesh, '站台铺装'));
+  const kerbMaterial = material('curb', quality);
+  const outerKerb = new THREE.Mesh(new THREE.BoxGeometry(0.06, apron.height, apron.length), kerbMaterial);
+  outerKerb.position.set(apron.depth - depth / 2 + 0.02, apron.topY - apron.height / 2, 0);
+  mount.add(category(outerKerb, '站台铺装路缘'));
+  for (const z of [-apron.length / 2 + 0.03, apron.length / 2 - 0.03]) {
+    const endKerb = new THREE.Mesh(new THREE.BoxGeometry(apron.depth, apron.height, 0.06), kerbMaterial);
+    endKerb.position.set(apron.margin / 2, apron.topY - apron.height / 2, z);
+    mount.add(category(endKerb, '站台铺装路缘'));
+  }
   const platform = new THREE.Mesh(new THREE.BoxGeometry(depth, spec.platformHeight, length), material('sidewalk', quality));
   // The bottom edge sits on the asphalt: a platform that floats 6 cm above the road
   // reads as a white board, which is exactly what 0.4.8 screenshots showed.

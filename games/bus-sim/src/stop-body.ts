@@ -70,8 +70,35 @@ export function stopBodySpec(input: { terminal: boolean; detail: StopDetail; sid
   };
 }
 
-/** Parts an audit expects at every detail level, per the 0.4.10 acceptance. */
-export const REQUIRED_STOP_PARTS = ['站台面', '站台顶棚', '站牌', '候车座椅'] as const;
+/** Parts an audit expects at every detail level, per the 0.4.10/0.4.11 acceptance. */
+export const REQUIRED_STOP_PARTS = ['站台面', '站台顶棚', '站牌', '候车座椅', '站台铺装', '站台铺装路缘'] as const;
+
+/**
+ * 0.4.11 pavement apron: every platform is deeper (2.2–2.4 m) than some sidewalk
+ * bands (1.35–1.9 m low quality), so its outer edge used to stand on bare grass —
+ * the "grey board lying on the grass" the captain saw. The apron runs from the
+ * kerb out past the platform and gets its own vertical edge, so the platform is
+ * always sitting on continuous pavement instead of floating on grass.
+ */
+export interface StopApronSpec {
+  /** Platform length plus two end margins. */
+  length: number;
+  /** From the kerb to the platform's outer edge plus the outer margin. */
+  depth: number;
+  margin: number;
+  topY: number;
+  height: number;
+}
+
+export function stopApronSpec(spec: StopBodySpec, margin = 0.25): StopApronSpec {
+  return {
+    length: spec.length + margin * 2,
+    depth: spec.depth + margin,
+    margin,
+    topY: 0.16,
+    height: 0.16,
+  };
+}
 
 export function planStopParts(spec: StopBodySpec): Record<string, number> {
   return {
@@ -80,5 +107,7 @@ export function planStopParts(spec: StopBodySpec): Record<string, number> {
     站台立柱: spec.canopy.postCount,
     站牌: 2,
     候车座椅: 3,
+    站台铺装: 1,
+    站台铺装路缘: 3,
   };
 }
