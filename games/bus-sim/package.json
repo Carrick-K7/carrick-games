@@ -17,7 +17,8 @@
     "record:corner": "node scripts/record-corner.mjs",
     "build:longgang": "node scripts/build-packs.mjs --group longgang",
     "build:driving:all": "node scripts/build-driving.mjs --line all",
-    "build:lines": "node scripts/build-line-registry.mjs"
+    "build:lines": "node scripts/build-line-registry.mjs",
+    "check:map-audit": "cd ../.. && vitest run games/bus-sim/tests/map-audit-gate.test.ts"
   },
   "dependencies": {
     "@carrick/game-sdk": "*",

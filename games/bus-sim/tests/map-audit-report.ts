@@ -402,7 +402,7 @@ ${doc.findings.heightSpreads.map(item => `| ${item.group} | ${item.wayId} | ${it
 - **地下建筑**：「skipUndergroundBuildings」 + 固定地标清单补过滤后，chunk 数据里**没有任何 「location=underground / layer<0 / building:levels=0」 的 footprint**，地标只剩 4 个地上建筑。M288 的 5 个地下站（坂田/贝尔路/华为/岗头/竹村）不再有体块与楼顶标牌。
 - **地上建筑**：口子开在数据构建期——路段一旦被渲染，同一份 plan 里的沥青多边形就从该 footprint 里扣掉（差值多边形），扣完仍覆盖路面的场景为 0。所以这项测的是「已提交 pack 里还有没有 footprint 压在沥青上」，与渲染用的是同一份数据，不存在「渲染裁了、审计量旧数据」的两套口径。
 - 每个群体最大残留（应为空）：${doc.findings.buildingsAboveGround.length ? doc.findings.buildingsAboveGround.slice(0, 5).map(item => `${item.name ?? item.buildingId} ${item.areaM2} ㎡`).join('；') : '—'}
-- 直接验证命令：「npm run check:map-audit」（阈值门禁）、「npx vitest run games/bus-sim/tests/building-carve.test.ts」（pack 级不变量：无地下 footprint、无 footprint 压沥青）。
+- 直接验证命令：「npm run check:map-audit -w @carrick/game-bus-sim」（阈值门禁）、「npx vitest run games/bus-sim/tests/building-carve.test.ts」（pack 级不变量：无地下 footprint、无 footprint 压沥青）。
 
 ## 6. 凭空造路 / 路口补面
 
@@ -455,7 +455,7 @@ ${shots.map(shotRow).join('\n')}
 
 ## 10. 阈值（大肥鱼已拍板 · status: approved）
 
-配置文件：「docs/bus-map-audit/audit-thresholds.json」（「status: approved」，「audit」 指向被强制的本文件）。门禁 「npm run check:map-audit」 在输入哈希一致时强制下表；输入（packs/sqlite）变了会直接红并提示重跑，不拿旧数字蒙混。
+配置文件：「docs/bus-map-audit/audit-thresholds.json」（「status: approved」，「audit」 指向被强制的本文件）。门禁 「npm run check:map-audit -w @carrick/game-bus-sim」 在输入哈希一致时强制下表；输入（packs/sqlite）变了会直接红并提示重跑，不拿旧数字蒙混。
 
 | 指标 | 阈值 | ${doc.version} 实测 | 判定 |
 |---|---:|---:|---|
@@ -482,8 +482,8 @@ npm run build
 # 2) 全量审计（约 3–5 分钟，含 15 张抽检 + 5 张回归机位；报告写到 docs/bus-map-audit/）
 MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts
 
-# 3) 阈值门禁（秒级，CI verify 必跑）
-npm run check:map-audit
+# 3) 阈值门禁（秒级；CI 的 bus-sim cell 会跑它）
+npm run check:map-audit -w @carrick/game-bus-sim
 \`\`\`
 
 审计读取：「data/snapshots/osm/{m288,longgang}-corridor.sqlite」 与 「public/packs/*.json」；输入哈希写在 JSON 的 「inputs」，pack 或数据库一变，门禁会红并提示重跑，而不是拿旧数字蒙混。

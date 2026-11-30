@@ -4,7 +4,7 @@
   "audit": "audit-0.4.14.json",
   "approvedBy": "大肥鱼（2026-12-01 W48 第一批阈值拍板）",
   "approvedAt": "2026-12-01",
-  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。",
+  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。门禁入口：npm run check:map-audit -w @carrick/game-bus-sim（CI 的 bus-sim cell 会跑它）。",
   "values": {
     "coverageMin": 0.95,
     "visibleCoverageMin": 0.95,

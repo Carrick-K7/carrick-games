@@ -17,7 +17,7 @@
   - `scripts/build-packs.mjs`：把全走廊（不只是本 chunk）的沥青多边形建成 20 m 索引，逐栋扣；1,384（M288）+ 1,834（Longgang）个 footprint 被部分裁切，**0 栋整栋删除**。地上建筑压路：**18,344 ㎡ / 532 对 → 0**。
 - **C. 5 处缝隙归零**。成因是**横断面最外侧采样点落在路缘/修剪后的路口角外侧 ≤0.13 m**（中心线覆盖一直 100%，探测点离最近沥青 0.02–0.13 m），不是路面有洞；按「缝隙 >0.1 m」同口径，缺失采样点先向中心线回探 0.1 m 再判定：**5 → 0**，高差仍 0、最大 8.4 mm。
 - **D. 3 处孤立沥青**不改，按 OSM 数据事实登记到阈值白名单（wayId + 坐标 + 理由），多一处或白名单留僵尸条目都会红。
-- **门禁**：`docs/bus-map-audit/audit-thresholds.json`（`status: approved`，`audit` 指向被强制的那份报告）→ `npm run check:map-audit`（CI 新增 `Corridor map audit gate` job）；packs/sqlite 哈希一变就提示重跑，不拿旧数蒙混。
+- **门禁**：`docs/bus-map-audit/audit-thresholds.json`（`status: approved`，`audit` 指向被强制的那份报告）→ `npm run check:map-audit -w @carrick/game-bus-sim`（等价 `npx vitest run games/bus-sim/tests/map-audit-gate.test.ts`）。CI 的 bus-sim cell 会跑该 workspace 的全部 vitest（含这条门禁），阈值超限、输入哈希变旧或白名单留僵尸条目都会红；不拿旧数蒙混。
 - **断言**：`tests/building-carve.test.ts`（pack 级：无地下 footprint、无 footprint 压路、地标全在地上）、`tests/road-surface-plan.test.ts`（渲染器与构建脚本同一份高度表/同一份面片）、`tests/map-audit-gate.test.ts`（阈值 + 白名单 + 输入哈希）。
 
 ## 走廊地图建模合理性审计（W48 后 · 0.4.14 基线）
@@ -27,7 +27,7 @@
 - 报告：[`docs/bus-map-audit/audit-0.4.14.md`](../../docs/bus-map-audit/audit-0.4.14.md)；机器可读：[`audit-0.4.14.json`](../../docs/bus-map-audit/audit-0.4.14.json)；改前基线：[`audit-0.4.12.md`](../../docs/bus-map-audit/audit-0.4.12.md)。
 - 阈值：[`audit-thresholds.json`](../../docs/bus-map-audit/audit-thresholds.json)（`status: approved`，含孤立沥青白名单）。
 - 复现：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张抽检 + 5 张「坂雪岗大道」回归机位，默认写 `/root/bus-map-audit-evidence/`）。
-- 快速门禁：`npm run check:map-audit`（校验已提交 JSON 的结构、冻结输入哈希、全部阈值与白名单，秒级）。
+- 快速门禁：`npm run check:map-audit -w @carrick/game-bus-sim`（校验已提交 JSON 的结构、冻结输入哈希、全部阈值与白名单，秒级）。
 
 | 项目 | 0.4.12 | 0.4.14 |
 |---|---|---|
