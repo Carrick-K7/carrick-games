@@ -9,23 +9,46 @@ const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
   closed: 'closed', opening: 'opening', open: 'open', closing: 'closing',
 };
 
+/** Inline 16 px stroke icons; no icon dependency and no text inside the SVG. */
+const ICONS = {
+  play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/>',
+  follow: '<path d="M3 7h11v10H3z"/><path d="M14 10l6-3v10l-6-3"/>',
+  street: '<path d="M3 21h18"/><path d="M6 21V9l5-3 5 3v12"/><path d="M9 13h4M9 17h4"/>',
+  overview: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c3 3 3 13 0 16"/><path d="M12 4c-3 3-3 13 0 16"/>',
+  auto: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v5.8M5.5 15.4l4.3-2.3M18.5 15.4l-4.3-2.3"/>',
+  manual: '<path d="M8 13V6a1.8 1.8 0 0 1 3.6 0v6"/><path d="M11.6 12V5a1.8 1.8 0 0 1 3.6 0v7"/><path d="M15.2 12V7a1.8 1.8 0 0 1 3.6 0v8.5A6.5 6.5 0 0 1 12 22h-1.2a6 6 0 0 1-4.6-2.2L4 16.4a1.9 1.9 0 0 1 2.9-2.4L8 15.6"/>',
+  quality: '<path d="M4 7h9M18 7h2M4 12h4M12 12h8M4 17h9M18 17h2"/><circle cx="15.5" cy="7" r="2"/><circle cx="9.5" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+} as const;
+
+function icon(name: keyof typeof ICONS, className = 'ctl-icon') {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
 /**
- * Dashboard markup. Class names are the integration points for style.css (line C does not own
- * that file): `.hud`, `.hud-head`, `.hud-route`, `.hud-mode`, `.hud-stations`, `.hud-readout`,
- * `.hud-meta`, `.hud-basis`, `.hud-lamp`, `.station-value`, `.speed-value`, `.limit-value`,
- * `.signal-value`, `.door-value`, `.dock-prompt`. State hooks for CSS: `.hud[data-signal-state]`
- * and `.hud[data-door-state]`. `data-bus` names are kept stable for main.ts/game.ts and tests.
+ * Dashboard markup. Class names are the integration points for style.css:
+ * `.hud`, `.hud-head`, `.hud-route`, `.hud-mode`, `.hud-stations`, `.hud-readout`,
+ * `.hud-meta`, `.hud-basis`, `.hud-lamp`, `.station-value`, `.speed-value`,
+ * `.limit-value`, `.signal-value`, `.door-value`, `.dock-prompt`.
+ * State hooks for CSS: `.hud[data-signal-state]`, `.hud[data-door-state]` and
+ * `.hud[data-mode]`. `data-bus` names are kept stable for main.ts/game.ts and tests.
+ * The persistent bottom bar is deliberately four groups only (start/pause, view,
+ * mode, quality); reset lives in the HUD and the manual pad is a contextual row.
  */
 export class BusControls {
   private readonly root: HTMLElement;
   private readonly simulation: BusSimulation;
   private readonly scene: BusScene;
   private readonly hud: HTMLElement;
+  private readonly controls: HTMLElement;
+  private readonly labelLayer: HTMLElement;
+  private readonly labelPool: HTMLElement[] = [];
   private readonly refs: {
     current: HTMLElement; next: HTMLElement; nextDistance: HTMLElement; speed: HTMLElement;
     mode: HTMLElement; signal: HTMLElement; door: HTMLElement;
-    dock: HTMLElement; toggle: HTMLButtonElement; quality: HTMLSelectElement; constraint: HTMLInputElement;
-    manualPad: HTMLElement; signalOption: HTMLElement;
+    dock: HTMLElement; toggle: HTMLButtonElement; toggleLabel: HTMLElement; quality: HTMLSelectElement;
+    constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
   };
   private held = new Set<string>();
 
@@ -33,7 +56,11 @@ export class BusControls {
     root: HTMLElement,
     simulation: BusSimulation,
     scene: BusScene,
-    options: { lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void } = {},
+    options: {
+      lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void;
+      /** Esc and the primary button share one pause path so `pauseSource` stays truthful. */
+      onTogglePause?: (source: 'button') => void;
+    } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
     const entries = options.lines ?? [];
@@ -57,7 +84,10 @@ export class BusControls {
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
         <div class="hud-head">
           <span class="hud-route"><b class="hud-route-badge" data-bus="line-name">${currentEntry?.name ?? 'M288'}</b>${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</span>
-          <span class="hud-mode" data-bus="mode">自动</span>
+          <span class="hud-head-actions">
+            <span class="hud-mode" data-bus="mode">自动</span>
+            <button type="button" class="hud-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
+          </span>
         </div>
         <div class="hud-main">
           <div class="hud-station">
@@ -78,46 +108,63 @@ export class BusControls {
           <span class="hud-status-sep" aria-hidden="true">·</span>
           <span class="hud-status-door" data-bus="door">车门关闭</span>
         </div>
+        <div class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图</div>
       </section>
       <div class="controls" aria-label="试玩控制">
-        <div class="mode-switch" role="group" aria-label="驾驶模式">
-          <button type="button" data-bus-mode="auto" aria-pressed="true">自动</button>
-          <button type="button" data-bus-mode="manual" aria-pressed="false">手动</button>
+        <button type="button" class="ctl ctl-primary" data-bus="toggle" aria-label="开始" disabled data-state="play">
+          <span class="ctl-icon-pair">${icon('play', 'ctl-icon')}${icon('pause', 'ctl-icon')}</span>
+          <span class="ctl-label" data-bus="toggle-label">开始</span>
+        </button>
+        <div class="ctl-group" role="group" aria-label="观察视角">
+          <button type="button" class="ctl" data-bus-view="follow" aria-pressed="true" aria-label="跟车视角" disabled>${icon('follow')}<span class="ctl-label">跟车</span></button>
+          <button type="button" class="ctl" data-bus-view="street" aria-pressed="false" aria-label="街旁视角" disabled>${icon('street')}<span class="ctl-label">街旁</span></button>
+          <button type="button" class="ctl" data-bus-view="overview" aria-pressed="false" aria-label="总览视角" disabled>${icon('overview')}<span class="ctl-label">总览</span></button>
         </div>
-        <button type="button" data-bus="toggle" disabled>开始</button>
-        <button type="button" data-bus="reset" disabled>复位</button>
-        <div class="view-controls" role="group" aria-label="观察视角">
-          <button type="button" data-bus-view="follow" aria-pressed="true" disabled>跟车</button>
-          <button type="button" data-bus-view="street" aria-pressed="false" disabled>街旁</button>
-          <button type="button" data-bus-view="overview" aria-pressed="false" disabled>总览</button>
+        <div class="ctl-group" role="group" aria-label="驾驶模式">
+          <button type="button" class="ctl" data-bus-mode="auto" aria-pressed="true" aria-label="自动模式" disabled>${icon('auto')}<span class="ctl-label">自动</span></button>
+          <button type="button" class="ctl" data-bus-mode="manual" aria-pressed="false" aria-label="手动模式" disabled>${icon('manual')}<span class="ctl-label">手动</span></button>
         </div>
-        <label class="quality-control">画质
-          <select data-bus-quality aria-label="画质档位">${QUALITY_OPTIONS}</select>
-        </label>
-        <label class="signal-option" hidden><input type="checkbox" data-bus-constraint checked> 遵守信号</label>
-        <div class="manual-pad" hidden aria-label="手动驾驶">
-          <button type="button" data-manual="left" aria-label="向左转向">←</button>
-          <button type="button" data-manual="throttle" aria-label="加速（W）">加速 W</button>
-          <button type="button" data-manual="brake" aria-label="刹车（S）">刹车 S</button>
-          <button type="button" data-manual="right" aria-label="向右转向">→</button>
-        </div>
+        <label class="ctl ctl-quality" aria-label="画质">${icon('quality')}<select data-bus-quality aria-label="画质档位">${QUALITY_OPTIONS}</select></label>
       </div>
+      <div class="manual-pad" hidden aria-label="手动驾驶">
+        <button type="button" data-manual="left" aria-label="向左转向">←</button>
+        <button type="button" data-manual="throttle" aria-label="加速（W）">加速 W</button>
+        <button type="button" data-manual="brake" aria-label="刹车（S）">刹车 S</button>
+        <button type="button" data-manual="right" aria-label="向右转向">→</button>
+        <label class="signal-option"><input type="checkbox" data-bus-constraint checked> 遵守信号</label>
+      </div>
+      <div class="landmark-layer" aria-hidden="true"></div>
       <div class="dock-prompt" data-bus="dock" hidden></div>
-      <div class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图</div>
     `;
     root.append(mount);
     const q = <T extends HTMLElement>(name: string) => mount.querySelector<T>(`[data-bus="${name}"]`)!;
     this.hud = mount.querySelector<HTMLElement>('.hud')!;
+    this.controls = mount.querySelector<HTMLElement>('.controls')!;
+    this.labelLayer = mount.querySelector<HTMLElement>('.landmark-layer')!;
+    for (let index = 0; index < 6; index += 1) {
+      const label = document.createElement('span');
+      label.className = 'landmark-label';
+      label.hidden = true;
+      this.labelLayer.append(label);
+      this.labelPool.push(label);
+    }
     this.refs = {
       current: q('current'), next: q('next'), nextDistance: q('next-distance'), speed: q('speed'),
       mode: q('mode'), signal: q('signal'), door: q('door'),
-      dock: q('dock'), toggle: q<HTMLButtonElement>('toggle'),
-      quality: mount.querySelector<HTMLSelectElement>('[data-bus-quality]')!, constraint: mount.querySelector<HTMLInputElement>('[data-bus-constraint]')!,
-      manualPad: mount.querySelector<HTMLElement>('.manual-pad')!, signalOption: mount.querySelector<HTMLElement>('.signal-option')!,
+      dock: q('dock'), toggle: q<HTMLButtonElement>('toggle'), toggleLabel: q('toggle-label'),
+      quality: mount.querySelector<HTMLSelectElement>('[data-bus-quality]')!,
+      constraint: mount.querySelector<HTMLInputElement>('[data-bus-constraint]')!,
+      manualPad: mount.querySelector<HTMLElement>('.manual-pad')!,
+      signalOption: mount.querySelector<HTMLElement>('.signal-option')!,
+      reset: q<HTMLButtonElement>('reset'),
     };
     this.refs.quality.value = scene.getQuality();
-    this.refs.toggle.onclick = () => { this.simulation.toggle(); this.update(this.simulation.snapshot()); };
-    mount.querySelector<HTMLButtonElement>('[data-bus="reset"]')!.onclick = () => { this.simulation.reset(); this.scene.resetPerformance(); this.setView('follow'); this.update(this.simulation.snapshot()); };
+    this.refs.toggle.onclick = () => {
+      if (options.onTogglePause) options.onTogglePause('button');
+      else this.simulation.toggle();
+      this.update(this.simulation.snapshot());
+    };
+    this.refs.reset.onclick = () => { this.simulation.reset(); this.scene.resetPerformance(); this.setView('follow'); this.update(this.simulation.snapshot()); };
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
@@ -176,7 +223,10 @@ export class BusControls {
     this.hud.dataset.signalState = signal ? signal.state : 'none';
     this.hud.dataset.doorState = DOOR_STATE_LABEL[doors.state];
     this.hud.dataset.mode = snapshot.mode;
-    this.refs.toggle.textContent = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : '开始';
+    const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : '开始';
+    this.refs.toggleLabel.textContent = toggleText;
+    this.refs.toggle.setAttribute('aria-label', toggleText);
+    this.refs.toggle.dataset.state = snapshot.running ? 'pause' : 'play';
     this.refs.toggle.disabled = snapshot.finished;
     this.root.querySelectorAll<HTMLButtonElement>('[data-bus-mode]').forEach(button => {
       const active = button.dataset.busMode === snapshot.mode;
@@ -202,6 +252,35 @@ export class BusControls {
       else prompt = `已过 ${target.name} 停靠范围，可起步再调或继续到下一站`;
     }
     this.refs.dock.hidden = !prompt; this.refs.dock.textContent = prompt;
+    this.updateLandmarks(snapshot);
+  }
+  /**
+   * Named OSM landmarks near the bus become small DOM labels. The text always comes
+   * from `driving.landmarks`; a label that would cover the HUD or the bottom bar is
+   * suppressed rather than moved, so the driver keeps a clean reading area.
+   */
+  private updateLandmarks(snapshot: BusSnapshot) {
+    const layerRect = this.labelLayer.getBoundingClientRect();
+    if (!layerRect.width || !layerRect.height) return;
+    const blockers = [this.hud, this.controls, this.refs.manualPad, this.refs.dock]
+      .filter(element => element && !element.hidden)
+      .map(element => element.getBoundingClientRect());
+    const items = this.scene.landmarkLabels(snapshot);
+    let shown = 0;
+    for (const item of items) {
+      const label = this.labelPool[shown];
+      if (!label) break;
+      label.textContent = item.name;
+      label.hidden = false;
+      label.style.opacity = String(Math.max(0.35, Math.min(1, (300 - item.distanceM) / 150)));
+      label.style.left = `${item.u * layerRect.width}px`;
+      label.style.top = `${item.v * layerRect.height}px`;
+      const rect = label.getBoundingClientRect();
+      const blocked = blockers.some(block => rect.left < block.right && rect.right > block.left && rect.top < block.bottom && rect.bottom > block.top);
+      if (blocked) { label.hidden = true; continue; }
+      shown += 1;
+    }
+    for (let index = shown; index < this.labelPool.length; index += 1) this.labelPool[index].hidden = true;
   }
   dispose() { this.root.querySelector('.bus-dashboard')?.remove(); }
 }
