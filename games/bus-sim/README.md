@@ -12,6 +12,7 @@
 
 - 报告：[`maps/audit-0.4.12.md`](./maps/audit-0.4.12.md)；机器可读：[`maps/audit-0.4.12.json`](./maps/audit-0.4.12.json)；阈值：[`maps/audit-thresholds.json`](./maps/audit-thresholds.json)（`pending-approval`，批准后 gate 生效）。
 - 复现：`npm run build` → `MAP_AUDIT=1 npx playwright test games/bus-sim/tests/map-audit.spec.ts`（约 3–5 分钟，含 15 张证据图，默认写 `/root/bus-map-audit-evidence/`）。
+- 版本说明：审计数字对应已发布的 **0.4.12** 构建；本分支的 **0.4.13** 只新增审计入口与证据，不改变任何正常渲染路径。
 - 快速门禁：`npx vitest run games/bus-sim/tests/map-audit-gate.test.ts`（校验已提交 JSON 的结构与冻结输入哈希，秒级）。
 
 | 项目 | 0.4.12 实测 |

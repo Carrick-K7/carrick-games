@@ -8,27 +8,34 @@
  * `maps/audit-thresholds.json` to `status: approved`; after that a stale input hash
  * fails loudly instead of enforcing numbers that no longer describe the build.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hashAuditInputs } from './map-audit-inputs';
 
 const APP = resolve(import.meta.dirname, '..');
 const MAPS = resolve(APP, 'maps');
+// Locate the newest committed audit instead of deriving it from package.json: an
+// audit-only branch may advance the package version for the release fence while the
+// measured numbers still describe the previous rendering build. Packs + SQLite are
+// the audit identity; `inputs.version` records which build the numbers describe.
+const auditFiles = existsSync(MAPS)
+  ? readdirSync(MAPS).filter(name => /^audit-\d+\.\d+\.\d+\.json$/.test(name)).sort((a, b) => statSync(resolve(MAPS, b)).mtimeMs - statSync(resolve(MAPS, a)).mtimeMs)
+  : [];
+const auditPath = auditFiles.length ? resolve(MAPS, auditFiles[0]) : resolve(MAPS, 'audit-none.json');
 const version = (JSON.parse(readFileSync(resolve(APP, 'package.json'), 'utf8')) as { version: string }).version;
-const auditPath = resolve(MAPS, `audit-${version}.json`);
 const hasAudit = existsSync(auditPath);
 const audit = hasAudit ? JSON.parse(readFileSync(auditPath, 'utf8')) as Record<string, any> : null;
 const thresholds = hasAudit ? JSON.parse(readFileSync(resolve(MAPS, 'audit-thresholds.json'), 'utf8')) as Record<string, any> : null;
 
 const sum = (items: Array<{ [key: string]: number }>, key: string) => items.reduce((total, item) => total + Number(item[key] ?? 0), 0);
 
-describe.skipIf(!hasAudit)(`committed corridor audit ${version}`, () => {
+describe.skipIf(!hasAudit)(`committed corridor audit`, () => {
   it('is internally consistent', () => {
     const document = audit!;
     expect(document.schemaVersion).toBe(1);
     expect(document.kind).toBe('carrick-bus-sim-corridor-map-audit');
-    expect(document.version).toBe(version);
+    expect(document.version).toBe(document.inputs.version);
     expect(document.groups).toHaveLength(2);
     expect(document.totals.corridorWays).toBe(sum(document.groups, 'corridorWays'));
     expect(document.totals.samples).toBe(sum(document.groups, 'samples'));
@@ -64,7 +71,9 @@ describe.skipIf(!hasAudit)(`committed corridor audit ${version}`, () => {
       if (thresholds!.status !== 'approved') { console.warn(message); return; }
       expect(matches, message).toBe(true);
     }
-    expect(current.version).toBe(stored.version);
+    // The package version may legitimately advance for audit-only hooks; the measured
+    // build is recorded in the committed document, and the pack/DB hashes above are the
+    // actual freshness fence.
   });
 
   it('reports the approved thresholds, or lists what would fail', () => {
