@@ -30,7 +30,7 @@
 - 断言：`tests/simulation.test.ts` 的「K8 body heave」三条（巡航 std、停车收敛、刹车瞬态），修前数字写在测试注释里。
 
 ### 证据
-`/root/bus-042-evidence/`：`bus-k8-side-view.png`（车门右侧）、`bus-k8-side-far.png`（非车门侧）、`bus-k8-side-open.png`（开门 72°）、`lights-stages.json`、`heave-before.json` / `heave-after.json`、生产前后截图。
+`/root/bus-042-evidence/`：`bus-k8-side-view.png`（车门右侧）、`bus-k8-side-far.png`（非车门侧）、`bus-k8-side-open.png`（开门 72°）、`lights-stages.json`、`heave-before.json` / `heave-after.json`、`production-042-lights.png`（构建 shell 内实拍的灯光/车门断言画面）。
 
 ## 0.4.1：跟车镜头与帧率无关（生产回归）
 
