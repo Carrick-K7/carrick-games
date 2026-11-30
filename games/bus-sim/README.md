@@ -1,4 +1,10 @@
-# Carrick Bus Sim · 深圳公交（0.4.11）
+# Carrick Bus Sim · 深圳公交（0.4.12）
+
+## 0.4.12：切画质不再把车体涂装退回 M288
+
+- 根因：`scene.setQuality()` 重建车体时调用 `buildK8Bus(level)`，**没有把当前线路的 livery 传回去**，所以任意一次画质切换都会把车头/车尾路牌、侧牌、车牌恢复成默认 M288 涂装；构造时传了（只有重建路径漏了）。
+- 修法：场景保存构造时的 livery，`setQuality()` 及任何重建车体的路径都用同一份；`buildK8Bus` 把实际涂装写进 `root.userData.livery`，`scene.diagnostics().busLivery` 读**实际构建结果**而不是存储字段——这样以后重建再漏传会直接被断言抓住。
+- 断言：`tests/livery.test.ts`（M584/M198/默认 M288、跨画质一致）；`tests/ui-048.spec.ts` 新增真实构建 shell 用例：M584 回程切 medium→high 两次仍 M584，切回 M288 仍 M288，M198 切 medium→high 仍 M198，证据 `livery-switch.json`。
 
 ## 0.4.11：孤立铺装碎片清零 + 皇庭广场场站结构可读
 

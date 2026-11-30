@@ -427,7 +427,17 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const lineName = livery.lineName ?? 'M288';
   const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
   const plateText = `粤B · ${livery.plate ?? lineName}`;
+  // Record what was actually painted on the bus. A rebuild that forgets to pass the line
+  // livery shows up here as the M288 default, so diagnostics/tests can catch the rebrand.
+  const appliedLivery = {
+    lineName,
+    destination: livery.destination ?? null,
+    sideFrom: livery.sideFrom ?? null,
+    sideTo: livery.sideTo ?? null,
+    plate: livery.plate ?? lineName,
+  };
   const root = new THREE.Group(); root.name = 'BYD K8 CK6100LGEV2';
+  root.userData.livery = appliedLivery;
   const body = new THREE.Group(); body.name = 'body'; root.add(body);
 
   const length = K8_MODEL.lengthM, width = K8_MODEL.widthM, height = K8_MODEL.heightM;
