@@ -66,9 +66,10 @@ const round = (value: number, digits = 3) => Number(value.toFixed(digits));
 export function pickScreenshotCases(geometry: GeometryAuditResult): ScreenshotCase[] {
   const cases: ScreenshotCase[] = [];
   const seen = new Set<string>();
-  const unique = (key: string) => {
-    if (seen.has(key)) return false;
-    seen.add(key);
+  const unique = (kind: string, key: string) => {
+    const scoped = `${kind}:${key}`;
+    if (seen.has(scoped)) return false;
+    seen.add(scoped);
     return true;
   };
   const allWays = geometry.groups.flatMap(group => group.ways);
@@ -81,7 +82,7 @@ export function pickScreenshotCases(geometry: GeometryAuditResult): ScreenshotCa
   for (const way of missing) {
     const run = way.missingRuns[0];
     const key = `${way.group}:${Math.round(run.x / 150)}:${Math.round(run.y / 150)}`;
-    if (!unique(key)) continue;
+    if (!unique('missing', key)) continue;
     cases.push({
       kind: 'missing', id: `missing-${cases.filter(item => item.kind === 'missing').length + 1}`,
       group: way.group as 'm288' | 'longgang', title: `线路缺失 ${run.lengthM} m · ${way.name ?? way.wayId}`,
@@ -97,7 +98,7 @@ export function pickScreenshotCases(geometry: GeometryAuditResult): ScreenshotCa
   const widest = allWays.filter(way => way.renderedWidthM !== null).sort((a, b) => (b.renderedWidthM ?? 0) - (a.renderedWidthM ?? 0));
   for (const way of widest) {
     const key = `${way.group}:${Math.round(way.midX / 400)}:${Math.round(way.midY / 400)}`;
-    if (!unique(key)) continue;
+    if (!unique('width', key)) continue;
     cases.push({
       kind: 'width', id: `width-${cases.filter(item => item.kind === 'width').length + 1}`,
       group: way.group as 'm288' | 'longgang', title: `宽度抽检 ${way.renderedWidthM} m · ${way.name ?? way.wayId}`,
@@ -112,7 +113,7 @@ export function pickScreenshotCases(geometry: GeometryAuditResult): ScreenshotCa
   for (const group of geometry.groups) {
     for (const spread of (group as GroupAudit).surface.topSpreads) {
       const key = `${group.id}:${Math.round(spread.x / 150)}:${Math.round(spread.y / 150)}`;
-      if (!unique(key)) continue;
+      if (!unique('height', key)) continue;
       cases.push({
         kind: 'height', id: `height-${cases.filter(item => item.kind === 'height').length + 1}`,
         group: group.id as 'm288' | 'longgang', title: `高差最大 ${(spread.spreadM * 1000).toFixed(1)} mm · ${spread.highway}`,
@@ -197,16 +198,16 @@ export function buildAuditDocument(args: {
     version: geometry.version,
     generatedAt: args.generatedAt ?? new Date().toISOString(),
     method: {
-      corridor: `union of a ${geometry.corridor.bufferM} m buffer around the six frozen line polylines (M288/M198/M584 x outbound/inbound)`,
-      denominator: 'every OSM way in the corridor for which the shipped pack builder produces a road profile (including _link variants and living_street); the brief\'s 8-class subset is reported per class too',
-      sampling: `centreline every ${geometry.corridor.coverageSpacingM} m, cross-sections every ${geometry.corridor.sectionSpacingM} m at ${geometry.corridor.sectionStepM} m lateral step`,
-      coverage: 'two numbers: surface coverage (asphalt/base exists at the sample, 0.1 m seam probe) and visible coverage (no sidewalk/kerb or rendered building on top; tunnel/covered ways exempt from the building rule)',
-      identityRender: '1 px/m orthographic identity tile per 500 m chunk, real buildChunkDetails pavement layers (medium: road/junction/markings/sidewalk/kerb), 3x3 pixel read, 1 render per tile; buildings/stops/furniture intentionally excluded and measured separately',
-      phantom: 'reverse check on the top asphalt layer: piece centroid must be within 3 m of an OSM centreline; documented Amap connectors and junction-fan fill are listed separately, never counted as phantom',
-      widths: 'rendered quad width from the built surface pieces vs the OSM lanes/width mapping used by the pack builder (same function); OSM internal lanes-vs-width conflicts are reported separately',
-      buildings: 'building footprint (pack chunk polygons) x asphalt pieces, 0.5 m raster area; underground-tagged footprints reported separately because the M288 group does not skip them',
-      junctions: 'OSM nodes with >=3 incident segment ends; rendered approach = distinct segment end in the pack at the same node',
-      units: 'local ENU metres per corridor group; x/y are not shared across the m288 and longgang origins',
+      corridor: `6 条线路（M288/M198/M584 × 去/回）两侧 ${geometry.corridor.bufferM} m 缓冲区的并集`,
+      denominator: '走廊内所有能被 pack 构建器给出 road profile 的 OSM way（含 _link 与 living_street）；任务给的 8 个等级另行单列',
+      sampling: `中心线每 ${geometry.corridor.coverageSpacingM} m 一个采样点；每 ${geometry.corridor.sectionSpacingM} m 一个横断面，横向 ${geometry.corridor.sectionStepM} m 步长`,
+      coverage: '两个口径：表面覆盖=该点有沥青/路口补面（允许 0.1 m 接缝探针）；可见覆盖=没有被人行道/路缘或渲染出的建筑盖住（tunnel/covered way 豁免建筑规则）',
+      identityRender: '每个 500 m chunk 一块 1 px/m 正交 identity tile，用真实 buildChunkDetails 的铺装层（medium：路面/路口/标线/人行道/路缘），3×3 像素读取，每 tile 渲染 1 次；建筑/站台/设施不在这一层，单独量',
+      phantom: '只查最上层沥青：面片质心必须离 OSM 中心线 ≤3 m；已登记高德补线与路口 fan 补面单列，不算凭空造路',
+      widths: '已建面片四边形的横断面宽度 vs pack 构建器用的 OSM lanes/width 映射（同一函数）；OSM 自身 lanes/width 冲突另列',
+      buildings: '建筑 footprint（pack chunk 多边形）× 沥青面片，0.5 m 栅格估面积；M288 组没跳过地下建筑，所以地下 footprint 单独列',
+      junctions: 'OSM 节点 ≥3 个入射 segment 端；渲染接入数 = pack 中同一节点上的不同 segment 端',
+      units: '每个走廊 group 各自的局部 ENU 米；m288 与 longgang 的 x/y 不相通',
     },
     inputs,
     corridor: geometry.corridor,
@@ -261,7 +262,7 @@ export function renderMarkdown(doc: AuditDocument): string {
 ## 0. 结论
 
 1. **路面覆盖 100%**：${total.coveredSamples}/${total.samples} 个采样点有沥青面；完全缺失的 way **0 条**。这是同一套 OSM 库 + pack 构建器的自洽结果，不是运气。
-2. **可见覆盖 ${pct(total.visibleCoverage)}**（${total.visibleSamples}/${total.samples}）。缺口几乎全部来自 **M288 组把地下地铁站当成 3 m 高建筑渲染**：共 ${m288.buildings.undergroundPairs} 对 footprint×路面、${undergroundArea.toFixed(0)} ㎡，其中 **${routeUnderground.toFixed(0)} ㎡压在公交线路上**（占 M288 线路采样 ${(m288.route.undergroundBuildingSamples / Math.max(1, m288.route.samples) * 100).toFixed(2)}%）。两条独立成因：① \`M288_LANDMARKS\` 固定清单里 5 个站（坂田/贝尔路/华为/岗头/竹村，均 \`location=underground, layer=-1\`）被 \`build-driving.mjs\` 的固定清单分支直接收进地标，而该分支没有像派生清单分支那样过滤地下建筑；② m288 group 没设 \`dataQuality.skipUndergroundBuildings: true\`（longgang 有），雪象/茜坑/坂田北等普通地下站也会画出来。需要两处都收 + 重建 driving/packs，不在本件改。
+2. **可见覆盖 ${pct(total.visibleCoverage)}**（${total.visibleSamples}/${total.samples}）。缺口几乎全部来自 **M288 把地下地铁站当成 3 m 高建筑渲染**：共 ${m288.buildings.undergroundPairs} 对 footprint×路面、${undergroundArea.toFixed(0)} ㎡，其中 **${routeUnderground.toFixed(0)} ㎡压在公交线路上**（占 M288 线路采样 ${(m288.route.undergroundBuildingSamples / Math.max(1, m288.route.samples) * 100).toFixed(2)}%）。两条独立成因：① \`M288_LANDMARKS\` 固定清单里 5 个站（坂田/贝尔路/华为/岗头/竹村，均 \`location=underground, layer=-1\`）被 \`build-driving.mjs\` 的固定清单分支直接收进地标，而该分支没有像派生清单分支那样过滤地下建筑；② m288 group 没设 \`dataQuality.skipUndergroundBuildings: true\`（longgang 有），雪象/茜坑/坂田北等普通地下站也会画出来。需要两处都收 + 重建 driving/packs，不在本件改。
 3. **地上建筑压路 ${aboveGroundArea.toFixed(0)} ㎡ / ${m288.buildings.aboveGroundPairs + lg.buildings.aboveGroundPairs} 对**，集中在会展中心、华发大厦、中航城等裙楼下的服务路；线路本身只有 ${(lg.buildings.routeAreaM2 + m288.buildings.routeAreaM2 - routeUnderground).toFixed(0)} ㎡。
 4. **高差/缝隙**：横断面 ${(m288.surface.sections + lg.surface.sections).toLocaleString('en-US')} 个，高差 >1 cm **${steps} 个**，缝隙 >0.1 m **${surfaceGaps} 个**；最大高差 ${maxSpreadMm.toFixed(1)} mm。
 5. **宽度**：${total.corridorWays} 条 way 的渲染宽度与 OSM lanes/width 映射 **0 条偏差 >20%**（同一映射函数，属一致性检查）；见第 3 节对口径的说明。
