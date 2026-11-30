@@ -16,6 +16,7 @@ import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
+import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, TERMINAL_SPEC, type TerminalLayout } from './terminal';
 import { applyLights, resolveLights, type LightState } from './lights';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
@@ -128,6 +129,9 @@ export class BusScene {
   private readonly sunTarget = new THREE.Object3D();
   private readonly busShadow: THREE.Mesh;
   private terminalApron: THREE.Group | null = null;
+  private terminalLayoutData: TerminalLayout | null = null;
+  private terminalGroup: THREE.Group | null = null;
+  private terminalClearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
   private routeRibbon: THREE.Mesh | null = null;
   private readonly shadowTexture: THREE.Texture;
   private readonly ground: THREE.Mesh;
@@ -226,6 +230,21 @@ export class BusScene {
     this.ground = this.createGround();
     this.scene.add(this.ground);
     this.routeLine = this.createRouteLine();
+    this.terminalLayoutData = isTerminalRoute(route) ? terminalLayout(route) : null;
+    if (this.terminalLayoutData) {
+      const layout = this.terminalLayoutData;
+      const tangent = { x: Math.cos(layout.heading), y: Math.sin(layout.heading) };
+      const right = { x: Math.sin(layout.heading), y: -Math.cos(layout.heading) };
+      const corner = (along: number, lateral: number) => ({
+        x: layout.anchor.x + tangent.x * along + right.x * lateral,
+        y: layout.anchor.y + tangent.y * along + right.y * lateral,
+      });
+      const corners = [corner(layout.footprint.alongFromM, layout.footprint.lateralFromM), corner(layout.footprint.alongToM, layout.footprint.lateralFromM), corner(layout.footprint.alongFromM, layout.footprint.lateralToM), corner(layout.footprint.alongToM, layout.footprint.lateralToM)];
+      this.terminalClearRect = {
+        minX: Math.min(...corners.map(point => point.x)), maxX: Math.max(...corners.map(point => point.x)),
+        minY: Math.min(...corners.map(point => point.y)), maxY: Math.max(...corners.map(point => point.y)),
+      };
+    }
     this.createTerminalApron();
     this.createRouteRibbon();
     this.createGuidance();
@@ -239,6 +258,12 @@ export class BusScene {
       sideTo: shortStopName(lastStop.name),
       plate: this.route.name,
     }); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
+    // 0.4.5: the 皇庭广场 架空层 terminal replaces the generic start apron on that line.
+    if (this.terminalLayoutData) {
+      this.terminalGroup = buildTerminalGroup(this.terminalLayoutData, this.quality);
+      this.scene.add(this.terminalGroup);
+      setShadow(this.terminalGroup, QUALITY[this.quality].shadows);
+    }
     this.rebuildWorld();
     this.stream = this.makeStream(onError);
     // Fetch the 0-200 m ring while the rest of the scene is still being built; the first
@@ -297,7 +322,10 @@ export class BusScene {
     if (this.terminalApron) { this.scene.remove(this.terminalApron); disposeObject(this.terminalApron); }
     const group = new THREE.Group(); group.name = 'terminal aprons';
     const material = new THREE.MeshLambertMaterial({ color: 0x3d484d });
-    for (const [point, heading] of [[this.route.points[0], sampleRoute(this.route.points, 0).heading], [this.route.points[this.route.points.length - 1], sampleRoute(this.route.points, this.route.points.length - 1).heading]] as const) {
+    // A terminal line builds its own structure at the start, so only the far apron stays.
+    const ends: Array<readonly [BusRoute['points'][number], number]> = [[this.route.points[this.route.points.length - 1], sampleRoute(this.route.points, this.route.points.length - 1).heading]];
+    if (!this.terminalLayoutData) ends.unshift([this.route.points[0], sampleRoute(this.route.points, 0).heading]);
+    for (const [point, heading] of ends) {
       const apron = new THREE.Mesh(new THREE.PlaneGeometry(24, 52), material);
       apron.rotation.x = -Math.PI / 2; apron.rotation.z = -Math.atan2(Math.cos(heading), -Math.sin(heading));
       apron.position.set(point.x, -0.01, -point.y); group.add(apron);
@@ -826,6 +854,288 @@ export class BusScene {
    * silhouette is unambiguous; a 1 m grid, dimension lines and a scale bar are burnt into
    * the 2D display canvas. Returns the PNG data URL plus the same measurements as modelAudit().
    */
+  /** 0.4.5 evidence: stand outside the open front door and look into the lit cabin. */
+  interiorView() {
+    const display = this.display, context = this.displayContext;
+    const width = display.width, height = display.height;
+    if (width < 2 || height < 2) throw new Error('Interior view needs a sized display canvas');
+    const previousTarget = this.renderer.getRenderTarget();
+    const previousClear = this.renderer.getClearColor(new THREE.Color());
+    const previousAlpha = this.renderer.getClearAlpha();
+    const doorRotations = Object.values(this.bus.doors).flatMap(door => (door.userData.leaves as THREE.Group[] | undefined ?? []).map(leaf => leaf.rotation.clone()));
+    this.bus.root.updateMatrixWorld(true);
+    const cabinLight = new THREE.PointLight(0xfff1da, 9, 11, 1.6);
+    cabinLight.position.copy(this.bus.root.localToWorld(new THREE.Vector3(0, 2.35, 1.2)));
+    this.scene.add(cabinLight);
+    try {
+      this.bus.setDoors(1, 1);
+      const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 900);
+      camera.position.copy(this.bus.root.localToWorld(new THREE.Vector3(-3.15, 1.75, 4.9)));
+      camera.up.set(0, 1, 0);
+      camera.lookAt(this.bus.root.localToWorld(new THREE.Vector3(0.9, 1.05, 2.3)));
+      camera.updateMatrixWorld();
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, camera);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(this.renderer.domElement, 0, 0, width, height);
+      return { dataUrl: display.toDataURL('image/png'), width, height };
+    } finally {
+      this.scene.remove(cabinLight);
+      cabinLight.dispose();
+      this.renderer.setRenderTarget(previousTarget);
+      this.renderer.setClearColor(previousClear, previousAlpha);
+      let doorIndex = 0;
+      for (const door of Object.values(this.bus.doors)) for (const leaf of (door.userData.leaves as THREE.Group[] | undefined ?? [])) leaf.rotation.copy(doorRotations[doorIndex++]);
+    }
+  }
+
+  /**
+   * 0.4.5 evidence frames for the terminal: a cutaway top view (roof slab hidden, so the
+   * 7 bays / 16 parking spaces / east platform are visible) and a street-entry view from
+   * the road looking under the 4.3 m slab.
+   */
+  terminalSnapshot(view: 'top' | 'entry') {
+    const group = this.terminalGroup, layout = this.terminalLayoutData;
+    if (!group || !layout) throw new Error('Terminal snapshot needs the terminal line');
+    const display = this.display, context = this.displayContext;
+    const width = display.width, height = display.height;
+    if (width < 2 || height < 2) throw new Error('Terminal snapshot needs a sized display canvas');
+    if (this.loadingMasked) throw new Error('Terminal snapshot needs the loading gate lifted first');
+    const roofParts: Array<{ object: THREE.Object3D; visible: boolean }> = [];
+    const cutawayParts = new Set(['场站顶棚', '屋顶设备', '场站女儿墙', '场站檐口']);
+    group.traverse(object => { if (cutawayParts.has(object.name)) roofParts.push({ object, visible: object.visible }); });
+    const previousTarget = this.renderer.getRenderTarget();
+    const previousClear = this.renderer.getClearColor(new THREE.Color());
+    const previousAlpha = this.renderer.getClearAlpha();
+    const previousFog = this.scene.fog;
+    try {
+      if (view === 'top') for (const part of roofParts) part.object.visible = false;
+      const tangent = { x: Math.cos(layout.heading), y: Math.sin(layout.heading) };
+      const right = { x: Math.sin(layout.heading), y: -Math.cos(layout.heading) };
+      const at = (along: number, lateral: number) => ({
+        x: layout.anchor.x + tangent.x * along + right.x * lateral,
+        y: layout.anchor.y + tangent.y * along + right.y * lateral,
+      });
+      const alongCenter = (layout.footprint.alongFromM + layout.footprint.alongToM) / 2;
+      const lateralCenter = (layout.footprint.lateralFromM + layout.footprint.lateralToM) / 2;
+      const center = at(alongCenter, lateralCenter);
+      let camera: THREE.Camera;
+      let ppm = 0;
+      if (view === 'top') {
+        const halfWidth = 78;
+        const halfHeight = halfWidth / (width / height);
+        const ortho = new THREE.OrthographicCamera(-halfWidth, halfWidth, halfHeight, -halfHeight, 0.1, 900);
+        ortho.position.set(center.x, 260, -center.y);
+        ortho.up.set(0, 0, -1);
+        ortho.lookAt(center.x, 0, -center.y);
+        ortho.updateMatrixWorld();
+        camera = ortho;
+        ppm = width / (halfWidth * 2);
+        this.scene.fog = null;
+      } else {
+        const eye = at(-34, -5.2);
+        const target = at(0, layout.platform.lateralM - 2);
+        const perspective = new THREE.PerspectiveCamera(62, width / height, 0.1, 1200);
+        perspective.position.set(eye.x, 1.7, -eye.y);
+        perspective.up.set(0, 1, 0);
+        perspective.lookAt(target.x, 2.4, -target.y);
+        perspective.updateMatrixWorld();
+        camera = perspective;
+      }
+      this.renderer.setRenderTarget(null);
+      this.renderer.setClearColor(0x9fc3dd, 1);
+      this.renderer.clear(true, true, false);
+      this.renderer.render(this.scene, camera);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(this.renderer.domElement, 0, 0, width, height);
+      if (view === 'top') {
+        // Burn the three acceptance facts into the evidence frame.
+        const toScreen = (along: number, lateral: number) => {
+          const point = at(along, lateral);
+          return { x: width / 2 + (point.x - center.x) * ppm, y: height / 2 + (-point.y + center.y) * ppm };
+        };
+        const label = (text: string, along: number, lateral: number) => {
+          const spot = toScreen(along, lateral);
+          context.font = '600 20px sans-serif';
+          const textWidth = context.measureText(text).width;
+          context.fillStyle = 'rgba(16, 24, 32, 0.82)';
+          context.fillRect(spot.x - textWidth / 2 - 8, spot.y - 15, textWidth + 16, 30);
+          context.fillStyle = '#f2f6f7';
+          context.textAlign = 'center';
+          context.fillText(text, spot.x, spot.y + 7);
+        };
+        context.fillStyle = 'rgba(16, 24, 32, 0.82)';
+        context.fillRect(16, 14, 470, 34);
+        context.fillStyle = '#f2f6f7';
+        context.textAlign = 'left';
+        context.font = '600 20px sans-serif';
+        context.fillText('皇庭广场架空层场站 · 剖视俯视（顶板隐藏）', 26, 38);
+        label('东侧站台', 0, layout.platform.lateralM);
+        label('7 个纵列发车位', -18, layout.bays[0].lateralM);
+        label('16 个停车位', -24, layout.parking[0].lateralM);
+      }
+      return { view, dataUrl: display.toDataURL('image/png'), width, height };
+    } finally {
+      for (const part of roofParts) part.object.visible = part.visible;
+      this.scene.fog = previousFog;
+      this.renderer.setRenderTarget(previousTarget);
+      this.renderer.setClearColor(previousClear, previousAlpha);
+    }
+  }
+
+  /**
+   * 0.4.5 terminal gate: the 皇庭广场 架空层 structure must exist on the M198 inbound
+   * line (roof, 7 departure bays, 16 parking spaces, east platform) and the boarding
+   * point must sit inside the platform / off the live lane.
+   */
+  terminalAudit() {
+    const layout = this.terminalLayoutData;
+    const group = this.terminalGroup;
+    if (!layout || !group) {
+      return { enabled: false, roof: 0, departureBays: 0, parkingSpaces: 0, eastPlatforms: 0, columns: 0, spec: TERMINAL_SPEC };
+    }
+    const counts = terminalObjectCounts(group);
+    return {
+      enabled: true,
+      stopName: layout.stopName,
+      roof: counts['场站顶棚'] ?? 0,
+      departureBays: counts['发车位标线'] ?? 0,
+      parkingSpaces: counts['停车位'] ?? 0,
+      eastPlatforms: counts['东侧站台'] ?? 0,
+      columns: counts['场站立柱'] ?? 0,
+      footprintAreaM2: Number(layout.footprint.areaM2.toFixed(2)),
+      specAreaM2: TERMINAL_SPEC.areaM2,
+      specClearHeightM: TERMINAL_SPEC.clearHeightM,
+      boardingInsidePlatform: layout.boarding.insidePlatform,
+      boardingLaneDistanceM: Number(layout.boarding.laneDistanceM.toFixed(3)),
+      stopLaneHalfWidthM: Number(((this.route.stops[0].laneWidth ?? 3.5) / 2).toFixed(3)),
+      frozenStopInsideFootprint: layout.frozenStop.lateralM > layout.footprint.lateralFromM && layout.frozenStop.lateralM < layout.footprint.lateralToM,
+      platformContainsFrozenStop: layout.platformContainsFrozenStop,
+      spec: TERMINAL_SPEC,
+    };
+  }
+
+  /**
+   * 0.4.5 interior gate: render the cabin in isolation from the door side. The body
+   * shell, doors and world are hidden, so every non-background pixel inside the
+   * projected body rectangle is interior geometry. Also counts the named parts.
+   */
+  interiorAudit() {
+    const counts: Record<string, number> = {};
+    this.bus.root.traverse(object => {
+      if (!object.name) return;
+      counts[object.name] = (counts[object.name] ?? 0) + 1;
+    });
+    const display = this.display, context = this.displayContext;
+    const width = display.width, height = display.height;
+    if (width < 2 || height < 2) throw new Error('Interior audit needs a sized display canvas');
+    if (this.loadingMasked) throw new Error('Interior audit needs the loading gate lifted first');
+    const plan = planOrthographicView('side', { face: 'door' });
+    const aspect = width / height;
+    const { viewWidthMeters, viewHeightMeters } = fitOrthographicFrame(plan, aspect);
+    const pixelsPerMetre = width / viewWidthMeters;
+    const previousAuditing = this.auditing;
+    const previousTarget = this.renderer.getRenderTarget();
+    const previousClear = this.renderer.getClearColor(new THREE.Color());
+    const previousAlpha = this.renderer.getClearAlpha();
+    const previousFog = this.scene.fog;
+    const previousSun = this.sun.position.clone();
+    const previousSunTarget = this.sunTarget.position.clone();
+    const previousRootPosition = this.bus.root.position.clone();
+    const previousRootRotation = this.bus.root.rotation.clone();
+    const previousBodyPosition = this.bus.body.position.clone();
+    const previousBodyRotation = this.bus.body.rotation.clone();
+    const doorRotations = Object.values(this.bus.doors).flatMap(door => (door.userData.leaves as THREE.Group[] | undefined ?? []).map(leaf => leaf.rotation.clone()));
+    const hiddenWorld: Array<{ object: THREE.Object3D; visible: boolean }> = [];
+    const hiddenParts: Array<{ object: THREE.Object3D; visible: boolean }> = [];
+    let rendererResized = false;
+    this.auditing = true;
+    try {
+      for (const child of this.scene.children) {
+        if (child === this.bus.root || (child as THREE.Light).isLight) continue;
+        hiddenWorld.push({ object: child, visible: child.visible });
+        child.visible = false;
+      }
+      this.scene.fog = null;
+      this.bus.root.visible = true;
+      this.bus.root.position.set(0, 0, 0);
+      this.bus.root.rotation.set(0, 0, 0);
+      this.bus.body.position.set(0, 0, 0);
+      this.bus.body.rotation.set(0, 0, 0);
+      this.bus.setDoors(1, 1);
+      this.sun.position.set(-260, 300, 120);
+      this.sunTarget.position.set(0, 0, 0);
+      this.sunTarget.updateMatrixWorld();
+      this.bus.root.traverse(object => {
+        if (!(object as THREE.Mesh).isMesh) return;
+        hiddenParts.push({ object, visible: object.visible });
+        object.visible = object.userData.interior === true;
+      });
+      this.bus.root.updateMatrixWorld(true);
+      const camera = new THREE.OrthographicCamera(-viewWidthMeters / 2, viewWidthMeters / 2, viewHeightMeters / 2, -viewHeightMeters / 2, 0.1, 100);
+      camera.position.fromArray(plan.camera.position);
+      camera.up.fromArray(plan.camera.up);
+      camera.lookAt(...plan.camera.lookAt);
+      camera.updateMatrixWorld();
+      if (this.renderer.domElement.width !== width || this.renderer.domElement.height !== height) {
+        this.renderer.setSize(width, height, false);
+        rendererResized = true;
+      }
+      this.renderer.setRenderTarget(null);
+      this.renderer.setClearColor(0x00ff00, 1);
+      this.renderer.clear(true, true, false);
+      this.renderer.render(this.scene, camera);
+      context.clearRect(0, 0, width, height);
+      context.drawImage(this.renderer.domElement, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      const centerX = width / 2, centerY = height / 2;
+      const groundY = centerY + 1.6 * pixelsPerMetre;
+      const halfLengthPx = 10.49 / 2 * pixelsPerMetre;
+      const x0 = Math.max(0, Math.floor(centerX - halfLengthPx)), x1 = Math.min(width - 1, Math.ceil(centerX + halfLengthPx));
+      const y0 = Math.max(0, Math.floor(groundY - 3.2 * pixelsPerMetre)), y1 = Math.min(height - 1, Math.ceil(groundY));
+      let interiorPixels = 0, bodyPixels = 0;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          bodyPixels++;
+          const index = (y * width + x) * 4;
+          const isBackground = pixels[index] < 8 && pixels[index + 1] > 247 && pixels[index + 2] < 8;
+          if (!isBackground) interiorPixels++;
+        }
+      }
+      return {
+        counts,
+        seats: counts['座椅'] ?? 0,
+        verticalPoles: counts['扶手立杆'] ?? 0,
+        horizontalBars: counts['扶手横杆'] ?? 0,
+        floor: counts['地板'] ?? 0,
+        windowLiners: counts['侧窗内壁'] ?? 0,
+        frontSigns: counts['前部线路牌'] ?? 0,
+        cardReaders: counts['刷卡机'] ?? 0,
+        ratio: bodyPixels > 0 ? Number((interiorPixels / bodyPixels).toFixed(4)) : 0,
+        interiorPixels,
+        bodyPixels,
+        dataUrl: display.toDataURL('image/png'),
+      };
+    } finally {
+      for (const item of hiddenParts) item.object.visible = item.visible;
+      for (const item of hiddenWorld) item.object.visible = item.visible;
+      this.scene.fog = previousFog;
+      this.renderer.setRenderTarget(previousTarget);
+      this.renderer.setClearColor(previousClear, previousAlpha);
+      if (rendererResized) this.renderer.setSize(width, height, false);
+      this.bus.root.position.copy(previousRootPosition);
+      this.bus.root.rotation.copy(previousRootRotation);
+      this.bus.body.position.copy(previousBodyPosition);
+      this.bus.body.rotation.copy(previousBodyRotation);
+      let doorIndex = 0;
+      for (const door of Object.values(this.bus.doors)) for (const leaf of (door.userData.leaves as THREE.Group[] | undefined ?? [])) leaf.rotation.copy(doorRotations[doorIndex++]);
+      this.sun.position.copy(previousSun);
+      this.sunTarget.position.copy(previousSunTarget);
+      this.sunTarget.updateMatrixWorld();
+      this.auditing = previousAuditing;
+    }
+  }
+
   orthographicSnapshot(
     view: OrthographicView,
     options: { widthMeters?: number; heightMeters?: number; title?: string; doorsOpen?: boolean; face?: 'door' | 'far' } = {},
@@ -1087,7 +1397,8 @@ export class BusScene {
 
   private buildChunk(data: ChunkData, detail: ChunkDetail) {
     const started = performance.now();
-    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name);
+    const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
+    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect);
     recordMeshBuild(performance.now() - started);
     group.name = `500m chunk ${data.key}`;
     group.userData.detail = detail;
@@ -1572,6 +1883,7 @@ export class BusScene {
       },
       signalBasis: this.driving.signalTiming.source,
       landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
+      terminal: this.terminalAudit(),
       camera: this.cameraDiagnostics(),
       loading: this.loadingAudit(),
     };
@@ -1650,6 +1962,7 @@ export class BusScene {
     this.environmentTexture?.dispose(); this.environmentTexture = null; this.scene.environment = null;
     if (this.routeRibbon) { this.scene.remove(this.routeRibbon); disposeObject(this.routeRibbon); this.routeRibbon = null; }
     if (this.terminalApron) { this.scene.remove(this.terminalApron); disposeObject(this.terminalApron); this.terminalApron = null; }
+    if (this.terminalGroup) { this.scene.remove(this.terminalGroup); disposeObject(this.terminalGroup); this.terminalGroup = null; }
     if (this.guidanceRibbon) { this.scene.remove(this.guidanceRibbon); disposeObject(this.guidanceRibbon); this.guidanceRibbon = null; }
     if (this.guidanceRing) { this.scene.remove(this.guidanceRing); disposeObject(this.guidanceRing); this.guidanceRing = null; }
     disposeObject(this.bus.root);
