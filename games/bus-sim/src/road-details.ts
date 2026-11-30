@@ -5,6 +5,7 @@ import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
 import { makeLabel } from './labels';
 import { PAINT_Y, ROAD_BASE_Y, roadSurfaceY as roadSurfaceYForRank } from './surfaces';
 import { planStreetFurniture } from './street-furniture';
+import { stopBodySpec, stopIsTerminal } from './stop-body';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -578,47 +579,67 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   const tangent = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
   const right = new THREE.Vector2(Math.sin(heading), -Math.cos(heading));
   const anchor = new THREE.Vector2(stop.anchorX ?? stop.x, stop.anchorY ?? stop.y);
-  const depth = Math.min(2.4, sidewalkWidth('primary', settings));
-  const length = settings.stopDetail >= 3 ? 8.4 : settings.stopDetail >= 2 ? 7.2 : 6.2;
+  const terminal = stopIsTerminal(stop.name);
+  const spec = stopBodySpec({ terminal, detail: settings.stopDetail, sidewalkDepth: sidewalkWidth('primary', settings) });
+  const { depth, length } = spec;
   const laneHalf = Math.max(1.5, (stop.laneWidth ?? 3.5) / 2);
   // Platform centre is the right kerb of the lane the bus uses: half lane width,
   // 17 cm kerb, half platform depth. It comes from the Amap stop mileage; it is
   // never re-snapped to a nearby side street or the opposite carriageway.
   const center = anchor.clone().addScaledVector(right, laneHalf + 0.17 + depth / 2);
   const group = new THREE.Group(); group.name = `bus stop ${stop.sequence}`;
+  group.userData = { stopSequence: stop.sequence, stopName: stop.name, line: lineName, terminal };
   const mount = new THREE.Group();
   mount.position.copy(world(center, 0));
   mount.rotation.y = Math.atan2(tangent.x, -tangent.y);
   group.add(mount);
-  const platform = new THREE.Mesh(new THREE.BoxGeometry(depth, 0.28, length), material('sidewalk', quality));
-  platform.position.y = 0.2; mount.add(platform);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.9, 6), material('metal', quality));
-  pole.position.set(depth / 2 - 0.18, 1.75, length / 2 - 0.55); mount.add(pole);
-  const sign = makeLabel(`${stop.line ?? lineName} · ${stop.sequence}  ${stop.name}`, 3.8, 0.95, { font: 40 });
-  sign.mesh.position.set(depth / 2 - 0.18, 2.75, length / 2 - 0.55);
-  sign.mesh.rotation.y = Math.PI / 2; mount.add(sign.mesh);
-  if (settings.stopDetail >= 2) {
-    const shelterLength = length * 0.78;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(depth + 0.25, 0.12, shelterLength), material('shelter', quality));
-    roof.position.set(0.05, 2.72, 0); mount.add(roof);
-    for (const x of [-depth / 2 + 0.18, depth / 2 - 0.18]) for (const z of [-shelterLength / 2 + 0.25, shelterLength / 2 - 0.25]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.5, 0.09), material('metal', quality));
-      post.position.set(x, 1.47, z); mount.add(post);
-    }
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.55, shelterLength * 0.9), material('glass', quality));
-    back.position.set(-depth / 2 + 0.08, 1.85, 0); mount.add(back);
-    if (settings.stopDetail >= 3) {
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 2.9), material('shelter', quality));
-      bench.position.set(0.62, 0.64, -0.3); mount.add(bench);
-      for (const z of [-1.65, 1.05]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), material('metal', quality));
-        leg.position.set(0.62, 0.42, z); mount.add(leg);
-      }
-      const light = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffe6ad }));
-      light.position.set(0.05, 2.64, 0); mount.add(light);
-      const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(depth * 0.7, 1.4, 0.05), material('glass', quality));
-      sideGlass.position.set(-0.1, 1.8, -shelterLength / 2 + 0.06); mount.add(sideGlass);
-    }
+  const category = (object: THREE.Object3D, name: string) => { object.name = name; object.userData.category = name; return object; };
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(depth, spec.platformHeight, length), material('sidewalk', quality));
+  // The bottom edge sits on the asphalt: a platform that floats 6 cm above the road
+  // reads as a white board, which is exactly what 0.4.8 screenshots showed.
+  platform.position.y = spec.platformBaseY + spec.platformHeight / 2;
+  mount.add(category(platform, '站台面'));
+  const poleHeight = spec.sign.poleHeight;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, poleHeight, 6), material('metal', quality));
+  pole.position.set(depth / 2 - 0.18, spec.platformTopY + poleHeight / 2, length / 2 - 0.55); mount.add(category(pole, '站牌'));
+  const signText = terminal ? `${lineName} · 总站  ${stop.name}` : `${stop.line ?? lineName} · ${stop.sequence}  ${stop.name}`;
+  const sign = makeLabel(signText, 3.8, 0.95, { font: 40 });
+  sign.mesh.position.set(depth / 2 - 0.18, spec.platformTopY + spec.sign.labelY, length / 2 - 0.55);
+  sign.mesh.rotation.y = Math.PI / 2; mount.add(category(sign.mesh, '站牌'));
+  // Canopy at every quality level: low keeps a one-piece roof on two posts, higher
+  // levels add the four corner posts, back glass and lighting.
+  const { canopy } = spec;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(canopy.roofWidth, canopy.roofThickness, canopy.roofLength), material('shelter', quality));
+  roof.position.set(0.05, canopy.roofBottomY + canopy.roofThickness / 2, 0); mount.add(category(roof, '站台顶棚'));
+  const postHeight = Math.max(0.4, canopy.roofBottomY - spec.platformTopY);
+  const postXs = [-depth / 2 + 0.18, depth / 2 - 0.18];
+  const postZs = canopy.postCount === 4 ? [-canopy.roofLength / 2 + 0.25, canopy.roofLength / 2 - 0.25] : [0];
+  for (const x of postXs) for (const z of postZs) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(canopy.postSize, postHeight, canopy.postSize), material('metal', quality));
+    post.position.set(x, spec.platformTopY + postHeight / 2, z);
+    mount.add(category(post, '站台立柱'));
+  }
+  if (spec.facade.backGlass) {
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.55, canopy.roofLength * 0.9), material('glass', quality));
+    back.position.set(-depth / 2 + 0.08, spec.platformTopY + 1.55 / 2 + 0.2, 0); mount.add(category(back, '站台设施'));
+  }
+  if (spec.facade.sideGlass) {
+    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(depth * 0.7, 1.4, 0.05), material('glass', quality));
+    sideGlass.position.set(-0.1, spec.platformTopY + 1.4 / 2 + 0.2, -canopy.roofLength / 2 + 0.06); mount.add(category(sideGlass, '站台设施'));
+  }
+  if (spec.facade.light) {
+    const light = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffe6ad }));
+    light.position.set(0.05, canopy.roofBottomY - 0.08, 0); mount.add(category(light, '站台设施'));
+  }
+  // Bench: the low level keeps a simple board on two legs; higher levels use the
+  // same board with the platform-depth offset that clears the shelter glass.
+  const benchX = Math.min(0.62, depth / 2 - 0.5);
+  const benchZ = terminal ? -1.2 : -0.3;
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.42, spec.bench.boardThickness, spec.bench.boardLength), material('shelter', quality));
+  bench.position.set(benchX, spec.platformTopY + spec.bench.boardHeight, benchZ); mount.add(category(bench, '候车座椅'));
+  for (const z of [benchZ - spec.bench.boardLength / 2 + 0.2, benchZ + spec.bench.boardLength / 2 - 0.2]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, spec.bench.boardHeight, 0.08), material('metal', quality));
+    leg.position.set(benchX, spec.platformTopY + spec.bench.boardHeight / 2, z); mount.add(category(leg, '候车座椅'));
   }
   if (settings.stopDetail >= 1) {
     // The bay paint belongs to the lane edge, not the platform centre.

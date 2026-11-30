@@ -268,6 +268,7 @@ export class BusControls {
     const items = this.scene.landmarkLabels(snapshot);
     let shown = 0;
     for (const item of items) {
+      if (shown >= 3) break;
       const label = this.labelPool[shown];
       if (!label) break;
       label.textContent = item.name;
