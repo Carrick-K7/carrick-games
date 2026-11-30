@@ -10,7 +10,7 @@ import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from '.
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
 import { QUALITY, isQuality, type QualityLevel } from './quality';
-import { applyGroundLayer, GROUND_LAYER, surfaceContract } from './surfaces';
+import { applyGroundLayer, GROUND_LAYER, ROAD_BASE_Y, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
@@ -504,6 +504,72 @@ export class BusScene {
       rearSteerRadians: Number((rear?.rotation.y ?? 0).toFixed(6)),
       expectedSpinRadians: Number.isFinite(radius) ? Number(wheelSpinRadians(this.lastOdometer, radius).toFixed(6)) : null,
       odometerMeters: Number(this.lastOdometer.toFixed(4)),
+    };
+  }
+
+  /**
+   * 0.4.10 stop-body audit: every loaded stop must have a grounded platform, a
+   * canopy on posts, a sign and a bench. Only chunks currently streamed in are
+   * visited; the pure stop-body spec test covers every stop of all six lines.
+   */
+  stopAudit() {
+    this.scene.updateMatrixWorld(true);
+    const records: {
+      sequence: number; name: string; line: string; terminal: boolean;
+      parts: Record<string, number>;
+      platformBottomY: number | null; platformTopY: number | null;
+      posts: number; postsGrounded: number;
+    }[] = [];
+    this.scene.traverse(object => {
+      const data = object.userData as { stopSequence?: unknown; stopName?: unknown; line?: unknown; terminal?: unknown } | undefined;
+      if (!object.name.startsWith('bus stop ') || !data || typeof data.stopSequence !== 'number') return;
+      const parts: Record<string, number> = {};
+      const meshes: THREE.Mesh[] = [];
+      object.traverse(child => {
+        const mesh = child as THREE.Mesh;
+        const category = (child.userData as { category?: unknown } | undefined)?.category;
+        if (mesh.isMesh && typeof category === 'string') {
+          parts[category] = (parts[category] ?? 0) + 1;
+          if (category === '站台面' || category === '站台立柱') meshes.push(mesh);
+        }
+      });
+      let platformBottomY: number | null = null;
+      let platformTopY: number | null = null;
+      for (const mesh of meshes) {
+        if (mesh.userData.category !== '站台面') continue;
+        const height = (mesh.geometry as THREE.BoxGeometry).parameters?.height;
+        if (!Number.isFinite(height)) continue;
+        const position = mesh.getWorldPosition(new THREE.Vector3());
+        platformBottomY = Number((position.y - height / 2).toFixed(4));
+        platformTopY = Number((position.y + height / 2).toFixed(4));
+      }
+      let posts = 0, postsGrounded = 0;
+      for (const mesh of meshes) {
+        if (mesh.userData.category !== '站台立柱') continue;
+        posts += 1;
+        const height = (mesh.geometry as THREE.BoxGeometry).parameters?.height;
+        if (!Number.isFinite(height) || platformTopY === null) continue;
+        const position = mesh.getWorldPosition(new THREE.Vector3());
+        const bottom = position.y - height / 2;
+        if (Math.abs(bottom - platformTopY) <= 0.05) postsGrounded += 1;
+      }
+      records.push({
+        sequence: data.stopSequence as number,
+        name: typeof data.stopName === 'string' ? data.stopName : '',
+        line: typeof data.line === 'string' ? data.line : '',
+        terminal: data.terminal === true,
+        parts,
+        platformBottomY,
+        platformTopY,
+        posts,
+        postsGrounded,
+      });
+    });
+    records.sort((a, b) => a.sequence - b.sequence);
+    return {
+      roadY: Number(ROAD_BASE_Y.toFixed(4)),
+      stopCount: records.length,
+      stops: records,
     };
   }
 
@@ -1398,7 +1464,12 @@ export class BusScene {
   private buildChunk(data: ChunkData, detail: ChunkDetail) {
     const started = performance.now();
     const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
-    const group = buildChunkDetails(data, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect);
+    // Stops belong to the active line, not to the shared spatial chunk store: the
+    // longgang chunk pool only ever carried M288's stops, so M198/M584 had no kerbside
+    // platform at all. Build each chunk's stops from the loaded route instead.
+    const routeStops = this.route.stops.filter(stop => `${Math.floor(stop.x / this.manifest.chunkSize)},${Math.floor(stop.y / this.manifest.chunkSize)}` === data.key);
+    const chunkData: ChunkData = { ...data, stops: routeStops };
+    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect);
     recordMeshBuild(performance.now() - started);
     group.name = `500m chunk ${data.key}`;
     group.userData.detail = detail;
@@ -1660,7 +1731,7 @@ export class BusScene {
         distanceM: Math.round(world.distanceTo(this.camera.position)),
       });
     }
-    return labels.sort((a, b) => a.distanceM - b.distanceM).slice(0, 6);
+    return labels.sort((a, b) => a.distanceM - b.distanceM).slice(0, 3);
   }
 
   private rebuildWorld() {

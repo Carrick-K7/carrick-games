@@ -232,7 +232,7 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .manual-pad { bottom: 64px; gap: 3px; padding: 4px; }
   .manual-pad button { min-width: 42px; padding-inline: 6px; }
   .dock-prompt { bottom: 124px; }
-  .landmark-label { font-size: 11px; }
+  .landmark-label { font-size: 12px; }
 }
 
 /* 0.4.8: attribution sits inside the HUD card so the 390 px shell header cannot cover it. */

@@ -219,6 +219,8 @@ export class BusGame extends BaseGame {
         return this.scene.orthographicSnapshot(view, options);
       },
       surfaceAudit: () => this.scene?.surfaceAudit() ?? null,
+      stopAudit: () => this.scene?.stopAudit() ?? null,
+      topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string } = {}) => this.scene?.topDownSnapshot(options) ?? null,
       roadCoverageAudit: (options: { spacing?: number; size?: number } = {}) => this.scene
         ? this.scene.roadCoverageAudit(options)
         : Promise.reject(new Error('bus scene not ready')),

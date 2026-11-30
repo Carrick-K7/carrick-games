@@ -191,3 +191,86 @@ test('A8 landmark labels come from OSM names only, never cover the HUD, and appe
   expect(captured, 'near/far screenshots should each show a landmark label').toBeGreaterThanOrEqual(2);
   console.log('landmark samples', JSON.stringify(sampled));
 });
+
+test('A1 0.4.10: Escape at 390 width, and the shell overlay keeps priority over the game', async ({ page }) => {
+  test.setTimeout(150_000);
+  await boot(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true); });
+  await page.waitForTimeout(400);
+  const read = () => page.evaluate(() => {
+    const api = window.__CARRICK_BUS_SIM_AUDIT__!;
+    return { clock: api.getState().clockSeconds, pause: api.pauseState() };
+  });
+  await page.keyboard.press('Escape');
+  const paused = await read();
+  expect(paused.pause.paused, '390 width Escape pauses').toBe(true);
+  await page.waitForTimeout(1200);
+  expect((await read()).clock, '390 width clock frozen while paused').toBe(paused.clock);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1200);
+  const resumed = await read();
+  expect(resumed.pause.paused, '390 width Escape resumes').toBe(false);
+  expect(resumed.clock).toBeGreaterThan(paused.clock + 0.5);
+
+  // The shell menu owns Escape while it is open; the game must not toggle pause.
+  await page.evaluate(() => { window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true); });
+  await page.waitForTimeout(300);
+  const before = await read();
+  await page.click('#overflowBtn');
+  await expect(page.locator('#overflowMenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#overflowMenu')).toBeHidden();
+  const after = await read();
+  expect(after.pause.paused, 'shell overlay Escape is not a game pause toggle').toBe(before.pause.paused);
+});
+
+const LINE_FILES: Record<string, string> = {
+  m288: 'driving.json',
+  'm288-inbound': 'm288-inbound-driving.json',
+  m198: 'm198-driving.json',
+  'm198-inbound': 'm198-inbound-driving.json',
+  m584: 'm584-driving.json',
+  'm584-inbound': 'm584-inbound-driving.json',
+};
+
+test('A8 0.4.10: every line has >=5 OSM-named landmarks, at most 3 labels, >=12px', async ({ page }) => {
+  test.setTimeout(360_000);
+  await boot(page);
+  for (const [line, file] of Object.entries(LINE_FILES)) {
+    await page.evaluate(id => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(id), line);
+    await page.waitForFunction(id => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === id, line, { timeout: 60_000 });
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
+    const info = await page.evaluate(() => {
+      const api = window.__CARRICK_BUS_SIM_AUDIT__!;
+      const list = api.diagnostics().landmarkList ?? [];
+      return list.filter(item => ((item.nameZh || item.name || '').trim().length > 0));
+    });
+    // Runtime list mirrors the driving pack; the pure test also checks the pack on disk.
+    expect(info.length, `${line} named landmarks in runtime`).toBeGreaterThanOrEqual(5);
+    const names = new Set(info.map(item => (item.nameZh || item.name || '').trim()));
+    let seen = 0;
+    for (const candidate of info.slice(0, 6)) {
+      for (const gap of [120, 60, 200, 300]) {
+        await page.evaluate(distance => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(distance), Math.max(5, candidate.mileage - gap));
+        await page.waitForTimeout(450);
+        const labels = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.landmark-label'))
+          .filter(element => !element.hidden)
+          .map(element => ({ text: (element.textContent ?? '').trim(), font: parseFloat(getComputedStyle(element).fontSize), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height })));
+        if (!labels.length) continue;
+        expect(labels.length, `${line} visible labels are capped`).toBeLessThanOrEqual(3);
+        for (const label of labels) {
+          expect(names.has(label.text), `${line} label "${label.text}" must come from the OSM landmark list`).toBe(true);
+          expect(label.font, `${line} label font >= 12px`).toBeGreaterThanOrEqual(12);
+          expect(label.width).toBeGreaterThan(0);
+          expect(label.height).toBeGreaterThan(0);
+        }
+        seen = labels.length;
+        break;
+      }
+      if (seen) break;
+    }
+    expect(seen, `${line} at least one landmark label must be visible near a landmark`).toBeGreaterThan(0);
+  }
+  await page.screenshot({ path: join(evidenceDir, 'landmarks-0410.png') });
+});
