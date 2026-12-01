@@ -19,6 +19,8 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
   await expect(page.locator('[data-bus="next"]')).toContainText('五园小学');
+  // 0.4.22: 当前线路只出现一次（高亮按钮），不再 badge + 按钮各一个。
+  expect(await page.locator('.hud-route').evaluate(el => (el.textContent?.match(/M288/g) ?? []).length)).toBe(1);
   await page.locator('[data-bus="toggle"]').click();
   await page.waitForFunction(() => document.querySelector('[data-bus="speed"]')?.textContent !== '0');
   await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { step(seconds: number): unknown } }).__CARRICK_BUS_SIM_AUDIT__.step(2));
@@ -59,6 +61,7 @@ type BusGuidanceAudit = {
       lengthMeters: number
       triangles: number
       ribbon: { visible: boolean; drawRange: { count: number } } | null
+      berth: { lengthM: number; widthM: number; strokeM: number } | null
     }
     setDistance: (distance: number) => unknown
     guidanceCoverageAudit: (options: { spacing?: number }) => Promise<{
@@ -90,6 +93,8 @@ test('Carrick Bus Sim draws one continuous guide line for the whole route', asyn
   expect(guidance.joins).toBeGreaterThan(0);
   expect(guidance.lengthMeters).toBeGreaterThan(15_000);
   expect(guidance.ribbon?.visible).toBe(true);
+  // 0.4.22: 停靠位是 11.5 × 3.0 m 车形框，不是 5.7 m 圆环。
+  expect(guidance.berth).toEqual({ lengthM: 11.5, widthM: 3.0, strokeM: 0.15 });
   expect(before).toBe(guidance.triangles * 3);
   expect(after).toBe(before);
   // Real depth-tested render, every 10 m of the snapped route: the lane centre must show
