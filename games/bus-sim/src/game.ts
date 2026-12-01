@@ -63,7 +63,7 @@ export class BusGame extends BaseGame {
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered' });
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', roadNames: data.roadNames });
     this.exposeAuditHook();
     const stations = this.ui.querySelector('[data-bus="stations"]')!;
     stations.replaceChildren();
@@ -187,6 +187,7 @@ export class BusGame extends BaseGame {
       getState: state,
       diagnostics: () => this.getDiagnostics(),
       landmarkLabels: () => (this.scene && this.simulation ? this.scene.landmarkLabels(this.simulation.snapshot()) : null),
+      roadLabels: () => (this.scene && this.simulation ? this.scene.roadLabels(this.simulation.snapshot()) : null),
       pauseState: () => ({ paused: this.getDiagnostics().paused, pauseSource: this.pauseSource, overlayOpen: this.overlayOpen }),
       lights: () => this.scene?.lightsSnapshot() ?? null,
       doorSide: () => this.scene?.doorWorldSide() ?? null,

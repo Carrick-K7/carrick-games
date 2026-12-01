@@ -52,6 +52,7 @@ export class BusControls {
     constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
   };
   private held = new Set<string>();
+  private lastLabelUpdate = 0;
   private readonly roadNames?: BusRoadNames;
 
   constructor(
@@ -266,33 +267,55 @@ export class BusControls {
       else prompt = `已过 ${target.name} 停靠范围，可起步再调或继续到下一站`;
     }
     this.refs.dock.hidden = !prompt; this.refs.dock.textContent = prompt;
-    this.updateLandmarks(snapshot);
+    this.updateLabels(snapshot);
   }
   /**
-   * Named OSM landmarks near the bus become small DOM labels. The text always comes
-   * from `driving.landmarks`; a label that would cover the HUD or the bottom bar is
-   * suppressed rather than moved, so the driver keeps a clean reading area.
+   * Named OSM landmarks and named main-class roads become small DOM labels. Both kinds
+   * draw from one budget (4 total, at most 3 landmarks and 3 roads) and never cover the
+   * HUD, the bottom bar or each other. Landmarks keep their OSM list; road labels only
+   * receive named primary/secondary/tertiary ways from `scene.roadLabels`.
    */
-  private updateLandmarks(snapshot: BusSnapshot) {
+  private updateLabels(snapshot: BusSnapshot) {
+    // The label layer is DOM: reading/writing four rects per frame is measurable on a
+    // software renderer. 20 Hz is well above HUD readability and independent of FPS.
+    const now = performance.now();
+    if (now - this.lastLabelUpdate < 50) return;
+    this.lastLabelUpdate = now;
     const layerRect = this.labelLayer.getBoundingClientRect();
     if (!layerRect.width || !layerRect.height) return;
     const blockers = [this.hud, this.controls, this.refs.manualPad, this.refs.dock]
       .filter(element => element && !element.hidden)
       .map(element => element.getBoundingClientRect());
-    const items = this.scene.landmarkLabels(snapshot);
-    let shown = 0;
+    const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const items = [
+      ...this.scene.landmarkLabels(snapshot).map(item => ({
+        ...item, kind: 'landmark' as const,
+        opacity: Math.max(0.35, Math.min(1, (300 - item.distanceM) / 150)),
+      })),
+      ...this.scene.roadLabels(snapshot).map(item => ({ ...item, kind: 'road' as const, nameZh: null as string | null })),
+    ];
+    const TOTAL_LABELS = 4, LANDMARK_CAP = 3, ROAD_CAP = 3;
+    const shownRects: DOMRect[] = [];
+    let shown = 0, landmarks = 0, roads = 0;
     for (const item of items) {
-      if (shown >= 3) break;
+      if (shown >= TOTAL_LABELS) break;
+      if (item.kind === 'landmark' && landmarks >= LANDMARK_CAP) continue;
+      if (item.kind === 'road' && roads >= ROAD_CAP) continue;
       const label = this.labelPool[shown];
       if (!label) break;
+      label.className = item.kind === 'road' ? 'road-label' : 'landmark-label';
+      label.dataset.kind = item.kind;
       label.textContent = item.name;
-      label.hidden = false;
-      label.style.opacity = String(Math.max(0.35, Math.min(1, (300 - item.distanceM) / 150)));
+      label.title = item.kind === 'road' ? `${item.name}（way ${(item as { wayId?: string }).wayId ?? ''}）` : item.name;
+      label.style.opacity = String(item.opacity);
       label.style.left = `${item.u * layerRect.width}px`;
       label.style.top = `${item.v * layerRect.height}px`;
+      label.hidden = false;
       const rect = label.getBoundingClientRect();
-      const blocked = blockers.some(block => rect.left < block.right && rect.right > block.left && rect.top < block.bottom && rect.bottom > block.top);
+      const blocked = blockers.some(block => intersects(rect, block)) || shownRects.some(other => intersects(rect, other));
       if (blocked) { label.hidden = true; continue; }
+      shownRects.push(rect);
+      if (item.kind === 'road') roads += 1; else landmarks += 1;
       shown += 1;
     }
     for (let index = shown; index < this.labelPool.length; index += 1) this.labelPool[index].hidden = true;
