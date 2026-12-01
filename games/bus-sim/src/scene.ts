@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type ChunkDetail, type ChunkWanted } from './chunks';
-import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoute, type ChunkData } from './data';
+import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames, type BusRoute, type ChunkData } from './data';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
@@ -18,6 +18,7 @@ import { fitOrthographicFrame, planOrthographicView, type OrthographicView } fro
 import { aimSmoothing, chaseSmoothing } from './camera';
 import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
 import { applyLights, resolveLights, type LightState } from './lights';
+import { roadLabelPlan } from './road-labels';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -148,6 +149,7 @@ export class BusScene {
   private signalWorld: SignalWorld | null = null;
   private environmentTexture: THREE.Texture | null = null;
   private readonly landmarkIds: Set<string>;
+  private readonly roadNames?: BusRoadNames;
   private readonly assetUrl?: AssetResolver;
   private readonly stopHeadings = new Map<string, number>();
   private auditing = false;
@@ -186,10 +188,11 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy' } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
     this.legacyLoading = options.loading === 'legacy';
     this.assetUrl = options.assetUrl;
+    this.roadNames = options.roadNames;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
     let mileage = 0; this.routeMileage.push(0);
     for (let index = 1; index < route.points.length; index++) {
@@ -2016,6 +2019,29 @@ export class BusScene {
       });
     }
     return labels.sort((a, b) => a.distanceM - b.distanceM).slice(0, 3);
+  }
+
+  /**
+   * Screen anchors for the named, main-class OSM roads ahead of the bus. Selection
+   * (named only, primary/secondary/tertiary, one per way, distance fade) lives in
+   * `road-labels.ts`; this method only projects the planned anchor into screen space.
+   * The HUD layer shares one label budget with `landmarkLabels`.
+   */
+  roadLabels(snapshot: BusSnapshot) {
+    const labels: { id: string; wayId: string; name: string; rank: number; u: number; v: number; distanceM: number; opacity: number }[] = [];
+    for (const item of roadLabelPlan(this.roadNames, snapshot.distance)) {
+      const pose = sampleRoute(this.route.points, item.anchorM);
+      const world = new THREE.Vector3(pose.x, 3, -pose.y);
+      const projected = world.clone().project(this.camera);
+      if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
+      labels.push({
+        id: `road:${item.wayId}`, wayId: item.wayId, name: item.name, rank: item.rank,
+        u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
+        distanceM: Math.round(world.distanceTo(this.camera.position)),
+        opacity: item.opacity,
+      });
+    }
+    return labels;
   }
 
   private rebuildWorld() {

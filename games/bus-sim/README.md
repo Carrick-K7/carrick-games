@@ -1,4 +1,15 @@
-# Carrick Bus Sim · 深圳公交（0.4.15）
+# Carrick Bus Sim · 深圳公交（0.4.16）
+
+## 0.4.16：道路名称标注（W59 第二件）
+
+- **只标真名主路**：标签来自 0.4.15 的 `<line>-road-names.json`，只收 `rank ≤ 2`（primary / secondary / tertiary，trunk/motorway 同归 1）且有 OSM `name` 的连续同一道路；同一路名在 OSM 里被拆成多条 way 时只标一次。无名路、residential/unclassified/service（rank 9）与短于 60 m 的 way 一律不标——宁缺勿滥。
+- **版面**：标签是 HUD 层 DOM（不是贴图），字号 12 px（390 宽同样 12 px），按里程淡入（25–60 m）淡出（180–240 m），琥珀色左边条与青色地标标签区分。
+- **共享额度**：地标 + 道路共用一个 `TOTAL_LABELS = 4` 的屏幕预算，其中地标 ≤3、道路 ≤3；互不重叠，也不压 HUD/底部控件。地标标签契约（≤3、≥12 px、只用地标名）不变。
+- **节流**：标签 DOM 更新限制为 20 Hz（50 ms），选路只是对前方 ≤240 m 的少量 span 排序，不随帧率线性增长；3D 渲染仍按每帧。
+- **断言**：`tests/road-labels.test.ts`（6 条线全量：所有被标路名都来自命名主路、≥3 条不同主路、合成用例验证无名/服务道/短 way 不标、同名只标一次、淡入淡出与上限）；`tests/road-labels-059.spec.ts`（真实构建 shell：6 条线各放到长主路前，投影标签只含命名主路、字体 ≥12 px、opacity ∈(0,1]、总标签 ≤4、道路 ≤3、不压 HUD/控件/彼此，1280/390 截图）。
+- **实测**：6 条线各自至少 26 条不同命名主路进入标注池（M288 去程 26 / 回程 31 / M198 去/回 40+ / M584 去/回 40+）；同屏道路标签 1–3 个，总数不超过 4。
+- **低帧率/卡顿**：0.1 s 步进（约 5 fps）的 `low-fps-0410.test.ts` 复跑通过；标签更新被 20 Hz 节流，单次最多 4 个 DOM 标签，比原每帧地标更新更省。
+- **证据**：`BUS_EVIDENCE_DIR` 下 `road-labels-<line>.png`、`road-labels-m198-1280.png`、`road-labels-m198-390.png`（本轮本机在 `test-results/bus-059-road-labels/`）。
 
 ## 0.4.15：HUD 当前路名（W59 第一件）
 
