@@ -46,6 +46,14 @@ export interface GeometryAuditOptions {
   skipSections?: boolean;
   /** Skip phantom/isolated/building sweeps (used by quick smoke runs). */
   skipHeavy?: boolean;
+  /**
+   * Distance a missing section sample may be re-probed towards the centreline before it
+   * counts as a gap (default 0.1 m, the approved contract). Set 0 to reproduce the
+   * pre-0.4.14 rule for evidence; production/gate runs must keep the default.
+   */
+  gapRetreatM?: number;
+  /** Scan this far inward (0.01 m steps) to record the real surface distance of a gap. */
+  gapProbeMaxM?: number;
 }
 
 export type VisibleCategory = 'road' | 'sidewalk' | 'building' | 'ground' | 'unknown';
@@ -164,7 +172,7 @@ export interface SurfaceAudit {
   stepSamples: number;
   maxSpreadM: number;
   topSpreads: Array<{ wayId: string; highway: string; x: number; y: number; distanceM: number; spreadM: number }>;
-  worst: Array<{ kind: 'gap' | 'step'; wayId: string; highway: string; x: number; y: number; distanceM: number; valueM: number }>;
+  worst: Array<{ kind: 'gap' | 'step'; wayId: string; highway: string; x: number; y: number; distanceM: number; valueM: number; surfaceDistanceM?: number }>;
 }
 
 export interface IsolatedAudit {
@@ -723,7 +731,7 @@ function auditWidth(runtime: GroupRuntime, ways: OsmWay[], wayAudits: WayAudit[]
   return { ways: wayAudits.length, checked, deviations: deviations.slice(0, 300), deviationCount: deviations.length, clampCount, oom };
 }
 
-function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, step: number, skip: boolean): SurfaceAudit {
+function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, step: number, skip: boolean, gapRetreatM = 0.1, gapProbeMaxM = 0): SurfaceAudit {
   if (skip) return { sections: 0, sectionsWithGap: 0, sectionsWithStep: 0, gapSamples: 0, stepSamples: 0, maxSpreadM: 0, topSpreads: [], worst: [] };
   const result: SurfaceAudit = { sections: 0, sectionsWithGap: 0, sectionsWithStep: 0, gapSamples: 0, stepSamples: 0, maxSpreadM: 0, topSpreads: [], worst: [] };
   // The 1 cm contract has few failures, but the human-eye evidence still needs the
@@ -758,14 +766,21 @@ function auditSurface(runtime: GroupRuntime, ways: OsmWay[], spacing: number, st
         // missing sample is re-probed 0.1 m towards the centreline (inward) before it
         // counts: a ≤0.1 m hairline at the edge passes, a deeper hole still fails.
         let pieces = roadPiecesAt(runtime, x, y);
-        if (!pieces.length && Math.abs(offset) > 1e-6) {
+        if (!pieces.length && Math.abs(offset) > 1e-6 && gapRetreatM > 0) {
           const inward = offset > 0 ? -1 : 1;
-          pieces = roadPiecesAt(runtime, x + nx * inward * 0.1, y + ny * inward * 0.1);
+          pieces = roadPiecesAt(runtime, x + nx * inward * gapRetreatM, y + ny * inward * gapRetreatM);
         }
         if (!pieces.length) {
           result.gapSamples++;
           sectionGap = true;
-          if (result.worst.length < 400) result.worst.push({ kind: 'gap', wayId: way.id, highway: way.tags.highway, x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), distanceM: Number(distance.toFixed(1)), valueM: 0 });
+          let surfaceDistanceM: number | undefined;
+          if (gapProbeMaxM > 0 && Math.abs(offset) > 1e-6) {
+            const inward = offset > 0 ? -1 : 1;
+            for (let d = 0.01; d <= gapProbeMaxM + 1e-9; d += 0.01) {
+              if (roadPiecesAt(runtime, x + nx * inward * d, y + ny * inward * d).length) { surfaceDistanceM = Number(d.toFixed(2)); break; }
+            }
+          }
+          if (result.worst.length < 400) result.worst.push({ kind: 'gap', wayId: way.id, highway: way.tags.highway, x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), distanceM: Number(distance.toFixed(1)), valueM: 0, surfaceDistanceM });
           continue;
         }
         const heights = pieces.map(piece => piece.y);
@@ -1093,7 +1108,7 @@ export function auditGroup(groupId: 'm288' | 'longgang', options: GeometryAuditO
   };
   const width = auditWidth(runtime, ways, wayAudits);
   const widthDone = performance.now();
-  const surface = auditSurface(runtime, ways, sectionSpacing, sectionStep, Boolean(options.skipSections));
+  const surface = auditSurface(runtime, ways, sectionSpacing, sectionStep, Boolean(options.skipSections), options.gapRetreatM ?? 0.1, options.gapProbeMaxM ?? 0);
   const surfaceDone = performance.now();
   const isolated = options.skipHeavy ? { checked: 0, count: 0, isolated: [] } : auditIsolated(runtime, bufferM);
   const isolatedDone = performance.now();

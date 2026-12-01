@@ -2156,6 +2156,6 @@
   ],
   "attribution": "© OpenStreetMap contributors · ODbL 1.0 | 线路与站点：高德地图",
   "drivingUrl": "packs/driving.json",
-  "drivingBytes": 12623,
-  "drivingSha256": "5c17d1e5df1c3b570077e8c9a7a412b523e1e8684ea1b285f965e7ed508b7065"
+  "drivingBytes": 17206,
+  "drivingSha256": "5acb05d6dcf15195e282a8580cde6ac03f1837a306a41b3f47470250d9f96ade"
 }

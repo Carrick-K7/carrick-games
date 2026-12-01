@@ -12,8 +12,13 @@
 // corridor database, one local ENU origin and one 500 m chunk set, so a way that
 // several directions run on is built exactly once (see the shared-corridor test).
 const M288_LANDMARKS = [
+  // Reviewed fixed set. The five underground metro stations (坂田/贝尔路/华为/岗头/竹村)
+  // are still listed so the builder can prove they exist in OSM, but they are filtered
+  // out as above-ground volumes. The four additions below are real named above-ground
+  // OSM buildings spread along the corridor, so M288 keeps >= 5 named landmarks.
   '1342039937', '1336774230', '1336774229', '387362581', '387362587',
   '1444974518', '1337933853', '1183516124', '1343691271',
+  '1425709990', '543801117', '720384490', '1016227500',
 ];
 
 export const LINES = {

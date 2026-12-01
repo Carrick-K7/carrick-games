@@ -8,9 +8,9 @@ const pack = read('public/packs/driving.json') as DrivingData;
 describe('OSM-derived driving data', () => {
   it('keeps the route pack and derived driving pack separate', () => {
     expect(pack.schemaVersion).toBe(1); expect(pack.routeId).toBe('m288');
-    // 0.4.14: the reviewed M288 list mixed above-ground buildings with five underground
-    // metro stations; the underground-only ones have no volume to build and are filtered.
-    expect(pack.landmarks).toHaveLength(4);
+    // 0.4.14 filters the five underground-only stations; 0.4.19 adds real above-ground
+    // buildings so the reviewed set keeps the >=5 named-landmark contract.
+    expect(pack.landmarks.length).toBeGreaterThanOrEqual(5);
     const names = pack.landmarks.map(item => item.name);
     expect(names).toContain('维也纳酒店');
     expect(names).toContain('翰宇创新产业大楼');
