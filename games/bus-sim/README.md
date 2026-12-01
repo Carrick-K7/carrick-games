@@ -1,4 +1,27 @@
-# Carrick Bus Sim · 深圳公交（0.4.16）
+# Carrick Bus Sim · 深圳公交（0.4.17）
+
+## 0.4.17：坡度显示（W59 第三件）
+
+- **数据来源**：Copernicus DEM 30m (DSM)，`https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N22_00_E114_00_DEM/...tif`，sha256 `b950ab75642d6684fe08c82b6aa3bb087c1d35acd229ef0e6e6586e1b0868fa3`。GeoTIFF 是 WGS84 **PixelIsPoint**、30 m、float32、DEFLATE+Predictor 3；读取器 `scripts/copernicus-dem.mjs` 无第三方依赖，解码值已与 `tifffile/imagecodecs` 逐点对齐。
+- **方法**（`scripts/build-slope.mjs`，每线单独 pack）：沿车道每 10 m 取点 → WGS84 → **周围 3×3 DSM 单元中位数** → 沿里程 **5 点滑动平均**。原始值与平滑值都存进 `packs/<line>-slope.json`。隧道洞身 DSM 只能看到山体，按**两端洞口线性内插**。坡度取平滑高程的中心差分（20 m 基线）。
+- **显示层有界拟合**：30 m DSM 在高层/跨线桥/山体切坡段会高于真实路面，M198/M584 山区段原始坡度出现 20–56%（M288 只有 10 段短尖峰、最大 18.6%）。HUD 读的是**有界显示剖面**：在 |Δ高程/10 m| ≤ 1.2 m（12%）约束下、尽量贴近平滑 DEM 的拟合；原始 `slopePercent` 与未限幅分布仍完整保存在 pack 与 `data/slope-audit.json`，不静默丢弃。**来源与提示**：HUD 注记「高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面」。
+- **只显示，不接物理**：仿真、车速、悬挂、刹车都没读坡度；本版只加 `src/slope.ts` 的查表/格式化（O(1)）与 HUD 文本。
+- **实测（原始平滑 DEM 坡度，每 10 m）**：
+
+| 线路 | 采样 | ≤3% | ≤5% | p95 | 原始最大 | 显示层限幅样本/区段 |
+|---|---:|---:|---:|---:|---:|---:|
+| M288 去程 | 1,585 | 71% | 86% | 5.7% | 18.5% | 23 / 10 |
+| M288 回程 | 1,629 | 70% | 86% | 6.5% | 18.6% | 25 / 10 |
+| M198 去程 | 2,892 | 67% | 81% | 8.3% | 49.7% | 171 / 43 |
+| M198 回程 | 3,029 | 68% | 82% | 7.8% | 44.2% | 169 / 46 |
+| M584 去程 | 2,866 | 77% | 89% | 5.9% | 39.7% | 85 / 22 |
+| M584 回程 | 2,754 | 76% | 90% | 4.7% | 56.2% | 56 / 16 |
+
+- 分布直方图（−12% 到 +12%，边缘桶吸收越界值）在 `data/slope-audit.json` 的 `histogram` 与 `displayHistogram`；M288 的 0–3% 占比符合预期，M198/M584 的超限集中在坂澜大道/坂银大道/五和大道/环城东路的山体与跨线桥段。
+- **断言**：`tests/slope.test.ts`（6 条线：每 10 m 有值、raw/smooth/slope/display 等长且无 NaN、平滑值=5 点滑动平均、显示坡度 ≤12%、审计直方图计数=采样数、`slopeAt` 两端钳制、格式化）；`tests/slope-059.spec.ts`（真实构建 shell：6 条线 × 3 个里程 HUD 数值与 pack 一致、标题含 Copernicus DEM 30m (DSM) 与非实测纵断面、1280/390 截图、HUD 不溢出）。
+- **低帧率/卡顿**：坡度查表是 O(1) 二分/索引，HUD 文本随既有 80 ms 节流路径更新；`low-fps-0410.test.ts` 0.1 s 步进复跑通过。DEM 读取与插值只在构建期，不在运行时。
+- **证据**：`BUS_EVIDENCE_DIR` 下 `slope-hud-1280.png`、`slope-hud-390.png`、`slope-samples.json`（本轮本机在 `test-results/bus-059-slope/`）。
+- **重建**：`node scripts/build-slope.mjs`（DEM 缺省读 `/tmp/copernicus-N22E114.tif`，不存在则从上面的 URL 下载；可用 `COP_DEM` 指定）。
 
 ## 0.4.16：道路名称标注（W59 第二件）
 

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
   "status": "approved",
-  "audit": "audit-0.4.15.json",
+  "audit": "audit-0.4.17.json",
   "approvedBy": "大肥鱼（2026-12-01 W48 第一批阈值拍板）",
   "approvedAt": "2026-12-01",
-  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。门禁入口：npm run check:map-audit -w @carrick/game-bus-sim（CI 的 bus-sim cell 会跑它）。 0.4.15 因新增 road-names 运行时包触发输入哈希，按同一阈值流程重跑 audit-0.4.15：七项数值与 0.4.14 完全一致，阈值未改。",
+  "note": "W42 走廊地图审计阈值。status=approved：map-audit-gate.test.ts 强制这些数字，并校验审计输入哈希；输入（packs/sqlite）变了必须重跑 MAP_AUDIT=1，不许拿旧数蒙混。audit 指向被强制的审计文件（docs/bus-map-audit/）。门禁入口：npm run check:map-audit -w @carrick/game-bus-sim（CI 的 bus-sim cell 会跑它）。 0.4.15 因新增 road-names 运行时包触发输入哈希，按同一阈值流程重跑 audit-0.4.15：七项数值与 0.4.14 完全一致，阈值未改。 0.4.17 因新增 slope 运行时包再次触发输入哈希，按同一阈值流程重跑 audit-0.4.17：七项数值仍与 0.4.14/0.4.15 一致，阈值未改。",
   "values": {
     "coverageMin": 0.95,
     "visibleCoverageMin": 0.95,
