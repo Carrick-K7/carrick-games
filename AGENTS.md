@@ -2,7 +2,7 @@
 
 This is the repository's development authority. `README.md` is for external readers; `DESIGN.md` is the visual and interaction authority. Keep only these three root project documents; do not add deployment, heartbeat, memory or visual-style documents without explicit approval.
 
-**Local publication (2026-11-30):** Public SSH port 2222 is retired. GitHub Actions runs full verification on `ubuntu-24.04`; once `main` CI is green, `carrick-games-autopublish.timer` on OrangeVPS automatically pulls, builds, and publishes changed targets every 5 minutes (no manual deploy step required; use `carrick-publish-games [id]` or `carrick-publish-games --unlist <id>` only for immediate publish/delist). See `/root/projects/carrick-ops/DEPLOY.md` for whole-host deployment rules.
+**Local publication (2026-11-30):** Public SSH port 2222 is retired. GitHub Actions runs full verification on `ubuntu-24.04`; once `main` CI is green, `carrick-games-autopublish.timer` on OrangeVPS automatically polls, builds, and publishes changed targets every 15 minutes (no manual deploy step required; use `carrick-publish-games [id]` or `carrick-publish-games --unlist <id>` only for immediate publish/delist). Publishing is not immediate: it happens on the next 15-minute poll only after CI is green; worst-case merge-to-live is about 15 minutes plus CI time. See `/root/projects/carrick-ops/DEPLOY.md` for whole-host deployment rules.
 
 **Release evidence:** this document records contracts and required closure, not proof of a verified deployment. Use exact-SHA CI results and live component descriptors. A documentation-only delegation does not authorize builds, commits, pushes or production mutation.
 
