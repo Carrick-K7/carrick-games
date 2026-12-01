@@ -122,8 +122,21 @@ export async function openProgressiveLoadingFixture(page: Page, zh = false, { wi
       // Read the real WebGL scene without the opaque menu/HUD hiding black output.
       let scenePixels = null;
       if (e.world) { raw.clearRect(0, 0, width, height); raw.drawImage(e.canvas3d, 0, 0, width, height); scenePixels = pixels(raw, 0, 0, width, height); }
-      const cards = hud.regions.filter((r: any) => r.id?.startsWith('menu-map-')).map((r: any) => ({
-        id: r.id, ...pixels(ctx, r.x + 8, r.y + 8, r.w - 40, Math.max(12, r.h - 68)) }));
+      // Card artwork state and a full-card colour sample. The cropped sample below is good
+      // for "the artwork is not black", but at tall/narrow layouts it can land on one flat
+      // sky/sand patch and report only 2 colours even though the card is finished. The full
+      // card interior (artwork + title + action chrome) is the surface the user actually sees,
+      // so colour variety is measured there while nonblack/chromatic stay on the artwork crop.
+      const cards = hud.regions.filter((r: any) => r.id?.startsWith('menu-map-')).map((r: any) => {
+        const mapId = String(r.id).replace('menu-map-', '');
+        const url = new URL(`assets/ui/maps/${mapId}.webp`, new URL(base, location.href)).href;
+        const image = (hud as any).mapPreviews.get(url);
+        return { id: r.id, mapId,
+          hasPreview: Boolean(image?.naturalWidth),
+          previewState: image ? (image.complete ? 'complete' : 'pending') : 'absent',
+          full: pixels(ctx, r.x + 2, r.y + 2, Math.max(8, r.w - 4), Math.max(8, r.h - 4)),
+          ...pixels(ctx, r.x + 8, r.y + 8, r.w - 40, Math.max(12, r.h - 68)) };
+      });
       return { ...snapshot(), scenePixels, cards,
         // Even at 320px the first eight canvas pixels are outside the menu:
         // neither text nor cards can fake this backdrop.
