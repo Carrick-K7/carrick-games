@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 1,
+  "generator": "build-road-names.mjs v1",
+  "source": "OSM way `name` matched to frozen Amap route; the runtime reads public/packs/<line>-road-names.json",
+  "thresholds": {
+    "namedRatioFloor": 0.9,
+    "sampleSpacingM": 10
+  },
+  "lines": {
+    "m288": {
+      "lineId": "m288",
+      "laneTotalM": 15846.98,
+      "playableM": 15755.97,
+      "sampleSpacingM": 10,
+      "samples": 1585,
+      "namedSamples": 1570,
+      "namedRatio": 0.9905,
+      "spans": 50,
+      "wayCount": 50,
+      "unnamedRuns": [
+        {
+          "startM": 0,
+          "endM": 80,
+          "lengthM": 80,
+          "wayIds": [
+            "1062096247"
+          ],
+          "highways": [
+            "service"
+          ]
+        },
+        {
+          "startM": 7470,
+          "endM": 7520,
+          "lengthM": 50,
+          "wayIds": [
+            "730435933"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        }
+      ]
+    },
+    "m288-inbound": {
+      "lineId": "m288-inbound",
+      "laneTotalM": 16286.29,
+      "playableM": 16282.36,
+      "sampleSpacingM": 10,
+      "samples": 1629,
+      "namedSamples": 1589,
+      "namedRatio": 0.9754,
+      "spans": 54,
+      "wayCount": 53,
+      "unnamedRuns": [
+        {
+          "startM": 850,
+          "endM": 910,
+          "lengthM": 60,
+          "wayIds": [
+            "1239573681"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 1420,
+          "endM": 1480,
+          "lengthM": 60,
+          "wayIds": [
+            "779736116"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 6360,
+          "endM": 6400,
+          "lengthM": 40,
+          "wayIds": [
+            "1350419821"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 9550,
+          "endM": 9640,
+          "lengthM": 90,
+          "wayIds": [
+            "1451079939"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 15050,
+          "endM": 15060,
+          "lengthM": 10,
+          "wayIds": [
+            "995216090",
+            "995216091"
+          ],
+          "highways": [
+            "residential",
+            "residential"
+          ]
+        },
+        {
+          "startM": 16200,
+          "endM": 16280,
+          "lengthM": 80,
+          "wayIds": [
+            "1062096247"
+          ],
+          "highways": [
+            "service"
+          ]
+        }
+      ]
+    },
+    "m198": {
+      "lineId": "m198",
+      "laneTotalM": 28911.69,
+      "playableM": 28893.69,
+      "sampleSpacingM": 10,
+      "samples": 2892,
+      "namedSamples": 2757,
+      "namedRatio": 0.9533,
+      "spans": 69,
+      "wayCount": 69,
+      "unnamedRuns": [
+        {
+          "startM": 2540,
+          "endM": 2630,
+          "lengthM": 90,
+          "wayIds": [
+            "495639374"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 4070,
+          "endM": 4120,
+          "lengthM": 50,
+          "wayIds": [
+            "979775109"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 10270,
+          "endM": 10660,
+          "lengthM": 390,
+          "wayIds": [
+            "1272661706"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 12940,
+          "endM": 12990,
+          "lengthM": 50,
+          "wayIds": [
+            "1068798219"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 23950,
+          "endM": 24270,
+          "lengthM": 320,
+          "wayIds": [
+            "794405940"
+          ],
+          "highways": [
+            "service"
+          ]
+        },
+        {
+          "startM": 24490,
+          "endM": 24740,
+          "lengthM": 250,
+          "wayIds": [
+            "796891099",
+            "797641289"
+          ],
+          "highways": [
+            "primary_link",
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 26260,
+          "endM": 26390,
+          "lengthM": 130,
+          "wayIds": [
+            "771790239"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        }
+      ]
+    },
+    "m198-inbound": {
+      "lineId": "m198-inbound",
+      "laneTotalM": 30282.54,
+      "playableM": 30276.99,
+      "sampleSpacingM": 10,
+      "samples": 3029,
+      "namedSamples": 2898,
+      "namedRatio": 0.9568,
+      "spans": 84,
+      "wayCount": 84,
+      "unnamedRuns": [
+        {
+          "startM": 2370,
+          "endM": 2450,
+          "lengthM": 80,
+          "wayIds": [
+            "996321299"
+          ],
+          "highways": [
+            "primary"
+          ]
+        },
+        {
+          "startM": 2640,
+          "endM": 2800,
+          "lengthM": 160,
+          "wayIds": [
+            "96934588",
+            "1337092548",
+            "1337092546",
+            "777388197"
+          ],
+          "highways": [
+            "primary_link",
+            "primary_link",
+            "primary_link",
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 6960,
+          "endM": 7290,
+          "lengthM": 330,
+          "wayIds": [
+            "724737813",
+            "797641287"
+          ],
+          "highways": [
+            "primary_link",
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 7460,
+          "endM": 7750,
+          "lengthM": 290,
+          "wayIds": [
+            "794405941"
+          ],
+          "highways": [
+            "service"
+          ]
+        },
+        {
+          "startM": 19320,
+          "endM": 19380,
+          "lengthM": 60,
+          "wayIds": [
+            "1451079909"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 20020,
+          "endM": 20170,
+          "lengthM": 150,
+          "wayIds": [
+            "534700508"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 25720,
+          "endM": 25760,
+          "lengthM": 40,
+          "wayIds": [
+            "779735037"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 26780,
+          "endM": 26830,
+          "lengthM": 50,
+          "wayIds": [
+            "779735014"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 28160,
+          "endM": 28220,
+          "lengthM": 60,
+          "wayIds": [
+            "979781207"
+          ],
+          "highways": [
+            "secondary_link"
+          ]
+        }
+      ]
+    },
+    "m584": {
+      "lineId": "m584",
+      "laneTotalM": 28650.93,
+      "playableM": 28635.49,
+      "sampleSpacingM": 10,
+      "samples": 2866,
+      "namedSamples": 2699,
+      "namedRatio": 0.9417,
+      "spans": 78,
+      "wayCount": 78,
+      "unnamedRuns": [
+        {
+          "startM": 11280,
+          "endM": 11330,
+          "lengthM": 50,
+          "wayIds": [
+            "730435937"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 14230,
+          "endM": 15040,
+          "lengthM": 810,
+          "wayIds": [
+            "1068798227",
+            "1068798216"
+          ],
+          "highways": [
+            "secondary",
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 16720,
+          "endM": 16800,
+          "lengthM": 80,
+          "wayIds": [
+            "776892291"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 25100,
+          "endM": 25420,
+          "lengthM": 320,
+          "wayIds": [
+            "794405940"
+          ],
+          "highways": [
+            "service"
+          ]
+        },
+        {
+          "startM": 25640,
+          "endM": 25890,
+          "lengthM": 250,
+          "wayIds": [
+            "796891099",
+            "797641289"
+          ],
+          "highways": [
+            "primary_link",
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 28550,
+          "endM": 28650,
+          "lengthM": 100,
+          "wayIds": [
+            "996003356"
+          ],
+          "highways": [
+            "service"
+          ]
+        }
+      ]
+    },
+    "m584-inbound": {
+      "lineId": "m584-inbound",
+      "laneTotalM": 27531.28,
+      "playableM": 27472.57,
+      "sampleSpacingM": 10,
+      "samples": 2754,
+      "namedSamples": 2613,
+      "namedRatio": 0.9488,
+      "spans": 64,
+      "wayCount": 64,
+      "unnamedRuns": [
+        {
+          "startM": 2880,
+          "endM": 3200,
+          "lengthM": 320,
+          "wayIds": [
+            "724737813",
+            "797641287"
+          ],
+          "highways": [
+            "primary_link",
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 3380,
+          "endM": 3660,
+          "lengthM": 280,
+          "wayIds": [
+            "794405941"
+          ],
+          "highways": [
+            "service"
+          ]
+        },
+        {
+          "startM": 11020,
+          "endM": 11110,
+          "lengthM": 90,
+          "wayIds": [
+            "733419322"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 13590,
+          "endM": 14140,
+          "lengthM": 550,
+          "wayIds": [
+            "989904838",
+            "1068798211"
+          ],
+          "highways": [
+            "primary",
+            "primary"
+          ]
+        },
+        {
+          "startM": 17470,
+          "endM": 17530,
+          "lengthM": 60,
+          "wayIds": [
+            "730435934"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        },
+        {
+          "startM": 23800,
+          "endM": 23850,
+          "lengthM": 50,
+          "wayIds": [
+            "981897923"
+          ],
+          "highways": [
+            "primary_link"
+          ]
+        }
+      ]
+    }
+  }
+}

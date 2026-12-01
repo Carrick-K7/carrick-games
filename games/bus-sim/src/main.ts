@@ -92,6 +92,7 @@ function mount(next: BusLineData) {
   controls = new BusControls(byId('scene'), simulation, scene, {
     lines: next.registry.lines,
     current: next.line.id,
+    roadNames: next.roadNames,
     onSelect: id => { void switchLine(id); },
     onTogglePause: () => togglePause('button'),
   });

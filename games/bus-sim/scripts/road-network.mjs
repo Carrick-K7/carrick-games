@@ -263,7 +263,13 @@ function removeSpikes(edges) {
   return edges;
 }
 
-export function matchedRoutePoints(match) {
+/**
+ * Matched geometry plus one mileage span per distinct OSM way. The lane is the same
+ * offset polyline the bus drives; `spans` records where each way starts/ends on that
+ * exact polyline (junction jogs included), so a mileage lookup and the rendered route
+ * can never disagree. `matchedRoutePoints` remains the historical shape for builders.
+ */
+export function matchedRoute(match) {
   const edgeUses = [];
   match.selected.forEach((hit, index) => {
     if (index) for (const edge of match.transitions[index - 1].edges) edgeUses.push(edge);
@@ -274,12 +280,27 @@ export function matchedRoutePoints(match) {
   for (const edge of unique) {
     appendPoint(center, edge.points[0]); appendPoint(center, edge.points[1]);
   }
-  const lane = [];
+  const lane = [], spans = [];
+  let mileage = 0;
   for (const edge of unique) {
     const offset = offsetPolyline(edge.points, edge.laneOffset);
-    appendPoint(lane, offset[0]); appendPoint(lane, offset[1]);
+    const startM = mileage;
+    for (const point of offset) {
+      const last = lane.at(-1);
+      if (!last) { lane.push(point); continue; }
+      const step = Math.hypot(last.x - point.x, last.y - point.y);
+      if (step <= 0.01) continue;
+      lane.push(point);
+      mileage += step;
+    }
+    spans.push({ wayId: String(edge.wayId), startM, endM: mileage });
   }
-  return { center, lane, wayIds: [...new Set(unique.map(edge => edge.wayId))] };
+  return { center, lane, wayIds: [...new Set(unique.map(edge => edge.wayId))], spans };
+}
+
+export function matchedRoutePoints(match) {
+  const { center, lane, wayIds } = matchedRoute(match);
+  return { center, lane, wayIds };
 }
 
 export function attachStops(line, lanePoints, origin) {

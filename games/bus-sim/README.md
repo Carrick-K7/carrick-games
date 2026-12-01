@@ -1,4 +1,25 @@
-# Carrick Bus Sim · 深圳公交（0.4.14）
+# Carrick Bus Sim · 深圳公交（0.4.15）
+
+## 0.4.15：HUD 当前路名（W59 第一件）
+
+- **数据**：`scripts/build-road-names.mjs` 用与 `build-packs.mjs` 完全相同的路网、连接段和匹配参数重算 6 条线，把「连续同一 OSM way」的里程区间与其 `name` 写成 `public/packs/<line>-road-names.json`。写盘前逐点比对重算车道与已发布 route：长度差 ≤0.5 m、每个顶点 ≤0.01 m，否则硬失败——路名只能描述车实际走的那条路。运行时只读冻结包，不访问 OSM。
+- **HUD**：路名放在「当前站」格内（不新增 HUD 行，桌面 12 px / 390 宽 11 px），按当前里程二分查表；切线路、切方向、任意跳点、手动驾驶都用同一个 `roadNameAt()`。OSM 无名 way 显示「无名路段」，下一个区段必须替换文本，不允许沿用上一个路名。
+- **断言**：`tests/road-names.test.ts`（6 条线：包连续、`wayId ⊆ route.wayIds`、边界取下一段、无名返回 null、每 10 m 非空率 ≥90%，失败打印无效区段）；`tests/road-names-059.spec.ts`（真实构建 shell：6 条线 × 3 个里程 HUD 文本/wayId 与包一致、三条线去/回切换、手动模式连续 4 步、1280/390 截图）。
+- **实测（每 10 m，采样整条匹配车道 0–totalM）**：
+
+| 线路 | 采样点 | 有名占比 | 无名连续区段（里程 m · wayId） |
+|---|---:|---:|---|
+| M288 去程 | 1,585 | 99.05% | 0–80 · 1062096247；7470–7520 · 730435933 |
+| M288 回程 | 1,629 | 97.54% | 850–910 · 1239573681；1420–1480 · 779736116；6360–6400 · 1350419821；9550–9640 · 1451079939；15050–15060 · 995216090,995216091；16200–16280 · 1062096247 |
+| M198 去程 | 2,892 | 95.33% | 2540–2630 · 495639374；4070–4120 · 979775109；10270–10660 · 1272661706；12940–12990 · 1068798219；23950–24270 · 794405940；24490–24740 · 796891099,797641289；26260–26390 · 771790239 |
+| M198 回程 | 3,029 | 95.68% | 2370–2450 · 996321299；2640–2800 · 96934588,1337092548,1337092546,777388197；6960–7290 · 724737813,797641287；7460–7750 · 794405941；19320–19380 · 1451079909；20020–20170 · 534700508；25720–25760 · 779735037；26780–26830 · 779735014；28160–28220 · 979781207 |
+| M584 去程 | 2,866 | 94.17% | 11280–11330 · 730435937；14230–15040 · 1068798227,1068798216；16720–16800 · 776892291；25100–25420 · 794405940；25640–25890 · 796891099,797641289；28550–28650 · 996003356 |
+| M584 回程 | 2,754 | 94.88% | 2880–3200 · 724737813,797641287；3380–3660 · 794405941；11020–11110 · 733419322；13590–14140 · 989904838,1068798211；17470–17530 · 730435934；23800–23850 · 981897923 |
+
+- **无名区段性质**：全部是 OSM 本身没有 `name` 的 `*_link` /服务道短段（最长 M584 14,230–15,040 m 的 810 m，`secondary`+`primary_link`）；不是匹配失败或取不到 OSM 名字。机器可读结果：[`data/road-name-audit.json`](./data/road-name-audit.json)。
+- **低帧率/卡顿**：HUD 每 80 ms 才刷新一次，路名查询是对 ≤699 段的二分查找（微秒级）；`low-fps-0410.test.ts` 的 0.1 s 步进用例复跑通过。渲染侧本版没有新增每帧几何。
+- **证据**：`BUS_EVIDENCE_DIR` 下 `road-name-hud-1280.png` / `road-name-hud-390.png` / `road-name-manual-1280.png` / `road-name-samples.json`（本轮本机在 `test-results/bus-059-road-name/`）。
+- **重建**：`node scripts/build-road-names.mjs`（可加 `--group m288|longgang` 局部跑）；审计哈希覆盖 `public/packs/*.json`，新增包后按既有流程重跑 `MAP_AUDIT=1`。
 
 ## 0.4.12：切画质不再把车体涂装退回 M288
 
@@ -443,6 +464,7 @@ npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --
 - `public/packs/lg-chunk-*.json`：M198/M584 共用的 500 m 分块（0.4.0 为 383 块 / 8,406,684 B；0.4.2 双向后为 408 块 / 8,739,785 B，见上节）。
 - `public/packs/m198-manifest.json`、`m584-manifest.json`：两线的 manifest（同一套 chunk，各自的 route/driving）。
 - `public/packs/driving.json`：v2 新增的派生数据：OSM 地标、信号灯位置、限速区间与推定配时依据。
+- `public/packs/<line>-road-names.json`：0.4.15 新增的派生数据：每条线按里程连续的 OSM wayId、`name`、道路等级与起止里程（HUD 当前路名 + 后续道路标注共用）。
 - `data/snapshots/amap/`：冻结高德去程原始/归一化快照。
 - `data/snapshots/osm/m288-corridor.sqlite`：Geofabrik China 走廊库（M288，bbox 选择）。
 - `data/snapshots/osm/longgang-corridor.sqlite`：M198+M584 共用的 700 m 缓冲走廊库（106,752 节点 / 11,831 way）。
@@ -452,11 +474,12 @@ npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --
 
 ```bash
 # M288（历史产物逐字节可复现）
-node scripts/prepare-data.mjs --group m288 && node scripts/build-packs.mjs --group m288 && node scripts/build-driving.mjs --line m288
+node scripts/prepare-data.mjs --group m288 && node scripts/build-packs.mjs --group m288 && node scripts/build-driving.mjs --line m288 && node scripts/build-road-names.mjs --group m288
 # M198/M584（共用走廊；需要本机 Geofabrik China PBF）
 node scripts/prepare-data.mjs --group longgang && node scripts/build-packs.mjs --group longgang
 for line in m198 m584; do node scripts/build-driving.mjs --line $line; done
 node scripts/build-line-registry.mjs
+node scripts/build-road-names.mjs
 ```
 
 路线吸附仍由有向 OSM 路网匹配生成；0.3.0 在坂雪岗大道补了一处高德线有、OSM 无的掉头连接段（13.7 m，`source=amap-inferred`），并把双向车道的公交车道修正到行驶方向右侧。站点顺序和 31 站不变。
