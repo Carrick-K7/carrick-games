@@ -1,7 +1,8 @@
 import type { BusScene, ViewMode } from './scene';
 import type { BusSimulation, BusSnapshot } from './simulation';
-import type { BusLineInfo, BusRoadNames } from './data';
+import type { BusLineInfo, BusRoadNames, BusSlope } from './data';
 import { roadNameAt } from './data';
+import { formatSlope, slopeAt } from './slope';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
@@ -47,13 +48,14 @@ export class BusControls {
   private readonly labelPool: HTMLElement[] = [];
   private readonly refs: {
     current: HTMLElement; next: HTMLElement; nextDistance: HTMLElement; speed: HTMLElement;
-    mode: HTMLElement; signal: HTMLElement; door: HTMLElement; road: HTMLElement;
+    mode: HTMLElement; signal: HTMLElement; door: HTMLElement; road: HTMLElement; slope: HTMLElement;
     dock: HTMLElement; toggle: HTMLButtonElement; toggleLabel: HTMLElement; quality: HTMLSelectElement;
     constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
   };
   private held = new Set<string>();
   private lastLabelUpdate = 0;
   private readonly roadNames?: BusRoadNames;
+  private readonly slope?: BusSlope;
 
   constructor(
     root: HTMLElement,
@@ -63,12 +65,15 @@ export class BusControls {
       lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void;
       /** Frozen per-line road-name spans; the HUD shows the OSM way at the bus mileage. */
       roadNames?: BusRoadNames;
+      /** Derived DEM profile; the HUD shows the bounded display grade only. */
+      slope?: BusSlope;
       /** Esc and the primary button share one pause path so `pauseSource` stays truthful. */
       onTogglePause?: (source: 'button') => void;
     } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
     this.roadNames = options.roadNames;
+    this.slope = options.slope;
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
     const currentEntry = entries.find(line => line.id === currentLine) ?? entries[0];
@@ -99,7 +104,7 @@ export class BusControls {
           <div class="hud-station">
             <span class="hud-label">当前站</span>
             <strong data-bus="current">—</strong>
-            <span class="hud-road" data-bus="road" aria-label="当前道路">—</span>
+            <span class="hud-road"><span data-bus="road" aria-label="当前道路">—</span><span class="hud-slope" data-bus="slope" hidden></span></span>
           </div>
           <div class="hud-speed">
             <strong data-bus="speed">0</strong><span class="hud-speed-unit">km/h</span>
@@ -115,7 +120,7 @@ export class BusControls {
           <span class="hud-status-sep" aria-hidden="true">·</span>
           <span class="hud-status-door" data-bus="door">车门关闭</span>
         </div>
-        <div class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图</div>
+        <div class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图<span class="hud-dem-note">高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</span></div>
       </section>
       <div class="controls" aria-label="试玩控制">
         <button type="button" class="ctl ctl-primary" data-bus="toggle" aria-label="开始" disabled data-state="play">
@@ -157,7 +162,7 @@ export class BusControls {
     }
     this.refs = {
       current: q('current'), next: q('next'), nextDistance: q('next-distance'), speed: q('speed'),
-      mode: q('mode'), signal: q('signal'), door: q('door'), road: q('road'),
+      mode: q('mode'), signal: q('signal'), door: q('door'), road: q('road'), slope: q('slope'),
       dock: q('dock'), toggle: q<HTMLButtonElement>('toggle'), toggleLabel: q('toggle-label'),
       quality: mount.querySelector<HTMLSelectElement>('[data-bus-quality]')!,
       constraint: mount.querySelector<HTMLInputElement>('[data-bus-constraint]')!,
@@ -223,6 +228,14 @@ export class BusControls {
     this.refs.road.dataset.wayId = road?.wayId ?? '';
     this.refs.road.title = road ? `当前道路：${road.name ?? '无名路段'}（way ${road.wayId}）` : '当前道路';
     this.refs.road.setAttribute('aria-label', `当前道路：${roadText}`);
+    const slope = this.slope ? slopeAt(this.slope, snapshot.distance) : null;
+    this.refs.slope.hidden = !slope;
+    if (slope) {
+      const slopeText = `坡度 ${formatSlope(slope.displayPercent)}`;
+      text('slope', slopeText);
+      this.refs.slope.title = `${slopeText}（Copernicus DEM 30m (DSM) 推算，非实测纵断面）`;
+      this.refs.slope.setAttribute('aria-label', slopeText);
+    }
     text('next', snapshot.nextStop ? snapshot.nextStop.name : '终点已到');
     text('next-distance', snapshot.nextStop ? `${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m` : '');
     text('speed', String(Math.round(snapshot.speedKmh)));

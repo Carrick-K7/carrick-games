@@ -146,6 +146,8 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hud-road::before { content: "道路 "; color: #6f9694; font-size: 10px; letter-spacing: .08em; }
+.hud-slope { margin-left: 7px; color: #fbbf24; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-dem-note { display: block; margin-top: 2px; color: #73918e; font-size: 9px; line-height: 1.35; }
 .hud-speed { flex: none; text-align: right; white-space: nowrap; }
 .hud-speed strong { color: #7df3d7; font-size: 44px; font-weight: 650; line-height: .9; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .hud-speed-unit { margin-left: 4px; color: #8fb5b2; font-size: 12px; font-weight: 500; }

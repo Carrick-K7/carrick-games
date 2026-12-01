@@ -58,6 +58,23 @@ export function toLocal(point, origin) {
   return { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y };
 }
 
+/** Inverse of `toLocal` near one origin: local ENU metres back to WGS84. */
+export function fromLocal(x, y, origin) {
+  const rad = Math.PI / 180;
+  let lat = origin.lat + y / 111320;
+  let lng = origin.lng + x / (111320 * Math.cos(origin.lat * rad));
+  for (let iteration = 0; iteration < 8; iteration++) {
+    const back = toLocal({ lng, lat }, origin);
+    const dx = x - back.x, dy = y - back.y;
+    // WGS84 metres per degree at the current latitude.
+    const metresLat = 111132.92 - 559.82 * Math.cos(2 * lat * rad) + 1.175 * Math.cos(4 * lat * rad) - 0.0023 * Math.cos(6 * lat * rad);
+    const metresLng = 111412.84 * Math.cos(lat * rad) - 93.5 * Math.cos(3 * lat * rad) + 0.118 * Math.cos(5 * lat * rad);
+    lat += dy / metresLat;
+    lng += dx / metresLng;
+  }
+  return { lat, lng };
+}
+
 export function polylineLength(points) {
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);

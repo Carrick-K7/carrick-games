@@ -93,6 +93,7 @@ function mount(next: BusLineData) {
     lines: next.registry.lines,
     current: next.line.id,
     roadNames: next.roadNames,
+    slope: next.slope,
     onSelect: id => { void switchLine(id); },
     onTogglePause: () => togglePause('button'),
   });

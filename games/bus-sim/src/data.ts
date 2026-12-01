@@ -95,6 +95,31 @@ export interface BusRoadNames {
   spans: RoadNameSpan[];
 }
 
+/**
+ * Derived, frozen longitudinal-profile pack. `raw` is the 3×3 DSM median per 10 m,
+ * `smooth` its 5-point moving average, `slopePercent` the true smoothed-DEM grade and
+ * `displayPercent` the bounded (|grade| ≤ 12%) display profile used by the HUD.
+ */
+export interface BusSlope {
+  schemaVersion: 1;
+  id: string;
+  generator: string;
+  source: {
+    dataset: string;
+    url: string;
+    sha256: string;
+    method: string;
+    disclaimer: string;
+  };
+  spacingM: number;
+  totalM: number;
+  samples: number;
+  raw: number[];
+  smooth: number[];
+  slopePercent: number[];
+  displayPercent: number[];
+}
+
 export interface BusLineData {
   registry: BusLineRegistry;
   line: BusLineInfo;
@@ -102,6 +127,7 @@ export interface BusLineData {
   route: BusRoute;
   driving: DrivingData;
   roadNames: BusRoadNames;
+  slope: BusSlope;
 }
 
 function check(condition: unknown, message: string): asserts condition {
@@ -173,9 +199,10 @@ export async function loadBusData(requestedLine?: string, signal?: AbortSignal, 
   }
   const route = await fetchJson(manifest.routeUrl, signal, assetUrl) as BusRoute;
   check(typeof manifest.drivingUrl === 'string' && /^packs\/[a-zA-Z0-9_.-]+\.json$/.test(manifest.drivingUrl), `line ${line.id} driving pack URL`);
-  const [driving, roadNames] = await Promise.all([
+  const [driving, roadNames, slope] = await Promise.all([
     fetchJson(manifest.drivingUrl, signal, assetUrl) as Promise<DrivingData>,
     fetchJson(`packs/${line.id}-road-names.json`, signal, assetUrl) as Promise<BusRoadNames>,
+    fetchJson(`packs/${line.id}-slope.json`, signal, assetUrl) as Promise<BusSlope>,
   ]);
   check(route.schemaVersion === 1 && route.id === line.id, `line ${line.id} route identity`);
   check(route.stops.length === line.stops, `line ${line.id} stop count`);
@@ -207,7 +234,19 @@ export async function loadBusData(requestedLine?: string, signal?: AbortSignal, 
     else check(Math.abs(span.startM - roadNames.spans[index - 1].endM) <= 0.02, `line ${line.id} road span ${index} gap`);
   });
   check(Math.abs(roadNames.spans[roadNames.spans.length - 1].endM - roadNames.totalM) <= 0.02, `line ${line.id} road names do not end at the route end`);
-  return { registry, line, manifest, route, driving, roadNames };
+  check(slope && slope.schemaVersion === 1 && slope.id === line.id, `line ${line.id} slope identity`);
+  check(slope.spacingM === 10, `line ${line.id} slope spacing`);
+  check(Number.isFinite(slope.totalM) && Math.abs(slope.totalM - routeLength) <= 1, `line ${line.id} slope total differs from route`);
+  check(Number.isInteger(slope.samples) && slope.samples === Math.floor(slope.totalM / 10) + 1, `line ${line.id} slope sample count`);
+  for (const key of ['raw', 'smooth', 'slopePercent', 'displayPercent'] as const) {
+    check(Array.isArray(slope[key]) && slope[key].length === slope.samples, `line ${line.id} slope ${key} length`);
+    check(slope[key].every(value => Number.isFinite(value)), `line ${line.id} slope ${key} finite`);
+  }
+  check(slope.raw.every(value => Math.abs(value) < 10000), `line ${line.id} slope raw elevation range`);
+  check(slope.displayPercent.every(value => Math.abs(value) <= 12.01), `line ${line.id} display slope bound`);
+  check(slope.source?.dataset === 'Copernicus DEM 30m (DSM)', `line ${line.id} slope source`);
+  check(typeof slope.source.disclaimer === 'string' && slope.source.disclaimer.includes('非实测纵断面'), `line ${line.id} slope disclaimer`);
+  return { registry, line, manifest, route, driving, roadNames, slope };
 }
 
 /**

@@ -73,6 +73,7 @@ export class BusGame extends BaseGame {
       lines: data.registry.lines,
       current: data.line.id,
       roadNames: data.roadNames,
+      slope: data.slope,
       onSelect: id => { void this.switchLine(id); },
       onTogglePause: () => this.togglePause('button'),
     });
