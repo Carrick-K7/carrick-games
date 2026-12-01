@@ -67,10 +67,13 @@ const shadeTree = [shelter, 'shelter/multi-stem-shade-tree'];
 const leafPaths = [[...shadeTree, 'shelter/fixed-leaf-bearing-shoots'], ...['west-heel', 'under-the-stool', 'west-return', 'field-bank'].map(n => [shelter, `shelter/drift/${n}`])];
 // Exact ownership paths (some object names themselves contain slashes). A new dynamic child under
 // furnishings, the garden frame, or the house does NOT get permission to cast by inheritance.
+const pineGroups=['brook-pines','east-pines'];
 const requiredCasters = [
+  ...['badminton/structure','badminton/maple'].map(n=>['villa-badminton-pavilion',n]),
+  ...pineGroups.flatMap(g=>['rooted-stems','fixed-needle-fans'].map(n=>['villa-alpine-retreat','villa-alpine-static',g,n])),
   batch('villa-fabric-and-joinery'), batch('villa-stair-and-balustrades'), batch('villa-mortised-pergola'),
   batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-south-gate','gate/masonry-and-fittings'), batch('villa-smart-home', 'villa-room-light-fixtures'),
-  [furniture, 'Batched villa details'], batch(garden), batch('villa-driving-course', 'garden-road'),
+  [furniture, 'Batched villa details'], batch(furniture,'tea-room/display-wall'), batch(garden), batch('villa-driving-course', 'garden-road'),
   batch('villa-estate-additions', 'estate-landscape'), batch('villa-north-stream', 'villa-stream-bank-details'),
   batch('villa-outdoor-living', 'villa-swing-frame'), [...shadeTree, 'shelter/root-flare-forks-and-twigs'], ...leafPaths,
 ];
@@ -78,6 +81,7 @@ const requiredCasters = [
 // water, powered sliding gate leaves or interactive furniture. Only the gate's fixed masonry and hardware may imprint the drive.
 const orchard = ['pear', 'orange', 'cherry', 'mango', 'apple', 'lemon'];
 const masks = [
+  {name:'alpine/fixed-pine-shoots',root:'villa-alpine-retreat',width:256,height:128,alphaTest:.31},
   ...orchard.map(s => ({ name: `orchard/${s}-sprigs`, root: garden, width: 256, height: 256, alphaTest: .32 })),
   { name: 'kitchen-garden/leaf-lamina', root: garden, width: 256, height: 256, alphaTest: .40 },
   { name: 'estate-leaves/hornbeam-ranks', root: 'villa-driving-course', width: 256, height: 256, alphaTest: .31 },

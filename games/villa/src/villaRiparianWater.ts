@@ -27,7 +27,9 @@ export function riparianWaterMaterial(profile?: Profile) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${depth}
         float absorption = clamp(column * ${pond ? '1.20' : '2.20'}, 0.0, 1.0);
         diffuseColor.rgb *= mix(vec3(1.12, 1.03, 0.88), vec3(0.46, 0.73, 0.77), absorption);
-        diffuseColor.a = 0.075 + 0.60 * absorption;`)
+        // The gravel-bed brook is shallower and clearer than the sheltered pond.
+        // Retain angular reflection and the travelling normal field above its fish.
+        diffuseColor.a = 0.075 + ${pond ? '0.60' : '0.45'} * absorption;`)
       .replace('#include <normal_fragment_maps>', `${pond ? pondSlopes : currentSlopes}
         vec3 slope = vec3(ripple.x, 1.0, ripple.y);
         normal = normalize(normalMatrix * slope);
@@ -44,7 +46,7 @@ export function riparianWaterMaterial(profile?: Profile) {
         diffuseColor.a += (1.0 - diffuseColor.a) * fresnel * 0.68;
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => pond ? 'villa-pond-crosswind-column-v2' : 'villa-stream-current-column-v2';
+  m.customProgramCacheKey = () => pond ? 'villa-pond-crosswind-column-v2' : 'villa-stream-current-column-v3';
   return { material: m, update: motion.update };
 }
 

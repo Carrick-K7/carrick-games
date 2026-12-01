@@ -1,6 +1,7 @@
 import { VILLA_STREAM_BOUNDS, villaStreamTerrainHeight, villaStreamBridgeHeight } from './villaStream.js';
 import { villaAirportApproachContains, villaAirportFootprintFits, villaAirportRoadbedHeight, villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
 import { VILLA_SOUTH_GATE } from './villaSouthGateLayout.js';
+import { VILLA_AIRFIELD, villaPrivateWalkContains } from './villaAirfieldLayout.js';
 /** Authoritative metre-scale estate layout. +Z south/front, +X east.
  * Pure game-local datums: World, vehicles and scene all consume this file.
  */
@@ -128,7 +129,10 @@ export function villaTerrainGroundHeight(x: number, z: number): number {
 }
 /** Traversable surface includes timber, while the lawn mesh uses raw ground. */
 export function villaTerrainHeight(x: number, z: number): number {
-  if ((z > VILLA_ESTATE_BOUNDS.maxZ || x > VILLA_ESTATE_BOUNDS.maxX) && villaAirportRoadbedNear(x,z)) return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
+  if (z > VILLA_ESTATE_BOUNDS.maxZ || x > VILLA_ESTATE_BOUNDS.maxX) {
+    if (villaPrivateWalkContains(x,z)) return VILLA_AIRFIELD.pavementY;
+    if (villaAirportRoadbedNear(x,z)) return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
+  }
   return villaStreamBridgeHeight(x, z) ?? villaTerrainGroundHeight(x, z);
 }
 type XZ = { x:number; z:number };

@@ -9,7 +9,7 @@ import { createVillaGaming } from '../src/villaGaming.js';
 import { packHeightfield } from './bake-exterior-sun.mjs';
 import { VILLA_INDOOR_CONTACT_GRID as grid } from '../src/villaInteriorContactGrid.js';
 const rootName='Villa furnishings · oak, linen & terracotta';
-const fixedOwners:ReadonlySet<string>=new Set([rootName,'Kitchen/fridge-freezer','villa-tea-bar','villa-snooker-table','villa-suite-fittings','Bedroom/openable-wardrobe','Villa master bedroom','villaGaming','aquarium / planted glasswork']);
+const fixedOwners:ReadonlySet<string>=new Set([rootName,'Kitchen/fridge-freezer','villa-tea-bar','villa-snooker-table','tea-room/display-wall','villa-suite-fittings','Bedroom/openable-wardrobe','Villa master bedroom','villaGaming','aquarium / planted glasswork']);
 export function isFixedRoomPart(m:THREE.Mesh){return !(m instanceof THREE.InstancedMesh)&&!Array.isArray(m.material)&&!m.material.transparent&&!m.material.alphaTest&&m.castShadow&&m.geometry.userData.villaRigidBatch===true&&!!m.parent&&fixedOwners.has(m.parent.name)&&(m.parent.name!==rootName||m.name==='Batched villa details');}
 // The emitters need a canvas to *describe* other materials, but no canvas colour is used for this measurement.
 function analyticScene(){

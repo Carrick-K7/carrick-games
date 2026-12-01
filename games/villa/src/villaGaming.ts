@@ -610,37 +610,37 @@ export function createVillaGaming(parent: THREE.Object3D): {
     b.beam([x, .27, 7.82], [x, .43, 7.59], .013, steel);
     pedalFace(b,x,.404,7.593,i,alloy,grip);
   }
-  b.box(10.5, .68, 6.72, .32, .045, .3, steel);
-  b.beam([10.46, .18, 6.72], [10.46, .68, 6.72], .025, steel);
-  const boot=(w:number,d:number,h:number)=>roundedLoop(w,d,Math.min(w,d)*.35).map(([x,z]):P3=>[10.5+x,h,6.72+z]);
+  b.box(sx+.70, .68, 6.72, .32, .045, .3, steel);
+  b.beam([sx+.66, .18, 6.72], [sx+.66, .68, 6.72], .025, steel);
+  const boot=(w:number,d:number,h:number)=>roundedLoop(w,d,Math.min(w,d)*.35).map(([x,z]):P3=>[sx+.70+x,h,6.72+z]);
   b.geometry(sectionLoft([boot(.151,.161,.704),boot(.160,.174,.718),boot(.141,.155,.764),boot(.127,.139,.778)]),black);
   b.geometry(sectionLoft([boot(.116,.123,.777),boot(.124,.131,.791),boot(.090,.090,.797),
     boot(.098,.099,.809),boot(.067,.068,.819),boot(.073,.076,.828),boot(.035,.039,.844)]),rubber);
-  b.beam([10.5,.834,6.72],[10.5,.950,6.72],.009,steel);
+  b.beam([sx+.70,.834,6.72],[sx+.70,.950,6.72],.009,steel);
   b.geometry(sectionLoft([boot(.034,.034,.923),boot(.048,.048,.935),boot(.062,.062,.958),
     boot(.056,.055,.977),boot(.031,.029,.985)]),black);
-  b.collide(9.8, 0, 6.86, 1.16, 1.28, 2.48);
+  b.collide(sx, 0, 6.86, 1.16, 1.28, 2.48);
   registerVillaSeatCollider(b.colliders[b.colliders.length - 1], 'racing');
-  b.collide(10.5, 0, 6.72, .33, .99, .31);
+  b.collide(sx+.70, 0, 6.72, .33, .99, .31);
   registerVillaSeatCollider(b.colliders[b.colliders.length - 1], 'racing');
-  mark('racingCockpit', [sx, 0, sz], { seat: VILLA_RACING.seat, exit: VILLA_RACING.exit, forward: '+Z', bounds: { minX: 9.22, maxX: 10.665, minZ: 5.62, maxZ: 8.1 }, pedals: 3, paddleShifters: 2, gearShifter: true });
+  mark('racingCockpit', [sx, 0, sz], { seat: VILLA_RACING.seat, exit: VILLA_RACING.exit, forward: '+Z', bounds: { minX: sx-.58, maxX: sx+.865, minZ: 5.62, maxZ: 8.1 }, pedals: 3, paddleShifters: 2, gearShifter: true });
 
-  // Freestanding large display in front of glazing, with actual device silhouettes below.
+  // Freestanding screen and its media shelf back onto opaque plaster, not the picture window.
   const tvCanvas = canvas(960, 540);
   screen('racingLargeScreen', VILLA_RACING.screen.x, VILLA_RACING.screen.y, VILLA_RACING.screen.z, 3.8, 2.1, tvCanvas.map, Math.PI);
-  for (const x of [9.05, 10.55]) {
+  for (const x of [sx-.75, sx+.75]) {
     b.box(x, .81, 8.66, .055, 1.51, .06, black);
     b.box(x, .055, 8.58, .42, .07, .57, black);
   }
-  b.box(9.8, .46, 8.54, 2.1, .055, .55, walnut);
-  b.collide(9.8, 0, 8.56, 3.85, 3.025, .66);
+  b.box(sx, .46, 8.54, 2.1, .055, .55, walnut);
+  b.collide(sx, 0, 8.56, 3.85, 3.025, .66);
   // PS5-inspired sculpted white side wings around a black core, lying horizontally.
-  b.at(9.29,.558,8.53,0,()=>consoleShell(b,black,white,blue));
-  b.at(9.72,.517,8.42,-.10,()=>gamepad(b,white,black,grey));
-  b.at(10.32,.487,8.552,0,()=>mediaDock(b,black));
-  b.box(10.32, .68, 8.555, .29, .172, .024, black, .007);
+  b.at(sx-.51,.558,8.53,0,()=>consoleShell(b,black,white,blue));
+  b.at(sx-.08,.517,8.42,-.10,()=>gamepad(b,white,black,grey));
+  b.at(sx+.52,.487,8.552,0,()=>mediaDock(b,black));
+  b.box(sx+.52, .68, 8.555, .29, .172, .024, black, .007);
   for (const side of [-1, 1]) {
-    const x = 10.32 + side * .174;
+    const x = sx+.52 + side * .174;
     const grip=(w:number,h:number,z:number)=>roundedLoop(w,h,.023,5).map(([a,y]):P3=>[x+a+side*.0017*Math.cos(y*33),.680+y,z]);
     b.geometry(sectionLoft([grip(.047,.160,8.572),grip(.056,.171,8.568),grip(.057,.169,8.546),grip(.051,.162,8.541)]),side<0?blue:red);
     b.cylinder(x, side < 0 ? .71 : .65, 8.535, .012, .012, .009, black, [Math.PI / 2, 0, 0], 10);
@@ -650,10 +650,10 @@ export function createVillaGaming(parent: THREE.Object3D): {
   handheld.ctx.fillStyle = '#92d779'; handheld.ctx.beginPath(); handheld.ctx.ellipse(126, 89, 86, 35, 0, 0, Math.PI * 2); handheld.ctx.fill();
   handheld.ctx.fillStyle = '#fff0c6'; handheld.ctx.fillRect(107, 55, 39, 33); handheld.ctx.fillStyle = '#dd7260'; handheld.ctx.beginPath(); handheld.ctx.moveTo(100, 57); handheld.ctx.lineTo(126, 35); handheld.ctx.lineTo(153, 57); handheld.ctx.fill(); handheld.map.needsUpdate = true;
   const handheldMat = new THREE.MeshBasicMaterial({ map: handheld.map, toneMapped: false });
-  b.geometry(new THREE.PlaneGeometry(.26, .144), handheldMat, [10.32, .68, 8.54], [0, Math.PI, 0]);
-  cable([[9.29, .54, 8.68], [9.3, .42, 8.78], [9.8, .43, 8.76], [9.8, 1.13, 8.65]], .005, black);
-  cable([[10.32, .53, 8.65], [10.3, .42, 8.76], [9.86, .43, 8.76], [9.86, 1.13, 8.65]], .004, black);
-  mark('consoleMediaShelf', [9.8, .46, 8.54], { consoleSources: ['pc', 'ps', 'switch'], virtualInputSelection: true, devices: ['PS5-style console and dual-grip controller', 'Switch-style handheld, red/blue Joy-Cons and dock'] });
+  b.geometry(new THREE.PlaneGeometry(.26, .144), handheldMat, [sx+.52, .68, 8.54], [0, Math.PI, 0]);
+  cable([[sx-.51, .54, 8.68], [sx-.50, .42, 8.78], [sx, .43, 8.76], [sx, 1.13, 8.65]], .005, black);
+  cable([[sx+.52, .53, 8.65], [sx+.50, .42, 8.76], [sx+.06, .43, 8.76], [sx+.06, 1.13, 8.65]], .004, black);
+  mark('consoleMediaShelf', [sx, .46, 8.54], { consoleSources: ['pc', 'ps', 'switch'], virtualInputSelection: true, devices: ['PS5-style console and dual-grip controller', 'Switch-style handheld, red/blue Joy-Cons and dock'] });
 
   // Source-specific graphics are drawn, not external streams or artwork.
   const polygon = (ctx: CanvasRenderingContext2D, color: string, pts: [number, number][]) => {

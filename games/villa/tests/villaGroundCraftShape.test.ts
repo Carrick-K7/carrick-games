@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { addVillaRollingDowns } from '../src/villaRollingDowns.js';
+import { addVillaRollingDowns, addVillaRegionalGround } from '../src/villaRollingDowns.js';
+import { VILLA_AIRFIELD, VILLA_AIRFIELD_OFFSET_X as shift } from '../src/villaAirfieldLayout.js';
 import { addVillaFenceRail, addVillaFencePost } from '../src/villaEstateCraft.js';
 import { VillaModelBuilder, villaMaterial } from '../src/villaModel.js';
 import { fieldStone } from '../src/villaNatureGeometry.js';
@@ -72,16 +73,19 @@ describe('folded terrain, timber joints, rocks and canvas sections', () => {
     for (let i = 0; i < p.count; i++) if (p.getZ(i) < .002 && p.getZ(i) > -.002 && p.getY(i) > .91 && p.getY(i) < .945) ends.add(Math.round(Math.abs(p.getX(i)) * 1000));
     expect(ends.has(23)).toBe(true); expect(ends.has(32)).toBe(false);
   });
-  it('leaves apron-level aircraft, terminal and runway sightlines open from low and terrace eyes', () => {
-    const r=addVillaRollingDowns(fixture()); r.updateMatrixWorld(true);
-    const targets=[...VILLA_AIRFIELD_STANDS,{x:110,z:59},{x:140.8,z:-65},{x:140.8,z:83}];
-    for(const [x,y,z] of [[-18,8.85,5.7],[23.8,8.85,3.2],[62,1.65,15],[-37,1.65,-51],[14,2.3,161],[54,2.7,194]]) {
-      const eye=new THREE.Vector3(x,y,z);
-      for(const t of targets) {
-        const direction=new THREE.Vector3(t.x,.84,t.z).sub(eye), range=direction.length();
-        expect(new THREE.Raycaster(eye,direction.normalize(),0,range).intersectObject(r)).toHaveLength(0);
-      }
-    }
+  it('keeps the original valley sightlines and the relocated airfield clear without erasing intervening countryside', () => {
+    const scene=fixture();addVillaRollingDowns(scene);addVillaRegionalGround(scene);scene.updateMatrixWorld(true);
+    const soil=meshes(scene).filter(m=>m.name!=='regional field-edge coppices');
+    const {terminal:t,runway:r,pavementY}=VILLA_AIRFIELD,cx=(r.minX+r.maxX)/2;
+    const historic=[...VILLA_AIRFIELD_STANDS,t,{x:cx,z:-65},{x:cx,z:83}].map(p=>({x:p.x-shift,z:p.z}));
+    const current=[...VILLA_AIRFIELD_STANDS,t,{x:cx,z:r.minZ+5},{x:cx,z:r.maxZ-4}];
+    const ray=(x:number,y:number,z:number,p:{x:number;z:number})=>{const eye=new THREE.Vector3(x,y,z),d=new THREE.Vector3(p.x,pavementY,p.z).sub(eye),len=d.length();return new THREE.Raycaster(eye,d.normalize(),0,len).intersectObjects(soil,false);};
+    // The original six eyes and six targets remain exactly where they were.
+    for(const [x,y,z] of [[-18,8.85,5.7],[23.8,8.85,3.2],[62,1.65,15],[-37,1.65,-51],[14,2.3,161],[54,2.7,194]])for(const p of historic)expect(ray(x,y,z,p)).toHaveLength(0);
+    // The actual distant apron should NOT be visible through the first eastern
+    // ridge. On reaching the terminal/approach the same ground must fall away.
+    expect(ray(23.8,8.85,3.2,t)[0]!.distance).toBeLessThan(500);
+    for(const [x,y,z] of [[t.x,2.49,75],[t.x+18,2.49,48],[t.x,2.49,118],[t.x-70,75,0]])for(const p of current)expect(ray(x,y,z,p)).toHaveLength(0);
   });
   it('slings camping fabric between its side rails and rounds the swing cushion between sewn welts', () => {
     const scene = fixture(); createVillaOutdoorModel(scene); scene.updateMatrixWorld(true);

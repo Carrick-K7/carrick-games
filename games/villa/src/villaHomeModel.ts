@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {villaBadmintonRoofAt} from './villaBadmintonLayout.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { makeCeilingFixture, makePathLantern } from './villaLightFixtures.js';
 import { VILLA_HOME_LIGHTS, villaAtmosphere, type VillaHomeState } from './villaHome.js';
@@ -39,7 +40,7 @@ function opaqueWallBlocksLight(from: VillaPosition, to: VillaPosition): boolean 
 
 /** Rain starts above roofs instead of leaking into the occupied living spaces. */
 export function villaRainFloor(x: number, z: number): number {
-  let floor = villaTerrainHeight(x, z);
+  let floor = villaBadmintonRoofAt(x,z) ?? villaTerrainHeight(x, z);
   if (villaStreamContains(x, z, 0, true)) floor = Math.max(floor, VILLA_STREAM.waterY);
   for (const building of VILLA_ESTATE_BUILDINGS) {
     if (x < building.minX - .3 || x > building.maxX + .3 || z < building.minZ - .3 || z > building.maxZ + .3) continue;

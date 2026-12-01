@@ -390,7 +390,9 @@ describe('Villa room and interaction classification', () => {
     expect(nearestVillaHotspot({ x: -8.2, y: 0, z: 3.5 })?.id).toBe('tea');
     expect(nearestVillaHotspot({ x: 6.65, y: 0.39, z: 4.9 })?.id).toBe('gaming');
     expect(nearestVillaHotspot({ x: 6.65, y: 0.41, z: 4.9 })).toBeNull();
-    expect(nearestVillaHotspot({ x: 11.5, y: 0, z: 6 })).toBeNull();
+    const rig=VILLA_HOTSPOTS.find(h=>h.id==='racing')!;
+    expect(nearestVillaHotspot({...rig,x:rig.x-rig.radius!+.02})?.id).toBe('racing');
+    expect(nearestVillaHotspot({...rig,x:rig.x-rig.radius!-.02})).toBeNull();
     expect(nearestVillaHotspot(VILLA_SPAWN)).toBeNull();
   });
 });

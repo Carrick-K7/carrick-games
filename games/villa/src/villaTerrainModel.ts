@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {VILLA_BADMINTON} from './villaBadmintonLayout.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { addVillaFencePost, addVillaFenceRail } from './villaEstateCraft.js';
 import { addVillaPales, shelteredBay } from './villaGardenFence.js';
@@ -57,7 +58,7 @@ export function createVillaTerrainGeometry(storage: 'triangle-stream' | 'shared'
   // The lawn must not run under the house or garage: its flat interior surface
   // is exactly coplanar with the interior slabs and the lift car floor, which
   // z-fights (a flickering threshold and a grass-looking lift floor).
-  const holes = [...VILLA_BUILDING_GROUND_CUTS.map(r => [rect(r),r] as const), [pool,poolRect] as const, [pond,VILLA_POND_BOUNDS] as const];
+  const holes = [...[...VILLA_BUILDING_GROUND_CUTS,VILLA_BADMINTON.bounds,VILLA_BADMINTON.landing].map(r => [rect(r),r] as const), [pool,poolRect] as const, [pond,VILLA_POND_BOUNDS] as const];
   const grid = (min: number, max: number, extra: number[]) => [...new Set([min, max, ...Array.from({ length: Math.ceil(max - min) }, (_, i) => min + i), ...extra])].filter(v => v >= min && v <= max).sort((a, b) => a - b);
   const xs = grid(bounds.minX, bounds.maxX, [POOL.minX, POOL.maxX, ...VILLA_BUILDING_GROUND_CUTS.flatMap(r => [r.minX,r.maxX])]);
   const zs = grid(bounds.minZ, bounds.maxZ, [POOL.minZ, POOL.maxZ, ...VILLA_BUILDING_GROUND_CUTS.flatMap(r => [r.minZ,r.maxZ])]);

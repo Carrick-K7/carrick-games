@@ -1,3 +1,7 @@
+import { VILLA_AIRFIELD, villaAirfieldPavementContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight } from './villaAirportApproachLayout.js';
+import { VILLA_ESTATE_BOUNDS as estate, villaEstateContains, villaTerrainGroundHeight, villaTerrainHeight } from './villaEstateLayout.js';
+
 /** A plan of grass-covered folds. Each stroke surveys one long *open* crest:
  * [across-valley coordinate, transverse breadth, relief in metres] at equally
  * spaced stations along X or Z. Strokes lean into one another at the corners;
@@ -77,4 +81,112 @@ export function downlandSurvey(xs: readonly number[], zs: readonly number[]) {
     const swale=.54*Math.exp(-east*east-eastRun**4)+.48*Math.exp(-south*south-southRun**4);
     return foot+Math.cbrt(relief)*(1-Math.min(.72,swale));
   };
+}
+
+/** Pure height surveys shared by the indexed grass geometry and airborne
+ * clearance. Sampling interpolates the very same alternating TRIANGLES; it
+ * does not re-evaluate a smooth function between sparse distant stations. */
+const cx=(estate.minX+estate.maxX)/2, cz=(estate.minZ+estate.maxZ)/2;
+export const easeDowns=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+function stations(first:number, bands:ReadonlyArray<readonly [number,number]>) {
+  const points=[first];
+  for(const [end,pitch] of bands){const n=Math.ceil((end-first)/pitch);for(let i=1;i<=n;i++)points.push(first+(end-first)*i/n);first=end;}
+  return points;
+}
+export interface VillaGrassSurvey { xs:number[]; zs:number[]; heights:Float32Array }
+function grid(xs:number[], zs:number[], sample:(x:number,z:number,i:number,j:number)=>number):VillaGrassSurvey {
+  const heights=new Float32Array(xs.length*zs.length);
+  for(let j=0;j<zs.length;j++)for(let i=0;i<xs.length;i++)heights[j*xs.length+i]=sample(xs[i]!,zs[j]!,i,j);
+  return {xs,zs,heights};
+}
+const homeXs=stations(-315,[[-205,14],[-100,8.8],[-44,6.5],[cx,8.5],[65,8.5],[162,8],[227,8.5],[365,15]]);
+const homeZs=stations(-267,[[-169,14],[-60,7.5],[cz,8],[166,8],[238,7],[300,10],[412,15]]);
+// Keep the existing open sightlines across the original east meadow. No
+// copied airfield is left there. Farther out its crests pass between the old
+// house and the newly distant terminal, as real intervening ground should.
+const meadow=[[estate.minX-4,estate.minZ-4],[74,-88],[164,-88],[164,108],[estate.maxX+4,estate.maxZ+3],[estate.minX-4,estate.maxZ+3]];
+function meadowDistance(x:number,z:number){
+  let nearest=Infinity,inside=true;
+  for(let i=0;i<meadow.length;i++){
+    const a=meadow[i]!,b=meadow[(i+1)%meadow.length]!,dx=b[0]-a[0],dz=b[1]-a[1],ax=x-a[0],az=z-a[1];
+    if(dx*az-dz*ax<0)inside=false;
+    const t=Math.max(0,Math.min(1,(ax*dx+az*dz)/(dx*dx+dz*dz)));nearest=Math.min(nearest,(ax-t*dx)**2+(az-t*dz)**2);
+  }
+  return inside?0:Math.sqrt(nearest);
+}
+let home:VillaGrassSurvey|undefined, region:VillaGrassSurvey|undefined;
+export function villaHomeDownsSurvey():VillaGrassSurvey {
+  if(home)return home;
+  const relief=downlandSurvey(homeXs,homeZs),gradeCap=(d:number)=>.42*d*d/(d+6);
+  return home=grid(homeXs,homeZs,(x,z,i,j)=>{
+    const site=meadowDistance(x,z)-10;if(site<=0)return -1.43;
+    const road= villaAirportApproachEdgeDistance(x,z,85)-25;if(road<=0)return -1.43;
+    const h=relief(i,j), roadInfluence=road<60?(h/gradeCap(road))**4*(1-easeDowns(42,60,road)):0;
+    return -1.43+easeDowns(0,49,Math.min(x+315,365-x,z+267,412-z))*h/(1+(h/gradeCap(site))**4+roadInfluence)**.25;
+  });
+}
+/** Safe flight box is INSET from the rendered horizon; it is not a clipping
+ * rectangle for scenery. There is at least 3.2 km of land beyond any side. */
+export const VILLA_FLIGHT_LAND_BOUNDS={minX:-440,maxX:1500,minZ:-850,maxZ:650} as const;
+export const VILLA_REGION_MESH_BOUNDS={minX:-4200,maxX:4800,minZ:-4100,maxZ:4100} as const;
+const regionXs=stations(-4200,[[-750,460],[-330,125],[275,85],[950,29],[1115,23],[1610,45],[4800,330]]);
+const regionZs=stations(-4100,[[-1280,380],[-600,120],[-315,55],[100,45],[260,18],[710,56],[4100,355]]);
+export function villaRegionalGrassSurvey():VillaGrassSurvey {
+  if(region)return region;
+  const {runway:r,apron:a}=VILLA_AIRFIELD;
+  return region=grid(regionXs,regionZs,(x,z)=>{
+    // A hidden overlap, not a coplanar patch at the edge of the historic turf.
+    const apronMargin=Math.max(Math.abs(x-cx),Math.abs(z-cz));
+    const beyondHome=easeDowns(350,470,apronMargin);if(!beyondHome)return -1.46;
+    const crease=(offset:number,breadth:number,lift:number)=>lift*Math.exp(-((offset/breadth)**2));
+    // Two differently meandering ridges on each side of the valley, and a
+    // broad cross-grain rise east of the field. These are landforms, not a dome.
+    const undulation=4.4+3.7*Math.sin(.0093*x+.003*z)*Math.cos(.0073*z-.0027*x);
+    const folds=crease(z+87+46*Math.sin(x/138),66,19+7*Math.sin(x/109))
+      +crease(z+390+52*Math.sin(x/194),137,43+21*Math.cos(x/167))
+      +crease(z-351+46*Math.sin(x/129),68,21+8*Math.sin(x/119-.7))
+      +crease(z-606+62*Math.cos(x/193),118,46+19*Math.cos(x/145))
+      +crease(x-1265-54*Math.cos(z/174),106,36+19*Math.cos(z/136))
+      +crease(x+461+49*Math.sin(z/177),117,38+13*Math.sin(z/171))
+      +crease(z+868-57*Math.cos(x/196),119,38+12*Math.sin(x/196))
+      +crease(z-803+47*Math.sin(x/152),107,34+15*Math.cos(x/182))
+      +crease(z+1249+58*Math.cos(x/198),154,48+17*Math.sin(x/211));
+    // Flatten BOTH threshold approaches, not just the terminal centre. A
+    // genuine low meadow continues under the asphalt and the bench earthworks.
+    const field=Math.hypot(Math.max(0,a.minX-24-x,x-r.maxX-22),Math.max(0,r.minZ-50-z,z-r.maxZ-20));
+    const alley=Math.abs(x-(r.minX+r.maxX)/2), final=Math.max(easeDowns(38,193,alley),easeDowns(205,475,Math.max(r.minZ-z,z-r.maxZ)));
+    const dist= villaAirportApproachEdgeDistance(x,z,160), verge=easeDowns(32,142,dist);
+    const bed=villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight)-.96;
+    const low=bed+(undulation+folds*final-bed)*verge;
+    const altitude=.25+(low-.25)*easeDowns(0,125,field);
+    // A shallow basin under the independent north massif. Do not run a second
+    // broad ridge through its close face: a fully fogged meadow otherwise cuts
+    // a beige shelf across the lit snow and dark shale at the roof and in flight.
+    const basin=(1-easeDowns(645,908,Math.abs(x)))*easeDowns(-909,-752,z)*(1-easeDowns(-310,-151,z));
+    const foreland=altitude+( -.58+.31*Math.sin(x/133)-altitude)*basin;
+    return -1.46+(foreland+1.46)*beyondHome;
+  });
+}
+const bracket=(points:number[],v:number)=>{let lo=0,hi=points.length-1;while(lo+1<hi){const m=(lo+hi)>>>1;if(points[m]!<=v)lo=m;else hi=m;}return lo;};
+export function villaGrassTriangleHeight({xs,zs,heights:h}:VillaGrassSurvey,x:number,z:number):number {
+  if(x<xs[0]!||x>xs[xs.length-1]!||z<zs[0]!||z>zs[zs.length-1]!)return -Infinity;
+  const i=bracket(xs,x),j=bracket(zs,z),u=(x-xs[i]!)/(xs[i+1]!-xs[i]!),v=(z-zs[j]!)/(zs[j+1]!-zs[j]!),k=j*xs.length+i;
+  const a=h[k]!,b=h[k+1]!,c=h[k+xs.length]!,d=h[k+xs.length+1]!;
+  if((i+j)%2)return u+v<=1?a+(b-a)*u+(c-a)*v:d+(b-d)*(1-v)+(c-d)*(1-u);
+  return u>=v?a+(b-a)*u+(d-b)*v:a+(d-c)*u+(c-a)*v;
+}
+export function villaRegionalMeadowHeight(x:number,z:number):number {
+  const oldPlane=Math.abs(x-cx)<=340 && Math.abs(z-cz)<=340?-1.14:-Infinity;
+  return Math.max(oldPlane,villaGrassTriangleHeight(villaRegionalGrassSurvey(),x,z));
+}
+/** Wheel/altimeter contact. Houses, decorative trees and the separately owned
+ * snow massif are obstacles, not alternative landing surfaces. */
+export function villaFlightGroundHeight(x:number,z:number):number {
+  if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
+  if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
+  if(villaEstateContains(x,z))return villaTerrainHeight(x,z);
+  if(villaAirportApproachContains(x,z,0,true))return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
+  const {apron,runway}=VILLA_AIRFIELD;
+  const bench=x>=apron.minX-1.3&&x<=runway.maxX+5.3&&z>=runway.minZ-8&&z<=runway.maxZ+8?VILLA_AIRFIELD.benchY:-Infinity;
+  return Math.max(-1.46,bench,villaRegionalMeadowHeight(x,z),villaGrassTriangleHeight(villaHomeDownsSurvey(),x,z));
 }

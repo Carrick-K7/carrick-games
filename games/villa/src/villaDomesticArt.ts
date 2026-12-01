@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paintTeaRegister, TEA_REGISTER_HEIGHT } from './villaTeaLabels.js';
 
 /** All marks belong to the house: the watercourse, garden specimens and the
  * little glasshouse recur in its prints, field notes and privately bound books.
@@ -177,7 +178,7 @@ function ficusTissue(c:C,w:number,h:number,back:boolean){
   path(c,[[cx+.39,5],[cx+.81,h*.56],[cx+1.50,h]],back?'#e1cfa0':'#d0c18f',.86);
 }
 export function createDomesticPrintAtlas(){
-  const canvas=document.createElement('canvas'); canvas.width=canvas.height=1024;
+  const canvas=document.createElement('canvas'); canvas.width=1024; canvas.height=1024+TEA_REGISTER_HEIGHT;
   const c=canvas.getContext('2d')!;c.fillStyle='#c1b493';c.fillRect(0,0,1024,1024);
   const panel=(r:PrintTile,bg:string,draw:()=>void)=>{const [x,y,w,h]=r;c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();c.fillStyle=bg;c.fillRect(0,0,w,h);draw();c.restore();};
   panel(HOUSE_PRINT.water,'#dfd9bd',()=>watercourse(c));panel(HOUSE_PRINT.herbarium,'#e1d6b7',()=>botanical(c));panel(HOUSE_PRINT.glasshouse,'#dedcc6',()=>glasshouse(c));
@@ -217,6 +218,10 @@ export function createDomesticPrintAtlas(){
       c.textAlign='center';text(c,name,119,19.8,13,i%3===0?'#423d35':foil);text(c,String(i+1).padStart(2,'0'),217,19,7,foil);
     });
   });
+  paintTeaRegister(c);
   const t=new THREE.CanvasTexture(canvas);t.name='house-impressions / library press';t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  // Keep every existing chart in units of a 1024px page. Negative V is the
+  // appended register, not a wrap into the old books, leaves or artwork.
+  t.repeat.y=1024/canvas.height;t.offset.y=1-t.repeat.y;t.updateMatrix();
   return t;
 }
