@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeLabel } from './labels';
 import type { BusRoute } from './data';
 import type { QualityLevel } from './quality';
@@ -25,6 +26,24 @@ export const TERMINAL_SPEC = {
   parkingSpaces: 16,
   source: '深圳交通百科 / 深圳新闻网 2019-04-19 / 深圳阳光采购平台 2025-04-25（非政府开放数据）',
 } as const;
+
+/**
+ * 0.4.18 结构线（大肥鱼 2026-12-01 规格）：不补整面墙，只沿顶板边缘加「柱 + 檐口 + 栏杆」
+ * 三类结构线，再立一块场站标牌，让 6 m 跟车视角和街面视角都读得出「下面是空的」。
+ *
+ * 尺寸取的是「20–60 m 外还能看出是一条线」的值：檐口压顶 0.7 m 高配 0.22 m 阴影缝，
+ * 栏杆 1.08 m 高、柱距 3 m，立柱 0.5 m 见方、不越过 4.3 m 净高。实测参数（7215.52 ㎡ /
+ * 4.3 m / 7 发车位 / 16 停车位）与路线数据不动。
+ */
+export const TERMINAL_STRUCTURE = {
+  eave: { copingHeightM: 0.7, copingDepthM: 0.42, revealHeightM: 0.22, revealDepthM: 0.32 },
+  railing: { heightM: 1.08, postSpacingM: 3, postSizeM: 0.1, railHeightM: 0.07, toePlateHeightM: 0.16 },
+  columns: { sizeM: 0.5, kerbInsetM: 1.4, deckEdgeInsetM: 0.3, rearInsetM: 3, color: 0x5c6468 },
+  sign: { alongM: 10, edgeOffsetM: 0.32, widthM: 6.4, heightM: 1.25, bottomM: 4.82 },
+} as const;
+
+/** 檐口下的两排立柱与外圈梁对齐，顶板侧沿一柱一梁，读起来才像结构而不是贴片。 */
+const COLUMN_ALONGS = [-28, -12, 4, 20, 36, 52, 68, 86];
 
 export interface TerminalBay {
   alongM: number;
@@ -171,6 +190,64 @@ export function terminalLayout(route: BusRoute): TerminalLayout | null {
 
 function lambert(color: number) { return new THREE.MeshLambertMaterial({ color }); }
 
+export interface TerminalStructurePlan {
+  /** 柱：kerb（路边一排）/ deck-edge（檐口下一排）/ rear / interior。 */
+  columns: Array<{ alongM: number; lateralM: number; role: 'kerb' | 'deck-edge' | 'rear' | 'interior' }>;
+  /** 顶板四条边的檐口压顶与阴影缝。lengthAlongM/lengthLateralM 是本地轴长度。 */
+  eaves: Array<{ edge: 'kerb' | 'rear' | 'start' | 'end'; alongM: number; lateralM: number; lengthAlongM: number; lengthLateralM: number }>;
+  /** 顶板边缘一圈细栏杆：只做线，不做墙。 */
+  railing: { runs: Array<{ edge: 'kerb' | 'rear' | 'start' | 'end'; from: { alongM: number; lateralM: number }; to: { alongM: number; lateralM: number } }>; heightM: number; roofTopM: number; postSpacingM: number };
+  sign: { alongM: number; lateralM: number; widthM: number; heightM: number; bottomM: number };
+}
+
+/** Pure structure plan (no THREE): unit tests assert the "线而不是墙" invariants on it. */
+export function terminalStructure(layout: TerminalLayout): TerminalStructurePlan {
+  const { alongFromM, alongToM, lateralFromM, lateralToM } = layout.footprint;
+  const spanAlong = alongToM - alongFromM;
+  const spanLateral = lateralToM - lateralFromM;
+  const alongCenter = (alongFromM + alongToM) / 2;
+  const lateralCenter = (lateralFromM + lateralToM) / 2;
+  const frontEdge = lateralFromM + layout.roofPlan.openFrontM;
+  const coping = TERMINAL_STRUCTURE.eave;
+  const columns: TerminalStructurePlan['columns'] = [];
+  for (const alongM of COLUMN_ALONGS) {
+    columns.push({ alongM, lateralM: lateralFromM + TERMINAL_STRUCTURE.columns.kerbInsetM, role: 'kerb' });
+    columns.push({ alongM, lateralM: frontEdge - TERMINAL_STRUCTURE.columns.deckEdgeInsetM, role: 'deck-edge' });
+  }
+  // The rear/interior rows are the 0.4.5 positions; the kerb and deck-edge rows are 0.4.18.
+  for (const alongM of [-28, 0, 30, 60, 88]) columns.push({ alongM, lateralM: lateralToM - TERMINAL_STRUCTURE.columns.rearInsetM, role: 'rear' });
+  for (const alongM of [15, 45]) columns.push({ alongM, lateralM: lateralCenter, role: 'interior' });
+  const roofEdge = (edge: 'kerb' | 'rear' | 'start' | 'end') => {
+    if (edge === 'kerb') return { alongM: alongCenter, lateralM: frontEdge, lengthAlongM: spanAlong, lengthLateralM: coping.copingDepthM };
+    if (edge === 'rear') return { alongM: alongCenter, lateralM: lateralToM, lengthAlongM: spanAlong, lengthLateralM: coping.copingDepthM };
+    if (edge === 'start') return { alongM: alongFromM, lateralM: lateralCenter, lengthAlongM: coping.copingDepthM, lengthLateralM: spanLateral };
+    return { alongM: alongToM, lateralM: lateralCenter, lengthAlongM: coping.copingDepthM, lengthLateralM: spanLateral };
+  };
+  const edges = ['kerb', 'rear', 'start', 'end'] as const;
+  return {
+    columns,
+    eaves: edges.map(edge => ({ edge, ...roofEdge(edge) })),
+    railing: {
+      runs: [
+        { edge: 'kerb', from: { alongM: alongFromM, lateralM: frontEdge }, to: { alongM: alongToM, lateralM: frontEdge } },
+        { edge: 'rear', from: { alongM: alongFromM, lateralM: lateralToM }, to: { alongM: alongToM, lateralM: lateralToM } },
+        { edge: 'start', from: { alongM: alongFromM, lateralM: lateralFromM }, to: { alongM: alongFromM, lateralM: lateralToM } },
+        { edge: 'end', from: { alongM: alongToM, lateralM: lateralFromM }, to: { alongM: alongToM, lateralM: lateralToM } },
+      ],
+      heightM: TERMINAL_STRUCTURE.railing.heightM,
+      roofTopM: TERMINAL_SPEC.clearHeightM + 0.4,
+      postSpacingM: TERMINAL_STRUCTURE.railing.postSpacingM,
+    },
+    sign: {
+      alongM: TERMINAL_STRUCTURE.sign.alongM,
+      lateralM: frontEdge + TERMINAL_STRUCTURE.sign.edgeOffsetM,
+      widthM: TERMINAL_STRUCTURE.sign.widthM,
+      heightM: TERMINAL_STRUCTURE.sign.heightM,
+      bottomM: TERMINAL_STRUCTURE.sign.bottomM,
+    },
+  };
+}
+
 function slab(widthM: number, heightM: number, depthM: number, color: number, name: string, x: number, y: number, z: number, rotationY: number) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(widthM, heightM, depthM), lambert(color));
   mesh.name = name;
@@ -208,14 +285,11 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     roofGroup.add(slab(segment.lengthM, 0.4, segment.widthM, 0x8f9396, '顶棚板', point.x, point.y, point.z, rotation));
   }
   group.add(roofGroup);
-  // 0.4.11 structure cues: beams along the open kerb edge and across the open band, a
-  // glazed skylight over the parking rows, and a readable terminal name plate.
+  // 0.4.11 structure cues: cross beams over the open band, a glazed skylight over the
+  // parking rows, and a readable terminal name plate. The front edge beam is the 0.4.18
+  // eave coping (one member instead of two coincident boxes that hid each other).
   const beamY = TERMINAL_SPEC.clearHeightM + 0.12;
   const frontEdge = layout.footprint.lateralFromM + layout.roofPlan.openFrontM;
-  {
-    const point = place(0, frontEdge, beamY);
-    group.add(slab(120, 0.45, 0.45, 0x3c4347, '顶棚梁', point.x, point.y, point.z, rotation));
-  }
   for (const along of [-28, -12, 4, 20, 36, 52, 68, 86]) {
     const point = place(along, layout.footprint.lateralFromM + layout.roofPlan.openFrontM / 2, beamY);
     group.add(slab(0.35, 0.4, layout.roofPlan.openFrontM, 0x3c4347, '顶棚梁', point.x, point.y, point.z, rotation));
@@ -228,33 +302,37 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     pane.rotation.y = rotation;
     group.add(pane);
   }
+  // 0.4.18 场站标牌：立在顶板侧沿、面朝来车方向的一块牌子，不做门头墙。
+  const structure = terminalStructure(layout);
   {
-    const signPoint = place(6, frontEdge - 0.1, TERMINAL_SPEC.clearHeightM + 1.1);
-    let signMesh: THREE.Object3D | null = null;
+    const sign = structure.sign;
+    const postHeight = sign.bottomM - (TERMINAL_SPEC.clearHeightM + 0.4);
+    for (const lateral of [sign.lateralM - sign.widthM / 2 + 0.3, sign.lateralM + sign.widthM / 2 - 0.3]) {
+      const point = place(sign.alongM, lateral, TERMINAL_SPEC.clearHeightM + 0.4 + postHeight / 2);
+      group.add(slab(0.14, postHeight, 0.14, 0x3c4347, '场站站名牌立柱', point.x, point.y, point.z, rotation));
+    }
+    const plate = place(sign.alongM, sign.lateralM, sign.bottomM + sign.heightM / 2);
+    group.add(slab(0.1, sign.heightM + 0.1, sign.widthM + 0.1, 0x2f363a, '场站站名牌背板', plate.x, plate.y, plate.z, rotation));
+    const labelPoint = place(sign.alongM - 0.06, sign.lateralM, sign.bottomM + sign.heightM / 2);
+    let signMesh: THREE.Object3D;
     try {
-      const label = makeLabel('皇庭广场公交场站', 9, 1.4, { font: 56 });
-      signMesh = label.mesh;
-      signMesh.position.set(signPoint.x, signPoint.y, signPoint.z);
-      signMesh.rotation.y = rotation + Math.PI / 2;
+      signMesh = makeLabel(layout.stopName, sign.widthM, sign.heightM, { font: 64 }).mesh;
+      signMesh.position.set(labelPoint.x, labelPoint.y, labelPoint.z);
+      signMesh.rotation.y = rotation - Math.PI / 2;
     } catch {
       // Node tests have no canvas; a plain plate keeps the structure audit meaningful.
-      signMesh = slab(0.16, 1.4, 9, 0xf4f0e6, '场站站名', signPoint.x, signPoint.y, signPoint.z, rotation);
+      signMesh = slab(0.02, sign.heightM, sign.widthM, 0xf4f0e6, '场站站名', labelPoint.x, labelPoint.y, labelPoint.z, rotation);
     }
     signMesh.name = '场站站名';
     group.add(signMesh);
   }
-  for (const along of [-28, 0, 30, 60, 88]) {
-    for (const lateral of [lateralFromM + 1.2, lateralToM - 3]) {
-      const point = place(along, lateral, TERMINAL_SPEC.clearHeightM / 2 + 0.09);
-      group.add(slab(0.4, TERMINAL_SPEC.clearHeightM, 0.4, 0x6f7578, '场站立柱', point.x, point.y, point.z, rotation));
-    }
+  // 0.4.18 沿街两排立柱：路边一排在檐口下沿，顶板边缘一排在梁下，撑起「下面是空的」。
+  for (const column of structure.columns) {
+    const point = place(column.alongM, column.lateralM, TERMINAL_SPEC.clearHeightM / 2);
+    group.add(slab(TERMINAL_STRUCTURE.columns.sizeM, TERMINAL_SPEC.clearHeightM, TERMINAL_STRUCTURE.columns.sizeM, TERMINAL_STRUCTURE.columns.color, '场站立柱', point.x, point.y, point.z, rotation));
   }
-  for (const along of [15, 45]) {
-    const point = place(along, lateralCenter, TERMINAL_SPEC.clearHeightM / 2 + 0.09);
-    group.add(slab(0.4, TERMINAL_SPEC.clearHeightM, 0.4, 0x6f7578, '场站立柱', point.x, point.y, point.z, rotation));
-  }
-  // Podium reading: a parapet band, a dark eave under the slab edge, an interior back
-  // wall and two rooftop units so the 4.3 m deck does not read as a floating plate.
+  // An interior back wall and three rooftop units keep the 4.3 m deck from reading as
+  // a floating plate; the deck edge itself is now the coping + railing above.
   const perimeter = (alongM: number, lateralM: number, widthM: number, depthM: number, heightM: number, yM: number, name: string, color: number) => {
     const point = place(alongM, lateralM, yM);
     group.add(slab(widthM, heightM, depthM, color, name, point.x, point.y, point.z, rotation));
@@ -262,12 +340,8 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   const roofTopY = TERMINAL_SPEC.clearHeightM + 0.4;
   const spanAlong = alongToM - alongFromM;
   const spanLateral = lateralToM - lateralFromM;
-  // Parapet + eave + rooftop units so the 4.3 m deck reads as a podium roof, and an
-  // unlit soffit plane under the slab so the street camera (4.2 m) under the terminal
-  // sees a lit ceiling instead of a black underside.
-  perimeter(alongCenter, lateralToM - 0.15, spanAlong, 0.3, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
-  perimeter(alongFromM + 0.15, lateralCenter, 0.3, spanLateral, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
-  perimeter(alongToM - 0.15, lateralCenter, 0.3, spanLateral, 0.8, roofTopY + 0.4, '场站女儿墙', 0xb3aa9a);
+  // 0.4.18: the 0.8 m parapet band is replaced by the eave coping + thin railing below,
+  // so the deck edge reads as a line instead of a low solid wall.
   for (const [along, lateral, widthM, depthM] of [[-18, lateralFromM + 8, 6, 4], [30, lateralFromM + 12, 7, 5], [66, lateralFromM + 6, 5, 4]] as const) {
     perimeter(along, lateral, widthM, depthM, 1.1, roofTopY + 0.55, '屋顶设备', 0x9a9c98);
   }
@@ -287,10 +361,68 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     strip.rotation.y = rotation;
     group.add(strip);
   }
-  perimeter(alongCenter, lateralFromM + layout.roofPlan.openFrontM, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
-  perimeter(alongCenter, lateralToM - 0.16, spanAlong, 0.32, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
-  perimeter(alongFromM + 0.16, lateralCenter, 0.32, spanLateral, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
-  perimeter(alongToM - 0.16, lateralCenter, 0.32, spanLateral, 0.3, TERMINAL_SPEC.clearHeightM - 0.05, '场站檐口', 0x2f363a);
+  // 0.4.18 顶板侧沿：浅色檐口压顶 + 深色阴影缝，四条边都只做一条线。
+  const coping = TERMINAL_STRUCTURE.eave;
+  const roofTopM = structure.railing.roofTopM;
+  const band = (widthM: number, heightM: number, depthM: number, color: number, name: string, along: number, lateral: number, height: number) => {
+    // Unlit coping/reveal bands: the inward-facing side of a 0.7 m band sits in the
+    // deck's own shadow from the follow camera, and a Lambert face turns into exactly
+    // the "big grey band" this change is meant to remove.
+    const point = place(along, lateral, height);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(widthM, heightM, depthM), new THREE.MeshBasicMaterial({ color }));
+    mesh.name = name;
+    mesh.position.set(point.x, point.y, point.z);
+    mesh.rotation.y = rotation;
+    group.add(mesh);
+  };
+  for (const edge of structure.eaves) {
+    band(edge.lengthAlongM, coping.copingHeightM, edge.lengthLateralM, 0xd8d1bd, '场站檐口',
+      edge.alongM, edge.lateralM, roofTopM - coping.copingHeightM / 2);
+    band(edge.lengthAlongM + 0.02, coping.revealHeightM, edge.lengthLateralM + 0.02, 0x2b3134, '场站檐口暗缝',
+      edge.alongM, edge.lateralM, roofTopM - coping.copingHeightM - coping.revealHeightM / 2);
+  }
+  // 0.4.18 顶板边缘一圈细栏杆：合并成一个网格（1 次 draw call），只做线不做墙。
+  {
+    const railing = TERMINAL_STRUCTURE.railing;
+    const railHeights = [roofTopM + 0.14, roofTopM + 0.56, roofTopM + railing.heightM - 0.04];
+    const pieces: THREE.BufferGeometry[] = [];
+    const addPiece = (widthM: number, heightM: number, depthM: number, along: number, lateral: number, height: number) => {
+      const point = place(along, lateral, height);
+      const geometry = new THREE.BoxGeometry(widthM, heightM, depthM);
+      geometry.rotateY(rotation);
+      geometry.translate(point.x, point.y, point.z);
+      pieces.push(geometry);
+    };
+    for (const run of structure.railing.runs) {
+      const alongRun = run.from.alongM !== run.to.alongM;
+      const length = alongRun ? Math.abs(run.to.alongM - run.from.alongM) : Math.abs(run.to.lateralM - run.from.lateralM);
+      const posts = Math.max(2, Math.round(length / railing.postSpacingM) + 1);
+      for (let index = 0; index < posts; index++) {
+        const t = index / (posts - 1);
+        addPiece(railing.postSizeM, railing.heightM, railing.postSizeM,
+          run.from.alongM + (run.to.alongM - run.from.alongM) * t,
+          run.from.lateralM + (run.to.lateralM - run.from.lateralM) * t,
+          roofTopM + railing.heightM / 2);
+      }
+      const midAlong = (run.from.alongM + run.to.alongM) / 2;
+      const midLateral = (run.from.lateralM + run.to.lateralM) / 2;
+      for (const height of railHeights) {
+        if (alongRun) addPiece(length, railing.railHeightM, 0.06, midAlong, midLateral, height);
+        else addPiece(0.06, railing.railHeightM, length, midAlong, midLateral, height);
+      }
+      // Toe plate: a 0.16 m band at the deck edge keeps the railing readable at 40–60 m
+      // where three 7 cm rails are under a pixel wide.
+      if (alongRun) addPiece(length, railing.toePlateHeightM, 0.06, midAlong, midLateral, roofTopM + railing.toePlateHeightM / 2);
+      else addPiece(0.06, railing.toePlateHeightM, length, midAlong, midLateral, roofTopM + railing.toePlateHeightM / 2);
+    }
+    const merged = mergeGeometries(pieces, false);
+    if (merged) {
+      const mesh = new THREE.Mesh(merged, lambert(0x39424a));
+      mesh.name = '场站栏杆';
+      group.add(mesh);
+    }
+    for (const piece of pieces) piece.dispose();
+  }
   perimeter(alongCenter, lateralToM - 0.3, spanAlong - 0.6, 0.35, TERMINAL_SPEC.clearHeightM, TERMINAL_SPEC.clearHeightM / 2 + 0.09, '场站背景墙', 0x8a8577);
   // East platform: 30 m along the kerb, 26 m deep, 0.34 m above the apron.
   const platformPoint = place(layout.platform.alongM, layout.platform.lateralM, 0.18 + 0.17);

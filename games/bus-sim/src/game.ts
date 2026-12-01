@@ -214,6 +214,7 @@ export class BusGame extends BaseGame {
       wheelState: () => this.scene?.wheelState() ?? null,
       modelAudit: () => this.scene?.modelAudit() ?? null,
       terminalAudit: () => this.scene?.terminalAudit() ?? null,
+      terminalFacadeAudit: () => this.scene?.terminalFacadeAudit() ?? null,
       terminalSnapshot: (view: 'top' | 'entry') => this.scene?.terminalSnapshot(view) ?? null,
       interiorView: () => this.scene?.interiorView() ?? null,
       interiorAudit: () => this.scene?.interiorAudit() ?? null,
