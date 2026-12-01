@@ -4,6 +4,7 @@ import type { BusLineInfo, BusRoadNames, BusSlope } from './data';
 import { roadNameAt } from './data';
 import { formatSlope, slopeAt } from './slope';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
+import { planLabels } from './label-plan';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
 const SIGNAL_TEXT: Record<string, string> = { green: '绿灯', amber: '黄灯', red: '红灯' };
@@ -300,26 +301,25 @@ export class BusControls {
       .filter(element => element && !element.hidden)
       .map(element => element.getBoundingClientRect());
     const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-    const items = [
+    const candidates = [
       ...this.scene.landmarkLabels(snapshot).map(item => ({
         ...item, kind: 'landmark' as const,
         opacity: Math.max(0.35, Math.min(1, (300 - item.distanceM) / 150)),
       })),
       ...this.scene.roadLabels(snapshot).map(item => ({ ...item, kind: 'road' as const, nameZh: null as string | null })),
     ];
-    const TOTAL_LABELS = 4, LANDMARK_CAP = 3, ROAD_CAP = 3;
+    // 0.4.20: unreadable names never get a slot (a plate showing only "…" is noise), and
+    // conflicts resolve by distance/main-road priority instead of pool order.
+    const planned = planLabels(candidates);
     const shownRects: DOMRect[] = [];
-    let shown = 0, landmarks = 0, roads = 0;
-    for (const item of items) {
-      if (shown >= TOTAL_LABELS) break;
-      if (item.kind === 'landmark' && landmarks >= LANDMARK_CAP) continue;
-      if (item.kind === 'road' && roads >= ROAD_CAP) continue;
+    let shown = 0;
+    for (const item of planned) {
       const label = this.labelPool[shown];
       if (!label) break;
       label.className = item.kind === 'road' ? 'road-label' : 'landmark-label';
       label.dataset.kind = item.kind;
-      label.textContent = item.name;
-      label.title = item.kind === 'road' ? `${item.name}（way ${(item as { wayId?: string }).wayId ?? ''}）` : item.name;
+      label.textContent = item.text;
+      label.title = item.kind === 'road' ? `${item.text}（way ${(item as { wayId?: string }).wayId ?? ''}）` : item.text;
       label.style.opacity = String(item.opacity);
       label.style.left = `${item.u * layerRect.width}px`;
       label.style.top = `${item.v * layerRect.height}px`;
@@ -328,10 +328,44 @@ export class BusControls {
       const blocked = blockers.some(block => intersects(rect, block)) || shownRects.some(other => intersects(rect, other));
       if (blocked) { label.hidden = true; continue; }
       shownRects.push(rect);
-      if (item.kind === 'road') roads += 1; else landmarks += 1;
       shown += 1;
     }
     for (let index = shown; index < this.labelPool.length; index += 1) this.labelPool[index].hidden = true;
+  }
+  /**
+   * 0.4.20 label gate: visible plates only, with their rendered text and screen rect. The
+   * acceptance test asserts no visible text is shorter than two characters, no two plates
+   * overlap, and the terminal frame still shows its named road. Reading the DOM is the only
+   * way to prove what the browser actually painted — the planning function runs before the
+   * HUD-blocker/overlap rejection, which is where a "…" plate used to sneak through.
+   */
+  labelAudit() {
+    const visible = this.labelPool
+      .filter(label => label && !label.hidden && label.textContent)
+      .map(label => {
+        const rect = label.getBoundingClientRect();
+        return {
+          text: label.textContent ?? '',
+          kind: label.dataset.kind ?? '',
+          x: Math.round(rect.x), y: Math.round(rect.y),
+          width: Math.round(rect.width), height: Math.round(rect.height),
+        };
+      });
+    const overlaps: Array<[string, string]> = [];
+    for (let a = 0; a < visible.length; a += 1) {
+      for (let b = a + 1; b < visible.length; b += 1) {
+        const one = visible[a], two = visible[b];
+        if (one.x < two.x + two.width && one.x + one.width > two.x
+          && one.y < two.y + two.height && one.y + one.height > two.y) overlaps.push([one.text, two.text]);
+      }
+    }
+    return {
+      visible,
+      count: visible.length,
+      tooShort: visible.filter(label => Array.from(label.text.trim()).length < 2).map(label => label.text),
+      ellipsisOnly: visible.filter(label => /^[…\.·]+$/.test(label.text.trim())).map(label => label.text),
+      overlaps,
+    };
   }
   dispose() { this.root.querySelector('.bus-dashboard')?.remove(); }
 }

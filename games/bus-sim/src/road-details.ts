@@ -652,6 +652,97 @@ function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, exclu
   }
   return group;
 }
+/**
+ * 0.4.20 W66-3: the buildings beside the terminal were extruded flat-coloured footprints.
+ * From the 6 m follow camera the nearest ones fill about a third of the frame as blank
+ * beige walls. Keep the same massing, but cut a horizontal window band into every near
+ * facade (3 m spacing, 0.22 m tall, 0.16 m proud of the wall) so the silhouette reads as a
+ * building rather than an unfinished box. "Near" is bounded by the terminal stop so the
+ * detail cost stays local; distant blocks keep their cheaper flat walls.
+ */
+export interface FacadeNear { x: number; y: number; radiusM: number }
+export interface WindowBandPlan { buildingId: string; levels: number[] }
+
+/** Distance from `near` to an axis-aligned footprint box; 0 when the point is inside it. */
+function nearDistance(polygon: Array<{ x: number; y: number }>, near: FacadeNear): number {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const point of polygon) {
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
+  }
+  const dx = Math.max(minX - near.x, 0, near.x - maxX);
+  const dy = Math.max(minY - near.y, 0, near.y - maxY);
+  return Math.hypot(dx, dy);
+}
+
+/** Pure band schedule: which near buildings get a band and at what heights. */
+export function planWindowBands(buildings: readonly BuildingBlock[], excluded: ReadonlySet<string>, near: FacadeNear | null): WindowBandPlan[] {
+  if (!near) return [];
+  const plan: WindowBandPlan[] = [];
+  for (const building of buildings) {
+    if (excluded.has(building.id) || building.polygon.length < 3) continue;
+    if (nearDistance(building.polygon, near) > near.radiusM) continue;
+    const levels: number[] = [];
+    if (building.height < 4.5) {
+      // A kiosk still needs a seam rather than one blank cube.
+      levels.push(Math.max(1, building.height * 0.6));
+    } else {
+      for (let level = 3; level <= building.height - 1.2; level += 3) levels.push(level);
+    }
+    if (!levels.length) continue;
+    plan.push({ buildingId: building.id, levels: levels.slice(0, 12) });
+  }
+  return plan;
+}
+
+function bandGeometry(polygon: Array<{ x: number; y: number }>, heightM: number): THREE.BufferGeometry | null {
+  let cx = 0, cy = 0;
+  for (const point of polygon) { cx += point.x; cy += point.y; }
+  cx /= polygon.length; cy /= polygon.length;
+  let radius = 0.5;
+  for (const point of polygon) radius = Math.max(radius, Math.hypot(point.x - cx, point.y - cy));
+  // Keep the band 0.16 m proud of the wall regardless of building size.
+  const scale = (radius + 0.16) / radius;
+  try {
+    const shape = new THREE.Shape();
+    polygon.forEach((point, index) => {
+      const x = cx + (point.x - cx) * scale, y = cy + (point.y - cy) * scale;
+      if (index) shape.lineTo(x, y); else shape.moveTo(x, y);
+    });
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false, curveSegments: 1 });
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, heightM, 0);
+    return geometry;
+  } catch { return null; }
+}
+
+export function buildNearWindowBands(
+  buildings: readonly BuildingBlock[], excluded: ReadonlySet<string>, near: FacadeNear | null,
+): { mesh: THREE.Mesh | null; nearBuildings: number; banded: number; bands: number } {
+  const plan = planWindowBands(buildings, excluded, near);
+  if (!plan.length) return { mesh: null, nearBuildings: 0, banded: 0, bands: 0 };
+  const byId = new Map(buildings.map(building => [building.id, building]));
+  const geometries: THREE.BufferGeometry[] = [];
+  let bands = 0;
+  for (const item of plan) {
+    const building = byId.get(item.buildingId);
+    if (!building) continue;
+    for (const level of item.levels) {
+      const geometry = bandGeometry(building.polygon, level);
+      if (geometry) { geometries.push(geometry); bands += 1; }
+    }
+  }
+  if (!geometries.length) return { mesh: null, nearBuildings: plan.length, banded: 0, bands: 0 };
+  const merged = mergeGeometries(geometries, false);
+  for (const geometry of geometries) geometry.dispose();
+  if (!merged) return { mesh: null, nearBuildings: plan.length, banded: 0, bands: 0 };
+  const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ color: 0x2f3a40 }));
+  mesh.name = '近景窗带';
+  return { mesh, nearBuildings: plan.length, banded: plan.length, bands };
+}
+
 function buildingColor(id: string) {
   let hash = 0; for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) | 0;
   return (['building-a', 'building-b', 'building-c'] as const)[Math.abs(hash) % 3];
@@ -738,7 +829,7 @@ export function collectChunkSurfacePieces(data: ChunkData, quality: QualityLevel
   return pieces;
 }
 
-export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null) {
+export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null) {
   const settings = QUALITY[quality];
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   const network = buildNetwork(data.roads);
@@ -780,6 +871,9 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
       return !overlaps;
     }) : data.buildings;
     group.add(buildBuildings(buildings, quality, landmarkIds));
+    const facades = buildNearWindowBands(buildings, landmarkIds, facadeNear);
+    if (facades.mesh) group.add(facades.mesh);
+    group.userData.facade = { nearBuildings: facades.nearBuildings, banded: facades.banded, bands: facades.bands };
     for (const stopGroup of stopGroups) group.add(stopGroup);
     group.add(buildFurniture(runs, data.stops, settings, quality, data.key));
   }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BusRoute } from '../src/data';
-import { buildTerminalGroup, TERMINAL_SPEC, TERMINAL_STRUCTURE, terminalLayout, terminalObjectCounts, terminalReadability, terminalStructure } from '../src/terminal';
+import { buildTerminalGroup, TERMINAL_SPEC, TERMINAL_STRUCTURE, terminalLayout, terminalObjectCounts, terminalPlatformPaint, terminalPlatformPaintAudit, terminalReadability, terminalStructure } from '../src/terminal';
 
 /**
  * 0.4.5 皇庭广场架空层公交场站 (M198 回程首站).
@@ -118,6 +118,27 @@ describe('0.4.5 皇庭广场架空层场站', () => {
     expect(plan.sign.widthM).toBeGreaterThan(3);
     expect(plan.sign.bottomM).toBeGreaterThan(roofTop);
     expect(plan.sign.lateralM).toBeGreaterThan(lateralFromM + layout!.roofPlan.openFrontM);
+  });
+
+  it('0.4.20 paints the 7 bays and 16 parking spaces onto the east platform', () => {
+    const plan = terminalPlatformPaint(layout!);
+    expect(plan.bays).toHaveLength(EXPECTED.bays);
+    expect(plan.parking).toHaveLength(EXPECTED.parking);
+    // Paint sits above the 0.52 m platform top (0.18 base + 0.34 slab) — never inside it.
+    expect(plan.heightM).toBeGreaterThan(0.52);
+    const platform = layout!.platform;
+    const inside = (slot: { alongM: number; lateralM: number; alongSizeM: number; lateralSizeM: number }) =>
+      Math.abs(slot.alongM - platform.alongM) + slot.alongSizeM / 2 <= platform.lengthM / 2 + 1e-6
+      && Math.abs(slot.lateralM - platform.lateralM) + slot.lateralSizeM / 2 <= platform.widthM / 2 + 1e-6;
+    expect(plan.bays.every(inside), JSON.stringify(plan.bays)).toBe(true);
+    expect(plan.parking.every(inside), JSON.stringify(plan.parking)).toBe(true);
+    // The plan uses the spec sizes: bays 3.5 m wide x 14 m deep, spaces 2.8 m x 6 m.
+    expect(new Set(plan.bays.map(slot => slot.alongSizeM))).toEqual(new Set([3.5]));
+    expect(new Set(plan.bays.map(slot => slot.lateralSizeM))).toEqual(new Set([14]));
+    expect(new Set(plan.parking.map(slot => slot.alongSizeM))).toEqual(new Set([2.8]));
+    expect(new Set(plan.parking.map(slot => slot.lateralSizeM))).toEqual(new Set([6]));
+    const audit = terminalPlatformPaintAudit(layout!, buildTerminalGroup(layout!, 'medium'));
+    expect(audit).toMatchObject({ bays: EXPECTED.bays, parking: EXPECTED.parking, insidePlatform: true });
   });
 
   it('0.4.18 new structure adds no wall surface', () => {

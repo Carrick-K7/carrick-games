@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { visibleLabelText } from './label-plan.js';
 
 /**
  * Shared canvas-text label helpers.
@@ -27,7 +28,12 @@ function cacheKey(text: string, width: number, height: number, style: LabelStyle
   return `${text}|${width}x${height}|${style.background}|${style.color}|${style.accent}|${style.font}`;
 }
 
-function drawLabel(text: string, width: number, height: number, style: LabelStyle): LabelTexture {
+function drawLabel(text: string, width: number, height: number, style: LabelStyle): LabelTexture | null {
+  // Never paint a plate whose only readable content would be "…" (or nothing at all).
+  // The same policy guards the DOM label layer in label-plan.ts; keeping it here means a
+  // truncated source name cannot produce a texture worth uploading either.
+  const written = visibleLabelText(text);
+  if (!written) return null;
   const canvasWidth = 512;
   const canvasHeight = Math.max(72, Math.round(canvasWidth * height / Math.max(0.01, width)));
   const canvas = document.createElement('canvas');
@@ -40,7 +46,6 @@ function drawLabel(text: string, width: number, height: number, style: LabelStyl
   const padding = Math.round(canvasWidth * 0.045);
   const available = canvasWidth - padding * 2;
   let fontSize = Math.min(style.font * 2.2, Math.round(canvasHeight * 0.58));
-  const written = text.length > 22 ? `${text.slice(0, 22)}…` : text;
   for (; fontSize > 12; fontSize -= 2) {
     context.font = `600 ${fontSize}px ${FONT_FAMILY}`;
     if (context.measureText(written).width <= available) break;
@@ -53,11 +58,12 @@ function drawLabel(text: string, width: number, height: number, style: LabelStyl
   return { texture, width: width, height: height };
 }
 
-function textureFor(text: string, width: number, height: number, style: LabelStyle) {
+function textureFor(text: string, width: number, height: number, style: LabelStyle): THREE.CanvasTexture | null {
   const key = cacheKey(text, width, height, style);
   const cached = textureCache.get(key);
   if (cached) return cached;
   const created = drawLabel(text, width, height, style);
+  if (!created) return null;
   textureCache.set(key, created.texture);
   return created.texture;
 }
@@ -70,6 +76,9 @@ export function makeLabel(text: string, width = 12, height = 3, options: Partial
     side: options.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+  // The whole plate disappears, including its background and accent bar: an empty sign is
+  // still a sign in the frame, which is exactly the 0.4.18 "…" defect.
+  mesh.visible = Boolean(texture);
   mesh.userData.label = text;
   return { mesh, texture };
 }
@@ -80,6 +89,7 @@ export function makeLabelSprite(text: string, width = 16, scale = 4, options: Pa
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: true });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(width, scale, 1);
+  sprite.visible = Boolean(texture);
   sprite.userData.label = text;
   return { sprite, texture };
 }

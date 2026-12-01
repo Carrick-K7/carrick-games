@@ -16,7 +16,7 @@ import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
-import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
+import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalPlatformPaintAudit, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
 import { applyLights, resolveLights, type LightState } from './lights';
 import { roadLabelPlan } from './road-labels';
 
@@ -135,6 +135,8 @@ export class BusScene {
   private terminalLayoutData: TerminalLayout | null = null;
   private terminalGroup: THREE.Group | null = null;
   private terminalClearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
+  /** 0.4.20: buildings this close to the terminal stop get window bands (W66-3). */
+  private terminalFacadeNear: { x: number; y: number; radiusM: number } | null = null;
   private routeRibbon: THREE.Mesh | null = null;
   private readonly shadowTexture: THREE.Texture;
   private readonly ground: THREE.Mesh;
@@ -249,6 +251,7 @@ export class BusScene {
         minX: Math.min(...corners.map(point => point.x)), maxX: Math.max(...corners.map(point => point.x)),
         minY: Math.min(...corners.map(point => point.y)), maxY: Math.max(...corners.map(point => point.y)),
       };
+      this.terminalFacadeNear = { x: layout.frozenStop.x, y: layout.frozenStop.y, radiusM: 220 };
     }
     this.createTerminalApron();
     this.createRouteRibbon();
@@ -948,7 +951,7 @@ export class BusScene {
         let group: THREE.Group | null = null;
         try {
           const data = await this.chunkDataFor(chunk);
-          group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, undefined, this.terminalClearRect);
+          group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, undefined, this.terminalClearRect, this.terminalFacadeNear);
           auditScene.add(group);
           this.paintCoverage(group);
           const [gx, gy] = key.split(',').map(Number);
@@ -1044,7 +1047,7 @@ export class BusScene {
           if (!chunk) continue;
           const data = await this.chunkDataFor(chunk);
           for (const building of data.buildings) footprints.push(building.polygon);
-          const group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, 'full', this.route.name, undefined, this.terminalClearRect);
+          const group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, 'full', this.route.name, undefined, this.terminalClearRect, this.terminalFacadeNear);
           setShadow(group, false);
           scene.add(group);
           groups.push(group);
@@ -1428,6 +1431,7 @@ export class BusScene {
       terminalSigns: counts['场站站名'] ?? 0,
       roofSegments: layout.roofPlan.segments.length,
       readability: terminalReadability(layout),
+      platformPaint: terminalPlatformPaintAudit(layout, group),
       footprintAreaM2: Number(layout.footprint.areaM2.toFixed(2)),
       specAreaM2: TERMINAL_SPEC.areaM2,
       specClearHeightM: TERMINAL_SPEC.clearHeightM,
@@ -1437,6 +1441,27 @@ export class BusScene {
       frozenStopInsideFootprint: layout.frozenStop.lateralM > layout.footprint.lateralFromM && layout.frozenStop.lateralM < layout.footprint.lateralToM,
       platformContainsFrozenStop: layout.platformContainsFrozenStop,
       spec: TERMINAL_SPEC,
+    };
+  }
+
+  /**
+   * 0.4.20 W66-3 gate: every chunk building inside the terminal's near radius must carry
+   * at least one named window band (`近景窗带`). Distant blocks are deliberately excluded.
+   */
+  facadeAudit() {
+    let nearBuildings = 0, banded = 0, bands = 0;
+    for (const child of this.scene.children) {
+      const facade = child.userData?.facade as { nearBuildings?: number; banded?: number; bands?: number } | undefined;
+      if (!facade) continue;
+      nearBuildings += facade.nearBuildings ?? 0;
+      banded += facade.banded ?? 0;
+      bands += facade.bands ?? 0;
+    }
+    return {
+      enabled: Boolean(this.terminalFacadeNear),
+      radiusM: this.terminalFacadeNear?.radiusM ?? 0,
+      nearBuildings, banded, bands,
+      allBanded: nearBuildings > 0 && banded === nearBuildings,
     };
   }
 
@@ -1828,7 +1853,7 @@ export class BusScene {
     // platform at all. Build each chunk's stops from the loaded route instead.
     const routeStops = this.route.stops.filter(stop => `${Math.floor(stop.x / this.manifest.chunkSize)},${Math.floor(stop.y / this.manifest.chunkSize)}` === data.key);
     const chunkData: ChunkData = { ...data, stops: routeStops };
-    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect);
+    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear);
     recordMeshBuild(performance.now() - started);
     group.name = `500m chunk ${data.key}`;
     group.userData.detail = detail;
