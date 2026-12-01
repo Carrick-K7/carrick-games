@@ -180,6 +180,7 @@ async function bootstrap() {
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene?.topDownSnapshot(options) ?? null,
       modelAudit: () => scene?.modelAudit() ?? null,
       terminalAudit: () => scene?.terminalAudit() ?? null,
+      terminalFacadeAudit: () => scene?.terminalFacadeAudit() ?? null,
       terminalSnapshot: (view: 'top' | 'entry') => scene?.terminalSnapshot(view) ?? null,
       interiorView: () => scene?.interiorView() ?? null,
       interiorAudit: () => scene?.interiorAudit() ?? null,

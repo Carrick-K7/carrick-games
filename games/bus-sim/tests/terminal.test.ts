@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BusRoute } from '../src/data';
-import { buildTerminalGroup, TERMINAL_SPEC, terminalLayout, terminalObjectCounts, terminalReadability } from '../src/terminal';
+import { buildTerminalGroup, TERMINAL_SPEC, TERMINAL_STRUCTURE, terminalLayout, terminalObjectCounts, terminalReadability, terminalStructure } from '../src/terminal';
 
 /**
  * 0.4.5 皇庭广场架空层公交场站 (M198 回程首站).
@@ -88,5 +88,50 @@ describe('0.4.5 皇庭广场架空层场站', () => {
     expect(group.name).toContain(EXPECTED.stopName);
     expect(group.userData.terminal).toBe(layout);
     expect(TERMINAL_SPEC.areaM2).toBe(EXPECTED.areaM2);
+  });
+
+  it('0.4.18 structure lines: columns, eave, railing and one sign — no new wall', () => {
+    const plan = terminalStructure(layout!);
+    const roofTop = EXPECTED.clearHeightM + 0.4;
+    const { alongFromM, alongToM, lateralFromM, lateralToM } = layout!.footprint;
+    // 沿街两排立柱：路边一排 + 顶板边缘一排，全部落在顶板投影内、低于 4.3 m 净高。
+    expect(plan.columns.filter(column => column.role === 'kerb').length).toBeGreaterThanOrEqual(8);
+    expect(plan.columns.filter(column => column.role === 'deck-edge').length).toBeGreaterThanOrEqual(8);
+    for (const column of plan.columns) {
+      expect(column.alongM).toBeGreaterThan(alongFromM);
+      expect(column.alongM).toBeLessThan(alongToM);
+      expect(column.lateralM).toBeGreaterThan(lateralFromM);
+      expect(column.lateralM).toBeLessThan(lateralToM);
+    }
+    expect(TERMINAL_STRUCTURE.columns.sizeM).toBeLessThan(1);
+    // 檐口：四条边各一条压顶 + 一条阴影缝，不做整面墙。
+    expect(plan.eaves.map(edge => edge.edge).sort()).toEqual(['end', 'kerb', 'rear', 'start']);
+    expect(TERMINAL_STRUCTURE.eave.copingHeightM).toBeLessThan(1);
+    expect(TERMINAL_STRUCTURE.eave.copingDepthM).toBeLessThan(0.6);
+    // 栏杆：顶板一圈，顶高必须低于 6 m 跟车视角，否则会挡住驾驶视线。
+    expect(plan.railing.runs.map(run => run.edge).sort()).toEqual(['end', 'kerb', 'rear', 'start']);
+    expect(plan.railing.roofTopM).toBe(roofTop);
+    expect(plan.railing.roofTopM + plan.railing.heightM).toBeLessThan(6);
+    expect(plan.railing.heightM).toBeGreaterThan(0.9);
+    expect(plan.railing.heightM).toBeLessThan(1.3);
+    // 标牌：只立在顶板侧沿、面朝来车方向，不落地挡路。
+    expect(plan.sign.widthM).toBeGreaterThan(3);
+    expect(plan.sign.bottomM).toBeGreaterThan(roofTop);
+    expect(plan.sign.lateralM).toBeGreaterThan(lateralFromM + layout!.roofPlan.openFrontM);
+  });
+
+  it('0.4.18 new structure adds no wall surface', () => {
+    const group = buildTerminalGroup(layout!, 'medium');
+    const counts = terminalObjectCounts(group);
+    // 唯一的墙仍是 0.4.5 已有的后方背景墙；新结构只有柱 / 檐口 / 栏杆 / 标牌四类。
+    expect(Object.keys(counts).filter(name => name.includes('墙'))).toEqual(['场站背景墙']);
+    expect(counts['场站背景墙']).toBe(1);
+    expect(counts['场站立柱']).toBeGreaterThanOrEqual(16);
+    expect(counts['场站檐口']).toBeGreaterThanOrEqual(4);
+    expect(counts['场站檐口暗缝']).toBeGreaterThanOrEqual(4);
+    expect(counts['场站栏杆']).toBe(1);
+    expect(counts['场站站名']).toBe(1);
+    expect(counts['场站女儿墙']).toBeUndefined();
+    expect(counts['顶棚梁']).toBeGreaterThanOrEqual(6);
   });
 });

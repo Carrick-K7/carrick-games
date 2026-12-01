@@ -1250,7 +1250,7 @@ export class BusScene {
     if (width < 2 || height < 2) throw new Error('Terminal snapshot needs a sized display canvas');
     if (this.loadingMasked) throw new Error('Terminal snapshot needs the loading gate lifted first');
     const roofParts: Array<{ object: THREE.Object3D; visible: boolean }> = [];
-    const cutawayParts = new Set(['场站顶棚', '场站顶棚底面', '屋顶设备', '场站女儿墙', '场站檐口']);
+    const cutawayParts = new Set(['场站顶棚', '场站顶棚底面', '屋顶设备', '场站女儿墙', '场站檐口', '场站檐口暗缝']);
     group.traverse(object => { if (cutawayParts.has(object.name)) roofParts.push({ object, visible: object.visible }); });
     const previousTarget = this.renderer.getRenderTarget();
     const previousClear = this.renderer.getClearColor(new THREE.Color());
@@ -1329,6 +1329,78 @@ export class BusScene {
       this.renderer.setRenderTarget(previousTarget);
       this.renderer.setClearColor(previousClear, previousAlpha);
     }
+  }
+
+  /**
+   * 0.4.18 facade gate: from the shipped follow camera (15 m behind, 6 m high) and from
+   * the 1.7 m road-side street view, sample the right half of the frame and count which
+   * structure class each ray hits first. 柱 / 檐口 / 栏杆 must all be identifiable in both
+   * views, and no wall may fill the sampled view (`wallShare`).
+   */
+  terminalFacadeAudit() {
+    const layout = this.terminalLayoutData;
+    const group = this.terminalGroup;
+    const counts = group ? terminalObjectCounts(group) : {};
+    const walls = Object.keys(counts).filter(name => name.includes('墙'));
+    if (!layout || !group || !this.lastSnapshot) {
+      return { enabled: false, counts, walls, views: null };
+    }
+    const snapshot = this.lastSnapshot;
+    const travel = new THREE.Vector3(Math.cos(snapshot.heading), 0, -Math.sin(snapshot.heading));
+    const right = new THREE.Vector3(Math.sin(snapshot.heading), 0, Math.cos(snapshot.heading));
+    const bus = new THREE.Vector3(snapshot.x, 0, -snapshot.y);
+    const tangent = { x: Math.cos(layout.heading), y: Math.sin(layout.heading) };
+    const normalRight = { x: Math.sin(layout.heading), y: -Math.cos(layout.heading) };
+    const at = (along: number, lateral: number) => ({
+      x: layout.anchor.x + tangent.x * along + normalRight.x * lateral,
+      y: layout.anchor.y + tangent.y * along + normalRight.y * lateral,
+    });
+    const entryEye = at(-34, -5.2), entryTarget = at(0, layout.platform.lateralM - 2);
+    const cameras: Record<string, { eye: THREE.Vector3; target: THREE.Vector3 }> = {
+      follow: {
+        eye: bus.clone().addScaledVector(travel, -15).addScaledVector(right, 1.9).setY(6.0),
+        target: bus.clone().addScaledVector(travel, 30).addScaledVector(right, -0.3).setY(1.7),
+      },
+      street: {
+        eye: new THREE.Vector3(entryEye.x, 1.7, -entryEye.y),
+        target: new THREE.Vector3(entryTarget.x, 2.4, -entryTarget.y),
+      },
+    };
+    const aspect = Math.max(1, this.display.width) / Math.max(1, this.display.height);
+    const raycaster = new THREE.Raycaster();
+    const views: Record<string, { columns: number; eaves: number; railings: number; signs: number; wallShare: number; rays: number; nearestStructureM: number | null; samples: Record<string, number> }> = {};
+    for (const [name, cameraPlan] of Object.entries(cameras)) {
+      const camera = new THREE.PerspectiveCamera(58, aspect, 0.1, 1200);
+      camera.position.copy(cameraPlan.eye);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(cameraPlan.target);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+      const view = { columns: 0, eaves: 0, railings: 0, signs: 0, wallShare: 0, rays: 0, nearestStructureM: null as number | null, samples: {} as Record<string, number> };
+      let wallRays = 0;
+      for (let ix = 0; ix <= 24; ix++) {
+        for (let iy = 0; iy <= 14; iy++) {
+          // Right half of the frame, slightly inset so the HUD/edge pixels never count.
+          const ndc = new THREE.Vector2(0.02 + (ix / 24) * 0.94, -0.78 + (iy / 14) * 1.56);
+          raycaster.setFromCamera(ndc, camera);
+          const hit = raycaster.intersectObject(group, true)[0];
+          view.rays++;
+          if (!hit) continue;
+          const hitName = hit.object.name || '(unnamed)';
+          view.samples[hitName] = (view.samples[hitName] ?? 0) + 1;
+          const structure = hitName.startsWith('场站立柱') || hitName.startsWith('场站檐口') || hitName.startsWith('场站栏杆') || hitName.startsWith('场站站名');
+          if (structure && (view.nearestStructureM === null || hit.distance < view.nearestStructureM)) view.nearestStructureM = Number(hit.distance.toFixed(1));
+          if (hitName.startsWith('场站立柱')) view.columns++;
+          else if (hitName.startsWith('场站檐口')) view.eaves++;
+          else if (hitName.startsWith('场站栏杆')) view.railings++;
+          else if (hitName.startsWith('场站站名')) view.signs++;
+          if (hitName.includes('墙')) wallRays++;
+        }
+      }
+      view.wallShare = Number((wallRays / view.rays).toFixed(3));
+      views[name] = view;
+    }
+    return { enabled: true, counts, walls, views };
   }
 
   /**

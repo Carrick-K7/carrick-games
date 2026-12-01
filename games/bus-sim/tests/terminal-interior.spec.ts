@@ -46,10 +46,24 @@ interface InteriorAudit {
 
 interface OrthographicResult { dataUrl: string; view: string; doorsOpen: boolean }
 
+/** 0.4.18: what the follow / street-level cameras actually see in the right half of the frame. */
+interface FacadeView {
+  columns: number; eaves: number; railings: number; signs: number;
+  wallShare: number; rays: number; nearestStructureM: number | null;
+  samples: Record<string, number>;
+}
+interface FacadeAudit {
+  enabled: boolean;
+  counts: Record<string, number>;
+  walls: string[];
+  views: { follow: FacadeView; street: FacadeView } | null;
+}
+
 interface TerminalShot { view: string; dataUrl: string; width: number; height: number }
 
 interface BusAuditHandle {
   terminalAudit: () => TerminalAudit | null;
+  terminalFacadeAudit: () => FacadeAudit | null;
   interiorAudit: () => InteriorAudit;
   orthographicSnapshot: (view: 'side', options?: { doorsOpen?: boolean; face?: 'door' | 'far' }) => OrthographicResult;
   terminalSnapshot: (view: 'top' | 'entry') => TerminalShot;
@@ -75,7 +89,7 @@ function saveDataUrl(dir: string, name: string, dataUrl: string) {
   writeFileSync(join(dir, name), Buffer.from(base64, 'base64'));
 }
 
-test('0.4.5 皇庭广场架空层场站 + 车厢内饰', async ({ page }) => {
+test('0.4.5/0.4.18 皇庭广场架空层场站（结构线）+ 车厢内饰', async ({ page }) => {
   test.setTimeout(300_000);
   const release = builtCatalog().games.find(game => game.id === 'bus-sim');
   if (!release) throw new Error('bus-sim is not in the built catalog');
@@ -119,6 +133,27 @@ test('0.4.5 皇庭广场架空层场站 + 车厢内饰', async ({ page }) => {
   expect(terminal?.platformContainsFrozenStop).toBe(true);
   expect(terminal!.boardingLaneDistanceM!).toBeGreaterThan(terminal!.stopLaneHalfWidthM!);
 
+  // 0.4.18 结构线断言：跟车视角（车后 15 m / 6 m 高）与 1.7 m 街面视角的右半屏，
+  // 每一类结构都必须真的被打到（不是只在场景里存在），且没有任何墙占屏。
+  const facade = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.terminalFacadeAudit());
+  expect(facade?.enabled).toBe(true);
+  expect(facade!.walls, JSON.stringify(facade!.counts)).toEqual(['场站背景墙']);
+  expect(facade!.counts['场站立柱']).toBeGreaterThanOrEqual(16);
+  expect(facade!.counts['场站檐口']).toBeGreaterThanOrEqual(4);
+  expect(facade!.counts['场站栏杆']).toBeGreaterThanOrEqual(1);
+  expect(facade!.counts['场站站名']).toBe(1);
+  for (const view of ['follow', 'street'] as const) {
+    const stats = facade!.views![view];
+    const detail = JSON.stringify(stats);
+    expect(stats.rays, detail).toBeGreaterThan(300);
+    expect(stats.columns, `柱 ${detail}`).toBeGreaterThan(0);
+    expect(stats.eaves, `檐口 ${detail}`).toBeGreaterThan(0);
+    expect(stats.railings, `栏杆 ${detail}`).toBeGreaterThan(0);
+    expect(stats.wallShare, `新增墙体占屏 ${detail}`).toBeLessThan(0.2);
+    expect(stats.nearestStructureM ?? 999, detail).toBeLessThan(40);
+  }
+  expect(facade!.views!.follow.signs, JSON.stringify(facade!.views!.follow)).toBeGreaterThan(0);
+
   const interior = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.interiorAudit());
   expect(interior.seats).toBeGreaterThanOrEqual(8);
   expect(interior.verticalPoles).toBeGreaterThanOrEqual(4);
@@ -155,10 +190,12 @@ test('0.4.5 皇庭广场架空层场站 + 车厢内饰', async ({ page }) => {
   saveDataUrl(evidenceDir, 'cabin-door-open.png', cabinView.dataUrl);
   saveDataUrl(evidenceDir, 'terminal-cutaway-top.png', terminalTop.dataUrl);
   saveDataUrl(evidenceDir, 'terminal-street-entry.png', terminalEntry.dataUrl);
+  // 同一张 1.7 m 街面视角单独存一份，作为「街面右侧能读出柱 + 檐口 + 栏杆」的证据帧。
+  saveDataUrl(evidenceDir, 'terminal-street-level.png', terminalEntry.dataUrl);
   saveDataUrl(evidenceDir, 'cabin-isolated.png', interior.dataUrl);
   writeFileSync(join(evidenceDir, 'terminal-interior.json'), JSON.stringify({
     release: { version: release.version, revision: release.revision },
-    terminal, interior: { ...interior, dataUrl: undefined }, minInteriorRatio: MIN_INTERIOR_RATIO, errors,
+    terminal, facade, interior: { ...interior, dataUrl: undefined }, minInteriorRatio: MIN_INTERIOR_RATIO, errors,
   }, null, 2));
 
   expect(errors).toEqual([]);
