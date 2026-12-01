@@ -6,6 +6,7 @@ import { BusControls } from './ui';
 import { loadingAudit, startLoadingAudit } from './loading';
 import type { OrthographicView } from './model-views';
 import { lineHeader } from './line-title';
+import { runDriveProbe, telemetryOf } from './probe';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -191,6 +192,22 @@ async function bootstrap() {
       guidanceAudit: () => scene?.guidanceAudit() ?? null,
       loadingAudit: () => ({ ...loadingAudit(), scene: scene?.loadingAudit() ?? null }),
       setMarkingWidthScale: (scale: number) => { const value = scene?.setMarkingWidthScale(scale) ?? null; return value; },
+      /** 验收遥测：车速、位置、踏板、门状态直接可读，不依赖 DOM 文本。 */
+      telemetry: () => (simulation ? telemetryOf(simulation.snapshot()) : null),
+      /** 固定验车脚本（见 probe.ts）：探针期间冻结实时帧循环，结束后恢复现场。 */
+      driveProbe: (options: { targetKmh?: number; stepSeconds?: number } = {}) => {
+        if (!simulation || !scene) throw new Error('bus not ready');
+        const previousFramePaused = framePaused;
+        framePaused = true;
+        try {
+          return runDriveProbe(simulation, options);
+        } finally {
+          framePaused = previousFramePaused;
+          const restored = simulation.snapshot();
+          scene.render(restored, 0.1);
+          updateHud(restored, true);
+        }
+      },
       setFramePaused: (paused: boolean) => { framePaused = Boolean(paused); return framePaused; },
       resetPerformance: () => scene?.resetPerformance(),
       switchLine: (id: string) => { void switchLine(id); return id; },

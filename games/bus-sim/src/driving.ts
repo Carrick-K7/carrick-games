@@ -381,3 +381,36 @@ export function nearestRoute(points: SimPoint[], x: number, y: number) {
   }
   return { distance: bestDistance, mileage: bestMileage, heading };
 }
+
+export interface BrakingMetrics {
+  /** 从制动指令到停稳的行驶距离，m（梯形积分，与采样帧率无关） */
+  distanceM: number;
+  /** 采样峰值减速度，m/s² */
+  peakDecelMps2: number;
+  /** 制动指令到开始减速的延迟，s；全程没有减速时为 null */
+  latencyS: number | null;
+  /** 制动持续时间，s */
+  timeS: number;
+}
+
+/**
+ * 50→0 验收用的纯函数：给定制动指令时刻的速度和等间隔采样速度（km/h），
+ * 算出行驶距离、峰值减速度、响应延迟和用时。只依赖采样值，不读渲染帧或时钟，
+ * 所以同一份遥测在 15 fps 和 144 fps 上得到同一组数。
+ */
+export function brakingMetrics(initialKmh: number, samplesKmh: readonly number[], dtSeconds: number): BrakingMetrics {
+  if (!Number.isFinite(initialKmh) || initialKmh < 0) throw new Error('brakingMetrics: initialKmh must be a non-negative number');
+  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) throw new Error('brakingMetrics: dtSeconds must be positive');
+  let previous = initialKmh, distanceM = 0, peakDecelMps2 = 0, latencyS: number | null = null, timeS = 0;
+  for (const kmh of samplesKmh) {
+    if (!Number.isFinite(kmh) || kmh < 0) throw new Error('brakingMetrics: speed samples must be non-negative numbers');
+    const mps = kmh / 3.6;
+    distanceM += ((previous + kmh) / 2 / 3.6) * dtSeconds;
+    const decel = (previous / 3.6 - mps) / dtSeconds;
+    if (decel > peakDecelMps2) peakDecelMps2 = decel;
+    timeS += dtSeconds;
+    if (latencyS === null && decel > 0.05) latencyS = timeS;
+    previous = kmh;
+  }
+  return { distanceM, peakDecelMps2, latencyS, timeS };
+}

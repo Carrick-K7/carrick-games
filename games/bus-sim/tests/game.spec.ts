@@ -21,8 +21,12 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="next"]')).toContainText('五园小学');
   await page.locator('[data-bus="toggle"]').click();
   await page.waitForFunction(() => document.querySelector('[data-bus="speed"]')?.textContent !== '0');
+  await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { step(seconds: number): unknown } }).__CARRICK_BUS_SIM_AUDIT__.step(2));
   await page.locator('[data-bus="toggle"]').click();
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('开始');
+  // 0.4.19: pausing mid-trip reads 继续 (0.4.18 read 开始 while the stale speed stayed
+  // on screen, which players read as a dead brake).
+  await expect(page.locator('[data-bus="toggle"]')).toHaveText('继续');
+  await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   for (const view of ['street', 'overview', 'follow']) {
     await page.locator(`[data-bus-view="${view}"]`).click();
     await expect(page.locator(`[data-bus-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
@@ -37,8 +41,12 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   }
   await page.keyboard.press('Space');
   await expect(page.locator('[data-bus="toggle"]')).toHaveText('暂停');
+  await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { step(seconds: number): unknown } }).__CARRICK_BUS_SIM_AUDIT__.step(2));
   await page.keyboard.press('Space');
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('开始');
+  // 0.4.19: pausing mid-trip reads 继续 (0.4.18 read 开始 while the stale speed stayed
+  // on screen, which players read as a dead brake).
+  await expect(page.locator('[data-bus="toggle"]')).toHaveText('继续');
+  await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   expect(errors).toEqual([]); expect(wrongPaths).toEqual([]);
 });
 
