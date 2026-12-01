@@ -86,7 +86,8 @@ describe('0.4.14 building data invariants', () => {
     for (const row of db.prepare("SELECT id,tags FROM ways WHERE kind='building'").all() as Array<{ id: string; tags: string }>) tags.set(String(row.id), JSON.parse(row.tags));
     db.close();
     const landmarks = (read('public/packs/driving.json') as { landmarks: Array<{ id: string; name: string }> }).landmarks;
-    expect(landmarks).toHaveLength(4);
+    // 0.4.19 restored the >=5 contract with real above-ground additions.
+    expect(landmarks.length, 'M288 named landmarks').toBeGreaterThanOrEqual(5);
     for (const landmark of landmarks) expect(isUndergroundBuilding(tags.get(landmark.id)), `${landmark.name} must be above ground`).toBe(false);
   });
 });

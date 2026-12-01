@@ -271,8 +271,8 @@ describe('M288 pack set is untouched by the bidirectional release', () => {
     // Full M288 coverage lives in tests/route-alignment.test.ts and tests/game.spec.ts;
     // this is the cheap cross-check that the pack set did not move during the rebuild.
     expect(byId.m288.route.snappedDistanceMeters).toBeGreaterThan(15_000);
-    // 0.4.14: underground-only stations are filtered out of the reviewed landmark list.
-    expect(byId.m288.driving.landmarks).toHaveLength(4);
+    // 0.4.14 filters underground-only stations; 0.4.19 restored >=5 above-ground landmarks.
+    expect(byId.m288.driving.landmarks.length).toBeGreaterThanOrEqual(5);
     expect(byId.m288.manifest.chunks.length).toBeGreaterThan(200);
   });
 });

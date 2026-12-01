@@ -316,7 +316,7 @@ export function renderMarkdown(doc: AuditDocument): string {
 
 ### 本批改了什么
 
-1. **地下建筑不许压路、不许画成地面建筑**。两处独立成因都收掉：「build-driving.mjs」 的固定地标清单补 underground 过滤（坂田/贝尔路/华为/岗头/竹村 5 个 「location=underground, layer=-1」 的车站不再画成 12 m 体块、不再挂楼顶标牌），m288 组补 「dataQuality.skipUndergroundBuildings: true」（雪象/茜坑/坂田北等普通地下站也不再进 chunk building）。地下 footprint 压路：${BASELINE_0_4_12.undergroundM2.toLocaleString('en-US')} ㎡（线路 ${BASELINE_0_4_12.routeUndergroundM2.toLocaleString('en-US')} ㎡）→ **0**。M288 地标因此由 9 个变 4 个（只剩 4 个地上建筑），可见覆盖由 ${pct(BASELINE_0_4_12.visibleCoverage)} 升到 ${pct(total.visibleCoverage)}。
+1. **地下建筑不许压路、不许画成地面建筑**。两处独立成因都收掉：「build-driving.mjs」 的固定地标清单补 underground 过滤（坂田/贝尔路/华为/岗头/竹村 5 个 「location=underground, layer=-1」 的车站不再画成 12 m 体块、不再挂楼顶标牌），m288 组补 「dataQuality.skipUndergroundBuildings: true」（雪象/茜坑/坂田北等普通地下站也不再进 chunk building）。地下 footprint 压路：${BASELINE_0_4_12.undergroundM2.toLocaleString('en-US')} ㎡（线路 ${BASELINE_0_4_12.routeUndergroundM2.toLocaleString('en-US')} ㎡）→ **0**。M288 地标因此由 9 个变 4 个（只剩 4 个地上建筑；0.4.19 已从 OSM 补回 4 个真实地上建筑，现为 8 个，5 个地下站仍过滤），可见覆盖由 ${pct(BASELINE_0_4_12.visibleCoverage)} 升到 ${pct(total.visibleCoverage)}。
 2. **地上建筑压路清零**。做法不是「整栋不画」也不是「把建筑缩小一圈」，而是在 pack 构建期把 **footprint 与路面求交、按交集从 footprint 里扣掉**：「scripts/road-surface.mjs」 让渲染器与构建脚本共用同一份路面 plan（先做了逐块字节级一致性校验），「scripts/polygon-clip.mjs」 做精确多边形差集（路口 fan 是星形，先拆成凸片再扣，避免只扣掉「核」）。结果：${BASELINE_0_4_12.aboveGroundPairs} 对 / ${BASELINE_0_4_12.aboveGroundM2.toLocaleString('en-US')} ㎡ → **0 对 / 0 ㎡**，3,218 个 footprint 被部分裁切（M288 1,384 / Longgang 1,834）、0 栋整栋删除（构建日志：m288 裁掉 13,584.1 ㎡、longgang 34,869.9 ㎡ 的 footprint 面积）。
 3. **5 处缝隙**。成因不是路面有洞，而是**横断面最外侧采样点落在路缘/修剪后的路口角外侧 ≤0.13 m**（way 1350045118 / 1413001706 / 724737811 / 996321297 / 1049514875 的 「valueM=0」 采样点；中心线覆盖率本来就是 100%，探测点到最近沥青面片 0.02–0.13 m）。按「缝隙 >0.1 m」的同一口径，把缺失采样点先向中心线回探 0.1 m 再判定：5 → **0**；高差仍 0、最大 8.4 mm，没有靠放宽高差掩盖。
 4. **3 处孤立沥青**不改，登记为 OSM 数据事实（wayId + 坐标 + 理由，写在 「docs/bus-map-audit/audit-thresholds.json」 的 「isolatedWhitelist」）；多一处就红，白名单留僵尸条目也红。
@@ -399,7 +399,7 @@ ${doc.findings.heightSpreads.map(item => `| ${item.group} | ${item.wayId} | ${it
 | 地上建筑压路 | ${BASELINE_0_4_12.aboveGroundM2.toLocaleString('en-US')} ㎡（${BASELINE_0_4_12.aboveGroundPairs} 对） | **${aboveGroundArea.toFixed(1)} ㎡（${m288.buildings.aboveGroundPairs + lg.buildings.aboveGroundPairs} 对）** |
 | 线路上建筑压路（含地下） | ${(BASELINE_0_4_12.routeUndergroundM2 + 7).toLocaleString('en-US')} ㎡ | **${(m288.buildings.routeAreaM2 + lg.buildings.routeAreaM2).toFixed(1)} ㎡** |
 
-- **地下建筑**：「skipUndergroundBuildings」 + 固定地标清单补过滤后，chunk 数据里**没有任何 「location=underground / layer<0 / building:levels=0」 的 footprint**，地标只剩 4 个地上建筑。M288 的 5 个地下站（坂田/贝尔路/华为/岗头/竹村）不再有体块与楼顶标牌。
+- **地下建筑**：「skipUndergroundBuildings」 + 固定地标清单补过滤后，chunk 数据里**没有任何 「location=underground / layer<0 / building:levels=0」 的 footprint**，地标为 8 个地上建筑（0.4.14 过滤后曾只剩 4 个，0.4.19 从 OSM 补回 4 个）。M288 的 5 个地下站（坂田/贝尔路/华为/岗头/竹村）不再有体块与楼顶标牌。
 - **地上建筑**：口子开在数据构建期——路段一旦被渲染，同一份 plan 里的沥青多边形就从该 footprint 里扣掉（差值多边形），扣完仍覆盖路面的场景为 0。所以这项测的是「已提交 pack 里还有没有 footprint 压在沥青上」，与渲染用的是同一份数据，不存在「渲染裁了、审计量旧数据」的两套口径。
 - 每个群体最大残留（应为空）：${doc.findings.buildingsAboveGround.length ? doc.findings.buildingsAboveGround.slice(0, 5).map(item => `${item.name ?? item.buildingId} ${item.areaM2} ㎡`).join('；') : '—'}
 - 直接验证命令：「npm run check:map-audit -w @carrick/game-bus-sim」（阈值门禁）、「npx vitest run games/bus-sim/tests/building-carve.test.ts」（pack 级不变量：无地下 footprint、无 footprint 压沥青）。

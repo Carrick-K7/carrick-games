@@ -1,4 +1,4 @@
-# Carrick Bus Sim · 深圳公交（0.4.18）
+# Carrick Bus Sim · 深圳公交（0.4.19）
 
 ## 0.4.18：皇庭广场架空层场站立面结构线（W63）
 
@@ -12,6 +12,21 @@
 - **断言**：`terminalFacadeAudit()` 在跟车与 1.7 m 街面两个视角的右半屏各打 375 条射线，统计首次命中的 object 名称——follow 柱 10 / 檐口 13 / 栏杆 6 / 站名牌 5、墙占屏 0；street-level 柱 22 / 檐口 37 / 栏杆 6、墙占屏 5.3%（0.4.5 已有的后方背景墙）。`tests/terminal.test.ts` 另断言唯一含「墙」的对象仍是 `场站背景墙`，且栏杆顶高 < 6 m。
 - **证据帧**：`docs/bus-0418-terminal-structure/`（跟车、街面各 0.4.17/0.4.18 对比，1280×720，正式 shell）。
 - **说明**：4.2 m 的 `街坊` 机位在架空层里面，顶板边缘在它身后，拍不到栏杆；街面视角取 1.7 m 路侧（`terminalSnapshot('entry')`）。
+
+## 0.4.19：M288 地标补回真实地上建筑（≥5）+ 5 处缝隙口径修正的证据（W64）
+
+**A. M288 两向恢复 ≥5 个命名地标。** 0.4.14 过滤掉 5 个地下地铁站后 M288 只剩 4 个，当时把「每线 ≥5」降到 ≥3——那是迁就实现，0.4.19 改回 ≥5：从 OSM 走廊库补 4 个真实、地上、有名字的建筑（不是地铁站，不虚构）：
+
+| 名字 | OSM way | 类型 | 里程（去程） | 地上判定 |
+|---|---|---|---|---|
+| 坂田万科广场 | `1425709990` | retail | 2,139.7 m | `building=retail`，无 `location=underground`、无负 `layer` |
+| 百瑞达大厦 | `543801117` | apartments | 3,927.1 m | `building=apartments`，同上 |
+| 乐康家居 | `720384490` | yes | 8,270.7 m | `building=yes`，同上 |
+| 可图佳大厦A栋 | `1016227500` | office | 14,893.2 m | `building=office`，同上 |
+
+去程 8 个（4 旧 + 4 新）、回程 8 个；5 个地下站仍被过滤。`landmarks-0410.test.ts` 恢复每线 ≥5。候选池是 M288 走廊 220 m 内的 34 个具名建筑（按里程列在 evidence README），这只是其中 4 个。
+
+**B. 5 处「缝隙」的口径证据。** 0.4.12 旧口径报 5 处（中心线覆盖一直 100%）；0.4.19 用 0.01 m 步进实测这 5 个采样点到最近沥青面片的距离：**4 处 0.01 m、1 处 0.05 m（way 724737811 @ 4,392.5 m）**，全部 ≤0.05 m。同机位俯视图（20 m 视野、红圈标采样点）显示路面连续、无可见缝隙。明细与截图索引：[`docs/bus-map-audit/gap-evidence-2026-12-01.md`](../../docs/bus-map-audit/gap-evidence-2026-12-01.md)。
 
 ## 0.4.17：坡度显示（W59 第三件）
 
@@ -78,12 +93,12 @@
 
 按 2026-12-01 走廊审计报告的「第一批」，只改渲染与建筑/路面逻辑 + 审计/门禁，不动路线数据、站点表、手感/动力学：
 
-- **A. 地下建筑不许压路、不许画成地面建筑**。两处成因一起收：`build-driving.mjs` 的 `M288_LANDMARKS` 固定清单补 `isUndergroundBuilding` 过滤（坂田/贝尔路/华为/岗头/竹村 5 个 `location=underground, layer=-1` 的车站在 OSM 里只有地下体块），`GROUPS.m288.dataQuality.skipUndergroundBuildings = true`（雪象/茜坑/坂田北等普通地下站也不再进 chunk building）。地下 footprint 压路：**30,085 ㎡（线路 12,017 ㎡）→ 0**；M288 地标因此由 9 个降为 4 个（只剩地上建筑），所以 0.4.10 的「每条线 ≥5 个命名地标」在 M288 降为 ≥3（UI 契约里标签仍 ≤3 个）。
+- **A. 地下建筑不许压路、不许画成地面建筑**。两处成因一起收：`build-driving.mjs` 的 `M288_LANDMARKS` 固定清单补 `isUndergroundBuilding` 过滤（坂田/贝尔路/华为/岗头/竹村 5 个 `location=underground, layer=-1` 的车站在 OSM 里只有地下体块），`GROUPS.m288.dataQuality.skipUndergroundBuildings = true`（雪象/茜坑/坂田北等普通地下站也不再进 chunk building）。地下 footprint 压路：**30,085 ㎡（线路 12,017 ㎡）→ 0**；M288 地标因此由 9 个降为 4 个（只剩地上建筑），0.4.10 的「每条线 ≥5 个命名地标」当时在 M288 降为 ≥3；**0.4.19 已从 OSM 补回 4 个真实地上建筑，两向各 8 个，恢复 ≥5**（UI 契约里标签仍 ≤3 个）。
 - **B. 地上建筑压路清零**。做法是在数据构建期把 **footprint 与路面求交、按交集从 footprint 里扣掉**（不是整栋不画，也不是把楼缩小一圈）：
   - `scripts/road-surface.mjs`：把「路面该怎么画」抽成一份纯 JS 计划，渲染器 `src/road-details.ts` 与构建脚本共用；重构后用 `collectChunkSurfacePieces` 对 **683 个 chunk 逐块比对，记录的面片（种类/wayId/高度/坐标/顺序）字节级一致**。
   - `scripts/polygon-clip.mjs`：精确多边形差集。路口 fan 是星形不是凸多边形，先拆成凸片再扣（否则只扣掉「核」，楔形残留）；`tests/polygon-clip.test.ts` 9 个用例（含随机 120 轮「扣完不得再压路」性质测试）。
   - `scripts/build-packs.mjs`：把全走廊（不只是本 chunk）的沥青多边形建成 20 m 索引，逐栋扣；1,384（M288）+ 1,834（Longgang）个 footprint 被部分裁切，**0 栋整栋删除**。地上建筑压路：**18,344 ㎡ / 532 对 → 0**。
-- **C. 5 处缝隙归零**。成因是**横断面最外侧采样点落在路缘/修剪后的路口角外侧 ≤0.13 m**（中心线覆盖一直 100%，探测点离最近沥青 0.02–0.13 m），不是路面有洞；按「缝隙 >0.1 m」同口径，缺失采样点先向中心线回探 0.1 m 再判定：**5 → 0**，高差仍 0、最大 8.4 mm。
+- **C. 5 处缝隙归零**。成因是**横断面最外侧采样点落在路缘/修剪后的路口角外侧 0.01–0.05 m**（0.4.19 用 0.01 m 步进实测；0.4.14 当时粗测写的 0.02–0.13 m），中心线覆盖一直 100%，不是路面有洞；按「缝隙 >0.1 m」同口径，缺失采样点先向中心线回探 0.1 m 再判定：**5 → 0**，高差仍 0、最大 8.4 mm。逐处坐标/里程/距离与同机位截图见 [`docs/bus-map-audit/gap-evidence-2026-12-01.md`](../../docs/bus-map-audit/gap-evidence-2026-12-01.md)。
 - **D. 3 处孤立沥青**不改，按 OSM 数据事实登记到阈值白名单（wayId + 坐标 + 理由），多一处或白名单留僵尸条目都会红。
 - **门禁**：`docs/bus-map-audit/audit-thresholds.json`（`status: approved`，`audit` 指向被强制的那份报告）→ `npm run check:map-audit -w @carrick/game-bus-sim`（等价 `npx vitest run games/bus-sim/tests/map-audit-gate.test.ts`）。CI 的 bus-sim cell 会跑该 workspace 的全部 vitest（含这条门禁），阈值超限、输入哈希变旧或白名单留僵尸条目都会红；不拿旧数蒙混。
 - **断言**：`tests/building-carve.test.ts`（pack 级：无地下 footprint、无 footprint 压路、地标全在地上）、`tests/road-surface-plan.test.ts`（渲染器与构建脚本同一份高度表/同一份面片）、`tests/map-audit-gate.test.ts`（阈值 + 白名单 + 输入哈希）。
