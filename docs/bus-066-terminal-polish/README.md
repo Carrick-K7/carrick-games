@@ -12,6 +12,12 @@
 | `terminal-entry-0.4.20.png` | 1.7 m 街面视角（`terminalSnapshot('entry')`），结构线未变 |
 | `overview-0.4.20.png` | 总览视角，检查近景窗带没有铺到远处低模建筑上 |
 
+## 生产验证（0.4.20）
+
+- [catalog](https://games.carrick7.com/games/index.json)：`generation 157`，`bus-sim 0.4.20`，`revision 88e314fe0b6bc2f0aaca58cf978685ae11236732`，target `generation 32`。
+- [descriptor](https://games.carrick7.com/games/bus-sim/0.4.20/88e314fe0b6bc2f0aaca58cf978685ae11236732/game.json)：API 1，720 个文件；entry SHA-256 `0a6d8c119756b4207ab6ea236a0342997a1ffa5580ef7b66dcd782179131f6d5`，与线上下载的 `entry.js` 一致；entry 返回 200。
+- 真实浏览器加载 0.4.20，切 M198 回程到「皇庭广场公交首末站」：站名、道路（福华路）、坡度正常，`landmark-layer` 只有「福华路」一个可见标签，无 `…` 空牌，无页面错误；近景楼有水平窗带，站台面有发车位/停车位标线。生产帧：[`production-terminal-0.4.20.png`](production-terminal-0.4.20.png)。
+
 ## 机器读数（同一帧）
 
 ```json
