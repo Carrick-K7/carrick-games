@@ -190,6 +190,99 @@ export function terminalLayout(route: BusRoute): TerminalLayout | null {
 
 function lambert(color: number) { return new THREE.MeshLambertMaterial({ color }); }
 
+/**
+ * 0.4.20 W66-2: the east platform is the large beige plane the follow camera looks at, and
+ * from 15 m behind the bus it read as one blank apron. Paint the 7 departure bays and the 16
+ * parking spaces onto that plane using the same spec counts, so the surface carries the
+ * terminal's real information instead of a flat fill. This is paint only — the measured
+ * footprint, clear height, bay/parking counts and the apron layout stay untouched.
+ */
+export interface TerminalPlatformSlot {
+  alongM: number;
+  lateralM: number;
+  /** Slot size along the route, metres. */
+  alongSizeM: number;
+  /** Slot size across the platform depth, metres. */
+  lateralSizeM: number;
+}
+
+export interface TerminalPlatformPaintPlan {
+  heightM: number;
+  bays: TerminalPlatformSlot[];
+  parking: TerminalPlatformSlot[];
+}
+
+export function terminalPlatformPaint(layout: TerminalLayout): TerminalPlatformPaintPlan {
+  const platform = layout.platform;
+  const nearLateral = platform.lateralM - platform.widthM / 2;
+  // 0.52 m platform slab top (0.18 base + 0.34 slab) + 12 mm so paint never z-fights.
+  const heightM = 0.18 + 0.34 + 0.012;
+  const bayWidthM = layout.bays[0]?.widthM ?? 3.5;
+  const bayDepthM = layout.bays[0]?.lengthM ?? 14;
+  const bayStart = platform.alongM - (layout.bays.length * bayWidthM) / 2 + bayWidthM / 2;
+  const bays = layout.bays.map((_bay, index) => ({
+    alongM: bayStart + index * bayWidthM,
+    lateralM: nearLateral + bayDepthM / 2,
+    alongSizeM: bayWidthM,
+    lateralSizeM: bayDepthM,
+  }));
+  // Two rows of eight at the rear of the platform. Bay depth + both rows exactly fill the
+  // 26 m platform depth, so the paint plan adds no new mass and no new footprint.
+  const parkingWidthM = layout.parking[0]?.lengthM ?? 2.8;
+  const parkingDepthM = layout.parking[0]?.widthM ?? 6;
+  const rowLateral = nearLateral + bayDepthM + parkingDepthM / 2;
+  const parkingStart = platform.alongM - (8 * parkingWidthM) / 2 + parkingWidthM / 2;
+  const parking = layout.parking.map((_spot, index) => ({
+    alongM: parkingStart + (index % 8) * parkingWidthM,
+    lateralM: rowLateral + Math.floor(index / 8) * parkingDepthM,
+    alongSizeM: parkingWidthM,
+    lateralSizeM: parkingDepthM,
+  }));
+  return { heightM, bays, parking };
+}
+
+export interface TerminalPlatformPaintAudit {
+  bays: number;
+  parking: number;
+  heightM: number;
+  /** Every platform paint slot lies inside the east platform footprint. */
+  insidePlatform: boolean;
+}
+
+/** Count the platform paint by object name and prove it sits on the platform, not the apron. */
+export function terminalPlatformPaintAudit(layout: TerminalLayout, group: THREE.Group): TerminalPlatformPaintAudit {
+  const plan = terminalPlatformPaint(layout);
+  const counts = terminalObjectCounts(group);
+  const platform = layout.platform;
+  const tangent = { x: Math.cos(layout.heading), y: Math.sin(layout.heading) };
+  const right = { x: Math.sin(layout.heading), y: -Math.cos(layout.heading) };
+  const inside = (name: string) => {
+    let found = 0;
+    const box = new THREE.Box3(), center = new THREE.Vector3();
+    group.updateMatrixWorld(true);
+    group.traverse(object => {
+      if (object.name !== name) return;
+      // The named object is a group whose origin is the terminal origin; the painted
+      // strips are its children, so measure the group's world bounding-box centre.
+      box.setFromObject(object).getCenter(center);
+      const worldX = center.x, worldY = -center.z;
+      const dx = worldX - layout.anchor.x, dy = worldY - layout.anchor.y;
+      const along = dx * tangent.x + dy * tangent.y;
+      const lateral = dx * right.x + dy * right.y;
+      if (Math.abs(along - platform.alongM) <= platform.lengthM / 2 + 0.6
+        && Math.abs(lateral - platform.lateralM) <= platform.widthM / 2 + 0.6) found += 1;
+    });
+    return found;
+  };
+  const bays = counts['站台发车位线'] ?? 0;
+  const parking = counts['站台停车位线'] ?? 0;
+  return {
+    bays, parking, heightM: plan.heightM,
+    insidePlatform: (bays === 0 || inside('站台发车位线') === bays)
+      && (parking === 0 || inside('站台停车位线') === parking),
+  };
+}
+
 export interface TerminalStructurePlan {
   /** 柱：kerb（路边一排）/ deck-edge（檐口下一排）/ rear / interior。 */
   columns: Array<{ alongM: number; lateralM: number; role: 'kerb' | 'deck-edge' | 'rear' | 'interior' }>;
@@ -431,20 +524,39 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     const point = place(along, lateral, 0.2);
     parent.add(slab(widthM, 0.02, depthM, 0xf6f8f7, '停车线', point.x, point.y, point.z, rotation));
   };
+  // 0.4.20 W66-2: the 30 x 26 m east platform is the beige plane the follow camera sees.
+  // Paint the spec's 7 departure bays and 16 parking spaces onto it as a visible plan. The
+  // paint lives inside the same named groups as the apron outlines, so the 7/16 acceptance
+  // counts stay unchanged; the separate '站台发车位线' / '站台停车位线' child groups are what
+  // the platform gate counts by object name.
+  const platformPaint = terminalPlatformPaint(layout);
+  const paintSlot = (parent: THREE.Group, slot: TerminalPlatformSlot, name: string) => {
+    const child = new THREE.Group(); child.name = name;
+    const line = (along: number, lateral: number, widthM: number, depthM: number) => {
+      const point = place(along, lateral, platformPaint.heightM);
+      child.add(slab(widthM, 0.02, depthM, 0xf6f8f7, '站台标线', point.x, point.y, point.z, rotation));
+    };
+    line(slot.alongM - slot.alongSizeM / 2, slot.lateralM, 0.18, slot.lateralSizeM);
+    line(slot.alongM + slot.alongSizeM / 2, slot.lateralM, 0.18, slot.lateralSizeM);
+    line(slot.alongM, slot.lateralM + slot.lateralSizeM / 2, slot.alongSizeM, 0.18);
+    parent.add(child);
+  };
   // One named group per departure bay / parking space: the acceptance gate counts
   // 7 bays and 16 spaces, not the individual paint strips.
-  for (const bay of layout.bays) {
+  for (const [index, bay] of layout.bays.entries()) {
     const bayGroup = new THREE.Group(); bayGroup.name = '发车位标线';
     marking(bayGroup, bay.alongM, bay.lateralM - bay.widthM / 2, bay.lengthM, 0.3);
     marking(bayGroup, bay.alongM, bay.lateralM + bay.widthM / 2, bay.lengthM, 0.3);
     marking(bayGroup, bay.alongM + bay.lengthM / 2, bay.lateralM, 0.3, bay.widthM);
+    paintSlot(bayGroup, platformPaint.bays[index], '站台发车位线');
     group.add(bayGroup);
   }
-  for (const spot of layout.parking) {
+  for (const [index, spot] of layout.parking.entries()) {
     const spotGroup = new THREE.Group(); spotGroup.name = '停车位';
     marking(spotGroup, spot.alongM - spot.lengthM / 2, spot.lateralM, 0.25, spot.widthM);
     marking(spotGroup, spot.alongM + spot.lengthM / 2, spot.lateralM, 0.25, spot.widthM);
     marking(spotGroup, spot.alongM, spot.lateralM + spot.widthM / 2, spot.lengthM, 0.25);
+    paintSlot(spotGroup, platformPaint.parking[index], '站台停车位线');
     group.add(spotGroup);
   }
   return group;
