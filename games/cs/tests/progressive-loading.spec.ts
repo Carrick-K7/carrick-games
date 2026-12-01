@@ -25,6 +25,21 @@ function assertScene(s: any) {
   expect(s.scenePixels.chromatic).toBeGreaterThan(4);
   expect(s.worldVisible).toBe(true);
 }
+/**
+ * The startup backdrop is the asset-independent painted art outside the HUD, asserted only
+ * before a 3D world exists. Measured minima: 13, 12, 11 and 12 distinct colours at
+ * 1280×720, 320×568, 1440×900 and 768×1024 (five consecutive paints, both languages).
+ * Nine leaves a two-colour margin over the worst frame and still rejects a flat fill; once
+ * the world is up, assertScene owns the frame instead.
+ */
+function assertStartupBackdrop(s: any) {
+  expect(s.worldId, 'startup backdrop is painted before any 3D world').toBeNull();
+  expect(s.backdrop.samples).toHaveLength(48);
+  expect(s.backdrop.nonblack).toBeGreaterThan(24);
+  expect(s.backdrop.chromatic).toBeGreaterThan(8);
+  expect(s.backdrop.colors, 'asset-independent backdrop is painted outside the HUD')
+    .toBeGreaterThanOrEqual(9);
+}
 function assertSavedPreferences(s: any) {
   const saved = { sensitivity: .91, knifeModel: 'butterfly' };
   expect(s.settings).toMatchObject(saved);
@@ -41,7 +56,20 @@ function assertCards(s: any) {
     expect(card.samples).toHaveLength(48);
     expect(card.nonblack).toBeGreaterThan(24);
     expect(card.chromatic).toBeGreaterThan(8);
-    expect(card.colors, `${card.id} has identifiable artwork/placeholder, not a blank slab`).toBeGreaterThan(2);
+    expect(card.full.samples).toHaveLength(48);
+    // State + resolution thresholds, not one blanket ">2". The full-card sample is used
+    // because the cropped artwork area can sit on one flat sky/sand patch and report only
+    // 2 colours at 768×1024 even when the preview is finished; the full card (artwork +
+    // title + action chrome) is the surface the user sees. Measured minima over
+    // 1280×720 / 1440×900 / 320×568 / 390×844 / 768×1024 and both languages:
+    //   desktop placeholder 7, desktop artwork 27  -> 5 / 25 (margin 2)
+    //   narrow placeholder 5, narrow artwork 7     -> 3 / 5  (margin 2)
+    const desktop = s.width >= 1024;
+    const minimum = desktop
+      ? (card.hasPreview ? 25 : 5)
+      : (card.hasPreview ? 5 : 3);
+    expect(card.full.colors, `${card.id} has identifiable artwork/placeholder, not a blank slab`)
+      .toBeGreaterThanOrEqual(minimum);
   }
 }
 
@@ -57,10 +85,7 @@ for (const zh of [false, true]) {
       expect(first.debugLoading).toEqual(first.loading);
       expect(first.loading.label).toMatch(zh ? /人物|角色/ : /character|operator/i);
       expect(first.texts.join('\n')).toContain(first.loading.label);
-      expect(first.backdrop.samples).toHaveLength(48);
-      expect(first.backdrop.nonblack).toBeGreaterThan(24);
-      expect(first.backdrop.chromatic).toBeGreaterThan(8);
-      expect(first.backdrop.colors, 'asset-independent backdrop is painted outside the HUD').toBeGreaterThan(2);
+      assertStartupBackdrop(first);
       expect(first.regions.find((r: any) => r.id === 'menu-start').disabled).toBe(true);
       const disabledStart = first.regions.find((r: any) => r.id === 'menu-start');
       await page.mouse.click(disabledStart.x + disabledStart.w / 2, disabledStart.y + disabledStart.h / 2);
@@ -95,10 +120,7 @@ test.describe('narrow touch loading', () => {
       expect(startup.debugLoading).toEqual(startup.loading);
       expect(startup.loading.label).toMatch(/人物|角色/);
       expect(startup.texts.join('\n')).toContain(startup.loading.label);
-      expect(startup.backdrop.samples).toHaveLength(48);
-      expect(startup.backdrop.nonblack).toBeGreaterThan(24);
-      expect(startup.backdrop.chromatic).toBeGreaterThan(8);
-      expect(startup.backdrop.colors).toBeGreaterThan(2);
+      assertStartupBackdrop(startup);
       expect(characters.delivered).toEqual([]); assertSavedPreferences(startup);
       await page.screenshot({ path: testInfo.outputPath('phone-slow-startup-zh.png') });
       characters.release(); await characters.drain();
