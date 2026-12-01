@@ -73,12 +73,35 @@ export interface ChunkData { key: string; roads: RoadSegment[]; buildings: Build
 interface SimPoint { x: number; y: number }
 export type AssetResolver = (path: string) => string;
 
+/** One contiguous run of one matched OSM way on the driven lane, with its OSM name. */
+export interface RoadNameSpan {
+  wayId: string;
+  /** OSM `name`; null when the way has no name (or only name:xx variants). */
+  name: string | null;
+  highway: string;
+  /** Build-time label priority: 0 primary, 1 secondary/trunk, 2 tertiary, 9 local/service. */
+  rank: number;
+  startM: number;
+  endM: number;
+}
+/** Derived, frozen road-name pack. The runtime never reads OSM. */
+export interface BusRoadNames {
+  schemaVersion: 1;
+  id: string;
+  generator: string;
+  source: string;
+  sampleSpacingM: number;
+  totalM: number;
+  spans: RoadNameSpan[];
+}
+
 export interface BusLineData {
   registry: BusLineRegistry;
   line: BusLineInfo;
   manifest: BusManifest;
   route: BusRoute;
   driving: DrivingData;
+  roadNames: BusRoadNames;
 }
 
 function check(condition: unknown, message: string): asserts condition {
@@ -150,7 +173,10 @@ export async function loadBusData(requestedLine?: string, signal?: AbortSignal, 
   }
   const route = await fetchJson(manifest.routeUrl, signal, assetUrl) as BusRoute;
   check(typeof manifest.drivingUrl === 'string' && /^packs\/[a-zA-Z0-9_.-]+\.json$/.test(manifest.drivingUrl), `line ${line.id} driving pack URL`);
-  const driving = await fetchJson(manifest.drivingUrl, signal, assetUrl) as DrivingData;
+  const [driving, roadNames] = await Promise.all([
+    fetchJson(manifest.drivingUrl, signal, assetUrl) as Promise<DrivingData>,
+    fetchJson(`packs/${line.id}-road-names.json`, signal, assetUrl) as Promise<BusRoadNames>,
+  ]);
   check(route.schemaVersion === 1 && route.id === line.id, `line ${line.id} route identity`);
   check(route.stops.length === line.stops, `line ${line.id} stop count`);
   check(Math.abs(route.sourceDistanceMeters - line.sourceDistanceMeters) <= 1, `line ${line.id} source distance`);
@@ -162,7 +188,42 @@ export async function loadBusData(requestedLine?: string, signal?: AbortSignal, 
   check(Array.isArray(driving.signals) && driving.signals.length > 0, 'traffic signals');
   check(Array.isArray(driving.landmarks) && driving.landmarks.length > 0, 'landmarks');
   check(driving.signalTiming.cycleSeconds === 60 && driving.signalTiming.source.length > 0, 'signal timing basis');
-  return { registry, line, manifest, route, driving };
+  let routeLength = 0;
+  for (let index = 1; index < route.points.length; index++) {
+    routeLength += Math.hypot(route.points[index].x - route.points[index - 1].x, route.points[index].y - route.points[index - 1].y);
+  }
+  check(roadNames && roadNames.schemaVersion === 1 && roadNames.id === line.id, `line ${line.id} road names identity`);
+  check(typeof roadNames.source === 'string' && roadNames.source.length > 0, `line ${line.id} road names source`);
+  check(roadNames.sampleSpacingM === 10, `line ${line.id} road name sample spacing`);
+  check(Number.isFinite(roadNames.totalM) && Math.abs(roadNames.totalM - routeLength) <= 1, `line ${line.id} road names total differs from route`);
+  check(Array.isArray(roadNames.spans) && roadNames.spans.length > 0, `line ${line.id} road name spans`);
+  roadNames.spans.forEach((span, index) => {
+    check(typeof span.wayId === 'string' && span.wayId.length > 0, `line ${line.id} road span ${index} wayId`);
+    check(span.name === null || (typeof span.name === 'string' && span.name.trim().length > 0), `line ${line.id} road span ${index} name`);
+    check(typeof span.highway === 'string' && span.highway.length > 0, `line ${line.id} road span ${index} highway`);
+    check(Number.isInteger(span.rank) && span.rank >= 0 && span.rank <= 9, `line ${line.id} road span ${index} rank`);
+    check(Number.isFinite(span.startM) && Number.isFinite(span.endM) && span.startM >= 0 && span.endM > span.startM, `line ${line.id} road span ${index} mileage`);
+    if (index === 0) check(span.startM <= 0.02, `line ${line.id} first road span starts at ${span.startM}`);
+    else check(Math.abs(span.startM - roadNames.spans[index - 1].endM) <= 0.02, `line ${line.id} road span ${index} gap`);
+  });
+  check(Math.abs(roadNames.spans[roadNames.spans.length - 1].endM - roadNames.totalM) <= 0.02, `line ${line.id} road names do not end at the route end`);
+  return { registry, line, manifest, route, driving, roadNames };
+}
+
+/**
+ * Current OSM way at a route mileage. This is the single lookup shared by the HUD,
+ * the road labels and the audit: no caller may carry a previous name across a span.
+ */
+export function roadNameAt(roadNames: BusRoadNames, distance: number): RoadNameSpan | null {
+  const spans = roadNames.spans;
+  if (!spans.length) return null;
+  const target = Math.max(0, Math.min(spans[spans.length - 1].endM, distance));
+  let low = 0, high = spans.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (spans[middle].startM <= target) low = middle; else high = middle - 1;
+  }
+  return spans[low];
 }
 
 export function loadChunk(chunk: ChunkDescriptor, signal: AbortSignal, assetUrl?: AssetResolver): Promise<ChunkData> {

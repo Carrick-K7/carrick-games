@@ -1,6 +1,7 @@
 import type { BusScene, ViewMode } from './scene';
 import type { BusSimulation, BusSnapshot } from './simulation';
-import type { BusLineInfo } from './data';
+import type { BusLineInfo, BusRoadNames } from './data';
+import { roadNameAt } from './data';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
@@ -46,11 +47,12 @@ export class BusControls {
   private readonly labelPool: HTMLElement[] = [];
   private readonly refs: {
     current: HTMLElement; next: HTMLElement; nextDistance: HTMLElement; speed: HTMLElement;
-    mode: HTMLElement; signal: HTMLElement; door: HTMLElement;
+    mode: HTMLElement; signal: HTMLElement; door: HTMLElement; road: HTMLElement;
     dock: HTMLElement; toggle: HTMLButtonElement; toggleLabel: HTMLElement; quality: HTMLSelectElement;
     constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
   };
   private held = new Set<string>();
+  private readonly roadNames?: BusRoadNames;
 
   constructor(
     root: HTMLElement,
@@ -58,11 +60,14 @@ export class BusControls {
     scene: BusScene,
     options: {
       lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void;
+      /** Frozen per-line road-name spans; the HUD shows the OSM way at the bus mileage. */
+      roadNames?: BusRoadNames;
       /** Esc and the primary button share one pause path so `pauseSource` stays truthful. */
       onTogglePause?: (source: 'button') => void;
     } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
+    this.roadNames = options.roadNames;
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
     const currentEntry = entries.find(line => line.id === currentLine) ?? entries[0];
@@ -93,6 +98,7 @@ export class BusControls {
           <div class="hud-station">
             <span class="hud-label">当前站</span>
             <strong data-bus="current">—</strong>
+            <span class="hud-road" data-bus="road" aria-label="当前道路">—</span>
           </div>
           <div class="hud-speed">
             <strong data-bus="speed">0</strong><span class="hud-speed-unit">km/h</span>
@@ -150,7 +156,7 @@ export class BusControls {
     }
     this.refs = {
       current: q('current'), next: q('next'), nextDistance: q('next-distance'), speed: q('speed'),
-      mode: q('mode'), signal: q('signal'), door: q('door'),
+      mode: q('mode'), signal: q('signal'), door: q('door'), road: q('road'),
       dock: q('dock'), toggle: q<HTMLButtonElement>('toggle'), toggleLabel: q('toggle-label'),
       quality: mount.querySelector<HTMLSelectElement>('[data-bus-quality]')!,
       constraint: mount.querySelector<HTMLInputElement>('[data-bus-constraint]')!,
@@ -208,6 +214,14 @@ export class BusControls {
   update(snapshot: BusSnapshot) {
     const text = (name: string, value: string) => { const element = this.ref(name); if (element) element.textContent = value; };
     text('current', snapshot.currentStop.name);
+    // The road name follows the bus mileage; an unnamed way must clear the old name,
+    // never carry the previous one into a new segmentation.
+    const road = this.roadNames ? roadNameAt(this.roadNames, snapshot.distance) : null;
+    const roadText = road?.name ?? '无名路段';
+    text('road', roadText);
+    this.refs.road.dataset.wayId = road?.wayId ?? '';
+    this.refs.road.title = road ? `当前道路：${road.name ?? '无名路段'}（way ${road.wayId}）` : '当前道路';
+    this.refs.road.setAttribute('aria-label', `当前道路：${roadText}`);
     text('next', snapshot.nextStop ? snapshot.nextStop.name : '终点已到');
     text('next-distance', snapshot.nextStop ? `${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m` : '');
     text('speed', String(Math.round(snapshot.speedKmh)));

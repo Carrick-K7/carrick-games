@@ -1,6 +1,6 @@
 {
   "name": "@carrick/game-bus-sim",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
@@ -9,6 +9,7 @@
     "build": "vite build",
     "prepare:data": "node scripts/prepare-data.mjs",
     "build:data": "node scripts/build-packs.mjs",
+    "build:road-names": "node scripts/build-road-names.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:performance": "node tests/performance.mjs",
     "build:driving": "node scripts/build-driving.mjs",

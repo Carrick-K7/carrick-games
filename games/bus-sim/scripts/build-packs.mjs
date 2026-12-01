@@ -11,7 +11,7 @@ import { GROUPS, LINES, linesOfGroup } from './lines.mjs';
 const APP = resolve(import.meta.dirname, '..');
 const PACKS = resolve(APP, 'public/packs');
 
-function splitWayAtY(way, nodes, nodeById, y, nodeId) {
+export function splitWayAtY(way, nodes, nodeById, y, nodeId) {
   for (let index = 1; index < way.refs.length; index++) {
     const a = nodeById.get(String(way.refs[index - 1])), b = nodeById.get(String(way.refs[index]));
     if (!a || !b || Math.abs(b.y - a.y) < 0.01) continue;
@@ -31,7 +31,7 @@ function splitWayAtY(way, nodes, nodeById, y, nodeId) {
  * is split into the OSM carriageways it joins and becomes a real 6 m service way, so the
  * matched lane and the rendered asphalt share one geometry instead of a hidden overlay.
  */
-function addInferredConnectors(lines, ways, nodes, nodeById) {
+export function addInferredConnectors(lines, ways, nodes, nodeById) {
   const added = [];
   const seen = new Set();
   for (const line of lines) {
@@ -85,7 +85,7 @@ function addInferredConnectors(lines, ways, nodes, nodeById) {
  * which cost a ~1 km U-turn detour). A ±2-point moving average keeps the heading on the
  * carriageway the line actually follows without moving any snap point.
  */
-function smoothedHeadings(points, radius = 2) {
+export function smoothedHeadings(points, radius = 2) {
   return points.map((point, index) => {
     let x = 0, y = 0, count = 0;
     for (let cursor = Math.max(0, index - radius); cursor <= Math.min(points.length - 1, index + radius); cursor++) {

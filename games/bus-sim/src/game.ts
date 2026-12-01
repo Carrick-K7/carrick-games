@@ -72,6 +72,7 @@ export class BusGame extends BaseGame {
     this.controls = new BusControls(this.ui, this.simulation, this.scene, {
       lines: data.registry.lines,
       current: data.line.id,
+      roadNames: data.roadNames,
       onSelect: id => { void this.switchLine(id); },
       onTogglePause: () => this.togglePause('button'),
     });
