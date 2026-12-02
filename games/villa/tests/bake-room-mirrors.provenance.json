@@ -1,19 +1,19 @@
 {
   "format": "villa-room-radiance-v1",
   "authoring": {
-    "version": "1.18.0",
-    "revision": "3b3eacd25bc833b11582ed41a10ba00b17b9ef69",
-    "entrySha256": "5e70066b5a204e3350f386c77b78d5a4a3d03e1481b6709961b30a8e8280350e",
-    "descriptorSha256": "6455912e69d90676d8ff7a33e0751c24d7c4848ff38d370fcda3a1ee18b40bcd",
-    "catalogSha256": "c1d117f8dd4196690f9d19d0ce25ef3a79856d11c670d4f19a1540c4b58ec7c7",
+    "version": "1.18.1",
+    "revision": "adac5584ea3af7a27f0b5ece773d71b3492abdd2",
+    "entrySha256": "cff893d05652dfc649ac5da4dd3a942d7cad0ce9fb0deaed7713f623ce489235",
+    "descriptorSha256": "b677b6d2b5c0ce06a886eb8a777ac064560019ef27d40176a6a9b8ecc034bcb8",
+    "catalogSha256": "dacdd61dcf046df99e39905b52eb2367eb4cff03f01dae977e7608eb2b5eb59c",
     "chromium": "147.0.7727.15",
     "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
     "renderHelperSha256": "026fbd938e0ce571cc3465be7ba6a0724c4f1ae33027939b3b499db4c8fdaa88",
     "bakerSha256": "ef6cda7f7ee5fe3063cf61016579acfb23f831321808cfb0c9a14110a9c2eda5"
   },
-  "sourceSha256": "37643df09f570adef302867a6efa70a00bd3fd51727b5cc9051d605384b4410b",
-  "generatedSha256": "534900f693a36b8ca89e495b3bdf8cbc4661ef28332c8af578df575900aeabd5",
-  "totalBytes": 247606,
+  "sourceSha256": "f6dbbf5d1ee6231c8fafcd6f8e5f1d8935641195064c916b1c00beb537c78e97",
+  "generatedSha256": "c81d4f37ab12f4581916ba6b09977d4b00560789d26827eb39650e2f6487b7c9",
+  "totalBytes": 247656,
   "rooms": [
     {
       "room": "master",
@@ -107,66 +107,66 @@
       "facesSHA256": [
         [
           "bcd15f775bbc86046f7363b8076e62ed194fbbaf6ea503f38e00b08ef7abccb3",
-          "2a4776bae5107af081b76a1feb0b1967988fb0bf3d20460c64439c31e16cc9f4",
+          "1a9cd0d571d5b68d4cb8c87c25defa25ef1afe6639fb798e4890f29c8491f074",
           "52ecb47ad0c8823b5dc3e8929f626a6435fcb391995140b91c0557bbdea0f962",
           "cf334c203458fb4164184ef1c459f38df8c5621ca5c4b975c22d32712373248a",
           "9044e2b72704da3cd2af9d51d70134aee3f61276ec1aa8cdde4267559ca7f59f"
         ],
         [
           "c60f888018214fad653ea0800367c887860c6bc770bfaa7eae3eae04799ffdec",
-          "67f004e8907ff86939f4235214a0a656bf146d2ec4273d5b37c391b570ccabf9",
+          "e66a64aabe52dc43b97d4a8bbe08c9c3d5e1eaf156fff30fca618e9af296134a",
           "8276a773645672541b05066526184fdbe3c9aee4424ada6abeb117adcb80f735",
           "63fba4443d04420108d1757c94d7a0ccf843907b3c1dd9584f569c10d85ebbed",
           "0719ad402b5311a459efbc196675a9ccca9f344fd60ab2635f6de92b92ca848d"
         ],
         [
           "09ce0b82f7567f92737ab9c290ae9c33fb3f539180ad74b53950e056c19e61a5",
-          "3e0a973110d43d19ce3fc12afee629b0b3413588f15e5fdd896e8747013b860d",
+          "dd948e5fa207046485fa609873671ded3d9e0d40888f4616369639731bd8c80e",
           "f310ef14ca06c32be8daba95de5b35db6e1eab6c8584c572e3d54ed4835a2430",
           "3f71e9ef4cf16bd7d63bac03d423e7e05500a5c77b51dd4889b751a069cc2c8f",
           "f5b1056ba9f4c06584f83e40517b540b7eb1af677dc8f350637cae070aaeefd9"
         ],
         [
           "0c10fd88473669881efbd87e62b00e76d799fe08d59d4ebdba72840d93bca6b5",
-          "10cb633997db5ddd0d4528129a28de7cb504cff9e58ae8868c754796dcc734ac",
+          "526cb4e5e3e8cbf81e160620cd70206bebf9621a37019275f7c4bae935675ce4",
           "6af1c1cf9463c85862b3d918bbc9b813e0c64a886d49f7429c078c8e71f170d3",
           "7ef5aacda1d44730806d7946ba53498d5bc902e340d7092f3cd68060af4d516c",
           "ffd218a69893244cadc4ddce88e964c5fffe70e63281f68723c76da974c432ea"
         ]
       ],
       "projectedSHA256": [
-        "2348b20c6eb923904b983bbf560152fdcadb6fad6e53141f8810cf6ba525e38f",
-        "73eff5f888ca5d79641948fb803787cbbb5e62e94c06997269e499ceab0156a7",
-        "aea5072ee4ca161e03846ab97e80ac378f9e44c797bc233df60a46d2bc8d887a",
-        "c497616e250112da0ca7f798dabcd5f265537ada520d525f83fbd0c15030dd8c"
+        "cf3c3f6c2d3f2c61ee15f5701be3a7c815708abca7e60d05674f218c2e09ae08",
+        "49aa2b9d54eb8937c4f942f9afa6510d889dab2db6ca44a2131689757612dd0d",
+        "516ea243a16c6e72e30900bee267e0bb0078732a81310c6ed5aaafd70f2c6411",
+        "fcb19fa2111d51e94116d5d2d230f3ef2ce765bc8405bc0b2100a4a20dbbd032"
       ],
-      "encodedSha256": "be2135c6a79e78d49ccabc0f3d4272d04f16ec13fd410010781c3e723ee2f34f",
-      "bytes": 54844,
+      "encodedSha256": "ff21bc0b01bab6b6aba427c04df4fb6c07ac5529ebcd8af24da2a52669793c94",
+      "bytes": 54880,
       "stats": [
         {
-          "mean": 118.382,
-          "sd": 20.454,
+          "mean": 118.383,
+          "sd": 20.455,
           "levels": 143,
           "partial": 0,
           "minAlpha": 255
         },
         {
-          "mean": 119.142,
-          "sd": 20.721,
+          "mean": 119.143,
+          "sd": 20.722,
           "levels": 186,
           "partial": 0,
           "minAlpha": 255
         },
         {
-          "mean": 62.473,
-          "sd": 10.883,
+          "mean": 62.471,
+          "sd": 10.884,
           "levels": 86,
           "partial": 0,
           "minAlpha": 255
         },
         {
-          "mean": 76.916,
-          "sd": 19.497,
+          "mean": 76.915,
+          "sd": 19.499,
           "levels": 241,
           "partial": 0,
           "minAlpha": 255
@@ -264,28 +264,28 @@
       },
       "facesSHA256": [
         [
-          "b32ac2301f3f2b2922615d4737cde7264a476c9cc0acaf6e9b008405f0615763",
+          "b6bff2d4dd8e5b6c158aacdc3c6cfa109335c960fe927f713be394cf23392c44",
           "04fc0f695e391d17e193fe85c66df0b86523aa514a586bd1f25be63b4b6b58b0",
           "cdc049202cd660adf9bc66136c4cdf76ff41ddcdd02baf7af6b1e7c7de6ad079",
           "f62708239bffc2f00d0293f526e5bbd38bdc06edcb90206e89e09b1d24513461",
           "710345e83139e704d21e73c0e83a5a9d82235104d11ea8b8f5f795f47270855e"
         ],
         [
-          "947f5d6a98eca7cf37df11578c12b005c72312daebb5ea9a2cf7ca9221b5f5d1",
+          "915c85b895562bbeab78e4592b00041d3b1361349f903edf3d36d0123c7df3cd",
           "2a33a240b108149ba91d14d23b8a89f0877da3a70d117f9a1936381dc8d15fe8",
           "7dd80898d287752ffcdc022e3b1b4d5045aa8c78c29d67fbe142e989594d0cfd",
           "40740ebc68a311b5ce3334689f8e69e488d83571d40c04971ffcb78b075e377f",
           "7ac670cce6b1ad350f0633f9e35bcdd2e83ab125e3649b5f5115868e42df9a77"
         ],
         [
-          "e94dfc8f8ee1f11e0baa05a1939262232bb69ed648123744d34dd821f23c83e6",
+          "cea9158dc63d75ba76908558123c856bee7601f227a9eca96a59889102e5d6fa",
           "17468a34bff0eb764bbe78fdf1bb1269b215ee7528014c11dd45e2716cb55b28",
           "0dd2a969f5a1fb0aa55568b9247ad5999393307d47667c7783e087f3c76c51ca",
           "b456e36987bb69dbc1d1c64c4b790dd201452d9f58f8dc190167bf0cf7a3b96d",
           "c53198ea8592c0a6fa46ed87a707a56ebda8d6e29f03e9c21b6a07b7adc2e0ea"
         ],
         [
-          "a2713b144534d65bcfdb4838d15d44e81620490ada802939a573f2ef3fbb60c9",
+          "bbe69d7d5af8a10b5549bab9d4c73f08969a0369f7eb595ca6f03091d6b57101",
           "9f9d459fdac978e8651189850094c9d46246e6fa2cad98eb8b68a166ca664d62",
           "cef2aa4b2ddb877e153d53fa49be6bc9c91126a9fb74d52633496721a8fa89a4",
           "f4fac0c8274a525d508170259465a5d6ca4f23d8b8d917cbafe707937b8ecbb9",
@@ -293,13 +293,13 @@
         ]
       ],
       "projectedSHA256": [
-        "19e20dba7da07369e9bf9996c2455b151cb2eb81024b9fbd6a67b28f57e9f14d",
-        "9e2c221da4411e0e96f71915804aa839dc2466daf687cb7e2cec9671e687b2da",
-        "6c465e6704957336b15f810895d7fa4e2246cccbf217883cffd1d46da7449646",
-        "48662aba45389e5239d62e1e1ae81b00850cbf44b8a180f1e0e68abf3ed8b250"
+        "392853835587e733f04146034ae95e9e989f054b50388da0b641a1f6c6a03445",
+        "d84e4790a6091e689e63327b833aa9b7822c82b52d5d27396adbe505ad387a8e",
+        "e6887e3b2bb2ae134a847772ca76ab894abd7012fe8015ba357c5552c92b0dee",
+        "a7b3bc76291b9b68cb2866b5edf75b43b2fd241a97d8d3737be8eb447256d29f"
       ],
-      "encodedSha256": "0e11aee0f3cfc8180eb3bb5028c0cb94f6a8d1377daab406c2708be8a12ea515",
-      "bytes": 48558,
+      "encodedSha256": "3ba2446c08207040b497f2d78dc64edcc70c74eff81bd84c2cc7655253e875a7",
+      "bytes": 48572,
       "stats": [
         {
           "mean": 116.067,
