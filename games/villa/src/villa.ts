@@ -1640,7 +1640,7 @@ export class VillaGame extends BaseGame {
       case 'tea': this.audio.cue('moment'); this.message(zh ? '热茶刚好。把今天的疲惫留在门外。' : 'Your tea is warm. Leave the busy day at the door.'); break;
       case 'roof':
         this.audio.cue(this.state.home.timeOfDay !== 'evening' ? 'setting' : 'moment');
-        setVillaTimeOfDay(this.state.home, 'evening'); this.message(zh ? '向北望雪峰，晴朗傍晚可以看到日照金山。' : 'Look north: in clear evening light the snowy summits turn gold.'); break;
+        setVillaTimeOfDay(this.state.home, 'evening'); this.message(zh ? '从天台向北望，雪峰就在丘陵后面。' : 'Look north from the terrace. The snow peaks rise beyond the hills.'); break;
     }
     this.publishState();
   }
@@ -1961,7 +1961,7 @@ export class VillaGame extends BaseGame {
     const point = this.scene.projectInteraction(anchor, this.width, this.height);
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
-    const roofLabel: [string, string] = this.state.home.timeOfDay === 'evening' ? ['北望日照金山', 'Look north to the golden peaks'] : ['切换天台傍晚', 'Rooftop evening'];
+    const roofLabel: [string, string] = this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
     const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关柜灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
     const label = this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
