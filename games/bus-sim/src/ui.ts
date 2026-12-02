@@ -252,7 +252,11 @@ export class BusControls {
     this.hud.dataset.signalState = signal ? signal.state : 'none';
     this.hud.dataset.doorState = DOOR_STATE_LABEL[doors.state];
     this.hud.dataset.mode = snapshot.mode;
-    const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : '开始';
+    // 暂停必须显性：0.4.18 及以前暂停后 HUD 仍显示上一帧车速、按钮仍写「开始」，
+    // 玩家会以为车还在跑、按刹车没反应。起步过一次再暂停写「继续」，并给暂停提示。
+    const pausedMidTrip = !snapshot.running && !snapshot.finished && snapshot.travelledMeters > 0.5;
+    this.hud.dataset.paused = String(pausedMidTrip);
+    const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : pausedMidTrip ? '继续' : '开始';
     this.refs.toggleLabel.textContent = toggleText;
     this.refs.toggle.setAttribute('aria-label', toggleText);
     this.refs.toggle.dataset.state = snapshot.running ? 'pause' : 'play';
@@ -273,6 +277,8 @@ export class BusControls {
         : `车门动作中（${doorText}）；联锁生效，门未关不能起步`;
     } else if (doors.interlock) {
       prompt = '车门未关，禁止起步';
+    } else if (pausedMidTrip) {
+      prompt = '已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效';
     } else if (snapshot.mode === 'manual') {
       const target = snapshot.nextStop ?? snapshot.currentStop;
       const distance = target.routeDistance - snapshot.distance;

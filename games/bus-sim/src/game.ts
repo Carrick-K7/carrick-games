@@ -5,6 +5,7 @@ import { BusSimulation } from './simulation';
 import { BusControls } from './ui';
 import { loadingAudit, startLoadingAudit } from './loading';
 import type { OrthographicView } from './model-views';
+import { runDriveProbe, telemetryOf } from './probe';
 import './style.css';
 
 export class BusGame extends BaseGame {
@@ -202,6 +203,13 @@ export class BusGame extends BaseGame {
       setView: (view: ViewMode) => { this.controls?.setView(view); return view; },
       setManualInput: (input: Partial<{ throttle: boolean; brake: boolean; left: boolean; right: boolean }>) => { this.simulation?.setManualInput(input); return state(); },
       setSignalConstraint: (enabled: boolean) => { this.simulation?.setSignalConstraint(enabled); return state(); },
+      telemetry: () => (this.simulation ? telemetryOf(this.simulation.snapshot()) : null),
+      driveProbe: (options: { targetKmh?: number; stepSeconds?: number } = {}) => {
+        if (!this.simulation) throw new Error('bus not ready');
+        const result = runDriveProbe(this.simulation, options);
+        this.scene?.render(this.simulation.snapshot(), 0.1, 0.1); this.updateHud();
+        return result;
+      },
       step: (seconds: number) => {
         if (!Number.isFinite(seconds) || seconds < 0 || seconds > 7200) throw new Error('Step must be within 0–7200 seconds');
         if (!this.simulation || !this.scene) throw new Error('bus not ready');

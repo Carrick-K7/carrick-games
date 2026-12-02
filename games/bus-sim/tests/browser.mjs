@@ -49,11 +49,26 @@ try {
   const guidanceCoverage = await page.evaluate(() => window.__CARRICK_BUS_SIM__.guidanceCoverageAudit({ spacing: 10 }));
   assert(guidanceCoverage.checked >= Math.floor(guidanceCoverage.total / 10), `Guide coverage sampled too sparsely: ${guidanceCoverage.checked}`);
   assert(guidanceCoverage.failures.length === 0, `Guide line missing at ${guidanceCoverage.failures.length} points: ${JSON.stringify(guidanceCoverage.runs)}`);
+  // 0.4.19 acceptance: the telemetry hook and the fixed 50→0 probe are the machine gate
+  // for brake feel, so a "looks fine" screenshot can never stand in for the numbers.
+  const driveProbe = await page.evaluate(() => window.__CARRICK_BUS_SIM__.driveProbe());
+  assert(driveProbe.fromKmh >= 49 && driveProbe.fromKmh <= 52, `Probe did not reach 50 km/h: ${JSON.stringify(driveProbe)}`);
+  assert(driveProbe.brakeDistanceM >= 15 && driveProbe.brakeDistanceM <= 26, `50→0 distance out of bounds: ${driveProbe.brakeDistanceM} m`);
+  assert(driveProbe.peakDecelMps2 >= 3.5 && driveProbe.peakDecelMps2 <= 5.3, `Peak decel out of bounds: ${driveProbe.peakDecelMps2} m/s²`);
+  assert(driveProbe.latencyS !== null && driveProbe.latencyS <= 0.3, `Brake latency out of bounds: ${driveProbe.latencyS} s`);
+  assert(driveProbe.accelSeconds > 0 && driveProbe.accelSeconds < 25, `0→50 time out of bounds: ${driveProbe.accelSeconds} s`);
+  const telemetry = await page.evaluate(() => window.__CARRICK_BUS_SIM__.telemetry());
+  assert(telemetry && typeof telemetry.speedKmh === 'number' && typeof telemetry.x === 'number' && typeof telemetry.doors.state === 'string', 'Telemetry hook is incomplete');
   writeFileSync(resolve('test-results', 'guidance-coverage.json'), JSON.stringify({ spacing: guidanceCoverage.spacing, total: guidanceCoverage.total, checked: guidanceCoverage.checked, failures: guidanceCoverage.failures, runs: guidanceCoverage.runs, points: guidance.points, segments: guidance.segments, joins: guidance.joins, triangles: guidance.triangles }, null, 2));
   await page.locator('[data-bus="toggle"]').click();
   const paused = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance);
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(30));
   assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().distance) === paused, 'Pause did not freeze the bus');
+  // 0.4.19: a paused bus must not look like a moving bus — 0.4.18 showed the stale speed
+  // and 开始 while inputs were already inert, which read as "the brake does not work".
+  assert((await page.locator('[data-bus="toggle"]').textContent()).trim() === '继续', 'Paused mid-trip must read 继续');
+  assert(await page.evaluate(() => document.querySelector('.hud')?.dataset?.paused) === 'true', 'HUD must flag the paused state');
+  assert((await page.locator('[data-bus="dock"]').textContent()).includes('已暂停'), 'Paused state needs an explicit prompt');
   for (const view of ['street', 'overview', 'follow']) {
     await page.locator(`[data-bus-view="${view}"]`).click();
     assert(await page.locator(`[data-bus-view="${view}"]`).getAttribute('aria-pressed') === 'true', `View ${view} did not activate`);
