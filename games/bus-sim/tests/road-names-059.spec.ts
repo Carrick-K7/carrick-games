@@ -83,14 +83,14 @@ async function switchLine(page: import('@playwright/test').Page, id: string) {
 async function roadHud(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     const element = document.querySelector<HTMLElement>('[data-bus="road"]')!;
-    const station = document.querySelector<HTMLElement>('.hud-station')!;
+    const bar = document.querySelector<HTMLElement>('.hud-bar')!;
     return {
       text: (element.textContent ?? '').trim(),
       wayId: element.dataset.wayId ?? '',
       title: element.title,
       fontSize: parseFloat(getComputedStyle(element).fontSize),
-      insideStation: station.contains(element),
-      hudOverflow: (() => { const hud = document.querySelector<HTMLElement>('.hud')!; return hud.scrollWidth - hud.clientWidth; })(),
+      insideBar: bar.contains(element),
+      hudOverflow: document.documentElement.scrollWidth - window.innerWidth,
     };
   });
 }
@@ -114,7 +114,7 @@ test('W59 road name follows mileage on all six line/direction combinations', asy
       const expected = lookup(line, distance);
       expect(hud.text, `${line} @${distance} m HUD road`).toBe(expected.name);
       expect(hud.wayId, `${line} @${distance} m HUD wayId`).toBe(expected.wayId);
-      expect(hud.insideStation, `${line} road name stays in the current-station cell`).toBe(true);
+      expect(hud.insideBar, `${line} road name stays in the top status bar`).toBe(true);
       expect(hud.hudOverflow, `${line} HUD must not overflow`).toBeLessThanOrEqual(1);
       samples.push({ line, distance, expected: expected.name ?? '', actual: hud.text, wayId: hud.wayId });
     }
