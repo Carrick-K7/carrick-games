@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { markingSpec, crosswalkPitchM, type MarkingSpec } from './markings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingBlock, ChunkData, RoadSegment } from './data';
 import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
@@ -372,16 +373,27 @@ function addLinePiece(builder: MeshBuilder, line: THREE.Vector2[], distances: Fl
   addMarkingQuad(builder, [new THREE.Vector2(start.x + px, start.y + py), new THREE.Vector2(end.x + px, end.y + py), new THREE.Vector2(end.x - px, end.y - py), new THREE.Vector2(start.x - px, start.y - py)]);
 }
 function addSolidLine(builder: MeshBuilder, points: THREE.Vector2[], offset: number, width: number) {
+  addSolidLineClipped(builder, points, offset, width, []);
+}
+function addSolidLineClipped(builder: MeshBuilder, points: THREE.Vector2[], offset: number, width: number, cutSpans: Array<[number, number]>) {
   const line = offsetPolyline(points, offset);
   if (line.length < 2) return;
   const distances = cumulativeDistances(line);
-  addLinePiece(builder, line, distances, 0, distances[distances.length - 1], width);
+  const total = distances[distances.length - 1];
+  for (const [from, to] of subtractSpans(0, total, cutSpans)) {
+    if (to - from > 0.3) addLinePiece(builder, line, distances, from, to, width);
+  }
 }
-function addDashedLine(builder: MeshBuilder, points: THREE.Vector2[], offset: number, width: number, dash: number, gap: number) {
+function addDashedLine(builder: MeshBuilder, points: THREE.Vector2[], offset: number, width: number, dash: number, gap: number, cutSpans: Array<[number, number]> = []) {
   const line = offsetPolyline(points, offset);
   if (line.length < 2) return;
   const distances = cumulativeDistances(line), total = distances[distances.length - 1];
-  for (let start = 0.5; start < total; start += dash + gap) addLinePiece(builder, line, distances, start, Math.min(total, start + dash), width);
+  for (let start = 0.5; start < total; start += dash + gap) {
+    const end = Math.min(total, start + dash);
+    for (const [from, to] of subtractSpans(start, end, cutSpans)) {
+      if (to - from > 0.2) addLinePiece(builder, line, distances, from, to, width);
+    }
+  }
 }
 
 function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuilder) {
@@ -434,7 +446,64 @@ function sidebarCap(builder: MeshBuilder, inner: THREE.Vector2[], outer: THREE.V
   const hint = atEnd ? worldDirection(points[points.length - 1].clone().sub(points[points.length - 2]).normalize()) : worldDirection(points[0].clone().sub(points[1]).normalize());
   builder.quad([world(outer[index], 0), world(inner[index], 0), world(inner[index], WALK_TOP), world(outer[index], WALK_TOP)], hint);
 }
-function buildMarkings(run: Run, settings: QualitySettings, white: MeshBuilder, yellow: MeshBuilder) {
+/** 路口范围裁剪（0.4.22）：交叉口内不画车道分界线/边缘线，国标要求标线在路口断开。 */
+function hullContains(hull: THREE.Vector2[], x: number, y: number) {
+  return polygonContains(hull as Array<{ x: number; y: number }>, x, y);
+}
+
+export function junctionSpans(line: THREE.Vector2[], hulls: THREE.Vector2[][], step = 5): Array<[number, number]> {
+  if (!hulls.length || line.length < 2) return [];
+  const distances = cumulativeDistances(line);
+  const total = distances[distances.length - 1];
+  const spans: Array<[number, number]> = [];
+  let start: number | null = null;
+  for (let distance = 0; distance <= total; distance += step) {
+    const point = pointAtDistance(line, distances, distance);
+    const inside = hulls.some(hull => hullContains(hull, point.x, point.y));
+    if (inside && start === null) start = distance;
+    if (!inside && start !== null) { spans.push([start, distance]); start = null; }
+  }
+  if (start !== null) spans.push([start, total]);
+  return spans;
+}
+
+export function subtractSpans(from: number, to: number, spans: Array<[number, number]>): Array<[number, number]> {
+  let pieces: Array<[number, number]> = [[from, to]];
+  for (const [cutFrom, cutTo] of spans) {
+    const next: Array<[number, number]> = [];
+    for (const [start, end] of pieces) {
+      if (cutTo <= start || cutFrom >= end) { next.push([start, end]); continue; }
+      if (cutFrom > start) next.push([start, cutFrom]);
+      if (cutTo < end) next.push([cutTo, end]);
+    }
+    pieces = next;
+  }
+  return pieces;
+}
+
+function runHullBBox(run: Run) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const point of run.points) {
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function hullBBox(hull: THREE.Vector2[]) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const point of hull) {
+    if (point.x < minX) minX = point.x;
+    if (point.x > maxX) maxX = point.x;
+    if (point.y < minY) minY = point.y;
+    if (point.y > maxY) maxY = point.y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function buildMarkings(run: Run, settings: QualitySettings, spec: MarkingSpec, junctionHulls: THREE.Vector2[][], white: MeshBuilder, yellow: MeshBuilder) {
   if (settings.laneMarkingDetail <= 0) return;
   if (!SIDEWALK_HIGHWAYS.has(run.highway)) return;
   const width = Math.min(...run.widths);
@@ -445,9 +514,15 @@ function buildMarkings(run: Run, settings: QualitySettings, white: MeshBuilder, 
   if (to - from < 4) return;
   const points = slicePolyline(run.points, from, to);
   if (points.length < 2) return;
+  const runBox = runHullBBox(run);
+  const nearHulls = junctionHulls.filter(hull => {
+    const box = hullBBox(hull);
+    return box.maxX >= runBox.minX && box.minX <= runBox.maxX && box.maxY >= runBox.minY && box.minY <= runBox.maxY;
+  });
+  const cutSpans = junctionSpans(points, nearHulls);
   const edge = width / 2 - 0.32;
-  addSolidLine(white, points, edge, 0.12);
-  addSolidLine(white, points, -edge, 0.12);
+  addSolidLineClipped(white, points, edge, spec.edgeLineWidthM, cutSpans);
+  addSolidLineClipped(white, points, -edge, spec.edgeLineWidthM, cutSpans);
   if (settings.laneMarkingDetail < 2) return;
   // The pack carries the OSM lane width and direction. A one-way OSM way is one
   // carriageway (dashed lane dividers, no yellow centre); a two-way way gets a
@@ -457,17 +532,18 @@ function buildMarkings(run: Run, settings: QualitySettings, white: MeshBuilder, 
     for (let lane = 1; lane < laneCount; lane++) {
       const offset = -width / 2 + lane * (width / laneCount);
       if (Math.abs(offset) > width / 2 - 0.6) continue;
-      addDashedLine(white, points, offset, 0.13, 4, 6);
+      addDashedLine(white, points, offset, spec.laneLineWidthM, spec.laneDashM, spec.laneGapM, cutSpans);
     }
   } else {
     if (settings.laneMarkingDetail >= 3) {
-      addSolidLine(yellow, points, -0.14, 0.1);
-      addSolidLine(yellow, points, 0.14, 0.1);
-    } else addSolidLine(yellow, points, 0, 0.16);
+      const half = spec.centreGapM / 2 + spec.centreLineWidthM / 2;
+      addSolidLineClipped(yellow, points, -half, spec.centreLineWidthM, cutSpans);
+      addSolidLineClipped(yellow, points, half, spec.centreLineWidthM, cutSpans);
+    } else addSolidLineClipped(yellow, points, 0, spec.centreLineWidthM, cutSpans);
     for (let lane = 1; lane <= Math.floor((laneCount - 1) / 2); lane++) {
       const offset = lane * (width / laneCount);
-      addDashedLine(white, points, offset, 0.13, 4, 6);
-      addDashedLine(white, points, -offset, 0.13, 4, 6);
+      addDashedLine(white, points, offset, spec.laneLineWidthM, spec.laneDashM, spec.laneGapM, cutSpans);
+      addDashedLine(white, points, -offset, spec.laneLineWidthM, spec.laneDashM, spec.laneGapM, cutSpans);
     }
   }
 }
@@ -850,7 +926,9 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
   const runs = buildRuns(network);
   const sidewalk = new MeshBuilder(), curb = new MeshBuilder(), white = new MeshBuilder(), yellow = new MeshBuilder();
   for (const run of runs) buildSidewalks(run, settings, sidewalk, curb, blocked, clip);
-  for (const run of runs) buildMarkings(run, settings, white, yellow);
+  const marking = markingSpec();
+  const junctionHulls = [...network.junctions.values()].map(junction => junction.hull);
+  for (const run of runs) buildMarkings(run, settings, marking, junctionHulls, white, yellow);
   // Bus-stop bays paint into the same white marking batch, so they must be built before it is merged.
   // 0.4.5: the 皇庭广场 terminal builds its own platform, so the kerbside platform is skipped there.
   const stopGroups = data.stops.filter(stop => !skipStops.has(stop.id)).map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white, lineName));

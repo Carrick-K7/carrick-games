@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { markingSpec, crosswalkPitchM, type MarkingSpec } from './markings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DrivingData, Landmark, TrafficSignal } from './driving';
 import { signalPhase } from './driving';
@@ -114,10 +115,16 @@ function quadGeometry(a: THREE.Vector3, b: THREE.Vector3, width: number, y: numb
   ], 3));
   geometry.setIndex([0, 2, 1, 2, 3, 1]); geometry.computeVertexNormals(); return geometry;
 }
-function arrowGeometry() {
+function arrowGeometry(spec: MarkingSpec) {
+  const halfShaft = spec.arrowShaftWidthM / 2;
+  const halfHead = spec.arrowHeadWidthM / 2;
+  const tail = -spec.arrowLengthM / 2;
+  const shoulder = spec.arrowLengthM / 2 - spec.arrowHeadLengthM;
+  const tip = spec.arrowLengthM / 2;
   const shape = new THREE.Shape();
-  shape.moveTo(-0.42, -2.5); shape.lineTo(0.42, -2.5); shape.lineTo(0.42, 0.4); shape.lineTo(1.0, 0.4);
-  shape.lineTo(0, 2.4); shape.lineTo(-1.0, 0.4); shape.lineTo(-0.42, 0.4); shape.closePath();
+  shape.moveTo(-halfShaft, tail); shape.lineTo(halfShaft, tail); shape.lineTo(halfShaft, shoulder);
+  shape.lineTo(halfHead, shoulder); shape.lineTo(0, tip); shape.lineTo(-halfHead, shoulder);
+  shape.lineTo(-halfShaft, shoulder); shape.closePath();
   const geometry = new THREE.ShapeGeometry(shape); geometry.rotateX(-Math.PI / 2); return geometry;
 }
 function pointOnSignal(signal: TrafficSignal, along: number, lateral = 0) {
@@ -176,16 +183,20 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
     group.add(head);
     lights.push({ signal, red, amber, green });
 
-    // Stop line at the recorded stopLineDistance, crosswalk just beyond it (inside the junction).
+    // 0.4.22：按 GB 5768.3 参数表画停止线与人行横道——停止线 40 cm、距斑马线 2 m，
+    // 斑马线 40 cm 线宽 / 60 cm 净距、纵深 5 m（主干路一档）。
+    const marking = markingSpec();
     const lineA = pointOnSignal(signal, stopAlong, -5.7), lineB = pointOnSignal(signal, stopAlong, 5.7);
-    markingGeometries.push(quadGeometry(lineA, lineB, 0.36, 0.03));
-    for (let lateral = -5.4; lateral <= 5.4; lateral += 1.16) {
-      const a = pointOnSignal(signal, stopAlong + 0.5, lateral);
-      const b = pointOnSignal(signal, stopAlong + 3.7, lateral);
-      markingGeometries.push(quadGeometry(a, b, 0.66, 0.034));
+    markingGeometries.push(quadGeometry(lineA, lineB, marking.stopLineWidthM, 0.03));
+    const crossFrom = stopAlong + marking.stopLineToCrosswalkM;
+    const crossTo = crossFrom + marking.crosswalkDepthM;
+    for (let lateral = -5.4; lateral <= 5.4; lateral += crosswalkPitchM(marking)) {
+      const a = pointOnSignal(signal, crossFrom, lateral);
+      const b = pointOnSignal(signal, crossTo, lateral);
+      markingGeometries.push(quadGeometry(a, b, marking.crosswalkStripeWidthM, 0.034));
     }
     // Straight-ahead guide arrows in both approach lanes, before the stop line.
-    const arrow = arrowGeometry();
+    const arrow = arrowGeometry(marking);
     const yaw = Math.atan2(-Math.cos(signal.heading), Math.sin(signal.heading));
     for (const lateral of [-2.85, 2.85]) {
       const direction = pointOnSignal(signal, stopAlong - 22, lateral);
