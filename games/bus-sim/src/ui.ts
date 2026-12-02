@@ -97,61 +97,61 @@ export class BusControls {
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
-        <div class="hud-head">
+        <!-- 区1：顶部状态条（线路/方向 · 当前道路 · 车门 · 复位） -->
+        <div class="hud-bar">
           <span class="hud-route">${routeBadge}${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</span>
-          <span class="hud-head-actions">
-            <span class="hud-mode" data-bus="mode">自动</span>
-            <button type="button" class="hud-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
-          </span>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <span class="hud-road"><span data-bus="road" aria-label="当前道路">—</span><span class="hud-slope" data-bus="slope" hidden></span></span>
+          <span class="hud-grow"></span>
+          <span class="hud-door" data-bus="door">车门关闭</span>
+          <button type="button" class="hud-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
         </div>
-        <div class="hud-main">
-          <div class="hud-station">
-            <span class="hud-label">当前站</span>
-            <strong data-bus="current">—</strong>
-            <span class="hud-road"><span data-bus="road" aria-label="当前道路">—</span><span class="hud-slope" data-bus="slope" hidden></span></span>
-          </div>
-          <div class="hud-speed">
-            <strong data-bus="speed">0</strong><span class="hud-speed-unit">km/h</span>
-          </div>
-        </div>
-        <div class="hud-next">
+        <!-- 区2：右上「下一步动作」 -->
+        <div class="hud-next-card">
           <span class="hud-label">下一站</span>
           <span class="hud-next-name" data-bus="next">—</span>
           <span class="hud-next-distance" data-bus="next-distance">—</span>
+          <span class="hud-sig"><span class="hud-lamp" aria-hidden="true"></span><span data-bus="signal">无信号</span></span>
+          <span class="hud-current">当前站 <b data-bus="current">—</b></span>
         </div>
-        <div class="hud-status">
-          <span class="hud-status-signal"><span class="hud-lamp" aria-hidden="true"></span><span data-bus="signal">无信号</span></span>
-          <span class="hud-status-sep" aria-hidden="true">·</span>
-          <span class="hud-status-door" data-bus="door">车门关闭</span>
+        <!-- 区3：底部控制条 -->
+        <div class="controls" aria-label="试玩控制">
+          <div class="dock-row">
+            <span class="dock-speed"><strong data-bus="speed">0</strong><span class="dock-unit">km/h</span></span>
+            <span class="dock-mode" role="group" aria-label="驾驶模式">
+              <button type="button" class="ctl" data-bus-mode="auto" aria-pressed="true" disabled>自动</button>
+              <button type="button" class="ctl" data-bus-mode="manual" aria-pressed="false" disabled>手动</button>
+            </span>
+            <span class="dock-hints" aria-hidden="true"><span class="key">W</span> 加速 <span class="key">S</span> 刹车</span>
+            <span class="hud-grow"></span>
+            <span class="dock-views" role="group" aria-label="观察视角">
+              <button type="button" class="ctl" data-bus-view="follow" aria-pressed="true" aria-label="跟车视角" disabled>跟车</button>
+              <button type="button" class="ctl" data-bus-view="street" aria-pressed="false" aria-label="街旁视角" disabled>街旁</button>
+              <button type="button" class="ctl" data-bus-view="overview" aria-pressed="false" aria-label="总览视角" disabled>总览</button>
+            </span>
+            <label class="dock-quality" aria-label="画质">画质<select data-bus-quality aria-label="画质档位">${QUALITY_OPTIONS}</select></label>
+          </div>
+          <div class="dock-row dock-actions">
+            <span class="hud-grow"></span>
+            <span class="hud-mode" data-bus="mode">自动</span>
+            <button type="button" class="ctl ctl-primary" data-bus="toggle" aria-label="发车" disabled data-state="play">
+              <span class="ctl-icon-pair">${icon('play', 'ctl-icon')}${icon('pause', 'ctl-icon')}</span>
+              <span class="ctl-label" data-bus="toggle-label">发车</span>
+            </button>
+          </div>
         </div>
+        <div class="manual-pad" hidden aria-label="手动驾驶">
+          <button type="button" data-manual="left" aria-label="向左转向">←</button>
+          <button type="button" data-manual="throttle" aria-label="加速（W）">加速 W</button>
+          <button type="button" data-manual="brake" aria-label="刹车（S）">刹车 S</button>
+          <button type="button" data-manual="right" aria-label="向右转向">→</button>
+          <label class="signal-option"><input type="checkbox" data-bus-constraint checked> 遵守信号</label>
+        </div>
+        <div class="landmark-layer" aria-hidden="true"></div>
+        <div class="dock-prompt" data-bus="dock" hidden></div>
         <div class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图<span class="hud-dem-note">高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</span></div>
-      </section>
-      <div class="controls" aria-label="试玩控制">
-        <button type="button" class="ctl ctl-primary" data-bus="toggle" aria-label="开始" disabled data-state="play">
-          <span class="ctl-icon-pair">${icon('play', 'ctl-icon')}${icon('pause', 'ctl-icon')}</span>
-          <span class="ctl-label" data-bus="toggle-label">开始</span>
-        </button>
-        <div class="ctl-group" role="group" aria-label="观察视角">
-          <button type="button" class="ctl" data-bus-view="follow" aria-pressed="true" aria-label="跟车视角" disabled>${icon('follow')}<span class="ctl-label">跟车</span></button>
-          <button type="button" class="ctl" data-bus-view="street" aria-pressed="false" aria-label="街旁视角" disabled>${icon('street')}<span class="ctl-label">街旁</span></button>
-          <button type="button" class="ctl" data-bus-view="overview" aria-pressed="false" aria-label="总览视角" disabled>${icon('overview')}<span class="ctl-label">总览</span></button>
-        </div>
-        <div class="ctl-group" role="group" aria-label="驾驶模式">
-          <button type="button" class="ctl" data-bus-mode="auto" aria-pressed="true" aria-label="自动模式" disabled>${icon('auto')}<span class="ctl-label">自动</span></button>
-          <button type="button" class="ctl" data-bus-mode="manual" aria-pressed="false" aria-label="手动模式" disabled>${icon('manual')}<span class="ctl-label">手动</span></button>
-        </div>
-        <label class="ctl ctl-quality" aria-label="画质">${icon('quality')}<select data-bus-quality aria-label="画质档位">${QUALITY_OPTIONS}</select></label>
-      </div>
-      <div class="manual-pad" hidden aria-label="手动驾驶">
-        <button type="button" data-manual="left" aria-label="向左转向">←</button>
-        <button type="button" data-manual="throttle" aria-label="加速（W）">加速 W</button>
-        <button type="button" data-manual="brake" aria-label="刹车（S）">刹车 S</button>
-        <button type="button" data-manual="right" aria-label="向右转向">→</button>
-        <label class="signal-option"><input type="checkbox" data-bus-constraint checked> 遵守信号</label>
-      </div>
-      <div class="landmark-layer" aria-hidden="true"></div>
-      <div class="dock-prompt" data-bus="dock" hidden></div>
-    `;
+      </section>`;
+
     root.append(mount);
     const q = <T extends HTMLElement>(name: string) => mount.querySelector<T>(`[data-bus="${name}"]`)!;
     this.hud = mount.querySelector<HTMLElement>('.hud')!;
@@ -259,7 +259,7 @@ export class BusControls {
     // 玩家会以为车还在跑、按刹车没反应。起步过一次再暂停写「继续」，并给暂停提示。
     const pausedMidTrip = !snapshot.running && !snapshot.finished && snapshot.travelledMeters > 0.5;
     this.hud.dataset.paused = String(pausedMidTrip);
-    const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : pausedMidTrip ? '继续' : '开始';
+    const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : pausedMidTrip ? '继续' : '发车';
     this.refs.toggleLabel.textContent = toggleText;
     this.refs.toggle.setAttribute('aria-label', toggleText);
     this.refs.toggle.dataset.state = snapshot.running ? 'pause' : 'play';

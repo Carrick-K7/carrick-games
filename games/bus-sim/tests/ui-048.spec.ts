@@ -77,7 +77,7 @@ async function barLayout(page: import('@playwright/test').Page) {
     const items = Array.from(bar.querySelectorAll('.ctl')) as HTMLElement[];
     const centers = items.map(item => { const rect = item.getBoundingClientRect(); return rect.top + rect.height / 2; });
     const centerSpread = Math.round(Math.max(...centers) - Math.min(...centers));
-    const groups = Array.from(bar.querySelectorAll('.ctl-group')) as HTMLElement[];
+    const groups = Array.from(bar.querySelectorAll('.dock-mode, .dock-views')) as HTMLElement[];
     return {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -89,6 +89,8 @@ async function barLayout(page: import('@playwright/test').Page) {
       hasToggle: Boolean(bar.querySelector('[data-bus="toggle"]')),
       hasQuality: Boolean(bar.querySelector('[data-bus-quality]')),
       hasResetOutsideBar: !bar.querySelector('[data-bus="reset"]') && Boolean(document.querySelector('.hud [data-bus="reset"]')),
+      primaryCount: bar.querySelectorAll('.ctl-primary').length,
+      primaryIsToggle: bar.querySelector('.ctl-primary') === bar.querySelector('[data-bus="toggle"]'),
       labels: items.filter(item => !item.classList.contains('ctl-quality')).map(item => (item.textContent ?? '').trim()),
       hudOverflow: (() => { const hud = document.querySelector('.hud') as HTMLElement; return hud.scrollWidth - hud.clientWidth; })(),
       attributionInsideHud: (() => {
@@ -108,14 +110,17 @@ test('A2 bottom bar is four groups, one row, no overflow at 1280 and 390', async
     await page.waitForTimeout(500);
     const layout = await barLayout(page);
     expect(layout.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(layout.innerWidth);
-    expect(layout.centerSpread, `${name} controls must stay on one row`).toBeLessThanOrEqual(16);
-    expect(layout.barHeight, `${name} bar height`).toBeLessThanOrEqual(72);
+    // 0.4.24 三区仪表：底部控制条改两行（车速/模式/视角/画质 + 唯一主按钮），
+    // 允许换行，但所有可点目标仍须 ≥44px，且主按钮只能有一个。
+    expect(layout.barHeight, `${name} bar height`).toBeLessThanOrEqual(width < 760 ? 240 : 140);
     expect(layout.barWidth, `${name} bar width`).toBeLessThanOrEqual(layout.innerWidth);
     expect(layout.minHeight, `${name} 44px targets`).toBeGreaterThanOrEqual(44);
     expect(layout.groupCount, `${name} view/mode groups`).toBe(2);
     expect(layout.hasToggle && layout.hasQuality, `${name} start + quality present`).toBe(true);
     expect(layout.hasResetOutsideBar, `${name} reset moved out of the bar`).toBe(true);
-    expect(layout.labels, `${name} short labels`).toEqual(['开始', '跟车', '街旁', '总览', '自动', '手动']);
+    expect(layout.primaryCount, `${name} exactly one primary action`).toBe(1);
+    expect(layout.primaryIsToggle, `${name} primary is the start/pause button`).toBe(true);
+    expect(layout.labels, `${name} short labels`).toEqual(['自动', '手动', '跟车', '街旁', '总览', '发车']);
     expect(layout.hudOverflow, `${name} HUD must not overflow horizontally`).toBeLessThanOrEqual(1);
     expect(layout.attributionInsideHud, `${name} attribution must sit inside the HUD card`).toBe(true);
     await page.screenshot({ path: join(evidenceDir, `controls-${name}.png`) });
