@@ -90,6 +90,6 @@ export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
     b.box(0,0,.002,.086,.086,.007,m.rail,.002);b.box(0,0,.007,.060,.055,.005,m.reveals,0);
     b.box(0,-.001,.009,.051,.046,.005,m.ceramicJoint,.001);
   });
-  switchFace(-1.77,1.13,8.882,Math.PI);switchFace(-15.34,1.13,-9.119,Math.PI);
+  switchFace(-1.77,1.13,8.882,Math.PI);switchFace(-14.73,1.13,-9.111,Math.PI); // seated on the tea doorway's east plaster return
   switchFace(-4.12,4.73,4.05,-Math.PI/2);switchFace(23.23,4.73,-8.88,0);
 }

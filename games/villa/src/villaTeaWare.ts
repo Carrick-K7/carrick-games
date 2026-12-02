@@ -85,9 +85,9 @@ export function teaPotHandle() {
 }
 
 // These exact sections serve both the lip/floor mesh and the free-surface solver.
-const cupInner = [[0, .009], [.019, .009], [.024, .0105], [.0265, .013], [.029, .017],
+export const cupInner = [[0, .009], [.019, .009], [.024, .0105], [.0265, .013], [.029, .017],
   [.0325, .025], [.0367, .037], [.0397, .049], [.042, .056]] as const;
-const CUP_SIDES = 28;
+export const CUP_SIDES = 28;
 export function teaCupShell() {
   return vessel([[0, .0035], [.019, .0035], [.020, 0], [.025, 0], [.026, .0015], [.0257, .005],
     [.0275, .0067], [.029, .0095], [.0287, .011], [.0315, .013], [.0321, .015], [.032, .0164],

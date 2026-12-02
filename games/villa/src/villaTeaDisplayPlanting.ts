@@ -11,12 +11,12 @@ export function fernStand(w:TeaGalleryWriter) {
   // A live-edged tray, two broad end shoes and a keyed stretcher. The warm
   // ceramic bowl sits to the right rather than dead-centre on a square stand.
   for(const s of [-1,1]) {
-    put(board(.094,.382,.042,.028,.007),'wood',0x72523e,[s*.287,.025,0]);
+    put(board(.094,.382,.042,.028,.007),'wood',0x72523e,[s*.287,.0295,0]); // 8.5 mm rug bearing
     for(const z of [-.126,.126])put(stock([[s*.287,.038,z,.022],[s*.270,.174,z*.85,.023],[s*.244,.427,z*.79,.030]],7),'wood',0x805e43);
   }
   put(board(.652,.062,.036,.012,.006),'wood',0x987349,[0,.162,0]);
   put(board(.831,.477,.055,.066,.023),'wood',0x9b7657,[0,.437,0]);
-  b.at(.083,.4645,.006,-.22,()=>{
+  b.at(.083,.4645,.006,2.31,()=>{ // Turn the longest fronds along the stand, away from the crouched front approach.
     put(vessel([[0,.006],[.124,.006,.076],[.129,0,.082],[.155,0,.096],[.170,.013,.106],[.206,.056,.143],
       [.216,.118,.151],[.207,.156,.145],[.215,.163,.150],[.214,.173,.150],[.194,.174,.136],[.184,.153,.13]],18),'unglazed',0xc2815e);
     put(vessel([[.194,.154,.135],[.122,.166,.093],[0,.168]],16),'unglazed',0x614937);
@@ -61,7 +61,7 @@ export function trailingPothos(w:TeaGalleryWriter) {
   put(vessel([[.111,.146],[.081,.153],[0,.154]],14),'unglazed',0x564632);
   for(const hand of [-1,1]) {
     const points:P3[]=[[0,.153,0],[hand*.050,.207,.034],[hand*.110,.191,.095],[hand*.128,.156,.145],
-      [hand*.144,.079,.195],[hand*.157,.004,.218],[hand*.151,-.087,.228],[hand*.160,-.164,.235],[hand*.132,-.219+.043*hand,.235]];
+      [hand*.144,.079,.205],[hand*.157,.004,.241],[hand*.151,-.087,.249],[hand*.160,-.164,.254],[hand*.132,-.219+.043*hand,.254]];
     put(stock(points.map((p,i)=>[...p,.0047-i*.00034]),6),'foliage',0x768751);
     for(let j=1;j<points.length;j++) {
       const s=j%2===0?-1:1,p=points[j],base=add3(p,[s*.032,.009,.022]);
