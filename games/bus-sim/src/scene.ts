@@ -20,6 +20,8 @@ import { aimSmoothing, chaseSmoothing } from './camera';
 import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalPlatformPaintAudit, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
 import { applyLights, resolveLights, type LightState } from './lights';
 import { roadLabelPlan } from './road-labels';
+import { BuildingNameIndex } from './building-labels';
+import { crossLabelPlan } from './cross-labels';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -153,6 +155,8 @@ export class BusScene {
   private environmentTexture: THREE.Texture | null = null;
   private readonly landmarkIds: Set<string>;
   private readonly roadNames?: BusRoadNames;
+  /** 0.4.25: named OSM buildings from the loaded chunks, grouped by way id. */
+  private readonly buildingNames = new BuildingNameIndex();
   private readonly assetUrl?: AssetResolver;
   private readonly stopHeadings = new Map<string, number>();
   private auditing = false;
@@ -1847,6 +1851,7 @@ export class BusScene {
       recordFetch(result.networkMs, result.parseMs, result.bytes);
       if (this.disposed) return result.data;
       this.chunkData.set(chunk.key, result.data);
+      this.buildingNames.addChunk(result.data.key, result.data.buildings);
       this.chunkDataPending.delete(chunk.key);
       setChunkCounts(this.manifest.chunks.length, this.chunkData.size, this.stream?.loadedCount ?? 0);
       return result.data;
@@ -2146,6 +2151,58 @@ export class BusScene {
       if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
       labels.push({
         id: `road:${item.wayId}`, wayId: item.wayId, name: item.name, rank: item.rank,
+        u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
+        distanceM: Math.round(world.distanceTo(this.camera.position)),
+        opacity: item.opacity,
+      });
+    }
+    return labels;
+  }
+
+  /**
+   * 0.4.25: named buildings from the loaded chunk data. The name is the OSM `name`
+   * copied by build-packs; an unnamed building is never labelled. Carved pieces are
+   * grouped by way id (see building-labels.ts), so one building gets one label. This
+   * method only filters/projects; the shared label plan owns the 4-building cap,
+   * distance/area ordering and the screen-overlap pass.
+   */
+  buildingLabels(snapshot: BusSnapshot, maxDistanceM = 360) {
+    const labels: { id: string; name: string; areaM2: number; u: number; v: number; distanceM: number; opacity: number }[] = [];
+    for (const building of this.buildingNames.near(snapshot.x, snapshot.y, maxDistanceM)) {
+      // Keep a roof label of a very tall tower inside the upper frame; a 200 m building
+      // projected at its full height would be culled and the tower would go unnamed.
+      const height = Math.max(6, Math.min(60, building.height * 0.85));
+      const world = new THREE.Vector3(building.x, height, -building.y);
+      const projected = world.clone().project(this.camera);
+      if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
+      labels.push({
+        id: building.id, name: building.name, areaM2: building.areaM2,
+        u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
+        distanceM: Math.round(world.distanceTo(this.camera.position)),
+        opacity: Math.max(0.35, Math.min(1, (maxDistanceM - building.distanceM) / 120)),
+      });
+    }
+    return labels;
+  }
+
+  /**
+   * 0.4.25: the named cross road the bus is approaching. The pack already stores the
+   * label anchor 6–8 m outside the junction corner on the side where the cross road
+   * continues; `crossLabelPlan` keeps only the 80 m approach window and at most one
+   * crossing. This method projects the anchor into screen space.
+   */
+  crossLabels(snapshot: BusSnapshot) {
+    const labels: {
+      id: string; wayId: string; name: string; rank: number; atM: number; alongM: number;
+      u: number; v: number; distanceM: number; opacity: number;
+    }[] = [];
+    for (const item of crossLabelPlan(this.roadNames?.crossings ?? [], snapshot.distance)) {
+      const world = new THREE.Vector3(item.anchor.x, 3, -item.anchor.y);
+      const projected = world.clone().project(this.camera);
+      if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
+      labels.push({
+        id: `cross:${item.wayId}:${item.atM}`, wayId: item.wayId, name: item.name, rank: item.rank,
+        atM: item.atM, alongM: item.alongM,
         u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
         distanceM: Math.round(world.distanceTo(this.camera.position)),
         opacity: item.opacity,

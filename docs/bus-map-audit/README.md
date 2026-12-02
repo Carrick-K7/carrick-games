@@ -60,5 +60,6 @@ GAP_EVIDENCE=1 npx playwright test games/bus-sim/tests/gap-evidence.spec.ts
 | 日期 | 从 → 到 | 原因 | 口径/阈值 | 数值 |
 |---|---|---|---|---|
 | 2026-12-02 | `audit-0.4.19.json` → `audit-0.4.23.json` | 0.4.23 给 driving pack 的每个信号加了 `roadWidthM` 字段（停止线/斑马线按车行道宽裁），`public/packs/*.json` 输入哈希随之变化，门禁按契约要求重跑全量审计 | **阈值与口径一个字未动**（`audit-thresholds.json` 只改 `audit` 指针） | 与 0.4.19 基线**逐项相同**（totals diff 为空）：2,927 ways / 843.1 km / 82,902 采样、coverage 100%、visible 99.994%、missing/phantom/buildingOverlap/junction 全 0 |
+| 2026-12-03 | `audit-0.4.23.json` → `audit-0.4.25.json` | 0.4.25 在 chunk building 里写入 OSM `name`（长港 417 个 chunk 一并重建）并在 road-names pack 增加 `crossings`，`public/packs/*.json` 输入哈希随之变化，门禁按契约要求重跑全量审计 | **阈值与口径一个字未动**（`audit-thresholds.json` 只改 `audit` 指针） | 与 0.4.19 基线**逐项相同**（totals diff 为空）：2,927 ways / 843.1 km / 82,902 采样、coverage 100%、visible 99.994%、missing/phantom/buildingOverlap/junction 全 0 |
 
 机器复核方式：`python3 - <<'PY'` 比对新旧报告 `totals` 全部键，或直接看 `git show <换指针提交> -- docs/bus-map-audit/` 里只出现指针与新报告文件。

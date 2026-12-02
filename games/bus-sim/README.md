@@ -1,4 +1,24 @@
-# Carrick Bus Sim · 深圳公交（0.4.20）
+# Carrick Bus Sim · 深圳公交（0.4.25）
+
+## 0.4.25：运行期标签三分（建筑/当前道路/路口横路）+ 手机复位键（W79）
+
+**A. 同屏标签 6 个：建筑 ≤4、当前道路 ≤3、路口横路 ≤1。** 标签仍由 `src/label-plan.ts` 统一决策，纯函数可单测：类型优先级是绝对的 **路口横路 > 当前道路 > 建筑名**；同类型内建筑按「距离近 → footprint 面积大」排序，DOM 重叠剔除按这个顺序进行，所以重叠时留下的是更近/更大的那块。0.4.20 的可读性规则不变：可见文本不足 2 个字符（含空串、单个 `…`）整块不画，同名文本只保留最强者。
+
+**B. 建筑名只来自 chunk 的 OSM `name`。** `build-packs.mjs` 把 OSM building way 的 `name`（只有真有名字才写）写进 chunk building；运行期 `src/building-labels.ts` 按 OSM way id 合并被路面裁切出的多个片段，footprint 面积累加、质心按面积加权，所以一栋楼只有一块牌子，无名建筑永远不出现。标签锚点是建筑质心上方 `min(60 m, 0.85×height)`（高楼顶部不会被裁出画面）。6 条线抽样：1,259 栋建筑里 716 栋带 OSM 名（这是数据事实，不是补名）。
+
+**C. 路口横路名来自真实共享节点交叉。** `build-road-names.mjs` 在冻结 OSM 走廊里找与主线**共用 OSM 节点**的具名可行驶道路，排除主线自身 way、同名的并线/Y 口、桥/隧道/分层道路、交角 <30°；同一路名在 40 m 内只保留一条。pack 新增 `crossings` 字段：`name / atM（交点里程）/ anchorM / headingDeg（从路口指向锚点的横路方向）/ mainHeadingDeg（算锚点用的主线腿方向）/ anchor / intersection（局部 ENU）/ mainWidthM / edgeGapM`。锚点在主线右转/道路实际延伸的那一侧、路口角外侧 **7 m**（`edgeGapM` 恒为 7，锚点坐标已含主路半宽/交角修正）。运行期 `src/cross-labels.ts` 只取「车前方 0–80 m」且最多 1 个；同一路口先取道路等级高者，否则取最近路口；80 m 边缘 12 m 渐入。6 条线共 36–60 个横路交叉（M288 36/37、M198 53/60、M584 48/44，去/回）。
+
+**D. 手机复位键修复。** 390 宽下 shell 右上 help/menu 按钮簇约 160 px，0.4.24 的 `.bus-game-ui .hud-bar { right: 8px }` 会把复位键压在按钮下面。`src/style.css` 改为手机宽度下顶栏 `right: 165px`、内容左对齐，复位键落在按钮簇左侧空档；1280 桌面仍走 `right: 150px`。真实 390×844 视口断言 `resetCovered=false` 且 Playwright 真点击复位生效；1280 不回归。
+
+**E. 审计。** 新 `crossings` 字段改变了 `public/packs/*.json` 输入哈希，按既有流程重跑全量 `MAP_AUDIT=1`，七项 totals 与 0.4.19 基线逐项相同后换 `audit-thresholds.json` 指针；阈值与口径未动。
+
+**断言**：
+- `tests/label-plan.test.ts`：三类上限/总 6、跨类型绝对优先级、建筑距离+面积排序、同名去重、可读性。
+- `tests/building-labels.test.ts`：shoelace 面积/质心、跨 chunk 合并、无名不标、真实 chunk 抽样。
+- `tests/cross-labels.test.ts`：80 m 窗口、最多 1 个、渐入；真实 pack 用 OSM 库逐条重算共享节点、非主线 way、交角 ≥30°、锚点 6–8 m 外、里程/方向。
+- `tests/labels-0425.spec.ts`：真实构建 shell 六条线各看到一个横路牌；建筑牌来源与 ≤4；390/1280 复位键可见可点、390 顶栏右侧 ≥165 px、无横向溢出。
+- 0.4.20 的 `w66-terminal-polish.spec.ts`、0.4.16 的 `road-labels-059.spec.ts` 同步到新上限（总数 6、建筑 4、横路 1，旧 4/3/3 契约已被 0.4.25 规格替换）。
+
 
 ## 0.4.20：场站三处观感（W66：空标签 / 平台标线 / 近景窗带）
 

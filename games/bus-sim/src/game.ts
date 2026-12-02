@@ -190,6 +190,8 @@ export class BusGame extends BaseGame {
       diagnostics: () => this.getDiagnostics(),
       landmarkLabels: () => (this.scene && this.simulation ? this.scene.landmarkLabels(this.simulation.snapshot()) : null),
       roadLabels: () => (this.scene && this.simulation ? this.scene.roadLabels(this.simulation.snapshot()) : null),
+      buildingLabels: () => (this.scene && this.simulation ? this.scene.buildingLabels(this.simulation.snapshot()) : null),
+      crossLabels: () => (this.scene && this.simulation ? this.scene.crossLabels(this.simulation.snapshot()) : null),
       pauseState: () => ({ paused: this.getDiagnostics().paused, pauseSource: this.pauseSource, overlayOpen: this.overlayOpen }),
       lights: () => this.scene?.lightsSnapshot() ?? null,
       doorSide: () => this.scene?.doorWorldSide() ?? null,

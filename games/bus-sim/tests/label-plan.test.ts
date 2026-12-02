@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { labelPriority, planLabels, visibleLabelText, type LabelCandidate } from '../src/label-plan';
+import { LABEL_LIMITS, labelPriority, planLabels, visibleLabelText, type LabelCandidate } from '../src/label-plan';
 
 /**
- * 0.4.20 W66-1: a plate showing only "…" (or nothing) must never reach the screen, and
- * competing labels resolve by distance/main-road priority instead of pool order.
+ * 0.4.25 label policy. The 0.4.20 half (readability, one text once) is unchanged; the new
+ * contract is three kinds sharing six plates: cross road ≤1, current road ≤3, building ≤4,
+ * and the absolute priority order cross > road > building. Buildings are ordered by
+ * distance and, at equal distance, by larger footprint area.
  */
 const candidate = (patch: Partial<LabelCandidate> & { id: string }): LabelCandidate => ({
-  name: patch.id, kind: 'landmark', distanceM: 100, u: 0.5, v: 0.5, opacity: 1, ...patch,
+  name: patch.id, kind: 'building', distanceM: 100, u: 0.5, v: 0.5, opacity: 1, ...patch,
 });
 
-describe('0.4.20 floating-label policy', () => {
+describe('0.4.25 floating-label policy', () => {
+  it('uses the 0.4.25 budget: 6 total, 4 buildings, 1 cross road, 3 roads', () => {
+    expect(LABEL_LIMITS).toEqual({ total: 6, building: 4, cross: 1, road: 3, maxChars: 22 });
+  });
+
   it('hides names with fewer than two visible characters', () => {
     for (const text of ['', ' ', '\n\t', '…', '⋯', '·', 'A', '福', '1', '—']) {
       expect(visibleLabelText(text), JSON.stringify(text)).toBeNull();
@@ -33,40 +39,72 @@ describe('0.4.20 floating-label policy', () => {
     expect(planned.map(item => item.text)).toEqual(['福华路']);
   });
 
-  it('prefers the nearer label and the main road when slots conflict', () => {
+  it('orders cross road > current road > building regardless of raw distance', () => {
     const planned = planLabels([
-      candidate({ id: 'near-landmark', name: '近处地标', distanceM: 30 }),
-      candidate({ id: 'far-landmark', name: '远处地标', distanceM: 240 }),
-      candidate({ id: 'second-road', name: '次干路', kind: 'road', rank: 3, distanceM: 26 }),
-      candidate({ id: 'main-road', name: '深南大道', kind: 'road', rank: 1, distanceM: 60 }),
+      candidate({ id: 'building-near', name: '近处大楼', distanceM: 5, areaM2: 900 }),
+      candidate({ id: 'road-far', name: '深南大道', kind: 'road', rank: 1, distanceM: 220 }),
+      candidate({ id: 'cross-far', name: '贝尔路', kind: 'cross', alongM: 79, distanceM: 79 }),
     ]);
-    // 4 slots: the main road outranks the far landmark, which is dropped by the budget.
-    expect(planned.map(item => item.text)).toEqual(['深南大道', '次干路', '近处地标', '远处地标']);
-    expect(planned[0].text).toBe('深南大道'); // rank-1 reach advantage (90 − 80 = 10)
-    expect(planned[1].text).toBe('次干路');    // 26 − 20 = 6 … both roads lead
-    expect(labelPriority({ kind: 'landmark', distanceM: 30 })).toBe(30);
-    expect(labelPriority({ kind: 'road', rank: 1, distanceM: 60 })).toBe(-20);
-    expect(labelPriority({ kind: 'road', rank: 2, distanceM: 90 })).toBe(40);
+    expect(planned.map(item => item.kind)).toEqual(['cross', 'road', 'building']);
+    expect(labelPriority({ kind: 'cross', distanceM: 79 })).toBeLessThan(labelPriority({ kind: 'road', rank: 1, distanceM: 220 }));
+    expect(labelPriority({ kind: 'road', rank: 1, distanceM: 220 })).toBeLessThan(labelPriority({ kind: 'building', distanceM: 5 }));
   });
 
-  it('caps roads, landmarks and the total; duplicate texts collapse', () => {
+  it('caps buildings at 4 and cross roads at 1, keeping the nearest building plates', () => {
+    const planned = planLabels([
+      ...Array.from({ length: 6 }, (_, index) => candidate({ id: `b${index}`, name: `建筑${index}`, distanceM: 100 + index })),
+      candidate({ id: 'cross-a', name: '横路甲', kind: 'cross', alongM: 40 }),
+      candidate({ id: 'cross-b', name: '横路乙', kind: 'cross', alongM: 50 }),
+    ]);
+    expect(planned.filter(item => item.kind === 'building')).toHaveLength(4);
+    expect(planned.filter(item => item.kind === 'cross')).toHaveLength(1);
+    expect(planned.find(item => item.kind === 'cross')!.text).toBe('横路甲');
+    expect(planned.map(item => item.text)).not.toContain('建筑4');
+    expect(planned.map(item => item.text)).not.toContain('建筑5');
+  });
+
+  it('keeps the total at six when all three kinds compete', () => {
+    const planned = planLabels([
+      ...Array.from({ length: 4 }, (_, index) => candidate({ id: `b${index}`, name: `建筑${index}`, distanceM: 20 + index })),
+      ...Array.from({ length: 3 }, (_, index) => candidate({ id: `r${index}`, name: `道路${index}`, kind: 'road', rank: 2, distanceM: 10 + index })),
+      candidate({ id: 'cross', name: '临近横路', kind: 'cross', alongM: 30 }),
+    ]);
+    expect(planned).toHaveLength(6);
+    expect(planned.filter(item => item.kind === 'cross')).toHaveLength(1);
+    expect(planned.filter(item => item.kind === 'road')).toHaveLength(3);
+    expect(planned.filter(item => item.kind === 'building')).toHaveLength(2);
+  });
+
+  it('orders buildings by distance, then larger footprint area, and drops unnamed ones', () => {
+    const planned = planLabels([
+      candidate({ id: 'far-large', name: '远处大裙楼', distanceM: 180, areaM2: 9000 }),
+      candidate({ id: 'near-small', name: '近处小楼', distanceM: 60, areaM2: 120 }),
+      candidate({ id: 'same-distance-small', name: '同距小楼', distanceM: 120, areaM2: 200 }),
+      candidate({ id: 'same-distance-large', name: '同距大楼', distanceM: 120, areaM2: 2600 }),
+      candidate({ id: 'unnamed', name: '   ', distanceM: 10 }),
+    ]);
+    expect(planned.map(item => item.text)).toEqual(['近处小楼', '同距大楼', '同距小楼', '远处大裙楼']);
+  });
+
+  it('collapses duplicate visible texts across kinds and keeps the stronger kind', () => {
+    const planned = planLabels([
+      candidate({ id: 'road', name: '福华路', kind: 'road', rank: 2, distanceM: 20 }),
+      candidate({ id: 'cross', name: '福华路', kind: 'cross', alongM: 40 }),
+      candidate({ id: 'building', name: '福华路', distanceM: 30 }),
+    ]);
+    expect(planned.map(item => item.text)).toEqual(['福华路']);
+    expect(planned[0].kind).toBe('cross');
+  });
+
+  it('caps roads at 3 and still keeps one per name', () => {
     const planned = planLabels([
       candidate({ id: 'road-1', name: '福华路', kind: 'road', rank: 2, distanceM: 10 }),
       candidate({ id: 'road-2', name: '福华路', kind: 'road', rank: 2, distanceM: 20 }),
       candidate({ id: 'road-3', name: '福田路', kind: 'road', rank: 2, distanceM: 30 }),
-      candidate({ id: 'landmark-1', name: '皇庭广场', distanceM: 15 }),
-      candidate({ id: 'landmark-2', name: '会展中心', distanceM: 25 }),
-      candidate({ id: 'landmark-3', name: '市民中心', distanceM: 35 }),
-      candidate({ id: 'landmark-4', name: '莲花山', distanceM: 45 }),
+      candidate({ id: 'road-4', name: '新洲路', kind: 'road', rank: 1, distanceM: 40 }),
+      candidate({ id: 'road-5', name: '益田路', kind: 'road', rank: 1, distanceM: 50 }),
     ]);
-    expect(planned).toHaveLength(4);
-    expect(planned.filter(item => item.kind === 'road')).toHaveLength(2); // duplicate 福华路 collapsed
-    expect(planned.filter(item => item.kind === 'landmark')).toHaveLength(2);
+    expect(planned.filter(item => item.kind === 'road')).toHaveLength(3);
     expect(new Set(planned.map(item => item.text)).size).toBe(planned.length);
-
-    const roadsOnly = planLabels(
-      Array.from({ length: 6 }, (_, index) => candidate({ id: `r${index}`, name: `道路${index}`, kind: 'road', rank: 2, distanceM: index })),
-    );
-    expect(roadsOnly.filter(item => item.kind === 'road')).toHaveLength(3);
   });
 });

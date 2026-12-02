@@ -71,17 +71,17 @@ async function visibleLabels(page: import('@playwright/test').Page) {
           rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
         };
       });
-    // 0.4.24 三区仪表：.hud 是全屏容器，不能再当遮挡矩形；按三个可见面板分别判。
-    const panel = (selector: string) => {
-      const element = document.querySelector<HTMLElement>(selector);
-      if (!element) return null;
-      const rect = element.getBoundingClientRect();
-      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
-    };
-    const hudPanels = [panel('.hud-bar'), panel('.hud-next-card'), panel('.controls')].filter(Boolean) as { left: number; right: number; top: number; bottom: number }[];
+    // 0.4.24 moved the HUD panels out of one card: `.hud` is the full-screen layer.
+    // The painted blockers are the top bar, the next-stop card and the bottom controls.
+    const hud = ['.hud-bar', '.hud-next-card', '.controls']
+      .map(selector => document.querySelector<HTMLElement>(selector))
+      .filter((element): element is HTMLElement => Boolean(element) && !element.hidden)
+      .map(element => element.getBoundingClientRect().toJSON());
+    const controls = document.querySelector<HTMLElement>('.controls')!.getBoundingClientRect();
     return {
-      roads: read('.road-label'), landmarks: read('.landmark-label'),
-      hudPanels,
+      roads: read('.road-label'), buildings: read('.landmark-label'), crossRoads: read('.cross-label'),
+      hud,
+      controls: { left: controls.left, right: controls.right, top: controls.top, bottom: controls.bottom },
     };
   });
 }
@@ -117,10 +117,11 @@ test('W59 road labels are named main roads only, readable and capped with landma
       for (const item of state) expect(allowed.has(item.name), `${line} projected "${item.name}" must be a named main road`).toBe(true);
 
       const labels = await visibleLabels(page);
-      const total = labels.roads.length + labels.landmarks.length;
-      expect(total, `${line} shared label budget`).toBeLessThanOrEqual(4);
+      const total = labels.roads.length + labels.buildings.length + labels.crossRoads.length;
+      expect(total, `${line} shared label budget`).toBeLessThanOrEqual(6);
       expect(labels.roads.length, `${line} road label cap`).toBeLessThanOrEqual(3);
-      expect(labels.landmarks.length, `${line} landmark cap`).toBeLessThanOrEqual(3);
+      expect(labels.buildings.length, `${line} building label cap`).toBeLessThanOrEqual(4);
+      expect(labels.crossRoads.length, `${line} cross-road label cap`).toBeLessThanOrEqual(1);
       const names = labels.roads.map(item => item.text);
       expect(new Set(names).size, `${line} no duplicate road names`).toBe(names.length);
       for (const road of labels.roads) {
@@ -128,7 +129,8 @@ test('W59 road labels are named main roads only, readable and capped with landma
         expect(road.font, `${line} road label font`).toBeGreaterThanOrEqual(12);
         expect(road.opacity, `${line} road label fade`).toBeGreaterThan(0);
         expect(road.opacity, `${line} road label fade`).toBeLessThanOrEqual(1);
-        expect(labels.hudPanels.some(panel => overlaps(road.rect, panel)), `${line} road label must not cover the HUD`).toBe(false);
+        expect(labels.hud.some(block => overlaps(road.rect, block)), `${line} road label must not cover the HUD`).toBe(false);
+        expect(overlaps(road.rect, labels.controls), `${line} road label must not cover the controls`).toBe(false);
       }
       for (let index = 0; index < labels.roads.length; index++) {
         for (let other = index + 1; other < labels.roads.length; other++) {
@@ -173,10 +175,10 @@ test('W59 screenshot with multiple road labels and distance fade sampled', async
   await page.waitForTimeout(500);
   await place(page, best.distance);
   const phone = await visibleLabels(page);
-  expect(phone.roads.length + phone.landmarks.length, 'phone label budget').toBeLessThanOrEqual(4);
+  expect(phone.roads.length + phone.buildings.length + phone.crossRoads.length, 'phone label budget').toBeLessThanOrEqual(6);
   for (const road of phone.roads) {
     expect(road.font, 'phone road label font').toBeGreaterThanOrEqual(12);
-    expect(phone.hudPanels.some(panel => overlaps(road.rect, panel)), 'phone road label must not cover the HUD').toBe(false);
+    expect(phone.hud.some(block => overlaps(road.rect, block)), 'phone road label must not cover the HUD').toBe(false);
   }
   await page.screenshot({ path: join(evidenceDir, 'road-labels-m198-390.png') });
 });

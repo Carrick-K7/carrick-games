@@ -68,7 +68,14 @@ export interface RoadSegment {
   a: SimPoint; b: SimPoint; width: number; highway: string; source: string;
   oneway?: boolean; lanes?: number; laneWidth?: number;
 }
-export interface BuildingBlock { id: string; polygon: SimPoint[]; height: number; source: string }
+export interface BuildingBlock {
+  id: string;
+  polygon: SimPoint[];
+  height: number;
+  source: string;
+  /** OSM `name`, copied verbatim by build-packs only when the way has one. */
+  name?: string;
+}
 export interface ChunkData { key: string; roads: RoadSegment[]; buildings: BuildingBlock[]; stops: RoadStop[] }
 interface SimPoint { x: number; y: number }
 export type AssetResolver = (path: string) => string;
@@ -84,6 +91,38 @@ export interface RoadNameSpan {
   startM: number;
   endM: number;
 }
+/** A named cross road at a real (shared-node) junction with the driven route. */
+export interface CrossRoadSpan {
+  wayId: string;
+  /** OSM `name`, copied verbatim from the crossing way. */
+  name: string;
+  highway: string;
+  /** Build-time class priority, same scale as RoadNameSpan. */
+  rank: number;
+  /** Mileage of the intersection with the driven lane, metres. */
+  atM: number;
+  /** Mileage of the label anchor projected back onto the driven lane, metres. */
+  anchorM: number;
+  /**
+   * Direction from the intersection towards the anchor, degrees in local ENU
+   * (0 = +x east, 90 = +y north). Always the side where the cross road continues
+   * (right-hand side of travel when it continues both ways).
+   */
+  headingDeg: number;
+  /**
+   * Direction of the main-route leg the anchor was measured against, degrees in local
+   * ENU. At a sharp corner the route has two legs; this records which one was used.
+   */
+  mainHeadingDeg: number;
+  /** Local ENU point 6–8 m outside the junction corner on the anchor side. */
+  anchor: { x: number; y: number };
+  /** Local ENU intersection point on the main-route centreline. */
+  intersection: { x: number; y: number };
+  /** Main carriageway width used for the corner offset, metres. */
+  mainWidthM: number;
+  /** Distance from the main-carriageway edge to the anchor along the cross road, 6–8 m. */
+  edgeGapM: number;
+}
 /** Derived, frozen road-name pack. The runtime never reads OSM. */
 export interface BusRoadNames {
   schemaVersion: 1;
@@ -93,6 +132,11 @@ export interface BusRoadNames {
   sampleSpacingM: number;
   totalM: number;
   spans: RoadNameSpan[];
+  /**
+   * Named cross roads at real junctions, sorted by `atM`. 0.4.25 added the field; an
+   * older pack without it simply shows no cross-road label.
+   */
+  crossings?: CrossRoadSpan[];
 }
 
 /**
@@ -234,6 +278,23 @@ export async function loadBusData(requestedLine?: string, signal?: AbortSignal, 
     else check(Math.abs(span.startM - roadNames.spans[index - 1].endM) <= 0.02, `line ${line.id} road span ${index} gap`);
   });
   check(Math.abs(roadNames.spans[roadNames.spans.length - 1].endM - roadNames.totalM) <= 0.02, `line ${line.id} road names do not end at the route end`);
+  const crossings = roadNames.crossings ?? [];
+  check(Array.isArray(crossings), `line ${line.id} cross roads`);
+  crossings.forEach((cross, index) => {
+    check(typeof cross.wayId === 'string' && cross.wayId.length > 0, `line ${line.id} cross ${index} wayId`);
+    check(typeof cross.name === 'string' && cross.name.trim().length > 0, `line ${line.id} cross ${index} name`);
+    check(typeof cross.highway === 'string' && cross.highway.length > 0, `line ${line.id} cross ${index} highway`);
+    check(Number.isInteger(cross.rank) && cross.rank >= 0 && cross.rank <= 9, `line ${line.id} cross ${index} rank`);
+    check(Number.isFinite(cross.atM) && cross.atM >= 0 && cross.atM <= roadNames.totalM + 1, `line ${line.id} cross ${index} atM`);
+    check(Number.isFinite(cross.anchorM) && cross.anchorM >= 0 && cross.anchorM <= roadNames.totalM + 1, `line ${line.id} cross ${index} anchorM`);
+    check(Number.isFinite(cross.headingDeg), `line ${line.id} cross ${index} heading`);
+    check(Number.isFinite(cross.mainHeadingDeg), `line ${line.id} cross ${index} main heading`);
+    check(Boolean(cross.anchor) && Number.isFinite(cross.anchor.x) && Number.isFinite(cross.anchor.y), `line ${line.id} cross ${index} anchor`);
+    check(Boolean(cross.intersection) && Number.isFinite(cross.intersection.x) && Number.isFinite(cross.intersection.y), `line ${line.id} cross ${index} intersection`);
+    check(Number.isFinite(cross.mainWidthM) && cross.mainWidthM >= 2 && cross.mainWidthM <= 100, `line ${line.id} cross ${index} main width`);
+    check(Number.isFinite(cross.edgeGapM) && cross.edgeGapM >= 6 && cross.edgeGapM <= 8, `line ${line.id} cross ${index} edge gap`);
+    if (index) check(cross.atM >= crossings[index - 1].atM, `line ${line.id} cross ${index} mileage order`);
+  });
   check(slope && slope.schemaVersion === 1 && slope.id === line.id, `line ${line.id} slope identity`);
   check(slope.spacingM === 10, `line ${line.id} slope spacing`);
   check(Number.isFinite(slope.totalM) && Math.abs(slope.totalM - routeLength) <= 1, `line ${line.id} slope total differs from route`);

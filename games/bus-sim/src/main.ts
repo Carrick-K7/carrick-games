@@ -152,6 +152,8 @@ async function bootstrap() {
       getState: () => (simulation && scene ? { ...simulation.snapshot(), ...scene.diagnostics(), performance: scene.performanceSnapshot(), drivingBasis: data?.driving.basis, signalTiming: data?.driving.signalTiming, line: data?.line.id, paused: !simulation.snapshot().running && !simulation.snapshot().finished, pauseSource } : null),
       landmarkLabels: () => (scene && simulation ? scene.landmarkLabels(simulation.snapshot()) : null),
       roadLabels: () => (scene && simulation ? scene.roadLabels(simulation.snapshot()) : null),
+      buildingLabels: () => (scene && simulation ? scene.buildingLabels(simulation.snapshot()) : null),
+      crossLabels: () => (scene && simulation ? scene.crossLabels(simulation.snapshot()) : null),
       step(seconds: number) {
         if (!simulation || !scene) throw new Error('bus not ready');
         if (!Number.isFinite(seconds) || seconds < 0 || seconds > 7200) throw new Error('Step must be within 0–7200 seconds');
