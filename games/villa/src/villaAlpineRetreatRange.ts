@@ -94,68 +94,157 @@ export function villaAlpineSurfaceHeight(x: number,z: number): number | null {
   const h=sample(survey(),x,z); return h>foot+.003 ? h : null;
 }
 
-const sunX=-Math.SQRT1_2, sunZ=Math.SQRT1_2;
-function grazingVisibility(field:Float32Array,x:number,y:number,z:number) {
-  let slope=-2;
-  for (let run=8;run<330;run+=run<72?6:13) {
-    const ax=x+sunX*run,az=z+sunZ*run;
-    if(ax<minX||az>maxZ) break;
-    slope=Math.max(slope,(sample(field,ax,az)-y)/run);
+// The same broad SW key models the stone all day. Trace its actual obstruction;
+// the soft penumbra spans the uncertainty of an eight-metre survey station.
+const sunX = -Math.SQRT1_2, sunZ = Math.SQRT1_2, keyRise = .80;
+function terrainVisibility(field: Float32Array, x: number, y: number, z: number) {
+  let horizon = -2;
+  for (let run=8; run<330; run+=run<72?6:13) {
+    const ax=x+sunX*run, az=z+sunZ*run;
+    if (ax<minX || az>maxZ) break;
+    horizon=Math.max(horizon,(sample(field,ax,az)-y)/run);
   }
-  return smooth((.205-slope)/.094); // 9° low sun; soften only the penumbra at this terrain resolution.
+  return smooth((keyRise+.13-horizon)/.26);
 }
+
+/** The source chutes already cut into the relief above. They carry a narrow
+ * tongue of old snow down to the widening fan; beyond the fan it melts out. */
+function chuteLoad(x: number, z: number) {
+  let load=0;
+  for (const [ax,az,bx,bz,w] of couloirs) {
+    const dx=bx-ax, dz=bz-az, len2=dx*dx+dz*dz;
+    const t=((x-ax)*dx+(z-az)*dz)/len2;
+    if (t<=0 || t>=1) continue;
+    const side=Math.abs((x-ax)*dz-(z-az)*dx)/Math.sqrt(len2);
+    const floor=1-smooth(side/(w*(.44+.72*t)));
+    load=Math.max(load,floor*smooth(t/.12)*smooth((1-t)/.23));
+  }
+  return load;
+}
+
+// Each field carries its height (x) and analytic gradient per survey metre
+// (yzw). Differencing a narrow joint between fragment lanes makes its normal
+// alternate in screen-sized steps, especially along the grazing cockpit view.
+const alpineRelief = /* glsl */`
+  float alpineHash(vec2 p) {
+    vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    return fract((h.x+h.y)*h.z);
+  }
+  vec4 alpineField(vec2 p,vec3 axisX,vec3 axisY) {
+    vec2 i=floor(p), f=fract(p), w=f*f*(3.-2.*f), dw=6.*f*(1.-f);
+    float a=alpineHash(i), b=alpineHash(i+vec2(1.,0.));
+    float c=alpineHash(i+vec2(0.,1.)), d=alpineHash(i+vec2(1.,1.));
+    float bottom=mix(a,b,w.x), top=mix(c,d,w.x);
+    return vec4(mix(bottom,top,w.y),axisX*(dw.x*mix(b-a,d-c,w.y))+axisY*(dw.y*(top-bottom)));
+  }
+  vec4 alpineGroove(vec4 field,float center,float width,vec3 dx,vec3 dy) {
+    // Add the projected pixel variance to the width of THIS hollow. A narrow
+    // seam fades into the rock under minification; the massif itself stays sharp.
+    vec2 footprint=vec2(dot(field.yzw,dx),dot(field.yzw,dy));
+    float offset=field.x-center, variance=width*width+dot(footprint,footprint)/12.;
+    float hollow=width*inversesqrt(variance)*exp(-.5*offset*offset/variance);
+    return vec4(hollow,field.yzw*(-hollow*offset/variance));
+  }
+  vec3 alpineReliefNormal(vec3 n,vec3 gradient,float resolved) {
+    vec3 tangent=gradient-n*dot(gradient,n);
+    return normalize(n-tangent*(resolved/max(1.,length(tangent)/.49)));
+  }`;
+
 function rangeMaterial() {
-  // Irradiances are linear-light RGB. Actual snow/stone albedo, normals and the
-  // measured obstruction toward the SW decide which facets catch golden light.
-  const sky={value:new THREE.Vector3()}, beam={value:new THREE.Vector3()}, sun={value:new THREE.Vector3()};
+  const sky={value:new THREE.Vector3()}, beam={value:new THREE.Vector3()};
+  const sun={value:new THREE.Vector3(sunX,keyRise,sunZ).normalize()};
   const air={value:new THREE.Vector3()}, climate={value:new THREE.Vector3()};
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.99});
-  // The bottom is literally the same rough-grass BRDF, native lighting and
-  // camera's current fog as the county it enters. Only uplifted rock/snow exit
-  // the short local fog layer. This also works from the opposite side in flight.
-  const vary='varying vec3 alpineN; varying vec3 stoneP; varying vec3 facies; varying float ridgeDistance;';
-  material.customProgramCacheKey=()=>'alpine/divide-and-native-foreland-v1';
+  material.name='alpine / silver firn and slate';
+  material.customProgramCacheKey=()=>'alpine/silver-firn-v3';
+  // These unique, static sectors are already in survey metres. Snow and rock
+  // use the same positions but not the same shading normals. vViewPosition is
+  // Three's actual per-pass camera space (including the reverse view in flight).
+  const vary='varying vec3 alpineN, stoneP, facies, firn;';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{alpineSky:sky,alpineBeam:beam,alpineSun:sun,alpineAir:air,alpineClimate:climate});
-    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>\nattribute vec3 alpineGround; ${vary}`)
-      .replace('#include <project_vertex>',`#include <project_vertex>\nalpineN=normal; stoneP=position; facies=alpineGround; ridgeDistance=length(mvPosition.xyz);`);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>\n${vary}\nuniform vec3 alpineSky,alpineBeam,alpineSun,alpineAir,alpineClimate;`)
-      .replace('#include <opaque_fragment>',`// The V-shaped snow chutes lie BETWEEN actual projecting ribs.
-        vec3 face=normalize(cross(dFdx(stoneP),dFdy(stoneP)));
-        vec3 slope=normalize(mix(normalize(alpineN),face*(face.y<0.?-1.:1.),.45));
-        float joint=sin(stoneP.x*.217-stoneP.z*.133+stoneP.y*.093+1.7*sin(stoneP.z*.056));
-        float bedding=sin(stoneP.y*.27+stoneP.x*.105+stoneP.z*.077+1.9*sin(stoneP.x*.041));
-        float rough=min(smoothstep(-.35,.84,joint),smoothstep(-.42,.79,bedding));
-        float snow=smoothstep(.10,.79,min(facies.x,smoothstep(.50,.77,slope.y))+.15*bedding-.33*rough);
-        vec3 shale=mix(vec3(.117,.137,.163),vec3(.34,.322,.287),.24+.41*rough+.19*bedding);
-        vec3 albedo=mix(shale,vec3(.91,.94,.96),snow);
-        float visibility=mix(1.,facies.y*(.56+.44*smoothstep(28.,133.,stoneP.y)),alpineClimate.x);
-        float direct=max(dot(slope,alpineSun),0.)*visibility;
-        vec3 fill=alpineSky*(.53+.42*slope.y);
-        vec3 reflected=albedo*(fill+alpineBeam*direct);
-        float low=1.-smoothstep(14.,110.,stoneP.y),farAir=smoothstep(195.,1600.,ridgeDistance);
-        float mist=clamp(.021+.19*low+.23*farAir+alpineClimate.y*(.40+.40*farAir+.14*low),0.,.94);
-        float high=smoothstep(.4,37.+5.*joint,facies.z);
-        outgoingLight=mix(outgoingLight,mix(reflected,alpineAir,mist),high);
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>\nattribute vec3 alpineGround, alpineFirn; ${vary}`)
+      .replace('#include <project_vertex>',`#include <project_vertex>\nalpineN=normal; stoneP=position; facies=alpineGround; firn=alpineFirn;`);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>\n${vary}\nuniform vec3 alpineSky,alpineBeam,alpineSun,alpineAir,alpineClimate;\n${alpineRelief}`)
+      .replace('#include <opaque_fragment>',`
+        const vec3 bedX=vec3(.83,-.18,.30), bedY=vec3(-.27,.41,.64);
+        vec2 jointPlane=vec2(dot(stoneP,bedX),dot(stoneP,bedY));
+        vec4 slab=alpineField(jointPlane*.043,.043*bedX,.043*bedY);
+        vec4 chip=alpineField(jointPlane*vec2(.17,.13)+vec2(1.6,-.8)*slab.x,
+          .17*bedX+1.6*slab.yzw,.13*bedY-.8*slab.yzw);
+        vec3 slope=normalize(alpineN), dx=dFdx(stoneP), dy=dFdy(stoneP);
+        float resolved=1.-smoothstep(4.,17.,max(length(dx),length(dy)));
+
+        // Gravity runs down both sides of the watershed. Project each furrow
+        // along the slope, using the dominant fall direction instead of laying
+        // the same brush stroke across every face. A smaller tributary forks
+        // from the broad one where the bed turns; neither is a periodic wave.
+        const vec3 zx=vec3(.091,0.,.009), zy=vec3(0.,.033,-.011);
+        const vec3 xx=vec3(-.014,0.,.112), xy=vec3(.010,.037,0.);
+        float east=abs(firn.x)/(abs(firn.x)+abs(firn.y)+.001);
+        vec4 foldZ=alpineField(vec2(dot(stoneP,zx)+1.37*slab.x,dot(stoneP,zy)),zx+1.37*slab.yzw,zy);
+        vec4 foldX=alpineField(vec2(dot(stoneP,xx)-1.22*slab.x,dot(stoneP,xy)),xx-1.22*slab.yzw,xy);
+        vec4 fall=mix(foldZ,foldX,smoothstep(.18,.82,east));
+        vec4 trunk=alpineGroove(fall,.49,.126,dx,dy);
+        vec4 fork=.76*alpineGroove(fall+.31*chip,.49+.31*.46,.088,dx,dy);
+        float join=clamp(.5+.5*(trunk.x-fork.x)/.12,0.,1.);
+        vec4 flute=mix(fork,trunk,join); flute.x+=.12*join*(1.-join);
+        flute*=.42+.58*slab.x;
+        float cliff=1.-smoothstep(.45,.83,slope.y);
+        vec4 fissure=alpineGroove(chip+.26*slab,.48+.26*.5,.102,dx,dy)*smoothstep(.15,.72,slab.x);
+
+        // A shallow mantle thins to blue, snow-laced scree rather than ending
+        // at a binary snow line. Ribs can break through above nearby snow tongues.
+        float reliefZone=smoothstep(42.,86.,stoneP.y);
+        float load=facies.x+reliefZone*(.37*flute.x+(.24*slab.x+.15*chip.x-.20)*resolved
+          -(.14+.29*cliff)*(1.-firn.z)*(1.-.76*flute.x));
+        float edge=min(.09,.55*fwidth(facies.x));
+        float snow=.32*smoothstep(-.10-edge,.65+edge,load)+.68*smoothstep(.20-edge,.90+edge,load);
+        float thick=smoothstep(.18,.89,load);
+
+        // Valleys of the settled snow flute back into soft rolls; a joint in
+        // slate has a short, harder return. These heights perturb *normals* in
+        // metres, not pigment or the silhouette. Unresolved cuts lose contrast.
+        vec3 face=normalize(cross(dx,dy));
+        vec3 rockN=normalize(mix(slope,face*(face.y<0.?-1.:1.),.17));
+        rockN=alpineReliefNormal(rockN,2.7*slab.yzw+.95*chip.yzw-1.85*fissure.yzw,resolved);
+        vec3 snowN=normalize(vec3(-firn.x,1.05,-firn.y));
+        snowN=alpineReliefNormal(snowN,2.6*fall.yzw-(1.7+1.65*cliff)*flute.yzw,resolved);
+        float visibility=mix(1.,facies.y,alpineClimate.x);
+        vec3 slate=mix(vec3(.145,.158,.177),vec3(.34,.354,.372),clamp(.23+.49*slab.x+.24*chip.x-.30*fissure.x,0.,1.));
+        vec3 rockLight=slate*(alpineSky*(.54+.39*rockN.y)*(1.-.16*firn.z-.13*fissure.x*resolved)
+          +alpineBeam*(max(0.,dot(rockN,alpineSun))*visibility));
+        vec3 powder=mix(vec3(.52,.65,.76),vec3(.94,.955,.97),thick);
+        float roundLight=max(0.,(dot(snowN,alpineSun)+.12)/1.12);
+        float hollow=flute.x*(.42+.58*cliff)*resolved;
+        vec3 snowLight=powder*(alpineSky*(.68+.32*snowN.y)*(1.-.14*firn.z-.10*hollow)
+          +alpineBeam*(roundLight*visibility*(1.-.21*hollow)));
+
+        // Haze separates the nearer ribs from the far divide; it increases with
+        // the sightline and in the low cirques, not with a painted skyline mask.
+        float low=1.-smoothstep(20.,119.,stoneP.y), farAir=smoothstep(245.,990.,length(vViewPosition));
+        float mist=.016+.31*farAir+.13*low+.035*alpineClimate.z*farAir
+          +alpineClimate.y*(.12+.36*farAir+.08*low);
+        vec3 massif=mix(mix(rockLight,snowLight,snow),alpineAir,min(.90,mist));
+        // Retain the native grass BRDF, fog and exact overlap at the foot.
+        float toe=sin(stoneP.x*.217-stoneP.z*.133+stoneP.y*.093+1.7*sin(stoneP.z*.056));
+        float high=smoothstep(.4,37.+5.*toe,facies.z);
+        outgoingLight=mix(outgoingLight,massif,high);
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>',`vec3 summitColor=gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,summitColor,high);`);
   };
-  material.name='alpine / snow cornices and split gneiss';
-  const blend=(v:THREE.Vector3, from:readonly number[], to:readonly number[], t:number)=>v.set(mix(from[0]!,to[0]!,t),mix(from[1]!,to[1]!,t),mix(from[2]!,to[2]!,t));
-  const noonSky=[.51,.59,.70],lateSky=[.074,.135,.213],nightSky=[.051,.081,.139];
-  const noonBeam=[1.12,1.115,1.09],lateBeam=[2.84,.88,.015],nightBeam=[.088,.136,.222];
-  const noonAir=[.50,.60,.67],lateAir=[.25,.315,.426],nightAir=[.070,.097,.144];
-  const wetSky=new THREE.Vector3(.31,.37,.43),wetAir=new THREE.Vector3(.30,.37,.41);
+  // Linear-light irradiance: a neutral key on snow, with blue skylight left in
+  // the shadow. Overcast softens the relief without changing where snow lies.
+  const daySky=new THREE.Vector3(.348,.437,.566), nightSky=new THREE.Vector3(.039,.057,.083);
+  const dayBeam=new THREE.Vector3(1.34,1.35,1.36), nightBeam=new THREE.Vector3(.042,.054,.073);
+  const dayAir=new THREE.Vector3(.46,.53,.61), nightAir=new THREE.Vector3(.045,.063,.090);
   return {material,update(home:Pick<VillaHomeState,'rain'|'darkness'>){
-    const d=Math.max(0,Math.min(1,home.darkness)), r=Math.max(0,Math.min(1,home.rain));
-    const day=d<=.43, t=day?smooth(d/.43):smooth((d-.43)/.57);
-    const late=day?t:1-smooth((d-.43)/.31),night=day?0:t;
-    blend(sky.value,day?noonSky:lateSky,day?lateSky:nightSky,t).lerp(wetSky,r*(1-.85*night));
-    // The last pink beam drops below the divide before full night; the valley
-    // keeps a brief blue hour rather than retaining orange snow until midnight.
-    blend(beam.value,day?noonBeam:nightBeam,lateBeam,late).multiplyScalar(1-.96*r);
-    blend(air.value,day?noonAir:lateAir,day?lateAir:nightAir,t).lerp(wetAir,r*(1-.78*night));
-    sun.value.set(sunX,mix(.99,.158,late),sunZ).normalize(); climate.value.set(late,r,night);
+    const d=Math.max(0,Math.min(1,home.darkness)), r=Math.max(0,Math.min(1,home.rain)), shade=smooth(d);
+    sky.value.lerpVectors(daySky,nightSky,shade).multiplyScalar(1-.17*r);
+    beam.value.lerpVectors(dayBeam,nightBeam,shade).multiplyScalar(1-.92*r);
+    air.value.lerpVectors(dayAir,nightAir,shade).multiplyScalar(1-.22*r);
+    climate.value.set(1-.81*r,r,d);
   }};
 }
 
@@ -166,18 +255,30 @@ export function addVillaAlpineRange(parent:THREE.Object3D) {
   // survey for normals, terrain shadow and snow retention, including their seams.
   for (let left=0;left<nx-1;left+=49) {
     const right=Math.min(nx-1,left+49),width=right-left+1;
-    const pos:number[]=[],normals:number[]=[],ground:number[]=[],rgb:number[]=[],ix:number[]=[];
+    const pos:number[]=[],normals:number[]=[],ground:number[]=[],firn:number[]=[],rgb:number[]=[],ix:number[]=[];
     const vertex=new Int32Array(nz*width).fill(-1);
     const emit=(i:number,j:number)=>{
       const slot=j*width+i-left; if(vertex[slot]!>=0)return vertex[slot]!;
       const x=minX+i*pitch,z=minZ+j*pitch,y=field[j*nx+i]!;
       const lo=Math.max(i-1,0),hi=Math.min(i+1,nx-1),a=Math.max(j-1,0),b=Math.min(j+1,nz-1);
       const dx=(field[j*nx+hi]!-field[j*nx+lo]!)/((hi-lo)*pitch),dz=(field[b*nx+i]!-field[a*nx+i]!)/((b-a)*pitch);
-      const inv=1/Math.hypot(dx,1,dz),skyward=inv;
-      const accumulation=28*(drift((x+.23*z)/41,z/29)-.48)+11*(drift(x/16,z/27)-.5);
-      const snow=smooth((y-64+accumulation)/35)*smooth((skyward-.542)/.239);
+      const inv=1/Math.hypot(dx,1,dz);
+      // Look *across* the fall line: positive relief is a catchment between ribs,
+      // negative relief an exposed spine. A cold shelf can hold a broad apron;
+      // on steep rock only the recessed chutes carry snow far down the face.
+      const reach=Math.min(14,x-minX,maxX-x,z-minZ,maxZ-z)/(Math.hypot(dx,dz)||1);
+      const sx=-dz*reach,sz=dx*reach;
+      const hollow=Math.max(-1,Math.min(1,((sample(field,x+sx,z+sz)+sample(field,x-sx,z-sz))*.5-y)/12));
+      const chute=y>40?chuteLoad(x,z):0, driftLine=drift((x+.31*z)/55,(z-.22*x)/47)-.5;
+      const cold=smooth((y-53+18*hollow+26*chute+31*driftLine)/52)*smooth((y-40)/24);
+      const grip=smooth((inv-.346+.117*hollow+.24*chute+.046*smooth((y-105)/54)+.12*driftLine)/.35);
+      // The snowpack spans little rock steps. Measure its grade over a wider
+      // footprint for shading only: no vertex moves off the flight triangles.
+      const l=Math.max(0,i-2),r=Math.min(nx-1,i+2),t=Math.max(0,j-2),u=Math.min(nz-1,j+2);
+      const wideX=(field[j*nx+r]!-field[j*nx+l]!)/((r-l)*pitch),wideZ=(field[u*nx+i]!-field[t*nx+i]!)/((u-t)*pitch);
+      firn.push(mix(dx,wideX,.48),mix(dz,wideZ,.48),smooth((hollow+.16)/1.16));
       const k=pos.length/3;pos.push(x,y,z);normals.push(-dx*inv,inv,-dz*inv);
-      ground.push(snow,grazingVisibility(field,x,y,z),y-villaRegionalMeadowHeight(x,z));
+      ground.push(cold*grip,terrainVisibility(field,x,y,z),y-villaRegionalMeadowHeight(x,z));
       villaRegionalGrassColor(x,z,meadow);rgb.push(meadow.r,meadow.g,meadow.b);vertex[slot]=k;return k;
     };
     for(let j=0;j<nz-1;j++)for(let i=left;i<right;i++) {
@@ -187,6 +288,7 @@ export function addVillaAlpineRange(parent:THREE.Object3D) {
     }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3)); g.setAttribute('alpineGround',new THREE.Float32BufferAttribute(ground,3));
+    g.setAttribute('alpineFirn',new THREE.Float32BufferAttribute(firn,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));g.setIndex(ix);g.computeBoundingSphere();g.computeBoundingBox();
     const m=new THREE.Mesh(g,finish.material);m.name=`massif-${left}`;m.renderOrder=9200;m.matrixAutoUpdate=false;root.add(m);
   }

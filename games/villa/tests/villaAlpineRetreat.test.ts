@@ -16,7 +16,7 @@ const root=new THREE.Group(),home=createVillaHome();let model:ReturnType<typeof 
 const meshes=(r:THREE.Object3D)=>{const result:THREE.Mesh[]=[];r.traverse(o=>{if(o instanceof THREE.Mesh)result.push(o);});return result;};
 const camera=(v:typeof views.terrace)=>{const c=new THREE.PerspectiveCamera(64,1.6,.065,2600);c.position.set(v.x,v.y+v.eyeHeight,v.z);c.rotation.set(v.pitch,v.yaw,0,'YXZ');c.updateMatrixWorld();return c;};
 
-describe('alpine watershed above retained pasture, yellow summit light and pine wildlife',()=>{
+describe('alpine watershed above retained pasture, silver snow and pine wildlife',()=>{
   beforeAll(()=>{model=createVillaAlpineRetreat(root);divide=root.getObjectByName('alpine-divide')!;root.updateMatrixWorld(true);});
   it('surveys real folded geometry on BOTH sides of the divide, with exact triangle flight clearance',()=>{
     const hills=meshes(divide);expect(hills).toHaveLength(4);
@@ -63,33 +63,54 @@ describe('alpine watershed above retained pasture, yellow summit light and pine 
     }
     expect(checked).toBeGreaterThan(350);expect(maxError).toBeLessThan(.00001);
   });
-  it('uses measured aspect, terrain shadow and altitude for alpenglow: neither all snow nor all orange',()=>{
+  it('retains both lit shelves and shadowed cirques among the near-facing snow and rock',()=>{
     const hills=meshes(divide),mat=hills[0]!.material as THREE.MeshStandardMaterial;
     const shader={...THREE.ShaderLib.standard,uniforms:{} as Record<string,{value:THREE.Vector3}>};
-    mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0],{} as THREE.WebGLRenderer);const uni=shader.uniforms;
-    model.update(3,home);const sun=uni.alpineSun.value,beam=uni.alpineBeam.value,sky=uni.alpineSky.value;
-    expect(Math.asin(sun.y)*180/Math.PI).toBeCloseTo(9,0);expect(beam.x).toBeGreaterThan(beam.z*8);expect(sky.z).toBeGreaterThan(sky.x*2);
-    let snow=0,gold=0,blue=0,bare=0,valleySnow=0,highFacing=0;const n=new THREE.Vector3();
-    for(const m of hills){const pos=m.geometry.getAttribute('position'),f=m.geometry.getAttribute('alpineGround'),norm=m.geometry.getAttribute('normal');
+    mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+    model.update(3,home);const sun=shader.uniforms.alpineSun.value;
+    let highFacing=0,valleySnow=0,crags=0,exposedCrags=0,shelves=0,coveredShelves=0;
+    const n=new THREE.Vector3(),mantle=new THREE.Vector3(),light:number[]=[];
+    for(const m of hills){const g=m.geometry,p=g.getAttribute('position'),f=g.getAttribute('alpineGround'),norm=g.getAttribute('normal'),firn=g.getAttribute('alpineFirn');
       for(let i=0;i<f.count;i++){
-        n.fromBufferAttribute(norm,i);
-        if(pos.getY(i)<54){if(f.getX(i)>.53)valleySnow++;continue;}
-        if(pos.getY(i)<98||n.z<.04)continue;highFacing++;
-        if(f.getX(i)<.36){bare++;continue;}
-        if(f.getX(i)<.72)continue;snow++;
-        const direct=Math.max(0,n.dot(sun))*f.getY(i);if(direct>.38)gold++;if(direct<.10)blue++;
+        const y=p.getY(i),snow=f.getX(i);n.fromBufferAttribute(norm,i);
+        if(y<54){if(snow>.53)valleySnow++;continue;}
+        if(y<98||n.z<.04)continue;highFacing++;
+        // Compare actual terrain classes rather than requiring the old fraction of dark rock everywhere.
+        if(n.y<.58){crags++;if(snow<.36)exposedCrags++;}
+        if(n.y>.70){shelves++;if(snow>.72)coveredShelves++;}
+        if(snow>.72){mantle.set(-firn.getX(i),1,-firn.getY(i)).normalize();light.push(Math.max(0,mantle.dot(sun))*f.getY(i));}
       }
     }
-    // Judge COVERAGE of high, near-facing terrain, independent of tessellation:
-    // broad snowfields, substantial exposed rock and a legible lit/shadow split.
-    expect(highFacing).toBeGreaterThan(260);expect(snow/highFacing).toBeGreaterThan(.24);expect(bare/highFacing).toBeGreaterThan(.20);
-    expect(gold/snow).toBeGreaterThan(.33);expect(blue/snow).toBeGreaterThan(.18);expect(valleySnow).toBe(0);
-    // Test the SAME uniforms consumed by the shader; they survive Home transitions.
-    expect(shader.fragmentShader).toContain('max(dot(slope,alpineSun),0.)*visibility');expect(shader.fragmentShader).toContain('summitColor,high');const rev=mat.version,clear=beam.length();
-    model.update(3,{darkness:0,rain:0});expect(sun.y).toBeGreaterThan(.65);expect(beam.x/beam.z).toBeCloseTo(1,1);expect(uni.alpineClimate.value.x).toBe(0);
-    model.update(3,{darkness:.81,rain:0});expect(beam.z).toBeGreaterThan(beam.x);expect(sky.z).toBeGreaterThan(sky.x);
-    model.update(3,{darkness:1,rain:0});expect(sky.x).toBeLessThan(.1);expect(uni.alpineClimate.value.x).toBe(0);
-    model.update(3,{darkness:.43,rain:1});expect(beam.length()).toBeLessThan(clear*.08);expect(uni.alpineClimate.value.y).toBe(1);expect(mat.version).toBe(rev);
+    expect(highFacing).toBeGreaterThan(260);expect(light.length/highFacing).toBeGreaterThan(.40);expect(valleySnow).toBe(0);
+    expect(crags).toBeGreaterThan(60);expect(exposedCrags/crags).toBeGreaterThan(.22);
+    expect(shelves).toBeGreaterThan(60);expect(coveredShelves/shelves).toBeGreaterThan(.70);
+    light.sort((a,b)=>a-b);const low=light[Math.floor(light.length*.1)]!,high=light[Math.floor(light.length*.9)]!;
+    expect(high-low).toBeGreaterThan(.32); // a white surface still turns visibly into and away from the light
+  });
+  it('keeps the snow illuminant neutral or cool through every clock and weather transition',()=>{
+    const hills=meshes(divide),mat=hills[0]!.material as THREE.MeshStandardMaterial;
+    expect(hills.every(m=>m.material===mat)).toBe(true);
+    const shader={...THREE.ShaderLib.standard,uniforms:{} as Record<string,{value:THREE.Vector3}>};
+    mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0],{} as THREE.WebGLRenderer);
+    const u=shader.uniforms,sky=u.alpineSky.value,beam=u.alpineBeam.value,air=u.alpineAir.value,revision=mat.version;
+    // These are the live inputs of the compiled range material, not the global villa lights.
+    for(const id of ['alpineSky','alpineBeam','alpineSun','alpineAir'])expect(shader.fragmentShader.split(id).length).toBeGreaterThan(2);
+    for(const rain of [0,.4,1])for(let minute=0;minute<=100;minute++){
+      model.update(3,{darkness:minute/100,rain});
+      for(const c of [beam,sky,air]){
+        expect(c.toArray().every(v=>Number.isFinite(v)&&v>=0)).toBe(true);
+        expect(c.x).toBeLessThanOrEqual(c.y*1.035);expect(c.y).toBeLessThanOrEqual(c.z*1.035);
+      }
+    }
+    model.update(3,{darkness:0,rain:0});const noon=sky.length()+beam.length();
+    model.update(3,home);const dusk=sky.length()+beam.length(),clear=beam.length();
+    expect(dusk).toBeLessThan(noon);expect(beam.x/beam.z).toBeGreaterThan(.76);
+    model.update(3,{darkness:.43,rain:1});expect(beam.length()).toBeLessThan(clear*.30);expect(u.alpineClimate.value.y).toBe(1);
+    model.update(3,{darkness:1,rain:0});expect(sky.length()+beam.length()).toBeLessThan(dusk*.55);
+    // Crossing the evening preset should not flash; the renderer reuses the same material and uniforms.
+    model.update(3,{darkness:.4299,rain:.5});const previous=[sky.clone(),beam.clone(),air.clone()];
+    model.update(3,{darkness:.4301,rain:.5});[sky,beam,air].forEach((c,i)=>expect(c.distanceTo(previous[i]!)).toBeLessThan(.012));
+    expect(mat.version).toBe(revision);model.update(3,home);
   });
   it('roots deliberate copse silhouettes clear of paths, orchard, airport and court; physically blocks only the bole',()=>{
     const trees=VILLA_PINE_GROVES.flatMap(g=>g.trees as readonly typeof g.trees[number][]);

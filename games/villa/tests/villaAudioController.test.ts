@@ -192,7 +192,10 @@ describe('seats, tea, pets and small home interactions', () => {
   it('legacy tea/roof moments acknowledge information rather than pretending to brew, and utilities confirm changes', () => {
     const f = fixture(); f.at('tea'); f.use('E'); expect(ids(f.cue)).toEqual(['moment']); expect(f.game.state.tea.phase).toBe('empty');
     f.at('roof'); f.resetCalls(); f.use('native'); expect(ids(f.cue)).toEqual(['moment']);
+    expect(f.game.toast).toMatch(/north.*snow peaks/is); expect(f.game.toast).not.toMatch(/gold/i);
+    vi.spyOn(f.game,'isZhLang').mockReturnValue(true);
     f.game.state.home.timeOfDay = 'day'; f.resetCalls(); f.use('E'); expect(ids(f.cue)).toEqual(['setting']); expect(f.game.state.home.timeOfDay).toBe('evening');
+    expect(f.game.toast).toMatch(/北.*雪峰/); expect(f.game.toast).not.toContain('金山');
     f.resetCalls(); f.key('t'); expect(ids(f.cue)).toEqual(['setting']);
     f.resetCalls(); f.key('i'); expect(ids(f.cue)).toEqual(['setting']);
     f.resetCalls(); f.key('h'); expect(ids(f.cue)).toEqual(['home']);
