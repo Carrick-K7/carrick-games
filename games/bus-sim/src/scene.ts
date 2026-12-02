@@ -9,7 +9,7 @@ import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusM
 import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
-import { QUALITY, isQuality, type QualityLevel } from './quality';
+import { QUALITY, isQuality, pickQualityByRenderer, type QualityLevel } from './quality';
 import { applyGroundLayer, GROUND_LAYER, ROAD_BASE_Y, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
@@ -49,9 +49,11 @@ const TEXTURE_SLOTS = [
 ] as const;
 
 function detectDefaultQuality(): QualityLevel {
+  // 只认「用户手动选过」的存档；旧版本自动写进去的值不再当真，
+  // 否则独显机器会被一次历史选择永久按低画质跑。
   try {
     const stored = localStorage.getItem('ds-bus-quality');
-    if (isQuality(stored)) return stored;
+    if (localStorage.getItem('ds-bus-quality-user') === '1' && isQuality(stored)) return stored;
   } catch {
   }
   try {
@@ -59,7 +61,7 @@ function detectDefaultQuality(): QualityLevel {
     const gl = probe.getContext('webgl2') || probe.getContext('webgl');
     const extension = gl?.getExtension('WEBGL_debug_renderer_info');
     const renderer = extension && gl ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : '';
-    if (/swiftshader|llvmpipe|software/i.test(renderer)) return 'low';
+    return pickQualityByRenderer(renderer);
   } catch {
   }
   return 'high';
@@ -2310,7 +2312,7 @@ export class BusScene {
   setQuality(level: QualityLevel) {
     if (level === this.quality) return;
     this.quality = level;
-    try { localStorage.setItem('ds-bus-quality', level); } catch {}
+    try { localStorage.setItem('ds-bus-quality', level); localStorage.setItem('ds-bus-quality-user', '1'); } catch {}
     this.stream.dispose();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
     this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);

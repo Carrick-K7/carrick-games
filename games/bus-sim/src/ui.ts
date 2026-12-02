@@ -206,6 +206,8 @@ export class BusControls {
     for (const element of mount.querySelectorAll<HTMLButtonElement>('button')) element.disabled = false;
     this.update(simulation.snapshot());
   }
+  private lastRoadText = '';
+  private lastRoadWidth = -1;
   private ref<T extends HTMLElement>(name: string) { return this.root.querySelector<T>(`[data-bus="${name}"]`)!; }
   setView(view: ViewMode) {
     this.scene.setView(view);
@@ -232,6 +234,19 @@ export class BusControls {
     this.refs.road.dataset.wayId = road?.wayId ?? '';
     this.refs.road.title = road ? `当前道路：${road.name ?? '无名路段'}（way ${road.wayId}）` : '当前道路';
     this.refs.road.setAttribute('aria-label', `当前道路：${roadText}`);
+    // 0.4.26：窄屏下「无名路段」被挤成「无…」，可见文本不足 2 字——《DESIGN》口径是
+    // 整块隐藏，不许留省略号。只在文本变化时量一次，避免每帧强制重排。
+    if (this.lastRoadText !== roadText || this.lastRoadWidth !== this.root.clientWidth) {
+      this.lastRoadText = roadText;
+      this.lastRoadWidth = this.root.clientWidth;
+      const cell = this.refs.road.closest<HTMLElement>('.hud-road');
+      if (cell) {
+        const truncated = this.refs.road.scrollWidth > this.refs.road.clientWidth + 1;
+        const font = Number.parseFloat(getComputedStyle(this.refs.road).fontSize) || 12;
+        // 无名路段是兜底文案、没有信息量：一旦被截断就整块隐藏。
+        cell.hidden = truncated && (roadText === '无名路段' || this.refs.road.clientWidth < font * 2);
+      }
+    }
     const slope = this.slope ? slopeAt(this.slope, snapshot.distance) : null;
     this.refs.slope.hidden = !slope;
     if (slope) {
