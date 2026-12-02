@@ -1,5 +1,5 @@
 import {
-  K8_DYNAMICS, K8_SPECS, k8BrakeDecelMps2, k8DoorsMayOpen, k8DriveAccelMps2, k8OperatingMassKg, k8ResistanceAccelMps2,
+  K8_DYNAMICS, K8_SPECS, k8BrakeDecelMps2, k8DoorsMayOpen, k8DriveAccelMps2, k8OperatingMassKg, k8ResistanceAccelMps2, k8RetarderDecelMps2,
   nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal,
 } from './driving';
 
@@ -284,7 +284,8 @@ export class BusSimulation {
     const rate = brake > this.brakePedal ? brakeApply : brakeRelease;
     this.brakePedal += Math.max(-rate * dt, Math.min(rate * dt, brake - this.brakePedal));
     const previous = this.speed;
-    const accel = this.tractionAccel(this.speed, this.throttlePedal) - this.brakeDecel(this.brakePedal) - this.resistanceAccel(this.speed);
+    const retarder = k8RetarderDecelMps2({ manual: this.mode === 'manual', throttle01: this.throttlePedal, brake01: this.brakePedal, speedMps: this.speed });
+    const accel = this.tractionAccel(this.speed, this.throttlePedal) - this.brakeDecel(this.brakePedal) - this.resistanceAccel(this.speed) - retarder;
     this.speed = Math.max(0, Math.min(this.maxSpeed, this.speed + accel * dt));
     if (this.speed < K8_DYNAMICS.stopLatchSpeedMps && this.brakePedal > 0.2) this.speed = 0;
     const raw = (this.speed - previous) / Math.max(dt, 1e-4);
