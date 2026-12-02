@@ -368,9 +368,29 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .dock-row { flex-wrap: wrap; gap: 6px; }
   .dock-speed strong { font-size: 32px; }
   .dock-mode, .dock-views { padding: 2px; }
-  .dock-mode .ctl, .dock-views .ctl { min-height: 40px; height: 40px; padding: 0 10px; font-size: 12px; }
+  .dock-mode .ctl, .dock-views .ctl { min-height: 44px; height: 44px; padding: 0 10px; font-size: 12px; }
   .dock-hints { display: none; }
   .dock-quality { margin-left: auto; }
   .ctl-primary { width: 100%; }
   .bus-dashboard .bus-attribution { left: 10px; bottom: 210px; max-width: 300px; font-size: 9px; }
+}
+
+/* 0.4.24：手动驾驶键盘面板固定在控制条上方，不再参与旧 controls 行内布局 */
+.bus-dashboard .manual-pad {
+  position: absolute; left: 12px; bottom: 150px; display: flex; gap: 6px; align-items: center;
+  padding: 6px; background: rgba(8,14,18,.94); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 12px; pointer-events: auto;
+}
+.bus-dashboard .manual-pad[hidden] { display: none; }
+.bus-dashboard .manual-pad button { min-height: 44px; min-width: 44px; border-radius: 8px; }
+@media (max-width: 760px) {
+  .bus-dashboard .manual-pad { left: 8px; right: 8px; bottom: 178px; justify-content: space-between; }
+}
+
+/* 0.4.24：shell 模式右上角有品牌/帮助/菜单簇（约 160px 宽），顶部状态条必须让开，
+   否则复位键会被 .game-menu-trigger 盖住（Playwright 点击会直接超时）。 */
+.bus-game-ui .hud-bar { right: 150px; }
+@media (max-width: 760px) {
+  .bus-game-ui .hud-bar { right: 8px; padding-right: 6px; }
+  .bus-game-ui .hud-reset { width: 40px; height: 40px; }
 }

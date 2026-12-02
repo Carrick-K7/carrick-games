@@ -306,8 +306,8 @@ export class BusControls {
     this.lastLabelUpdate = now;
     const layerRect = this.labelLayer.getBoundingClientRect();
     if (!layerRect.width || !layerRect.height) return;
-    const blockers = [this.hud, this.controls, this.refs.manualPad, this.refs.dock]
-      .filter(element => element && !element.hidden)
+    const blockers = [this.root.querySelector<HTMLElement>('.hud-bar'), this.root.querySelector<HTMLElement>('.hud-next-card'), this.controls, this.refs.manualPad, this.refs.dock]
+      .filter((element): element is HTMLElement => Boolean(element) && !element!.hidden)
       .map(element => element.getBoundingClientRect());
     const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const candidates = [
