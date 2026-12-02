@@ -1,19 +1,19 @@
 {
   "format": "villa-room-radiance-v1",
   "authoring": {
-    "version": "1.18.1",
-    "revision": "adac5584ea3af7a27f0b5ece773d71b3492abdd2",
-    "entrySha256": "cff893d05652dfc649ac5da4dd3a942d7cad0ce9fb0deaed7713f623ce489235",
-    "descriptorSha256": "b677b6d2b5c0ce06a886eb8a777ac064560019ef27d40176a6a9b8ecc034bcb8",
-    "catalogSha256": "dacdd61dcf046df99e39905b52eb2367eb4cff03f01dae977e7608eb2b5eb59c",
+    "version": "1.18.2",
+    "revision": "909091e624c97ae272f67de69f4f667da8b30d9a",
+    "entrySha256": "ef744508cd7a6ea0d81ca7fa981c8239151de11d946e6df63c5354b8606a54fe",
+    "descriptorSha256": "b79d330111c2ee572765b0b1e606b1b983b73a142f13ea11a4af136777fb8f28",
+    "catalogSha256": "5547399587fe9d6492b43577af30fb41864c06ae153874207512966e2e6d3d2f",
     "chromium": "147.0.7727.15",
     "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
     "renderHelperSha256": "026fbd938e0ce571cc3465be7ba6a0724c4f1ae33027939b3b499db4c8fdaa88",
     "bakerSha256": "ef6cda7f7ee5fe3063cf61016579acfb23f831321808cfb0c9a14110a9c2eda5"
   },
-  "sourceSha256": "f6dbbf5d1ee6231c8fafcd6f8e5f1d8935641195064c916b1c00beb537c78e97",
-  "generatedSha256": "c81d4f37ab12f4581916ba6b09977d4b00560789d26827eb39650e2f6487b7c9",
-  "totalBytes": 247656,
+  "sourceSha256": "17f3d61fcc8f7eaa75b6e102bb296e93abf1764bce80dd061c24647291a5524d",
+  "generatedSha256": "8ef8e17eecc0f8a1c8428e621e7db2a3d43e87deb1e4be2ad1901e2d0c176dd6",
+  "totalBytes": 247672,
   "rooms": [
     {
       "room": "master",
@@ -344,51 +344,51 @@
       "facesSHA256": [
         [
           "78582fc73185428a7a88733798991d9843974a1dacdc5ce59f94168c0feccc93",
-          "a6e11cd7c436ff43f5f8e1759ebe65b24ad847c3093472e629c0d01e4a6bc7db",
+          "ee272affd63abdfbbb696da914a78568a2aff70bda9b560c8fb67e8976d3f14a",
           "2ede7699ff390e58411452ea28b5a31d5b447134ba20bfc86d32a4aa45282844",
           "7ac0e6c1d044610b902b173e0f033d8e8e2e1c8019866ce3c291e5e84940a4c8",
           "70f7e74c79079cb81702ad4ee518927096930f5bdad84807180e1a54d79ffc14"
         ],
         [
           "94b9acb1d14cf7f055e5c58375e9db474ad80be2579a443ce393828dbad985e0",
-          "f40a5a20cf9ec99d01483743a23d7b33dbd921d8b9ca52941a096e1cac1409b3",
+          "dfa80475f4448a87c939261f1346a62dbbdc584bae5780da9ee72f98c6983eb1",
           "e3ec8f80951d1fa896c53e00f6955a115df793fb0373a0bccadb832b23da2049",
           "f9db676ed85b879c24af4703f1cc2b8e82e25d735b2faf26585c6f0b8d4e248c",
           "47bb4843aab525c4a4e1e78ecb37a0fbeb7010b98dfe781dc11ba70e636380ce"
         ],
         [
           "cbf7e3d104cb0939ebf873edb8b5ddd0e977b984c7f91cdce365061ec27de16b",
-          "ed5cedee8bf628d3f08396a4f1a761265ae6b0a29aaef5306fde523fc9af06fd",
+          "0f9a938e06a109e2f61c20c439cfb5f70cf1b5b4e817f5f9a6b33fe55f9fc2e0",
           "6842ba8e826b6531a3f9f0dd0642e85b88da0c2783bae7a3376b58c1098fa8ea",
           "62c1c4aace98823ee8678c161d1a521574322c0aabd5dd25b6c5905962a3adea",
           "6882d8084ee9aaff6cfcf95dec0c500a40213fd7a01b2e94080a38a3f9ef2adb"
         ],
         [
           "ddfa6615fae554918ef15d216bb2189a6ea8812b9d64de98906897b571039110",
-          "4f3ff16588dc5c86efb2d6291bafe69eb2d5dc52887dd5c9bc1c56838d71fedb",
+          "d317b313a62440d5325f36c2cceb18c470675aa0aaf5587c19b27fb5a22de5a5",
           "67050df924bb15d00afbb1c8185b084d6702cacb0ae8c69bfe492260383f3e2f",
           "bf6c409702683f2a2f931f16250e74f7a7e8a23326a3d1c9658b537211ee34ca",
           "3ad9af1a5f8687d33fe3c9a1204374a53d0cb15a7d41fd42972e37f73ee9976a"
         ]
       ],
       "projectedSHA256": [
-        "b7b71fa5550855ae51c9f06cd8d7306eb2d42e467cb93a41176aa407156079de",
-        "e756d6fb76d7b5d458c149f46d8dea98ab1398b26f72b3344fa9e8b748878b90",
-        "a94f3e2b2c6334e249aec778efda34c1e2abfd869fda46462131f9bda52a62f3",
-        "272228172c7dd9b37e1f90a5a022779e91cdb3029d4e6c09a06ef95ccacb2903"
+        "2172ebcc8ee90c6aec0569f267cde8ce1c3f50bab19c6b53708800d06f81afeb",
+        "e0ff28ec4c77d5f324d7805fc947315003ee6e461b072f6a87f2f330548ee0b3",
+        "ad788eb05df3f310f725815226f333d44613464e680800df285f023b37415e5a",
+        "69c623b63050843f634f9ccad286b5e07ff38ac98ca25e1ee6df0e2f7db233c5"
       ],
-      "encodedSha256": "c4d7eba54329563066f855254f4cfe4fa1e6e21196a7c62c399ee62030588ddb",
-      "bytes": 36082,
+      "encodedSha256": "020871209c392b1152beed606ecccca4d5a110abc278fdedc2cb9880b1dcbd74",
+      "bytes": 36098,
       "stats": [
         {
           "mean": 101.944,
-          "sd": 31.692,
+          "sd": 31.693,
           "levels": 172,
           "partial": 89,
           "minAlpha": 181
         },
         {
-          "mean": 102.809,
+          "mean": 102.81,
           "sd": 31.978,
           "levels": 209,
           "partial": 89,
