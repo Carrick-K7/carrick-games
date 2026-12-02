@@ -5,7 +5,7 @@ import {gymEquipment} from '../src/villaInteriorGym.js';
 import {stockroom,vacuumModel,workshop} from '../src/villaInteriorWorkshop.js';
 import {createVillaSnookerTable,createVillaSnookerModel} from '../src/villaSnookerModel.js';
 import {createVillaSnooker,VILLA_SNOOKER_BALL_RADIUS} from '../src/villaSnooker.js';
-import {createVillaActivities,VILLA_SNOOKER} from '../src/villaActivities.js';
+import {createVillaActivities,VILLA_RACING,VILLA_SNOOKER} from '../src/villaActivities.js';
 import {createVillaRace} from '../src/villaRacing.js';
 import {createVillaGaming} from '../src/villaGaming.js';
 import type {FurnitureKit} from '../src/villaFurnitureForms.js';
@@ -115,7 +115,7 @@ describe('inhabited recreation hardware, at its actual exposed surfaces',()=>{
     const key=ray(studio,[6.70,.890,3.950],[0,-1,0],.12);expect(material(key).transparent).toBe(false);expect(material(key).map).toBeInstanceOf(THREE.CanvasTexture);
     expect(key.uv!.x).toBeLessThan(1/16);expect(key.uv!.y).toBeGreaterThan(7/8);
     expect(p).not.toBe(side);
-    const tv=material(ray(studio,[9.8,2.025,8.04],[0,0,1],.61)).map!;
+    const tv=material(ray(studio,[VILLA_RACING.screen.x,2.025,8.04],[0,0,1],.61)).map!;
     const state={...createVillaActivities(),gaming:true,race:createVillaRace()};
     const versions=()=>[p.version,side.version,tv.version];const base=versions();
     for(let i=0;i<12;i++)gaming.update(i/10,state);

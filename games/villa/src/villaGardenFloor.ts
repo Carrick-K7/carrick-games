@@ -5,6 +5,7 @@ import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCours
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_STREAM, VILLA_STREAM_BOUNDS, VILLA_STREAM_PATH, villaStreamContains, villaStreamSectionAt } from './villaStream.js';
 import { NatureMesh } from './villaNatureGeometry.js';
+import {VILLA_BADMINTON} from './villaBadmintonLayout.js';
 import { lawnPatch, lawnPhotoUV } from './villaLawnFinish.js';
 import { villaAirportMouthExcludesPlant } from './villaAirportApproachMouth.js';
 
@@ -30,7 +31,9 @@ function trimPavedTillers(g:THREE.BufferGeometry) {
   // intact. Omit only the three submitted triangles of each now-paved root.
   const p=g.getAttribute('position'),ids=g.index!.array;let from=0,to=0;
   for(let i=0;i<ids.length;i+=9) {
-    const root=ids[i]!;if(!villaAirportMouthExcludesPlant(p.getX(root),p.getZ(root)))continue;
+    const root=ids[i]!,x=p.getX(root),z=p.getZ(root),h=VILLA_BADMINTON;
+    const covered=(r:typeof h.bounds|typeof h.landing)=>x>=r.minX-.12&&x<=r.maxX+.12&&z>=r.minZ-.12&&z<=r.maxZ+.12;
+    if(!covered(h.bounds)&&!covered(h.landing)&&!villaAirportMouthExcludesPlant(x,z))continue;
     if(to!==from)ids.copyWithin(to,from,i);to+=i-from;from=i+9;
   }
   if(from!==to){ids.copyWithin(to,from);g.setIndex(new THREE.BufferAttribute(ids.subarray(0,to+ids.length-from),1));}

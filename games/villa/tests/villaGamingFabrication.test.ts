@@ -48,6 +48,12 @@ describe('Villa gaming hardware in the assembled room',()=>{
     const middle=groundY(mouse,.89,nose,.10),button=groundY(mouse+.012,.89,nose,.10);
     expect(button!-middle!).toBeGreaterThan(.004);
   });
+  it('leaves the entire 7.5 m south window clear from standing and seated visitor eyes',()=>{
+    const room=scene.getObjectByName('villaGaming')!,all=meshes(room);
+    for(const y of [.85,1.12,1.65,2.35])for(let x=3.65;x<10.99;x+=.22)
+      expect(ray(all,[x,y,5.91],[0,0,1],3.11),`blocked view: ${x},${y}`).toHaveLength(0);
+    expect(VILLA_RACING.screen.x-3.85/2).toBeGreaterThan(11.5);
+  });
   it('cuts both harness eyes all the way through the simulator seat, beside a solid wrapped shoulder',()=>{
     const {x,z}=VILLA_RACING.seat;
     const back=(offset:number)=>ray(equipment,[x+offset,1.044,z+.015],[0,0,-1],.40);
@@ -57,11 +63,12 @@ describe('Villa gaming hardware in the assembled room',()=>{
     expect(lip!-channel!).toBeGreaterThan(.03);
   });
   it('shows the folded crown and undercut of console wings above the deck, and the lower dock wall below its screen',()=>{
-    const centre=groundY(9.29,.69,8.53,.14)!,wing=groundY(9.46,.69,8.60,.14)!;
+    const sx=VILLA_RACING.screen.x;
+    const centre=groundY(sx-.51,.69,8.53,.14)!,wing=groundY(sx-.34,.69,8.60,.14)!;
     expect(wing-centre).toBeGreaterThan(.012);
-    const face=ray(equipment,[10.32,.68,8.34],[0,0,1],.24)[0];
+    const face=ray(equipment,[sx+.52,.68,8.34],[0,0,1],.24)[0];
     expect((face.object as THREE.Mesh).material).toBeInstanceOf(THREE.MeshBasicMaterial);
-    const lower=ray(equipment,[10.32,.57,8.34],[0,0,1],.24)[0];
+    const lower=ray(equipment,[sx+.52,.57,8.34],[0,0,1],.24)[0];
     expect(lower.point.z).toBeLessThan(face.point.z-.032);
   });
   it('retains a closed transparent case face across all three existing decorative bays',()=>{

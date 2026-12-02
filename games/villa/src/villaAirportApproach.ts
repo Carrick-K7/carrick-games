@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
-import { VILLA_AIRPORT_APPROACH_STATIONS as stations, VILLA_AIRPORT_CAP_STEPS, VILLA_AIRPORT_DROPOFF as head, VILLA_AIRPORT_SHOULDER, villaAirportRoadbedHeight, villaApproachCapPoint, villaApproachOffset, villaApproachStationAt } from './villaAirportApproachLayout.js';
+import { VILLA_AIRPORT_APPROACH_STATIONS as stations, VILLA_AIRPORT_CAP_STEPS, VILLA_AIRPORT_DROPOFF as head, VILLA_AIRPORT_SHOULDER, villaAirportRoadbedHeight, villaApproachCapPoint, villaApproachOffset } from './villaAirportApproachLayout.js';
 import { VILLA_AIRPORT_MOUTH, VILLA_AIRPORT_THROAT_END, type VillaPavingRow } from './villaAirportApproachMouth.js';
 import { villaTerrainGroundHeight } from './villaEstateLayout.js';
+import { villaRegionalMeadowHeight } from './villaDownlandRelief.js';
 import { VILLA_SOUTH_GATE as gate } from './villaSouthGateLayout.js';
 import { mineralAggregate } from './villaWeatheredDrive.js';
 import { registerVillaAirportContact } from './villaMotorFinish.js';
@@ -38,7 +39,7 @@ class Paving {
 }
 const fabric = (p: Point) => .028*Math.sin(.41*p.x+.21*p.z)+.018*Math.cos(.19*p.x-.34*p.z);
 function bed(b:Paving, rows: VillaPavingRow[]) {
-  const fractions=[-1,-.94,-.72,-.48,-.25,0,.25,.48,.72,.94,1];
+  const fractions=[-1,-.94,-.72,-.48,0,.48,.72,.94,1];
   let previous:number[]=[], outer:number[][]=[[],[]];
   for(const row of rows) {
     const pavement=fractions.map(f=>{const p=row.point(row.half*f),nearMouth=p.x<32&&p.z<160;
@@ -51,15 +52,15 @@ function bed(b:Paving, rows: VillaPavingRow[]) {
       // road the fill batters down over several metres to the exterior meadow.
       const exterior=lip.x>50?1:smooth((lip.z-162)/2.2);
       const toeWidth=mix(.22,8.3+.85*Math.sin(.09*lip.z+.045*lip.x),exterior)*(1-concrete)+.21*concrete;
-      const toeY=mix(mix(villaTerrainGroundHeight(lip.x,lip.z)-.035,-1.21,exterior),VILLA_AIRFIELD.benchY-.03,concrete);
-      const at=(d:number)=>row.point(side*(row.half+d));
+      const at=(d:number)=>row.point(side*(row.half+d)), foot=at(w+toeWidth);
+      const toeY=mix(mix(villaTerrainGroundHeight(lip.x,lip.z)-.035,villaRegionalMeadowHeight(foot.x,foot.z)-.08,exterior),VILLA_AIRFIELD.benchY-.03,concrete);
       const inner=top(lip)-.006, outerY=inner+mix(-.032,.016,concrete);
       const profile=[
         b.vertex(lip,inner,concrete>.5?0xb1ada2:0x958e7e,.97,1.02),
         b.vertex(at(.16),inner+concrete*.018,concrete>.5?0xd0c8b3:0xa59b85,1+fabric(lip),.95),
         b.vertex(at(w),outerY,concrete>.5?0xbcb7a5:0x97967d,.98+fabric(lip),1.05),
       ];
-      for(const t of [.15,.43,.76,1]) {const p=at(w+toeWidth*t);profile.push(b.vertex(p,mix(outerY,toeY,smooth(t)),t<.25?0x838965:t<.7?0x71815b:0x61724e,.94+fabric(p),1.7));}
+      for(const t of [.43,1]) {const p=at(w+toeWidth*t);profile.push(b.vertex(p,mix(outerY,toeY,smooth(t)),t<.25?0x838965:t<.7?0x71815b:0x61724e,.94+fabric(p),1.7));}
       b.rows(outer[sideIndex]!,profile); outer[sideIndex]=profile;
     }
   }
@@ -77,9 +78,17 @@ function headCourt(b:Paving) {
 }
 function markings(b:Paving) {
   const strip=(start:number,end:number,side:number,width:number,color:number)=>{
-    let last:number[]=[];const steps=Math.ceil((end-start)/1.6);
-    for(let i=0;i<=steps;i++) {const p=villaApproachStationAt(mix(start,end,i/steps));
-      const o=side*(p.half-.31), row=[o-width/2,o+width/2].map(l=>{const q=villaApproachOffset(p,l);return b.vertex(q,top(q)+.011,color,.96+fabric(q));});b.rows(last,row);last=row;}
+    let last:number[]=[];
+    // Interpolate the painted cuts on the already-chorded road rows. A stripe
+    // sampled independently every N metres slips below a concave road at a crest.
+    for(let i=1;i<stations.length;i++){
+      const a=stations[i-1]!,c=stations[i]!;if(c.s<=start)continue;if(a.s>=end)break;
+      const row=(s:number)=>[-.5,.5].map(k=>{
+        const pa=villaApproachOffset(a,side*(a.half-.31)+k*width),pc=villaApproachOffset(c,side*(c.half-.31)+k*width),t=(s-a.s)/(c.s-a.s);
+        const p={x:mix(pa.x,pc.x,t),z:mix(pa.z,pc.z,t)};return b.vertex(p,mix(top(pa),top(pc),t)+.011,color,.96+fabric(p));
+      });
+      if(!last.length)last=row(Math.max(a.s,start));const next=row(Math.min(c.s,end));b.rows(last,next);last=next;
+    }
   };
   const last=stations[stations.length-1]!.s-22;
   for(const side of [-1,1])strip(16,last,side,.105,0xc5c4b6);

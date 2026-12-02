@@ -9,6 +9,10 @@ import { easedInteriorBlank } from './villaEasedPanel.js';
 import { chartMillStock, insideOccupiedFabric, tagMillMaterial } from './villaMillFinish.js';
 import { createVillaBedroom } from './villaBedroom.js';
 import { createVillaTeaBar } from './villaTeaBar.js';
+import { fitTeaCabinet } from './villaTeaCabinet.js';
+import { createTeaDisplayWall } from './villaTeaDisplay.js';
+import { createTeaService, fitTeaTable } from './villaTeaService.js';
+import type { TeaRoomState } from './villaTeaRoom.js';
 import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, registerVillaSeatCollider, villaRelaxSeat } from './villaSeating.js';
 import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
 import { VILLA_ESTATE_BOUNDS, VILLA_WEST_WALL } from './villaEstateLayout.js';
@@ -38,7 +42,7 @@ import { gymEquipment } from './villaInteriorGym.js';
 import { bathFittings, spaStorage, treatmentTable, treatmentSupplies } from './villaInteriorBath.js';
 import { grillCart, grillHood, parasol, patioTable, poolLounger } from './villaFurnitureTerrace.js';
 import { stockroom, vacuumModel, workshop } from './villaInteriorWorkshop.js';
-import { bonsai, cueStand, rugFringe, teaFurniture, teaShelf, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
+import { bonsai, cueStand, rugFringe, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
 
 export interface VillaFurnishingState {
   evening: boolean;
@@ -49,6 +53,8 @@ export interface VillaFurnishingState {
   faucetOn?: boolean;
   teaUntil?: number;
   tea?: VillaTeaState;
+  /** Independent of the original living-side 10-second tea bar. */
+  teaRoom?: TeaRoomState;
   wardrobes?: VillaWardrobeState;
   bathDoors?: VillaBathDoorState;
   grillLids?: boolean[];
@@ -313,28 +319,24 @@ export function furnishVilla(scene: THREE.Scene): {
   const masterSuite = VILLA_BEDROOM_LAYOUT.master, guestSuite = VILLA_BEDROOM_LAYOUT.guest;
   bed(VILLA_BEDS[0]); rug(masterSuite.bed.x, 3.617, 3, 6.8, 5.7, .026, 'reed');
   // ---- The rooms the doubled plan added ----
-  // Ground-floor tea room (was the study): a low ceremonial tea table with a
-  // full service, floor cushions, a tea-ware shelf and a bonsai on its stand.
+  // Former ground-floor study. The fixed case, tools and low host's table are
+  // drawn into the house's material batches; moving service is never baked.
+  fitTeaCabinet(kit, artMat); fitTeaTable(kit);
+  colliders.push(...createTeaDisplayWall(root, artMat, oak.map));
+  const teaService = createTeaService(root);
   at(-18.6, 0, -13.6, 0, () => {
-    at(0, 0, -2.2, 0, () => {
-      teaFurniture(kit);
-      hit(0, 0, 0, 1.95, 0.62, 1.3);
-    });
     for (const [i, [x, z, yaw]] of ([[-1.75, -2.2, -Math.PI / 2], [1.75, -2.7, Math.PI / 2], [0.1, -0.35, 0]] as const).entries()) {
       const id = `stool-tea-${i + 1}`;
       at(x, 0, z, yaw, () => { put(dress(casedPillow(.74, .74, .244, 'floor', i === 0), 'twill', ['#9a644e', '#be9c77', '#788479'][i]), sewn, 0, .123, 0); hit(0, 0, 0, .74, .235, .74, id); seatMarker(id, .74, .74); });
     }
-    // Tea-ware faces west from the east partition's solid south return, never
-    // across its door or the west picture window.
-    at(5.27, 0, 2.85, Math.PI, () => {
-      teaShelf(kit);
-      hit(0, 0, 0, 0.4, 2.1, 3.05);
-    });
-    at(-2.6, 0, -4.05, 0, () => bonsai(kit));
+    at(-2.6, 0, -4.05, 0, () => { bonsai(kit); hit(0, 0, 0, .452, .414, .320); });
     at(2.8, 0, -4.1, 0, () => lamp(true));
   });
   rug(-18.6, 0.017, -15.1, 6.2, 4.5, 0.028, 'oat');
-  plant(-14.2, 0, -16.6, 1.35); plant(-22.8, 0, -10.4, 1.2);
+  // Tall ivory-potted aspidistra and the terracotta sword-leaf rosette frame
+  // the short orchid on the cabinet and the pruned elm by the north glass.
+  plant(-14.2, 0, -16.6, 1.35); hit(-14.2, 0, -16.6, .662, .517, .662);
+  plant(-22.8, 0, -10.4, 1.2); hit(-22.8, 0, -10.4, .521, .388, .521);
   // Ground-floor laundry and utility room: a matched front-loader washer and
   // heat-pump dryer under a shelf run, plus a folding table and basket.
   at(-7.5, 0, -13.6, 0, () => {
@@ -593,6 +595,7 @@ export function furnishVilla(scene: THREE.Scene): {
   const update = (time: number, state: VillaFurnishingState, visitor?: VillaPosition): boolean => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0, feeding = t < state.fedUntil;
     faucet.update(t, !!state.faucetOn); teaBar.update(t, state.tea ?? t < (state.teaUntil ?? 0));
+    teaService.update(state.teaRoom, visitor);
     const reset = t === 0 || t < previousTime;
     const dt = reset ? 0 : Math.max(0, t - previousTime); previousTime = t;
     if (reset || !visitor) vacuumPauseOffset = 0;

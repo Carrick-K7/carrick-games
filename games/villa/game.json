@@ -448,6 +448,133 @@
             "actionZh": "点击球出杆，点重摆开新局，点离开退出球桌"
           }
         ]
+      },
+      {
+        "id": "private-flight",
+        "title": "Private plane and Autopilot",
+        "titleZh": "私人飞机与自动驾驶",
+        "keyboard": [
+          {
+            "keys": [
+              "E"
+            ],
+            "action": "Board at the private stand; leave only after parking there",
+            "actionZh": "私人机位登机；返回机位停稳后下机"
+          },
+          {
+            "keys": [
+              "W",
+              "S",
+              "A",
+              "D"
+            ],
+            "action": "Pitch up/down and bank left/right",
+            "actionZh": "抬头、低头和左右转弯"
+          },
+          {
+            "keys": [
+              "↑",
+              "↓",
+              "Space"
+            ],
+            "action": "Increase/decrease power; Space brakes on the ground",
+            "actionZh": "增减动力；空格在地面刹车"
+          },
+          {
+            "keys": [
+              "V"
+            ],
+            "action": "Toggle Autopilot; take control again at any time",
+            "actionZh": "开启或关闭自动驾驶，随时接管"
+          }
+        ],
+        "touch": [
+          {
+            "icon": "swipe",
+            "action": "Use the stick to pitch and turn; drag the right side to look",
+            "actionZh": "推杆控制俯仰和转弯；拖动右侧环顾"
+          },
+          {
+            "icon": "hold",
+            "action": "Hold +/− to adjust power, or Brake on the ground",
+            "actionZh": "按住 +/− 调整动力，地面可按住刹车"
+          },
+          {
+            "icon": "tap",
+            "action": "Tap AP for a scenic circuit or, when airborne, a return to the field",
+            "actionZh": "点 AP 从机位开始观景航线；手飞时开启则引导返航"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "all",
+            "text": "Drive out through the south gate and follow the road to the terminal. Walk around the east side to the private stand. The other three parked aircraft remain scenery.",
+            "textZh": "从南门沿公路开到航站楼，沿楼东侧的人行线走到私人机位。另三架停场飞机仅供观赏。"
+          }
+        ]
+      },
+      {
+        "id": "badminton",
+        "title": "Badminton pavilion",
+        "titleZh": "室内羽毛球",
+        "keyboard": [
+          {
+            "keys": [
+              "E"
+            ],
+            "action": "Take a racquet, serve, return or retrieve the shuttle",
+            "actionZh": "在拍架取拍；按场上提示发球、回球或捡球"
+          },
+          {
+            "keys": [
+              "Q"
+            ],
+            "action": "Finish practice",
+            "actionZh": "结束练球"
+          }
+        ],
+        "touch": [
+          {
+            "icon": "tap",
+            "action": "Use plays the shot; Finish puts the racquet away",
+            "actionZh": "点互动或击球，点收拍结束练习"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "all",
+            "text": "Behind the garage, enter the south doorway. Take a racquet, walk to the east service court and face the far return trainer.",
+            "textZh": "球馆在车库后方，从南侧入口进去。到拍架取拍，走进东半场发球区，面朝对面的回球器。"
+          }
+        ]
+      },
+      {
+        "id": "tea-collection",
+        "title": "At the tea table",
+        "titleZh": "茶室藏茶与茶席",
+        "keyboard": [
+          {
+            "keys": [
+              "E"
+            ],
+            "action": "Choose a caddy at the cabinet, then brew, pour and taste at the low table",
+            "actionZh": "茶柜选茶；到矮茶桌冲泡，待浸好再出汤、品饮"
+          }
+        ],
+        "touch": [
+          {
+            "icon": "tap",
+            "action": "Use opens the cabinet, confirms the leaves, or performs the next tea service action",
+            "actionZh": "点互动打开藏茶柜，选好后取茶；回茶席按提示冲泡和品饮"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "all",
+            "text": "The six tea families have different leaves, temperatures, steep times and liquor colours. The separate living-room tea bar is still available.",
+            "textZh": "六大茶类有各自的干茶、水温、浸泡时间和汤色；客厅原来的茶水台仍可独立使用。"
+          }
+        ]
       }
     ]
   }

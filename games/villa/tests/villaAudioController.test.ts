@@ -118,7 +118,7 @@ describe('actual actionable inventory and shared dispatch', () => {
   it('accounts for every current world hotspot plus dynamic seats/openables/pets', () => {
     const { game } = fixture();
     const covered = new Set([...toggles.map(t => t.id), ...VILLA_RELAX_SEATS.map(s => s.id),
-      'elevator', 'car', 'pickup', 'suv', 'scooter', 'racing', 'aquarium', 'tea-bar', 'snooker', 'media', 'figures', 'replicas', 'tea', 'roof']);
+      'elevator', 'car', 'pickup', 'suv', 'scooter', 'racing', 'aquarium', 'tea-bar','tea-cabinet','tea-service','badminton', 'snooker', 'media', 'figures', 'replicas', 'tea', 'roof']);
     expect(VILLA_HOTSPOTS.filter(h => !covered.has(h.id)).map(h => h.id)).toEqual([]);
     expect(VILLA_WARDROBES.every(w => covered.has(w.id))).toBe(true);
     expect(game.state.pets.pets.map((p: any) => p.id).sort()).toEqual(['cat', 'dog', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female']);

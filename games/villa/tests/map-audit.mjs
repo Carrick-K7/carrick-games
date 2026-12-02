@@ -12,6 +12,7 @@ import { alpineViews } from './alpine-views.mjs';
 import { downlandViews, airportJourneyViews } from './downland-views.mjs';
 import { exteriorViews } from './exterior-views.mjs';
 import { interiorViews } from './interior-inspection-views.mjs';
+import { retreatViews } from './retreat-views.mjs';
 import { renderExteriorStudy } from './exterior-study-render.mjs';
 import { cabinVisibilityStudy } from './cabin-visibility-study.mjs';
 const base = process.env.VILLA_AUDIT_BASE ?? 'http://127.0.0.1:8091';
@@ -70,7 +71,7 @@ export const views = [
   ['south-fields', -17, 0, 49, -10, 60, -.1],
   ['pond', -2, 0, 69, -14, 80, -.08],
   ['scenic-hills', 29, 0, 114, 20, 131, .02],
-  ...atelierViews, ...exteriorViews, ...interiorViews, ...alpineViews, ...downlandViews, ...airportJourneyViews,
+  ...atelierViews, ...exteriorViews, ...interiorViews, ...alpineViews, ...downlandViews, ...airportJourneyViews, ...retreatViews,
 ];
 const selected = process.argv.slice(2);
 for(const name of selected) if(!views.some(v=>v[0]===name)) throw new Error(`Unknown audit view: ${name}`);
@@ -103,6 +104,7 @@ try {
     g.audio?.setEnabled(false); g.keys.clear();
     g.state.home.timeOfDay = 'day'; g.state.home.darkness = 0;
     window.__auditGame = g;
+    window.__tourerHome=g.state.flight?{...g.state.flight}:null;
     window.__surveyedGarage=Object.fromEntries(['driving','pickup','suv','scooter'].map(id=>[id,{...g.state[id]}]));
     const loaded=await g.scene.groundSwatches?.ready;
     if(g.scene.groundSwatches && (!loaded || ['turf','gravel','timber'].some(k=>loaded[k]!=='decoded')))throw Error('Study requires decoded ground swatches: '+JSON.stringify(loaded));
@@ -131,6 +133,8 @@ try {
     const record = await page.evaluate(({pose, compare, closeView}) => {
       const [name, x, y, z, tx, tz, pitch, driver] = pose, g = window.__auditGame;
       g.state.seated = null; g.state.relaxSeatId = null; g.transition = null;
+      if(window.__tourerHome)g.state.flight={...window.__tourerHome};
+      if(g.state.teaRoom)Object.assign(g.state.teaRoom,driver==='tea-room-pour'?{leaf:'wuyi-dahongpao',phase:'pouring',elapsed:.98}:{leaf:null,phase:'idle',elapsed:0});
       for(const [id,parked] of Object.entries(window.__surveyedGarage))Object.assign(g.state[id],parked);
       if(pose[9]){const [px,pz,heading]=pose[9];Object.assign(g.state[driver==='car'?'driving':driver],{x:px,z:pz,yaw:heading,speed:0,steering:0});}
       // Pose fixtures reset transient feedback with controller state, so a
@@ -150,6 +154,16 @@ try {
         for (let h = -2; h < 15 && support === null; h += .2) support = g.supportAt(x, z, h, 1.75);
       }
       if (support !== null && y === 0) g.position.y = g.eyeY = support;
+      const flying=driver==='flight-stand'||driver==='flight-tour';
+      if(flying){
+        g.interact();if(g.state.seated!=='plane')throw Error('Private stand did not admit visitor via normal Use');g.transition=null;
+        if(driver==='flight-tour'){
+          g.time=0;g.toggleFlightAP();const s=g.state.flight;
+          for(let i=0;i<4500 && !(s.phase==='scenic' && s.leg===5 && s.x<61);i++)g.update(.05);
+          if(!s.airborne||s.phase!=='scenic'||s.x>=61)throw Error('Real tour did not reach the mountain viewing leg');
+        }
+        const s=g.state.flight;support=s.groundY;g.yaw=0;g.pitch=pitch;
+      }
       const riding = ['car','suv','pickup','scooter','racing'].includes(driver);
       const sitting = driver?.startsWith('sofa-') || driver?.startsWith('stool-') || driver?.startsWith('chair-');
       if (riding || sitting) {
@@ -187,7 +201,7 @@ try {
         for(let frame=1;frame<=30;frame++)g.scene.southGate.update(frame*.12,g.position,g.state,g.state.home.darkness);
       }
       // Auditing the same pose alone or after another room must yield the same sun, water and limbs.
-      g.time = name === 'robot' ? 0 : 12;
+      g.time = driver==='flight-tour'?g.time : name === 'robot' ? 0 : (pose[10]??12);
       g.scene.softwareInputFrames = 0; g.scene.lastDrawAt = -Infinity;
       const before = g.scene.renderer.info.render.frame;
       g.renderFrame();
@@ -200,8 +214,8 @@ try {
       if (driver?.startsWith('door-') && g.scene[`${driver.slice(5)}DoorProgress`] < .99) throw new Error(`${name}: door not open`);
       if (driver === 'grills' && [1,2,3].some(i => g.scene.scene.getObjectByName(`roof-grill-lid-${i}`)?.rotation.x > -1.20)) throw new Error(`${name}: lid not raised`);
       if (crouched && Math.abs(eye.eyeHeight-.9)>.001) throw new Error(`${name}: wrong crouch height`);
-      const standable = riding || sitting ? null : g.canFit(1.75);
-      if(closeView && !riding && !sitting && (!g.canFit(crouched?1.05:1.75) || support===null)) throw new Error(`${name}: inspection is not reachable`);
+      const standable = flying || riding || sitting ? null : g.canFit(1.75);
+      if(closeView && !flying && !riding && !sitting && (!g.canFit(crouched?1.05:1.75) || support===null)) throw new Error(`${name}: inspection is not reachable`);
       const renderer=g.scene.renderer, drawCalls=renderer.info.render.calls, triangles=renderer.info.render.triangles;
       let uncull=null;
       if(compare){
@@ -216,9 +230,9 @@ try {
       }
       return { name, position: { ...g.position }, camera: g.scene.camera.position.toArray(), yaw: g.yaw,
         pitch:g.scene.camera.rotation.x, fov:g.scene.camera.fov,aspect:g.scene.camera.aspect,time:g.time,light:g.state.home.timeOfDay,weather:g.state.home.weather,liveShadowPass:renderer.shadowMap.enabled,
-        floorSupport: support, occupancy: riding || sitting ? driver : crouched ? 'crouching' : 'standing', inspectedState: driver ?? null,
+        floorSupport: support, occupancy: flying ? 'plane' : riding || sitting ? driver : crouched ? 'crouching' : 'standing', inspectedState: driver ?? null,
         standable, frame: after, drawCalls, triangles, uncull, png: g.canvas.toDataURL('image/png') };
-    }, {pose,compare:process.env.VILLA_AUDIT_COMPARE_VISIBILITY==='1',closeView:[...atelierViews,...exteriorViews,...interiorViews,...alpineViews,...downlandViews,...airportJourneyViews].some(v=>v[0]===pose[0])});
+    }, {pose,compare:process.env.VILLA_AUDIT_COMPARE_VISIBILITY==='1',closeView:[...atelierViews,...exteriorViews,...interiorViews,...alpineViews,...downlandViews,...airportJourneyViews,...retreatViews].some(v=>v[0]===pose[0])});
     const { png, ...info } = record;
     if(process.env.VILLA_AUDIT_LAMPS!==undefined)info.roomSwitches=process.env.VILLA_AUDIT_LAMPS;
     await writeFile(path.join(out, `${info.name}.png`), Buffer.from(png.split(',')[1], 'base64'));

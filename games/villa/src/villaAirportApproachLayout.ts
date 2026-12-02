@@ -1,49 +1,18 @@
-import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_AIRPORT_DROPOFF } from './villaAirfieldLayout.js';
+import { VILLA_AIRPORT_ROAD_WIDTH, surveyVillaAirportAlignment, villaApproachOffset, type VillaApproachStation } from './villaAirportAlignment.js';
+export { VILLA_AIRPORT_DROPOFF, VILLA_AIRPORT_ROAD_WIDTH, villaApproachOffset, type VillaApproachStation };
 import { VILLA_SOUTH_GATE as GATE } from './villaSouthGateLayout.js';
 
 type Point = { x: number; z: number };
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
-export interface VillaApproachStation extends Point { s: number; nx: number; nz: number; half: number }
-export const VILLA_AIRPORT_ROAD_WIDTH = 10.2;
 export const VILLA_AIRPORT_SHOULDER = .68;
-export const VILLA_AIRPORT_DROPOFF = { x: VILLA_AIRFIELD.terminal.x, z: 75, radius: 10.4, footway: 1.03 } as const;
-export const VILLA_AIRPORT_MAP_BOUNDS = { minX: -45, maxX: 154, minZ: -75, maxZ: 206 } as const;
+export const VILLA_AIRPORT_MAP_BOUNDS = { minX: -62, maxX: VILLA_AIRFIELD.runway.maxX + 55, minZ: VILLA_AIRFIELD.runway.minZ - 16, maxZ: 258 } as const;
 const HEAD = VILLA_AIRPORT_DROPOFF, HALF = VILLA_AIRPORT_ROAD_WIDTH / 2;
-const start = { x: GATE.x, z: 150.77881 }, halfCircleSteps = 32;
+const halfCircleSteps = 32;
 const ease = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-function survey(): VillaApproachStation[] {
-  const points: Point[] = [start];
-  const line = (b: Point) => {
-    const a = points[points.length - 1]!, steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
-    for (let i = 1; i <= steps; i++) points.push({ x: mix(a.x, b.x, i / steps), z: mix(a.z, b.z, i / steps) });
-  };
-  const bend = (b: Point, c: Point, d: Point, steps: number) => {
-    const a = points[points.length - 1]!;
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps, u = 1 - t;
-      const cubic = (k: 'x' | 'z') => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k];
-      points.push({ x: cubic('x'), z: cubic('z') });
-    }
-  };
-  line({ x: GATE.x, z: 160 }); line(GATE); line({ x: GATE.x, z: 166 });
-  bend({ x: 14, z: 184 }, { x: 30, z: 195 }, { x: 53, z: 195 }, 32);
-  bend({ x: 86, z: 195 }, { x: 110, z: 172 }, { x: HEAD.x, z: 142 }, 48);
-  line({ x: HEAD.x, z: 97 }); line(HEAD);
-  let s = 0;
-  return points.map((p, i) => {
-    const a = points[Math.max(0, i - 1)]!, b = points[Math.min(points.length - 1, i + 1)]!;
-    s += Math.hypot(p.x - a.x, p.z - a.z);
-    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
-    return { ...p, s, nx: dz / len, nz: -dx / len, half: HALF + (HEAD.radius - HALF) * ease((97 - p.z) / (97 - HEAD.z)) };
-  });
-}
-/** Shared, in order from the original south loop to the terminal. No Three.js
- * dependency, scene traversal, approximate screen-space spline or runtime tessellation. */
-export const VILLA_AIRPORT_APPROACH_STATIONS: readonly VillaApproachStation[] = survey();
-export function villaApproachOffset(p: VillaApproachStation, offset: number): Point {
-  return { x: p.x + p.nx * offset, z: p.z + p.nz * offset };
-}
+/** In order from the original south loop to the terminal. */
+export const VILLA_AIRPORT_APPROACH_STATIONS: readonly VillaApproachStation[] = surveyVillaAirportAlignment(GATE, HEAD);
 export function villaApproachCapPoint(t: number, radius = HEAD.radius as number): Point {
   return { x: HEAD.x + radius * Math.cos(t * Math.PI), z: HEAD.z - radius * Math.sin(t * Math.PI) };
 }
@@ -72,7 +41,8 @@ export function villaAirportRoadbedHeight(x: number, z: number, estateGround: (x
     const u = (x - cx) / rx, v = (z - cz) / rz, k = Math.max(0, 1 - u * u - v * v);
     return k * k * k;
   };
-  const design = VILLA_AIRFIELD.pavementY + 1.05 * bump(56, 195, 52, 40) - .58 * bump(19, 177, 35, 30) - .57 * bump(102, 151, 37, 39);
+  const design = VILLA_AIRFIELD.pavementY + 1.05 * bump(56,195,52,40) - .58 * bump(19,177,35,30)
+    + 2.8 * bump(273,175,139,240) + 6.45 * bump(538,215,192,365) + 3.3 * bump(819,169,131,220);
   if (x >= 55 || z >= GATE.z + 16) return design;
   const original = (1 - ease((x - 30) / 25)) * (1 - ease((z - GATE.z) / 16));
   return mix(design, estateGround(x, z), original);

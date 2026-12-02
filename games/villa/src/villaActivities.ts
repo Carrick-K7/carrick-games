@@ -2,7 +2,7 @@ import type { VillaCollider, VillaPosition } from './villaWorld.js';
 import { VILLA_GARAGE_BAYS, VILLA_SCOOTER_PARKING } from './villaEstateLayout.js';
 
 export type VillaScreenSource = 'pc' | 'ps' | 'switch';
-export type VillaSeat = 'car' | 'pickup' | 'suv' | 'racing' | 'scooter' | 'sofa' | 'lounger' | 'chair' | 'stool' | 'bed' | null;
+export type VillaSeat = 'car' | 'pickup' | 'suv' | 'racing' | 'scooter' | 'plane' | 'sofa' | 'lounger' | 'chair' | 'stool' | 'bed' | null;
 export interface VillaActivityState {
   carDoorOpen: boolean;
   pickupDoorOpen: boolean;
@@ -34,12 +34,16 @@ export const VILLA_CAR = {
 };
 /** Park east of all four garage bays, clear of cars and the preserved lemon tree. */
 export const VILLA_SCOOTER = { center: VILLA_SCOOTER_PARKING, eyeHeight: 1.44, yaw: Math.PI };
+// The full-height south window runs from x=3.5 to 11. The rig and its 3.85 m
+// media unit occupy the solid bay between the last mullion and the east wall.
+const rallyX = 14.1;
 export const VILLA_RACING = {
-  seat: { x: 9.8, y: 0, z: 6.12 } satisfies VillaPosition,
-  exit: { x: 8.15, y: 0, z: 6.2 } satisfies VillaPosition,
+  seat: { x: rallyX, y: 0, z: 6.12 } satisfies VillaPosition,
+  exit: { x: rallyX-1.65, y: 0, z: 6.2 } satisfies VillaPosition,
+  media: { x: rallyX-2.30, y: 0, z: 8.25 } satisfies VillaPosition,
   eyeHeight: 1.12,
   yaw: Math.PI,
-  screen: { x: 9.8, y: 1.95, z: 8.56 },
+  screen: { x: rallyX, y: 1.95, z: 8.56 },
 };
 export const VILLA_SNOOKER = {
   center: { x: 9.15, y: 0, z: -3.8 },

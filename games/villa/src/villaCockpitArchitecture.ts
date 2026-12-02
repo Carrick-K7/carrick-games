@@ -96,14 +96,15 @@ function estateChart(b:VillaModelBuilder,glass:THREE.MeshBasicMaterial,
   const rect=(l:number,bot:number,r:number,top:number,col:number,layer:number)=>poly([[l,bot],[r,bot],[r,top],[l,top]],col,layer);
   type Extent = { minX:number;maxX:number;minZ:number;maxZ:number };
   const survey=(b:Extent)=>({ x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,scale:Math.min((w-.017)/(b.maxZ-b.minZ),(h-.013)/(b.maxX-b.minX)) });
-  const bounds=VILLA_ESTATE_BOUNDS,home=survey(bounds),region=survey(VILLA_AIRPORT_MAP_BOUNDS),scale=home.scale;
+  const bounds=VILLA_ESTATE_BOUNDS,rb=VILLA_AIRPORT_MAP_BOUNDS,home=survey(bounds),region={...survey(rb),scale:Math.min((w-.017)/(rb.maxX-rb.minX),(h-.013)/(rb.maxZ-rb.minZ))},scale=home.scale;
   let view=home;
-  const project=(x:number,z:number):P2=>[(view.z-z)*view.scale,(x-view.x)*view.scale];
+  // Keep the estate's familiar east-up map. In the region put north up and
+  // east to screen RIGHT, using the LONG dimension of the same physical glass.
+  const project=(x:number,z:number):P2=>view===home?[(view.z-z)*view.scale,(x-view.x)*view.scale]:[(view.x-x)*view.scale,(view.z-z)*view.scale];
   const box=(a:{minX:number;maxX:number;minZ:number;maxZ:number},col:number,layer:number)=>{
     const [l,bot]=project(a.minX,a.maxZ),[r,top]=project(a.maxX,a.minZ);rect(l,bot,r,top,col,layer);
   };
   poly(roundedLoop(w,h,.009),0xbcc9b2,0);
-  const inkStart=pos.length/3;
   // The orchard terrace, plots, service buildings, pool, creek and pond are
   // printed below the roads. No raster, remote tile service, timer or canvas.
   const patch=(pts:P2[],col:number)=>poly(pts.map(([x,z])=>project(x,z)),col,1);
@@ -130,31 +131,25 @@ function estateChart(b:VillaModelBuilder,glass:THREE.MeshBasicMaterial,
   });
   const homeCount=pos.length/3;
   view=region;
+  poly(roundedLoop(w,h,.009),0xbcc9b2,0);
+  box(bounds,0xa0b792,1);box(VILLA_ESTATE_BUILDINGS[0]!,0x897c6e,2);
   const {terminal,runway}=VILLA_AIRFIELD;
   box(runway,0x8b8e79,2);box({minX:terminal.x-terminal.width/2,maxX:terminal.x+terminal.width/2,minZ:terminal.z-terminal.depth/2,maxZ:terminal.z+terminal.depth/2},0x897c6e,2);
-  poly(VILLA_AIRPORT_ASPHALT_OUTLINE.filter((_,i)=>i%4===0).map(p=>project(p.x,p.z)),0xfaefc8,4);
+  poly(VILLA_AIRPORT_ASPHALT_OUTLINE.filter((_,i)=>i%6===0).map(p=>project(p.x,p.z)),0xfaefc8,4);
   view=home;
-  const g=new THREE.BufferGeometry(),p=new THREE.Float32BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage);
+  const g=new THREE.BufferGeometry(),p=new THREE.Float32BufferAttribute(pos,3);
   g.setAttribute('position',p);g.computeVertexNormals();g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setDrawRange(0,homeCount);
   glass.vertexColors=true;glass.color.setHex(0xffffff);
   const chart=new THREE.Mesh(g,glass);chart.name='landside-navigation-chart';chart.userData.kind='navigation-chart';b.root.add(chart);
-  const [ox,oy,oz]=plane(0,0),turn=plane(1,0)[2]-oz,rake=plane(0,1)[2]-oz;
-  // A single ink batch, not two maps. Change scale once at the southern exit
-  // and back inside (with hysteresis); neither the glass nor the car's moving
-  // pointer is scaled. The terminal/route occupy only the regional draw tail.
+  // Both chart ranges are immutable on one glass/one draw. No re-upload or
+  // accumulated float reprojection error on repeated crossings of the gate.
   const select=(x:number,z:number)=>{
-    const next=x>bounds.maxX||z>(view===home?150:143)?region:home;if(next===view)return false;
-    for(let i=inkStart;i<homeCount;i++){
-      const u=p.getX(i)-ox,v=p.getY(i)-oy;
-      const dx=(u/view.scale+next.z-view.z)*next.scale-u,dy=(v/view.scale+view.x-next.x)*next.scale-v;
-      p.setXYZ(i,p.getX(i)+dx,p.getY(i)+dy,p.getZ(i)+turn*dx+rake*dy);
-    }
-    p.clearUpdateRanges();p.addUpdateRange(inkStart*3,(homeCount-inkStart)*3);p.needsUpdate=true;
-    g.setDrawRange(0,next===home?homeCount:p.count);view=next;return true;
+    const next=x>bounds.maxX||z>(view===home?bounds.maxZ:bounds.maxZ-3)?region:home;if(next===view)return false;
+    g.setDrawRange(next===home?0:homeCount,next===home?homeCount:p.count-homeCount);view=next;return true;
   };
-  return {project,select};
+  return {project,select,angle:(yaw:number)=>(view===home?Math.PI*.5:Math.PI)-yaw};
 }
-function estateCursor(b:VillaModelBuilder,ink:THREE.MeshBasicMaterial,plane:Frame,d:number,project:(x:number,z:number)=>P2) {
+function estateCursor(b:VillaModelBuilder,ink:THREE.MeshBasicMaterial,plane:Frame,d:number,project:(x:number,z:number)=>P2,angleFor:(yaw:number)=>number) {
   // Position and yaw affect only this rigid five-sided location pointer. It
   // stays registered to the map on ramps as well as on the garage slab.
   const pointer=new THREE.Group(); b.root.add(pointer);pointer.name='estate-position-on-glass';
@@ -169,7 +164,7 @@ function estateCursor(b:VillaModelBuilder,ink:THREE.MeshBasicMaterial,plane:Fram
   return (x:number,z:number,yaw:number)=>{
     if(x===px && z===pz && angle===yaw)return;px=x;pz=z;angle=yaw;
     const [a,c]=project(x,z);pointer.matrix.copy(mount).setPosition(...plane(a,c,d-.0025));pointer.matrixWorldNeedsUpdate=true;
-    mark.rotation.z=Math.PI*.5-yaw;
+    mark.rotation.z=angleFor(yaw);
   };
 }
 
@@ -246,7 +241,7 @@ export function pearlBridge(b:VillaModelBuilder,cluster:VillaModelBuilder,s:Cock
   b.geometry(sectionLoft([shell(.361,.185,.104,.054),shell(.487,.255,.037,.049),shell(.503,.265,.010,.044),
     shell(.494,.258,-.001,.041),shell(.464,.225,-.002,.027),shell(.455,.216,.010,.020)],true,false,front),s.skin);
   rim(b,s.dark,f,.465,.228,.026,.011,.018);
-  const chart=estateChart(b,s.glass,f,.446,.209,.009),moveMap=estateCursor(b,s.ink,f,.009,(x,z)=>{chart.select(x,z);return chart.project(x,z);});
+  const chart=estateChart(b,s.glass,f,.446,.209,.009),moveMap=estateCursor(b,s.ink,f,.009,(x,z)=>{chart.select(x,z);return chart.project(x,z);},chart.angle);
   vaneDuct(b,s,face(.004,.783,.564,.34,.085),.357,.039,1);
   // Cluster: shroud tapers into the broad wing rather than a second monitor
   // rising behind the wheel. It retains the original instrument envelope.

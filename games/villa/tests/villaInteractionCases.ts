@@ -4,7 +4,7 @@ import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage, installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
 import { observeVillaColdShell } from './villaColdShellWitness';
 import { VILLA_TEA_BAR } from '../src/villaLivingLayout';
-import { VILLA_CAR } from '../src/villaActivities';
+import { VILLA_CAR, VILLA_RACING } from '../src/villaActivities';
 import { villaRelaxSeat } from '../src/villaSeating';
 
 const moduleUrl = () => process.env.VILLA_MODULE_URL || gameModuleUrl('villa');
@@ -121,7 +121,7 @@ export function registerVillaInteractionTests() {
         [4.55, -3.88, 'elevator', 'lift'], [VILLA_CAR.exit.x, VILLA_CAR.exit.z, 'car', 'door'],
         [-5.25, 5.45, 'sofa-living', 'sofa'], [loungerApproach.x, loungerApproach.z, 'lounger-west', 'lounger'],
         [scooterApproach.x, scooterApproach.z, 'scooter', 'scooter'], [-16.5, 14.3, 'pet-parrot-blue', 'blue'],
-        [8.15, 6.2, 'racing', 'race'],
+        [VILLA_RACING.exit.x, VILLA_RACING.exit.z, 'racing', 'race'],
       ];
       for (const [x, z, target, action] of cases) {
         const clean = await page.evaluate(({ x, z, action }) => {
