@@ -57,10 +57,12 @@ function sectionIndex(x: number): number {
   while (lo < hi) { const mid = (lo + hi) >>> 1; if (x > VILLA_STREAM_SECTIONS[mid + 1]!.x) lo = mid + 1; else hi = mid; }
   return lo;
 }
-export function villaStreamSectionAt(x: number): VillaStreamSection | null {
+/** Pass a scene-owned output for repeated sampling by stream life. */
+export function villaStreamSectionAt(x: number, out?: VillaStreamSection): VillaStreamSection | null {
   if (!Number.isFinite(x) || x < VILLA_STREAM.minX || x > VILLA_STREAM.maxX) return null;
   const i = sectionIndex(x), a = VILLA_STREAM_SECTIONS[i]!, b = VILLA_STREAM_SECTIONS[i + 1]!, t = (x - a.x) / (b.x - a.x);
-  return { x, z: lerp(a.z, b.z, t), halfWidth: lerp(a.halfWidth, b.halfWidth, t) };
+  const s = out ?? { x, z: 0, halfWidth: 0 };
+  s.x = x; s.z = lerp(a.z, b.z, t); s.halfWidth = lerp(a.halfWidth, b.halfWidth, t); return s;
 }
 const cross = (a: VillaStreamPoint, b: VillaStreamPoint, p: VillaStreamPoint) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
 function segmentDistanceSquared(p: VillaStreamPoint, a: VillaStreamPoint, b: VillaStreamPoint): number {

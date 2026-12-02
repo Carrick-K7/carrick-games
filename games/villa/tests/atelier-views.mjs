@@ -14,7 +14,7 @@ export const atelierViews = [
   ['roof-grills-open',8.25,7.2,-5.1,11.2,-6.20,-.22,'grills'],
   ['gallery-lift-open',4.63,0,-2.92,4.55,-5.72,-.08,'lift'], ['lift-operating-panel',4.64,0,-5.90,5.37,-4.70,-.25,'lift'],
   ['pc-keys',7.25,0,5.2,6.98,4.04,-.38,'chair-pc'], ['figurine-case',3.35,0,6.49,2.32,6.44,-.07],
-  ['rally-driver',9.8,0,6.12,9.8,8.56,-.04,'racing'], ['snooker-joinery',7.31,0,-1.42,8.28,-2.15,-.38,'crouch'],
+  ['rally-driver',14.1,0,6.12,14.1,8.56,-.04,'racing'], ['snooker-joinery',7.31,0,-1.42,8.28,-2.15,-.38,'crouch'],
   ['workshop',35.95,0,-9.77,34.65,-11.23,-.17], ['scooter-side',52.10,0,8.20,54.20,7,-.26],
   ['scooter-nose',55.06,0,8.84,54.2,7.34,-.060,'crouch'], ['scooter-rider',54.2,0,7,54.2,8.2,-.48,'scooter'],
   ['sedan-interior-return',35.12,0,-3.85,32.83,-2.60,-.29,'door-car'], ['pickup-pocket',40.64,0,-4.05,38.45,-2.83,-.24,'door-pickup'],

@@ -16,9 +16,9 @@ export const capturePolicy = {
   // The closed privacy leaves and closed master wardrobe are real geometry.
   staticRoots:['villa-fabric-and-joinery','villa-stair-and-balustrades','villa-mortised-pergola','villa-terraces-and-pool',
     'villa-estate-fence','villa-smart-home',furniture,'Villa garden','villa-driving-course','villa-estate-additions',
-    'villa-north-stream','villa-rolling-downs','villa-valley-airfield','villa-airport-approach','villa-south-gate','villa-shelter-planting','villa-cultivated-ground',
+    'villa-north-stream','villa-rolling-downs','villa-regional-ground','villa-alpine-retreat','villa-badminton-pavilion','villa-valley-airfield','villa-airport-approach','villa-south-gate','villa-shelter-planting','villa-cultivated-ground',
     'estate-lawn','estate-turf-shoulder','villa-contact-shadows'],
-  furniture:['Batched villa details','Villa master bedroom','villa-suite-fittings','villa-snooker-table','bath-doors'],
+  furniture:['Batched villa details','Villa master bedroom','villa-suite-fittings','villa-snooker-table','tea-room/display-wall','bath-doors'],
   measuredGlass:{master:[2.394,1.274],dressing:[1.416,2.316],ensuite:[4.037,1.217],bath:[1.440,1.340],gym:[2.357,1.857]},
   excluded:'players, pets/dishes/shadows, aquarium life, drivable vehicles, carried chair/swing, moving gate leaves, vacuum, moving balls/cue, screens, rain, all silver; fixed gate masonry, the sole airport approach and parked civil aircraft remain',
 };
@@ -118,7 +118,7 @@ export async function startCapture({release, recipe}) {
     if(owner.roomMirrors) await owner.roomMirrors.ready; // ignored during capture; only the independently baked study needs them
     const panes=measureGlass(scene,recipe.sites,owner.camera), furnitureRoot=scene.getObjectByName(furniture);
     assert(furnitureRoot && capturePolicy.furniture.every(n=>furnitureRoot.children.some(o=>o.name===n)), 'Incomplete fitted furniture roots');
-    for(const name of ['villa-rolling-downs','villa-valley-airfield','villa-airport-approach','villa-south-gate']) {
+    for(const name of ['villa-rolling-downs','villa-regional-ground','villa-alpine-retreat','villa-badminton-pavilion','villa-valley-airfield','villa-airport-approach','villa-south-gate']) {
       const landscape=scene.children.find(o=>o.name===name);let faces=0;
       landscape?.traverseVisible(o=>{if(o.isMesh)faces+=o.geometry.index?.count??o.geometry.attributes.position.count;});
       assert(faces>0,'Missing permanent landscape in the room survey: '+name);
@@ -126,6 +126,9 @@ export async function startCapture({release, recipe}) {
     const keepRoots=new Set(capturePolicy.staticRoots), keptDirect=o=>o===owner.sun||o===owner.hemi||o===owner.ambient||
       (!o.name&&o.isMesh&&(o.material===owner.sky||o.geometry.type==='PlaneGeometry'&&o.renderOrder===9999));
     const exclude=[];
+    // Only the permanent range, conifer stock and built court enter the room plates.
+    for(const o of scene.getObjectByName('villa-alpine-retreat').children)if(o.name!=='villa-alpine-static')exclude.push(o);
+    const practice=scene.getObjectByName('villa-badminton-practice');assert(practice,'Missing mobile practice stock');exclude.push(practice);
     for(const o of scene.getObjectByName('villa-south-gate').children)if(o.name!=='gate/masonry-and-fittings')exclude.push(o);
     for(const o of scene.children) if(!keptDirect(o)&&!keepRoots.has(o.name)) exclude.push(o);
     for(const o of furnitureRoot.children) if(!capturePolicy.furniture.includes(o.name)) exclude.push(o);

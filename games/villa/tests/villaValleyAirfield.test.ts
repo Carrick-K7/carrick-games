@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import { APRON_Y, addVillaValleyAirfield, VILLA_AIRFIELD_STANDS } from '../src/villaValleyAirfield.js';
 import { VILLA_ESTATE_BOUNDS } from '../src/villaEstateLayout.js';
+import { VILLA_AIRFIELD as field, VILLA_TAXIWAYS, villaAirfieldX as xGrid, villaAirfieldPavementContains } from '../src/villaAirfieldLayout.js';
 
 const scene=new THREE.Scene(),parts:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]=[];
 let air:THREE.Group,ground:THREE.Mesh,fleet:THREE.Mesh;
@@ -45,16 +46,25 @@ describe('the static regional airport outside the eastern fence',()=>{
   });
   it('faces a glazed entrance and supported canopy towards the actual new landside arrival, not the runway',()=>{
     const face=(x:number,y:number)=>new THREE.Raycaster(new THREE.Vector3(x,APRON_Y+y,75),new THREE.Vector3(0,0,-1),0,15).intersectObject(ground)[0];
-    const door=face(110.46,1.65),handle=face(110.148,1.21),sign=face(112.83,3.47),canopy=down(ground,107,65.88);
+    const x=field.terminal.x,door=face(x+.46,1.65),handle=face(x+.148,1.21),sign=face(x+2.83,3.47),canopy=down(ground,x-3,65.88);
     expect(tint(door)).toBe(0x537582);expect(handle.point.z-door.point.z).toBeGreaterThan(.085);
     expect(sign.point.z).toBeGreaterThan(65.95);expect(tint(sign)).toBe(0x314f52);expect(canopy!.point.y-APRON_Y).toBeGreaterThan(3.10);
   });
   it('lays stripes on an open runway, connects each taxiway to the apron and gives the tower an elevated glazed cab',()=>{
-    const stripe=down(ground,140.8,8)!,gap=down(ground,140.8,13)!,side=down(ground,133.58,6)!;
+    const {runway}=field,x=(runway.minX+runway.maxX)/2;
+    const stripe=down(ground,x,8)!,gap=down(ground,x,13)!,side=down(ground,runway.minX+.48,6)!;
     expect(tint(stripe)).toBe(0xe6ddc5);expect(tint(side)).toBe(tint(stripe));expect(tint(gap)).not.toBe(tint(stripe));
-    expect(stripe.point.y-gap.point.y).toBeGreaterThan(.005);expect(down(fleet,140.8,8)).toBeUndefined();
-    for(const z of [-29,35])for(const x of [124,126.2,129.3,133.6])expect(Math.abs(down(ground,x,z)!.point.y-APRON_Y)).toBeLessThan(.04);
-    const canopy=down(ground,123.9,55.1)!,roof=down(ground,111.7,59)!;expect(canopy.point.y-roof.point.y).toBeGreaterThan(6.5);
-    const glass=new THREE.Raycaster(new THREE.Vector3(114,APRON_Y+10.5,55.1),new THREE.Vector3(1,0,0),0,9).intersectObject(ground)[0];expect(tint(glass)).toBe(0x536e7b);
+    expect(stripe.point.y-gap.point.y).toBeGreaterThan(.005);expect(down(fleet,x,8)).toBeUndefined();
+    for(const z of VILLA_TAXIWAYS)for(const local of [124,126.2,129.3,133.6])expect(Math.abs(down(ground,xGrid(local),z)!.point.y-APRON_Y)).toBeLessThan(.04);
+    const canopy=down(ground,xGrid(123.9),55.1)!,roof=down(ground,field.terminal.x+1.7,field.terminal.z)!;expect(canopy.point.y-roof.point.y).toBeGreaterThan(6.5);
+    const glass=new THREE.Raycaster(new THREE.Vector3(xGrid(114),APRON_Y+10.5,55.1),new THREE.Vector3(1,0,0),0,9).intersectObject(ground)[0];expect(tint(glass)).toBe(0x536e7b);
+    expect(runway.maxZ-runway.minZ).toBe(450);
+    for(const z of [runway.minZ+3.9,runway.maxZ-3.9])expect(tint(down(ground,x+.68,z)!)).toBe(tint(stripe));
+    // Taxi from the private stand on render geometry, not just a centreline
+    // predicate: include two main-wheel tracks and the fillet / runway seam.
+    for(let xx=field.privateStand.x;xx<=x;xx+=.42)for(const dz of [-1.2,0,1.2]){
+      const z=field.taxiZ+dz;expect(villaAirfieldPavementContains(xx,z)).toBe(true);
+      expect(Math.abs(down(ground,xx,z,APRON_Y+.10)!.point.y-APRON_Y)).toBeLessThan(.04);expect(down(fleet,xx,z)).toBeUndefined();
+    }
   });
 });

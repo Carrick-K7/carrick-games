@@ -36,10 +36,10 @@ describe('villaUseCircle safe-area placement', () => {
 
 describe('Villa HUD clears the brand/help/menu cluster', () => {
   // Exercise the actual HUD-only methods without creating a canvas, renderer or game loop.
-  function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false) {
+  function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false, activity: 'walking'|'badminton'|'plane' = 'walking') {
     return Object.assign(Object.create(VillaGame.prototype), {
       width, height, viewport: { width, height, dpr: 1, safeArea: safe }, touchMode, immersive,
-      state: { snookerActive, seated: null }, position: { x: 0, y: 0, z: 0 }, motion: { offset: 0 },
+      state: { snookerActive, seated: activity==='plane'?'plane':null, badminton:{phase:activity==='badminton'?'ready':'idle'}, flight:{airborne:false,autopilot:false} }, position: { x: 0, y: 0, z: 0 }, motion: { offset: 0 },
       isZhLang: () => false, hotspot: () => null, inElevator: () => false, drivingSeat: () => false,
     }) as { buttons(): (HudRect & { id: string; label: string })[]; utilityButtons(): (HudRect & { id: string; label: string })[] };
   }
@@ -71,6 +71,20 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
     }
   }
 
+  it('keeps flight and badminton touch controls apart from Use, the shell and one another across supported viewports',()=>{
+    for(const {width,height,safe} of VIEWPORTS)for(const mode of ['plane','badminton'] as const){
+      const controls=hud(width,height,safe,true,false,false,mode).buttons(), use=villaUseCircle(width,height,1,false,safe);
+      const expected=mode==='plane'?['flight-ap','flight-power-down','flight-power-up','brake']:['badminton-end'];
+      expect(controls.map(b=>b.id)).toEqual(['map','terminal',...expected]);
+      for(const b of controls){expect(b.w).toBeGreaterThanOrEqual(44);expect(b.h).toBeGreaterThanOrEqual(44);
+        expect(b.x).toBeGreaterThanOrEqual(safe.left);expect(b.y).toBeGreaterThanOrEqual(safe.top);
+        expect(b.x+b.w).toBeLessThanOrEqual(width-safe.right);expect(b.y+b.h).toBeLessThanOrEqual(height-safe.bottom);
+        expect(rectsOverlap(b,computeShellReserve(width,safe))).toBe(false);
+        expect(rectsOverlap(b,{x:use.x-use.radius,y:use.y-use.radius,w:2*use.radius,h:2*use.radius})).toBe(false);
+        for(const other of controls)if(b!==other)expect(rectsOverlap(b,other)).toBe(false);
+      }
+    }
+  });
   it('makes the location card the map and wraps only the terminal on narrow phones', () => {
     const safe = VIEWPORTS[0].safe;
     expect(hud(320, 568, safe, true, false).utilityButtons()).toMatchObject([

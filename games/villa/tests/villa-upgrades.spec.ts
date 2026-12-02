@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
 import { VILLA_ANIME_FIGURES } from '../src/villaGaming';
-import { VILLA_CAR } from '../src/villaActivities';
+import { VILLA_CAR, VILLA_RACING } from '../src/villaActivities';
 
 villaRegression('villa upgrades are physical models with reachable car seats, simulator inputs and safe running', async ({ page }) => {
   test.setTimeout(90_000);
@@ -13,7 +13,7 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
   await openVillaFixturePage(page);
   const url = gameModuleUrl('villa');
-  const result = await page.evaluate(async ([url, carExit]: [string, { x: number; z: number }]) => {
+  const result = await page.evaluate(async ([url, carExit, rigExit]: [string, { x: number; z: number }, {x:number;z:number}]) => {
     const { VillaGame } = await import(url);
     const canvas = document.createElement('canvas');
     canvas.style.width = '1120px'; canvas.style.height = '700px'; document.body.append(canvas);
@@ -128,7 +128,7 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
     // A restart must reset both the visible door and its mutable collider immediately.
     game.init(); const restartDoorClosed = !game.state.carDoorOpen && game.scene.vehicle.doorProgress === 0 && door.rotation.y === 0;
 
-    key('h'); walk(0, 1.4); walk(4.2, 1.4); walk(4.2, 6.2); walk(8.15, 6.2);
+    key('h'); walk(0, 1.4); walk(4.2, 1.4); walk(4.2, 6.2); walk(rigExit.x, rigExit.z);
     // Entering the rig always selects the playable PC source, not a console demo.
     game.state.screenSource = 'switch';
     key('e'); tick(12); const racingSeat = game.state.seated;
@@ -186,7 +186,7 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
     return { modelData, figures, legacyFigureNames, racingChecks, invalidVertices, meshCount, yieldsInputFrames, walking, running, panelClearsMovement, snookerVisited, tableBlocksRun,
       openAngle, doorHasGlazing, doorStaysOpenDuringEntry, seat, seatEye, carChecks, qOpens, qCloses, qBoards, eExits, exited, fenderCannotEnter, restartDoorClosed,
       racingSeat, sources, distinctScreenFrames: new Set(screenFrames).size, racingExit, lightsOff, pcOff, scores, carImage, screenImage, rallyTexture: screenFrames[0]! };
-  }, [url, VILLA_CAR.exit] as const);
+  }, [url, VILLA_CAR.exit, VILLA_RACING.exit] as const);
   expect(result.yieldsInputFrames).toBe(true);
   expect(result.invalidVertices).toBe(0);
   expect(result.meshCount).toBeGreaterThan(80);
@@ -235,7 +235,7 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
     sBrakes: true, spaceStops: true, clearInputStops: true, staysStoppedUntilThrottle: true, freshThrottleRestarts: true,
     consoleFreezesRace: true, switchFreezesRace: true, seatedDoesNotWalk: true, exitFreezesRace: true,
     reset: { speed: 0, distance: 0, lane: 0, laps: 0, crashes: 0 } });
-  expect(result.racingExit.seat).toBeNull(); expect(result.racingExit.x).toBeCloseTo(8.15, 9); expect(result.racingExit.y).toBeCloseTo(0, 9); expect(result.racingExit.z).toBeCloseTo(6.2, 9);
+  expect(result.racingExit.seat).toBeNull(); expect(result.racingExit.x).toBeCloseTo(VILLA_RACING.exit.x, 9); expect(result.racingExit.y).toBeCloseTo(0, 9); expect(result.racingExit.z).toBeCloseTo(6.2, 9);
   expect(result.lightsOff).toBe(true); expect(result.pcOff).toBe(true); expect(result.scores).toBe(0); expect(errors).toEqual([]);
   for (const [name, image] of [['sedan-driver-seat', result.carImage], ['simulator-screen', result.screenImage], ['rally-gravel-stage', result.rallyTexture]]) {
     const path = test.info().outputPath(name + '.png'); writeFileSync(path, Buffer.from(image.split(',')[1], 'base64'));

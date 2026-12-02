@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addVillaAirportApproach } from '../src/villaAirportApproach.js';
-import { VILLA_AIRFIELD } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_PRIVATE_WALK, villaAirfieldX, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
+import { VILLA_BADMINTON } from '../src/villaBadmintonLayout.js';
 import { VILLA_AIRPORT_APPROACH_STATIONS as stations, VILLA_AIRPORT_ASPHALT_OUTLINE as outline, VILLA_AIRPORT_DROPOFF as head, VILLA_AIRPORT_MAP_BOUNDS as overview, villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight, villaApproachOffset } from '../src/villaAirportApproachLayout.js';
 import { VILLA_SOUTH_GATE as gate, isVillaPoweredGateLeaf } from '../src/villaSouthGateLayout.js';
 import { createVillaSouthGate } from '../src/villaSouthGate.js';
@@ -35,7 +36,7 @@ describe('one surveyed airport approach and its public turning head',()=>{
     let mouth=0, headEdge=0;
     for(let i=0;i<p.count;i++) {const x=p.getX(i),y=p.getY(i),z=p.getZ(i);expect(Number.isFinite(x+y+z)).toBe(true);
       if(z>148&&z<155.5&&Math.abs(x-gate.x)<11.2)mouth++;
-      if(x>100&&x<120&&z<66&&y>=VILLA_AIRFIELD.benchY)headEdge++;
+      if(Math.abs(x-head.x)<10&&z<66&&y>=VILLA_AIRFIELD.benchY)headEdge++;
       if(x>95) {expect(z).toBeGreaterThan(VILLA_AIRFIELD.terminal.z+VILLA_AIRFIELD.terminal.depth/2);expect(x).toBeLessThan(VILLA_AIRFIELD.runway.minX);}
     }
     expect(mouth).toBeGreaterThan(25);expect(headEdge).toBeGreaterThan(12);expect(mesh.geometry.index).not.toBeNull();
@@ -60,20 +61,34 @@ describe('one surveyed airport approach and its public turning head',()=>{
     for(const o of [-gate.clearHalf,0,gate.clearHalf]){const p=villaApproachOffset(g,o);expect(y(p)).toBe(villaTerrainGroundHeight(p.x,p.z));}
     for(let i=1;i<stations.length;i++)for(const fraction of [-1,0,1]){const a=villaApproachOffset(stations[i-1]!,stations[i-1]!.half*fraction),b=villaApproachOffset(stations[i]!,stations[i]!.half*fraction);
       expect(Math.abs(y(b)-y(a))/Math.hypot(b.x-a.x,b.z-a.z)).toBeLessThan(.085);}
-    expect(y(head)).toBe(VILLA_AIRFIELD.pavementY);expect(stations.at(-1)!.s).toBeGreaterThan(220);
+    expect(y(head)).toBe(VILLA_AIRFIELD.pavementY);expect(stations.at(-1)!.s).toBeGreaterThan(1080);expect(stations.at(-1)!.s).toBeLessThan(1140);
     expect(outline.every(p=>p.x<VILLA_AIRFIELD.runway.minX&&p.z>63.2)).toBe(true);
   });
   it('rejects the rest of the world, airside and under-building ground for every chassis and the standing walker',()=>{
-    for(const [x,z] of [[75,133],[14,195],[65,110],[-12,170],[110,63.2],[110,59],[110,54],[101.4,9.4],[102,-54],[134,82],[140,0],[6.6,163]]) {
+    for(const [x,z] of [[75,133],[14,195],[65,110],[-12,170],[head.x,63.2],[head.x,59],[head.x,54],[villaAirfieldX(101.4),9.4],[villaAirfieldX(102),-54],[villaAirfieldX(134),82],[villaAirfieldX(140),0],[6.6,163],[110,75]]) {
       const pose={x,z,yaw:0},y=villaTerrainHeight(x,z);
       expect(villaAirportApproachContains(x,z,0,true)).toBe(false);expect(villaSupportAt(x,z,y)).toBeNull();
       for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked(pose,[])).toBe(true);
     }
-    expect(villaSupportAt(110,75,10)).toBeNull();
-    const from={x:110,z:70,y:villaTerrainHeight(110,70)},stopped=moveVillaPlayer(from,0,-15,[]);
+    expect(villaSupportAt(head.x,75,10)).toBeNull();
+    const from={x:head.x,z:70,y:villaTerrainHeight(head.x,70)},stopped=moveVillaPlayer(from,0,-15,[]);
     expect(stopped.z).toBeGreaterThan(63.2+PLAYER_RADIUS);expect(stopped.z).toBeLessThan(64.1);
     expect(villaRoomAt(stopped).id).toBe('airport-terminal');
     expect(villaSupportAt(-17,50,villaTerrainGroundHeight(-17,50))).not.toBeNull();
+  });
+  it('walks both ways around the terminal to a private boarding spot without opening the apron to cars or feet',()=>{
+    let person={x:head.x,z:head.z,y:VILLA_AIRFIELD.pavementY};
+    const path=[head,...VILLA_PRIVATE_WALK];
+    for(const q of [...path,...path.slice(0,-1).reverse()]){
+      person=moveVillaPlayer(person,q.x-person.x,q.z-person.z,[]);
+      expect(Math.hypot(person.x-q.x,person.z-q.z)).toBeLessThan(.00001);expect(person.y).toBeCloseTo(VILLA_AIRFIELD.pavementY,4);
+      if(villaPrivateWalkContains(q.x,q.z,PLAYER_RADIUS)&&!villaAirportApproachContains(q.x,q.z)){
+        expect(villaRoomAt(person).id).toBe('private-stand');
+        for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked({...q,yaw:0},[])).toBe(true);
+      }
+    }
+    const q=VILLA_PRIVATE_WALK[1],stray=moveVillaPlayer({...q,y:person.y},4,0,[]);expect(stray.x-q.x).toBeLessThan(1);
+    expect(villaSupportAt(VILLA_AIRFIELD.privateStand.x,VILLA_AIRFIELD.privateStand.z,person.y)).toBeNull();
   });
   it('does not catch an oblique front bumper on the estate/road seam in either direction (native steering repro)',()=>{
     const x=10.5515447846,z=159.6837003774,yaw=-.3688983933,rig=createVillaSouthGate(new THREE.Group());
@@ -104,8 +119,22 @@ describe('one surveyed airport approach and its public turning head',()=>{
         const standing=exit(pose,[]);expect(standing).not.toBeNull();expect(villaSupportAt(standing!.x,standing!.z,standing!.y)).toBe(standing!.y);
       }
     }
-    const outside={...createVillaScooter(),x:110,z:111,yaw:0};
-    expect(villaScooterPoseBlocked({...outside,x:115.0},[])).toBe(true);
+    const outside={...createVillaScooter(),x:head.x,z:111,yaw:0};
+    expect(villaScooterPoseBlocked({...outside,x:head.x+5},[])).toBe(true);
+  });
+  it('walks a shoulder from the original lawn to the terminal and back through the actual moving gate',()=>{
+    const rig=createVillaSouthGate(new THREE.Group()),path=stations.map(p=>villaApproachOffset(p,p.half+.25)),first=path[0]!;
+    let walker={...first,y:villaTerrainHeight(first.x,first.z)},clock=0,distance=0;
+    try{rig.update(0,walker,{},0);
+      for(const goal of [...path.slice(1),...path.slice(0,-1).reverse()]){
+        const start=walker,n=Math.ceil(Math.hypot(goal.x-start.x,goal.z-start.z)/.3),dx=(goal.x-start.x)/n,dz=(goal.z-start.z)/n;
+        for(let i=0;i<n;i++){
+          clock+=Math.hypot(dx,dz)/2;rig.update(clock,walker,{},0);const next=moveVillaPlayer(walker,dx,dz,rig.colliders);distance+=Math.hypot(next.x-walker.x,next.z-walker.z);walker=next;
+        }
+        expect(Math.hypot(goal.x-walker.x,goal.z-walker.z)).toBeLessThan(.00002);
+      }
+      expect(distance).toBeGreaterThan(2180);
+    }finally{dispose(rig.root);}
   });
   it('plots the actual route, landside destination and live position inside both desktop and phone overview frames',()=>{
     const position={x:head.x,z:head.z,y:.84};expect(villaDefaultMapFloor(position)).toBe(-1);
@@ -118,16 +147,20 @@ describe('one surveyed airport approach and its public turning head',()=>{
       const [x,z,width,depth]=rects[0]!,scale=width/(overview.maxX-overview.minX),mx=(a:number)=>x+(a-overview.minX)*scale,mz=(a:number)=>z+(a-overview.minZ)*scale;
       expect(depth/(overview.maxZ-overview.minZ)).toBeCloseTo(scale,10);expect(translations.at(-1)).toEqual([mx(position.x),mz(position.z)]);
       expect(paths.some(p=>Math.hypot(p[0]!-mx(min.x),p[1]!-mz(min.z))<1e-7)).toBe(true);expect(labels).toContain(zh?'机场航站楼':'Airport terminal');
+      const before=rects.length;expect(villaDefaultMapFloor(VILLA_BADMINTON.centre)).toBe(-1);
+      drawVillaMapPanel(ctx,w,h,{compact,zh,dark:false,scale:1,touchMode:compact,panel:{x:0,y:0,w,h},close:{x:w-44,y:4,w:40,h:40},tabs:[],mapFloor:-1,position:VILLA_BADMINTON.centre,yaw:0,state});
+      expect(rects[before]![3]/236).toBeGreaterThan(scale*2.5);expect(labels).toContain(zh?'室内羽毛球馆':'Badminton hall');
     }
   });
   it('puts tyre patches and ambient contact on actual rendered throat, rolling asphalt and forecourt triangles',()=>{
     const root=new THREE.Group(),ev=createVillaVehicle(root),paving=addVillaAirportApproach(root); // Same late mount as the game.
-    const asphalt=(x:number,z:number)=>new THREE.Raycaster(new THREE.Vector3(x,5,z),new THREE.Vector3(0,-1,0)).intersectObject(paving,true)[0]!.point.y;
+    const asphalt=(x:number,z:number)=>new THREE.Raycaster(new THREE.Vector3(x,villaTerrainHeight(x,z)+5,z),new THREE.Vector3(0,-1,0)).intersectObject(paving,true)[0]!.point.y;
     const wheels:THREE.Mesh[]=[];root.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry.morphAttributes.position?.length&&o.material.name.startsWith('vulcanised-'))wheels.push(o);});
     const contact=root.getObjectByName('villa-vehicle/moving-contact') as THREE.Mesh;
     try {
       expect(wheels).toHaveLength(4);
-      for(const [x,z,yaw] of [[14,157,0],[53,195,Math.PI/2],[110,75,Math.PI]]){
+      const mid=stations[Math.floor(stations.length*.54)]!;
+      for(const [x,z,yaw] of [[14,157,0],[53,195,Math.PI/2],[mid.x,mid.z,Math.atan2(-mid.nz,mid.nx)],[head.x,75,Math.PI]]){
         ev.update(0,{...createVillaActivities(),driving:{...createVillaDriving(),x,z,yaw}});root.updateMatrixWorld(true);
         const shadow=contact.geometry.getAttribute('position'),v=new THREE.Vector3();
         for(const i of [11,13,21,22,23,31,33]){v.fromBufferAttribute(shadow,i).applyMatrix4(contact.matrixWorld);
@@ -147,10 +180,10 @@ describe('one surveyed airport approach and its public turning head',()=>{
     try {
       const home=charts.map(c=>c.geometry.drawRange.count),buffers=charts.map(c=>c.geometry.getAttribute('position') as THREE.BufferAttribute),cursor=root.getObjectByName('estate-position-on-glass')!;
       const versions=buffers.map(p=>p.version);update(14,120);expect(buffers.map(p=>p.version)).toEqual(versions);
-      update(head.x,head.z);for(const [i,c] of charts.entries()){expect(c.geometry.getAttribute('position')).toBe(buffers[i]);expect(c.geometry.drawRange.count-home[i]!).toBeGreaterThan(40);expect(c.geometry.drawRange.count-home[i]!).toBeLessThan(300);}
-      const scale=Math.min((.446-.017)/(overview.maxZ-overview.minZ),(.209-.013)/(overview.maxX-overview.minX));
-      expect(cursor.matrix.elements[12]).toBeCloseTo(.004+((overview.maxZ+overview.minZ)/2-head.z)*scale,9);
-      expect(cursor.matrix.elements[13]).toBeCloseTo(.925+(head.x-(overview.maxX+overview.minX)/2)*scale,9);
+      update(head.x,head.z);for(const [i,c] of charts.entries()){expect(c.geometry.getAttribute('position')).toBe(buffers[i]);expect(c.geometry.drawRange.start).toBe(home[i]);expect(c.geometry.drawRange.count).toBeGreaterThan(40);expect(c.geometry.drawRange.count).toBeLessThan(300);}
+      const scale=Math.min((.446-.017)/(overview.maxX-overview.minX),(.209-.013)/(overview.maxZ-overview.minZ));
+      expect(cursor.matrix.elements[12]).toBeCloseTo(.004+((overview.maxX+overview.minX)/2-head.x)*scale,9);
+      expect(cursor.matrix.elements[13]).toBeCloseTo(.925+((overview.maxZ+overview.minZ)/2-head.z)*scale,9);expect(cursor.children[0]!.rotation.z).toBeCloseTo(Math.PI,9);
       const outside=buffers.map(p=>p.version);update(53,195);expect(buffers.map(p=>p.version)).toEqual(outside);
       update(14,120);expect(charts.map(c=>c.geometry.drawRange.count)).toEqual(home);
     } finally {dispose(root);}
@@ -161,7 +194,9 @@ describe('one surveyed airport approach and its public turning head',()=>{
         if((a.z>z)!==(b.z>z)&&x<a.x+(z-a.z)*dx/dz)inside=!inside;
         const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));d2=Math.min(d2,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2);}
       return (inside?-1:1)*Math.sqrt(d2);};
-    for(let x=-17.19;x<147;x+=3.51)for(let z=35.2;z<239;z+=3.63) {
+    // Dense seam/head sweeps plus probes across the full interurban alignment.
+    const xs=[...Array.from({length:47},(_,i)=>-17.19+3.51*i),...Array.from({length:54},(_,i)=>156.71+17.31*i),...Array.from({length:23},(_,i)=>head.x-39.29+3.51*i)];
+    for(const x of xs)for(let z=35.2;z<239;z+=3.63) {
       const d=brute(x,z);expect(villaAirportApproachContains(x,z)).toBe(d<=0);expect(villaAirportApproachContains(x,z,1.3)).toBe(d<=-1.3);
       for(const horizon of [20,65]) {const actual=villaAirportApproachEdgeDistance(x,z,horizon);if(d<=horizon)expect(actual).toBeCloseTo(d,10);else expect(actual).toBe(Infinity);}
     }
@@ -178,19 +213,20 @@ describe('one surveyed airport approach and its public turning head',()=>{
     try {for(const p of profiles){
       const state={...p.create(),...path[0]!,yaw:0};let i=1,madeDropoff=false;
       gateRig.update(0,house,{},0);
-      for(let step=1;step<6600&&i<path.length&&!state.contact;step++) {
+      for(let step=1;step<15000&&i<path.length&&!state.contact;step++) {
         gateRig.update(step*dt,house,{[p.id]:state},0);
         let q=path[i]!;while(Math.hypot(state.x-q.x,state.z-q.z)<3.0){if(++i===path.length)break;q=path[i]!;}
         if(i===path.length)break;
         const dx=q.x-state.x,dz=q.z-state.z,right=dx*Math.cos(state.yaw)-dz*Math.sin(state.yaw);
         const curvature=2*right/(dx*dx+dz*dz),scooterFactor=p.id==='scooter'?1+Math.abs(state.speed)*.13:1;
         const steer=-Math.atan(p.limits.wheelbase*curvature*scooterFactor)/p.limits.maxSteer;
-        const stopping=!madeDropoff&&i>=dropAt,throttle=state.speed<3.6?.8:0;
+        const stopping=!madeDropoff&&i>=dropAt,pace=state.x>90&&state.x<head.x-100 ? 9.5 : 3.6,throttle=state.speed<pace?.8:0;
         p.advance(state,{throttle,steer,brake:stopping},dt,gateRig.colliders);
         if(stopping&&state.speed===0){const exit=p.exit(state,gateRig.colliders);expect(exit).not.toBeNull();expect(villaSupportAt(exit!.x,exit!.z,exit!.y)).toBe(exit!.y);madeDropoff=true;}
       }
       expect({vehicle:p.id,contacts:state.collisions,i,madeDropoff},`${p.id} @${state.x},${state.z}`).toEqual({vehicle:p.id,contacts:0,i:path.length,madeDropoff:true});
-      expect(state.distance).toBeGreaterThan(455);expect(state.z).toBeLessThan(155);
+      expect(state.distance).toBeGreaterThan(2160);expect(state.z).toBeLessThan(155);
+      if(process.env.VILLA_AIRPORT_AUDIT)console.info('manual road return',p.id,{distance:state.distance,contacts:state.collisions});
     }} finally {dispose(gateRig.root);}
   });
   it('physically auto-parks the three chassis from the terminal via the gate; previous estate paths are not replaced',()=>{
@@ -199,14 +235,14 @@ describe('one surveyed airport approach and its public turning head',()=>{
       {id:'suv',create:createVillaSuv,limits:VILLA_SUV_LIMITS,advance:advanceVillaSuv,blocked:villaSuvPoseBlocked}] as const;
     const root=new THREE.Group(),estate=createVillaEstateModel(root),powered=createVillaSouthGate(root),live=[...estate.colliders,...powered.colliders];
     try {for(const profile of profiles) {
-      const state={...profile.create(),x:112,z:75,yaw:profile.id==='suv'?0:Math.PI},run=createVillaParkRun();
+      const state={...profile.create(),x:head.x+2,z:head.z,yaw:profile.id==='suv'?0:Math.PI},run=createVillaParkRun();
       run.active=true;run.points=villaParkRoute(profile.id,state);const dt=1/30;
       const survey=live.filter(o=>!isVillaPoweredGateLeaf(o));
       powered.update(0,{x:0,z:0},{},0);
       expect(villaParkRouteClear(run.points,pose=>profile.blocked(pose,live))).toBe(false);
       expect(villaParkRouteClear(run.points,pose=>profile.blocked(pose,survey))).toBe(true);
       let crossed=false,arrived=false,maxStep=0;
-      for(let i=0;i<300/dt&&!arrived&&!run.failed;i++){
+      for(let i=0;i<(300+900/3)/dt&&!arrived&&!run.failed;i++){
         const {x,z}=state,control=advanceVillaPark(profile.id,state,state.speed,profile.limits,run,dt);
         powered.update(i*dt,{x:0,z:0},{[profile.id==='car'?'driving':profile.id]:state},0);
         profile.advance(state,control.input,dt,live);maxStep=Math.max(maxStep,Math.hypot(state.x-x,state.z-z));
@@ -214,7 +250,8 @@ describe('one surveyed airport approach and its public turning head',()=>{
         arrived=control.arrived;
       }
       expect({id:profile.id,failed:run.failed,collisions:state.collisions,crossed,arrived},`stopped at ${state.x}, ${state.z}`).toEqual({id:profile.id,failed:'',collisions:0,crossed:true,arrived:true});
-      expect(maxStep).toBeLessThan(4.7*dt);expect(villaVehicleParked(profile.id,state)).toBe(true);
+      expect(maxStep).toBeLessThan(4.7*dt);expect(villaVehicleParked(profile.id,state)).toBe(true);expect(state.distance).toBeGreaterThan(1100);
+      if(process.env.VILLA_AIRPORT_AUDIT)console.info('physical garage return',profile.id,{distance:state.distance,seconds:run.elapsed,contacts:state.collisions,maxStep});
     }} finally {dispose(root);}
   });
 });

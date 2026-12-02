@@ -1,6 +1,6 @@
 import { VILLA_ESTATE_ROAD_PATHS } from './villaDrivingCourse.js';
 import { VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, villaEstateContains } from './villaEstateLayout.js';
-import { VILLA_AIRPORT_APPROACH_STATIONS, villaAirportApproachContains } from './villaAirportApproachLayout.js';
+import { VILLA_AIRPORT_APPROACH_STATIONS, VILLA_AIRPORT_DROPOFF as head, villaAirportApproachContains, villaApproachOffset, type VillaApproachStation } from './villaAirportApproachLayout.js';
 import type { VillaDrivingInput, VillaDrivingPose } from './villaDriving.js';
 
 /** One-key parking: build a route from wherever a car stands to its own bay and
@@ -29,6 +29,9 @@ export const VILLA_PARK_CRUISE = 4.6;
 // Plans are immutable after engagement. Do not remeasure hundreds of road
 // segments every frame just to decide whether the car is still advancing.
 const lengths = new WeakMap<VillaParkPoint[], Float64Array>();
+// An awkward drop-off heading may need one reverse staging leg. Remember the
+// cusp so pursuit never projects across it or changes gear while still rolling.
+const shunts = new WeakMap<VillaParkPoint[], number>();
 function remainingLengths(points: VillaParkPoint[]) {
   let distances=lengths.get(points);
   if (!distances) {
@@ -168,11 +171,39 @@ export function villaParkRoute(vehicle: VillaParkVehicle, pose: VillaDrivingPose
   const route = shortestPath(nodes, edges, start, goal).map(index => ({ x: nodes[index]!.x, z: nodes[index]!.z }));
   if (!exterior) return [{ x: pose.x, z: pose.z }, ...smoothRoute(route), ...tail];
   const approach: VillaParkPoint[] = [{ x:pose.x,z:pose.z }];
-  for (let i=nearestNode(spur,pose.x,pose.z);i>0;i--) {
-    const p=spur[i]!, a=approach[approach.length-1]!;
-    if (Math.hypot(p.x-a.x,p.z-a.z)>.15) approach.push({x:p.x,z:p.z});
+  let near=nearestNode(spur,pose.x,pose.z),shunt=0;
+  const at=spur[near]!,last=spur.length-1;
+  const lane=(p:VillaApproachStation,side:number)=>{
+    const t=Math.max(0,Math.min(1,(head.z+22-p.z)/22)),fade=Math.max(0,Math.min(1,(p.s-4)/12));
+    return villaApproachOffset(p,side*fade*(2.45+4.25*t*t*(3-2*t)));
+  };
+  const add=(p:VillaParkPoint)=>{const prev=approach[approach.length-1]!;if(Math.hypot(p.x-prev.x,p.z-prev.z)>.16)approach.push(p);};
+  const outbound=-at.nz*Math.sin(pose.yaw)+at.nx*Math.cos(pose.yaw)>0;
+  if(outbound){
+    // A car facing away from home uses the public turning head, not a kilometre
+    // in reverse or an impossible full-size U-turn across the narrow highway.
+    if(Math.abs(pose.x-head.x)<5.6 && pose.z<head.z+13 && at.x>head.x-2){
+      // Near the terminal nose-first, a pickup 2 m off centre does not have
+      // the turning diameter of its bay. Back onto the straight approach lane
+      // first, come to rest, then take the same six-metre-radius swept turn.
+      near=nearestNode(spur,head.x,head.z+27);const stage=lane(spur[near]!,-1);
+      const steps=Math.ceil(Math.hypot(stage.x-pose.x,stage.z-pose.z)/2);
+      for(let i=1;i<=steps;i++){const t=i/steps;add({x:pose.x+(stage.x-pose.x)*t*t*(3-2*t),z:pose.z+(stage.z-pose.z)*t});}
+      shunt=approach.length-1;
+    }
+    for(let i=near+1;i<=last;i++)add(lane(spur[i]!,-1));
+    const t0=near===last?Math.max(0,Math.min(Math.PI,Math.atan2(head.z-pose.z,pose.x-head.x))):0;
+    for(let i=1;i<=24;i++){const t=t0+(Math.PI-t0)*i/24;add({x:head.x+6.7*Math.cos(t),z:head.z-6.7*Math.sin(t)});}
   }
-  return [...smoothRoute([...approach,...route]),...tail];
+  const initialOffset=(pose.x-at.x)*at.nx+(pose.z-at.z)*at.nz;
+  for(let i=outbound?last:near-1;i>=0;i--){
+    const p=spur[i]!,goal=lane(p,1);
+    if(!outbound && at.s-p.s<30){ // merge smoothly from either side of the broad turning head
+      const first=villaApproachOffset(p,initialOffset),u=Math.max(0,Math.min(1,(at.s-p.s)/30)),t=u*u*(3-2*u);
+      add({x:first.x+(goal.x-first.x)*t,z:first.z+(goal.z-first.z)*t});
+    }else add(goal);
+  }
+  const plan=[...approach,...smoothRoute(route),...tail];if(shunt)shunts.set(plan,shunt);return plan;
 }
 /** Auto-park needs a car that is out on the estate or already sitting in its
  *  bay. One left sideways on the garage floor has to be driven out first: no
@@ -209,12 +240,16 @@ export interface VillaParkControl { input: VillaDrivingInput; run: VillaParkRun;
  *  maintain forward/reverse travel until the path genuinely changes direction.
  *  Only commands/run bookkeeping are changed; pose is read-only in practice. */
 export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPose, speed: number, limits: VillaParkLimits, run: VillaParkRun, dt: number): VillaParkControl {
-  const points = run.points;
-  const last = points[points.length - 1];
+  const points=run.points,cusp=shunts.get(points);
+  if(cusp!==undefined && run.index<cusp && Math.hypot(points[cusp]!.x-pose.x,points[cusp]!.z-pose.z)<.18 && Math.abs(speed)<.2){run.index=cusp;run.reversing=false;}
+  const end=cusp!==undefined && run.index<cusp ? cusp : points.length-1;
+  const last=points[end];
   const idle: VillaParkControl = { input: { throttle: 0, steer: 0, brake: false, handbrake: true }, run, arrived: false };
   if (!run.active || !last || !Number.isFinite(dt) || dt <= 0) return idle;
   run.elapsed += dt;
-  if (run.elapsed > 300) run.failed = 'lost';
+  // Preserve the existing estate timeout; longer journeys earn driving time
+  // proportional to their actual measured plan. This is not a settle/pose snap.
+  if (run.elapsed > Math.max(300, 95 + remainingLengths(points)[0]! / 2.8)) run.failed = 'lost';
   const bay = villaParkBay(vehicle), goalDistance = Math.hypot(bay.x - pose.x, bay.z - pose.z);
   if (goalDistance < .035 && villaVehicleParked(vehicle, pose) && Math.abs(speed) < .08) {
     // The drivetrain, not the controller, owns every millimetre of the pose.
@@ -228,7 +263,7 @@ export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPo
   // The old endpoint-only search jumped across the whole 16m final leg, driving
   // a circle to the bay centre instead of aligning with its straight approach.
   let closest = run.index, closestDistance = Infinity, projection = points[run.index]!;
-  for (let i = run.index; i < Math.min(points.length - 1, run.index + 7); i++) {
+  for (let i = run.index; i < Math.min(end, run.index + 7); i++) {
     const a = points[i]!, b = points[i + 1]!, dx = b.x - a.x, dz = b.z - a.z, length2 = dx * dx + dz * dz;
     if (length2 < 1e-8) continue;
     const t = Math.max(0, Math.min(1, ((pose.x - a.x) * dx + (pose.z - a.z) * dz) / length2));
@@ -236,12 +271,12 @@ export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPo
     if (distance < closestDistance) { closestDistance = distance; closest = i; projection = p; }
   }
   run.index = closest;
-  let aimIndex = Math.min(points.length - 1, closest + 1), aim = projection, left = lookAhead;
-  while (aimIndex < points.length) {
+  let aimIndex = Math.min(end, closest + 1), aim = projection, left = lookAhead;
+  while (aimIndex <= end) {
     const b = points[aimIndex]!, distance = Math.hypot(b.x - aim.x, b.z - aim.z);
     if (distance >= left) { const t = left / distance; aim = { x: aim.x + (b.x - aim.x) * t, z: aim.z + (b.z - aim.z) * t }; break; }
     left -= distance; aim = b;
-    if (aimIndex === points.length - 1) break;
+    if (aimIndex === end) break;
     aimIndex++;
   }
   const target = localFrame(pose, aim);
@@ -279,7 +314,7 @@ export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPo
     }
   }
   const cornerSpeed = Math.max(1.3, VILLA_PARK_CRUISE - bend * 1.35 - limits.wheelbase * .18);
-  const finalLeg = aimIndex >= points.length - 1;
+  const finalLeg = aimIndex >= end;
   const remaining = finalLeg ? Math.hypot(last.x - pose.x, last.z - pose.z) : Infinity;
   const alignment = Math.abs(Math.cos(bearing));
   const cruise = finalLeg ? Math.min(1.3, remaining * .72) : Math.min(cornerSpeed, VILLA_PARK_CRUISE * (.25 + .75 * alignment));

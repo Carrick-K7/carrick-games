@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addVillaRollingDowns } from '../src/villaRollingDowns.js';
+import { addVillaRegionalGround, addVillaRollingDowns } from '../src/villaRollingDowns.js';
+import { VILLA_AIRFIELD } from '../src/villaAirfieldLayout.js';
+import { villaFlightGroundHeight } from '../src/villaDownlandRelief.js';
 import { VILLA_AIRPORT_APPROACH_STATIONS, VILLA_AIRPORT_DROPOFF, villaApproachOffset } from '../src/villaAirportApproachLayout.js';
 import { VILLA_ESTATE_BOUNDS } from '../src/villaEstateLayout.js';
 
@@ -88,7 +90,9 @@ describe('continuous grass downs outside the villa, airfield and public approach
   });
   it('keeps whole triangles clear of lawn, banks, full airfield, and the measured approach including a 12 m verge',()=>{
     const b=VILLA_ESTATE_BOUNDS, r=VILLA_AIRPORT_DROPOFF, stations=VILLA_AIRPORT_APPROACH_STATIONS;
-    const footprints=[rect(b.minX-2.22,b.maxX+2.22,b.minZ-2.22,b.maxZ+2.22),rect(73,163,-87,104)];
+    const air=VILLA_AIRFIELD;
+    const footprints=[rect(b.minX-2.22,b.maxX+2.22,b.minZ-2.22,b.maxZ+2.22),rect(73,163,-87,104),
+      rect(air.apron.minX-9,air.runway.maxX+15,air.runway.minZ-18,air.runway.maxZ+17)];
     for (let i=1;i<stations.length;i++) { const a=stations[i-1]!,c=stations[i]!; footprints.push([
       villaApproachOffset(a,-a.half-12),villaApproachOffset(a,a.half+12),villaApproachOffset(c,c.half+12),villaApproachOffset(c,-c.half-12),
     ]); }
@@ -102,9 +106,14 @@ describe('continuous grass downs outside the villa, airfield and public approach
   it('carries a low, varying skyline through every bearing at a terrace, on the lawn, and along the moving-car route',()=>{
     // Exact maximum sight angle: intersect each edge with the vertical plane
     // of the bearing. A projected triangle cannot have a higher interior angle.
+    const regional=addVillaRegionalGround(new THREE.Group()),landscape=tris.slice();
+    for(const mesh of regional.children as Surface[]){if(!mesh.name.startsWith('region/pasture-'))continue;
+      const g=mesh.geometry,p=g.getAttribute('position'),verts=Array.from({length:p.count},(_,i)=>new THREE.Vector3().fromBufferAttribute(p,i)),idx=g.index!;
+      for(let i=0;i<idx.count;i+=3)landscape.push(new THREE.Triangle(verts[idx.getX(i)]!,verts[idx.getX(i+1)]!,verts[idx.getX(i+2)]!));
+    }dispose(regional);
     const skyline=(eye:THREE.Vector3,theta:number)=>{
       const dx=Math.sin(theta),dz=Math.cos(theta); let max=-Infinity;
-      for (const t of tris) { const vertices=[t.a,t.b,t.c];
+      for (const t of landscape) { const vertices=[t.a,t.b,t.c];
         for (let i=0;i<3;i++) { const a=vertices[i]!,b=vertices[(i+1)%3]!;
           const ax=a.x-eye.x,az=a.z-eye.z,bx=b.x-eye.x,bz=b.z-eye.z, sa=az*dx-ax*dz,sb=bz*dx-bx*dz;
           if ((sa>=0)===(sb>=0)) continue;
@@ -114,9 +123,11 @@ describe('continuous grass downs outside the villa, airfield and public approach
       }
       return Math.atan(max)*180/Math.PI;
     };
-    for (const [x,y,z] of [[11,3,52],[-18,8.85,5.7],[-4,1.65,-52],[50,3.4,195],[110,2.5,131]]) {
+    for (const [x,y,z] of [[11,3,52],[-18,8.85,5.7],[-4,1.65,-52],[50,3.4,195],[110,2.5,131],
+      [530,villaFlightGroundHeight(530,224)+1.65,224],[VILLA_AIRFIELD.terminal.x,2.5,131]]) {
       const eye=new THREE.Vector3(x,y,z), heights=Array.from({length:72},(_,i)=>skyline(eye,(i+.37)*Math.PI/36));
-      expect(Math.min(...heights),'no missing horizon').toBeGreaterThan(.65); expect(Math.max(...heights),'no mountain wall').toBeLessThan(19);
+      if(process.env.VILLA_AIRPORT_AUDIT)console.info('skyline',x,z,Math.min(...heights),Math.max(...heights),heights.indexOf(Math.min(...heights)));
+      expect(Math.min(...heights),`no missing horizon at ${x},${z}`).toBeGreaterThan(.65); expect(Math.max(...heights),'no mountain wall').toBeLessThan(19);
       for (let i=0;i<4;i++) { const quadrant=heights.slice(18*i,18*(i+1)); expect(Math.max(...quadrant)-Math.min(...quadrant)).toBeGreaterThan(.8); }
       expect(Math.max(...heights.map((v,i)=>Math.abs(v-heights[(i+1)%heights.length]!))),'no tooth-like skyline jumps').toBeLessThan(4);
     }

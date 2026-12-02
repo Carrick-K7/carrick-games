@@ -29,6 +29,8 @@ export const VILLA_INTERACTION_CUES = {
   'feed-parrot': [noise(2800, .12, .04), tone(1600, .13, .027, 2300)],
   'feed-rabbit': [noise(2450, .20, .055), tone(640, .065, .015, 510, 'triangle')],
   'feed-fish': [noise(3100, .09, .04), tone(950, .14, .023, 510)],
+  'shuttle-strike': [noise(3700,.032,.058),tone(740,.036,.024,440,'triangle')],
+  'tea-pour': [noise(1520,.31,.065),tone(910,.09,.012,1150)],
   'tea-brew': [noise(1100, .38, .07), tone(1500, .10, .025, 1200)],
   'tea-drink': [noise(1400, .23, .045), tone(1300, .08, .018, 1100)],
   'tea-ready': [tone(1250, .18, .038), tone(1660, .20, .025, 1660, 'sine', .10)],

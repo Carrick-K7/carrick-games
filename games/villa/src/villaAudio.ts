@@ -4,7 +4,7 @@
 import { VILLA_INTERACTION_CUES, villaAudioProximity as proximity, type VillaInteractionCue } from './villaInteractionAudio.js';
 import { VILLA_STREAM } from './villaStream.js';
 
-export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'rally';
+export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'rally' | 'plane';
 export interface VillaAudioEngine {
   speed: number;
   throttle: number;
@@ -44,7 +44,7 @@ interface Engine extends AudioGraph {
   filter: BiquadFilterNode;
 }
 interface LocalLoop extends AudioGraph { gain: GainNode }
-const OUTDOOR_ROOMS = new Set(['garden', 'fields', 'driving-course', 'airport-road', 'airport-terminal', 'pond', 'stream', 'terrace', 'balcony']);
+const OUTDOOR_ROOMS = new Set(['garden', 'fields', 'driving-course', 'airport-road', 'airport-terminal', 'private-apron', 'private-flight', 'pond', 'stream', 'terrace', 'balcony']);
 const GESTURES = new Set(['keydown', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'click']);
 const MAX_VOICES = 24;
 const MIX_INTERVAL = 1 / 20;
@@ -339,6 +339,12 @@ export class VillaAudio {
     const rev = clamp01(speed / limit), motion = clamp01(speed / (scooter ? 4 : 8));
     // Road EVs have no combustion idle or simulated automatic gears. Normalize
     // pitch over the supplied physics envelope (150–180km/h), not the old cap.
+    // A continuous propeller note follows the power lever, not road gears or tyre skid.
+    if(kind==='plane'){
+      this.target(engine.osc.frequency,38+98*throttle+8*rev,t,.19,.4);this.target(engine.sub.frequency,19+49*throttle,t,.20,.4);
+      this.target(engine.filter.frequency,260+680*throttle,t,.20,1);this.target(engine.road.gain,.047*rev,t,.25);
+      this.target(engine.gain.gain,.018+.089*throttle,t,.15);return;
+    }
     const frequency = electric ? (scooter ? 230 : 150) + rev * 720 + throttle * 45
       : (pickup ? 30 : rally ? 55 : 40) + rev * (rally ? 320 : 260) + throttle * 16;
     this.target(engine.osc.frequency, frequency, t, 0.12, 0.5);

@@ -41,15 +41,20 @@ import { villaAudioDriveDirection, type VillaInteractionCue } from './villaInter
 import { villaStreamDistance, VILLA_STREAM } from './villaStream.js';
 import { isVillaRoadVehicle, VILLA_ROAD_SPECS, VILLA_ROAD_VEHICLES, type VillaRoadVehicle } from './villaFleet.js';
 import { drawVillaMapPanel, villaDefaultMapFloor } from './villaMapUi.js';
+import { createVillaFlight, advanceVillaFlight, toggleVillaFlightAutopilot, villaFlightControls, villaFlightCanBoard, villaFlightExit, villaFlightBoardPoint, villaFlightView, villaFlightHud, villaFlightTelemetry, type VillaFlightState } from './villaFlight.js';
+import { VILLA_BADMINTON, createVillaBadminton, interactVillaBadminton, leaveVillaBadminton, advanceVillaBadminton, villaBadmintonPrompt, villaBadmintonGuidance } from './villaBadminton.js';
+import { createTeaRoom, selectTeaRoomLeaf, interactTeaRoom, advanceTeaRoom, teaRoomPrompt, teaRoomFeedback, VILLA_TEA_ROOM_ANCHORS, type TeaRoomState } from './villaTeaRoom.js';
+import { TeaRoomDialog } from './villaTeaRoomDialog.js';
 import { VillaTelemetryPublisher } from './villaTelemetry.js';
 
 interface Point { x: number; y: number }
 interface Button { id: string; x: number; y: number; w: number; h: number; label: string }
 const UI_FONT = 'system-ui, -apple-system, sans-serif';
-type VillaGameState = VillaSceneState & { home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
+type VillaGameState = VillaSceneState & { flight:VillaFlightState; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
   /** One self-driving run per road vehicle; only ever active when sent home. */
   park: Record<VillaRoadVehicle, VillaParkRun> };
 const initialVillaState = (): VillaGameState => ({
+  flight:createVillaFlight(), badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
   evening: true, fireplace: true, gaming: true, fedUntil: 0, ...createVillaActivities(),
   elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), scooter: createVillaScooter(), race: createVillaRace(),
   snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(), faucetOn: false, teaUntil: 0,
@@ -77,6 +82,7 @@ export class VillaGame extends BaseGame {
   private time = 0;
   private state: VillaGameState = initialVillaState();
   private terminal: VillaTerminal | null = null;
+  private teaDialog: TeaRoomDialog | null = null;
   private accessVehicle: VillaRoadVehicle = 'car';
   private readonly keys = new Set<string>();
   private motion = createVillaMotion();
@@ -213,8 +219,31 @@ export class VillaGame extends BaseGame {
     ]);
   }
 
+  private location() {
+    if (this.state.seated==='plane') return this.state.flight.airborne
+      ? {id:'private-flight',name:'Private flight',zh:'私人飞机 · 空中'} : {id:'private-apron',name:'Private apron',zh:'私人机坪'};
+    return villaRoomAt(this.groundPosition());
+  }
+  private selectCabinetTea() {
+    if (this.state.teaRoom.phase!=='idle') { this.refuse(this.isZhLang()?'先喝完这一泡，再换茶叶。':'Finish this infusion before choosing another tea.'); return; }
+    this.clearInput(); this.mouseLookEnabled=false; this.unlock(); this.useButton?.hide();
+    const root=this.canvas.closest<HTMLElement>('#gameApp') ?? this.canvas.parentElement ?? document.body;
+    this.teaDialog ??= new TeaRoomDialog(root);
+    const opened=this.teaDialog.open(this.state.teaRoom,this.isZhLang(),id=>{
+      this.syncAudioPause();
+      if(selectTeaRoomLeaf(this.state.teaRoom,id)) { this.audio.cue('ui-tab'); this.message(teaRoomFeedback(this.state.teaRoom,'chosen',this.isZhLang())); }
+    },()=>{this.clearInput();this.syncAudioPause();this.publishState();this.syncUseButton();});
+    if(!opened)this.refuse(this.isZhLang()?'此浏览器无法打开藏茶柜，请使用支持原生对话框的浏览器。':'This browser could not open the tea cabinet.');
+    this.syncAudioPause(); this.publishState();
+  }
+  private toggleFlightAP() {
+    if(this.state.seated!=='plane'||this.mapOpen||this.terminal?.visible||this.helpOpen||this.shellOpen())return;
+    const on=toggleVillaFlightAutopilot(this.state.flight);this.clearInput();this.audio.cue(on?'park-start':'park-cancel');
+    this.message(this.isZhLang()?(on?'自动驾驶已接管。再按 V 可恢复手飞。':'已切回手动驾驶。'):(on?'Autopilot engaged. V returns control to you.':'You have control.'));
+    this.publishState();
+  }
   private syncAudioPause() {
-    this.audio.setPaused(!this.running || this.presentationPaused || this.shellOpen() || document.hidden || this.audioFocusLost || this.unavailable);
+    this.audio.setPaused(!this.running || this.presentationPaused || this.shellOpen() || this.teaDialog?.visible || document.hidden || this.audioFocusLost || this.unavailable);
   }
   private primeAudio(event?: Event) {
     if (!this.running || this.presentationPaused || this.shellOpen() || document.hidden || this.unavailable) return;
@@ -229,7 +258,7 @@ export class VillaGame extends BaseGame {
   /** Shell menus pause world input and audio immediately, not on a later RAF. */
   onShellOverlayChange(open: boolean) {
     this.shellOverlayOpen = open; this.syncAudioPause();
-    if (open) { this.terminal?.hide(); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); }
+    if (open) { this.teaDialog?.close(); this.terminal?.hide(); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); }
     else this.mouseLookEnabled = !this.mapOpen && !this.terminal?.visible && !this.helpOpen;
     this.syncUseButton();
     this.publishState();
@@ -241,7 +270,7 @@ export class VillaGame extends BaseGame {
     this.resetRoadVehicles();
     this.state.scooter.speed = 0; this.state.scooter.handbrake = false;
     super.stop();
-    this.useButton?.hide(); this.terminal?.hide();
+    this.useButton?.hide(); this.teaDialog?.close(); this.terminal?.hide();
   }
 
   /** Zero every road vehicle's motion through the one dispatch point, so a
@@ -255,7 +284,7 @@ export class VillaGame extends BaseGame {
   }
 
   private use() {
-    if (!this.running || this.mapOpen || this.terminal?.visible || this.helpOpen || this.immersive || this.shellOpen()) return;
+    if (!this.running || this.mapOpen || this.terminal?.visible || this.teaDialog?.visible || this.helpOpen || this.immersive || this.shellOpen()) return;
     this.usePressedUntil = this.time + .28;
     this.interact(); this.publishState(); this.syncUseButton();
   }
@@ -263,10 +292,10 @@ export class VillaGame extends BaseGame {
   private syncUseButton() {
     const circle = villaUseCircle(this.width, this.height, this.uiScale(), this.state.snookerActive, this.safe());
     const target = this.hotspot(), zh = this.isZhLang();
-    const label = this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit')
+    const label = this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||villaBadmintonGuidance(this.state.badminton,this.position,zh)):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit')
       : target ? `${zh ? '互动' : 'Use'}: ${zh ? target.zh : target.name}` : (zh ? '互动：靠近可互动的物品' : 'Use: move closer to an interactive object');
     this.useButton?.update({ ...circle, radius: circle.radius + 2 * this.uiScale(), width: this.width, height: this.height, label,
-      visible: this.running && this.touchMode && !this.immersive && !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen() && !this.unavailable });
+      visible: this.running && !this.teaDialog?.visible && this.touchMode && !this.immersive && !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen() && !this.unavailable });
   }
 
   getDiagnostics() {
@@ -299,7 +328,7 @@ export class VillaGame extends BaseGame {
   }
 
   init() {
-    this.sizeFirstWorld();
+    this.teaDialog?.close(); this.sizeFirstWorld();
     this.audio.setPaused(true); this.audioEngine = null; this.stepDistance = 0; this.driveAudioDirection.clear(); this.elevatorAudioPhase = 'closed'; this.rallyAudioHandbrake = false;
     this.clearInput();
     this.position = { ...VILLA_SPAWN }; this.yaw = -0.74; this.pitch = 0.14; this.eyeY = 0;
@@ -327,7 +356,7 @@ export class VillaGame extends BaseGame {
     this.mouseLookEnabled = true;
     if (!this.listenersBound) {
       this.listenersBound = true;
-      const blur = () => { this.audioFocusLost = true; this.audio.setPaused(true); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); };
+      const blur = () => { this.teaDialog?.close(); this.audioFocusLost = true; this.audio.setPaused(true); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); };
       const cancelTouch = () => this.clearInput();
       const visibility = () => { if (document.hidden) blur(); };
       const leave = () => { this.lastMouse = null; };
@@ -406,7 +435,7 @@ export class VillaGame extends BaseGame {
 
   private lockPointer() {
     this.primeAudio();
-    if (this.touchMode || this.mapOpen || this.terminal?.visible || this.helpOpen || this.shellOpen()) return;
+    if (this.touchMode || this.teaDialog?.visible || this.mapOpen || this.terminal?.visible || this.helpOpen || this.shellOpen()) return;
     if (document.pointerLockElement === this.canvas || this.wantPointerLock) return;
     this.mouseLookEnabled = true; this.lastMouse = null; this.wantPointerLock = true;
     this.skipLockRecentre = true; this.lockGrantedAt = Infinity;
@@ -429,7 +458,7 @@ export class VillaGame extends BaseGame {
     return this.shellOverlayOpen;
   }
 
-  private drivingSeat(): boolean { return isVillaRoadVehicle(this.state.seated) || this.state.seated === 'racing' || this.state.seated === 'scooter'; }
+  private drivingSeat(): boolean { return this.state.seated === 'plane' || isVillaRoadVehicle(this.state.seated) || this.state.seated === 'racing' || this.state.seated === 'scooter'; }
   /** Declarative dispatch per road vehicle via VILLA_ROAD_SPECS. */
   private roadSpec(id: VillaRoadVehicle) { return VILLA_ROAD_SPECS[id]; }
   private roadLimits(id: VillaRoadVehicle) { return VILLA_ROAD_SPECS[id].limits; }
@@ -555,12 +584,17 @@ export class VillaGame extends BaseGame {
   update(dt: number) {
     // Passive pause synchronization only; never create/resume audio in a frame.
     this.syncAudioPause();
+    if (this.teaDialog?.visible) return;
     dt = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
     this.time += dt;
     this.audioEngine = null;
     advanceVillaHome(this.state.home, dt); this.state.evening = this.state.home.darkness > .2;
     const teaPhase = this.state.tea.phase;
     advanceVillaTea(this.state.tea, dt);
+    if (!this.presentationPaused && !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen() && !document.hidden) {
+      const phase=this.state.teaRoom.phase; advanceTeaRoom(this.state.teaRoom,dt);
+      if(phase==='steeping'&&this.state.teaRoom.phase==='infused') this.cueAt('tea-ready',VILLA_TEA_ROOM_ANCHORS['tea-service'],7);
+    }
     if (this.state.tea.phase !== teaPhase && (this.state.tea.phase === 'ready' || this.state.tea.phase === 'empty'))
       this.cueAt(this.state.tea.phase === 'ready' ? 'tea-ready' : 'tea-set-down', { x: VILLA_TEA_BAR.x, y: 1, z: VILLA_TEA_BAR.z }, 7);
     advanceVillaBathDoors(this.state.bathDoors, dt, { position: this.groundPosition(), height: villaBodyHeight(this.motion) + this.motion.offset });
@@ -626,7 +660,17 @@ export class VillaGame extends BaseGame {
     if (enabled && Math.abs(forward) > .01) this.safetyBrake = false;
     const brake = !enabled || this.safetyBrake;
     const handbrake = enabled && (this.keys.has(' ') || held('brake'));
-    if (isVillaRoadVehicle(this.state.seated)) {
+    if (this.state.seated==='plane') {
+      const flight=this.state.flight;
+      // A frozen map/menu or loss of focus must not silently advance an entire flight.
+      if(enabled && !this.presentationPaused && !this.audioFocusLost) {
+        const throttleUp=this.keys.has('arrowup')||this.keys.has('+')||this.keys.has('=')||held('flight-power-up');
+        const throttleDown=this.keys.has('arrowdown')||this.keys.has('-')||held('flight-power-down');
+        advanceVillaFlight(flight,villaFlightControls(forward,side,throttleUp,throttleDown,handbrake),dt);
+        if(flight.speed>.15 || flight.throttle>.015)this.audioEngine={kind:'plane',speed:flight.speed,throttle:flight.throttle,maxSpeed:36};
+      }
+      this.position={x:flight.x,y:flight.y,z:flight.z};this.eyeY=flight.y;
+    } else if (isVillaRoadVehicle(this.state.seated)) {
       const id = this.state.seated, car = this.roadState(id), oldYaw = car.yaw;
       const run = this.state.park[id];
       if (run.active && (forward || side || handbrake)) {
@@ -693,6 +737,10 @@ export class VillaGame extends BaseGame {
       else this.eyeY += (this.position.y - this.eyeY) * Math.min(1, dt * 18);
       this.visited.add(villaRoomAt(this.groundPosition()).id);
     }
+    if(enabled && !this.presentationPaused && !this.audioFocusLost && this.state.badminton.phase!=='idle') {
+      const b=this.state.badminton,seq=b.sequence;advanceVillaBadminton(b,dt,this.position,this.yaw);
+      if(b.sequence!==seq && (b.event==='return'||b.event==='feed'))this.audio.cue('shuttle-strike');
+    }
     // Cars the player is not sitting in still drive themselves home.
     for (const id of VILLA_ROAD_VEHICLES) {
       if (this.state.seated === id) continue;
@@ -719,7 +767,7 @@ export class VillaGame extends BaseGame {
     this.promptAlpha += ((this.hotspot() && !this.state.seated && !this.state.snookerActive ? 1 : 0) - this.promptAlpha) * Math.min(1, dt * 10);
     const listener = this.groundPosition(), view = this.view(), earY = view.y + (view.eyeHeight ?? EYE_HEIGHT);
     this.audio.update({
-      roomId: villaRoomAt(listener).id,
+      roomId: this.location().id,
       poolDistance: this.audioDistance({ x: (POOL.minX + POOL.maxX) / 2, y: 0, z: (POOL.minZ + POOL.maxZ) / 2 }),
       fireDistance: this.audioDistance({ x: -10, y: .6, z: .95 }),
       fireplace: this.state.fireplace,
@@ -740,7 +788,8 @@ export class VillaGame extends BaseGame {
     return this.supportAt(base.x, base.z, base.y, height) != null && !!this.scene && !villaCollides(base, this.scene.colliders, height);
   }
   private axes() {
-    let forward = Number(this.keys.has('w') || this.keys.has('arrowup')) - Number(this.keys.has('s') || this.keys.has('arrowdown'));
+    const flight=this.state.seated==='plane';
+    let forward = Number(this.keys.has('w') || (!flight && this.keys.has('arrowup'))) - Number(this.keys.has('s') || (!flight && this.keys.has('arrowdown')));
     let side = Number(this.keys.has('d')) - Number(this.keys.has('a'));
     if (this.drivingSeat() || this.state.snookerActive) side += Number(this.keys.has('arrowright')) - Number(this.keys.has('arrowleft'));
     if (this.joystick) {
@@ -758,6 +807,7 @@ export class VillaGame extends BaseGame {
     if (aimed) return { id: aimed.id, x: aimed.x, y: aimed.y, z: aimed.z, radius: .5, name: aimed.name, zh: aimed.zh };
     if (this.state.outdoor.camping.carried) return { id: 'camping-chair', x: p.x - Math.sin(this.yaw) * 1.25, y: p.y, z: p.z - Math.cos(this.yaw) * 1.25,
       name: 'Place the camping chair', zh: '放下露营椅', radius: 2 };
+    if (!this.state.seated && villaFlightCanBoard(this.state.flight,p)) return {id:'private-plane',...villaFlightBoardPoint(this.state.flight),radius:1.7,name:'Board private plane',zh:'登上私人飞机'};
     const scooter = villaScooterAnchors(this.state.scooter);
     const approach = scooter.exits.reduce((a, b) => Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
     // Driver-side gating uses each profile's own door-hinge line, never a
@@ -785,6 +835,7 @@ export class VillaGame extends BaseGame {
       return { id: `pet-${pet.id}`, x: pet.x, y: 0, z: pet.z, radius: 2.2,
         zh: pet.cooldown > 0 ? `${zh}吃饱啦` : `投喂${zh}`, name: pet.cooldown > 0 ? `${name} is full` : `Feed ${name.toLowerCase()}` };
     }
+    if(fixture?.id==='tea-service'||fixture?.id==='tea-cabinet')return {...fixture,...teaRoomPrompt(this.state.teaRoom,fixture.id)};
     if (fixture?.id === 'faucet') return { ...fixture, zh: this.state.faucetOn ? '关闭水龙头' : '打开水龙头', name: this.state.faucetOn ? 'Turn tap off' : 'Turn tap on' };
     if (fixture?.id === 'tea-bar') {
       const phase = this.state.tea.phase;
@@ -799,8 +850,8 @@ export class VillaGame extends BaseGame {
     const data = this.canvas.dataset, pub = this.telemetry;
     const px = +this.position.x.toFixed(3), py = +this.position.y.toFixed(3), pz = +this.position.z.toFixed(3);
     pub.setJson(data, 'villaPosition', `${px},${py},${pz}`, () => ({ x: px, y: py, z: pz }));
-    pub.set(data, 'villaFloor', String(villaFloor(this.position.y) + 1));
-    pub.set(data, 'villaRoom', villaRoomAt(this.position).id);
+    pub.set(data, 'villaFloor', this.state.seated==='plane'?'air':String(villaFloor(this.position.y) + 1));
+    pub.set(data, 'villaRoom', this.location().id);
     pub.set(data, 'villaRenderer', this.unavailable ? 'unavailable' : 'webgl');
     pub.set(data, 'villaMap', String(this.mapOpen));
     pub.set(data, 'villaMapFloor', String(this.mapFloor + 1));
@@ -829,6 +880,11 @@ export class VillaGame extends BaseGame {
     pub.set(data, 'villaGaming', String(this.state.gaming));
     pub.set(data, 'villaFed', String(this.time < this.state.fedUntil));
     pub.set(data, 'villaFaucet', this.state.faucetOn ? 'on' : 'off');
+    const tray=this.state.teaRoom, court=this.state.badminton, flight=this.state.flight;
+    pub.set(data,'villaTeaCabinet',String(!!this.teaDialog?.visible));
+    pub.setJson(data,'villaTeaRoom',`${tray.phase}:${tray.leaf}`,()=>({phase:tray.phase,leaf:tray.leaf}));
+    pub.setJson(data,'villaBadminton',`${court.phase}:${court.rally}:${court.best}:${court.misses}`,()=>({phase:court.phase,rally:court.rally,best:court.best,misses:court.misses}));
+    pub.setJson(data,'villaFlight',`${flight.phase}:${flight.autopilot}:${flight.x.toFixed(2)}:${flight.y.toFixed(2)}:${flight.z.toFixed(2)}:${flight.heading.toFixed(3)}:${flight.throttle.toFixed(2)}:${flight.speed.toFixed(2)}`,()=>villaFlightTelemetry(flight));
     pub.set(data, 'villaTea', this.state.tea.phase);
     pub.set(data, 'villaTeaFill', String(+this.state.tea.fill.toFixed(3)));
     const petsSig = this.state.pets.pets.map(p => `${p.id}:${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${p.mode},${p.visit},${p.feedCount},${p.cooldown.toFixed(2)},${p.sheltered ? 1 : 0},${p.shelterSite ?? ''},${p.shelterPhase ?? ''}`).join(';');
@@ -871,14 +927,14 @@ export class VillaGame extends BaseGame {
     const el = this.state.elevator, ely = +el.y.toFixed(3);
     pub.setJson(data, 'villaElevator', `${el.floor},${el.target},${ely},${el.phase},${el.riding}`, () => ({ floor: el.floor + 1, target: el.target + 1, y: ely, phase: el.phase, riding: el.riding }));
     const activeHotspotId = this.hotspot()?.id ?? '';
-    pub.set(data, 'villaTarget', this.inElevator() ? 'elevator' : this.state.snookerActive ? 'snooker' : this.state.seated ?? activeHotspotId);
+    pub.set(data, 'villaTarget', this.state.badminton.phase!=='idle'?'badminton':this.inElevator() ? 'elevator' : this.state.snookerActive ? 'snooker' : this.state.seated ?? activeHotspotId);
     pub.set(data, 'villaVisited', [...this.visited].join(','));
     pub.set(data, 'villaUseFeedback', this.time < this.toastUntil ? this.toast : '');
     // The same CSS/logical rectangles drive drawing and input, never shadow geometry.
-    const safe = this.safe(), gp = this.groundPosition(), gr = villaRoomAt(gp), sc = this.uiScale(), zh = this.isZhLang();
+    const safe = this.safe(), gp = this.groundPosition(), gr = this.location(), sc = this.uiScale(), zh = this.isZhLang();
     const utilSig = `${this.width},${this.height},${sc},${safe.top},${safe.right},${safe.bottom},${safe.left},${zh},${this.touchMode},${this.state.snookerActive},${villaFloor(gp.y)},${gr.id}`;
     pub.setJson(data, 'villaUtilities', utilSig, () => this.utilityButtons());
-    const btnSig = `${utilSig},${this.immersive},${this.state.seated ?? ''},${this.state.relaxSeatId ?? ''},${this.inElevator()},${this.state.elevator.target},${this.state.outdoor.camping.carried},${activeHotspotId}`;
+    const btnSig = `${utilSig},${this.state.flight.autopilot},${this.state.badminton.phase},${this.immersive},${this.state.seated ?? ''},${this.state.relaxSeatId ?? ''},${this.inElevator()},${this.state.elevator.target},${this.state.outdoor.camping.carried},${activeHotspotId}`;
     pub.setJson(data, 'villaButtons', btnSig, () => this.buttons());
   }
 
@@ -911,10 +967,10 @@ export class VillaGame extends BaseGame {
     const available = shellLeft - gap - x;
     const locationWidth = Math.max(size, Math.min((compact ? 56 : 294) * s, available));
     const locationY = available < size ? top + 56 * s : top;
-    const p = this.groundPosition(), room = villaRoomAt(p);
+    const p = this.groundPosition(), room = this.location();
     const location = this.state.snookerActive ? (zh ? '斯诺克厅' : 'Snooker') : (zh ? room.zh : room.name);
     const map: Button = { id: 'map', x, y: locationY, w: locationWidth, h: size,
-      label: compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
+      label: this.state.seated==='plane' ? `${compact?(zh?'航图':'Fly'):location} ▾` : compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
     const snooker = this.touchMode && this.state.snookerActive;
     const w = (snooker ? 44 : compact ? 76 : 118) * s;
     const rowX = shellLeft - gap - w;
@@ -939,6 +995,14 @@ export class VillaGame extends BaseGame {
         control('power-down', '−', 12 * s + safe.left, top + 106 * s), control('power-up', '+', 64 * s + safe.left, top + 106 * s),
         control('reset-activity', zh ? '重摆' : 'Reset', 12 * s + safe.left, this.height - 55 * s - safe.bottom),
         control('shoot', zh ? '击球' : 'Shot', this.width - 64 * s - safe.right, top + 54 * s)];
+    }
+    if (this.touchMode && this.state.seated==='plane') {
+      const items=[['flight-ap',this.state.flight.autopilot?'AP ✓':'AP'],['flight-power-down','−'],['flight-power-up','+'],['brake',zh?'刹车':'Brake']];
+      items.forEach(([id,label],i)=>buttons.push({id:id!,label:label!,x:this.width-safe.right-(i%2?59:109)*s,y:this.height-safe.bottom-(i<2?203:153)*s,w:46*s,h:44*s}));
+      return buttons;
+    }
+    if(this.touchMode && this.state.badminton.phase!=='idle') {
+      buttons.push({id:'badminton-end',label:zh?'收拍':'Finish',x:this.width-safe.right-62*s,y:this.height-safe.bottom-151*s,w:48*s,h:44*s});return buttons;
     }
     if (this.touchMode && !this.inElevator()) {
       const actions = this.drivingSeat() ? [['brake', zh ? '手刹' : 'HB'], ['reset-activity', zh ? '复位' : 'Reset']]
@@ -991,6 +1055,8 @@ export class VillaGame extends BaseGame {
   }
 
   private activate(id: string) {
+    if(id==='flight-ap'){this.toggleFlightAP();return;}
+    if(id==='badminton-end'){leaveVillaBadminton(this.state.badminton);this.clearInput();this.publishState();return;}
     if (id === 'elevator-open') { this.controlElevatorDoor(true); return; }
     if (id === 'elevator-close') { this.controlElevatorDoor(false); return; }
     if (id.startsWith('elevator-floor-')) { this.selectElevatorFloor(Number(id.slice(15))); return; }
@@ -1015,10 +1081,12 @@ export class VillaGame extends BaseGame {
       case 'map':
         this.terminal?.hide(); this.mapOpen = !this.mapOpen; if (this.mapOpen) this.immersive = false;
         this.audio.cue(this.mapOpen ? 'panel-open' : 'panel-close');
-        this.mapFloor = villaDefaultMapFloor(this.position); this.clearInput();
+        this.mapFloor = this.state.seated==='plane'?-1:villaDefaultMapFloor(this.position); this.clearInput();
         this.mouseLookEnabled = !this.mapOpen; if (this.mapOpen) this.unlock(); break;
       case 'time': cycleVillaTimeOfDay(this.state.home); this.audio.cue('setting'); break;
       case 'home':
+        this.teaDialog?.close(); leaveVillaBadminton(this.state.badminton);
+        if(this.state.seated==='plane')this.state.flight=createVillaFlight();
         this.position = { ...VILLA_ENTRANCE }; this.eyeY = 0; this.yaw = 0; this.pitch = 0.04;
         this.state.seated = null; this.state.relaxSeatId = null; this.state.relaxSeatPosition = this.state.relaxEntryPosition = null;
         this.state.carDoorOpen = false; this.state.pickupDoorOpen = false; this.state.suvDoorOpen = false;
@@ -1130,7 +1198,7 @@ export class VillaGame extends BaseGame {
     const mounted = isVillaRoadVehicle(this.state.seated) || this.state.seated === 'scooter';
     const terrain = mounted ? villaTerrainOrientation(this.position.x, this.position.z, this.yaw) : { pitch: 0, roll: 0 };
     // Stay below the 3.4m ceiling. A wider top-down view fits the complete table.
-    const target: VillaView = this.state.snookerActive
+    const target: VillaView = this.state.seated==='plane'?villaFlightView(this.state.flight,this.yaw,this.pitch):this.state.snookerActive
       ? { x: VILLA_SNOOKER.center.x, y: 3.15, z: VILLA_SNOOKER.center.z, yaw: 0, pitch: -Math.PI / 2, eyeHeight: 0, fov: 96 }
       : { ...this.position, y: this.state.seated ? this.position.y : this.eyeY, yaw: this.yaw, pitch: this.pitch + terrain.pitch, roll: terrain.roll, eyeHeight, fov: this.state.seated === 'racing' ? 70 : 64 };
     if (!this.transition) return target;
@@ -1171,6 +1239,12 @@ export class VillaGame extends BaseGame {
 
   private leaveSeat() {
     const seat = this.state.seated; if (!seat) return;
+    if(seat==='plane') {
+      const flight=this.state.flight,exit=villaFlightExit(flight);
+      if(!exit || !this.canFit(1.75,exit)){this.refuse(this.isZhLang()?'请返回私人停机位并完全停稳，再下机。':'Return to the private stand and stop before leaving.');return;}
+      const from=this.view(); this.state.seated=null; this.position={...exit}; this.eyeY=exit.y; this.motion=createVillaMotion();this.yaw=-flight.heading;this.pitch=0;
+      this.clearInput();this.transition={from,at:this.time};this.audio.cue('stand');this.message(this.isZhLang()?'已回到私人机位。':'Back on the private apron.');return;
+    }
     const road = isVillaRoadVehicle(seat), scooter = seat === 'scooter', from = this.view(), rest = this.currentRelaxSeat();
     if ((road && Math.abs(this.roadState(seat).speed) > .12) || (scooter && Math.abs(this.state.scooter.speed) > .12)) {
       this.refuse(this.isZhLang() ? '请先停稳，再下车。' : 'Stop completely before getting off.'); return;
@@ -1404,6 +1478,7 @@ export class VillaGame extends BaseGame {
 
   private secondaryInteraction() {
     if (this.transition || this.enterCarAt !== Infinity || this.exitCarAt !== Infinity) return;
+    if(this.state.badminton.phase!=='idle'){this.activate('badminton-end');return;}
     const id = this.hotspot()?.id;
     if (this.state.outdoor.camping.carried || (!this.state.seated && id === 'camping-chair')) { this.toggleCampingCarry(); return; }
     if (isVillaRoadVehicle(this.state.seated) || (!this.state.seated && isVillaRoadVehicle(id))) {
@@ -1427,6 +1502,8 @@ export class VillaGame extends BaseGame {
       if (lift.phase === 'closed') return zh ? 'E 打开电梯门' : 'E open elevator doors';
       return zh ? `电梯 → ${lift.target + 1}F · 请稍候，可自由环顾` : `Elevator → ${lift.target + 1}F · Please wait, look around`;
     }
+    if(this.state.seated==='plane')return villaFlightHud(this.state.flight,zh,this.touchMode).guidance;
+    if(this.state.badminton.phase!=='idle')return villaBadmintonPrompt(this.state.badminton,this.groundPosition(),zh);
     if (this.state.snookerActive) return zh ? '鼠标 / ←→ 瞄准 · ↑↓ 力度 · 空格击球 · R 重摆 · E 离开' : 'Mouse / ←→ aim · ↑↓ power · Space shoot · R reset · E leave';
     if (isVillaRoadVehicle(this.state.seated)) {
       if (this.state.park[this.state.seated].active) return zh ? '自动泊车中 · 按任意驾驶键接管' : 'Auto-parking · press any driving key to take over';
@@ -1443,10 +1520,17 @@ export class VillaGame extends BaseGame {
 
   private interact() {
     if (this.transition || this.enterCarAt !== Infinity || this.exitCarAt !== Infinity) { this.refuse(this.isZhLang() ? '正在切换位置，请稍候。' : 'Please wait for the movement to finish.'); return; }
+    if(this.state.badminton.phase!=='idle') {
+      const b=this.state.badminton,accepted=interactVillaBadminton(b,this.position,this.yaw);
+      if(accepted && (b.event==='return'||b.event==='serve'))this.audio.cue('shuttle-strike');
+      else if(!accepted)this.message(villaBadmintonGuidance(b,this.position,this.isZhLang()));
+      this.publishState();return;
+    }
     if (this.motion.offset > .001 || this.motion.velocity) { this.refuse(this.isZhLang() ? '请先落地，再互动。' : 'Land before interacting.'); return; }
     if (this.state.snookerActive) {
       const from = this.view(); this.state.snookerActive = false; this.transition = { from, at: this.time }; this.clearInput(); this.audio.cue('stand'); this.publishState(); return;
     }
+
     const hotspot = this.hotspot();
     const zh = this.isZhLang();
     if (this.inElevator()) {
@@ -1487,6 +1571,20 @@ export class VillaGame extends BaseGame {
       this.scene?.updatePets(this.time, this.state.pets); this.publishState(); return;
     }
     switch (hotspot.id) {
+      case 'private-plane': {
+        if(!villaFlightCanBoard(this.state.flight,this.groundPosition()))break;
+        this.transition={from:this.view(),at:this.time};this.state.seated='plane';this.state.relaxSeatId=null;this.state.relaxEntryPosition=null;this.motion=createVillaMotion();
+        this.yaw=0;this.pitch=0;this.clearInput();this.audio.cue('sit');
+        this.message(zh?'坐进驾驶舱了。可手飞，也可开启 AP 游览后返回。':'In the cockpit. Fly manually or use AP for a scenic circuit.');break;
+      }
+      case 'badminton':
+        if(interactVillaBadminton(this.state.badminton,this.groundPosition(),this.yaw)){this.audio.cue('moment');this.message(villaBadmintonGuidance(this.state.badminton,this.groundPosition(),zh));}break;
+      case 'tea-cabinet': this.selectCabinetTea();break;
+      case 'tea-service': {
+        const action=interactTeaRoom(this.state.teaRoom);
+        this.audio.cue(action==='brew'?'tea-brew':action==='pour'?'tea-pour':action==='drink'?'tea-drink':action==='select'?'moment':'busy');
+        this.message(teaRoomFeedback(this.state.teaRoom,action,zh));break;
+      }
       case 'tea-bar': {
         const action = interactVillaTea(this.state.tea);
         this.audio.cue(action === 'brewing' ? 'tea-brew' : action === 'drinking' ? 'tea-drink' : 'busy');
@@ -1542,7 +1640,7 @@ export class VillaGame extends BaseGame {
       case 'tea': this.audio.cue('moment'); this.message(zh ? '热茶刚好。把今天的疲惫留在门外。' : 'Your tea is warm. Leave the busy day at the door.'); break;
       case 'roof':
         this.audio.cue(this.state.home.timeOfDay !== 'evening' ? 'setting' : 'moment');
-        setVillaTimeOfDay(this.state.home, 'evening'); this.message(zh ? '晚风、灯串，还有一个属于你的家。' : 'An evening breeze, warm lights, and a place of your own.'); break;
+        setVillaTimeOfDay(this.state.home, 'evening'); this.message(zh ? '向北望雪峰，晴朗傍晚可以看到日照金山。' : 'Look north: in clear evening light the snowy summits turn gold.'); break;
     }
     this.publishState();
   }
@@ -1575,7 +1673,7 @@ export class VillaGame extends BaseGame {
   }
 
   handleInput(e: KeyboardEvent | TouchEvent | MouseEvent) {
-    if (!this.running) return;
+    if (!this.running || this.teaDialog?.visible) return;
     if (['keydown', 'mousedown', 'touchstart', 'touchend'].includes(e.type)) this.primeAudio(e);
     if (e instanceof KeyboardEvent) {
       const key = e.key.toLowerCase();
@@ -1583,6 +1681,7 @@ export class VillaGame extends BaseGame {
       const target = e.target instanceof Element ? e.target : null;
       if (this.shellOpen() || target?.closest('input, textarea, select, [contenteditable="true"], .header-actions')) { this.clearInput(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if(this.state.seated==='plane' && ['+','=','-'].includes(key)){if(!this.mapOpen&&!this.terminal?.visible&&!this.helpOpen){e.preventDefault();this.keys.add(key);}return;}
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) {
         e.preventDefault();
         if (!this.mapOpen && !this.terminal?.visible && !this.helpOpen) {
@@ -1621,6 +1720,7 @@ export class VillaGame extends BaseGame {
       }
       else if (key === 'p') { e.preventDefault(); this.activate('terminal'); }
       else if (key === 'v') {
+        if(this.state.seated==='plane'){this.toggleFlightAP();return;}
         const target = isVillaRoadVehicle(this.state.seated) ? this.state.seated : this.nearestParkVehicle();
         if (target) this.parkVehicleHome(target);
         else this.refuse(this.isZhLang() ? '附近没有可以自动泊车的车辆。' : 'No car nearby that can park itself.');
@@ -1669,7 +1769,7 @@ export class VillaGame extends BaseGame {
           if (this.lookTouch?.id === touch.identifier) this.lookTouch = null;
         } else if (e.type === 'touchstart') {
           const button = !this.mapOpen && !this.terminal?.visible && !this.helpOpen && this.buttons().find(b => this.hit(point, b));
-          if (button && ['brake', 'aim-left', 'aim-right', 'power-up', 'power-down'].includes(button.id)) {
+          if (button && ['brake','flight-power-up','flight-power-down', 'aim-left', 'aim-right', 'power-up', 'power-down'].includes(button.id)) {
             this.touchActions.set(touch.identifier, button.id); continue;
           }
           if (this.clickUi(point)) continue;
@@ -1707,6 +1807,7 @@ export class VillaGame extends BaseGame {
         : (zh ? `暖居别墅 ${VILLA_VERSION}。坐北朝南的 3D 漫游。WASD 移动，E 靠近互动，P 智能终端，M 导览图，? 查看完整操作。` : `Warm Villa ${VILLA_VERSION}. A south-facing 3D home. WASD moves, E interacts nearby, P opens the smart terminal, M opens the map, ? shows all controls.`));
     }
     ctx.fillStyle = dark ? '#252e2e' : '#d9d4c9'; ctx.fillRect(0, 0, this.width, this.height);
+    if(this.teaDialog?.visible){this.canvas.dataset.villaPrompt='';this.scene?.drawBackdrop?.(ctx,this.width,this.height,this.pixelRatio,this.view(),this.time,this.state);return;}
     if (this.terminal?.visible) {
       if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = '';
       if (this.scene?.drawBackdrop?.(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state)) {
@@ -1758,7 +1859,7 @@ export class VillaGame extends BaseGame {
       const use = villaUseCircle(this.width, this.height, s, this.state.snookerActive, safe);
       ctx.fillStyle = this.time < this.usePressedUntil ? 'rgba(88,129,72,.95)' : 'rgba(33,35,31,.60)';
       ctx.beginPath(); ctx.arc(use.x, use.y, use.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.font = `500 ${15 * s}px ${UI_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : (zh ? '互动' : 'Use'), use.x, use.y);
+      ctx.font = `500 ${15 * s}px ${UI_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||(zh?'练球':'Play')):(zh ? '互动' : 'Use'), use.x, use.y);
     } else if (!this.state.snookerActive) {
       ctx.fillStyle = 'rgba(255,251,238,.65)'; ctx.beginPath(); ctx.arc(this.width / 2, this.height / 2, 2, 0, Math.PI * 2); ctx.fill();
     }
@@ -1814,6 +1915,10 @@ export class VillaGame extends BaseGame {
         `${zh ? '目标' : 'Target'}: ${target} · ${zh ? '力度' : 'Power'} ${Math.round(table.power * 100)}%`,
         table.moving ? (zh ? '球正在滚动…' : 'Balls rolling…') : table.phase === 'complete' ? (zh ? '清台成功！R 开新局' : 'Table cleared! R for a fresh rack')
           : table.foul ? (zh ? `犯规：${fouls[table.foul] ?? '请按目标击球'}` : table.foul) : (zh ? '先红后彩；彩球清台按顺序' : 'Red, colour; then colours in order'));
+    } else if(this.state.seated==='plane') {
+      const h=villaFlightHud(this.state.flight,zh,this.touchMode);lines.push(h.title,h.telemetry,h.guidance);
+    } else if(this.state.badminton.phase!=='idle') {
+      const b=this.state.badminton;lines.push(zh?`羽毛球 · 连击 ${b.rally}  /  最佳 ${b.best}`:`Badminton · rally ${b.rally}  /  best ${b.best}`,villaBadmintonGuidance(b,this.groundPosition(),zh));
     } else if (isVillaRoadVehicle(this.state.seated) || this.state.seated === 'scooter') {
       const vehicle = this.state.seated === 'scooter' ? this.state.scooter : this.roadState(this.state.seated);
       lines.push(`${vehicle.handbrake ? 'Ⓟ' : vehicle.speed < -.05 ? 'R' : 'D'}  ${Math.abs(vehicle.speed * 3.6).toFixed(0)} km/h`);
@@ -1830,11 +1935,12 @@ export class VillaGame extends BaseGame {
   }
 
   private drawInteractionPrompt(ctx: CanvasRenderingContext2D) {
-    if (this.mapOpen || this.terminal?.visible || this.helpOpen || this.state.seated || this.state.snookerActive || (this.inElevator() && !this.elevatorAimButton()) || this.motion.offset > .001 || this.promptAlpha < .02) return;
+    if (this.mapOpen || this.terminal?.visible || this.helpOpen || this.state.seated || this.state.snookerActive || this.state.badminton.phase!=='idle' || (this.inElevator() && !this.elevatorAimButton()) || this.motion.offset > .001 || this.promptAlpha < .02) return;
     const target = this.hotspot(); if (!target || !this.scene) return;
     // Hotspots describe where a visitor stands; badges belong on the actual prop,
     // not at that approach point (which can be behind the camera when close).
     const anchors: Partial<Record<VillaHotspot['id'], VillaPosition>> = {
+      ...VILLA_TEA_ROOM_ANCHORS, badminton: {...VILLA_BADMINTON.rack,y:1.18},
       figures: { x: 2.58, y: 1.4, z: 6.45 }, replicas: { x: 10.35, y: 1.4, z: 3.5 },
       racing: { ...VILLA_RACING.seat, y: 1.3 }, gaming: { x: 7.05, y: 1.5, z: 3.7 },
       media: { ...VILLA_RACING.screen }, snooker: { ...VILLA_SNOOKER.center, y: VILLA_SNOOKER.height + .15 },
@@ -1848,14 +1954,14 @@ export class VillaGame extends BaseGame {
     const seat = villaOutdoorSeat(this.state.outdoor, target.id) ?? villaRelaxSeat(target.id);
     const resolved = seat ? resolveVillaSeatPosition(seat, this.groundPosition()) : null;
     const pet = this.state.pets.pets.find(item => `pet-${item.id}` === target.id);
-    const anchor = anchors[target.id] ?? (resolved ? { ...resolved, y: resolved.y + .85 }
+    const anchor = { ...(anchors[target.id] ?? (resolved ? { ...resolved, y: resolved.y + .85 }
       : pet ? { x: pet.x, y: pet.y + (pet.kind === 'parrot' ? .53 : .78), z: pet.z }
-        : { x: target.x, y: target.y + 1.4, z: target.z });
+        : { x: target.x, y: target.y + 1.4, z: target.z })) };
     anchor.y = Math.min(anchor.y, target.y + villaEyeHeight(this.motion) + .2);
     const point = this.scene.projectInteraction(anchor, this.width, this.height);
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
-    const roofLabel: [string, string] = this.state.home.timeOfDay === 'evening' ? ['享受天台晚风', 'Enjoy the view'] : ['切换天台傍晚', 'Rooftop evening'];
+    const roofLabel: [string, string] = this.state.home.timeOfDay === 'evening' ? ['北望日照金山', 'Look north to the golden peaks'] : ['切换天台傍晚', 'Rooftop evening'];
     const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关柜灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
     const label = this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
@@ -1884,12 +1990,13 @@ export class VillaGame extends BaseGame {
       close: this.closeButton(),
       tabs: this.mapTabs(),
       position: this.position,
-      yaw: this.yaw,
+      yaw: this.state.seated==='plane'?-this.state.flight.heading:this.yaw,
       state: this.state,
     });
   }
 
   destroy() {
+    this.teaDialog?.destroy();this.teaDialog=null;
     this.terminal?.destroy(); this.terminal = null;
     this.useButton?.destroy();
     super.destroy(); this.audio.close(); this.scene?.dispose(); this.scene = null; this.unlock();

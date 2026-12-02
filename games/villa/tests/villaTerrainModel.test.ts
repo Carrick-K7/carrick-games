@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createVillaEstateFence, createVillaTerrainGeometry } from '../src/villaTerrainModel.js';
 import { VILLA_BUILDING_GROUND_CUTS, VILLA_ESTATE_BOUNDS as BOUNDS, VILLA_ESTATE_FENCE_SEGMENTS, VILLA_POND, villaTerrainHeight, villaTerrainGroundHeight, villaTerrainGroundNormal } from '../src/villaEstateLayout.js';
-import { POOL } from '../src/villaWorld.js';
+import {VILLA_BADMINTON as HALL} from '../src/villaBadmintonLayout.js';
+import { POOL, villaSupportAt } from '../src/villaWorld.js';
 import { VILLA_STREAM, villaStreamSectionAt, villaStreamTerrainHeight } from '../src/villaStream.js';
 
 type P = { x: number; y: number; z: number };
@@ -107,9 +108,17 @@ describe('Villa sampled terrain mesh and exact water openings', () => {
     // Lift car, lift sill, gaming threshold, garage bay and workshop: no lawn.
     for (const [x, z] of [[0, 0], [4.55, -5.8], [3.0, 4.4], [16.2, -2.6], [30, -4]]) expect(at(x, z)).toHaveLength(0);
   });
+  it('cuts only the hall and covered threshold out of the lawn but preserves the continuous walking datum',()=>{
+    for(const r of [HALL.bounds,HALL.landing]){
+      const x=(r.minX+r.maxX)/2,z=(r.minZ+r.maxZ)/2;
+      expect(at(x,z)).toHaveLength(0);expect(villaSupportAt(x,z,0)).toBe(0);
+      for(const xx of [r.minX-.035,r.maxX+.035])expect(at(xx,z).length).toBeGreaterThan(0);
+    }
+    expect(at(HALL.entrance.x,HALL.landing.maxZ+.035).length).toBeGreaterThan(0);
+  });
   it('retains outside support across estate bounds, grid seams and right up to the water margins', () => {
     const samples: [number, number][] = [];
-    const inBuilding = (x: number, z: number) => VILLA_BUILDING_GROUND_CUTS.some(r => x>r.minX && x<r.maxX && z>r.minZ && z<r.maxZ);
+    const inBuilding = (x: number, z: number) => [...VILLA_BUILDING_GROUND_CUTS,HALL.bounds,HALL.landing].some(r => x>r.minX && x<r.maxX && z>r.minZ && z<r.maxZ);
     // Areas inside the old combined rectangle, but outside either actual building: the mango
     // north of the garage and the verge beside the apron need the same ground that supports a visitor.
     for (const [x,z] of [[34.4,-15.6],[29.1,-13],[50.5,-17.8],[45.1,8.5],[29,8.2]]) {

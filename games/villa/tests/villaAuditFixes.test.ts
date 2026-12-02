@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { nearestVillaHotspot, villaWallOccludes } from '../src/villaWorld.js';
+import { VILLA_RACING } from '../src/villaActivities.js';
 import { setVillaMirrorWeights } from '../src/villaInteriorMirror.js';
 import { createVillaHome } from '../src/villaHome.js';
 import { createVillaHomeModel } from '../src/villaHomeModel.js';
@@ -18,11 +19,12 @@ import { VILLA_ROAD_SPECS, VILLA_ROAD_VEHICLES } from '../src/villaFleet.js';
 
 describe('Villa audit fixes: interactions, rendering, lighting, mirrors, map & telemetry', () => {
   it('blocks blind hotspot selection through exterior windows and interior solid walls while keeping open doorways usable', () => {
-    // South lawn outside the gaming room glazing (window at z ≈ 9.0) cannot trigger `media` at (7.5, 0, 8.25).
+    // The south glazing is solid to the walker and the media controls now back onto plaster.
     expect(villaWallOccludes({ x: 7.5, y: 0, z: 9.35 }, { x: 7.5, y: 0, z: 8.25 })).toBe(true);
     expect(nearestVillaHotspot({ x: 7.5, y: 0, z: 9.35 })).toBeNull();
     // Inside the gaming room, `media` remains selectable.
-    expect(nearestVillaHotspot({ x: 7.5, y: 0, z: 7.6 })?.id).toBe('media');
+    expect(nearestVillaHotspot(VILLA_RACING.media)?.id).toBe('media');
+    expect(nearestVillaHotspot({...VILLA_RACING.media,z:9.35})).toBeNull();
 
     // Central foyer across the x=2 solid partition cannot toggle `figures` at (3.1, 0, 6.45).
     expect(villaWallOccludes({ x: 1.5, y: 0, z: 6.45 }, { x: 3.1, y: 0, z: 6.45 })).toBe(true);
