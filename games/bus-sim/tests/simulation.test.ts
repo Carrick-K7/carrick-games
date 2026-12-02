@@ -289,16 +289,16 @@ describe('K8 body heave (0.4.2 C10)', () => {
     bus.setMode('manual');
     bus.setManualInput({ throttle: true });
     for (let index = 0; index < 2000 && bus.snapshot().speedKmh < 30; index++) bus.update(0.05);
-    bus.setManualInput({ throttle: false });
-    // Let the acceleration transient finish before the cruise sample.
-    for (let index = 0; index < 100; index++) bus.update(0.05);
+    // 0.4.22: 手动模式松电门会触发 0.65 m/s² 缓速器，车不再“松油门稳速巡航”；
+    // 用速度保持油门维持 30 km/h，保持这条门禁原本要测的“稳态巡航”语义。
+    for (let index = 0; index < 100; index++) { bus.setManualInput({ throttle: bus.snapshot().speedKmh < 30 }); bus.update(0.05); }
     return bus;
   }
 
   it('keeps heave below 2 cm at a steady cruise', () => {
     const bus = heaveRun();
     const samples: number[] = [];
-    for (let index = 0; index < 200; index++) { bus.update(0.05); samples.push(bus.snapshot().heave); }
+    for (let index = 0; index < 200; index++) { bus.setManualInput({ throttle: bus.snapshot().speedKmh < 30 }); bus.update(0.05); samples.push(bus.snapshot().heave); }
     const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
     const std = Math.sqrt(samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / samples.length);
     expect(bus.snapshot().speedKmh, 'cruise speed').toBeGreaterThan(15);
@@ -323,7 +323,7 @@ describe('K8 body heave (0.4.2 C10)', () => {
 
   it('settles to rest within 3 s of stopping instead of bobbing forever', () => {
     const bus = heaveRun();
-    bus.setManualInput({ brake: true });
+    bus.setManualInput({ throttle: false, brake: true });
     for (let index = 0; index < 400 && bus.snapshot().speedKmh > 0.01; index++) bus.update(0.05);
     bus.setManualInput({ brake: false });
     expect(bus.snapshot().speedKmh).toBe(0);
@@ -340,7 +340,7 @@ describe('K8 body heave (0.4.2 C10)', () => {
 
   it('still transfers weight under braking', () => {
     const bus = heaveRun();
-    bus.setManualInput({ brake: true });
+    bus.setManualInput({ throttle: false, brake: true });
     let minimum = 0;
     for (let index = 0; index < 60; index++) {
       bus.update(0.05);

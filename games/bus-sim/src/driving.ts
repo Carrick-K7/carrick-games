@@ -181,6 +181,8 @@ export const K8_DYNAMICS = {
   brakeAirLagSeconds: 0.25,
   /** 推定：紧急制动减速度 6.5 m/s²（干沥青，ABS 工作） */
   emergencyBrakeMps2: 6.5,
+  /** 推定：缓速器 0.65 m/s²（区间 0.5–0.8，大肥鱼 2026-12-01 定，待试驾校准真值） */
+  retarderDecelMps2: 0.65,
   /** 推定：低于该速度且制动时锁止为 0，便于站内轻着停 */
   stopLatchSpeedMps: 0.015,
 
@@ -254,6 +256,7 @@ export const K8_DYNAMICS_SOURCES: Record<K8DynamicsKey, string> = {
   brakeApplyRatePerS: '推定：0.4.9 气压踏板建立速率 7/s，满踩约 0.14 s 到位',
   brakeReleaseRatePerS: '推定：回位慢于压下，形成迟滞',
   brakeAirLagSeconds: '推定：气压管路建立延迟',
+  retarderDecelMps2: '推定：缓速器 0.5–0.8 m/s² 取 0.65，仅在手动模式松电门且未踩刹车时生效',
   emergencyBrakeMps2: '推定：干沥青紧急制动 6.5 m/s²',
   stopLatchSpeedMps: '推定：站内轻着停的锁止阈值',
   maxSteerAngleRad: '推定：由需求 11–12 m 转弯半径与 5 m 轴距反推（R=L/tanδ≈11.2 m）',
@@ -312,6 +315,19 @@ export function k8BrakeDecelMps2(pedal01: number): number {
   if (pedal <= K8_DYNAMICS.brakeDeadband01) return 0;
   const effective = (pedal - K8_DYNAMICS.brakeDeadband01) / (1 - K8_DYNAMICS.brakeDeadband01);
   return Math.min(K8_DYNAMICS.serviceBrakeMaxMps2, K8_DYNAMICS.brakeMinDecelMps2 + K8_DYNAMICS.serviceBrakeMaxMps2 * effective ** K8_DYNAMICS.brakePedalExponent);
+}
+
+
+/**
+ * 缓速器（0.4.22）：手动模式松开电门、未踩刹车且车还在走时，持续的轻微制动。
+ * 0.4.21 之前松电门后只剩滚阻+风阻（50 km/h 约 0.16 m/s²），车几乎不减速，
+ * 试驾者会读成「刹车不灵敏」。自动模式不加，交给控速器。
+ */
+export function k8RetarderDecelMps2(options: { manual: boolean; throttle01: number; brake01: number; speedMps: number }): number {
+  if (!options.manual) return 0;
+  if (!Number.isFinite(options.speedMps) || options.speedMps < 2) return 0;
+  if (options.throttle01 >= 0.05 || options.brake01 >= 0.05) return 0;
+  return K8_DYNAMICS.retarderDecelMps2;
 }
 
 /** 行驶阻力减速度 m/s²（滚阻 + 风阻）。 */

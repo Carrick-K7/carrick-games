@@ -159,6 +159,29 @@ function rounded(width: number, height: number, depth: number, radius: number, c
   mesh.position.set(options.x ?? 0, options.y ?? 0, options.z ?? 0);
   return mesh;
 }
+/**
+ * 0.4.22 穿模修复：尾灯与灯壳留 5 mm 间隙（0.4.21 只差 1 mm，远看出现红白横纹），
+ * 车顶天线底面落到车顶 2.98 m（0.4.21 浮空 2 cm）。
+ */
+const ROOF_TOP_Y_M = 2.98;
+const ANTENNA_HEIGHT_M = 0.16;
+const ANTENNA_CENTER_Y_M = ROOF_TOP_Y_M + ANTENNA_HEIGHT_M / 2;
+export const REAR_HOUSING_DEPTH_M = 0.03;
+export const REAR_HOUSING_Z_M = -5.222;
+export const REAR_LAMP_DEPTH_M = 0.003;
+export const REAR_LAMP_Z_M = -5.2435;
+
+export function rearAssemblyAudit() {
+  const housingRear = REAR_HOUSING_Z_M - REAR_HOUSING_DEPTH_M / 2;
+  const lampRear = REAR_LAMP_Z_M + REAR_LAMP_DEPTH_M / 2;
+  const antennaBaseY = ANTENNA_CENTER_Y_M - ANTENNA_HEIGHT_M / 2;
+  return {
+    lampHousingClearanceM: housingRear - lampRear,
+    antennaBaseY,
+    antennaBaseAboveRoofM: antennaBaseY - ROOF_TOP_Y_M,
+  };
+}
+
 /** Text/plate decals never count toward the envelope measurement: they sit millimetres proud of the paint. */
 function textPlane(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76) {
   let texture: THREE.CanvasTexture | null = null;
@@ -590,10 +613,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.73, -5.2455); body.add(rearDisplay.mesh);
   for (const side of [-1, 1] as const) {
     const key = side > 0 ? 'left' : 'right';
-    body.add(rounded(0.36, 0.58, 0.04, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: -5.224 }));
-    const tail = box(0.27, 0.4, 0.003, red, quality, { x: side * 0.94, y: 0.98, z: -5.2435, emissive: 0x3a0a07 });
+    body.add(rounded(0.36, 0.58, REAR_HOUSING_DEPTH_M, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: REAR_HOUSING_Z_M }));
+    const tail = box(0.27, 0.4, REAR_LAMP_DEPTH_M, red, quality, { x: side * 0.94, y: 0.98, z: REAR_LAMP_Z_M, emissive: 0x3a0a07 });
     body.add(tail); lampParts.brake[key] = tail;
-    const rearTurn = box(0.22, 0.08, 0.003, amber, quality, { x: side * 0.94, y: 0.74, z: -5.2435, emissive: 0x2a1a04 });
+    const rearTurn = box(0.22, 0.08, REAR_LAMP_DEPTH_M, amber, quality, { x: side * 0.94, y: 0.74, z: REAR_LAMP_Z_M, emissive: 0x2a1a04 });
     body.add(rearTurn); lampParts.rearTurn[key] = rearTurn;
   }
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
@@ -613,7 +636,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   for (const z of [-2.9, -2.55, -2.2]) body.add(box(1.9, 0.02, 0.06, dark, quality, { y: 2.955, z }));
   body.add(rounded(1.7, 0.2, 2.0, 0.05, 0xe3eaec, quality, { y: 3.00, z: 2.15, metalness: 0.2, roughness: 0.5 }));
   body.add(rounded(0.72, 0.03, 0.72, 0.02, 0xcfd8db, quality, { y: 2.985, z: 4.15 }));
-  body.add(box(0.025, 0.16, 0.025, dark, quality, { x: 0.8, y: 3.08, z: -4.6 }));
+  body.add(box(0.025, ANTENNA_HEIGHT_M, 0.025, dark, quality, { x: 0.8, y: ANTENNA_CENTER_Y_M, z: -4.6 }));
   if (detailed) {
     for (const z of [-0.2, 2.2, -2.9]) body.add(box(1.2, 0.025, 0.13, dark, quality, { y: 2.985, z }));
   }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { brakingMetrics, nearestRoute, signalPhase, speedLimitAt, type DrivingData } from '../src/driving';
+import { brakingMetrics, k8RetarderDecelMps2, nearestRoute, signalPhase, speedLimitAt, type DrivingData } from '../src/driving';
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const pack = read('public/packs/driving.json') as DrivingData;
@@ -76,5 +76,20 @@ describe('braking acceptance metrics', () => {
     expect(() => brakingMetrics(-1, [0], 0.1)).toThrow();
     expect(() => brakingMetrics(10, [5], 0)).toThrow();
     expect(() => brakingMetrics(10, [Number.NaN], 0.1)).toThrow();
+  });
+});
+
+describe('retarder (0.4.22 缓速器)', () => {
+  it('brakes a rolling manual bus when the throttle is released', () => {
+    const decel = k8RetarderDecelMps2({ manual: true, throttle01: 0, brake01: 0, speedMps: 13.9 });
+    expect(decel).toBeGreaterThanOrEqual(0.5);
+    expect(decel).toBeLessThanOrEqual(0.8);
+  });
+
+  it('stays out of auto mode, pedals and standstill', () => {
+    expect(k8RetarderDecelMps2({ manual: false, throttle01: 0, brake01: 0, speedMps: 13.9 })).toBe(0);
+    expect(k8RetarderDecelMps2({ manual: true, throttle01: 1, brake01: 0, speedMps: 13.9 })).toBe(0);
+    expect(k8RetarderDecelMps2({ manual: true, throttle01: 0, brake01: 0.2, speedMps: 13.9 })).toBe(0);
+    expect(k8RetarderDecelMps2({ manual: true, throttle01: 0, brake01: 0, speedMps: 1 })).toBe(0);
   });
 });

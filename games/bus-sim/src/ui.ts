@@ -86,6 +86,9 @@ export class BusControls {
         return `<button type="button" class="hud-line" data-bus-line="${id}" aria-pressed="${id === currentBase}" title="${entry.subtitle}">${entry.name}</button>`;
       }).join('')}</span>`
       : '';
+    // 0.4.22：有切换按钮时当前线路只由按钮的高亮表示，不再额外渲染 badge，
+    // 否则 HUD 里会出现两个高亮的 M288（0.4.18 的截图就是这样）。
+    const routeBadge = lineButtons ? '' : `<b class="hud-route-badge" data-bus="line-name">${currentEntry?.name ?? 'M288'}</b>`;
     const directions = entries.filter(line => (line.lineId ?? line.id) === currentBase);
     const directionButtons = directions.length > 1
       ? `<span class="hud-lines" role="group" aria-label="方向切换">${directions.map(line => `<button type="button" class="hud-line" data-bus-dir="${line.directionKey ?? 'outbound'}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.direction ?? '去程'}</button>`).join('')}</span>`
@@ -95,7 +98,7 @@ export class BusControls {
     mount.innerHTML = `
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
         <div class="hud-head">
-          <span class="hud-route"><b class="hud-route-badge" data-bus="line-name">${currentEntry?.name ?? 'M288'}</b>${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</span>
+          <span class="hud-route">${routeBadge}${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</span>
           <span class="hud-head-actions">
             <span class="hud-mode" data-bus="mode">自动</span>
             <button type="button" class="hud-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>

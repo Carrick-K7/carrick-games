@@ -13,6 +13,7 @@ import { QUALITY, isQuality, type QualityLevel } from './quality';
 import { applyGroundLayer, GROUND_LAYER, ROAD_BASE_Y, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
+import { busBerthOutline } from './berth';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
@@ -163,6 +164,7 @@ export class BusScene {
   private pointer: { id: number; x: number; y: number } | null = null;
   private guidanceRibbon: THREE.Mesh | null = null;
   private guidanceRing: THREE.Mesh | null = null;
+  private guidanceBerth: ReturnType<typeof busBerthOutline> | null = null;
   private guidanceRibbonMeta: GuidanceRibbon | null = null;
   private loadingMasked = false;
   private loadingIdentity = false;
@@ -457,11 +459,19 @@ export class BusScene {
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
     }));
     ribbon.name = 'route guidance'; ribbon.frustumCulled = false;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.85, 40), new THREE.MeshBasicMaterial({
+    // 0.4.22: 停靠位从 5.7 m 圆环换成 11.5 × 3.0 m 空心车形框（车长 10.49 m + 每端 0.5 m）。
+    const berth = busBerthOutline();
+    const berthGeometry = new THREE.BufferGeometry();
+    berthGeometry.setAttribute('position', new THREE.Float32BufferAttribute(berth.positions, 3));
+    berthGeometry.setIndex(berth.indices);
+    berthGeometry.computeVertexNormals();
+    berthGeometry.computeBoundingSphere();
+    const ring = new THREE.Mesh(berthGeometry, new THREE.MeshBasicMaterial({
       color: 0xf6c85b, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
     }));
-    ring.name = 'next stop marker'; ring.rotation.x = -Math.PI / 2; ring.visible = false;
+    ring.name = 'next stop marker'; ring.visible = false;
+    this.guidanceBerth = berth;
     this.scene.add(ribbon, ring);
     this.guidanceRibbon = ribbon; this.guidanceRing = ring; this.guidanceRibbonMeta = meta;
   }
@@ -476,7 +486,9 @@ export class BusScene {
     const next = snapshot.nextStop;
     if (next) {
       const point = this.routePointAt(next.routeDistance);
+      const heading = this.tangentAt(next.routeDistance);
       ring.position.set(point.x, 0.04, -point.y);
+      ring.rotation.y = Math.atan2(Math.cos(heading), -Math.sin(heading));
       ring.visible = true;
     } else ring.visible = false;
   }
@@ -498,6 +510,7 @@ export class BusScene {
       halfWidthM: meta?.halfWidth ?? 0,
       y: meta?.y ?? GUIDANCE_Y,
       ring: ring ? { visible: ring.visible, position: ring.position.toArray(), opacity: (ring.material as THREE.MeshBasicMaterial).opacity } : null,
+      berth: this.guidanceBerth ? { lengthM: this.guidanceBerth.lengthM, widthM: this.guidanceBerth.widthM, strokeM: this.guidanceBerth.strokeM } : null,
       orbit: { ...this.orbit }, routeTotal: this.routeTotal,
     };
   }

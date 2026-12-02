@@ -13,7 +13,7 @@ interface AuditApi {
     mode: string; running: boolean;
   } | null;
   driveProbe(options?: { targetKmh?: number; stepSeconds?: number }): {
-    fromKmh: number; accelSeconds: number; brakeDistanceM: number;
+    fromKmh: number; accelSeconds: number; coastDecelMps2: number; brakeDistanceM: number;
     brakeSeconds: number; peakDecelMps2: number; latencyS: number | null;
   };
   getState(): { travelledMeters: number };
@@ -51,6 +51,9 @@ test('brake probe reports 50→0 numbers inside the reviewed envelope', async ({
   expect(probe.latencyS ?? 99).toBeLessThanOrEqual(0.3);
   expect(probe.accelSeconds).toBeGreaterThan(0);
   expect(probe.accelSeconds).toBeLessThan(25);
+  // 0.4.22 缓速器：手动松电门后的平均减速度落在 0.5–0.8 m/s² 推定区间（含滚阻的风阻余量）。
+  expect(probe.coastDecelMps2).toBeGreaterThanOrEqual(0.4);
+  expect(probe.coastDecelMps2).toBeLessThanOrEqual(1.0);
 
   // The probe restores the live situation it borrowed: same mileage, bus stopped.
   const after = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__.getState().travelledMeters);
