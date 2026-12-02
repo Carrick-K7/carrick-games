@@ -394,3 +394,21 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .bus-game-ui .hud-bar { right: 8px; padding-right: 6px; }
   .bus-game-ui .hud-reset { width: 40px; height: 40px; }
 }
+
+/* 0.4.24 修版：顶栏不挤、归属行贴底、手机只留当前线路 */
+.bus-dashboard .bus-attribution { position: absolute; left: 14px; right: auto; top: auto; bottom: 150px; }
+.hud-bar .hud-route { flex: 0 1 auto; overflow: hidden; }
+.hud-bar .hud-road { flex: 1 1 auto; }
+.hud-bar .hud-route:has([data-bus-dir]) .hud-route-text { display: none; }
+.hud-bar .hud-line { min-height: 32px; }
+@media (max-width: 760px) {
+  .bus-dashboard .bus-attribution { display: none; }
+  .hud-bar .hud-line[aria-pressed="false"] { display: none; }
+  .hud-bar .hud-sep { display: none; }
+  .bus-dashboard .dock-prompt { bottom: 216px; }
+  .dock-row { gap: 6px; }
+}
+@media (max-width: 760px) {
+  .hud-bar .hud-slope { display: none; }
+  .hud-bar .hud-door { display: none; }
+}

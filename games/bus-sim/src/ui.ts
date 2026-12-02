@@ -133,7 +133,7 @@ export class BusControls {
           </div>
           <div class="dock-row dock-actions">
             <span class="hud-grow"></span>
-            <span class="hud-mode" data-bus="mode">自动</span>
+            <span class="visually-hidden" data-bus="mode" aria-hidden="true">自动</span>
             <button type="button" class="ctl ctl-primary" data-bus="toggle" aria-label="发车" disabled data-state="play">
               <span class="ctl-icon-pair">${icon('play', 'ctl-icon')}${icon('pause', 'ctl-icon')}</span>
               <span class="ctl-label" data-bus="toggle-label">发车</span>
