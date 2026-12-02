@@ -218,7 +218,7 @@ export function buildPacks(groupId = 'm288') {
       }
     } else if (way.kind === 'building' && points.length >= 4) {
       if (group.dataQuality?.skipUndergroundBuildings && isUndergroundBuilding(way.tags)) continue;
-      buildingRecords.push({ wayId: String(way.id), points: points.map(point => ({ x: point.x, y: point.y })), height: buildingHeight(way.tags) });
+      buildingRecords.push({ wayId: String(way.id), points: points.map(point => ({ x: point.x, y: point.y })), height: buildingHeight(way.tags), name: typeof way.tags.name === 'string' && way.tags.name.trim() ? way.tags.name.trim() : undefined });
     }
   }
   // Building against carriageway: the corridor has 532 podium/service-road overlaps, and the
@@ -267,7 +267,7 @@ export function buildPacks(groupId = 'm288') {
     const clips = overlappingAsphalt(box);
     if (!clips.length) {
       const center = closed.reduce((sum, point) => ({ x: sum.x + point.x / closed.length, y: sum.y + point.y / closed.length }), { x: 0, y: 0 });
-      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: closed, height: record.height, source: 'osm' });
+      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: closed, height: record.height, source: 'osm', ...(record.name ? { name: record.name } : {}) });
       continue;
     }
     const pieces = subtractPolygons(closed, clips, { minAreaM2: 0.05 }).map(piece => {
@@ -281,7 +281,7 @@ export function buildPacks(groupId = 'm288') {
     carvedBuildings++; carvedAreaM2 += Math.max(0, before - after);
     for (const piece of pieces) {
       const center = piece.reduce((sum, point) => ({ x: sum.x + point.x / piece.length, y: sum.y + point.y / piece.length }), { x: 0, y: 0 });
-      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: piece, height: record.height, source: 'osm' });
+      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: piece, height: record.height, source: 'osm', ...(record.name ? { name: record.name } : {}) });
     }
   }
   console.log(`Building/road carve: ${carvedBuildings} footprints trimmed by ${carvedAreaM2.toFixed(1)} m2, ${droppedBuildings} dropped entirely`);
