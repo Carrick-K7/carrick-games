@@ -40,6 +40,8 @@ export interface DriveProbeResult {
   fromKmh: number;
   /** 0 → 目标车速用时，s */
   accelSeconds: number;
+  /** 手动模式松电门后的平均减速度（缓速器 + 滚阻/风阻），m/s² */
+  coastDecelMps2: number;
   /** 目标车速 → 0 的行驶距离，m */
   brakeDistanceM: number;
   /** 目标车速 → 0 的用时，s */
@@ -71,6 +73,16 @@ export function runDriveProbe(simulation: BusSimulation, options: { targetKmh?: 
     simulation.setManualInput({ throttle: true });
     let accelSteps = 0;
     while (simulation.snapshot().speedKmh < targetKmh && accelSteps++ < maxSteps) simulation.update(stepSeconds);
+    // 缓速器量测：松电门、不踩刹车，2 s 的平均减速度（含滚阻/风阻）。
+    simulation.setManualInput({ throttle: false, brake: false });
+    const coastStartKmh = simulation.snapshot().speedKmh;
+    for (let steps = 0; steps < Math.round(2 / stepSeconds); steps++) simulation.update(stepSeconds);
+    const coastEndKmh = simulation.snapshot().speedKmh;
+    const coastDecelMps2 = Number((((coastStartKmh - coastEndKmh) / 3.6) / 2).toFixed(2));
+    // 回到目标车速再测刹车，保证 50→0 三数仍然从目标车速开始。
+    simulation.setManualInput({ throttle: true });
+    let resumeSteps = 0;
+    while (simulation.snapshot().speedKmh < targetKmh && resumeSteps++ < maxSteps) simulation.update(stepSeconds);
     const fromKmh = simulation.snapshot().speedKmh;
     simulation.setManualInput({ throttle: false, brake: true });
     const samples: number[] = [];
@@ -84,6 +96,7 @@ export function runDriveProbe(simulation: BusSimulation, options: { targetKmh?: 
       targetKmh: Number(targetKmh.toFixed(2)),
       fromKmh: Number(fromKmh.toFixed(2)),
       accelSeconds: Number((accelSteps * stepSeconds).toFixed(2)),
+      coastDecelMps2,
       brakeDistanceM: Number(metrics.distanceM.toFixed(2)),
       brakeSeconds: Number(metrics.timeS.toFixed(2)),
       peakDecelMps2: Number(metrics.peakDecelMps2.toFixed(2)),
