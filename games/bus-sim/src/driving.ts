@@ -24,6 +24,8 @@ export interface TrafficSignal {
   heading: number;
   offsetSeconds: number;
   source: string;
+  /** 该路口车行道宽度（OSM width/lanes，构建期写入）；缺省按 11.4 m 处理。 */
+  roadWidthM?: number;
 }
 export interface Landmark {
   id: string;

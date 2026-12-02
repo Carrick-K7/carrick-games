@@ -25,7 +25,8 @@
       "y": 6881.4,
       "heading": 1.67014,
       "offsetSeconds": 7,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "3960696807+9060192312+9060192388+9060184085",
@@ -35,7 +36,8 @@
       "y": 7255.3,
       "heading": 1.664,
       "offsetSeconds": 18,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "3960696813",
@@ -45,7 +47,8 @@
       "y": 7672.6,
       "heading": 1.22661,
       "offsetSeconds": 29,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "9060184068+9060184034",
@@ -55,7 +58,8 @@
       "y": 7716.7,
       "heading": 2.88629,
       "offsetSeconds": 40,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "9060184059+9060192572+10816694372+5296488354",
@@ -65,7 +69,8 @@
       "y": 7868.1,
       "heading": 2.86675,
       "offsetSeconds": 51,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "2720854000+5296488352+9060192802",
@@ -75,7 +80,8 @@
       "y": 7998.6,
       "heading": 2.14766,
       "offsetSeconds": 2,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 6
     },
     {
       "id": "10816684181+9063796324",
@@ -85,7 +91,8 @@
       "y": 8526.5,
       "heading": 3.05384,
       "offsetSeconds": 13,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "9063794902+9063752811",
@@ -95,7 +102,8 @@
       "y": 8612.8,
       "heading": 3.05894,
       "offsetSeconds": 24,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "9063752788+9063794911",
@@ -105,7 +113,8 @@
       "y": 8609.2,
       "heading": -1.72931,
       "offsetSeconds": 35,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "2720854286+9063752776+9063752806",
@@ -115,7 +124,8 @@
       "y": 8257.2,
       "heading": -2.72063,
       "offsetSeconds": 46,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 6
     },
     {
       "id": "7281239974+7281239975+7281239976+9064008693",
@@ -125,7 +135,8 @@
       "y": 8312.2,
       "heading": -1.9867,
       "offsetSeconds": 57,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "7281239978+9064008736+9064008734+9064008665",
@@ -135,7 +146,8 @@
       "y": 7830.6,
       "heading": -2.53143,
       "offsetSeconds": 8,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "7281240002",
@@ -145,7 +157,8 @@
       "y": 7658.6,
       "heading": 0.35625,
       "offsetSeconds": 19,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "2755779849+9064009010",
@@ -155,7 +168,8 @@
       "y": 7622.2,
       "heading": -1.21887,
       "offsetSeconds": 30,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "11817874979+3960223253",
@@ -165,7 +179,8 @@
       "y": 3874.7,
       "heading": -2.48623,
       "offsetSeconds": 41,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 6
     },
     {
       "id": "2362296627+5185025004",
@@ -175,7 +190,8 @@
       "y": 3776.2,
       "heading": -2.06433,
       "offsetSeconds": 52,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 13
     },
     {
       "id": "6549291947+6549291945+9810950392+6549291946",
@@ -185,7 +201,8 @@
       "y": 3671.3,
       "heading": -1.57087,
       "offsetSeconds": 3,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 6
     },
     {
       "id": "6796972954+1755866336",
@@ -195,7 +212,8 @@
       "y": 2874.3,
       "heading": -1.98533,
       "offsetSeconds": 14,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 14
     },
     {
       "id": "664958807",
@@ -205,7 +223,8 @@
       "y": 1932.6,
       "heading": 1.54678,
       "offsetSeconds": 25,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "664958842",
@@ -215,7 +234,8 @@
       "y": 1881.3,
       "heading": -1.50533,
       "offsetSeconds": 36,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 14
     },
     {
       "id": "6796972966+6814118348+6814118285+598143448",
@@ -225,7 +245,8 @@
       "y": 1304.9,
       "heading": -1.17839,
       "offsetSeconds": 47,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 14
     },
     {
       "id": "9644814699",
@@ -235,7 +256,8 @@
       "y": 678,
       "heading": 1.89554,
       "offsetSeconds": 58,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "7248969736+7248969735+7248969733+7248969734",
@@ -245,7 +267,8 @@
       "y": 346.9,
       "heading": -1.41699,
       "offsetSeconds": 9,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "9190107475+9190107479",
@@ -255,7 +278,8 @@
       "y": -466.5,
       "heading": -1.4045,
       "offsetSeconds": 20,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "3960223084",
@@ -265,7 +289,8 @@
       "y": -999.8,
       "heading": -1.4985,
       "offsetSeconds": 31,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "9198897059+9557077329+9557077319",
@@ -275,7 +300,8 @@
       "y": -7329,
       "heading": -1.13836,
       "offsetSeconds": 42,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "277840268+6261187031+6261187029",
@@ -285,7 +311,8 @@
       "y": -7601.9,
       "heading": -1.13004,
       "offsetSeconds": 53,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 10.5
     },
     {
       "id": "8602557885+6261187030",
@@ -295,7 +322,8 @@
       "y": -7624,
       "heading": -1.55061,
       "offsetSeconds": 4,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "12996136031+12996136030",
@@ -305,7 +333,8 @@
       "y": -8086.7,
       "heading": -1.58281,
       "offsetSeconds": 15,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "1123439542",
@@ -315,7 +344,8 @@
       "y": -8316.8,
       "heading": -2.07072,
       "offsetSeconds": 26,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 6
     },
     {
       "id": "6055902293",
@@ -325,7 +355,8 @@
       "y": -8351,
       "heading": -3.13916,
       "offsetSeconds": 37,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "8557133249+8557133248",
@@ -335,7 +366,8 @@
       "y": -8356.8,
       "heading": -3.12883,
       "offsetSeconds": 48,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "8046357000",
@@ -345,7 +377,8 @@
       "y": -8360.8,
       "heading": -3.12093,
       "offsetSeconds": 59,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "6055901777+8046357006+6055901732",
@@ -355,7 +388,8 @@
       "y": -8361.9,
       "heading": -3.08852,
       "offsetSeconds": 10,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "6055901740+564015881+6055901750",
@@ -365,7 +399,8 @@
       "y": -8390,
       "heading": -1.56432,
       "offsetSeconds": 21,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "564015803+8044291655",
@@ -375,7 +410,8 @@
       "y": -8467.9,
       "heading": -1.88384,
       "offsetSeconds": 32,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "8044279577+8044291680+8044291631+8044291640",
@@ -385,7 +421,8 @@
       "y": -8649.9,
       "heading": -1.55361,
       "offsetSeconds": 43,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "8044279574+277486650",
@@ -395,7 +432,8 @@
       "y": -8857.9,
       "heading": -1.55377,
       "offsetSeconds": 54,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "8044291681+8044291622",
@@ -405,7 +443,8 @@
       "y": -8905.4,
       "heading": -1.55392,
       "offsetSeconds": 5,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "8044291610+8044291607",
@@ -415,7 +454,8 @@
       "y": -9050.5,
       "heading": -1.55373,
       "offsetSeconds": 16,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 7
     },
     {
       "id": "6261187071+6261187072+6261187073+6261187074",
@@ -425,7 +465,8 @@
       "y": -9273.8,
       "heading": -2.53712,
       "offsetSeconds": 27,
-      "source": "OSM traffic_signals position; phase timing 推定"
+      "source": "OSM traffic_signals position; phase timing 推定",
+      "roadWidthM": 6
     }
   ],
   "speedLimits": [

@@ -186,11 +186,13 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
     // 0.4.22：按 GB 5768.3 参数表画停止线与人行横道——停止线 40 cm、距斑马线 2 m，
     // 斑马线 40 cm 线宽 / 60 cm 净距、纵深 5 m（主干路一档）。
     const marking = markingSpec();
-    const lineA = pointOnSignal(signal, stopAlong, -5.7), lineB = pointOnSignal(signal, stopAlong, 5.7);
+    // 0.4.23：横向范围按该路口车行道宽裁（构建期写入 signals[].roadWidthM）。
+    const half = Math.min(9, Math.max(3, (signal.roadWidthM ?? 11.4) / 2));
+    const lineA = pointOnSignal(signal, stopAlong, -half), lineB = pointOnSignal(signal, stopAlong, half);
     markingGeometries.push(quadGeometry(lineA, lineB, marking.stopLineWidthM, 0.03));
     const crossFrom = stopAlong + marking.stopLineToCrosswalkM;
     const crossTo = crossFrom + marking.crosswalkDepthM;
-    for (let lateral = -5.4; lateral <= 5.4; lateral += crosswalkPitchM(marking)) {
+    for (let lateral = -half + 0.2; lateral <= half - 0.2; lateral += crosswalkPitchM(marking)) {
       const a = pointOnSignal(signal, crossFrom, lateral);
       const b = pointOnSignal(signal, crossTo, lateral);
       markingGeometries.push(quadGeometry(a, b, marking.crosswalkStripeWidthM, 0.034));

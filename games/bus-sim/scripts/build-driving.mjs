@@ -172,6 +172,12 @@ export function buildDriving(lineId = 'm288') {
   const network = buildRoadNetwork(ways.filter(way => way.kind === 'road'), nodeRows.map(row => ({
     id: row.id, x: row.x, y: row.y, tags: JSON.parse(row.tags),
   })));
+  // 0.4.23：把每个路口处的车行道宽度写进信号记录，运行期停止线/斑马线按它裁横向范围。
+  for (const signal of signals) {
+    const hit = candidateEdges(network, { x: signal.x, y: signal.y }, signal.heading, 1)[0];
+    const width = hit && hit.distance <= 40 && Number.isFinite(hit.edge.profile.width) ? hit.edge.profile.width : 11.4;
+    signal.roadWidthM = round(Math.min(30, Math.max(6, width)), 1);
+  }
   const speedLimits = [];
   for (let distance = 0; distance < total; distance += 10) {
     const point = at(distance);

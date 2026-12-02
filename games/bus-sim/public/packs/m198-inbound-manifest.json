@@ -3348,6 +3348,6 @@
   ],
   "attribution": "© OpenStreetMap contributors · ODbL 1.0 | 线路与站点：高德地图",
   "drivingUrl": "packs/m198-inbound-driving.json",
-  "drivingBytes": 21407,
-  "drivingSha256": "39312e33d4b8ff3e02f8241b5c75036364fccbe00c6242cf2789ab61dc094484"
+  "drivingBytes": 22487,
+  "drivingSha256": "7c72cc5ddc2d989c6871f8ee8d238d7312a0ef7890a167dccc9dd4c858033131"
 }
