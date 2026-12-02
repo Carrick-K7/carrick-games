@@ -9,7 +9,7 @@ import { VILLA_RELAX_SEATS } from '../src/villaSeating';
 import { VILLA_MASTER_WARDROBE } from '../src/villaWardrobe';
 import { VILLA_CAMPING_HOME, VILLA_SWING } from '../src/villaOutdoor';
 import { VILLA_PICKUP } from '../src/villaEstateLayout';
-import { VILLA_SCOOTER } from '../src/villaActivities';
+import { VILLA_RACING, VILLA_SCOOTER } from '../src/villaActivities';
 import { POOL } from '../src/villaWorld';
 import { VILLA_GARAGE_EXTENT } from '../src/villaEstateLayout';
 
@@ -186,17 +186,21 @@ villaRegression('Villa1.1 garden furniture: Q carries, E refuses water then plac
 
 villaRegression('Villa1.1 racing: a genuinely placed camping chair blocks entry without teleporting, and clearing it restores entry/exit', async ({ page }) => {
   test.setTimeout(120_000); await mount(page);
+  // The rally rig lives on the solid wall east of the picture window (DESIGN.md),
+  // so derive the chair and entry poses from its exit datum instead of freezing
+  // the old x=9.8 rig coordinates. Otherwise this regression guards empty floor.
+  const exit = VILLA_RACING.exit, chair = { x: exit.x + .35, z: exit.z }, place = { x: chair.x, y: 0, z: chair.z + 1.25 }, approach = { x: exit.x - .55, y: 0, z: exit.z + .6 };
   try {
     await page.evaluate(() => { const f = (window as any).__villaV110, p = f.layout.camping; f.pose({ x: p.x, y: p.y, z: p.z - 1.1 }); });
     await page.keyboard.press('q'); await tick(page, 1); expect((await readState(page, 'outdoor')).camping.carried).toBe(true);
-    await page.evaluate(() => (window as any).__villaV110.pose({ x: 8.5, y: 0, z: 7.45 })); await page.keyboard.press('e'); await tick(page, 1);
-    expect((await readState(page, 'outdoor')).camping).toMatchObject({ x: 8.5, y: 0, z: 6.2, yaw: 0, carried: false });
-    await page.evaluate(() => (window as any).__villaV110.pose({ x: 7.6, y: 0, z: 6.8 }));
+    await page.evaluate(p => (window as any).__villaV110.pose(p), place); await page.keyboard.press('e'); await tick(page, 1);
+    expect((await readState(page, 'outdoor')).camping).toMatchObject({ x: chair.x, y: 0, z: chair.z, yaw: 0, carried: false });
+    await page.evaluate(p => (window as any).__villaV110.pose(p), approach);
     await expect(canvas(page)).toHaveAttribute('data-villa-target', 'racing'); const entry = await readState(page, 'position');
     await page.keyboard.press('e'); await tick(page, 12); await expect(canvas(page)).toHaveAttribute('data-villa-seat', 'none'); expect(await readState(page, 'position')).toEqual(entry);
     await expect(canvas(page)).toHaveAttribute('data-villa-use-feedback', /clear route/i); await photo(page, 'villa-racing-real-chair-blocks-entry');
     // Remove the same physical obstruction via Q, then put it safely back outdoors via E.
-    await page.evaluate(() => (window as any).__villaV110.pose({ x: 8.5, y: 0, z: 7.45 })); await expect(canvas(page)).toHaveAttribute('data-villa-target', 'camping-chair');
+    await page.evaluate(p => (window as any).__villaV110.pose(p), place); await expect(canvas(page)).toHaveAttribute('data-villa-target', 'camping-chair');
     await page.keyboard.press('q'); await tick(page, 1); expect((await readState(page, 'outdoor')).camping.carried).toBe(true);
     await page.evaluate(() => (window as any).__villaV110.pose({ x: -18.7, y: 0, z: 29.5 })); await page.keyboard.press('e'); await tick(page, 1); expect((await readState(page, 'outdoor')).camping.carried).toBe(false);
     await page.evaluate(p => (window as any).__villaV110.pose(p), entry); await expect(canvas(page)).toHaveAttribute('data-villa-target', 'racing');
