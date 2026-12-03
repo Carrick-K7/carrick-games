@@ -1,4 +1,25 @@
-# Carrick Bus Sim · 深圳公交（0.5.2）
+# Carrick Bus Sim · 深圳公交（0.5.4）
+
+## 0.5.4：LOD 滞回 + 加法式近景细节层（接 0.5.3 Worker 默认）
+
+**A. 硬阈值改滞回。** 0.5.3 及以前按硬 200 m 分档：块离车 ≤200 m 建 `full`、>200 m 建 `medium`；跨过同一条线就把整块 500 m 卸掉重建，车停在边界来回时会反复重建。0.5.4 改成进 200 m、退 260 m 的滞回，抖动跨不过同一条半径。
+
+**B. 近景细节改加法子层。** 基础块只含车行道、人行道、路缘、标线、站台标线，常驻；建筑、站台、近景窗带、家具是一个子层（`src/lod.ts` 的 `DetailLayerController`），进 200 m 挂上、出 260 m 摘掉。LOD 变化不再重算基础块，路面不会在重建窗口里消失。
+
+**C. 默认生效与回退。** 默认就是分层路径（`lod.mode = layered`）；`?lod=legacy` 保留 0.5.3 的单次整块构建，用于 A/B 和回退。Worker 构网失败时基础块与细节层各自回退到同一套内联构建，缺层不会缺路。遮罩放行需要「车底基础块 + 车底近景层」都就绪，首帧观感与 0.5.3 一致。
+
+**D. 门禁（同一台机器、同一段 2 km、每 50 m 采样）**
+
+| 指标 | `?lod=legacy`（0.5.3 行为） | 默认 layered |
+|---|---|---|
+| 构网总次数 | 34 | **26**（基础 18 + 细节层 8） |
+| 基础块重建 | 34 | **18** |
+| 近景层挂 / 摘 | — | 8 / 6 |
+| 固定角度截图（0 m / 1200 m） | — | 与 0.5.3 生产截图 SHA-256 相同 |
+
+单测门禁：60 次边界抖动（195↔205 m）旧规则切换 **60** 次、新规则 **1** 次挂载后 **0** 次重建；`tests/chunk-layers.test.ts` 断言基础层无建筑、细节层只有建筑。浏览器门禁用例 `tests/lod-layers.spec.ts`（默认层挂载、`?lod=legacy` 可加载、跨 200 m 抖动不丢层/不重建基础块）。
+
+**E. 复跑方式**：`node tests/with-browser-lock.mjs node games/bus-sim/tests/lod-ab.mjs`（产物 `/root/bus-lod-evidence/lod-ab.json`）；`npx playwright test games/bus-sim/tests/lod-layers.spec.ts`。
 
 ## 0.5.2：站台几何搬进 Worker，主线程脚本段过门禁
 

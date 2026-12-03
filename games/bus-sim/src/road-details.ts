@@ -1152,6 +1152,43 @@ export function buildChunkExtrasForData(
   return buildChunkExtras(data, buildRuns(network), quality, landmarkIds, stopGroups, clearRect, facadeNear);
 }
 
+/**
+ * 0.5.4 M2: buildings only, as plain buffers, for the additive near layer. The base
+ * chunk never carries buildings, so a LOD change can add/remove this layer without
+ * re-meshing the carriageway. Worker-safe (no DOM, no materials).
+ */
+export function buildChunkBuildingsInto(
+  data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>,
+  clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null, sink: MeshSink,
+) {
+  buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds), sink);
+}
+
+/**
+ * 0.5.4 M2: the main-thread fallback for the near layer (same children as the Worker
+ * path: buildings, stop bodies, window bands, furniture). No carriageway geometry.
+ */
+export function buildChunkDetailLayer(
+  data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>,
+  stopHeadings: ReadonlyMap<string, number> = new Map(), lineName = 'M288',
+  skipStops: ReadonlySet<string> = new Set(),
+  clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null,
+  facadeNear: FacadeNear | null = null,
+) {
+  const group = new THREE.Group(); group.name = `street detail layer ${data.key}`;
+  const buildings = buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds));
+  while (buildings.children.length) group.add(buildings.children[0]);
+  const settings = QUALITY[quality];
+  const stopGroups = data.stops
+    .filter(stop => !skipStops.has(stop.id))
+    .map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, null, lineName));
+  const network = buildNetwork(data.roads);
+  const extras = buildChunkExtras(data, buildRuns(network), quality, landmarkIds, stopGroups, clearRect, facadeNear);
+  group.userData.facade = extras.userData.facade;
+  while (extras.children.length) group.add(extras.children[0]);
+  return group;
+}
+
 export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null) {
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   // 0.5.1: geometry comes through the shared buffer path even on the main thread, so the

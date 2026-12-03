@@ -1,5 +1,5 @@
 import { parseBundleText } from './bundle-format';
-import { buildChunkGeometryInto, buildStopData, type MeshData, type StopData } from './road-details';
+import { buildChunkBuildingsInto, buildChunkGeometryInto, buildStopData, type MeshData, type StopData } from './road-details';
 import { QUALITY } from './quality';
 import type { ChunkData } from './data';
 import type { GeometryBuildRequest } from './geometry-worker';
@@ -43,19 +43,25 @@ function handleGeometry(request: GeometryBuildRequest) {
   try {
     if (!request?.data || typeof request.data.key !== 'string') throw new Error('chunk geometry request');
     const meshes: MeshData[] = [];
-    buildChunkGeometryInto(
-      request.data as ChunkData, request.quality, new Set(request.landmarkIds), request.detail,
-      request.clearRect, new Map(request.stopHeadings), mesh => meshes.push(mesh),
-    );
+    const data = request.data as ChunkData;
+    const stopHeadings = new Map(request.stopHeadings);
+    // 0.5.4: base chunks carry no buildings, so a LOD change never re-meshes the road.
+    if (request.layer === 'detail') {
+      buildChunkBuildingsInto(data, request.quality, new Set(request.landmarkIds), request.clearRect, mesh => meshes.push(mesh));
+    } else {
+      buildChunkGeometryInto(
+        data, request.quality, new Set(request.landmarkIds), request.layer === 'full' ? 'full' : 'medium',
+        request.clearRect, stopHeadings, mesh => meshes.push(mesh),
+      );
+    }
     // 0.5.1: stop bodies are geometry + label descriptions; the canvas label is rebuilt
     // on the main thread, which is the only place that may touch a DOM canvas.
     const stops: StopData[] = [];
-    if (request.detail === 'full') {
-      const headings = new Map(request.stopHeadings);
+    if (request.layer !== 'base') {
       const settings = QUALITY[request.quality];
       for (const stop of (request.data as ChunkData).stops) {
         if (request.skipStops.includes(stop.id)) continue;
-        stops.push(buildStopData(stop, headings.get(stop.id) ?? 0, settings, request.quality, request.lineName));
+        stops.push(buildStopData(stop, stopHeadings.get(stop.id) ?? 0, settings, request.quality, request.lineName));
       }
     }
     const transfer: Transferable[] = [];
