@@ -248,6 +248,11 @@ npm run preview -- --host 127.0.0.1 --port 8080
 
 Always pass an ID to `build:game`; omitting it is not a safe one-game command. A shell-only build does not create a game catalog. Local `dist/` can contain retained preview artifacts; it is not proof of a verified production pairing. `npm run test:e2e` builds first, because Playwright only previews whatever `dist/` already holds: a stale store would be tested instead of the current checkout. `npm run dev` serves the source shell with workspace discovery. Playwright starts its own built preview on `http://localhost:8080` and never reuses an existing listener, so a second checkout holding that port fails the run loudly instead of being tested by mistake; set `CG_PREVIEW_PORT` to run two checkouts' suites side by side. Install Chromium/WebKit with `npx playwright install chromium webkit` when needed (CI uses `--with-deps`). The software-GL 3D suite intentionally uses one worker; do not mask failures by raising parallelism.
 
+**VPS local browser budget (multi-worktree rule):** on the shared no-GPU VPS, multiple worktrees launching SwiftShader Chromium concurrently cause severe thrashing and timeouts. Follow three rules during local iteration:
+1. Run fast non-browser checks first (`npm run typecheck -- <id>`, `npm run test:unit`); do not open a browser until logic and types are green.
+2. Serialize all local Chromium / Playwright / custom `.mjs` visual scripts across worktrees through `node scripts/with-browser-lock.mjs <cmd>` (or `/usr/local/bin/vps-browser-lock <cmd>`). `npm run test:e2e` and `games/villa/tests/check-browser.mjs` already acquire this lock automatically.
+3. Run only the targeted `.spec.ts` locally (4K / DPR=2 software-GL budget checks skip locally unless `CG_FULL_RENDER=1`); leave full-suite multi-game regression to free public GitHub Actions (`ubuntu-latest`) on PR/push.
+
 **Releases use the actual orchestrator**, never an unconditional all-component gate or a hand-selected test subset. In the workflow environment with exact checkout/event context:
 
 ```bash
