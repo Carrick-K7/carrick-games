@@ -167,7 +167,20 @@ test('A8 0.4.25: building labels come from chunk OSM names only, never cover the
     for (const landmark of named.slice(0, 4)) {
       for (const gap of [140, 60, 240, 20]) {
         await page.evaluate(([distance]) => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(Math.max(0, distance as number)), [landmark.mileage - gap]);
-        await page.waitForTimeout(500);
+        // 0.5.0: the background fill now arrives as 2 km bundles, so a long jump can take
+        // longer than a fixed sleep on a software GPU. Wait until the visible labels are
+        // backed by the current chunk set, then sample. The assertions below are unchanged.
+        await page.waitForFunction(() => {
+          const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
+          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+          if (candidates.length === 0) return false;
+          const prefix = (text: string) => text.endsWith('…') ? text.slice(0, -1) : text;
+          const visible = Array.from(document.querySelectorAll('.landmark-label'))
+            .filter(element => !(element as HTMLElement).hidden)
+            .map(element => (element.textContent ?? '').trim());
+          return visible.every(label => candidates.some(name => name === label || name.startsWith(prefix(label))));
+        }, undefined, { timeout: 8_000 }).catch(() => {});
+        await page.waitForTimeout(150);
         const candidates = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.buildingLabels() ?? []);
         const allowed = candidates.map(item => item.name);
         const labels = await visibleLabels(page);
