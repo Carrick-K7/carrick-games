@@ -1858,7 +1858,13 @@ export class BusScene {
     return new ChunkStream<THREE.Group>(
       this.manifest.chunks,
       async (chunk: ChunkDescriptor, _signal: AbortSignal, detail: ChunkDetail) => this.buildChunk(await this.chunkDataFor(chunk), detail),
-      group => this.unloadChunk(group), () => {}, error => { console.error('bus chunk failed', error); onError(error); }, 3,
+      group => this.unloadChunk(group), () => {}, (error, attempts) => {
+        // 0.5.1: a single dropped request is retried by the stream; do not turn it into a
+        // player-facing error until it has failed repeatedly.
+        if (attempts < 3) return;
+        console.error('bus chunk failed', error);
+        onError(error);
+      }, 3,
     );
   }
 

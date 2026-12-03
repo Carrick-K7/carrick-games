@@ -1,4 +1,19 @@
-# Carrick Bus Sim · 深圳公交（0.5.0）
+# Carrick Bus Sim · 深圳公交（0.5.1）
+
+## 0.5.1：流式加载失败不再永久缺块（loader 修复，W88 派生）
+
+**缺陷（生产会触发）**：`ChunkStream.update` 只在 wanted 签名变化时重建队列，signature 相同时只 `pump()` 旧队列；preload 的 16 个 worker 在某个 chunk 失败后直接跳过它。于是**一次丢包/5xx 会让那个 500 m 块永久缺失**，直到玩家移动（位置变化才会重建队列）。停车等灯、停靠、进站都是真实触发场景；弱网下尤其明显。线上 0.5.0 带这个洞。
+
+**修复**（只改加载器与错误上报，不含任何 M2 性能改动）：
+1. `ChunkStream.update` 在签名不变时也会把「wanted、未加载、不在飞、不在队」的 chunk 重新入队，带 **2 s 冷却**，避免坏包变成请求风暴；
+2. preload 失败放回队尾，每个 chunk 最多 **4 次**，超过才放弃并打日志；
+3. 单次失败不再弹玩家错误横幅，**连续 3 次**失败才上报；成功即清零。
+
+**复现与验证**：
+- `tests/chunk-retry.test.ts`：同位置、同 wanted 连续两次 update，第一次加载失败，断言第二次会重试（修前 `calls=1`、修后 `calls=2`）；另有「不在每帧狂重试」的上界用例。
+- `tests/chunk-retry.spec.ts`：Playwright 注入一次 500（`chunk-bundle--2--3.json`），断言重试发生、`dataLoaded === dataTotal`、错误横幅隐藏。修前 `dataLoaded` 停在 261/268。
+
+
 
 ## 0.5.0：M2 加载主干（2 km 合包 + 解析 A/B，W88 第一版）
 
