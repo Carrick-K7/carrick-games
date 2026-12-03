@@ -206,6 +206,8 @@ export class BusControls {
     for (const element of mount.querySelectorAll<HTMLButtonElement>('button')) element.disabled = false;
     this.update(simulation.snapshot());
   }
+  private lastRoadText = '';
+  private lastRoadWidth = -1;
   private ref<T extends HTMLElement>(name: string) { return this.root.querySelector<T>(`[data-bus="${name}"]`)!; }
   setView(view: ViewMode) {
     this.scene.setView(view);
@@ -232,6 +234,19 @@ export class BusControls {
     this.refs.road.dataset.wayId = road?.wayId ?? '';
     this.refs.road.title = road ? `当前道路：${road.name ?? '无名路段'}（way ${road.wayId}）` : '当前道路';
     this.refs.road.setAttribute('aria-label', `当前道路：${roadText}`);
+    // 0.4.26：窄屏下「无名路段」被挤成「无…」，可见文本不足 2 字——《DESIGN》口径是
+    // 整块隐藏，不许留省略号。只在文本变化时量一次，避免每帧强制重排。
+    if (this.lastRoadText !== roadText || this.lastRoadWidth !== this.root.clientWidth) {
+      this.lastRoadText = roadText;
+      this.lastRoadWidth = this.root.clientWidth;
+      const cell = this.refs.road.closest<HTMLElement>('.hud-road');
+      if (cell) {
+        const truncated = this.refs.road.scrollWidth > this.refs.road.clientWidth + 1;
+        const font = Number.parseFloat(getComputedStyle(this.refs.road).fontSize) || 12;
+        // 无名路段是兜底文案、没有信息量：一旦被截断就整块隐藏。
+        cell.hidden = truncated && (roadText === '无名路段' || this.refs.road.clientWidth < font * 2);
+      }
+    }
     const slope = this.slope ? slopeAt(this.slope, snapshot.distance) : null;
     this.refs.slope.hidden = !slope;
     if (slope) {
@@ -293,13 +308,15 @@ export class BusControls {
     this.updateLabels(snapshot);
   }
   /**
-   * Named OSM landmarks and named main-class roads become small DOM labels. Both kinds
-   * draw from one budget (4 total, at most 3 landmarks and 3 roads) and never cover the
-   * HUD, the bottom bar or each other. Landmarks keep their OSM list; road labels only
-   * receive named primary/secondary/tertiary ways from `scene.roadLabels`.
+   * Named OSM buildings (from the loaded chunks), named main-class roads ahead and the
+   * approaching named cross road become small DOM labels. All three kinds draw from one
+   * budget (6 total, at most 4 buildings / 3 roads / 1 cross road) and never cover the
+   * HUD, the bottom bar or each other. Priority is absolute by kind: cross > road >
+   * building; `planLabels` also sorts buildings by distance then footprint area, so the
+   * overlap pass hides the farther/smaller plate.
    */
   private updateLabels(snapshot: BusSnapshot) {
-    // The label layer is DOM: reading/writing four rects per frame is measurable on a
+    // The label layer is DOM: reading/writing six rects per frame is measurable on a
     // software renderer. 20 Hz is well above HUD readability and independent of FPS.
     const now = performance.now();
     if (now - this.lastLabelUpdate < 50) return;
@@ -311,24 +328,24 @@ export class BusControls {
       .map(element => element.getBoundingClientRect());
     const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const candidates = [
-      ...this.scene.landmarkLabels(snapshot).map(item => ({
-        ...item, kind: 'landmark' as const,
-        opacity: Math.max(0.35, Math.min(1, (300 - item.distanceM) / 150)),
-      })),
-      ...this.scene.roadLabels(snapshot).map(item => ({ ...item, kind: 'road' as const, nameZh: null as string | null })),
+      ...this.scene.buildingLabels(snapshot).map(item => ({ ...item, kind: 'building' as const })),
+      ...this.scene.roadLabels(snapshot).map(item => ({ ...item, kind: 'road' as const })),
+      ...this.scene.crossLabels(snapshot).map(item => ({ ...item, kind: 'cross' as const })),
     ];
-    // 0.4.20: unreadable names never get a slot (a plate showing only "…" is noise), and
-    // conflicts resolve by distance/main-road priority instead of pool order.
+    // 0.4.20 readability rule plus the 0.4.25 kind priority/caps. Conflicts resolve by
+    // kind, distance, main-road reach and footprint area instead of pool order.
     const planned = planLabels(candidates);
     const shownRects: DOMRect[] = [];
     let shown = 0;
     for (const item of planned) {
       const label = this.labelPool[shown];
       if (!label) break;
-      label.className = item.kind === 'road' ? 'road-label' : 'landmark-label';
+      label.className = item.kind === 'cross' ? 'cross-label' : item.kind === 'road' ? 'road-label' : 'landmark-label';
       label.dataset.kind = item.kind;
       label.textContent = item.text;
-      label.title = item.kind === 'road' ? `${item.text}（way ${(item as { wayId?: string }).wayId ?? ''}）` : item.text;
+      label.title = item.kind === 'building'
+        ? item.text
+        : `${item.text}（way ${(item as { wayId?: string }).wayId ?? ''}）`;
       label.style.opacity = String(item.opacity);
       label.style.left = `${item.u * layerRect.width}px`;
       label.style.top = `${item.v * layerRect.height}px`;
@@ -342,11 +359,12 @@ export class BusControls {
     for (let index = shown; index < this.labelPool.length; index += 1) this.labelPool[index].hidden = true;
   }
   /**
-   * 0.4.20 label gate: visible plates only, with their rendered text and screen rect. The
-   * acceptance test asserts no visible text is shorter than two characters, no two plates
-   * overlap, and the terminal frame still shows its named road. Reading the DOM is the only
-   * way to prove what the browser actually painted — the planning function runs before the
-   * HUD-blocker/overlap rejection, which is where a "…" plate used to sneak through.
+   * 0.4.20/0.4.25 label gate: visible plates only, with their rendered text and screen
+   * rect. The acceptance test asserts no visible text is shorter than two characters,
+   * no two plates overlap, the shared six-plate budget holds and each kind stays inside
+   * its cap. Reading the DOM is the only way to prove what the browser actually painted
+   * — the planning function runs before the HUD-blocker/overlap rejection, which is
+   * where a "…" plate used to sneak through.
    */
   labelAudit() {
     const visible = this.labelPool
@@ -368,9 +386,12 @@ export class BusControls {
           && one.y < two.y + two.height && one.y + one.height > two.y) overlaps.push([one.text, two.text]);
       }
     }
+    const kinds: Record<string, number> = { building: 0, road: 0, cross: 0 };
+    for (const label of visible) kinds[label.kind] = (kinds[label.kind] ?? 0) + 1;
     return {
       visible,
       count: visible.length,
+      kinds,
       tooShort: visible.filter(label => Array.from(label.text.trim()).length < 2).map(label => label.text),
       ellipsisOnly: visible.filter(label => /^[…\.·]+$/.test(label.text.trim())).map(label => label.text),
       overlaps,

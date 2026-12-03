@@ -33,6 +33,10 @@ export interface LoadingMetrics {
   chunksMeshed: number
   requests: number
   bytes: number
+  /** Pack bytes already downloaded when the player could first drive (M2 metric). */
+  drivableBytes: number
+  /** Pack requests already issued when the player could first drive (M2 metric). */
+  drivableRequests: number
   fetchMs: number
   parseMs: number
   meshBuildMs: number
@@ -50,7 +54,7 @@ export interface LoadingProbe {
 const freshMetrics = (): LoadingMetrics => ({
   startedAt: 0, firstRoadFrameAt: null, drivableAt: null, allChunksAt: null,
   chunksTotal: 0, chunksDataLoaded: 0, chunksMeshed: 0,
-  requests: 0, bytes: 0, fetchMs: 0, parseMs: 0, meshBuildMs: 0,
+  requests: 0, bytes: 0, drivableBytes: 0, drivableRequests: 0, fetchMs: 0, parseMs: 0, meshBuildMs: 0,
   maxFrameGapMs: 0, blockedMs: 0, tiers: { full: 0, medium: 0, none: 0 },
 })
 
@@ -112,7 +116,13 @@ export function markFirstRoadFrame() {
 }
 
 export function markDrivable() {
-  if (metrics.drivableAt === null) metrics.drivableAt = performance.now()
+  if (metrics.drivableAt === null) {
+    metrics.drivableAt = performance.now()
+    // Freeze the download state at the moment play becomes possible: later preload
+    // traffic must not count as "cost to first drive" (M2 metric).
+    metrics.drivableBytes = metrics.bytes
+    metrics.drivableRequests = metrics.requests
+  }
   stopLoadingAudit()
   expose()
 }

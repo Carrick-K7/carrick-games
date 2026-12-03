@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generator": "build-road-names.mjs v1",
+  "generator": "build-road-names.mjs v2",
   "source": "OSM way `name` matched to frozen Amap route; the runtime reads public/packs/<line>-road-names.json",
   "thresholds": {
     "namedRatioFloor": 0.9,
@@ -40,7 +40,9 @@
             "primary_link"
           ]
         }
-      ]
+      ],
+      "crossings": 36,
+      "namedCrossings": 36
     },
     "m288-inbound": {
       "lineId": "m288-inbound",
@@ -121,7 +123,9 @@
             "service"
           ]
         }
-      ]
+      ],
+      "crossings": 37,
+      "namedCrossings": 37
     },
     "m198": {
       "lineId": "m198",
@@ -213,7 +217,9 @@
             "primary_link"
           ]
         }
-      ]
+      ],
+      "crossings": 53,
+      "namedCrossings": 53
     },
     "m198-inbound": {
       "lineId": "m198-inbound",
@@ -333,7 +339,9 @@
             "secondary_link"
           ]
         }
-      ]
+      ],
+      "crossings": 60,
+      "namedCrossings": 60
     },
     "m584": {
       "lineId": "m584",
@@ -416,7 +424,9 @@
             "service"
           ]
         }
-      ]
+      ],
+      "crossings": 48,
+      "namedCrossings": 48
     },
     "m584-inbound": {
       "lineId": "m584-inbound",
@@ -499,7 +509,9 @@
             "primary_link"
           ]
         }
-      ]
+      ],
+      "crossings": 44,
+      "namedCrossings": 44
     }
   }
 }

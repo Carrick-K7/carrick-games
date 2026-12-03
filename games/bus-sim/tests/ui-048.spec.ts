@@ -9,6 +9,8 @@ interface AuditApi {
   getState(): { clockSeconds: number; running: boolean; speedKmh: number; lineId?: string };
   diagnostics(): { landmarkNames?: string[]; landmarkList?: { id: string; name: string; nameZh: string | null; mileage: number }[]; paused?: boolean; pauseSource?: string | null; line?: string; quality?: string; busLivery?: { lineName: string; destination: string | null; sideFrom: string | null; sideTo: string | null; plate: string | null } | null };
   landmarkLabels(): { id: string; name: string; u: number; v: number; distanceM: number }[] | null;
+  buildingLabels(): { id: string; name: string; areaM2: number; u: number; v: number; distanceM: number }[] | null;
+  crossLabels(): { wayId: string; name: string; alongM: number; u: number; v: number }[] | null;
   pauseState(): { paused: boolean; pauseSource: string | null; overlayOpen: boolean };
   setRunning(running: boolean): unknown;
   setMode(mode: 'auto' | 'manual'): unknown;
@@ -147,11 +149,12 @@ async function noOverlap(page: import('@playwright/test').Page) {
   });
 }
 
-test('A8 landmark labels come from OSM names only, never cover the HUD, and appear on all six lines', async ({ page }) => {
-  test.setTimeout(240_000);
+test('A8 0.4.25: building labels come from chunk OSM names only, never cover the HUD, and appear on all six lines', async ({ page }) => {
+  test.setTimeout(300_000);
   await boot(page);
   const lines = ['m288', 'm288-inbound', 'm198', 'm198-inbound', 'm584', 'm584-inbound'];
   const sampled: Record<string, string[]> = {};
+  const prefix = (text: string) => text.endsWith('…') ? text.slice(0, -1) : text;
   for (const line of lines) {
     await page.evaluate(id => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(id), line);
     await page.waitForFunction(id => window.__CARRICK_BUS_SIM_AUDIT__!.lineId() === id, line, { timeout: 90_000 });
@@ -159,19 +162,46 @@ test('A8 landmark labels come from OSM names only, never cover the HUD, and appe
     const diagnostics = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.diagnostics());
     const named = (diagnostics.landmarkList ?? []).filter(item => (item.nameZh ?? item.name ?? '').trim());
     expect(named.length, `${line} needs at least 3 named OSM landmarks`).toBeGreaterThanOrEqual(3);
-    const allowed = new Set(named.map(item => (item.nameZh || item.name).trim()));
     sampled[line] = [];
     let seen = false;
-    for (const landmark of named.slice(0, 3)) {
-      for (const gap of [140, 60, 240]) {
+    for (const landmark of named.slice(0, 4)) {
+      for (const gap of [140, 60, 240, 20]) {
         await page.evaluate(([distance]) => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(Math.max(0, distance as number)), [landmark.mileage - gap]);
-        await page.waitForTimeout(450);
-        const labels = await visibleLabels(page);
-        for (const label of labels) expect(allowed.has(label), `${line} label "${label}" must come from OSM names`).toBe(true);
+        // 0.5.0: the background fill now arrives as 2 km bundles, so a long jump can take
+        // longer than a fixed sleep. Wait until the chunk set behind the new position has
+        // landed and the follow camera has settled, then read the candidates and the DOM
+        // labels in the same evaluation (the assertions below are unchanged).
+        await page.waitForFunction(() => {
+          const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
+          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+          if (candidates.length === 0) return false;
+          const prefix = (text: string) => text.endsWith('…') ? text.slice(0, -1) : text;
+          const visible = Array.from(document.querySelectorAll('.landmark-label'))
+            .filter(element => !(element as HTMLElement).hidden)
+            .map(element => (element.textContent ?? '').trim());
+          return visible.every(label => candidates.some(name => name === label || name.startsWith(prefix(label))));
+        }, undefined, { timeout: 8_000 }).catch(() => {});
+        const sample = await page.evaluate(async () => {
+          const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
+          // Three rendered frames: the label DOM is written by the frame that reads the
+          // same chunk state this evaluation reads, so the sample cannot straddle a frame.
+          for (let index = 0; index < 3; index += 1) await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+          const labels = Array.from(document.querySelectorAll('.landmark-label'))
+            .filter(element => !(element as HTMLElement).hidden)
+            .map(element => (element.textContent ?? '').trim());
+          return { candidates, labels };
+        });
+        const allowed = sample.candidates;
+        const labels = sample.labels;
+        expect(labels.length, `${line} building label cap`).toBeLessThanOrEqual(4);
+        for (const label of labels) {
+          expect(allowed.some(name => name === label || name.startsWith(prefix(label))), `${line} label "${label}" must be a chunk building name`).toBe(true);
+        }
         if (labels.length > 0) { seen = true; sampled[line].push(...labels); break; }
       }
     }
-    expect(seen, `${line} should show at least one landmark label near a named landmark`).toBe(true);
+    expect(seen, `${line} should show at least one building label near a named OSM building`).toBe(true);
     expect(await noOverlap(page), `${line} labels must not cover HUD or controls`).toBe(true);
   }
   // Near/far screenshots on one urban line: pick a landmark with real mileage so the
@@ -239,9 +269,10 @@ const LINE_FILES: Record<string, string> = {
   'm584-inbound': 'm584-inbound-driving.json',
 };
 
-test('A8 0.4.10: every line has OSM-named landmarks (>=3; M288 4 after filtering underground stations), at most 3 labels, >=12px', async ({ page }) => {
+test('A8 0.4.25: every line has named OSM landmarks and building labels capped at 4 / 12px from chunk names', async ({ page }) => {
   test.setTimeout(360_000);
   await boot(page);
+  const prefix = (text: string) => text.endsWith('…') ? text.slice(0, -1) : text;
   for (const [line, file] of Object.entries(LINE_FILES)) {
     await page.evaluate(id => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(id), line);
     await page.waitForFunction(id => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === id, line, { timeout: 60_000 });
@@ -251,22 +282,30 @@ test('A8 0.4.10: every line has OSM-named landmarks (>=3; M288 4 after filtering
       const list = api.diagnostics().landmarkList ?? [];
       return list.filter(item => ((item.nameZh || item.name || '').trim().length > 0));
     });
-    // Runtime list mirrors the driving pack; the pure test also checks the pack on disk.
-    // 0.4.14: M288's five underground-only stations are filtered, so the floor is 3.
+    // Runtime landmark list mirrors the driving pack; 0.4.25 labels use chunk names.
     expect(info.length, `${line} named landmarks in runtime`).toBeGreaterThanOrEqual(3);
-    const names = new Set(info.map(item => (item.nameZh || item.name || '').trim()));
     let seen = 0;
     for (const candidate of info.slice(0, 6)) {
       for (const gap of [120, 60, 200, 300]) {
         await page.evaluate(distance => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(distance), Math.max(5, candidate.mileage - gap));
-        await page.waitForTimeout(450);
-        const labels = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.landmark-label'))
-          .filter(element => !element.hidden)
-          .map(element => ({ text: (element.textContent ?? '').trim(), font: parseFloat(getComputedStyle(element).fontSize), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height })));
+        await page.waitForTimeout(500);
+        // Same-frame sampling: the plan and the DOM must describe the same chunk state
+        // (0.5.0 bundles land in 2 km packs, so a jump can overlap a streaming chunk).
+        const sample = await page.evaluate(async () => {
+          const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
+          for (let index = 0; index < 3; index += 1) await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+          const labels = Array.from(document.querySelectorAll<HTMLElement>('.landmark-label'))
+            .filter(element => !element.hidden)
+            .map(element => ({ text: (element.textContent ?? '').trim(), font: parseFloat(getComputedStyle(element).fontSize), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height }));
+          return { allowed: candidates, labels };
+        });
+        const allowed = sample.allowed;
+        const labels = sample.labels;
         if (!labels.length) continue;
-        expect(labels.length, `${line} visible labels are capped`).toBeLessThanOrEqual(3);
+        expect(labels.length, `${line} building label cap`).toBeLessThanOrEqual(4);
         for (const label of labels) {
-          expect(names.has(label.text), `${line} label "${label.text}" must come from the OSM landmark list`).toBe(true);
+          expect(allowed.some(name => name === label.text || name.startsWith(prefix(label.text))), `${line} label "${label.text}" must be a chunk building name`).toBe(true);
           expect(label.font, `${line} label font >= 12px`).toBeGreaterThanOrEqual(12);
           expect(label.width).toBeGreaterThan(0);
           expect(label.height).toBeGreaterThan(0);
@@ -276,9 +315,9 @@ test('A8 0.4.10: every line has OSM-named landmarks (>=3; M288 4 after filtering
       }
       if (seen) break;
     }
-    expect(seen, `${line} at least one landmark label must be visible near a landmark`).toBeGreaterThan(0);
+    expect(seen, `${line} at least one building label must be visible near a named OSM building`).toBeGreaterThan(0);
   }
-  await page.screenshot({ path: join(evidenceDir, 'landmarks-0410.png') });
+  await page.screenshot({ path: join(evidenceDir, 'landmarks-0425.png') });
 });
 
 

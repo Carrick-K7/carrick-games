@@ -142,6 +142,16 @@ export interface SignalWorld {
  * red/amber/green lenses are readable from the driver's seat. Markings sit 3–5 cm above
  * the road surface (not 16 cm) so they read as paint instead of floating plates.
  */
+/**
+ * 停止线/斑马线的半幅宽度：取该路口车行道宽度的一半，夹在 3–9 m。
+ * 0.4.23 以前固定 ±5.7 m（停止线）/±5.4 m（斑马线），窄路会溢到人行道。
+ * 0.4.25 起提成纯函数，单测可直接证伪。
+ */
+export function stopLineHalfWidthM(roadWidthM?: number): number {
+  const width = typeof roadWidthM === 'number' && Number.isFinite(roadWidthM) ? roadWidthM : 11.4;
+  return Math.min(9, Math.max(3, width / 2));
+}
+
 export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel): SignalWorld {
   const group = new THREE.Group(); group.name = 'traffic signals and crossings';
   const lights: SignalWorld['lights'] = [];
@@ -187,7 +197,7 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
     // 斑马线 40 cm 线宽 / 60 cm 净距、纵深 5 m（主干路一档）。
     const marking = markingSpec();
     // 0.4.23：横向范围按该路口车行道宽裁（构建期写入 signals[].roadWidthM）。
-    const half = Math.min(9, Math.max(3, (signal.roadWidthM ?? 11.4) / 2));
+    const half = stopLineHalfWidthM(signal.roadWidthM);
     const lineA = pointOnSignal(signal, stopAlong, -half), lineB = pointOnSignal(signal, stopAlong, half);
     markingGeometries.push(quadGeometry(lineA, lineB, marking.stopLineWidthM, 0.03));
     const crossFrom = stopAlong + marking.stopLineToCrosswalkM;

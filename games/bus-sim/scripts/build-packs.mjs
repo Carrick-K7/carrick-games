@@ -10,6 +10,8 @@ import { GROUPS, LINES, linesOfGroup } from './lines.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const PACKS = resolve(APP, 'public/packs');
+/** 4 x 4 500 m chunks per network bundle = 2 km x 2 km (0.5.0 M2). */
+export const BUNDLE_AXIS_CHUNKS = 4;
 
 export function splitWayAtY(way, nodes, nodeById, y, nodeId) {
   for (let index = 1; index < way.refs.length; index++) {
@@ -218,7 +220,7 @@ export function buildPacks(groupId = 'm288') {
       }
     } else if (way.kind === 'building' && points.length >= 4) {
       if (group.dataQuality?.skipUndergroundBuildings && isUndergroundBuilding(way.tags)) continue;
-      buildingRecords.push({ wayId: String(way.id), points: points.map(point => ({ x: point.x, y: point.y })), height: buildingHeight(way.tags) });
+      buildingRecords.push({ wayId: String(way.id), points: points.map(point => ({ x: point.x, y: point.y })), height: buildingHeight(way.tags), name: typeof way.tags.name === 'string' && way.tags.name.trim() ? way.tags.name.trim() : undefined });
     }
   }
   // Building against carriageway: the corridor has 532 podium/service-road overlaps, and the
@@ -267,7 +269,7 @@ export function buildPacks(groupId = 'm288') {
     const clips = overlappingAsphalt(box);
     if (!clips.length) {
       const center = closed.reduce((sum, point) => ({ x: sum.x + point.x / closed.length, y: sum.y + point.y / closed.length }), { x: 0, y: 0 });
-      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: closed, height: record.height, source: 'osm' });
+      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: closed, height: record.height, source: 'osm', ...(record.name ? { name: record.name } : {}) });
       continue;
     }
     const pieces = subtractPolygons(closed, clips, { minAreaM2: 0.05 }).map(piece => {
@@ -281,7 +283,7 @@ export function buildPacks(groupId = 'm288') {
     carvedBuildings++; carvedAreaM2 += Math.max(0, before - after);
     for (const piece of pieces) {
       const center = piece.reduce((sum, point) => ({ x: sum.x + point.x / piece.length, y: sum.y + point.y / piece.length }), { x: 0, y: 0 });
-      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: piece, height: record.height, source: 'osm' });
+      chunk(chunkKey(center)).buildings.push({ id: record.wayId, polygon: piece, height: record.height, source: 'osm', ...(record.name ? { name: record.name } : {}) });
     }
   }
   console.log(`Building/road carve: ${carvedBuildings} footprints trimmed by ${carvedAreaM2.toFixed(1)} m2, ${droppedBuildings} dropped entirely`);
@@ -328,12 +330,35 @@ export function buildPacks(groupId = 'm288') {
   }
   mkdirSync(PACKS, { recursive: true });
   const chunkEntries = [];
+  const chunkValues = new Map();
   for (const [key, value] of [...chunkMap].sort()) {
     const prefix = lines[0].chunkPrefix;
     const name = `${prefix}-${key.replace(',', '-')}.json`, file = resolve(PACKS, name);
     const receipt = save(file, value);
     const [x, y] = key.split(',').map(Number);
     chunkEntries.push({ key, x, y, url: `packs/${name}`, ...receipt });
+    chunkValues.set(key, value);
+  }
+  /**
+   * 0.5.0 M2 bundles: a 2 km x 2 km network unit (4 x 4 500 m chunks) that carries the
+   * unchanged chunk payloads. This is a transport change only — `packs/<chunk>.json`
+   * stays byte-identical and remains the fallback path, and the runtime still streams
+   * by 500 m chunk. Slots with no chunk are simply absent, so sparse edges get small packs.
+   */
+  const bundleEntries = [];
+  const bundleMap = new Map();
+  for (const entry of chunkEntries) {
+    const gx = Math.floor(entry.x / BUNDLE_AXIS_CHUNKS), gy = Math.floor(entry.y / BUNDLE_AXIS_CHUNKS);
+    const key = `${gx},${gy}`;
+    if (!bundleMap.has(key)) bundleMap.set(key, []);
+    bundleMap.get(key).push(entry);
+  }
+  for (const [key, entries] of [...bundleMap].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))) {
+    const prefix = lines[0].chunkPrefix;
+    const name = `${prefix}-bundle-${key.replace(',', '-')}.json`, file = resolve(PACKS, name);
+    const receipt = save(file, { schemaVersion: 1, key, chunkSize: 500, chunks: entries.map(entry => chunkValues.get(entry.key)) });
+    bundleEntries.push({ key, url: `packs/${name}`, chunks: entries.map(entry => entry.key), ...receipt });
+    for (const entry of entries) entry.bundle = key;
   }
   const routeFiles = [];
   for (const item of routes) {
@@ -352,7 +377,7 @@ export function buildPacks(groupId = 'm288') {
     const manifest = {
       schemaVersion: 1, project: 'Carrick Bus Sim', line: line.name, direction: line.direction,
       title: line.title, routeUrl: line.routeUrl, routeBytes: routeReceipt.bytes, routeSha256: routeReceipt.sha256,
-      chunkSize: 500, chunks: chunkEntries,
+      chunkSize: 500, chunks: chunkEntries, bundles: bundleEntries,
       attribution: '© OpenStreetMap contributors · ODbL 1.0 | 线路与站点：高德地图',
     };
     const manifestReceipt = save(resolve(APP, 'public', line.manifestUrl), manifest, true);
@@ -381,6 +406,7 @@ export function buildPacks(groupId = 'm288') {
       routePoints: item.route.lane.length, wayIds: item.route.wayIds.length,
     })),
     chunks: chunkEntries.length, chunkBytes: chunkEntries.reduce((sum, item) => sum + item.bytes, 0),
+    bundles: bundleEntries.length, bundleBytes: bundleEntries.reduce((sum, item) => sum + item.bytes, 0),
     graphEdges: network.edges.length, sharedStops: chunkStops.length,
     ...(lines.length > 1 ? { sharedWays: routes.reduce((acc, item, index) => index === 0 ? new Set(item.route.wayIds) : new Set([...acc].filter(id => item.route.wayIds.includes(id))), new Set()).size } : {}),
   };

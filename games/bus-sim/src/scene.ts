@@ -2,24 +2,28 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type ChunkDetail, type ChunkWanted } from './chunks';
-import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames, type BusRoute, type ChunkData } from './data';
+import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames, type BusRoute, type ChunkData, type TimedChunk } from './data';
+import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
 import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
-import { QUALITY, isQuality, type QualityLevel } from './quality';
+import { QUALITY, isQuality, pickQualityByRenderer, type QualityLevel } from './quality';
 import { applyGroundLayer, GROUND_LAYER, ROAD_BASE_Y, surfaceContract } from './surfaces';
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
 import { busBerthOutline } from './berth';
+import { isAuditMode } from './audit-mode';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
 import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalPlatformPaintAudit, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
 import { applyLights, resolveLights, type LightState } from './lights';
 import { roadLabelPlan } from './road-labels';
+import { BuildingNameIndex } from './building-labels';
+import { crossLabelPlan } from './cross-labels';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -47,9 +51,11 @@ const TEXTURE_SLOTS = [
 ] as const;
 
 function detectDefaultQuality(): QualityLevel {
+  // 只认「用户手动选过」的存档；旧版本自动写进去的值不再当真，
+  // 否则独显机器会被一次历史选择永久按低画质跑。
   try {
     const stored = localStorage.getItem('ds-bus-quality');
-    if (isQuality(stored)) return stored;
+    if (localStorage.getItem('ds-bus-quality-user') === '1' && isQuality(stored)) return stored;
   } catch {
   }
   try {
@@ -57,7 +63,7 @@ function detectDefaultQuality(): QualityLevel {
     const gl = probe.getContext('webgl2') || probe.getContext('webgl');
     const extension = gl?.getExtension('WEBGL_debug_renderer_info');
     const renderer = extension && gl ? String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : '';
-    if (/swiftshader|llvmpipe|software/i.test(renderer)) return 'low';
+    return pickQualityByRenderer(renderer);
   } catch {
   }
   return 'high';
@@ -153,6 +159,8 @@ export class BusScene {
   private environmentTexture: THREE.Texture | null = null;
   private readonly landmarkIds: Set<string>;
   private readonly roadNames?: BusRoadNames;
+  /** 0.4.25: named OSM buildings from the loaded chunks, grouped by way id. */
+  private readonly buildingNames = new BuildingNameIndex();
   private readonly assetUrl?: AssetResolver;
   private readonly stopHeadings = new Map<string, number>();
   private auditing = false;
@@ -174,6 +182,9 @@ export class BusScene {
   private readonly loadingProbeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
   private readonly probePixels = new Uint8Array(9 * 4);
   private lastProbeCategory: string | null = null;
+  /** M2: the identity probe and the reveal PNG are QA-only (`?audit=1`). */
+  private readonly auditMode = typeof window !== 'undefined' && isAuditMode(window.location.search);
+  private loadingProbeReads = 0;
   private lastBusPosition: { x: number; y: number } | null = null;
   private lastDistance = 0;
   private lastSnapshot: BusSnapshot | null = null;
@@ -184,6 +195,15 @@ export class BusScene {
   private firstFrameDataUrl: string | null = null;
   private readonly chunkData = new Map<string, ChunkData>();
   private readonly chunkDataPending = new Map<string, Promise<ChunkData>>();
+  /** 0.5.0 M2: present only for packs that declare bundles; null keeps the per-chunk path. */
+  private readonly bundles: BundleStream | null = null;
+  /**
+   * First-drive bytes stay on the per-chunk path on purpose: a 2 km bundle is 16 chunks
+   * and waiting for it would make the first drive slower on a slow link, which is the
+   * opposite of this change. Once play is possible, the background preload switches to
+   * bundles and the request count collapses (268 -> ~32).
+   */
+  private bundlePhase = false;
   private allChunksStarted = false;
   private allChunksDone = false;
   private readonly legacyLoading: boolean;
@@ -192,11 +212,16 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main' } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
     this.legacyLoading = options.loading === 'legacy';
     this.assetUrl = options.assetUrl;
     this.roadNames = options.roadNames;
+    // 0.5.0 M2: bundles are a transport layer over the same 500 m chunks. `?packs=legacy`
+    // (or a pack without `bundles`) keeps the exact pre-M2 request path available.
+    this.bundles = options.packs !== 'legacy' && Array.isArray(manifest.bundles) && manifest.bundles.length > 0
+      ? new BundleStream(manifest.bundles, { parse: options.parse === 'worker' ? 'worker' : 'main' })
+      : null;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
     let mileage = 0; this.routeMileage.push(0);
     for (let index = 1; index < route.points.length; index++) {
@@ -1833,8 +1858,28 @@ export class BusScene {
     return new ChunkStream<THREE.Group>(
       this.manifest.chunks,
       async (chunk: ChunkDescriptor, _signal: AbortSignal, detail: ChunkDetail) => this.buildChunk(await this.chunkDataFor(chunk), detail),
-      group => this.unloadChunk(group), () => {}, error => { console.error('bus chunk failed', error); onError(error); }, 3,
+      group => this.unloadChunk(group), () => {}, (error, attempts) => {
+        // 0.5.1: a single dropped request is retried by the stream; do not turn it into a
+        // player-facing error until it has failed repeatedly.
+        if (attempts < 3) return;
+        console.error('bus chunk failed', error);
+        onError(error);
+      }, 3,
     );
+  }
+
+  /**
+   * One fetch entry for both transports. Bundle packs resolve the chunk from its 2 km
+   * bundle (the first consumer of that bundle pays and reports the download/parse), and
+   * anything without a bundle keeps the original per-chunk request.
+   */
+  private loadChunkData(chunk: ChunkDescriptor): Promise<TimedChunk> {
+    if (this.bundlePhase && this.bundles && chunk.bundle) {
+      return this.bundles.chunk(chunk.bundle, chunk.key, undefined, this.assetUrl).then(result => ({
+        data: result.data, networkMs: result.networkMs, parseMs: result.parseMs, bytes: result.bytes, first: result.first,
+      }));
+    }
+    return loadChunkTimed(chunk, new AbortController().signal, this.assetUrl);
   }
 
   /** Shared fetch cache: mesh building and the all-chunks preload never fetch twice. */
@@ -1843,10 +1888,13 @@ export class BusScene {
     if (cached) return Promise.resolve(cached);
     const pending = this.chunkDataPending.get(chunk.key);
     if (pending) return pending;
-    const promise = loadChunkTimed(chunk, new AbortController().signal, this.assetUrl).then(result => {
-      recordFetch(result.networkMs, result.parseMs, result.bytes);
+    const promise = this.loadChunkData(chunk).then(result => {
+      // A bundle is one request: only its first consumer reports the download. Single
+      // chunk files (legacy packs, and the first-drive phase) report every chunk.
+      if (result.first !== false) recordFetch(result.networkMs, result.parseMs, result.bytes);
       if (this.disposed) return result.data;
       this.chunkData.set(chunk.key, result.data);
+      this.buildingNames.addChunk(result.data.key, result.data.buildings);
       this.chunkDataPending.delete(chunk.key);
       setChunkCounts(this.manifest.chunks.length, this.chunkData.size, this.stream?.loadedCount ?? 0);
       return result.data;
@@ -1919,6 +1967,12 @@ export class BusScene {
     // Nothing can show a carriageway under the bus before its chunk mesh exists; skip the
     // identity render until then so the probe never competes with the first build.
     if (!this.nearChunkReady()) return { masked: true, category: null, distanceMeters: this.lastDistance };
+    // Player path: the mask lifts when the chunk under the bus is meshed at full detail.
+    // No identity render, no synchronous readRenderTargetPixels.
+    if (!this.auditMode) {
+      this.revealLoading();
+      return { masked: false, category: null, distanceMeters: this.lastDistance };
+    }
     const category = this.identityCategoryAt(position);
     this.lastProbeCategory = category;
     if ((category === 'road' || category === 'paint') && this.nearChunkReady()) {
@@ -1962,6 +2016,7 @@ export class BusScene {
       this.renderer.setClearColor(0x0000ff, 1);
       this.renderer.clear(true, true, false);
       this.renderer.render(this.scene, camera);
+      this.loadingProbeReads += 1;
       this.renderer.readRenderTargetPixels(this.loadingProbeTarget, 3, 3, 3, 3, this.probePixels);
       let worst = 'road';
       for (let index = 0; index < 9; index++) {
@@ -2017,7 +2072,8 @@ export class BusScene {
     // dt=1 snaps the chase camera and look target before the first visible frame;
     // with dt=0 the smoothing keeps the pre-start look target and the bus can be off frame.
     if (this.lastSnapshot) this.render(this.lastSnapshot, 1, 0);
-    this.firstFrameDataUrl = this.display.toDataURL('image/png');
+    // QA-only: encoding a full-resolution PNG on the reveal tick blocks the main thread.
+    this.firstFrameDataUrl = this.auditMode ? this.display.toDataURL('image/png') : null;
     if (this.loadingMask) {
       this.loadingMask.classList.add('is-hidden');
       this.loadingMask.setAttribute('hidden', '');
@@ -2025,6 +2081,8 @@ export class BusScene {
     this.loadingRevealedAt = performance.now();
     markFirstRoadFrame();
     markDrivable();
+    // From here on the player is driving, so the background fill uses bundles.
+    this.bundlePhase = true;
     this.startChunkPreload();
   }
 
@@ -2032,7 +2090,10 @@ export class BusScene {
   private startChunkPreload() {
     if (this.allChunksStarted || this.legacyLoading) return;
     this.allChunksStarted = true;
-    const chunks = this.manifest.chunks;
+    // Nearest first: after the phase switch the start bundle is the one the stream
+    // needs next, so it must not queue behind distant manifest order.
+    const origin = this.lastBusPosition ?? this.startPosition();
+    const chunks = [...this.manifest.chunks].sort((a, b) => chunkDistance(a, origin) - chunkDistance(b, origin));
     let cursor = 0;
     const worker = async () => {
       while (cursor < chunks.length) {
@@ -2154,6 +2215,58 @@ export class BusScene {
     return labels;
   }
 
+  /**
+   * 0.4.25: named buildings from the loaded chunk data. The name is the OSM `name`
+   * copied by build-packs; an unnamed building is never labelled. Carved pieces are
+   * grouped by way id (see building-labels.ts), so one building gets one label. This
+   * method only filters/projects; the shared label plan owns the 4-building cap,
+   * distance/area ordering and the screen-overlap pass.
+   */
+  buildingLabels(snapshot: BusSnapshot, maxDistanceM = 360) {
+    const labels: { id: string; name: string; areaM2: number; u: number; v: number; distanceM: number; opacity: number }[] = [];
+    for (const building of this.buildingNames.near(snapshot.x, snapshot.y, maxDistanceM)) {
+      // Keep a roof label of a very tall tower inside the upper frame; a 200 m building
+      // projected at its full height would be culled and the tower would go unnamed.
+      const height = Math.max(6, Math.min(60, building.height * 0.85));
+      const world = new THREE.Vector3(building.x, height, -building.y);
+      const projected = world.clone().project(this.camera);
+      if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
+      labels.push({
+        id: building.id, name: building.name, areaM2: building.areaM2,
+        u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
+        distanceM: Math.round(world.distanceTo(this.camera.position)),
+        opacity: Math.max(0.35, Math.min(1, (maxDistanceM - building.distanceM) / 120)),
+      });
+    }
+    return labels;
+  }
+
+  /**
+   * 0.4.25: the named cross road the bus is approaching. The pack already stores the
+   * label anchor 6–8 m outside the junction corner on the side where the cross road
+   * continues; `crossLabelPlan` keeps only the 80 m approach window and at most one
+   * crossing. This method projects the anchor into screen space.
+   */
+  crossLabels(snapshot: BusSnapshot) {
+    const labels: {
+      id: string; wayId: string; name: string; rank: number; atM: number; alongM: number;
+      u: number; v: number; distanceM: number; opacity: number;
+    }[] = [];
+    for (const item of crossLabelPlan(this.roadNames?.crossings ?? [], snapshot.distance)) {
+      const world = new THREE.Vector3(item.anchor.x, 3, -item.anchor.y);
+      const projected = world.clone().project(this.camera);
+      if (projected.z >= 1 || Math.abs(projected.x) > 0.98 || projected.y < -0.98 || projected.y > 0.98) continue;
+      labels.push({
+        id: `cross:${item.wayId}:${item.atM}`, wayId: item.wayId, name: item.name, rank: item.rank,
+        atM: item.atM, alongM: item.alongM,
+        u: (projected.x + 1) / 2, v: (1 - projected.y) / 2,
+        distanceM: Math.round(world.distanceTo(this.camera.position)),
+        opacity: item.opacity,
+      });
+    }
+    return labels;
+  }
+
   private rebuildWorld() {
     if (this.landmarksGroup) { this.scene.remove(this.landmarksGroup); disposeObject(this.landmarksGroup); this.landmarksGroup = null; }
     if (this.signalWorld) { this.scene.remove(this.signalWorld.group); disposeObject(this.signalWorld.group); this.signalWorld = null; }
@@ -2253,7 +2366,7 @@ export class BusScene {
   setQuality(level: QualityLevel) {
     if (level === this.quality) return;
     this.quality = level;
-    try { localStorage.setItem('ds-bus-quality', level); } catch {}
+    try { localStorage.setItem('ds-bus-quality', level); localStorage.setItem('ds-bus-quality-user', '1'); } catch {}
     this.stream.dispose();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
     this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
@@ -2443,6 +2556,8 @@ export class BusScene {
     return {
       masked: this.loadingMasked,
       revealedAt: this.loadingRevealedAt,
+      auditMode: this.auditMode,
+      probeReads: this.loadingProbeReads,
       firstFrameDataUrl: this.firstFrameDataUrl,
       dataLoaded: this.chunkData.size,
       dataTotal: this.manifest.chunks.length,
@@ -2451,6 +2566,8 @@ export class BusScene {
         (counts, item) => { if (item.detail === 'full') counts.full += 1; else counts.medium += 1; return counts },
         { full: 0, medium: 0, none: 0 },
       ),
+      /** 0.5.0 M2 transport report: bundle requests, Worker vs main-thread parses. */
+      bundles: this.bundles?.stats() ?? null,
       metrics: loadingAudit(),
     };
   }
@@ -2472,6 +2589,7 @@ export class BusScene {
   dispose() {
     this.disposed = true;
     this.resizeObserver?.disconnect(); this.stream.dispose();
+    this.bundles?.dispose();
     this.display.removeEventListener('pointerdown', this.pointerDownHandler);
     this.display.removeEventListener('pointermove', this.pointerMoveHandler);
     this.display.removeEventListener('pointerup', this.pointerUpHandler);

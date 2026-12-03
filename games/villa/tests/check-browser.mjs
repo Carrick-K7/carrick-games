@@ -18,8 +18,11 @@ const game=JSON.parse(readFileSync(catalog,'utf8')).games.find(g=>g.id==='villa'
 if(!game) throw Error('The preview does not contain Villa');
 console.error(`Testing built Villa ${game.version} ${game.revision}; no publish receipt will be created.`);
 const listing=option==='--list';
-const result=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','games/villa/tests/','tests/contract\\.spec\\.ts$',
-  '--output',`games/villa/test-results/feedback/${tier}`,...(listing?['--list','--reporter=json']:[])],{cwd:root,encoding:'utf8',stdio:listing?['ignore','pipe','inherit']:'inherit',
+const lockBin='/usr/local/bin/vps-browser-lock';
+const useLock=!listing && process.env.VPS_BROWSER_LOCK_DISABLED!=='1' && process.env.VPS_BROWSER_LOCK_HELD!=='1' && existsSync(lockBin);
+const pwArgs=['node_modules/@playwright/test/cli.js','test','games/villa/tests/','tests/contract\\.spec\\.ts$',
+  '--output',`games/villa/test-results/feedback/${tier}`,...(listing?['--list','--reporter=json']:[])];
+const result=spawnSync(useLock?lockBin:process.execPath,useLock?[process.execPath,...pwArgs]:pwArgs,{cwd:root,encoding:'utf8',stdio:listing?['ignore','pipe','inherit']:'inherit',
   env:{...process.env,GAME_ID:'villa',VILLA_LOCAL_FEEDBACK:tier}});
 if(result.error) throw result.error;process.exitCode=result.status??1;
 if(listing && !process.exitCode){

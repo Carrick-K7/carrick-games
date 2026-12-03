@@ -116,3 +116,16 @@ export function isQuality(value: unknown): value is QualityLevel {
 }
 export function qualityLabel(level: QualityLevel) { return QUALITY[level].label; }
 export function qualitySettings(level: QualityLevel) { return QUALITY[level]; }
+
+/**
+ * 0.4.26：按 WebGL renderer 字符串挑默认画质。
+ * 规则：软件渲染 → low；Intel/AMD 核显、Apple 核显 → medium；NVIDIA/RTX、Radeon RX、Arc 独显 → high。
+ * 未识别（含拿不到 renderer 的隐私模式）→ high，宁可多画也不把独显机器按低画质跑。
+ */
+export function pickQualityByRenderer(renderer: string): QualityLevel {
+  const name = typeof renderer === 'string' ? renderer.toLowerCase() : '';
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(name)) return 'low';
+  if (/nvidia|geforce|rtx|gtx|radeon rx|arc.{0,8}a\d|discrete/.test(name)) return 'high';
+  if (/intel|iris|uhd graphics|hd graphics|vega|radeon graphics|apple m\d|apple gpu/.test(name)) return 'medium';
+  return 'high';
+}

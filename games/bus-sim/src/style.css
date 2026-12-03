@@ -230,13 +230,14 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 8px;
   background: rgba(153, 246, 228, .6);
 }
-/* Road names: named main-class ways only; amber bar distinguishes them from landmarks. */
-.road-label {
+/* Road names: named main-class ways only; amber bar distinguishes them from landmarks.
+   0.4.25 cross-road names use the same readable plate; only the data-kind differs. */
+.road-label, .cross-label {
   position: absolute; transform: translate(-50%, -100%); padding: 2px 8px 2px 10px; border-radius: 4px;
   background: rgba(5, 20, 29, .82); border: 1px solid rgba(251, 191, 36, .5); color: #ffe8a8;
   font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .42);
 }
-.road-label::before {
+.road-label::before, .cross-label::before {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
   border-radius: 4px 0 0 4px; background: #fbbf24;
 }
@@ -391,7 +392,9 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
    否则复位键会被 .game-menu-trigger 盖住（Playwright 点击会直接超时）。 */
 .bus-game-ui .hud-bar { right: 150px; }
 @media (max-width: 760px) {
-  .bus-game-ui .hud-bar { right: 8px; padding-right: 6px; }
+  /* 0.4.25：390 宽 shell 右上三颗按钮（help + menu 约 160px）会盖住顶栏右侧的复位键。
+     顶栏右侧固定留 165px，内容从左边开始排；复位键落在按钮簇左侧 57px 空档里。 */
+  .bus-game-ui .hud-bar { right: 165px; padding-right: 6px; justify-content: flex-start; }
   .bus-game-ui .hud-reset { width: 40px; height: 40px; }
 }
 

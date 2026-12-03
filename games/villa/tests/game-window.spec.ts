@@ -65,6 +65,7 @@ villaCore('Villa: real viewport aspect, all screen shapes, and resize without re
 test.describe('Villa bounded high-density renderer', () => {
   test.use({ viewport: { width: 3840, height: 2160 }, deviceScaleFactor: 2 });
   villaOutdoor('real 3D renderer keeps its pixel budget at 4K / DPR 2', async ({ page }) => {
+    test.skip(!process.env.CI && process.env.CG_FULL_RENDER !== '1', '4K DPR=2 software-GL budget check runs in CI (or with CG_FULL_RENDER=1)');
     test.setTimeout(180_000);
     await page.goto('/#/villa');
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
