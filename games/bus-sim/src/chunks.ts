@@ -1,6 +1,16 @@
 import type { SimPoint } from './simulation';
 
-export interface ChunkDescriptor { key: string; x: number; y: number; url: string }
+export interface ChunkDescriptor {
+  key: string;
+  x: number;
+  y: number;
+  url: string;
+  /**
+   * 0.5.0 M2: the 2 km network bundle this chunk travels in. Absent on packs built
+   * before bundles existed, which keeps the per-chunk fallback path alive.
+   */
+  bundle?: string;
+}
 export type ChunkDetail = 'full' | 'medium'
 
 export interface ChunkWanted {

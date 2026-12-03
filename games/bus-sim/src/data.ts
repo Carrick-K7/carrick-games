@@ -2,6 +2,20 @@ import type { ChunkDescriptor } from './chunks';
 import type { SimRoute, SimStop } from './simulation';
 import type { DrivingData } from './driving';
 
+/**
+ * 0.5.0 M2: one 2 km x 2 km network bundle. This is a transport unit, never a geometry
+ * unit — the runtime still streams by 500 m chunk, and `packs/<chunk>.json` stays
+ * byte-identical as the fallback. Chunk keys stay in `manifest.chunks`; a bundle only
+ * declares which of them ship together.
+ */
+export interface ChunkBundleDescriptor {
+  key: string;
+  url: string;
+  chunks: string[];
+  bytes: number;
+  sha256: string;
+}
+
 /** Runtime manifest of one line: the 500 m chunk set plus the route/driving packs. */
 export interface BusManifest {
   schemaVersion: 1;
@@ -13,8 +27,13 @@ export interface BusManifest {
   drivingSha256: string;
   chunkSize: 500;
   chunks: ChunkDescriptor[];
+  /** Absent on packs built before 0.5.0; the runtime then takes the per-chunk path. */
+  bundles?: ChunkBundleDescriptor[];
   attribution: string;
 }
+
+/** Chunks per bundle axis: 4 x 500 m = 2 km. Must match `BUNDLE_AXIS_CHUNKS` in build-packs. */
+export const BUNDLE_AXIS_CHUNKS = 4;
 
 /** One selectable (line, direction) combination in `packs/lines.json`. */
 export interface BusLineInfo {
@@ -181,6 +200,46 @@ function localUrl(path: string, assetUrl?: AssetResolver) {
   check(/^packs\/[a-zA-Z0-9_.-]+\.json$/.test(path) && !path.includes('..'), 'non-local pack URL');
   return assetUrl ? assetUrl(path) : new URL(path, new URL(import.meta.env.BASE_URL, window.location.origin));
 }
+export { localUrl as packUrl };
+
+/**
+ * Bundle membership is a hard contract, not a hint: every declared chunk must travel in
+ * exactly one bundle, and each chunk's `bundle` field must name its 2 km group. A pack
+ * that breaks this would silently serve wrong geometry, so validation refuses it.
+ */
+export function validateBundles(manifest: BusManifest): void {
+  if (manifest.bundles === undefined) {
+    for (const chunk of manifest.chunks) check(chunk.bundle === undefined, `chunk ${chunk.key} names a bundle the manifest does not declare`);
+    return;
+  }
+  const bundles = manifest.bundles;
+  check(Array.isArray(bundles) && bundles.length > 0, 'bundle list');
+  check(bundles.length <= manifest.chunks.length, 'bundle list must not exceed the chunk set');
+  const chunks = new Map(manifest.chunks.map(chunk => [chunk.key, chunk]));
+  const owner = new Map<string, string>();
+  const bundleKeys = new Set<string>();
+  for (const bundle of bundles) {
+    check(typeof bundle.key === 'string' && /^-?\d+,-?\d+$/.test(bundle.key), `bundle key ${bundle.key}`);
+    check(/^packs\/[a-zA-Z0-9_.-]+\.json$/.test(bundle.url), `bundle ${bundle.key} URL`);
+    check(Array.isArray(bundle.chunks) && bundle.chunks.length > 0, `bundle ${bundle.key} chunk list`);
+    check(bundle.chunks.length <= BUNDLE_AXIS_CHUNKS * BUNDLE_AXIS_CHUNKS, `bundle ${bundle.key} carries too many chunks`);
+    check(Number.isInteger(bundle.bytes) && bundle.bytes > 0, `bundle ${bundle.key} byte count`);
+    check(/^[a-f0-9]{64}$/.test(bundle.sha256), `bundle ${bundle.key} sha256`);
+    for (const key of bundle.chunks) {
+      check(chunks.has(key), `bundle ${bundle.key} lists unknown chunk ${key}`);
+      check(!owner.has(key), `chunk ${key} belongs to two bundles`);
+      const chunk = chunks.get(key)!;
+      check(`${Math.floor(chunk.x / BUNDLE_AXIS_CHUNKS)},${Math.floor(chunk.y / BUNDLE_AXIS_CHUNKS)}` === bundle.key, `bundle ${bundle.key} carries out-of-group chunk ${key}`);
+      owner.set(key, bundle.key);
+    }
+    check(!bundleKeys.has(bundle.key), `bundle ${bundle.key} is declared twice`);
+    bundleKeys.add(bundle.key);
+  }
+  for (const chunk of manifest.chunks) {
+    check(owner.has(chunk.key), `chunk ${chunk.key} is not in any bundle`);
+    check(chunk.bundle === owner.get(chunk.key), `chunk ${chunk.key} bundle field`);
+  }
+}
 /**
  * Production packs live under immutable, content-addressed version paths, so the browser
  * may reuse them without revalidation. Only the local dev server keeps `no-cache`.
@@ -249,6 +308,7 @@ export async function loadBusData(requestedLine?: string, signal?: AbortSignal, 
     check(/^packs\/[a-zA-Z0-9_.-]+\.json$/.test(chunk.url), `line ${line.id} chunk URL`);
     check(typeof chunk.key === 'string' && Number.isFinite(chunk.x) && Number.isFinite(chunk.y), `line ${line.id} chunk key`);
   }
+  validateBundles(manifest);
   const route = await fetchJson(manifest.routeUrl, signal, assetUrl) as BusRoute;
   check(typeof manifest.drivingUrl === 'string' && /^packs\/[a-zA-Z0-9_.-]+\.json$/.test(manifest.drivingUrl), `line ${line.id} driving pack URL`);
   const [driving, roadNames, slope] = await Promise.all([
@@ -345,6 +405,8 @@ export interface TimedChunk {
   /** Time spent decoding + JSON.parse (ms). */
   parseMs: number
   bytes: number
+  /** 0.5.0 M2: true when this call paid for a whole bundle (bundle transport only). */
+  first?: boolean
 }
 
 /** Chunk fetch split into network and parse time so the loading report can show where time goes. */

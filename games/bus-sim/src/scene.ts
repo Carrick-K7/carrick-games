@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type ChunkDetail, type ChunkWanted } from './chunks';
-import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames, type BusRoute, type ChunkData } from './data';
+import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames, type BusRoute, type ChunkData, type TimedChunk } from './data';
+import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
@@ -194,6 +195,15 @@ export class BusScene {
   private firstFrameDataUrl: string | null = null;
   private readonly chunkData = new Map<string, ChunkData>();
   private readonly chunkDataPending = new Map<string, Promise<ChunkData>>();
+  /** 0.5.0 M2: present only for packs that declare bundles; null keeps the per-chunk path. */
+  private readonly bundles: BundleStream | null = null;
+  /**
+   * First-drive bytes stay on the per-chunk path on purpose: a 2 km bundle is 16 chunks
+   * and waiting for it would make the first drive slower on a slow link, which is the
+   * opposite of this change. Once play is possible, the background preload switches to
+   * bundles and the request count collapses (268 -> ~32).
+   */
+  private bundlePhase = false;
   private allChunksStarted = false;
   private allChunksDone = false;
   private readonly legacyLoading: boolean;
@@ -202,11 +212,16 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main' } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
     this.legacyLoading = options.loading === 'legacy';
     this.assetUrl = options.assetUrl;
     this.roadNames = options.roadNames;
+    // 0.5.0 M2: bundles are a transport layer over the same 500 m chunks. `?packs=legacy`
+    // (or a pack without `bundles`) keeps the exact pre-M2 request path available.
+    this.bundles = options.packs !== 'legacy' && Array.isArray(manifest.bundles) && manifest.bundles.length > 0
+      ? new BundleStream(manifest.bundles, { parse: options.parse === 'worker' ? 'worker' : 'main' })
+      : null;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
     let mileage = 0; this.routeMileage.push(0);
     for (let index = 1; index < route.points.length; index++) {
@@ -1847,14 +1862,30 @@ export class BusScene {
     );
   }
 
+  /**
+   * One fetch entry for both transports. Bundle packs resolve the chunk from its 2 km
+   * bundle (the first consumer of that bundle pays and reports the download/parse), and
+   * anything without a bundle keeps the original per-chunk request.
+   */
+  private loadChunkData(chunk: ChunkDescriptor): Promise<TimedChunk> {
+    if (this.bundlePhase && this.bundles && chunk.bundle) {
+      return this.bundles.chunk(chunk.bundle, chunk.key, undefined, this.assetUrl).then(result => ({
+        data: result.data, networkMs: result.networkMs, parseMs: result.parseMs, bytes: result.bytes, first: result.first,
+      }));
+    }
+    return loadChunkTimed(chunk, new AbortController().signal, this.assetUrl);
+  }
+
   /** Shared fetch cache: mesh building and the all-chunks preload never fetch twice. */
   private chunkDataFor(chunk: ChunkDescriptor): Promise<ChunkData> {
     const cached = this.chunkData.get(chunk.key);
     if (cached) return Promise.resolve(cached);
     const pending = this.chunkDataPending.get(chunk.key);
     if (pending) return pending;
-    const promise = loadChunkTimed(chunk, new AbortController().signal, this.assetUrl).then(result => {
-      recordFetch(result.networkMs, result.parseMs, result.bytes);
+    const promise = this.loadChunkData(chunk).then(result => {
+      // A bundle is one request: only its first consumer reports the download. Single
+      // chunk files (legacy packs, and the first-drive phase) report every chunk.
+      if (result.first !== false) recordFetch(result.networkMs, result.parseMs, result.bytes);
       if (this.disposed) return result.data;
       this.chunkData.set(chunk.key, result.data);
       this.buildingNames.addChunk(result.data.key, result.data.buildings);
@@ -2044,6 +2075,8 @@ export class BusScene {
     this.loadingRevealedAt = performance.now();
     markFirstRoadFrame();
     markDrivable();
+    // From here on the player is driving, so the background fill uses bundles.
+    this.bundlePhase = true;
     this.startChunkPreload();
   }
 
@@ -2051,7 +2084,10 @@ export class BusScene {
   private startChunkPreload() {
     if (this.allChunksStarted || this.legacyLoading) return;
     this.allChunksStarted = true;
-    const chunks = this.manifest.chunks;
+    // Nearest first: after the phase switch the start bundle is the one the stream
+    // needs next, so it must not queue behind distant manifest order.
+    const origin = this.lastBusPosition ?? this.startPosition();
+    const chunks = [...this.manifest.chunks].sort((a, b) => chunkDistance(a, origin) - chunkDistance(b, origin));
     let cursor = 0;
     const worker = async () => {
       while (cursor < chunks.length) {
@@ -2524,6 +2560,8 @@ export class BusScene {
         (counts, item) => { if (item.detail === 'full') counts.full += 1; else counts.medium += 1; return counts },
         { full: 0, medium: 0, none: 0 },
       ),
+      /** 0.5.0 M2 transport report: bundle requests, Worker vs main-thread parses. */
+      bundles: this.bundles?.stats() ?? null,
       metrics: loadingAudit(),
     };
   }
@@ -2545,6 +2583,7 @@ export class BusScene {
   dispose() {
     this.disposed = true;
     this.resizeObserver?.disconnect(); this.stream.dispose();
+    this.bundles?.dispose();
     this.display.removeEventListener('pointerdown', this.pointerDownHandler);
     this.display.removeEventListener('pointermove', this.pointerMoveHandler);
     this.display.removeEventListener('pointerup', this.pointerUpHandler);
