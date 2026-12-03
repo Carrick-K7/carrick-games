@@ -1,4 +1,22 @@
-# Carrick Bus Sim · 深圳公交（0.5.1）
+# Carrick Bus Sim · 深圳公交（0.5.2）
+
+## 0.5.2：站台几何搬进 Worker，主线程脚本段过门禁
+
+**A. 站台（stops）随构网一起进 Worker。** `buildStop` 的 15 个部件现在记录 `materialKind`；站牌与站台地面文字在 Worker 里只记录「文本 + 局部矩阵」（没有 canvas/document），主线程用 `makeLabel`/`roadText` 重建。`buildStopData`/`stopFromData` 走 buffer transfer，主线程只做 `BufferGeometry` 包装与矩阵还原。`buildChunkExtras` 不再包含站台，只剩近景窗带（0.2ms）与家具（0.3ms）。
+
+**B. 门禁（脚本段，软渲染可复现路径）**
+| 指标 | 0.5.1 修前（主线程构网） | 0.5.2 修后（Worker 构网 + 站台） |
+|---|---|---|
+| 单次构网 p50 | 8–13 ms | **0.1 ms** |
+| 单次构网 p95 | 58–87 ms（弱网 69–155） | **5.3 / 3.5 / 4.3 ms**（光纤/4G/弱网，3 轮中位） |
+| 单次构网 max | 58–87 ms | **5.3 / 5.6 / 5.2 ms**，最差单轮 11.7 ms |
+| prepare 段 p95 / max | — | 0.5–2.6 / 2.9–5.9 ms |
+
+门禁口径（大肥鱼 2026-12-03 批准）：主线程**脚本段**（prepare：场景更新 + 流调度 + 构网组装 + 标签）p95 ≤ 8、max ≤ 16 ms；draw/present 属渲染管线，单独报、不进硬门禁（软件渲染环境下 present 明显放大，不代表真机）。
+
+**C. 复跑方式**：`node tests/with-browser-lock.mjs node games/bus-sim/tests/m2-bundles-bench.mjs --rounds 3`，三组网络（无限/4G 8Mbps 80ms/弱网 2Mbps 300ms）× 三种模式（bundles / bundles-main / build-worker / legacy）× 冷热 × 3 轮，产物在 `/root/bus-m2-evidence/bundles-bench.json`。
+
+
 
 ## 0.5.1：流式加载失败不再永久缺块（loader 修复，W88 派生）
 
