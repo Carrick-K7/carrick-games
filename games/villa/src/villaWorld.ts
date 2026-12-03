@@ -4,6 +4,7 @@ import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as N
 import { VILLA_AQUARIUM, VILLA_RELAX_SEATS, villaRelaxSeat, resolveVillaSeatPosition } from './villaSeating.js';
 import {VILLA_BADMINTON, villaBadmintonContains} from './villaBadmintonLayout.js';
 import {VILLA_TEA_ROOM_HOTSPOTS} from './villaTeaRoom.js';
+import { BATH_DOOR_IDS, BATH_USE_REACH, VILLA_BATH_DOOR_DIMENSIONS, VILLA_BATH_OPENINGS } from './villaBathDoorLayout.js';
 import { VILLA_TEA_BAR } from './villaLivingLayout.js';
 import type { VillaPetId } from './villaPets.js';
 import { VILLA_STREAM_BOUNDS, villaStreamContains } from './villaStream.js';
@@ -189,13 +190,14 @@ wall('x', 0, WEST.inner, -4, STOREY);
 wall('x', -9, WEST.inner, -4, STOREY, [{ from: -19, to: -15, door: true }]);
 // Same 22 m band upstairs, now split between the dressing room and the ensuite.
 wall('z', -13, -9, 0, STOREY, [{ from: -5.5, to: -4.3, door: true }]);
-wall('z', 17, NORTH.inner, SOUTH.inner, STOREY, [{ from: -4, to: 0, door: true }, { from: 4, to: 7.5, door: true }]);
+const { west: westBath, east: eastBath } = VILLA_BATH_OPENINGS;
+wall('z', eastBath.x, NORTH.inner, SOUTH.inner, STOREY, [{ from: eastBath.z0, to: eastBath.z1, door: true }, { from: 4, to: 7.5, door: true }]);
 // The family room's west and north walls are demolished: its floor is open hall
 // now and its furniture moved to the reading hall.
 // Wet rooms sit behind the lift lobby; the study takes the new north band.
 // Bath keeps exactly two closable frosted-glass doors (west + east); the north
 // and south openings are walled up.
-wall('z', 8, NORTH.inner, 1, STOREY, [{ from: -6.2, to: -3.4, door: true }, { from: -15, to: -12, door: true }]);
+wall('z', westBath.x, NORTH.inner, 1, STOREY, [{ from: westBath.z0, to: westBath.z1, door: true }, { from: -15, to: -12, door: true }]);
 wall('x', -9, 8, 17, STOREY);
 wall('x', -9, 17, EAST.inner, STOREY, [{ from: 20, to: 23, door: true }]);
 wall('x', 1, 8, 17, STOREY);
@@ -421,8 +423,9 @@ export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   { id: 'replicas', x: 10.35, y: 0, z: 4.1, radius: 1.15, name: 'Replica collection · display lights', zh: '仿真武器收藏 · 开关柜灯' },
   { id: 'tea', x: -8, y: 0, z: 3.6, name: 'A moment for warm tea', zh: '喝一杯热茶' },
   { id: 'roof', x: -7, y: 7.2, z: 3.4, name: 'Enjoy the rooftop evening', zh: '享受天台晚风' },
-  { id: 'bath-door-west', x: 8, y: 3.6, z: -4.8, radius: 1.35, name: 'Open / close the west bath door', zh: '开关浴室西门' },
-  { id: 'bath-door-east', x: 17, y: 3.6, z: -2, radius: 1.35, name: 'Open / close the east bath door', zh: '开关浴室东门' },
+  ...BATH_DOOR_IDS.map(which => { const o = VILLA_BATH_OPENINGS[which];
+    return { id: `bath-door-${which}` as const, x: o.x, y: VILLA_BATH_DOOR_DIMENSIONS.floorY, z: (o.z0+o.z1)/2,
+      radius: BATH_USE_REACH, name: `Open / close the ${which} bath door`, zh: `开关浴室${which==='west'?'西':'东'}门` }; }),
   { id: 'grill-west', x: 10.4, y: 7.2, z: -6.4, radius: 1.5, name: 'Open / close the west grill', zh: '开合西侧烤炉' },
   { id: 'grill-centre', x: 13.4, y: 7.2, z: -6.4, radius: 1.5, name: 'Open / close the centre grill', zh: '开合中间烤炉' },
   { id: 'grill-east', x: 11.9, y: 7.2, z: -9.2, radius: 1.5, name: 'Open / close the north grill', zh: '开合北侧烤炉' },

@@ -3,21 +3,8 @@ import { villaMaterial } from './villaModel.js';
 import { IndexedFittingBuilder, piercedPanel, vessel } from './villaFittingGeometry.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider, type VillaPosition } from './villaWorld.js';
 
-export type VillaBathDoorId = 'west' | 'east';
-/** Exactly two entryways matching villaWorld's clear jambs. Both pairs slide
- * NORTH and stack on the bathroom-side return, never into the south bath wall.
- * `swing` is a retained orientation sign, NOT an angular motion parameter:
- * +X is into the bath at west; -X is into it at east. */
-export const VILLA_BATH_OPENINGS = {
-  west: { x: 8, z0: -6.2, z1: -3.4, swing: 1 },
-  east: { x: 17, z0: -4, z1: 0, swing: -1 },
-} as const;
-export const VILLA_BATH_DOOR_DIMENSIONS = {
-  floorY: 3.6, bottom: .03, height: 2.9, thickness: .064,
-  // Parallel bath-side tracks clear the world's 0.135m-deep oak jambs.
-  nearTrackDepth: .235, farTrackDepth: .360, jambOverlap: .45, meetingOverlap: .30,
-  parkingGap: .06, railOverhang: .12, railY: 3.065, seconds: 1.5,
-} as const;
+import { BATH_DOOR_IDS as IDS, BATH_PULL_HEIGHT, BATH_PULL_BACK, VILLA_BATH_OPENINGS, VILLA_BATH_DOOR_DIMENSIONS, type VillaBathDoorId } from './villaBathDoorLayout.js';
+export { VILLA_BATH_OPENINGS, VILLA_BATH_DOOR_DIMENSIONS, type VillaBathDoorId } from './villaBathDoorLayout.js';
 
 export interface VillaBathDoorState {
   west: boolean;
@@ -34,7 +21,6 @@ export interface VillaBathDoorBlocker {
   radius?: number;
 }
 
-const IDS = ['west', 'east'] as const;
 const D = VILLA_BATH_DOOR_DIMENSIONS;
 const progressOf = (value: number | undefined) => Number.isFinite(value) ? Math.max(0, Math.min(1, value!)) : 0;
 const eased = (progress: number) => progress * progress * (3 - 2 * progress);
@@ -71,7 +57,7 @@ export const VILLA_BATH_SLIDING_LEAVES = IDS.flatMap(which => [0, 1].map(end => 
   };
 }));
 const LEAVES = VILLA_BATH_SLIDING_LEAVES;
-const leafZ = (leaf: (typeof LEAVES)[number], progress: number) => leaf.closedZ - leaf.travel * eased(progress);
+export const bathLeafZ = (leaf: (typeof LEAVES)[number], progress: number) => leaf.closedZ - leaf.travel * eased(progressOf(progress));
 
 function overlapsLocal(x: number, y: number, z: number, height: number, radius: number, shape: VillaCollider): boolean {
   if (y + height <= shape.minY || y >= shape.maxY) return false;
@@ -81,7 +67,7 @@ function overlapsLocal(x: number, y: number, z: number, height: number, radius: 
 }
 
 function sweptLeafBlocked(leaf: (typeof LEAVES)[number], from: number, to: number, body: VillaBathDoorBlocker): boolean {
-  const a = leafZ(leaf, from), b = leafZ(leaf, to);
+  const a = bathLeafZ(leaf, from), b = bathLeafZ(leaf, to);
   // The union of an axis-aligned box translating along Z is exactly this box,
   // not a sampled path or radial inflation. Even an unbounded dt cannot move
   // a panel through a cylinder that clears both endpoint poses.
@@ -104,10 +90,11 @@ export function toggleVillaBathDoor(state: VillaBathDoorState, which: VillaBathD
  * An obstructed pair pauses together at the last safe pose, in BOTH directions;
  * its target stays set and motion resumes when the player clears the track.
  * The other entryway continues independently. No player relocation/push-out. */
-export function advanceVillaBathDoors(state: VillaBathDoorState, dt: number, blocker?: VillaBathDoorBlocker): boolean {
+export function advanceVillaBathDoors(state: VillaBathDoorState, dt: number, blocker?: VillaBathDoorBlocker, stop?: { closing: VillaBathDoorId | null }): boolean {
   if (!Number.isFinite(dt) || dt <= 0) return false;
   if (blocker && (![blocker.position.x, blocker.position.y, blocker.position.z, blocker.height ?? 1.75, blocker.radius ?? PLAYER_RADIUS].every(Number.isFinite)
     || (blocker.height ?? 1.75) <= 0 || (blocker.radius ?? PLAYER_RADIUS) <= 0)) return false;
+  if (stop) stop.closing = null;
   const step = Math.min(1, dt / D.seconds);
   let changed = false;
   for (const which of IDS) {
@@ -126,7 +113,10 @@ export function advanceVillaBathDoors(state: VillaBathDoorState, dt: number, blo
       const steps = Math.max(1, Math.ceil(Math.abs(next - before) * travel * 1.5 / .01));
       for (let i = 1; i <= steps; i++) {
         const candidate = before + (next - before) * i / steps;
-        if (LEAVES.some(leaf => leaf.which === which && sweptLeafBlocked(leaf, accepted, candidate, blocker))) break;
+        if (LEAVES.some(leaf => leaf.which === which && sweptLeafBlocked(leaf, accepted, candidate, blocker))) {
+          if (stop && !state[which]) stop.closing = which;
+          break;
+        }
         accepted = candidate;
       }
     }
@@ -245,7 +235,7 @@ export function createVillaBathDoorModel(parent: THREE.Object3D) {
         // Flat milled mounting strip, milky frit all around the cut. Adjacent
         // facets meet that strip without passing through the finger cups.
         const half=.106, cx=-handleZ;
-        leaf.geometry(piercedPanel(2*half,height,.022,[[0,1.11-y,.050,.151]]),material,[0,y,handleZ],[0,Math.PI/2,0]);
+        leaf.geometry(piercedPanel(2*half,height,.022,[[0,BATH_PULL_HEIGHT-y,.050,.151]]),material,[0,y,handleZ],[0,Math.PI/2,0]);
         for(const [l,r] of [[-inner/2,cx-half],[cx+half,inner/2]])
           leaf.geometry(reededGlass(r-l,height,.022,.053,.004,true),material,[0,y,-(r+l)/2],[0,Math.PI/2,0]);
       } else if(height>.1) leaf.geometry(reededGlass(inner,height,.022,.053,.004,true),material,[0,y,0],[0,Math.PI/2,0]);
@@ -264,10 +254,10 @@ export function createVillaBathDoorModel(parent: THREE.Object3D) {
     // Recessed finger cups on BOTH faces. A dark backing lies below an open
     // brass bezel; no protruding bar can clip the other leaf when stacking.
     for (const side of [-1, 1]) {
-      const position: [number, number, number] = [0, 1.11, handleZ], rot: [number, number, number] = [0, 0, -side * Math.PI / 2];
+      const position: [number, number, number] = [0, BATH_PULL_HEIGHT, handleZ], rot: [number, number, number] = [0, 0, -side * Math.PI / 2];
       leaf.geometry(vessel([[.154, .010, .052], [.165, .0112, .058], [.168, .014, .060], [.168, .028, .060],
         [.164, .031, .058], [.144, .031, .049], [.138, .028, .045], [.132, .018, .042], [.121, .009, .035]], 28), brass, position, rot);
-      leaf.geometry(vessel([[.126, .012, .038], [.119, .008, .034], [.105, .005, .027], [.083, .0034, .020], [0, .003]], 28), seal, position, rot);
+      leaf.geometry(vessel([[.126, .012, .038], [.119, .008, .034], [.105, .005, .027], [.083, .0034, .020], [0, BATH_PULL_BACK]], 28), seal, position, rot);
     }
     leaf.finish();
     const collider: VillaCollider = { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 };
@@ -287,7 +277,7 @@ export function createVillaBathDoorModel(parent: THREE.Object3D) {
   const update = (state?: VillaBathDoorState): boolean => {
     let changed = false;
     for (const leaf of leaves) {
-      const progress = progressOf(state?.[progressKey(leaf.layout.which)]), z = leafZ(leaf.layout, progress);
+      const progress = progressOf(state?.[progressKey(leaf.layout.which)]), z = bathLeafZ(leaf.layout, progress);
       if (leaf.pivot.position.z !== z || leaf.pivot.rotation.y !== 0) changed = true;
       leaf.pivot.position.z = z; leaf.pivot.rotation.y = 0; leaf.pivot.userData.openFraction = progress;
     }

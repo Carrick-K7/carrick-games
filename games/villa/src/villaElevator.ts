@@ -13,6 +13,8 @@ export type VillaElevatorPhase = 'closed' | 'opening' | 'open' | 'closing' | 'mo
 export interface VillaElevatorState {
   y: number; floor: number; target: number; phase: VillaElevatorPhase;
   door: number; fromY: number; travel: number; riding: boolean; idleFor: number;
+  /** Only read during closing; a passenger inside may cancel an idle close, not their own request. */
+  closeCause?: 'request' | 'idle';
 }
 const ELEVATOR_DOOR_SECONDS = 0.8;
 export const ELEVATOR_IDLE_SECONDS = 4;
@@ -49,6 +51,9 @@ export function villaElevatorDoorwayObstructed(p: VillaPosition, state: VillaEle
   return Math.abs(p.y - state.y) < 0.3 && Math.abs(p.x - VILLA_ELEVATOR.centerX) < VILLA_ELEVATOR.doorWidth / 2 + 0.25
     && Math.abs(p.z - VILLA_ELEVATOR.frontZ) < 0.36;
 }
+function beginClose(state: VillaElevatorState, cause: 'request' | 'idle') {
+  state.phase = 'closing'; state.closeCause = cause; state.idleFor = 0;
+}
 /** No queuing or destination changes during a journey. Same-floor calls open the doors. */
 export function requestVillaElevator(state: VillaElevatorState, floor: number, riding = false): boolean {
   if (!Number.isInteger(floor) || floor < 0 || floor > 2) return false;
@@ -61,7 +66,7 @@ export function requestVillaElevator(state: VillaElevatorState, floor: number, r
     if (state.phase === 'closed') state.phase = 'opening';
     return true;
   }
-  state.riding = riding; state.phase = 'closing';
+  state.riding = riding; beginClose(state, 'request');
   return true;
 }
 /** Continuous, eased travel; only an aligned car can open a landing door. */
@@ -92,13 +97,15 @@ export function idleVillaElevator(state: VillaElevatorState, dt: number, occupie
   dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0;
   if (occupied || obstructed) {
     state.idleFor = 0;
-    if (state.phase === 'closing' && !state.riding && state.target === state.floor) state.phase = 'opening';
+    // The sill is checked for EVERY close by advanceVillaElevator. Passengers
+    // clear of that beam only reverse doors started by the empty-car timer.
+    if (state.phase === 'closing' && state.closeCause === 'idle') state.phase = 'opening';
     return;
   }
   if (state.phase !== 'open') { state.idleFor = 0; return; }
   state.idleFor += dt;
   if (state.idleFor >= ELEVATOR_IDLE_SECONDS) {
-    state.target = state.floor; state.phase = 'closing'; state.riding = false; state.idleFor = 0;
+    state.target = state.floor; state.riding = false; beginClose(state, 'idle');
   }
 }
 export function villaElevatorSupportAt(state: VillaElevatorState, x: number, z: number, previousY: number): number | null {
@@ -120,7 +127,7 @@ export function requestVillaElevatorDoor(state: VillaElevatorState, open: boolea
     return true;
   }
   if (state.phase === 'closing' || state.phase === 'closed') return false;
-  state.riding = false; state.phase = 'closing'; state.idleFor = 0;
+  state.riding = false; beginClose(state, 'request');
   return true;
 }
 

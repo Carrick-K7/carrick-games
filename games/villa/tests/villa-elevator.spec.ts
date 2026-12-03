@@ -106,15 +106,18 @@ villaRegression('villa car panel lists floors top-first and drives real open/clo
     const oneRow = floors.every((b: any) => b.y === floors[0].y) && doors[0].y > floors[0].y;
     const ordered = floors.map((b: any) => b.x).every((x: number, i: number) => i === 0 || x > floors[i - 1].x);
     const bigEnough = buttons.every((b: any) => Math.min(b.w, b.h) >= 44);
-    // Real clicks on the painted panel: a manual floor starts a trip, Close shuts the doors early.
+    // Drive the commands behind the painted panel. The next case also uses a trusted click.
     const hit = (id: string) => { const b = panel().find((x: any) => x.id === id); game.activate(id); return !!b; };
     hit('elevator-2');
     const called = game.state.elevator.target === 2;
     game.state.elevator.phase = 'open'; game.state.elevator.door = 1; game.state.elevator.target = game.state.elevator.floor;
     hit('elevator-close');
-    const closed = game.state.elevator.phase === 'closing';
-    hit('elevator-open');
-    const opened = game.state.elevator.phase === 'opening' || game.state.elevator.phase === 'open';
+    // A successful button dispatch alone is not a closed door: the old empty-car
+    // timer reversed this command on the next frame, even with the sill clear.
+    const tick = () => { for (let i=0; i<22; i++) game.update(.05); };
+    tick(); const closed = game.state.elevator.phase === 'closed' && game.state.elevator.door === 0 && game.inElevator();
+    hit('elevator-open'); tick();
+    const opened = game.state.elevator.phase === 'open' && game.state.elevator.door === 1;
     game.destroy(); canvas.remove();
     return { topFirst, oneRow, ordered, bigEnough, called, closed, opened, labels: buttons.map((b: any) => b.label) };
   }, url);

@@ -290,6 +290,56 @@ describe('Villa elevator support and safety gates', () => {
 });
 
 describe('Villa elevator car door buttons and manual floor panel', () => {
+  // Same ordering and 50ms timestep as VillaGame.update. Request-only checks
+  // miss an idle interlock silently undoing a successful button press.
+  function tick(s: VillaElevatorState, p: VillaPosition) {
+    const blocked = villaElevatorDoorwayObstructed(p, s);
+    idleVillaElevator(s, .05, villaElevatorCabinContains(p, s), blocked);
+    advanceVillaElevator(s, .05, blocked);
+  }
+  it.each([0, 1, 2])('closes on floor %i with a passenger inside and stays closed until another command', floor => {
+    const s = atFloor(floor, true), inside = { x: VILLA_ELEVATOR.centerX, y: s.y, z: VILLA_ELEVATOR.centerZ };
+    expect(villaElevatorCabinContains(inside, s)).toBe(true);
+    expect(villaElevatorDoorwayObstructed(inside, s)).toBe(false);
+    expect(requestVillaElevatorDoor(s, false)).toBe(true);
+    tick(s, inside); expect(s.phase).toBe('closing'); expect(s.door).toBeLessThan(1);
+    for (let i = 1; i < 16; i++) tick(s, inside);
+    expect(s).toMatchObject({ phase: 'closed', door: 0, floor, target: floor, riding: false });
+    for (let i = 0; i < 100; i++) tick(s, inside);
+    expect(s.phase).toBe('closed');
+    expect(requestVillaElevatorDoor(s, true)).toBe(true);
+    for (let i = 0; i < 16; i++) tick(s, inside);
+    expect(s).toMatchObject({ phase: 'open', door: 1, y: floors[floor] });
+  });
+  it('reopens a manual close for the sill sensor, holds while blocked, then accepts a fresh close', () => {
+    const s = atFloor(1, true), inside = { x: VILLA_ELEVATOR.centerX, y: s.y, z: VILLA_ELEVATOR.centerZ };
+    // A visitor can enter the beam from inside before meeting the solid gate.
+    const beam = { ...inside, z: VILLA_ELEVATOR.frontZ - .32 };
+    expect(villaElevatorDoorwayObstructed(beam, s)).toBe(true);
+    expect(requestVillaElevatorDoor(s, false)).toBe(true);
+    for (let i = 0; i < 5; i++) tick(s, inside);
+    const partiallyClosed = s.door; expect(partiallyClosed).toBeGreaterThan(0); expect(partiallyClosed).toBeLessThan(1);
+    tick(s, beam); expect(s.door).toBeGreaterThanOrEqual(partiallyClosed); expect(s.phase).toBe('opening');
+    const sill = { ...inside, z: VILLA_ELEVATOR.frontZ };
+    for (let i = 0; i < 100; i++) tick(s, sill);
+    expect(s).toMatchObject({ phase: 'open', door: 1, y: floors[1], target: 1 });
+    expect(requestVillaElevatorDoor(s, false)).toBe(true);
+    for (let i = 0; i < 16; i++) tick(s, inside);
+    expect(s).toMatchObject({ phase: 'closed', door: 0, floor: 1 });
+  });
+  it('lets a new same-floor hall call reverse a passenger close without disabling the next idle close', () => {
+    const s = atFloor(0, true), outside = { x: VILLA_ELEVATOR.centerX, y: s.y, z: VILLA_ELEVATOR.frontZ + 1 };
+    const inside = { ...outside, z: VILLA_ELEVATOR.centerZ };
+    expect(requestVillaElevatorDoor(s, false)).toBe(true);
+    tick(s, inside); expect(s.door).toBeLessThan(1);
+    expect(requestVillaElevator(s, 0)).toBe(true);
+    tick(s, outside); expect(s.phase).toBe('open');
+    for (let i = 0; i < 79; i++) tick(s, outside);
+    expect(s.phase).toBe('open');
+    // .05 accumulation may cross four seconds on the 80th or 81st tick.
+    tick(s, outside); tick(s, outside); expect(s.phase).toBe('closing');
+    tick(s, inside); expect(s.phase).toBe('open');
+  });
   it('opens, closes and refuses impossible door commands without changing the floor', () => {
     const state = atFloor(1, true);
     expect(requestVillaElevatorDoor(state, false)).toBe(true);
