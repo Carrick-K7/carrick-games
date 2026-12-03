@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 const LOCK_BIN = '/usr/local/bin/vps-browser-lock';
 const args = process.argv.slice(2);
 if (args.length === 0) {
-  console.error('Usage: node scripts/with-browser-lock.mjs <command> [args...]');
+  console.error('Usage: node tests/with-browser-lock.mjs <command> [args...]');
   process.exit(2);
 }
 

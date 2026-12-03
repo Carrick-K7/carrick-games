@@ -250,7 +250,7 @@ Always pass an ID to `build:game`; omitting it is not a safe one-game command. A
 
 **VPS local browser budget (multi-worktree rule):** on the shared no-GPU VPS, multiple worktrees launching SwiftShader Chromium concurrently cause severe thrashing and timeouts. Follow three rules during local iteration:
 1. Run fast non-browser checks first (`npm run typecheck -- <id>`, `npm run test:unit`); do not open a browser until logic and types are green.
-2. Serialize all local Chromium / Playwright / custom `.mjs` visual scripts across worktrees through `node scripts/with-browser-lock.mjs <cmd>` (or `/usr/local/bin/vps-browser-lock <cmd>`). `npm run test:e2e` and `games/villa/tests/check-browser.mjs` already acquire this lock automatically.
+2. Serialize all local Chromium / Playwright / custom `.mjs` visual scripts across worktrees through `node tests/with-browser-lock.mjs <cmd>` (or `/usr/local/bin/vps-browser-lock <cmd>`). `npm run test:e2e` and `games/villa/tests/check-browser.mjs` already acquire this lock automatically.
 3. Run only the targeted `.spec.ts` locally (4K / DPR=2 software-GL budget checks skip locally unless `CG_FULL_RENDER=1`); leave full-suite multi-game regression to free public GitHub Actions (`ubuntu-latest`) on PR/push.
 
 **Releases use the actual orchestrator**, never an unconditional all-component gate or a hand-selected test subset. In the workflow environment with exact checkout/event context:
