@@ -592,9 +592,16 @@ export class BusScene {
       });
       let platformBottomY: number | null = null;
       let platformTopY: number | null = null;
+      // 0.5.3: measure the real geometry extent. BoxGeometry.parameters does not exist on
+      // a Worker-rebuilt BufferGeometry, and the audit must not depend on how it was built.
+      const meshHeight = (mesh: THREE.Mesh) => {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const box = mesh.geometry.boundingBox;
+        return box ? box.max.y - box.min.y : Number.NaN;
+      };
       for (const mesh of meshes) {
         if (mesh.userData.category !== '站台面') continue;
-        const height = (mesh.geometry as THREE.BoxGeometry).parameters?.height;
+        const height = meshHeight(mesh);
         if (!Number.isFinite(height)) continue;
         const position = mesh.getWorldPosition(new THREE.Vector3());
         platformBottomY = Number((position.y - height / 2).toFixed(4));
@@ -604,7 +611,7 @@ export class BusScene {
       for (const mesh of meshes) {
         if (mesh.userData.category !== '站台立柱') continue;
         posts += 1;
-        const height = (mesh.geometry as THREE.BoxGeometry).parameters?.height;
+        const height = meshHeight(mesh);
         if (!Number.isFinite(height) || platformTopY === null) continue;
         const position = mesh.getWorldPosition(new THREE.Vector3());
         const bottom = position.y - height / 2;

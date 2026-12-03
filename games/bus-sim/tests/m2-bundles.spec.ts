@@ -153,11 +153,11 @@ test('both transports load the same chunk set and mesh the same start frame', as
   expect(Math.abs(bundled.scene.meshed - legacy.scene.meshed)).toBeLessThanOrEqual(2);
 });
 
-test('?build=worker constructs chunk geometry off the main thread', async ({ page }) => {
+test('chunk geometry is built off the main thread by default', async ({ page }) => {
   test.setTimeout(300_000);
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(String(error)));
-  await load(page, '/?build=worker#/bus-sim');
+  await load(page, '/#/bus-sim');
   await waitAllChunks(page);
   const audit = await loadingAudit(page);
   expect(audit.scene.geometry).not.toBeNull();
@@ -170,6 +170,15 @@ test('?build=worker constructs chunk geometry off the main thread', async ({ pag
   expect(pageErrors).toHaveLength(0);
 });
 
+test('?build=main keeps the inline arm and matches the Worker result', async ({ page }) => {
+  test.setTimeout(300_000);
+  await load(page, '/?build=main#/bus-sim');
+  await waitAllChunks(page);
+  const audit = await loadingAudit(page);
+  expect(audit.scene.geometry).toBeNull();
+  expect(audit.scene.dataLoaded).toBe(audit.scene.dataTotal);
+});
+
 test('a broken geometry Worker falls back to the inline build and still plays', async ({ page }) => {
   test.setTimeout(300_000);
   const pageErrors: string[] = [];
@@ -180,7 +189,7 @@ test('a broken geometry Worker falls back to the inline build and still plays', 
       get() { return function BlockedWorker() { throw new Error('Worker is blocked for this test'); }; },
     });
   });
-  await load(page, '/?build=worker#/bus-sim');
+  await load(page, '/#/bus-sim');
   await waitAllChunks(page);
   const audit = await loadingAudit(page);
   // The geometry Worker cannot start, so every chunk must come from the inline path.

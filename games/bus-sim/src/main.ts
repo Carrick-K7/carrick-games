@@ -89,7 +89,7 @@ function mount(next: BusLineData) {
   list.setAttribute('aria-label', header.stationListLabel);
   for (const stop of next.route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; list.append(item); }
   simulation = new BusSimulation(next.route, next.driving);
-  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'worker' ? 'worker' : 'main', roadNames: next.roadNames });
+  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', roadNames: next.roadNames });
   controls = new BusControls(byId('scene'), simulation, scene, {
     lines: next.registry.lines,
     current: next.line.id,
