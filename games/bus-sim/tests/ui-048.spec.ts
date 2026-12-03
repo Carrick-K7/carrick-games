@@ -168,8 +168,9 @@ test('A8 0.4.25: building labels come from chunk OSM names only, never cover the
       for (const gap of [140, 60, 240, 20]) {
         await page.evaluate(([distance]) => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(Math.max(0, distance as number)), [landmark.mileage - gap]);
         // 0.5.0: the background fill now arrives as 2 km bundles, so a long jump can take
-        // longer than a fixed sleep on a software GPU. Wait until the visible labels are
-        // backed by the current chunk set, then sample. The assertions below are unchanged.
+        // longer than a fixed sleep. Wait until the chunk set behind the new position has
+        // landed and the follow camera has settled, then read the candidates and the DOM
+        // labels in the same evaluation (the assertions below are unchanged).
         await page.waitForFunction(() => {
           const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
           const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
@@ -180,10 +181,19 @@ test('A8 0.4.25: building labels come from chunk OSM names only, never cover the
             .map(element => (element.textContent ?? '').trim());
           return visible.every(label => candidates.some(name => name === label || name.startsWith(prefix(label))));
         }, undefined, { timeout: 8_000 }).catch(() => {});
-        await page.waitForTimeout(150);
-        const candidates = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.buildingLabels() ?? []);
-        const allowed = candidates.map(item => item.name);
-        const labels = await visibleLabels(page);
+        const sample = await page.evaluate(async () => {
+          const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
+          // Three rendered frames: the label DOM is written by the frame that reads the
+          // same chunk state this evaluation reads, so the sample cannot straddle a frame.
+          for (let index = 0; index < 3; index += 1) await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+          const labels = Array.from(document.querySelectorAll('.landmark-label'))
+            .filter(element => !(element as HTMLElement).hidden)
+            .map(element => (element.textContent ?? '').trim());
+          return { candidates, labels };
+        });
+        const allowed = sample.candidates;
+        const labels = sample.labels;
         expect(labels.length, `${line} building label cap`).toBeLessThanOrEqual(4);
         for (const label of labels) {
           expect(allowed.some(name => name === label || name.startsWith(prefix(label))), `${line} label "${label}" must be a chunk building name`).toBe(true);
@@ -279,11 +289,19 @@ test('A8 0.4.25: every line has named OSM landmarks and building labels capped a
       for (const gap of [120, 60, 200, 300]) {
         await page.evaluate(distance => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(distance), Math.max(5, candidate.mileage - gap));
         await page.waitForTimeout(500);
-        const candidates = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.buildingLabels() ?? []);
-        const allowed = candidates.map(item => item.name);
-        const labels = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.landmark-label'))
-          .filter(element => !element.hidden)
-          .map(element => ({ text: (element.textContent ?? '').trim(), font: parseFloat(getComputedStyle(element).fontSize), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height })));
+        // Same-frame sampling: the plan and the DOM must describe the same chunk state
+        // (0.5.0 bundles land in 2 km packs, so a jump can overlap a streaming chunk).
+        const sample = await page.evaluate(async () => {
+          const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
+          for (let index = 0; index < 3; index += 1) await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+          const labels = Array.from(document.querySelectorAll<HTMLElement>('.landmark-label'))
+            .filter(element => !element.hidden)
+            .map(element => ({ text: (element.textContent ?? '').trim(), font: parseFloat(getComputedStyle(element).fontSize), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height }));
+          return { allowed: candidates, labels };
+        });
+        const allowed = sample.allowed;
+        const labels = sample.labels;
         if (!labels.length) continue;
         expect(labels.length, `${line} building label cap`).toBeLessThanOrEqual(4);
         for (const label of labels) {
