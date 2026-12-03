@@ -14,6 +14,7 @@ import { applyGroundLayer, GROUND_LAYER, ROAD_BASE_Y, surfaceContract } from './
 import { COVERAGE_COLORS, categoryOfPixel, isCoverageFailure, isCoverageOccluded, missingRuns, sceneObjectCategory, surfaceMeshCategory, type CoverageSample, type SurfaceCategory } from './road-coverage';
 import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance';
 import { busBerthOutline } from './berth';
+import { isAuditMode } from './audit-mode';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
@@ -180,6 +181,9 @@ export class BusScene {
   private readonly loadingProbeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
   private readonly probePixels = new Uint8Array(9 * 4);
   private lastProbeCategory: string | null = null;
+  /** M2: the identity probe and the reveal PNG are QA-only (`?audit=1`). */
+  private readonly auditMode = typeof window !== 'undefined' && isAuditMode(window.location.search);
+  private loadingProbeReads = 0;
   private lastBusPosition: { x: number; y: number } | null = null;
   private lastDistance = 0;
   private lastSnapshot: BusSnapshot | null = null;
@@ -1926,6 +1930,12 @@ export class BusScene {
     // Nothing can show a carriageway under the bus before its chunk mesh exists; skip the
     // identity render until then so the probe never competes with the first build.
     if (!this.nearChunkReady()) return { masked: true, category: null, distanceMeters: this.lastDistance };
+    // Player path: the mask lifts when the chunk under the bus is meshed at full detail.
+    // No identity render, no synchronous readRenderTargetPixels.
+    if (!this.auditMode) {
+      this.revealLoading();
+      return { masked: false, category: null, distanceMeters: this.lastDistance };
+    }
     const category = this.identityCategoryAt(position);
     this.lastProbeCategory = category;
     if ((category === 'road' || category === 'paint') && this.nearChunkReady()) {
@@ -1969,6 +1979,7 @@ export class BusScene {
       this.renderer.setClearColor(0x0000ff, 1);
       this.renderer.clear(true, true, false);
       this.renderer.render(this.scene, camera);
+      this.loadingProbeReads += 1;
       this.renderer.readRenderTargetPixels(this.loadingProbeTarget, 3, 3, 3, 3, this.probePixels);
       let worst = 'road';
       for (let index = 0; index < 9; index++) {
@@ -2024,7 +2035,8 @@ export class BusScene {
     // dt=1 snaps the chase camera and look target before the first visible frame;
     // with dt=0 the smoothing keeps the pre-start look target and the bus can be off frame.
     if (this.lastSnapshot) this.render(this.lastSnapshot, 1, 0);
-    this.firstFrameDataUrl = this.display.toDataURL('image/png');
+    // QA-only: encoding a full-resolution PNG on the reveal tick blocks the main thread.
+    this.firstFrameDataUrl = this.auditMode ? this.display.toDataURL('image/png') : null;
     if (this.loadingMask) {
       this.loadingMask.classList.add('is-hidden');
       this.loadingMask.setAttribute('hidden', '');
@@ -2502,6 +2514,8 @@ export class BusScene {
     return {
       masked: this.loadingMasked,
       revealedAt: this.loadingRevealedAt,
+      auditMode: this.auditMode,
+      probeReads: this.loadingProbeReads,
       firstFrameDataUrl: this.firstFrameDataUrl,
       dataLoaded: this.chunkData.size,
       dataTotal: this.manifest.chunks.length,

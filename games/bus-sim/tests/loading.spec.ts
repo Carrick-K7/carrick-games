@@ -58,13 +58,13 @@ interface BusAuditHandle {
 }
 
 const COLD_START_LINES = [
-  { id: 'm288', label: 'M288', url: '/#/bus-sim' },
-  { id: 'm198', label: 'M198', url: '/?line=m198#/bus-sim' },
-  { id: 'm584', label: 'M584', url: '/?line=m584#/bus-sim' },
+  { id: 'm288', label: 'M288', url: '/?audit=1#/bus-sim' },
+  { id: 'm198', label: 'M198', url: '/?line=m198&audit=1#/bus-sim' },
+  { id: 'm584', label: 'M584', url: '/?line=m584&audit=1#/bus-sim' },
   // 0.4.2: the reverse directions are separate frozen packs, not mirrored geometry, so the
   // per-frame gate must cover new combinations too, not only the three outbound ones.
-  { id: 'm288-inbound', label: 'M288 回程', url: '/?line=m288-inbound#/bus-sim' },
-  { id: 'm198-inbound', label: 'M198 回程', url: '/?line=m198-inbound#/bus-sim' },
+  { id: 'm288-inbound', label: 'M288 回程', url: '/?line=m288-inbound&audit=1#/bus-sim' },
+  { id: 'm198-inbound', label: 'M198 回程', url: '/?line=m198-inbound&audit=1#/bus-sim' },
 ] as const;
 
 for (const line of COLD_START_LINES) test(`cold start never shows bare ground before the bus is drivable (${line.label})`, async ({ page }) => {

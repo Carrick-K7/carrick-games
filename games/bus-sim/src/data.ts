@@ -181,8 +181,16 @@ function localUrl(path: string, assetUrl?: AssetResolver) {
   check(/^packs\/[a-zA-Z0-9_.-]+\.json$/.test(path) && !path.includes('..'), 'non-local pack URL');
   return assetUrl ? assetUrl(path) : new URL(path, new URL(import.meta.env.BASE_URL, window.location.origin));
 }
+/**
+ * Production packs live under immutable, content-addressed version paths, so the browser
+ * may reuse them without revalidation. Only the local dev server keeps `no-cache`.
+ */
+export function packFetchInit(signal: AbortSignal, dev: boolean = import.meta.env.DEV): RequestInit {
+  return dev ? { signal, cache: 'no-cache' } : { signal };
+}
+
 async function fetchJson(path: string, signal?: AbortSignal, assetUrl?: AssetResolver) {
-  const response = await fetch(localUrl(path, assetUrl), { signal, cache: 'no-cache' });
+  const response = await fetch(localUrl(path, assetUrl), packFetchInit(signal!));
   if (!response.ok) throw new Error(`Pack ${path} returned HTTP ${response.status}`);
   return response.json();
 }
@@ -342,7 +350,7 @@ export interface TimedChunk {
 /** Chunk fetch split into network and parse time so the loading report can show where time goes. */
 export async function loadChunkTimed(chunk: ChunkDescriptor, signal: AbortSignal, assetUrl?: AssetResolver): Promise<TimedChunk> {
   const started = performance.now();
-  const response = await fetch(localUrl(chunk.url, assetUrl), { signal, cache: 'no-cache' });
+  const response = await fetch(localUrl(chunk.url, assetUrl), packFetchInit(signal));
   if (!response.ok) throw new Error(`Pack ${chunk.url} returned HTTP ${response.status}`);
   const buffer = await response.arrayBuffer();
   const networkMs = performance.now() - started;
