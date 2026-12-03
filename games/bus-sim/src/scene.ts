@@ -7,7 +7,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale, stopFromData } from './road-details';
+import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale, stopFromData } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
 import { labelStatsSnapshot } from './labels';
@@ -28,6 +28,7 @@ import { applyLights, resolveLights, type LightState } from './lights';
 import { roadLabelPlan } from './road-labels';
 import { BuildingNameIndex } from './building-labels';
 import { crossLabelPlan } from './cross-labels';
+import { DetailLayerController } from './lod';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -127,6 +128,27 @@ export class BusScene {
   /** Livery is fixed per line; every quality rebuild must reuse it instead of the M288 default. */
   private readonly livery: K8Livery;
   private stream!: ChunkStream<THREE.Group>;
+  /** 0.5.4: resident base chunk groups, keyed like the stream. */
+  private readonly chunkGroups = new Map<string, THREE.Group>();
+  /** 0.5.4: `layered` (default) keeps the base resident and adds near detail as a child
+   *  layer; `legacy` restores the 0.5.3 single-build tier for A/B (`?lod=legacy`). */
+  private readonly lodMode: 'layered' | 'legacy';
+  private readonly details: DetailLayerController<THREE.Group> = new DetailLayerController<THREE.Group>({
+    build: key => this.buildDetailLayerFor(key),
+    attach: (key, layer) => {
+      const base = this.chunkGroups.get(key);
+      if (base) base.add(layer); else disposeObject(layer);
+    },
+    detach: (key, layer) => {
+      this.lodStats.layerDrops += 1;
+      this.chunkGroups.get(key)?.remove(layer);
+      disposeObject(layer);
+    },
+  }, key => this.chunkGroups.has(key), 2);
+  /** 0.5.4 machine criteria: base builds vs additive layer builds/drops. */
+  private readonly lodStats = { baseBuilds: 0, layerBuilds: 0, layerDrops: 0 };
+  /** Last base-wanted distances (QA: lets a test find the enter/exit boundary). */
+  private detailDistances: Array<{ key: string; distance: number }> = [];
   private readonly resizeObserver: ResizeObserver | null;
   private readonly display: HTMLCanvasElement;
   private readonly displayContext: CanvasRenderingContext2D;
@@ -218,10 +240,11 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker' } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy' } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
     startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
+    this.lodMode = options.lod === 'legacy' ? 'legacy' : 'layered';
     this.assetUrl = options.assetUrl;
     this.roadNames = options.roadNames;
     // 0.5.0 M2: bundles are a transport layer over the same 500 m chunks. `?packs=legacy`
@@ -1931,22 +1954,31 @@ export class BusScene {
     let group: THREE.Group | null = null;
     if (this.geometryWorker) {
       const built = await this.geometryWorker.build({
-        data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds], detail,
+        data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds],
+        layer: detail === 'full' ? 'full' : 'base',
         clearRect: this.terminalClearRect, stopHeadings: [...this.stopHeadings],
         lineName: this.route.name, skipStops: skipStops ? [...skipStops] : [],
       });
       // A Worker miss falls back to the inline path below; a chunk must never go missing.
       if (built) {
-        const stopGroups = built.stops.map(stop => stopFromData(stop, this.quality));
-        group = this.assembleChunk(chunkData, detail, built.meshes, stopGroups);
+        if (detail === 'full') {
+          const stopGroups = built.stops.map(stop => stopFromData(stop, this.quality));
+          group = this.assembleChunk(chunkData, detail, built.meshes, stopGroups);
+        } else {
+          // 0.5.4: a base chunk is road layers only; buildings/stops arrive as a layer.
+          group = this.assembleChunk(chunkData, 'medium', built.meshes, []);
+        }
       }
     }
     if (!group) group = this.buildChunkInline(chunkData, detail);
     group.name = `500m chunk ${data.key}`;
     group.userData.detail = detail;
+    group.userData.chunkKey = data.key;
+    this.lodStats.baseBuilds += 1;
     setShadow(group, QUALITY[this.quality].shadows);
     if (this.auditing || this.loadingIdentity) this.paintCoverage(group);
     this.scene.add(group);
+    this.chunkGroups.set(data.key, group);
     return group;
   }
 
@@ -1957,6 +1989,45 @@ export class BusScene {
     const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear);
     recordMeshBuild(performance.now() - started);
     return group;
+  }
+
+  /**
+   * 0.5.4: build the near detail layer for one resident base chunk. Buildings and stop
+   * bodies come from the Worker (`layer: 'detail'`); window bands and furniture are the
+   * texture-bearing extras on the main thread. A Worker miss falls back to the inline
+   * builder, so a missing layer never takes the carriageway down with it.
+   */
+  private async buildDetailLayerFor(key: string): Promise<THREE.Group | null> {
+    if (this.disposed) return null;
+    const chunk = this.manifest.chunks.find(item => item.key === key);
+    if (!chunk) return null;
+    const data = await this.chunkDataFor(chunk);
+    if (this.disposed) return null;
+    const routeStops = this.route.stops.filter(stop => `${Math.floor(stop.x / this.manifest.chunkSize)},${Math.floor(stop.y / this.manifest.chunkSize)}` === data.key);
+    const chunkData: ChunkData = { ...data, stops: routeStops };
+    const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : new Set<string>();
+    let layer: THREE.Group | null = null;
+    if (this.geometryWorker) {
+      const built = await this.geometryWorker.build({
+        data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds], layer: 'detail',
+        clearRect: this.terminalClearRect, stopHeadings: [...this.stopHeadings],
+        lineName: this.route.name, skipStops: [...skipStops],
+      });
+      if (built) {
+        const stopGroups = built.stops.map(stop => stopFromData(stop, this.quality));
+        layer = this.assembleChunk(chunkData, 'full', built.meshes, stopGroups);
+      }
+    }
+    if (!layer) {
+      layer = buildChunkDetailLayer(chunkData, this.quality, this.landmarkIds, this.stopHeadings, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear);
+    }
+    if (this.disposed) { disposeObject(layer); return null; }
+    this.lodStats.layerBuilds += 1;
+    layer.name = `near detail ${key}`;
+    layer.userData.detail = 'full';
+    setShadow(layer, QUALITY[this.quality].shadows);
+    if (this.auditing || this.loadingIdentity) this.paintCoverage(layer);
+    return layer;
   }
 
   /**
@@ -2113,11 +2184,33 @@ export class BusScene {
     return 'unknown';
   }
 
-  /** The chunk under the bus must be meshed at full detail before the mask lifts. */
+  /** 0.5.4 QA: whether the default path is the layered one and how often each layer built. */
+  private lodReport() {
+    return {
+      mode: this.lodMode,
+      baseGroups: this.chunkGroups.size,
+      desired: this.details.desiredKeys.size,
+      desiredKeys: [...this.details.desiredKeys],
+      active: this.details.activeKeys.length,
+      activeKeys: this.details.activeKeys,
+      queued: this.details.queuedCount,
+      building: this.details.buildingKeys.length,
+      baseBuilds: this.lodStats.baseBuilds,
+      layerBuilds: this.lodStats.layerBuilds,
+      layerDrops: this.lodStats.layerDrops,
+      distances: this.detailDistances,
+    };
+  }
+
+  /** The chunk under the bus must be meshed before the mask lifts. In layered mode the
+   *  bus chunk's near detail must be attached too, so the reveal frame looks like 0.5.3
+   *  instead of showing a road ring while the buildings are still building. */
   private nearChunkReady(): boolean {
     const position = this.lastBusPosition ?? this.startPosition();
     const key = `${Math.floor(position.x / 500)},${Math.floor(position.y / 500)}`;
-    return this.stream?.loadedDetail(key) === 'full';
+    if (this.stream?.loadedDetail(key) === null) return false;
+    if (this.lodMode === 'layered' && !this.legacyLoading) return this.details.activeKeys.includes(key);
+    return true;
   }
 
   private revealLoading() {
@@ -2168,7 +2261,12 @@ export class BusScene {
     for (let index = 0; index < 16; index++) void worker();
   }
 
-  /** Distance-tiered wanted list: <=200 m full detail, <=800 m medium, beyond deferred. */
+  /**
+   * Wanted base chunks: <=800 m (200 m while the loading gate is up), beyond deferred.
+   * 0.5.4 layered mode streams the carriageway base only; the near detail layer is an
+   * additive child decided by the hysteresis controller. `?lod=legacy` restores the
+   * 0.5.3 tiered single build so the old behaviour stays measurable.
+   */
   private chunkRequests(position: { x: number; y: number }) {
     const wanted: ChunkWanted[] = [];
     const retain = new Set<string>();
@@ -2181,29 +2279,39 @@ export class BusScene {
       }
       return { wanted, retain };
     }
-    let full = 0, medium = 0;
     // While the loading gate is up, only the 0-200 m ring is allowed to build: the near
-    // chunk must not compete with medium-detail work for the first road frame. The wider
-    // ring starts immediately after reveal.
+    // chunk must not compete with wider work for the first road frame.
     const radius = this.loadingMasked ? 200 : 800;
     for (const chunk of this.manifest.chunks) {
       const distance = chunkDistance(chunk, position);
       if (distance <= radius) {
-        const detail: ChunkDetail = distance <= 200 ? 'full' : 'medium';
+        const detail: ChunkDetail = this.lodMode === 'legacy' ? (distance <= 200 ? 'full' : 'medium') : 'medium';
         wanted.push({ key: chunk.key, detail, distance });
-        if (detail === 'full') full++; else medium++;
       }
       if (distance <= (this.loadingMasked ? 300 : 1000)) retain.add(chunk.key);
-    }
-    const tierSignature = `${full}/${medium}/${this.manifest.chunks.length - wanted.length}`;
-    if (tierSignature !== this.lastTierSignature) {
-      this.lastTierSignature = tierSignature;
-      setTierCounts({ full, medium, none: this.manifest.chunks.length - wanted.length });
     }
     return { wanted, retain };
   }
 
+  private reportTiers(requests: { wanted: ChunkWanted[] }) {
+    const tiers = this.tierCounts(requests);
+    const signature = `${tiers.full}/${tiers.medium}/${tiers.none}`;
+    if (signature === this.lastTierSignature) return;
+    this.lastTierSignature = signature;
+    setTierCounts(tiers);
+  }
+
+  /** Reported tiers: `full` = near detail wanted, `medium` = base only. */
+  private tierCounts(requests: { wanted: ChunkWanted[] }) {
+    const full = this.legacyLoading || this.lodMode === 'legacy'
+      ? requests.wanted.filter(item => item.detail === 'full').length
+      : requests.wanted.filter(item => this.details.desiredKeys.has(item.key)).length;
+    return { full, medium: requests.wanted.length - full, none: this.manifest.chunks.length - requests.wanted.length };
+  }
+
   private unloadChunk(group: THREE.Group) {
+    const key = group.userData.chunkKey as string | undefined;
+    if (key) { this.details.drop(key); this.chunkGroups.delete(key); }
     this.scene.remove(group);
     if (this.auditing) this.restoreCoverage(group);
     disposeObject(group);
@@ -2483,6 +2591,10 @@ export class BusScene {
     applyLights(this.bus.lights, this.lightState);
     const requests = this.chunkRequests({ x, y });
     this.stream.update(requests.wanted, requests.retain);
+    // 0.5.4: add/drop the near detail layer without touching the base chunk.
+    this.detailDistances = requests.wanted.map(item => ({ key: item.key, distance: Math.round(item.distance * 10) / 10 }));
+    if (!this.legacyLoading && this.lodMode === 'layered') this.details.sync(requests.wanted);
+    this.reportTiers(requests);
     const countSignature = `${this.chunkData.size}/${this.stream.loadedCount}`;
     if (countSignature !== this.lastCountSignature) {
       this.lastCountSignature = countSignature;
@@ -2616,6 +2728,7 @@ export class BusScene {
       streamQueued: this.stream?.queuedCount ?? 0,
       lastDistance: this.lastDistance, hasSnapshot: Boolean(this.lastSnapshot), revealed: this.loadingRevealedAt !== null,
       lastProbeCategory: this.lastProbeCategory, nearReady: this.nearChunkReady(), startPosition: this.startPosition(),
+      lod: this.lodReport(),
       title: this.manifest.title,
     };
   }
@@ -2631,16 +2744,15 @@ export class BusScene {
       dataLoaded: this.chunkData.size,
       dataTotal: this.manifest.chunks.length,
       meshed: this.stream.loadedCount,
-      tiers: this.chunkRequests(this.lastBusPosition ?? this.startPosition()).wanted.reduce(
-        (counts, item) => { if (item.detail === 'full') counts.full += 1; else counts.medium += 1; return counts },
-        { full: 0, medium: 0, none: 0 },
-      ),
+      tiers: this.tierCounts(this.chunkRequests(this.lastBusPosition ?? this.startPosition())),
       /** 0.5.0 M2 transport report: bundle requests, Worker vs main-thread parses. */
       bundles: this.bundles?.stats() ?? null,
       /** 0.5.1 main-thread budget: long tasks, LoAF blocking, per-chunk build time. */
       mainThread: taskAudit(),
       /** 0.5.1 Worker build report (null on the inline path). */
       geometry: this.geometryWorker?.snapshot() ?? null,
+      /** 0.5.4: layered LOD counters (base vs additive near layer). */
+      lod: this.lodReport(),
       metrics: loadingAudit(),
     };
   }
@@ -2682,6 +2794,7 @@ export class BusScene {
       mainThread: taskAudit(),
       transport: { bundles: this.bundles?.stats() ?? null, geometry: this.geometryWorker?.snapshot() ?? null },
       labels: labelStatsSnapshot(),
+      lod: this.lodReport(),
     };
   }
 
@@ -2701,9 +2814,10 @@ export class BusScene {
 
   dispose() {
     this.disposed = true;
-    this.resizeObserver?.disconnect(); this.stream.dispose();
+    this.resizeObserver?.disconnect(); this.details.dispose(); this.stream.dispose();
     this.bundles?.dispose();
     this.geometryWorker?.dispose();
+    this.chunkGroups.clear();
     this.display.removeEventListener('pointerdown', this.pointerDownHandler);
     this.display.removeEventListener('pointermove', this.pointerMoveHandler);
     this.display.removeEventListener('pointerup', this.pointerUpHandler);

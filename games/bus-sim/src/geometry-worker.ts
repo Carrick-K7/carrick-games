@@ -2,6 +2,9 @@ import type { ChunkData } from './data';
 import type { QualityLevel } from './quality';
 import type { MeshData, StopData } from './road-details';
 
+/** Where a geometry build sits in the 0.5.4 layer split. */
+export type GeometryLayer = 'base' | 'full' | 'detail';
+
 /**
  * 0.5.1 M2: build a chunk's geometry in a Worker and hand back plain buffers.
  *
@@ -16,7 +19,11 @@ export interface GeometryBuildRequest {
   data: ChunkData;
   quality: QualityLevel;
   landmarkIds: string[];
-  detail: 'full' | 'medium';
+  /**
+   * 0.5.4: `base` = carriageway layers only (always resident), `detail` = buildings
+   * + stop bodies only (the additive near layer), `full` = both (legacy A/B path).
+   */
+  layer: GeometryLayer;
   clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null;
   stopHeadings: Array<[string, number]>;
   /** Stops to build on the Worker side (full-detail chunks only). */
