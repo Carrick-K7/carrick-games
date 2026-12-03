@@ -224,11 +224,11 @@ export class BundleStream {
     if (!entry) return;
     this.inflight.delete(reply.id);
     clearTimeout(entry.timer);
-    if (reply.ok) {
+    if (reply.ok && 'chunks' in reply) {
       this.counters.workerMs += reply.parseMs;
       entry.resolve(reply.chunks as ChunkData[]);
     } else {
-      entry.reject(new Error(reply.error));
+      entry.reject(new Error('error' in reply ? reply.error : 'unexpected chunk worker reply'));
     }
   }
 

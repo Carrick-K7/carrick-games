@@ -64,8 +64,11 @@ export class BusGame extends BaseGame {
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', roadNames: data.roadNames });
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'worker' ? 'worker' : 'main', roadNames: data.roadNames });
     this.exposeAuditHook();
+    // 0.5.1: `?bench=1` imports the measurement panel on demand only. A normal load issues
+    // no extra request and attaches no hook.
+    if (params?.get('bench') === '1') this.installBenchPanel();
     const stations = this.ui.querySelector('[data-bus="stations"]')!;
     stations.replaceChildren();
     stations.setAttribute('aria-label', `${data.line.name} ${data.line.direction} ${data.line.stops} 站`);
@@ -176,6 +179,14 @@ export class BusGame extends BaseGame {
       performance: this.scene?.performanceSnapshot() || null, dataSource: 'frozen Amap + Geofabrik OSM',
     };
   }
+  /** `?bench=1` only: the panel module lives in its own chunk, imported on demand. */
+  private installBenchPanel() {
+    void import('./bench-panel.js').then(({ installBenchPanel }) => installBenchPanel({
+      getReport: () => this.scene?.benchReport() ?? { ready: false },
+      isReady: () => Boolean(this.scene?.drivableAt() !== null),
+    }));
+  }
+
   /**
    * Localhost-only QA hook for the release contract: the shell embeds this game without
    * `main.ts`, so the Playwright coverage gate needs a callable entry to the scene audit.

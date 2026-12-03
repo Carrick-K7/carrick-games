@@ -7,7 +7,8 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { buildChunkDetails, getMarkingWidthScale, setMarkingWidthScale } from './road-details';
+import { buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale } from './road-details';
+import { ChunkGeometryWorker } from './geometry-worker';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
 import { QUALITY, isQuality, pickQualityByRenderer, type QualityLevel } from './quality';
@@ -17,6 +18,7 @@ import { buildGuidanceRibbon, GUIDANCE_Y, type GuidanceRibbon } from './guidance
 import { busBerthOutline } from './berth';
 import { isAuditMode } from './audit-mode';
 import { markAllChunks, markDrivable, markFirstRoadFrame, recordFetch, recordFrameGap, recordMeshBuild, registerLoadingProbe, setChunkCounts, setTierCounts, stopLoadingAudit, loadingAudit, type LoadingProbe } from './loading';
+import { recordBuildDetail, recordRenderFrame, startTaskAudit, taskAudit } from './long-tasks';
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
 import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalPlatformPaintAudit, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
@@ -197,6 +199,8 @@ export class BusScene {
   private readonly chunkDataPending = new Map<string, Promise<ChunkData>>();
   /** 0.5.0 M2: present only for packs that declare bundles; null keeps the per-chunk path. */
   private readonly bundles: BundleStream | null = null;
+  /** 0.5.1: build chunk geometry in a Worker (`?build=worker`); null keeps it inline. */
+  private readonly geometryWorker: ChunkGeometryWorker | null = null;
   /**
    * First-drive bytes stay on the per-chunk path on purpose: a 2 km bundle is 16 chunks
    * and waiting for it would make the first drive slower on a slow link, which is the
@@ -212,8 +216,9 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main' } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker' } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
+    startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
     this.assetUrl = options.assetUrl;
     this.roadNames = options.roadNames;
@@ -222,6 +227,7 @@ export class BusScene {
     this.bundles = options.packs !== 'legacy' && Array.isArray(manifest.bundles) && manifest.bundles.length > 0
       ? new BundleStream(manifest.bundles, { parse: options.parse === 'worker' ? 'worker' : 'main' })
       : null;
+    this.geometryWorker = options.build === 'worker' ? new ChunkGeometryWorker() : null;
     this.landmarkIds = new Set(driving.landmarks.map(item => item.id));
     let mileage = 0; this.routeMileage.push(0);
     for (let index = 1; index < route.points.length; index++) {
@@ -1906,16 +1912,23 @@ export class BusScene {
     return promise;
   }
 
-  private buildChunk(data: ChunkData, detail: ChunkDetail) {
-    const started = performance.now();
+  private async buildChunk(data: ChunkData, detail: ChunkDetail) {
     const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
     // Stops belong to the active line, not to the shared spatial chunk store: the
     // longgang chunk pool only ever carried M288's stops, so M198/M584 had no kerbside
     // platform at all. Build each chunk's stops from the loaded route instead.
     const routeStops = this.route.stops.filter(stop => `${Math.floor(stop.x / this.manifest.chunkSize)},${Math.floor(stop.y / this.manifest.chunkSize)}` === data.key);
     const chunkData: ChunkData = { ...data, stops: routeStops };
-    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear);
-    recordMeshBuild(performance.now() - started);
+    let group: THREE.Group | null = null;
+    if (this.geometryWorker) {
+      const built = await this.geometryWorker.build({
+        data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds], detail,
+        clearRect: this.terminalClearRect, stopHeadings: [...this.stopHeadings],
+      });
+      // A Worker miss falls back to the inline path below; a chunk must never go missing.
+      if (built) group = this.assembleChunk(chunkData, detail, built.meshes);
+    }
+    if (!group) group = this.buildChunkInline(chunkData, detail);
     group.name = `500m chunk ${data.key}`;
     group.userData.detail = detail;
     setShadow(group, QUALITY[this.quality].shadows);
@@ -1923,6 +1936,40 @@ export class BusScene {
     this.scene.add(group);
     return group;
   }
+
+  /** Inline build: the 0.4.x path, kept as the fallback and the A/B control. */
+  private buildChunkInline(chunkData: ChunkData, detail: ChunkDetail) {
+    const started = performance.now();
+    const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
+    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear);
+    recordMeshBuild(performance.now() - started);
+    return group;
+  }
+
+  /**
+   * Worker build: wrap transferred buffers (no copy, normals already computed) and add
+   * the texture-bearing extras. Only the wrap costs main-thread time.
+   */
+  private assembleChunk(chunkData: ChunkData, detail: ChunkDetail, meshes: Parameters<typeof meshFromBuffers>[0][]) {
+    const started = performance.now();
+    const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
+    const group = new THREE.Group();
+    const wrapStarted = performance.now();
+    for (const mesh of meshes) group.add(meshFromBuffers(mesh, this.quality));
+    const wrapMs = performance.now() - wrapStarted;
+    let extrasMs = 0;
+    if (detail === 'full') {
+      const extrasStarted = performance.now();
+      const extras = buildChunkExtrasForData(chunkData, this.quality, this.landmarkIds, this.route.name, this.stopHeadings, skipStops ?? new Set(), this.terminalClearRect, this.terminalFacadeNear);
+      group.userData.facade = extras.userData.facade;
+      while (extras.children.length) group.add(extras.children[0]);
+      extrasMs = performance.now() - extrasStarted;
+    }
+    recordBuildDetail(wrapMs, extrasMs);
+    recordMeshBuild(performance.now() - started);
+    return group;
+  }
+
 
   /**
    * 0.3.5 loading gate. The canvas stays behind an opaque mask until the identity
@@ -2397,6 +2444,7 @@ export class BusScene {
 
   render(snapshot: BusSnapshot, dt: number, rawFrameSeconds = dt) {
     if (this.auditing) return;
+    const frameStart = performance.now();
     this.lastCameraDeltaSeconds = dt;
     const { x, y, heading } = snapshot;
     this.lastSnapshot = snapshot;
@@ -2458,9 +2506,17 @@ export class BusScene {
       this.horizon.visible = this.view !== 'overview';
     }
     if (!this.ownsDisplay && (this.renderer.domElement.width !== this.display.width || this.renderer.domElement.height !== this.display.height)) this.resize();
+    const prepareEnd = performance.now();
+    // 0.5.1 attribution: draw includes geometry/shader upload and software rasterisation.
     this.renderer.render(this.scene, this.camera);
+    const drawEnd = performance.now();
     this.displayContext.clearRect(0, 0, this.display.width, this.display.height);
     this.displayContext.drawImage(this.renderer.domElement, 0, 0, this.display.width, this.display.height);
+    recordRenderFrame({
+      start: frameStart, prepare: prepareEnd - frameStart, draw: drawEnd - prepareEnd, present: performance.now() - drawEnd,
+      geometries: this.renderer.info.memory.geometries, textures: this.renderer.info.memory.textures,
+      drawCalls: this.renderer.info.render.calls,
+    });
     if (rawFrameSeconds > 0 && rawFrameSeconds < 10) {
       this.frames[this.frameIndex] = rawFrameSeconds * 1000; this.frameIndex = (this.frameIndex + 1) % this.frames.length; this.frameCount = Math.min(this.frames.length, this.frameCount + 1);
     }
@@ -2568,7 +2624,46 @@ export class BusScene {
       ),
       /** 0.5.0 M2 transport report: bundle requests, Worker vs main-thread parses. */
       bundles: this.bundles?.stats() ?? null,
+      /** 0.5.1 main-thread budget: long tasks, LoAF blocking, per-chunk build time. */
+      mainThread: taskAudit(),
+      /** 0.5.1 Worker build report (null on the inline path). */
+      geometry: this.geometryWorker?.snapshot() ?? null,
       metrics: loadingAudit(),
+    };
+  }
+
+  /**
+   * 0.5.1 measurement entry (`?bench=1`). Read-only: it reports what the page already
+   * collected. The environment block exists so a number can never be mistaken for another
+   * machine's number (SwiftShader vs a real GPU differ by an order of magnitude).
+   */
+  /** Whether the player can drive yet (the panel polls this; it copies nothing). */
+  drivableAt() { return loadingAudit().metrics.drivableAt; }
+
+  benchReport() {
+    const gl = this.renderer.getContext();
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const connection = (navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
+    return {
+      schemaVersion: 1,
+      kind: 'carrick-bus-sim-bench',
+      collectedAt: new Date().toISOString(),
+      environment: {
+        userAgent: navigator.userAgent,
+        platform: navigator.platform ?? '',
+        devicePixelRatio: window.devicePixelRatio,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        webglRenderer: debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '',
+        webglVendor: debug ? String(gl.getParameter(debug.UNMASKED_VENDOR_WEBGL)) : '',
+        quality: this.quality,
+        network: connection
+          ? { effectiveType: connection.effectiveType ?? null, downlinkMbps: connection.downlink ?? null, rttMs: connection.rtt ?? null }
+          : null,
+        hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+      },
+      loading: loadingAudit().metrics,
+      mainThread: taskAudit(),
+      transport: { bundles: this.bundles?.stats() ?? null, geometry: this.geometryWorker?.snapshot() ?? null },
     };
   }
 
@@ -2590,6 +2685,7 @@ export class BusScene {
     this.disposed = true;
     this.resizeObserver?.disconnect(); this.stream.dispose();
     this.bundles?.dispose();
+    this.geometryWorker?.dispose();
     this.display.removeEventListener('pointerdown', this.pointerDownHandler);
     this.display.removeEventListener('pointermove', this.pointerMoveHandler);
     this.display.removeEventListener('pointerup', this.pointerUpHandler);

@@ -11,6 +11,8 @@
  * the masked state when the identity probe first sees a carriageway under the bus.
  */
 
+import { recordMeshBuildSample } from './long-tasks'
+
 export type LoadingCategory = string | null
 
 export interface LoadingSample {
@@ -153,6 +155,7 @@ export function recordFetch(networkMs: number, parseMs: number, bytes: number) {
 
 export function recordMeshBuild(buildMs: number) {
   metrics.meshBuildMs += buildMs
+  recordMeshBuildSample(buildMs)
 }
 
 /** Only loading-window frame gaps count towards the "main thread blocked" figure. */

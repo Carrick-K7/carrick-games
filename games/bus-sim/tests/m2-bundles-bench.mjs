@@ -31,6 +31,7 @@ const flag = (name, fallback) => {
 const QUICK = args.includes('--quick');
 const ROUNDS = Number(flag('--rounds', QUICK ? 1 : 3));
 const ONLY = flag('--only', null);
+const MODE_ONLY = flag('--mode', null);
 
 const Mbps = value => (value * 1024 * 1024) / 8; // bytes per second for CDP
 const NETWORKS = {
@@ -41,6 +42,7 @@ const NETWORKS = {
 const MODES = {
   bundles: '/#/bus-sim',
   'bundles-main': '/?parse=main#/bus-sim',
+  'build-worker': '/?build=worker#/bus-sim',
   legacy: '/?packs=legacy#/bus-sim',
 };
 
@@ -82,7 +84,7 @@ async function measure(browser, { network, mode, warm }) {
   const read = () => page.evaluate(() => {
     const audit = (window.__CARRICK_BUS_SIM_AUDIT__)?.loadingAudit?.();
     if (!audit) return null;
-    return { scene: audit.scene, metrics: audit.metrics };
+    return { scene: audit.scene, metrics: audit.metrics, mainThread: audit.mainThread ?? audit.scene?.mainThread ?? null };
   });
   const url = `${BASE}${MODES[mode]}`;
   if (warm) {
@@ -119,6 +121,15 @@ async function measure(browser, { network, mode, warm }) {
     fetchMs: round(m.fetchMs),
     meshBuildMs: round(m.meshBuildMs),
     bundles: atEnd.scene?.bundles ?? null,
+    mainThread: atEnd.mainThread ? {
+      longTasks: atEnd.mainThread.longTaskStats,
+      loafBlocking: atEnd.mainThread.loafBlockingStats,
+      meshBuilds: atEnd.mainThread.meshBuilds,
+      frames: atEnd.mainThread.frames,
+      frameSegments: atEnd.mainThread.frameSegments,
+      slowFrames: (atEnd.mainThread.slowFrames ?? []).slice(0, 5),
+      topLoaf: atEnd.mainThread.loaf.slice().sort((a, b) => b.blockingDuration - a.blockingDuration).slice(0, 5),
+    } : null,
     pageErrors,
   };
 }
@@ -140,6 +151,7 @@ async function main() {
       for (const [networkName, network] of Object.entries(NETWORKS)) {
         if (ONLY && networkName !== ONLY) continue;
         for (const mode of Object.keys(MODES)) {
+          if (MODE_ONLY && mode !== MODE_ONLY) continue;
           for (const warm of [false, true]) {
             for (let index = 0; index < ROUNDS; index += 1) {
               const result = await measure(browser, { network, mode, warm });
@@ -147,7 +159,10 @@ async function main() {
               console.log(`${networkName.padEnd(11)} ${mode.padEnd(7)} ${warm ? 'warm' : 'cold'} #${index + 1}: ` +
                 `drivable ${result.drivableS}s, all ${result.allChunksS}s, ` +
                 `first-drive ${Math.round(result.drivableBytes / 1024)}KB/${result.drivableRequests} req, ` +
-                `total ${Math.round(result.totalBytes / 1024)}KB/${result.totalRequests} req`);
+                `total ${Math.round(result.totalBytes / 1024)}KB/${result.totalRequests} req, ` +
+                `build p50/p95/max ${result.mainThread?.meshBuilds?.p50}/${result.mainThread?.meshBuilds?.p95}/${result.mainThread?.meshBuilds?.max}ms, ` +
+                `loaf block p95/max ${result.mainThread?.loafBlocking?.p95}/${result.mainThread?.loafBlocking?.max}ms, ` +
+                `geometry ${result.scene?.geometry?.workerBuilds ?? 0}/${result.scene?.geometry?.builds ?? 0} worker builds`);
             }
           }
         }
@@ -158,6 +173,7 @@ async function main() {
     const summary = [];
     for (const network of Object.keys(NETWORKS)) {
       for (const mode of Object.keys(MODES)) {
+        if (MODE_ONLY && mode !== MODE_ONLY) continue;
         for (const load of ['cold', 'warm']) {
           const rows = results.filter(item => item.network === network && item.mode === mode && item.load === load);
           if (!rows.length) continue;
@@ -176,7 +192,8 @@ async function main() {
     }
     const report = { generatedAt: new Date().toISOString(), rounds: ROUNDS, results, summary };
     mkdirSync(OUT_DIR, { recursive: true });
-    const path = resolve(OUT_DIR, QUICK ? 'bundles-bench-quick.json' : 'bundles-bench.json');
+    const suffix = [MODE_ONLY ? `-${MODE_ONLY}` : '', ONLY ? `-${ONLY}` : '', QUICK ? '-quick' : ''].join('');
+    const path = resolve(OUT_DIR, `bundles-bench${suffix}.json`);
     writeFileSync(path, `${JSON.stringify(report, null, 2)}\n`);
     console.log('\n|--- network | mode | load | drivable s | all s | first-drive KB | first-drive req | total KB | total req |');
     for (const row of summary) {

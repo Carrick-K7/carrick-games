@@ -9,6 +9,7 @@ import { PAINT_Y, ROAD_BASE_Y } from './surfaces';
 import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSurfaceY as planRoadSurfaceY } from '../scripts/road-surface.mjs';
 import { planStreetFurniture } from './street-furniture';
 import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
+import { recordExtrasDetail } from './long-tasks';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -60,7 +61,16 @@ function buildingTexture(size: number) {
   texture.userData.shared = true;
   buildingTextureCache.set(size, texture); return texture;
 }
+/**
+ * 0.5.1: materials are per (kind, quality) and were rebuilt on every stop body — 15
+ * allocations per stop, dozens per full chunk. They are immutable, so share them and let
+ * scene.disposeMaterial skip them (userData.shared).
+ */
+const materialCache = new Map<string, THREE.Material>();
 function material(kind: MaterialKind, quality: QualityLevel) {
+  const cacheKey = `${kind}|${quality}`;
+  const cached = materialCache.get(cacheKey);
+  if (cached) return cached;
   const settings = QUALITY[quality];
   const color = COLORS[kind];
   let result: THREE.Material;
@@ -81,15 +91,23 @@ function material(kind: MaterialKind, quality: QualityLevel) {
   // 700 m overview without ever floating it above the road.
   const factor = kind === 'white' || kind === 'yellow' ? -4 : kind === 'asphalt' ? 1 : kind === 'asphalt-base' ? 2 : 0;
   if (factor) { result.polygonOffset = true; result.polygonOffsetFactor = factor; result.polygonOffsetUnits = factor; }
+  result.userData.shared = true;
+  materialCache.set(cacheKey, result);
   return result;
 }
+const buildingMaterialCache = new Map<string, THREE.Material>();
 function buildingMaterial(kind: MaterialKind, quality: QualityLevel) {
+  const cacheKey = `${kind}|${quality}`;
+  const cached = buildingMaterialCache.get(cacheKey);
+  if (cached) return cached;
   const settings = QUALITY[quality];
   const map = settings.buildingDetail >= 1 ? buildingTexture(settings.textureSize) : null;
-  if (settings.materialTier !== 'lambert') {
-    return new THREE.MeshStandardMaterial({ color: map ? 0xffffff : COLORS[kind], map, roughness: 0.82, metalness: 0.03, envMapIntensity: settings.environmentIntensity });
-  }
-  return new THREE.MeshLambertMaterial({ color: map ? 0xffffff : COLORS[kind], map });
+  const result = settings.materialTier !== 'lambert'
+    ? new THREE.MeshStandardMaterial({ color: map ? 0xffffff : COLORS[kind], map, roughness: 0.82, metalness: 0.03, envMapIntensity: settings.environmentIntensity })
+    : new THREE.MeshLambertMaterial({ color: map ? 0xffffff : COLORS[kind], map });
+  result.userData.shared = true;
+  buildingMaterialCache.set(cacheKey, result);
+  return result;
 }
 
 export interface RecordedPiece {
@@ -155,21 +173,68 @@ class MeshBuilder {
     geometry.computeVertexNormals();
     return geometry;
   }
+  /**
+   * 0.5.1 M2: the same geometry as `build()`, but as transferable buffers. Normals are
+   * computed here, on whichever thread runs this, so the Worker carries the whole cost.
+   */
+  buildData(name: string, kind: MaterialKind): MeshData | null {
+    const geometry = this.build();
+    if (!geometry) return null;
+    const buffers = buffersOf(geometry);
+    geometry.dispose();
+    return { kind, name, ...buffers };
+  }
 }
-function mergeInto(builder: MeshBuilder, kind: MaterialKind, quality: QualityLevel, name: string) {
+
+/** One merged, indexed-or-not mesh as plain buffers; `indices === null` means draw-arrays order. */
+export interface MeshBuffers {
+  positions: Float32Array;
+  normals: Float32Array;
+  indices: Uint16Array | Uint32Array | null;
+}
+export interface MeshData extends MeshBuffers {
+  kind: MaterialKind;
+  name: string;
+}
+
+function buffersOf(geometry: THREE.BufferGeometry): MeshBuffers {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const positions = position.array as Float32Array;
+  const normals = normal ? normal.array as Float32Array : new Float32Array(positions.length);
+  const index = geometry.getIndex();
+  return { positions, normals, indices: index ? index.array as Uint16Array | Uint32Array : null };
+}
+
+/** Sink used by the Worker path: geometry data is emitted instead of Three.js meshes. */
+export type MeshSink = (mesh: MeshData) => void;
+function mergeInto(builder: MeshBuilder, kind: MaterialKind, quality: QualityLevel, name: string, sink?: MeshSink) {
+  if (sink) { const data = builder.buildData(name, kind); if (data) sink(data); return null; }
   const geometry = builder.build();
   if (!geometry) return null;
   const mesh = new THREE.Mesh(geometry, material(kind, quality));
   mesh.name = name; return mesh;
 }
-function mergeMeshList(geometries: THREE.BufferGeometry[], kind: MaterialKind, quality: QualityLevel, name: string) {
+function mergeMeshList(geometries: THREE.BufferGeometry[], kind: MaterialKind, quality: QualityLevel, name: string, sink?: MeshSink) {
   if (!geometries.length) return null;
   const merged = mergeGeometries(geometries, false);
   for (const geometry of geometries) geometry.dispose();
   if (!merged) return null;
   merged.computeVertexNormals();
+  if (sink) { sink({ kind, name, ...buffersOf(merged) }); merged.dispose(); return null; }
   const mesh = new THREE.Mesh(merged, material(kind, quality));
   mesh.name = name; return mesh;
+}
+
+/** 0.5.1: rebuild a mesh from Worker buffers without recomputing normals. */
+export function meshFromBuffers(data: MeshData, quality: QualityLevel) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  if (data.indices) geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  const mesh = new THREE.Mesh(geometry, material(data.kind, quality));
+  mesh.name = data.name;
+  return mesh;
 }
 function world(p: THREE.Vector2, y: number) { return new THREE.Vector3(p.x, y, -p.y); }
 function worldDirection(direction: THREE.Vector2) { return new THREE.Vector3(direction.x, 0, -direction.y); }
@@ -558,7 +623,30 @@ function roadText(text: string) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
   return mesh;
 }
-function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder, lineName: string) {
+function addStopBayPaint(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, white: MeshBuilder) {
+  if (settings.stopDetail < 1) return;
+  const tangent = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
+  const right = new THREE.Vector2(Math.sin(heading), -Math.cos(heading));
+  const anchor = new THREE.Vector2(stop.anchorX ?? stop.x, stop.anchorY ?? stop.y);
+  const terminal = stopIsTerminal(stop.name);
+  const spec = stopBodySpec({ terminal, detail: settings.stopDetail, sidewalkDepth: sidewalkWidth('primary', settings) });
+  const { length } = spec;
+  const laneHalf = Math.max(1.5, (stop.laneWidth ?? 3.5) / 2);
+  const bay = anchor.clone().addScaledVector(right, Math.max(0.6, laneHalf - 0.75));
+  const tangentLine = (lateral: number, along: number) => bay.clone().addScaledVector(right, lateral).addScaledVector(tangent, along);
+  const addBayQuad = (a: THREE.Vector2, b: THREE.Vector2, halfWidth: number) => {
+    const dx = b.x - a.x, dy = b.y - a.y, length2 = Math.hypot(dx, dy) || 1;
+    const renderedHalf = halfWidth * markingWidthScale;
+    const px = -dy / length2 * renderedHalf, py = dx / length2 * renderedHalf;
+    white.polygon([world(new THREE.Vector2(a.x + px, a.y + py), MARK_Y + 0.004), world(new THREE.Vector2(b.x + px, b.y + py), MARK_Y + 0.004), world(new THREE.Vector2(b.x - px, b.y - py), MARK_Y + 0.004), world(new THREE.Vector2(a.x - px, a.y - py), MARK_Y + 0.004)]);
+  };
+  const halfLength = length / 2 + 1.2;
+  for (const lateral of [0.55, -0.45]) addBayQuad(tangentLine(lateral, -halfLength), tangentLine(lateral, halfLength), 0.06);
+  addBayQuad(tangentLine(-0.45, -halfLength), tangentLine(0.55, -halfLength), 0.06);
+  addBayQuad(tangentLine(-0.45, halfLength), tangentLine(0.55, halfLength), 0.06);
+}
+
+function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder | null, lineName: string) {
   const tangent = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
   const right = new THREE.Vector2(Math.sin(heading), -Math.cos(heading));
   const anchor = new THREE.Vector2(stop.anchorX ?? stop.x, stop.anchorY ?? stop.y);
@@ -641,27 +729,7 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, spec.bench.boardHeight, 0.08), material('metal', quality));
     leg.position.set(benchX, spec.platformTopY + spec.bench.boardHeight / 2, z); mount.add(category(leg, '候车座椅'));
   }
-  if (settings.stopDetail >= 1) {
-    // The bay paint belongs to the lane edge, not the platform centre.
-    const bay = anchor.clone().addScaledVector(right, Math.max(0.6, laneHalf - 0.75));
-    const tangentLine = (lateral: number, along: number) => bay.clone().addScaledVector(right, lateral).addScaledVector(tangent, along);
-    const addBayQuad = (a: THREE.Vector2, b: THREE.Vector2, halfWidth: number) => {
-      const dx = b.x - a.x, dy = b.y - a.y, length2 = Math.hypot(dx, dy) || 1;
-      const renderedHalf = halfWidth * markingWidthScale;
-      const px = -dy / length2 * renderedHalf, py = dx / length2 * renderedHalf;
-      white.polygon([world(new THREE.Vector2(a.x + px, a.y + py), MARK_Y + 0.004), world(new THREE.Vector2(b.x + px, b.y + py), MARK_Y + 0.004), world(new THREE.Vector2(b.x - px, b.y - py), MARK_Y + 0.004), world(new THREE.Vector2(a.x - px, a.y - py), MARK_Y + 0.004)]);
-    };
-    const halfLength = length / 2 + 1.2;
-    for (const lateral of [0.55, -0.45]) addBayQuad(tangentLine(lateral, -halfLength), tangentLine(lateral, halfLength), 0.06);
-    addBayQuad(tangentLine(-0.45, -halfLength), tangentLine(0.55, -halfLength), 0.06);
-    addBayQuad(tangentLine(-0.45, halfLength), tangentLine(0.55, halfLength), 0.06);
-    if (settings.stopDetail >= 2) {
-      const text = roadText('公交 BUS');
-      text.position.copy(world(tangentLine(-0.1, 0), MARK_Y + 0.009));
-      text.rotation.set(-Math.PI / 2, 0, -Math.atan2(tangent.y, tangent.x));
-      group.add(text);
-    }
-  }
+  if (white) addStopBayPaint(stop, heading, settings, white);
   return group;
 }
 
@@ -707,7 +775,7 @@ function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: Qualit
   return group;
 }
 
-function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>) {
+function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>, sink?: MeshSink) {
   const groups = new Map<MaterialKind, THREE.BufferGeometry[]>();
   for (const building of buildings) {
     if (excluded.has(building.id) || building.polygon.length < 3) continue;
@@ -723,7 +791,7 @@ function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, exclu
   }
   const group = new THREE.Group(); group.name = 'buildings';
   for (const [kind, geometries] of groups) {
-    const mesh = mergeMeshList(geometries, kind, quality, `buildings ${kind}`);
+    const mesh = mergeMeshList(geometries, kind, quality, `buildings ${kind}`, sink);
     if (mesh) { mesh.material = buildingMaterial(kind, quality); group.add(mesh); }
   }
   return group;
@@ -905,21 +973,36 @@ export function collectChunkSurfacePieces(data: ChunkData, quality: QualityLevel
   return pieces;
 }
 
-export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null) {
+/** 0.5.1: one place for the clearRect building filter, shared by both build paths. */
+function clearedBuildings(buildings: BuildingBlock[], clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null) {
+  if (!clearRect) return buildings;
+  return buildings.filter(building => {
+    const xs = building.polygon.map(point => point.x);
+    const ys = building.polygon.map(point => point.y);
+    const overlaps = Math.max(...xs) >= clearRect.minX && Math.min(...xs) <= clearRect.maxX
+      && Math.max(...ys) >= clearRect.minY && Math.min(...ys) <= clearRect.maxY;
+    return !overlaps;
+  });
+}
+
+/**
+ * 0.5.1 M2: the geometry-heavy body of one chunk as plain buffers. Everything here is
+ * Worker-safe (Three.js math only, no DOM, no materials). `buildChunkDetails` and the
+ * Worker both call this, so the shipped geometry cannot drift between the two paths.
+ */
+export function buildChunkGeometryInto(
+  data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>,
+  detail: 'full' | 'medium', clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null,
+  stopHeadings: ReadonlyMap<string, number>, sink: MeshSink,
+): { runs: Run[] } {
   const settings = QUALITY[quality];
-  const group = new THREE.Group(); group.name = `street details ${data.key}`;
   const network = buildNetwork(data.roads);
   const roadPieces: RecordedPiece[] = [];
   const asphalt = new MeshBuilder(piece => roadPieces.push(piece), 'asphalt');
   const junctionBase = new MeshBuilder(piece => roadPieces.push(piece), 'base');
   buildRoadSurface(network, asphalt, junctionBase);
-  const asphaltMesh = mergeInto(asphalt, 'asphalt', quality, 'road surface');
-  if (asphaltMesh) group.add(asphaltMesh);
-  const junctionMesh = mergeInto(junctionBase, 'asphalt-base', quality, 'junction base');
-  if (junctionMesh) group.add(junctionMesh);
-
-  // Sidewalk bands from neighbouring roads can fold across a carriageway at sharp corners.
-  // Clip them against the chunk's own asphalt so no light slab is ever drawn on the road.
+  mergeInto(asphalt, 'asphalt', quality, 'road surface', sink);
+  mergeInto(junctionBase, 'asphalt-base', quality, 'junction base', sink);
   const blocked = asphalBlocker(roadPieces);
   const [gx, gy] = data.key.split(',').map(Number);
   const clip = { minX: gx * 500, maxX: (gx + 1) * 500, minY: gy * 500, maxY: (gy + 1) * 500 };
@@ -929,31 +1012,67 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
   const marking = markingSpec();
   const junctionHulls = [...network.junctions.values()].map(junction => junction.hull);
   for (const run of runs) buildMarkings(run, settings, marking, junctionHulls, white, yellow);
-  // Bus-stop bays paint into the same white marking batch, so they must be built before it is merged.
-  // 0.4.5: the 皇庭广场 terminal builds its own platform, so the kerbside platform is skipped there.
-  const stopGroups = data.stops.filter(stop => !skipStops.has(stop.id)).map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, white, lineName));
+  // Bus-stop bay paint belongs to this geometry batch; the stop bodies themselves need
+  // canvas textures, so they stay wherever buildChunkDetails is composed.
+  for (const stop of data.stops) addStopBayPaint(stop, stopHeadings.get(stop.id) ?? 0, settings, white);
   for (const [builder, kind, name] of [[sidewalk, 'sidewalk', 'sidewalks'], [curb, 'curb', 'kerbs'], [white, 'white', 'lane markings'], [yellow, 'yellow', 'centre line']] as const) {
-    const mesh = mergeInto(builder, kind, quality, name);
-    if (mesh) group.add(mesh);
+    mergeInto(builder, kind, quality, name, sink);
   }
+  if (detail === 'full') buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds), sink);
+  return { runs };
+}
 
+/**
+ * 0.5.1 M2: the texture-bearing part of a full-detail chunk (stop bodies, near-facade
+ * window bands, furniture). It stays on the main thread in both build paths; the Worker
+ * only carries geometry. `runs` comes from buildChunkGeometryInto so the two never drift.
+ */
+export function buildChunkExtras(
+  data: ChunkData, runs: Run[], quality: QualityLevel, landmarkIds: ReadonlySet<string>,
+  lineName: string, stopHeadings: ReadonlyMap<string, number>, skipStops: ReadonlySet<string>,
+  clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null,
+  facadeNear: FacadeNear | null,
+) {
+  const settings = QUALITY[quality];
+  const group = new THREE.Group(); group.name = `street extras ${data.key}`;
+  const stopsStarted = performance.now();
+  const stopGroups = data.stops.filter(stop => !skipStops.has(stop.id)).map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, null, lineName));
+  const stopsMs = performance.now() - stopsStarted;
+  const facadeStarted = performance.now();
+  const buildings = clearedBuildings(data.buildings, clearRect);
+  const facades = buildNearWindowBands(buildings, new Set(landmarkIds), facadeNear);
+  if (facades.mesh) group.add(facades.mesh);
+  const facadeMs = performance.now() - facadeStarted;
+  group.userData.facade = { nearBuildings: facades.nearBuildings, banded: facades.banded, bands: facades.bands };
+  for (const stopGroup of stopGroups) group.add(stopGroup);
+  const furnitureStarted = performance.now();
+  group.add(buildFurniture(runs, data.stops, settings, quality, data.key));
+  recordExtrasDetail(stopsMs, facadeMs, performance.now() - furnitureStarted);
+  return group;
+}
+
+/** Extras only, for the Worker path: rebuilds the network here so the Worker never has
+ *  to serialise its junction/run graph. Full-detail chunks are the few around the bus. */
+export function buildChunkExtrasForData(
+  data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>, lineName: string,
+  stopHeadings: ReadonlyMap<string, number>, skipStops: ReadonlySet<string>,
+  clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null, facadeNear: FacadeNear | null,
+) {
+  const network = buildNetwork(data.roads);
+  return buildChunkExtras(data, buildRuns(network), quality, landmarkIds, lineName, stopHeadings, skipStops, clearRect, facadeNear);
+}
+
+export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null) {
+  const group = new THREE.Group(); group.name = `street details ${data.key}`;
+  // 0.5.1: geometry comes through the shared buffer path even on the main thread, so the
+  // Worker path and this path build the exact same vertices and normals.
+  const meshes: MeshData[] = [];
+  const { runs } = buildChunkGeometryInto(data, quality, landmarkIds, detail, clearRect, stopHeadings, mesh => meshes.push(mesh));
+  for (const mesh of meshes) group.add(meshFromBuffers(mesh, quality));
   if (detail === 'full') {
-    // 0.4.5: the 皇庭广场 terminal occupies the footprint of an OSM podium block; the
-    // block is cleared so the 架空层 station and its 4.3 m deck are visible instead of
-    // being buried inside an opaque 9 m box.
-    const buildings = clearRect ? data.buildings.filter(building => {
-      const xs = building.polygon.map(point => point.x);
-      const ys = building.polygon.map(point => point.y);
-      const overlaps = Math.max(...xs) >= clearRect.minX && Math.min(...xs) <= clearRect.maxX
-        && Math.max(...ys) >= clearRect.minY && Math.min(...ys) <= clearRect.maxY;
-      return !overlaps;
-    }) : data.buildings;
-    group.add(buildBuildings(buildings, quality, landmarkIds));
-    const facades = buildNearWindowBands(buildings, landmarkIds, facadeNear);
-    if (facades.mesh) group.add(facades.mesh);
-    group.userData.facade = { nearBuildings: facades.nearBuildings, banded: facades.banded, bands: facades.bands };
-    for (const stopGroup of stopGroups) group.add(stopGroup);
-    group.add(buildFurniture(runs, data.stops, settings, quality, data.key));
+    const extras = buildChunkExtras(data, runs, quality, landmarkIds, lineName, stopHeadings, skipStops, clearRect, facadeNear);
+    group.userData.facade = extras.userData.facade;
+    while (extras.children.length) group.add(extras.children[0]);
   }
   return group;
 }

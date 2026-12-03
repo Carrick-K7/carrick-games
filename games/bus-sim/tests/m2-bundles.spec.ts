@@ -31,8 +31,9 @@ interface BundleStats {
   bundles: number; loaded: number; requests: number; workerParses: number; mainParses: number;
   fallbackParses: number; workerFailures: number; workerActive: boolean; bytes: number;
 }
+interface GeometryStats { builds: number; workerBuilds: number; failures: number; workerMs: number; active: boolean; broken: boolean }
 interface LoadingSnapshot {
-  scene: { dataLoaded: number; dataTotal: number; meshed: number; bundles: BundleStats | null };
+  scene: { dataLoaded: number; dataTotal: number; meshed: number; bundles: BundleStats | null; geometry: GeometryStats | null };
   metrics: { drivableAt: number | null; allChunksAt: number | null; drivableBytes: number; drivableRequests: number; bytes: number; requests: number };
 }
 
@@ -150,4 +151,75 @@ test('both transports load the same chunk set and mesh the same start frame', as
   // The mesh count is captured at the same point in both runs (all chunk data loaded).
   // It may differ by streaming state, so the invariant is bounded, not exact.
   expect(Math.abs(bundled.scene.meshed - legacy.scene.meshed)).toBeLessThanOrEqual(2);
+});
+
+test('?build=worker constructs chunk geometry off the main thread', async ({ page }) => {
+  test.setTimeout(300_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(String(error)));
+  await load(page, '/?build=worker#/bus-sim');
+  await waitAllChunks(page);
+  const audit = await loadingAudit(page);
+  expect(audit.scene.geometry).not.toBeNull();
+  const geometry = audit.scene.geometry!;
+  expect(geometry.active).toBe(true);
+  expect(geometry.failures).toBe(0);
+  expect(geometry.workerBuilds).toBeGreaterThan(10);
+  expect(geometry.workerBuilds).toBe(geometry.builds);
+  expect(audit.scene.dataLoaded).toBe(audit.scene.dataTotal);
+  expect(pageErrors).toHaveLength(0);
+});
+
+test('a broken geometry Worker falls back to the inline build and still plays', async ({ page }) => {
+  test.setTimeout(300_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(String(error)));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'Worker', {
+      configurable: true,
+      get() { return function BlockedWorker() { throw new Error('Worker is blocked for this test'); }; },
+    });
+  });
+  await load(page, '/?build=worker#/bus-sim');
+  await waitAllChunks(page);
+  const audit = await loadingAudit(page);
+  // The geometry Worker cannot start, so every chunk must come from the inline path.
+  expect(audit.scene.dataLoaded).toBe(audit.scene.dataTotal);
+  expect(audit.scene.bundles).not.toBeNull();
+  expect(pageErrors).toHaveLength(0);
+});
+
+test('a normal load attaches no measurement UI and requests no bench chunk', async ({ page }) => {
+  test.setTimeout(200_000);
+  const paths = packPaths(page);
+  await load(page, '/#/bus-sim');
+  await expect(page.locator('[data-bus="bench-panel"]')).toHaveCount(0);
+  expect(paths.filter(path => path.includes('bench-panel'))).toHaveLength(0);
+});
+
+test('?bench=1 reports one copyable JSON with the environment identity', async ({ page }) => {
+  test.setTimeout(240_000);
+  const paths = packPaths(page);
+  await load(page, '/?bench=1#/bus-sim');
+  await expect(page.locator('[data-bus="bench-panel"]')).toHaveCount(1);
+  await page.waitForFunction(() => {
+    const output = document.querySelector('[data-bus="bench-panel"] pre');
+    return Boolean(output?.textContent && output.textContent.length > 100);
+  }, undefined, { timeout: 90_000 });
+  const report = JSON.parse(await page.evaluate(() => document.querySelector('[data-bus="bench-panel"] pre')!.textContent ?? '{}'));
+  expect(report.kind).toBe('carrick-bus-sim-bench');
+  expect(report.schemaVersion).toBe(1);
+  // Environment identity: a number without this cannot be attributed to a machine.
+  expect(typeof report.environment.userAgent).toBe('string');
+  expect(report.environment.userAgent.length).toBeGreaterThan(10);
+  expect(typeof report.environment.webglRenderer).toBe('string');
+  expect(report.environment.devicePixelRatio).toBeGreaterThan(0);
+  expect(report.environment.quality).toBeTruthy();
+  // Segment distributions are the release's evidence, not just the frame total.
+  for (const segment of ['prepare', 'draw', 'present']) {
+    const stats = report.mainThread.frameSegments[segment];
+    expect(stats.count, `${segment} sample count`).toBeGreaterThan(0);
+    expect(stats.max).toBeGreaterThanOrEqual(stats.p95);
+  }
+  expect(paths.filter(path => path.includes('bench-panel')).length).toBeGreaterThan(0);
 });
