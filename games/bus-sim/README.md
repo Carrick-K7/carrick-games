@@ -1,4 +1,37 @@
-# Carrick Bus Sim · 深圳公交（0.4.25）
+# Carrick Bus Sim · 深圳公交（0.5.0）
+
+## 0.5.0：M2 加载主干（2 km 合包 + 解析 A/B，W88 第一版）
+
+**A. 传输层：2 km × 2 km 合包，几何与审计不动。** `build-packs.mjs` 把 500 m chunk 按 `floor(x/4), floor(y/4)` 聚成网络包（每包 ≤16 块）：M288 268 块 → **30 包**，龙岗（M198/M584 共用）417 块 → **47 包**。包内是 chunk 对象的原样内联；`packs/<chunk>.json` **逐字节未动**（716 个文件的 sha256 与 0.4.27 相同），继续作为回退路径。manifest 新增 `bundles`（key/url/chunk keys/bytes/sha256）和每条 chunk 的 `bundle` 字段；`validateBundles()` 在加载时强制「每块恰好属于一个包、包内 chunk 必须落在本包 2 km 组内、receipt 合法」，不合法直接拒绝，不悄悄用错包。单包 gzip 后中位 **29 KB（M288）/ 20 KB（龙岗）**，p90 **109 / 107 KB**，最大 **158 / 282 KB**。
+
+**B. 首屏仍走单文件，合包只服务后台填充。** 第一版让首屏也等整包，实测弱网可驾驶 **10.1 s → 12.4 s**：首屏只需要车下 500 m 块（36 KB），却要等 16 块（581 KB）。所以 `bundlePhase` 之前（首帧到可驾驶）继续逐 chunk 请求，可驾驶后才切 bundle 并优先加载起点包（preload 按到车距离排序）。结果：**首屏可驾驶字节 36 KB、请求 1 个，与 0.4.27 完全相同**（方案里预判的 +22 KB 代价归零），全部加载的请求数 **268 → 34**。
+
+**C. 解析默认主线程，Worker 保留为 A/B 与 0.5.1 构网载体。** 大肥鱼要的「单 Worker 解析」先实现并测了：Worker 只做 decode+parse+校验，主线程 fetch 后把 buffer 交给它，回传按 chunk 拆开的对象。三组网络 A/B 里 Worker 回传在主线程构网/渲染繁忙时被放大，**主线程 parse 全面更快**（光纤 3.11 s vs 3.32 s）。因此默认 `parse=main`；`?parse=worker` 保留同一条 Worker 路径做对照，Worker 失败/超时/不存在都会**降级为主线程 parse**，这条兜底有真跑过的浏览器用例。0.5.1 把构网搬进 Worker、顶点数据 transfer 后，Worker 才有收益。
+
+**D. 三组网络实测（3 轮中位数，Playwright + CDP 按 context 限速，不动宿主网络）。**
+
+| 网络 | 模式 | 可驾驶 冷/热 (s) | 全部加载 冷/热 (s) | 首屏可驾驶字节 | 全部请求 |
+|---|---|---|---|---|---|
+| 无限带宽 | 合包（主线程 parse） | 1.126 / 1.129 | **3.110 / 3.003** | 36 KB | **34** |
+| 无限带宽 | 逐块（0.4.27 路径） | 1.167 / 1.137 | 5.877 / 5.898 | 36 KB | 268 |
+| 4G 8 Mbps / 80 ms | 合包 | 3.793 / 3.436 | 12.403 / 11.523 | 36 KB | **34** |
+| 4G 8 Mbps / 80 ms | 逐块 | 3.433 / 3.412 | 11.782 / 11.870 | 36 KB | 268 |
+| 弱网 2 Mbps / 300 ms | 合包 | 10.138 / 10.150 | **40.204 / 40.131** | 36 KB | **34** |
+| 弱网 2 Mbps / 300 ms | 逐块 | 10.153 / 10.103 | 41.385 / 41.260 | 36 KB | 268 |
+
+结论说清楚：**首屏零退化**；全部加载在无限带宽 **-47%**、弱网 **-2.9%**、4G 在噪声内（冷 12.4 vs 11.8、热 11.5 vs 11.9，两轮方向相反）。弱网只赚 3% 的原因写在数字里：2 Mbps 下 7.4 MB 带宽时间约 29.6 s 是主项，请求 RTT 收益被它吃掉；合包还多下 184 KB（首屏已下的起点 chunk 在整包里重复），抵消约 0.7 s。4G/Wi-Fi 真实用户这条改动基本持平，收益集中在高带宽/高 RTT 场景与请求数本身。
+
+**E. 回退四层（同一 release 内可真切）。** ① manifest 无 `bundles` → 自动逐 chunk（旧包可直接跑）；② `?packs=legacy` 强制逐 chunk；③ Worker 不可用/报错/超时 → 主线程 parse 同一份字节；④ 生产回滚到 0.4.27 entry（仍在线上）。包按 `<version>/<revision>/packs/` 隔离、内容不可变，**绝不在同一 revision 目录内原地换包**（Sentinel 的缓存约束）。
+
+**F. 审计。** 新增 77 个 bundle 改写了 `public/packs/*.json` 输入哈希，按既有流程重跑全量 `MAP_AUDIT=1` 生成 `audit-0.5.0.json`：**16 项 totals 与 0.4.25 逐项相同**（0 diff），render 82,902 样本 0 差异；只换 `audit-thresholds.json` 指针，阈值与口径未动。
+
+**断言**：
+- `tests/bundle-format.test.ts`：载荷契约（schema/chunkSize/数量/未声明/重复/缺失/非法 payload）。
+- `tests/bundles.test.ts`：并发只 fetch 一次、timing 只记首个消费者、主线程 parse、Worker 崩溃/拒绝降级、abort 提前返回但整包仍落、dispose 后拒绝新工作。
+- `tests/bundle-packs.test.ts`：六个 manifest × 全部 bundle 与 chunk 文件逐条深等、字节/sha256 receipt 匹配、每块恰好一个包、per-chunk 回退文件仍在；`validateBundles` 的 10 条拒绝路径。
+- `tests/m2-bundles.spec.ts`：默认路径首屏 ≤4 个单文件请求、其余全是 bundle、首屏字节 <200 KB；`?packs=legacy` 回到 268 请求；`?parse=worker` 与主线程结果一致；**Worker 被禁用时真跑降级仍可驾驶**；两条路径 chunk 集合一致。
+- `games/bus-sim/tests/m2-bundles-bench.mjs`：三组网络 × 三个模式 × 冷热 × 3 轮的复跑脚本（`node tests/with-browser-lock.mjs node games/bus-sim/tests/m2-bundles-bench.mjs`），证据在 `docs/bus-m2-bundles/bundles-bench-0.5.0.json`。
+
 
 ## 0.4.25：运行期标签三分（建筑/当前道路/路口横路）+ 手机复位键（W79）
 
