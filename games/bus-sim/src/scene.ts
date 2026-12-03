@@ -9,6 +9,8 @@ import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
 import { buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
+import { releaseIdentity } from './release-identity';
+import { labelStatsSnapshot } from './labels';
 import { buildLandmarks, buildSignalWorld, updateSignalLights, type SignalWorld } from './global-details';
 import { disposeLabelTextures } from './labels';
 import { QUALITY, isQuality, pickQualityByRenderer, type QualityLevel } from './quality';
@@ -2644,9 +2646,13 @@ export class BusScene {
     const gl = this.renderer.getContext();
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     const connection = (navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number; rtt?: number } }).connection;
+    const identity = releaseIdentity(import.meta.url);
     return {
       schemaVersion: 1,
       kind: 'carrick-bus-sim-bench',
+      /** Must equal the catalog entry: a report with another revision is void. */
+      version: identity.version,
+      revision: identity.revision,
       collectedAt: new Date().toISOString(),
       environment: {
         userAgent: navigator.userAgent,
@@ -2664,6 +2670,7 @@ export class BusScene {
       loading: loadingAudit().metrics,
       mainThread: taskAudit(),
       transport: { bundles: this.bundles?.stats() ?? null, geometry: this.geometryWorker?.snapshot() ?? null },
+      labels: labelStatsSnapshot(),
     };
   }
 

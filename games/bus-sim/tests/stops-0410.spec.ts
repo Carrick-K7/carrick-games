@@ -46,8 +46,14 @@ async function jumpTo(page: import('@playwright/test').Page, distance: number, s
   // The scene may still be mounting right after a line switch; keep re-applying the
   // jump until the target stop's chunk is actually streamed in.
   const deadline = Date.now() + 60_000;
+  let attempt = 0;
   while (Date.now() < deadline) {
-    await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), Math.max(0, distance));
+    // 0.5.1: re-applying the identical distance does not change the stream signature, so
+    // the loader never re-pumps; alternate by 1.5 m to force a fresh wanted list while the
+    // stop's own chunk is still the one under the bus.
+    const jitter = attempt % 2 === 0 ? 0 : 1.5;
+    attempt += 1;
+    await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), Math.max(0, distance + jitter));
     try {
       await page.waitForFunction(seq => {
         const audit = window.__CARRICK_BUS_SIM_AUDIT__?.stopAudit();

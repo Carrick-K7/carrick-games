@@ -58,17 +58,33 @@ function drawLabel(text: string, width: number, height: number, style: LabelStyl
   return { texture, width: width, height: height };
 }
 
+/**
+ * 0.5.1 measurement: how much label work is repeated. A high cache-hit ratio means the
+ * stop-sign cost is not text rasterisation but something else (geometry/materials).
+ */
+const labelStats = { calls: 0, cacheHits: 0, draws: 0, drawMs: 0 };
+export function labelStatsSnapshot() {
+  return { ...labelStats, drawMs: Math.round(labelStats.drawMs * 1000) / 1000 };
+}
+export function resetLabelStats() {
+  labelStats.calls = 0; labelStats.cacheHits = 0; labelStats.draws = 0; labelStats.drawMs = 0;
+}
+
 function textureFor(text: string, width: number, height: number, style: LabelStyle): THREE.CanvasTexture | null {
   const key = cacheKey(text, width, height, style);
   const cached = textureCache.get(key);
-  if (cached) return cached;
+  if (cached) { labelStats.cacheHits += 1; return cached; }
+  const started = performance.now();
   const created = drawLabel(text, width, height, style);
+  labelStats.draws += 1;
+  labelStats.drawMs += performance.now() - started;
   if (!created) return null;
   textureCache.set(key, created.texture);
   return created.texture;
 }
 
 export function makeLabel(text: string, width = 12, height = 3, options: Partial<LabelStyle> & { doubleSided?: boolean } = {}) {
+  labelStats.calls += 1;
   const style: LabelStyle = { ...DEFAULT_STYLE, ...options };
   const texture = textureFor(text, width, height, style);
   const material = new THREE.MeshBasicMaterial({
@@ -84,6 +100,7 @@ export function makeLabel(text: string, width = 12, height = 3, options: Partial
 }
 
 export function makeLabelSprite(text: string, width = 16, scale = 4, options: Partial<LabelStyle> = {}) {
+  labelStats.calls += 1;
   const style: LabelStyle = { ...DEFAULT_STYLE, ...options };
   const texture = textureFor(text, width, scale, style);
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: true });
