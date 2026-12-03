@@ -646,7 +646,7 @@ function addStopBayPaint(stop: ChunkData['stops'][number], heading: number, sett
   addBayQuad(tangentLine(-0.45, halfLength), tangentLine(0.55, halfLength), 0.06);
 }
 
-function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder | null, lineName: string) {
+function buildStop(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, white: MeshBuilder | null, lineName: string, labels: 'create' | 'collect' = 'create') {
   const tangent = new THREE.Vector2(Math.cos(heading), Math.sin(heading));
   const right = new THREE.Vector2(Math.sin(heading), -Math.cos(heading));
   const anchor = new THREE.Vector2(stop.anchorX ?? stop.x, stop.anchorY ?? stop.y);
@@ -665,6 +665,12 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   mount.rotation.y = Math.atan2(tangent.x, -tangent.y);
   group.add(mount);
   const category = (object: THREE.Object3D, name: string) => { object.name = name; object.userData.category = name; return object; };
+  /** 0.5.1: record the material kind so a Worker build can export buffers + kind. */
+  const addPart = (mesh: THREE.Mesh, kind: MaterialKind | 'light' | 'label', name: string) => {
+    mount.add(category(mesh, name));
+    mesh.userData.materialKind = kind;
+    return mesh;
+  };
   // 0.4.11 pavement apron: the platform is deeper than narrow sidewalk bands, so its
   // outer edge used to stand directly on grass (a light slab reading as a loose board).
   // The apron fills from the kerb to past the platform edge at walking height and gets
@@ -672,65 +678,152 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   const apron = stopApronSpec(spec);
   const apronMesh = new THREE.Mesh(new THREE.BoxGeometry(apron.depth, apron.height, apron.length), material('sidewalk', quality));
   apronMesh.position.set(apron.margin / 2, apron.topY - apron.height / 2, 0);
-  mount.add(category(apronMesh, '站台铺装'));
+  addPart(apronMesh, 'sidewalk', '站台铺装');
   const kerbMaterial = material('curb', quality);
   const outerKerb = new THREE.Mesh(new THREE.BoxGeometry(0.06, apron.height, apron.length), kerbMaterial);
   outerKerb.position.set(apron.depth - depth / 2 + 0.02, apron.topY - apron.height / 2, 0);
-  mount.add(category(outerKerb, '站台铺装路缘'));
+  addPart(outerKerb, 'curb', '站台铺装路缘');
   for (const z of [-apron.length / 2 + 0.03, apron.length / 2 - 0.03]) {
     const endKerb = new THREE.Mesh(new THREE.BoxGeometry(apron.depth, apron.height, 0.06), kerbMaterial);
     endKerb.position.set(apron.margin / 2, apron.topY - apron.height / 2, z);
-    mount.add(category(endKerb, '站台铺装路缘'));
+    addPart(endKerb, 'curb', '站台铺装路缘');
   }
   const platform = new THREE.Mesh(new THREE.BoxGeometry(depth, spec.platformHeight, length), material('sidewalk', quality));
   // The bottom edge sits on the asphalt: a platform that floats 6 cm above the road
   // reads as a white board, which is exactly what 0.4.8 screenshots showed.
   platform.position.y = spec.platformBaseY + spec.platformHeight / 2;
-  mount.add(category(platform, '站台面'));
+  addPart(platform, 'sidewalk', '站台面');
   const poleHeight = spec.sign.poleHeight;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, poleHeight, 6), material('metal', quality));
-  pole.position.set(depth / 2 - 0.18, spec.platformTopY + poleHeight / 2, length / 2 - 0.55); mount.add(category(pole, '站牌'));
+  pole.position.set(depth / 2 - 0.18, spec.platformTopY + poleHeight / 2, length / 2 - 0.55); addPart(pole, 'metal', '站牌');
   const signText = terminal ? `${lineName} · 总站  ${stop.name}` : `${stop.line ?? lineName} · ${stop.sequence}  ${stop.name}`;
-  const sign = makeLabel(signText, 3.8, 0.95, { font: 40 });
-  sign.mesh.position.set(depth / 2 - 0.18, spec.platformTopY + spec.sign.labelY, length / 2 - 0.55);
-  sign.mesh.rotation.y = Math.PI / 2; mount.add(category(sign.mesh, '站牌'));
+  // 0.5.1: in a Worker there is no document/canvas, so the plate is a bare plane that
+  // records its text; the main thread rebuilds the real label from that description.
+  const signMesh = labels === 'create' ? makeLabel(signText, 3.8, 0.95, { font: 40 }).mesh : new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.95));
+  signMesh.position.set(depth / 2 - 0.18, spec.platformTopY + spec.sign.labelY, length / 2 - 0.55);
+  signMesh.rotation.y = Math.PI / 2;
+  signMesh.userData.label = signText; signMesh.userData.labelSize = [3.8, 0.95];
+  addPart(signMesh, 'label', '站牌');
   // Canopy at every quality level: low keeps a one-piece roof on two posts, higher
   // levels add the four corner posts, back glass and lighting.
   const { canopy } = spec;
   const roof = new THREE.Mesh(new THREE.BoxGeometry(canopy.roofWidth, canopy.roofThickness, canopy.roofLength), material('shelter', quality));
-  roof.position.set(0.05, canopy.roofBottomY + canopy.roofThickness / 2, 0); mount.add(category(roof, '站台顶棚'));
+  roof.position.set(0.05, canopy.roofBottomY + canopy.roofThickness / 2, 0); addPart(roof, 'shelter', '站台顶棚');
   const postHeight = Math.max(0.4, canopy.roofBottomY - spec.platformTopY);
   const postXs = [-depth / 2 + 0.18, depth / 2 - 0.18];
   const postZs = canopy.postCount === 4 ? [-canopy.roofLength / 2 + 0.25, canopy.roofLength / 2 - 0.25] : [0];
   for (const x of postXs) for (const z of postZs) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(canopy.postSize, postHeight, canopy.postSize), material('metal', quality));
     post.position.set(x, spec.platformTopY + postHeight / 2, z);
-    mount.add(category(post, '站台立柱'));
+    addPart(post, 'metal', '站台立柱');
   }
   if (spec.facade.backGlass) {
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.55, canopy.roofLength * 0.9), material('glass', quality));
-    back.position.set(-depth / 2 + 0.08, spec.platformTopY + 1.55 / 2 + 0.2, 0); mount.add(category(back, '站台设施'));
+    back.position.set(-depth / 2 + 0.08, spec.platformTopY + 1.55 / 2 + 0.2, 0); addPart(back, 'glass', '站台设施');
   }
   if (spec.facade.sideGlass) {
     const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(depth * 0.7, 1.4, 0.05), material('glass', quality));
-    sideGlass.position.set(-0.1, spec.platformTopY + 1.4 / 2 + 0.2, -canopy.roofLength / 2 + 0.06); mount.add(category(sideGlass, '站台设施'));
+    sideGlass.position.set(-0.1, spec.platformTopY + 1.4 / 2 + 0.2, -canopy.roofLength / 2 + 0.06); addPart(sideGlass, 'glass', '站台设施');
   }
   if (spec.facade.light) {
     const light = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffe6ad }));
-    light.position.set(0.05, canopy.roofBottomY - 0.08, 0); mount.add(category(light, '站台设施'));
+    light.position.set(0.05, canopy.roofBottomY - 0.08, 0); addPart(light, 'light', '站台设施');
   }
   // Bench: the low level keeps a simple board on two legs; higher levels use the
   // same board with the platform-depth offset that clears the shelter glass.
   const benchX = Math.min(0.62, depth / 2 - 0.5);
   const benchZ = terminal ? -1.2 : -0.3;
   const bench = new THREE.Mesh(new THREE.BoxGeometry(0.42, spec.bench.boardThickness, spec.bench.boardLength), material('shelter', quality));
-  bench.position.set(benchX, spec.platformTopY + spec.bench.boardHeight, benchZ); mount.add(category(bench, '候车座椅'));
+  bench.position.set(benchX, spec.platformTopY + spec.bench.boardHeight, benchZ); addPart(bench, 'shelter', '候车座椅');
   for (const z of [benchZ - spec.bench.boardLength / 2 + 0.2, benchZ + spec.bench.boardLength / 2 - 0.2]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, spec.bench.boardHeight, 0.08), material('metal', quality));
-    leg.position.set(benchX, spec.platformTopY + spec.bench.boardHeight / 2, z); mount.add(category(leg, '候车座椅'));
+    leg.position.set(benchX, spec.platformTopY + spec.bench.boardHeight / 2, z); addPart(leg, 'metal', '候车座椅');
   }
   if (white) addStopBayPaint(stop, heading, settings, white);
   return group;
+}
+
+/** 0.5.1: one stop part as transferable geometry + its local matrix (Worker output). */
+export interface StopPartData {
+  kind: MaterialKind | 'light' | 'label';
+  category: string;
+  buffers?: MeshBuffers;
+  /** Local matrix relative to the stop mount, 16 floats. */
+  matrix: number[];
+  labelText?: string;
+  labelSize?: [number, number];
+}
+
+export interface StopData {
+  sequence: number;
+  stopName: string;
+  line: string;
+  terminal: boolean;
+  mountPosition: number[];
+  mountRotationY: number;
+  parts: StopPartData[];
+}
+
+/** Worker-safe: build a stop's geometry and hand back buffers + label descriptions. */
+export function buildStopData(stop: ChunkData['stops'][number], heading: number, settings: QualitySettings, quality: QualityLevel, lineName: string): StopData {
+  const group = buildStop(stop, heading, settings, quality, null, lineName, 'collect');
+  const mount = group.children[0] as THREE.Group;
+  const parts: StopPartData[] = [];
+  for (const child of mount.children) {
+    const mesh = child as THREE.Mesh;
+    mesh.updateMatrix();
+    const labelText = mesh.userData.label as string | undefined;
+    if (labelText) {
+      parts.push({
+        kind: 'label', category: String(mesh.userData.category ?? '站牌'), matrix: mesh.matrix.toArray(),
+        labelText, labelSize: mesh.userData.labelSize as [number, number] | undefined,
+      });
+    } else {
+      parts.push({
+        kind: mesh.userData.materialKind as StopPartData['kind'], category: String(mesh.userData.category ?? ''),
+        buffers: buffersOf(mesh.geometry), matrix: mesh.matrix.toArray(),
+      });
+    }
+  }
+  return {
+    sequence: stop.sequence, stopName: stop.name, line: stop.line ?? lineName, terminal: stopIsTerminal(stop.name),
+    mountPosition: mount.position.toArray(), mountRotationY: mount.rotation.y, parts,
+  };
+}
+
+/** Main thread: rebuild a stop from Worker buffers. Normals were already computed. */
+export function stopFromData(data: StopData, quality: QualityLevel): THREE.Group {
+  const group = new THREE.Group(); group.name = `bus stop ${data.sequence}`;
+  group.userData = { stopSequence: data.sequence, stopName: data.stopName, line: data.line, terminal: data.terminal };
+  const mount = new THREE.Group();
+  mount.position.fromArray(data.mountPosition);
+  mount.rotation.y = data.mountRotationY;
+  group.add(mount);
+  for (const part of data.parts) {
+    let mesh: THREE.Mesh;
+    if (part.kind === 'label') {
+      const [width, height] = part.labelSize ?? [3.8, 0.95];
+      if (part.labelText === '__road_text__') mesh = roadText('公交 BUS');
+      else mesh = makeLabel(part.labelText ?? '', width, height, { font: 40 }).mesh;
+    } else if (part.kind === 'light') {
+      mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe6ad }));
+      applyBuffers(mesh.geometry, part.buffers!);
+    } else {
+      mesh = meshFromBuffers({ kind: part.kind, name: part.category, ...part.buffers! }, quality);
+    }
+    mesh.name = part.category;
+    mesh.userData.category = part.category;
+    mesh.matrix.fromArray(part.matrix);
+    mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    mount.add(mesh);
+  }
+  return group;
+}
+
+function applyBuffers(geometry: THREE.BufferGeometry, buffers: MeshBuffers) {
+  geometry.setAttribute('position', new THREE.BufferAttribute(buffers.positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(buffers.normals, 3));
+  if (buffers.indices) geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
 }
 
 function instancedMesh(geometry: THREE.BufferGeometry, meshMaterial: THREE.Material, matrices: THREE.Matrix4[]) {
@@ -1029,15 +1122,13 @@ export function buildChunkGeometryInto(
  */
 export function buildChunkExtras(
   data: ChunkData, runs: Run[], quality: QualityLevel, landmarkIds: ReadonlySet<string>,
-  lineName: string, stopHeadings: ReadonlyMap<string, number>, skipStops: ReadonlySet<string>,
+  stopGroups: THREE.Group[],
   clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null,
   facadeNear: FacadeNear | null,
 ) {
   const settings = QUALITY[quality];
   const group = new THREE.Group(); group.name = `street extras ${data.key}`;
-  const stopsStarted = performance.now();
-  const stopGroups = data.stops.filter(stop => !skipStops.has(stop.id)).map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, null, lineName));
-  const stopsMs = performance.now() - stopsStarted;
+  const stopsMs = 0;
   const facadeStarted = performance.now();
   const buildings = clearedBuildings(data.buildings, clearRect);
   const facades = buildNearWindowBands(buildings, new Set(landmarkIds), facadeNear);
@@ -1054,12 +1145,11 @@ export function buildChunkExtras(
 /** Extras only, for the Worker path: rebuilds the network here so the Worker never has
  *  to serialise its junction/run graph. Full-detail chunks are the few around the bus. */
 export function buildChunkExtrasForData(
-  data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>, lineName: string,
-  stopHeadings: ReadonlyMap<string, number>, skipStops: ReadonlySet<string>,
+  data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>, stopGroups: THREE.Group[],
   clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null, facadeNear: FacadeNear | null,
 ) {
   const network = buildNetwork(data.roads);
-  return buildChunkExtras(data, buildRuns(network), quality, landmarkIds, lineName, stopHeadings, skipStops, clearRect, facadeNear);
+  return buildChunkExtras(data, buildRuns(network), quality, landmarkIds, stopGroups, clearRect, facadeNear);
 }
 
 export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null) {
@@ -1070,7 +1160,11 @@ export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landma
   const { runs } = buildChunkGeometryInto(data, quality, landmarkIds, detail, clearRect, stopHeadings, mesh => meshes.push(mesh));
   for (const mesh of meshes) group.add(meshFromBuffers(mesh, quality));
   if (detail === 'full') {
-    const extras = buildChunkExtras(data, runs, quality, landmarkIds, lineName, stopHeadings, skipStops, clearRect, facadeNear);
+    const settings = QUALITY[quality];
+    const stopGroups = data.stops
+      .filter(stop => !skipStops.has(stop.id))
+      .map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, null, lineName));
+    const extras = buildChunkExtras(data, runs, quality, landmarkIds, stopGroups, clearRect, facadeNear);
     group.userData.facade = extras.userData.facade;
     while (extras.children.length) group.add(extras.children[0]);
   }

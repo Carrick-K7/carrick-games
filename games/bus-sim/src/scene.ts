@@ -7,7 +7,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale } from './road-details';
+import { buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale, stopFromData } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
 import { labelStatsSnapshot } from './labels';
@@ -1926,9 +1926,13 @@ export class BusScene {
       const built = await this.geometryWorker.build({
         data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds], detail,
         clearRect: this.terminalClearRect, stopHeadings: [...this.stopHeadings],
+        lineName: this.route.name, skipStops: skipStops ? [...skipStops] : [],
       });
       // A Worker miss falls back to the inline path below; a chunk must never go missing.
-      if (built) group = this.assembleChunk(chunkData, detail, built.meshes);
+      if (built) {
+        const stopGroups = built.stops.map(stop => stopFromData(stop, this.quality));
+        group = this.assembleChunk(chunkData, detail, built.meshes, stopGroups);
+      }
     }
     if (!group) group = this.buildChunkInline(chunkData, detail);
     group.name = `500m chunk ${data.key}`;
@@ -1952,17 +1956,17 @@ export class BusScene {
    * Worker build: wrap transferred buffers (no copy, normals already computed) and add
    * the texture-bearing extras. Only the wrap costs main-thread time.
    */
-  private assembleChunk(chunkData: ChunkData, detail: ChunkDetail, meshes: Parameters<typeof meshFromBuffers>[0][]) {
+  private assembleChunk(chunkData: ChunkData, detail: ChunkDetail, meshes: Parameters<typeof meshFromBuffers>[0][], stopGroups: THREE.Group[]) {
     const started = performance.now();
-    const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
     const group = new THREE.Group();
     const wrapStarted = performance.now();
     for (const mesh of meshes) group.add(meshFromBuffers(mesh, this.quality));
+    for (const stopGroup of stopGroups) group.add(stopGroup);
     const wrapMs = performance.now() - wrapStarted;
     let extrasMs = 0;
     if (detail === 'full') {
       const extrasStarted = performance.now();
-      const extras = buildChunkExtrasForData(chunkData, this.quality, this.landmarkIds, this.route.name, this.stopHeadings, skipStops ?? new Set(), this.terminalClearRect, this.terminalFacadeNear);
+      const extras = buildChunkExtrasForData(chunkData, this.quality, this.landmarkIds, stopGroups, this.terminalClearRect, this.terminalFacadeNear);
       group.userData.facade = extras.userData.facade;
       while (extras.children.length) group.add(extras.children[0]);
       extrasMs = performance.now() - extrasStarted;

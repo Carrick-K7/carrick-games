@@ -127,6 +127,7 @@ async function measure(browser, { network, mode, warm }) {
       meshBuilds: atEnd.mainThread.meshBuilds,
       frames: atEnd.mainThread.frames,
       frameSegments: atEnd.mainThread.frameSegments,
+      buildDetail: atEnd.mainThread.buildDetail,
       slowFrames: (atEnd.mainThread.slowFrames ?? []).slice(0, 5),
       topLoaf: atEnd.mainThread.loaf.slice().sort((a, b) => b.blockingDuration - a.blockingDuration).slice(0, 5),
     } : null,

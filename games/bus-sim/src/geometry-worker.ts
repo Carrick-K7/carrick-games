@@ -1,6 +1,6 @@
 import type { ChunkData } from './data';
 import type { QualityLevel } from './quality';
-import type { MeshData } from './road-details';
+import type { MeshData, StopData } from './road-details';
 
 /**
  * 0.5.1 M2: build a chunk's geometry in a Worker and hand back plain buffers.
@@ -19,10 +19,15 @@ export interface GeometryBuildRequest {
   detail: 'full' | 'medium';
   clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null;
   stopHeadings: Array<[string, number]>;
+  /** Stops to build on the Worker side (full-detail chunks only). */
+  lineName: string;
+  skipStops: string[];
 }
 
 export interface GeometryBuildResult {
   meshes: MeshData[];
+  /** Stop bodies as buffers + label descriptions; empty on medium chunks. */
+  stops: StopData[];
   buildMs: number;
   /** True when the Worker answered; false means the caller parsed on the main thread. */
   viaWorker: boolean;
@@ -30,7 +35,7 @@ export interface GeometryBuildResult {
 
 const WORKER_TIMEOUT_MS = 30_000;
 
-interface Pending { resolve: (value: { meshes: MeshData[]; buildMs: number }) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
+interface Pending { resolve: (value: { meshes: MeshData[]; stops: StopData[]; buildMs: number }) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
 
 export class ChunkGeometryWorker {
   private worker: Worker | null = null;
@@ -52,7 +57,7 @@ export class ChunkGeometryWorker {
     if (!worker) return null;
     const id = ++this.sequence;
     this.stats.builds += 1;
-    const reply = await new Promise<{ meshes: MeshData[]; buildMs: number }>((resolve, reject) => {
+    const reply = await new Promise<{ meshes: MeshData[]; stops: StopData[]; buildMs: number }>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.inflight.delete(id);
         this.broken = true;
@@ -70,7 +75,7 @@ export class ChunkGeometryWorker {
     if (!reply) { this.stats.failures += 1; return null; }
     this.stats.workerBuilds += 1;
     this.stats.workerMs += reply.buildMs;
-    return { meshes: reply.meshes, buildMs: reply.buildMs, viaWorker: true };
+    return { meshes: reply.meshes, stops: reply.stops ?? [], buildMs: reply.buildMs, viaWorker: true };
   }
 
   snapshot() {
@@ -92,7 +97,7 @@ export class ChunkGeometryWorker {
     let worker: Worker | null;
     try { worker = this.factory(); } catch { worker = null; }
     if (!worker) { this.broken = true; return null; }
-    worker.onmessage = (event: MessageEvent) => this.onReply(event.data as { id: number; ok: boolean; meshes?: MeshData[]; buildMs?: number; error?: string });
+    worker.onmessage = (event: MessageEvent) => this.onReply(event.data as { id: number; ok: boolean; meshes?: MeshData[]; stops?: StopData[]; buildMs?: number; error?: string });
     worker.onerror = (event: ErrorEvent) => {
       event.preventDefault?.();
       this.broken = true;
@@ -107,12 +112,12 @@ export class ChunkGeometryWorker {
     return worker;
   }
 
-  private onReply(reply: { id: number; ok: boolean; meshes?: MeshData[]; buildMs?: number; error?: string }) {
+  private onReply(reply: { id: number; ok: boolean; meshes?: MeshData[]; stops?: StopData[]; buildMs?: number; error?: string }) {
     const entry = this.inflight.get(reply.id);
     if (!entry) return;
     this.inflight.delete(reply.id);
     clearTimeout(entry.timer);
-    if (reply.ok && Array.isArray(reply.meshes)) entry.resolve({ meshes: reply.meshes, buildMs: Number(reply.buildMs ?? 0) });
+    if (reply.ok && Array.isArray(reply.meshes)) entry.resolve({ meshes: reply.meshes, stops: reply.stops ?? [], buildMs: Number(reply.buildMs ?? 0) });
     else entry.reject(new Error(reply.error ?? 'chunk geometry worker rejected the build'));
   }
 }

@@ -1,5 +1,6 @@
 import { parseBundleText } from './bundle-format';
-import { buildChunkGeometryInto, type MeshData } from './road-details';
+import { buildChunkGeometryInto, buildStopData, type MeshData, type StopData } from './road-details';
+import { QUALITY } from './quality';
 import type { ChunkData } from './data';
 import type { GeometryBuildRequest } from './geometry-worker';
 
@@ -16,7 +17,7 @@ interface BundleRequest { id: number; buffer: ArrayBuffer; expected: string[] }
 export type ChunkWorkerReply =
   | { id: number; ok: true; chunks: unknown[]; parseMs: number }
   | { id: number; ok: false; error: string }
-  | { id: number; kind: 'geometry'; ok: true; meshes: MeshData[]; buildMs: number }
+  | { id: number; kind: 'geometry'; ok: true; meshes: MeshData[]; stops: StopData[]; buildMs: number }
   | { id: number; kind: 'geometry'; ok: false; error: string };
 
 const scope = self as unknown as {
@@ -46,12 +47,30 @@ function handleGeometry(request: GeometryBuildRequest) {
       request.data as ChunkData, request.quality, new Set(request.landmarkIds), request.detail,
       request.clearRect, new Map(request.stopHeadings), mesh => meshes.push(mesh),
     );
+    // 0.5.1: stop bodies are geometry + label descriptions; the canvas label is rebuilt
+    // on the main thread, which is the only place that may touch a DOM canvas.
+    const stops: StopData[] = [];
+    if (request.detail === 'full') {
+      const headings = new Map(request.stopHeadings);
+      const settings = QUALITY[request.quality];
+      for (const stop of (request.data as ChunkData).stops) {
+        if (request.skipStops.includes(stop.id)) continue;
+        stops.push(buildStopData(stop, headings.get(stop.id) ?? 0, settings, request.quality, request.lineName));
+      }
+    }
     const transfer: Transferable[] = [];
     for (const mesh of meshes) {
       transfer.push(mesh.positions.buffer, mesh.normals.buffer);
       if (mesh.indices) transfer.push(mesh.indices.buffer);
     }
-    scope.postMessage({ id: request.id, kind: 'geometry', ok: true, meshes, buildMs: Math.round((performance.now() - started) * 1000) / 1000 }, transfer);
+    for (const stop of stops) {
+      for (const part of stop.parts) {
+        if (!part.buffers) continue;
+        transfer.push(part.buffers.positions.buffer, part.buffers.normals.buffer);
+        if (part.buffers.indices) transfer.push(part.buffers.indices.buffer);
+      }
+    }
+    scope.postMessage({ id: request.id, kind: 'geometry', ok: true, meshes, stops, buildMs: Math.round((performance.now() - started) * 1000) / 1000 }, transfer);
   } catch (error) {
     scope.postMessage({ id: request.id, kind: 'geometry', ok: false, error: error instanceof Error ? error.message : String(error) });
   }
