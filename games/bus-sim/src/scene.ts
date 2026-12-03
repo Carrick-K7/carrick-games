@@ -1526,13 +1526,15 @@ export class BusScene {
    */
   facadeAudit() {
     let nearBuildings = 0, banded = 0, bands = 0;
-    for (const child of this.scene.children) {
+    // 0.5.4: the window bands live in the near-detail layer, a child of the base chunk,
+    // so the audit must walk the whole scene tree instead of only its direct children.
+    this.scene.traverse(child => {
       const facade = child.userData?.facade as { nearBuildings?: number; banded?: number; bands?: number } | undefined;
-      if (!facade) continue;
+      if (!facade) return;
       nearBuildings += facade.nearBuildings ?? 0;
       banded += facade.banded ?? 0;
       bands += facade.bands ?? 0;
-    }
+    });
     return {
       enabled: Boolean(this.terminalFacadeNear),
       radiusM: this.terminalFacadeNear?.radiusM ?? 0,
