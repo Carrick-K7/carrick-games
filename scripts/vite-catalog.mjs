@@ -7,7 +7,7 @@ import { DIST, gameWorkspaces } from './workspaces.mjs';
 const DEV_REVISION = '0'.repeat(40);
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.html': 'text/html', '.txt': 'text/plain' };
 function fail(res, status, message) { res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(message); }
-async function sendFile(req, res, root, path, { immutable = false } = {}) {
+async function sendFile(req, res, root, path) {
   let decoded;
   try { decoded = decodeURIComponent(path); } catch { return fail(res, 400, 'Invalid path'); }
   const file = resolve(root, decoded.replace(/^\/+/, ''));
@@ -15,10 +15,7 @@ async function sendFile(req, res, root, path, { immutable = false } = {}) {
   let info;
   try { info = await stat(file); } catch (error) { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return fail(res, 404, 'File not found'); throw error; }
   if (!info.isFile()) return fail(res, 404, 'File not found');
-  // The local preview mirrors production: versioned release paths are immutable, the
-  // mutable catalog stays no-cache. The dev server (immutable=false) never caches.
-  const releasePath = /^\/games\/[a-z0-9-]+\/[^/]+\/[a-f0-9]{40}\//.test(path) || /^\/shell\/[a-f0-9]{40}\//.test(path);
-  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Content-Length': String(info.size), 'Cache-Control': immutable && releasePath ? 'public, max-age=31536000, immutable' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Content-Length': String(info.size), 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   if (req.method === 'HEAD') return res.end();
   const stream = createReadStream(file);
   stream.on('error', error => res.destroy(error));
@@ -58,7 +55,7 @@ export function gameCatalogPlugin() {
       server.middlewares.use((req, res, next) => {
         const path = new URL(req.url || '/', 'http://vite.local').pathname;
         if (!path.startsWith('/games/') && !path.startsWith('/shell/')) return next();
-        void sendFile(req, res, DIST, path, { immutable: true }).catch(error => { console.error(error); if (!res.headersSent) fail(res, 500, 'Static file unavailable'); else res.destroy(error); });
+        void sendFile(req, res, DIST, path).catch(error => { console.error(error); if (!res.headersSent) fail(res, 500, 'Static file unavailable'); else res.destroy(error); });
       });
     },
   };
