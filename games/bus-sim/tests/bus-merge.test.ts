@@ -49,6 +49,15 @@ describe('0.6.1 bus static merge', () => {
         expect(Math.abs(leaves[0].rotation.y)).toBeGreaterThan(0.5);
         expect(leaves[0].children.every(child => insideDoor(child))).toBe(true);
       }
+      // 0.6.3: one mesh per door leaf (colour-baked), six wheels in three instanced meshes.
+      for (const door of [model.doors.front, model.doors.middle]) {
+        for (const leaf of door.userData.leaves as THREE.Group[]) {
+          expect(leaf.children.filter(child => (child as THREE.Mesh).isMesh).length).toBe(1);
+        }
+      }
+      expect(model.wheelInstances.length).toBe(3);
+      expect(model.wheelInstances[0].count).toBe(model.wheels.length);
+      expect(model.wheelInstances[0].count).toBe(6);
       // The measured envelope is unchanged by the merge.
       const audit = measureK8Bus(model);
       expect(audit.dimensions.lengthM).toBeCloseTo(10.49, 2);

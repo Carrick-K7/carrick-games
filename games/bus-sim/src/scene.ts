@@ -2734,6 +2734,7 @@ export class BusScene {
     this.bus.body.position.y = snapshot.heave;
     this.bus.setDoors(snapshot.doors.front, snapshot.doors.middle);
     applyWheelPose(this.bus.wheels, { odometerMeters: snapshot.odometerMeters, steerAngleRad: snapshot.steerAngle });
+    this.bus.syncWheelInstances();
     this.lightState = resolveLights(snapshot, snapshot.clockSeconds);
     applyLights(this.bus.lights, this.lightState);
     const requests = this.chunkRequests({ x, y });

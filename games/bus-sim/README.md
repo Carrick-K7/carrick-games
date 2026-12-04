@@ -1,4 +1,49 @@
-# Carrick Bus Sim · 深圳公交（0.6.2）
+# Carrick Bus Sim · 深圳公交（0.6.3）
+
+## 0.6.3：皇庭广场场站批处理 + 轮子实例化 + 门叶合并
+
+**范围**：清单最后一块——场站 199 个 mesh 按材质批处理；四个/六个轮子 InstancedMesh（滚动弧度和前轮转向保留）；门叶按扇合并、hinge 保留。出口：**10 个机位全部 ≤120**。
+
+**A. 场站批处理**（`src/terminal.ts`）
+- 材质按 (类型, 颜色) 缓存并标 shared；静态结构按 **(材质, 对象名)** 合并，合并 mesh 名保留原名 + `合并`，`terminalFacadeAudit` 的射线仍按 `场站立柱` / `场站檐口` / `场站栏杆` / `场站站名` / 含 `墙` 前缀分类。
+- 验收计数（柱 23、发车位 7、停车位 16 等）与划线槽中心在合并前记录到 `group.userData.terminalCounts` / `terminalPaintCentres`；`terminalObjectCounts` 与 `terminalPlatformPaintAudit` 读记录值，判据不变。
+- 场站 mesh：**199 → 20**（天窗透明件与文字牌保持独立）。
+
+**B. 轮子 InstancedMesh**
+- 六个轮的轮胎/轮毂/轮盖各一个 InstancedMesh（**18 → 3**）；轮组保留为纯变换锚点，`applyWheelPose` 的 `rotation.x = 里程/半径` 与前轮 `rotation.y` 转向不变，每帧 `syncWheelInstances()` 把轮组矩阵写进实例矩阵。
+- `wheelState()` 仍读轮组旋转；`measureK8Bus()` 的轮径取模型常量 1.02 m（与实例几何一致）。
+
+**C. 门叶合并**
+- 每扇门叶的 blue/white/glass/dark 四种颜色烘进顶点色，用一份 leaf 材质画完 → **16 → 4**（每叶 1 个 mesh）；hinge group 与开合旋转不动，门叶仍在门组内。
+- 代价：门叶玻璃带的高光由 `roughness 0.14` 变成 leaf 材质的 `0.5`，街景机位局部像素有变化（见 F）。
+
+**D. 实测**（本机 SwiftShader，1280×720；0.6.2 对照 `/root/bus-quality-evidence/v062-*`）
+
+| 判据 | low | high |
+|---|---|---|
+| 车体 mesh | 72 → **45** | 75 → **48** |
+| 场站 mesh | 199 → **20** | 199 → **20** |
+| 10 机位 draw call 合计 | 1,373 → **845** | 2,987 → **2,009** |
+| 10 机位最大值 | 318 → **111**（全部 ≤120） | 453 → **249** |
+
+| 机位 | low 0.6.2 → 0.6.3 | high 0.6.2 → 0.6.3 |
+|---|---:|---:|
+| m288-start-follow | 103 → **76** | 218 → **164** |
+| m288-start-overview | 111 → **84** | 231 → **177** |
+| m288-1200-follow | 109 → **82** | 249 → **195** |
+| m288-1200-street | 103 → **76** | 226 → **172** |
+| m288-5000-follow | 116 → **89** | 303 → **249** |
+| m288-5000-look-right | 110 → **83** | 292 → **238** |
+| m198-inbound-terminal-follow | 200 → **95** | 547 → **235** |
+| m198-inbound-1500-overview | 318 → **111** | 453 → **219** |
+| m584-3000-follow | 105 → **78** | 241 → **187** |
+| m584-inbound-2000-street | 98 → **71** | 227 → **173** |
+
+**E. 剩余 draw call 构成（low，cam-01 76）**：车体 **45** = shell 19 + 门叶 4 + 轮 3 + 灯 1 + 内饰 9 + 前挡 1 + 贴图贴花 8；基础块 13；信号 10；other 6；场站 1。往 ≤80 走的下一块是基础块批 mesh 的三角形/剔除粒度（13 个材质批、31,399 三角形）与信号 10。
+
+**F. 像素差分**（同角度 0.6.2 → 0.6.3）：low 10 机位 >8/255 像素 ≤0.054%，high 两处街景 0.58–0.80%（门叶玻璃带高光），其余 ≤0.1%；几何未动。证据 `/root/bus-quality-evidence/v063-{low,high}-rich`、`v063-diff.json`。
+
+**G. 门禁与复跑**：`draw-budget.spec`（默认路径合并/实例化、low ≤120 且车体 ≤60、high ≤200）、`terminal.test.ts`（场站合并 + 计数/划线判据）、`bus-merge.test.ts`（每叶 1 mesh、三组轮实例）、`interior.test.ts`、`lights.test.ts`；10 机位 `quality-cameras.mjs`；归因 `tests/draw-attribution.mjs`。
 
 ## 0.6.2：基础块批处理 + 车体剩余件合并
 

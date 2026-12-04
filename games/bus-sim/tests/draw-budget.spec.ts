@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
  *   0.6.0 low 240 bus meshes / 28 door-leaf / 19 audit-tagged / 296 draw calls
  *   0.6.1 low 143 / 16 / 19 / 199
  *   0.6.2 low 72 (cabin 49 parts -> 9 meshes, lamps 8 -> 1, base chunks batched) / 16 / 1 / 103
+ *   0.6.3 low 45 (wheels 18 -> 3 instanced, door leaves 16 -> 4, terminal 199 -> 20) / 4 / 1 / 76
  * The merge only removes draw units; it must not change the measured envelope (unit test
  * `bus-merge.test.ts`) and it must not touch wheels, door leaves or lamps.
  */
@@ -64,10 +65,10 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   // The machine default tier is `low`.
   const low = await read(page);
   expect(low.meshes.merged, 'merged shell meshes (low)').toBeGreaterThanOrEqual(4);
-  expect(low.meshes.total, 'bus meshes (low, 143 in 0.6.1)').toBeLessThanOrEqual(90);
+  expect(low.meshes.total, 'bus meshes (low, 72 in 0.6.2)').toBeLessThanOrEqual(60);
   expect(low.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
   expect(low.meshes.interiorParts, 'cabin parts recorded before the merge').toBeGreaterThanOrEqual(30);
-  expect(low.meshes.doorLeaf, 'door-leaf meshes (28 before)').toBeLessThanOrEqual(20);
+  expect(low.meshes.doorLeaf, 'door-leaf meshes (16 before, one per leaf now)').toBeLessThanOrEqual(6);
   expect(low.meshes.auditTagged, 'audit-tagged meshes left individual (windshield)').toBeLessThanOrEqual(2);
   expect(low.drawCalls, 'scene draw calls (0.6.2 target <=120)').toBeLessThanOrEqual(120);
 
@@ -85,9 +86,9 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   await setQuality(page, 'high');
   const high = await read(page);
   expect(high.meshes.merged, 'merged shell meshes (high)').toBeGreaterThanOrEqual(4);
-  expect(high.meshes.total, 'bus meshes (high, 150 in 0.6.1)').toBeLessThanOrEqual(90);
+  expect(high.meshes.total, 'bus meshes (high, 75 in 0.6.2)').toBeLessThanOrEqual(60);
   expect(high.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
-  expect(high.meshes.doorLeaf, 'door-leaf meshes (28 before)').toBeLessThanOrEqual(20);
-  expect(high.drawCalls, 'scene draw calls (0.6.1 baseline 422)').toBeLessThanOrEqual(300);
+  expect(high.meshes.doorLeaf, 'door-leaf meshes (16 before, one per leaf now)').toBeLessThanOrEqual(6);
+  expect(high.drawCalls, 'scene draw calls (0.6.2 baseline 218)').toBeLessThanOrEqual(200);
   expect(pageErrors).toHaveLength(0);
 });
