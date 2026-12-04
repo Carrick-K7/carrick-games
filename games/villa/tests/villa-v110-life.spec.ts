@@ -211,7 +211,8 @@ villaRegression('Villa1.1 racing: a genuinely placed camping chair blocks entry 
 });
 
 villaRegression('Villa1.1 rain: all six pets physically travel to dry rooms and remain feedable in a real security image', async ({ page }) => {
-  test.setTimeout(180_000); await mount(page);
+  test.setTimeout(180_000); // This is the awake, rainy hand-feeding journey. Nighttime roosting has its own coverage.
+  await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,17,25).getTime())); await mount(page);
   try {
     const initial = await readState(page, 'pets'); expect(initial).toHaveLength(6); expect(initial.filter((p: any) => p.kind === 'rabbit').map((p: any) => p.sex).sort()).toEqual(['female', 'male']);
     await page.keyboard.press('p'); await page.locator('[data-villa-terminal-tab="weather"]').click(); await page.locator('[data-villa-weather="rain"]').click();

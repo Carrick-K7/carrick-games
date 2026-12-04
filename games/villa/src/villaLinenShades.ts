@@ -1,0 +1,53 @@
+import * as THREE from 'three';
+import { VILLA_HOME_LIGHTS } from './villaHome.js';
+
+// The first index is never written. Ordinary linen (towels, cushions, curtains)
+// always selects zero, even when every room light is on. UV0 stays the weave.
+const circuits = new Map(VILLA_HOME_LIGHTS.map((room,i) => [room.id,i+1]));
+export const villaShadeCircuit = (room: string) => circuits.get(room) ?? 0;
+const pending = new WeakMap<THREE.MeshStandardMaterial, () => void>();
+
+/** Bind after rigid indexing/range selection, before the survey wraps the
+ * material. No vertex is moved; the existing diffuse weave is sampled only once. */
+export function bindVillaLinenShade(material: THREE.MeshStandardMaterial): boolean {
+  const install=pending.get(material); if(!install)return false;
+  install(); return true;
+}
+export function createVillaLinenShades(material: THREE.MeshStandardMaterial) {
+  const levels = {value:new Float32Array(circuits.size+1)}, active=new Map<string,number>();
+  const tint={value:new THREE.Color('#ffd19c')};
+  let installed=false, retired=false, unhook: (()=>void) | undefined;
+  const install=()=>{
+    if(installed||retired)return;installed=true;
+    const previous=material.onBeforeCompile, previousKey=material.customProgramCacheKey, baseKey=previousKey.call(material);
+    const patch: typeof previous = (s,r)=>{
+      previous.call(material,s,r); if(retired)return;
+      s.uniforms.villaClothLevels=levels;s.uniforms.villaClothTint=tint;
+      s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
+        #ifndef USE_UV1
+        attribute vec2 uv1;
+        #endif
+        uniform float villaClothLevels[${levels.value.length}]; varying float vVillaShadeLevel;`)
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvVillaShadeLevel=villaClothLevels[int(uv1.x)];');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 villaClothTint; varying float vVillaShadeLevel;')
+        .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (villaClothTint * vVillaShadeLevel);');
+    };
+    const key=()=>baseKey+'|villa-linen-shade-v1';material.onBeforeCompile=patch;material.customProgramCacheKey=key;material.needsUpdate=true;
+    unhook=()=>{if(material.onBeforeCompile===patch)material.onBeforeCompile=previous;if(material.customProgramCacheKey===key)material.customProgramCacheKey=previousKey;};
+  };
+  pending.set(material,install);
+  material.addEventListener('dispose',function retire(){
+    retired=true;levels.value.fill(0);active.clear();pending.delete(material);unhook?.();material.removeEventListener('dispose',retire);
+    // Texture, merged geometry and any outer survey hook remain owned by their respective scene systems.
+  });
+  return {
+    chart(g: THREE.BufferGeometry, room?: string) {
+      const id=room?villaShadeCircuit(room):0,uv1=new Float32Array(2*g.getAttribute('position').count);
+      if(room&&id){active.set(room,id);for(let i=0;i<uv1.length;i+=2)uv1[i]=id;}
+      // A standard static UV attribute is retained by the exact-tuple indexer;
+      // even coincident vertices on two circuits may not be welded together.
+      g.setAttribute('uv1',new THREE.BufferAttribute(uv1,2));
+    },
+    update(night: number,level: (room:string)=>number){for(const [room,id] of active)levels.value[id]=level(room)*night*(room==='guest'||room==='master'?.21:.36);},
+  };
+}

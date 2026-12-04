@@ -8,6 +8,8 @@ import { VILLA_GARDEN_TREES } from '../src/villaGarden';
 
 const moduleUrl = () => gameModuleUrl('villa');
 async function mount(page: Page, touch = false) {
+  // An ordinary awake hand-feeding visit. Do not wake/teleport animals just to satisfy the old scenario.
+  await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,17,25).getTime()));
   await openVillaFixturePage(page);
   await page.evaluate(async ({ url, touch, teaApproach }) => {
     const { VillaGame } = await import(url), canvas = document.createElement('canvas');

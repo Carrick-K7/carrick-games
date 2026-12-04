@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { fixedPetSurfaces } from './bake-room-mirrors-render.mjs';
 
 const destination = new URL('../src/villaSunSurveyData.ts', import.meta.url);
 const sunBinaryFile = new URL('../public/assets/lighting/sun-survey.bin', import.meta.url);
@@ -68,7 +69,8 @@ const leafPaths = [[...shadeTree, 'shelter/fixed-leaf-bearing-shoots'], ...['wes
 // Exact ownership paths (some object names themselves contain slashes). A new dynamic child under
 // furnishings, the garden frame, or the house does NOT get permission to cast by inheritance.
 const pineGroups=['brook-pines','east-pines'];
-const requiredCasters = [
+export const requiredCasters = [
+  ...fixedPetSurfaces.filter(s=>!s.glass).map(s=>s.path), // isolated fixed batches; not the shared pet coat/rotor hardware material
   ...['badminton/structure','badminton/maple'].map(n=>['villa-badminton-pavilion',n]),
   ...pineGroups.flatMap(g=>['rooted-stems','fixed-needle-fans'].map(n=>['villa-alpine-retreat','villa-alpine-static',g,n])),
   batch('villa-fabric-and-joinery'), batch('villa-stair-and-balustrades'), batch('villa-mortised-pergola'),

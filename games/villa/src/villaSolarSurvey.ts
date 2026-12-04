@@ -5,6 +5,7 @@ import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL } from './vil
 import { VILLA_SUN_BYTES_LENGTH, VILLA_SUN_PATH } from './villaSunSurveyData.js';
 import { allowVillaWallLighting } from './villaWallVisibility.js';
 import { villaLocalLampCount, villaLocalLampLoop } from './villaLocalLampLoop.js';
+import { createVillaPathField, receivesVillaPathLight, VILLA_PATH_FIELD_GLSL } from './villaPathIrradiance.js';
 
 /** The software bridge does not render a live shadow pass. Its outdoor sun uses a baked
  * orthographic depth field of the *actual fixed meshes*, including their cut-out leaves.
@@ -56,6 +57,7 @@ export function addSurveyedSun(
   resolveAsset?: (path: string) => string,
   onReady?: () => void,
   softwareSurvey = false,
+  pathLampLevel?: THREE.IUniform<number>,
 ) {
   const f = VILLA_SUN_FIELD;
   let sunMap = createNeutralSunMap();
@@ -64,6 +66,7 @@ export function addSurveyedSun(
   const contactUniform = { value: contactMap as THREE.DataTexture | null };
   const room = createVillaInteriorDaylight();
   const strength = { value: .90 }, seen = new Set<THREE.Material>();
+  const pathMap = { value: pathLampLevel ? createVillaPathField() as THREE.DataTexture | null : null };
   const fn = `uniform int villaLocalLightCount; uniform sampler2D villaSunDepth; uniform float villaSunStrength; varying vec3 vEstateSun;
     float villaSunLit(vec2 p,float y){float h=texture2D(villaSunDepth,p).r;return 1.0-smoothstep(.02,.19,(h*${f.maxY - f.minY}.0+(${f.minY}.0))-y);}
     float estateSolarVisibility(){vec3 p=vEstateSun;
@@ -94,8 +97,10 @@ export function addSurveyedSun(
     if (seen.has(mat) || (!(mat instanceof THREE.MeshStandardMaterial) && !(mat instanceof THREE.MeshLambertMaterial) && !(mat instanceof THREE.MeshPhongMaterial))) return;
     seen.add(mat);
     const original = mat.onBeforeCompile, prev = original.bind(mat), key = mat.customProgramCacheKey();
+    const pathReceiver = !!pathLampLevel && receivesVillaPathLight(mat);
     mat.onBeforeCompile = (shader, renderer) => {
       prev(shader, renderer);
+      if(pathReceiver) { shader.uniforms.villaPathLevel = pathLampLevel!; shader.uniforms.villaPathField = pathMap; }
       shader.uniforms.villaLocalLightCount = villaLocalLampCount(shader.uniforms.pointLights);
       shader.uniforms.villaSunDepth = sunUniform;
       shader.uniforms.villaFloorContact = contactUniform;
@@ -107,9 +112,10 @@ export function addSurveyedSun(
           vSunLocal=instanceMatrix*vSunLocal;
         #endif
         vEstateSun=(modelMatrix*vSunLocal).xyz;`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL).replace('#include <lights_fragment_begin>', lights).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + fn + VILLA_FLOOR_CONTACT_GLSL + VILLA_INTERIOR_DAYLIGHT_GLSL + (pathReceiver ? VILLA_PATH_FIELD_GLSL : '')).replace('#include <lights_fragment_begin>', lights).replace('#include <lights_fragment_end>', `#if defined(RE_IndirectDiffuse)
       if(roomLight.b>.5){float roomNY=dot(geometryNormal,viewMatrix[1].xyz);
         vec3 roomTransfer=villaRoomIrradiance(roomLight,roomNY);irradiance=(irradiance*roomTransfer+PI*villaRoomReturn(roomLight,roomNY))*floorLight.r;iblIrradiance*=roomTransfer*floorLight.r;}
+      ${pathReceiver?'else irradiance+=villaPathIrradiance(vEstateSun,dot(geometryNormal,viewMatrix[1].xyz));':''}
       #endif
       #if defined(RE_IndirectSpecular) && defined(STANDARD)
       if(roomLight.b>.5){float roomReflectionY=dot(reflect(-geometryViewDir,geometryNormal),viewMatrix[1].xyz);
@@ -118,7 +124,7 @@ export function addSurveyedSun(
       #include <lights_fragment_end>`);
     };
     allowVillaWallLighting(mat, original);
-    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v3|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'');
+    mat.customProgramCacheKey = () => key + '|estate-sun-and-room-field-v3|local-lamp-loop-v1' + (softwareSurvey?'|unshadowed-visible-v1':'') + (pathReceiver?'|path-irradiance-v1':'');
     mat.needsUpdate = true;
   };
   root.traverse(object => {
@@ -181,6 +187,7 @@ export function addSurveyedSun(
       sunUniform.value = null;
       contactUniform.value = null;
       sunMap.dispose();
+      pathMap.value?.dispose(); pathMap.value=null;
       contactMap.dispose();
       room.dispose();
     },

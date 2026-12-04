@@ -5,7 +5,8 @@ import { createVillaPergola, createVillaStairAndGuards } from '../src/villaCircu
 import { createVillaPoolside } from '../src/villaPoolside.js';
 import { courseSurface } from '../src/villaFloorFinish.js';
 import { VILLA_SOUTH_WALL, POOL } from '../src/villaEstateLayout.js';
-import { VILLA_RAMPS, villaTreadLayers, VILLA_OPENING_SCHEDULE } from '../src/villaWorld.js';
+import { VILLA_RAMPS, VILLA_OPENING_SCHEDULE } from '../src/villaWorld.js';
+import { stairSoffitY } from '../src/villaStairLayout.js';
 import { VillaStaticView } from '../src/villaStaticView.js';
 import { ENTRY_LANTERNS } from '../src/villaForecourt.js';
 import { createVillaDrivingCourse } from '../src/villaDrivingCourse.js';
@@ -48,9 +49,16 @@ describe('physical envelope and fittings',()=>{
     for(const r of VILLA_RAMPS)for(let i=0;i<12;i++){
       const z=r.startZ+(r.endZ-r.startZ)*(i+.5)/12,x=(r.minX+r.maxX)/2,top=r.bottom+(r.top-r.bottom)*(i+1)/12;
       expect(shot(stair,[x,top+.10,z],[0,-1,0],.22)[0]?.point.y).toBeCloseTo(top,5);
-      expect(shot(stair,[x,top-.26,z],[0,1,0],.20)[0]?.point.y).toBeCloseTo(villaTreadLayers(top).bodyBottom,5);
+      for(const q of [z-.24,z,z+.24]) expect(shot(stair,[x,top-.41,q],[0,1,0],.32)[0]?.point.y).toBeCloseTo(stairSoffitY(r,q),5);
     }
     for(const y of [3.6,7.2]) expect(shot(shell,[4.55,y+.04,-5.7],[0,-1,0],.27)).toHaveLength(0);
+    // Actual two faces of the original roof safety glass over the unused
+    // half of the mouth; the arrival half still leads straight to the terrace.
+    for(const [z,dir,face] of [[.82,-1,.525],[.18,1,.475]]) {
+      const hit=shot(shell,[.19,7.75,z],[0,0,dir],.42)[0];
+      expect((hit?.object as THREE.Mesh).material).toBe(mats.glass);expect(hit?.point.z).toBeCloseTo(face,5);
+      expect(shot(shell,[2.21,7.75,z],[0,0,dir],.42)).toHaveLength(0);
+    }
   });
   it('carves board joints into actual geometry, with running bond and continuous tops across a clipped slab',()=>{
     const s=courseSurface(0,0,0,4,2,1.2,.3,.01,.004), slab=new THREE.Mesh(s,mats.oak);

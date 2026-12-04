@@ -18,14 +18,17 @@ import { advanceVillaScooter, createVillaScooter, villaScooterAnchors, villaScoo
 import { VILLA_AQUARIUM, villaRelaxSeat, resolveVillaSeatPosition, villaSeatExitCandidates, villaSeatColliderId, type VillaRelaxSeat } from './villaSeating.js';
 import { advanceVillaRace, createVillaRace, VILLA_RACE_MAX_SPEED } from './villaRacing.js';
 import { advanceVillaSnooker, createVillaSnooker, shootVillaSnooker } from './villaSnooker.js';
-import { advanceVillaPets, createVillaPets, feedVillaPet, nearestVillaPet, villaPetLabel } from './villaPets.js';
+import { advanceVillaPets, createVillaPets, feedVillaPet, wakeVillaPet, nearestVillaPet, villaPetLabel } from './villaPets.js';
 import { VILLA_FAUCET } from './villaFaucet.js';
 import { VILLA_TEA_BAR } from './villaTeaBar.js';
 import { createVillaUseButton } from './villaUseButton.js';
 import { villaUseCircle, wrapVillaTouchHint } from './villaTouchUi.js';
 import { SHELL_BUTTON_MARGIN, SHELL_CLUSTER_WIDTH } from '@carrick/game-sdk/layout';
-import { createVillaHome, advanceVillaHome, cycleVillaTimeOfDay, setVillaTimeOfDay, setVillaWeather, setVillaRoomLight, setVillaAllLights, setVillaLookSensitivity, type VillaHomeState } from './villaHome.js';
+import { createVillaHome, advanceVillaHome, cycleVillaTimeOfDay, setVillaTimeOfDay, setVillaHomeMode, setVillaHomeMinute, setVillaWeather, setVillaRoomLight, setVillaAllLights, setVillaLookSensitivity, type VillaHomeState } from './villaHome.js';
 import { createVillaTerminal, type VillaTerminal, type VillaTerminalSnapshot } from './villaTerminal.js';
+import { createVillaHouseClock, advanceVillaHouseClock, encodeVillaClockPreference, villaClockScene, VILLA_CLOCK_STORAGE } from './villaHouseClock.js';
+import { VillaPetFeeders } from './villaPetFeeders.js';
+import { VILLA_PET_FEEDER_SITES } from './villaPetFeederLayout.js';
 import { createVillaTea, advanceVillaTea, interactVillaTea, type VillaTeaState } from './villaTea.js';
 import { createVillaWardrobes, advanceVillaWardrobes, toggleVillaWardrobe, villaOpenableLabel, VILLA_WARDROBES, VILLA_FRIDGE_FREEZER, type VillaWardrobeState } from './villaWardrobe.js';
 import { createVillaOutdoor, advanceVillaOutdoor, villaOutdoorSeat, villaSwingSeat, villaCampingSeat, pickUpVillaCampingChair, placeVillaCampingChair, type VillaOutdoorState } from './villaOutdoor.js';
@@ -51,15 +54,20 @@ import { VillaTelemetryPublisher } from './villaTelemetry.js';
 interface Point { x: number; y: number }
 interface Button { id: string; x: number; y: number; w: number; h: number; label: string }
 const UI_FONT = 'system-ui, -apple-system, sans-serif';
-type VillaGameState = VillaSceneState & { flight:VillaFlightState; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
+type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; flight:VillaFlightState; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
   /** One self-driving run per road vehicle; only ever active when sent home. */
   park: Record<VillaRoadVehicle, VillaParkRun> };
-const initialVillaState = (): VillaGameState => ({
+function initialHome(): VillaHomeState {
+  let saved: string | null = null;
+  try { saved = window.localStorage.getItem(VILLA_CLOCK_STORAGE); } catch { /* Optional per-device preference. */ }
+  return createVillaHome(undefined, createVillaHouseClock(Date.now(), saved));
+}
+const initialVillaState = (feeders: VillaPetFeeders, home=initialHome()): VillaGameState => ({
   flight:createVillaFlight(), badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
-  evening: true, fireplace: true, gaming: true, fedUntil: 0, ...createVillaActivities(),
+  evening: home.darkness > .2, fireplace: true, gaming: true, fedUntil: 0, ...createVillaActivities(),
   elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), scooter: createVillaScooter(), race: createVillaRace(),
-  snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(), faucetOn: false, teaUntil: 0,
-  home: createVillaHome(), outdoor: createVillaOutdoor(), tea: createVillaTea(), wardrobes: createVillaWardrobes(), aquariumOn: true,
+  snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(home.clock, home.weather==='rain'), faucetOn: false, teaUntil: 0,
+  home, feeders, outdoor: createVillaOutdoor(), tea: createVillaTea(), wardrobes: createVillaWardrobes(), aquariumOn: true,
   bathDoors: createVillaBathDoors(), grillLids: [false, false, false],
   park: { car: createVillaParkRun(), pickup: createVillaParkRun(), suv: createVillaParkRun() },
 });
@@ -81,7 +89,9 @@ export class VillaGame extends BaseGame {
   private pitch = 0.14;
   private eyeY = 0;
   private time = 0;
-  private state: VillaGameState = initialVillaState();
+  private readonly feeders = new VillaPetFeeders();
+  private state: VillaGameState = initialVillaState(this.feeders);
+  private clockPreference = encodeVillaClockPreference(this.state.home.clock);
   private terminal: VillaTerminal | null = null;
   private teaDialog: TeaRoomDialog | null = null;
   private accessVehicle: VillaRoadVehicle = 'car';
@@ -161,7 +171,13 @@ export class VillaGame extends BaseGame {
         setVillaAllLights(this.state.home, on); this.state.aquariumOn = on; this.state.displayLights = on;
         if (changed) this.audio.lightClick(); this.terminalChanged();
       },
-      time: value => { const before = this.state.home.timeOfDay; setVillaTimeOfDay(this.state.home, value); if (before !== this.state.home.timeOfDay) this.audio.cue('setting'); this.terminalChanged(); },
+      time: value => this.clockCommand(setVillaTimeOfDay(this.state.home, value)),
+      clockMode: mode => this.clockCommand(setVillaHomeMode(this.state.home, mode)),
+      clockMinute: minute => this.clockCommand(setVillaHomeMinute(this.state.home, minute)),
+      automaticFeed: on => { const before=this.feeders.revision;this.feeders.setEnabled(on);if(before!==this.feeders.revision)this.audio.cue('setting');this.terminalChanged(); },
+      refillFeeders: () => { if(this.feeders.refill())this.audio.cue('setting');this.terminalChanged(); },
+      mealTime: (slot,minute) => { if(!this.feeders.writable)return false;if(this.feeders.snapshot().schedule[slot]?.minute===minute)return true;
+        const changed=this.feeders.setMealTime(slot,minute);if(changed)this.audio.cue('setting');this.terminalChanged();return changed; },
       weather: value => { const before = this.state.home.weather; setVillaWeather(this.state.home, value); if (before !== this.state.home.weather) this.audio.cue('setting'); this.terminalChanged(); },
       sensitivity: value => this.saveSensitivity(value),
       aimAssist: on => { if (this.state.snooker.aimAssist !== on) this.audio.cue('setting'); this.state.snooker.aimAssist = on; this.terminalChanged(); },
@@ -231,10 +247,12 @@ export class VillaGame extends BaseGame {
     this.clearInput(); this.mouseLookEnabled=false; this.unlock(); this.useButton?.hide();
     const root=this.canvas.closest<HTMLElement>('#gameApp') ?? this.canvas.parentElement ?? document.body;
     this.teaDialog ??= new TeaRoomDialog(root);
+    this.interruptHouseClock();
     const opened=this.teaDialog.open(this.state.teaRoom,this.isZhLang(),id=>{
       this.syncAudioPause();
       if(selectTeaRoomLeaf(this.state.teaRoom,id)) { this.audio.cue('ui-tab'); this.message(teaRoomFeedback(this.state.teaRoom,'chosen',this.isZhLang())); }
-    },()=>{this.clearInput();this.syncAudioPause();this.publishState();this.syncUseButton();});
+    },()=>{this.clearInput();this.syncAudioPause();this.syncFeedingSession();this.publishState();this.syncUseButton();});
+    this.syncFeedingSession();
     if(!opened)this.refuse(this.isZhLang()?'此浏览器无法打开藏茶柜，请使用支持原生对话框的浏览器。':'This browser could not open the tea cabinet.');
     this.syncAudioPause(); this.publishState();
   }
@@ -255,11 +273,13 @@ export class VillaGame extends BaseGame {
     this.syncAudioPause(); this.audio.prime(event);
   }
   setPresentationPaused(paused: boolean) {
-    super.setPresentationPaused(paused); this.syncAudioPause();
+    if (paused) this.interruptHouseClock();
+    super.setPresentationPaused(paused); this.syncAudioPause(); this.syncFeedingSession();
   }
   /** Shell menus pause world input and audio immediately, not on a later RAF. */
   onShellOverlayChange(open: boolean) {
-    this.shellOverlayOpen = open; this.syncAudioPause();
+    if (open) this.interruptHouseClock();
+    this.shellOverlayOpen = open; this.syncAudioPause(); this.syncFeedingSession();
     if (open) { this.teaDialog?.close(); this.terminal?.hide(); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); }
     else this.mouseLookEnabled = !this.mapOpen && !this.terminal?.visible && !this.helpOpen;
     this.syncUseButton();
@@ -267,6 +287,7 @@ export class VillaGame extends BaseGame {
   }
 
   stop() {
+    this.interruptHouseClock(); this.feeders.setForeground(false);
     this.audio.setPaused(true);
     this.cancelCarAccess();
     this.resetRoadVehicles();
@@ -335,7 +356,7 @@ export class VillaGame extends BaseGame {
     this.clearInput();
     this.position = { ...VILLA_SPAWN }; this.yaw = -0.74; this.pitch = 0.14; this.eyeY = 0;
     this.time = 0; this.mapOpen = false; this.mapFloor = 0;
-    this.state = initialVillaState(); this.motion = createVillaMotion(); this.immersive = false; this.promptAlpha = 0;
+    this.feeders.resync(); this.state = initialVillaState(this.feeders); this.clockPreference=encodeVillaClockPreference(this.state.home.clock); this.motion = createVillaMotion(); this.immersive = false; this.promptAlpha = 0;
     this.publishActions(); // Register before any potentially slow renderer initialization.
     this.terminal?.hide(); this.accessVehicle = 'car';
     try { const value = window.localStorage.getItem('carrick:villa:look-sensitivity'); if (value?.trim()) setVillaLookSensitivity(this.state.home, Number(value)); } catch { /* Optional, Villa-only preference. */ }
@@ -353,14 +374,15 @@ export class VillaGame extends BaseGame {
   }
 
   protected onStart() {
-    this.audioFocusLost = false; this.syncAudioPause();
+    this.audioFocusLost = false; this.syncAudioPause(); this.syncFeedingSession();
     this.publishActions();
     this.mouseLookEnabled = true;
     if (!this.listenersBound) {
       this.listenersBound = true;
-      const blur = () => { this.teaDialog?.close(); this.audioFocusLost = true; this.audio.setPaused(true); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); };
+      const blur = () => { this.interruptHouseClock(); this.teaDialog?.close(); this.audioFocusLost = true; this.audio.setPaused(true); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); };
       const cancelTouch = () => this.clearInput();
-      const visibility = () => { if (document.hidden) blur(); };
+      const visibility = () => { this.interruptHouseClock(); this.syncFeedingSession(); if (document.hidden) blur(); };
+      const pagehide = () => { this.interruptHouseClock(); this.feeders.setForeground(false); };
       const leave = () => { this.lastMouse = null; };
       const pointerMove = (e: MouseEvent) => {
         if (document.pointerLockElement !== this.canvas || !this.wantPointerLock || this.mapOpen || this.terminal?.visible || this.helpOpen || this.shellOpen()) return;
@@ -409,7 +431,7 @@ export class VillaGame extends BaseGame {
       // Muting is toggled by the button callback after capture. Bubble lets the
       // enabling click prime old WebKit, which has no navigator.userActivation.
       mount?.addEventListener('click', primeControl);
-      window.addEventListener('blur', blur);
+      window.addEventListener('blur', blur); window.addEventListener('pagehide',pagehide); window.addEventListener('pageshow',visibility);
       document.addEventListener('visibilitychange', visibility);
       document.addEventListener('mousemove', pointerMove);
       document.addEventListener('pointerlockchange', lockChange);
@@ -418,7 +440,7 @@ export class VillaGame extends BaseGame {
       this.registerCleanup(() => {
         for (const type of gestures) mount?.removeEventListener(type, primeControl, true);
         mount?.removeEventListener('click', primeControl);
-        window.removeEventListener('blur', blur);
+        window.removeEventListener('blur', blur); window.removeEventListener('pagehide',pagehide); window.removeEventListener('pageshow',visibility);
         document.removeEventListener('visibilitychange', visibility);
         document.removeEventListener('mousemove', pointerMove);
         document.removeEventListener('pointerlockchange', lockChange);
@@ -525,7 +547,7 @@ export class VillaGame extends BaseGame {
   private terminalSnapshot(): VillaTerminalSnapshot {
     return { home: this.state.home, zh: this.isZhLang(), dark: this.isDarkTheme(), version: VILLA_VERSION,
       aimAssist: this.state.snooker.aimAssist, fireplace: this.state.fireplace, aquarium: this.state.aquariumOn,
-      sound: this.audio.enabled,
+      sound: this.audio.enabled, feeders:this.feeders, pets:this.state.pets.pets,
       petsSheltered: this.state.pets.pets.filter(pet => pet.sheltered).length, petCount: this.state.pets.pets.length,
       vehicles: VILLA_ROAD_VEHICLES.map(id => {
         const spec = VILLA_ROAD_SPECS[id], state = this.roadState(id);
@@ -536,14 +558,29 @@ export class VillaGame extends BaseGame {
       }) };
   }
   private terminalChanged() { this.terminal?.update(this.terminalSnapshot()); this.publishState(); }
-  private setTerminal(open: boolean) {
+  private rememberClock(explicit=true) {
+    try {
+      const store=window.localStorage,next=encodeVillaClockPreference(this.state.home.clock);
+      // A background custom clock must not overwrite a newer explicit mode/time selected in another page.
+      if(!explicit && store.getItem(VILLA_CLOCK_STORAGE)!==this.clockPreference)return;
+      store.setItem(VILLA_CLOCK_STORAGE,next);this.clockPreference=next;
+    } catch { /* Session still works without persistent storage. */ }
+  }
+  private clockCommand(changed: boolean) {
+    if (changed) { this.rememberClock(); this.feeders.advance(this.state.home.clock, this.time); this.audio.cue('setting'); }
+    this.terminalChanged();
+  }
+  private interruptHouseClock() { this.state.home.clock.resync = true; }
+  private houseActive() { return this.running && !this.presentationPaused && !this.shellOpen() && !this.helpOpen && !this.teaDialog?.visible && !document.hidden && !this.unavailable; }
+  private syncFeedingSession() { this.feeders.setForeground(this.houseActive()); }
+  private setTerminal(open: boolean, section?: 'pets') {
     if (open && (!this.running || this.shellOpen() || this.helpOpen || this.unavailable)) return;
     if (!!this.terminal?.visible !== open) this.audio.cue(open ? 'panel-open' : 'panel-close');
     this.cancelCarAccess(); this.clearInput(); this.unlock();
     if (open) {
       this.mapOpen = false; this.immersive = false; this.mouseLookEnabled = false;
       this.state.scooter.speed = 0; this.state.scooter.handbrake = false; this.resetRoadVehicles();
-      this.state.race.speed = 0; this.terminal?.show(this.terminalSnapshot());
+      this.state.race.speed = 0; this.terminal?.show(this.terminalSnapshot(),section);
     } else {
       this.terminal?.hide(); this.mouseLookEnabled = !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen();
       this.canvas.focus({ preventScroll: true });
@@ -590,7 +627,17 @@ export class VillaGame extends BaseGame {
     dt = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
     this.time += dt;
     this.audioEngine = null;
-    advanceVillaHome(this.state.home, dt); this.state.evening = this.state.home.darkness > .2;
+    const home = this.state.home, clock = home.clock;
+    const houseActive = this.houseActive(); this.feeders.setForeground(houseActive); // No lock/storage operation when the state hasn't changed.
+    if (!houseActive) this.interruptHouseClock();
+    else if (dt > 0) {
+      if (advanceVillaHouseClock(clock, dt)) {
+        home.timeOfDay = villaClockScene(clock.minute);
+        if (clock.mode === 'custom') this.rememberClock(false);
+      }
+      this.feeders.advance(clock, this.time);
+    }
+    advanceVillaHome(home, dt); this.state.evening = home.darkness > .2;
     const teaPhase = this.state.tea.phase;
     advanceVillaTea(this.state.tea, dt);
     if (!this.presentationPaused && !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen() && !document.hidden) {
@@ -767,9 +814,9 @@ export class VillaGame extends BaseGame {
     if (this.state.snooker.foul && this.state.snooker.foul !== foul) this.cueAt('reject', { ...VILLA_SNOOKER.center, y: .85 }, 7);
     this.scene?.updateActivities(this.time, this.state, this.groundPosition(), this.yaw);
     // Current vehicle footprints and swept pet bounds keep all encounters peaceful.
-    advanceVillaPets(this.state.pets, dt, this.scene?.colliders ?? [],
+    if (houseActive) advanceVillaPets(this.state.pets, dt, this.scene?.colliders ?? [],
       enabled && !this.state.seated && !lift.riding ? this.groundPosition() : undefined,
-      { raining: this.state.home.weather === 'rain' || this.state.home.rain > .18 });
+      { raining: home.weather === 'rain' || home.rain > .18 }, clock, this.feeders);
     this.scene?.updatePets(this.time, this.state.pets);
     this.promptAlpha += ((this.hotspot() && !this.state.seated && !this.state.snookerActive ? 1 : 0) - this.promptAlpha) * Math.min(1, dt * 10);
     const listener = this.groundPosition(), view = this.view(), earY = view.y + (view.eyeHeight ?? EYE_HEIGHT);
@@ -836,11 +883,22 @@ export class VillaGame extends BaseGame {
         && !villaWallOccludes(p, candidate)
         && (!fixture || distance < Math.hypot(fixture.x - p.x, fixture.z - p.z))) fixture = candidate;
     }
+    // Operate the hopper from its service side (+Z). The animals approach the
+    // dishes from −Z, where the original hand-feeding interaction keeps priority.
+    if (Math.abs(p.y)<.35 && p.z>21.4 && p.z<23.3) {
+      let best=fixture?Math.min(1.18,Math.hypot(p.x-fixture.x,p.z-fixture.z)):1.18, feeder:VillaUseTarget|null=null;
+      for(const s of VILLA_PET_FEEDER_SITES){const x=s.bowl.x,z=s.bowl.z+s.binZ+s.binRadius,range=Math.hypot(p.x-x,p.z-z);
+        if(p.z<z||range>=best)continue;
+        best=range;feeder={id:'pet-feeders',x,y:0,z,radius:1.18,name:'Check feeding stations',zh:'查看自动喂食器',anchor:{x,y:s.binBottom+s.binHeight,z}};
+      }
+      if(feeder)return feeder;
+    }
     const pet = nearestVillaPet(this.state.pets, p, this.scene?.colliders ?? []);
     if (pet && (!fixture || Math.hypot(pet.x - p.x, pet.z - p.z) < Math.hypot(fixture.x - p.x, fixture.z - p.z))) {
       const { zh, en: name } = villaPetLabel(pet);
       return { id: `pet-${pet.id}`, x: pet.x, y: 0, z: pet.z, radius: 2.2,
-        zh: pet.cooldown > 0 ? `${zh}吃饱啦` : `投喂${zh}`, name: pet.cooldown > 0 ? `${name} is full` : `Feed ${name.toLowerCase()}` };
+        zh: pet.routine==='asleep' ? `轻唤${zh}` : pet.cooldown > 0 ? `${zh}吃饱啦` : `投喂${zh}`,
+        name: pet.routine==='asleep' ? `Gently wake ${name.toLowerCase()}` : pet.cooldown > 0 ? `${name} is full` : `Feed ${name.toLowerCase()}` };
     }
     if(fixture?.id==='tea-service'||fixture?.id==='tea-cabinet')return {...fixture,...teaRoomPrompt(this.state.teaRoom,fixture.id)};
     const door = resolveBathDoorUse(p, this.state.bathDoors, fixture, this.yaw, this.pitch, villaEyeHeight(this.motion));
@@ -874,6 +932,9 @@ export class VillaGame extends BaseGame {
     pub.set(data, 'villaVersion', VILLA_VERSION);
     pub.set(data, 'villaGateOpening', String(Math.round((this.scene?.gateOpening ?? 0)*100)));
     pub.set(data, 'villaTime', this.state.home.timeOfDay);
+    const clock=this.state.home.clock;
+    pub.setJson(data,'villaClock',`${clock.mode}/${clock.dayKey}/${clock.minute}/${clock.discontinuity}`,()=>({mode:clock.mode,dayKey:clock.dayKey,minute:clock.minute,discontinuity:clock.discontinuity}));
+    pub.setJson(data,'villaFeeders',`${clock.dayKey}/${clock.minute}/${this.feeders.revision}`,()=>this.feeders.snapshot(clock));
     pub.set(data, 'villaWeather', this.state.home.weather);
     const dk = +this.state.home.darkness.toFixed(3), rn = +this.state.home.rain.toFixed(3);
     pub.setJson(data, 'villaAtmosphere', `${dk},${rn}`, () => ({ darkness: dk, rain: rn }));
@@ -901,9 +962,9 @@ export class VillaGame extends BaseGame {
     pub.setJson(data,'villaFlight',`${flight.phase}:${flight.autopilot}:${flight.x.toFixed(2)}:${flight.y.toFixed(2)}:${flight.z.toFixed(2)}:${flight.heading.toFixed(3)}:${flight.throttle.toFixed(2)}:${flight.speed.toFixed(2)}`,()=>villaFlightTelemetry(flight));
     pub.set(data, 'villaTea', this.state.tea.phase);
     pub.set(data, 'villaTeaFill', String(+this.state.tea.fill.toFixed(3)));
-    const petsSig = this.state.pets.pets.map(p => `${p.id}:${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${p.mode},${p.visit},${p.feedCount},${p.cooldown.toFixed(2)},${p.sheltered ? 1 : 0},${p.shelterSite ?? ''},${p.shelterPhase ?? ''}`).join(';');
-    pub.setJson(data, 'villaPets', petsSig, () => this.state.pets.pets.map(({ id, kind, sex, x, y, z, mode, visit, feedCount, cooldown, sheltered, shelterSite, shelterPhase }) => ({
-      id, kind, sex, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), mode, visit, feedCount, cooldown: +cooldown.toFixed(2), sheltered, shelterSite, shelterPhase,
+    const petsSig = this.state.pets.pets.map(p => `${p.id}:${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${p.mode},${p.visit},${p.feedCount},${p.cooldown.toFixed(2)},${p.sheltered ? 1 : 0},${p.shelterSite ?? ''},${p.shelterPhase ?? ''},${p.routine},${p.restSpot??''},${p.bowlFeedCount}`).join(';');
+    pub.setJson(data, 'villaPets', petsSig, () => this.state.pets.pets.map(({ id, kind, sex, x, y, z, mode, visit, feedCount, cooldown, sheltered, shelterSite, shelterPhase, routine, restSpot, bowlFeedCount }) => ({
+      id, kind, sex, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), mode, visit, feedCount, cooldown: +cooldown.toFixed(2), sheltered, shelterSite, shelterPhase, routine, restSpot, bowlFeedCount,
     })));
     pub.set(data, 'villaSeat', this.state.seated ?? 'none');
     pub.set(data, 'villaRelaxSeat', this.state.relaxSeatId ?? '');
@@ -1099,7 +1160,7 @@ export class VillaGame extends BaseGame {
         this.audio.cue(this.mapOpen ? 'panel-open' : 'panel-close');
         this.mapFloor = this.state.seated==='plane'?-1:villaDefaultMapFloor(this.position); this.clearInput();
         this.mouseLookEnabled = !this.mapOpen; if (this.mapOpen) this.unlock(); break;
-      case 'time': cycleVillaTimeOfDay(this.state.home); this.audio.cue('setting'); break;
+      case 'time': cycleVillaTimeOfDay(this.state.home); this.clockCommand(true); break;
       case 'home':
         this.teaDialog?.close(); leaveVillaBadminton(this.state.badminton);
         if(this.state.seated==='plane')this.state.flight=createVillaFlight();
@@ -1579,7 +1640,9 @@ export class VillaGame extends BaseGame {
     const pet = this.state.pets.pets.find(p => `pet-${p.id}` === hotspot.id);
     if (pet) {
       const labels = villaPetLabel(pet), name = zh ? labels.zh : labels.en;
-      if (feedVillaPet(this.state.pets, pet.id)) {
+      if (wakeVillaPet(this.state.pets,pet.id)) {
+        this.audio.cue('moment'); this.message(zh ? `${name}慢慢醒来了。等它起身后再喂。` : `${name} is waking up. Give it a moment before offering food.`);
+      } else if (feedVillaPet(this.state.pets, pet.id)) {
         this.audio.cue(`feed-${pet.kind}`);
         this.message(zh ? `给${name}添了${labels.foodZh}。` : `${name} has some ${labels.foodEn.toLowerCase()}.`);
       } else this.refuse(zh ? (pet.cooldown > 0 ? `${name}吃饱了，先歇一会儿。` : '再靠近一点，等它停稳。')
@@ -1595,6 +1658,7 @@ export class VillaGame extends BaseGame {
       }
       case 'badminton':
         if(interactVillaBadminton(this.state.badminton,this.groundPosition(),this.yaw)){this.audio.cue('moment');this.message(villaBadmintonGuidance(this.state.badminton,this.groundPosition(),zh));}break;
+      case 'pet-feeders': this.setTerminal(true,'pets');break;
       case 'tea-cabinet': this.selectCabinetTea();break;
       case 'tea-service': {
         const action=interactTeaRoom(this.state.teaRoom);
@@ -1655,8 +1719,9 @@ export class VillaGame extends BaseGame {
         this.message(zh ? (this.state.gaming ? '电竞设备已开启，今晚一起玩。' : '设备已关闭，好好休息。') : (this.state.gaming ? 'The setup is on. One more game together?' : 'Screens off. Time to unwind.')); break;
       case 'tea': this.audio.cue('moment'); this.message(zh ? '热茶刚好。把今天的疲惫留在门外。' : 'Your tea is warm. Leave the busy day at the door.'); break;
       case 'roof':
-        this.audio.cue(this.state.home.timeOfDay !== 'evening' ? 'setting' : 'moment');
-        setVillaTimeOfDay(this.state.home, 'evening'); this.message(zh ? '从天台向北望，雪峰就在丘陵后面。' : 'Look north from the terrace. The snow peaks rise beyond the hills.'); break;
+        if (this.state.home.clock.mode==='custom' && this.state.home.timeOfDay!=='evening') this.clockCommand(setVillaTimeOfDay(this.state.home,'evening'));
+        else this.audio.cue('moment'); // Enjoy the view without silently disabling real time.
+        this.message(zh ? '从天台向北望，雪峰就在丘陵后面。' : 'Look north from the terrace. The snow peaks rise beyond the hills.'); break;
     }
     this.publishState();
   }
@@ -1978,7 +2043,7 @@ export class VillaGame extends BaseGame {
     const point = this.scene.projectInteraction(anchor, this.width, this.height);
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
-    const roofLabel: [string, string] = this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
+    const roofLabel: [string, string] = this.state.home.clock.mode === 'real' || this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
     const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关柜灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
     const label = !target.id.startsWith('bath-door-') && this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
@@ -2013,6 +2078,7 @@ export class VillaGame extends BaseGame {
   }
 
   destroy() {
+    this.feeders.dispose();
     this.teaDialog?.destroy();this.teaDialog=null;
     this.terminal?.destroy(); this.terminal = null;
     this.useButton?.destroy();

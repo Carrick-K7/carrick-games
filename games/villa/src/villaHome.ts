@@ -1,7 +1,10 @@
 import type { VillaPosition } from './villaWorld.js';
+import { VILLA_PATH_LIGHTS } from './villaPathLights.js';
 import { POOL, VILLA_WEST_WALL, VILLA_GARAGE_EXTENT } from './villaEstateLayout.js';
 
-export type VillaTimeOfDay = 'day' | 'evening' | 'night';
+import { createVillaHouseClock, changeVillaClockMode, customVillaTime, villaClockDarkness, villaClockScene, VILLA_CLOCK_PRESETS,
+  type VillaClockMode, type VillaHouseClock, type VillaTimeOfDay } from './villaHouseClock.js';
+export type { VillaTimeOfDay } from './villaHouseClock.js';
 export type VillaWeather = 'clear' | 'rain';
 export interface VillaHomeLight {
   id: string; name: string; zh: string; floor: number;
@@ -35,7 +38,7 @@ export const VILLA_HOME_LIGHTS: readonly VillaHomeLight[] = [
   { id: 'gallery-1', name: 'Upstairs hall', zh: '二楼走廊', floor: 1, fixtures: [{ x: 0, y: 6.74, z: 5.8 }, { x: 0, y: 6.74, z: -8.0 }, { x: 6.8, y: 6.74, z: -14 }, { x: 8, y: 6.74, z: 6 }, { x: 14, y: 6.74, z: 6 }] },
   { id: 'gallery-2', name: 'Roof access', zh: '天台楼梯间', floor: 2, fixtures: [{ x: 1.06, y: 10.32, z: -2.4 }] },
   { id: 'terrace', name: 'Roof terrace', zh: '天台', floor: 2, fixtures: [{ x: -6.8, y: 9.5, z: 4.2 }] },
-  { id: 'garden', name: 'Garden path lights', zh: '庭院路灯', floor: 0, fixtures: [{ x: -14, y: 1.2, z: 11.3 }, { x: 1.97, y: 1.2, z: 11.35 }, { x: 51.32, y: 1.2, z: 8.4 }, { x: -2.8, y: 1.2, z: -33 }, { x: 2.8, y: 1.2, z: -43 }] },
+  { id: 'garden', name: 'Garden path lights', zh: '庭院路灯', floor: 0, fixtures: VILLA_PATH_LIGHTS.map(site => site.bulb) },
 ];export interface VillaSecurityCamera {
   id: string; name: string; zh: string; position: VillaPosition; target: VillaPosition;
 }
@@ -51,6 +54,7 @@ export const VILLA_SECURITY_CAMERAS: readonly VillaSecurityCamera[] = [
   { id: 'drive', name: 'South scenic road', zh: '南侧景观道路', position: { x: 40, y: 8, z: 114 }, target: { x: 20, y: 1.5, z: 133 } },
 ];
 export interface VillaHomeState {
+  clock: VillaHouseClock;
   timeOfDay: VillaTimeOfDay;
   weather: VillaWeather;
   /** Blended values, never discontinuously assigned by a command. */
@@ -62,23 +66,29 @@ export interface VillaHomeState {
   /** Discrete input revision only: do not use animation time as a cache key. */
   revision: number;
 }
-const darknessFor = (time: VillaTimeOfDay): number => time === 'day' ? 0 : time === 'evening' ? .43 : 1;
 export const VILLA_LOOK_SENSITIVITY = { min: .25, max: 3, default: 1 } as const;
 export function clampVillaLookSensitivity(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.max(VILLA_LOOK_SENSITIVITY.min, Math.min(VILLA_LOOK_SENSITIVITY.max, value)) : VILLA_LOOK_SENSITIVITY.default;
 }
-export function createVillaHome(sensitivity: number = VILLA_LOOK_SENSITIVITY.default): VillaHomeState {
+export function createVillaHome(sensitivity: number = VILLA_LOOK_SENSITIVITY.default, clock = createVillaHouseClock()): VillaHomeState {
   return {
-    timeOfDay: 'evening', weather: 'clear', darkness: .43, rain: 0,
+    clock, timeOfDay: villaClockScene(clock.minute), weather: 'clear', darkness: villaClockDarkness(clock.minute), rain: 0,
     roomLights: Object.fromEntries(VILLA_HOME_LIGHTS.map(light => [light.id, true])),
     lightLevels: Object.fromEntries(VILLA_HOME_LIGHTS.map(light => [light.id, 1])),
     lookSensitivity: clampVillaLookSensitivity(sensitivity), revision: 0,
   };
 }
+export function setVillaHomeMinute(state: VillaHomeState, minute: number, now = Date.now()): boolean {
+  if (!customVillaTime(state.clock, minute, now)) return false;
+  state.timeOfDay = villaClockScene(state.clock.minute); state.revision++; return true;
+}
+export function setVillaHomeMode(state: VillaHomeState, mode: VillaClockMode, now = Date.now()): boolean {
+  if (!changeVillaClockMode(state.clock, mode, now)) return false;
+  state.timeOfDay = villaClockScene(state.clock.minute); state.revision++; return true;
+}
 export function setVillaTimeOfDay(state: VillaHomeState, value: VillaTimeOfDay): boolean {
-  if (!['day', 'evening', 'night'].includes(value) || state.timeOfDay === value) return false;
-  state.timeOfDay = value; state.revision++; return true;
+  return Object.prototype.hasOwnProperty.call(VILLA_CLOCK_PRESETS,value) && setVillaHomeMinute(state,VILLA_CLOCK_PRESETS[value]);
 }
 export function cycleVillaTimeOfDay(state: VillaHomeState): void {
   setVillaTimeOfDay(state, state.timeOfDay === 'day' ? 'evening' : state.timeOfDay === 'evening' ? 'night' : 'day');
@@ -106,7 +116,7 @@ export function advanceVillaHome(state: VillaHomeState, dt: number): void {
     const next = current + (target - current) * (1 - Math.exp(-rate * dt));
     return Math.abs(next - target) < .0005 ? target : next;
   };
-  state.darkness = blend(state.darkness, darknessFor(state.timeOfDay), .62);
+  state.darkness = blend(state.darkness, villaClockDarkness(state.clock.minute), .62);
   state.rain = blend(state.rain, state.weather === 'rain' ? 1 : 0, .72);
   for (const light of VILLA_HOME_LIGHTS) {
     state.lightLevels[light.id] = blend(state.lightLevels[light.id] ?? 0, state.roomLights[light.id] ? 1 : 0, 6);
@@ -119,8 +129,10 @@ export function villaAtmosphere(home: Pick<VillaHomeState, 'darkness' | 'rain'>)
   return {
     darkness, rain, night, twilight: Math.max(0, 1 - Math.abs(darkness - .43) / .43),
     sun: (2.9 - darkness * 2.52) * (1 - rain * .58),
-    hemisphere: .94 - darkness * .37 - rain * .13,
-    ambient: .25 + darkness * .17,
+    // Preserve the clear-sky key, exposure and snow. A small cool fill
+    // protects ground edges when rain also suppresses deep-night moonlight.
+    hemisphere: .94 - darkness * .37 - rain * .13 + .075 * night * rain,
+    ambient: .25 + darkness * .17 + .035 * night * rain,
     exposure: 1.02 + darkness * .09,
     lampStrength: .2 + darkness * 1.8 + rain * .35,
     fogNear: 42 - rain * 24,

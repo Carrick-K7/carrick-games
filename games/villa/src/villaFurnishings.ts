@@ -15,6 +15,9 @@ import { createTeaService, fitTeaTable } from './villaTeaService.js';
 import type { TeaRoomState } from './villaTeaRoom.js';
 import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, registerVillaSeatCollider, villaRelaxSeat } from './villaSeating.js';
 import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
+import type { VillaPracticalSink } from './villaHomeModel.js';
+import { createVillaLinenShades } from './villaLinenShades.js';
+import type { VillaHomeState } from './villaHome.js';
 import { VILLA_ESTATE_BOUNDS, VILLA_WEST_WALL } from './villaEstateLayout.js';
 import { createVillaAquariumLife } from './villaAquarium.js';
 import { createVillaTankStudy } from './villaTankStudy.js';
@@ -59,12 +62,13 @@ export interface VillaFurnishingState {
   bathDoors?: VillaBathDoorState;
   grillLids?: boolean[];
   roomLights?: Readonly<Record<string, boolean>>;
+  home?: Pick<VillaHomeState, 'lightLevels'>;
   nightFactor?: number;
   aquariumOn?: boolean;
 }
 
 /** Procedural, scene-owned furnishings. The host disposes geometry/material/maps by traversal. */
-export function furnishVilla(scene: THREE.Scene): {
+export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSink): {
   colliders: VillaCollider[];
   /** True only for changed wardrobe transforms (shadow refresh), not ambient clock ticks. */
   update(time: number, state: VillaFurnishingState, visitor?: VillaPosition): boolean;
@@ -113,6 +117,7 @@ export function furnishVilla(scene: THREE.Scene): {
   const artMat = mat('#ffffff', .88); artMat.map = createDomesticPrintAtlas();
   const lampGlow = mat('#ffedc5'); lampGlow.emissive.set('#ffc679'); lampGlow.emissiveIntensity = 0.35;
   const roomGlows = new Map<string, THREE.MeshStandardMaterial>();
+  const shades = createVillaLinenShades(linen);
   // One source of truth for which room a lamp belongs to, so a resized plan
   // cannot leave a fixture switching the wrong light.
   const roomAt = (p: THREE.Vector3) => villaRoomAt(p as { x: number; y: number; z: number }).id;
@@ -120,7 +125,7 @@ export function furnishVilla(scene: THREE.Scene): {
     const saved = frame; frame = frame.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationY(yaw)); build(); frame = saved;
   }
   const finishOrigin = new THREE.Vector3();
-  function put(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+  function put(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, shadeRoom?: string) {
     const transform = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
     if (material === lampGlow) {
       const room = roomAt(new THREE.Vector3(x, y, z).applyMatrix4(frame));
@@ -139,6 +144,7 @@ export function furnishVilla(scene: THREE.Scene): {
     } else if (sewn && !g.hasAttribute('uv1')) g.setAttribute('uv1',g.getAttribute('uv').clone());
     if (g !== geometry) geometry.dispose(); g.applyMatrix4(frame.clone().multiply(transform));
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(key==='uv1'&&(sewn||stock)) && !(key==='color'&&material.vertexColors)) g.deleteAttribute(key);
+    if (material === linen) shades.chart(g,shadeRoom);
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
     const batch = batches.get(material); if (batch) batch.push(g); else batches.set(material, [g]);
   }
@@ -214,7 +220,13 @@ export function furnishVilla(scene: THREE.Scene): {
   function shelf(w: number, edition: number) { bookcase(kit, w, artMat, edition); hit(0, 0, 0, w + .1, 2.34, .43); }
   function lamp(tall = false, task = false) {
     const room = roomAt(new THREE.Vector3().setFromMatrixPosition(frame));
-    lightFixture(kit,tall,task || room === 'reading-hall' ? 'swing' : room === 'tea-room' ? 'lantern' : !tall ? 'bedside' : 'standard');
+    const style = task || room === 'reading-hall' ? 'swing' : room === 'tea-room' ? 'lantern' : !tall ? 'bedside' : 'standard';
+    // Only cloth physically cut for this fitting carries its room circuit.
+    // It stays in the very same textured linen draw as the nonemitting fabric.
+    lightFixture({...kit, put(g,m,x,y,z,rx,ry,rz){
+      if(m===lampGlow) addPractical?.(room,new THREE.Vector3(x,y,z).applyMatrix4(frame),style==='swing'?'reading':tall?'standing':'bedside');
+      put(g,m,x,y,z,rx,ry,rz,m===linen?room:undefined);
+    }},tall,style);
   }
   function artwork(x: number, y: number, z: number, w: number, h: number, tile: PrintTile, yaw = 0) {
     at(x, y, z, yaw, () => {
@@ -252,7 +264,10 @@ export function furnishVilla(scene: THREE.Scene): {
   for (const [i,[x,y,z,w,h]] of HEARTH_FLAMES.entries()) {
     const f=new THREE.Mesh(flameTongue(i),flameMat); f.position.set(VILLA_FIREPLACE_WALL.x+x,y,z); f.scale.set(w,h,w*.63); root.add(f); flames.push(f);
   }
-  const fireLight = new THREE.PointLight('#ffae62', 2.5, 6, 2); fireLight.position.set(-10, 1, 0.95); root.add(fireLight);
+  // The flame light sits just outside the fuel, beneath the arch. It catches
+  // the stone returns and the near parquet rather than filling the whole room.
+  const fireLight = new THREE.PointLight('#ffae62', 1.8, 5.9, 2); fireLight.name='fireplace/light';
+  fireLight.position.set(VILLA_FIREPLACE_WALL.x,.69,.62); root.add(fireLight);
 
   // This little water finish is also used in the tea/bath fittings. The
   // three-metre aquarium has its own bounded water column and surface.
@@ -296,7 +311,9 @@ export function furnishVilla(scene: THREE.Scene): {
   for (const x of [-8.9, -7.95, -5.2]) at(x, 0, -3.2, 0, () => {
     cyl(0, 3.00, 0, .009, .009, 1.01, black);
     put(turn([[.237, 2.255], [.295, 2.250], [.303, 2.26], [.298, 2.28], [.235, 2.317], [.145, 2.394], [.081, 2.48], [.049, 2.512], [.034, 2.557], [.012, 2.56]], 24), brass, 0, 0, 0);
-    put(turn([[.253, 2.26], [.214, 2.29], [.093, 2.395], [.051, 2.392], [.039, 2.352], [.023, 2.329], [0, 2.326]], 20), lampGlow, 0, 0, 0);
+    const lens = turn([[.253, 2.26], [.214, 2.29], [.093, 2.395], [.051, 2.392], [.039, 2.352], [.023, 2.329], [0, 2.326]], 20);
+    if(addPractical) { lens.computeBoundingBox(); addPractical('kitchen',lens.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(frame),'pendant'); }
+    put(lens,lampGlow,0,0,0);
   });
 
   // Detailed PC, cockpit and glazed collections are scene-owned villaGaming models.
@@ -652,8 +669,12 @@ export function furnishVilla(scene: THREE.Scene): {
       f.rotation.z = Math.sin(t*3.6+i)*.10;
     }
     const night = state.nightFactor ?? (state.evening ? 1 : 0);
-    fireLight.intensity = state.fireplace ? (1.8 + night * 1.7) * (0.9 + Math.sin(t * 11) * 0.06 + Math.sin(t * 7.3) * 0.04) : 0;
-    for (const [room, glow] of roomGlows) glow.emissiveIntensity = state.roomLights?.[room] === false ? 0 : 0.2 + night * 1.3;
+    flameMat.color.setScalar(1 + .52 * night);
+    fireLight.intensity = state.fireplace ? (1.8 + night * 5.9) * (.93 + Math.sin(t * 4.8) * .044 + Math.sin(t * 7.3) * .026) : 0;
+    const level = (id: string) => state.home?.lightLevels[id] ?? Number(state.roomLights?.[id] !== false);
+    for (const [room, glow] of roomGlows) glow.emissiveIntensity = level(room) * (.2 + night * 1.3);
+    shades.update(night,level);
+    kitchenLed.emissiveIntensity = level('kitchen') * (.18 + .66 * night);
     aquariumLight.intensity = state.aquariumOn === false ? 0 : 1 + night * 1.1;
     return shadowChanged;
   };

@@ -25,7 +25,15 @@ export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMa
             ${reflectedFieldGLSL}
             // A neutral solar-control outer ply: still transmissive straight on,
             // strongly reflective looking along the facade. Lighting follows time.
-            diffuseColor.a = .43 + .46 * glancing;
+            // In daylight the surveyed outer ply reflects the garden. When
+            // the exterior key has fallen, see the *actual* lamp-lit room
+            // through it, not a luminous rectangle painted on the glass.
+            float duskTransmission = 0.;
+            #if NUM_DIR_LIGHTS > 0
+              float key = dot(directionalLights[0].color, vec3(.2126,.7152,.0722));
+              duskTransmission = 1. - smoothstep(.24,.61,key);
+            #endif
+            diffuseColor.a = .43 + .46 * glancing - .24 * duskTransmission * (1.-glancing);
             outgoingLight = gardenLight * vec3(.74,.88,.90) + totalSpecular*.22;
           } else if (vMapUv.x < 7.5) {
             diffuseColor.a *= .73;
@@ -42,7 +50,7 @@ export function fitExteriorGlass(root:THREE.Object3D, glass:THREE.MeshStandardMa
         }
         #include <opaque_fragment>`);
   };
-  glass.customProgramCacheKey=()=>'villa-insulating-glass-v1';
+  glass.customProgramCacheKey=()=>'villa-insulating-glass-v2';
 }
 
 /** A folded cap over a recessed roof edge. Four straight sides share the actual

@@ -1,9 +1,14 @@
 import { VILLA_HOME_LIGHTS, VILLA_SECURITY_CAMERAS, VILLA_LOOK_SENSITIVITY, type VillaHomeState, type VillaTimeOfDay, type VillaWeather } from './villaHome.js';
+import { createClockControls, createPetControls } from './villaTerminalRhythm.js';
+import type { VillaClockMode } from './villaHouseClock.js';
+import type { VillaPetFeeders } from './villaPetFeeders.js';
+import type { VillaPet } from './villaPets.js';
 
 export interface VillaTerminalSnapshot {
   home: VillaHomeState; zh: boolean; dark: boolean; version: string;
   aimAssist: boolean; fireplace: boolean; aquarium: boolean; petsSheltered: number; petCount: number;
   sound: boolean;
+  feeders: VillaPetFeeders; pets: readonly VillaPet[];
   /** One row per road vehicle: where it is and whether it can drive itself home. */
   vehicles: { id: string; name: string; zh: string; parked: boolean; canPark: boolean; driving: boolean }[];
 }
@@ -12,6 +17,11 @@ export interface VillaTerminalActions {
   light(id: string, on: boolean): void;
   allLights(on: boolean): void;
   time(value: VillaTimeOfDay): void;
+  clockMode(mode: VillaClockMode): void;
+  clockMinute(minute: number): void;
+  automaticFeed(on: boolean): void;
+  refillFeeders(): void;
+  mealTime(slot: number, minute: number): boolean;
   weather(value: VillaWeather): void;
   sensitivity(value: number): void;
   aimAssist(on: boolean): void;
@@ -28,7 +38,7 @@ export interface VillaTerminal {
   readonly element: HTMLElement;
   readonly visible: boolean;
   readonly cameraId: string | null;
-  show(snapshot: VillaTerminalSnapshot): void;
+  show(snapshot: VillaTerminalSnapshot, section?: 'pets'): void;
   hide(): void;
   update(snapshot: VillaTerminalSnapshot): void;
   presentCamera(canvas: HTMLCanvasElement | null): void;
@@ -65,6 +75,9 @@ div[data-villa-terminal] .vt-grid{display:grid;grid-template-columns:repeat(3,mi
 div[data-villa-terminal] .vt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
 div[data-villa-terminal] .vt-note{color:var(--vt-muted);margin:10px 0 0;font-size:12px}
 div[data-villa-terminal] .vt-settings{max-width:680px;margin:auto}
+div[data-villa-terminal] .vt-pair{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}div[data-villa-terminal] .vt-pair button{flex:1 1 120px}
+div[data-villa-terminal] .vt-clock-reading{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;margin:6px 0}div[data-villa-terminal] .vt-time-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}div[data-villa-terminal] .vt-time-row label{display:grid;gap:4px;min-width:0}div[data-villa-terminal] .vt-time-row input{min-height:44px;max-width:100%;padding:5px 10px;color:inherit;background:var(--vt-card);border:1px solid var(--vt-line);border-radius:8px;font:inherit}div[data-villa-terminal] .vt-care-fold>summary{min-height:44px;cursor:pointer;padding:12px 0}div[data-villa-terminal] .vt-care-fold>summary:focus-visible{outline:3px solid var(--vt-accent)}div[data-villa-terminal] .vt-meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px 16px}div[data-villa-terminal] .vt-pet-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}div[data-villa-terminal] .vt-pet-list li{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--vt-line);border-radius:9px;background:var(--vt-card)}div[data-villa-terminal] .vt-pet-list small{color:var(--vt-muted)}
+@media(max-width:470px){div[data-villa-terminal] .vt-tabs{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}div[data-villa-terminal] .vt-panel,div[data-villa-terminal] .vt-content{min-height:0}}
 div[data-villa-terminal] input[type=range]{width:100%;height:44px;accent-color:var(--vt-accent)}
 div[data-villa-terminal] .vt-range-label{display:flex;justify-content:space-between;gap:12px}
 div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:20px}
@@ -106,11 +119,18 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const selectTab = (id: string) => {
     tab = id;
     for (const [key, section] of sections) section.hidden = key !== id;
-    for (const [key, item] of tabButtons) { item.setAttribute('aria-selected', String(key === id)); item.setAttribute('aria-pressed', String(key === id)); }
+    for (const [key, item] of tabButtons) { item.setAttribute('aria-selected', String(key === id)); item.setAttribute('aria-pressed', String(key === id));item.tabIndex=key===id?0:-1; }
+    content.scrollTop=0;
+    if(current&&id==='pets')updatePets(current.home.clock,current.feeders,current.pets,current.zh,current.home.weather==='rain'||current.home.rain>.18);
   };
-  for (const [id, en, zh] of [['cameras', 'Cameras', '监控'], ['home', 'Home', '家居'], ['vehicles', 'Vehicles', '车辆'], ['weather', 'Weather', '天气'], ['settings', 'Settings', '设置']]) {
+  for (const [id, en, zh] of [['cameras', 'Cameras', '监控'], ['home', 'Home', '家居'], ['vehicles', 'Vehicles', '车辆'], ['weather', 'Time & weather', '时间天气'], ['pets', 'Pets', '宠物'], ['settings', 'Settings', '设置']]) {
     const item = button(en!, zh!, tabs, () => selectTab(id!)); item.dataset.villaTerminalTab = id; item.setAttribute('role', 'tab'); tabButtons.set(id!, item);
     const section = document.createElement('section'); section.dataset.villaTerminalPage = id; section.setAttribute('role', 'tabpanel'); content.append(section); sections.set(id!, section);
+    item.id=`${titleId}-tab-${id}`;section.id=`${titleId}-page-${id}`;item.setAttribute('aria-controls',section.id);section.setAttribute('aria-labelledby',item.id);
+    item.addEventListener('keydown',event=>{const ids=[...tabButtons.keys()],i=ids.indexOf(id!);let next:string|undefined;
+      if(event.key==='ArrowRight'||event.key==='ArrowLeft')next=ids[(i+(event.key==='ArrowRight'?1:-1)+ids.length)%ids.length];
+      else if(event.key==='Home')next=ids[0];else if(event.key==='End')next=ids[ids.length-1];
+      if(next){event.preventDefault();selectTab(next);tabButtons.get(next)?.focus();}});
   }
   const cameraPage = sections.get('cameras')!, cameraLayout = document.createElement('div'); cameraLayout.className = 'vt-camera'; cameraPage.append(cameraLayout);
   const figure = document.createElement('figure'); figure.className = 'vt-feed'; cameraLayout.append(figure);
@@ -160,12 +180,8 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   }
   text('p', 'One-key parking hands a car to its own autopilot: it follows the estate roads and reverses into its own bay. A car left sideways on the garage floor has to be driven out first.', '一键泊车会把车交给自动泊车：沿庄园道路行驶并倒入自己的车位。若车横在车库地面上，需要先开出来。', vehiclesPage, 'vt-note');
   const weatherPage = sections.get('weather')!;
-  text('h3', 'Time of day', '昼夜', weatherPage);
-  const times = document.createElement('div'); times.className = 'vt-weather'; weatherPage.append(times);
-  const timeButtons = new Map<VillaTimeOfDay, HTMLButtonElement>();
-  for (const [id, en, zh] of [['day', 'Day', '白天'], ['evening', 'Evening', '傍晚'], ['night', 'Night', '夜晚']] as const) {
-    const item = button(en, zh, times, () => actions.time(id)); item.dataset.villaTime = id; timeButtons.set(id, item);
-  }
+  const updateClock=createClockControls(weatherPage,actions);
+  const updatePets=createPetControls(sections.get('pets')!,actions);
   text('h3', 'Weather', '天气', weatherPage);
   const weatherButtons = new Map<VillaWeather, HTMLButtonElement>();
   const weathers = document.createElement('div'); weathers.className = 'vt-weather'; weatherPage.append(weathers);
@@ -194,7 +210,7 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const update = (snapshot: VillaTerminalSnapshot) => {
     current = snapshot;
     if (lastDark !== snapshot.dark) {
-      lastDark = snapshot.dark;
+      lastDark = snapshot.dark; root.style.colorScheme=snapshot.dark?'dark':'light';
       root.style.setProperty('--vt-bg', snapshot.dark ? '#1e2924' : '#f3f4ed'); root.style.setProperty('--vt-ink', snapshot.dark ? '#e3ebe2' : '#25352b');
       root.style.setProperty('--vt-card', snapshot.dark ? '#28342d' : '#ffffff'); root.style.setProperty('--vt-line', snapshot.dark ? '#48534b' : '#d3dccf');
       root.style.setProperty('--vt-muted', snapshot.dark ? '#a5b5a7' : '#677669'); root.style.setProperty('--vt-accent', '#789468'); root.style.setProperty('--vt-selected', snapshot.dark ? '#425940' : '#dce8d4');
@@ -203,7 +219,8 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
     setText(sub, `Warm Villa ${snapshot.version}`);
     setAttr(close, 'aria-label', snapshot.zh ? '关闭智能终端' : 'Close smart terminal');
     for (const [id, item] of lightButtons) setAttr(item, 'aria-pressed', String(snapshot.home.roomLights[id]));
-    for (const [id, item] of timeButtons) setAttr(item, 'aria-pressed', String(snapshot.home.timeOfDay === id));
+    updateClock(snapshot.home.clock,snapshot.zh);
+    if(tab==='pets')updatePets(snapshot.home.clock,snapshot.feeders,snapshot.pets,snapshot.zh,snapshot.home.weather==='rain'||snapshot.home.rain>.18);
     for (const [id, item] of weatherButtons) setAttr(item, 'aria-pressed', String(snapshot.home.weather === id));
     setAttr(fire, 'aria-pressed', String(snapshot.fireplace)); setAttr(aquarium, 'aria-pressed', String(snapshot.aquarium)); setAttr(guide, 'aria-pressed', String(snapshot.aimAssist));
     setAttr(sound, 'aria-pressed', String(snapshot.sound));
@@ -226,9 +243,9 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   root.addEventListener('click', event => { if (event.target === root) actions.close(); });
   root.addEventListener('keydown', event => {
     event.stopPropagation();
-    if (event.key === 'Escape' || (event.key.toLowerCase() === 'p' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)) { event.preventDefault(); actions.close(); return; }
+    if (event.key === 'Escape' || (event.key.toLowerCase() === 'p' && !(event.target instanceof Element && event.target.closest('input[type=time]')) && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)) { event.preventDefault(); actions.close(); return; }
     if (event.key !== 'Tab') return;
-    const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button,input')).filter(item => item.getClientRects().length > 0);
+    const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button,input,summary')).filter(item => item.tabIndex !== -1 && !item.hasAttribute('disabled') && item.getClientRects().length > 0);
     const first = focusable[0], last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -238,7 +255,7 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   mount?.append(root);
   return {
     element: root, get visible() { return !root.hidden; }, get cameraId() { return !root.hidden && tab === 'cameras' ? camera : null; },
-    show(snapshot) { update(snapshot); root.hidden = false; close.focus({ preventScroll: true }); },
+    show(snapshot, section) { if(section)selectTab(section);update(snapshot);root.hidden = false;close.focus({ preventScroll: true }); },
     hide() { root.hidden = true; }, update,
     presentCamera(source) {
       const ctx = monitor.getContext('2d'); if (!ctx) return;

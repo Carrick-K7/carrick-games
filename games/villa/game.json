@@ -159,8 +159,8 @@
             "keys": [
               "T"
             ],
-            "action": "Cycle day / evening / night",
-            "actionZh": "切换白天 / 傍晚 / 夜晚"
+            "action": "Switch to a custom day / evening / night preset",
+            "actionZh": "切到自定义时钟，轮换白天 / 傍晚 / 夜晚"
           },
           {
             "keys": [
@@ -221,6 +221,16 @@
             "audience": "all",
             "text": "Terminal pages control room/all lights, fireplace, aquarium lighting, gradual time/weather changes, one selected live camera, look sensitivity and snooker guides. Opening the map or terminal leaves immersive mode.",
             "textZh": "终端各页可调房间/全部灯光、壁炉、鱼缸灯、渐变昼夜天气、单路实时监控、视角灵敏度和台球辅助线。打开导览图或终端会退出沉浸模式。"
+          },
+          {
+            "audience": "all",
+            "text": "The house follows your device’s local time by default. In Terminal → Time, choose real time, a familiar scene preset, or a custom start time. Night leaves warm lamps, the hearth and low garden path lights; their switches still work.",
+            "textZh": "别墅默认跟随设备当地时间。终端 → 时间天气可切回实时、选择三档预设或指定自定义起始时刻。夜间保留暖灯、炉火和庭院路径灯，各自的开关仍可使用。"
+          },
+          {
+            "audience": "all",
+            "text": "Find the six feeding stations at the south edge of the front pet lawn. Use at a hopper or open Terminal → Pets for rest locations, meal times, automatic feeding and refills. An occupied dish is not topped up; skipped or offline meals are not replayed. Hand-feeding still works, and rabbit hay is available all day.",
+            "textZh": "前院宠物草坪南沿有六个喂食位。在粮仓背面点互动，或打开终端 → 宠物，即可查看作息地点、调整餐点、启停出粮、补满储仓。盘里有粮不叠加，离线或调时不补发；仍可手喂，兔子的干草全天供应。"
           },
           {
             "audience": "touch",

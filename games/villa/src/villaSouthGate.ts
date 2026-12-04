@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { villaTerrainGroundHeight } from './villaEstateLayout.js';
 import { buildSouthLodge } from './villaGateStone.js';
+import { villaPathCircuit } from './villaPathLights.js';
 import { buildGateLeaf, gatePlaques } from './villaGateIronwork.js';
 import { VILLA_SOUTH_GATE as G, registerVillaPoweredGateLeaf } from './villaSouthGateLayout.js';
 import type { VillaCollider } from './villaWorld.js';
@@ -59,9 +60,9 @@ export function createVillaSouthGate(parent:THREE.Object3D,stoneMap?:THREE.Textu
   });
   let position=0,last=NaN,lastPresence=-Infinity;
   return {root,colliders,get openFraction(){return ease(position);},
-    update(time:number,eye:Traveller,users:RoadUsers,darkness:number){
+    update(time:number,eye:Traveller,users:RoadUsers,darkness:number,gardenLevel=1){
       if(!Number.isFinite(time))return false;
-      opal.emissiveIntensity=.045+Math.min(1,Math.max(0,darkness))*.83;
+      opal.emissiveIntensity=gardenLevel*villaPathCircuit(darkness)*1.12;
       const here=detect(eye,false)||detect(users.driving,true)||detect(users.pickup,true)||detect(users.suv,true)||detect(users.scooter,true);
       const reset=!Number.isFinite(last)||time<last;
       if(reset)lastPresence=-Infinity;

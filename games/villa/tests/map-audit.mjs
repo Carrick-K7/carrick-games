@@ -102,7 +102,9 @@ try {
       getRecord: () => null, reportScore() {}, requestShellRender() {}, assetUrl: p => release.assetBase + p });
     g.prepare(); g.start(); cancelAnimationFrame(g.animationId);
     g.audio?.setEnabled(false); g.keys.clear();
-    g.state.home.timeOfDay = 'day'; g.state.home.darkness = 0;
+    // This is a calibrated art view, not a sample of the QA machine's local hour.
+    g.setTerminal(true); g.terminal.element.querySelector('[data-villa-time="day"]').click(); g.setTerminal(false);
+    g.state.home.darkness = 0;
     window.__auditGame = g;
     window.__tourerHome=g.state.flight?{...g.state.flight}:null;
     window.__surveyedGarage=Object.fromEntries(['driving','pickup','suv','scooter'].map(id=>[id,{...g.state[id]}]));
@@ -125,7 +127,8 @@ try {
     // Exercise the production live+survey lighting branches on a software implementation;
     // this optional pass does not disguise the GPU and is not a hardware timing claim.
     if(liveSun){g.scene.renderer.shadowMap.enabled=true;g.scene.renderer.shadowMap.needsUpdate=true;g.scene.scene.environment=g.scene.environment;}
-    g.state.home.timeOfDay = time; g.state.home.darkness = time === 'night' ? 1 : time === 'evening' ? .43 : 0;
+    g.setTerminal(true); g.terminal.element.querySelector(`[data-villa-time="${time}"]`).click(); g.setTerminal(false);
+    g.state.home.darkness = time === 'night' ? 1 : time === 'evening' ? .43 : 0;
     g.state.home.weather=weather;g.state.home.rain=weather==='rain'?1:0;
     g.state.evening = g.state.home.darkness > .2;
   }, {time:process.env.VILLA_AUDIT_TIME ?? 'day',weather:process.env.VILLA_AUDIT_WEATHER ?? 'clear',liveSun:process.env.VILLA_AUDIT_SUN==='live',lamps:process.env.VILLA_AUDIT_LAMPS,requireMirrors:process.env.VILLA_AUDIT_MIRRORS==='1'});

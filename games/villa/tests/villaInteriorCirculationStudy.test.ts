@@ -5,7 +5,8 @@ import { createVillaElevatorModel } from '../src/villaElevatorModel.js';
 import { createVillaElevator, requestVillaElevator, villaElevatorPanelButtons } from '../src/villaElevator.js';
 import { createVillaHomeModel } from '../src/villaHomeModel.js';
 import { createVillaHome, VILLA_HOME_LIGHTS } from '../src/villaHome.js';
-import { VILLA_RAMPS, villaTreadLayers } from '../src/villaWorld.js';
+import { VILLA_RAMPS } from '../src/villaWorld.js';
+import { stairSoffitY } from '../src/villaStairLayout.js';
 import type { VillaSurfaces } from '../src/villaEnvelope.js';
 
 const scene=new THREE.Scene(), meshes=(root:THREE.Object3D)=>{const a:THREE.Mesh[]=[];root.traverse(o=>{if(o instanceof THREE.Mesh)a.push(o);});return a;};
@@ -17,7 +18,7 @@ const stair=createVillaStairAndGuards(scene,surfaces,()=>surfaces.bronze),stock=
 afterAll(()=>{const materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();for(const o of meshes(scene)){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}materials.forEach(m=>{Object.values(m).forEach(v=>{if(v instanceof THREE.Texture)textures.add(v);});m.dispose();});textures.forEach(t=>t.dispose());scene.clear();});
 
 describe('interior fabrication in world metres',()=>{
-  it('beds a bevelled tip and recessed slip strip in every measured tread without dropping the soffit',()=>{
+  it('beds a bevelled tip and stopped slip strip in every tread above the continuous raked soffit',()=>{
     scene.updateMatrixWorld(true);expect(triangles(stock)).toBeLessThanOrEqual(29_650);
     for(const r of VILLA_RAMPS) for(let i=0;i<12;i++){
       const z=r.startZ+(r.endZ-r.startZ)*(i+.5)/12,x=(r.maxX+r.minX)/2,y=r.bottom+(r.top-r.bottom)*(i+1)/12, front=Math.sign(r.startZ-r.endZ);
@@ -25,7 +26,8 @@ describe('interior fabrication in world metres',()=>{
       const board=down(.14),slot=down(.167),nose=down(.204),round=down(.2485);
       expect(board.point.y).toBeCloseTo(y,5);expect(material(slot)).not.toBe(material(board));expect(slot.point.y).toBeCloseTo(y-.0006,5);
       expect(material(nose).name).toBe('stair/end lipping');expect(nose.point.y).toBeCloseTo(y,5);expect(round.point.y).toBeLessThan(y-.009);
-      expect(cast(stock,[x,y-.23,z],[0,1,0],.12)[0].point.y).toBeCloseTo(villaTreadLayers(y).bodyBottom,5);
+      expect(cast(stock,[r.minX+.030,y+.06,z+front*.167],[0,-1,0],.12)[0].point.y).toBeCloseTo(y,5);
+      expect(cast(stock,[x,y-.37,z],[0,1,0],.25)[0].point.y).toBeCloseTo(stairSoffitY(r,z),5);
     }
   });
   it('fits fingers around a 50 mm keyed inner grip, seats the bracket and follows all three hairpins without a break',()=>{
