@@ -1,4 +1,26 @@
-# Carrick Bus Sim · 深圳公交（0.7.1）
+# Carrick Bus Sim · 深圳公交（0.7.2）
+
+## 0.7.2：390 线路页两行网格 + 场站 200 m 内 service 段补路缘/铺装
+
+**范围**：只动 390 线路页排版与场站周边 service 路面补全；线路、站序、行车数据、HUD、画质档位不变。
+
+**A. 390 线路页（下一版「390 窄屏完善」）**
+- 原行内四段（线号 / 方向 / 起→终 / 站数里程）在 390 把起终挤成一列；窄屏改为两行网格：第一行线号 · 方向 · 右侧站数里程，第二行起终整行铺开。发丝线分隔、选中行 2 px teal 竖线不变。
+- 390 内容宽从 `100% - 64px` 改为 `100% - 32px`，给起终多 32 px；1280 仍是单行四段。
+- 门禁 `w89-390-lines.spec.ts`：390 下 6 行都无横向溢出、起终左缘与线号左缘对齐（±1.5 px）、站数里程在首行靠右、字号 20/14/12；1280 回归起终仍在线号右侧同排、行高 <80 px。
+- 截图 `bus-072-evidence/lines-390.png`、`lines-1280.png`。
+
+**B. 场站 200 m 内 service 段**
+- 0.7.0 车侧黑面的根因：OSM `highway=service`（way 1062096247，宽 6 m、2 车道、laneWidth 3）不在 `SIDEWALK_HIGHWAYS`，不铺人行道、不画标线，和草地直接相接。本版按大肥鱼口径「场站 200 m 内的 service 段补路缘 + 铺装，按 6 m 路宽给边线」：
+  - 只选**距离场站 anchor ≤200 m、宽度 ≥4.5 m** 的 service run；3 m 停车位通道不动；
+  - 每侧路缘：内缘 = 半宽 + 0.02、外缘 = 半宽 + 0.17（6 m 路 = 3.02–3.17 m）；
+  - 铺装：1.25 m 宽（3.17–4.42 m），比普通人行道窄，避免读成一条街；
+  - 边线：两条连续白线，位置 = 半宽 − 0.32（6 m 路 = 2.68 m），线宽 0.12 m；不画中心线/车道虚线。
+- 三批几何命名为 `terminal service sidewalks` / `terminal service kerbs` / `terminal service edge lines`；Worker 路径与主线程内联路径共用 `buildChunkGeometryInto`，两条路都带同一 zone；`absorbBaseChunk` 不再把这三批折进共享铺装批，否则浏览器审计读不到名字。
+- 门禁：
+  - 单测 `terminal-service.test.ts` 3 例：200 m 内只选 service（含 6 m run）、200 m 外/空 zone 为 0；用真实 chunk `lg-chunk--5--20.json` + M198 回程 anchor 断言路缘 2.95–3.25 / 铺装 3.1–4.5 / 边线 2.55–2.82 m。
+  - 浏览器 `w89-terminal-service.spec.ts`：M198 回程高画质下三批都存在且三角形 >0，zone.radiusM=200；切回 M288 后 `enabled=false`；0 pageerror。
+- 证据：`/root/bus-072-evidence/terminal-service-follow-1280.png`（场站入口）、`terminal-service-audit.png`（service 段俯视：路缘 / 铺装 / 两条边线）、`terminal-service.json`。
 
 ## 0.7.1：K8 GLB 外壳接入（`?shell=glb`，仅 high/ultra）
 

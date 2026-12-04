@@ -568,3 +568,24 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
    线路副标题 / 画质说明在 390 必须换行，不许被卡片裁掉。 */
 .bus-dashboard .line-row, .bus-dashboard .settings-row { white-space: normal; }
 .bus-dashboard .line-route .body, .bus-dashboard .line-mixed, .bus-dashboard .settings-desc { overflow-wrap: anywhere; }
+
+/* 0.7.2 390 线路页：原先行内四段（线号/方向/起终/站数里程）把起终挤成一列窄字。
+   窄屏改成两行网格：第一行 线号 · 方向 · 右侧站数里程，第二行 起终整行铺开；
+   发丝线分隔保持不变，选中行 2px teal 仍贴着行首。 */
+@media (max-width: 760px) {
+  .bus-dashboard .line-page-inner { width: calc(100% - 32px); }
+  .bus-dashboard .line-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas: "no dir meta" "route route route";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 10px 0 10px 16px;
+    min-height: 0;
+  }
+  .bus-dashboard .line-no { grid-area: no; }
+  .bus-dashboard .line-dir { grid-area: dir; }
+  .bus-dashboard .line-route { grid-area: route; padding: 0; }
+  .bus-dashboard .line-meta { grid-area: meta; justify-self: end; text-align: right; }
+}

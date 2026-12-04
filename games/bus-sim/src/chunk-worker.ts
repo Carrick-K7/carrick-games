@@ -51,7 +51,7 @@ function handleGeometry(request: GeometryBuildRequest) {
     } else {
       buildChunkGeometryInto(
         data, request.quality, new Set(request.landmarkIds), request.layer === 'full' ? 'full' : 'medium',
-        request.clearRect, stopHeadings, mesh => meshes.push(mesh),
+        request.clearRect, stopHeadings, mesh => meshes.push(mesh), request.terminalServiceZone ?? null,
       );
     }
     // 0.5.1: stop bodies are geometry + label descriptions; the canvas label is rebuilt

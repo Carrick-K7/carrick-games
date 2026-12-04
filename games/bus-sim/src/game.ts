@@ -245,6 +245,7 @@ export class BusGame extends BaseGame {
       setShellDoors: (front: number, middle: number) => this.scene?.setShellDoors(front, middle),
       terminalAudit: () => this.scene?.terminalAudit() ?? null,
       terminalFacadeAudit: () => this.scene?.terminalFacadeAudit() ?? null,
+      terminalServiceAudit: () => this.scene?.terminalServiceAudit() ?? null,
       facadeAudit: () => this.scene?.facadeAudit() ?? null,
       labelAudit: () => this.controls?.labelAudit() ?? null,
       terminalSnapshot: (view: 'top' | 'entry') => this.scene?.terminalSnapshot(view) ?? null,

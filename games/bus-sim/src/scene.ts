@@ -218,6 +218,8 @@ export class BusScene {
   private terminalClearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
   /** 0.4.20: buildings this close to the terminal stop get window bands (W66-3). */
   private terminalFacadeNear: { x: number; y: number; radiusM: number } | null = null;
+  /** 0.7.2: service ways within 200 m of the terminal anchor get kerb + pavement + edge lines. */
+  private terminalServiceZone: { x: number; y: number; radiusM?: number } | null = null;
   private routeRibbon: THREE.Mesh | null = null;
   private readonly shadowTexture: THREE.Texture;
   private readonly ground: THREE.Mesh;
@@ -366,6 +368,7 @@ export class BusScene {
         minY: Math.min(...corners.map(point => point.y)), maxY: Math.max(...corners.map(point => point.y)),
       };
       this.terminalFacadeNear = { x: layout.frozenStop.x, y: layout.frozenStop.y, radiusM: 220 };
+      this.terminalServiceZone = { x: layout.anchor.x, y: layout.anchor.y, radiusM: 200 };
     }
     this.createTerminalApron();
     this.createRouteRibbon();
@@ -1063,7 +1066,7 @@ export class BusScene {
         let group: THREE.Group | null = null;
         try {
           const data = await this.chunkDataFor(chunk);
-          group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, undefined, this.terminalClearRect, this.terminalFacadeNear);
+          group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, undefined, this.terminalClearRect, this.terminalFacadeNear, this.terminalServiceZone);
           auditScene.add(group);
           this.paintCoverage(group);
           const [gx, gy] = key.split(',').map(Number);
@@ -1159,7 +1162,7 @@ export class BusScene {
           if (!chunk) continue;
           const data = await this.chunkDataFor(chunk);
           for (const building of data.buildings) footprints.push(building.polygon);
-          const group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, 'full', this.route.name, undefined, this.terminalClearRect, this.terminalFacadeNear);
+          const group = buildChunkDetails({ ...data, stops: [] }, this.quality, this.landmarkIds, this.stopHeadings, 'full', this.route.name, undefined, this.terminalClearRect, this.terminalFacadeNear, this.terminalServiceZone);
           setShadow(group, false);
           scene.add(group);
           groups.push(group);
@@ -1487,6 +1490,27 @@ export class BusScene {
       this.renderer.setRenderTarget(previousTarget);
       this.renderer.setClearColor(previousClear, previousAlpha);
     }
+  }
+
+  /**
+   * 0.7.2 service-apron gate: the terminal chunk must carry the three named batches built
+   * from the 6 m service width. Geometry offsets are fixed by the unit gate; this proves
+   * the batches survive the Worker path and the LOD layering.
+   */
+  terminalServiceAudit() {
+    const zone = this.terminalServiceZone;
+    if (!zone) return { enabled: false as const, zone: null, meshes: [] as Array<{ name: string; triangles: number }>, totalTriangles: 0 };
+    const meshes: Array<{ name: string; triangles: number }> = [];
+    this.scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.name.startsWith('terminal service ')) return;
+      const geometry = mesh.geometry as THREE.BufferGeometry;
+      const index = geometry.getIndex();
+      const position = geometry.getAttribute('position');
+      meshes.push({ name: mesh.name, triangles: Math.round((index?.count ?? position?.count ?? 0) / 3) });
+    });
+    meshes.sort((a, b) => a.name.localeCompare(b.name));
+    return { enabled: true as const, zone, meshes, totalTriangles: meshes.reduce((sum, mesh) => sum + mesh.triangles, 0) };
   }
 
   /**
@@ -2043,6 +2067,7 @@ export class BusScene {
         data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds],
         layer: detail === 'full' ? 'full' : 'base',
         clearRect: this.terminalClearRect, stopHeadings: [...this.stopHeadings],
+        terminalServiceZone: this.terminalServiceZone,
         lineName: this.route.name, skipStops: skipStops ? [...skipStops] : [],
       });
       // A Worker miss falls back to the inline path below; a chunk must never go missing.
@@ -2073,7 +2098,7 @@ export class BusScene {
   private buildChunkInline(chunkData: ChunkData, detail: ChunkDetail) {
     const started = performance.now();
     const skipStops = this.terminalLayoutData ? new Set([this.route.stops[0].id]) : undefined;
-    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear);
+    const group = buildChunkDetails(chunkData, this.quality, this.landmarkIds, this.stopHeadings, detail, this.route.name, skipStops, this.terminalClearRect, this.terminalFacadeNear, this.terminalServiceZone);
     recordMeshBuild(performance.now() - started);
     return group;
   }
@@ -2098,6 +2123,7 @@ export class BusScene {
       const built = await this.geometryWorker.build({
         data: chunkData, quality: this.quality, landmarkIds: [...this.landmarkIds], layer: 'detail',
         clearRect: this.terminalClearRect, stopHeadings: [...this.stopHeadings],
+        terminalServiceZone: this.terminalServiceZone,
         lineName: this.route.name, skipStops: [...skipStops],
       });
       if (built) {
@@ -2423,6 +2449,10 @@ export class BusScene {
     for (const child of [...group.children]) {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material)) continue;
+      // 0.7.2: keep the three terminal service batches named (they are only a handful of
+      // triangles near the terminal). Folding them into a shared paved batch would erase
+      // the names the browser gate reads, and the batch path has no per-way identity.
+      if (mesh.name.startsWith('terminal service ')) continue;
       const material = mesh.material as THREE.Material;
       if (!material) continue;
       const named = mesh.name || '';

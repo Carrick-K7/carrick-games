@@ -30,6 +30,12 @@ const UP = new THREE.Vector3(0, 1, 0);
 // Slip lanes are carriageways, not footpaths: giving a 3.5 m right-turn lane a 1.6 m kerb and
 // sidewalk on both sides was what put light "slabs" on top of the main road at 岗厦.
 const SIDEWALK_HIGHWAYS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified']);
+// 0.7.2: service ways inside the terminal apron stay bare asphalt today, so the bay mouth
+// reads as a black slab meeting the grass (captain's 0.7.0 note). Within 200 m of the
+// 皇庭广场 terminal they get the same kerb + narrow pavement as a street, plus the two
+// 6 m carriageway edge lines. Outside that radius service ways are untouched.
+export const TERMINAL_SERVICE_RADIUS_M = 200;
+export interface TerminalServiceZone { x: number; y: number; radiusM?: number }
 // A link road is the same asphalt plane as its parent class; the old -1 rank dropped it 1.5 mm
 // per class below the mainline and read as a sunken, separate fragment at every merge.
 const HIGHWAY_RANK: Record<string, number> = {
@@ -404,6 +410,70 @@ export function buildRuns(network: Network): Run[] {
   return runs;
 }
 
+/** Service runs whose centreline enters the terminal zone. Pure; unit-tested on real packs. */
+export function serviceRunsNearTerminal(runs: Run[], zone: TerminalServiceZone | null): Run[] {
+  if (!zone) return [];
+  const radius = zone.radiusM ?? TERMINAL_SERVICE_RADIUS_M;
+  // Only carriageway-width service ways: the 3 m parking aisles inside the terminal are
+  // not streets and must not grow kerbs; the reported defect was a 6 m two-lane way.
+  return runs.filter(run => run.highway === 'service' && Math.max(...run.widths) >= 4.5
+    && run.points.some(point => Math.hypot(point.x - zone.x, point.y - zone.y) <= radius));
+}
+
+/** Two continuous edge lines at the carriageway edge; service lanes get no centre/lane paint. */
+function buildServiceEdgeLines(run: Run, settings: QualitySettings, white: MeshBuilder) {
+  if (settings.laneMarkingDetail <= 0) return;
+  const width = Math.max(...run.widths);
+  if (width < 4.5) return;
+  const distances = cumulativeDistances(run.points), total = distances[distances.length - 1];
+  const from = run.startEnd.trim > 0.01 ? run.startEnd.trim + 0.4 : 0.4;
+  const to = run.endEnd.trim > 0.01 ? total - run.endEnd.trim - 0.4 : total - 0.4;
+  if (to - from < 4) return;
+  const points = slicePolyline(run.points, from, to);
+  if (points.length < 2) return;
+  const edge = width / 2 - 0.32;
+  addSolidLine(white, points, edge, 0.12);
+  addSolidLine(white, points, -edge, 0.12);
+}
+
+function buildTerminalServiceEdges(
+  runs: Run[],
+  zone: TerminalServiceZone | null,
+  settings: QualitySettings,
+  builders: { sidewalk: MeshBuilder; curb: MeshBuilder; white: MeshBuilder },
+  blocked?: PieceBlocker,
+  clip?: ClipRect,
+) {
+  const service = serviceRunsNearTerminal(runs, zone);
+  for (const run of service) {
+    buildSidewalks(run, settings, builders.sidewalk, builders.curb, blocked, clip, true);
+    buildServiceEdgeLines(run, settings, builders.white);
+  }
+  return service.length;
+}
+
+/**
+ * Render-free inventory used by the unit gate. Runs the exact same builders as the scene,
+ * so the kerb/pavement/edge-line offsets cannot drift from what is drawn.
+ */
+export function collectTerminalServicePieces(data: ChunkData, quality: QualityLevel, zone: TerminalServiceZone | null): RecordedPiece[] {
+  const pieces: RecordedPiece[] = [];
+  if (!zone) return pieces;
+  const settings = QUALITY[quality];
+  const network = buildNetwork(data.roads);
+  const roadPieces: RecordedPiece[] = [];
+  buildRoadSurface(network, new MeshBuilder(piece => roadPieces.push(piece), 'asphalt'), new MeshBuilder(piece => roadPieces.push(piece), 'base'));
+  const blocked = asphalBlocker(roadPieces);
+  const [gx, gy] = data.key.split(',').map(Number);
+  const clip = { minX: gx * 500, maxX: (gx + 1) * 500, minY: gy * 500, maxY: (gy + 1) * 500 };
+  buildTerminalServiceEdges(buildRuns(network), zone, settings, {
+    sidewalk: new MeshBuilder(piece => pieces.push(piece), 'sidewalk'),
+    curb: new MeshBuilder(piece => pieces.push(piece), 'curb'),
+    white: new MeshBuilder(piece => pieces.push(piece), 'white'),
+  }, blocked, clip);
+  return pieces;
+}
+
 function cumulativeDistances(points: THREE.Vector2[]) {
   const distances = new Float32Array(points.length);
   for (let index = 1; index < points.length; index++) distances[index] = distances[index - 1] + points[index].distanceTo(points[index - 1]);
@@ -547,8 +617,9 @@ function buildRoadSurface(network: Network, builder: MeshBuilder, base: MeshBuil
     if (op.wayId !== undefined) target.wayId = undefined;
   }
 }
-function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuilder, curb: MeshBuilder, blocked?: PieceBlocker, clip?: ClipRect) {
-  if (!SIDEWALK_HIGHWAYS.has(run.highway)) return;
+function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuilder, curb: MeshBuilder, blocked?: PieceBlocker, clip?: ClipRect, terminalService = false) {
+  const serviceEdge = terminalService && run.highway === 'service';
+  if (!SIDEWALK_HIGHWAYS.has(run.highway) && !serviceEdge) return;
   const distances = cumulativeDistances(run.points), total = distances[distances.length - 1];
   const from = run.startEnd.trim > 0.01 ? run.startEnd.trim + 1.2 : 0;
   const to = run.endEnd.trim > 0.01 ? total - run.endEnd.trim - 1.2 : total;
@@ -556,12 +627,15 @@ function buildSidewalks(run: Run, settings: QualitySettings, sidewalk: MeshBuild
   const points = slicePolyline(run.points, from, to);
   if (points.length < 2) return;
   const halfWidth = Math.max(...run.widths) / 2;
-  const walkWidth = sidewalkWidth(run.highway, settings);
+  // Service aprons get a narrower pavement (1.25 m) so they do not read as a street.
+  const walkWidth = serviceEdge ? 1.25 : sidewalkWidth(run.highway, settings);
   for (const side of [-1, 1]) {
     const curbInner = offsetPolyline(points, side * (halfWidth + 0.02));
     const walkInner = offsetPolyline(points, side * (halfWidth + 0.17));
     const walkOuter = offsetPolyline(points, side * (halfWidth + 0.17 + walkWidth));
-    if (settings.sidewalkDetail >= 1) addStrip(curb, curbInner, walkInner, CURB_TOP, blocked, clip);
+    // The terminal apron always shows the kerb step, even on the low preset: the black
+    // slab edge is the exact defect this path exists to remove.
+    if (settings.sidewalkDetail >= 1 || serviceEdge) addStrip(curb, curbInner, walkInner, CURB_TOP, blocked, clip);
     addStrip(sidewalk, walkInner, walkOuter, WALK_TOP, blocked, clip);
     // Kerb face toward the carriageway: this is the visible 15 cm step, never a floating slab.
     const faceNormals: THREE.Vector2[] = [];
@@ -1289,6 +1363,7 @@ export function buildChunkGeometryInto(
   data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>,
   detail: 'full' | 'medium', clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null,
   stopHeadings: ReadonlyMap<string, number>, sink: MeshSink,
+  terminalServiceZone: TerminalServiceZone | null = null,
 ): { runs: Run[] } {
   const settings = QUALITY[quality];
   const network = buildNetwork(data.roads);
@@ -1310,6 +1385,15 @@ export function buildChunkGeometryInto(
   // Bus-stop bay paint belongs to this geometry batch; the stop bodies themselves need
   // canvas textures, so they stay wherever buildChunkDetails is composed.
   for (const stop of data.stops) addStopBayPaint(stop, stopHeadings.get(stop.id) ?? 0, settings, white);
+  // 0.7.2: the terminal apron gets its own named batches so the browser audit can prove
+  // the kerb/pavement/edge lines exist without counting every sidewalk in the chunk.
+  if (terminalServiceZone) {
+    const serviceWalk = new MeshBuilder(), serviceCurb = new MeshBuilder(), serviceWhite = new MeshBuilder();
+    buildTerminalServiceEdges(runs, terminalServiceZone, settings, { sidewalk: serviceWalk, curb: serviceCurb, white: serviceWhite }, blocked, clip);
+    for (const [builder, kind, name] of [[serviceWalk, 'sidewalk', 'terminal service sidewalks'], [serviceCurb, 'curb', 'terminal service kerbs'], [serviceWhite, 'white', 'terminal service edge lines']] as const) {
+      mergeInto(builder, kind, quality, name, sink);
+    }
+  }
   for (const [builder, kind, name] of [[sidewalk, 'sidewalk', 'sidewalks'], [curb, 'curb', 'kerbs'], [white, 'white', 'lane markings'], [yellow, 'yellow', 'centre line']] as const) {
     mergeInto(builder, kind, quality, name, sink);
   }
@@ -1392,12 +1476,12 @@ export function buildChunkDetailLayer(
   return group;
 }
 
-export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null) {
+export function buildChunkDetails(data: ChunkData, quality: QualityLevel, landmarkIds: Set<string>, stopHeadings: Map<string, number> = new Map(), detail: 'full' | 'medium' = 'full', lineName = 'M288', skipStops: ReadonlySet<string> = new Set(), clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null = null, facadeNear: FacadeNear | null = null, terminalServiceZone: TerminalServiceZone | null = null) {
   const group = new THREE.Group(); group.name = `street details ${data.key}`;
   // 0.5.1: geometry comes through the shared buffer path even on the main thread, so the
   // Worker path and this path build the exact same vertices and normals.
   const meshes: MeshData[] = [];
-  const { runs } = buildChunkGeometryInto(data, quality, landmarkIds, detail, clearRect, stopHeadings, mesh => meshes.push(mesh));
+  const { runs } = buildChunkGeometryInto(data, quality, landmarkIds, detail, clearRect, stopHeadings, mesh => meshes.push(mesh), terminalServiceZone);
   for (const mesh of meshes) group.add(meshFromBuffers(mesh, quality));
   if (detail === 'full') {
     const settings = QUALITY[quality];

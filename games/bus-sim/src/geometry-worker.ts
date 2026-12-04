@@ -29,6 +29,8 @@ export interface GeometryBuildRequest {
   /** Stops to build on the Worker side (full-detail chunks only). */
   lineName: string;
   skipStops: string[];
+  /** 0.7.2: service ways inside the terminal apron get a kerb + pavement. */
+  terminalServiceZone: { x: number; y: number; radiusM?: number } | null;
 }
 
 export interface GeometryBuildResult {
