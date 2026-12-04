@@ -438,3 +438,37 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .settings-row[aria-pressed="true"] .settings-label { font-weight: 600; }
 .settings-desc { flex: 1 1 auto; font-size: 12px; line-height: 18px; color: #6b7280; }
 .settings-back { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6b7280; font-size: 14px; }
+
+/* 0.7.0 第三页：线路选择 + 操作说明（白底、6 行、当前行 2px teal 竖线、主按钮墨色） */
+.line-page, .help-page { position: absolute; inset: 0; z-index: 22; display: flex; align-items: center; justify-content: center; background: #fff; pointer-events: auto; overflow: auto; }
+.line-page-inner { width: min(720px, calc(100% - 64px)); }
+.line-title { margin: 0 0 6px; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.01em; color: #111315; }
+.line-sub { margin: 0 0 24px; }
+.line-list { list-style: none; margin: 0; padding: 0; }
+.line-item { border-top: 1px solid #e6e8eb; }
+.line-item:last-child { border-bottom: 1px solid #e6e8eb; }
+.line-group-start { margin-top: 16px; }
+.line-item:first-child { margin-top: 0; border-top: 0; }
+.line-row { position: relative; display: flex; align-items: center; gap: 0; width: 100%; min-height: 60px; padding: 0 0 0 16px; border: 0; background: transparent; text-align: left; color: #111315; }
+.line-bar { position: absolute; left: -12px; top: 14px; width: 2px; height: 32px; background: transparent; }
+.line-row[aria-pressed="true"] .line-bar { background: #0d9488; }
+.line-no { flex: 0 0 72px; font-size: 20px; line-height: 28px; font-weight: 600; color: #111315; }
+.line-dir { flex: 0 0 48px; color: #6b7280; }
+.line-route { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 6px 0; }
+.line-route .body { font-size: 14px; line-height: 22px; }
+.line-mixed { display: block; font-size: 12px; line-height: 18px; color: #6b7280; }
+.line-meta { flex: 0 0 auto; font-size: 12px; line-height: 18px; color: #6b7280; }
+.line-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 28px; }
+.line-links { display: flex; gap: 24px; }
+.line-link { min-height: 44px; padding: 0; border: 0; background: transparent; color: #6b7280; font-size: 14px; }
+.line-start { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 28px; border: 0; border-radius: 12px; background: #111315; color: #fff; font-size: 14px; font-weight: 600; }
+.line-foot { margin: 28px 0 0; font-size: 12px; line-height: 18px; color: #6b7280; }
+.help-card { width: min(560px, calc(100% - 64px)); padding: 28px 32px; }
+.help-title { margin: 0 0 6px; font-size: 28px; line-height: 36px; font-weight: 600; color: #111315; }
+.help-sub { margin: 0 0 20px; }
+.help-list { margin: 0 0 24px; }
+.help-list > div { display: flex; gap: 16px; padding: 10px 0; border-top: 1px solid #e6e8eb; }
+.help-list > div:last-child { border-bottom: 1px solid #e6e8eb; }
+.help-list dt { flex: 0 0 64px; margin: 0; font-size: 14px; font-weight: 600; color: #111315; }
+.help-list dd { margin: 0; font-size: 14px; line-height: 22px; color: #111315; }
+.help-back { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6b7280; font-size: 14px; }

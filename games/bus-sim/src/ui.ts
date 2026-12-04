@@ -60,9 +60,14 @@ export class BusControls {
     dock: HTMLElement; toggle: HTMLButtonElement; toggleLabel: HTMLElement; quality: HTMLSelectElement;
     constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
     pauseOverlay: HTMLElement; resume: HTMLButtonElement; settingsPage: HTMLElement;
-    settingsOpen: HTMLButtonElement; settingsBack: HTMLButtonElement;
+    settingsOpen: HTMLButtonElement; settingsBack: HTMLButtonElement; linePage: HTMLElement;
+    linesOpen: HTMLButtonElement; lineStart: HTMLButtonElement; lineSettings: HTMLButtonElement;
+    lineHelp: HTMLButtonElement; helpPage: HTMLElement; helpBack: HTMLButtonElement;
   };
   private held = new Set<string>();
+  /** Which page opened 设置, so 返回 goes back there instead of guessing. */
+  private settingsFrom: 'pause' | 'lines' = 'pause';
+  private pendingLine: string;
   private lastLabelUpdate = 0;
   private readonly roadNames?: BusRoadNames;
   private readonly slope?: BusSlope;
@@ -84,6 +89,7 @@ export class BusControls {
     this.root = root; this.simulation = simulation; this.scene = scene;
     this.roadNames = options.roadNames;
     this.slope = options.slope;
+    this.pendingLine = options.current ?? (options.lines?.[0]?.id ?? '');
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
     const currentEntry = entries.find(line => line.id === currentLine) ?? entries[0];
@@ -102,6 +108,24 @@ export class BusControls {
     const directionButtons = directions.length > 1
       ? `<span class="hud-lines" role="group" aria-label="方向切换">${directions.map(line => `<button type="button" class="hud-line" data-bus-dir="${line.directionKey ?? 'outbound'}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.direction ?? '去程'}</button>`).join('')}</span>`
       : '';
+    /** M198 混编：这版只展示真实车队构成，不做随机取车（取车等外壳接入那版）。 */
+    const MIXED_TAG: Record<string, string> = {
+      m198: '混编 · 5 车型：K8 / 中通 H11E / 创维 6856·6108 / C8B / 海格 V11E',
+    };
+    const LINE_ROWS = entries.map((entry, index) => {
+      const groupStart = index === 0 || entries[index - 1].lineId !== entry.lineId;
+      const km = (entry.sourceDistanceMeters / 1000).toFixed(1);
+      const mixed = MIXED_TAG[entry.lineId];
+      return `<li class="line-item${groupStart ? ' line-group-start' : ''}">
+        <button type="button" class="line-row" data-bus-line-row="${entry.id}" aria-pressed="${entry.id === currentLine}">
+          <span class="line-bar" aria-hidden="true"></span>
+          <span class="line-no heading">${entry.name}</span>
+          <span class="line-dir body">${entry.direction}</span>
+          <span class="line-route"><span class="body">${entry.subtitle}</span>${mixed ? `<span class="line-mixed caption">${mixed}</span>` : ''}</span>
+          <span class="line-meta caption"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span>
+        </button>
+      </li>`;
+    }).join('');
     const mount = document.createElement('div');
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
@@ -154,6 +178,7 @@ export class BusControls {
             <h2 class="pause-title" id="bus-pause-title">暂停</h2>
             <p class="pause-hint">按 Esc 或点「继续」恢复行驶</p>
             <button type="button" class="pause-resume" data-bus="resume">继续</button>
+            <button type="button" class="pause-link" data-bus="lines-open">线路选择</button>
             <button type="button" class="pause-link" data-bus="settings-open">设置</button>
           </section>
         </div>
@@ -166,6 +191,35 @@ export class BusControls {
             </ul>
             <button type="button" class="settings-back" data-bus="settings-back">返回</button>
           </section>
+        </div>
+        <div class="line-page" data-bus="line-page" hidden>
+          <div class="line-page-inner">
+            <h2 class="line-title">选择线路</h2>
+            <p class="line-sub caption">深圳公交 · K8 纯电动公交 · 3 条线，去程与回程各一条</p>
+            <ul class="line-list">${LINE_ROWS}</ul>
+            <div class="line-actions">
+              <span class="line-links">
+                <button type="button" class="line-link" data-bus="line-settings">设置</button>
+                <button type="button" class="line-link" data-bus="line-help">操作说明</button>
+              </span>
+              <button type="button" class="line-start" data-bus="line-start">开始行驶</button>
+            </div>
+            <p class="line-foot caption">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m（推算，非实测纵断面）</p>
+          </div>
+        </div>
+        <div class="help-page" data-bus="help-page" hidden>
+          <div class="help-card">
+            <h2 class="help-title">操作说明</h2>
+            <p class="help-sub caption">只列已上线功能</p>
+            <dl class="help-list">
+              <div><dt>驾驶</dt><dd>W 加速 · S 刹车 · A/D 转向；空格 发车/暂停；R 复位</dd></div>
+              <div><dt>视角</dt><dd>1 跟车 · 2 街旁 · 3 总览；拖拽环视、滚轮缩放</dd></div>
+              <div><dt>暂停</dt><dd>Esc 或底部主按钮；暂停时油门和刹车不生效</dd></div>
+              <div><dt>到站</dt><dd>到站自动开关门；车门未关不能起步（联锁）</dd></div>
+              <div><dt>画面</dt><dd>设置页可切低/中/高/极高四档</dd></div>
+            </dl>
+            <button type="button" class="help-back" data-bus="help-back">返回</button>
+          </div>
         </div>
         <div class="manual-pad" hidden aria-label="手动驾驶">
           <button type="button" data-manual="left" aria-label="向左转向">←</button>
@@ -202,6 +256,9 @@ export class BusControls {
       reset: q<HTMLButtonElement>('reset'),
       pauseOverlay: q('pause-overlay'), resume: q<HTMLButtonElement>('resume'),
       settingsPage: q('settings-page'), settingsOpen: q<HTMLButtonElement>('settings-open'), settingsBack: q<HTMLButtonElement>('settings-back'),
+      linePage: q('line-page'), linesOpen: q<HTMLButtonElement>('lines-open'),
+      lineStart: q<HTMLButtonElement>('line-start'), lineSettings: q<HTMLButtonElement>('line-settings'),
+      lineHelp: q<HTMLButtonElement>('line-help'), helpPage: q('help-page'), helpBack: q<HTMLButtonElement>('help-back'),
     };
     this.refs.quality.value = scene.getQuality();
     this.refs.toggle.onclick = () => {
@@ -215,8 +272,32 @@ export class BusControls {
       else this.simulation.start();
       this.update(this.simulation.snapshot());
     };
-    this.refs.settingsOpen.onclick = () => { this.refs.settingsPage.hidden = false; this.refs.pauseOverlay.hidden = true; };
-    this.refs.settingsBack.onclick = () => { this.refs.settingsPage.hidden = true; this.update(this.simulation.snapshot()); };
+    this.refs.settingsOpen.onclick = () => { this.settingsFrom = 'pause'; this.refs.settingsPage.hidden = false; this.refs.pauseOverlay.hidden = true; };
+    this.refs.settingsBack.onclick = () => {
+      this.refs.settingsPage.hidden = true;
+      if (this.settingsFrom === 'lines') this.refs.linePage.hidden = false;
+      else this.update(this.simulation.snapshot());
+    };
+    const openSettings = () => {
+      this.settingsFrom = 'lines'; this.refs.linePage.hidden = true;
+      this.refs.settingsPage.hidden = false; this.refs.pauseOverlay.hidden = true;
+    };
+    this.refs.linesOpen.onclick = () => { this.refs.linePage.hidden = false; this.refs.pauseOverlay.hidden = true; };
+    this.refs.lineSettings.onclick = openSettings;
+    this.refs.lineHelp.onclick = () => { this.refs.helpPage.hidden = false; this.refs.linePage.hidden = true; };
+    this.refs.helpBack.onclick = () => { this.refs.helpPage.hidden = true; this.refs.linePage.hidden = false; };
+    for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line-row]')) {
+      row.onclick = () => {
+        this.pendingLine = row.dataset.busLineRow!;
+        for (const other of mount.querySelectorAll<HTMLElement>('[data-bus-line-row]')) other.setAttribute('aria-pressed', String(other === row));
+      };
+    }
+    this.refs.lineStart.onclick = () => {
+      if (this.pendingLine !== currentLine) { options.onSelect?.(this.pendingLine); return; }
+      this.refs.linePage.hidden = true;
+      this.simulation.start();
+      this.update(this.simulation.snapshot());
+    };
     for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
       row.onclick = () => { this.scene.setQuality(row.dataset.busQualityOption as QualityLevel); this.update(this.simulation.snapshot()); };
     }

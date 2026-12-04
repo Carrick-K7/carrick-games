@@ -405,8 +405,25 @@ test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 butt
   await page.locator('[data-bus="settings-back"]').click();
   await expect(settings).toBeHidden();
   await expect(overlay).toBeVisible();
-  await page.locator('[data-bus="resume"]').click();
+  // 0.7.0 第三/四页：线路选择（6 行、M198 混编展示）与操作说明，真跳转回家
+  await page.locator('[data-bus="lines-open"]').click();
+  const linePage = page.locator('[data-bus="line-page"]');
+  await expect(linePage).toBeVisible();
+  await expect(page.locator('[data-bus-line-row]')).toHaveCount(6);
+  await expect(page.locator('[data-bus-line-row="m198"]')).toContainText('混编 · 5 车型');
+  await expect(page.locator('[data-bus-line-row="m288"]')).toContainText('站');
+  await page.locator('[data-bus="line-help"]').click();
+  await expect(page.locator('[data-bus="help-page"]')).toBeVisible();
+  await page.locator('[data-bus="help-back"]').click();
+  await expect(page.locator('[data-bus="help-page"]')).toBeHidden();
+  await expect(linePage).toBeVisible();
+  await page.locator('[data-bus="line-settings"]').click();
+  await expect(settings).toBeVisible();
+  await page.locator('[data-bus="settings-back"]').click();
+  await expect(linePage).toBeVisible();
+  await page.locator('[data-bus="line-start"]').click();
+  await expect(linePage).toBeHidden();
   await expect(overlay).toBeHidden();
   const resumed = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.pauseState());
-  expect(resumed.paused, '继续 resumes the trip').toBe(false);
+  expect(resumed.paused, '开始行驶 starts the trip').toBe(false);
 });
