@@ -743,6 +743,66 @@ function buildStop(stop: ChunkData['stops'][number], heading: number, settings: 
   return group;
 }
 
+/**
+ * 0.5.5: stop audit metadata computed from the same part buffers the renderer uses.
+ * After merging meshes by material the audit can no longer count individual meshes, so
+ * the numbers are derived here from real vertex positions (no hardcoded heights).
+ */
+export interface StopAuditMeta {
+  parts: Record<string, number>;
+  platformBottomY: number | null;
+  platformTopY: number | null;
+  posts: number;
+  postsGrounded: number;
+}
+
+let stopLightMaterial: THREE.MeshBasicMaterial | null = null;
+function lightMaterial() {
+  if (!stopLightMaterial) {
+    stopLightMaterial = new THREE.MeshBasicMaterial({ color: 0xffe6ad });
+    stopLightMaterial.userData.shared = true;
+  }
+  return stopLightMaterial;
+}
+
+function partBoundsY(part: StopPartData): { min: number; max: number } | null {
+  if (!part.buffers) return null;
+  const matrix = new THREE.Matrix4().fromArray(part.matrix);
+  const point = new THREE.Vector3();
+  let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+  const positions = part.buffers.positions;
+  for (let index = 0; index < positions.length; index += 3) {
+    point.set(positions[index], positions[index + 1], positions[index + 2]).applyMatrix4(matrix);
+    if (point.y < min) min = point.y;
+    if (point.y > max) max = point.y;
+  }
+  return Number.isFinite(min) ? { min, max } : null;
+}
+
+function auditStopParts(data: StopData): StopAuditMeta {
+  const parts: Record<string, number> = {};
+  const mountY = data.mountPosition[1] ?? 0;
+  let platformBottomY: number | null = null, platformTopY: number | null = null;
+  for (const part of data.parts) {
+    parts[part.category] = (parts[part.category] ?? 0) + 1;
+    if (part.category !== '站台面') continue;
+    const bounds = partBoundsY(part);
+    if (!bounds) continue;
+    platformBottomY = Number((mountY + bounds.min).toFixed(4));
+    platformTopY = Number((mountY + bounds.max).toFixed(4));
+  }
+  let posts = 0, postsGrounded = 0;
+  for (const part of data.parts) {
+    if (part.category !== '站台立柱') continue;
+    posts += 1;
+    const bounds = partBoundsY(part);
+    if (!bounds || platformTopY === null) continue;
+    const bottom = mountY + bounds.min;
+    if (Math.abs(bottom - platformTopY) <= 0.05) postsGrounded += 1;
+  }
+  return { parts, platformBottomY, platformTopY, posts, postsGrounded };
+}
+
 /** 0.5.1: one stop part as transferable geometry + its local matrix (Worker output). */
 export interface StopPartData {
   kind: MaterialKind | 'light' | 'label';
@@ -794,30 +854,97 @@ export function buildStopData(stop: ChunkData['stops'][number], heading: number,
 /** Main thread: rebuild a stop from Worker buffers. Normals were already computed. */
 export function stopFromData(data: StopData, quality: QualityLevel): THREE.Group {
   const group = new THREE.Group(); group.name = `bus stop ${data.sequence}`;
-  group.userData = { stopSequence: data.sequence, stopName: data.stopName, line: data.line, terminal: data.terminal };
+  // 0.5.5: one mesh per material kind instead of one per box; labels stay individual
+  // (each carries its own canvas texture). Audit metadata comes from the same buffers.
+  group.userData = {
+    stopSequence: data.sequence, stopName: data.stopName, line: data.line, terminal: data.terminal,
+    audit: auditStopParts(data),
+  };
   const mount = new THREE.Group();
   mount.position.fromArray(data.mountPosition);
   mount.rotation.y = data.mountRotationY;
   group.add(mount);
+  const byKind = new Map<string, THREE.BufferGeometry[]>();
   for (const part of data.parts) {
-    let mesh: THREE.Mesh;
     if (part.kind === 'label') {
       const [width, height] = part.labelSize ?? [3.8, 0.95];
-      if (part.labelText === '__road_text__') mesh = roadText('公交 BUS');
-      else mesh = makeLabel(part.labelText ?? '', width, height, { font: 40 }).mesh;
-    } else if (part.kind === 'light') {
-      mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffe6ad }));
-      applyBuffers(mesh.geometry, part.buffers!);
-    } else {
-      mesh = meshFromBuffers({ kind: part.kind, name: part.category, ...part.buffers! }, quality);
+      const mesh = part.labelText === '__road_text__' ? roadText('公交 BUS') : makeLabel(part.labelText ?? '', width, height, { font: 40 }).mesh;
+      mesh.name = part.category;
+      mesh.userData.category = part.category;
+      mesh.matrix.fromArray(part.matrix);
+      mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+      mount.add(mesh);
+      continue;
     }
-    mesh.name = part.category;
-    mesh.userData.category = part.category;
-    mesh.matrix.fromArray(part.matrix);
-    mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    if (!part.buffers) continue;
+    const geometry = new THREE.BufferGeometry();
+    applyBuffers(geometry, part.buffers);
+    geometry.applyMatrix4(new THREE.Matrix4().fromArray(part.matrix));
+    const list = byKind.get(part.kind);
+    if (list) list.push(geometry); else byKind.set(part.kind, [geometry]);
+  }
+  for (const [kind, geometries] of byKind) {
+    const merged = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+    if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
+    if (!merged) continue;
+    const mesh = kind === 'light'
+      ? new THREE.Mesh(merged, lightMaterial())
+      : new THREE.Mesh(merged, material(kind as MaterialKind, quality));
+    mesh.name = `stop part ${kind}`;
+    mesh.userData.materialKind = kind;
     mount.add(mesh);
   }
   return group;
+}
+
+/**
+ * 0.5.5: merge the just-built stop groups of one detail layer by material kind, so a
+ * layer with N stops costs six draw calls instead of N*7. Per-stop metadata groups stay
+ * so `stopAudit()` can still name and measure every stop; label meshes are reparented
+ * with their world transform kept.
+ */
+export function mergeStopGroups(groups: THREE.Group[], quality: QualityLevel): THREE.Group {
+  const merged = new THREE.Group(); merged.name = 'merged stops';
+  const byKind = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[] }>();
+  for (const stop of groups) {
+    stop.updateMatrixWorld(true);
+    const meta = new THREE.Group(); meta.name = stop.name; meta.userData = stop.userData;
+    merged.add(meta);
+    const stale: THREE.BufferGeometry[] = [];
+    const labels: THREE.Mesh[] = [];
+    // Collect first: reparenting during traverse() would skip the remaining children.
+    stop.traverse(child => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (mesh.userData.label || child.userData.category === '站牌') { labels.push(mesh); return; }
+      const kind = mesh.userData.materialKind as string | undefined;
+      if (!kind) return;
+      const geometry = mesh.geometry.clone();
+      geometry.applyMatrix4(mesh.matrixWorld);
+      const materialForKind = mesh.material as THREE.Material;
+      const entry = byKind.get(kind);
+      if (entry) entry.geometries.push(geometry);
+      else byKind.set(kind, { material: materialForKind, geometries: [geometry] });
+      stale.push(mesh.geometry);
+    });
+    for (const mesh of labels) {
+      const worldMatrix = mesh.matrixWorld.clone();
+      mesh.removeFromParent();
+      worldMatrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+      meta.add(mesh);
+    }
+    for (const geometry of stale) geometry.dispose();
+  }
+  for (const [kind, entry] of byKind) {
+    const mergedGeometry = entry.geometries.length === 1 ? entry.geometries[0] : mergeGeometries(entry.geometries, false);
+    if (entry.geometries.length > 1) for (const geometry of entry.geometries) geometry.dispose();
+    if (!mergedGeometry) continue;
+    const mesh = new THREE.Mesh(mergedGeometry, entry.material);
+    mesh.name = `merged stop part ${kind}`;
+    mesh.userData.materialKind = kind;
+    merged.add(mesh);
+  }
+  return merged;
 }
 
 function applyBuffers(geometry: THREE.BufferGeometry, buffers: MeshBuffers) {
@@ -1183,9 +1310,10 @@ export function buildChunkDetailLayer(
     .filter(stop => !skipStops.has(stop.id))
     .map(stop => buildStop(stop, stopHeadings.get(stop.id) ?? 0, settings, quality, null, lineName));
   const network = buildNetwork(data.roads);
-  const extras = buildChunkExtras(data, buildRuns(network), quality, landmarkIds, stopGroups, clearRect, facadeNear);
+  const extras = buildChunkExtras(data, buildRuns(network), quality, landmarkIds, [], clearRect, facadeNear);
   group.userData.facade = extras.userData.facade;
   while (extras.children.length) group.add(extras.children[0]);
+  if (stopGroups.length) group.add(mergeStopGroups(stopGroups, quality));
   return group;
 }
 
