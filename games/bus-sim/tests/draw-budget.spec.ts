@@ -12,6 +12,13 @@ import { expect, test, type Page } from '@playwright/test';
  *   0.6.4 low 17 (shell/interior by class, wheels one instanced mesh, base blocks) / 4 / 1 / 41
  * The merge only removes draw units; it must not change the measured envelope (unit test
  * `bus-merge.test.ts`) and it must not touch wheels, door leaves or lamps.
+ *
+ * Camera coverage of the draw-call gate (no camera is exempt from evidence):
+ *   - cam-01 = default m288 follow (the machine default view): low <=80, high <=140.
+ *   - m198-inbound 1500 m overview = the worst camera of the 10-camera evidence set:
+ *     low <=80, high <=200.
+ * The other eight cameras are asserted by the 10-camera evidence run
+ * (`quality-cameras.mjs` -> `v06x-{low,high}-rich/manifest.json`), reported every release.
  */
 interface BusMeshes {
   total: number; interior: number; interiorParts: number; exterior: number; doorLeaf: number;
@@ -23,6 +30,11 @@ interface AuditApi {
   sceneDebug(): { streamPending: number; streamQueued: number; lod?: { building: number; queued: number } };
   setQuality(level: 'low' | 'medium' | 'high' | 'ultra'): unknown;
   setRunning(running: boolean): unknown;
+  setView(view: 'follow' | 'street' | 'overview'): unknown;
+  setDistance(distance: number): unknown;
+  setOrbit(yaw: number, pitch: number, zoom: number): unknown;
+  switchLine(id: string): string;
+  lineId(): string;
   wheelState(): { wheels: number; radiusM: number | null; frontSpinRadians: number; frontSteerRadians: number };
   doorSide(): { side: 'left' | 'right'; lateralMeters: number } | null;
 }
@@ -57,6 +69,42 @@ async function setQuality(page: Page, level: 'low' | 'high') {
   }, { timeout: 180_000 });
 }
 
+async function settle(page: Page) {
+  await page.waitForFunction(() => {
+    const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
+    return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
+  }, { timeout: 120_000 });
+}
+
+/** The worst camera of the 10-camera evidence set: M198 inbound overview, 1500 m. */
+async function gotoWorstOverview(page: Page) {
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.switchLine('m198-inbound'));
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === 'm198-inbound', undefined, { timeout: 120_000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await page.evaluate(() => {
+    const api = window.__CARRICK_BUS_SIM_AUDIT__;
+    api.setDistance(1500);
+    api.setView('overview');
+    api.setOrbit(0, 0, 1);
+  });
+  await settle(page);
+  await page.waitForTimeout(600);
+}
+
+async function gotoDefaultFollow(page: Page) {
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.switchLine('m288'));
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === 'm288', undefined, { timeout: 120_000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await page.evaluate(() => {
+    const api = window.__CARRICK_BUS_SIM_AUDIT__;
+    api.setDistance(0);
+    api.setView('follow');
+    api.setOrbit(0, 0, 1);
+  });
+  await settle(page);
+  await page.waitForTimeout(600);
+}
+
 test('the merged shell cuts bus draw units and keeps every moving part', async ({ page }) => {
   test.setTimeout(300_000);
   const pageErrors: string[] = [];
@@ -84,12 +132,23 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   const doorSide = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.doorSide());
   expect(doorSide?.side).toMatch(/^(left|right)$/);
 
+  // Gate camera 2/2: the worst camera of the 10-camera set, at the default low tier.
+  await gotoWorstOverview(page);
+  const lowOverview = await read(page);
+  expect(lowOverview.drawCalls, 'worst overview draw calls (low)').toBeLessThanOrEqual(80);
+
   await setQuality(page, 'high');
+  const highOverview = await read(page);
+  expect(highOverview.drawCalls, 'worst overview draw calls (high)').toBeLessThanOrEqual(200);
+  expect(highOverview.meshes.total, 'bus meshes (high)').toBeLessThanOrEqual(35);
+
+  // Gate camera 1/2: default follow view on the machine-default line.
+  await gotoDefaultFollow(page);
   const high = await read(page);
   expect(high.meshes.merged, 'merged shell meshes (high)').toBeGreaterThanOrEqual(1);
   expect(high.meshes.total, 'bus meshes (high, 48 in 0.6.3)').toBeLessThanOrEqual(35);
   expect(high.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
   expect(high.meshes.doorLeaf, 'door-leaf meshes (16 before, one per leaf now)').toBeLessThanOrEqual(6);
-  expect(high.drawCalls, 'scene draw calls (0.6.3 baseline 164)').toBeLessThanOrEqual(140);
+  expect(high.drawCalls, 'default follow draw calls (high)').toBeLessThanOrEqual(140);
   expect(pageErrors).toHaveLength(0);
 });
