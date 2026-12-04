@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { applyWheelPose, FRONT_WHEEL_COUNT, wheelSpinRadians } from '../src/bus-model';
+import { applyWheelPose, buildK8Bus, FRONT_WHEEL_COUNT, wheelSpinRadians } from '../src/bus-model';
 
 function wheels(count = 6, radiusM = 0.4783): THREE.Group[] {
   return Array.from({ length: count }, () => {
@@ -43,5 +43,26 @@ describe('K8 wheel geometry', () => {
   it('never divides by a zero/degenerate radius', () => {
     expect(Number.isFinite(wheelSpinRadians(5, 0))).toBe(true);
     expect(wheelSpinRadians(5, 0)).toBeCloseTo(100, 9);
+  });
+
+  it('keeps the rolling angle and front steering in the per-instance matrices', () => {
+    // 舰长点名的验收项：合并/实例化之后，按距离真实滚动 + 前轮转向仍必须逐实例成立。
+    const model = buildK8Bus('low');
+    const pose = { odometerMeters: 10, steerAngleRad: 0.2 };
+    applyWheelPose(model.wheels, pose);
+    model.syncWheelInstances();
+    const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), quaternion = new THREE.Quaternion(), scale = new THREE.Vector3();
+    const read = (index: number) => { model.wheelInstances[0].getMatrixAt(index, matrix); matrix.decompose(position, quaternion, scale); return quaternion.clone(); };
+    const radius = Number(model.wheels[0].userData.radius);
+    const expectedSpin = wheelSpinRadians(10, radius);
+    const front = new THREE.Quaternion().setFromEuler(new THREE.Euler(expectedSpin, 0.2, 0, 'YXZ'));
+    expect(read(0).angleTo(front)).toBeLessThan(1e-6);
+    const rear = new THREE.Quaternion().setFromEuler(new THREE.Euler(expectedSpin, 0, 0, 'YXZ'));
+    expect(read(2).angleTo(rear)).toBeLessThan(1e-6);
+    // Distance really rolls the wheels: twice the distance is a different matrix.
+    const before = read(0);
+    applyWheelPose(model.wheels, { ...pose, odometerMeters: 20 });
+    model.syncWheelInstances();
+    expect(read(0).angleTo(before)).toBeGreaterThan(0.1);
   });
 });

@@ -165,6 +165,20 @@ export function stopLineHalfWidthM(roadWidthM?: number): number {
   return Math.min(9, Math.max(3, width / 2));
 }
 
+const signalStructureMaterials = new Map<QualityLevel, THREE.Material>();
+/** 0.6.4: one shared vertex-coloured material for the merged signal structure. */
+function signalStructureMaterial(quality: QualityLevel) {
+  const cached = signalStructureMaterials.get(quality);
+  if (cached) return cached;
+  const standard = quality === 'high' || quality === 'ultra';
+  const created = standard
+    ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.45 })
+    : new THREE.MeshLambertMaterial({ vertexColors: true });
+  created.userData.shared = true;
+  signalStructureMaterials.set(quality, created);
+  return created;
+}
+
 export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel): SignalWorld {
   const group = new THREE.Group(); group.name = 'traffic signals and crossings';
   const markingGeometries: THREE.BufferGeometry[] = [];
@@ -234,6 +248,43 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
     }
   }
 
+  // 0.6.4: the six structural parts become one merged mesh with vertex colours (they are
+  // static); the three lens colours stay InstancedMesh because their state is per signal.
+  const structure = (() => {
+    const parts: Array<{ geometry: THREE.BufferGeometry; matrices: THREE.Matrix4[]; color: number }> = [
+      { geometry: new THREE.CylinderGeometry(0.09, 0.14, 6.3, 8), matrices: poleMatrices, color: 0x2e3b40 },
+      { geometry: new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10), matrices: footMatrices, color: 0x111b20 },
+      { geometry: new THREE.BoxGeometry(1, 0.14, 0.14), matrices: armMatrices, color: 0x2e3b40 },
+      { geometry: new THREE.BoxGeometry(1.02, 2.02, 0.07), matrices: boardMatrices, color: 0x0d222c },
+      { geometry: new THREE.BoxGeometry(0.74, 1.76, 0.28), matrices: housingMatrices, color: 0x111b20 },
+      { geometry: new THREE.BoxGeometry(0.58, 0.07, 0.26), matrices: visorMatrices, color: 0x111b20 },
+    ];
+    const pieces: THREE.BufferGeometry[] = [];
+    for (const part of parts) {
+      for (const matrix of part.matrices) {
+        const source = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+        for (const attribute of Object.keys(source.attributes)) if (attribute !== 'position' && attribute !== 'normal') source.deleteAttribute(attribute);
+        source.applyMatrix4(matrix);
+        const count = source.getAttribute('position').count;
+        const colour = new THREE.Color(part.color);
+        const colours = new Float32Array(count * 3);
+        for (let index = 0; index < count; index++) {
+          colours[index * 3] = colour.r; colours[index * 3 + 1] = colour.g; colours[index * 3 + 2] = colour.b;
+        }
+        source.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+        pieces.push(source);
+      }
+    }
+    for (const part of parts) part.geometry.dispose();
+    const merged = mergeGeometries(pieces, false);
+    for (const piece of pieces) piece.dispose();
+    if (!merged) return null;
+    const mesh = new THREE.Mesh(merged, signalStructureMaterial(quality));
+    mesh.name = 'signal structure';
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  })();
   const instanced = (geometry: THREE.BufferGeometry, partMaterial: THREE.Material, matrices: THREE.Matrix4[], name: string) => {
     if (!matrices.length) return null;
     const mesh = new THREE.InstancedMesh(geometry, partMaterial, matrices.length);
@@ -245,12 +296,6 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
     group.add(mesh);
     return mesh;
   };
-  instanced(new THREE.CylinderGeometry(0.09, 0.14, 6.3, 8), poleMaterial, poleMatrices, 'signal poles');
-  instanced(new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10), housingMaterial, footMatrices, 'signal feet');
-  instanced(new THREE.BoxGeometry(1, 0.14, 0.14), poleMaterial, armMatrices, 'signal arms');
-  instanced(new THREE.BoxGeometry(1.02, 2.02, 0.07), backboardMaterial, boardMatrices, 'signal backboards');
-  instanced(new THREE.BoxGeometry(0.74, 1.76, 0.28), housingMaterial, housingMatrices, 'signal housings');
-  instanced(new THREE.BoxGeometry(0.58, 0.07, 0.26), housingMaterial, visorMatrices, 'signal visors');
   const lampGeometry = new THREE.CircleGeometry(0.235, 20);
   const lampMaterial = () => new THREE.MeshBasicMaterial({ color: 0xffffff });
   const red = instanced(lampGeometry, lampMaterial(), lampMatrices[0], 'signal red lamps');

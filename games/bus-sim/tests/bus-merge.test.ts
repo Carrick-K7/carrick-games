@@ -23,7 +23,8 @@ describe('0.6.1 bus static merge', () => {
     it(`merges the static shell and keeps the dynamic parts (${quality})`, () => {
       const model = buildK8Bus(quality);
       const stats = model.root.userData.mergeStats as { before: number; consumed: number; totalBefore: number; totalAfter: number; merged: number };
-      expect(stats.merged).toBeGreaterThanOrEqual(4);
+      expect(stats.merged).toBeGreaterThanOrEqual(1);
+      expect(stats.merged).toBeLessThanOrEqual(3);
       expect(stats.consumed).toBeGreaterThanOrEqual(90);
       expect(stats.totalAfter).toBeLessThan(stats.totalBefore * 0.6);
       // The merged meshes are real meshes with a shared material.
@@ -49,13 +50,13 @@ describe('0.6.1 bus static merge', () => {
         expect(Math.abs(leaves[0].rotation.y)).toBeGreaterThan(0.5);
         expect(leaves[0].children.every(child => insideDoor(child))).toBe(true);
       }
-      // 0.6.3: one mesh per door leaf (colour-baked), six wheels in three instanced meshes.
+      // 0.6.3/0.6.4: one mesh per door leaf (colour-baked), six wheels in one instanced mesh.
       for (const door of [model.doors.front, model.doors.middle]) {
         for (const leaf of door.userData.leaves as THREE.Group[]) {
           expect(leaf.children.filter(child => (child as THREE.Mesh).isMesh).length).toBe(1);
         }
       }
-      expect(model.wheelInstances.length).toBe(3);
+      expect(model.wheelInstances.length).toBe(1);
       expect(model.wheelInstances[0].count).toBe(model.wheels.length);
       expect(model.wheelInstances[0].count).toBe(6);
       // The measured envelope is unchanged by the merge.
@@ -70,8 +71,8 @@ describe('0.6.1 bus static merge', () => {
     const model = buildK8Bus('low');
     const stats = model.root.userData.mergeStats as { interiorBefore: number; interiorMerged: number; totalAfter: number };
     const envelope = model.root.userData.envelope as { dimensions: { lengthM: number; widthM: number; heightM: number } };
-    expect(stats.interiorMerged).toBeGreaterThanOrEqual(4);
-    expect(stats.interiorMerged).toBeLessThanOrEqual(12);
+    expect(stats.interiorMerged).toBeGreaterThanOrEqual(1);
+    expect(stats.interiorMerged).toBeLessThanOrEqual(3);
     expect(stats.interiorBefore).toBeGreaterThan(30);
     expect(stats.totalAfter).toBeLessThanOrEqual(100);
     expect(envelope.dimensions.lengthM).toBeCloseTo(10.49, 2);
@@ -94,8 +95,8 @@ describe('0.6.1 bus static merge', () => {
     const highMerged = shared(high), lowMerged = shared(low);
     // Each tier merges its own shell; the tiers differ (high has two extra detail parts),
     // so compare each tier against itself, never across tiers.
-    expect(highMerged.length).toBeGreaterThanOrEqual(4);
-    expect(lowMerged.length).toBeGreaterThanOrEqual(4);
+    expect(highMerged.length).toBeGreaterThanOrEqual(1);
+    expect(lowMerged.length).toBeGreaterThanOrEqual(1);
     // Two builds with the same quality reuse the cached material instances.
     const again = buildK8Bus('high');
     expect(shared(again).map(material => material.uuid)).toEqual(highMerged.map(material => material.uuid));

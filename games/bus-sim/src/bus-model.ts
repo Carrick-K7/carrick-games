@@ -468,14 +468,67 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
 }
 
 /**
+ * 0.6.3: shell/内枲 merges are by material *class* (paint vs glass, plastic vs metal), with
+ * each piece's colour baked into vertex colours. The exact-material merge still cost 19
+ * shell draws; the class merge keeps the paint sheen per class and loses only the small
+ * roughness differences inside a class.
+ */
+type MergeClass = 'paint' | 'glass' | 'plastic' | 'metal';
+const classMaterialCache = new Map<string, THREE.Material>();
+function classMaterial(kind: MergeClass, quality: QualityLevel) {
+  const key = `${kind}|${quality}`;
+  const cached = classMaterialCache.get(key);
+  if (cached) return cached;
+  const standard = quality === 'high' || quality === 'ultra';
+  let created: THREE.Material;
+  if (!standard) created = new THREE.MeshLambertMaterial({ vertexColors: true });
+  else if (kind === 'glass') created = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.12, envMapIntensity: 1.1 });
+  else if (kind === 'metal') created = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.3 });
+  else created = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.16, roughness: 0.52 });
+  created.userData.shared = true;
+  classMaterialCache.set(key, created);
+  return created;
+}
+function mergeClass(material: THREE.Material, quality: QualityLevel): MergeClass {
+  const params = material as THREE.MeshStandardMaterial;
+  const metalness = Number(params.metalness ?? 0);
+  if (quality === 'low' || quality === 'medium') return 'paint';
+  if (metalness > 0.4) return 'glass';
+  return 'paint';
+}
+function interiorClass(material: THREE.Material, quality: QualityLevel): MergeClass {
+  const params = material as THREE.MeshStandardMaterial;
+  if (quality === 'low' || quality === 'medium') return 'plastic';
+  return Number(params.metalness ?? 0) > 0.4 ? 'metal' : 'plastic';
+}
+
+/** Bake a piece's geometry into a bucket geometry with its paint colour as vertex colours. */
+function bakePiece(mesh: THREE.Mesh, matrix: THREE.Matrix4) {
+  const material = mesh.material as THREE.Material;
+  const geometry = mesh.geometry.clone();
+  geometry.applyMatrix4(matrix);
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  if (flat !== geometry) geometry.dispose();
+  for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
+  const count = flat.getAttribute('position').count;
+  const colour = (material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xffffff);
+  const colours = new Float32Array(count * 3);
+  for (let index = 0; index < count; index++) {
+    colours[index * 3] = colour.r; colours[index * 3 + 1] = colour.g; colours[index * 3 + 2] = colour.b;
+  }
+  flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return flat;
+}
+
+/**
  * 0.6.2: merge the cabin interior by material. The isolated cabin render only needs the
  * meshes to stay tagged `interior`; the part counts measured by `interiorAudit` are recorded
  * on the root before the merge (`userData.interiorParts`).
  */
-function mergeInteriorParts(body: THREE.Group) {
+function mergeInteriorParts(body: THREE.Group, quality: QualityLevel) {
   body.updateMatrixWorld(true);
   const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
-  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const buckets = new Map<MergeClass, THREE.BufferGeometry[]>();
   const consumed: THREE.Mesh[] = [];
   const emptied = new Set<THREE.Object3D>();
   body.traverse(object => {
@@ -485,22 +538,19 @@ function mergeInteriorParts(body: THREE.Group) {
     if (!partMaterial || Array.isArray(mesh.material) || partMaterial.transparent) return;
     if ((partMaterial as THREE.MeshBasicMaterial).map) return;
     mesh.updateWorldMatrix(true, false);
-    const geometry = mesh.geometry.clone();
-    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
-    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    if (flat !== geometry) geometry.dispose();
-    for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
-    const list = buckets.get(partMaterial);
-    if (list) list.push(flat); else buckets.set(partMaterial, [flat]);
+    const kind = interiorClass(partMaterial, quality);
+    const flat = bakePiece(mesh, new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
+    const list = buckets.get(kind);
+    if (list) list.push(flat); else buckets.set(kind, [flat]);
     consumed.push(mesh);
     if (mesh.parent && mesh.parent !== body && mesh.parent.userData.interior === true) emptied.add(mesh.parent);
   });
   let merged = 0;
-  for (const [partMaterial, geometries] of buckets) {
+  for (const [kind, geometries] of buckets) {
     const combined = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
     if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
     if (!combined) continue;
-    const mesh = new THREE.Mesh(combined, partMaterial);
+    const mesh = new THREE.Mesh(combined, classMaterial(kind, quality));
     mesh.name = `interior merged ${merged++}`;
     mesh.userData.interior = true;
     mesh.userData.interiorMerged = true;
@@ -532,10 +582,10 @@ function inheritedFlag(object: THREE.Object3D, flag: string): boolean {
  * door leaves (they animate), textured decals and audit-tagged parts stay individual.
  * Geometry is converted to non-indexed so Box/RoundedBox/Extrude pieces merge cleanly.
  */
-function mergeStaticBodyParts(body: THREE.Group) {
+function mergeStaticBodyParts(body: THREE.Group, quality: QualityLevel) {
   body.updateMatrixWorld(true);
   const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
-  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const buckets = new Map<MergeClass, THREE.BufferGeometry[]>();
   const consumed: THREE.Mesh[] = [];
   let before = 0;
   body.traverse(object => {
@@ -550,21 +600,18 @@ function mergeStaticBodyParts(body: THREE.Group) {
     if (partMaterial.transparent) return;                     // glass is sorted separately
     if (partMaterial.userData.shared !== true) return;        // lamp isolates stay movable
     mesh.updateWorldMatrix(true, false);
-    const geometry = mesh.geometry.clone();
-    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
-    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-    if (flat !== geometry) geometry.dispose();
-    for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
-    const list = buckets.get(partMaterial);
-    if (list) list.push(flat); else buckets.set(partMaterial, [flat]);
+    const kind = mergeClass(partMaterial, quality);
+    const flat = bakePiece(mesh, new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
+    const list = buckets.get(kind);
+    if (list) list.push(flat); else buckets.set(kind, [flat]);
     consumed.push(mesh);
   });
   let merged = 0;
-  for (const [partMaterial, geometries] of buckets) {
+  for (const [kind, geometries] of buckets) {
     const combined = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
     if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
     if (!combined) continue;
-    const mesh = new THREE.Mesh(combined, partMaterial);
+    const mesh = new THREE.Mesh(combined, classMaterial(kind, quality));
     mesh.name = `body merged ${merged}`;
     mesh.userData.merged = true;
     body.add(mesh);
@@ -888,33 +935,52 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     addWheel(side * (K8_SPECS.rearTrackM / 2 + 0.135), rearAxleZ, 0.24);
   }
   const wheelInstances = (() => {
-    // One geometry per part, rotated once: the instance matrix is just the wheel group's
-    // transform, so the rolling angle and the steered front pair come from `applyWheelPose`.
-    const tireGeometry = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 1, wheelSegments, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
-    const hubGeometry = new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, 1, Math.max(10, wheelSegments / 2)).rotateZ(Math.PI / 2);
-    const capGeometry = new THREE.CylinderGeometry(wheelRadius * 0.18, wheelRadius * 0.18, 1, 10).rotateZ(Math.PI / 2);
-    // The rear wheels are narrower; encode the width in the instance scale on Z (the
-    // cylinder axis after the baked 90° rotation).
-    const widths = wheels.map(wheel => Number(wheel.userData.widthM));
-    const rig = [
-      new THREE.InstancedMesh(tireGeometry, tireMaterial, wheels.length),
-      new THREE.InstancedMesh(hubGeometry, hubMaterial, wheels.length),
-      new THREE.InstancedMesh(capGeometry, capMaterial, wheels.length),
+    // 0.6.4: one InstancedMesh for the whole wheel — tyre, hub and cap are baked into a
+    // single geometry with vertex colours; the instance matrix is the wheel group's
+    // transform times the wheel width, so rolling and steering stay per instance.
+    const widthOne = (geometry: THREE.BufferGeometry) => geometry;
+    const parts: Array<{ geometry: THREE.BufferGeometry; color: number }> = [
+      { geometry: widthOne(new THREE.CylinderGeometry(wheelRadius, wheelRadius, 1, wheelSegments, 1, false, Math.PI / 2).rotateZ(Math.PI / 2)), color: 0x14181b },
+      { geometry: widthOne(new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, 1, Math.max(10, wheelSegments / 2)).rotateZ(Math.PI / 2)), color: 0xb9c4c9 },
+      { geometry: widthOne(new THREE.CylinderGeometry(wheelRadius * 0.18, wheelRadius * 0.18, 1, 10).rotateZ(Math.PI / 2)), color: 0x2b3338 },
     ];
-    rig[0].name = 'K8 tyres'; rig[1].name = 'K8 hubs'; rig[2].name = 'K8 wheel caps';
-    for (const mesh of rig) { mesh.userData.noMerge = true; root.add(mesh); }
-    const base = new THREE.Matrix4(), scale = new THREE.Matrix4();
+    const baked: THREE.BufferGeometry[] = [];
+    for (const part of parts) {
+      const flat = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
+      for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
+      const count = flat.getAttribute('position').count;
+      const colour = new THREE.Color(part.color);
+      const colours = new Float32Array(count * 3);
+      for (let index = 0; index < count; index++) {
+        colours[index * 3] = colour.r; colours[index * 3 + 1] = colour.g; colours[index * 3 + 2] = colour.b;
+      }
+      flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+      baked.push(flat);
+    }
+    const wheelGeometry = mergeGeometries(baked, false)!;
+    for (const geometry of baked) geometry.dispose();
+    const standard = quality === 'high' || quality === 'ultra';
+    const wheelMaterial = standard
+      ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.55 })
+      : new THREE.MeshLambertMaterial({ vertexColors: true });
+    wheelMaterial.userData.shared = false;
+    const mesh = new THREE.InstancedMesh(wheelGeometry, wheelMaterial, wheels.length);
+    mesh.name = 'K8 wheels';
+    mesh.userData.noMerge = true;
+    root.add(mesh);
+    const widths = wheels.map(wheel => Number(wheel.userData.widthM));
+    const matrix = new THREE.Matrix4(), scale = new THREE.Matrix4();
     const syncWheelInstances = () => {
       for (const [index, wheel] of wheels.entries()) {
         wheel.updateMatrix();
         scale.makeScale(widths[index], 1, 1);
-        base.multiplyMatrices(wheel.matrix, scale);
-        for (const mesh of rig) mesh.setMatrixAt(index, base);
+        matrix.multiplyMatrices(wheel.matrix, scale);
+        mesh.setMatrixAt(index, matrix);
       }
-      for (const mesh of rig) mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true;
     };
     syncWheelInstances();
-    return { rig, syncWheelInstances };
+    return { rig: [mesh], syncWheelInstances };
   })();
   // 轮拱：车身侧围开口 + 内侧暗色衬板 + 圆弧装饰圈，正好停在白腰带下沿。
   if (detailed) {
@@ -1025,9 +1091,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   let totalBefore = 0, interiorBefore = 0;
   root.traverse(object => { if (!(object as THREE.Mesh).isMesh) return; totalBefore++; if (object.userData.interior === true) interiorBefore++; });
   body.updateMatrixWorld(true);
-  const interiorMerged = mergeInteriorParts(body);
+  const interiorMerged = mergeInteriorParts(body, quality);
   for (const door of [frontDoor, middleDoor]) for (const leaf of door.userData.leaves as THREE.Group[]) mergeLeafParts(leaf, quality);
-  const mergeStats = mergeStaticBodyParts(body);
+  const mergeStats = mergeStaticBodyParts(body, quality);
   let totalAfter = 0;
   root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalAfter++; });
   root.userData.mergeStats = { ...mergeStats, interiorBefore, interiorMerged, totalBefore, totalAfter };
