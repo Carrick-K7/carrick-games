@@ -94,6 +94,34 @@ export function surfaceNoiseTexture(): THREE.CanvasTexture | null {
   return texture;
 }
 
+/**
+ * 0.6.1 材质参数表：站台/家具/路面按画质给 roughness / metalness / envMapIntensity。
+ * 低档（Lambert）不读这些值，仍然是纯色，不增加着色成本。
+ */
+export interface SurfaceParams { roughness: number; metalness: number; envMapIntensity: number }
+const SURFACE_PARAMS: Record<MaterialKind, readonly [number, number]> = {
+  asphalt: [0.94, 0.04], 'asphalt-base': [0.94, 0.04],
+  sidewalk: [0.88, 0.02], curb: [0.78, 0.02], white: [0.82, 0.02], yellow: [0.8, 0.02],
+  'building-a': [0.82, 0.03], 'building-b': [0.82, 0.03], 'building-c': [0.82, 0.03],
+  shelter: [0.72, 0.12], glass: [0.16, 0.35], metal: [0.34, 0.55],
+  tree: [0.9, 0], leaf: [0.85, 0], lamp: [0.3, 0.6], 'lamp-head': [0.5, 0.1],
+};
+export function surfaceParams(kind: MaterialKind, quality: QualityLevel): SurfaceParams {
+  const envMapIntensity = QUALITY[quality].environmentIntensity;
+  if (surfaceLook === 'flat') {
+    // `?look=flat` rolls this table back to the 0.5.5 values, not only the lighting.
+    if (kind === 'glass') {
+      const physical = QUALITY[quality].materialTier === 'physical';
+      return { roughness: physical ? 0.16 : 0.2, metalness: physical ? 0.35 : 0.3, envMapIntensity };
+    }
+    const metal = kind === 'metal' || kind === 'shelter' || kind === 'lamp';
+    const roughness = kind === 'asphalt' ? 0.94 : metal ? 0.42 : 0.68;
+    return { roughness, metalness: metal ? 0.45 : 0.04, envMapIntensity };
+  }
+  const [roughness, metalness] = SURFACE_PARAMS[kind];
+  return { roughness, metalness, envMapIntensity };
+}
+
 const materialCache = new Map<string, THREE.Material>();
 function material(kind: MaterialKind, quality: QualityLevel) {
   const cacheKey = `${kind}|${quality}|${surfaceLook}`;
@@ -102,15 +130,15 @@ function material(kind: MaterialKind, quality: QualityLevel) {
   const settings = QUALITY[quality];
   const color = COLORS[kind];
   let result: THREE.Material;
+  const params = surfaceParams(kind, quality);
   if (kind === 'glass') {
-    if (settings.materialTier === 'physical') result = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity: 0.42, metalness: 0.35, roughness: 0.16, clearcoat: 0.8, envMapIntensity: settings.environmentIntensity });
-    else if (settings.materialTier === 'standard') result = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.42, metalness: 0.3, roughness: 0.2, envMapIntensity: settings.environmentIntensity });
+    if (settings.materialTier === 'physical') result = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity: 0.42, metalness: params.metalness, roughness: params.roughness, clearcoat: 0.8, envMapIntensity: params.envMapIntensity });
+    else if (settings.materialTier === 'standard') result = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.42, metalness: params.metalness, roughness: params.roughness, envMapIntensity: params.envMapIntensity });
     else result = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.36 });
   } else if (settings.materialTier !== 'lambert') {
     const metal = kind === 'metal' || kind === 'lamp' || kind === 'shelter';
-    const roughness = kind === 'asphalt' ? 0.94 : metal ? 0.42 : 0.68;
     const MaterialClass = settings.materialTier === 'physical' && metal ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-    result = new MaterialClass({ color, roughness, metalness: metal ? 0.45 : 0.04, envMapIntensity: settings.environmentIntensity });
+    result = new MaterialClass({ color, roughness: params.roughness, metalness: params.metalness, envMapIntensity: params.envMapIntensity });
   } else {
     result = new THREE.MeshLambertMaterial({ color });
   }

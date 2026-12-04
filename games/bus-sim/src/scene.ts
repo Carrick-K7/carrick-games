@@ -7,7 +7,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, setSurfaceLook, stopFromData, surfaceNoiseTexture } from './road-details';
+import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, setSurfaceLook, stopFromData, surfaceNoiseTexture, surfaceParams } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
 import { labelStatsSnapshot } from './labels';
@@ -2526,6 +2526,8 @@ export class BusScene {
       fog: { exp2: fog.exp2, density: fog.density, near: fog.near, far: fog.far, color: fog.color },
       shadows: { enabled: shadow.enabled, mapSize: shadow.mapSize, radius: shadow.radius },
       surfaceNoise: surfaceNoiseFor(this.quality, this.look),
+      // 0.6.1: sample values from the surface table, so `?look=flat` can assert the rollback.
+      surfaces: { metal: surfaceParams('metal', this.quality), shelter: surfaceParams('shelter', this.quality), glass: surfaceParams('glass', this.quality) },
     };
   }
 
@@ -2742,12 +2744,36 @@ export class BusScene {
       },
       signalBasis: this.driving.signalTiming.source,
       busLivery: this.bus.root.userData.livery ?? null,
+      busMeshes: this.busMeshAudit(),
       landmarkNames: this.driving.landmarks.map(landmark => landmark.name),
       landmarkList: this.driving.landmarks.map(landmark => ({ id: landmark.id, name: landmark.name, nameZh: landmark.nameZh, mileage: landmark.mileage })),
       terminal: this.terminalAudit(),
       camera: this.cameraDiagnostics(),
       loading: this.loadingAudit(),
     };
+  }
+
+  /** 0.6.1: how the bus is split into draw units, before/after the static merge. */
+  private busMeshAudit() {
+    const counts = { total: 0, interior: 0, exterior: 0, doorLeaf: 0, textured: 0, transparent: 0, auditTagged: 0, merged: 0 };
+    const doorAncestor = (object: THREE.Object3D | null) => {
+      let walk = object;
+      while (walk) { if (walk.name === 'front door' || walk.name === 'middle door') return true; walk = walk.parent; }
+      return false;
+    };
+    this.bus.root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      counts.total++;
+      if (object.userData.interior === true) counts.interior++; else counts.exterior++;
+      if (doorAncestor(object.parent)) counts.doorLeaf++;
+      const material = mesh.material as THREE.Material;
+      if (material && (material as THREE.MeshBasicMaterial).map) counts.textured++;
+      if (material && material.transparent) counts.transparent++;
+      if (object.userData.fascia || object.userData.wheelArch || object.userData.windowPillar || object.userData.windowBand || object.userData.windshield) counts.auditTagged++;
+      if (object.userData.merged === true) counts.merged++;
+    });
+    return counts;
   }
 
   /**

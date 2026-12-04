@@ -3,7 +3,7 @@ import { markingSpec, crosswalkPitchM, type MarkingSpec } from './markings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DrivingData, Landmark, TrafficSignal } from './driving';
 import { signalPhase } from './driving';
-import type { QualityLevel } from './quality';
+import { QUALITY, type QualityLevel } from './quality';
 import { makeLabel, makeLabelSprite } from './labels';
 
 /** 0.5.5 shared material library: signals and landmarks reuse one material per
@@ -16,7 +16,11 @@ function material(color: number, quality: QualityLevel, options: { emissive?: nu
   if (cached) return cached;
   const standard = quality === 'high' || quality === 'ultra';
   const created = standard
-    ? new THREE.MeshStandardMaterial({ color, emissive: options.emissive ?? 0x000000, roughness: options.roughness ?? 0.62, metalness: options.metalness ?? 0.08 })
+    ? new THREE.MeshStandardMaterial({
+      color, emissive: options.emissive ?? 0x000000,
+      roughness: options.roughness ?? 0.62, metalness: options.metalness ?? 0.08,
+      envMapIntensity: QUALITY[quality].environmentIntensity,
+    })
     : new THREE.MeshLambertMaterial({ color, emissive: options.emissive ?? 0x000000 });
   if (options.polygonOffset) { created.polygonOffset = true; created.polygonOffsetFactor = -2; created.polygonOffsetUnits = -2; }
   created.userData.shared = true;

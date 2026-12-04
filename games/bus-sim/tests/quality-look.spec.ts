@@ -15,6 +15,7 @@ interface LightingReport {
   fog: { exp2: boolean; density: number; near: number; far: number; color: number };
   shadows: { enabled: boolean; mapSize: number; radius: number };
   surfaceNoise: boolean;
+  surfaces: { metal: { roughness: number; metalness: number }; shelter: { roughness: number; metalness: number }; glass: { roughness: number } };
 }
 interface SceneAudit { masked: boolean; quality: string; lighting: LightingReport }
 
@@ -59,6 +60,9 @@ test('the richer look is the default path', async ({ page }) => {
   const high = await scene(page);
   expect(high.lighting.shadows).toMatchObject({ enabled: true, mapSize: 2048 });
   expect(high.lighting.surfaceNoise).toBe(true);
+  // 0.6.1 surface table is live on the default path (painted shelter, shinier metal).
+  expect(high.lighting.surfaces.shelter).toMatchObject({ roughness: 0.72, metalness: 0.12 });
+  expect(high.lighting.surfaces.metal).toMatchObject({ roughness: 0.34, metalness: 0.55 });
   const graphics = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { diagnostics: () => { graphics: { sunCastShadow: boolean; shadowMapAllocated: boolean; shadows: boolean } } } }).__CARRICK_BUS_SIM_AUDIT__.diagnostics().graphics);
   expect(graphics.shadows).toBe(true);
   expect(graphics.sunCastShadow).toBe(true);
@@ -88,6 +92,9 @@ test('?look=flat restores the 0.5.5 lighting, fog and surfaces', async ({ page }
   await setQuality(page, 'high');
   const high = await scene(page);
   expect(high.lighting.shadows).toMatchObject({ enabled: true, mapSize: 2048, radius: 170 });
+  // 0.6.1 table rolled back to the 0.5.5 roughness/metalness values.
+  expect(high.lighting.surfaces.shelter).toMatchObject({ roughness: 0.42, metalness: 0.45 });
+  expect(high.lighting.surfaces.metal).toMatchObject({ roughness: 0.42, metalness: 0.45 });
   expect(pageErrors).toHaveLength(0);
 });
 
