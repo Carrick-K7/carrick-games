@@ -38,10 +38,14 @@ export function surfaceMeshCategory(name: string): SurfaceCategory | null {
 }
 
 /** Category of any scene object, used by the identity render to name whatever is on top. */
-export function sceneObjectCategory(object: { name?: string; parent?: unknown } | null): SurfaceCategory {
-  let node = object as { name?: string; parent?: unknown; isSprite?: boolean } | null;
+export function sceneObjectCategory(object: { name?: string; parent?: unknown; userData?: Record<string, unknown> } | null): SurfaceCategory {
+  let node = object as { name?: string; parent?: unknown; isSprite?: boolean; userData?: Record<string, unknown> } | null;
   let depth = 0;
   while (node && depth++ < 8) {
+    // 0.6.2: a merged base-chunk batch carries its category explicitly; its name is a
+    // batch name (`500m chunk batch …`), not one of the per-surface mesh names below.
+    const tagged = node.userData?.coverageCategory as SurfaceCategory | undefined;
+    if (tagged) return tagged;
     const name = node.name || '';
     const direct = SURFACE_MESH_CATEGORY[name];
     if (direct) return direct;

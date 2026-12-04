@@ -3,16 +3,11 @@ import * as THREE from 'three';
 import { buildK8Bus } from '../src/bus-model';
 
 /**
- * 0.4.5 cabin interior gate (in isolation from the render audit in
- * `terminal-interior.spec.ts`): the bus must expose named seats, grab poles,
- * floor, front sign, card reader and window liners, and every interior mesh is
- * tagged so the scene can render the cabin without the body shell.
+ * Cabin interior gate (0.4.5, merged form since 0.6.2). The parts are counted by name
+ * before the per-material merge and recorded on the root, so every seat and pole is still
+ * audited while the scene draws the cabin as a handful of meshes. The isolated cabin render
+ * uses those merged meshes (they stay tagged `interior`).
  */
-function countName(root: THREE.Object3D, name: string): number {
-  let count = 0;
-  root.traverse(object => { if (object.name === name) count++; });
-  return count;
-}
 function interiorMeshes(root: THREE.Object3D): number {
   let count = 0;
   root.traverse(object => { if ((object as THREE.Mesh).isMesh && object.userData.interior === true) count++; });
@@ -26,27 +21,36 @@ function exteriorMeshes(root: THREE.Object3D): number {
 
 describe('0.4.5 车厢内饰', () => {
   const model = buildK8Bus('medium');
-  const names = ['座椅', '扶手立杆', '扶手横杆', '地板', '侧窗内壁', '前部线路牌', '刷卡机'] as const;
+  const parts = model.root.userData.interiorParts as Record<string, number>;
+  const stats = model.root.userData.mergeStats as { interiorBefore: number; interiorMerged: number };
 
-  it('builds the named cabin parts', () => {
-    expect(countName(model.root, '座椅')).toBeGreaterThanOrEqual(8);
-    expect(countName(model.root, '扶手立杆')).toBeGreaterThanOrEqual(4);
-    expect(countName(model.root, '扶手横杆')).toBeGreaterThanOrEqual(1);
-    expect(countName(model.root, '地板')).toBe(1);
-    expect(countName(model.root, '侧窗内壁')).toBe(2);
-    expect(countName(model.root, '前部线路牌')).toBe(1);
-    expect(countName(model.root, '刷卡机')).toBe(1);
+  it('builds the named cabin parts (recorded before the merge)', () => {
+    expect(parts['座椅']).toBeGreaterThanOrEqual(8);
+    expect(parts['扶手立杆']).toBeGreaterThanOrEqual(4);
+    expect(parts['扶手横杆']).toBeGreaterThanOrEqual(1);
+    expect(parts['地板']).toBe(1);
+    expect(parts['侧窗内壁']).toBe(2);
+    expect(parts['前部线路牌']).toBe(1);
+    expect(parts['刷卡机']).toBe(1);
   });
 
-  it('tags interior meshes for the isolated cabin render', () => {
-    expect(interiorMeshes(model.root)).toBeGreaterThan(30);
+  it('merges the cabin by material and keeps it renderable alone', () => {
+    const meshes = interiorMeshes(model.root);
+    expect(meshes).toBe(stats.interiorMerged);
+    expect(stats.interiorBefore).toBeGreaterThan(30);
+    expect(meshes).toBeGreaterThanOrEqual(4);
+    expect(meshes).toBeLessThanOrEqual(12);
+    model.root.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh && object.userData.interior === true) expect(object.userData.interiorMerged).toBe(true);
+    });
     expect(exteriorMeshes(model.root)).toBeGreaterThan(50);
   });
 
   it('keeps the interior when both doors swing open', () => {
-    const before = names.map(name => countName(model.root, name));
+    const before = { ...parts };
     model.setDoors(1, 1);
-    expect(names.map(name => countName(model.root, name))).toEqual(before);
+    expect(model.root.userData.interiorParts).toEqual(before);
     expect((model.doors.front.userData.leaves as THREE.Group[]).length).toBe(2);
   });
 });

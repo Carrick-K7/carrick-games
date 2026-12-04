@@ -4,14 +4,15 @@ import { expect, test, type Page } from '@playwright/test';
  * 0.6.1: the static K8 shell is merged per shared material while the moving parts stay
  * separate, and the scene draw calls never exceed the 0.6.0 baseline.
  *
- * Baselines (0.6.0, 10-camera evidence at cam-01 = 1280x720 follow, `/root/bus-quality-evidence/v060-*`):
- *   low 240 bus meshes / 28 door-leaf meshes / 19 audit-tagged meshes / 296 draw calls
- *   high 281 / 28 / 23 / 684
+ * Baselines (10-camera evidence at cam-01 = 1280x720 follow):
+ *   0.6.0 low 240 bus meshes / 28 door-leaf / 19 audit-tagged / 296 draw calls
+ *   0.6.1 low 143 / 16 / 19 / 199
+ *   0.6.2 low 72 (cabin 49 parts -> 9 meshes, lamps 8 -> 1, base chunks batched) / 16 / 1 / 103
  * The merge only removes draw units; it must not change the measured envelope (unit test
  * `bus-merge.test.ts`) and it must not touch wheels, door leaves or lamps.
  */
 interface BusMeshes {
-  total: number; interior: number; exterior: number; doorLeaf: number;
+  total: number; interior: number; interiorParts: number; exterior: number; doorLeaf: number;
   textured: number; transparent: number; auditTagged: number; merged: number;
 }
 interface AuditApi {
@@ -63,11 +64,12 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   // The machine default tier is `low`.
   const low = await read(page);
   expect(low.meshes.merged, 'merged shell meshes (low)').toBeGreaterThanOrEqual(4);
-  expect(low.meshes.total, 'bus meshes (low, 240 before)').toBeLessThanOrEqual(160);
-  expect(low.meshes.interior, 'interior meshes stay untouched').toBe(49);
+  expect(low.meshes.total, 'bus meshes (low, 143 in 0.6.1)').toBeLessThanOrEqual(90);
+  expect(low.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
+  expect(low.meshes.interiorParts, 'cabin parts recorded before the merge').toBeGreaterThanOrEqual(30);
   expect(low.meshes.doorLeaf, 'door-leaf meshes (28 before)').toBeLessThanOrEqual(20);
-  expect(low.meshes.auditTagged, 'audit-tagged meshes (envelope measurement input)').toBe(19);
-  expect(low.drawCalls, 'scene draw calls (0.6.0 baseline 296)').toBeLessThanOrEqual(296);
+  expect(low.meshes.auditTagged, 'audit-tagged meshes left individual (windshield)').toBeLessThanOrEqual(2);
+  expect(low.drawCalls, 'scene draw calls (0.6.2 target <=120)').toBeLessThanOrEqual(120);
 
   // Moving parts survive the merge: wheels roll/steer, lamps keep their own material and
   // the door hinge groups still exist (doorSide reads the middle-door hinge).
@@ -83,9 +85,9 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   await setQuality(page, 'high');
   const high = await read(page);
   expect(high.meshes.merged, 'merged shell meshes (high)').toBeGreaterThanOrEqual(4);
-  expect(high.meshes.total, 'bus meshes (high, 281 before)').toBeLessThanOrEqual(170);
-  expect(high.meshes.interior, 'interior meshes stay untouched').toBe(49);
+  expect(high.meshes.total, 'bus meshes (high, 150 in 0.6.1)').toBeLessThanOrEqual(90);
+  expect(high.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
   expect(high.meshes.doorLeaf, 'door-leaf meshes (28 before)').toBeLessThanOrEqual(20);
-  expect(high.drawCalls, 'scene draw calls (0.6.0 baseline 684)').toBeLessThanOrEqual(684);
+  expect(high.drawCalls, 'scene draw calls (0.6.1 baseline 422)').toBeLessThanOrEqual(300);
   expect(pageErrors).toHaveLength(0);
 });

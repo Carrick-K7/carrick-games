@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { buildK8Bus } from '../src/bus-model';
 import { applyLights, LIGHT_EMISSIVE, LIGHT_INTENSITY, resolveLights, TURN_SIGNAL_HZ, type LightSnapshot } from '../src/lights';
 
@@ -62,32 +63,31 @@ describe('K8 lamps (0.4.2 B11)', () => {
     expect(LIGHT_INTENSITY.brakeOn).toBeGreaterThan(LIGHT_INTENSITY.position);
   });
 
-  it('applies the resolved state to the real lamp meshes', () => {
+  it('applies the resolved state to the real lamp instances', () => {
     const model = buildK8Bus('low');
     const lamps = model.lights;
-    const intensity = (mesh: typeof lamps.brake.left) => (mesh.material as { emissiveIntensity: number }).emissiveIntensity;
-    const emissive = (mesh: typeof lamps.brake.left) => (mesh.material as { emissive: { getHex: () => number } }).emissive.getHex();
+    expect(lamps.mesh.isInstancedMesh).toBe(true);
+    expect(lamps.mesh.count).toBe(8);
+    const read = (index: number) => { const color = new THREE.Color(); lamps.mesh.getColorAt(index, color); return color.clone(); };
 
     applyLights(lamps, resolveLights(idle, 0));
-    expect(intensity(lamps.brake.left)).toBeCloseTo(LIGHT_INTENSITY.brakeOff, 6);
-    expect(emissive(lamps.brake.left)).toBe(LIGHT_EMISSIVE.brakeOff);
-    expect(intensity(lamps.frontTurn.left)).toBeCloseTo(LIGHT_INTENSITY.turnOff, 6);
-    expect(intensity(lamps.position.left)).toBeCloseTo(LIGHT_INTENSITY.position, 6);
+    expect(read(lamps.slots.brake.left).getHex()).toBe(lamps.palette.brakeOff.getHex());
+    expect(read(lamps.slots.frontTurn.left).getHex()).toBe(lamps.palette.turnOff.getHex());
+    expect(read(lamps.slots.position.left).getHex()).toBe(lamps.palette.position.getHex());
 
     applyLights(lamps, resolveLights(braking, 0));
-    expect(intensity(lamps.brake.left)).toBeCloseTo(LIGHT_INTENSITY.brakeOn, 6);
-    expect(emissive(lamps.brake.left)).toBe(LIGHT_EMISSIVE.brakeOn);
-    expect(intensity(lamps.brake.right)).toBeCloseTo(LIGHT_INTENSITY.brakeOn, 6);
+    expect(read(lamps.slots.brake.left).getHex()).toBe(lamps.palette.brakeOn.getHex());
+    expect(read(lamps.slots.brake.right).getHex()).toBe(lamps.palette.brakeOn.getHex());
 
     const leftHeld: LightSnapshot = { ...idle, manualInput: { ...idle.manualInput, left: true } };
     applyLights(lamps, resolveLights(leftHeld, 0));
-    expect(emissive(lamps.frontTurn.left)).toBe(LIGHT_EMISSIVE.turnOn);
-    expect(emissive(lamps.rearTurn.left)).toBe(LIGHT_EMISSIVE.turnOn);
-    expect(emissive(lamps.frontTurn.right)).toBe(LIGHT_EMISSIVE.turnOff);
-    expect(emissive(lamps.rearTurn.right)).toBe(LIGHT_EMISSIVE.turnOff);
+    expect(read(lamps.slots.frontTurn.left).getHex()).toBe(lamps.palette.turnOn.getHex());
+    expect(read(lamps.slots.rearTurn.left).getHex()).toBe(lamps.palette.turnOn.getHex());
+    expect(read(lamps.slots.frontTurn.right).getHex()).toBe(lamps.palette.turnOff.getHex());
+    expect(read(lamps.slots.rearTurn.right).getHex()).toBe(lamps.palette.turnOff.getHex());
 
-    // Off half of the cycle: left goes back to the dark emissive.
+    // Off half of the cycle: the left side goes back to the dark colour.
     applyLights(lamps, resolveLights(leftHeld, 1 / (2 * TURN_SIGNAL_HZ)));
-    expect(emissive(lamps.frontTurn.left)).toBe(LIGHT_EMISSIVE.turnOff);
+    expect(read(lamps.slots.frontTurn.left).getHex()).toBe(lamps.palette.turnOff.getHex());
   });
 });

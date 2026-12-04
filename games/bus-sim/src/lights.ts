@@ -1,5 +1,4 @@
-import type * as THREE from 'three';
-import type { K8Lights } from './bus-model';
+import * as THREE from 'three';
 
 /**
  * 0.4.2 B11: the K8 light state machine.
@@ -81,29 +80,63 @@ export function resolveLights(snapshot: LightSnapshot, clockSeconds: number): Li
   };
 }
 
-type LampMaterial = THREE.MeshLambertMaterial | THREE.MeshStandardMaterial;
+/** Base paint of each lamp type; matches the K8 body palette. */
+export const LAMP_BASE = { turn: 0xe8a33d, brake: 0xd63a30, position: 0xf8f2d6 } as const;
 
-function paint(mesh: THREE.Mesh, emissive: number, intensity: number) {
-  const material = mesh.material as LampMaterial;
-  // While the 0.3.5 loading gate paints the scene with identity MeshBasicMaterials,
-  // the lamps are borrowed too; the original material comes back on reveal, so the
-  // next frame re-applies the state. Never throw from the per-frame render path.
-  if (!material || !('emissive' in material) || !material.emissive) return;
-  material.emissive.setHex(emissive);
-  material.emissiveIntensity = intensity;
+export interface LampPalette {
+  turnOn: THREE.Color; turnOff: THREE.Color;
+  brakeOn: THREE.Color; brakeOff: THREE.Color;
+  position: THREE.Color;
 }
 
-/** Push a resolved state onto the lamp meshes; safe to call every frame. */
-export function applyLights(lights: K8Lights, state: LightState) {
+/**
+ * 0.6.2: the eight lamps are one InstancedMesh, so their state is per-instance colour
+ * (base paint plus the emissive value with its intensity baked in) instead of eight
+ * per-lamp materials. The composite approximates the old `color + emissive * intensity`
+ * result; the lighting itself is carried by the base colour.
+ */
+export function lampPalette(): LampPalette {
+  const mix = (base: number, emissive: number, intensity: number) => new THREE.Color(base)
+    .multiplyScalar(0.72)
+    .add(new THREE.Color(emissive).multiplyScalar(intensity));
+  return {
+    turnOn: mix(LAMP_BASE.turn, LIGHT_EMISSIVE.turnOn, LIGHT_INTENSITY.turnOn),
+    turnOff: mix(LAMP_BASE.turn, LIGHT_EMISSIVE.turnOff, LIGHT_INTENSITY.turnOff),
+    brakeOn: mix(LAMP_BASE.brake, LIGHT_EMISSIVE.brakeOn, LIGHT_INTENSITY.brakeOn),
+    brakeOff: mix(LAMP_BASE.brake, LIGHT_EMISSIVE.brakeOff, LIGHT_INTENSITY.brakeOff),
+    position: mix(LAMP_BASE.position, LIGHT_EMISSIVE.position, LIGHT_INTENSITY.position),
+  };
+}
+
+/** One instanced lamp mesh plus the instance indices of each light. */
+export interface K8Lamps {
+  mesh: THREE.InstancedMesh;
+  slots: {
+    frontTurn: { left: number; right: number };
+    rearTurn: { left: number; right: number };
+    brake: { left: number; right: number };
+    position: { left: number; right: number };
+  };
+  palette: LampPalette;
+}
+
+/** Push a resolved state onto the lamp instances; safe to call every frame. */
+export function applyLights(lamps: K8Lamps, state: LightState) {
+  const { mesh, slots, palette } = lamps;
+  // The 0.3.5 loading gate borrows every material; a not-yet-initialised instance
+  // colour would throw from the per-frame path, so bail out instead.
+  if (!mesh?.instanceColor) return;
   const turn = (side: 'left' | 'right', on: boolean) => {
-    for (const mesh of [lights.frontTurn[side], lights.rearTurn[side]]) {
-      paint(mesh, on ? LIGHT_EMISSIVE.turnOn : LIGHT_EMISSIVE.turnOff, on ? state.intensity.turn : state.intensity.turnOff);
-    }
+    const color = on ? palette.turnOn : palette.turnOff;
+    mesh.setColorAt(slots.frontTurn[side], color);
+    mesh.setColorAt(slots.rearTurn[side], color);
   };
   turn('left', state.left);
   turn('right', state.right);
-  for (const mesh of [lights.brake.left, lights.brake.right]) {
-    paint(mesh, state.brake ? LIGHT_EMISSIVE.brakeOn : LIGHT_EMISSIVE.brakeOff, state.brake ? state.intensity.brake : state.intensity.brakeOff);
-  }
-  for (const mesh of [lights.position.left, lights.position.right]) paint(mesh, LIGHT_EMISSIVE.position, state.intensity.position);
+  const brake = state.brake ? palette.brakeOn : palette.brakeOff;
+  mesh.setColorAt(slots.brake.left, brake);
+  mesh.setColorAt(slots.brake.right, brake);
+  mesh.setColorAt(slots.position.left, palette.position);
+  mesh.setColorAt(slots.position.right, palette.position);
+  mesh.instanceColor.needsUpdate = true;
 }

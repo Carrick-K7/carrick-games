@@ -33,14 +33,14 @@ describe('0.6.1 bus static merge', () => {
         if (mesh.userData.merged === true) { merged++; expect((mesh.material as THREE.Material).userData.shared).toBe(true); }
       });
       expect(merged).toBe(stats.merged);
-      // Lamps stay movable: their material is not shared and they were not merged.
-      const lamps = [model.lights.frontTurn.left, model.lights.frontTurn.right, model.lights.brake.left, model.lights.position.left];
-      for (const lamp of lamps) {
-        expect((lamp.material as THREE.Material).userData.shared).toBe(false);
-        expect(lamp.userData.lamp).toBe(true);
-        expect((lamp.parent as THREE.Object3D).userData.merged).not.toBe(true);
-      }
-      expect((model.lights.frontTurn.left.material as THREE.Material)).not.toBe(model.lights.frontTurn.right.material as THREE.Material);
+      // 0.6.2 lamps: one InstancedMesh, eight instances, never merged into the shell.
+      const lamps = model.lights;
+      expect(lamps.mesh.isInstancedMesh).toBe(true);
+      expect(lamps.mesh.count).toBe(8);
+      expect(lamps.mesh.material.userData.shared).toBe(false);
+      expect(lamps.mesh.userData.lamp).toBe(true);
+      expect((lamps.mesh.parent as THREE.Object3D).userData.merged).not.toBe(true);
+      expect(lamps.slots.frontTurn.left).not.toBe(lamps.slots.frontTurn.right);
       // Door leaves keep their hinge pivot and still swing.
       for (const door of [model.doors.front, model.doors.middle]) {
         const leaves = door.userData.leaves as THREE.Group[];
@@ -56,6 +56,24 @@ describe('0.6.1 bus static merge', () => {
       expect(audit.dimensions.heightM).toBeCloseTo(3.2, 2);
     });
   }
+
+  it('0.6.2 merges the cabin and the audit panels, keeping the measured envelope', () => {
+    const model = buildK8Bus('low');
+    const stats = model.root.userData.mergeStats as { interiorBefore: number; interiorMerged: number; totalAfter: number };
+    const envelope = model.root.userData.envelope as { dimensions: { lengthM: number; widthM: number; heightM: number } };
+    expect(stats.interiorMerged).toBeGreaterThanOrEqual(4);
+    expect(stats.interiorMerged).toBeLessThanOrEqual(12);
+    expect(stats.interiorBefore).toBeGreaterThan(30);
+    expect(stats.totalAfter).toBeLessThanOrEqual(100);
+    expect(envelope.dimensions.lengthM).toBeCloseTo(10.49, 2);
+    expect(envelope.dimensions.widthM).toBeCloseTo(2.5, 2);
+    expect(envelope.dimensions.heightM).toBeCloseTo(3.2, 2);
+    // The windshield stays individual: the envelope audit reads its own rotation.
+    let windshield = 0;
+    model.root.traverse(object => { if (object.userData.windshield) windshield++; });
+    expect(windshield).toBe(1);
+    expect(measureK8Bus(model).dimensions.lengthM).toBeCloseTo(10.49, 2);
+  });
 
   it('every quality keeps the same shell envelope and material cache identity', () => {
     const high = buildK8Bus('high'), low = buildK8Bus('low');
