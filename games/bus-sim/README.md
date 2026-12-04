@@ -1,4 +1,14 @@
-# Carrick Bus Sim · 深圳公交（0.7.0）
+# Carrick Bus Sim · 深圳公交（0.7.1）
+
+## 0.7.1：K8 GLB 外壳接入（`?shell=glb`，仅 high/ultra）
+
+**范围**：把 v9 K8 外壳接进游戏；不带参数或低/中档完全走原来的程序化车。
+
+- `?shell=glb` opt-in；只有 high/ultra 挂 GLB，low/medium 继续程序化（回退不坏）。
+- 四节点 `body_shell` / `glass` / `dark_parts` / `door_leaves`：door_leaves 按三角形 z 拆成四片、重挂到壳上的门铰链（前门中心 1.60、中门 -0.75、±72° 内摆）；轮子/灯/内饰/线路贴花保留，M198 livery 换壳后不变。
+- 审计读 `body_shell` 包围盒：10.49×2.50×3.20，含镜 3.06 单独报。
+- 门禁：高画质 cam-01 **104 ≤140**、最差 overview **157 ≤200**；10 机位同角度 before/after（可见变化 0.78–4.38%，两格 overview 0% 为遮挡/车太小，draw call +6 已随证据写明）；默认路径 ui-048 A2 + draw-budget + model-views 9/9；轮子逐实例矩阵与门 hinge ±72° 过。
+- GLB：`public/shell/k8-shell.glb`，673,512 B，sha256 `697706ac2af556bfa02e07b495648dc8fc44bfb26038064f991fb8431bc7d0d3`；导出脚本、渲染脚本、SHA 清单在 `scripts/k8-shell/`。
 
 ## 0.7.0：界面分页（线路选择 / 设置 / 操作说明 / 行驶 HUD）+ 版权行移出卡片
 
