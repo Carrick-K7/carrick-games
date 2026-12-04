@@ -73,7 +73,7 @@ async function visibleLabels(page: import('@playwright/test').Page) {
       });
     // 0.4.24 moved the HUD panels out of one card: `.hud` is the full-screen layer.
     // The painted blockers are the top bar, the next-stop card and the bottom controls.
-    const hud = ['.hud-bar', '.hud-next-card', '.controls']
+    const hud = ['.hud-plate', '.controls']
       .map(selector => document.querySelector<HTMLElement>(selector))
       .filter((element): element is HTMLElement => Boolean(element) && !element.hidden)
       .map(element => element.getBoundingClientRect().toJSON());

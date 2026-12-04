@@ -65,7 +65,7 @@ async function visibleLabels(page: import('@playwright/test').Page) {
     const labels = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector))
       .filter(element => !element.hidden)
       .map(element => ({ text: (element.textContent ?? '').trim(), rect: element.getBoundingClientRect().toJSON() }));
-    const hud = ['.hud-bar', '.hud-next-card', '.controls']
+    const hud = ['.hud-plate', '.controls']
       .map(selector => document.querySelector<HTMLElement>(selector))
       .filter((element): element is HTMLElement => Boolean(element) && !element.hidden)
       .map(element => element.getBoundingClientRect());
@@ -175,7 +175,7 @@ test('0.4.25 building plates come only from chunk names and stay within the four
   await page.screenshot({ path: join(evidenceDir, 'building-labels.png') });
 });
 
-test('0.4.25 reset key is visible and clickable at 1280 and 390; the mobile top bar leaves 165 px', async ({ page }) => {
+test('0.4.25 reset key is visible and clickable at 1280 and 390', async ({ page }) => {
   test.setTimeout(240_000);
   await boot(page);
   for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
@@ -185,7 +185,7 @@ test('0.4.25 reset key is visible and clickable at 1280 and 390; the mobile top 
     await page.waitForTimeout(300);
     const layout = await page.evaluate(() => {
       const reset = document.querySelector<HTMLElement>('[data-bus="reset"]')!;
-      const bar = document.querySelector<HTMLElement>('.hud-bar')!;
+      const plate = document.querySelector<HTMLElement>('.hud-plate')!;
       const resetRect = reset.getBoundingClientRect().toJSON();
       const triggers = ['#siteBrand', '#helpBtn', '#overflowBtn']
         .map(selector => document.querySelector<HTMLElement>(selector))
@@ -196,10 +196,9 @@ test('0.4.25 reset key is visible and clickable at 1280 and 390; the mobile top 
         a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       return {
         reset: resetRect,
-        bar: bar.getBoundingClientRect().toJSON(),
+        plate: plate.getBoundingClientRect().toJSON(),
         resetCovered: triggers.some(trigger => intersects(resetRect, trigger.rect))
           || !(topmost === reset || reset.contains(topmost)),
-        rightSpace: Math.round(window.innerWidth - bar.getBoundingClientRect().right),
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       };
@@ -208,7 +207,9 @@ test('0.4.25 reset key is visible and clickable at 1280 and 390; the mobile top 
     expect(layout.reset.width, `${name} reset target width`).toBeGreaterThanOrEqual(40);
     expect(layout.reset.height, `${name} reset target height`).toBeGreaterThanOrEqual(40);
     expect(layout.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(layout.innerWidth);
-    if (width < 760) expect(layout.rightSpace, `${name} top bar leaves 165 px for the shell buttons`).toBeGreaterThanOrEqual(164);
+    // 0.7.0: 卡片由 CSS 在 390 下移到外壳按钮下方（.bus-game-ui .hud-plate { top: 62px }），
+    // 复位键是否被外壳按钮盖住由上面的 resetCovered 直接判，不再用「顶栏留 165 px」间接判。
+    if (width < 760) expect(layout.plate.top, `${name} card clears the shell buttons`).toBeGreaterThanOrEqual(60);
 
     // A real click proves the button is not merely painted under a shell control.
     await page.locator('[data-bus="reset"]').click({ timeout: 5_000 });

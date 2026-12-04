@@ -67,7 +67,6 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .visually-hidden:where(:not(:focus-within, :active)) { position: absolute !important; clip-path: inset(50%) !important; overflow: hidden; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important; }
 .bus-game-ui { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .bus-game-ui .bus-dashboard { position: absolute; inset: 0; }
-.bus-game-ui .hud { top: 68px; }
 .bus-attribution { position: absolute; top: 14px; right: 116px; max-width: 340px; padding: 5px 8px; border-radius: 5px; background: rgba(5, 20, 29, .9); color: #d4e7e3; font-size: 11px; pointer-events: auto; }
 .bus-attribution a { color: #ccfbf1; }
 .bus-error { position: absolute; left: 16px; right: 16px; bottom: 82px; padding: 12px; border-radius: 6px; background: #7f1d1d; pointer-events: auto; z-index: 8; }
@@ -85,7 +84,6 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .manual-pad { order: 6; width: 100%; justify-content: center; }
   .quality-control { font-size: 11px; }
   .dock-prompt { bottom: 232px; font-size: 12px; }
-  .bus-game-ui .hud { top: 62px; }
   .bus-attribution { right: 12px; top: 8px; max-width: 210px; font-size: 9px; }
 }
 @media (pointer: coarse) { button, select { min-height: 48px; } }
@@ -551,6 +549,9 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   /* 390 行驶画面不放版权角标（底部两行控件 + 车身已占满，放哪都压车）；
      版权与 DEM 溯源在线路选择页页脚，暂停即可进入。 */
   .bus-dashboard .hud > .bus-attribution { display: none; }
+  /* shell 模式：390 顶右三颗外壳按钮占 ~44px，把「下一站」卡片整体下移，
+     全屏页面（线路/设置/说明/暂停）仍从 0 开始，不被这条规则影响。 */
+  .bus-game-ui .hud-plate { top: 62px; }
 }
 
 /* 0.7.0 浅色页面按钮 hover：压过 0.4.x 全局暗底 button:hover（否则设置行 hover 变深底、墨字看不见） */
@@ -562,3 +563,8 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .bus-dashboard .help-back:hover:not(:disabled) { background: transparent; color: #111315; }
 .bus-dashboard .pause-resume:hover:not(:disabled) { background: #0b7a70; color: #fff; }
 .bus-dashboard .line-start:hover:not(:disabled) { background: #111315; color: #fff; }
+
+/* 0.7.0 390 窄屏：列表行是 <button>，会继承 0.4.x 的 button{white-space:nowrap}；
+   线路副标题 / 画质说明在 390 必须换行，不许被卡片裁掉。 */
+.bus-dashboard .line-row, .bus-dashboard .settings-row { white-space: normal; }
+.bus-dashboard .line-route .body, .bus-dashboard .line-mixed, .bus-dashboard .settings-desc { overflow-wrap: anywhere; }

@@ -20,7 +20,7 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
   await expect(page.locator('[data-bus="next"]')).toContainText('五园小学');
   // 0.4.22: 当前线路只出现一次（高亮按钮），不再 badge + 按钮各一个。
-  expect(await page.locator('.hud-route').evaluate(el => (el.textContent?.match(/M288/g) ?? []).length)).toBe(1);
+  expect(await page.locator('.plate-route').evaluate(el => (el.textContent?.match(/M288/g) ?? []).length)).toBe(1);
   await page.locator('[data-bus="toggle"]').click();
   await page.waitForFunction(() => document.querySelector('[data-bus="speed"]')?.textContent !== '0');
   await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { step(seconds: number): unknown } }).__CARRICK_BUS_SIM_AUDIT__.step(2));
@@ -287,10 +287,13 @@ test('K8 lamps follow the driving state and the doors stay on the right side', a
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
 
   const read = () => page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.lights() ?? null);
-  const sample = async (milliseconds: number) => {
+  // 宿主负载高时 page.evaluate 单次可能 >100 ms，固定 2 s 只能采到 7 个点；
+  // 改成「够 12 个点才停，最长再等 8 s」，采样数断言不变（软件渲染下防 flake）。
+  const sample = async (milliseconds: number, minimum = 12) => {
     const samples: LightStateAudit[] = [];
-    const deadline = Date.now() + milliseconds;
-    while (Date.now() < deadline) {
+    const started = Date.now();
+    while (Date.now() - started < milliseconds || samples.length < minimum) {
+      if (Date.now() - started > milliseconds + 8_000) break;
       const state = await read();
       if (state) samples.push(state);
       await page.waitForTimeout(50);

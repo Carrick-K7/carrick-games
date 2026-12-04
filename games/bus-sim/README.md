@@ -15,6 +15,8 @@
 **B. 版权行移出卡片（大肥鱼 2026-12-05 三处验收之一）**
 - 「下一站」卡内不再放版权 / 高程小字；1280 行驶画面只在右下角留一行 11 px 角标（OSM / ODbL / 高德），390 行驶画面不放（底部两行控件 + 车身占满，放哪都压车）；版权与 DEM 溯源全文固定在线路选择页页脚。
 - 同时修掉 0.7.0 浅色页面上从 0.4.x 暗底继承来的按钮 hover（设置行 hover 变深底、墨字不可见）与暂停浮层两个文字链接的默认暗底按钮样式。
+- **shell 模式布局**：旧的 `.bus-game-ui .hud { top: 68px }` 会把整个 HUD 容器（含线路/设置/说明/暂停全屏页）一起下移 62–68 px；现在只把 390 下的「下一站」卡片下移到外壳三颗按钮下方（`.bus-game-ui .hud-plate { top: 62px }`），全屏页面从 0 开始。
+- **390 页**：列表行是 `<button>`，会继承 0.4.x 的 `white-space: nowrap`；补 `.line-row` / `.settings-row` 换行后设置页四档说明在 390 可读。线路选择页在 390 的三列仍偏挤，列入下一版「390 窄屏完善」，不在本版重排。
 
 **C. 站台雨棚 / 车侧黑面结论（同批核查，未改几何）**
 - **雨棚**：坂田旭景佳园总站按「总站」规格——平台 12.4 × 2.8 m、棚 10.168 × 3.05 × 0.12 m、棚底 2.86 m、棚顶 2.98 m；K8 半宽 1.25 m，发车位置 = stop anchor（车道中心，实测坐标与 anchor 一致），棚内缘距车道中心 1.595 m → 与车身侧面净距 **0.345 m**；棚内缘比站台路缘多悬挑 **0.075 m**；棚顶比车顶（3.20 m）低 **0.22 m**。**无三维相交**：不是几何太大，也不是停靠点偏离；截图里的「贴住」是 0.345 m 净距 + 6 m 跟车机位造成的透视贴合。下版若要更宽的观感，应收棚内缘或抬高棚顶，不动车/站位置。
@@ -24,11 +26,13 @@
 - `ui-048`：`noOverlap` 阻断选择器仍为 `.hud-plate, .controls`（覆盖不减）；A2 的 attribution 断言从「必须在 HUD 卡内」改为「卡内不许有 + 1280 角落一行可见 + 390 隐藏 + 线路页页脚有全文」。
 - `ui-048` A1：恢复后「时钟前进 > 0.5 s」的等待从固定 1.5 s 墙钟改为按仿真时钟等（上限 8 s），**断言值不变**。原因：本机 SwiftShader + 宿主负载下固定墙钟会偶发只走 0.45 s / 0.35 s，两次复现后单跑 42.5 s 全过。
 - `slope-059`：DEM 溯源说明从行驶 HUD 移到线路页页脚，`hud.note` 改读 `.line-foot`；坡度值的 title / aria 溯源断言不变。
+- `game.spec` 灯检采样：宿主负载高时单次 `page.evaluate` 可能 >100 ms，固定 2 s 只采到 7 个点（断言要求 >10）；采样器改为「够 12 个点才停，最长再等 8 s」，断言值不变。
+- **旧 HUD 选择器随分页更新**（整格复跑抓到 6 条红，全部是选择器/口径，不是场景回归）：`game.spec` `.hud-route` → `.plate-route`；`labels-0425` / `road-labels-059` 的遮挡阻断列表 `.hud-bar, .hud-next-card` → `.hud-plate`；`labels-0425` 复位键测试去掉「顶栏留 165 px」代理断言，改判卡片顶 ≥60 px + `elementFromPoint` 命中复位键本身；`quality-road-0426` 无名路测试从「390 隐藏」改为「390 显示完整『无名路段』且不截断」（新 HUD 情境一行就是这么呈现的）；`road-names-059` 的「路名在状态栏内」改判 `.hud-plate` 包含。断言值/覆盖没有减少，只换到新 DOM。
 - 既有不变量不退：dock 画质选择器、`[data-bus="current"]`、`[data-bus="reset"]`、`[data-bus="line"]` 线路切换、「已暂停」提示行。
 
 **E. 证据**
-- 截图 `/root/bus-ui-evidence/v3/`：`01-line-select.png`、`02-settings.png`、`03-entry.png`、`04-driving.png`（1280×720）、`05-drive-390.png`（390×844）。
-- 本机：typecheck 通过；`vitest run games/bus-sim` 352/352（57 个文件）；browser `ui-048` 7/7（整格复跑）、`slope-059` 2/2。
+- 截图 `/root/bus-ui-evidence/v3/`：`01-line-select.png`、`02-settings.png`、`03-entry.png`、`04-driving.png`（1280×720）、`05-drive-390.png`（390×844）；shell 生产形态另附 `06-shell-1280.png`、`07-shell-390.png`、`08-shell-390-settings.png`、`09-shell-390-lines.png`。
+- 本机：typecheck 通过；`vitest run games/bus-sim` 352/352（57 个文件）；browser 整格 67 passed / 2 skipped / 1 failed——失败是灯检采样 7<10 的宿主负载 flake，采样器改完后 `game.spec` 复跑 **11/11**、灯检单跑 18.4 s 过；`ui-048` 7/7、`slope-059` 2/2 均在整格内通过。CI 为准。
 
 
 ## 0.6.4：基础块空间分块 + 信号结构合并 + 车体按材质类合并
