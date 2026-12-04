@@ -44,7 +44,9 @@ describe('0.4.5 车厢内饰', () => {
       const mesh = object as THREE.Mesh;
       if (mesh.isMesh && object.userData.interior === true) expect(object.userData.interiorMerged).toBe(true);
     });
-    expect(exteriorMeshes(model.root)).toBeGreaterThan(50);
+    // 0.6.3: wheels (18 -> 3) and door leaves (16 -> 4) left the exterior count; the
+    // shell, lamps, cabin and wheels still have to be there.
+    expect(exteriorMeshes(model.root)).toBeGreaterThanOrEqual(30);
   });
 
   it('keeps the interior when both doors swing open', () => {

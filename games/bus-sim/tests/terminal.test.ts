@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import type { BusRoute } from '../src/data';
 import { buildTerminalGroup, TERMINAL_SPEC, TERMINAL_STRUCTURE, terminalLayout, terminalObjectCounts, terminalPlatformPaint, terminalPlatformPaintAudit, terminalReadability, terminalStructure } from '../src/terminal';
 
@@ -70,6 +71,28 @@ describe('0.4.5 皇庭广场架空层场站', () => {
     // The overview camera looks through the glazed bands at the bay and parking paint.
     expect(readability.overview.bays, JSON.stringify(readability)).toBeGreaterThanOrEqual(4);
     expect(readability.overview.parking, JSON.stringify(readability)).toBeGreaterThanOrEqual(6);
+  });
+
+  it('0.6.3 merges the static structure and keeps the audit reads', () => {
+    const group = buildTerminalGroup(layout!, 'medium');
+    let meshes = 0;
+    const names = new Set<string>();
+    group.traverse(object => {
+      if (!(object as THREE.Mesh).isMesh) return;
+      meshes++;
+      names.add(object.name);
+    });
+    // 199 hand-built meshes become a handful of per-material buckets.
+    expect(meshes).toBeLessThanOrEqual(30);
+    const counts = terminalObjectCounts(group);
+    expect(counts['场站立柱']).toBe(23);
+    expect(counts['发车位标线']).toBe(EXPECTED.bays);
+    // The facade raycast classifies hits by these name prefixes, so the merged buckets
+    // must keep them.
+    for (const prefix of ['场站立柱', '场站檐口', '场站栏杆', '场站站名']) {
+      expect([...names].some(name => name.startsWith(prefix)), prefix).toBe(true);
+    }
+    expect(terminalPlatformPaintAudit(layout!, group).insidePlatform).toBe(true);
   });
 
   it('renders named roof, platform, bays and parking objects', () => {

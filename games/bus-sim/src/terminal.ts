@@ -188,7 +188,28 @@ export function terminalLayout(route: BusRoute): TerminalLayout | null {
   };
 }
 
-function lambert(color: number) { return new THREE.MeshLambertMaterial({ color }); }
+/**
+ * 0.6.3: terminal materials are cached per (kind, colour) and marked shared so the static
+ * structure can be merged by material without invalidating every neighbouring mesh.
+ */
+const terminalLambertCache = new Map<number, THREE.MeshLambertMaterial>();
+const terminalBasicCache = new Map<number, THREE.MeshBasicMaterial>();
+function lambert(color: number) {
+  const cached = terminalLambertCache.get(color);
+  if (cached) return cached;
+  const created = new THREE.MeshLambertMaterial({ color });
+  created.userData.shared = true;
+  terminalLambertCache.set(color, created);
+  return created;
+}
+function basic(color: number) {
+  const cached = terminalBasicCache.get(color);
+  if (cached) return cached;
+  const created = new THREE.MeshBasicMaterial({ color });
+  created.userData.shared = true;
+  terminalBasicCache.set(color, created);
+  return created;
+}
 
 /**
  * 0.4.20 W66-2: the east platform is the large beige plane the follow camera looks at, and
@@ -256,22 +277,29 @@ export function terminalPlatformPaintAudit(layout: TerminalLayout, group: THREE.
   const platform = layout.platform;
   const tangent = { x: Math.cos(layout.heading), y: Math.sin(layout.heading) };
   const right = { x: Math.sin(layout.heading), y: -Math.cos(layout.heading) };
+  // 0.6.3: slot centres are recorded on the real hierarchy before the merge; the merged
+  // terminal no longer has one object per painted slot.
+  const recorded = group.userData.terminalPaintCentres as Record<string, Array<{ x: number; y: number }>> | undefined;
   const inside = (name: string) => {
+    const centres = recorded?.[name] ?? [];
+    // Legacy fallback for a group built before 0.6.3 (tests may construct one by hand).
+    if (!recorded) {
+      const box = new THREE.Box3(), centre = new THREE.Vector3();
+      group.updateMatrixWorld(true);
+      group.traverse(object => {
+        if (object.name !== name) return;
+        box.setFromObject(object).getCenter(centre);
+        centres.push({ x: centre.x, y: -centre.z });
+      });
+    }
     let found = 0;
-    const box = new THREE.Box3(), center = new THREE.Vector3();
-    group.updateMatrixWorld(true);
-    group.traverse(object => {
-      if (object.name !== name) return;
-      // The named object is a group whose origin is the terminal origin; the painted
-      // strips are its children, so measure the group's world bounding-box centre.
-      box.setFromObject(object).getCenter(center);
-      const worldX = center.x, worldY = -center.z;
-      const dx = worldX - layout.anchor.x, dy = worldY - layout.anchor.y;
+    for (const centre of centres) {
+      const dx = centre.x - layout.anchor.x, dy = centre.y - layout.anchor.y;
       const along = dx * tangent.x + dy * tangent.y;
       const lateral = dx * right.x + dy * right.y;
       if (Math.abs(along - platform.alongM) <= platform.lengthM / 2 + 0.6
         && Math.abs(lateral - platform.lateralM) <= platform.widthM / 2 + 0.6) found += 1;
-    });
+    }
     return found;
   };
   const bays = counts['站台发车位线'] ?? 0;
@@ -440,7 +468,7 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   }
   for (const segment of layout.roofPlan.segments) {
     const soffitPoint = place(segment.alongM, segment.lateralM, TERMINAL_SPEC.clearHeightM - 0.035);
-    const soffit = new THREE.Mesh(new THREE.BoxGeometry(segment.lengthM, 0.05, segment.widthM), new THREE.MeshBasicMaterial({ color: 0x8d9295 }));
+    const soffit = new THREE.Mesh(new THREE.BoxGeometry(segment.lengthM, 0.05, segment.widthM), basic(0x8d9295));
     soffit.name = '场站顶棚底面';
     soffit.position.set(soffitPoint.x, soffitPoint.y, soffitPoint.z);
     soffit.rotation.y = rotation;
@@ -448,7 +476,7 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   }
   for (const along of [-12, 24, 60]) {
     const stripPoint = place(along, lateralFromM + 14, TERMINAL_SPEC.clearHeightM - 0.12);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(24, 0.06, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff2cc }));
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(24, 0.06, 0.3), basic(0xfff2cc));
     strip.name = '场站照明';
     strip.position.set(stripPoint.x, stripPoint.y, stripPoint.z);
     strip.rotation.y = rotation;
@@ -462,7 +490,7 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     // deck's own shadow from the follow camera, and a Lambert face turns into exactly
     // the "big grey band" this change is meant to remove.
     const point = place(along, lateral, height);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(widthM, heightM, depthM), new THREE.MeshBasicMaterial({ color }));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(widthM, heightM, depthM), basic(color));
     mesh.name = name;
     mesh.position.set(point.x, point.y, point.z);
     mesh.rotation.y = rotation;
@@ -559,11 +587,74 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
     paintSlot(spotGroup, platformPaint.parking[index], '站台停车位线');
     group.add(spotGroup);
   }
+  recordTerminalAudit(group);
+  mergeTerminalMeshes(group);
   return group;
 }
 
+/** Counts and painted-slot centres are measured on the real hierarchy, before the merge. */
+function recordTerminalAudit(group: THREE.Group) {
+  group.updateMatrixWorld(true);
+  group.userData.terminalCounts = terminalObjectCounts(group);
+  const centres: Record<string, Array<{ x: number; y: number }>> = {};
+  group.traverse(object => {
+    if (object.name !== '站台发车位线' && object.name !== '站台停车位线') return;
+    const centre = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
+    (centres[object.name] ??= []).push({ x: centre.x, y: -centre.z });
+  });
+  group.userData.terminalPaintCentres = centres;
+}
+
+/**
+ * 0.6.3: merge the static terminal by (material, object name). Buckets keep the object name
+ * so the facade raycast still classifies 柱/檐口/栏杆/站名/墙 by its `startsWith` prefixes;
+ * the acceptance counts and painted-slot centres were recorded before the merge.
+ */
+function mergeTerminalMeshes(group: THREE.Group) {
+  group.updateMatrixWorld(true);
+  const inverse = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map<string, { material: THREE.Material; name: string; list: THREE.BufferGeometry[] }>();
+  const consumed: THREE.Mesh[] = [];
+  group.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || Array.isArray(mesh.material)) return;
+    const material = mesh.material as THREE.MeshBasicMaterial | undefined;
+    if (!material || material.map || material.transparent || material.userData.shared !== true) return;
+    mesh.updateWorldMatrix(true, false);
+    const geometry = mesh.geometry.clone();
+    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (flat !== geometry) geometry.dispose();
+    for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
+    const name = mesh.name || 'part';
+    const key = `${material.uuid}|${name}`;
+    const bucket = buckets.get(key) ?? { material, name, list: [] };
+    bucket.list.push(flat);
+    buckets.set(key, bucket);
+    consumed.push(mesh);
+  });
+  let merged = 0;
+  for (const bucket of buckets.values()) {
+    const combined = bucket.list.length === 1 ? bucket.list[0] : mergeGeometries(bucket.list, false);
+    if (bucket.list.length > 1) for (const geometry of bucket.list) geometry.dispose();
+    if (!combined) continue;
+    const mesh = new THREE.Mesh(combined, bucket.material);
+    mesh.name = `${bucket.name} 合并`;
+    mesh.userData.merged = true;
+    group.add(mesh);
+    merged++;
+  }
+  for (const mesh of consumed) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+  group.updateMatrixWorld(true);
+}
+
+
 /** Count the named terminal objects the 0.4.5 acceptance gate reads. */
 export function terminalObjectCounts(group: THREE.Group): Record<string, number> {
+  // 0.6.3: the structure is merged into per-material meshes; the acceptance counts were
+  // taken on the real hierarchy at build time.
+  const recorded = group.userData.terminalCounts as Record<string, number> | undefined;
+  if (recorded) return { ...recorded };
   const counts: Record<string, number> = {};
   group.traverse(object => {
     if (!object.name) return;

@@ -90,6 +90,9 @@ export interface K8BusModel {
   body: THREE.Group;
   doors: { front: THREE.Group; middle: THREE.Group };
   wheels: THREE.Group[];
+  /** 0.6.3: the six wheels are three InstancedMeshes; call after `applyWheelPose`. */
+  syncWheelInstances(): void;
+  wheelInstances: THREE.InstancedMesh[];
   axles: { frontZ: number; rearZ: number };
   lights: K8Lights;
   setDoors(front: number, middle: number): void;
@@ -572,35 +575,59 @@ function mergeStaticBodyParts(body: THREE.Group) {
   return { before, merged, consumed: consumed.length };
 }
 
-/** Merge one door leaf's panels by material; the leaf keeps its hinge group and rotation. */
-function mergeLeafParts(leaf: THREE.Group) {
-  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+/**
+ * 0.6.3: merge one door leaf into a single mesh. The leaf's panels have different paint
+ * colours (blue skirt, white belt, dark glass band, dark frames), so the per-material merge
+ * still cost four draws per leaf; baking each material's colour into vertex colours lets one
+ * material draw the whole leaf. The hinge group and its rotation are untouched.
+ */
+const leafMaterialCache = new Map<QualityLevel, THREE.Material>();
+function leafMaterial(quality: QualityLevel) {
+  const cached = leafMaterialCache.get(quality);
+  if (cached) return cached;
+  const created = quality === 'high' || quality === 'ultra'
+    ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.5 })
+    : new THREE.MeshLambertMaterial({ vertexColors: true });
+  created.userData.shared = true;
+  leafMaterialCache.set(quality, created);
+  return created;
+}
+
+function mergeLeafParts(leaf: THREE.Group, quality: QualityLevel) {
+  leaf.updateMatrixWorld(true);
+  const toLeaf = new THREE.Matrix4().copy(leaf.matrixWorld).invert();
+  const pieces: THREE.BufferGeometry[] = [];
   const consumed: THREE.Mesh[] = [];
   leaf.traverse(object => {
     const mesh = object as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const partMaterial = mesh.material as THREE.Material | undefined;
-    if (!partMaterial || Array.isArray(mesh.material) || partMaterial.transparent || partMaterial.userData.shared !== true) return;
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    const material = mesh.material as THREE.MeshBasicMaterial | undefined;
+    if (!material || material.map || material.transparent) return;
     mesh.updateWorldMatrix(true, false);
-    const toLeaf = new THREE.Matrix4().copy(leaf.matrixWorld).invert();
     const geometry = mesh.geometry.clone();
     geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLeaf, mesh.matrixWorld));
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
     if (flat !== geometry) geometry.dispose();
     for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
-    const list = buckets.get(partMaterial);
-    if (list) list.push(flat); else buckets.set(partMaterial, [flat]);
+    const count = flat.getAttribute('position').count;
+    const colour = material.color ?? new THREE.Color(0xffffff);
+    const colours = new Float32Array(count * 3);
+    for (let index = 0; index < count; index++) {
+      colours[index * 3] = colour.r; colours[index * 3 + 1] = colour.g; colours[index * 3 + 2] = colour.b;
+    }
+    flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    pieces.push(flat);
     consumed.push(mesh);
   });
-  for (const [partMaterial, geometries] of buckets) {
-    const combined = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
-    if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
-    if (!combined) continue;
-    const mesh = new THREE.Mesh(combined, partMaterial);
-    mesh.name = 'door leaf panel';
-    leaf.add(mesh);
-  }
-  for (const mesh of consumed) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+  if (!pieces.length) return 0;
+  const combined = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces, false);
+  if (pieces.length > 1) for (const geometry of pieces) geometry.dispose();
+  if (!combined) return 0;
+  const mesh = new THREE.Mesh(combined, leafMaterial(quality));
+  mesh.name = 'door leaf panel';
+  leaf.add(mesh);
+  for (const original of consumed) { original.removeFromParent(); original.geometry.dispose(); }
+  return 1;
 }
 
 export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusModel {
@@ -846,14 +873,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const wheelSegments = quality === 'ultra' ? 24 : quality === 'high' ? 20 : 14;
   const wheels: THREE.Group[] = [];
   const addWheel = (x: number, z: number, wheelWidth: number) => {
+    // 0.6.3: the wheel group is a pure transform anchor (spin + steer); the visible tyres
+    // are three InstancedMeshes so six wheels cost three draw calls, not eighteen.
     const wheel = new THREE.Group(); wheel.position.set(x, wheelRadius, z);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, wheelSegments, 1, false, Math.PI / 2), tireMaterial);
-    tire.rotation.z = Math.PI / 2; wheel.add(tire);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, wheelWidth + 0.012, Math.max(10, wheelSegments / 2)), hubMaterial);
-    hub.rotation.z = Math.PI / 2; wheel.add(hub);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius * 0.18, wheelRadius * 0.18, wheelWidth + 0.03, 10), capMaterial);
-    cap.rotation.z = Math.PI / 2; wheel.add(cap);
     wheel.userData.radius = wheelRadius;
+    wheel.userData.widthM = wheelWidth;
     wheels.push(wheel); root.add(wheel);
     return wheel;
   };
@@ -863,6 +887,35 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     addWheel(side * (K8_SPECS.rearTrackM / 2 - 0.135), rearAxleZ, 0.24);
     addWheel(side * (K8_SPECS.rearTrackM / 2 + 0.135), rearAxleZ, 0.24);
   }
+  const wheelInstances = (() => {
+    // One geometry per part, rotated once: the instance matrix is just the wheel group's
+    // transform, so the rolling angle and the steered front pair come from `applyWheelPose`.
+    const tireGeometry = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 1, wheelSegments, 1, false, Math.PI / 2).rotateZ(Math.PI / 2);
+    const hubGeometry = new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, 1, Math.max(10, wheelSegments / 2)).rotateZ(Math.PI / 2);
+    const capGeometry = new THREE.CylinderGeometry(wheelRadius * 0.18, wheelRadius * 0.18, 1, 10).rotateZ(Math.PI / 2);
+    // The rear wheels are narrower; encode the width in the instance scale on Z (the
+    // cylinder axis after the baked 90° rotation).
+    const widths = wheels.map(wheel => Number(wheel.userData.widthM));
+    const rig = [
+      new THREE.InstancedMesh(tireGeometry, tireMaterial, wheels.length),
+      new THREE.InstancedMesh(hubGeometry, hubMaterial, wheels.length),
+      new THREE.InstancedMesh(capGeometry, capMaterial, wheels.length),
+    ];
+    rig[0].name = 'K8 tyres'; rig[1].name = 'K8 hubs'; rig[2].name = 'K8 wheel caps';
+    for (const mesh of rig) { mesh.userData.noMerge = true; root.add(mesh); }
+    const base = new THREE.Matrix4(), scale = new THREE.Matrix4();
+    const syncWheelInstances = () => {
+      for (const [index, wheel] of wheels.entries()) {
+        wheel.updateMatrix();
+        scale.makeScale(widths[index], 1, 1);
+        base.multiplyMatrices(wheel.matrix, scale);
+        for (const mesh of rig) mesh.setMatrixAt(index, base);
+      }
+      for (const mesh of rig) mesh.instanceMatrix.needsUpdate = true;
+    };
+    syncWheelInstances();
+    return { rig, syncWheelInstances };
+  })();
   // 轮拱：车身侧围开口 + 内侧暗色衬板 + 圆弧装饰圈，正好停在白腰带下沿。
   if (detailed) {
     const linerMaterial = material(0x090d10, quality, { roughness: 0.9 });
@@ -961,7 +1014,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   root.userData.spec = { length, width, height, wheelbase: K8_MODEL.wheelbaseM, wheelRadius, pbr, model: K8_MODEL.model };
   root.userData.axles = axles;
   const lights: K8Lights = { mesh: lampMesh, slots: lampSlots, palette };
-  const model: K8BusModel = { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, lights, setDoors };
+  const model: K8BusModel = { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, wheelInstances: wheelInstances.rig, syncWheelInstances: wheelInstances.syncWheelInstances, axles, lights, setDoors };
   // 0.6.2 draw-call pass. Measure the envelope on the real geometry first: the audit panels
   // (fascia, window band/pillars, wheel arches, mirrors outside the type-approval width) are
   // then merged into the shell, and every vertex is kept, so the snapshot describes this model.
@@ -973,7 +1026,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   root.traverse(object => { if (!(object as THREE.Mesh).isMesh) return; totalBefore++; if (object.userData.interior === true) interiorBefore++; });
   body.updateMatrixWorld(true);
   const interiorMerged = mergeInteriorParts(body);
-  for (const door of [frontDoor, middleDoor]) for (const leaf of door.userData.leaves as THREE.Group[]) mergeLeafParts(leaf);
+  for (const door of [frontDoor, middleDoor]) for (const leaf of door.userData.leaves as THREE.Group[]) mergeLeafParts(leaf, quality);
   const mergeStats = mergeStaticBodyParts(body);
   let totalAfter = 0;
   root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalAfter++; });
