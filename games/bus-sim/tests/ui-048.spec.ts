@@ -380,6 +380,7 @@ test('A2 adjacent: quality rebuilds keep the active line livery', async ({ page 
 });
 
 test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 button', async ({ page }) => {
+  test.setTimeout(120_000);
   await boot(page);
   // The overlay only replaces the mid-trip pause prompt, so start the trip and wait until the bus moved.
   await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true));
@@ -393,6 +394,17 @@ test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 butt
   await expect(page.locator('[data-bus="resume"]')).toHaveText('继续');
   // The pause prompt stays for screen readers and existing contracts, but the overlay is the new page.
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
+  // 0.7.0 第二页：暂停页 -> 设置页 -> 画质改动 -> 返回暂停页
+  await page.locator('[data-bus="settings-open"]').click();
+  const settings = page.locator('[data-bus="settings-page"]');
+  await expect(settings).toBeVisible();
+  await page.locator('[data-bus-quality-option="medium"]').click();
+  await page.waitForTimeout(800);
+  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.diagnostics())).quality).toBe('medium');
+  await expect(page.locator('[data-bus-quality-option="medium"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-bus="settings-back"]').click();
+  await expect(settings).toBeHidden();
+  await expect(overlay).toBeVisible();
   await page.locator('[data-bus="resume"]').click();
   await expect(overlay).toBeHidden();
   const resumed = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.pauseState());

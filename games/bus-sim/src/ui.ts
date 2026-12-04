@@ -7,6 +7,13 @@ import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 import { planLabels } from './label-plan';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
+/** 玩家语言，不写实现细节；与 quality.ts 的四档差异逐条对齐。 */
+const QUALITY_NOTE: Record<QualityLevel, string> = {
+  low: '最省性能；没有阴影和行道树，适合轻薄本。',
+  medium: '均衡；有阴影和行道树，集显可玩。',
+  high: '推荐；阴影更细，有车身反射，独显起步。',
+  ultra: '最密街道细节与软阴影，高性能独显。',
+};
 const SIGNAL_TEXT: Record<string, string> = { green: '绿灯', amber: '黄灯', red: '红灯' };
 const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
   closed: 'closed', opening: 'opening', open: 'open', closing: 'closing',
@@ -52,7 +59,8 @@ export class BusControls {
     mode: HTMLElement; signal: HTMLElement; door: HTMLElement; road: HTMLElement; slope: HTMLElement;
     dock: HTMLElement; toggle: HTMLButtonElement; toggleLabel: HTMLElement; quality: HTMLSelectElement;
     constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
-    pauseOverlay: HTMLElement; resume: HTMLButtonElement;
+    pauseOverlay: HTMLElement; resume: HTMLButtonElement; settingsPage: HTMLElement;
+    settingsOpen: HTMLButtonElement; settingsBack: HTMLButtonElement;
   };
   private held = new Set<string>();
   private lastLabelUpdate = 0;
@@ -146,6 +154,17 @@ export class BusControls {
             <h2 class="pause-title" id="bus-pause-title">暂停</h2>
             <p class="pause-hint">按 Esc 或点「继续」恢复行驶</p>
             <button type="button" class="pause-resume" data-bus="resume">继续</button>
+            <button type="button" class="pause-link" data-bus="settings-open">设置</button>
+          </section>
+        </div>
+        <div class="settings-page" data-bus="settings-page" hidden>
+          <section class="settings-card" role="dialog" aria-modal="false" aria-labelledby="bus-settings-title">
+            <h2 class="settings-title" id="bus-settings-title">设置</h2>
+            <p class="settings-group">画质</p>
+            <ul class="settings-rows">
+              ${QUALITY_ORDER.map(level => `<li><button type="button" class="settings-row" data-bus-quality-option="${level}" aria-pressed="false"><span class="settings-dot" aria-hidden="true"></span><span class="settings-label">${qualityLabel(level)}</span><span class="settings-desc">${QUALITY_NOTE[level]}</span></button></li>`).join('')}
+            </ul>
+            <button type="button" class="settings-back" data-bus="settings-back">返回</button>
           </section>
         </div>
         <div class="manual-pad" hidden aria-label="手动驾驶">
@@ -182,6 +201,7 @@ export class BusControls {
       signalOption: mount.querySelector<HTMLElement>('.signal-option')!,
       reset: q<HTMLButtonElement>('reset'),
       pauseOverlay: q('pause-overlay'), resume: q<HTMLButtonElement>('resume'),
+      settingsPage: q('settings-page'), settingsOpen: q<HTMLButtonElement>('settings-open'), settingsBack: q<HTMLButtonElement>('settings-back'),
     };
     this.refs.quality.value = scene.getQuality();
     this.refs.toggle.onclick = () => {
@@ -195,6 +215,11 @@ export class BusControls {
       else this.simulation.start();
       this.update(this.simulation.snapshot());
     };
+    this.refs.settingsOpen.onclick = () => { this.refs.settingsPage.hidden = false; this.refs.pauseOverlay.hidden = true; };
+    this.refs.settingsBack.onclick = () => { this.refs.settingsPage.hidden = true; this.update(this.simulation.snapshot()); };
+    for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
+      row.onclick = () => { this.scene.setQuality(row.dataset.busQualityOption as QualityLevel); this.update(this.simulation.snapshot()); };
+    }
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
@@ -289,6 +314,11 @@ export class BusControls {
     const pausedMidTrip = !snapshot.running && !snapshot.finished && snapshot.travelledMeters > 0.5;
     this.hud.dataset.paused = String(pausedMidTrip);
     this.refs.pauseOverlay.hidden = !pausedMidTrip;
+    if (!pausedMidTrip) this.refs.settingsPage.hidden = true;
+    for (const row of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
+      const active = row.dataset.busQualityOption === this.scene.getQuality();
+      row.setAttribute('aria-pressed', String(active));
+    }
     const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : pausedMidTrip ? '继续' : '发车';
     this.refs.toggleLabel.textContent = toggleText;
     this.refs.toggle.setAttribute('aria-label', toggleText);
