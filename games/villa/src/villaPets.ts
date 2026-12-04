@@ -271,6 +271,10 @@ function shelterPlan(pet: VillaPet, state: VillaPetsState, target: readonly [num
   };
   if (clear(pet.x,pet.z,target[0],target[1])) return [[target[0],target[1]]];
   const nodes: (readonly [number, number])[] = [[pet.x, pet.z], target, ...(pet.dailyRoute ? DAILY_NODES : SHELTER_NODES)];
+  // Only a pet ALREADY in the narrow strip between the patio pots and tomato bed needs this
+  // measured exit. At radius .40 the clear Z interval is (16.650,16.825); turn after x < -11.70.
+  // Do not route other traffic through the strip on its way to an unrelated bowl or doorway.
+  if(pet.x>-11.90 && pet.x< -10.25 && pet.z>16.650 && pet.z<16.825)nodes.push([-11.90,16.74]);
   const valid = nodes.map(([x, z]) => clear(x, z, x, z));
   if (!valid[0] || !valid[1]) return [];
   const distance = nodes.map(() => Infinity), previous = nodes.map(() => -1), used = nodes.map(() => false);

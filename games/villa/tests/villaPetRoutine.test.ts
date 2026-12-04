@@ -192,6 +192,26 @@ describe('six local-clock lives in a furnished villa',()=> {
       }};
     try {low.draw(renderer as unknown as THREE.WebGLRenderer,stage,camera);expect(visited).toBe(true);} finally {low.dispose();stage.clear();}
   });
+  it('walks out of the real pot/bed pocket after an ordinary roam instead of freezing there at a new bedtime or rain',()=>{
+    // The actual 12 s / 71 s lawn excursions enter the pocket without writing any animal position.
+    // Its shelf is walkable between 16.650 and 16.825 once the .40m animal footprint is reserved.
+    for(const [id,seconds,rain] of [['dog',12,false],['rabbit',71,true]] as const) {
+      const s=createVillaPets(),p=s.pets.find(q=>q.id===id)!;
+      for(let i=0;i<seconds*4;i++)advance(s,dusk,false);
+      expect(p.x).toBeGreaterThan(-10.7);expect(p.x).toBeLessThan(-10.25);expect(p.z).toBeGreaterThan(16.65);expect(p.z).toBeLessThan(16.825);
+      const near=boxes.filter(c=>c.minY<.61 && c.maxY>.025 && c.maxX>=-11.75 && c.minX<=-9.4 && c.minZ<=17.65 && c.maxZ>=15.7);
+      expect(near.length).toBeGreaterThanOrEqual(3);
+      for(let i=0;i<60 && p.x>=-11.72;i++) {
+        const x=p.x,z=p.z;advance(s,night,rain);
+        // A stronger conservative check over the entire .25 s progress, not an endpoint-only test:
+        // the complete swept box stays clear of BOTH original terracotta pots and the raised bed.
+        const overlap=near.find(c=>Math.max(x,p.x)+.4>=c.minX&&Math.min(x,p.x)-.4<=c.maxX&&Math.max(z,p.z)+.4>=c.minZ&&Math.min(z,p.z)-.4<=c.maxZ);
+        expect(overlap).toBeUndefined();
+      }
+      expect(p.x,`${id} remained in the otherwise reachable pocket`).toBeLessThan(-11.72);
+      until(s,night,rain,()=>s.pets.every(q=>q.routine==='asleep'),rain?355:155);
+    }
+  },30_000);
   it('waits behind a closed front door, then uses the open passage instead of sleeping outdoors by label',()=>{
     const s=createVillaPets();s.pets=s.pets.slice(0,2);const closed=[...boxes,box(0,9,2.9,.03)];
     for(let i=0;i<60;i++)advance(s,night,false,closed);
