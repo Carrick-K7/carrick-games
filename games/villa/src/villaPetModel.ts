@@ -3,7 +3,7 @@ import { companionBody, companionHead, companionTail, companionWing, companionFo
 import { companionMaterial } from './villaCoatSurface.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { addVillaPetRestPlaces } from './villaPetRestPlaces.js';
-import { petSleepingHead, petFoldedLimbs, petPerchingToes, petSleepLower } from './villaPetSleepPose.js';
+import { petSleepingHead, petFoldedLimbs, petPerchingToes, petSettledTorso, petSleepLower } from './villaPetSleepPose.js';
 import { createVillaPets, villaPetKind, VILLA_PET_FOOD, VILLA_PET_IDS, VILLA_PET_RADIUS, type VillaPetId, type VillaPetsState } from './villaPets.js';
 import type { VillaCollider } from './villaWorld.js';
 
@@ -11,7 +11,7 @@ type Triple = [number, number, number];
 interface PetRig {
   root: THREE.Group; body: THREE.Group; head: THREE.Group; tail: THREE.Group;
   legs: THREE.Group[]; strideMorphs: number[][]; wings: THREE.Group[]; shadow: THREE.Mesh;
-  foodPlate: THREE.Group; foodFeedCount: number; headRestY: number; eyelids: number[];
+  foodPlate: THREE.Group; foodFeedCount: number; headRestY: number; eyelids: number[]; restingBody: number[] | null;
 }
 export interface VillaPetModel {
   update(time: number, state: VillaPetsState): void;
@@ -71,6 +71,7 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
     parent.add(root);
     const rabbit = kind === 'rabbit', bird = kind === 'parrot';
     const body = part(root, `${id}/body`, [0, 0, 0], b => companionBody(b, material, id));
+    const restingBody=bird ? null : petSettledTorso(body,kind);
     const head = part(body, `${id}/head`, [0, bird ? .39 : rabbit ? .29 : .35, bird ? .04 : .175], b => companionHead(b, material, id));
     const tail = part(body, `${id}/tail`, [0, bird ? .205 : rabbit ? .18 : .26, bird ? -.075 : -.205], b => companionTail(b, material, id));
     const legs: THREE.Group[] = [], wings: THREE.Group[] = [], strideMorphs: number[][] = [];
@@ -89,7 +90,7 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
     shadow.name = `${id}/contact-shadow`; shadow.rotation.x = -Math.PI / 2;
     shadow.scale.set(bird ? 0.18 : 0.23, bird ? 0.23 : 0.31, 1);
     parent.add(shadow);
-    rigs.set(id, { root, body, head, tail, legs, strideMorphs, wings, shadow, foodPlate, foodFeedCount: -1, headRestY: head.position.y, eyelids: petSleepingHead(head,kind) });
+    rigs.set(id, { root, body, head, tail, legs, strideMorphs, wings, shadow, foodPlate, foodFeedCount: -1, headRestY: head.position.y, restingBody, eyelids: petSleepingHead(head,kind) });
     drivingColliders.push({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, minY: 0, maxY: 0 });
   }
   const update = (time: number, state: VillaPetsState): void => {
@@ -112,11 +113,13 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
       const sitting = cat && !moving && !eating ? 1-w : 0;
       rig.body.position.y = sitting*felineRest.lower - w*petSleepLower(pet.kind);
       rig.body.rotation.x = sitting*felineRest.pitch;
-      rig.body.scale.y = 1+w*.012*breath;
+      if(rig.restingBody)rig.restingBody[0]=w;
+      rig.body.scale.y = 1+w*(bird?.012:.006)*breath;
       const dip=station ? THREE.MathUtils.smoothstep(2.25-pet.timer,0,.60) : Number(eating);
-      rig.head.position.y = rig.headRestY - dip*(bird?.20:rabbit?.10:.15) - w*(bird?.024:rabbit?.043:cat?.079:.103);
-      rig.head.rotation.x = dip*(.55+Math.sin(t*10)*.09) + (happy?Math.sin(t*4)*.08:0) + w*(bird?.16:rabbit?.16:cat?.34:.39);
-      rig.head.position.z=bird?.04:.175;
+      rig.head.position.y = rig.headRestY - dip*(bird?.20:rabbit?.10:.15) - w*(bird?.024:rabbit?.054:cat?.085:.067);
+      rig.head.rotation.x = dip*(.55+Math.sin(t*10)*.09) + (happy?Math.sin(t*4)*.08:0) + w*(bird?.16:rabbit?.22:cat?.33:.40);
+      rig.head.position.x=w*(cat?.016:pet.kind==='dog'?-.011:0);
+      rig.head.position.z=(bird?.04:.175)-w*(cat?.035:rabbit?.011:0);
       if (station && pet.bowlOffer) {
         // Solve the last reach in the existing neck rig. The beak and the three muzzles have different
         // lips: a common pitch around four different pivots would peck at air in front of the raised trays.
@@ -126,11 +129,14 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
         rig.head.position.y=THREE.MathUtils.lerp(rig.headRestY,tray.y+.004+Math.sin(t*10)*.004-mouthY*c+mouthZ*sn,dip);
         rig.head.position.z=THREE.MathUtils.lerp(rig.head.position.z,reach-mouthY*sn-mouthZ*c,dip);
       }
-      rig.head.rotation.z = (happy?Math.sin(t*3)*.09:0) + w*(rabbit?.06:cat?-.16:.08);
-      rig.head.rotation.y = w*(bird?(pet.id==='parrot'?.78:-.86):cat?.69:pet.kind==='dog'?-.21:0);
+      rig.head.rotation.z = (happy?Math.sin(t*3)*.09:0) + w*(rabbit?.06:cat?-.18:.095);
+      rig.head.rotation.y = w*(bird?(pet.id==='parrot'?.78:-.86):cat?.93:pet.kind==='dog'?-.27:0);
       rig.eyelids[0]=w;
-      rig.tail.rotation.y = (1-w)*(pet.kind==='dog'?Math.sin(t*(happy?14:7))*(happy?.6:.3):cat?Math.sin(t*1.8)*.16:0) + w*(cat?-.82:pet.kind==='dog'?.45:0);
-      rig.tail.rotation.x = w*(cat?.89:pet.kind==='dog'?.31:0);
+      // Lay the tail along the flank rather than keeping the awake tail's vertical flag. Only
+      // sleep weights alter the mammal pose; the feeding/standing/walking rigs keep their pivots.
+      if(cat) { rig.tail.position.x=.022*w; rig.tail.position.y=.26-.006*w; }
+      const wag=(1-w)*(pet.kind==='dog'?Math.sin(t*(happy?14:7))*(happy?.6:.3):cat?Math.sin(t*1.8)*.16:0);
+      rig.tail.rotation.set(w*(cat?2.03:pet.kind==='dog'?-.93:0),wag+w*(cat?.18:pet.kind==='dog'?-.66:0),cat?-.08*w:0,'YXZ');
       const grip=bird?THREE.MathUtils.smoothstep(pet.restProgress,.83,.986):0, airborne=bird && pet.y>.025 && grip<.995;
       if (bird) {
         rig.body.rotation.x = airborne ? 0.12 + pet.speed * 0.22 - pet.verticalSpeed * 0.25 : 0;

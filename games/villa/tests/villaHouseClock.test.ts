@@ -18,6 +18,12 @@ describe('one civil clock for the estate, its pets and their feeders',()=>{
     expect(advanceVillaHouseClock(c,.01,start+1000)).toBe(true);expect(c).toMatchObject({dayKey:d+1,minute:0,discontinuity:0});
     expect(advanceVillaHouseClock(c,.05,start+1001)).toBe(false);
   });
+  it('starts custom on the device’s current local date even when midnight passed between updates',()=>{
+    const before=at(23,59,59),after=before+2000,c=createVillaHouseClock(before),yesterday=c.dayKey;
+    expect(changeVillaClockMode(c,'custom',after)).toBe(true);expect(c.dayKey).toBe(yesterday+1);
+    expect(c.minute).toBe(1080);expect(changeVillaClockMode(c,'real',after)).toBe(true);expect(c.minute).toBe(0);
+    expect(customVillaTime(c,420,after)).toBe(true);expect(c.dayKey).toBe(yesterday+1);
+  });
   it('treats skipped and repeated clock hours as a rebase, not elapsed meals',()=>{
     process.env.TZ='America/New_York';
     for(const [at,before,after] of [[Date.UTC(2026,2,8,6,59,59),119,180],[Date.UTC(2026,10,1,5,59,59),119,60]]){

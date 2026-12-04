@@ -9,8 +9,11 @@ import { villaRelaxSeat } from '../src/villaSeating';
 
 const moduleUrl = () => process.env.VILLA_MODULE_URL || gameModuleUrl('villa');
 
+// The legacy hand-feeding visits are at an awake local hour. Fix Date only,
+// not the rendering clock, native input, or the cold-shell real-time deadline.
+async function awakeVisit(page:Page){await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,17,25).getTime()));}
 export async function mount(page: Page) {
-  await openVillaFixturePage(page);
+  await awakeVisit(page); await openVillaFixturePage(page);
   await page.evaluate(async url => {
     const { VillaGame } = await import(url), canvas = document.createElement('canvas');
     canvas.id = 'villa-native-input'; Object.assign(canvas.style, { position: 'fixed', top: '20px', left: '10px', zIndex: '10000' }); document.body.append(canvas);
@@ -70,6 +73,7 @@ export async function dispose(page: Page) {
 export function registerVillaInteractionTests() {
   villaCore('real phone shell uses a native, single-fire interaction control', async ({ page }) => {
     test.setTimeout(180_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+    await awakeVisit(page);
     // No routing on cold entry: in WebKit, even a destination-only route enables
     // page-wide network interception. Let the real browser discover and load Villa.
     await observeVillaColdShell(page, test.info(), async (mark,waitForReady) => {

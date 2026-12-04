@@ -6,6 +6,7 @@ import { openVillaFixturePage } from './villaBrowserHost';
 import { createRequire } from 'node:module';
 import { VILLA_RACING } from '../src/villaActivities';
 import { VILLA_HOME_LIGHTS } from '../src/villaHome';
+import { VILLA_FEEDER_WRITER_LOCK } from '../src/villaPetFeederOwner';
 
 // Read the published version the same way the release entry does, without
 // importing the JSON module (Node ESM needs an import attribute for that).
@@ -249,8 +250,22 @@ test.describe('Kathmandu household',()=>{
       await page.locator('[data-villa-automatic-feed]').click();await expect(page.locator('[data-villa-automatic-feed]')).toHaveAttribute('aria-pressed','false');
       await page.locator('[data-villa-refill-feeders]').click();expect((await get('feeders')).stocks.dog).toBe(food.capacity);
       await page.locator('[data-villa-automatic-feed]').click();await page.locator('[data-villa-terminal-close]').click();
-      await page.evaluate(()=> (window as any).__villaSmart.g.setPresentationPaused(true));await page.clock.setFixedTime('2026-06-18T12:15:00Z');await tick(page,2);
-      await page.evaluate(()=> (window as any).__villaSmart.g.setPresentationPaused(false));await tick(page,1);expect(await get('clock')).toMatchObject({mode:'real',minute:1080});expect((await get('feeders')).last).toEqual(food.last);
+      // A real lock in a second same-origin tab (no second renderer required). Pausing releases
+      // the ledger; returning while the peer holds it must keep controls readable but not writable.
+      await page.evaluate(()=> (window as any).__villaSmart.g.setPresentationPaused(true));
+      const peer=await page.context().newPage();
+      try {
+        await openVillaFixturePage(peer);await peer.evaluate(name=>{void navigator.locks.request(name,()=>{(window as any).careHeld=true;return new Promise<void>(()=>{});});},VILLA_FEEDER_WRITER_LOCK);
+        await peer.waitForFunction(()=>(window as any).careHeld===true);
+        await page.bringToFront();await page.clock.setFixedTime('2026-06-18T12:15:00Z');await tick(page,2);
+        await page.evaluate(()=> (window as any).__villaSmart.g.setPresentationPaused(false));await tick(page,1);
+        expect(await get('clock')).toMatchObject({mode:'real',minute:1080});expect(await get('feeders')).toMatchObject({last:food.last,writable:false,careRole:'observer'});
+        await page.keyboard.press('p');await page.locator('[data-villa-terminal-tab="pets"]').click();await expect(page.locator('[data-villa-automatic-feed]')).toBeDisabled();await expect(page.locator('[data-villa-feeder-access]')).toBeVisible();
+      } finally {await peer.close();}
+      // Closing the second tab lets the browser hand off its lock. Neither gaining control nor
+      // the first sample of 18:00 may dispense another portion.
+      await page.waitForFunction(()=>(window as any).__villaSmart.g.feeders.writable);await tick(page,1,true);
+      await expect(page.locator('[data-villa-automatic-feed]')).toBeEnabled();expect((await get('feeders')).last).toEqual(food.last);await page.locator('[data-villa-terminal-close]').click();
       await page.evaluate(()=>{const f=(window as any).__villaSmart;f.g.restart();cancelAnimationFrame(f.g.animationId);f.tick();f.resize();});
       const restored=await get('feeders');expect(restored.schedule[1].minute).toBe(451);expect(restored.bowls.dog).toBe(true);expect(restored.stocks.dog).toBe(food.capacity);
       // A reachable position on the service side, not a fake open-terminal action. Hand feeding uses the other side.

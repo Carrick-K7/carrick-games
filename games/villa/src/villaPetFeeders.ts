@@ -1,5 +1,6 @@
 import type { VillaLifeMoment } from './villaHouseClock.js';
 import { VILLA_PET_FEEDER_SITES } from './villaPetFeederLayout.js';
+import { browserVillaFeederHost, VillaFeederOwner, type VillaFeederOwnerHost } from './villaPetFeederOwner.js';
 import type { VillaPetFeedingPort, VillaPetId, VillaPetKind, VillaPetMealOffer } from './villaPets.js';
 
 export interface VillaFeederMeal { readonly kind: VillaPetKind; readonly minute: number }
@@ -86,7 +87,19 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
   private readonly racks: (VillaPetMealOffer | null)[] = sites.map(() => null);
   private readonly readings: Reading[] = sites.map(() => ({ stock: VILLA_FEEDER_CAPACITY, occupied: false, sequence: 0, droppedAt: null, hayLevel: 1 }));
 
-  constructor(storage: Store | null = browserStore()) { this.store = storage; this.sync(); this.derive(); }
+  private readonly owner: VillaFeederOwner;
+  constructor(storage: Store | null = browserStore(), host: VillaFeederOwnerHost | null | undefined = browserVillaFeederHost(storage, VILLA_FEEDER_STORAGE_KEY)) {
+    this.store = storage;
+    this.owner = new VillaFeederOwner(storage && host || undefined, () => this.resync(), () => this.sync(), () => {
+      if (this.store) { this.store = null; this.version++; }
+    });
+    this.sync(); // Read an existing serving, including for a private session; never spend anything on entry.
+    if (host === null) this.owner.privateOnly();
+    this.derive();
+  }
+  get writable() { return this.owner.writable; }
+  setForeground(on: boolean): void { this.owner.setForeground(on); }
+  dispose(): void { this.owner.dispose(); }
   get revision() { return this.version; }
   get enabled() { return this.saved.enabled; }
   get presentationEpoch() { return this.epoch; }
@@ -123,7 +136,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
         if (saved.enabled !== this.enabled || saved.times.some((m,j) => m !== this.saved.times[j])) this.cursor = null;
         this.saved = saved; this.derive(); this.version++;
       }
-    } catch { this.store = null; this.version++; }
+    } catch { this.owner.privateOnly(); }
   }
   private save() {
     this.version++; this.derive();
@@ -131,7 +144,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     // One key: reserve the meal, debit the bin, fill the actual assigned tray and log the delivery
     // together. A subsequent same-origin instance reads the latest record before each mutation.
     try { this.raw = JSON.stringify(this.saved); this.store.setItem(VILLA_FEEDER_STORAGE_KEY, this.raw); }
-    catch { this.store = null; } // Keep the current ledger, settings AND food in memory on denial/quota errors.
+    catch { this.owner.privateOnly(); } // Release promptly; keep this page's food and settings in private memory.
   }
   private hayIndex(id: VillaPetId) { return id === 'rabbit-female' ? 1 : 0; }
   private minutesSinceHay(id: VillaPetId) {
@@ -147,6 +160,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     const prev = this.cursor;
     const step = prev && prev.mode === clock.mode && prev.discontinuity === clock.discontinuity ? now - stamp(prev.dayKey, prev.minute) : 0;
     this.cursor = { mode: clock.mode, minute: clock.minute, dayKey: clock.dayKey, discontinuity: clock.discontinuity }; this.civil = now;
+    if (!this.writable) return; // Spectators can inspect the civil clock, but never retire or deliver a slot.
     const continuous = step > 0 && step <= MAX_STEP;
     let changed = false;
     // At most MAX_STEP minute labels; respect chronological order even for customized 23:59 + 00:00.
@@ -171,6 +185,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     if (changed) this.save();
   }
   setEnabled(enabled: boolean): void {
+    if (!this.writable) return;
     this.sync();
     if (this.saved.enabled === enabled) return;
     this.saved.enabled = enabled; this.cursor = null; this.save(); // Never fill on re-enable. Existing servings remain edible.
@@ -178,6 +193,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
   /** Stable slots: a species' first meal remains earlier than its second. A move to now/the past
    * is skipped today, and moving today's spent slot to a later time cannot unlock it. */
   setMealTime(j: number, minute: number): boolean {
+    if (!this.writable) return false;
     this.sync();
     if (!integer(j, 0, VILLA_FEEDER_SCHEDULE.length - 1) || !minuteValid(minute) || minute === this.saved.times[j]) return false;
     const times = [...this.saved.times]; times[j] = minute;
@@ -190,16 +206,19 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     this.save(); return true;
   }
   refill(): boolean {
+    if (!this.writable) return false;
     this.sync();
     if (this.saved.stock.every(q => q === VILLA_FEEDER_CAPACITY)) return false;
     this.saved.stock.fill(VILLA_FEEDER_CAPACITY); this.save(); return true; // Not a missed-meal or manual feeding action.
   }
   offer(id: VillaPetId, allowHay = false): VillaPetMealOffer | null {
+    if (!this.writable) return null; // Observe filled dishes, not a second group of pets consuming them.
     const i = index[id];
     return this.meals[i] ?? (allowHay && this.civil !== null && this.racks[i] && this.minutesSinceHay(id) >= GRAZE_INTERVAL ? this.racks[i] : null);
   }
   /** Called by pet navigation AFTER reaching/turning/chewing at the indicated receiver, never by dispatch. */
   take(id: VillaPetId, offered: VillaPetMealOffer): boolean {
+    if (!this.writable) return false; // Even a valid offer captured BEFORE revocation cannot spend here.
     this.sync();
     const actual = this.offer(id, offered.food === 'hay');
     if (!actual || actual.token !== offered.token || actual.food !== offered.food || actual.x !== offered.x || actual.z !== offered.z) return false;
@@ -226,7 +245,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     }
     const stocks = {} as Record<VillaPetId, number>, bowls = {} as Record<VillaPetId, boolean>;
     sites.forEach((s, i) => { stocks[s.id] = this.saved.stock[i]; bowls[s.id] = this.saved.tray[i] !== null; });
-    return { enabled: this.enabled, revision: this.version, persistent: !!this.store, capacity: VILLA_FEEDER_CAPACITY,
+    return { enabled: this.enabled, revision: this.version, persistent: !!this.store, careRole: this.owner.role, writable: this.writable, capacity: VILLA_FEEDER_CAPACITY,
       schedule, next, last: this.saved.last && { ...this.saved.last }, stocks, bowls };
   }
 }

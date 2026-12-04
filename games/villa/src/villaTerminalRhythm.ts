@@ -35,6 +35,7 @@ export function createClockControls(page:HTMLElement,actions:VillaTerminalAction
 
 export function createPetControls(page:HTMLElement,actions:VillaTerminalActions){
   const heading=node(page,'h3'), where=node(page,'p','vt-note'),delivery=node(page,'p','vt-clock-reading'),recent=node(page,'p','vt-note');delivery.dataset.villaNextMeal='';recent.dataset.villaLastMeal='';
+  const care=node(page,'p','vt-note');care.dataset.villaFeederAccess='';
   const row=node(page,'div','vt-pair');let enabled=true,zh=false,last='',lastSchedule='';
   const toggle=button(row,()=>actions.automaticFeed(!enabled)),refill=button(row,()=>actions.refillFeeders());toggle.dataset.villaAutomaticFeed='';refill.dataset.villaRefillFeeders='';
   const schedule=node(page,'details','vt-care-fold'),summary=node(schedule,'summary'),editor=node(schedule,'div','vt-meals'),error=node(schedule,'p','vt-note');error.setAttribute('role','status');
@@ -49,12 +50,17 @@ export function createPetControls(page:HTMLElement,actions:VillaTerminalActions)
   const slots=new Map(VILLA_PET_IDS.map(id=>{const li=node(list,'li');li.dataset.villaPetStatus=id;return [id,[node(li,'strong'),node(li,'span'),node(li,'small'),node(li,'small')]] as const;}));
   const hint=node(page,'p','vt-note');
   return (c:VillaHouseClock,feeders:VillaPetFeeders,pets:readonly VillaPet[],lang:boolean,raining:boolean)=>{
-    const k=`${lang}/${raining}/${c.dayKey}/${c.minute}/${c.mode}/${feeders.revision}/${pets.map(p=>`${p.id}:${p.routine}:${p.restSpot}:${p.mode}`).join(',')}`;if(k===last)return;last=k;zh=lang;const l=lang?1:0, info=feeders.snapshot(c);enabled=info.enabled;
+    const k=`${lang}/${raining}/${c.dayKey}/${c.minute}/${c.mode}/${feeders.revision}/${pets.map(p=>`${p.id}:${p.routine}:${p.restSpot}:${p.mode}:${p.shelterSite}:${p.shelterPhase}`).join(',')}`;if(k===last)return;last=k;zh=lang;const l=lang?1:0, info=feeders.snapshot(c);enabled=info.enabled;
     text(heading,lang?'草坪喂食站':'Lawn feeding stations');text(where,lang?'前院宠物草坪南边，六只动物各有自己的粮仓和食盘。兔子的干草架全天供应。':'Along the south edge of the front pet lawn. Each animal has its own bin and dish; the rabbits also have all-day hay.');
     const when=(v:{dayKey:number,minute:number})=>{const days=v.dayKey-c.dayKey;return `${days===0?'':days===1?(lang?'明天 ':'Tomorrow '):days===-1?(lang?'昨天 ':'Yesterday '):lang?`${Math.abs(days)} 天${days<0?'前':'后'} `:`${Math.abs(days)} days ${days<0?'ago':'ahead'} `}${villaTimeInput(v.minute)}`;};
     text(delivery,!enabled?(lang?'自动出粮已暂停':'Automatic portions paused'):info.next?`${lang?'下一餐':'Next meal'}  ${when(info.next)} · ${kinds[info.next.kind][l]}`:(lang?'暂无可安排的餐次':'No upcoming meal'));
     text(recent,info.last?`${lang?'上次出粮':'Last delivery'}  ${when(info.last)} · ${kinds[info.last.kind][l]} · ${info.last.portions}${lang?' 份':' portion(s)'}`:(lang?'还没有自动出粮记录。':'No automatic deliveries yet.'));
-    text(toggle,lang?'定时自动出粮':'Automatic feeding');pressed(toggle,enabled);text(refill,lang?'补满储粮仓':'Refill hoppers');refill.disabled=VILLA_PET_IDS.every(id=>info.stocks[id]>=info.capacity);
+    const note=!info.writable?(lang?'当前为只读。另一页正在照料时，关闭或隐藏那一页即可接管；这里仍可手喂。':'Read-only while another page is tending the feeders. Hide or close it to take over. You can still hand-feed here.'):
+      !info.persistent?(lang?'当前环境仅在本页保留粮仓与餐点，关闭后可能不会保存。':'This session keeps its own food and meal times; they may not survive closing the page.') : '';
+    text(care,note);care.hidden=!note;
+    text(toggle,lang?'定时自动出粮':'Automatic feeding');pressed(toggle,enabled);toggle.disabled=!info.writable;
+    text(refill,lang?'补满储粮仓':'Refill hoppers');refill.disabled=!info.writable||VILLA_PET_IDS.every(id=>info.stocks[id]>=info.capacity);
+    for(const cell of mealEditors){cell.i.disabled=cell.save.disabled=!info.writable;}
     text(summary,lang?'调整每日餐点':'Edit meal times');const sc=info.schedule.map(s=>s.minute).join(':')+'/'+lang;
     if(sc!==lastSchedule){lastSchedule=sc;for(const [index,cell]of mealEditors.entries()){const s=info.schedule[index]!;text(cell.name,`${kinds[s.kind][l]} · ${lang?'餐点':'meal'} ${info.schedule.slice(0,index+1).filter(q=>q.kind===s.kind).length}`);if(!cell.dirty&&document.activeElement!==cell.i)cell.i.value=villaTimeInput(s.minute);text(cell.save,lang?'保存':'Save');}
       text(timetable,(['dog','cat','parrot','rabbit'] as const).map(kind=>`${kinds[kind][l]} ${info.schedule.filter(s=>s.kind===kind).map(s=>villaTimeInput(s.minute)).join(' / ')}`).join('　·　'));}
@@ -62,7 +68,8 @@ export function createPetControls(page:HTMLElement,actions:VillaTerminalActions)
     for(const pet of pets){const [name,status,stock,habit]=slots.get(pet.id)!;text(habit,villaPetRestHint(pet.id,c,raining,lang));const a=VILLA_PET_LABELS[pet.id],rest=villaPetRestLabel(pet,lang);
       text(name,lang?a.zh:a.en);let behavior=(routines[pet.routine]??routines.active!)[l];
       if(pet.mode==='bowl-eating'||pet.mode==='eating')behavior=lang?'正在进食':'Eating';else if(pet.shelterPhase==='seeking')behavior=lang?'正在避雨':'Seeking shelter';
-      text(status,behavior+(rest?` · ${rest}`:''));text(stock,`${lang?'储粮':'Bin'} ${info.stocks[pet.id]}/${info.capacity} · ${info.bowls[pet.id]?(lang?'盘中有粮':'Dish served'):(lang?'食盘空':'Dish empty')}`);}
+      const place=rest || (pet.shelterSite==='living'?(lang?'客厅':'Living room'):pet.shelterSite==='garage'?(lang?'车库避雨间':'Garage shelter'):pet.mode==='bowl-eating'?(lang?'草坪喂食站':'Lawn feeder'):(lang?'室外':'Outdoors'));
+      text(status,`${behavior} · ${place}`);text(stock,`${lang?'储粮':'Bin'} ${info.stocks[pet.id]}/${info.capacity} · ${info.bowls[pet.id]?(lang?'盘中有粮':'Dish served'):(lang?'食盘空':'Dish empty')}`);}
     text(hint,lang?'按别墅时钟到点出粮；食盘有粮不会叠加。离线、调时、重开不会补发。仍可走近动物按互动手喂，熟睡时先轻唤。':'Meals follow the house clock. Occupied dishes do not stack; offline time and clock edits never replay meals. Use near a pet to hand-feed; gently wake a sleeping animal first.');
   };
 }

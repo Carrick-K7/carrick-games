@@ -5,6 +5,7 @@ import {villaAlpineSurfaceHeight,VILLA_ALPINE_EXTENT as extent} from '../src/vil
 import {pineBoleRadius,VILLA_PINE_GROVES} from '../src/villaAlpineRetreatPines.js';
 import {createPineSquirrelPose,samplePineSquirrel,VILLA_PINE_SQUIRRELS} from '../src/villaAlpineRetreatSquirrels.js';
 import {createVillaHome} from '../src/villaHome.js';
+import {createVillaHouseClock} from '../src/villaHouseClock.js';
 import {addVillaRegionalGround,addVillaRollingDowns,villaRegionalGrassColor} from '../src/villaRollingDowns.js';
 import {villaRegionalMeadowHeight} from '../src/villaDownlandRelief.js';
 import {VILLA_ESTATE_BOUNDS, villaEstateContains} from '../src/villaEstateLayout.js';
@@ -12,7 +13,8 @@ import {VILLA_GARDEN_TREES} from '../src/villaGarden.js';
 import {moveVillaPlayer,PLAYER_RADIUS,villaCollides,villaSupportAt,VILLA_WALL_COLLIDERS,VILLA_RAILS} from '../src/villaWorld.js';
 import {VILLA_STREAM_PATH,villaStreamSectionAt} from '../src/villaStream.js';
 
-const root=new THREE.Group(),home=createVillaHome();let model:ReturnType<typeof createVillaAlpineRetreat>,divide:THREE.Object3D;
+// The silver-summit dusk reference is specifically 18:00, not the wall hour at CI.
+const root=new THREE.Group(),home=createVillaHome(undefined,createVillaHouseClock(new Date(2026,5,18,18,0).getTime()));let model:ReturnType<typeof createVillaAlpineRetreat>,divide:THREE.Object3D;
 const meshes=(r:THREE.Object3D)=>{const result:THREE.Mesh[]=[];r.traverse(o=>{if(o instanceof THREE.Mesh)result.push(o);});return result;};
 const camera=(v:typeof views.terrace)=>{const c=new THREE.PerspectiveCamera(64,1.6,.065,2600);c.position.set(v.x,v.y+v.eyeHeight,v.z);c.rotation.set(v.pitch,v.yaw,0,'YXZ');c.updateMatrixWorld();return c;};
 
