@@ -21,9 +21,11 @@ export async function openStudy(release) {
 }
 // Always select calibrated noon through the real terminal, including when the
 // device is at dawn (already classed as day, but with a different light level).
-function warmDay(g) {
-  g.setTerminal(true);g.terminal.element.querySelector('[data-villa-time="day"]').click();g.setTerminal(false);
-  for (let i=0; i<240; i++) g.update(.05);
+function warmDay(g) { settleStudyClock(g,'day'); }
+function settleStudyClock(g,preset) {
+  g.setTerminal(true);g.terminal.element.querySelector(`[data-villa-time="${preset}"]`).click();g.setTerminal(false);
+  // Equal setup duration for every clip. Even a device starting in deep night reaches the exact noon endpoint.
+  for (let i=0; i<300; i++) g.update(.05);
 }
 export function beginClip(cap, pose) {
   // Reuse the loaded renderer. Reset the game model and its own time rather
@@ -34,6 +36,9 @@ export function beginClip(cap, pose) {
 }
 export function place(cap, pose, shell=false) {
   const {g,s} = cap, {x,z,tx,tz,pitch,crouch} = pose;
+  // The historical shell calibration is clear evening, not whatever time it is on the test machine.
+  // Set the house through its own control before placement, never during the observed playback.
+  if(shell && (g.state.home.timeOfDay!=='evening'||g.state.home.darkness!==.43))settleStudyClock(g,'evening');
   g.keys.clear(); g.position = {x,y:0,z};
   const support = g.supportAt(x,z,0,1.75);
   check(support !== null, `Unsupported camera ${pose.id} at ${x},${z}`);
