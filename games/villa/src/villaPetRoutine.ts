@@ -37,8 +37,11 @@ function spot(type: VillaPetRestSpot['type'], area: VillaPetRestSpot['area'], x:
 export const VILLA_PET_REST_SPOTS = {
   'living-mat': spot('mat','living', -4.6,.024,4.5, Math.PI,1.15,'Quilt in the living room','客厅绗缝卧垫'),
   'window-cushion': spot('cushion','living', -5.55,.33,7.85, 0,.90,'Padded window stool','客厅窗边软凳'),
-  'green-bough': spot('perch','garden', -14.30,.97,15.95,0,1.07,'Low fork of the garden perch','庭院矮枝栖木'),
-  'blue-bough': spot('perch','garden', -12.85,1.08,15.95,0,1.07,'High fork of the garden perch','庭院高枝栖木'),
+  // Keep the established west vegetable-bed aisle at x=-12.6 open to a full standing walker.
+  // The eastern rail ends at -13.06: 23 cm EXTRA clearance beyond the 23 cm player radius.
+  // The higher blue fork takes a longer run-in; do not put both landing toes on the same Z line.
+  'green-bough': spot('perch','garden', -14.95,.97,15.95,0,.98,'Low fork of the garden perch','庭院矮枝栖木'),
+  'blue-bough': spot('perch','garden', -13.50,1.08,15.95,0,1.32,'High fork of the garden perch','庭院高枝栖木'),
   'willow-hide': spot('hide','garden', -19.25,0,17.55,0,1.08,'Willow run-through hide','庭院柳条通道窝'),
   'reed-hide': spot('hide','garden', -17.65,0,17.55,0,1.08,'Reed run-through hide','庭院芦苇通道窝'),
   'sheltered-green-bough': spot('perch','garage',40.45,.97,-6.97,Math.PI,1.07,'Dry court • low perch','避雨间矮栖木'),

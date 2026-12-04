@@ -8,7 +8,7 @@ import { VILLA_PET_FEEDER_COLLIDERS, VILLA_PET_FEEDER_SITES } from '../src/villa
 import { VillaPetFeeders } from '../src/villaPetFeeders';
 import { type VillaLifeMoment } from '../src/villaHouseClock';
 import { createVillaPathColliders } from '../src/villaPathLights';
-import { VILLA_WALL_COLLIDERS, VILLA_RAILS, type VillaCollider } from '../src/villaWorld';
+import { moveVillaPlayer, PLAYER_RADIUS, VILLA_ENTRANCE, villaCollides, villaSupportAt, VILLA_WALL_COLLIDERS, VILLA_RAILS, type VillaCollider } from '../src/villaWorld';
 import { furnishVilla } from '../src/villaFurnishings';
 import { createVillaGarden } from '../src/villaGarden';
 import { createVillaEstateModel } from '../src/villaEstateModel';
@@ -104,10 +104,22 @@ describe('six local-clock lives in a furnished villa',()=> {
     }
     const bare=createVillaPets();expect(bare.pets.every(p=>p.routine==='active' && p.y===0 && !p.restSpot && !p.sheltered)).toBe(true);
   },30_000);
-  it('keeps every mixed initial household clear of real objects and its neighbours’ necessary exit lanes',()=>{
-    for(let minute=0;minute<1440;minute+=7) {
-      const s=createVillaPets(moment(minute));
-      for(const p of s.pets) {
+  it('keeps all wet and dry initial occupancies across a leap year clear of real objects and neighbours’ exit lanes',()=>{
+    // A leap year's 366 local days use 13 distinct drift phases. Enumerate the minute boundaries
+    // of those 13 schedules, then exercise each distinct six-bit occupancy on real geometry once.
+    const phases=new Set(Array.from({length:366},(_,day)=>day%13));
+    const moments=new Map<number,VillaLifeMoment>(),sample=moment(0);
+    for(const d of phases)for(let m=0;m<1440;m++) {
+      sample.dayKey=20712+d;sample.minute=m;let mask=0;
+      for(let i=0;i<VILLA_PET_IDS.length;i++)if(villaPetWantsRest(VILLA_PET_IDS[i],sample))mask|=1<<i;
+      if(!moments.has(mask))moments.set(mask,{...sample});
+    }
+    expect(moments.has(0) && moments.has(63)).toBe(true);
+    expect(new Set([...moments.keys()].map(mask=>mask&20)).size).toBe(4); // green only, blue only, both, neither
+    for(const [mask,c] of moments)for(const rainy of [false,true]) {
+      const s=createVillaPets(c,rainy),minute=c.minute;
+      for(const [i,p] of s.pets.entries()) {
+        expect(p.routine==='asleep').toBe(!!(mask&(1<<i)));
         const own=p.restSpot?VILLA_PET_REST_BOXES[p.restSpot]:null;
         const hit=boxes.find(c=>c!==own && c.maxY>p.y+.025 && c.minY<p.y+.61 && p.x+.4>=c.minX && p.x-.4<=c.maxX && p.z+.4>=c.minZ && p.z-.4<=c.maxZ);
         if(hit)throw Error(`${p.id} born inside ${JSON.stringify(hit)} at minute ${minute}`);
@@ -240,6 +252,24 @@ describe('six local-clock lives in a furnished villa',()=> {
     const replaced:VillaPetFeedingPort={offer:()=>newServing,take:()=>{takes++;return true;}};
     for(let i=0;i<5;i++)advance(s,c,false,boxes,replaced);
     expect(takes).toBe(0);expect(p.bowlFeedCount).toBe(0);expect(p.feedCount).toBe(0);expect(feeder.offer('dog')).toBe(f);
+  });
+  it('walks the entire original kitchen-garden cross, including the northbound west aisle, with BOTH roosts still solid',()=>{
+    // Same H/entrance location, X-then-Z legs and exact destinations as the original WASD journey.
+    const walk=[[-12.6,11.5],[-12.6,15.3],[-7.8,15.3],[-7.8,22.3],[-7.8,19.4],[-12.6,19.4],[-12.6,13.8]] as const;
+    const stands=[VILLA_PET_REST_BOXES['green-bough'],VILLA_PET_REST_BOXES['blue-bough']];
+    for(const c of stands)expect(villaCollides({x:(c.minX+c.maxX)/2,y:0,z:(c.minZ+c.maxZ)/2},boxes,1.75)).toBe(true);
+    let p={...VILLA_ENTRANCE},minimum=Infinity;
+    for(const [x,z] of walk)for(const axis of ['x','z'] as const){
+      const goal=axis==='x'?x:z;
+      while(Math.abs(p[axis]-goal)>.000001){
+        const step=Math.sign(goal-p[axis])*Math.min(.055,Math.abs(goal-p[axis]));
+        const next=moveVillaPlayer(p,axis==='x'?step:0,axis==='z'?step:0,boxes,(xx,zz,y)=>villaSupportAt(xx,zz,y,1.75),1.75);
+        expect(next[axis],`blocked walking to ${x}/${z}, from ${p.x}/${p.z}`).toBeCloseTo(p[axis]+step,6);p=next;
+        for(const c of stands){const dx=Math.max(c.minX-p.x,0,p.x-c.maxX),dz=Math.max(c.minZ-p.z,0,p.z-c.maxZ);minimum=Math.min(minimum,Math.hypot(dx,dz)-PLAYER_RADIUS);}
+      }
+      expect(p[axis]).toBeCloseTo(goal,6);
+    }
+    expect(minimum).toBeGreaterThanOrEqual(.15);
   });
   it('provides a clear approach and separated grounding footprints at every station and resting place',()=>{
     for(const id of Object.keys(VILLA_PET_REST_SPOTS) as (keyof typeof VILLA_PET_REST_SPOTS)[]) {
