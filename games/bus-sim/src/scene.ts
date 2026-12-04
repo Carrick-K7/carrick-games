@@ -7,7 +7,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, meshFromBuffers, setMarkingWidthScale, stopFromData } from './road-details';
+import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, stopFromData } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
 import { labelStatsSnapshot } from './labels';
@@ -600,56 +600,24 @@ export class BusScene {
       platformBottomY: number | null; platformTopY: number | null;
       posts: number; postsGrounded: number;
     }[] = [];
+    // 0.5.5: stop parts are merged by material, so the counts and platform/post metrics
+    // come from `userData.audit`, computed from the same part buffers the renderer uses.
     this.scene.traverse(object => {
-      const data = object.userData as { stopSequence?: unknown; stopName?: unknown; line?: unknown; terminal?: unknown } | undefined;
-      if (!object.name.startsWith('bus stop ') || !data || typeof data.stopSequence !== 'number') return;
-      const parts: Record<string, number> = {};
-      const meshes: THREE.Mesh[] = [];
-      object.traverse(child => {
-        const mesh = child as THREE.Mesh;
-        const category = (child.userData as { category?: unknown } | undefined)?.category;
-        if (mesh.isMesh && typeof category === 'string') {
-          parts[category] = (parts[category] ?? 0) + 1;
-          if (category === '站台面' || category === '站台立柱') meshes.push(mesh);
-        }
-      });
-      let platformBottomY: number | null = null;
-      let platformTopY: number | null = null;
-      // 0.5.3: measure the real geometry extent. BoxGeometry.parameters does not exist on
-      // a Worker-rebuilt BufferGeometry, and the audit must not depend on how it was built.
-      const meshHeight = (mesh: THREE.Mesh) => {
-        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-        const box = mesh.geometry.boundingBox;
-        return box ? box.max.y - box.min.y : Number.NaN;
-      };
-      for (const mesh of meshes) {
-        if (mesh.userData.category !== '站台面') continue;
-        const height = meshHeight(mesh);
-        if (!Number.isFinite(height)) continue;
-        const position = mesh.getWorldPosition(new THREE.Vector3());
-        platformBottomY = Number((position.y - height / 2).toFixed(4));
-        platformTopY = Number((position.y + height / 2).toFixed(4));
-      }
-      let posts = 0, postsGrounded = 0;
-      for (const mesh of meshes) {
-        if (mesh.userData.category !== '站台立柱') continue;
-        posts += 1;
-        const height = meshHeight(mesh);
-        if (!Number.isFinite(height) || platformTopY === null) continue;
-        const position = mesh.getWorldPosition(new THREE.Vector3());
-        const bottom = position.y - height / 2;
-        if (Math.abs(bottom - platformTopY) <= 0.05) postsGrounded += 1;
-      }
+      const data = object.userData as {
+        stopSequence?: unknown; stopName?: unknown; line?: unknown; terminal?: unknown;
+        audit?: { parts: Record<string, number>; platformBottomY: number | null; platformTopY: number | null; posts: number; postsGrounded: number };
+      } | undefined;
+      if (!object.name.startsWith('bus stop ') || !data || typeof data.stopSequence !== 'number' || !data.audit) return;
       records.push({
         sequence: data.stopSequence as number,
         name: typeof data.stopName === 'string' ? data.stopName : '',
         line: typeof data.line === 'string' ? data.line : '',
         terminal: data.terminal === true,
-        parts,
-        platformBottomY,
-        platformTopY,
-        posts,
-        postsGrounded,
+        parts: { ...data.audit.parts },
+        platformBottomY: data.audit.platformBottomY,
+        platformTopY: data.audit.platformTopY,
+        posts: data.audit.posts,
+        postsGrounded: data.audit.postsGrounded,
       });
     });
     records.sort((a, b) => a.sequence - b.sequence);
@@ -2017,7 +1985,7 @@ export class BusScene {
       });
       if (built) {
         const stopGroups = built.stops.map(stop => stopFromData(stop, this.quality));
-        layer = this.assembleChunk(chunkData, 'full', built.meshes, stopGroups);
+        layer = this.assembleChunk(chunkData, 'full', built.meshes, stopGroups, true);
       }
     }
     if (!layer) {
@@ -2036,17 +2004,18 @@ export class BusScene {
    * Worker build: wrap transferred buffers (no copy, normals already computed) and add
    * the texture-bearing extras. Only the wrap costs main-thread time.
    */
-  private assembleChunk(chunkData: ChunkData, detail: ChunkDetail, meshes: Parameters<typeof meshFromBuffers>[0][], stopGroups: THREE.Group[]) {
+  private assembleChunk(chunkData: ChunkData, detail: ChunkDetail, meshes: Parameters<typeof meshFromBuffers>[0][], stopGroups: THREE.Group[], mergeStops = false) {
     const started = performance.now();
     const group = new THREE.Group();
     const wrapStarted = performance.now();
     for (const mesh of meshes) group.add(meshFromBuffers(mesh, this.quality));
-    for (const stopGroup of stopGroups) group.add(stopGroup);
+    if (mergeStops && stopGroups.length) group.add(mergeStopGroups(stopGroups, this.quality));
+    else for (const stopGroup of stopGroups) group.add(stopGroup);
     const wrapMs = performance.now() - wrapStarted;
     let extrasMs = 0;
     if (detail === 'full') {
       const extrasStarted = performance.now();
-      const extras = buildChunkExtrasForData(chunkData, this.quality, this.landmarkIds, stopGroups, this.terminalClearRect, this.terminalFacadeNear);
+      const extras = buildChunkExtrasForData(chunkData, this.quality, this.landmarkIds, mergeStops ? [] : stopGroups, this.terminalClearRect, this.terminalFacadeNear);
       group.userData.facade = extras.userData.facade;
       while (extras.children.length) group.add(extras.children[0]);
       extrasMs = performance.now() - extrasStarted;
@@ -2735,6 +2704,50 @@ export class BusScene {
     };
   }
 
+  /** 0.5.5: steady-state renderer cost for the Draw Call gate, same readout before/after. */
+  private renderStats() {
+    const info = this.renderer.info;
+    // Draw-unit inventory by owner: culling makes the live call count vary, so the
+    // structural count is what a batching change can move. InstancedMesh counts as 1.
+    const inventory: Record<string, number> = {};
+    const otherNames: Record<string, number> = {};
+    const bucketOf = (object: THREE.Object3D) => {
+      let walk: THREE.Object3D | null = object;
+      while (walk) {
+        const name = walk.name;
+        if (name.startsWith('500m chunk')) return 'baseChunk';
+        if (name.startsWith('near detail')) return 'detailLayer';
+        if (name === 'traffic signals and crossings') return 'signals';
+        if (name === 'OSM named landmarks') return 'landmarks';
+        if (name.startsWith('bus stop') || name === 'merged stops') return 'stops';
+        if (name.startsWith('terminal') || name.includes('场站') || name.includes('apron')) return 'terminal';
+        if (name.startsWith('BYD K8')) return 'bus';
+        walk = walk.parent;
+      }
+      return 'other';
+    };
+    this.scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const bucket = bucketOf(object);
+      inventory[bucket] = (inventory[bucket] ?? 0) + 1;
+      if (bucket === 'other') {
+        let top: THREE.Object3D = object;
+        while (top.parent && top.parent !== this.scene) top = top.parent;
+        otherNames[top.name || '(unnamed)'] = (otherNames[top.name || '(unnamed)'] ?? 0) + 1;
+      }
+    });
+    return {
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? null,
+      inventory,
+      otherNames,
+    };
+  }
+
   /** QA hook: cold-start samples, three timing metrics and the tier/breakdown report. */
   loadingAudit() {
     return {
@@ -2755,6 +2768,14 @@ export class BusScene {
       geometry: this.geometryWorker?.snapshot() ?? null,
       /** 0.5.4: layered LOD counters (base vs additive near layer). */
       lod: this.lodReport(),
+      /** 0.5.5: steady-state draw calls / triangles for the Draw Call gate. */
+      render: this.renderStats(),
+      /** 0.5.5: signal instancing inventory (nine draw units for any line). */
+      signals: this.signalWorld ? {
+        count: this.signalWorld.signals.length,
+        instancedMeshes: this.signalWorld.group.children.filter(child => (child as THREE.InstancedMesh).isInstancedMesh).length,
+        lampCounts: [this.signalWorld.red?.count ?? 0, this.signalWorld.amber?.count ?? 0, this.signalWorld.green?.count ?? 0],
+      } : null,
       metrics: loadingAudit(),
     };
   }
@@ -2797,6 +2818,7 @@ export class BusScene {
       transport: { bundles: this.bundles?.stats() ?? null, geometry: this.geometryWorker?.snapshot() ?? null },
       labels: labelStatsSnapshot(),
       lod: this.lodReport(),
+      render: this.renderStats(),
     };
   }
 

@@ -6,12 +6,21 @@ import { signalPhase } from './driving';
 import type { QualityLevel } from './quality';
 import { makeLabel, makeLabelSprite } from './labels';
 
+/** 0.5.5 shared material library: signals and landmarks reuse one material per
+ *  (colour, quality, options) instead of allocating per mesh. `userData.shared` keeps
+ *  `disposeObject` from disposing a material another mesh still uses. */
+const materialCache = new Map<string, THREE.Material>();
 function material(color: number, quality: QualityLevel, options: { emissive?: number; roughness?: number; metalness?: number; polygonOffset?: boolean } = {}) {
+  const key = `${color}|${quality}|${options.emissive ?? 0}|${options.roughness ?? 0.62}|${options.metalness ?? 0.08}|${options.polygonOffset ? 1 : 0}`;
+  const cached = materialCache.get(key);
+  if (cached) return cached;
   const standard = quality === 'high' || quality === 'ultra';
   const created = standard
     ? new THREE.MeshStandardMaterial({ color, emissive: options.emissive ?? 0x000000, roughness: options.roughness ?? 0.62, metalness: options.metalness ?? 0.08 })
     : new THREE.MeshLambertMaterial({ color, emissive: options.emissive ?? 0x000000 });
   if (options.polygonOffset) { created.polygonOffset = true; created.polygonOffsetFactor = -2; created.polygonOffsetUnits = -2; }
+  created.userData.shared = true;
+  materialCache.set(key, created);
   return created;
 }
 function markingMaterial(quality: QualityLevel) {
@@ -32,13 +41,6 @@ function polygonShape(points: { x: number; y: number }[]) {
 function worldYaw(heading: number) { return Math.atan2(-Math.cos(heading), Math.sin(heading)); }
 function box(size: THREE.Vector3, color: number, quality: QualityLevel, options: { roughness?: number; metalness?: number } = {}) {
   return new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material(color, quality, options));
-}
-function barBetween(a: THREE.Vector3, b: THREE.Vector3, thickness: number, quality: QualityLevel, color = 0x2e3b40) {
-  const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz) || 0.01;
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, thickness, thickness), material(color, quality, { metalness: 0.45, roughness: 0.5 }));
-  mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-  mesh.rotation.y = Math.atan2(-dz / length, dx / length);
-  return mesh;
 }
 
 /**
@@ -134,7 +136,14 @@ function pointOnSignal(signal: TrafficSignal, along: number, lateral = 0) {
 }
 export interface SignalWorld {
   group: THREE.Group;
-  lights: { signal: TrafficSignal; red: THREE.MeshBasicMaterial; amber: THREE.MeshBasicMaterial; green: THREE.MeshBasicMaterial }[];
+  signals: TrafficSignal[];
+  /** 0.5.5: one InstancedMesh per lens colour; phase changes write instance colours
+   *  instead of swapping per-signal materials. Null when the line has no signals. */
+  red: THREE.InstancedMesh | null;
+  amber: THREE.InstancedMesh | null;
+  green: THREE.InstancedMesh | null;
+  /** Last phase state per signal, so a steady phase writes no buffers at all. */
+  states: string[];
 }
 /**
  * Traffic signals from driving.signals + driving.signalTiming.
@@ -154,44 +163,49 @@ export function stopLineHalfWidthM(roadWidthM?: number): number {
 
 export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel): SignalWorld {
   const group = new THREE.Group(); group.name = 'traffic signals and crossings';
-  const lights: SignalWorld['lights'] = [];
   const markingGeometries: THREE.BufferGeometry[] = [];
   const poleMaterial = material(0x2e3b40, quality, { metalness: 0.5, roughness: 0.45 });
   const housingMaterial = material(0x111b20, quality, { roughness: 0.4 });
   const backboardMaterial = material(0x0d222c, quality, { roughness: 0.5 });
+
+  // 0.5.5: every repeated signal part becomes one InstancedMesh for the whole line.
+  // The head is a rigid body: compose the part matrix as headMatrix * localOffset.
+  const poleMatrices: THREE.Matrix4[] = [];
+  const footMatrices: THREE.Matrix4[] = [];
+  const armMatrices: THREE.Matrix4[] = [];
+  const boardMatrices: THREE.Matrix4[] = [];
+  const housingMatrices: THREE.Matrix4[] = [];
+  const visorMatrices: THREE.Matrix4[] = [];
+  const lampMatrices: [THREE.Matrix4[], THREE.Matrix4[], THREE.Matrix4[]] = [[], [], []];
+  const translation = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z);
+  const head = new THREE.Object3D();
+
   for (const signal of signals) {
     const base = new THREE.Vector3(signal.x, 0, -signal.y);
     const travel = new THREE.Vector3(Math.cos(signal.heading), 0, -Math.sin(signal.heading));
     const right = new THREE.Vector3(Math.sin(signal.heading), 0, Math.cos(signal.heading));
     const stopAlong = Number.isFinite(signal.stopLineDistance) ? signal.stopLineDistance - signal.routeDistance : -8;
     const poleBase = base.clone().addScaledVector(right, 7.0).addScaledVector(travel, 0.6);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 6.3, 8), poleMaterial);
-    pole.position.set(poleBase.x, 3.1, poleBase.z); group.add(pole);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10), housingMaterial);
-    foot.position.set(poleBase.x, 0.16, poleBase.z); group.add(foot);
+    poleMatrices.push(translation(poleBase.x, 3.1, poleBase.z));
+    footMatrices.push(translation(poleBase.x, 0.16, poleBase.z));
     const headCenter = base.clone().addScaledVector(right, 0.9).addScaledVector(travel, 0.4).setY(5.85);
-    group.add(barBetween(poleBase.clone().setY(5.95), headCenter.clone().setY(5.95), 0.14, quality));
-    const head = new THREE.Group();
-    head.name = `signal head:${signal.id}`;
+    const armA = poleBase.clone().setY(5.95), armB = headCenter.clone().setY(5.95);
+    const armDx = armB.x - armA.x, armDz = armB.z - armA.z, armLength = Math.hypot(armDx, armDz) || 0.01;
+    armMatrices.push(new THREE.Matrix4().compose(
+      new THREE.Vector3((armA.x + armB.x) / 2, (armA.y + armB.y) / 2, (armA.z + armB.z) / 2),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-armDz / armLength, armDx / armLength)),
+      new THREE.Vector3(armLength, 1, 1),
+    ));
     head.position.copy(headCenter);
     head.lookAt(headCenter.clone().addScaledVector(travel, -30));
-    const backboard = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.02, 0.07), backboardMaterial);
-    backboard.position.z = -0.16; head.add(backboard);
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.76, 0.28), housingMaterial);
-    head.add(housing);
-    const red = new THREE.MeshBasicMaterial({ color: 0x2b0d0e });
-    const amber = new THREE.MeshBasicMaterial({ color: 0x2b240a });
-    const green = new THREE.MeshBasicMaterial({ color: 0x0b2b15 });
-    const lampGeometry = new THREE.CircleGeometry(0.235, 20);
-    for (const [index, lamp] of [red, amber, green].entries()) {
-      const light = new THREE.Mesh(lampGeometry, lamp);
-      light.position.set(0, 0.57 - index * 0.57, 0.15);
-      head.add(light);
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.26), housingMaterial);
-      visor.position.set(0, 0.57 - index * 0.57 + 0.22, 0.24); head.add(visor);
+    head.updateMatrix();
+    boardMatrices.push(head.matrix.clone().multiply(translation(0, 0, -0.16)));
+    housingMatrices.push(head.matrix.clone());
+    for (let index = 0; index < 3; index++) {
+      const y = 0.57 - index * 0.57;
+      lampMatrices[index].push(head.matrix.clone().multiply(translation(0, y, 0.15)));
+      visorMatrices.push(head.matrix.clone().multiply(translation(0, y + 0.22, 0.24)));
     }
-    group.add(head);
-    lights.push({ signal, red, amber, green });
 
     // 0.4.22：按 GB 5768.3 参数表画停止线与人行横道——停止线 40 cm、距斑马线 2 m，
     // 斑马线 40 cm 线宽 / 60 cm 净距、纵深 5 m（主干路一档）。
@@ -215,12 +229,42 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
       geometryForArrow(arrow, yaw, direction, markingGeometries);
     }
   }
+
+  const instanced = (geometry: THREE.BufferGeometry, partMaterial: THREE.Material, matrices: THREE.Matrix4[], name: string) => {
+    if (!matrices.length) return null;
+    const mesh = new THREE.InstancedMesh(geometry, partMaterial, matrices.length);
+    mesh.name = name;
+    // One object spans the whole line, so per-instance culling is not available.
+    mesh.frustumCulled = false;
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+    return mesh;
+  };
+  instanced(new THREE.CylinderGeometry(0.09, 0.14, 6.3, 8), poleMaterial, poleMatrices, 'signal poles');
+  instanced(new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10), housingMaterial, footMatrices, 'signal feet');
+  instanced(new THREE.BoxGeometry(1, 0.14, 0.14), poleMaterial, armMatrices, 'signal arms');
+  instanced(new THREE.BoxGeometry(1.02, 2.02, 0.07), backboardMaterial, boardMatrices, 'signal backboards');
+  instanced(new THREE.BoxGeometry(0.74, 1.76, 0.28), housingMaterial, housingMatrices, 'signal housings');
+  instanced(new THREE.BoxGeometry(0.58, 0.07, 0.26), housingMaterial, visorMatrices, 'signal visors');
+  const lampGeometry = new THREE.CircleGeometry(0.235, 20);
+  const lampMaterial = () => new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const red = instanced(lampGeometry, lampMaterial(), lampMatrices[0], 'signal red lamps');
+  const amber = instanced(lampGeometry, lampMaterial(), lampMatrices[1], 'signal amber lamps');
+  const green = instanced(lampGeometry, lampMaterial(), lampMatrices[2], 'signal green lamps');
+  if (red && amber && green) {
+    for (let index = 0; index < signals.length; index++) {
+      red.setColorAt(index, DIM_RED); amber.setColorAt(index, DIM_AMBER); green.setColorAt(index, DIM_GREEN);
+    }
+    for (const mesh of [red, amber, green]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
   if (markingGeometries.length) {
     const merged = mergeGeometries(markingGeometries, false);
     markingGeometries.forEach(geometry => geometry.dispose());
     if (merged) { const mesh = new THREE.Mesh(merged, markingMaterial(quality)); mesh.renderOrder = 2; group.add(mesh); }
   }
-  return { group, lights };
+  return { group, signals, red, amber, green, states: signals.map(() => '') };
 }
 function geometryForArrow(arrow: THREE.BufferGeometry, yaw: number, position: THREE.Vector3, out: THREE.BufferGeometry[]) {
   const copy = arrow.clone();
@@ -229,11 +273,26 @@ function geometryForArrow(arrow: THREE.BufferGeometry, yaw: number, position: TH
   copy.translate(position.x, 0.045, position.z);
   out.push(copy);
 }
+const ACTIVE_RED = new THREE.Color(0xff3a30);
+const DIM_RED = new THREE.Color(0x2b0d0e);
+const ACTIVE_AMBER = new THREE.Color(0xffb020);
+const DIM_AMBER = new THREE.Color(0x2b240a);
+const ACTIVE_GREEN = new THREE.Color(0x3df07a);
+const DIM_GREEN = new THREE.Color(0x0b2b15);
+
 export function updateSignalLights(world: SignalWorld, data: DrivingData, elapsedSeconds: number) {
-  for (const { signal, red, amber, green } of world.lights) {
-    const phase = signalPhase(data.signalTiming, signal, elapsedSeconds);
-    red.color.setHex(phase.state === 'red' ? 0xff3a30 : 0x2b0d0e);
-    amber.color.setHex(phase.state === 'amber' ? 0xffb020 : 0x2b240a);
-    green.color.setHex(phase.state === 'green' ? 0x3df07a : 0x0b2b15);
+  const { red, amber, green } = world;
+  if (!red || !amber || !green) return;
+  let changed = false;
+  for (let index = 0; index < world.signals.length; index++) {
+    const state = signalPhase(data.signalTiming, world.signals[index], elapsedSeconds).state;
+    if (world.states[index] === state) continue;
+    world.states[index] = state;
+    red.setColorAt(index, state === 'red' ? ACTIVE_RED : DIM_RED);
+    amber.setColorAt(index, state === 'amber' ? ACTIVE_AMBER : DIM_AMBER);
+    green.setColorAt(index, state === 'green' ? ACTIVE_GREEN : DIM_GREEN);
+    changed = true;
   }
+  if (!changed) return;
+  for (const mesh of [red, amber, green]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 }

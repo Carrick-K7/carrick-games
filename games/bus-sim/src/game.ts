@@ -214,6 +214,9 @@ export class BusGame extends BaseGame {
       setRunning: (running: boolean) => { if (running) this.simulation?.start(); else this.simulation?.pause(); return state(); },
       setMode: (mode: 'auto' | 'manual') => { this.simulation?.setMode(mode); return state(); },
       setView: (view: ViewMode) => { this.controls?.setView(view); return view; },
+      /** Fixed-camera evidence: same orbit for every build before/after comparison. */
+      setOrbit: (yaw: number, pitch: number, zoom: number) => { this.scene?.setOrbit(yaw, pitch, zoom); return this.scene?.getOrbit() ?? null; },
+      getOrbit: () => this.scene?.getOrbit() ?? null,
       setManualInput: (input: Partial<{ throttle: boolean; brake: boolean; left: boolean; right: boolean }>) => { this.simulation?.setManualInput(input); return state(); },
       setSignalConstraint: (enabled: boolean) => { this.simulation?.setSignalConstraint(enabled); return state(); },
       telemetry: () => (this.simulation ? telemetryOf(this.simulation.snapshot()) : null),
