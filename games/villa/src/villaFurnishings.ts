@@ -16,6 +16,7 @@ import type { TeaRoomState } from './villaTeaRoom.js';
 import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, registerVillaSeatCollider, villaRelaxSeat } from './villaSeating.js';
 import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
 import type { VillaPracticalSink } from './villaHomeModel.js';
+import { createVillaLinenShades } from './villaLinenShades.js';
 import type { VillaHomeState } from './villaHome.js';
 import { VILLA_ESTATE_BOUNDS, VILLA_WEST_WALL } from './villaEstateLayout.js';
 import { createVillaAquariumLife } from './villaAquarium.js';
@@ -116,7 +117,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const artMat = mat('#ffffff', .88); artMat.map = createDomesticPrintAtlas();
   const lampGlow = mat('#ffedc5'); lampGlow.emissive.set('#ffc679'); lampGlow.emissiveIntensity = 0.35;
   const roomGlows = new Map<string, THREE.MeshStandardMaterial>();
-  const shades = new Map<string, THREE.MeshStandardMaterial>();
+  const shades = createVillaLinenShades(linen);
   // One source of truth for which room a lamp belongs to, so a resized plan
   // cannot leave a fixture switching the wrong light.
   const roomAt = (p: THREE.Vector3) => villaRoomAt(p as { x: number; y: number; z: number }).id;
@@ -124,7 +125,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     const saved = frame; frame = frame.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationY(yaw)); build(); frame = saved;
   }
   const finishOrigin = new THREE.Vector3();
-  function put(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
+  function put(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, shadeRoom?: string) {
     const transform = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
     if (material === lampGlow) {
       const room = roomAt(new THREE.Vector3(x, y, z).applyMatrix4(frame));
@@ -143,6 +144,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     } else if (sewn && !g.hasAttribute('uv1')) g.setAttribute('uv1',g.getAttribute('uv').clone());
     if (g !== geometry) geometry.dispose(); g.applyMatrix4(frame.clone().multiply(transform));
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(key==='uv1'&&(sewn||stock)) && !(key==='color'&&material.vertexColors)) g.deleteAttribute(key);
+    if (material === linen) shades.chart(g,shadeRoom);
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
     const batch = batches.get(material); if (batch) batch.push(g); else batches.set(material, [g]);
   }
@@ -219,16 +221,11 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   function lamp(tall = false, task = false) {
     const room = roomAt(new THREE.Vector3().setFromMatrixPosition(frame));
     const style = task || room === 'reading-hall' ? 'swing' : room === 'tea-room' ? 'lantern' : !tall ? 'bedside' : 'standard';
-    // Transmitted light in the actual cut linen or paper. Chairs, curtains and
-    // bedding keep their unlit material. Share one shade per switched circuit.
-    let shade = shades.get(room);
-    if(!shade && style!=='swing') {
-      shade=linen.clone(); shade.name=`lamp-shade/${room}`; shade.emissive.set('#ffd19c'); shade.emissiveIntensity=0;
-      shade.emissiveMap=shade.map; shades.set(room,shade);
-    }
+    // Only cloth physically cut for this fitting carries its room circuit.
+    // It stays in the very same textured linen draw as the nonemitting fabric.
     lightFixture({...kit, put(g,m,x,y,z,rx,ry,rz){
       if(m===lampGlow) addPractical?.(room,new THREE.Vector3(x,y,z).applyMatrix4(frame),style==='swing'?'reading':tall?'standing':'bedside');
-      put(g,m===linen && shade ? shade : m,x,y,z,rx,ry,rz);
+      put(g,m,x,y,z,rx,ry,rz,m===linen?room:undefined);
     }},tall,style);
   }
   function artwork(x: number, y: number, z: number, w: number, h: number, tile: PrintTile, yaw = 0) {
@@ -676,7 +673,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     fireLight.intensity = state.fireplace ? (1.8 + night * 5.9) * (.93 + Math.sin(t * 4.8) * .044 + Math.sin(t * 7.3) * .026) : 0;
     const level = (id: string) => state.home?.lightLevels[id] ?? Number(state.roomLights?.[id] !== false);
     for (const [room, glow] of roomGlows) glow.emissiveIntensity = level(room) * (.2 + night * 1.3);
-    for (const [room, shade] of shades) shade.emissiveIntensity = level(room) * night * (room==='guest'||room==='master' ? .21 : .36);
+    shades.update(night,level);
     kitchenLed.emissiveIntensity = level('kitchen') * (.18 + .66 * night);
     aquariumLight.intensity = state.aquariumOn === false ? 0 : 1 + night * 1.1;
     return shadowChanged;

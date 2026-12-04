@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VILLA_INTERIOR_SWATCHES } from './villaInteriorSwatchData.js';
 import { bindMillMaterial } from './villaMillFinish.js';
+import { bindVillaLinenShade } from './villaLinenShades.js';
 import { loadVillaCanvasSwatches, type VillaCanvasSwatchSpec } from './villaSwatchLoader.js';
 
 export const ROOM_FINISH_DATA = { oak: [1024, 256, '#c3a989'], limestone: [1024, 1024, '#cfc3ac'], plaster: [512, 512, '#ded5c6'] } as const;
@@ -43,6 +44,7 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!(m instanceof THREE.MeshStandardMaterial) || seen.has(m)) continue;
       seen.add(m);
+      if (bindVillaLinenShade(m)) continue;
       const k = m.userData.villaInteriorFinish as RoomSwatch, stock = m.userData.villaMillStock;
       if (stock) { bindMillMaterial(m, maps[stock === 'limestone' ? 'limestone' : 'oak'], stock); continue; }
       if (k && roles.includes(k)) { m.map = maps[k]; m.color.set(m.userData.villaInteriorSwatchTint ?? 0xffffff); m.needsUpdate = true; }

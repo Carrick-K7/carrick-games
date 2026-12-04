@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createVillaHome, VILLA_HOME_LIGHTS } from '../src/villaHome.js';
 import { createVillaHomeModel } from '../src/villaHomeModel.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
+import { bindVillaLinenShade, villaShadeCircuit } from '../src/villaLinenShades.js';
 import { VILLA_PATH_LIGHTS, villaPathCircuit } from '../src/villaPathLights.js';
 import { createVillaPathField, VILLA_PATH_FIELD } from '../src/villaPathIrradiance.js';
 import { addSurveyedSun } from '../src/villaSolarSurvey.js';
@@ -47,7 +48,13 @@ afterAll(()=>{
 });
 const vec=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 function surfaces(root:THREE.Object3D){const meshes:THREE.Mesh[]=[];root.traverse(o=>{if(o instanceof THREE.Mesh)meshes.push(o);});return meshes;}
-function shadeIn(room:string){return surfaces(scene).map(o=>o.material).find(m=>!Array.isArray(m)&&m.name===`lamp-shade/${room}`) as THREE.MeshStandardMaterial;}
+function shadeIn(room:string){
+  const materials=surfaces(scene).filter(o=>o.name==='Batched villa details').map(o=>o.material).filter(m=>m instanceof THREE.MeshStandardMaterial && bindVillaLinenShade(m));
+  expect(materials).toHaveLength(1);
+  const shader={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader} as Parameters<THREE.Material['onBeforeCompile']>[0];
+  (materials[0] as THREE.MeshStandardMaterial).onBeforeCompile(shader,{} as THREE.WebGLRenderer);
+  return shader.uniforms.villaClothLevels.value[villaShadeCircuit(room)] as number;
+}
 
 describe('Villa night optics, field and existing lamp budget',()=>{
   it('fits each directed centre inside its actual recessed lens; the view from above sees opaque metal',()=>{
@@ -156,6 +163,20 @@ describe('Villa night optics, field and existing lamp budget',()=>{
     }
     expect(slots.every(l=>!l.intensity||l.userData.room!=='garden')).toBe(true);
   });
+  it('marks exactly the triangles beside the seven rooms’ actual shaded bulbs, leaving all other linen dark',()=>{
+    const batched=surfaces(scene).filter(m=>m.name==='Batched villa details');expect(batched.length).toBeLessThanOrEqual(41);
+    const linen=batched.filter(m=>m.material instanceof THREE.MeshStandardMaterial && bindVillaLinenShade(m.material));expect(linen).toHaveLength(1);
+    const m=linen[0], g=m.geometry, pos=g.getAttribute('position'), ids=g.getAttribute('uv1');expect(ids.count).toBe(pos.count);
+    const unique=new Set<number>();let neutral=0, mixed=false, furthest=0;
+    for(let i=0;i<pos.count;i+=3){const id=ids.getX(i);mixed ||= ids.getX(i+1)!==id || ids.getX(i+2)!==id;
+      if(id===0){neutral++;continue;}unique.add(id);
+      const room=VILLA_HOME_LIGHTS[id-1].id;const bulbs=points.filter(q=>q.room===room);
+      for(let j=i;j<i+3;j++){const p=new THREE.Vector3().fromBufferAttribute(pos,j);furthest=Math.max(furthest,Math.min(...bulbs.map(q=>q.position.distanceTo(p))));}
+    }
+    expect(mixed).toBe(false);expect(furthest).toBeLessThan(.50);expect(neutral).toBeGreaterThan(500);
+    expect(unique).toEqual(new Set(['living','master','guest','tea-room','utility','cinema','massage'].map(villaShadeCircuit)));
+    expect(surfaces(scene).filter(o=>o.material===m.material)).toEqual([m]);
+  });
   it('uses the actual positioned floor, dining and bedside bulbs and leaves the hearth, aquarium and sleeping corners independent',()=>{
     const state=createVillaHome(), eye=vec(-10.3,1.65,4.8);state.darkness=1;state.rain=0;
     expect(points.filter(p=>p.kind==='pendant')).toHaveLength(3);
@@ -168,7 +189,7 @@ describe('Villa night optics, field and existing lamp budget',()=>{
     const floorLamp=points.find(p=>p.room==='living'&&p.kind==='standing')!;
     expect(slots.some(s=>s.intensity>1 && s.userData.kind==='practical' && s.position.equals(floorLamp.position))).toBe(true);
     expect(slots.filter(s=>s.intensity>0).every(s=>s.userData.kind!=='path')).toBe(true);
-    expect(shadeIn('living').emissiveIntensity).toBeGreaterThan(.29);expect(shadeIn('master').emissiveIntensity).toBeLessThan(.25);
+    expect(shadeIn('living')).toBeGreaterThan(.29);expect(shadeIn('master')).toBeLessThan(.25);
     // Exactly the inverse-square distance window & receiver cosine used by THREE.
     const incident=(l:THREE.PointLight,x:number,y:number,z:number)=>{const d=l.position.distanceTo(vec(x,y,z));
       return l.intensity/Math.max(.01,d**l.decay)*Math.max(0,1-(d/l.distance)**4)**2*Math.max(0,(l.position.y-y)/d);};
@@ -179,7 +200,7 @@ describe('Villa night optics, field and existing lamp budget',()=>{
     const near=incident(light,-10,.20,1.38), far=incident(light,-10,.01,4.5);
     expect(near).toBeGreaterThan(3);expect(near).toBeGreaterThan(20*far);expect(incident(light,-10,0,7)).toBe(0);
     for(const key of Object.keys(state.lightLevels)) {state.lightLevels[key]=0;state.roomLights[key]=false;}live(true);
-    expect(slots.every(s=>s.intensity===0)).toBe(true);expect(shadeIn('living').emissiveIntensity).toBe(0);
+    expect(slots.every(s=>s.intensity===0)).toBe(true);expect(shadeIn('living')).toBe(0);
     expect(light.intensity).toBeGreaterThan(6);expect(aquarium.intensity).toBe(0);
     live(false);expect(light.intensity).toBe(0);expect(slots.map(l=>l.uuid)).toEqual(all);
     if(process.env.VILLA_NIGHT_REPORT)console.info('Hearth incident at flagstone / far parquet:',near,far,'; master bedside / far corner:',pillowSide,farCorner,'; authored practical bulbs:',points.length);
