@@ -415,3 +415,10 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .hud-bar .hud-slope { display: none; }
   .hud-bar .hud-door { display: none; }
 }
+
+/* 0.7.0 页面化第一页：暂停浮层（浅色、一处 teal 主按钮） */
+.pause-overlay { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.pause-card { pointer-events: auto; width: min(360px, calc(100% - 32px)); padding: 24px; border-radius: 12px; background: #fff; color: #111315; border: 1px solid rgba(17, 19, 21, .1); }
+.pause-title { margin: 0 0 6px; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.01em; }
+.pause-hint { margin: 0 0 20px; font-size: 12px; line-height: 18px; color: #6b7280; }
+.pause-resume { min-height: 44px; padding: 0 28px; border: 0; border-radius: 12px; background: #0d9488; color: #fff; font-size: 14px; font-weight: 600; }

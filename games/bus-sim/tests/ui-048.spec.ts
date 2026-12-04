@@ -378,3 +378,23 @@ test('A2 adjacent: quality rebuilds keep the active line livery', async ({ page 
   writeFileSync(join(evidenceDir, 'livery-switch.json'), JSON.stringify(samples, null, 2));
   await page.screenshot({ path: join(evidenceDir, 'livery-after-quality.png') });
 });
+
+test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 button', async ({ page }) => {
+  await boot(page);
+  // The overlay only replaces the mid-trip pause prompt, so start the trip and wait until the bus moved.
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true));
+  await page.waitForFunction(() => {
+    const state = window.__CARRICK_BUS_SIM_AUDIT__!.getState() as unknown as { travelledMeters?: number };
+    return (state.travelledMeters ?? 0) > 1;
+  }, undefined, { timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  const overlay = page.locator('[data-bus="pause-overlay"]');
+  await expect(overlay).toBeVisible();
+  await expect(page.locator('[data-bus="resume"]')).toHaveText('继续');
+  // The pause prompt stays for screen readers and existing contracts, but the overlay is the new page.
+  await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
+  await page.locator('[data-bus="resume"]').click();
+  await expect(overlay).toBeHidden();
+  const resumed = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.pauseState());
+  expect(resumed.paused, '继续 resumes the trip').toBe(false);
+});

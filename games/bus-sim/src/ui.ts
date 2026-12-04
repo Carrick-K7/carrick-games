@@ -52,6 +52,7 @@ export class BusControls {
     mode: HTMLElement; signal: HTMLElement; door: HTMLElement; road: HTMLElement; slope: HTMLElement;
     dock: HTMLElement; toggle: HTMLButtonElement; toggleLabel: HTMLElement; quality: HTMLSelectElement;
     constraint: HTMLInputElement; manualPad: HTMLElement; signalOption: HTMLElement; reset: HTMLButtonElement;
+    pauseOverlay: HTMLElement; resume: HTMLButtonElement;
   };
   private held = new Set<string>();
   private lastLabelUpdate = 0;
@@ -140,6 +141,13 @@ export class BusControls {
             </button>
           </div>
         </div>
+        <div class="pause-overlay" data-bus="pause-overlay" hidden>
+          <section class="pause-card" role="dialog" aria-modal="false" aria-labelledby="bus-pause-title">
+            <h2 class="pause-title" id="bus-pause-title">暂停</h2>
+            <p class="pause-hint">按 Esc 或点「继续」恢复行驶</p>
+            <button type="button" class="pause-resume" data-bus="resume">继续</button>
+          </section>
+        </div>
         <div class="manual-pad" hidden aria-label="手动驾驶">
           <button type="button" data-manual="left" aria-label="向左转向">←</button>
           <button type="button" data-manual="throttle" aria-label="加速（W）">加速 W</button>
@@ -173,6 +181,7 @@ export class BusControls {
       manualPad: mount.querySelector<HTMLElement>('.manual-pad')!,
       signalOption: mount.querySelector<HTMLElement>('.signal-option')!,
       reset: q<HTMLButtonElement>('reset'),
+      pauseOverlay: q('pause-overlay'), resume: q<HTMLButtonElement>('resume'),
     };
     this.refs.quality.value = scene.getQuality();
     this.refs.toggle.onclick = () => {
@@ -181,6 +190,11 @@ export class BusControls {
       this.update(this.simulation.snapshot());
     };
     this.refs.reset.onclick = () => { this.simulation.reset(); this.scene.resetPerformance(); this.setView('follow'); this.update(this.simulation.snapshot()); };
+    this.refs.resume.onclick = () => {
+      if (options.onTogglePause) options.onTogglePause('button');
+      else this.simulation.start();
+      this.update(this.simulation.snapshot());
+    };
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
@@ -274,6 +288,7 @@ export class BusControls {
     // 玩家会以为车还在跑、按刹车没反应。起步过一次再暂停写「继续」，并给暂停提示。
     const pausedMidTrip = !snapshot.running && !snapshot.finished && snapshot.travelledMeters > 0.5;
     this.hud.dataset.paused = String(pausedMidTrip);
+    this.refs.pauseOverlay.hidden = !pausedMidTrip;
     const toggleText = snapshot.finished ? '已完成' : snapshot.running ? (doors.interlock ? '停站中' : '暂停') : pausedMidTrip ? '继续' : '发车';
     this.refs.toggleLabel.textContent = toggleText;
     this.refs.toggle.setAttribute('aria-label', toggleText);
