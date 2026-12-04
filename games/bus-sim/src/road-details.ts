@@ -10,7 +10,7 @@ import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSur
 import { planStreetFurniture } from './street-furniture';
 import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
 import { recordExtrasDetail } from './long-tasks';
-import { SURFACE_NOISE_TILE_M, surfaceNoiseRange, type Look } from './atmosphere';
+import { SURFACE_NOISE_TILE_M, surfaceNoiseFor, surfaceNoiseRange, type Look } from './atmosphere';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -119,7 +119,7 @@ function material(kind: MaterialKind, quality: QualityLevel) {
   // 700 m overview without ever floating it above the road.
   const factor = kind === 'white' || kind === 'yellow' ? -4 : kind === 'asphalt' ? 1 : kind === 'asphalt-base' ? 2 : 0;
   if (factor) { result.polygonOffset = true; result.polygonOffsetFactor = factor; result.polygonOffsetUnits = factor; }
-  if (surfaceLook === 'rich' && (kind === 'asphalt' || kind === 'asphalt-base')) {
+  if (surfaceNoiseFor(quality, surfaceLook) && (kind === 'asphalt' || kind === 'asphalt-base')) {
     const noise = surfaceNoiseTexture();
     if (noise) {
       const textured = result as THREE.MeshStandardMaterial;

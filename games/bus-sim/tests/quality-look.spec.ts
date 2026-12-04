@@ -50,13 +50,15 @@ test('the richer look is the default path', async ({ page }) => {
   expect(audit.lighting.look).toBe('rich');
   expect(audit.lighting.fog.exp2).toBe(true);
   expect(audit.lighting.fog.density).toBeGreaterThan(0);
-  expect(audit.lighting.surfaceNoise).toBe(true);
+  // The machine default is `low`, which keeps flat surfaces so the software renderer holds its frame rate.
+  expect(audit.lighting.surfaceNoise).toBe(audit.quality !== 'low');
   expect(audit.lighting.sunIntensity).toBeGreaterThan(2.55);
   expect(audit.lighting.hemiIntensity).toBeLessThan(0.9);
 
   await setQuality(page, 'high');
   const high = await scene(page);
   expect(high.lighting.shadows).toMatchObject({ enabled: true, mapSize: 2048 });
+  expect(high.lighting.surfaceNoise).toBe(true);
   const graphics = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { diagnostics: () => { graphics: { sunCastShadow: boolean; shadowMapAllocated: boolean; shadows: boolean } } } }).__CARRICK_BUS_SIM_AUDIT__.diagnostics().graphics);
   expect(graphics.shadows).toBe(true);
   expect(graphics.sunCastShadow).toBe(true);
@@ -98,6 +100,7 @@ test('the low tier never pays for a shadow map and still drives', async ({ page 
   const audit = await scene(page);
   expect(audit.lighting.look).toBe('rich');
   expect(audit.lighting.shadows.enabled).toBe(false);
+  expect(audit.lighting.surfaceNoise).toBe(false);
   const graphics = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { diagnostics: () => { graphics: { sunCastShadow: boolean; shadowMapAllocated: boolean } } } }).__CARRICK_BUS_SIM_AUDIT__.diagnostics().graphics);
   expect(graphics.sunCastShadow).toBe(false);
   expect(graphics.shadowMapAllocated).toBe(false);

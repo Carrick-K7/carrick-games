@@ -129,6 +129,14 @@ export function sunUvFor(look: Look): { u: number; v: number } {
   return { u, v: 1 - theta / Math.PI };
 }
 
+/**
+ * 沥青 / 地面噪声只给 medium 及以上。low 是软件渲染兜底档：实测贴图采样让它在 CI 的
+ * SwiftShader 上 15 s 只跑 36.6 m（门禁 >40 m），所以 low 保持纯色。
+ */
+export function surfaceNoiseFor(quality: QualityLevel, look: Look): boolean {
+  return look === 'rich' && quality !== 'low';
+}
+
 /** 沥青 / 地面噪声贴图的一个周期覆盖多少米。 */
 export const SURFACE_NOISE_TILE_M = 9;
 
