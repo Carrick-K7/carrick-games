@@ -62,11 +62,11 @@ test('signals are instanced and stops stay auditable on all six combinations', a
     await settle(page);
     const scene = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { loadingAudit: () => { scene: SceneAudit } } }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene);
     expect(scene.signals, `${line} signal inventory`).not.toBeNull();
-    // six repeated parts + three lens colours; one merged markings mesh is a plain Mesh.
-    expect(scene.signals!.instancedMeshes, `${line} instanced signal parts`).toBe(9);
+    // 0.6.4: one merged structure mesh + three lens InstancedMeshes.
+    expect(scene.signals!.instancedMeshes, `${line} instanced signal parts`).toBe(3);
     expect(scene.signals!.count, `${line} signal count`).toBeGreaterThan(0);
     expect(scene.signals!.lampCounts).toEqual([scene.signals!.count, scene.signals!.count, scene.signals!.count]);
-    expect(scene.render.inventory.signals, `${line} signal draw units`).toBe(10);
+    expect(scene.render.inventory.signals, `${line} signal draw units`).toBe(5);
     expect(scene.render.drawCalls, `${line} draw calls`).toBeGreaterThan(0);
     const audit = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { stopAudit: () => StopAudit } }).__CARRICK_BUS_SIM_AUDIT__.stopAudit());
     // The route start does not necessarily have a stop in the loaded detail ring

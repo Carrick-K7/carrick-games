@@ -56,16 +56,19 @@ describe('0.5.5 signal instancing', () => {
     crossGreenSeconds: 20, crossAmberSeconds: 5, source: 'test',
   };
 
-  it('one InstancedMesh per repeated part instead of one mesh per signal', () => {
+  it('merges the six structural parts and keeps one InstancedMesh per lens colour', () => {
     const world = buildSignalWorld(signals, 'low');
     const instanced = world.group.children.filter(child => (child as THREE.InstancedMesh).isInstancedMesh);
-    // 6 structural parts (pole/foot/arm/backboard/housing/visor) + 3 lamp colours.
-    expect(instanced).toHaveLength(9);
+    // 0.6.4: the pole/foot/arm/backboard/housing/visor are one merged structure mesh;
+    // only the three lens colours stay instanced (their state is per signal).
+    expect(instanced).toHaveLength(3);
     expect(world.red?.count).toBe(signals.length);
     expect(world.amber?.count).toBe(signals.length);
     expect(world.green?.count).toBe(signals.length);
-    // One merged marking mesh for all crossings.
-    expect(world.group.children.filter(child => (child as THREE.Mesh).isMesh && !(child as THREE.InstancedMesh).isInstancedMesh)).toHaveLength(1);
+    // One merged structure mesh + one merged marking mesh for all crossings.
+    const plain = world.group.children.filter(child => (child as THREE.Mesh).isMesh && !(child as THREE.InstancedMesh).isInstancedMesh);
+    expect(plain).toHaveLength(2);
+    expect(plain.some(child => child.name === 'signal structure')).toBe(true);
   });
 
   it('a phase change writes instance colours, a steady phase writes nothing', () => {
@@ -90,9 +93,9 @@ describe('0.5.5 signal instancing', () => {
   it('reuses the shared material library instead of allocating per build', () => {
     const a = buildSignalWorld(signals, 'low');
     const b = buildSignalWorld(signals, 'low');
-    const poleOf = (world: ReturnType<typeof buildSignalWorld>) => world.group.children.find(child => child.name === 'signal poles') as THREE.Mesh;
-    expect(poleOf(a).material).toBe(poleOf(b).material);
-    expect((poleOf(a).material as THREE.Material).userData.shared).toBe(true);
+    const structureOf = (world: ReturnType<typeof buildSignalWorld>) => world.group.children.find(child => child.name === 'signal structure') as THREE.Mesh;
+    expect(structureOf(a).material).toBe(structureOf(b).material);
+    expect((structureOf(a).material as THREE.Material).userData.shared).toBe(true);
   });
 });
 

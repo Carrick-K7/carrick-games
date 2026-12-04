@@ -31,6 +31,9 @@ import { crossLabelPlan } from './cross-labels';
 import { DetailLayerController } from './lod';
 import { HAZE_COLOR, fogFor, isLook, lightingFor, shadowFor, shadowTexelM, skyStopsFor, sunDirectionFor, sunOffsetFor, sunUvFor, surfaceNoiseFor, type Look } from './atmosphere';
 
+/** 0.6.4: base chunks are batched per 4×4 chunk block (2 km) so a follow camera can cull. */
+const BASE_BLOCK_CHUNKS = 4;
+
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
   frames: number;
@@ -151,7 +154,17 @@ export class BusScene {
    * changes (chunk loads are tens of seconds apart while driving and a base layer is small).
    * The chunk groups stay in the scene as anchors for the near detail layer.
    */
-  private readonly baseBatches = new Map<string, { material: THREE.Material; mesh: THREE.Mesh; geometries: Map<string, THREE.BufferGeometry[]>; owned: THREE.BufferGeometry | null }>();
+  private readonly baseBatches = new Map<string, {
+    material: THREE.Material;
+    mesh: THREE.Mesh;
+    /** Pavement blocks and furniture classes bake each piece's colour into vertex colours. */
+    vertexColors: boolean;
+    /** Building batches keep their window-band UVs; pavement batches drop them. */
+    keepUv: boolean;
+    geometries: Map<string, Array<{ geometry: THREE.BufferGeometry; color: THREE.Color }>>;
+    owned: THREE.BufferGeometry | null;
+  }>();
+  private readonly baseBatchMaterials = new Map<string, THREE.Material>();
   private readonly dirtyBaseBatches = new Set<string>();
   /** 0.5.4: `layered` (default) keeps the base resident and adds near detail as a child
    *  layer; `legacy` restores the 0.5.3 single-build tier for A/B (`?lod=legacy`). */
@@ -2347,31 +2360,89 @@ export class BusScene {
    * material carry them. Geometry ownership moves to the batch; the chunk group stays as
    * the anchor the near detail layer attaches to.
    */
+  /**
+   * 0.6.4: base chunk meshes are batched by spatial block (2 km) and surface category, so a
+   * follow-camera frame no longer rasterises every resident chunk. Furniture classes
+   * (buildings, merged stop parts) are merged per class across the resident set. Batches are
+   * rebuilt once per frame after chunk changes; chunk groups stay as the detail-layer anchor.
+   */
   private absorbBaseChunk(group: THREE.Group, key: string) {
+    const [gx, gy] = key.split(',').map(Number);
+    const block = `${Math.floor(gx / BASE_BLOCK_CHUNKS)},${Math.floor(gy / BASE_BLOCK_CHUNKS)}`;
+    const lambert = QUALITY[this.quality].materialTier === 'lambert';
     for (const child of [...group.children]) {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material)) continue;
       const material = mesh.material as THREE.Material;
       if (!material) continue;
-      const id = material.uuid;
+      const named = mesh.name || '';
+      const category = surfaceMeshCategory(named);
+      let id: string;
+      let batchMaterial = material;
+      let vertexColors = false;
+      let keepUv = false;
+      if (lambert && (category === 'road' || category === 'paint' || category === 'sidewalk')) {
+        id = `paved|${block}|${category}`;
+        batchMaterial = this.baseBatchMaterial(`paved|${category}`);
+        vertexColors = true;
+      } else if (named.startsWith('buildings ')) {
+        id = 'furniture|buildings';
+        batchMaterial = this.baseBatchMaterial('furniture|buildings', material);
+        vertexColors = true;
+        keepUv = Boolean((material as THREE.MeshBasicMaterial).map);
+      } else if (named.startsWith('merged stop part ')) {
+        id = 'furniture|stops';
+        batchMaterial = this.baseBatchMaterial('furniture|stops');
+        vertexColors = true;
+      } else {
+        id = `mat|${material.uuid}`;
+      }
       let batch = this.baseBatches.get(id);
       if (!batch) {
-        const batchMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-        batchMesh.name = `500m chunk batch ${mesh.name || 'surface'}`;
-        batchMesh.userData.coverageCategory = surfaceMeshCategory(mesh.name) ?? 'other';
+        const batchMesh = new THREE.Mesh(new THREE.BufferGeometry(), batchMaterial);
+        const label = vertexColors ? (id.startsWith('paved|') ? `500m chunk batch ${id.split('|')[2]}` : `500m chunk batch ${id.split('|')[1]}`) : `500m chunk batch ${named || 'surface'}`;
+        batchMesh.name = label;
+        batchMesh.userData.coverageCategory = vertexColors
+          ? (id.startsWith('paved|') ? category : (id === 'furniture|buildings' ? 'building' : 'furniture'))
+          : (category ?? 'other');
         batchMesh.matrixAutoUpdate = false;
         setShadow(batchMesh, this.shadowsOn);
         if (this.auditing || this.loadingIdentity) this.paintCoverage(batchMesh);
         this.scene.add(batchMesh);
-        batch = { material, mesh: batchMesh, geometries: new Map(), owned: null };
+        batch = { material: batchMaterial, mesh: batchMesh, vertexColors, keepUv, geometries: new Map(), owned: null };
         this.baseBatches.set(id, batch);
       }
       const list = batch.geometries.get(key) ?? [];
-      list.push(mesh.geometry);
+      const color = (material as THREE.MeshStandardMaterial).color ?? new THREE.Color(0xffffff);
+      list.push({ geometry: mesh.geometry, color: color.clone() });
       batch.geometries.set(key, list);
       mesh.removeFromParent();
       this.dirtyBaseBatches.add(id);
     }
+  }
+
+  /** Class materials for the batched pavement / furniture meshes (one draw per class+block). */
+  private baseBatchMaterial(key: string, template?: THREE.Material): THREE.Material {
+    const cacheKey = `${key}|${this.quality}|${this.look}`;
+    const cached = this.baseBatchMaterials.get(cacheKey);
+    if (cached) return cached;
+    const settings = QUALITY[this.quality];
+    let created: THREE.Material;
+    if (template) {
+      // Building batches keep the window-band map (and its UVs); the colour is per vertex.
+      const clone = template.clone() as THREE.MeshStandardMaterial;
+      clone.vertexColors = true;
+      clone.color.setHex(0xffffff);
+      clone.userData.shared = true;
+      this.baseBatchMaterials.set(cacheKey, clone);
+      return clone;
+    }
+    if (settings.materialTier === 'lambert') created = new THREE.MeshLambertMaterial({ vertexColors: true });
+    else created = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, envMapIntensity: settings.environmentIntensity });
+    if (key === 'paved|paint') { created.polygonOffset = true; created.polygonOffsetFactor = -4; created.polygonOffsetUnits = -4; }
+    created.userData.shared = true;
+    this.baseBatchMaterials.set(cacheKey, created);
+    return created;
   }
 
   /** Drop one chunk's contribution; the batch mesh disappears once nothing is left. */
@@ -2380,12 +2451,12 @@ export class BusScene {
       const list = batch.geometries.get(key);
       if (!list) continue;
       batch.geometries.delete(key);
-      for (const geometry of list) geometry.dispose();
+      for (const piece of list) piece.geometry.dispose();
       this.dirtyBaseBatches.add(id);
     }
   }
 
-  /** Rebuild dirty base batches once per frame: one merged geometry per material. */
+  /** Rebuild dirty base batches once per frame. */
   private rebuildBaseBatches() {
     if (!this.dirtyBaseBatches.size) return;
     for (const id of [...this.dirtyBaseBatches]) {
@@ -2400,9 +2471,30 @@ export class BusScene {
         this.baseBatches.delete(id);
         continue;
       }
-      if (pieces.length === 1) { batch.mesh.geometry = pieces[0]; continue; }
-      const merged = mergeGeometries(pieces, false);
-      if (!merged) { batch.mesh.geometry = pieces[0]; continue; } // never take the road down
+      if (pieces.length === 1) { batch.mesh.geometry = pieces[0].geometry; continue; }
+      const prepared: THREE.BufferGeometry[] = [];
+      for (const piece of pieces) {
+        const geometry = piece.geometry.clone();
+        const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+        if (flat !== geometry) geometry.dispose();
+        for (const attribute of Object.keys(flat.attributes)) {
+          if (attribute === 'position' || attribute === 'normal') continue;
+          if (batch.keepUv && attribute === 'uv' && flat.getAttribute('uv')) continue;
+          flat.deleteAttribute(attribute);
+        }
+        if (batch.vertexColors) {
+          const count = flat.getAttribute('position').count;
+          const colours = new Float32Array(count * 3);
+          for (let index = 0; index < count; index++) {
+            colours[index * 3] = piece.color.r; colours[index * 3 + 1] = piece.color.g; colours[index * 3 + 2] = piece.color.b;
+          }
+          flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+        }
+        prepared.push(flat);
+      }
+      const merged = mergeGeometries(prepared, false);
+      for (const geometry of prepared) geometry.dispose();
+      if (!merged) { batch.mesh.geometry = pieces[0].geometry; continue; } // never take the road down
       merged.computeBoundingSphere();
       batch.owned = merged;
       batch.mesh.geometry = merged;
@@ -2413,11 +2505,12 @@ export class BusScene {
     for (const batch of this.baseBatches.values()) {
       this.scene.remove(batch.mesh);
       batch.owned?.dispose();
-      for (const list of batch.geometries.values()) for (const geometry of list) geometry.dispose();
+      for (const list of batch.geometries.values()) for (const piece of list) piece.geometry.dispose();
       batch.mesh.geometry.dispose();
     }
     this.baseBatches.clear();
     this.dirtyBaseBatches.clear();
+    this.baseBatchMaterials.clear();
   }
 
   private landmarkHeadings() {
@@ -2856,7 +2949,7 @@ export class BusScene {
    * extra frame into the renderer canvas and leaves the loop untouched.
    */
   drawAttribution() {
-    const counts2: Record<string, { draws: number; meshes: number; triangles: number }> = {};
+    const counts2: Record<string, { draws: number; meshes: number; triangles: number; names?: string[] }> = {};
     const previous: Array<[THREE.Mesh, THREE.Mesh['onBeforeRender']]> = [];
     const bucketOf = (object: THREE.Object3D) => {
       let top: THREE.Object3D = object;
@@ -2879,6 +2972,7 @@ export class BusScene {
       const triangles = geometry ? Math.round((geometry.index ? geometry.index.count : geometry.getAttribute('position')?.count ?? 0) / 3) : 0;
       const entry = counts2[bucket] ?? (counts2[bucket] = { draws: 0, meshes: 0, triangles: 0 });
       entry.meshes += 1; entry.triangles += triangles;
+      if (bucket === 'baseChunk') (entry.names ??= []).push(`${mesh.name}#${(mesh.material as THREE.Material).uuid.slice(0, 4)}`);
       const handler = () => { entry.draws += 1; };
       previous.push([mesh, mesh.onBeforeRender]);
       mesh.onBeforeRender = handler;
