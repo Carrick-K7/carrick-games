@@ -3,7 +3,7 @@ import { QUALITY, type QualityLevel } from '../src/quality';
 import {
   FLAT_SKY_STOPS, FLAT_SUN_OFFSET, HAZE_COLOR, RICH_SKY_STOPS, RICH_SUN_OFFSET,
   fogFor, isLook, lightingFor, mulberry32, shadowFor, shadowTexelM, skyStopsFor,
-  sunDirectionFor, sunOffsetFor, sunUvFor, surfaceNoiseRange, tileableNoise,
+  sunDirectionFor, sunOffsetFor, sunUvFor, surfaceNoiseFor, surfaceNoiseRange, tileableNoise,
 } from '../src/atmosphere';
 
 const LEVELS: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
@@ -106,6 +106,15 @@ describe('0.6.0 atmosphere', () => {
 });
 
 describe('0.6.0 surface noise', () => {
+  it('never reaches the low tier, which is the software-rendering fallback', () => {
+    expect(surfaceNoiseFor('low', 'rich')).toBe(false);
+    expect(surfaceNoiseFor('low', 'flat')).toBe(false);
+    expect(surfaceNoiseFor('medium', 'rich')).toBe(true);
+    expect(surfaceNoiseFor('high', 'rich')).toBe(true);
+    expect(surfaceNoiseFor('ultra', 'rich')).toBe(true);
+    for (const level of ['medium', 'high', 'ultra'] as const) expect(surfaceNoiseFor(level, 'flat')).toBe(false);
+  });
+
   it('is deterministic, bounded and actually varies', () => {
     const a = surfaceNoiseRange(64), b = surfaceNoiseRange(64);
     expect(Array.from(a.data)).toEqual(Array.from(b.data));

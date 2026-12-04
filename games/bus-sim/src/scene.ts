@@ -29,7 +29,7 @@ import { roadLabelPlan } from './road-labels';
 import { BuildingNameIndex } from './building-labels';
 import { crossLabelPlan } from './cross-labels';
 import { DetailLayerController } from './lod';
-import { HAZE_COLOR, fogFor, isLook, lightingFor, shadowFor, shadowTexelM, skyStopsFor, sunDirectionFor, sunOffsetFor, sunUvFor, type Look } from './atmosphere';
+import { HAZE_COLOR, fogFor, isLook, lightingFor, shadowFor, shadowTexelM, skyStopsFor, sunDirectionFor, sunOffsetFor, sunUvFor, surfaceNoiseFor, type Look } from './atmosphere';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -385,7 +385,7 @@ export class BusScene {
     const material = QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
       ? new THREE.MeshLambertMaterial({ color: 0x6f9067 })
       : new THREE.MeshStandardMaterial({ color: 0x6f9067, roughness: 0.97, metalness: 0 });
-    const noise = this.look === 'rich' ? surfaceNoiseTexture() : null;
+    const noise = surfaceNoiseFor(level, this.look) ? surfaceNoiseTexture() : null;
     if (noise && this.groundGeometry) {
       // 地面是整张平面（UV 0..1），按 40 m 一个周期平铺，比沥青的 9 m 粗，远看不花。
       const tile = noise.clone();
@@ -2525,7 +2525,7 @@ export class BusScene {
       sunElevationDeg: Math.round(Math.asin(this.sunDirection.y) * 180 / Math.PI * 10) / 10,
       fog: { exp2: fog.exp2, density: fog.density, near: fog.near, far: fog.far, color: fog.color },
       shadows: { enabled: shadow.enabled, mapSize: shadow.mapSize, radius: shadow.radius },
-      surfaceNoise: this.look === 'rich',
+      surfaceNoise: surfaceNoiseFor(this.quality, this.look),
     };
   }
 
