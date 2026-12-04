@@ -33,6 +33,12 @@ export interface SignalSnapshot {
   remainingSeconds: number;
   source: string;
 }
+export type DoorAction = 'open' | 'close';
+export interface DoorActionResult {
+  ok: boolean;
+  reason: 'opened' | 'closed' | 'not-at-stop' | 'moving' | 'already-open' | 'already-closed' | 'closing';
+}
+
 export interface BusSnapshot {
   distance: number;
   travelledMeters: number;
@@ -229,6 +235,27 @@ export class BusSimulation {
   setManualInput(input: Partial<ManualInput>) {
     this.manualInput = { ...this.manualInput, ...input };
   }
+  /**
+   * 0.7.3 manual doors. `open` only at a settled stop (doorStation set, speed 0, settle
+   * finished); `close` also works in auto mode to close early during the dwell. The
+   * interlock itself is unchanged: while doorStation is set or any leaf is open, the bus
+   * cannot move (updateDoors pins speed 0 and returns before the drive update).
+   */
+  operateDoors(action: DoorAction): DoorActionResult {
+    if (action === 'open') {
+      if (this.doorStation === null) return { ok: false, reason: 'not-at-stop' };
+      if (this.speed > 0.05 || this.doorSettle > 0) return { ok: false, reason: 'moving' };
+      if (this.doorState !== 'closed') return { ok: false, reason: 'already-open' };
+      this.doorState = 'opening';
+      return { ok: true, reason: 'opened' };
+    }
+    if (this.doorState === 'closed') return { ok: false, reason: 'already-closed' };
+    if (this.doorState === 'closing') return { ok: false, reason: 'closing' };
+    this.doorState = 'closing';
+    this.doorHold = 0;
+    return { ok: true, reason: 'closed' };
+  }
+
   setSignalConstraint(enabled: boolean) { this.signalConstraint = enabled; }
   /** Evidence/test hook: place the bus at a route mileage without changing routes. */
   jumpTo(distance: number) {
@@ -365,7 +392,11 @@ export class BusSimulation {
     if (this.doorStation === null) return;
     this.speed = 0; this.throttlePedal = 0; this.brakePedal = 1;
     if (this.doorSettle > 0) { this.doorSettle = Math.max(0, this.doorSettle - dt); return; }
-    if (this.doorState === 'closed') { this.doorState = 'opening'; return; }
+    if (this.doorState === 'closed') {
+      // 0.7.3: auto arrival opens the doors; manual mode waits for the player's O key.
+      if (this.mode === 'auto') this.doorState = 'opening';
+      return;
+    }
     if (this.doorState === 'opening') {
       this.doorFront = Math.min(1, this.doorFront + dt / K8_DYNAMICS.doorOpenSeconds);
       if (this.doorFront > 0.18) this.doorMiddle = Math.min(1, this.doorMiddle + dt / K8_DYNAMICS.doorOpenSeconds);
@@ -373,6 +404,8 @@ export class BusSimulation {
       return;
     }
     if (this.doorState === 'open') {
+      // Manual mode leaves the doors open until P; auto mode keeps the dwell timer.
+      if (this.mode !== 'auto') return;
       this.doorHold = Math.max(0, this.doorHold - dt);
       if (this.doorHold === 0) this.doorState = 'closing';
       return;

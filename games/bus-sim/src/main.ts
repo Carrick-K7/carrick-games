@@ -147,6 +147,7 @@ async function bootstrap() {
     if (!down) return;
     if (event.key === ' ') { event.preventDefault(); simulation?.toggle(); if (simulation) updateHud(simulation.snapshot(), true); }
     else if (key === 'r') { simulation?.reset(); scene?.resetPerformance(); controls?.setView('follow'); if (simulation) updateHud(simulation.snapshot(), true); }
+    else if (key === 'o' || key === 'p') { event.preventDefault(); simulation?.operateDoors(key === 'o' ? 'open' : 'close'); if (simulation) updateHud(simulation.snapshot(), true); }
     else if (['1', '2', '3'].includes(event.key)) controls?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
   };
   window.addEventListener('keydown', event => keyboard(event, true));

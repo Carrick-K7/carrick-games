@@ -56,6 +56,14 @@
         ],
         "action": "Manual steering",
         "actionZh": "手动转向"
+      },
+      {
+        "keys": [
+          "O",
+          "P"
+        ],
+        "action": "Open / close doors (manual mode, or close early in auto)",
+        "actionZh": "开门 / 关门（手动模式，或自动模式提前关）"
       }
     ],
     "touch": [

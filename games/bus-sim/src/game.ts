@@ -162,6 +162,18 @@ export class BusGame extends BaseGame {
       this.togglePause('escape');
       return;
     }
+    // 0.7.3: O/P work even when focus is on a control (like W/S/A/D), but never inside
+    // a text/select field. They are explicit keydowns: no repeat, no auto-fire.
+    if (key === 'o' || key === 'p') {
+      if (event.type !== 'keydown' || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target.isContentEditable)) return;
+      if (this.overlayOpen || this.presentationPaused) return;
+      event.preventDefault();
+      this.simulation?.operateDoors(key === 'o' ? 'open' : 'close');
+      this.updateHud();
+      return;
+    }
     if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.type !== 'keydown' || event.repeat) return;
     if (event.key === ' ') { event.preventDefault(); this.simulation?.toggle(); this.pauseSource = null; this.updateHud(); }

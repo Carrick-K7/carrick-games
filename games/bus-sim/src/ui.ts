@@ -212,9 +212,10 @@ export class BusControls {
             <p class="help-sub caption">只列已上线功能</p>
             <dl class="help-list">
               <div><dt>驾驶</dt><dd>W 加速 · S 刹车 · A/D 转向；空格 发车/暂停；R 复位</dd></div>
+              <div><dt>车门</dt><dd>O 开门 · P 关门（停稳且在站台范围内才可开；自动模式可提前关）</dd></div>
               <div><dt>视角</dt><dd>1 跟车 · 2 街旁 · 3 总览；拖拽环视、滚轮缩放</dd></div>
               <div><dt>暂停</dt><dd>Esc 或底部主按钮；暂停时油门和刹车不生效</dd></div>
-              <div><dt>到站</dt><dd>到站自动开关门；车门未关不能起步（联锁）</dd></div>
+              <div><dt>到站</dt><dd>自动模式到站自动开关门；手动模式需手动开/关；车门未关不能起步（联锁）</dd></div>
               <div><dt>画面</dt><dd>设置页可切低/中/高/极高四档</dd></div>
             </dl>
             <button type="button" class="help-back" data-bus="help-back">返回</button>
@@ -417,6 +418,8 @@ export class BusControls {
       prompt = doors.state === 'open'
         ? `停站完成：${snapshot.currentStop.name}，车门已打开（${doorPercent}%）；关门后才能起步`
         : `车门动作中（${doorText}）；联锁生效，门未关不能起步`;
+    } else if (snapshot.dwelling && snapshot.mode === 'manual') {
+      prompt = '到站停稳：按 O 开门（手动模式）';
     } else if (doors.interlock) {
       prompt = '车门未关，禁止起步';
     } else if (pausedMidTrip) {
