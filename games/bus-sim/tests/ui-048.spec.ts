@@ -60,7 +60,9 @@ test('A1 Escape pauses and resumes in every view and mode, even with focus on a 
       expect(still.clock, `${mode}/${view} clock froze while paused`).toBe(pausedAt.clock);
 
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(1500);
+      // 软件渲染下仿真时钟可能慢于墙钟：等它真的走够 0.5 s（上限 8 s），
+      // 而不是假定 1.5 s 墙钟一定够；断言值不变。
+      await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__!.getState().clockSeconds > target, still.clock + 0.5, { timeout: 8_000 });
       const resumed = await api();
       expect(resumed.pause.paused, `${mode}/${view} should resume`).toBe(false);
       expect(resumed.clock, `${mode}/${view} clock advanced after resume`).toBeGreaterThan(still.clock + 0.5);
@@ -95,11 +97,24 @@ async function barLayout(page: import('@playwright/test').Page) {
       primaryIsToggle: bar.querySelector('.ctl-primary') === bar.querySelector('[data-bus="toggle"]'),
       labels: items.filter(item => !item.classList.contains('ctl-quality')).map(item => (item.textContent ?? '').trim()),
       hudOverflow: (() => { const hud = document.querySelector('.hud') as HTMLElement; return hud.scrollWidth - hud.clientWidth; })(),
-      attributionInsideHud: (() => {
-        const hud = document.querySelector('.hud')!.getBoundingClientRect();
-        const attribution = document.querySelector('.bus-attribution')!.getBoundingClientRect();
-        return attribution.top >= hud.top - 1 && attribution.bottom <= hud.bottom + 1;
+      // 0.7.0: 版权行按大肥鱼口径移出「下一站」白卡，只在右下角留一行小字。
+      attributionInCorner: (() => {
+        const plate = document.querySelector('.hud-plate') as HTMLElement | null;
+        const bar = document.querySelector('.controls') as HTMLElement | null;
+        const attribution = document.querySelector('.bus-attribution') as HTMLElement | null;
+        if (!plate || !bar || !attribution) return null;
+        const rect = attribution.getBoundingClientRect();
+        const barRect = bar.getBoundingClientRect();
+        const style = getComputedStyle(attribution);
+        return {
+          visible: style.display !== 'none' && parseFloat(style.fontSize) <= 12 && rect.width > 0 && rect.height > 0,
+          outsideCard: !plate.contains(attribution),
+          aboveBar: Math.round(rect.bottom) <= Math.round(barRect.top) + 1,
+          insideStage: rect.left >= -1 && rect.right <= window.innerWidth + 1,
+          text: (attribution.textContent ?? '').trim(),
+        };
       })(),
+      linePageCredit: (document.querySelector('.line-foot')?.textContent ?? '').trim(),
     };
   });
 }
@@ -124,7 +139,19 @@ test('A2 bottom bar is four groups, one row, no overflow at 1280 and 390', async
     expect(layout.primaryIsToggle, `${name} primary is the start/pause button`).toBe(true);
     expect(layout.labels, `${name} short labels`).toEqual(['自动', '手动', '跟车', '街旁', '总览', '发车']);
     expect(layout.hudOverflow, `${name} HUD must not overflow horizontally`).toBeLessThanOrEqual(1);
-    expect(layout.attributionInsideHud, `${name} attribution must sit inside the HUD card`).toBe(true);
+    // 0.7.0 版权口径：卡片内一律不许有版权行；1280 在角落留一行小字；390 隐藏（不压车身），
+    // 全文固定在线路选择页页脚（暂停即可进入）。
+    expect(layout.attributionInCorner?.outsideCard, `${name} attribution must move out of the title card`).toBe(true);
+    if (width >= 760) {
+      expect(layout.attributionInCorner?.aboveBar, `${name} attribution must sit above the control bar`).toBe(true);
+      expect(layout.attributionInCorner?.insideStage, `${name} attribution must stay inside the stage`).toBe(true);
+      expect(layout.attributionInCorner?.visible, `${name} attribution must stay one small visible corner line`).toBe(true);
+      expect(layout.attributionInCorner?.text, `${name} attribution must keep the OSM credit`).toContain('OpenStreetMap contributors');
+    } else {
+      expect(layout.attributionInCorner?.visible, `${name} driving screen keeps the card clean (credit hidden)`).toBe(false);
+    }
+    expect(layout.linePageCredit, `${name} line page footer keeps the OSM credit`).toContain('OpenStreetMap contributors');
+    expect(layout.linePageCredit, `${name} line page footer keeps the DEM note`).toContain('Copernicus DEM 30m (DSM)');
     await page.screenshot({ path: join(evidenceDir, `controls-${name}.png`) });
   }
 });
@@ -243,7 +270,8 @@ test('A1 0.4.10: Escape at 390 width, and the shell overlay keeps priority over 
   await page.waitForTimeout(1200);
   expect((await read()).clock, '390 width clock frozen while paused').toBe(paused.clock);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(1200);
+  // 同上：按仿真时钟等 0.5 s，不按墙钟。
+  await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__!.getState().clockSeconds > target, paused.clock + 0.5, { timeout: 8_000 });
   const resumed = await read();
   expect(resumed.pause.paused, '390 width Escape resumes').toBe(false);
   expect(resumed.clock).toBeGreaterThan(paused.clock + 0.5);

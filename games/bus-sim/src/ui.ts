@@ -144,8 +144,8 @@ export class BusControls {
           <span class="visually-hidden" data-bus="mode" aria-hidden="true">自动</span>
           <div class="plate-route">${routeBadge}${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</div>
           <button type="button" class="plate-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
-          <p class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图<span class="hud-dem-note">高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</span></p>
         </div>
+        <p class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图</p>
       <!-- 区3：底部控制条 -->
         <div class="controls" aria-label="试玩控制">
           <div class="dock-row">
@@ -203,7 +203,7 @@ export class BusControls {
               </span>
               <button type="button" class="line-start" data-bus="line-start">开始行驶</button>
             </div>
-            <p class="line-foot caption">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m（推算，非实测纵断面）</p>
+            <p class="line-foot caption">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</p>
           </div>
         </div>
         <div class="help-page" data-bus="help-page" hidden>

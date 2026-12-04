@@ -58,7 +58,9 @@ async function slopeHud(page: import('@playwright/test').Page) {
       font: parseFloat(getComputedStyle(element).fontSize),
       insideRoad: road.parentElement === element.parentElement,
       hudOverflow: hud.scrollWidth - hud.clientWidth,
-      note: (document.querySelector('.hud-dem-note')?.textContent ?? '').trim(),
+      // 0.7.0: 版权与 DEM 溯源说明移出行驶 HUD、留在线路选择页页脚（该页暂停即可进入）；
+      // 坡度值本身仍在 title / aria-label 里带同一句溯源，下面 title / aria-label 两条断言继续守。
+      note: (document.querySelector('.line-foot')?.textContent ?? '').trim(),
     };
   });
 }

@@ -422,6 +422,7 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .pause-title { margin: 0 0 6px; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.01em; }
 .pause-hint { margin: 0 0 20px; font-size: 12px; line-height: 18px; color: #6b7280; }
 .pause-resume { min-height: 44px; padding: 0 28px; border: 0; border-radius: 12px; background: #0d9488; color: #fff; font-size: 14px; font-weight: 600; }
+.pause-link { display: block; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: transparent; color: #6b7280; font-size: 14px; text-align: left; }
 
 /* 0.7.0 第二页：设置（只有画质一组；浅色、当前项一处 teal） */
 .settings-page { position: absolute; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -540,3 +541,24 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
   .bus-dashboard .controls { height: auto; min-height: 72px; padding: 8px 12px; }
   .bus-dashboard .dock-row { gap: 12px; flex-wrap: wrap; }
 }
+
+/* 0.7.0 版权角标：移出「下一站」白卡，行驶画面只在右下角留一行小字
+   （卡片里那一行按大肥鱼口径移走；版权全文留在线路选择页页脚）。 */
+.bus-dashboard .hud > .bus-attribution { position: absolute; left: auto; right: 16px; top: auto; bottom: 84px; display: block; margin: 0; padding: 3px 8px; max-width: calc(100% - 32px); font-size: 11px; line-height: 16px; text-align: right; color: #6b7280; background: rgba(255, 255, 255, .78); border-radius: 6px; pointer-events: auto; }
+.bus-dashboard .hud > .bus-attribution a { color: #6b7280; text-decoration: none; }
+.bus-dashboard .hud > .bus-attribution a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  /* 390 行驶画面不放版权角标（底部两行控件 + 车身已占满，放哪都压车）；
+     版权与 DEM 溯源在线路选择页页脚，暂停即可进入。 */
+  .bus-dashboard .hud > .bus-attribution { display: none; }
+}
+
+/* 0.7.0 浅色页面按钮 hover：压过 0.4.x 全局暗底 button:hover（否则设置行 hover 变深底、墨字看不见） */
+.bus-dashboard .settings-row:hover:not(:disabled) { background: #f6f7f5; color: #111315; }
+.bus-dashboard .settings-row:hover:not(:disabled) .settings-desc { color: #6b7280; }
+.bus-dashboard .settings-back:hover:not(:disabled),
+.bus-dashboard .pause-link:hover:not(:disabled),
+.bus-dashboard .line-link:hover:not(:disabled),
+.bus-dashboard .help-back:hover:not(:disabled) { background: transparent; color: #111315; }
+.bus-dashboard .pause-resume:hover:not(:disabled) { background: #0b7a70; color: #fff; }
+.bus-dashboard .line-start:hover:not(:disabled) { background: #111315; color: #fff; }
