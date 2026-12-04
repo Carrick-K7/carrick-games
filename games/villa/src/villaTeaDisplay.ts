@@ -60,7 +60,8 @@ export function createTeaDisplayWall(parent:THREE.Object3D,press:THREE.Material,
     }
     // Dado, keyline and hanging central tablet, with no large opaque backing.
     plank(3.04,.183,.061,0,2.225,-.135);baton(3.0,.024,.026,0,2.186,-.052,elm);
-    baton(.795,.192,.026,-.202,2.131,-.077);b.geometry(teaSlipUV(new THREE.PlaneGeometry(.744,.154),26),press,[-.202,2.13,-.062]);
+    const tablet=2.073; // Hung on the two straps, below the keyline rather than behind it.
+    baton(.795,.192,.026,-.202,tablet,-.077);b.geometry(teaSlipUV(new THREE.PlaneGeometry(.744,.154),26),press,[-.202,tablet,-.062]);
     for(const s of [-1,1]){baton(.027,.107,.035,-.202+s*.310,2.204,-.095,elm);}
     // Clay shi-piao study with a hollow communicating spout and slip-joined
     // hand loop. Its arched cover knob differs from the copper-bailed kettle.

@@ -188,10 +188,10 @@ function rubberFig({m,put,at,random}:Grow,press:THREE.Material){
     }
   });
 }
-function swordPlant({m,put,at,twig,random}:Grow,aspidistra:boolean){
+function swordPlant({m,put,at,twig,random}:Grow,aspidistra:boolean,bladeSpread:number){
   const n=aspidistra?9:11;
   for(let i=0;i<n;i++)at(0,0,0,i*2.399+random()*.22,()=>{
-    const foot=.017+random()*.051, stalk=aspidistra?.112+random()*.18:.026, reach=aspidistra?.22+random()*.16:.059+random()*.11;
+    const foot=.017+random()*.051, stalk=aspidistra?.112+random()*.18:.026, reach=aspidistra?(.22+random()*.16)*bladeSpread:.059+random()*.11;
     const h=(aspidistra?.37:.61)*(.65+random()*.56),w=aspidistra?.067:.046;
     twig([[0,0,foot,.0062],[0,stalk*.71,foot+.030,.0046],[0,stalk,foot+.046,.0034]],m.leaf);
     const blade=sheet([-1,0,1],[-1,-.74,-.28,.2,.60,.86,1],(u,v)=>{
@@ -225,7 +225,7 @@ function soilCrumbs(put:PutSurface,m:FurnitureKit['m'],random:()=>number,r:numbe
 }
 /** Only called for explicitly indoor pots. Roof vases and lawn pots continue
  * through the original planter(), with their original deterministic stream. */
-export function insidePlanter(k:FurnitureKit,s:number,species:RoomSpecimen,seed:number,press:THREE.Material){
+export function insidePlanter(k:FurnitureKit,s:number,species:RoomSpecimen,seed:number,press:THREE.Material,aspidistraBladeSpread=1){
   const m=k.m,random=plantSeed(seed),put:PutSurface=(g,mat,x,y,z,rx,ry,rz)=>k.put(g.scale(s,s,s),mat,x*s,y*s,z*s,rx,ry,rz);
   const at:FurnitureKit['at']=(x,y,z,a,make)=>k.at(x*s,y*s,z*s,a,make),grow:Grow={put,at,m,random,twig:(p,mat)=>put(stock(p,5),mat,0,0,0)};
   const cut=species==='flowering-quince',chalk=species==='cast-iron'||species==='rubber-fig',h=cut?.324:species==='basil'?.273:species==='bowstring-hemp'?.311:.371;
@@ -247,6 +247,6 @@ export function insidePlanter(k:FurnitureKit,s:number,species:RoomSpecimen,seed:
     else if(species==='zamioculcas')compoundFronds(grow);
     else if(species==='rubber-fig')rubberFig(grow,press);
     else if(species==='basil')culinaryBasil(grow);
-    else swordPlant(grow,species==='cast-iron');
+    else swordPlant(grow,species==='cast-iron',aspidistraBladeSpread);
   });
 }

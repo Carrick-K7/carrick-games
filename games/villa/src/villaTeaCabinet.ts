@@ -81,8 +81,9 @@ export function fitTeaCabinet(k: FurnitureKit, paper: THREE.Material) {
       const x=bayX(i); box(x,.698,.165,.275,.074,.009,m.brass,0);
       put(labelUV(new THREE.PlaneGeometry(.263,.065),18+i),paper,x,.698,.170);
     }
-    put(labelUV(new THREE.PlaneGeometry(.53,.110),24),paper,-.46,1.954,.156);
-    box(-.46,1.954,.139,.590,.138,.031,m.walnut,0);
+    const title=1.938; // Top of the backing sockets into the rail; the paper stays below it.
+    put(labelUV(new THREE.PlaneGeometry(.53,.110),24),paper,-.46,title,.156);
+    box(-.46,title,.139,.590,.138,.031,m.walnut,0);
     // The art, paper, pins, and projecting bronze drop handles all fit within
     // this one stationary foot envelope. Nothing spans the east doorway.
     cabinetTools(k);

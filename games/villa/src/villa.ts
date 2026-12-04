@@ -34,7 +34,8 @@ import { createVillaSuv, type VillaSuvState } from './villaSuv.js';
 import { villaEstateContains, villaTerrainOrientation } from './villaEstateLayout.js';
 import { isVillaPoweredGateLeaf } from './villaSouthGateLayout.js';
 import { VillaAudio, type VillaAudioEngine } from './villaAudio.js';
-import { advanceVillaBathDoors, createVillaBathDoors, toggleVillaBathDoor, type VillaBathDoorState } from './villaBathDoors.js';
+import { advanceVillaBathDoors, createVillaBathDoors, toggleVillaBathDoor, VILLA_BATH_DOOR_DIMENSIONS, type VillaBathDoorId, type VillaBathDoorState } from './villaBathDoors.js';
+import { resolveBathDoorUse, type VillaUseTarget } from './villaBathDoorUse.js';
 import { advanceVillaPark, createVillaParkRun, villaParkAvailable, villaParkRouteClear, villaVehicleParked, villaParkRoute, type VillaParkRun } from './villaAutopilot.js';
 import { VILLA_VERSION } from './villaVersion.js';
 import { villaAudioDriveDirection, type VillaInteractionCue } from './villaInteractionAudio.js';
@@ -125,6 +126,7 @@ export class VillaGame extends BaseGame {
   private toast = '';
   private toastUntil = 0;
   private toastTarget = '';
+  private readonly bathInterlock: { closing: VillaBathDoorId | null } = { closing: null };
   /** A blocked door swings only after the player backs off to a clear spot. */
   private doorStepBack: { from: VillaPosition; to: VillaPosition; at: number; seconds: number } | null = null;
   private doorStepBackVehicle: VillaRoadVehicle = 'car';
@@ -338,7 +340,7 @@ export class VillaGame extends BaseGame {
     this.terminal?.hide(); this.accessVehicle = 'car';
     try { const value = window.localStorage.getItem('carrick:villa:look-sensitivity'); if (value?.trim()) setVillaLookSensitivity(this.state.home, Number(value)); } catch { /* Optional, Villa-only preference. */ }
     this.mouseLookEnabled = true; this.transition = null; this.closeCarAt = this.enterCarAt = this.exitCarAt = Infinity;
-    this.toast = ''; this.toastUntil = 0; this.toastTarget = ''; this.doorStepBack = null; this.usePressedUntil = 0; this.visited = new Set(['garden']);
+    this.toast = ''; this.toastUntil = 0; this.toastTarget = ''; this.bathInterlock.closing = null; this.doorStepBack = null; this.usePressedUntil = 0; this.visited = new Set(['garden']);
     this.telemetry.resetCache();
     this.touchMode = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (!this.scene) {
@@ -597,7 +599,12 @@ export class VillaGame extends BaseGame {
     }
     if (this.state.tea.phase !== teaPhase && (this.state.tea.phase === 'ready' || this.state.tea.phase === 'empty'))
       this.cueAt(this.state.tea.phase === 'ready' ? 'tea-ready' : 'tea-set-down', { x: VILLA_TEA_BAR.x, y: 1, z: VILLA_TEA_BAR.z }, 7);
-    advanceVillaBathDoors(this.state.bathDoors, dt, { position: this.groundPosition(), height: villaBodyHeight(this.motion) + this.motion.offset });
+    const heldDoor = this.bathInterlock.closing;
+    advanceVillaBathDoors(this.state.bathDoors, dt, { position: this.groundPosition(), height: villaBodyHeight(this.motion) + this.motion.offset }, this.bathInterlock);
+    if (this.bathInterlock.closing !== heldDoor) {
+      if (this.bathInterlock.closing) this.message(this.isZhLang() ? '门轨被挡住了。请往门内或门外走一步，门会自动关上。' : 'Doorway blocked. Step clear of the track; the door will finish closing.');
+      else if (heldDoor && !this.state.bathDoors[heldDoor]) this.message(this.isZhLang() ? '门轨已让开，继续关门。' : 'Track clear. The door is closing.');
+    }
     const wardrobeBefore = Object.fromEntries(Object.entries(this.state.wardrobes.wardrobes).map(([id, wardrobe]) => [id, wardrobe.progress]));
     const wardrobeChanged = advanceVillaWardrobes(this.state.wardrobes, dt);
     const swingDirection = Math.sign(Math.cos(this.state.outdoor.swingPhase));
@@ -799,7 +806,7 @@ export class VillaGame extends BaseGame {
     }
     return { forward: Math.max(-1, Math.min(1, forward)), side: Math.max(-1, Math.min(1, side)) };
   }
-  private hotspot(): VillaHotspot | null {
+  private hotspot(): VillaUseTarget | null {
     const p = this.groundPosition();
     // In the lift cabin, the crosshair picks the operating panel's button: the
     // buttons are centimetres apart, so proximity alone could never tell them apart.
@@ -836,6 +843,13 @@ export class VillaGame extends BaseGame {
         zh: pet.cooldown > 0 ? `${zh}吃饱啦` : `投喂${zh}`, name: pet.cooldown > 0 ? `${name} is full` : `Feed ${name.toLowerCase()}` };
     }
     if(fixture?.id==='tea-service'||fixture?.id==='tea-cabinet')return {...fixture,...teaRoomPrompt(this.state.teaRoom,fixture.id)};
+    const door = resolveBathDoorUse(p, this.state.bathDoors, fixture, this.yaw, this.pitch, villaEyeHeight(this.motion));
+    if (door !== fixture) {
+      const held = this.bathInterlock.closing;
+      if (door && held && !this.state.bathDoors[held] && door.id === `bath-door-${held}`) return { ...door,
+        zh: `让开门轨会自动关门 · ${door.zh}`, name: `Step clear to finish closing · ${door.name}` };
+      return door;
+    }
     if (fixture?.id === 'faucet') return { ...fixture, zh: this.state.faucetOn ? '关闭水龙头' : '打开水龙头', name: this.state.faucetOn ? 'Turn tap off' : 'Turn tap on' };
     if (fixture?.id === 'tea-bar') {
       const phase = this.state.tea.phase;
@@ -1066,7 +1080,9 @@ export class VillaGame extends BaseGame {
       if (!toggleVillaBathDoor(this.state.bathDoors, which)) return;
       const open = this.state.bathDoors[which];
       this.audio.cue(open ? 'slide-open' : 'slide-close');
-      this.message(this.isZhLang() ? (open ? '正在滑动开门，请保持滑轨通道畅通。' : '正在滑动关门，请保持滑轨通道畅通。') : open ? 'Sliding open. Please keep the sliding path clear.' : 'Sliding closed. Please keep the sliding path clear.');
+      const progress = which === 'west' ? this.state.bathDoors.progressW : this.state.bathDoors.progressE;
+      this.message(this.isZhLang() ? (open ? '正在开门。' : '正在关门。') : open ? 'Sliding open.' : 'Sliding closed.',
+        Math.abs(Number(open) - progress) * VILLA_BATH_DOOR_DIMENSIONS.seconds);
       this.publishState(); return;
     }
     if (id === 'grill-west' || id === 'grill-centre' || id === 'grill-east') {
@@ -1185,8 +1201,8 @@ export class VillaGame extends BaseGame {
     if (direction && direction !== this.driveAudioDirection.get(id)) { this.driveAudioDirection.set(id, direction); this.audio.cue('gear'); }
   }
 
-  private message(text: string) {
-    this.toast = text; this.toastUntil = this.time + 4.5;
+  private message(text: string, duration = 4.5) {
+    this.toast = text; this.toastUntil = this.time + duration;
     this.toastTarget = this.state.relaxSeatId ?? this.state.seated ?? (this.state.snookerActive ? 'snooker' : this.inElevator() ? 'elevator' : this.hotspot()?.id ?? '');
   }
 
@@ -1937,6 +1953,7 @@ export class VillaGame extends BaseGame {
   private drawInteractionPrompt(ctx: CanvasRenderingContext2D) {
     if (this.mapOpen || this.terminal?.visible || this.helpOpen || this.state.seated || this.state.snookerActive || this.state.badminton.phase!=='idle' || (this.inElevator() && !this.elevatorAimButton()) || this.motion.offset > .001 || this.promptAlpha < .02) return;
     const target = this.hotspot(); if (!target || !this.scene) return;
+    if (target.id.startsWith('bath-door-') && !target.anchor) { this.canvas.dataset.villaPrompt = ''; return; }
     // Hotspots describe where a visitor stands; badges belong on the actual prop,
     // not at that approach point (which can be behind the camera when close).
     const anchors: Partial<Record<VillaHotspot['id'], VillaPosition>> = {
@@ -1954,16 +1971,16 @@ export class VillaGame extends BaseGame {
     const seat = villaOutdoorSeat(this.state.outdoor, target.id) ?? villaRelaxSeat(target.id);
     const resolved = seat ? resolveVillaSeatPosition(seat, this.groundPosition()) : null;
     const pet = this.state.pets.pets.find(item => `pet-${item.id}` === target.id);
-    const anchor = { ...(anchors[target.id] ?? (resolved ? { ...resolved, y: resolved.y + .85 }
+    const anchor = { ...(target.anchor ?? anchors[target.id] ?? (resolved ? { ...resolved, y: resolved.y + .85 }
       : pet ? { x: pet.x, y: pet.y + (pet.kind === 'parrot' ? .53 : .78), z: pet.z }
         : { x: target.x, y: target.y + 1.4, z: target.z })) };
-    anchor.y = Math.min(anchor.y, target.y + villaEyeHeight(this.motion) + .2);
+    if (!target.anchor) anchor.y = Math.min(anchor.y, target.y + villaEyeHeight(this.motion) + .2);
     const point = this.scene.projectInteraction(anchor, this.width, this.height);
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
     const roofLabel: [string, string] = this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
     const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关柜灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
-    const label = this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
+    const label = !target.id.startsWith('bath-door-') && this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
     if (this.canvas.dataset.villaPrompt !== target.id) this.canvas.dataset.villaPrompt = target.id;
     ctx.save(); ctx.globalAlpha = Math.min(1, this.promptAlpha) * .94; ctx.font = `500 ${13 * s}px ${UI_FONT}`; ctx.textBaseline = 'middle';

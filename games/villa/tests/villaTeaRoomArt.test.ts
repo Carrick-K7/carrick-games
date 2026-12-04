@@ -126,14 +126,23 @@ describe('the mounted tea room, not a living-room-only prop',()=>{
     tick(s,4);expect(s.phase).toBe('infused');expect(stream.visible).toBe(false);expect(liquor.material.color.getHex()).toBe(0xbb7938);
     expect(cupLiquid.visible).toBe(false);interactTeaRoom(s);tick(s,TEA_POUR_SECONDS*.53);
     expect(stream.visible).toBe(true);expect(bowl.rotation.x).toBeGreaterThan(.87);expect(cupLiquid.visible).toBe(true);
-    const mouth=bowl.localToWorld(v(0,.0565,.044));expect(stream.getWorldPosition(v(0,0,0)).distanceTo(mouth)).toBeLessThan(.0001);
-    const path=stream.geometry.getAttribute('position'),end=v(0,0,0);
-    for(let i=path.count-8;i<path.count;i++)end.add(v(path.getX(i),path.getY(i),path.getZ(i)));
-    stream.localToWorld(end.multiplyScalar(1/8));const receptacle=cup.getWorldPosition(v(0,0,0));
-    expect(end.x).toBeCloseTo(receptacle.x,4);expect(end.z).toBeCloseTo(receptacle.z,4);
-    expect(end.y-receptacle.y).toBeGreaterThan(.01);expect(end.y-receptacle.y).toBeLessThan(.08);
+    // Outer bead of the actual turned lip: the jet leaves here, following a wet sheet over the rim.
+    const mouth=bowl.localToWorld(v(0,.0562,.0462));expect(stream.getWorldPosition(v(0,0,0)).distanceTo(mouth)).toBeLessThan(.0001);
+    const path=stream.geometry.getAttribute('position'),indices=stream.geometry.index!,ids=new Set<number>();
+    for(let i=0;i<stream.geometry.drawRange.count;i++)ids.add(indices.getX(i));
+    const wet=[...ids].map(i=>stream.localToWorld(v(0,0,0).fromBufferAttribute(path,i))),bottom=Math.min(...wet.map(v=>v.y));
+    const terminal=wet.filter(v=>v.y<bottom+.003),end=terminal.reduce((s,p)=>s.add(p),v(0,0,0)).multiplyScalar(1/terminal.length);
+    const receptacle=cup.getWorldPosition(v(0,0,0));expect(Math.hypot(end.x-receptacle.x,end.z-receptacle.z)).toBeLessThan(.012);
+    // The distal jet falls onto the RISING surface in the cup, not a constant-height point on the tray.
+    const hit=new THREE.Raycaster(v(end.x,receptacle.y+.12,end.z),v(0,-1,0),0,.14).intersectObject(cupLiquid)[0];expect(hit).toBeDefined();
+    expect(Math.abs(end.y-hit!.point.y)).toBeLessThan(.003);expect(end.y-receptacle.y).toBeGreaterThan(.013);expect(end.y-receptacle.y).toBeLessThan(.05);
     tick(s,5);expect(s.phase).toBe('served');expect(liquor.visible).toBe(false);expect(cupLiquid.material.color.getHex()).toBe(0xbb7938);
-    interactTeaRoom(s);tick(s,1.4);expect(cup.position.y).toBeGreaterThan(1.38);expect(cup.rotation.x).toBeGreaterThan(.8);
+    interactTeaRoom(s);tick(s,1.4);expect(cup.position.y).toBeGreaterThan(1.38);
+    // A fuller, smaller cup needs less pitch initially; follow the drinking rim,
+    // not a fixed halfway angle. It tilts farther as the last mouthful reaches it.
+    const firstTilt=cup.rotation.x,drinkingEdge=cup.localToWorld(v(0,.0562,.0462));expect(firstTilt).toBeGreaterThan(.55);
+    tick(s,.28);expect(cup.rotation.x).toBeGreaterThan(.82);expect(cup.rotation.x-firstTilt).toBeGreaterThan(.12);
+    expect(cup.localToWorld(v(0,.0562,.0462)).distanceTo(drinkingEdge)).toBeLessThan(.015);
     const position=cupLiquid.geometry.getAttribute('position') as THREE.BufferAttribute,version=position.version;
     tick(s,0);expect(position.version).toBe(version);tick(s,2);expect(s).toEqual(createTeaRoom());expect(cup.position.distanceTo(rest)).toBeLessThan(.00001);
     expect(cupLiquid.visible).toBe(false);expect(stream.visible).toBe(false);expect(dose.visible).toBe(false);

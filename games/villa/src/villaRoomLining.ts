@@ -5,6 +5,7 @@ import { cutInteriorFloor, type FloorTrade } from './villaInteriorFlooring.js';
 import { insideOccupiedFabric } from './villaMillFinish.js';
 import { finishTexture, sample01 } from './villaWeatheredFinish.js';
 import type { VillaBlock } from './villaWorld.js';
+import { BATH_DOOR_IDS, bathHallPlate } from './villaBathDoorLayout.js';
 
 function ordered(name:string,pigment:string,role:'oak'|'limestone'|'plaster',tint:string,r:number,vertex=false){
   const m=villaMaterial(pigment,r);m.name='inside/'+name;m.userData.villaInteriorFinish=role;m.userData.villaInteriorSwatchTint=tint;m.vertexColors=vertex;return m;
@@ -90,6 +91,16 @@ export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
     b.box(0,0,.002,.086,.086,.007,m.rail,.002);b.box(0,0,.007,.060,.055,.005,m.reveals,0);
     b.box(0,-.001,.009,.051,.046,.005,m.ceramicJoint,.001);
   });
-  switchFace(-1.77,1.13,8.882,Math.PI);switchFace(-15.34,1.13,-9.119,Math.PI);
+  switchFace(-1.77,1.13,8.882,Math.PI);switchFace(-14.73,1.13,-9.111,Math.PI); // seated on the tea doorway's east plaster return
   switchFace(-4.12,4.73,4.05,-Math.PI/2);switchFace(23.23,4.73,-8.88,0);
+  // Small tactile return controls on the dry sides only: when the leaves park,
+  // the hall visitor sees masonry here, not the finger cups on its other side.
+  for (const which of BATH_DOOR_IDS) {
+    const p=bathHallPlate(which);
+    b.at(p.x,p.y,p.z,p.outward*Math.PI/2,()=>{
+      b.box(0,0,.002,.065,.126,.004,m.reveals,.002);
+      b.box(0,0,.007,.050,.096,p.depth-.004,m.ceramicJoint,.003);
+      for(const y of [-.007,.007]) b.box(0,y,p.depth+.0006,.029,.002,.0012,m.rail,.0005);
+    });
+  }
 }

@@ -21,7 +21,7 @@ import { createVillaTankStudy } from './villaTankStudy.js';
 import type { VillaTeaState } from './villaTea.js';
 import type { VillaWardrobeState } from './villaWardrobe.js';
 import { createVillaBathDoorModel, type VillaBathDoorState } from './villaBathDoors.js';
-import { villaRoomAt, type VillaCollider, type VillaPosition } from './villaWorld.js';
+import { PLAYER_RADIUS, setVillaColliderNarrowPhase, villaRoomAt, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { createVillaFridge } from './villaWardrobe.js';
 import { createVillaSuiteFittings } from './villaSuiteFittings.js';
 import { VILLA_BEDROOM_LAYOUT } from './villaBedroomLayout.js';
@@ -156,6 +156,7 @@ export function furnishVilla(scene: THREE.Scene): {
     const b = new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + h, z + d / 2)).applyMatrix4(frame);
     const collider = { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, minY: b.min.y, maxY: b.max.y };
     colliders.push(collider); if (seatId) registerVillaSeatCollider(collider, seatId);
+    return collider;
   }
   const kit: FurnitureKit = { put, box, at, hit, m: { oak, walnut, linen, sage, terra, cream, brass, black, steel, white, stone, dark, leaf, leafLight, soil, blue, coral, lampGlow } };
   function table(w: number, d: number, h = .76, material = oak) {
@@ -188,14 +189,14 @@ export function furnishVilla(scene: THREE.Scene): {
     if (chaise) hit(-w / 2 + .63, 0, -1.05, 1.24, .7, 1.4, seatId);
     if (seatId) seatMarker(seatId, w, 1.3);
   }
-  function plant(x: number, y: number, z: number, s = 1, flowers = false, outdoor = false) {
+  function plant(x: number, y: number, z: number, s = 1, flowers = false, outdoor = false, aspidistraBladeSpread?: number) {
     at(x, y, z, 0, () => {
       if (outdoor || frame.elements[13] >= 7.19) { planter(kit, s, flowers, random, outdoor); return; }
       const p = new THREE.Vector3().setFromMatrixPosition(frame), room = roomAt(p);
       const species: RoomSpecimen = flowers ? 'flowering-quince' : room === 'kitchen' || s < .8 ? 'basil' :
         room === 'living' ? 'zamioculcas' : room === 'reading-hall' ? (p.z > 2 ? 'bowstring-hemp' : p.x < 21 ? 'cast-iron' : 'rubber-fig') :
         room === 'tea-room' ? (p.x < -18 ? 'bowstring-hemp' : 'cast-iron') : room === 'massage' ? (p.x < 21 ? 'cast-iron' : 'bowstring-hemp') : 'rubber-fig';
-      insidePlanter(kit, s, species, p.x*11.37+p.y*19.81+p.z*7.13, artMat);
+      insidePlanter(kit, s, species, p.x*11.37+p.y*19.81+p.z*7.13, artMat, aspidistraBladeSpread);
     });
   }
   function books(x: number, y: number, z: number, edition: number, pair = false) {
@@ -330,12 +331,24 @@ export function furnishVilla(scene: THREE.Scene): {
       at(x, 0, z, yaw, () => { put(dress(casedPillow(.74, .74, .244, 'floor', i === 0), 'twill', ['#9a644e', '#be9c77', '#788479'][i]), sewn, 0, .123, 0); hit(0, 0, 0, .74, .235, .74, id); seatMarker(id, .74, .74); });
     }
     at(-2.6, 0, -4.05, 0, () => { bonsai(kit); hit(0, 0, 0, .452, .414, .320); });
-    at(2.8, 0, -4.1, 0, () => lamp(true));
+    at(2.8, 0, -4.1, 0, () => {
+      lamp(true);
+      // Round weighted foot, slender spindle and paper lantern. Someone
+      // crouched below the shade can still walk right up to its foot.
+      const x = frame.elements[12], z = frame.elements[14];
+      const lantern = hit(0, 0, 0, .432, 1.82, .432);
+      setVillaColliderNarrowPhase(lantern, (p, height) => {
+        const top = p.y + height, r = top > 1.349 ? .216 : top > 1.28 ? .182 : p.y < .071 ? .167 : .042;
+        return (p.x - x) ** 2 + (p.z - z) ** 2 < (PLAYER_RADIUS + r) ** 2;
+      });
+    });
   });
-  rug(-18.6, 0.017, -15.1, 6.2, 4.5, 0.028, 'oat');
-  // Tall ivory-potted aspidistra and the terracotta sword-leaf rosette frame
-  // the short orchid on the cabinet and the pruned elm by the north glass.
-  plant(-14.2, 0, -16.6, 1.35); hit(-14.2, 0, -16.6, .662, .517, .662);
+  // Flatwoven oat mat: both shoes of the fern stand are on the weave;
+  // the bearing surface under the cushions is ~8.8 mm above the oak floor.
+  rug(-18.6, .0049, -15.1, 6.6, 4.5, .010, 'oat');
+  // Train just this aspidistra's blades more upright. The pot, petiole
+  // sockets and height stay put; the leaf tips no longer enter the visitor's eye.
+  plant(-14.2, 0, -16.6, 1.35, false, false, .60); hit(-14.2, 0, -16.6, .662, .517, .662);
   plant(-22.8, 0, -10.4, 1.2); hit(-22.8, 0, -10.4, .521, .388, .521);
   // Ground-floor laundry and utility room: a matched front-loader washer and
   // heat-pump dryer under a shelf run, plus a folding table and basket.
