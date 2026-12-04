@@ -1,4 +1,51 @@
-# Carrick Bus Sim · 深圳公交（0.6.0）
+# Carrick Bus Sim · 深圳公交（0.6.1）
+
+## 0.6.1：车体静态件合并 + 站台/家具/信号材质
+
+**范围**：清单第 9 项（车体材质缓存 + body 静态件按材质合并）与第 10 项（站台/家具/信号按画质给 roughness/metalness/envMapIntensity），顺手把 draw call 往下压。不加道具、不加几何、不动标线与穿模审计口径。
+
+**A. 车体材质缓存与静态件合并**（`src/bus-model.ts`）
+- 材质按 (颜色, 选项, 画质) 缓存（`busMaterialCache` / `glassMaterialCache`）并标记 `shared`；同画质二次构建复用同一批材质实例（单测比 UUID）。
+- `mergeStaticBodyParts(body)`：body 内**相对车身不动**的件按材质桶合并成一个 mesh（`toNonIndexed()` 后 `mergeGeometries`），原 geometry 释放；`mergeLeafParts(leaf)` 对门叶内部同样按材质合并，**保留 hinge group 与开合旋转**。
+- 保持独立：轮子（滚动 + 前轮转向，父子链不动）、两扇门页（开合动画）、8 个灯（状态与 z 序，材质 clone 隔离）、玻璃（透明单独排序）、有贴图的线路牌/涂装贴片、`auditExclude` 件（后视镜）、以及包围盒审计要读的 fascia/wheelArch/windowPillar/windowBand/windshield 标记件。
+- 合并后 `measureK8Bus()` 包围盒不变（10.49 × 2.5 × 3.2 m，单测断言）；`root.userData.mergeStats` 记录 before/merged/consumed/total。
+
+**B. 站台/家具/信号材质**（`src/road-details.ts`、`src/global-details.ts`）
+- 材质参数表 `SURFACE_PARAMS` + `surfaceParams(kind, quality)`：
+
+| 材质 | roughness | metalness |
+|---|---:|---:|
+| 沥青 | 0.94 | 0.04 |
+| 人行道 | 0.88 | 0.02 |
+| 路缘/标线 | 0.78–0.82 | 0.02 |
+| 建筑 | 0.82 | 0.03 |
+| 站台顶棚（漆面金属） | 0.72 | 0.12 |
+| 玻璃 | 0.16 | 0.35 |
+| 金属件 | 0.34 | 0.55 |
+| 信号灯 | 0.30 | 0.60 |
+
+- `envMapIntensity` 取画质档位；**low/medium 走 Lambert，只读颜色，不加着色成本**。
+- 标线尺寸、覆盖率、穿模审计口径未动。
+
+**C. 回退**：`?look=flat` 除 0.6.0 的光照/雾/噪声外，本版材质参数也回到 0.5.5（金属/站台 0.42/0.45、玻璃 0.16/0.35 等），断言在 `tests/quality-look.spec.ts`。
+
+**D. 实测**（本机 SwiftShader，1280×720；0.6.0 对照为 `/root/bus-quality-evidence/v060-*`）
+
+| 判据 | low | high |
+|---|---|---|
+| 车体 mesh 数（合并前 → 后） | 240 → **143** | 281 → **150** |
+| 合并出的静态 shell mesh | 15 | 17 |
+| interior（未动） | 49 | 49 |
+| 门叶 mesh | 28 → **16** | 28 → **16** |
+| 包围盒审计标记件 | 19（同前） | 23（同前） |
+| cam-01 follow draw call（0.6.0 → 0.6.1） | 296 → **199**（−32.8%） | 684 → **422**（−38.3%） |
+| 10 机位 draw call 变化 | 全部 **−97** | 全部 **−262** |
+
+**E. 剩余 draw call 构成（low，cam-01 199）**：车体 **143** = 合并 shell 15 + 门叶 16 + 轮 18 + 灯 8 + 包围盒标记件 19 + 贴图贴片 8 + 后视镜 10 + 内饰 49；其余约 56 为 500 m 基础块、地标、信号、站台、场站等场景件。M2 出口 ≤80 还没到，下一步继续啃基础块/场站。
+
+**F. 像素差分**（同角度 0.6.0 → 0.6.1）：low 10 机位 mean |Δ| 0.00–0.01、>8/255 像素 ≤0.01%（合并不改几何，低档 Lambert 不读新参数）；high 只有 0.01–1.81% 像素变化，集中在站台/金属件高光（材质参数），车体轮廓无位移。
+
+**G. 门禁**：`tests/draw-budget.spec.ts`（车体合并、动件仍可动、两档 draw call 不高于 0.6.0 基线）；`tests/bus-merge.test.ts` 与 `tests/surface-materials.test.ts`（单测）；10 机位两档证据 `/root/bus-quality-evidence/v061-{low,high}-rich`。
 
 ## 0.6.0：质感第一版（光照与阴影 + 天空与大气 + 沥青/地面噪声）
 

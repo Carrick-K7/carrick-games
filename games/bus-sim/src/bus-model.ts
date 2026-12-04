@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityLevel } from './quality';
 import { K8_SPECS } from './driving';
 
@@ -130,20 +131,36 @@ export interface K8ModelAudit {
 }
 
 type MaterialOptions = { metalness?: number; roughness?: number; emissive?: number };
+/**
+ * 0.6.1: one material per (colour, quality, options). Before this every `box()` allocated
+ * its own material, so merging flat body parts by material was impossible. Shared
+ * materials are skipped by `disposeObject` (`userData.shared`), which is what makes the
+ * merge stable across quality rebuilds.
+ */
+const busMaterialCache = new Map<string, THREE.Material>();
 function material(color: number, quality: QualityLevel, options: MaterialOptions = {}) {
-  if (quality === 'high' || quality === 'ultra') {
-    return new THREE.MeshStandardMaterial({
-      color, metalness: options.metalness ?? 0.16, roughness: options.roughness ?? 0.52,
-      emissive: options.emissive ?? 0x000000,
-    });
-  }
-  return new THREE.MeshLambertMaterial({ color, emissive: options.emissive ?? 0x000000 });
+  const metalness = options.metalness ?? 0.16, roughness = options.roughness ?? 0.52, emissive = options.emissive ?? 0x000000;
+  const key = `body|${color}|${quality}|${metalness}|${roughness}|${emissive}`;
+  const cached = busMaterialCache.get(key);
+  if (cached) return cached;
+  const created = quality === 'high' || quality === 'ultra'
+    ? new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive })
+    : new THREE.MeshLambertMaterial({ color, emissive });
+  created.userData.shared = true;
+  busMaterialCache.set(key, created);
+  return created;
 }
+const glassMaterialCache = new Map<string, THREE.Material>();
 function glassMaterial(color: number, quality: QualityLevel) {
-  if (quality === 'high' || quality === 'ultra') {
-    return new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.12, envMapIntensity: 1.1 });
-  }
-  return new THREE.MeshLambertMaterial({ color });
+  const key = `glass|${color}|${quality}`;
+  const cached = glassMaterialCache.get(key);
+  if (cached) return cached;
+  const created = quality === 'high' || quality === 'ultra'
+    ? new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.12, envMapIntensity: 1.1 })
+    : new THREE.MeshLambertMaterial({ color });
+  created.userData.shared = true;
+  glassMaterialCache.set(key, created);
+  return created;
 }
 function box(width: number, height: number, depth: number, color: number, quality: QualityLevel, options: MaterialOptions & { x?: number; y?: number; z?: number } = {}) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(color, quality, options));
@@ -446,6 +463,106 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
   reader.name = '刷卡机'; body.add(reader);
 }
 
+/** Audit tags `measureK8Bus` reads; those meshes must stay individual. */
+const BUS_AUDIT_TAGS = ['fascia', 'wheelArch', 'windowPillar', 'windowBand', 'windshield', 'auditExclude', 'decal', 'lamp'] as const;
+
+function insideDoor(object: THREE.Object3D | null): boolean {
+  let walk = object;
+  while (walk) {
+    if (walk.name === 'front door' || walk.name === 'middle door') return true;
+    walk = walk.parent;
+  }
+  return false;
+}
+
+/** Flags that may sit on a group (mirrors, seats), not only on the mesh itself. */
+function inheritedFlag(object: THREE.Object3D, flag: string): boolean {
+  let walk: THREE.Object3D | null = object;
+  while (walk) { if (walk.userData?.[flag] === true) return true; walk = walk.parent; }
+  return false;
+}
+
+/**
+ * 0.6.1: merge the static body shell into one mesh per shared material. Interior parts,
+ * door leaves (they animate), textured decals and audit-tagged parts stay individual.
+ * Geometry is converted to non-indexed so Box/RoundedBox/Extrude pieces merge cleanly.
+ */
+function mergeStaticBodyParts(body: THREE.Group) {
+  body.updateMatrixWorld(true);
+  const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const consumed: THREE.Mesh[] = [];
+  let before = 0;
+  body.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    before++;
+    const userData = mesh.userData as Record<string, unknown>;
+    if (inheritedFlag(object, 'interior') || insideDoor(object)) return;
+    if (inheritedFlag(object, 'auditExclude')) return;
+    if (BUS_AUDIT_TAGS.some(tag => userData[tag])) return;
+    const partMaterial = mesh.material as THREE.Material | undefined;
+    if (!partMaterial || Array.isArray(mesh.material)) return;
+    if ((partMaterial as THREE.MeshBasicMaterial).map) return; // decals keep their texture
+    if (partMaterial.transparent) return;                     // glass is sorted separately
+    if (partMaterial.userData.shared !== true) return;        // lamp isolates stay movable
+    mesh.updateWorldMatrix(true, false);
+    const geometry = mesh.geometry.clone();
+    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (flat !== geometry) geometry.dispose();
+    for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
+    const list = buckets.get(partMaterial);
+    if (list) list.push(flat); else buckets.set(partMaterial, [flat]);
+    consumed.push(mesh);
+  });
+  let merged = 0;
+  for (const [partMaterial, geometries] of buckets) {
+    const combined = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+    if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
+    if (!combined) continue;
+    const mesh = new THREE.Mesh(combined, partMaterial);
+    mesh.name = `body merged ${merged}`;
+    mesh.userData.merged = true;
+    body.add(mesh);
+    merged++;
+  }
+  for (const mesh of consumed) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+  body.updateMatrixWorld(true);
+  return { before, merged, consumed: consumed.length };
+}
+
+/** Merge one door leaf's panels by material; the leaf keeps its hinge group and rotation. */
+function mergeLeafParts(leaf: THREE.Group) {
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const consumed: THREE.Mesh[] = [];
+  leaf.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const partMaterial = mesh.material as THREE.Material | undefined;
+    if (!partMaterial || Array.isArray(mesh.material) || partMaterial.transparent || partMaterial.userData.shared !== true) return;
+    mesh.updateWorldMatrix(true, false);
+    const toLeaf = new THREE.Matrix4().copy(leaf.matrixWorld).invert();
+    const geometry = mesh.geometry.clone();
+    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLeaf, mesh.matrixWorld));
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (flat !== geometry) geometry.dispose();
+    for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
+    const list = buckets.get(partMaterial);
+    if (list) list.push(flat); else buckets.set(partMaterial, [flat]);
+    consumed.push(mesh);
+  });
+  for (const [partMaterial, geometries] of buckets) {
+    const combined = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+    if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
+    if (!combined) continue;
+    const mesh = new THREE.Mesh(combined, partMaterial);
+    mesh.name = 'door leaf panel';
+    leaf.add(mesh);
+  }
+  for (const mesh of consumed) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+}
+
 export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusModel {
   const lineName = livery.lineName ?? 'M288';
   const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
@@ -619,6 +736,13 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     const rearTurn = box(0.22, 0.08, REAR_LAMP_DEPTH_M, amber, quality, { x: side * 0.94, y: 0.74, z: REAR_LAMP_Z_M, emissive: 0x2a1a04 });
     body.add(rearTurn); lampParts.rearTurn[key] = rearTurn;
   }
+  // 灯组材质必须独立：applyLights 每帧改 emissive/colour，共用缓存会涂到车身上去。
+  for (const lamp of [...Object.values(lampParts.frontTurn), ...Object.values(lampParts.rearTurn), ...Object.values(lampParts.brake), ...Object.values(lampParts.position)]) {
+    if (!lamp) continue;
+    lamp.material = (lamp.material as THREE.Material).clone();
+    (lamp.material as THREE.Material).userData.shared = false;
+    lamp.userData.lamp = true;
+  }
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
   const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
   body.add(rearBumper);
@@ -781,5 +905,14 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     brake: { left: lampParts.brake.left!, right: lampParts.brake.right! },
     position: { left: lampParts.position.left!, right: lampParts.position.right! },
   };
+  // 0.6.1 draw-call pass: merge the static shell, then each door leaf (leaf stays a hinge).
+  let totalBefore = 0;
+  root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalBefore++; });
+  body.updateMatrixWorld(true);
+  for (const door of [frontDoor, middleDoor]) for (const leaf of door.userData.leaves as THREE.Group[]) mergeLeafParts(leaf);
+  const mergeStats = mergeStaticBodyParts(body);
+  let totalAfter = 0;
+  root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalAfter++; });
+  root.userData.mergeStats = { ...mergeStats, totalBefore, totalAfter };
   return { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, lights, setDoors };
 }

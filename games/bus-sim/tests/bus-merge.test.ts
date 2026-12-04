@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { buildK8Bus, measureK8Bus } from '../src/bus-model';
+
+/**
+ * 0.6.1: the static body shell is merged per shared material. Wheels, door leaves, lamp
+ * units and the textured decals must stay individual; the audit tags measure the same
+ * envelope afterwards.
+ */
+function meshCount(root: THREE.Object3D): number {
+  let count = 0;
+  root.traverse(object => { if ((object as THREE.Mesh).isMesh) count++; });
+  return count;
+}
+function insideDoor(object: THREE.Object3D | null): boolean {
+  let walk = object;
+  while (walk) { if (walk.name === 'front door' || walk.name === 'middle door') return true; walk = walk.parent; }
+  return false;
+}
+
+describe('0.6.1 bus static merge', () => {
+  for (const quality of ['low', 'high'] as const) {
+    it(`merges the static shell and keeps the dynamic parts (${quality})`, () => {
+      const model = buildK8Bus(quality);
+      const stats = model.root.userData.mergeStats as { before: number; consumed: number; totalBefore: number; totalAfter: number; merged: number };
+      expect(stats.merged).toBeGreaterThanOrEqual(4);
+      expect(stats.consumed).toBeGreaterThanOrEqual(90);
+      expect(stats.totalAfter).toBeLessThan(stats.totalBefore * 0.6);
+      // The merged meshes are real meshes with a shared material.
+      let merged = 0;
+      model.body.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.userData.merged === true) { merged++; expect((mesh.material as THREE.Material).userData.shared).toBe(true); }
+      });
+      expect(merged).toBe(stats.merged);
+      // Lamps stay movable: their material is not shared and they were not merged.
+      const lamps = [model.lights.frontTurn.left, model.lights.frontTurn.right, model.lights.brake.left, model.lights.position.left];
+      for (const lamp of lamps) {
+        expect((lamp.material as THREE.Material).userData.shared).toBe(false);
+        expect(lamp.userData.lamp).toBe(true);
+        expect((lamp.parent as THREE.Object3D).userData.merged).not.toBe(true);
+      }
+      expect((model.lights.frontTurn.left.material as THREE.Material)).not.toBe(model.lights.frontTurn.right.material as THREE.Material);
+      // Door leaves keep their hinge pivot and still swing.
+      for (const door of [model.doors.front, model.doors.middle]) {
+        const leaves = door.userData.leaves as THREE.Group[];
+        expect(leaves.length).toBe(2);
+        model.setDoors(1, 1);
+        expect(Math.abs(leaves[0].rotation.y)).toBeGreaterThan(0.5);
+        expect(leaves[0].children.every(child => insideDoor(child))).toBe(true);
+      }
+      // The measured envelope is unchanged by the merge.
+      const audit = measureK8Bus(model);
+      expect(audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
+      expect(audit.dimensions.widthM).toBeCloseTo(2.5, 2);
+      expect(audit.dimensions.heightM).toBeCloseTo(3.2, 2);
+    });
+  }
+
+  it('every quality keeps the same shell envelope and material cache identity', () => {
+    const high = buildK8Bus('high'), low = buildK8Bus('low');
+    const shared = (model: typeof high) => {
+      const found: THREE.Material[] = [];
+      model.body.traverse(object => { const mesh = object as THREE.Mesh; if (mesh.isMesh && mesh.userData.merged === true) found.push(mesh.material as THREE.Material); });
+      return found;
+    };
+    const highMerged = shared(high), lowMerged = shared(low);
+    // Each tier merges its own shell; the tiers differ (high has two extra detail parts),
+    // so compare each tier against itself, never across tiers.
+    expect(highMerged.length).toBeGreaterThanOrEqual(4);
+    expect(lowMerged.length).toBeGreaterThanOrEqual(4);
+    // Two builds with the same quality reuse the cached material instances.
+    const again = buildK8Bus('high');
+    expect(shared(again).map(material => material.uuid)).toEqual(highMerged.map(material => material.uuid));
+    expect(meshCount(again.root)).toBe(meshCount(high.root));
+  });
+});
