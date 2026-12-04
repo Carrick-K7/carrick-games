@@ -68,6 +68,7 @@ function handleGeometry(request: GeometryBuildRequest) {
     for (const mesh of meshes) {
       transfer.push(mesh.positions.buffer, mesh.normals.buffer);
       if (mesh.indices) transfer.push(mesh.indices.buffer);
+      if (mesh.uvs) transfer.push(mesh.uvs.buffer);
     }
     for (const stop of stops) {
       for (const part of stop.parts) {

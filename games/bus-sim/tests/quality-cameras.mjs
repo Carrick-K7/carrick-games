@@ -21,6 +21,12 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const args = process.argv.slice(2);
 const outFlag = args.indexOf('--out');
 const OUT = resolve(outFlag >= 0 ? args[outFlag + 1] : '/root/bus-quality-evidence/shots');
+const qualityFlag = args.indexOf('--quality');
+const QUALITY = qualityFlag >= 0 ? args[qualityFlag + 1] : null; // null = whatever the machine picks
+const lookFlag = args.indexOf('--look');
+const LOOK = lookFlag >= 0 ? args[lookFlag + 1] : null; // null = default path
+const queryFlag = args.indexOf('--query');
+const QUERY = queryFlag >= 0 ? args[queryFlag + 1] : ''; // extra URL query, e.g. shadows=0
 mkdirSync(OUT, { recursive: true });
 
 /** name, line, route distance (m), view, optional orbit (yaw, pitch, zoom). */
@@ -69,8 +75,16 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(String(error)));
-  await page.goto(`${BASE}/?audit=1#/bus-sim`);
+  await page.goto(`${BASE}/?audit=1${LOOK ? `&look=${LOOK}` : ''}${QUERY ? `&${QUERY}` : ''}#/bus-sim`);
   await waitRevealed(page);
+  if (QUALITY) {
+    await page.evaluate(level => window.__CARRICK_BUS_SIM_AUDIT__.setQuality(level), QUALITY);
+    await page.waitForFunction(level => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene.quality === level, QUALITY, { timeout: 120_000 });
+    await page.waitForFunction(() => {
+      const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
+      return debug.streamPending === 0 && debug.streamQueued === 0;
+    }, undefined, { timeout: 180_000 });
+  }
   let currentLine = 'm288';
   for (const [index, camera] of CAMERAS.entries()) {
     if (camera.line !== currentLine) {
@@ -92,11 +106,11 @@ try {
     await page.screenshot({ path: resolve(OUT, file) });
     const sha256 = createHash('sha256').update(readFileSync(resolve(OUT, file))).digest('hex');
     // 0.5.4 has no `render` block; the shots are the comparison, the numbers are optional.
-    const render = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene.render ?? null);
-    shots.push({ index: index + 1, ...camera, file, sha256, drawCalls: render?.drawCalls ?? null, triangles: render?.triangles ?? null });
+    const scene = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene);
+    shots.push({ index: index + 1, ...camera, file, sha256, drawCalls: scene.render?.drawCalls ?? null, triangles: scene.render?.triangles ?? null, lighting: scene.lighting ?? null });
   }
   await context.close();
-  const manifest = { generatedAt: new Date().toISOString(), cameras: CAMERAS.length, shots, errors };
+  const manifest = { generatedAt: new Date().toISOString(), cameras: CAMERAS.length, quality: QUALITY ?? 'machine-default', look: LOOK ?? 'default', query: QUERY, shots, errors };
   writeFileSync(resolve(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(JSON.stringify({ out: OUT, shots: shots.map(shot => ({ file: shot.file, sha256: shot.sha256.slice(0, 12), drawCalls: shot.drawCalls })), errors }, null, 1));
 } finally {

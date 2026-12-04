@@ -10,6 +10,7 @@ import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSur
 import { planStreetFurniture } from './street-furniture';
 import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
 import { recordExtrasDetail } from './long-tasks';
+import { SURFACE_NOISE_TILE_M, surfaceNoiseRange, type Look } from './atmosphere';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -66,9 +67,36 @@ function buildingTexture(size: number) {
  * allocations per stop, dozens per full chunk. They are immutable, so share them and let
  * scene.disposeMaterial skip them (userData.shared).
  */
+/** 0.6.0：`rich` 给沥青/路口底加程序化噪声；`flat` 恢复 0.5.5 的纯色。 */
+let surfaceLook: Look = 'rich';
+export function setSurfaceLook(look: Look) { surfaceLook = look; }
+let surfaceNoise: THREE.CanvasTexture | null = null;
+/** 可平铺的灰度噪声贴图（0.84..1.0 乘在基色上）。Worker 里没有 document，返回 null。 */
+export function surfaceNoiseTexture(): THREE.CanvasTexture | null {
+  if (surfaceNoise) return surfaceNoise;
+  if (typeof document === 'undefined') return null;
+  const size = 128;
+  const { min, max, data } = surfaceNoiseRange(size);
+  const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size;
+  const context = canvas.getContext('2d')!;
+  const image = context.createImageData(size, size);
+  for (let index = 0; index < data.length; index++) {
+    const value = Math.round(255 * (0.84 + 0.16 * (data[index] - min) / (max - min || 1)));
+    image.data[index * 4] = value; image.data[index * 4 + 1] = value; image.data[index * 4 + 2] = value; image.data[index * 4 + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.userData.shared = true;
+  surfaceNoise = texture;
+  return texture;
+}
+
 const materialCache = new Map<string, THREE.Material>();
 function material(kind: MaterialKind, quality: QualityLevel) {
-  const cacheKey = `${kind}|${quality}`;
+  const cacheKey = `${kind}|${quality}|${surfaceLook}`;
   const cached = materialCache.get(cacheKey);
   if (cached) return cached;
   const settings = QUALITY[quality];
@@ -91,6 +119,14 @@ function material(kind: MaterialKind, quality: QualityLevel) {
   // 700 m overview without ever floating it above the road.
   const factor = kind === 'white' || kind === 'yellow' ? -4 : kind === 'asphalt' ? 1 : kind === 'asphalt-base' ? 2 : 0;
   if (factor) { result.polygonOffset = true; result.polygonOffsetFactor = factor; result.polygonOffsetUnits = factor; }
+  if (surfaceLook === 'rich' && (kind === 'asphalt' || kind === 'asphalt-base')) {
+    const noise = surfaceNoiseTexture();
+    if (noise) {
+      const textured = result as THREE.MeshStandardMaterial;
+      textured.map = noise;
+      if ('roughnessMap' in result) textured.roughnessMap = noise;
+    }
+  }
   result.userData.shared = true;
   materialCache.set(cacheKey, result);
   return result;
@@ -123,11 +159,17 @@ export type PieceRecorder = (piece: RecordedPiece) => void;
 class MeshBuilder {
   private readonly positions: number[] = [];
   private readonly indices: number[] = [];
+  /** 0.6.0: 世界坐标平面 UV，沥青噪声贴图按 SURFACE_NOISE_TILE_M 平铺。 */
+  private readonly uvs: number[] = [];
   wayId?: string;
   constructor(private readonly recorder?: PieceRecorder, readonly label = '') {}
   get empty() { return this.indices.length === 0; }
   get triangleCount() { return this.indices.length / 3; }
-  private pushWorld(point: THREE.Vector3) { this.positions.push(point.x, point.y, point.z); return this.positions.length / 3 - 1; }
+  private pushWorld(point: THREE.Vector3) {
+    this.positions.push(point.x, point.y, point.z);
+    this.uvs.push(point.x / SURFACE_NOISE_TILE_M, point.z / SURFACE_NOISE_TILE_M);
+    return this.positions.length / 3 - 1;
+  }
   /** Record a flat piece for the surface audit; vertical faces (kerbs, walls) are skipped. */
   private record(points: THREE.Vector3[]) {
     if (!this.recorder || points.length < 3) return;
@@ -169,6 +211,7 @@ class MeshBuilder {
     if (!this.indices.length) return null;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
     geometry.setIndex(this.indices);
     geometry.computeVertexNormals();
     return geometry;
@@ -191,6 +234,8 @@ export interface MeshBuffers {
   positions: Float32Array;
   normals: Float32Array;
   indices: Uint16Array | Uint32Array | null;
+  /** 0.6.0: 世界平面 UV，只有路面构建器产出；其余几何没有。 */
+  uvs?: Float32Array;
 }
 export interface MeshData extends MeshBuffers {
   kind: MaterialKind;
@@ -203,7 +248,8 @@ function buffersOf(geometry: THREE.BufferGeometry): MeshBuffers {
   const positions = position.array as Float32Array;
   const normals = normal ? normal.array as Float32Array : new Float32Array(positions.length);
   const index = geometry.getIndex();
-  return { positions, normals, indices: index ? index.array as Uint16Array | Uint32Array : null };
+  const uv = geometry.getAttribute('uv');
+  return { positions, normals, indices: index ? index.array as Uint16Array | Uint32Array : null, uvs: uv ? uv.array as Float32Array : undefined };
 }
 
 /** Sink used by the Worker path: geometry data is emitted instead of Three.js meshes. */
@@ -231,6 +277,7 @@ export function meshFromBuffers(data: MeshData, quality: QualityLevel) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  if (data.uvs) geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
   if (data.indices) geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
   const mesh = new THREE.Mesh(geometry, material(data.kind, quality));
   mesh.name = data.name;

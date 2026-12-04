@@ -7,7 +7,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, stopFromData } from './road-details';
+import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, setSurfaceLook, stopFromData, surfaceNoiseTexture } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
 import { labelStatsSnapshot } from './labels';
@@ -29,6 +29,7 @@ import { roadLabelPlan } from './road-labels';
 import { BuildingNameIndex } from './building-labels';
 import { crossLabelPlan } from './cross-labels';
 import { DetailLayerController } from './lod';
+import { HAZE_COLOR, fogFor, isLook, lightingFor, shadowFor, shadowTexelM, skyStopsFor, sunDirectionFor, sunOffsetFor, sunUvFor, type Look } from './atmosphere';
 
 export type ViewMode = 'follow' | 'street' | 'overview';
 export interface PerformanceSnapshot {
@@ -46,8 +47,6 @@ function shortStopName(name: string) {
   return name.replace(/(?:公交首末站|地铁公交接驳站|地铁站|总站|站)$/u, '') || name;
 }
 
-const FOG_COLOR = 0xd2e0e0;
-const SUN_OFFSET = new THREE.Vector3(-210, 300, 160);
 const TEXTURE_SLOTS = [
   'map', 'lightMap', 'aoMap', 'alphaMap', 'bumpMap', 'normalMap', 'displacementMap', 'emissiveMap',
   'roughnessMap', 'metalnessMap', 'specularMap', 'envMap', 'clearcoatMap', 'clearcoatNormalMap',
@@ -104,19 +103,35 @@ function setShadow(root: THREE.Object3D, enabled: boolean) {
   });
 }
 
-function skyTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = 4; canvas.height = 512;
+function skyTexture(look: Look) {
+  const rich = look === 'rich';
+  // 0.6.0: rich 用 512×256，横向够宽才能烘太阳侧光晕；flat 保持 0.5.5 的 4×512。
+  const width = rich ? 512 : 4, height = rich ? 256 : 512;
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const context = canvas.getContext('2d')!;
-  const gradient = context.createLinearGradient(0, 0, 0, 512);
-  gradient.addColorStop(0, '#5d9ac0');
-  gradient.addColorStop(0.3, '#8fb9cb');
-  gradient.addColorStop(0.46, '#c3d6db');
-  gradient.addColorStop(0.54, '#d2e0e0');
-  gradient.addColorStop(1, '#d2e0e0');
-  context.fillStyle = gradient; context.fillRect(0, 0, 4, 512);
+  const gradient = context.createLinearGradient(0, 0, 0, height);
+  for (const [stop, color] of skyStopsFor(look)) gradient.addColorStop(stop, color);
+  context.fillStyle = gradient; context.fillRect(0, 0, width, height);
+  if (rich) {
+    // 太阳侧光晕烘进贴图：不新增 mesh、不加 draw call。u 方向画三次，接缝处不断。
+    const { u, v } = sunUvFor(look);
+    const radius = height * 0.42, cy = (1 - v) * height;
+    context.globalCompositeOperation = 'lighter';
+    for (const offset of [-width, 0, width]) {
+      const cx = u * width + offset;
+      const glow = context.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      glow.addColorStop(0, 'rgba(255,244,214,0.85)');
+      glow.addColorStop(0.18, 'rgba(255,236,196,0.38)');
+      glow.addColorStop(0.55, 'rgba(255,228,190,0.10)');
+      glow.addColorStop(1, 'rgba(255,228,190,0)');
+      context.fillStyle = glow; context.fillRect(0, 0, width, height);
+    }
+    context.globalCompositeOperation = 'source-over';
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.LinearFilter;
+  if (rich) texture.wrapS = THREE.RepeatWrapping;
   return texture;
 }
 
@@ -133,6 +148,13 @@ export class BusScene {
   /** 0.5.4: `layered` (default) keeps the base resident and adds near detail as a child
    *  layer; `legacy` restores the 0.5.3 single-build tier for A/B (`?lod=legacy`). */
   private readonly lodMode: 'layered' | 'legacy';
+  /** 0.6.0 质感观感：`rich` 默认，`flat` 逐项恢复 0.5.5（`?look=flat`）。 */
+  private readonly look: Look;
+  /** QA only (`?shadows=0`): same look with the shadow pass off, to isolate shadow pixels. */
+  private readonly shadowOverride: boolean | null;
+  private readonly hemi: THREE.HemisphereLight;
+  private readonly sunOffset: THREE.Vector3;
+  private readonly sunDirection: THREE.Vector3;
   private readonly details: DetailLayerController<THREE.Group> = new DetailLayerController<THREE.Group>({
     build: key => this.buildDetailLayerFor(key),
     attach: (key, layer) => {
@@ -240,11 +262,16 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy' } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
     startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
     this.lodMode = options.lod === 'legacy' ? 'legacy' : 'layered';
+    this.look = isLook(options.look) ? options.look : 'rich';
+    this.shadowOverride = options.shadows === false ? false : null;
+    this.sunOffset = new THREE.Vector3(...sunOffsetFor(this.look));
+    this.sunDirection = new THREE.Vector3(...sunDirectionFor(this.look));
+    setSurfaceLook(this.look);
     this.assetUrl = options.assetUrl;
     this.roadNames = options.roadNames;
     // 0.5.0 M2: bundles are a transport layer over the same 500 m chunks. `?packs=legacy`
@@ -288,9 +315,11 @@ export class BusScene {
     const sky = this.createSky();
     this.sky = sky.mesh; this.skyTexture = sky.texture;
     this.scene.add(this.sky);
-    this.scene.add(new THREE.HemisphereLight(0xdfefff, 0x51684f, 0.9));
-    this.sun = new THREE.DirectionalLight(0xfff1d8, 2.55);
-    this.sun.position.copy(SUN_OFFSET);
+    const lighting = lightingFor(this.quality, this.look);
+    this.hemi = new THREE.HemisphereLight(lighting.skyColor, lighting.groundColor, lighting.hemiIntensity);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(lighting.sunColor, lighting.sunIntensity);
+    this.sun.position.copy(this.sunOffset);
     this.sun.target = this.sunTarget; this.scene.add(this.sun, this.sunTarget);
     this.ground = this.createGround();
     this.scene.add(this.ground);
@@ -326,12 +355,12 @@ export class BusScene {
       sideTo: shortStopName(lastStop.name),
       plate: this.route.name,
     };
-    this.bus = buildK8Bus(this.quality, this.livery); this.scene.add(this.bus.root); setShadow(this.bus.root, QUALITY[this.quality].shadows);
+    this.bus = buildK8Bus(this.quality, this.livery); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
     // 0.4.5: the 皇庭广场 架空层 terminal replaces the generic start apron on that line.
     if (this.terminalLayoutData) {
       this.terminalGroup = buildTerminalGroup(this.terminalLayoutData, this.quality);
       this.scene.add(this.terminalGroup);
-      setShadow(this.terminalGroup, QUALITY[this.quality].shadows);
+      setShadow(this.terminalGroup, this.shadowsOn);
     }
     this.rebuildWorld();
     this.stream = this.makeStream(onError);
@@ -353,13 +382,22 @@ export class BusScene {
     // The ground is a pure background layer: it never writes or tests depth, so the
     // huge plane can never compete with the carriageway at any camera angle or depth
     // precision. Height alone is not the guarantee; see surfaces.ts.
-    return QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
+    const material = QUALITY[level].level === 'low' || QUALITY[level].level === 'medium'
       ? new THREE.MeshLambertMaterial({ color: 0x6f9067 })
       : new THREE.MeshStandardMaterial({ color: 0x6f9067, roughness: 0.97, metalness: 0 });
+    const noise = this.look === 'rich' ? surfaceNoiseTexture() : null;
+    if (noise && this.groundGeometry) {
+      // 地面是整张平面（UV 0..1），按 40 m 一个周期平铺，比沥青的 9 m 粗，远看不花。
+      const tile = noise.clone();
+      tile.repeat.set(this.groundGeometry.parameters.width / 40, this.groundGeometry.parameters.height / 40);
+      tile.needsUpdate = true;
+      material.map = tile;
+    }
+    return material;
   }
 
   private createSky() {
-    const texture = skyTexture();
+    const texture = skyTexture(this.look);
     const material = new THREE.MeshBasicMaterial({
       map: texture, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     });
@@ -1945,7 +1983,7 @@ export class BusScene {
     group.userData.detail = detail;
     group.userData.chunkKey = data.key;
     this.lodStats.baseBuilds += 1;
-    setShadow(group, QUALITY[this.quality].shadows);
+    setShadow(group, this.shadowsOn);
     if (this.auditing || this.loadingIdentity) this.paintCoverage(group);
     this.scene.add(group);
     this.chunkGroups.set(data.key, group);
@@ -1995,7 +2033,7 @@ export class BusScene {
     this.lodStats.layerBuilds += 1;
     layer.name = `near detail ${key}`;
     layer.userData.detail = 'full';
-    setShadow(layer, QUALITY[this.quality].shadows);
+    setShadow(layer, this.shadowsOn);
     if (this.auditing || this.loadingIdentity) this.paintCoverage(layer);
     return layer;
   }
@@ -2411,8 +2449,8 @@ export class BusScene {
     if (this.signalWorld) { this.scene.remove(this.signalWorld.group); disposeObject(this.signalWorld.group); this.signalWorld = null; }
     this.landmarksGroup = buildLandmarks(this.driving.landmarks, this.quality, this.landmarkHeadings());
     this.signalWorld = buildSignalWorld(this.driving.signals, this.quality);
-    setShadow(this.landmarksGroup, QUALITY[this.quality].shadows);
-    setShadow(this.signalWorld.group, QUALITY[this.quality].shadows);
+    setShadow(this.landmarksGroup, this.shadowsOn);
+    setShadow(this.signalWorld.group, this.shadowsOn);
     this.scene.add(this.landmarksGroup, this.signalWorld.group);
   }
 
@@ -2443,12 +2481,52 @@ export class BusScene {
   }
 
   private applyFog() {
-    const settings = QUALITY[this.quality];
-    if (this.view === 'overview') {
-      this.scene.fog = new THREE.Fog(FOG_COLOR, Math.max(1600, this.overviewExtent * 0.5), Math.max(4200, this.overviewExtent * 1.6));
-    } else {
-      this.scene.fog = new THREE.Fog(FOG_COLOR, settings.fogNear, settings.fogFar);
+    const fog = fogFor(this.quality, this.look, this.view === 'overview', this.overviewExtent);
+    this.scene.fog = fog.exp2 ? new THREE.FogExp2(fog.color, fog.density) : new THREE.Fog(fog.color, fog.near, fog.far);
+  }
+
+  private shadowSettings() {
+    const settings = shadowFor(this.quality, this.look);
+    return this.shadowOverride === false ? { ...settings, enabled: false } : settings;
+  }
+  private get shadowsOn() { return this.shadowSettings().enabled; }
+
+  /**
+   * 0.6.0：阴影视锥跟随车辆并按纹素对齐。光源方向固定，所以把目标点投到光空间的
+   * right/up 轴上取整到纹素，影子边缘在开车时不会抖。
+   */
+  private placeSun(x: number, y: number) {
+    const shadow = this.shadowSettings();
+    if (!shadow.enabled) {
+      this.sunTarget.position.set(x, 0, -y);
+      this.sun.position.copy(this.sunTarget.position).add(this.sunOffset);
+      return;
     }
+    const texel = shadowTexelM(shadow);
+    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.sunDirection).normalize();
+    const up = new THREE.Vector3().crossVectors(this.sunDirection, right).normalize();
+    const point = new THREE.Vector3(x, 0, -y);
+    const r = Math.round(point.dot(right) / texel) * texel;
+    const u = Math.round(point.dot(up) / texel) * texel;
+    const d = point.dot(this.sunDirection);
+    this.sunTarget.position.set(0, 0, 0).addScaledVector(right, r).addScaledVector(up, u).addScaledVector(this.sunDirection, d);
+    this.sun.position.copy(this.sunTarget.position).add(this.sunOffset);
+  }
+
+  /** 0.6.0 质感报告：这一帧实际用的光照 / 阴影 / 雾参数（默认生效性与回退的断言依据）。 */
+  private lightingReport() {
+    const lighting = lightingFor(this.quality, this.look);
+    const shadow = this.shadowSettings();
+    const fog = fogFor(this.quality, this.look, this.view === 'overview', this.overviewExtent);
+    return {
+      look: this.look,
+      sunIntensity: lighting.sunIntensity,
+      hemiIntensity: lighting.hemiIntensity,
+      sunElevationDeg: Math.round(Math.asin(this.sunDirection.y) * 180 / Math.PI * 10) / 10,
+      fog: { exp2: fog.exp2, density: fog.density, near: fog.near, far: fog.far, color: fog.color },
+      shadows: { enabled: shadow.enabled, mapSize: shadow.mapSize, radius: shadow.radius },
+      surfaceNoise: this.look === 'rich',
+    };
   }
 
   private resetShadowMap() {
@@ -2458,21 +2536,22 @@ export class BusScene {
 
   private applyQualitySettings() {
     const settings = QUALITY[this.quality];
-    this.renderer.shadowMap.enabled = settings.shadows;
+    const shadow = this.shadowSettings();
+    this.renderer.shadowMap.enabled = shadow.enabled;
     this.renderer.toneMappingExposure = settings.toneMappingExposure;
-    this.renderer.shadowMap.type = settings.shadowFilter === 'soft' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
-    this.sun.castShadow = settings.shadows;
-    if (settings.shadows) {
-      this.sun.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
+    this.renderer.shadowMap.type = shadow.soft ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
+    this.sun.castShadow = shadow.enabled;
+    if (shadow.enabled) {
+      this.sun.shadow.mapSize.set(shadow.mapSize, shadow.mapSize);
       this.resetShadowMap();
       const camera = this.sun.shadow.camera;
-      camera.left = -170; camera.right = 170; camera.top = 170; camera.bottom = -170;
+      camera.left = -shadow.radius; camera.right = shadow.radius; camera.top = shadow.radius; camera.bottom = -shadow.radius;
       camera.near = 20; camera.far = 900;
       camera.updateProjectionMatrix();
-      this.sun.shadow.bias = -0.0003;
-      this.sun.shadow.normalBias = 0.05;
+      this.sun.shadow.bias = shadow.bias;
+      this.sun.shadow.normalBias = shadow.normalBias;
     }
-    this.busShadow.visible = !settings.shadows;
+    this.busShadow.visible = !shadow.enabled;
     const previous = this.environmentTexture;
     this.scene.environment = null; this.environmentTexture = null;
     previous?.dispose();
@@ -2496,9 +2575,9 @@ export class BusScene {
     this.setView(this.view);
     this.applyFog();
     if (this.ownsDisplay) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.pixelRatio));
-    setShadow(this.bus.root, settings.shadows);
-    if (this.landmarksGroup) setShadow(this.landmarksGroup, settings.shadows);
-    if (this.signalWorld) setShadow(this.signalWorld.group, settings.shadows);
+    setShadow(this.bus.root, shadow.enabled);
+    if (this.landmarksGroup) setShadow(this.landmarksGroup, shadow.enabled);
+    if (this.signalWorld) setShadow(this.signalWorld.group, shadow.enabled);
     this.resize();
   }
 
@@ -2509,7 +2588,7 @@ export class BusScene {
     this.stream.dispose();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
     this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
-    setShadow(this.bus.root, QUALITY[level].shadows);
+    setShadow(this.bus.root, this.shadowsOn);
     this.rebuildWorld();
     this.applyQualitySettings();
     this.stream = this.makeStream(error => console.warn('chunk load', error));
@@ -2546,8 +2625,7 @@ export class BusScene {
     const travel = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
     const right = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading));
     const bus = new THREE.Vector3(x, 0, -y);
-    this.sunTarget.position.set(x, 0, -y);
-    this.sun.position.copy(bus).add(SUN_OFFSET);
+    this.placeSun(x, y);
     this.sunTarget.updateMatrixWorld();
     this.lastOdometer = snapshot.odometerMeters;
     this.bus.root.position.set(x, 0.05, -y);
@@ -2770,6 +2848,9 @@ export class BusScene {
       lod: this.lodReport(),
       /** 0.5.5: steady-state draw calls / triangles for the Draw Call gate. */
       render: this.renderStats(),
+      quality: this.quality,
+      /** 0.6.0: lighting / shadow / fog actually in use this frame. */
+      lighting: this.lightingReport(),
       /** 0.5.5: signal instancing inventory (nine draw units for any line). */
       signals: this.signalWorld ? {
         count: this.signalWorld.signals.length,
@@ -2818,6 +2899,7 @@ export class BusScene {
       transport: { bundles: this.bundles?.stats() ?? null, geometry: this.geometryWorker?.snapshot() ?? null },
       labels: labelStatsSnapshot(),
       lod: this.lodReport(),
+      lighting: this.lightingReport(),
       render: this.renderStats(),
     };
   }
