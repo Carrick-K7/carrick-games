@@ -138,7 +138,7 @@ async function visibleLabels(page: import('@playwright/test').Page) {
 async function noOverlap(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     const labels = Array.from(document.querySelectorAll('.landmark-label')).filter(element => !(element as HTMLElement).hidden);
-    const blockers = Array.from(document.querySelectorAll('.hud-bar, .hud-next-card, .controls')) as HTMLElement[];
+    const blockers = Array.from(document.querySelectorAll('.hud-plate, .controls')) as HTMLElement[];
     return labels.every(label => {
       const a = label.getBoundingClientRect();
       return blockers.every(block => {

@@ -472,3 +472,71 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .help-list dt { flex: 0 0 64px; margin: 0; font-size: 14px; font-weight: 600; color: #111315; }
 .help-list dd { margin: 0; font-size: 14px; line-height: 22px; color: #111315; }
 .help-back { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6b7280; font-size: 14px; }
+
+/* 0.7.0 行驶画面：白底三件套（下一站 / 车速 / 控件），情境一行按需出现 */
+.hud { position: absolute; inset: 0; width: auto; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; pointer-events: none; }
+.hud-plate { position: absolute; left: 12px; top: 12px; width: min(420px, calc(100% - 24px)); padding: 12px 16px; border-radius: 12px; background: #fff; color: #111315; border: 1px solid rgba(17, 19, 21, .08); pointer-events: none; }
+.plate-label { margin: 0; font-size: 12px; line-height: 18px; color: #6b7280; }
+.plate-name { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.plate-distance { margin: 0; font-size: 14px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.plate-context { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 12px; line-height: 18px; color: #6b7280; }
+.plate-route { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 10px; }
+.hud-lines { display: flex; flex-wrap: wrap; gap: 12px; }
+.hud-line, .plate-route .hud-route-text { min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: transparent; color: #6b7280; font-size: 14px; border-radius: 0; }
+.hud-line[aria-pressed="true"] { color: #111315; font-weight: 600; border-bottom: 1px solid #111315; }
+.plate-reset { position: absolute; right: 10px; top: 10px; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #6b7280; }
+.bus-attribution { display: block; margin: 10px 0 0; font-size: 11px; line-height: 16px; color: #9ca3af; }
+.bus-attribution a { color: #6b7280; }
+.hud-dem-note { display: block; }
+.controls { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; transform: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px 0 24px; border-radius: 0; background: #fff; border: 0; border-top: 1px solid #e6e8eb; box-shadow: none; flex-wrap: wrap; }
+.dock-row { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.dock-actions { margin-left: auto; }
+.hud-grow { flex: 0 0 0; width: 0; overflow: hidden; }
+.dock-speed { display: flex; align-items: baseline; gap: 4px; }
+.dock-speed strong { font-size: 28px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; color: #111315; }
+.dock-unit { font-size: 12px; color: #6b7280; }
+.dock-mode, .dock-views { display: flex; gap: 16px; }
+.controls .ctl { min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; border: 0; background: transparent; border-radius: 0; color: #6b7280; font-size: 14px; }
+.controls .ctl[aria-pressed="true"] { color: #111315; font-weight: 600; border-bottom: 1px solid #111315; }
+.controls .ctl-primary { min-height: 44px; padding: 0 28px; border: 0; border-bottom: 0; border-radius: 12px; background: #0d9488; color: #fff; font-weight: 600; }
+.dock-quality { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b7280; }
+.dock-quality select { min-height: 44px; padding: 0 10px; border: 1px solid #e6e8eb; border-radius: 12px; background: #fff; color: #111315; font-size: 12px; }
+.dock-hints { display: none; }
+.hud[data-mode="manual"] .dock-hints { display: flex; font-size: 12px; color: #6b7280; }
+.dock-prompt { bottom: 84px; background: #fff; color: #111315; border: 1px solid #e6e8eb; border-radius: 12px; font-size: 12px; line-height: 18px; padding: 8px 14px; }
+.manual-pad { background: #fff; color: #111315; border: 1px solid #e6e8eb; border-radius: 12px; }
+.manual-pad button { min-height: 44px; border: 1px solid #e6e8eb; border-radius: 12px; background: #fff; color: #111315; font-size: 12px; }
+.landmark-label { background: #fff; color: #111315; border-radius: 12px; font-size: 12px; }
+@media (max-width: 760px) {
+  .hud-plate { left: 8px; right: 8px; top: 8px; width: auto; padding: 10px 12px; }
+  .controls { height: auto; padding: 8px 12px; gap: 8px; }
+  .dock-row { gap: 12px; flex-wrap: wrap; }
+  .plate-route { margin-top: 6px; gap: 10px; }
+}
+
+/* 0.7.0 HUD 覆盖：压过 0.4.x 的 .bus-dashboard 作用域规则（同优先级按后序） */
+.bus-dashboard .hud { position: absolute; inset: 0; width: auto; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+.bus-dashboard .controls { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 72px; padding: 0 12px 0 24px; transform: none; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; background: #fff; border: 0; border-top: 1px solid #e6e8eb; border-radius: 0; backdrop-filter: none; box-shadow: none; }
+.bus-dashboard .dock-row { gap: 24px; }
+.bus-dashboard .dock-mode, .bus-dashboard .dock-views { gap: 16px; border: 0; padding: 0; }
+.bus-dashboard .hud-line { min-height: 44px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: #6b7280; font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.bus-dashboard .hud-line[aria-pressed="true"] { background: transparent; border: 0; border-bottom: 1px solid #111315; color: #111315; font-weight: 600; }
+.bus-dashboard .hud-line:hover:not(:disabled) { background: transparent; color: #111315; }
+.bus-dashboard .controls .ctl, .bus-dashboard .dock-mode .ctl, .bus-dashboard .dock-views .ctl { background: transparent; border: 0; border-radius: 0; color: #6b7280; font-size: 14px; }
+.bus-dashboard .dock-mode .ctl[aria-pressed="true"], .bus-dashboard .dock-views .ctl[aria-pressed="true"], .bus-dashboard .controls .ctl[aria-pressed="true"] { background: transparent; border: 0; border-bottom: 1px solid #111315; color: #111315; font-weight: 600; }
+.bus-dashboard .controls .ctl:hover:not(:disabled), .bus-dashboard .dock-mode .ctl:hover:not(:disabled), .bus-dashboard .dock-views .ctl:hover:not(:disabled) { background: transparent; color: #111315; }
+.bus-dashboard .controls .ctl-primary { background: #0d9488; border: 0; border-radius: 12px; color: #fff; }
+.bus-dashboard .controls .ctl-primary:hover:not(:disabled) { background: #0d9488; }
+.bus-dashboard .dock-speed strong { color: #111315; }
+.bus-dashboard .dock-quality { color: #6b7280; }
+.bus-dashboard .dock-quality select { border: 1px solid #e6e8eb; border-radius: 12px; background: #fff; color: #111315; }
+.bus-dashboard .line-row { background: transparent; }
+.bus-dashboard .line-row:hover:not(:disabled) { background: #f6f7f5; color: #111315; }
+.bus-dashboard .line-row:hover .line-dir, .bus-dashboard .line-row:hover .line-meta, .bus-dashboard .line-row:hover .line-mixed { color: #6b7280; }
+.bus-dashboard .line-row:hover .line-no { color: #111315; }
+.bus-dashboard .line-start:hover:not(:disabled) { background: #111315; }
+.bus-dashboard .bus-attribution { position: static; top: auto; right: auto; margin: 10px 0 0; padding: 0; max-width: none; font-size: 11px; line-height: 16px; color: #9ca3af; background: none; border-radius: 0; }
+@media (max-width: 760px) {
+  .bus-dashboard .controls { height: auto; min-height: 72px; padding: 8px 12px; }
+  .bus-dashboard .dock-row { gap: 12px; flex-wrap: wrap; }
+}

@@ -130,24 +130,23 @@ export class BusControls {
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
       <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
-        <!-- 区1：顶部状态条（线路/方向 · 当前道路 · 车门 · 复位） -->
-        <div class="hud-bar">
-          <span class="hud-route">${routeBadge}${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</span>
-          <span class="hud-sep" aria-hidden="true"></span>
-          <span class="hud-road"><span data-bus="road" aria-label="当前道路">—</span><span class="hud-slope" data-bus="slope" hidden></span></span>
-          <span class="hud-grow"></span>
-          <span class="hud-door" data-bus="door">车门关闭</span>
-          <button type="button" class="hud-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
+        <div class="hud-plate">
+          <p class="plate-label">下一站</p>
+          <p class="plate-name" data-bus="next">—</p>
+          <p class="plate-distance" data-bus="next-distance">—</p>
+          <p class="plate-context">
+            <span class="plate-road" data-bus="road" aria-label="当前道路">—</span>
+            <span class="plate-slope" data-bus="slope" hidden></span>
+            <span class="plate-door" data-bus="door">车门关闭</span>
+            <span class="plate-signal" data-bus="signal">无信号</span>
+          </p>
+          <span class="visually-hidden" data-bus="current">—</span>
+          <span class="visually-hidden" data-bus="mode" aria-hidden="true">自动</span>
+          <div class="plate-route">${routeBadge}${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</div>
+          <button type="button" class="plate-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
+          <p class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图<span class="hud-dem-note">高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</span></p>
         </div>
-        <!-- 区2：右上「下一步动作」 -->
-        <div class="hud-next-card">
-          <span class="hud-label">下一站</span>
-          <span class="hud-next-name" data-bus="next">—</span>
-          <span class="hud-next-distance" data-bus="next-distance">—</span>
-          <span class="hud-sig"><span class="hud-lamp" aria-hidden="true"></span><span data-bus="signal">无信号</span></span>
-          <span class="hud-current">当前站 <b data-bus="current">—</b></span>
-        </div>
-        <!-- 区3：底部控制条 -->
+      <!-- 区3：底部控制条 -->
         <div class="controls" aria-label="试玩控制">
           <div class="dock-row">
             <span class="dock-speed"><strong data-bus="speed">0</strong><span class="dock-unit">km/h</span></span>
@@ -230,7 +229,6 @@ export class BusControls {
         </div>
         <div class="landmark-layer" aria-hidden="true"></div>
         <div class="dock-prompt" data-bus="dock" hidden></div>
-        <div class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图<span class="hud-dem-note">高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</span></div>
       </section>`;
 
     root.append(mount);
@@ -449,7 +447,7 @@ export class BusControls {
     this.lastLabelUpdate = now;
     const layerRect = this.labelLayer.getBoundingClientRect();
     if (!layerRect.width || !layerRect.height) return;
-    const blockers = [this.root.querySelector<HTMLElement>('.hud-bar'), this.root.querySelector<HTMLElement>('.hud-next-card'), this.controls, this.refs.manualPad, this.refs.dock]
+    const blockers = [this.root.querySelector<HTMLElement>('.hud-plate'), this.controls, this.refs.manualPad, this.refs.dock]
       .filter((element): element is HTMLElement => Boolean(element) && !element!.hidden)
       .map(element => element.getBoundingClientRect());
     const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
