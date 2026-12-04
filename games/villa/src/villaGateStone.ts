@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VillaModelBuilder } from './villaModel.js';
 import { sectionLoft, type P3 } from './villaVehicleSections.js';
+import { GATE_LIGHT } from './villaPathLights.js';
 
 /** Cut limestone, rather than boxes with painted joint lines. Bed joints and
  * draft margins stay legible at a driver's distance; UVs on the soffit and the
@@ -44,7 +45,7 @@ export function buildSouthLodge(b:VillaModelBuilder,stone:THREE.Material,metal:T
   const s=new GateStone(b,stone), span=6.10,spring=3.18,rise=1.68;
   const radius=(span*span+rise*rise)/(2*rise),origin=spring+rise-radius,angle=Math.asin(span/radius);
   for(const side of [-1,1]){
-    const x=side*6.86;
+    const x=side*GATE_LIGHT.offset;
     // The gate slides THROUGH the doubled pier, in a clear longitudinal slot.
     // Caps cross the slot only above the upper bronze crest of either leaf.
     for(const face of [-1,1]){
@@ -71,11 +72,11 @@ export function buildSouthLodge(b:VillaModelBuilder,stone:THREE.Material,metal:T
     }
     // Seeded glass lantern on a machined foot. A frosted inner volume is
     // bounded by eight visible stiles and a folded cap, not a new PointLight.
-    const lampY=4.059;
+    const lampY=GATE_LIGHT.foot;
     b.cylinder(x,lampY+.063,0,.28,.335,.126,bronze,[0,0,0],12);
     b.cylinder(x,lampY+.184,0,.225,.175,.133,metal,[0,0,0],8);
     b.cylinder(x,lampY+.265,0,.324,.236,.102,bronze,[0,0,0],8);
-    b.cylinder(x,lampY+.55,0,.312,.253,.49,opal,[0,0,0],8);
+    b.cylinder(x,lampY+GATE_LIGHT.core,0,.312,.253,.49,opal,[0,0,0],8);
     for(let k=0;k<8;k++){const a=k*Math.PI/4;b.beam([x+.26*Math.sin(a),lampY+.30,.26*Math.cos(a)],[x+.321*Math.sin(a),lampY+.80,.321*Math.cos(a)],.018,metal,5);}
     b.cylinder(x,lampY+.81,0,.374,.35,.08,metal,[0,0,0],8);b.cylinder(x,lampY+.945,0,.104,.368,.197,bronze,[0,0,0],8);
     b.cylinder(x,lampY+1.079,0,.041,.082,.099,metal,[0,0,0],8);

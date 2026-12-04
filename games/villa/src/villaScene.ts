@@ -54,6 +54,8 @@ import { addSurveyedSun } from './villaSolarSurvey.js';
 import { installVillaOrchardLight } from './villaOrchardSurface.js';
 import { createVillaShelterPlanting } from './villaShelterPlanting.js';
 import { createVillaPetModel } from './villaPetModel.js';
+import { createVillaPetFeederModel } from './villaPetFeederModel.js';
+import type { VillaPetFeeders } from './villaPetFeeders.js';
 import type { VillaPetsState } from './villaPets.js';
 import { createVillaHome, villaAtmosphere, VILLA_SECURITY_CAMERAS, type VillaHomeState } from './villaHome.js';
 import { createVillaHomeModel } from './villaHomeModel.js';
@@ -69,7 +71,7 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   elevator: VillaElevatorState; driving: VillaDrivingState; scooter: VillaScooterState; race: VillaRaceState;
   /** Optional only for old scene snapshots; each model supplies its own spawn. */
   pickup?: VillaPickupState; suv?: VillaSuvState;
-  home?: VillaHomeState; outdoor?: VillaOutdoorState;
+  home?: VillaHomeState; outdoor?: VillaOutdoorState; feeders?: VillaPetFeeders;
   flight?:VillaFlightState; badminton?:ReturnType<typeof createVillaBadminton>;
   snooker: VillaSnookerState; snookerActive: boolean; pets: VillaPetsState;
 };
@@ -84,7 +86,7 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
+  return `${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
 }
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
 /** Readback rows are bottom-up; the reusable canvas ImageData is top-down. */
@@ -229,6 +231,7 @@ export class VillaScene {
   private readonly southGate: ReturnType<typeof createVillaSouthGate>;
   private readonly snooker: ReturnType<typeof createVillaSnookerModel>;
   private readonly pets: ReturnType<typeof createVillaPetModel>;
+  private readonly feederModel: ReturnType<typeof createVillaPetFeederModel>;
   readonly drivingObstacles: VillaCollider[];
   readonly pickupObstacles: VillaCollider[];
   readonly suvObstacles: VillaCollider[];
@@ -410,7 +413,7 @@ export class VillaScene {
     this.retreat=createVillaAlpineRetreat(this.scene);this.colliders.push(...this.retreat.colliders);
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
     this.southGate=createVillaSouthGate(this.scene,this.roomSwatches.maps.limestone);this.colliders.push(...this.southGate.colliders);
-    this.furnishings = furnishVilla(this.scene);
+    this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     this.vehicle = createVillaVehicle(this.scene);
     this.pickup = createVillaPickupModel(this.scene);
     this.suv = createVillaSuvModel(this.scene);
@@ -428,8 +431,9 @@ export class VillaScene {
     dressSurveyedHardscape(this.scene,this.groundSwatches.maps);
     this.outdoorModel = createVillaOutdoorModel(this.scene);
     this.outdoorModel.update(this.fallbackOutdoor, this.primaryView, this.primaryView.yaw);
-    this.pets = createVillaPetModel(this.scene);
-    this.colliders.push(...this.furnishings.colliders, ...this.vehicle.colliders, ...this.pickup.colliders, ...this.suv.colliders, ...this.scooter.colliders, ...this.gaming.colliders, ...this.elevatorCollisions.colliders, ...this.course.colliders, ...garden.colliders, ...estate.colliders, ...this.stream.colliders, ...this.outdoorModel.colliders);
+    this.pets = createVillaPetModel(this.scene,{withRestPlaces:true});
+    this.feederModel=createVillaPetFeederModel(this.scene);
+    this.colliders.push(...this.pets.restColliders, ...this.feederModel.colliders, ...this.homeModel.pathColliders, ...this.furnishings.colliders, ...this.vehicle.colliders, ...this.pickup.colliders, ...this.suv.colliders, ...this.scooter.colliders, ...this.gaming.colliders, ...this.elevatorCollisions.colliders, ...this.course.colliders, ...garden.colliders, ...estate.colliders, ...this.stream.colliders, ...this.outdoorModel.colliders);
     // Keep live identities: each vehicle ignores ONLY itself, collides with both
     // other vehicles, and stops before pets (walkers do not collide with pets).
     this.drivingObstacles = [...this.colliders.filter(c => !isVillaVehicleCollider(c)), ...this.pets.drivingColliders];
@@ -446,7 +450,7 @@ export class VillaScene {
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
     bindRoomSurfaces(this.scene,this.roomSwatches.maps);
     installVillaOrchardLight(this.scene);
-    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec);
+    this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel);
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);
     this.staticView.sealEstateFinishes();
     // Room names belong to the optional floor plan/HUD, never pasted onto the house.
@@ -514,7 +518,7 @@ export class VillaScene {
     // Wardrobe hinges and narrow phases must be current for the controller's
     // tentative-advance/overlap/rollback, including all six cached input frames.
     const home = this.homeState(state);
-    if (this.southGate?.update(time,this.primaryView,state,home.darkness)) { this.renderer.shadowMap.needsUpdate=true; this.backdropKey=''; }
+    if (this.southGate?.update(time,this.primaryView,state,home.darkness,home.lightLevels.garden)) { this.renderer.shadowMap.needsUpdate=true; this.backdropKey=''; }
     if (this.furnishings.update(time, { ...state, roomLights: home.roomLights, nightFactor: home.darkness }, this.primaryView)) this.renderer.shadowMap.needsUpdate = true;
     if (this.vehicle.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
     if (this.pickup.update(time, state)) this.renderer.shadowMap.needsUpdate = true;
@@ -525,6 +529,7 @@ export class VillaScene {
     if (this.snooker.update(state.snooker, state.snookerActive)) this.renderer.shadowMap.needsUpdate = true;
     if(state.flight)this.privatePlane?.update(state.flight);
     this.course.update(state.driving);
+    if(state.feeders)this.feederModel.update(state.feeders,time);
     this.updatePets(time, state.pets);
   }
 
@@ -811,6 +816,8 @@ export class VillaScene {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();
     this.scene.traverse(object => {
+      // Instanced feed levels/rotors own GPU buffers in addition to their shared mesh geometry.
+      if (object instanceof THREE.InstancedMesh) object.dispose();
       if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) geometries.add(object.geometry);
       if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points || object instanceof THREE.Sprite) {
         (Array.isArray(object.material) ? object.material : [object.material]).forEach(m => materials.add(m));

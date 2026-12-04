@@ -62,4 +62,4 @@ export function createEntryPaving(b:VillaModelBuilder,stone:THREE.Material,grout
   }
 }
 /** Small lanterns follow the planted edge and step stones, not the former truncated rectilinear path. */
-export const ENTRY_LANTERNS = [[-2.2,10.05],[2.27,10.05],[-.97,13.39],[-5.55,10.67],[-9.1,10.67],[8.7,10.18]] as const;
+export { ENTRY_LANTERNS } from './villaPathLights.js';

@@ -16,6 +16,8 @@ test.describe('Warm Villa', () => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
+    // Fix only the device clock. Villa must use that local reading on first entry.
+    await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,18,17).getTime()));
     await installVillaSwitchTarget(page);
     try {
       await page.goto('/#/villa');
@@ -65,6 +67,7 @@ test.describe('Warm Villa', () => {
       await page.keyboard.press('Escape');
       await expect(canvas).toHaveAttribute('data-villa-map', 'false');
       await expect(canvas).toHaveAttribute('data-villa-time', 'evening');
+      expect(JSON.parse((await canvas.getAttribute('data-villa-clock'))!)).toMatchObject({mode:'real',minute:1097});
       for (const time of ['night', 'day', 'evening']) {
         await page.keyboard.press('t');
         await expect(canvas).toHaveAttribute('data-villa-time', time);

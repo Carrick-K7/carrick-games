@@ -19,10 +19,10 @@ export async function openStudy(release) {
   warmDay(g);
   return {g,s,gpu,w,h};
 }
-// Start from the normal evening entrance. Use the game's own setting action and
-// let daylight settle; changing exposure while filming would be a false positive.
+// Always select calibrated noon through the real terminal, including when the
+// device is at dawn (already classed as day, but with a different light level).
 function warmDay(g) {
-  for (let i=0; i<3 && g.state.home.timeOfDay!=='day'; i++) g.activate('time');
+  g.setTerminal(true);g.terminal.element.querySelector('[data-villa-time="day"]').click();g.setTerminal(false);
   for (let i=0; i<240; i++) g.update(.05);
 }
 export function beginClip(cap, pose) {

@@ -8,7 +8,8 @@ import { linedPool, poolDeck } from './villaExteriorBuildPool.js';
 import { courseSurface } from './villaFloorFinish.js';
 import { POOL, VILLA_WEST_WALL as W, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
 import { makePathLantern } from './villaLightFixtures.js';
-import { createEntryPaving, ENTRY_LANTERNS } from './villaForecourt.js';
+import { createEntryPaving } from './villaForecourt.js';
+import { ENTRY_LANTERNS, ENTRY_LIGHT } from './villaPathLights.js';
 import type { VillaSurfaces } from './villaEnvelope.js';
 
 /** Equipment remains outside the analytically unsupported water rectangle. No ladder or
@@ -18,6 +19,9 @@ export function createVillaPoolside(parent:THREE.Object3D,m:VillaSurfaces,tileMa
   const cx=(POOL.minX+POOL.maxX)/2,cz=(POOL.minZ+POOL.maxZ)/2;
   const ceramic=glazedBasin(tileMap,ripple,flow), steel=villaMaterial('#b7c2be',.29,.49);
   const deep=villaMaterial('#454d46',.81), grout=villaMaterial('#8d8574',.97);
+  // Includes the individual entrance stepping stones and their recessed joints.
+  // The same stone may also be used upstairs; only low outdoor faces receive the path field.
+  m.stone.userData.villaPathReceiver = grout.userData.villaPathReceiver = true;
   const copingStone=m.stone.clone(); copingStone.vertexColors=true; copingStone.roughness=.85; copingStone.name='exterior/honed-limestone';
   function pave(x:number,top:number,z:number,width:number,depth:number,brick:number,row:number,planted=false){
     b.box(x,top-.033,z,width,.050,depth,grout,0);
@@ -83,7 +87,7 @@ export function createVillaPoolside(parent:THREE.Object3D,m:VillaSurfaces,tileMa
   }
   for(const [x,z] of ENTRY_LANTERNS) {
     b.geometry(turnSection([[0,0],[.137,0],[.137,.021],[.128,.034],[0,.034]],20),m.stone,[x,-.012,z]);
-    b.at(x,.022,z,0,()=>makePathLantern(b,0,0,.61,m.bronze,gardenLight));
+    b.at(x,ENTRY_LIGHT.bed,z,0,()=>makePathLantern(b,0,0,ENTRY_LIGHT.height,m.bronze,gardenLight));
   }
   b.finish();
   const wave=new THREE.PlaneGeometry(w,l,28,42), p=wave.getAttribute('position');

@@ -11,6 +11,7 @@ import { VILLA_STREAM_BOUNDS, villaStreamContains } from './villaStream.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_BAYS, VILLA_PICKUP, VILLA_SUV, villaPondContains, villaTerrainHeight } from './villaEstateLayout.js';
 import { VILLA_AIRPORT_DROPOFF, villaAirportApproachContains } from './villaAirportApproachLayout.js';
 import { villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { STAIR_JOINERY, STAIR_TURN, stairFootprintTouches, stairLowestOverhead, stairWalkingY } from './villaStairLayout.js';
 
 /** Shared metre-scale architecture and walk surfaces: rendering and collision agree. */
 export interface VillaCollider {
@@ -51,8 +52,9 @@ export const VILLA_RAMPS: VillaRamp[] = [0, STOREY].flatMap(base => [
   { minX: -0.7, maxX: 1.08, startZ: 0.5, endZ: -5.5, bottom: base, top: base + 1.8, base },
   { minX: 1.32, maxX: 3.1, startZ: -5.5, endZ: 0.5, bottom: base + 1.8, top: base + STOREY, base },
 ]);
-/** Separate structural soffit and oak finish: never share an exposed top plane. */
-export const STAIR_FINISH_THICKNESS = 0.04;
+/** Riser and cap levels within one module. bodyBottom is the foot of the
+ * riser, not head clearance under the entire flight (see stairSoffitY). */
+export const STAIR_FINISH_THICKNESS = STAIR_JOINERY.oakThickness;
 export function villaTreadLayers(top: number) {
   return { bodyBottom: top - STAIR_TREAD_THICKNESS, bodyTop: top - STAIR_FINISH_THICKNESS, finishBottom: top - STAIR_FINISH_THICKNESS, finishTop: top };
 }
@@ -325,10 +327,9 @@ export function villaRoomAt(p: VillaPosition): { id: string; name: string; zh: s
 }
 
 /**
- * Select a nearby support first, then check headroom against thin floating treads.
- * A higher stacked flight is not a solid column down to its storey's floor: doing
- * that would block both ascent and descent precisely at y=3.6. The visible stair
- * construction uses the same thin tread/landing thickness and open underside.
+ * The walking line stays continuous over the oak steps. Test the round player
+ * footprint below the actual folded soffit, not one point beneath an ideal
+ * ramp, and never turn the stacked flights into columns down to the ground.
  */
 export function villaSupportAt(x: number, z: number, previousY: number, headHeight = EYE_HEIGHT + 0.1): number | null {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(previousY)) return null;
@@ -340,34 +341,31 @@ export function villaSupportAt(x: number, z: number, previousY: number, headHeig
   }
   if (inRect(x, z, POOL, PLAYER_RADIUS) || villaPondContains(x, z, PLAYER_RADIUS) || villaStreamContains(x, z, PLAYER_RADIUS) || villaElevatorShaftContains(x, z)) return null;
   const heights: number[] = [villaTerrainHeight(x, z)];
-  const overhead: { top: number; thickness: number }[] = [];
+  const overhead: { top: number; underside: number }[] = [];
   for (const y of [STOREY, STOREY * 2]) {
     // Interior envelope of the upper storeys, inset a hair inside the walls.
     if (inRect(x, z, { minX: WEST.inner + .1, maxX: EAST.outer, minZ: NORTH.inner + .1, maxZ: SOUTH.outer }) && !inRect(x, z, STAIR_HOLE)) {
-      heights.push(y); overhead.push({ top: y, thickness: .2 });
+      heights.push(y); overhead.push({ top: y, underside: y - .2 });
     }
   }
   if (inRect(x, z, { minX: -11.5, maxX: 1.5, minZ: 9, maxZ: 11.5 })) heights.push(STOREY);
   for (const ramp of VILLA_RAMPS) {
-    if (x >= ramp.minX && x <= ramp.maxX && z >= Math.min(ramp.startZ, ramp.endZ) && z <= Math.max(ramp.startZ, ramp.endZ)) {
-      const t = (z - ramp.startZ) / (ramp.endZ - ramp.startZ);
-      const top = ramp.bottom + (ramp.top - ramp.bottom) * t;
-      heights.push(top);
-      overhead.push({ top, thickness: STAIR_TREAD_THICKNESS });
-    }
+    const z0 = Math.min(ramp.startZ,ramp.endZ), z1 = Math.max(ramp.startZ,ramp.endZ);
+    if (x >= ramp.minX && x <= ramp.maxX && z >= z0 && z <= z1) heights.push(stairWalkingY(ramp,z));
+    const underside = stairLowestOverhead(ramp,x,z,PLAYER_RADIUS);
+    if (underside !== null) overhead.push({ top: stairWalkingY(ramp,Math.max(z0,Math.min(z,z1))), underside });
   }
   for (const base of [0, STOREY]) {
-    if (inRect(x, z, { minX: -0.7, maxX: 3.1, minZ: -6.9, maxZ: -5.5 })) {
-      heights.push(base + 1.8);
-      overhead.push({ top: base + 1.8, thickness: 0.2 });
-    }
+    const top = base + STOREY/2;
+    if (inRect(x,z,STAIR_TURN.walk)) heights.push(top);
+    if (stairFootprintTouches(x,z,PLAYER_RADIUS,STAIR_TURN.case)) overhead.push({ top, underside: top-STAIR_JOINERY.atTurn });
   }
   const candidates = heights.filter(h => h <= previousY + 0.24 && h >= previousY - 0.3);
   if (!candidates.length) return null;
   const support = Math.max(...candidates);
   // Walking under a tall flight is fine, but one's head cannot pass through its
   // low end. The supported tread itself is excluded from the headroom test.
-  if (overhead.some(surface => surface.top > support + 0.24 && surface.top - surface.thickness < support + headHeight)) return null;
+  if (overhead.some(surface => surface.top > support + 0.24 && surface.underside < support + headHeight)) return null;
   return support;
 }
 export function villaCollides(p: VillaPosition, colliders: readonly VillaCollider[], height = 1.55): boolean {
@@ -399,7 +397,7 @@ export function moveVillaPlayer(position: VillaPosition, dx: number, dz: number,
   return p;
 }
 
-export interface VillaHotspot { id: 'private-plane' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
+export interface VillaHotspot { id: 'pet-feeders' | 'private-plane' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
 export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   ...VILLA_ELEVATOR.floors.map(y => ({ id: 'elevator' as const, x: VILLA_ELEVATOR.centerX, y, z: VILLA_ELEVATOR.frontZ + 0.72, radius: 1.05, name: 'Call the elevator', zh: '呼叫电梯' })),
   ...VILLA_TEA_ROOM_HOTSPOTS,

@@ -11,6 +11,19 @@ export const faces = [
   { name:'down',  look:[0,-1,0], up:[0,0,1],  right:[1,0,0] },
 ];
 const furniture = 'Villa furnishings · oak, linen & terracotta';
+// All three authoring tools resolve these exact component paths. The mirror page
+// is a standalone attested module, so keep the shared data here, not in the game.
+// An opaque chassis and its moving wheel share a material: material identity or
+// a prefix like 'pet-feeders/' is never an ownership test.
+export const fixedPetSurfaces = [
+  ...['living','garden','garage'].map(area => {
+    const root=`Villa pet rest furniture/${area}`;
+    return {path:[root,`${root}/surface`],material:'villa-companion/coat',glass:false,indoor:area!=='garden'};
+  }),
+  ...['feeder-powdercoat','feeder-brushed-hardware','feeder-clear-canisters'].map(material => ({
+    path:['villa-pet-feeders','pet-feeders/fixtures',`pet-feeders/${material}`], material, glass:material==='feeder-clear-canisters', indoor:false,
+  })),
+];
 export const capturePolicy = {
   // Unknown roots do NOT acquire permission to appear in a permanent reflection.
   // The closed privacy leaves and closed master wardrobe are real geometry.
@@ -19,9 +32,34 @@ export const capturePolicy = {
     'villa-north-stream','villa-rolling-downs','villa-regional-ground','villa-alpine-retreat','villa-badminton-pavilion','villa-valley-airfield','villa-airport-approach','villa-south-gate','villa-shelter-planting','villa-cultivated-ground',
     'estate-lawn','estate-turf-shoulder','villa-contact-shadows'],
   furniture:['Batched villa details','Villa master bedroom','villa-suite-fittings','villa-snooker-table','tea-room/display-wall','bath-doors'],
+  fixedPetSurfaces,
   measuredGlass:{master:[2.394,1.274],dressing:[1.416,2.316],ensuite:[4.037,1.217],bath:[1.440,1.340],gym:[2.357,1.857]},
-  excluded:'players, pets/dishes/shadows, aquarium life, drivable vehicles, carried chair/swing, moving gate leaves, vacuum, moving balls/cue, screens, rain, all silver; fixed gate masonry, the sole airport approach and parked civil aircraft remain',
+  excluded:'players, live pets/hand-fed dishes/contact shadows, feeder stock/rotors/loose hay/falling grains/servings, aquarium life, drivable vehicles, carried chair/swing, moving gate leaves, vacuum, moving balls/cue, screens, rain, all silver; only the fixed pet beds/perches/hides and empty fitted feeders (including glass) remain alongside the fixed architecture, airport approach and parked civil aircraft',
 };
+
+/** Permit the registered empty furnishings themselves, not any contents added
+ * below a fixture group now or later. A missing, replaced or ambiguous fixed
+ * surface invalidates the authoring capture instead of quietly losing a room. */
+export function mirrorPetFurniture(scene) {
+  const roots=new Set(), keep=new Set(), excluded=[];
+  for(const s of capturePolicy.fixedPetSurfaces) {
+    let parent=scene;
+    for(const [i,name] of s.path.entries()) {
+      const matches=parent.children.filter(o=>o.name===name);
+      assert(matches.length===1,`Missing or ambiguous fixed pet furniture: ${s.path.join(' > ')}`);
+      const o=matches[0]; keep.add(o); if(i===0)roots.add(o);
+      assert(o.visible && !o.userData.animated && !o.animations.length,`Animated/hidden fixed fitting: ${name}`);
+      if(i===s.path.length-1) assert(o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && !o.morphTargetInfluences &&
+        o.geometry?.userData.villaRigidBatch===true && o.geometry.attributes.position.count>=3 && o.material?.visible &&
+        o.material.name===s.material && o.material.transparent===s.glass && (s.glass ? o.material.opacity>0 && o.material.opacity<1 : o.castShadow),`Invalid fixed mesh: ${name}`);
+      else assert(o.isGroup,`Expected fixed fixture owner: ${name}`);
+      parent=o;
+    }
+  }
+  const prune=parent=>{for(const child of parent.children) {if(keep.has(child))prune(child);else excluded.push(child);}};
+  for(const root of roots)prune(root);
+  return {roots,excluded};
+}
 
 /** Local camera right/up/front --> Villa world. This yields -X screen-right
  * for the +Z-facing mirror capture, as does Three's actual camera.lookAt(). */
@@ -125,12 +163,12 @@ export async function startCapture({release, recipe}) {
     }
     const keepRoots=new Set(capturePolicy.staticRoots), keptDirect=o=>o===owner.sun||o===owner.hemi||o===owner.ambient||
       (!o.name&&o.isMesh&&(o.material===owner.sky||o.geometry.type==='PlaneGeometry'&&o.renderOrder===9999));
-    const exclude=[];
+    const petFurniture=mirrorPetFurniture(scene), exclude=[...petFurniture.excluded];
     // Only the permanent range, conifer stock and built court enter the room plates.
     for(const o of scene.getObjectByName('villa-alpine-retreat').children)if(o.name!=='villa-alpine-static')exclude.push(o);
     const practice=scene.getObjectByName('villa-badminton-practice');assert(practice,'Missing mobile practice stock');exclude.push(practice);
     for(const o of scene.getObjectByName('villa-south-gate').children)if(o.name!=='gate/masonry-and-fittings')exclude.push(o);
-    for(const o of scene.children) if(!keptDirect(o)&&!keepRoots.has(o.name)) exclude.push(o);
+    for(const o of scene.children) if(!keptDirect(o)&&!keepRoots.has(o.name)&&!petFurniture.roots.has(o)) exclude.push(o);
     for(const o of furnitureRoot.children) if(!capturePolicy.furniture.includes(o.name)) exclude.push(o);
     // Keep actual road mesh and hardware, but no driving state or transient under it.
     for(const o of scene.getObjectByName('villa-driving-course')?.children??[]) if(o.name!=='garden-road') exclude.push(o);

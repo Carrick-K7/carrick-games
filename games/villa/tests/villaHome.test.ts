@@ -6,6 +6,8 @@ import {
   villaAtmosphere, VILLA_HOME_LIGHTS, VILLA_LOOK_SENSITIVITY, VILLA_SECURITY_CAMERAS,
   type VillaHomeState,
 } from '../src/villaHome.js';
+import { createVillaHouseClock } from '../src/villaHouseClock.js';
+const atSix = () => createVillaHouseClock(new Date(2026,5,18,18,0).getTime());
 import { VILLA_HEADHOUSE, createVillaHomeModel, villaRainFloor } from '../src/villaHomeModel.js';
 import { VILLA_ESTATE_BUILDINGS, villaTerrainHeight } from '../src/villaEstateLayout.js';
 
@@ -24,7 +26,8 @@ function resources(root: THREE.Object3D) {
 
 describe('Villa home gradual controls', () => {
   it('creates independent default states and clamps every sensitivity input', () => {
-    const first = createVillaHome(), second = createVillaHome();
+    const first = createVillaHome(undefined,atSix()), second = createVillaHome(undefined,atSix());
+    expect(first.clock).toMatchObject({mode:'real',minute:18*60});
     expect(first).toEqual(second); expect(first).toMatchObject({ timeOfDay: 'evening', darkness: 0.43, weather: 'clear', rain: 0, revision: 0 });
     first.roomLights.living = false; first.lightLevels.living = 0; expect(second.roomLights.living).toBe(true); expect(second.lightLevels.living).toBe(1);
     for (const input of [undefined, null, NaN, Infinity, -Infinity, '2', {}, []]) expect(clampVillaLookSensitivity(input)).toBe(VILLA_LOOK_SENSITIVITY.default);
@@ -33,7 +36,7 @@ describe('Villa home gradual controls', () => {
     setVillaLookSensitivity(second, 50); expect(second.revision).toBe(1);
   });
   it('changes targets without jumps and reverses smoothly before reaching them', () => {
-    const state = createVillaHome(); setVillaTimeOfDay(state, 'night'); setVillaWeather(state, 'rain');
+    const state = createVillaHome(undefined,atSix()); setVillaTimeOfDay(state, 'night'); setVillaWeather(state, 'rain');
     expect(state.darkness).toBe(0.43); expect(state.rain).toBe(0);
     advance(state, 1); const darkness = state.darkness, rain = state.rain;
     expect(darkness).toBeGreaterThan(0.43); expect(darkness).toBeLessThan(1); expect(rain).toBeGreaterThan(0); expect(rain).toBeLessThan(1);

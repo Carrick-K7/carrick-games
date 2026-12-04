@@ -4,19 +4,22 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { VILLA_GARAGE_EXTENT as G } from '../src/villaEstateLayout.js';
-import { VILLA_BLOCKS, VILLA_RAMPS, villaTreadLayers } from '../src/villaWorld.js';
+import { STOREY, VILLA_BLOCKS, VILLA_RAMPS } from '../src/villaWorld.js';
+import { STAIR_JOINERY as J, STAIR_TURN, stairSoffitY, stairWalkingY } from '../src/villaStairLayout.js';
 import { VILLA_HOME_LIGHTS } from '../src/villaHome.js';
 import { indoorVolumes, roomGrid as g } from '../src/villaInteriorDaylightGrid.js';
 
 type P = [number, number, number];
-type Box = { lo: P; hi: P; rho: number; glassAxis: number };
+type PlaneY = [intercept: number, gradientZ: number];
+type StairSection = { bottom: PlaneY; top?: PlaneY; transmission?: number };
+type Box = { lo: P; hi: P; rho: number; glassAxis: number; stair?: StairSection };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const sunLength = Math.hypot(g.dx, 1, g.dz), sun: P = [g.dx / sunLength, 1 / sunLength, g.dz / sunLength];
 const rel = (p: P, d: P, t: number): P => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
 
 /** Structural blocks already include the wall returns, cap/sill, glazing, and
- * BOTH cuts in each slab. Use the real stair treads: collision ramp volumes
- * would seal the open soffit. No movable door/car/animal/furniture silhouette. */
+ * BOTH cuts in each slab. The stair is clipped at its continuous sloping soffit;
+ * the walkable space underneath remains air. No movable parts in the survey. */
 export function opticalShell() {
   const boxes: Box[] = [];
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, rho: number, glassAxis = -1) =>
@@ -33,12 +36,31 @@ export function opticalShell() {
   // This paving is built in villaPoolside, not the house's timber slab list.
   // Without it, a downward ray in the back of the garage sees sunlit earth.
   box((G.minX+G.maxX)/2,-.015,(G.minZ+G.maxZ)/2,G.maxX-G.minX,.06,G.maxZ-G.minZ,.50);
-  for (const r of VILLA_RAMPS) for (let i = 0; i < 12; i++) {
-    const z = r.startZ + (r.endZ - r.startZ) * (i + .5) / 12;
-    const y = r.bottom + (r.top - r.bottom) * (i + 1) / 12, bottom = villaTreadLayers(y).bodyBottom;
-    box((r.minX + r.maxX) / 2, (y + bottom) / 2, z, r.maxX - r.minX, y - bottom, Math.abs(r.endZ - r.startZ) / 12, .50);
+  // Each bounding box is only a broad phase. The two Z/Y planes cut the
+  // actual inclined underside/edge into it (no staircase of proxy blocks).
+  const raked = (x0: number, x1: number, z0: number, z1: number, low: (z:number)=>number, high: (z:number)=>number, rho: number, glass=false) => {
+    const plane = (f: (z:number)=>number): PlaneY => { const gradient=(f(z1)-f(z0))/(z1-z0); return [f(z0)-gradient*z0,gradient]; };
+    const stair: StairSection = {bottom:plane(low)};
+    if(high(z0)!==high(z1)) stair.top=plane(high);
+    if(glass) stair.transmission=.91;
+    boxes.push({lo:[x0,Math.min(low(z0),low(z1)),Math.min(z0,z1)],hi:[x1,Math.max(high(z0),high(z1)),Math.max(z0,z1)],rho,glassAxis:glass?0:-1,stair});
+  };
+  for (const r of VILLA_RAMPS) {
+    const dz=(r.endZ-r.startZ)/J.steps, floor=(z:number)=>stairWalkingY(r,z), below=(z:number)=>stairSoffitY(r,z);
+    for(let i=0;i<J.steps;i++) raked(r.minX,r.maxX,r.startZ+i*dz,r.startZ+(i+1)*dz,below,()=>r.bottom+(i+1)*(r.top-r.bottom)/J.steps,.43);
+    for(const [lo,hi,glassX] of [[r.minX-J.sideOutset,r.minX,r.minX-.031],[r.maxX,r.maxX+J.sideOutset,r.maxX+.031]]) {
+      raked(lo,hi,r.startZ,r.endZ,below,floor,.63);
+      for(let i=0;i<J.steps;i+=2) raked(glassX-.006,glassX+.006,r.startZ+i*dz+Math.sign(dz)*.022,r.startZ+(i+2)*dz-Math.sign(dz)*.022,
+        floor,z=>floor(z)+.927,.10,true);
+    }
   }
-  for (const base of [0, 3.6]) box(1.2, base + 1.7, -6.2, 3.8, .2, 1.4, .46);
+  const landing=STAIR_TURN.case, lx=(landing.maxX+landing.minX)/2, lz=(landing.maxZ+landing.minZ)/2, w=landing.maxX-landing.minX, d=landing.maxZ-landing.minZ;
+  for(const base of [0,STOREY]) {
+    const y=base+STOREY/2, bottom=y-J.atTurn, cap=y-J.oakThickness;
+    box(lx,(bottom+cap)/2,lz,w,cap-bottom,d,.72); box(lx,(cap+y)/2,lz,w,y-cap,d,.43);
+    const ceiling=base+STOREY-J.atFloor;
+    for(const x of STAIR_TURN.hangers) box(x,(y+ceiling)/2,STAIR_TURN.hangerZ,.032,ceiling-y,.026,.30);
+  }
   // Fixed opaque treatments: acoustic cloth covers the north cinema window;
   // gathered linen only flanks the master/guest panes, not their clear centres.
   box(22.60, 1.56, -17.96, 9.10, 2.99, .06, .10);
@@ -84,11 +106,25 @@ export function roomTracer(boxes = opticalShell()) {
       const intersect = (b: Node | Box, leaf: boolean) => {
         const x0 = (b.lo[0]-x)*ix, x1 = (b.hi[0]-x)*ix, y0 = (b.lo[1]-y)*iy, y1 = (b.hi[1]-y)*iy, z0 = (b.lo[2]-z)*iz, z1 = (b.hi[2]-z)*iz;
         const a = Math.min(x0,x1), c = Math.min(y0,y1), e = Math.min(z0,z1);
-        const enter = Math.max(a,c,e), leave = Math.min(Math.max(x0,x1), Math.max(y0,y1), Math.max(z0,z1));
+        let enter = Math.max(a,c,e), leave = Math.min(Math.max(x0,x1), Math.max(y0,y1), Math.max(z0,z1));
         if (leave < Math.max(enter, .0001) || enter >= nearest) return false;
         if (leaf) {
-          nearest = Math.max(0, enter); exit = leave; hit = b as Box;
-          normal = enter === a ? (dx > 0 ? -1 : 1) : enter === c ? (dy > 0 ? -2 : 2) : (dz > 0 ? -3 : 3);
+          const part = b as Box;
+          let face = enter === a ? (dx > 0 ? -1 : 1) : enter === c ? (dy > 0 ? -2 : 2) : (dz > 0 ? -3 : 3);
+          if (part.stair) {
+            // Clip only the stair leaves. ±4 retains the true slanted normal
+            // for the return; no other architectural ray or sampler changes.
+            const clip = (plane: PlaneY, sign: number) => {
+              const gap=sign*(plane[0]+plane[1]*z-y), rate=sign*(plane[1]*dz-dy);
+              if(Math.abs(rate)<1e-12) return gap>=0;
+              const t=-gap/rate;
+              if(rate>0 && t>=enter) { enter=t; face=4*sign; }
+              if(rate<0) leave=Math.min(leave,t);
+              return leave>=Math.max(enter,.0001) && enter<nearest;
+            };
+            if(!clip(part.stair.bottom,-1) || (part.stair.top && !clip(part.stair.top,1))) return false;
+          }
+          nearest = Math.max(0, enter); exit = leave; hit = part; normal = face;
         }
         return true;
       };
@@ -102,7 +138,7 @@ export function roomTracer(boxes = opticalShell()) {
       if (surface.glassAxis < 0) return { tau, surface, normal, t: advanced + nearest };
       // Neutral solar-control glazing with stronger Fresnel loss at grazing
       // incidence. A walkable door has no pane at all.
-      tau *= .81 * (1 - .93 * (1 - Math.abs(direction[surface.glassAxis])) ** 5);
+      tau *= (surface.stair?.transmission ?? .81) * (1 - .93 * (1 - Math.abs(direction[surface.glassAxis])) ** 5);
       advanced += exit + .0005;
       if (advanced >= limit) return { tau, surface: null, normal: 0, t: limit };
       x = origin[0] + advanced * dx; y = origin[1] + advanced * dy; z = origin[2] + advanced * dz;
@@ -140,12 +176,18 @@ export function diffuseTransfer(tracer: Tracer, origin: P) {
         if (d[1] < 0) reflectedSun += throughput * .24 * sun[1];
         break;
       }
-      const axis = Math.abs(t.normal)-1, sign = Math.sign(t.normal);
-      p = rel(p,d,t.t); p[axis] += sign * .003;
-      throughput *= t.surface.rho;
-      const cosine = sun[axis] * sign;
+      const sloping = Math.abs(t.normal)===4, sign = Math.sign(t.normal), axis = sloping ? 1 : Math.abs(t.normal)-1;
+      const tilt = sloping ? (sign<0 ? t.surface.stair!.bottom : t.surface.stair!.top!)[1] : 0;
+      const cos = sloping ? 1/Math.hypot(1,tilt) : 1;
+      p = rel(p,d,t.t); p[axis] += sign*.003*cos;
+      if (sloping) p[2] -= sign*.003*cos*tilt;
+      throughput *= sloping && sign<0 ? .72 : t.surface.rho; // lime underside vs the oak above it
+      const cosine = sign*(sun[axis]-tilt*sun[2])*cos;
       if (cosine > 0) reflectedSun += throughput * cosine * tracer.sunlight(p);
-      if (b < 3) d = scatter[b][axis*2 + (sign < 0 ? 1 : 0)][i];
+      if (b < 3) {
+        d = scatter[b][axis*2 + (sign < 0 ? 1 : 0)][i];
+        if (sloping) d = [d[0],cos*(d[1]+tilt*d[2]),cos*(d[2]-tilt*d[1])];
+      }
     }
   }
   return [clamp(sky/N,0,1), clamp(reflectedSun/N,0,1)] as const;

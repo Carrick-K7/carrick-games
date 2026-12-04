@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, turnSection, type Section } from './villaArchitecturalStock.js';
-import { turn as turnedPin } from './villaFurnitureForms.js';
 import type { VillaSurfaces } from './villaEnvelope.js';
-import { dressTimber, exteriorTimber, sample01 } from './villaWeatheredFinish.js';
-import { VILLA_RAMPS, VILLA_RAILS, villaTreadLayers, type VillaCollider } from './villaWorld.js';
+import { dressTimber, exteriorTimber } from './villaWeatheredFinish.js';
+import { VILLA_RAMPS, VILLA_RAILS, type VillaCollider } from './villaWorld.js';
+import { fitVillaStairBody, villaStairFinishes } from './villaStairModel.js';
 
 const grip: Section = [[-.018,-.021],[.018,-.021],[.031,-.014],[.035,-.004],[.035,.010],[.028,.021],[.014,.026],[-.014,.026],[-.028,.021],[-.035,.010],[-.035,-.004],[-.031,-.014]];
 const post: Section = [[-.018,-.017],[.018,-.017],[.018,.011],[.010,.018],[-.011,.018],[-.018,.011]];
@@ -49,58 +49,16 @@ function sweepHandstock(path: RailPoint[]) {
   g.setIndex(idx);g.computeVertexNormals();return g;
 }
 
-export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfaces, glow: (id: string)=> THREE.Material) {
+export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfaces, _galleryLight?: (id: string)=> THREE.Material) {
   const b=new VillaModelBuilder(parent,'villa-stair-and-balustrades');
-  const nosing=m.oak.clone();nosing.color.set('#bb966c');nosing.name='stair/end lipping';
-  const hand=m.oak.clone();hand.color.set('#aa7f60');hand.roughness=.41;hand.name='stair/oiled grip';
-  const tread=m.oak.clone();tread.roughness=.58;tread.name='stair / quartered tread';
-  hand.userData.villaInteriorFinish=nosing.userData.villaInteriorFinish=tread.userData.villaInteriorFinish='oak';
-  hand.userData.villaInteriorSwatchTint='#c09f88';nosing.userData.villaInteriorSwatchTint='#e9cfb4';tread.userData.villaInteriorSwatchTint='#f7eee0';
-  const milled=(g:THREE.BufferGeometry,piece:number)=>{
-    const p=g.getAttribute('position'),n=g.getAttribute('normal'),uv=g.getAttribute('uv'),u=sample01(piece,63),v=sample01(piece,35);
-    for(let j=0;j<p.count;j++) {
-      const a=p.getX(j),h=p.getY(j),d=p.getZ(j);
-      uv.setXY(j,u+(Math.abs(n.getX(j))>.78?(d-h)/.4:a/1.8),v+(d+h)/.18);
-    }return g;
-  };
-  const casting=villaMaterial('#42474a',.54,.32), brass=villaMaterial('#c1a47a',.34,.52),riser=villaMaterial('#b8ac95',.50,.28);
+  const finishes=villaStairFinishes(m), {hand, posts:casting, saddles:brass}=finishes;
+  fitVillaStairBody(b,finishes);
   const metal=villaMaterial('#584e43',.38,.56); // unchanged exterior guard stock
   const inner:RailPoint[]=[];
   for(const [flight,r] of VILLA_RAMPS.entries()) {
-    const front=Math.sign(r.startZ-r.endZ), x=(r.minX+r.maxX)/2, w=r.maxX-r.minX;
-    for(let i=0;i<12;i++) {
-      const z = r.startZ+(r.endZ-r.startZ)*(i+.5)/12;
-      const top = r.bottom+(r.top-r.bottom)*(i+1)/12, layer=villaTreadLayers(top);
-      const part=(section:Section,span:number,material:THREE.Material)=>{
-        const g=millSection('x',span,section.map(([d,y])=>[front*d,y]));
-        b.geometry(material===tread||material===nosing?milled(g,24*flight+2*i+Number(material===nosing)):g,material,[x,top,z]);
-      };
-      // Return under the lip, back-cut riser and separate end-grain nose. These meet edge to edge;
-      // the top remains at the measured walking height, the underside clears the lower flight.
-      part([[-.25,layer.bodyBottom-top],[.196,layer.bodyBottom-top],[.212,-.135],[.212,-.045],[.217,-.040],[-.25,-.04]],w,m.plaster);
-      // Non-slip insert beds IN a routed pocket 3 mm below the walking plane.
-      part([[-.25,-.04],[.185,-.04],[.185,0],[.173,0],[.173,-.003],[.161,-.003],[.161,0],[-.25,0]],w+.055,tread);
-      part([[.161,-.003],[.173,-.003],[.172,-.0006],[.162,-.0006]],w+.054,casting);
-      part([[.185,-.040],[.219,-.040],[.228,-.046],[.240,-.042],[.250,-.029],[.250,-.014],[.245,-.006],[.232,0],[.185,0]],w+.055,nosing);
-      // Bronze reveal under the lip; the sloped riser and 4 mm heel turn are one folded sheet.
-      part([[.212,-.139],[.217,-.135],[.220,-.089],[.225,-.083],[.225,-.069],[.218,-.064],[.218,-.042],[.212,-.042]],w-.009,riser);
-      if(i%3===0) part([[.225,-.082],[.226,-.081],[.226,-.072],[.225,-.071]],w*.66,glow(`gallery-${Math.round(r.base/3.6)}`));
-      // Folded side shoes support the treads from the side, never taking away headroom
-      // under the open flights. The back of each shoe enters the structural tread.
-      const cleat: Section=[[-.021,-.013],[.050,-.013],[.057,-.002],[.057,.073],[.048,.081],[.042,.079],[.042,.005],[-.021,.005]];
-      for(const side of [-1,1]) {
-        b.geometry(millSection('z',.238,cleat.map(([dx,dy])=>[side*dx,dy])),casting,[x+side*w/2,layer.bodyBottom+.007,z]);
-        // A pressed, chamfered hex head: the buried face and a duplicate pole
-        // on every facet add no contact or silhouette.
-        b.geometry(turnedPin([[.016,0],[.016,.003],[.011,.006],[0,.006]],6),brass,
-          [x+side*(w/2+.057),layer.bodyBottom+.058,z],[0,0,-side*Math.PI/2]);
-      }
-    }
     const run=r.endZ-r.startZ, rise=r.top-r.bottom, dir=Math.sign(run);
     for(const side of [-1,1]) {
       const edge=side<0?r.minX-.045:r.maxX+.045, hx=edge-side*offset, angle=-Math.atan(rise/run);
-      const steelWeb: Section=[[-.022,-.075],[.022,-.075],[.022,-.060],[.008,-.055],[.008,.039],[.022,.046],[.022,.059],[-.022,.059],[-.022,.046],[-.008,.039],[-.008,-.055],[-.022,-.060]];
-      b.geometry(millSection('z',Math.hypot(rise,run),steelWeb),casting,[edge,(r.top+r.bottom)/2-.040,(r.endZ+r.startZ)/2],[angle,0,0]);
       const inboard=side===-dir, path:RailPoint[]=inboard?inner:[];
       if(!inboard || !flight) path.push([hx,r.bottom+railHeight,r.startZ]);
       for(const t of [.022,.978,1]) path.push([hx,r.bottom+railHeight+rise*t,r.startZ+run*t]);
@@ -111,8 +69,9 @@ export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfac
       }
       for(let i=0;i<=12;i+=2){
         const t=i/12,y=r.bottom+rise*t,z=r.startZ+run*t;
-        b.geometry(millSection('y',.938,post),casting,[edge,y+.469,z]);
-        b.geometry(turnedPin([[.037,0],[.039,.013],[.026,.023],[.021,.025]],10),casting,[edge,y,z]);
+        // A socketed post goes through the folded bearing, not onto a floating
+        // circular foot above an inclined surface. The timber still keys onto its saddle.
+        b.geometry(millSection('y',.978,post),casting,[edge,y+.449,z]);
         // A cast gooseneck shoulders against the post; its narrower tongue
         // disappears into the timber key. A hand fits behind the grip between saddles.
         const saddle: Section=[[-.016,-.094],[.015,-.094],[.017,-.077],[.035,-.067],[.040,-.054],[.040,-.011],
@@ -122,7 +81,6 @@ export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfac
     }
   }
   b.geometry(sweepHandstock(inner),hand);
-  for(const base of [0,3.6]) b.geometry(milled(millSection('x',3.8,[[-.7,-.10],[.66,-.10],[.70,-.062],[.70,.084],[.69,.10],[-.7,.10]]),180+base*10),tread,[1.2,base+1.7,-6.2]);
   for(const r of VILLA_RAILS.filter(s=>s.maxZ-s.minZ>1||s.maxX-s.minX>1)) {
     const w=r.maxX-r.minX,d=r.maxZ-r.minZ,h=r.maxY-r.minY, length=Math.max(w,d), n=Math.ceil(length/1.85), step=length/n;
     b.at((r.minX+r.maxX)/2,r.minY,(r.minZ+r.maxZ)/2,w>d?0:Math.PI/2,()=>{

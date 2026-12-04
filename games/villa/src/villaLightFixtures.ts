@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, turnSection } from './villaArchitecturalStock.js';
 import { turn as spinOptic } from './villaFurnitureForms.js';
+import { PATH_HEAD, type VillaPathLight } from './villaPathLights.js';
 
 type Mat = THREE.Material;
 /** A slotted bollard, with a cast foot, a weather hood and a real recessed opal lantern.
@@ -14,6 +15,30 @@ export function makePathLantern(b:VillaModelBuilder,x:number,z:number,height:num
     b.geometry(turnSection([[r*.80,height-.184],[r*.82,height-.166],[r*.77,height-.061],[r*.72,height-.050]],20),light);
     for(let i=0;i<3;i++)b.at(0,0,0,i*Math.PI*2/3,()=>b.geometry(millSection('y',.145,[[-.006,-.007],[.007,-.007],[.010,.001],[.006,.008],[-.008,.008]]),body,[0,height-.119,r*.85]));
     b.geometry(turnSection([[0,height-.060],[r*1.12,height-.060],[r*1.23,height-.049],[r*1.23,height-.036],[r*.88,height-.017],[r*.28,height],[0,height]],22),body);
+  });
+}
+/** Cast cut-off head. The neck continues from the stem over the optic, with a
+ * regressed opal belly, machined bezel, folded side returns and a drip nose.
+ * Only the underside lens emits; viewed from a bedroom it is a dark cap. */
+export function makeShieldedPathLight(b: VillaModelBuilder, s: VillaPathLight, metal: Mat, opal: Mat) {
+  const h = s.height, f = PATH_HEAD.forward, wide = s.kind === 'wide' ? 1.38 : 1;
+  b.at(s.x,s.footY,s.z,s.yaw,() => {
+    // Ten facets at the 108 mm foot (5 mm chord error); a stepped profile,
+    // rather than extra meridians, makes this slender stem legible.
+    b.geometry(turnSection([[.097,0],[.108,.009],[.106,.028],[.061,.047],[.055,.075],[.052,h-.115],[.057,h-.043]],10),metal);
+    b.geometry(millSection('x',.178*wide,[[-.065,h-.085],[-.065,h-.042],[-.046,h-.013],[.118,h+.009],
+      [.242,h+.010],[.303,h-.008],[.323,h-.050],[.321,h-.074],[.307,h-.084],[.293,h-.055],[.116,h-.055],[.064,h-.089]]),metal);
+    // The turned optical assembly is inset behind both the rims and the hood;
+    // no emissive face pokes through its top or the back of the metal neck.
+    b.at(0,h-PATH_HEAD.drop,f,0,()=>{
+      // The crown and the back of the lens are buried inside the opaque
+      // hood. Terminate those faces at the joint instead of drawing blind rings.
+      const ring = turnSection([[.091,.012],[.092,-.011],[.068,-.011],[.061,.006]],12);
+      const lens = turnSection([[0,-.008],[.047,-.006],[.068,.005]],12);
+      b.geometry(ring.scale(wide,1,1),metal); b.geometry(lens.scale(wide,1,1),opal);
+    });
+    for(const side of [-1,1]) b.geometry(millSection('x',.009,[[.067,h-.049],[.307,h-.048],[.317,h-.080],
+      [.293,h-.093],[.123,h-.104],[.077,h-.093]]),metal,[side*.084*wide,0,0]);
   });
 }
 // One pair of finishes for this builder, never clone a material per lamp or

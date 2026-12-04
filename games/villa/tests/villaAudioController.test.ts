@@ -64,6 +64,8 @@ class KeyboardDouble {
 }
 let games: any[], windowListeners: Map<string, (() => void)[]>, documentListeners: Map<string, (() => void)[]>;
 beforeEach(() => {
+  // Sound routing here is an awake visit (not a wake-up). Separate tests cover night arrival.
+  vi.spyOn(Date,'now').mockReturnValue(new Date(2026,5,18,17,25).getTime());
   games = []; windowListeners = new Map(); documentListeners = new Map();
   const listener = (map: Map<string, (() => void)[]>) => (type: string, fn: () => void) => map.set(type, [...map.get(type) ?? [], fn]);
   const view = { matchMedia: () => ({ matches: true }), devicePixelRatio: 1, localStorage: { getItem: () => null, setItem: vi.fn() },
@@ -194,7 +196,9 @@ describe('seats, tea, pets and small home interactions', () => {
     f.at('roof'); f.resetCalls(); f.use('native'); expect(ids(f.cue)).toEqual(['moment']);
     expect(f.game.toast).toMatch(/north.*snow peaks/is); expect(f.game.toast).not.toMatch(/gold/i);
     vi.spyOn(f.game,'isZhLang').mockReturnValue(true);
-    f.game.state.home.timeOfDay = 'day'; f.resetCalls(); f.use('E'); expect(ids(f.cue)).toEqual(['setting']); expect(f.game.state.home.timeOfDay).toBe('evening');
+    expect(f.game.state.home.clock.mode).toBe('real'); // Looking at the mountains must not take ownership of real time.
+    f.game.setTerminal(true); f.target('villaTime','day').click(); f.game.setTerminal(false);
+    f.resetCalls(); f.use('E'); expect(ids(f.cue)).toEqual(['setting']); expect(f.game.state.home.timeOfDay).toBe('evening');
     expect(f.game.toast).toMatch(/北.*雪峰/); expect(f.game.toast).not.toContain('金山');
     f.resetCalls(); f.key('t'); expect(ids(f.cue)).toEqual(['setting']);
     f.resetCalls(); f.key('i'); expect(ids(f.cue)).toEqual(['setting']);

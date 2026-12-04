@@ -1,11 +1,16 @@
 import { VILLA_GARAGE_BAYS } from './villaEstateLayout.js';
 import type { VillaCollider, VillaPosition } from './villaWorld.js';
+import type { VillaLifeMoment } from './villaHouseClock.js';
+import { VILLA_PET_REST_BOXES, VILLA_PET_REST_SPOTS, villaPetRestDestination, villaPetRestEntry, villaPetWantsRest } from './villaPetRoutine.js';
+import { clearDailyRoute, inPetDock, newVillaPetLife, stepVillaPetLife, type VillaPetFeedingPort, type VillaPetLife } from './villaPetDailyLife.js';
+export { VILLA_PET_REST_SPOTS, villaPetRestLabel, villaPetRestHint } from './villaPetRoutine.js';
+export type { VillaPetMealOffer, VillaPetFeedingPort, VillaPetRoutine } from './villaPetDailyLife.js';
 
 export type VillaPetKind = 'dog' | 'cat' | 'parrot' | 'rabbit';
 export type VillaPetId = VillaPetKind | 'parrot-blue' | 'rabbit-female';
 export const VILLA_PET_IDS: readonly VillaPetId[] = ['dog', 'cat', 'parrot', 'rabbit', 'parrot-blue', 'rabbit-female'];
 export function villaPetKind(id: VillaPetId): VillaPetKind { return id === 'parrot-blue' ? 'parrot' : id === 'rabbit-female' ? 'rabbit' : id; }
-export type VillaPetMode = 'idle' | 'exploring' | 'approaching' | 'eating' | 'happy';
+export type VillaPetMode = 'idle' | 'exploring' | 'approaching' | 'eating' | 'happy' | 'resting' | 'bowl-eating';
 export const VILLA_PET_KINDS: readonly VillaPetKind[] = ['dog', 'cat', 'parrot', 'rabbit'];
 /** Bounds contain the entire pet, including wings/tails, not only its centre. */
 export const VILLA_PET_LAWN = { minX: -20.6, maxX: -3.4, minZ: 12.8, maxZ: 22 } as const;
@@ -25,7 +30,7 @@ export const VILLA_PET_LABELS = {
   'parrot-blue': { en: 'Blue parrot', zh: '蓝鹦鹉', foodEn: 'Seeds', foodZh: '种子' },
 } as const;
 export function villaPetLabel(pet: Pick<VillaPet, 'id'>) { return VILLA_PET_LABELS[pet.id]; }
-export interface VillaPet extends VillaPosition {
+export interface VillaPet extends VillaPosition, VillaPetLife {
   id: VillaPetId; kind: VillaPetKind; yaw: number; mode: VillaPetMode;
   sex: 'male' | 'female' | null;
   /** Physical dry-roof status, not a promised/teleported destination. */
@@ -54,11 +59,13 @@ const SPEED: Record<VillaPetKind, number> = { dog: 0.66, cat: 0.43, parrot: 0.52
 const STARTS = [[-16, 18], [-15, 15], [-13, 14], [-18, 16], [-16.5, 13.5], [-18.7, 14]] as const;
 /** Front opening is x ±1.45 at z=9. The east living aisle avoids sofa, table and aquarium. */
 export const VILLA_PET_VISIT_ROUTE = [[-13, 14.5], [-3, 14.5], [0, 11.5], [0, 6.5], [-4.6, 6.5], [-4.6, 4.5]] as const;
-export function createVillaPets(): VillaPetsState {
-  return { time: 0, raining: false, feedSequence: 0, visitor: null, colliders: [], pets: VILLA_PET_IDS.map((id, i) => {
+/** Only a NEW, as-yet-unseen house samples a settled starting pose. Advancing/resuming an existing
+ * house never calls this initializer: even an explicit clock jump must walk the actual distance. */
+export function createVillaPets(initialClock?: VillaLifeMoment, initialRain = false): VillaPetsState {
+  const state:VillaPetsState = { time: 0, raining: !!initialClock && initialRain, feedSequence: 0, visitor: null, colliders: [], pets: VILLA_PET_IDS.map((id, i) => {
     const kind = villaPetKind(id);
     return {
-      id, kind, x: STARTS[i][0], y: 0, z: STARTS[i][1], yaw: i * 1.4,
+      ...newVillaPetLife(), id, kind, x: STARTS[i][0], y: 0, z: STARTS[i][1], yaw: i * 1.4,
       sex: kind === 'rabbit' ? id === 'rabbit-female' ? 'female' : 'male' : null,
       sheltered: false, shelterSite: null, shelterPhase: 'none', shelterRoute: [], shelterWaypoint: 0, shelterReplan: 0, shelterWait: 0,
       visitTimer: 18 + i * 23, visit: 'lawn', waypoint: 0,
@@ -68,6 +75,37 @@ export function createVillaPets(): VillaPetsState {
       flightHeight: 0, seed: 1709 + i * 7919,
     };
   }) };
+  if (!initialClock) return state;
+  for (const p of state.pets) {
+    p.wantsRest=villaPetWantsRest(p.id,initialClock);
+    if (p.wantsRest) {
+      const id=villaPetRestDestination(p.id,state.raining), s=VILLA_PET_REST_SPOTS[id];
+      p.restSpot=id; [p.launchX,p.launchZ]=villaPetRestEntry(s);
+      p.x=s.x; p.y=s.y; p.z=s.z; p.yaw=s.yaw; p.restProgress=p.restBlend=1; p.mode='resting'; p.routine='asleep'; p.timer=1;
+    } else if (state.raining) {
+      const s=VILLA_PET_SHELTERS[p.id]; p.x=s.x; p.z=s.z;
+    }
+    p.shelterSite=drySite(p); p.sheltered=p.shelterSite!==null; p.shelterPhase=state.raining?'resting':'none';
+    p.targetX=p.x; p.targetZ=p.z;
+  }
+  if (!state.raining) {
+    // Leave the landing/run-out lane free if a neighbour was already asleep on arrival. Keep the
+    // original lawn places whenever clear, including when everyone is awake. All alternatives on
+    // this patch are surveyed against real estate and machine boxes by the CPU journey fixture.
+    const alternatives=[[-15.7,14.7],[-18.25,15.2],[-19.7,13.5],[-16.45,16.1],[-14.5,19.1],[-12.35,13.3]];
+    for (const p of state.pets) {
+      if(p.routine!=='active')continue;
+      const clear=(x:number,z:number)=>state.pets.every(q=>q===p || clearsCompanion(x,z,x,z,q));
+      if(clear(p.x,p.z))continue;
+      let best=Infinity;
+      for(const [x,z] of alternatives) {
+        const d=(x-p.targetX)**2+(z-p.targetZ)**2;
+        if(d<best && clear(x,z)) { p.x=x; p.z=z; best=d; }
+      }
+      p.targetX=p.x; p.targetZ=p.z;
+    }
+  }
+  return state;
 }
 function random(pet: VillaPet): number {
   pet.seed = (Math.imul(pet.seed, 1664525) + 1013904223) >>> 0;
@@ -100,14 +138,21 @@ function blocksLawn(c: VillaCollider): boolean {
   // Reserve the whole low flight corridor: birds cannot fly over a vegetable bed/car.
   return c.maxY > 0.025 && c.minY < 1.65;
 }
-function pathClear(ax: number, az: number, bx: number, bz: number, colliders: readonly VillaCollider[], pad: number): boolean {
-  return !colliders.some(c => blocksLawn(c) && hitsBox(ax, az, bx, bz, c, pad));
+function pathClear(ax: number, az: number, bx: number, bz: number, colliders: readonly VillaCollider[], pad: number, ignore?:VillaCollider): boolean {
+  return !colliders.some(c => c !== ignore && blocksLawn(c) && hitsBox(ax, az, bx, bz, c, pad));
 }
 function reachablePet(pet: VillaPet, p: VillaPosition, colliders: readonly VillaCollider[]): boolean {
-  return [p.x, p.y, p.z].every(Number.isFinite) && Math.abs(p.y) <= 0.25
-    && (pet.kind !== 'parrot' || pet.y <= 0.08)
-    && Math.hypot(p.x - pet.x, p.z - pet.z) <= VILLA_PET_FEED_RANGE
-    && pathClear(p.x, p.z, pet.x, pet.z, colliders, 0.025);
+  if (![p.x, p.y, p.z].every(Number.isFinite) || Math.abs(p.y) > .25 || Math.hypot(p.x-pet.x,p.z-pet.z)>VILLA_PET_FEED_RANGE) return false;
+  if (inPetDock(pet)) {
+    if (pet.routine !== 'asleep' || !pet.restSpot) return false;
+    const spot=VILLA_PET_REST_SPOTS[pet.restSpot];
+    if (spot.type === 'hide') { // Approach an open END, not through the woven wall.
+      const dx=p.x-pet.x, dz=p.z-pet.z;
+      if (Math.abs(dx*Math.cos(spot.yaw)-dz*Math.sin(spot.yaw))>.55*Math.abs(dx*Math.sin(spot.yaw)+dz*Math.cos(spot.yaw)))return false;
+    }
+    return pathClear(p.x,p.z,pet.x,pet.z,colliders,.025,VILLA_PET_REST_BOXES[pet.restSpot]);
+  }
+  return pet.mode !== 'bowl-eating' && (pet.kind !== 'parrot' || pet.y <= .08) && pathClear(p.x,p.z,pet.x,pet.z,colliders,.025);
 }
 export function nearestVillaPet(state: VillaPetsState, p: VillaPosition, colliders: readonly VillaCollider[] = state.colliders): VillaPet | null {
   let nearest: VillaPet | null = null, distance = Infinity;
@@ -117,10 +162,17 @@ export function nearestVillaPet(state: VillaPetsState, p: VillaPosition, collide
   }
   return nearest;
 }
-/** Feed only a currently close, unobstructed pet; repeated input never resets its reaction. */
+/** Calling softly is an explicit visitor action, not eating; passing by or dispensing food never wakes a sleeper. */
+export function wakeVillaPet(state: VillaPetsState, id: VillaPetId): boolean {
+  const p=state.pets.find(p=>p.id===id);
+  if (!p || p.routine!=='asleep' || !state.visitor || !reachablePet(p,state.visitor,state.colliders))return false;
+  p.routine='waking'; p.wakeGrace=24; return true;
+}
+/** Feed only a currently close, unobstructed awake pet; repeated input never resets its reaction. */
 export function feedVillaPet(state: VillaPetsState, id: VillaPetId): boolean {
   const pet = state.pets.find(p => p.id === id);
-  if (!pet || !state.visitor || pet.cooldown > 0 || !reachablePet(pet, state.visitor, state.colliders)) return false;
+  if (!pet || !state.visitor || inPetDock(pet) || pet.cooldown > 0 || !reachablePet(pet, state.visitor, state.colliders)) return false;
+  if (pet.routine !== 'active') { clearDailyRoute(pet); pet.restSpot=null; pet.bowlOffer=null; pet.routine='returning'; pet.wakeGrace=18; }
   pet.fed = true; pet.feedCount++; state.feedSequence++; pet.cooldown = VILLA_PET_FEED_COOLDOWN;
   pet.mode = 'approaching'; pet.timer = 1.2; pet.flightHeight = 0;
   pet.targetX = state.visitor.x; pet.targetZ = state.visitor.z;
@@ -189,6 +241,12 @@ const SHELTER_NODES: readonly (readonly [number, number])[] = [
   ...STARTS, [-3, 14.5], [0, 11.5], [0, 6.5], [-4.6, 6.5],
   [12.5, 11.5], [28.6, 11.5], [42.2, 11.5], [42.2, 3.1], [42.2, -1.4], [42.2, -3.4], [42.2, -5],
 ];
+// Extra approach and passing points only used by house-clock journeys. The old deterministic lawn tour keeps its graph.
+const DAILY_NODES: readonly (readonly [number,number])[] = [...SHELTER_NODES,
+  ...Object.values(VILLA_PET_REST_SPOTS).map(villaPetRestEntry), [-5.55,6.45], [-3.22,5.2], [-3.22,7.55],
+  ...[-20,-18.75,-17.2,-15.9,-14.55,-13.15,-11.8].flatMap(x=>[14,16.1,18.7,20.15].map(z=>[x,z] as const)),
+  ...[40.2,42.25,44.45].flatMap(x=>[-4.6,-6.45,-8.2,-9.4].map(z=>[x,z] as const)),
+];
 function drySite(pet: VillaPet): VillaPet['shelterSite'] {
   if (pet.x > -11.4 && pet.x < -2.4 && pet.z > 0.65 && pet.z < 8.4) return 'living';
   if (pet.x > 28.4 && pet.x < 51.2 && pet.z > -7.4 && pet.z < 1.4) return 'garage';
@@ -198,7 +256,7 @@ function drySite(pet: VillaPet): VillaPet['shelterSite'] {
  * connector, is swept against live walls/furniture/vehicles AND other pets.
  * Replanning is bounded and happens only at weather changes or after yielding. */
 function shelterPlan(pet: VillaPet, state: VillaPetsState, target: readonly [number, number]): [number, number][] {
-  const obstacles = state.colliders.filter(c => blocksLawn(c) && c.minX < 52 && c.maxX > -26 && c.minZ < 23 && c.maxZ > -7);
+  const obstacles = state.colliders.filter(c => blocksLawn(c) && c.minX < 52 && c.maxX > -26 && c.minZ < 23 && c.maxZ > -11);
   const clear = (ax: number, az: number, bx: number, bz: number) => {
     // Use the reserved bay, not a shortcut through a parked vehicle's working bay.
     if ((az - 2) * (bz - 2) < 0) {
@@ -209,9 +267,10 @@ function shelterPlan(pet: VillaPet, state: VillaPetsState, target: readonly [num
       if (sillX > 28.4 && !(sillX > reserved.doorMinX + .25 && sillX < reserved.doorMaxX - .25)) return false;
     }
     return pathClear(ax, az, bx, bz, obstacles, VILLA_PET_RADIUS)
-      && state.pets.every(other => other === pet || segmentDistance(ax, az, bx, bz, other.x, other.z) >= 2 * VILLA_PET_RADIUS + 0.05 - 1e-8);
+      && state.pets.every(other => other === pet || clearsCompanion(ax,az,bx,bz,other));
   };
-  const nodes: (readonly [number, number])[] = [[pet.x, pet.z], target, ...SHELTER_NODES];
+  if (clear(pet.x,pet.z,target[0],target[1])) return [[target[0],target[1]]];
+  const nodes: (readonly [number, number])[] = [[pet.x, pet.z], target, ...(pet.dailyRoute ? DAILY_NODES : SHELTER_NODES)];
   const valid = nodes.map(([x, z]) => clear(x, z, x, z));
   if (!valid[0] || !valid[1]) return [];
   const distance = nodes.map(() => Infinity), previous = nodes.map(() => -1), used = nodes.map(() => false);
@@ -234,6 +293,35 @@ function shelterPlan(pet: VillaPet, state: VillaPetsState, target: readonly [num
   for (let i = 1; i > 0; i = previous[i]) { route.push([nodes[i][0], nodes[i][1]]); if (route.length > nodes.length) return []; }
   return route.reverse();
 }
+/** Navigation shared by the storm route, nap seekers and BOTH sources of food in the machine. No timer ever substitutes for arrival. */
+function followPetPath(pet:VillaPet,state:VillaPetsState,target:readonly [number,number],precise:boolean):boolean {
+  if (!pet.shelterRoute.length && pet.shelterReplan===0) {
+    pet.shelterRoute=shelterPlan(pet,state,target); pet.shelterWaypoint=0; pet.shelterReplan=1.1;
+  }
+  if(!pet.shelterRoute.length) { pet.mode='idle'; pet.timer=1; return false; }
+  let point=pet.shelterRoute[pet.shelterWaypoint];
+  // A sparse visibility edge may graze a perch entry. Cutting an intermediate corner by the old
+  // 18 cm amble tolerance can invalidate its very next edge even when the true waypoint is clear.
+  if(Math.hypot(pet.x-point[0],pet.z-point[1]) < (precise ? .009 : .19)) {
+    if(++pet.shelterWaypoint===pet.shelterRoute.length) { pet.shelterRoute=[]; pet.shelterReplan=0; return true; }
+    point=pet.shelterRoute[pet.shelterWaypoint];
+  }
+  [pet.targetX,pet.targetZ]=point; pet.mode='exploring'; pet.timer=2; return false;
+}
+function routeTo(pet:VillaPet,state:VillaPetsState,dt:number,target:readonly [number,number],key:string):boolean {
+  if(pet.dailyRoute!==key) { clearDailyRoute(pet); pet.dailyRoute=key; }
+  pet.shelterReplan=Math.max(0,pet.shelterReplan-dt);
+  const nearGoal=Math.hypot(pet.x-target[0],pet.z-target[1])<1.15;
+  const walk=nearGoal || drySite(pet)!==null || (pet.x>27.6 && pet.z<4.8);
+  pet.flightHeight=pet.kind==='parrot' && !walk?.55:0;
+  if(walk && pet.kind==='parrot' && (pet.y>.002 || pet.wingFold>.015)) { pet.mode='idle'; pet.timer=1; return false; }
+  return followPetPath(pet,state,target,true);
+}
+const lifeRoutes = { route:routeTo, clear:pathClear, onLawn:inLawn, start:(id:VillaPetId)=>STARTS[VILLA_PET_IDS.indexOf(id)],
+  sweep:(p:VillaPet,s:VillaPetsState,x:number,y:number,z:number,own?:VillaCollider) =>
+    !s.colliders.some(c=>c!==own && c.maxY>Math.min(y,p.y)+.025 && c.minY<Math.max(y,p.y)+.61 && hitsBox(p.x,p.z,x,z,c,VILLA_PET_RADIUS)) &&
+    s.pets.every(other=>p===other || clearsCompanion(p.x,p.z,x,z,other)),
+};
 function shelterStep(pet: VillaPet, state: VillaPetsState, dt: number): boolean {
   if (pet.shelterPhase === 'none') return false;
   pet.shelterReplan = Math.max(0, pet.shelterReplan - dt);
@@ -251,21 +339,10 @@ function shelterStep(pet: VillaPet, state: VillaPetsState, dt: number): boolean 
   }
   const destination = pet.shelterPhase === 'seeking' ? VILLA_PET_SHELTERS[pet.id] : null;
   const target = destination ? [destination.x, destination.z] as const : STARTS[VILLA_PET_IDS.indexOf(pet.id)];
-  if (!pet.shelterRoute.length && pet.shelterReplan === 0) {
-    pet.shelterRoute = shelterPlan(pet, state, target); pet.shelterWaypoint = 0; pet.shelterReplan = 1.1;
+  if (followPetPath(pet,state,target,false)) {
+    pet.shelterPhase = destination ? 'resting' : 'none'; pet.visit = 'lawn';
+    pet.visitTimer = 70 + random(pet) * 50; pet.mode = 'idle'; pet.timer = 1.2;
   }
-  if (!pet.shelterRoute.length) { pet.mode = 'idle'; pet.timer = 1; return true; }
-  let point = pet.shelterRoute[pet.shelterWaypoint];
-  if (Math.hypot(pet.x - point[0], pet.z - point[1]) < 0.19) {
-    pet.shelterWaypoint++;
-    if (pet.shelterWaypoint === pet.shelterRoute.length) {
-      pet.shelterRoute = []; pet.shelterPhase = destination ? 'resting' : 'none';
-      pet.visit = 'lawn'; pet.visitTimer = 70 + random(pet) * 50; pet.mode = 'idle'; pet.timer = 1.2;
-      return true;
-    }
-    point = pet.shelterRoute[pet.shelterWaypoint];
-  }
-  [pet.targetX, pet.targetZ] = point; pet.mode = 'exploring'; pet.timer = 2;
   return true;
 }
 function segmentDistance(ax: number, az: number, bx: number, bz: number, x: number, z: number): number {
@@ -273,9 +350,25 @@ function segmentDistance(ax: number, az: number, bx: number, bz: number, x: numb
   const t = squared ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / squared)) : 0;
   return Math.hypot(ax + dx * t - x, az + dz * t - z);
 }
+/** A sleeper keeps a way OFF its perch / out of its hide. Reserving only the current airborne centre
+ * let a second bird step under a half-finished landing and deadlock both when the weather reversed. */
+function clearsCompanion(ax:number,az:number,bx:number,bz:number,other:VillaPet) {
+  const gap=2*VILLA_PET_RADIUS+.05-1e-8;
+  if(segmentDistance(ax,az,bx,bz,other.x,other.z)<gap)return false;
+  if(!other.restSpot || !inPetDock(other))return true;
+  const spot=VILLA_PET_REST_SPOTS[other.restSpot], cx=other.launchX,cz=other.launchZ,dx=spot.x,dz=spot.z;
+  if(Math.max(ax,bx)+gap<Math.min(cx,dx) || Math.max(cx,dx)+gap<Math.min(ax,bx) ||
+    Math.max(az,bz)+gap<Math.min(cz,dz) || Math.max(cz,dz)+gap<Math.min(az,bz))return true;
+  if(segmentDistance(ax,az,bx,bz,cx,cz)<gap || segmentDistance(ax,az,bx,bz,dx,dz)<gap ||
+    segmentDistance(cx,cz,dx,dz,ax,az)<gap || segmentDistance(cx,cz,dx,dz,bx,bz)<gap)return false;
+  const ux=bx-ax,uz=bz-az,vx=dx-cx,vz=dz-cz,den=ux*vz-uz*vx;
+  if(Math.abs(den)<1e-10)return true; // parallel; endpoint distances above are sufficient
+  const t=((cx-ax)*vz-(cz-az)*vx)/den, u=((cx-ax)*uz-(cz-az)*ux)/den;
+  return t<0 || t>1 || u<0 || u>1;
+}
 function move(pet: VillaPet, state: VillaPetsState, dt: number): void {
   const dx = pet.targetX - pet.x, dz = pet.targetZ - pet.z, distance = Math.hypot(dx, dz);
-  const stop = pet.mode === 'approaching' ? 0.7 : 0.18;
+  const stop = pet.mode === 'approaching' ? 0.7 : pet.dailyRoute ? .003 : 0.18;
   if (distance <= stop) {
     pet.timer = 0; return;
   }
@@ -286,15 +379,16 @@ function move(pet: VillaPet, state: VillaPetsState, dt: number): void {
   if (bird) pet.yaw += Math.max(-dt * 2.4, Math.min(dt * 2.4, turn));
   pet.bank += ((bird && pet.y > 0.08 ? -turn * 0.18 : 0) - pet.bank) * Math.min(1, dt * 5);
   const cruise = bird ? (pet.y > 0.15 ? 0.66 : 0.3) * Math.max(0.15, Math.cos(turn)) : SPEED[pet.kind];
+  if (bird && pet.dailyRoute && distance < 1 && Math.abs(turn) > .38) return;
   const step = Math.min(distance - stop, cruise * dt);
   const side = pet.kind === 'cat' || pet.kind === 'rabbit' ? -1 : 1;
-  const visiting = pet.visit !== 'lawn' || pet.shelterPhase !== 'none';
-  const singleFile = visiting && (!inLawn(pet.x, pet.z) || !inLawn(pet.targetX, pet.targetZ));
+  const visiting = pet.visit !== 'lawn' || pet.shelterPhase !== 'none' || pet.routine !== 'active';
+  const singleFile = !!pet.dailyRoute || visiting && (!inLawn(pet.x, pet.z) || !inLawn(pet.targetX, pet.targetZ));
   for (const offset of bird || singleFile ? [0] : [0, 0.45, -0.45, 0.95, -0.95, 1.5, -1.5, 2.3, -2.3, Math.PI]) {
     const heading = (bird ? pet.yaw : angle) + offset * side;
     const x = pet.x + Math.sin(heading) * step, z = pet.z + Math.cos(heading) * step;
     if ((!visiting && !inLawn(x, z)) || !pathClear(pet.x, pet.z, x, z, state.colliders, VILLA_PET_RADIUS)) continue;
-    if (state.pets.some(other => other !== pet && segmentDistance(pet.x, pet.z, x, z, other.x, other.z) < 2 * VILLA_PET_RADIUS + 0.05)) continue;
+    if (state.pets.some(other => other !== pet && !clearsCompanion(pet.x,pet.z,x,z,other))) continue;
     pet.x = x; pet.z = z; pet.speed = step / dt;
     const turn = Math.atan2(Math.sin(heading - pet.yaw), Math.cos(heading - pet.yaw));
     pet.yaw += Math.max(-dt * 5, Math.min(dt * 5, turn));
@@ -315,7 +409,8 @@ function move(pet: VillaPet, state: VillaPetsState, dt: number): void {
  * inserted on top of a pet causes it to wait, never an arbitrary escape teleport.
  */
 export interface VillaPetWeather { raining: boolean }
-export function advanceVillaPets(state: VillaPetsState, dt: number, colliders: readonly VillaCollider[], visitor?: VillaPosition, weather?: VillaPetWeather): void {
+export function advanceVillaPets(state: VillaPetsState, dt: number, colliders: readonly VillaCollider[], visitor?: VillaPosition, weather?: VillaPetWeather,
+  clock?: VillaLifeMoment, feeder?: VillaPetFeedingPort): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
   state.colliders = colliders;
   state.visitor = visitor && [visitor.x, visitor.y, visitor.z].every(Number.isFinite) ? { ...visitor } : null;
@@ -327,6 +422,7 @@ export function advanceVillaPets(state: VillaPetsState, dt: number, colliders: r
       pet.shelterReplan = 0; pet.shelterWait = 0; pet.flightHeight = 0; pet.visit = 'lawn';
     }
   }
+  for(const pet of state.pets)pet.wantsRest=!!clock && villaPetWantsRest(pet.id,clock);
   const elapsed = Math.min(dt, 2), steps = Math.ceil(elapsed * 30), h = elapsed / steps;
   for (let i = 0; i < steps; i++) {
     state.time += h;
@@ -334,12 +430,14 @@ export function advanceVillaPets(state: VillaPetsState, dt: number, colliders: r
       pet.cooldown = Math.max(0, pet.cooldown - h); pet.timer -= h; pet.speed = 0;
       pet.visitTimer -= h;
       const reacting = pet.mode === 'approaching' || pet.mode === 'eating' || pet.mode === 'happy';
-      const weatherJourney = !reacting && shelterStep(pet, state, h);
-      if (!reacting && !weatherJourney) visitStep(pet, state);
+      pet.wakeGrace=Math.max(0,pet.wakeGrace-h);
+      const life = !reacting && (clock || feeder || pet.routine!=='active') ? stepVillaPetLife(pet,state,h,clock,feeder,lifeRoutes) : 'ordinary';
+      const journey = life!=='ordinary' || !reacting && shelterStep(pet, state, h);
+      if (!reacting && !journey) visitStep(pet, state);
       const visitor = state.visitor;
       // A nearby visitor gets a calm greeting, not a moving target. Airborne birds
       // also notice the visitor and gently land; no following/chasing is required.
-      if (!weatherJourney && (pet.mode === 'idle' || pet.mode === 'exploring') && visitor && Math.abs(visitor.y) <= 0.25
+      if (!journey && (pet.mode === 'idle' || pet.mode === 'exploring') && visitor && Math.abs(visitor.y) <= 0.25
         && Math.hypot(visitor.x - pet.x, visitor.z - pet.z) <= VILLA_PET_FEED_RANGE
         && pathClear(pet.x, pet.z, visitor.x, visitor.z, colliders, 0.025)) {
         pet.mode = 'idle'; pet.timer = 0.75; pet.flightHeight = 0;
@@ -350,16 +448,17 @@ export function advanceVillaPets(state: VillaPetsState, dt: number, colliders: r
       if (pet.timer <= 0) {
         if (pet.mode === 'approaching') { pet.mode = 'eating'; pet.timer = 1.8; }
         else if (pet.mode === 'eating') { pet.mode = 'happy'; pet.timer = 1.5; }
-        else if (pet.mode === 'idle' && !weatherJourney) explore(pet, colliders);
+        else if (pet.mode === 'idle' && !journey) explore(pet, colliders);
         else { pet.mode = 'idle'; pet.timer = 0.9 + random(pet) * 2.2; pet.flightHeight = 0; }
       }
       if (pet.mode === 'exploring' || pet.mode === 'approaching') move(pet, state, h);
-      if (weatherJourney && pet.mode === 'exploring') {
+      if (journey && pet.mode === 'exploring') {
         pet.shelterWait = pet.speed > 0.001 ? 0 : pet.shelterWait + h;
         if (pet.shelterWait > 1.2) { pet.shelterRoute = []; pet.shelterReplan = 0; pet.shelterWait = 0; }
       }
       pet.shelterSite = drySite(pet); pet.sheltered = pet.shelterSite !== null;
       pet.gait += h * (pet.speed > 0 ? pet.kind === 'parrot' ? pet.speed * 24 : 9 : 2);
+      if (life==='contact')continue;
       if (pet.kind === 'parrot') {
         const remaining = Math.hypot(pet.targetX - pet.x, pet.targetZ - pet.z);
         const target = pet.mode === 'exploring' ? pet.flightHeight * Math.min(1, remaining / 0.9, Math.max(0, pet.timer) / 1.4) : 0;

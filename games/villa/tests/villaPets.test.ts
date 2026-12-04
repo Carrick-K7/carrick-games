@@ -32,12 +32,11 @@ function safe(state: VillaPetsState, colliders = obstacles): void {
     expect(p.x + VILLA_PET_RADIUS).toBeLessThanOrEqual(visiting ? 0.6 : VILLA_PET_LAWN.maxX + 1e-8);
     expect(p.z - VILLA_PET_RADIUS).toBeGreaterThanOrEqual(visiting ? 3.9 : VILLA_PET_LAWN.minZ - 1e-8);
     expect(p.z + VILLA_PET_RADIUS).toBeLessThanOrEqual(VILLA_PET_LAWN.maxZ + 1e-8);
-    for (const c of colliders) {
-      if (c.maxY <= 0.025 || c.minY >= 1.65) continue;
-      const overlap = p.x + VILLA_PET_RADIUS >= c.minX && p.x - VILLA_PET_RADIUS <= c.maxX
-        && p.z + VILLA_PET_RADIUS >= c.minZ && p.z - VILLA_PET_RADIUS <= c.maxZ;
-      expect(overlap, `${p.kind} overlapping ${JSON.stringify(c)}`).toBe(false);
-    }
+    // The same exhaustive overlap predicate, one Vitest call per animal rather than per empty box;
+    // keep all 15 simulated minutes and every sampled wall/furniture/car in the check on shared CPUs.
+    const overlap = colliders.filter(c => c.maxY > .025 && c.minY < 1.65 && p.x + VILLA_PET_RADIUS >= c.minX && p.x - VILLA_PET_RADIUS <= c.maxX
+      && p.z + VILLA_PET_RADIUS >= c.minZ && p.z - VILLA_PET_RADIUS <= c.maxZ);
+    expect(overlap, `${p.kind} at ${p.x}/${p.z}`).toEqual([]);
     for (const other of state.pets) if (other !== p) expect(Math.hypot(p.x - other.x, p.z - other.z)).toBeGreaterThanOrEqual(0.85 - 1e-8);
   }
 }

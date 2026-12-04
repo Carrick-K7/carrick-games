@@ -91,6 +91,7 @@ describe('Villa scene logical cache and live Home/Outdoor integration', () => {
   it('preserves all six input-only frames while updating primary view/roll and smoothly blended atmosphere', () => {
     const { api, h, renderer, state, primaryView } = fixture(), ctx = canvas().context as unknown as CanvasRenderingContext2D;
     let now = 0; vi.spyOn(performance, 'now').mockImplementation(() => now);
+    state.home!.darkness=.43; // Start the blend at a measured evening exposure, regardless of the runner's clock.
     api.render(ctx, 800, 500, 1, primaryView, 0, state); expect(renderer.render).toHaveBeenCalledTimes(1);
     const beforeExposure = renderer.toneMappingExposure;
     h.furnishings.update.mockReturnValue(true); // a moving wardrobe collider
