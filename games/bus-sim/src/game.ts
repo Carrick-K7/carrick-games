@@ -64,7 +64,7 @@ export class BusGame extends BaseGame {
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', roadNames: data.roadNames });
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames });
     this.exposeAuditHook();
     // 0.5.1: `?bench=1` imports the measurement panel on demand only. A normal load issues
     // no extra request and attaches no hook.
@@ -214,6 +214,8 @@ export class BusGame extends BaseGame {
       setRunning: (running: boolean) => { if (running) this.simulation?.start(); else this.simulation?.pause(); return state(); },
       setMode: (mode: 'auto' | 'manual') => { this.simulation?.setMode(mode); return state(); },
       setView: (view: ViewMode) => { this.controls?.setView(view); return view; },
+      /** Evidence runs need an explicit tier: the server default is `low`, which has no shadow map. */
+      setQuality: (level: 'low' | 'medium' | 'high' | 'ultra') => { this.scene?.setQuality(level); return this.scene?.getQuality() ?? null; },
       /** Fixed-camera evidence: same orbit for every build before/after comparison. */
       setOrbit: (yaw: number, pitch: number, zoom: number) => { this.scene?.setOrbit(yaw, pitch, zoom); return this.scene?.getOrbit() ?? null; },
       getOrbit: () => this.scene?.getOrbit() ?? null,
