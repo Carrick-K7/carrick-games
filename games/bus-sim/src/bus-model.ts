@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityLevel } from './quality';
+import { lampPalette, type K8Lamps } from './lights';
 import { K8_SPECS } from './driving';
 
 /** 前轴单胎：前两个 wheel group 参与转向，后四个只滚。 */
@@ -82,16 +83,7 @@ export const K8_MODEL = {
 
 const DOOR_SWING_RAD = K8_MODEL.doorSwingDeg * Math.PI / 180;
 
-export interface K8Lights {
-  /** Front amber turn lamps; +X body side is the left of the bus. */
-  frontTurn: Record<'left' | 'right', THREE.Mesh>;
-  /** Rear amber turn lamps. */
-  rearTurn: Record<'left' | 'right', THREE.Mesh>;
-  /** Rear red lamp: dim position light, bright when braking. */
-  brake: Record<'left' | 'right', THREE.Mesh>;
-  /** Front white position lamps. */
-  position: Record<'left' | 'right', THREE.Mesh>;
-}
+export type K8Lights = K8Lamps;
 
 export interface K8BusModel {
   root: THREE.Group;
@@ -282,6 +274,12 @@ function auditNumber(value: number, digits = 4): number {
  * type-approval width does not include mirrors.
  */
 export function measureK8Bus(model: K8BusModel): K8ModelAudit {
+  // 0.6.2: the static shell is merged after this measurement was taken on the real
+  // geometry (fascia/window band/pillars/wheel arches become part of the shell buckets).
+  // The merge keeps every vertex, so the recorded envelope is still this model's envelope;
+  // `bus-merge.test.ts` re-checks the merged bounding box against it.
+  const snapshot = model.root.userData.envelope as K8ModelAudit | undefined;
+  if (snapshot) return JSON.parse(JSON.stringify(snapshot)) as K8ModelAudit;
   const bodyPosition = model.body.position.clone();
   const bodyRotation = model.body.rotation.clone();
   const leafRotations = Object.values(model.doors).flatMap(door => (door.userData.leaves as THREE.Group[] | undefined ?? []).map(leaf => leaf.rotation.clone()));
@@ -300,6 +298,9 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
     model.root.traverse(object => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry) return;
+      // 0.6.2: instance matrices place each lamp; the InstancedMesh's own geometry box is a
+      // unit cube at the body origin and would stretch the measured envelope by -0.5 m.
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh) return;
       if (mesh.userData.windshield) found.windshield = mesh;
       if (mesh.userData.fascia) {
         // The front/rear cap is built from an upper (rounded) and a lower (bumper)
@@ -463,8 +464,49 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
   reader.name = '刷卡机'; body.add(reader);
 }
 
-/** Audit tags `measureK8Bus` reads; those meshes must stay individual. */
-const BUS_AUDIT_TAGS = ['fascia', 'wheelArch', 'windowPillar', 'windowBand', 'windshield', 'auditExclude', 'decal', 'lamp'] as const;
+/**
+ * 0.6.2: merge the cabin interior by material. The isolated cabin render only needs the
+ * meshes to stay tagged `interior`; the part counts measured by `interiorAudit` are recorded
+ * on the root before the merge (`userData.interiorParts`).
+ */
+function mergeInteriorParts(body: THREE.Group) {
+  body.updateMatrixWorld(true);
+  const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const consumed: THREE.Mesh[] = [];
+  const emptied = new Set<THREE.Object3D>();
+  body.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || !inheritedFlag(object, 'interior')) return;
+    const partMaterial = mesh.material as THREE.Material | undefined;
+    if (!partMaterial || Array.isArray(mesh.material) || partMaterial.transparent) return;
+    if ((partMaterial as THREE.MeshBasicMaterial).map) return;
+    mesh.updateWorldMatrix(true, false);
+    const geometry = mesh.geometry.clone();
+    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (flat !== geometry) geometry.dispose();
+    for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
+    const list = buckets.get(partMaterial);
+    if (list) list.push(flat); else buckets.set(partMaterial, [flat]);
+    consumed.push(mesh);
+    if (mesh.parent && mesh.parent !== body && mesh.parent.userData.interior === true) emptied.add(mesh.parent);
+  });
+  let merged = 0;
+  for (const [partMaterial, geometries] of buckets) {
+    const combined = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+    if (geometries.length > 1) for (const geometry of geometries) geometry.dispose();
+    if (!combined) continue;
+    const mesh = new THREE.Mesh(combined, partMaterial);
+    mesh.name = `interior merged ${merged++}`;
+    mesh.userData.interior = true;
+    mesh.userData.interiorMerged = true;
+    body.add(mesh);
+  }
+  for (const mesh of consumed) { mesh.removeFromParent(); mesh.geometry.dispose(); }
+  for (const parent of emptied) if (parent !== body && parent.children.length === 0) parent.removeFromParent();
+  return merged;
+}
 
 function insideDoor(object: THREE.Object3D | null): boolean {
   let walk = object;
@@ -497,10 +539,8 @@ function mergeStaticBodyParts(body: THREE.Group) {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
     before++;
-    const userData = mesh.userData as Record<string, unknown>;
     if (inheritedFlag(object, 'interior') || insideDoor(object)) return;
-    if (inheritedFlag(object, 'auditExclude')) return;
-    if (BUS_AUDIT_TAGS.some(tag => userData[tag])) return;
+    if (mesh.userData.windshield) return; // the envelope audit reads this pane's own rotation
     const partMaterial = mesh.material as THREE.Material | undefined;
     if (!partMaterial || Array.isArray(mesh.material)) return;
     if ((partMaterial as THREE.MeshBasicMaterial).map) return; // decals keep their texture
@@ -736,12 +776,33 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     const rearTurn = box(0.22, 0.08, REAR_LAMP_DEPTH_M, amber, quality, { x: side * 0.94, y: 0.74, z: REAR_LAMP_Z_M, emissive: 0x2a1a04 });
     body.add(rearTurn); lampParts.rearTurn[key] = rearTurn;
   }
-  // 灯组材质必须独立：applyLights 每帧改 emissive/colour，共用缓存会涂到车身上去。
-  for (const lamp of [...Object.values(lampParts.frontTurn), ...Object.values(lampParts.rearTurn), ...Object.values(lampParts.brake), ...Object.values(lampParts.position)]) {
-    if (!lamp) continue;
-    lamp.material = (lamp.material as THREE.Material).clone();
-    (lamp.material as THREE.Material).userData.shared = false;
-    lamp.userData.lamp = true;
+  // 0.6.2: the eight lamp boxes become one InstancedMesh; the state lives in instance
+  // colour (see `applyLights`), so the lamps keep per-lamp states without eight materials.
+  const palette = lampPalette();
+  const lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 8);
+  lampMesh.name = 'K8 lamp instances';
+  lampMesh.userData.lamp = true;
+  lampMesh.material.userData.shared = false;
+  const lampSlots: K8Lamps['slots'] = { frontTurn: { left: 0, right: 0 }, rearTurn: { left: 0, right: 0 }, brake: { left: 0, right: 0 }, position: { left: 0, right: 0 } };
+  {
+    const matrix = new THREE.Matrix4();
+    const order = [
+      ['frontTurn', 'left'], ['frontTurn', 'right'], ['rearTurn', 'left'], ['rearTurn', 'right'],
+      ['brake', 'left'], ['brake', 'right'], ['position', 'left'], ['position', 'right'],
+    ] as const;
+    order.forEach(([kind, side], index) => {
+      const lamp = lampParts[kind][side]!;
+      const box = lamp.geometry as THREE.BoxGeometry;
+      const scale = new THREE.Vector3(box.parameters.width, box.parameters.height, box.parameters.depth);
+      matrix.compose(lamp.position, lamp.quaternion, scale);
+      lampMesh.setMatrixAt(index, matrix);
+      lamp.removeFromParent(); lamp.geometry.dispose();
+      lampSlots[kind][side] = index;
+      lampMesh.setColorAt(index, kind === 'brake' ? palette.brakeOff : kind === 'position' ? palette.position : palette.turnOff);
+    });
+    lampMesh.instanceMatrix.needsUpdate = true;
+    lampMesh.instanceColor!.needsUpdate = true;
+    body.add(lampMesh);
   }
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
   const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
@@ -899,20 +960,23 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const axles = { frontZ: frontAxleZ, rearZ: rearAxleZ };
   root.userData.spec = { length, width, height, wheelbase: K8_MODEL.wheelbaseM, wheelRadius, pbr, model: K8_MODEL.model };
   root.userData.axles = axles;
-  const lights: K8Lights = {
-    frontTurn: { left: lampParts.frontTurn.left!, right: lampParts.frontTurn.right! },
-    rearTurn: { left: lampParts.rearTurn.left!, right: lampParts.rearTurn.right! },
-    brake: { left: lampParts.brake.left!, right: lampParts.brake.right! },
-    position: { left: lampParts.position.left!, right: lampParts.position.right! },
-  };
-  // 0.6.1 draw-call pass: merge the static shell, then each door leaf (leaf stays a hinge).
-  let totalBefore = 0;
-  root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalBefore++; });
+  const lights: K8Lights = { mesh: lampMesh, slots: lampSlots, palette };
+  const model: K8BusModel = { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, lights, setDoors };
+  // 0.6.2 draw-call pass. Measure the envelope on the real geometry first: the audit panels
+  // (fascia, window band/pillars, wheel arches, mirrors outside the type-approval width) are
+  // then merged into the shell, and every vertex is kept, so the snapshot describes this model.
+  root.userData.envelope = measureK8Bus(model);
+  const interiorParts: Record<string, number> = {};
+  root.traverse(object => { if (!object.name || !inheritedFlag(object, 'interior')) return; interiorParts[object.name] = (interiorParts[object.name] ?? 0) + 1; });
+  root.userData.interiorParts = interiorParts;
+  let totalBefore = 0, interiorBefore = 0;
+  root.traverse(object => { if (!(object as THREE.Mesh).isMesh) return; totalBefore++; if (object.userData.interior === true) interiorBefore++; });
   body.updateMatrixWorld(true);
+  const interiorMerged = mergeInteriorParts(body);
   for (const door of [frontDoor, middleDoor]) for (const leaf of door.userData.leaves as THREE.Group[]) mergeLeafParts(leaf);
   const mergeStats = mergeStaticBodyParts(body);
   let totalAfter = 0;
   root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalAfter++; });
-  root.userData.mergeStats = { ...mergeStats, totalBefore, totalAfter };
-  return { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, axles, lights, setDoors };
+  root.userData.mergeStats = { ...mergeStats, interiorBefore, interiorMerged, totalBefore, totalAfter };
+  return model;
 }

@@ -1,4 +1,55 @@
-# Carrick Bus Sim · 深圳公交（0.6.1）
+# Carrick Bus Sim · 深圳公交（0.6.2）
+
+## 0.6.2：基础块批处理 + 车体剩余件合并
+
+**范围**：清单第 9 项收尾（内饰合并、后视镜/包围盒标记件并入 shell、灯实例化）+ 500 m 基础块按材质批处理。目标：常规跟车机位总 draw call ≤120。
+
+**先回答「19 个包围盒标记件是不是调试件」**：**不是**。fascia（前/后围板）、windshield（前挡玻璃）、windowBand（侧窗玻璃带）、windowPillar（窗柱、10 根）、wheelArch（轮拱包边）都是可见车身板件，`measureK8Bus()` 读它们量包围盒与公告参数（车长/宽/高、转角半径、窗带比、窗柱宽、轮拱开口），不能在生产里隐掉。这版的做法是**先在真实几何上量完并存进 `root.userData.envelope`，再把这些板件并入 shell 材质桶**（顶点一个不少），`measureK8Bus()` 返回该快照；前挡玻璃保持独立（包络审计读它自身旋转）。
+
+**A. 基础块批处理**（`src/scene.ts`）
+- 500 m 基础块的车道/路口底/人行道/路缘/标线不再逐块挂 mesh，改为**每材质一个批 mesh**：chunk 到达时把 geometry 交给批、离开时移除并释放，脏批每帧最多重建一次（`mergeGeometries`）。chunk group 仍留作近景 detail layer 的挂载点。
+- 批 mesh 带 `userData.coverageCategory`，覆盖率审计的 identity 渲染与射线仍能认出「路面/标线/人行道」类别。
+- 基础块绘制 unit：cam-01 **38 → 13**、cam-08 **80 → 22**、cam-06 **54 → 14**。代价是批 mesh 的视锥剔除粒度变粗：cam-01 三角形 27,655 → 49,759（低档软渲染下 `game.spec` 11 条仍全过，含行驶距离帧率门禁）。
+
+**B. 车体剩余件**
+- 内饰 49 个 mesh → **9 个**（按材质合并）；部件清单在合并前记录到 `root.userData.interiorParts`（座椅 16、扶手立杆 8、横杆 2、地板/顶棚/侧窗内壁/线路牌/刷卡机），隔离内饰渲染仍只显示内饰 mesh。
+- 后视镜、前后围板、侧窗带/窗柱、轮拱包边并入 shell；包围盒如上用合并前快照。
+- 灯 8 个 → **1 个 InstancedMesh**（8 实例）：状态写 `instanceColor`，左右转向/刹车/示廓仍逐灯独立；灯杆/门叶/轮/贴图贴花保持独立。
+- 车体 mesh：low **143 → 72**、high **150 → 75**。
+
+**C. 回退与默认生效性**
+- 本版不改观感参数：`?look=flat` 仍逐项回 0.5.5（`quality-look.spec` 4 条不变）。
+- 默认生效性由 `draw-budget.spec` 守：车体合并/内饰合并/灯实例化/基础块批处理都在默认路径，low cam-01 draw call ≤120、high ≤300。
+
+**D. 实测**（本机 SwiftShader，1280×720；0.6.1 对照 `/root/bus-quality-evidence/v061-*`）
+
+| 判据 | low | high |
+|---|---|---|
+| 车体 mesh（0.6.1 → 0.6.2） | 143 → **72** | 150 → **75** |
+| 10 机位 draw call 合计 | 2,447 → **1,373** | 5,175 → **2,987** |
+| cam-01 follow | 199 → **103** | 422 → **218** |
+| m288-5000-follow | 222 → **116** | 518 → **303** |
+| m198-inbound 场站 overview | 447 → **318** | 697 → **453** |
+| 常规跟车/街景 8 机位 | 全部 **≤116** | — |
+
+| 机位 | low 0.6.1 → 0.6.2 | high 0.6.1 → 0.6.2 |
+|---|---:|---:|
+| m288-start-follow | 199 → **103** | 422 → **218** |
+| m288-start-overview | 257 → **111** | 494 → **231** |
+| m288-1200-follow | 211 → **109** | 466 → **249** |
+| m288-1200-street | 197 → **103** | 432 → **226** |
+| m288-5000-follow | 222 → **116** | 518 → **303** |
+| m288-5000-look-right | 221 → **110** | 512 → **292** |
+| m198-inbound-terminal-follow | 296 → **200** | 755 → **547** |
+| m198-inbound-1500-overview | 447 → **318** | 697 → **453** |
+| m584-3000-follow | 205 → **105** | 445 → **241** |
+| m584-inbound-2000-street | 192 → **98** | 434 → **227** |
+
+**E. 剩余 draw call 构成（low，cam-01 103）**：车体 **72** = shell 19 + 门叶 16 + 轮 18 + 灯 1 + 内饰 9 + 前挡 1 + 贴图贴花 8；基础块 **13**；信号 **10**；other 6；场站 1；地标 0（被剔除）。两个超过 120 的机位都在 M198 回程皇庭广场场站：场站模型 **199 个 mesh** 是下一块硬骨头；`m198-inbound-terminal-follow` 200、场站 overview 318。
+
+**F. 像素差分**（同角度 0.6.1 → 0.6.2）：low/high 10 机位 mean |Δ| ≤0.01、>8/255 像素 ≤0.02%（合并与批处理不改几何与材质；灯实例化只动灯像素）。证据 `/root/bus-quality-evidence/v062-{low,high}-rich`、`v062-diff.json`。
+
+**G. 门禁与复跑**：`tests/draw-budget.spec.ts`（默认路径合并/实例化 + 两档 draw call 上限）、`bus-merge.test.ts`、`surface-materials.test.ts`、`interior.test.ts`、`lights.test.ts`；10 机位 `quality-cameras.mjs`；draw call 归因 `tests/draw-attribution.mjs`（`node tests/with-browser-lock.mjs node games/bus-sim/tests/draw-attribution.mjs`）。
 
 ## 0.6.1：车体静态件合并 + 站台/家具/信号材质
 

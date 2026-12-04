@@ -199,6 +199,8 @@ export class BusGame extends BaseGame {
     (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__ = {
       getState: state,
       diagnostics: () => this.getDiagnostics(),
+      /** 0.6.2 QA: one forced frame's draw calls split by top-level scene bucket. */
+      drawAttribution: () => this.scene?.drawAttribution() ?? null,
       landmarkLabels: () => (this.scene && this.simulation ? this.scene.landmarkLabels(this.simulation.snapshot()) : null),
       roadLabels: () => (this.scene && this.simulation ? this.scene.roadLabels(this.simulation.snapshot()) : null),
       buildingLabels: () => (this.scene && this.simulation ? this.scene.buildingLabels(this.simulation.snapshot()) : null),

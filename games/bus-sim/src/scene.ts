@@ -145,6 +145,14 @@ export class BusScene {
   private stream!: ChunkStream<THREE.Group>;
   /** 0.5.4: resident base chunk groups, keyed like the stream. */
   private readonly chunkGroups = new Map<string, THREE.Group>();
+  /**
+   * 0.6.2: base chunk meshes are merged per material across the resident chunks. A 500 m
+   * chunk contributes its geometry once; the merged mesh is rebuilt when the resident set
+   * changes (chunk loads are tens of seconds apart while driving and a base layer is small).
+   * The chunk groups stay in the scene as anchors for the near detail layer.
+   */
+  private readonly baseBatches = new Map<string, { material: THREE.Material; mesh: THREE.Mesh; geometries: Map<string, THREE.BufferGeometry[]>; owned: THREE.BufferGeometry | null }>();
+  private readonly dirtyBaseBatches = new Set<string>();
   /** 0.5.4: `layered` (default) keeps the base resident and adds near detail as a child
    *  layer; `legacy` restores the 0.5.3 single-build tier for A/B (`?lod=legacy`). */
   private readonly lodMode: 'layered' | 'legacy';
@@ -911,7 +919,9 @@ export class BusScene {
           : [0, 0.7, -0.7].map(offset => {
             raycaster.set(new THREE.Vector3(point.x + right.x * offset, 30, -point.y + right.z * offset), down);
             return raycaster.intersectObjects(this.scene.children, true).find(candidate => {
-              const category = surfaceMeshCategory(candidate.object.name);
+              // 0.6.2: merged base batches carry their surface category instead of the
+              // per-surface mesh name, so the ray must read the tagged category too.
+              const category = surfaceMeshCategory(candidate.object.name) ?? (candidate.object.userData?.coverageCategory as SurfaceCategory | undefined);
               // Ignore elevated carriageways above the sampled lane: they are not the surface
               // the bus drives on, and a bridge overhead must not make a missing road look present.
               return (category === 'road' || category === 'paint') && candidate.point.y > -0.05 && candidate.point.y < 0.5;
@@ -1556,7 +1566,12 @@ export class BusScene {
    */
   interiorAudit() {
     const counts: Record<string, number> = {};
-    this.bus.root.traverse(object => {
+    // 0.6.2: the cabin meshes are merged by material; the part inventory recorded at build
+    // time (before the merge) is what the audit counts, the isolated render still uses the
+    // merged meshes (they stay tagged `interior`).
+    const recorded = this.bus.root.userData.interiorParts as Record<string, number> | undefined;
+    if (recorded) for (const [name, count] of Object.entries(recorded)) counts[name] = count;
+    else this.bus.root.traverse(object => {
       if (!object.name) return;
       counts[object.name] = (counts[object.name] ?? 0) + 1;
     });
@@ -1983,6 +1998,7 @@ export class BusScene {
     group.userData.detail = detail;
     group.userData.chunkKey = data.key;
     this.lodStats.baseBuilds += 1;
+    if (detail === 'medium') this.absorbBaseChunk(group, data.key);
     setShadow(group, this.shadowsOn);
     if (this.auditing || this.loadingIdentity) this.paintCoverage(group);
     this.scene.add(group);
@@ -2320,10 +2336,88 @@ export class BusScene {
 
   private unloadChunk(group: THREE.Group) {
     const key = group.userData.chunkKey as string | undefined;
-    if (key) { this.details.drop(key); this.chunkGroups.delete(key); }
+    if (key) { this.details.drop(key); this.chunkGroups.delete(key); this.dropBaseChunk(key); }
     this.scene.remove(group);
     if (this.auditing) this.restoreCoverage(group);
     disposeObject(group);
+  }
+
+  /**
+   * Take a base chunk's meshes out of the chunk group and let one merged draw unit per
+   * material carry them. Geometry ownership moves to the batch; the chunk group stays as
+   * the anchor the near detail layer attaches to.
+   */
+  private absorbBaseChunk(group: THREE.Group, key: string) {
+    for (const child of [...group.children]) {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material)) continue;
+      const material = mesh.material as THREE.Material;
+      if (!material) continue;
+      const id = material.uuid;
+      let batch = this.baseBatches.get(id);
+      if (!batch) {
+        const batchMesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+        batchMesh.name = `500m chunk batch ${mesh.name || 'surface'}`;
+        batchMesh.userData.coverageCategory = surfaceMeshCategory(mesh.name) ?? 'other';
+        batchMesh.matrixAutoUpdate = false;
+        setShadow(batchMesh, this.shadowsOn);
+        if (this.auditing || this.loadingIdentity) this.paintCoverage(batchMesh);
+        this.scene.add(batchMesh);
+        batch = { material, mesh: batchMesh, geometries: new Map(), owned: null };
+        this.baseBatches.set(id, batch);
+      }
+      const list = batch.geometries.get(key) ?? [];
+      list.push(mesh.geometry);
+      batch.geometries.set(key, list);
+      mesh.removeFromParent();
+      this.dirtyBaseBatches.add(id);
+    }
+  }
+
+  /** Drop one chunk's contribution; the batch mesh disappears once nothing is left. */
+  private dropBaseChunk(key: string) {
+    for (const [id, batch] of this.baseBatches) {
+      const list = batch.geometries.get(key);
+      if (!list) continue;
+      batch.geometries.delete(key);
+      for (const geometry of list) geometry.dispose();
+      this.dirtyBaseBatches.add(id);
+    }
+  }
+
+  /** Rebuild dirty base batches once per frame: one merged geometry per material. */
+  private rebuildBaseBatches() {
+    if (!this.dirtyBaseBatches.size) return;
+    for (const id of [...this.dirtyBaseBatches]) {
+      this.dirtyBaseBatches.delete(id);
+      const batch = this.baseBatches.get(id);
+      if (!batch) continue;
+      if (batch.owned) { batch.owned.dispose(); batch.owned = null; }
+      const pieces = [...batch.geometries.values()].flat();
+      if (pieces.length === 0) {
+        this.scene.remove(batch.mesh);
+        batch.mesh.geometry.dispose();
+        this.baseBatches.delete(id);
+        continue;
+      }
+      if (pieces.length === 1) { batch.mesh.geometry = pieces[0]; continue; }
+      const merged = mergeGeometries(pieces, false);
+      if (!merged) { batch.mesh.geometry = pieces[0]; continue; } // never take the road down
+      merged.computeBoundingSphere();
+      batch.owned = merged;
+      batch.mesh.geometry = merged;
+    }
+  }
+
+  private clearBaseBatches() {
+    for (const batch of this.baseBatches.values()) {
+      this.scene.remove(batch.mesh);
+      batch.owned?.dispose();
+      for (const list of batch.geometries.values()) for (const geometry of list) geometry.dispose();
+      batch.mesh.geometry.dispose();
+    }
+    this.baseBatches.clear();
+    this.dirtyBaseBatches.clear();
   }
 
   private landmarkHeadings() {
@@ -2587,6 +2681,7 @@ export class BusScene {
     if (level === this.quality) return;
     this.quality = level;
     try { localStorage.setItem('ds-bus-quality', level); localStorage.setItem('ds-bus-quality-user', '1'); } catch {}
+    this.clearBaseBatches();
     this.stream.dispose();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
     this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
@@ -2616,6 +2711,7 @@ export class BusScene {
   }
 
   render(snapshot: BusSnapshot, dt: number, rawFrameSeconds = dt) {
+    this.rebuildBaseBatches();
     if (this.auditing) return;
     const frameStart = performance.now();
     this.lastCameraDeltaSeconds = dt;
@@ -2753,9 +2849,54 @@ export class BusScene {
     };
   }
 
+  /**
+   * 0.6.2 QA: attribute one forced frame's draw calls to top-level scene buckets, so the
+   * draw-call report can say what the remaining cost belongs to. Read-only: it renders one
+   * extra frame into the renderer canvas and leaves the loop untouched.
+   */
+  drawAttribution() {
+    const counts2: Record<string, { draws: number; meshes: number; triangles: number }> = {};
+    const previous: Array<[THREE.Mesh, THREE.Mesh['onBeforeRender']]> = [];
+    const bucketOf = (object: THREE.Object3D) => {
+      let top: THREE.Object3D = object;
+      while (top.parent && top.parent !== this.scene) top = top.parent;
+      const name = top.name || '(unnamed)';
+      if (name.startsWith('BYD K8')) return 'bus';
+      if (name.startsWith('500m chunk')) return 'baseChunk';
+      if (name.startsWith('near detail')) return 'detailLayer';
+      if (name.startsWith('bus stop') || name === 'merged stops') return 'stops';
+      if (name === 'traffic signals and crossings') return 'signals';
+      if (name === 'OSM named landmarks') return 'landmarks';
+      if (name.startsWith('terminal') || name.includes('场站') || name.includes('apron')) return 'terminal';
+      return 'other';
+    };
+    this.scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const bucket = bucketOf(mesh);
+      const geometry = mesh.geometry as THREE.BufferGeometry | undefined;
+      const triangles = geometry ? Math.round((geometry.index ? geometry.index.count : geometry.getAttribute('position')?.count ?? 0) / 3) : 0;
+      const entry = counts2[bucket] ?? (counts2[bucket] = { draws: 0, meshes: 0, triangles: 0 });
+      entry.meshes += 1; entry.triangles += triangles;
+      const handler = () => { entry.draws += 1; };
+      previous.push([mesh, mesh.onBeforeRender]);
+      mesh.onBeforeRender = handler;
+    });
+    const autoReset = this.renderer.info.autoReset;
+    this.renderer.info.autoReset = false;
+    this.renderer.info.reset();
+    this.renderer.render(this.scene, this.camera);
+    const calls = this.renderer.info.render.calls, triangles = this.renderer.info.render.triangles;
+    this.renderer.info.autoReset = autoReset;
+    for (const [mesh, handler] of previous) mesh.onBeforeRender = handler;
+    return { drawCalls: calls, triangles, buckets: counts2 };
+  }
+
   /** 0.6.1: how the bus is split into draw units, before/after the static merge. */
   private busMeshAudit() {
-    const counts = { total: 0, interior: 0, exterior: 0, doorLeaf: 0, textured: 0, transparent: 0, auditTagged: 0, merged: 0 };
+    const recorded = (this.bus.root.userData.interiorParts ?? {}) as Record<string, number>;
+    const interiorParts = Object.values(recorded).reduce((sum, count) => sum + count, 0);
+    const counts = { total: 0, interior: 0, interiorParts, exterior: 0, doorLeaf: 0, textured: 0, transparent: 0, auditTagged: 0, merged: 0 };
     const doorAncestor = (object: THREE.Object3D | null) => {
       let walk = object;
       while (walk) { if (walk.name === 'front door' || walk.name === 'middle door') return true; walk = walk.parent; }
@@ -2950,6 +3091,7 @@ export class BusScene {
     this.bundles?.dispose();
     this.geometryWorker?.dispose();
     this.chunkGroups.clear();
+    this.clearBaseBatches();
     this.display.removeEventListener('pointerdown', this.pointerDownHandler);
     this.display.removeEventListener('pointermove', this.pointerMoveHandler);
     this.display.removeEventListener('pointerup', this.pointerUpHandler);

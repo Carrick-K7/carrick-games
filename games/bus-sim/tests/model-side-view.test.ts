@@ -27,6 +27,9 @@ function envelope(model: K8BusModel): Envelope {
   model.root.traverse(object => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
+    // 0.6.2: the lamps are one InstancedMesh whose own geometry box is a unit cube at the
+    // body origin; their real boxes are tiny and inside the shell, so they are not bounds.
+    if ((mesh as THREE.InstancedMesh).isInstancedMesh) return;
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     local.multiplyMatrices(inverseRoot, mesh.matrixWorld);
     transformed.copy(mesh.geometry.boundingBox!).applyMatrix4(local);
