@@ -89,7 +89,7 @@ function mount(next: BusLineData) {
   list.setAttribute('aria-label', header.stationListLabel);
   for (const stop of next.route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; list.append(item); }
   simulation = new BusSimulation(next.route, next.driving);
-  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', lod: previewParams.get('lod') === 'legacy' ? 'legacy' : 'layered', look: previewParams.get('look') === 'flat' ? 'flat' : 'rich', shadows: previewParams.get('shadows') === '0' ? false : undefined, roadNames: next.roadNames });
+  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', lod: previewParams.get('lod') === 'legacy' ? 'legacy' : 'layered', look: previewParams.get('look') === 'flat' ? 'flat' : 'rich', shadows: previewParams.get('shadows') === '0' ? false : undefined, roadNames: next.roadNames, shell: previewParams.get('shell') === 'glb' });
   controls = new BusControls(byId('scene'), simulation, scene, {
     lines: next.registry.lines,
     current: next.line.id,
@@ -188,6 +188,8 @@ async function bootstrap() {
       guidanceCoverageAudit: (options: { spacing?: number; size?: number; timeoutMs?: number }) => scene ? scene.guidanceCoverageAudit(options) : Promise.reject(new Error('bus not ready')),
       topDownSnapshot: (options: { distance?: number; widthMeters?: number; title?: string }) => scene?.topDownSnapshot(options) ?? null,
       modelAudit: () => scene?.modelAudit() ?? null,
+      shellState: () => scene?.shellState() ?? null,
+      setShellDoors: (front: number, middle: number) => scene?.setShellDoors(front, middle),
       terminalAudit: () => scene?.terminalAudit() ?? null,
       terminalFacadeAudit: () => scene?.terminalFacadeAudit() ?? null,
       terminalSnapshot: (view: 'top' | 'entry') => scene?.terminalSnapshot(view) ?? null,

@@ -64,7 +64,7 @@ export class BusGame extends BaseGame {
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames });
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames, shell: params?.get('shell') === 'glb' });
     this.exposeAuditHook();
     // 0.5.1: `?bench=1` imports the measurement panel on demand only. A normal load issues
     // no extra request and attaches no hook.
@@ -241,6 +241,8 @@ export class BusGame extends BaseGame {
       },
       wheelState: () => this.scene?.wheelState() ?? null,
       modelAudit: () => this.scene?.modelAudit() ?? null,
+      shellState: () => this.scene?.shellState() ?? null,
+      setShellDoors: (front: number, middle: number) => this.scene?.setShellDoors(front, middle),
       terminalAudit: () => this.scene?.terminalAudit() ?? null,
       terminalFacadeAudit: () => this.scene?.terminalFacadeAudit() ?? null,
       facadeAudit: () => this.scene?.facadeAudit() ?? null,

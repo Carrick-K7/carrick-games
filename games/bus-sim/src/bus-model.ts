@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityLevel } from './quality';
 import { lampPalette, type K8Lamps } from './lights';
+import type { ShellRig } from './shell-glb';
 import { K8_SPECS } from './driving';
 
 /** 前轴单胎：前两个 wheel group 参与转向，后四个只滚。 */
@@ -96,6 +97,8 @@ export interface K8BusModel {
   axles: { frontZ: number; rearZ: number };
   lights: K8Lights;
   setDoors(front: number, middle: number): void;
+  /** 0.7.0: present only when the GLB shell is mounted at high/ultra. */
+  shell?: ShellRig;
 }
 
 export interface K8DoorAudit {
@@ -123,6 +126,8 @@ export interface K8ModelAudit {
   windshield: { rakeDeg: number };
   fascia: { frontCornerRadiusM: number; rearCornerRadiusM: number };
   measurement: { method: string; excluded: string[]; unit: 'm' };
+  /** 0.7.0 GLB shell audit: body-node dimensions and mirror width reported separately. */
+  shell?: { bodyNodes: string[]; widthWithMirrorsM: number };
 }
 
 type MaterialOptions = { metalness?: number; roughness?: number; emissive?: number };
@@ -422,7 +427,7 @@ export interface K8Livery {
  * instead of a black panel. Everything here is tagged `userData.interior` so the
  * interior audit can render the cabin in isolation.
  */
-function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: number) {
+function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: number, shell = false) {
   const floorY = 0.36;
   const colors = {
     floor: 0x9aa0a3, ceiling: 0xe4e8ea, liner: 0xcfd6d8, seat: 0x24506e, cushion: 0x2f6d94,
@@ -438,7 +443,7 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
     liner.name = '侧窗内壁'; body.add(liner);
   }
   // 2 + 2 seating: rows every 0.9 m; the door side skips the two real door openings.
-  const doorZones: Array<[number, number]> = [[3.6, 4.7], [-1.38, -0.02]];
+  const doorZones: Array<[number, number]> = shell ? [[1.05, 2.15], [-1.45, -0.05]] : [[3.6, 4.7], [-1.38, -0.02]];
   const rows: number[] = [];
   for (let z = -4.0; z <= 3.55; z += 0.9) rows.push(Number(z.toFixed(2)));
   for (const side of [-1, 1] as const) {
@@ -677,7 +682,8 @@ function mergeLeafParts(leaf: THREE.Group, quality: QualityLevel) {
   return 1;
 }
 
-export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusModel {
+export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options: { shell?: boolean } = {}): K8BusModel {
+  const shell = options.shell === true;
   const lineName = livery.lineName ?? 'M288';
   const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
   const plateText = `粤B · ${livery.plate ?? lineName}`;
@@ -713,8 +719,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   body.add(box(2.0, 0.28, 9.9, dark, quality, { y: 0.14 }));
 
   // ---- 侧墙：白腰带 + 玻璃带 + 蓝裙边；右侧留前门/中门两个真开洞 ----
-  const frontDoorCenter = 4.15, frontDoorWidth = K8_MODEL.frontDoorWidthM;
-  const middleDoorCenter = -0.7, middleDoorWidth = K8_MODEL.middleDoorWidthM;
+  // 0.7.0 GLB shell: the accepted Blender layout is front door centre +1.60 / middle -0.75
+  // (2.35 m apart). The procedural bus keeps its 0.4.x layout unless the shell is mounted.
+  const frontDoorCenter = shell ? 1.60 : 4.15, frontDoorWidth = K8_MODEL.frontDoorWidthM;
+  const middleDoorCenter = shell ? -0.75 : -0.7, middleDoorWidth = shell ? 1.40 : K8_MODEL.middleDoorWidthM;
   const frontDoorStart = frontDoorCenter - frontDoorWidth / 2, frontDoorEnd = frontDoorCenter + frontDoorWidth / 2;
   const middleDoorStart = middleDoorCenter - middleDoorWidth / 2, middleDoorEnd = middleDoorCenter + middleDoorWidth / 2;
   // 0.4.2: the door side (-X, right of the bus) is the segmented wall; the far
@@ -1011,7 +1019,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
     const makeLeaf = (pivotZ: number, toward: 1 | -1) => {
       const hinge = new THREE.Group(); hinge.position.set(doorSide * (wallHalf - 0.062), 0, pivotZ);
       const panel = new THREE.Group(); panel.position.z = toward * leafWidth / 2;
-      panel.add(box(0.04, 0.64, leafWidth - 0.02, blue, quality, { y: threshold + 0.32 }));
+      panel.add(box(0.04, 0.64, leafWidth - 0.02, shell ? 0x2f7a4a : blue, quality, { y: threshold + 0.32 }));
       panel.add(box(0.04, 0.10, leafWidth, white, quality, { y: threshold + 0.69 }));
       panel.add(box(0.03, 1.20, leafWidth - 0.06, glass, quality, { y: threshold + 1.27, metalness: 0.5, roughness: 0.14 }));
       panel.add(box(0.05, doorHeight, 0.04, dark, quality, { y: threshold + doorHeight / 2, z: -(leafWidth / 2 - 0.02) }));
@@ -1051,11 +1059,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const middleDoor = makeDoor('middle door', middleDoorCenter, middleDoorWidth);
 
   // ---- 0.4.5 车厢内饰：座椅、扶手立杆/横杆、地板、前部线路牌、刷卡机、侧窗内壁 ----
-  addCabinInterior(body, quality, wallHalf);
+  addCabinInterior(body, quality, wallHalf, shell);
 
   // ---- 线路标识（按当前线路） ----
   const rightSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
-  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.002, 1.27, 2.35); body.add(rightSide.mesh);
+  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.002, 1.27, shell ? -3.55 : 2.35); body.add(rightSide.mesh);
   // 0.4.2: the line decal on the door side sits between the two doors, so it cannot
   // float across the front-door opening now that the doors moved to -X.
   const leftSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);

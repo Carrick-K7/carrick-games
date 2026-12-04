@@ -7,6 +7,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
+import { applyShellToModel, loadShellGlb, shellModelAudit, type ShellRig } from './shell-glb';
 import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, setSurfaceLook, stopFromData, surfaceNoiseTexture, surfaceParams } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
@@ -198,6 +199,10 @@ export class BusScene {
   private readonly ownsDisplay: boolean;
   private view: ViewMode = 'follow';
   private quality: QualityLevel;
+  private readonly shellRequested: boolean;
+  private shellRig: ShellRig | null = null;
+  private shellLoading = false;
+  private shellError: string | null = null;
   private readonly routeBounds = new THREE.Box3();
   private readonly overviewTarget = new THREE.Vector3();
   private overviewExtent = 0;
@@ -283,8 +288,9 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean } = {}) {
     this.quality = options.quality ?? detectDefaultQuality();
+    this.shellRequested = options.shell === true;
     startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
     this.lodMode = options.lod === 'legacy' ? 'legacy' : 'layered';
@@ -376,7 +382,8 @@ export class BusScene {
       sideTo: shortStopName(lastStop.name),
       plate: this.route.name,
     };
-    this.bus = buildK8Bus(this.quality, this.livery); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
+    this.bus = buildK8Bus(this.quality, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
+    this.ensureShell();
     // 0.4.5: the 皇庭广场 架空层 terminal replaces the generic start apron on that line.
     if (this.terminalLayoutData) {
       this.terminalGroup = buildTerminalGroup(this.terminalLayoutData, this.quality);
@@ -1298,10 +1305,53 @@ export class BusScene {
 
   /** QA hook: measured K8 envelope, axles, wheel, doors, window band, windshield and fascia radii. */
   modelAudit(): K8ModelAudit & { quality: QualityLevel; placement: { position: number[]; rotationY: number } } {
+    const base = measureK8Bus(this.bus);
     return {
-      ...measureK8Bus(this.bus),
+      ...(this.bus.shell ? shellModelAudit(this.bus, base) : base),
       quality: this.quality,
       placement: { position: this.bus.root.position.toArray(), rotationY: this.bus.root.rotation.y },
+    };
+  }
+
+  /** 0.7.0: true only when the GLB shell was requested and the current quality is high/ultra. */
+  private shellActive(): boolean {
+    return this.shellRequested && (this.quality === 'high' || this.quality === 'ultra');
+  }
+
+  private shellUrl(): string {
+    const path = 'shell/k8-shell.glb';
+    if (this.assetUrl) return this.assetUrl(path);
+    return new URL(path, new URL(import.meta.env.BASE_URL, window.location.origin)).toString();
+  }
+
+  private ensureShell(): void {
+    if (!this.shellActive() || this.shellRig || this.shellLoading) return;
+    this.shellLoading = true;
+    void loadShellGlb(this.shellUrl()).then(rig => {
+      this.shellRig = rig;
+      if (!this.disposed && this.shellActive()) applyShellToModel(this.bus, rig);
+    }).catch(error => {
+      this.shellError = error instanceof Error ? error.message : String(error);
+      console.warn('K8 GLB shell', error);
+    }).finally(() => { this.shellLoading = false; });
+  }
+
+  /** 0.7.0 QA: drive the shell door hinges directly (the frame loop calls the same path). */
+  setShellDoors(front: number, middle: number): void {
+    this.bus?.setDoors(front, middle);
+  }
+
+  /** 0.7.0 QA: shell loader state for the audit hook and tests. */
+  shellState(): { requested: boolean; active: boolean; ready: boolean; error: string | null; nodes?: string[]; widthWithMirrorsM?: number; doorAngles?: { front: number[]; middle: number[] } } {
+    const leaves = (door: THREE.Group | undefined) => ((door?.userData.leaves as THREE.Group[] | undefined) ?? []).map(leaf => Number(leaf.rotation.y.toFixed(4)));
+    return {
+      requested: this.shellRequested,
+      active: this.shellActive(),
+      ready: Boolean(this.bus?.shell),
+      error: this.shellError,
+      nodes: this.bus?.shell?.audit.bodyNodes,
+      widthWithMirrorsM: this.bus?.shell?.audit.widthWithMirrorsM,
+      doorAngles: this.bus?.shell ? { front: leaves(this.bus.shell.doors.front), middle: leaves(this.bus.shell.doors.middle) } : undefined,
     };
   }
 
@@ -2776,9 +2826,11 @@ export class BusScene {
     try { localStorage.setItem('ds-bus-quality', level); localStorage.setItem('ds-bus-quality-user', '1'); } catch {}
     this.clearBaseBatches();
     this.stream.dispose();
+    if (this.bus.shell) this.bus.shell.root.removeFromParent();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
-    this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
+    this.bus = buildK8Bus(level, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root);
     setShadow(this.bus.root, this.shadowsOn);
+    if (this.shellRig && this.shellActive()) applyShellToModel(this.bus, this.shellRig); else this.ensureShell();
     this.rebuildWorld();
     this.applyQualitySettings();
     this.stream = this.makeStream(error => console.warn('chunk load', error));
