@@ -235,6 +235,8 @@ export class BusGame extends BaseGame {
     void import('./bench-panel.js').then(({ installBenchPanel }) => installBenchPanel({
       getReport: () => this.scene?.benchReport() ?? { ready: false },
       isReady: () => Boolean(this.scene?.drivableAt() !== null),
+      getFeel: () => this.scene?.feelProbe() ?? null,
+      getLive: () => this.scene?.feelLive() ?? null,
     }));
   }
 
@@ -272,6 +274,10 @@ export class BusGame extends BaseGame {
       /** Fixed-camera evidence: same orbit for every build before/after comparison. */
       setOrbit: (yaw: number, pitch: number, zoom: number) => { this.scene?.setOrbit(yaw, pitch, zoom); return this.scene?.getOrbit() ?? null; },
       getOrbit: () => this.scene?.getOrbit() ?? null,
+      /** 0.8.4: feel probe / live pose / tail-lamp screen rect for evidence runs. */
+      feelProbe: () => this.scene?.feelProbe() ?? Promise.reject(new Error('bus not ready')),
+      feelLive: () => this.scene?.feelLive() ?? null,
+      tailLampAudit: () => this.scene?.tailLampAudit() ?? null,
       setManualInput: (input: Partial<{ throttle: boolean; brake: boolean; left: boolean; right: boolean }>) => { this.simulation?.setManualInput(input); return state(); },
       setSignalConstraint: (enabled: boolean) => { this.simulation?.setSignalConstraint(enabled); return state(); },
       telemetry: () => (this.simulation ? telemetryOf(this.simulation.snapshot()) : null),
