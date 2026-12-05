@@ -84,6 +84,7 @@ export class BusGame extends BaseGame {
       roadNames: data.roadNames,
       slope: data.slope,
       stops: data.route.stops,
+      routePoints: data.route.points,
       previewUrl: this.host.assetUrl?.('ui/start-preview.png') ?? 'ui/start-preview.png',
       onSelect: (id, options) => { void this.switchLine(id, options?.start === true); },
       onTogglePause: () => this.togglePause('button'),
