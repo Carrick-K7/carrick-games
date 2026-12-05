@@ -14,7 +14,7 @@ test('every browser build/verification cell uses the supported Ubuntu 24.04 runn
     name: match[1], body: jobs.slice(match.index, starts[index + 1]?.index ?? jobs.length),
   }));
   const browserCells = blocks.filter(job => job.body.includes('npx playwright install --with-deps chromium webkit'));
-  assert.deepEqual(browserCells.map(job => job.name).sort(), ['bootstrap-shell', 'common', 'games', 'shell']);
+  assert.deepEqual(browserCells.map(job => job.name).sort(), ['bootstrap-shell', 'common', 'game_tests', 'games', 'shell']);
   for (const job of browserCells) assert.match(job.body, /^    runs-on: ubuntu-24\.04$/m, job.name);
   assert.doesNotMatch(workflow, /PLAYWRIGHT_HOST_PLATFORM_OVERRIDE/);
 });

@@ -575,15 +575,33 @@ test('every deploy job is bounded and the publish log survives a failed publish 
   const job = (name) => {
     const start = workflow.indexOf(`\n  ${name}:`);
     assert.notEqual(start, -1, `missing job ${name}`);
-    const end = workflow.slice(start + 1).search(/\n  [a-z][a-z-]*:\n/);
+    const end = workflow.slice(start + 1).search(/\n  [a-z][a-z0-9_-]*:\n/);
     return end === -1 ? workflow.slice(start) : workflow.slice(start, start + 1 + end);
   };
-  const budgets = { unlist: 10, plan: 10, common: 150, games: 150, shell: 150, 'bootstrap-shell': 150 };
+  const budgets = { unlist: 10, plan: 10, common: 150, games: 60, game_checks: 30, game_tests: 60, game_finalize: 20, shell: 150, 'bootstrap-shell': 150 };
   for (const [name, minutes] of Object.entries(budgets)) {
     assert.match(job(name), new RegExp(`^    timeout-minutes: ${minutes}$`, 'm'), `job ${name} budget`);
   }
   assert.match(job('common'), /run: timeout -k 10 7200 node scripts\/ci\.mjs verify all/);
-  for (const name of ['games', 'shell', 'bootstrap-shell']) {
+  // Split cells keep an explicit wall bound; the shard bound must fit inside its job.
+  const bounds = { games: 2400, game_checks: 1200, game_tests: 2400, game_finalize: 600 };
+  for (const [name, seconds] of Object.entries(bounds)) {
+    const body = job(name);
+    assert.match(body, new RegExp(`run: timeout -k 10 ${seconds} node scripts\\/ci\\.mjs`), `cell bound ${name}`);
+    assert.doesNotMatch(body, /DEPLOY_SSH_KEY|DEPLOY_PORT/, `no SSH 2222 secrets ${name}`);
+    assert.ok(seconds + 120 < budgets[name] * 60, `worst case fits job budget ${name}`);
+  }
+  // Steady-state cells split; the shared full gate keeps the single-job verify path.
+  assert.match(job('games'), /cell-prepare/);
+  assert.match(job('games'), /timeout -k 10 7200 node scripts\/ci\.mjs verify/);
+  assert.match(job('games'), /carrick-publish-games/, 'legacy path keeps the local publish handoff');
+  assert.match(job('game_finalize'), /carrick-publish-games/, 'split path hands off local publish');
+  assert.match(job('game_tests'), /needs\.plan\.outputs\.split == 'true'/, 'shards only run for steady-state cells');
+  assert.match(job('game_checks'), /node scripts\/ci\.mjs cell-checks/, 'typecheck and unit stay gated in the split path');
+  assert.match(job('game_checks'), /needs\.plan\.outputs\.split == 'true'/);
+  assert.match(job('game_finalize'), /needs\.plan\.outputs\.split == 'true'/);
+  assert.doesNotMatch(job('games'), /DEPLOY_SSH_KEY|DEPLOY_PORT/, 'no SSH 2222 secrets games');
+  for (const name of ['shell', 'bootstrap-shell']) {
     const body = job(name);
     assert.match(body, /run: timeout -k 10 7200 node scripts\/ci\.mjs verify/, `verify bound ${name}`);
     assert.match(body, /carrick-publish-games/, `local publish handoff ${name}`);

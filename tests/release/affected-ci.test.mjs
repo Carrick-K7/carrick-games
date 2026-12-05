@@ -316,7 +316,12 @@ test('workflow isolates steady-state games and shell, with only an explicit boot
   const workflow = await readFile(new URL('../../.github/workflows/deploy.yml', import.meta.url), 'utf8');
   assert.match(workflow, /fail-fast: false/);
   assert.match(workflow, /npm ci --include=dev/);
-  assert.match(workflow, /node scripts\/ci\.mjs verify '\$\{\{ matrix\.id \}\}'/);
+  // 2026-12-05: the cell runs as prepare -> measured shards -> finalize hash.
+  assert.match(workflow, /node scripts\/ci\.mjs cell-prepare '\$\{\{ matrix\.id \}\}'/);
+  assert.match(workflow, /node scripts\/ci\.mjs cell-tests '\$\{\{ matrix\.id \}\}' \$\{\{ matrix\.shard \}\} \$\{\{ matrix\.total \}\}/);
+  assert.match(workflow, /matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.browser_matrix\) \}\}/);
+  assert.match(workflow, /needs: \[plan, game_tests, game_checks\]/);
+  assert.match(workflow, /node scripts\/ci\.mjs cell-finalize '\$\{\{ matrix\.id \}\}'/);
   assert.match(workflow, /bootstrap-shell:[\s\S]*needs: \[plan, common, games\]/);
   const shell = workflow.slice(workflow.indexOf('\n  shell:'), workflow.indexOf('\n  bootstrap-shell:'));
   assert.match(shell, /needs: \[plan, common\]/);

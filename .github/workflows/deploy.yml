@@ -60,6 +60,8 @@ jobs:
       games: ${{ steps.plan.outputs.games }}
       shell: ${{ steps.plan.outputs.shell }}
       shell_publish: ${{ steps.plan.outputs.shell_publish }}
+      browser_matrix: ${{ steps.plan.outputs.browser_matrix }}
+      split: ${{ steps.plan.outputs.split }}
       bootstrap: ${{ steps.plan.outputs.bootstrap }}
       full: ${{ steps.plan.outputs.full }}
     steps:
@@ -106,6 +108,11 @@ jobs:
           name: release-plan
           path: .ci
       - run: npm ci --include=dev
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium webkit
       - name: Typecheck, build, unit and full browser suite
         run: timeout -k 10 7200 node scripts/ci.mjs verify all
@@ -129,18 +136,18 @@ jobs:
           if-no-files-found: error
 
   games:
-    name: Game ${{ matrix.id }}
+    name: Game ${{ matrix.id }} prepare
     needs: [plan, common]
     if: >-
       always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' &&
       (needs.common.result == 'success' || needs.common.result == 'skipped')
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     concurrency:
-      group: carrick-games-${{ github.ref }}-${{ matrix.id }}
+      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-prepare
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
@@ -160,22 +167,154 @@ jobs:
           name: verified-source-store
           path: .
       - run: npm ci --include=dev
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - name: Install browsers for the legacy single-job path
+        if: needs.plan.outputs.split != 'true'
+        run: npx playwright install --with-deps chromium webkit
+      # The shared full gate keeps the proven single-job path: its cells already share
+      # one verified store, and re-uploading that store per cell would multiply 149 MB
+      # artifacts by every game. Only steady-state cell runs fan out.
+      - name: Prepare candidate store, typecheck and unit tests
+        if: needs.plan.outputs.split == 'true'
+        run: timeout -k 10 2400 node scripts/ci.mjs cell-prepare '${{ matrix.id }}'
       - name: Verify candidate with pinned published counterparts
+        if: needs.plan.outputs.split != 'true'
         run: timeout -k 10 7200 node scripts/ci.mjs verify '${{ matrix.id }}'
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.split == 'true'
+        with:
+          name: cell-store-${{ matrix.id }}
+          path: |
+            dist/
+            .ci/cell-${{ matrix.id }}.json
+          overwrite: true
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+      - name: Ready for local publish (public SSH 2222 retired)
+        if: needs.plan.outputs.split != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish
+        run: |
+          echo "CI verified '${{ matrix.id }}' at ${RELEASE_SHA}. Public SSH 2222 is retired."
+          echo "Publish locally on OrangeVPS with: carrick-publish-games '${{ matrix.id }}'"
+
+  game_checks:
+    name: Game ${{ matrix.id }} typecheck and unit
+    needs: [plan]
+    if: >-
+      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' &&
+      needs.plan.outputs.split == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-checks
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-plan
+          path: .ci
+      - run: npm ci --include=dev
+      - name: Typecheck and unit tests
+        run: timeout -k 10 1200 node scripts/ci.mjs cell-checks '${{ matrix.id }}'
+
+  game_tests:
+    name: Game ${{ matrix.id }} tests ${{ matrix.shard }}/${{ matrix.total }}
+    needs: [plan, games]
+    if: >-
+      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' && needs.plan.outputs.split == 'true' &&
+      needs.games.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.browser_matrix) }}
+    concurrency:
+      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-shard-${{ matrix.shard }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --include=dev
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium webkit
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-plan
+          path: .ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: cell-store-${{ matrix.id }}
+          path: .
+      - name: Run one measured shard of the browser cell
+        run: timeout -k 10 2400 node scripts/ci.mjs cell-tests '${{ matrix.id }}' ${{ matrix.shard }} ${{ matrix.total }}
+      - name: Preserve failed browser evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-${{ matrix.id }}-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}-failure
+          path: test-results/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  game_finalize:
+    name: Game ${{ matrix.id }} finalize
+    needs: [plan, game_tests, game_checks]
+    if: >-
+      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' && needs.plan.outputs.split == 'true' &&
+      needs.game_tests.result == 'success' && needs.game_checks.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-finalize
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-plan
+          path: .ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: cell-store-${{ matrix.id }}
+          path: .
+      - name: Hash the exact artifact the shards tested
+        run: timeout -k 10 600 node scripts/ci.mjs cell-finalize '${{ matrix.id }}'
       - name: Ready for local publish (public SSH 2222 retired)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish
         run: |
           echo "CI verified '${{ matrix.id }}' at ${RELEASE_SHA}. Public SSH 2222 is retired."
           echo "Publish locally on OrangeVPS with: carrick-publish-games '${{ matrix.id }}'"
-      - name: Preserve failed browser evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: game-${{ matrix.id }}-attempt-${{ github.run_attempt }}-failure
-          path: test-results/
-          retention-days: 1
-          if-no-files-found: ignore
 
   shell:
     name: Shell with currently published games
@@ -207,6 +346,11 @@ jobs:
           name: verified-source-store
           path: .
       - run: npm ci --include=dev
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium webkit
       - run: timeout -k 10 7200 node scripts/ci.mjs verify shell
       - name: Ready for local publish (public SSH 2222 retired)

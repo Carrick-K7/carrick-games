@@ -1,5 +1,5 @@
 import { appendFile, cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,6 +17,10 @@ const FULL_STAMP = join(CI_DIR, 'full-verified.json');
 const PROFILE_PATH = 'tests/support/profiles.ts';
 const SSH_TIMEOUT_ARGS = ['-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4'];
 export const PUBLISH_TIMEOUT_MS = 600_000;
+/** Game browser suites fan out over this many machines; keep in sync with the workflow matrix. */
+export const CELL_SHARDS = 5;
+/** Fallback wall-clock weight for a spec the shard weights file has never measured. */
+export const DEFAULT_SHARD_WEIGHT = 15;
 const PUBLISH_STDERR_LINES = 20;
 const goodInteger = value => Number.isSafeInteger(value) && value >= 0;
 function assert(value, message) { if (!value) throw new Error(message); }
@@ -391,6 +395,104 @@ export async function verify(plan, id) {
     counterpart: counterpartFingerprint(candidate.snapshot, id), expectedGeneration: candidate.expectedGeneration,
     expectedCounterpartGeneration: counterpartGeneration(candidate.snapshot, id) });
 }
+/** Absolute spec files + playwright environment for one game (or shell) cell. */
+export async function cellBrowserTests(plan, id) {
+  targetPlan(plan, id);
+  const environment = { CG_TEST_CATALOG: join(DIST, 'games/index.json'), GAME_ID: id === 'shell' ? '' : id };
+  if (id === 'shell') {
+    // Generic shell tests never import a game's implementation.
+    const tests = (await filesUnder(join(ROOT, 'tests'))).filter(path => path.endsWith('.spec.ts'));
+    assert(tests.length, 'Missing generic shell browser tests');
+    return { tests, environment };
+  }
+  const directory = join(ROOT, 'games', id, 'tests');
+  const tests = existsSync(directory) ? (await filesUnder(directory)).filter(path => path.endsWith('.spec.ts')) : [];
+  return { tests: [...tests, join(ROOT, 'tests/contract.spec.ts')], environment };
+}
+
+export async function shardWeights() {
+  const path = join(ROOT, 'tests/support/ci-shard-weights.json');
+  if (!existsSync(path)) return {};
+  const data = await json(path);
+  return data?.seconds ?? {};
+}
+
+/**
+ * Deterministic greedy partition of spec files into shards by measured wall weight.
+ * Files are never split: each shard runs whole spec files, so a shared page fixture
+ * stays inside one worker. The caller asserts the union is exactly the cell's list.
+ */
+export function shardFiles(files, total, weights = {}) {
+  assert(Number.isInteger(total) && total >= 1, 'Shard count must be a positive integer');
+  assert(files.length >= total, `Cannot split ${files.length} spec files into ${total} shards`);
+  const weightOf = file => {
+    const measured = weights[posix(relative(ROOT, file))];
+    return Number.isFinite(measured) && measured > 0 ? measured : DEFAULT_SHARD_WEIGHT;
+  };
+  const ordered = [...files].sort((a, b) => weightOf(b) - weightOf(a)
+    || posix(relative(ROOT, a)).localeCompare(posix(relative(ROOT, b))));
+  const buckets = Array.from({ length: total }, () => ({ load: 0, files: [] }));
+  for (const file of ordered) {
+    let target = 0;
+    for (let index = 1; index < total; index += 1) if (buckets[index].load < buckets[target].load) target = index;
+    buckets[target].files.push(file);
+    buckets[target].load += weightOf(file);
+  }
+  for (const bucket of buckets) bucket.files.sort((a, b) => posix(relative(ROOT, a)).localeCompare(posix(relative(ROOT, b))));
+  return buckets;
+}
+
+/**
+ * Cell prepare: candidate store + typecheck + unit tests, then hand the exact dist
+ * to the browser shards through an artifact. No browser here, so no install step.
+ */
+export async function prepareCell(plan, id) {
+  assert(git(['rev-parse', 'HEAD']) === plan.revision, 'CI checkout differs from plan');
+  targetPlan(plan, id);
+  await rm(join(CI_DIR, `verified-${id}.json`), { force: true });
+  const candidate = await prepareStore(plan, id);
+  await saveJSON(join(CI_DIR, `cell-${id}.json`), { revision: plan.revision, id,
+    counterpart: counterpartFingerprint(candidate.snapshot, id),
+    expectedGeneration: candidate.expectedGeneration,
+    expectedCounterpartGeneration: counterpartGeneration(candidate.snapshot, id) });
+}
+
+/** Typecheck and unit tests for a cell; runs beside the browser shards, not before them. */
+export async function checkCell(plan, id) {
+  targetPlan(plan, id);
+  await node('scripts/check.mjs', ['types', id]);
+  await packageUnitTests(plan, id);
+  if (id !== 'shell') await node('node_modules/vitest/vitest.mjs', ['run', 'tests/unit/workspace-contract.test.ts'], { CG_TEST_CATALOG: '' });
+}
+
+/** One browser shard: whole spec files, chosen by measured weight, against the prepared dist. */
+export async function testCellShard(plan, id, shardArg, totalArg) {
+  targetPlan(plan, id);
+  const shard = Number(shardArg);
+  const total = Number(totalArg);
+  assert(Number.isInteger(shard) && Number.isInteger(total) && total >= 1 && shard >= 1 && shard <= total,
+    'Usage: cell-tests <id> <shard> <total>');
+  const { tests, environment } = await cellBrowserTests(plan, id);
+  const shards = shardFiles(tests, total, await shardWeights());
+  assert(shards.every(bucket => bucket.files.length > 0), 'A shard would run no spec files');
+  const selected = shards[shard - 1];
+  console.log(`Shard ${shard}/${total}: ${selected.files.length} spec files, ${Math.round(selected.load)} s of measured weight`);
+  await node('node_modules/@playwright/test/cli.js', ['test', ...selected.files.map(exactTestPath)], environment);
+}
+
+/** Cell finalize: hash the exact artifact the shards downloaded and record the verdict. */
+export async function finalizeCell(plan, id) {
+  assert(git(['rev-parse', 'HEAD']) === plan.revision, 'CI checkout differs from plan');
+  targetPlan(plan, id);
+  const prepared = await json(join(CI_DIR, `cell-${id}.json`));
+  assert(prepared.revision === plan.revision && prepared.id === id, 'Cell preparation belongs to another revision');
+  const verified = await artifactFor(id, plan.revision);
+  await saveJSON(join(CI_DIR, `verified-${id}.json`), { revision: plan.revision, id,
+    digest: createHash('sha256').update(canonical(verified.artifact)).digest('hex'),
+    counterpart: prepared.counterpart, expectedGeneration: prepared.expectedGeneration,
+    expectedCounterpartGeneration: prepared.expectedCounterpartGeneration });
+}
+
 export async function requireFreshInputs(plan, id) {
   // Read-only remote fetch; checkout's contents:read credential is sufficient.
   git(['fetch', '--no-tags', 'origin', 'main']);
@@ -704,9 +806,24 @@ async function unlist() {
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, unlistSummary(report));
   if (!report.ok) process.exitCode = 1;
 }
+/**
+ * A cell cannot use more shards than it has spec files; small games keep one job.
+ * Shell counts the generic tests it actually runs.
+ */
+export function cellSpecCount(id) {
+  const directory = id === 'shell' ? join(ROOT, 'tests') : join(ROOT, 'games', id, 'tests');
+  const files = existsSync(directory) ? readdirSync(directory).filter(name => name.endsWith('.spec.ts')).length : 0;
+  return Math.max(1, files + (id === 'shell' ? 0 : 1)); // game cells also run tests/contract.spec.ts
+}
 export function planOutputs(plan) {
   const games = plan.targets.filter(target => target.id !== 'shell');
+  const browserMatrix = games.flatMap(target => {
+    const total = Math.min(CELL_SHARDS, cellSpecCount(target.id));
+    return Array.from({ length: total }, (_, index) => ({ id: target.id, shard: index + 1, total }));
+  });
   return { matrix: JSON.stringify({ include: games.map(target => ({ id: target.id, publish: target.publish })) }),
+    browser_matrix: JSON.stringify({ include: browserMatrix }),
+    split: String(!plan.full),
     games: String(games.length > 0), shell: String(plan.targets.some(target => target.id === 'shell')),
     shell_publish: String(plan.targets.some(target => target.id === 'shell' && target.publish)),
     bootstrap: String(plan.bootstrap), full: String(plan.full) };
@@ -719,6 +836,8 @@ async function main() {
     await unlist();
     return;
   }
+  // `cell-tests <id> <shard> <total>` owns two positional arguments before --plan.
+  const shardArgs = command === 'cell-tests' ? options.splice(0, 2) : [];
   let planPath = PLAN;
   if (options.length) {
     assert(options.length === 2 && options[0] === '--plan', 'Only --plan <path> is supported');
@@ -737,8 +856,12 @@ async function main() {
   const id = suppliedTarget || 'all';
   if (command === 'verify') await verify(plan, id);
   else if (command === 'prepare') await prepareStore(plan, id);
+  else if (command === 'cell-prepare') await prepareCell(plan, id);
+  else if (command === 'cell-checks') await checkCell(plan, id);
+  else if (command === 'cell-tests') await testCellShard(plan, id, shardArgs[0], shardArgs[1]);
+  else if (command === 'cell-finalize') await finalizeCell(plan, id);
   else if (command === 'publish') await publish(plan, id);
-  else throw new Error('Usage: node scripts/ci.mjs unlist | plan | verify|prepare|publish <id|shell|all> [--plan <path>]');
+  else throw new Error('Usage: node scripts/ci.mjs unlist | plan | verify|prepare|cell-prepare|cell-tests|cell-finalize|cell-checks|publish <id|shell|all> [--plan <path>]');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch(error => { console.error(error.message); process.exitCode = 1; });
