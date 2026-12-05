@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>立面样张</title>
+<style>
+  html,body{margin:0;background:#f4f0e8;color:#1b1d1e;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{padding:28px 32px;}
+  h1{font-size:20px;margin:0 0 4px;font-weight:600;}
+  .sub{font-size:12px;color:#6c665c;margin:0 0 20px;}
+  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;}
+  figure{margin:0;}
+  canvas{display:block;width:100%;height:420px;border:1px solid rgba(0,0,0,.12);}
+  figcaption{font-size:12px;line-height:18px;margin-top:6px;color:#4a463f;}
+  figcaption b{display:block;font-size:14px;color:#1b1d1e;}
+</style></head>
+<body><div class="wrap">
+  <h1>建筑立面样张 · 四类原型</h1>
+  <p class="sub">程序化贴图，无外部资产；最终上到同一 box，不新增几何。</p>
+  <div class="row" id="row"></div>
+</div>
+<script type="module">
+  import { FACADE_KINDS, FACADE_LABELS, createFacadeCanvas } from './src/facades.ts';
+  const row = document.getElementById('row');
+  for (const kind of FACADE_KINDS) {
+    const fig = document.createElement('figure');
+    const canvas = createFacadeCanvas(kind, 384, 560);
+    fig.append(canvas);
+    const cap = document.createElement('figcaption');
+    cap.innerHTML = '<b></b><span></span>';
+    cap.querySelector('b').textContent = FACADE_LABELS[kind].split(' · ')[0];
+    cap.querySelector('span').textContent = FACADE_LABELS[kind].split(' · ')[1] ?? '';
+    fig.append(cap);
+    row.append(fig);
+  }
+  window.__FACADE_SAMPLE_READY__ = true;
+</script>
+</body></html>
