@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingBlock, ChunkData, RoadSegment } from './data';
 import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
 import { makeLabel } from './labels';
+import { createFacadeCanvas, type FacadeKind } from './facades';
 import { PAINT_Y, ROAD_BASE_Y } from './surfaces';
 // @ts-ignore — plain build-pipeline module shared with scripts/build-packs.mjs on purpose.
 import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSurfaceY as planRoadSurfaceY } from '../scripts/road-surface.mjs';
@@ -67,6 +68,28 @@ function buildingTexture(size: number) {
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping; texture.repeat.set(2, 2);
   texture.userData.shared = true;
   buildingTextureCache.set(size, texture); return texture;
+}
+/**
+ * 0.8.x A: `?facade=1` swaps the tiled window texture for the four-kind procedural facade
+ * atlas sample. Opt-in for the A/B review; the default path is unchanged.
+ */
+const FACADE_FOR_KIND: Partial<Record<MaterialKind, FacadeKind>> = {
+  'building-a': 'old-residential', 'building-b': 'tower', 'building-c': 'shop',
+};
+const facadeMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('facade') === '1';
+const facadeTextureCache = new Map<string, THREE.CanvasTexture>();
+function facadeTexture(kind: FacadeKind, size: number) {
+  const key = `${kind}|${size}`;
+  const cached = facadeTextureCache.get(key);
+  if (cached) return cached;
+  const canvas = createFacadeCanvas(kind, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 1);
+  texture.userData.shared = true;
+  facadeTextureCache.set(key, texture);
+  return texture;
 }
 /**
  * 0.5.1: materials are per (kind, quality) and were rebuilt on every stop body — 15
@@ -171,7 +194,10 @@ function buildingMaterial(kind: MaterialKind, quality: QualityLevel) {
   const cached = buildingMaterialCache.get(cacheKey);
   if (cached) return cached;
   const settings = QUALITY[quality];
-  const map = settings.buildingDetail >= 1 ? buildingTexture(settings.textureSize) : null;
+  const facadeKind = FACADE_FOR_KIND[kind];
+  const map = settings.buildingDetail >= 1
+    ? (facadeMode && facadeKind ? facadeTexture(facadeKind, settings.textureSize) : buildingTexture(settings.textureSize))
+    : null;
   const result = settings.materialTier !== 'lambert'
     ? new THREE.MeshStandardMaterial({ color: map ? 0xffffff : COLORS[kind], map, roughness: 0.82, metalness: 0.03, envMapIntensity: settings.environmentIntensity })
     : new THREE.MeshLambertMaterial({ color: map ? 0xffffff : COLORS[kind], map });
