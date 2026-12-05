@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingBlock, ChunkData, RoadSegment } from './data';
 import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
 import { makeLabel } from './labels';
-import { createFacadeCanvas, type FacadeKind } from './facades';
+import { createFacadeAtlasFor, createFacadeSparse, FACADE_VARIANTS, type FacadeKind } from './facades';
 import { PAINT_Y, ROAD_BASE_Y } from './surfaces';
 // @ts-ignore — plain build-pipeline module shared with scripts/build-packs.mjs on purpose.
 import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSurfaceY as planRoadSurfaceY } from '../scripts/road-surface.mjs';
@@ -77,24 +77,39 @@ const FACADE_FOR_KIND: Partial<Record<MaterialKind, FacadeKind>> = {
   'building-a': 'old-residential', 'building-b': 'tower', 'building-c': 'shop',
 };
 let facadeMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('facade') === '1';
-const facadeTextureCache = new Map<string, THREE.CanvasTexture>();
+const facadeAtlasCache = new Map<string, THREE.CanvasTexture>();
+const facadeSparseCache = new Map<string, THREE.CanvasTexture>();
 /** 0.8.x A: the shell reads its query at mount; keep the facade switch in the same place. */
 export function setFacadeMode(enabled: boolean) {
   if (facadeMode === enabled) return;
   facadeMode = enabled;
   buildingMaterialCache.clear();
+  facadeFarMaterialCache.clear();
 }
-function facadeTexture(kind: FacadeKind, size: number) {
+function facadeAtlasTexture(kind: FacadeKind, size: number) {
   const key = `${kind}|${size}`;
-  const cached = facadeTextureCache.get(key);
+  const cached = facadeAtlasCache.get(key);
   if (cached) return cached;
-  const canvas = createFacadeCanvas(kind, size, size);
+  const canvas = createFacadeAtlasFor(kind, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping; texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.repeat.set(1, 1);
+  texture.userData.shared = true;
+  facadeAtlasCache.set(key, texture);
+  return texture;
+}
+function facadeSparseTexture(kind: FacadeKind, size: number) {
+  const key = `${kind}|${size}`;
+  const cached = facadeSparseCache.get(key);
+  if (cached) return cached;
+  const canvas = createFacadeSparse(kind, size, size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(1, 1);
   texture.userData.shared = true;
-  facadeTextureCache.set(key, texture);
+  facadeSparseCache.set(key, texture);
   return texture;
 }
 /**
@@ -202,13 +217,29 @@ function buildingMaterial(kind: MaterialKind, quality: QualityLevel) {
   const settings = QUALITY[quality];
   const facadeKind = FACADE_FOR_KIND[kind];
   const map = settings.buildingDetail >= 1
-    ? (facadeMode && facadeKind ? facadeTexture(facadeKind, settings.textureSize) : buildingTexture(settings.textureSize))
+    ? (facadeMode && facadeKind ? facadeAtlasTexture(facadeKind, settings.textureSize) : buildingTexture(settings.textureSize))
     : null;
   const result = settings.materialTier !== 'lambert'
     ? new THREE.MeshStandardMaterial({ color: map ? 0xffffff : COLORS[kind], map, roughness: 0.82, metalness: 0.03, envMapIntensity: settings.environmentIntensity })
     : new THREE.MeshLambertMaterial({ color: map ? 0xffffff : COLORS[kind], map });
   result.userData.shared = true;
   buildingMaterialCache.set(cacheKey, result);
+  return result;
+}
+/** 0.8.x A v2: far (base/worker) building batches use the sparse facade texture. */
+const facadeFarMaterialCache = new Map<string, THREE.Material>();
+function facadeFarMaterial(kind: MaterialKind, quality: QualityLevel) {
+  const cacheKey = `${kind}|${quality}`;
+  const cached = facadeFarMaterialCache.get(cacheKey);
+  if (cached) return cached;
+  const settings = QUALITY[quality];
+  const facadeKind = FACADE_FOR_KIND[kind]!;
+  const map = facadeSparseTexture(facadeKind, settings.textureSize);
+  const result = settings.materialTier !== 'lambert'
+    ? new THREE.MeshStandardMaterial({ color: 0xffffff, map, roughness: 0.82, metalness: 0.03, envMapIntensity: settings.environmentIntensity })
+    : new THREE.MeshLambertMaterial({ color: 0xffffff, map });
+  result.userData.shared = true;
+  facadeFarMaterialCache.set(cacheKey, result);
   return result;
 }
 
@@ -348,7 +379,7 @@ export function meshFromBuffers(data: MeshData, quality: QualityLevel) {
   // 0.8.x A: worker-built buildings arrive as buffers; in facade mode they take the
   // facade material on the main thread. The default path keeps the generic material.
   const facadeKind = FACADE_FOR_KIND[data.kind];
-  const mesh = new THREE.Mesh(geometry, facadeMode && facadeKind ? buildingMaterial(data.kind, quality) : material(data.kind, quality));
+  const mesh = new THREE.Mesh(geometry, facadeMode && facadeKind ? facadeFarMaterial(data.kind, quality) : material(data.kind, quality));
   mesh.name = data.name;
   return mesh;
 }
@@ -1179,7 +1210,7 @@ function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: Qualit
   return group;
 }
 
-function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>, sink?: MeshSink) {
+function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>, sink?: MeshSink, variantMode: 'near' | 'far' = 'near') {
   const groups = new Map<MaterialKind, THREE.BufferGeometry[]>();
   for (const building of buildings) {
     if (excluded.has(building.id) || building.polygon.length < 3) continue;
@@ -1188,6 +1219,17 @@ function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, exclu
       building.polygon.forEach((point, index) => index ? shape.lineTo(point.x, point.y) : shape.moveTo(point.x, point.y));
       const geometry = new THREE.ExtrudeGeometry(shape, { depth: building.height, bevelEnabled: false, curveSegments: 1 });
       geometry.rotateX(-Math.PI / 2);
+      if (facadeMode && variantMode === 'near') {
+        // 0.8.x A v2: each near building samples one of the 2×2 variant cells.
+        const variant = hashString(building.id) % FACADE_VARIANTS;
+        const cellX = variant % 2, cellY = Math.floor(variant / 2);
+        const uv = geometry.getAttribute('uv');
+        for (let index = 0; index < uv.count; index++) {
+          const u = uv.getX(index), v = uv.getY(index);
+          uv.setXY(index, cellX * 0.5 + (u - Math.floor(u)) * 0.5, cellY * 0.5 + (v - Math.floor(v)) * 0.5);
+        }
+        uv.needsUpdate = true;
+      }
       const kind = buildingColor(building.id);
       if (!groups.has(kind)) groups.set(kind, []);
       groups.get(kind)!.push(geometry);
@@ -1482,7 +1524,7 @@ export function buildChunkBuildingsInto(
   data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>,
   clearRect: { minX: number; maxX: number; minY: number; maxY: number } | null, sink: MeshSink,
 ) {
-  buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds), sink);
+  buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds), sink, 'far');
 }
 
 /**

@@ -225,3 +225,52 @@ export function drawFacadeCloseup(canvas: HTMLCanvasElement, kind: FacadeKind) {
   else if (kind === 'factory') drawFactory(ctx, 0, 0, w, h);
   else drawShop(ctx, 0, 0, w, h);
 }
+
+/**
+ * 0.8.x A v2: variant + distance LOD helpers.
+ * - The near layer uses a 2×2 atlas of four variants per kind (different draw scale +
+ *   a tint wash) so adjacent buildings no longer repeat the identical window grid.
+ * - The far base layer uses one sparse canvas per kind: the design is drawn ~1.7× larger
+ *   so a distant facade reads as a few large windows instead of a moiré grid.
+ */
+export const FACADE_VARIANTS = 4;
+
+export function createFacadeAtlasFor(kind: FacadeKind, size = 512): HTMLCanvasElement {
+  if (typeof document === 'undefined') throw new Error('facades: document required');
+  const canvas = document.createElement('canvas');
+  canvas.width = size * 2; canvas.height = size * 2;
+  const ctx = canvas.getContext('2d')!;
+  for (let variant = 0; variant < FACADE_VARIANTS; variant++) {
+    const tile = createFacadeVariant(kind, variant, size, size);
+    ctx.drawImage(tile, (variant % 2) * size, Math.floor(variant / 2) * size);
+  }
+  return canvas;
+}
+
+export function createFacadeVariant(kind: FacadeKind, variant: number, width = 512, height = 512): HTMLCanvasElement {
+  if (typeof document === 'undefined') throw new Error('facades: document required');
+  const base = createFacadeCanvas(kind, width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const scales = [1, 1.14, 0.88, 1.28];
+  const scale = scales[variant % scales.length];
+  ctx.drawImage(base, (width - width * scale) / 2, (height - height * scale) / 2, width * scale, height * scale);
+  const tints = ['rgba(0,0,0,0)', 'rgba(28,38,52,.18)', 'rgba(122,94,64,.16)', 'rgba(18,24,26,.14)'];
+  const tint = tints[variant % tints.length];
+  if (tint !== 'rgba(0,0,0,0)') { ctx.fillStyle = tint; ctx.fillRect(0, 0, width, height); }
+  return canvas;
+}
+
+/** Far LOD: fewer, larger windows; used by the base (worker) building batches. */
+export function createFacadeSparse(kind: FacadeKind, width = 512, height = 512): HTMLCanvasElement {
+  if (typeof document === 'undefined') throw new Error('facades: document required');
+  const base = createFacadeCanvas(kind, width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const scale = 1.7;
+  ctx.drawImage(base, (width - width * scale) / 2, (height - height * scale) / 2, width * scale, height * scale);
+  ctx.fillStyle = 'rgba(20,26,28,.10)'; ctx.fillRect(0, 0, width, height);
+  return canvas;
+}
