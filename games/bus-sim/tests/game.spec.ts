@@ -72,7 +72,7 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站');
   await expect(page.locator('[data-bus="speed"]')).toHaveText('0');
   await page.keyboard.press('Space');
-  await page.waitForTimeout(600);
+  await waitForMovement(page);
   await page.keyboard.press('Space');
   await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible();
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
