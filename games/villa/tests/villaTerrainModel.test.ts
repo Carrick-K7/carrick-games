@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createVillaEstateFence, createVillaTerrainGeometry } from '../src/villaTerrainModel.js';
 import { VILLA_BUILDING_GROUND_CUTS, VILLA_ESTATE_BOUNDS as BOUNDS, VILLA_ESTATE_FENCE_SEGMENTS, VILLA_POND, villaTerrainHeight, villaTerrainGroundHeight, villaTerrainGroundNormal } from '../src/villaEstateLayout.js';
 import {VILLA_BADMINTON as HALL} from '../src/villaBadmintonLayout.js';
+import { brookWalkingBed } from '../src/villaBrookWalkStone.js';
 import { POOL, villaSupportAt } from '../src/villaWorld.js';
 import { VILLA_STREAM, villaStreamSectionAt, villaStreamTerrainHeight } from '../src/villaStream.js';
 
@@ -130,7 +131,13 @@ describe('Villa sampled terrain mesh and exact water openings', () => {
     for (const x of [POOL.minX - 0.01, POOL.maxX + 0.01]) for (let z = POOL.minZ; z <= POOL.maxZ; z += 0.7) samples.push([x, z]);
     for (const z of [POOL.minZ - 0.01, POOL.maxZ + 0.01]) for (let x = POOL.minX; x <= POOL.maxX; x += 0.7) samples.push([x, z]);
     for (let i = 0; i < 256; i++) { const a = i * Math.PI / 128; samples.push([VILLA_POND.x + Math.cos(a) * VILLA_POND.radiusX * 1.002, VILLA_POND.z + Math.sin(a) * VILLA_POND.radiusZ * 1.002]); }
-    const missing = samples.filter(([x, z]) => at(x, z).length === 0); expect(missing.slice(0, 20), `${missing.length} missing terrain samples`).toEqual([]);
+    // At the cut behind the north door it is the real grit bed, not an
+    // intact grass polygon underneath, that must close the surface.
+    const bed=brookWalkingBed(),cast=new THREE.Raycaster(undefined,new THREE.Vector3(0,-1,0));
+    try {
+      const missing=samples.filter(([x,z])=>{ if(at(x,z).length)return false;cast.ray.origin.set(x,1,z);return !cast.intersectObject(bed).length; });
+      expect(missing.slice(0,20),`${missing.length} missing terrain samples`).toEqual([]);
+    } finally {bed.geometry.dispose();bed.material.dispose();}
   });
   it('matches interpolated surface height between grid vertices without long flat bridges', () => {
     let worst = 0;

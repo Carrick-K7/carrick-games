@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { readFile,writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { furnishVilla } from '../src/villaFurnishings.js';
+import { createVillaLandingLibrary } from '../src/villaLandingLibrary.js';
 import { createVillaGaming } from '../src/villaGaming.js';
 import { addVillaPetRestPlaces } from '../src/villaPetRestPlaces.js';
 import { companionMaterial } from '../src/villaCoatSurface.js';
@@ -16,6 +17,8 @@ const fixedOwners:ReadonlySet<string>=new Set([rootName,'Kitchen/fridge-freezer'
 const indoorPetFittings=new Map(fixedPetSurfaces.filter(s=>s.indoor).map(s=>[s.path[0],s]));
 export function isFixedRoomPart(m:THREE.Mesh){
   if(m instanceof THREE.InstancedMesh || Array.isArray(m.material) || m.material.transparent || m.material.alphaTest || !m.castShadow || m.geometry.userData.villaRigidBatch!==true || !m.parent) return false;
+  if(m.parent.name==='villa-landing-library')return m.parent.parent instanceof THREE.Scene &&
+    (m.name==='landing-library/joinery'||m.name==='landing-library/editions') && !m.morphTargetInfluences;
   const rest=indoorPetFittings.get(m.parent.name);
   if(rest) return m.parent.parent instanceof THREE.Scene && m.name===rest.path[1] && m.material.name===rest.material && !m.morphTargetInfluences;
   return fixedOwners.has(m.parent.name) && (m.parent.name!==rootName||m.name==='Batched villa details');
@@ -28,6 +31,8 @@ function analyticScene(){
     const scene=new THREE.Scene();furnishVilla(scene);createVillaGaming(scene);
     // Build the actual fixed furniture, not its roofed collision boxes and not
     // six moving actors pretending to be permanent floor occluders.
+    const library=createVillaLandingLibrary(scene);
+    if(library.root.children.filter(n=>n instanceof THREE.Mesh&&isFixedRoomPart(n)).length!==2)throw Error('Missing landed bookcase or physical editions in the upstairs floor survey');
     addVillaPetRestPlaces(scene,companionMaterial());
     for(const rest of indoorPetFittings.values()) {
       const mesh=scene.getObjectByName(rest.path[1]);if(!(mesh instanceof THREE.Mesh)||!isFixedRoomPart(mesh))throw Error('Missing fixed indoor pet furniture: '+rest.path[0]);

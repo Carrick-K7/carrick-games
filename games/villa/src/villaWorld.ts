@@ -4,6 +4,7 @@ import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as N
 import { VILLA_AQUARIUM, VILLA_RELAX_SEATS, villaRelaxSeat, resolveVillaSeatPosition } from './villaSeating.js';
 import {VILLA_BADMINTON, villaBadmintonContains} from './villaBadmintonLayout.js';
 import {VILLA_TEA_ROOM_HOTSPOTS} from './villaTeaRoom.js';
+import { VILLA_LANDING_LIBRARY_HOTSPOTS, isLandingShelfId, landingShelfReachable, type LandingShelfId } from './villaLandingLibraryData.js';
 import { BATH_DOOR_IDS, BATH_USE_REACH, VILLA_BATH_DOOR_DIMENSIONS, VILLA_BATH_OPENINGS } from './villaBathDoorLayout.js';
 import { VILLA_TEA_BAR } from './villaLivingLayout.js';
 import type { VillaPetId } from './villaPets.js';
@@ -397,10 +398,11 @@ export function moveVillaPlayer(position: VillaPosition, dx: number, dz: number,
   return p;
 }
 
-export interface VillaHotspot { id: 'pet-feeders' | 'private-plane' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
+export interface VillaHotspot { id: LandingShelfId | 'pet-feeders' | 'private-plane' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
 export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   ...VILLA_ELEVATOR.floors.map(y => ({ id: 'elevator' as const, x: VILLA_ELEVATOR.centerX, y, z: VILLA_ELEVATOR.frontZ + 0.72, radius: 1.05, name: 'Call the elevator', zh: '呼叫电梯' })),
   ...VILLA_TEA_ROOM_HOTSPOTS,
+  ...VILLA_LANDING_LIBRARY_HOTSPOTS,
   {id:'badminton',...VILLA_BADMINTON.approach,radius:.85,name:'Take a racquet and shuttle',zh:'取球拍和羽毛球'},
   { id: 'fireplace', x: -10, y: 0, z: 1.7, name: 'Light / extinguish the fireplace', zh: '点燃 / 熄灭壁炉' },
   { id: 'aquarium', ...VILLA_AQUARIUM.approach, name: 'Feed the fish', zh: '喂喂小鱼' },
@@ -474,6 +476,7 @@ export function nearestVillaHotspot(p: VillaPosition, car?: { door: VillaPositio
       h = { ...h, ...point };
     }
     if (Math.abs(h.y - p.y) > 0.4) continue;
+    if (isLandingShelfId(h.id) && !landingShelfReachable(h.id,p)) continue;
     if (h.id === 'car' && (car ? !car.driverSide : p.x < VILLA_CAR.body.maxX)) continue;
     if (h.id === 'pickup' && (pickup ? !pickup.driverSide : p.x < VILLA_PICKUP.body.maxX)) continue;
     if (h.id === 'suv' && (suv ? !suv.driverSide : p.x < VILLA_SUV.body.maxX)) continue;

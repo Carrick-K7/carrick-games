@@ -16,13 +16,16 @@ export function riparianWaterMaterial(profile?: Profile) {
   m.name = pond ? 'estate-pond-water' : 'villa-stream-flowing-water';
   m.onBeforeCompile = shader => {
     shader.uniforms.villaWaterPhase = motion.phase;
-    const vars = `varying vec2 villaSurfaceMetres; ${pond ? 'varying float villaDepth; varying float villaWind;' : 'varying vec4 villaSection;'}`;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${vars}\n${pond ? 'attribute float waterColumn; attribute float waterBreeze;' : 'attribute vec4 waterSection;'}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvillaSurfaceMetres = uv; ${pond ? 'villaDepth = waterColumn; villaWind = waterBreeze;' : 'villaSection = waterSection;'}`);
+    const vars = `varying vec2 villaSurfaceMetres; ${pond ? 'varying float villaDepth; varying float villaWind;' : 'varying vec4 villaSection; varying float villaMeasuredDepth;'}`;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${vars}\n${pond ? 'attribute float waterColumn; attribute float waterBreeze;' : 'attribute vec4 waterSection; attribute float brookDepth;'}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvillaSurfaceMetres = uv; ${pond ? 'villaDepth = waterColumn; villaWind = waterBreeze;' : 'villaSection = waterSection; villaMeasuredDepth = brookDepth;'}`);
     const depth = profile ? `float halfSpan = abs(villaSection.z);
       float shelf = ${profile.shelfOffset.toFixed(6)};
       float column = mix(${profile.centreDepth.toFixed(6)}, ${profile.shelfDepth.toFixed(6)}, min(1.0, halfSpan / shelf))
-        * clamp((1.0 - halfSpan) / (1.0 - shelf), 0.0, 1.0);` : 'float column = villaDepth;';
+        * clamp((1.0 - halfSpan) / (1.0 - shelf), 0.0, 1.0);
+      // The country reach has asymmetrical submerged shelves. Each projected
+      // water triangle carries the depth of the identical bottom triangle.
+      if (villaMeasuredDepth >= 0.0) column = villaMeasuredDepth;` : 'float column = villaDepth;';
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${vars}\n${slopeHelpers}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${depth}
         float absorption = clamp(column * ${pond ? '1.20' : '2.20'}, 0.0, 1.0);
@@ -85,6 +88,7 @@ export function addRiparianStreamWater(root: THREE.Group, geometry: (positions: 
   const s = VILLA_STREAM_SECTIONS[0], rows = villaStreamBasinRows(s).filter(p => p.z >= s.z && p.y < level), shelf = rows[1];
   const finish = riparianWaterMaterial({ centreDepth: level - rows[0].y, shelfDepth: level - shelf.y, shelfOffset: saturate((shelf.z - s.z) / s.halfWidth) });
   const water = geometry(pos, ids), surface = new THREE.Mesh(water, finish.material);
+  water.setAttribute('brookDepth',new THREE.BufferAttribute(new Float32Array(pos.length/3).fill(-1),1)); // Original two-edge chart.
   surface.name = 'villa-stream-water'; surface.receiveShadow = true; root.add(surface);
-  return { update: finish.update, chartFrom: (bankDetails: THREE.Group) => fitStreamSurfaceChart(water, bankDetails) };
+  return { water:surface, update: finish.update, chartFrom: (bankDetails: THREE.Group) => fitStreamSurfaceChart(water, bankDetails) };
 }

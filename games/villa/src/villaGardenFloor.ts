@@ -7,6 +7,7 @@ import { VILLA_STREAM, VILLA_STREAM_BOUNDS, VILLA_STREAM_PATH, villaStreamContai
 import { NatureMesh } from './villaNatureGeometry.js';
 import {VILLA_BADMINTON} from './villaBadmintonLayout.js';
 import { lawnPatch, lawnPhotoUV } from './villaLawnFinish.js';
+import { brookWalkContains } from './villaBrookWalkLayout.js';
 import { villaAirportMouthExcludesPlant } from './villaAirportApproachMouth.js';
 
 // A gardener can walk to all four sides of each raised bed. The dressing is part of
@@ -33,7 +34,7 @@ function trimPavedTillers(g:THREE.BufferGeometry) {
   for(let i=0;i<ids.length;i+=9) {
     const root=ids[i]!,x=p.getX(root),z=p.getZ(root),h=VILLA_BADMINTON;
     const covered=(r:typeof h.bounds|typeof h.landing)=>x>=r.minX-.12&&x<=r.maxX+.12&&z>=r.minZ-.12&&z<=r.maxZ+.12;
-    if(!covered(h.bounds)&&!covered(h.landing)&&!villaAirportMouthExcludesPlant(x,z))continue;
+    if(!covered(h.bounds)&&!covered(h.landing)&&!villaAirportMouthExcludesPlant(x,z)&&!brookWalkContains(x,z,.16))continue;
     if(to!==from)ids.copyWithin(to,from,i);to+=i-from;from=i+9;
   }
   if(from!==to){ids.copyWithin(to,from);g.setIndex(new THREE.BufferAttribute(ids.subarray(0,to+ids.length-from),1));}

@@ -12,7 +12,11 @@ import {
 import { VILLA_VEGETABLE_BEDS } from './villaGarden.js';
 import { VILLA_BATH_SLIDING_LEAVES, type VillaBathDoorState } from './villaBathDoors.js';
 import { VILLA_ROAD_SPECS, VILLA_ROAD_VEHICLES } from './villaFleet.js';
-import { VILLA_STREAM_BRIDGE, VILLA_STREAM_PATH, VILLA_STREAM_WATER_OUTLINE } from './villaStream.js';
+import { VILLA_STREAM_BRIDGE, VILLA_STREAM_PATH } from './villaStream.js';
+import { VILLA_BROOK_STATIONS, brookIndex } from './villaBrookSurvey.js';
+import { VILLA_PASTURE_BLOOM_DRIFTS } from './villaPastureBloomsLayout.js';
+import { VILLA_LANDING_SHELVES } from './villaLandingLibraryData.js';
+import { BROOK_WALK_ROWS } from './villaBrookWalkLayout.js';
 import { POOL, STAIR_HOLE, VILLA_BLOCKS, VILLA_ROOMS, villaFloor, type VillaPosition } from './villaWorld.js';
 import type { VillaDrivingState } from './villaDriving.js';
 import type { VillaPetsState } from './villaPets.js';
@@ -86,6 +90,16 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   ctx.save(); ctx.beginPath(); ctx.rect(left, top, (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale); ctx.clip();
   rect(b.minX, b.maxX, b.minZ, b.maxZ, dark ? '#293e31' : '#c5d2b6');
   rect(estate.minX, estate.maxX, estate.minZ, estate.maxZ, dark ? '#344736' : '#dce4ca');
+  // Clip the same wetted banks shown in the world to this sheet. Do not stop at the old fence end caps.
+  const stations=VILLA_BROOK_STATIONS, first=brookIndex(b.minX), last=Math.min(stations.length-1,brookIndex(b.maxX)+1);
+  ctx.fillStyle=dark?'#547b80':'#78a5a5';ctx.beginPath();
+  for(let i=first;i<=last;i++){const p=stations[i];const x=mx(p.x),z=mz(p.z-p.halfWidth);if(i===first)ctx.moveTo(x,z);else ctx.lineTo(x,z);}
+  for(let i=last;i>=first;i--){const p=stations[i];ctx.lineTo(mx(p.x),mz(p.z+p.halfWidth));}ctx.closePath();ctx.fill();
+  for(const p of VILLA_PASTURE_BLOOM_DRIFTS){
+    if(p.x+p.rx<b.minX||p.x-p.rx>b.maxX||p.z+p.rx<b.minZ||p.z-p.rx>b.maxZ)continue;
+    ctx.fillStyle=p.form==='clary'?(dark?'#8d8192':'#adb0ae'):p.form==='oat'?(dark?'#999572':'#b5b28e'):(dark?'#a4a58c':'#c5c4a6');
+    ctx.beginPath();ctx.ellipse(mx(p.x),mz(p.z),p.rx*scale,p.rz*scale,p.angle,0,Math.PI*2);ctx.fill();
+  }
   const { terminal, runway } = VILLA_AIRFIELD;
   if(regional){
     // On the regional sheet label only the actual road endpoints. Garage, pets
@@ -114,10 +128,11 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   rect(POOL.minX, POOL.maxX, POOL.minZ, POOL.maxZ, '#75afb6');
   const bridge = VILLA_STREAM_BRIDGE, path = VILLA_STREAM_PATH;
   rect(-path.halfWidth, path.halfWidth, path.minZ, bridge.approachMinZ, '#baae91');
-  rect(-path.halfWidth, path.halfWidth, bridge.approachMaxZ, path.maxZ, '#baae91');
-  ctx.fillStyle = '#629b9b'; ctx.beginPath();
-  VILLA_STREAM_WATER_OUTLINE.forEach((point, i) => i ? ctx.lineTo(mx(point.x), mz(point.z)) : ctx.moveTo(mx(point.x), mz(point.z)));
-  ctx.closePath(); ctx.fill();
+  rect(-path.halfWidth, path.halfWidth, bridge.approachMaxZ, BROOK_WALK_ROWS[0][0], '#baae91');
+  ctx.fillStyle=dark?'#a59e89':'#b8ad94';ctx.beginPath();
+  BROOK_WALK_ROWS.forEach(([z,left],i)=>i?ctx.lineTo(mx(left),mz(z)):ctx.moveTo(mx(left),mz(z)));
+  for(let i=BROOK_WALK_ROWS.length-1;i>=0;i--){const [z,,right]=BROOK_WALK_ROWS[i];ctx.lineTo(mx(right),mz(z));}
+  ctx.closePath();ctx.fill();
   rect(bridge.minX, bridge.maxX, bridge.approachMinZ, bridge.approachMaxZ, '#a9825c');
   for (const field of VILLA_ESTATE_FIELDS) rect(field.minX, field.maxX, field.minZ, field.maxZ, field.crop === 'lavender' ? '#978ca1' : field.crop === 'corn' ? '#a2aa64' : '#7e9463');
   const pond = VILLA_POND_BOUNDS;
@@ -227,6 +242,13 @@ export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, 
     ctx.fillRect(mx(b.x - b.w / 2), mz(b.z - b.d / 2), Math.max(1.6, b.w * scale), Math.max(1.6, b.d * scale));
   }
   if (mapFloor === 1) {
+    ctx.fillStyle=dark?'#c4a77b':'#967b57';
+    for (const s of Object.values(VILLA_LANDING_SHELVES)) {
+      ctx.save();ctx.translate(mx(s.x),mz(s.z));ctx.rotate(-s.yaw);
+      ctx.fillRect(-s.width*scale/2,-s.depth*scale/2,s.width*scale,Math.max(1.6,s.depth*scale));ctx.restore();
+    }
+    ctx.font=`500 ${touchMode?10*s:12}px ${UI_FONT}`;ctx.textAlign='center';ctx.fillStyle=dark?'#fff6e6':'#485442';
+    ctx.fillText(zh?'书架':'Bookshelves',mx(7.1),mz(6.0),8.7*scale);
     ctx.fillStyle = dark ? '#9ad0d6' : '#5f99a1';
     for (const leaf of VILLA_BATH_SLIDING_LEAVES) {
       const progress = leaf.which === 'west' ? state.bathDoors.progressW : state.bathDoors.progressE;

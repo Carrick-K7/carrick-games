@@ -222,7 +222,8 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
     const robot = scene.getObjectByName('robot-vacuum')!, x = robot.position.x, z = robot.position.z;
     const wheel = cast([x + .119, -.036, z - .024], [0, 1, 0], .13, [robot])!.point.y;
     const belly = cast([x + .077, -.036, z + .025], [0, 1, 0], .13, [robot])!.point.y;
-    expect(wheel).toBeLessThan(.002); expect(belly - wheel).toBeGreaterThan(.008);
+    const ramp = down(x + .119, .119, z - .024, .14)!;
+    expect(wheel).toBeCloseTo(ramp, 3); expect(wheel).toBeGreaterThan(.025); expect(belly - wheel).toBeGreaterThan(.008);
     const rear = cast([4.45, .101, -7.71], [0, 0, 1], .61)!, cheek = cast([4.45 + .192, .101, -7.71], [0, 0, 1], .61)!;
     expect(rear.point.z - cheek.point.z).toBeGreaterThan(.22);
   });

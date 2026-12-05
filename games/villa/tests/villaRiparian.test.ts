@@ -94,7 +94,10 @@ describe('Villa riparian surface, roots, gravel and tilth', () => {
       const p = path.geometry.getAttribute('position'), uv = path.geometry.getAttribute('uv');
       for (let i = 0; i < p.count; i += 53) { expect(uv.getX(i)).toBe(p.getX(i)); expect(uv.getY(i)).toBe(p.getZ(i)); }
       let sampled = 0, visible = 0;
-      for (const v of chips.filter((_, i) => i % 7 === 0)) {
+      // The south gravel now stops at the riven walk. Test *every* chip of
+      // the two retained bridge fans and north trail rather than lowering the
+      // sample threshold along with their shorter gravel area.
+      for (const v of name.startsWith('stream') ? chips : chips.filter((_, i) => i % 7 === 0)) {
         const cap = v.reduce((a, b) => a.y > b.y ? a : b); ray.set(new THREE.Vector3(cap.x, 3, cap.z), down);
         const surfaces = ray.intersectObject(path), span = Math.hypot(range(v.map(p => p.x)), range(v.map(p => p.z)));
         expect(span).toBeGreaterThan(.005); expect(span).toBeLessThan(.055);

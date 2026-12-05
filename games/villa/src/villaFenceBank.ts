@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {VILLA_ESTATE_BOUNDS as B, villaTerrainGroundHeight} from './villaEstateLayout.js';
+import {villaBrookTurfHeight} from './villaBrookLandscape.js';
 import {VILLA_STREAM_CUTOUTS} from './villaStream.js';
 import {subtractVillaPolygon} from './villaTerrainModel.js';
 
@@ -11,7 +12,8 @@ const rings=[0,.16,.26,.46,.94,1.52,2.22] as const;
 export function createVillaFenceBankGeometry(){
   const pos:number[]=[],uv:number[]=[],idx:number[]=[];
   const dist=(x:number,z:number)=>Math.max(B.minX-x,x-B.maxX,B.minZ-z,z-B.maxZ,0);
-  const height=(x:number,z:number)=>{const d=dist(x,z),land=villaTerrainGroundHeight(x,z),toe=Math.max(0,Math.min(1,(d-.46)/1.76));return (land-.022*(1-Math.min(1,d/.25)))*(1-toe*toe*(3-2*toe))-1.145*toe*toe*(3-2*toe);};
+  const height=(x:number,z:number)=>{const d=dist(x,z),land=villaTerrainGroundHeight(x,z),toe=Math.max(0,Math.min(1,(d-.46)/1.76));
+    const outer=villaBrookTurfHeight(x,z,true)-.005;return (land-.022*(1-Math.min(1,d/.25)))*(1-toe*toe*(3-2*toe))+outer*toe*toe*(3-2*toe);};
   const lw=B.maxX-B.minX,ld=B.maxZ-B.minZ;
   const point=(side:number,u:number,d:number):XZ=>{
     if(side===0)return {x:B.minX-d+u*(lw+2*d),z:B.minZ-d};

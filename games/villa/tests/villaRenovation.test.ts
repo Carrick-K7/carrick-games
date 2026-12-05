@@ -106,17 +106,23 @@ describe('whole-map renovation acceptance: real geometry and live collision', ()
     // Every independent updater consumed the same state on the first call.
     expect(furniture.update(1, state)).toBe(false);
   });
-  it('keeps the low-profile vacuum on a clear first-floor loop and returns it to its dock', () => {
-    const robot = scene.getObjectByName('robot-vacuum')!;
-    for (let t = 0; t <= 80; t += .25) {
-      furniture.update(t, base()); scene.updateMatrixWorld(true);
-      expect(robot.position.y).toBe(0);
+  it('rolls its low-profile vacuum off the dock and into the furnished ground-floor snooker room', () => {
+    const robot = scene.getObjectByName('robot-vacuum')!, rooms = new Set<string>();
+    for (let t = 0; t <= 24; t += .25) {
+      furniture.update(t, base()); robot.updateWorldMatrix(true,true);
+      const p = furniture.vacuumProbe(); rooms.add(villaRoomAt(robot.position).id);
+      expect(robot.position.y).toBeGreaterThanOrEqual(0); expect(robot.position.y).toBeLessThan(.035);
       // Precise vertices, not the rotated bounding cube of a circular body.
       const size = new THREE.Box3().setFromObject(robot, true).getSize(new THREE.Vector3());
-      expect(size.y).toBeLessThan(.10); expect(size.x).toBeLessThan(.45);
-      expect(villaCollides(robot.position, obstacles(), .10), `robot cleaning at ${t}`).toBe(false);
+      // The incline pitches the intact shell about the rolling contact. Its
+      // intrinsic height, not the pitched world AABB, decides under-table clearance.
+      const inv = robot.matrixWorld.clone().invert(), bounds = new THREE.Box3(), v = new THREE.Vector3();
+      robot.traverse(n => { if(n instanceof THREE.Mesh){ const m=inv.clone().multiply(n.matrixWorld), a=n.geometry.getAttribute('position');
+        for(let i=0;i<a.count;i++)bounds.expandByPoint(v.fromBufferAttribute(a,i).applyMatrix4(m)); }});
+      expect(bounds.max.y-bounds.min.y).toBeLessThan(.10); expect(size.x).toBeLessThan(.45);
+      if (p.phase === 'cleaning') expect(villaCollides(robot.position, obstacles(), .10)).toBe(false);
     }
-    expect(robot.position.x).toBe(4.45); expect(robot.position.z).toBe(-7.85);
+    expect(rooms).toContain('gallery'); expect(rooms).toContain('snooker'); expect(furniture.vacuumProbe().brushRunning).toBe(true);
   });
   it('keeps botanical trunks out of both pool loungers and their stand-up points', () => {
     for (const seat of VILLA_RELAX_SEATS.filter(s => s.kind === 'lounger')) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { villaApproachOffset, villaApproachStationAt } from './villaAirportApproachLayout.js';
 import { easeDowns as ease, villaFlightGroundHeight, villaGrassTriangleHeight, villaHomeDownsSurvey, villaRegionalGrassSurvey, type VillaGrassSurvey } from './villaDownlandRelief.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
+import { villaBrookTurfHeight } from './villaBrookLandscape.js';
 
 const b=VILLA_ESTATE_BOUNDS,cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2;
 const toe=new THREE.Color(0x536b44).multiply(new THREE.Color(0xaaad8c));
@@ -37,6 +38,46 @@ export function villaRegionalGrassColor(x:number,z:number,out:THREE.Color):THREE
   const c=countyPigments();return out.setRGB(villaGrassTriangleHeight(c[0]!,x,z),villaGrassTriangleHeight(c[1]!,x,z),villaGrassTriangleHeight(c[2]!,x,z));
 }
 function grassMaterial(){const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.99});m.name='downs / rough meadow grass';return m;}
+let valleyNormals:Float32Array|undefined;
+/** Finite differences across a whole grid node miss an oblique cut-bank crest
+ * on the alternating triangles. Fit each shared grass normal to the actual
+ * one-ring of unit faces, including the neighbouring sector at a tile seam. */
+function homeMeadowNormals({xs,zs,heights:h}:VillaGrassSurvey){
+  if(valleyNormals)return valleyNormals;
+  const nx=xs.length,n=new Float32Array(3*h.length);
+  for(let j=1;j<zs.length;j++)for(let i=1;i<nx;i++){
+    const a=(j-1)*nx+i-1,b=a+1,c=a+nx,d=c+1,w=xs[i]!-xs[i-1]!,l=zs[j]!-zs[j-1]!;
+    const face=(u:number,v:number,k:number,dyx:number,dyz:number)=>{const x=-dyx/w,z=-dyz/l,inv=1/Math.hypot(x,1,z);for(const p of [u,v,k]){n[3*p]!+=x*inv;n[3*p+1]!+=inv;n[3*p+2]!+=z*inv;}};
+    if((i+j)%2){face(a,c,b,h[b]!-h[a]!,h[c]!-h[a]!);face(b,c,d,h[d]!-h[c]!,h[d]!-h[b]!);}
+    else {face(a,d,b,h[b]!-h[a]!,h[d]!-h[b]!);face(a,c,d,h[d]!-h[c]!,h[c]!-h[a]!);}
+  }
+  for(let k=0;k<n.length;k+=3){const s=1/Math.hypot(n[k]!,n[k+1]!,n[k+2]!);n[k]!*=s;n[k+1]!*=s;n[k+2]!*=s;}return valleyNormals=n;
+}
+/** Sample the pasture that is actually EXPOSED here (county, home downs, or
+ * photographed turf), including its native triangulation and shading normal.
+ * A valley toe must not use the dark underlay pigment on a sunlit hillside.
+ * Called only when building the fixed alluvial margins. */
+export function villaExposedMeadowFinish(x:number,z:number,color:THREE.Color,normal:THREE.Vector3){
+  const home=villaHomeDownsSurvey(),region=villaRegionalGrassSurvey(),hy=villaGrassTriangleHeight(home,x,z),ry=villaGrassTriangleHeight(region,x,z),ty=villaBrookTurfHeight(x,z);
+  if(ty>=Math.max(hy,ry)){
+    const step=.025, gx=villaBrookTurfHeight(x+step,z,true)-villaBrookTurfHeight(x-step,z,true),gz=villaBrookTurfHeight(x,z+step,true)-villaBrookTurfHeight(x,z-step,true);
+    color.copy(toe);normal.set(Number.isFinite(gx)?-gx:0,2*step,Number.isFinite(gz)?-gz:0).normalize();return ty;
+  }
+  const local=hy>ry,{xs,zs,heights:h}=local?home:region,nx=xs.length;
+  const bracket=(s:number[],v:number)=>{let lo=0,hi=s.length-1;while(lo+1<hi){const m=(lo+hi)>>>1;if(v<s[m]!)hi=m;else lo=m;}return lo;};
+  const i=bracket(xs,x),j=bracket(zs,z),u=(x-xs[i]!)/(xs[i+1]!-xs[i]!),v=(z-zs[j]!)/(zs[j+1]!-zs[j]!);
+  const ink=new THREE.Color(),homeN=local?homeMeadowNormals(home):null,county=local?null:countyPigments();color.setRGB(0,0,0);normal.set(0,0,0);
+  const point=(i:number,j:number,w:number)=>{
+    const k=j*nx+i,l=Math.max(0,i-1),r=Math.min(xs.length-1,i+1),a=Math.max(0,j-1),b=Math.min(zs.length-1,j+1),
+      dx=(h[j*nx+r]!-h[j*nx+l]!)/(xs[r]!-xs[l]!),dz=(h[b*nx+i]!-h[a*nx+i]!)/(zs[b]!-zs[a]!);
+    if(homeN){pigment(xs[i]!,h[k]!,zs[j]!,dx,dz,ink).lerp(toe,1-ease(-.92,4.9,h[k]!));normal.x+=w*homeN[3*k]!;normal.y+=w*homeN[3*k+1]!;normal.z+=w*homeN[3*k+2]!;}
+    else {ink.setRGB(county![0]!.heights[k]!,county![1]!.heights[k]!,county![2]!.heights[k]!);const gain=w/Math.hypot(dx,1,dz);normal.x-=dx*gain;normal.y+=gain;normal.z-=dz*gain;}
+    color.r+=w*ink.r;color.g+=w*ink.g;color.b+=w*ink.b;
+  };
+  if((i+j)%2){if(u+v<=1){point(i,j,1-u-v);point(i+1,j,u);point(i,j+1,v);}else {point(i+1,j+1,u+v-1);point(i+1,j,1-v);point(i,j+1,1-u);}}
+  else if(u>=v){point(i,j,1-u);point(i+1,j,u-v);point(i+1,j+1,v);}else {point(i,j,1-v);point(i,j+1,v-u);point(i+1,j+1,u);}
+  normal.normalize();return Math.max(hy,ry);
+}
 /** One indexed opaque mesh per sector. Adjacent sectors evaluate normals from
  * neighbours on BOTH sides, preserving exactly the same lighting at the seam. */
 function grassTile(root:THREE.Object3D,material:THREE.MeshStandardMaterial,survey:VillaGrassSurvey,name:string,left:number,right:number,top:number,bottom:number,regional=false){
@@ -56,7 +97,9 @@ function grassTile(root:THREE.Object3D,material:THREE.MeshStandardMaterial,surve
     const id=ids[(j-top)*stride+i-left]!;if(id<0)continue;
     const x=xs[i]!,z=zs[j]!,y=heights[j*nx+i]!,l=Math.max(0,i-1),r=Math.min(nx-1,i+1),u=Math.max(0,j-1),d=Math.min(nz-1,j+1);
     const dx=(heights[j*nx+r]!-heights[j*nx+l]!)/(xs[r]!-xs[l]!),dz=(heights[d*nx+i]!-heights[u*nx+i]!)/(zs[d]!-zs[u]!);
-    const inv=1/Math.hypot(dx,1,dz);pos.setXYZ(id,x,y,z);norm.setXYZ(id,-dx*inv,inv,-dz*inv);
+    pos.setXYZ(id,x,y,z);
+    if(regional){const inv=1/Math.hypot(dx,1,dz);norm.setXYZ(id,-dx*inv,inv,-dz*inv);}
+    else {const field=homeMeadowNormals(survey),k=3*(j*nx+i);norm.setXYZ(id,field[k]!,field[k+1]!,field[k+2]!);}
     if(county){const k=j*nx+i;ink.setRGB(county[0]!.heights[k]!,county[1]!.heights[k]!,county[2]!.heights[k]!);}
     else pigment(x,y,z,dx,dz,ink).lerp(toe,1-ease(-.92,4.9,y));
     rgb.setXYZ(id,ink.r,ink.g,ink.b);

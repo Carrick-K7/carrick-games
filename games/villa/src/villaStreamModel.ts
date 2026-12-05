@@ -3,6 +3,7 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { addRiparianStreamWater } from './villaRiparianWater.js';
 import { addStreamHabitat } from './villaRiparianBanks.js';
 import { RiparianTrail } from './villaRiparianTrail.js';
+import { BROOK_WALK_GRAVEL_JOIN } from './villaBrookWalkLayout.js';
 import { sawnGrain, timberMember } from './villaOutdoorJoinery.js';
 import type { VillaCollider } from './villaWorld.js';
 import {
@@ -19,7 +20,7 @@ function geometry(positions: number[], indices: number[]) {
  * disposes every resource. update() writes only bounded water phases and rain
  * into one existing uniform; do not add it to the discrete-input cache key. */
 export function createVillaStreamModel(parent: THREE.Object3D): {
-  root: THREE.Group; colliders: VillaCollider[]; update: (elapsedSeconds: number, rain?: number) => void;
+  root: THREE.Group; water: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; colliders: VillaCollider[]; update: (elapsedSeconds: number, rain?: number) => void;
 } {
   const root = new THREE.Group(); root.name = 'villa-north-stream'; parent.add(root);
   root.userData = { waterY: VILLA_STREAM.waterY, flowing: true, waterUnsupportedExceptBridge: true, renderBudget: VILLA_STREAM_RENDER_BUDGET };
@@ -98,13 +99,13 @@ export function createVillaStreamModel(parent: THREE.Object3D): {
   }
   const bridgeMarker = new THREE.Object3D(); bridgeMarker.name = 'villa-stream-timber-footbridge'; bridgeMarker.userData = { ...bridge, support: 'villaStreamBridgeHeight', abutments: 2, stringers: 3, plankCount }; root.add(bridgeMarker);
 
-  // Gravel approach is deliberately narrow through the two retained fruit
-  // trees; it widens at the last two metres to meet the generous bridge deck.
+  // The whole north trail and the south fan remain gravel. The riven stones
+  // start at the fan's dry end, not on its surface, or on the timber ramp.
   const trail = new RiparianTrail('stream-walking-gravel', 12174, 2.6);
-  for (const [za, zb, wideningEnd] of [[VILLA_STREAM_PATH.minZ, bridge.approachMinZ, true], [bridge.approachMaxZ, VILLA_STREAM_PATH.maxZ, false]] as const) {
+  for (const [za, zb, wideningEnd] of [[VILLA_STREAM_PATH.minZ, bridge.approachMinZ, true], [bridge.approachMaxZ, BROOK_WALK_GRAVEL_JOIN, false]] as const) {
     trail.path([{ x: 0, z: za }, { x: 0, z: zb }], p => 2 * VILLA_STREAM_PATH.halfWidth
-      + (width - 2 * VILLA_STREAM_PATH.halfWidth) * Math.max(0, 1 - (wideningEnd ? zb - p.z : p.z - za) / 2), true);
+      + (width - 2 * VILLA_STREAM_PATH.halfWidth) * Math.max(0, 1 - (wideningEnd ? zb - p.z : p.z - za) / 2), true, undefined, !wideningEnd);
   }
   trail.finish(b); addStreamHabitat(b); flow.chartFrom(b.finish());
-  return { root, colliders: b.colliders, update: flow.update };
+  return { root, water: flow.water, colliders: b.colliders, update: flow.update };
 }

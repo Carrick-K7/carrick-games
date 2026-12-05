@@ -559,6 +559,30 @@
         ]
       },
       {
+        "id": "books-and-brook",
+        "title": "Bookshelves and the back garden",
+        "titleZh": "楼梯旁的书架与后院花径",
+        "keyboard": [{ "keys": ["E"], "action": "Browse the shelf in front of you", "actionZh": "翻看面前书架的藏书" }],
+        "touch": [{ "icon": "tap", "action": "Tap Use at a bookcase, then Close to resume walking", "actionZh": "靠近书架点互动；看完点「合上」继续走" }],
+        "notes": [
+          {
+            "audience": "all",
+            "text": "At the upstairs landing, approach the front of either bookcase and press Use to browse its titles. Close the list to carry on walking.",
+            "textZh": "二楼上完楼梯，在书架正面按互动可翻看这架书的书名、作者和推荐语。合上书目即可继续走。"
+          },
+          {
+            "audience": "all",
+            "text": "Take the flagstones from the back door to the timber footbridge. From the roof or the scenic flight you can follow the winding brook and see the flower meadows beyond the fence.",
+            "textZh": "从后门沿花草间的石板路可走到木桥。登上天台，或乘私人飞机观景，能看到溪流在围栏外转弯，以及远坡上的花海。"
+          },
+          {
+            "audience": "all",
+            "text": "The robot vacuum cleans the ground floor in sections and returns to its charging dock. Check Terminal → Home to see which room it is in.",
+            "textZh": "扫地机器人分区清扫一楼室内，然后返回充电座。想找它时，可以在终端 → 家居查看它所在的房间。"
+          }
+        ]
+      },
+      {
         "id": "tea-collection",
         "title": "At the tea table",
         "titleZh": "茶室藏茶与茶席",

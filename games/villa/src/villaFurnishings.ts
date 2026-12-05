@@ -45,6 +45,10 @@ import { gymEquipment } from './villaInteriorGym.js';
 import { bathFittings, spaStorage, treatmentTable, treatmentSupplies } from './villaInteriorBath.js';
 import { grillCart, grillHood, parasol, patioTable, poolLounger } from './villaFurnitureTerrace.js';
 import { stockroom, vacuumModel, workshop } from './villaInteriorWorkshop.js';
+import { VillaVacuumMachine, type VillaVacuumWorld } from './villaVacuum.js';
+import { VACUUM_BODY, VACUUM_DOCK, VillaVacuumFloor } from './villaVacuumFloor.js';
+import { VACUUM_LUG, vacuumDockToe } from './villaVacuumDock.js';
+import type { VillaPetsState } from './villaPets.js';
 import { bonsai, cueStand, rugFringe, topiary, woolRug, writingSet } from './villaFurnitureAccents.js';
 
 export interface VillaFurnishingState {
@@ -65,11 +69,16 @@ export interface VillaFurnishingState {
   home?: Pick<VillaHomeState, 'lightLevels'>;
   nightFactor?: number;
   aquariumOn?: boolean;
+  pets?: VillaPetsState;
 }
 
 /** Procedural, scene-owned furnishings. The host disposes geometry/material/maps by traversal. */
 export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSink): {
   colliders: VillaCollider[];
+  bindVacuumWorld(world: VillaVacuumWorld): void;
+  vacuumProbe(): ReturnType<VillaVacuumMachine['probe']>;
+  vacuumObstacle: VillaCollider;
+  resetVacuum(): void;
   /** True only for changed wardrobe transforms (shadow refresh), not ambient clock ticks. */
   update(time: number, state: VillaFurnishingState, visitor?: VillaPosition): boolean;
 } {
@@ -384,12 +393,24 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Original procedural design informed by the Saros 20's ~8cm low profile and
   // flush StarSight sensors, not an outdated tall spinning LiDAR tower.
   // Reference: https://global.roborock.com/pages/roborock-saros-20
+  const vacuumFloor = new VillaVacuumFloor(), cleaner = new VillaVacuumMachine(vacuumFloor);
   const vacuum = new THREE.Group(); vacuum.name = 'robot-vacuum'; root.add(vacuum);
-  const vacuumBrush = new THREE.Group(); vacuumBrush.position.set(.145, .007, -.09); vacuum.add(vacuumBrush);
+  const vacuumBrush = new THREE.Group(); vacuumBrush.name = 'vacuum/side-brush';
+  vacuumBrush.position.set(VACUUM_BODY.brushX, .007, VACUUM_BODY.brushZ); vacuum.add(vacuumBrush);
+  const pickups = new VillaModelBuilder(vacuum, 'vacuum/charging-contacts');
   {
     const shell = villaMaterial('#e8e6e1', .38), vacTrim = villaMaterial('#2a2e31', .5), lens = villaMaterial('#1b2124', .2, .3);
     vacuumModel(kit, vacuum, vacuumBrush, shell, vacTrim, lens);
-    hit(4.45, 0, -7.36, .45, .51, .34);
+    const d = VACUUM_DOCK, lug=VACUUM_LUG;
+    put(vacuumDockToe(), dark, d.x, 0, d.baseZ);
+    const caster=new THREE.Mesh(new THREE.SphereGeometry(d.casterR,12,12),vacTrim);
+    caster.name='vacuum/front-caster'; caster.position.set(0,d.casterR,d.casterZ); vacuum.add(caster);
+    // Two spring pickups grow into the underside. Their soles are cut level at
+    // the actual terminal pitch. Keep the original rolling tyres and side sweeper.
+    for (const side of [-1, 1]) pickups.cylinder(side*d.lugX,lug.y+.008*Math.cos(lug.cut),lug.z+.008*Math.sin(lug.cut),.014,.014,.016,brass,[lug.cut,0,0]);
+    pickups.finish();
+    const pads = new THREE.Object3D(); pads.name = 'vacuum/dock-contacts'; pads.position.set(d.x,d.padY,d.padZ); root.add(pads);
+    hit(d.x, 0, d.baseZ, .45, .51, .34); // Keep the ORIGINAL walker collider (not the brush or robot raster).
   }
   at(-11.4, 0, -9.9, 0, () => lamp(true));
   // Ground-floor gym: weight rack, cable crossover, dumbbell tree, kettlebells,
@@ -602,6 +623,17 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // These two existing pots share the pets' lawn: preserve their solid footprints.
   hit(-10.5, 0, 16, .5, .39, .5); hit(-9.7, 0, 16.3, .325, .2535, .325);
 
+  // Read the separate fabrication pieces before their staging buffers disappear.
+  // Upstairs/raised parts reject by height; never infer a robot-sized passage
+  // from a whole material batch or a standing person's enclosing tabletop box.
+  vacuumFloor.registerRugs(batches.get(sewn) ?? []);
+  for (const parts of batches.values()) for (const g of parts) vacuumFloor.stock(g);
+  vacuumFloor.fixedRoot(snookerTable.root);
+  for (const name of ['villa-tea-bar','tea-room/display-wall']) {
+    const fitting = root.getObjectByName(name); if (fitting) vacuumFloor.fixedRoot(fitting);
+  }
+  for (const c of fridge.colliders) vacuumFloor.addFixture(c);
+
   // Static geometry is merged per material, not per chair/slat/book/leaf.
   let staticVertices = 0;
   for (const [material, parts] of batches) {
@@ -620,15 +652,18 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   aquariumMarker.position.set(VILLA_AQUARIUM.x, 0, VILLA_AQUARIUM.z); aquariumMarker.userData = { ...VILLA_AQUARIUM };
   root.add(aquariumMarker);
   root.userData.furnishings = { colliders: colliders.length, staticBatches: batches.size, staticVertices, fish: aquariumLife.metadata.fish.count, pointLights: 2 };
+  const poseVacuum = () => {
+    vacuum.position.copy(cleaner.position); vacuum.rotation.set(cleaner.pitch,cleaner.yaw,0,'YXZ');
+    vacuumBrush.position.y=.007+cleaner.brushLift; vacuumBrush.rotation.y=cleaner.brushAngle;
+    pickups.root.position.y=cleaner.lugLift;
+  };
   let previousTime = 0;
-  let vacuumPauseOffset = 0;
   const update = (time: number, state: VillaFurnishingState, visitor?: VillaPosition): boolean => {
     const t = Number.isFinite(time) ? Math.max(0, time) : 0, feeding = t < state.fedUntil;
     faucet.update(t, !!state.faucetOn); teaBar.update(t, state.tea ?? t < (state.teaUntil ?? 0));
     teaService.update(state.teaRoom, visitor);
     const reset = t === 0 || t < previousTime;
     const dt = reset ? 0 : Math.max(0, t - previousTime); previousTime = t;
-    if (reset || !visitor) vacuumPauseOffset = 0;
     aquariumLife.update(t, dt, feeding);
     // Evaluate every updater before aggregating; short-circuit OR used to skip
     // fridge updates whenever the bedroom wardrobe was moving.
@@ -636,24 +671,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     const fridgeChanged = fridge.update(state.wardrobes);
     const doorsChanged = bathDoorModel.update(state.bathDoors);
     let shadowChanged = bedroomChanged || fridgeChanged || doorsChanged;
-    // Yield smoothly when the visitor stands directly in the ground-floor cleaning loop.
-    const tentativeCycle = ((t - vacuumPauseOffset) % 80 + 80) % 80;
-    const visitorBlocking = !!visitor && Math.abs(visitor.y) < 0.5
-      && tentativeCycle >= 6 && tentativeCycle < 76
-      && Math.hypot(visitor.x - vacuum.position.x, visitor.z - vacuum.position.z) < 0.85;
-    if (visitorBlocking && dt > 0) vacuumPauseOffset = (vacuumPauseOffset + dt) % 80;
-    // A slow cleaning pass returns to its real dock, rather than orbiting forever.
-    const cycle = ((t - vacuumPauseOffset) % 80 + 80) % 80;
-    if (cycle < 6 || cycle >= 76) { vacuum.position.set(4.45, 0, -7.85); vacuum.rotation.y = 0; }
-    else if (cycle < 10 || cycle >= 70) {
-      const u = cycle < 10 ? (cycle - 6) / 4 : 1 - (cycle - 70) / 6;
-      vacuum.position.set(4.45 - .05 * u, 0, -7.85 - 1.6 * u); vacuum.rotation.y = cycle < 10 ? Math.PI : 0;
-    } else {
-      const a = (cycle - 10) * Math.PI * 2 / 60;
-      vacuum.position.set(4.4 + Math.sin(a) * .85, 0, -10.3 + Math.cos(a) * .85);
-      vacuum.rotation.y = Math.atan2(Math.cos(a), -Math.sin(a));
-    }
-    if (!visitorBlocking) vacuumBrush.rotation.y = cycle >= 6 && cycle < 76 ? (t - vacuumPauseOffset) * 10 : 0;
+    cleaner.update(time, visitor, state.pets);
+    poseVacuum();
     // Grill lids ease toward their open/closed targets.
     for (let i = 0; i < grillLids.length; i++) {
       const target = state.grillLids?.[i] ? 1 : 0;
@@ -679,5 +698,6 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     return shadowChanged;
   };
   update(0, { evening: false, fireplace: true, gaming: true, fedUntil: 0 });
-  return { colliders, update };
+  return { colliders, update, bindVacuumWorld: world => cleaner.bind({ fixed: world.fixed, live: [...world.live, ...fridge.doorColliders] }),
+    vacuumProbe: () => cleaner.probe(), vacuumObstacle: cleaner.obstacle, resetVacuum: () => { cleaner.reset(); poseVacuum(); } };
 }

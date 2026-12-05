@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {VILLA_BADMINTON} from './villaBadmintonLayout.js';
+import { BROOK_WALK_CUTS, BROOK_WALK_ROWS } from './villaBrookWalkLayout.js';
 import { VillaModelBuilder } from './villaModel.js';
 import { addVillaFencePost, addVillaFenceRail } from './villaEstateCraft.js';
 import { addVillaPales, shelteredBay } from './villaGardenFence.js';
@@ -100,6 +101,12 @@ export function createVillaTerrainGeometry(storage: 'triangle-stream' | 'shared'
         polygons = polygons.flatMap(polygon => subtractVillaPolygon(polygon, hole));
       }
     }
+    if (cell.maxZ > BROOK_WALK_ROWS[0][0] && cell.minZ < BROOK_WALK_ROWS[BROOK_WALK_ROWS.length-1]![0] && cell.minX < 2 && cell.maxX > -2) {
+      for (const { polygon: hole, bounds: r } of BROOK_WALK_CUTS) {
+        if (cell.maxX <= r.minX || cell.minX >= r.maxX || cell.maxZ <= r.minZ || cell.minZ >= r.maxZ) continue;
+        polygons = polygons.flatMap(polygon => subtractVillaPolygon(polygon, hole));
+      }
+    }
     for (const polygon of polygons) for (let i = 1; i + 1 < polygon.length; i++) {
       const a = polygon[0]!, b = polygon[i]!, c = polygon[i + 1]!;
       if (Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) < 1e-8) continue;
@@ -113,7 +120,7 @@ export function createVillaTerrainGeometry(storage: 'triangle-stream' | 'shared'
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-  geometry.userData = { gridMetres: 1, openings: ['building', 'pool', 'pond', 'stream'], south: '+Z', north: '-Z' };
+  geometry.userData = { gridMetres: 1, openings: ['building', 'pool', 'pond', 'stream', 'brook-walk'], south: '+Z', north: '-Z' };
   if (columns) geometry.userData.villaRigidBatch = true; // Eligible for the same conservative per-camera ranges as other opaque static meshes.
   return geometry;
 }
