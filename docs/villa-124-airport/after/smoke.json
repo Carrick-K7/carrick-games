@@ -1,0 +1,190 @@
+{
+  "identity": {
+    "catalogGeneration": 199,
+    "version": "1.24.0",
+    "revision": "a1593cf7bdd1feba752b86490403251303faf27d",
+    "apiVersion": 1,
+    "entry": "entry.js",
+    "entryBytes": 3511679,
+    "entrySha256": "dc409e62275b302eb3c53a972cc89dc65fb36b4af8e37caa034a2129e4e4bb4b",
+    "localEntrySha256": "dc409e62275b302eb3c53a972cc89dc65fb36b4af8e37caa034a2129e4e4bb4b",
+    "sameAsLocalBuild": true,
+    "revisionExpected": true,
+    "missingPathStatus": 404
+  },
+  "boot": {
+    "lowSpec": true,
+    "swatches": {
+      "turf": "decoded",
+      "gravel": "decoded",
+      "timber": "decoded"
+    },
+    "sun": {
+      "sun": "decoded",
+      "contact": "decoded"
+    },
+    "version": null
+  },
+  "results": [
+    {
+      "name": "dropoff-east",
+      "position": {
+        "x": 1012,
+        "y": 0.84,
+        "z": 75
+      },
+      "support": 0.844,
+      "drawCalls": 46,
+      "triangles": 250050
+    },
+    {
+      "name": "willow-old-stand",
+      "position": {
+        "x": 1017,
+        "y": 0.84,
+        "z": 35
+      },
+      "support": null,
+      "drawCalls": 35,
+      "triangles": 163455
+    },
+    {
+      "name": "willow-new-stand",
+      "position": {
+        "x": 1045,
+        "y": 0.84,
+        "z": 130
+      },
+      "support": null,
+      "drawCalls": 29,
+      "triangles": 93961
+    },
+    {
+      "name": "promenade-south",
+      "position": {
+        "x": 1033,
+        "y": 0.84,
+        "z": 60
+      },
+      "support": 0.84,
+      "drawCalls": 41,
+      "triangles": 219342
+    },
+    {
+      "name": "promenade-north",
+      "position": {
+        "x": 1033,
+        "y": 0.84,
+        "z": 130
+      },
+      "support": 0.84,
+      "drawCalls": 52,
+      "triangles": 280796
+    },
+    {
+      "name": "g650-door",
+      "position": {
+        "x": 1066.6,
+        "y": 0.84,
+        "z": 62
+      },
+      "support": 0.84,
+      "drawCalls": 48,
+      "triangles": 297553
+    },
+    {
+      "name": "skylark-door",
+      "position": {
+        "x": 1054.75,
+        "y": 0.84,
+        "z": 100
+      },
+      "support": 0.84,
+      "drawCalls": 39,
+      "triangles": 185846
+    },
+    {
+      "name": "old-runway-centre",
+      "position": {
+        "x": 1040.8,
+        "y": 0.84,
+        "z": 0
+      },
+      "support": null,
+      "drawCalls": 30,
+      "triangles": 66558
+    },
+    {
+      "name": "new-taxiway",
+      "position": {
+        "x": 1121.5,
+        "y": 0.84,
+        "z": 100
+      },
+      "support": null,
+      "drawCalls": 32,
+      "triangles": 74302
+    },
+    {
+      "name": "new-runway",
+      "position": {
+        "x": 1171.5,
+        "y": 0.84,
+        "z": 100
+      },
+      "support": null,
+      "drawCalls": 30,
+      "triangles": 68130
+    },
+    {
+      "name": "car-park",
+      "position": {
+        "x": 1035.5,
+        "y": 0.84,
+        "z": 150
+      },
+      "support": 0.844,
+      "drawCalls": 50,
+      "triangles": 289633
+    },
+    {
+      "name": "aerial-apron",
+      "position": {
+        "x": 1060,
+        "y": 46,
+        "z": 300
+      },
+      "support": null,
+      "drawCalls": 58,
+      "triangles": 310431
+    },
+    {
+      "name": "aerial-field",
+      "position": {
+        "x": 1120,
+        "y": 120,
+        "z": 520
+      },
+      "support": null,
+      "drawCalls": 60,
+      "triangles": 323013
+    }
+  ],
+  "input": {
+    "start": {
+      "x": 1012,
+      "y": 0.84,
+      "z": 75
+    },
+    "end": {
+      "x": 1012,
+      "y": 0.844,
+      "z": 64.0038500000008,
+      "frames": 47
+    },
+    "walkedMetres": 11,
+    "frames": 47,
+    "moved": true
+  },
+  "errors": []
+}

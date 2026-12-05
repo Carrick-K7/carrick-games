@@ -1,0 +1,109 @@
+{
+  "what": "Software-rasteriser frame cost at fixed poses, each frame forced to finish with a 1x1 readPixels. 1280x800 viewport, 607x379 lowSpec raster, 8 frames per pose, median of the 8.",
+  "method": "node .tmp/perf-sync-probe.mjs against the published entry of each release",
+  "before": {
+    "version": "1.23.0",
+    "revision": "8da8d5f4356bdbc1270f763660e1cca68f749146",
+    "catalogGeneration": 198,
+    "entry": "/games/villa/1.23.0/8da8d5f4356bdbc1270f763660e1cca68f749146/entry.js",
+    "raster": [
+      607,
+      379
+    ],
+    "lowSpec": true
+  },
+  "after": {
+    "version": "1.24.0",
+    "revision": "a1593cf7bdd1feba752b86490403251303faf27d",
+    "catalogGeneration": 199,
+    "entry": "/games/villa/1.24.0/a1593cf7bdd1feba752b86490403251303faf27d/entry.js",
+    "raster": [
+      607,
+      379
+    ],
+    "lowSpec": true
+  },
+  "rows": [
+    {
+      "pose": "dropoff-east",
+      "beforeMedianMs": 27.8,
+      "afterMedianMs": 110.8,
+      "ratio": 3.99,
+      "beforeTriangles": 56932,
+      "afterTriangles": 250050,
+      "beforeDrawCalls": 26,
+      "afterDrawCalls": 46
+    },
+    {
+      "pose": "promenade-north",
+      "beforeMedianMs": 66.2,
+      "afterMedianMs": 127.6,
+      "ratio": 1.93,
+      "beforeTriangles": 117058,
+      "afterTriangles": 280796,
+      "beforeDrawCalls": 39,
+      "afterDrawCalls": 52
+    },
+    {
+      "pose": "g650-door",
+      "beforeMedianMs": 87.6,
+      "afterMedianMs": 155.9,
+      "ratio": 1.78,
+      "beforeTriangles": 168418,
+      "afterTriangles": 297553,
+      "beforeDrawCalls": 38,
+      "afterDrawCalls": 48
+    },
+    {
+      "pose": "car-park",
+      "beforeMedianMs": 53.9,
+      "afterMedianMs": 134.6,
+      "ratio": 2.5,
+      "beforeTriangles": 97890,
+      "afterTriangles": 289633,
+      "beforeDrawCalls": 30,
+      "afterDrawCalls": 50
+    },
+    {
+      "pose": "aerial-apron",
+      "beforeMedianMs": 81.5,
+      "afterMedianMs": 155.4,
+      "ratio": 1.91,
+      "beforeTriangles": 203929,
+      "afterTriangles": 310431,
+      "beforeDrawCalls": 48,
+      "afterDrawCalls": 58
+    },
+    {
+      "pose": "new-runway",
+      "beforeMedianMs": 25,
+      "afterMedianMs": 36.3,
+      "ratio": 1.45,
+      "beforeTriangles": 66524,
+      "afterTriangles": 68130,
+      "beforeDrawCalls": 30,
+      "afterDrawCalls": 30
+    },
+    {
+      "pose": "villa-porch",
+      "beforeMedianMs": 261.5,
+      "afterMedianMs": 277,
+      "ratio": 1.06,
+      "beforeTriangles": 329840,
+      "afterTriangles": 329856,
+      "beforeDrawCalls": 183,
+      "afterDrawCalls": 183
+    },
+    {
+      "pose": "garage-front",
+      "beforeMedianMs": 244,
+      "afterMedianMs": 257.8,
+      "ratio": 1.06,
+      "beforeTriangles": 368722,
+      "afterTriangles": 368770,
+      "beforeDrawCalls": 160,
+      "afterDrawCalls": 160
+    }
+  ],
+  "errors": []
+}
