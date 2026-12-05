@@ -203,6 +203,9 @@ export class BusScene {
   private shellRig: ShellRig | null = null;
   private shellLoading = false;
   private shellError: string | null = null;
+  /** 0.7.4 local audit: GLB starts and wall time so the release can report the real cost. */
+  private shellRequests = 0;
+  private shellLoadMs: number | null = null;
   private readonly routeBounds = new THREE.Box3();
   private readonly overviewTarget = new THREE.Vector3();
   private overviewExtent = 0;
@@ -1316,7 +1319,7 @@ export class BusScene {
     };
   }
 
-  /** 0.7.0: true only when the GLB shell was requested and the current quality is high/ultra. */
+  /** 0.7.4: default-on skin; still only high/ultra, and `?shell=off` wins over both. */
   private shellActive(): boolean {
     return this.shellRequested && (this.quality === 'high' || this.quality === 'ultra');
   }
@@ -1330,13 +1333,31 @@ export class BusScene {
   private ensureShell(): void {
     if (!this.shellActive() || this.shellRig || this.shellLoading) return;
     this.shellLoading = true;
+    this.shellRequests += 1;
+    const startedAt = performance.now();
     void loadShellGlb(this.shellUrl()).then(rig => {
       this.shellRig = rig;
       if (!this.disposed && this.shellActive()) applyShellToModel(this.bus, rig);
     }).catch(error => {
       this.shellError = error instanceof Error ? error.message : String(error);
       console.warn('K8 GLB shell', error);
-    }).finally(() => { this.shellLoading = false; });
+      // 0.7.4: a failed shell must fall back to the accepted procedural bus. The stand-in
+      // built for the shell has the shell door openings, so rebuild rather than keep it.
+      this.restoreProceduralBus();
+    }).finally(() => {
+      this.shellLoadMs = Math.round(performance.now() - startedAt);
+      this.shellLoading = false;
+    });
+  }
+
+  /** Undo the shell-layout stand-in after a failed GLB load (never touches a live shell). */
+  private restoreProceduralBus(): void {
+    if (this.disposed || !this.shellActive() || this.bus.shell) return;
+    this.scene.remove(this.bus.root);
+    disposeObject(this.bus.root);
+    this.bus = buildK8Bus(this.quality, this.livery);
+    this.scene.add(this.bus.root);
+    setShadow(this.bus.root, this.shadowsOn);
   }
 
   /** 0.7.0 QA: drive the shell door hinges directly (the frame loop calls the same path). */
@@ -1344,14 +1365,16 @@ export class BusScene {
     this.bus?.setDoors(front, middle);
   }
 
-  /** 0.7.0 QA: shell loader state for the audit hook and tests. */
-  shellState(): { requested: boolean; active: boolean; ready: boolean; error: string | null; nodes?: string[]; widthWithMirrorsM?: number; doorAngles?: { front: number[]; middle: number[] } } {
+  /** 0.7.4 QA: shell loader state for the audit hook and tests (localhost only). */
+  shellState(): { requested: boolean; active: boolean; ready: boolean; error: string | null; requests: number; loadMs: number | null; nodes?: string[]; widthWithMirrorsM?: number; doorAngles?: { front: number[]; middle: number[] } } {
     const leaves = (door: THREE.Group | undefined) => ((door?.userData.leaves as THREE.Group[] | undefined) ?? []).map(leaf => Number(leaf.rotation.y.toFixed(4)));
     return {
       requested: this.shellRequested,
       active: this.shellActive(),
       ready: Boolean(this.bus?.shell),
       error: this.shellError,
+      requests: this.shellRequests,
+      loadMs: this.shellLoadMs,
       nodes: this.bus?.shell?.audit.bodyNodes,
       widthWithMirrorsM: this.bus?.shell?.audit.widthWithMirrorsM,
       doorAngles: this.bus?.shell ? { front: leaves(this.bus.shell.doors.front), middle: leaves(this.bus.shell.doors.middle) } : undefined,

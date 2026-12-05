@@ -7,6 +7,7 @@ import { loadingAudit, startLoadingAudit } from './loading';
 import type { OrthographicView } from './model-views';
 import { lineHeader } from './line-title';
 import { runDriveProbe, telemetryOf } from './probe';
+import { shellRequestedFromQuery } from './shell-glb';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
@@ -89,7 +90,7 @@ function mount(next: BusLineData) {
   list.setAttribute('aria-label', header.stationListLabel);
   for (const stop of next.route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; list.append(item); }
   simulation = new BusSimulation(next.route, next.driving);
-  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', lod: previewParams.get('lod') === 'legacy' ? 'legacy' : 'layered', look: previewParams.get('look') === 'flat' ? 'flat' : 'rich', shadows: previewParams.get('shadows') === '0' ? false : undefined, roadNames: next.roadNames, shell: previewParams.get('shell') === 'glb' });
+  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', lod: previewParams.get('lod') === 'legacy' ? 'legacy' : 'layered', look: previewParams.get('look') === 'flat' ? 'flat' : 'rich', shadows: previewParams.get('shadows') === '0' ? false : undefined, roadNames: next.roadNames, shell: shellRequestedFromQuery(previewParams) });
   controls = new BusControls(byId('scene'), simulation, scene, {
     lines: next.registry.lines,
     current: next.line.id,

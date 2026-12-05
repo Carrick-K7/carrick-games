@@ -10,6 +10,8 @@ import { expect, test, type Page } from '@playwright/test';
  *   0.6.2 low 72 (cabin 49 parts -> 9 meshes, lamps 8 -> 1, base chunks batched) / 16 / 1 / 103
  *   0.6.3 low 45 (wheels 18 -> 3 instanced, door leaves 16 -> 4, terminal 199 -> 20) / 4 / 1 / 76
  *   0.6.4 low 17 (shell/interior by class, wheels one instanced mesh, base blocks) / 4 / 1 / 41
+ *   0.7.3 high default 41 = the accepted procedural 35 + 6 GLB shell units (3 named nodes
+ *         + re-hinged door-leaf meshes). `?shell=off` is still held to the 35 procedural gate.
  * The merge only removes draw units; it must not change the measured envelope (unit test
  * `bus-merge.test.ts`) and it must not touch wheels, door leaves or lamps.
  *
@@ -37,6 +39,7 @@ interface AuditApi {
   lineId(): string;
   wheelState(): { wheels: number; radiusM: number | null; frontSpinRadians: number; frontSteerRadians: number };
   doorSide(): { side: 'left' | 'right'; lateralMeters: number } | null;
+  shellState(): { requested: boolean; active: boolean; ready: boolean };
 }
 declare global {
   interface Window { __CARRICK_BUS_SIM_AUDIT__: AuditApi }
@@ -137,18 +140,33 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   const lowOverview = await read(page);
   expect(lowOverview.drawCalls, 'worst overview draw calls (low)').toBeLessThanOrEqual(80);
 
+  // 0.7.3 default path: high waits for the GLB, then the bus is procedural 35 + 6 shell units.
   await setQuality(page, 'high');
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
   const highOverview = await read(page);
   expect(highOverview.drawCalls, 'worst overview draw calls (high)').toBeLessThanOrEqual(200);
-  expect(highOverview.meshes.total, 'bus meshes (high)').toBeLessThanOrEqual(35);
+  expect(highOverview.meshes.total, 'bus meshes (high: 35 procedural + 6 GLB shell)').toBeLessThanOrEqual(41);
 
   // Gate camera 1/2: default follow view on the machine-default line.
   await gotoDefaultFollow(page);
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
   const high = await read(page);
   expect(high.meshes.merged, 'merged shell meshes (high)').toBeGreaterThanOrEqual(1);
-  expect(high.meshes.total, 'bus meshes (high, 48 in 0.6.3)').toBeLessThanOrEqual(35);
+  expect(high.meshes.total, 'bus meshes (high: 35 procedural + 6 GLB shell)').toBeLessThanOrEqual(41);
   expect(high.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
   expect(high.meshes.doorLeaf, 'door-leaf meshes (16 before, one per leaf now)').toBeLessThanOrEqual(6);
   expect(high.drawCalls, 'default follow draw calls (high)').toBeLessThanOrEqual(140);
+
+  // 0.7.3 fallback keeps the original procedural merge gate: `?shell=off` at high is still
+  // the accepted 35-unit bus; raising the default-path cap must not hide a merge regression.
+  await page.goto('/?shell=off#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await setQuality(page, 'high');
+  await gotoDefaultFollow(page);
+  const proceduralHigh = await read(page);
+  expect(proceduralHigh.meshes.total, 'bus meshes (?shell=off, high: procedural only)').toBeLessThanOrEqual(35);
+  expect(proceduralHigh.meshes.doorLeaf, 'procedural door leaves (?shell=off)').toBeLessThanOrEqual(6);
+  expect(proceduralHigh.drawCalls, 'default follow draw calls (?shell=off, high)').toBeLessThanOrEqual(140);
   expect(pageErrors).toHaveLength(0);
 });

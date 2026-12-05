@@ -64,6 +64,13 @@ async function settle(page) {
     return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
   }, { timeout: 120_000 });
 }
+/** 0.7.3 default shell: a high-tier shot waits for the GLB, `?shell=off`/low resolve at once. */
+async function waitShell(page) {
+  await page.waitForFunction(() => {
+    const state = window.__CARRICK_BUS_SIM_AUDIT__.shellState?.();
+    return !state || !state.active || state.ready;
+  }, undefined, { timeout: 120_000 });
+}
 
 const server = startPreview();
 let browser;
@@ -84,6 +91,7 @@ try {
       const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
       return debug.streamPending === 0 && debug.streamQueued === 0;
     }, undefined, { timeout: 180_000 });
+    await waitShell(page);
   }
   let currentLine = 'm288';
   for (const [index, camera] of CAMERAS.entries()) {
@@ -91,6 +99,7 @@ try {
       await page.evaluate(id => window.__CARRICK_BUS_SIM_AUDIT__.switchLine(id), camera.line);
       await page.waitForFunction(id => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === id, camera.line, { timeout: 120_000 });
       await waitRevealed(page);
+      await waitShell(page);
       currentLine = camera.line;
     }
     await page.evaluate(({ distance, view, orbit }) => {
@@ -107,7 +116,8 @@ try {
     const sha256 = createHash('sha256').update(readFileSync(resolve(OUT, file))).digest('hex');
     // 0.5.4 has no `render` block; the shots are the comparison, the numbers are optional.
     const scene = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene);
-    shots.push({ index: index + 1, ...camera, file, sha256, drawCalls: scene.render?.drawCalls ?? null, triangles: scene.render?.triangles ?? null, lighting: scene.lighting ?? null });
+    const shell = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState?.() ?? null);
+    shots.push({ index: index + 1, ...camera, file, sha256, drawCalls: scene.render?.drawCalls ?? null, triangles: scene.render?.triangles ?? null, lighting: scene.lighting ?? null, shell });
   }
   await context.close();
   const manifest = { generatedAt: new Date().toISOString(), cameras: CAMERAS.length, quality: QUALITY ?? 'machine-default', look: LOOK ?? 'default', query: QUERY, shots, errors };
