@@ -469,7 +469,7 @@ body.bus-sim-driving .game-menu-trigger { opacity: 0; visibility: hidden; pointe
 /* Start: the line list and vehicle are text on paper, not white cards. */
 .bus-dashboard .start-lines { background: transparent; border: 0; border-radius: 0; padding: 0; }
 .bus-dashboard .start-title { margin: 0 0 4px; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.015em; }
-.bus-dashboard .start-sub { margin: 0 0 10px; font-size: 12px; line-height: 18px; color: var(--sub); }
+.bus-dashboard .start-sub { margin: 0 0 2px; font-size: 12px; line-height: 18px; color: var(--sub); }
 .bus-dashboard .start-vehicle { margin-top: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .bus-dashboard .start-preview { height: 420px; }
 .bus-dashboard .start-band { grid-template-columns: 336px minmax(0, 544px) 224px; min-height: 540px; }
