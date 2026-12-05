@@ -65,7 +65,7 @@ describe('one surveyed airport approach and its public turning head',()=>{
     expect(outline.every(p=>p.x<VILLA_AIRFIELD.runway.minX&&p.z>63.2)).toBe(true);
   });
   it('rejects the rest of the world, airside and under-building ground for every chassis and the standing walker',()=>{
-    for(const [x,z] of [[75,133],[14,195],[65,110],[-12,170],[head.x,63.2],[head.x,59],[head.x,54],[villaAirfieldX(101.4),9.4],[villaAirfieldX(102),-54],[villaAirfieldX(134),82],[villaAirfieldX(140),0],[6.6,163],[110,75]]) {
+    for(const [x,z] of [[75,133],[14,195],[65,110],[-12,170],[head.x,63.2],[head.x,59],[head.x,54],[villaAirfieldX(101.4),9.4],[villaAirfieldX(102),-54],[villaAirfieldX(134),40],[villaAirfieldX(140),0],[6.6,163],[110,75]]) {
       const pose={x,z,yaw:0},y=villaTerrainHeight(x,z);
       expect(villaAirportApproachContains(x,z,0,true)).toBe(false);expect(villaSupportAt(x,z,y)).toBeNull();
       for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked(pose,[])).toBe(true);
@@ -87,11 +87,11 @@ describe('one surveyed airport approach and its public turning head',()=>{
         for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked({...q,yaw:0},[])).toBe(true);
       }
     }
-    // The promenade is bounded: a walker cannot stray sideways off the painted strip, in either direction.
+    // The promenade is bounded: it runs north to south, so a walker cannot stray sideways off the painted strip, in either direction.
     const mid={x:(VILLA_PRIVATE_PROMENADE.minX+VILLA_PRIVATE_PROMENADE.maxX)/2,z:(VILLA_PRIVATE_PROMENADE.minZ+VILLA_PRIVATE_PROMENADE.maxZ)/2,y:person.y};
-    for(const side of [-1,1]){const stray=moveVillaPlayer(mid,0,side*8,[]);
-      expect(Math.abs(stray.z-mid.z)).toBeLessThan(VILLA_PRIVATE_WALK_HALF+.01);
-      expect(Math.abs(stray.z-mid.z)).toBeGreaterThan(1);}
+    for(const side of [-1,1]){const stray=moveVillaPlayer(mid,side*8,0,[]);
+      expect(Math.abs(stray.x-mid.x)).toBeLessThan(VILLA_PRIVATE_WALK_HALF+.01);
+      expect(Math.abs(stray.x-mid.x)).toBeGreaterThan(1);}
     expect(villaSupportAt(VILLA_AIRFIELD.privateStand.x,VILLA_AIRFIELD.privateStand.z,person.y)).toBeNull();
   });
   it('does not catch an oblique front bumper on the estate/road seam in either direction (native steering repro)',()=>{

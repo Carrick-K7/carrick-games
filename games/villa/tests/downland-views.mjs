@@ -28,9 +28,9 @@ export const airportJourneyViews = [
   ['airport-mid-valley',mid.x,0,mid.z,mid.x-mid.nz*60,mid.z+mid.nx*60,-.035,'car',0,[mid.x,mid.z,Math.atan2(-mid.nz,mid.nx)]],
   ['airport-road-arrival',head.x,0,head.z+30,head.x,head.z-8,-.035,'suv',0,[head.x,head.z+30,Math.PI]],
   ['airport-dropoff',head.x-6,0,head.z,field.terminal.x,field.terminal.z-1,.037],
-  // The promenade is one straight band: stand at its landside end and look
-  // east along it to the Willow's door, then from that door across the apron.
-  ['airport-private-walk',VILLA_PRIVATE_PROMENADE.minX,0,(VILLA_PRIVATE_PROMENADE.minZ+VILLA_PRIVATE_PROMENADE.maxZ)/2,VILLA_PRIVATE_WALK[1].x,VILLA_PRIVATE_WALK[1].z,-.06],
-  ['airport-civil-apron',VILLA_PRIVATE_WALK[1].x,0,VILLA_PRIVATE_WALK[1].z,field.apron.minX+18,9,.023],
+  // The promenade is one straight band: stand at its north end and look
+  // south along it to the Willow's branch, then from that door across the apron.
+  ['airport-private-walk',VILLA_PRIVATE_PROMENADE.minX,0,VILLA_PRIVATE_PROMENADE.minZ,VILLA_PRIVATE_WALK[3].x,VILLA_PRIVATE_WALK[3].z,-.06],
+  ['airport-civil-apron',VILLA_PRIVATE_WALK[4].x,0,VILLA_PRIVATE_WALK[4].z,field.apron.minX+18,9,.023],
   ['gate-homebound',14.2,0,170,14,155,-.035,'suv',0,[14.2,170,Math.PI]],
 ];

@@ -4,14 +4,19 @@
  * live in villaPrivateApron.ts and are re-exported here for the whole estate. */
 import {
   VILLA_AIRFIELD_OFFSET_X, villaAirfieldX, VILLA_PRIVATE_APRON, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_WILLOW,
-  VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, VILLA_PRIVATE_WALK_PANELS, villaPrivateWalkContains,
-  VILLA_APRON_SERVICE_ROAD, VILLA_APRON_CAR_PARK, villaPrivateApronContains,
+  VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G650, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, VILLA_PRIVATE_WALK_PANELS,
+  VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_TAXI_CENTRE_X,
+  VILLA_PRIVATE_TAXI_CLEARANCE, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_DROPOFF_EDGE_X, VILLA_PRIVATE_WING_HEADROOM, villaPrivateWalkContains, villaPrivateWingUnderside,
+  VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_CAR_PARK, villaPrivateApronContains,
 } from './villaPrivateApron.js';
 export {
   VILLA_AIRFIELD_OFFSET_X, villaAirfieldX, VILLA_PRIVATE_APRON, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_WILLOW,
-  VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, VILLA_PRIVATE_WALK_PANELS, villaPrivateWalkContains,
-  VILLA_APRON_SERVICE_ROAD, VILLA_APRON_CAR_PARK, villaPrivateApronContains,
+  VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G650, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, VILLA_PRIVATE_WALK_PANELS,
+  VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_TAXI_CENTRE_X,
+  VILLA_PRIVATE_TAXI_CLEARANCE, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_DROPOFF_EDGE_X, VILLA_PRIVATE_WING_HEADROOM, villaPrivateWalkContains, villaPrivateWingUnderside,
+  VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_CAR_PARK, villaPrivateApronContains,
 } from './villaPrivateApron.js';
+export type { VillaPrivateAircraft, VillaPrivateDoor, VillaPrivateStand, VillaPrivateWingRow } from './villaPrivateApron.js';
 
 const tx = villaAirfieldX(110), rz = 35;
 /** The five taxiway-to-runway connectors, as world z centre lines. */
@@ -35,6 +40,8 @@ export const VILLA_AIRFIELD = {
   connectors: VILLA_TAXIWAYS.map(z => ({
     minX: villaAirfieldX(229), maxX: villaAirfieldX(256.5), minZ: z - VILLA_CONNECTOR_HALF_WIDTH, maxZ: z + VILLA_CONNECTOR_HALF_WIDTH,
   })),
+  // The Willow is the flyable tourer, so it keeps the field's own stand and
+  // boarding datum. The two jets are read from VILLA_PRIVATE_STANDS.
   privateStand: { x: VILLA_PRIVATE_WILLOW.x, z: VILLA_PRIVATE_WILLOW.z, heading: VILLA_PRIVATE_WILLOW.heading },
   boarding: { x: VILLA_PRIVATE_WILLOW.boarding.x, z: VILLA_PRIVATE_WILLOW.boarding.z },
   taxiZ: rz,
