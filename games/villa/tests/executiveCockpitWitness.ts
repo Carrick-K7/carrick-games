@@ -197,7 +197,30 @@ export async function surveyRoad(page: Page, car: RoadCar) {
     };
     const carState={...g.roadState(car)},course=[];
     for(const z of [12,20,32])for(const x of [-1.4,0,1.4]) { const p=root.localToWorld(new V(x,.08,z));course.push(sample(p)); }
+    // NEW: the road the driver can actually see. The lane centre is the driver's own
+    // eye line, not the geometric centre of the car. The band runs from the horizon
+    // down to the shallowest piece of the car's own furniture that cuts that line.
+    const eyeLocal=root.worldToLocal(eye.clone());
+    const horizonRow=projected(root.localToWorld(new V(eyeLocal.x,0,600))).y;
+    const camF=new V(); cm.getWorldDirection(camF); const camR=new V(1,0,0).applyQuaternion(cm.quaternion);
+    // The band is what the driver SEES: keep the first piece of the car's own furniture that
+    // lands INSIDE the viewport. A near-camera 3D control disc (the touch joystick) projects
+    // above the screen and is not part of the road view; a hit below the screen means the road
+    // runs to the bottom edge.
+    let bandEdge=Math.min(H,horizonRow), bandBlocker=null;
+    for(let deg=.2;deg<50;deg+=.2){ const dir=camF.clone().applyAxisAngle(camR,-deg*Math.PI/180);
+      cast.set(eye,dir); cast.near=.01; cast.far=90; const hit=cast.intersectObjects(meshes,false)[0];
+      if(!hit) continue;
+      const p=projected(hit.point); if(p.z< -1||p.z>1||p.y<0) continue;
+      bandEdge=Math.min(p.y,H); bandBlocker=hitName(hit.object); break; }
+    // NEW: a real road surface grid, far enough out to be the lane the driver reads.
+    const grid=[];
+    for(const d of [10,14,20,28,40,56])for(const lat of [-2.1,0,2.1]) grid.push(sample(root.localToWorld(new V(eyeLocal.x+lat,.02,d))));
+    const cockpitClear=grid.filter(s=>!s.blocker&&!s.clipped).length;
+    const cockpitBlocked=grid.map(s=>s.blocker??(s.clipped?'off-screen':null));
     return { car, size:[W,H],touch:g.touchMode,sim:g.time,pose:carState,seat:g.state.seated,
+      roadBand:{px:Math.max(0,bandEdge-horizonRow),horizonRow,edgeRow:bandEdge,blocker:bandBlocker},
+      roadGrid:{total:grid.length,cockpitClear,cockpitBlocked},
       light:{preset:g.state.home.timeOfDay,darkness:g.state.home.darkness,minute:g.state.home.clock.minute},raster:[g.scene.renderer.domElement.width,g.scene.renderer.domElement.height],
       camera:{...g.view(),fov:cm.fov,aspect:cm.aspect,world:cm.position.toArray(),q:cm.quaternion.toArray()},frame:g.scene.renderer.info.render.frame,
       roadClear:course.filter(s=>!s.blocker&&!s.clipped&&!s.hud&&!s.native).length,roadRays:course.length,
