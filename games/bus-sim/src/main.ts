@@ -17,7 +17,7 @@ app.innerHTML = `
   </header>
   <section class="stage" aria-label="深圳公交可试玩三维场景">
     <div id="scene" class="scene"></div>
-    <progress id="loading" class="loading" max="1" value="0">正在装载本地线路</progress>
+    <progress id="loading" class="loading" max="1" value="0">正在加载沿途街区…</progress>
     <div id="error" class="error" role="alert" hidden></div>
   </section>
   <footer>
