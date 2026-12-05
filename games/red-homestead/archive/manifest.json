@@ -1,0 +1,33 @@
+{
+  "scope": "Archived local Red Homestead preview, not the deployed game or an EA installation.",
+  "archive": {
+    "file": "Red-Homestead-RA2-Local-R3-R4.zip",
+    "bytes": 11010308,
+    "sha256": "84017cfc23ffe1c02f6d7347b0dfa5efb766df97b618e9f5ce2f8af57114bb8b",
+    "regularMembers": 126
+  },
+  "versions": [
+    {
+      "version": "prepared-3",
+      "sourceRevision": "bf0dc5ba5d7f3fa4c52baebacd36e65239c79e3b",
+      "runtimeSha256": "4b2d6987bc6d336f85fec6a16a056a5a838dffefbcc0a6c9f9a1b7ff1fb167ea",
+      "entrySha256": "d3e972780377aed34211dddd3bab4643d393b31a1dbcb8c03e19b91753cfb057",
+      "verifiedRoutes": 41
+    },
+    {
+      "version": "prepared-4",
+      "sourceRevision": "ebe85d324fa2b5fa1735a6eae63a34743d64dce1",
+      "runtimeSha256": "12efecf536cc96be8a3f700c474fd99aab8027a50ad132e1ea2fc47a1e334a2b",
+      "entrySha256": "d68237982a7d312996ec09f607a4de7f7623081816a1ce348abf17cf6e864b09",
+      "verifiedRoutes": 41
+    }
+  ],
+  "phase": {
+    "closed": 4,
+    "partial": 7,
+    "awaitingFinalIntegrationOrAcceptance": 2,
+    "total": 13
+  },
+  "containsOriginalInstallation": false,
+  "containsPrivateSaves": false
+}

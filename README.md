@@ -1,5 +1,7 @@
 # Carrick Games
 
+> **实验封存分支，不是网站当前版本。** 红色家园原生 RA2 的[双版本本地启动包、源码与使用说明](games/red-homestead/archive/README.md)在这里；玩家自备合法的原游戏安装。
+
 A repository of 29 browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
 
 Live site: https://games.carrick7.com/
@@ -42,15 +44,17 @@ The repository contains these 29 playable games. The live game's library follows
 | Solitaire | 纸牌 | Board & Card |
 | Texas Hold'em | 德州扑克 | Board & Card |
 
-## Peaceful City Building: Red Homestead
+## Red Homestead: local original-game development and the older city game
 
-[Play Red Homestead / 红色家园](https://games.carrick7.com/#red-homestead): an early-access, no-combat isometric city builder. Deploy a construction vehicle, mine finite ore, build housing and public services, and watch a small population use the city. A session stops when ended; a homestead persists in the current browser and does not run while away. Export backups regularly.
+**EA has not endorsed and does not support this product.** The local development branch runs the user's own original Red Alert 2 executable. It does not supply or download the game, its music, or its maps. A narrowly tested building recipe and native save/restore are available in the [private preview](<games/red-homestead/LOCAL-NATIVE.md>); this is not a complete peaceful mode or a public release. Keep actual game images out of promotional cards and public assets unless the intended use is separately cleared; see the [C&C Franchise Modding Guidelines](https://www.ea.com/games/command-and-conquer/news/modding-faq).
+
+**The following describes the older 0.1 game, not the native preview.** [Red Homestead / 红色家园](https://games.carrick7.com/#red-homestead) was released as an early-access, no-combat isometric city builder. Deploy a construction vehicle, mine finite ore, build housing and public services, and watch a small population use the city. A session stops when ended; a homestead persists in the current browser and does not run while away. Export backups regularly.
 
 - The three bundled maps and their default art are **authored practice content**, not replicas of original Red Alert 2 maps.
 - **Worlds → Classic materials & maps** imports local source resources into actual gameplay, not merely an image viewer. A map requires its MAP/MPR, matching theater INI, ISO palette and referenced TMP tiles; ore needs its overlay data and matching rules declarations. Selected peaceful building SHP and unarmed vehicle VXL/HVA pairs use the matching UNIT palette. Extracted files and unencrypted MIX are supported within the displayed budgets; encrypted MIX is not.
 - Images remain in a separate local browser cache. Portable world backups contain state and material fingerprints, not source artwork. If the cache is cleared or a backup moves to another device, re-import the same materials before restoring that world. Failed imports keep the existing city intact.
 - This is **not a complete RA2 recreation**: full bridges, scenery, original art offsets/animation and VPL lighting remain incomplete. Missing ground tiles produce explicit errors instead of fabricated replacements. Only movement, collection, transport and construction rules run; original war triggers and weapon rules do not.
-- No proprietary game data is supplied, uploaded or granted a redistribution license. See the game-owned [source and compatibility notes](<games/red-homestead/public/CREDITS.md>). Publication status comes from the live catalog, not this source description.
+- No proprietary game data is supplied, uploaded or granted a redistribution license. See the [archived 0.1 source and compatibility notes](<games/red-homestead/legacy-0.1/CREDITS.md>). Publication status comes from the live catalog, not this source description.
 
 ## 3D Exploration: Warm Villa
 

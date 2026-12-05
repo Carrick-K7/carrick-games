@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "component": "ra2-native-pure-mix-reader",
+  "license": "GPL-3.0-or-later",
+  "scope": "Local selected-file archive format data only. No game assets, DRM, VM, scene, storage or UI integration.",
+  "revision": "9636b63eaee62fcb60ef2e896e7985bdf2f1ee68",
+  "sourceBase": "https://raw.githubusercontent.com/OpenRA/OpenRA/9636b63eaee62fcb60ef2e896e7985bdf2f1ee68/",
+  "copyright": "Copyright (c) The OpenRA Developers and Contributors; modifications Copyright (c) 2026 Carrick contributors",
+  "files": [
+    { "path": "sources/Blowfish.cs", "upstreamPath": "OpenRA.Mods.Cnc/FileFormats/Blowfish.cs", "sha256": "1dd9a45e8875398e17bb9cb6078b7b962c0f73fe2f95c22d8270969da7ffa4cc", "license": "GPL-3.0-or-later", "use": "Retained verbatim cipher source; mechanical P/S extraction and TS port reference" },
+    { "path": "sources/BlowfishKeyProvider.cs", "upstreamPath": "OpenRA.Mods.Cnc/FileFormats/BlowfishKeyProvider.cs", "sha256": "2505dbea6d11933d9bf73f809b31123c13c122195ae2d892cb2a25859f0eda07", "license": "GPL-3.0-or-later", "use": "Retained verbatim public-format RSA reference; independent BigInt port via existing Node tool" },
+    { "path": "sources/PackageEntry.cs", "upstreamPath": "OpenRA.Mods.Cnc/FileSystem/PackageEntry.cs", "sha256": "e3ec4e716b4c6bf3feaef0bbbf1385d6f6521f65cb53fff1501bd02480107fd2", "license": "GPL-3.0-or-later", "use": "Retained verbatim filename ID/index reference" },
+    { "path": "sources/MixFile.cs", "upstreamPath": "OpenRA.Mods.Cnc/FileSystem/MixFile.cs", "sha256": "661705808fcad525ef940ee315cd1de0652a7051ddc272ba6bac62db72a87ddb", "license": "GPL-3.0-or-later", "use": "Retained verbatim layout/reference; not executed or dynamically imported" },
+    { "path": "COPYING", "upstreamPath": "COPYING", "sha256": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b", "license": "GPL-3.0-or-later", "use": "Verbatim GPL v3 license" },
+    { "path": "sources/vectors-2.txt", "url": "https://www.schneier.com/wp-content/uploads/2015/12/vectors-2.txt", "sha256": "d61b2748f239e1366cb3ad32e572788900eae157897b52a52bfd00a99a9da9f1", "attribution": "Published numerical Blowfish test vectors by Eric Young, hosted by Bruce Schneier", "use": "58 published numerical known-answer cases; not an imported implementation or game fixture" }
+  ],
+  "generated": { "source": "sources/Blowfish.cs", "script": "generate-constants.mjs", "output": "../../src/mix/blowfish-constants.ts", "wordCount": 1042, "algorithm": "Verify full source SHA, then extract exactly 18 P and 1024 S hexadecimal words in declaration order; conventional hexadecimal fractional digits of pi" },
+  "implementation": ["../../src/mix/index.ts", "../../src/mix/mix.ts", "../../src/mix/reader.ts", "../../src/mix/filename-id.ts", "../../src/mix/mix-key.ts", "../../src/mix/blowfish.ts", "../../src/mix/blowfish-constants.ts", "../../src/mix/metadata.ts"],
+  "modifications": [
+    "2026-11-01: Port to pure TS byte-array ECB, explicit uint32 arithmetic, no padding; owned outputs, per-instance schedules and disposal; GPL copyright retained.",
+    "2026-11-01: Public-format BigInt key transform and filename ID/layout rules ported from already validated inspect-original-mix.mjs, with Blob bounded ranges, nested windows, hard budgets, immutable indexes and abort/dispose; no Node dependency at runtime.",
+    "2026-11-01: Graduated verified prototype to src/mix without changing its historical source; added local public barrel and package Vitest/real-browser coverage. No root package entry wiring in this scoped change."
+  ]
+}

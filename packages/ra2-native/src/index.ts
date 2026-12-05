@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+export { decodeGuestFrame, fitGuestFrame, guestPoint, GuestFrameMailbox, FRAME_LIMITS } from './frame.js';
+export { GuestFramePresenter } from './presenter.js';
+export type { GuestFrame, DecodedFrame, ViewRect } from './frame.js';
+export { NativeFileProvider, NATIVE_FILE_LIMITS } from './files.js';
+export type { InstallationFile, NativeWriteStore } from './files.js';
+export { VmCore } from './upstream/adapter/vmCore.js';
+export type { VmCorePlatform, VmAudioSink } from './upstream/adapter/vmCore.js';
+export { createRa2Config, prepareRa2Source, createRa2VmPlatform, RA2_PAUSE_RESUME_SUPPORTED, requireRa2PauseResume } from './upstream/games/ra2/composition.js';
+export type { Ra2HostPlatform } from './upstream/games/ra2/composition.js';
+export type { GameFileProvider } from './upstream/resources/contracts.js';
+export { NativeInputBridge, nativeVirtualKey, nativeKeyLParam } from './input.js';
+export type { NativeInputTarget, NativeKey, NativeModifiers } from './input.js';
+export { directoryInstallation, fingerprintInstallation } from './installation.js';
+export { NativeSession } from './session.js';
+export type { NativeSessionOptions } from './session.js';
+export { openNativeSaveDatabase, IndexedDBNativeSaves, NATIVE_SAVE_DATABASE } from './saves.js';
+export type { NativeSessionWriter } from './saves.js';
+export { NATIVE_SAVE_FORMAT, NATIVE_BACKUP_LIMITS, encodeNativeSaveBackup, decodeNativeSaveBackup } from './saveBackup.js';
+export type { NativeSaveIdentity, NativeSaveMetadata, NativeSaveSnapshot } from './saveBackup.js';
+export { NativeWriteError, isNativeWriteError, normalizeNativeWriteError } from './nativeWriteError.js';
+export type { NativeWriteErrorKind } from './nativeWriteError.js';
+export { MixSession, defaultMixLimits, mixBlobSource, mixFilenameId, readCsfMetadata, readPktMetadata } from './mix/index.js';
+export type { MixLimits, MixEntry, MixArchive, MixAbortSignal, MixBlob, MixRangeSource, MixCsfLabel, MixCsfMetadata, MixPktMap } from './mix/index.js';
+export { deriveExperimentalSingleHouseScenario, defaultScenarioLimits, EXPERIMENTAL_SINGLE_HOUSE_RECIPE } from './scenario/index.js';
+export type { ScenarioAbortSignal, ScenarioSha256, ExperimentalDigestPolicy, ExperimentalScenarioVariant, ScenarioLimits, ExperimentalScenarioOptions, ScenarioByteDigest, ScenarioKeyDiff, ScenarioSectionDiff, ExperimentalScenarioManifest, ExperimentalScenarioResult } from './scenario/index.js';
+export { createNativeModPlan, validateNativeModPlan, validateNativeModBindingMetadata, NATIVE_MOD_BINDING_ID, NATIVE_MOD_LIMITS } from './modPlan.js';
+export type { NativeModOption, NativeModRecipe, NativeModSourceDigest, NativeModOverlay, NativeModSpec, NativeModManifest, NativeModPlan, NativeModBindingMetadata, NativeModBudget, NativeModControls } from './modPlan.js';

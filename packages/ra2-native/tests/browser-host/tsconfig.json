@@ -1,0 +1,10 @@
+{
+  "extends": "../../../../tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "baseUrl": "../../../..",
+    "paths": { "@carrick/game-sdk/render": ["packages/game-sdk/src/render.ts"] }
+  },
+  "include": ["../../validation/**/*.ts", "../../src/**/*", "../../../game-sdk/src/render.ts"],
+  "exclude": ["**/*.test.ts"]
+}

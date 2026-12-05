@@ -1,0 +1,11 @@
+{
+  "sourceRepository": "https://github.com/ra2-games/ra2.git",
+  "revision": "fc4dd415628216e21e09e80d233ba228692b12dc",
+  "sourceDirectory": "tests/fixture",
+  "license": "GPL-3.0-or-later",
+  "modifications": "None; fixtures copied byte-for-byte. Harness adaptation is outside these files.",
+  "sha256": {
+    "peBuilder.ts": "1accc149c912e265e56c5f5313c8b13b0d389445ce167664a463e2a94233df2e",
+    "fixtureProgram.ts": "8c707daf88acab0e225cc6078a6851283081264a7535d3a5bf69b1f772c61388"
+  }
+}

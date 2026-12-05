@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/copy/v86.git",
+  "revision": "847e34d5499b17b90d2783d5342ddd243c753497",
+  "tree": "454ccc72fc85fe4766c7e1b28cb127a35023ecb8",
+  "npmVersion": "0.5.441+g847e34d",
+  "patch": "v86-single-step.patch",
+  "patchSha256": "98df7202c0fc17e746289b0058d0482bad00866a0924aa8e0def0312fbe43f08",
+  "patchOrigin": {
+    "repository": "https://github.com/ra2-games/ra2.git",
+    "revision": "fc4dd415628216e21e09e80d233ba228692b12dc",
+    "path": "scripts/vm/patches/v86-single-step.patch",
+    "license": "GPL-3.0-or-later"
+  },
+  "unpatchedFiles": {
+    "src/rust/cpu/cpu.rs": "9268cad1019fef8339ce4eb7e1e4e809713df86e958574102e4d4e0d6cf24bf8",
+    "src/rust/jit_instructions.rs": "5c501b8f422136bcc277ecf1dfc826bfaaa99815d1780facfacbe3c8bb763764"
+  },
+  "build": ["make", "build/v86.wasm", "STRIP_DEBUG=true"],
+  "requiredExport": "ra2vm_cpu_single_step",
+  "requiredExportValue": 1,
+  "licenses": ["BSD-2-Clause (v86)", "GPL-3.0-or-later (RA2 VM patch)", "BSD-3-Clause (SoftFloat and Zstandard)", "MIT (retained upstream floppy notice)"]
+}

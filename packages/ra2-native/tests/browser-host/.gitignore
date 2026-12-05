@@ -1,0 +1,2 @@
+# Keep local reports, failure evidence, screenshots and authored invalid-input fixtures on disk, not in source.
+artifacts/

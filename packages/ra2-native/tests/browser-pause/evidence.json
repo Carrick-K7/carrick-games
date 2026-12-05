@@ -1,0 +1,622 @@
+{
+  "schemaVersion": 1,
+  "scope": "Host presentation pause: synthetic PE/Win32 and real WebAudio only; NOT original Red Alert 2 execution",
+  "cpu": {
+    "path": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-2AoU5c/cpu.wasm",
+    "sha256": "b085b32341a4a0d8df80c60ce678f0d31cf8e224644e486339473dc219fa1fa3",
+    "bytes": 1887751
+  },
+  "browserDriver": {
+    "path": "packages/ra2-native/src/vendor/v86-browser.mjs",
+    "sha256": "bc817d2bc804ea4137a246c8f8351f57aed7ec100de3fdc5aea4ebb8590c6c4a"
+  },
+  "firmware": {
+    "path": "packages/ra2-native/src/upstream/vm86/boot.bin",
+    "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387",
+    "bytes": 65536
+  },
+  "scriptSha256": "b5f46189d65df82f825288b87c3cbc8ae9efc84f12af540c5214cda7c68b135e",
+  "node": "v24.22.1",
+  "browser": {
+    "product": "Chromium",
+    "version": "147.0.7727.15",
+    "executablePath": "/root/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "processType": "undefined",
+    "documentType": "object"
+  },
+  "url": "http://127.0.0.1:36737/",
+  "passed": 13,
+  "results": [
+    {
+      "name": "Actual PE Sleep/ticker repeated pause (slow)",
+      "passed": true,
+      "before": {
+        "counter": 1,
+        "tick": 20,
+        "instructions": 200,
+        "calls": 2,
+        "clock": 56
+      },
+      "after": {
+        "counter": 2,
+        "tick": 322,
+        "instructions": 854,
+        "calls": 4,
+        "clock": 332
+      },
+      "wallMs": 1156.4000000953674,
+      "cpuInstances": 1
+    },
+    {
+      "name": "Actual PE Sleep/ticker repeated pause (fast)",
+      "passed": true,
+      "before": {
+        "counter": 1,
+        "tick": 11,
+        "instructions": 180,
+        "calls": 2,
+        "clock": 46
+      },
+      "after": {
+        "counter": 2,
+        "tick": 312,
+        "instructions": 834,
+        "calls": 4,
+        "clock": 320
+      },
+      "wallMs": 1156.0999999046326,
+      "cpuInstances": 1
+    },
+    {
+      "name": "Busy PE MessageChannel hostYield and poll fencing",
+      "passed": true,
+      "before": {
+        "counter": 297,
+        "tick": 78,
+        "instructions": 20092,
+        "calls": 297,
+        "clock": 78
+      }
+    },
+    {
+      "name": "Pause with unresolved file IO and gated late completion",
+      "passed": true
+    },
+    {
+      "name": "Destroy with unresolved file IO and late completion",
+      "passed": true
+    },
+    {
+      "name": "Pause during startup and terminal stop fencing",
+      "passed": true
+    },
+    {
+      "name": "Destroy during source preparation",
+      "passed": true
+    },
+    {
+      "name": "Pause while real WASM initialization is held",
+      "passed": true
+    },
+    {
+      "name": "Destroy while real WASM initialization is held",
+      "passed": true
+    },
+    {
+      "name": "Destroy during delayed audio resume acknowledgement",
+      "passed": true
+    },
+    {
+      "name": "Real WebAudio static PCM cursor pause",
+      "passed": true,
+      "before": {
+        "byteLength": 441000,
+        "positionBytes": 10146,
+        "writePositionBytes": 12032,
+        "playing": true,
+        "loop": true,
+        "volume": 0,
+        "pan": 0,
+        "frequency": 22050,
+        "format": {
+          "wFormatTag": 1,
+          "nChannels": 1,
+          "nSamplesPerSec": 22050,
+          "nAvgBytesPerSec": 44100,
+          "nBlockAlign": 2,
+          "wBitsPerSample": 16,
+          "cbSize": 0
+        }
+      },
+      "after": {
+        "byteLength": 441000,
+        "positionBytes": 22054,
+        "writePositionBytes": 23808,
+        "playing": true,
+        "loop": true,
+        "volume": 0,
+        "pan": 0,
+        "frequency": 22050,
+        "format": {
+          "wFormatTag": 1,
+          "nChannels": 1,
+          "nSamplesPerSec": 22050,
+          "nAvgBytesPerSec": 44100,
+          "nBlockAlign": 2,
+          "wBitsPerSample": 16,
+          "cbSize": 0
+        }
+      }
+    },
+    {
+      "name": "Real WebAudio ScriptProcessor ring cursor pause",
+      "passed": true,
+      "before": {
+        "byteLength": 441000,
+        "positionBytes": 1698,
+        "writePositionBytes": 9088,
+        "playing": true,
+        "loop": true,
+        "volume": 0,
+        "pan": 0,
+        "frequency": 22050,
+        "format": {
+          "wFormatTag": 1,
+          "nChannels": 1,
+          "nSamplesPerSec": 22050,
+          "nAvgBytesPerSec": 44100,
+          "nBlockAlign": 2,
+          "wBitsPerSample": 16,
+          "cbSize": 0
+        }
+      },
+      "after": {
+        "byteLength": 441000,
+        "positionBytes": 13604,
+        "writePositionBytes": 21376,
+        "playing": true,
+        "loop": true,
+        "volume": 0,
+        "pan": 0,
+        "frequency": 22050,
+        "format": {
+          "wFormatTag": 1,
+          "nChannels": 1,
+          "nSamplesPerSec": 22050,
+          "nAvgBytesPerSec": 44100,
+          "nBlockAlign": 2,
+          "wBitsPerSample": 16,
+          "cbSize": 0
+        }
+      }
+    },
+    {
+      "name": "Real WebAudio AudioWorklet ring cursor pause",
+      "passed": true,
+      "before": {
+        "byteLength": 441000,
+        "positionBytes": 11474,
+        "writePositionBytes": 13312,
+        "playing": true,
+        "loop": true,
+        "volume": 0,
+        "pan": 0,
+        "frequency": 22050,
+        "format": {
+          "wFormatTag": 1,
+          "nChannels": 1,
+          "nSamplesPerSec": 22050,
+          "nAvgBytesPerSec": 44100,
+          "nBlockAlign": 2,
+          "wBitsPerSample": 16,
+          "cbSize": 0
+        }
+      },
+      "after": {
+        "byteLength": 441000,
+        "positionBytes": 23372,
+        "writePositionBytes": 24704,
+        "playing": true,
+        "loop": true,
+        "volume": 0,
+        "pan": 0,
+        "frequency": 22050,
+        "format": {
+          "wFormatTag": 1,
+          "nChannels": 1,
+          "nSamplesPerSec": 22050,
+          "nAvgBytesPerSec": 44100,
+          "nBlockAlign": 2,
+          "wBitsPerSample": 16,
+          "cbSize": 0
+        }
+      }
+    }
+  ],
+  "sourceInputs": [
+    {
+      "path": "packages/ra2-native/tests/browser-pause/entry.ts",
+      "sha256": "0a18c371c4a0627f9bdd91965a8331bdf02aa089dcca0c1595cb33bf828688c2"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/pcmStreamWorklet.js",
+      "sha256": "a23e189d97747efe1cb30f26df616c8363e108a2cc3455d4252b34d334ac3c99"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/vmCore.ts",
+      "sha256": "0ca282e19662fe5c0e803bf049816fd5d0c70e9df3fa35e8cbed7d81db0434f5"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/audio.ts",
+      "sha256": "2bc169c98eb5e358a85f54ce340b28c2df58c812c00ce48941d9185095e2fb22"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/resources/providers/memory.ts",
+      "sha256": "92a9be78d889c88cbbb59e0e96f2cdc9533cbafa263b447d40f2f282cc64a13d"
+    },
+    {
+      "path": "packages/ra2-native/src/vendor/v86-browser.mjs",
+      "sha256": "bc817d2bc804ea4137a246c8f8351f57aed7ec100de3fdc5aea4ebb8590c6c4a"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/composition.ts",
+      "sha256": "d7cc4f2c1cdd1b5758edfcb6ed6ac64935a7bd9c07195cd93650330b67af9974"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/paths.ts",
+      "sha256": "b28d7ff1ec3de5f1b28e65919cff33855dcdca98e0a510f61d33ca28c5df10be"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/dplayTransport.ts",
+      "sha256": "3ef3d8ef4617eda37e2d793834e14c0ec4a6eacaeb6d50c882d4b4175a154ef5"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/catalog.ts",
+      "sha256": "00eabfcecfe3945c53eb3cd36078bc319bf36f821069c8299b0ce2fabfa15184"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/peProbe.ts",
+      "sha256": "faa0ef9f8ec14ed35b793d24a85f2b6032d31e848ad0e3a48ca100027012b966"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/win32Shim.ts",
+      "sha256": "e329ecfc13c9986e0075c260039a08a4e49dd9c91452b8abab3b9e649dcea331"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/manifest.ts",
+      "sha256": "cd2caf2320d26c19fdb6b98338c9adce9968506a5b05cb57b80515869d3177c6"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/installation.ts",
+      "sha256": "47b3c24d7cb11d83bb231b7575a89a60b541a5f213d2154f63f25c4972e7e453"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/audio.ts",
+      "sha256": "9cdb15ace2b560ec1d3198e57332efaf3ff448a57b612152a9d19a28c960211a"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/processKernel.ts",
+      "sha256": "8b9c8e23ad1f9445eaac699862bf748faa7c0c0aa707605b3a260698a815a2a8"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/gamePerformance.ts",
+      "sha256": "280080d135ae2ccdf5043851aed2cc4296db240dbeebdd8d17b59f2c0b553479"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/fileSearch.ts",
+      "sha256": "a52f06628ec19f260761209f0ef64acd27038c7bbfa407030fba65a19173dd0f"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/debugContext.ts",
+      "sha256": "04bd65888a040c3d382660dff2909ec341cfa5217e41e7a021df776850fc3000"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/pe.ts",
+      "sha256": "dc28ebfe80b70b7dddc7f9b8b9072f83579e6d02adb3765bb2cb9a12b5310ca5"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/rangePrefetch.ts",
+      "sha256": "9efd1708331c2e18bc83772123dcb30a2b3fbf882f34492aff982be999f4ee58"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/win32.ts",
+      "sha256": "470c567c7e207e0628a61e500165f5f53502ba750a2a6f3a3c4de8210ddd98c5"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/memoryDiff.ts",
+      "sha256": "b288cff5a3dd8f6d47d3827d6c52fc4e1fce68f991c9a86c2dc6e7eba33a3290"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/clock.ts",
+      "sha256": "e9fbdd87f55f87c807cc7ee6dc3562831041b3d8b2f93ab7409c638c4c02de90"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/abi.ts",
+      "sha256": "4031905eb217aebe6ca70cd8cc82aa276c1dac7c1607d56b83bd6debd95cc998"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/runtimeHooks.ts",
+      "sha256": "0e03fc72f1a6b59d10d8598e8f0450fb7a052fbb19ad87fb2371009af50ee853"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/profile.ts",
+      "sha256": "ffbff8a3b7d4839946343faa20f2b8bdf2c85c0be040f610bf5fb3c0ca2f2e4d"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/windowsPath.ts",
+      "sha256": "febd799379879119cce1030e7cfce3ff233b9ba21dc6148fe934c5bda762ec70"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/nativeLauncher.ts",
+      "sha256": "885937b3524673039d2a5909826571851d471c5c01c46323f60d37e74cb42f94"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/winsock.ts",
+      "sha256": "04cf71d3d751a1ed63c3620aba90892001f5f94d3afb999401e61a5159fa3e5b"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/dplayWire.ts",
+      "sha256": "93ce6df3beddbb60b6d8c5ad2e422c103bdf8212e3b5b198ba807fa842c5d6f6"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/fileSearch.ts",
+      "sha256": "bb856977139ddbded522df2316619c4aabddd41a28a82f586ef2ecb9d80fb500"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/saveTransfer.ts",
+      "sha256": "668acd6c8f8ffc9daf62473f7b98b535efb9e41f8f67a4f79fa601acb07e0b33"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/processError.ts",
+      "sha256": "139ce7dd52e6606ffe01c97bf9042403802288cd11f8b02c9a86b5da38b52f8f"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/registry.ts",
+      "sha256": "118218d7526e0908dc0d1138cff42a7e7820c12fadadea3d60fd40513b661516"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/processDebugger.ts",
+      "sha256": "92b7a905057f94ed47fb32207618027badab54361bd50dccac3c8e6a13774e9f"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/adaptivePatches.ts",
+      "sha256": "3d98422eef7ecc837ec9c88b2f6eff2ee5ab90e76f90dd0d254cc8c2dec654f1"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/adaptiveRuntimeHooks.ts",
+      "sha256": "faa8bb86c771dda80a0b3bdd83e4960a7fbe81ab3d011bd2495fad82dae3a1b9"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/startupMovieSkip.ts",
+      "sha256": "74b27dfad0e73ba3077d5422dc319c51ecae82483c602af0a7e6a85252687bb0"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/gameSpeedFlag.ts",
+      "sha256": "bf82ff58616b26b18b7172427086c680cf63b7800b4e058620fe042c8a2bbbeb"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/performance.ts",
+      "sha256": "50ff2bbfd8434494d1629a3f37ba3f0db9d3a8e87247cd1500c1a7b7f6839cc5"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/abi.ts",
+      "sha256": "495866fd6444f5ba8e0c809cbc6fc530e6a1fe27960af78912f79c223ea6cf0f"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/resources/providers/overlay.ts",
+      "sha256": "c499a7bf5e721649bbe57e7e5ee95ca49103a0febf882c95d3e7fc5b29123ac1"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/processApi.ts",
+      "sha256": "1d1272fe245033c33dfde4091391b63568101755c3afb9a5c8ad153db09e140c"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/state.ts",
+      "sha256": "cc7d4ae180e8767c6d078e8287c96ede895b661777ef9f429a09809ef74f8979"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateFiles.ts",
+      "sha256": "acbe2078619e47458fd44c52404c4c7d01137525febf84e2dae396833a4e8c33"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateGuestDll.ts",
+      "sha256": "c344fcba55dcbd87ac45a66da32f1ac607edd468a72d7488fbe1ab14cd798301"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateSync.ts",
+      "sha256": "58646edb212120be5ada9290db956baea2915646d3e07a190913acc7738b1b67"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateGraphics.ts",
+      "sha256": "0b922ce980e092e3cb009dc9ac6a1b65efd92e9243ddcda63193207714104c53"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/kernel32.ts",
+      "sha256": "9e39b413352854cc04d7c21ddc39973b0bbba2c4a36ad63df84b0c7586c88f34"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/msvcrt.ts",
+      "sha256": "4151f3bdb4b74ef36a273ae66116481b43e5bd0f84b8d48237e150d178d1925e"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/user32.ts",
+      "sha256": "cfc7c97320288116c6ce5b973ae410b7376aa0552553e1d34f7f2725f9224532"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/gdi32.ts",
+      "sha256": "3f34f223c1450a5a7470a9a2bf9c4362b003bb82722b721a1e3c6224754c61a0"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/winmm.ts",
+      "sha256": "6c98b2e4569411d875f594049c5f78f3dac85b0efae04e338f9b0d59de935105"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/directx.ts",
+      "sha256": "86bfd50cdf014b27dda8534edb45efa819c8d535ce261079ee17028663c92855"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/dplayx.ts",
+      "sha256": "f146ca3e03f1f1f5f79c600ef6f7194e28e1199f8577052f8a1bfa7621c109b1"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/ole32.ts",
+      "sha256": "87101c631e0bf59e08fec8fc7fb88e2f98f11eee080fbbed974f19eb83c651b0"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/text.ts",
+      "sha256": "7fde296dee66e4704fc03ef50c1c15298159e549abff6a9b729df743a562d4ef"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/networkWire.ts",
+      "sha256": "87bca7fb36a419137ede12e33fc3269c4d2b942dae1b12925081ee23e85f06bd"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/networkTransport.ts",
+      "sha256": "986bc71fb165a29eb91d4ea864dcfb737214090b6a6ac0201ef0d14f1b4a4945"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/guestMemoryIO.ts",
+      "sha256": "56459d130c31cec7637340b84c2c79055afcadfca81e2dcab6fc2fcb7c54ab8c"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/bytes.ts",
+      "sha256": "1dd03fce0376fe662861b22a6087020e267a4f4d3ab05c32d8171cf364629ef2"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/nativeLayout.ts",
+      "sha256": "40ca2a3eacd7f0b598032b5a006a94053436b12b2f15165bbf352d747e369479"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/frameCounter.ts",
+      "sha256": "8ca4591744b180a99ef6fba582049f632fd71cae9b8143e4adcb6fcceaa85f11"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/battleStartup.ts",
+      "sha256": "37db445be1d09b0c65c1ddf59235f008c1dde5c7745277c2200473010299dfb6"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/startupTrampoline.ts",
+      "sha256": "b59009bc2f710bf453991db2796b49439a82a2c96d32a1789c67971cf34d52d4"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/nativePatches.ts",
+      "sha256": "83382f48f00c932cb7f00de11a8fa2d4eb8c696148536eb033697f81e420fc06"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/lanStartupTiming.ts",
+      "sha256": "d3c3a2d22ca04e4703321267ec749343dc99a2d48fd823378762e3d3362fe7a6"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/encoding/gbk.ts",
+      "sha256": "0bfa87406821f12c2ed1c4711d1e0140ed92e40133e37626c4f3f713ce33c689"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/network/relayWire.ts",
+      "sha256": "3cfa42a55ba18b13731f68e4251f0d548d094991aa72028acbec5058d4644141"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/index.ts",
+      "sha256": "aacc4a5eeee8b95941438a1b5841c9f925abcf828be2e60b3cb9551e5d4fd113"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/gameProfile.ts",
+      "sha256": "1cc502464b5d3bbe4ddfb8aded94ff792a78014f81a5650c26226ecc2a80516d"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/pixels.ts",
+      "sha256": "9e88e1c751e465b0bb1ca72c9293a11eb409e2fb59ccf1d074901330d55eba6a"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/guestHooks.ts",
+      "sha256": "7b1e910bb7ac021c242f80fcde2c16d7b41b0796c6d7fc32e42246358d53651d"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/keyboard.ts",
+      "sha256": "881def380b2ff23ab71b4815a0f357a5d55089909f66af384c9e3c1b0e276871"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/user32Windowing.ts",
+      "sha256": "a24e57dc04848ea7ef510ccf8f74ac166001c0b4a6b239edcfb850e83bbe7c91"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/user32MessageLoop.ts",
+      "sha256": "a9689639f549eddc0438716d4a75da246576bdbb4133046583bac0faddaeb74a"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/wsRelaySocket.ts",
+      "sha256": "e433b77b96d8f51a3778b82885e5f133e0c5225794c799fda4a9abc66efba707"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/relayClient.ts",
+      "sha256": "b7ef5dd4fff1dcac9996acd6cefe7db903eebe6c2515194c3d0cfc8fa2e43303"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/relayPort.ts",
+      "sha256": "90479e33fbf5bf863cdff75f0b550e4ee5e6baafaefc35a9ff78e54c5a0a9535"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/network/relayAddress.ts",
+      "sha256": "888b9fc7a4f0094fc36ae25f19bada29587cb30ad5ce0e1146388b2a55f88270"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/scrollbar.ts",
+      "sha256": "cd40ce32be8adc3cbf0f75d5fce5830389a4b4f1eb55b4eb5d8c100afda4ae69"
+    }
+  ],
+  "transportChecks": [
+    {
+      "route": "/__cpu.wasm",
+      "status": 200,
+      "contentType": "application/wasm",
+      "sha256": "b085b32341a4a0d8df80c60ce678f0d31cf8e224644e486339473dc219fa1fa3",
+      "passed": true
+    },
+    {
+      "route": "/__firmware.bin",
+      "status": 200,
+      "contentType": "application/octet-stream",
+      "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387",
+      "passed": true
+    },
+    {
+      "route": "/__cpu.wasm?unexpected=1",
+      "status": 404,
+      "passed": true
+    },
+    {
+      "route": "/@fs/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-2AoU5c/cpu.wasm",
+      "status": 403,
+      "passed": true
+    }
+  ],
+  "cleanup": {
+    "browserClosed": true,
+    "viteClosed": true,
+    "serverClosed": true
+  },
+  "limits": [
+    "Synthetic 32MiB test configuration only, not RA2 640MiB gameplay",
+    "No original game EXE/resources, no filesystem upload, no external runtime download",
+    "Audio coverage: real static PCM, ScriptProcessor and AudioWorklet ring cursors; not original RA2 audio timing or perceptual listening",
+    "No original RA2 manual-pause gameplay, hardware RTC/TSC freeze, native frame or full Win32 compatibility claim",
+    "No production service, DSH GUI, package install, host configuration, commit, push or deployment"
+  ],
+  "verifiedAt": "2026-10-31T22:52:55+08:00",
+  "rawReport": "packages/ra2-native/tests/browser-pause/artifacts/run-OfBDoR/report.json",
+  "rawReportSha256": "35b79f6fa02c43480f00e6615cb804762452036da694f8837f6af96aef11a367",
+  "pageErrors": [],
+  "deniedRequests": [],
+  "unitVerification": {
+    "command": "npx vitest run packages/ra2-native/tests/nativePause.test.ts packages/ra2-native/tests/nativePauseAudio.test.ts packages/ra2-native/tests/upstreamInventory.test.ts",
+    "passed": 11,
+    "pauseTests": 7,
+    "inventoryTests": 4
+  },
+  "typecheck": {
+    "compilerOptions": "unchanged repository ES2020 strict noEmit",
+    "roots": 108,
+    "diagnostics": 0,
+    "scope": "native src plus the three new pause TypeScript test roots"
+  }
+}

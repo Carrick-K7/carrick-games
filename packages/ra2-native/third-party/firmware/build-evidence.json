@@ -1,0 +1,688 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-10-31T23:01:11.791Z",
+  "title": "Original firmware reproduced twice from unchanged corresponding assembly",
+  "result": "byte-identical",
+  "source": {
+    "repository": "https://github.com/ra2-games/ra2",
+    "revision": "fc4dd415628216e21e09e80d233ba228692b12dc",
+    "localCheckout": "/root/projects/red-homestead-native-reference/ra2-vm",
+    "relevantGitStatus": "",
+    "originalCommand": "nasm -f bin -o src/vm86/boot.bin src/vm86/boot.asm",
+    "commandSource": {
+      "path": "/root/projects/red-homestead-native-reference/ra2-vm/package.json",
+      "bytes": 5841,
+      "sha256": "2e89b766b3a6ebec274ae9baf10b723d8f137a25899aedadc940b5c9530f7848",
+      "line": 26
+    },
+    "instructionSource": {
+      "path": "/root/projects/red-homestead-native-reference/ra2-vm/docs/TESTING.md",
+      "bytes": 51444,
+      "sha256": "dbae896289410f1d9a048c533b7b218027a3a5dd6487b08ea7a30831b32bb557",
+      "line": 17
+    },
+    "license": "GPL-3.0-or-later",
+    "originalAssembly": {
+      "path": "/root/projects/red-homestead-native-reference/ra2-vm/src/vm86/boot.asm",
+      "bytes": 11780,
+      "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+    },
+    "originalFirmware": {
+      "path": "/root/projects/red-homestead-native-reference/ra2-vm/src/vm86/boot.bin",
+      "bytes": 65536,
+      "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+    }
+  },
+  "toolchain": {
+    "package": "nasm",
+    "version": "2.16.01-1build1",
+    "architecture": "amd64",
+    "indexMetadataCommand": "apt-cache show nasm=2.16.01-1build1",
+    "indexMetadata": "Package: nasm\nArchitecture: amd64\nVersion: 2.16.01-1build1\nPriority: optional\nSection: universe/devel\nOrigin: Ubuntu\nMaintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>\nOriginal-Maintainer: Anibal Monsalve Salazar <anibal@debian.org>\nBugs: https://bugs.launchpad.net/ubuntu/+filebug\nInstalled-Size: 3327\nDepends: dpkg (>= 1.15.4) | install-info, libc6 (>= 2.38)\nFilename: pool/universe/n/nasm/nasm_2.16.01-1build1_amd64.deb\nSize: 458884\nMD5sum: 86d3324a7b42f60b1d2ce7e3fc987b62\nSHA1: 608dcdf8c780c889ecbd393971edcc9aaba9e739\nSHA256: 22eede0f2dd62343b0298182f62f7485704fe02f166395b02c92a8883377e0b3\nSHA512: aa67c3e22d83dc50ecaa9359f3cab8caecd31c6cb9b4164dc1d3a11fdbc424b3240c33b377d038c3c1d761ee65498d43fedeaf5cb19ebdbbce51becc846ce960\nHomepage: http://www.nasm.us/\nDescription-en: General-purpose x86 assembler\n Netwide Assembler.  NASM will currently output flat-form binary files,\n a.out, COFF and ELF Unix object files, and Microsoft 16-bit DOS and\n Win32 object files.\n .\n Also included is NDISASM, a prototype x86 binary-file disassembler\n which uses the same instruction table as NASM.\n .\n NASM is released under the GNU Lesser General Public License (LGPL).\nDescription-md5: bc3dcab1162eb9b0f97c24bb0f3a90d0\n\n",
+    "indexMetadataFile": {
+      "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/apt-cache-show.txt",
+      "bytes": 1234,
+      "sha256": "5f6df09cedf8f1cfb5cc24dd57bb7f274a6f909d528cb2c68fd0f383ab7d44d5"
+    },
+    "indexPolicy": "nasm:\n  Installed: (none)\n  Candidate: 2.16.01-1build1\n  Version table:\n     2.16.01-1build1 500\n        500 http://archive.ubuntu.com/ubuntu noble/universe amd64 Packages\n",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/n/nasm/nasm_2.16.01-1build1_amd64.deb",
+    "downloadOptions": [
+      "--fail",
+      "--show-error",
+      "--location",
+      "--proto",
+      "=https",
+      "--proto-redir",
+      "=https",
+      "--tlsv1.2",
+      "--connect-timeout",
+      "20",
+      "--max-time",
+      "120"
+    ],
+    "downloadResult": "effective_url=https://archive.ubuntu.com/ubuntu/pool/universe/n/nasm/nasm_2.16.01-1build1_amd64.deb\nhttp_code=200\nssl_verify_result=0\nsize_download=458884\n",
+    "downloadHeaders": "HTTP/1.1 200 OK\r\nDate: Sat, 31 Oct 2026 22:58:31 GMT\r\nServer: Apache/2.4.52 (Ubuntu)\r\nLast-Modified: Mon, 22 Apr 2024 11:47:57 GMT\r\nETag: \"70084-616ae023813ff\"\r\nAccept-Ranges: bytes\r\nContent-Length: 458884\r\nCache-Control: max-age=86400\r\nContent-Type: application/vnd.debian.binary-package\r\n\r\n",
+    "packageIdentity": {
+      "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/nasm_2.16.01-1build1_amd64.deb",
+      "bytes": 458884,
+      "sha256": "22eede0f2dd62343b0298182f62f7485704fe02f166395b02c92a8883377e0b3"
+    },
+    "sha256AndSizeMatchedCachedIndexBeforeExtraction": true,
+    "extraction": [
+      "dpkg-deb",
+      "--extract",
+      "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/nasm_2.16.01-1build1_amd64.deb",
+      "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root"
+    ],
+    "nasm": {
+      "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+      "bytes": 1944312,
+      "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9",
+      "version": "NASM version 2.16.01"
+    },
+    "copyright": {
+      "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/share/doc/nasm/copyright",
+      "bytes": 3046,
+      "sha256": "cc42d1d93aedec675ce979cd2a7ae6ad280219be43f63683dfc96388b8c5cc81"
+    },
+    "hostNasmInstalled": false,
+    "trustLimit": "Existing local apt-cache metadata plus official HTTPS with normal certificate validation; no apt refresh or independent InRelease signature revalidation in this task."
+  },
+  "invocations": [
+    {
+      "argv": [
+        "/usr/local/bin/node",
+        "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+        "--nasm",
+        "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "--outdir",
+        "/root/projects/red-homestead-native-reference/firmware-build/baseline-a"
+      ],
+      "callerNasmEnv": null,
+      "note": "Normal invocation."
+    },
+    {
+      "argv": [
+        "/usr/local/bin/node",
+        "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+        "--nasm",
+        "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "--outdir",
+        "/root/projects/red-homestead-native-reference/firmware-build/baseline-b"
+      ],
+      "callerNasmEnv": "-DUNTRUSTED_CALLER_ENV=1 -f elf64",
+      "note": "Caller NASMENV intentionally supplied; excluded from assembler environment."
+    }
+  ],
+  "runs": [
+    {
+      "manifest": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a/build.json",
+        "bytes": 3992,
+        "sha256": "5bfc7b342547e1295f20a4f47d3b4c03e4081750b7a30a4b22d08fca82717d46"
+      },
+      "record": {
+        "schemaVersion": 1,
+        "purpose": "firmware-assembly-rebuild-only",
+        "startedAt": "2026-10-31T22:59:19.578Z",
+        "repositoryRoot": "/root/projects/carrick-games-red-homestead-native",
+        "requestedOutdir": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a",
+        "outdir": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a",
+        "nodeVersion": "v24.22.1",
+        "platform": "linux",
+        "architecture": "x64",
+        "tool": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+          "bytes": 8254,
+          "sha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a"
+        },
+        "environment": {
+          "LANG": "C",
+          "LC_ALL": "C",
+          "TZ": "UTC"
+        },
+        "source": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+          "bytes": 11780,
+          "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+        },
+        "reference": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+          "bytes": 65536,
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        "sourceSnapshot": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a/boot.asm",
+          "bytes": 11780,
+          "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+        },
+        "nasm": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "bytes": 1944312,
+          "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9",
+          "version": "NASM version 2.16.01"
+        },
+        "expectedBytes": 65536,
+        "gameExecuted": false,
+        "originalFirmwareWritten": false,
+        "versionCommand": {
+          "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "argv": [
+            "-v"
+          ],
+          "cwd": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a",
+          "startedAt": "2026-10-31T22:59:19.579Z",
+          "finishedAt": "2026-10-31T22:59:19.584Z",
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "NASM version 2.16.01\n",
+          "stderr": ""
+        },
+        "assemblyCommand": {
+          "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "argv": [
+            "-f",
+            "bin",
+            "-o",
+            "boot.bin",
+            "boot.asm"
+          ],
+          "cwd": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a",
+          "startedAt": "2026-10-31T22:59:19.584Z",
+          "finishedAt": "2026-10-31T22:59:19.614Z",
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "",
+          "stderr": ""
+        },
+        "output": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-build/baseline-a/boot.bin",
+          "bytes": 65536,
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        "comparison": {
+          "equal": true,
+          "differingBytes": 0,
+          "firstDifference": null,
+          "samples": []
+        },
+        "after": {
+          "source": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+            "bytes": 11780,
+            "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+          },
+          "reference": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+            "bytes": 65536,
+            "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+          },
+          "nasm": {
+            "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+            "bytes": 1944312,
+            "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9"
+          }
+        },
+        "inputsUnchanged": true,
+        "success": true,
+        "finishedAt": "2026-10-31T22:59:19.625Z"
+      }
+    },
+    {
+      "manifest": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b/build.json",
+        "bytes": 3992,
+        "sha256": "8003553b78825e842bf0cb559bad86a33491c7dc2f939364e25166e7949491d5"
+      },
+      "record": {
+        "schemaVersion": 1,
+        "purpose": "firmware-assembly-rebuild-only",
+        "startedAt": "2026-10-31T22:59:19.683Z",
+        "repositoryRoot": "/root/projects/carrick-games-red-homestead-native",
+        "requestedOutdir": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b",
+        "outdir": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b",
+        "nodeVersion": "v24.22.1",
+        "platform": "linux",
+        "architecture": "x64",
+        "tool": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+          "bytes": 8254,
+          "sha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a"
+        },
+        "environment": {
+          "LANG": "C",
+          "LC_ALL": "C",
+          "TZ": "UTC"
+        },
+        "source": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+          "bytes": 11780,
+          "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+        },
+        "reference": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+          "bytes": 65536,
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        "sourceSnapshot": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b/boot.asm",
+          "bytes": 11780,
+          "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+        },
+        "nasm": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "bytes": 1944312,
+          "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9",
+          "version": "NASM version 2.16.01"
+        },
+        "expectedBytes": 65536,
+        "gameExecuted": false,
+        "originalFirmwareWritten": false,
+        "versionCommand": {
+          "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "argv": [
+            "-v"
+          ],
+          "cwd": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b",
+          "startedAt": "2026-10-31T22:59:19.684Z",
+          "finishedAt": "2026-10-31T22:59:19.689Z",
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "NASM version 2.16.01\n",
+          "stderr": ""
+        },
+        "assemblyCommand": {
+          "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "argv": [
+            "-f",
+            "bin",
+            "-o",
+            "boot.bin",
+            "boot.asm"
+          ],
+          "cwd": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b",
+          "startedAt": "2026-10-31T22:59:19.690Z",
+          "finishedAt": "2026-10-31T22:59:19.715Z",
+          "status": 0,
+          "signal": null,
+          "error": null,
+          "stdout": "",
+          "stderr": ""
+        },
+        "output": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-build/baseline-b/boot.bin",
+          "bytes": 65536,
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        "comparison": {
+          "equal": true,
+          "differingBytes": 0,
+          "firstDifference": null,
+          "samples": []
+        },
+        "after": {
+          "source": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+            "bytes": 11780,
+            "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+          },
+          "reference": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+            "bytes": 65536,
+            "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+          },
+          "nasm": {
+            "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+            "bytes": 1944312,
+            "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9"
+          }
+        },
+        "inputsUnchanged": true,
+        "success": true,
+        "finishedAt": "2026-10-31T22:59:19.722Z"
+      }
+    }
+  ],
+  "independentComparisons": [
+    {
+      "command": [
+        "cmp",
+        "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+        "/root/projects/red-homestead-native-reference/firmware-build/baseline-a/boot.bin"
+      ],
+      "status": 0
+    },
+    {
+      "command": [
+        "cmp",
+        "/root/projects/red-homestead-native-reference/firmware-build/baseline-a/boot.bin",
+        "/root/projects/red-homestead-native-reference/firmware-build/baseline-b/boot.bin"
+      ],
+      "status": 0
+    }
+  ],
+  "safety": {
+    "schemaVersion": 1,
+    "time": "2026-10-31T22:59:48.893Z",
+    "toolSha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a",
+    "cases": [
+      {
+        "name": "existing-successful-output",
+        "args": [
+          "--nasm",
+          "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "--outdir",
+          "/root/projects/red-homestead-native-reference/firmware-build/baseline-a"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: Refusing existing outdir: /root/projects/red-homestead-native-reference/firmware-build/baseline-a\n",
+        "passed": true
+      },
+      {
+        "name": "unknown-directory",
+        "args": [
+          "--nasm",
+          "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "--outdir",
+          "/root/projects/red-homestead-native-reference/firmware-build/safety/unknown-directory"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: Refusing existing outdir: /root/projects/red-homestead-native-reference/firmware-build/safety/unknown-directory\n",
+        "passed": true
+      },
+      {
+        "name": "symlink-directory",
+        "args": [
+          "--nasm",
+          "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "--outdir",
+          "/root/projects/red-homestead-native-reference/firmware-build/safety/symlink-directory"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: Refusing existing outdir: /root/projects/red-homestead-native-reference/firmware-build/safety/symlink-directory\n",
+        "passed": true
+      },
+      {
+        "name": "relative-nasm",
+        "args": [
+          "--nasm",
+          "nasm",
+          "--outdir",
+          "/root/projects/red-homestead-native-reference/firmware-build/safety/relative-nasm"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: --nasm must be an explicit absolute path\n",
+        "passed": true
+      },
+      {
+        "name": "missing-nasm",
+        "args": [
+          "--outdir",
+          "/root/projects/red-homestead-native-reference/firmware-build/safety/missing-nasm"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: --nasm must be an explicit absolute path\n",
+        "passed": true
+      },
+      {
+        "name": "unknown-option",
+        "args": [
+          "--force",
+          "yes",
+          "--nasm",
+          "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "--outdir",
+          "/root/projects/red-homestead-native-reference/firmware-build/safety/unknown-option"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: Unknown, duplicate or incomplete argument: --force\nUsage: node packages/ra2-native/tools/build-firmware.mjs \\\n  --nasm /absolute/path/to/nasm --outdir /absolute/new/external/directory\n\nBoth options are required; no PATH lookup, downloads or dependency installation.\nThe outdir must not exist, its parent must exist, and it must be outside this repository.\nAssembles a byte-exact snapshot of the current single-file boot.asm using -f bin.\nRetains source, output, logs and build.json; never updates the reference boot.bin.\nExit 0 requires a 65536-byte output exactly matching the current reference and stable inputs.\nMismatch or assembler failure exits nonzero and preserves the artifacts and differences.\nChanged firmware is still assembled, but a stale reference produces a deliberate nonzero exit.\n\n",
+        "passed": true
+      },
+      {
+        "name": "repository-output",
+        "args": [
+          "--nasm",
+          "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "--outdir",
+          "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/firmware-safety-output-must-not-exist"
+        ],
+        "status": 1,
+        "stdout": "",
+        "stderr": "Firmware build refused: Refusing in-repository outdir: /root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/firmware-safety-output-must-not-exist\n",
+        "passed": true
+      },
+      {
+        "name": "failed-version-retains-failure-evidence",
+        "status": 1,
+        "evidence": {
+          "schemaVersion": 1,
+          "purpose": "firmware-assembly-rebuild-only",
+          "startedAt": "2026-10-31T22:59:48.876Z",
+          "repositoryRoot": "/root/projects/carrick-games-red-homestead-native",
+          "requestedOutdir": "/root/projects/red-homestead-native-reference/firmware-build/safety/not-nasm",
+          "outdir": "/root/projects/red-homestead-native-reference/firmware-build/safety/not-nasm",
+          "nodeVersion": "v24.22.1",
+          "platform": "linux",
+          "architecture": "x64",
+          "tool": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+            "bytes": 8254,
+            "sha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a"
+          },
+          "environment": {
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TZ": "UTC"
+          },
+          "source": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+            "bytes": 11780,
+            "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+          },
+          "reference": {
+            "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+            "bytes": 65536,
+            "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+          },
+          "sourceSnapshot": {
+            "path": "/root/projects/red-homestead-native-reference/firmware-build/safety/not-nasm/boot.asm",
+            "bytes": 11780,
+            "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+          },
+          "nasm": {
+            "path": "/usr/bin/false",
+            "bytes": 26936,
+            "sha256": "e51fc98d1215569a555c03c991835c234d6f05ded01a23ae99a33b8854270e86"
+          },
+          "expectedBytes": 65536,
+          "gameExecuted": false,
+          "originalFirmwareWritten": false,
+          "versionCommand": {
+            "executable": "/usr/bin/false",
+            "argv": [
+              "-v"
+            ],
+            "cwd": "/root/projects/red-homestead-native-reference/firmware-build/safety/not-nasm",
+            "startedAt": "2026-10-31T22:59:48.876Z",
+            "finishedAt": "2026-10-31T22:59:48.880Z",
+            "status": 1,
+            "signal": null,
+            "error": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "success": false,
+          "failure": "Explicit executable failed the NASM version check",
+          "finishedAt": "2026-10-31T22:59:48.880Z"
+        },
+        "passed": true
+      }
+    ],
+    "originalUnchanged": true,
+    "priorArtifactsUnchanged": true,
+    "unknownSentinelUnchanged": true,
+    "gameExecuted": false,
+    "note": "Only explicit NASM tool and /usr/bin/false version failure were executed; no firmware or original program execution."
+  },
+  "safetyScript": {
+    "path": "/root/projects/red-homestead-native-reference/firmware-build/verify-tool-safety.mjs",
+    "bytes": 4339,
+    "sha256": "2731663ed7cbfaa9970c2cb95c19179252dbece0030a636e6199967d66d120cf"
+  },
+  "scope": {
+    "allowedRepositoryWrites": [
+      "packages/ra2-native/tools/build-firmware.mjs",
+      "packages/ra2-native/third-party/firmware/"
+    ],
+    "ownedFilesExceptThisEvidence": [
+      {
+        "path": "packages/ra2-native/tools/build-firmware.mjs",
+        "bytes": 8254,
+        "sha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a"
+      },
+      {
+        "path": "packages/ra2-native/third-party/firmware/PROVENANCE.md",
+        "bytes": 5748,
+        "sha256": "d45cdf0c1e5bbbcaa1c967c7bece7e1d3d55a5296a8127099729eda9ee17b3c6"
+      },
+      {
+        "path": "packages/ra2-native/third-party/firmware/BUILD.md",
+        "bytes": 5873,
+        "sha256": "e48ec2a800a63796746b0d3be55160bc562eaf25aca4fe23618cbb00b2474ec3"
+      },
+      {
+        "path": "packages/ra2-native/third-party/firmware/LICENSE.md",
+        "bytes": 1919,
+        "sha256": "834a0bb38bf7db2647e968ce06e1476235385d911d39f6d044bf43b1bce57211"
+      },
+      {
+        "path": "packages/ra2-native/third-party/firmware/NASM-COPYRIGHT.txt",
+        "bytes": 3046,
+        "sha256": "cc42d1d93aedec675ce979cd2a7ae6ad280219be43f63683dfc96388b8c5cc81"
+      }
+    ],
+    "externalWrites": [
+      "/root/projects/red-homestead-native-reference/firmware-build",
+      "/root/projects/red-homestead-native-reference/firmware-toolchain"
+    ],
+    "before": {
+      "time": "2026-10-31T22:58:27.463Z",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha256": "6385e9f81eb397474ab6e7ae76902befbe1faa364898ebebd22412acbaccdf4f"
+        },
+        {
+          "path": "DESIGN.md",
+          "sha256": "56bc30c5c9c2e8038bfbc39ae561f2922eaa5cad35b31e8d9fd0aa216f40d5b5"
+        },
+        {
+          "path": "package.json",
+          "sha256": "7d2a8dd541e1a589b377311fb2d5d2c4e9c6069335a2f4521bb272e779a216db"
+        },
+        {
+          "path": "package-lock.json",
+          "sha256": "a908bf9cb0320958a2b5f426407eb86ad3e3ffd2bcb30039fb26b3a1498f3c11"
+        },
+        {
+          "path": "packages/ra2-native/src/upstream/vm86/boot.asm",
+          "sha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6"
+        },
+        {
+          "path": "packages/ra2-native/src/upstream/vm86/boot.bin",
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        {
+          "path": "packages/ra2-native/third-party/ra2vm/SOURCE_MANIFEST.json",
+          "sha256": "4298efae53c5aeea7f9c553a27520e90398bf4e6fe7eb8455887a2d5838b6900"
+        },
+        {
+          "path": "packages/ra2-native/third-party/ra2vm/MODIFICATIONS.md",
+          "sha256": "028c6c63074c36e83bbde23cda035b935f928a3ec4a5f0579732123ef7058766"
+        }
+      ],
+      "gitStatus": " M AGENTS.md\n M DESIGN.md\n M package-lock.json\n?? packages/ra2-native/\n"
+    },
+    "after": {
+      "time": "2026-10-31T23:01:11.774Z",
+      "compared": [
+        {
+          "path": "AGENTS.md",
+          "beforeSha256": "6385e9f81eb397474ab6e7ae76902befbe1faa364898ebebd22412acbaccdf4f",
+          "afterSha256": "6385e9f81eb397474ab6e7ae76902befbe1faa364898ebebd22412acbaccdf4f",
+          "unchanged": true
+        },
+        {
+          "path": "DESIGN.md",
+          "beforeSha256": "56bc30c5c9c2e8038bfbc39ae561f2922eaa5cad35b31e8d9fd0aa216f40d5b5",
+          "afterSha256": "56bc30c5c9c2e8038bfbc39ae561f2922eaa5cad35b31e8d9fd0aa216f40d5b5",
+          "unchanged": true
+        },
+        {
+          "path": "package.json",
+          "beforeSha256": "7d2a8dd541e1a589b377311fb2d5d2c4e9c6069335a2f4521bb272e779a216db",
+          "afterSha256": "7d2a8dd541e1a589b377311fb2d5d2c4e9c6069335a2f4521bb272e779a216db",
+          "unchanged": true
+        },
+        {
+          "path": "package-lock.json",
+          "beforeSha256": "a908bf9cb0320958a2b5f426407eb86ad3e3ffd2bcb30039fb26b3a1498f3c11",
+          "afterSha256": "a908bf9cb0320958a2b5f426407eb86ad3e3ffd2bcb30039fb26b3a1498f3c11",
+          "unchanged": true
+        },
+        {
+          "path": "packages/ra2-native/src/upstream/vm86/boot.asm",
+          "beforeSha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6",
+          "afterSha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6",
+          "unchanged": true
+        },
+        {
+          "path": "packages/ra2-native/src/upstream/vm86/boot.bin",
+          "beforeSha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387",
+          "afterSha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387",
+          "unchanged": true
+        },
+        {
+          "path": "packages/ra2-native/third-party/ra2vm/SOURCE_MANIFEST.json",
+          "beforeSha256": "4298efae53c5aeea7f9c553a27520e90398bf4e6fe7eb8455887a2d5838b6900",
+          "afterSha256": "4298efae53c5aeea7f9c553a27520e90398bf4e6fe7eb8455887a2d5838b6900",
+          "unchanged": true
+        },
+        {
+          "path": "packages/ra2-native/third-party/ra2vm/MODIFICATIONS.md",
+          "beforeSha256": "028c6c63074c36e83bbde23cda035b935f928a3ec4a5f0579732123ef7058766",
+          "afterSha256": "028c6c63074c36e83bbde23cda035b935f928a3ec4a5f0579732123ef7058766",
+          "unchanged": true
+        }
+      ],
+      "gitStatus": " M AGENTS.md\n M DESIGN.md\n M package-lock.json\n?? packages/ra2-native/\n",
+      "note": "Baseline includes pre-existing parent work. Hash comparison is only for these named files; concurrent unrelated edits are not attributed to this subtask."
+    },
+    "noSourceWrites": true,
+    "noRootDocsPackageOrLockWrites": true,
+    "noManifestOrModificationRecordWrites": true,
+    "noRuntimeDependenciesInstalled": true,
+    "noHostPackageInstall": true,
+    "noHostPermissionsOrCaProfileServiceChanges": true,
+    "noCleanupOrDeletion": true,
+    "noCommitPushDeploy": true,
+    "backgroundJobsStarted": 0
+  },
+  "limitations": [
+    "No firmware execution",
+    "No synthetic guest execution",
+    "No original game program execution",
+    "No TLS/thread implementation",
+    "No future modified-firmware behavior validation",
+    "No publication or corresponding-source distribution closure claim"
+  ]
+}

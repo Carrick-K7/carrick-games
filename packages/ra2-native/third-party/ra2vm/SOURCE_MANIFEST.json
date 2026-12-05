@@ -1,0 +1,928 @@
+{
+  "schemaVersion": 1,
+  "upstream": "https://github.com/ra2-games/ra2",
+  "revision": "fc4dd415628216e21e09e80d233ba228692b12dc",
+  "modifiedDate": "2026-11-01",
+  "license": "GPL-3.0-or-later",
+  "files": [
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/audio.ts",
+      "upstreamPath": "src/adapter/audio.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9c8aaf5f846b089961fa17dae19667e2f330afe86454db78a850453d8dfe30f6",
+      "sha256": "2bc169c98eb5e358a85f54ce340b28c2df58c812c00ce48941d9185095e2fb22",
+      "modified": true,
+      "changes": "Inject optional per-instance workletUrl instead of import.meta.url asset resolution; use existing ScriptProcessor fallback when no worklet URL is supplied. Add serialized AudioContext presentation suspension/resumption, freeze native PCM device/write cursor snapshots, preserve guest playing state, and fence gesture unlock and late worklet initialization."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/fileSearch.ts",
+      "upstreamPath": "src/adapter/fileSearch.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "a52f06628ec19f260761209f0ef64acd27038c7bbfa407030fba65a19173dd0f",
+      "sha256": "bb60b27f89cc3b036bd5f03288b4db652e950eb4144b7b57477e92bfe139d8bf",
+      "modified": true,
+      "changes": "Read bounded full SAV container metadata when the prefix lacks the actual embedded FILETIME; preserve sparse access for other files and leave unsupported/unknown dates unknown."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/gamePerformance.ts",
+      "upstreamPath": "src/adapter/gamePerformance.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "280080d135ae2ccdf5043851aed2cc4296db240dbeebdd8d17b59f2c0b553479",
+      "sha256": "280080d135ae2ccdf5043851aed2cc4296db240dbeebdd8d17b59f2c0b553479",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/memRecord.ts",
+      "upstreamPath": "src/adapter/memRecord.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "07b166ab55e24293bba2feeb2eedbe4644c97661ed550e9636c5ab638b8418b3",
+      "sha256": "07b166ab55e24293bba2feeb2eedbe4644c97661ed550e9636c5ab638b8418b3",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/pcmStreamWorklet.js",
+      "upstreamPath": "src/adapter/pcmStreamWorklet.js",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "a23e189d97747efe1cb30f26df616c8363e108a2cc3455d4252b34d334ac3c99",
+      "sha256": "a23e189d97747efe1cb30f26df616c8363e108a2cc3455d4252b34d334ac3c99",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/rangePrefetch.ts",
+      "upstreamPath": "src/adapter/rangePrefetch.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9efd1708331c2e18bc83772123dcb30a2b3fbf882f34492aff982be999f4ee58",
+      "sha256": "9efd1708331c2e18bc83772123dcb30a2b3fbf882f34492aff982be999f4ee58",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/saveTransfer.ts",
+      "upstreamPath": "src/adapter/saveTransfer.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "668acd6c8f8ffc9daf62473f7b98b535efb9e41f8f67a4f79fa601acb07e0b33",
+      "sha256": "a68e7d5804455fa0806af4a2d516b2759dfee0d4b497b1a781cd7983193960d1",
+      "modified": true,
+      "changes": "Read actual guest-written last save time FILETIME from standard CFB root stream as well as bounded legacy SGBYSTG1; never substitute a guessed filesystem time."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/vmCore.ts",
+      "upstreamPath": "src/adapter/vmCore.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "3dd9c6d9658b6ed102b9208c3ab9de001fb77ff81fc5b5055c372a873fd1d0cb",
+      "sha256": "e8d472d1376ac9e5a1b0c3f121c560c36e2afcea93a9d59c11c7ace3102fa018",
+      "modified": true,
+      "changes": "Bind V86 to the parent-owned relative browser module and require platform wasmUrl/firmwareUrl. Add acknowledged same-instance host presentation pause with CPU/clock/audio fences, gated asynchronous hypercall IO and timer continuations, terminal stop/destroy guards, launcher propagation and pause-excluding startup watchdog, plus cancellable startup waits and immediate pending-initialization destruction through the generated binding, without waiting for ready. Preserve error/cancellation cleanup of platform files/audio, firmware-only fetchBytes compatibility, PE bytes, game manual pause and native protection behavior. Load the actual supplied static native DLL dependency graph before entry, pass owned image/stack/region metadata, and inject a lifecycle-fenced genuine v86 JIT invalidation capability; no original program checks or DLL initialization are synthesized. Reuse successful immutable mounts by exact provider/path/revision; invalidate on source/mount/write changes and fence late reads/errors/ranges. Preserve mutable save/INI/working reads and true missing-file results without negative-cache poisoning. Await an explicitly owned per-call file receipt before returning to the guest; fence provider/lifecycle/call epochs and pause/destroy, drain real transactions without fictional rollback."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/vmDiagnostics.ts",
+      "upstreamPath": "src/adapter/vmDiagnostics.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "1f13cddbcc00eb8a91c99f489e471a9bdb714f6fc3fa57c62a92a522ffeccfb7",
+      "sha256": "1f13cddbcc00eb8a91c99f489e471a9bdb714f6fc3fa57c62a92a522ffeccfb7",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/adapter/vmShell.ts",
+      "upstreamPath": "src/adapter/vmShell.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "7b3fb2776a24acb1519edb5e010a1a5694ae69c804395dc5b67bc12540992da6",
+      "sha256": "447ec809dc97198da0c0540f6051efcbb55fd12f0834ab61d7180c9dc255f2ef",
+      "modified": true,
+      "changes": "Declare asynchronous setPresentationPaused capability with CPU, Win32 game-clock and native-audio acknowledgement semantics."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/app/session/runtime.ts",
+      "upstreamPath": "src/app/session/runtime.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "d16a715764308af8a95aff66c051e4c0c56554933b2c38921d70073220d66e47",
+      "sha256": "d16a715764308af8a95aff66c051e4c0c56554933b2c38921d70073220d66e47",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/app/session/runtimeEvents.ts",
+      "upstreamPath": "src/app/session/runtimeEvents.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "7aff79e972337311b8ad2f864b2289a1047d4bdf521c4948302032fd6c336c0d",
+      "sha256": "7aff79e972337311b8ad2f864b2289a1047d4bdf521c4948302032fd6c336c0d",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/catalog.ts",
+      "upstreamPath": "src/games/catalog.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "b66976d5f228d368e38e4d2fb739dcc0d199b369557757f23d4c5008885071dc",
+      "sha256": "00eabfcecfe3945c53eb3cd36078bc319bf36f821069c8299b0ce2fabfa15184",
+      "modified": true,
+      "changes": "Remove YR/MO imports and catalog definitions; SupportedGameId is RA2-only. Preserve the real 640MiB guest/mirror/heap layout and RA2 ABI."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/control.ts",
+      "upstreamPath": "src/games/control.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "f8f541f8e2dae28e132209a9bac93b715bc13f5a4124db1a558b3e1a1aeb3cbc",
+      "sha256": "8ecdfc03b65398318a069607c229ab0d3964800c2d98b945ce21239e6e732b95",
+      "modified": true,
+      "changes": "Resolve BattleResult through a local pure contract instead of the external AI/control workspace."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/controlContracts.ts",
+      "upstreamPath": ".agents/skills/ra2-battle-control/scripts/contracts.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9d521389e3e26dbb7a6ef6bb4f48372be6c857a91af16dcda018ea6327f7651f",
+      "sha256": "3d92b73bc2b5dac1293be0a13e661371881a78a55dfcd5a8b54400f0c1701c6c",
+      "modified": true,
+      "changes": "Extract only the unchanged BattleResult interface from upstream control contracts; omit agent/control runtime and other observation types."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/discovery.ts",
+      "upstreamPath": "src/games/discovery.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "ff8850b44889d8518045d7366675deb9cd8f07ad38d667b561c10528dc6c868c",
+      "sha256": "ff8850b44889d8518045d7366675deb9cd8f07ad38d667b561c10528dc6c868c",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/gameSpeed.ts",
+      "upstreamPath": "src/games/gameSpeed.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "52569e31bd9a6bd341ba497ef5b7fe78edd17e5418f583603ab264e733e8053b",
+      "sha256": "f02730141840d0128ef74fbf8824f4cc1f7edbd480057461d35e56d07f9568e6",
+      "modified": true,
+      "changes": "ES2020 compatibility: replace final-element Array.at(-1) with length-minus-one indexing; optional INI helper remains uncalled by default composition."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/manifest.ts",
+      "upstreamPath": "src/games/manifest.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "605ab0773475525ec262e93b6c10e7a6716381a175cf4228c104b69f9203b913",
+      "sha256": "cd2caf2320d26c19fdb6b98338c9adce9968506a5b05cb57b80515869d3177c6",
+      "modified": true,
+      "changes": "Retain only RA2 startup/resource manifest and update scope comments; no YR/MO files are required."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/performance.ts",
+      "upstreamPath": "src/games/performance.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "f01d8bbf45e7d07cd12b9aff1bc70999d6e599d8557c67033d1e2faa6e128ee3",
+      "sha256": "f01d8bbf45e7d07cd12b9aff1bc70999d6e599d8557c67033d1e2faa6e128ee3",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/abi.ts",
+      "upstreamPath": "src/games/ra2/abi.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "4031905eb217aebe6ca70cd8cc82aa276c1dac7c1607d56b83bd6debd95cc998",
+      "sha256": "67706b3df720a1b6dff5850ac40fbcf11a7af8dfc4d1b0cf496209464e2cea7e",
+      "modified": true,
+      "changes": "Retain original ABI and add 45 documented x86 cleanup signatures for actual XWIS static imports. Metadata only; unimplemented calls still fail."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/adaptivePatches.ts",
+      "upstreamPath": "src/games/ra2/adaptivePatches.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "3d98422eef7ecc837ec9c88b2f6eff2ee5ab90e76f90dd0d254cc8c2dec654f1",
+      "sha256": "3d98422eef7ecc837ec9c88b2f6eff2ee5ab90e76f90dd0d254cc8c2dec654f1",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/composition.ts",
+      "upstreamPath": null,
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": null,
+      "sha256": "ba483ad0fc41ff650d95f75b3efdbc20d47ddc3e1a796ed471a5f829d3446086",
+      "modified": true,
+      "changes": "Add RA2-only configuration/source validation and offline platform composition; preserve supplied executable/INI bytes, require real launcher/config pairs, and do not enable default speed/movie/menu/victory changes. Expose implemented host presentation pause capability and require a real instance method; synthetic verification is not original RA2 gameplay evidence. Allow provider-proven immutable original snapshots to use executor mount reuse while retaining dynamic policy and native source checks."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/installation.ts",
+      "upstreamPath": "src/games/ra2/installation.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "47b3c24d7cb11d83bb231b7575a89a60b541a5f213d2154f63f25c4972e7e453",
+      "sha256": "47b3c24d7cb11d83bb231b7575a89a60b541a5f213d2154f63f25c4972e7e453",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/networkTransport.ts",
+      "upstreamPath": "src/games/ra2/networkTransport.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "6e30792f0b5e38538e16940231d06d71b7c98ac9716366e10d5fb222bbe47e34",
+      "sha256": "986bc71fb165a29eb91d4ea864dcfb737214090b6a6ac0201ef0d14f1b4a4945",
+      "modified": true,
+      "changes": "Resolve browser-only relay imports to retained relative source; no Node/server code is added."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/networkWire.ts",
+      "upstreamPath": "src/games/ra2/networkWire.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "3897a1d61e7c88509c43196da38907edaffc452c7e52724ee3f86e4823245ce6",
+      "sha256": "87bca7fb36a419137ede12e33fc3269c4d2b942dae1b12925081ee23e85f06bd",
+      "modified": true,
+      "changes": "Resolve relay wire exports to retained relative source."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/performance.ts",
+      "upstreamPath": "src/games/ra2/performance.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "50ff2bbfd8434494d1629a3f37ba3f0db9d3a8e87247cd1500c1a7b7f6839cc5",
+      "sha256": "50ff2bbfd8434494d1629a3f37ba3f0db9d3a8e87247cd1500c1a7b7f6839cc5",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/profile.ts",
+      "upstreamPath": "src/games/ra2/profile.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "ffbff8a3b7d4839946343faa20f2b8bdf2c85c0be040f610bf5fb3c0ca2f2e4d",
+      "sha256": "ffbff8a3b7d4839946343faa20f2b8bdf2c85c0be040f610bf5fb3c0ca2f2e4d",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/runtimeHooks.ts",
+      "upstreamPath": "src/games/ra2/runtimeHooks.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "8b2f5400046b23255bc835cbb5225a876dd67c4d72e4d8f3391c056b3eb5c21b",
+      "sha256": "0e03fc72f1a6b59d10d8598e8f0450fb7a052fbb19ad87fb2371009af50ee853",
+      "modified": true,
+      "changes": "Remove AI createRa2Control import/attachment. Default prepareImage resolves only signature-checked CPU calibration; omit startup-movie skip and ShortGame victory-rule patches. Keep independent parsing/signature capabilities and native menu path."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/shortGame.ts",
+      "upstreamPath": "src/games/ra2/shortGame.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "f99d64e59798e73190aa7fef434a8bedb2a223d66d9a32cf3c2fe5452ad3f067",
+      "sha256": "f99d64e59798e73190aa7fef434a8bedb2a223d66d9a32cf3c2fe5452ad3f067",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/ra2/winsock.ts",
+      "upstreamPath": "src/games/ra2/winsock.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "04cf71d3d751a1ed63c3620aba90892001f5f94d3afb999401e61a5159fa3e5b",
+      "sha256": "50930f520ef2b7afa9722d19ed9104453c4ccb8b6f66104f3ec36975e43c5c8c",
+      "modified": true,
+      "changes": "Retain existing virtual socket behavior while implementing shared WS2_32/WSOCK32 local startup/cleanup, documented version negotiation, bounded WSADATA and per-thread socket errors. No transport or authentication success added."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/resolution.ts",
+      "upstreamPath": "src/games/resolution.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "5e376be5744a79d577c434a76976238a9ee6ad607b6c68a96b83d9909c02d637",
+      "sha256": "49fe4b07d530991cb27038a37e7dd60634c5ccaad716fa2ebd6bc0849b8a0fbf",
+      "modified": true,
+      "changes": "Remove YR/MO INI selection and MO-only default resolution; replace Array.at(-1) for ES2020. Optional resolution helper remains uncalled by default composition."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/runtimeHooks.ts",
+      "upstreamPath": "src/games/runtimeHooks.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "5f6d090d7a159600f8a937922e61fcaca2673d0cf9ca94d4e9e1e25bcefb92e8",
+      "sha256": "5f6d090d7a159600f8a937922e61fcaca2673d0cf9ca94d4e9e1e25bcefb92e8",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/adaptiveRuntimeHooks.ts",
+      "upstreamPath": "src/games/shared/adaptiveRuntimeHooks.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "faa8bb86c771dda80a0b3bdd83e4960a7fbe81ab3d011bd2495fad82dae3a1b9",
+      "sha256": "faa8bb86c771dda80a0b3bdd83e4960a7fbe81ab3d011bd2495fad82dae3a1b9",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/battleStartup.ts",
+      "upstreamPath": "src/games/shared/battleStartup.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "37db445be1d09b0c65c1ddf59235f008c1dde5c7745277c2200473010299dfb6",
+      "sha256": "37db445be1d09b0c65c1ddf59235f008c1dde5c7745277c2200473010299dfb6",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/bytes.ts",
+      "upstreamPath": "src/games/shared/bytes.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "1dd03fce0376fe662861b22a6087020e267a4f4d3ab05c32d8171cf364629ef2",
+      "sha256": "1dd03fce0376fe662861b22a6087020e267a4f4d3ab05c32d8171cf364629ef2",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/frameCounter.ts",
+      "upstreamPath": "src/games/shared/frameCounter.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "8ca4591744b180a99ef6fba582049f632fd71cae9b8143e4adcb6fcceaa85f11",
+      "sha256": "8ca4591744b180a99ef6fba582049f632fd71cae9b8143e4adcb6fcceaa85f11",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/gameSpeedFlag.ts",
+      "upstreamPath": "src/games/shared/gameSpeedFlag.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "bf82ff58616b26b18b7172427086c680cf63b7800b4e058620fe042c8a2bbbeb",
+      "sha256": "bf82ff58616b26b18b7172427086c680cf63b7800b4e058620fe042c8a2bbbeb",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/guestMemoryIO.ts",
+      "upstreamPath": "src/games/shared/guestMemoryIO.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "56459d130c31cec7637340b84c2c79055afcadfca81e2dcab6fc2fcb7c54ab8c",
+      "sha256": "56459d130c31cec7637340b84c2c79055afcadfca81e2dcab6fc2fcb7c54ab8c",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/lanStartupTiming.ts",
+      "upstreamPath": "src/games/shared/lanStartupTiming.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "d3c3a2d22ca04e4703321267ec749343dc99a2d48fd823378762e3d3362fe7a6",
+      "sha256": "d3c3a2d22ca04e4703321267ec749343dc99a2d48fd823378762e3d3362fe7a6",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/nativeLauncher.ts",
+      "upstreamPath": "src/games/shared/nativeLauncher.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "885937b3524673039d2a5909826571851d471c5c01c46323f60d37e74cb42f94",
+      "sha256": "68940d833818a0e9fd2501553aa961a818b3211f180a638f117f31305b0aea1a",
+      "modified": true,
+      "changes": "Recognize a complete byte-identical main-program alias only when launcher configuration is wholly absent, matching original XWIS installer shortcut/Exec behavior. Keep distinct-launcher, empty-configuration and existing-configuration checks unchanged; no input writes, fabricated configuration, executable patches or native authorization bypass."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/nativeLayout.ts",
+      "upstreamPath": "src/games/shared/nativeLayout.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "40ca2a3eacd7f0b598032b5a006a94053436b12b2f15165bbf352d747e369479",
+      "sha256": "40ca2a3eacd7f0b598032b5a006a94053436b12b2f15165bbf352d747e369479",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/nativePatches.ts",
+      "upstreamPath": "src/games/shared/nativePatches.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "83382f48f00c932cb7f00de11a8fa2d4eb8c696148536eb033697f81e420fc06",
+      "sha256": "83382f48f00c932cb7f00de11a8fa2d4eb8c696148536eb033697f81e420fc06",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/startupMovieSkip.ts",
+      "upstreamPath": "src/games/shared/startupMovieSkip.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "74b27dfad0e73ba3077d5422dc319c51ecae82483c602af0a7e6a85252687bb0",
+      "sha256": "74b27dfad0e73ba3077d5422dc319c51ecae82483c602af0a7e6a85252687bb0",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/shared/startupTrampoline.ts",
+      "upstreamPath": "src/games/shared/startupTrampoline.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "b59009bc2f710bf453991db2796b49439a82a2c96d32a1789c67971cf34d52d4",
+      "sha256": "b59009bc2f710bf453991db2796b49439a82a2c96d32a1789c67971cf34d52d4",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/source.ts",
+      "upstreamPath": "src/games/source.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "314ede2815fa94d93a433efde833b7b3df384b91944273189cc3fbe47f7cf912",
+      "sha256": "314ede2815fa94d93a433efde833b7b3df384b91944273189cc3fbe47f7cf912",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/games/win32Shim.ts",
+      "upstreamPath": "src/games/win32Shim.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "e329ecfc13c9986e0075c260039a08a4e49dd9c91452b8abab3b9e649dcea331",
+      "sha256": "1024890f45e38375e04678d93a270302d20f00f4a4e156ac807f018ac71a3e48",
+      "modified": true,
+      "changes": "Compose real bounded offline WinINet session handles and documented failure behavior; deny external ShellExecute with an actual failure result, never a fabricated launched process."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/index.ts",
+      "upstreamPath": "packages/relay/src/client/index.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "aacc4a5eeee8b95941438a1b5841c9f925abcf828be2e60b3cb9551e5d4fd113",
+      "sha256": "aacc4a5eeee8b95941438a1b5841c9f925abcf828be2e60b3cb9551e5d4fd113",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/relayClient.ts",
+      "upstreamPath": "packages/relay/src/client/relayClient.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "b7ef5dd4fff1dcac9996acd6cefe7db903eebe6c2515194c3d0cfc8fa2e43303",
+      "sha256": "b7ef5dd4fff1dcac9996acd6cefe7db903eebe6c2515194c3d0cfc8fa2e43303",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/relayPort.ts",
+      "upstreamPath": "packages/relay/src/client/relayPort.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "90479e33fbf5bf863cdff75f0b550e4ee5e6baafaefc35a9ff78e54c5a0a9535",
+      "sha256": "90479e33fbf5bf863cdff75f0b550e4ee5e6baafaefc35a9ff78e54c5a0a9535",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/relaySocket.ts",
+      "upstreamPath": "packages/relay/src/client/relaySocket.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "da0bf4d815fb1e9e2a738d33051640b13917ce619238adcbd149fbcb2abb54eb",
+      "sha256": "da0bf4d815fb1e9e2a738d33051640b13917ce619238adcbd149fbcb2abb54eb",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/client/wsRelaySocket.ts",
+      "upstreamPath": "packages/relay/src/client/wsRelaySocket.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "e433b77b96d8f51a3778b82885e5f133e0c5225794c799fda4a9abc66efba707",
+      "sha256": "e433b77b96d8f51a3778b82885e5f133e0c5225794c799fda4a9abc66efba707",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/network/relayAddress.ts",
+      "upstreamPath": "packages/relay/src/network/relayAddress.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "888b9fc7a4f0094fc36ae25f19bada29587cb30ad5ce0e1146388b2a55f88270",
+      "sha256": "888b9fc7a4f0094fc36ae25f19bada29587cb30ad5ce0e1146388b2a55f88270",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/relay/network/relayWire.ts",
+      "upstreamPath": "packages/relay/src/network/relayWire.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "3cfa42a55ba18b13731f68e4251f0d548d094991aa72028acbec5058d4644141",
+      "sha256": "3cfa42a55ba18b13731f68e4251f0d548d094991aa72028acbec5058d4644141",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/resources/contracts.ts",
+      "upstreamPath": "src/resources/contracts.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "1c26502332a897ed05468bf7ecd7131a4fa5eccf6c58e9fc49d04f9445a97228",
+      "sha256": "b797bc006bb059820944988f3ecb47f9fa2cad527615218669b5edaa012c88ce",
+      "modified": true,
+      "changes": "Declare optional per-provider immutable-file capability; mutable and unknown sources are never inferred immutable."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/resources/providers/memory.ts",
+      "upstreamPath": "src/resources/providers/memory.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "92a9be78d889c88cbbb59e0e96f2cdc9533cbafa263b447d40f2f282cc64a13d",
+      "sha256": "92a9be78d889c88cbbb59e0e96f2cdc9533cbafa263b447d40f2f282cc64a13d",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/resources/providers/overlay.ts",
+      "upstreamPath": "src/resources/providers/overlay.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "c499a7bf5e721649bbe57e7e5ee95ca49103a0febf882c95d3e7fc5b29123ac1",
+      "sha256": "a99b1fba09ead55123ca9e7f08b54dee95286f01f052e83d106cd72b09de7446",
+      "modified": true,
+      "changes": "Forward immutable-file capability only for paths not shadowed by overlay/session writes."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/encoding/gbk.ts",
+      "upstreamPath": "src/utils/encoding/gbk.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "0bfa87406821f12c2ed1c4711d1e0140ed92e40133e37626c4f3f713ce33c689",
+      "sha256": "0bfa87406821f12c2ed1c4711d1e0140ed92e40133e37626c4f3f713ce33c689",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/memoryDiff.ts",
+      "upstreamPath": "src/utils/memoryDiff.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "b288cff5a3dd8f6d47d3827d6c52fc4e1fce68f991c9a86c2dc6e7eba33a3290",
+      "sha256": "b288cff5a3dd8f6d47d3827d6c52fc4e1fce68f991c9a86c2dc6e7eba33a3290",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/timingStats.ts",
+      "upstreamPath": "src/utils/timingStats.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "040a9fb525494ad2d1be45f98e13fffd5d19c4767e2e6d05bd01cdbabc10de59",
+      "sha256": "040a9fb525494ad2d1be45f98e13fffd5d19c4767e2e6d05bd01cdbabc10de59",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/utils/windowsPath.ts",
+      "upstreamPath": "src/utils/windowsPath.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "febd799379879119cce1030e7cfce3ff233b9ba21dc6148fe934c5bda762ec70",
+      "sha256": "febd799379879119cce1030e7cfce3ff233b9ba21dc6148fe934c5bda762ec70",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/abi.ts",
+      "upstreamPath": "src/vm86/abi.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "495866fd6444f5ba8e0c809cbc6fc530e6a1fe27960af78912f79c223ea6cf0f",
+      "sha256": "27e985494254c959f530aceb93c33e25a1634311ef9c2d494a369d664a28e9bf",
+      "modified": true,
+      "changes": "Register implemented keyboard-buffer and offline WinINet APIs plus named/ordinal WinSock lifecycle signatures with correct x86 argument cleanup; no implementation inferred from metadata. Declare real DisableThreadLibraryCalls/GetExitCodeThread signatures in addition to prior supported host metadata. Register void ANSI/OEM file API mode setter signatures."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/audio.ts",
+      "upstreamPath": "src/vm86/audio.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9cdb15ace2b560ec1d3198e57332efaf3ff448a57b612152a9d19a28c960211a",
+      "sha256": "9cdb15ace2b560ec1d3198e57332efaf3ff448a57b612152a9d19a28c960211a",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/boot.asm",
+      "upstreamPath": "src/vm86/boot.asm",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9dcb5be2c3d15d564a5032d1d48f5c2bf1cd20d404e63355017c2c2d0f51cbc6",
+      "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e",
+      "modified": true,
+      "changes": "Implement real per-thread FS:[0x2c] save/restore and firmware-written TLS ABI marker; preserve existing CPU/thread switch contracts. Parent-added dated modification notice, rebuilt twice from the final exact source."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/boot.bin",
+      "upstreamPath": "src/vm86/boot.bin",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387",
+      "sha256": "03e380f0780485881cd8c7bcee0851197fadee016aa6eaa01a163808cd3fa2d3",
+      "modified": true,
+      "changes": "Rebuilt 65536-byte firmware from the corresponding modified assembly with two independently matching NASM outputs; original binary digest retained. No original game bytes included.",
+      "correspondingSource": "packages/ra2-native/src/upstream/vm86/boot.asm",
+      "buildEvidence": "packages/ra2-native/third-party/firmware/thread-tls-build-evidence.json"
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/clock.ts",
+      "upstreamPath": "src/vm86/clock.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9df62ba1a195672e71fba2fa5d3faa442f9f4fb568f1e35260722b6a56a70d16",
+      "sha256": "e9fbdd87f55f87c807cc7ee6dc3562831041b3d8b2f93ab7409c638c4c02de90",
+      "modified": true,
+      "changes": "Add independent host presentation pause anchors for this instance Win32 clock; preserve 0.25..8 speed normalization and exclude held walltime without changing global clocks or hardware RTC/TSC."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/debugContext.ts",
+      "upstreamPath": "src/vm86/debugContext.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "04bd65888a040c3d382660dff2909ec341cfa5217e41e7a021df776850fc3000",
+      "sha256": "04bd65888a040c3d382660dff2909ec341cfa5217e41e7a021df776850fc3000",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/diagnostics.ts",
+      "upstreamPath": "src/vm86/diagnostics.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "aa0550ecf76193f58d558a708ec0060d53ab963772e4457ca1c1493db449a1d5",
+      "sha256": "aa0550ecf76193f58d558a708ec0060d53ab963772e4457ca1c1493db449a1d5",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/guestHooks.ts",
+      "upstreamPath": "src/vm86/guestHooks.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "7b1e910bb7ac021c242f80fcde2c16d7b41b0796c6d7fc32e42246358d53651d",
+      "sha256": "7b1e910bb7ac021c242f80fcde2c16d7b41b0796c6d7fc32e42246358d53651d",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/paths.ts",
+      "upstreamPath": "src/vm86/paths.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "b28d7ff1ec3de5f1b28e65919cff33855dcdca98e0a510f61d33ca28c5df10be",
+      "sha256": "b28d7ff1ec3de5f1b28e65919cff33855dcdca98e0a510f61d33ca28c5df10be",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/pe.ts",
+      "upstreamPath": "src/vm86/pe.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "dc28ebfe80b70b7dddc7f9b8b9072f83579e6d02adb3765bb2cb9a12b5310ca5",
+      "sha256": "c833bd6ebb87095393de829bc34511ba05ae4592d8e5f141bce4454957675aca",
+      "modified": true,
+      "changes": "Declare bounded static-TLS vector/lifecycle/dynamic-slot tables and loader-owner/firmware ABI contract used by actual guest thread startup and context switches. Retain an explicit dated modification notice for the thread ABI layout."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/peProbe.ts",
+      "upstreamPath": "src/vm86/peProbe.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "faa0ef9f8ec14ed35b793d24a85f2b6032d31e848ad0e3a48ca100027012b966",
+      "sha256": "faa0ef9f8ec14ed35b793d24a85f2b6032d31e848ad0e3a48ca100027012b966",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/pixels.ts",
+      "upstreamPath": "src/vm86/pixels.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "9e88e1c751e465b0bb1ca72c9293a11eb409e2fb59ccf1d074901330d55eba6a",
+      "sha256": "9e88e1c751e465b0bb1ca72c9293a11eb409e2fb59ccf1d074901330d55eba6a",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/processDebugger.ts",
+      "upstreamPath": "src/vm86/processDebugger.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "92b7a905057f94ed47fb32207618027badab54361bd50dccac3c8e6a13774e9f",
+      "sha256": "92b7a905057f94ed47fb32207618027badab54361bd50dccac3c8e6a13774e9f",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/processError.ts",
+      "upstreamPath": "src/vm86/processError.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "139ce7dd52e6606ffe01c97bf9042403802288cd11f8b02c9a86b5da38b52f8f",
+      "sha256": "139ce7dd52e6606ffe01c97bf9042403802288cd11f8b02c9a86b5da38b52f8f",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/processKernel.ts",
+      "upstreamPath": "src/vm86/processKernel.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "8b9c8e23ad1f9445eaac699862bf748faa7c0c0aa707605b3a260698a815a2a8",
+      "sha256": "8b9c8e23ad1f9445eaac699862bf748faa7c0c0aa707605b3a260698a815a2a8",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/registry.ts",
+      "upstreamPath": "src/vm86/registry.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "1dfb19848c21b0a91abac88d5f4d464653df7da671bb28d6f61a0093a8663eac",
+      "sha256": "118218d7526e0908dc0d1138cff42a7e7820c12fadadea3d60fd40513b661516",
+      "modified": true,
+      "changes": "ES2020 compatibility: use length-minus-one indexing for the last registry path component."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/directx.ts",
+      "upstreamPath": "src/vm86/shim/directx.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "86bfd50cdf014b27dda8534edb45efa819c8d535ce261079ee17028663c92855",
+      "sha256": "86bfd50cdf014b27dda8534edb45efa819c8d535ce261079ee17028663c92855",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/dplayTransport.ts",
+      "upstreamPath": "src/vm86/shim/dplayTransport.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "841764ad883f5478bec74e8b45dd860592bbd5b9509e8387d2b112da9bfb1f83",
+      "sha256": "3ef3d8ef4617eda37e2d793834e14c0ec4a6eacaeb6d50c882d4b4175a154ef5",
+      "modified": true,
+      "changes": "Replace implicit browser WebSocket/Node BroadcastChannel default with an explicit offline factory throwing DplayOfflineError. Explicit transport classes remain available for separately authorized composition."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/dplayWire.ts",
+      "upstreamPath": "src/vm86/shim/dplayWire.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "93ce6df3beddbb60b6d8c5ad2e422c103bdf8212e3b5b198ba807fa842c5d6f6",
+      "sha256": "93ce6df3beddbb60b6d8c5ad2e422c103bdf8212e3b5b198ba807fa842c5d6f6",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/dplayx.ts",
+      "upstreamPath": "src/vm86/shim/dplayx.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "006a705d2c65e1f4754cd1c4473537df899cc5c18b923b02a4614b9d9d01dfe6",
+      "sha256": "f146ca3e03f1f1f5f79c600ef6f7194e28e1199f8577052f8a1bfa7621c109b1",
+      "modified": true,
+      "changes": "Under offline transport policy, network initialization/enumeration/session/player/send methods return DPERR_UNAVAILABLE before callbacks, session mutations or external I/O. Other COM/API semantics remain intact."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/fileSearch.ts",
+      "upstreamPath": "src/vm86/shim/fileSearch.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "bb856977139ddbded522df2316619c4aabddd41a28a82f586ef2ecb9d80fb500",
+      "sha256": "bb856977139ddbded522df2316619c4aabddd41a28a82f586ef2ecb9d80fb500",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/gameProfile.ts",
+      "upstreamPath": "src/vm86/shim/gameProfile.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "1cc502464b5d3bbe4ddfb8aded94ff792a78014f81a5650c26226ecc2a80516d",
+      "sha256": "1cc502464b5d3bbe4ddfb8aded94ff792a78014f81a5650c26226ecc2a80516d",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/gdi32.ts",
+      "upstreamPath": "src/vm86/shim/gdi32.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "3f34f223c1450a5a7470a9a2bf9c4362b003bb82722b721a1e3c6224754c61a0",
+      "sha256": "3f34f223c1450a5a7470a9a2bf9c4362b003bb82722b721a1e3c6224754c61a0",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/kernel32.ts",
+      "upstreamPath": "src/vm86/shim/kernel32.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "6f2b209d7bc3933292719e1f450100fae18957dc90a73aa56e43201ee915d06a",
+      "sha256": "9586f8ae6d9bd62d77556a26711a348b864ad0584ff17dda57bf0b02caa36558",
+      "modified": true,
+      "changes": "Preserve ES2020 indexing changes; replace byte-lifting/lossy placeholder conversions with bounded Windows code-page conversion, documented parameter/error semantics, Microsoft NLS mappings and best-fit/default-char handling. ACP950/OEM950/locale and unrelated APIs remain unchanged. Add actual serialized interlocked memory operations, explicit absent-console failure, a static-TLS new-thread capability gate, bounded logical VirtualAlloc/Free/Protect/Query with collision-safe heap coordination, and current-process FlushInstructionCache through a real CPU capability. Unsupported modes never become fabricated success. Implement firmware-gated native thread TLS startup/exit, delayed safe reclamation and documented DisableThreadLibraryCalls behavior; preserve allocator, cache, encoding and API failure contracts. Remove eager dynamic-DLL initialized=true and use its real guest initializer. Track per-process ANSI/OEM file API mode; current ACP and OEM profiles are both actual CP950. Read detached sparse handle snapshots faithfully; unretained pages fail ERROR_READ_FAULT without zero fabrication, target writes or position advancement. Preserve fresh provider embedded save timestamps when combining mounted/mirror file sizes for FindFirstFile; explicit guest time overrides retain priority. Defer actual file flush/close acknowledgement until its backend outcome; preserve dirty snapshots/handles on failure and map explicit host failure types to BOOL/HFILE/LastError semantics. Unsupported zero-count _lwrite truncation fails explicitly."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/keyboard.ts",
+      "upstreamPath": "src/vm86/shim/keyboard.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "881def380b2ff23ab71b4815a0f357a5d55089909f66af384c9e3c1b0e276871",
+      "sha256": "881def380b2ff23ab71b4815a0f357a5d55089909f66af384c9e3c1b0e276871",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/msvcrt.ts",
+      "upstreamPath": "src/vm86/shim/msvcrt.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "4151f3bdb4b74ef36a273ae66116481b43e5bd0f84b8d48237e150d178d1925e",
+      "sha256": "4151f3bdb4b74ef36a273ae66116481b43e5bd0f84b8d48237e150d178d1925e",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/ole32.ts",
+      "upstreamPath": "src/vm86/shim/ole32.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "87101c631e0bf59e08fec8fc7fb88e2f98f11eee080fbbed974f19eb83c651b0",
+      "sha256": "2849956e6dba89aca544076cdb3d7c72e061836b7e9c2734ef388f05cc61b9a3",
+      "modified": true,
+      "changes": "Standard bounded CFB v3/MS-OLEPS containers and nested metadata/property mapping, bounded legacy read, unchanged guest serialization callbacks. Correct per-object storage refs, preserve stream seek position through SetSize, reject unrequested truncation, honor paired property deletion, and validate exact 64-bit Seek within the declared profile without truncating high words. Track per-wrapper COM access and root mutation generations, make clean commits no-op, and acknowledge dirty storage commits only after real receipts. Reject unsupported transaction/commit modes rather than fabricate success."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/processApi.ts",
+      "upstreamPath": "src/vm86/shim/processApi.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "1d1272fe245033c33dfde4091391b63568101755c3afb9a5c8ad153db09e140c",
+      "sha256": "1d1272fe245033c33dfde4091391b63568101755c3afb9a5c8ad153db09e140c",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/scrollbar.ts",
+      "upstreamPath": "src/vm86/shim/scrollbar.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "cd40ce32be8adc3cbf0f75d5fce5830389a4b4f1eb55b4eb5d8c100afda4ae69",
+      "sha256": "cd40ce32be8adc3cbf0f75d5fce5830389a4b4f1eb55b4eb5d8c100afda4ae69",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/state.ts",
+      "upstreamPath": "src/vm86/shim/state.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "5ddb3148c3af95082560bc1477bd344267825e14c1538636f7aec886d0ef7104",
+      "sha256": "a484e1c248706bfeea0d42589a6fa93a2e9f5776370b7c3027875f60235cc979",
+      "modified": true,
+      "changes": "Preserve narrow environment typing, pause clocks and physical/queued keyboard separation. Track real native-DLL initialization/TLS metadata and lazily initialize bounded owned virtual-memory region metadata. Track native thread TLS slabs/lifecycle, keep separate dynamic TLS slot validity, and preserve keyboard/clock/memory ownership behavior. Native DLL initialized state is derived read-only from the guest-written successful initialization marker, not a premature host assignment."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateFiles.ts",
+      "upstreamPath": "src/vm86/shim/stateFiles.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "d9ff266226c392a1167ddaec3739319c605b435cd1a854779d6135216213691e",
+      "sha256": "970422a866e9d9f31eef86b224cd274f098bc6bd539c13fd13078eec544f27d4",
+      "modified": true,
+      "changes": "Preserve ES2020 indexing changes; mounting original bytes creates unknown zero file times rather than falsely assigning the current mount time. Actual guest writes and explicit SetFileTime remain authoritative. Track mount revisions without missing-path tombstone growth, invalidate same-size shared mirrors on canonical replacement, preserve old byte/mirror handles and detached sparse loaded ranges without fetching from a replacement provider."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateGraphics.ts",
+      "upstreamPath": "src/vm86/shim/stateGraphics.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "0b922ce980e092e3cb009dc9ac6a1b65efd92e9243ddcda63193207714104c53",
+      "sha256": "0b922ce980e092e3cb009dc9ac6a1b65efd92e9243ddcda63193207714104c53",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateGuestDll.ts",
+      "upstreamPath": "src/vm86/shim/stateGuestDll.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "c344fcba55dcbd87ac45a66da32f1ac607edd468a72d7488fbe1ab14cd798301",
+      "sha256": "fde86d6b87ba08965f9b7057b9aac0aa8c26b1a3ca1ad243c3c2016f98fa32e5",
+      "modified": true,
+      "changes": "Load the actual static native DLL dependency graph, validate and relocate original images, link real exports, execute dependency-first initial-thread TLS callbacks and DllMain, and fail unsupported modes. Validate image ownership before writes and register actual mapped regions; OS-module declarations do not turn unsupported API dispatch into success. Add per-thread original TLS templates and actual guest attach/detach notification trampolines, loader serialization and capability/unsupported-path checks; no fabricated callback completion. Before first thread creation, dynamically loaded non-TLS/no-native-dependency modules now run their own guest PROCESS_ATTACH and participate in subsequent actual thread notifications; failure uses real detach then explicit quarantine, never fake unload."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/stateSync.ts",
+      "upstreamPath": "src/vm86/shim/stateSync.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "02c48661b8ef7286faf2238d16816d58381663fea3e1b3d325adf64cc8f4cf5a",
+      "sha256": "fc7955b1ba08099cc18375886c9d7a2c9d91a3adefb0aaaaac27cc98b7be0030",
+      "modified": true,
+      "changes": "Only use the elapsed-host-delay fallback when the guest wakeAt deadline is actually due; interrupted host timeouts must not consume a paused Sleep deadline. Preserve synchronization/pause semantics while making thread completion observable only after real native detach, with local suspend/resume and exit state."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/text.ts",
+      "upstreamPath": "src/vm86/shim/text.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "7fde296dee66e4704fc03ef50c1c15298159e549abff6a9b729df743a562d4ef",
+      "sha256": "7fde296dee66e4704fc03ef50c1c15298159e549abff6a9b729df743a562d4ef",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/user32.ts",
+      "upstreamPath": "src/vm86/shim/user32.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "ae469be4aded04fbad8bdda1a0c525c7a8fb98ebc04f6270f0522e6dc2b1849a",
+      "sha256": "aba26d054d03896a8167d5bebefa77d119a51a51954766d32ddd65cd0f08925b",
+      "modified": true,
+      "changes": "Preserve ES2020 indexing. Distinguish GetAsyncKeyState physical state from GetKeyState/GetKeyboardState queue-time state; implement bounded 256-byte Get/SetKeyboardState with parameter failure and thread isolation."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/user32MessageLoop.ts",
+      "upstreamPath": "src/vm86/shim/user32MessageLoop.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "d0c668cec232dab702e317e81b882845b7c75d1d7a44c97c2c880349d8fa7f89",
+      "sha256": "e3d77909abcbc16a402afb8b4f824df0fcce5d2b5172ce2659bb22282ebfd0e5",
+      "modified": true,
+      "changes": "Preserve ES2020 queue indexing. Snapshot physical host input on ingress, advance per-thread synchronous keyboard state only on removal, and never reapply historical physical state at dispatch."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/user32Windowing.ts",
+      "upstreamPath": "src/vm86/shim/user32Windowing.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "a24e57dc04848ea7ef510ccf8f74ac166001c0b4a6b239edcfb850e83bbe7c91",
+      "sha256": "a24e57dc04848ea7ef510ccf8f74ac166001c0b4a6b239edcfb850e83bbe7c91",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/shim/winmm.ts",
+      "upstreamPath": "src/vm86/shim/winmm.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "6c98b2e4569411d875f594049c5f78f3dac85b0efae04e338f9b0d59de935105",
+      "sha256": "6c98b2e4569411d875f594049c5f78f3dac85b0efae04e338f9b0d59de935105",
+      "modified": false,
+      "changes": "Unmodified copy."
+    },
+    {
+      "path": "packages/ra2-native/src/upstream/vm86/win32.ts",
+      "upstreamPath": "src/vm86/win32.ts",
+      "license": "GPL-3.0-or-later",
+      "upstreamSha256": "4dd2b791e5574b6f8780ff7e4b0b13abab1879c1df1ba43214afe19229ca6728",
+      "sha256": "95f35b8397e38b3886be0b5bc88faa8335f5e32bf413c5c6953955fc4ae48777",
+      "modified": true,
+      "changes": "Correct the DirectPlay option comment to document explicit injection and the fail-closed offline default; no API implementation changes. Extend typed host options only for actual main-image/stack memory metadata and a real optional instruction-cache invalidation capability, preserving existing dispatcher behavior. Route actual local guest thread resume before debug-process handle dispatch, preserving the separate process path. Define typed host-only file commit receipts and API-specific completion without making dispatch generically asynchronous."
+    }
+  ],
+  "notices": [
+    {
+      "path": "packages/ra2-native/third-party/ra2vm/LICENSE",
+      "upstreamPath": "LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "packages/ra2-native/third-party/ra2vm/relay-LICENSE",
+      "upstreamPath": "packages/relay/LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "path": "packages/ra2-native/third-party/ra2vm/CONTRIBUTORS.md",
+      "upstreamPath": "CONTRIBUTORS.md",
+      "sha256": "a83a098ead97922ece6fd7835a05157da6c77e8b4054500cfe4d5aeae4013bf7"
+    }
+  ]
+}

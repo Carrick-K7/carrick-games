@@ -1,0 +1,17 @@
+.rh-native-ui { position:absolute; inset:0; pointer-events:none; color:var(--text, #172622); font:15px/1.45 system-ui,sans-serif; --native-safe-top:0px; --native-safe-right:0px; --native-safe-bottom:0px; --native-safe-left:0px; }
+.rh-native-ui[hidden] { display:none !important; }
+.rh-native-panel { position:absolute; box-sizing:border-box; top:calc(76px + var(--native-safe-top)); bottom:calc(12px + var(--native-safe-bottom)); left:calc(12px + var(--native-safe-left)); right:calc(12px + var(--native-safe-right)); width:auto; max-width:720px; margin-inline:auto; padding:16px; overflow:auto; overscroll-behavior:contain; pointer-events:auto; background:#f6f7f5; border:1px solid #9baaa4; border-radius:12px; }
+.rh-native-panel h1 { margin:0 0 12px; font-size:22px; }
+.rh-native-panel p { overflow-wrap:anywhere; margin:12px 0; }
+.rh-native-panel label { display:grid; gap:6px; margin:10px 0; }
+.rh-native-panel button, .rh-native-panel input, .rh-native-panel select, .rh-native-panel a { box-sizing:border-box; width:100%; min-width:0; min-height:44px; font:inherit; border:1px solid #869a91; border-radius:6px; padding:10px; color:inherit; background:#fff; }
+.rh-native-panel button, .rh-native-panel a { display:flex; justify-content:center; align-items:center; text-align:center; white-space:normal; overflow-wrap:anywhere; margin:8px 0; cursor:pointer; }
+.rh-native-panel button:disabled { opacity:.55; cursor:default; }
+.rh-native-panel input[type=file] { padding:6px; overflow:hidden; }
+.rh-native-panel input[type=file]::file-selector-button { min-height:44px; padding:8px; font:inherit; }
+.rh-native-panel :focus-visible { outline:3px solid #0d9488; outline-offset:2px; }
+.rh-native-panel [data-error=true] { color:#a32626; font-weight:600; }
+.rh-native-ui[data-native-theme=dark] .rh-native-panel { background:#172622; color:#e8f1ed; border-color:#64796f; }
+.rh-native-ui[data-native-theme=dark] .rh-native-panel :is(button,input,select,a) { background:#203b31; border-color:#728b7f; }
+.rh-native-ui[data-native-theme=dark] .rh-native-panel [data-error=true] { color:#ffb3ad; }
+@media(max-width:380px) { .rh-native-panel { padding:12px; } }

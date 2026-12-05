@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "package": "v86",
+  "registryVersion": "0.5.441",
+  "sourceRevision": "847e34d5499b17b90d2783d5342ddd243c753497",
+  "tarball": "https://registry.npmjs.org/v86/-/v86-0.5.441.tgz",
+  "tarballIntegrity": "sha512-SwOK+NpixSd09BUhHckaQZ4nQ3xZjk9e7lN64D+4VJwXEZI7DrDVSzLTfHuwae0n/0LQaVvPSqMI5Jejb37t3w==",
+  "typescript": "5.9.3",
+  "sourceSha256": "408b0969f943dfd4d0350f6196404fc99fe676e853c36dc09a1959a0f9f751c2",
+  "licenseSha256": "3f61ba65e3215b09ef264ba8d777d73c19644309fbb705967634eb5147e500a0",
+  "outputSha256": "3157652f1b8db31bd21273c75757b740893b493ee274345a89b69273ab84aede",
+  "declarationSha256": "8bd10719899907ad99ec5dc3f1ea8ef99c0da20db5496e9ce640de1b59cdb306",
+  "generatorSha256": "eee85904b231e4970436544dde9fbfd56a92186b3ab72336260734eecaed3a75",
+  "selections": {
+    "crypto": 1,
+    "files": 1,
+    "scheduler": 1,
+    "clock": 1
+  },
+  "lifecyclePatches": [
+    "observable-constructor",
+    "wasm-abort-is-error",
+    "strict-wasm-loader",
+    "await-entire-initialization",
+    "continue-entry-fence",
+    "continue-async-fence",
+    "ready-only-after-completion",
+    "await-resource-continuation",
+    "defer-real-ready-event",
+    "run-fence",
+    "cancel-safe-destroy",
+    "restart-fence",
+    "scheduler-disposal",
+    "queued-tick-fence"
+  ]
+}

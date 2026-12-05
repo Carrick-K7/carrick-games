@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Reviewed thread TLS firmware integration, not game acceptance",
+  "previousFirmwareSha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387",
+  "sourceSha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e",
+  "firmwareSha256": "03e380f0780485881cd8c7bcee0851197fadee016aa6eaa01a163808cd3fa2d3",
+  "bytes": 65536,
+  "independentOutputsByteIdentical": true,
+  "builds": [
+    {
+      "schemaVersion": 1,
+      "purpose": "firmware-assembly-rebuild-only",
+      "startedAt": "2026-10-31T23:47:42.343Z",
+      "repositoryRoot": "/root/projects/carrick-games-red-homestead-native",
+      "requestedOutdir": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-a",
+      "outdir": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-a",
+      "nodeVersion": "v24.22.1",
+      "platform": "linux",
+      "architecture": "x64",
+      "tool": {
+        "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+        "bytes": 8254,
+        "sha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a"
+      },
+      "environment": {
+        "LANG": "C",
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "source": {
+        "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+        "bytes": 12447,
+        "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e"
+      },
+      "reference": {
+        "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+        "bytes": 65536,
+        "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+      },
+      "sourceSnapshot": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-a/boot.asm",
+        "bytes": 12447,
+        "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e"
+      },
+      "nasm": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "bytes": 1944312,
+        "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9",
+        "version": "NASM version 2.16.01"
+      },
+      "expectedBytes": 65536,
+      "gameExecuted": false,
+      "originalFirmwareWritten": false,
+      "versionCommand": {
+        "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "argv": [
+          "-v"
+        ],
+        "cwd": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-a",
+        "startedAt": "2026-10-31T23:47:42.344Z",
+        "finishedAt": "2026-10-31T23:47:42.350Z",
+        "status": 0,
+        "signal": null,
+        "error": null,
+        "stdout": "NASM version 2.16.01\n",
+        "stderr": ""
+      },
+      "assemblyCommand": {
+        "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "argv": [
+          "-f",
+          "bin",
+          "-o",
+          "boot.bin",
+          "boot.asm"
+        ],
+        "cwd": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-a",
+        "startedAt": "2026-10-31T23:47:42.350Z",
+        "finishedAt": "2026-10-31T23:47:42.379Z",
+        "status": 0,
+        "signal": null,
+        "error": null,
+        "stdout": "",
+        "stderr": ""
+      },
+      "output": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-a/boot.bin",
+        "bytes": 65536,
+        "sha256": "03e380f0780485881cd8c7bcee0851197fadee016aa6eaa01a163808cd3fa2d3"
+      },
+      "comparison": {
+        "equal": false,
+        "differingBytes": 1197,
+        "firstDifference": 52,
+        "samples": [
+          {
+            "offset": 52,
+            "actual": 40,
+            "expected": 24
+          },
+          {
+            "offset": 108,
+            "actual": 56,
+            "expected": 8
+          },
+          {
+            "offset": 179,
+            "actual": 161,
+            "expected": 250
+          },
+          {
+            "offset": 180,
+            "actual": 0,
+            "expected": 252
+          },
+          {
+            "offset": 181,
+            "actual": 61,
+            "expected": 161
+          },
+          {
+            "offset": 182,
+            "actual": 7,
+            "expected": 68
+          },
+          {
+            "offset": 184,
+            "actual": 100,
+            "expected": 6
+          },
+          {
+            "offset": 185,
+            "actual": 163,
+            "expected": 0
+          },
+          {
+            "offset": 186,
+            "actual": 44,
+            "expected": 255
+          },
+          {
+            "offset": 187,
+            "actual": 0,
+            "expected": 208
+          },
+          {
+            "offset": 188,
+            "actual": 0,
+            "expected": 199
+          },
+          {
+            "offset": 189,
+            "actual": 0,
+            "expected": 5
+          },
+          {
+            "offset": 190,
+            "actual": 199,
+            "expected": 76
+          },
+          {
+            "offset": 191,
+            "actual": 5,
+            "expected": 0
+          },
+          {
+            "offset": 192,
+            "actual": 156,
+            "expected": 6
+          },
+          {
+            "offset": 194,
+            "actual": 6,
+            "expected": 1
+          },
+          {
+            "offset": 196,
+            "actual": 1,
+            "expected": 0
+          },
+          {
+            "offset": 198,
+            "actual": 0,
+            "expected": 244
+          },
+          {
+            "offset": 199,
+            "actual": 0,
+            "expected": 235
+          },
+          {
+            "offset": 200,
+            "actual": 250,
+            "expected": 243
+          },
+          {
+            "offset": 201,
+            "actual": 252,
+            "expected": 144
+          },
+          {
+            "offset": 202,
+            "actual": 161,
+            "expected": 144
+          },
+          {
+            "offset": 203,
+            "actual": 68,
+            "expected": 144
+          },
+          {
+            "offset": 204,
+            "actual": 0,
+            "expected": 144
+          },
+          {
+            "offset": 205,
+            "actual": 6,
+            "expected": 144
+          },
+          {
+            "offset": 206,
+            "actual": 0,
+            "expected": 144
+          },
+          {
+            "offset": 207,
+            "actual": 255,
+            "expected": 144
+          },
+          {
+            "offset": 208,
+            "actual": 208,
+            "expected": 0
+          },
+          {
+            "offset": 209,
+            "actual": 199,
+            "expected": 0
+          },
+          {
+            "offset": 210,
+            "actual": 5,
+            "expected": 0
+          },
+          {
+            "offset": 211,
+            "actual": 76,
+            "expected": 0
+          },
+          {
+            "offset": 213,
+            "actual": 6,
+            "expected": 0
+          }
+        ]
+      },
+      "after": {
+        "source": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+          "bytes": 12447,
+          "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e"
+        },
+        "reference": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+          "bytes": 65536,
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        "nasm": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "bytes": 1944312,
+          "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9"
+        }
+      },
+      "inputsUnchanged": true,
+      "success": false,
+      "failure": "Assembler failure, size/reference mismatch or changed input; inspect command and comparison fields. No reference was replaced.",
+      "finishedAt": "2026-10-31T23:47:42.387Z"
+    },
+    {
+      "schemaVersion": 1,
+      "purpose": "firmware-assembly-rebuild-only",
+      "startedAt": "2026-10-31T23:47:42.461Z",
+      "repositoryRoot": "/root/projects/carrick-games-red-homestead-native",
+      "requestedOutdir": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-b",
+      "outdir": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-b",
+      "nodeVersion": "v24.22.1",
+      "platform": "linux",
+      "architecture": "x64",
+      "tool": {
+        "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/tools/build-firmware.mjs",
+        "bytes": 8254,
+        "sha256": "1e159631e96b15abbb6e57dd35240fdbae5ba316871e5966bfae622dda1e0c1a"
+      },
+      "environment": {
+        "LANG": "C",
+        "LC_ALL": "C",
+        "TZ": "UTC"
+      },
+      "source": {
+        "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+        "bytes": 12447,
+        "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e"
+      },
+      "reference": {
+        "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+        "bytes": 65536,
+        "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+      },
+      "sourceSnapshot": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-b/boot.asm",
+        "bytes": 12447,
+        "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e"
+      },
+      "nasm": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "bytes": 1944312,
+        "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9",
+        "version": "NASM version 2.16.01"
+      },
+      "expectedBytes": 65536,
+      "gameExecuted": false,
+      "originalFirmwareWritten": false,
+      "versionCommand": {
+        "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "argv": [
+          "-v"
+        ],
+        "cwd": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-b",
+        "startedAt": "2026-10-31T23:47:42.462Z",
+        "finishedAt": "2026-10-31T23:47:42.467Z",
+        "status": 0,
+        "signal": null,
+        "error": null,
+        "stdout": "NASM version 2.16.01\n",
+        "stderr": ""
+      },
+      "assemblyCommand": {
+        "executable": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+        "argv": [
+          "-f",
+          "bin",
+          "-o",
+          "boot.bin",
+          "boot.asm"
+        ],
+        "cwd": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-b",
+        "startedAt": "2026-10-31T23:47:42.467Z",
+        "finishedAt": "2026-10-31T23:47:42.502Z",
+        "status": 0,
+        "signal": null,
+        "error": null,
+        "stdout": "",
+        "stderr": ""
+      },
+      "output": {
+        "path": "/root/projects/red-homestead-native-reference/firmware-build/thread-tls-20261101-parent-b/boot.bin",
+        "bytes": 65536,
+        "sha256": "03e380f0780485881cd8c7bcee0851197fadee016aa6eaa01a163808cd3fa2d3"
+      },
+      "comparison": {
+        "equal": false,
+        "differingBytes": 1197,
+        "firstDifference": 52,
+        "samples": [
+          {
+            "offset": 52,
+            "actual": 40,
+            "expected": 24
+          },
+          {
+            "offset": 108,
+            "actual": 56,
+            "expected": 8
+          },
+          {
+            "offset": 179,
+            "actual": 161,
+            "expected": 250
+          },
+          {
+            "offset": 180,
+            "actual": 0,
+            "expected": 252
+          },
+          {
+            "offset": 181,
+            "actual": 61,
+            "expected": 161
+          },
+          {
+            "offset": 182,
+            "actual": 7,
+            "expected": 68
+          },
+          {
+            "offset": 184,
+            "actual": 100,
+            "expected": 6
+          },
+          {
+            "offset": 185,
+            "actual": 163,
+            "expected": 0
+          },
+          {
+            "offset": 186,
+            "actual": 44,
+            "expected": 255
+          },
+          {
+            "offset": 187,
+            "actual": 0,
+            "expected": 208
+          },
+          {
+            "offset": 188,
+            "actual": 0,
+            "expected": 199
+          },
+          {
+            "offset": 189,
+            "actual": 0,
+            "expected": 5
+          },
+          {
+            "offset": 190,
+            "actual": 199,
+            "expected": 76
+          },
+          {
+            "offset": 191,
+            "actual": 5,
+            "expected": 0
+          },
+          {
+            "offset": 192,
+            "actual": 156,
+            "expected": 6
+          },
+          {
+            "offset": 194,
+            "actual": 6,
+            "expected": 1
+          },
+          {
+            "offset": 196,
+            "actual": 1,
+            "expected": 0
+          },
+          {
+            "offset": 198,
+            "actual": 0,
+            "expected": 244
+          },
+          {
+            "offset": 199,
+            "actual": 0,
+            "expected": 235
+          },
+          {
+            "offset": 200,
+            "actual": 250,
+            "expected": 243
+          },
+          {
+            "offset": 201,
+            "actual": 252,
+            "expected": 144
+          },
+          {
+            "offset": 202,
+            "actual": 161,
+            "expected": 144
+          },
+          {
+            "offset": 203,
+            "actual": 68,
+            "expected": 144
+          },
+          {
+            "offset": 204,
+            "actual": 0,
+            "expected": 144
+          },
+          {
+            "offset": 205,
+            "actual": 6,
+            "expected": 144
+          },
+          {
+            "offset": 206,
+            "actual": 0,
+            "expected": 144
+          },
+          {
+            "offset": 207,
+            "actual": 255,
+            "expected": 144
+          },
+          {
+            "offset": 208,
+            "actual": 208,
+            "expected": 0
+          },
+          {
+            "offset": 209,
+            "actual": 199,
+            "expected": 0
+          },
+          {
+            "offset": 210,
+            "actual": 5,
+            "expected": 0
+          },
+          {
+            "offset": 211,
+            "actual": 76,
+            "expected": 0
+          },
+          {
+            "offset": 213,
+            "actual": 6,
+            "expected": 0
+          }
+        ]
+      },
+      "after": {
+        "source": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.asm",
+          "bytes": 12447,
+          "sha256": "43dabacf86da6a41d2b6cabfad04e73c3fc53358b88e64612409aff88fab860e"
+        },
+        "reference": {
+          "path": "/root/projects/carrick-games-red-homestead-native/packages/ra2-native/src/upstream/vm86/boot.bin",
+          "bytes": 65536,
+          "sha256": "2a20018d4657c06c46cf5e2d28fc574678c03a8ca5262606c42a67a2f7ab7387"
+        },
+        "nasm": {
+          "path": "/root/projects/red-homestead-native-reference/firmware-toolchain/nasm-2.16.01-1build1-amd64/root/usr/bin/nasm",
+          "bytes": 1944312,
+          "sha256": "9b9ed9dd9a5ed930a57e32ebd1556415376e73028f17fa5b4bf43afdb61972e9"
+        }
+      },
+      "inputsUnchanged": true,
+      "success": false,
+      "failure": "Assembler failure, size/reference mismatch or changed input; inspect command and comparison fields. No reference was replaced.",
+      "finishedAt": "2026-10-31T23:47:42.511Z"
+    }
+  ]
+}

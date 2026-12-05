@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "observedDate": "2026-10-31",
+  "scope": "Real source-built patched CPU; no original game execution/publication",
+  "source": {
+    "sourceRepository": "https://github.com/copy/v86.git",
+    "revision": "847e34d5499b17b90d2783d5342ddd243c753497",
+    "tree": "454ccc72fc85fe4766c7e1b28cb127a35023ecb8",
+    "patchOrigin": {
+      "repository": "https://github.com/ra2-games/ra2.git",
+      "revision": "fc4dd415628216e21e09e80d233ba228692b12dc",
+      "path": "scripts/vm/patches/v86-single-step.patch",
+      "license": "GPL-3.0-or-later"
+    },
+    "patchSha256": "98df7202c0fc17e746289b0058d0482bad00866a0924aa8e0def0312fbe43f08",
+    "unpatchedFiles": {
+      "src/rust/cpu/cpu.rs": "9268cad1019fef8339ce4eb7e1e4e809713df86e958574102e4d4e0d6cf24bf8",
+      "src/rust/jit_instructions.rs": "5c501b8f422136bcc277ecf1dfc826bfaaa99815d1780facfacbe3c8bb763764"
+    },
+    "patchedFiles": {
+      "src/rust/cpu/cpu.rs": "9537e31bae40ccada722f4c076510b9692593c066de906b5ce9584a83f24ef60",
+      "src/rust/jit_instructions.rs": "50f73378a8bcb24df176f4dbc7b94f08376bcf79a1d09183deefb2bcd59ad1a9"
+    }
+  },
+  "inputs": {
+    "sourceLockSha256": "149490a995a713bbad8a5890aaccc7583cc5a4dbc2e6d001a220747f0df4b302",
+    "toolchainLockSha256": "24a60ac40e799d6d2b6a1465cb14f305f06a75578de2ffd9b0e16d9dee039d9e",
+    "buildScriptSha256": "5c1d160a6b0843ada2b168afbe5d8b44da542e602fd9834408a1f85520b38ecd"
+  },
+  "toolVersions": {
+    "rustc": "rustc 1.90.0 (1159e78c4 2025-09-14)\nbinary: rustc\ncommit-hash: 1159e78c4747b02ef996e55082b704c09b970588\ncommit-date: 2025-09-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.90.0\nLLVM version: 20.1.8",
+    "cargo": "cargo 1.90.0 (840b83a10 2025-07-30)",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /root/projects/red-homestead-native-reference/toolchain/bin",
+    "lld": "LLD 20.1.8 (/checkout/src/llvm-project/llvm e8a2ffcf322f45b8dce82c65ab27a3e2430a6b51)",
+    "node": "v24.22.1",
+    "make": "GNU Make 4.3\nBuilt for x86_64-pc-linux-gnu\nCopyright (C) 1988-2020 Free Software Foundation, Inc.\nLicense GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>\nThis is free software: you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.",
+    "python": "Python 3.12.3",
+    "git": "git version 2.43.0"
+  },
+  "output": {
+    "sha256": "b085b32341a4a0d8df80c60ce678f0d31cf8e224644e486339473dc219fa1fa3",
+    "bytes": 1887751,
+    "requiredExport": "ra2vm_cpu_single_step",
+    "exportReturnValue": 1,
+    "artifact": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-2AoU5c/cpu.wasm",
+    "manifest": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-2AoU5c/build.json",
+    "correspondingSourceCheckout": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-2AoU5c/source"
+  },
+  "reproducibility": {
+    "independentFreshBuilds": 2,
+    "byteIdentical": true,
+    "secondArtifact": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-55pXUS/cpu.wasm",
+    "secondManifest": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-55pXUS/build.json",
+    "report": "/root/projects/red-homestead-native-reference/v86-build/reproducibility-and-safety.json"
+  },
+  "cpuTests": {
+    "report": "/root/projects/red-homestead-native-reference/v86-build/cpu-847e34d-2AoU5c/cpu-tests-8120e298de2f.json",
+    "driverSha256": "408b0969f943dfd4d0350f6196404fc99fe676e853c36dc09a1959a0f9f751c2",
+    "testScriptSha256": "8120e298de2ff2a1ec97386d33bf90cc750d1ad7de87bccf6f780d3e24c61d50",
+    "passed": 6,
+    "cases": [
+      {
+        "name": "POPF retains TF, executes one INC, delivers real #DB frame, debugger continuation resumes",
+        "passed": true,
+        "jitDisabled": true
+      },
+      {
+        "name": "TF branch reports actual jump target without executing skipped instructions",
+        "passed": true,
+        "jitDisabled": true
+      },
+      {
+        "name": "UD2 fault takes precedence over #DB and preserves faulting EIP/TF",
+        "passed": true,
+        "jitDisabled": true
+      },
+      {
+        "name": "Software INT/IRET preserves TF and traps after resumed guest instruction",
+        "passed": true,
+        "jitDisabled": true
+      },
+      {
+        "name": "Default JIT-enabled execution preserves POPF/TF boundary",
+        "passed": true,
+        "jitDisabled": false
+      },
+      {
+        "name": "Hot compiled POPF exits JIT before the first TF instruction, then delivers #DB",
+        "passed": true,
+        "jitDisabled": false
+      }
+    ],
+    "limits": [
+      "Synthetic ring-0 protected-mode CPU tests only; no original game executable/resources",
+      "Hot JIT test observes genuine compiled POPF via a forwarding-only update_eflags import",
+      "Not exhaustive debug-register, REP, interrupt-shadow, paging, firmware, browser, audio or gameplay coverage"
+    ]
+  },
+  "safety": {
+    "unownedCacheRejected": true,
+    "foreignSentinelUnchanged": true,
+    "nodeSyntaxChecksPassed": true,
+    "systemPackagesInstalled": false,
+    "hostServicesOrConfigurationChanged": false,
+    "shellProfilesChanged": false,
+    "stockWasmSubstituted": false,
+    "gameResourcesDownloadedOrExecuted": false,
+    "publicAssetsWritten": false,
+    "commitPushDeployPerformed": false
+  },
+  "licenses": {
+    "LICENSE.BSD-2-Clause": "3f61ba65e3215b09ef264ba8d777d73c19644309fbb705967634eb5147e500a0",
+    "GPL-3.0.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "SoftFloat.LICENSE.txt": "2b2ca81d49e8f0e907f2fb1461fdc33795437ebee088687129ec796272522810",
+    "Zstandard.LICENSE.txt": "2c1a7fa704df8f3a606f6fc010b8b5aaebf403f3aeec339a12048f1ba7331a0b",
+    "LICENSE.MIT": "be2a564f95c110b381fde87ea17b24adb50a5cd4c279ecb7991dee7821041069"
+  },
+  "publicationBlocker": "Complete GPL corresponding-source archive and binary/source release inventory must be prepared before distribution; external pinned source is retained, but not published."
+}

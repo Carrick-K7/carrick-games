@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "verifiedOn": "2026-10-31",
+  "scope": "Standard bounded CFB v3 / MS-OLEPS plus synthetic Win32Shim IStorage calls only; no CPU/game run, real SAV, native Windows, or RA2 interoperability evidence",
+  "sourceHashes": {
+    "src/compoundStorage.ts": "6cf0c17d92c07054f20659bef64b7753f60e8f891a65d9540b524aa6d912a809",
+    "src/propertyStorage.ts": "698ddb7470ca47af8f464e4a7eda0b0cef185281d8cd3b3a0bf645d30f738f3e",
+    "src/upstream/vm86/shim/ole32.ts": "10a7fb1033e90c574fd6167417cdbddb039538f376af7814dc23bfaedbf03400",
+    "src/windowsEncoding.ts": "df769736cca0fa922ae2cc0c15ce29760b99b9e52e6ae41498cfde0cab625320",
+    "browser-build/verify-cfb.mjs": "ea4581294d14bd486501a2f69b6fc43c7aae201b6a171c400603c69a0115c935"
+  },
+  "checks": [
+    {
+      "command": "npx vitest run packages/ra2-native/tests/compoundStorage*.test.ts packages/ra2-native/tests/propertyStorage.test.ts",
+      "passed": 30,
+      "failed": 0,
+      "files": {
+        "tests/compoundStorage.test.ts": 12,
+        "tests/compoundStorageShim.test.ts": 8,
+        "tests/propertyStorage.test.ts": 10
+      }
+    },
+    {
+      "command": "node packages/ra2-native/browser-build/verify-cfb.mjs",
+      "passed": 8,
+      "failed": 0,
+      "cases": [
+        "codec -> olefile: empty CFB",
+        "codec -> olefile: mini/cutoffs/Unicode/nested/CLSID/state/FILETIME",
+        "codec -> olefile: 17MiB stream with two DIFAT sectors",
+        "codec -> olefile: 511-entry directory tree",
+        "codec -> olefile: property-set container",
+        "MS-OLEPS -> olefile.getproperties for supported common types",
+        "MS-OLEPS -> independent Python struct assertions for all 19 supported VARTYPEs and dictionary",
+        "unmodified pinned SheetJS writer -> codec AND olefile"
+      ],
+      "olefileDefectLevel": "DEFECT_INCORRECT",
+      "olefileParsingIssues": 0,
+      "cleanup": "Every run removed its verified unique temporary tool/venv/container directory"
+    },
+    {
+      "command": "npx tsc --noEmit --strict --target ES2020 --module ESNext --moduleResolution Bundler --lib ES2020,DOM --skipLibCheck packages/ra2-native/src/upstream/vm86/shim/ole32.ts packages/ra2-native/src/propertyStorage.ts packages/ra2-native/src/compoundStorage.ts",
+      "exitCode": 0,
+      "scope": "Includes transitive shim and Windows encoding source imports; not a release-wide typecheck"
+    },
+    {
+      "check": "CFB simple-uppercase comparisons against all BMP simple-uppercase mappings in UnicodeData 16.0.0",
+      "passed": 1195,
+      "sourceSha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f"
+    }
+  ],
+  "limitations": [
+    "v4, over-budget and strict-profile CFB deviations fail explicitly",
+    "Unsupported property variants/codepages/non-simple semantics fail without replacing prior committed bytes",
+    "Unsupported imported property streams remain opaque and preserved",
+    "Root CFB FILETIMEs do not establish original filesystem save mtime",
+    "The independent writer fixture intentionally occupies complete FAT/MiniFAT tables to avoid that writer's documented nonstandard free-slot padding; reverse DIFAT writing is not validated",
+    "olefile.getproperties is not claimed to support all variants or correctly parse all Unicode forms; separate Python struct checks cover those",
+    "The inherited shim is not a full COM/STGM/transaction/64-bit-IStream implementation; see README acceptance gates",
+    "No root documents, locks, source manifest, commits, pushes or deployments changed by this task"
+  ]
+}

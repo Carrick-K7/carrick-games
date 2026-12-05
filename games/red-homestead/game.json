@@ -2,37 +2,29 @@
   "id": "red-homestead",
   "group": "casual",
   "order": 42,
-  "name": "Red Homestead — Early Access",
-  "nameZh": "红色家园 · 先行版",
-  "desc": "Mine, build and keep a peaceful home. Includes authored practice maps and local classic-material imports; not a complete RA2 recreation.",
-  "descZh": "采矿、建设，留下一座没有战争的家园。内置原创练习场，支持本地经典素材与地图导入；尚非完整红警2复刻。",
+  "name": "Red Homestead — Original RA2 (development)",
+  "nameZh": "红色家园 · 原版红警 2（开发中）",
+  "desc": "Use your own local Red Alert 2 installation. Build and save from the original menus. The experimental single-house map is not yet a fully peaceful mode.",
+  "descZh": "使用自己合法持有的本地《红色警戒 2》安装，以原版菜单建造、存档和读档。单人建设地图仍在验证，并非完整和平模式。",
   "canvasSize": { "width": 960, "height": 640 },
   "icon": "icon.svg",
-  "cover": { "src": "cover.webp", "width": 640, "height": 400 },
   "controls": {
     "keyboard": [
-      { "keys": ["Click"], "action": "Select; place the chosen building", "actionZh": "选择；放置已选建筑" },
-      { "keys": ["Drag", "↑", "↓", "←", "→"], "action": "Move the view; wheel to zoom", "actionZh": "移动视野；滚轮缩放" },
-      { "keys": ["Escape"], "action": "Cancel construction or close the current panel", "actionZh": "取消建造或关闭当前面板" }
+      { "keys": ["Click"], "action": "Select units and use the original construction sidebar", "actionZh": "选择单位，使用原版建造侧栏" },
+      { "keys": ["D"], "action": "Deploy a selected mobile construction vehicle (default binding)", "actionZh": "展开已选中的基地车（原版默认键）" },
+      { "keys": ["Escape"], "action": "Open the original in-game menu to save or load", "actionZh": "打开原版游戏菜单，选择保存或载入" }
     ],
     "touch": [
-      { "icon": "tap", "action": "Select a building, then tap a free tile", "actionZh": "选择建筑，再轻点空地放置" },
-      { "icon": "swipe", "action": "Drag to move the view", "actionZh": "拖动移动视野" },
-      { "icon": "tap", "action": "Use + / − to zoom; deploy the base to begin", "actionZh": "使用加减按钮缩放；展开基地开始建设" }
+      { "icon": "tap", "action": "Tap original menus, units and sidebar buttons", "actionZh": "轻点原版菜单、单位或侧栏按钮" }
     ],
     "sections": [
-      { "id": "worlds", "title": "Two ways to play", "titleZh": "两种玩法", "notes": [
-        { "text": "A session stops when you end it. A homestead saves locally and pauses while away. There is no combat or offline catch-up.", "textZh": "悠闲一局在结束后停止。长住家园保存在当前浏览器，离开后暂停。没有战斗或离线补算。", "audience": "all" },
-        { "text": "Export backups regularly. Clearing site storage or changing devices does not preserve local homes.", "textZh": "请定期导出备份。清理网站数据或更换设备不会保留本地家园。", "audience": "all" }
+      { "id": "installation", "title": "Start the original program", "titleZh": "运行原程序", "notes": [
+        { "text": "Choose a complete local installation you are entitled to use. Game files are not uploaded or supplied with this app. Selecting a folder does not launch the program.", "textZh": "选择自己有权使用的完整安装目录。原游戏文件不会上传，也不随本程序提供。选择目录不会自动运行游戏。", "audience": "all" },
+        { "text": "For a local home, choose the experimental Isle single-house profile and persistent storage before Run. Original diagnostic mode is temporary.", "textZh": "要保留家园，请在运行前选择实验 Isle 单人场景和持久存储。原版诊断模式只作临时会话。", "audience": "all" }
       ] },
-      { "id": "advanced", "title": "Keyboard shortcuts", "titleZh": "键盘快捷键", "keyboard": [
-        { "keys": ["B"], "action": "Open construction catalog", "actionZh": "打开建造目录" },
-        { "keys": ["Space"], "action": "Pause or resume this city", "actionZh": "暂停或继续城市" },
-        { "keys": ["+", "−"], "action": "Zoom the view", "actionZh": "缩放视野" }
-      ] },
-      { "id": "materials", "title": "Classic materials and scope", "titleZh": "经典素材与支持范围", "notes": [
-        { "text": "The bundled practice maps are original authored content, not classic map replicas. Import matching local MAP, theater INI, PAL and TMP files from Worlds → Classic materials & maps. Original source files are never uploaded or bundled.", "textZh": "内置练习场是原创内容，不冒充经典地图。从家园 → 经典素材与地图导入配套 MAP、地形 INI、PAL 和 TMP。本地原始文件不会上传或随游戏分发。", "audience": "all" },
-        { "text": "Terrain and finite ore participate in gameplay. Bridges, scenery, exact art offsets and VPL lighting remain incomplete. Missing ground assets are reported instead of replaced. Backups contain city state, not private material images; re-import identical sources if the cache is lost.", "textZh": "地图地形和有限矿区可参与玩法；桥梁、布景、精确美术偏移与 VPL 光照仍未完整实现。缺少地块会明确报错，不用假地形替代。备份不含私人素材图片；缓存丢失时需重新导入相同资源。", "audience": "all" }
+      { "id": "homes", "title": "Save and return", "titleZh": "保存并回到家园", "notes": [
+        { "text": "Use the original Save menu and wait for Mission Saved. Ending a session does not issue a Save command. After Stop, download both the backup and its configuration if you want a separate copy.", "textZh": "在原版 Save 菜单保存，看到 Mission Saved 后再离开。结束会话不会代为存档。若需独立备份，请在停止后同时下载备份和配置文件。", "audience": "all" },
+        { "text": "Return in the same browser profile and site origin. Select the home and the matching installation, run, then choose your manual save in the original Load menu. A new runtime is not automatically compatible with an old save.", "textZh": "使用同一个浏览器配置和站点地址返回，选中家园及匹配的安装目录，运行后在原版 Load 菜单选择手动存档。新运行版本不会自动兼容旧存档。", "audience": "all" }
       ] }
     ]
   }

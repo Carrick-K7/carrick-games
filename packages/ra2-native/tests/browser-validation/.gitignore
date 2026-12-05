@@ -1,0 +1,2 @@
+# Local per-run browser logs and Vite cache; retain outside versioned source.
+artifacts/

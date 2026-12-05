@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>原版 RA2 本地安装验证 · 未验收</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="gameApp">
+  <header>
+    <h1>原版安装验证 <strong>未验收</strong></h1>
+    <p>仅本地工具，不是新版游戏。原版 RA2 尚未完成启动与玩法验收；没有原版资源时画面保持空白。</p>
+  </header>
+  <section id="tools" aria-label="本地验证工具">
+    <label class="file-tool">选择原版目录<input id="installation" type="file" webkitdirectory multiple aria-label="选择原版目录"></label>
+    <label class="field">写入模式<select id="mode"><option value="temporary">临时 · 关闭即失</option><option value="persistent">持久 · 独立 IndexedDB</option></select></label>
+    <label class="field">私有验证 profile<select id="scenarioProfile"><option value="original">原程序 · 不加 MOD</option><option value="experimental-isle-single-house">实验 Isle 单人图 · 非完整和平</option></select></label>
+    <button id="run" disabled>运行原版程序</button>
+    <button id="pause" disabled>Host 暂停</button>
+    <button id="stop" disabled>停止并等待写入</button>
+    <button id="export" disabled>导出已写原生 SAV</button>
+  </section>
+  <details id="restoreTools">
+    <summary>挂载原生存档备份（之后仍需原版菜单 Load）</summary>
+    <div class="restore-row">
+      <button id="listSaves">读取本地会话列表</button>
+      <label class="field">已有会话<select id="savedSession"><option value="">新会话</option></select></label>
+      <label class="file-tool">选择原生备份<input id="backup" type="file" accept=".cgrsav" aria-label="选择原生备份"></label>
+      <button id="clearRestore">取消挂载</button>
+    </div>
+    <p id="restoreNotice">未选择存档。挂载字节不等于原世界已恢复；校验通过后才能交给原版程序读取。</p>
+  </details>
+  <p id="profileNotice">默认不加 MOD。实验 profile 仅在浏览器从原目录重建只读 MAP overlay；不是完整和平模式。</p>
+  <p id="profileIdentity">尚无实验 ModPlan。SAV 备份只有复合指纹，不能自描述重建 recipe；冷恢复须重选相同原目录与 profile，严格校验 R/I/M。</p>
+  <p id="selection">未选择目录。只读 File/Blob；不会上传、修改原目录或运行安装器。</p>
+  <p id="identity">正在核对本地 runtime 身份…</p>
+  <p id="status" role="status" aria-live="polite">尚未启动原版程序。</p>
+  <div id="stage"><canvas id="gameCanvas" tabindex="0" aria-label="原版程序帧（未验收；无帧时为空白）" data-game-running="false"></canvas></div>
+  <footer>保存只能由原版菜单触发。此处暂停不是原版菜单；导出只打包已写入的 SAV/RA2.INI，不发出 Save 命令。请先停止再关闭页面；浏览器强制关闭无法保证异步落盘。F11 由浏览器处理。</footer>
+</main>
+<script type="module" src="/entry.ts"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "purpose": "original-executable validation candidate, not a completed native integration",
+  "project": "https://github.com/ra2-games/ra2",
+  "revision": "fc4dd415628216e21e09e80d233ba228692b12dc",
+  "license": "GPL-3.0-or-later",
+  "cpu": {
+    "project": "https://github.com/copy/v86",
+    "revision": "847e34d5499b17b90d2783d5342ddd243c753497",
+    "npmVersion": "0.5.441",
+    "internalVersion": "0.5.441+g847e34d",
+    "requiredExport": "ra2vm_cpu_single_step",
+    "license": "BSD-2-Clause"
+  },
+  "runtimeBuilt": true,
+  "validationScope": "Synthetic CPU/API validation plus private XWIS original-main/DLL startup observations; native loading/background frames seen, no accepted menu/gameplay yet",
+  "cpuSha256": "b085b32341a4a0d8df80c60ce678f0d31cf8e224644e486339473dc219fa1fa3",
+  "browserDriverSha256": "3157652f1b8db31bd21273c75757b740893b493ee274345a89b69273ab84aede",
+  "browserSyntheticCasesPassed": 38,
+  "browserPersistenceCasesPassed": 20,
+  "localOriginalEntryGateCasesPassed": 18,
+  "browserEncodingCasesPassed": 11,
+  "standardContainerInteropCasesPassed": 8,
+  "originalProgramTested": true,
+  "gameResourcesBundled": false,
+  "excluded": [
+    "React UI",
+    "PostHog",
+    "AI upscaling",
+    "AI agents",
+    "relay servers"
+  ],
+  "knownGates": [
+    "legitimate use/distribution rights and complete resources for the target experience",
+    "interactive native menu and map startup",
+    "real native input/audio/pause acceptance",
+    "native Save and cold Load restore",
+    "native single-house nonterminal peaceful mode",
+    "integrated performance/release acceptance and complete corresponding source archive"
+  ],
+  "firmwareSha256": "03e380f0780485881cd8c7bcee0851197fadee016aa6eaa01a163808cd3fa2d3",
+  "originalGameAccepted": false,
+  "lastIntegratedUnitBaseline": {
+    "passed": 418,
+    "skipped": 1,
+    "scope": "Before per-thread TLS and current working-cache additions; a fresh source-frozen full check is required"
+  },
+  "originalObservation": {
+    "distribution": "Historical XWIS RA2 multiplayer distribution; not pristine/full retail or entitlement certification",
+    "executableSha256": "06f994965ebde56116d5d53b2e8ffb0c999124166ad99032566cc33d7f83ccdb",
+    "framesObserved": true,
+    "menuAccepted": false,
+    "battlefieldAccepted": false,
+    "saveLoadAccepted": false
+  }
+}
