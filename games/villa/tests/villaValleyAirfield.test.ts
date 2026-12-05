@@ -3,7 +3,8 @@ import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import { APRON_Y, addVillaValleyAirfield, VILLA_AIRFIELD_STANDS, VILLA_AIRFIELD_OBSTACLES } from '../src/villaValleyAirfield.js';
 import { VILLA_ESTATE_BOUNDS } from '../src/villaEstateLayout.js';
 import { VILLA_AIRFIELD as field, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX as xGrid, villaAirfieldPavementContains,
-  VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_BRANCHES,
+  VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, VILLA_APRON_NORTH_ALLEY, VILLA_APRON_NORTH_LINK,
+  VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_BRANCHES,
   VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_BACK, VILLA_PRIVATE_TAXI_CLEARANCE,
   VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WING_HEADROOM,
   villaPrivateWingUnderside } from '../src/villaAirfieldLayout.js';
@@ -150,12 +151,14 @@ describe('the static regional airport outside the eastern fence',()=>{
           expect(hits(channel,panel),`${k} channel crosses the walkway`).toBe(false);
           if(gap(sweep,panel)<tightest){tightest=gap(sweep,panel);tightestWhere=k+' -> walkway';}
           tightestChannel=Math.min(tightestChannel,gap(channel,panel));}
-        for(const park of [VILLA_APRON_CAR_PARK,...VILLA_APRON_CAR_PARK.bays]){
+        for(const park of [VILLA_APRON_CAR_PARK,...VILLA_APRON_CAR_PARK.bays,
+          VILLA_APRON_CAR_PARK_NORTH,...VILLA_APRON_CAR_PARK_NORTH.bays,
+          VILLA_APRON_CAR_PARK_MID,...VILLA_APRON_CAR_PARK_MID.bays]){
           expect(hits(sweep,park),`${k} sweep hits the car park`).toBe(false);
           expect(hits(channel,park),`${k} channel hits the car park`).toBe(false);
           if(gap(sweep,park)<tightest){tightest=gap(sweep,park);tightestWhere=k+' -> car park';}
           tightestChannel=Math.min(tightestChannel,gap(channel,park));}
-        for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST])expect(hits(sweep,road),`${k} sweep hits the service road`).toBe(false);
+        for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST,VILLA_APRON_NORTH_LINK,VILLA_APRON_NORTH_ALLEY])expect(hits(sweep,road),`${k} sweep hits the service road`).toBe(false);
         for(const o of VILLA_AIRFIELD_OBSTACLES){
           expect(hits(sweep,o),`${k} sweep hits ${o.id}`).toBe(false);
           expect(hits(channel,o),`${k} channel hits ${o.id}`).toBe(false);
@@ -170,10 +173,12 @@ describe('the static regional airport outside the eastern fence',()=>{
       for(const panel of through){
         expect(circleHitsRect(pivot,panel),`${k} pivot crosses the walkway`).toBe(false);
         if(circleGap(pivot,panel)<pivotTightest){pivotTightest=circleGap(pivot,panel);pivotWhere=k+' -> walkway';}}
-      for(const park of [VILLA_APRON_CAR_PARK,...VILLA_APRON_CAR_PARK.bays]){
+      for(const park of [VILLA_APRON_CAR_PARK,...VILLA_APRON_CAR_PARK.bays,
+        VILLA_APRON_CAR_PARK_NORTH,...VILLA_APRON_CAR_PARK_NORTH.bays,
+        VILLA_APRON_CAR_PARK_MID,...VILLA_APRON_CAR_PARK_MID.bays]){
         expect(circleHitsRect(pivot,park),`${k} pivot hits the car park`).toBe(false);
         if(circleGap(pivot,park)<pivotTightest){pivotTightest=circleGap(pivot,park);pivotWhere=k+' -> car park';}}
-      for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST])expect(circleHitsRect(pivot,road),`${k} pivot hits the service road`).toBe(false);
+      for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST,VILLA_APRON_NORTH_LINK,VILLA_APRON_NORTH_ALLEY])expect(circleHitsRect(pivot,road),`${k} pivot hits the service road`).toBe(false);
       for(const o of VILLA_AIRFIELD_OBSTACLES){
         expect(circleHitsRect(pivot,o),`${k} pivot hits ${o.id}`).toBe(false);
         if(circleGap(pivot,o)<pivotTightest){pivotTightest=circleGap(pivot,o);pivotWhere=k+' -> '+o.id;}}

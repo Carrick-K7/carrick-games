@@ -6,9 +6,11 @@ import { VILLA_EXECUTIVE_JET_GEAR } from '../src/villaExecutiveJetModelDatums.js
 import { VILLA_FLIGHT_GEAR } from '../src/villaFlight.js';
 import {
   VILLA_AIRFIELD as field, VILLA_AIRFIELD_PAVEMENT_Y, VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD,
-  VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_SERVICE_Y, VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_AIRCRAFT,
+  VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_SERVICE_Y, VILLA_APRON_FOOT_PANELS, VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_AIRCRAFT,
+  VILLA_APRON_CAR_PARK_NORTH, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_NORTH_LINK, VILLA_APRON_NORTH_ALLEY,
   VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_FOOT_PANELS,
-  VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_WALK_PANELS, villaPrivateApronContains, villaPrivateApronFootprintFits,
+  VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_G650, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_WILLOW,
+  VILLA_PRIVATE_WALK_PANELS, villaPrivateApronContains, villaPrivateApronFootprintFits,
   villaPrivateFootContains, villaPrivateWalkContains,
 } from '../src/villaAirfieldLayout.js';
 import { addVillaValleyAirfield } from '../src/villaValleyAirfield.js';
@@ -42,6 +44,58 @@ const RETIRED_FOOTPATH = {
 } as const;
 const overlaps = (a: { minX: number; maxX: number; minZ: number; maxZ: number }, b: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
   a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
+
+/** The authoritative walk metric: the shortest legal foot path over the private
+ * apron's walkable surface, on a 5 cm grid with eight neighbours. It is a
+ * conservative upper bound on the real walking distance. */
+const WALK_STEP = 0.05, WALK_MIN_X = 1015, WALK_MAX_X = 1070, WALK_MIN_Z = 40, WALK_MAX_Z = 160;
+const WALK_COLS = Math.round((WALK_MAX_X - WALK_MIN_X) / WALK_STEP) + 1;
+const WALK_ROWS = Math.round((WALK_MAX_Z - WALK_MIN_Z) / WALK_STEP) + 1;
+let WALK_GRID: Uint8Array | null = null;
+function footGrid(): Uint8Array {
+  if (WALK_GRID) return WALK_GRID;
+  const grid = new Uint8Array(WALK_COLS * WALK_ROWS);
+  for (let r = 0; r < WALK_ROWS; r++) for (let c = 0; c < WALK_COLS; c++) {
+    const x = WALK_MIN_X + c * WALK_STEP, z = WALK_MIN_Z + r * WALK_STEP;
+    if (VILLA_PRIVATE_FOOT_PANELS.some(p => x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ)) grid[r * WALK_COLS + c] = 1;
+  }
+  WALK_GRID = grid;
+  return grid;
+}
+function shortestFootWalk(from: { x: number; z: number }, to: { x: number; z: number }): number {
+  const grid = footGrid();
+  const cell = (x: number, z: number) => Math.round((z - WALK_MIN_Z) / WALK_STEP) * WALK_COLS + Math.round((x - WALK_MIN_X) / WALK_STEP);
+  const start = cell(from.x, from.z), goal = cell(to.x, to.z);
+  const dist = new Float64Array(WALK_COLS * WALK_ROWS).fill(Infinity), done = new Uint8Array(WALK_COLS * WALK_ROWS);
+  const hi: number[] = [], hv: number[] = [];
+  const swap = (a: number, b: number) => { const ti = hi[a]; hi[a] = hi[b]; hi[b] = ti; const tv = hv[a]; hv[a] = hv[b]; hv[b] = tv; };
+  const push = (i: number, d: number) => { hi.push(i); hv.push(d); let k = hv.length - 1;
+    while (k > 0) { const p = (k - 1) >> 1; if (hv[p] <= hv[k]) break; swap(p, k); k = p; } };
+  dist[start] = 0; push(start, 0);
+  while (hv.length) {
+    const i = hi[0]!, d = hv[0]!;
+    const li = hi.pop()!, ld = hv.pop()!;
+    if (hv.length) { hi[0] = li; hv[0] = ld; let k = 0;
+      for (;;) { const l = 2 * k + 1, r = l + 1; let m = k;
+        if (l < hv.length && hv[l]! < hv[m]!) m = l;
+        if (r < hv.length && hv[r]! < hv[m]!) m = r;
+        if (m === k) break; swap(m, k); k = m; } }
+    if (done[i]) continue;
+    done[i] = 1;
+    if (i === goal) return d;
+    const c = i % WALK_COLS, r = (i - c) / WALK_COLS;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= WALK_ROWS || nc < 0 || nc >= WALK_COLS) continue;
+      const j = nr * WALK_COLS + nc;
+      if (!grid[j] || done[j]) continue;
+      const nd = d + (dr && dc ? WALK_STEP * Math.SQRT2 : WALK_STEP);
+      if (nd < dist[j]) { dist[j] = nd; push(j, nd); }
+    }
+  }
+  return Infinity;
+}
 
 describe('the private apron: transcribed airframes, real service pavement and a car park', () => {
   it('transcribes the grand tourer wing table row for row from the flying surfaces', () => {
@@ -79,7 +133,8 @@ describe('the private apron: transcribed airframes, real service pavement and a 
       }
     }
     // The drawn sheet is the surface the survey reports: a wheel rests on it.
-    for (const [x, z] of [[1015, 100], [1020, 141], [1030, 141], [1033, 148]]) {
+    for (const [x, z] of [[1015, 100], [1020, 141], [1030, 141], [1033, 148],
+      [1022, 66], [1027, 58], [1027, 49], [1020, 86], [1027, 84]]) {
       const hit = down(x, z);
       expect(hit, `drawn sheet at ${x},${z}`).toBeDefined();
       expect(hit!.point.y, `drawn sheet height at ${x},${z}`).toBeCloseTo(VILLA_APRON_SERVICE_Y, 3);
@@ -123,7 +178,7 @@ describe('the private apron: transcribed airframes, real service pavement and a 
   it('gives the car park a walkable surface that joins the promenade', () => {
     // The one metre gap between the promenade's south end and the car park is closed.
     expect(VILLA_PRIVATE_PROMENADE.maxZ).toBe(VILLA_APRON_CAR_PARK.minZ);
-    expect(VILLA_PRIVATE_FOOT_PANELS.length).toBe(VILLA_PRIVATE_WALK_PANELS.length + 1);
+    expect(VILLA_PRIVATE_FOOT_PANELS.length).toBe(VILLA_PRIVATE_WALK_PANELS.length + 1 + VILLA_APRON_FOOT_PANELS.length);
     expect(villaPrivateFootContains(1033, VILLA_APRON_CAR_PARK.minZ, PLAYER_RADIUS)).toBe(true);
     const bay = VILLA_APRON_CAR_PARK.bays[0]!;
     const x = (bay.minX + bay.maxX) / 2, z = (bay.minZ + bay.maxZ) / 2;
@@ -140,6 +195,73 @@ describe('the private apron: transcribed airframes, real service pavement and a 
     }
     expect(villaRoomAt(p).id).toBe('private-stand');
     expect(villaSupportAt(p.x, p.z, p.y)).toBe(p.y);
+  });
+
+  it('opens a second and third car park west of the promenade and cuts the walk to every door', () => {
+    // Every new bay stands WEST of the promenade, so no car ever has to cross
+    // the walking strip to reach one.
+    for (const park of [VILLA_APRON_CAR_PARK_NORTH, VILLA_APRON_CAR_PARK_MID])
+      for (const bay of park.bays) expect(bay.maxX).toBeLessThanOrEqual(VILLA_PRIVATE_PROMENADE.minX);
+    // Every new bay takes every chassis, with the whole footprint on paint.
+    for (const park of [VILLA_APRON_CAR_PARK_NORTH, VILLA_APRON_CAR_PARK_MID])
+      for (const bay of park.bays) {
+        const x = (bay.minX + bay.maxX) / 2, z = (bay.minZ + bay.maxZ) / 2;
+        for (const blocked of ROAD_VEHICLES) expect(blocked({ x, z, yaw: 0 }, []), `bay ${x},${z}`).toBe(false);
+        expect(villaPrivateApronFootprintFits([
+          { x: bay.minX, z: bay.minZ }, { x: bay.maxX, z: bay.minZ },
+          { x: bay.maxX, z: bay.maxZ }, { x: bay.minX, z: bay.maxZ },
+        ])).toBe(true);
+        expect(villaTerrainHeight(x, z)).toBe(VILLA_APRON_SERVICE_Y);
+        // A person can stand in the bay, and the bay is part of the stand.
+        expect(villaPrivateFootContains(x, z, PLAYER_RADIUS)).toBe(true);
+        expect(villaSupportAt(x, z, VILLA_APRON_SERVICE_Y)).toBe(VILLA_APRON_SERVICE_Y);
+        expect(villaRoomAt({ x, y: VILLA_APRON_SERVICE_Y, z }).id).toBe('private-stand');
+      }
+    // The car reaches both new parks from the service road, and every metre
+    // of that route is legal pavement that is NOT the promenade.
+    const runs: readonly { x0: number; z0: number; x1: number; z1: number }[] = [
+      { x0: 1015, z0: 100, x1: 1015, z1: 66.6 },
+      { x0: 1015, z0: 66.6, x1: 1026, z1: 66.6 },
+      { x0: 1026.5, z0: 63, x1: 1026.5, z1: 49 },
+      { x0: 1015, z0: 85, x1: 1020, z1: 85 },
+    ];
+    for (const run of runs) {
+      const yaw = Math.atan2(run.x1 - run.x0, run.z1 - run.z0);
+      const length = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
+      for (let d = 0; d <= length; d += 0.4) {
+        const x = run.x0 + (run.x1 - run.x0) * d / length, z = run.z0 + (run.z1 - run.z0) * d / length;
+        for (const blocked of ROAD_VEHICLES) expect(blocked({ x, z, yaw }, []), `${x},${z}`).toBe(false);
+        expect(villaPrivateApronContains(x, z), `${x},${z}`).toBe(true);
+        expect(villaPrivateWalkContains(x, z), `${x},${z} is on the promenade`).toBe(false);
+      }
+    }
+    // The north pocket and the middle pocket hang off the service road and
+    // the alley, so nothing floats free of the road.
+    expect(VILLA_APRON_NORTH_LINK.minX).toBe(VILLA_APRON_SERVICE_ROAD.maxX);
+    expect(VILLA_APRON_NORTH_LINK.minZ).toBeGreaterThanOrEqual(VILLA_APRON_SERVICE_ROAD.minZ);
+    expect(VILLA_APRON_NORTH_LINK.maxZ).toBeLessThanOrEqual(VILLA_APRON_SERVICE_ROAD.maxZ);
+    expect(VILLA_APRON_NORTH_ALLEY.maxX).toBe(VILLA_PRIVATE_PROMENADE.minX);
+    expect(VILLA_APRON_CAR_PARK_MID.minX).toBe(VILLA_APRON_SERVICE_ROAD.maxX);
+    expect(VILLA_APRON_CAR_PARK_NORTH.maxZ).toBe(VILLA_APRON_NORTH_ALLEY.minZ);
+    // The walk from the nearest bay to each door is the authoritative metric:
+    // a 5 cm eight-neighbour shortest path over the legal foot surface.
+    const walk = (from: { x: number; z: number }, to: { x: number; z: number }) => shortestFootWalk(from, to);
+    const bays = [...VILLA_APRON_CAR_PARK.bays, ...VILLA_APRON_CAR_PARK_NORTH.bays, ...VILLA_APRON_CAR_PARK_MID.bays];
+    const nearestBay = (to: { x: number; z: number }) => {
+      let best = { x: 0, z: 0 }, bestD = Infinity;
+      for (const bay of bays) for (const p of [{ x: bay.minX, z: bay.minZ }, { x: bay.maxX, z: bay.minZ },
+        { x: bay.minX, z: bay.maxZ }, { x: bay.maxX, z: bay.maxZ }]) {
+        const d = Math.hypot(p.x - to.x, p.z - to.z);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      return best;
+    };
+    const doors = { willow: VILLA_PRIVATE_WILLOW.boarding, skylark: VILLA_PRIVATE_SKYLARK.boarding, g650: VILLA_PRIVATE_G650.boarding };
+    const walks = Object.fromEntries(Object.entries(doors).map(([k, door]) => [k, walk(nearestBay(door), door)])) as Record<string, number>;
+    // The tourer keeps its 25.94 m; the two jets lose most of their walk.
+    expect(walks.willow!).toBeLessThan(26);
+    expect(walks.skylark!).toBeLessThan(45);
+    expect(walks.g650!).toBeLessThan(55);
   });
 
   it('never draws the private walk over the retired executive footpath', () => {

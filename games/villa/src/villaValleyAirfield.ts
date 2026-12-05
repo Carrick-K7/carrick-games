@@ -8,7 +8,7 @@ import {
   VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, VILLA_AIRFIELD_OFFSET_X as gridX, VILLA_CONNECTOR_HALF_WIDTH,
   VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WALK_PANELS, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX,
 } from './villaAirfieldLayout.js';
-import { VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
+import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, VILLA_APRON_NORTH_ALLEY, VILLA_APRON_NORTH_LINK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
 
 // The nine old wheels stay on the same apron slabs. Only the private stand and
 // its marked pedestrian approach are available to the visitor.
@@ -107,6 +107,20 @@ function plinth(b:AirportStock) {
     stripe(bay.minX-gridX,(bay.minZ+bay.maxZ)/2,.12,bay.maxZ-bay.minZ,APRON_Y+.010,0xd8d5c6);
   }
   stripe(park.maxX-gridX,(park.minZ+park.maxZ)/2,.12,park.maxZ-park.minZ,APRON_Y+.010,0xd8d5c6);
+  // The north apron pocket, the link that joins it to the service road, the
+  // alley that runs between the terminal and the promenade, and the middle
+  // bays beside the executive jet's branch. They are drawn on the same
+  // surveyed sheet as the road, so the ground height the game reports is the
+  // height the wheel stands on.
+  const northLink=VILLA_APRON_NORTH_LINK,northAlley=VILLA_APRON_NORTH_ALLEY,northPark=VILLA_APRON_CAR_PARK_NORTH,midPark=VILLA_APRON_CAR_PARK_MID;
+  b.sheet(2,2,(u,v)=>p2(northLink.minX-gridX+u*(northLink.maxX-northLink.minX),APRON_Y+.004,northLink.minZ+v*(northLink.maxZ-northLink.minZ)),0x8f9289,[0,1,0]);
+  b.sheet(2,4,(u,v)=>p2(northAlley.minX-gridX+u*(northAlley.maxX-northAlley.minX),APRON_Y+.004,northAlley.minZ+v*(northAlley.maxZ-northAlley.minZ)),0x8f9289,[0,1,0]);
+  b.sheet(2,2,(u,v)=>p2(northPark.minX-gridX+u*(northPark.maxX-northPark.minX),APRON_Y+.004,northPark.minZ+v*(northPark.maxZ-northPark.minZ)),0x8f9289,[0,1,0]);
+  b.sheet(2,2,(u,v)=>p2(midPark.minX-gridX+u*(midPark.maxX-midPark.minX),APRON_Y+.004,midPark.minZ+v*(midPark.maxZ-midPark.minZ)),0x8f9289,[0,1,0]);
+  for(const p of [northPark,midPark])for(const bay of p.bays){
+    b.sheet(1,1,(u,v)=>p2(bay.minX-gridX+u*(bay.maxX-bay.minX),APRON_Y+.004,bay.minZ+v*(bay.maxZ-bay.minZ)),0x9b9d92,[0,1,0]);
+    stripe(bay.minX-gridX,(bay.minZ+bay.maxZ)/2,.12,bay.maxZ-bay.minZ,APRON_Y+.010,0xd8d5c6);
+  }
   // Parking lead-in bars stop at the main gear; apron is a place to stand the
   // aircraft, not a row of icons on the grass.
   for(const s of VILLA_AIRFIELD_STANDS)b.at(s.x-gridX,APRON_Y,s.z,s.yaw,()=>{

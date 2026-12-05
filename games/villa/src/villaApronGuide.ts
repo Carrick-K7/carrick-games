@@ -1,4 +1,5 @@
 import { VILLA_AIRFIELD as field, VILLA_AIRPORT_DROPOFF as terminalCourt, VILLA_PRIVATE_APRON as privateApron,
+  VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH,
   VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_G650, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WILLOW } from './villaAirfieldLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE } from './villaAirportApproachLayout.js';
 import type { VillaMapDrawOptions } from './villaMapUi.js';
@@ -31,6 +32,8 @@ export function drawVillaApronGuide(ctx:CanvasRenderingContext2D,opts:VillaMapDr
   rect(privateApron.minX,privateApron.maxX,a.minZ,a.maxZ,'#aaa99f');
   path(VILLA_AIRPORT_ASPHALT_OUTLINE);ctx.closePath();ctx.fillStyle='#777f7b';ctx.fill();
   const t=field.terminal;rect(t.x-t.width/2,t.x+t.width/2,t.z-t.depth/2,t.z+t.depth/2,dark?'#958370':'#c4aa8a');
+  // The three car parks: the eight southern bays and the four new ones.
+  for(const p of [VILLA_APRON_CAR_PARK,VILLA_APRON_CAR_PARK_NORTH,VILLA_APRON_CAR_PARK_MID])rect(p.minX,p.maxX,p.minZ,p.maxZ,dark?'#6c716d':'#7f837c');
   for(const [route,color] of [[VILLA_PRIVATE_WALK,dark?'#e7bb8a':'#845628'],[VILLA_PRIVATE_BOARDING_ROUTES.skylark,dark?'#99dbd3':'#226d68']] as const){
     path(route);ctx.lineWidth=5*s;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=dark?'#22352e':'#fff9e9';ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=2.3*s;ctx.stroke();}
   const text=(str:string,x:number,z:number)=>{ctx.font=`600 ${12*s}px system-ui,sans-serif`;ctx.textBaseline='middle';ctx.textAlign='right';ctx.fillStyle=dark?'#fff4df':'#263a32';ctx.fillText(str,mx(x)-9*s,mz(z),Math.max(60*s,mx(x)-panel.x-22*s));};

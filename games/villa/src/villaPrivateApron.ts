@@ -386,9 +386,24 @@ export const VILLA_PRIVATE_BOARDING_ROUTES: Readonly<Record<'willow' | 'skylark'
  * west side, then east along the south end of the stands to the car park. The
  * east arm starts at the MAIN road's west edge, so the two slabs share a full
  * edge instead of a corner, and it runs the car park's full width, so every
- * marked bay is reachable without ever standing on grass. */
-export const VILLA_APRON_SERVICE_ROAD = { minX: 1012, maxX: 1018, minZ: 70, maxZ: 138 } as const;
+ * marked bay is reachable without ever standing on grass.
+ *
+ * Its north end stops at the terminal's south face (z 63.2), because that
+ * building stands across the strip. The north apron link leaves the road
+ * there and runs east to the alley between the terminal and the promenade. */
+export const VILLA_APRON_SERVICE_ROAD = { minX: 1012, maxX: 1018, minZ: 63.2, maxZ: 138 } as const;
 export const VILLA_APRON_SERVICE_ROAD_EAST = { minX: 1012, maxX: 1027, minZ: 138, maxZ: 145 } as const;
+
+/** The north apron link: the service road's north end opens east into the
+ * strip between the terminal and the promenade. It shares a full edge with the
+ * road, so a car reaches the north car park without standing on grass and
+ * without ever crossing the promenade. */
+export const VILLA_APRON_NORTH_LINK = { minX: 1018, maxX: 1029.5, minZ: 63.2, maxZ: 70 } as const;
+
+/** The north alley: the run between the terminal (east face x 1022.5) and the
+ * promenade (west edge x 1029.5). The control tower's east face is x 1024.17,
+ * so the drivable band is x 1024.5...1029.5 and nothing else. */
+export const VILLA_APRON_NORTH_ALLEY = { minX: 1024.5, maxX: 1029.5, minZ: 52, maxZ: 63.2 } as const;
 
 /** Eight marked bays, four across and two deep, on pavement south of the
  * Willow's stand. The car park's own apron abuts that stand; the nearest
@@ -404,13 +419,45 @@ export const VILLA_APRON_CAR_PARK = {
   ],
 } as const;
 
+/** The north car park: two marked bays west of the promenade's head, on the
+ * pocket between the terminal and the tower. The pocket is reached by the
+ * alley, and its eastern bay stands against the promenade's own west edge, so
+ * the walk from that bay to the grand tourer's door is the shortest this
+ * geometry allows. */
+export const VILLA_APRON_CAR_PARK_NORTH = {
+  minX: 1020.25, maxX: 1029.5, minZ: 45, maxZ: 52,
+  bays: [
+    { minX: 1025.25, maxX: 1029.5, minZ: 46, maxZ: 52 },
+    { minX: 1020.25, maxX: 1024.5, minZ: 45, maxZ: 51 },
+  ],
+} as const;
+
+/** The middle car park: two marked bays beside the promenade at the executive
+ * jet's own boarding branch, reached straight off the service road. */
+export const VILLA_APRON_CAR_PARK_MID = {
+  minX: 1018, maxX: 1029.5, minZ: 82, maxZ: 90.5,
+  bays: [
+    { minX: 1018, maxX: 1022.25, minZ: 82, maxZ: 88 },
+    { minX: 1022.25, maxX: 1026.5, minZ: 82, maxZ: 88 },
+  ],
+} as const;
+
 /** The legal foot surface of the private apron: the warm promenade and its
- * boarding branches, PLUS the car park, which is asphalt the visitor walks
- * out to a parked car on. The car park's north strip closes the one metre gap
- * that used to separate the promenade's south end from the bays. */
+ * boarding branches, PLUS the car parks, which are asphalt the visitor walks
+ * out to a parked car on, and the link and the alley that join the north car
+ * park to the promenade. The southern car park's north strip closes the one
+ * metre gap that used to separate the promenade's south end from the bays. */
+export const VILLA_APRON_FOOT_PANELS: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  { minX: VILLA_APRON_CAR_PARK_NORTH.minX, maxX: VILLA_APRON_CAR_PARK_NORTH.maxX, minZ: VILLA_APRON_CAR_PARK_NORTH.minZ, maxZ: VILLA_APRON_CAR_PARK_NORTH.maxZ },
+  { minX: VILLA_APRON_CAR_PARK_MID.minX, maxX: VILLA_APRON_CAR_PARK_MID.maxX, minZ: VILLA_APRON_CAR_PARK_MID.minZ, maxZ: VILLA_APRON_CAR_PARK_MID.maxZ },
+  { minX: VILLA_APRON_NORTH_LINK.minX, maxX: VILLA_APRON_NORTH_LINK.maxX, minZ: VILLA_APRON_NORTH_LINK.minZ, maxZ: VILLA_APRON_NORTH_LINK.maxZ },
+  { minX: VILLA_APRON_NORTH_ALLEY.minX, maxX: VILLA_APRON_NORTH_ALLEY.maxX, minZ: VILLA_APRON_NORTH_ALLEY.minZ, maxZ: VILLA_APRON_NORTH_ALLEY.maxZ },
+];
+
 export const VILLA_PRIVATE_FOOT_PANELS: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
   ...VILLA_PRIVATE_WALK_PANELS,
   { minX: VILLA_APRON_CAR_PARK.minX, maxX: VILLA_APRON_CAR_PARK.maxX, minZ: VILLA_APRON_CAR_PARK.minZ, maxZ: VILLA_APRON_CAR_PARK.maxZ },
+  ...VILLA_APRON_FOOT_PANELS,
 ];
 
 /** A standing circle must fit in its entirety. The erosion is measured from
@@ -449,10 +496,12 @@ export function villaPrivateFootContains(x: number, z: number, radius = 0): bool
 /** The apron service road and the car park are drivable pavement. */
 export function villaPrivateApronContains(x: number, z: number, inset = 0): boolean {
   if (!(inset >= 0)) return false;
-  const road = VILLA_APRON_SERVICE_ROAD, east = VILLA_APRON_SERVICE_ROAD_EAST, park = VILLA_APRON_CAR_PARK;
+  const road = VILLA_APRON_SERVICE_ROAD, east = VILLA_APRON_SERVICE_ROAD_EAST, park = VILLA_APRON_CAR_PARK,
+    link = VILLA_APRON_NORTH_LINK, alley = VILLA_APRON_NORTH_ALLEY,
+    north = VILLA_APRON_CAR_PARK_NORTH, mid = VILLA_APRON_CAR_PARK_MID;
   const inRect = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
     x >= r.minX + inset && x <= r.maxX - inset && z >= r.minZ + inset && z <= r.maxZ - inset;
-  return inRect(road) || inRect(east) || inRect(park);
+  return inRect(road) || inRect(east) || inRect(park) || inRect(link) || inRect(alley) || inRect(north) || inRect(mid);
 }
 
 /** Every part of a vehicle footprint must stand on the service pavement: the

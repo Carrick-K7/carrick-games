@@ -1,6 +1,6 @@
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
-import { VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
+import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
 import { VILLA_PRIVATE_TAXI_OUT } from './villaAirfieldLayout.js';
 import { drawVillaApronGuide } from './villaApronGuide.js';
 import { VILLA_BADMINTON, villaBadmintonContains } from './villaBadmintonLayout.js';
@@ -121,6 +121,7 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     rect(taxiway.minX,taxiway.maxX,taxiway.minZ,taxiway.maxZ,paved);
     for(const c of connectors)rect(c.minX,c.maxX,c.minZ,c.maxZ,paved);
     for(const s of VILLA_PRIVATE_STANDS)rect(s.minX,s.maxX,s.minZ,s.maxZ,dark?'#c3bd99':'#d4cb9c');
+    for(const p of [VILLA_APRON_CAR_PARK,VILLA_APRON_CAR_PARK_NORTH,VILLA_APRON_CAR_PARK_MID])rect(p.minX,p.maxX,p.minZ,p.maxZ,dark?'#5d615e':'#72766e');
     // The promenade and the declared taxi-out channels, so the sheet shows how
     // every player stand reaches the parallel taxiway on foot and on wheels.
     rect(VILLA_PRIVATE_PROMENADE.minX,VILLA_PRIVATE_PROMENADE.maxX,VILLA_PRIVATE_PROMENADE.minZ,VILLA_PRIVATE_PROMENADE.maxZ,dark?'#b9ae8d':'#cdc2a1');
