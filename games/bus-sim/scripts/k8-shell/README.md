@@ -1,8 +1,9 @@
-# K8 GLB shell (0.7.0)
+# K8 GLB shell (0.7.4 default)
 
 The high/ultra bus skin is a Blender 5.2 shell exported as `k8-shell.glb` (25,974 triangles).
-The game mounts it only when the page has `?shell=glb` and the quality is high or ultra;
-low and medium keep the procedural bus. The shell was built by MiniMax M4 in
+Since 0.7.4 the game mounts it by default when the quality is high or ultra; low and medium
+keep the procedural bus and never request the GLB. `?shell=off` restores the procedural bus;
+`?shell=glb` remains an explicit QA switch. The shell was built by MiniMax M4 in
 `/root/bus-shell-trial` on 2026-12-05 and accepted by 大肥鱼 at 80% similarity against
 `/root/bus-ref/k8-ck6100lgev2/22lu_3-4_front.jpg`.
 
@@ -32,7 +33,10 @@ corrupts the source (CRLF). Blender 5.2 uses the `BLENDER_EEVEE` engine id.
 
 ## Integration contract
 
-- `?shell=glb` is opt-in; without it the procedural `buildK8Bus` path is unchanged.
+- Default: high/ultra mount the GLB; `?shell=off` (also `0`/`procedural`) restores the
+  procedural `buildK8Bus` path; `?shell=glb` is an explicit QA switch with the same result.
+- A failed load rebuilds the accepted procedural bus; it must not keep the shell-layout
+  stand-in or block the loading mask.
 - The GLB is authored +Y forward in Blender; the exporter makes that -Z, so the game rotates
   the shell 180° about Y. Doors are authored on Blender +X, which lands on the game's -X
   (the vehicle's right / kerb side where the stop platform is).

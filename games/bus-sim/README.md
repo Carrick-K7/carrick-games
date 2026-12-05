@@ -1,4 +1,18 @@
-# Carrick Bus Sim · 深圳公交（0.7.3）
+# Carrick Bus Sim · 深圳公交（0.7.4）
+
+## 0.7.4：K8 GLB 外壳改为高/极高默认，`?shell=off` 回退
+
+**范围**：只改外壳默认值与加载/回退；线路、站序、行车数据、HUD、画质档位不变。
+
+- 默认：不带 `shell` 参数时，高/极高画质直接挂 Blender K8 外壳（`k8-shell.glb`，25,974 三角面）；低/中画质继续程序化车，且不请求 GLB。
+- 回退：`?shell=off`（兼容 `0` / `procedural`）强制程序化车；`?shell=glb` 保留为显式 QA 开关，结果与默认一致。
+- 加载：GLB 只在进入线路、`BusScene` 建立后请求，且不阻塞首帧/遮罩；冷启动时 GLB 挂起不影响 reveal 与行驶。GLB 失败会自动重建**验收口径的程序化车**（前门 4.15 / 中门 -0.70，不是外壳门位的临时车），0 pageerror、遮罩不卡。
+- 单测：`shell-option.test.ts` 4 例锁 URL 契约（默认 on / off 别名 / glb / 未知值）；本版与 0.7.3 手动开关门同源，O/P 车门逻辑不改外壳默认画面。
+- 浏览器 `shell-glb.spec.ts` 4 例：默认路径挂载与门禁、`?shell=off` 零请求、冷启动不等待 GLB、404 回退。
+- 门禁照旧：高画质 cam-01 ≤140、最差 overview ≤200；10 机位同角度差分；`ui-048` A2 涂装；轮子逐实例矩阵；门 hinge ±72°；0 pageerror。
+- **证据（本地 aab1562 构建，127.0.0.1 preview，SwiftShader）**：`shell-glb.spec` 4/4（默认挂载 / `?shell=off` 零请求 / 冷启动 GLB 挂起仍 reveal + 行驶 / 404 回退）；`draw-budget`、`ui-048`、`model-views` 全过；bus-sim 单测 **359**（59 文件）；typecheck 2,048。
+- **门禁数字**：高画质 cam-01 **104 ≤140**、最差 overview（m198-inbound 1500 m）**159 ≤200**；10 机位同角度 0.7.2→0.7.4：9 格 0.78–4.38%、cam-02 0.0008%、cam-08 0 px（车太小/遮挡），draw call 每格 **+6**（车壳），0 pageerror。`?shell=off` 对 0.7.2 默认路径 **10/10 逐字节相同**（draw call 也相同），回退不引入视觉变化。
+- **GLB 加载**：默认高画质本地 **1 次请求**；软件渲染下 `loadMs` 8.3 s（与高画质渲染竞争，不作为 GPU 目标）；生产 GPU 请求次数与耗时见 0.7.4 发版记录。
 
 ## 0.7.3：手动开关门（O 开 / P 关）
 

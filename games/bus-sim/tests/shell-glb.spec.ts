@@ -3,15 +3,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * 0.7.0 K8 GLB shell acceptance (Blender v9, 25,974 triangles).
+ * 0.7.4 K8 GLB shell default-on acceptance (Blender v9, 25,974 triangles).
  *
- * 1. `?shell=glb` is opt-in: without it the procedural bus is built unchanged.
- * 2. The shell only mounts at high/ultra; low/medium keep the procedural bus.
- * 3. Four named nodes; the door leaves are re-hinged to the shell openings (front 1.60,
- *    middle -0.75, ±72°), wheels and lamps stay live.
- * 4. The audit reads the body node: 10.49 × 2.50 × 3.20 ±2 cm, mirrors 3.06 separately.
- * 5. High cam-01 ≤140 and the worst overview ≤200 draw calls.
- * 6. The doors sit on the vehicle's right (the platform side).
+ * 1. Default path: high/ultra mounts the GLB without any URL parameter; low/medium stay
+ *    procedural and issue no GLB request. `?shell=off` restores the procedural bus.
+ * 2. The shell only mounts at high/ultra; four named nodes; the door leaves are re-hinged
+ *    (front 1.60, middle -0.75, ±72°), wheels and lamps stay live.
+ * 3. The audit reads the body node: 10.49 × 2.50 × 3.20 ±2 cm, mirrors 3.06 separately.
+ * 4. High cam-01 ≤140 and the worst overview ≤200 draw calls on the default path.
+ * 5. A cold start never waits for the GLB: with the request held open the game is revealed
+ *    and running; a failed GLB falls back to the accepted procedural bus with 0 pageerror.
+ * 6. Exactly one GLB request on the normal path; wall time is reported for the release.
  */
 
 const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-shell-glb';
@@ -22,6 +24,8 @@ interface ShellState {
   active: boolean;
   ready: boolean;
   error: string | null;
+  requests: number;
+  loadMs: number | null;
   nodes?: string[];
   widthWithMirrorsM?: number;
   doorAngles?: { front: number[]; middle: number[] };
@@ -34,6 +38,8 @@ interface AuditApi {
   setDistance(distance: number): unknown;
   setView(view: 'follow' | 'street' | 'overview'): unknown;
   setOrbit(yaw: number, pitch: number, zoom: number): unknown;
+  setRunning(running: boolean): unknown;
+  getState(): { clockSeconds: number; running: boolean };
   switchLine(id: string): string;
   lineId(): string;
   doorSide(): { side: 'left' | 'right'; lateralMeters: number } | null;
@@ -46,8 +52,17 @@ declare global {
   interface Window { __CARRICK_BUS_SIM_AUDIT__: AuditApi }
 }
 
-async function boot(page: import('@playwright/test').Page, shell: boolean) {
-  await page.goto(shell ? '/?shell=glb#/bus-sim' : '/#/bus-sim');
+const GLB = 'shell/k8-shell.glb';
+
+/** Record every GLB request the page really issues (the audit counter is separate). */
+function trackShellRequests(page: import('@playwright/test').Page): () => string[] {
+  const requests: string[] = [];
+  page.on('request', request => { if (request.url().includes(GLB)) requests.push(request.url()); });
+  return () => requests;
+}
+
+async function boot(page: import('@playwright/test').Page, url = '/#/bus-sim') {
+  await page.goto(url);
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 90_000 });
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, undefined, { timeout: 180_000 });
@@ -70,35 +85,42 @@ async function draws(page: import('@playwright/test').Page) {
   return page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene.render.drawCalls);
 }
 
-test('0.7.0 GLB shell is opt-in, high/ultra only, four nodes, body bbox, 72° doors, right side', async ({ page }) => {
-  test.setTimeout(420_000);
+async function waitShellReady(page: import('@playwright/test').Page) {
+  await page.waitForFunction(() => {
+    const state = window.__CARRICK_BUS_SIM_AUDIT__.shellState();
+    return state.ready && state.loadMs !== null;
+  }, undefined, { timeout: 120_000 });
+}
+
+test('default path mounts the GLB at high/ultra only, with gates and one request', async ({ page }) => {
+  test.setTimeout(480_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  const shellRequests = trackShellRequests(page);
 
-  // 1. Default off: the procedural bus is what the release path has always built.
-  await boot(page, false);
-  const off = await page.evaluate(() => ({ shell: window.__CARRICK_BUS_SIM_AUDIT__.shellState(), audit: window.__CARRICK_BUS_SIM_AUDIT__.modelAudit() }));
-  expect(off.shell.requested, 'shell is off without ?shell=glb').toBe(false);
-  expect(off.shell.ready).toBe(false);
-  expect(off.audit.doors.front.centerZM, 'procedural front door stays at 4.15').toBeCloseTo(4.15, 2);
-  expect(off.audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
-  expect(off.audit.dimensions.widthM).toBeCloseTo(2.5, 2);
+  // 1. Default path, no URL parameters. SwiftShader detects low, so no GLB request yet.
+  await boot(page);
+  const low = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState());
+  expect(low.requested, 'shell is requested by default').toBe(true);
+  expect(low.active, 'low does not mount the shell').toBe(false);
+  expect(low.ready).toBe(false);
+  expect(low.requests, 'low issues no GLB request').toBe(0);
+  expect(shellRequests(), 'low issues no GLB request on the wire').toEqual([]);
 
-  // 2. Opt in at high: the GLB replaces the skin, doors move to the shell openings.
-  await boot(page, true);
-  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState())).requested).toBe(true);
+  // 2. High mounts it: one request, four nodes, body bbox, 72° doors, kerb side, six wheels.
   await setQuality(page, 'high');
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
+  await waitShellReady(page);
   const shell = await page.evaluate(() => ({ state: window.__CARRICK_BUS_SIM_AUDIT__.shellState(), audit: window.__CARRICK_BUS_SIM_AUDIT__.modelAudit() }));
-  expect(shell.state.active && shell.state.ready, 'high mounts the shell').toBe(true);
+  expect(shell.state.active && shell.state.ready, 'high mounts the shell by default').toBe(true);
+  expect(shell.state.requests, 'exactly one GLB request').toBe(1);
+  expect(shellRequests().length, 'exactly one GLB request on the wire').toBe(1);
+  expect(shell.state.loadMs, 'GLB wall time is reported').toBeGreaterThan(0);
   expect(shell.state.nodes).toEqual(['body_shell', 'glass', 'dark_parts', 'door_leaves']);
-  // 4. Audit from the body node, ±2 cm; mirror width reported separately.
   expect(shell.audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
   expect(shell.audit.dimensions.widthM).toBeCloseTo(2.5, 2);
   expect(shell.audit.dimensions.heightM).toBeCloseTo(3.2, 2);
   expect(shell.audit.shell?.widthWithMirrorsM ?? 0).toBeGreaterThan(3.0);
   expect(shell.audit.shell?.widthWithMirrorsM ?? 0).toBeLessThan(3.1);
-  // 3. Door leaves and hinge spec.
   expect(shell.audit.doors.front.centerZM).toBeCloseTo(1.6, 2);
   expect(shell.audit.doors.middle.centerZM).toBeCloseTo(-0.75, 2);
   expect(shell.audit.doors.front.leafCount).toBe(2);
@@ -111,15 +133,12 @@ test('0.7.0 GLB shell is opt-in, high/ultra only, four nodes, body bbox, 72° do
   });
   expect(hinge?.front.map(value => Math.round(Math.abs(value) * 180 / Math.PI))).toEqual([72, 72]);
   expect(hinge?.middle.map(value => Math.round(Math.abs(value) * 180 / Math.PI))).toEqual([72, 72]);
-
-  // 6. The doors face the platform side (vehicle right).
   await page.waitForTimeout(300);
   const side = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.doorSide());
   expect(side?.side, 'shell doors sit on the right (kerb) side').toBe('right');
-  const wheels = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.wheelState());
-  expect(wheels.wheels).toBe(6);
+  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.wheelState())).wheels).toBe(6);
 
-  // 5. Draw-call gates at the worst cameras of the evidence set.
+  // 3. Draw-call gates at the two worst evidence cameras, default path.
   await page.evaluate(() => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__;
     api.switchLine('m288');
@@ -140,25 +159,129 @@ test('0.7.0 GLB shell is opt-in, high/ultra only, four nodes, body bbox, 72° do
     api.setOrbit(0, 0, 1);
   });
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === 'm198-inbound');
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
+  await waitShellReady(page);
   await settle(page);
   await page.waitForTimeout(800);
   const overview = await draws(page);
   expect(overview, 'high worst overview draw calls').toBeLessThanOrEqual(200);
 
-  // 2. Low/medium keep the procedural bus even with the flag on.
+  // 2b. Medium drops the shell immediately for the accepted procedural bus.
   await setQuality(page, 'medium');
   const medium = await page.evaluate(() => ({ state: window.__CARRICK_BUS_SIM_AUDIT__.shellState(), audit: window.__CARRICK_BUS_SIM_AUDIT__.modelAudit() }));
   expect(medium.state.active, 'medium does not mount the shell').toBe(false);
   expect(medium.state.ready).toBe(false);
   expect(medium.audit.doors.front.centerZM, 'medium keeps the procedural door layout').toBeCloseTo(4.15, 2);
+  // 3b. Back to high reuses the loaded rig: still one request in total.
   await setQuality(page, 'high');
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
+  await waitShellReady(page);
+  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState())).requests).toBe(1);
 
-  // 3. Keeping the line livery across the shell mount (the A2 assertion, shell path).
+  // 4. Keeping the line livery across the shell mount (the A2 assertion, shell path).
   expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.diagnostics().busLivery))?.lineName).toBe('M198');
   expect(errors, 'no page errors').toEqual([]);
 
-  writeFileSync(join(evidenceDir, 'shell-glb.json'), JSON.stringify({ off, shell, cam01, overview, medium, hinge, side, wheels }, null, 2));
+  writeFileSync(join(evidenceDir, 'shell-glb.json'), JSON.stringify({ low, shell, cam01, overview, medium, hinge, side }, null, 2));
   await page.screenshot({ path: join(evidenceDir, 'shell-glb.png') });
+});
+
+test('?shell=off keeps the accepted procedural bus at high and issues no GLB request', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const shellRequests = trackShellRequests(page);
+  await boot(page, '/?shell=off#/bus-sim');
+  const off = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState());
+  expect(off.requested, '?shell=off turns the shell off').toBe(false);
+  await setQuality(page, 'high');
+  await page.waitForTimeout(1200);
+  const high = await page.evaluate(() => ({ state: window.__CARRICK_BUS_SIM_AUDIT__.shellState(), audit: window.__CARRICK_BUS_SIM_AUDIT__.modelAudit() }));
+  expect(high.state.active, '?shell=off stays procedural at high').toBe(false);
+  expect(high.state.ready).toBe(false);
+  expect(high.state.requests, 'no GLB request on the fallback path').toBe(0);
+  expect(shellRequests(), 'no GLB request on the wire').toEqual([]);
+  expect(high.audit.doors.front.centerZM, 'procedural front door layout').toBeCloseTo(4.15, 2);
+  expect(high.audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
+  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.wheelState())).wheels).toBe(6);
+  // The scene keeps rendering and the simulation can start on the fallback bus.
+  expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked))).toBe(false);
+  const before = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds);
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.setRunning(true));
+  await page.waitForFunction(clock => window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds > clock + 0.5, before, { timeout: 30_000 });
+  expect(errors, 'no page errors').toEqual([]);
+  writeFileSync(join(evidenceDir, 'shell-off.json'), JSON.stringify({ off, high }, null, 2));
+});
+
+test('a cold start is revealed before the held GLB finishes, then the shell swaps in', async ({ page }) => {
+  test.setTimeout(480_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const shellRequests = trackShellRequests(page);
+
+  // Boot straight into the high tier as the captain's GPU would, but hold the GLB open.
+  await page.addInitScript(() => {
+    localStorage.setItem('ds-bus-quality', 'high');
+    localStorage.setItem('ds-bus-quality-user', '1');
+  });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/${GLB}`, async route => { await gate; await route.continue(); });
+
+  await boot(page);
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.setRunning(true));
+  const pending = await page.evaluate(() => ({
+    shell: window.__CARRICK_BUS_SIM_AUDIT__.shellState(),
+    masked: window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked,
+    quality: window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.quality,
+    running: window.__CARRICK_BUS_SIM_AUDIT__.getState().running,
+    clock: window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds,
+    drawCalls: window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.render.drawCalls ?? 0,
+  }));
+  expect(pending.quality, 'cold start is on the high tier').toBe('high');
+  expect(pending.masked, 'the mask is released while the GLB is still pending').toBe(false);
+  expect(pending.running, 'the simulation is running while the GLB is still pending').toBe(true);
+  expect(pending.shell.active, 'the high tier still wants the shell').toBe(true);
+  expect(pending.shell.ready, 'the shell is not ready yet').toBe(false);
+  expect(pending.shell.error).toBeNull();
+  expect(pending.drawCalls, 'the scene renders while the GLB is still pending').toBeGreaterThan(0);
+  // The scene really renders meanwhile: the simulation clock advances.
+  await page.waitForFunction(clock => window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds > clock + 0.5, pending.clock, { timeout: 30_000 });
+
+  release();
+  await waitShellReady(page);
+  const loaded = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState());
+  expect(loaded.requests).toBe(1);
+  expect(shellRequests().length).toBe(1);
+  expect(loaded.loadMs).toBeGreaterThan(0);
+  expect(errors, 'no page errors').toEqual([]);
+  writeFileSync(join(evidenceDir, 'shell-cold-start.json'), JSON.stringify({ pending, loaded }, null, 2));
+});
+
+test('a failed GLB falls back to the procedural bus with no error and no stuck mask', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const shellRequests = trackShellRequests(page);
+  await page.route(`**/${GLB}`, route => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }));
+
+  await boot(page);
+  await setQuality(page, 'high');
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().error !== null, undefined, { timeout: 120_000 });
+  const failed = await page.evaluate(() => ({
+    shell: window.__CARRICK_BUS_SIM_AUDIT__.shellState(),
+    audit: window.__CARRICK_BUS_SIM_AUDIT__.modelAudit(),
+    masked: window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked,
+    running: window.__CARRICK_BUS_SIM_AUDIT__.getState().running,
+  }));
+  expect(failed.shell.ready, 'the failed shell is not mounted').toBe(false);
+  expect(failed.shell.error, 'the failure is recorded for the audit').toBeTruthy();
+  expect(failed.shell.requests, 'one failed GLB attempt').toBe(1);
+  expect(shellRequests().length, 'one GLB request on the wire').toBe(1);
+  expect(failed.audit.doors.front.centerZM, 'fallback rebuilds the accepted procedural door layout').toBeCloseTo(4.15, 2);
+  expect(failed.audit.dimensions.widthM).toBeCloseTo(2.5, 2);
+  expect(failed.masked, 'the mask is not stuck').toBe(false);
+  const before = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds);
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.setRunning(true));
+  await page.waitForFunction(clock => window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds > clock + 0.5, before, { timeout: 30_000 });
+  expect(errors, 'no page errors on fallback').toEqual([]);
+  writeFileSync(join(evidenceDir, 'shell-failed.json'), JSON.stringify(failed, null, 2));
 });

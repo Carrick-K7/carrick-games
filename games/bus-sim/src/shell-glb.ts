@@ -22,6 +22,24 @@ export interface ShellDoorAudit {
   swingDeg: number;
 }
 
+/**
+ * 0.7.4: the GLB shell is the default skin on high/ultra. `?shell=off` (also `0` or
+ * `procedural`) restores the procedural bus; `?shell=glb` stays as an explicit QA switch.
+ * Any absent/unknown value means "auto": the scene still mounts the shell only above medium.
+ */
+export type ShellMode = 'auto' | 'glb' | 'off';
+
+export function shellModeFromQuery(params: URLSearchParams | null | undefined): ShellMode {
+  const value = params?.get('shell')?.trim().toLowerCase();
+  if (value === 'off' || value === '0' || value === 'procedural') return 'off';
+  if (value === 'glb' || value === 'on' || value === '1') return 'glb';
+  return 'auto';
+}
+
+export function shellRequestedFromQuery(params: URLSearchParams | null | undefined): boolean {
+  return shellModeFromQuery(params) !== 'off';
+}
+
 export interface ShellAudit {
   lengthM: number;
   widthM: number;
