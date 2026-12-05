@@ -6,7 +6,7 @@ import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames
 import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
-import { applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
+import { REAR_LAMP_Z_M, applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
 import { applyShellToModel, loadShellGlb, shellModelAudit, type ShellRig } from './shell-glb';
 import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, setSurfaceLook, stopFromData, surfaceNoiseTexture, surfaceParams } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
@@ -25,7 +25,7 @@ import { recordBuildDetail, recordRenderFrame, startTaskAudit, taskAudit } from 
 import { fitOrthographicFrame, planOrthographicView, type OrthographicView } from './model-views';
 import { aimSmoothing, chaseSmoothing } from './camera';
 import { buildTerminalGroup, isTerminalRoute, terminalLayout, terminalObjectCounts, terminalPlatformPaintAudit, terminalReadability, TERMINAL_SPEC, type TerminalLayout } from './terminal';
-import { applyLights, resolveLights, type LightState } from './lights';
+import { applyLights, lampBrightness, resolveLights, type LightState } from './lights';
 import { roadLabelPlan } from './road-labels';
 import { BuildingNameIndex } from './building-labels';
 import { crossLabelPlan } from './cross-labels';
@@ -3024,6 +3024,84 @@ export class BusScene {
   lightsSnapshot() { return this.lightState; }
 
   /**
+   * 0.8.4: live feel readout for the `?bench=1` screenshots. Pure reads of the last
+   * simulated frame and the lamp state already applied to the instance colours.
+   */
+  feelLive() {
+    const snapshot = this.lastSnapshot;
+    if (!snapshot) return null;
+    const brightness = lampBrightness();
+    const brake = this.lightState?.brake ?? false;
+    return {
+      speedKmh: Math.round(snapshot.speedKmh * 10) / 10,
+      pitchDeg: Math.round(snapshot.pitch * 1800 / Math.PI) / 10,
+      rollDeg: Math.round(snapshot.roll * 1800 / Math.PI) / 10,
+      heaveM: Math.round(snapshot.heave * 10000) / 10000,
+      longitudinalAccelMps2: Math.round(snapshot.longitudinalAccel * 100) / 100,
+      lateralAccelMps2: Math.round(snapshot.lateralAccel * 100) / 100,
+      tailLamp: {
+        position: this.lightState?.position ?? true,
+        brake,
+        mode: brake ? ('brake' as const) : ('day' as const),
+        pedal: Math.round((snapshot.brake ?? 0) * 100) / 100,
+        brightness,
+      },
+    };
+  }
+
+  /**
+   * 0.8.4 tail-lamp screenshot gate: project both rear lamp boxes into client pixels
+   * so the browser test can crop exactly the lamp faces and compare their luminance.
+   */
+  tailLampAudit() {
+    const mesh = this.bus.lights.mesh;
+    if (!mesh || !this.lastSnapshot) return null;
+    // The visible element is the 2D display canvas; the WebGL canvas is offscreen.
+    const rect = this.display.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    mesh.updateMatrixWorld(true);
+    const project = (localX: number, localY: number) => {
+      const world = mesh.localToWorld(new THREE.Vector3(localX, localY, REAR_LAMP_Z_M));
+      const ndc = world.clone().project(this.camera);
+      return {
+        x: rect.left + (ndc.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-ndc.y * 0.5 + 0.5) * rect.height,
+      };
+    };
+    const box = (centerX: number) => {
+      const halfWidth = 0.135, halfHeight = 0.2;
+      const corners = [
+        project(centerX - halfWidth, 0.98 - halfHeight),
+        project(centerX + halfWidth, 0.98 - halfHeight),
+        project(centerX - halfWidth, 0.98 + halfHeight),
+        project(centerX + halfWidth, 0.98 + halfHeight),
+      ];
+      const left = Math.min(...corners.map(point => point.x));
+      const right = Math.max(...corners.map(point => point.x));
+      const top = Math.min(...corners.map(point => point.y));
+      const bottom = Math.max(...corners.map(point => point.y));
+      return {
+        x: Math.round(left), y: Math.round(top),
+        width: Math.max(1, Math.round(right - left)), height: Math.max(1, Math.round(bottom - top)),
+      };
+    };
+    // Local +X is the left-hand side of the bus (see bus-model.ts lamp keys).
+    return {
+      brake: this.lightState?.brake ?? false,
+      position: this.lightState?.position ?? true,
+      left: box(0.94),
+      right: box(-0.94),
+      canvas: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+    };
+  }
+
+  /** 0.8.4: imported on demand by `?bench=1`; see feel-probe.ts for the four gates. */
+  async feelProbe() {
+    const { runFeelProbe } = await import('./feel-probe.js');
+    return runFeelProbe();
+  }
+
+  /**
    * 0.4.2 B3: where the passenger doors actually are relative to the bus heading.
    * Positive lateral metres means the right-hand side (kerb side in China); this
    * is sampled from the real middle-door hinge world position, not from a constant.
@@ -3281,6 +3359,8 @@ export class BusScene {
       lod: this.lodReport(),
       lighting: this.lightingReport(),
       render: this.renderStats(),
+      /** 0.8.4: live body pose and tail-lamp state for the feel screenshots. */
+      feelLive: this.feelLive(),
     };
   }
 

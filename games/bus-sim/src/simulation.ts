@@ -1,5 +1,5 @@
 import {
-  K8_DYNAMICS, K8_SPECS, k8BrakeDecelMps2, k8DoorsMayOpen, k8DriveAccelMps2, k8OperatingMassKg, k8ResistanceAccelMps2, k8RetarderDecelMps2,
+  K8_DYNAMICS, K8_SPECS, k8BodyPitchRad, k8BodyRollRad, k8BrakeDecelMps2, k8DoorsMayOpen, k8DriveAccelMps2, k8OperatingMassKg, k8ResistanceAccelMps2, k8RetarderDecelMps2,
   nearestRoute, nextSignal, signalPhase, speedLimitAt, type DrivingData, type SignalState, type TrafficSignal,
 } from './driving';
 
@@ -106,7 +106,36 @@ export const K8_HEAVE = {
   accelGain: 0.003,
   /** Excitation cap from acceleration so hard stops still look like a bus. */
   accelLimitM: 0.02,
+  /**
+   * 0.8.4: deterministic pseudo-random road bumps (potholes/patches). The two fixed
+   * sines alone read as a periodic wobble; this adds a small aperiodic component with
+   * a hard amplitude bound so the body stays inside the 0.03 m acceptance envelope.
+   */
+  roadBumpAmplitudeM: 0.006,
+  roadBumpWavelengthM: 3.7,
 } as const;
+
+function hash01(value: number) {
+  const x = Math.sin(value * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+function smoothNoise(value: number) {
+  const base = Math.floor(value), fraction = value - base;
+  const blend = fraction * fraction * (3 - 2 * fraction);
+  return hash01(base) * (1 - blend) + hash01(base + 1) * blend;
+}
+
+/**
+ * Aperiodic road excitation, in metres, keyed by travelled distance so every run is
+ * reproducible. Bounded to ±roadBumpAmplitudeM; callers also scale it by speed.
+ */
+export function roadBumpMeters(odometerMeters: number): number {
+  if (!Number.isFinite(odometerMeters) || odometerMeters <= 0) return 0;
+  const coarse = smoothNoise(odometerMeters / K8_HEAVE.roadBumpWavelengthM) * 2 - 1;
+  const fine = smoothNoise(odometerMeters / (K8_HEAVE.roadBumpWavelengthM * 0.43) + 19.7) * 2 - 1;
+  return (coarse * 0.75 + fine * 0.25) * K8_HEAVE.roadBumpAmplitudeM;
+}
 
 /** First-order response of the auto-mode yaw rate (seconds). */
 export const AUTO_YAW_TAU_S = 0.15;
@@ -351,12 +380,18 @@ export class BusSimulation {
     const accel = this.tractionAccel(this.speed, this.throttlePedal) - this.brakeDecel(this.brakePedal) - this.resistanceAccel(this.speed) - retarder;
     this.speed = Math.max(0, Math.min(this.maxSpeed, this.speed + accel * dt));
     if (this.speed < K8_DYNAMICS.stopLatchSpeedMps && this.brakePedal > 0.2) this.speed = 0;
-    const raw = (this.speed - previous) / Math.max(dt, 1e-4);
-    this.longitudinalAccel += (raw - this.longitudinalAccel) * Math.min(1, dt * 8);
+    // 0.8.4: do not differentiate the speed clamp at standstill. `(0 - v) / dt` spikes to
+    // -hundreds of m/s² on the stopping frame and would pin the nose-down pose at its cap
+    // for a whole second. A stopped, held bus has zero longitudinal load and must回正.
+    let raw: number;
+    if (this.speed === 0 && previous > 0) raw = accel;
+    else if (this.speed === 0 && previous === 0) raw = 0;
+    else raw = (this.speed - previous) / Math.max(dt, 1e-4);
+    this.longitudinalAccel += (raw - this.longitudinalAccel) * Math.min(1, dt * 12);
   }
   private bodyState(dt: number, routeCurvature: number) {
-    const targetRoll = Math.max(-K8_DYNAMICS.bodyRollMaxRad, Math.min(K8_DYNAMICS.bodyRollMaxRad, -this.lateralAccel * K8_DYNAMICS.rollPerLateralMps2));
-    const targetPitch = Math.max(-K8_DYNAMICS.bodyPitchMaxRad, Math.min(K8_DYNAMICS.bodyPitchMaxRad, this.longitudinalAccel * K8_DYNAMICS.pitchPerLongitudinalMps2));
+    const targetRoll = k8BodyRollRad(this.lateralAccel);
+    const targetPitch = k8BodyPitchRad(this.longitudinalAccel);
     this.roll += (targetRoll - this.roll) * Math.min(1, dt * K8_DYNAMICS.rollResponsePerS);
     this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * K8_DYNAMICS.pitchResponsePerS);
     // Road excitation fades with speed, so a stopped bus has a zero target; the
@@ -364,6 +399,7 @@ export class BusSimulation {
     const speedFactor = Math.min(1, Math.abs(this.speed) / K8_HEAVE.speedScaleMps);
     const excitation = speedFactor * (
       Math.sin(this.clockSeconds * 8.5) * K8_HEAVE.roadHigh + Math.sin(this.clockSeconds * 2.2) * K8_HEAVE.roadLow
+      + roadBumpMeters(this.odometer)
     );
     const accelTarget = Math.max(-K8_HEAVE.accelLimitM, Math.min(K8_HEAVE.accelLimitM, this.longitudinalAccel * K8_HEAVE.accelGain));
     const targetHeave = excitation + accelTarget;
@@ -464,7 +500,15 @@ export class BusSimulation {
     if (!this.running || this.finished) return;
     const dt = Math.max(0, Math.min(0.1, elapsedSeconds));
     this.clockSeconds += dt;
-    if (this.doorStation !== null) { this.updateDoors(dt); return; }
+    if (this.doorStation !== null) {
+      this.updateDoors(dt);
+      // 0.8.4: doors pin the bus at 0 km/h; without this branch the pitch froze at its
+      // nose-down value for the whole dwell (0.4 s回正 acceptance could never pass).
+      this.lateralAccel = 0;
+      this.longitudinalAccel += (0 - this.longitudinalAccel) * Math.min(1, dt * 12);
+      this.bodyState(dt, 0);
+      return;
+    }
     if (this.mode === 'manual') { this.updateManual(dt); return; }
     this.updateAuto(dt);
     this.updateAutoHeading(dt);

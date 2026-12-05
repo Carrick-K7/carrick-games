@@ -156,9 +156,9 @@ export const K8_DYNAMICS = {
   /** 推定：低速段功率计算下限，避免静止时力发散 */
   tractionSpeedFloorMps: 2.2,
   /** 可玩性标定（非公告）：仿真轮上驱动功率；公告 90 kW 无法达到试玩要求的 0–50 km/h 成绩 */
-  drivePowerKw: 185,
+  drivePowerKw: 208,
   /** 可玩性标定（非公告）：起步加速度上限，保留公交平顺起步 */
-  driveLaunchAccelMps2: 1.8,
+  driveLaunchAccelMps2: 1.56,
   /** 推定：滚动阻力系数 0.012 */
   rollingResistanceCoeff: 0.012,
   /** 推定：迎风面积 × 风阻系数 ≈ 6.4 m² */
@@ -223,18 +223,18 @@ export const K8_DYNAMICS = {
   doorInterlockMaxSpeedKmh: 0.3,
 
   // ---- 车身姿态：侧倾/点头/起伏 ------------------------------
-  /** 推定：最大侧倾 0.075 rad（≈4.3°） */
-  bodyRollMaxRad: 0.075,
-  /** 推定：最大点头 0.045 rad（≈2.6°） */
-  bodyPitchMaxRad: 0.045,
-  /** 推定：每 1 m/s² 横向加速度产生 0.026 rad 侧倾 */
-  rollPerLateralMps2: 0.026,
-  /** 推定：每 1 m/s² 纵向加速度产生 0.012 rad 点头 */
-  pitchPerLongitudinalMps2: 0.0055,
+  /** 推定：最大侧倾 0.052 rad（≈3.0°） */
+  bodyRollMaxRad: 0.052,
+  /** 推定：最大点头 0.035 rad（≈2.0°） */
+  bodyPitchMaxRad: 0.035,
+  /** 推定：每 1 m/s² 横向加速度产生 0.022 rad 侧倾 */
+  rollPerLateralMps2: 0.022,
+  /** 推定：每 1 m/s² 纵向加速度产生 0.0044 rad 点头 */
+  pitchPerLongitudinalMps2: 0.0044,
   /** 推定：侧倾一阶响应 7/s */
   rollResponsePerS: 7,
-  /** 推定：点头一阶响应 6/s */
-  pitchResponsePerS: 6,
+  /** 推定：点头一阶响应 12/s（0.8.4 起，保证停稳 0.4 s 内回正） */
+  pitchResponsePerS: 12,
 } as const;
 
 export type K8DynamicsKey = keyof typeof K8_DYNAMICS;
@@ -246,8 +246,8 @@ export const K8_DYNAMICS_SOURCES: Record<K8DynamicsKey, string> = {
   simMassKg: '计算值：整备 12650 + 20 × 65 = 13950 kg；总质量 17800 kg 由公告给出',
   maxTractionN: '推定：公告无轮上扭矩，按 90 kW 电机与公交起步限扭取 13000 N',
   tractionSpeedFloorMps: '推定：避免 P/v 在静止时发散的数值下限',
-  drivePowerKw: '可玩性标定，非公告：公告 90 kW 在 13.9 m/s 仅余约 6.4 kN，0–50 km/h 会慢到约 25 s；0.4.9 起试玩要求 0–50 ≤11 s，仿真驱动包线取 185 kW（仍低于公告扭矩对应的轮上极限）',
-  driveLaunchAccelMps2: '可玩性标定，非公告：0.4.9 起步加速度上限 1.8 m/s²，保留十米级公交的平顺起步',
+  drivePowerKw: '可玩性标定，非公告：公告 90 kW 在 13.9 m/s 仅余约 6.4 kN，0–50 km/h 会慢到约 25 s；0.4.9 起试玩要求 0–50 ≤11 s。0.8.4 手感标定改为 208 kW，使 0–40 km/h 落到 8–10 s、40–60 km/h 落到 6–8 s 的两段判据内',
+  driveLaunchAccelMps2: '可玩性标定，非公告：0.8.4 起步加速度上限由 1.8 降到 1.56 m/s²，让 0–40 km/h 用时进入 8–10 s；高速段仍由功率包线压慢',
   rollingResistanceCoeff: '推定：城市公交滚动阻力经验值 0.012',
   aeroDragAreaM2: '推定：10 米级客车迎风面积 × 风阻系数经验值',
   airDensityKgM3: '物理常量：标准大气密度 1.2 kg/m³',
@@ -275,12 +275,12 @@ export const K8_DYNAMICS_SOURCES: Record<K8DynamicsKey, string> = {
   doorDwellSeconds: '推定：自动模式停站 4 s，公开资料未给停站时长',
   doorSettleSeconds: '推定：停稳后 0.45 s 再开门',
   doorInterlockMaxSpeedKmh: '推定：门联锁速度阈值 0.3 km/h',
-  bodyRollMaxRad: '推定：最大侧倾约 4.3°',
-  bodyPitchMaxRad: '推定：制动点头约 2.6°',
-  rollPerLateralMps2: '推定：侧倾对横向加速度的增益',
-  pitchPerLongitudinalMps2: '推定：点头对纵向加速度的增益；0.4.9 从 0.012 降到 0.0055（加速点头约减半）',
+  bodyRollMaxRad: '推定：0.8.4 最大侧倾限 3.0°（≈0.052 rad），避免连续转弯晃到晕',
+  bodyPitchMaxRad: '推定：0.8.4 最大点头限 2.0°（≈0.035 rad），急刹峰值落在 1.0–2.0°',
+  rollPerLateralMps2: '推定：0.8.4 侧倾增益 0.022 rad/(m/s²)，60 km/h、R=200 m 时约 1.75°',
+  pitchPerLongitudinalMps2: '推定：0.8.4 点头增益 0.0044 rad/(m/s²)；4.85 m/s² 急刹约 1.22°，1.5 m/s² 缓刹约 0.38°',
   rollResponsePerS: '推定：侧倾一阶时间常数约 0.14 s',
-  pitchResponsePerS: '推定：点头一阶时间常数约 0.17 s',
+  pitchResponsePerS: '推定：0.8.4 点头回正一阶响应 12/s，停稳后 0.4 s 内回正',
 };
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -309,6 +309,30 @@ export function k8DriveAccelMps2(speedMps: number, throttle01: number, massKg: n
   const speed = Math.max(0.5, Math.abs(speedMps));
   const powerAccel = (K8_DYNAMICS.drivePowerKw * 1000) / (Math.max(1, massKg) * speed);
   return Math.min(K8_DYNAMICS.driveLaunchAccelMps2, powerAccel) * clamp01(throttle01);
+}
+
+/**
+ * 0.8.4 body-pose transfer functions. They are exported so a unit test can pin the
+ * signed relation between acceleration and body angle at the exact operating points
+ * (4.85 m/s² emergency stop, 1.5 m/s² gentle stop, 60 km/h through R=200 m) instead
+ * of asserting a screenshot "looks tilted".
+ */
+export function k8BodyPitchRad(longitudinalAccelMps2: number): number {
+  const accel = Number.isFinite(longitudinalAccelMps2) ? longitudinalAccelMps2 : 0;
+  return Math.max(-K8_DYNAMICS.bodyPitchMaxRad, Math.min(K8_DYNAMICS.bodyPitchMaxRad, accel * K8_DYNAMICS.pitchPerLongitudinalMps2));
+}
+
+/** Positive lateral acceleration is a left turn; the body leans outward (negative roll). */
+export function k8BodyRollRad(lateralAccelMps2: number): number {
+  const accel = Number.isFinite(lateralAccelMps2) ? lateralAccelMps2 : 0;
+  return Math.max(-K8_DYNAMICS.bodyRollMaxRad, Math.min(K8_DYNAMICS.bodyRollMaxRad, -accel * K8_DYNAMICS.rollPerLateralMps2));
+}
+
+/** Lateral acceleration of a steady corner, used by the roll acceptance probe. */
+export function k8LateralAccelMps2(speedKmh: number, radiusM: number): number {
+  if (!Number.isFinite(speedKmh) || !Number.isFinite(radiusM) || radiusM <= 0) return 0;
+  const speedMps = Math.abs(speedKmh) / 3.6;
+  return speedMps * speedMps / radiusM;
 }
 
 /** 制动减速度 m/s²；死区内为 0，轻踩缓、重踩接近 4.85 m/s²。 */
