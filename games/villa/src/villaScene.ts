@@ -30,8 +30,7 @@ import type {VillaFlightState} from './villaFlight.js';
 import {createVillaPrivatePlane} from './villaPrivatePlane.js';
 import {createVillaExecutiveJetModel} from './villaExecutiveJetModel.js';
 import {createVillaJetGroundContact} from './villaJetGroundContact.js';
-import {VILLA_EXECUTIVE_APRON, villaExecutiveWalkContains} from './villaExecutiveApron.js';
-import { villaPrivateFootContains } from './villaAirfieldLayout.js';
+import { VILLA_PRIVATE_APRON, villaPrivateFootContains } from './villaAirfieldLayout.js';
 import type {VillaJetVisit} from './villaJetVisit.js';
 import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
 import {createVillaBadminton, VILLA_BADMINTON_COLLIDERS} from './villaBadminton.js';
@@ -492,7 +491,7 @@ export class VillaScene {
     // The original target remains clamped throughout normal estate play. Past
     // the gate, follow the strip itself so car and gate shadows don't stop at
     // the old fence while the player is driving to the terminal.
-    const b=VILLA_ESTATE_BOUNDS, pad=VILLA_EXECUTIVE_APRON.pad, onApproach=(eye.z>b.maxZ || eye.x>b.maxX) && (villaAirportRoadbedNear(eye.x,eye.z) || villaPrivateFootContains(eye.x,eye.z) || villaExecutiveWalkContains(eye.x,eye.z) ||
+    const b=VILLA_ESTATE_BOUNDS, pad=VILLA_PRIVATE_APRON, onApproach=(eye.z>b.maxZ || eye.x>b.maxX) && (villaAirportRoadbedNear(eye.x,eye.z) || villaPrivateFootContains(eye.x,eye.z) ||
       (eye.x>=pad.minX && eye.x<=pad.maxX && eye.z>=pad.minZ && eye.z<=pad.maxZ));
     const clampedX = onApproach?eye.x:Math.max(b.minX + 12, Math.min(b.maxX - 12, eye.x));
     const clampedZ = onApproach?eye.z:Math.max(b.minZ + 12, Math.min(b.maxZ - 12, eye.z));

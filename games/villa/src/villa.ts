@@ -1218,7 +1218,7 @@ export class VillaGame extends BaseGame {
     const locationY = available < size ? top + 56 * s : top;
     const p = this.groundPosition(), room = this.location();
     const location = this.state.snookerActive ? (zh ? '斯诺克厅' : 'Snooker') : (zh ? room.zh : room.name);
-    const apron=this.state.seated==='jet-cabin'||room.id==='executive-stand'||room.id==='private-stand'||room.id==='airport-terminal';
+    const apron=this.state.seated==='jet-cabin'||room.id==='private-stand'||room.id==='airport-terminal';
     const map: Button = { id: 'map', x, y: locationY, w: locationWidth, h: size,
       label: isVillaPilotSeat(this.state.seated) ? `${compact?(zh?'航图':'Fly'):location} ▾` : apron ? `${compact?(zh?'机坪':'Map'):location} ▾` : isVillaRoadVehicle(this.state.seated) ? `${compact?(zh?'地图':'Map'):location} ▾` : compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
     const snooker = this.touchMode && this.state.snookerActive;

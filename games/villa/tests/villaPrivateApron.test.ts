@@ -6,8 +6,9 @@ import { VILLA_EXECUTIVE_JET_GEAR } from '../src/villaExecutiveJetModelDatums.js
 import { VILLA_FLIGHT_GEAR } from '../src/villaFlight.js';
 import {
   VILLA_AIRFIELD as field, VILLA_AIRFIELD_PAVEMENT_Y, VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD,
-  VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_SERVICE_Y, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_FOOT_PANELS,
-  VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_WALK_PANELS, villaPrivateApronContains, villaPrivateApronFootprintFits,
+  VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_SERVICE_Y, VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_AIRCRAFT,
+  VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_FOOT_PANELS,
+  VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_WALK_PANELS, villaPrivateApronContains, villaPrivateApronFootprintFits,
   villaPrivateFootContains, villaPrivateWalkContains,
 } from '../src/villaAirfieldLayout.js';
 import { addVillaValleyAirfield } from '../src/villaValleyAirfield.js';
@@ -28,6 +29,19 @@ const down = (x: number, z: number) =>
 
 /** The four road chassis, each with its own published pose blocker. */
 const ROAD_VEHICLES = [villaDrivingPoseBlocked, villaPickupPoseBlocked, villaSuvPoseBlocked, villaScooterPoseBlocked] as const;
+
+/** The RETIRED executive footpath. It left the drop-off kerb at its east edge,
+ * ran east to x 1027.75 and then north to south along that line all the way to
+ * the old standalone executive apron. Its survey is kept here so the private
+ * walk can never be drawn over it: the private promenade stands east of that
+ * spine, and the one private panel that crosses the line is the kerb link,
+ * which runs north of the old kerb leg. */
+const RETIRED_FOOTPATH = {
+  kerb: { minX: VILLA_AIRPORT_DROPOFF.x + VILLA_AIRPORT_DROPOFF.radius - .4, maxX: 1027.75, minZ: 73.8, maxZ: 76.2 },
+  spine: { minX: 1026.55, maxX: 1028.95, minZ: 75, maxZ: 581.95 },
+} as const;
+const overlaps = (a: { minX: number; maxX: number; minZ: number; maxZ: number }, b: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+  a.minX < b.maxX && b.minX < a.maxX && a.minZ < b.maxZ && b.minZ < a.maxZ;
 
 describe('the private apron: transcribed airframes, real service pavement and a car park', () => {
   it('transcribes the grand tourer wing table row for row from the flying surfaces', () => {
@@ -126,5 +140,56 @@ describe('the private apron: transcribed airframes, real service pavement and a 
     }
     expect(villaRoomAt(p).id).toBe('private-stand');
     expect(villaSupportAt(p.x, p.z, p.y)).toBe(p.y);
+  });
+
+  it('never draws the private walk over the retired executive footpath', () => {
+    for (const panel of VILLA_PRIVATE_WALK_PANELS) {
+      const where = `${panel.minX}..${panel.maxX} / ${panel.minZ}..${panel.maxZ}`;
+      expect(overlaps(panel, RETIRED_FOOTPATH.kerb), `retired kerb leg under ${where}`).toBe(false);
+      expect(overlaps(panel, RETIRED_FOOTPATH.spine), `retired spine under ${where}`).toBe(false);
+    }
+    // The one private panel that does cross the retired spine is the kerb link,
+    // and it stops short of the retired kerb leg.
+    expect(VILLA_PRIVATE_BRANCHES.kerb.minX).toBeLessThan(RETIRED_FOOTPATH.spine.maxX);
+    expect(VILLA_PRIVATE_BRANCHES.kerb.maxZ).toBeLessThanOrEqual(RETIRED_FOOTPATH.kerb.minZ);
+    // The whole promenade stands east of that spine.
+    expect(VILLA_PRIVATE_PROMENADE.minX).toBeGreaterThan(RETIRED_FOOTPATH.spine.maxX);
+  });
+
+  it('walks the executive jet from the drop-off to its own door and back', () => {
+    const route = VILLA_PRIVATE_BOARDING_ROUTES.skylark;
+    const door = VILLA_PRIVATE_SKYLARK.boarding;
+    expect(villaPrivateWalkContains(door.x, door.z, PLAYER_RADIUS)).toBe(true);
+    // A standing circle walks the published route from the drop-off kerb to
+    // the jet's own door, and every metre of it is legal pedestrian pavement.
+    let p = { x: route[0]!.x, y: field.pavementY, z: route[0]!.z };
+    for (const goal of route) {
+      const start = { ...p };
+      const n = Math.max(1, Math.ceil(Math.hypot(goal.x - start.x, goal.z - start.z) / .4));
+      for (let i = 1; i <= n; i++) {
+        const x = start.x + (goal.x - start.x) * i / n, z = start.z + (goal.z - start.z) * i / n;
+        const next = moveVillaPlayer(p, x - p.x, z - p.z, []);
+        expect(Math.hypot(x - next.x, z - next.z)).toBeLessThan(1e-7);
+        p = next;
+        expect(villaPrivateWalkContains(p.x, p.z, PLAYER_RADIUS), `${p.x},${p.z}`).toBe(true);
+      }
+    }
+    expect(p.x).toBeCloseTo(door.x, 3);
+    expect(p.z).toBeCloseTo(door.z, 3);
+    expect(villaRoomAt(p).id).toBe('private-stand');
+    // And back again: the route is a there-and-back footpath, not a one-way cut.
+    for (const goal of [...route].reverse()) {
+      const start = { ...p };
+      const n = Math.max(1, Math.ceil(Math.hypot(goal.x - start.x, goal.z - start.z) / .4));
+      for (let i = 1; i <= n; i++) {
+        const x = start.x + (goal.x - start.x) * i / n, z = start.z + (goal.z - start.z) * i / n;
+        const next = moveVillaPlayer(p, x - p.x, z - p.z, []);
+        expect(Math.hypot(x - next.x, z - next.z)).toBeLessThan(1e-7);
+        p = next;
+        expect(villaPrivateWalkContains(p.x, p.z, PLAYER_RADIUS), `${p.x},${p.z}`).toBe(true);
+      }
+    }
+    expect(p.x).toBeCloseTo(route[0]!.x, 3);
+    expect(p.z).toBeCloseTo(route[0]!.z, 3);
   });
 });

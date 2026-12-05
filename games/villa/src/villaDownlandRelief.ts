@@ -1,7 +1,6 @@
 import { brookIndex, excavateBrookValley, VILLA_BROOK_STATIONS } from './villaBrookSurvey.js';
 import { brookTriangleY, surveyBrookLand, VILLA_BROOK_TURF, villaBrookTurfHeight } from './villaBrookLandscape.js';
 import { VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, VILLA_APRON_SERVICE_Y, villaAirfieldPavementContains, villaPrivateApronContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
-import { VILLA_EXECUTIVE_APRON, villaExecutivePavementContains, villaExecutiveWalkContains } from './villaExecutiveApron.js';
 import { villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_BOUNDS as estate, villaEstateContains, villaTerrainGroundHeight, villaTerrainHeight } from './villaEstateLayout.js';
 
@@ -158,14 +157,12 @@ const regionZs=stations(-4100,[[-1280,380],[-600,120],[-315,55],[100,45],[260,18
 export function villaRegionalGrassSurvey():VillaGrassSurvey {
   if(region)return region;
   const {runway:r,apron:a}=VILLA_AIRFIELD;
-  const exec=VILLA_EXECUTIVE_APRON.pad;
   // One earthwork carries the whole field: the public apron, the private
-  // apron, the taxiway, the runway AND the south executive turning apron.
-  // The executive apron lies beyond the runway's south threshold, where the
-  // eastern fold rises, so the flat bench must reach it or its slab is
-  // buried in the hillside.
-  const bench={minX:Math.min(a.minX-24,exec.minX-24),maxX:Math.max(r.maxX+22,exec.maxX+22),
-    minZ:Math.min(r.minZ-50,exec.minZ-50),maxZ:Math.max(r.maxZ+20,exec.maxZ+20)};
+  // apron, the taxiway and the runway. Its southern tail still reaches past
+  // the runway's south threshold, where the eastern fold rises, so the flat
+  // bench has to cover the last connector or that slab is buried in the
+  // hillside.
+  const bench={minX:a.minX-24,maxX:r.maxX+22,minZ:r.minZ-50,maxZ:r.maxZ+20};
   return region=grid(regionXs,regionZs,(x,z)=>{
     // A hidden overlap, not a coplanar patch at the edge of the historic turf.
     const apronMargin=Math.max(Math.abs(x-cx),Math.abs(z-cz));
@@ -243,7 +240,7 @@ export function villaBrookedGroundHeight(x:number,z:number){
 export function villaFlightGroundHeight(x:number,z:number):number {
   if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
   if(villaPrivateApronContains(x,z))return VILLA_APRON_SERVICE_Y;
-  if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z)||villaExecutivePavementContains(x,z)||villaExecutiveWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
+  if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
   if(villaEstateContains(x,z))return villaTerrainHeight(x,z);
   if(villaAirportApproachContains(x,z,0,true))return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
   const {apron,runway}=VILLA_AIRFIELD;

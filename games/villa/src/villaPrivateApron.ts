@@ -290,8 +290,8 @@ export const VILLA_PRIVATE_G650 = VILLA_PRIVATE_STANDS.find(s => s.kind === 'g65
  * and it never meets a taxi-out channel: every channel starts east of the
  * stands, which stand east of the promenade.
  *
- * The retiring executive footpath (villaExecutiveApron.ts) runs 506 m north to
- * south on x 1027.75 and claims the drop-off kerb. This layout leaves it
+ * The RETIRED executive footpath ran 506 m north to south on x 1027.75 and
+ * claimed the drop-off kerb. This layout leaves it
  * alone: the whole private walk lies EAST of that line, and the only piece
  * that crosses x 1027.75 is the kerb link, which runs at z 72.8...73.8, north
  * of the old footpath's own kerb leg at z 75. */
