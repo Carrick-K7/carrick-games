@@ -1,3 +1,5 @@
+// CI shard benchmark probe (comment only, no test change): validates the
+// prepare/shard/finalize cell path from ci/cell-speed after it landed on main.
 import { expect, test } from '@playwright/test';
 
 /**
