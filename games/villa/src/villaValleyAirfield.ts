@@ -35,7 +35,15 @@ function plinth(b:AirportStock) {
   b.loft([ring(1.04,-1.36,1.52),ring(1.04,-.96,1.12),ring(1.02,.18,.65),ring(1,benchY,0)],
     (x,y,z)=>mixing.copy(grass).lerp(sunGrass,clip(.05+(y+1.3)*.22+.14*Math.sin(x*.29+z*.13),0,1)).getHex(),[0,1,0],false,true);
   const rw=runway,rwLen=rw.maxZ-rw.minZ,rwMid=(rw.maxZ+rw.minZ)/2,rwCentreX=(rw.minX+rw.maxX)/2-gridX;
-  const stripe=(x:number,z:number,w:number,d:number,y:number,col:number)=>b.sheet(1,1,(u,v)=>p2(x+(u-.5)*w,y,z+(v-.5)*d),col,[0,1,0]);
+  /** No painted quad may be longer than the runway's own 15 m cells. One quad spanning the
+   * whole 900 m field crosses the camera plane, and the software rasteriser then loses it
+   * against the pavement eighteen millimetres beneath it: the taxiway centre line and both
+   * runway edge lines simply vanish in front of the visitor. Measured on that rasteriser a
+   * flat quad is lost from 480 m, and a 3.5 cm one from 240 m; the bench rim's own 230 m
+   * sides and the 92.7 m apron joints are both inside the limit. */
+  const STRIPE_SEGMENT=15;
+  const stripe=(x:number,z:number,w:number,d:number,y:number,col:number)=>
+    b.sheet(Math.max(1,Math.ceil(w/STRIPE_SEGMENT)),Math.max(1,Math.ceil(d/STRIPE_SEGMENT)),(u,v)=>p2(x+(u-.5)*w,y,z+(v-.5)*d),col,[0,1,0]);
   // Runway and taxiway share distinct surfaces at connected ends; the baked
   // runway values come from two tire traffic strips, not a black uniform slab.
   b.sheet(10,60,(u,v)=>p2(rw.minX-gridX+u*(rw.maxX-rw.minX),APRON_Y-.012,rw.minZ+rwLen*v),(x,_y,z)=>{
@@ -53,7 +61,8 @@ function plinth(b:AirportStock) {
   for(const z0 of VILLA_TAXIWAYS){
     b.sheet(6,3,(u,v)=>p2(tw.maxX-gridX+u*(rw.minX-tw.maxX),APRON_Y-.009,z0+(2*v-1)*VILLA_CONNECTOR_HALF_WIDTH),(x,_y,z)=>{
       const wear=Math.exp(-(((Math.abs(z-z0))/1.2)**2));return mixing.copy(asphalt).lerp(track,wear*.5).getHex();},[0,1,0]);
-    stripe((tw.maxX+rw.minX)/2-gridX,z0,.18,rw.minX-tw.maxX-2,APRON_Y+.008,cream);
+    // The connector's centre line runs east-west along it, inside its own fifteen-metre width.
+    stripe((tw.maxX+rw.minX)/2-gridX,z0,rw.minX-tw.maxX-2,.18,APRON_Y+.008,cream);
     for(const x of [tw.maxX-gridX-.7,rw.minX-gridX+.7])b.box(x,APRON_Y+.05,z0,.14,.18,.16,0xddd9b9);
   }
   b.sheet(27,36,(u,v)=>p2(82.1+u*43,APRON_Y,-44.2+v*93),(x,_y,z)=>{

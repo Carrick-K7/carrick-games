@@ -183,6 +183,14 @@ export function villaRendererSize(width: number, height: number, pixelRatio: num
   return { w, h };
 }
 
+/** Every world draw advances the eye this far along its own view axis. A vertex exactly on
+ * the camera plane (view depth 0) makes the software rasteriser write a garbage,
+ * nearer-than-near depth, so a buried turf triangle covers the pavement above it and the
+ * pavement eats its own markings. Authored grid lines and fixed spawn, seat and stand poses
+ * land exactly on that plane; one millimetre is not an authored value, so the coincidence
+ * cannot recur, and a millimetre of parallax is far below anything the visitor can see. */
+const VILLA_VIEW_AXIS_OFFSET = 1e-3;
+
 export class VillaScene {
   get cameraAspect(): number { return this.camera.aspect; }
 
@@ -486,8 +494,15 @@ export class VillaScene {
   }
 
   private drawWorld(camera: THREE.PerspectiveCamera, slot: 0 | 1 = 0) {
-    if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
-    else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
+    const { x, y, z } = camera.position;
+    camera.translateZ(-VILLA_VIEW_AXIS_OFFSET); // local -Z is the view axis; no extra state to construct
+    try {
+      if (this.staticView) this.staticView.draw(this.renderer,this.scene,camera,slot);
+      else this.renderer.render(this.scene,camera); // Renderer-only fixtures do not construct a world.
+    } finally {
+      camera.position.set(x, y, z);
+      camera.updateMatrixWorld(true);
+    }
   }
 
   /** Follow the hardware camera across the garage, scenic loop and north bridge with
