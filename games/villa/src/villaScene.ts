@@ -29,9 +29,12 @@ import { createVillaPoolFinishMaps } from './villaWeatheredPool.js';
 import type {VillaFlightState} from './villaFlight.js';
 import {createVillaPrivatePlane} from './villaPrivatePlane.js';
 import {createVillaExecutiveJetModel} from './villaExecutiveJetModel.js';
-import {createVillaJetGroundContact} from './villaJetGroundContact.js';
+import {createVillaGrandJetModel} from './villaGrandJetModel.js';
+import {VILLA_GRAND_JET_GEAR} from './villaGrandJetModelDatums.js';
+import {GRAND_JET_CONTACT, createVillaJetGroundContact} from './villaJetGroundContact.js';
 import { VILLA_PRIVATE_APRON, villaPrivateFootContains } from './villaAirfieldLayout.js';
 import type {VillaJetVisit} from './villaJetVisit.js';
+import type {VillaGrandJetVisit} from './villaGrandJetVisit.js';
 import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
 import {createVillaBadminton, VILLA_BADMINTON_COLLIDERS} from './villaBadminton.js';
 import {createVillaBadmintonModel} from './villaBadmintonModel.js';
@@ -82,7 +85,8 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   /** Optional only for old scene snapshots; each model supplies its own spawn. */
   pickup?: VillaPickupState; suv?: VillaSuvState;
   home?: VillaHomeState; outdoor?: VillaOutdoorState; feeders?: VillaPetFeeders;
-  flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>; badminton?:ReturnType<typeof createVillaBadminton>;
+  flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>;
+  grandJet?:VillaFlightState; grandJetVisit?:Pick<VillaGrandJetVisit,'phase'|'door'>; badminton?:ReturnType<typeof createVillaBadminton>;
   snooker: VillaSnookerState; snookerActive: boolean; pets: VillaPetsState;
 };
 
@@ -96,7 +100,7 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
+  return `${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
 }
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
 /** Readback rows are bottom-up; the reusable canvas ImageData is top-down. */
@@ -242,6 +246,9 @@ export class VillaScene {
   private executiveJet:ReturnType<typeof createVillaExecutiveJetModel>|null=null;
   private jetFootprint:ReturnType<typeof createVillaJetGroundContact>|null=null;
   private lastJetState:VillaFlightState|null=null;
+  private grandJet:ReturnType<typeof createVillaGrandJetModel>|null=null;
+  private grandJetFootprint:ReturnType<typeof createVillaJetGroundContact>|null=null;
+  private lastGrandJetState:VillaFlightState|null=null;
   private readonly badmintonHall:ReturnType<typeof createVillaBadmintonModel>;
   private readonly southGate: ReturnType<typeof createVillaSouthGate>;
   private readonly snooker: ReturnType<typeof createVillaSnookerModel>;
@@ -549,6 +556,27 @@ export class VillaScene {
     if(nearby || jet!==this.lastJetState || rig.root.visible)rig.update(jet,state.jetVisit?.door??0,night,occupied);
     this.jetFootprint?.update(jet,nearby);rig.root.visible=nearby;this.lastJetState=jet;
   }
+
+  /** The Grand Jet: the same lazy gate as the Skylark, never a permanent
+   * resident. It is built on its own published stand and disappears again when
+   * the visitor walks away from the airport. Its flight state is supplied by
+   * the caller; the model never creates one. */
+  private updateGrandJet(state:VillaSceneState,night:number){
+    const jet=state.grandJet;if(!jet)return;
+    const occupied=state.seated==='grand-jet'||state.seated==='grand-jet-cabin',view=this.primaryView;
+    const dx=view.x-jet.x,dz=view.z-jet.z,distance2=dx*dx+dz*dz;
+    const nearby=occupied || distance2<650*650 || (state.seated==='plane' && !!state.flight?.airborne);
+    if(!this.grandJet){
+      if(!nearby)return;
+      this.grandJet=createVillaGrandJetModel(this.scene,jet);
+      if(this.lowSpec)this.grandJetFootprint=createVillaJetGroundContact(this.scene,VILLA_GRAND_JET_GEAR,GRAND_JET_CONTACT);
+      const boxes=this.grandJet.colliders;
+      for(const list of [this.colliders,this.petObstacles,this.drivingObstacles,this.pickupObstacles,this.suvObstacles,this.scooterObstacles])list.push(...boxes);
+    }
+    const rig=this.grandJet;
+    if(nearby || jet!==this.lastGrandJetState || rig.root.visible)rig.update(jet,state.grandJetVisit?.door??0,night,occupied);
+    this.grandJetFootprint?.update(jet,nearby);rig.root.visible=nearby;this.lastGrandJetState=jet;
+  }
   /** Advance collisions even between cached frames or while terminal tabs skip
    * main rendering. A security camera is NEVER the carried-chair visitor. */
   updateActivities(time: number, state: VillaSceneState, position?: VillaPosition, yaw?: number) {
@@ -571,6 +599,7 @@ export class VillaScene {
     if (this.snooker.update(state.snooker, state.snookerActive)) this.renderer.shadowMap.needsUpdate = true;
     if(state.flight)this.privatePlane?.update(state.flight);
     if(state.jet)this.updateExecutiveJet(state,home.darkness);
+    if(state.grandJet)this.updateGrandJet(state,home.darkness);
     this.course.update(state.driving);
     if(state.feeders)this.feederModel.update(state.feeders,time);
     this.updatePets(time, state.pets);
@@ -654,7 +683,7 @@ export class VillaScene {
     this.updateAtmosphere(home);
     // Local ground fog still conceals the kilometer-distant terminal on foot. In flight the
     // sight distance opens smoothly above the field; CCTV retains its own ground-level air.
-    if(followSun && isVillaPilotSeat(state.seated) && (state.seated==='jet'?state.jet:state.flight) && this.scene.fog instanceof THREE.Fog){
+    if(followSun && isVillaPilotSeat(state.seated) && (state.seated==='jet'?state.jet:state.seated==='grand-jet'?state.grandJet:state.flight) && this.scene.fog instanceof THREE.Fog){
       const t=THREE.MathUtils.smoothstep(eye.y,6,58), fog=this.scene.fog;
       fog.near+=t*(480*(1-.77*home.rain));fog.far+=t*(2000*(1-.74*home.rain-.12*home.darkness));
     }
@@ -860,6 +889,7 @@ export class VillaScene {
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
     this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;
+    this.grandJet?.dispose();this.grandJetFootprint?.dispose();this.grandJet=null;this.grandJetFootprint=null;this.lastGrandJetState=null;
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();
