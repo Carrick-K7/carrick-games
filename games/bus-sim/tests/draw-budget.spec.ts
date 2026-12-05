@@ -10,8 +10,10 @@ import { expect, test, type Page } from '@playwright/test';
  *   0.6.2 low 72 (cabin 49 parts -> 9 meshes, lamps 8 -> 1, base chunks batched) / 16 / 1 / 103
  *   0.6.3 low 45 (wheels 18 -> 3 instanced, door leaves 16 -> 4, terminal 199 -> 20) / 4 / 1 / 76
  *   0.6.4 low 17 (shell/interior by class, wheels one instanced mesh, base blocks) / 4 / 1 / 41
- *   0.7.3 high default 41 = the accepted procedural 35 + 6 GLB shell units (3 named nodes
- *         + re-hinged door-leaf meshes). `?shell=off` is still held to the 35 procedural gate.
+ *   0.7.4 `?shell=glb` high 41 = the accepted procedural 35 + 6 GLB shell units (3 named
+ *         nodes + re-hinged door-leaf meshes). 0.8.2 makes procedural the default again,
+ *         so the default high path is held to the 35 procedural gate and the explicit
+ *         opt-in shell path keeps the 41 gate.
  * The merge only removes draw units; it must not change the measured envelope (unit test
  * `bus-merge.test.ts`) and it must not touch wheels, door leaves or lamps.
  *
@@ -109,7 +111,7 @@ async function gotoDefaultFollow(page: Page) {
 }
 
 test('the merged shell cuts bus draw units and keeps every moving part', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(String(error)));
   await load(page);
@@ -140,25 +142,47 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   const lowOverview = await read(page);
   expect(lowOverview.drawCalls, 'worst overview draw calls (low)').toBeLessThanOrEqual(80);
 
-  // 0.7.3 default path: high waits for the GLB, then the bus is procedural 35 + 6 shell units.
+  // 0.8.2 default path: high is the accepted procedural bus again and never requests the
+  // GLB. Draw gates stay the same as the 0.7.x shell path.
   await setQuality(page, 'high');
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
+  await page.waitForTimeout(800);
+  const defaultHigh = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState());
+  expect(defaultHigh.requested, 'default high does not request the shell').toBe(false);
+  expect(defaultHigh.active, 'default high stays procedural').toBe(false);
   const highOverview = await read(page);
-  expect(highOverview.drawCalls, 'worst overview draw calls (high)').toBeLessThanOrEqual(200);
-  expect(highOverview.meshes.total, 'bus meshes (high: 35 procedural + 6 GLB shell)').toBeLessThanOrEqual(41);
+  expect(highOverview.drawCalls, 'worst overview draw calls (default high)').toBeLessThanOrEqual(200);
+  expect(highOverview.meshes.total, 'bus meshes (default high: procedural only)').toBeLessThanOrEqual(35);
 
   // Gate camera 1/2: default follow view on the machine-default line.
   await gotoDefaultFollow(page);
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
   const high = await read(page);
   expect(high.meshes.merged, 'merged shell meshes (high)').toBeGreaterThanOrEqual(1);
-  expect(high.meshes.total, 'bus meshes (high: 35 procedural + 6 GLB shell)').toBeLessThanOrEqual(41);
+  expect(high.meshes.total, 'bus meshes (default high: procedural only)').toBeLessThanOrEqual(35);
   expect(high.meshes.interior, 'cabin meshes after the per-material merge').toBeLessThanOrEqual(12);
   expect(high.meshes.doorLeaf, 'door-leaf meshes (16 before, one per leaf now)').toBeLessThanOrEqual(6);
-  expect(high.drawCalls, 'default follow draw calls (high)').toBeLessThanOrEqual(140);
+  expect(high.drawCalls, 'default follow draw calls (default high)').toBeLessThanOrEqual(140);
 
-  // 0.7.3 fallback keeps the original procedural merge gate: `?shell=off` at high is still
-  // the accepted 35-unit bus; raising the default-path cap must not hide a merge regression.
+  // Explicit opt-in keeps the 0.7.4 shell gate: one GLB shell on top of the procedural bus.
+  await page.goto('/?shell=glb#/bus-sim');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await setQuality(page, 'high');
+  await gotoWorstOverview(page);
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
+  await settle(page);
+  await page.waitForTimeout(600);
+  const shellOverview = await read(page);
+  expect(shellOverview.drawCalls, 'worst overview draw calls (?shell=glb, high)').toBeLessThanOrEqual(200);
+  expect(shellOverview.meshes.total, 'bus meshes (?shell=glb, high: 35 procedural + 6 GLB shell)').toBeLessThanOrEqual(41);
+  await gotoDefaultFollow(page);
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.shellState().ready, undefined, { timeout: 120_000 });
+  await settle(page);
+  await page.waitForTimeout(600);
+  const shellHigh = await read(page);
+  expect(shellHigh.meshes.total, 'bus meshes (?shell=glb, high: 35 procedural + 6 GLB shell)').toBeLessThanOrEqual(41);
+  expect(shellHigh.drawCalls, 'default follow draw calls (?shell=glb, high)').toBeLessThanOrEqual(140);
+
+  // `?shell=off` is now an alias of the default; it must stay on the 35-unit procedural bus.
   await page.goto('/?shell=off#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });

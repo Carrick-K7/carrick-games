@@ -1,9 +1,9 @@
-# K8 GLB shell (0.7.4 default)
+# K8 GLB shell (0.8.2: opt-in via `?shell=glb`)
 
 The high/ultra bus skin is a Blender 5.2 shell exported as `k8-shell.glb` (25,974 triangles).
-Since 0.7.4 the game mounts it by default when the quality is high or ultra; low and medium
-keep the procedural bus and never request the GLB. `?shell=off` restores the procedural bus;
-`?shell=glb` remains an explicit QA switch. The shell was built by MiniMax M4 in
+Since 0.8.2 the game never mounts it by default: the procedural Three.js bus is the default at
+every quality tier. `?shell=glb` (also `on` / `1`) is the only opt-in and still only mounts at
+high/ultra; low/medium never request the GLB. The shell was built by MiniMax M4 in
 `/root/bus-shell-trial` on 2026-12-05 and accepted by 大肥鱼 at 80% similarity against
 `/root/bus-ref/k8-ck6100lgev2/22lu_3-4_front.jpg`.
 
@@ -33,8 +33,9 @@ corrupts the source (CRLF). Blender 5.2 uses the `BLENDER_EEVEE` engine id.
 
 ## Integration contract
 
-- Default: high/ultra mount the GLB; `?shell=off` (also `0`/`procedural`) restores the
-  procedural `buildK8Bus` path; `?shell=glb` is an explicit QA switch with the same result.
+- Default: the procedural `buildK8Bus` path at every tier. `?shell=glb` (also `on`/`1`) is
+  the only opt-in and still only mounts at high/ultra; absent/unknown values are procedural,
+  as are `off`/`0`/`procedural`.
 - A failed load rebuilds the accepted procedural bus; it must not keep the shell-layout
   stand-in or block the loading mask.
 - The GLB is authored +Y forward in Blender; the exporter makes that -Z, so the game rotates

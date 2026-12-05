@@ -64,12 +64,37 @@ async function settle(page) {
     return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
   }, { timeout: 120_000 });
 }
-/** 0.7.3 default shell: a high-tier shot waits for the GLB, `?shell=off`/low resolve at once. */
+/** 0.8.2: the default has no shell to wait for; only the `?shell=glb` high-tier shots wait. */
 async function waitShell(page) {
   await page.waitForFunction(() => {
     const state = window.__CARRICK_BUS_SIM_AUDIT__.shellState?.();
     return !state || !state.active || state.ready;
   }, undefined, { timeout: 120_000 });
+}
+/**
+ * 0.8.x: the game opens on its own start screen, so the camera evidence has to enter the
+ * drive screen first. Then freeze only the simulation (`setRunning(false)`): the frame loop
+ * keeps rendering with a real dt, so the chase camera still settles, but the bus stays at
+ * the exact `setDistance()` pose and two runs can be compared pixel by pixel.
+ */
+async function enterDrive(page) {
+  // A DOM click bypasses Playwright hit-testing: on the 0.8.x start screen the button is
+  // visible but a transient overlay can swallow the pointer during a line switch.
+  const startOpen = await page.evaluate(() => document.querySelector('[data-bus="line-page"]')?.hidden === false);
+  if (startOpen) {
+    await page.waitForFunction(() => {
+      const button = document.querySelector('[data-bus="line-start"]');
+      return button instanceof HTMLButtonElement && !button.disabled;
+    }, undefined, { timeout: 60_000 });
+    await page.evaluate(() => document.querySelector('[data-bus="line-start"]')?.click());
+    await page.waitForFunction(() => document.querySelector('[data-bus="line-page"]')?.hidden === true, undefined, { timeout: 30_000 });
+    await page.waitForTimeout(350);
+  }
+  // R resets the simulation to clock 0 and pauses it, so the two evidence runs share the
+  // same signal phase and the bus sits at the exact start pose before setDistance().
+  await page.keyboard.press('r');
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.setRunning(false));
 }
 
 const server = startPreview();
@@ -84,6 +109,7 @@ try {
   page.on('pageerror', error => errors.push(String(error)));
   await page.goto(`${BASE}/?audit=1${LOOK ? `&look=${LOOK}` : ''}${QUERY ? `&${QUERY}` : ''}#/bus-sim`);
   await waitRevealed(page);
+  await enterDrive(page);
   if (QUALITY) {
     await page.evaluate(level => window.__CARRICK_BUS_SIM_AUDIT__.setQuality(level), QUALITY);
     await page.waitForFunction(level => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene.quality === level, QUALITY, { timeout: 120_000 });
@@ -96,10 +122,12 @@ try {
   let currentLine = 'm288';
   for (const [index, camera] of CAMERAS.entries()) {
     if (camera.line !== currentLine) {
+      console.log(`[cam] switch ${currentLine} -> ${camera.line}`);
       await page.evaluate(id => window.__CARRICK_BUS_SIM_AUDIT__.switchLine(id), camera.line);
       await page.waitForFunction(id => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === id, camera.line, { timeout: 120_000 });
       await waitRevealed(page);
       await waitShell(page);
+      await enterDrive(page);
       currentLine = camera.line;
     }
     await page.evaluate(({ distance, view, orbit }) => {
@@ -113,6 +141,7 @@ try {
     await page.waitForTimeout(1200);
     const file = `cam-${String(index + 1).padStart(2, '0')}-${camera.name}.png`;
     await page.screenshot({ path: resolve(OUT, file) });
+    console.log(`[cam] ${index + 1}/${CAMERAS.length} ${file}`);
     const sha256 = createHash('sha256').update(readFileSync(resolve(OUT, file))).digest('hex');
     // 0.5.4 has no `render` block; the shots are the comparison, the numbers are optional.
     const scene = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene);
