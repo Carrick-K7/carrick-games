@@ -1,34 +1,48 @@
-import { VILLA_AIRFIELD as field } from './villaAirfieldLayout.js';
+/** The Skylark: the second player aeroplane. It keeps the same airframe, cabin
+ * and eye, but it now stands on its OWN reserved stand in the private apron,
+ * nose east, and it flies the private apron's published ground corridor: a
+ * straight lead-in lane east onto the parallel taxiway, the one connector, the
+ * runway centre line, and home again along the same corridor, where it turns
+ * on its MAIN GEAR to face east and park beside its own door.
+ *
+ * The old standalone executive apron south of the runway is retired: the jet
+ * shares the private apron with the tourer and the grand tourer, so every
+ * ground number below is read from the private apron layout, never typed in. */
 import { EXECUTIVE_CABIN_LAYOUT } from './villaExecutiveCabinLayout.js';
 import { VILLA_EXECUTIVE_JET as jet } from './villaExecutiveJetModelDatums.js';
-import { VILLA_EXECUTIVE_APRON as apron, villaExecutiveWalkContains, villaExecutivePavementContains, villaExecutiveTaxiFits } from './villaExecutiveApron.js';
-import { VILLA_FLIGHT_RUNWAY_X as cx, flightArc, flightPath } from './villaFlightRoute.js';
+import {
+  VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_CONNECTOR_Z, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_SKYLARK,
+  VILLA_PRIVATE_TAXI_BACK, VILLA_PRIVATE_TAXI_OUT, VILLA_TAXIWAY_CENTRE_X,
+  villaAirfieldPavementContains, villaPrivateTaxiFits, villaPrivateWalkContains,
+} from './villaAirfieldLayout.js';
+import { flightPath } from './villaFlightPath.js';
 
-const { stand, pad } = apron, rw = field.runway, z = stand.z;
-const p = (x: number, z: number) => ({ x, z });
-// Through stand, not a pushback animation. Roll east, steer through the curved
-// throat, then cross the EXISTING south threshold heading north. The inbound
-// line continues past it on the same heading, loops on concrete and rolls east
-// to the stairs. Chainage only steers; it never sets the aircraft position.
-const outR = 10, approachR = 7, loopR = 5.5, loopX = stand.x - 4;
-export const EXECUTIVE_TAXI_OUT = flightPath([stand, ...flightArc(cx-outR, z-outR, outR, Math.PI/2, 0, 14), p(cx, rw.maxZ-9)]);
-const dockEntry = p(loopX, z+loopR*2);
-export const EXECUTIVE_TAXI_HOME = flightPath([p(cx, rw.minZ + 2),
-  ...flightArc(cx-approachR, dockEntry.z-approachR, approachR, 0, Math.PI/2, 14),
-  ...flightArc(loopX, z+loopR, loopR, Math.PI/2, Math.PI*1.5, 24), stand]);
-const entryS = EXECUTIVE_TAXI_HOME.find(v => Math.abs(v.x - dockEntry.x) < .001 && Math.abs(v.z-dockEntry.z) < .001)!.s;
+const stand = VILLA_PRIVATE_SKYLARK;
+const aircraft = VILLA_PRIVATE_AIRCRAFT.skylark;
+
+/** The published ground route of the Skylark, read from the private apron
+ * layout: the same corridor every private aeroplane uses. */
+export const EXECUTIVE_TAXI_OUT = flightPath(VILLA_PRIVATE_TAXI_OUT.skylark);
+export const EXECUTIVE_TAXI_HOME = flightPath(VILLA_PRIVATE_TAXI_BACK.skylark);
+/** The hand-back point: where the arriving jet begins its turn on the main gear. */
+export const EXECUTIVE_DOCK = {
+  ...VILLA_PRIVATE_PIVOT.skylark.entry,
+  northS: EXECUTIVE_TAXI_HOME[EXECUTIVE_TAXI_HOME.length - 1].s,
+  southS: EXECUTIVE_TAXI_HOME[EXECUTIVE_TAXI_HOME.length - 1].s,
+} as const;
 
 // Fictional recreational tuning (m/s); not certified aircraft numbers or a
-// statement about real jet performance on this valley's 450 m runway.
+// statement about real jet performance on this valley's 900 m runway.
 export const VILLA_EXECUTIVE_MAX_SPEED = 56;
 export const EXECUTIVE_FLIGHT_PROFILE = {
   id: 'skylark', name: ['Skylark Executive', '云雀公务机'], stand, eye: EXECUTIVE_CABIN_LAYOUT.driverEye, gear: jet.gear, board: jet.door.foot,
-  walk: villaExecutiveWalkContains, pavement: villaExecutivePavementContains, taxiFits: villaExecutiveTaxiFits,
-  mainGearZ: jet.gear[1].z, pivot: null,
-  taxiZ: z, taxiOut: EXECUTIVE_TAXI_OUT, taxiNorth: EXECUTIVE_TAXI_HOME, taxiSouth: EXECUTIVE_TAXI_HOME,
-  dock: { ...dockEntry, northS: entryS, southS: entryS },
-  joinDock: (x: number, z: number) => z > pad.minZ && x < cx - 5,
-  maxSpeed: VILLA_EXECUTIVE_MAX_SPEED, rotation: 24, taxiSpeed: 3.3, taxiCap: 4.8, turnRadius: 5.2,
+  walk: villaPrivateWalkContains, pavement: villaAirfieldPavementContains,
+  taxiFits: (x: number, z: number, h: number) => villaPrivateTaxiFits(x, z, h, stand, aircraft),
+  mainGearZ: aircraft.mainGearZ, pivot: VILLA_PRIVATE_PIVOT.skylark,
+  taxiZ: VILLA_PRIVATE_CONNECTOR_Z, taxiOut: EXECUTIVE_TAXI_OUT, taxiNorth: EXECUTIVE_TAXI_HOME, taxiSouth: EXECUTIVE_TAXI_HOME,
+  dock: EXECUTIVE_DOCK,
+  joinDock: (x: number, z: number) => Math.abs(z - stand.z) <= 4 && x <= VILLA_TAXIWAY_CENTRE_X && x >= stand.x - 8,
+  maxSpeed: VILLA_EXECUTIVE_MAX_SPEED, rotation: 24, taxiSpeed: 4, taxiCap: 5, turnRadius: 5.2,
   maxBank: .62, bankRate: 1.10, turnLift: 24.5, cruise: 41.5, returnSpeed: 31, airIdle: 16,
   settleSpeed: 31, approachSpeed: 22, spoolRate: .72, scenicCapture: 78, returnCapture: 48,
 } as const;
