@@ -14,6 +14,12 @@ import { isVillaPickupCollider, type VillaPickupState } from './villaPickup.js';
 import { isVillaSuvCollider, type VillaSuvState } from './villaSuv.js';
 import { createVillaEstateModel } from './villaEstateModel.js';
 import { createVillaStreamModel } from './villaStreamModel.js';
+import { addVillaBrookReaches } from './villaBrookReaches.js';
+import { createVillaBrookTurfGeometry } from './villaBrookTurf.js';
+import { villaBrookBankClearance } from './villaBrookSurvey.js';
+import { createVillaBrookWalk } from './villaBrookWalk.js';
+import { createVillaPastureBlooms } from './villaPastureBlooms.js';
+import { createVillaLandingLibrary } from './villaLandingLibrary.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
 import { createVillaEnvelope } from './villaEnvelope.js';
 import { createVillaStairAndGuards, createVillaPergola } from './villaCirculationModel.js';
@@ -204,6 +210,8 @@ export class VillaScene {
 
   readonly renderer: THREE.WebGLRenderer;
   readonly colliders: VillaCollider[];
+  /** Ground animals and vehicles avoid the physical cleaner; it does not turn into a wall for visitors. */
+  readonly petObstacles: VillaCollider[];
   readonly lowSpec: boolean;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(64, 1.6, 0.065, 1020);
@@ -366,7 +374,6 @@ export class VillaScene {
           #include <colorspace_fragment>
         }`,
     });
-    const estateX = (VILLA_ESTATE_BOUNDS.minX + VILLA_ESTATE_BOUNDS.maxX) / 2, estateZ = (VILLA_ESTATE_BOUNDS.minZ + VILLA_ESTATE_BOUNDS.maxZ) / 2;
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), this.sky);
     // Opaque depth is already known when shading the backdrop. Particularly on CPU GL,
     // do not evaluate this sky shader behind every wall, then cover it again with the ground.
@@ -401,9 +408,9 @@ export class VillaScene {
     const meadow = new THREE.Mesh(tintManagedLawn(createVillaTerrainGeometry('shared')), grass); meadow.name = 'estate-lawn'; meadow.receiveShadow = true; this.scene.add(meadow);
     const bankMesh=new THREE.Mesh(tintManagedLawn(createVillaFenceBankGeometry()),grass);bankMesh.name='estate-turf-shoulder';bankMesh.receiveShadow=true;this.scene.add(bankMesh);
     const distantTurf=grass.clone();distantTurf.vertexColors=false;distantTurf.color.set('#aaad8c');
-    const distantGround = new THREE.Mesh(new THREE.PlaneGeometry(680,680), distantTurf);
-    distantGround.geometry.getAttribute('uv').setXY(0,0,272).setXY(1,272,272).setXY(2,0,0).setXY(3,272,0);
-    distantGround.renderOrder=9_999; distantGround.rotation.x = -Math.PI/2; distantGround.position.set(estateX,-1.14,estateZ); this.scene.add(distantGround);
+    // The fallback turf must have the same openings as the two continuing banks.
+    const distantGround = new THREE.Mesh(createVillaBrookTurfGeometry(), distantTurf);
+    distantGround.name='estate-outlying-turf'; distantGround.renderOrder=9_999; this.scene.add(distantGround);
     const fenceWood=new THREE.MeshStandardMaterial({map:this.groundSwatches.maps.timber,color:0xb7ab97,roughness:.96,vertexColors:true});fenceWood.name='garden-fence-seasoned-stock';
     const fence = createVillaEstateFence(this.scene,fenceWood); this.colliders.push(...fence.colliders);
     const gardenGravel=new THREE.MeshStandardMaterial({map:this.groundSwatches.maps.gravel,color:0xffffff,roughness:.99,vertexColors:true});gardenGravel.name='garden-workcourt-grit';
@@ -414,6 +421,8 @@ export class VillaScene {
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
     this.southGate=createVillaSouthGate(this.scene,this.roomSwatches.maps.limestone);this.colliders.push(...this.southGate.colliders);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
+    const library = createVillaLandingLibrary(this.scene);
+    this.colliders.push(...library.colliders);
     this.vehicle = createVillaVehicle(this.scene);
     this.pickup = createVillaPickupModel(this.scene);
     this.suv = createVillaSuvModel(this.scene);
@@ -425,6 +434,9 @@ export class VillaScene {
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene);
     this.updatePond=estate.updatePond;
     this.stream = createVillaStreamModel(this.scene);
+    addVillaBrookReaches(this.scene, this.stream.water);
+    createVillaBrookWalk(this.scene, this.groundSwatches.maps.gravel);
+    createVillaPastureBlooms(this.scene, villaBrookBankClearance);
     addVillaValleyAirfield(this.scene); // existing three airframes remain static, the tourer is its own moving rig
     this.privatePlane=createVillaPrivatePlane(this.scene);this.colliders.push(...this.privatePlane.colliders);
     addVillaAirportApproach(this.scene);
@@ -434,12 +446,15 @@ export class VillaScene {
     this.pets = createVillaPetModel(this.scene,{withRestPlaces:true});
     this.feederModel=createVillaPetFeederModel(this.scene);
     this.colliders.push(...this.pets.restColliders, ...this.feederModel.colliders, ...this.homeModel.pathColliders, ...this.furnishings.colliders, ...this.vehicle.colliders, ...this.pickup.colliders, ...this.suv.colliders, ...this.scooter.colliders, ...this.gaming.colliders, ...this.elevatorCollisions.colliders, ...this.course.colliders, ...garden.colliders, ...estate.colliders, ...this.stream.colliders, ...this.outdoorModel.colliders);
-    // Keep live identities: each vehicle ignores ONLY itself, collides with both
-    // other vehicles, and stops before pets (walkers do not collide with pets).
-    this.drivingObstacles = [...this.colliders.filter(c => !isVillaVehicleCollider(c)), ...this.pets.drivingColliders];
-    this.pickupObstacles = [...this.colliders.filter(c => !isVillaPickupCollider(c)), ...this.pets.drivingColliders];
-    this.suvObstacles = [...this.colliders.filter(c => !isVillaSuvCollider(c)), ...this.pets.drivingColliders];
-    this.scooterObstacles = [...this.colliders.filter(c => !isVillaScooterCollider(c)), ...this.pets.drivingColliders];
+    const floorEquipment = ['villaGaming','garage-maintenance-equipment','garage-charging-pedestal']
+      .map(name=>this.scene.getObjectByName(name)).filter((o):o is THREE.Object3D=>o!==undefined);
+    this.furnishings.bindVacuumWorld({fixed:floorEquipment, live:[...this.vehicle.colliders,...this.pickup.colliders,...this.suv.colliders,...this.scooter.colliders,...this.outdoorModel.colliders]});
+    this.petObstacles = [...this.colliders,this.furnishings.vacuumObstacle];
+    // Borrow the live boxes: each vehicle ignores only its own body, not animals or the vacuum.
+    this.drivingObstacles = [...this.petObstacles.filter(c => !isVillaVehicleCollider(c)), ...this.pets.drivingColliders];
+    this.pickupObstacles = [...this.petObstacles.filter(c => !isVillaPickupCollider(c)), ...this.pets.drivingColliders];
+    this.suvObstacles = [...this.petObstacles.filter(c => !isVillaSuvCollider(c)), ...this.pets.drivingColliders];
+    this.scooterObstacles = [...this.petObstacles.filter(c => !isVillaScooterCollider(c)), ...this.pets.drivingColliders];
     this.addContactShadows([...this.furnishings.colliders, ...this.gaming.colliders, ...garden.colliders]);
     // Rig setup is now complete: re-index only immutable, nondeforming source arrays.
     // Bounding/range preparation must see the final uploaded attributes and triangle stream.
@@ -536,6 +551,10 @@ export class VillaScene {
   /** Keep the vehicle-only pet bounds in sync without dirtying baked sun shadows. */
   updatePets(time: number, state: VillaPetsState) { if (state) this.pets.update(time, state); }
 
+  /** Read-only mechanical position/state, never a second simulation for a camera or terminal. */
+  vacuumProbe() { return this.furnishings.vacuumProbe(); }
+  /** Explicit fresh visit, not a Home camera cut, CCTV read or clock change. */
+  resetVacuum() { this.furnishings.resetVacuum(); }
   get gateOpening(): number { return this.southGate.openFraction; }
   get carDoorProgress(): number { return this.vehicle.doorProgress; }
   get pickupDoorProgress(): number { return this.pickup.doorProgress; }

@@ -120,10 +120,25 @@ describe('actual actionable inventory and shared dispatch', () => {
   it('accounts for every current world hotspot plus dynamic seats/openables/pets', () => {
     const { game } = fixture();
     const covered = new Set([...toggles.map(t => t.id), ...VILLA_RELAX_SEATS.map(s => s.id),
-      'elevator', 'car', 'pickup', 'suv', 'scooter', 'racing', 'aquarium', 'tea-bar','tea-cabinet','tea-service','badminton', 'snooker', 'media', 'figures', 'replicas', 'tea', 'roof']);
+      'landing-shelf-verse', 'landing-shelf-field', 'elevator', 'car', 'pickup', 'suv', 'scooter', 'racing', 'aquarium', 'tea-bar','tea-cabinet','tea-service','badminton', 'snooker', 'media', 'figures', 'replicas', 'tea', 'roof']);
     expect(VILLA_HOTSPOTS.filter(h => !covered.has(h.id)).map(h => h.id)).toEqual([]);
     expect(VILLA_WARDROBES.every(w => covered.has(w.id))).toBe(true);
     expect(game.state.pets.pets.map((p: any) => p.id).sort()).toEqual(['cat', 'dog', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female']);
+  });
+  it('starts a new cleaner tour on restart, never on Home or a local clock change',()=>{
+    const f=fixture(), reset=vi.fn();f.game.scene.resetVacuum=reset;
+    f.key('h');f.game.activate('time');expect(reset).not.toHaveBeenCalled();
+    f.game.init();expect(reset).toHaveBeenCalledTimes(1);
+  });
+  it.each(['E','native'])('%s opens the shelf once and returns input without recapturing the pointer',route=>{
+    const f=fixture();f.at('landing-shelf-verse');let dismiss:(()=>void)|undefined;
+    const modal={visible:false,open:vi.fn((_id:string,_zh:boolean,done:()=>void)=>{modal.visible=true;dismiss=done;return true;}),close:()=>{modal.visible=false;dismiss?.();},destroy:vi.fn()};
+    f.game.libraryDialog=modal;f.resetCalls();f.use(route);
+    expect(ids(f.cue)).toEqual(['panel-open']);expect(modal.open).toHaveBeenCalledTimes(1);expect(modal.open.mock.calls[0].slice(0,2)).toEqual(['landing-shelf-verse',false]);
+    const time=f.game.time;f.key('w');f.use('E');f.game.update(.05);
+    expect(modal.open).toHaveBeenCalledTimes(1);expect(f.game.keys.size).toBe(0);expect(f.game.time).toBe(time);
+    f.game.onShellOverlayChange(true);expect(modal.visible).toBe(false);f.game.onShellOverlayChange(false);
+    expect(f.canvas.requestPointerLock).not.toHaveBeenCalled();expect(f.canvas.dataset.villaLibraryOpen).toBe('false');
   });
   for (const route of routes) it.each(toggles)(`${route}: $id changes state and emits only its material/device cue`, ({ id, cues, value }) => {
     const f = fixture(); f.at(id); const before = value(f.game);

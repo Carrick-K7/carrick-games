@@ -5,7 +5,8 @@ import { RiparianMesh, addGrit, drift, earthFinish, mix, riparianSeed, smooth, t
 
 const fines = new THREE.Color('#b7aa91'), crushed = new THREE.Color('#a29989'), earth = new THREE.Color('#817761');
 const quartz = new THREE.Color('#ccc2aa'), flint = new THREE.Color('#817d74');
-const across = [-1, -.78, -.24, .29, .79, 1];
+export const RIPARIAN_TRAIL_ACROSS = [-1, -.78, -.24, .29, .79, 1] as const;
+export const riparianTrailLift = (across: number, pin: number) => .013 - across ** 4 * .023 - (1 - pin) * .004;
 /** Metre-UV walking surface plus separate, partially buried crushed mineral.
  * The skin fits BELOW the driving ribbon's shoulder where a path meets a road.
  * The linked centre stations, bridge footprint and traversable ground stay put. */
@@ -37,7 +38,7 @@ export class RiparianTrail {
       addGrit(this.chips, px, pz, y + u * (p[b * 3 + 1] - y) + v * (p[c * 3 + 1] - y), radius, this.random() * Math.PI * 2, g, this.random);
     }
   }
-  path(knots: readonly XZ[], width: number | ((p: XZ) => number), pinEnds = false, landing?: XZ & { radius: number }) {
+  path(knots: readonly XZ[], width: number | ((p: XZ) => number), pinEnds = false, landing?: XZ & { radius: number }, flushStart = false) {
     const first = knots[0], last = knots[knots.length - 1], closed = Math.hypot(first.x - last.x, first.z - last.z) < .001;
     const centres: XZ[] = [first];
     for (let i = 1; i < knots.length; i++) {
@@ -48,10 +49,10 @@ export class RiparianTrail {
     centres.forEach((p, i) => {
       const a = centres[i ? i - 1 : closed ? centres.length - 2 : 0], b = centres[i + 1] ?? (closed ? centres[1] : p);
       const dx = b.x - a.x, dz = b.z - a.z, run = Math.hypot(dx, dz) || 1, half = (typeof width === 'number' ? width : width(p)) / 2;
-      const r = pinEnds ? Math.min(1, i / 3, (centres.length - 1 - i) / 3) : 1, row = across.map(s => {
+      const r = pinEnds ? Math.min(1, i / 3, (centres.length - 1 - i) / 3) : 1, row = RIPARIAN_TRAIL_ACROSS.map(s => {
         const fray = (drift(p.x * .92 + s * 7, p.z * 1.27) - .46) * .24 + (drift(p.x * 3.1, p.z * 4.1 + s * 13) - .5) * .11;
         const edge = Math.abs(s), offset = s * half + Math.sign(s) * edge ** 3 * fray * r, x = p.x + dz / run * offset, z = p.z - dx / run * offset;
-        return this.corner(x, z, edge, .013 - edge ** 4 * .023 - (1 - r) * .004);
+        return this.corner(x, z, edge, flushStart && !i ? 0 : riparianTrailLift(edge, r));
       });
       if (i) for (let k = 0; k + 1 < row.length; k++) {
         const edge = k === 0 || k === row.length - 2;

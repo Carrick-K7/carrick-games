@@ -30,7 +30,8 @@ export const capturePolicy = {
   staticRoots:['villa-fabric-and-joinery','villa-stair-and-balustrades','villa-mortised-pergola','villa-terraces-and-pool',
     'villa-estate-fence','villa-smart-home',furniture,'Villa garden','villa-driving-course','villa-estate-additions',
     'villa-north-stream','villa-rolling-downs','villa-regional-ground','villa-alpine-retreat','villa-badminton-pavilion','villa-valley-airfield','villa-airport-approach','villa-south-gate','villa-shelter-planting','villa-cultivated-ground',
-    'estate-lawn','estate-turf-shoulder','villa-contact-shadows'],
+    'estate-lawn','estate-turf-shoulder','estate-outlying-turf','villa-contact-shadows',
+    'villa-landing-library','villa-regional-brook','villa-brook-walk','villa-pasture-blooms'],
   furniture:['Batched villa details','Villa master bedroom','villa-suite-fittings','villa-snooker-table','tea-room/display-wall','bath-doors'],
   fixedPetSurfaces,
   measuredGlass:{master:[2.394,1.274],dressing:[1.416,2.316],ensuite:[4.037,1.217],bath:[1.440,1.340],gym:[2.357,1.857]},
@@ -161,9 +162,21 @@ export async function startCapture({release, recipe}) {
       landscape?.traverseVisible(o=>{if(o.isMesh)faces+=o.geometry.index?.count??o.geometry.attributes.position.count;});
       assert(faces>0,'Missing permanent landscape in the room survey: '+name);
     }
-    const keepRoots=new Set(capturePolicy.staticRoots), keptDirect=o=>o===owner.sun||o===owner.hemi||o===owner.ambient||
-      (!o.name&&o.isMesh&&(o.material===owner.sky||o.geometry.type==='PlaneGeometry'&&o.renderOrder===9999));
+    const keepRoots=new Set(capturePolicy.staticRoots), keptDirect=o=>o===owner.sun||o===owner.hemi||o===owner.ambient||(!o.name&&o.isMesh&&o.material===owner.sky);
     const petFurniture=mirrorPetFurniture(scene), exclude=[...petFurniture.excluded];
+    for (const [name,parts] of [['villa-landing-library',['landing-library/joinery','landing-library/editions']],
+      ['villa-brook-walk',['brook-walk/bedded-joints-and-shoulders','brook-walk/riven-flags','brook-walk/broken-herbaceous-margin']]]) {
+      const root=scene.children.find(o=>o.name===name);assert(root && parts.every(p=>root.children.some(o=>o.isMesh&&o.name===p&&o.visible)),`Missing permanent fitting: ${name}`);
+      for(const child of root.children)if(!parts.includes(child.name))exclude.push(child);
+    }
+    const brook=scene.children.find(o=>o.name==='villa-regional-brook');assert(brook?.children.some(n=>n.name.startsWith('brook/valley-')),'Missing extended brook landscape');
+    for(const n of brook.children)if(!n.name.startsWith('brook/valley-'))exclude.push(n); // No permanently baked moving flow pattern.
+    const meadow=scene.children.find(o=>o.name==='villa-pasture-blooms');
+    const crowns=new Set(['west','north','east'].flatMap(p=>['meadowsweet','clary','oat'].map(f=>`pasture-blooms/${p}/${f}`)));
+    assert(meadow && scene.getObjectByName('estate-outlying-turf')?.isMesh,'Missing surrounding pasture');
+    for(const plant of meadow.children){if(!crowns.delete(plant.name))exclude.push(plant);
+      else assert(plant.isInstancedMesh && plant.count>0 && !plant.animations.length && !plant.material.transparent,`Invalid fitted flower field: ${plant.name}`);}
+    assert(!crowns.size,'Missing permanently rooted flower fields');
     // Only the permanent range, conifer stock and built court enter the room plates.
     for(const o of scene.getObjectByName('villa-alpine-retreat').children)if(o.name!=='villa-alpine-static')exclude.push(o);
     const practice=scene.getObjectByName('villa-badminton-practice');assert(practice,'Missing mobile practice stock');exclude.push(practice);

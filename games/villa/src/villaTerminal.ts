@@ -4,11 +4,14 @@ import type { VillaClockMode } from './villaHouseClock.js';
 import type { VillaPetFeeders } from './villaPetFeeders.js';
 import type { VillaPet } from './villaPets.js';
 
+const CLEANING_STATES: Record<string,readonly [string,string]> = {charging:['充电中','Charging'],undocking:['正在离开充电座','Leaving dock'],cleaning:['清扫中','Cleaning'],returning:['正在回充','Returning to dock'],docking:['正在对接充电座','Docking'],yielding:['正在避让','Waiting for a clear path']};
 export interface VillaTerminalSnapshot {
   home: VillaHomeState; zh: boolean; dark: boolean; version: string;
   aimAssist: boolean; fireplace: boolean; aquarium: boolean; petsSheltered: number; petCount: number;
   sound: boolean;
   feeders: VillaPetFeeders; pets: readonly VillaPet[];
+  /** Optional readout on Home only – no HUD or separate clock for the cleaner. */
+  vacuum?: { room:string; roomZh:string; phase:string };
   /** One row per road vehicle: where it is and whether it can drive itself home. */
   vehicles: { id: string; name: string; zh: string; parked: boolean; canPark: boolean; driving: boolean }[];
 }
@@ -38,6 +41,7 @@ export interface VillaTerminal {
   readonly element: HTMLElement;
   readonly visible: boolean;
   readonly cameraId: string | null;
+  readonly homeSelected: boolean;
   show(snapshot: VillaTerminalSnapshot, section?: 'pets'): void;
   hide(): void;
   update(snapshot: VillaTerminalSnapshot): void;
@@ -167,6 +171,7 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const devices = document.createElement('div'); devices.className = 'vt-row'; devices.style.marginTop = '16px'; homePage.append(devices);
   const fire = button('Fireplace', '壁炉', devices, () => actions.fireplace(!current?.fireplace)); fire.dataset.villaFireplace = '';
   const aquarium = button('Aquarium light', '鱼缸灯', devices, () => actions.aquarium(!current?.aquarium)); aquarium.dataset.villaAquariumLight = '';
+  const cleaner = document.createElement('p'); cleaner.className='vt-note'; cleaner.dataset.villaCleanerStatus=''; homePage.append(cleaner);
   const vehiclesPage = sections.get('vehicles')!, vehicleList = document.createElement('div'); vehicleList.className = 'vt-weather'; vehiclesPage.append(vehicleList);
   const vehicleRows = new Map<string, { state: HTMLElement; action: HTMLButtonElement }>();
   // The three road vehicles are fixed, so the rows are authored once and only
@@ -228,6 +233,14 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
     if (document.activeElement !== sensitivity && sensitivity.value !== sensText) sensitivity.value = sensText;
     const sensDisplay = `${snapshot.home.lookSensitivity.toFixed(2)}×`;
     if (sensitivityValue.value !== sensDisplay) sensitivityValue.value = sensDisplay;
+    const v=snapshot.vacuum;
+    if(tab==='home') {
+      if (cleaner.hidden !== !v) cleaner.hidden=!v;
+      if (v) {
+        const [zh,en]=CLEANING_STATES[v.phase]??CLEANING_STATES.cleaning;
+        setText(cleaner, snapshot.zh ? `扫地机器人：${v.roomZh} · ${zh}` : `Robot vacuum: ${v.room} · ${en}`);
+      }
+    }
     setText(shelter, snapshot.zh ? `已在室内：${snapshot.petsSheltered} / ${snapshot.petCount} 只小动物` : `Indoors: ${snapshot.petsSheltered} / ${snapshot.petCount} pets`);
     for (const info of snapshot.vehicles) {
       const row = vehicleRows.get(info.id); if (!row) continue;
@@ -254,7 +267,7 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const mount = canvas.closest('#gameApp') ?? canvas.parentElement;
   mount?.append(root);
   return {
-    element: root, get visible() { return !root.hidden; }, get cameraId() { return !root.hidden && tab === 'cameras' ? camera : null; },
+    element: root, get visible() { return !root.hidden; }, get homeSelected(){return !root.hidden && tab==='home';}, get cameraId() { return !root.hidden && tab === 'cameras' ? camera : null; },
     show(snapshot, section) { if(section)selectTab(section);update(snapshot);root.hidden = false;close.focus({ preventScroll: true }); },
     hide() { root.hidden = true; }, update,
     presentCamera(source) {

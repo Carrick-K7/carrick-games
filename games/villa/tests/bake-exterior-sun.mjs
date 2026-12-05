@@ -70,6 +70,8 @@ const leafPaths = [[...shadeTree, 'shelter/fixed-leaf-bearing-shoots'], ...['wes
 // furnishings, the garden frame, or the house does NOT get permission to cast by inheritance.
 const pineGroups=['brook-pines','east-pines'];
 export const requiredCasters = [
+  ['villa-landing-library','landing-library/joinery'], ['villa-landing-library','landing-library/editions'],
+  ['villa-brook-walk','brook-walk/broken-herbaceous-margin'],
   ...fixedPetSurfaces.filter(s=>!s.glass).map(s=>s.path), // isolated fixed batches; not the shared pet coat/rotor hardware material
   ...['badminton/structure','badminton/maple'].map(n=>['villa-badminton-pavilion',n]),
   ...pineGroups.flatMap(g=>['rooted-stems','fixed-needle-fans'].map(n=>['villa-alpine-retreat','villa-alpine-static',g,n])),

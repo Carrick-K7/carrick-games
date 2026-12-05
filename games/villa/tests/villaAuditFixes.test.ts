@@ -210,16 +210,18 @@ describe('Villa audit fixes: interactions, rendering, lighting, mirrors, map & t
       const f = furnishVilla(scene);
       const robot = scene.getObjectByName('robot-vacuum')!;
       const baseState = { evening: false, fireplace: true, gaming: true, fedUntil: 0 };
-      f.update(15, baseState, { x: 0, y: 0, z: 15 });
+      for (let i = 1; i <= 80; i++) f.update(i * .05, baseState, { x: 0, y: 0, z: 15 });
       const movingPos = robot.position.clone();
-      // Stand right in front of the robot on 1F: it yields without advancing over the next 2 seconds.
-      f.update(16, baseState, { x: movingPos.x + 0.3, y: 0, z: movingPos.z });
+      expect(f.vacuumProbe().distance).toBeGreaterThan(.2);
+      // Stand in the real departure lane: no absolute-time seek to a spot on the old circle.
+      const blocker = { x: movingPos.x + .30, y: 0, z: movingPos.z - .24 };
+      for (let i = 81; i <= 100; i++) f.update(i * .05, baseState, blocker);
       const held1 = robot.position.clone();
-      f.update(17, baseState, { x: movingPos.x + 0.3, y: 0, z: movingPos.z });
+      for (let i = 101; i <= 120; i++) f.update(i * .05, baseState, blocker);
       const held2 = robot.position.clone();
       expect(held2.distanceTo(held1)).toBeLessThan(1e-5);
       // Step clear: the robot resumes smoothly from its held spot without snapping forward by 2 seconds.
-      f.update(17.1, baseState, { x: 0, y: 0, z: 15 });
+      f.update(6.1, baseState, { x: 0, y: 0, z: 15 });
       expect(robot.position.distanceTo(held2)).toBeGreaterThan(0.001);
       expect(robot.position.distanceTo(held2)).toBeLessThan(0.05);
     } finally {
