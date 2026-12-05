@@ -19,6 +19,7 @@ export class BusGame extends BaseGame {
   private rawDt = 0;
   private lineId = '';
   private switching = false;
+  private startAfterMount = false;
   private frames = 0;
   /** Why the simulation is manually paused; Esc and the primary button both record it. */
   private pauseSource: 'button' | 'escape' | null = null;
@@ -79,13 +80,17 @@ export class BusGame extends BaseGame {
       current: data.line.id,
       roadNames: data.roadNames,
       slope: data.slope,
-      onSelect: id => { void this.switchLine(id); },
+      previewUrl: this.host.assetUrl?.('ui/start-preview.png') ?? 'ui/start-preview.png',
+      onSelect: (id, options) => { void this.switchLine(id, options?.start === true); },
       onTogglePause: () => this.togglePause('button'),
     });
+    if (this.startAfterMount) { this.startAfterMount = false; this.controls.beginDriving(); }
     this.updateHud();
   }
-  private async switchLine(id: string) {
-    if (!this.ui || this.switching || id === this.lineId) return;
+  private async switchLine(id: string, start = false) {
+    if (!this.ui || this.switching) return;
+    if (id === this.lineId) { if (start) this.controls?.beginDriving(); return; }
+    this.startAfterMount = start;
     this.switching = true;
     this.controls?.setLineBusy(true);
     const token = ++this.loadToken;
@@ -159,8 +164,14 @@ export class BusGame extends BaseGame {
       if (event.type !== 'keydown' || event.repeat) return;
       // An open shell overlay closes on its own Escape handler; only play gets the key.
       if (this.overlayOpen || this.presentationPaused) return;
+      if (this.controls?.handleEscape()) return;
       event.preventDefault();
       this.togglePause('escape');
+      return;
+    }
+    if (key === 'tab') {
+      if (event.type !== 'keydown' || event.repeat) return;
+      if (this.controls?.isDriving()) { event.preventDefault(); this.controls.toggleCapsule(); }
       return;
     }
     // 0.7.3: O/P work even when focus is on a control (like W/S/A/D), but never inside
@@ -177,7 +188,11 @@ export class BusGame extends BaseGame {
     }
     if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.type !== 'keydown' || event.repeat) return;
-    if (event.key === ' ') { event.preventDefault(); this.simulation?.toggle(); this.pauseSource = null; this.updateHud(); }
+    if (event.key === ' ') {
+      event.preventDefault();
+      if (this.controls?.isStartScreenOpen()) { this.controls.beginDriving(); this.updateHud(); return; }
+      this.simulation?.toggle(); this.pauseSource = null; this.updateHud();
+    }
     else if (key === 'r') { this.simulation?.reset(); this.scene?.resetPerformance(); this.controls?.setView('follow'); this.updateHud(); }
     else if (['1', '2', '3'].includes(event.key)) this.controls?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
   }

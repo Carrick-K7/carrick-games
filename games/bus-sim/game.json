@@ -64,6 +64,13 @@
         ],
         "action": "Open / close doors (manual mode, or close early in auto)",
         "actionZh": "开门 / 关门（手动模式，或自动模式提前关）"
+      },
+      {
+        "keys": [
+          "Tab"
+        ],
+        "action": "Show or hide the call-out capsule",
+        "actionZh": "呼出 / 收起胶囊"
       }
     ],
     "touch": [

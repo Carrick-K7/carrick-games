@@ -15,6 +15,7 @@ interface AuditApi {
   setRunning(running: boolean): unknown;
   setMode(mode: 'auto' | 'manual'): unknown;
   setView(view: 'follow' | 'street' | 'overview'): unknown;
+  setQuality(level: 'low' | 'medium' | 'high' | 'ultra'): unknown;
   setDistance(distance: number): unknown;
   switchLine(id: string): string;
   lineId(): string;
@@ -38,6 +39,8 @@ function audit(page: import('@playwright/test').Page, fn: (api: AuditApi) => unk
 test('A1 Escape pauses and resumes in every view and mode, even with focus on a control', async ({ page }) => {
   test.setTimeout(150_000);
   await boot(page);
+  await page.locator('[data-bus="line-start"]').click();
+  await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 10_000 });
   const api = () => page.evaluate(() => {
     const a = window.__CARRICK_BUS_SIM_AUDIT__!;
     return { clock: a.getState().clockSeconds, pause: a.pauseState(), view: a.diagnostics() };
@@ -70,89 +73,79 @@ test('A1 Escape pauses and resumes in every view and mode, even with focus on a 
   }
   // Focus on a control must not swallow Escape (the input filter would otherwise eat it).
   await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true));
-  await page.locator('[data-bus="toggle"]').focus();
+  await page.locator('[data-manual="throttle"]').focus();
   await page.keyboard.press('Escape');
   expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.pauseState())).paused).toBe(true);
 });
 
-async function barLayout(page: import('@playwright/test').Page) {
+async function startLayout(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
-    const bar = document.querySelector('.controls') as HTMLElement;
-    const items = Array.from(bar.querySelectorAll('.ctl')) as HTMLElement[];
-    const centers = items.map(item => { const rect = item.getBoundingClientRect(); return rect.top + rect.height / 2; });
-    const centerSpread = Math.round(Math.max(...centers) - Math.min(...centers));
-    const groups = Array.from(bar.querySelectorAll('.dock-mode, .dock-views')) as HTMLElement[];
+    const rect = (element: Element | null) => {
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) };
+    };
+    const start = document.querySelector<HTMLElement>('[data-bus="line-page"]');
+    const hud = [...document.querySelectorAll<HTMLElement>('[data-hud-item]')];
+    const capsule = document.querySelector<HTMLElement>('[data-im="capsule"]');
     return {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
-      barWidth: Math.round(bar.getBoundingClientRect().width),
-      barHeight: Math.round(bar.getBoundingClientRect().height),
-      centerSpread,
-      minHeight: Math.min(...items.map(item => Math.round(item.getBoundingClientRect().height))),
-      groupCount: groups.length,
-      hasToggle: Boolean(bar.querySelector('[data-bus="toggle"]')),
-      hasQuality: Boolean(bar.querySelector('[data-bus-quality]')),
-      hasResetOutsideBar: !bar.querySelector('[data-bus="reset"]') && Boolean(document.querySelector('.hud [data-bus="reset"]')),
-      primaryCount: bar.querySelectorAll('.ctl-primary').length,
-      primaryIsToggle: bar.querySelector('.ctl-primary') === bar.querySelector('[data-bus="toggle"]'),
-      labels: items.filter(item => !item.classList.contains('ctl-quality')).map(item => (item.textContent ?? '').trim()),
-      hudOverflow: (() => { const hud = document.querySelector('.hud') as HTMLElement; return hud.scrollWidth - hud.clientWidth; })(),
-      // 0.7.0: 版权行按大肥鱼口径移出「下一站」白卡，只在右下角留一行小字。
-      attributionInCorner: (() => {
-        const plate = document.querySelector('.hud-plate') as HTMLElement | null;
-        const bar = document.querySelector('.controls') as HTMLElement | null;
-        const attribution = document.querySelector('.bus-attribution') as HTMLElement | null;
-        if (!plate || !bar || !attribution) return null;
-        const rect = attribution.getBoundingClientRect();
-        const barRect = bar.getBoundingClientRect();
-        const style = getComputedStyle(attribution);
-        return {
-          visible: style.display !== 'none' && parseFloat(style.fontSize) <= 12 && rect.width > 0 && rect.height > 0,
-          outsideCard: !plate.contains(attribution),
-          aboveBar: Math.round(rect.bottom) <= Math.round(barRect.top) + 1,
-          insideStage: rect.left >= -1 && rect.right <= window.innerWidth + 1,
-          text: (attribution.textContent ?? '').trim(),
-        };
-      })(),
-      linePageCredit: (document.querySelector('.line-foot')?.textContent ?? '').trim(),
+      start: start ? { visible: start.getBoundingClientRect().height > 0, scrollWidth: start.scrollWidth, clientWidth: start.clientWidth } : null,
+      rows: document.querySelectorAll('[data-bus-line-row]').length,
+      preview: (() => { const img = document.querySelector<HTMLImageElement>('.start-preview img'); return img ? { complete: img.complete, nw: img.naturalWidth } : null; })(),
+      hudHidden: document.querySelector<HTMLElement>('[data-im="hud"]')?.hidden,
+      hudItems: hud.map(item => ({ name: item.dataset.hudItem, rect: rect(item), visible: !item.hidden && item.getClientRects().length > 0 })),
+      capsule: capsule ? { hidden: capsule.hidden, rect: rect(capsule), buttons: capsule.querySelectorAll('button').length } : null,
+      foot: (document.querySelector('.start-foot')?.textContent ?? '').trim(),
     };
   });
 }
 
-test('A2 bottom bar is four groups, one row, no overflow at 1280 and 390', async ({ page }) => {
-  test.setTimeout(120_000);
+test('A2 immersive HUD, capsule and start screen at 1280 and 390', async ({ page }) => {
+  test.setTimeout(150_000);
   await boot(page);
-  for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
+  for (const [width, height, name] of [[1280, 720, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
-    const layout = await barLayout(page);
-    expect(layout.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(layout.innerWidth);
-    // 0.4.24 三区仪表：底部控制条改两行（车速/模式/视角/画质 + 唯一主按钮），
-    // 允许换行，但所有可点目标仍须 ≥44px，且主按钮只能有一个。
-    expect(layout.barHeight, `${name} bar height`).toBeLessThanOrEqual(width < 760 ? 240 : 140);
-    expect(layout.barWidth, `${name} bar width`).toBeLessThanOrEqual(layout.innerWidth);
-    expect(layout.minHeight, `${name} 44px targets`).toBeGreaterThanOrEqual(44);
-    expect(layout.groupCount, `${name} view/mode groups`).toBe(2);
-    expect(layout.hasToggle && layout.hasQuality, `${name} start + quality present`).toBe(true);
-    expect(layout.hasResetOutsideBar, `${name} reset moved out of the bar`).toBe(true);
-    expect(layout.primaryCount, `${name} exactly one primary action`).toBe(1);
-    expect(layout.primaryIsToggle, `${name} primary is the start/pause button`).toBe(true);
-    expect(layout.labels, `${name} short labels`).toEqual(['自动', '手动', '跟车', '街旁', '总览', '发车']);
-    expect(layout.hudOverflow, `${name} HUD must not overflow horizontally`).toBeLessThanOrEqual(1);
-    // 0.7.0 版权口径：卡片内一律不许有版权行；1280 在角落留一行小字；390 隐藏（不压车身），
-    // 全文固定在线路选择页页脚（暂停即可进入）。
-    expect(layout.attributionInCorner?.outsideCard, `${name} attribution must move out of the title card`).toBe(true);
-    if (width >= 760) {
-      expect(layout.attributionInCorner?.aboveBar, `${name} attribution must sit above the control bar`).toBe(true);
-      expect(layout.attributionInCorner?.insideStage, `${name} attribution must stay inside the stage`).toBe(true);
-      expect(layout.attributionInCorner?.visible, `${name} attribution must stay one small visible corner line`).toBe(true);
-      expect(layout.attributionInCorner?.text, `${name} attribution must keep the OSM credit`).toContain('OpenStreetMap contributors');
-    } else {
-      expect(layout.attributionInCorner?.visible, `${name} driving screen keeps the card clean (credit hidden)`).toBe(false);
+    await page.waitForTimeout(600);
+    const start = await startLayout(page);
+    expect(start.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(start.innerWidth);
+    expect(start.start?.visible, `${name} start screen visible at boot`).toBe(true);
+    expect(start.start!.scrollWidth, `${name} start screen inner overflow`).toBeLessThanOrEqual(start.start!.clientWidth + 1);
+    expect(start.rows, `${name} six line rows`).toBe(6);
+    expect(start.preview?.complete, `${name} preview image loaded`).toBe(true);
+    expect(start.foot, `${name} start footer keeps the OSM credit`).toContain('OpenStreetMap contributors');
+    await page.screenshot({ path: join(evidenceDir, `start-${name}.png`) });
+    await page.locator('[data-bus="line-start"]').click();
+    await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 10_000 });
+    await page.waitForTimeout(400);
+    const drive = await startLayout(page);
+    expect(drive.hudHidden, `${name} HUD visible after depart`).toBe(false);
+    const visible = drive.hudItems.filter(item => item.visible).map(item => item.name);
+    expect(visible.sort(), `${name} persistent HUD is exactly three items`).toEqual(['next', 'remaining', 'speed']);
+    const next = drive.hudItems.find(item => item.name === 'next')!.rect!;
+    const speed = drive.hudItems.find(item => item.name === 'speed')!.rect!;
+    const remaining = drive.hudItems.find(item => item.name === 'remaining')!.rect!;
+    expect(next.y, `${name} next stop at the top edge`).toBeLessThan(height * 0.25);
+    expect(speed.y, `${name} speed at the bottom edge`).toBeGreaterThan(height * 0.7);
+    expect(remaining.y, `${name} remaining below speed`).toBeGreaterThan(speed.y);
+    expect(next.x, `${name} HUD left edge`).toBeLessThanOrEqual(48);
+    expect(speed.x, `${name} HUD left edge`).toBeLessThanOrEqual(48);
+    for (const rect of [next, speed, remaining]) {
+      const insideCenter = rect.x + rect.w > width * 0.2 && rect.x < width * 0.8 && rect.y + rect.h > height * 0.2 && rect.y < height * 0.8;
+      expect(insideCenter, `${name} HUD item must stay out of the central 60%`).toBe(false);
     }
-    expect(layout.linePageCredit, `${name} line page footer keeps the OSM credit`).toContain('OpenStreetMap contributors');
-    expect(layout.linePageCredit, `${name} line page footer keeps the DEM note`).toContain('Copernicus DEM 30m (DSM)');
-    await page.screenshot({ path: join(evidenceDir, `controls-${name}.png`) });
+    expect(drive.capsule?.hidden, `${name} capsule hidden until called`).toBe(true);
+    await page.mouse.move(width / 2, height - 5);
+    await page.waitForTimeout(300);
+    const called = await startLayout(page);
+    expect(called.capsule?.hidden, `${name} capsule shows from the bottom edge`).toBe(false);
+    expect(called.capsule?.rect?.w, `${name} capsule width`).toBe(204);
+    expect(called.capsule?.rect?.h, `${name} capsule height`).toBe(44);
+    expect(called.capsule?.buttons, `${name} capsule has four icons`).toBe(4);
+    const cap = called.capsule!.rect!;
+    expect(Math.abs((cap.x + cap.w / 2) - width / 2), `${name} capsule centered`).toBeLessThanOrEqual(2);
+    await page.screenshot({ path: join(evidenceDir, `drive-${name}.png`) });
   }
 });
 
@@ -165,7 +158,8 @@ async function visibleLabels(page: import('@playwright/test').Page) {
 async function noOverlap(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     const labels = Array.from(document.querySelectorAll('.landmark-label')).filter(element => !(element as HTMLElement).hidden);
-    const blockers = Array.from(document.querySelectorAll('.hud-plate, .controls')) as HTMLElement[];
+    const blockers = Array.from(document.querySelectorAll('[data-hud-item], [data-im="capsule"], [data-bus="dock"], .manual-pad'))
+      .filter(element => !(element as HTMLElement).hidden && element.getClientRects().length > 0) as HTMLElement[];
     return labels.every(label => {
       const a = label.getBoundingClientRect();
       return blockers.every(block => {
@@ -368,7 +362,7 @@ test('A2 adjacent: quality rebuilds keep the active line livery', async ({ page 
     );
   };
   const setQuality = async (level: string, expected: string) => {
-    await page.selectOption('[data-bus-quality]', level);
+    await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.setQuality(next as 'low' | 'medium' | 'high' | 'ultra'), level);
     await page.waitForFunction(
       ({ next, name }) => {
         const diagnostics = window.__CARRICK_BUS_SIM_AUDIT__?.diagnostics();

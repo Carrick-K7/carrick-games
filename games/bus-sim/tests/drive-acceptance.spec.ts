@@ -26,6 +26,8 @@ test('brake probe reports 50→0 numbers inside the reviewed envelope', async ({
   await page.goto('/#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
   await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+  await page.locator('[data-bus="line-start"]').click();
+  await page.waitForTimeout(500);
   const api = () => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__;
 
   const telemetry = await page.evaluate(() => {
@@ -65,8 +67,8 @@ test('brake probe reports 50→0 numbers inside the reviewed envelope', async ({
   // which is what made a working brake feel dead.
   await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__.setRunning(true));
   await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__.step(2));
-  await page.locator('[data-bus="toggle"]').click();
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('继续');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible();
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   expect(await page.evaluate(() => document.querySelector('.hud')?.dataset?.paused)).toBe('true');
   void api;

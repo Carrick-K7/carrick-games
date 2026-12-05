@@ -38,12 +38,22 @@ async function boot(page: import('@playwright/test').Page) {
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+  await drive(page);
+}
+
+async function drive(page: import('@playwright/test').Page) {
+  const start = page.locator('[data-bus="line-start"]');
+  if (await start.isVisible()) {
+    await start.click();
+    await page.waitForTimeout(450);
+  }
 }
 
 async function switchLine(page: import('@playwright/test').Page, id: string) {
   await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
   await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
   await page.waitForTimeout(500);
+  await drive(page);
 }
 
 async function place(page: import('@playwright/test').Page, distance: number) {
@@ -71,17 +81,14 @@ async function visibleLabels(page: import('@playwright/test').Page) {
           rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
         };
       });
-    // 0.4.24 moved the HUD panels out of one card: `.hud` is the full-screen layer.
-    // The painted blockers are the top bar, the next-stop card and the bottom controls.
-    const hud = ['.hud-plate', '.controls']
-      .map(selector => document.querySelector<HTMLElement>(selector))
-      .filter((element): element is HTMLElement => Boolean(element) && !element.hidden)
+    // 0.8.0: the painted HUD is the three immersive items plus the capsule/toast.
+    const hud = Array.from(document.querySelectorAll<HTMLElement>('[data-hud-item], [data-im="capsule"], [data-bus="dock"], .manual-pad'))
+      .filter(element => !element.hidden && element.getClientRects().length > 0)
       .map(element => element.getBoundingClientRect().toJSON());
-    const controls = document.querySelector<HTMLElement>('.controls')!.getBoundingClientRect();
     return {
       roads: read('.road-label'), buildings: read('.landmark-label'), crossRoads: read('.cross-label'),
       hud,
-      controls: { left: controls.left, right: controls.right, top: controls.top, bottom: controls.bottom },
+      controls: hud[0] ?? { left: 0, right: 0, top: 0, bottom: 0 },
     };
   });
 }

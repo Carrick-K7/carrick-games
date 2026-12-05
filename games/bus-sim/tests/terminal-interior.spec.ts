@@ -113,10 +113,12 @@ test('0.4.5/0.4.18 皇庭广场架空层场站（结构线）+ 车厢内饰', as
   expect(defaultTerminal?.enabled).toBe(false);
 
   // Switch to M198 then 回程: the 皇庭广场 terminal is the first stop of that direction.
-  await page.locator('[data-bus-line="m198"]').click();
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine('m198'));
   await expect(page.locator('[data-bus="current"]')).toContainText('平湖任屋村总站', { timeout: 90_000 });
-  await page.locator('[data-bus-dir="inbound"]').click();
+  if (await page.locator('[data-bus="line-page"]').isVisible()) await page.locator('[data-bus="line-start"]').click();
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine('m198-inbound'));
   await expect(page.locator('[data-bus="current"]')).toContainText('皇庭广场公交首末站', { timeout: 120_000 });
+  if (await page.locator('[data-bus="line-page"]').isVisible()) await page.locator('[data-bus="line-start"]').click();
   await page.waitForTimeout(1500);
   await waitForAudit(page);
 
@@ -177,13 +179,13 @@ test('0.4.5/0.4.18 皇庭广场架空层场站（结构线）+ 车厢内饰', as
 
   // Evidence: the bus at the terminal, a wider street view, the door-open side frame
   // and the isolated cabin render.
-  await page.locator('[data-bus-view="follow"]').click();
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setView('follow'));
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(evidenceDir, 'terminal-follow.png') });
-  await page.locator('[data-bus-view="street"]').click();
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setView('street'));
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(evidenceDir, 'terminal-street.png') });
-  await page.locator('[data-bus-view="overview"]').click();
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setView('overview'));
   await page.waitForTimeout(1200);
   await page.screenshot({ path: join(evidenceDir, 'terminal-overview.png') });
   saveDataUrl(evidenceDir, 'door-open-side.png', doorTab.dataUrl);

@@ -40,6 +40,7 @@ let simulation: BusSimulation | null = null;
 let scene: BusScene | null = null;
 let controls: BusControls | null = null;
 let switching = false;
+let startAfterMount = false;
 let previous = performance.now(), frameId = 0, lastHud = 0, announcedStop = '';
 let pauseSource: 'button' | 'escape' | null = null;
 const manualHeld = new Set<string>();
@@ -96,9 +97,11 @@ function mount(next: BusLineData) {
     current: next.line.id,
     roadNames: next.roadNames,
     slope: next.slope,
-    onSelect: id => { void switchLine(id); },
+    previewUrl: new URL('ui/start-preview.png', new URL(import.meta.env.BASE_URL, window.location.origin)).href,
+    onSelect: (id, options) => { void switchLine(id, options?.start === true); },
     onTogglePause: () => togglePause('button'),
   });
+  if (startAfterMount) { startAfterMount = false; controls.beginDriving(); }
   if (previewParams.get('bench') === '1') {
     void import('./bench-panel.js').then(({ installBenchPanel }) => installBenchPanel({
       getReport: () => scene?.benchReport() ?? { ready: false },
@@ -112,9 +115,11 @@ function mount(next: BusLineData) {
   resumeRendering();
 }
 
-async function switchLine(id: string) {
-  if (!data || switching || id === data.line.id) return;
+async function switchLine(id: string, start = false) {
+  if (!data || switching) return;
+  if (id === data.line.id) { if (start) controls?.beginDriving(); return; }
   if (!data.registry.lines.some(line => line.id === id)) return;
+  startAfterMount = start;
   switching = true;
   controls?.setLineBusy(true);
   try {
@@ -136,8 +141,14 @@ async function bootstrap() {
   const keyboard = (event: KeyboardEvent, down: boolean) => {
     if (event.key === 'Escape') {
       if (!down || event.repeat) return;
+      if (controls?.handleEscape()) return;
       event.preventDefault();
       togglePause('escape');
+      return;
+    }
+    if (event.key === 'Tab') {
+      if (!down || event.repeat) return;
+      if (controls?.isDriving()) { event.preventDefault(); controls.toggleCapsule(); }
       return;
     }
     const target = event.target as HTMLElement | null;
@@ -146,7 +157,11 @@ async function bootstrap() {
     const key = event.key.toLowerCase();
     if (['w', 's', 'a', 'd'].includes(key)) { if (down) manualHeld.add(key); else manualHeld.delete(key); controls?.manualKey(key, down); return; }
     if (!down) return;
-    if (event.key === ' ') { event.preventDefault(); simulation?.toggle(); if (simulation) updateHud(simulation.snapshot(), true); }
+    if (event.key === ' ') {
+      event.preventDefault();
+      if (controls?.isStartScreenOpen()) { controls.beginDriving(); if (simulation) updateHud(simulation.snapshot(), true); return; }
+      simulation?.toggle(); if (simulation) updateHud(simulation.snapshot(), true);
+    }
     else if (key === 'r') { simulation?.reset(); scene?.resetPerformance(); controls?.setView('follow'); if (simulation) updateHud(simulation.snapshot(), true); }
     else if (key === 'o' || key === 'p') { event.preventDefault(); simulation?.operateDoors(key === 'o' ? 'open' : 'close'); if (simulation) updateHud(simulation.snapshot(), true); }
     else if (['1', '2', '3'].includes(event.key)) controls?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);

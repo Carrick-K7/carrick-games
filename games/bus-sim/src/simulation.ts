@@ -44,6 +44,10 @@ export interface BusSnapshot {
   travelledMeters: number;
   /** Signed path length since the last reset/jump; wheels spin from this, not route mileage. */
   odometerMeters: number;
+  /** Stops after the current one; the persistent HUD reads this as 剩余 N 站. */
+  remainingStops: number;
+  /** Route distance from the current position to the last stop; the HUD shows km. */
+  remainingMeters: number;
   speedKmh: number;
   running: boolean;
   finished: boolean;
@@ -536,6 +540,8 @@ export class BusSimulation {
       distance: this.distance,
       travelledMeters: Math.max(0, this.distance - first),
       odometerMeters: Math.max(0, this.odometer),
+      remainingStops: Math.max(0, this.route.stops.length - 1 - this.currentIndex),
+      remainingMeters: Math.max(0, this.route.stops[this.route.stops.length - 1].routeDistance - this.distance),
       speedKmh: this.speed * 3.6,
       running: this.running, finished: this.finished, dwelling: this.doorStation !== null,
       currentStop: this.route.stops[this.currentIndex], nextStop: this.route.stops[this.currentIndex + 1] || null,
