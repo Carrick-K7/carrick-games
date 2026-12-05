@@ -3,10 +3,20 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
 
+async function waitForMovement(page: import('@playwright/test').Page) {
+  // The pause overlay may only show after the bus has moved (0.4.18 semantics); 0.8.1
+  // removed that gate, but this wait keeps the test valid against the 0.8.0 build too.
+  await page.waitForFunction(() => {
+    const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { getState?: () => { travelledMeters?: number } } }).__CARRICK_BUS_SIM_AUDIT__;
+    return (audit?.getState?.().travelledMeters ?? 0) > 1;
+  }, undefined, { timeout: 15_000 }).catch(() => {});
+}
+
 async function startDriving(page: import('@playwright/test').Page) {
   if (await page.locator('[data-bus="line-page"]').isVisible()) {
     await page.locator('[data-bus="line-start"]').click();
     await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 15_000 });
+    await waitForMovement(page);
   }
 }
 
@@ -19,6 +29,7 @@ async function switchViaStart(page: import('@playwright/test').Page, id: string,
   await page.locator('[data-bus="line-start"]').click();
   await expect(page.locator('[data-bus="current"]')).toContainText(firstStop, { timeout: 90_000 });
   await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 15_000 });
+  await waitForMovement(page);
 }
 
 test('Carrick Bus Sim release loads frozen packs and usable native controls', async ({ page }) => {
