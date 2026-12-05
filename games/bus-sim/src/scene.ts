@@ -1327,7 +1327,7 @@ export class BusScene {
     };
   }
 
-  /** 0.7.4: default-on skin; still only high/ultra, and `?shell=off` wins over both. */
+  /** 0.8.2: the GLB shell is opt-in (`?shell=glb`) and still only high/ultra. */
   private shellActive(): boolean {
     return this.shellRequested && (this.quality === 'high' || this.quality === 'ultra');
   }

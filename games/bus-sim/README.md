@@ -1,4 +1,18 @@
-# Carrick Bus Sim · 深圳公交（0.8.1）
+# Carrick Bus Sim · 深圳公交（0.8.2）
+
+## 0.8.2：K8 GLB 车壳从默认撤下，恢复 Three.js 程序化车
+
+**范围**：只改车壳默认值与相关门禁。0.8.1 的界面第二批、线路、站序、行车数据、HUD、画质档位都不动。
+
+- **默认**：不带 `shell` 参数时低/中/高/极高一律程序化车（回到 0.7.3 行为），高画质默认 **0 次 GLB 请求**。0.7.4 的「高/极高默认挂壳」撤销。
+- **opt-in**：`?shell=glb`（兼容 `on` / `1`）仍可手动看 Blender 壳，且照旧只 high/ultra 挂载、low/medium 不请求；`?shell=off`（兼容 `0` / `procedural`）与默认等价。
+- **无参默认**：URL 契约单测改为「缺省/未知 = 程序化，仅显式 glb/on/1 请求壳」。
+- **门禁（本地 0.8.2 构建，127.0.0.1 preview，SwiftShader）**：
+  - typecheck 2,048；bus-sim 单测 **367**（61 文件）；release contracts **232**；workspace contract **8**。
+  - `shell-option.test.ts` 4 例锁新 URL 契约；`shell-glb.spec.ts` **4/4**（默认四档程序化零请求 / `?shell=glb` 高挂载与门禁 / 冷启动不等待 opt-in GLB / 404 回退）。
+  - `draw-budget.spec.ts` 通过：默认 high 程序化 35 单元、cam-01 **98 ≤140**、最差 overview（m198-inbound 1500 m）**153 ≤200**；显式 `?shell=glb` high 仍为 35+6 = 41 单元。
+  - **10 机位同角度**：默认路径 vs 同构建 `?shell=off`（非 GLB 基线）**10/10 逐字节相同**，draw call 每格一致（98/111/129/106/183/172/175/153/121/107），0 pageerror；`/root/bus-082-evidence/cam-{default,off}` 与 `diff-cam-default.json`。
+- **回退边界**：GLB 加载失败仍重建验收口径的程序化车（前门 4.15 / 中门 −0.70），不挡遮罩；外壳代码和 `public/shell/k8-shell.glb` 保留，没有删除资产。
 
 ## 0.8.1：沉浸式界面第二批（暂停菜单 + 设置 + 持久化 + H 全隐）
 

@@ -23,21 +23,21 @@ export interface ShellDoorAudit {
 }
 
 /**
- * 0.7.4: the GLB shell is the default skin on high/ultra. `?shell=off` (also `0` or
- * `procedural`) restores the procedural bus; `?shell=glb` stays as an explicit QA switch.
- * Any absent/unknown value means "auto": the scene still mounts the shell only above medium.
+ * 0.8.2: the procedural Three.js bus is the default skin at every quality tier again.
+ * `?shell=glb` (also `on` / `1`) is the only way to mount the GLB shell, and it is still
+ * limited to high/ultra by BusScene. Every absent/unknown value means procedural, so the
+ * 0.7.4 default-on behaviour is gone.
  */
-export type ShellMode = 'auto' | 'glb' | 'off';
+export type ShellMode = 'glb' | 'off';
 
 export function shellModeFromQuery(params: URLSearchParams | null | undefined): ShellMode {
   const value = params?.get('shell')?.trim().toLowerCase();
-  if (value === 'off' || value === '0' || value === 'procedural') return 'off';
   if (value === 'glb' || value === 'on' || value === '1') return 'glb';
-  return 'auto';
+  return 'off';
 }
 
 export function shellRequestedFromQuery(params: URLSearchParams | null | undefined): boolean {
-  return shellModeFromQuery(params) !== 'off';
+  return shellModeFromQuery(params) === 'glb';
 }
 
 export interface ShellAudit {
