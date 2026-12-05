@@ -392,7 +392,7 @@ export class VillaScene {
     // The pale fallback and each commissioned surface depict the SAME room and
     // camera. Let the next ordinary refresh pick them up; five sequential mirror
     // decodes must not each cancel Home or force a synchronous GL readback.
-    const indoorReady=()=>{this.securityKey='';this.backdropKey='';};this.roomSwatches=interiorSwatches(indoorReady, resolveAsset);
+    const indoorReady=()=>{this.securityKey='';this.backdropKey='';};this.roomSwatches=interiorSwatches(indoorReady, resolveAsset,{normals:!this.lowSpec});
     const exteriorTimber=new THREE.MeshStandardMaterial({map:this.groundSwatches.maps.timber,roughness:.93,vertexColors:true});exteriorTimber.name='weathered-garden-joinery';
     const oak = texture('oak'), stone = texture('stone'), plaster = texture('plaster');
     const materials: Record<VillaMaterial, THREE.MeshStandardMaterial> & {exteriorTimber:THREE.MeshStandardMaterial} = {
@@ -470,7 +470,7 @@ export class VillaScene {
     // Fragment-only sunlight sampling is installed after conservative static range classification.
     // It never moves a vertex or changes the bounds used for primary and security views.
     bindManagedLawnPhoto(grass); // Estate + fence shoulder only, not the distant plane's cloned material.
-    bindRoomSurfaces(this.scene,this.roomSwatches.maps);
+    bindRoomSurfaces(this.scene,this.roomSwatches.maps,this.roomSwatches.normalMaps);
     installVillaOrchardLight(this.scene);
     this.surveyedSun=addSurveyedSun(this.scene, resolveAsset, indoorReady, this.lowSpec, this.homeModel.pathLampLevel);
     this.roomMirrors=installVillaRoomMirrors(this.scene,indoorReady, resolveAsset);

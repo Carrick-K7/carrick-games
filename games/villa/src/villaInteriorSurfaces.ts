@@ -1,14 +1,35 @@
 import * as THREE from 'three';
-import { VILLA_INTERIOR_SWATCHES } from './villaInteriorSwatchData.js';
+import { VILLA_INTERIOR_SWATCHES, VILLA_INTERIOR_SWATCH_NORMALS, VILLA_INTERIOR_NORMAL_SWATCH_META } from './villaInteriorSwatchData.js';
 import { bindMillMaterial } from './villaMillFinish.js';
 import { bindVillaLinenShade } from './villaLinenShades.js';
-import { loadVillaCanvasSwatches, type VillaCanvasSwatchSpec } from './villaSwatchLoader.js';
+import { loadVillaCanvasSwatches, type SwatchDecodeOutcome, type VillaCanvasSwatchSpec } from './villaSwatchLoader.js';
 
 export const ROOM_FINISH_DATA = { oak: [1024, 256, '#c3a989'], limestone: [1024, 1024, '#cfc3ac'], plaster: [512, 512, '#ded5c6'] } as const;
 export type RoomSwatch = keyof typeof ROOM_FINISH_DATA;
 const roles = Object.keys(ROOM_FINISH_DATA) as RoomSwatch[];
 
-export function interiorSwatches(onReady: () => void, resolveAsset: (path: string) => string = p => p) {
+/** Tangent-space normal maps derived offline from the colour swatches above
+ *  (../assets-sources/prepare_interior_normals.py). Their amplitude is
+ *  authored, not measured: oak keeps its open grain, the terrazzo its
+ *  aggregate, the plaster its trowel undulation. */
+export const ROOM_NORMAL_SCALE: Record<RoomSwatch, number> = { oak: 1.8, limestone: .9, plaster: .7 };
+
+export interface InteriorSwatchOptions {
+  /** A normal map adds one texture fetch and one screen-space tangent frame
+   *  per fragment. The software rasterizer draws 230,400 pixels per frame, so
+   *  it must not allocate the maps at all: not the canvas, not the texture,
+   *  not the upload, not the shader branch. */
+  readonly normals?: boolean;
+}
+
+export interface InteriorSwatches {
+  readonly maps: Record<RoomSwatch, THREE.Texture>;
+  readonly normalMaps: Record<RoomSwatch, THREE.Texture> | null;
+  readonly ready: Promise<Record<string, SwatchDecodeOutcome>>;
+  dispose(): void;
+}
+
+export function interiorSwatches(onReady: () => void, resolveAsset: (path: string) => string = p => p, options: InteriorSwatchOptions = {}): InteriorSwatches {
   const specs = {} as Record<RoomSwatch, VillaCanvasSwatchSpec>;
   for (const k of roles) {
     const [width, height, tone] = ROOM_FINISH_DATA[k];
@@ -31,13 +52,48 @@ export function interiorSwatches(onReady: () => void, resolveAsset: (path: strin
       } : undefined,
     };
   }
-  return loadVillaCanvasSwatches(specs, onReady, resolveAsset);
+  const colour = loadVillaCanvasSwatches(specs, onReady, resolveAsset);
+  if (!options.normals) {
+    return { maps: colour.maps, normalMaps: null, ready: colour.ready, dispose: () => colour.dispose() };
+  }
+  const normalSpecs = {} as Record<RoomSwatch, VillaCanvasSwatchSpec>;
+  for (const k of roles) {
+    const { width, height } = VILLA_INTERIOR_NORMAL_SWATCH_META[k];
+    normalSpecs[k] = {
+      width,
+      height,
+      name: `interior-normal/${k}`,
+      path: VILLA_INTERIOR_SWATCH_NORMALS[k],
+      colorSpace: THREE.NoColorSpace,
+      paintFallback(ctx, w, h) {
+        // A flat tangent-space normal: no relief at all until the map decodes,
+        // and a failed decode leaves the room exactly as it was.
+        ctx.fillStyle = 'rgb(128,128,255)';
+        ctx.fillRect(0, 0, w, h);
+      },
+    };
+  }
+  const normals = loadVillaCanvasSwatches(normalSpecs, onReady, resolveAsset);
+  const ready = Promise.all([colour.ready, normals.ready]).then(([colours, relief]) => {
+    const merged: Record<string, SwatchDecodeOutcome> = { ...colours };
+    for (const k of roles) merged[`${k}-normal`] = relief[k];
+    return merged;
+  });
+  return {
+    maps: colour.maps,
+    normalMaps: normals.maps,
+    ready,
+    dispose() { normals.dispose(); colour.dispose(); },
+  };
 }
 
 /** Attach maps once, after all owners have built their sections. A dressing room
  * stile and a raised-panel cabinet share a swatch, not a single global grain axis.
- * Existing exterior paint isn't commissioned by a room's material role. */
-export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, THREE.Texture>) {
+ * Existing exterior paint isn't commissioned by a room's material role.
+ *
+ * The normal maps are optional on purpose: without them the room shader is the
+ * exact pre-normal one, so a software rasterizer never samples them. */
+export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, THREE.Texture>, normals?: Record<RoomSwatch, THREE.Texture> | null) {
   const seen = new Set<THREE.Material>();
   scene.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -47,7 +103,12 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
       if (bindVillaLinenShade(m)) continue;
       const k = m.userData.villaInteriorFinish as RoomSwatch, stock = m.userData.villaMillStock;
       if (stock) { bindMillMaterial(m, maps[stock === 'limestone' ? 'limestone' : 'oak'], stock); continue; }
-      if (k && roles.includes(k)) { m.map = maps[k]; m.color.set(m.userData.villaInteriorSwatchTint ?? 0xffffff); m.needsUpdate = true; }
+      if (k && roles.includes(k)) {
+        m.map = maps[k];
+        m.color.set(m.userData.villaInteriorSwatchTint ?? 0xffffff);
+        if (normals) { m.normalMap = normals[k]; m.normalScale.set(ROOM_NORMAL_SCALE[k], ROOM_NORMAL_SCALE[k]); }
+        m.needsUpdate = true;
+      }
     }
   });
 }
