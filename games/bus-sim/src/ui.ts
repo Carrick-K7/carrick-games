@@ -7,6 +7,7 @@ import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 import { planLabels } from './label-plan';
 import { loadPreferences, savePreferences, type BusPreferences } from './preferences';
 import { BusAudio } from './audio';
+import { pathAttribute, pointAt, projectRoute, type RouteProjection } from './minimap';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
 /** 玩家语言，不写实现细节；与 quality.ts 的四档差异逐条对齐。 */
@@ -97,6 +98,8 @@ export class BusControls {
   private readonly lines: BusLineInfo[];
   private readonly currentLine: string;
   private readonly stops: { name: string; routeDistance: number }[];
+  private readonly routePoints: { x: number; y: number }[];
+  private mapProjection: RouteProjection | null = null;
   private readonly audio: BusAudio;
   private screen: 'start' | 'drive' | 'pause' | 'settings' | 'help' = 'start';
   private leaving = false;
@@ -134,8 +137,10 @@ export class BusControls {
       previewUrl?: string;
       /** Pause → 退出: shell library picker, or start screen in the standalone preview. */
       onExit?: () => void;
-      /** Current route stops/mileage; the minimap schematic places them by distance. */
+      /** Current route stops/mileage; pinned as dots at their frozen mileage on the real line. */
       stops?: { name: string; routeDistance: number }[];
+      /** 0.8.8: frozen route points (world x/y); the minimap draws the real shape. */
+      routePoints?: { x: number; y: number }[];
     } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
@@ -144,6 +149,7 @@ export class BusControls {
     this.lines = options.lines ?? [];
     this.currentLine = options.current ?? (this.lines[0]?.id ?? '');
     this.stops = options.stops ?? [];
+    this.routePoints = options.routePoints ?? [];
     this.onSelect = options.onSelect;
     this.onTogglePause = options.onTogglePause;
     this.onExit = options.onExit;
@@ -510,14 +516,14 @@ export class BusControls {
       startSelected: q('start-selected'),
     };
     this.refs.quality.value = scene.getQuality();
-    // 0.8.4 minimap: schematic curve, stop dots by real mileage, current bus by distance.
-    this.refs.mapRoute.setAttribute('points', this.mapCurvePoints(0, 1));
+    // 0.8.8 minimap: the frozen route's real shape, projected into 192×84.
+    this.mapProjection = projectRoute(this.routePoints);
+    if (this.mapProjection) this.refs.mapRoute.setAttribute('points', pathAttribute(this.mapProjection, 0, this.mapProjection.length));
     const mapLine = this.lines.find(line => line.id === this.currentLine) ?? this.lines[0];
     if (mapLine) this.refs.mapTitle.textContent = `${mapLine.name} · ${mapLine.direction}`;
-    const mapTotal = this.mapTotal();
     for (const stop of this.stops) {
-      const fraction = mapTotal > 0 ? Math.max(0, Math.min(1, (stop.routeDistance - this.mapFirst()) / mapTotal)) : 0;
-      const point = this.mapPoint(fraction);
+      if (!this.mapProjection) break;
+      const point = pointAt(this.mapProjection, stop.routeDistance);
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       const terminal = stop === this.stops[0] || stop === this.stops[this.stops.length - 1];
       dot.setAttribute('cx', point.x.toFixed(1)); dot.setAttribute('cy', point.y.toFixed(1));
@@ -851,25 +857,11 @@ export class BusControls {
     this.showToast(next === 'none' ? '转向灯：关' : next === 'left' ? '转向灯：左' : '转向灯：右', 1400);
     this.update(this.simulation.snapshot());
   }
-  private mapFirst() { return this.stops[0]?.routeDistance ?? 0; }
-  private mapTotal() { return this.stops.length > 1 ? this.stops[this.stops.length - 1].routeDistance - this.mapFirst() : 0; }
-  /** A single schematic S-curve; the 216×152 panel is for legibility, not geography. */
-  private mapPoint(t: number) {
-    const clamped = Math.max(0, Math.min(1, t));
-    return { x: 12 + 168 * clamped, y: 66 - 48 * clamped + 9 * Math.sin(clamped * Math.PI * 2) };
-  }
-  private mapCurvePoints(from: number, to: number) {
-    const steps = Math.max(2, Math.round(Math.abs(to - from) * 60));
-    return Array.from({ length: steps + 1 }, (_, index) => {
-      const point = this.mapPoint(from + (to - from) * index / steps);
-      return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
-    }).join(' ');
-  }
   private updateMinimap(snapshot: BusSnapshot) {
-    const total = this.mapTotal();
-    const fraction = total > 0 ? Math.max(0, Math.min(1, (snapshot.distance - this.mapFirst()) / total)) : 0;
-    this.refs.mapTravelled.setAttribute('points', this.mapCurvePoints(0, fraction));
-    const bus = this.mapPoint(fraction);
+    const projection = this.mapProjection;
+    if (!projection) return;
+    this.refs.mapTravelled.setAttribute('points', pathAttribute(projection, 0, snapshot.distance));
+    const bus = pointAt(projection, snapshot.distance);
     for (const dot of [this.refs.mapBus, this.refs.mapBusDot]) {
       dot.setAttribute('cx', bus.x.toFixed(1)); dot.setAttribute('cy', bus.y.toFixed(1));
     }
