@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL as glsl } from '../src/villaInteriorDaylight.js';
+import { createVillaInteriorDaylight, VILLA_INTERIOR_DAYLIGHT_GLSL as glsl, VILLA_INTERIOR_DAYLIGHT_VERTEX_GLSL as vertexGlsl } from '../src/villaInteriorDaylight.js';
 import { indoorVolumes, roomGrid as g } from '../src/villaInteriorDaylightGrid.js';
 import { VILLA_ROOM_BEAM, VILLA_ROOM_INPUT, VILLA_ROOM_RETURN } from '../src/villaInteriorDaylightData.js';
 import { unpackRoomBand } from '../src/villaInteriorDaylightUnpack.js';
@@ -126,6 +126,29 @@ describe('surveyed room daylight', () => {
     expect(room.map.image.data).not.toBeNull();
   });
 
+  it('adds the horizontal stance in the vertex stage and leaves the fragment stage at one fetch', () => {
+    // The fragment stage still performs exactly ONE room-field fetch per pixel.
+    expect(glsl.match(/\btexture\s*\(/g)).toHaveLength(1);
+    expect(glsl).not.toMatch(/\btextureLod\s*\(/);
+    // The probe lives in the vertex stage, behind the live-shadow macro, so a
+    // software GL build never compiles or pays for it.
+    expect(vertexGlsl).toMatch(/#ifdef USE_SHADOWMAP/);
+    expect(vertexGlsl).toMatch(/textureLod\s*\(/);
+    expect(vertexGlsl.match(/\btexture\s*\(/g)).toBeNull();
+    expect(vertexGlsl).not.toMatch(/\b(?:for|while)\s*\(/);
+    expect(vertexGlsl).toMatch(/varying float vEstateRoomFacing;/);
+    // The two-argument overload keeps the pre-probe behaviour exactly.
+    expect(glsl).toMatch(/villaRoomIrradiance\(vec3 room, float normalWorldY\) \{ return villaRoomIrradiance\(room, normalWorldY, 0\.0\); \}/);
+    expect(glsl).toMatch(/villaRoomIrradiance\(vec3 room, float normalWorldY, float facing\)/);
+    // The probe's premise: the measured sky transfer falls away from the
+    // western opening, so a surface turned away from it reads dimmer than
+    // one turned towards it.
+    expect(sample(-23.5,1.5,0).sky).toBeGreaterThan(sample(-21,1.5,0).sky);
+    expect(sample(-21,1.5,0).sky).toBeGreaterThan(sample(-15,1.5,0).sky);
+    expect(sample(-23.5,1.5,0).sky).toBeGreaterThan(sample(-12,1.5,0).sky*1.8);
+    // A floor or soffit has no horizontal stance to report.
+    expect(vertexGlsl).toMatch(/if \(len < 0\.15\) return 0\.0;/);
+  });
   it('validates bounded, repeatable word and byte records before upload', () => {
     for (const bytes of [1,2] as const) {
       const arr=Uint16Array.from({length:570}, (_,i)=>i<129 || i>381 ? (bytes===1?22:999) : i%125);
