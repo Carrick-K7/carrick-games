@@ -247,6 +247,10 @@ export class BusScene {
   private readonly routeMileage: number[] = [];
   private readonly routeTotal: number;
   private readonly orbit = { yaw: 0, pitch: 0, zoom: 1 };
+  /** 0.8.1 player settings: guide ribbon, pointer drag and drag sensitivity. */
+  private guidanceEnabled = true;
+  private dragLookEnabled = true;
+  private orbitSensitivity = 1;
   private readonly baseCamera = new THREE.Vector3();
   private pointer: { id: number; x: number; y: number } | null = null;
   private guidanceRibbon: THREE.Mesh | null = null;
@@ -528,8 +532,12 @@ export class BusScene {
     this.orbit.zoom = Math.max(0.35, Math.min(4, zoom));
   }
   getOrbit() { return { ...this.orbit }; }
+  setGuidanceVisible(visible: boolean) { this.guidanceEnabled = visible; }
+  setDragLook(enabled: boolean) { this.dragLookEnabled = enabled; }
+  setOrbitSensitivity(value: number) { this.orbitSensitivity = Math.max(0.4, Math.min(2.5, Number.isFinite(value) ? value : 1)); }
 
   private onPointerDown(event: PointerEvent) {
+    if (!this.dragLookEnabled) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     this.pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
     try { this.display.setPointerCapture(event.pointerId); } catch {}
@@ -539,7 +547,7 @@ export class BusScene {
     if (!this.pointer || this.pointer.id !== event.pointerId) return;
     const dx = event.clientX - this.pointer.x, dy = event.clientY - this.pointer.y;
     this.pointer.x = event.clientX; this.pointer.y = event.clientY;
-    this.setOrbit(this.orbit.yaw - dx * 0.006, this.orbit.pitch + dy * 0.004, this.orbit.zoom);
+    this.setOrbit(this.orbit.yaw - dx * 0.006 * this.orbitSensitivity, this.orbit.pitch + dy * 0.004 * this.orbitSensitivity, this.orbit.zoom);
     event.preventDefault();
   }
   private onPointerUp(event: PointerEvent) {
@@ -610,14 +618,14 @@ export class BusScene {
     const manual = snapshot.mode === 'manual';
     (ribbon.material as THREE.MeshBasicMaterial).opacity = manual ? 0.72 : 0.24;
     (ring.material as THREE.MeshBasicMaterial).opacity = manual ? 0.8 : 0.3;
-    ribbon.visible = !snapshot.finished;
+    ribbon.visible = this.guidanceEnabled && !snapshot.finished;
     const next = snapshot.nextStop;
     if (next) {
       const point = this.routePointAt(next.routeDistance);
       const heading = this.tangentAt(next.routeDistance);
       ring.position.set(point.x, 0.04, -point.y);
       ring.rotation.y = Math.atan2(Math.cos(heading), -Math.sin(heading));
-      ring.visible = true;
+      ring.visible = this.guidanceEnabled;
     } else ring.visible = false;
   }
 
