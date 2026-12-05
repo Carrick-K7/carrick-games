@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { openVillaFixturePage } from './villaBrowserHost.ts';
+import { VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_WALK } from '../src/villaAirfieldLayout.js';
+import { VILLA_FLIGHT_RUNWAY_X } from '../src/villaFlightRoute.js';
 
 type Aircraft = { x:number; y:number; z:number; heading:number; bank:number; pitch:number; steer:number; speed:number; throttle:number; groundY:number; verticalSpeed:number; airborne:boolean; autopilot:boolean; flights:number; landings:number; phase:string; distance:number; engineSpool:number };
 export type FlightKey = 'w'|'s'|'a'|'d'|'ArrowUp'|'ArrowDown'|'Space';
@@ -230,7 +232,9 @@ export async function surveyRoad(page: Page, car: RoadCar) {
 }
 
 const wrap = (r:number) => Math.atan2(Math.sin(r),Math.cos(r));
-const runwayX = 1040.8; // Survey of the original common runway, not the jet's AP route.
+// The surveyed centre line of the field's own runway, read from the layout
+// instead of the retired survey's hard-coded centre.
+const runwayX = VILLA_FLIGHT_RUNWAY_X;
 
 /** Aim the walking player by holding normal rotation keys; no assignment to yaw/pitch.
  * Cabin yaw is measured relative to the parked airframe, apron yaw is in world space. */
@@ -311,7 +315,7 @@ export async function visitAircraft(page:Page,touch:boolean,fullFlight:boolean,
   await boardRoadCar(page,'car',touch);await draw(page);await chooseRoadRoute(page,'airport',touch);
   const trip=await rideTo(page,'car','arrived');assert(trip.distance>1050&&trip.speed===0);
   await leaveRoadCar(page,'car',touch);
-  await walkTo(page,1010,70);await walkTo(page,1010,75);
+  await walkTo(page,VILLA_AIRPORT_DROPOFF.x,VILLA_AIRPORT_DROPOFF.z-5);await walkTo(page,VILLA_AIRPORT_DROPOFF.x,VILLA_AIRPORT_DROPOFF.z);
   if(fullFlight){
     // Inspect both rear-mounted engines from the legal WORLD road, not a studio camera.
     const road=[[1010,94],[1010,114],[1009.8,128],[1006.1,142.2],[1002.2,148.5],[991.6,159.1]];
@@ -362,7 +366,9 @@ export async function visitAircraft(page:Page,touch:boolean,fullFlight:boolean,
   await shot('own-stand');await use(page,touch);await tick(page,120);
   await walkTo(page,0,-3.75,true);await walkTo(page,-.55,-3.75,true);assert.equal(await page.evaluate(()=>(window as any).sight.g.state.jetVisit.action),'door');
   await use(page,touch);await tick(page,140);assert.equal(await page.evaluate(()=>(window as any).sight.g.state.seated),null);await shot('back-on-apron');
-  await walkTo(page,1027.75,75);await walkTo(page,1019.6,75);await walkTo(page,1018,69);await walkTo(page,1028,69);await walkTo(page,1028,48);await walkTo(page,1017,48);await walkTo(page,1017,37.2);
+  // The tourer is reached on the private apron promenade, from the drop-off to
+  // its own door, on the declared boarding route.
+  for(const p of VILLA_PRIVATE_WALK)await walkTo(page,p.x,p.z);
   assert.equal(await page.evaluate(()=>(window as any).sight.g.hotspot()?.id),'private-plane');await use(page,touch);await tick(page,24);
   await keysFor(page,'ArrowUp',.94);await tick(page,18);const old=await shot('willow-still-drives');assert(old.seat==='plane'&&old.willow.speed>1&&old.willow.distance>1&&old.jet.speed===0&&old.jet.landings===1);
   return {roadDistance:trip.distance,ascent,pattern};
