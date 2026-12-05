@@ -36,11 +36,11 @@ describe('villaUseCircle safe-area placement', () => {
 
 describe('Villa HUD clears the brand/help/menu cluster', () => {
   // Exercise the actual HUD-only methods without creating a canvas, renderer or game loop.
-  function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false, activity: 'walking'|'badminton'|'plane'|'car' = 'walking') {
+  function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false, activity: 'walking'|'badminton'|'plane'|'jet'|'car' = 'walking') {
     return Object.assign(Object.create(VillaGame.prototype), {
       width, height, viewport: { width, height, dpr: 1, safeArea: safe }, touchMode, immersive,
-      state: { snookerActive, seated: activity==='plane'||activity==='car'?activity:null, badminton:{phase:activity==='badminton'?'ready':'idle'}, flight:{airborne:false,autopilot:false} }, position: { x: 0, y: 0, z: 0 }, motion: { offset: 0 },
-      isZhLang: () => false, hotspot: () => null, inElevator: () => false, drivingSeat: () => activity==='car'||activity==='plane',
+      state: { snookerActive, seated: activity==='plane'||activity==='jet'||activity==='car'?activity:null, badminton:{phase:activity==='badminton'?'ready':'idle'}, flight:{airborne:false,autopilot:false},jet:{airborne:false,autopilot:false} }, position: { x: 0, y: 0, z: 0 }, motion: { offset: 0 },
+      isZhLang: () => false, hotspot: () => null, inElevator: () => false, drivingSeat: () => activity==='car'||activity==='plane'||activity==='jet',
     }) as { buttons(): (HudRect & { id: string; label: string })[]; utilityButtons(): (HudRect & { id: string; label: string })[] };
   }
 
@@ -72,9 +72,9 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
   }
 
   it('keeps flight and badminton touch controls apart from Use, the shell and one another across supported viewports',()=>{
-    for(const {width,height,safe} of VIEWPORTS)for(const mode of ['plane','badminton'] as const){
+    for(const {width,height,safe} of VIEWPORTS)for(const mode of ['plane','jet','badminton'] as const){
       const controls=hud(width,height,safe,true,false,false,mode).buttons(), use=villaUseCircle(width,height,1,false,safe);
-      const expected=mode==='plane'?['flight-ap','flight-power-down','flight-power-up','brake']:['badminton-end'];
+      const expected=mode==='badminton'?['badminton-end']:['flight-ap','flight-power-down','flight-power-up','brake'];
       expect(controls.map(b=>b.id)).toEqual(['map','terminal',...expected]);
       for(const b of controls){expect(b.w).toBeGreaterThanOrEqual(44);expect(b.h).toBeGreaterThanOrEqual(44);
         expect(b.x).toBeGreaterThanOrEqual(safe.left);expect(b.y).toBeGreaterThanOrEqual(safe.top);
@@ -83,6 +83,14 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
         expect(rectsOverlap(b,{x:use.x-use.radius,y:use.y-use.radius,w:2*use.radius,h:2*use.radius})).toBe(false);
         for(const other of controls)if(b!==other)expect(rectsOverlap(b,other)).toBe(false);
       }
+    }
+  });
+  it('reserves the actual flight display band for the jet in portrait and the steering dial band for all three cars',()=>{
+    for(const {width,height,safe} of VIEWPORTS.filter(p=>p.width<p.height)){
+      const jet=hud(width,height,safe,true,false,false,'jet').buttons();
+      for(const b of jet.filter(b=>!['map','terminal'].includes(b.id)))expect(b.y+b.h).toBeLessThan(.50*height);
+      const road=hud(width,height,safe,true,false,false,'car').buttons(),nav=road.find(b=>b.id==='road-nav')!;
+      expect(nav.y).toBeGreaterThan(.76*height);expect(nav.x).toBeGreaterThan(78+51+safe.left);
     }
   });
   it('the native cabin navigation hitbox fits beside driving controls, not over the shell or native Exit',()=>{

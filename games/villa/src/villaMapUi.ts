@@ -1,5 +1,6 @@
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
+import { drawVillaApronGuide } from './villaApronGuide.js';
 import { VILLA_BADMINTON, villaBadmintonContains } from './villaBadmintonLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
@@ -45,6 +46,7 @@ export interface VillaMapDrawOptions {
   tabs: readonly VillaMapButton[];
   position: VillaPosition;
   yaw: number;
+  apronGuide?:boolean;
   journey?: { destination:VillaCarNavigationDestination; points:readonly {x:number;z:number}[] };
   state: {
     driving: VillaDrivingState;
@@ -193,7 +195,7 @@ export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, 
     ctx.fillText(tab.label, tab.x + tab.w / 2, tab.y + tab.h / 2);
   }
   ctx.textBaseline = 'alphabetic';
-  if (mapFloor === -1) { drawEstateOverview(ctx, opts); return; }
+  if (mapFloor === -1) { if(opts.apronGuide)drawVillaApronGuide(ctx,opts);else drawEstateOverview(ctx, opts); return; }
 
   const shell = { minX: WEST.outer - 2, maxX: EAST.outer + 2, minZ: NORTH.outer - 2, maxZ: SOUTH.outer + 3 };
   const groundWest = Math.min(shell.minX, POOL.minX - 2);

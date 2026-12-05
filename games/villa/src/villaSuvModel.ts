@@ -102,13 +102,13 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   cabin.beam([0, 1.674, .12], [0, 1.51, .37], .010, dark);
   cabin.box(0, 1.492, .375, .25, .07, .031, dark, .011);
   cabin.box(0, 1.492, .357, .222, .052, .004, metal, .004);
-  // The proven hub/shaft geometry is intentionally unchanged. Only its local
-  // rotor turns; right input remains clockwise from the real seated camera.
+  // Only the local rotor turns. The tilted shaft and saddle-wrapped wheel remain full-size.
   const shaftTilt = Math.atan2(.22, .26), shaftLength = Math.hypot(.22, .26);
   const steering = new VillaModelBuilder(root, 'suv-steering-column');
-  steering.root.position.set(.52, 1.06, .40); steering.root.rotation.x = shaftTilt;
-  steering.root.userData = { kind: 'steering', driverSide: '+X', position: [.52, 1.06, .40], shaftTilt };
+  steering.root.position.set(.52, 1.024, .385); steering.root.rotation.x = shaftTilt;
+  steering.root.userData = { kind: 'steering', driverSide: '+X', shaftTilt };
   steering.beam([0, 0, shaftLength], [0, 0, .025], .033, dark);
+  cabin.beam([.52,.804,.645],[.52,.71,.89],.030,dark); // lower universal joint into the firewall
   const wheel = new VillaModelBuilder(steering.root, 'suv-steering-wheel');
   trimSteeringWheel(wheel,'touring',.19,leather,dark,metal);
   for (const x of [-.12, .12]) wheel.box(x, .04, .04, .03, .06, .01, metal, .002);

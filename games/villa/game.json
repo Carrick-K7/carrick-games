@@ -471,15 +471,15 @@
       },
       {
         "id": "private-flight",
-        "title": "Private plane and Autopilot",
-        "titleZh": "私人飞机与自动驾驶",
+        "title": "Private aircraft · Willow and Skylark",
+        "titleZh": "私人飞行 · 柳莺旅行机与云雀公务机",
         "keyboard": [
           {
             "keys": [
               "E"
             ],
-            "action": "Board at the private stand; leave only after parking there",
-            "actionZh": "私人机位登机；返回机位停稳后下机"
+            "action": "Board at the stairs. On Skylark, walk forward in the cabin and use the left pilot seat. Stand up only after parking at its own stand.",
+            "actionZh": "机位登机。乘云雀时，沿过道走向机头，再按一次坐进左驾驶位。回到本机机位停稳后方可起身。"
           },
           {
             "keys": [
@@ -521,15 +521,15 @@
           },
           {
             "icon": "tap",
-            "action": "Tap AP for a scenic circuit or, when airborne, a return to the field",
-            "actionZh": "点 AP 从机位开始观景航线；手飞时开启则引导返航"
+            "action": "At the jet stairs tap Use to board. Walk forward and tap Pilot to fly. Tap AP for a circuit or an airborne return.",
+            "actionZh": "在喷气机舷梯旁点互动登机。沿过道往机头走，点驾驶入座。点 AP 可观景或在空中返航。"
           }
         ],
         "notes": [
           {
             "audience": "all",
-            "text": "Drive out through the south gate and follow the road to the terminal. Walk around the east side to the private stand. The other three parked aircraft remain scenery.",
-            "textZh": "从南门沿公路开到航站楼，沿楼东侧的人行线走到私人机位。另三架停场飞机仅供观赏。"
+            "text": "Drive or use car navigation to the airport terminal. From the drop-off, the north walk leads to the Willow propeller tourer; the south walk from the east edge leads to the Skylark executive jet. The apron map shows both. Explore the jet’s cabin while parked; leave through its left entry. The three display aircraft are not flyable.",
+            "textZh": "手动开车或用车载导航到机场航站楼。落客区向北的人行线去柳莺螺旋桨机；从落客区东侧向南走，到云雀公务机。机坪导览图标出了两条步道。云雀停稳时可参观客舱，由左侧舱门下机。其余三架停场飞机仅供观赏。"
           }
         ]
       },

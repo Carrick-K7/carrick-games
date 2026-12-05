@@ -411,6 +411,7 @@ describe('Villa audio bounded ownership and synthesis', () => {
   it.each([
     ['car', 'sine', 150, 0], ['scooter', 'sine', 230, 0],
     ['suv', 'sawtooth', 40, 0.08], ['pickup', 'sawtooth', 30, 0.1],
+    ['jet', 'sine', 108, .008],
   ] as const)('distinguishes %s motor timbre and idle level', (kind: VillaAudioEngineKind, type, frequency, idle) => {
     const value = audio(), ctx = prime(value); value.update(scene({ kind, speed: 0, throttle: 0 }));
     expect(ctx.oscillators[0].type).toBe(type); expect(ctx.oscillators[0].frequency.value).toBe(frequency);

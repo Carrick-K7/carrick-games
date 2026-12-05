@@ -12,6 +12,7 @@ import { VILLA_STREAM_BOUNDS, villaStreamContains } from './villaStream.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_BAYS, VILLA_PICKUP, VILLA_SUV, villaPondContains, villaTerrainHeight } from './villaEstateLayout.js';
 import { VILLA_AIRPORT_DROPOFF, villaAirportApproachContains } from './villaAirportApproachLayout.js';
 import { villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { VILLA_EXECUTIVE_APRON, villaExecutiveWalkContains } from './villaExecutiveApron.js';
 import { STAIR_JOINERY, STAIR_TURN, stairFootprintTouches, stairLowestOverhead, stairWalkingY } from './villaStairLayout.js';
 
 /** Shared metre-scale architecture and walk surfaces: rendering and collision agree. */
@@ -302,6 +303,7 @@ export function villaRoomAt(p: VillaPosition): { id: string; name: string; zh: s
   const floor = villaFloor(p.y);
   if(p.y<3.4 && villaBadmintonContains(p.x,p.z)) return {id:'badminton-hall',name:'Indoor badminton court',zh:'室内羽毛球馆'};
   if (floor === 0 && p.z < VILLA_STREAM_BOUNDS.maxZ + 5) return { id: 'stream', name: 'North stream & woodland bridge', zh: '北侧小溪 · 林间木桥' };
+  if (villaExecutiveWalkContains(p.x,p.z)) return { id: 'executive-stand', name: 'Executive aircraft stand', zh: '公务机停机位' };
   if (villaPrivateWalkContains(p.x,p.z)) return { id: 'private-stand', name: 'Private aircraft stand', zh: '私人飞机停机位' };
   if ((p.z > VILLA_ESTATE_BOUNDS.maxZ || p.x > VILLA_ESTATE_BOUNDS.maxX) && villaAirportApproachContains(p.x,p.z,0,true)) {
     return p.z < VILLA_AIRPORT_DROPOFF.z + 22 ? { id: 'airport-terminal', name: 'Airport · terminal drop-off', zh: '机场 · 航站楼落客区' }
@@ -336,8 +338,9 @@ export function villaSupportAt(x: number, z: number, previousY: number, headHeig
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(previousY)) return null;
   const bounds = VILLA_ESTATE_BOUNDS;
   if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) {
-    if (!villaAirportApproachContains(x,z,PLAYER_RADIUS,true) && !villaPrivateWalkContains(x,z,PLAYER_RADIUS)) return null;
-    const y = villaTerrainHeight(x,z);
+    const executiveWalk = villaExecutiveWalkContains(x,z,PLAYER_RADIUS);
+    if (!executiveWalk && !villaAirportApproachContains(x,z,PLAYER_RADIUS,true) && !villaPrivateWalkContains(x,z,PLAYER_RADIUS)) return null;
+    const y = executiveWalk ? VILLA_EXECUTIVE_APRON.pavementY : villaTerrainHeight(x,z);
     return y <= previousY + .24 && y >= previousY - .30 ? y : null;
   }
   if (inRect(x, z, POOL, PLAYER_RADIUS) || villaPondContains(x, z, PLAYER_RADIUS) || villaStreamContains(x, z, PLAYER_RADIUS) || villaElevatorShaftContains(x, z)) return null;
@@ -398,7 +401,7 @@ export function moveVillaPlayer(position: VillaPosition, dx: number, dz: number,
   return p;
 }
 
-export interface VillaHotspot { id: LandingShelfId | 'pet-feeders' | 'private-plane' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
+export interface VillaHotspot { id: LandingShelfId | 'pet-feeders' | 'private-plane' | 'executive-jet' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
 export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   ...VILLA_ELEVATOR.floors.map(y => ({ id: 'elevator' as const, x: VILLA_ELEVATOR.centerX, y, z: VILLA_ELEVATOR.frontZ + 0.72, radius: 1.05, name: 'Call the elevator', zh: '呼叫电梯' })),
   ...VILLA_TEA_ROOM_HOTSPOTS,

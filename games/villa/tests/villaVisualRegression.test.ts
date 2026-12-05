@@ -10,7 +10,7 @@ import { VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT } from '../src/villaEstateLayo
 import { VILLA_BLOCKS } from '../src/villaWorld.js';
 import { plantRay, plantSection } from './villaHedgeProbes.js';
 import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH } from '../src/villaEstateLayout';
-import { VILLA_CAR } from '../src/villaActivities';
+import { VILLA_ROAD_SIGHT, villaRoadView } from '../src/villaRoadSight.js';
 
 const scenes: THREE.Scene[] = [];
 const scene = () => { const root = new THREE.Scene(); scenes.push(root); return root; };
@@ -43,13 +43,14 @@ afterEach(() => {
 });
 
 describe('Villa observed visual regression geometry', () => {
-  it('occludes both real front tyres with opaque footwell triangles below the dashboard, without moving the driver eye', () => {
+  it('occludes both real front tyres with opaque footwell triangles below the dashboard at the actual driver eye', () => {
     const root = scene(), vehicle = createVillaVehicle(root), driving = createVillaDriving();
     vehicle.update(0, { ...createVillaActivities(), driving }); root.updateMatrixWorld(true);
     const car = root.getObjectByName('villa-vehicle')!, footwell = root.getObjectByName('vehicle-front-footwell')!;
     expect(footwell).toBeDefined();
-    const anchor = villaCarAnchors(driving).seat, eye = new THREE.Vector3(anchor.x, anchor.y + VILLA_CAR.eyeHeight, anchor.z);
-    expect(eye.x).toBeCloseTo(VILLA_CAR.seat.x); expect(eye.y).toBe(1.16); expect(eye.z).toBeCloseTo(VILLA_CAR.seat.z);
+    expect(villaCarAnchors(driving).seat).toEqual(VILLA_CAR.seat);
+    const view=villaRoadView('car',driving,driving.yaw+Math.PI,VILLA_ROAD_SIGHT.car.pitch);
+    const eye = new THREE.Vector3(view.x,view.y,view.z);
     const tyreMeshes = meshes(root.getObjectByName('vehicle-body')!).filter(mesh =>
       mesh.material instanceof THREE.MeshStandardMaterial && mesh.material.color.getHex() === 0x151719);
     expect(tyreMeshes.length).toBeGreaterThan(0);

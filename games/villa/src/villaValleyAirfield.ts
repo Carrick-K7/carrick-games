@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AirportStock } from './villaAirportStock.js';
+import { addVillaExecutiveApron } from './villaExecutiveApronModel.js';
 import { addVillaLandsideEntrance } from './villaTerminalEntrance.js';
 import { parkedAircraft, type CivilAirframe } from './villaParkedAircraft.js';
 import { roundedLoop, type P3 } from './villaVehicleSections.js';
@@ -130,7 +131,7 @@ export function addVillaValleyAirfield(parent:THREE.Object3D){
   const root=new THREE.Group();root.name='villa-valley-airfield';parent.add(root);
   const finish=new THREE.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.78,metalness:.025});finish.name='valley / civil airfield finishes';
   const field=new AirportStock(root,'airfield / apron-runway-and-terminal',finish);
-  field.at(gridX,0,0,0,()=>{plinth(field);airportBuildings(field);});addVillaLandsideEntrance(field);privateWalk(field);field.finish();
+  field.at(gridX,0,0,0,()=>{plinth(field);airportBuildings(field);});addVillaLandsideEntrance(field);privateWalk(field);addVillaExecutiveApron(field);field.finish();
   const fleet=new AirportStock(root,'airfield / parked civilian aircraft',finish);
   for(const s of VILLA_AIRFIELD_STANDS)fleet.at(s.x,APRON_Y,s.z,s.yaw,()=>parkedAircraft(fleet,s.kind));fleet.finish();
   return root;

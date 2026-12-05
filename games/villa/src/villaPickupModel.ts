@@ -143,15 +143,19 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   coachPanel(body, canopy.roof, paint, [0, 1, 0], [0, -.044, 0], 28, 26);
   canopy.frame(body, paint, dark);
   cabin.geometry(coachSheet(24, 24, (u, v) => { const p = canopy.roof(u, v); p[1] -= .048; return p; }, [0, -1, 0]), insert);
-  for (const side of [-1, 1]) cabin.box(side * .49, 1.845, .60, .40, .026, .17, fabric, .012);
+  // Stowed cloth sunshades sit against the liner, behind its forward edge. A dropped visor at the old
+  // windshield header masked a band of sky when the taller seat occupant slid back to see both gauges.
+  for (const side of [-1, 1]) {
+    cabin.box(side * .49, 1.871, .515, .40, .026, .17, fabric, .012);
+    cabin.beam([side*.605,1.879,.587],[side*.641,1.886,.587],.005,insert,8);
+  }
   for (const front of [true, false]) canopy.windPane(glazing, glass, front, 24);
   for (const side of [-1, 1]) {
     canopy.pane(glazing, glass, side, -.73, -.56);
     coachLine(body, t => canopy.window(side, -.56, t), paint, .035, 16);
     coachLine(body, t => canopy.roof(side > 0 ? .98 : .02, t), dark, .008);
   }
-  // Closed front/rear bulkheads and low footwells; no opaque volume fills the
-  // cab. Tall bucket seats now relate to the actual unchanged 1.58m eye datum.
+  // Closed front/rear bulkheads and low footwells; tall buckets beneath a genuinely hollow cab.
   cabin.box(0, .555, .22, 1.94, .075, 1.90, dark, .024);
   cabin.box(0, .931, 1.19, 1.97, .73, .069, dark, .016);
   coachPanel(body, (u, v) => [coachMix(-1.01, 1.01, u), coachMix(.57, 1.265, v), -.73], paint, [0, 0, -1], [0, 0, .05], 24, 8);
@@ -166,8 +170,9 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   for (const [x, w] of [[.44, .11], [.61, .085]] as const) cabin.box(x, .75, 1.137, w, .135, .026, metal, .005);
   cabin.beam([0, 1.922, .63], [0, 1.79, .885], .011, dark);
   cabin.box(0, 1.765, .895, .25, .075, .034, dark, .012); cabin.box(0, 1.765, .875, .22, .058, .004, metal, .003);
-  cabin.beam([.52, 1.24, 1.05], [.52, 1.31, .83], .035, dark);
-  const mount = new THREE.Group(); mount.name = 'pickup-steering-mount'; mount.position.set(.52, 1.33, .80); mount.rotation.x = .24; root.add(mount);
+  const mount = new THREE.Group(); mount.name = 'pickup-steering-mount'; mount.position.set(.52, 1.197, .757); mount.rotation.x = .31; root.add(mount);
+  const shaft = (d:number):P3 => [.52, 1.197-d*Math.sin(.31), .757+d*Math.cos(.31)];
+  cabin.beam(shaft(.435),shaft(.022),.035,dark);
   const wheel = new VillaModelBuilder(mount, 'pickup-steering-wheel');
   trimSteeringWheel(wheel,'utility',.183,rubber,dark,metal);
   const marker = new THREE.Object3D(); marker.name = 'pickup-wheel-top-marker'; marker.position.set(0, .183, 0); wheel.root.add(marker); wheel.finish();
@@ -202,7 +207,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
     isDoorOpen: state => Boolean(state.pickupDoorOpen),
     registerColliders: registerVillaPickupColliders,
     updateContact: motorContact(root, tyres, .967, 1.725, 2.80),
-    updateCockpit: pose => updateBench(pose.speed, pose.yaw, pose.distance),
+    updateCockpit: pose => updateBench(pose.speed, pose.yaw, pose.distance, pose.handbrake),
     seedState: {},
   });
 }

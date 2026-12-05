@@ -6,6 +6,7 @@ import { createVillaPickup } from '../src/villaPickup.js';
 import { createVillaVehicle } from '../src/villaVehicle.js';
 import { createVillaSuvModel } from '../src/villaSuvModel.js';
 import { createVillaPickupModel } from '../src/villaPickupModel.js';
+import { VILLA_ROAD_SIGHT } from '../src/villaRoadSight.js';
 
 type P=[number,number,number];
 const scene=new THREE.Group();
@@ -31,7 +32,7 @@ afterAll(()=>{
 });
 
 it('leaves the EV map glass visible to the real eye, right down to the two console shoulders',()=>{
-  const eye:P=[.43,1.16,.05];
+  const s=VILLA_ROAD_SIGHT.car,eye:P=[s.x,s.y,s.z];
   for(const [x,y] of [[0,.034],[.186,-.077],[.202,-.088],[-.185,-.079],[-.168,.075]]){
     const p:P=[.004+x,.925+y,.600+.32*y+.085*x+.009],d=new THREE.Vector3(...p).sub(new THREE.Vector3(...eye));
     const hit=cast(sedan,eye,d.toArray() as P);expect(mesh(hit).material).toBeInstanceOf(THREE.MeshBasicMaterial);
@@ -45,15 +46,17 @@ it('leaves the EV map glass visible to the real eye, right down to the two conso
 });
 
 it('shows distinct illuminated EV speed segments and changes their indices only on a new displayed km/h',()=>{
-  const cluster=sedan.getObjectByName('vehicle-driver-instruments')!,x=.43+.023-.022*1.43,y=1.008;
-  driveSedan(0);const zero=forward(sedan,x,y,.68,cluster);expect(mesh(zero).material).not.toBeInstanceOf(THREE.MeshBasicMaterial);
+  const cluster=sedan.getObjectByName('vehicle-driver-instruments')!,x=.43+.005-.027*1.43,y=1.046;
+  driveSedan(0);const zero=forward(sedan,x,y,.54,cluster);
   expect(driveSedan(8/3.6)).toBe(true);
-  const eight=forward(sedan,x,y,.68,cluster),glyph=mesh(eight);expect(glyph.material).toBeInstanceOf(THREE.MeshBasicMaterial);
-  expect(eight.distance).toBeLessThan(zero.distance-.001);
+  const eight=forward(sedan,x,y,.54,cluster),glyph=mesh(eight);expect(glyph.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+  expect(eight.distance).toBeLessThan(zero.distance-.0007); // ink bonded to the face, not forced in front of the bezel
   const pos=glyph.geometry.getAttribute('position'),ink=glyph.geometry.getAttribute('color'),index=glyph.geometry.index!,version=index.version;
   expect(ink.getY(eight.face!.a)*glyph.material.color.g).toBeGreaterThan(.60);
-  expect(driveSedan(-8.18/3.6)).toBe(false);expect(index.version).toBe(version);expect(index.updateRanges[0].count).toBeLessThan(100);
-  driveSedan(50);expect(index.version).toBe(version+1);expect(glyph.geometry.getAttribute('position')).toBe(pos);
+  expect(driveSedan(8.18/3.6)).toBe(false);expect(index.version).toBe(version);
+  const {start,count}=glyph.userData.roadReadouts.speed,speedSegments=Array.from(index.array.slice(start,start+count));
+  expect(driveSedan(-8.18/3.6)).toBe(true);expect(Array.from(index.array.slice(start,start+count))).toEqual(speedSegments); // D → R, same figures
+  driveSedan(50);expect(index.version).toBe(version+2);expect(glyph.geometry.getAttribute('position')).toBe(pos);
   driveSedan(0);
 });
 
@@ -70,33 +73,35 @@ it('cuts the touring timber into reeds and leaves an actual outlet throat betwee
 });
 
 it('exposes the entire SUV chart and both ends of its speed digit from the real eye above the wheel',()=>{
-  const eye:P=[.52,1.50,-.30];
+  const s=VILLA_ROAD_SIGHT.suv,eye:P=[s.x,s.y,s.z];
   const gaze=(p:P)=>cast(suv,eye,new THREE.Vector3(...p).sub(new THREE.Vector3(...eye)).toArray() as P);
   for(const [u,v] of [[-.188,-.052],[.185,-.052],[.184,.049],[0,0],[-.180,.049]]){
     const p:P=[-.124+u,1.190+v,.626+.57*v+.19*u+.008];
     const h=gaze(p);expect(mesh(h).material).toBeInstanceOf(THREE.MeshBasicMaterial);expect(local(suv,h).distanceTo(new THREE.Vector3(...p))).toBeLessThan(.004);
   }
-  for(const y of [-.019,.019]){
-    const u=.022-1.43*.019,v=.014+y,p:P=[.501+u,1.204+v,.601+.18*v+.015*u+.030];
-    expect(gaze(p).object.name).toBe('cluster-kilometres-per-hour');
+  for(const y of [-.030,.030]){
+    const u=.003-1.43*.030,p:P=[.508+u,1.236+y,.577+.19*y+.015*u+.0092];
+    const hit=gaze(p),range=hit.object.userData.roadReadouts.speed;
+    expect(hit.faceIndex!*3).toBeGreaterThanOrEqual(range.start);expect(hit.faceIndex!*3).toBeLessThan(range.start+range.count);
   }
 });
 
 it('mounts two separately recessed truck dials, one following true road speed and the other bearing',()=>{
-  const c=pickup.getObjectByName('pickup-cabin')!,yc=1.394;
+  const c=pickup.getObjectByName('pickup-cabin')!,yc=1.430;
   driveTruck(0,0,0);
-  for(const cx of [.620,.420]) {
-    const face=forward(pickup,cx+.036,yc+.012,.91,c),lip=forward(pickup,cx+.086,yc,.91,c);
+  for(const cx of [.693,.347]) {
+    const face=forward(pickup,cx+.036,yc+.012,.84,c),lip=forward(pickup,cx+.086,yc,.84,c);
     expect(face.distance-lip.distance).toBeGreaterThan(.021);expect(mesh(face).material).not.toBe(mesh(lip).material);
   }
   const needles=pickup.getObjectByName('speed-and-bearing-pointers') as THREE.Mesh;
-  const pointerHit=(x:number,a:number)=>forward(pickup,x-.050*Math.sin(a),yc+.050*Math.cos(a),.91,c).object===needles;
-  expect(pointerHit(.620,-134*Math.PI/180)).toBe(true);expect(pointerHit(.620,0)).toBe(false);expect(pointerHit(.420,Math.PI)).toBe(true);
-  driveTruck(70/3.6,Math.PI/2,900);expect(pointerHit(.620,0)).toBe(true);expect(pointerHit(.420,Math.PI/2)).toBe(true);
+  const pointerHit=(x:number,a:number)=>forward(pickup,x-.050*Math.sin(a),yc+.050*Math.cos(a),.84,c).object===needles;
+  expect(pointerHit(.693,-134*Math.PI/180)).toBe(true);expect(pointerHit(.693,0)).toBe(false);expect(pointerHit(.347,Math.PI)).toBe(true);
+  driveTruck(70/3.6,Math.PI/2,900);expect(pointerHit(.693,0)).toBe(true);expect(pointerHit(.347,Math.PI/2)).toBe(true);
   const p=needles.geometry.getAttribute('position') as THREE.BufferAttribute,version=p.version;
   driveTruck(-70.18/3.6,Math.PI/2,999);expect(p.version).toBe(version);
-  const trip=pickup.getObjectByName('trip-tenths-of-kilometre') as THREE.Mesh,idx=trip.geometry.index!,inkVersion=idx.version;
-  driveTruck(70/3.6,Math.PI/2,1000);expect(idx.version).toBe(inkVersion+1);expect(p.version).toBe(version);
+  const trip=pickup.getObjectByName('bonded-driver-readouts') as THREE.Mesh,idx=trip.geometry.index!,inkVersion=idx.version;
+  const tripMarks=()=>{const r=trip.userData.roadReadouts.trip;return Array.from(idx.array.slice(r.start,r.start+r.count));};
+  const before=tripMarks();driveTruck(-70/3.6,Math.PI/2,1000);expect(tripMarks()).not.toEqual(before);expect(idx.version).toBe(inkVersion+1);expect(p.version).toBe(version);
   driveTruck(0,0,0);
 });
 

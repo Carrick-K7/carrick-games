@@ -1,0 +1,29 @@
+import { Euler, Quaternion, Vector3 } from 'three';
+import { villaTerrainOrientation } from './villaEstateLayout.js';
+import type { VillaDrivingPose } from './villaDriving.js';
+import type { VillaRoadVehicle } from './villaFleet.js';
+
+/** Optical points inside the real trimmed seats. These are NOT the ground-level interaction/exit anchors. */
+export const VILLA_ROAD_SIGHT = {
+  car:    { x: .43, y: 1.185, z: -.012, pitch: -.090 },
+  pickup: { x: .52, y: 1.615, z:  .155, pitch: -.112 },
+  suv:    { x: .52, y: 1.457, z: -.195, pitch: -.134 },
+} as const;
+
+/** Automatic drive has no separately selectable neutral. At rest it remains in D unless parked with the brake.
+ * A handbrake application at speed is a brake, not a shift to P in a moving car. */
+export function villaRoadGear(speed:number, handbrake=false):'D'|'R'|'P' {
+  return handbrake && Math.abs(speed)<=.05 ? 'P' : speed<-.05 ? 'R' : 'D';
+}
+
+const angles=new Euler(0,0,0,'YXZ'),chassis=new Quaternion(),head=new Quaternion(),eye=new Vector3();
+/** Free look is relative to the chassis, including on banked roads. In particular eyeHeight cannot be added
+ * to world Y: it would put the driver's head on the downhill side of the seat, behind a different spoke. */
+export function villaRoadView(id:VillaRoadVehicle, pose:VillaDrivingPose, yaw:number, pitch:number) {
+  const s=VILLA_ROAD_SIGHT[id], road=villaTerrainOrientation(pose.x,pose.z,pose.yaw);
+  chassis.setFromEuler(angles.set(road.pitch,pose.yaw,road.roll,'YXZ'));
+  eye.set(s.x,s.y,s.z).applyQuaternion(chassis);
+  head.setFromEuler(angles.set(pitch,yaw-pose.yaw,0,'YXZ')).premultiply(chassis);
+  angles.setFromQuaternion(head,'YXZ');
+  return {x:pose.x+eye.x,y:road.y+eye.y,z:pose.z+eye.z,eyeHeight:0,yaw:angles.y,pitch:angles.x,roll:angles.z,fov:64};
+}
