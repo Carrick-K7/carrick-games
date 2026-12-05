@@ -1,4 +1,14 @@
-# Carrick Bus Sim · 深圳公交（0.8.6）
+# Carrick Bus Sim · 深圳公交（0.8.7）
+
+## 0.8.7：建筑立面 v2（`?facade=1`，窗格四变体 + 高层按距离降密）
+
+**范围**：只换程序化立面贴图，不新增几何、不新增 draw call；`?facade=1` opt-in，默认路径不变。
+
+- building-a/b/c 分别对应老旧住宅 / 塔楼 / 沿街商铺；近景每类 2×2 四变体图集（换色 + 换窗格密度，按建筑 id 哈希取格），解决平铺重复感。
+- 高层/远档：base（worker）建筑批改用稀疏 LOD（设计放大 1.7×、窗格更少），远看不再成网格噪点；近景 detail 层仍用高密变体。
+- 数字：三组同机位 v1→v2 可见像素变化 **15.99% / 31.17% / 17.24%**；draw calls 106 → 106、175 → 175、107 → 107，三角面不变。
+- 证据：`/root/evidence/bus-quality-evidence/facade-w101/`（v1/v2 十机位、`pairs-v2/` 三组、建筑特写）。
+- 厂房（factory）目前只在 2D 样张 `facade-sample.html`；四类都保留在 `facades.ts`。
 
 ## 0.8.6：基础声音（引擎 / 车门 / 到站 / UI，全合成零资产）
 
