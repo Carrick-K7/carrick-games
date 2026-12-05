@@ -320,7 +320,7 @@ test('workflow isolates steady-state games and shell, with only an explicit boot
   assert.match(workflow, /node scripts\/ci\.mjs cell-prepare '\$\{\{ matrix\.id \}\}'/);
   assert.match(workflow, /node scripts\/ci\.mjs cell-tests '\$\{\{ matrix\.id \}\}' \$\{\{ matrix\.shard \}\} \$\{\{ matrix\.total \}\}/);
   assert.match(workflow, /matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.browser_matrix\) \}\}/);
-  assert.match(workflow, /needs: \[plan, game_tests\]/);
+  assert.match(workflow, /needs: \[plan, game_tests, game_checks\]/);
   assert.match(workflow, /node scripts\/ci\.mjs cell-finalize '\$\{\{ matrix\.id \}\}'/);
   assert.match(workflow, /bootstrap-shell:[\s\S]*needs: \[plan, common, games\]/);
   const shell = workflow.slice(workflow.indexOf('\n  shell:'), workflow.indexOf('\n  bootstrap-shell:'));

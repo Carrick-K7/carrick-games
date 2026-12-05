@@ -455,6 +455,11 @@ export async function prepareCell(plan, id) {
     counterpart: counterpartFingerprint(candidate.snapshot, id),
     expectedGeneration: candidate.expectedGeneration,
     expectedCounterpartGeneration: counterpartGeneration(candidate.snapshot, id) });
+}
+
+/** Typecheck and unit tests for a cell; runs beside the browser shards, not before them. */
+export async function checkCell(plan, id) {
+  targetPlan(plan, id);
   await node('scripts/check.mjs', ['types', id]);
   await packageUnitTests(plan, id);
   if (id !== 'shell') await node('node_modules/vitest/vitest.mjs', ['run', 'tests/unit/workspace-contract.test.ts'], { CG_TEST_CATALOG: '' });
@@ -818,6 +823,7 @@ export function planOutputs(plan) {
   });
   return { matrix: JSON.stringify({ include: games.map(target => ({ id: target.id, publish: target.publish })) }),
     browser_matrix: JSON.stringify({ include: browserMatrix }),
+    split: String(!plan.full),
     games: String(games.length > 0), shell: String(plan.targets.some(target => target.id === 'shell')),
     shell_publish: String(plan.targets.some(target => target.id === 'shell' && target.publish)),
     bootstrap: String(plan.bootstrap), full: String(plan.full) };
@@ -851,10 +857,11 @@ async function main() {
   if (command === 'verify') await verify(plan, id);
   else if (command === 'prepare') await prepareStore(plan, id);
   else if (command === 'cell-prepare') await prepareCell(plan, id);
+  else if (command === 'cell-checks') await checkCell(plan, id);
   else if (command === 'cell-tests') await testCellShard(plan, id, shardArgs[0], shardArgs[1]);
   else if (command === 'cell-finalize') await finalizeCell(plan, id);
   else if (command === 'publish') await publish(plan, id);
-  else throw new Error('Usage: node scripts/ci.mjs unlist | plan | verify|prepare|cell-prepare|cell-tests|cell-finalize|publish <id|shell|all> [--plan <path>]');
+  else throw new Error('Usage: node scripts/ci.mjs unlist | plan | verify|prepare|cell-prepare|cell-tests|cell-finalize|cell-checks|publish <id|shell|all> [--plan <path>]');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch(error => { console.error(error.message); process.exitCode = 1; });
