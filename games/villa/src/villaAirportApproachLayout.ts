@@ -6,7 +6,7 @@ import { VILLA_SOUTH_GATE as GATE } from './villaSouthGateLayout.js';
 type Point = { x: number; z: number };
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 export const VILLA_AIRPORT_SHOULDER = .68;
-export const VILLA_AIRPORT_MAP_BOUNDS = { minX: -62, maxX: VILLA_AIRFIELD.runway.maxX + 55, minZ: VILLA_AIRFIELD.runway.minZ - 16, maxZ: 258 } as const;
+export const VILLA_AIRPORT_MAP_BOUNDS = { minX: -62, maxX: VILLA_AIRFIELD.runway.maxX + 55, minZ: VILLA_AIRFIELD.runway.minZ - 16, maxZ: VILLA_AIRFIELD.runway.maxZ + 123 } as const;
 const HEAD = VILLA_AIRPORT_DROPOFF, HALF = VILLA_AIRPORT_ROAD_WIDTH / 2;
 const halfCircleSteps = 32;
 const ease = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };

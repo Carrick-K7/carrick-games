@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import { APRON_Y, addVillaValleyAirfield, VILLA_AIRFIELD_STANDS } from '../src/villaValleyAirfield.js';
 import { VILLA_ESTATE_BOUNDS } from '../src/villaEstateLayout.js';
-import { VILLA_AIRFIELD as field, VILLA_TAXIWAYS, villaAirfieldX as xGrid, villaAirfieldPavementContains } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRFIELD as field, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX as xGrid, villaAirfieldPavementContains } from '../src/villaAirfieldLayout.js';
 
 const scene=new THREE.Scene(),parts:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]=[];
 let air:THREE.Group,ground:THREE.Mesh,fleet:THREE.Mesh;
@@ -24,7 +24,10 @@ describe('the static regional airport outside the eastern fence',()=>{
         for(let k=0;k<3;k++){n.fromBufferAttribute(norm,id(k));if(!Number.isFinite(n.lengthSq())||Math.abs(n.length()-1)>.001||f.dot(n)<-.001)invalid++;}count++;
       }
     }
-    expect(invalid).toBe(0);expect(count).toBeLessThan(15_500);expect(air.children.every(o=>o instanceof THREE.Group)).toBe(true);
+    // The field now carries a 900 m runway, a full-length parallel taxiway, five
+    // connectors, a private apron with five marked stands, a six metre promenade,
+    // an apron service road and a car park: 18,189 submitted triangles.
+    expect(invalid).toBe(0);expect(count).toBeLessThan(19_000);expect(air.children.every(o=>o instanceof THREE.Group)).toBe(true);
   });
   it('grounds three physically different parked planes on nine gear bearings, leaving clear space between wing and nose gear',()=>{
     expect(VILLA_AIRFIELD_STANDS.map(s=>s.kind)).toEqual(['regional','commuter','club']);
@@ -52,13 +55,18 @@ describe('the static regional airport outside the eastern fence',()=>{
   });
   it('lays stripes on an open runway, connects each taxiway to the apron and gives the tower an elevated glazed cab',()=>{
     const {runway}=field,x=(runway.minX+runway.maxX)/2;
-    const stripe=down(ground,x,8)!,gap=down(ground,x,13)!,side=down(ground,runway.minX+.48,6)!;
+    const stripe=down(ground,x,8)!,gap=down(ground,x,13)!,side=down(ground,runway.minX+VILLA_RUNWAY_MARKINGS.edgeInset,6)!;
     expect(tint(stripe)).toBe(0xe6ddc5);expect(tint(side)).toBe(tint(stripe));expect(tint(gap)).not.toBe(tint(stripe));
     expect(stripe.point.y-gap.point.y).toBeGreaterThan(.005);expect(down(fleet,x,8)).toBeUndefined();
-    for(const z of VILLA_TAXIWAYS)for(const local of [124,126.2,129.3,133.6])expect(Math.abs(down(ground,xGrid(local),z)!.point.y-APRON_Y)).toBeLessThan(.04);
+    // Every connector is physically paved from the parallel taxiway to the
+    // runway, on the render geometry and not only on the centreline predicate.
+    for(const z of VILLA_TAXIWAYS){const c=field.connectors[VILLA_TAXIWAYS.indexOf(z)]!;
+      for(const xx of [c.minX+1,(c.minX+c.maxX)/2,c.maxX-1]){
+        expect(Math.abs(down(ground,xx,z)!.point.y-APRON_Y)).toBeLessThan(.04);
+        expect(villaAirfieldPavementContains(xx,z)).toBe(true);}}
     const canopy=down(ground,xGrid(123.9),55.1)!,roof=down(ground,field.terminal.x+1.7,field.terminal.z)!;expect(canopy.point.y-roof.point.y).toBeGreaterThan(6.5);
     const glass=new THREE.Raycaster(new THREE.Vector3(xGrid(114),APRON_Y+10.5,55.1),new THREE.Vector3(1,0,0),0,9).intersectObject(ground)[0];expect(tint(glass)).toBe(0x536e7b);
-    expect(runway.maxZ-runway.minZ).toBe(450);
+    expect(runway.maxZ-runway.minZ).toBe(900);
     for(const z of [runway.minZ+3.9,runway.maxZ-3.9])expect(tint(down(ground,x+.68,z)!)).toBe(tint(stripe));
     // Taxi from the private stand on render geometry, not just a centreline
     // predicate: include two main-wheel tracks and the fillet / runway seam.

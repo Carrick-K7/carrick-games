@@ -68,7 +68,7 @@ describe('North brook through the estate holes, grazed valleys and county horizo
   it('keeps full road lanes, terminal, boarding and both runway thresholds on the dry side of the measured bank rims',()=>{
     let road=Infinity,field=Infinity;
     for(const s of VILLA_AIRPORT_APPROACH_STATIONS)for(const side of [-1,0,1]){const p=villaApproachOffset(s,side*(s.half+3));road=Math.min(road,villaBrookBankClearance(p.x,p.z));}
-    for(const parcel of [VILLA_AIRFIELD.runway,VILLA_AIRFIELD.apron])for(let x=parcel.minX-7;x<=parcel.maxX+8;x+=2)for(let z=parcel.minZ-16;z<=parcel.maxZ+17;z+=4)field=Math.min(field,villaBrookBankClearance(x,z));
+    for(const parcel of [VILLA_AIRFIELD.runway,VILLA_AIRFIELD.apron,VILLA_AIRFIELD.privateApron,VILLA_AIRFIELD.taxiway,...VILLA_AIRFIELD.connectors])for(let x=parcel.minX-7;x<=parcel.maxX+8;x+=2)for(let z=parcel.minZ-16;z<=parcel.maxZ+17;z+=4)field=Math.min(field,villaBrookBankClearance(x,z));
     for(const p of [VILLA_AIRFIELD.terminal,...VILLA_PRIVATE_WALK])field=Math.min(field,villaBrookBankClearance(p.x,p.z));
     expect(road).toBeGreaterThan(75);expect(field).toBeGreaterThan(78);
     for(const s of river.filter((_,i)=>i%17===0)){expect(villaBrookBankClearance(s.x,s.z)).toBeLessThan(-1);for(const side of [-1,1])expect(Math.abs(villaBrookBankClearance(s.x,brookRim(s,side)))).toBeLessThan(1e-7);}

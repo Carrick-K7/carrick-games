@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addVillaAirportApproach } from '../src/villaAirportApproach.js';
-import { VILLA_AIRFIELD, VILLA_PRIVATE_WALK, villaAirfieldX, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, villaAirfieldX, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
 import { VILLA_BADMINTON } from '../src/villaBadmintonLayout.js';
 import { VILLA_AIRPORT_APPROACH_STATIONS as stations, VILLA_AIRPORT_ASPHALT_OUTLINE as outline, VILLA_AIRPORT_DROPOFF as head, VILLA_AIRPORT_MAP_BOUNDS as overview, villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight, villaApproachOffset } from '../src/villaAirportApproachLayout.js';
 import { VILLA_SOUTH_GATE as gate, isVillaPoweredGateLeaf } from '../src/villaSouthGateLayout.js';
@@ -87,7 +87,11 @@ describe('one surveyed airport approach and its public turning head',()=>{
         for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked({...q,yaw:0},[])).toBe(true);
       }
     }
-    const q=VILLA_PRIVATE_WALK[1],stray=moveVillaPlayer({...q,y:person.y},4,0,[]);expect(stray.x-q.x).toBeLessThan(1);
+    // The promenade is bounded: a walker cannot stray sideways off the painted strip, in either direction.
+    const mid={x:(VILLA_PRIVATE_PROMENADE.minX+VILLA_PRIVATE_PROMENADE.maxX)/2,z:(VILLA_PRIVATE_PROMENADE.minZ+VILLA_PRIVATE_PROMENADE.maxZ)/2,y:person.y};
+    for(const side of [-1,1]){const stray=moveVillaPlayer(mid,0,side*8,[]);
+      expect(Math.abs(stray.z-mid.z)).toBeLessThan(VILLA_PRIVATE_WALK_HALF+.01);
+      expect(Math.abs(stray.z-mid.z)).toBeGreaterThan(1);}
     expect(villaSupportAt(VILLA_AIRFIELD.privateStand.x,VILLA_AIRFIELD.privateStand.z,person.y)).toBeNull();
   });
   it('does not catch an oblique front bumper on the estate/road seam in either direction (native steering repro)',()=>{

@@ -60,7 +60,8 @@ describe('continuous regional land under the highway and flight circuit',()=>{
         const top=hits(road,x,z)[0]!.point.y;maxPitchError=Math.max(maxPitchError,Math.abs(top-villaFlightGroundHeight(x,z)));
       }}
     }
-    for(const z of [VILLA_AIRFIELD.runway.minZ,-180,-85,-10,35,90,VILLA_AIRFIELD.runway.maxZ])for(const x of [VILLA_AIRFIELD.runway.minX,1040.8,VILLA_AIRFIELD.runway.maxX]){
+    const rw=VILLA_AIRFIELD.runway;
+    for(const z of [rw.minZ,-180,-85,-10,35,90,rw.maxZ])for(const x of [rw.minX,(rw.minX+rw.maxX)/2,rw.maxX]){
       const turf=hits(base,x,z)[0]!.point.y;expect(turf).toBeLessThan(VILLA_AIRFIELD.benchY-.12);upper=Math.max(upper,turf);expect(villaFlightGroundHeight(x,z)).toBe(.84);
     }
     expect(hi-lo).toBeGreaterThan(5.5);expect(maxGrade).toBeLessThan(.085);expect(maxPitchError).toBeLessThan(.075);
