@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { openVillaFixturePage } from './villaBrowserHost.ts';
-import { VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_WALK } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_CONNECTOR_Z, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_TAXI_BACK, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WALK, VILLA_TAXIWAY_CENTRE_X } from '../src/villaAirfieldLayout.js';
 import { VILLA_FLIGHT_RUNWAY_X } from '../src/villaFlightRoute.js';
 
 type Aircraft = { x:number; y:number; z:number; heading:number; bank:number; pitch:number; steer:number; speed:number; throttle:number; groundY:number; verticalSpeed:number; airborne:boolean; autopilot:boolean; flights:number; landings:number; phase:string; distance:number; engineSpool:number };
@@ -236,6 +236,26 @@ const wrap = (r:number) => Math.atan2(Math.sin(r),Math.cos(r));
 // instead of the retired survey's hard-coded centre.
 const runwayX = VILLA_FLIGHT_RUNWAY_X;
 
+/** The executive jet's published ground corridor, read from the layout the
+ * automatic pilot uses. The retired survey's straight hop from the stand to
+ * the runway centre line crosses grass: the aeroplane really leaves its stand
+ * on the lead-in lane, turns onto the parallel taxiway, runs north to the one
+ * connector and crosses east onto the runway centre line. */
+const STAND_Z = VILLA_PRIVATE_SKYLARK.z;
+const TAXIWAY_X = VILLA_TAXIWAY_CENTRE_X;
+const CONNECTOR_Z = VILLA_PRIVATE_CONNECTOR_Z;
+/** The ground turn radius the layout's own route uses, read from that route. */
+const TURN_R = TAXIWAY_X - VILLA_PRIVATE_TAXI_OUT.skylark[1]!.x;
+const OUT_WAYPOINTS: readonly [number, number][] = [
+  [TAXIWAY_X - TURN_R, STAND_Z], [TAXIWAY_X, STAND_Z - TURN_R], [TAXIWAY_X, CONNECTOR_Z + TURN_R],
+  [TAXIWAY_X + TURN_R, CONNECTOR_Z], [runwayX - TURN_R, CONNECTOR_Z], [runwayX, CONNECTOR_Z - TURN_R],
+];
+const BACK_WAYPOINTS: readonly [number, number][] = [
+  [runwayX, CONNECTOR_Z - TURN_R], [runwayX - TURN_R, CONNECTOR_Z], [TAXIWAY_X + TURN_R, CONNECTOR_Z],
+  [TAXIWAY_X, CONNECTOR_Z + TURN_R], [TAXIWAY_X, STAND_Z - TURN_R], [TAXIWAY_X - TURN_R, STAND_Z],
+  [VILLA_PRIVATE_TAXI_BACK.skylark[VILLA_PRIVATE_TAXI_BACK.skylark.length - 1]!.x, STAND_Z],
+];
+
 /** Aim the walking player by holding normal rotation keys; no assignment to yaw/pitch.
  * Cabin yaw is measured relative to the parked airframe, apron yaw is in world space. */
 async function keysFor(page:Page,k:string,seconds:number) {
@@ -316,20 +336,30 @@ export async function visitAircraft(page:Page,touch:boolean,fullFlight:boolean,
   const trip=await rideTo(page,'car','arrived');assert(trip.distance>1050&&trip.speed===0);
   await leaveRoadCar(page,'car',touch);
   await walkTo(page,VILLA_AIRPORT_DROPOFF.x,VILLA_AIRPORT_DROPOFF.z-5);await walkTo(page,VILLA_AIRPORT_DROPOFF.x,VILLA_AIRPORT_DROPOFF.z);
+  // The jet stands on the private apron now. The visitor follows the PUBLISHED
+  // boarding route: the drop-off kerb link, the promenade, the jet's own branch
+  // and its door. The retired standalone executive apron and its footpath are
+  // gone, and no waypoint of theirs is walked any more.
+  const jetRoute=VILLA_PRIVATE_BOARDING_ROUTES.skylark;
+  await walkTo(page,jetRoute[0]!.x,jetRoute[0]!.z);await walkTo(page,jetRoute[1]!.x,jetRoute[1]!.z);
   if(fullFlight){
-    // Inspect both rear-mounted engines from the legal WORLD road, not a studio camera.
-    const road=[[1010,94],[1010,114],[1009.8,128],[1006.1,142.2],[1002.2,148.5],[991.6,159.1]];
-    for(const [x,z] of road)await walkTo(page,x,z);
-    await turnTo(page,Math.atan2(991.6-1024,159.1-160));const aft=await shot('outside-rear-twin-engines',true);
-    assert(aft.engines?.length===2&&aft.engines.every(r=>r.visible>=2),'both real nacelles must have visible faces from the road');
-    for(const [x,z] of road.slice(0,-1).reverse())await walkTo(page,x,z);
-    await walkTo(page,1010,75);
+    // Inspect both rear-mounted engines from the private apron's own promenade:
+    // a legal surface a visitor stands on, not a studio camera. The nacelles
+    // hang on the jet's rear flanks, five metres aft of its stand reference.
+    const promenadeX=(VILLA_PRIVATE_PROMENADE.minX+VILLA_PRIVATE_PROMENADE.maxX)/2;
+    await walkTo(page,promenadeX,VILLA_PRIVATE_SKYLARK.z);
+    await turnTo(page,Math.atan2(promenadeX-(VILLA_PRIVATE_SKYLARK.x-5.4),0));
+    const aft=await shot('outside-rear-twin-engines',true);
+    assert(aft.engines?.length===2&&aft.engines.every(r=>r.visible>=2),'both real nacelles must have visible faces from the promenade');
   }
-  await walkTo(page,1019.6,75);await walkTo(page,1027.75,75);await walkTo(page,1027.75,137);
-  await turnTo(page,Math.atan2(1027.75-1024,137-160));await shot('outside-walk');
-  await walkTo(page,1027.75,147.1);await turnTo(page,Math.atan2(1027.75-1024,147.1-160));await shot('exterior-three-quarter');
-  await walkTo(page,1027.75,153.9);await turnTo(page,Math.atan2(1027.75-1024,153.9-160));await shot('exterior-six-metres');
-  await walkTo(page,1027.75,156.95);assert.equal(await page.evaluate(()=>(window as any).sight.g.hotspot()?.id),'executive-jet');
+  await walkTo(page,jetRoute[2]!.x,jetRoute[2]!.z);
+  await turnTo(page,Math.atan2(jetRoute[2]!.x-(VILLA_PRIVATE_SKYLARK.x-5.4),jetRoute[2]!.z-VILLA_PRIVATE_SKYLARK.z));await shot('outside-walk');
+  await walkTo(page,jetRoute[3]!.x,jetRoute[3]!.z);
+  await turnTo(page,Math.atan2(jetRoute[3]!.x-VILLA_PRIVATE_SKYLARK.x,jetRoute[3]!.z-VILLA_PRIVATE_SKYLARK.z));await shot('exterior-three-quarter');
+  await walkTo(page,VILLA_PRIVATE_SKYLARK.boarding.x,100);
+  await turnTo(page,Math.atan2(VILLA_PRIVATE_SKYLARK.boarding.x-VILLA_PRIVATE_SKYLARK.x,100-VILLA_PRIVATE_SKYLARK.z));await shot('exterior-six-metres');
+  await walkTo(page,VILLA_PRIVATE_SKYLARK.boarding.x,VILLA_PRIVATE_SKYLARK.boarding.z);
+  assert.equal(await page.evaluate(()=>(window as any).sight.g.hotspot()?.id),'executive-jet');
   await use(page,touch);await tick(page,18);await shot('stairs-opening');
   const climb=async(mid:boolean)=>page.evaluate(mid=>{const {g,tick}=(window as any).sight,v=g.state.jetVisit;let last=g.view(),h0=last.y,peakStep=0,open=false,onStairs=false;
     for(let i=0;i<220;i++){tick();const p=g.view();peakStep=Math.max(peakStep,Math.hypot(p.x-last.x,p.y-last.y,p.z-last.z));last=p;open||=v.door===1;onStairs||=v.phase==='boarding'&&v.eye.y>2.05&&v.eye.y<2.68;
@@ -366,9 +396,12 @@ export async function visitAircraft(page:Page,touch:boolean,fullFlight:boolean,
   await shot('own-stand');await use(page,touch);await tick(page,120);
   await walkTo(page,0,-3.75,true);await walkTo(page,-.55,-3.75,true);assert.equal(await page.evaluate(()=>(window as any).sight.g.state.jetVisit.action),'door');
   await use(page,touch);await tick(page,140);assert.equal(await page.evaluate(()=>(window as any).sight.g.state.seated),null);await shot('back-on-apron');
-  // The tourer is reached on the private apron promenade, from the drop-off to
-  // its own door, on the declared boarding route.
-  for(const p of VILLA_PRIVATE_WALK)await walkTo(page,p.x,p.z);
+  // The tourer is reached on the private apron promenade: back down the jet's
+  // own branch, then south along the promenade to the Willow's own branch.
+  // The published Willow route starts at the drop-off kerb on the far side of
+  // the apron, so the visitor rejoins that route where it meets the promenade.
+  for(const p of [...VILLA_PRIVATE_BOARDING_ROUTES.skylark].reverse().slice(0,3))await walkTo(page,p.x,p.z);
+  for(const p of VILLA_PRIVATE_WALK.slice(2))await walkTo(page,p.x,p.z);
   assert.equal(await page.evaluate(()=>(window as any).sight.g.hotspot()?.id),'private-plane');await use(page,touch);await tick(page,24);
   await keysFor(page,'ArrowUp',.94);await tick(page,18);const old=await shot('willow-still-drives');assert(old.seat==='plane'&&old.willow.speed>1&&old.willow.distance>1&&old.jet.speed===0&&old.jet.landings===1);
   return {roadDistance:trip.distance,ascent,pattern};
@@ -405,7 +438,7 @@ export async function flyManualPattern(initial: Aircraft,
   };
   const align=async(h:number)=>{const start=sim;while(Math.abs(wrap(h-s.heading))>.035||Math.abs(s.steer)>.12){
     if(sim-start>38)throw Error('Failed to align: '+diag()); await hand(0,wrap(h-s.heading),0,true,true,4);}};
-  await taxi(runwayX,home.z,3.3); await align(0);
+  for(const [x,z] of OUT_WAYPOINTS)await taxi(x,z,3.3); await align(0);
   const start=sim; while(s.y-initial.y<43){if(sim-start>70)throw Error('No manual runway liftoff: '+diag());
     await hand(.70,aim(runwayX,s.z-30),1,false,!s.airborne,8);
     if(s.airborne&&s.y-s.groundY>4&&!states.has('witness-climb')){states.add('witness-climb');await witness('takeoff',s);}}
@@ -424,7 +457,8 @@ export async function flyManualPattern(initial: Aircraft,
   await witness('touchdown',s);
   // Continue south along the strip and turn back onto the apron, finally approach
   // the stand facing the documented direction. No direct reset or automatic parking.
-  await taxi(runwayX,home.z+8,12); await taxi(home.x-4.5,home.z+8,3.5); await taxi(home.x-4.5,home.z,2.2);
+  await taxi(BACK_WAYPOINTS[0]![0],BACK_WAYPOINTS[0]![1],12);
+  for(const [x,z] of BACK_WAYPOINTS.slice(1))await taxi(x,z,3.3);
   await taxi(home.x,home.z,1.8);await align(home.heading);
   for(let n=0;n<20&&s.phase!=='parked';n++)await hand(0,0,0,true,true,4);
   assert(s.phase==='parked'&&!s.autopilot&&s.speed<.13&&s.throttle<.02&&Math.hypot(s.x-home.x,s.z-home.z)<.87,`Not home: ${diag()}`);
