@@ -65,7 +65,7 @@ for (const [width, height, name, oneScreen] of [[390, 844, '390', false], [1280,
         expect(row.route.top, `row ${index} route below no`).toBeGreaterThanOrEqual(row.no.bottom - 0.5);
         expect(row.meta.right, `row ${index} meta right`).toBeLessThanOrEqual(row.row.right + 1);
         expect(row.meta.top, `row ${index} meta first row`).toBeLessThan(row.route.top);
-        expect(row.fonts.no).toBe('20px');
+        expect(row.fonts.no).toBe(oneScreen ? '20px' : '18px');
         expect(row.fonts.route).toBe('14px');
         expect(row.fonts.meta).toBe('12px');
       }

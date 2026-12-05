@@ -256,6 +256,8 @@ test('A8 0.4.25: building labels come from chunk OSM names only, never cover the
 test('A1 0.4.10: Escape at 390 width, and the shell overlay keeps priority over the game', async ({ page }) => {
   test.setTimeout(150_000);
   await boot(page);
+  await page.locator('[data-bus="line-start"]').click();
+  await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 15_000 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true); });
   await page.waitForTimeout(400);
@@ -409,6 +411,8 @@ test('A2 adjacent: quality rebuilds keep the active line livery', async ({ page 
 test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 button', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page);
+  await page.locator('[data-bus="line-start"]').click();
+  await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 15_000 });
   // The overlay only replaces the mid-trip pause prompt, so start the trip and wait until the bus moved.
   await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true));
   await page.waitForFunction(() => {
