@@ -152,10 +152,13 @@ export const VILLA_PRIVATE_SKYLARK_AIRCRAFT: VillaPrivateAircraft = {
   tailplane: null,
 };
 
-/** The grand tourer. Its model lives on another branch, so the stations below
- * are TRANSCRIBED: the root row [.94, 1.14, -0.60, 6.60, .38] and the tip row
- * [15.18, 1.72, 9.950, 11.600, .058] are the measured rows and the seven rows
- * between them are interpolated. Phase 2/3 must swap in the real station list.
+/** The grand tourer. Its model lives on the grand-jet branch, so the stations
+ * below are TRANSCRIBED ROW FOR ROW from GRAND_JET_WING in
+ * villaGrandJetModelFlyingSurfaces.ts, in that table's own column order
+ * [semi-span, waterline, leading edge, trailing edge, camber scale]. The
+ * integration that puts both branches in one build must keep the two tables
+ * equal. The underside runs 0.99 m at the root to 1.70 m at the raked tip, so
+ * the WHOLE wing hangs below head height and no path may pass under it.
  * The door is on the PORT side at local z -7.60 with the standing place
  * 3.78961 m outboard (sill.x -1.11961, cabin floor 1.54 m). The field brief
  * reserved "at most 8 m forward, at most 3.5 m outboard": the measured door is
@@ -165,15 +168,15 @@ export const VILLA_PRIVATE_G650_AIRCRAFT: VillaPrivateAircraft = {
   id: 'g650', halfSpan: 15.18, noseZ: -15.205, tailZ: 15.205, fuselageHalf: 1.120,
   door: { forward: 7.60, outboard: 3.78961, side: 'port' },
   wing: [
-    { span: 0.940, y: 1.1400, leading: -0.6000, trailing: 6.6000, thickness: 0.3800 },
-    { span: 2.720, y: 1.2125, leading: 0.7188, trailing: 7.2250, thickness: 0.3398 },
-    { span: 4.500, y: 1.2850, leading: 2.0375, trailing: 7.8500, thickness: 0.2995 },
-    { span: 6.280, y: 1.3575, leading: 3.3563, trailing: 8.4750, thickness: 0.2593 },
-    { span: 8.060, y: 1.4300, leading: 4.6750, trailing: 9.1000, thickness: 0.2190 },
-    { span: 9.840, y: 1.5025, leading: 5.9938, trailing: 9.7250, thickness: 0.1788 },
-    { span: 11.620, y: 1.5750, leading: 7.3125, trailing: 10.3500, thickness: 0.1385 },
-    { span: 13.400, y: 1.6475, leading: 8.6313, trailing: 10.9750, thickness: 0.0983 },
-    { span: 15.180, y: 1.7200, leading: 9.9500, trailing: 11.6000, thickness: 0.0580 },
+    { span: 0.940, y: 1.140, leading: -0.600, trailing: 6.600, thickness: 0.380 },
+    { span: 2.900, y: 1.190, leading: 0.811, trailing: 7.330, thickness: 0.355 },
+    { span: 5.000, y: 1.270, leading: 2.336, trailing: 8.049, thickness: 0.315 },
+    { span: 7.300, y: 1.360, leading: 4.007, trailing: 8.837, thickness: 0.265 },
+    { span: 9.600, y: 1.450, leading: 5.678, trailing: 9.625, thickness: 0.215 },
+    { span: 11.700, y: 1.530, leading: 7.203, trailing: 10.344, thickness: 0.165 },
+    { span: 13.400, y: 1.600, leading: 8.439, trailing: 10.927, thickness: 0.120 },
+    { span: 14.500, y: 1.660, leading: 9.239, trailing: 11.301, thickness: 0.082 },
+    { span: 15.180, y: 1.720, leading: 9.950, trailing: 11.600, thickness: 0.058 },
   ],
   tailplane: null,
 };
