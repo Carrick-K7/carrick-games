@@ -10,6 +10,9 @@ export interface VillaCanvasSwatchSpec {
   readonly paintFallback: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
   readonly afterDraw?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
   readonly configureTexture?: (texture: THREE.CanvasTexture) => void;
+  /** Colour maps are sRGB. A normal map holds data, not colour: it must stay
+   * linear, or the sRGB transfer would tilt every decoded normal. */
+  readonly colorSpace?: THREE.ColorSpace;
 }
 
 /** Shared instance-bound async WebP swatch loader for exterior ground scans and
@@ -44,7 +47,7 @@ export function loadVillaCanvasSwatches<K extends string>(
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.name = spec.name;
-    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.colorSpace = spec.colorSpace ?? THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
