@@ -90,6 +90,14 @@ export interface VillaPrivateTailplane {
   readonly thickness: number;
 }
 
+/** One tyre contact point of the real airframe, in the airframe's own
+ * frame: x outboard of the centre line, z aft of the reference point. */
+export interface VillaPrivateGearPoint {
+  readonly x: number;
+  readonly z: number;
+  readonly r: number;
+}
+
 export interface VillaPrivateAircraft {
   readonly id: 'willow' | 'skylark' | 'g650';
   readonly halfSpan: number;
@@ -98,6 +106,11 @@ export interface VillaPrivateAircraft {
    * lane is declared for the REFERENCE point, so the front wheel reaches the
    * taxiway's painted centre line this far ahead of it. */
   readonly noseWheelZ: number;
+  /** Airframe z of the MAIN gear: the pivot an arriving aeroplane turns on.
+   * It is aft of the reference point, so its world x is stand.x - mainGearZ. */
+  readonly mainGearZ: number;
+  /** The three tyre contacts, transcribed from the real gear tables. */
+  readonly gear: readonly VillaPrivateGearPoint[];
   /** The smallest ground turn radius this airframe can hold on its own
    * wheels, in metres. The declared taxi-out route never turns tighter. */
   readonly turnRadius: number;
@@ -119,6 +132,22 @@ export function villaPrivateWingUnderside(row: { readonly y: number; readonly th
   return row.y - 0.4 * row.thickness;
 }
 
+/** The radius an arriving aeroplane sweeps while it turns on its MAIN GEAR.
+ * It is the largest distance from that gear to any point of the airframe: the
+ * nose tip, the tail tip, every wing tip and the tailplane tips all count and
+ * the largest one wins. The gear is the pivot, so this circle is the region the
+ * manoeuvre may never touch. */
+export function villaPrivatePivotRadius(aircraft: VillaPrivateAircraft): number {
+  const mg = aircraft.mainGearZ;
+  let radius = Math.max(Math.abs(aircraft.noseZ - mg), Math.abs(aircraft.tailZ - mg));
+  for (const row of aircraft.wing) {
+    radius = Math.max(radius, Math.hypot(row.span, Math.abs(row.leading - mg)), Math.hypot(row.span, Math.abs(row.trailing - mg)));
+  }
+  const tail = aircraft.tailplane;
+  if (tail) radius = Math.max(radius, Math.hypot(tail.span, Math.abs(tail.leading - mg)), Math.hypot(tail.span, Math.abs(tail.trailing - mg)));
+  return radius;
+}
+
 /** The Willow tourer, read off villaPrivatePlaneCraft.ts and
  * villaPrivatePlane.ts: cabin door seam local z -1.13...0.535, fuselage half
  * beam 0.797 m, main wing underside 2.33 m, horizontal tail 1.56 m high with
@@ -127,7 +156,8 @@ export function villaPrivateWingUnderside(row: { readonly y: number; readonly th
  * taken at the FORWARD edge of the door seam, 1.13 m ahead of the main-gear
  * reference, clear of the struts and of the tail. */
 export const VILLA_PRIVATE_WILLOW_AIRCRAFT: VillaPrivateAircraft = {
-  id: 'willow', halfSpan: 5.335, noseWheelZ: -1.52, turnRadius: 2.20, noseZ: -2.53, tailZ: 4.65, fuselageHalf: 0.797,
+  id: 'willow', halfSpan: 5.335, noseWheelZ: -1.52, mainGearZ: 0.48, turnRadius: 2.20, noseZ: -2.53, tailZ: 4.65, fuselageHalf: 0.797,
+  gear: [{ x: 0, z: -1.52, r: .205 }, { x: -1.06, z: 0.48, r: .245 }, { x: 1.06, z: 0.48, r: .245 }],
   door: { forward: 1.13, outboard: 2.2, side: 'starboard' },
   wing: [
     { span: 0.570, y: 2.393, leading: -0.720, trailing: 0.989, thickness: 0.157 },
@@ -152,7 +182,8 @@ export const VILLA_PRIVATE_WILLOW_AIRCRAFT: VillaPrivateAircraft = {
  * tip. Its underside is 1.16 m at the root, so the wing hangs far below head
  * height and no walkway may pass under it. */
 export const VILLA_PRIVATE_SKYLARK_AIRCRAFT: VillaPrivateAircraft = {
-  id: 'skylark', halfSpan: 10.70, noseWheelZ: -6.23, turnRadius: 5.20, noseZ: -9.35, tailZ: 9.35, fuselageHalf: 1.220,
+  id: 'skylark', halfSpan: 10.70, noseWheelZ: -6.23, mainGearZ: 1.70, turnRadius: 5.20, noseZ: -9.35, tailZ: 9.35, fuselageHalf: 1.220,
+  gear: [{ x: 0, z: -6.23, r: .305 }, { x: -1.70, z: 1.70, r: .390 }, { x: 1.70, z: 1.70, r: .390 }],
   door: { forward: 3.75, outboard: 3.05, side: 'port' },
   wing: [
     { span: 0.830, y: 1.310, leading: -1.800, trailing: 2.600, thickness: 0.385 },
@@ -182,7 +213,8 @@ export const VILLA_PRIVATE_SKYLARK_AIRCRAFT: VillaPrivateAircraft = {
  * 7.60 m forward (inside the reservation) and 0.29 m further outboard, which
  * only widens the boarding branch - the stand does not have to move. */
 export const VILLA_PRIVATE_G650_AIRCRAFT: VillaPrivateAircraft = {
-  id: 'g650', halfSpan: 15.18, noseWheelZ: -8.33, turnRadius: 8.00, noseZ: -15.205, tailZ: 15.205, fuselageHalf: 1.120,
+  id: 'g650', halfSpan: 15.18, noseWheelZ: -8.33, mainGearZ: 3.60, turnRadius: 8.00, noseZ: -15.205, tailZ: 15.205, fuselageHalf: 1.120,
+  gear: [{ x: 0, z: -8.33, r: .250 }, { x: -1.93, z: 3.60, r: .425 }, { x: 1.93, z: 3.60, r: .425 }],
   door: { forward: 7.60, outboard: 3.78961, side: 'port' },
   wing: [
     { span: 0.940, y: 1.140, leading: -0.600, trailing: 6.600, thickness: 0.380 },
@@ -254,16 +286,6 @@ export const VILLA_PRIVATE_WILLOW = VILLA_PRIVATE_STANDS.find(s => s.kind === 'w
 export const VILLA_PRIVATE_SKYLARK = VILLA_PRIVATE_STANDS.find(s => s.kind === 'skylark')!;
 export const VILLA_PRIVATE_G650 = VILLA_PRIVATE_STANDS.find(s => s.kind === 'g650')!;
 
-/** The declared taxi-out path of every player stand: the path of the
- * aircraft's wheel-contact reference point, from the parked stand, across the
- * apron's east edge and onto the parallel taxiway's painted centre line.
- * Phase 2 flies these polylines instead of hard-coding coordinates. */
-export const VILLA_PRIVATE_TAXI_OUT: Readonly<Record<'willow' | 'skylark' | 'g650', readonly { x: number; z: number }[]>> = {
-  willow: [{ x: VILLA_PRIVATE_WILLOW.x, z: VILLA_PRIVATE_WILLOW.z }, { x: 1114, z: VILLA_PRIVATE_WILLOW.z }, { x: VILLA_PRIVATE_TAXI_CENTRE_X, z: VILLA_PRIVATE_WILLOW.z }],
-  skylark: [{ x: VILLA_PRIVATE_SKYLARK.x, z: VILLA_PRIVATE_SKYLARK.z }, { x: 1114, z: VILLA_PRIVATE_SKYLARK.z }, { x: VILLA_PRIVATE_TAXI_CENTRE_X, z: VILLA_PRIVATE_SKYLARK.z }],
-  g650: [{ x: VILLA_PRIVATE_G650.x, z: VILLA_PRIVATE_G650.z }, { x: 1114, z: VILLA_PRIVATE_G650.z }, { x: VILLA_PRIVATE_TAXI_CENTRE_X, z: VILLA_PRIVATE_G650.z }],
-};
-
 /** The promenade: ONE straight six metre run, north to south. It never bends
  * and it never meets a taxi-out channel: every channel starts east of the
  * stands, which stand east of the promenade.
@@ -273,8 +295,21 @@ export const VILLA_PRIVATE_TAXI_OUT: Readonly<Record<'willow' | 'skylark' | 'g65
  * alone: the whole private walk lies EAST of that line, and the only piece
  * that crosses x 1027.75 is the kerb link, which runs at z 72.8...73.8, north
  * of the old footpath's own kerb leg at z 75. */
-export const VILLA_PRIVATE_PROMENADE = { minX: 1030, maxX: 1036, minZ: 52, maxZ: 138 } as const;
 export const VILLA_PRIVATE_WALK_HALF = 3;
+
+/** The promenade's EAST edge. An arriving aeroplane turns on its main gear on
+ * the stand, and the grand tourer's swing reaches 1036.595 m west, so the
+ * promenade is pulled back to keep a full metre of daylight behind that swing.
+ * The stands themselves do not move: the promenade stays one straight six metre
+ * run, north to south, and simply sits half a metre further west. */
+const VILLA_PRIVATE_PROMENADE_EAST = Math.floor(
+  (VILLA_PRIVATE_G650.x - VILLA_PRIVATE_G650_AIRCRAFT.mainGearZ
+    - villaPrivatePivotRadius(VILLA_PRIVATE_G650_AIRCRAFT) - 1) * 10) / 10;
+export const VILLA_PRIVATE_PROMENADE_CENTRE_X = VILLA_PRIVATE_PROMENADE_EAST - VILLA_PRIVATE_WALK_HALF;
+
+export const VILLA_PRIVATE_PROMENADE = {
+  minX: VILLA_PRIVATE_PROMENADE_EAST - VILLA_PRIVATE_WALK_HALF * 2, maxX: VILLA_PRIVATE_PROMENADE_EAST, minZ: 52, maxZ: 138,
+} as const;
 
 /** The boarding branches. Each leaves the promenade eastwards, perpendicular
  * to it, and reaches its own stand's door WITHOUT passing under a wing.
@@ -291,15 +326,15 @@ export const VILLA_PRIVATE_WALK_HALF = 3;
  * door - the way a real airstair is reached from the apron. */
 export const VILLA_PRIVATE_BRANCHES = {
   /** The link from the drop-off's east edge to the promenade's north-west side. */
-  kerb: { minX: 1019, maxX: 1030, minZ: 72.8, maxZ: 73.8 },
+  kerb: { minX: 1019, maxX: VILLA_PRIVATE_PROMENADE.minX, minZ: 72.8, maxZ: 73.8 },
   /** North of the G650's wing tip, then down in front of its nose. */
-  g650Run: { minX: 1036, maxX: 1067.8, minZ: 52, maxZ: 54 },
+  g650Run: { minX: VILLA_PRIVATE_PROMENADE.maxX, maxX: 1067.8, minZ: 52, maxZ: 54 },
   g650Approach: { minX: 1065.4, maxX: 1067.8, minZ: 54, maxZ: 68.9 },
   /** North of the executive jet's wing tip, then down in front of its nose. */
-  skylarkRun: { minX: 1036, maxX: 1055.95, minZ: 95, maxZ: 97 },
+  skylarkRun: { minX: VILLA_PRIVATE_PROMENADE.maxX, maxX: 1055.95, minZ: 95, maxZ: 97 },
   skylarkApproach: { minX: 1053.55, maxX: 1055.95, minZ: 97, maxZ: 105.7 },
   /** Along the Willow's starboard flank, under its high wing. */
-  willowRun: { minX: 1036, maxX: 1047.4, minZ: 133.7, maxZ: 135.4 },
+  willowRun: { minX: VILLA_PRIVATE_PROMENADE.maxX, maxX: 1047.4, minZ: 133.7, maxZ: 135.4 },
   /** The boarding pocket in front of the Willow's door seam. It reaches back to
    * the main-gear reference as well as forward to the door's leading edge, so
    * the door datum and the legacy flight board point both stand on paint. */
@@ -321,8 +356,8 @@ export const VILLA_PRIVATE_WALK_PANELS = [
 /** The walking route to the Willow's door, from the drop-off's east edge. */
 export const VILLA_PRIVATE_WALK = [
   { x: 1019.5, z: 73.3 },
-  { x: 1033, z: 73.3 },
-  { x: 1033, z: 134.55 },
+  { x: VILLA_PRIVATE_PROMENADE_CENTRE_X, z: 73.3 },
+  { x: VILLA_PRIVATE_PROMENADE_CENTRE_X, z: 134.55 },
   { x: 1046.3, z: 134.55 },
   { x: VILLA_PRIVATE_WILLOW.boarding.x, z: VILLA_PRIVATE_WILLOW.boarding.z },
 ] as const;
@@ -332,15 +367,15 @@ export const VILLA_PRIVATE_BOARDING_ROUTES: Readonly<Record<'willow' | 'skylark'
   willow: VILLA_PRIVATE_WALK,
   skylark: [
     { x: 1019.5, z: 73.3 },
-    { x: 1033, z: 73.3 },
-    { x: 1033, z: 96 },
+    { x: VILLA_PRIVATE_PROMENADE_CENTRE_X, z: 73.3 },
+    { x: VILLA_PRIVATE_PROMENADE_CENTRE_X, z: 96 },
     { x: VILLA_PRIVATE_SKYLARK.boarding.x, z: 96 },
     { x: VILLA_PRIVATE_SKYLARK.boarding.x, z: VILLA_PRIVATE_SKYLARK.boarding.z },
   ],
   g650: [
     { x: 1019.5, z: 73.3 },
-    { x: 1033, z: 73.3 },
-    { x: 1033, z: 53 },
+    { x: VILLA_PRIVATE_PROMENADE_CENTRE_X, z: 73.3 },
+    { x: VILLA_PRIVATE_PROMENADE_CENTRE_X, z: 53 },
     { x: VILLA_PRIVATE_G650.boarding.x, z: 53 },
     { x: VILLA_PRIVATE_G650.boarding.x, z: VILLA_PRIVATE_G650.boarding.z },
   ],

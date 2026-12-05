@@ -1,6 +1,7 @@
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
-import { VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_OUT } from './villaPrivateApron.js';
+import { VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
+import { VILLA_PRIVATE_TAXI_OUT } from './villaAirfieldLayout.js';
 import { drawVillaApronGuide } from './villaApronGuide.js';
 import { VILLA_BADMINTON, villaBadmintonContains } from './villaBadmintonLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';

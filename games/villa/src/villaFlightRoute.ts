@@ -1,51 +1,26 @@
-import { VILLA_AIRFIELD as FIELD } from './villaAirfieldLayout.js';
+import { VILLA_AIRFIELD as FIELD, VILLA_AIRFIELD_TOUCHDOWN_Z, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_TAXI_BACK,
+  VILLA_PRIVATE_TAXI_OUT } from './villaAirfieldLayout.js';
+import { flightPath, limit, type FlightPoint, type FlightTrack } from './villaFlightPath.js';
 
-/** Surveyed ground guides are for a fictional touring game, not aircraft procedures.
- * +X east, +Z south. A path is ONLY a steering target: wheels are never put on its coordinates. */
-export type FlightPoint = { x: number; z: number };
+export { flightArc, flightPath, flightAngle, flightBearing, flightDistance, limit } from './villaFlightPath.js';
+export type { FlightPoint, FlightTrack } from './villaFlightPath.js';
+
 export const VILLA_FLIGHT_RUNWAY_X = (FIELD.runway.minX + FIELD.runway.maxX) / 2;
-const cx = VILLA_FLIGHT_RUNWAY_X, z0 = FIELD.taxiZ, stand = FIELD.privateStand;
-const p = (x: number, z: number): FlightPoint => ({ x, z });
-export const flightDistance = (a: FlightPoint, b: FlightPoint) => Math.hypot(a.x - b.x, a.z - b.z);
-export const flightBearing = (a: FlightPoint, b: FlightPoint) => Math.atan2(b.x - a.x, a.z - b.z);
-export const flightAngle = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
-export const limit = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, value));
-function arc(x: number, z: number, radius: number, from: number, to: number, steps: number) {
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const angle = from + (to - from) * i / steps;
-    return p(x + radius * Math.cos(angle), z + radius * Math.sin(angle));
-  });
-}
-function bend(a: FlightPoint, b: FlightPoint, c: FlightPoint, d: FlightPoint) {
-  return Array.from({ length: 13 }, (_, i) => {
-    const v = i / 12, u = 1 - v;
-    return p(u**3*a.x + 3*u*u*v*b.x + 3*u*v*v*c.x + v**3*d.x,
-      u**3*a.z + 3*u*u*v*b.z + 3*u*v*v*c.z + v**3*d.z);
-  });
-}
-function path(points: FlightPoint[]) {
-  let s = 0;
-  return points.filter((v, i) => !i || flightDistance(v, points[i - 1]) > .00001)
-    .map((v, i, a) => ({ ...v, s: s += i ? flightDistance(v, a[i - 1]) : 0 }));
-}
-export { arc as flightArc, path as flightPath };
-export type FlightTrack = ReturnType<typeof path>;
-const r = 5.4, loopX = stand.x - 4.45, loopR = 3.45;
-export const VILLA_FLIGHT_TAXI_OUT = path([stand, ...arc(cx - r, z0 - r, r, Math.PI / 2, 0, 12), p(cx, z0 - r - 3.2)]);
-function taxiHome(fromNorth: boolean) {
-  // Leave the runway by the original connector. A second, bending lead-in lane and a
-  // half circle INSIDE the clear concrete bay let us stop facing east without reversing time/pose.
-  const direction = fromNorth ? 1 : -1;
-  return path([p(cx, fromNorth ? FIELD.runway.minZ + 1.5 : FIELD.runway.maxZ - 1.5),
-    ...arc(cx-r, z0-direction*r, r, 0, direction*Math.PI/2, 12), p(FIELD.apron.maxX-.8, z0),
-    ...bend(p(FIELD.apron.maxX-.8,z0), p(stand.x+2.5,z0), p(loopX+5,z0+loopR*2), p(loopX,z0+loopR*2)),
-    ...arc(loopX, z0+loopR, loopR, Math.PI/2, Math.PI*1.5, 22), stand]);
-}
-export const VILLA_FLIGHT_TAXI_NORTH = taxiHome(true), VILLA_FLIGHT_TAXI_SOUTH = taxiHome(false);
-const dockEntry=p(loopX,z0+loopR*2);
-export const VILLA_FLIGHT_DOCK_ENTRY = {...dockEntry,
-  northS:VILLA_FLIGHT_TAXI_NORTH.find(v=>flightDistance(v,dockEntry)<.001)!.s,
-  southS:VILLA_FLIGHT_TAXI_SOUTH.find(v=>flightDistance(v,dockEntry)<.001)!.s};
+const cx = VILLA_FLIGHT_RUNWAY_X;
+
+/** The published ground route of the Willow, read from the private apron
+ * layout: a straight lead-in lane onto the parallel taxiway, north to the
+ * connector, east and onto the runway centre line. Home again it runs the same
+ * corridor backwards and finishes where the aeroplane turns on its main gear. */
+export const VILLA_FLIGHT_TAXI_OUT = flightPath(VILLA_PRIVATE_TAXI_OUT.willow);
+export const VILLA_FLIGHT_TAXI_NORTH = flightPath(VILLA_PRIVATE_TAXI_BACK.willow);
+export const VILLA_FLIGHT_TAXI_SOUTH = flightPath(VILLA_PRIVATE_TAXI_BACK.willow);
+
+/** The hand-back point: where the arriving aeroplane begins its turn on the
+ * main gear, at the end of the way home. */
+const dockEntry = VILLA_PRIVATE_PIVOT.willow.entry;
+const dockS = VILLA_FLIGHT_TAXI_NORTH[VILLA_FLIGHT_TAXI_NORTH.length - 1].s;
+export const VILLA_FLIGHT_DOCK_ENTRY = { ...dockEntry, northS: dockS, southS: dockS };
 
 /** Project onto a short moving window of chainage. The last and first parking
  * lanes overlap: searching the whole guide on every tick would skip its physical U-turn. */
@@ -84,4 +59,4 @@ export const VILLA_FLIGHT_RETURN: readonly Post[] = [
   post(cx-212,-493,73,'North valley','北侧山谷'), post(cx-128,-587,66,'Homeward bend','归航弯道'),
   post(cx-57,-622,55,'Runway in view','跑道在望'), post(cx,-559,48,'Line up','对准跑道'),
 ];
-export const VILLA_FLIGHT_TOUCHDOWN = { x:cx, z:-160 };
+export const VILLA_FLIGHT_TOUCHDOWN = { x: cx, z: VILLA_AIRFIELD_TOUCHDOWN_Z };

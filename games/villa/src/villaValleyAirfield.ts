@@ -7,9 +7,9 @@ import { roundedLoop, type P3 } from './villaVehicleSections.js';
 
 import {
   VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, VILLA_AIRFIELD_OFFSET_X as gridX, VILLA_CONNECTOR_HALF_WIDTH,
-  VILLA_PRIVATE_WALK_PANELS, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX,
+  VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WALK_PANELS, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX,
 } from './villaAirfieldLayout.js';
-import { VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_OUT } from './villaPrivateApron.js';
+import { VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
 
 // The nine old wheels stay on the same apron slabs. Only the private stand and
 // its marked pedestrian approach are available to the visitor.
@@ -84,16 +84,19 @@ function plinth(b:AirportStock) {
     const length=plane?plane.tailZ-plane.noseZ:14;
     stripe(st.x-gridX,st.z,length+2,.18,APRON_Y+.014,0xc4a05d);
   }
-  // The DECLARED taxi-out channels: one flush lead-in line per player stand,
-  // running from the parked tail east along its own lane to the parallel
-  // taxiway, with a hold-short bar on the taxiway's west edge.
+  // The DECLARED lead-in lanes: one flush line per player stand, running from
+  // the parked tail east along its own lane to the apron's east edge, with a
+  // hold-short bar there. The rest of the published route lives on the shared
+  // taxiway and runway, which carry their own markings and are not striped here.
+  const apronEdge=VILLA_AIRFIELD.privateApron.maxX;
   for(const path of Object.values(VILLA_PRIVATE_TAXI_OUT))for(let i=1;i<path.length;i++){
-    const a=path[i-1]!,b=path[i]!,len=Math.hypot(b.x-a.x,b.z-a.z);
+    const a=path[i-1]!,b=path[i]!;
+    if(Math.min(a.x,b.x)>apronEdge)continue;
+    const len=Math.hypot(b.x-a.x,b.z-a.z);
     stripe((a.x+b.x)/2-gridX,(a.z+b.z)/2,len,.18,APRON_Y+.012,0xc4a05d);
   }
   for(const path of Object.values(VILLA_PRIVATE_TAXI_OUT)){
-    const last=path[path.length-1]!;
-    stripe(VILLA_AIRFIELD.taxiway.minX-gridX,last.z,.3,6,APRON_Y+.016,0xe2b66c);
+    stripe(apronEdge-gridX,path[0]!.z,.3,6,APRON_Y+.016,0xe2b66c);
   }
   // The apron service road and the car park: real pavement, eight marked bays.
   const road=VILLA_APRON_SERVICE_ROAD,roadEast=VILLA_APRON_SERVICE_ROAD_EAST,park=VILLA_APRON_CAR_PARK;
