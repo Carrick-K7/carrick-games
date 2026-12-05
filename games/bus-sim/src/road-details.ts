@@ -345,7 +345,10 @@ export function meshFromBuffers(data: MeshData, quality: QualityLevel) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
   if (data.uvs) geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
   if (data.indices) geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
-  const mesh = new THREE.Mesh(geometry, material(data.kind, quality));
+  // 0.8.x A: worker-built buildings arrive as buffers; in facade mode they take the
+  // facade material on the main thread. The default path keeps the generic material.
+  const facadeKind = FACADE_FOR_KIND[data.kind];
+  const mesh = new THREE.Mesh(geometry, facadeMode && facadeKind ? buildingMaterial(data.kind, quality) : material(data.kind, quality));
   mesh.name = data.name;
   return mesh;
 }
