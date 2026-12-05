@@ -107,6 +107,8 @@ function mount(next: BusLineData) {
     void import('./bench-panel.js').then(({ installBenchPanel }) => installBenchPanel({
       getReport: () => scene?.benchReport() ?? { ready: false },
       isReady: () => Boolean(scene?.drivableAt() !== null),
+      getFeel: () => scene?.feelProbe() ?? null,
+      getLive: () => scene?.feelLive() ?? null,
     }));
   }
   announcedStop = '';
@@ -232,6 +234,10 @@ async function bootstrap() {
       },
       guidanceAudit: () => scene?.guidanceAudit() ?? null,
       loadingAudit: () => ({ ...loadingAudit(), scene: scene?.loadingAudit() ?? null }),
+      /** 0.8.4 手感证据：离线四判据探针 / 实时姿态 / 尾灯屏幕矩形。 */
+      feelProbe: () => scene?.feelProbe() ?? Promise.reject(new Error('bus not ready')),
+      feelLive: () => scene?.feelLive() ?? null,
+      tailLampAudit: () => scene?.tailLampAudit() ?? null,
       setMarkingWidthScale: (scale: number) => { const value = scene?.setMarkingWidthScale(scale) ?? null; return value; },
       /** 验收遥测：车速、位置、踏板、门状态直接可读，不依赖 DOM 文本。 */
       telemetry: () => (simulation ? telemetryOf(simulation.snapshot()) : null),
