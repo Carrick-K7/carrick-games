@@ -13,6 +13,7 @@
   - `draw-budget.spec.ts` 通过：默认 high 程序化 35 单元、cam-01 **98 ≤140**、最差 overview（m198-inbound 1500 m）**153 ≤200**；显式 `?shell=glb` high 仍为 35+6 = 41 单元。
   - **10 机位同角度**：默认路径 vs 同构建 `?shell=off`（非 GLB 基线）**10/10 逐字节相同**，draw call 每格一致（98/111/129/106/183/172/175/153/121/107），0 pageerror；`/root/bus-082-evidence/cam-{default,off}` 与 `diff-cam-default.json`。
 - **回退边界**：GLB 加载失败仍重建验收口径的程序化车（前门 4.15 / 中门 −0.70），不挡遮罩；外壳代码和 `public/shell/k8-shell.glb` 保留，没有删除资产。
+- **生产（2026-12-05，catalog 187）**：bus **0.8.2**，revision `7f5d5e8e06aad040c218c73ea8d1617732c00833`，entry generation **58**、sequence **1796449918000**；descriptor **802** 文件，entry SHA-256 `f2941abab4d6b02599091f71efbc5b5ddbc3c0f801d8afb57e8cc860ba4553ba` 与清单一致。**正常打开（无 URL query）**：游戏库 → 深圳公交 → 发车，高画质 follow 一张（`/root/bus-082-evidence/prod/follow-high.png`）；GLB **0 次请求**、0 pageerror、0 console error。
 
 ## 0.8.1：沉浸式界面第二批（暂停菜单 + 设置 + 持久化 + H 全隐）
 
