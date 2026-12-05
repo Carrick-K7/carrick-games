@@ -1,6 +1,7 @@
 import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } from '@carrick/game-sdk/game';
 import { loadBusData, type BusLineData } from './data';
 import { BusScene, type ViewMode } from './scene';
+import { setFacadeMode } from './road-details';
 import { BusSimulation } from './simulation';
 import { BusControls } from './ui';
 import { shellRequestedFromQuery } from './shell-glb';
@@ -66,6 +67,7 @@ export class BusGame extends BaseGame {
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    setFacadeMode(params?.get('facade') === '1');
     this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames, shell: shellRequestedFromQuery(params),
       loadingLabel: `${data.line.name} ${data.line.direction} · ${data.route.stops[0].name} → ${data.route.stops[data.route.stops.length - 1].name}` });
     this.exposeAuditHook();

@@ -76,8 +76,14 @@ function buildingTexture(size: number) {
 const FACADE_FOR_KIND: Partial<Record<MaterialKind, FacadeKind>> = {
   'building-a': 'old-residential', 'building-b': 'tower', 'building-c': 'shop',
 };
-const facadeMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('facade') === '1';
+let facadeMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('facade') === '1';
 const facadeTextureCache = new Map<string, THREE.CanvasTexture>();
+/** 0.8.x A: the shell reads its query at mount; keep the facade switch in the same place. */
+export function setFacadeMode(enabled: boolean) {
+  if (facadeMode === enabled) return;
+  facadeMode = enabled;
+  buildingMaterialCache.clear();
+}
 function facadeTexture(kind: FacadeKind, size: number) {
   const key = `${kind}|${size}`;
   const cached = facadeTextureCache.get(key);
