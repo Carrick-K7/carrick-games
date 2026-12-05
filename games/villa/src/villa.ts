@@ -552,7 +552,8 @@ export class VillaGame extends BaseGame {
   private takeRoadControl() {
     const t=this.state.roadTour,id=this.state.seated;
     if(!isVillaRoadVehicle(id)||!t.active||t.vehicle!==id)return false;
-    cancelVillaRoadTour(t);this.audio.cue('park-cancel');
+    cancelVillaRoadTour(t);this.safetyBrake=false; // A takeover is not a brake pedal. Held steering, gas or brake stays authoritative.
+    this.audio.cue('park-cancel');
     this.message(this.isZhLang()?'已接管，现在由你驾驶。':'You have control.');this.publishState();this.syncUseButton();return true;
   }
   /** One-key parking: hand this car to its own autopilot and drive it home. */
@@ -649,7 +650,9 @@ export class VillaGame extends BaseGame {
   private setTerminal(open: boolean, section?: 'pets'|'vehicles') {
     if (open && (!this.running || this.shellOpen() || this.helpOpen || this.objectDialogOpen() || this.unavailable)) return;
     if (!!this.terminal?.visible !== open) this.audio.cue(open ? 'panel-open' : 'panel-close');
+    const takingOver=!open && this.terminal?.visible && this.state.roadTour.phase==='cancelled' && !this.safetyBrake;
     this.cancelCarAccess(); this.clearInput(); this.unlock();
+    if(takingOver)this.safetyBrake=false;
     if (open) {
       this.mapOpen = false; this.immersive = false; this.mouseLookEnabled = false;
       this.state.scooter.speed = 0; this.state.scooter.handbrake = false;
@@ -826,7 +829,7 @@ export class VillaGame extends BaseGame {
         if(control && park.failed){park.active=false;this.messageFailedPark(id,park.failed);}
         else if(control?.arrived){this.audio.cue('park-arrive');this.message(this.isZhLang()?'已自动泊入车库。':'Parked itself back in the garage.');}
         const interlock=this.roadDoorOpen(id)||this.roadDoorProgress(id)>0||this.exitCarAt!==Infinity;
-        input=control && park.active ? control.input : {throttle:interlock?0:forward,steer:side,brake:brake||interlock,
+        input=control && park.active ? control.input : {throttle:interlock?0:forward,steer:side,brake:!enabled||this.safetyBrake||interlock,
           handbrake:handbrake || (this.state.roadTour.phase==='arrived' && !manual)};
         this.roadSpec(id).advance(car,input,dt,this.roadObstacles(id));
       }
@@ -1012,7 +1015,8 @@ export class VillaGame extends BaseGame {
     const data = this.canvas.dataset, pub = this.telemetry;
     const px = +this.position.x.toFixed(3), py = +this.position.y.toFixed(3), pz = +this.position.z.toFixed(3);
     pub.setJson(data, 'villaPosition', `${px},${py},${pz}`, () => ({ x: px, y: py, z: pz }));
-    pub.set(data, 'villaFloor', this.state.seated==='plane'?'air':String(villaFloor(this.position.y) + 1));
+    const inRoadCab=isVillaRoadVehicle(this.state.seated);
+    pub.set(data, 'villaFloor', this.state.seated==='plane'?'air':inRoadCab?'road':String(villaFloor(this.position.y) + 1));
     pub.set(data, 'villaRoom', this.location().id);
     pub.set(data, 'villaRenderer', this.unavailable ? 'unavailable' : 'webgl');
     pub.set(data, 'villaMap', String(this.mapOpen));
@@ -1101,7 +1105,7 @@ export class VillaGame extends BaseGame {
     pub.set(data, 'villaUseFeedback', this.time < this.toastUntil ? this.toast : '');
     // The same CSS/logical rectangles drive drawing and input, never shadow geometry.
     const safe = this.safe(), gp = this.groundPosition(), gr = this.location(), sc = this.uiScale(), zh = this.isZhLang();
-    const utilSig = `${this.width},${this.height},${sc},${safe.top},${safe.right},${safe.bottom},${safe.left},${zh},${this.touchMode},${this.state.snookerActive},${villaFloor(gp.y)},${gr.id}`;
+    const utilSig = `${this.width},${this.height},${sc},${safe.top},${safe.right},${safe.bottom},${safe.left},${zh},${this.touchMode},${this.state.snookerActive},${this.state.seated==='plane'?'air':inRoadCab?'road':villaFloor(gp.y)},${gr.id}`;
     pub.setJson(data, 'villaUtilities', utilSig, () => this.utilityButtons());
     const btnSig = `${utilSig},${this.state.roadTour.active},${this.state.flight.autopilot},${this.state.badminton.phase},${this.immersive},${this.state.seated ?? ''},${this.state.relaxSeatId ?? ''},${this.inElevator()},${this.state.elevator.target},${this.state.outdoor.camping.carried},${activeHotspotId}`;
     pub.setJson(data, 'villaButtons', btnSig, () => this.buttons());
@@ -1139,7 +1143,7 @@ export class VillaGame extends BaseGame {
     const p = this.groundPosition(), room = this.location();
     const location = this.state.snookerActive ? (zh ? '斯诺克厅' : 'Snooker') : (zh ? room.zh : room.name);
     const map: Button = { id: 'map', x, y: locationY, w: locationWidth, h: size,
-      label: this.state.seated==='plane' ? `${compact?(zh?'航图':'Fly'):location} ▾` : compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
+      label: this.state.seated==='plane' ? `${compact?(zh?'航图':'Fly'):location} ▾` : isVillaRoadVehicle(this.state.seated) ? `${compact?(zh?'地图':'Map'):location} ▾` : compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
     const snooker = this.touchMode && this.state.snookerActive;
     const w = (snooker ? 44 : compact ? 76 : 118) * s;
     const rowX = shellLeft - gap - w;

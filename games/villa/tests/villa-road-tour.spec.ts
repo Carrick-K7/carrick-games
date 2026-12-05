@@ -83,7 +83,7 @@ async function board(page: Page, id: Car, touch = false) {
   const shut = await page.evaluate(id => {
     const { g, tick, rig, state } = (window as any).journey, door = rig(id).door, d = state(id).distance;
     for (let i = 0; i < 100 && (door.rotation.y !== 0 || g.transition); i++) tick();
-    return { angle: door.rotation.y, added: state(id).distance - d, speed: state(id).speed };
+    return { angle: Math.abs(door.rotation.y), added: state(id).distance - d, speed: state(id).speed };
   }, id);
   expect(shut).toEqual({ angle: 0, added: 0, speed: 0 });
 }
@@ -251,7 +251,7 @@ test.describe('phone cabin navigation', () => {
       await useRoute(page, 'estate', 'touch'); const first = await ride(page, 'suv', 'east-leg'); onSurvey(first.samples);
       await page.locator('button[data-villa-use]').tap(); // A moving passenger cannot step onto the roadway.
       expect(await page.evaluate(() => { const f = (window as any).journey; f.tick(); f.checkSeat('suv');
-        return [f.g.state.roadTour.active, f.rig('suv').door.rotation.y, f.g.exitCarAt === Infinity]; })).toEqual([true, 0, true]);
+        return [f.g.state.roadTour.active, Math.abs(f.rig('suv').door.rotation.y), f.g.exitCarAt === Infinity]; })).toEqual([true, 0, true]);
       // The active cabin shortcut means Take over. Use the separate Terminal HUD button to actually change course.
       const pt = await page.evaluate(() => {
         const f = (window as any).journey; f.draw(); const c = f.g.canvas, b = JSON.parse(c.dataset.villaButtons).find((b: {id:string}) => b.id === 'terminal'), r = c.getBoundingClientRect();

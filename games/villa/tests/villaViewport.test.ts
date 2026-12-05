@@ -88,6 +88,7 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
   it('the native cabin navigation hitbox fits beside driving controls, not over the shell or native Exit',()=>{
     for(const {width,height,safe} of VIEWPORTS)for(const touch of [false,true]){
       const buttons=hud(width,height,safe,touch,false,false,'car').buttons(),nav=buttons.find(b=>b.id==='road-nav')!,circle=villaUseCircle(width,height,1,false,safe);
+      expect(buttons.find(b=>b.id==='map')?.label).not.toMatch(/[123]F/); // road elevation is not a storey
       expect(nav.w).toBeGreaterThanOrEqual(44);expect(nav.h).toBeGreaterThanOrEqual(44);
       expect(nav.x).toBeGreaterThanOrEqual(safe.left);expect(nav.y).toBeGreaterThanOrEqual(safe.top);
       expect(nav.x+nav.w).toBeLessThanOrEqual(width-safe.right);expect(nav.y+nav.h).toBeLessThanOrEqual(height-safe.bottom);

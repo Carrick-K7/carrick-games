@@ -146,6 +146,14 @@ describe('actual actionable inventory and shared dispatch', () => {
     g.setTerminal(true);expect(g.state.driving.speed).toBe(22);expect(typeof g.beginRoadNavigation('airport')).toBe('string');
     expect(g.state.roadTour.active).toBe(false);expect(g.terminal.visible).toBe(true);expect(g.state.driving.speed).toBe(22);
   });
+  it.each(['g','panel','steer'])('%s takes over a rolling car without an unsolicited stop or a velocity snap',route=>{
+    const f=fixture(),g=f.game,car=g.state.driving;g.state.seated='car';f.key('g');f.target('villaCarRoute','estate').click();
+    for(let i=0;i<60;i++)g.update(.05);expect(g.state.roadTour.active).toBe(true);const before=car.speed;expect(before).toBeGreaterThan(2);
+    if(route==='panel'){f.key('p');f.target('villaTerminalTab','vehicles').click();f.target('villaCarTakeover').click();}
+    else if(route==='steer')f.key('d');else f.key('g');
+    expect(car.speed).toBe(before);g.update(.05);expect(g.state.roadTour.phase).toBe('cancelled');expect(g.terminal.visible).toBe(false);
+    expect(car.handbrake).toBe(false);expect(car.speed).toBeLessThan(before);expect(car.speed).toBeGreaterThan(before-.1); // only the drivetrain's ordinary coast drag
+  });
   it('starts a new cleaner tour on restart, never on Home or a local clock change',()=>{
     const f=fixture(), reset=vi.fn();f.game.scene.resetVacuum=reset;
     f.key('h');f.game.activate('time');expect(reset).not.toHaveBeenCalled();
