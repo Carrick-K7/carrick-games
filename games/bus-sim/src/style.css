@@ -733,7 +733,7 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .settings-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 0 0 6px; padding: 0; }
 .settings-keys div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 20px; color: #6b7280; }
 .settings-keys dt { margin: 0; font-weight: 600; color: #111315; font-variant-numeric: tabular-nums; }
-.settings-keys dd { margin: 0; text-align: right; }
+.settings-keys dd { margin: 0; color: #6b7280; font-size: 12px; font-weight: 400; line-height: 20px; text-align: right; overflow-wrap: normal; }
 .settings-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .settings-choice > span:first-child { flex: 1 1 auto; }
 .settings-choice button { min-height: 34px; padding: 0 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #6b7280; font-size: 14px; cursor: pointer; }
@@ -741,5 +741,5 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 .settings-back { flex: 0 0 auto; margin-top: 8px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6b7280; font-size: 14px; text-align: left; }
 @media (max-width: 760px) {
   .bus-dashboard .settings-card { width: calc(100% - 24px); padding: 18px 16px 14px; max-height: calc(100% - 24px); }
-  .settings-keys { grid-template-columns: 1fr; }
+  .bus-dashboard .settings-keys { grid-template-columns: 1fr; }
 }
