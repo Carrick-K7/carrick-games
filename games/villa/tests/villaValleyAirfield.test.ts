@@ -4,7 +4,8 @@ import { APRON_Y, addVillaValleyAirfield, VILLA_AIRFIELD_STANDS, VILLA_AIRFIELD_
 import { VILLA_ESTATE_BOUNDS } from '../src/villaEstateLayout.js';
 import { VILLA_AIRFIELD as field, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX as xGrid, villaAirfieldPavementContains,
   VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_BRANCHES,
-  VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_CLEARANCE, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WING_HEADROOM,
+  VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_BACK, VILLA_PRIVATE_TAXI_CLEARANCE,
+  VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WING_HEADROOM,
   villaPrivateWingUnderside } from '../src/villaAirfieldLayout.js';
 
 const scene=new THREE.Scene(),parts:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]=[];
@@ -28,7 +29,8 @@ describe('the static regional airport outside the eastern fence',()=>{
     }
     // The field now carries a 900 m runway, a full-length parallel taxiway, five
     // connectors, a private apron with five marked stands, a six metre promenade,
-    // an apron service road and a car park: 18,291 submitted triangles.
+    // an apron service road and a car park, all submitted in under 19,000
+    // triangles.
     expect(invalid).toBe(0);expect(count).toBeLessThan(19_000);expect(air.children.every(o=>o instanceof THREE.Group)).toBe(true);
   });
   it('grounds three physically different parked planes on nine gear bearings, leaving clear space between wing and nose gear',()=>{
@@ -100,52 +102,86 @@ describe('the static regional airport outside the eastern fence',()=>{
         const t=q/p;if(p<0){if(t>t1)return false;if(t>t0)t0=t;}else{if(t<t0)return false;if(t<t1)t1=t;}}
       return true;};
     /** The region an aircraft sweeps: its body and its FULL wingspan, driven
-     * along the declared taxi-out path of the wheel-contact reference point.
-     * The same sweep widened by the stated margin is the reserved channel. */
+     * along the declared route of the wheel-contact reference point. The route
+     * is checked SEGMENT BY SEGMENT, because a single box round the whole
+     * journey would claim the whole airfield. The same sweep widened by the
+     * stated margin is the reserved channel. */
     const sweepOf=(k:(typeof KINDS)[number],margin:number)=>{
-      const a=ac(k),path=VILLA_PRIVATE_TAXI_OUT[k],boxes:Rect[]=[];
-      for(let i=1;i<path.length;i++){const p=path[i-1]!,q=path[i]!,dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+      const a=ac(k),boxes:Rect[]=[];
+      for(const path of [VILLA_PRIVATE_TAXI_OUT[k],VILLA_PRIVATE_TAXI_BACK[k]])for(let i=1;i<path.length;i++){
+        const p=path[i-1]!,q=path[i]!,dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz);if(len<1e-6)continue;const ux=dx/len,uz=dz/len;
         const pts:{x:number;z:number}[]=[];
         for(const t of [-a.tailZ,-a.noseZ])for(const s of [-(a.halfSpan+margin),a.halfSpan+margin])
           pts.push({x:p.x+ux*t+uz*s,z:p.z+uz*t-ux*s});
         boxes.push({minX:Math.min(...pts.map(v=>v.x)),maxX:Math.max(...pts.map(v=>v.x)),minZ:Math.min(...pts.map(v=>v.z)),maxZ:Math.max(...pts.map(v=>v.z))});}
-      return {minX:Math.min(...boxes.map(r=>r.minX)),maxX:Math.max(...boxes.map(r=>r.maxX)),minZ:Math.min(...boxes.map(r=>r.minZ)),maxZ:Math.max(...boxes.map(r=>r.maxZ))};};
+      return boxes;};
+    /** The swing an arriving aeroplane makes while it turns on its main gear:
+     * a circle about that gear, whose radius is the largest distance from the
+     * gear to any point of the airframe. */
+    const pivotOf=(k:(typeof KINDS)[number])=>{const p=VILLA_PRIVATE_PIVOT[k];return {x:p.x,z:p.z,r:p.radius};};
+    const circleHitsRect=(c:{x:number;z:number;r:number},r:Rect)=>{
+      const dx=Math.max(r.minX-c.x,0,c.x-r.maxX),dz=Math.max(r.minZ-c.z,0,c.z-r.maxZ);
+      return dx*dx+dz*dz<=c.r*c.r;};
+    const circleGap=(c:{x:number;z:number;r:number},r:Rect)=>{
+      const dx=Math.max(r.minX-c.x,0,c.x-r.maxX),dz=Math.max(r.minZ-c.z,0,c.z-r.maxZ);
+      return Math.hypot(dx,dz)-c.r;};
     const PROMENADE:Rect={minX:VILLA_PRIVATE_PROMENADE.minX,maxX:VILLA_PRIVATE_PROMENADE.maxX,minZ:VILLA_PRIVATE_PROMENADE.minZ,maxZ:VILLA_PRIVATE_PROMENADE.maxZ};
     const branch=(name:string)=>VILLA_PRIVATE_BRANCHES[name as keyof typeof VILLA_PRIVATE_BRANCHES];
     const OWN:{willow:string[];skylark:string[];g650:string[]}={willow:['willowRun','willowApproach'],skylark:['skylarkRun','skylarkApproach'],g650:['g650Run','g650Approach']};
     const allPaths=[PROMENADE,branch('kerb'),...Object.keys(VILLA_PRIVATE_BRANCHES).filter(n=>n!=='kerb').map(branch)];
-    let tightest=Infinity,tightestChannel=Infinity,tightestWhere='';
+    let tightest=Infinity,tightestChannel=Infinity,tightestWhere='',pivotTightest=Infinity,pivotWhere='';
     for(const k of KINDS){
-      const stand=st(k),a=ac(k),sweep=sweepOf(k,0),channel=sweepOf(k,VILLA_PRIVATE_TAXI_CLEARANCE),path=VILLA_PRIVATE_TAXI_OUT[k];
-      const note=(what:string)=>{if(gap(sweep,what as unknown as Rect)<tightest){tightest=gap(sweep,what as unknown as Rect);tightestWhere=k+' -> '+(what as Rect).id;}};
+      const stand=st(k),a=ac(k),sweeps=sweepOf(k,0),channels=sweepOf(k,VILLA_PRIVATE_TAXI_CLEARANCE),pivot=pivotOf(k);
       // The declared route itself never runs across a painted path.
-      for(let i=1;i<path.length;i++)for(const panel of allPaths)expect(segHitsRect(path[i-1]!,path[i]!,panel),`${k} route crosses the walkway`).toBe(false);
+      for(const route of [VILLA_PRIVATE_TAXI_OUT[k],VILLA_PRIVATE_TAXI_BACK[k]])
+        for(let i=1;i<route.length;i++)for(const panel of allPaths)expect(segHitsRect(route[i-1]!,route[i]!,panel),`${k} route crosses the walkway`).toBe(false);
+      const through=[PROMENADE,branch('kerb'),...Object.keys(VILLA_PRIVATE_BRANCHES).filter(n=>n!=='kerb'&&!OWN[k].includes(n)).map(branch)];
       // The swept body and wingspan touch no other stand, no car park, no
       // through-walk and no building; the declared channel keeps its margin.
-      for(const other of VILLA_PRIVATE_STANDS.filter(s=>s.id!==stand.id)){
-        expect(hits(sweep,other),`${k} sweep hits ${other.id}`).toBe(false);
-        expect(hits(channel,other),`${k} channel hits ${other.id}`).toBe(false);
-        if(gap(sweep,other)<tightest){tightest=gap(sweep,other);tightestWhere=k+' -> '+other.id;}
-        tightestChannel=Math.min(tightestChannel,gap(channel,other));}
-      const through=[PROMENADE,branch('kerb'),...Object.keys(VILLA_PRIVATE_BRANCHES).filter(n=>n!=='kerb'&&!OWN[k].includes(n)).map(branch)];
+      for(let s=0;s<sweeps.length;s++){
+        const sweep=sweeps[s]!,channel=channels[s]!;
+        for(const other of VILLA_PRIVATE_STANDS.filter(o=>o.id!==stand.id)){
+          expect(hits(sweep,other),`${k} sweep hits ${other.id}`).toBe(false);
+          expect(hits(channel,other),`${k} channel hits ${other.id}`).toBe(false);
+          if(gap(sweep,other)<tightest){tightest=gap(sweep,other);tightestWhere=k+' -> '+other.id;}
+          tightestChannel=Math.min(tightestChannel,gap(channel,other));}
+        for(const panel of through){
+          expect(hits(sweep,panel),`${k} sweep crosses the walkway`).toBe(false);
+          expect(hits(channel,panel),`${k} channel crosses the walkway`).toBe(false);
+          if(gap(sweep,panel)<tightest){tightest=gap(sweep,panel);tightestWhere=k+' -> walkway';}
+          tightestChannel=Math.min(tightestChannel,gap(channel,panel));}
+        for(const park of [VILLA_APRON_CAR_PARK,...VILLA_APRON_CAR_PARK.bays]){
+          expect(hits(sweep,park),`${k} sweep hits the car park`).toBe(false);
+          expect(hits(channel,park),`${k} channel hits the car park`).toBe(false);
+          if(gap(sweep,park)<tightest){tightest=gap(sweep,park);tightestWhere=k+' -> car park';}
+          tightestChannel=Math.min(tightestChannel,gap(channel,park));}
+        for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST])expect(hits(sweep,road),`${k} sweep hits the service road`).toBe(false);
+        for(const o of VILLA_AIRFIELD_OBSTACLES){
+          expect(hits(sweep,o),`${k} sweep hits ${o.id}`).toBe(false);
+          expect(hits(channel,o),`${k} channel hits ${o.id}`).toBe(false);
+          if(gap(sweep,o)<tightest){tightest=gap(sweep,o);tightestWhere=k+' -> '+o.id;}}}
+      // The MANOEUVRE sweep: the swing an arriving aeroplane makes while it
+      // turns on its main gear. It may cross this aeroplane's OWN boarding
+      // branch, because the aeroplane only moves when the player is in the
+      // cockpit and nobody is on the walk then; it may cross nothing else.
+      for(const other of VILLA_PRIVATE_STANDS.filter(o=>o.id!==stand.id)){
+        expect(circleHitsRect(pivot,other),`${k} pivot hits ${other.id}`).toBe(false);
+        if(circleGap(pivot,other)<pivotTightest){pivotTightest=circleGap(pivot,other);pivotWhere=k+' -> '+other.id;}}
       for(const panel of through){
-        expect(hits(sweep,panel),`${k} sweep crosses the walkway`).toBe(false);
-        expect(hits(channel,panel),`${k} channel crosses the walkway`).toBe(false);
-        if(gap(sweep,panel)<tightest){tightest=gap(sweep,panel);tightestWhere=k+' -> walkway';}
-        tightestChannel=Math.min(tightestChannel,gap(channel,panel));}
+        expect(circleHitsRect(pivot,panel),`${k} pivot crosses the walkway`).toBe(false);
+        if(circleGap(pivot,panel)<pivotTightest){pivotTightest=circleGap(pivot,panel);pivotWhere=k+' -> walkway';}}
       for(const park of [VILLA_APRON_CAR_PARK,...VILLA_APRON_CAR_PARK.bays]){
-        expect(hits(sweep,park),`${k} sweep hits the car park`).toBe(false);
-        expect(hits(channel,park),`${k} channel hits the car park`).toBe(false);
-        if(gap(sweep,park)<tightest){tightest=gap(sweep,park);tightestWhere=k+' -> car park';}
-        tightestChannel=Math.min(tightestChannel,gap(channel,park));}
-      for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST])expect(hits(sweep,road),`${k} sweep hits the service road`).toBe(false);
+        expect(circleHitsRect(pivot,park),`${k} pivot hits the car park`).toBe(false);
+        if(circleGap(pivot,park)<pivotTightest){pivotTightest=circleGap(pivot,park);pivotWhere=k+' -> car park';}}
+      for(const road of [VILLA_APRON_SERVICE_ROAD,VILLA_APRON_SERVICE_ROAD_EAST])expect(circleHitsRect(pivot,road),`${k} pivot hits the service road`).toBe(false);
       for(const o of VILLA_AIRFIELD_OBSTACLES){
-        expect(hits(sweep,o),`${k} sweep hits ${o.id}`).toBe(false);
-        expect(hits(channel,o),`${k} channel hits ${o.id}`).toBe(false);
-        if(gap(sweep,o)<tightest){tightest=gap(sweep,o);tightestWhere=k+' -> '+o.id;}}
+        expect(circleHitsRect(pivot,o),`${k} pivot hits ${o.id}`).toBe(false);
+        if(circleGap(pivot,o)<pivotTightest){pivotTightest=circleGap(pivot,o);pivotWhere=k+' -> '+o.id;}}
+      // Only this stand's OWN boarding branch may lie inside its own swing.
+      expect(OWN[k].map(branch).some(p=>circleHitsRect(pivot,p)),`${k} has no boarding branch inside its own pivot`).toBe(true);
       // Only this stand's OWN boarding branch may lie inside its own sweep: the
       // passenger boards inside the wingspan, which no layout can avoid.
-      expect(OWN[k].map(branch).some(p=>hits(sweep,p)),`${k} has no boarding branch inside its own sweep`).toBe(true);
+      expect(OWN[k].map(branch).some(p=>sweeps.some(s=>hits(s,p))),`${k} has no boarding branch inside its own sweep`).toBe(true);
       // No fuselage presses on the walkway.
       const fuselage:Rect={minX:stand.x-a.tailZ,maxX:stand.x-a.noseZ,minZ:stand.z-a.fuselageHalf,maxZ:stand.z+a.fuselageHalf};
       for(const panel of allPaths)expect(hits(fuselage,panel),`${k} fuselage presses on the walkway`).toBe(false);
@@ -167,10 +203,13 @@ describe('the static regional airport outside the eastern fence',()=>{
           for(const panel of allPaths)expect(polyHitsRect(poly,panel),`${k} tailplane at ${underside.toFixed(2)} m hangs over the walkway`).toBe(false);}}
     }
     // Measured on this layout: the tightest clearance of a swept body and
-    // wingspan to anything it may not touch is 2.665 m (the Willow's sweep to
-    // the Skylark's reserved envelope and to the car park); with the stated
-    // 1.5 m channel margin the same pair stands 1.165 m apart.
+    // wingspan to anything it may not touch is 2.7 m (the Willow's lane to the
+    // Skylark's reserved envelope and to the car park); with the stated 1.5 m
+    // channel margin the same pair stands 1.2 m apart.
     expect(tightest).toBeGreaterThan(2.6);expect(tightestChannel).toBeGreaterThan(1.1);
-    if(process.env.VILLA_AIRPORT_AUDIT)console.info('taxi-out sweep',{tightest,tightestWhere,tightestChannel});
+    // The manoeuvre sweep keeps a full metre of daylight behind the grand
+    // tourer's swing, which is why the promenade sits half a metre further west.
+    expect(pivotTightest).toBeGreaterThan(1.0);
+    if(process.env.VILLA_AIRPORT_AUDIT)console.info('taxi-out sweep',{tightest,tightestWhere,tightestChannel,pivotTightest,pivotWhere});
   });
 });
