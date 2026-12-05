@@ -172,7 +172,9 @@ async function bootstrap() {
       event.preventDefault();
       if (controls?.isStartScreenOpen()) { controls.beginDriving(); if (simulation) updateHud(simulation.snapshot(), true); return; }
       if (simulation?.snapshot().doors.interlock && !simulation.snapshot().running) controls?.notifyInterlock();
-      simulation?.toggle(); if (simulation) updateHud(simulation.snapshot(), true);
+      simulation?.toggle();
+      if (simulation?.snapshot().running) controls?.showDriveScreen(); else controls?.showPauseScreen();
+      if (simulation) updateHud(simulation.snapshot(), true);
     }
     else if (key === 'r') { simulation?.reset(); scene?.resetPerformance(); controls?.setView('follow'); if (simulation) updateHud(simulation.snapshot(), true); }
     else if (key === 'o' || key === 'p') { event.preventDefault(); simulation?.operateDoors(key === 'o' ? 'open' : 'close'); if (simulation) updateHud(simulation.snapshot(), true); }

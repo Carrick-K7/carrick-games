@@ -212,7 +212,9 @@ export class BusGame extends BaseGame {
       if (this.controls?.isStartScreenOpen()) { this.controls.beginDriving(); this.updateHud(); return; }
       const snapshot = this.simulation?.snapshot();
       if (snapshot?.doors.interlock && !snapshot.running) this.controls?.notifyInterlock();
-      this.simulation?.toggle(); this.pauseSource = null; this.updateHud();
+      this.simulation?.toggle(); this.pauseSource = null;
+      if (this.simulation?.snapshot().running) this.controls?.showDriveScreen(); else this.controls?.showPauseScreen();
+      this.updateHud();
     }
     else if (key === 'r') { this.simulation?.reset(); this.scene?.resetPerformance(); this.controls?.setView('follow'); this.updateHud(); }
     else if (['1', '2', '3'].includes(event.key)) this.controls?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
