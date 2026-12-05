@@ -29,7 +29,10 @@ export function addVillaFencePost(b: VillaModelBuilder, x: number, y: number, z:
 }
 export function addVillaFenceRail(b: VillaModelBuilder, a: P3, c: P3, wood: THREE.Material) {
   const run = Math.hypot(c[0] - a[0], c[2] - a[2]), rise = c[1] - a[1];
-  const stations = [[0, .023, .034], [.053, .023, .034], [.061, .032, .046], [run - .061, .032, .046], [run - .053, .023, .034], [run, .023, .034]];
+  // The narrowed tenon and its shoulder both sit inside the post (half-width .060),
+  // so one tapered station per end carries the same visible board as the former
+  // three: the full section is reached exactly at the post face, .061 along.
+  const stations = [[0, .023, .034], [.061, .032, .046], [run - .061, .032, .046], [run, .023, .034]];
   const m = new NatureMesh();
   m.skin([[[0, 0, 0]], ...stations.map(([t, w, h]) => corners(w, h, .009).reverse().map(([x, y]): P3 => [x, y + rise * t / run, t])), [[0, rise, run]]]);
   b.geometry(sawn(m,true,a[0]*.37+a[2]*.85+a[1]*4.9), wood, a, [0, Math.atan2(c[0] - a[0], c[2] - a[2]), 0]);

@@ -3,8 +3,8 @@ import {describe,it,expect,afterEach,vi} from 'vitest';
 import {cutInteriorFloor,villaFloorTrade} from '../src/villaInteriorFlooring.js';
 import {wetWallPanel,faceInteriorWalls,roomFinishes} from '../src/villaRoomLining.js';
 import {chartMillStock,bindMillMaterial,insideOccupiedFabric} from '../src/villaMillFinish.js';
-import {interiorSwatches,ROOM_FINISH_DATA} from '../src/villaInteriorSurfaces.js';
-import {VILLA_INTERIOR_SWATCHES} from '../src/villaInteriorSwatchData.js';
+import {interiorSwatches,bindRoomSurfaces,ROOM_FINISH_DATA,ROOM_NORMAL_SCALE} from '../src/villaInteriorSurfaces.js';
+import {VILLA_INTERIOR_SWATCHES,VILLA_INTERIOR_SWATCH_NORMALS} from '../src/villaInteriorSwatchData.js';
 import {VillaModelBuilder} from '../src/villaModel.js';
 import {VILLA_BLOCKS} from '../src/villaWorld.js';
 
@@ -56,5 +56,59 @@ describe('indoor material construction, not a replacement render',()=>{
     const [o,t,p]=imgs;[o!.naturalWidth,o!.naturalHeight]=ROOM_FINISH_DATA.oak;o!.onload!();t!.naturalWidth=t!.naturalHeight=1;t!.onload!();const late=p!.onload!;s.dispose();s.dispose();late();
     expect(await s.ready).toEqual({oak:'decoded',limestone:'failed',plaster:'cancelled'});expect(cb).toHaveBeenCalledTimes(1);expect(ctx.drawImage).toHaveBeenCalledTimes(1);events.forEach(f=>expect(f).toHaveBeenCalledTimes(1));
     const mat=new THREE.MeshStandardMaterial();bindMillMaterial(mat,s.maps.oak,'oak');expect(mat.customProgramCacheKey()).toContain('domestic-workpiece');mat.dispose();
+  });
+  it('never allocates a normal map on the software path and binds a linear relief map on the hardware path',()=>{
+    const urls:string[]=[];const fills:string[]=[];
+    class Img{naturalWidth=0;naturalHeight=0;decoding='';onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(url:string){urls.push(url);}}
+    class Ctx{fillStyle='';fillRect(_x:number,_y:number,_w:number,_h:number){fills.push(this.fillStyle);}drawImage=vi.fn();}
+    const ctx=new Ctx();vi.stubGlobal('Image',Img);vi.stubGlobal('document',{createElement:()=>({width:0,height:0,getContext:()=>ctx})});
+    const cb=vi.fn();
+    // The software rasterizer must not request, allocate, upload or bind a relief map.
+    const software=interiorSwatches(cb,p=>p,{normals:false});
+    expect(urls).toEqual(Object.values(VILLA_INTERIOR_SWATCHES));
+    expect(software.normalMaps).toBeNull();
+    const scene=new THREE.Scene(),mat=new THREE.MeshStandardMaterial();
+    mat.userData.villaInteriorFinish='oak';scene.add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),mat));
+    bindRoomSurfaces(scene,software.maps,software.normalMaps);
+    expect(mat.normalMap).toBeNull();
+    expect(mat.map).toBe(software.maps.oak);
+    expect(fills).not.toContain('rgb(128,128,255)');
+    software.dispose();
+    // The hardware path loads the relief maps, keeps them linear and binds them.
+    const requested=urls.length;
+    const hardware=interiorSwatches(cb,p=>p,{normals:true});
+    expect(urls.slice(requested)).toEqual([...Object.values(VILLA_INTERIOR_SWATCHES),...Object.values(VILLA_INTERIOR_SWATCH_NORMALS)]);
+    expect(hardware.normalMaps).not.toBeNull();
+    expect(hardware.normalMaps!.oak.colorSpace).toBe(THREE.NoColorSpace);
+    expect(hardware.normalMaps!.oak.wrapS).toBe(THREE.RepeatWrapping);
+    const relief=new THREE.MeshStandardMaterial();relief.userData.villaInteriorFinish='oak';
+    const reliefScene=new THREE.Scene();reliefScene.add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),relief));
+    bindRoomSurfaces(reliefScene,hardware.maps,hardware.normalMaps);
+    expect(relief.normalMap).toBe(hardware.normalMaps!.oak);
+    expect(relief.normalScale.x).toBeCloseTo(ROOM_NORMAL_SCALE.oak,6);
+    expect(relief.normalScale.y).toBeCloseTo(ROOM_NORMAL_SCALE.oak,6);
+    expect(fills).toContain('rgb(128,128,255)'); // a flat, identity normal until the map decodes
+    hardware.dispose();
+  });
+  it('leaves the room usable when a relief map fails to decode',async()=>{
+    const imgs:Img[]=[];
+    class Img{naturalWidth=0;naturalHeight=0;decoding='';onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(url:string){imgs.push(this);}}
+    class Ctx{fillStyle='';fillRect(_x:number,_y:number,_w:number,_h:number){}drawImage=vi.fn();}
+    const ctx=new Ctx();vi.stubGlobal('Image',Img);vi.stubGlobal('document',{createElement:()=>({width:0,height:0,getContext:()=>ctx})});
+    const cb=vi.fn(),s=interiorSwatches(cb,p=>p,{normals:true});
+    const [oak,limestone,plaster]=imgs;
+    [oak!.naturalWidth,oak!.naturalHeight]=ROOM_FINISH_DATA.oak;oak!.onload!();
+    [limestone!.naturalWidth,limestone!.naturalHeight]=ROOM_FINISH_DATA.limestone;limestone!.onload!();
+    [plaster!.naturalWidth,plaster!.naturalHeight]=ROOM_FINISH_DATA.plaster;plaster!.onload!();
+    for(const img of imgs.slice(3))img.onerror!();
+    expect(await s.ready).toEqual({oak:'decoded',limestone:'decoded',plaster:'decoded','oak-normal':'failed','limestone-normal':'failed','plaster-normal':'failed'});
+    const mat=new THREE.MeshStandardMaterial();mat.userData.villaInteriorFinish='plaster';
+    const scene=new THREE.Scene();scene.add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),mat));
+    bindRoomSurfaces(scene,s.maps,s.normalMaps);
+    // The failed map keeps its flat fallback: the room still renders, unchanged.
+    expect(mat.normalMap).toBe(s.normalMaps!.plaster);
+    expect((mat.normalMap!.image as HTMLCanvasElement).width).toBe(128);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(3);
+    s.dispose();
   });
 });
