@@ -7,13 +7,14 @@ import { VILLA_AIRFIELD as FIELD, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_PIVOT, V
 import { VILLA_FLIGHT_LAND_BOUNDS, villaFlightGroundHeight } from './villaDownlandRelief.js';
 import { villaExecutiveObstacleFloor } from './villaExecutiveFlightClearance.js';
 import { EXECUTIVE_FLIGHT_PROFILE as skylark } from './villaExecutiveFlightProfile.js';
+import { GRAND_JET_FLIGHT_PROFILE as grand } from './villaGrandJetFlightProfile.js';
 import { villaAlpineSurfaceHeight } from './villaAlpineRetreatRange.js';
 import { VILLA_FLIGHT_DOCK_ENTRY, VILLA_FLIGHT_RETURN, VILLA_FLIGHT_RUNWAY_X as CX, VILLA_FLIGHT_SCENIC, VILLA_FLIGHT_TAXI_NORTH,
   VILLA_FLIGHT_TAXI_OUT, VILLA_FLIGHT_TAXI_SOUTH, VILLA_FLIGHT_TOUCHDOWN, flightAngle, flightBearing,
   flightDistance, flightTrackTarget, limit, type FlightPoint } from './villaFlightRoute.js';
 
 export type VillaFlightPhase = 'parked'|'taxi'|'roll'|'takeoff'|'scenic'|'return'|'approach'|'landing'|'parking';
-export type VillaAircraftId = 'willow' | 'skylark';
+export type VillaAircraftId = 'willow' | 'skylark' | 'g650';
 export interface VillaFlightState extends FlightPoint {
   readonly aircraft: VillaAircraftId;
   /** Actual normalized shaft speed vs retained power lever, accumulated fan
@@ -59,12 +60,12 @@ const willow = {
   maxSpeed:36, rotation:13.1, taxiSpeed:4, taxiCap:5, turnRadius:2.20, maxBank:.64, bankRate:2.25, turnLift:19.5,
   cruise:31, returnSpeed:23.2, airIdle:12, settleSpeed:23, approachSpeed:16, spoolRate:0, scenicCapture:55, returnCapture:37,
 } as const;
-const profile = (s:VillaFlightState) => s.aircraft==='skylark' ? skylark : willow;
+const profile = (s:VillaFlightState) => s.aircraft==='skylark' ? skylark : s.aircraft==='g650' ? grand : willow;
 export function villaFlightControls(forward:number,side:number,throttleUp:boolean,throttleDown:boolean,brake=false):VillaFlightInput {
   return {pitch:axis(forward),bank:axis(side),power:Number(!!throttleUp)-Number(!!throttleDown),brake};
 }
 export function createVillaFlight(aircraft:VillaAircraftId='willow'):VillaFlightState {
-  const stand=aircraft==='skylark'?skylark.stand:PAD;
+  const stand=aircraft==='skylark'?skylark.stand:aircraft==='g650'?grand.stand:PAD;
   return {aircraft,engineSpool:0,fanAngle:0,gearExtension:1,x:stand.x,y:FIELD.pavementY,z:stand.z,groundY:FIELD.pavementY,heading:stand.heading,pitch:0,bank:0,
     speed:0,verticalSpeed:0,throttle:0,airborne:false,autopilot:false,phase:'parked',flights:0,landings:0,
     leg:0,distance:0,propAngle:.54,wheelAngle:0,noseWheelAngle:0,stickPitch:0,stickBank:0,steer:0,assist:'none',
@@ -168,7 +169,7 @@ function finishParking(s:VillaFlightState) {
  * a flare; lifting the origin is not changing horizontal position or heading. */
 function gearDatum(s:VillaFlightState):number {
   let lift=-Infinity;
-  for (const g of skylark.gear) lift=Math.max(lift,g.r-localVector(s,g.x,g.r,g.z).y);
+  for (const g of profile(s).gear) lift=Math.max(lift,g.r-localVector(s,g.x,g.r,g.z).y);
   return FIELD.pavementY+lift;
 }
 function engineTick(s:VillaFlightState,rate:number,dt:number) {
@@ -176,7 +177,7 @@ function engineTick(s:VillaFlightState,rate:number,dt:number) {
   if (rate) s.fanAngle=(s.fanAngle+dt*s.engineSpool*96)%tau;
 }
 function groundTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
-  const f=profile(s),jet=f.id==='skylark';
+  const f=profile(s),jet=f.id!=='willow';
   s.bank=smooth(s.bank,0,4,dt);if (!jet) s.pitch=smooth(s.pitch,0,3.5,dt);s.verticalSpeed=0;s.assist='none';
   let steer=input.bank, pitch=input.pitch, brake=input.brake;
   const aligned=onRunway(s.x,s.z,1.45) && villaFlightAligned(s);
@@ -257,7 +258,7 @@ function tourTarget(s:VillaFlightState) {
   return posts[limit(s.leg,0,posts.length-1)];
 }
 function airTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
-  const f=profile(s),jet=f.id==='skylark';
+  const f=profile(s),jet=f.id!=='willow';
   s.airborneSeconds+=dt;s.assist='none';s.groundY=villaFlightSurfaceY(s.x,s.z);
   const above=s.y-s.groundY;
   if (s.phase==='takeoff' && (above>13 || !s.autopilot && s.airborneSeconds>7)) {s.phase='scenic';s.leg=0;}
