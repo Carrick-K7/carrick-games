@@ -6,6 +6,7 @@ import { formatSlope, slopeAt } from './slope';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 import { planLabels } from './label-plan';
 import { loadPreferences, savePreferences, type BusPreferences } from './preferences';
+import { BusAudio } from './audio';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
 /** 玩家语言，不写实现细节；与 quality.ts 的四档差异逐条对齐。 */
@@ -96,6 +97,7 @@ export class BusControls {
   private readonly lines: BusLineInfo[];
   private readonly currentLine: string;
   private readonly stops: { name: string; routeDistance: number }[];
+  private readonly audio: BusAudio;
   private screen: 'start' | 'drive' | 'pause' | 'settings' | 'help' = 'start';
   private leaving = false;
   private hudHidden = false;
@@ -146,6 +148,11 @@ export class BusControls {
     this.onTogglePause = options.onTogglePause;
     this.onExit = options.onExit;
     this.prefs = loadPreferences();
+    this.audio = new BusAudio({
+      master: this.prefs.soundMaster, muted: this.prefs.soundMuted,
+      engine: this.prefs.soundEngine, doors: this.prefs.soundDoors,
+      chime: this.prefs.soundChime, ui: this.prefs.soundUi,
+    });
     this.pendingLine = this.currentLine;
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
@@ -310,7 +317,13 @@ export class BusControls {
               </section>
               <section class="settings-section">
                 <h3 class="settings-heading">声音</h3>
-                <p class="settings-note">声音功能尚未上线；本版不提供空控件。</p>
+                <label class="settings-range"><span>总音量 <output data-sound-output="master">70%</output></span><input type="range" min="0" max="100" step="5" value="70" data-sound="master"></label>
+                <label class="settings-toggle"><span>静音</span><input type="checkbox" data-sound="muted"></label>
+                <label class="settings-range"><span>引擎 <output data-sound-output="engine">80%</output></span><input type="range" min="0" max="100" step="5" value="80" data-sound="engine"></label>
+                <label class="settings-range"><span>车门 <output data-sound-output="doors">80%</output></span><input type="range" min="0" max="100" step="5" value="80" data-sound="doors"></label>
+                <label class="settings-range"><span>到站提示 <output data-sound-output="chime">80%</output></span><input type="range" min="0" max="100" step="5" value="80" data-sound="chime"></label>
+                <label class="settings-range"><span>界面 <output data-sound-output="ui">60%</output></span><input type="range" min="0" max="100" step="5" value="60" data-sound="ui"></label>
+                <p class="settings-note">首次点击或按键后才启用（浏览器策略）；全部为合成音，无外部音频文件。</p>
               </section>
               <section class="settings-section">
                 <h3 class="settings-heading">操作</h3>
@@ -613,6 +626,7 @@ export class BusControls {
     };
     window.addEventListener('mousemove', this.onWindowMouseMove);
     for (const element of mount.querySelectorAll<HTMLButtonElement>('button')) element.disabled = false;
+    this.installAudio();
     this.selectLine(this.currentLine);
     this.setScreen('start');
     if (this.prefs.quality) this.scene.setQuality(this.prefs.quality);
@@ -749,6 +763,54 @@ export class BusControls {
   notifyInterlock() {
     this.showToast('车门未关，不能起步（联锁）', 2200);
   }
+  /** 0.8.x B: create/resume AudioContext from the first user gesture; wire sound controls. */
+  private installAudio() {
+    const unlock = () => { if (this.audio.unlock()) this.syncSound(); };
+    this.root.addEventListener('pointerdown', unlock, { passive: true });
+    this.audioKeydown = () => unlock();
+    window.addEventListener('keydown', this.audioKeydown);
+    this.audioClick = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button, [data-bus-line-row]')) this.audio.click();
+    };
+    this.root.addEventListener('click', this.audioClick, { passive: true });
+    for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-sound]')) {
+      const key = input.dataset.sound as 'master' | 'muted' | 'engine' | 'doors' | 'chime' | 'ui';
+      const handler = () => {
+        if (key === 'muted') this.prefs.soundMuted = input.checked;
+        else this.prefs[`sound${key.charAt(0).toUpperCase()}${key.slice(1)}` as 'soundMaster' | 'soundEngine' | 'soundDoors' | 'soundChime' | 'soundUi'] = Number(input.value) / 100;
+        this.audio.setPrefs({
+          master: this.prefs.soundMaster, muted: this.prefs.soundMuted,
+          engine: this.prefs.soundEngine, doors: this.prefs.soundDoors,
+          chime: this.prefs.soundChime, ui: this.prefs.soundUi,
+        });
+        this.persist(); this.syncSound();
+      };
+      input.oninput = handler; input.onchange = handler;
+    }
+    this.syncSound();
+    (window as unknown as { __CARRICK_BUS_SIM_AUDIO__?: () => unknown }).__CARRICK_BUS_SIM_AUDIO__ = () => this.audio.audit();
+  }
+
+  private syncSound() {
+    const values: Record<string, number> = {
+      master: this.prefs.soundMaster, engine: this.prefs.soundEngine,
+      doors: this.prefs.soundDoors, chime: this.prefs.soundChime, ui: this.prefs.soundUi,
+    };
+    for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-sound]')) {
+      const key = input.dataset.sound!;
+      if (key === 'muted') input.checked = this.prefs.soundMuted;
+      else {
+        input.value = String(Math.round((values[key] ?? 0) * 100));
+        const out = this.root.querySelector<HTMLElement>(`[data-sound-output="${key}"]`);
+        if (out) out.textContent = `${Math.round((values[key] ?? 0) * 100)}%`;
+      }
+    }
+  }
+
+  private audioKeydown!: () => void;
+  private audioClick!: (event: Event) => void;
+
   /** 0.8.4: driving-mode switch is available on the operation bar while moving. */
   toggleMode() {
     if (this.screen !== 'drive') return;
@@ -973,6 +1035,7 @@ export class BusControls {
     this.refs.turnLeft.classList.toggle('is-on', snapshot.turnSignal === 'left');
     this.refs.turnRight.classList.toggle('is-on', snapshot.turnSignal === 'right');
     this.updateMinimap(snapshot);
+    this.audio.update(snapshot.speedKmh / 3.6, snapshot.doors.state, snapshot.currentStop.id, snapshot.dwelling);
     const pauseEntry = this.lines.find(line => line.id === this.currentLine) ?? this.lines[0];
     if (pauseEntry) {
       this.refs.pauseLine.textContent = `${pauseEntry.name} ${pauseEntry.direction}`;
@@ -1136,6 +1199,8 @@ export class BusControls {
   }
   dispose() {
     window.removeEventListener('mousemove', this.onWindowMouseMove);
+    window.removeEventListener('keydown', this.audioKeydown);
+    this.root.removeEventListener('click', this.audioClick);
     document.body.classList.remove('bus-sim-driving');
     if (this.capsuleTimer) clearTimeout(this.capsuleTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);

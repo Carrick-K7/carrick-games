@@ -20,6 +20,13 @@ export interface BusPreferences {
   defaultMode: 'auto' | 'manual';
   arrivalPrompt: boolean;
   guideLine: boolean;
+  /** 0.8.x B: basic synthesized sound; all 0..1, mute wins over master. */
+  soundMaster: number;
+  soundMuted: boolean;
+  soundEngine: number;
+  soundDoors: number;
+  soundChime: number;
+  soundUi: number;
 }
 
 export const DEFAULT_PREFERENCES: BusPreferences = {
@@ -33,6 +40,12 @@ export const DEFAULT_PREFERENCES: BusPreferences = {
   defaultMode: 'auto',
   arrivalPrompt: true,
   guideLine: true,
+  soundMaster: 0.7,
+  soundMuted: false,
+  soundEngine: 0.8,
+  soundDoors: 0.8,
+  soundChime: 0.8,
+  soundUi: 0.6,
 };
 
 const STORAGE_KEY = 'carrick:bus-sim:preferences:v1';
@@ -49,6 +62,8 @@ export function loadPreferences(): BusPreferences {
     const sensitivity = typeof parsed.sensitivity === 'number' && Number.isFinite(parsed.sensitivity)
       ? Math.max(0.4, Math.min(2.5, parsed.sensitivity)) : DEFAULT_PREFERENCES.sensitivity;
     const defaultMode = parsed.defaultMode === 'manual' ? 'manual' : 'auto';
+    const level = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value)
+      ? Math.max(0, Math.min(1, value)) : fallback;
     return {
       quality,
       hudNext: bool(parsed.hudNext, DEFAULT_PREFERENCES.hudNext),
@@ -60,6 +75,12 @@ export function loadPreferences(): BusPreferences {
       defaultMode,
       arrivalPrompt: bool(parsed.arrivalPrompt, DEFAULT_PREFERENCES.arrivalPrompt),
       guideLine: bool(parsed.guideLine, DEFAULT_PREFERENCES.guideLine),
+      soundMaster: level(parsed.soundMaster, DEFAULT_PREFERENCES.soundMaster),
+      soundMuted: bool(parsed.soundMuted, DEFAULT_PREFERENCES.soundMuted),
+      soundEngine: level(parsed.soundEngine, DEFAULT_PREFERENCES.soundEngine),
+      soundDoors: level(parsed.soundDoors, DEFAULT_PREFERENCES.soundDoors),
+      soundChime: level(parsed.soundChime, DEFAULT_PREFERENCES.soundChime),
+      soundUi: level(parsed.soundUi, DEFAULT_PREFERENCES.soundUi),
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
