@@ -91,12 +91,14 @@ function mount(next: BusLineData) {
   list.setAttribute('aria-label', header.stationListLabel);
   for (const stop of next.route.stops) { const item = document.createElement('li'); item.textContent = `${stop.sequence}. ${stop.name}`; list.append(item); }
   simulation = new BusSimulation(next.route, next.driving);
-  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', lod: previewParams.get('lod') === 'legacy' ? 'legacy' : 'layered', look: previewParams.get('look') === 'flat' ? 'flat' : 'rich', shadows: previewParams.get('shadows') === '0' ? false : undefined, roadNames: next.roadNames, shell: shellRequestedFromQuery(previewParams) });
+  scene = new BusScene(byId('scene'), next.route, next.manifest, next.driving, showError, { loading: previewParams.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: previewParams.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: previewParams.get('parse') === 'worker' ? 'worker' : 'main', build: previewParams.get('build') === 'main' ? 'main' : 'worker', lod: previewParams.get('lod') === 'legacy' ? 'legacy' : 'layered', look: previewParams.get('look') === 'flat' ? 'flat' : 'rich', shadows: previewParams.get('shadows') === '0' ? false : undefined, roadNames: next.roadNames, shell: shellRequestedFromQuery(previewParams),
+    loadingLabel: `${next.line.name} ${next.line.direction} · ${next.route.stops[0].name} → ${next.route.stops[next.route.stops.length - 1].name}` });
   controls = new BusControls(byId('scene'), simulation, scene, {
     lines: next.registry.lines,
     current: next.line.id,
     roadNames: next.roadNames,
     slope: next.slope,
+    stops: next.route.stops,
     previewUrl: new URL('ui/start-preview.png', new URL(import.meta.env.BASE_URL, window.location.origin)).href,
     onSelect: (id, options) => { void switchLine(id, options?.start === true); },
     onTogglePause: () => togglePause('button'),
@@ -178,6 +180,7 @@ async function bootstrap() {
     }
     else if (key === 'r') { simulation?.reset(); scene?.resetPerformance(); controls?.setView('follow'); if (simulation) updateHud(simulation.snapshot(), true); }
     else if (key === 'o' || key === 'p') { event.preventDefault(); simulation?.operateDoors(key === 'o' ? 'open' : 'close'); if (simulation) updateHud(simulation.snapshot(), true); }
+    else if (key === 'q' || key === 'e') { event.preventDefault(); controls?.turnSignal(key === 'q' ? 'left' : 'right'); }
     else if (['1', '2', '3'].includes(event.key)) controls?.setView(({ '1': 'follow', '2': 'street', '3': 'overview' })[event.key] as ViewMode);
   };
   window.addEventListener('keydown', event => keyboard(event, true));

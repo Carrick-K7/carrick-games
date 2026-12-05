@@ -422,7 +422,7 @@ test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 butt
   await page.keyboard.press('Escape');
   const overlay = page.locator('[data-bus="pause-overlay"]');
   await expect(overlay).toBeVisible();
-  await expect(page.locator('[data-bus="resume"]')).toHaveText('继续');
+  await expect(page.locator('[data-bus="resume"]')).toContainText('继续');
   // The pause prompt stays for screen readers and existing contracts, but the overlay is the new page.
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   // 0.7.0 第二页：暂停页 -> 设置页 -> 画质改动 -> 返回暂停页

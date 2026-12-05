@@ -66,7 +66,8 @@ export class BusGame extends BaseGame {
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames, shell: shellRequestedFromQuery(params) });
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames, shell: shellRequestedFromQuery(params),
+      loadingLabel: `${data.line.name} ${data.line.direction} · ${data.route.stops[0].name} → ${data.route.stops[data.route.stops.length - 1].name}` });
     this.exposeAuditHook();
     // 0.5.1: `?bench=1` imports the measurement panel on demand only. A normal load issues
     // no extra request and attaches no hook.
@@ -80,6 +81,7 @@ export class BusGame extends BaseGame {
       current: data.line.id,
       roadNames: data.roadNames,
       slope: data.slope,
+      stops: data.route.stops,
       previewUrl: this.host.assetUrl?.('ui/start-preview.png') ?? 'ui/start-preview.png',
       onSelect: (id, options) => { void this.switchLine(id, options?.start === true); },
       onTogglePause: () => this.togglePause('button'),
@@ -203,6 +205,15 @@ export class BusGame extends BaseGame {
       event.preventDefault();
       this.simulation?.operateDoors(key === 'o' ? 'open' : 'close');
       this.updateHud();
+      return;
+    }
+    if (key === 'q' || key === 'e') {
+      if (event.type !== 'keydown' || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target.isContentEditable)) return;
+      if (this.overlayOpen || this.presentationPaused) return;
+      event.preventDefault();
+      this.controls?.turnSignal(key === 'q' ? 'left' : 'right');
       return;
     }
     if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;

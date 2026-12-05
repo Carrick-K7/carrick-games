@@ -78,7 +78,15 @@ export class BusControls {
     lineHelp: HTMLButtonElement; helpPage: HTMLElement; helpBack: HTMLButtonElement; exitGame: HTMLButtonElement;
     imHud: HTMLElement; imCapsule: HTMLElement; imNext: HTMLElement; imNextDistance: HTMLElement;
     imSpeed: HTMLElement; imRemaining: HTMLElement; imRemainingStops: HTMLElement; imRemainingKm: HTMLElement; imFps: HTMLElement;
+    turnLeft: HTMLElement; turnRight: HTMLElement;
+    opsModeLabel: HTMLElement; opsModeButton: HTMLButtonElement; opsFrontLabel: HTMLElement;
+    opsFrontButton: HTMLButtonElement; opsMiddleLabel: HTMLElement; opsMiddleButton: HTMLButtonElement;
+    opsTurnLabel: HTMLElement; opsTurnButton: HTMLButtonElement; opsDock: HTMLElement;
+    mapPanel: HTMLElement; mapTitle: HTMLElement; mapStops: SVGElement; mapRoute: SVGElement;
+    mapTravelled: SVGElement; mapBus: SVGElement; mapBusDot: SVGElement; mapTravelledLabel: HTMLElement; mapRemainingLabel: HTMLElement;
+    mapCollapse: HTMLButtonElement;
     startName: HTMLElement; startSubtitle: HTMLElement; startStops: HTMLElement; startKm: HTMLElement;
+    pauseLine: HTMLElement; pauseNext: HTMLElement; pauseTrip: HTMLElement; pauseFoot: HTMLElement; startSelected: HTMLElement;
   };
   private held = new Set<string>();
   /** Which page opened 设置, so 返回 goes back there instead of guessing. */
@@ -87,6 +95,7 @@ export class BusControls {
   private pendingLine: string;
   private readonly lines: BusLineInfo[];
   private readonly currentLine: string;
+  private readonly stops: { name: string; routeDistance: number }[];
   private screen: 'start' | 'drive' | 'pause' | 'settings' | 'help' = 'start';
   private leaving = false;
   private hudHidden = false;
@@ -123,6 +132,8 @@ export class BusControls {
       previewUrl?: string;
       /** Pause → 退出: shell library picker, or start screen in the standalone preview. */
       onExit?: () => void;
+      /** Current route stops/mileage; the minimap schematic places them by distance. */
+      stops?: { name: string; routeDistance: number }[];
     } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
@@ -130,6 +141,7 @@ export class BusControls {
     this.slope = options.slope;
     this.lines = options.lines ?? [];
     this.currentLine = options.current ?? (this.lines[0]?.id ?? '');
+    this.stops = options.stops ?? [];
     this.onSelect = options.onSelect;
     this.onTogglePause = options.onTogglePause;
     this.onExit = options.onExit;
@@ -185,6 +197,51 @@ export class BusControls {
           <div class="im-speed" data-hud-item="speed"><span class="im-speed-value num" data-im="speed">0</span><span class="im-speed-unit">km/h</span></div>
           <div class="im-remaining" data-hud-item="remaining" data-im="remaining">剩余 <span class="num" data-im="remaining-stops">—</span> 站 · <span class="num" data-im="remaining-km">—</span> km</div>
           <div class="im-fps num" data-im="fps" hidden></div>
+          <!-- 转向灯状态：常亮，不闪烁；左右互斥 -->
+          <div class="im-turn" data-im="turn" aria-label="转向灯">
+            <svg class="im-turn-arrow" data-im="turn-left" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 7 12l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="im-turn-arrow" data-im="turn-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <!-- 右下操作栏：唯一两块深色玻璃之一；可收起 -->
+          <section class="ops-dock glass" data-im="ops" aria-label="车辆操作">
+            <button type="button" class="ops-cell" data-ops="mode" aria-pressed="false">
+              <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.8 1.8 0 0 1 3.6 0v6"/><path d="M11.6 12V5a1.8 1.8 0 0 1 3.6 0v7"/><path d="M15.2 12V7a1.8 1.8 0 0 1 3.6 0v8.5A6.5 6.5 0 0 1 12 22h-1.2a6 6 0 0 1-4.6-2.2L4 16.4a1.9 1.9 0 0 1 2.9-2.4L8 15.6"/></svg>
+              <span class="ops-label" data-im="ops-mode">自动</span>
+            </button>
+            <button type="button" class="ops-cell" data-ops="front" aria-pressed="false">
+              <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="9" height="16" rx="1"/><path d="M8 12h12M16 8l4 4-4 4"/></svg>
+              <span class="ops-label" data-im="ops-front">前门 关</span>
+            </button>
+            <button type="button" class="ops-cell" data-ops="middle" aria-pressed="false">
+              <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="11" y="4" width="9" height="16" rx="1"/><path d="M16 12H4M8 8l-4 4 4 4"/></svg>
+              <span class="ops-label" data-im="ops-middle">中门 关</span>
+            </button>
+            <button type="button" class="ops-cell" data-ops="turn" aria-pressed="false">
+              <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4-4 4M20 8l-4 4 4 4M8 12h8"/></svg>
+              <span class="ops-label" data-im="ops-turn">转向 关</span>
+            </button>
+            <span class="ops-divider" aria-hidden="true"></span>
+            <button type="button" class="ops-collapse" data-ops="collapse" aria-label="收起操作栏" aria-expanded="true">
+              <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </section>
+          <!-- 右上小地图：线路示意；唯一两块深色玻璃之二；可收起 -->
+          <section class="im-map glass" data-im="map" aria-label="小地图">
+            <div class="im-map-head">
+              <span class="im-map-title"><span data-im="map-title">线路</span><span class="im-map-kind">线路示意</span></span>
+              <button type="button" class="im-map-collapse" data-im="map-collapse" aria-label="收起小地图" aria-expanded="true">
+                <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+              </button>
+            </div>
+            <svg class="im-map-svg" viewBox="0 0 192 84" aria-hidden="true">
+              <polyline class="im-map-route" data-im="map-route" fill="none" points=""/>
+              <polyline class="im-map-travelled" data-im="map-travelled" fill="none" points=""/>
+              <g data-im="map-stops"></g>
+              <circle class="im-map-bus-ring" data-im="map-bus" r="5.2" cx="12" cy="66"/>
+              <circle class="im-map-bus-dot" data-im="map-bus-dot" r="2.1" cx="12" cy="66"/>
+            </svg>
+            <div class="im-map-foot"><span data-im="map-travelled-label">已行 0.0 km</span><span data-im="map-remaining-label">剩余 0 站</span></div>
+          </section>
         </div>
         <!-- 呼出层：鼠标下移 / Tab，204×44，四个线性图标 -->
         <nav class="im-capsule" data-im="capsule" hidden aria-label="呼出控件">
@@ -221,15 +278,24 @@ export class BusControls {
             <p class="pause-eyebrow">PAUSED</p>
             <h2 class="pause-title" id="bus-pause-title">暂停</h2>
             <p class="pause-hint">按 Esc 或点「继续」恢复行驶</p>
-            <button type="button" class="pause-resume" data-bus="resume">继续</button>
-            <button type="button" class="pause-link" data-bus="settings-open">设置</button>
-            <button type="button" class="pause-link" data-bus="lines-open">返回开始界面</button>
-            <button type="button" class="pause-link" data-bus="exit-game">退出</button>
+            <div class="pause-summary">
+              <p class="pause-line" data-im="pause-line">—</p>
+              <p class="pause-next" data-im="pause-next">—</p>
+              <p class="pause-trip" data-im="pause-trip">—</p>
+            </div>
+            <nav class="pause-menu" aria-label="暂停菜单">
+              <button type="button" class="pause-item pause-item--resume" data-bus="resume"><span>继续</span><span class="pause-key">Esc</span></button>
+              <button type="button" class="pause-item" data-bus="settings-open"><span>设置</span><span class="pause-sub">画面 · 操作 · 游戏</span></button>
+              <button type="button" class="pause-item" data-bus="lines-open"><span>返回开始界面</span><span class="pause-sub">换线路</span></button>
+              <button type="button" class="pause-item" data-bus="exit-game"><span>退出</span><span class="pause-sub">回到游戏库</span></button>
+            </nav>
+            <p class="pause-foot"><span>设置会自动保存</span><span data-im="pause-foot">—</span></p>
           </section>
         </div>
         <div class="settings-page" data-bus="settings-page" hidden>
           <section class="settings-card" role="dialog" aria-modal="false" aria-labelledby="bus-settings-title">
             <h2 class="settings-title" id="bus-settings-title">设置</h2>
+            <p class="settings-auto">所有设置自动保存</p>
             <div class="settings-scroll">
               <section class="settings-section">
                 <h3 class="settings-heading">画面</h3>
@@ -251,6 +317,7 @@ export class BusControls {
                 <dl class="settings-keys">
                   <div><dt>W / S</dt><dd>加速 / 刹车</dd></div>
                   <div><dt>A / D</dt><dd>转向</dd></div>
+                  <div><dt>Q / E</dt><dd>左 / 右转向灯</dd></div>
                   <div><dt>O / P</dt><dd>开门 / 关门</dd></div>
                   <div><dt>空格</dt><dd>发车 / 暂停</dd></div>
                   <div><dt>Esc</dt><dd>暂停 / 继续</dd></div>
@@ -278,10 +345,11 @@ export class BusControls {
         </div>
 
         <section class="start-screen" data-bus="line-page" hidden>
-          <div class="start-top">深圳公交 · 线路驾驶</div>
+          <div class="start-top">CARRICK BUS SIM · 深圳公交 · 线路驾驶</div>
           <div class="start-band">
             <section class="start-lines">
               <h1 class="start-title">选择线路</h1>
+              <p class="start-sub">3 条线路 · 6 个方向 · 中途不可换线</p>
               <ul class="line-list">${LINE_ROWS}</ul>
             </section>
             <figure class="start-preview">
@@ -297,7 +365,9 @@ export class BusControls {
               <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.20 m</span></div>
               <p class="start-mix">M198 混编：中通 H11E / 创维 6856·6108 / C8B / 海格 V11E</p>
               <div class="start-actions">
+                <p class="start-selected">已选 <span data-bus="start-selected">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</span></p>
                 <button type="button" class="start-go" data-bus="line-start">发车</button>
+                <p class="start-note">发车后可在暂停菜单换线</p>
                 <div class="start-links"><button type="button" data-bus="line-settings">设置</button><button type="button" data-bus="line-help">操作说明</button></div>
               </div>
             </aside>
@@ -308,17 +378,47 @@ export class BusControls {
         <div class="help-page" data-bus="help-page" hidden>
           <div class="help-card">
             <h2 class="help-title">操作说明</h2>
-            <p class="help-sub caption">只列已上线功能</p>
-            <dl class="help-list">
-              <div><dt>驾驶</dt><dd>W 加速 · S 刹车 · A/D 转向；空格 发车/暂停；R 复位</dd></div>
-              <div><dt>车门</dt><dd>O 开门 · P 关门（停稳且在站台范围内才可开；自动模式可提前关）</dd></div>
-              <div><dt>视角</dt><dd>1 跟车 · 2 街旁 · 3 总览；拖拽环视、滚轮缩放；胶囊「视角」循环切换</dd></div>
-              <div><dt>胶囊</dt><dd>鼠标移到屏幕下缘或按 Tab 呼出，3 秒无操作自动收起</dd></div>
-              <div><dt>暂停</dt><dd>Esc 或胶囊「暂停」；暂停菜单可继续/设置/返回开始界面/退出</dd></div>
-              <div><dt>HUD</dt><dd>H 全隐 / 全显三项常驻 HUD；到站、联锁、暂停提示不受影响</dd></div>
-              <div><dt>到站</dt><dd>自动模式到站自动开关门；手动模式需手动开/关；车门未关不能起步（联锁）</dd></div>
-              <div><dt>设置</dt><dd>画面（画质/HUD 三项/帧率）、操作（灵敏度/拖拽）、游戏（默认模式/到站提示/引导线）；声音尚未上线</dd></div>
-            </dl>
+            <p class="help-sub">只列已上线功能</p>
+            <div class="help-cols">
+              <section class="help-col">
+                <h3>驾驶</h3>
+                <dl class="help-list">
+                  <div><dt>W / S</dt><dd>加速 / 刹车</dd></div>
+                  <div><dt>A / D</dt><dd>转向</dd></div>
+                  <div><dt>Q / E</dt><dd>左 / 右转向灯；同键回正，左右互斥</dd></div>
+                  <div><dt>Space</dt><dd>发车 / 暂停</dd></div>
+                  <div><dt>R</dt><dd>回到线路起点</dd></div>
+                </dl>
+              </section>
+              <section class="help-col">
+                <h3>车门与到站</h3>
+                <dl class="help-list">
+                  <div><dt>O / P</dt><dd>O 开门 · P 关门（两扇同时；停稳且在站台范围内才可开；自动模式可提前关）</dd></div>
+                  <div><dt>前门 / 中门</dt><dd>右下操作栏可分别开关前门、中门；K8 没有后门</dd></div>
+                  <div><dt>停稳</dt><dd>停稳且在站台范围内才可开门</dd></div>
+                  <div><dt>自动 / 手动</dt><dd>自动模式到站自动开关门；手动模式需手动开/关；行驶中也可在操作栏切换</dd></div>
+                  <div><dt>联锁</dt><dd>车门未关不能起步</dd></div>
+                </dl>
+              </section>
+              <section class="help-col">
+                <h3>视角与界面</h3>
+                <dl class="help-list">
+                  <div><dt>1 / 2 / 3</dt><dd>跟车 / 街旁 / 总览</dd></div>
+                  <div><dt>拖拽 / 滚轮</dt><dd>环视 / 缩放</dd></div>
+                  <div><dt>Tab</dt><dd>呼出 / 收起胶囊（暂停 / 视角 / HUD / 设置）</dd></div>
+                  <div><dt>H</dt><dd>HUD 全隐 / 全显；到站、联锁、暂停提示不受影响</dd></div>
+                  <div><dt>Esc</dt><dd>暂停 / 继续；暂停菜单可继续 / 设置 / 返回开始界面 / 退出</dd></div>
+                </dl>
+              </section>
+            </div>
+            <section class="help-new">
+              <h3>新控件</h3>
+              <div class="help-new-grid">
+                <div><b>车辆操作栏</b><p>右下：手动 / 自动、前门、中门、转向灯（左 → 右 → 关循环）；点按切换，右下角箭头收起。</p></div>
+                <div><b>小地图</b><p>右上：线路示意、已行 / 剩余与当前车位；点按右上角箭头收起。</p></div>
+              </div>
+            </section>
+            <p class="help-foot">键位固定；视角灵敏度与拖拽环视在「设置 → 操作」中调整。</p>
             <button type="button" class="help-back" data-bus="help-back">返回</button>
           </div>
         </div>
@@ -368,9 +468,68 @@ export class BusControls {
       imRemainingStops: mount.querySelector<HTMLElement>('[data-im="remaining-stops"]')!,
       imRemainingKm: mount.querySelector<HTMLElement>('[data-im="remaining-km"]')!,
       imFps: mount.querySelector<HTMLElement>('[data-im="fps"]')!,
+      turnLeft: mount.querySelector<HTMLElement>('[data-im="turn-left"]')!,
+      turnRight: mount.querySelector<HTMLElement>('[data-im="turn-right"]')!,
+      opsModeLabel: mount.querySelector<HTMLElement>('[data-im="ops-mode"]')!,
+      opsModeButton: mount.querySelector<HTMLButtonElement>('[data-ops="mode"]')!,
+      opsFrontLabel: mount.querySelector<HTMLElement>('[data-im="ops-front"]')!,
+      opsFrontButton: mount.querySelector<HTMLButtonElement>('[data-ops="front"]')!,
+      opsMiddleLabel: mount.querySelector<HTMLElement>('[data-im="ops-middle"]')!,
+      opsMiddleButton: mount.querySelector<HTMLButtonElement>('[data-ops="middle"]')!,
+      opsTurnLabel: mount.querySelector<HTMLElement>('[data-im="ops-turn"]')!,
+      opsTurnButton: mount.querySelector<HTMLButtonElement>('[data-ops="turn"]')!,
+      opsDock: mount.querySelector<HTMLElement>('[data-im="ops"]')!,
+      mapPanel: mount.querySelector<HTMLElement>('[data-im="map"]')!,
+      mapTitle: mount.querySelector<HTMLElement>('[data-im="map-title"]')!,
+      mapStops: mount.querySelector<SVGElement>('[data-im="map-stops"]')!,
+      mapRoute: mount.querySelector<SVGElement>('[data-im="map-route"]')!,
+      mapTravelled: mount.querySelector<SVGElement>('[data-im="map-travelled"]')!,
+      mapBus: mount.querySelector<SVGElement>('[data-im="map-bus"]')!,
+      mapBusDot: mount.querySelector<SVGElement>('[data-im="map-bus-dot"]')!,
+      mapTravelledLabel: mount.querySelector<HTMLElement>('[data-im="map-travelled-label"]')!,
+      mapRemainingLabel: mount.querySelector<HTMLElement>('[data-im="map-remaining-label"]')!,
+      mapCollapse: mount.querySelector<HTMLButtonElement>('[data-im="map-collapse"]')!,
       startName: q('start-line-name'), startSubtitle: q('start-line-subtitle'), startStops: q('start-line-stops'), startKm: q('start-line-km'),
+      pauseLine: mount.querySelector<HTMLElement>('[data-im="pause-line"]')!,
+      pauseNext: mount.querySelector<HTMLElement>('[data-im="pause-next"]')!,
+      pauseTrip: mount.querySelector<HTMLElement>('[data-im="pause-trip"]')!,
+      pauseFoot: mount.querySelector<HTMLElement>('[data-im="pause-foot"]')!,
+      startSelected: q('start-selected'),
     };
     this.refs.quality.value = scene.getQuality();
+    // 0.8.4 minimap: schematic curve, stop dots by real mileage, current bus by distance.
+    this.refs.mapRoute.setAttribute('points', this.mapCurvePoints(0, 1));
+    const mapLine = this.lines.find(line => line.id === this.currentLine) ?? this.lines[0];
+    if (mapLine) this.refs.mapTitle.textContent = `${mapLine.name} · ${mapLine.direction}`;
+    const mapTotal = this.mapTotal();
+    for (const stop of this.stops) {
+      const fraction = mapTotal > 0 ? Math.max(0, Math.min(1, (stop.routeDistance - this.mapFirst()) / mapTotal)) : 0;
+      const point = this.mapPoint(fraction);
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      const terminal = stop === this.stops[0] || stop === this.stops[this.stops.length - 1];
+      dot.setAttribute('cx', point.x.toFixed(1)); dot.setAttribute('cy', point.y.toFixed(1));
+      dot.setAttribute('r', terminal ? '1.6' : '1.15');
+      dot.setAttribute('class', terminal ? 'im-map-stop im-map-stop--terminal' : 'im-map-stop');
+      this.refs.mapStops.append(dot);
+    }
+    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-ops]')) {
+      button.onclick = () => {
+        const action = button.dataset.ops;
+        if (action === 'mode') { this.toggleMode(); return; }
+        if (action === 'front' || action === 'middle') { this.toggleDoor(action); return; }
+        if (action === 'turn') { this.cycleTurnSignal(); return; }
+        if (action === 'collapse') {
+          const collapsed = this.refs.opsDock.classList.toggle('is-collapsed');
+          button.setAttribute('aria-expanded', String(!collapsed));
+          button.setAttribute('aria-label', collapsed ? '展开操作栏' : '收起操作栏');
+        }
+      };
+    }
+    this.refs.mapCollapse.onclick = () => {
+      const collapsed = this.refs.mapPanel.classList.toggle('is-collapsed');
+      this.refs.mapCollapse.setAttribute('aria-expanded', String(!collapsed));
+      this.refs.mapCollapse.setAttribute('aria-label', collapsed ? '展开小地图' : '收起小地图');
+    };
     // Hidden legacy controls stay wired for diagnostics/tests that still read them; the
     // visible UI is the immersive HUD, capsule and start screen below.
     this.refs.toggle.onclick = () => {
@@ -470,6 +629,7 @@ export class BusControls {
   }
   private applyScreen() {
     this.root.dataset.screen = this.screen;
+    document.body.classList.toggle('bus-sim-driving', this.screen === 'drive');
     this.refs.linePage.hidden = this.screen !== 'start' && !this.leaving;
     this.refs.pauseOverlay.hidden = this.screen !== 'pause';
     this.refs.settingsPage.hidden = this.screen !== 'settings';
@@ -589,6 +749,71 @@ export class BusControls {
   notifyInterlock() {
     this.showToast('车门未关，不能起步（联锁）', 2200);
   }
+  /** 0.8.4: driving-mode switch is available on the operation bar while moving. */
+  toggleMode() {
+    if (this.screen !== 'drive') return;
+    const next = this.simulation.snapshot().mode === 'auto' ? 'manual' : 'auto';
+    this.simulation.setMode(next);
+    this.showToast(next === 'manual' ? '已切换为手动驾驶' : '已切换为自动驾驶', 1800);
+    this.update(this.simulation.snapshot());
+  }
+  /** Front/middle leaf toggle from the operation bar; K8 has no rear door. */
+  toggleDoor(which: 'front' | 'middle') {
+    if (this.screen !== 'drive') return;
+    const doors = this.simulation.snapshot().doors;
+    const open = (which === 'front' ? doors.frontTarget : doors.middleTarget) === 0;
+    const result = this.simulation.operateDoor(which, open ? 'open' : 'close');
+    if (!result.ok) {
+      const text = result.reason === 'not-at-stop' ? '停稳到站后才能开门'
+        : result.reason === 'moving' ? '车未停稳，先停稳再开门'
+          : result.reason === 'closing' ? '车门正在动作中' : '车门已是这个状态';
+      this.showToast(text, 2200);
+    } else {
+      this.showToast(`${which === 'front' ? '前门' : '中门'}${open ? '打开中' : '关闭中'}`, 1400);
+    }
+    this.update(this.simulation.snapshot());
+  }
+  /** Q / E: same key cancels; left/right are mutually exclusive. */
+  turnSignal(direction: 'left' | 'right') {
+    if (this.screen !== 'drive') return;
+    const current = this.simulation.snapshot().turnSignal;
+    const next = current === direction ? 'none' : direction;
+    this.simulation.setTurnSignal(next);
+    this.showToast(next === 'none' ? '转向灯：关' : next === 'left' ? '转向灯：左' : '转向灯：右', 1400);
+    this.update(this.simulation.snapshot());
+  }
+  /** Operation bar turn cell: none → left → right → none. */
+  cycleTurnSignal() {
+    if (this.screen !== 'drive') return;
+    const next = this.simulation.cycleTurnSignal();
+    this.showToast(next === 'none' ? '转向灯：关' : next === 'left' ? '转向灯：左' : '转向灯：右', 1400);
+    this.update(this.simulation.snapshot());
+  }
+  private mapFirst() { return this.stops[0]?.routeDistance ?? 0; }
+  private mapTotal() { return this.stops.length > 1 ? this.stops[this.stops.length - 1].routeDistance - this.mapFirst() : 0; }
+  /** A single schematic S-curve; the 216×152 panel is for legibility, not geography. */
+  private mapPoint(t: number) {
+    const clamped = Math.max(0, Math.min(1, t));
+    return { x: 12 + 168 * clamped, y: 66 - 48 * clamped + 9 * Math.sin(clamped * Math.PI * 2) };
+  }
+  private mapCurvePoints(from: number, to: number) {
+    const steps = Math.max(2, Math.round(Math.abs(to - from) * 60));
+    return Array.from({ length: steps + 1 }, (_, index) => {
+      const point = this.mapPoint(from + (to - from) * index / steps);
+      return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+    }).join(' ');
+  }
+  private updateMinimap(snapshot: BusSnapshot) {
+    const total = this.mapTotal();
+    const fraction = total > 0 ? Math.max(0, Math.min(1, (snapshot.distance - this.mapFirst()) / total)) : 0;
+    this.refs.mapTravelled.setAttribute('points', this.mapCurvePoints(0, fraction));
+    const bus = this.mapPoint(fraction);
+    for (const dot of [this.refs.mapBus, this.refs.mapBusDot]) {
+      dot.setAttribute('cx', bus.x.toFixed(1)); dot.setAttribute('cy', bus.y.toFixed(1));
+    }
+    this.refs.mapTravelledLabel.textContent = `已行 ${(Math.max(0, snapshot.travelledMeters) / 1000).toFixed(1)} km`;
+    this.refs.mapRemainingLabel.textContent = `剩余 ${snapshot.remainingStops} 站`;
+  }
   private exitGame() {
     if (this.onExit) this.onExit(); else this.showStart();
   }
@@ -640,6 +865,7 @@ export class BusControls {
       if (more) more.hidden = !active;
     }
     this.refs.startName.textContent = `${entry.name} ${entry.direction}`;
+    this.refs.startSelected.textContent = `${entry.name} ${entry.direction}`;
     this.refs.startSubtitle.textContent = entry.subtitle;
     this.refs.startStops.textContent = String(entry.stops);
     this.refs.startKm.textContent = (entry.sourceDistanceMeters / 1000).toFixed(1);
@@ -736,6 +962,28 @@ export class BusControls {
       this.fpsFrames = 0;
     }
     text('mode', snapshot.mode === 'manual' ? '手动' : '自动');
+    this.refs.opsModeLabel.textContent = snapshot.mode === 'manual' ? '手动' : '自动';
+    this.refs.opsModeButton.setAttribute('aria-pressed', String(snapshot.mode === 'manual'));
+    this.refs.opsFrontLabel.textContent = `前门 ${snapshot.doors.frontTarget ? '开' : '关'}`;
+    this.refs.opsMiddleLabel.textContent = `中门 ${snapshot.doors.middleTarget ? '开' : '关'}`;
+    this.refs.opsFrontButton.setAttribute('aria-pressed', String(snapshot.doors.frontTarget === 1));
+    this.refs.opsMiddleButton.setAttribute('aria-pressed', String(snapshot.doors.middleTarget === 1));
+    this.refs.opsTurnLabel.textContent = `转向 ${snapshot.turnSignal === 'left' ? '左' : snapshot.turnSignal === 'right' ? '右' : '关'}`;
+    this.refs.opsTurnButton.setAttribute('aria-pressed', String(snapshot.turnSignal !== 'none'));
+    this.refs.turnLeft.classList.toggle('is-on', snapshot.turnSignal === 'left');
+    this.refs.turnRight.classList.toggle('is-on', snapshot.turnSignal === 'right');
+    this.updateMinimap(snapshot);
+    const pauseEntry = this.lines.find(line => line.id === this.currentLine) ?? this.lines[0];
+    if (pauseEntry) {
+      this.refs.pauseLine.textContent = `${pauseEntry.name} ${pauseEntry.direction}`;
+      this.refs.pauseFoot.textContent = `${pauseEntry.name} · ${pauseEntry.stops} 站 · ${(pauseEntry.sourceDistanceMeters / 1000).toFixed(1)} km`;
+    }
+    if (snapshot.nextStop) {
+      this.refs.pauseNext.textContent = `下一站 ${snapshot.nextStop.name} · ${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m`;
+    } else {
+      this.refs.pauseNext.textContent = `终点 ${snapshot.currentStop.name}`;
+    }
+    this.refs.pauseTrip.textContent = `已行驶 ${(Math.max(0, snapshot.travelledMeters) / 1000).toFixed(1)} km · 剩余 ${(snapshot.remainingMeters / 1000).toFixed(1)} km · ${snapshot.remainingStops} 站`;
     const signal = snapshot.signal;
     text('signal', signal ? `${SIGNAL_TEXT[signal.state]} ${Math.ceil(signal.remainingSeconds)}s` : '无信号');
     const doors = snapshot.doors;
@@ -888,6 +1136,7 @@ export class BusControls {
   }
   dispose() {
     window.removeEventListener('mousemove', this.onWindowMouseMove);
+    document.body.classList.remove('bus-sim-driving');
     if (this.capsuleTimer) clearTimeout(this.capsuleTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.root.querySelector('.bus-dashboard')?.remove();

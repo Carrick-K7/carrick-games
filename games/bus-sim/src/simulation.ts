@@ -18,6 +18,7 @@ export interface SimRoute {
   sourceDistanceMeters: number;
 }
 export type DriveMode = 'auto' | 'manual';
+export type TurnSignal = 'none' | 'left' | 'right';
 export interface ManualInput {
   throttle: boolean;
   brake: boolean;
@@ -65,7 +66,8 @@ export interface BusSnapshot {
   signalViolations: number;
   offRouteMeters: number;
   manualInput: ManualInput;
-  doors: { front: number; middle: number; state: 'closed' | 'opening' | 'open' | 'closing'; interlock: boolean; stationIndex: number | null; targetDistance: number };
+  doors: { front: number; middle: number; frontTarget: number; middleTarget: number; state: 'closed' | 'opening' | 'open' | 'closing'; interlock: boolean; stationIndex: number | null; targetDistance: number };
+  turnSignal: TurnSignal;
   throttle: number;
   brake: number;
   steerAngle: number;
@@ -161,6 +163,9 @@ export class BusSimulation {
   private doorState: 'closed' | 'opening' | 'open' | 'closing' = 'closed';
   private doorFront = 0;
   private doorMiddle = 0;
+  private doorFrontTarget = 0;
+  private doorMiddleTarget = 0;
+  private turnSignal: TurnSignal = 'none';
   private doorStation: number | null = null;
   private doorSettle = 0;
   private doorHold = 0;
@@ -201,7 +206,7 @@ export class BusSimulation {
 
   reset() {
     this.distance = this.route.stops[0].routeDistance;
-    this.speed = 0; this.running = false; this.finished = false; this.currentIndex = 0; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorStation = null; this.doorSettle = 0; this.doorHold = 0;
+    this.speed = 0; this.running = false; this.finished = false; this.currentIndex = 0; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorFrontTarget = 0; this.doorMiddleTarget = 0; this.turnSignal = 'none'; this.doorStation = null; this.doorSettle = 0; this.doorHold = 0;
     this.lastDockedStop = this.route.stops[0].id;
     this.mode = 'auto'; this.clockSeconds = 0; this.signalViolations = 0; this.passedSignals.clear();
     this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0; this.pitch = 0; this.roll = 0; this.heave = 0; this.heaveVelocity = 0;
@@ -249,15 +254,42 @@ export class BusSimulation {
     if (action === 'open') {
       if (this.doorStation === null) return { ok: false, reason: 'not-at-stop' };
       if (this.speed > 0.05 || this.doorSettle > 0) return { ok: false, reason: 'moving' };
-      if (this.doorState !== 'closed') return { ok: false, reason: 'already-open' };
+      if (this.doorFrontTarget === 1 && this.doorMiddleTarget === 1) return { ok: false, reason: 'already-open' };
+      this.doorFrontTarget = 1; this.doorMiddleTarget = 1;
       this.doorState = 'opening';
       return { ok: true, reason: 'opened' };
     }
-    if (this.doorState === 'closed') return { ok: false, reason: 'already-closed' };
-    if (this.doorState === 'closing') return { ok: false, reason: 'closing' };
+    if (this.doorFrontTarget === 0 && this.doorMiddleTarget === 0 && this.doorFront === 0 && this.doorMiddle === 0) return { ok: false, reason: 'already-closed' };
+    if (this.doorFrontTarget === 0 && this.doorMiddleTarget === 0) return { ok: false, reason: 'closing' };
+    this.doorFrontTarget = 0; this.doorMiddleTarget = 0;
     this.doorState = 'closing';
     this.doorHold = 0;
     return { ok: true, reason: 'closed' };
+  }
+  /** 0.8.4: the operation bar opens/closes the front and middle leaves independently. */
+  operateDoor(which: 'front' | 'middle', action: DoorAction): DoorActionResult {
+    const value = which === 'front' ? this.doorFront : this.doorMiddle;
+    const target = which === 'front' ? this.doorFrontTarget : this.doorMiddleTarget;
+    if (action === 'open') {
+      if (this.doorStation === null) return { ok: false, reason: 'not-at-stop' };
+      if (this.speed > 0.05 || this.doorSettle > 0) return { ok: false, reason: 'moving' };
+      if (target === 1) return { ok: false, reason: 'already-open' };
+      if (which === 'front') this.doorFrontTarget = 1; else this.doorMiddleTarget = 1;
+      this.doorState = 'opening';
+      return { ok: true, reason: 'opened' };
+    }
+    if (target === 0 && value === 0) return { ok: false, reason: 'already-closed' };
+    if (target === 0) return { ok: false, reason: 'closing' };
+    if (which === 'front') this.doorFrontTarget = 0; else this.doorMiddleTarget = 0;
+    this.doorState = 'closing';
+    this.doorHold = 0;
+    return { ok: true, reason: 'closed' };
+  }
+  setTurnSignal(signal: TurnSignal) { this.turnSignal = signal; }
+  /** Operation bar order: none → left → right → none. The HUD keeps a steady arrow. */
+  cycleTurnSignal(): TurnSignal {
+    this.turnSignal = this.turnSignal === 'none' ? 'left' : this.turnSignal === 'left' ? 'right' : 'none';
+    return this.turnSignal;
   }
 
   setSignalConstraint(enabled: boolean) { this.signalConstraint = enabled; }
@@ -266,7 +298,7 @@ export class BusSimulation {
     const total = this.route.stops[this.route.stops.length - 1].routeDistance;
     this.distance = Math.max(this.route.stops[0].routeDistance, Math.min(total, distance));
     this.speed = 0; this.throttlePedal = 0; this.brakePedal = 0; this.steerAngle = 0;
-    this.doorStation = null; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorSettle = 0; this.doorHold = 0;
+    this.doorStation = null; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorFrontTarget = 0; this.doorMiddleTarget = 0; this.doorSettle = 0; this.doorHold = 0;
     this.currentIndex = this.indexAtDistance(this.distance);
     this.running = false; this.finished = false;
     const pose = sampleRoute(this.route.points, this.distance);
@@ -388,7 +420,7 @@ export class BusSimulation {
   private beginDoorStop(stationIndex: number) {
     this.speed = 0; this.throttlePedal = 0; this.brakePedal = 1;
     this.currentIndex = stationIndex;
-    this.doorStation = stationIndex; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0;
+    this.doorStation = stationIndex; this.doorState = 'closed'; this.doorFront = 0; this.doorMiddle = 0; this.doorFrontTarget = 0; this.doorMiddleTarget = 0;
     this.doorSettle = K8_DYNAMICS.doorSettleSeconds; this.doorHold = 0;
     this.lastDockedStop = this.route.stops[stationIndex].id;
   }
@@ -396,30 +428,36 @@ export class BusSimulation {
     if (this.doorStation === null) return;
     this.speed = 0; this.throttlePedal = 0; this.brakePedal = 1;
     if (this.doorSettle > 0) { this.doorSettle = Math.max(0, this.doorSettle - dt); return; }
-    if (this.doorState === 'closed') {
-      // 0.7.3: auto arrival opens the doors; manual mode waits for the player's O key.
-      if (this.mode === 'auto') this.doorState = 'opening';
-      return;
+    if (this.mode === 'auto' && this.doorState === 'closed' && this.doorFrontTarget === 0 && this.doorMiddleTarget === 0) {
+      // 0.7.3: auto arrival opens both; manual mode waits for the player.
+      this.doorFrontTarget = 1; this.doorMiddleTarget = 1; this.doorState = 'opening';
     }
-    if (this.doorState === 'opening') {
-      this.doorFront = Math.min(1, this.doorFront + dt / K8_DYNAMICS.doorOpenSeconds);
-      if (this.doorFront > 0.18) this.doorMiddle = Math.min(1, this.doorMiddle + dt / K8_DYNAMICS.doorOpenSeconds);
-      if (this.doorFront >= 1 && this.doorMiddle >= 1) { this.doorState = 'open'; this.doorHold = K8_DYNAMICS.doorDwellSeconds; }
-      return;
-    }
-    if (this.doorState === 'open') {
-      // Manual mode leaves the doors open until P; auto mode keeps the dwell timer.
-      if (this.mode !== 'auto') return;
-      this.doorHold = Math.max(0, this.doorHold - dt);
-      if (this.doorHold === 0) this.doorState = 'closing';
-      return;
-    }
-    this.doorFront = Math.max(0, this.doorFront - dt / K8_DYNAMICS.doorCloseSeconds);
-    if (this.doorFront < 0.84) this.doorMiddle = Math.max(0, this.doorMiddle - dt / K8_DYNAMICS.doorCloseSeconds);
+    const openStep = dt / K8_DYNAMICS.doorOpenSeconds;
+    const closeStep = dt / K8_DYNAMICS.doorCloseSeconds;
+    const move = (value: number, target: number, step: number) => target > value ? Math.min(target, value + step) : Math.max(target, value - step);
+    this.doorFront = move(this.doorFront, this.doorFrontTarget, this.doorFrontTarget > this.doorFront ? openStep : closeStep);
+    this.doorMiddle = move(this.doorMiddle, this.doorMiddleTarget, this.doorMiddleTarget > this.doorMiddle ? openStep : closeStep);
+    const opening = this.doorFrontTarget > this.doorFront || this.doorMiddleTarget > this.doorMiddle;
+    const closing = this.doorFrontTarget < this.doorFront || this.doorMiddleTarget < this.doorMiddle;
+    if (opening) { this.doorState = 'opening'; return; }
+    if (closing) { this.doorState = 'closing'; return; }
     if (this.doorFront === 0 && this.doorMiddle === 0) {
+      // Manual mode sits at a stop with both leaves closed until the player opens one;
+      // keep the door station so the operation bar can open the front/middle leaf.
+      if (this.doorState === 'closed' && this.mode === 'manual' && this.doorFrontTarget === 0 && this.doorMiddleTarget === 0) return;
       const station = this.doorStation;
       this.doorState = 'closed'; this.doorStation = null;
       if (station === this.route.stops.length - 1) { this.finished = true; this.running = false; }
+      return;
+    }
+    this.doorState = 'open';
+    // Manual mode leaves the doors open until the player closes them; auto mode holds
+    // both for the dwell then closes both. A player can still close one leaf early.
+    if (this.mode !== 'auto') return;
+    if (this.doorHold <= 0) this.doorHold = K8_DYNAMICS.doorDwellSeconds;
+    this.doorHold = Math.max(0, this.doorHold - dt);
+    if (this.doorHold === 0) {
+      this.doorFrontTarget = 0; this.doorMiddleTarget = 0; this.doorState = 'closing';
     }
   }
   update(elapsedSeconds: number) {
@@ -547,6 +585,7 @@ export class BusSimulation {
       currentStop: this.route.stops[this.currentIndex], nextStop: this.route.stops[this.currentIndex + 1] || null,
       ...pose,
       mode: this.mode,
+      turnSignal: this.turnSignal,
       clockSeconds: this.clockSeconds,
       speedLimitKmh: speedLimitAt(this.driving, this.distance).limitKmh,
       signal: this.signalSnapshot(),
@@ -555,7 +594,7 @@ export class BusSimulation {
       offRouteMeters: this.offRoute,
       manualInput: { ...this.manualInput },
       doors: {
-        front: this.doorFront, middle: this.doorMiddle, state: this.doorState,
+        front: this.doorFront, middle: this.doorMiddle, frontTarget: this.doorFrontTarget, middleTarget: this.doorMiddleTarget, state: this.doorState,
         interlock: this.doorStation !== null || this.doorFront > 0 || this.doorMiddle > 0,
         stationIndex: this.doorStation,
         targetDistance: (this.route.stops[Math.min(this.currentIndex + 1, this.route.stops.length - 1)].routeDistance) - this.distance,

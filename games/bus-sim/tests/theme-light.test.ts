@@ -61,7 +61,7 @@ describe('bus-sim light theme', () => {
   });
 
   it('loading status uses player language, not chunk/engineering words', () => {
-    const card = sceneSource.match(/mask\.innerHTML = '([^']+)'/)?.[1] ?? '';
+    const card = sceneSource.match(/mask\.innerHTML = `([^`]+)`/)?.[1] ?? '';
     expect(card, 'scene loading card').toContain('正在加载沿途街区…');
     expect(card, 'scene loading detail').toContain('线路与街景正在就位');
     expect(card, 'scene loading card must not expose chunk terms').not.toMatch(/500 ?m|分块|车底优先|装载线路/);
@@ -75,7 +75,16 @@ describe('bus-sim light theme', () => {
     // Batch ① has neither the operation bar nor the minimap yet, so no dark fill may
     // remain. Batch ② may add only .ops-dock / .minimap with opacity <= .72 and 92% white.
     const darkFills = [...css.matchAll(/background(?:-color)?:\s*rgba\(\s*(?:0|1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-9]|6[0-9])\s*,\s*[0-9]+\s*,\s*[0-9]+\s*,\s*\.?[0-9]+\)/g)].map(m => m[0]);
-    expect(darkFills, 'dark translucent fills in the bright theme').toEqual([]);
+    // 0.8.4: the two glass overlays (54%) and the pause scene dim (32%, part of the
+    // 04 mockup) are the only dark translucent fills. Everything else stays light.
+    expect(darkFills.sort(), 'dark translucent fills in the bright theme').toEqual([
+      'background: rgba(17, 19, 21, .32)',
+      'background: rgba(18, 20, 22, .54)',
+    ]);
+    expect(css).toMatch(/\.glass\s*\{[^}]*background:\s*rgba\(18,\s*20,\s*22,\s*\.54\)/);
+    expect(css).toMatch(/\.ops-dock\s*\{[^}]*color:\s*rgba\(255,\s*255,\s*255,\s*\.92\)/);
+    expect(css).toMatch(/\.im-map\s*\{[^}]*color:\s*rgba\(255,\s*255,\s*255,\s*\.92\)/);
+    expect(css, 'glass opacity stays at or below 72%').not.toMatch(/rgba\(18,\s*20,\s*22,\s*\.(7[3-9]|[89][0-9])\)/);
     expect(css, 'capsule keeps no drop shadow in the v3 no-projection language').not.toMatch(/\.im-capsule\s*\{[^}]*box-shadow/);
     expect(css, 'HUD text uses the 1px hard ink stroke, not a soft shadow').not.toContain('0 1px 2px rgba(0, 0, 0, .7)');
   });
