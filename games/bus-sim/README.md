@@ -10,9 +10,11 @@
 - 单测：`shell-option.test.ts` 4 例锁 URL 契约（默认 on / off 别名 / glb / 未知值）；本版与 0.7.3 手动开关门同源，O/P 车门逻辑不改外壳默认画面。
 - 浏览器 `shell-glb.spec.ts` 4 例：默认路径挂载与门禁、`?shell=off` 零请求、冷启动不等待 GLB、404 回退。
 - 门禁照旧：高画质 cam-01 ≤140、最差 overview ≤200；10 机位同角度差分；`ui-048` A2 涂装；轮子逐实例矩阵；门 hinge ±72°；0 pageerror。
-- **证据（本地 aab1562 构建，127.0.0.1 preview，SwiftShader）**：`shell-glb.spec` 4/4（默认挂载 / `?shell=off` 零请求 / 冷启动 GLB 挂起仍 reveal + 行驶 / 404 回退）；`draw-budget`、`ui-048`、`model-views` 全过；bus-sim 单测 **359**（59 文件）；typecheck 2,048。
-- **门禁数字**：高画质 cam-01 **104 ≤140**、最差 overview（m198-inbound 1500 m）**159 ≤200**；10 机位同角度 0.7.2→0.7.4：9 格 0.78–4.38%、cam-02 0.0008%、cam-08 0 px（车太小/遮挡），draw call 每格 **+6**（车壳），0 pageerror。`?shell=off` 对 0.7.2 默认路径 **10/10 逐字节相同**（draw call 也相同），回退不引入视觉变化。
+- **证据（本地 0.7.4 构建，127.0.0.1 preview，SwiftShader）**：`shell-glb.spec` 4/4（默认挂载 / `?shell=off` 零请求 / 冷启动 GLB 挂起仍 reveal + 行驶 / 404 回退）；`draw-budget`、`ui-048`、`model-views` 与 0.7.3 `w90-manual-doors` 全过；bus-sim 单测 **363**（60 文件）；typecheck 2,048。
+- **门禁数字**：高画质 cam-01 **104 ≤140**、最差 overview（m198-inbound 1500 m）**159 ≤200**；10 机位同角度 0.7.2→0.7.4：9 格 0.78–4.38%、cam-02 0.0008%、cam-08 0 px（车太小/遮挡），draw call 每格 **+6**（车壳），0 pageerror。`?shell=off` 对 0.7.2 默认路径 **10/10 逐字节相同**（draw call 也相同），回退不引入视觉变化。证据 `/root/bus-073-evidence/cam-{before,after-final,off-final}` 与 `diff-cam-*.json`。
 - **GLB 加载**：默认高画质本地 **1 次请求**；软件渲染下 `loadMs` 8.3 s（与高画质渲染竞争，不作为 GPU 目标）；生产 GPU 请求次数与耗时见 0.7.4 发版记录。
+- **生产（2026-12-05，catalog 184）**：bus **0.7.4**，revision `1e95c3f5e83816602a03816f66550e53c24e3039`，entry generation **55**、sequence 1796434118000；descriptor 801 文件，entry SHA-256 `ebb48a55750fcc80aba4c01ce8f778552f52a243479b94f5952b020f6473bea8`、GLB SHA-256 `697706ac2af556bfa02e07b495648dc8fc44bfb26038064f991fb8431bc7d0d3` 与清单一致。**正常打开（无 URL query）**：游戏库 → 深圳公交 → 发车，高画质 follow / street 各一张（`/root/bus-073-evidence/prod/{follow,street}.png`）；GLB **1 次请求、HTTP 200、12.4 ms**（实体 673,512 B / transfer 673,812 B）；0 pageerror、0 console error。
+- **生产回退与低档**：`?shell=off` 深链（高画质）**0 次 GLB 请求**、程序化车；无 GPU 的软件默认低画质正常打开也 **0 次 GLB 请求**（低/中档不下载车壳）。
 
 ## 0.7.3：手动开关门（O 开 / P 关）
 
