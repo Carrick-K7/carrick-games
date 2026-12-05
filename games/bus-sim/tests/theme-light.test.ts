@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest';
  * manual pad / error bar to the shared page tokens.
  */
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+const sceneSource = readFileSync(new URL('../src/scene.ts', import.meta.url), 'utf8');
+const gameSource = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+const mainSource = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
 const lower = css.toLowerCase();
 
 const OLD_DARK = [
@@ -55,6 +58,26 @@ describe('bus-sim light theme', () => {
     expect(css).toMatch(/\.manual-pad button\s*\{[^}]*background:\s*var\(--surface\)/i);
     expect(css).toMatch(/\.error,\s*\.bus-error\s*\{[^}]*background:\s*var\(--danger-bg\)/i);
     expect(css).toMatch(/\.landmark-label,\s*\.road-label,\s*\.cross-label\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*\.95\)/i);
+  });
+
+  it('loading status uses player language, not chunk/engineering words', () => {
+    const card = sceneSource.match(/mask\.innerHTML = '([^']+)'/)?.[1] ?? '';
+    expect(card, 'scene loading card').toContain('正在加载沿途街区…');
+    expect(card, 'scene loading detail').toContain('线路与街景正在就位');
+    expect(card, 'scene loading card must not expose chunk terms').not.toMatch(/500 ?m|分块|车底优先|装载线路/);
+    expect(gameSource, 'canvas fallback').toContain('正在加载沿途街区…');
+    expect(gameSource, 'canvas fallback must not expose chunk terms').not.toMatch(/500 ?m|分块|车底优先|正在载入本地线路/);
+    expect(mainSource, 'standalone progress').toContain('正在加载沿途街区…');
+    expect(mainSource).not.toContain('正在装载本地线路');
+  });
+
+  it('does not paint a dark translucent background outside the two glass overlays', () => {
+    // Batch ① has neither the operation bar nor the minimap yet, so no dark fill may
+    // remain. Batch ② may add only .ops-dock / .minimap with opacity <= .72 and 92% white.
+    const darkFills = [...css.matchAll(/background(?:-color)?:\s*rgba\(\s*(?:0|1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-9]|6[0-9])\s*,\s*[0-9]+\s*,\s*[0-9]+\s*,\s*\.?[0-9]+\)/g)].map(m => m[0]);
+    expect(darkFills, 'dark translucent fills in the bright theme').toEqual([]);
+    expect(css, 'capsule keeps no drop shadow in the v3 no-projection language').not.toMatch(/\.im-capsule\s*\{[^}]*box-shadow/);
+    expect(css, 'HUD text uses the 1px hard ink stroke, not a soft shadow').not.toContain('0 1px 2px rgba(0, 0, 0, .7)');
   });
 
   it('keeps the existing 0.8.x light pages and teal token', () => {
