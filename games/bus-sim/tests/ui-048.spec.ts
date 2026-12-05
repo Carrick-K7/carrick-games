@@ -107,7 +107,12 @@ test('A2 immersive HUD, capsule and start screen at 1280 and 390', async ({ page
   await boot(page);
   for (const [width, height, name] of [[1280, 720, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(600);
+    // Each viewport starts from a fresh boot so the start screen is visible in both
+    // iterations (starting once would leave the second iteration on the driving HUD).
+    await page.reload();
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+    await expect(page.locator('[data-bus="line-page"]')).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(400);
     const start = await startLayout(page);
     expect(start.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(start.innerWidth);
     expect(start.start?.visible, `${name} start screen visible at boot`).toBe(true);
