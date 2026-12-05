@@ -12,6 +12,10 @@ import { upholsteredSeat } from './villaExecutiveCabinSaloon.js';
  * The finishes, marquetry and both upholstery patterns here are original. */
 const F = jet.floorY, WAL = jet.windows;
 const first = -8.60, last = 5.20, capY = 3.10;
+/** The passenger lining stops BEHIND the flight deck. Its head liner and side
+ * walls must not reach forward into the windscreen, and they must leave the
+ * pilot's own side light open. */
+const deckFront = -10.40;
 const cheek = (y: number, z: number) => grandJetSkinX(y, z) - .085;
 /** The headliner may never rise through the pressure crown. The nose crown
  * falls away forward of the flight deck, so the roof lift is scaled by the
@@ -33,9 +37,13 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
     const doorLo = door.z - door.width / 2 - .015, doorHi = door.z + door.width / 2 + .015;
     // The port wall stops CLEAR of the doorway. The entry is a real opening in
     // the liner, not a painted recess behind a closed panel.
+    // The flight deck keeps a dark dado below the quarter light: the wall
+    // beside the captain is a finished moulding, not bare shell. It stops
+    // under the window sill, so the light itself stays open.
+    sidePatch(-12.24, deckFront, F, 2.28, C.basalt, 6);
     if (sg < 0) {
-      sidePatch(-12.30, doorLo, F, upper, C.mould);
-    } else sidePatch(-12.30, first, F, upper, C.mould);
+      sidePatch(deckFront, doorLo, F, upper, C.mould);
+    } else sidePatch(deckFront, first, F, upper, C.mould);
     if (sg < 0) sidePatch(doorHi, last, F, lower, C.mould, 8);
     else sidePatch(first, last, F, lower, C.mould, 8);
     WAL.z.forEach((z, j) => {
@@ -61,13 +69,13 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
     const roof = (u: number, z: number, drop = 0): P3 => [sg * u * cheek(capY, z), yOfRoof(u, z) - F - drop, z];
     const roofPatch = (a: number, d: number, z0: number, z1: number, drop: number, col: number) =>
       b.patch(6, 8, (u, v) => roof(mix(a, d, u), mix(z0, z1, v), drop), col, [0, -1, 0], (u, v) => 1 - .09 * u);
-    roofPatch(0, .51, -12.30, last, .015, C.ivory);
-    roofPatch(.51, .555, -12.30, last, .006, C.mould);
-    roofPatch(.555, .84, -12.30, last, .001, C.chalk);
-    if (sg === 1) roofPatch(.84, 1, -12.30, last, 0, C.chalk);
-    else { roofPatch(.84, 1, -12.30, door.z - door.width / 2 - .015, 0, C.chalk); roofPatch(.84, 1, door.z + door.width / 2 + .015, last, 0, C.chalk); }
+    roofPatch(0, .51, deckFront, last, .015, C.ivory);
+    roofPatch(.51, .555, deckFront, last, .006, C.mould);
+    roofPatch(.555, .84, deckFront, last, .001, C.chalk);
+    if (sg === 1) roofPatch(.84, 1, deckFront, last, 0, C.chalk);
+    else { roofPatch(.84, 1, deckFront, door.z - door.width / 2 - .015, 0, C.chalk); roofPatch(.84, 1, door.z + door.width / 2 + .015, last, 0, C.chalk); }
     // Shielded linear source, not a freestanding lamp or world-scale glow.
-    light.patch(1, 10, (u, v) => roof(.520 + .019 * u, mix(-12.24, 5.06, v), .009), C.pool, [0, -1, 0]);
+    light.patch(1, 10, (u, v) => roof(.520 + .019 * u, mix(deckFront + .06, 5.06, v), .009), C.pool, [0, -1, 0]);
     // Escutcheons sit on the actual arched ceiling mould. Eyeball lamp + air nozzle
     // per seating station; concentric turned lips have a dark recessed throat.
     for (const [j, row] of GRAND_JET_CLUB_ROWS.entries()) for (const vent of [false, true]) {

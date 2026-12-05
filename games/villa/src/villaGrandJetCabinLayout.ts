@@ -8,6 +8,9 @@ const foot = (x: number, z: number) => ({ x, y: jet.floorY, z });
 const standing = (x: number, z: number) => ({ x, y: jet.floorY + standingEyeHeight, z });
 const entry = foot(0, jet.door.z), pilotApproach = foot(0, -8.42);
 const driverEye = { ...jet.eye, fov: 68 };
+// The aisle bounds are the range a FOOT CENTRE may take, not the clear width
+// of the aisle. A body of radius .19 either side of that range leaves
+// 0.26 + 2 x 0.19 = 0.64 m of clear floor between the sideboards.
 const aisle = { minX: -.13, maxX: .13, minZ: -8.42, maxZ: 5.02 };
 // Only the port side branches off: a slight rightward stick while walking aft
 // should slide along the aisle instead of entering a dead end by the galley.

@@ -6,10 +6,6 @@ type UV = P2; // unrolled longitudinal station / meridian in radians, NOT a text
 const crown = Math.PI / 2;
 const area = (p: UV[]) => p.reduce((a, v, i) => { const w = p[(i + 1) % p.length]; return a + v[0] * w[1] - v[1] * w[0]; }, 0);
 function orient(p: UV[]) { return area(p) < 0 ? p.reverse() : p; }
-function about(p: UV[], k: number) {
-  const z = p.reduce((s, a) => s + a[0], 0) / p.length, t = p.reduce((s, a) => s + a[1], 0) / p.length;
-  return p.map(([a, b]): UV => [mix(z, a, k), mix(t, b, k)]);
-}
 function roundCorners(poly: readonly (readonly [number, number])[], cut: number): UV[] {
   const q: UV[] = [];
   for (let i = 0; i < poly.length; i++) {
@@ -150,17 +146,46 @@ export function grandJetPressureStock(fixed: JetStock, glazing: JetStock, leaf: 
     for (const hole of holes) {
       // Split even the long sloping front-window edges on the meridians of the
       // mandrel; a four-corner flat face would cut deeply into this curved nose.
-      const rim: UV[] = [];
-      for (let i = 0; i < hole.p.length; i++) {
-        const a = hole.p[i], b = hole.p[(i + 1) % hole.p.length];
-        const n = Math.max(1, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / .145));
-        for (let k = 0; k < n; k++) rim.push([mix(a[0], b[0], k / n), mix(a[1], b[1], k / n)]);
+      // The frame follows the cut edge itself. Each sample keeps the point on
+      // the aperture edge, the surface normal there and the direction that
+      // leaves the aperture, so the band width is a real distance instead of a
+      // scale about a centroid. A scaled ring buckles where the edge is long
+      // and leaves burrs along the crown; an offset ring cannot.
+      type Sample = { p: P3; n: P3; out: P3 };
+      const rim: Sample[] = [];
+      const count = hole.p.length;
+      for (let i = 0; i < count; i++) {
+        const a = hole.p[i], b = hole.p[(i + 1) % count];
+        // Outside of a counter clockwise polygon is to the right of its edge.
+        const nz = b[1] - a[1], nt = -(b[0] - a[0]);
+        const mid = grandJetSection((a[0] + b[0]) / 2), tm = (a[1] + b[1]) / 2;
+        const mer: P3 = [-side * mid.rx * Math.sin(tm), mid.ry * Math.cos(tm), 0];
+        const raw: P3 = [mer[0] * nt, mer[1] * nt, nz];
+        const len = Math.hypot(raw[0], raw[1], raw[2]) || 1;
+        const outward: P3 = [raw[0] / len, raw[1] / len, raw[2] / len];
+        // Split even the long sloping front-window edges on the meridians of
+        // the mandrel; a four-corner flat face would cut deeply into this nose.
+        const steps = Math.max(1, Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / .145));
+        for (let k = 0; k < steps; k++) {
+          const f = k / steps, uv: UV = [mix(a[0], b[0], f), mix(a[1], b[1], f)];
+          const da = die(a), db = die(b);
+          rim.push({ p: [mix(da[0], db[0], f), mix(da[1], db[1], f), mix(a[0], b[0], f)],
+            n: normal(uv, 1), out: outward });
+        }
       }
-      const ring = (k: number, h: number) => about(rim, k).map(p => point(p, h));
-      const door = hole.kind === 'door', wide = hole.kind === 'flight' ? .020 : .045;
-      fixed.loft([ring(1 + wide, .002), ring(1 + wide * .50, .010), ring(1, .006)], door ? J.machined : J.ivory, [side, 0, 0], false, false);
-      fixed.loft([ring(1, .006), ring(1 - wide * .65, -.006), ring(1 - wide * .65, -.029), ring(1, -.044)], J.seal, [side, 0, 0], false, false);
-      if (door) leaf.loft([ring(.991, -.004), ring(.991, -.047)], J.graphite, [side, 0, 0], false, false);
+      // A corner leans on the edge before it, so the offset band stays even.
+      for (let i = 0; i < rim.length; i++) {
+        const prev = rim[(i - 1 + rim.length) % rim.length].out, next = rim[(i + 1) % rim.length].out;
+        const s: P3 = [rim[i].out[0] + prev[0] + next[0], rim[i].out[1] + prev[1] + next[1], rim[i].out[2] + prev[2] + next[2]];
+        const l = Math.hypot(s[0], s[1], s[2]) || 1;
+        rim[i].out = [s[0] / l, s[1] / l, s[2] / l];
+      }
+      const ring = (w: number, h: number): P3[] => rim.map(r => [r.p[0] + r.out[0] * w + r.n[0] * h,
+        r.p[1] + r.out[1] * w + r.n[1] * h, r.p[2] + r.out[2] * w + r.n[2] * h]);
+      const door = hole.kind === 'door', wide = hole.kind === 'flight' ? .010 : hole.kind === 'oval' ? .020 : .030;
+      fixed.loft([ring(wide, .002), ring(wide * .50, .010), ring(0, .006)], door ? J.machined : J.ivory, [side, 0, 0], false, false);
+      fixed.loft([ring(0, .006), ring(-wide * .65, -.006), ring(-wide * .65, -.029), ring(0, -.044)], J.seal, [side, 0, 0], false, false);
+      if (door) leaf.loft([ring(-.005, -.004), ring(-.005, -.047)], J.graphite, [side, 0, 0], false, false);
     }
   }
   for (const z of [D.noseZ, D.tailZ]) {

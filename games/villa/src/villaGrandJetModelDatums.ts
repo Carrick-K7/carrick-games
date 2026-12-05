@@ -81,11 +81,15 @@ export const VILLA_GRAND_JET = {
   pilotPfd: { x: -.455, y: 2.40, z: -12.15 },
   /** One half of the wraparound flight deck in [station z, meridian radians].
    * theta=0 at the broadest cheek, +pi/2 at the crown; mirror for port.
-   * A four-panel Gulfstream style windscreen: a deep forward screen with a
-   * raked lower edge, then a separate quarter light beside the pilot. */
+   * The forward screen is ONE large panel a side: it starts on the glareshield
+   * line, wraps up the cheek and reaches the crown, where the two halves meet
+   * in a single point over the radome. Only a narrow strip of skin along the
+   * crown stays solid between them, so the pilot looks through glass ahead
+   * instead of into a wall of paint. The quarter light beside the pilot is a
+   * separate opening in the cheek, clear of the screen's aft pillar. */
   flightPanes: [
-    { outline: [[-13.58, .52], [-13.30, 1.16], [-12.72, 1.31], [-12.48, .88], [-12.44, .40], [-13.00, .26]], cornerFraction: .055 },
-    { outline: [[-12.26, .34], [-11.72, .60], [-10.86, .56], [-10.72, .22], [-11.10, .06], [-11.80, .12]], cornerFraction: .070 },
+    { outline: [[-12.26, .44], [-12.26, 1.5506], [-14.28, Math.PI / 2], [-14.28, .95], [-14.05, .42], [-13.40, .30], [-12.80, .30]], cornerFraction: .030 },
+    { outline: [[-12.05, .30], [-11.58, .58], [-10.72, .54], [-10.58, .20], [-10.96, .06], [-11.68, .10]], cornerFraction: .070 },
   ],
   /** Sixteen panoramic ovals, eight a side. 0.71 m wide x 0.52 m high. */
   windows: { z: [-5.20, -3.80, -2.40, -1.00, .40, 1.80, 3.20, 4.60], y: 2.78, width: .71, height: .52 },

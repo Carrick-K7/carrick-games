@@ -118,13 +118,104 @@ describe('Grand Jet cabin: installed geometry, physical apertures and live ink',
       const from = v(jet.door.sill.x + .30, jet.floorY + h, jet.door.z + dz);
       expect(cpuRay(all, from, v(-1, 0, 0), 1.20), `open door ${dz},${h}`).toHaveLength(0);
     }
-    // The captain looks out through the port windscreen; the centre post and the
-    // crown structure are solid, so the sweep stays on the glazed side.
+    // The captain looks out through the port windscreen; the sweep stays on
+    // the glazed side.
     for (const yaw of [-.10, -.05, 0]) for (const rise of [-.04, 0, .04]) {
       const hits = cpuRay(all, eye, v(Math.sin(yaw), rise, -Math.cos(yaw)), 8);
       // The first thing the pilot meets is the glazing: nothing opaque stands
       // in front of the forward horizon.
       expect(hits[0]?.object.name, `horizon ${yaw},${rise}`).toBe(pane.name);
+    }
+  });
+
+  it('keeps the forward horizon clear, the centre strip narrow and the roof off the glass', () => {
+    airframe.update(state(), 1, 0);
+    const all = meshes(airframe.root), pane = mesh(airframe.root, 'grandjet-clear-glazing');
+    // 1. The heading sweep. The centre line of the runway and five degrees
+    //    either side of it, level and on the pilot's own sight line, must all
+    //    leave the aircraft through the windscreen.
+    const gaze = Math.tan(layout.driverEye.gaze);
+    for (const yaw of [-10, -5, 0, 5, 10]) for (const rise of [0, gaze]) {
+      const dir = v(Math.sin(yaw * Math.PI / 180), rise, -Math.cos(yaw * Math.PI / 180));
+      const hit = cpuRay(all, eye, dir, 8)[0];
+      expect(hit?.object.name, `forward ${yaw}deg rise ${rise}`).toBe(pane.name);
+      expect(hit.distance, `forward ${yaw}deg reach`).toBeLessThan(3.6);
+    }
+    const main: readonly (readonly [number, number])[] = jet.flightPanes[0].outline;
+    const z0 = Math.min(...main.map(p => p[0])), z1 = Math.max(...main.map(p => p[0]));
+    // The screen opening in (station, meridian) space, wound counter clockwise.
+    const inOpening = (z: number, t: number) => {
+      for (let i = 0; i < main.length; i++) {
+        const a = main[i], b = main[(i + 1) % main.length];
+        if ((b[0] - a[0]) * (t - a[1]) - (b[1] - a[1]) * (z - a[0]) < -1e-9) return false;
+      }
+      return true;
+    };
+    // 2. No cabin geometry may reach into the screen opening. A cabin vertex
+    //    that lands inside the opening would hang in the pilot's view.
+    for (const m of meshes(cabin.root)) {
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const z = p.getZ(i), s = grandJetSection(z);
+        const t = Math.asin(Math.max(-1, Math.min(1, (p.getY(i) - s.cy) / s.ry)));
+        expect(inOpening(z, t), `cabin geometry inside the screen at ${p.getX(i)},${p.getY(i)},${z}`).toBe(false);
+      }
+    }
+    // 3. The opening is glazed all round. The sample is taken on the skin
+    //    itself, not on the shell mesh: a vertex of the shell sits on the
+    //    chord between two frames, and a ray aimed at it can slip through the
+    //    pinprick between two cells.
+    let sampled = 0, step = 0, highest = -Infinity;
+    for (let z = z0 + .02; z < z1 - .02; z += .1) for (let t = .40; t < 1.55; t += .05) {
+      if (!inOpening(z, t)) continue;
+      const s = grandJetSection(z);
+      for (const side of [-1, 1]) {
+        const p = v(side * s.rx * Math.cos(t), s.cy + s.ry * Math.sin(t), z);
+        const flat = Math.hypot(p.x - eye.x, p.z - eye.z);
+        highest = Math.max(highest, Math.atan2(p.y - eye.y, flat) * 180 / Math.PI);
+        if (p.y <= eye.y || step++ % 3) continue;
+        const hit = cpuRay(all, eye, p.clone().sub(eye).normalize(), 8)[0];
+        expect(hit, `no hit toward the glass at ${p.x},${p.y},${p.z}`).toBeTruthy();
+        expect(['grandjet-clear-glazing', 'grandjet-pressure-airframe'],
+          `something in front of the glass at ${p.x},${p.y},${p.z}`).toContain(hit!.object.name);
+        sampled++;
+      }
+    }
+    expect(sampled).toBeGreaterThan(40);
+    // 3. The roof line of the screen may not fall below the 22 per cent mark
+    //    of a 1280 x 800 picture with a 68 degree vertical field.
+    const frameTop = layout.driverEye.gaze * 180 / Math.PI + layout.driverEye.fov / 2;
+    expect(highest, 'top of the screen').toBeGreaterThan(frameTop - .22 * layout.driverEye.fov);
+    // 4. The solid strip between the two halves of the screen is the only
+    //    thing the pilot cannot see through. Its inboard edge is the upper
+    //    edge of the opening, and the strip is widest at its aft end.
+    let edge = 0;
+    for (let i = 0; i < main.length; i++) {
+      const a = main[i], b = main[(i + 1) % main.length];
+      if (a[1] > 1.4 && b[1] > 1.4) edge = i;
+    }
+    const ea = main[edge], eb = main[(edge + 1) % main.length];
+    let half = 0, at = 0, meridian = 0;
+    for (let k = 0; k <= 10; k++) {
+      const f = k / 10, z = ea[0] + (eb[0] - ea[0]) * f, t = ea[1] + (eb[1] - ea[1]) * f;
+      const w = grandJetSection(z).rx * Math.cos(t);
+      if (w > half) { half = w; at = z; meridian = t; }
+    }
+    expect(half, 'no centre strip found').toBeGreaterThan(0);
+    const d = Math.abs(at - eye.z), off = Math.abs(eye.x);
+    const span = (Math.atan((off + half) / d) - Math.atan((off - half) / d)) * 180 / Math.PI;
+    expect(span, 'centre strip angular width').toBeLessThanOrEqual(3);
+    // The strip is really solid in the built shell: the pilot cannot see
+    // through the middle of it.
+    const s = grandJetSection(at);
+    const middle = v(-s.rx * Math.cos(meridian + .01), s.cy + s.ry * Math.sin(meridian + .01), at);
+    const stripHit = cpuRay(all, eye, middle.clone().sub(eye).normalize(), 8)[0];
+    expect(stripHit?.object.name, 'the centre strip is not solid').not.toBe(pane.name);
+    // 5. The pilot's own side light is open. Looking straight to port the
+    //    first thing met is the quarter light, not a wall of cabin lining.
+    for (const rise of [-.04, 0, .04]) {
+      const hit = cpuRay(all, eye, v(-1, rise, 0), 2.0)[0];
+      expect(hit?.object.name, `port quarter light rise ${rise}`).toBe(pane.name);
     }
   });
 

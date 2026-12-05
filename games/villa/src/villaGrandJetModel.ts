@@ -30,8 +30,8 @@ import { GrandJetRig, JetStock, clamp, ease } from './villaGrandJetModelStock.js
  * cabin: lining and seats 33 653 x 1.73 + joinery 17 502 x 1.63 +
  *        light sources 144 x 1.25 + avionics 954 x 1.33 = 88 200  ~ 88 000
  *
- * Measured result: 39 122 exterior triangles (71% of the derived target, 53%
- * of the ceiling) and 63 639 cabin triangles (72% of the derived target, 61%
+ * Measured result: 39 536 exterior triangles (72% of the derived target, 54%
+ * of the ceiling) and 63 655 cabin triangles (72% of the derived target, 61%
  * of the ceiling), with no texture and no lamp anywhere.
  */
 export const VILLA_GRAND_JET_BUDGET = {
