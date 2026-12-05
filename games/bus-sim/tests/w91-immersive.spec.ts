@@ -33,7 +33,10 @@ test('0.8.1 settings persist and H keeps notifications while hiding the HUD', as
   await page.locator('[data-bus="settings-open"]').click();
   await expect(page.locator('[data-bus="settings-page"]')).toBeVisible();
   await expect(page.locator('.settings-heading')).toHaveText(['画面', '声音', '操作', '游戏']);
-  await expect(page.locator('.settings-note')).toContainText('声音功能尚未上线');
+  // 0.8.6: the sound section is live; assert the controls instead of the old "未上线" note.
+  await expect(page.locator('.settings-note')).toContainText('首次点击或按键后才启用');
+  await expect(page.locator('[data-sound="master"]')).toBeVisible();
+  await expect(page.locator('[data-sound="muted"]')).toBeVisible();
   await page.locator('[data-pref="hud-next"]').uncheck();
   await page.locator('[data-pref="show-fps"]').check();
   await page.locator('[data-bus-quality-option="medium"]').click();
