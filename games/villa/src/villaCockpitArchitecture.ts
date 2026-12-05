@@ -252,16 +252,18 @@ export function pearlBridge(b:VillaModelBuilder,cluster:VillaModelBuilder,s:Cock
   // the lens itself is upright, behind the wheel, and below the fastback's steep outer glazing.
   const lens=face(.43,1.046,.629,.16);
   const lensRing=(w:number,h:number,r:number,d:number,lift=0)=>roundedLoop(w,h,r).map(([x,y])=>lens(x,y+lift,d));
+  // Bigger real digits and a bigger gear letter in the SAME glass: the binnacle keeps the
+  // clearance to the swept steering wheel it had before the readout grew.
   cluster.geometry(sectionLoft([lensRing(.228,.072,.026,.120,-.079),lensRing(.285,.080,.028,.055,-.024),lensRing(.346,.109,.037,.017),
     lensRing(.350,.114,.038,-.005),lensRing(.343,.109,.035,-.011),lensRing(.312,.083,.026,-.009),lensRing(.301,.077,.021,.002)],true,false,front),s.dark);
   padFace(cluster,s.dark,lens,.304,.079,.022,.004);
   const paper=(x:number,y:number,d=0)=>lens(x,y,.003+d);
   const mask=printedDial(paper,(poly,line,letter)=>{
-    poly(roundedLoop(.299,.074,.019),0x101c20);letter('KM/H',.097,-.001,.016,0xd5e2d9);
-    line([-.067,-.020],[-.067,.020],.0018,0x788c89);
+    poly(roundedLoop(.299,.074,.019),0x101c20);letter('KM/H',.104,-.001,.016,0xd5e2d9);
+    line([-.074,-.020],[-.074,.020],.0018,0x788c89);
     for(let i=0;i<3;i++)line([-.136+i*.005,-.012],[-.136+i*.005,-.001-i*.002],.0025,0xa6bbb4);
   });
-  const readSpeed=driveFigures(cluster.root,mask,(x,y)=>paper(x+.005,y,-.0008),.027,(x,y)=>paper(x+.103,y,-.0008),.024);
+  const readSpeed=driveFigures(cluster.root,mask,(x,y)=>paper(x+.005,y,-.0008),.030,(x,y)=>paper(x+.104,y,-.0008),.028);
   return { moveMap,readSpeed };
 }
 
@@ -329,10 +331,11 @@ export function saddleCascade(b:VillaModelBuilder,s:CockpitStock) {
   const paper=(x:number,y:number,d=0)=>instrument(x,y,.010+d);
   const mask=printedDial(paper,(poly,line,letter)=>{
     poly(roundedLoop(.342,.096,.026),0x161e21);letter('KM/H',.106,-.002,.017,0xe2cfb8);
-    line([-.064,-.025],[-.064,.025],.0018,0xa68e73);
+    line([-.070,-.025],[-.070,.025],.0018,0xa68e73);
     for(let i=0;i<4;i++)line([-.152+i*.005,-.006],[-.152+i*.005,.003-i*.001],.0025,0xd2ac7d);
   });
-  const updateSpeed=driveFigures(b.root,mask,(x,y)=>paper(x+.003,y,-.0008),.030,(x,y)=>paper(x+.103,y,-.0008),.026);
+  // Bigger real digits and a bigger gear letter: the SUV's readout must read on a phone.
+  const updateSpeed=driveFigures(b.root,mask,(x,y)=>paper(x+.003,y,-.0008),.031,(x,y)=>paper(x+.112,y,-.0008),.030);
 
   // Leather-sided cascade turns towards +X (the driver). Its base grows out
   // of the tunnel shoulders and narrows, then fans out behind the glass.
@@ -410,7 +413,7 @@ function pickupPointers(b:VillaModelBuilder,material:THREE.MeshBasicMaterial,fra
   const g=new THREE.BufferGeometry(),p=new THREE.BufferAttribute(new Float32Array(3*12*2),3).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('position',p);const tint=new THREE.Color(),colors=new Float32Array(p.count*3);
   const indices=[0,1,2,0,2,3,0,3,4,0,4,5];
-  const blade:P2[]=[[0,.065],[-.0036,.017],[-.005,-.009],[-.003,-.019],[.004,-.016],[.004,.010]];
+  const blade:P2[]=[[0,.0595],[-.0033,.0156],[-.0046,-.0082],[-.0027,-.0174],[.0037,-.0146],[.0037,.0092]];
   // Pointed vermilion blades and a short dark counterweight; a distinct
   // brass hub covers the pivots. Both needles share ONE dynamic draw.
   for(let i=0;i<p.count;i++){
@@ -437,7 +440,7 @@ function pickupPointers(b:VillaModelBuilder,material:THREE.MeshBasicMaterial,fra
   // These two planes do not change, so the face normals are invariant. Fixed
   // conservative bounds contain the full sweep even at 140 km/h or in reverse.
   g.boundingSphere=new THREE.Sphere(new THREE.Vector3(...frames[0](0,0)).lerp(new THREE.Vector3(...frames[1](0,0)),.5),
-    Math.abs(frames[0](0,0)[0]-frames[1](0,0)[0])*.5+.072);
+    Math.abs(frames[0](0,0)[0]-frames[1](0,0)[0])*.5+.066);
   return update;
 }
 
@@ -451,12 +454,16 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
   const cluster=face(.520,1.429,.951,.13);
   const hex:P2[]=[[-.278,-.068],[-.274,.025],[-.250,.079],[-.214,.099],[-.167,.105],[-.113,.093],[-.080,.058],
     [0,.051],[.080,.058],[.113,.093],[.167,.105],[.214,.099],[.250,.079],[.274,.025],[.278,-.068],[.256,-.093],[-.256,-.093]];
-  const die=(scale:number,d:number,lift=0)=>hex.map(([x,y])=>cluster(x*scale,y*scale+lift,d));
+  // A wider casting: the central LCD needs real room for digits and a gear letter.
+  const die=(scale:number,d:number,lift=0)=>hex.map(([x,y])=>cluster(x*scale*1.06,y*scale+lift,d));
   b.geometry(sectionLoft([die(.79,.106,-.113),die(.94,.047,-.021),die(1.02,.002),die(1,-.013),die(.956,-.016),die(.910,.015)],true,true,front),s.skin);
   const dials:Frame[]=[];
+  // The two dials move apart and give up a little bezel so the central LCD can carry
+  // real digits and a gear letter that the driver reads at a glance.
+  const dialScale=.915;
   for(let i=0;i<2;i++){
-    const cx=i===0?.693:.347,f=face(cx,1.430,.935,.13),steps=36;
-    const hoop=(r:number,d:number)=>ovalLoop(r,r,steps).map(([x,y])=>f(x,y,d));
+    const cx=i===0?.700:.340,f=face(cx,1.430,.935,.13),steps=36;
+    const hoop=(r:number,d:number)=>ovalLoop(r*dialScale,r*dialScale,steps).map(([x,y])=>f(x,y,d));
     b.geometry(sectionLoft([hoop(.087,.040),hoop(.094,.007),hoop(.092,-.008),hoop(.086,-.012),
       hoop(.082,-.010),hoop(.079,.019)],true,false,front),s.dark);
     b.geometry(sectionLoft([hoop(.084,-.0103),hoop(.081,-.0115),hoop(.078,.008)],false,false,front),s.metal);
@@ -464,28 +471,28 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
     const d=(x:number,y:number,depth=0)=>f(x,y,.015+depth);dials.push(d);
     dialInk(b,s.glass,d,(poly,line,letter)=>{
       // Backlit enamel and contrasting printed marks are readable at dusk as well as in sunlight.
-      poly(ovalLoop(.0775,.0775,steps),i===0?0xeaddc3:0x19241f);
+      poly(ovalLoop(.0775*dialScale,.0775*dialScale,steps),i===0?0xeaddc3:0x19241f);
       const tone=i===0?0x28352c:0xf2deba;
-      const radial=(angle:number,r:number):P2=>[r*Math.sin(angle),r*Math.cos(angle)];
+      const radial=(angle:number,r:number):P2=>[r*dialScale*Math.sin(angle),r*dialScale*Math.cos(angle)];
       const stops=i===0?28:32;
       for(let j=0;j<=(i===0?stops:stops-1);j++){
         const a=(i===0?(-134+j/stops*268):j/stops*360)*Math.PI/180,major=j%4===0;
         line(radial(a,major?.059:.065),radial(a,.071),major?.0025:.0014,tone);
       }
       if(i===0){
-        for(const speed of [0,40,80,120]){const [x,y]=radial((-134+speed/140*268)*Math.PI/180,.047);letter(String(speed),x,y,.011,tone);}
-        letter('KM/H',0,-.031,.007,tone);
-      }else for(const [j,k] of ['N','E','S','W'].entries()){const [x,y]=radial(j*Math.PI*.5,.046);letter(k,x,y,.014,tone);}
+        for(const speed of [0,40,80,120]){const [x,y]=radial((-134+speed/140*268)*Math.PI/180,.047);letter(String(speed),x,y,.011*dialScale,tone);}
+        letter('KM/H',0,-.031,.007*dialScale,tone);
+      }else for(const [j,k] of ['N','E','S','W'].entries()){const [x,y]=radial(j*Math.PI*.5,.046);letter(k,x,y,.014*dialScale,tone);}
     });
     b.geometry(sectionLoft([hoop(.010,.013),hoop(.009,.009),hoop(.006,.007)],true,true,front),s.metal);
   }
   const pointers=pickupPointers(b,s.ink,dials);
   // Separate enamel speedometer/compass and a small bonded digital window BETWEEN their bezels. No pointer
   // traverses the numbers; the passenger trip odometer still counts distance rather than masquerading as speed.
-  const display=face(.520,1.427,.939,.13);
-  rim(b,s.dark,display,.158,.074,.012,.004,.018);padFace(b,s.dark,display,.151,.066,.009,.006);
+  const display=face(.520,1.427,.909,.13);
+  rim(b,s.dark,display,.176,.090,.012,.004,.018);padFace(b,s.dark,display,.168,.082,.009,.006);
   const paper=(x:number,y:number,d=0)=>display(x,y,.005+d);
-  const mask=printedDial(paper,(poly,line)=>{poly(roundedLoop(.149,.063,.008),0x1b2a25);line([-.032,-.020],[-.032,.020],.0018,0x819182);});
+  const mask=printedDial(paper,(poly,line)=>{poly(roundedLoop(.166,.079,.008),0x1b2a25);line([-.033,-.022],[-.033,.022],.0018,0x819182);});
   // Open vertical corner outlets and rolled sloping end cap, visible at the
   // left pillar even without a passenger look. Wedges return INTO the duct.
   for(const sign of [-1,1])vaneDuct(b,s,face(sign*.836,1.277,.868,.13,-sign*.38),.160,.096,3);
@@ -507,7 +514,7 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
     line([-.114,-.004],[-.067,-.004],.002,print);
   });
   const trip=gaugeDigits((x,y)=>lcd(x+.014,y+.002,-.0015),.019,4,2);
-  const figures=driveFigures(b.root,mask,(x,y)=>paper(x-.021,y,-.0008),.024,(x,y)=>paper(x+.054,y,-.0008),.023,trip);
+  const figures=driveFigures(b.root,mask,(x,y)=>paper(x-.026,y,-.0008),.028,(x,y)=>paper(x+.062,y,-.0008),.027,trip);
   b.geometry(coachSheet(1,1,(u,v)=>lcd(-.013+u*.004,-.014+v*.004,-.0017),front),s.thread);
   for(const x of [-.114,-.005,.104])consoleDrum(b,face(x,1.250,.902+(x+.01)*.07,.14,.07),.036,s.dark,s.metal,s.rubber,14,x*4+1.44);
   const bank=(x:number,y:number,d=0)=>fascia(x,y-.104,d-.019);

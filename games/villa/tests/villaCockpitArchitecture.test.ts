@@ -89,14 +89,16 @@ it('exposes the entire SUV chart and both ends of its speed digit from the real 
 it('mounts two separately recessed truck dials, one following true road speed and the other bearing',()=>{
   const c=pickup.getObjectByName('pickup-cabin')!,yc=1.430;
   driveTruck(0,0,0);
-  for(const cx of [.693,.347]) {
-    const face=forward(pickup,cx+.036,yc+.012,.84,c),lip=forward(pickup,cx+.086,yc,.84,c);
+  // The two dials moved apart and gave up 8.5% of their bezel to the central LCD, so the sampled
+  // throat radius is the bezel radius (.086) scaled by the same .915 as the face it surrounds.
+  for(const cx of [.700,.340]) {
+    const face=forward(pickup,cx+.036,yc+.012,.84,c),lip=forward(pickup,cx+.0787,yc,.84,c);
     expect(face.distance-lip.distance).toBeGreaterThan(.021);expect(mesh(face).material).not.toBe(mesh(lip).material);
   }
   const needles=pickup.getObjectByName('speed-and-bearing-pointers') as THREE.Mesh;
   const pointerHit=(x:number,a:number)=>forward(pickup,x-.050*Math.sin(a),yc+.050*Math.cos(a),.84,c).object===needles;
-  expect(pointerHit(.693,-134*Math.PI/180)).toBe(true);expect(pointerHit(.693,0)).toBe(false);expect(pointerHit(.347,Math.PI)).toBe(true);
-  driveTruck(70/3.6,Math.PI/2,900);expect(pointerHit(.693,0)).toBe(true);expect(pointerHit(.347,Math.PI/2)).toBe(true);
+  expect(pointerHit(.700,-134*Math.PI/180)).toBe(true);expect(pointerHit(.700,0)).toBe(false);expect(pointerHit(.340,Math.PI)).toBe(true);
+  driveTruck(70/3.6,Math.PI/2,900);expect(pointerHit(.700,0)).toBe(true);expect(pointerHit(.340,Math.PI/2)).toBe(true);
   const p=needles.geometry.getAttribute('position') as THREE.BufferAttribute,version=p.version;
   driveTruck(-70.18/3.6,Math.PI/2,999);expect(p.version).toBe(version);
   const trip=pickup.getObjectByName('bonded-driver-readouts') as THREE.Mesh,idx=trip.geometry.index!,inkVersion=idx.version;
