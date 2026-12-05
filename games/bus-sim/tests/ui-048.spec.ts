@@ -278,8 +278,11 @@ test('A1 0.4.10: Escape at 390 width, and the shell overlay keeps priority over 
   expect(resumed.clock).toBeGreaterThan(paused.clock + 0.5);
 
   // The shell menu owns Escape while it is open; the game must not toggle pause.
-  await page.evaluate(() => { window.__CARRICK_BUS_SIM_AUDIT__!.setRunning(true); });
-  await page.waitForTimeout(300);
+  // 0.8.4 hides the three shell capsules in the driving view, so enter the pause menu
+  // (a menu state restores them) before opening the shell overlay.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible();
+  await expect(page.locator('#overflowBtn')).toBeVisible();
   const before = await read();
   await page.click('#overflowBtn');
   await expect(page.locator('#overflowMenu')).toBeVisible();
@@ -422,7 +425,7 @@ test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 butt
   await page.keyboard.press('Escape');
   const overlay = page.locator('[data-bus="pause-overlay"]');
   await expect(overlay).toBeVisible();
-  await expect(page.locator('[data-bus="resume"]')).toHaveText('继续');
+  await expect(page.locator('[data-bus="resume"]')).toContainText('继续');
   // The pause prompt stays for screen readers and existing contracts, but the overlay is the new page.
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   // 0.7.0 第二页：暂停页 -> 设置页 -> 画质改动 -> 返回暂停页

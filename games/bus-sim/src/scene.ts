@@ -241,6 +241,7 @@ export class BusScene {
   /** 0.4.25: named OSM buildings from the loaded chunks, grouped by way id. */
   private readonly buildingNames = new BuildingNameIndex();
   private readonly assetUrl?: AssetResolver;
+  private readonly loadingLabel?: string;
   private readonly stopHeadings = new Map<string, number>();
   private auditing = false;
   private disposed = false;
@@ -297,7 +298,8 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean; loadingLabel?: string } = {}) {
+    this.loadingLabel = options.loadingLabel;
     this.quality = options.quality ?? detectDefaultQuality();
     this.shellRequested = options.shell === true;
     startTaskAudit();
@@ -2220,7 +2222,10 @@ export class BusScene {
     const mask = document.createElement('div');
     mask.className = 'bus-loading-mask';
     mask.setAttribute('data-bus', 'loading-mask');
-    mask.innerHTML = '<div class="bus-loading-card"><strong>正在加载沿途街区…</strong><span>线路与街景正在就位</span></div>';
+    const loadingLine = this.loadingLabel
+      ? `<span class="bus-loading-line">${this.loadingLabel.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!))}</span>`
+      : '';
+    mask.innerHTML = `<div class="bus-loading-card"><strong>正在加载沿途街区…</strong><span>线路与街景正在就位</span>${loadingLine}</div>`;
     this.container.append(mask);
     this.loadingMask = mask;
     registerLoadingProbe(() => this.loadingProbe());
