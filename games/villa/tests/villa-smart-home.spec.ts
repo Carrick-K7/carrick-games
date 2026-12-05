@@ -182,9 +182,18 @@ villaRegression('Villa1.1 terminal: keyboard range is Villa-only and persistent,
     // synthetic pointer-lock events only re-tested this runner's timing.
     expect(await page.evaluate(() => localStorage.getItem('carrick:villa:look-sensitivity'))).toBe(String(scaledSetting));
     expect(await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /sensitivity/i.test(key) && key !== 'carrick:villa:look-sensitivity')))).toEqual(otherSettings);
-    await page.evaluate(() => { const f = (window as any).__villaSmart; f.g.restart(); cancelAnimationFrame(f.g.animationId); f.resize(); f.render(); });
-    // Restart must preserve the setting that is currently persisted.
-    await expect.poll(readSensitivity).toBe(scaledSetting); expect(JSON.parse((await canvas(page).getAttribute('data-villa-snooker'))!).aimAssist).toBe(true);
+    // init() synchronously reads the persisted setting and publishes it. Sample
+    // the real restarted instance and DOM in the render turn itself. A second
+    // CDP polling deadline measures compositor congestion rather than persistence.
+    const restarted = await page.evaluate(() => {
+      const f = (window as any).__villaSmart, g = f.g, before = Number(g.canvas.dataset.gamePrepareCount);
+      g.restart(); cancelAnimationFrame(g.animationId); f.resize(); f.render();
+      return { didPrepare: Number(g.canvas.dataset.gamePrepareCount) === before + 1, running: g.running,
+        stored: localStorage.getItem('carrick:villa:look-sensitivity'), actual: g.state.home.lookSensitivity,
+        published: g.canvas.getAttribute('data-villa-look-sensitivity'), aimAssist: JSON.parse(g.canvas.dataset.villaSnooker).aimAssist };
+    });
+    expect(restarted).toEqual({ didPrepare: true, running: true, stored: String(scaledSetting), actual: scaledSetting,
+      published: String(scaledSetting), aimAssist: true });
   } finally { await cleanup(page); }
 });
 

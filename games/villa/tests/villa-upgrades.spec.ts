@@ -5,6 +5,7 @@ import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
 import { VILLA_ANIME_FIGURES } from '../src/villaGaming';
 import { VILLA_CAR, VILLA_RACING } from '../src/villaActivities';
+import { VILLA_ROAD_SIGHT } from '../src/villaRoadSight';
 
 villaRegression('villa upgrades are physical models with reachable car seats, simulator inputs and safe running', async ({ page }) => {
   test.setTimeout(90_000);
@@ -100,7 +101,10 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
     const doorStaysOpenDuringEntry = game.state.carDoorOpen;
     tick(26); const seat = game.state.seated; // A single E opens, auto-boards and auto-closes.
     forceRender(); const carImage = canvas.toDataURL('image/png');
-    const seatEye = game.scene.camera.position.y;
+    // The walking/seat anchor is intentionally unchanged. Inspect the eye of the
+    // actual displayed camera in the rendered chassis frame, not the avatar's base Y.
+    const eye = vehicle.worldToLocal(game.scene.camera.getWorldPosition(game.scene.camera.position.clone()));
+    const seatEye = { x: eye.x, y: eye.y, z: eye.z };
     const garagePose = { x: game.state.driving.x, z: game.state.driving.z, yaw: game.state.driving.yaw };
     const carChecks: any = {};
     key('Shift'); key('w'); tick(12); key('w', 'keyup'); key('Shift', 'keyup');
@@ -222,7 +226,8 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
   expect(result.panelClearsMovement).toBe(true); expect(result.snookerVisited).toBe(true); expect(result.tableBlocksRun).toBe(true);
   expect(result.openAngle).toBeCloseTo(-1.1, 5); expect(result.doorHasGlazing).toBe(true);
   expect(result.doorStaysOpenDuringEntry).toBe(true);
-  expect(result.seat).toBe('car'); expect(result.seatEye).toBeCloseTo(1.16, 5);
+  expect(result.seat).toBe('car');
+  for (const axis of ['x','y','z'] as const) expect(result.seatEye[axis]).toBeCloseTo(VILLA_ROAD_SIGHT.car[axis], 5);
   expect(result.carChecks).toEqual({ movesCar: true, lockedToSeat: true, brakes: true, shiftDoesNotBoost: true, resetToGarage: true });
   expect(result.qOpens).toBe(true); expect(result.qCloses).toBe(true); expect(result.qBoards).toBe(true); expect(result.eExits).toBe(true);
   expect(result.exited).toMatchObject({ seat: null, x: VILLA_CAR.exit.x, y: 0, z: VILLA_CAR.exit.z });
