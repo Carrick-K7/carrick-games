@@ -53,6 +53,9 @@ import { createVillaFlight, advanceVillaFlight, toggleVillaFlightAutopilot, vill
 import { createVillaExecutiveFlight, VILLA_EXECUTIVE_MAX_SPEED } from './villaExecutiveFlight.js';
 import { EXECUTIVE_CABIN_LAYOUT as jetCabin } from './villaExecutiveCabinLayout.js';
 import { VillaJetVisit } from './villaJetVisit.js';
+import { createVillaGrandJetFlight, VILLA_GRAND_JET_MAX_SPEED } from './villaGrandJetFlight.js';
+import { GRAND_JET_CABIN_LAYOUT as grandCabin } from './villaGrandJetCabinLayout.js';
+import { VillaGrandJetVisit } from './villaGrandJetVisit.js';
 import { VILLA_ROAD_SIGHT, villaRoadView, villaRoadGear } from './villaRoadSight.js';
 import { VILLA_BADMINTON, createVillaBadminton, interactVillaBadminton, leaveVillaBadminton, advanceVillaBadminton, villaBadmintonPrompt, villaBadmintonGuidance } from './villaBadminton.js';
 import { createTeaRoom, selectTeaRoomLeaf, interactTeaRoom, advanceTeaRoom, teaRoomPrompt, teaRoomFeedback, VILLA_TEA_ROOM_ANCHORS, type TeaRoomState } from './villaTeaRoom.js';
@@ -64,7 +67,9 @@ import { VillaTelemetryPublisher } from './villaTelemetry.js';
 interface Point { x: number; y: number }
 interface Button { id: string; x: number; y: number; w: number; h: number; label: string }
 const UI_FONT = 'system-ui, -apple-system, sans-serif';
-type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
+type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
+  /** The third player aeroplane: its own flight state and its own visitor. */
+  grandJet:VillaFlightState; grandJetVisit:VillaGrandJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
   /** One occupied journey, distinct from the three independently dispatchable parking runs. */
   roadTour: VillaRoadTour;
   /** The existing one-key park command may send an unattended car home. */
@@ -75,7 +80,9 @@ function initialHome(): VillaHomeState {
   return createVillaHome(undefined, createVillaHouseClock(Date.now(), saved));
 }
 const initialVillaState = (feeders: VillaPetFeeders, home=initialHome()): VillaGameState => ({
-  flight:createVillaFlight(), jet:createVillaExecutiveFlight(), jetVisit:new VillaJetVisit(), badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
+  flight:createVillaFlight(), jet:createVillaExecutiveFlight(), jetVisit:new VillaJetVisit(),
+  grandJet:createVillaGrandJetFlight(), grandJetVisit:new VillaGrandJetVisit(),
+  badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
   evening: home.darkness > .2, fireplace: true, gaming: true, fedUntil: 0, ...createVillaActivities(),
   elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), scooter: createVillaScooter(), race: createVillaRace(),
   snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(home.clock, home.weather==='rain'), faucetOn: false, teaUntil: 0,
@@ -253,10 +260,12 @@ export class VillaGame extends BaseGame {
     ]);
   }
 
-  private pilotFlight() { return this.state.seated==='jet' ? this.state.jet : this.state.flight; }
+  private pilotFlight() { return this.state.seated==='jet' ? this.state.jet : this.state.seated==='grand-jet' ? this.state.grandJet : this.state.flight; }
   private location() {
     if(this.state.seated==='jet-cabin')return {id:'executive-cabin',name:'Skylark · guest cabin',zh:'云雀公务机 · 客舱'};
     if(this.state.seated==='jet')return {id:this.state.jet.airborne?'executive-flight':'executive-deck',name:'Skylark · flight deck',zh:'云雀公务机 · 驾驶舱'};
+    if(this.state.seated==='grand-jet-cabin')return {id:'grand-cabin',name:'G650 · guest cabin',zh:'湾流 G650 · 客舱'};
+    if(this.state.seated==='grand-jet')return {id:this.state.grandJet.airborne?'grand-flight':'grand-deck',name:'G650 · flight deck',zh:'湾流 G650 · 驾驶舱'};
     if (this.state.seated==='plane') return this.state.flight.airborne
       ? {id:'private-flight',name:'Private flight',zh:'私人飞机 · 空中'} : {id:'private-apron',name:'Private apron',zh:'私人机坪'};
     return villaRoomAt(this.groundPosition());
@@ -300,6 +309,7 @@ export class VillaGame extends BaseGame {
   private toggleFlightAP() {
     if(!isVillaPilotSeat(this.state.seated)||this.mapOpen||this.terminal?.visible||this.helpOpen||this.shellOpen()||this.presentationPaused||document.hidden||this.audioFocusLost)return;
     if(this.state.seated==='jet' && !this.state.jetVisit.readyToFly){this.refuse(this.isZhLang()?'请等舱门关好、舷梯收回。':'Wait for the door to latch and the stairs to stow.');return;}
+    if(this.state.seated==='grand-jet' && !this.state.grandJetVisit.readyToFly){this.refuse(this.isZhLang()?'请等舱门关好、舷梯收回。':'Wait for the door to latch and the stairs to stow.');return;}
     const on=toggleVillaFlightAutopilot(this.pilotFlight());this.clearInput();this.audio.cue(on?'park-start':'park-cancel');
     this.message(this.isZhLang()?(on?(this.touchMode?'已开启自动飞行，点 AP 可接管。':'自动驾驶已接管。再按 V 可恢复手飞。'):'已切回手动驾驶。'):(on?(this.touchMode?'Autopilot engaged. Tap AP to take over.':'Autopilot engaged. V returns control to you.'):'You have control.'));
     this.publishState();
@@ -347,6 +357,54 @@ export class VillaGame extends BaseGame {
     }
     const eye=villaFlightLocalPoint(jet,v.eye.x,v.eye.y,v.eye.z);this.position={x:eye.x,y:eye.y-jetCabin.standingEyeHeight,z:eye.z};this.eyeY=this.position.y;
     if(event==='boarded'||event==='stood'){this.clearInput();this.message(this.cabinUse(zh));}
+    else if(event==='out'){
+      this.state.seated=null;this.yaw-=jet.heading;this.motion=createVillaMotion();this.clearInput();this.audio.cue('stand');
+      this.message(zh?'已走下舷梯，回到公务机步道。':'Back on the marked executive apron walk.');
+    }
+  }
+  private boardGrandJetCabin(){
+    const jet=this.state.grandJet,walk=this.state.grandJetVisit,feet=this.groundPosition();
+    if(!this.travelAvailable()||this.mapOpen||this.terminal?.visible||this.state.seated||!villaFlightCanBoard(jet,feet)||this.motion.offset||this.motion.velocity)return;
+    const c=Math.cos(jet.heading),s=Math.sin(jet.heading),dx=feet.x-jet.x,dz=feet.z-jet.z;
+    if(!walk.board({x:c*dx+s*dz,y:feet.y-jet.y,z:-s*dx+c*dz},villaEyeHeight(this.motion)))return;
+    // Before/after boarding the exact same eye looks in the exact same direction.
+    // Only the coordinate frame changes; the walk up each actual tread follows on ticks.
+    this.yaw+=jet.heading;this.state.seated='grand-jet-cabin';this.state.relaxSeatId=null;this.motion=createVillaMotion();this.clearInput();
+    this.audio.cue('stand');this.message(this.isZhLang()?'舱门正在打开，等舷梯放稳再登机。':'The door is opening. Boarding begins when the stairs are down.');
+  }
+  private grandCabinUse(zh:boolean,short=false){
+    const v=this.state.grandJetVisit,action=v.action;
+    if(short)return v.phase!=='cabin'?(zh?'稍候':'Wait'):action==='pilot'?(zh?'驾驶':'Pilot'):action==='door'?(zh?'下机':'Exit'):(zh?'指引':'Guide');
+    if(v.phase!=='cabin')return zh?'正在通过舱门或移动就座，请稍候。':'Moving through the aircraft. Please wait.';
+    if(action==='pilot')return this.touchMode?(zh?'点「驾驶」坐进左座':'Tap Pilot to take the left seat'):(zh?'按 E 坐进左侧驾驶位':'E · Take the left pilot seat');
+    if(action==='door')return this.touchMode?(zh?'点「下机」沿舷梯离开':'Tap Exit to go down the stairs'):(zh?'按 E 沿舷梯下机':'E · Leave down the stairs');
+    return zh?'沿过道看客舱；往机头可驾驶，左侧舱门下机。':'Walk the aisle; go forward to fly, or to the left entry to leave.';
+  }
+  private useGrandJetCabin(){
+    if(!this.travelAvailable()||this.mapOpen||this.terminal?.visible)return;
+    const v=this.state.grandJetVisit,zh=this.isZhLang();
+    if(v.action==='door'){
+      const p=villaFlightExit(this.state.grandJet);
+      if(!p||!this.canFit(1.75,p)){this.refuse(zh?'舷梯下方没有安全落脚点。':'There is no clear standing space below the stairs.');return;}
+      v.leave();this.clearInput();this.audio.cue('stand');
+    }else if(v.enterPilotSeat()){this.clearInput();this.audio.cue('sit');}
+    else this.message(this.grandCabinUse(zh),2.8);
+    this.publishState();
+  }
+  private advanceGrandJetVisit(dt:number,forward:number,side:number){
+    const v=this.state.grandJetVisit,jet=this.state.grandJet,zh=this.isZhLang();
+    if(v.phase==='leaving'){const landing=villaFlightExit(jet);if(!landing||!this.canFit(1.75,landing))return;}
+    const aim=v.guideYaw;
+    if(aim!==null){const diff=Math.atan2(Math.sin(aim-this.yaw),Math.cos(aim-this.yaw));this.yaw+=Math.sign(diff)*Math.min(Math.abs(diff),dt*2.8);
+      const p=v.phase==='boarding'?grandCabin.entryPitch:v.phase==='sitting'?grandCabin.driverEye.gaze:-.08;this.pitch+=(p-this.pitch)*Math.min(1,dt*4);}
+    const moved=v.walk(forward,side,this.yaw,dt),event=v.advance(dt);
+    if(moved>0){this.stepDistance+=moved;if(this.stepDistance>.69){this.stepDistance=0;this.audio.footstep(false);}}
+    if(event==='seated'){
+      this.state.seated='grand-jet';this.pitch-=grandCabin.driverEye.gaze;this.position={x:jet.x,y:jet.y,z:jet.z};this.eyeY=jet.y;this.clearInput();
+      this.message(zh?'已入驾驶位。可手飞，也可开启 AP 观景。':'At the flight controls. Fly manually or engage AP for a scenic circuit.');return;
+    }
+    const eye=villaFlightLocalPoint(jet,v.eye.x,v.eye.y,v.eye.z);this.position={x:eye.x,y:eye.y-grandCabin.standingEyeHeight,z:eye.z};this.eyeY=this.position.y;
+    if(event==='boarded'||event==='stood'){this.clearInput();this.message(this.grandCabinUse(zh));}
     else if(event==='out'){
       this.state.seated=null;this.yaw-=jet.heading;this.motion=createVillaMotion();this.clearInput();this.audio.cue('stand');
       this.message(zh?'已走下舷梯，回到公务机步道。':'Back on the marked executive apron walk.');
@@ -406,7 +464,7 @@ export class VillaGame extends BaseGame {
   private syncUseButton() {
     const circle = villaUseCircle(this.width, this.height, this.uiScale(), this.state.snookerActive, this.safe());
     const target = this.hotspot(), zh = this.isZhLang();
-    const label = this.state.seated==='jet-cabin'?this.cabinUse(zh):this.state.seated==='jet'?(zh?'离开公务机驾驶座':'Leave the jet pilot seat'):this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||villaBadmintonGuidance(this.state.badminton,this.position,zh)):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit')
+    const label = this.state.seated==='jet-cabin'?this.cabinUse(zh):this.state.seated==='jet'?(zh?'离开公务机驾驶座':'Leave the jet pilot seat'):this.state.seated==='grand-jet-cabin'?this.grandCabinUse(zh):this.state.seated==='grand-jet'?(zh?'离开公务机驾驶座':'Leave the grand jet pilot seat'):this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||villaBadmintonGuidance(this.state.badminton,this.position,zh)):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit')
       : target ? `${zh ? '互动' : 'Use'}: ${zh ? target.zh : target.name}` : (zh ? '互动：靠近可互动的物品' : 'Use: move closer to an interactive object');
     const controls=this.running && !this.objectDialogOpen() && !this.immersive && !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen() && !this.unavailable;
     const nav=controls && !this.presentationPaused && isVillaRoadVehicle(this.state.seated) && document.pointerLockElement!==this.canvas ? this.cabinNavButton() : null;
@@ -851,24 +909,28 @@ export class VillaGame extends BaseGame {
     const brake = !enabled || this.safetyBrake;
     const handbrake = enabled && (this.keys.has(' ') || held('brake'));
     const foreground=enabled && this.running && !this.presentationPaused && !this.audioFocusLost;
-    const visit=this.state.jetVisit;
+    const visit=this.state.jetVisit,grandVisit=this.state.grandJetVisit;
     if(foreground && visit.phase==='outside' && visit.door>0)visit.advance(dt);
+    if(foreground && grandVisit.phase==='outside' && grandVisit.door>0)grandVisit.advance(dt);
     if(this.state.seated==='jet-cabin'){
       if(foreground)this.advanceJetVisit(dt,forward,side);
+    } else if(this.state.seated==='grand-jet-cabin'){
+      if(foreground)this.advanceGrandJetVisit(dt,forward,side);
     } else if (isVillaPilotSeat(this.state.seated)) {
-      const flight=this.pilotFlight(),jet=this.state.seated==='jet';
+      const flight=this.pilotFlight(),jet=this.state.seated==='jet',grand=this.state.seated==='grand-jet';
+      const occupant=jet?visit:grandVisit;
       // Only the aircraft whose left seat is occupied receives a physics step.
       // The parked neighbour, the map and an unattended terminal cannot move it.
       if(foreground){
-        if(jet)visit.advance(dt);
+        if(jet||grand)occupant.advance(dt);
         const throttleUp=this.keys.has('arrowup')||this.keys.has('+')||this.keys.has('=')||held('flight-power-up');
         const throttleDown=this.keys.has('arrowdown')||this.keys.has('-')||held('flight-power-down');
-        if(!jet||visit.readyToFly){
-          if(jet && flight.autopilot && (Math.abs(forward)>.08||Math.abs(side)>.08||throttleUp||throttleDown||handbrake)){
+        if((!jet&&!grand)||occupant.readyToFly){
+          if((jet||grand) && flight.autopilot && (Math.abs(forward)>.08||Math.abs(side)>.08||throttleUp||throttleDown||handbrake)){
             toggleVillaFlightAutopilot(flight);this.audio.cue('park-cancel');this.message(this.isZhLang()?'已接管，由你手飞。':'You have the flight controls.');}
           advanceVillaFlight(flight,villaFlightControls(forward,side,throttleUp,throttleDown,handbrake),dt);
-          const power=jet ? flight.engineSpool : flight.throttle;
-          if(flight.speed>.15 || power>.015)this.audioEngine={kind:jet?'jet':'plane',speed:flight.speed,throttle:power,maxSpeed:jet?VILLA_EXECUTIVE_MAX_SPEED:36};
+          const power=(jet||grand) ? flight.engineSpool : flight.throttle;
+          if(flight.speed>.15 || power>.015)this.audioEngine={kind:(jet||grand)?'jet':'plane',speed:flight.speed,throttle:power,maxSpeed:jet?VILLA_EXECUTIVE_MAX_SPEED:grand?VILLA_GRAND_JET_MAX_SPEED:36};
         }
       }
       this.position={x:flight.x,y:flight.y,z:flight.z};this.eyeY=flight.y;
@@ -1023,8 +1085,9 @@ export class VillaGame extends BaseGame {
     if (aimed) return { id: aimed.id, x: aimed.x, y: aimed.y, z: aimed.z, radius: .5, name: aimed.name, zh: aimed.zh };
     if (this.state.outdoor.camping.carried) return { id: 'camping-chair', x: p.x - Math.sin(this.yaw) * 1.25, y: p.y, z: p.z - Math.cos(this.yaw) * 1.25,
       name: 'Place the camping chair', zh: '放下露营椅', radius: 2 };
-    if(this.state.seated==='jet-cabin'||this.state.seated==='jet')return null;
+    if(this.state.seated==='jet-cabin'||this.state.seated==='jet'||this.state.seated==='grand-jet-cabin'||this.state.seated==='grand-jet')return null;
     if(!this.state.seated && this.state.jet && Math.abs(p.x-this.state.jet.x)<15 && Math.abs(p.z-this.state.jet.z)<15 && villaFlightCanBoard(this.state.jet,p))return {id:'executive-jet',...villaFlightBoardPoint(this.state.jet),radius:1.7,name:'Board the Skylark executive jet',zh:'登上云雀公务机'};
+    if(!this.state.seated && this.state.grandJet && Math.abs(p.x-this.state.grandJet.x)<18 && Math.abs(p.z-this.state.grandJet.z)<18 && villaFlightCanBoard(this.state.grandJet,p))return {id:'grand-jet',...villaFlightBoardPoint(this.state.grandJet),radius:1.7,name:'Board the G650 grand jet',zh:'登上湾流 G650 公务机'};
     if (!this.state.seated && villaFlightCanBoard(this.state.flight,p)) return {id:'private-plane',...villaFlightBoardPoint(this.state.flight),radius:1.7,name:'Board private plane',zh:'登上私人飞机'};
     const scooter = villaScooterAnchors(this.state.scooter);
     const approach = scooter.exits.reduce((a, b) => Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
@@ -1087,7 +1150,7 @@ export class VillaGame extends BaseGame {
     const px = +this.position.x.toFixed(3), py = +this.position.y.toFixed(3), pz = +this.position.z.toFixed(3);
     pub.setJson(data, 'villaPosition', `${px},${py},${pz}`, () => ({ x: px, y: py, z: pz }));
     const inRoadCab=isVillaRoadVehicle(this.state.seated);
-    pub.set(data, 'villaFloor', isVillaPilotSeat(this.state.seated)?'air':this.state.seated==='jet-cabin'?'cabin':inRoadCab?'road':String(villaFloor(this.position.y) + 1));
+    pub.set(data, 'villaFloor', isVillaPilotSeat(this.state.seated)?'air':this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'?'cabin':inRoadCab?'road':String(villaFloor(this.position.y) + 1));
     pub.set(data, 'villaRoom', this.location().id);
     pub.set(data, 'villaRenderer', this.unavailable ? 'unavailable' : 'webgl');
     pub.set(data, 'villaMap', String(this.mapOpen));
@@ -1131,6 +1194,11 @@ export class VillaGame extends BaseGame {
     // owner and pose; no future SPA instance can inherit its pilot or open stairs.
     pub.setJson(data,'villaJet',`${stage}/${door}/${jet.phase}/${jet.autopilot}/${jet.x.toFixed(2)}/${jet.y.toFixed(2)}/${jet.z.toFixed(2)}/${jet.speed.toFixed(2)}/${jet.heading.toFixed(3)}/${jet.throttle.toFixed(2)}/${jet.gearExtension.toFixed(2)}/${jet.engineSpool.toFixed(2)}`,
       ()=>({...villaFlightTelemetry(jet),visit:stage,door:door/100,gear:jet.gearExtension,spool:jet.engineSpool,ready:guest.readyToFly}));
+    const grand=this.state.grandJet,grandGuest=this.state.grandJetVisit,grandStage=grandGuest.phase,grandDoor=Math.round(grandGuest.door*100);
+    // The Grand Jet reports its own identity, owner and pose on its own channel,
+    // so no future SPA instance can inherit its pilot or its open stairs.
+    pub.setJson(data,'villaGrandJet',`${grandStage}/${grandDoor}/${grand.phase}/${grand.autopilot}/${grand.x.toFixed(2)}/${grand.y.toFixed(2)}/${grand.z.toFixed(2)}/${grand.speed.toFixed(2)}/${grand.heading.toFixed(3)}/${grand.throttle.toFixed(2)}/${grand.gearExtension.toFixed(2)}/${grand.engineSpool.toFixed(2)}`,
+      ()=>({...villaFlightTelemetry(grand),visit:grandStage,door:grandDoor/100,gear:grand.gearExtension,spool:grand.engineSpool,ready:grandGuest.readyToFly}));
     const tour=this.state.roadTour, metres=Math.max(0,Math.round(tour.remaining));
     pub.setJson(data,'villaRoadTour',`${tour.vehicle}/${tour.phase}/${tour.destination}/${tour.waitingFor}/${tour.failed}/${metres}`,
       ()=>({vehicle:tour.vehicle,active:tour.active,phase:tour.phase,destination:tour.destination,waitingFor:tour.waitingFor,failed:tour.failed,remaining:metres}));
@@ -1181,7 +1249,7 @@ export class VillaGame extends BaseGame {
     pub.set(data, 'villaUseFeedback', this.time < this.toastUntil ? this.toast : '');
     // The same CSS/logical rectangles drive drawing and input, never shadow geometry.
     const safe = this.safe(), gp = this.groundPosition(), gr = this.location(), sc = this.uiScale(), zh = this.isZhLang();
-    const utilSig = `${this.width},${this.height},${sc},${safe.top},${safe.right},${safe.bottom},${safe.left},${zh},${this.touchMode},${this.state.snookerActive},${isVillaPilotSeat(this.state.seated)?'air':this.state.seated==='jet-cabin'?'cabin':inRoadCab?'road':villaFloor(gp.y)},${gr.id}`;
+    const utilSig = `${this.width},${this.height},${sc},${safe.top},${safe.right},${safe.bottom},${safe.left},${zh},${this.touchMode},${this.state.snookerActive},${isVillaPilotSeat(this.state.seated)?'air':this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'?'cabin':inRoadCab?'road':villaFloor(gp.y)},${gr.id}`;
     pub.setJson(data, 'villaUtilities', utilSig, () => this.utilityButtons());
     const btnSig = `${utilSig},${this.state.roadTour.active},${this.pilotFlight().autopilot},${this.state.badminton.phase},${this.immersive},${this.state.seated ?? ''},${this.state.relaxSeatId ?? ''},${this.inElevator()},${this.state.elevator.target},${this.state.outdoor.camping.carried},${activeHotspotId}`;
     pub.setJson(data, 'villaButtons', btnSig, () => this.buttons());
@@ -1218,7 +1286,7 @@ export class VillaGame extends BaseGame {
     const locationY = available < size ? top + 56 * s : top;
     const p = this.groundPosition(), room = this.location();
     const location = this.state.snookerActive ? (zh ? '斯诺克厅' : 'Snooker') : (zh ? room.zh : room.name);
-    const apron=this.state.seated==='jet-cabin'||room.id==='private-stand'||room.id==='airport-terminal';
+    const apron=this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'||room.id==='private-stand'||room.id==='airport-terminal';
     const map: Button = { id: 'map', x, y: locationY, w: locationWidth, h: size,
       label: isVillaPilotSeat(this.state.seated) ? `${compact?(zh?'航图':'Fly'):location} ▾` : apron ? `${compact?(zh?'机坪':'Map'):location} ▾` : isVillaRoadVehicle(this.state.seated) ? `${compact?(zh?'地图':'Map'):location} ▾` : compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
     const snooker = this.touchMode && this.state.snookerActive;
@@ -1253,7 +1321,7 @@ export class VillaGame extends BaseGame {
     }
     if (this.touchMode && isVillaPilotSeat(this.state.seated)) {
       const items=[['flight-ap',this.pilotFlight().autopilot?'AP ✓':'AP'],['flight-power-down','−'],['flight-power-up','+'],['brake',zh?'刹车':'Brake']];
-      const jetPortrait=this.state.seated==='jet' && this.height>this.width;
+      const jetPortrait=(this.state.seated==='jet'||this.state.seated==='grand-jet') && this.height>this.width;
       const topRow=jetPortrait?buttons[1]!.y+buttons[1]!.h+8*s:this.height-safe.bottom-203*s;
       items.forEach(([id,label],i)=>buttons.push({id:id!,label:label!,x:this.width-safe.right-(i%2?59:109)*s,y:topRow+(i<2?0:50*s),w:46*s,h:44*s}));
       return buttons;
@@ -1342,13 +1410,14 @@ export class VillaGame extends BaseGame {
       case 'map':
         this.terminal?.hide(); this.mapOpen = !this.mapOpen; if (this.mapOpen) this.immersive = false;
         this.audio.cue(this.mapOpen ? 'panel-open' : 'panel-close');
-        this.mapFloor = isVillaPilotSeat(this.state.seated)||this.state.seated==='jet-cabin'||this.state.roadTour.active?-1:villaDefaultMapFloor(this.position); this.clearInput();
+        this.mapFloor = isVillaPilotSeat(this.state.seated)||this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'||this.state.roadTour.active?-1:villaDefaultMapFloor(this.position); this.clearInput();
         this.mouseLookEnabled = !this.mapOpen; if (this.mapOpen) this.unlock(); break;
       case 'time': cycleVillaTimeOfDay(this.state.home); this.clockCommand(true); break;
       case 'home':
         this.closeObjectDialogs(); leaveVillaBadminton(this.state.badminton);
         if(this.state.seated==='plane')this.state.flight=createVillaFlight();
         if(this.state.seated==='jet'||this.state.seated==='jet-cabin'){this.state.jet=createVillaExecutiveFlight();this.state.jetVisit=new VillaJetVisit();}
+        if(this.state.seated==='grand-jet'||this.state.seated==='grand-jet-cabin'){this.state.grandJet=createVillaGrandJetFlight();this.state.grandJetVisit=new VillaGrandJetVisit();}
         this.position = { ...VILLA_ENTRANCE }; this.eyeY = 0; this.yaw = 0; this.pitch = 0.04;
         this.state.seated = null; this.state.relaxSeatId = null; this.state.relaxSeatPosition = this.state.relaxEntryPosition = null;
         this.state.carDoorOpen = false; this.state.pickupDoorOpen = false; this.state.suvDoorOpen = false;
@@ -1460,6 +1529,9 @@ export class VillaGame extends BaseGame {
     else if(seat==='jet-cabin'){
       const jet=this.state.jet,p=this.state.jetVisit.eye;
       target={...villaFlightLocalPoint(jet,p.x,p.y,p.z),yaw:this.yaw-jet.heading,pitch:this.pitch,eyeHeight:0,fov:68};
+    }else if(seat==='grand-jet-cabin'){
+      const jet=this.state.grandJet,p=this.state.grandJetVisit.eye;
+      target={...villaFlightLocalPoint(jet,p.x,p.y,p.z),yaw:this.yaw-jet.heading,pitch:this.pitch,eyeHeight:0,fov:68};
     }else if(isVillaRoadVehicle(seat))target=villaRoadView(seat,this.roadState(seat),this.yaw,this.pitch);
     // Stay below the 3.4m ceiling. A wider top-down view fits the complete table.
     else if(this.state.snookerActive)target={x:VILLA_SNOOKER.center.x,y:3.15,z:VILLA_SNOOKER.center.z,yaw:0,pitch:-Math.PI/2,eyeHeight:0,fov:96};
@@ -1507,6 +1579,14 @@ export class VillaGame extends BaseGame {
   private leaveSeat() {
     const seat = this.state.seated; if (!seat) return;
     if(seat==='jet-cabin'){this.useJetCabin();return;}
+    if(seat==='grand-jet-cabin'){this.useGrandJetCabin();return;}
+    if(seat==='grand-jet'){
+      if(!this.travelAvailable()||this.mapOpen||this.terminal?.visible)return;
+      if(!villaFlightExit(this.state.grandJet)||!this.state.grandJetVisit.stand()){
+        this.refuse(this.isZhLang()?'请先回到 G650 自己的机位并停稳，再离开驾驶座。':'Return to the G650 stand and stop before leaving the flight controls.');return;}
+      this.state.seated='grand-jet-cabin';this.pitch+=grandCabin.driverEye.gaze;this.clearInput();this.audio.cue('stand');
+      this.message(this.isZhLang()?'已离开驾驶位，沿过道走到左侧舱门可下机。':'Leave by the left entry, or explore the cabin.');return;
+    }
     if(seat==='jet'){
       if(!this.travelAvailable()||this.mapOpen||this.terminal?.visible)return;
       if(!villaFlightExit(this.state.jet)||!this.state.jetVisit.stand()){
@@ -1783,6 +1863,7 @@ export class VillaGame extends BaseGame {
       return zh ? `电梯 → ${lift.target + 1}F · 请稍候，可自由环顾` : `Elevator → ${lift.target + 1}F · Please wait, look around`;
     }
     if(this.state.seated==='jet-cabin')return this.cabinUse(zh);
+    if(this.state.seated==='grand-jet-cabin')return this.grandCabinUse(zh);
     if(isVillaPilotSeat(this.state.seated))return villaFlightHud(this.pilotFlight(),zh,this.touchMode).guidance;
     if(this.state.badminton.phase!=='idle')return villaBadmintonPrompt(this.state.badminton,this.groundPosition(),zh);
     if (this.state.snookerActive) return zh ? '鼠标 / ←→ 瞄准 · ↑↓ 力度 · 空格击球 · R 重摆 · E 离开' : 'Mouse / ←→ aim · ↑↓ power · Space shoot · R reset · E leave';
@@ -1857,6 +1938,7 @@ export class VillaGame extends BaseGame {
     }
     switch (hotspot.id) {
       case 'executive-jet':this.boardExecutiveCabin();break;
+      case 'grand-jet':this.boardGrandJetCabin();break;
       case 'private-plane': {
         if(!villaFlightCanBoard(this.state.flight,this.groundPosition()))break;
         this.transition={from:this.view(),at:this.time};this.state.seated='plane';this.state.relaxSeatId=null;this.state.relaxEntryPosition=null;this.motion=createVillaMotion();
@@ -2010,7 +2092,7 @@ export class VillaGame extends BaseGame {
       else if (key === 'g' && isVillaRoadVehicle(this.state.seated)) { e.preventDefault(); this.roadNavigationAction(); }
       else if (key === 'v') {
         if(isVillaPilotSeat(this.state.seated)){this.toggleFlightAP();return;}
-        if(this.state.seated==='jet-cabin')return;
+        if(this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin')return;
         const target = isVillaRoadVehicle(this.state.seated) ? this.state.seated : this.nearestParkVehicle();
         if (target) this.parkVehicleHome(target);
         else this.refuse(this.isZhLang() ? '附近没有可以自动泊车的车辆。' : 'No car nearby that can park itself.');
@@ -2063,7 +2145,7 @@ export class VillaGame extends BaseGame {
             this.touchActions.set(touch.identifier, button.id); continue;
           }
           if (this.clickUi(point)) continue;
-          if (point.x < this.width * 0.44 && !this.joystick && (!this.state.seated || this.drivingSeat() || this.state.seated==='jet-cabin')) {
+          if (point.x < this.width * 0.44 && !this.joystick && (!this.state.seated || this.drivingSeat() || this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin')) {
             this.scene?.beginMovementInput?.(); this.joystick = { id: touch.identifier, origin: point, point };
           } else if (!this.lookTouch) this.lookTouch = { id: touch.identifier, point };
         } else if (e.type === 'touchmove') {
@@ -2141,7 +2223,7 @@ export class VillaGame extends BaseGame {
     if (this.immersive) { ctx.textBaseline = 'alphabetic'; return; }
     ctx.textAlign = 'center';
     if (this.touchMode) {
-      if (!this.state.snookerActive && (!this.state.seated || this.drivingSeat() || this.state.seated==='jet-cabin')) {
+      if (!this.state.snookerActive && (!this.state.seated || this.drivingSeat() || this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin')) {
       const origin = this.joystick?.origin ?? { x: 78 * s + safe.left, y: this.height - 78 * s - safe.bottom };
       ctx.strokeStyle = 'rgba(255,251,236,.45)'; ctx.lineWidth = 1.5 * s; ctx.fillStyle = 'rgba(29,35,31,.20)';
       ctx.beginPath(); ctx.arc(origin.x, origin.y, 51 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -2153,7 +2235,7 @@ export class VillaGame extends BaseGame {
       const use = villaUseCircle(this.width, this.height, s, this.state.snookerActive, safe);
       ctx.fillStyle = this.time < this.usePressedUntil ? 'rgba(88,129,72,.95)' : 'rgba(33,35,31,.60)';
       ctx.beginPath(); ctx.arc(use.x, use.y, use.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.font = `500 ${15 * s}px ${UI_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated==='jet-cabin'?this.cabinUse(zh,true):this.state.seated==='jet'?(zh?'离座':'Stand'):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||(zh?'练球':'Play')):(zh ? '互动' : 'Use'), use.x, use.y);
+      ctx.font = `500 ${15 * s}px ${UI_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated==='jet-cabin'?this.cabinUse(zh,true):this.state.seated==='grand-jet-cabin'?this.grandCabinUse(zh,true):this.state.seated==='jet'||this.state.seated==='grand-jet'?(zh?'离座':'Stand'):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||(zh?'练球':'Play')):(zh ? '互动' : 'Use'), use.x, use.y);
     } else if (!this.state.snookerActive) {
       ctx.fillStyle = 'rgba(255,251,238,.65)'; ctx.beginPath(); ctx.arc(this.width / 2, this.height / 2, 2, 0, Math.PI * 2); ctx.fill();
     }
@@ -2211,6 +2293,8 @@ export class VillaGame extends BaseGame {
           : table.foul ? (zh ? `犯规：${fouls[table.foul] ?? '请按目标击球'}` : table.foul) : (zh ? '先红后彩；彩球清台按顺序' : 'Red, colour; then colours in order'));
     } else if(this.state.seated==='jet-cabin'){
       const action=this.state.jetVisit.action;lines.push(zh?'云雀 · 客舱':'Skylark · guest cabin',action?this.cabinUse(zh):(zh?'往机头可驾驶 · 左舷门下机':'Pilot seat forward · exit on left'));
+    } else if(this.state.seated==='grand-jet-cabin'){
+      const action=this.state.grandJetVisit.action;lines.push(zh?'湾流 G650 · 客舱':'G650 · guest cabin',action?this.grandCabinUse(zh):(zh?'往机头可驾驶 · 左舷门下机':'Pilot seat forward · exit on left'));
     } else if(isVillaPilotSeat(this.state.seated)) {
       const h=villaFlightHud(this.pilotFlight(),zh,this.touchMode);lines.push(h.title,h.telemetry,h.guidance);
     } else if(this.state.badminton.phase!=='idle') {
@@ -2291,7 +2375,7 @@ export class VillaGame extends BaseGame {
       close: this.closeButton(),
       tabs: this.mapTabs(),
       position: this.position,
-      yaw: isVillaPilotSeat(this.state.seated)?-this.pilotFlight().heading:this.state.seated==='jet-cabin'?this.yaw-this.state.jet.heading:
+      yaw: isVillaPilotSeat(this.state.seated)?-this.pilotFlight().heading:this.state.seated==='jet-cabin'?this.yaw-this.state.jet.heading:this.state.seated==='grand-jet-cabin'?this.yaw-this.state.grandJet.heading:
         isVillaRoadVehicle(this.state.seated) && this.state.roadTour.active ? Math.PI+this.roadState(this.state.seated).yaw : this.yaw,
       apronGuide:this.onApronMap(),
       journey: this.state.roadTour.active && this.state.roadTour.destination ? {destination:this.state.roadTour.destination,points:this.state.roadTour.mapPath} : undefined,
