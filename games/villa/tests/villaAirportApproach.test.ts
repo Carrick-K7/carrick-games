@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addVillaAirportApproach } from '../src/villaAirportApproach.js';
-import { VILLA_AIRFIELD, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, villaAirfieldX, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_APRON_SERVICE_ROAD, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, villaAirfieldX, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
 import { VILLA_BADMINTON } from '../src/villaBadmintonLayout.js';
 import { VILLA_AIRPORT_APPROACH_STATIONS as stations, VILLA_AIRPORT_ASPHALT_OUTLINE as outline, VILLA_AIRPORT_DROPOFF as head, VILLA_AIRPORT_MAP_BOUNDS as overview, villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight, villaApproachOffset } from '../src/villaAirportApproachLayout.js';
 import { VILLA_SOUTH_GATE as gate, isVillaPoweredGateLeaf } from '../src/villaSouthGateLayout.js';
@@ -124,7 +124,11 @@ describe('one surveyed airport approach and its public turning head',()=>{
       }
     }
     const outside={...createVillaScooter(),x:head.x,z:111,yaw:0};
-    expect(villaScooterPoseBlocked({...outside,x:head.x+5},[])).toBe(true);
+    // Five metres east of the turning head is the apron service road now, and
+    // the road is a legal standing place; the grass beyond its east edge is not.
+    const serviceX=(VILLA_APRON_SERVICE_ROAD.minX+VILLA_APRON_SERVICE_ROAD.maxX)/2;
+    expect(villaScooterPoseBlocked({...outside,x:serviceX},[])).toBe(false);
+    expect(villaScooterPoseBlocked({...outside,x:VILLA_APRON_SERVICE_ROAD.maxX+2},[])).toBe(true);
   });
   it('walks a shoulder from the original lawn to the terminal and back through the actual moving gate',()=>{
     const rig=createVillaSouthGate(new THREE.Group()),path=stations.map(p=>villaApproachOffset(p,p.half+.25)),first=path[0]!;

@@ -1,6 +1,6 @@
 import { brookIndex, excavateBrookValley, VILLA_BROOK_STATIONS } from './villaBrookSurvey.js';
 import { brookTriangleY, surveyBrookLand, VILLA_BROOK_TURF, villaBrookTurfHeight } from './villaBrookLandscape.js';
-import { VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, villaAirfieldPavementContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, VILLA_APRON_SERVICE_Y, villaAirfieldPavementContains, villaPrivateApronContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
 import { VILLA_EXECUTIVE_APRON, villaExecutivePavementContains, villaExecutiveWalkContains } from './villaExecutiveApron.js';
 import { villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_BOUNDS as estate, villaEstateContains, villaTerrainGroundHeight, villaTerrainHeight } from './villaEstateLayout.js';
@@ -242,6 +242,7 @@ export function villaBrookedGroundHeight(x:number,z:number){
  * snow massif are obstacles, not alternative landing surfaces. */
 export function villaFlightGroundHeight(x:number,z:number):number {
   if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
+  if(villaPrivateApronContains(x,z))return VILLA_APRON_SERVICE_Y;
   if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z)||villaExecutivePavementContains(x,z)||villaExecutiveWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
   if(villaEstateContains(x,z))return villaTerrainHeight(x,z);
   if(villaAirportApproachContains(x,z,0,true))return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);

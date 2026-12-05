@@ -50,6 +50,15 @@ export const VILLA_PRIVATE_WING_HEADROOM = 2.2;
  * promenade's west edge stands exactly on the drop-off's east edge. */
 export const VILLA_PRIVATE_DROPOFF_EDGE_X = 1020.4;
 
+/** The airfield pavement datum, in world metres. This module is a leaf, so the
+ * datum is declared here and the airfield layout re-uses it: the drawn service
+ * road and the reported ground height can never drift apart. */
+export const VILLA_AIRFIELD_PAVEMENT_Y = 0.84;
+/** The apron service road, its east arm and the car park are drawn a few
+ * millimetres ABOVE the pavement datum. Their ground height must read this
+ * number, or the sheets float above the turf bench they are drawn over. */
+export const VILLA_APRON_SERVICE_Y = VILLA_AIRFIELD_PAVEMENT_Y + 0.004;
+
 export type VillaPrivateDoorSide = 'port' | 'starboard';
 
 /** One door per airframe. forward is measured along the nose direction from
@@ -84,6 +93,14 @@ export interface VillaPrivateTailplane {
 export interface VillaPrivateAircraft {
   readonly id: 'willow' | 'skylark' | 'g650';
   readonly halfSpan: number;
+  /** Airframe z of the NOSE wheel: how far forward of the wheel-contact
+   * reference point the front wheel sits (negative = forward). The taxi-out
+   * lane is declared for the REFERENCE point, so the front wheel reaches the
+   * taxiway's painted centre line this far ahead of it. */
+  readonly noseWheelZ: number;
+  /** The smallest ground turn radius this airframe can hold on its own
+   * wheels, in metres. The declared taxi-out route never turns tighter. */
+  readonly turnRadius: number;
   /** Airframe z of the nose (negative = forward of the stand reference). */
   readonly noseZ: number;
   /** Airframe z of the tail. */
@@ -110,7 +127,7 @@ export function villaPrivateWingUnderside(row: { readonly y: number; readonly th
  * taken at the FORWARD edge of the door seam, 1.13 m ahead of the main-gear
  * reference, clear of the struts and of the tail. */
 export const VILLA_PRIVATE_WILLOW_AIRCRAFT: VillaPrivateAircraft = {
-  id: 'willow', halfSpan: 5.335, noseZ: -2.53, tailZ: 4.65, fuselageHalf: 0.797,
+  id: 'willow', halfSpan: 5.335, noseWheelZ: -1.52, turnRadius: 2.20, noseZ: -2.53, tailZ: 4.65, fuselageHalf: 0.797,
   door: { forward: 1.13, outboard: 2.2, side: 'starboard' },
   wing: [
     { span: 0.570, y: 2.393, leading: -0.720, trailing: 0.989, thickness: 0.157 },
@@ -135,7 +152,7 @@ export const VILLA_PRIVATE_WILLOW_AIRCRAFT: VillaPrivateAircraft = {
  * tip. Its underside is 1.16 m at the root, so the wing hangs far below head
  * height and no walkway may pass under it. */
 export const VILLA_PRIVATE_SKYLARK_AIRCRAFT: VillaPrivateAircraft = {
-  id: 'skylark', halfSpan: 10.70, noseZ: -9.35, tailZ: 9.35, fuselageHalf: 1.220,
+  id: 'skylark', halfSpan: 10.70, noseWheelZ: -6.23, turnRadius: 5.20, noseZ: -9.35, tailZ: 9.35, fuselageHalf: 1.220,
   door: { forward: 3.75, outboard: 3.05, side: 'port' },
   wing: [
     { span: 0.830, y: 1.310, leading: -1.800, trailing: 2.600, thickness: 0.385 },
@@ -165,7 +182,7 @@ export const VILLA_PRIVATE_SKYLARK_AIRCRAFT: VillaPrivateAircraft = {
  * 7.60 m forward (inside the reservation) and 0.29 m further outboard, which
  * only widens the boarding branch - the stand does not have to move. */
 export const VILLA_PRIVATE_G650_AIRCRAFT: VillaPrivateAircraft = {
-  id: 'g650', halfSpan: 15.18, noseZ: -15.205, tailZ: 15.205, fuselageHalf: 1.120,
+  id: 'g650', halfSpan: 15.18, noseWheelZ: -8.33, turnRadius: 8.00, noseZ: -15.205, tailZ: 15.205, fuselageHalf: 1.120,
   door: { forward: 7.60, outboard: 3.78961, side: 'port' },
   wing: [
     { span: 0.940, y: 1.140, leading: -0.600, trailing: 6.600, thickness: 0.380 },
@@ -256,7 +273,7 @@ export const VILLA_PRIVATE_TAXI_OUT: Readonly<Record<'willow' | 'skylark' | 'g65
  * alone: the whole private walk lies EAST of that line, and the only piece
  * that crosses x 1027.75 is the kerb link, which runs at z 72.8...73.8, north
  * of the old footpath's own kerb leg at z 75. */
-export const VILLA_PRIVATE_PROMENADE = { minX: 1030, maxX: 1036, minZ: 52, maxZ: 137 } as const;
+export const VILLA_PRIVATE_PROMENADE = { minX: 1030, maxX: 1036, minZ: 52, maxZ: 138 } as const;
 export const VILLA_PRIVATE_WALK_HALF = 3;
 
 /** The boarding branches. Each leaves the promenade eastwards, perpendicular
@@ -330,9 +347,12 @@ export const VILLA_PRIVATE_BOARDING_ROUTES: Readonly<Record<'willow' | 'skylark'
 };
 
 /** The apron service road: out of the drop-off, south along the promenade's
- * west side, then east along the south end of the stands to the car park. */
+ * west side, then east along the south end of the stands to the car park. The
+ * east arm starts at the MAIN road's west edge, so the two slabs share a full
+ * edge instead of a corner, and it runs the car park's full width, so every
+ * marked bay is reachable without ever standing on grass. */
 export const VILLA_APRON_SERVICE_ROAD = { minX: 1012, maxX: 1018, minZ: 70, maxZ: 138 } as const;
-export const VILLA_APRON_SERVICE_ROAD_EAST = { minX: 1018, maxX: 1027, minZ: 138, maxZ: 145 } as const;
+export const VILLA_APRON_SERVICE_ROAD_EAST = { minX: 1012, maxX: 1027, minZ: 138, maxZ: 145 } as const;
 
 /** Eight marked bays, four across and two deep, on pavement south of the
  * Willow's stand. The car park's own apron abuts that stand; the nearest
@@ -347,6 +367,15 @@ export const VILLA_APRON_CAR_PARK = {
     { minX: 1035.5, maxX: 1039.75, minZ: 151, maxZ: 157 }, { minX: 1039.75, maxX: 1044, minZ: 151, maxZ: 157 },
   ],
 } as const;
+
+/** The legal foot surface of the private apron: the warm promenade and its
+ * boarding branches, PLUS the car park, which is asphalt the visitor walks
+ * out to a parked car on. The car park's north strip closes the one metre gap
+ * that used to separate the promenade's south end from the bays. */
+export const VILLA_PRIVATE_FOOT_PANELS: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  ...VILLA_PRIVATE_WALK_PANELS,
+  { minX: VILLA_APRON_CAR_PARK.minX, maxX: VILLA_APRON_CAR_PARK.maxX, minZ: VILLA_APRON_CAR_PARK.minZ, maxZ: VILLA_APRON_CAR_PARK.maxZ },
+];
 
 /** A standing circle must fit in its entirety. The erosion is measured from
  * the painted edge of the UNION of the panels, so a walker rolls past the
@@ -364,6 +393,23 @@ export function villaPrivateWalkContains(x: number, z: number, radius = 0): bool
   return true;
 }
 
+/** The legal foot surface: the drawn promenade and its boarding branches,
+ * PLUS the car park, which is asphalt the visitor walks out to a parked car
+ * on. The car park is NOT part of the drawn walk, so the legacy footpath's
+ * own strip stays outside it. */
+export function villaPrivateFootContains(x: number, z: number, radius = 0): boolean {
+  if (!(radius >= 0)) return false;
+  const inside = (r: { minX: number; maxX: number; minZ: number; maxZ: number }, dx = 0, dz = 0) =>
+    x + dx >= r.minX && x + dx <= r.maxX && z + dz >= r.minZ && z + dz <= r.maxZ;
+  if (!VILLA_PRIVATE_FOOT_PANELS.some(r => inside(r))) return false;
+  if (radius === 0) return true;
+  const d = radius / Math.SQRT2;
+  for (const [dx, dz] of [[radius, 0], [-radius, 0], [0, radius], [0, -radius], [d, d], [d, -d], [-d, d], [-d, -d]] as const) {
+    if (!VILLA_PRIVATE_FOOT_PANELS.some(r => inside(r, dx, dz))) return false;
+  }
+  return true;
+}
+
 /** The apron service road and the car park are drivable pavement. */
 export function villaPrivateApronContains(x: number, z: number, inset = 0): boolean {
   if (!(inset >= 0)) return false;
@@ -371,4 +417,18 @@ export function villaPrivateApronContains(x: number, z: number, inset = 0): bool
   const inRect = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
     x >= r.minX + inset && x <= r.maxX - inset && z >= r.minZ + inset && z <= r.maxZ - inset;
   return inRect(road) || inRect(east) || inRect(park);
+}
+
+/** Every part of a vehicle footprint must stand on the service pavement: the
+ * corners, the edge midpoints and the centre. A footprint that only clips
+ * a corner of the slab is NOT on the pavement. */
+export function villaPrivateApronFootprintFits(points: readonly { x: number; z: number }[]): boolean {
+  if (!points.length) return false;
+  const probe = (x: number, z: number) => villaPrivateApronContains(x, z, 0);
+  for (const p of points) if (!probe(p.x, p.z)) return false;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!, b = points[(i + 1) % points.length]!;
+    if (!probe((a.x + b.x) / 2, (a.z + b.z) / 2)) return false;
+  }
+  return true;
 }

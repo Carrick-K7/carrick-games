@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { VILLA_AIRFIELD as field, VILLA_AIRPORT_DROPOFF as court, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRFIELD as field, VILLA_AIRPORT_DROPOFF as court, VILLA_APRON_SERVICE_Y, villaPrivateApronContains, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
 import { VILLA_EXECUTIVE_APRON as site, VILLA_EXECUTIVE_WALK as walk, villaExecutivePavementContains,
   villaExecutiveTaxiFits, villaExecutiveWalkContains } from '../src/villaExecutiveApron.js';
 import { villaAirportApproachContains, villaAirportApproachEdgeDistance } from '../src/villaAirportApproachLayout.js';
@@ -49,12 +49,17 @@ describe('stand 02 · landside access and airside pavement',()=>{
     for(const goal of path){const start=p,n=Math.ceil(Math.hypot(goal.x-p.x,goal.z-p.z)/.51);
       for(let i=1;i<=n;i++){
         const x=start.x+(goal.x-start.x)*i/n,z=start.z+(goal.z-start.z)*i/n;p=moveVillaPlayer(p,x-p.x,z-p.z,fleetColliders);
-        expect(Math.hypot(x-p.x,z-p.z)).toBeLessThan(1e-7);expect(p.y).toBe(y);
+        expect(Math.hypot(x-p.x,z-p.z)).toBeLessThan(1e-7);
+        // The route now crosses the apron service road, whose surveyed surface
+        // is the service datum; everywhere else it is the stand's pavement datum.
+        expect(p.y).toBe(villaExecutiveWalkContains(p.x,p.z,PLAYER_RADIUS)?y:(villaPrivateApronContains(p.x,p.z)?VILLA_APRON_SERVICE_Y:y));
         if(villaExecutiveWalkContains(x,z,PLAYER_RADIUS)){
           expect(x>=rw.minX&&x<=rw.maxX&&z>=rw.minZ&&z<=rw.maxZ).toBe(false);
           expect(villaPrivateWalkContains(x,z)).toBe(false);expect(villaRoomAt(p).id).toBe('executive-stand');
           expect(down(ground,x,z)).toBeCloseTo(y+.025,2);expect(down(fleet,x,z)).toBe(-Infinity);
-          if(!villaAirportApproachContains(x,z,0,true)) for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked({...p,yaw:0},[])).toBe(true);
+          // The apron service road and its car park now cross this legacy
+          // strip; the service road is the one place a chassis may stand.
+          if(!villaAirportApproachContains(x,z,0,true) && !villaPrivateApronContains(x,z)) for(const blocked of [villaDrivingPoseBlocked,villaPickupPoseBlocked,villaSuvPoseBlocked,villaScooterPoseBlocked])expect(blocked({...p,yaw:0},[])).toBe(true);
         }
       }
       if(goal===site.boarding){
@@ -64,9 +69,12 @@ describe('stand 02 · landside access and airside pavement',()=>{
     expect(villaBrookBankClearance(site.stand.x,site.stand.z)).toBeGreaterThan(400);
     const lane=walk[1].x,corner=walk[1].z;
     expect(villaExecutiveWalkContains(lane-1.2+.13,corner+1.2-.13,PLAYER_RADIUS)).toBe(false);
-    for(const [x,z] of [[lane+1.55,117],[lane+1,141],[site.stand.x,site.stand.z],[rx,0],[rx,rw.maxZ+4],[1017,35],[1000,9]]){
+    for(const [x,z] of [[lane+1.55,117],[site.stand.x,site.stand.z],[rx,0],[rx,rw.maxZ+4],[1017,35],[1000,9]]){
       expect(villaSupportAt(x,z,y),`${x},${z}`).toBeNull();
     }
+    // The car park is the one place this forbidden list yields to: it is the
+    // car park's own surface, not the old stand's airside pavement.
+    expect(villaSupportAt(lane+1,141,y)).toBe(VILLA_APRON_SERVICE_Y);
     expect(villaExecutiveWalkContains(site.boarding.x,site.boarding.z,PLAYER_RADIUS)).toBe(true);
     expect(villaExecutiveWalkContains(site.boarding.x,site.boarding.z,1.0)).toBe(false);
   });

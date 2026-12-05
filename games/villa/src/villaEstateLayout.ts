@@ -1,7 +1,7 @@
 import { VILLA_STREAM_BOUNDS, villaStreamTerrainHeight, villaStreamBridgeHeight } from './villaStream.js';
 import { villaAirportApproachContains, villaAirportFootprintFits, villaAirportRoadbedHeight, villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
 import { VILLA_SOUTH_GATE } from './villaSouthGateLayout.js';
-import { VILLA_AIRFIELD, villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_APRON_SERVICE_Y, villaPrivateApronContains, villaPrivateApronFootprintFits, villaPrivateWalkContains } from './villaAirfieldLayout.js';
 /** Authoritative metre-scale estate layout. +Z south/front, +X east.
  * Pure game-local datums: World, vehicles and scene all consume this file.
  */
@@ -130,6 +130,7 @@ export function villaTerrainGroundHeight(x: number, z: number): number {
 /** Traversable surface includes timber, while the lawn mesh uses raw ground. */
 export function villaTerrainHeight(x: number, z: number): number {
   if (z > VILLA_ESTATE_BOUNDS.maxZ || x > VILLA_ESTATE_BOUNDS.maxX) {
+    if (villaPrivateApronContains(x,z)) return VILLA_APRON_SERVICE_Y;
     if (villaPrivateWalkContains(x,z)) return VILLA_AIRFIELD.pavementY;
     if (villaAirportRoadbedNear(x,z)) return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
   }
@@ -141,6 +142,7 @@ type XZ = { x:number; z:number };
 export function villaVehicleLandFits(pose:XZ & {yaw:number}, footprint:readonly XZ[], bounds:{ minX:number;maxX:number;minZ:number;maxZ:number }, halfWidth:number, halfLength:number, height:number) {
   const b=VILLA_ESTATE_BOUNDS;
   if(bounds.minX>=b.minX && bounds.maxX<=b.maxX && bounds.minZ>=b.minZ && bounds.maxZ<=b.maxZ)return true;
+  if(villaPrivateApronFootprintFits(footprint))return true;
   const seam=bounds.minZ<b.maxZ && bounds.maxZ>b.maxZ && Math.abs(pose.x-VILLA_SOUTH_GATE.x)<VILLA_SOUTH_GATE.clearHalf+halfLength;
   if(!seam && !villaAirportApproachContains(pose.x,pose.z))return false;
   // One inscribed disc suffices on the open road. The 20 cm also encloses

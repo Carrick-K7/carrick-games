@@ -99,8 +99,9 @@ function plinth(b:AirportStock) {
   const road=VILLA_APRON_SERVICE_ROAD,roadEast=VILLA_APRON_SERVICE_ROAD_EAST,park=VILLA_APRON_CAR_PARK;
   b.sheet(2,16,(u,v)=>p2(road.minX-gridX+u*(road.maxX-road.minX),APRON_Y+.004,road.minZ+v*(road.maxZ-road.minZ)),0x8f9289,[0,1,0]);
   b.sheet(3,2,(u,v)=>p2(roadEast.minX-gridX+u*(roadEast.maxX-roadEast.minX),APRON_Y+.004,roadEast.minZ+v*(roadEast.maxZ-roadEast.minZ)),0x8f9289,[0,1,0]);
+  b.sheet(2,1,(u,v)=>p2(park.minX-gridX+u*(park.maxX-park.minX),APRON_Y+.004,park.minZ+v*(park.bays[0].minZ-park.minZ)),0x8f9289,[0,1,0]);
   for(const bay of park.bays){
-    b.sheet(1,1,(u,v)=>p2(bay.minX-gridX+u*(bay.maxX-bay.minX),APRON_Y+.006,bay.minZ+v*(bay.maxZ-bay.minZ)),0x9b9d92,[0,1,0]);
+    b.sheet(1,1,(u,v)=>p2(bay.minX-gridX+u*(bay.maxX-bay.minX),APRON_Y+.004,bay.minZ+v*(bay.maxZ-bay.minZ)),0x9b9d92,[0,1,0]);
     stripe(bay.minX-gridX,(bay.minZ+bay.maxZ)/2,.12,bay.maxZ-bay.minZ,APRON_Y+.010,0xd8d5c6);
   }
   stripe(park.maxX-gridX,(park.minZ+park.maxZ)/2,.12,park.maxZ-park.minZ,APRON_Y+.010,0xd8d5c6);

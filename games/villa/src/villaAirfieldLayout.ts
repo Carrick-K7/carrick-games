@@ -8,6 +8,7 @@ import {
   VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_TAXI_CENTRE_X,
   VILLA_PRIVATE_TAXI_CLEARANCE, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_DROPOFF_EDGE_X, VILLA_PRIVATE_WING_HEADROOM, villaPrivateWalkContains, villaPrivateWingUnderside,
   VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_CAR_PARK, villaPrivateApronContains,
+  VILLA_AIRFIELD_PAVEMENT_Y, VILLA_APRON_SERVICE_Y, VILLA_PRIVATE_FOOT_PANELS, villaPrivateApronFootprintFits, villaPrivateFootContains,
 } from './villaPrivateApron.js';
 export {
   VILLA_AIRFIELD_OFFSET_X, villaAirfieldX, VILLA_PRIVATE_APRON, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_WILLOW,
@@ -15,6 +16,7 @@ export {
   VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_TAXI_CENTRE_X,
   VILLA_PRIVATE_TAXI_CLEARANCE, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_DROPOFF_EDGE_X, VILLA_PRIVATE_WING_HEADROOM, villaPrivateWalkContains, villaPrivateWingUnderside,
   VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_CAR_PARK, villaPrivateApronContains,
+  VILLA_AIRFIELD_PAVEMENT_Y, VILLA_APRON_SERVICE_Y, VILLA_PRIVATE_FOOT_PANELS, villaPrivateApronFootprintFits, villaPrivateFootContains,
 } from './villaPrivateApron.js';
 export type { VillaPrivateAircraft, VillaPrivateDoor, VillaPrivateStand, VillaPrivateWingRow } from './villaPrivateApron.js';
 
@@ -31,7 +33,7 @@ export const VILLA_RUNWAY_MARKINGS = {
 export const VILLA_AIRPORT_DROPOFF = { x: tx, z: 75, radius: 10.4, footway: 1.03 } as const;
 
 export const VILLA_AIRFIELD = {
-  benchY: .755, pavementY: .84,
+  benchY: .755, pavementY: VILLA_AIRFIELD_PAVEMENT_Y,
   terminal: { x: tx, z: 59, width: 25, depth: 8.4 },
   apron: { minX: villaAirfieldX(82.1), maxX: villaAirfieldX(125.1), minZ: -44.2, maxZ: 48.8 },
   privateApron: VILLA_PRIVATE_APRON,

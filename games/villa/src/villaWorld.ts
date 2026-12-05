@@ -11,7 +11,7 @@ import type { VillaPetId } from './villaPets.js';
 import { VILLA_STREAM_BOUNDS, villaStreamContains } from './villaStream.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_BAYS, VILLA_PICKUP, VILLA_SUV, villaPondContains, villaTerrainHeight } from './villaEstateLayout.js';
 import { VILLA_AIRPORT_DROPOFF, villaAirportApproachContains } from './villaAirportApproachLayout.js';
-import { villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { VILLA_APRON_CAR_PARK, villaPrivateApronContains, villaPrivateFootContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
 import { VILLA_EXECUTIVE_APRON, villaExecutiveWalkContains } from './villaExecutiveApron.js';
 import { STAIR_JOINERY, STAIR_TURN, stairFootprintTouches, stairLowestOverhead, stairWalkingY } from './villaStairLayout.js';
 
@@ -304,7 +304,8 @@ export function villaRoomAt(p: VillaPosition): { id: string; name: string; zh: s
   if(p.y<3.4 && villaBadmintonContains(p.x,p.z)) return {id:'badminton-hall',name:'Indoor badminton court',zh:'室内羽毛球馆'};
   if (floor === 0 && p.z < VILLA_STREAM_BOUNDS.maxZ + 5) return { id: 'stream', name: 'North stream & woodland bridge', zh: '北侧小溪 · 林间木桥' };
   if (villaExecutiveWalkContains(p.x,p.z)) return { id: 'executive-stand', name: 'Executive aircraft stand', zh: '公务机停机位' };
-  if (villaPrivateWalkContains(p.x,p.z)) return { id: 'private-stand', name: 'Private aircraft stand', zh: '私人飞机停机位' };
+  if (inRect(p.x, p.z, VILLA_APRON_CAR_PARK)) return { id: 'private-stand', name: 'Private aircraft stand', zh: '私人飞机停机位' };
+  if (villaPrivateFootContains(p.x,p.z)) return { id: 'private-stand', name: 'Private aircraft stand', zh: '私人飞机停机位' };
   if ((p.z > VILLA_ESTATE_BOUNDS.maxZ || p.x > VILLA_ESTATE_BOUNDS.maxX) && villaAirportApproachContains(p.x,p.z,0,true)) {
     return p.z < VILLA_AIRPORT_DROPOFF.z + 22 ? { id: 'airport-terminal', name: 'Airport · terminal drop-off', zh: '机场 · 航站楼落客区' }
       : { id: 'airport-road', name: 'Airport road', zh: '机场公路' };
@@ -339,7 +340,8 @@ export function villaSupportAt(x: number, z: number, previousY: number, headHeig
   const bounds = VILLA_ESTATE_BOUNDS;
   if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) {
     const executiveWalk = villaExecutiveWalkContains(x,z,PLAYER_RADIUS);
-    if (!executiveWalk && !villaAirportApproachContains(x,z,PLAYER_RADIUS,true) && !villaPrivateWalkContains(x,z,PLAYER_RADIUS)) return null;
+    const service = villaPrivateApronContains(x,z,PLAYER_RADIUS);
+    if (!executiveWalk && !service && !villaAirportApproachContains(x,z,PLAYER_RADIUS,true) && !villaPrivateFootContains(x,z,PLAYER_RADIUS)) return null;
     const y = executiveWalk ? VILLA_EXECUTIVE_APRON.pavementY : villaTerrainHeight(x,z);
     return y <= previousY + .24 && y >= previousY - .30 ? y : null;
   }
