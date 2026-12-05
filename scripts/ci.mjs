@@ -18,7 +18,7 @@ const PROFILE_PATH = 'tests/support/profiles.ts';
 const SSH_TIMEOUT_ARGS = ['-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4'];
 export const PUBLISH_TIMEOUT_MS = 600_000;
 /** Game browser suites fan out over this many machines; keep in sync with the workflow matrix. */
-export const CELL_SHARDS = 5;
+export const CELL_SHARDS = 7;
 /** Fallback wall-clock weight for a spec the shard weights file has never measured. */
 export const DEFAULT_SHARD_WEIGHT = 15;
 const PUBLISH_STDERR_LINES = 20;
