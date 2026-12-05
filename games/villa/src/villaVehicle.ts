@@ -12,6 +12,7 @@ import { trimmedSeat, quarterTrim, finishCabinStock } from './villaCockpitUphols
 import { trimSteeringWheel } from './villaCabinWheel.js';
 import { roundedLoop, sectionLoft, type P3 } from './villaVehicleSections.js';
 import { bindVillaRoadVehicleRig } from './villaVehicleRig.js';
+import { VILLA_ROAD_SIGHT } from './villaRoadSight.js';
 
 /** Pearl electric fastback with a low prow, flowing shoulders and a fitted
  * dark canopy. Original local coachwork; no downloaded or branded assets. */
@@ -33,7 +34,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   const display = new THREE.MeshBasicMaterial({ color: 0x182d38 }), displayAccent = new THREE.MeshBasicMaterial({ color: 0x8fc3cd });
   paint.name = 'pearl-clearcoat'; glass.name = 'clear-cabin-glazing'; roofGlass.name = 'panoramic-roof-glazing';
   const body = new VillaModelBuilder(car, 'vehicle-body'), cabin = new VillaModelBuilder(car, 'vehicle-cabin'), glazing = new VillaModelBuilder(car, 'vehicle-glazing');
-  cabin.root.userData = { kind: 'cabin', hollow: true, eyeHeight: VILLA_CAR.eyeHeight, inspiration: 'refreshed-Model-S', landscapeDisplay: true, driverInstrumentCluster: true, dualPhoneChargers: true };
+  cabin.root.userData = { kind: 'cabin', hollow: true, eyeHeight: VILLA_ROAD_SIGHT.car.y, inspiration: 'refreshed-Model-S', landscapeDisplay: true, driverInstrumentCluster: true, dualPhoneChargers: true };
   glazing.root.userData.kind = 'glazing';
   const axles = [-1.46, 1.46];
   const hull = coachHull([
@@ -76,8 +77,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
     coachLine(body, t => canopy.window(side, -1.24, t), paint, .020, 12);
   }
   for (const side of [-1, 1]) coachLine(body, t => { const p = canopy.wind(true, coachMix(side > 0 ? .54 : .07, side > 0 ? .93 : .46, t), .032); p[1] += .006; return p; }, dark, .006, 12);
-  // A low, sealed floor and front bulkhead preserve the corrected tyre
-  // occlusion without hiding wheels or moving the physical driver eye.
+  // A low, sealed floor and front bulkhead occlude the front tyres from inside the cabin.
   cabin.box(0, .257, -.31, 1.72, .055, 2.61, dark, .025);
   const footwell = new VillaModelBuilder(car, 'vehicle-front-footwell');
   footwell.box(0, .546, .94, 1.72, .578, .08, dark, .012);
@@ -117,10 +117,11 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   cabin.beam([0, 1.439, .19], [0, 1.304, .30], .010, dark);
   cabin.box(0, 1.286, .309, .235, .066, .03, dark, .011); cabin.box(0, 1.286, .291, .208, .047, .004, silver, .003);
   // Fixed tilted column; only the centred wheel rotor turns.
-  cabin.beam([.43, .873, .821], [.43, .925, .652], .033, dark);
   const steering = new VillaModelBuilder(car, 'vehicle-steering');
-  steering.root.position.set(.43, .935, .62); steering.root.rotation.x = .30;
-  steering.root.userData = { kind: 'steering', driverSide: '+X', position: [.43, .935, .62], shaftTilt: .30, animated: true };
+  steering.root.position.set(.43, .832, .527); steering.root.rotation.x = .30;
+  steering.root.userData = { kind: 'steering', driverSide: '+X', shaftTilt: .30, animated: true };
+  // Fixed column enters the underside of the bridge; the entire rim, web and horn pad turn on this axis.
+  steering.beam([0, 0, .30], [0, 0, .023], .033, dark);
   const wheel = new VillaModelBuilder(steering.root, 'vehicle-steering-wheel');
   trimSteeringWheel(wheel,'fastback',.174,rubber,dark,silver,upholstery);
   const wheelMarker = new THREE.Object3D(); wheelMarker.name = 'vehicle-wheel-top-marker'; wheelMarker.position.set(0, .174, 0); wheel.root.add(wheelMarker);
@@ -156,7 +157,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   });
   // Stable identities are registered once. Expanded local door bounds contain
   // its actual tapered window, while keeping the declared footprint unchanged.
-  return bindVillaRoadVehicleRig<VillaActivityState & { driving?: VillaDrivingState }, { x: number; z: number; yaw: number; steering?: number; speed?: number }>({
+  return bindVillaRoadVehicleRig<VillaActivityState & { driving?: VillaDrivingState }, { x: number; z: number; yaw: number; steering?: number; speed?: number; handbrake?: boolean }>({
     root: car,
     wheelRotor: wheel.root,
     localBody: new THREE.Box3(new THREE.Vector3(-.96, 0, -2.36), new THREE.Vector3(.96, 1.48, 2.36)),
@@ -175,7 +176,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
     updateContact,
     updateCockpit: pose => {
       bridge.moveMap(pose.x, pose.z, pose.yaw);
-      return bridge.readSpeed(pose.speed ?? 0);
+      return bridge.readSpeed(pose.speed ?? 0,pose.handbrake);
     },
   });
 }

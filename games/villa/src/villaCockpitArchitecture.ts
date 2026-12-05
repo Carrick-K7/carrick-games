@@ -7,6 +7,8 @@ import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_ESTATE_BUILDINGS, VILLA_ESTATE_FIELDS, VILLA_POND } from './villaEstateLayout.js';
 import { VILLA_STREAM_SECTIONS } from './villaStream.js';
+import { villaRoadGear } from './villaRoadSight.js';
+import { villaRoadGearInk, villaRoadInkSheet } from './villaRoadSightInk.js';
 
 type Stock = THREE.Material;
 export interface CockpitStock {
@@ -21,7 +23,7 @@ const face = (x:number,y:number,z:number,rake=0,turn=0):Frame => (u,v,d=0) => [x
 
 // Pressed and upholstered cross-car members. Stations run along the fascia,
 // rather than along a unit cube: at the pillars their front edge turns aft.
-function wing(b:VillaModelBuilder,m:Stock,stations:P3[],section:P2[],veneer=false) {
+function wing(b:VillaModelBuilder,m:Stock,stations:P3[],section:P2[],veneer=false,reach?:(x:number)=>number) {
   const endProfile=section;
   if(veneer){
     const along:P3[]=[];
@@ -37,7 +39,7 @@ function wing(b:VillaModelBuilder,m:Stock,stations:P3[],section:P2[],veneer=fals
     }
     section=face;
   }
-  b.geometry(sectionLoft(stations.map(([x,y,z])=>section.map(([h,d]):P3=>[x,y+h,z+d])),!veneer,!veneer),m);
+  b.geometry(sectionLoft(stations.map(([x,y,z])=>section.map(([h,d]):P3=>[x,y+h,z+d*(reach?reach(x):1)])),!veneer,!veneer),m);
   // The endgrain uses the original die, not the many collinear sampling
   // points of the figured length (which would triangulate into slivers).
   if(veneer)for(const end of [false,true]){
@@ -171,7 +173,7 @@ function estateCursor(b:VillaModelBuilder,ink:THREE.MeshBasicMaterial,plane:Fram
 // Dedicated, already-budgeted cluster ink. Only the short index list of lit
 // segments changes on crossing a whole km/h. Glass/geometry/texture pixels
 // are never regenerated, and all three places share one material and draw.
-function gaugeDigits(parent:THREE.Object3D,material:Stock,plane:Frame,size:number,places=3,minimumDigits=1) {
+function gaugeDigits(plane:Frame,size:number,places=3,minimumDigits=1) {
   const pos:number[]=[],perDigit:number[][][]=[];
   const segments:P2[][]=[[[1,1],[-1,1]],[[-1,1],[-1,0]],[[-1,0],[-1,-1]],[[-1,-1],[1,-1]],[[1,-1],[1,0]],[[1,0],[1,1]],[[1,0],[-1,0]]];
   const masks=[0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f];
@@ -179,7 +181,7 @@ function gaugeDigits(parent:THREE.Object3D,material:Stock,plane:Frame,size:numbe
     const indices:number[][]=[];perDigit.push(indices);
     for(const [[x,y],[ex,ey]] of segments){
       const a:P2=[x*.47,y],e:P2=[ex*.47,ey],len=Math.hypot(e[0]-a[0],e[1]-a[1]);
-      const u=(e[0]-a[0])/len,v=(e[1]-a[1])/len,half=.103;
+      const u=(e[0]-a[0])/len,v=(e[1]-a[1])/len,half=places===3?.148:.103;
       const corners:P2[]=[[.045,0],[.15,half],[len-.15,half],[len-.045,0],[len-.15,-half],[.15,-half]];
       const start=pos.length/3;
       for(const j of [0,1,2,0,2,5,5,2,4,4,2,3]){
@@ -189,13 +191,11 @@ function gaugeDigits(parent:THREE.Object3D,material:Stock,plane:Frame,size:numbe
     }
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();
-  // The map material already consumes vertex colour; supply the whole glyph
-  // explicitly, including in render paths without generic attribute defaults.
+  // The LCD mask and its figures share a neutral material with explicit per-vertex ink colours.
   const ink=new THREE.Color(0xd5efe7),color=new Float32Array(pos.length);
   for(let i=0;i<color.length;i+=3){color[i]=ink.r;color[i+1]=ink.g;color[i+2]=ink.b;}
   g.setAttribute('color',new THREE.BufferAttribute(color,3));
-  const idx=new THREE.BufferAttribute(new Uint16Array(pos.length/3),1).setUsage(THREE.DynamicDrawUsage);g.setIndex(idx);
-  const mesh=new THREE.Mesh(g,material);mesh.name=places===3?'cluster-kilometres-per-hour':'trip-tenths-of-kilometre';parent.add(mesh);
+  const idx=new THREE.BufferAttribute(new Uint16Array(pos.length/3),1);g.setIndex(idx);
   let previous=-1;
   const update=(value:number)=>{
     const k=limit(Math.round(Number.isFinite(value)?value:0),0,10**places-1);if(k===previous)return false;previous=k;
@@ -203,12 +203,17 @@ function gaugeDigits(parent:THREE.Object3D,material:Stock,plane:Frame,size:numbe
       const shift=10**(places-1-p);if(p<places-minimumDigits && k<shift)continue;
       const mask=masks[Math.floor(k/shift)%10];for(let j=0;j<7;j++)if(mask&(1<<j))for(const index of perDigit[p][j])idx.array[n++]=index;
     }
-    idx.clearUpdateRanges();idx.addUpdateRange(0,n);idx.needsUpdate=true;g.setDrawRange(0,n);return true;
+    g.setDrawRange(0,n);return true;
   };
-  update(0);return update;
+  update(0);return {geometry:g,set:update};
 }
-function speedDigits(parent:THREE.Object3D,material:Stock,plane:Frame,size:number) {
-  const set=gaugeDigits(parent,material,plane,size);return (metresPerSecond:number)=>set(Math.abs(metresPerSecond)*3.6);
+function driveFigures(parent:THREE.Object3D,paper:THREE.BufferGeometry,speedPlane:Frame,size:number,gearPlane:Frame,letterSize:number,trip?:ReturnType<typeof gaugeDigits>) {
+  const speed=gaugeDigits(speedPlane,size),gear=villaRoadGearInk(gearPlane,letterSize);
+  const sync=villaRoadInkSheet(parent,{speed:speed.geometry,gear:gear.geometry,...(trip?{trip:trip.geometry}:{}),paper});
+  return (ms:number,handbrake=false,tenths=0)=>{
+    const a=speed.set(Math.abs(ms)*3.6),b=gear.set(villaRoadGear(ms,handbrake)),c=trip?.set(tenths);
+    if(!a&&!b&&!c)return false;sync();return true;
+  };
 }
 
 export function pearlBridge(b:VillaModelBuilder,cluster:VillaModelBuilder,s:CockpitStock) {
@@ -243,19 +248,20 @@ export function pearlBridge(b:VillaModelBuilder,cluster:VillaModelBuilder,s:Cock
   rim(b,s.dark,f,.465,.228,.026,.011,.018);
   const chart=estateChart(b,s.glass,f,.446,.209,.009),moveMap=estateCursor(b,s.ink,f,.009,(x,z)=>{chart.select(x,z);return chart.project(x,z);},chart.angle);
   vaneDuct(b,s,face(.004,.783,.564,.34,.085),.357,.039,1);
-  // Cluster: shroud tapers into the broad wing rather than a second monitor
-  // rising behind the wheel. It retains the original instrument envelope.
-  const lens=face(.43,1.009,.744,.12);
-  const lensRing=(w:number,h:number,r:number,d:number)=>roundedLoop(w,h,r).map(([x,y])=>lens(x,y,d));
-  cluster.geometry(sectionLoft([lensRing(.285,.071,.028,.040),lensRing(.346,.103,.037,.018),lensRing(.350,.111,.038,-.005),
-    lensRing(.343,.106,.035,-.016),lensRing(.312,.080,.027,-.011),lensRing(.297,.070,.022,.002)],true,false,front),s.dark);
-  padFace(cluster,s.dark,lens,.303,.074,.023,.003);
-  // Gentle graduation at either side of the central speed, not imitation dials.
-  for(const side of [-1,1]) for(let j=0;j<6;j++) {
-    const x=side*(.071+j*.0105),y=-.008+j*.002;
-    cluster.geometry(coachSheet(1,1,(u,v)=>lens(x+(u-.5)*.005,y+v*(.008+.0017*j),.001),front),s.skin);
-  }
-  const readSpeed=speedDigits(cluster.root,s.glass,(x,y)=>lens(x+.023,y-.001,-.0004),.022);
+  // A shallow instrument brow ahead of the lowered column. Its rear foot grows out of the original bridge;
+  // the lens itself is upright, behind the wheel, and below the fastback's steep outer glazing.
+  const lens=face(.43,1.046,.629,.16);
+  const lensRing=(w:number,h:number,r:number,d:number,lift=0)=>roundedLoop(w,h,r).map(([x,y])=>lens(x,y+lift,d));
+  cluster.geometry(sectionLoft([lensRing(.228,.072,.026,.120,-.079),lensRing(.285,.080,.028,.055,-.024),lensRing(.346,.109,.037,.017),
+    lensRing(.350,.114,.038,-.005),lensRing(.343,.109,.035,-.011),lensRing(.312,.083,.026,-.009),lensRing(.301,.077,.021,.002)],true,false,front),s.dark);
+  padFace(cluster,s.dark,lens,.304,.079,.022,.004);
+  const paper=(x:number,y:number,d=0)=>lens(x,y,.003+d);
+  const mask=printedDial(paper,(poly,line,letter)=>{
+    poly(roundedLoop(.299,.074,.019),0x101c20);letter('KM/H',.097,-.001,.016,0xd5e2d9);
+    line([-.067,-.020],[-.067,.020],.0018,0x788c89);
+    for(let i=0;i<3;i++)line([-.136+i*.005,-.012],[-.136+i*.005,-.001-i*.002],.0025,0xa6bbb4);
+  });
+  const readSpeed=driveFigures(cluster.root,mask,(x,y)=>paper(x+.005,y,-.0008),.027,(x,y)=>paper(x+.103,y,-.0008),.024);
   return { moveMap,readSpeed };
 }
 
@@ -302,9 +308,11 @@ export function saddleCascade(b:VillaModelBuilder,s:CockpitStock) {
   // The saddle's canopy actually swells up over the driver, only. From its
   // shoulder the lower seam descends to a wide, low passenger-side timber bay.
   const sweep:P3[]=[[-.852,1.046,.462],[-.809,1.067,.491],[-.72,1.085,.519],[-.55,1.097,.568],[-.33,1.103,.614],
-    [-.13,1.116,.640],[.089,1.135,.644],[.24,1.208,.623],[.322,1.259,.592],[.47,1.290,.578],
-    [.574,1.288,.579],[.686,1.247,.586],[.752,1.171,.582],[.801,1.124,.551],[.853,1.097,.488]];
-  wing(b,s.skin,sweep,[[-.030,.078],[-.023,.016],[-.014,.001],[.001,-.004],[.014,.009],[.020,.039],[.010,.083],[-.016,.103]]);
+    [-.13,1.116,.640],[.089,1.135,.644],[.24,1.208,.623],[.322,1.299,.568],[.392,1.314,.557],[.47,1.315,.555],
+    [.58,1.315,.555],[.638,1.314,.559],[.686,1.297,.564],[.752,1.171,.582],[.801,1.124,.551],[.853,1.097,.488]];
+  // Short leather return under the sloping windshield at the crown; the passenger section keeps its depth.
+  wing(b,s.skin,sweep,[[-.030,.078],[-.023,.016],[-.014,.001],[.001,-.004],[.014,.009],[.020,.039],[.010,.083],[-.016,.103]],false,
+    x=>1-.48*limit((x-.23)/.09,0,1)*limit((.76-x)/.06,0,1));
   wing(b,s.thread,sweep,[[-.017,.003],[-.014,-.001],[-.011,-.001],[-.012,.006]]);
   const base:P3[]=[[-.855,.973,.483],[-.765,.986,.501],[-.57,.993,.561],[-.32,.994,.603],[-.13,.982,.631],
     [.18,.967,.647],[.44,.995,.660],[.65,1.012,.624],[.78,1.027,.550],[.850,1.010,.481]];
@@ -313,16 +321,18 @@ export function saddleCascade(b:VillaModelBuilder,s:CockpitStock) {
   reedField(b,s.wood,face(.709,1.060,.550,.16,-.48),.237,.061,11);
   vaneDuct(b,s,face(-.695,1.092,.460,.27,.35),.255,.052,2);
   vaneDuct(b,s,face(.760,1.126,.480,.24,-.39),.169,.060,2);
-  // A broad, softly capped arch above the readout; the mould behind it has a
-  // socket deep enough to see its sidewall in passenger free-look.
-  const instrument=face(.501,1.204,.601,.18,.015);
-  rim(b,s.wood,instrument,.377,.108,.041,.011,.039);
-  padFace(b,s.dark,instrument,.358,.095,.036,.035);
-  for(const side of [-1,1])for(let i=0;i<8;i++){
-    const x=side*(.070+i*.0105),y=-.015+.028*Math.sin(i/7*Math.PI*.57);
-    b.geometry(coachSheet(1,1,(u,v)=>instrument(x+(u-.5)*.004,y+(v-.5)*(.005+.006*(i%2)),.032),front),s.thread);
-  }
-  const updateSpeed=speedDigits(b.root,s.ink,(x,y)=>instrument(x+.022,y+.014,.030),.019);
+  // A real, shallow face under the sewn arch, with a raised wood bead and a return behind the lens.
+  // The old deep socket hid the top of the graphic at steep sight angles. The edge still casts a shadow.
+  const instrument=face(.508,1.236,.577,.19,.015);
+  rim(b,s.wood,instrument,.368,.121,.039,.009,.029);
+  padFace(b,s.dark,instrument,.351,.103,.029,.011);
+  const paper=(x:number,y:number,d=0)=>instrument(x,y,.010+d);
+  const mask=printedDial(paper,(poly,line,letter)=>{
+    poly(roundedLoop(.342,.096,.026),0x161e21);letter('KM/H',.106,-.002,.017,0xe2cfb8);
+    line([-.064,-.025],[-.064,.025],.0018,0xa68e73);
+    for(let i=0;i<4;i++)line([-.152+i*.005,-.006],[-.152+i*.005,.003-i*.001],.0025,0xd2ac7d);
+  });
+  const updateSpeed=driveFigures(b.root,mask,(x,y)=>paper(x+.003,y,-.0008),.030,(x,y)=>paper(x+.103,y,-.0008),.026);
 
   // Leather-sided cascade turns towards +X (the driver). Its base grows out
   // of the tunnel shoulders and narrows, then fans out behind the glass.
@@ -359,13 +369,13 @@ export function saddleCascade(b:VillaModelBuilder,s:CockpitStock) {
     b.geometry(sectionLoft(stations.map(([z,inner,outer,low,top]):P3[]=>[[sign*inner,low,z],[sign*(outer-.014),low+.008,z],
       [sign*outer,top-.030,z],[sign*(outer-.003),top-.010,z],[sign*(outer-.012),top,z],[sign*inner,top-.002,z]])),s.skin);
   }
-  return (pose:{x:number;z:number;speed:number})=>{const scaled=chart.select(pose.x,pose.z);return updateSpeed(pose.speed)||scaled;};
+  return (pose:{x:number;z:number;speed:number;handbrake:boolean})=>{const scaled=chart.select(pose.x,pose.z);return updateSpeed(pose.speed,pose.handbrake)||scaled;};
 }
 
 /** The stamp on the utility truck's enamel dials is native triangle ink. Ink
  * coordinates increase to the reader's RIGHT, opposite to vehicle-local X. */
-function dialInk(b:VillaModelBuilder,m:THREE.MeshBasicMaterial,f:Frame,
-  draw:(poly:(xy:P2[],color:number)=>void,line:(a:P2,c:P2,girth:number,color:number)=>void,letter:(text:string,x:number,y:number,size:number,color:number)=>void)=>void) {
+type Print = (poly:(xy:P2[],color:number)=>void,line:(a:P2,c:P2,girth:number,color:number)=>void,letter:(text:string,x:number,y:number,size:number,color:number)=>void)=>void;
+function printedDial(f:Frame,draw:Print) {
   const pos:number[]=[],rgb:number[]=[],color=new THREE.Color();
   const poly=(xy:P2[],tone:number,depth=0)=>{
     color.setHex(tone);
@@ -390,7 +400,10 @@ function dialInk(b:VillaModelBuilder,m:THREE.MeshBasicMaterial,f:Frame,
   };
   draw(poly,line,letter);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();
-  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));m.vertexColors=true;m.color.setHex(0xffffff);b.geometry(g,m);
+  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));return g;
+}
+function dialInk(b:VillaModelBuilder,m:THREE.MeshBasicMaterial,f:Frame,draw:Print){
+  m.vertexColors=true;m.color.setHex(0xffffff);b.geometry(printedDial(f,draw),m);
 }
 
 function pickupPointers(b:VillaModelBuilder,material:THREE.MeshBasicMaterial,frames:Frame[]) {
@@ -423,7 +436,8 @@ function pickupPointers(b:VillaModelBuilder,material:THREE.MeshBasicMaterial,fra
   update(0,0);g.computeVertexNormals();
   // These two planes do not change, so the face normals are invariant. Fixed
   // conservative bounds contain the full sweep even at 140 km/h or in reverse.
-  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(.52,1.394,1.059),.204);
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(...frames[0](0,0)).lerp(new THREE.Vector3(...frames[1](0,0)),.5),
+    Math.abs(frames[0](0,0)[0]-frames[1](0,0)[0])*.5+.072);
   return update;
 }
 
@@ -434,22 +448,24 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
     [.042,.027],[.041,.102],[.014,.149],[-.058,.139]]);
   // Upright paired binocular casting: the backing cross section is stepped
   // around TWO circular bosses, not a square with painted/toroidal dials.
-  const cluster=face(.520,1.393,1.035,.12);
-  const hex:P2[]=[[-.237,-.068],[-.227,.022],[-.206,.075],[-.164,.098],[-.103,.106],[-.041,.093],
-    [0,.081],[.047,.094],[.106,.107],[.164,.098],[.208,.073],[.232,.020],[.236,-.068],[.209,-.090],[-.209,-.090]];
-  const die=(scale:number,d:number)=>hex.map(([x,y])=>cluster(x*scale,y*scale,d));
-  b.geometry(sectionLoft([die(.89,.078),die(.99,.036),die(1.02,.002),die(1,-.013),die(.948,-.016),die(.899,.015)],true,true,front),s.skin);
+  const cluster=face(.520,1.429,.951,.13);
+  const hex:P2[]=[[-.278,-.068],[-.274,.025],[-.250,.079],[-.214,.099],[-.167,.105],[-.113,.093],[-.080,.058],
+    [0,.051],[.080,.058],[.113,.093],[.167,.105],[.214,.099],[.250,.079],[.274,.025],[.278,-.068],[.256,-.093],[-.256,-.093]];
+  const die=(scale:number,d:number,lift=0)=>hex.map(([x,y])=>cluster(x*scale,y*scale+lift,d));
+  b.geometry(sectionLoft([die(.79,.106,-.113),die(.94,.047,-.021),die(1.02,.002),die(1,-.013),die(.956,-.016),die(.910,.015)],true,true,front),s.skin);
   const dials:Frame[]=[];
   for(let i=0;i<2;i++){
-    const cx=i===0?.620:.420,f=face(cx,1.394,1.019,.12), steps=36;
+    const cx=i===0?.693:.347,f=face(cx,1.430,.935,.13),steps=36;
     const hoop=(r:number,d:number)=>ovalLoop(r,r,steps).map(([x,y])=>f(x,y,d));
     b.geometry(sectionLoft([hoop(.087,.040),hoop(.094,.007),hoop(.092,-.008),hoop(.086,-.012),
       hoop(.082,-.010),hoop(.079,.019)],true,false,front),s.dark);
     b.geometry(sectionLoft([hoop(.084,-.0103),hoop(.081,-.0115),hoop(.078,.008)],false,false,front),s.metal);
     b.geometry(sectionLoft([hoop(.080,.022),hoop(.078,.016)],true,true,front),i===0?s.thread:s.rubber);
     const d=(x:number,y:number,depth=0)=>f(x,y,.015+depth);dials.push(d);
-    dialInk(b,s.glass,d,(_poly,line,letter)=>{
-      const tone=i===0?0x334137:0xf2deba;
+    dialInk(b,s.glass,d,(poly,line,letter)=>{
+      // Backlit enamel and contrasting printed marks are readable at dusk as well as in sunlight.
+      poly(ovalLoop(.0775,.0775,steps),i===0?0xeaddc3:0x19241f);
+      const tone=i===0?0x28352c:0xf2deba;
       const radial=(angle:number,r:number):P2=>[r*Math.sin(angle),r*Math.cos(angle)];
       const stops=i===0?28:32;
       for(let j=0;j<=(i===0?stops:stops-1);j++){
@@ -464,6 +480,12 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
     b.geometry(sectionLoft([hoop(.010,.013),hoop(.009,.009),hoop(.006,.007)],true,true,front),s.metal);
   }
   const pointers=pickupPointers(b,s.ink,dials);
+  // Separate enamel speedometer/compass and a small bonded digital window BETWEEN their bezels. No pointer
+  // traverses the numbers; the passenger trip odometer still counts distance rather than masquerading as speed.
+  const display=face(.520,1.427,.939,.13);
+  rim(b,s.dark,display,.158,.074,.012,.004,.018);padFace(b,s.dark,display,.151,.066,.009,.006);
+  const paper=(x:number,y:number,d=0)=>display(x,y,.005+d);
+  const mask=printedDial(paper,(poly,line)=>{poly(roundedLoop(.149,.063,.008),0x1b2a25);line([-.032,-.020],[-.032,.020],.0018,0x819182);});
   // Open vertical corner outlets and rolled sloping end cap, visible at the
   // left pillar even without a passenger look. Wedges return INTO the duct.
   for(const sign of [-1,1])vaneDuct(b,s,face(sign*.836,1.277,.868,.13,-sign*.38),.160,.096,3);
@@ -484,7 +506,8 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
     const print=0xa7c3ae;letter('TRIP',-.088,.014,.013,print);letter('KM',.108,-.016,.012,print);
     line([-.114,-.004],[-.067,-.004],.002,print);
   });
-  const trip=gaugeDigits(b.root,s.ink,(x,y)=>lcd(x+.014,y+.002,-.0015),.019,4,2);
+  const trip=gaugeDigits((x,y)=>lcd(x+.014,y+.002,-.0015),.019,4,2);
+  const figures=driveFigures(b.root,mask,(x,y)=>paper(x-.021,y,-.0008),.024,(x,y)=>paper(x+.054,y,-.0008),.023,trip);
   b.geometry(coachSheet(1,1,(u,v)=>lcd(-.013+u*.004,-.014+v*.004,-.0017),front),s.thread);
   for(const x of [-.114,-.005,.104])consoleDrum(b,face(x,1.250,.902+(x+.01)*.07,.14,.07),.036,s.dark,s.metal,s.rubber,14,x*4+1.44);
   const bank=(x:number,y:number,d=0)=>fascia(x,y-.104,d-.019);
@@ -518,5 +541,7 @@ export function utilityBench(b:VillaModelBuilder,s:CockpitStock) {
     tray(.253,.413,1.151),tray(.244,.404,1.142),tray(.217,.379,1.094)],false,true,[0,1,0]),s.rubber);
   tunnel(b,s.skin,[[-.182,1.065,1.173,.116,.131],[-.152,1.073,1.196,.129,.145],
     [-.026,1.074,1.202,.132,.146],[.051,1.078,1.171,.125,.135]]);
-  return (speed:number,yaw:number,metres:number)=>{const dial=pointers(speed,yaw),odo=trip(Math.max(0,Math.floor(metres/100))%10000);return dial||odo;};
+  return (speed:number,yaw:number,metres:number,handbrake:boolean)=>{
+    const dial=pointers(speed,yaw),digital=figures(speed,handbrake,Math.max(0,Math.floor(metres/100))%10000);return dial||digital;
+  };
 }

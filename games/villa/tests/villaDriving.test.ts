@@ -4,6 +4,7 @@ import { createVillaActivities, VILLA_CAR } from '../src/villaActivities.js';
 import { advanceVillaDriving, createVillaDriving, isVillaVehicleCollider, villaCarAnchors, villaCarExitClear, villaCarFootprint, villaCarOverlaps, villaDrivingPoseBlocked, VILLA_SCENIC_ROAD, VILLA_DRIVING_BOUNDS, VILLA_CAR_LIMITS } from '../src/villaDriving.js';
 import { VILLA_GARAGE_EXTENT } from '../src/villaEstateLayout.js';
 import { createVillaVehicle } from '../src/villaVehicle.js';
+import { VILLA_ROAD_SIGHT, villaRoadView } from '../src/villaRoadSight.js';
 import { createVillaDrivingCourse } from '../src/villaDrivingCourse.js';
 import { POOL, moveVillaPlayer, villaCollides, villaSupportAt, VILLA_WALL_COLLIDERS, type VillaCollider } from '../src/villaWorld.js';
 const idle = { throttle: 0, steer: 0, brake: false, handbrake: false };
@@ -123,8 +124,8 @@ describe('Villa scenic road and vehicle transforms', () => {
     const car = scene.getObjectByName('villa-vehicle')!, mount = scene.getObjectByName('vehicle-steering')!, wheel = scene.getObjectByName('vehicle-steering-wheel')!, marker = scene.getObjectByName('vehicle-wheel-top-marker')!, cabin = scene.getObjectByName('vehicle-cabin')!;
     expect(wheel.parent).toBe(mount); expect(marker.parent).toBe(wheel); expect(mount.rotation.x).toBe(.30);
     const camera = new THREE.PerspectiveCamera(64, 16 / 9, .01, 100);
-    camera.position.set(VILLA_CAR.seat.x, VILLA_CAR.seat.y + VILLA_CAR.eyeHeight, VILLA_CAR.seat.z);
-    camera.lookAt(camera.position.clone().add(new THREE.Vector3(0, 0, 1))); camera.updateMatrixWorld(true);
+    const view=villaRoadView('car',driving,driving.yaw+Math.PI,VILLA_ROAD_SIGHT.car.pitch);
+    camera.position.set(view.x,view.y,view.z);camera.rotation.set(view.pitch,view.yaw,view.roll,'YXZ');camera.updateMatrixWorld(true);
     const project = () => {
       vehicle.update(0, { ...activities, driving }); scene.updateMatrixWorld(true);
       const center = wheel.getWorldPosition(new THREE.Vector3()).project(camera), top = marker.getWorldPosition(new THREE.Vector3()).project(camera);
@@ -144,16 +145,16 @@ describe('Villa scenic road and vehicle transforms', () => {
     expect(driving.steering).toBe(0); expect(wheel.rotation.z).toBe(0); expect(released.x).toBeCloseTo(neutral.x); expect(released.y).toBeCloseTo(neutral.y);
     expect(mount.matrixWorld.equals(shaftMatrix)).toBe(true); expect(car.matrixWorld.equals(bodyMatrix)).toBe(true);
   });
-  it('fits refreshed sedan instruments and dual phone pads inside the existing hollow cabin without moving the wheel', () => {
+  it('fits the sedan instruments and charging pads ahead of the adjustable physical steering column', () => {
     const scene = new THREE.Group(), model = createVillaVehicle(scene);
     const car = scene.getObjectByName('villa-vehicle')!, cabin = scene.getObjectByName('vehicle-cabin')!, instruments = scene.getObjectByName('vehicle-driver-instruments')!, pads = scene.getObjectByName('vehicle-dual-phone-chargers')!, steering = scene.getObjectByName('vehicle-steering')!;
     expect(cabin.userData).toMatchObject({ inspiration: 'refreshed-Model-S', driverInstrumentCluster: true, dualPhoneChargers: true });
     expect(pads.userData.count).toBe(2); expect(instruments.userData.behindSteeringWheel).toBe(true);
     scene.updateMatrixWorld(true); const inv = car.matrixWorld.clone().invert();
     const cluster = new THREE.Box3().setFromObject(instruments).applyMatrix4(inv), chargers = new THREE.Box3().setFromObject(pads).applyMatrix4(inv);
-    expect(cluster.min.x).toBeGreaterThan(.25); expect(cluster.max.x).toBeLessThan(.63); expect(cluster.min.z).toBeGreaterThan(.71); expect(cluster.max.z).toBeLessThan(.80); expect(cluster.max.y).toBeLessThan(1.08);
+    expect(cluster.min.x).toBeGreaterThan(.25); expect(cluster.max.x).toBeLessThan(.63); expect(cluster.min.z).toBeGreaterThan(.604); expect(cluster.max.z).toBeLessThan(.76); expect(cluster.max.y).toBeLessThan(1.105);
     expect(chargers.min.x).toBeGreaterThan(-.14); expect(chargers.max.x).toBeLessThan(.14); expect(chargers.min.y).toBeGreaterThan(.62); expect(chargers.max.y).toBeLessThan(.75);
-    expect(steering.position.toArray()).toEqual([.43, .935, .62]); expect(steering.rotation.x).toBe(.30);
+    expect(steering.position.toArray()).toEqual([.43, .832, .527]); expect(steering.rotation.x).toBe(.30);
     expect(model.update(0, createVillaActivities())).toBe(false); expect(model.update(100, createVillaActivities())).toBe(false);
     const materials = new Set<THREE.Material>(); scene.traverse(n => { if (n instanceof THREE.Mesh) { n.geometry.dispose(); (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => materials.add(m)); } }); materials.forEach(m => m.dispose());
   });

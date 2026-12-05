@@ -4,7 +4,7 @@
 import { VILLA_INTERACTION_CUES, villaAudioProximity as proximity, type VillaInteractionCue } from './villaInteractionAudio.js';
 import { VILLA_STREAM } from './villaStream.js';
 
-export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'rally' | 'plane';
+export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'rally' | 'plane' | 'jet';
 export interface VillaAudioEngine {
   speed: number;
   throttle: number;
@@ -308,19 +308,19 @@ export class VillaAudio {
   }
 
   private createEngine(ctx: AudioContext, kind: VillaAudioEngineKind): Engine {
-    const owner = graph(), electric = kind === 'car' || kind === 'scooter';
+    const owner = graph(), electric = kind === 'car' || kind === 'scooter', turbine = kind === 'jet';
     try {
       const gain = own(owner, ctx.createGain()); gain.gain.value = 0;
       const filter = own(owner, ctx.createBiquadFilter()); filter.type = 'lowpass'; filter.frequency.value = electric ? 1800 : 320;
-      const osc = source(owner, ctx.createOscillator()); osc.type = electric ? 'sine' : 'sawtooth';
-      const sub = source(owner, ctx.createOscillator()); sub.type = electric ? 'sine' : 'triangle';
+      const osc = source(owner, ctx.createOscillator()); osc.type = electric || turbine ? 'sine' : 'sawtooth';
+      const sub = source(owner, ctx.createOscillator()); sub.type = electric || turbine ? 'sine' : 'triangle';
       // Set idle pitch before start: a default 440 Hz oscillator must not chirp
       // before the first speed target reaches the audio rendering thread.
-      osc.frequency.value = electric ? (kind === 'scooter' ? 230 : 150) : (kind === 'pickup' ? 30 : kind === 'rally' ? 55 : 40);
+      osc.frequency.value = turbine ? 108 : electric ? (kind === 'scooter' ? 230 : 150) : (kind === 'pickup' ? 30 : kind === 'rally' ? 55 : 40);
       sub.frequency.value = osc.frequency.value * (electric ? 2 : 0.5);
       const road = own(owner, ctx.createGain()); road.gain.value = 0;
       const noise = source(owner, ctx.createBufferSource()); noise.buffer = this.noiseBuffer; noise.loop = true;
-      const roadFilter = own(owner, ctx.createBiquadFilter()); roadFilter.type = 'bandpass'; roadFilter.frequency.value = electric ? 480 : 260; roadFilter.Q.value = 0.7;
+      const roadFilter = own(owner, ctx.createBiquadFilter()); roadFilter.type = 'bandpass'; roadFilter.frequency.value = turbine ? 820 : electric ? 480 : 260; roadFilter.Q.value = 0.7;
       osc.connect(filter); sub.connect(filter); filter.connect(gain); gain.connect(this.master!);
       noise.connect(roadFilter); roadFilter.connect(road); road.connect(this.master!);
       osc.start(); sub.start(); noise.start();
@@ -339,6 +339,13 @@ export class VillaAudio {
     const rev = clamp01(speed / limit), motion = clamp01(speed / (scooter ? 4 : 8));
     // Road EVs have no combustion idle or simulated automatic gears. Normalize
     // pitch over the supplied physics envelope (150–180km/h), not the old cap.
+    // From the pressurised cabin: a muted two-spool fan note and airflow, not the
+    // Willow's prop beat. The input is the actual spooled thrust, not a key press.
+    if(kind==='jet'){
+      this.target(engine.osc.frequency,108+307*throttle,t,.33,.4);this.target(engine.sub.frequency,54+80*throttle,t,.40,.4);
+      this.target(engine.filter.frequency,390+660*throttle,t,.34,1);this.target(engine.road.gain,.024*throttle+.035*rev,t,.32);
+      this.target(engine.gain.gain,.008+.036*throttle,t,.28);return;
+    }
     // A continuous propeller note follows the power lever, not road gears or tyre skid.
     if(kind==='plane'){
       this.target(engine.osc.frequency,38+98*throttle+8*rev,t,.19,.4);this.target(engine.sub.frequency,19+49*throttle,t,.20,.4);

@@ -28,6 +28,7 @@ function path(points: FlightPoint[]) {
   return points.filter((v, i) => !i || flightDistance(v, points[i - 1]) > .00001)
     .map((v, i, a) => ({ ...v, s: s += i ? flightDistance(v, a[i - 1]) : 0 }));
 }
+export { arc as flightArc, path as flightPath };
 export type FlightTrack = ReturnType<typeof path>;
 const r = 5.4, loopX = stand.x - 4.45, loopR = 3.45;
 export const VILLA_FLIGHT_TAXI_OUT = path([stand, ...arc(cx - r, z0 - r, r, Math.PI / 2, 0, 12), p(cx, z0 - r - 3.2)]);

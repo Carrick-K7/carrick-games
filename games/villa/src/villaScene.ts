@@ -6,7 +6,7 @@ import { createVillaVehicle } from './villaVehicle.js';
 import { createVillaGaming } from './villaGaming.js';
 import { createVillaElevatorModel } from './villaElevatorModel.js';
 import { createVillaElevatorColliders, type VillaElevatorState } from './villaElevator.js';
-import type { VillaActivityState } from './villaActivities.js';
+import { isVillaPilotSeat, type VillaActivityState } from './villaActivities.js';
 import { isVillaVehicleCollider, type VillaDrivingState } from './villaDriving.js';
 import { createVillaPickupModel } from './villaPickupModel.js';
 import { createVillaSuvModel } from './villaSuvModel.js';
@@ -28,6 +28,10 @@ import {poolCirculation} from './villaPoolCirculation.js';
 import { createVillaPoolFinishMaps } from './villaWeatheredPool.js';
 import type {VillaFlightState} from './villaFlight.js';
 import {createVillaPrivatePlane} from './villaPrivatePlane.js';
+import {createVillaExecutiveJetModel} from './villaExecutiveJetModel.js';
+import {createVillaJetGroundContact} from './villaJetGroundContact.js';
+import {VILLA_EXECUTIVE_APRON, villaExecutiveWalkContains} from './villaExecutiveApron.js';
+import type {VillaJetVisit} from './villaJetVisit.js';
 import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
 import {createVillaBadminton, VILLA_BADMINTON_COLLIDERS} from './villaBadminton.js';
 import {createVillaBadmintonModel} from './villaBadmintonModel.js';
@@ -78,7 +82,7 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   /** Optional only for old scene snapshots; each model supplies its own spawn. */
   pickup?: VillaPickupState; suv?: VillaSuvState;
   home?: VillaHomeState; outdoor?: VillaOutdoorState; feeders?: VillaPetFeeders;
-  flight?:VillaFlightState; badminton?:ReturnType<typeof createVillaBadminton>;
+  flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>; badminton?:ReturnType<typeof createVillaBadminton>;
   snooker: VillaSnookerState; snookerActive: boolean; pets: VillaPetsState;
 };
 
@@ -92,7 +96,7 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
+  return `${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
 }
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
 /** Readback rows are bottom-up; the reusable canvas ImageData is top-down. */
@@ -235,6 +239,9 @@ export class VillaScene {
   private readonly course: ReturnType<typeof createVillaDrivingCourse>;
   private readonly retreat:ReturnType<typeof createVillaAlpineRetreat>;
   private readonly privatePlane:ReturnType<typeof createVillaPrivatePlane>;
+  private executiveJet:ReturnType<typeof createVillaExecutiveJetModel>|null=null;
+  private jetFootprint:ReturnType<typeof createVillaJetGroundContact>|null=null;
+  private lastJetState:VillaFlightState|null=null;
   private readonly badmintonHall:ReturnType<typeof createVillaBadmintonModel>;
   private readonly southGate: ReturnType<typeof createVillaSouthGate>;
   private readonly snooker: ReturnType<typeof createVillaSnookerModel>;
@@ -484,7 +491,8 @@ export class VillaScene {
     // The original target remains clamped throughout normal estate play. Past
     // the gate, follow the strip itself so car and gate shadows don't stop at
     // the old fence while the player is driving to the terminal.
-    const b=VILLA_ESTATE_BOUNDS, onApproach=(eye.z>b.maxZ || eye.x>b.maxX) && (villaAirportRoadbedNear(eye.x,eye.z) || villaPrivateWalkContains(eye.x,eye.z));
+    const b=VILLA_ESTATE_BOUNDS, pad=VILLA_EXECUTIVE_APRON.pad, onApproach=(eye.z>b.maxZ || eye.x>b.maxX) && (villaAirportRoadbedNear(eye.x,eye.z) || villaPrivateWalkContains(eye.x,eye.z) || villaExecutiveWalkContains(eye.x,eye.z) ||
+      (eye.x>=pad.minX && eye.x<=pad.maxX && eye.z>=pad.minZ && eye.z<=pad.maxZ));
     const clampedX = onApproach?eye.x:Math.max(b.minX + 12, Math.min(b.maxX - 12, eye.x));
     const clampedZ = onApproach?eye.z:Math.max(b.minZ + 12, Math.min(b.maxZ - 12, eye.z));
     if (Math.hypot(clampedX - (this.sunFocusX ?? 0), clampedZ - (this.sunFocusZ ?? 0)) < 8.5) return;
@@ -522,6 +530,25 @@ export class VillaScene {
     else { material.dispose(); map.dispose(); }
   }
 
+  /** No jet cabin allocation during the villa's cold entrance. Approaching by
+   * foot, road, or the original plane installs the SAME independent rig once.
+   * Broad phases retain the live component boxes, not a box around the aisle. */
+  private updateExecutiveJet(state:VillaSceneState,night:number){
+    const jet=state.jet;if(!jet)return;
+    const occupied=state.seated==='jet'||state.seated==='jet-cabin',view=this.primaryView;
+    const dx=view.x-jet.x,dz=view.z-jet.z, distance2=dx*dx+dz*dz;
+    const nearby=occupied || distance2<650*650 || (state.seated==='plane' && !!state.flight?.airborne);
+    if(!this.executiveJet){
+      if(!nearby)return;
+      this.executiveJet=createVillaExecutiveJetModel(this.scene);
+      if(this.lowSpec)this.jetFootprint=createVillaJetGroundContact(this.scene);
+      const boxes=this.executiveJet.colliders;
+      for(const list of [this.colliders,this.petObstacles,this.drivingObstacles,this.pickupObstacles,this.suvObstacles,this.scooterObstacles])list.push(...boxes);
+    }
+    const rig=this.executiveJet;
+    if(nearby || jet!==this.lastJetState || rig.root.visible)rig.update(jet,state.jetVisit?.door??0,night,occupied);
+    this.jetFootprint?.update(jet,nearby);rig.root.visible=nearby;this.lastJetState=jet;
+  }
   /** Advance collisions even between cached frames or while terminal tabs skip
    * main rendering. A security camera is NEVER the carried-chair visitor. */
   updateActivities(time: number, state: VillaSceneState, position?: VillaPosition, yaw?: number) {
@@ -543,6 +570,7 @@ export class VillaScene {
     if (this.elevator.update(state.elevator)) this.renderer.shadowMap.needsUpdate = true;
     if (this.snooker.update(state.snooker, state.snookerActive)) this.renderer.shadowMap.needsUpdate = true;
     if(state.flight)this.privatePlane?.update(state.flight);
+    if(state.jet)this.updateExecutiveJet(state,home.darkness);
     this.course.update(state.driving);
     if(state.feeders)this.feederModel.update(state.feeders,time);
     this.updatePets(time, state.pets);
@@ -626,7 +654,7 @@ export class VillaScene {
     this.updateAtmosphere(home);
     // Local ground fog still conceals the kilometer-distant terminal on foot. In flight the
     // sight distance opens smoothly above the field; CCTV retains its own ground-level air.
-    if(followSun && state.seated==='plane' && state.flight && this.scene.fog instanceof THREE.Fog){
+    if(followSun && isVillaPilotSeat(state.seated) && (state.seated==='jet'?state.jet:state.flight) && this.scene.fog instanceof THREE.Fog){
       const t=THREE.MathUtils.smoothstep(eye.y,6,58), fog=this.scene.fog;
       fog.near+=t*(480*(1-.77*home.rain));fog.far+=t*(2000*(1-.74*home.rain-.12*home.darkness));
     }
@@ -730,7 +758,7 @@ export class VillaScene {
     if (this.backdropKey !== key || backdrop.width !== w || backdrop.height !== h) {
       if (this.renderer.domElement.width !== w || this.renderer.domElement.height !== h) this.renderer.setSize(w, h, false);
       this.primaryView = { ...view };
-      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.far=state.seated==='plane'?3300:1020; this.camera.updateProjectionMatrix();
+      this.camera.aspect = width / height; this.camera.fov = view.fov ?? 64; this.camera.far=isVillaPilotSeat(state.seated)?3300:1020; this.camera.updateProjectionMatrix();
       this.camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
       this.camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
       this.prepareVisuals(time, state, this.camera.position);
@@ -804,7 +832,7 @@ export class VillaScene {
     // invalidation, cold start, forced snapshot or unsupported bridge seeds synchronously.
     const defer = this.readback && canQueue && (validPrevious || !!this.homeCutKey);
     const camera = defer ? this.queuedCamera.copy(this.camera,false) : this.camera;
-    camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=state.seated==='plane'?3300:1020; camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.fov = view.fov ?? 64; camera.far=isVillaPilotSeat(state.seated)?3300:1020; camera.updateProjectionMatrix();
     camera.position.set(view.x, view.y + (view.eyeHeight ?? EYE_HEIGHT), view.z);
     camera.rotation.set(view.pitch, view.yaw, view.roll ?? 0, 'YXZ');
     this.prepareVisuals(time, state, camera.position);
@@ -831,6 +859,7 @@ export class VillaScene {
     this.disposed = true;
     this.readback?.dispose(); this.readback=null; this.homeCutKey=null;
     this.roomMirrors?.dispose();this.staticView?.dispose();this.surveyedSun?.dispose();
+    this.executiveJet?.dispose();this.jetFootprint?.dispose();this.executiveJet=null;this.jetFootprint=null;this.lastJetState=null;
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();

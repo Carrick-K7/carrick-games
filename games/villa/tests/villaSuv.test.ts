@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { advanceVillaSuv, createVillaSuv, isVillaSuvCollider, villaSuvAnchors, villaSuvExitClear, villaSuvFootprint, villaSuvOverlaps, villaSuvPoseBlocked, villaSuvSafeExit, VILLA_SUV, VILLA_SUV_LIMITS } from '../src/villaSuv.js';
 import { createVillaSuvModel } from '../src/villaSuvModel.js';
+import { VILLA_ROAD_SIGHT, villaRoadView } from '../src/villaRoadSight.js';
 import { createVillaVehicle } from '../src/villaVehicle.js';
 import { createVillaPickupModel } from '../src/villaPickupModel.js';
 import { createVillaDriving, isVillaVehicleCollider, villaCarOverlaps } from '../src/villaDriving.js';
@@ -78,7 +79,7 @@ describe('Villa coupe-SUV independent driving profile and safety', () => {
       const car = scene.getObjectByName('villa-suv')!, column = scene.getObjectByName('suv-steering-column')!;
       const wheel = scene.getObjectByName('suv-steering-wheel')!, marker = scene.getObjectByName('suv-wheel-top-marker')!;
       expect(wheel.parent).toBe(column); expect(marker.parent).toBe(wheel);
-      expect(column.position.toArray()).toEqual([.52, 1.06, .40]); expect(column.rotation.x).toBeCloseTo(Math.atan2(.22, .26));
+      expect(column.position.toArray()).toEqual([.52, 1.024, .385]); expect(column.rotation.x).toBeCloseTo(Math.atan2(.22, .26));
       expect(wheel.position.toArray()).toEqual([0, 0, 0]);
       const identities = [...model.colliders], point = new THREE.Vector3(), matrix = new THREE.Matrix4();
       for (const pose of [
@@ -87,8 +88,8 @@ describe('Villa coupe-SUV independent driving profile and safety', () => {
         Object.assign(state, pose, { steering: 0 }); model.update(0, { suv: state }); scene.updateMatrixWorld(true);
         const fixed = column.matrixWorld.clone(), shell = car.matrixWorld.clone(), bounds = new THREE.Box3().setFromObject(car);
         const colliders = model.colliders.map(c => ({ ...c })), anchors = villaSuvAnchors(state);
-        const expectedHub = car.localToWorld(new THREE.Vector3(.52, 1.06, .40));
-        const expectedBase = car.localToWorld(new THREE.Vector3(.52, .84, .66));
+        const expectedHub = car.localToWorld(new THREE.Vector3(.52, 1.024, .385));
+        const expectedBase = car.localToWorld(new THREE.Vector3(.52, .804, .645));
         const inverseCar = car.matrixWorld.clone().invert();
         for (const steering of [-.55, -.21, 0, .3, .55]) {
           state.steering = steering; model.update(1, { suv: state }); scene.updateMatrixWorld(true);
@@ -111,8 +112,8 @@ describe('Villa coupe-SUV independent driving profile and safety', () => {
             for (let i = 0; i < vertices.count; i++) rotorBounds.expandByPoint(point.fromBufferAttribute(vertices, i).applyMatrix4(matrix));
           });
           expect(rotorBounds.min.x).toBeGreaterThan(.30); expect(rotorBounds.max.x).toBeLessThan(.74);
-          expect(rotorBounds.min.y).toBeGreaterThan(.87); expect(rotorBounds.max.y).toBeLessThan(1.25);
-          expect(rotorBounds.min.z).toBeGreaterThan(.23); expect(rotorBounds.max.z).toBeLessThan(.57);
+          expect(rotorBounds.min.y).toBeGreaterThan(.834); expect(rotorBounds.max.y).toBeLessThan(1.214);
+          expect(rotorBounds.min.z).toBeGreaterThan(.215); expect(rotorBounds.max.z).toBeLessThan(.555);
         }
       }
     } finally { dispose(scene); }
@@ -122,9 +123,8 @@ describe('Villa coupe-SUV independent driving profile and safety', () => {
     try {
       const car = scene.getObjectByName('villa-suv')!, column = scene.getObjectByName('suv-steering-column')!;
       const wheel = scene.getObjectByName('suv-steering-wheel')!, marker = scene.getObjectByName('suv-wheel-top-marker')!;
-      const seat = villaSuvAnchors(state).seat, camera = new THREE.PerspectiveCamera(64, 16 / 9, .01, 100);
-      camera.position.set(seat.x, seat.y + VILLA_SUV.eyeHeight, seat.z);
-      camera.rotation.set(0, yaw + VILLA_SUV.yaw, 0, 'YXZ'); camera.updateMatrixWorld(true);
+      const view=villaRoadView('suv',state,yaw+Math.PI,VILLA_ROAD_SIGHT.suv.pitch),camera=new THREE.PerspectiveCamera(view.fov,16/9,.065,1020);
+      camera.position.set(view.x,view.y,view.z);camera.rotation.set(view.pitch,view.yaw,view.roll,'YXZ');camera.updateMatrixWorld(true);
       const project = () => {
         model.update(0, { suv: state }); scene.updateMatrixWorld(true);
         const center = wheel.getWorldPosition(new THREE.Vector3()).project(camera), top = marker.getWorldPosition(new THREE.Vector3()).project(camera);

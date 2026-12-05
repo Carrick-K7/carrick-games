@@ -3,17 +3,19 @@ import * as THREE from 'three';
 import { createVillaVehicle } from '../src/villaVehicle.js';
 import { createVillaPickupModel } from '../src/villaPickupModel.js';
 import { createVillaSuvModel } from '../src/villaSuvModel.js';
-import { createVillaActivities, VILLA_CAR } from '../src/villaActivities.js';
+import { createVillaActivities } from '../src/villaActivities.js';
 import { createVillaDriving } from '../src/villaDriving.js';
 import { createVillaPickup, VILLA_PICKUP, VILLA_PICKUP_LIMITS } from '../src/villaPickup.js';
 import { createVillaSuv, VILLA_SUV, VILLA_SUV_LIMITS } from '../src/villaSuv.js';
 import { coachHull, coachCanopy } from '../src/villaCoachwork.js';
+import { VILLA_ROAD_SIGHT } from '../src/villaRoadSight.js';
 
 type Point = [number, number, number];
+const eye = (id:keyof typeof VILLA_ROAD_SIGHT):Point => {const p=VILLA_ROAD_SIGHT[id];return [p.x,p.y,p.z];};
 const specs = [
-  { id: 'sedan', root: 'villa-vehicle', prefix: 'vehicle', limits: { halfWidth: .96, halfLength: 2.36, height: 1.48 }, seat: [.43, VILLA_CAR.eyeHeight, .05] as Point, roof: [-.8, -.4, 0], roofFloor: 1.39, hood: [1.05, 1.4, 1.8, 2.25], doorY: 1.13, frontY: 1.17, wheel: 'vehicle-steering-wheel', mount: 'vehicle-steering', marker: 'vehicle-wheel-top-marker', hub: [.43, .935, .62] as Point, rim: .174, axle: 1.46, hubY: .355, arch: .383, screen: [0, .94, .59] as Point },
-  { id: 'pickup', root: 'villa-pickup', prefix: 'pickup', limits: VILLA_PICKUP_LIMITS, seat: [.52, VILLA_PICKUP.eyeHeight, .37] as Point, roof: [-.4, 0, .4], roofFloor: 1.88, hood: [1.3, 1.65, 2.2, 2.65], doorY: 1.57, frontY: 1.57, wheel: 'pickup-steering-wheel', mount: 'pickup-steering-mount', marker: 'pickup-wheel-top-marker', hub: [.52, 1.33, .8] as Point, rim: .183, axle: 1.725, hubY: .41, arch: .442, screen: [0, 1.34, .92] as Point },
-  { id: 'suv', root: 'villa-suv', prefix: 'suv', limits: VILLA_SUV_LIMITS, seat: [.52, VILLA_SUV.eyeHeight, -.3] as Point, roof: [-1.15, -.65, 0], roofFloor: 1.60, hood: [1.02, 1.4, 1.8, 2.3], doorY: 1.44, frontY: 1.48, wheel: 'suv-steering-wheel', mount: 'suv-steering-column', marker: 'suv-wheel-top-marker', hub: [.52, 1.06, .4] as Point, rim: .19, axle: 1.45, hubY: .42, arch: .437, screen: [-.20, 1.20, .67] as Point },
+  { id: 'sedan', root: 'villa-vehicle', prefix: 'vehicle', limits: { halfWidth: .96, halfLength: 2.36, height: 1.48 }, seat: eye('car'), roof: [-.8, -.4, 0], roofFloor: 1.39, hood: [1.05, 1.4, 1.8, 2.25], doorY: 1.13, frontY: 1.17, wheel: 'vehicle-steering-wheel', mount: 'vehicle-steering', marker: 'vehicle-wheel-top-marker', hub: [.43, .832, .527] as Point, rim: .174, axle: 1.46, hubY: .355, arch: .383, screen: [0, .94, .59] as Point },
+  { id: 'pickup', root: 'villa-pickup', prefix: 'pickup', limits: VILLA_PICKUP_LIMITS, seat: eye('pickup'), roof: [-.4, 0, .4], roofFloor: 1.88, hood: [1.3, 1.65, 2.2, 2.65], doorY: 1.57, frontY: 1.57, wheel: 'pickup-steering-wheel', mount: 'pickup-steering-mount', marker: 'pickup-wheel-top-marker', hub: [.52, 1.197, .757] as Point, rim: .183, axle: 1.725, hubY: .41, arch: .442, screen: [0, 1.34, .92] as Point },
+  { id: 'suv', root: 'villa-suv', prefix: 'suv', limits: VILLA_SUV_LIMITS, seat: eye('suv'), roof: [-1.15, -.65, 0], roofFloor: 1.60, hood: [1.02, 1.4, 1.8, 2.3], doorY: 1.44, frontY: 1.48, wheel: 'suv-steering-wheel', mount: 'suv-steering-column', marker: 'suv-wheel-top-marker', hub: [.52, 1.024, .385] as Point, rim: .19, axle: 1.45, hubY: .42, arch: .437, screen: [-.20, 1.20, .67] as Point },
 ] as const;
 const scenes: THREE.Object3D[] = [];
 function fixture(spec: typeof specs[number]) {
@@ -224,7 +226,7 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
       expect(hit).toBeDefined(); expect(material(hit).name, `${side}/${y}/${z}/${slope}`).toBe(painted);
     }
   });
-  it('has transparent forward/side sightlines and real headroom at the unchanged seat eye', () => {
+  it('has transparent forward/side sightlines and real headroom at the actual seat eye', () => {
     const f = fixture(spec), eye = spec.seat;
     for (const direction of [[0, 0, 1], [1, 0, 0], [-1, 0, 0]] as Point[]) {
       const hit = f.ray([...eye], direction)[0]; expect(hit).toBeDefined(); expect(material(hit).transparent).toBe(true);

@@ -8,6 +8,7 @@ import { VILLA_ELEVATOR } from '../src/villaElevator.js';
 import { VILLA_TEA_BAR } from '../src/villaTeaBar.js';
 import { VILLA_FAUCET } from '../src/villaFaucet.js';
 import { VILLA_CAR_LIMITS } from '../src/villaDriving.js';
+import { VILLA_EXECUTIVE_APRON } from '../src/villaExecutiveApron.js';
 import { VILLA_SCOOTER_LIMITS } from '../src/villaScooter.js';
 import { VILLA_RACE_MAX_SPEED } from '../src/villaRacing.js';
 import { villaStreamDistance, VILLA_STREAM } from '../src/villaStream.js';
@@ -153,6 +154,20 @@ describe('actual actionable inventory and shared dispatch', () => {
     else if(route==='steer')f.key('d');else f.key('g');
     expect(car.speed).toBe(before);g.update(.05);expect(g.state.roadTour.phase).toBe('cancelled');expect(g.terminal.visible).toBe(false);
     expect(car.handbrake).toBe(false);expect(car.speed).toBeLessThan(before);expect(car.speed).toBeGreaterThan(before-.1); // only the drivetrain's ordinary coast drag
+  });
+  it('freezes the jet, fan sound and stair travel on overlays and keeps both aircraft independently occupied',()=>{
+    const f=fixture(),g=f.game,jet=g.state.jet,willow=JSON.stringify(g.state.flight),v=g.state.jetVisit;
+    f.hotspot.mockRestore();g.position={...VILLA_EXECUTIVE_APRON.boarding};g.eyeY=g.position.y;
+    expect(g.hotspot().id).toBe('executive-jet');f.key('v');expect(jet.autopilot).toBe(false);f.key('e');g.update(.05);
+    expect(g.state.seated).toBe('jet-cabin');expect(v.door).toBeGreaterThan(0);f.key('v');expect(jet.autopilot).toBe(false);
+    const tick=(n:number)=>{for(let i=0;i<n;i++)g.update(.05);};const frozen=()=>{const a=JSON.stringify([v,jet]);tick(12);expect(JSON.stringify([v,jet])).toBe(a);expect(g.audioEngine).toBeNull();};
+    f.key('m');frozen();f.key('m');g.setTerminal(true);frozen();g.setTerminal(false);g.setPresentationPaused(true);frozen();g.setPresentationPaused(false);
+    tick(120);expect(v.phase).toBe('cabin');f.key('s');tick(35);expect(v.action).toBe('pilot');f.key('e');tick(55);expect(g.state.seated).toBe('jet');expect(v.readyToFly).toBe(true);
+    f.key('v');tick(80);expect(jet.autopilot).toBe(true);expect(jet.distance).toBeGreaterThan(1);expect(g.audioEngine).toMatchObject({kind:'jet',throttle:jet.engineSpool});
+    g.onShellOverlayChange(true);frozen();g.onShellOverlayChange(false);f.key('e');expect(g.state.seated).toBe('jet');
+    f.key('d');g.update(.05);expect(jet.autopilot).toBe(false);expect(JSON.stringify(g.state.flight)).toBe(willow);
+    g.activate('home');expect(g.state.seated).toBeNull();expect(g.state.jet.phase).toBe('parked');expect(g.state.jetVisit.phase).toBe('outside');
+    expect(g.state.jet.distance).toBe(0);expect(JSON.stringify(g.state.flight)).toBe(willow);
   });
   it('starts a new cleaner tour on restart, never on Home or a local clock change',()=>{
     const f=fixture(), reset=vi.fn();f.game.scene.resetVacuum=reset;
