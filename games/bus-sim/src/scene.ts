@@ -2220,7 +2220,7 @@ export class BusScene {
     const mask = document.createElement('div');
     mask.className = 'bus-loading-mask';
     mask.setAttribute('data-bus', 'loading-mask');
-    mask.innerHTML = '<div class="bus-loading-card"><strong>正在装载线路</strong><span>500 m 分块 · 车底优先</span></div>';
+    mask.innerHTML = '<div class="bus-loading-card"><strong>正在加载沿途街区…</strong><span>线路与街景正在就位</span></div>';
     this.container.append(mask);
     this.loadingMask = mask;
     registerLoadingProbe(() => this.loadingProbe());

@@ -154,10 +154,10 @@ export class BusGame extends BaseGame {
     // froze convergence at ~0.6% per frame, so a slow renderer left the chase camera
     // ~95 m behind the bus after 60 s; the simulation step itself stays untouched.
     if (this.scene && this.simulation) { this.scene.render(this.simulation.snapshot(), this.rawDt, this.rawDt); this.updateHud(); return; }
-    this.ctx.fillStyle = '#102a36'; this.ctx.fillRect(0, 0, this.width, this.height);
-    this.ctx.fillStyle = '#eef6f4'; this.ctx.textAlign = 'center'; this.ctx.font = '500 24px sans-serif';
+    this.ctx.fillStyle = '#f4f6f5'; this.ctx.fillRect(0, 0, this.width, this.height);
+    this.ctx.fillStyle = '#111315'; this.ctx.textAlign = 'center'; this.ctx.font = '500 24px sans-serif';
     this.ctx.fillText('Carrick Bus Sim · 深圳公交', this.width / 2, this.height / 2 - 18);
-    this.ctx.font = '16px sans-serif'; this.ctx.fillText('正在载入本地线路与 500m 分块…', this.width / 2, this.height / 2 + 24);
+    this.ctx.font = '16px sans-serif'; this.ctx.fillText('正在加载沿途街区…', this.width / 2, this.height / 2 + 24);
   }
   setViewport(viewport: GameViewport) { this.resizeLogicalViewport(viewport); }
   handleInput(event: KeyboardEvent | TouchEvent | MouseEvent) {
