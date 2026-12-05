@@ -48,11 +48,17 @@ export function flightTrackTarget(track: FlightTrack, pos: FlightPoint, previous
 type Post = FlightPoint & { y: number; en: string; zh: string };
 const post=(x:number,z:number,y:number,en:string,zh:string):Post=>({x,z,y,en,zh});
 /** The westbound pass follows the valley towards home; the NW leg frames the high
- * snowy saddle from the valley, not from inside the mountain. No scenery billboards. */
+ * snowy saddle from the valley, not from inside the mountain. No scenery billboards.
+ *
+ * The field is 900 m long now, so the tour goes AROUND it: the first waypoint stands
+ * on the extended centre line north of the north threshold, every other leg is west
+ * of the parallel taxiway, and the home waypoints line up north of the whole field.
+ * The meadow and gardens legs are placed so the tour really crosses the northern
+ * flowering pasture and the occupied cockpit really looks down the eastern one. */
 export const VILLA_FLIGHT_SCENIC: readonly Post[] = [
-  post(cx,-165,68,'Airfield green','机场草甸'), post(cx-118,-210,80,'Valley bend','河谷转弯'),
-  post(685,-65,92,'Long road','山间长路'), post(375,151,96,'Meadow roofs','牧场屋顶'),
-  post(88,29,90,'Villa gardens','别墅庭园'), post(-31,-160,88,'Snow saddle','雪峰山口'),
+  post(cx,-400,70,'Airfield green','机场草甸'), post(cx-118,-210,80,'Valley bend','河谷转弯'),
+  post(685,-65,92,'Long road','山间长路'), post(80,30,96,'Meadow roofs','牧场屋顶'),
+  post(88,-60,90,'Villa gardens','别墅庭园'), post(-31,-160,88,'Snow saddle','雪峰山口'),
   post(213,-193,92,'Northern meadows','北麓草甸'), post(625,-169,77,'Coming home','归途'),
 ];
 export const VILLA_FLIGHT_RETURN: readonly Post[] = [
