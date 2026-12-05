@@ -10,6 +10,7 @@
 - **尾灯**：日间尾灯常亮暗红（相对亮度 64.4），踩刹车升到亮红（105.2，原始亮度增益 **43%**）；1280 截图逐灯裁剪实测像素亮度增益 **152%**（判据 ≥30%），`?bench=1` 的 `feelLive.tailLamp` 与 `feel.tailLamp` 均给出状态和亮度。
 - **`?bench=1`**：保留原性能 JSON，新增「速度–时间曲线」、四项判据数字与实时姿态/尾灯读数；`feel` 探针在 6 s 性能采样结束后才跑（离线约 75 ms），不进入 p95 帧间隔统计。
 - **证据**：`/root/bus-084-evidence/`（1280：`01-accel-curve`、`02-brake-pitch`、`03-roll`、`04-tail-day`、`05-tail-brake`）；机器门禁 `feel-084.test.ts` + `feel-084.spec.ts`（后者逐灯裁剪量像素亮度）。
+- **生产（2026-12-05，catalog 190）**：bus **0.8.4**，revision `a5d9325e429b1115ba80f76a055ca5286d8a513a`，target generation **60**、sequence **1796457241000**；descriptor **804** 文件，entry SHA-256 `bb5af477313730a072aa98d63760c0a578d12d2583bfc5a01cdb1b5e315150d7` 与清单一致。生产 `?bench=1` 报出同样的 0.8.4 四判据数字；实时读条日间→刹车切换正常，0 pageerror；无参数默认路径 0 bench/feel 请求、0 GLB、0 错误。截图 `/root/bus-084-evidence/prod-01-bench-1280.png`、`prod-04-default-1280.png`。
 
 ## 0.8.3：亮色主题第一批（全页亮色 + 加载页人话）
 
