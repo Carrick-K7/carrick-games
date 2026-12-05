@@ -203,9 +203,9 @@ describe('the static regional airport outside the eastern fence',()=>{
           for(const panel of allPaths)expect(polyHitsRect(poly,panel),`${k} tailplane at ${underside.toFixed(2)} m hangs over the walkway`).toBe(false);}}
     }
     // Measured on this layout: the tightest clearance of a swept body and
-    // wingspan to anything it may not touch is 2.7 m (the Willow's lane to the
-    // Skylark's reserved envelope and to the car park); with the stated 1.5 m
-    // channel margin the same pair stands 1.2 m apart.
+    // wingspan to anything it may not touch is 2.665 m (the Willow's sweep to
+    // the car park); with the stated 1.5 m channel margin the same pair stands
+    // 1.165 m apart.
     expect(tightest).toBeGreaterThan(2.6);expect(tightestChannel).toBeGreaterThan(1.1);
     // The manoeuvre sweep keeps a full metre of daylight behind the grand
     // tourer's swing, which is why the promenade sits half a metre further west.

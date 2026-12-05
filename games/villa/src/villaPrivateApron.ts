@@ -47,7 +47,8 @@ export const VILLA_PRIVATE_TAXI_CLEARANCE = 1.5;
 export const VILLA_PRIVATE_WING_HEADROOM = 2.2;
 
 /** The drop-off's kerb circle ends 10.4 m east of its centre at x 1010, so the
- * promenade's west edge stands exactly on the drop-off's east edge. */
+ * drop-off's east edge is x 1020.4. The promenade's west edge stands further
+ * east than that: the kerb link is the piece that joins the two. */
 export const VILLA_PRIVATE_DROPOFF_EDGE_X = 1020.4;
 
 /** The airfield pavement datum, in world metres. This module is a leaf, so the
