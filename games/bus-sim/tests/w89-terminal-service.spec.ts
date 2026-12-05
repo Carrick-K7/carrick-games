@@ -53,6 +53,10 @@ test('0.7.2 terminal service apron: three batches, 6 m edge lines, none off-term
   await boot(page);
   await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setQuality('high'));
   await switchLine(page, 'm198-inbound');
+  if (await page.locator('[data-bus="line-start"]').isVisible()) {
+    await page.locator('[data-bus="line-start"]').click();
+    await page.waitForTimeout(500);
+  }
 
   // The audit is enabled as soon as the terminal zone exists; the batches arrive with the
   // terminal chunk's geometry (Worker or inline fallback), so poll for all three names.

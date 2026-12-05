@@ -72,24 +72,34 @@ async function boot(page: import('@playwright/test').Page) {
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+  await drive(page);
+}
+
+async function drive(page: import('@playwright/test').Page) {
+  const start = page.locator('[data-bus="line-start"]');
+  if (await start.isVisible()) {
+    await start.click();
+    await page.waitForTimeout(450);
+  }
 }
 
 async function switchLine(page: import('@playwright/test').Page, id: string) {
   await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
   await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
   await page.waitForFunction(() => Boolean(document.querySelector('[data-bus="road"]')?.textContent), undefined, { timeout: 30_000 });
+  await drive(page);
 }
 
 async function roadHud(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     const element = document.querySelector<HTMLElement>('[data-bus="road"]')!;
-    const plate = document.querySelector<HTMLElement>('.hud-plate')!;
+    const hudLayer = document.querySelector<HTMLElement>('.hud')!;
     return {
       text: (element.textContent ?? '').trim(),
       wayId: element.dataset.wayId ?? '',
       title: element.title,
       fontSize: parseFloat(getComputedStyle(element).fontSize),
-      insideBar: plate.contains(element),
+      insideBar: hudLayer.contains(element),
       hudOverflow: document.documentElement.scrollWidth - window.innerWidth,
     };
   });

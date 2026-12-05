@@ -75,13 +75,7 @@ test('O/P open and close the doors at a stop; manual mode never auto-opens', asy
 
 test('操作说明页列出 O/P 与手动/自动规则', async ({ page }) => {
   await boot(page);
-  await page.evaluate(() => {
-    const api = window.__CARRICK_BUS_SIM_AUDIT__!;
-    api.setDistance(120);
-    api.setRunning(false);
-  });
-  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible({ timeout: 10_000 });
-  await page.click('[data-bus="lines-open"]');
+  await expect(page.locator('[data-bus="line-page"]')).toBeVisible({ timeout: 10_000 });
   await page.click('[data-bus="line-help"]');
   const help = page.locator('[data-bus="help-page"]');
   await expect(help).toBeVisible();

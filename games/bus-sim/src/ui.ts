@@ -15,6 +15,15 @@ const QUALITY_NOTE: Record<QualityLevel, string> = {
   ultra: '最密街道细节与软阴影，高性能独显。',
 };
 const SIGNAL_TEXT: Record<string, string> = { green: '绿灯', amber: '黄灯', red: '红灯' };
+/** First five stops per line, copied from the frozen route packs for the start-screen expansion. */
+const FIRST_STOPS: Record<string, string[]> = {
+  m288: ['坂田旭景佳园总站', '五园小学', '大族云峰东', '珠江旭景佳园', '富豪花园'],
+  'm288-inbound': ['文澜有轨电车站', '竹村地铁站', '格兰云天酒店', '中航格澜郡', '美中学校'],
+  m198: ['平湖任屋村总站', '平吉大道辅歧路口', '信德学校', '山厦路口', '洋坑路口'],
+  'm198-inbound': ['皇庭广场公交首末站', '岗厦地铁站', '福田中学', '上海宾馆西2', '华富路2'],
+  m584: ['观景路中', '新田市场2', '新田老三村', '观湖沙博小区', '观澜建材市场'],
+  'm584-inbound': ['科学馆地铁站', '市总工会', '通新岭地铁站', '市健研中心', '体育馆东'],
+};
 const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
   closed: 'closed', opening: 'opening', open: 'open', closing: 'closing',
 };
@@ -30,6 +39,9 @@ const ICONS = {
   manual: '<path d="M8 13V6a1.8 1.8 0 0 1 3.6 0v6"/><path d="M11.6 12V5a1.8 1.8 0 0 1 3.6 0v7"/><path d="M15.2 12V7a1.8 1.8 0 0 1 3.6 0v8.5A6.5 6.5 0 0 1 12 22h-1.2a6 6 0 0 1-4.6-2.2L4 16.4a1.9 1.9 0 0 1 2.9-2.4L8 15.6"/>',
   quality: '<path d="M4 7h9M18 7h2M4 12h4M12 12h8M4 17h9M18 17h2"/><circle cx="15.5" cy="7" r="2"/><circle cx="9.5" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/>',
   reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+  camera: '<path d="M3 7h4l2-2.5h6L17 7h4v12H3z"/><circle cx="12" cy="13" r="3.2"/>',
+  eye: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>',
 } as const;
 
 function icon(name: keyof typeof ICONS, className = 'ctl-icon') {
@@ -63,33 +75,56 @@ export class BusControls {
     settingsOpen: HTMLButtonElement; settingsBack: HTMLButtonElement; linePage: HTMLElement;
     linesOpen: HTMLButtonElement; lineStart: HTMLButtonElement; lineSettings: HTMLButtonElement;
     lineHelp: HTMLButtonElement; helpPage: HTMLElement; helpBack: HTMLButtonElement;
+    imHud: HTMLElement; imCapsule: HTMLElement; imNext: HTMLElement; imNextDistance: HTMLElement;
+    imSpeed: HTMLElement; imRemainingStops: HTMLElement; imRemainingKm: HTMLElement; imFps: HTMLElement;
+    startName: HTMLElement; startSubtitle: HTMLElement; startStops: HTMLElement; startKm: HTMLElement;
   };
   private held = new Set<string>();
   /** Which page opened 设置, so 返回 goes back there instead of guessing. */
-  private settingsFrom: 'pause' | 'lines' = 'pause';
+  private settingsFrom: 'start' | 'pause' = 'start';
+  private helpFrom: 'start' | 'pause' = 'start';
   private pendingLine: string;
+  private readonly lines: BusLineInfo[];
+  private readonly currentLine: string;
+  private screen: 'start' | 'drive' | 'pause' | 'settings' | 'help' = 'start';
+  private leaving = false;
+  private hudHidden = false;
+  private currentView: ViewMode = 'follow';
+  private capsuleTimer: ReturnType<typeof setTimeout> | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private toastUntil = 0;
+  private toastLocked = false;
+  private readonly onWindowMouseMove: (event: MouseEvent) => void;
   private lastLabelUpdate = 0;
   private readonly roadNames?: BusRoadNames;
   private readonly slope?: BusSlope;
+  private readonly onSelect?: (id: string, options?: { start?: boolean }) => void;
+  private readonly onTogglePause?: (source: 'button') => void;
 
   constructor(
     root: HTMLElement,
     simulation: BusSimulation,
     scene: BusScene,
     options: {
-      lines?: BusLineInfo[]; current?: string; onSelect?: (id: string) => void;
-      /** Frozen per-line road-name spans; the HUD shows the OSM way at the bus mileage. */
+      lines?: BusLineInfo[]; current?: string; onSelect?: (id: string, options?: { start?: boolean }) => void;
+      /** Frozen per-line road-name spans; the hidden diagnostics keep the OSM way at mileage. */
       roadNames?: BusRoadNames;
-      /** Derived DEM profile; the HUD shows the bounded display grade only. */
+      /** Derived DEM profile; the hidden diagnostics keep the bounded display grade. */
       slope?: BusSlope;
       /** Esc and the primary button share one pause path so `pauseSource` stays truthful. */
       onTogglePause?: (source: 'button') => void;
+      /** Start-screen preview image URL (immutable release asset or /bus public path). */
+      previewUrl?: string;
     } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
     this.roadNames = options.roadNames;
     this.slope = options.slope;
-    this.pendingLine = options.current ?? (options.lines?.[0]?.id ?? '');
+    this.lines = options.lines ?? [];
+    this.currentLine = options.current ?? (this.lines[0]?.id ?? '');
+    this.onSelect = options.onSelect;
+    this.onTogglePause = options.onTogglePause;
+    this.pendingLine = this.currentLine;
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
     const currentEntry = entries.find(line => line.id === currentLine) ?? entries[0];
@@ -116,69 +151,69 @@ export class BusControls {
       const groupStart = index === 0 || entries[index - 1].lineId !== entry.lineId;
       const km = (entry.sourceDistanceMeters / 1000).toFixed(1);
       const mixed = MIXED_TAG[entry.lineId];
+      const first = FIRST_STOPS[entry.id] ?? [];
       return `<li class="line-item${groupStart ? ' line-group-start' : ''}">
         <button type="button" class="line-row" data-bus-line-row="${entry.id}" aria-pressed="${entry.id === currentLine}">
           <span class="line-bar" aria-hidden="true"></span>
           <span class="line-no heading">${entry.name}</span>
           <span class="line-dir body">${entry.direction}</span>
-          <span class="line-route"><span class="body">${entry.subtitle}</span>${mixed ? `<span class="line-mixed caption">${mixed}</span>` : ''}</span>
+          <span class="line-route"><span class="body">${entry.subtitle}</span>${mixed ? `<span class="line-mixed caption">${mixed}</span>` : ''}<span class="line-more" hidden><span class="line-more-stats"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span><span class="line-more-stops">前 5 站：${first.join(' / ')}</span></span></span>
           <span class="line-meta caption"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span>
         </button>
       </li>`;
     }).join('');
+    const previewUrl = options.previewUrl ?? '';
     const mount = document.createElement('div');
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
-      <section class="hud" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
-        <div class="hud-plate">
-          <p class="plate-label">下一站</p>
-          <p class="plate-name" data-bus="next">—</p>
-          <p class="plate-distance" data-bus="next-distance">—</p>
-          <p class="plate-context">
-            <span class="plate-road" data-bus="road" aria-label="当前道路">—</span>
-            <span class="plate-slope" data-bus="slope" hidden></span>
-            <span class="plate-door" data-bus="door">车门关闭</span>
-            <span class="plate-signal" data-bus="signal">无信号</span>
-          </p>
-          <span class="visually-hidden" data-bus="current">—</span>
-          <span class="visually-hidden" data-bus="mode" aria-hidden="true">自动</span>
-          <div class="plate-route">${routeBadge}${lineButtons}${directionButtons}${directions.length > 1 ? '' : `<span class="hud-route-text" data-bus="line-direction">${currentEntry?.direction ?? '去程'}</span>`}</div>
-          <button type="button" class="plate-reset" data-bus="reset" aria-label="复位" title="复位（R）">${icon('reset', 'hud-reset-icon')}</button>
+      <section class="hud ui-layer" aria-label="车辆状态" data-signal-state="none" data-door-state="closed">
+        <!-- 常驻 HUD：严格三样，贴边、无卡片；中央 60% 留空 -->
+        <div class="im-hud" data-im="hud" hidden>
+          <div class="im-scrim im-scrim--tl" aria-hidden="true"></div>
+          <div class="im-scrim im-scrim--bl" aria-hidden="true"></div>
+          <div class="im-next" data-hud-item="next"><span class="im-station" data-im="next">—</span><span class="im-distance num" data-im="next-distance">—</span></div>
+          <div class="im-speed" data-hud-item="speed"><span class="im-speed-value num" data-im="speed">0</span><span class="im-speed-unit">km/h</span></div>
+          <div class="im-remaining" data-hud-item="remaining" data-im="remaining">剩余 <span class="num" data-im="remaining-stops">—</span> 站 · <span class="num" data-im="remaining-km">—</span> km</div>
+          <div class="im-fps num" data-im="fps" hidden></div>
         </div>
-        <p class="bus-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · ODbL · 线路与站点：高德地图</p>
-      <!-- 区3：底部控制条 -->
-        <div class="controls" aria-label="试玩控制">
-          <div class="dock-row">
-            <span class="dock-speed"><strong data-bus="speed">0</strong><span class="dock-unit">km/h</span></span>
-            <span class="dock-mode" role="group" aria-label="驾驶模式">
-              <button type="button" class="ctl" data-bus-mode="auto" aria-pressed="true" disabled>自动</button>
-              <button type="button" class="ctl" data-bus-mode="manual" aria-pressed="false" disabled>手动</button>
-            </span>
-            <span class="dock-hints" aria-hidden="true"><span class="key">W</span> 加速 <span class="key">S</span> 刹车</span>
-            <span class="hud-grow"></span>
-            <span class="dock-views" role="group" aria-label="观察视角">
-              <button type="button" class="ctl" data-bus-view="follow" aria-pressed="true" aria-label="跟车视角" disabled>跟车</button>
-              <button type="button" class="ctl" data-bus-view="street" aria-pressed="false" aria-label="街旁视角" disabled>街旁</button>
-              <button type="button" class="ctl" data-bus-view="overview" aria-pressed="false" aria-label="总览视角" disabled>总览</button>
-            </span>
-            <label class="dock-quality" aria-label="画质">画质<select data-bus-quality aria-label="画质档位">${QUALITY_OPTIONS}</select></label>
-          </div>
-          <div class="dock-row dock-actions">
-            <span class="hud-grow"></span>
-            <span class="visually-hidden" data-bus="mode" aria-hidden="true">自动</span>
-            <button type="button" class="ctl ctl-primary" data-bus="toggle" aria-label="发车" disabled data-state="play">
-              <span class="ctl-icon-pair">${icon('play', 'ctl-icon')}${icon('pause', 'ctl-icon')}</span>
-              <span class="ctl-label" data-bus="toggle-label">发车</span>
-            </button>
-          </div>
+        <!-- 呼出层：鼠标下移 / Tab，204×44，四个线性图标 -->
+        <nav class="im-capsule" data-im="capsule" hidden aria-label="呼出控件">
+          <button type="button" data-im-capsule="pause" aria-label="暂停" title="暂停">${icon('pause', 'im-capsule-icon')}</button>
+          <button type="button" data-im-capsule="view" aria-label="切换视角" title="切换视角">${icon('camera', 'im-capsule-icon')}</button>
+          <button type="button" data-im-capsule="hud" aria-label="HUD 开关" title="HUD 开关">${icon('eye', 'im-capsule-icon')}</button>
+          <button type="button" data-im-capsule="settings" aria-label="设置" title="设置">${icon('gear', 'im-capsule-icon')}</button>
+        </nav>
+        <div class="im-toast" data-bus="dock" hidden role="status" aria-live="polite"></div>
+
+        <!-- 隐藏数据层：发布/诊断用，永不显示；保留原有 data-bus 选择器 -->
+        <div class="legacy-hud" hidden aria-hidden="true">
+          <span data-bus="current">—</span>
+          <span data-bus="next">—</span>
+          <span data-bus="next-distance">—</span>
+          <span data-bus="speed">0</span>
+          <span data-bus="mode">自动</span>
+          <span data-bus="signal">无信号</span>
+          <span data-bus="door">车门关闭</span>
+          <span data-bus="road">无名路段</span>
+          <span data-bus="slope" hidden></span>
+          <span class="plate-route"><b class="hud-route-badge" data-bus="line-name">${currentEntry?.name ?? 'M288'}</b></span>
+          <button type="button" data-bus="reset" aria-label="复位"></button>
         </div>
+        <div class="controls legacy-controls" hidden aria-hidden="true">
+          <button type="button" data-bus="toggle"><span data-bus="toggle-label">发车</span></button>
+          <span class="dock-mode"><button type="button" data-bus-mode="auto">自动</button><button type="button" data-bus-mode="manual">手动</button></span>
+          <span class="dock-views"><button type="button" data-bus-view="follow">跟车</button><button type="button" data-bus-view="street">街旁</button><button type="button" data-bus-view="overview">总览</button></span>
+          <select data-bus-quality aria-label="画质档位">${QUALITY_OPTIONS}</select>
+        </div>
+
         <div class="pause-overlay" data-bus="pause-overlay" hidden>
           <section class="pause-card" role="dialog" aria-modal="false" aria-labelledby="bus-pause-title">
+            <p class="pause-eyebrow">PAUSED</p>
             <h2 class="pause-title" id="bus-pause-title">暂停</h2>
             <p class="pause-hint">按 Esc 或点「继续」恢复行驶</p>
             <button type="button" class="pause-resume" data-bus="resume">继续</button>
-            <button type="button" class="pause-link" data-bus="lines-open">线路选择</button>
             <button type="button" class="pause-link" data-bus="settings-open">设置</button>
+            <button type="button" class="pause-link" data-bus="lines-open">返回开始界面</button>
           </section>
         </div>
         <div class="settings-page" data-bus="settings-page" hidden>
@@ -191,21 +226,35 @@ export class BusControls {
             <button type="button" class="settings-back" data-bus="settings-back">返回</button>
           </section>
         </div>
-        <div class="line-page" data-bus="line-page" hidden>
-          <div class="line-page-inner">
-            <h2 class="line-title">选择线路</h2>
-            <p class="line-sub caption">深圳公交 · K8 纯电动公交 · 3 条线，去程与回程各一条</p>
-            <ul class="line-list">${LINE_ROWS}</ul>
-            <div class="line-actions">
-              <span class="line-links">
-                <button type="button" class="line-link" data-bus="line-settings">设置</button>
-                <button type="button" class="line-link" data-bus="line-help">操作说明</button>
-              </span>
-              <button type="button" class="line-start" data-bus="line-start">开始行驶</button>
-            </div>
-            <p class="line-foot caption">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</p>
+
+        <section class="start-screen" data-bus="line-page" hidden>
+          <div class="start-top">深圳公交 · 线路驾驶</div>
+          <div class="start-band">
+            <section class="start-lines">
+              <h1 class="start-title">选择线路</h1>
+              <ul class="line-list">${LINE_ROWS}</ul>
+            </section>
+            <figure class="start-preview">
+              <img src="${previewUrl}" alt="线路预览">
+              <figcaption class="start-caption">
+                <b data-bus="start-line-name">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</b>
+                <span data-bus="start-line-subtitle">${currentEntry?.subtitle ?? ''}</span>
+                <small><span class="num" data-bus="start-line-stops">${currentEntry?.stops ?? 0}</span> 站 · <span class="num" data-bus="start-line-km">${((currentEntry?.sourceDistanceMeters ?? 0) / 1000).toFixed(1)}</span> km</small>
+              </figcaption>
+            </figure>
+            <aside class="start-side">
+              <div class="start-side-label">车型</div>
+              <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.20 m</span></div>
+              <p class="start-mix">M198 混编：中通 H11E / 创维 6856·6108 / C8B / 海格 V11E</p>
+              <div class="start-actions">
+                <button type="button" class="start-go" data-bus="line-start">发车</button>
+                <div class="start-links"><button type="button" data-bus="line-settings">设置</button><button type="button" data-bus="line-help">操作说明</button></div>
+              </div>
+            </aside>
           </div>
-        </div>
+          <p class="start-foot">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</p>
+        </section>
+
         <div class="help-page" data-bus="help-page" hidden>
           <div class="help-card">
             <h2 class="help-title">操作说明</h2>
@@ -213,14 +262,16 @@ export class BusControls {
             <dl class="help-list">
               <div><dt>驾驶</dt><dd>W 加速 · S 刹车 · A/D 转向；空格 发车/暂停；R 复位</dd></div>
               <div><dt>车门</dt><dd>O 开门 · P 关门（停稳且在站台范围内才可开；自动模式可提前关）</dd></div>
-              <div><dt>视角</dt><dd>1 跟车 · 2 街旁 · 3 总览；拖拽环视、滚轮缩放</dd></div>
-              <div><dt>暂停</dt><dd>Esc 或底部主按钮；暂停时油门和刹车不生效</dd></div>
+              <div><dt>视角</dt><dd>1 跟车 · 2 街旁 · 3 总览；拖拽环视、滚轮缩放；胶囊「视角」循环切换</dd></div>
+              <div><dt>胶囊</dt><dd>鼠标移到屏幕下缘或按 Tab 呼出，3 秒无操作自动收起</dd></div>
+              <div><dt>暂停</dt><dd>Esc 或胶囊「暂停」；暂停时油门和刹车不生效</dd></div>
               <div><dt>到站</dt><dd>自动模式到站自动开关门；手动模式需手动开/关；车门未关不能起步（联锁）</dd></div>
               <div><dt>画面</dt><dd>设置页可切低/中/高/极高四档</dd></div>
             </dl>
             <button type="button" class="help-back" data-bus="help-back">返回</button>
           </div>
         </div>
+
         <div class="manual-pad" hidden aria-label="手动驾驶">
           <button type="button" data-manual="left" aria-label="向左转向">←</button>
           <button type="button" data-manual="throttle" aria-label="加速（W）">加速 W</button>
@@ -229,9 +280,7 @@ export class BusControls {
           <label class="signal-option"><input type="checkbox" data-bus-constraint checked> 遵守信号</label>
         </div>
         <div class="landmark-layer" aria-hidden="true"></div>
-        <div class="dock-prompt" data-bus="dock" hidden></div>
       </section>`;
-
     root.append(mount);
     const q = <T extends HTMLElement>(name: string) => mount.querySelector<T>(`[data-bus="${name}"]`)!;
     this.hud = mount.querySelector<HTMLElement>('.hud')!;
@@ -258,44 +307,38 @@ export class BusControls {
       linePage: q('line-page'), linesOpen: q<HTMLButtonElement>('lines-open'),
       lineStart: q<HTMLButtonElement>('line-start'), lineSettings: q<HTMLButtonElement>('line-settings'),
       lineHelp: q<HTMLButtonElement>('line-help'), helpPage: q('help-page'), helpBack: q<HTMLButtonElement>('help-back'),
+      imHud: mount.querySelector<HTMLElement>('[data-im="hud"]')!,
+      imCapsule: mount.querySelector<HTMLElement>('[data-im="capsule"]')!,
+      imNext: mount.querySelector<HTMLElement>('[data-im="next"]')!,
+      imNextDistance: mount.querySelector<HTMLElement>('[data-im="next-distance"]')!,
+      imSpeed: mount.querySelector<HTMLElement>('[data-im="speed"]')!,
+      imRemainingStops: mount.querySelector<HTMLElement>('[data-im="remaining-stops"]')!,
+      imRemainingKm: mount.querySelector<HTMLElement>('[data-im="remaining-km"]')!,
+      imFps: mount.querySelector<HTMLElement>('[data-im="fps"]')!,
+      startName: q('start-line-name'), startSubtitle: q('start-line-subtitle'), startStops: q('start-line-stops'), startKm: q('start-line-km'),
     };
     this.refs.quality.value = scene.getQuality();
+    // Hidden legacy controls stay wired for diagnostics/tests that still read them; the
+    // visible UI is the immersive HUD, capsule and start screen below.
     this.refs.toggle.onclick = () => {
-      if (options.onTogglePause) options.onTogglePause('button');
+      if (this.onTogglePause) this.onTogglePause('button');
       else this.simulation.toggle();
       this.update(this.simulation.snapshot());
     };
     this.refs.reset.onclick = () => { this.simulation.reset(); this.scene.resetPerformance(); this.setView('follow'); this.update(this.simulation.snapshot()); };
-    this.refs.resume.onclick = () => {
-      if (options.onTogglePause) options.onTogglePause('button');
-      else this.simulation.start();
-      this.update(this.simulation.snapshot());
-    };
-    this.refs.settingsOpen.onclick = () => { this.settingsFrom = 'pause'; this.refs.settingsPage.hidden = false; this.refs.pauseOverlay.hidden = true; };
-    this.refs.settingsBack.onclick = () => {
-      this.refs.settingsPage.hidden = true;
-      if (this.settingsFrom === 'lines') this.refs.linePage.hidden = false;
-      else this.update(this.simulation.snapshot());
-    };
-    const openSettings = () => {
-      this.settingsFrom = 'lines'; this.refs.linePage.hidden = true;
-      this.refs.settingsPage.hidden = false; this.refs.pauseOverlay.hidden = true;
-    };
-    this.refs.linesOpen.onclick = () => { this.refs.linePage.hidden = false; this.refs.pauseOverlay.hidden = true; };
-    this.refs.lineSettings.onclick = openSettings;
-    this.refs.lineHelp.onclick = () => { this.refs.helpPage.hidden = false; this.refs.linePage.hidden = true; };
-    this.refs.helpBack.onclick = () => { this.refs.helpPage.hidden = true; this.refs.linePage.hidden = false; };
+    this.refs.resume.onclick = () => this.resumeDriving();
+    this.refs.settingsOpen.onclick = () => this.openSettings('pause');
+    this.refs.settingsBack.onclick = () => this.closeSettings();
+    this.refs.linesOpen.onclick = () => this.showStart();
+    this.refs.lineSettings.onclick = () => this.openSettings('start');
+    this.refs.lineHelp.onclick = () => this.openHelp('start');
+    this.refs.helpBack.onclick = () => this.closeHelp();
     for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line-row]')) {
-      row.onclick = () => {
-        this.pendingLine = row.dataset.busLineRow!;
-        for (const other of mount.querySelectorAll<HTMLElement>('[data-bus-line-row]')) other.setAttribute('aria-pressed', String(other === row));
-      };
+      row.onclick = () => this.selectLine(row.dataset.busLineRow!);
     }
     this.refs.lineStart.onclick = () => {
-      if (this.pendingLine !== currentLine) { options.onSelect?.(this.pendingLine); return; }
-      this.refs.linePage.hidden = true;
-      this.simulation.start();
-      this.update(this.simulation.snapshot());
+      if (this.pendingLine !== this.currentLine) { this.onSelect?.(this.pendingLine, { start: true }); return; }
+      this.beginDriving();
     };
     for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
       row.onclick = () => { this.scene.setQuality(row.dataset.busQualityOption as QualityLevel); this.update(this.simulation.snapshot()); };
@@ -303,18 +346,6 @@ export class BusControls {
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
-    const selectDirection = (lineId: string, directionKey: string) => {
-      const entry = entries.find(line => (line.lineId ?? line.id) === lineId && (line.directionKey ?? 'outbound') === directionKey)
-        ?? entries.find(line => (line.lineId ?? line.id) === lineId);
-      if (entry) options.onSelect?.(entry.id);
-    };
-    const currentDirectionKey = currentEntry?.directionKey ?? 'outbound';
-    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line]')) {
-      button.onclick = () => { if (!button.disabled) selectDirection(button.dataset.busLine!, currentDirectionKey); };
-    }
-    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-dir]')) {
-      button.onclick = () => { if (!button.disabled) selectDirection(currentBase, button.dataset.busDir!); };
-    }
     this.refs.constraint.onchange = () => this.simulation.setSignalConstraint(this.refs.constraint.checked);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-manual]')) {
       const key = button.dataset.manual! as 'throttle' | 'brake' | 'left' | 'right';
@@ -322,18 +353,183 @@ export class BusControls {
       button.addEventListener('pointerdown', event => { event.preventDefault(); button.setPointerCapture(event.pointerId); set(true); });
       for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, () => set(false));
     }
+    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-im-capsule]')) {
+      button.onclick = () => {
+        const action = button.dataset.imCapsule;
+        if (action === 'pause') { this.pauseDriving(); return; }
+        if (action === 'view') { this.cycleView(); this.showCapsule(); return; }
+        if (action === 'hud') { this.toggleHud(); this.showCapsule(); return; }
+        if (action === 'settings') { this.pauseDriving(); this.openSettings('pause'); return; }
+      };
+    }
+    this.refs.imCapsule.addEventListener('pointerenter', () => { if (this.capsuleTimer) { clearTimeout(this.capsuleTimer); this.capsuleTimer = null; } });
+    this.refs.imCapsule.addEventListener('pointerleave', () => { this.scheduleCapsuleHide(); });
+    this.onWindowMouseMove = event => {
+      if (this.screen !== 'drive') return;
+      if (event.clientY >= window.innerHeight - 80) this.showCapsule();
+    };
+    window.addEventListener('mousemove', this.onWindowMouseMove);
     for (const element of mount.querySelectorAll<HTMLButtonElement>('button')) element.disabled = false;
+    this.selectLine(this.currentLine);
+    this.setScreen('start');
     this.update(simulation.snapshot());
+  }
+  private setScreen(screen: 'start' | 'drive' | 'pause' | 'settings' | 'help') {
+    this.screen = screen;
+    this.leaving = false;
+    this.applyScreen();
+  }
+  private applyScreen() {
+    this.root.dataset.screen = this.screen;
+    this.refs.linePage.hidden = this.screen !== 'start' && !this.leaving;
+    this.refs.pauseOverlay.hidden = this.screen !== 'pause';
+    this.refs.settingsPage.hidden = this.screen !== 'settings';
+    this.refs.helpPage.hidden = this.screen !== 'help';
+    this.refs.imHud.hidden = this.screen !== 'drive' || this.hudHidden;
+    if (this.screen !== 'drive') this.hideCapsule();
+    this.refs.manualPad.hidden = this.screen !== 'drive' || this.simulation.snapshot().mode !== 'manual';
+  }
+  /** Start screen → drive, with the 300 ms fade required by the design. */
+  beginDriving() {
+    if (this.pendingLine !== this.currentLine) { this.onSelect?.(this.pendingLine, { start: true }); return; }
+    this.screen = 'drive';
+    this.leaving = true;
+    this.refs.linePage.classList.add('is-leaving');
+    this.simulation.setMode('auto');
+    this.simulation.start();
+    this.applyScreen();
+    this.update(this.simulation.snapshot());
+    setTimeout(() => {
+      if (this.screen !== 'drive') return;
+      this.leaving = false;
+      this.refs.linePage.classList.remove('is-leaving');
+      this.applyScreen();
+    }, 300);
+  }
+  /** Pause → 返回开始界面: reset the drive and show the line/vehicle screen again. */
+  showStart() {
+    this.simulation.pause();
+    this.simulation.reset();
+    this.scene.resetPerformance();
+    this.screen = 'start';
+    this.leaving = false;
+    this.hudHidden = false;
+    this.pendingLine = this.currentLine;
+    this.currentView = 'follow';
+    this.scene.setView('follow');
+    this.refs.linePage.classList.remove('is-leaving');
+    this.selectLine(this.currentLine);
+    this.applyScreen();
+    this.update(this.simulation.snapshot());
+  }
+  private pauseDriving() {
+    if (this.screen !== 'drive') return;
+    if (this.simulation.snapshot().running) {
+      if (this.onTogglePause) this.onTogglePause('button'); else this.simulation.pause();
+    }
+    this.setScreen('pause');
+    this.showToast('已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效', 0, true);
+    this.update(this.simulation.snapshot());
+  }
+  private resumeDriving() {
+    if (this.screen !== 'pause') return;
+    if (this.onTogglePause) this.onTogglePause('button'); else this.simulation.start();
+    this.setScreen('drive');
+    this.hideToast();
+    this.update(this.simulation.snapshot());
+  }
+  private openSettings(from: 'start' | 'pause') {
+    this.settingsFrom = from;
+    this.setScreen('settings');
+  }
+  private closeSettings() {
+    this.setScreen(this.settingsFrom);
+  }
+  private openHelp(from: 'start' | 'pause') {
+    this.helpFrom = from;
+    this.setScreen('help');
+  }
+  private closeHelp() {
+    this.setScreen(this.helpFrom);
+  }
+  /** True when Escape belongs to a page (settings/help/start), not to pause/resume. */
+  handleEscape(): boolean {
+    if (this.screen === 'settings') { this.closeSettings(); return true; }
+    if (this.screen === 'help') { this.closeHelp(); return true; }
+    if (this.screen === 'start') return true;
+    return false;
+  }
+  isStartScreenOpen(): boolean { return this.screen === 'start'; }
+  isDriving(): boolean { return this.screen === 'drive'; }
+  toggleCapsule() {
+    if (this.screen !== 'drive') return;
+    if (this.refs.imCapsule.hidden) this.showCapsule(); else this.hideCapsule();
+  }
+  private showCapsule() {
+    if (this.screen !== 'drive') return;
+    this.refs.imCapsule.hidden = false;
+    this.scheduleCapsuleHide();
+  }
+  private hideCapsule() {
+    if (this.capsuleTimer) { clearTimeout(this.capsuleTimer); this.capsuleTimer = null; }
+    this.refs.imCapsule.hidden = true;
+  }
+  private scheduleCapsuleHide() {
+    if (this.capsuleTimer) clearTimeout(this.capsuleTimer);
+    this.capsuleTimer = setTimeout(() => { this.refs.imCapsule.hidden = true; this.capsuleTimer = null; }, 3000);
+  }
+  /** HUD 一键全隐/全显; notifications live outside `.im-hud` and stay visible. */
+  toggleHud() {
+    this.hudHidden = !this.hudHidden;
+    this.refs.imHud.hidden = this.screen !== 'drive' || this.hudHidden;
+    this.showToast(this.hudHidden ? 'HUD 已隐藏 · 按 H 或胶囊眼睛恢复' : 'HUD 已显示', 1800);
+  }
+  private cycleView() {
+    const views: ViewMode[] = ['follow', 'street', 'overview'];
+    const index = views.indexOf(this.currentView);
+    const next = views[(index + 1) % views.length];
+    this.setView(next);
+    this.showToast(`视角：${next === 'follow' ? '跟车' : next === 'street' ? '街旁' : '总览'}`, 1400);
+  }
+  private selectLine(id: string) {
+    const entry = this.lines.find(line => line.id === id) ?? this.lines[0];
+    if (!entry) return;
+    this.pendingLine = entry.id;
+    for (const row of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-line-row]')) {
+      const active = row.dataset.busLineRow === entry.id;
+      row.setAttribute('aria-pressed', String(active));
+      const more = row.querySelector<HTMLElement>('.line-more');
+      if (more) more.hidden = !active;
+    }
+    this.refs.startName.textContent = `${entry.name} ${entry.direction}`;
+    this.refs.startSubtitle.textContent = entry.subtitle;
+    this.refs.startStops.textContent = String(entry.stops);
+    this.refs.startKm.textContent = (entry.sourceDistanceMeters / 1000).toFixed(1);
+  }
+  private showToast(text: string, ms = 2600, locked = false) {
+    if (this.toastTimer) { clearTimeout(this.toastTimer); this.toastTimer = null; }
+    this.refs.dock.textContent = text;
+    this.refs.dock.hidden = false;
+    this.toastLocked = locked;
+    this.toastUntil = ms > 0 ? performance.now() + ms : Infinity;
+    if (!locked) this.toastTimer = setTimeout(() => { this.refs.dock.hidden = true; this.toastTimer = null; this.toastUntil = 0; }, ms);
+  }
+  private hideToast() {
+    if (this.toastTimer) { clearTimeout(this.toastTimer); this.toastTimer = null; }
+    this.toastLocked = false;
+    this.toastUntil = 0;
+    this.refs.dock.hidden = true;
   }
   private lastRoadText = '';
   private lastRoadWidth = -1;
   private ref<T extends HTMLElement>(name: string) { return this.root.querySelector<T>(`[data-bus="${name}"]`)!; }
   setView(view: ViewMode) {
+    this.currentView = view;
     this.scene.setView(view);
     for (const button of this.root.querySelectorAll<HTMLElement>('[data-bus-view]')) button.setAttribute('aria-pressed', String(button.dataset.busView === view));
   }
   setLineBusy(busy: boolean) {
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-line], [data-bus-dir]')) button.disabled = busy;
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-line-row], [data-bus="line-start"]')) button.disabled = busy;
   }
   manualKey(key: string, active: boolean) {
     if (this.held.has(key) === active) return;
@@ -377,6 +573,13 @@ export class BusControls {
     text('next', snapshot.nextStop ? snapshot.nextStop.name : '终点已到');
     text('next-distance', snapshot.nextStop ? `${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m` : '');
     text('speed', String(Math.round(snapshot.speedKmh)));
+    const nextLabel = snapshot.nextStop ? snapshot.nextStop.name : '终点已到';
+    const nextDistance = snapshot.nextStop ? `${Math.max(0, Math.round(snapshot.nextStop.routeDistance - snapshot.distance))} m` : '';
+    this.refs.imNext.textContent = nextLabel;
+    this.refs.imNextDistance.textContent = nextDistance;
+    this.refs.imSpeed.textContent = String(Math.round(snapshot.speedKmh));
+    this.refs.imRemainingStops.textContent = String(snapshot.remainingStops);
+    this.refs.imRemainingKm.textContent = (snapshot.remainingMeters / 1000).toFixed(1);
     text('mode', snapshot.mode === 'manual' ? '手动' : '自动');
     const signal = snapshot.signal;
     text('signal', signal ? `${SIGNAL_TEXT[signal.state]} ${Math.ceil(signal.remainingSeconds)}s` : '无信号');
@@ -393,8 +596,13 @@ export class BusControls {
     // 玩家会以为车还在跑、按刹车没反应。起步过一次再暂停写「继续」，并给暂停提示。
     const pausedMidTrip = !snapshot.running && !snapshot.finished && snapshot.travelledMeters > 0.5;
     this.hud.dataset.paused = String(pausedMidTrip);
-    this.refs.pauseOverlay.hidden = !pausedMidTrip;
-    if (!pausedMidTrip) this.refs.settingsPage.hidden = true;
+    if (this.screen === 'drive' && pausedMidTrip) {
+      this.setScreen('pause');
+      this.showToast('已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效', 0, true);
+    } else if (this.screen === 'pause' && snapshot.running) {
+      this.setScreen('drive');
+      this.hideToast();
+    }
     for (const row of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
       const active = row.dataset.busQualityOption === this.scene.getQuality();
       row.setAttribute('aria-pressed', String(active));
@@ -410,28 +618,32 @@ export class BusControls {
       button.disabled = doors.interlock;
     });
     this.refs.signalOption.hidden = snapshot.mode !== 'manual';
-    this.refs.manualPad.hidden = snapshot.mode !== 'manual';
+    this.refs.manualPad.hidden = this.screen !== 'drive' || snapshot.mode !== 'manual';
     this.refs.constraint.checked = snapshot.signalConstraint;
     if (this.refs.quality.value !== this.scene.getQuality()) this.refs.quality.value = this.scene.getQuality();
-    let prompt = '';
-    if (doors.state === 'opening' || doors.state === 'open' || doors.state === 'closing') {
-      prompt = doors.state === 'open'
-        ? `停站完成：${snapshot.currentStop.name}，车门已打开（${doorPercent}%）；关门后才能起步`
-        : `车门动作中（${doorText}）；联锁生效，门未关不能起步`;
-    } else if (snapshot.dwelling && snapshot.mode === 'manual') {
-      prompt = '到站停稳：按 O 开门（手动模式）';
-    } else if (doors.interlock) {
-      prompt = '车门未关，禁止起步';
-    } else if (pausedMidTrip) {
-      prompt = '已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效';
-    } else if (snapshot.mode === 'manual') {
-      const target = snapshot.nextStop ?? snapshot.currentStop;
-      const distance = target.routeDistance - snapshot.distance;
-      if (Math.abs(distance) <= 10) prompt = `停靠点：${target.name} · 已进入可开门范围（±10 m），停稳后开门`;
-      else if (distance > 10) prompt = `停靠点：${target.name} · 还有 ${Math.round(distance)} m，靠右减速准备进站`;
-      else prompt = `已过 ${target.name} 停靠范围，可起步再调或继续到下一站`;
+    // Notifications are deliberately outside `.im-hud`: H hides the three HUD items but
+    // arrival/interlock/pause prompts keep appearing. A timed capsule toast owns the slot
+    // until it expires.
+    if (this.screen === 'drive' && !this.toastLocked && performance.now() >= this.toastUntil) {
+      let prompt = '';
+      if (doors.state === 'opening' || doors.state === 'open' || doors.state === 'closing') {
+        prompt = doors.state === 'open'
+          ? `停站完成：${snapshot.currentStop.name}，车门已打开（${doorPercent}%）；关门后才能起步`
+          : `车门动作中（${doorText}）；联锁生效，门未关不能起步`;
+      } else if (snapshot.dwelling && snapshot.mode === 'manual') {
+        prompt = '到站停稳：按 O 开门（手动模式）';
+      } else if (doors.interlock) {
+        prompt = '车门未关，禁止起步';
+      } else if (snapshot.mode === 'manual') {
+        const target = snapshot.nextStop ?? snapshot.currentStop;
+        const distance = target.routeDistance - snapshot.distance;
+        if (Math.abs(distance) <= 10) prompt = `停靠点：${target.name} · 已进入可开门范围（±10 m），停稳后开门`;
+        else if (distance > 10) prompt = `停靠点：${target.name} · 还有 ${Math.round(distance)} m，靠右减速准备进站`;
+        else prompt = `已过 ${target.name} 停靠范围，可起步再调或继续到下一站`;
+      }
+      if (prompt) { if (this.refs.dock.textContent !== prompt) this.refs.dock.textContent = prompt; this.refs.dock.hidden = false; }
+      else this.refs.dock.hidden = true;
     }
-    this.refs.dock.hidden = !prompt; this.refs.dock.textContent = prompt;
     this.updateLabels(snapshot);
   }
   /**
@@ -450,8 +662,9 @@ export class BusControls {
     this.lastLabelUpdate = now;
     const layerRect = this.labelLayer.getBoundingClientRect();
     if (!layerRect.width || !layerRect.height) return;
-    const blockers = [this.root.querySelector<HTMLElement>('.hud-plate'), this.controls, this.refs.manualPad, this.refs.dock]
-      .filter((element): element is HTMLElement => Boolean(element) && !element!.hidden)
+    const remaining = this.refs.imRemainingStops.closest<HTMLElement>('.im-remaining');
+    const blockers = [this.refs.imNext, this.refs.imSpeed, remaining, this.refs.imCapsule, this.refs.manualPad, this.refs.dock]
+      .filter((element): element is HTMLElement => Boolean(element) && !element!.hidden && element!.getClientRects().length > 0)
       .map(element => element.getBoundingClientRect());
     const intersects = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const candidates = [
@@ -524,5 +737,10 @@ export class BusControls {
       overlaps,
     };
   }
-  dispose() { this.root.querySelector('.bus-dashboard')?.remove(); }
+  dispose() {
+    window.removeEventListener('mousemove', this.onWindowMouseMove);
+    if (this.capsuleTimer) clearTimeout(this.capsuleTimer);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.root.querySelector('.bus-dashboard')?.remove();
+  }
 }

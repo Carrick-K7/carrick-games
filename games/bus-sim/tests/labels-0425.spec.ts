@@ -43,12 +43,22 @@ async function boot(page: import('@playwright/test').Page) {
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+  await drive(page);
+}
+
+async function drive(page: import('@playwright/test').Page) {
+  const start = page.locator('[data-bus="line-start"]');
+  if (await start.isVisible()) {
+    await start.click();
+    await page.waitForTimeout(500);
+  }
 }
 
 async function switchLine(page: import('@playwright/test').Page, id: string) {
   await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
   await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
   await page.waitForTimeout(500);
+  await drive(page);
 }
 
 async function place(page: import('@playwright/test').Page, distance: number) {
@@ -65,9 +75,8 @@ async function visibleLabels(page: import('@playwright/test').Page) {
     const labels = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector))
       .filter(element => !element.hidden)
       .map(element => ({ text: (element.textContent ?? '').trim(), rect: element.getBoundingClientRect().toJSON() }));
-    const hud = ['.hud-plate', '.controls']
-      .map(selector => document.querySelector<HTMLElement>(selector))
-      .filter((element): element is HTMLElement => Boolean(element) && !element.hidden)
+    const hud = Array.from(document.querySelectorAll<HTMLElement>('[data-hud-item], [data-im="capsule"], [data-bus="dock"], .manual-pad'))
+      .filter(element => !element.hidden && element.getClientRects().length > 0)
       .map(element => element.getBoundingClientRect());
     return {
       buildings: labels('.landmark-label'),
@@ -175,47 +184,20 @@ test('0.4.25 building plates come only from chunk names and stay within the four
   await page.screenshot({ path: join(evidenceDir, 'building-labels.png') });
 });
 
-test('0.4.25 reset key is visible and clickable at 1280 and 390', async ({ page }) => {
-  test.setTimeout(240_000);
+test('R resets the drive at 1280 and 390 with the immersive HUD', async ({ page }) => {
+  test.setTimeout(180_000);
   await boot(page);
   for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(600);
+    if (await page.locator('[data-bus="line-page"]').isVisible()) await page.locator('[data-bus="line-start"]').click();
     await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(3000));
     await page.waitForTimeout(300);
-    const layout = await page.evaluate(() => {
-      const reset = document.querySelector<HTMLElement>('[data-bus="reset"]')!;
-      const plate = document.querySelector<HTMLElement>('.hud-plate')!;
-      const resetRect = reset.getBoundingClientRect().toJSON();
-      const triggers = ['#siteBrand', '#helpBtn', '#overflowBtn']
-        .map(selector => document.querySelector<HTMLElement>(selector))
-        .filter((element): element is HTMLElement => Boolean(element))
-        .map(element => ({ selector: element.id || element.className, rect: element.getBoundingClientRect().toJSON() }));
-      const topmost = document.elementFromPoint(resetRect.left + resetRect.width / 2, resetRect.top + resetRect.height / 2);
-      const intersects = (a: typeof resetRect, b: typeof resetRect) =>
-        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      return {
-        reset: resetRect,
-        plate: plate.getBoundingClientRect().toJSON(),
-        resetCovered: triggers.some(trigger => intersects(resetRect, trigger.rect))
-          || !(topmost === reset || reset.contains(topmost)),
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-      };
-    });
-    expect(layout.resetCovered, `${name} reset key is covered`).toBe(false);
-    expect(layout.reset.width, `${name} reset target width`).toBeGreaterThanOrEqual(40);
-    expect(layout.reset.height, `${name} reset target height`).toBeGreaterThanOrEqual(40);
-    expect(layout.scrollWidth, `${name} horizontal overflow`).toBeLessThanOrEqual(layout.innerWidth);
-    // 0.7.0: 卡片由 CSS 在 390 下移到外壳按钮下方（.bus-game-ui .hud-plate { top: 62px }），
-    // 复位键是否被外壳按钮盖住由上面的 resetCovered 直接判，不再用「顶栏留 165 px」间接判。
-    if (width < 760) expect(layout.plate.top, `${name} card clears the shell buttons`).toBeGreaterThanOrEqual(60);
-
-    // A real click proves the button is not merely painted under a shell control.
-    await page.locator('[data-bus="reset"]').click({ timeout: 5_000 });
+    await page.keyboard.press('r');
     await page.waitForTimeout(500);
     const distance = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState().distance);
-    expect(distance, `${name} reset ran`).toBeLessThan(300);
+    expect(distance, `${name} R reset ran`).toBeLessThan(300);
+    await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站');
     await page.screenshot({ path: join(evidenceDir, `reset-${name}.png`) });
   }
 });

@@ -32,12 +32,22 @@ async function boot(page: import('@playwright/test').Page) {
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
+  await drive(page);
+}
+
+async function drive(page: import('@playwright/test').Page) {
+  const start = page.locator('[data-bus="line-start"]');
+  if (await start.isVisible()) {
+    await start.click();
+    await page.waitForTimeout(450);
+  }
 }
 
 async function switchLine(page: import('@playwright/test').Page, id: string) {
   await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
   await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
   await page.waitForTimeout(400);
+  await drive(page);
 }
 
 async function place(page: import('@playwright/test').Page, distance: number) {
@@ -60,7 +70,7 @@ async function slopeHud(page: import('@playwright/test').Page) {
       hudOverflow: hud.scrollWidth - hud.clientWidth,
       // 0.7.0: 版权与 DEM 溯源说明移出行驶 HUD、留在线路选择页页脚（该页暂停即可进入）；
       // 坡度值本身仍在 title / aria-label 里带同一句溯源，下面 title / aria-label 两条断言继续守。
-      note: (document.querySelector('.line-foot')?.textContent ?? '').trim(),
+      note: (document.querySelector('.start-foot')?.textContent ?? '').trim(),
     };
   });
 }

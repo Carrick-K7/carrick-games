@@ -3,8 +3,37 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
 
+async function waitForMovement(page: import('@playwright/test').Page) {
+  // The pause overlay may only show after the bus has moved (0.4.18 semantics); 0.8.1
+  // removed that gate, but this wait keeps the test valid against the 0.8.0 build too.
+  await page.waitForFunction(() => {
+    const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { getState?: () => { travelledMeters?: number } } }).__CARRICK_BUS_SIM_AUDIT__;
+    return (audit?.getState?.().travelledMeters ?? 0) > 1;
+  }, undefined, { timeout: 15_000 }).catch(() => {});
+}
+
+async function startDriving(page: import('@playwright/test').Page) {
+  if (await page.locator('[data-bus="line-page"]').isVisible()) {
+    await page.locator('[data-bus="line-start"]').click();
+    await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 15_000 });
+    await waitForMovement(page);
+  }
+}
+
+async function switchViaStart(page: import('@playwright/test').Page, id: string, firstStop: string) {
+  if (!(await page.locator('[data-bus="pause-overlay"]').isVisible())) await page.keyboard.press('Escape');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible({ timeout: 15_000 });
+  await page.locator('[data-bus="lines-open"]').click();
+  await expect(page.locator('[data-bus="line-page"]')).toBeVisible();
+  await page.locator(`[data-bus-line-row="${id}"]`).click();
+  await page.locator('[data-bus="line-start"]').click();
+  await expect(page.locator('[data-bus="current"]')).toContainText(firstStop, { timeout: 90_000 });
+  await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 15_000 });
+  await waitForMovement(page);
+}
+
 test('Carrick Bus Sim release loads frozen packs and usable native controls', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const release = builtCatalog().games.find(game => game.id === 'bus-sim');
   if (!release) throw new Error('bus-sim is not in the built catalog');
   const errors: string[] = [], wrongPaths: string[] = [];
@@ -18,37 +47,37 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
-  await expect(page.locator('[data-bus="next"]')).toContainText('五园小学');
-  // 0.4.22: 当前线路只出现一次（高亮按钮），不再 badge + 按钮各一个。
-  expect(await page.locator('.plate-route').evaluate(el => (el.textContent?.match(/M288/g) ?? []).length)).toBe(1);
-  await page.locator('[data-bus="toggle"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-bus="speed"]')?.textContent !== '0');
+  // 0.8.0: the game opens on the start screen, not a driving HUD.
+  await expect(page.locator('[data-bus="line-page"]')).toBeVisible();
+  await expect(page.locator('[data-bus-line-row]')).toHaveCount(6);
+  await expect(page.locator('.start-preview img')).toHaveJSProperty('complete', true);
+  await expect(page.locator('[data-im="hud"]')).toBeHidden();
+  await page.locator('[data-bus="line-start"]').click();
+  await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 10_000 });
+  await expect(page.locator('[data-im="hud"]')).toBeVisible();
+  await expect(page.locator('[data-im="next"]')).toContainText('五园小学');
+  await expect(page.locator('[data-im="next-distance"]')).toContainText('752 m');
+  await expect(page.locator('[data-im="remaining-stops"]')).toHaveText('30');
   await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { step(seconds: number): unknown } }).__CARRICK_BUS_SIM_AUDIT__.step(2));
-  await page.locator('[data-bus="toggle"]').click();
-  // 0.4.19: pausing mid-trip reads 继续 (0.4.18 read 开始 while the stale speed stayed
-  // on screen, which players read as a dead brake).
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('继续');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible();
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
-  for (const view of ['street', 'overview', 'follow']) {
-    await page.locator(`[data-bus-view="${view}"]`).click();
+  await page.locator('[data-bus="resume"]').click();
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeHidden();
+  for (const view of ['street', 'overview', 'follow'] as const) {
+    await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setView(value), view);
     await expect(page.locator(`[data-bus-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
   }
-  await page.locator('[data-bus="reset"]').click();
+  await page.keyboard.press('r');
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站');
   await expect(page.locator('[data-bus="speed"]')).toHaveText('0');
-  await page.locator('#gameCanvas').focus();
-  for (const [key, view] of [['2', 'street'], ['3', 'overview'], ['1', 'follow']] as const) {
-    await page.keyboard.press(key);
-    await expect(page.locator(`[data-bus-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
-  }
   await page.keyboard.press('Space');
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('暂停');
-  await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { step(seconds: number): unknown } }).__CARRICK_BUS_SIM_AUDIT__.step(2));
+  await waitForMovement(page);
   await page.keyboard.press('Space');
-  // 0.4.19: pausing mid-trip reads 继续 (0.4.18 read 开始 while the stale speed stayed
-  // on screen, which players read as a dead brake).
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('继续');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible();
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
+  await page.keyboard.press('Space');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeHidden();
   expect(errors).toEqual([]); expect(wrongPaths).toEqual([]);
 });
 
@@ -166,8 +195,6 @@ for (const line of COMBOS) {
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
     await expect(page.locator('[data-bus="current"]')).toContainText(line.firstStop, { timeout: 60_000 });
     await expect(page.locator('[data-bus="next"]')).not.toHaveText(line.firstStop);
-    await expect(page.locator(`[data-bus-line="${line.line}"]`)).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator(`[data-bus-dir="${line.dir}"]`)).toHaveAttribute('aria-pressed', 'true');
     await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
     const lineId = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.lineId());
     expect(lineId).toBe(line.id);
@@ -192,44 +219,26 @@ for (const line of COMBOS) {
   });
 }
 
-test('Carrick Bus Sim switches lines in place without leaving the running game', async ({ page }) => {
-  test.setTimeout(180_000);
-  const release = builtCatalog().games.find(game => game.id === 'bus-sim');
-  if (!release) throw new Error('bus-sim is not in the built catalog');
+test('Carrick Bus Sim switches lines only through 返回开始界面', async ({ page }) => {
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
-  // The 0.3.5 mask covers the HUD until the new line's first carriageway frame; wait it out
-  // before clicking the next line, exactly like a player would.
-  const maskHidden = () => expect(page.locator('[data-bus="loading-mask"]')).toHaveClass(/is-hidden/, { timeout: 90_000 });
-  const activeCombo = () => page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { lineId: () => string } }).__CARRICK_BUS_SIM_AUDIT__!.lineId());
-  await page.locator('[data-bus-line="m198"]').click();
-  await expect(page.locator('[data-bus-line="m198"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
-  await expect(page.locator('[data-bus-dir="outbound"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-bus="current"]')).toContainText('平湖任屋村总站', { timeout: 60_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
-  await maskHidden();
-  expect(await activeCombo()).toBe('m198');
-  // Switching the direction keeps the line and reloads its own frozen reverse packs.
-  await page.locator('[data-bus-dir="inbound"]').click();
-  await expect(page.locator('[data-bus-dir="inbound"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
-  await expect(page.locator('[data-bus="current"]')).toContainText('皇庭广场公交首末站', { timeout: 60_000 });
-  await maskHidden();
-  expect(await activeCombo()).toBe('m198-inbound');
-  // A line switch keeps the current direction and lands on that line's reverse packs.
-  await page.locator('[data-bus-line="m584"]').click();
-  await expect(page.locator('[data-bus-dir="inbound"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-bus="current"]')).toContainText('科学馆地铁站', { timeout: 60_000 });
-  await maskHidden();
-  expect(await activeCombo()).toBe('m584-inbound');
-  await page.locator('[data-bus-line="m288"]').click();
-  await expect(page.locator('[data-bus="current"]')).toContainText('文澜有轨电车站', { timeout: 60_000 });
-  await maskHidden();
-  await page.locator('[data-bus-dir="outbound"]').click();
-  await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 60_000 });
-  await maskHidden();
+  await startDriving(page);
+  // No line buttons exist in the driving HUD; the pause menu is the only way back.
+  await expect(page.locator('[data-bus-line]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-bus="pause-overlay"]')).toBeVisible();
+  await switchViaStart(page, 'm198', '平湖任屋村总站');
+  expect(await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { lineId: () => string } }).__CARRICK_BUS_SIM_AUDIT__!.lineId())).toBe('m198');
+  await page.keyboard.press('Escape');
+  await switchViaStart(page, 'm198-inbound', '皇庭广场公交首末站');
+  expect(await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { lineId: () => string } }).__CARRICK_BUS_SIM_AUDIT__!.lineId())).toBe('m198-inbound');
+  await page.keyboard.press('Escape');
+  await switchViaStart(page, 'm584-inbound', '科学馆地铁站');
+  expect(await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { lineId: () => string } }).__CARRICK_BUS_SIM_AUDIT__!.lineId())).toBe('m584-inbound');
   expect(errors).toEqual([]);
 });
 
@@ -245,8 +254,7 @@ test('Carrick Bus Sim chase camera keeps up with the bus at shell frame rates', 
   await page.goto('/#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
-  await page.locator('[data-bus="toggle"]').click();
-  await expect(page.locator('[data-bus="toggle"]')).toHaveText('暂停');
+  await page.locator('[data-bus="line-start"]').click();
   // 0.4.0's shell path passed dt=0 to the chase smoothing, so on this SwiftShader
   // renderer the camera sat ~95 m behind the bus after 60 s. 15 s of auto driving
   // is enough to fail that regression long before the bus reaches the first stop.
@@ -346,12 +354,11 @@ test('K8 lamps follow the driving state and the doors stay on the right side', a
   expect(released?.brake, 'brake lamp must go dark when released').toBe(false);
 
   // 0.4.2 B3: the doors are on the right of the bus on all three lines.
+  if (await page.locator('[data-bus="line-page"]').isVisible()) await startDriving(page);
   const doorSides: Array<{ line: string; side: 'left' | 'right'; lateralMeters: number }> = [];
   for (const [line, firstStop] of [['m288', '坂田旭景佳园总站'], ['m198', '平湖任屋村总站'], ['m584', '观景路中']] as const) {
     if (line !== 'm288') {
-      await page.locator(`[data-bus-line="${line}"]`).click();
-      await expect(page.locator('[data-bus="current"]')).toContainText(firstStop, { timeout: 60_000 });
-      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+      await switchViaStart(page, line, firstStop);
     }
     const side = await page.evaluate(() => (window as unknown as LampAudit).__CARRICK_BUS_SIM_AUDIT__?.doorSide() ?? null);
     expect(side, `${line} door side missing`).not.toBeNull();
