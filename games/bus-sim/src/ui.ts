@@ -5,6 +5,7 @@ import { roadNameAt } from './data';
 import { formatSlope, slopeAt } from './slope';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 import { planLabels } from './label-plan';
+import { loadPreferences, savePreferences, type BusPreferences } from './preferences';
 
 const QUALITY_OPTIONS = QUALITY_ORDER.map(level => `<option value="${level}">${qualityLabel(level)}</option>`).join('');
 /** 玩家语言，不写实现细节；与 quality.ts 的四档差异逐条对齐。 */
@@ -74,9 +75,9 @@ export class BusControls {
     pauseOverlay: HTMLElement; resume: HTMLButtonElement; settingsPage: HTMLElement;
     settingsOpen: HTMLButtonElement; settingsBack: HTMLButtonElement; linePage: HTMLElement;
     linesOpen: HTMLButtonElement; lineStart: HTMLButtonElement; lineSettings: HTMLButtonElement;
-    lineHelp: HTMLButtonElement; helpPage: HTMLElement; helpBack: HTMLButtonElement;
+    lineHelp: HTMLButtonElement; helpPage: HTMLElement; helpBack: HTMLButtonElement; exitGame: HTMLButtonElement;
     imHud: HTMLElement; imCapsule: HTMLElement; imNext: HTMLElement; imNextDistance: HTMLElement;
-    imSpeed: HTMLElement; imRemainingStops: HTMLElement; imRemainingKm: HTMLElement; imFps: HTMLElement;
+    imSpeed: HTMLElement; imRemaining: HTMLElement; imRemainingStops: HTMLElement; imRemainingKm: HTMLElement; imFps: HTMLElement;
     startName: HTMLElement; startSubtitle: HTMLElement; startStops: HTMLElement; startKm: HTMLElement;
   };
   private held = new Set<string>();
@@ -100,6 +101,11 @@ export class BusControls {
   private readonly slope?: BusSlope;
   private readonly onSelect?: (id: string, options?: { start?: boolean }) => void;
   private readonly onTogglePause?: (source: 'button') => void;
+  private readonly onExit?: () => void;
+  private readonly prefs: BusPreferences;
+  private lastArrivalStop: string | null = null;
+  private fpsStamp = 0;
+  private fpsFrames = 0;
 
   constructor(
     root: HTMLElement,
@@ -115,6 +121,8 @@ export class BusControls {
       onTogglePause?: (source: 'button') => void;
       /** Start-screen preview image URL (immutable release asset or /bus public path). */
       previewUrl?: string;
+      /** Pause → 退出: shell library picker, or start screen in the standalone preview. */
+      onExit?: () => void;
     } = {},
   ) {
     this.root = root; this.simulation = simulation; this.scene = scene;
@@ -124,6 +132,8 @@ export class BusControls {
     this.currentLine = options.current ?? (this.lines[0]?.id ?? '');
     this.onSelect = options.onSelect;
     this.onTogglePause = options.onTogglePause;
+    this.onExit = options.onExit;
+    this.prefs = loadPreferences();
     this.pendingLine = this.currentLine;
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
@@ -214,15 +224,55 @@ export class BusControls {
             <button type="button" class="pause-resume" data-bus="resume">继续</button>
             <button type="button" class="pause-link" data-bus="settings-open">设置</button>
             <button type="button" class="pause-link" data-bus="lines-open">返回开始界面</button>
+            <button type="button" class="pause-link" data-bus="exit-game">退出</button>
           </section>
         </div>
         <div class="settings-page" data-bus="settings-page" hidden>
           <section class="settings-card" role="dialog" aria-modal="false" aria-labelledby="bus-settings-title">
             <h2 class="settings-title" id="bus-settings-title">设置</h2>
-            <p class="settings-group">画质</p>
-            <ul class="settings-rows">
-              ${QUALITY_ORDER.map(level => `<li><button type="button" class="settings-row" data-bus-quality-option="${level}" aria-pressed="false"><span class="settings-dot" aria-hidden="true"></span><span class="settings-label">${qualityLabel(level)}</span><span class="settings-desc">${QUALITY_NOTE[level]}</span></button></li>`).join('')}
-            </ul>
+            <div class="settings-scroll">
+              <section class="settings-section">
+                <h3 class="settings-heading">画面</h3>
+                <p class="settings-sub">画质</p>
+                <ul class="settings-rows">
+                  ${QUALITY_ORDER.map(level => `<li><button type="button" class="settings-row" data-bus-quality-option="${level}" aria-pressed="false"><span class="settings-dot" aria-hidden="true"></span><span class="settings-label">${qualityLabel(level)}</span><span class="settings-desc">${QUALITY_NOTE[level]}</span></button></li>`).join('')}
+                </ul>
+                <label class="settings-toggle"><span>下一站</span><input type="checkbox" data-pref="hud-next"></label>
+                <label class="settings-toggle"><span>速度</span><input type="checkbox" data-pref="hud-speed"></label>
+                <label class="settings-toggle"><span>剩余路程</span><input type="checkbox" data-pref="hud-remaining"></label>
+                <label class="settings-toggle"><span>帧率显示</span><input type="checkbox" data-pref="show-fps"></label>
+              </section>
+              <section class="settings-section">
+                <h3 class="settings-heading">声音</h3>
+                <p class="settings-note">声音功能尚未上线；本版不提供空控件。</p>
+              </section>
+              <section class="settings-section">
+                <h3 class="settings-heading">操作</h3>
+                <dl class="settings-keys">
+                  <div><dt>W / S</dt><dd>加速 / 刹车</dd></div>
+                  <div><dt>A / D</dt><dd>转向</dd></div>
+                  <div><dt>O / P</dt><dd>开门 / 关门</dd></div>
+                  <div><dt>空格</dt><dd>发车 / 暂停</dd></div>
+                  <div><dt>Esc</dt><dd>暂停 / 继续</dd></div>
+                  <div><dt>Tab</dt><dd>呼出 / 收起胶囊</dd></div>
+                  <div><dt>H</dt><dd>HUD 全隐 / 全显</dd></div>
+                  <div><dt>1 / 2 / 3</dt><dd>跟车 / 街旁 / 总览</dd></div>
+                  <div><dt>R</dt><dd>回到线路起点</dd></div>
+                </dl>
+                <label class="settings-range"><span>视角灵敏度 <output data-pref-output="sensitivity">1.0×</output></span><input type="range" min="40" max="250" step="5" value="100" data-pref="sensitivity"></label>
+                <label class="settings-toggle"><span>拖拽环视</span><input type="checkbox" data-pref="drag-look"></label>
+              </section>
+              <section class="settings-section">
+                <h3 class="settings-heading">游戏</h3>
+                <div class="settings-choice" role="group" aria-label="默认驾驶模式">
+                  <span>默认驾驶模式</span>
+                  <button type="button" data-pref="default-mode" data-mode-value="auto">自动</button>
+                  <button type="button" data-pref="default-mode" data-mode-value="manual">手动</button>
+                </div>
+                <label class="settings-toggle"><span>到站提示</span><input type="checkbox" data-pref="arrival-prompt"></label>
+                <label class="settings-toggle"><span>线路引导线</span><input type="checkbox" data-pref="guide-line"></label>
+              </section>
+            </div>
             <button type="button" class="settings-back" data-bus="settings-back">返回</button>
           </section>
         </div>
@@ -264,9 +314,10 @@ export class BusControls {
               <div><dt>车门</dt><dd>O 开门 · P 关门（停稳且在站台范围内才可开；自动模式可提前关）</dd></div>
               <div><dt>视角</dt><dd>1 跟车 · 2 街旁 · 3 总览；拖拽环视、滚轮缩放；胶囊「视角」循环切换</dd></div>
               <div><dt>胶囊</dt><dd>鼠标移到屏幕下缘或按 Tab 呼出，3 秒无操作自动收起</dd></div>
-              <div><dt>暂停</dt><dd>Esc 或胶囊「暂停」；暂停时油门和刹车不生效</dd></div>
+              <div><dt>暂停</dt><dd>Esc 或胶囊「暂停」；暂停菜单可继续/设置/返回开始界面/退出</dd></div>
+              <div><dt>HUD</dt><dd>H 全隐 / 全显三项常驻 HUD；到站、联锁、暂停提示不受影响</dd></div>
               <div><dt>到站</dt><dd>自动模式到站自动开关门；手动模式需手动开/关；车门未关不能起步（联锁）</dd></div>
-              <div><dt>画面</dt><dd>设置页可切低/中/高/极高四档</dd></div>
+              <div><dt>设置</dt><dd>画面（画质/HUD 三项/帧率）、操作（灵敏度/拖拽）、游戏（默认模式/到站提示/引导线）；声音尚未上线</dd></div>
             </dl>
             <button type="button" class="help-back" data-bus="help-back">返回</button>
           </div>
@@ -307,11 +358,13 @@ export class BusControls {
       linePage: q('line-page'), linesOpen: q<HTMLButtonElement>('lines-open'),
       lineStart: q<HTMLButtonElement>('line-start'), lineSettings: q<HTMLButtonElement>('line-settings'),
       lineHelp: q<HTMLButtonElement>('line-help'), helpPage: q('help-page'), helpBack: q<HTMLButtonElement>('help-back'),
+      exitGame: q<HTMLButtonElement>('exit-game'),
       imHud: mount.querySelector<HTMLElement>('[data-im="hud"]')!,
       imCapsule: mount.querySelector<HTMLElement>('[data-im="capsule"]')!,
       imNext: mount.querySelector<HTMLElement>('[data-im="next"]')!,
       imNextDistance: mount.querySelector<HTMLElement>('[data-im="next-distance"]')!,
       imSpeed: mount.querySelector<HTMLElement>('[data-im="speed"]')!,
+      imRemaining: mount.querySelector<HTMLElement>('[data-im="remaining"]')!,
       imRemainingStops: mount.querySelector<HTMLElement>('[data-im="remaining-stops"]')!,
       imRemainingKm: mount.querySelector<HTMLElement>('[data-im="remaining-km"]')!,
       imFps: mount.querySelector<HTMLElement>('[data-im="fps"]')!,
@@ -333,6 +386,7 @@ export class BusControls {
     this.refs.lineSettings.onclick = () => this.openSettings('start');
     this.refs.lineHelp.onclick = () => this.openHelp('start');
     this.refs.helpBack.onclick = () => this.closeHelp();
+    this.refs.exitGame.onclick = () => this.exitGame();
     for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line-row]')) {
       row.onclick = () => this.selectLine(row.dataset.busLineRow!);
     }
@@ -341,8 +395,38 @@ export class BusControls {
       this.beginDriving();
     };
     for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
-      row.onclick = () => { this.scene.setQuality(row.dataset.busQualityOption as QualityLevel); this.update(this.simulation.snapshot()); };
+      row.onclick = () => {
+        const level = row.dataset.busQualityOption as QualityLevel;
+        this.scene.setQuality(level);
+        this.prefs.quality = level;
+        this.persist();
+        this.syncSettings();
+        this.update(this.simulation.snapshot());
+      };
     }
+    const prefBox = (name: string) => mount.querySelector<HTMLInputElement>(`[data-pref="${name}"]`)!;
+    prefBox('hud-next').onchange = event => { this.prefs.hudNext = (event.target as HTMLInputElement).checked; this.applyHudVisibility(); this.persist(); };
+    prefBox('hud-speed').onchange = event => { this.prefs.hudSpeed = (event.target as HTMLInputElement).checked; this.applyHudVisibility(); this.persist(); };
+    prefBox('hud-remaining').onchange = event => { this.prefs.hudRemaining = (event.target as HTMLInputElement).checked; this.applyHudVisibility(); this.persist(); };
+    prefBox('show-fps').onchange = event => { this.prefs.showFps = (event.target as HTMLInputElement).checked; this.applyHudVisibility(); this.persist(); };
+    prefBox('sensitivity').oninput = event => {
+      this.prefs.sensitivity = Number((event.target as HTMLInputElement).value) / 100;
+      this.scene.setOrbitSensitivity(this.prefs.sensitivity);
+      const output = mount.querySelector<HTMLOutputElement>('[data-pref-output="sensitivity"]');
+      if (output) output.textContent = `${this.prefs.sensitivity.toFixed(1)}×`;
+      this.persist();
+    };
+    prefBox('drag-look').onchange = event => { this.prefs.dragLook = (event.target as HTMLInputElement).checked; this.scene.setDragLook(this.prefs.dragLook); this.persist(); };
+    prefBox('arrival-prompt').onchange = event => { this.prefs.arrivalPrompt = (event.target as HTMLInputElement).checked; this.persist(); };
+    prefBox('guide-line').onchange = event => { this.prefs.guideLine = (event.target as HTMLInputElement).checked; this.scene.setGuidanceVisible(this.prefs.guideLine); this.persist(); };
+    for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-pref="default-mode"]')) {
+      button.onclick = () => {
+        this.prefs.defaultMode = button.dataset.modeValue === 'manual' ? 'manual' : 'auto';
+        this.syncSettings();
+        this.persist();
+      };
+    }
+    this.syncSettings();
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-view]')) button.onclick = () => this.setView(button.dataset.busView as ViewMode);
     for (const button of mount.querySelectorAll<HTMLButtonElement>('[data-bus-mode]')) button.onclick = () => { this.simulation.setMode(button.dataset.busMode as 'auto' | 'manual'); this.update(this.simulation.snapshot()); };
     this.refs.quality.onchange = () => { this.scene.setQuality(this.refs.quality.value as QualityLevel); this.update(this.simulation.snapshot()); };
@@ -372,6 +456,11 @@ export class BusControls {
     for (const element of mount.querySelectorAll<HTMLButtonElement>('button')) element.disabled = false;
     this.selectLine(this.currentLine);
     this.setScreen('start');
+    if (this.prefs.quality) this.scene.setQuality(this.prefs.quality);
+    this.scene.setGuidanceVisible(this.prefs.guideLine);
+    this.scene.setDragLook(this.prefs.dragLook);
+    this.scene.setOrbitSensitivity(this.prefs.sensitivity);
+    this.applyHudVisibility();
     this.update(simulation.snapshot());
   }
   private setScreen(screen: 'start' | 'drive' | 'pause' | 'settings' | 'help') {
@@ -385,7 +474,7 @@ export class BusControls {
     this.refs.pauseOverlay.hidden = this.screen !== 'pause';
     this.refs.settingsPage.hidden = this.screen !== 'settings';
     this.refs.helpPage.hidden = this.screen !== 'help';
-    this.refs.imHud.hidden = this.screen !== 'drive' || this.hudHidden;
+    this.applyHudVisibility();
     if (this.screen !== 'drive') this.hideCapsule();
     this.refs.manualPad.hidden = this.screen !== 'drive' || this.simulation.snapshot().mode !== 'manual';
   }
@@ -394,8 +483,9 @@ export class BusControls {
     if (this.pendingLine !== this.currentLine) { this.onSelect?.(this.pendingLine, { start: true }); return; }
     this.screen = 'drive';
     this.leaving = true;
+    this.lastArrivalStop = null;
     this.refs.linePage.classList.add('is-leaving');
-    this.simulation.setMode('auto');
+    this.simulation.setMode(this.prefs.defaultMode);
     this.simulation.start();
     this.applyScreen();
     this.update(this.simulation.snapshot());
@@ -413,6 +503,7 @@ export class BusControls {
     this.scene.resetPerformance();
     this.screen = 'start';
     this.leaving = false;
+    this.lastArrivalStop = null;
     this.hudHidden = false;
     this.pendingLine = this.currentLine;
     this.currentView = 'follow';
@@ -427,19 +518,29 @@ export class BusControls {
     if (this.simulation.snapshot().running) {
       if (this.onTogglePause) this.onTogglePause('button'); else this.simulation.pause();
     }
-    this.setScreen('pause');
-    this.showToast('已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效', 0, true);
+    this.showPauseScreen();
     this.update(this.simulation.snapshot());
   }
   private resumeDriving() {
     if (this.screen !== 'pause') return;
     if (this.onTogglePause) this.onTogglePause('button'); else this.simulation.start();
+    this.showDriveScreen();
+    this.update(this.simulation.snapshot());
+  }
+  /** Called by the shell key handler after it pauses; the pause menu is explicit UI. */
+  showPauseScreen() {
+    if (this.screen !== 'drive') return;
+    this.setScreen('pause');
+    this.showToast('已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效', 0, true);
+  }
+  showDriveScreen() {
+    if (this.screen !== 'pause') return;
     this.setScreen('drive');
     this.hideToast();
-    this.update(this.simulation.snapshot());
   }
   private openSettings(from: 'start' | 'pause') {
     this.settingsFrom = from;
+    this.syncSettings();
     this.setScreen('settings');
   }
   private closeSettings() {
@@ -480,9 +581,46 @@ export class BusControls {
   }
   /** HUD 一键全隐/全显; notifications live outside `.im-hud` and stay visible. */
   toggleHud() {
+    if (this.screen !== 'drive') return;
     this.hudHidden = !this.hudHidden;
-    this.refs.imHud.hidden = this.screen !== 'drive' || this.hudHidden;
+    this.applyHudVisibility();
     this.showToast(this.hudHidden ? 'HUD 已隐藏 · 按 H 或胶囊眼睛恢复' : 'HUD 已显示', 1800);
+  }
+  notifyInterlock() {
+    this.showToast('车门未关，不能起步（联锁）', 2200);
+  }
+  private exitGame() {
+    if (this.onExit) this.onExit(); else this.showStart();
+  }
+  private persist() { savePreferences(this.prefs); }
+  private syncSettings() {
+    const box = (name: string) => this.root.querySelector<HTMLInputElement>(`[data-pref="${name}"]`);
+    const setBox = (name: string, value: boolean) => { const el = box(name); if (el) el.checked = value; };
+    setBox('hud-next', this.prefs.hudNext);
+    setBox('hud-speed', this.prefs.hudSpeed);
+    setBox('hud-remaining', this.prefs.hudRemaining);
+    setBox('show-fps', this.prefs.showFps);
+    setBox('drag-look', this.prefs.dragLook);
+    setBox('arrival-prompt', this.prefs.arrivalPrompt);
+    setBox('guide-line', this.prefs.guideLine);
+    const range = box('sensitivity');
+    if (range) range.value = String(Math.round(this.prefs.sensitivity * 100));
+    const output = this.root.querySelector<HTMLOutputElement>('[data-pref-output="sensitivity"]');
+    if (output) output.textContent = `${this.prefs.sensitivity.toFixed(1)}×`;
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-pref="default-mode"]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.modeValue === this.prefs.defaultMode));
+    }
+    for (const row of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
+      row.setAttribute('aria-pressed', String(row.dataset.busQualityOption === this.scene.getQuality()));
+    }
+  }
+  private applyHudVisibility() {
+    const drive = this.screen === 'drive';
+    this.refs.imHud.hidden = !drive || this.hudHidden;
+    this.refs.imNext.hidden = !drive || this.hudHidden || !this.prefs.hudNext;
+    this.refs.imSpeed.hidden = !drive || this.hudHidden || !this.prefs.hudSpeed;
+    this.refs.imRemaining.hidden = !drive || this.hudHidden || !this.prefs.hudRemaining;
+    this.refs.imFps.hidden = !drive || this.hudHidden || !this.prefs.showFps;
   }
   private cycleView() {
     const views: ViewMode[] = ['follow', 'street', 'overview'];
@@ -580,6 +718,23 @@ export class BusControls {
     this.refs.imSpeed.textContent = String(Math.round(snapshot.speedKmh));
     this.refs.imRemainingStops.textContent = String(snapshot.remainingStops);
     this.refs.imRemainingKm.textContent = (snapshot.remainingMeters / 1000).toFixed(1);
+    if (this.screen === 'drive' && this.prefs.arrivalPrompt && snapshot.dwelling && this.lastArrivalStop !== snapshot.currentStop.id) {
+      this.lastArrivalStop = snapshot.currentStop.id;
+      this.showToast(`到站：${snapshot.currentStop.name}`, 2400);
+    }
+    if (this.prefs.showFps && this.screen === 'drive' && !this.hudHidden) {
+      const now = performance.now();
+      if (!this.fpsStamp) this.fpsStamp = now;
+      this.fpsFrames += 1;
+      if (now - this.fpsStamp >= 500) {
+        this.refs.imFps.textContent = `${Math.round(this.fpsFrames * 1000 / (now - this.fpsStamp))} fps`;
+        this.fpsFrames = 0;
+        this.fpsStamp = now;
+      }
+    } else {
+      this.fpsStamp = 0;
+      this.fpsFrames = 0;
+    }
     text('mode', snapshot.mode === 'manual' ? '手动' : '自动');
     const signal = snapshot.signal;
     text('signal', signal ? `${SIGNAL_TEXT[signal.state]} ${Math.ceil(signal.remainingSeconds)}s` : '无信号');
@@ -594,15 +749,9 @@ export class BusControls {
     this.hud.dataset.mode = snapshot.mode;
     // 暂停必须显性：0.4.18 及以前暂停后 HUD 仍显示上一帧车速、按钮仍写「开始」，
     // 玩家会以为车还在跑、按刹车没反应。起步过一次再暂停写「继续」，并给暂停提示。
-    const pausedMidTrip = !snapshot.running && !snapshot.finished && snapshot.travelledMeters > 0.5;
+    const pausedMidTrip = !snapshot.running && !snapshot.finished;
     this.hud.dataset.paused = String(pausedMidTrip);
-    if (this.screen === 'drive' && pausedMidTrip) {
-      this.setScreen('pause');
-      this.showToast('已暂停：按「继续」恢复行驶；暂停时油门和刹车不生效', 0, true);
-    } else if (this.screen === 'pause' && snapshot.running) {
-      this.setScreen('drive');
-      this.hideToast();
-    }
+
     for (const row of this.root.querySelectorAll<HTMLButtonElement>('[data-bus-quality-option]')) {
       const active = row.dataset.busQualityOption === this.scene.getQuality();
       row.setAttribute('aria-pressed', String(active));

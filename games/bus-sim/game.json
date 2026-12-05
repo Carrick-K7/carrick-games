@@ -71,6 +71,13 @@
         ],
         "action": "Show or hide the call-out capsule",
         "actionZh": "呼出 / 收起胶囊"
+      },
+      {
+        "keys": [
+          "H"
+        ],
+        "action": "Hide or show the persistent HUD",
+        "actionZh": "HUD 全隐 / 全显"
       }
     ],
     "touch": [

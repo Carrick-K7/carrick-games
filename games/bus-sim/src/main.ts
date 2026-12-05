@@ -100,6 +100,7 @@ function mount(next: BusLineData) {
     previewUrl: new URL('ui/start-preview.png', new URL(import.meta.env.BASE_URL, window.location.origin)).href,
     onSelect: (id, options) => { void switchLine(id, options?.start === true); },
     onTogglePause: () => togglePause('button'),
+    onExit: () => controls?.showStart(),
   });
   if (startAfterMount) { startAfterMount = false; controls.beginDriving(); }
   if (previewParams.get('bench') === '1') {
@@ -151,15 +152,26 @@ async function bootstrap() {
       if (controls?.isDriving()) { event.preventDefault(); controls.toggleCapsule(); }
       return;
     }
+    if (event.key.toLowerCase() === 'h') {
+      if (!down || event.repeat) return;
+      if (controls?.isDriving()) { event.preventDefault(); controls.toggleHud(); }
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (target && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target.isContentEditable)) return;
     if (event.repeat && down) return;
     const key = event.key.toLowerCase();
-    if (['w', 's', 'a', 'd'].includes(key)) { if (down) manualHeld.add(key); else manualHeld.delete(key); controls?.manualKey(key, down); return; }
+    if (['w', 's', 'a', 'd'].includes(key)) {
+      if (key === 'w' && down && simulation?.snapshot().doors.interlock && !simulation.snapshot().running) controls?.notifyInterlock();
+      if (down) manualHeld.add(key); else manualHeld.delete(key);
+      controls?.manualKey(key, down);
+      return;
+    }
     if (!down) return;
     if (event.key === ' ') {
       event.preventDefault();
       if (controls?.isStartScreenOpen()) { controls.beginDriving(); if (simulation) updateHud(simulation.snapshot(), true); return; }
+      if (simulation?.snapshot().doors.interlock && !simulation.snapshot().running) controls?.notifyInterlock();
       simulation?.toggle(); if (simulation) updateHud(simulation.snapshot(), true);
     }
     else if (key === 'r') { simulation?.reset(); scene?.resetPerformance(); controls?.setView('follow'); if (simulation) updateHud(simulation.snapshot(), true); }

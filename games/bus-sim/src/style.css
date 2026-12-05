@@ -710,3 +710,36 @@ footer a { color: #ccfbf1; text-underline-offset: 3px; }
 /* 0.8.0 pause overlay light scrim; page cards keep the existing light style */
 .bus-dashboard .pause-overlay { background: rgba(246, 247, 245, .72); backdrop-filter: blur(6px); pointer-events: auto; }
 .pause-eyebrow { margin: 0 0 4px; font-size: 12px; line-height: 18px; letter-spacing: .12em; color: #6b7280; }
+
+/* ===== 0.8.1 settings page (four groups, persistent) ===== */
+.bus-dashboard .settings-card {
+  width: min(560px, calc(100% - 32px));
+  max-height: min(680px, calc(100% - 48px));
+  display: flex; flex-direction: column;
+  padding: 22px 28px 18px;
+}
+.bus-dashboard .settings-title { margin: 0 0 10px; font-size: 26px; line-height: 32px; }
+.settings-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 6px 6px 0; margin: 0 -6px 0 0; }
+.settings-section { padding: 12px 0 8px; border-top: 1px solid #e6e8eb; }
+.settings-section:first-child { border-top: 0; padding-top: 0; }
+.settings-heading { margin: 0 0 6px; font-size: 14px; line-height: 22px; font-weight: 600; }
+.settings-sub { margin: 0 0 4px; font-size: 12px; line-height: 18px; color: #6b7280; }
+.settings-note { margin: 2px 0 0; font-size: 12px; line-height: 18px; color: #6b7280; }
+.settings-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-size: 14px; line-height: 22px; color: #111315; cursor: pointer; }
+.settings-toggle input { width: 18px; height: 18px; margin: 0; accent-color: #0d9488; }
+.settings-range { display: flex; flex-direction: column; gap: 4px; min-height: 46px; padding: 4px 0; font-size: 14px; line-height: 22px; }
+.settings-range input { width: 100%; margin: 0; accent-color: #0d9488; }
+.settings-range output { color: #6b7280; font-variant-numeric: tabular-nums; }
+.settings-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 0 0 6px; padding: 0; }
+.settings-keys div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 20px; color: #6b7280; }
+.settings-keys dt { margin: 0; font-weight: 600; color: #111315; font-variant-numeric: tabular-nums; }
+.settings-keys dd { margin: 0; text-align: right; }
+.settings-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.settings-choice > span:first-child { flex: 1 1 auto; }
+.settings-choice button { min-height: 34px; padding: 0 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #6b7280; font-size: 14px; cursor: pointer; }
+.settings-choice button[aria-pressed="true"] { background: #111315; color: #fff; border-color: #111315; }
+.settings-back { flex: 0 0 auto; margin-top: 8px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #6b7280; font-size: 14px; text-align: left; }
+@media (max-width: 760px) {
+  .bus-dashboard .settings-card { width: calc(100% - 24px); padding: 18px 16px 14px; max-height: calc(100% - 24px); }
+  .settings-keys { grid-template-columns: 1fr; }
+}

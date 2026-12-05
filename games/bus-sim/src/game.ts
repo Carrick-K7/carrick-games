@@ -83,6 +83,11 @@ export class BusGame extends BaseGame {
       previewUrl: this.host.assetUrl?.('ui/start-preview.png') ?? 'ui/start-preview.png',
       onSelect: (id, options) => { void this.switchLine(id, options?.start === true); },
       onTogglePause: () => this.togglePause('button'),
+      onExit: () => {
+        const picker = document.getElementById('gamePickerBtn');
+        if (picker instanceof HTMLElement) picker.click();
+        else this.controls?.showStart();
+      },
     });
     if (this.startAfterMount) { this.startAfterMount = false; this.controls.beginDriving(); }
     this.updateHud();
@@ -113,8 +118,13 @@ export class BusGame extends BaseGame {
   }
   private togglePause(source: 'button' | 'escape') {
     if (!this.simulation) return;
-    if (this.simulation.snapshot().running) { this.simulation.pause(); this.pauseSource = source; }
-    else { this.simulation.start(); this.pauseSource = null; }
+    if (this.simulation.snapshot().running) {
+      this.simulation.pause(); this.pauseSource = source;
+      this.controls?.showPauseScreen();
+    } else {
+      this.simulation.start(); this.pauseSource = null;
+      this.controls?.showDriveScreen();
+    }
     this.updateHud();
   }
   /** The shell calls this when its menu/help overlay opens or closes. */
@@ -157,6 +167,10 @@ export class BusGame extends BaseGame {
     // （Space/Enter 例外，留给按钮自身的激活语义。）
     if (['w', 's', 'a', 'd'].includes(key)) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (key === 'w' && event.type === 'keydown') {
+        const snapshot = this.simulation?.snapshot();
+        if (snapshot?.doors.interlock && !snapshot.running) this.controls?.notifyInterlock();
+      }
       this.controls?.manualKey(key, event.type === 'keydown');
       return;
     }
@@ -172,6 +186,11 @@ export class BusGame extends BaseGame {
     if (key === 'tab') {
       if (event.type !== 'keydown' || event.repeat) return;
       if (this.controls?.isDriving()) { event.preventDefault(); this.controls.toggleCapsule(); }
+      return;
+    }
+    if (key === 'h') {
+      if (event.type !== 'keydown' || event.repeat) return;
+      if (this.controls?.isDriving()) { event.preventDefault(); this.controls.toggleHud(); }
       return;
     }
     // 0.7.3: O/P work even when focus is on a control (like W/S/A/D), but never inside
@@ -191,6 +210,8 @@ export class BusGame extends BaseGame {
     if (event.key === ' ') {
       event.preventDefault();
       if (this.controls?.isStartScreenOpen()) { this.controls.beginDriving(); this.updateHud(); return; }
+      const snapshot = this.simulation?.snapshot();
+      if (snapshot?.doors.interlock && !snapshot.running) this.controls?.notifyInterlock();
       this.simulation?.toggle(); this.pauseSource = null; this.updateHud();
     }
     else if (key === 'r') { this.simulation?.reset(); this.scene?.resetPerformance(); this.controls?.setView('follow'); this.updateHud(); }
