@@ -12,6 +12,7 @@ import {
 import { VILLA_VEGETABLE_BEDS } from './villaGarden.js';
 import { VILLA_BATH_SLIDING_LEAVES, type VillaBathDoorState } from './villaBathDoors.js';
 import { VILLA_ROAD_SPECS, VILLA_ROAD_VEHICLES } from './villaFleet.js';
+import { villaCarNavigationLabel, type VillaCarNavigationDestination } from './villaCarNavigation.js';
 import { VILLA_STREAM_BRIDGE, VILLA_STREAM_PATH } from './villaStream.js';
 import { VILLA_BROOK_STATIONS, brookIndex } from './villaBrookSurvey.js';
 import { VILLA_PASTURE_BLOOM_DRIFTS } from './villaPastureBloomsLayout.js';
@@ -44,6 +45,7 @@ export interface VillaMapDrawOptions {
   tabs: readonly VillaMapButton[];
   position: VillaPosition;
   yaw: number;
+  journey?: { destination:VillaCarNavigationDestination; points:readonly {x:number;z:number}[] };
   state: {
     driving: VillaDrivingState;
     pickup: VillaDrivingState;
@@ -77,7 +79,7 @@ function eased(progress: number): number {
 function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOptions) {
   const { zh, dark, compact, scale: s, panel, position, yaw, state } = opts;
   const estate=VILLA_ESTATE_BOUNDS,r=VILLA_AIRPORT_MAP_BOUNDS;
-  const regional=position.x>estate.maxX || position.x<estate.minX || position.z>estate.maxZ || position.z<estate.minZ || position.y>12;
+  const regional=opts.journey?.destination==='airport' || position.x>estate.maxX || position.x<estate.minX || position.z>estate.maxZ || position.z<estate.minZ || position.y>12;
   const b=regional?{minX:Math.min(r.minX,position.x-12),maxX:Math.max(r.maxX,position.x+12),minZ:Math.min(r.minZ,position.z-12),maxZ:Math.max(r.maxZ,position.z+12)}
     :{minX:estate.minX-10,maxX:estate.maxX+10,minZ:estate.minZ-7,maxZ:estate.maxZ+9};
   const top = panel.y + (compact ? 57 * s : 133), height = Math.max(20, panel.h - (compact ? 84 * s : 167));
@@ -144,6 +146,16 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   ctx.fillStyle='#faf2da';ctx.fillRect(mx(centre.x)-.6,mz(centre.z-courtWidth/2),1.2,courtWidth*scale);
   ctx.textAlign='right';ctx.fillStyle=dark?'#fff2d9':'#354a3b';ctx.fillText(zh?'室内羽毛球馆':'Badminton hall',mx(court.maxX),mz(court.minZ)-3);
   }
+  const trip=opts.journey;
+  if(trip && trip.points.length>1){
+    // Same finite wheel route as the autopilot; never draw a beeline through the gate or fields.
+    ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+    trip.points.forEach((v,i)=>i?ctx.lineTo(mx(v.x),mz(v.z)):ctx.moveTo(mx(v.x),mz(v.z)));
+    ctx.strokeStyle=dark?'#233a35':'#f5f0db';ctx.lineWidth=4*s;ctx.stroke();
+    ctx.strokeStyle=dark?'#aad6bf':'#457365';ctx.lineWidth=2*s;ctx.stroke();
+    const end=trip.points[trip.points.length-1]!;ctx.fillStyle='#fff4de';ctx.lineWidth=2*s;
+    ctx.beginPath();ctx.arc(mx(end.x),mz(end.z),4*s,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  }
   const drawVehicle = (pose: { x: number; z: number; yaw: number }, color: string, width: number, length: number) => {
     ctx.save(); ctx.translate(mx(pose.x), mz(pose.z)); ctx.rotate(-pose.yaw); ctx.fillStyle = color;
     ctx.fillRect(-width * scale / 2, -length * scale / 2, Math.max(3, width * scale), Math.max(4, length * scale)); ctx.restore();
@@ -160,7 +172,7 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   ctx.fillStyle = dark ? '#d1d4c0' : '#5b6654'; ctx.font = `${12 * s}px ${UI_FONT}`; ctx.textAlign = 'left';
   ctx.fillText(zh ? '↑ 北 N' : '↑ N', panel.x + 14 * s, top + 17 * s);
   ctx.fillText(zh ? '南 S ↓' : 'S ↓', panel.x + 14 * s, top + 39 * s);
-  const legend=regional?(zh?'南门 → 山谷公路 → 机场落客区':'South gate → valley highway → airport drop-off'):(zh?'北溪 · 西泳池 · 东车库 · 南田园池塘与环路':'N stream · W pool · E garage · S fields, pond & loop');
+  const legend=trip ? `${zh?'导航路线：':'Route: '}${villaCarNavigationLabel(trip.destination,zh)} · ${zh?'圆圈为终点':'Circle marks arrival'}` : regional?(zh?'南门 → 山谷公路 → 机场落客区':'South gate → valley highway → airport drop-off'):(zh?'北溪 · 西泳池 · 东车库 · 南田园池塘与环路':'N stream · W pool · E garage · S fields, pond & loop');
   ctx.fillText(legend, panel.x + 8 * s, panel.y + panel.h - 12 * s, panel.w - 16 * s);
 }
 

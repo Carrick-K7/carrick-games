@@ -36,11 +36,11 @@ describe('villaUseCircle safe-area placement', () => {
 
 describe('Villa HUD clears the brand/help/menu cluster', () => {
   // Exercise the actual HUD-only methods without creating a canvas, renderer or game loop.
-  function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false, activity: 'walking'|'badminton'|'plane' = 'walking') {
+  function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false, activity: 'walking'|'badminton'|'plane'|'car' = 'walking') {
     return Object.assign(Object.create(VillaGame.prototype), {
       width, height, viewport: { width, height, dpr: 1, safeArea: safe }, touchMode, immersive,
-      state: { snookerActive, seated: activity==='plane'?'plane':null, badminton:{phase:activity==='badminton'?'ready':'idle'}, flight:{airborne:false,autopilot:false} }, position: { x: 0, y: 0, z: 0 }, motion: { offset: 0 },
-      isZhLang: () => false, hotspot: () => null, inElevator: () => false, drivingSeat: () => false,
+      state: { snookerActive, seated: activity==='plane'||activity==='car'?activity:null, badminton:{phase:activity==='badminton'?'ready':'idle'}, flight:{airborne:false,autopilot:false} }, position: { x: 0, y: 0, z: 0 }, motion: { offset: 0 },
+      isZhLang: () => false, hotspot: () => null, inElevator: () => false, drivingSeat: () => activity==='car'||activity==='plane',
     }) as { buttons(): (HudRect & { id: string; label: string })[]; utilityButtons(): (HudRect & { id: string; label: string })[] };
   }
 
@@ -83,6 +83,18 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
         expect(rectsOverlap(b,{x:use.x-use.radius,y:use.y-use.radius,w:2*use.radius,h:2*use.radius})).toBe(false);
         for(const other of controls)if(b!==other)expect(rectsOverlap(b,other)).toBe(false);
       }
+    }
+  });
+  it('the native cabin navigation hitbox fits beside driving controls, not over the shell or native Exit',()=>{
+    for(const {width,height,safe} of VIEWPORTS)for(const touch of [false,true]){
+      const buttons=hud(width,height,safe,touch,false,false,'car').buttons(),nav=buttons.find(b=>b.id==='road-nav')!,circle=villaUseCircle(width,height,1,false,safe);
+      expect(nav.w).toBeGreaterThanOrEqual(44);expect(nav.h).toBeGreaterThanOrEqual(44);
+      expect(nav.x).toBeGreaterThanOrEqual(safe.left);expect(nav.y).toBeGreaterThanOrEqual(safe.top);
+      expect(nav.x+nav.w).toBeLessThanOrEqual(width-safe.right);expect(nav.y+nav.h).toBeLessThanOrEqual(height-safe.bottom);
+      expect(rectsOverlap(nav,computeShellReserve(width,safe))).toBe(false);
+      if(touch)expect(rectsOverlap(nav,{x:circle.x-circle.radius,y:circle.y-circle.radius,w:2*circle.radius,h:2*circle.radius})).toBe(false);
+      for(const other of buttons)if(other!==nav)expect(rectsOverlap(nav,other),`${width}x${height} / ${other.id}`).toBe(false);
+      expect(hud(width,height,safe,touch,true,false,'car').buttons().some(b=>b.id==='road-nav')).toBe(false);
     }
   });
   it('makes the location card the map and wraps only the terminal on narrow phones', () => {

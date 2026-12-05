@@ -125,6 +125,27 @@ describe('actual actionable inventory and shared dispatch', () => {
     expect(VILLA_WARDROBES.every(w => covered.has(w.id))).toBe(true);
     expect(game.state.pets.pets.map((p: any) => p.id).sort()).toEqual(['cat', 'dog', 'parrot', 'parrot-blue', 'rabbit', 'rabbit-female']);
   });
+  it('keeps the passenger and real drive frozen under panels, lets the same input take over, and never sends an empty cab',()=>{
+    const f=fixture(),g=f.game,id='car';const motion=()=>({x:g.state.driving.x,z:g.state.driving.z,yaw:g.state.driving.yaw,
+      speed:g.state.driving.speed,rim:g.state.driving.steering,odometer:g.state.driving.distance,elapsed:g.state.roadTour.elapsed,left:g.state.roadTour.remaining});
+    f.key('g');expect(g.terminal.visible).toBe(false);g.setTerminal(true,'vehicles');const route=f.target('villaCarRoute','estate');route.click();expect(g.state.roadTour.active).toBe(false);g.setTerminal(false);
+    g.state.seated=id;g.setRoadDoor(id,true);g.scene.carDoorProgress=.8;f.key('g');expect(g.terminal.visible).toBe(false);
+    g.setRoadDoor(id,false);g.scene.carDoorProgress=0;f.key('g');expect(g.terminal.visible).toBe(true);route.click();expect(g.terminal.visible).toBe(false);
+    expect(g.state.roadTour).toMatchObject({vehicle:id,active:true,destination:'estate'});expect(g.state.park.car.active).toBe(false);
+    for(let i=0;i<45;i++)g.update(.05);const rolling=motion();expect(rolling.odometer).toBeGreaterThan(.2);
+    const still=()=>{const before=motion();for(let i=0;i<15;i++)g.update(.05);expect(motion()).toEqual(before);expect(g.state.roadTour.active).toBe(true);};
+    f.key('m');expect(g.mapFloor).toBe(-1);still();f.key('m');g.setTerminal(true);still();g.setTerminal(false);
+    g.setPresentationPaused(true);still();g.setPresentationPaused(false);g.onShellOverlayChange(true);still();g.onShellOverlayChange(false);
+    const t=motion(),tour=g.state.roadTour;g.look(18,-11,.003);g.update(.05);expect(tour.active).toBe(true);expect(g.state.driving.distance).toBeGreaterThan(t.odometer);
+    f.resetCalls();const old=motion();f.key(' ');g.update(.05);expect(g.state.roadTour.phase).toBe('cancelled');expect(g.state.driving.speed).toBeLessThan(old.speed);expect(g.state.driving.handbrake).toBe(true);expect(ids(f.cue)).toContain('park-cancel');
+    g.activate('home');route.click();expect(g.state.seated).toBeNull();expect(g.state.roadTour).toMatchObject({active:false,vehicle:null,phase:'idle'});
+    expect(g.canvas.dataset.villaRoadTour).toMatch(/"active":false/);
+    // Terminal selection cannot turn a moving/misaligned car into an eligible stationary one.
+    // Simulate a manual approach only; the occupied trip above started from the actual stock bay.
+    g.state.seated='car';Object.assign(g.state.driving,{x:34,z:17,yaw:0,speed:22});
+    g.setTerminal(true);expect(g.state.driving.speed).toBe(22);expect(typeof g.beginRoadNavigation('airport')).toBe('string');
+    expect(g.state.roadTour.active).toBe(false);expect(g.terminal.visible).toBe(true);expect(g.state.driving.speed).toBe(22);
+  });
   it('starts a new cleaner tour on restart, never on Home or a local clock change',()=>{
     const f=fixture(), reset=vi.fn();f.game.scene.resetVacuum=reset;
     f.key('h');f.game.activate('time');expect(reset).not.toHaveBeenCalled();
