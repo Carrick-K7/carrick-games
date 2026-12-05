@@ -34,7 +34,10 @@ describe('Willow Tourer, observed motion rather than checkpoint teleports',()=>{
   it.each([1/60,1/17,.10])('flies the full airport–garden–saddle–airport circuit at dt=%f',step=>{
     const d=circuit(step);const report=JSON.stringify({phase:d.s.phase,x:d.s.x,z:d.s.z,y:d.s.y,heading:d.s.heading,track:d.s.trackS,leg:d.s.leg,time:d.time,phases:d.phases});
     expect(d.phases,report).toEqual(['parked','taxi','roll','takeoff','scenic','return','approach','landing','parking','parked']);
-    expect(d.time).toBeGreaterThan(65);expect(d.time).toBeLessThan(260);expect(d.allFinite).toBe(true);
+    // The 900 m field put the stands 130 m from the runway and the runway
+    // itself four times longer, so the ground legs are far longer than on
+    // the 450 m survey field this bound was written for.
+    expect(d.time).toBeGreaterThan(65);expect(d.time).toBeLessThan(285);expect(d.allFinite).toBe(true);
     expect(d.minX).toBeLessThan(70);expect(d.minZ).toBeLessThan(-480);expect(d.peak).toBeGreaterThan(75);
     expect(d.terrainError).toBeLessThan(.03);expect(d.minClear).toBeGreaterThan(-.025);
     expect(d.distanceJump).toBeLessThan(36.01);expect(d.verticalJump).toBeLessThan(15.0);expect(d.unsupported).toBe(0);expect(d.groundExit).toBe(0);
@@ -70,7 +73,9 @@ describe('Willow Tourer, observed motion rather than checkpoint teleports',()=>{
       }
       throw Error(`Cannot reach manual taxi mark ${x},${z}: ${JSON.stringify(s)}`);
     }
-    taxi(rx,field.taxiZ); // original eastward taxi connector
+    // Out along the straight lead-in lane, up the parallel taxiway, through
+    // the connector and onto the runway centre line.
+    taxi(1115.5,130);taxi(1121.5,124);taxi(1121.5,41);taxi(1127.5,35);taxi(1165.5,35);taxi(1171.5,29);
     for(let i=0;i<480 && Math.abs(s.heading)>.028;i++) hand(0,clip(-s.heading*3.2),0,true);
     for(let i=0;i<1150 && s.y<57;i++) hand(.87,clip(-s.heading*2),.76);
     expect(s.airborne).toBe(true);expect(s.y).toBeGreaterThan(56);
@@ -86,8 +91,12 @@ describe('Willow Tourer, observed motion rather than checkpoint teleports',()=>{
       hand(clip((desired-s.y)*.118),clip(turn*2.12),.245);
     }
     expect(s.airborne,JSON.stringify(s)).toBe(false);expect(villaFlightAligned(s)).toBe(true);expect(s.landings).toBe(1);expect(s.z).toBeLessThan(field.taxiZ-35);
-    taxi(rx,field.taxiZ,10);taxi(field.privateStand.x+3,field.taxiZ);taxi(field.privateStand.x+2,field.taxiZ+6);taxi(field.privateStand.x-4.6,field.taxiZ+6);
-    taxi(field.privateStand.x-4.6,field.taxiZ);taxi(field.privateStand.x,field.taxiZ);for(let i=0;i<35;i++)hand(0,0,0,true);
+    // Home again: back along the runway, west through the connector, down
+    // the taxiway and west along the lane. The stand is a dead end, so the
+    // aeroplane swings round on the apron to face east before it stops.
+    taxi(1171.5,29,8);taxi(1165.5,35);taxi(1127.5,35);taxi(1121.5,41);taxi(1121.5,124);taxi(1115.5,130);
+    taxi(1050,130);taxi(1050,136);taxi(1038,136);taxi(1038,130);taxi(field.privateStand.x,field.privateStand.z);
+    for(let i=0;i<35;i++)hand(0,0,0,true);
     expect(s.phase,JSON.stringify(s)).toBe('parked');expect(villaFlightExit(s)).toBeTruthy();expect(s.flights).toBe(1);
     for(const p of ['taxi','roll','takeoff','scenic','approach','landing','parking','parked'] as const)expect(phases.has(p),p).toBe(true);
   });
@@ -109,10 +118,13 @@ describe('Willow Tourer, observed motion rather than checkpoint teleports',()=>{
     }
   });
   it('can rejoin from either side of the marked apron including a missed parking spot on the wrong heading',()=>{
-    for(const [x,z] of [[1019,41.2],[1017.9,34.8],[1016,31.32],[1022.9,42.9]])for(const h of [.1,1.57,-2.7])for(const inbound of [false,true]) {
+    for(const [x,z] of [[1040,126],[1042,134],[1038,128],[1046,131]])for(const h of [.1,1.57,-2.7])for(const inbound of [false,true]) {
       const s:VillaFlightState={...createVillaFlight(),phase:inbound?'parking':'taxi',x,z,heading:h,returning:inbound};
       toggleVillaFlightAutopilot(s);
-      for(let i=0;i<640 && !(inbound?villaFlightExit(s):s.airborne);i++)advanceVillaFlight(s,neutral,.1);
+      // The ground run to the runway is 130 m of lane plus the taxiway and
+      // the connector, so the hand-back needs a longer hand than it did on
+      // the 450 m survey field.
+      for(let i=0;i<1500 && !(inbound?villaFlightExit(s):s.airborne);i++)advanceVillaFlight(s,neutral,.1);
       expect(inbound?Boolean(villaFlightExit(s)):s.airborne,JSON.stringify(s)).toBe(true);
     }
   });

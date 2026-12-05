@@ -24,6 +24,7 @@ export const VILLA_EXECUTIVE_MAX_SPEED = 56;
 export const EXECUTIVE_FLIGHT_PROFILE = {
   id: 'skylark', name: ['Skylark Executive', '云雀公务机'], stand, eye: EXECUTIVE_CABIN_LAYOUT.driverEye, gear: jet.gear, board: jet.door.foot,
   walk: villaExecutiveWalkContains, pavement: villaExecutivePavementContains, taxiFits: villaExecutiveTaxiFits,
+  mainGearZ: jet.gear[1].z, pivot: null,
   taxiZ: z, taxiOut: EXECUTIVE_TAXI_OUT, taxiNorth: EXECUTIVE_TAXI_HOME, taxiSouth: EXECUTIVE_TAXI_HOME,
   dock: { ...dockEntry, northS: entryS, southS: entryS },
   joinDock: (x: number, z: number) => z > pad.minZ && x < cx - 5,
