@@ -71,12 +71,10 @@ describe('bus-sim light theme', () => {
     expect(mainSource).not.toContain('正在装载本地线路');
   });
 
-  it('does not paint a dark translucent background outside the two glass overlays', () => {
-    // Batch ① has neither the operation bar nor the minimap yet, so no dark fill may
-    // remain. Batch ② may add only .ops-dock / .minimap with opacity <= .72 and 92% white.
+  it('does not paint a dark translucent background outside the pause dim', () => {
+    // 0.8.8 replaced the two dark glass overlays with white 88% + hairline; from then
+    // on the pause scene dim (32%) is the only dark translucent fill.
     const darkFills = [...css.matchAll(/background(?:-color)?:\s*rgba\(\s*(?:0|1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-9]|6[0-9])\s*,\s*[0-9]+\s*,\s*[0-9]+\s*,\s*\.?[0-9]+\)/g)].map(m => m[0]);
-    // 0.8.8: only the pause scene dim (32%) remains dark; the operation bar and
-    // minimap are white 88% with dark text and a hairline.
     // Black 5–10% alpha is the subtle state/hairline on the white glass, not a dark
     // block; the only real dark translucent fill is the pause scene dim (32%).
     const realDark = darkFills.filter(fill => !/rgba\(0,\s*0,\s*0,\s*\.(?:0[0-9]|10)\)/.test(fill));

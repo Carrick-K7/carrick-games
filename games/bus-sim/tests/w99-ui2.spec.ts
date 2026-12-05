@@ -28,6 +28,9 @@ test('W99 driving-layer interaction at 1280', async ({ page }) => {
   await page.locator('[data-bus="line-start"]').click();
   await expect(page.locator('[data-im="hud"]')).toBeVisible({ timeout: 15_000 });
 
+  // 0.8.8 draws the frozen route, not the old schematic curve; 0.8.9 aligns the label.
+  await expect(page.locator('.im-map-kind')).toHaveText('实际线路');
+
   // 0.8.1 defect: auto/manual could only be chosen before departure. Switch in motion.
   await page.locator('[data-ops="mode"]').click();
   await expect(page.locator('[data-im="ops-mode"]')).toHaveText('手动');
