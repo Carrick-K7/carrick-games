@@ -9,6 +9,7 @@ import { createVillaStreamModel } from '../src/villaStreamModel.js';
 import { addVillaRollingDowns,addVillaRegionalGround } from '../src/villaRollingDowns.js';
 import { villaAirportApproachEdgeDistance } from '../src/villaAirportApproachLayout.js';
 import { VILLA_AIRFIELD } from '../src/villaAirfieldLayout.js';
+import { VILLA_FLIGHT_SCENIC } from '../src/villaFlightRoute.js';
 import { VILLA_ALPINE_EXTENT } from '../src/villaAlpineRetreatRange.js';
 import { addVillaPineGroves } from '../src/villaAlpineRetreatPines.js';
 import { createVillaEstateFence } from '../src/villaTerrainModel.js';
@@ -120,8 +121,11 @@ describe('the two dry, open flowering pastures',()=>{
     const s=createVillaFlight(),neutral=villaFlightControls(0,0,false,false);toggleVillaFlightAutopilot(s);
     // The east slope comes into the right side window as the tourer banks
     // towards the saddle. Earlier on the straight, the dash masks this field.
-    for(let i=0;i<5000&&!(s.phase==='scenic'&&s.leg===5&&s.x<107);i++)advanceVillaFlight(s,neutral,.05);
-    expect(s.airborne&&s.phase==='scenic'&&s.leg===5).toBe(true);plane.update(s);plane.root.updateMatrixWorld(true);
+    // The gardens leg of the tour is read from the route itself, so the bound
+    // follows the route instead of pinning the retired leg index and x.
+    const gardens=VILLA_FLIGHT_SCENIC.findIndex(p=>p.en==='Villa gardens');
+    for(let i=0;i<5000&&!(s.phase==='scenic'&&s.leg===gardens&&s.x<VILLA_FLIGHT_SCENIC[gardens].x+19);i++)advanceVillaFlight(s,neutral,.05);
+    expect(s.airborne&&s.phase==='scenic'&&s.leg===gardens).toBe(true);plane.update(s);plane.root.updateMatrixWorld(true);
     const seat=villaFlightView(s),aim=new THREE.Vector3(137,7,-127).sub(new THREE.Vector3(seat.x,seat.y,seat.z)).applyQuaternion(plane.root.quaternion.clone().invert()).normalize();
     const lookYaw=Math.atan2(-aim.x,-aim.z),lookPitch=Math.asin(aim.y)-VILLA_FLIGHT_EYE.gaze,eye=villaFlightView(s,lookYaw,lookPitch);
     cam.fov=eye.fov;cam.updateProjectionMatrix();cam.position.set(eye.x,eye.y,eye.z);cam.rotation.set(eye.pitch,eye.yaw,eye.roll,'YXZ');

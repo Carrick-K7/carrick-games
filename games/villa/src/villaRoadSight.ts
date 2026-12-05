@@ -5,9 +5,9 @@ import type { VillaRoadVehicle } from './villaFleet.js';
 
 /** Optical points inside the real trimmed seats. These are NOT the ground-level interaction/exit anchors. */
 export const VILLA_ROAD_SIGHT = {
-  car:    { x: .43, y: 1.185, z: -.012, pitch: -.090 },
-  pickup: { x: .52, y: 1.615, z:  .155, pitch: -.112 },
-  suv:    { x: .52, y: 1.457, z: -.195, pitch: -.134 },
+  car:    { x: .43, y: 1.225, z: -.012, pitch: -.090 },
+  pickup: { x: .52, y: 1.660, z:  .155, pitch: -.163 },
+  suv:    { x: .52, y: 1.495, z: -.195, pitch: -.134 },
 } as const;
 
 /** Automatic drive has no separately selectable neutral. At rest it remains in D unless parked with the brake.

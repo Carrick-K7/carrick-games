@@ -8,7 +8,7 @@ import { VILLA_ELEVATOR } from '../src/villaElevator.js';
 import { VILLA_TEA_BAR } from '../src/villaTeaBar.js';
 import { VILLA_FAUCET } from '../src/villaFaucet.js';
 import { VILLA_CAR_LIMITS } from '../src/villaDriving.js';
-import { VILLA_EXECUTIVE_APRON } from '../src/villaExecutiveApron.js';
+import { VILLA_AIRFIELD as field, VILLA_PRIVATE_SKYLARK } from '../src/villaAirfieldLayout.js';
 import { VILLA_SCOOTER_LIMITS } from '../src/villaScooter.js';
 import { VILLA_RACE_MAX_SPEED } from '../src/villaRacing.js';
 import { villaStreamDistance, VILLA_STREAM } from '../src/villaStream.js';
@@ -157,7 +157,7 @@ describe('actual actionable inventory and shared dispatch', () => {
   });
   it('freezes the jet, fan sound and stair travel on overlays and keeps both aircraft independently occupied',()=>{
     const f=fixture(),g=f.game,jet=g.state.jet,willow=JSON.stringify(g.state.flight),v=g.state.jetVisit;
-    f.hotspot.mockRestore();g.position={...VILLA_EXECUTIVE_APRON.boarding};g.eyeY=g.position.y;
+    f.hotspot.mockRestore();g.position={...VILLA_PRIVATE_SKYLARK.boarding,y:field.pavementY};g.eyeY=g.position.y;
     expect(g.hotspot().id).toBe('executive-jet');f.key('v');expect(jet.autopilot).toBe(false);f.key('e');g.update(.05);
     expect(g.state.seated).toBe('jet-cabin');expect(v.door).toBeGreaterThan(0);f.key('v');expect(jet.autopilot).toBe(false);
     const tick=(n:number)=>{for(let i=0;i<n;i++)g.update(.05);};const frozen=()=>{const a=JSON.stringify([v,jet]);tick(12);expect(JSON.stringify([v,jet])).toBe(a);expect(g.audioEngine).toBeNull();};

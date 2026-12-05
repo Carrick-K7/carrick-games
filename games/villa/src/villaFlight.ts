@@ -1,17 +1,20 @@
 /** Shared touring dynamics for the Willow and the Skylark. Deliberately forgiving
  * game-scale control, not real aircraft performance. One mutable state per aircraft.
  * No clock, timer, THREE scene, audio, events, or device-specific input in the flight controller. */
-import { VILLA_AIRFIELD as FIELD, villaAirfieldPavementContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { VILLA_AIRFIELD as FIELD, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_WILLOW,
+  VILLA_TAXIWAY_CENTRE_X, villaAirfieldPavementContains, villaPrivateTaxiFits, villaPrivateWalkContains,
+  type VillaPrivateAircraft } from './villaAirfieldLayout.js';
 import { VILLA_FLIGHT_LAND_BOUNDS, villaFlightGroundHeight } from './villaDownlandRelief.js';
 import { villaExecutiveObstacleFloor } from './villaExecutiveFlightClearance.js';
 import { EXECUTIVE_FLIGHT_PROFILE as skylark } from './villaExecutiveFlightProfile.js';
+import { GRAND_JET_FLIGHT_PROFILE as grand } from './villaGrandJetFlightProfile.js';
 import { villaAlpineSurfaceHeight } from './villaAlpineRetreatRange.js';
 import { VILLA_FLIGHT_DOCK_ENTRY, VILLA_FLIGHT_RETURN, VILLA_FLIGHT_RUNWAY_X as CX, VILLA_FLIGHT_SCENIC, VILLA_FLIGHT_TAXI_NORTH,
   VILLA_FLIGHT_TAXI_OUT, VILLA_FLIGHT_TAXI_SOUTH, VILLA_FLIGHT_TOUCHDOWN, flightAngle, flightBearing,
   flightDistance, flightTrackTarget, limit, type FlightPoint } from './villaFlightRoute.js';
 
 export type VillaFlightPhase = 'parked'|'taxi'|'roll'|'takeoff'|'scenic'|'return'|'approach'|'landing'|'parking';
-export type VillaAircraftId = 'willow' | 'skylark';
+export type VillaAircraftId = 'willow' | 'skylark' | 'g650';
 export interface VillaFlightState extends FlightPoint {
   readonly aircraft: VillaAircraftId;
   /** Actual normalized shaft speed vs retained power lever, accumulated fan
@@ -25,6 +28,8 @@ export interface VillaFlightState extends FlightPoint {
   stickPitch:number; stickBank:number; steer:number; assist:'none'|'terrain'|'boundary'|'pavement';
   /** Guidance memory, never a source of pose. -1 asks for a fresh ground-track projection. */
   trackS:number; returning:boolean; dockJoin:boolean; taxiFromNorth:boolean; departureHeading:number; airborneSeconds:number;
+  /** The main gear the arriving aeroplane turns on, once it has reached it. */
+  pivot:{x:number;z:number}|null;
 }
 export interface VillaFlightInput {
   /** -1..1: pull/climb (+), right bank/ground steering (+), increase retained power (+). */
@@ -34,29 +39,37 @@ const tau=Math.PI*2, MAX_PITCH=.32, MAX_STEP=1/60;
 const axis=(v:number)=>Number.isFinite(v)?limit(v,-1,1):0;
 const chase=(v:number,to:number,step:number)=>v+limit(to-v,-step,step);
 const smooth=(v:number,to:number,rate:number,dt:number)=>v+(to-v)*(-Math.expm1(-rate*dt));
-const PAD=FIELD.privateStand, RW=FIELD.runway;
+const PAD=VILLA_PRIVATE_WILLOW, RW=FIELD.runway;
+/** The boarding place in the airframe's own frame: outboard on the door's own
+ * side, and forward of the reference by the door's own offset. */
+const doorBoard=(aircraft:VillaPrivateAircraft)=>({
+  x:aircraft.door.side==='port'?-aircraft.door.outboard:aircraft.door.outboard,
+  z:-aircraft.door.forward,
+});
 // Set back from the panel, in front of the pilot's headrest. Resting gaze 4° down
 // keeps the speed and attitude instruments inside even the portrait vertical FOV.
 export const VILLA_FLIGHT_EYE = {x:-.365, y:1.875, z:.066, gaze:-.068,fov:68} as const;
 export const VILLA_FLIGHT_GEAR = [ {x:0,z:-1.52,r:.205}, {x:-1.06,z:.48,r:.245}, {x:1.06,z:.48,r:.245} ] as const;
 const willow = {
   id:'willow', name:['Willow Tourer','柳莺旅行机'], stand:PAD, eye:VILLA_FLIGHT_EYE, gear:VILLA_FLIGHT_GEAR,
-  board:{x:FIELD.boarding.z-PAD.z,z:0}, walk:villaPrivateWalkContains, pavement:villaAirfieldPavementContains, taxiFits,
+  board:doorBoard(VILLA_PRIVATE_AIRCRAFT.willow), walk:villaPrivateWalkContains, pavement:villaAirfieldPavementContains,
+  taxiFits:(x:number,z:number,h:number)=>villaPrivateTaxiFits(x,z,h,PAD,VILLA_PRIVATE_AIRCRAFT.willow),
+  mainGearZ:VILLA_PRIVATE_AIRCRAFT.willow.mainGearZ, pivot:VILLA_PRIVATE_PIVOT.willow,
   taxiZ:FIELD.taxiZ, taxiOut:VILLA_FLIGHT_TAXI_OUT, taxiNorth:VILLA_FLIGHT_TAXI_NORTH, taxiSouth:VILLA_FLIGHT_TAXI_SOUTH,
-  dock:VILLA_FLIGHT_DOCK_ENTRY, joinDock:(x:number,_z:number)=>x<=FIELD.apron.maxX-1.68,
-  maxSpeed:36, rotation:13.1, taxiSpeed:2.75, taxiCap:4, turnRadius:2.20, maxBank:.64, bankRate:2.25, turnLift:19.5,
+  dock:VILLA_FLIGHT_DOCK_ENTRY, joinDock:(x:number,z:number)=>Math.abs(z-PAD.z)<=4 && x<=VILLA_TAXIWAY_CENTRE_X && x>=PAD.x-8,
+  maxSpeed:36, rotation:13.1, taxiSpeed:4, taxiCap:5, turnRadius:2.20, maxBank:.64, bankRate:2.25, turnLift:19.5,
   cruise:31, returnSpeed:23.2, airIdle:12, settleSpeed:23, approachSpeed:16, spoolRate:0, scenicCapture:55, returnCapture:37,
 } as const;
-const profile = (s:VillaFlightState) => s.aircraft==='skylark' ? skylark : willow;
+const profile = (s:VillaFlightState) => s.aircraft==='skylark' ? skylark : s.aircraft==='g650' ? grand : willow;
 export function villaFlightControls(forward:number,side:number,throttleUp:boolean,throttleDown:boolean,brake=false):VillaFlightInput {
   return {pitch:axis(forward),bank:axis(side),power:Number(!!throttleUp)-Number(!!throttleDown),brake};
 }
 export function createVillaFlight(aircraft:VillaAircraftId='willow'):VillaFlightState {
-  const stand=aircraft==='skylark'?skylark.stand:PAD;
+  const stand=aircraft==='skylark'?skylark.stand:aircraft==='g650'?grand.stand:PAD;
   return {aircraft,engineSpool:0,fanAngle:0,gearExtension:1,x:stand.x,y:FIELD.pavementY,z:stand.z,groundY:FIELD.pavementY,heading:stand.heading,pitch:0,bank:0,
     speed:0,verticalSpeed:0,throttle:0,airborne:false,autopilot:false,phase:'parked',flights:0,landings:0,
     leg:0,distance:0,propAngle:.54,wheelAngle:0,noseWheelAngle:0,stickPitch:0,stickBank:0,steer:0,assist:'none',
-    trackS:-1,returning:false,dockJoin:false,taxiFromNorth:true,departureHeading:0,airborneSeconds:0};
+    trackS:-1,returning:false,dockJoin:false,taxiFromNorth:true,departureHeading:0,airborneSeconds:0,pivot:null};
 }
 /** Actual country/airfield mesh survey including the separate snowy rock triangles. */
 export function villaFlightSurfaceY(x:number,z:number) {
@@ -103,6 +116,7 @@ export function villaFlightCanBoard(s:VillaFlightState,feet:{x:number;y:number;z
 export function toggleVillaFlightAutopilot(s:VillaFlightState,occupied=true):boolean {
   if (!occupied) return false;
   const f=profile(s);
+  if (s.pivot) return false; // the turn on the main gear is not interruptible
   if (s.autopilot) {s.autopilot=false;return false;}
   s.autopilot=true; s.trackS=-1; s.leg=0; s.dockJoin=false;
   if (s.airborne) {
@@ -129,21 +143,22 @@ function onRunway(x:number,z:number,margin=0) {
 export function villaFlightAligned(s:VillaFlightState) {
   return Math.abs(s.x-CX)<5 && Math.abs(Math.sin(s.heading))<.235 && Math.abs(s.bank)<.26;
 }
-/** Clear strip on the terminal apron, the original z35 fillet and runway. No taxiing
- * through hangars, other parked aircraft, onto grass or along the walking road. */
-function taxiFits(x:number,z:number,h:number) {
-  // Keep a full nose-wheel turning circle at every legal centre. Wheel tests
-  // alone can wedge a rotated plane in a re-entrant fillet corner: neither a
-  // tiny forward step nor turning away would then be legal. The narrow link
-  // deliberately overlaps BOTH parcels, so there's no invisible seam at its ends.
-  const pad=x>=PAD.x-9.4 && x<=FIELD.apron.maxX-1.68 && z>=FIELD.taxiZ-4.1 && z<=FIELD.taxiZ+9.2;
-  const link=x>=PAD.x-8 && x<=CX+1.5 && Math.abs(z-FIELD.taxiZ)<=1.70;
-  if (!pad && !link && !onRunway(x,z,1.68)) return false;
-  const c=Math.cos(h),s=Math.sin(h);
-  for (const wheel of VILLA_FLIGHT_GEAR) {
-    if (!villaAirfieldPavementContains(x+c*wheel.x-s*wheel.z,z+s*wheel.x+c*wheel.z,.10)) return false;
+/** The arrival turns on its main gear. The wheel-contact reference point
+ * orbits that gear at the gear's own radius while the heading swings round
+ * to face east again: the aeroplane pivots where it stands, it never taxis
+ * round its own stand and it never reverses. */
+function pivotTick(s:VillaFlightState,f:ReturnType<typeof profile>,dt:number) {
+  const pivot=s.pivot;if(!pivot)return;
+  const delta=flightAngle(f.stand.heading-s.heading);
+  s.throttle=chase(s.throttle,0,dt*2);s.speed=0;s.verticalSpeed=0;s.pitch=0;s.bank=0;
+  s.steer=0;s.stickBank=0;s.stickPitch=0;
+  if(Math.abs(delta)<.02){
+    s.heading=f.stand.heading;s.x=f.stand.x;s.z=f.stand.z;s.pivot=null;
+    finishParking(s);return;
   }
-  return true;
+  s.heading=flightAngle(s.heading+Math.sign(delta)*.55*Math.min(1,Math.abs(delta)*3)*dt);
+  s.x=pivot.x+f.mainGearZ*Math.sin(s.heading);
+  s.z=pivot.z-f.mainGearZ*Math.cos(s.heading);
 }
 function finishParking(s:VillaFlightState) {
   s.phase='parked'; s.autopilot=false; s.returning=false; s.speed=0; s.throttle=0;
@@ -154,7 +169,7 @@ function finishParking(s:VillaFlightState) {
  * a flare; lifting the origin is not changing horizontal position or heading. */
 function gearDatum(s:VillaFlightState):number {
   let lift=-Infinity;
-  for (const g of skylark.gear) lift=Math.max(lift,g.r-localVector(s,g.x,g.r,g.z).y);
+  for (const g of profile(s).gear) lift=Math.max(lift,g.r-localVector(s,g.x,g.r,g.z).y);
   return FIELD.pavementY+lift;
 }
 function engineTick(s:VillaFlightState,rate:number,dt:number) {
@@ -162,7 +177,7 @@ function engineTick(s:VillaFlightState,rate:number,dt:number) {
   if (rate) s.fanAngle=(s.fanAngle+dt*s.engineSpool*96)%tau;
 }
 function groundTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
-  const f=profile(s),jet=f.id==='skylark';
+  const f=profile(s),jet=f.id!=='willow';
   s.bank=smooth(s.bank,0,4,dt);if (!jet) s.pitch=smooth(s.pitch,0,3.5,dt);s.verticalSpeed=0;s.assist='none';
   let steer=input.bank, pitch=input.pitch, brake=input.brake;
   const aligned=onRunway(s.x,s.z,1.45) && villaFlightAligned(s);
@@ -175,17 +190,20 @@ function groundTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
       const aim={x:CX,z:s.z+direction*18}, error=flightAngle(flightBearing(s,aim)-s.heading);
       steer=limit(error*2.4,-1,1);desiredSpeed=Math.abs(error)>.42 ? 1.4:f.maxSpeed*.97;
       pitch=aligned && s.speed>f.rotation && Math.abs(error)<.14 ? .88:0;
+    } else if (s.pivot) {
+      // The aeroplane has reached its stand and turns on its main gear.
+      pivotTick(s,f,dt);return;
     } else {
       const track=s.returning ? (s.taxiFromNorth?f.taxiNorth:f.taxiSouth) : f.taxiOut;
       const joinDistance=s.dockJoin?flightDistance(s,f.dock):0;
       if (s.dockJoin && joinDistance<.42 && s.speed<.65) s.dockJoin=false;
       const g=s.dockJoin?{...f.dock,s:s.trackS,remaining:joinDistance}:
         flightTrackTarget(track,s,s.trackS,limit(s.speed*.42+.8,.9,4.2));s.trackS=g.s;
-      // On hand-back from the side of the apron, rejoin the painted line BEFORE
-      // moving into its narrower link. A forward look-ahead beyond a concave
+      // On hand-back from the side of the apron, rejoin the painted lane BEFORE
+      // moving into the narrower link. A forward look-ahead beyond a concave
       // pavement corner is not itself a legal way to reach the guide.
-      const rejoin=!jet && !s.returning && s.x<FIELD.apron.maxX && Math.abs(s.z-FIELD.taxiZ)>1.05;
-      const aim=rejoin?{x:Math.min(s.x,FIELD.apron.maxX-2.4),z:FIELD.taxiZ}:g;
+      const rejoin=!s.returning && s.x<FIELD.privateApron.maxX && Math.abs(s.z-f.stand.z)>1.05;
+      const aim=rejoin?{x:s.x,z:f.stand.z}:g;
       const dist=flightDistance(s,aim), error=flightAngle(flightBearing(s,aim)-s.heading);
       const curvature=2*Math.sin(error)/Math.max(.72,dist);
       steer=Math.abs(error)>1.3 ? Math.sign(error):limit(curvature*f.turnRadius,-1,1);pitch=0;
@@ -195,7 +213,10 @@ function groundTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
       if (s.returning) {
         if (runwayToTurn<15 || s.x<RW.minX) s.phase='parking';
         desiredSpeed=Math.min(desiredSpeed,Math.max(0,g.remaining)*1.2);
-        if (g.remaining<(jet?.22:.65) && flightDistance(s,f.stand)<(jet?.29:.55) && s.speed<(jet?.27:.8) && (!jet || s.engineSpool<.02) && atStand(s)) {finishParking(s);return;}
+        // The arrival stops at its stand and turns on the main gear, in place.
+        if (f.pivot && g.remaining<.9 && s.speed<.35) {s.pivot=f.pivot;}
+        else if (!f.pivot && g.remaining<(jet?.22:.65) && flightDistance(s,f.stand)<(jet?.29:.55)
+          && s.speed<(jet?.27:.8) && (!jet || s.engineSpool<.02) && atStand(s)) {finishParking(s);return;}
       } else if (g.remaining<1 && aligned) {s.phase='roll';s.departureHeading=0;}
     }
     s.throttle=chase(s.throttle,limit(desiredSpeed/f.maxSpeed,0,1),dt*1.1);
@@ -237,7 +258,7 @@ function tourTarget(s:VillaFlightState) {
   return posts[limit(s.leg,0,posts.length-1)];
 }
 function airTick(s:VillaFlightState,input:VillaFlightInput,dt:number) {
-  const f=profile(s),jet=f.id==='skylark';
+  const f=profile(s),jet=f.id!=='willow';
   s.airborneSeconds+=dt;s.assist='none';s.groundY=villaFlightSurfaceY(s.x,s.z);
   const above=s.y-s.groundY;
   if (s.phase==='takeoff' && (above>13 || !s.autopilot && s.airborneSeconds>7)) {s.phase='scenic';s.leg=0;}

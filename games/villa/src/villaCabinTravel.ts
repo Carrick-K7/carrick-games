@@ -4,14 +4,14 @@ import { villaCarNavigationLabel, villaCarNavigationStatus, type VillaCarNavigat
 
 /** The cabin has one action, not another permanent shell utility. The hit area
  * is shared by the native control, painted instrument and viewport telemetry. */
-export function villaCabinTravelButton(width:number,height:number,s:number,safe:{right:number;bottom:number;left?:number},touch:boolean,active:boolean,zh:boolean) {
-  // The wheel and real dials occupy the lower middle in portrait. Use the free
-  // strip BETWEEN stick and Exit below the instrument panel, not its glass.
-  const left=(safe.left??0)+135*s,right=width-safe.right-75*s;
-  const lowerSlot=touch && height>width && right-left>=60*s;
-  const w=lowerSlot?Math.min(86*s,right-left):(touch?86:122)*s,h=44*s;
-  return {id:'road-nav', x:lowerSlot?(left+right-w)/2:width-safe.right-w-(touch?16:24)*s,
-    y:height-safe.bottom-(lowerSlot?94:touch?205:68)*s, w,h,
+export function villaCabinTravelButton(width:number,height:number,s:number,safe:{top?:number;right:number;bottom:number;left?:number},touch:boolean,active:boolean,zh:boolean) {
+  // In portrait the steering wheel fills the whole lower band of the screen,
+  // its rim crosses the bottom at every width, so the navigation control joins
+  // the utility row at the top instead of lying across the wheel.
+  const portrait=height>width;
+  const w=(touch?86:122)*s,h=44*s;
+  return {id:'road-nav', x:portrait?(safe.left??0)+12*s:width-safe.right-w-(touch?16:24)*s,
+    y:portrait?(safe.top??0)+68*s:height-safe.bottom-(touch?205:68)*s, w,h,
     label:touch ? (active?(zh?'接管':'Take over'):(zh?'导航':'Navigate')) : (active?(zh?'接管 · G':'Take over · G'):(zh?'车载导航 · G':'Navigate · G'))};
 }
 export function villaCabinTravelSnapshot(vehicle:VillaRoadVehicle,run:VillaRoadTour):VillaCarNavigationSnapshot {

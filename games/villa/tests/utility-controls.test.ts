@@ -393,9 +393,13 @@ describe('Villa responsive input and contextual targets', () => {
     expect(use.hidden).toBe(false); expect(parseFloat(use.style.width)).toBe(62); expect(parseFloat(use.style.height)).toBe(62);
     for (const seated of ['car', 'pickup', 'scooter', 'racing']) {
       game.state.seated = seated;
-      expect(game.buttons().filter(button => ['brake', 'reset-activity'].includes(button.id))).toMatchObject([
-        { id: 'brake', x: 152, y: 417, w: 44, h: 44 }, { id: 'reset-activity', x: 206, y: 417, w: 44, h: 44 },
-      ]);
+      // The road vehicles' steering wheel fills the lower band of a narrow
+      // screen, so their controls join the top row with the utility badges.
+      // The scooter and the racer own no wheel and keep the thumb strip.
+      expect(game.buttons().filter(button => ['brake', 'reset-activity'].includes(button.id))).toMatchObject(
+        seated === 'car' || seated === 'pickup'
+          ? [{ id: 'brake', x: 211, y: 120, w: 44, h: 44 }, { id: 'reset-activity', x: 261, y: 120, w: 44, h: 44 }]
+          : [{ id: 'brake', x: 152, y: 417, w: 44, h: 44 }, { id: 'reset-activity', x: 206, y: 417, w: 44, h: 44 }]);
     }
     game.state.seated = null; game.state.elevator.riding = true;
     expect(game.buttons().filter(button => button.id.startsWith('elevator-'))).toMatchObject([

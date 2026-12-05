@@ -4,15 +4,18 @@ import { VILLA_ROAD_VEHICLES } from '../src/villaFleet.js';
 import { VILLA_ROAD_SIGHT, villaRoadGear, villaRoadView } from '../src/villaRoadSight.js';
 import { villaTerrainOrientation } from '../src/villaEstateLayout.js';
 import { villaCabinTravelButton } from '../src/villaCabinTravel.js';
-import { villaUseCircle } from '../src/villaTouchUi.js';
+import { villaDrivingTouchLayout } from '../src/villaTouchUi.js';
 import { cameraFor, glyphBounds, panelGrid, px, roadFixture, roadSlopes, sizes, v } from './villaRoadSightStudy.js';
 
 const rect=(x:number,y:number,w:number,h:number)=>new THREE.Box2(new THREE.Vector2(x,y),new THREE.Vector2(x+w,y+h));
 function reserveTouch(box:THREE.Box2,w:number,h:number,inset:number) {
-  const safe={left:inset,right:inset,bottom:inset},nav=villaCabinTravelButton(w,h,1,safe,true,true,true),use=villaUseCircle(w,h,1,false,safe);
-  for(const b of [rect(nav.x,nav.y,nav.w,nav.h),...[168,114,60].map(dx=>rect(w-dx-inset,h-151-inset,44,44))])
+  // The painted controls and the stick come from the game's OWN touch layout,
+  // so this study never repeats a position the game has moved.
+  const safe={left:inset,right:inset,bottom:inset},nav=villaCabinTravelButton(w,h,1,safe,true,true,true);
+  const layout=villaDrivingTouchLayout(w,h,1,{top:0,right:inset,bottom:inset,left:inset},true);
+  for(const b of [rect(nav.x,nav.y,nav.w,nav.h),...layout.buttons.map(b=>rect(b.x,b.y,b.w,b.h))])
     expect(box.intersectsBox(b),'head unit under a painted touch button').toBe(false);
-  for(const [x,y,r] of [[78+inset,h-78-inset,52],[use.x,use.y,use.radius]])
+  for(const [x,y,r] of [[layout.stick.x,layout.stick.y,52],[layout.use.x,layout.use.y,layout.use.radius]])
     expect(box.distanceToPoint(new THREE.Vector2(x,y)),'joystick/exit over the panel').toBeGreaterThan(r);
 }
 const report=!!process.env.VILLA_ROAD_SIGHT_REPORT;
@@ -23,7 +26,7 @@ describe.each(VILLA_ROAD_VEHICLES)('%s physical driver visibility',id=>{
   // Survey physical millimetre datums independently of the two moving readout selectors. Identical coverage
   // pattern on the old and new builds: 145 points inside a digital lens or 97 on each full analog dial face.
   beforeAll(()=>{f=roadFixture(id);sheet=f.roadMeshes.find(m=>m.userData.roadReadouts)!;
-    grid=id==='car'?panelGrid(false,[.430],1.046,.632,.16,0,.142,.031):id==='pickup'?panelGrid(true,[.693,.347],1.430,.950,.13,0,.072,.072):
+    grid=id==='car'?panelGrid(false,[.430],1.046,.632,.16,0,.142,.031):id==='pickup'?panelGrid(true,[.700,.340],1.430,.950,.13,0,.0659,.0659):
       panelGrid(false,[.508],1.236,.587,.19,.015,.156,.038);});
   afterAll(()=>f.dispose());
   const cam=(w=896,h=560)=>cameraFor(villaRoadView(id,f.state,f.state.yaw+Math.PI,s.pitch),w,h);
@@ -40,8 +43,8 @@ describe.each(VILLA_ROAD_VEHICLES)('%s physical driver visibility',id=>{
     home();expect(grid).toHaveLength(id==='pickup'?194:145);const slopes=roadSlopes();
     expect(Math.tan(villaTerrainOrientation(slopes[0].x,slopes[0].z,slopes[0].yaw).pitch)*Math.tan(villaTerrainOrientation(slopes[1].x,slopes[1].z,slopes[1].yaw).pitch)).toBeLessThan(-.0016);
     const envelope=grid.slice();
-    if(id==='pickup')for(const cx of [.693,.347])for(let a=0;a<36;a++){
-      const y=.094*Math.sin(a*Math.PI/18);envelope.push(v(cx+.094*Math.cos(a*Math.PI/18),1.430+y,.942+.13*y));
+    if(id==='pickup')for(const cx of [.700,.340])for(let a=0;a<36;a++){
+      const y=.086*Math.sin(a*Math.PI/18);envelope.push(v(cx+.086*Math.cos(a*Math.PI/18),1.430+y,.942+.13*y));
     }
     for(const [stage,pose] of [f.spec.create(),...slopes].entries()){
       Object.assign(f.state,pose,{speed:88/3.6,steering:0});f.update();const camera=cam();
@@ -53,7 +56,7 @@ describe.each(VILLA_ROAD_VEHICLES)('%s physical driver visibility',id=>{
         lit('speed',camera);lit('gear',camera);
         if(id==='pickup'){
           const angle=(-134+88*268/140)*Math.PI/180,bearing=Math.PI-Math.round(pose.yaw*180/Math.PI)*Math.PI/180;
-          for(const [cx,a] of [[.693,angle],[.347,bearing]])for(const r of [.032,.056]){
+          for(const [cx,a] of [[.700,angle],[.340,bearing]])for(const r of [.030,.052]){
             const y=r*Math.cos(a),p=f.root.localToWorld(v(cx-r*Math.sin(a),1.430+y,.9491+.13*y));
             expect(f.cast(camera.position,p.sub(camera.position).normalize())[0]?.object.name).toBe('speed-and-bearing-pointers');
           }

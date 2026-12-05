@@ -15,7 +15,9 @@ export const retreatViews = [
   ['tea-infusion',-17.68,0,-14.56,-18.45,-15.83,-.60,'tea-room-pour'],
   ['brook-squirrel',-13.52,0,-45.16,-12.05,-47.25,-.155,'crouch',null,null,5.7],
   ['shoal-downstream',19.62,-.049,-33.0,19.50,-35.15,-.48,'crouch'],
-  ['private-stand',1027.6,.84,48.3,1017,35,.001],
-  ['willow-cockpit',1017,.84,37.2,1040,35,0,'flight-stand'],
-  ['willow-scenic-pass',1017,.84,37.2,1040,35,0,'flight-tour'],
+  // The private apron: the tourer's door on its own stand, and the field's
+  // own runway centre line. The old survey's 1017/35/1040 are retired.
+  ['private-stand',1035,.84,119,1046.13,132.2,.001],
+  ['willow-cockpit',1046.13,.84,132.2,1171.5,130,0,'flight-stand'],
+  ['willow-scenic-pass',1046.13,.84,132.2,1171.5,130,0,'flight-tour'],
 ];

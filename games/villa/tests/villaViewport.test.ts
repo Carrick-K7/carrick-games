@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { villaUseCircle } from '../src/villaTouchUi.js';
+import { villaDrivingTouchLayout, villaUseCircle } from '../src/villaTouchUi.js';
 import { villaRendererSize } from '../src/villaScene.js';
 import { VillaGame } from '../src/villa.js';
 import { computeShellReserve, rectsOverlap, type HudRect } from '@carrick/game-sdk/layout';
@@ -73,7 +73,8 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
 
   it('keeps flight and badminton touch controls apart from Use, the shell and one another across supported viewports',()=>{
     for(const {width,height,safe} of VIEWPORTS)for(const mode of ['plane','jet','badminton'] as const){
-      const controls=hud(width,height,safe,true,false,false,mode).buttons(), use=villaUseCircle(width,height,1,false,safe);
+      const layout=villaDrivingTouchLayout(width,height,1,{top:safe.top,right:safe.right,bottom:safe.bottom,left:safe.left},mode!=='badminton');
+      const controls=hud(width,height,safe,true,false,false,mode).buttons(), use=layout.use;
       const expected=mode==='badminton'?['badminton-end']:['flight-ap','flight-power-down','flight-power-up','brake'];
       expect(controls.map(b=>b.id)).toEqual(['map','terminal',...expected]);
       for(const b of controls){expect(b.w).toBeGreaterThanOrEqual(44);expect(b.h).toBeGreaterThanOrEqual(44);
@@ -90,12 +91,18 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
       const jet=hud(width,height,safe,true,false,false,'jet').buttons();
       for(const b of jet.filter(b=>!['map','terminal'].includes(b.id)))expect(b.y+b.h).toBeLessThan(.50*height);
       const road=hud(width,height,safe,true,false,false,'car').buttons(),nav=road.find(b=>b.id==='road-nav')!;
-      expect(nav.y).toBeGreaterThan(.76*height);expect(nav.x).toBeGreaterThan(78+51+safe.left);
+      // In portrait the steering wheel fills the lower band of a narrow screen,
+      // so the navigation control joins the jet's flight controls in the top
+      // half: it may not lie across the wheel, and it may not touch the stick.
+      expect(nav.y+nav.h).toBeLessThan(.50*height);
+      const layout=villaDrivingTouchLayout(width,height,1,{top:safe.top,right:safe.right,bottom:safe.bottom,left:safe.left},true);
+      expect(rectsOverlap(nav,{x:layout.stick.x-51,y:layout.stick.y-51,w:102,h:102})).toBe(false);
     }
   });
   it('the native cabin navigation hitbox fits beside driving controls, not over the shell or native Exit',()=>{
     for(const {width,height,safe} of VIEWPORTS)for(const touch of [false,true]){
-      const buttons=hud(width,height,safe,touch,false,false,'car').buttons(),nav=buttons.find(b=>b.id==='road-nav')!,circle=villaUseCircle(width,height,1,false,safe);
+      const layout=villaDrivingTouchLayout(width,height,1,{top:safe.top,right:safe.right,bottom:safe.bottom,left:safe.left},true);
+      const buttons=hud(width,height,safe,touch,false,false,'car').buttons(),nav=buttons.find(b=>b.id==='road-nav')!,circle=layout.use;
       expect(buttons.find(b=>b.id==='map')?.label).not.toMatch(/[123]F/); // road elevation is not a storey
       expect(nav.w).toBeGreaterThanOrEqual(44);expect(nav.h).toBeGreaterThanOrEqual(44);
       expect(nav.x).toBeGreaterThanOrEqual(safe.left);expect(nav.y).toBeGreaterThanOrEqual(safe.top);

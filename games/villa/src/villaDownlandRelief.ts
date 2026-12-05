@@ -1,7 +1,6 @@
 import { brookIndex, excavateBrookValley, VILLA_BROOK_STATIONS } from './villaBrookSurvey.js';
 import { brookTriangleY, surveyBrookLand, VILLA_BROOK_TURF, villaBrookTurfHeight } from './villaBrookLandscape.js';
-import { VILLA_AIRFIELD, villaAirfieldPavementContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
-import { villaExecutivePavementContains, villaExecutiveWalkContains } from './villaExecutiveApron.js';
+import { VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, VILLA_APRON_SERVICE_Y, villaAirfieldPavementContains, villaPrivateApronContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
 import { villaAirportApproachContains, villaAirportApproachEdgeDistance, villaAirportRoadbedHeight } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_BOUNDS as estate, villaEstateContains, villaTerrainGroundHeight, villaTerrainHeight } from './villaEstateLayout.js';
 
@@ -149,15 +148,21 @@ export function villaHomeDownsSurvey():VillaGrassSurvey {
 }
 /** Safe flight box is INSET from the rendered horizon; it is not a clipping
  * rectangle for scenery. There is at least 3.2 km of land beyond any side. */
-export const VILLA_FLIGHT_LAND_BOUNDS={minX:-440,maxX:1500,minZ:-850,maxZ:650} as const;
-export const VILLA_REGION_MESH_BOUNDS={minX:-11000,maxX:12000,minZ:-4100,maxZ:4100} as const;
+export const VILLA_FLIGHT_LAND_BOUNDS={minX:-440,maxX:1500,minZ:-850,maxZ:1300} as const;
+export const VILLA_REGION_MESH_BOUNDS={minX:-11000,maxX:12000,minZ:-4100,maxZ:4600} as const;
 // A few very distant lateral stations carry the valley out of the full flight
 // frustum, including an ultra-wide corner (far measures view Z, not radius).
 const regionXs=[VILLA_REGION_MESH_BOUNDS.minX,-9200,-7400,-5800,...stations(-4200,[[-750,460],[-330,125],[275,85],[950,29],[1115,23],[1610,45],[4800,330]]),6200,7800,9700,VILLA_REGION_MESH_BOUNDS.maxX];
-const regionZs=stations(-4100,[[-1280,380],[-600,120],[-315,55],[100,45],[260,18],[710,56],[4100,355]]);
+const regionZs=stations(-4100,[[-1280,380],[-600,120],[-315,55],[100,45],[260,18],[710,56],[4600,355]]);
 export function villaRegionalGrassSurvey():VillaGrassSurvey {
   if(region)return region;
   const {runway:r,apron:a}=VILLA_AIRFIELD;
+  // One earthwork carries the whole field: the public apron, the private
+  // apron, the taxiway and the runway. Its southern tail still reaches past
+  // the runway's south threshold, where the eastern fold rises, so the flat
+  // bench has to cover the last connector or that slab is buried in the
+  // hillside.
+  const bench={minX:a.minX-24,maxX:r.maxX+22,minZ:r.minZ-50,maxZ:r.maxZ+20};
   return region=grid(regionXs,regionZs,(x,z)=>{
     // A hidden overlap, not a coplanar patch at the edge of the historic turf.
     const apronMargin=Math.max(Math.abs(x-cx),Math.abs(z-cz));
@@ -177,7 +182,7 @@ export function villaRegionalGrassSurvey():VillaGrassSurvey {
       +crease(z+1249+58*Math.cos(x/198),154,48+17*Math.sin(x/211));
     // Flatten BOTH threshold approaches, not just the terminal centre. A
     // genuine low meadow continues under the asphalt and the bench earthworks.
-    const field=Math.hypot(Math.max(0,a.minX-24-x,x-r.maxX-22),Math.max(0,r.minZ-50-z,z-r.maxZ-20));
+    const field=Math.hypot(Math.max(0,bench.minX-x,x-bench.maxX),Math.max(0,bench.minZ-z,z-bench.maxZ));
     const alley=Math.abs(x-(r.minX+r.maxX)/2), final=Math.max(easeDowns(38,193,alley),easeDowns(205,475,Math.max(r.minZ-z,z-r.maxZ)));
     const dist= villaAirportApproachEdgeDistance(x,z,160), verge=easeDowns(32,142,dist);
     const bed=villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight)-.96;
@@ -234,10 +239,12 @@ export function villaBrookedGroundHeight(x:number,z:number){
  * snow massif are obstacles, not alternative landing surfaces. */
 export function villaFlightGroundHeight(x:number,z:number):number {
   if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
-  if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z)||villaExecutivePavementContains(x,z)||villaExecutiveWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
+  if(villaPrivateApronContains(x,z))return VILLA_APRON_SERVICE_Y;
+  if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
   if(villaEstateContains(x,z))return villaTerrainHeight(x,z);
   if(villaAirportApproachContains(x,z,0,true))return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
   const {apron,runway}=VILLA_AIRFIELD;
-  const bench=x>=apron.minX-1.3&&x<=runway.maxX+5.3&&z>=runway.minZ-8&&z<=runway.maxZ+8?VILLA_AIRFIELD.benchY:-Infinity;
-  return Math.max(bench,villaBrookedGroundHeight(x,z));
+  const bench=VILLA_AIRFIELD_BENCH;
+  const onBench=x>=bench.minX&&x<=bench.maxX&&z>=bench.minZ&&z<=bench.maxZ?VILLA_AIRFIELD.benchY:-Infinity;
+  return Math.max(onBench,villaBrookedGroundHeight(x,z));
 }

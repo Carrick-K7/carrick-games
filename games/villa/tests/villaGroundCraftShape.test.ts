@@ -77,7 +77,8 @@ describe('folded terrain, timber joints, rocks and canvas sections', () => {
     const scene=fixture();addVillaRollingDowns(scene);addVillaRegionalGround(scene);scene.updateMatrixWorld(true);
     const soil=meshes(scene).filter(m=>m.name!=='regional field-edge coppices');
     const {terminal:t,runway:r,pavementY}=VILLA_AIRFIELD,cx=(r.minX+r.maxX)/2;
-    const historic=[...VILLA_AIRFIELD_STANDS,t,{x:cx,z:-65},{x:cx,z:83}].map(p=>({x:p.x-shift,z:p.z}));
+    // The historic targets stay on the ORIGINAL runway centre line: they are the points the six old eyes must never see, whatever the field becomes.
+    const historic=[...VILLA_AIRFIELD_STANDS,t,{x:1040.8,z:-65},{x:1040.8,z:83}].map(p=>({x:p.x-shift,z:p.z}));
     const current=[...VILLA_AIRFIELD_STANDS,t,{x:cx,z:r.minZ+5},{x:cx,z:r.maxZ-4}];
     const ray=(x:number,y:number,z:number,p:{x:number;z:number})=>{const eye=new THREE.Vector3(x,y,z),d=new THREE.Vector3(p.x,pavementY,p.z).sub(eye),len=d.length();return new THREE.Raycaster(eye,d.normalize(),0,len).intersectObjects(soil,false);};
     // The original six eyes and six targets remain exactly where they were.

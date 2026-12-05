@@ -3,6 +3,7 @@ import { PLAYER_RADIUS, POOL, villaSupportAt, type VillaCollider, type VillaPosi
 import { villaStreamContains, villaStreamIntersectsPolygon } from './villaStream.js';
 import { VILLA_ESTATE_BOUNDS, villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainAnchor, villaTerrainBounds, villaTerrainHeight, villaTerrainOrientation, villaVehicleLandFits } from './villaEstateLayout.js';
 import { villaAirportApproachContains, villaAirportGateStandingCapFits } from './villaAirportApproachLayout.js';
+import { villaPrivateApronContains } from './villaPrivateApron.js';
 
 export interface VillaDrivingState {
   x: number; z: number; yaw: number; speed: number; steering: number;
@@ -84,7 +85,8 @@ export function villaVehicleGroundClear(x: number, z: number, height: number, ra
   // Only dismount/standing probes have radius; their whole route may use the
   // narrow shoulder. Wheels and body edges may not drive off the asphalt.
   if (!villaEstateContains(x, z, radius)) return villaAirportApproachContains(x,z,radius,radius>0)
-    || villaAirportGateStandingCapFits(x,z,radius,VILLA_ESTATE_BOUNDS.maxZ);
+    || villaAirportGateStandingCapFits(x,z,radius,VILLA_ESTATE_BOUNDS.maxZ)
+    || villaPrivateApronContains(x,z,radius);
   if (villaPondContains(x, z, radius) || villaStreamContains(x, z, radius)) return false;
   const probes = radius ? [[0, 0], [-radius, -radius], [-radius, radius], [radius, -radius], [radius, radius]] : [[0, 0]];
   return probes.every(([dx, dz]) => {

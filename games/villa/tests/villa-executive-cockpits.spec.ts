@@ -17,11 +17,22 @@ test.describe('actual cockpit with touch and normal utility controls', () => {
           for(const [kind,ink] of [['speed',r.speed],['gear',r.gear]] as const){
             expect(ink,`${car}: no physical ${kind}`).toBeTruthy();expect(ink!.clear,`${car} ${kind}: ${JSON.stringify(ink)}`).toBeGreaterThanOrEqual(.95);
             const [x,y,X,Y]=ink!.box;expect(Math.min(x,y,r.size[0]!-X,r.size[1]!-Y)).toBeGreaterThan(0);
-            expect(ink!.height).toBeGreaterThanOrEqual(9);expect(ink!.lumaSpan).toBeGreaterThan(45);
+            // A readout has to be READ, not merely present: the same property as the old
+            // 9 px floor, re-derived from the screen it is drawn on (5 % of the viewport
+            // height; the pre-fix pickup measured 4.6 %).
+            expect(ink!.height,`${car} ${kind}: ${ink!.height.toFixed(1)} px`).toBeGreaterThanOrEqual(r.size[1]!*.05);
+            expect(ink!.lumaSpan).toBeGreaterThan(45);
+            // Neither the steering wheel nor the cabin may hide a readout.
+            expect(Object.keys(ink!.reasons).filter(k=>/steering|cabin|instrument|wheel/i.test(k)),`${car} ${kind}: ${JSON.stringify(ink!.reasons)}`).toEqual([]);
           }
           expect(r.gear!.literal).toBe(r.pose.handbrake?'P':r.pose.speed<-.05?'R':'D');
           expect(r.speed!.literal).toBe(String(Math.round(Math.abs(r.pose.speed)*3.6)));
           expect(r.roadClear,`${car}: blocked targets at 12, 20, 32 m: ${JSON.stringify(r.roadBlocked)}`).toBeGreaterThanOrEqual(6);
+          // The road ahead is a BAND, not nine points on the horizon: the dashboard and the
+          // instrument binnacle may not eat it (the pre-fix sedan measured 10.1 %).
+          expect(r.roadBand.px,`${car}: only ${r.roadBand.px.toFixed(1)} px of road ahead`).toBeGreaterThanOrEqual(r.size[1]!*.13);
+          // And no part of the car's own furniture may lie across the lane ahead.
+          expect(r.roadGrid.cockpitClear,`${car}: the cabin covers the lane: ${JSON.stringify(r.roadGrid.cockpitBlocked)}`).toBeGreaterThanOrEqual(16);
         };
         clear(standing);await chooseRoadRoute(page,'estate',true);await rideTo(page,car,'bend');const bend=await surveyRoad(page,car);clear(bend);
         expect(bend.speed!.signature).not.toBe(standing.speed!.signature);expect(Math.abs(bend.pose.steering)).toBeGreaterThan(.16);
