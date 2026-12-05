@@ -33,15 +33,7 @@ const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
 
 /** Inline 16 px stroke icons; no icon dependency and no text inside the SVG. */
 const ICONS = {
-  play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/>',
-  follow: '<path d="M3 7h11v10H3z"/><path d="M14 10l6-3v10l-6-3"/>',
-  street: '<path d="M3 21h18"/><path d="M6 21V9l5-3 5 3v12"/><path d="M9 13h4M9 17h4"/>',
-  overview: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c3 3 3 13 0 16"/><path d="M12 4c-3 3-3 13 0 16"/>',
-  auto: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4v5.8M5.5 15.4l4.3-2.3M18.5 15.4l-4.3-2.3"/>',
-  manual: '<path d="M8 13V6a1.8 1.8 0 0 1 3.6 0v6"/><path d="M11.6 12V5a1.8 1.8 0 0 1 3.6 0v7"/><path d="M15.2 12V7a1.8 1.8 0 0 1 3.6 0v8.5A6.5 6.5 0 0 1 12 22h-1.2a6 6 0 0 1-4.6-2.2L4 16.4a1.9 1.9 0 0 1 2.9-2.4L8 15.6"/>',
-  quality: '<path d="M4 7h9M18 7h2M4 12h4M12 12h8M4 17h9M18 17h2"/><circle cx="15.5" cy="7" r="2"/><circle cx="9.5" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/>',
-  reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
   camera: '<path d="M3 7h4l2-2.5h6L17 7h4v12H3z"/><circle cx="12" cy="13" r="3.2"/>',
   eye: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>',
@@ -215,7 +207,7 @@ export class BusControls {
             <svg class="im-turn-arrow" data-im="turn-left" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 7 12l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <svg class="im-turn-arrow" data-im="turn-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <!-- 右下操作栏：唯一两块深色玻璃之一；可收起 -->
+          <!-- 右下操作栏：白底深字 + 发丝线；可收起 -->
           <section class="ops-dock glass" data-im="ops" aria-label="车辆操作">
             <button type="button" class="ops-cell" data-ops="mode" aria-pressed="false">
               <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.8 1.8 0 0 1 3.6 0v6"/><path d="M11.6 12V5a1.8 1.8 0 0 1 3.6 0v7"/><path d="M15.2 12V7a1.8 1.8 0 0 1 3.6 0v8.5A6.5 6.5 0 0 1 12 22h-1.2a6 6 0 0 1-4.6-2.2L4 16.4a1.9 1.9 0 0 1 2.9-2.4L8 15.6"/></svg>
@@ -238,10 +230,10 @@ export class BusControls {
               <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </button>
           </section>
-          <!-- 右上小地图：线路示意；唯一两块深色玻璃之二；可收起 -->
+          <!-- 右上小地图：冻结线路的真实走向；白底深字；可收起 -->
           <section class="im-map glass" data-im="map" aria-label="小地图">
             <div class="im-map-head">
-              <span class="im-map-title"><span data-im="map-title">线路</span><span class="im-map-kind">线路示意</span></span>
+              <span class="im-map-title"><span data-im="map-title">线路</span><span class="im-map-kind">实际线路</span></span>
               <button type="button" class="im-map-collapse" data-im="map-collapse" aria-label="收起小地图" aria-expanded="true">
                 <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
               </button>
@@ -434,7 +426,7 @@ export class BusControls {
               <h3>新控件</h3>
               <div class="help-new-grid">
                 <div><b>车辆操作栏</b><p>右下：手动 / 自动、前门、中门、转向灯（左 → 右 → 关循环）；点按切换，右下角箭头收起。</p></div>
-                <div><b>小地图</b><p>右上：线路示意、已行 / 剩余与当前车位；点按右上角箭头收起。</p></div>
+                <div><b>小地图</b><p>右上：线路真实走向、已行 / 剩余与当前车位；点按右上角箭头收起。</p></div>
               </div>
             </section>
             <p class="help-foot">键位固定；视角灵敏度与拖拽环视在「设置 → 操作」中调整。</p>
