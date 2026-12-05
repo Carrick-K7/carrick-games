@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { openVillaFixturePage } from './villaBrowserHost.ts';
 import { VILLA_AIRPORT_DROPOFF, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_CONNECTOR_Z, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_TAXI_BACK, VILLA_PRIVATE_TAXI_OUT, VILLA_PRIVATE_WALK, VILLA_TAXIWAY_CENTRE_X } from '../src/villaAirfieldLayout.js';
 import { VILLA_FLIGHT_RUNWAY_X } from '../src/villaFlightRoute.js';
+import { villaDrivingTouchLayout } from '../src/villaTouchUi.js';
 
 type Aircraft = { x:number; y:number; z:number; heading:number; bank:number; pitch:number; steer:number; speed:number; throttle:number; groundY:number; verticalSpeed:number; airborne:boolean; autopilot:boolean; flights:number; landings:number; phase:string; distance:number; engineSpool:number };
 export type FlightKey = 'w'|'s'|'a'|'d'|'ArrowUp'|'ArrowDown'|'Space';
@@ -112,7 +113,11 @@ export async function leaveRoadCar(page: Page, car: RoadCar, touch: boolean) {
  * Actual composited pixels vs the game's cached world frame catch canvas HUD overlays,
  * including the joystick which has no DOM button. No second scene pass or ID materials. */
 export async function surveyRoad(page: Page, car: RoadCar) {
-  return page.evaluate(car => {
+  // The stick's resting place comes from the game's OWN touch layout, so the
+  // survey never repeats a position the game has moved.
+  const size = page.viewportSize() ?? { width: 320, height: 568 };
+  const layout = villaDrivingTouchLayout(size.width, size.height, 1, { top: 0, right: 0, bottom: 0, left: 0 }, true);
+  return page.evaluate(({ car, stick }) => {
     const { g, math, draw } = (window as any).sight; draw();
     const cm = g.scene.camera, root = g.scene.scene.getObjectByName('villa-'+(car==='car'?'vehicle':car));
     if (!root || g.state.seated!==car || g.immersive || g.mapOpen || g.terminal?.visible) throw Error('Missing occupied, normal-HUD cockpit');
@@ -197,6 +202,23 @@ export async function surveyRoad(page: Page, car: RoadCar) {
         const mid=x.clone().add(y).add(z).multiplyScalar(1/3);if(mid.distanceTo(center)<.097 && Math.abs(normal.dot(mid.clone().sub(center)))<.0035){centers.push(mid);corners.push(x.clone(),y.clone(),z.clone());} });
       return summary(centers,corners);
     };
+    // The steering wheel's own projection. A painted touch control may not lie
+    // over it: the ray stops at the first opaque surface, so a control over the
+    // wheel's hole reads as clear and a control over the rim does not.
+    const wheelGroup=root.getObjectByName((car==='car'?'vehicle':car)+'-steering-wheel');
+    const wheelMeshes:any[]=[];wheelGroup?.traverseVisible((m:any)=>{if(m.isMesh&&m.material.visible!==false&&!(m.material.transparent&&m.material.opacity<.75))wheelMeshes.push(m);});
+    const wheelRay=new math.Raycaster(),wheelDelta=new V();
+    const coversWheel=(px:number,py:number)=>{const n=new V((px/W)*2-1,-((py/H)*2-1),.5).unproject(cm);
+      wheelDelta.subVectors(n,eye).normalize();wheelRay.set(eye,wheelDelta);wheelRay.near=.01;wheelRay.far=40;
+      return !!wheelRay.intersectObjects(wheelMeshes,false)[0];};
+    const coverOf=(x:number,y:number,w:number,h:number)=>{let n=0;for(let px=x+2;px<x+w-1;px+=3)for(let py=y+2;py<y+h-1;py+=3)if(coversWheel(px,py))n++;return n;};
+    const domUse=document.querySelector('button[data-villa-use]') as HTMLElement|null;
+    const useRect=domUse&&!domUse.hidden?domUse.getBoundingClientRect():null;
+    const stickCover=(()=>{let n=0;for(let px=stick.x-51;px<=stick.x+51;px+=3)for(let py=stick.y-51;py<=stick.y+51;py+=3){
+      if(Math.hypot(px-stick.x,py-stick.y)>51)continue;if(coversWheel(px,py))n++;}return n;})();
+    const wheelCover=[...buttons.map(b=>({id:b.id,cover:coverOf(b.x,b.y,b.w,b.h)})),
+      ...(useRect&&useRect.width>1?[{id:'use',cover:coverOf(useRect.left-rect.left,useRect.top-rect.top,useRect.width,useRect.height)}]:[]),
+      {id:'stick',cover:stickCover}];
     const carState={...g.roadState(car)},course=[];
     for(const z of [12,20,32])for(const x of [-1.4,0,1.4]) { const p=root.localToWorld(new V(x,.08,z));course.push(sample(p)); }
     // NEW: the road the driver can actually see. The lane centre is the driver's own
@@ -227,8 +249,8 @@ export async function surveyRoad(page: Page, car: RoadCar) {
       camera:{...g.view(),fov:cm.fov,aspect:cm.aspect,world:cm.position.toArray(),q:cm.quaternion.toArray()},frame:g.scene.renderer.info.render.frame,
       roadClear:course.filter(s=>!s.blocker&&!s.clipped&&!s.hud&&!s.native).length,roadRays:course.length,
       roadBlocked:course.map(p=>p.blocker??(p.clipped?'off-screen':p.hud||p.native?'HUD':null)),
-      speed:ink(speed,'speed'),gear:ink(gear,'gear'),pointers:ink(pointer),dialSpeed:dialInk(0),dialBearing:dialInk(1) };
-  },car);
+      speed:ink(speed,'speed'),gear:ink(gear,'gear'),pointers:ink(pointer),dialSpeed:dialInk(0),dialBearing:dialInk(1),wheelCover };
+  },{car,stick:layout.stick});
 }
 
 const wrap = (r:number) => Math.atan2(Math.sin(r),Math.cos(r));

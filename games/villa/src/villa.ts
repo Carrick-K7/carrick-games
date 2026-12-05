@@ -22,7 +22,7 @@ import { advanceVillaPets, createVillaPets, feedVillaPet, wakeVillaPet, nearestV
 import { VILLA_FAUCET } from './villaFaucet.js';
 import { VILLA_TEA_BAR } from './villaTeaBar.js';
 import { createVillaUseButton } from './villaUseButton.js';
-import { villaUseCircle, wrapVillaTouchHint } from './villaTouchUi.js';
+import { villaDrivingTouchLayout, villaUseCircle, wrapVillaTouchHint } from './villaTouchUi.js';
 import { SHELL_BUTTON_MARGIN, SHELL_CLUSTER_WIDTH } from '@carrick/game-sdk/layout';
 import { createVillaHome, advanceVillaHome, cycleVillaTimeOfDay, setVillaTimeOfDay, setVillaHomeMode, setVillaHomeMinute, setVillaWeather, setVillaRoomLight, setVillaAllLights, setVillaLookSensitivity, type VillaHomeState } from './villaHome.js';
 import { createVillaTerminal, type VillaTerminal, type VillaTerminalSnapshot } from './villaTerminal.js';
@@ -462,7 +462,7 @@ export class VillaGame extends BaseGame {
   }
 
   private syncUseButton() {
-    const circle = villaUseCircle(this.width, this.height, this.uiScale(), this.state.snookerActive, this.safe());
+    const circle = this.useCircle();
     const target = this.hotspot(), zh = this.isZhLang();
     const label = this.state.seated==='jet-cabin'?this.cabinUse(zh):this.state.seated==='jet'?(zh?'离开公务机驾驶座':'Leave the jet pilot seat'):this.state.seated==='grand-jet-cabin'?this.grandCabinUse(zh):this.state.seated==='grand-jet'?(zh?'离开公务机驾驶座':'Leave the grand jet pilot seat'):this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||villaBadmintonGuidance(this.state.badminton,this.position,zh)):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit')
       : target ? `${zh ? '互动' : 'Use'}: ${zh ? target.zh : target.name}` : (zh ? '互动：靠近可互动的物品' : 'Use: move closer to an interactive object');
@@ -634,6 +634,18 @@ export class VillaGame extends BaseGame {
   }
 
   private drivingSeat(): boolean { return isVillaPilotSeat(this.state.seated) || isVillaRoadVehicle(this.state.seated) || this.state.seated === 'racing' || this.state.seated === 'scooter'; }
+  /** The touch layout of the current seat: the stick, the Exit circle and the
+   * painted driving buttons. A seat that owns a wheel keeps its controls clear
+   * of that wheel: in portrait the wheel fills the lower band of the screen. */
+  private drivingTouch() {
+    const driving = isVillaPilotSeat(this.state.seated) || isVillaRoadVehicle(this.state.seated);
+    return villaDrivingTouchLayout(this.width, this.height, this.uiScale(), this.safe(), driving);
+  }
+  /** The Exit circle. The snooker table keeps its own compact circle. */
+  private useCircle() {
+    const s = this.uiScale(), safe = this.safe();
+    return this.state.snookerActive ? villaUseCircle(this.width, this.height, s, true, safe) : this.drivingTouch().use;
+  }
   /** Declarative dispatch per road vehicle via VILLA_ROAD_SPECS. */
   private roadSpec(id: VillaRoadVehicle) { return VILLA_ROAD_SPECS[id]; }
   private roadLimits(id: VillaRoadVehicle) { return VILLA_ROAD_SPECS[id].limits; }
@@ -1307,6 +1319,7 @@ export class VillaGame extends BaseGame {
   private buttons(): Button[] {
     const s = this.uiScale(), zh = this.isZhLang(), safe = this.safe();
     const top = (this.compactHud() ? 12 : 22) + safe.top;
+    const layout = this.drivingTouch();
     const buttons = this.utilityButtons();
     if (this.immersive) return buttons;
     if (isVillaRoadVehicle(this.state.seated)) buttons.push(this.cabinNavButton());
@@ -1332,7 +1345,10 @@ export class VillaGame extends BaseGame {
     if (this.touchMode && !this.inElevator()) {
       const actions = this.drivingSeat() ? [['brake', zh ? '手刹' : 'HB'], ['reset-activity', zh ? '复位' : 'Reset']]
         : this.state.seated ? [] : [['crouch', zh ? '蹲' : 'C'], ['jump', zh ? '跳' : 'Jump']];
-      actions.forEach(([id, label], i) => buttons.push({ id, label, x: this.width - (this.state.seated ? 168 - i * 54 : 170 - i * 52) * s - safe.right, y: this.height - (this.state.seated ? 151 : 93) * s - safe.bottom, w: 44 * s, h: 44 * s }));
+      actions.forEach(([id, label], i) => buttons.push({ id, label,
+        x: layout.portrait ? layout.buttons[i]!.x : this.width - (this.state.seated ? 168 - i * 54 : 170 - i * 52) * s - safe.right,
+        y: layout.portrait ? layout.buttons[i]!.y : this.height - (this.state.seated ? 151 : 93) * s - safe.bottom,
+        w: 44 * s, h: 44 * s }));
     }
     if (this.touchMode && (isVillaRoadVehicle(this.state.seated) || this.state.seated === 'racing' || this.state.relaxSeatId === 'chair-pc'
       || (!this.state.seated && (isVillaRoadVehicle(target) || target === 'media' || target === 'camping-chair' || target === 'chair-pc')))) {
@@ -1340,7 +1356,7 @@ export class VillaGame extends BaseGame {
       const camp = target === 'camping-chair', pc = target === 'chair-pc' || this.state.relaxSeatId === 'chair-pc';
       const label = zh ? (camp ? (this.state.outdoor.camping.carried ? '放下' : '搬起') : pc ? '电源' : door ? '车门' : '信号')
         : (camp ? (this.state.outdoor.camping.carried ? 'Place' : 'Carry') : pc ? 'Power' : door ? 'Door' : 'Input');
-      buttons.push({ id: 'secondary', x: this.width - 60 * s - safe.right, y: this.height - 151 * s - safe.bottom, w: 44 * s, h: 44 * s, label });
+      buttons.push({ id: 'secondary', x: layout.buttons[2]!.x, y: layout.buttons[2]!.y, w: 44 * s, h: 44 * s, label });
     }
     if (this.inElevator()) {
       const w = (this.touchMode ? 46 : 64) * s, gap = 8 * s;
@@ -2036,7 +2052,7 @@ export class VillaGame extends BaseGame {
     const button = this.buttons().find(b => this.hit(point, b));
     if (button) { this.activate(button.id); return true; }
     if (this.touchMode && !this.immersive) {
-      const s = this.uiScale(), circle = villaUseCircle(this.width, this.height, s, this.state.snookerActive, this.safe());
+      const s = this.uiScale(), circle = this.useCircle();
       if (Math.hypot(point.x - circle.x, point.y - circle.y) < circle.radius + 2 * s) { this.use(); return true; }
     }
     return false;
@@ -2224,7 +2240,7 @@ export class VillaGame extends BaseGame {
     ctx.textAlign = 'center';
     if (this.touchMode) {
       if (!this.state.snookerActive && (!this.state.seated || this.drivingSeat() || this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin')) {
-      const origin = this.joystick?.origin ?? { x: 78 * s + safe.left, y: this.height - 78 * s - safe.bottom };
+      const origin = this.joystick?.origin ?? this.drivingTouch().stick;
       ctx.strokeStyle = 'rgba(255,251,236,.45)'; ctx.lineWidth = 1.5 * s; ctx.fillStyle = 'rgba(29,35,31,.20)';
       ctx.beginPath(); ctx.arc(origin.x, origin.y, 51 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       let dx = (this.joystick?.point.x ?? origin.x) - origin.x, dy = (this.joystick?.point.y ?? origin.y) - origin.y;
@@ -2232,7 +2248,7 @@ export class VillaGame extends BaseGame {
       ctx.fillStyle = 'rgba(255,251,236,.45)'; ctx.beginPath(); ctx.arc(origin.x + dx, origin.y + dy, 20 * s, 0, Math.PI * 2); ctx.fill();
       ctx.font = `${12 * s}px ${UI_FONT}`; ctx.fillStyle = '#fffaee'; ctx.fillText(this.drivingSeat() ? (zh ? '驾驶' : 'Drive') : (zh ? '行走' : 'Walk'), origin.x, origin.y + 68 * s);
       }
-      const use = villaUseCircle(this.width, this.height, s, this.state.snookerActive, safe);
+      const use = this.useCircle();
       ctx.fillStyle = this.time < this.usePressedUntil ? 'rgba(88,129,72,.95)' : 'rgba(33,35,31,.60)';
       ctx.beginPath(); ctx.arc(use.x, use.y, use.radius, 0, Math.PI * 2); ctx.fill();
       ctx.font = `500 ${15 * s}px ${UI_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated==='jet-cabin'?this.cabinUse(zh,true):this.state.seated==='grand-jet-cabin'?this.grandCabinUse(zh,true):this.state.seated==='jet'||this.state.seated==='grand-jet'?(zh?'离座':'Stand'):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||(zh?'练球':'Play')):(zh ? '互动' : 'Use'), use.x, use.y);

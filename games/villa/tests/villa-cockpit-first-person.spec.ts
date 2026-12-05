@@ -43,6 +43,11 @@ function check(shot: CockpitShot) {
   expect(survey.roadBlocked.filter(b => b !== null && b !== 'HUD'),
     `${shot.car} ${shot.viewport} ${shot.phase}: the cabin covers the lane: ${JSON.stringify(survey.roadBlocked)}`).toEqual([]);
   if (H > 320) expect(survey.roadClear, `${shot.car} ${shot.viewport} ${shot.phase}: blocked targets at 12, 20, 32 m: ${JSON.stringify(survey.roadBlocked)}`).toBeGreaterThanOrEqual(6);
+  // The touch controls may not lie over the steering wheel. In portrait the
+  // wheel fills the lower band of the screen, so every control - the painted
+  // buttons, the Exit circle and the stick - has to sit clear of it.
+  for (const control of survey.wheelCover)
+    expect(control.cover, `${shot.car} ${shot.viewport} ${shot.phase}: the ${control.id} control covers the steering wheel`).toBe(0);
 }
 
 test.describe('the real first-person cockpit of the three road vehicles', () => {

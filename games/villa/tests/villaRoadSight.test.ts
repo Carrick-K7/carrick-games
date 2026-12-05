@@ -4,15 +4,18 @@ import { VILLA_ROAD_VEHICLES } from '../src/villaFleet.js';
 import { VILLA_ROAD_SIGHT, villaRoadGear, villaRoadView } from '../src/villaRoadSight.js';
 import { villaTerrainOrientation } from '../src/villaEstateLayout.js';
 import { villaCabinTravelButton } from '../src/villaCabinTravel.js';
-import { villaUseCircle } from '../src/villaTouchUi.js';
+import { villaDrivingTouchLayout } from '../src/villaTouchUi.js';
 import { cameraFor, glyphBounds, panelGrid, px, roadFixture, roadSlopes, sizes, v } from './villaRoadSightStudy.js';
 
 const rect=(x:number,y:number,w:number,h:number)=>new THREE.Box2(new THREE.Vector2(x,y),new THREE.Vector2(x+w,y+h));
 function reserveTouch(box:THREE.Box2,w:number,h:number,inset:number) {
-  const safe={left:inset,right:inset,bottom:inset},nav=villaCabinTravelButton(w,h,1,safe,true,true,true),use=villaUseCircle(w,h,1,false,safe);
-  for(const b of [rect(nav.x,nav.y,nav.w,nav.h),...[168,114,60].map(dx=>rect(w-dx-inset,h-151-inset,44,44))])
+  // The painted controls and the stick come from the game's OWN touch layout,
+  // so this study never repeats a position the game has moved.
+  const safe={left:inset,right:inset,bottom:inset},nav=villaCabinTravelButton(w,h,1,safe,true,true,true);
+  const layout=villaDrivingTouchLayout(w,h,1,{top:0,right:inset,bottom:inset,left:inset},true);
+  for(const b of [rect(nav.x,nav.y,nav.w,nav.h),...layout.buttons.map(b=>rect(b.x,b.y,b.w,b.h))])
     expect(box.intersectsBox(b),'head unit under a painted touch button').toBe(false);
-  for(const [x,y,r] of [[78+inset,h-78-inset,52],[use.x,use.y,use.radius]])
+  for(const [x,y,r] of [[layout.stick.x,layout.stick.y,52],[layout.use.x,layout.use.y,layout.use.radius]])
     expect(box.distanceToPoint(new THREE.Vector2(x,y)),'joystick/exit over the panel').toBeGreaterThan(r);
 }
 const report=!!process.env.VILLA_ROAD_SIGHT_REPORT;
