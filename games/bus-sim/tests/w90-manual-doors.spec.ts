@@ -25,6 +25,7 @@ interface AuditApi {
   setDistance(distance: number): unknown;
   setRunning(running: boolean): unknown;
   setMode(mode: 'auto' | 'manual'): unknown;
+  setManualInput(input: { throttle?: boolean; brake?: boolean }): unknown;
 }
 declare global { interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi } }
 
@@ -42,15 +43,17 @@ test('O/P open and close the doors at a stop; manual mode never auto-opens', asy
   await boot(page);
 
   const target = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState()!.nextStop!.routeDistance - 1);
+  // Put the bus 1 m before the stop in MANUAL mode and creep in with throttle: the stop
+  // detection sets the door station with manual doors still closed (no auto-open race).
   await page.evaluate(distance => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__!;
     api.setDistance(distance);
+    api.setMode('manual');
+    api.setManualInput({ throttle: true });
     api.setRunning(true);
   }, target);
   await expect.poll(() => page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState()?.dwelling), { timeout: 30_000 }).toBe(true);
-
-  // Switch to manual before the settle finishes: the doors must stay closed.
-  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setMode('manual'));
+  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setManualInput({ throttle: false }));
   await page.waitForTimeout(2000);
   const settled = (await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState()))!;
   expect(settled.doors.state).toBe('closed');
