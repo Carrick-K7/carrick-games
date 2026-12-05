@@ -1,5 +1,6 @@
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
+import { VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_OUT } from './villaPrivateApron.js';
 import { drawVillaApronGuide } from './villaApronGuide.js';
 import { VILLA_BADMINTON, villaBadmintonContains } from './villaBadmintonLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
@@ -104,13 +105,26 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     ctx.fillStyle=p.form==='clary'?(dark?'#8d8192':'#adb0ae'):p.form==='oat'?(dark?'#999572':'#b5b28e'):(dark?'#a4a58c':'#c5c4a6');
     ctx.beginPath();ctx.ellipse(mx(p.x),mz(p.z),p.rx*scale,p.rz*scale,p.angle,0,Math.PI*2);ctx.fill();
   }
-  const { terminal, runway } = VILLA_AIRFIELD;
+  const { terminal, runway, apron, privateApron, taxiway, connectors } = VILLA_AIRFIELD;
   if(regional){
     // On the regional sheet label only the actual road endpoints. Garage, pets
     // and garden labels that would overlap at this scale belong to the home map.
     rect(runway.minX,runway.maxX,runway.minZ,runway.maxZ,dark?'#84978e':'#7a897e');
     const mid=(runway.minX+runway.maxX)/2;
     for(let z=runway.minZ+6;z<runway.maxZ-5;z+=14)rect(mid-.6,mid+.6,z,z+6,dark?'#d5ded7':'#e5e9df');
+    // The whole field reads on one sheet: public apron, private apron, the
+    // parallel taxiway, the five connectors and the reserved stands.
+    const paved=dark?'#7c8a85':'#8f9c93';
+    rect(apron.minX,apron.maxX,apron.minZ,apron.maxZ,dark?'#7d8a86':'#96a39b');
+    rect(privateApron.minX,privateApron.maxX,privateApron.minZ,privateApron.maxZ,dark?'#839089':'#9aa79e');
+    rect(taxiway.minX,taxiway.maxX,taxiway.minZ,taxiway.maxZ,paved);
+    for(const c of connectors)rect(c.minX,c.maxX,c.minZ,c.maxZ,paved);
+    for(const s of VILLA_PRIVATE_STANDS)rect(s.minX,s.maxX,s.minZ,s.maxZ,dark?'#c3bd99':'#d4cb9c');
+    // The promenade and the declared taxi-out channels, so the sheet shows how
+    // every player stand reaches the parallel taxiway on foot and on wheels.
+    rect(VILLA_PRIVATE_PROMENADE.minX,VILLA_PRIVATE_PROMENADE.maxX,VILLA_PRIVATE_PROMENADE.minZ,VILLA_PRIVATE_PROMENADE.maxZ,dark?'#b9ae8d':'#cdc2a1');
+    ctx.strokeStyle=dark?'#d9c79a':'#8a6b3c';ctx.lineWidth=Math.max(1,scale*.9);ctx.lineJoin='round';
+    for(const path of Object.values(VILLA_PRIVATE_TAXI_OUT)){ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.stroke();}
     rect(terminal.x-terminal.width/2,terminal.x+terminal.width/2,terminal.z-terminal.depth/2,terminal.z+terminal.depth/2,dark?'#bdb6a3':'#decba6');
     ctx.fillStyle=dark?'#c9b58a':'#566454';ctx.beginPath();
     VILLA_AIRPORT_ASPHALT_OUTLINE.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.closePath();ctx.fill();

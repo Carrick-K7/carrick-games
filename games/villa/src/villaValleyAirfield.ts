@@ -5,10 +5,14 @@ import { addVillaLandsideEntrance } from './villaTerminalEntrance.js';
 import { parkedAircraft, type CivilAirframe } from './villaParkedAircraft.js';
 import { roundedLoop, type P3 } from './villaVehicleSections.js';
 
-import { VILLA_AIRFIELD, VILLA_AIRFIELD_OFFSET_X as gridX, VILLA_PRIVATE_WALK_PANELS, VILLA_TAXIWAYS, villaAirfieldX, villaTaxiHalfWidth } from './villaAirfieldLayout.js';
+import {
+  VILLA_AIRFIELD, VILLA_AIRFIELD_BENCH, VILLA_AIRFIELD_OFFSET_X as gridX, VILLA_CONNECTOR_HALF_WIDTH,
+  VILLA_PRIVATE_WALK_PANELS, VILLA_RUNWAY_MARKINGS, VILLA_TAXIWAYS, villaAirfieldX,
+} from './villaAirfieldLayout.js';
+import { VILLA_APRON_CAR_PARK, VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_TAXI_OUT } from './villaPrivateApron.js';
 
-// The nine old wheels stay on the same apron slabs. Only the small private
-// stand and its marked pedestrian approach are available to the visitor.
+// The nine old wheels stay on the same apron slabs. Only the private stand and
+// its marked pedestrian approach are available to the visitor.
 export const APRON_Y=VILLA_AIRFIELD.pavementY;
 export const VILLA_AIRFIELD_STANDS:ReadonlyArray<{kind:CivilAirframe;x:number;z:number;yaw:number}>=[
   {kind:'regional',x:villaAirfieldX(101.4),z:9.4,yaw:-.68}, {kind:'commuter',x:villaAirfieldX(105.4),z:-20.2,yaw:-2.64},
@@ -17,25 +21,42 @@ export const VILLA_AIRFIELD_STANDS:ReadonlyArray<{kind:CivilAirframe;x:number;z:
 const p2=(x:number,y:number,z:number):P3=>[x,y,z];
 const clip=THREE.MathUtils.clamp;
 function plinth(b:AirportStock) {
-  const gravel=0x9b9d8c,cream=0xe6ddc5,benchY=VILLA_AIRFIELD.benchY,runway=VILLA_AIRFIELD.runway;
+  const gravel=0x9b9d8c,cream=0xe6ddc5,benchY=VILLA_AIRFIELD.benchY,runway=VILLA_AIRFIELD.runway,taxiway=VILLA_AIRFIELD.taxiway;
   const c=(hex:number)=>new THREE.Color(hex),mixing=c(0),grass=c(0x809274),sunGrass=c(0xa5ab8c),asphalt=c(0x666e71),track=c(0x4a5358),paver=c(0xc2beb0),shadeTone=c(0x7b7b72);
   const pads=VILLA_AIRFIELD_STANDS.map(s=>({...s,x:s.x-gridX,cos:Math.cos(s.yaw),sin:Math.sin(s.yaw)}));
-  const length=runway.maxZ-runway.minZ,mid=(runway.maxZ+runway.minZ)/2,centreX=(runway.minX+runway.maxX)/2-gridX;
-  const rim=roundedLoop(73,length+22,14,6);
+  // The bench carries every paved rectangle, so the drawn plinth and the
+  // reported ground height can never disagree about where the field begins.
+  const bench=VILLA_AIRFIELD_BENCH,width=bench.maxX-bench.minX,length=bench.maxZ-bench.minZ;
+  const mid=(bench.maxZ+bench.minZ)/2,centreX=(bench.minX+bench.maxX)/2-gridX;
+  const rim=roundedLoop(width,length+22,14,6);
   const ring=(xz:number,y:number,reach:number):P3[]=>rim.map(([w,h],i)=>{
-    const a=Math.atan2(h/(length/2+11),w/37),v=(i+.4)*2.13;
-    return [117.3+w*xz+reach*(3.2+.87*Math.sin(v))*Math.cos(a),y+reach*.18*Math.sin(a*6+.7),mid+h*xz+reach*(4.8+1.57*Math.sin(v*.7))*Math.sin(a)];
+    const a=Math.atan2(h/(length/2+11),w/(width/2)),v=(i+.4)*2.13;
+    return [centreX+w*xz+reach*(3.2+.87*Math.sin(v))*Math.cos(a),y+reach*.18*Math.sin(a*6+.7),mid+h*xz+reach*(4.8+1.57*Math.sin(v*.7))*Math.sin(a)];
   });
   b.loft([ring(1.04,-1.36,1.52),ring(1.04,-.96,1.12),ring(1.02,.18,.65),ring(1,benchY,0)],
     (x,y,z)=>mixing.copy(grass).lerp(sunGrass,clip(.05+(y+1.3)*.22+.14*Math.sin(x*.29+z*.13),0,1)).getHex(),[0,1,0],false,true);
+  const rw=runway,rwLen=rw.maxZ-rw.minZ,rwMid=(rw.maxZ+rw.minZ)/2,rwCentreX=(rw.minX+rw.maxX)/2-gridX;
+  const stripe=(x:number,z:number,w:number,d:number,y:number,col:number)=>b.sheet(1,1,(u,v)=>p2(x+(u-.5)*w,y,z+(v-.5)*d),col,[0,1,0]);
   // Runway and taxiway share distinct surfaces at connected ends; the baked
   // runway values come from two tire traffic strips, not a black uniform slab.
-  b.sheet(12,24,(u,v)=>p2(runway.minX-gridX+u*(runway.maxX-runway.minX),APRON_Y-.012,runway.minZ+length*v),(x,_y,z)=>{
-    const wear=Math.exp(-(((Math.abs(x-centreX)-2.04)/1.12)**2));return mixing.copy(asphalt).lerp(track,wear*(.45+.23*Math.cos((z+51)*.085))).getHex();},[0,1,0]);
-  const stripe=(x:number,z:number,w:number,d:number,y:number,col:number)=>b.sheet(1,1,(u,v)=>p2(x+(u-.5)*w,y,z+(v-.5)*d),col,[0,1,0]);
-  for(const x of [runway.minX-gridX+.48,runway.maxX-gridX-.48])stripe(x,mid,.133,length-2.9,APRON_Y+.008,cream);
-  for(let z=8+12*Math.ceil((runway.minZ+15-8)/12);z<=runway.maxZ-15;z+=12)stripe(centreX,z,.34,6.3,APRON_Y+.010,cream);
-  for(const z of [runway.minZ+3.9,runway.maxZ-3.9])for(let n=0;n<8;n++)stripe(centreX+(n-3.5)*1.36,z,.79,4.81,APRON_Y+.010,cream);
+  b.sheet(10,60,(u,v)=>p2(rw.minX-gridX+u*(rw.maxX-rw.minX),APRON_Y-.012,rw.minZ+rwLen*v),(x,_y,z)=>{
+    const wear=Math.exp(-(((Math.abs(x-rwCentreX)-5.2)/1.6)**2));return mixing.copy(asphalt).lerp(track,wear*(.45+.23*Math.cos((z+51)*.085))).getHex();},[0,1,0]);
+  const mark=VILLA_RUNWAY_MARKINGS;
+  for(const x of [rw.minX-gridX+mark.edgeInset,rw.maxX-gridX-mark.edgeInset])stripe(x,rwMid,mark.edgeWidth,rwLen-3.4,APRON_Y+.008,cream);
+  for(let z=8+mark.dashPitch*Math.ceil((rw.minZ+15-8)/mark.dashPitch);z<=rw.maxZ-15;z+=mark.dashPitch)stripe(rwCentreX,z,mark.dashWidth,mark.dashLength,APRON_Y+.010,cream);
+  for(const z of [rw.minZ+3.9,rw.maxZ-3.9])for(let n=0;n<8;n++)stripe(rwCentreX+(n-3.5)*1.36,z,.79,4.81,APRON_Y+.010,cream);
+  // The parallel taxiway runs the whole length of the runway, fifty metres
+  // from its centre line, and five connectors join the two.
+  const tw=taxiway,twCentreX=(tw.minX+tw.maxX)/2-gridX;
+  b.sheet(4,40,(u,v)=>p2(tw.minX-gridX+u*(tw.maxX-tw.minX),APRON_Y-.010,tw.minZ+(tw.maxZ-tw.minZ)*v),(x,_y,z)=>{
+    const wear=Math.exp(-(((Math.abs(x-twCentreX))/1.2)**2));return mixing.copy(asphalt).lerp(track,wear*.5).getHex();},[0,1,0]);
+  stripe(twCentreX,(tw.minZ+tw.maxZ)/2,.18,tw.maxZ-tw.minZ-4,APRON_Y+.008,cream);
+  for(const z0 of VILLA_TAXIWAYS){
+    b.sheet(6,3,(u,v)=>p2(tw.maxX-gridX+u*(rw.minX-tw.maxX),APRON_Y-.009,z0+(2*v-1)*VILLA_CONNECTOR_HALF_WIDTH),(x,_y,z)=>{
+      const wear=Math.exp(-(((Math.abs(z-z0))/1.2)**2));return mixing.copy(asphalt).lerp(track,wear*.5).getHex();},[0,1,0]);
+    stripe((tw.maxX+rw.minX)/2-gridX,z0,.18,rw.minX-tw.maxX-2,APRON_Y+.008,cream);
+    for(const x of [tw.maxX-gridX-.7,rw.minX-gridX+.7])b.box(x,APRON_Y+.05,z0,.14,.18,.16,0xddd9b9);
+  }
   b.sheet(27,36,(u,v)=>p2(82.1+u*43,APRON_Y,-44.2+v*93),(x,_y,z)=>{
     let shade=0;for(const st of pads){const dx=x-st.x,dz=z-st.z,ac=dx*st.cos-dz*st.sin,along=dx*st.sin+dz*st.cos,sm=st.kind==='club'?.39:st.kind==='regional'?1:.86;
       shade=Math.max(shade,.18*Math.exp(-((ac/(sm*3.2))**2+(along/(sm*11.6))**2)),.115*Math.exp(-((ac/(sm*9))**2+((along+.5)/(sm*1.63))**2)));}
@@ -43,27 +64,52 @@ function plinth(b:AirportStock) {
   const slabLine=0x9e9d93;
   for(let x=86.8;x<125;x+=6)b.box(x,APRON_Y+.006,2.3,.035,.009,92.7,slabLine);
   for(let z=-40.4;z<48;z+=6)b.box(103.59,APRON_Y+.006,z,42.6,.009,.036,slabLine);
-  // Two taxi connections and rounded fillets, not an unattached paint stripe.
-  for(const z0 of VILLA_TAXIWAYS){
-    b.sheet(7,6,(u,v)=>p2(124.5+u*10,APRON_Y-.007,z0+(2*v-1)*villaTaxiHalfWidth(u)),0x92958b,[0,1,0]);
-    b.box(129,APRON_Y+.010,z0,9.6,.013,.14,0xc4a05d);
-    for(const shift of [-.59,-.17,.42])b.box(130+shift,APRON_Y+.010,z0,.16,.013,4.9,0xc7a869);
+  // The private apron: a generous rectangle east of the public apron. Every
+  // reserved stand sits on it, with its own painted envelope and lead-in.
+  const pa=VILLA_AIRFIELD.privateApron;
+  b.sheet(16,40,(u,v)=>p2(pa.minX-gridX+u*(pa.maxX-pa.minX),APRON_Y,pa.minZ+v*(pa.maxZ-pa.minZ)),(x,_y,z)=>{
+    let shade=0;for(const st of VILLA_PRIVATE_STANDS){const dx=x-(st.x-gridX),dz=z-st.z,ac=dx*Math.cos(st.heading)-dz*Math.sin(st.heading),
+      along=dx*Math.sin(st.heading)+dz*Math.cos(st.heading),len=(st.maxX-st.minX)/2,span=(st.maxZ-st.minZ)/2;
+      shade=Math.max(shade,.16*Math.exp(-((ac/(len*.72))**2+(along/(span*.72))**2)));}
+    return mixing.copy(paver).lerp(shadeTone,shade+.03*(1+Math.sin(x*.21+z*.11))).getHex();},[0,1,0]);
+  for(const st of VILLA_PRIVATE_STANDS){
+    const midX=(st.minX+st.maxX)/2-gridX,midZ=(st.minZ+st.maxZ)/2;
+    stripe(st.minX-gridX,midZ,.18,st.maxZ-st.minZ,APRON_Y+.012,0xe7d6a0);
+    stripe(st.maxX-gridX,midZ,.18,st.maxZ-st.minZ,APRON_Y+.012,0xe7d6a0);
+    stripe(midX,st.minZ,st.maxX-st.minX,.18,APRON_Y+.012,0xe7d6a0);
+    stripe(midX,st.maxZ,st.maxX-st.minX,.18,APRON_Y+.012,0xe7d6a0);
+    // A flush parking centre line along the aircraft's own length, so the
+    // aeroplane is parked on a line and not on a painted icon.
+    const plane=st.kind==='mark'?null:VILLA_PRIVATE_AIRCRAFT[st.kind];
+    const length=plane?plane.tailZ-plane.noseZ:14;
+    stripe(st.x-gridX,st.z,length+2,.18,APRON_Y+.014,0xc4a05d);
   }
+  // The DECLARED taxi-out channels: one flush lead-in line per player stand,
+  // running from the parked tail east along its own lane to the parallel
+  // taxiway, with a hold-short bar on the taxiway's west edge.
+  for(const path of Object.values(VILLA_PRIVATE_TAXI_OUT))for(let i=1;i<path.length;i++){
+    const a=path[i-1]!,b=path[i]!,len=Math.hypot(b.x-a.x,b.z-a.z);
+    stripe((a.x+b.x)/2-gridX,(a.z+b.z)/2,len,.18,APRON_Y+.012,0xc4a05d);
+  }
+  for(const path of Object.values(VILLA_PRIVATE_TAXI_OUT)){
+    const last=path[path.length-1]!;
+    stripe(VILLA_AIRFIELD.taxiway.minX-gridX,last.z,.3,6,APRON_Y+.016,0xe2b66c);
+  }
+  // The apron service road and the car park: real pavement, eight marked bays.
+  const road=VILLA_APRON_SERVICE_ROAD,roadEast=VILLA_APRON_SERVICE_ROAD_EAST,park=VILLA_APRON_CAR_PARK;
+  b.sheet(2,16,(u,v)=>p2(road.minX-gridX+u*(road.maxX-road.minX),APRON_Y+.004,road.minZ+v*(road.maxZ-road.minZ)),0x8f9289,[0,1,0]);
+  b.sheet(3,2,(u,v)=>p2(roadEast.minX-gridX+u*(roadEast.maxX-roadEast.minX),APRON_Y+.004,roadEast.minZ+v*(roadEast.maxZ-roadEast.minZ)),0x8f9289,[0,1,0]);
+  for(const bay of park.bays){
+    b.sheet(1,1,(u,v)=>p2(bay.minX-gridX+u*(bay.maxX-bay.minX),APRON_Y+.006,bay.minZ+v*(bay.maxZ-bay.minZ)),0x9b9d92,[0,1,0]);
+    stripe(bay.minX-gridX,(bay.minZ+bay.maxZ)/2,.12,bay.maxZ-bay.minZ,APRON_Y+.010,0xd8d5c6);
+  }
+  stripe(park.maxX-gridX,(park.minZ+park.maxZ)/2,.12,park.maxZ-park.minZ,APRON_Y+.010,0xd8d5c6);
   // Parking lead-in bars stop at the main gear; apron is a place to stand the
   // aircraft, not a row of icons on the grass.
   for(const s of VILLA_AIRFIELD_STANDS)b.at(s.x-gridX,APRON_Y,s.z,s.yaw,()=>{
     const z=s.kind==='club'?3.2:7.1; b.box(0,.025,z+1.4,.12,.013,z*.95,0xc2a45f);b.box(0,.026,z,2.32,.013,.14,0xc2a45f);
   });
-  for(const x of [runway.minX-gridX-.8,runway.maxX-gridX+.85])for(let z=runway.minZ+9;z<=runway.maxZ-8;z+=23)b.box(x,APRON_Y+.05,z,.14,.18,.16,0xddd9b9);
-  // The amber lead-in physically meets the old hold-short and the runway. The
-  // wing envelope stays free: every private stand marking is flush paint.
-  const px=VILLA_AIRFIELD.privateStand.x-gridX,pz=VILLA_AIRFIELD.taxiZ;
-  stripe((px+124.2)/2,pz,124.2-px,.14,APRON_Y+.019,0xc4a05d);
-  stripe(px,pz,.14,1.85,APRON_Y+.021,0xe2b66c);
-  for(const side of [-1,1]){
-    stripe(px-2.8,pz+side*5.8,4.3,.12,APRON_Y+.017,0xe7d6a0);
-    stripe(px-4.9,pz+side*5.3,.12,1.09,APRON_Y+.017,0xe7d6a0);
-  }
+  for(const x of [rw.minX-gridX-.9,rw.maxX-gridX+.95])for(let z=rw.minZ+9;z<=rw.maxZ-8;z+=45)b.box(x,APRON_Y+.05,z,.16,.18,.16,0xddd9b9);
   b.sheet(1,1,(u,v)=>p2(88+u*32,APRON_Y-.021,-51+v*7),gravel,[0,1,0]);
 }
 function airportBuildings(b:AirportStock) {
@@ -118,7 +164,7 @@ function privateWalk(b:AirportStock){
   }
   // Low enamel wayfinder outside the swept footway; its two faces carry a
   // small civil wing-and-tail pictogram and a directional chevron.
-  const x=VILLA_PRIVATE_WALK_PANELS[1].maxX+1.1,z=61;
+  const x=VILLA_PRIVATE_WALK_PANELS[0]!.minX+1.6,z=VILLA_PRIVATE_WALK_PANELS[0]!.minZ-1.5;
   for(const u of [-.47,.47])b.box(x+u,base+.85,z,.06,1.7,.07,0x78887f);
   b.box(x,base+1.47,z,1.54,.62,.075,0x345c59);
   for(const side of [-1,1]){
@@ -127,6 +173,19 @@ function privateWalk(b:AirportStock){
     for(const s of [-1,1])b.box(x+.37,base+1.47+s*.067,f,.205,.048,.009,0xf4e5bc,[0,0,-s*.57]);
   }
 }
+/** Every fixed obstruction on the apron, in world metres: the terminal,
+ * the tower, both hangars, the windsock and the three displayed aircraft.
+ * The taxi-out clearance test sweeps the declared channels against this list,
+ * so the drawing and the proof read the same numbers. */
+export const VILLA_AIRFIELD_OBSTACLES: readonly { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  { id: 'terminal', minX: 997.5, maxX: 1022.5, minZ: 54.8, maxZ: 63.2 },
+  { id: 'tower', minX: 1020.63, maxX: 1024.17, minZ: 53.26, maxZ: 56.94 },
+  { id: 'hangar-north', minX: 991.8, maxX: 1012.2, minZ: -60, maxZ: -48 },
+  { id: 'hangar-south', minX: 1014.7, maxX: 1029.3, minZ: -60.5, maxZ: -49.3 },
+  { id: 'windsock', minX: 1026.8, maxX: 1030.2, minZ: 42.3, maxZ: 44.1 },
+  ...VILLA_AIRFIELD_STANDS.map(s => ({ id: 'display-' + s.kind, minX: s.x - 9, maxX: s.x + 9, minZ: s.z - 9, maxZ: s.z + 9 })),
+];
+
 export function addVillaValleyAirfield(parent:THREE.Object3D){
   const root=new THREE.Group();root.name='villa-valley-airfield';parent.add(root);
   const finish=new THREE.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.78,metalness:.025});finish.name='valley / civil airfield finishes';
