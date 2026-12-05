@@ -1,5 +1,7 @@
 import { VILLA_HOME_LIGHTS, VILLA_SECURITY_CAMERAS, VILLA_LOOK_SENSITIVITY, type VillaHomeState, type VillaTimeOfDay, type VillaWeather } from './villaHome.js';
 import { createClockControls, createPetControls } from './villaTerminalRhythm.js';
+import { createVillaCarNavigationPanel } from './villaCarNavigationPanel.js';
+import type { VillaCarNavigationActions, VillaCarNavigationSnapshot } from './villaCarNavigation.js';
 import type { VillaClockMode } from './villaHouseClock.js';
 import type { VillaPetFeeders } from './villaPetFeeders.js';
 import type { VillaPet } from './villaPets.js';
@@ -14,8 +16,10 @@ export interface VillaTerminalSnapshot {
   vacuum?: { room:string; roomZh:string; phase:string };
   /** One row per road vehicle: where it is and whether it can drive itself home. */
   vehicles: { id: string; name: string; zh: string; parked: boolean; canPark: boolean; driving: boolean }[];
+  /** Absent on foot, in other seats and for hosts which only support fleet parking. */
+  carNavigation?: VillaCarNavigationSnapshot | null;
 }
-export interface VillaTerminalActions {
+export interface VillaTerminalActions extends VillaCarNavigationActions {
   close(): void;
   light(id: string, on: boolean): void;
   allLights(on: boolean): void;
@@ -42,7 +46,7 @@ export interface VillaTerminal {
   readonly visible: boolean;
   readonly cameraId: string | null;
   readonly homeSelected: boolean;
-  show(snapshot: VillaTerminalSnapshot, section?: 'pets'): void;
+  show(snapshot: VillaTerminalSnapshot, section?: 'pets' | 'vehicles'): void;
   hide(): void;
   update(snapshot: VillaTerminalSnapshot): void;
   presentCamera(canvas: HTMLCanvasElement | null): void;
@@ -85,7 +89,27 @@ div[data-villa-terminal] .vt-clock-reading{font-size:18px;font-weight:650;font-v
 div[data-villa-terminal] input[type=range]{width:100%;height:44px;accent-color:var(--vt-accent)}
 div[data-villa-terminal] .vt-range-label{display:flex;justify-content:space-between;gap:12px}
 div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:20px}
+/* Let the content pane, not the dialog, scroll when a seated trip and the garage fleet share the page. */
+div[data-villa-terminal][data-villa-terminal-section=vehicles]{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+div[data-villa-terminal] .vt-car-nav{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--vt-line);overflow-wrap:anywhere}
+div[data-villa-terminal] .vt-car-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+div[data-villa-terminal] .vt-car-head h3,div[data-villa-terminal] .vt-park-heading{margin:0;font-size:16px}
+div[data-villa-terminal] .vt-park-heading{margin-bottom:8px}
+div[data-villa-terminal] .vt-car-status{margin:4px 0;font-weight:600}
+div[data-villa-terminal] .vt-car-status p{margin:0}
+div[data-villa-terminal] .vt-car-refusal{font-weight:normal}
+div[data-villa-terminal] .vt-car-distance,div[data-villa-terminal] .vt-car-hint{color:var(--vt-ink);color:color-mix(in srgb,var(--vt-muted) 80%,var(--vt-ink));font-size:13px}
+div[data-villa-terminal] .vt-car-hint{margin:4px 0 9px}
+div[data-villa-terminal] [data-villa-car-takeover]{margin-bottom:8px;border-color:var(--vt-accent)}
+div[data-villa-terminal] .vt-car-routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:7px}
+div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-selected);border-color:var(--vt-accent);cursor:default}
+@media(max-width:740px){div[data-villa-terminal] [data-villa-terminal-page=vehicles]>.vt-weather{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:620px){div[data-villa-terminal]{padding:calc(64px + env(safe-area-inset-top,0px)) max(7px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(7px,env(safe-area-inset-left,0px));font-size:13px}div[data-villa-terminal] .vt-head{padding:10px 12px}div[data-villa-terminal] .vt-content{padding:12px}div[data-villa-terminal] .vt-tabs{padding:8px;gap:5px}div[data-villa-terminal] .vt-tabs button{padding:8px 9px}div[data-villa-terminal] .vt-camera{grid-template-columns:1fr}div[data-villa-terminal] .vt-camera-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}div[data-villa-terminal] .vt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(orientation:landscape) and (max-height:440px){
+  div[data-villa-terminal][data-villa-terminal-section=vehicles]{padding-bottom:max(7px,env(safe-area-inset-bottom,0px))}
+  div[data-villa-terminal-section=vehicles] .vt-sub{display:none}
+  div[data-villa-terminal-section=vehicles] .vt-head,div[data-villa-terminal-section=vehicles] .vt-tabs{padding:4px 8px}
+}
 @media(min-width:621px) and (max-height:560px){
   div[data-villa-terminal] .vt-head{padding:6px 12px}
   div[data-villa-terminal] h2{font-size:17px}
@@ -121,10 +145,11 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const sections = new Map<string, HTMLElement>(), tabButtons = new Map<string, HTMLButtonElement>();
   let tab = 'cameras', camera = VILLA_SECURITY_CAMERAS[0]!.id, current: VillaTerminalSnapshot | null = null;
   const selectTab = (id: string) => {
-    tab = id;
+    tab = id; root.dataset.villaTerminalSection = id;
     for (const [key, section] of sections) section.hidden = key !== id;
     for (const [key, item] of tabButtons) { item.setAttribute('aria-selected', String(key === id)); item.setAttribute('aria-pressed', String(key === id));item.tabIndex=key===id?0:-1; }
     content.scrollTop=0;
+    if (current && id === 'vehicles') carNavigation.update(current.carNavigation, current.zh);
     if(current&&id==='pets')updatePets(current.home.clock,current.feeders,current.pets,current.zh,current.home.weather==='rain'||current.home.rain>.18);
   };
   for (const [id, en, zh] of [['cameras', 'Cameras', '监控'], ['home', 'Home', '家居'], ['vehicles', 'Vehicles', '车辆'], ['weather', 'Time & weather', '时间天气'], ['pets', 'Pets', '宠物'], ['settings', 'Settings', '设置']]) {
@@ -172,7 +197,9 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   const fire = button('Fireplace', '壁炉', devices, () => actions.fireplace(!current?.fireplace)); fire.dataset.villaFireplace = '';
   const aquarium = button('Aquarium light', '鱼缸灯', devices, () => actions.aquarium(!current?.aquarium)); aquarium.dataset.villaAquariumLight = '';
   const cleaner = document.createElement('p'); cleaner.className='vt-note'; cleaner.dataset.villaCleanerStatus=''; homePage.append(cleaner);
-  const vehiclesPage = sections.get('vehicles')!, vehicleList = document.createElement('div'); vehicleList.className = 'vt-weather'; vehiclesPage.append(vehicleList);
+  const vehiclesPage = sections.get('vehicles')!;
+  const carNavigation = createVillaCarNavigationPanel(vehiclesPage, tabButtons.get('vehicles')!, actions, () => !root.hidden && tab === 'vehicles' && !!current);
+  const vehicleList = document.createElement('div'); vehicleList.className = 'vt-weather'; vehiclesPage.append(vehicleList);
   const vehicleRows = new Map<string, { state: HTMLElement; action: HTMLButtonElement }>();
   // The three road vehicles are fixed, so the rows are authored once and only
   // their state text and enabled action change with each snapshot.
@@ -242,6 +269,7 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
       }
     }
     setText(shelter, snapshot.zh ? `已在室内：${snapshot.petsSheltered} / ${snapshot.petCount} 只小动物` : `Indoors: ${snapshot.petsSheltered} / ${snapshot.petCount} pets`);
+    if (tab === 'vehicles') carNavigation.update(snapshot.carNavigation, snapshot.zh);
     for (const info of snapshot.vehicles) {
       const row = vehicleRows.get(info.id); if (!row) continue;
       setText(row.state, info.driving ? (snapshot.zh ? '正在自动泊车…' : 'Driving itself home…')
@@ -268,7 +296,10 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
   mount?.append(root);
   return {
     element: root, get visible() { return !root.hidden; }, get homeSelected(){return !root.hidden && tab==='home';}, get cameraId() { return !root.hidden && tab === 'cameras' ? camera : null; },
-    show(snapshot, section) { if(section)selectTab(section);update(snapshot);root.hidden = false;close.focus({ preventScroll: true }); },
+    show(snapshot, section) {
+      carNavigation.beginVisit(); if (section) selectTab(section); update(snapshot); root.hidden = false;
+      if (section !== 'vehicles' || !carNavigation.focusPrimary()) close.focus({ preventScroll: true });
+    },
     hide() { root.hidden = true; }, update,
     presentCamera(source) {
       const ctx = monitor.getContext('2d'); if (!ctx) return;
@@ -276,6 +307,6 @@ div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3
       ctx.fillStyle = '#17251f'; ctx.fillRect(0, 0, monitor.width, monitor.height); ctx.fillStyle = '#dbe5d8'; ctx.font = '17px system-ui'; ctx.textAlign = 'center';
       ctx.fillText(current?.zh ? '正在连接监控画面…' : 'Connecting live camera…', monitor.width / 2, monitor.height / 2);
     },
-    destroy() { root.remove(); current = null; },
+    destroy() { root.hidden = true; root.remove(); current = null; },
   };
 }

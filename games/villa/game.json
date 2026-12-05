@@ -320,6 +320,11 @@
             ],
             "action": "One-key parking: send the nearest car back to its garage bay under its own control",
             "actionZh": "一键泊车：让最近的车辆自动开回车库车位"
+          },
+          {
+            "keys": ["G"],
+            "action": "In a sedan, pickup or SUV, choose a self-driving route; press again during a trip to take over",
+            "actionZh": "坐进轿车、皮卡或 SUV 后打开车载导航；自动驾驶中再按一次可接管"
           }
         ],
         "touch": [
@@ -337,6 +342,11 @@
             "icon": "tap",
             "action": "Reset safely resets; Use enters and Exit leaves when stopped",
             "actionZh": "点复位安全重置；点互动上车，停稳后点离开下车"
+          },
+          {
+            "icon": "tap",
+            "action": "Tap Navigate and choose a destination. Tap Take over, steer or brake to resume manual driving.",
+            "actionZh": "点导航选目的地。想自己开时，点接管、推驾驶杆或踩刹车。"
           }
         ],
         "notes": [
@@ -346,8 +356,8 @@
             "textZh": "轿车、SUV、皮卡与电动车刹停后可倒车；拉力模拟器仅刹车，不倒车。完全停稳后才能打开车辆车门或下车。"
           },
           {
-            "text": "The smart terminal also lists all three vehicles, each with its own one-key parking button.",
-            "textZh": "智能终端也列出三辆车，每辆都有一个一键泊车按钮。",
+            "text": "Car navigation offers an estate loop, the airport terminal and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Terminal → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",
+            "textZh": "车载导航可选庄园兜风、机场航站楼或返回自己的车位。车辆会为弯道减速、遇阻让行，到达后停稳。要改目的地，打开终端 → 车辆。原有一键泊车仍可在车外使用。",
             "audience": "all"
           },
           {

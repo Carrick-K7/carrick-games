@@ -434,7 +434,11 @@ describe('Villa device-specific expanded help metadata', () => {
     expect(notes.every(note => ['all', 'keyboard', 'touch'].includes(note.audience!))).toBe(true);
     const touchText = [...controls.touch ?? [], ...sections.flatMap(section => section.touch ?? [])].flatMap(row => [row.action, row.actionZh])
       .concat(notes.filter(note => note.audience !== 'keyboard').flatMap(note => [note.text, note.textZh])).join(' ');
-    expect(touchText).not.toMatch(/\b[EQP]\b|WASD|F11/);
+    expect(touchText).not.toMatch(/\b[EQPG]\b|WASD|F11/);
+    const drive = sections.find(s=>s.id==='driving')!;
+    expect(drive.keyboard?.find(r=>r.keys.includes('G'))?.actionZh).toContain('车载导航');
+    expect(drive.keyboard?.find(r=>r.keys.includes('V'))?.actionZh).toContain('泊车');
+    expect(drive.touch?.some(r=>r.actionZh.includes('接管'))).toBe(true);
     expect(touchText).toContain('Terminal'); expect(touchText).toContain('Return to entrance'); expect(touchText).toContain('Immersive mode');
     const keys = [...controls.keyboard ?? [], ...sections.flatMap(section => section.keyboard ?? [])].flatMap(row => row.keys);
     for (const key of ['W', 'A', 'S', 'D', 'Mouse', 'Shift', 'C', 'Space', 'Esc', 'E', 'Q', 'P', '?', '/', '↑', '↓', '←', '→', '1', '2', '3', 'O', 'K', 'I', 'M', 'T', 'R', 'H', 'L']) expect(keys).toContain(key);
