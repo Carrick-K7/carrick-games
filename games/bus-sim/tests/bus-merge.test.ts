@@ -63,7 +63,7 @@ describe('0.6.1 bus static merge', () => {
       const audit = measureK8Bus(model);
       expect(audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
       expect(audit.dimensions.widthM).toBeCloseTo(2.5, 2);
-      expect(audit.dimensions.heightM).toBeCloseTo(3.2, 2);
+      expect(audit.dimensions.heightM).toBeCloseTo(3.15, 2);
     });
   }
 
@@ -77,7 +77,7 @@ describe('0.6.1 bus static merge', () => {
     expect(stats.totalAfter).toBeLessThanOrEqual(100);
     expect(envelope.dimensions.lengthM).toBeCloseTo(10.49, 2);
     expect(envelope.dimensions.widthM).toBeCloseTo(2.5, 2);
-    expect(envelope.dimensions.heightM).toBeCloseTo(3.2, 2);
+    expect(envelope.dimensions.heightM).toBeCloseTo(3.15, 2);
     // The windshield stays individual: the envelope audit reads its own rotation.
     let windshield = 0;
     model.root.traverse(object => { if (object.userData.windshield) windshield++; });

@@ -113,7 +113,7 @@ describe('K8 side orthographic view (0.3.7)', () => {
     const model = buildK8Bus(quality);
     const closed = envelope(model);
     expect(closed.length).toBeCloseTo(10.49, 1);
-    expect(closed.height).toBeCloseTo(3.2, 1);
+    expect(closed.height).toBeCloseTo(3.15, 1);
 
     model.setDoors(1, 1);
     for (const leaf of doorLeaves(model)) expect(Math.abs(leaf.rotation.y)).toBeCloseTo(DOOR_SWING_RAD, 6);

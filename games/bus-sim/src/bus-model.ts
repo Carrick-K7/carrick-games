@@ -35,10 +35,9 @@ export function applyWheelPose(wheels: THREE.Group[], pose: WheelPose): void {
 }
 
 /**
- * W17-4 modeling contract (0.3.6). Length/width/wheelbase/overhangs are the
- * type-approval values; height and wheel diameter are the acceptance values the
- * W17-4 sheet sets (公告外形高 3150/3250, 验收 3200; 轮径 1.02 m 推定). Everything
- * marked 推定 below is measured from reference photographs, not a published table.
+ * 公告建模契约（0.3.6 起按 W17-4 验收表，0.9.x 起改按工信部公告对齐）。长/宽/高/轴距/
+ * 前后悬/轮距取公告值；轮径取公告轮胎 275/70R22.5 的名义外径 0.9565 m；车高取公告
+ * 基础状态 3150 mm（选装顶置膨胀水箱时 3250 mm）。下面标「推定」的量测自参考照片，不是公告表。
  */
 export const K8_MODEL = {
   model: K8_SPECS.model,
@@ -46,7 +45,7 @@ export const K8_MODEL = {
   lengthM: K8_SPECS.lengthM,
   /** 公告 2500 mm（不含后视镜） */
   widthM: K8_SPECS.widthM,
-  /** W17-4 验收 3200 mm（公告 3150/3250，选装顶置膨胀水箱 3250） */
+  /** 公告 3150 mm（选装顶置膨胀水箱时 3250 mm） */
   heightM: K8_SPECS.heightM,
   /** 公告 5000 mm */
   wheelbaseM: K8_SPECS.wheelbaseM,
@@ -54,10 +53,10 @@ export const K8_MODEL = {
   frontOverhangM: K8_SPECS.frontOverhangM,
   /** 公告 3160 mm */
   rearOverhangM: K8_SPECS.rearOverhangM,
-  /** W17-4 验收轮径 1.02 m；275/70R22.5 名义断面外径 0.9565 m（推定） */
+  /** 公告轮胎 275/70R22.5 的名义外径 0.9565 m / 2 */
   wheelRadiusM: K8_SPECS.tireOuterRadiusM,
-  /** 轮拱开口直径（推定量自参考照片：轮拱内缘 / 轮胎外廓 ≈ 1.24） */
-  wheelArchOpeningM: 1.27,
+  /** 轮拱开口直径（推定量自参考照片：轮拱内缘 / 轮胎外廓 ≈ 1.24）→ 1.24 × 0.9565 */
+  wheelArchOpeningM: 1.186,
   /** 前门净宽（推定：同型低地板双内摆 1.0–1.2 m） */
   frontDoorWidthM: 1.10,
   /** 中门净宽（推定：同型双内摆 1.2–1.4 m） */
@@ -407,8 +406,8 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
   }
 }
 
-// CK6100LGEV2 / K8. 公告尺寸 10.49 × 2.50 m，轴距 5.00 m，前/后悬 2.33/3.16 m；
-// W17-4 验收车高 3.20 m（公告 3150/3250），验收轮径 1.02 m（275/70R22.5 推定）。
+// CK6100LGEV2 / K8. 公告尺寸 10.49 × 2.50 × 3.15 m，轴距 5.00 m，前/后悬 2.33/3.16 m；
+// 轮径取公告轮胎 275/70R22.5 的名义外径 0.9565 m（公告未给轮径）。
 // Livery is the 西部公汽 blue/white "city silhouette" scheme; exact paint values
 // are 推定 from public photos, not a published colour table.
 export interface K8Livery {
@@ -705,12 +704,12 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
 
   const length = K8_MODEL.lengthM, width = K8_MODEL.widthM, height = K8_MODEL.heightM;
   const halfLength = length / 2;                          // 5.245 bumper faces
-  const wallHalf = width / 2;                             // 1.25 body side
+  // wallHalf 在 stripProud 之后声明（见下）：墙面内收 2 mm，凸出件外表面落在公告半宽 1.250 m。
   const wallEnd = halfLength - 0.045;                     // 5.20 wall/fascia joint
   const frontAxleZ = halfLength - K8_MODEL.frontOverhangM; // 2.915
   const rearAxleZ = -halfLength + K8_MODEL.rearOverhangM;  // -2.085
-  const wheelRadius = K8_MODEL.wheelRadiusM;               // 0.51 (1.02 m diameter)
-  const archHalf = K8_MODEL.wheelArchOpeningM / 2;         // 0.635
+  const wheelRadius = K8_MODEL.wheelRadiusM;               // 0.47825（名义外径 0.9565 m）
+  const archHalf = K8_MODEL.wheelArchOpeningM / 2;         // 0.593
   const detailed = quality !== 'low';
   const pbr = quality === 'high' || quality === 'ultra';
 
@@ -718,9 +717,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const white = 0xf3f7f8, blue = 0x0b4f96, sky = 0x3d9fd0, dark = 0x151c21, glass = 0x1d3c48,
     rubber = 0x14181b, silver = 0xb9c4c9, amber = 0xe8a33d, red = 0xd63a30, cabin = 0x0a0f12;
   // 0.9.x P0: both sky-blue strips had their outer face on the same plane as the belt/skirt
-  // they sit on (wallHalf) and z-fought at a distance. 2 mm proud breaks the coplanarity and
-  // keeps the measured body width (2.504 m) inside the ±5 mm envelope gate.
+  // they sit on (wallHalf) and z-fought at a distance. 2 mm proud breaks the coplanarity.
+  // 0.9.x 公告对齐：墙面整体内收同样的 2 mm，凸出件外表面正好落在公告半宽 1.250 m，
+  // 实测车宽由 2.504 m 回到公告 2.500 m。
   const stripProud = 0.002;
+  const wallHalf = width / 2 - stripProud;                 // 1.248 body side
 
   // ---- 底架：低地板下沿，0.4.5 起车内有真实内饰，不再用整块暗腔挡视线 ----
   body.add(box(2.0, 0.28, 9.9, dark, quality, { y: 0.14 }));
@@ -765,13 +766,13 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
       body.add(pillar);
     }
     for (const edge of [zFrom + 0.035, zTo - 0.035]) body.add(box(0.028, windowBand, 0.07, dark, quality, { x: side * (wallHalf - 0.014), y: (windowBottom + windowTop) / 2, z: edge }));
-    // “城市剪影”涂装：白腰带上的蓝灰色建筑轮廓（推定色值）。
+    // “城市剪影”涂装：白腰带上的蓝灰色建筑轮廓（推定色值）；与细条同样凸出墙面 2 mm。
     if (detailed) {
       const silhouettes = [0.16, 0.09, 0.24, 0.12, 0.2, 0.1, 0.26, 0.14];
       let index = 0;
       for (let pz = zFrom + 0.3; pz < zTo - 0.3; pz += 0.62) {
         const h = silhouettes[index++ % silhouettes.length];
-        body.add(box(0.015, h, 0.24, sky, quality, { x: side * (wallHalf - 0.007), y: beltBottom + 0.03 + h / 2, z: pz }));
+        body.add(box(0.015, h, 0.24, sky, quality, { x: side * (wallHalf - 0.0055), y: beltBottom + 0.03 + h / 2, z: pz }));
       }
     }
   };
@@ -902,11 +903,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const rearBadge = textPlane('BYD', 0.46, 0.15, '#f2f6f8', null, 64);
   rearBadge.mesh.rotation.y = Math.PI; rearBadge.mesh.position.set(0, 1.05, -5.2455); body.add(rearBadge.mesh);
 
-  // ---- 圆角车顶 + 空调罩 + 检修口，最高点对齐 W17-4 验收 3200 mm ----
+  // ---- 圆角车顶 + 空调罩 + 检修口，最高点对齐公告 3150 mm ----
   body.add(rounded(2.48, 0.32, 10.2, 0.1, white, quality, { y: 2.82 }));          // 2.66–2.98
   body.add(rounded(2.34, 0.03, 9.9, 0.02, 0xe6edf0, quality, { y: 2.96 }));       // 车顶顶板
-  body.add(rounded(1.95, 0.18, 3.2, 0.05, 0xdde5e8, quality, { y: 3.07, z: -1.55, metalness: 0.25, roughness: 0.48 })); // 2.98–3.16
-  body.add(rounded(1.72, 0.04, 2.6, 0.01, 0xcfd8db, quality, { y: 3.18, z: -1.55, metalness: 0.2, roughness: 0.5 }));   // 3.16–3.20
+  body.add(rounded(1.95, 0.13, 3.2, 0.05, 0xdde5e8, quality, { y: 3.045, z: -1.55, metalness: 0.25, roughness: 0.48 })); // 2.98–3.11
+  body.add(rounded(1.72, 0.04, 2.6, 0.01, 0xcfd8db, quality, { y: 3.13, z: -1.55, metalness: 0.2, roughness: 0.5 }));    // 3.11–3.15
   for (const z of [-2.9, -2.55, -2.2]) body.add(box(1.9, 0.02, 0.06, dark, quality, { y: 2.955, z }));
   body.add(rounded(1.7, 0.2, 2.0, 0.05, 0xe3eaec, quality, { y: 3.00, z: 2.15, metalness: 0.2, roughness: 0.5 }));
   body.add(rounded(0.72, 0.03, 0.72, 0.02, 0xcfd8db, quality, { y: 2.985, z: 4.15 }));
@@ -1069,15 +1070,17 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   addCabinInterior(body, quality, wallHalf, shell);
 
   // ---- 线路标识（按当前线路） ----
+  // 贴花比细条/城市剪影（外表面 wallHalf + 2 mm）再凸出 2 mm，避免与剪影共面互相遮挡。
+  const decalProud = 0.004;
   const rightSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
-  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + 0.002, 1.27, shell ? -3.55 : 2.35); body.add(rightSide.mesh);
+  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + decalProud, 1.27, shell ? -3.55 : 2.35); body.add(rightSide.mesh);
   // 0.4.2: the line decal on the door side sits between the two doors, so it cannot
   // float across the front-door opening now that the doors moved to -X.
   const leftSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
-  leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - 0.002, 1.27, 1.5); body.add(leftSide.mesh);
+  leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - decalProud, 1.27, 1.5); body.add(leftSide.mesh);
   if (detailed) {
     const operator = textPlane('西部公汽', 0.95, 0.22, '#f4f8fb', '#0b4f96', 48);
-    operator.mesh.rotation.y = Math.PI / 2; operator.mesh.position.set(wallHalf + 0.002, 1.27, -3.7); body.add(operator.mesh);
+    operator.mesh.rotation.y = Math.PI / 2; operator.mesh.position.set(wallHalf + decalProud, 1.27, -3.7); body.add(operator.mesh);
   }
 
   const setDoors = (front: number, middle: number) => {

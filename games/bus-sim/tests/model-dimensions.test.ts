@@ -6,20 +6,20 @@ import { buildK8Bus, K8_MODEL, measureK8Bus, type K8ModelAudit } from '../src/bu
  * W17-4 acceptance numbers are hard-coded here, not imported from the model, so
  * the test cannot be satisfied by merely changing the model's own constants.
  *
- * Sources: 公告 CK6100LGEV2 (length 10490, width 2500, wheelbase 5000,
- * overhangs 2330/3160); W17-4 sheet (height 3200, wheel diameter 1.02 m,
- * threshold ≈340 mm); 参考照片比例 (arch/wheel 1.24, window sill 1.54,
- * band 32.5% of height, pillar 0.10, windshield rake 8°, fascia radii 0.26/0.24).
+ * Sources: 公告 CK6100LGEV2 (length 10490, width 2500, height 3150, wheelbase 5000,
+ * overhangs 2330/3160, tyre 275/70R22.5 → nominal outer diameter 0.9565 m);
+ * W17-4 sheet (threshold ≈340 mm); 参考照片比例 (arch/wheel 1.24, window sill 1.54,
+ * pillar 0.10, windshield rake 8°, fascia radii 0.26/0.24).
  */
 const ACCEPTANCE = {
   lengthM: 10.49,
   widthM: 2.5,
-  heightM: 3.2,
+  heightM: 3.15,
   lengthToWidth: 4.196,
-  heightToLength: 0.305,
-  wheelDiameterM: 1.02,
+  heightToLength: 3.15 / 10.49,
+  wheelDiameterM: 0.9565,
   archToDiameterRatio: 1.24,
-  diameterToHeightRatio: 1.02 / 3.2,
+  diameterToHeightRatio: 0.9565 / 3.15,
   wheelbaseM: 5.0,
   frontOverhangM: 2.33,
   rearOverhangM: 3.16,
@@ -28,7 +28,7 @@ const ACCEPTANCE = {
   doorHeightM: 2.0,
   doorThresholdM: 0.34,
   windowBottomM: 1.54,
-  windowBandToHeightRatio: 1.04 / 3.2,
+  windowBandToHeightRatio: 1.04 / 3.15,
   windowPillarM: 0.1,
   windshieldRakeDeg: 8,
   frontCornerRadiusM: 0.26,
@@ -53,8 +53,9 @@ describe('K8 model envelope (W17-4)', () => {
     it(`meets the announced/acceptance envelope and ratios at ${quality} quality`, () => {
       const { audit } = auditFor(quality);
       expect(audit.dimensions.lengthM).toBeCloseTo(ACCEPTANCE.lengthM, 2);
-      expect(audit.dimensions.widthM).toBeCloseTo(ACCEPTANCE.widthM, 2);
-      expect(audit.dimensions.heightM).toBeCloseTo(ACCEPTANCE.heightM, 2);
+      // 公告宽/高按毫米对齐：实测包络必须落在 0.5 mm 内（此前宽 2.504 m、高 3.20 m）。
+      expect(audit.dimensions.widthM).toBeCloseTo(ACCEPTANCE.widthM, 3);
+      expect(audit.dimensions.heightM).toBeCloseTo(ACCEPTANCE.heightM, 3);
       expectNear(audit.ratios.lengthToWidth, ACCEPTANCE.lengthToWidth, 0.03, 'length:width');
       expectNear(audit.ratios.heightToLength, ACCEPTANCE.heightToLength, 0.03, 'height:length');
       // Each linear dimension must be within 3% on its own as well.
