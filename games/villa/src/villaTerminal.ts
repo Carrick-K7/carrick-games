@@ -5,6 +5,7 @@ import type { VillaCarNavigationActions, VillaCarNavigationSnapshot } from './vi
 import type { VillaClockMode } from './villaHouseClock.js';
 import type { VillaPetFeeders } from './villaPetFeeders.js';
 import type { VillaPet } from './villaPets.js';
+import type { VillaResidentControl } from './villaResidents.js';
 
 const CLEANING_STATES: Record<string,readonly [string,string]> = {charging:['充电中','Charging'],undocking:['正在离开充电座','Leaving dock'],cleaning:['清扫中','Cleaning'],returning:['正在回充','Returning to dock'],docking:['正在对接充电座','Docking'],yielding:['正在避让','Waiting for a clear path']};
 export interface VillaTerminalSnapshot {
@@ -18,6 +19,8 @@ export interface VillaTerminalSnapshot {
   vehicles: { id: string; name: string; zh: string; parked: boolean; canPark: boolean; driving: boolean }[];
   /** Absent on foot, in other seats and for hosts which only support fleet parking. */
   carNavigation?: VillaCarNavigationSnapshot | null;
+  /** Optional residents; absent for hosts that predate them. */
+  residents?: { enabled: boolean; controlled: VillaResidentControl };
 }
 export interface VillaTerminalActions extends VillaCarNavigationActions {
   close(): void;
@@ -37,6 +40,9 @@ export interface VillaTerminalActions extends VillaCarNavigationActions {
   fireplace(on: boolean): void;
   aquarium(on: boolean): void;
   sound(on: boolean): void;
+  /** Optional residents: the feature switch and who the player currently is. */
+  residents?(on: boolean): void;
+  controlResident?(id: VillaResidentControl): void;
   /** Only older/isolation hosts without presentation.setActions need these. */
   home?(): void;
   immersive?(): void;
@@ -223,7 +229,16 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
   const shelter = document.createElement('p'); shelter.className = 'vt-note'; shelter.dataset.villaShelterStatus = ''; weatherPage.append(shelter);
   text('p', 'Sky, rainfall and lighting fade gradually. Pets seek shelter in the living room and garage when rain arrives.', '天空、雨量与光线会逐渐过渡。下雨时，小动物会前往客厅和车库避雨。', weatherPage, 'vt-note');
   const settings = sections.get('settings')!; settings.className = 'vt-settings';
-  const rangeLabel = document.createElement('label'); settings.append(rangeLabel);
+  // The optional residents come first: everything below keeps the keyboard order it always had.
+  const residentToggle = button('Residents: Huhu & Jiujiu', '住客角色：呼呼与啾啾', settings, () => actions.residents?.(!current?.residents?.enabled));
+  residentToggle.dataset.villaResidents = '';
+  const residentRow = document.createElement('div'); residentRow.className = 'vt-pair'; settings.append(residentRow);
+  const residentButtons = new Map<string, HTMLButtonElement>();
+  for (const [id, en, zh] of [['huhu', 'Play as Huhu', '扮演呼呼'], ['jiujiu', 'Play as Jiujiu', '扮演啾啾'], ['none', 'Release control', '松开操控']] as const) {
+    const item = button(en, zh, residentRow, () => actions.controlResident?.(id)); item.dataset.villaResidentControl = id; residentButtons.set(id, item);
+  }
+  text('p', 'Optional residents follow the house clock. Playing as one hides that body; first person only.', '可选住客按屋内时钟作息。扮演其中一人时该角色身体不显示，仅第一人称。', settings, 'vt-note');
+  const rangeLabel = document.createElement('label'); rangeLabel.style.marginTop = '18px'; settings.append(rangeLabel);
   const rangeTitle = document.createElement('span'); rangeTitle.className = 'vt-range-label'; rangeLabel.append(rangeTitle);
   text('span', 'Look sensitivity', '视角移动灵敏度', rangeTitle);
   const sensitivityValue = document.createElement('output'); rangeTitle.append(sensitivityValue);
@@ -256,6 +271,13 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     for (const [id, item] of weatherButtons) setAttr(item, 'aria-pressed', String(snapshot.home.weather === id));
     setAttr(fire, 'aria-pressed', String(snapshot.fireplace)); setAttr(aquarium, 'aria-pressed', String(snapshot.aquarium)); setAttr(guide, 'aria-pressed', String(snapshot.aimAssist));
     setAttr(sound, 'aria-pressed', String(snapshot.sound));
+    const residents = snapshot.residents;
+    setAttr(residentToggle, 'aria-pressed', String(!!residents?.enabled));
+    for (const [id, item] of residentButtons) {
+      setAttr(item, 'aria-pressed', String(!!residents?.enabled && residents.controlled === id));
+      const disabled = !residents?.enabled || (id === 'none' && residents.controlled === 'none');
+      if (item.disabled !== disabled) item.disabled = disabled;
+    }
     const sensText = String(snapshot.home.lookSensitivity);
     if (document.activeElement !== sensitivity && sensitivity.value !== sensText) sensitivity.value = sensText;
     const sensDisplay = `${snapshot.home.lookSensitivity.toFixed(2)}×`;
