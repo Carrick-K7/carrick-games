@@ -50,7 +50,9 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   // 0.8.0: the game opens on the start screen, not a driving HUD.
   await expect(page.locator('[data-bus="line-page"]')).toBeVisible();
   await expect(page.locator('[data-bus-line-row]')).toHaveCount(6);
-  await expect(page.locator('.start-preview img')).toHaveJSProperty('complete', true);
+  // 0.9.0: the static start preview was removed; the shell is the layout container.
+  await expect(page.locator('.start-preview')).toHaveCount(0);
+  await expect(page.locator('.start-shell')).toBeVisible();
   await expect(page.locator('[data-im="hud"]')).toBeHidden();
   await page.locator('[data-bus="line-start"]').click();
   await expect(page.locator('[data-bus="line-page"]')).toBeHidden({ timeout: 10_000 });

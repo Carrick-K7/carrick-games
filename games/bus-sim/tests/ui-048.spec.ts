@@ -93,7 +93,7 @@ async function startLayout(page: import('@playwright/test').Page) {
       innerWidth: window.innerWidth,
       start: start ? { visible: start.getBoundingClientRect().height > 0, scrollWidth: start.scrollWidth, clientWidth: start.clientWidth } : null,
       rows: document.querySelectorAll('[data-bus-line-row]').length,
-      preview: (() => { const img = document.querySelector<HTMLImageElement>('.start-preview img'); return img ? { complete: img.complete, nw: img.naturalWidth } : null; })(),
+      hasPreview: Boolean(document.querySelector('.start-preview')),
       hudHidden: document.querySelector<HTMLElement>('[data-im="hud"]')?.hidden,
       hudItems: hud.map(item => ({ name: item.dataset.hudItem, rect: rect(item), visible: !item.hidden && item.getClientRects().length > 0 })),
       capsule: capsule ? { hidden: capsule.hidden, rect: rect(capsule), buttons: capsule.querySelectorAll('button').length } : null,
@@ -118,7 +118,7 @@ test('A2 immersive HUD, capsule and start screen at 1280 and 390', async ({ page
     expect(start.start?.visible, `${name} start screen visible at boot`).toBe(true);
     expect(start.start!.scrollWidth, `${name} start screen inner overflow`).toBeLessThanOrEqual(start.start!.clientWidth + 1);
     expect(start.rows, `${name} six line rows`).toBe(6);
-    expect(start.preview?.complete, `${name} preview image loaded`).toBe(true);
+    expect(start.hasPreview, `${name} static preview removed`).toBe(false);
     expect(start.foot, `${name} start footer keeps the OSM credit`).toContain('OpenStreetMap contributors');
     await page.screenshot({ path: join(evidenceDir, `start-${name}.png`) });
     await page.locator('[data-bus="line-start"]').click();

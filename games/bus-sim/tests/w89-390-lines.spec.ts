@@ -39,7 +39,7 @@ function measure(page: import('@playwright/test').Page) {
         },
       })),
       foot: (start.querySelector('.start-foot')?.textContent ?? '').trim(),
-      preview: (() => { const img = start.querySelector<HTMLImageElement>('.start-preview img'); return img ? { complete: img.complete, nw: img.naturalWidth } : null; })(),
+      hasPreview: Boolean(start.querySelector('.start-preview')),
     };
   });
 }
@@ -56,7 +56,7 @@ for (const [width, height, name, oneScreen] of [[390, 844, '390', false], [1280,
       expect(m.start.scrollWidth, `${name} start inner overflow`).toBeLessThanOrEqual(m.start.clientWidth + 1);
       if (oneScreen) expect(m.start.scrollHeight, '1280 start screen fits one screen').toBeLessThanOrEqual(m.start.clientHeight + 1);
       expect(m.rows.length).toBe(6);
-      expect(m.preview?.complete, `${name} preview loaded`).toBe(true);
+      expect(m.hasPreview, `${name} static preview removed`).toBe(false);
       expect(m.foot, `${name} footer credit`).toContain('OpenStreetMap contributors');
       for (const [index, row] of m.rows.entries()) {
         expect(row.scrollWidth, `row ${index} overflow`).toBeLessThanOrEqual(row.clientWidth + 1);
