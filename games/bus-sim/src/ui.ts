@@ -27,6 +27,10 @@ const FIRST_STOPS: Record<string, string[]> = {
   m584: ['观景路中', '新田市场2', '新田老三村', '观湖沙博小区', '观澜建材市场'],
   'm584-inbound': ['科学馆地铁站', '市总工会', '通新岭地铁站', '市健研中心', '体育馆东'],
 };
+/** Only M198 runs a mixed fleet; every other line shows the K8 card alone. */
+const MIXED_FLEET: Record<string, string> = {
+  m198: '混编 · 5 车型：K8 / 中通 H11E / 创维 6856·6108 / C8B / 海格 V11E',
+};
 const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
   closed: 'closed', opening: 'opening', open: 'open', closing: 'closing',
 };
@@ -79,7 +83,7 @@ export class BusControls {
     mapPanel: HTMLElement; mapTitle: HTMLElement; mapStops: SVGElement; mapRoute: SVGElement;
     mapTravelled: SVGElement; mapBus: SVGElement; mapBusDot: SVGElement; mapTravelledLabel: HTMLElement; mapRemainingLabel: HTMLElement;
     mapCollapse: HTMLButtonElement;
-    startName: HTMLElement; startSubtitle: HTMLElement; startStops: HTMLElement; startKm: HTMLElement;
+    startMix: HTMLElement;
     pauseLine: HTMLElement; pauseNext: HTMLElement; pauseTrip: HTMLElement; pauseFoot: HTMLElement; startSelected: HTMLElement;
   };
   private held = new Set<string>();
@@ -125,8 +129,6 @@ export class BusControls {
       slope?: BusSlope;
       /** Esc and the primary button share one pause path so `pauseSource` stays truthful. */
       onTogglePause?: (source: 'button') => void;
-      /** Start-screen preview image URL (immutable release asset or /bus public path). */
-      previewUrl?: string;
       /** Pause → 退出: shell library picker, or start screen in the standalone preview. */
       onExit?: () => void;
       /** Current route stops/mileage; pinned as dots at their frozen mileage on the real line. */
@@ -170,14 +172,10 @@ export class BusControls {
     const directionButtons = directions.length > 1
       ? `<span class="hud-lines" role="group" aria-label="方向切换">${directions.map(line => `<button type="button" class="hud-line" data-bus-dir="${line.directionKey ?? 'outbound'}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.direction ?? '去程'}</button>`).join('')}</span>`
       : '';
-    /** M198 混编：这版只展示真实车队构成，不做随机取车（取车等外壳接入那版）。 */
-    const MIXED_TAG: Record<string, string> = {
-      m198: '混编 · 5 车型：K8 / 中通 H11E / 创维 6856·6108 / C8B / 海格 V11E',
-    };
     const LINE_ROWS = entries.map((entry, index) => {
       const groupStart = index === 0 || entries[index - 1].lineId !== entry.lineId;
       const km = (entry.sourceDistanceMeters / 1000).toFixed(1);
-      const mixed = MIXED_TAG[entry.lineId];
+      const mixed = MIXED_FLEET[entry.lineId];
       const first = FIRST_STOPS[entry.id] ?? [];
       return `<li class="line-item${groupStart ? ' line-group-start' : ''}">
         <button type="button" class="line-row" data-bus-line-row="${entry.id}" aria-pressed="${entry.id === currentLine}">
@@ -189,7 +187,6 @@ export class BusControls {
         </button>
       </li>`;
     }).join('');
-    const previewUrl = options.previewUrl ?? '';
     const mount = document.createElement('div');
     mount.className = 'bus-dashboard';
     mount.innerHTML = `
@@ -199,8 +196,10 @@ export class BusControls {
           <div class="im-scrim im-scrim--tl" aria-hidden="true"></div>
           <div class="im-scrim im-scrim--bl" aria-hidden="true"></div>
           <div class="im-next" data-hud-item="next"><span class="im-station" data-im="next">—</span><span class="im-distance num" data-im="next-distance">—</span></div>
-          <div class="im-speed" data-hud-item="speed"><span class="im-speed-value num" data-im="speed">0</span><span class="im-speed-unit">km/h</span></div>
-          <div class="im-remaining" data-hud-item="remaining" data-im="remaining">剩余 <span class="num" data-im="remaining-stops">—</span> 站 · <span class="num" data-im="remaining-km">—</span> km</div>
+          <div class="im-readout">
+            <div class="im-speed" data-hud-item="speed"><span class="im-speed-value num" data-im="speed">0</span><span class="im-speed-unit">km/h</span></div>
+            <div class="im-remaining" data-hud-item="remaining" data-im="remaining">剩余 <span class="num" data-im="remaining-stops">—</span> 站 · <span class="num" data-im="remaining-km">—</span> km</div>
+          </div>
           <div class="im-fps num" data-im="fps" hidden></div>
           <!-- 转向灯状态：常亮，不闪烁；左右互斥 -->
           <div class="im-turn" data-im="turn" aria-label="转向灯">
@@ -213,6 +212,7 @@ export class BusControls {
               <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.8 1.8 0 0 1 3.6 0v6"/><path d="M11.6 12V5a1.8 1.8 0 0 1 3.6 0v7"/><path d="M15.2 12V7a1.8 1.8 0 0 1 3.6 0v8.5A6.5 6.5 0 0 1 12 22h-1.2a6 6 0 0 1-4.6-2.2L4 16.4a1.9 1.9 0 0 1 2.9-2.4L8 15.6"/></svg>
               <span class="ops-label" data-im="ops-mode">自动</span>
             </button>
+            <span class="ops-divider ops-divider--group" aria-hidden="true"></span>
             <button type="button" class="ops-cell" data-ops="front" aria-pressed="false">
               <svg class="ops-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="9" height="16" rx="1"/><path d="M8 12h12M16 8l4 4-4 4"/></svg>
               <span class="ops-label" data-im="ops-front">前门 关</span>
@@ -356,34 +356,28 @@ export class BusControls {
         </div>
 
         <section class="start-screen" data-bus="line-page" hidden>
-          <div class="start-top">CARRICK BUS SIM · 深圳公交 · 线路驾驶</div>
-          <div class="start-band">
-            <section class="start-lines">
-              <h1 class="start-title">选择线路</h1>
-              <p class="start-sub">3 条线路 · 6 个方向 · 中途不可换线</p>
-              <ul class="line-list">${LINE_ROWS}</ul>
-            </section>
-            <figure class="start-preview">
-              <img src="${previewUrl}" alt="线路预览">
-              <figcaption class="start-caption">
-                <b data-bus="start-line-name">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</b>
-                <span data-bus="start-line-subtitle">${currentEntry?.subtitle ?? ''}</span>
-                <small><span class="num" data-bus="start-line-stops">${currentEntry?.stops ?? 0}</span> 站 · <span class="num" data-bus="start-line-km">${((currentEntry?.sourceDistanceMeters ?? 0) / 1000).toFixed(1)}</span> km</small>
-              </figcaption>
-            </figure>
-            <aside class="start-side">
-              <div class="start-side-label">车型</div>
-              <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.20 m</span></div>
-              <p class="start-mix">M198 混编：中通 H11E / 创维 6856·6108 / C8B / 海格 V11E</p>
-              <div class="start-actions">
-                <p class="start-selected">已选 <span data-bus="start-selected">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</span></p>
-                <button type="button" class="start-go" data-bus="line-start">发车</button>
-                <p class="start-note">发车后可在暂停菜单换线</p>
-                <div class="start-links"><button type="button" data-bus="line-settings">设置</button><button type="button" data-bus="line-help">操作说明</button></div>
-              </div>
-            </aside>
+          <div class="start-shell">
+            <div class="start-top">CARRICK BUS SIM · 深圳公交 · 线路驾驶</div>
+            <div class="start-band">
+              <section class="start-lines">
+                <h1 class="start-title">选择线路</h1>
+                <p class="start-sub">3 条线路 · 6 个方向 · 中途不可换线</p>
+                <ul class="line-list">${LINE_ROWS}</ul>
+              </section>
+              <aside class="start-side">
+                <div class="start-side-label">车型</div>
+                <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.20 m</span></div>
+                <p class="start-mix" data-bus="start-mix">${MIXED_FLEET[currentEntry?.lineId ?? currentEntry?.id ?? ''] ?? ''}</p>
+                <div class="start-actions">
+                  <p class="start-selected">已选 <span data-bus="start-selected">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</span></p>
+                  <button type="button" class="start-go" data-bus="line-start">发车</button>
+                  <p class="start-note">发车后可在暂停菜单换线</p>
+                  <div class="start-links"><button type="button" data-bus="line-settings">设置</button><button type="button" data-bus="line-help">操作说明</button></div>
+                </div>
+              </aside>
+            </div>
+            <p class="start-foot">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</p>
           </div>
-          <p class="start-foot">© OpenStreetMap contributors · ODbL · 线路与站点：高德地图 · 高程：Copernicus DEM 30m (DSM) · 由 DEM 推算，非实测纵断面</p>
         </section>
 
         <div class="help-page" data-bus="help-page" hidden>
@@ -500,7 +494,7 @@ export class BusControls {
       mapTravelledLabel: mount.querySelector<HTMLElement>('[data-im="map-travelled-label"]')!,
       mapRemainingLabel: mount.querySelector<HTMLElement>('[data-im="map-remaining-label"]')!,
       mapCollapse: mount.querySelector<HTMLButtonElement>('[data-im="map-collapse"]')!,
-      startName: q('start-line-name'), startSubtitle: q('start-line-subtitle'), startStops: q('start-line-stops'), startKm: q('start-line-km'),
+      startMix: q('start-mix'),
       pauseLine: mount.querySelector<HTMLElement>('[data-im="pause-line"]')!,
       pauseNext: mount.querySelector<HTMLElement>('[data-im="pause-next"]')!,
       pauseTrip: mount.querySelector<HTMLElement>('[data-im="pause-trip"]')!,
@@ -910,11 +904,8 @@ export class BusControls {
       const more = row.querySelector<HTMLElement>('.line-more');
       if (more) more.hidden = !active;
     }
-    this.refs.startName.textContent = `${entry.name} ${entry.direction}`;
     this.refs.startSelected.textContent = `${entry.name} ${entry.direction}`;
-    this.refs.startSubtitle.textContent = entry.subtitle;
-    this.refs.startStops.textContent = String(entry.stops);
-    this.refs.startKm.textContent = (entry.sourceDistanceMeters / 1000).toFixed(1);
+    this.refs.startMix.textContent = MIXED_FLEET[entry.lineId] ?? '';
   }
   private showToast(text: string, ms = 2600, locked = false) {
     if (this.toastTimer) { clearTimeout(this.toastTimer); this.toastTimer = null; }

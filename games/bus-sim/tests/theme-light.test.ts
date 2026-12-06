@@ -71,16 +71,17 @@ describe('bus-sim light theme', () => {
     expect(mainSource).not.toContain('正在装载本地线路');
   });
 
-  it('does not paint a dark translucent background outside the pause dim', () => {
-    // 0.8.8 replaced the two dark glass overlays with white 88% + hairline; from then
-    // on the pause scene dim (32%) is the only dark translucent fill.
+  it('paints dark only for the pause dim and the two HUD scrims', () => {
+    // 0.8.8 removed the two dark glass panels. 0.9.0 adds two small dark scrims behind
+    // the next-stop and speed readouts so white HUD text stays readable on bright sky.
     const darkFills = [...css.matchAll(/background(?:-color)?:\s*rgba\(\s*(?:0|1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-9]|6[0-9])\s*,\s*[0-9]+\s*,\s*[0-9]+\s*,\s*\.?[0-9]+\)/g)].map(m => m[0]);
-    // Black 5–10% alpha is the subtle state/hairline on the white glass, not a dark
-    // block; the only real dark translucent fill is the pause scene dim (32%).
+    // Black 5–10% alpha is the subtle state/hairline on the white glass, not a dark block.
     const realDark = darkFills.filter(fill => !/rgba\(0,\s*0,\s*0,\s*\.(?:0[0-9]|10)\)/.test(fill));
     expect(realDark.sort(), 'dark translucent fills in the bright theme').toEqual([
       'background: rgba(17, 19, 21, .32)',
+      'background: rgba(17, 19, 21, .34)',
     ]);
+    expect(css).toMatch(/\.im-next, \.im-readout \{[^}]*background:\s*rgba\(17, 19, 21, \.34\)/);
     expect(css).toMatch(/\.glass\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*\.88\)/);
     expect(css).toMatch(/\.glass\s*\{[^}]*border:\s*1px solid rgba\(0,\s*0,\s*0,\s*\.12\)/);
     expect(css).toMatch(/\.ops-dock\s*\{[^}]*color:\s*var\(--ink\)/);

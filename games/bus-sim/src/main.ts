@@ -102,7 +102,6 @@ function mount(next: BusLineData) {
     slope: next.slope,
     stops: next.route.stops,
     routePoints: next.route.points,
-    previewUrl: new URL('ui/start-preview.png', new URL(import.meta.env.BASE_URL, window.location.origin)).href,
     onSelect: (id, options) => { void switchLine(id, options?.start === true); },
     onTogglePause: () => togglePause('button'),
     onExit: () => controls?.showStart(),
