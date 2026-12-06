@@ -413,7 +413,7 @@ export class BusScene {
       destination: shortStopName(lastStop.name),
       sideFrom: shortStopName(this.route.stops[0].name),
       sideTo: shortStopName(lastStop.name),
-      plate: this.route.name,
+      // 车牌不随线路变：buildK8Bus 用固定的虚构号段 K8_PLATE（粤B·58207D）。
     };
     this.bus = buildK8Bus(this.quality, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
     this.ensureShell();

@@ -8,13 +8,14 @@ import { buildK8Bus, K8_MODEL, measureK8Bus, type K8ModelAudit } from '../src/bu
  *
  * Sources: 公告 CK6100LGEV2 (length 10490, width 2500, height 3150, wheelbase 5000,
  * overhangs 2330/3160, tyre 275/70R22.5 → nominal outer diameter 0.9565 m);
- * W17-4 sheet (threshold ≈340 mm); 参考照片比例 (arch/wheel 1.24, window sill 1.54,
+ * 厂家资料 (裙边离地间隙 240 mm, 踏步数二踏); * W17-4 sheet (threshold ≈340 mm); 参考照片比例 (arch/wheel 1.24, window sill 1.54,
  * pillar 0.10, windshield rake 8°, fascia radii 0.26/0.24).
  */
 const ACCEPTANCE = {
   lengthM: 10.49,
   widthM: 2.5,
   heightM: 3.15,
+  groundClearanceM: 0.24,
   lengthToWidth: 4.196,
   heightToLength: 3.15 / 10.49,
   wheelDiameterM: 0.9565,
@@ -56,6 +57,8 @@ describe('K8 model envelope (W17-4)', () => {
       // 公告宽/高按毫米对齐：实测包络必须落在 0.5 mm 内（此前宽 2.504 m、高 3.20 m）。
       expect(audit.dimensions.widthM).toBeCloseTo(ACCEPTANCE.widthM, 3);
       expect(audit.dimensions.heightM).toBeCloseTo(ACCEPTANCE.heightM, 3);
+      // 裙边离地间隙 240 mm（厂家资料）：车高自地面起算，挡泥板不计入离地间隙。
+      expect(audit.dimensions.groundClearanceM).toBeCloseTo(ACCEPTANCE.groundClearanceM, 3);
       expectNear(audit.ratios.lengthToWidth, ACCEPTANCE.lengthToWidth, 0.03, 'length:width');
       expectNear(audit.ratios.heightToLength, ACCEPTANCE.heightToLength, 0.03, 'height:length');
       // Each linear dimension must be within 3% on its own as well.

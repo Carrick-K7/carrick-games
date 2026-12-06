@@ -116,7 +116,7 @@ export interface K8DoorAudit {
 
 export interface K8ModelAudit {
   model: string;
-  dimensions: { lengthM: number; widthM: number; heightM: number };
+  dimensions: { lengthM: number; widthM: number; heightM: number; groundClearanceM: number };
   ratios: { lengthToWidth: number; heightToLength: number };
   axles: { wheelbaseM: number; frontOverhangM: number; rearOverhangM: number; frontAxleZ: number; rearAxleZ: number };
   wheel: { diameterM: number; radiusM: number; archOpeningM: number; archToDiameterRatio: number; diameterToHeightRatio: number };
@@ -199,13 +199,14 @@ export function rearAssemblyAudit() {
 }
 
 /** Text/plate decals never count toward the envelope measurement: they sit millimetres proud of the paint. */
-function textPlane(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76) {
+function textPlane(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76, canvasWidth = 512) {
   let texture: THREE.CanvasTexture | null = null;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), background !== null
     ? new THREE.MeshBasicMaterial({ color: foreground })
     : new THREE.MeshBasicMaterial({ color: foreground, transparent: true }));
   if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+    // 车牌等窄贴花用更窄的画布，字形不被横向压扁。
+    const canvas = document.createElement('canvas'); canvas.width = canvasWidth; canvas.height = 128;
     const context = canvas.getContext('2d')!;
     if (background) { context.fillStyle = background; context.fillRect(0, 0, canvas.width, canvas.height); }
     context.fillStyle = foreground; context.textAlign = 'center'; context.textBaseline = 'middle';
@@ -298,6 +299,8 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
     const inverseRoot = new THREE.Matrix4().copy(model.root.matrixWorld).invert();
     const bounds = new THREE.Box3();
     const windowBounds = new THREE.Box3();
+    // 离地间隙单独统计：挡泥板本来就挂得比裙边低，不算车体最低点。
+    const clearanceBounds = new THREE.Box3();
     const found: { windshield?: THREE.Mesh; frontFascia?: THREE.Mesh; rearFascia?: THREE.Mesh; wheelArch?: THREE.Mesh } = {};
     const pillars: THREE.Mesh[] = [];
     const localMatrix = new THREE.Matrix4();
@@ -323,12 +326,16 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
       localMatrix.multiplyMatrices(inverseRoot, mesh.matrixWorld);
       transformed.copy(mesh.geometry.boundingBox!).applyMatrix4(localMatrix);
       bounds.union(transformed);
+      if (!mesh.userData.clearanceExclude) clearanceBounds.union(transformed);
       if (mesh.userData.windowBand) windowBounds.union(transformed);
     });
 
     const lengthM = bounds.max.z - bounds.min.z;
     const widthM = bounds.max.x - bounds.min.x;
-    const heightM = bounds.max.y - bounds.min.y;
+    // 公告车高自地面起算（轮胎贴地，y = 0），不是网格包围盒高度：二踏结构把底架抬到
+    // 裙边离地间隙之后，包围盒下沿已经不在地面上。
+    const heightM = bounds.max.y;
+    const groundClearanceM = clearanceBounds.min.y;
     const frontOverhangM = bounds.max.z - model.axles.frontZ;
     const rearOverhangM = model.axles.rearZ - bounds.min.z;
     const wheelbaseM = model.axles.frontZ - model.axles.rearZ;
@@ -369,7 +376,10 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
 
     return {
       model: K8_MODEL.model,
-      dimensions: { lengthM: auditNumber(lengthM), widthM: auditNumber(widthM), heightM: auditNumber(heightM) },
+      dimensions: {
+        lengthM: auditNumber(lengthM), widthM: auditNumber(widthM), heightM: auditNumber(heightM),
+        groundClearanceM: auditNumber(groundClearanceM),
+      },
       ratios: {
         lengthToWidth: auditNumber(lengthM / widthM, 3),
         heightToLength: auditNumber(heightM / lengthM, 3),
@@ -394,8 +404,8 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
         rearCornerRadiusM: auditNumber(Number(found.rearFascia?.userData.fascia?.cornerRadiusM)),
       },
       measurement: {
-        method: 'Mesh 包围盒（车体坐标，前挡按玻璃平面 z/y 跨度反算倾角，轮径取轮胎圆柱 radiusTop×2，轮拱取圆环 radius+tube 外径）',
-        excluded: ['文字/车牌贴花', '后视镜'], unit: 'm',
+        method: 'Mesh 包围盒（车体坐标，车高自地面 y=0 起算，离地间隙取挡泥板以外的最低点；前挡按玻璃平面 z/y 跨度反算倾角，轮径取轮胎圆柱 radiusTop×2，轮拱取圆环 radius+tube 外径）',
+        excluded: ['文字/车牌贴花', '后视镜', '挡泥板（仅离地间隙）'], unit: 'm',
       },
     };
   } finally {
@@ -410,8 +420,13 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
 // 轮径取公告轮胎 275/70R22.5 的名义外径 0.9565 m（公告未给轮径）。
 // Livery is the 西部公汽 blue/white "city silhouette" scheme; exact paint values
 // are 推定 from public photos, not a published colour table.
+/**
+ * 车牌号是编的（用户要求换掉用线路名占位的车牌）：深圳纯电动大型车号牌格式，粤B + 5 位数字 + D。
+ * 这是虚构号段，不对应任何真实车辆；`K8Livery.plate` 仍然可以覆盖它。
+ */
+export const K8_PLATE = '58207D';
 export interface K8Livery {
-  /** Line shown on the front LED, rear display, side decals and plate, e.g. M198. */
+  /** Line shown on the front LED, rear display and side decals, e.g. M198. */
   lineName?: string
   /** Terminal shown next to the line name on the front LED. */
   destination?: string
@@ -425,53 +440,147 @@ export interface K8Livery {
  * with real seats and grab poles that cavity is gone, so opening a door shows a cabin
  * instead of a black panel. Everything here is tagged `userData.interior` so the
  * interior audit can render the cabin in isolation.
+ *
+ * 0.9.x Phase 2-2：按二踏结构重建，并换成原厂 31 座布局。
+ * 来源等级：踏步数「二踏」、原厂乘客座位 31、后山五排来自公开的厂家/深交资料（P）；
+ * 门槛 0.34 m 来自 W17-4（R）；主地板 0.64 m、后山甲板 1.02 m、座椅与轮包的具体位置、
+ * 司机台高度都是推定（I）——公告没有给这些值。
  */
-function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: number, shell = false) {
-  const floorY = 0.36;
+function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: number, layout: {
+  doorZones: Array<[number, number]>;
+  deckFrontZ: number;
+  frontAxleZ: number;
+  archHalf: number;
+}) {
   const colors = {
     floor: 0x9aa0a3, ceiling: 0xe4e8ea, liner: 0xcfd6d8, seat: 0x24506e, cushion: 0x2f6d94,
     base: 0x38434a, pole: 0xb9c4c9, sign: 0x141b21, screen: 0x1f6f8f, reader: 0x2b3540,
+    housing: 0x38434a, nosing: 0xe8a33d, dash: 0x1f272c,
   };
   const tag = <T extends THREE.Object3D>(object: T): T => { object.userData.interior = true; return object; };
-  const floor = tag(box(2.24, 0.05, 9.9, colors.floor, quality, { y: floorY }));
-  floor.name = '地板'; body.add(floor);
+  const named = <T extends THREE.Object3D>(object: T, name: string): T => { object.name = name; return tag(object); };
+  /** 落地件下沉 5 mm，底面不与踏面共面。 */
+  const stand = (bottom: number, top: number) => ({ height: top - bottom + 0.005, y: (bottom + top - 0.005) / 2 });
+
+  const mainFloorY = 0.64;                        // 主地板（二踏的第二级）
+  const deckY = 1.02;                             // 后山甲板（后轮顶 0.9565 + 间隙）
+  const thresholdY = K8_MODEL.doorThresholdM;     // 0.34 一级踏步 / 门槛
+  const floorHalf = wallHalf - 0.068;             // 1.18 地板半宽（侧墙内表面 1.198）
+  const stepWellX = 0.948;                        // 门内立面位置（门槛板内缘）
+  const frontWallZ = 5.12, rearWallZ = -5.12;
+  const { doorZones, deckFrontZ, frontAxleZ, archHalf } = layout;
+  const zones = [...doorZones].sort((left, right) => left[0] - right[0]);
+
+  // ---- 地板：主地板在门洞处切出踏步井；后山甲板盖在后轮上方 ----
+  const floor = named(new THREE.Group(), '地板');
+  const addFloorPiece = (from: number, to: number, cut: boolean) => {
+    if (to - from < 0.05) return;
+    const width = cut ? floorHalf + stepWellX : floorHalf * 2;
+    const x = cut ? (floorHalf - stepWellX) / 2 : 0;
+    floor.add(tag(box(width, 0.05, to - from, colors.floor, quality, { x, y: mainFloorY - 0.025, z: (from + to) / 2 })));
+  };
+  let cursor = deckFrontZ;
+  for (const [from, to] of zones) {
+    // 太短的整块并进后面的门洞段，门洞踏步井一直顶到甲板立面。
+    if (from - cursor >= 0.05) { addFloorPiece(cursor, from, false); cursor = from; }
+    addFloorPiece(cursor, to, true);
+    cursor = to;
+  }
+  addFloorPiece(cursor, frontWallZ, false);
+  body.add(floor);
+  const deck = named(new THREE.Group(), '后山甲板');
+  deck.add(tag(box(floorHalf * 2, 0.04, deckFrontZ - rearWallZ, colors.floor, quality, { y: deckY - 0.02, z: (deckFrontZ + rearWallZ) / 2 })));
+  body.add(deck);
+  // 甲板立面 + 中间踏步（0.64 → 0.83 → 1.02）+ 黄色踏步警示边（各凸出 2 mm，不与踏面共面）。
+  const riser = stand(mainFloorY, deckY);
+  body.add(named(box(floorHalf * 2, riser.height, 0.04, colors.liner, quality, { y: riser.y, z: deckFrontZ + 0.02 }), '甲板立面'));
+  const step = stand(mainFloorY, mainFloorY + 0.19);
+  body.add(named(box(0.64, step.height, 0.32, colors.base, quality, { y: step.y, z: deckFrontZ + 0.20 }), '甲板踏步'));
+  body.add(named(box(0.644, 0.022, 0.05, colors.nosing, quality, { y: mainFloorY + 0.181, z: deckFrontZ + 0.337 }), '踏步警示边'));
+  body.add(named(box(floorHalf * 2 + 0.004, 0.022, 0.06, colors.nosing, quality, { y: deckY - 0.009, z: deckFrontZ + 0.032 }), '踏步警示边'));
+  // 门内立面：门槛 0.34 → 主地板 0.64，每个门洞一道。
+  for (const [from, to] of zones) {
+    const doorRiser = stand(thresholdY, mainFloorY - 0.05);
+    body.add(named(box(0.04, doorRiser.height, to - from, colors.liner, quality, { x: -(stepWellX - 0.02), y: doorRiser.y, z: (from + to) / 2 }), '门内立面'));
+  }
+  // 前轮包：盖住前轮顶部（0.9565 m），外侧面停在轮拱衬板内侧 1.16 m。
+  for (const side of [-1, 1] as const) {
+    const housing = stand(mainFloorY, deckY);
+    body.add(named(box(0.40, housing.height, archHalf * 2 + 0.124, colors.housing, quality, { x: side * 0.96, y: housing.y, z: frontAxleZ }), '前轮包'));
+  }
+
+  // ---- 座椅：原厂 31 座（司机座椅另计）----
+  const addSeat = (x: number, z: number, floorY: number, pedestal = true) => {
+    const seat = named(new THREE.Group(), '座椅');
+    // 0.9.x P0：坐垫原来悬空；底座下沉 5 mm 进地板、上端插入坐垫 10 mm，任何两个面都不共面。
+    const cushionY = floorY + (pedestal ? 0.36 : 0.055);
+    if (pedestal) seat.add(tag(box(0.30, 0.315, 0.30, colors.base, quality, { x, y: floorY + 0.1525, z })));
+    seat.add(tag(box(0.44, 0.12, 0.44, colors.cushion, quality, { x, y: cushionY, z })));
+    seat.add(tag(box(0.44, 0.56, 0.10, colors.seat, quality, { x, y: cushionY + 0.36, z: z - 0.19 })));
+    body.add(seat);
+  };
+  // 后山甲板 5 排：前 4 排 2+2（过道 0.56 m），末排 5 连座（无过道）= 21 座。
+  const deckRows = 5, deckFirstZ = deckFrontZ - 0.55, deckLastZ = -4.83;
+  const deckPitch = (deckFirstZ - deckLastZ) / (deckRows - 1);
+  for (let row = 0; row < deckRows; row++) {
+    const z = deckFirstZ - deckPitch * row;
+    const xs = row === deckRows - 1 ? [-0.94, -0.47, 0, 0.47, 0.94] : [-0.94, -0.50, 0.50, 0.94];
+    for (const x of xs) addSeat(x, z, deckY);
+  }
+  // 前轮包：左右各 2 座，直接坐在轮包顶面 = 4 座。
+  for (const side of [-1, 1] as const) for (const z of [frontAxleZ - 0.315, frontAxleZ + 0.385]) addSeat(side * 0.96, z, deckY, false);
+  // 中部左侧（+X，非车门侧）3 排双人座 = 6 座；右侧是中门站立区。
+  for (const z of [1.55, 0.75, -0.05]) for (const x of [0.50, 0.94]) addSeat(x, z, mainFloorY);
+
+  // ---- 司机区：司机台、司机座椅（不计入 31 座）、方向盘、仪表台 ----
+  const driverFloorY = mainFloorY + 0.16;
+  const platform = stand(mainFloorY, driverFloorY);
+  body.add(named(box(0.90, platform.height, 0.90, colors.base, quality, { x: 0.74, y: platform.y, z: 4.34 }), '司机台'));
+  const driverSeat = named(new THREE.Group(), '司机座椅');
+  driverSeat.add(tag(box(0.30, 0.315, 0.30, colors.base, quality, { x: 0.74, y: driverFloorY + 0.1525, z: 4.30 })));
+  driverSeat.add(tag(box(0.48, 0.12, 0.48, colors.seat, quality, { x: 0.74, y: driverFloorY + 0.36, z: 4.30 })));
+  driverSeat.add(tag(box(0.48, 0.70, 0.12, colors.seat, quality, { x: 0.74, y: driverFloorY + 0.76, z: 4.08 })));
+  body.add(driverSeat);
+  const steeringWheel = tag(new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.022, 8, 20), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
+  steeringWheel.name = '方向盘'; steeringWheel.position.set(0.74, 1.30, 4.72); steeringWheel.rotation.x = 0.436; body.add(steeringWheel);
+  const column = tag(box(0.05, 0.05, 0.40, colors.dash, quality, { x: 0.74, y: 1.30 - 0.4226 * 0.20, z: 4.72 + 0.9063 * 0.20 }));
+  column.name = '转向柱'; column.rotation.x = 0.436; body.add(column);
+  const dash = stand(mainFloorY, 1.26);
+  body.add(named(box(1.30, dash.height, 0.30, colors.dash, quality, { x: 0.52, y: dash.y, z: 4.95 }), '仪表台'));
+
+  // ---- 扶手：立杆落在各自地板上，横杆沿过道两侧 ----
+  const poles: Array<[number, number, number]> = [
+    [0.35, 3.62, mainFloorY], [0.24, 0.55, mainFloorY],
+    [-0.36, deckFrontZ - 0.10, deckY], [0.36, deckFrontZ - 0.10, deckY],
+    [-0.24, -2.31, deckY], [0.24, -2.31, deckY],
+    [-0.24, -3.75, deckY], [0.24, -3.75, deckY],
+  ];
+  for (const [from, to] of zones) for (const z of [from + 0.12, to - 0.12]) poles.push([-0.75, z, mainFloorY]);
+  for (const [x, z, floorY] of poles) {
+    const height = 2.62 - floorY;
+    const pole = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, height, 8), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
+    pole.name = '扶手立杆'; pole.position.set(x, floorY + height / 2, z); body.add(pole);
+  }
+  for (const side of [-1, 1] as const) {
+    const bar = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 8.6, 8), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
+    bar.name = '扶手横杆'; bar.rotation.x = Math.PI / 2; bar.position.set(side * 0.25, 2.3, 0.1); body.add(bar);
+  }
+
+  // ---- 车顶内饰、侧窗内壁、前部线路牌与牌屏、刷卡机 ----
   const ceiling = tag(box(2.2, 0.02, 9.8, colors.ceiling, quality, { y: 2.62 }));
   ceiling.name = '车顶内饰'; body.add(ceiling);
   for (const side of [-1, 1] as const) {
     const liner = tag(box(0.02, 1.06, 9.9, colors.liner, quality, { x: side * 1.19, y: (1.54 + 2.58) / 2, z: 0.1 }));
     liner.name = '侧窗内壁'; body.add(liner);
   }
-  // 2 + 2 seating: rows every 0.9 m; the door side skips the two real door openings.
-  const doorZones: Array<[number, number]> = shell ? [[1.05, 2.15], [-1.45, -0.05]] : [[3.6, 4.7], [-1.38, -0.02]];
-  const rows: number[] = [];
-  for (let z = -4.0; z <= 3.55; z += 0.9) rows.push(Number(z.toFixed(2)));
-  for (const side of [-1, 1] as const) {
-    for (const z of rows) {
-      if (side === -1 && doorZones.some(([from, to]) => z + 0.22 > from && z - 0.22 < to)) continue;
-      const seat = new THREE.Group(); seat.name = '座椅'; seat.userData.interior = true;
-      seat.add(tag(box(0.44, 0.12, 0.44, colors.cushion, quality, { x: side * 0.86, y: floorY + 0.36, z })));
-      seat.add(tag(box(0.44, 0.56, 0.1, colors.seat, quality, { x: side * 0.86, y: floorY + 0.72, z: z - 0.19 })));
-      // 0.9.x P0: the cushion used to float 0.275 m above the floor. A pedestal now carries
-      // it, sunk 5 mm into the floor and 10 mm into the cushion so no two faces share a plane.
-      seat.add(tag(box(0.3, 0.29, 0.3, colors.base, quality, { x: side * 0.86, y: floorY + 0.165, z })));
-      body.add(seat);
-    }
-  }
-  // Grab poles: four verticals per side plus one longitudinal bar over each side of the aisle.
-  for (const side of [-1, 1] as const) {
-    for (const z of [-3.6, -1.8, 1.9, 3.45]) {
-      const pole = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.26, 8), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
-      pole.name = '扶手立杆'; pole.position.set(side * 0.58, floorY + 1.13, z); body.add(pole);
-    }
-    const bar = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 8.6, 8), material(colors.pole, quality, { metalness: 0.6, roughness: 0.3 })));
-    bar.name = '扶手横杆'; bar.rotation.x = Math.PI / 2; bar.position.set(side * 0.58, 2.3, 0.2); body.add(bar);
-  }
   const sign = tag(box(1.5, 0.3, 0.06, colors.sign, quality, { y: 2.24, z: 4.6 }));
   sign.name = '前部线路牌'; body.add(sign);
   const screen = tag(box(1.34, 0.2, 0.02, colors.screen, quality, { y: 2.24, z: 4.56, emissive: 0x0d3d4d }));
   screen.name = '前部线路牌屏'; body.add(screen);
-  const reader = tag(box(0.18, 0.3, 0.12, colors.reader, quality, { x: -0.86, y: 1.16, z: 3.85 }));
+  const reader = tag(box(0.18, 0.3, 0.12, colors.reader, quality, { x: -0.86, y: 1.25, z: 3.85 }));
   reader.name = '刷卡机'; body.add(reader);
+  const readerPole = tag(box(0.04, 0.46, 0.04, colors.pole, quality, { x: -0.86, y: mainFloorY + 0.23, z: 3.85 }));
+  readerPole.name = '刷卡机立柱'; body.add(readerPole);
 }
 
 /**
@@ -688,7 +797,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const shell = options.shell === true;
   const lineName = livery.lineName ?? 'M288';
   const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
-  const plateText = `粤B · ${livery.plate ?? lineName}`;
+  const plateText = `粤B·${livery.plate ?? K8_PLATE}`;
   // Record what was actually painted on the bus. A rebuild that forgets to pass the line
   // livery shows up here as the M288 default, so diagnostics/tests can catch the rebrand.
   const appliedLivery = {
@@ -696,7 +805,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     destination: livery.destination ?? null,
     sideFrom: livery.sideFrom ?? null,
     sideTo: livery.sideTo ?? null,
-    plate: livery.plate ?? lineName,
+    plate: livery.plate ?? K8_PLATE,
   };
   const root = new THREE.Group(); root.name = 'BYD K8 CK6100LGEV2';
   root.userData.livery = appliedLivery;
@@ -723,9 +832,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const stripProud = 0.002;
   const wallHalf = width / 2 - stripProud;                 // 1.248 body side
 
-  // ---- 底架：低地板下沿，0.4.5 起车内有真实内饰，不再用整块暗腔挡视线 ----
-  body.add(box(2.0, 0.28, 9.9, dark, quality, { y: 0.14 }));
-
+  // ---- 底架：0.9.x 二踏结构把下沿抬到裙边离地间隙 0.24 m（厂家资料），顶面伸进主地板 1 cm；
+  //      宽度收到 1.8 m，两侧不伸进车门踏步井 ----
+  body.add(box(1.8, 0.36, 9.9, dark, quality, { y: 0.42 }));
   // ---- 侧墙：白腰带 + 玻璃带 + 蓝裙边；右侧留前门/中门两个真开洞 ----
   // 0.7.0 GLB shell: the accepted Blender layout is front door centre +1.60 / middle -0.75
   // (2.35 m apart). The procedural bus keeps its 0.4.x layout unless the shell is mounted.
@@ -741,6 +850,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   ];
   const frontArchStart = frontAxleZ - archHalf, frontArchEnd = frontAxleZ + archHalf;
   const rearArchStart = rearAxleZ - archHalf, rearArchEnd = rearAxleZ + archHalf;
+  const skirtBottom = 0.24;                                         // 裙边离地间隙 240 mm（厂家资料）
   const beltBottom = 1.09, beltTop = K8_MODEL.windowBottomM;        // 1.09–1.54
   const windowBottom = K8_MODEL.windowBottomM, windowTop = K8_MODEL.windowTopM; // 1.54–2.58
   const windowBand = windowTop - windowBottom;                       // 1.04
@@ -779,7 +889,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const addSkirt = (side: 1 | -1, zFrom: number, zTo: number) => {
     const len = zTo - zFrom;
     if (len <= 0.02) return;
-    body.add(box(0.05, beltBottom - 0.32, len, blue, quality, { x: side * (wallHalf - 0.025), y: (0.32 + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
+    body.add(box(0.05, beltBottom - skirtBottom, len, blue, quality, { x: side * (wallHalf - 0.025), y: (skirtBottom + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
     body.add(box(0.012, 0.045, len, sky, quality, { x: side * (wallHalf - 0.006 + stripProud), y: 1.055, z: (zFrom + zTo) / 2 }));
   };
 
@@ -840,11 +950,12 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   }
   const frontBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: 5.175 });
   body.add(frontBumper);
-  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: 5.21 }));
+  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: 5.21 }));   // 下唇 0.24–0.35，不低于裙边
   for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.003, dark, quality, { y: 0.60 + slat * 0.07, z: 5.2435 }));
   const badge = textPlane('BYD', 0.5, 0.16, '#f2f6f8', null, 64);
   badge.mesh.position.set(0, 0.98, 5.2455); body.add(badge.mesh);
-  const frontPlate = textPlane(plateText, 1.0, 0.22, '#17202a', '#f2d36b', 56);
+  // 大型车号牌 440 × 220 mm（公告不含号牌尺寸，按号牌规格）；画布收窄到 320 px，字形不被压扁。
+  const frontPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
   frontPlate.mesh.position.set(0, 0.55, 5.2455); body.add(frontPlate.mesh);
 
   // ---- 圆角车尾：带后窗开口的尾围 + 灯组 + 保险杠 ----
@@ -897,8 +1008,8 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
   const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
   body.add(rearBumper);
-  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.285, z: -5.21 }));
-  const rearPlate = textPlane(plateText, 1.05, 0.22, '#17202a', '#f2d36b', 56);
+  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: -5.21 }));  // 下唇 0.24–0.35，不低于裙边
+  const rearPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
   rearPlate.mesh.rotation.y = Math.PI; rearPlate.mesh.position.set(0, 0.62, -5.2455); body.add(rearPlate.mesh);
   const rearBadge = textPlane('BYD', 0.46, 0.15, '#f2f6f8', null, 64);
   rearBadge.mesh.rotation.y = Math.PI; rearBadge.mesh.position.set(0, 1.05, -5.2455); body.add(rearBadge.mesh);
@@ -1011,6 +1122,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     }
     for (const side of [-1, 1] as const) {
       const flap = box(0.22, 0.34, 0.02, rubber, quality, { x: side * 0.99, y: 0.28, z: rearAxleZ - 0.48 });
+      flap.userData.clearanceExclude = true;   // 挡泥板挂得比裙边低，不计入离地间隙
       body.add(flap);
     }
   }
@@ -1047,8 +1159,8 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     body.add(box(0.09, 0.24, opening, white, quality, { x: doorSide * (wallHalf - 0.045), y: threshold + doorHeight + 0.12, z: center }));
     body.add(box(0.08, 0.12, opening, blue, quality, { x: doorSide * (wallHalf - 0.04), y: 0.31, z: center }));
     body.add(box(0.05, 0.05, 0.2, amber, quality, { x: doorSide * (wallHalf - 0.025), y: 2.56, z: center, emissive: 0x3a2408 }));
-    // 不锈钢门槛（一级踏步面 = 0.34 m）；0.4.5 起门洞后是真实车厢，不再是暗腔。
-    body.add(box(0.30, 0.04, opening - 0.08, silver, quality, { x: doorSide * (wallHalf - 0.15), y: threshold - 0.02, z: center }));
+    // 不锈钢门槛（一级踏步面 = 0.34 m）；0.9.x 起内缘伸到门内立面底下（x = -0.908）。
+    body.add(box(0.34, 0.04, opening - 0.08, silver, quality, { x: doorSide * (wallHalf - 0.17), y: threshold - 0.02, z: center }));
     body.add(box(0.02, 0.03, opening - 0.08, amber, quality, { x: doorSide * (wallHalf - 0.011), y: threshold + 0.005, z: center }));
     // 外圈胶条：让门槽从远处也看得出来。
     for (const z of [center - opening / 2, center + opening / 2]) {
@@ -1066,9 +1178,13 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const frontDoor = makeDoor('front door', frontDoorCenter, frontDoorWidth);
   const middleDoor = makeDoor('middle door', middleDoorCenter, middleDoorWidth);
 
-  // ---- 0.4.5 车厢内饰：座椅、扶手立杆/横杆、地板、前部线路牌、刷卡机、侧窗内壁 ----
-  addCabinInterior(body, quality, wallHalf, shell);
-
+  // ---- 0.4.5 车厢内饰；0.9.x Phase 2-2 改成二踏结构 + 原厂 31 座 ----
+  addCabinInterior(body, quality, wallHalf, {
+    doorZones: [[frontDoorStart, frontDoorEnd], [middleDoorStart, middleDoorEnd]],
+    deckFrontZ: shell ? -1.48 : -1.40,
+    frontAxleZ,
+    archHalf,
+  });
   // ---- 线路标识（按当前线路） ----
   // 贴花比细条/城市剪影（外表面 wallHalf + 2 mm）再凸出 2 mm，避免与剪影共面互相遮挡。
   const decalProud = 0.004;
