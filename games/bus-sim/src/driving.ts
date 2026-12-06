@@ -87,6 +87,10 @@ export const K8_SPECS = {
   frontOverhangM: 2.33,
   /** 后悬 mm 3160 */
   rearOverhangM: 3.16,
+  /** 接近角 9°（公告） */
+  approachAngleDeg: 9,
+  /** 离去角 9°（公告） */
+  departureAngleDeg: 9,
   /** 前轮距 mm 2089 */
   frontTrackM: 2.089,
   /** 后轮距 mm 1904 */
@@ -123,6 +127,8 @@ export const K8_SPEC_SOURCES: Record<K8SpecKey, string> = {
   wheelbaseM: '工信部公告：轴距 5000 mm',
   frontOverhangM: '工信部公告：前悬 2330 mm',
   rearOverhangM: '工信部公告：后悬 3160 mm',
+  approachAngleDeg: '工信部公告：接近角 9°',
+  departureAngleDeg: '工信部公告：离去角 9°',
   frontTrackM: '工信部公告：前轮距 2089 mm',
   rearTrackM: '工信部公告：后轮距 1904 mm',
   tireSpec: '工信部公告：轮胎 275/70R22.5',

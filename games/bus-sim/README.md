@@ -1,5 +1,29 @@
 # Carrick Bus Sim · 深圳公交（0.9.0）
 
+## 未发布 · 真实化 Phase 2-6：接近角 / 离去角 9°/9°（裙边两端沿切线上收）
+
+**范围**：只改 K8 程序化车体悬长部分的下沿（裙边、底架、前后保险杠、门槛下青绿板）以及随之变化的审计与门禁；线路 / 站点 / 场景 / 行车数据不动，GLB 壳资产不动。
+
+- **公告值**：接近角 9°、离去角 9°（2026-12-06 核实，工信部公告页），已进 `K8_SPECS` 与 `K8_SPEC_SOURCES`。
+
+- **造型**（2026-12-06 决定）：裙边两端按 9° 上收，不保留 0.24 m 平直下沿加暗色底。切线取「与轮胎相切、与地面成 9°」的直线，`overhangLimitM(d, θ, R)` = `tanθ·d − R·(1/cosθ − 1)`：悬长末端（车头 d = 2.33 m、车尾 d = 3.16 m）的限值是 0.363 / 0.495 m，0.24 m 平直段最多离轴 1.534 m（`overhangFlatReachM`，已含余量）。所有悬长件下沿比切线高 `K8_OVERHANG_MARGIN_M = 3 mm` 余量，合并烘焙成 float32 后的舍入不会把顶点压到线下。原来的 0.24 m 平直下沿在悬长末端按同一个角度函数只量出约 5.94° / 4.37°。
+
+- **几何**：`skirtBottomAt(z)` = `max(0.24, 切线 + 3 mm)`，折点在 `frontKneeZ = 4.449 m` / `rearKneeZ = −3.619 m`；裙边（`addSkirt`）、底架与门槛下青绿板（`makeDoor`）都改成侧视轮廓沿 X 挤出的棱柱（`profilePanel`），不再用矩形盒拼。前保险杠下沿 0.37 m、后保险杠下沿 0.50 m（`ceil((限值 + 余量) × 100) / 100`），前后下唇（原 0.24–0.35 m）撤掉。
+
+- **审计**：`K8ModelAudit` 增加 `angles`（`approachDeg` / `departureDeg` 与前后限制点 `zM`、`yM`），`measureK8Bus` 逐顶点按切线量（车轮是 InstancedMesh、贴花与光晕带 `auditExclude`，都不参与）。实测：接近角 **9.076°**、离去角 **9.055°**（low / medium / high / ultra 四档一致），限制点 z = ±5.20 m、y = 0.3589 / 0.4904 m；包络 10.49 × 2.50 × 3.15 m、离地间隙 0.24 m 不变。
+
+- **门禁**：新增 `overhang-angles.test.ts`（四档 × 3 项 + 1 项自检 = 13 项）。逐顶点不低于 9° 切线（限值用测试内独立常量算）；实测角 ≥ 9° 且 ≤ 9.5°（不能靠把悬长整个切掉过关）；限制点落在悬长末端；审计读数存在；从地面向上的射线抽查（轴距内与轮拱旁 0.24 m、悬长里贴线、门槛板 0.30 m、保险杠下沿）。自检项把平直 0.24 m 裙边代进同一个角度函数必须 < 9°，否则这道门禁量不出问题。公告值 9° 与车轴位置写死在测试里，不从模型常量导入。
+
+- **合并件数与三角形**：静态件 `before` / `consumed` 由 low 143 / 129、medium 152 / 138、high 与 ultra 153 / 138 变为 low 141 / 127、medium 150 / 136、high 与 ultra 151 / 136（`bus-merge.test.ts` 的 `consumed ≥ 90` 不变），减少的是撤掉的前后下唇；`merged` 2、绘制单元 15（low）/ 16（非 low）不变；三角形数不变（low 8,298 / medium 11,334 / high 16,086 / ultra 16,234）。
+
+- **绘制调用**：默认 follow low **40** / high **92**（≤140），最差 overview low **78**（≤80）/ high **147**（≤200）；内饰占比 17.62%，与 Phase 2-5 相同。
+
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 69 文件 453 项通过；`w103-wide` / `ui-048` / `draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **19/19** 通过。`model-views` 正视 body 90.4%（不变）、侧视 68.7% → 68.0%、远侧 67.9%、开门侧 69.1%。
+
+- **证据**：`docs/bus-realism-plan/evidence/after-p26-*.png`（high 档：正交开门侧 / 远侧 / 正视、车头正前 / 侧前 / 近景、车尾正后 / 侧后 / 近景、跟车 1500 m；low 档：正交侧视、正视）与 `after-p26-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，含 `angles` 9.076 / 9.055）。同机位 before 用 Phase 2-5 第二步的 `after-p25b-ortho-side.png` / `after-p25b-ortho-side-far.png` / `after-p25b-ortho-front.png` / `after-p25b-ortho-front-low.png` / `after-p25b-orbit-front.png` / `after-p25b-orbit-front-quarter.png` / `after-p25b-orbit-rear.png` / `after-p25b-orbit-rear-quarter.png` / `after-p25b-follow-1500.png`。封面 `public/cover.webp` 未重拍（改动在车底，封面机位看不出来）。
+
+- **未闭合**：悬长下沿的具体形状（折点位置、有无导流槽 / 护板）没有公开照片或图纸核对；保险杠抬高后车头车尾下方露出深色底架与轮胎的观感待设计验收；GLB 壳仍是旧下沿（Phase 2-7 重做）。
+
 ## 未发布 · 真实化 Phase 2-5 第二步：开始页车型选择
 
 **范围**：只改开始页的车型区（`ui.ts` / `style.css`）与两条相关浏览器规格；车体、线路 / 站点 / 场景 / 行车数据不动。
@@ -14,7 +38,7 @@
 
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 68 文件 440 项通过；`w103-wide` / `ui-048` / `draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **19/19** 通过。开始页在 M288 与 M198 下各抓一帧人工核对（1 个单选项、已选中、「本线 1 个车型」、全页无「混编」、0 报错）。
 
-- **未做**：第二个车型；接近 / 离去角 9°/9°（2-6）；GLB 壳按 3150 mm 重做（2-7）。
+- **未做**：第二个车型；接近 / 离去角 9°/9° 已在 Phase 2-6 完成（见文首）；GLB 壳按 3150 mm 重做（2-7）。
 
 ## 未发布 · 真实化 Phase 2-5 第二步：K8「干线巴士涂装」
 
@@ -56,7 +80,7 @@
 
 - **证据**：`docs/bus-realism-plan/evidence/`：`{before,after}-p25-rear-lamps.png`（同机位同裁切框 5 倍放大，before 取自 Phase 2-4 的跟车 1500 m 帧）、`{before,after}-p25-front-badge.png`（5 倍放大，before 取自 Phase 2-2 的正视图）、`after-p25-halo-{rear-idle,rear-brake,rear-left,front-quarter-left}.png`（光晕三态，high 档独立页）、`after-p25-halo-lamps-brake-4x.png`、`after-p25-{orbit-a,orbit-b,ortho-front,follow-1500}.png`、`after-p25-follow-1500-low.png`、`after-p25-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错）。左侧车身原企业名贴花没有留 before 帧（该侧此前未抓帧），由 `livery.test.ts` 的源码级门禁与 `after-p25-orbit-b.png` 佐证。
 
-- **未做**：其余车型（Phase 2-5 第二步，需要公开参数，查不到就问）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
+- **未做**：其余车型（Phase 2-5 第二步，需要公开参数，查不到就问）；接近 / 离去角 9°/9° 已在 Phase 2-6 完成（见文首）；GLB 壳按 3150 mm 重做（2-7）。
 
 ## 未发布 · 真实化 Phase 2-4：玻璃半透明与内饰可见
 
@@ -72,7 +96,7 @@
 - **两个占比读数变了**：`model-views` 正视图覆盖率 64.4% → **86.4%**（原先前挡深色背板与背景色太近，被算成背景）；`interiorAudit()` 的内饰占比 44.68% → **17.46%**（独立页）/ 44.91% → **17.62%**（shell 内嵌视口）——撤掉侧窗内壁后，隔离渲染里窗洞透出的是背景，不再计入内饰像素。门禁 ≥12% 仍过，但余量比 0.4.5 时小。
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 68 文件 428 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
 - **证据**：`docs/bus-realism-plan/evidence/{before,after}-p24-side-glass.png`（2 倍放大裁剪，同机位同裁切框；before 取自 Phase 2-2 的正交侧视，裁切框在轮拱之上）、`after-p24-side-glass-low.png`、`after-p24-ortho-side.png`、`after-p24-orbit-a.png`、`after-p24-orbit-a-low.png`、`after-p24-follow-1500.png`、`after-p24-interior.png`、`after-p24-cabin-view.png`、`after-p24-door-open-side.png`、`after-p24-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错）。
-- **未做**：灯组光晕与无商标涂装已在 Phase 2-5 完成（见文首）；其余车型（Phase 2-5 第二步）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
+- **未做**：灯组光晕与无商标涂装已在 Phase 2-5 完成（见文首）；其余车型（Phase 2-5 第二步）；接近 / 离去角 9°/9° 已在 Phase 2-6 完成（见文首）；GLB 壳按 3150 mm 重做（2-7）。
 
 ## 未发布 · 真实化 Phase 2-3：轮拱上角补板 + 各档都有的轮罩衬板
 
@@ -85,7 +109,7 @@
 - **绘制调用**：与 Phase 2-2 相同——默认 follow low **42** / high **100**（≤140），最差 overview low **80**（≤80，正好卡线）/ high **155**（≤200），车体 17（low）/ 20（high）个绘制单元；补板与衬板都并入 paint 合并网格，没有新增绘制单元。
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 67 文件 416 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
 - **证据**：`docs/bus-realism-plan/evidence/{before,after}-p23-arch-{front,rear}-{high,low}.png`（4 倍放大裁剪；high 取自独立页正交侧视，low 取自 `model-views` 规格侧视，前后同机位同裁切框）、`after-p23-ortho-side.png`、`after-p23-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，离地间隙 0.24 m）。
-- **未做**：灯组光晕与无商标涂装已在 Phase 2-5 完成（见文首）；其余车型（Phase 2-5 第二步）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）；玻璃半透明与内饰可见已在 Phase 2-4 完成（见文首）。
+- **未做**：灯组光晕与无商标涂装已在 Phase 2-5 完成（见文首）；其余车型（Phase 2-5 第二步）；接近 / 离去角 9°/9° 已在 Phase 2-6 完成（见文首）；GLB 壳按 3150 mm 重做（2-7）；玻璃半透明与内饰可见已在 Phase 2-4 完成（见文首）。
 
 ## 未发布 · 真实化 Phase 2-2：二踏结构 + 原厂 31 座内饰 + 车牌换成编的号码
 
@@ -99,7 +123,7 @@
 - **浏览器门禁**：`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。实测绘制调用：默认 follow（M288）low **42** / high **100**（≤140）；最差 overview（M198 去程 1500 m）low **80**（≤80，正好卡线，与 Phase 1 相同）/ high **155**（≤200）。车体 17（low）/ 20（high）个绘制单元，内饰 67 个部件合并为 1（low）/ 2（high）个网格——31 座没有新增绘制单元。
 - **规格竞态修复**：`draw-budget.spec.ts` 的两处 `page.goto` 重载后补了「等审计钩子」。钩子在 `mount()`（异步线路数据加载之后）才挂载，`data-game-running` 可能先到；Phase 2-2 车体变重把窗口拉大后，这两处会直接抛 `Cannot read properties of undefined (reading 'loadingAudit')`。`load()` 原本就有这一步，门禁本身没有放宽。
 - **证据**：`docs/bus-realism-plan/evidence/after-p22-*.png`（high 档，RTX 5070 / D3D11，抓帧 0 报错）：`after-p22-orbit-a.png` 与 Phase 2-1 的 `after-gonggao-orbit-a.png` 同机位；另有正交侧 / 正 / 顶、开门侧视、隔离车厢、车厢内视、跟车 1500 m 与 `after-p22-audit.json`。车厢三帧由 `scripts/capture-cabin.mjs` 抓取。
-- **未做**：接近 / 离去角 9°/9°（Phase 2-6）；GLB 壳（仍是 3200 mm 车高）；轮拱上角漏空已在 Phase 2-3 补上（见文首）。
+- **未做**：接近 / 离去角 9°/9° 已在 Phase 2-6 完成（见文首）；GLB 壳（仍是 3200 mm 车高）；轮拱上角漏空已在 Phase 2-3 补上（见文首）。
 
 ## 未发布 · 真实化 Phase 2-1：车体按工信部公告对齐（宽 2500 / 高 3150 / 轮径 0.9565）
 
@@ -1238,7 +1262,7 @@ npm run dev --workspace @carrick/game-bus-sim -- --host 127.0.0.1 --port 5188 --
 | 轴距 / 前悬 / 后悬 | 5000 / 2330 / 3160 mm | 同上 |
 | 轮距 前 / 后 | 2089 / 1904 mm | 同上 |
 | 轮胎 / 轮径 | 275/70R22.5 × 6 / 0.9565 m | 公告轮胎规格；轮径为规格推算的名义外径（公告未给轮径） |
-| 接近角 / 离去角 | 9° / 9° | 公告；模型尚未按此建模（真实化 Phase 2-6） |
+| 接近角 / 离去角 | 9° / 9° | 公告；模型实测 9.076° / 9.055°（真实化 Phase 2-6：裙边两端沿切线上收） |
 | 踏步数 | 二踏 | 深圳交通百科与厂家资料；模型门槛 0.34 / 主地板 0.64 / 后山甲板 1.02 m（高度为推定） |
 | 裙边离地间隙 | 240 mm | 厂家资料；模型裙边下沿与底架下沿 0.24 m |
 | 原厂乘客座位 | 31（后山五排） | 厂家 / 深交资料；布局为推定，司机座椅另计 |
