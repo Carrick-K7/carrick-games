@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import { RESIDENTS, RESIDENT_DATA_VERSION, type ResidentSpec } from '../src/villaResidentData.js';
 import {
@@ -16,7 +16,7 @@ import {
   advanceVillaResidents, attachVillaResidentMetrics, createVillaResidents, decodeVillaResidentsPreference, encodeVillaResidentsPreference,
   releaseVillaResident, syncControlledResident, syncResidentObstacles, takeVillaResident, type VillaResidentsState,
 } from '../src/villaResidents.js';
-import { VillaScene } from '../src/villaScene.js';
+import { VillaResidentRenderer } from '../src/villaResidentRender.js';
 import { addSurveyedSun } from '../src/villaSolarSurvey.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { villaRelaxSeat } from '../src/villaSeating.js';
@@ -207,15 +207,23 @@ describe('generated resident data', () => {
     }
   });
 
-  it('reaches the generated data only through a dynamic import and needs no runtime model loader', () => {
-    const read = (name: string) => readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8');
-    const resident = ['villaResidentModel', 'villaResidents', 'villaResidentRoutes', 'villaResidentDailyLife'].map(read).join('\n');
+  it('keeps the suspended residents out of the shipped entry: no import, no chunk and no storage key', () => {
+    const srcDir = new URL('../src/', import.meta.url);
+    const files = readdirSync(srcDir).filter(name => name.endsWith('.ts'));
+    // Every resident source stays in the repository, ready for a future restoration.
+    expect(files.filter(name => /Resident/.test(name)).sort()).toEqual(['villaResidentDailyLife.ts', 'villaResidentData.ts',
+      'villaResidentModel.ts', 'villaResidentRender.ts', 'villaResidentRoutes.ts', 'villaResidents.ts']);
+    // No other module may reach them, so neither the generated data nor the runtime can reach the bundle.
+    for (const name of files.filter(name => !/Resident/.test(name))) {
+      const source = readFileSync(new URL(name, srcDir), 'utf8');
+      expect(source, name).not.toMatch(/villaResident|VillaResident|ResidentSpec/);
+      expect(source, name).not.toMatch(/carrick:villa:residents/);
+    }
+    // The retained sources still need no runtime model loader.
+    const resident = ['villaResidentModel.ts', 'villaResidents.ts', 'villaResidentRoutes.ts', 'villaResidentDailyLife.ts']
+      .map(name => readFileSync(new URL(name, srcDir), 'utf8')).join('\n');
     expect(resident).not.toMatch(/GLTFLoader|OBJLoader|FBXLoader|TextureLoader|ImageLoader|new THREE\.Texture|fetch\(|XMLHttpRequest|atob\(/);
-    const game = read('villa');
-    expect(game).not.toMatch(/^import\s+(?!type\b)[^\n]*from '\.\/villaResidentData\.js'/m);
-    expect(game).toMatch(/import\('\.\/villaResidentData\.js'\)/);
-    expect(read('villaScene')).toMatch(/import type \{ ResidentSpec \} from '\.\/villaResidentData\.js'/);
-    expect(read('villaResidents')).toMatch(/import type \{ ResidentSpec \} from '\.\/villaResidentData\.js'/);
+    expect(readFileSync(new URL('villaResidents.ts', srcDir), 'utf8')).toMatch(/import type \{ ResidentSpec \} from '\.\/villaResidentData\.js'/);
   });
 });
 
@@ -465,77 +473,78 @@ describe('playing as a resident', () => {
   });
 });
 
-describe('scene wiring', () => {
+describe('scene wiring of the suspended renderer', () => {
+  /** The scene side of the residents moved out of `villaScene.ts` in 1.25.1 and is no longer reachable
+   *  from the game entry. It is retained and still has to work, so a restoration needs no rewrite. */
   const fixture = () => {
-    const h = Object.create(VillaScene.prototype) as any, scene = new THREE.Scene(), lists = [[], [], [], []] as VillaCollider[][];
-    Object.assign(h, {
-      scene, primaryView: { x: -17, y: 0, z: 19.5, yaw: 0, pitch: 0, roll: 0, eyeHeight: 1.65 },
-      drivingObstacles: lists[0], pickupObstacles: lists[1], suvObstacles: lists[2], scooterObstacles: lists[3],
-    });
-    return { h, scene, lists };
+    const scene = new THREE.Scene(), lists = [[], [], [], []] as VillaCollider[][];
+    const host = { scene, drivingObstacles: lists[0], pickupObstacles: lists[1], suvObstacles: lists[2], scooterObstacles: lists[3],
+      surveyedSun: null as { wireReceiver(material: THREE.Material): void } | null };
+    const eye = { x: -17, y: 0, z: 19.5 };
+    return { renderer: new VillaResidentRenderer(host), host, scene, lists, eye };
   };
   const residentObjects = (scene: THREE.Scene) => { const found: string[] = []; scene.traverse(node => { if (node.name.startsWith('villa-resident')) found.push(node.name); }); return found; };
 
   it('builds nothing until the game hands over the decoded residents', () => {
-    const { h, scene, lists } = fixture();
-    expect(h.residentDrawCount).toBe(0);
-    expect(() => { h.updateResidents(0, undefined); h.updateResidents(1, ready(400)); }).not.toThrow();
+    const { renderer, scene, lists, eye } = fixture();
+    expect(renderer.drawCount).toBe(0);
+    expect(() => { renderer.update(0, undefined, eye); renderer.update(1, ready(400), eye); }).not.toThrow();
     expect(residentObjects(scene)).toEqual([]);
     expect(lists.flat()).toEqual([]);
   });
 
   it('adds both bodies and their vehicle boxes, then removes every trace', () => {
-    const { h, scene, lists } = fixture(), state = ready(400);
-    h.setResidents(RESIDENTS, state.obstacles);
+    const { renderer, scene, lists, eye } = fixture(), state = ready(400);
+    renderer.setResidents(RESIDENTS, state.obstacles);
     expect(residentObjects(scene).filter(name => !name.includes('/')).sort()).toEqual(['villa-resident-huhu', 'villa-resident-jiujiu']);
     expect(lists.every(list => list.length === 2 && list[0] === state.obstacles[0] && list[1] === state.obstacles[1])).toBe(true);
-    h.updateResidents(1, state);
-    expect(h.residentDrawCount).toBe(2);
-    h.setResidents(null, null);
+    renderer.update(1, state, eye);
+    expect(renderer.drawCount).toBe(2);
+    renderer.setResidents(null, null);
     expect(residentObjects(scene)).toEqual([]);
     expect(lists.flat()).toEqual([]);
-    expect(h.residentDrawCount).toBe(0);
+    expect(renderer.drawCount).toBe(0);
   });
 
   it('never draws the body the player is, nor a body the camera stands inside', () => {
-    const { h, scene } = fixture(), state = ready(400), [huhu, jiujiu] = state.residents;
-    h.setResidents(RESIDENTS, state.obstacles);
+    const { renderer, scene, eye } = fixture(), state = ready(400), [huhu, jiujiu] = state.residents;
+    renderer.setResidents(RESIDENTS, state.obstacles);
     state.controlled = 'huhu';
-    h.updateResidents(1, state);
+    renderer.update(1, state, eye);
     const rigs = scene.children.filter(node => node.name.startsWith('villa-resident-'));
     expect(rigs[0]!.children[0]!.visible).toBe(false);
     expect(rigs[1]!.children[0]!.visible).toBe(true);
     expect(rigs[0]!.position.x).toBe(huhu.x);
-    expect(h.residentDrawCount).toBe(1);
-    h.primaryView = { ...h.primaryView, x: jiujiu.x + 0.3, y: jiujiu.y, z: jiujiu.z };
-    h.updateResidents(1.1, state);
-    expect(h.residentDrawCount).toBe(0);
-    h.primaryView = { ...h.primaryView, x: 0, z: 0 };
+    expect(renderer.drawCount).toBe(1);
+    eye.x = jiujiu.x + 0.3; eye.y = jiujiu.y; eye.z = jiujiu.z;
+    renderer.update(1.1, state, eye);
+    expect(renderer.drawCount).toBe(0);
+    eye.x = 0; eye.z = 0;
     state.controlled = 'none';
-    h.updateResidents(1.2, state);
-    expect(h.residentDrawCount).toBe(2);
+    renderer.update(1.2, state, eye);
+    expect(renderer.drawCount).toBe(2);
   });
 
   it('leaves no half-built rig behind when one spec is bad', () => {
-    const { h, scene, lists } = fixture(), state = ready(400), jiujiu = specOf('jiujiu');
+    const { renderer, scene, lists } = fixture(), state = ready(400), jiujiu = specOf('jiujiu');
     const bad: ResidentSpec = { ...jiujiu, bones: jiujiu.bones.map((bone, i) => i === 4 ? { ...bone, parent: 999 } : bone) };
-    expect(() => h.setResidents([specOf('huhu'), bad], state.obstacles)).toThrow();
+    expect(() => renderer.setResidents([specOf('huhu'), bad], state.obstacles)).toThrow();
     expect(residentObjects(scene)).toEqual([]);
     expect(lists.flat()).toEqual([]);
-    expect(h.residentDrawCount).toBe(0);
+    expect(renderer.drawCount).toBe(0);
   });
 
   it('hands every body to the surveyed sun so a room lights it like its furniture', () => {
-    const { h, scene } = fixture(), state = ready(400), wired: THREE.Material[] = [];
-    h.surveyedSun = { wireReceiver: (mat: THREE.Material) => { wired.push(mat); } };
-    h.setResidents(RESIDENTS, state.obstacles);
+    const { renderer, host, scene } = fixture(), state = ready(400), wired: THREE.Material[] = [];
+    host.surveyedSun = { wireReceiver: (mat: THREE.Material) => { wired.push(mat); } };
+    renderer.setResidents(RESIDENTS, state.obstacles);
     const bodies = scene.children.filter(node => node.name.startsWith('villa-resident-')).map(node => (node.children[0] as THREE.SkinnedMesh).material);
     expect(wired.length).toBe(2);
     expect(wired[0]).toBe(bodies[0]);
     expect(wired[1]).toBe(bodies[1]);
     // Switched off and on again the body is a new material, so it has to be handed over again.
-    h.setResidents(null, null);
-    h.setResidents(RESIDENTS, state.obstacles);
+    renderer.setResidents(null, null);
+    renderer.setResidents(RESIDENTS, state.obstacles);
     expect(wired.length).toBe(4);
   });
 
