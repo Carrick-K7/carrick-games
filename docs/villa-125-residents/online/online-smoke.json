@@ -1,0 +1,88 @@
+{
+  "version": "1.25.0",
+  "url": "https://games.carrick7.com/#villa",
+  "defaultOff": {
+    "position": {
+      "x": -17,
+      "y": 0,
+      "z": 19.5
+    },
+    "residents": "off",
+    "control": "none",
+    "meshes": "0",
+    "residentState": "off",
+    "clock": "{\"mode\":\"custom\",\"dayKey\":20793,\"minute\":720,\"discontinuity\":0}"
+  },
+  "walk": {
+    "from": {
+      "x": -17,
+      "y": 0,
+      "z": 19.5
+    },
+    "to": {
+      "x": -15.733,
+      "y": 0,
+      "z": 18.112
+    },
+    "metres": 1.88
+  },
+  "switchedOn": {
+    "chunk": "https://games.carrick7.com/games/villa/1.25.0/755bb508ad6928aa62cd2624f37cf960ac271558/chunks/villaResidentData-BeigZzqQ.js",
+    "position": {
+      "x": -15.733,
+      "y": 0,
+      "z": 18.112
+    },
+    "residents": "on",
+    "control": "none",
+    "meshes": "2",
+    "residentState": "[{\"id\":\"huhu\",\"phase\":\"seated\",\"place\":\"tea-south\",\"activity\":\"tea\",\"clip\":\"tea\",\"x\":-18.5,\"y\":0,\"z\":-13.95,\"yaw\":3.142},{\"id\":\"jiujiu\",\"phase\":\"seated\",\"place\":\"tea-west\",\"activity\":\"tea\",\"clip\":\"tea\",\"x\":-20.35,\"y\":0,\"z\":-15.8,\"yaw\":1.571}]",
+    "clock": "{\"mode\":\"custom\",\"dayKey\":20793,\"minute\":720,\"discontinuity\":1}"
+  },
+  "playingAsHuhu": {
+    "position": {
+      "x": -18.5,
+      "y": 0,
+      "z": -13.25
+    },
+    "residents": "on",
+    "control": "huhu",
+    "meshes": "1",
+    "residentState": "[{\"id\":\"huhu\",\"phase\":\"idle\",\"place\":\"tea-south\",\"activity\":\"tea\",\"clip\":\"idle\",\"x\":-18.5,\"y\":0,\"z\":-13.25,\"yaw\":3.142},{\"id\":\"jiujiu\",\"phase\":\"seated\",\"place\":\"tea-west\",\"activity\":\"tea\",\"clip\":\"tea\",\"x\":-20.35,\"y\":0,\"z\":-15.8,\"yaw\":1.571}]",
+    "clock": "{\"mode\":\"custom\",\"dayKey\":20793,\"minute\":720,\"discontinuity\":1}"
+  },
+  "released": {
+    "position": {
+      "x": -18.5,
+      "y": 0,
+      "z": -13.25
+    },
+    "residents": "on",
+    "control": "none",
+    "meshes": "1",
+    "residentState": "[{\"id\":\"huhu\",\"phase\":\"turn\",\"place\":\"tea-south\",\"activity\":\"tea\",\"clip\":\"idle\",\"x\":-18.5,\"y\":0,\"z\":-13.25,\"yaw\":3.142},{\"id\":\"jiujiu\",\"phase\":\"seated\",\"place\":\"tea-west\",\"activity\":\"tea\",\"clip\":\"tea\",\"x\":-20.35,\"y\":0,\"z\":-15.8,\"yaw\":1.571}]",
+    "clock": "{\"mode\":\"custom\",\"dayKey\":20793,\"minute\":720,\"discontinuity\":1}"
+  },
+  "switchedOff": {
+    "position": {
+      "x": -18.5,
+      "y": 0,
+      "z": -13.25
+    },
+    "residents": "off",
+    "control": "none",
+    "meshes": "0",
+    "residentState": "off",
+    "clock": "{\"mode\":\"custom\",\"dayKey\":20793,\"minute\":720,\"discontinuity\":1}"
+  },
+  "chunks": [
+    "https://games.carrick7.com/games/villa/1.25.0/755bb508ad6928aa62cd2624f37cf960ac271558/chunks/villaResidentData-BeigZzqQ.js"
+  ],
+  "chunkResponses": [
+    {
+      "url": "https://games.carrick7.com/games/villa/1.25.0/755bb508ad6928aa62cd2624f37cf960ac271558/chunks/villaResidentData-BeigZzqQ.js",
+      "status": 200
+    }
+  ],
+  "errors": []
+}

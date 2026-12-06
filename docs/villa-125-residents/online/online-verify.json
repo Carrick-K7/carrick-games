@@ -1,0 +1,114 @@
+{
+ "base": "https://games.carrick7.com",
+ "catalogGeneration": 201,
+ "passed": 14,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "catalog serves villa",
+   "ok": true,
+   "detail": {
+    "version": "1.25.0",
+    "revision": "755bb508ad6928aa62cd2624f37cf960ac271558",
+    "generation": 34
+   }
+  },
+  {
+   "name": "catalog version matches the release",
+   "ok": true,
+   "detail": "1.25.0"
+  },
+  {
+   "name": "catalog revision matches the source",
+   "ok": true,
+   "detail": "755bb508ad6928aa62cd2624f37cf960ac271558"
+  },
+  {
+   "name": "descriptor returns 200 JSON",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "type": "application/json"
+   }
+  },
+  {
+   "name": "descriptor identity",
+   "ok": true,
+   "detail": {
+    "version": "1.25.0",
+    "revision": "755bb508ad6928aa62cd2624f37cf960ac271558",
+    "apiVersion": 1
+   }
+  },
+  {
+   "name": "descriptor entry resolves into this release",
+   "ok": true,
+   "detail": {
+    "entry": "entry.js",
+    "resolved": "https://games.carrick7.com/games/villa/1.25.0/755bb508ad6928aa62cd2624f37cf960ac271558/entry.js"
+   }
+  },
+  {
+   "name": "published descriptor is byte-identical to the local build",
+   "ok": true,
+   "detail": {
+    "published": "17d86d27813227ae32f41e3a578956d07c08db15ab317e15e9b2d9658a1209fe",
+    "local": "17d86d27813227ae32f41e3a578956d07c08db15ab317e15e9b2d9658a1209fe",
+    "bytes": 27254
+   }
+  },
+  {
+   "name": "published entry returns 200",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "bytes": 3556895
+   }
+  },
+  {
+   "name": "published entry is byte-identical to the local build",
+   "ok": true,
+   "detail": {
+    "published": "33863d6a626a58246539fe0fd780d1b9ffdc589b396bc07f56e491778ef19458",
+    "local": "33863d6a626a58246539fe0fd780d1b9ffdc589b396bc07f56e491778ef19458",
+    "bytes": 3556895
+   }
+  },
+  {
+   "name": "every inventoried file matches its recorded hash",
+   "ok": true,
+   "detail": {
+    "files": 20,
+    "mismatched": []
+   }
+  },
+  {
+   "name": "a missing path returns 404",
+   "ok": true,
+   "detail": 404
+  },
+  {
+   "name": "the retained previous release still serves its entry and descriptor",
+   "ok": true,
+   "detail": {
+    "entry": 200,
+    "descriptor": 200
+   }
+  },
+  {
+   "name": "the other games keep their versions and revisions",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "the catalog gained exactly the villa release",
+   "ok": true,
+   "detail": {
+    "before": 8,
+    "now": 8,
+    "generationBefore": 200,
+    "generationNow": 201
+   }
+  }
+ ]
+}
