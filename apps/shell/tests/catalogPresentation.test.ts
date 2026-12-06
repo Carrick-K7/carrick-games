@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextGridIndex, renderGameCard, type LibraryGame } from '../src/ui/catalog-presentation.js';
+import { nextGridIndex, prepareCardItem, renderGameCard, type LibraryGame } from '../src/ui/catalog-presentation.js';
 import { sameOriginImageUrl } from '../src/ui/html.js';
 
 const game: LibraryGame = {
@@ -69,6 +69,17 @@ describe('art-led catalog presentation', () => {
     const fallback = renderGameCard({ ...game, icon: '' }, null, false);
     expect(fallback).toMatch(/class="game-list-icon"><svg/);
     expect(fallback).not.toContain('game-cover-image');
+  });
+  it('precomputes validated presentation fields consistently and rejects protocol-relative or traversal paths', () => {
+    const prepared = prepareCardItem({ ...game, cover });
+    expect(prepared.coverSrc).toBe(`https://games.carrick7.com${cover.src}`);
+    expect(prepared.iconSrc).toBe(`https://games.carrick7.com${game.icon}`);
+    expect(prepared.focalPos).toBe('30% 80%');
+    expect(prepared.inputEn).toBe('Keys / touch');
+    expect(prepared.inputZh).toBe('键鼠 / 触屏');
+    expect(sameOriginImageUrl('//foreign.example/cover.webp')).toBeNull();
+    expect(sameOriginImageUrl('/games/example/../other/cover.webp', 'https://games.carrick7.com/')).toBe('https://games.carrick7.com/games/other/cover.webp');
+    expect(prepareCardItem({ ...game, icon: '/games/example/../escape.svg' }).iconSrc).toBe(`https://games.carrick7.com/games/escape.svg`);
   });
 });
 
