@@ -123,3 +123,4 @@
 | 2026-12-06 | Phase 0 | `chore` 锁文件、`docs` 规划、`chore` 抓帧脚本与基线帧 | 修正 Windows CRLF 检出后本地 393 项单测全过；typecheck 2048 工作区通过；high 档基线帧 3 变体 × 7 机位（RTX 5070 / D3D11，0 报错） |
 | 2026-12-06 | Phase 1（P0-1 / P0-2） | `fix` 建筑 UV 与常驻 | 立面按整开间 × 整层计 UV、屋顶独立平面批次、Worker 建筑改用窗格材质、建筑常驻基础分块并按近景层跳过；单测与 typecheck 通过；同机位前后帧在 `evidence/` |
 | 2026-12-06 | Phase 1（P0-1 门限修复） | `fix` 屋顶并回墙面网格 | 独立屋顶批次让最差 overview（M198 去程 1500 m，low）绘制调用 85 > 80；默认路径把屋顶并回同栋楼的墙面网格（UV 钉在墙面底色像素，屋顶保持纯色、不出窗户），该机位回到 80，`?facade=1` 仍保留独立屋顶批次；draw-budget / lod-layers / model-views / shell-glb 在 shell 开发服务器（源码入口）上 9 项全过；bus-sim 单测 66 文件 403 项、类型与边界检查通过；`evidence/after-default-*.png` 按新屋顶重拍 |
+| 2026-12-06 | Phase 1（P0-5） | `feat` 行道树 | high 档树冠改 80 面（此前只有 ultra 有），并按分块键播种的偏航、缩放（0.84–1.00，只缩不放）、纵向拉伸（0.9–1.1）与叶色抖动（亮度 0.74–1.14、红蓝冷暖偏移）；medium 及以下保持 20 面、无抖动；新增 street-trees 单测 5 项；前后帧 `evidence/{before,after}-trees-follow-terminal.png` |

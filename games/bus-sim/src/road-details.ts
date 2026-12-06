@@ -11,7 +11,7 @@ import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSur
 import { planStreetFurniture } from './street-furniture';
 import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
 import { recordExtrasDetail } from './long-tasks';
-import { SURFACE_NOISE_TILE_M, surfaceNoiseFor, surfaceNoiseRange, type Look } from './atmosphere';
+import { SURFACE_NOISE_TILE_M, mulberry32, surfaceNoiseFor, surfaceNoiseRange, type Look } from './atmosphere';
 
 type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'roof' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
@@ -1174,26 +1174,49 @@ function applyBuffers(geometry: THREE.BufferGeometry, buffers: MeshBuffers) {
   if (buffers.indices) geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
 }
 
-function instancedMesh(geometry: THREE.BufferGeometry, meshMaterial: THREE.Material, matrices: THREE.Matrix4[]) {
+/** One InstancedMesh; `tints` are linear multipliers on the material colour, one per instance. */
+function instancedMesh(geometry: THREE.BufferGeometry, meshMaterial: THREE.Material, matrices: THREE.Matrix4[], tints?: THREE.Color[]) {
   const mesh = new THREE.InstancedMesh(geometry, meshMaterial, matrices.length);
   matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
   mesh.instanceMatrix.needsUpdate = true;
+  if (tints) {
+    tints.forEach((tint, index) => mesh.setColorAt(index, tint));
+    mesh.instanceColor!.needsUpdate = true;
+  }
   return mesh;
 }
-function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: QualitySettings, quality: QualityLevel, chunkKey = 'chunk') {
+export function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: QualitySettings, quality: QualityLevel, chunkKey = 'chunk') {
   const group = new THREE.Group(); group.name = 'street furniture';
   const plan = planStreetFurniture(runs, stops, quality, chunkKey);
   if (!plan.trees.length && !plan.lamps.length) return group;
   if (plan.trees.length) {
-    const detail = settings.treeDetail >= 2 ? 1 : 0;
-    const trunkMatrices: THREE.Matrix4[] = [], crownMatrices: THREE.Matrix4[] = [];
-    plan.trees.forEach((spot) => {
-      const crown = spot.crownRadius;
-      trunkMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 1.2, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
-      crownMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 2.55, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(crown, crown, crown)));
-    });
+    // 0.9.x P0: high draws the 80-face crown that only ultra had (`treeDetail >= 1`), and
+    // every tree above medium gets its own yaw, crown size and leaf tint so a row no longer
+    // repeats one tree. The jitter is seeded by the chunk key, so a rebuilt chunk draws the
+    // same trees; the crown only ever shrinks (0.84–1.00 of the planned radius), which is
+    // what keeps the canopy out of the carriageway.
+    const varied = settings.treeDetail >= 1;
+    const random = mulberry32(hashString(`${chunkKey}|trees`));
+    const trunkMatrices: THREE.Matrix4[] = [], crownMatrices: THREE.Matrix4[] = [], crownTints: THREE.Color[] = [];
+    for (const spot of plan.trees) {
+      const yaw = varied ? random() * Math.PI * 2 : 0;
+      const size = varied ? 0.84 + random() * 0.16 : 1;
+      const tall = varied ? 0.9 + random() * 0.2 : 1;
+      const tint = new THREE.Color(1, 1, 1);
+      if (varied) {
+        // Linear multipliers on the leaf colour: brightness 0.74–1.14 and a warm/cool shift
+        // (red 0.6–1.6 against blue 1.6–0.6) that reads as yellow-green to blue-green.
+        const warm = random(), bright = 0.74 + random() * 0.4;
+        tint.setRGB(bright * (0.6 + warm), bright, bright * (1.6 - warm));
+      }
+      const rotation = new THREE.Quaternion().setFromAxisAngle(UP, yaw);
+      const crown = spot.crownRadius * size;
+      trunkMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 1.2, -spot.position.y), rotation, new THREE.Vector3(1, 1, 1)));
+      crownMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 2.55, -spot.position.y), rotation, new THREE.Vector3(crown, crown * tall, crown)));
+      crownTints.push(tint);
+    }
     group.add(instancedMesh(new THREE.CylinderGeometry(0.13, 0.2, 2.4, 5), material('tree', quality), trunkMatrices));
-    group.add(instancedMesh(new THREE.IcosahedronGeometry(1, detail), material('leaf', quality), crownMatrices));
+    group.add(instancedMesh(new THREE.IcosahedronGeometry(1, varied ? 1 : 0), material('leaf', quality), crownMatrices, varied ? crownTints : undefined));
   }
   if (plan.lamps.length) {
     const poleMatrices: THREE.Matrix4[] = [], armMatrices: THREE.Matrix4[] = [], headMatrices: THREE.Matrix4[] = [];
