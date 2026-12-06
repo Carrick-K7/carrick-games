@@ -205,11 +205,11 @@ export const REAR_LAMP_DEPTH_M = 0.003;
 export const REAR_LAMP_Z_M = -5.2435;
 /**
  * 尾围板的斜边厚度（ExtrudeGeometry 的 bevelThickness，非 low 档才有）。
- * Phase 2-5：白色尾围板原本在 −5.177 m，斜边让它的外表面正好落在 −5.245 m，与尾灯外表面共面，
- * 尾灯上半截（1.09–1.18 m）在实机上出现红白横纹；白板整体内收 4 mm。
+ * Phase 2-5：尾围板原本在 −5.177 m，斜边让它的外表面正好落在 −5.245 m，与尾灯外表面共面，
+ * 尾灯上半截（1.09–1.18 m）在实机上出现红白横纹；尾围板整体内收 4 mm。
  */
 export const FASCIA_BEVEL_M = 0.018;
-export const REAR_WHITE_Z_M = -5.173;
+export const REAR_PANEL_Z_M = -5.173;
 
 export function rearAssemblyAudit() {
   const housingRear = REAR_HOUSING_Z_M - REAR_HOUSING_DEPTH_M / 2;
@@ -302,6 +302,100 @@ function fascia(
 function pane(width: number, height: number, radius: number, color: number, quality: QualityLevel) {
   const geometry = new THREE.ShapeGeometry(roundedRectShape(width, height, radius, radius), 10);
   return new THREE.Mesh(geometry, glassMaterial(color, quality));
+}
+
+/**
+ * 0.9.x Phase 2-5「干线巴士涂装」的车头形状。照片比例，推定值，不是官方图纸：
+ * 青绿下围的顶边 = 中央穹顶（半椭圆）+ 两侧翼（从谷底向外升到 A 柱下），与黑色窗罩的交界处
+ * 一圈白色细线；路牌上方是蓝色额部。色值同样由公开照片取色推定。
+ */
+export const K8_TRUNK_TEAL = 0x33b9a8;
+export const K8_TRUNK_RAIL = 0x4a78c0;
+export const K8_TRUNK_FRONT = {
+  halfWidthM: 1.23,        // 与前围板同宽
+  bottomM: 0.95,           // 盖住黑色窗罩与下围板重叠的那一段（窗罩底边）
+  valleyM: 1.07,           // 穹顶与翼之间的谷底
+  domeHalfWidthM: 0.64,
+  domeTopM: 1.27,          // 低于前挡开口底边 1.44
+  wingTopM: 1.66,          // 翼尖在车身侧缘
+  pinstripeM: 0.02,
+  foreheadFromM: 2.73,     // 额部蓝色边带下沿（路牌顶边之上）
+} as const;
+
+/** 车头下围顶边折线，从左缘到右缘；右半 = 穹顶 + 翼，左半镜像。 */
+export function trunkFrontBoundary(): Array<[number, number]> {
+  const { halfWidthM, valleyM, domeHalfWidthM, domeTopM, wingTopM } = K8_TRUNK_FRONT;
+  const steps = 24;
+  const right: Array<[number, number]> = [];
+  for (let index = 0; index <= steps; index++) {
+    const angle = (index / steps) * Math.PI / 2;
+    right.push([domeHalfWidthM * Math.sin(angle), valleyM + (domeTopM - valleyM) * Math.cos(angle)]);
+  }
+  for (let index = 1; index <= steps; index++) {
+    const t = index / steps;
+    right.push([domeHalfWidthM + (halfWidthM - domeHalfWidthM) * t * t, valleyM + (wingTopM - valleyM) * Math.pow(t, 1.1)]);
+  }
+  const left = right.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number]);
+  return [...left, ...right];
+}
+
+/** 折线向青绿一侧（下方）偏移 distance；两端保持竖直边，尖角处取两侧法线的平均。 */
+function offsetBoundary(boundary: Array<[number, number]>, distance: number): Array<[number, number]> {
+  const normal = (from: [number, number], to: [number, number]): [number, number] => {
+    const dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy) || 1;
+    return [-dy / length, dx / length];
+  };
+  return boundary.map(([x, y], index) => {
+    if (index === 0 || index === boundary.length - 1) return [x, y - distance];
+    const before = normal(boundary[index - 1], [x, y]), after = normal([x, y], boundary[index + 1]);
+    const nx = before[0] + after[0], ny = before[1] + after[1], length = Math.hypot(nx, ny) || 1;
+    return [x - distance * nx / length, y - distance * ny / length];
+  });
+}
+
+function polygonShape(points: Array<[number, number]>): THREE.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(points[0][0], points[0][1]);
+  for (let index = 1; index < points.length; index++) shape.lineTo(points[index][0], points[index][1]);
+  shape.closePath();
+  return shape;
+}
+
+/** 围板轮廓里 foreheadFromM 以上的那一条（额部蓝色边带）；圆角与 fascia() 的轮廓一致。 */
+export function trunkForeheadShape(cornerRadiusM: number, widthM = 2.46, heightM = 1.90, centerYM = 1.90): THREE.Shape {
+  const cutY = K8_TRUNK_FRONT.foreheadFromM;
+  const halfWidth = widthM / 2, top = centerYM + heightM / 2, arcStart = top - cornerRadiusM;
+  const rise = Math.min(1, Math.max(0, (cutY - arcStart) / cornerRadiusM));
+  const t = 1 - Math.sqrt(1 - rise);                      // 圆角二次曲线升到 cutY 的参数
+  const edgeX = halfWidth - cornerRadiusM * t * t, controlX = halfWidth - cornerRadiusM * t;
+  const shape = new THREE.Shape();
+  shape.moveTo(-edgeX, cutY);
+  shape.quadraticCurveTo(-controlX, top, -(halfWidth - cornerRadiusM), top);
+  shape.lineTo(halfWidth - cornerRadiusM, top);
+  shape.quadraticCurveTo(controlX, top, edgeX, cutY);
+  shape.closePath();
+  return shape;
+}
+
+/** 车头三块薄片：青绿下围、白色细线、蓝色额部。 */
+export function trunkFrontShapes(): { apron: THREE.Shape; pinstripe: THREE.Shape; forehead: THREE.Shape } {
+  const boundary = trunkFrontBoundary();
+  const lower = offsetBoundary(boundary, K8_TRUNK_FRONT.pinstripeM);
+  return {
+    apron: polygonShape([...lower, [K8_TRUNK_FRONT.halfWidthM, K8_TRUNK_FRONT.bottomM], [-K8_TRUNK_FRONT.halfWidthM, K8_TRUNK_FRONT.bottomM]]),
+    pinstripe: polygonShape([...boundary, ...lower.slice().reverse()]),
+    forehead: trunkForeheadShape(K8_MODEL.frontCornerRadiusM),
+  };
+}
+
+/** 干线涂装车头几何的自检值（给单测与审计用，不参与建模）。 */
+export function trunkFrontAudit() {
+  const boundary = trunkFrontBoundary();
+  const at = (x: number) => boundary.reduce((best, point) => (Math.abs(point[0] - x) < Math.abs(best[0] - x) ? point : best));
+  return {
+    domeTopM: at(0)[1], valleyM: at(K8_TRUNK_FRONT.domeHalfWidthM)[1], wingTopM: at(K8_TRUNK_FRONT.halfWidthM)[1],
+    windshieldBottomM: 1.44, pinstripeM: K8_TRUNK_FRONT.pinstripeM, points: boundary.length,
+  };
 }
 
 function auditExcluded(object: THREE.Object3D): boolean {
@@ -460,9 +554,10 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
 
 // CK6100LGEV2 / K8. 公告尺寸 10.49 × 2.50 × 3.15 m，轴距 5.00 m，前/后悬 2.33/3.16 m；
 // 轮径取公告轮胎 275/70R22.5 的名义外径 0.9565 m（公告未给轮径）。
-// Livery is a blue/white "city silhouette" scheme first modelled on the 西部公汽 buses;
-// exact paint values are 推定 from public photos, not a published colour table. Phase 2-5
-// removed the operator name and the maker badge, so the body carries no real trade mark.
+// Livery is the 干线巴士涂装 the CK6100LGEV2 fleet carried when it entered service (the blue/white
+// "city silhouette" scheme some M500 buses were repainted into from 2017 is a later variant):
+// 青绿车身 + 黑色车窗带 + 窗上蓝色边带 + 白色车顶，色值由公开照片取色推定，不是官方色表。
+// Phase 2-5 removed the operator name and the maker badge, so the body carries no real trade mark.
 /**
  * 车牌号是编的（用户要求换掉用线路名占位的车牌）：深圳纯电动大型车号牌格式，粤B + 5 位数字 + D。
  * 这是虚构号段，不对应任何真实车辆；`K8Livery.plate` 仍然可以覆盖它。
@@ -489,7 +584,7 @@ export interface K8Livery {
  * 门槛 0.34 m 来自 W17-4（R）；主地板 0.64 m、后山甲板 1.02 m、座椅与轮包的具体位置、
  * 司机台高度都是推定（I）——公告没有给这些值。
  */
-function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: number, layout: {
+function addCabinInterior(body: THREE.Group, quality: QualityLevel, layout: {
   doorZones: Array<[number, number]>;
   deckFrontZ: number;
   frontAxleZ: number;
@@ -508,7 +603,11 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
   const mainFloorY = 0.64;                        // 主地板（二踏的第二级）
   const deckY = 1.02;                             // 后山甲板（后轮顶 0.9565 + 间隙）
   const thresholdY = K8_MODEL.doorThresholdM;     // 0.34 一级踏步 / 门槛
-  const floorHalf = wallHalf - 0.068;             // 1.18 地板半宽（侧墙内表面 1.198）
+  // 地板半宽固定 1.180 m，不随墙面外表面走：前轮胎外侧面在 1.182 m（公告前轮距 2.089 m 的一半
+  // + 胎宽 0.275 m 的一半），轮拱衬板在 1.19 m，地板边缘必须留在两者之后。Phase 2-5 把墙面外表面
+  // 放到公告半宽 1.250 m 之后侧墙内表面变成 1.200 m，地板若跟着外移 2 mm 就会与轮胎外侧面共面，
+  // 拱口里轮胎顶面与地板边缘互相遮挡。
+  const floorHalf = 1.18;
   const stepWellX = 0.948;                        // 门内立面位置（门槛板内缘）
   const frontWallZ = 5.12, rearWallZ = -5.12;
   const { doorZones, deckFrontZ, frontAxleZ, archHalf } = layout;
@@ -917,7 +1016,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
 
   const length = K8_MODEL.lengthM, width = K8_MODEL.widthM, height = K8_MODEL.heightM;
   const halfLength = length / 2;                          // 5.245 bumper faces
-  // wallHalf 在 stripProud 之后声明（见下）：墙面内收 2 mm，凸出件外表面落在公告半宽 1.250 m。
+  // 墙面外表面直接落在公告半宽 1.250 m（见下）。
   const wallEnd = halfLength - 0.045;                     // 5.20 wall/fascia joint
   const frontAxleZ = halfLength - K8_MODEL.frontOverhangM; // 2.915
   const rearAxleZ = -halfLength + K8_MODEL.rearOverhangM;  // -2.085
@@ -926,15 +1025,14 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const detailed = quality !== 'low';
   const pbr = quality === 'high' || quality === 'ultra';
 
-  // 西部公汽蓝白配色（推定）：白底 + 深蓝裙边 + 天蓝腰带 + “城市剪影”轮廓。
-  const white = 0xf3f7f8, blue = 0x0b4f96, sky = 0x3d9fd0, dark = 0x151c21, glass = 0x1d3c48,
+  // 0.9.x Phase 2-5「干线巴士涂装」（CK6100LGEV2 投放时的涂装；色值由公开照片取色，推定）：
+  // 青绿车身 + 黑色车窗带 + 窗上蓝色边带 + 白色车顶与空调罩。蓝白“城市剪影”是 2017 年起
+  // 部分 M500 车辆改涂的后续变体，不再作为本车涂装。
+  const white = 0xf3f7f8, teal = K8_TRUNK_TEAL, rail = K8_TRUNK_RAIL, dark = 0x151c21, glass = 0x1d3c48,
     rubber = 0x14181b, silver = 0xb9c4c9, amber = 0xe8a33d, red = 0xd63a30, cabin = 0x0a0f12;
-  // 0.9.x P0: both sky-blue strips had their outer face on the same plane as the belt/skirt
-  // they sit on (wallHalf) and z-fought at a distance. 2 mm proud breaks the coplanarity.
-  // 0.9.x 公告对齐：墙面整体内收同样的 2 mm，凸出件外表面正好落在公告半宽 1.250 m，
-  // 实测车宽由 2.504 m 回到公告 2.500 m。
-  const stripProud = 0.002;
-  const wallHalf = width / 2 - stripProud;                 // 1.248 body side
+  // 0.9.x 公告对齐：原来靠凸出 2 mm 的天蓝细条 / 城市剪影撑到公告半宽；干线涂装没有这两样，
+  // 墙面外表面直接落在公告半宽 1.250 m，实测车宽仍是公告 2.500 m。
+  const wallHalf = width / 2;                              // 1.250 body side
 
   // ---- 底架：0.9.x 二踏结构把下沿抬到裙边离地间隙 0.24 m（厂家资料），顶面伸进主地板 1 cm；
   //      宽度收到 1.8 m，两侧不伸进车门踏步井 ----
@@ -965,13 +1063,12 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     const len = zTo - zFrom;
     if (len <= 0.02) return;
     const z = (zFrom + zTo) / 2;
-    body.add(box(0.05, beltTop - beltBottom, len, white, quality, { x: side * (wallHalf - 0.025), y: (beltBottom + beltTop) / 2, z })); // 白腰带 1.09–1.54
-    body.add(box(0.012, 0.04, len, sky, quality, { x: side * (wallHalf - 0.006 + stripProud), y: 1.48, z })); // 天蓝细条
+    body.add(box(0.05, beltTop - beltBottom, len, teal, quality, { x: side * (wallHalf - 0.025), y: (beltBottom + beltTop) / 2, z })); // 青绿腰带 1.09–1.54
     const sideGlass = box(0.04, windowBand, len, glass, quality, { x: side * (wallHalf - 0.028), y: (windowBottom + windowTop) / 2, z, metalness: 0.55, roughness: 0.12 });
     sideGlass.material = glassMaterial(glass, quality);   // Phase 2-4：半透明，进玻璃桶而不是 paint 桶
     sideGlass.userData.windowBand = true;
     body.add(sideGlass);
-    body.add(box(0.05, 0.1, len, white, quality, { x: side * (wallHalf - 0.025), y: windowTop + 0.05, z })); // 窗上白边 2.58–2.68
+    body.add(box(0.05, 0.1, len, rail, quality, { x: side * (wallHalf - 0.025), y: windowTop + 0.05, z })); // 窗上蓝色边带 2.58–2.68
     body.add(box(0.028, 0.05, len, dark, quality, { x: side * (wallHalf - 0.014), y: windowTop - 0.025, z })); // 上窗框
     body.add(box(0.028, 0.05, len, dark, quality, { x: side * (wallHalf - 0.014), y: windowBottom + 0.025, z })); // 下窗框
     // 公交侧窗是黑胶条分格，不是白色车柱；窗柱宽度进 audit。
@@ -981,21 +1078,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
       body.add(pillar);
     }
     for (const edge of [zFrom + 0.035, zTo - 0.035]) body.add(box(0.028, windowBand, 0.07, dark, quality, { x: side * (wallHalf - 0.014), y: (windowBottom + windowTop) / 2, z: edge }));
-    // “城市剪影”涂装：白腰带上的蓝灰色建筑轮廓（推定色值）；与细条同样凸出墙面 2 mm。
-    if (detailed) {
-      const silhouettes = [0.16, 0.09, 0.24, 0.12, 0.2, 0.1, 0.26, 0.14];
-      let index = 0;
-      for (let pz = zFrom + 0.3; pz < zTo - 0.3; pz += 0.62) {
-        const h = silhouettes[index++ % silhouettes.length];
-        body.add(box(0.015, h, 0.24, sky, quality, { x: side * (wallHalf - 0.0055), y: beltBottom + 0.03 + h / 2, z: pz }));
-      }
-    }
   };
   const addSkirt = (side: 1 | -1, zFrom: number, zTo: number) => {
     const len = zTo - zFrom;
     if (len <= 0.02) return;
-    body.add(box(0.05, beltBottom - skirtBottom, len, blue, quality, { x: side * (wallHalf - 0.025), y: (skirtBottom + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
-    body.add(box(0.012, 0.045, len, sky, quality, { x: side * (wallHalf - 0.006 + stripProud), y: 1.055, z: (zFrom + zTo) / 2 }));
+    body.add(box(0.05, beltBottom - skirtBottom, len, teal, quality, { x: side * (wallHalf - 0.025), y: (skirtBottom + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
   };
 
   addWall(1, -wallEnd, wallEnd);
@@ -1007,7 +1094,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // ---- 轮拱上角补板（0.9.x Phase 2-3）----
   // 裙边在轮拱处是矩形切口（axle ± archHalf，高到 beltBottom），拱圈是半圆（外径 archHalf，
   // 拱顶 wheelRadius + archHalf = 1.071 m），拱圈外侧的两个上角会漏出车内。按拱圈外径补一块
-  // 与裙边同厚（0.05 m）的蓝色面板：矩形减去半圆。与裙边同属 paint 类合并，不新增绘制单元；
+  // 与裙边同厚（0.05 m）的青绿色面板：矩形减去半圆。与裙边同属 paint 类合并，不新增绘制单元；
   // 外表面与墙面同在 wallHalf，不改变车宽。
   const archFillShape = new THREE.Shape();
   archFillShape.moveTo(-archHalf, 0);
@@ -1017,28 +1104,41 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   archFillShape.absarc(0, 0, archHalf, 0, Math.PI, false);
   const archFillGeometry = new THREE.ExtrudeGeometry(archFillShape, { depth: 0.05, bevelEnabled: false, curveSegments: 18 });
   for (const side of [-1, 1] as const) for (const axle of [frontAxleZ, rearAxleZ]) {
-    const fill = new THREE.Mesh(archFillGeometry, material(blue, quality));
+    const fill = new THREE.Mesh(archFillGeometry, material(teal, quality));
     // 局部 X → 车身 Z，局部 Y → 车身 Y，挤出方向（局部 +Z）→ 车身 -X。
     fill.rotation.y = -Math.PI / 2;
     fill.position.set(side > 0 ? wallHalf : -wallHalf + 0.05, wheelRadius, axle);
     body.add(fill);
   }
 
-  // A 柱：把前挡和侧窗真正分开，侧窗带止于 A 柱后。外表面与车身同宽（1.25 m）。
+  // A 柱：把前挡和侧窗真正分开，侧窗带止于 A 柱后。外表面与车身同宽（1.25 m）；
+  // 干线涂装里 A 柱属于黑色车窗带（照片：车头黑窗罩沿 A 柱向后包住侧窗）。
   for (const side of [-1, 1] as const) {
-    body.add(box(0.05, 1.02, 0.28, white, quality, { x: side * (wallHalf - 0.025), y: 2.07, z: wallEnd - 0.24 }));
+    body.add(box(0.05, 1.02, 0.28, dark, quality, { x: side * (wallHalf - 0.025), y: 2.07, z: wallEnd - 0.24 }));
     body.add(box(0.028, 0.06, 0.3, dark, quality, { x: side * (wallHalf - 0.014), y: 2.575, z: wallEnd - 0.24 }));
   }
 
-  // ---- 圆角前脸：带前挡开口的白围 + 深蓝下围 + 倾斜前挡 ----
+  // ---- 圆角前脸：黑色窗罩（带前挡开口）+ 青绿下围 + 蓝色额部 + 倾斜前挡 ----
   const windshieldRake = THREE.MathUtils.degToRad(K8_MODEL.windshieldRakeDeg);
   const windshieldBottom = 1.46, windshieldHeight = 1.12, windshieldCenterY = 2.02;
-  const frontWhite = fascia(2.46, 1.90, K8_MODEL.frontCornerRadiusM, 0.08, 0.10, white, quality, {
+  // 黑色窗罩整体内收 2 mm：青绿下围 / 蓝色额部的外表面与保险杠外表面（5.245 m）共面，
+  // 实测车长仍是公告 10.49 m。
+  const frontMask = fascia(2.46, 1.90, K8_MODEL.frontCornerRadiusM, 0.08, 0.10, dark, quality, {
     end: 'front', opening: { width: 2.26, height: 1.16, centerY: 2.02 - 1.90, radius: 0.12 },
   });
-  frontWhite.position.set(0, 1.90, 5.177); body.add(frontWhite);
-  const frontBlue = fascia(2.46, 0.36, 0.08, 0.12, 0.10, blue, quality, { end: 'front' });
-  frontBlue.position.set(0, 0.91, 5.175); body.add(frontBlue);
+  frontMask.position.set(0, 1.90, 5.175); body.add(frontMask);
+  const frontFaceZ = frontMask.position.z + 0.05 + (detailed ? FASCIA_BEVEL_M : 0);     // 5.243 / 5.225
+  const frontLower = fascia(2.46, 0.36, 0.08, 0.12, 0.10, teal, quality, { end: 'front' });
+  frontLower.position.set(0, 0.91, 5.175); body.add(frontLower);
+  // 干线涂装车头：青绿下围顶边是「两翼 + 中央穹顶」形，与黑色窗罩交界处一圈 2 cm 白色细线，
+  // 路牌上方是蓝色额部。三块都是 4 mm 厚的挤出片，外表面落在 frontFaceZ + 2 mm，并入 paint 桶，
+  // 不新增绘制单元；下围底边压到窗罩底边（0.95 m），盖住窗罩与下围板重叠的那一段。
+  const frontShapes = trunkFrontShapes();
+  const frontPaint: Array<[THREE.Shape, number]> = [[frontShapes.apron, teal], [frontShapes.pinstripe, white], [frontShapes.forehead, rail]];
+  for (const [shape, colour] of frontPaint) {
+    const piece = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.004, bevelEnabled: false }), material(colour, quality, { metalness: 0.05, roughness: 0.48 }));
+    piece.position.set(0, 0, frontFaceZ - 0.002); body.add(piece);
+  }
   // 前挡玻璃：底边 1.46 m 在保险杠上方，顶边向后倾 8°（W17-4 推定）。
   const windshieldCenterZ = 5.16;
   // Phase 2-4：前挡后面那块深色背板撤掉了——它原本把车内挡成一片黑，玻璃透明后必须撤。
@@ -1054,7 +1154,8 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   }
   // 路牌、灯组、格栅、保险杠、车牌。
   const destination = textPlane(`${lineName}  ${livery.destination ?? '文澜'}`, 2.18, 0.34, '#ffbe45', '#0e0e0e', 54);
-  destination.mesh.position.set(0, 2.73, 5.2455); body.add(destination.mesh);
+  // 路牌落在黑色窗罩上、蓝色额部之下（原来 2.56–2.90 m 顶边高出了围板轮廓 5 cm）。
+  destination.mesh.position.set(0, 2.55, 5.2455); body.add(destination.mesh);
   const lampParts: {
     frontTurn: Partial<Record<'left' | 'right', THREE.Mesh>>;
     rearTurn: Partial<Record<'left' | 'right', THREE.Mesh>>;
@@ -1070,7 +1171,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     body.add(frontTurn); lampParts.frontTurn[key] = frontTurn;
     body.add(box(0.08, 0.06, 0.003, red, quality, { x: side * 1.08, y: 0.55, z: 5.2435, emissive: 0x2a0504 }));
   }
-  const frontBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: 5.175 });
+  const frontBumper = rounded(2.5, 0.46, 0.14, 0.08, teal, quality, { y: 0.50, z: 5.175 });
   body.add(frontBumper);
   body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: 5.21 }));   // 下唇 0.24–0.35，不低于裙边
   for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.003, dark, quality, { y: 0.60 + slat * 0.07, z: 5.2435 }));
@@ -1079,17 +1180,22 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const frontPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
   frontPlate.mesh.position.set(0, 0.55, 5.2455); body.add(frontPlate.mesh);
 
-  // ---- 圆角车尾：带后窗开口的尾围 + 灯组 + 保险杠 ----
-  const rearWhite = fascia(2.46, 1.90, K8_MODEL.rearCornerRadiusM, 0.08, 0.10, white, quality, {
+  // ---- 圆角车尾：带后窗开口的青绿尾围 + 顶部蓝色边带 + 灯组 + 保险杠 ----
+  // 车尾没有取到公开照片：尾围整块青绿、顶部一条蓝色边带，是按前脸与车侧边带类比的推定。
+  const rearPanel = fascia(2.46, 1.90, K8_MODEL.rearCornerRadiusM, 0.08, 0.10, teal, quality, {
     end: 'rear', opening: { width: 2.10, height: 1.06, centerY: 2.10 - 1.90, radius: 0.13 },
   });
-  rearWhite.position.set(0, 1.90, REAR_WHITE_Z_M); rearWhite.rotation.y = Math.PI; body.add(rearWhite);
-  const rearBlue = fascia(2.46, 0.36, 0.08, 0.12, 0.10, blue, quality, { end: 'rear' });
-  rearBlue.position.set(0, 0.91, -5.175); rearBlue.rotation.y = Math.PI; body.add(rearBlue);
+  rearPanel.position.set(0, 1.90, REAR_PANEL_Z_M); rearPanel.rotation.y = Math.PI; body.add(rearPanel);
+  const rearLower = fascia(2.46, 0.36, 0.08, 0.12, 0.10, teal, quality, { end: 'rear' });
+  rearLower.position.set(0, 0.91, -5.175); rearLower.rotation.y = Math.PI; body.add(rearLower);
+  const rearFaceZ = REAR_PANEL_Z_M - 0.05 - (detailed ? FASCIA_BEVEL_M : 0);     // −5.241 / −5.223
+  const rearBand = new THREE.Mesh(new THREE.ExtrudeGeometry(trunkForeheadShape(K8_MODEL.rearCornerRadiusM), { depth: 0.004, bevelEnabled: false }), material(rail, quality, { metalness: 0.05, roughness: 0.48 }));
+  rearBand.position.set(0, 0, rearFaceZ + 0.002); rearBand.rotation.y = Math.PI; body.add(rearBand);
   const rearWindow = pane(1.98, 0.98, 0.13, glass, quality);
   rearWindow.position.set(0, 2.10, -5.21); rearWindow.rotation.y = Math.PI; body.add(rearWindow);
   const rearDisplay = textPlane(lineName, 2.14, 0.32, '#ffbe45', '#0e0e0e', 62);
-  rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.73, -5.2455); body.add(rearDisplay.mesh);
+  // 尾路牌同样落在蓝色边带之下（原来顶边 2.89 m 高出了围板轮廓）。
+  rearDisplay.mesh.rotation.y = Math.PI; rearDisplay.mesh.position.set(0, 2.55, -5.2455); body.add(rearDisplay.mesh);
   for (const side of [-1, 1] as const) {
     const key = side > 0 ? 'left' : 'right';
     body.add(rounded(0.36, 0.58, REAR_HOUSING_DEPTH_M, 0.05, dark, quality, { x: side * 0.94, y: 0.92, z: REAR_HOUSING_Z_M }));
@@ -1129,8 +1235,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // 0.9.x Phase 2-5：灯组光晕（加色面片，颜色跟随灯实例）。
   const lampHalo = createLampHalo(lampMesh);
   body.add(lampHalo);
-  for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
-  const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
+  // 格栅条外表面原来正好落在 −5.241 m：Phase 2-5 第一步把尾围板内收 4 mm 之后两者共面，
+  // 会互相遮挡；外移 2 mm 打破共面（仍在外廓 −5.245 m 以内）。
+  for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.233 }));
+  const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, teal, quality, { y: 0.50, z: -5.175 });
   body.add(rearBumper);
   body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: -5.21 }));  // 下唇 0.24–0.35，不低于裙边
   const rearPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
@@ -1138,6 +1246,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
 
   // ---- 圆角车顶 + 空调罩 + 检修口，最高点对齐公告 3150 mm ----
   body.add(rounded(2.48, 0.32, 10.2, 0.1, white, quality, { y: 2.82 }));          // 2.66–2.98
+  // 干线涂装：车顶前后端各包一条蓝色边（比白色车顶盒大 2 mm 的圆角盒，只盖住前后 0.3 m），
+  // 让额部的蓝色一直包到车顶边（照片：前额为蓝色）；不改变车高 / 车宽 / 车长。
+  for (const z of [4.952, -4.952]) body.add(rounded(2.484, 0.324, 0.30, 0.1, rail, quality, { y: 2.82, z }));
   body.add(rounded(2.34, 0.03, 9.9, 0.02, 0xe6edf0, quality, { y: 2.96 }));       // 车顶顶板
   body.add(rounded(1.95, 0.13, 3.2, 0.05, 0xdde5e8, quality, { y: 3.045, z: -1.55, metalness: 0.25, roughness: 0.48 })); // 2.98–3.11
   body.add(rounded(1.72, 0.04, 2.6, 0.01, 0xcfd8db, quality, { y: 3.13, z: -1.55, metalness: 0.2, roughness: 0.5 }));    // 3.11–3.15
@@ -1287,8 +1398,8 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     const makeLeaf = (pivotZ: number, toward: 1 | -1) => {
       const hinge = new THREE.Group(); hinge.position.set(doorSide * (wallHalf - 0.062), 0, pivotZ);
       const panel = new THREE.Group(); panel.position.z = toward * leafWidth / 2;
-      panel.add(box(0.04, 0.64, leafWidth - 0.02, shell ? 0x2f7a4a : blue, quality, { y: threshold + 0.32 }));
-      panel.add(box(0.04, 0.10, leafWidth, white, quality, { y: threshold + 0.69 }));
+      panel.add(box(0.04, 0.64, leafWidth - 0.02, shell ? 0x2f7a4a : teal, quality, { y: threshold + 0.32 }));
+      panel.add(box(0.04, 0.10, leafWidth, teal, quality, { y: threshold + 0.69 }));
       const leafGlass = box(0.03, 1.20, leafWidth - 0.06, glass, quality, { y: threshold + 1.27, metalness: 0.5, roughness: 0.14 });
       leafGlass.material = glassMaterial(glass, quality);   // Phase 2-4：门叶合并时按顶点透明度烘进去，不另加网格
       panel.add(leafGlass);
@@ -1304,10 +1415,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     group.add(frontLeaf, rearLeaf);
     // 门槽：门框内缩 6 cm，门叶坐在槽里，外侧留一圈深色胶条。
     for (const z of [center - opening / 2 + 0.03, center + opening / 2 - 0.03]) {
-      body.add(box(0.08, 2.12, 0.06, white, quality, { x: doorSide * (wallHalf - 0.04), y: 1.45, z }));
+      body.add(box(0.08, 2.12, 0.06, dark, quality, { x: doorSide * (wallHalf - 0.04), y: 1.45, z }));
     }
-    body.add(box(0.09, 0.24, opening, white, quality, { x: doorSide * (wallHalf - 0.045), y: threshold + doorHeight + 0.12, z: center }));
-    body.add(box(0.08, 0.12, opening, blue, quality, { x: doorSide * (wallHalf - 0.04), y: 0.31, z: center }));
+    // 门楣在车窗带的高度里（2.34–2.58 m），与门框立柱同属黑色车窗带（照片：车门四周是黑框）。
+    body.add(box(0.09, 0.24, opening, dark, quality, { x: doorSide * (wallHalf - 0.045), y: threshold + doorHeight + 0.12, z: center }));
+    body.add(box(0.08, 0.12, opening, teal, quality, { x: doorSide * (wallHalf - 0.04), y: 0.31, z: center }));
     body.add(box(0.05, 0.05, 0.2, amber, quality, { x: doorSide * (wallHalf - 0.025), y: 2.56, z: center, emissive: 0x3a2408 }));
     // 不锈钢门槛（一级踏步面 = 0.34 m）；0.9.x 起内缘伸到门内立面底下（x = -0.908）。
     body.add(box(0.34, 0.04, opening - 0.08, silver, quality, { x: doorSide * (wallHalf - 0.17), y: threshold - 0.02, z: center }));
@@ -1329,20 +1441,21 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const middleDoor = makeDoor('middle door', middleDoorCenter, middleDoorWidth);
 
   // ---- 0.4.5 车厢内饰；0.9.x Phase 2-2 改成二踏结构 + 原厂 31 座 ----
-  addCabinInterior(body, quality, wallHalf, {
+  addCabinInterior(body, quality, {
     doorZones: [[frontDoorStart, frontDoorEnd], [middleDoorStart, middleDoorEnd]],
     deckFrontZ: shell ? -1.48 : -1.40,
     frontAxleZ,
     archHalf,
   });
   // ---- 线路标识（按当前线路） ----
-  // 贴花比细条/城市剪影（外表面 wallHalf + 2 mm）再凸出 2 mm，避免与剪影共面互相遮挡。
-  const decalProud = 0.004;
-  const rightSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
+  // 贴花比墙面凸出 2 mm。干线涂装的车侧文字是青绿底上的白字（照片：白色「MAIN-LINE 干线」字样），
+  // 所以线路字也改成白字、无底色；运营商标志与「MAIN-LINE 干线」字样按无商标口径不做。
+  const decalProud = 0.002;
+  const rightSide = textPlane(sideText, 1.85, 0.26, '#f4f8fb', null, 44);
   rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + decalProud, 1.27, shell ? -3.55 : 2.35); body.add(rightSide.mesh);
   // 0.4.2: the line decal on the door side sits between the two doors, so it cannot
   // float across the front-door opening now that the doors moved to -X.
-  const leftSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
+  const leftSide = textPlane(sideText, 1.85, 0.26, '#f4f8fb', null, 44);
   leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - decalProud, 1.27, 1.5); body.add(leftSide.mesh);
   // 0.9.x Phase 2-5 无商标涂装：原「西部公汽」企业名贴花撤掉了，车身不带真实企业名或厂标。
 

@@ -11,7 +11,8 @@ import { buildK8Bus } from '../src/bus-model';
  * → 前轴 z = 2.915、后轴 z = -2.085；轮径 0.9565 → 轮心高 0.47825；轮拱开口 1.186 → 半径 0.593。
  */
 const FRONT_AXLE_Z = 2.915, REAR_AXLE_Z = -2.085, ARCH_HALF = 0.593, WHEEL_RADIUS = 0.47825;
-const WALL_HALF = 1.248, LINER_X = 1.19, SKIRT_BOTTOM = 0.24;
+// Phase 2-5 干线涂装：墙面外表面直接落在公告半宽 1.250 m（此前墙面内收 2 mm，靠凸出的细条撑到 1.250）。
+const WALL_HALF = 1.25, LINER_X = 1.19, SKIRT_BOTTOM = 0.24;
 
 type BusModel = ReturnType<typeof buildK8Bus>;
 
