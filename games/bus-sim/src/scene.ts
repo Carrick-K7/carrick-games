@@ -162,11 +162,15 @@ export class BusScene {
     vertexColors: boolean;
     /** Building batches keep their window-band UVs; pavement batches drop them. */
     keepUv: boolean;
+    /** Building walls and roofs: a chunk's pieces are skipped while its near layer is attached. */
+    building: boolean;
     geometries: Map<string, Array<{ geometry: THREE.BufferGeometry; color: THREE.Color }>>;
     owned: THREE.BufferGeometry | null;
   }>();
   private readonly baseBatchMaterials = new Map<string, THREE.Material>();
   private readonly dirtyBaseBatches = new Set<string>();
+  /** 0.9.x P0: last seen set of chunks with an attached near layer (see rebuildBaseBatches). */
+  private lastNearSignature = '';
   /** 0.5.4: `layered` (default) keeps the base resident and adds near detail as a child
    *  layer; `legacy` restores the 0.5.3 single-build tier for A/B (`?lod=legacy`). */
   private readonly lodMode: 'layered' | 'legacy';
@@ -2497,6 +2501,7 @@ export class BusScene {
       let batchMaterial = material;
       let vertexColors = false;
       let keepUv = false;
+      let building = false;
       if (lambert && (category === 'road' || category === 'paint' || category === 'sidewalk')) {
         id = `paved|${block}|${category}`;
         batchMaterial = this.baseBatchMaterial(`paved|${category}`);
@@ -2506,12 +2511,14 @@ export class BusScene {
         batchMaterial = this.baseBatchMaterial('furniture|buildings', material);
         vertexColors = true;
         keepUv = Boolean((material as THREE.MeshBasicMaterial).map);
+        building = true;
       } else if (named.startsWith('merged stop part ')) {
         id = 'furniture|stops';
         batchMaterial = this.baseBatchMaterial('furniture|stops');
         vertexColors = true;
       } else {
         id = `mat|${material.uuid}`;
+        building = named.startsWith('building roofs');
       }
       let batch = this.baseBatches.get(id);
       if (!batch) {
@@ -2525,7 +2532,7 @@ export class BusScene {
         setShadow(batchMesh, this.shadowsOn);
         if (this.auditing || this.loadingIdentity) this.paintCoverage(batchMesh);
         this.scene.add(batchMesh);
-        batch = { material: batchMaterial, mesh: batchMesh, vertexColors, keepUv, geometries: new Map(), owned: null };
+        batch = { material: batchMaterial, mesh: batchMesh, vertexColors, keepUv, building, geometries: new Map(), owned: null };
         this.baseBatches.set(id, batch);
       }
       const list = batch.geometries.get(key) ?? [];
@@ -2574,19 +2581,36 @@ export class BusScene {
 
   /** Rebuild dirty base batches once per frame. */
   private rebuildBaseBatches() {
+    // 0.9.x P0: a chunk with an attached near layer draws its buildings from that layer, so the
+    // base building batches drop that chunk's pieces while it is attached and take them back
+    // when it detaches. Everything else in the base chunk keeps drawing unchanged.
+    const nearKeys = this.details.activeKeys;
+    const nearSignature = nearKeys.join('|');
+    if (nearSignature !== this.lastNearSignature) {
+      this.lastNearSignature = nearSignature;
+      for (const [id, batch] of this.baseBatches) if (batch.building) this.dirtyBaseBatches.add(id);
+    }
     if (!this.dirtyBaseBatches.size) return;
+    const near = new Set(nearKeys);
     for (const id of [...this.dirtyBaseBatches]) {
       this.dirtyBaseBatches.delete(id);
       const batch = this.baseBatches.get(id);
       if (!batch) continue;
       if (batch.owned) { batch.owned.dispose(); batch.owned = null; }
-      const pieces = [...batch.geometries.values()].flat();
+      const pieces = [...batch.geometries.entries()].filter(([key]) => !(batch.building && near.has(key))).flatMap(([, list]) => list);
       if (pieces.length === 0) {
-        this.scene.remove(batch.mesh);
-        batch.mesh.geometry.dispose();
-        this.baseBatches.delete(id);
+        // A building batch whose every resident chunk is covered by a near layer stays alive
+        // (hidden) so the pieces come back when those layers detach.
+        if (batch.geometries.size === 0) {
+          this.scene.remove(batch.mesh);
+          batch.mesh.geometry.dispose();
+          this.baseBatches.delete(id);
+        } else {
+          batch.mesh.visible = false;
+        }
         continue;
       }
+      batch.mesh.visible = true;
       if (pieces.length === 1) { batch.mesh.geometry = pieces[0].geometry; continue; }
       const prepared: THREE.BufferGeometry[] = [];
       for (const piece of pieces) {

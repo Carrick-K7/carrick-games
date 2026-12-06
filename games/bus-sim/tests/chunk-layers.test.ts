@@ -1,8 +1,9 @@
 /**
- * 0.5.4 M2: the near-detail layer must be additive. The base chunk carries the
- * carriageway layers only; buildings and stop bodies arrive as a separate geometry
- * batch, so a LOD change never re-meshes the road. This test measures the two
- * builders against a committed pack instead of restating their internals.
+ * Base / detail layer split. Since 0.9.x P0 the base chunk is the carriageway layers plus the
+ * resident buildings, so the city exists beyond the near ring; the near detail layer still
+ * re-draws the same footprints with the near material, and the scene skips a chunk's base
+ * building pieces while its near layer is attached. This test measures the two builders
+ * against a committed pack instead of restating their internals.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -25,24 +26,25 @@ function firstChunkWithBuildings(): ChunkData {
   throw new Error('no chunk with buildings in the m288 pack');
 }
 
-describe('0.5.4 base / detail layer split', () => {
+describe('base / detail layer split', () => {
   const data = firstChunkWithBuildings();
 
-  it('base geometry carries the carriageway layers and no buildings', () => {
+  it('base geometry carries the carriageway layers and the resident buildings', () => {
     const meshes: MeshData[] = [];
     buildChunkGeometryInto(data, 'low', new Set(), 'medium', null, new Map(), mesh => meshes.push(mesh));
     expect(meshes.length).toBeGreaterThan(0);
     expect(meshes.some(mesh => mesh.name === 'road surface')).toBe(true);
     expect(meshes.some(mesh => mesh.name === 'sidewalks')).toBe(true);
-    expect(meshes.some(mesh => mesh.name.startsWith('buildings'))).toBe(false);
+    expect(meshes.some(mesh => mesh.name.startsWith('buildings far '))).toBe(true);
+    expect(meshes.some(mesh => mesh.name === 'building roofs far')).toBe(true);
   });
 
   it('detail geometry is buildings only, with building materials', () => {
     const meshes: MeshData[] = [];
     buildChunkBuildingsInto(data, 'low', new Set(), null, mesh => meshes.push(mesh));
     expect(meshes.length).toBeGreaterThan(0);
-    expect(meshes.every(mesh => mesh.name.startsWith('buildings'))).toBe(true);
-    expect(meshes.every(mesh => mesh.kind.startsWith('building-'))).toBe(true);
+    expect(meshes.every(mesh => mesh.name.startsWith('buildings ') || mesh.name === 'building roofs')).toBe(true);
+    expect(meshes.every(mesh => mesh.kind.startsWith('building-') || mesh.kind === 'roof')).toBe(true);
     for (const mesh of meshes) {
       expect(mesh.positions.length).toBeGreaterThan(0);
       expect(mesh.normals.length).toBe(mesh.positions.length);
@@ -51,7 +53,7 @@ describe('0.5.4 base / detail layer split', () => {
     }
   });
 
-  it('the two layers do not overlap in names, so joining them cannot double-draw', () => {
+  it('names the base and near building batches apart, so the base can be skipped under an attached near layer', () => {
     const base: MeshData[] = [];
     const detail: MeshData[] = [];
     buildChunkGeometryInto(data, 'low', new Set(), 'medium', null, new Map(), mesh => base.push(mesh));
