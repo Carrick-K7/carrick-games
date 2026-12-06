@@ -19,13 +19,6 @@ import { VILLA_AQUARIUM, villaRelaxSeat, resolveVillaSeatPosition, villaSeatExit
 import { advanceVillaRace, createVillaRace, VILLA_RACE_MAX_SPEED } from './villaRacing.js';
 import { advanceVillaSnooker, createVillaSnooker, shootVillaSnooker } from './villaSnooker.js';
 import { advanceVillaPets, createVillaPets, feedVillaPet, wakeVillaPet, nearestVillaPet, villaPetLabel } from './villaPets.js';
-import {
-  advanceVillaResidents, attachVillaResidentMetrics, createVillaResidents, decodeVillaResidentsPreference, encodeVillaResidentsPreference,
-  releaseVillaResident, syncControlledResident, syncResidentObstacles, takeVillaResident, VILLA_RESIDENTS_STORAGE,
-  type VillaResidentControl, type VillaResidentsState,
-} from './villaResidents.js';
-import { VILLA_RESIDENT_NAMES, type VillaResidentId } from './villaResidentDailyLife.js';
-import type { ResidentSpec } from './villaResidentData.js';
 import { VILLA_FAUCET } from './villaFaucet.js';
 import { VILLA_TEA_BAR } from './villaTeaBar.js';
 import { createVillaUseButton } from './villaUseButton.js';
@@ -74,7 +67,7 @@ import { VillaTelemetryPublisher } from './villaTelemetry.js';
 interface Point { x: number; y: number }
 interface Button { id: string; x: number; y: number; w: number; h: number; label: string }
 const UI_FONT = 'system-ui, -apple-system, sans-serif';
-type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; residents: VillaResidentsState; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
+type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
   /** The third player aeroplane: its own flight state and its own visitor. */
   grandJet:VillaFlightState; grandJetVisit:VillaGrandJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
   /** One occupied journey, distinct from the three independently dispatchable parking runs. */
@@ -92,7 +85,7 @@ const initialVillaState = (feeders: VillaPetFeeders, home=initialHome()): VillaG
   badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
   evening: home.darkness > .2, fireplace: true, gaming: true, fedUntil: 0, ...createVillaActivities(),
   elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), scooter: createVillaScooter(), race: createVillaRace(),
-  snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(home.clock, home.weather==='rain'), residents: createVillaResidents(home.clock), faucetOn: false, teaUntil: 0,
+  snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(home.clock, home.weather==='rain'), faucetOn: false, teaUntil: 0,
   home, feeders, outdoor: createVillaOutdoor(), tea: createVillaTea(), wardrobes: createVillaWardrobes(), aquariumOn: true,
   bathDoors: createVillaBathDoors(), grillLids: [false, false, false],
   roadTour: createVillaRoadTour(),
@@ -119,10 +112,6 @@ export class VillaGame extends BaseGame {
   private readonly feeders = new VillaPetFeeders();
   private state: VillaGameState = initialVillaState(this.feeders);
   private clockPreference = encodeVillaClockPreference(this.state.home.clock);
-  /** Optional residents: v1 ships switched off, and the data chunk is requested only when they are switched on. */
-  private residentPreference = decodeVillaResidentsPreference(typeof window === 'undefined' ? null : this.readStorage(VILLA_RESIDENTS_STORAGE));
-  private residentSpecs: readonly ResidentSpec[] | null = null;
-  private residentLoading: Promise<void> | null = null;
   private terminal: VillaTerminal | null = null;
   private teaDialog: TeaRoomDialog | null = null;
   private libraryDialog: LandingLibraryDialog | null = null;
@@ -216,8 +205,6 @@ export class VillaGame extends BaseGame {
       fireplace: on => { this.setFireplace(on, true); this.terminalChanged(); },
       aquarium: on => { if (this.state.aquariumOn !== on) this.audio.lightClick(); this.state.aquariumOn = on; this.terminalChanged(); },
       sound: on => { const changed = this.audio.enabled !== on; this.audio.setEnabled(on); if (on) { this.primeAudio(); if (changed) this.audio.cue('setting'); } this.terminalChanged(); },
-      residents: on => this.setResidentsEnabled(on),
-      controlResident: id => this.controlResident(id),
       park: id => { this.parkVehicleHome(id as VillaRoadVehicle); this.terminalChanged(); },
       startCarNavigation: destination => this.beginRoadNavigation(destination),
       stopCarNavigation: () => this.takeRoadControl(),
@@ -534,9 +521,6 @@ export class VillaGame extends BaseGame {
     } else this.scene.resetVacuum?.();
     this.scene?.invalidateCameraFrame?.();
     this.scene?.updateActivities(0, this.state);
-    // A restart starts from a fresh state: drop any rig built for the previous one, then restore the saved choice. Optional call: the unit fixtures drive this game with a partial scene double.
-    this.scene?.setResidents?.(null, null);
-    if (this.residentPreference.enabled) void this.enableResidents();
     this.publishState();
   }
 
@@ -765,7 +749,6 @@ export class VillaGame extends BaseGame {
       vacuum:v && room ? { phase:v.phase, room:room.name, roomZh:room.zh }:undefined, home: this.state.home, zh: this.isZhLang(), dark: this.isDarkTheme(), version: VILLA_VERSION,
       aimAssist: this.state.snooker.aimAssist, fireplace: this.state.fireplace, aquarium: this.state.aquariumOn,
       sound: this.audio.enabled, feeders:this.feeders, pets:this.state.pets.pets,
-      residents: { enabled: this.state.residents.enabled, controlled: this.state.residents.controlled },
       petsSheltered: this.state.pets.pets.filter(pet => pet.sheltered).length, petCount: this.state.pets.pets.length,
       vehicles: VILLA_ROAD_VEHICLES.map(id => {
         const spec = VILLA_ROAD_SPECS[id], state = this.roadState(id);
@@ -815,82 +798,6 @@ export class VillaGame extends BaseGame {
     setVillaLookSensitivity(this.state.home, value);
     if (before !== this.state.home.lookSensitivity) this.audio.cue('setting');
     try { window.localStorage.setItem('carrick:villa:look-sensitivity', String(this.state.home.lookSensitivity)); } catch { /* Private browsing can reject storage. */ }
-    this.terminalChanged();
-  }
-
-  private readStorage(key: string): string | null { try { return window.localStorage.getItem(key); } catch { return null; } }
-  private saveResidents() { try { window.localStorage.setItem(VILLA_RESIDENTS_STORAGE, encodeVillaResidentsPreference(this.residentPreference)); } catch { /* Private browsing can reject storage. */ } }
-
-  /** Lazily decode the generated data and build both rigs. Any failure switches the feature back off
-   *  with a bilingual notice, so a broken chunk can never break the house. */
-  private async enableResidents(): Promise<void> {
-    if (this.state.residents.enabled) return;
-    this.residentLoading ??= (async () => {
-      try {
-        this.residentSpecs ??= (await import('./villaResidentData.js')).RESIDENTS;
-        attachVillaResidentMetrics(this.state.residents, this.residentSpecs);
-        this.state.residents.enabled = true;
-        this.scene?.setResidents?.(this.residentSpecs, this.state.residents.obstacles);
-        const wanted = this.residentPreference.controlled;
-        if (wanted !== 'none') {
-          // A saved identity is restored where that resident actually is, but only before the player has moved.
-          if (this.running && this.time < 0.5) this.enterResident(wanted, false);
-          else { this.residentPreference = { ...this.residentPreference, controlled: 'none' }; this.saveResidents(); }
-        }
-        syncResidentObstacles(this.state.residents);
-      } catch {
-        this.state.residents.enabled = false;
-        this.scene?.setResidents?.(null, null);
-        this.residentPreference = { enabled: false, controlled: 'none' }; this.saveResidents();
-        this.message(this.isZhLang() ? '住客角色加载失败，已保持关闭。' : 'Residents could not be loaded and stay switched off.');
-      } finally { this.residentLoading = null; this.terminalChanged(); }
-    })();
-    await this.residentLoading;
-  }
-
-  private disableResidents() {
-    const residents = this.state.residents;
-    if (residents.controlled !== 'none') releaseVillaResident(residents, this.groundPosition(), this.yaw + Math.PI, this.state.home.clock.minute);
-    residents.enabled = false;
-    this.residentPreference = { ...this.residentPreference, controlled: 'none' }; this.saveResidents();
-    this.scene?.setResidents?.(null, null);
-  }
-
-  private setResidentsEnabled(on: boolean) {
-    if (on === this.residentPreference.enabled) return;
-    this.residentPreference = { ...this.residentPreference, enabled: on }; this.saveResidents();
-    this.audio.cue('setting');
-    if (on) void this.enableResidents();
-    else { this.disableResidents(); this.terminalChanged(); }
-  }
-
-  /** The walker becomes that resident inside a single tick: position, facing and the vehicle-only box.
-   *  `eased` reuses the ordinary 0.45 s camera move; a load has no previous view to blend from. */
-  private enterResident(id: VillaResidentId, eased: boolean): boolean {
-    const residents = this.state.residents, from = this.view(), start = takeVillaResident(residents, id);
-    if (!start) return false;
-    this.position = { ...start.position }; this.eyeY = start.position.y; this.yaw = start.yaw - Math.PI; this.pitch = 0; this.motion = createVillaMotion();
-    this.transition = eased ? { from, at: this.time } : null; this.clearInput();
-    syncResidentObstacles(residents);
-    return true;
-  }
-
-  private controlResident(id: VillaResidentControl) {
-    const residents = this.state.residents, zh = this.isZhLang();
-    if (!residents.enabled || id === residents.controlled) return;
-    if (!this.running || this.unavailable || this.presentationPaused || this.state.seated || this.state.snookerActive || this.mapOpen || this.transition
-      || this.state.elevator.riding || this.objectDialogOpen()) {
-      this.refuse(zh ? '现在不能切换操控，请先离开座位并关闭面板。' : 'Cannot switch now. Leave your seat and close any open panel first.');
-      return;
-    }
-    if (id === 'none') {
-      releaseVillaResident(residents, this.groundPosition(), this.yaw + Math.PI, this.state.home.clock.minute);
-      this.residentPreference = { enabled: true, controlled: 'none' }; this.saveResidents();
-      this.audio.cue('stand'); this.message(zh ? '已松开操控，你现在是普通访客。' : 'Control released. You are an ordinary visitor again.');
-    } else if (this.enterResident(id, true)) {
-      this.residentPreference = { enabled: true, controlled: id }; this.saveResidents();
-      this.audio.cue('stand'); this.message(zh ? `你现在是${VILLA_RESIDENT_NAMES[id].zh}。` : `You are now ${VILLA_RESIDENT_NAMES[id].en}.`);
-    }
     this.terminalChanged();
   }
 
@@ -1147,12 +1054,6 @@ export class VillaGame extends BaseGame {
       enabled && !this.state.seated && !lift.riding ? this.groundPosition() : undefined,
       { raining: home.weather === 'rain' || home.rain > .18 }, clock, this.feeders);
     this.scene?.updatePets(this.time, this.state.pets);
-    const residents = this.state.residents;
-    if (houseActive && residents.enabled) {
-      const ground = this.groundPosition();
-      if (residents.controlled !== 'none') syncControlledResident(residents, ground, this.yaw + Math.PI);
-      advanceVillaResidents(residents, dt, this.scene?.colliders ?? [], clock, this.state.seated ? undefined : ground);
-    }
     this.promptAlpha += ((this.hotspot() && !this.state.seated && !this.state.snookerActive ? 1 : 0) - this.promptAlpha) * Math.min(1, dt * 10);
     const listener = this.groundPosition(), view = this.view(), earY = view.y + (view.eyeHeight ?? EYE_HEIGHT);
     this.audio.update({
@@ -1292,15 +1193,6 @@ export class VillaGame extends BaseGame {
     pub.setJson(data, 'villaOutdoor', `${camp.x},${camp.y},${camp.z},${camp.yaw},${camp.carried},${sw}`, () => ({ camping: camp, swingAngle: sw }));
     pub.set(data, 'villaFireplace', String(this.state.fireplace));
     pub.set(data, 'villaGaming', String(this.state.gaming));
-    const residents = this.state.residents;
-    pub.set(data, 'villaResidents', residents.enabled ? 'on' : 'off');
-    pub.set(data, 'villaResidentControl', residents.enabled ? residents.controlled : 'none');
-    pub.set(data, 'villaResidentMeshes', String(this.scene?.residentDrawCount ?? 0));
-    if (residents.enabled) {
-      const sig = residents.residents.map(r => `${r.id}:${r.phase}:${r.clip}:${r.x.toFixed(2)},${r.y.toFixed(2)},${r.z.toFixed(2)}:${r.yaw.toFixed(2)}`).join(';');
-      pub.setJson(data, 'villaResidentState', sig, () => residents.residents.map(r => ({ id: r.id, phase: r.phase, place: r.place, activity: r.activity, clip: r.clip,
-        x: +r.x.toFixed(3), y: +r.y.toFixed(3), z: +r.z.toFixed(3), yaw: +r.yaw.toFixed(3) })));
-    } else pub.set(data, 'villaResidentState', 'off');
     pub.set(data, 'villaFed', String(this.time < this.state.fedUntil));
     pub.set(data, 'villaFaucet', this.state.faucetOn ? 'on' : 'off');
     const tray=this.state.teaRoom, court=this.state.badminton, flight=this.state.flight;

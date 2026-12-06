@@ -4,21 +4,30 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
-import { VILLA_RACING } from '../src/villaActivities';
 
-/** Villa 1.25's two optional residents, in the real controller and scene with native input. Only the
- *  RAF clock is stopped, so each test drives game time itself. v1 ships switched off: the default path
- *  has to look exactly like 1.24.0, and every failure has to leave the house playable. */
+/** Villa 1.25.1 suspended the two optional residents (呼呼 Huhu, 啾啾 Jiujiu) that 1.25.0 shipped
+ *  switched off. The terminal switch, the play-as controls, every runtime creation path and the
+ *  `carrick:villa:residents:v1` storage key are gone, so this file now gates their ABSENCE in the
+ *  real controller and the real scene.
+ *
+ *  The cases 1.25.0 shipped here - switching the feature on, taking a body over, releasing it,
+ *  refusing a takeover from a seat, recovering from a broken resident chunk and walking both
+ *  residents to their seats - cannot be inverted into a meaningful browser assertion, because the
+ *  feature no longer has an entry point at all. They were removed rather than left failing; the
+ *  behaviour they covered is still gated by the retained unit suite in `villaResidents.test.ts`
+ *  (schedule, seat fit, routes, takeover and the stored preference), and restoring the feature means
+ *  bringing this file back from 1.25.0 together with the art assets on branch `feat/villa-125-art`. */
 
 const VILLA_VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 const moduleUrl = () => process.env.VILLA_MODULE_URL || gameModuleUrl('villa');
 const CHUNK = '**/villaResidentData-*.js';
 const RESIDENTS_KEY = 'carrick:villa:residents:v1', CLOCK_KEY = 'carrick:villa:house-clock:v1';
-const ON = '{"v":1,"enabled":true,"controlled":"none"}';
-const OFF_ATTRIBUTES = [['data-villa-residents', 'off'], ['data-villa-resident-control', 'none'], ['data-villa-resident-meshes', '0'], ['data-villa-resident-state', 'off']] as const;
-/** The tea room at noon from its door side: both residents sit in front of this pose. */
+/** What 1.25.0 persisted: a saved "on" must not come back and must never be rewritten. */
+const ON = '{"v":1,"enabled":true,"controlled":"huhu"}';
+/** The published resident attributes of 1.25.0: none of them may exist any more. */
+const ABSENT_ATTRIBUTES = ['data-villa-residents', 'data-villa-resident-control', 'data-villa-resident-meshes', 'data-villa-resident-state'];
+/** The tea room at noon from its door side: the pose the 1.25.0 evidence frames used. */
 const TEA_VIEW = { p: { x: -17.2, y: 0, z: -12.2 }, yaw: Math.atan2(-17.2 + 19.4, -12.2 + 14.9), pitch: -.1 };
-interface Published { id: string; phase: string; place: string; activity: string; clip: string; x: number; y: number; z: number; yaw: number }
 interface Log { runtime: string[]; console: string[] }
 
 const terminal = (page: Page) => page.locator('div[data-villa-terminal]');
@@ -30,9 +39,7 @@ const toast = (page: Page) => page.evaluate(() => (window as any).__villaResiden
 const stored = (page: Page) => page.evaluate(key => localStorage.getItem(key), RESIDENTS_KEY);
 const objects = (page: Page) => page.evaluate(() => (window as any).__villaResidents.objects() as number);
 const drawn = (page: Page) => page.evaluate(() => (window as any).__villaResidents.drawn() as string[]);
-const camera = (page: Page) => page.evaluate(() => (window as any).__villaResidents.g.scene.camera.position.toArray() as number[]);
-const position = async (page: Page) => JSON.parse((await canvas(page).getAttribute('data-villa-position'))!) as { x: number; y: number; z: number };
-const published = async (page: Page) => JSON.parse((await canvas(page).getAttribute('data-villa-resident-state'))!) as Published[];
+const residentsState = (page: Page) => page.evaluate(() => (window as any).__villaResidents.g.state.residents as unknown);
 
 async function mount(page: Page, minute?: number) {
   page.setDefaultTimeout(20_000);
@@ -123,9 +130,6 @@ async function openSettings(page: Page) {
 async function closeTerminal(page: Page) {
   await page.locator('[data-villa-terminal-close]').click(); await expect(terminal(page)).toBeHidden();
 }
-async function switchOn(page: Page) {
-  await toggle(page).click(); await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'on');
-}
 async function setClock(page: Page, time: string) {
   await page.locator('[data-villa-terminal-tab="weather"]').click();
   await page.locator('[data-villa-custom-time]').fill(time); await page.locator('[data-villa-apply-time]').click();
@@ -134,46 +138,38 @@ async function setClock(page: Page, time: string) {
 async function setLanguage(page: Page, zh: boolean) {
   await page.evaluate(zh => { const f = (window as any).__villaResidents; f.zh = zh; f.g.terminalChanged(); }, zh);
 }
-/** Let the software readback finish so a screenshot shows the frame that was just drawn. */
-async function settleReadback(page: Page) {
-  await page.evaluate(async () => {
-    const f = (window as any).__villaResidents, s = f.g.scene;
-    for (let i = 0; i < 40 && s.readback?.pending; i++) { await new Promise(resolve => requestAnimationFrame(resolve)); f.render(); }
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
-}
-/** Real game updates until every wanted resident is seated at its place; no teleport may hide in between. */
-async function walk(page: Page, stop: { id: string; place: string }[], maxBlocks = 30) {
-  let maxStep = 0, ticks = 0, last: any = null;
-  for (let block = 0; block < maxBlocks; block++) {
-    last = await page.evaluate(({ stop }) => {
-      const f = (window as any).__villaResidents, g = f.g, rs = g.state.residents.residents;
-      const previous = rs.map((r: any) => ({ x: r.x, y: r.y, z: r.z }));
-      const reached = () => stop.every(w => rs.some((r: any) => r.id === w.id && r.phase === 'seated' && r.place === w.place));
-      let maxStep = 0, ticks = 0;
-      while (ticks < 300 && !reached()) {
-        g.update(.05); ticks++;
-        rs.forEach((r: any, i: number) => {
-          maxStep = Math.max(maxStep, Math.hypot(r.x - previous[i].x, r.y - previous[i].y, r.z - previous[i].z));
-          previous[i] = { x: r.x, y: r.y, z: r.z };
-        });
-      }
-      return { maxStep, ticks, done: reached(), minute: g.state.home.clock.minute, failures: g.state.residents.failures,
-        residents: rs.map((r: any) => ({ id: r.id, phase: r.phase, place: r.place, activity: r.activity, stuck: r.stuck, failures: r.failures, x: r.x, y: r.y, z: r.z })) };
-    }, { stop });
-    maxStep = Math.max(maxStep, last.maxStep); ticks += last.ticks;
-    if (last.done) break;
-  }
-  return { ...last, maxStep, ticks };
-}
 
-villaCore('villa 1.25 residents: the default path never asks for the residents, builds none and publishes none', async ({ page }) => {
+villaCore('villa 1.25.1: the terminal settings page has no residents switch and no play-as controls', async ({ page }) => {
+  test.setTimeout(120_000);
+  const log = await mount(page, 720);
+  try {
+    await openSettings(page);
+    // The entry point of 1.25.0 is gone: no switch, no play-as buttons, no release button.
+    await expect(toggle(page)).toHaveCount(0);
+    for (const id of ['huhu', 'jiujiu', 'none']) await expect(playAs(page, id)).toHaveCount(0);
+    await expect(page.locator('div[data-villa-terminal] [data-villa-resident-control]')).toHaveCount(0);
+    // Neither language may bring them back.
+    await setLanguage(page, true);
+    await expect(toggle(page)).toHaveCount(0);
+    await expect(page.locator('div[data-villa-terminal]')).not.toContainText('呼呼');
+    await expect(page.locator('div[data-villa-terminal]')).not.toContainText('啾啾');
+    await setLanguage(page, false);
+    await expect(page.locator('div[data-villa-terminal]')).not.toContainText('Residents');
+    // The rest of the settings page still works, so nothing was broken on the way out.
+    await expect(page.locator('div[data-villa-terminal] [data-villa-aim-guide]')).toHaveCount(1);
+    await expect(page.locator('div[data-villa-terminal] [data-villa-sound]')).toHaveCount(1);
+    await closeTerminal(page);
+    expect(log.runtime).toEqual([]);
+  } finally { await cleanup(page, log); }
+});
+
+villaCore('villa 1.25.1: the default path never asks for the residents, builds none and publishes none', async ({ page }) => {
   test.setTimeout(120_000);
   const chunk: string[] = [];
   page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
   const log = await mount(page, 720);
   try {
-    for (const [key, value] of OFF_ATTRIBUTES) await expect(canvas(page)).toHaveAttribute(key, value);
+    for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
     // An ordinary visit: walk, open the terminal, change an unrelated setting and the house clock, close it again.
     const start = await canvas(page).getAttribute('data-villa-position');
     await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
@@ -185,13 +181,65 @@ villaCore('villa 1.25 residents: the default path never asks for the residents, 
     await closeTerminal(page); await tick(page, 10, true);
     expect(chunk).toEqual([]);
     expect(await objects(page)).toBe(0);
-    for (const [key, value] of OFF_ATTRIBUTES) await expect(canvas(page)).toHaveAttribute(key, value);
+    expect(await drawn(page)).toEqual([]);
+    for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
+    // The game has no resident state at all any more.
+    expect(await residentsState(page)).toBeUndefined();
+    // And the 1.25.0 storage key is neither read nor written.
     expect(await stored(page)).toBeNull();
     expect(log.runtime).toEqual([]);
   } finally { await cleanup(page, log); }
 });
 
-villaCore('villa 1.25 residents: switching them on and off again leaves the default frame, its draw calls and its GPU memory identical', async ({ page }) => {
+villaRegression('villa 1.25.1: a resident preference saved by 1.25.0 does not come back and is never rewritten', async ({ page }) => {
+  test.setTimeout(180_000);
+  const chunk: string[] = [];
+  page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
+  await page.addInitScript(key => { localStorage.setItem(key, '{"v":1,"enabled":true,"controlled":"huhu"}'); }, RESIDENTS_KEY);
+  const log = await mount(page, 720);
+  try {
+    // The saved "on" is inert: nothing is built, no chunk is requested and no attribute is published.
+    await tick(page, 20, true);
+    expect(chunk).toEqual([]);
+    expect(await objects(page)).toBe(0);
+    expect(await residentsState(page)).toBeUndefined();
+    for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
+    await openSettings(page);
+    await expect(toggle(page)).toHaveCount(0);
+    await closeTerminal(page);
+    // The saved value is left exactly as the player left it: the key is never rewritten.
+    expect(await stored(page)).toBe(ON);
+    // The house stays playable.
+    const start = await canvas(page).getAttribute('data-villa-position');
+    await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
+    expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
+    expect(log.runtime).toEqual([]);
+  } finally { await cleanup(page, log); }
+});
+
+villaRegression('villa 1.25.1: no resident chunk is ever requested, even when one is routed to fail', async ({ page }) => {
+  test.setTimeout(180_000);
+  const requested: string[] = [];
+  const broken = async (route: Route) => { requested.push(route.request().url()); await route.abort('failed'); };
+  await page.route(CHUNK, broken);
+  const log = await mount(page, 720);
+  try {
+    await openSettings(page);
+    await expect(toggle(page)).toHaveCount(0);
+    await closeTerminal(page);
+    // A broken resident chunk cannot be reached, so it can never break the house.
+    expect(requested).toEqual([]);
+    expect(await toast(page)).not.toBe('Residents could not be loaded and stay switched off.');
+    const start = await canvas(page).getAttribute('data-villa-position');
+    await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
+    expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
+    await tick(page, 1, true);
+    expect(await objects(page)).toBe(0);
+    expect(log.runtime).toEqual([]);
+  } finally { await cleanup(page, log); }
+});
+
+villaRegression('villa 1.25.1: the house draws exactly the same frame as it did without the residents', async ({ page }) => {
   test.setTimeout(180_000);
   const log = await mount(page, 720);
   try {
@@ -206,266 +254,13 @@ villaCore('villa 1.25 residents: switching them on and off again leaves the defa
       return { control, ms, stats: f.stats(f.measure(2)) };
     }, TEA_VIEW);
     expect(base.control, 'two default frames differ, so the pixel gate would prove nothing').toBe(0);
-
-    await openSettings(page); await switchOn(page); await closeTerminal(page);
-    const on = await page.evaluate(view => {
-      const f = (window as any).__villaResidents; f.pose(view.p, view.yaw, view.pitch);
-      const ms: number[] = []; for (let i = 0; i < 8; i++) ms.push(f.measure(2).ms);
-      return { ms, stats: f.stats(f.measure(2)) };
-    }, TEA_VIEW);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '2');
-    expect(on.stats.calls, 'the residents in front of this pose add no draw call').toBeGreaterThan(base.stats.calls);
-    expect(on.stats.geometries).toBeGreaterThan(base.stats.geometries);
-
-    const cycle = async () => {
-      await openSettings(page); await toggle(page).click();
-      await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'off'); await closeTerminal(page);
-      return page.evaluate(view => {
-        const f = (window as any).__villaResidents; f.pose(view.p, view.yaw, view.pitch);
-        f.measure(2); const restored = f.diff(f.baseline, f.grab());
-        const ms: number[] = []; for (let i = 0; i < 8; i++) ms.push(f.measure(2).ms);
-        return { ms, restored, stats: f.stats(f.measure(2)) };
-      }, TEA_VIEW);
-    };
-    const off = await cycle();
-    expect(off.restored).toBe(0);
-    expect(off.stats).toEqual(base.stats);
-    expect(Math.min(...off.ms), 'a default frame costs more after the residents were used').toBeLessThanOrEqual(Math.min(...base.ms) * 1.5 + 5);
-
-    // A second cycle proves nothing accumulated.
-    await openSettings(page); await switchOn(page); await closeTerminal(page);
-    await page.evaluate(view => { const f = (window as any).__villaResidents; f.pose(view.p, view.yaw, view.pitch); f.measure(2); }, TEA_VIEW);
-    const again = await cycle();
-    expect(again.restored).toBe(0);
-    expect(again.stats).toEqual(base.stats);
+    // No resident geometry, no resident draw call, no resident texture: the 1.24.0 numbers.
     expect(await objects(page)).toBe(0);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '0');
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-state', 'off');
+    expect(await drawn(page)).toEqual([]);
+    expect(base.stats.geometries).toBeGreaterThan(0);
     const evidence = test.info().outputPath('villa-residents-frame-cost.json');
-    writeFileSync(evidence, JSON.stringify({ view: TEA_VIEW, base, on, off, again }, null, 2));
+    writeFileSync(evidence, JSON.stringify({ view: TEA_VIEW, base }, null, 2));
     await test.info().attach('villa-residents-frame-cost', { path: evidence, contentType: 'application/json' });
-    expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, log); }
-});
-
-villaRegression('villa 1.25 residents: the terminal switch, the play-as buttons, the hidden body and release', async ({ page }) => {
-  test.setTimeout(180_000);
-  const log = await mount(page, 720);
-  try {
-    await openSettings(page);
-    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
-    await expect(toggle(page)).toHaveText('Residents: Huhu & Jiujiu');
-    for (const [id, label] of [['huhu', 'Play as Huhu'], ['jiujiu', 'Play as Jiujiu'], ['none', 'Release control']]) {
-      await expect(playAs(page, id)).toHaveText(label); await expect(playAs(page, id)).toBeDisabled();
-    }
-    for (const box of await Promise.all([toggle(page), playAs(page, 'huhu'), playAs(page, 'jiujiu'), playAs(page, 'none')].map(item => item.boundingBox()))) {
-      expect(box!.width).toBeGreaterThanOrEqual(44); expect(box!.height).toBeGreaterThanOrEqual(44);
-    }
-    await setLanguage(page, true);
-    await expect(toggle(page)).toHaveText('住客角色：呼呼与啾啾');
-    await expect(playAs(page, 'huhu')).toHaveText('扮演呼呼');
-    await expect(playAs(page, 'jiujiu')).toHaveText('扮演啾啾');
-    await expect(playAs(page, 'none')).toHaveText('松开操控');
-    await setLanguage(page, false);
-
-    await switchOn(page);
-    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
-    await expect(playAs(page, 'huhu')).toBeEnabled();
-    await expect(playAs(page, 'none')).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'none');
-    expect(await stored(page)).toBe(ON);
-    await tick(page, 1, true);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '2');
-    expect(await drawn(page)).toEqual(['huhu', 'jiujiu']);
-
-    // Play as Huhu: the camera glides to the free spot in front of his seat and his body stops being drawn.
-    const seated = (await published(page)).find(r => r.id === 'huhu')!;
-    const before = await camera(page);
-    await playAs(page, 'huhu').click();
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'huhu');
-    expect(await toast(page)).toBe('You are now Huhu.');
-    expect(await stored(page)).toBe('{"v":1,"enabled":true,"controlled":"huhu"}');
-    expect(await camera(page)).toEqual(before);
-    // The open terminal only paints a backdrop, so the real camera starts gliding once it is closed.
-    await closeTerminal(page);
-    const ride = await page.evaluate(() => {
-      const f = (window as any).__villaResidents, g = f.g, cam = g.scene.camera.position, steps: number[] = [];
-      f.render(); const start = cam.toArray(); let previous = cam.clone();
-      for (let i = 0; i < 12; i++) { f.tick(1); f.render(); steps.push(cam.distanceTo(previous)); previous = cam.clone(); }
-      return { start, steps, camera: cam.toArray(), position: { ...g.position }, drawn: f.drawn() };
-    });
-    expect(ride.start, 'the first frame after the switch already left the old view').toEqual(before);
-    const travelled = Math.hypot(ride.camera[0] - before[0], ride.camera[2] - before[2]);
-    expect(travelled, 'the camera never left the entrance').toBeGreaterThan(1);
-    expect(Math.max(...ride.steps), 'the camera jumped instead of gliding').toBeLessThanOrEqual(0.35 * travelled);
-    expect(Math.abs(ride.camera[0] - ride.position.x)).toBeLessThan(1e-3);
-    expect(Math.abs(ride.camera[2] - ride.position.z)).toBeLessThan(1e-3);
-    expect(Math.abs(ride.camera[1] - before[1])).toBeLessThan(1e-3);
-    const stand = Math.hypot(ride.position.x - seated.x, ride.position.z - seated.z);
-    expect(stand, 'the walker was taken over inside the cushion').toBeGreaterThan(0.4);
-    expect(stand).toBeLessThan(1.4);
-    expect(Math.abs(ride.position.y - seated.y)).toBeLessThan(0.05);
-    expect(ride.drawn).toEqual(['jiujiu']);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '1');
-
-    // Release: an ordinary visitor again, and both bodies are drawn once the camera has walked away.
-    await openSettings(page);
-    await playAs(page, 'none').click();
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'none');
-    expect(await toast(page)).toBe('Control released. You are an ordinary visitor again.');
-    expect(await stored(page)).toBe(ON);
-    await closeTerminal(page);
-    await page.evaluate(() => (window as any).__villaResidents.pose({ x: 0, y: 0, z: 20 })); await tick(page, 1, true);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '2');
-
-    // Switching the feature off removes both rigs and remembers the choice.
-    await openSettings(page); await toggle(page).click();
-    await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'off');
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '0');
-    expect(await stored(page)).toBe('{"v":1,"enabled":false,"controlled":"none"}');
-    expect(await objects(page)).toBe(0);
-    expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, log); }
-});
-
-villaRegression('villa 1.25 residents: a seated player is refused a takeover, and the same button works once they stand up', async ({ page }) => {
-  test.setTimeout(180_000);
-  const log = await mount(page, 720);
-  try {
-    await openSettings(page); await switchOn(page);
-    await playAs(page, 'huhu').click();
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'huhu');
-    await closeTerminal(page);
-    await page.evaluate(p => (window as any).__villaResidents.pose(p), VILLA_RACING.exit);
-    await page.keyboard.press('e'); await tick(page, 12);
-    await expect(canvas(page)).toHaveAttribute('data-villa-seat', 'racing');
-    await openSettings(page);
-    await playAs(page, 'jiujiu').click();
-    expect(await toast(page)).toBe('Cannot switch now. Leave your seat and close any open panel first.');
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'huhu');
-    await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'on');
-    expect(await stored(page)).toBe('{"v":1,"enabled":true,"controlled":"huhu"}');
-
-    await closeTerminal(page);
-    await page.keyboard.press('e'); await tick(page, 12);
-    await expect(canvas(page)).not.toHaveAttribute('data-villa-seat', 'racing');
-    await page.evaluate(p => (window as any).__villaResidents.pose(p), TEA_VIEW.p);
-    await openSettings(page);
-    await playAs(page, 'jiujiu').click();
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'jiujiu');
-    expect(await toast(page)).toBe('You are now Jiujiu.');
-    expect(await stored(page)).toBe('{"v":1,"enabled":true,"controlled":"jiujiu"}');
-    expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, log); }
-});
-
-const BROKEN: { name: string; handle: (route: Route) => Promise<unknown> }[] = [
-  { name: 'a resident chunk that throws while it loads', handle: route => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("resident chunk is broken");' }) },
-  { name: 'a resident chunk that never arrives', handle: route => route.abort('failed') },
-  { name: 'resident data that does not decode', handle: route => route.fulfill({ contentType: 'text/javascript', body: 'export const RESIDENTS = [{ id: "huhu" }];' }) },
-];
-for (const broken of BROKEN) {
-  villaRegression('villa 1.25 residents: ' + broken.name + ' switches the feature off again and leaves the house playable', async ({ page }) => {
-    test.setTimeout(120_000);
-    const requested: string[] = [];
-    await page.route(CHUNK, async route => { requested.push(route.request().url()); await broken.handle(route); });
-    const log = await mount(page, 720);
-    try {
-      await openSettings(page); await toggle(page).click();
-      // The chunk fails asynchronously, so wait for the game's own fallback notice rather than for the switch.
-      await expect.poll(() => toast(page)).toBe('Residents could not be loaded and stay switched off.');
-      await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'off');
-      await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
-      expect(requested).toHaveLength(1);
-      expect(await stored(page)).toBe('{"v":1,"enabled":false,"controlled":"none"}');
-      await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '0');
-      expect(await objects(page)).toBe(0);
-      await closeTerminal(page);
-      const start = await canvas(page).getAttribute('data-villa-position');
-      await page.keyboard.down('w'); await tick(page, 20); await page.keyboard.up('w');
-      expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
-      await tick(page, 1, true);
-      expect(log.runtime).toEqual([]);
-    } finally { await cleanup(page, log); }
-  });
-}
-
-villaRegression('villa 1.25 residents: a restart restores the switch and the saved identity, and drops an identity saved by a player who has already moved', async ({ page }) => {
-  test.setTimeout(240_000);
-  const logs: Log[] = [];
-  try {
-    logs.push(await mount(page, 720));
-    await openSettings(page); await switchOn(page);
-    await playAs(page, 'jiujiu').click();
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'jiujiu');
-    expect(await stored(page)).toBe('{"v":1,"enabled":true,"controlled":"jiujiu"}');
-    await tick(page, 1, true);
-    const saved = await position(page);
-    await unmount(page);
-
-    // A fresh game on the same device: the switch and the identity come back before the player has moved.
-    logs.push(await mount(page, 720));
-    await expect.poll(() => page.evaluate(() => (window as any).__villaResidents.g.state.residents.enabled)).toBe(true);
-    await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'on');
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'jiujiu');
-    await tick(page, 1, true);
-    const restored = await position(page);
-    expect(Math.hypot(restored.x - saved.x, restored.y - saved.y, restored.z - saved.z)).toBeLessThan(1e-3);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '1');
-    expect(await drawn(page)).toEqual(['huhu']);
-    await unmount(page);
-
-    // The data arrives after the player is already playing: the switch stays, the identity does not.
-    let release!: () => void;
-    const held = new Promise<void>(resolve => { release = resolve; });
-    await page.route(CHUNK, async route => { const response = await route.fetch(); await held; await route.fulfill({ response }); });
-    logs.push(await mount(page, 720));
-    await tick(page, 20);
-    release();
-    await expect.poll(() => page.evaluate(() => (window as any).__villaResidents.g.state.residents.enabled)).toBe(true);
-    await expect(canvas(page)).toHaveAttribute('data-villa-residents', 'on');
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-control', 'none');
-    expect(await stored(page)).toBe(ON);
-    await tick(page, 1, true);
-    await expect(canvas(page)).toHaveAttribute('data-villa-resident-meshes', '2');
-    for (const log of logs) expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, logs[logs.length - 1] ?? { runtime: [], console: [] }); }
-});
-
-villaRegression('villa 1.25 residents: the house clock walks them down to breakfast and to the noon tea room in the real scene', async ({ page }) => {
-  test.setTimeout(300_000);
-  const log = await mount(page, 420);
-  try {
-    await openSettings(page); await switchOn(page); await setClock(page, '07:59'); await closeTerminal(page);
-    await page.evaluate(() => (window as any).__villaResidents.pose({ x: 0, y: 0, z: 20 }));
-    const breakfast = await walk(page, [{ id: 'huhu', place: 'dining' }]);
-    expect(breakfast.done, 'huhu never reached the dining chair: ' + JSON.stringify(breakfast.residents)).toBe(true);
-    expect(breakfast.failures).toBe(0);
-    expect(breakfast.maxStep, 'a resident teleported on the way to breakfast').toBeLessThan(0.2);
-    expect(breakfast.minute).toBeGreaterThanOrEqual(480);
-    expect(breakfast.minute).toBeLessThan(510);
-    const jiujiu = breakfast.residents.find((r: { id: string }) => r.id === 'jiujiu')!;
-    expect(jiujiu).toMatchObject({ phase: 'seated', place: 'bedroom-chair', stuck: false });
-    expect((await published(page)).find(r => r.id === 'huhu')).toMatchObject({ phase: 'seated', place: 'dining', activity: 'tea' });
-
-    // Noon: an explicit clock jump still has to be walked, and both end up in the tea room.
-    await openSettings(page); await setClock(page, '12:00'); await closeTerminal(page);
-    const tea = await walk(page, [{ id: 'huhu', place: 'tea-south' }, { id: 'jiujiu', place: 'tea-west' }]);
-    expect(tea.done, 'the residents never reached the tea room: ' + JSON.stringify(tea.residents)).toBe(true);
-    expect(tea.failures).toBe(0);
-    expect(tea.maxStep, 'a resident teleported on the way to the tea room').toBeLessThan(0.2);
-    const both = await published(page);
-    expect(both.map(r => r.id + ':' + r.place + ':' + r.phase).sort()).toEqual(['huhu:tea-south:seated', 'jiujiu:tea-west:seated']);
-
-    await page.evaluate(({ eye, target }) => {
-      const f = (window as any).__villaResidents, g = f.g;
-      f.pose(eye, Math.atan2(eye.x - target.x, eye.z - target.z), -.1);
-      g.toast = ''; g.toastUntil = 0; g.toastTarget = ''; g.hudHintShown = true; f.render();
-    }, { eye: TEA_VIEW.p, target: { x: (both[0].x + both[1].x) / 2, z: (both[0].z + both[1].z) / 2 } });
-    await settleReadback(page);
-    const shot = test.info().outputPath('villa-residents-noon-tea-room.png');
-    await page.screenshot({ path: shot, timeout: 60_000 });
-    await test.info().attach('villa-residents-noon-tea-room', { path: shot, contentType: 'image/png' });
     expect(log.runtime).toEqual([]);
   } finally { await cleanup(page, log); }
 });
