@@ -195,6 +195,8 @@ def setup_material(obj):
     attribute.attribute_name = "palette"
     tree.links.new(attribute.outputs["Color"], principled.inputs["Base Color"])
     principled.inputs["Roughness"].default_value = 0.75
+    # The game renders front faces only, so a flipped face has to be missing in the preview too.
+    material.use_backface_culling = True
     obj.data.materials.append(material)
 
 
@@ -408,6 +410,7 @@ def main():
     argv = sys.argv
     out_dir = ".tmp/residents/export"
     blend_dir = ".tmp/residents/blend"
+    only = None
     if "--" in argv:
         extra = argv[argv.index("--") + 1:]
         for index, value in enumerate(extra):
@@ -415,8 +418,12 @@ def main():
                 out_dir = extra[index + 1]
             if value == "--blend" and index + 1 < len(extra):
                 blend_dir = extra[index + 1]
+            if value == "--only" and index + 1 < len(extra):
+                only = extra[index + 1]
     reset_scene()
     for module in (resident_huhu, resident_jiujiu):
+        if only is not None and module.__name__.rsplit("_", 1)[-1] != only:
+            continue
         build_character(module, out_dir, blend_dir)
         for obj in list(bpy.data.objects):
             bpy.data.objects.remove(obj, do_unlink=True)
