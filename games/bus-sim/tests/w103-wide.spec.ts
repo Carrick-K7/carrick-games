@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
  * 0.9.0 wide-screen acceptance. The start screen used to be a fixed 1280 px row with a
  * static preview image; at 2560 px it sat in the left corner, repeated the selected line
  * three times and showed an old green bus. This gate keeps the replacement: one centred
- * container, no preview, fleet text bound to the selected line, and a HUD that scales.
+ * container, no preview, vehicle choice bound to the selected line, and a HUD that scales.
  */
 test.describe('2560 wide start screen', () => {
   test.use({ viewport: { width: 2560, height: 1440 } });
@@ -23,17 +23,26 @@ test.describe('2560 wide start screen', () => {
     expect(Math.abs(left - right), 'container is centred').toBeLessThanOrEqual(2);
     expect(await page.locator('.start-preview').count(), 'static preview removed').toBe(0);
 
-    // The default M288 line is not mixed; the mix line must stay absent.
-    await expect(page.locator('[data-bus="start-mix"]')).toBeHidden();
+    // 车型选择：每条线路 1 个车型，单选控件里就是 1 个已选项；混编文案不再出现。
+    const vehicles = page.locator('[data-bus="start-vehicles"] [role="radio"]');
+    await expect(vehicles).toHaveCount(1);
+    await expect(vehicles.first()).toHaveAttribute('aria-checked', 'true');
+    await expect(vehicles.first()).toContainText('K8 纯电动公交');
+    await expect(page.locator('[data-bus="start-fleet"]')).toHaveText('本线 1 个车型');
+    await expect(page.locator('[data-bus="line-page"]')).not.toContainText('混编');
     await expect(page.locator('.start-go')).toHaveCSS('background-color', 'rgb(15, 118, 110)');
 
     await page.locator('[data-bus-line-row="m198"]').click();
     await expect(page.locator('[data-bus="start-selected"]')).toHaveText('M198 去程');
-    await expect(page.locator('[data-bus="start-mix"]')).toContainText('混编 · 5 车型');
+    await expect(vehicles).toHaveCount(1);
+    await expect(vehicles.first()).toHaveAttribute('data-bus-vehicle', 'k8');
+    await expect(vehicles.first()).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('[data-bus="start-fleet"]')).toHaveText('本线 1 个车型');
 
     await page.locator('[data-bus-line-row="m584"]').click();
     await expect(page.locator('[data-bus="start-selected"]')).toHaveText('M584 去程');
-    await expect(page.locator('[data-bus="start-mix"]')).toBeHidden();
+    await expect(vehicles).toHaveCount(1);
+    await expect(page.locator('[data-bus="start-fleet"]')).toHaveText('本线 1 个车型');
   });
 });
 

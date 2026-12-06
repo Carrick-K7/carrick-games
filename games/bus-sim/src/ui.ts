@@ -27,10 +27,24 @@ const FIRST_STOPS: Record<string, string[]> = {
   m584: ['观景路中', '新田市场2', '新田老三村', '观湖沙博小区', '观澜建材市场'],
   'm584-inbound': ['科学馆地铁站', '市总工会', '通新岭地铁站', '市健研中心', '体育馆东'],
 };
-/** Only M198 runs a mixed fleet; every other line shows the K8 card alone. */
-const MIXED_FLEET: Record<string, string> = {
-  m198: '混编 · 5 车型：K8 / 中通 H11E / 创维 6856·6108 / C8B / 海格 V11E',
+/**
+ * 车型目录与线路配车（2026-12-06 决定）：每条线路 1 个车型，M198 先用现有 K8。开始页的车型选择是
+ * 单选控件，线路只有 1 个车型时就是 1 个已选项；多车型之间的选择等有第二个车型之后再支持。
+ */
+const VEHICLES: Record<string, { name: string; model: string; spec: string }> = {
+  k8: { name: 'K8 纯电动公交', model: 'CK6100LGEV2', spec: '10.49 × 2.50 × 3.15 m' },
 };
+const LINE_VEHICLES: Record<string, string[]> = {
+  m288: ['k8'],
+  m198: ['k8'],
+  m584: ['k8'],
+};
+const vehicleIdsFor = (lineId: string): string[] => LINE_VEHICLES[lineId] ?? ['k8'];
+const fleetNote = (lineId: string): string => '本线 ' + vehicleIdsFor(lineId).length + ' 个车型';
+const vehicleRadios = (lineId: string, selected: string): string => vehicleIdsFor(lineId).map(id => {
+  const vehicle = VEHICLES[id];
+  return `<button type="button" class="start-vehicle" role="radio" aria-checked="${id === selected}" data-bus-vehicle="${id}"><b>${vehicle.name}</b><span>${vehicle.model} · ${vehicle.spec}</span></button>`;
+}).join('');
 const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
   closed: 'closed', opening: 'opening', open: 'open', closing: 'closing',
 };
@@ -83,10 +97,12 @@ export class BusControls {
     mapPanel: HTMLElement; mapTitle: HTMLElement; mapStops: SVGElement; mapRoute: SVGElement;
     mapTravelled: SVGElement; mapBus: SVGElement; mapBusDot: SVGElement; mapTravelledLabel: HTMLElement; mapRemainingLabel: HTMLElement;
     mapCollapse: HTMLButtonElement;
-    startMix: HTMLElement;
+    startVehicles: HTMLElement; startFleet: HTMLElement;
     pauseLine: HTMLElement; pauseNext: HTMLElement; pauseTrip: HTMLElement; pauseFoot: HTMLElement; startSelected: HTMLElement;
   };
   private held = new Set<string>();
+  /** 每条线路当前选中的车型 id；只有 1 个车型的线路永远是那一个。 */
+  private readonly vehicleByLine = new Map<string, string>();
   /** Which page opened 设置, so 返回 goes back there instead of guessing. */
   private settingsFrom: 'start' | 'pause' = 'start';
   private helpFrom: 'start' | 'pause' = 'start';
@@ -175,14 +191,13 @@ export class BusControls {
     const LINE_ROWS = entries.map((entry, index) => {
       const groupStart = index === 0 || entries[index - 1].lineId !== entry.lineId;
       const km = (entry.sourceDistanceMeters / 1000).toFixed(1);
-      const mixed = MIXED_FLEET[entry.lineId];
       const first = FIRST_STOPS[entry.id] ?? [];
       return `<li class="line-item${groupStart ? ' line-group-start' : ''}">
         <button type="button" class="line-row" data-bus-line-row="${entry.id}" aria-pressed="${entry.id === currentLine}">
           <span class="line-bar" aria-hidden="true"></span>
           <span class="line-no heading">${entry.name}</span>
           <span class="line-dir body">${entry.direction}</span>
-          <span class="line-route"><span class="body">${entry.subtitle}</span>${mixed ? `<span class="line-mixed caption">${mixed}</span>` : ''}<span class="line-more" hidden><span class="line-more-stats"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span><span class="line-more-stops">前 5 站：${first.join(' / ')}</span></span></span>
+          <span class="line-route"><span class="body">${entry.subtitle}</span><span class="line-more" hidden><span class="line-more-stats"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span><span class="line-more-stops">前 5 站：${first.join(' / ')}</span></span></span>
           <span class="line-meta caption"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span>
         </button>
       </li>`;
@@ -366,8 +381,8 @@ export class BusControls {
               </section>
               <aside class="start-side">
                 <div class="start-side-label">车型</div>
-                <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.15 m</span></div>
-                <p class="start-mix" data-bus="start-mix">${MIXED_FLEET[currentEntry?.lineId ?? currentEntry?.id ?? ''] ?? ''}</p>
+                <div class="start-vehicles" role="radiogroup" aria-label="车型选择" data-bus="start-vehicles">${vehicleRadios(currentBase, vehicleIdsFor(currentBase)[0])}</div>
+                <p class="start-fleet" data-bus="start-fleet">${fleetNote(currentBase)}</p>
                 <div class="start-actions">
                   <p class="start-selected">已选 <span data-bus="start-selected">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</span></p>
                   <button type="button" class="start-go" data-bus="line-start">发车</button>
@@ -494,7 +509,7 @@ export class BusControls {
       mapTravelledLabel: mount.querySelector<HTMLElement>('[data-im="map-travelled-label"]')!,
       mapRemainingLabel: mount.querySelector<HTMLElement>('[data-im="map-remaining-label"]')!,
       mapCollapse: mount.querySelector<HTMLButtonElement>('[data-im="map-collapse"]')!,
-      startMix: q('start-mix'),
+      startVehicles: q('start-vehicles'), startFleet: q('start-fleet'),
       pauseLine: mount.querySelector<HTMLElement>('[data-im="pause-line"]')!,
       pauseNext: mount.querySelector<HTMLElement>('[data-im="pause-next"]')!,
       pauseTrip: mount.querySelector<HTMLElement>('[data-im="pause-trip"]')!,
@@ -554,6 +569,11 @@ export class BusControls {
     for (const row of mount.querySelectorAll<HTMLButtonElement>('[data-bus-line-row]')) {
       row.onclick = () => this.selectLine(row.dataset.busLineRow!);
     }
+    // 车型单选每次换线都会重画，所以用容器委托；点选项只改选中项，不改线路。
+    this.refs.startVehicles.onclick = event => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-bus-vehicle]');
+      if (button) this.selectVehicle(this.pendingBaseLine(), button.dataset.busVehicle ?? '');
+    };
     this.refs.lineStart.onclick = () => {
       if (this.pendingLine !== this.currentLine) { this.onSelect?.(this.pendingLine, { start: true }); return; }
       this.beginDriving();
@@ -905,7 +925,25 @@ export class BusControls {
       if (more) more.hidden = !active;
     }
     this.refs.startSelected.textContent = `${entry.name} ${entry.direction}`;
-    this.refs.startMix.textContent = MIXED_FLEET[entry.lineId] ?? '';
+    this.renderVehicles(entry.lineId ?? entry.id);
+  }
+  private pendingBaseLine(): string {
+    const entry = this.lines.find(line => line.id === this.pendingLine);
+    return entry?.lineId ?? entry?.id ?? 'm288';
+  }
+  /** 车型单选：按线路重画选项；旧选择不在本线配车里就退回第一项。 */
+  private renderVehicles(lineId: string) {
+    const ids = vehicleIdsFor(lineId);
+    const stored = this.vehicleByLine.get(lineId);
+    const selected = stored && ids.includes(stored) ? stored : ids[0];
+    this.vehicleByLine.set(lineId, selected);
+    this.refs.startVehicles.innerHTML = vehicleRadios(lineId, selected);
+    this.refs.startFleet.textContent = fleetNote(lineId);
+  }
+  private selectVehicle(lineId: string, id: string) {
+    if (!vehicleIdsFor(lineId).includes(id)) return;
+    this.vehicleByLine.set(lineId, id);
+    this.renderVehicles(lineId);
   }
   private showToast(text: string, ms = 2600, locked = false) {
     if (this.toastTimer) { clearTimeout(this.toastTimer); this.toastTimer = null; }
