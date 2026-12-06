@@ -36,7 +36,10 @@ describe('base / detail layer split', () => {
     expect(meshes.some(mesh => mesh.name === 'road surface')).toBe(true);
     expect(meshes.some(mesh => mesh.name === 'sidewalks')).toBe(true);
     expect(meshes.some(mesh => mesh.name.startsWith('buildings far '))).toBe(true);
-    expect(meshes.some(mesh => mesh.name === 'building roofs far')).toBe(true);
+    // The roof rides in the far building batch (draw gate), so there is no separate roof mesh.
+    expect(meshes.some(mesh => mesh.name === 'building roofs far')).toBe(false);
+    const far = meshes.find(mesh => mesh.name.startsWith('buildings far '))!;
+    expect(far.positions.some((_, index) => index % 3 === 1 && far.normals[index] > 0.99)).toBe(true);
   });
 
   it('detail geometry is buildings only, with building materials', () => {

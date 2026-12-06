@@ -1279,9 +1279,22 @@ function buildingGeometry(
   roof.translate(0, height, 0);
   return { walls, roof };
 }
+/** Pin every UV of a roof to one texel, so the roof renders flat whatever the wall texture is. */
+function pinRoofUv(roof: THREE.BufferGeometry, uv: number): THREE.BufferGeometry {
+  const attribute = roof.getAttribute('uv');
+  for (let index = 0; index < attribute.count; index++) attribute.setXY(index, uv, uv);
+  return roof;
+}
 function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>, sink?: MeshSink, variantMode: 'near' | 'far' = 'near', nameTag = '') {
   const walls = new Map<MaterialKind, THREE.BufferGeometry[]>();
   const roofs: THREE.BufferGeometry[] = [];
+  // 0.9.x P0 (draw gate): a separate roof batch cost one draw call per chunk that has
+  // buildings, which pushed the worst overview past its 80-call budget. On the default path
+  // the roof rides in its wall mesh with every UV pinned to one wall-base texel, so it stays
+  // flat, never shows a window and costs nothing. `?facade=1` keeps its own roof batch: its
+  // atlas has no guaranteed flat texel.
+  const foldRoof = !facadeMode;
+  const roofUv = 0.5 / QUALITY[quality].textureSize;
   for (const building of buildings) {
     if (excluded.has(building.id) || building.polygon.length < 3) continue;
     try {
@@ -1294,7 +1307,7 @@ function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, exclu
       const kind = buildingColor(building.id);
       if (!walls.has(kind)) walls.set(kind, []);
       walls.get(kind)!.push(built.walls);
-      roofs.push(built.roof);
+      if (foldRoof) walls.get(kind)!.push(pinRoofUv(built.roof, roofUv)); else roofs.push(built.roof);
     } catch (error) { console.warn(`Skipped invalid building ${building.id}`, error); }
   }
   const group = new THREE.Group(); group.name = 'buildings';
