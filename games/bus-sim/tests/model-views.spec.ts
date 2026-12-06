@@ -68,12 +68,12 @@ interface BusAuditHandle {
 interface Capture { shot: OrthographicResult; pixels: PixelStats }
 
 const ACCEPTANCE = {
-  lengthM: 10.49, widthM: 2.5, heightM: 3.2,
-  lengthToWidth: 4.196, heightToLength: 0.305,
-  wheelDiameterM: 1.02, archToDiameterRatio: 1.24, diameterToHeightRatio: 1.02 / 3.2,
+  lengthM: 10.49, widthM: 2.5, heightM: 3.15,
+  lengthToWidth: 4.196, heightToLength: 3.15 / 10.49,
+  wheelDiameterM: 0.9565, archToDiameterRatio: 1.24, diameterToHeightRatio: 0.9565 / 3.15,
   wheelbaseM: 5.0, frontOverhangM: 2.33, rearOverhangM: 3.16,
   frontDoorWidthM: 1.1, middleDoorWidthM: 1.35, doorHeightM: 2.0, doorThresholdM: 0.34,
-  windowBottomM: 1.54, windowBandToHeightRatio: 1.04 / 3.2, windowPillarM: 0.1,
+  windowBottomM: 1.54, windowBandToHeightRatio: 1.04 / 3.15, windowPillarM: 0.1,
   windshieldRakeDeg: 8, frontCornerRadiusM: 0.26, rearCornerRadiusM: 0.24,
 } as const;
 

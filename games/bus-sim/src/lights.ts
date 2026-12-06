@@ -107,6 +107,99 @@ export function lampPalette(): LampPalette {
     position: mix(LAMP_BASE.position, LIGHT_EMISSIVE.position, LIGHT_INTENSITY.position),
   };
 }
+/**
+ * 0.9.x Phase 2-5：灯组光晕。每盏灯前面一张始终朝向镜头的加色面片，颜色跟随灯态：
+ * 刹车灯 / 转向灯点亮时出现光晕，示廓灯只有很淡的一圈，熄灭时是纯黑（加色混合等于不画）。
+ * 灯面与视线夹角接近 90° 时光晕淡出，所以从正侧面看不会在车头车尾外面多出一团光。
+ */
+export const LAMP_HALO = {
+  /** 光晕边长 = 灯具最长边 × sizePerLamp + sizeBaseM（米）。 */
+  sizePerLamp: 1.6,
+  sizeBaseM: 0.16,
+  /** 朝镜头方向抬起的光晕面片，避免被灯具所在的车身面挡掉（米）。 */
+  biasM: 0.06,
+  strength: { turnOn: 1, brakeOn: 1, position: 0.06, off: 0 },
+} as const;
+
+export interface LampHaloPalette { turnOn: THREE.Color; brakeOn: THREE.Color; position: THREE.Color; off: THREE.Color }
+
+let haloPaletteCache: LampHaloPalette | null = null;
+/** Halo colours are linear working-space values scaled by strength; additive blending adds them on top of the frame. */
+export function lampHaloPalette(): LampHaloPalette {
+  if (!haloPaletteCache) {
+    const make = (hex: number, strength: number) => new THREE.Color(hex).multiplyScalar(strength);
+    haloPaletteCache = {
+      turnOn: make(0xffa51e, LAMP_HALO.strength.turnOn),
+      brakeOn: make(0xff1a0a, LAMP_HALO.strength.brakeOn),
+      position: make(0xfff1cf, LAMP_HALO.strength.position),
+      off: make(0x000000, LAMP_HALO.strength.off),
+    };
+  }
+  return haloPaletteCache;
+}
+
+const HALO_VERTEX_SHADER = `
+uniform float haloBias;
+varying vec2 vUv;
+varying vec3 vHalo;
+void main() {
+  vUv = uv;
+  vHalo = instanceColor;
+  vec4 mvCenter = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vec3 facing = normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, instanceMatrix[3].z >= 0.0 ? 1.0 : -1.0));
+  vHalo *= smoothstep(0.05, 0.45, dot(facing, normalize(-mvCenter.xyz)));
+  vec2 haloSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+  mvCenter.xy += position.xy * haloSize;
+  mvCenter.z += haloBias;
+  gl_Position = projectionMatrix * mvCenter;
+}`;
+
+const HALO_FRAGMENT_SHADER = `
+varying vec2 vUv;
+varying vec3 vHalo;
+void main() {
+  float falloff = max(0.0, 1.0 - length(vUv - vec2(0.5)) * 2.0);
+  gl_FragColor = vec4(vHalo, falloff * falloff);
+  #include <colorspace_fragment>
+}`;
+
+function lampHaloMaterial(): THREE.ShaderMaterial {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { haloBias: { value: LAMP_HALO.biasM } },
+    vertexShader: HALO_VERTEX_SHADER,
+    fragmentShader: HALO_FRAGMENT_SHADER,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    fog: false,
+  });
+  material.userData.shared = false;
+  return material;
+}
+
+/** One instanced billboard per lamp; the instance matrices carry only the lamp centre and the halo size. */
+export function createLampHalo(lampMesh: THREE.InstancedMesh): THREE.InstancedMesh {
+  const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lampHaloMaterial(), lampMesh.count);
+  halo.name = 'K8 lamp halo';
+  halo.userData.lamp = true;
+  halo.userData.halo = true;
+  halo.userData.auditExclude = true;
+  const lamp = new THREE.Matrix4(), matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3(), quaternion = new THREE.Quaternion(), scale = new THREE.Vector3(), size = new THREE.Vector3();
+  const off = lampHaloPalette().off;
+  for (let index = 0; index < lampMesh.count; index++) {
+    lampMesh.getMatrixAt(index, lamp);
+    lamp.decompose(position, quaternion, scale);
+    const edge = Math.max(scale.x, scale.y) * LAMP_HALO.sizePerLamp + LAMP_HALO.sizeBaseM;
+    matrix.compose(position, quaternion, size.set(edge, edge, 1));
+    halo.setMatrixAt(index, matrix);
+    halo.setColorAt(index, off);
+  }
+  halo.instanceMatrix.needsUpdate = true;
+  if (halo.instanceColor) halo.instanceColor.needsUpdate = true;
+  return halo;
+}
 
 /**
  * 0.8.4 tail-lamp acceptance. The lamp is an unlit instanced colour, so its rendered
@@ -145,6 +238,8 @@ export function lampBrightness(): LampBrightness {
 /** One instanced lamp mesh plus the instance indices of each light. */
 export interface K8Lamps {
   mesh: THREE.InstancedMesh;
+  /** Phase 2-5 additive halo billboards; absent on hand-built lamp sets. */
+  halo?: THREE.InstancedMesh | null;
   slots: {
     frontTurn: { left: number; right: number };
     rearTurn: { left: number; right: number };
@@ -173,4 +268,21 @@ export function applyLights(lamps: K8Lamps, state: LightState) {
   mesh.setColorAt(slots.position.left, palette.position);
   mesh.setColorAt(slots.position.right, palette.position);
   mesh.instanceColor.needsUpdate = true;
+  // Phase 2-5：光晕跟着同一份灯态走——点亮才有，熄灭是纯黑。
+  const halo = lamps.halo;
+  if (halo?.instanceColor) {
+    const colours = lampHaloPalette();
+    const turnHalo = (side: 'left' | 'right', on: boolean) => {
+      halo.setColorAt(slots.frontTurn[side], on ? colours.turnOn : colours.off);
+      halo.setColorAt(slots.rearTurn[side], on ? colours.turnOn : colours.off);
+    };
+    turnHalo('left', state.left);
+    turnHalo('right', state.right);
+    const brakeHalo = state.brake ? colours.brakeOn : colours.off;
+    halo.setColorAt(slots.brake.left, brakeHalo);
+    halo.setColorAt(slots.brake.right, brakeHalo);
+    halo.setColorAt(slots.position.left, colours.position);
+    halo.setColorAt(slots.position.right, colours.position);
+    halo.instanceColor.needsUpdate = true;
+  }
 }

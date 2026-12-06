@@ -165,6 +165,9 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   // Explicit opt-in keeps the 0.7.4 shell gate: one GLB shell on top of the procedural bus.
   await page.goto('/?shell=glb#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
+  // The audit hook is attached in mount(), after the async line load, so a fresh page can
+  // report running first; the first load() waits for it and these two reloads must too.
+  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
   await setQuality(page, 'high');
   await gotoWorstOverview(page);
@@ -185,6 +188,9 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   // `?shell=off` is now an alias of the default; it must stay on the 35-unit procedural bus.
   await page.goto('/?shell=off#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
+  // The audit hook is attached in mount(), after the async line load, so a fresh page can
+  // report running first; the first load() waits for it and these two reloads must too.
+  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
   await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
   await setQuality(page, 'high');
   await gotoDefaultFollow(page);

@@ -44,6 +44,8 @@ export interface ShellAudit {
   lengthM: number;
   widthM: number;
   heightM: number;
+  /** Lowest point of the shell body node above the ground (the GLB has no wheels). */
+  groundClearanceM: number;
   /** Bounding width of body + glass + dark parts (mirrors included), reported separately. */
   widthWithMirrorsM: number;
   bodyNodes: string[];
@@ -217,6 +219,7 @@ export async function loadShellGlb(url: string): Promise<ShellRig> {
     setDoors(frontProgress: number, middleProgress: number) { front.set(frontProgress); middle.set(middleProgress); },
     audit: {
       lengthM, widthM, heightM,
+      groundClearanceM: bodyBox.min.y,
       widthWithMirrorsM: allBox.widthM,
       bodyNodes: ['body_shell', 'glass', 'dark_parts', 'door_leaves'],
     },
@@ -251,7 +254,10 @@ export function shellModelAudit(model: K8BusModel, base: K8ModelAudit): K8ModelA
   const rig = model.shell!;
   return {
     ...base,
-    dimensions: { lengthM: rig.audit.lengthM, widthM: rig.audit.widthM, heightM: rig.audit.heightM },
+    dimensions: {
+      lengthM: rig.audit.lengthM, widthM: rig.audit.widthM, heightM: rig.audit.heightM,
+      groundClearanceM: Number(rig.audit.groundClearanceM.toFixed(4)),
+    },
     ratios: {
       lengthToWidth: Number((rig.audit.lengthM / rig.audit.widthM).toFixed(4)),
       heightToLength: Number((rig.audit.heightM / rig.audit.lengthM).toFixed(4)),

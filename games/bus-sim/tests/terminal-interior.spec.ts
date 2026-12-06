@@ -161,7 +161,8 @@ test('0.4.5/0.4.18 皇庭广场架空层场站（结构线）+ 车厢内饰', as
   expect(interior.verticalPoles).toBeGreaterThanOrEqual(4);
   expect(interior.horizontalBars).toBeGreaterThanOrEqual(1);
   expect(interior.floor).toBe(1);
-  expect(interior.windowLiners).toBe(2);
+  // Phase 2-4：玻璃透明后两块不透明的侧窗内壁撤掉了。
+  expect(interior.windowLiners).toBe(0);
   expect(interior.frontSigns).toBe(1);
   expect(interior.cardReaders).toBe(1);
   expect(interior.bodyPixels).toBeGreaterThan(10_000);

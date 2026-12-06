@@ -55,10 +55,18 @@ describe('K8 wheel geometry', () => {
     const read = (index: number) => { model.wheelInstances[0].getMatrixAt(index, matrix); matrix.decompose(position, quaternion, scale); return quaternion.clone(); };
     const radius = Number(model.wheels[0].userData.radius);
     const expectedSpin = wheelSpinRadians(10, radius);
-    const front = new THREE.Quaternion().setFromEuler(new THREE.Euler(expectedSpin, 0.2, 0, 'YXZ'));
-    expect(read(0).angleTo(front)).toBeLessThan(1e-6);
-    const rear = new THREE.Quaternion().setFromEuler(new THREE.Euler(expectedSpin, 0, 0, 'YXZ'));
-    expect(read(2).angleTo(rear)).toBeLessThan(1e-6);
+    // 实例矩阵存在 Float32Array 里：按元素与独立算出的期望矩阵比较（实测舍入 3.8e-8）。
+    // 不用四元数 `angleTo` 当门限——它走 acos，分解出的四元数与期望只差 8e-10 的点积
+    // 也会被放大成 7.9e-5，1e-6 的门限只在点积恰好 ≥ 1（被截断）时才成立。
+    const expected = (index: number, steer: number) => new THREE.Matrix4()
+      .compose(model.wheels[index].position, new THREE.Quaternion().setFromEuler(new THREE.Euler(expectedSpin, steer, 0, 'YXZ')), new THREE.Vector3(1, 1, 1))
+      .multiply(new THREE.Matrix4().makeScale(Number(model.wheels[index].userData.widthM), 1, 1));
+    const maxDelta = (index: number, target: THREE.Matrix4) => {
+      model.wheelInstances[0].getMatrixAt(index, matrix);
+      return Math.max(...matrix.elements.map((value, i) => Math.abs(value - target.elements[i])));
+    };
+    expect(maxDelta(0, expected(0, 0.2)), 'front instance carries spin + steer').toBeLessThan(1e-6);
+    expect(maxDelta(2, expected(2, 0)), 'rear instance carries spin only').toBeLessThan(1e-6);
     // Distance really rolls the wheels: twice the distance is a different matrix.
     const before = read(0);
     applyWheelPose(model.wheels, { ...pose, odometerMeters: 20 });

@@ -1,0 +1,1713 @@
+{
+  "variant": "default",
+  "url": "http://127.0.0.1:5188/bus",
+  "quality": "high",
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "errors": [],
+  "state": {
+    "distance": 1500,
+    "travelledMeters": 1496.1523063715183,
+    "odometerMeters": 0,
+    "remainingStops": 28,
+    "remainingMeters": 14255.968232513713,
+    "speedKmh": 0,
+    "running": false,
+    "finished": false,
+    "dwelling": false,
+    "currentStop": {
+      "id": "BV11315254",
+      "name": "大族云峰东",
+      "sequence": 3,
+      "lng": 114.06689696187976,
+      "lat": 22.624295201482123,
+      "x": 815.7183350038375,
+      "y": -4598.776093310069,
+      "routeDistance": 1323.3557357106454,
+      "snapDistance": 3.4610621807918798,
+      "anchorX": 819.105,
+      "anchorY": -4598.065,
+      "laneWidth": 3.5
+    },
+    "nextStop": {
+      "id": "BV10245916",
+      "name": "珠江旭景佳园",
+      "sequence": 4,
+      "lng": 114.06637820842248,
+      "lat": 22.62673450600619,
+      "x": 762.3749147460735,
+      "y": -4328.6532364562945,
+      "routeDistance": 1598.9654761836812,
+      "snapDistance": 2.9131640636684057,
+      "anchorX": 765.254,
+      "anchorY": -4328.212,
+      "laneWidth": 3.5
+    },
+    "x": 782.8247745842372,
+    "y": -4425.2593086294355,
+    "heading": 1.767940934350364,
+    "mode": "auto",
+    "turnSignal": "none",
+    "clockSeconds": 0.9167000000000005,
+    "speedLimitKmh": 60,
+    "signal": {
+      "id": "7248969734+7248969733+7248969735+7248969736",
+      "routeDistance": 1996.3,
+      "stopLineDistance": 1988.3,
+      "distanceToStopLine": 488.29999999999995,
+      "state": "red",
+      "remainingSeconds": 19.08330000000001,
+      "source": "OSM traffic_signals position; phase timing 推定"
+    },
+    "signalConstraint": false,
+    "signalViolations": 0,
+    "offRouteMeters": 0,
+    "manualInput": {
+      "throttle": false,
+      "brake": false,
+      "left": false,
+      "right": false
+    },
+    "doors": {
+      "front": 0,
+      "middle": 0,
+      "frontTarget": 0,
+      "middleTarget": 0,
+      "state": "closed",
+      "interlock": false,
+      "stationIndex": null,
+      "targetDistance": 98.96547618368118
+    },
+    "throttle": 0,
+    "brake": 0,
+    "steerAngle": 0,
+    "pitch": 0.0063371034746772265,
+    "roll": 3.8291268396125067e-17,
+    "heave": 0.007472601638744921,
+    "longitudinalAccel": 0,
+    "lateralAccel": 0,
+    "massKg": 13950,
+    "maxSpeedKmh": 69,
+    "loadedChunks": [
+      "1,-9",
+      "1,-10",
+      "2,-9",
+      "2,-10",
+      "0,-9",
+      "0,-10",
+      "1,-8",
+      "2,-8",
+      "0,-8",
+      "1,-11",
+      "2,-11",
+      "0,-11",
+      "3,-9",
+      "3,-10",
+      "-1,-9",
+      "-1,-10"
+    ],
+    "pendingChunks": 0,
+    "queuedChunks": 0,
+    "view": "follow",
+    "quality": "high",
+    "landmarks": 8,
+    "signals": 28,
+    "graphics": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "shadows": true,
+      "shadowMapSize": 2048,
+      "shadowMapAllocated": true,
+      "sunCastShadow": true,
+      "environment": true,
+      "toneMapping": 4,
+      "fog": null
+    },
+    "signalBasis": "推定：OSM 只有信号灯位置，没有配时；采用 60 秒固定周期（主路绿 28s / 黄 3s / 全红 2s / 横路绿 25s / 横路黄 2s），偏移按交叉口序号确定性分配",
+    "busLivery": {
+      "lineName": "M288",
+      "destination": null,
+      "sideFrom": null,
+      "sideTo": null,
+      "plate": "58207D"
+    },
+    "busMeshes": {
+      "total": 20,
+      "interior": 2,
+      "interiorParts": 67,
+      "exterior": 18,
+      "doorLeaf": 4,
+      "textured": 9,
+      "transparent": 2,
+      "auditTagged": 1,
+      "merged": 2
+    },
+    "landmarkNames": [
+      "坂田万科广场",
+      "百瑞达大厦",
+      "维也纳酒店",
+      "世纪华茂百货",
+      "江南时代广场",
+      "乐康家居",
+      "翰宇创新产业大楼",
+      "可图佳大厦A栋"
+    ],
+    "landmarkList": [
+      {
+        "id": "1425709990",
+        "name": "坂田万科广场",
+        "nameZh": "坂田万科广场",
+        "mileage": 2139.7
+      },
+      {
+        "id": "543801117",
+        "name": "百瑞达大厦",
+        "nameZh": null,
+        "mileage": 3927.1
+      },
+      {
+        "id": "387362581",
+        "name": "维也纳酒店",
+        "nameZh": null,
+        "mileage": 4821.7
+      },
+      {
+        "id": "387362587",
+        "name": "世纪华茂百货",
+        "nameZh": null,
+        "mileage": 4824.7
+      },
+      {
+        "id": "1444974518",
+        "name": "江南时代广场",
+        "nameZh": null,
+        "mileage": 5295.8
+      },
+      {
+        "id": "720384490",
+        "name": "乐康家居",
+        "nameZh": null,
+        "mileage": 8270.7
+      },
+      {
+        "id": "1183516124",
+        "name": "翰宇创新产业大楼",
+        "nameZh": null,
+        "mileage": 10192.2
+      },
+      {
+        "id": "1016227500",
+        "name": "可图佳大厦A栋",
+        "nameZh": null,
+        "mileage": 14893.2
+      }
+    ],
+    "terminal": {
+      "enabled": false,
+      "roof": 0,
+      "departureBays": 0,
+      "parkingSpaces": 0,
+      "eastPlatforms": 0,
+      "columns": 0,
+      "spec": {
+        "areaM2": 7215.52,
+        "clearHeightM": 4.3,
+        "departureBays": 7,
+        "parkingSpaces": 16,
+        "source": "深圳交通百科 / 深圳新闻网 2019-04-19 / 深圳阳光采购平台 2025-04-25（非政府开放数据）"
+      }
+    },
+    "camera": {
+      "view": "follow",
+      "frameDeltaSeconds": 0.1,
+      "distanceToBusMeters": 7.146273523004614,
+      "position": [
+        775.6786324258428,
+        4.905037781085588,
+        4425.215978298077
+      ]
+    },
+    "loading": {
+      "masked": false,
+      "revealedAt": 1937.1000000238419,
+      "auditMode": false,
+      "probeReads": 0,
+      "firstFrameDataUrl": null,
+      "dataLoaded": 268,
+      "dataTotal": 268,
+      "meshed": 16,
+      "tiers": {
+        "full": 2,
+        "medium": 14,
+        "none": 252
+      },
+      "bundles": {
+        "bundles": 30,
+        "loaded": 30,
+        "workerActive": false,
+        "requests": 30,
+        "workerParses": 0,
+        "mainParses": 30,
+        "fallbackParses": 0,
+        "workerFailures": 0,
+        "workerMs": 0,
+        "parseMs": 24.90000021457672,
+        "networkMs": 3040.199999809265,
+        "bytes": 7386262
+      },
+      "mainThread": {
+        "longTasks": [
+          {
+            "start": 564.2000000476837,
+            "duration": 527,
+            "name": "unknown"
+          },
+          {
+            "start": 1092,
+            "duration": 70,
+            "name": "self"
+          },
+          {
+            "start": 1337.2000000476837,
+            "duration": 605,
+            "name": "self"
+          },
+          {
+            "start": 1964.8000000715256,
+            "duration": 310,
+            "name": "self"
+          },
+          {
+            "start": 2287.7000000476837,
+            "duration": 154,
+            "name": "self"
+          }
+        ],
+        "longTaskStats": {
+          "count": 5,
+          "p50": 310,
+          "p95": 605,
+          "max": 605
+        },
+        "loaf": [
+          {
+            "start": 555,
+            "duration": 607.3999999761581,
+            "blockingDuration": 545.686,
+            "script": "Response.json.then@data.ts",
+            "scriptDuration": 527
+          },
+          {
+            "start": 1307.5,
+            "duration": 634.8999999761581,
+            "blockingDuration": 584.516,
+            "script": "FrameRequestCallback@loading.ts",
+            "scriptDuration": 600
+          },
+          {
+            "start": 1964.8000000715256,
+            "duration": 313.5,
+            "blockingDuration": 263.355,
+            "script": "DOMWindow.onkeydown@ui.ts",
+            "scriptDuration": 306
+          },
+          {
+            "start": 2280.8000000715256,
+            "duration": 161.5,
+            "blockingDuration": 107.276,
+            "script": "FrameRequestCallback@main.ts",
+            "scriptDuration": 154
+          },
+          {
+            "start": 19885.5,
+            "duration": 321.8000000715256,
+            "blockingDuration": 0,
+            "script": "unknown",
+            "scriptDuration": 0
+          }
+        ],
+        "loafBlockingStats": {
+          "count": 5,
+          "p50": 263.355,
+          "p95": 584.516,
+          "max": 584.516
+        },
+        "meshBuilds": {
+          "count": 58,
+          "p50": 0,
+          "p95": 1.5,
+          "max": 3.5
+        },
+        "frames": {
+          "count": 1079,
+          "p50": 0.9,
+          "p95": 1.4,
+          "max": 599.7
+        },
+        "slowFrames": [
+          {
+            "at": 1337.4,
+            "prepare": 0.7,
+            "draw": 598.9,
+            "present": 0.1,
+            "total": 599.7,
+            "geometries": 57,
+            "textures": 17,
+            "drawCalls": 98
+          },
+          {
+            "at": 2291.3,
+            "prepare": 0.1,
+            "draw": 149.8,
+            "present": 0,
+            "total": 149.9,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 1094.9,
+            "prepare": 0.8,
+            "draw": 65.9,
+            "present": 0,
+            "total": 66.7,
+            "geometries": 33,
+            "textures": 3,
+            "drawCalls": 46
+          },
+          {
+            "at": 1165,
+            "prepare": 0.2,
+            "draw": 27.5,
+            "present": 0.1,
+            "total": 27.8,
+            "geometries": 33,
+            "textures": 3,
+            "drawCalls": 46
+          },
+          {
+            "at": 7317,
+            "prepare": 0.1,
+            "draw": 17.7,
+            "present": 0,
+            "total": 17.8,
+            "geometries": 80,
+            "textures": 20,
+            "drawCalls": 126
+          },
+          {
+            "at": 13524.4,
+            "prepare": 0.3,
+            "draw": 9,
+            "present": 0,
+            "total": 9.3,
+            "geometries": 69,
+            "textures": 34,
+            "drawCalls": 76
+          },
+          {
+            "at": 21103.9,
+            "prepare": 0.1,
+            "draw": 6.9,
+            "present": 0.1,
+            "total": 7.1,
+            "geometries": 99,
+            "textures": 34,
+            "drawCalls": 114
+          },
+          {
+            "at": 2546.7,
+            "prepare": 0.1,
+            "draw": 3.7,
+            "present": 0.1,
+            "total": 3.9,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 2487.2,
+            "prepare": 1.5,
+            "draw": 2.1,
+            "present": 0,
+            "total": 3.6,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 11578.1,
+            "prepare": 0.1,
+            "draw": 3.4,
+            "present": 0,
+            "total": 3.5,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          },
+          {
+            "at": 2468,
+            "prepare": 0.2,
+            "draw": 2.6,
+            "present": 0,
+            "total": 2.8,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 13570.7,
+            "prepare": 0.1,
+            "draw": 2.6,
+            "present": 0.1,
+            "total": 2.8,
+            "geometries": 99,
+            "textures": 34,
+            "drawCalls": 141
+          },
+          {
+            "at": 6703.9,
+            "prepare": 0.3,
+            "draw": 2.3,
+            "present": 0.1,
+            "total": 2.7,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 11554.8,
+            "prepare": 0.1,
+            "draw": 2.4,
+            "present": 0.1,
+            "total": 2.6,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          },
+          {
+            "at": 11594.3,
+            "prepare": 0.3,
+            "draw": 2.1,
+            "present": 0.2,
+            "total": 2.6,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          },
+          {
+            "at": 13591.5,
+            "prepare": 0.1,
+            "draw": 2.3,
+            "present": 0.1,
+            "total": 2.5,
+            "geometries": 99,
+            "textures": 34,
+            "drawCalls": 141
+          },
+          {
+            "at": 2456.3,
+            "prepare": 0.1,
+            "draw": 2.2,
+            "present": 0.1,
+            "total": 2.4,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 1938.1,
+            "prepare": 0.1,
+            "draw": 2.1,
+            "present": 0.1,
+            "total": 2.3,
+            "geometries": 57,
+            "textures": 17,
+            "drawCalls": 98
+          },
+          {
+            "at": 7335.9,
+            "prepare": 0,
+            "draw": 2.2,
+            "present": 0,
+            "total": 2.2,
+            "geometries": 99,
+            "textures": 30,
+            "drawCalls": 167
+          },
+          {
+            "at": 11620.6,
+            "prepare": 0.1,
+            "draw": 1.9,
+            "present": 0,
+            "total": 2,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          }
+        ],
+        "frameSegments": {
+          "prepare": {
+            "count": 1079,
+            "p50": 0.1,
+            "p95": 0.2,
+            "max": 1.5
+          },
+          "draw": {
+            "count": 1079,
+            "p50": 0.8,
+            "p95": 1.3,
+            "max": 598.9
+          },
+          "present": {
+            "count": 1079,
+            "p50": 0,
+            "p95": 0.1,
+            "max": 0.6
+          }
+        },
+        "buildDetail": {
+          "wrap": {
+            "count": 58,
+            "p50": 0,
+            "p95": 0.3,
+            "max": 0.4
+          },
+          "extras": {
+            "count": 6,
+            "p50": 1.4,
+            "p95": 3,
+            "max": 3
+          },
+          "stops": {
+            "count": 6,
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "facade": {
+            "count": 6,
+            "p50": 0,
+            "p95": 0.2,
+            "max": 0.2
+          },
+          "furniture": {
+            "count": 6,
+            "p50": 0.6,
+            "p95": 2.1,
+            "max": 2.1
+          }
+        }
+      },
+      "geometry": {
+        "builds": 58,
+        "workerBuilds": 58,
+        "failures": 0,
+        "workerMs": 323.5999999999999,
+        "active": true,
+        "broken": false
+      },
+      "lod": {
+        "mode": "layered",
+        "baseGroups": 16,
+        "desired": 2,
+        "desiredKeys": [
+          "1,-10",
+          "1,-9"
+        ],
+        "active": 2,
+        "activeKeys": [
+          "1,-10",
+          "1,-9"
+        ],
+        "queued": 0,
+        "building": 0,
+        "baseBuilds": 52,
+        "layerBuilds": 6,
+        "layerDrops": 4,
+        "distances": [
+          {
+            "key": "-1,-10",
+            "distance": 786.4
+          },
+          {
+            "key": "-1,-9",
+            "distance": 782.8
+          },
+          {
+            "key": "0,-10",
+            "distance": 292.5
+          },
+          {
+            "key": "0,-11",
+            "distance": 640.6
+          },
+          {
+            "key": "0,-8",
+            "distance": 510.7
+          },
+          {
+            "key": "0,-9",
+            "distance": 282.8
+          },
+          {
+            "key": "1,-10",
+            "distance": 74.7
+          },
+          {
+            "key": "1,-11",
+            "distance": 574.7
+          },
+          {
+            "key": "1,-8",
+            "distance": 425.3
+          },
+          {
+            "key": "1,-9",
+            "distance": 0
+          },
+          {
+            "key": "2,-10",
+            "distance": 229.7
+          },
+          {
+            "key": "2,-11",
+            "distance": 614.4
+          },
+          {
+            "key": "2,-8",
+            "distance": 477.5
+          },
+          {
+            "key": "2,-9",
+            "distance": 217.2
+          },
+          {
+            "key": "3,-10",
+            "distance": 721.1
+          },
+          {
+            "key": "3,-9",
+            "distance": 717.2
+          }
+        ]
+      },
+      "render": {
+        "drawCalls": 114,
+        "triangles": 187028,
+        "geometries": 99,
+        "textures": 34,
+        "programs": 50,
+        "inventory": {
+          "other": 7,
+          "terminal": 2,
+          "bus": 20,
+          "landmarks": 64,
+          "signals": 5,
+          "baseChunk": 7,
+          "detailLayer": 16,
+          "stops": 14
+        },
+        "otherNames": {
+          "sky dome": 1,
+          "ground plane": 1,
+          "M288 fallback lane ribbon": 1,
+          "route guidance": 1,
+          "next stop marker": 1,
+          "(unnamed)": 2
+        }
+      },
+      "quality": "high",
+      "lighting": {
+        "look": "rich",
+        "sunIntensity": 3.1,
+        "hemiIntensity": 0.5,
+        "sunElevationDeg": 48.7,
+        "fog": {
+          "exp2": true,
+          "density": 0.0008,
+          "near": 0,
+          "far": 0,
+          "color": 13820128
+        },
+        "shadows": {
+          "enabled": true,
+          "mapSize": 2048,
+          "radius": 170
+        },
+        "surfaceNoise": true,
+        "surfaces": {
+          "metal": {
+            "roughness": 0.34,
+            "metalness": 0.55,
+            "envMapIntensity": 2.6
+          },
+          "shelter": {
+            "roughness": 0.72,
+            "metalness": 0.12,
+            "envMapIntensity": 2.6
+          },
+          "glass": {
+            "roughness": 0.16,
+            "metalness": 0.35,
+            "envMapIntensity": 2.6
+          }
+        }
+      },
+      "signals": {
+        "count": 28,
+        "instancedMeshes": 3,
+        "lampCounts": [
+          28,
+          28,
+          28
+        ]
+      },
+      "metrics": {
+        "samples": [
+          {
+            "t": 536.5,
+            "masked": true,
+            "category": null,
+            "distanceMeters": null
+          },
+          {
+            "t": 554.8000000715256,
+            "masked": true,
+            "category": null,
+            "distanceMeters": null
+          },
+          {
+            "t": 1094.5,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 0
+          },
+          {
+            "t": 1164.8999999761581,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1195,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1232.6000000238419,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1234.8000000715256,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1250.3000000715256,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1267.2000000476837,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1284.1000000238419,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1300.2000000476837,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1337.2000000476837,
+            "masked": false,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          }
+        ],
+        "metrics": {
+          "startedAt": 533.6000000238419,
+          "firstRoadFrameAt": 1937.2000000476837,
+          "drivableAt": 1937.2000000476837,
+          "allChunksAt": 2565.600000023842,
+          "chunksTotal": 268,
+          "chunksDataLoaded": 268,
+          "chunksMeshed": 16,
+          "requests": 34,
+          "bytes": 7572608,
+          "drivableBytes": 37011,
+          "drivableRequests": 1,
+          "fetchMs": 5403.599999904633,
+          "parseMs": 25.40000021457672,
+          "meshBuildMs": 12.899999737739563,
+          "maxFrameGapMs": 583.3000000000001,
+          "blockedMs": 599.7999999999998,
+          "tiers": {
+            "full": 2,
+            "medium": 14,
+            "none": 252
+          }
+        }
+      }
+    },
+    "performance": {
+      "frames": 1077,
+      "averageFps": 51.82244550024267,
+      "onePercentLowFps": 10,
+      "maxFrameMs": 616.5999755859375,
+      "heapUsedMB": 18.405914306640625,
+      "drawCalls": 114,
+      "triangles": 187028
+    },
+    "drivingBasis": {
+      "speedLimits": "OSM maxspeed where tagged; otherwise highway-class fallback, capped at 60 km/h for the bus",
+      "signals": "OSM traffic_signals positions grouped within 25 m along the lane; timing is an explicit default, not surveyed",
+      "landmarks": "OSM named building polygons, fixed IDs; names copied from OSM; missing heights are inferred by kind"
+    },
+    "signalTiming": {
+      "cycleSeconds": 60,
+      "greenSeconds": 28,
+      "amberSeconds": 3,
+      "allRedSeconds": 2,
+      "crossGreenSeconds": 25,
+      "crossAmberSeconds": 2,
+      "source": "推定：OSM 只有信号灯位置，没有配时；采用 60 秒固定周期（主路绿 28s / 黄 3s / 全红 2s / 横路绿 25s / 横路黄 2s），偏移按交叉口序号确定性分配"
+    },
+    "line": "m288",
+    "paused": true,
+    "pauseSource": null
+  },
+  "model": {
+    "model": "CK6100LGEV2",
+    "dimensions": {
+      "lengthM": 10.49,
+      "widthM": 2.5,
+      "heightM": 3.15,
+      "groundClearanceM": 0.24
+    },
+    "ratios": {
+      "lengthToWidth": 4.196,
+      "heightToLength": 0.3
+    },
+    "axles": {
+      "wheelbaseM": 5,
+      "frontOverhangM": 2.33,
+      "rearOverhangM": 3.16,
+      "frontAxleZ": 2.915,
+      "rearAxleZ": -2.085
+    },
+    "wheel": {
+      "diameterM": 0.9565,
+      "radiusM": 0.4783,
+      "archOpeningM": 1.186,
+      "archToDiameterRatio": 1.24,
+      "diameterToHeightRatio": 0.3037
+    },
+    "doors": {
+      "front": {
+        "widthM": 1.1,
+        "heightM": 2,
+        "thresholdM": 0.34,
+        "centerZM": 4.15,
+        "side": "right",
+        "lateralOffsetM": -1.186,
+        "leafCount": 2,
+        "swingDeg": 72
+      },
+      "middle": {
+        "widthM": 1.35,
+        "heightM": 2,
+        "thresholdM": 0.34,
+        "centerZM": -0.7,
+        "side": "right",
+        "lateralOffsetM": -1.186,
+        "leafCount": 2,
+        "swingDeg": 72
+      }
+    },
+    "windows": {
+      "bottomM": 1.54,
+      "topM": 2.58,
+      "bandM": 1.04,
+      "bandToHeightRatio": 0.3302,
+      "pillarWidthM": 0.1,
+      "pillarCount": 10
+    },
+    "windshield": {
+      "rakeDeg": 8
+    },
+    "fascia": {
+      "frontCornerRadiusM": 0.26,
+      "rearCornerRadiusM": 0.24
+    },
+    "measurement": {
+      "method": "Mesh 包围盒（车体坐标，车高自地面 y=0 起算，离地间隙取挡泥板以外的最低点；前挡按玻璃平面 z/y 跨度反算倾角，轮径取轮胎圆柱 radiusTop×2，轮拱取圆环 radius+tube 外径）",
+      "excluded": [
+        "文字/车牌贴花",
+        "后视镜",
+        "挡泥板（仅离地间隙）"
+      ],
+      "unit": "m"
+    },
+    "quality": "high",
+    "placement": {
+      "position": [
+        782.8247745842372,
+        0.05,
+        4425.2593086294355
+      ],
+      "rotationY": -2.9444480460343256
+    }
+  },
+  "orbit": {
+    "yaw": -1.9,
+    "pitch": 0.15,
+    "zoom": 0.5
+  },
+  "loading": {
+    "samples": [
+      {
+        "t": 536.5,
+        "masked": true,
+        "category": null,
+        "distanceMeters": null
+      },
+      {
+        "t": 554.8000000715256,
+        "masked": true,
+        "category": null,
+        "distanceMeters": null
+      },
+      {
+        "t": 1094.5,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 0
+      },
+      {
+        "t": 1164.8999999761581,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1195,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1232.6000000238419,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1234.8000000715256,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1250.3000000715256,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1267.2000000476837,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1284.1000000238419,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1300.2000000476837,
+        "masked": true,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      },
+      {
+        "t": 1337.2000000476837,
+        "masked": false,
+        "category": null,
+        "distanceMeters": 3.847693628481788
+      }
+    ],
+    "metrics": {
+      "startedAt": 533.6000000238419,
+      "firstRoadFrameAt": 1937.2000000476837,
+      "drivableAt": 1937.2000000476837,
+      "allChunksAt": 2565.600000023842,
+      "chunksTotal": 268,
+      "chunksDataLoaded": 268,
+      "chunksMeshed": 16,
+      "requests": 34,
+      "bytes": 7572608,
+      "drivableBytes": 37011,
+      "drivableRequests": 1,
+      "fetchMs": 5403.599999904633,
+      "parseMs": 25.40000021457672,
+      "meshBuildMs": 12.899999737739563,
+      "maxFrameGapMs": 583.3000000000001,
+      "blockedMs": 599.7999999999998,
+      "tiers": {
+        "full": 2,
+        "medium": 14,
+        "none": 252
+      }
+    },
+    "scene": {
+      "masked": false,
+      "revealedAt": 1937.1000000238419,
+      "auditMode": false,
+      "probeReads": 0,
+      "firstFrameDataUrl": null,
+      "dataLoaded": 268,
+      "dataTotal": 268,
+      "meshed": 16,
+      "tiers": {
+        "full": 2,
+        "medium": 14,
+        "none": 252
+      },
+      "bundles": {
+        "bundles": 30,
+        "loaded": 30,
+        "workerActive": false,
+        "requests": 30,
+        "workerParses": 0,
+        "mainParses": 30,
+        "fallbackParses": 0,
+        "workerFailures": 0,
+        "workerMs": 0,
+        "parseMs": 24.90000021457672,
+        "networkMs": 3040.199999809265,
+        "bytes": 7386262
+      },
+      "mainThread": {
+        "longTasks": [
+          {
+            "start": 564.2000000476837,
+            "duration": 527,
+            "name": "unknown"
+          },
+          {
+            "start": 1092,
+            "duration": 70,
+            "name": "self"
+          },
+          {
+            "start": 1337.2000000476837,
+            "duration": 605,
+            "name": "self"
+          },
+          {
+            "start": 1964.8000000715256,
+            "duration": 310,
+            "name": "self"
+          },
+          {
+            "start": 2287.7000000476837,
+            "duration": 154,
+            "name": "self"
+          }
+        ],
+        "longTaskStats": {
+          "count": 5,
+          "p50": 310,
+          "p95": 605,
+          "max": 605
+        },
+        "loaf": [
+          {
+            "start": 555,
+            "duration": 607.3999999761581,
+            "blockingDuration": 545.686,
+            "script": "Response.json.then@data.ts",
+            "scriptDuration": 527
+          },
+          {
+            "start": 1307.5,
+            "duration": 634.8999999761581,
+            "blockingDuration": 584.516,
+            "script": "FrameRequestCallback@loading.ts",
+            "scriptDuration": 600
+          },
+          {
+            "start": 1964.8000000715256,
+            "duration": 313.5,
+            "blockingDuration": 263.355,
+            "script": "DOMWindow.onkeydown@ui.ts",
+            "scriptDuration": 306
+          },
+          {
+            "start": 2280.8000000715256,
+            "duration": 161.5,
+            "blockingDuration": 107.276,
+            "script": "FrameRequestCallback@main.ts",
+            "scriptDuration": 154
+          },
+          {
+            "start": 19885.5,
+            "duration": 321.8000000715256,
+            "blockingDuration": 0,
+            "script": "unknown",
+            "scriptDuration": 0
+          }
+        ],
+        "loafBlockingStats": {
+          "count": 5,
+          "p50": 263.355,
+          "p95": 584.516,
+          "max": 584.516
+        },
+        "meshBuilds": {
+          "count": 58,
+          "p50": 0,
+          "p95": 1.5,
+          "max": 3.5
+        },
+        "frames": {
+          "count": 1079,
+          "p50": 0.9,
+          "p95": 1.4,
+          "max": 599.7
+        },
+        "slowFrames": [
+          {
+            "at": 1337.4,
+            "prepare": 0.7,
+            "draw": 598.9,
+            "present": 0.1,
+            "total": 599.7,
+            "geometries": 57,
+            "textures": 17,
+            "drawCalls": 98
+          },
+          {
+            "at": 2291.3,
+            "prepare": 0.1,
+            "draw": 149.8,
+            "present": 0,
+            "total": 149.9,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 1094.9,
+            "prepare": 0.8,
+            "draw": 65.9,
+            "present": 0,
+            "total": 66.7,
+            "geometries": 33,
+            "textures": 3,
+            "drawCalls": 46
+          },
+          {
+            "at": 1165,
+            "prepare": 0.2,
+            "draw": 27.5,
+            "present": 0.1,
+            "total": 27.8,
+            "geometries": 33,
+            "textures": 3,
+            "drawCalls": 46
+          },
+          {
+            "at": 7317,
+            "prepare": 0.1,
+            "draw": 17.7,
+            "present": 0,
+            "total": 17.8,
+            "geometries": 80,
+            "textures": 20,
+            "drawCalls": 126
+          },
+          {
+            "at": 13524.4,
+            "prepare": 0.3,
+            "draw": 9,
+            "present": 0,
+            "total": 9.3,
+            "geometries": 69,
+            "textures": 34,
+            "drawCalls": 76
+          },
+          {
+            "at": 21103.9,
+            "prepare": 0.1,
+            "draw": 6.9,
+            "present": 0.1,
+            "total": 7.1,
+            "geometries": 99,
+            "textures": 34,
+            "drawCalls": 114
+          },
+          {
+            "at": 2546.7,
+            "prepare": 0.1,
+            "draw": 3.7,
+            "present": 0.1,
+            "total": 3.9,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 2487.2,
+            "prepare": 1.5,
+            "draw": 2.1,
+            "present": 0,
+            "total": 3.6,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 11578.1,
+            "prepare": 0.1,
+            "draw": 3.4,
+            "present": 0,
+            "total": 3.5,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          },
+          {
+            "at": 2468,
+            "prepare": 0.2,
+            "draw": 2.6,
+            "present": 0,
+            "total": 2.8,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 13570.7,
+            "prepare": 0.1,
+            "draw": 2.6,
+            "present": 0.1,
+            "total": 2.8,
+            "geometries": 99,
+            "textures": 34,
+            "drawCalls": 141
+          },
+          {
+            "at": 6703.9,
+            "prepare": 0.3,
+            "draw": 2.3,
+            "present": 0.1,
+            "total": 2.7,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 11554.8,
+            "prepare": 0.1,
+            "draw": 2.4,
+            "present": 0.1,
+            "total": 2.6,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          },
+          {
+            "at": 11594.3,
+            "prepare": 0.3,
+            "draw": 2.1,
+            "present": 0.2,
+            "total": 2.6,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          },
+          {
+            "at": 13591.5,
+            "prepare": 0.1,
+            "draw": 2.3,
+            "present": 0.1,
+            "total": 2.5,
+            "geometries": 99,
+            "textures": 34,
+            "drawCalls": 141
+          },
+          {
+            "at": 2456.3,
+            "prepare": 0.1,
+            "draw": 2.2,
+            "present": 0.1,
+            "total": 2.4,
+            "geometries": 64,
+            "textures": 17,
+            "drawCalls": 100
+          },
+          {
+            "at": 1938.1,
+            "prepare": 0.1,
+            "draw": 2.1,
+            "present": 0.1,
+            "total": 2.3,
+            "geometries": 57,
+            "textures": 17,
+            "drawCalls": 98
+          },
+          {
+            "at": 7335.9,
+            "prepare": 0,
+            "draw": 2.2,
+            "present": 0,
+            "total": 2.2,
+            "geometries": 99,
+            "textures": 30,
+            "drawCalls": 167
+          },
+          {
+            "at": 11620.6,
+            "prepare": 0.1,
+            "draw": 1.9,
+            "present": 0,
+            "total": 2,
+            "geometries": 85,
+            "textures": 31,
+            "drawCalls": 106
+          }
+        ],
+        "frameSegments": {
+          "prepare": {
+            "count": 1079,
+            "p50": 0.1,
+            "p95": 0.2,
+            "max": 1.5
+          },
+          "draw": {
+            "count": 1079,
+            "p50": 0.8,
+            "p95": 1.3,
+            "max": 598.9
+          },
+          "present": {
+            "count": 1079,
+            "p50": 0,
+            "p95": 0.1,
+            "max": 0.6
+          }
+        },
+        "buildDetail": {
+          "wrap": {
+            "count": 58,
+            "p50": 0,
+            "p95": 0.3,
+            "max": 0.4
+          },
+          "extras": {
+            "count": 6,
+            "p50": 1.4,
+            "p95": 3,
+            "max": 3
+          },
+          "stops": {
+            "count": 6,
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          },
+          "facade": {
+            "count": 6,
+            "p50": 0,
+            "p95": 0.2,
+            "max": 0.2
+          },
+          "furniture": {
+            "count": 6,
+            "p50": 0.6,
+            "p95": 2.1,
+            "max": 2.1
+          }
+        }
+      },
+      "geometry": {
+        "builds": 58,
+        "workerBuilds": 58,
+        "failures": 0,
+        "workerMs": 323.5999999999999,
+        "active": true,
+        "broken": false
+      },
+      "lod": {
+        "mode": "layered",
+        "baseGroups": 16,
+        "desired": 2,
+        "desiredKeys": [
+          "1,-10",
+          "1,-9"
+        ],
+        "active": 2,
+        "activeKeys": [
+          "1,-10",
+          "1,-9"
+        ],
+        "queued": 0,
+        "building": 0,
+        "baseBuilds": 52,
+        "layerBuilds": 6,
+        "layerDrops": 4,
+        "distances": [
+          {
+            "key": "-1,-10",
+            "distance": 786.4
+          },
+          {
+            "key": "-1,-9",
+            "distance": 782.8
+          },
+          {
+            "key": "0,-10",
+            "distance": 292.5
+          },
+          {
+            "key": "0,-11",
+            "distance": 640.6
+          },
+          {
+            "key": "0,-8",
+            "distance": 510.7
+          },
+          {
+            "key": "0,-9",
+            "distance": 282.8
+          },
+          {
+            "key": "1,-10",
+            "distance": 74.7
+          },
+          {
+            "key": "1,-11",
+            "distance": 574.7
+          },
+          {
+            "key": "1,-8",
+            "distance": 425.3
+          },
+          {
+            "key": "1,-9",
+            "distance": 0
+          },
+          {
+            "key": "2,-10",
+            "distance": 229.7
+          },
+          {
+            "key": "2,-11",
+            "distance": 614.4
+          },
+          {
+            "key": "2,-8",
+            "distance": 477.5
+          },
+          {
+            "key": "2,-9",
+            "distance": 217.2
+          },
+          {
+            "key": "3,-10",
+            "distance": 721.1
+          },
+          {
+            "key": "3,-9",
+            "distance": 717.2
+          }
+        ]
+      },
+      "render": {
+        "drawCalls": 114,
+        "triangles": 187028,
+        "geometries": 99,
+        "textures": 34,
+        "programs": 50,
+        "inventory": {
+          "other": 7,
+          "terminal": 2,
+          "bus": 20,
+          "landmarks": 64,
+          "signals": 5,
+          "baseChunk": 7,
+          "detailLayer": 16,
+          "stops": 14
+        },
+        "otherNames": {
+          "sky dome": 1,
+          "ground plane": 1,
+          "M288 fallback lane ribbon": 1,
+          "route guidance": 1,
+          "next stop marker": 1,
+          "(unnamed)": 2
+        }
+      },
+      "quality": "high",
+      "lighting": {
+        "look": "rich",
+        "sunIntensity": 3.1,
+        "hemiIntensity": 0.5,
+        "sunElevationDeg": 48.7,
+        "fog": {
+          "exp2": true,
+          "density": 0.0008,
+          "near": 0,
+          "far": 0,
+          "color": 13820128
+        },
+        "shadows": {
+          "enabled": true,
+          "mapSize": 2048,
+          "radius": 170
+        },
+        "surfaceNoise": true,
+        "surfaces": {
+          "metal": {
+            "roughness": 0.34,
+            "metalness": 0.55,
+            "envMapIntensity": 2.6
+          },
+          "shelter": {
+            "roughness": 0.72,
+            "metalness": 0.12,
+            "envMapIntensity": 2.6
+          },
+          "glass": {
+            "roughness": 0.16,
+            "metalness": 0.35,
+            "envMapIntensity": 2.6
+          }
+        }
+      },
+      "signals": {
+        "count": 28,
+        "instancedMeshes": 3,
+        "lampCounts": [
+          28,
+          28,
+          28
+        ]
+      },
+      "metrics": {
+        "samples": [
+          {
+            "t": 536.5,
+            "masked": true,
+            "category": null,
+            "distanceMeters": null
+          },
+          {
+            "t": 554.8000000715256,
+            "masked": true,
+            "category": null,
+            "distanceMeters": null
+          },
+          {
+            "t": 1094.5,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 0
+          },
+          {
+            "t": 1164.8999999761581,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1195,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1232.6000000238419,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1234.8000000715256,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1250.3000000715256,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1267.2000000476837,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1284.1000000238419,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1300.2000000476837,
+            "masked": true,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          },
+          {
+            "t": 1337.2000000476837,
+            "masked": false,
+            "category": null,
+            "distanceMeters": 3.847693628481788
+          }
+        ],
+        "metrics": {
+          "startedAt": 533.6000000238419,
+          "firstRoadFrameAt": 1937.2000000476837,
+          "drivableAt": 1937.2000000476837,
+          "allChunksAt": 2565.600000023842,
+          "chunksTotal": 268,
+          "chunksDataLoaded": 268,
+          "chunksMeshed": 16,
+          "requests": 34,
+          "bytes": 7572608,
+          "drivableBytes": 37011,
+          "drivableRequests": 1,
+          "fetchMs": 5403.599999904633,
+          "parseMs": 25.40000021457672,
+          "meshBuildMs": 12.899999737739563,
+          "maxFrameGapMs": 583.3000000000001,
+          "blockedMs": 599.7999999999998,
+          "tiers": {
+            "full": 2,
+            "medium": 14,
+            "none": 252
+          }
+        }
+      }
+    }
+  }
+}

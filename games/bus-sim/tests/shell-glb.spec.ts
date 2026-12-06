@@ -131,7 +131,7 @@ test('default path stays procedural at every quality and issues no GLB request',
   expect(high.audit.doors.middle.centerZM, 'procedural middle door layout').toBeCloseTo(-0.7, 2);
   expect(high.audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
   expect(high.audit.dimensions.widthM).toBeCloseTo(2.5, 2);
-  expect(high.audit.dimensions.heightM).toBeCloseTo(3.2, 2);
+  expect(high.audit.dimensions.heightM, 'procedural height follows the 公告 3150 mm').toBeCloseTo(3.15, 2);
   expect(high.audit.shell, 'no GLB shell audit on the default path').toBeUndefined();
   expect(high.wheels.wheels).toBe(6);
   expect(high.livery?.lineName).toBe('M288');
@@ -192,7 +192,9 @@ test('?shell=glb mounts the GLB at high/ultra only, with one request and the sam
   expect(shell.state.nodes).toEqual(['body_shell', 'glass', 'dark_parts', 'door_leaves']);
   expect(shell.audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
   expect(shell.audit.dimensions.widthM).toBeCloseTo(2.5, 2);
-  expect(shell.audit.dimensions.heightM).toBeCloseTo(3.2, 2);
+  // The GLB asset itself is still authored at the W17-4 3200 mm height; re-authoring it to
+  // 公告 3150 mm is a separate step, so the shell path keeps its own envelope.
+  expect(shell.audit.dimensions.heightM, 'GLB asset keeps its authored 3200 mm').toBeCloseTo(3.2, 2);
   expect(shell.audit.shell?.widthWithMirrorsM ?? 0).toBeGreaterThan(3.0);
   expect(shell.audit.shell?.widthWithMirrorsM ?? 0).toBeLessThan(3.1);
   expect(shell.audit.doors.front.centerZM).toBeCloseTo(1.6, 2);
