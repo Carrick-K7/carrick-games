@@ -899,6 +899,26 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   addSkirt(-1, -wallEnd, rearArchStart); addSkirt(-1, rearArchEnd, middleDoorStart);
   addSkirt(-1, middleDoorEnd, frontArchStart); addSkirt(-1, frontArchEnd, frontDoorStart); addSkirt(-1, frontDoorEnd, wallEnd);
 
+  // ---- 轮拱上角补板（0.9.x Phase 2-3）----
+  // 裙边在轮拱处是矩形切口（axle ± archHalf，高到 beltBottom），拱圈是半圆（外径 archHalf，
+  // 拱顶 wheelRadius + archHalf = 1.071 m），拱圈外侧的两个上角会漏出车内。按拱圈外径补一块
+  // 与裙边同厚（0.05 m）的蓝色面板：矩形减去半圆。与裙边同属 paint 类合并，不新增绘制单元；
+  // 外表面与墙面同在 wallHalf，不改变车宽。
+  const archFillShape = new THREE.Shape();
+  archFillShape.moveTo(-archHalf, 0);
+  archFillShape.lineTo(-archHalf, beltBottom - wheelRadius);
+  archFillShape.lineTo(archHalf, beltBottom - wheelRadius);
+  archFillShape.lineTo(archHalf, 0);
+  archFillShape.absarc(0, 0, archHalf, 0, Math.PI, false);
+  const archFillGeometry = new THREE.ExtrudeGeometry(archFillShape, { depth: 0.05, bevelEnabled: false, curveSegments: 18 });
+  for (const side of [-1, 1] as const) for (const axle of [frontAxleZ, rearAxleZ]) {
+    const fill = new THREE.Mesh(archFillGeometry, material(blue, quality));
+    // 局部 X → 车身 Z，局部 Y → 车身 Y，挤出方向（局部 +Z）→ 车身 -X。
+    fill.rotation.y = -Math.PI / 2;
+    fill.position.set(side > 0 ? wallHalf : -wallHalf + 0.05, wheelRadius, axle);
+    body.add(fill);
+  }
+
   // A 柱：把前挡和侧窗真正分开，侧窗带止于 A 柱后。外表面与车身同宽（1.25 m）。
   for (const side of [-1, 1] as const) {
     body.add(box(0.05, 1.02, 0.28, white, quality, { x: side * (wallHalf - 0.025), y: 2.07, z: wallEnd - 0.24 }));
@@ -1109,12 +1129,38 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     syncWheelInstances();
     return { rig: [mesh], syncWheelInstances };
   })();
-  // 轮拱：车身侧围开口 + 内侧暗色衬板 + 圆弧装饰圈，正好停在白腰带下沿。
+  // 轮拱：车身侧围开口 + 内侧暗色衬板 + 圆弧装饰圈，正好停在白腰带下沿。衬板各档都要有
+  // （0.9.x Phase 2-3：low 档此前没有衬板，后轮拱处能看到后山甲板以上的车厢）；装饰圈和
+  // 挡泥板仍只在非 low 档。
+  const linerMaterial = material(0x090d10, quality, { roughness: 0.9 });
+  // 衬板：U 形（轮拱半圆 + 轮心以下的直边，下沿到裙边下沿）挖掉轮胎多边形的内切圆，正面朝车外，
+  // 位于 1.19 m —— 墙面内表面（1.198）之内、地板 / 后山甲板 / 前轮包外侧面（≤1.18）之外，
+  // 所以轮拱开口里看不到任何内饰。此前是朝车内的半圆（背面剔除，等于没挡），而且在 1.17 m，
+  // 地板边缘 1.18 m 反而露在它前面。
+  const LINER_X = 1.19;
+  const linerRadius = archHalf, linerBottom = skirtBottom - wheelRadius;
+  // 挖孔半径取轮胎多边形的内切圆（各档分段不同：low 14 / high 20 / ultra 24）。用真圆会留下
+  // 一圈最多 12 mm 的缝（轮胎多边形的边在真圆以内），从车外能直接看穿到底架。
+  const linerHole = wheelRadius * Math.cos(Math.PI / wheelSegments);
+  // 交点纵坐标是轮心以下的 linerBottom（= 裙边下沿 − 轮心高），不是离地高度；用错会让圆弧起点
+  // 比下沿低 0.46 mm，把离地间隙审计拉到 0.2395。
+  const tyreZh = Math.sqrt(Math.max(0, linerHole * linerHole - linerBottom * linerBottom));
+  const tyreStart = Math.atan2(linerBottom, tyreZh);
+  const linerShape = new THREE.Shape();
+  linerShape.moveTo(-linerRadius, linerBottom);
+  linerShape.lineTo(-linerRadius, 0);
+  linerShape.absarc(0, 0, linerRadius, Math.PI, 0, true);
+  linerShape.lineTo(linerRadius, linerBottom);
+  linerShape.lineTo(tyreZh, linerBottom);
+  linerShape.absarc(0, 0, linerHole, tyreStart, Math.PI - tyreStart, false);
+  linerShape.lineTo(-linerRadius, linerBottom);
+  const linerGeometry = new THREE.ShapeGeometry(linerShape, 24);
+  for (const side of [-1, 1] as const) for (const axle of [frontAxleZ, rearAxleZ]) {
+    const liner = new THREE.Mesh(linerGeometry, linerMaterial);
+    liner.position.set(side * LINER_X, wheelRadius, axle); liner.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; body.add(liner);
+  }
   if (detailed) {
-    const linerMaterial = material(0x090d10, quality, { roughness: 0.9 });
     for (const side of [-1, 1] as const) for (const axle of [frontAxleZ, rearAxleZ]) {
-      const liner = new THREE.Mesh(new THREE.CircleGeometry(archHalf - 0.015, 20, 0, Math.PI), linerMaterial);
-      liner.position.set(side * 1.17, wheelRadius, axle); liner.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; body.add(liner);
       const arch = new THREE.Mesh(new THREE.TorusGeometry(archHalf - 0.045, 0.045, 6, 18, Math.PI), linerMaterial);
       arch.position.set(side * (wallHalf - 0.045), wheelRadius, axle); arch.rotation.y = Math.PI / 2;
       arch.userData.wheelArch = { openingM: archHalf * 2 };
