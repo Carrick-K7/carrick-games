@@ -17,7 +17,7 @@ Use system typography, soft mineral surfaces, restrained borders and clear focus
 
   | Action | Target | Anchor, plus safe-area insets |
   |---|---|---|
-  | Carrick Games / `#siteBrand` | 44×44px; exact 22px gamepad, icon-only (the stacked wordmark appears on the `…` menu and library) | Top/left 12px for fixed games; top 12px/right 116px for responsive CS, CS Kimi, Villa and Texas Hold’em |
+  | Carrick Games / `#siteBrand` | 44×44px; exact 22px gamepad, icon-only (the stacked wordmark appears on the `…` menu and library) | Top/left 12px for fixed games; top 12px/right 116px for responsive CS, CS Kimi, Villa, Texas Hold’em and Armory Bench |
   | Help / `?` | 44×44px | Top 12px/right 64px |
   | Game/settings menu | 44×44px | Top 12px/right 12px |
 
@@ -39,7 +39,7 @@ The library opens from the brand, the menu's first **Choose a game** entry/curre
 
 - Desktop: centered dialog **max-width 1120px**, with **32px outer margins** at ordinary sizes. Reflow the grid through **4 / 3 / 2 columns** as available width decreases; never squeeze names or targets to hold four columns.
 - Mobile: near-full-height bottom sheet bounded by the visible viewport and safe area, **two columns with 12px gaps**. At accessibility zoom/large text, use one column instead of clipping or horizontal scrolling.
-- There is **one internal scroll container for library content**, not a scrolling page plus list, cards with their own scrolling, or nested search/category/result scrollers. Header/search/filter/count chrome must not create competing scroll areas. Scrolling through 28 games is intentional; remove the old “all games fit on one screen” constraint.
+- There is **one internal scroll container for library content**, not a scrolling page plus list, cards with their own scrolling, or nested search/category/result scrollers. Header/search/filter/count chrome must not create competing scroll areas. Scrolling through 31 games is intentional; remove the old “all games fit on one screen” constraint.
 - Cards use real **16:10, 640×400 `cover.webp`** game frames, a **16px fully wrapping title** and readable **14–15px body**. No ellipsis, line-clamped game names, tiny text-first icon rows or fake illustrated previews. Localized descriptions remain useful to search and assistive technology.
 - One clear native **Play / Continue** target per card; the cover/title/action treatment is one activation surface, not nested buttons or competing click zones. Focus alone never switches a game. Mark the current game with text/icon or a border plus text, not color alone.
 - Cards use 14px radii; meaningful focus outlines remain visible. A failed cover must not erase the game's name or action. Do not eagerly import all game modules just to draw cards; bounded pointer/focus-intent preloading is allowed.
@@ -240,10 +240,10 @@ Restart normally uses Space, Enter, click or tap through `BaseGame.isRestartInpu
 
 ## Game Families
 
-The collection contains **28 games** across four library families:
+The collection contains **31 games** across four library families:
 
-- Casual (9): Gacha, Parking, Warm Villa, Snake, Flappy Bird, Doodle Jump, Breakout, Pong, Stacker.
-- Action (7): CS, CS Kimi, I Wanna, Space Shooter, Galaga, Asteroids, Aim Lab.
+- Casual (11): Gacha, Carrick Bus Sim, Parking, Warm Villa, Red Homestead — Early Access, Snake, Flappy Bird, Doodle Jump, Breakout, Pong, Stacker.
+- Action (8): CS, CS Kimi, I Wanna, Space Shooter, Galaga, Asteroids, Aim Lab, Armory Bench.
 - Puzzle (7): Bubble Shooter, Tetris, 2048, Simon Says, Minesweeper, Wordle, Sudoku.
 - Board & Card (5): Checkers, Chess, Connect Four, Solitaire, Texas Hold'em.
 

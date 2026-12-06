@@ -1,6 +1,6 @@
 # Carrick Games
 
-A repository of 30 browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
+A repository of 31 browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
 
 Live site: https://games.carrick7.com/
 
@@ -8,7 +8,7 @@ Live site: https://games.carrick7.com/
 
 ## Games
 
-The repository contains these 30 playable games. The live game's library follows `/games/index.json`; delisted workspaces and their historical resources are retained:
+The repository contains these 31 playable games. The live game's library follows `/games/index.json`; delisted workspaces and their historical resources are retained:
 
 | Game | Chinese | Type |
 |------|---------|------|
@@ -30,6 +30,7 @@ The repository contains these 30 playable games. The live game's library follows
 | Galaga | 大战役 | Action |
 | Asteroids | 小行星 | Action |
 | Aim Lab | AimLab | Action |
+| Armory Bench | 枪械展示台 | Action |
 | Bubble Shooter | 泡泡龙 | Puzzle |
 | Tetris | 俄罗斯方块 | Puzzle |
 | 2048 | 2048 | Puzzle |

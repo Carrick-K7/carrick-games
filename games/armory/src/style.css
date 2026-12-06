@@ -1,0 +1,263 @@
+/* Armory Bench HUD.
+   A technical readout: plain text, hairlines, keycaps and one accent, scoped to the game's
+   own container so the shell's tokens are never redefined. The palette flips to ink on
+   paper while the section drawing is up, so the same layout reads on the dark studio and
+   on the light sheet. */
+.armory-ui {
+  --armory-ink: #e9edea;
+  --armory-dim: #9aa7a1;
+  --armory-line: rgba(233, 237, 234, .2);
+  --armory-accent: #e8b04a;
+  --armory-danger: #ff7a6b;
+  --armory-scrim: 4, 5, 6;
+  --armory-sans: "Bahnschrift", "DIN Alternate", "Roboto Condensed", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --armory-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  font-family: var(--armory-sans);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--armory-ink);
+}
+.armory-ui.is-section {
+  --armory-ink: #161b1e;
+  --armory-dim: #5a656c;
+  --armory-line: rgba(22, 27, 30, .22);
+  --armory-accent: #8f5b00;
+  --armory-danger: #b3261e;
+  --armory-scrim: 243, 244, 245;
+}
+.armory-ui [hidden] { display: none !important; }
+
+/* Scrims keep the text legible over a bright floor without boxing it in. */
+.armory-ui::before,
+.armory-ui::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.armory-ui::before { top: 0; height: 260px; background: linear-gradient(180deg, rgba(var(--armory-scrim), .84), rgba(var(--armory-scrim), 0)); }
+.armory-ui::after { bottom: 0; height: 170px; background: linear-gradient(0deg, rgba(var(--armory-scrim), .88), rgba(var(--armory-scrim), 0)); }
+/* On the section sheet the card is a title block: the paper itself backs its column. */
+@media (min-width: 900px) {
+  .armory-ui.is-section::before {
+    top: 0;
+    bottom: 0;
+    right: auto;
+    width: 432px;
+    height: auto;
+    background: linear-gradient(90deg, rgba(var(--armory-scrim), .97) 0, rgba(var(--armory-scrim), .93) 74%, rgba(var(--armory-scrim), 0) 100%);
+  }
+}
+/* Narrower than the side-by-side layout the card becomes a top band, the gun sits under
+   it, and the scene tabs step aside because the section is always drawn on paper. */
+@media (max-width: 899px) {
+  .armory-ui.is-section .armory-panel { max-height: 38vh; overflow-y: auto; }
+  .armory-ui.is-section .armory-bar .armory-group:nth-child(2) { display: none; }
+  .armory-ui.is-section::before {
+    bottom: auto;
+    height: calc(160px + 38vh);
+    background: linear-gradient(180deg, rgba(var(--armory-scrim), .97) 0, rgba(var(--armory-scrim), .95) 86%, rgba(var(--armory-scrim), 0) 100%);
+  }
+}
+
+/* The shell's brand/help/menu cluster owns the top-right corner of a responsive game, so
+   the tabs stop 172px short of it. Nothing here is a shell-level control. */
+.armory-top {
+  position: absolute;
+  left: calc(18px + env(safe-area-inset-left, 0px));
+  right: calc(172px + env(safe-area-inset-right, 0px));
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.armory-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; pointer-events: auto; }
+.armory-group { display: flex; align-items: center; gap: 0 14px; }
+.armory-bar .armory-group + .armory-group { padding-left: 18px; border-left: 1px solid var(--armory-line); }
+
+.armory-button {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--armory-dim);
+  font: inherit;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.armory-button:hover:not(:disabled) { color: var(--armory-ink); }
+.armory-button[aria-pressed="true"] { color: var(--armory-ink); border-bottom-color: var(--armory-accent); }
+.armory-button:disabled { cursor: not-allowed; opacity: .38; }
+.armory-button:focus-visible { outline: 1px solid var(--armory-accent); outline-offset: 3px; }
+
+/* Keycaps teach the shortcuts; a touch device has no keyboard, so they step aside. */
+.armory-key {
+  margin-right: 7px;
+  padding: 0 5px;
+  border: 1px solid var(--armory-line);
+  border-radius: 2px;
+  color: var(--armory-dim);
+  font-family: var(--armory-mono);
+  font-size: 10px;
+  line-height: 16px;
+  letter-spacing: 0;
+}
+@media (hover: none), (pointer: coarse) { .armory-key { display: none; } }
+
+.armory-slider {
+  width: 132px;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--armory-accent);
+}
+
+/* The data card is a ruled column, not a box. */
+.armory-panel {
+  width: min(384px, 100%);
+  padding: 0 0 2px 12px;
+  border-left: 1px solid var(--armory-line);
+  pointer-events: auto;
+}
+.armory-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 24px; letter-spacing: .08em; }
+.armory-blurb { margin: 4px 0 0; color: var(--armory-dim); font-size: 12px; line-height: 18px; }
+.armory-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--armory-line);
+}
+.armory-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.armory-cell-value { font-family: var(--armory-mono); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.armory-cell-value small { margin-left: 3px; color: var(--armory-dim); font-size: 10px; }
+.armory-cell-label { overflow: hidden; color: var(--armory-dim); font-size: 11px; line-height: 15px; letter-spacing: .06em; text-overflow: ellipsis; white-space: nowrap; }
+.armory-note { margin: 10px 0 0; color: var(--armory-dim); font-size: 11px; line-height: 16px; }
+
+/* Section callouts: numbered balloons on the cut face, names in the card legend. */
+.armory-labels { position: absolute; inset: 0; }
+.armory-pin {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--armory-ink);
+  color: rgb(var(--armory-scrim));
+  font-family: var(--armory-mono);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+.armory-legend,
+.armory-principle {
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--armory-line);
+  font-size: 12px;
+  line-height: 18px;
+}
+.armory-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; list-style: none; }
+.armory-legend li,
+.armory-principle-step { display: flex; gap: 6px; }
+.armory-principle-step { margin: 0; }
+.armory-legend b,
+.armory-principle-step b { min-width: 16px; color: var(--armory-accent); font-family: var(--armory-mono); font-size: 11px; font-weight: 400; }
+.armory-principle-title { margin: 0 0 4px; color: var(--armory-dim); font-size: 11px; font-weight: 400; letter-spacing: .14em; }
+
+/* The console: ammunition as a gauge, state as words, handling as a row of keys. */
+.armory-bottom {
+  position: absolute;
+  left: calc(18px + env(safe-area-inset-left, 0px));
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.armory-console { display: flex; flex-direction: column; gap: 2px; max-width: 100%; pointer-events: auto; }
+.armory-status { display: flex; align-items: center; gap: 14px; margin: 0; min-height: 20px; }
+.armory-ammo { display: flex; align-items: center; gap: 6px; }
+.armory-ammo-label { color: var(--armory-dim); font-size: 11px; letter-spacing: .08em; }
+.armory-ammo b { font-family: var(--armory-mono); font-size: 15px; font-weight: 400; }
+.armory-ammo small { color: var(--armory-dim); font-family: var(--armory-mono); font-size: 11px; }
+.armory-rounds {
+  --tick: 3px;
+  --gap: 2px;
+  width: calc(var(--n) * (var(--tick) + var(--gap)) - var(--gap));
+  height: 10px;
+  margin-left: 4px;
+  background: repeating-linear-gradient(90deg, var(--armory-line) 0 var(--tick), transparent var(--tick) calc(var(--tick) + var(--gap)));
+}
+.armory-rounds.is-few { --tick: 9px; --gap: 3px; }
+.armory-rounds i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--armory-accent) 0 var(--tick), transparent var(--tick) calc(var(--tick) + var(--gap)));
+}
+.armory-hint { letter-spacing: .06em; }
+.armory-hint[data-hint="fire"] { color: var(--armory-accent); }
+.armory-hint[data-hint="reload"] { color: var(--armory-danger); }
+.armory-meta { margin-left: auto; color: var(--armory-dim); font-size: 12px; }
+
+.armory-console .armory-group { gap: 0; border-top: 1px solid var(--armory-line); }
+.armory-console .armory-button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 76px;
+  padding: 4px 10px 6px;
+  border-bottom: 0;
+  color: var(--armory-ink);
+}
+.armory-console .armory-button + .armory-button { border-left: 1px solid var(--armory-line); }
+.armory-console .armory-button .armory-key { margin: 0; }
+.armory-console .armory-button:hover:not(:disabled),
+.armory-console .armory-button[aria-pressed="true"] { color: var(--armory-accent); }
+.armory-action-trigger { color: var(--armory-accent); }
+.armory-action-trigger:active:not(:disabled) { background: var(--armory-accent); color: rgb(var(--armory-scrim)); }
+
+.armory-error {
+  margin: 0;
+  max-width: min(520px, 100%);
+  padding: 6px 10px;
+  border: 1px solid var(--armory-danger);
+  color: var(--armory-danger);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: auto;
+}
+
+/* Narrow screens: start below the shell's utility band instead of beside it. */
+@media (max-width: 720px) {
+  .armory-top {
+    right: calc(18px + env(safe-area-inset-right, 0px));
+    top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+  .armory-blurb { display: none; }
+  /* The section card can outgrow a phone; it scrolls instead of burying the gun. */
+  .armory-panel { max-height: 44vh; overflow-y: auto; }
+  .armory-console { width: 100%; }
+  .armory-console .armory-group { width: 100%; }
+  .armory-console .armory-button { flex: 1 1 0; min-width: 0; padding: 4px 2px 6px; }
+  .armory-status { flex-wrap: wrap; gap: 4px 12px; }
+  .armory-meta { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .armory-button { transition: none; }
+}

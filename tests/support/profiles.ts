@@ -29,6 +29,7 @@ export const KEYBOARD_GAMES: GameProfile[] = [
   { id: '2048', keys: ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'], delayMs: 1500 },
   { id: 'red-homestead', keys: ['ArrowLeft', 'ArrowRight', 'b', 'Escape'], delayMs: 500 },
   { id: 'bus-sim', keys: ['Space', '1', '2', '3', 'r'], delayMs: 1500 },
+  { id: 'armory', keys: ['1', '2', 'v', 'g', '0', 'x', 'b', 'r', 'c', ' ', 'ArrowLeft', 'ArrowUp', '+', '-'], delayMs: 2000 },
 ];
 
 export const CLICK_GAMES: GameProfile[] = [
