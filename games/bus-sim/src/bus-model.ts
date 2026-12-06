@@ -431,7 +431,7 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
   const floorY = 0.36;
   const colors = {
     floor: 0x9aa0a3, ceiling: 0xe4e8ea, liner: 0xcfd6d8, seat: 0x24506e, cushion: 0x2f6d94,
-    pole: 0xb9c4c9, sign: 0x141b21, screen: 0x1f6f8f, reader: 0x2b3540,
+    base: 0x38434a, pole: 0xb9c4c9, sign: 0x141b21, screen: 0x1f6f8f, reader: 0x2b3540,
   };
   const tag = <T extends THREE.Object3D>(object: T): T => { object.userData.interior = true; return object; };
   const floor = tag(box(2.24, 0.05, 9.9, colors.floor, quality, { y: floorY }));
@@ -452,6 +452,9 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
       const seat = new THREE.Group(); seat.name = '座椅'; seat.userData.interior = true;
       seat.add(tag(box(0.44, 0.12, 0.44, colors.cushion, quality, { x: side * 0.86, y: floorY + 0.36, z })));
       seat.add(tag(box(0.44, 0.56, 0.1, colors.seat, quality, { x: side * 0.86, y: floorY + 0.72, z: z - 0.19 })));
+      // 0.9.x P0: the cushion used to float 0.275 m above the floor. A pedestal now carries
+      // it, sunk 5 mm into the floor and 10 mm into the cushion so no two faces share a plane.
+      seat.add(tag(box(0.3, 0.29, 0.3, colors.base, quality, { x: side * 0.86, y: floorY + 0.165, z })));
       body.add(seat);
     }
   }
@@ -714,6 +717,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // 西部公汽蓝白配色（推定）：白底 + 深蓝裙边 + 天蓝腰带 + “城市剪影”轮廓。
   const white = 0xf3f7f8, blue = 0x0b4f96, sky = 0x3d9fd0, dark = 0x151c21, glass = 0x1d3c48,
     rubber = 0x14181b, silver = 0xb9c4c9, amber = 0xe8a33d, red = 0xd63a30, cabin = 0x0a0f12;
+  // 0.9.x P0: both sky-blue strips had their outer face on the same plane as the belt/skirt
+  // they sit on (wallHalf) and z-fought at a distance. 2 mm proud breaks the coplanarity and
+  // keeps the measured body width (2.504 m) inside the ±5 mm envelope gate.
+  const stripProud = 0.002;
 
   // ---- 底架：低地板下沿，0.4.5 起车内有真实内饰，不再用整块暗腔挡视线 ----
   body.add(box(2.0, 0.28, 9.9, dark, quality, { y: 0.14 }));
@@ -744,7 +751,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     if (len <= 0.02) return;
     const z = (zFrom + zTo) / 2;
     body.add(box(0.05, beltTop - beltBottom, len, white, quality, { x: side * (wallHalf - 0.025), y: (beltBottom + beltTop) / 2, z })); // 白腰带 1.09–1.54
-    body.add(box(0.012, 0.04, len, sky, quality, { x: side * (wallHalf - 0.006), y: 1.48, z })); // 天蓝细条
+    body.add(box(0.012, 0.04, len, sky, quality, { x: side * (wallHalf - 0.006 + stripProud), y: 1.48, z })); // 天蓝细条
     const sideGlass = box(0.04, windowBand, len, glass, quality, { x: side * (wallHalf - 0.028), y: (windowBottom + windowTop) / 2, z, metalness: 0.55, roughness: 0.12 });
     sideGlass.userData.windowBand = true;
     body.add(sideGlass);
@@ -772,7 +779,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     const len = zTo - zFrom;
     if (len <= 0.02) return;
     body.add(box(0.05, beltBottom - 0.32, len, blue, quality, { x: side * (wallHalf - 0.025), y: (0.32 + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
-    body.add(box(0.012, 0.045, len, sky, quality, { x: side * (wallHalf - 0.006), y: 1.055, z: (zFrom + zTo) / 2 }));
+    body.add(box(0.012, 0.045, len, sky, quality, { x: side * (wallHalf - 0.006 + stripProud), y: 1.055, z: (zFrom + zTo) / 2 }));
   };
 
   addWall(1, -wallEnd, wallEnd);
