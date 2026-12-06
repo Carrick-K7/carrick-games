@@ -1,0 +1,167 @@
+{
+  "release": {
+    "version": "1.23.0",
+    "revision": "049b6027231dbeb272b369406f190dda88b1a8c3",
+    "assetBase": "/games/villa/1.23.0/049b6027231dbeb272b369406f190dda88b1a8c3/",
+    "entry": "/games/villa/1.23.0/049b6027231dbeb272b369406f190dda88b1a8c3/entry.js"
+  },
+  "results": [
+    {
+      "name": "dropoff-east",
+      "position": {
+        "x": 1012,
+        "y": 0.84,
+        "z": 75
+      },
+      "support": 0.84,
+      "frame": 3,
+      "drawCalls": 26,
+      "triangles": 56932
+    },
+    {
+      "name": "willow-old-stand",
+      "position": {
+        "x": 1017,
+        "y": 0.84,
+        "z": 35
+      },
+      "support": null,
+      "frame": 4,
+      "drawCalls": 28,
+      "triangles": 82305
+    },
+    {
+      "name": "willow-new-stand",
+      "position": {
+        "x": 1045,
+        "y": 0.84,
+        "z": 130
+      },
+      "support": null,
+      "frame": 5,
+      "drawCalls": 25,
+      "triangles": 55426
+    },
+    {
+      "name": "promenade-south",
+      "position": {
+        "x": 1033,
+        "y": 0.84,
+        "z": 60
+      },
+      "support": null,
+      "frame": 6,
+      "drawCalls": 35,
+      "triangles": 152742
+    },
+    {
+      "name": "promenade-north",
+      "position": {
+        "x": 1033,
+        "y": 0.84,
+        "z": 130
+      },
+      "support": null,
+      "frame": 7,
+      "drawCalls": 39,
+      "triangles": 117058
+    },
+    {
+      "name": "g650-door",
+      "position": {
+        "x": 1066.6,
+        "y": 0.84,
+        "z": 62
+      },
+      "support": null,
+      "frame": 8,
+      "drawCalls": 38,
+      "triangles": 168418
+    },
+    {
+      "name": "skylark-door",
+      "position": {
+        "x": 1054.75,
+        "y": 0.84,
+        "z": 100
+      },
+      "support": null,
+      "frame": 9,
+      "drawCalls": 36,
+      "triangles": 158444
+    },
+    {
+      "name": "old-runway-centre",
+      "position": {
+        "x": 1040.8,
+        "y": 0.84,
+        "z": 0
+      },
+      "support": null,
+      "frame": 10,
+      "drawCalls": 30,
+      "triangles": 65830
+    },
+    {
+      "name": "new-taxiway",
+      "position": {
+        "x": 1121.5,
+        "y": 0.84,
+        "z": 100
+      },
+      "support": null,
+      "frame": 11,
+      "drawCalls": 32,
+      "triangles": 72742
+    },
+    {
+      "name": "new-runway",
+      "position": {
+        "x": 1171.5,
+        "y": 0.84,
+        "z": 100
+      },
+      "support": null,
+      "frame": 12,
+      "drawCalls": 30,
+      "triangles": 66524
+    },
+    {
+      "name": "car-park",
+      "position": {
+        "x": 1035.5,
+        "y": 0.84,
+        "z": 150
+      },
+      "support": null,
+      "frame": 13,
+      "drawCalls": 30,
+      "triangles": 97890
+    },
+    {
+      "name": "aerial-apron",
+      "position": {
+        "x": 1060,
+        "y": 46,
+        "z": 300
+      },
+      "support": null,
+      "frame": 14,
+      "drawCalls": 48,
+      "triangles": 203929
+    },
+    {
+      "name": "aerial-field",
+      "position": {
+        "x": 1120,
+        "y": 120,
+        "z": 520
+      },
+      "support": null,
+      "frame": 15,
+      "drawCalls": 50,
+      "triangles": 216511
+    }
+  ],
+  "errors": []
+}
