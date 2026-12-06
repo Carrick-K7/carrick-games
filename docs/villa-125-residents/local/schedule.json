@@ -1,0 +1,191 @@
+[
+  {
+    "slot": "0700-bedroom",
+    "minute": 420,
+    "residents": [
+      {
+        "id": "huhu",
+        "phase": "seated",
+        "place": "bedroom-sofa",
+        "activity": "idle",
+        "clip": "idle",
+        "x": -9.54997,
+        "y": 3.6,
+        "z": 6.45,
+        "yaw": 4.71238898038469
+      },
+      {
+        "id": "jiujiu",
+        "phase": "seated",
+        "place": "bedroom-chair",
+        "activity": "idle",
+        "clip": "idle",
+        "x": -12.172734449599066,
+        "y": 3.6,
+        "z": 4.820732445245047,
+        "yaw": 2.391592653589793
+      }
+    ],
+    "pair": {
+      "half": 1.5438107172721884,
+      "dist": 4.1438107172721885
+    },
+    "errors": []
+  },
+  {
+    "slot": "0830-dining-kitchen",
+    "minute": 510,
+    "residents": [
+      {
+        "id": "huhu",
+        "phase": "seated",
+        "place": "dining",
+        "activity": "tea",
+        "clip": "tea",
+        "x": -7.67,
+        "y": 0,
+        "z": -3.84,
+        "yaw": 6.283185307179586
+      },
+      {
+        "id": "jiujiu",
+        "phase": "idle",
+        "place": "kitchen",
+        "activity": "idle",
+        "clip": "idle",
+        "x": -5.85,
+        "y": 0,
+        "z": -3.7,
+        "yaw": 3.141592653589793
+      }
+    ],
+    "pair": null,
+    "errors": []
+  },
+  {
+    "slot": "1200-tea-room",
+    "minute": 720,
+    "residents": [
+      {
+        "id": "huhu",
+        "phase": "seated",
+        "place": "tea-south",
+        "activity": "tea",
+        "clip": "tea",
+        "x": -18.5,
+        "y": 0,
+        "z": -13.95,
+        "yaw": 3.141592653589793
+      },
+      {
+        "id": "jiujiu",
+        "phase": "seated",
+        "place": "tea-west",
+        "activity": "tea",
+        "clip": "tea",
+        "x": -20.35,
+        "y": 0,
+        "z": -15.8,
+        "yaw": 1.5707963267948966
+      }
+    ],
+    "pair": {
+      "half": 1.3081475451951141,
+      "dist": 3.9081475451951144
+    },
+    "errors": []
+  },
+  {
+    "slot": "1500-library-pool",
+    "minute": 900,
+    "residents": [
+      {
+        "id": "huhu",
+        "phase": "seated",
+        "place": "library-west",
+        "activity": "read",
+        "clip": "read",
+        "x": 18.74997,
+        "y": 3.6,
+        "z": -4.6,
+        "yaw": 1.5707963267948966
+      },
+      {
+        "id": "jiujiu",
+        "phase": "seated",
+        "place": "pool-east",
+        "activity": "idle",
+        "clip": "idle",
+        "x": -29.7,
+        "y": 0,
+        "z": 8.260006,
+        "yaw": 3.141592653589793
+      }
+    ],
+    "pair": null,
+    "errors": []
+  },
+  {
+    "slot": "1930-living-library",
+    "minute": 1170,
+    "residents": [
+      {
+        "id": "huhu",
+        "phase": "seated",
+        "place": "living",
+        "activity": "tea",
+        "clip": "tea",
+        "x": -7.55,
+        "y": 0,
+        "z": 5.65003,
+        "yaw": 3.141592653589793
+      },
+      {
+        "id": "jiujiu",
+        "phase": "seated",
+        "place": "library-east",
+        "activity": "read",
+        "clip": "read",
+        "x": 22.870006,
+        "y": 3.6,
+        "z": -4.6,
+        "yaw": 4.71238898038469
+      }
+    ],
+    "pair": null,
+    "errors": []
+  },
+  {
+    "slot": "2300-bedroom",
+    "minute": 1380,
+    "residents": [
+      {
+        "id": "huhu",
+        "phase": "seated",
+        "place": "bedroom-sofa",
+        "activity": "idle",
+        "clip": "idle",
+        "x": -9.54997,
+        "y": 3.6,
+        "z": 6.45,
+        "yaw": 4.71238898038469
+      },
+      {
+        "id": "jiujiu",
+        "phase": "seated",
+        "place": "bedroom-chair",
+        "activity": "idle",
+        "clip": "idle",
+        "x": -12.172734449599066,
+        "y": 3.6,
+        "z": 4.820732445245047,
+        "yaw": 2.391592653589793
+      }
+    ],
+    "pair": {
+      "half": 1.5438107172721884,
+      "dist": 4.1438107172721885
+    },
+    "errors": []
+  }
+]

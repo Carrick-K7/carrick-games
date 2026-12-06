@@ -1,0 +1,16 @@
+{
+  "off": {
+    "ms": 207.20000004768372,
+    "calls": 100,
+    "triangles": 237247,
+    "geometries": 615,
+    "textures": 97
+  },
+  "on": {
+    "ms": 208.79999995231628,
+    "calls": 104,
+    "triangles": 256807,
+    "geometries": 619,
+    "textures": 99
+  }
+}

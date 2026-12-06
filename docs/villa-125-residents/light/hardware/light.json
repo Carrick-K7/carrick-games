@@ -1,0 +1,32 @@
+{
+  "info": {
+    "lowSpec": false,
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "sun": 2.9,
+    "hemi": 0.94,
+    "ambient": 0.25,
+    "exposure": 1.02,
+    "environment": true
+  },
+  "state": [
+    {
+      "id": "huhu",
+      "place": "tea-south",
+      "activity": "tea",
+      "x": -18.5,
+      "y": 0,
+      "z": -13.95,
+      "yaw": 3.141592653589793
+    },
+    {
+      "id": "jiujiu",
+      "place": "tea-west",
+      "activity": "tea",
+      "x": -20.35,
+      "y": 0,
+      "z": -15.8,
+      "yaw": 1.5707963267948966
+    }
+  ],
+  "errors": []
+}
