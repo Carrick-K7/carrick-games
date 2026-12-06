@@ -1,5 +1,21 @@
 # Carrick Bus Sim · 深圳公交（0.9.0）
 
+## 未发布 · 真实化 Phase 2-4：玻璃半透明与内饰可见
+
+**范围**：只改 K8 程序化车体的玻璃、门叶与贴花合并；线路 / 站点 / 场景 / 行车数据不动，GLB 壳资产不动。
+
+- **玻璃半透明**：侧窗带、前挡、后窗与门玻璃都改成 `transparent` + `opacity 0.5`（`K8_GLASS_OPACITY`，外观取值，设计验收可调）、`depthWrite: false`。深蓝绿底色保留，所以从车外看到的是「一层深色玻璃后面的车厢」，不是全透明。
+- **静态玻璃并成一张网格**：左右侧窗带与后窗并进一张 `body glass` 透明网格（顶点色材质，与 paint 桶分开排序）；前挡保持独立网格（`bus-merge` 断言它不被合并，包络审计读它自身的 8° 倾角）。没有用「整车顶点透明度」——玻璃写深度会按三角形顺序遮掉远侧墙面。
+- **门玻璃不另加网格**：每扇门叶仍是 1 个绘制单元；门叶材质进透明通道，玻璃按顶点 alpha 0.5、其余 alpha 1 烘进 RGBA 顶点色。
+- **撤掉两块不透明遮挡**：前挡后面的深色背板、两侧「侧窗内壁」（0.4.5 起挡在玻璃后面）都撤了，否则玻璃透明后从车外仍看不到车内。
+- **同贴图贴花合并**：前后路牌、前后车牌、两侧线路字、前后徽标各是一张贴图，共用同一材质实例的贴花并成一个网格——贴图贴花 8 → 5（low）/ 9 → 6（非 low）个绘制单元，给新的透明网格腾出余量。
+- **门禁**：新增 `glass.test.ts`（三档 × 4 项 = 12 项）：静态玻璃只有一张透明网格且前挡独立；侧窗 / 前挡 / 后窗的射线第二层只能是内饰或玻璃；门叶单网格且顶点 alpha 同时含 1 与 0.5；贴花 5（low）/ 6（非 low）。`interior.test.ts` 与 `terminal-interior.spec.ts` 的侧窗内壁断言改为 0。
+- **绘制调用**：默认 follow low **40** / high **94**（≤140），最差 overview low **78**（≤80）/ high **149**（≤200），都比 Phase 2-3 少 2（low）/ 6（high）；车体 15（low）/ 17（high）个绘制单元，透明 7。
+- **两个占比读数变了**：`model-views` 正视图覆盖率 64.4% → **86.4%**（原先前挡深色背板与背景色太近，被算成背景）；`interiorAudit()` 的内饰占比 44.68% → **17.46%**（独立页）/ 44.91% → **17.62%**（shell 内嵌视口）——撤掉侧窗内壁后，隔离渲染里窗洞透出的是背景，不再计入内饰像素。门禁 ≥12% 仍过，但余量比 0.4.5 时小。
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 68 文件 428 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
+- **证据**：`docs/bus-realism-plan/evidence/{before,after}-p24-side-glass.png`（2 倍放大裁剪，同机位同裁切框；before 取自 Phase 2-2 的正交侧视，裁切框在轮拱之上）、`after-p24-side-glass-low.png`、`after-p24-ortho-side.png`、`after-p24-orbit-a.png`、`after-p24-orbit-a-low.png`、`after-p24-follow-1500.png`、`after-p24-interior.png`、`after-p24-cabin-view.png`、`after-p24-door-open-side.png`、`after-p24-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错）。
+- **未做**：灯组 / 涂装 / 其余车型（Phase 2-5）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
+
 ## 未发布 · 真实化 Phase 2-3：轮拱上角补板 + 各档都有的轮罩衬板
 
 **范围**：只改 K8 程序化车体的轮拱（裙边补板 + 轮罩衬板）；线路/站点/场景/行车数据不动，GLB 壳资产不动。
@@ -11,7 +27,7 @@
 - **绘制调用**：与 Phase 2-2 相同——默认 follow low **42** / high **100**（≤140），最差 overview low **80**（≤80，正好卡线）/ high **155**（≤200），车体 17（low）/ 20（high）个绘制单元；补板与衬板都并入 paint 合并网格，没有新增绘制单元。
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 67 文件 416 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
 - **证据**：`docs/bus-realism-plan/evidence/{before,after}-p23-arch-{front,rear}-{high,low}.png`（4 倍放大裁剪；high 取自独立页正交侧视，low 取自 `model-views` 规格侧视，前后同机位同裁切框）、`after-p23-ortho-side.png`、`after-p23-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，离地间隙 0.24 m）。
-- **未做**：玻璃半透明与内饰可见（Phase 2-4）、灯组 / 涂装 / 其余车型（2-5）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
+- **未做**：灯组 / 涂装 / 其余车型（Phase 2-5）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）；玻璃半透明与内饰可见已在 Phase 2-4 完成（见文首）。
 
 ## 未发布 · 真实化 Phase 2-2：二踏结构 + 原厂 31 座内饰 + 车牌换成编的号码
 
@@ -868,11 +884,12 @@
 - 0.4.2 用门洞内侧暗腔挡住空车厢；0.4.5 把它换成真实内饰：地板、16 个座椅（2+2 布置，门侧让开两个门洞）、
   8 根扶手立杆、2 根扶手横杆、车顶内饰、两侧侧窗内壁、前部线路牌 + 牌屏、前门内侧刷卡机。
   内饰全部标记 `userData.interior`，低多边形，只在车体内部。
-  （0.9.x Phase 2-2 已换成二踏结构与原厂 31 座，见文首。）
+  （0.9.x Phase 2-2 已换成二踏结构与原厂 31 座；Phase 2-4 玻璃透明后撤掉了两侧侧窗内壁，见文首。）
 - 断言（`interior.test.ts` + `terminal-interior.spec.ts`）：门开 72° 后内饰件数量不变；`interiorAudit()`
   隐藏车身与整个世界，仅从车门侧正交渲染内饰：**非背景像素占投影车体框 44.68%**（独立页 1280×720 实测；shell 内嵌视口 44.91%；门禁 ≥12%，Phase 2-2 实测）；
-  同时按 object 名称断言座椅 =31、司机座椅=1、立杆 ≥4、横杆 ≥1、地板=1、后山甲板=1、侧窗内壁=2、
+  同时按 object 名称断言座椅 =31、司机座椅=1、立杆 ≥4、横杆 ≥1、地板=1、后山甲板=1、侧窗内壁=2（Phase 2-4 起为 0）、
   前部线路牌=1、刷卡机=1。证据：`cabin-door-open.png`（车门外看进去）、`cabin-isolated.png`（隔离渲染）。
+  Phase 2-4 之后实测为 **17.46% / 17.62%**——侧窗内壁撤掉后，隔离渲染里窗洞透出的是背景，不再计入内饰像素；门禁 ≥12% 仍过。
 - 既有的 0.4.4 5 m 横断面、0.3.1 50 m 覆盖、0.3.4 10 m 引导线、0.3.5 逐帧加载门禁全部复跑。
 
 ## 0.4.4：路面几何修复（D7）

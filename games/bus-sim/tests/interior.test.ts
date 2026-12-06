@@ -44,7 +44,8 @@ describe('0.4.5 车厢内饰', () => {
     expect(parts['扶手横杆']).toBeGreaterThanOrEqual(1);
     expect(parts['地板']).toBe(1);
     expect(parts['后山甲板']).toBe(1);
-    expect(parts['侧窗内壁']).toBe(2);
+    // Phase 2-4：玻璃透明后两块不透明的侧窗内壁撤掉了。
+    expect(parts['侧窗内壁']).toBeUndefined();
     expect(parts['前部线路牌']).toBe(1);
     expect(parts['刷卡机']).toBe(1);
   });

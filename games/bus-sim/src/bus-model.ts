@@ -149,16 +149,33 @@ function material(color: number, quality: QualityLevel, options: MaterialOptions
   busMaterialCache.set(key, created);
   return created;
 }
+/**
+ * 0.9.x Phase 2-4：玻璃半透明，车内从车外看得见。深蓝绿底色保留，透明度 0.5（外观取值，
+ * 设计验收可调）；不写深度，玻璃后面的内饰与远侧玻璃按绘制顺序混合。
+ */
+export const K8_GLASS_OPACITY = 0.5;
 const glassMaterialCache = new Map<string, THREE.Material>();
 function glassMaterial(color: number, quality: QualityLevel) {
   const key = `glass|${color}|${quality}`;
   const cached = glassMaterialCache.get(key);
   if (cached) return cached;
   const created = quality === 'high' || quality === 'ultra'
-    ? new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.12, envMapIntensity: 1.1 })
-    : new THREE.MeshLambertMaterial({ color });
+    ? new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.12, envMapIntensity: 1.1, transparent: true, opacity: K8_GLASS_OPACITY, depthWrite: false })
+    : new THREE.MeshLambertMaterial({ color, transparent: true, opacity: K8_GLASS_OPACITY, depthWrite: false });
   created.userData.shared = true;
   glassMaterialCache.set(key, created);
+  return created;
+}
+/** 合并后的静态玻璃（侧窗带 + 后窗）共用一张顶点色透明材质，与 paint / glass 桶分开排序。 */
+const glassBucketMaterialCache = new Map<QualityLevel, THREE.Material>();
+function glassBucketMaterial(quality: QualityLevel) {
+  const cached = glassBucketMaterialCache.get(quality);
+  if (cached) return cached;
+  const created = quality === 'high' || quality === 'ultra'
+    ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.12, envMapIntensity: 1.1, transparent: true, opacity: K8_GLASS_OPACITY, depthWrite: false })
+    : new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: K8_GLASS_OPACITY, depthWrite: false });
+  created.userData.shared = true;
+  glassBucketMaterialCache.set(quality, created);
   return created;
 }
 function box(width: number, height: number, depth: number, color: number, quality: QualityLevel, options: MaterialOptions & { x?: number; y?: number; z?: number } = {}) {
@@ -199,7 +216,7 @@ export function rearAssemblyAudit() {
 }
 
 /** Text/plate decals never count toward the envelope measurement: they sit millimetres proud of the paint. */
-function textPlane(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76, canvasWidth = 512) {
+function textPlaneUncached(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76, canvasWidth = 512) {
   let texture: THREE.CanvasTexture | null = null;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), background !== null
     ? new THREE.MeshBasicMaterial({ color: foreground })
@@ -223,6 +240,24 @@ function textPlane(text: string, width: number, height: number, foreground = '#e
   mesh.userData.auditExclude = true;
   mesh.userData.decal = true;
   return { mesh, texture };
+}
+
+/**
+ * 0.9.x Phase 2-4：同文同色的贴花共用一个材质实例，合并后 8 张贴花只剩 5 个绘制单元，
+ * 给静态玻璃那张透明网格腾出余量（最差 overview low 正好卡在 80）。
+ */
+const decalMaterialCache = new Map<string, THREE.MeshBasicMaterial>();
+function textPlane(text: string, width: number, height: number, foreground = '#effbff', background: string | null = '#0b3f7c', fontPx = 76, canvasWidth = 512) {
+  const key = `${text}|${foreground}|${background}|${fontPx}|${canvasWidth}`;
+  let decalMaterial = decalMaterialCache.get(key);
+  if (!decalMaterial) {
+    decalMaterial = textPlaneUncached(text, width, height, foreground, background, fontPx, canvasWidth).mesh.material as THREE.MeshBasicMaterial;
+    decalMaterialCache.set(key, decalMaterial);
+  }
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), decalMaterial);
+  mesh.userData.auditExclude = true;
+  mesh.userData.decal = true;
+  return { mesh, texture: decalMaterial.map ?? null };
 }
 function roundedRectShape(width: number, height: number, radiusTop: number, radiusBottom: number, centerY = 0) {
   const halfWidth = width / 2, halfHeight = height / 2;
@@ -566,13 +601,11 @@ function addCabinInterior(body: THREE.Group, quality: QualityLevel, wallHalf: nu
     bar.name = '扶手横杆'; bar.rotation.x = Math.PI / 2; bar.position.set(side * 0.25, 2.3, 0.1); body.add(bar);
   }
 
-  // ---- 车顶内饰、侧窗内壁、前部线路牌与牌屏、刷卡机 ----
+  // ---- 车顶内饰、前部线路牌与牌屏、刷卡机 ----
+  // Phase 2-4：两块不透明的「侧窗内壁」撤掉了——它们原本挡在玻璃后面，玻璃透明后必须撤，
+  // 否则从车外还是看不到车内。
   const ceiling = tag(box(2.2, 0.02, 9.8, colors.ceiling, quality, { y: 2.62 }));
   ceiling.name = '车顶内饰'; body.add(ceiling);
-  for (const side of [-1, 1] as const) {
-    const liner = tag(box(0.02, 1.06, 9.9, colors.liner, quality, { x: side * 1.19, y: (1.54 + 2.58) / 2, z: 0.1 }));
-    liner.name = '侧窗内壁'; body.add(liner);
-  }
   const sign = tag(box(1.5, 0.3, 0.06, colors.sign, quality, { y: 2.24, z: 4.6 }));
   sign.name = '前部线路牌'; body.add(sign);
   const screen = tag(box(1.34, 0.2, 0.02, colors.screen, quality, { y: 2.24, z: 4.56, emissive: 0x0d3d4d }));
@@ -702,6 +735,7 @@ function mergeStaticBodyParts(body: THREE.Group, quality: QualityLevel) {
   body.updateMatrixWorld(true);
   const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
   const buckets = new Map<MergeClass, THREE.BufferGeometry[]>();
+  const glassPieces: THREE.BufferGeometry[] = [];
   const consumed: THREE.Mesh[] = [];
   let before = 0;
   body.traverse(object => {
@@ -713,7 +747,13 @@ function mergeStaticBodyParts(body: THREE.Group, quality: QualityLevel) {
     const partMaterial = mesh.material as THREE.Material | undefined;
     if (!partMaterial || Array.isArray(mesh.material)) return;
     if ((partMaterial as THREE.MeshBasicMaterial).map) return; // decals keep their texture
-    if (partMaterial.transparent) return;                     // glass is sorted separately
+    if (partMaterial.transparent) {                          // 0.9.x Phase 2-4：静态玻璃并成一张透明网格
+      if (mesh.userData.decal === true) return;              // 贴花归 mergeTexturedDecals（无 DOM 时徽标贴花没有贴图）
+      mesh.updateWorldMatrix(true, false);
+      glassPieces.push(bakePiece(mesh, new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld)));
+      consumed.push(mesh);
+      return;
+    }
     if (partMaterial.userData.shared !== true) return;        // lamp isolates stay movable
     mesh.updateWorldMatrix(true, false);
     const kind = mergeClass(partMaterial, quality);
@@ -733,6 +773,18 @@ function mergeStaticBodyParts(body: THREE.Group, quality: QualityLevel) {
     body.add(mesh);
     merged++;
   }
+  if (glassPieces.length) {
+    const combined = glassPieces.length === 1 ? glassPieces[0] : mergeGeometries(glassPieces, false);
+    if (glassPieces.length > 1) for (const geometry of glassPieces) geometry.dispose();
+    if (combined) {
+      const mesh = new THREE.Mesh(combined, glassBucketMaterial(quality));
+      mesh.name = 'body glass';
+      mesh.userData.merged = true;
+      mesh.userData.glass = true;
+      body.add(mesh);
+      merged++;
+    }
+  }
   for (const mesh of consumed) { mesh.removeFromParent(); mesh.geometry.dispose(); }
   body.updateMatrixWorld(true);
   return { before, merged, consumed: consumed.length };
@@ -748,9 +800,10 @@ const leafMaterialCache = new Map<QualityLevel, THREE.Material>();
 function leafMaterial(quality: QualityLevel) {
   const cached = leafMaterialCache.get(quality);
   if (cached) return cached;
+  // Phase 2-4：整片门叶进透明通道（玻璃顶点 alpha 0.5、其余 alpha 1），仍是每扇门叶一个绘制单元。
   const created = quality === 'high' || quality === 'ultra'
-    ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.5 })
-    : new THREE.MeshLambertMaterial({ vertexColors: true });
+    ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.5, transparent: true })
+    : new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
   created.userData.shared = true;
   leafMaterialCache.set(quality, created);
   return created;
@@ -765,7 +818,7 @@ function mergeLeafParts(leaf: THREE.Group, quality: QualityLevel) {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const material = mesh.material as THREE.MeshBasicMaterial | undefined;
-    if (!material || material.map || material.transparent) return;
+    if (!material || material.map) return;   // Phase 2-4：透明玻璃也并进来，按顶点透明度区分
     mesh.updateWorldMatrix(true, false);
     const geometry = mesh.geometry.clone();
     geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toLeaf, mesh.matrixWorld));
@@ -774,11 +827,12 @@ function mergeLeafParts(leaf: THREE.Group, quality: QualityLevel) {
     for (const attribute of Object.keys(flat.attributes)) if (attribute !== 'position' && attribute !== 'normal') flat.deleteAttribute(attribute);
     const count = flat.getAttribute('position').count;
     const colour = material.color ?? new THREE.Color(0xffffff);
-    const colours = new Float32Array(count * 3);
+    const alpha = material.transparent ? material.opacity : 1;
+    const colours = new Float32Array(count * 4);
     for (let index = 0; index < count; index++) {
-      colours[index * 3] = colour.r; colours[index * 3 + 1] = colour.g; colours[index * 3 + 2] = colour.b;
+      colours[index * 4] = colour.r; colours[index * 4 + 1] = colour.g; colours[index * 4 + 2] = colour.b; colours[index * 4 + 3] = alpha;
     }
-    flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    flat.setAttribute('color', new THREE.BufferAttribute(colours, 4));
     pieces.push(flat);
     consumed.push(mesh);
   });
@@ -791,6 +845,47 @@ function mergeLeafParts(leaf: THREE.Group, quality: QualityLevel) {
   leaf.add(mesh);
   for (const original of consumed) { original.removeFromParent(); original.geometry.dispose(); }
   return 1;
+}
+
+/**
+ * 0.9.x Phase 2-4：把共用同一材质实例的贴花并成一个网格（保留 UV）。前后车牌、两侧线路字、
+ * 前后徽标各是一张贴图，所以 8 个贴花 → 5 个绘制单元。
+ */
+function mergeTexturedDecals(body: THREE.Group) {
+  body.updateMatrixWorld(true);
+  const toBody = new THREE.Matrix4().copy(body.matrixWorld).invert();
+  const groups = new Map<THREE.Material, THREE.Mesh[]>();
+  body.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData.decal !== true || Array.isArray(mesh.material)) return;
+    const material = mesh.material as THREE.Material | undefined;
+    if (!material) return;
+    const list = groups.get(material);
+    if (list) list.push(mesh); else groups.set(material, [mesh]);
+  });
+  let merged = 0;
+  for (const [material, meshes] of groups) {
+    if (meshes.length < 2) continue;
+    const pieces = meshes.map(mesh => {
+      mesh.updateWorldMatrix(true, false);
+      const geometry = mesh.geometry.clone();
+      geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld));
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+      if (flat !== geometry) geometry.dispose();
+      return flat;
+    });
+    const combined = mergeGeometries(pieces, false);
+    for (const geometry of pieces) geometry.dispose();
+    if (!combined) continue;
+    const mesh = new THREE.Mesh(combined, material);
+    mesh.name = 'decal merged';
+    mesh.userData.decal = true;
+    mesh.userData.auditExclude = true;
+    body.add(mesh);
+    for (const original of meshes) { original.removeFromParent(); original.geometry.dispose(); }
+    merged++;
+  }
+  return merged;
 }
 
 export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options: { shell?: boolean } = {}): K8BusModel {
@@ -864,6 +959,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     body.add(box(0.05, beltTop - beltBottom, len, white, quality, { x: side * (wallHalf - 0.025), y: (beltBottom + beltTop) / 2, z })); // 白腰带 1.09–1.54
     body.add(box(0.012, 0.04, len, sky, quality, { x: side * (wallHalf - 0.006 + stripProud), y: 1.48, z })); // 天蓝细条
     const sideGlass = box(0.04, windowBand, len, glass, quality, { x: side * (wallHalf - 0.028), y: (windowBottom + windowTop) / 2, z, metalness: 0.55, roughness: 0.12 });
+    sideGlass.material = glassMaterial(glass, quality);   // Phase 2-4：半透明，进玻璃桶而不是 paint 桶
     sideGlass.userData.windowBand = true;
     body.add(sideGlass);
     body.add(box(0.05, 0.1, len, white, quality, { x: side * (wallHalf - 0.025), y: windowTop + 0.05, z })); // 窗上白边 2.58–2.68
@@ -936,10 +1032,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   frontBlue.position.set(0, 0.91, 5.175); body.add(frontBlue);
   // 前挡玻璃：底边 1.46 m 在保险杠上方，顶边向后倾 8°（W17-4 推定）。
   const windshieldCenterZ = 5.16;
-  const windshieldBacking = pane(2.32, 1.22, 0.12, dark, quality);
-  windshieldBacking.rotation.x = -windshieldRake;
-  windshieldBacking.position.set(0, windshieldCenterY, windshieldCenterZ - 0.025);
-  body.add(windshieldBacking);
+  // Phase 2-4：前挡后面那块深色背板撤掉了——它原本把车内挡成一片黑，玻璃透明后必须撤。
   const windshield = pane(2.20, 1.10, 0.11, glass, quality);
   windshield.rotation.x = -windshieldRake;
   windshield.position.set(0, windshieldCenterY, windshieldCenterZ);
@@ -1187,7 +1280,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
       const panel = new THREE.Group(); panel.position.z = toward * leafWidth / 2;
       panel.add(box(0.04, 0.64, leafWidth - 0.02, shell ? 0x2f7a4a : blue, quality, { y: threshold + 0.32 }));
       panel.add(box(0.04, 0.10, leafWidth, white, quality, { y: threshold + 0.69 }));
-      panel.add(box(0.03, 1.20, leafWidth - 0.06, glass, quality, { y: threshold + 1.27, metalness: 0.5, roughness: 0.14 }));
+      const leafGlass = box(0.03, 1.20, leafWidth - 0.06, glass, quality, { y: threshold + 1.27, metalness: 0.5, roughness: 0.14 });
+      leafGlass.material = glassMaterial(glass, quality);   // Phase 2-4：门叶合并时按顶点透明度烘进去，不另加网格
+      panel.add(leafGlass);
       panel.add(box(0.05, doorHeight, 0.04, dark, quality, { y: threshold + doorHeight / 2, z: -(leafWidth / 2 - 0.02) }));
       panel.add(box(0.05, doorHeight, 0.04, dark, quality, { y: threshold + doorHeight / 2, z: leafWidth / 2 - 0.02 }));
       panel.add(box(0.04, 0.06, leafWidth, dark, quality, { y: threshold + doorHeight - 0.03 }));
@@ -1274,8 +1369,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const interiorMerged = mergeInteriorParts(body, quality);
   for (const door of [frontDoor, middleDoor]) for (const leaf of door.userData.leaves as THREE.Group[]) mergeLeafParts(leaf, quality);
   const mergeStats = mergeStaticBodyParts(body, quality);
+  const decalsMerged = mergeTexturedDecals(body);
   let totalAfter = 0;
   root.traverse(object => { if ((object as THREE.Mesh).isMesh) totalAfter++; });
-  root.userData.mergeStats = { ...mergeStats, interiorBefore, interiorMerged, totalBefore, totalAfter };
+  root.userData.mergeStats = { ...mergeStats, interiorBefore, interiorMerged, totalBefore, totalAfter, decalsMerged };
   return model;
 }
