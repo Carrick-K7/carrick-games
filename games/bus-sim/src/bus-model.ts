@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityLevel } from './quality';
-import { lampPalette, type K8Lamps } from './lights';
+import { createLampHalo, lampPalette, type K8Lamps } from './lights';
 import type { ShellRig } from './shell-glb';
 import { K8_SPECS } from './driving';
 
@@ -203,6 +203,13 @@ export const REAR_HOUSING_DEPTH_M = 0.03;
 export const REAR_HOUSING_Z_M = -5.222;
 export const REAR_LAMP_DEPTH_M = 0.003;
 export const REAR_LAMP_Z_M = -5.2435;
+/**
+ * 尾围板的斜边厚度（ExtrudeGeometry 的 bevelThickness，非 low 档才有）。
+ * Phase 2-5：白色尾围板原本在 −5.177 m，斜边让它的外表面正好落在 −5.245 m，与尾灯外表面共面，
+ * 尾灯上半截（1.09–1.18 m）在实机上出现红白横纹；白板整体内收 4 mm。
+ */
+export const FASCIA_BEVEL_M = 0.018;
+export const REAR_WHITE_Z_M = -5.173;
 
 export function rearAssemblyAudit() {
   const housingRear = REAR_HOUSING_Z_M - REAR_HOUSING_DEPTH_M / 2;
@@ -284,7 +291,7 @@ function fascia(
   const shape = roundedRectShape(width, height, radiusTop, radiusBottom);
   if (options.opening) shape.holes.push(roundedRectShape(options.opening.width, options.opening.height, options.opening.radius, options.opening.radius, options.opening.centerY));
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth, bevelEnabled: quality !== 'low', bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2, curveSegments: 10,
+    depth, bevelEnabled: quality !== 'low', bevelSize: FASCIA_BEVEL_M, bevelThickness: FASCIA_BEVEL_M, bevelSegments: 2, curveSegments: 10,
   });
   geometry.translate(0, 0, -depth / 2);
   const mesh = new THREE.Mesh(geometry, material(color, quality, { metalness: 0.05, roughness: 0.48 }));
@@ -453,8 +460,9 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
 
 // CK6100LGEV2 / K8. 公告尺寸 10.49 × 2.50 × 3.15 m，轴距 5.00 m，前/后悬 2.33/3.16 m；
 // 轮径取公告轮胎 275/70R22.5 的名义外径 0.9565 m（公告未给轮径）。
-// Livery is the 西部公汽 blue/white "city silhouette" scheme; exact paint values
-// are 推定 from public photos, not a published colour table.
+// Livery is a blue/white "city silhouette" scheme first modelled on the 西部公汽 buses;
+// exact paint values are 推定 from public photos, not a published colour table. Phase 2-5
+// removed the operator name and the maker badge, so the body carries no real trade mark.
 /**
  * 车牌号是编的（用户要求换掉用线路名占位的车牌）：深圳纯电动大型车号牌格式，粤B + 5 位数字 + D。
  * 这是虚构号段，不对应任何真实车辆；`K8Livery.plate` 仍然可以覆盖它。
@@ -747,6 +755,7 @@ function mergeStaticBodyParts(body: THREE.Group, quality: QualityLevel) {
     const partMaterial = mesh.material as THREE.Material | undefined;
     if (!partMaterial || Array.isArray(mesh.material)) return;
     if ((partMaterial as THREE.MeshBasicMaterial).map) return; // decals keep their texture
+    if (mesh.userData.lamp === true) return;                 // Phase 2-5：光晕是透明实例网格，烘进玻璃桶会丢实例矩阵
     if (partMaterial.transparent) {                          // 0.9.x Phase 2-4：静态玻璃并成一张透明网格
       if (mesh.userData.decal === true) return;              // 贴花归 mergeTexturedDecals（无 DOM 时徽标贴花没有贴图）
       mesh.updateWorldMatrix(true, false);
@@ -1065,8 +1074,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   body.add(frontBumper);
   body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: 5.21 }));   // 下唇 0.24–0.35，不低于裙边
   for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.003, dark, quality, { y: 0.60 + slat * 0.07, z: 5.2435 }));
-  const badge = textPlane('BYD', 0.5, 0.16, '#f2f6f8', null, 64);
-  badge.mesh.position.set(0, 0.98, 5.2455); body.add(badge.mesh);
+  // 0.9.x Phase 2-5 无商标涂装：原「BYD」厂标贴花撤掉了，车头车尾都不带真实厂标。
   // 大型车号牌 440 × 220 mm（公告不含号牌尺寸，按号牌规格）；画布收窄到 320 px，字形不被压扁。
   const frontPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
   frontPlate.mesh.position.set(0, 0.55, 5.2455); body.add(frontPlate.mesh);
@@ -1075,7 +1083,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const rearWhite = fascia(2.46, 1.90, K8_MODEL.rearCornerRadiusM, 0.08, 0.10, white, quality, {
     end: 'rear', opening: { width: 2.10, height: 1.06, centerY: 2.10 - 1.90, radius: 0.13 },
   });
-  rearWhite.position.set(0, 1.90, -5.177); rearWhite.rotation.y = Math.PI; body.add(rearWhite);
+  rearWhite.position.set(0, 1.90, REAR_WHITE_Z_M); rearWhite.rotation.y = Math.PI; body.add(rearWhite);
   const rearBlue = fascia(2.46, 0.36, 0.08, 0.12, 0.10, blue, quality, { end: 'rear' });
   rearBlue.position.set(0, 0.91, -5.175); rearBlue.rotation.y = Math.PI; body.add(rearBlue);
   const rearWindow = pane(1.98, 0.98, 0.13, glass, quality);
@@ -1118,14 +1126,15 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     lampMesh.instanceColor!.needsUpdate = true;
     body.add(lampMesh);
   }
+  // 0.9.x Phase 2-5：灯组光晕（加色面片，颜色跟随灯实例）。
+  const lampHalo = createLampHalo(lampMesh);
+  body.add(lampHalo);
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.231 }));
   const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, blue, quality, { y: 0.50, z: -5.175 });
   body.add(rearBumper);
   body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: -5.21 }));  // 下唇 0.24–0.35，不低于裙边
   const rearPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
   rearPlate.mesh.rotation.y = Math.PI; rearPlate.mesh.position.set(0, 0.62, -5.2455); body.add(rearPlate.mesh);
-  const rearBadge = textPlane('BYD', 0.46, 0.15, '#f2f6f8', null, 64);
-  rearBadge.mesh.rotation.y = Math.PI; rearBadge.mesh.position.set(0, 1.05, -5.2455); body.add(rearBadge.mesh);
 
   // ---- 圆角车顶 + 空调罩 + 检修口，最高点对齐公告 3150 mm ----
   body.add(rounded(2.48, 0.32, 10.2, 0.1, white, quality, { y: 2.82 }));          // 2.66–2.98
@@ -1335,10 +1344,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // float across the front-door opening now that the doors moved to -X.
   const leftSide = textPlane(sideText, 1.85, 0.26, '#0b3f7c', '#f4f8fb', 44);
   leftSide.mesh.rotation.y = -Math.PI / 2; leftSide.mesh.position.set(-wallHalf - decalProud, 1.27, 1.5); body.add(leftSide.mesh);
-  if (detailed) {
-    const operator = textPlane('西部公汽', 0.95, 0.22, '#f4f8fb', '#0b4f96', 48);
-    operator.mesh.rotation.y = Math.PI / 2; operator.mesh.position.set(wallHalf + decalProud, 1.27, -3.7); body.add(operator.mesh);
-  }
+  // 0.9.x Phase 2-5 无商标涂装：原「西部公汽」企业名贴花撤掉了，车身不带真实企业名或厂标。
 
   const setDoors = (front: number, middle: number) => {
     for (const [door, progress] of [[frontDoor, front], [middleDoor, middle]] as const) {
@@ -1354,7 +1360,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const axles = { frontZ: frontAxleZ, rearZ: rearAxleZ };
   root.userData.spec = { length, width, height, wheelbase: K8_MODEL.wheelbaseM, wheelRadius, pbr, model: K8_MODEL.model };
   root.userData.axles = axles;
-  const lights: K8Lights = { mesh: lampMesh, slots: lampSlots, palette };
+  const lights: K8Lights = { mesh: lampMesh, slots: lampSlots, palette, halo: lampHalo };
   const model: K8BusModel = { root, body, doors: { front: frontDoor, middle: middleDoor }, wheels, wheelInstances: wheelInstances.rig, syncWheelInstances: wheelInstances.syncWheelInstances, axles, lights, setDoors };
   // 0.6.2 draw-call pass. Measure the envelope on the real geometry first: the audit panels
   // (fascia, window band/pillars, wheel arches, mirrors outside the type-approval width) are

@@ -42,6 +42,12 @@ describe('0.6.1 bus static merge', () => {
       expect(lamps.mesh.userData.lamp).toBe(true);
       expect((lamps.mesh.parent as THREE.Object3D).userData.merged).not.toBe(true);
       expect(lamps.slots.frontTurn.left).not.toBe(lamps.slots.frontTurn.right);
+      // Phase 2-5 光晕：同样是一个 8 实例的 InstancedMesh，不并进车壳，也不计入包络审计。
+      const halo = lamps.halo;
+      expect(halo?.isInstancedMesh).toBe(true);
+      expect(halo?.count).toBe(8);
+      expect(halo?.userData.auditExclude).toBe(true);
+      expect((halo?.parent as THREE.Object3D).userData.merged).not.toBe(true);
       // Door leaves keep their hinge pivot and still swing.
       for (const door of [model.doors.front, model.doors.middle]) {
         const leaves = door.userData.leaves as THREE.Group[];

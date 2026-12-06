@@ -1,5 +1,25 @@
 # Carrick Bus Sim · 深圳公交（0.9.0）
 
+## 未发布 · 真实化 Phase 2-5：灯组光晕 + 无商标涂装（含尾灯共面修复）
+
+**范围**：只改 K8 程序化车体的灯组光晕、车身文字贴花与白色尾围板位置；线路 / 站点 / 场景 / 行车数据不动，GLB 壳资产不动。
+
+- **灯组光晕**：8 个灯位各挂一片始终朝向镜头的加色面片（`K8 lamp halo`，1 个绘制单元，实例色跟随灯实例：转向 `0xffa51e`、刹车 `0xff1a0a`、示廓 `0xfff1cf` 强度 0.06、熄灭纯黑）。尺寸 = 灯面最大边 × 1.6 + 0.16 m，朝镜头抬 6 cm、不写深度、不参与色调映射；灯面法线与视线夹角接近 90° 时淡出，正交侧视不会在车头车尾外多出光团。用实例面片而不是 `THREE.Points`（点大小有上限、会被裁剪）。光晕带 `userData.lamp`（GLB 壳路径保留）与 `auditExclude`（不计入包络），`mergeStaticBodyParts` 跳过它——烘进玻璃桶会丢实例矩阵。
+
+- **无商标涂装**：撤掉车头、车尾的「BYD」厂标贴花和非 low 档左侧车身的「西部公汽」企业名贴花；车身现在只带前后路牌、前后车牌、两侧线路字，贴图贴花 5（low）/ 6（非 low）→ 各档 4 个绘制单元。蓝白城市剪影配色保留为推定 / 风格化，是否构成对某运营商的仿冒留到授权收口（Phase 6）。
+
+- **尾灯共面修复**：非 low 档尾围板用 `ExtrudeGeometry` 斜边（`FASCIA_BEVEL_M = 0.018`），厚 0.10 的白板外表面正好落在 −5.245 m，与尾灯外表面（−5.2435 − 0.0015 = −5.245 m）共面，尾灯上半截在实机上出现红白横纹。白板整体内收 4 mm（`REAR_WHITE_Z_M = −5.173`）；没有把尾灯外移，因为那会让实测车长超过 10.49 m 门禁。
+
+- **门禁**：`lights.test.ts` 增加光晕三态（转向 / 刹车 / 示廓，熄灭为纯黑）；`bus-merge.test.ts` 断言光晕 8 实例、带 `auditExclude`、不并入车壳；`glass.test.ts` 的贴花断言改为 4；`livery.test.ts` 增加源码级门禁（贴花文字不含 BYD / 比亚迪 / 西部公汽）；`rear-assembly.test.ts` 增加「白尾围板外表面在尾灯外表面之后 ≥3 mm」。
+
+- **绘制调用**：默认 follow low **40** / high **92**（≤140），最差 overview low **78**（≤80）/ high **147**（≤200）；车体 15（low）/ 16（high）个绘制单元，透明 7，内饰占比 17.62%（shell 内嵌视口，与 Phase 2-4 相同，门禁 ≥12%）。
+
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 68 文件 431 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
+
+- **证据**：`docs/bus-realism-plan/evidence/`：`{before,after}-p25-rear-lamps.png`（同机位同裁切框 5 倍放大，before 取自 Phase 2-4 的跟车 1500 m 帧）、`{before,after}-p25-front-badge.png`（5 倍放大，before 取自 Phase 2-2 的正视图）、`after-p25-halo-{rear-idle,rear-brake,rear-left,front-quarter-left}.png`（光晕三态，high 档独立页）、`after-p25-halo-lamps-brake-4x.png`、`after-p25-{orbit-a,orbit-b,ortho-front,follow-1500}.png`、`after-p25-follow-1500-low.png`、`after-p25-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错）。左侧车身原企业名贴花没有留 before 帧（该侧此前未抓帧），由 `livery.test.ts` 的源码级门禁与 `after-p25-orbit-b.png` 佐证。
+
+- **未做**：其余车型（Phase 2-5 第二步，需要公开参数，查不到就问）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
+
 ## 未发布 · 真实化 Phase 2-4：玻璃半透明与内饰可见
 
 **范围**：只改 K8 程序化车体的玻璃、门叶与贴花合并；线路 / 站点 / 场景 / 行车数据不动，GLB 壳资产不动。
@@ -14,7 +34,7 @@
 - **两个占比读数变了**：`model-views` 正视图覆盖率 64.4% → **86.4%**（原先前挡深色背板与背景色太近，被算成背景）；`interiorAudit()` 的内饰占比 44.68% → **17.46%**（独立页）/ 44.91% → **17.62%**（shell 内嵌视口）——撤掉侧窗内壁后，隔离渲染里窗洞透出的是背景，不再计入内饰像素。门禁 ≥12% 仍过，但余量比 0.4.5 时小。
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 68 文件 428 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
 - **证据**：`docs/bus-realism-plan/evidence/{before,after}-p24-side-glass.png`（2 倍放大裁剪，同机位同裁切框；before 取自 Phase 2-2 的正交侧视，裁切框在轮拱之上）、`after-p24-side-glass-low.png`、`after-p24-ortho-side.png`、`after-p24-orbit-a.png`、`after-p24-orbit-a-low.png`、`after-p24-follow-1500.png`、`after-p24-interior.png`、`after-p24-cabin-view.png`、`after-p24-door-open-side.png`、`after-p24-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错）。
-- **未做**：灯组 / 涂装 / 其余车型（Phase 2-5）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
+- **未做**：灯组光晕与无商标涂装已在 Phase 2-5 完成（见文首）；其余车型（Phase 2-5 第二步）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）。
 
 ## 未发布 · 真实化 Phase 2-3：轮拱上角补板 + 各档都有的轮罩衬板
 
@@ -27,7 +47,7 @@
 - **绘制调用**：与 Phase 2-2 相同——默认 follow low **42** / high **100**（≤140），最差 overview low **80**（≤80，正好卡线）/ high **155**（≤200），车体 17（low）/ 20（high）个绘制单元；补板与衬板都并入 paint 合并网格，没有新增绘制单元。
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 67 文件 416 项通过；`draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **10/10** 通过。
 - **证据**：`docs/bus-realism-plan/evidence/{before,after}-p23-arch-{front,rear}-{high,low}.png`（4 倍放大裁剪；high 取自独立页正交侧视，low 取自 `model-views` 规格侧视，前后同机位同裁切框）、`after-p23-ortho-side.png`、`after-p23-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，离地间隙 0.24 m）。
-- **未做**：灯组 / 涂装 / 其余车型（Phase 2-5）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）；玻璃半透明与内饰可见已在 Phase 2-4 完成（见文首）。
+- **未做**：灯组光晕与无商标涂装已在 Phase 2-5 完成（见文首）；其余车型（Phase 2-5 第二步）、接近 / 离去角 9°/9°（2-6）、GLB 壳按 3150 mm 重做（2-7）；玻璃半透明与内饰可见已在 Phase 2-4 完成（见文首）。
 
 ## 未发布 · 真实化 Phase 2-2：二踏结构 + 原厂 31 座内饰 + 车牌换成编的号码
 

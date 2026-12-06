@@ -84,8 +84,8 @@ describe('0.9.x Phase 2-4 玻璃半透明', () => {
     it(`merges the identical decals so the glass mesh has budget at ${quality}`, () => {
       const model = buildK8Bus(quality);
       const decals = meshes(model).filter(mesh => mesh.userData.decal === true);
-      // 8 张贴花（前后路牌、前后车牌、两侧线路字、前后徽标）→ 5 个网格；非 low 档多一张「西部公汽」。
-      expect(decals.length).toBe(quality === 'low' ? 5 : 6);
+      // Phase 2-5 无商标涂装：撤掉前后厂标与企业名后剩 6 张贴花（前后路牌、前后车牌、两侧线路字）→ 4 个网格。
+      expect(decals.length).toBe(4);
     });
   }
 });

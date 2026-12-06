@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildK8Bus, K8_PLATE } from '../src/bus-model';
 
@@ -53,5 +54,12 @@ describe('K8 bus livery', () => {
     const low = buildK8Bus('low', { lineName: 'M198', destination: '上海宾馆西2' });
     expect(high.root.userData.livery).toEqual(low.root.userData.livery);
     expect(high.root.userData.livery.lineName).toBe('M198');
+  });
+  it('carries no maker or operator mark on the body (Phase 2-5 无商标涂装)', () => {
+    // 车身贴花的文字只有两类来源：textPlane 的字面量与模板串。厂标 / 企业名一旦被加回来，这里就会红。
+    const source = readFileSync(new URL('../src/bus-model.ts', import.meta.url), 'utf8');
+    const texts = [...source.matchAll(/textPlane\(\s*(?:'([^']*)'|`([^`]*)`)/g)].map(match => match[1] ?? match[2]);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(text, `decal text: ${text}`).not.toMatch(/BYD|比亚迪|西部公汽/);
   });
 });

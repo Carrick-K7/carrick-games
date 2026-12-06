@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildK8Bus } from '../src/bus-model';
-import { applyLights, LIGHT_EMISSIVE, LIGHT_INTENSITY, resolveLights, TURN_SIGNAL_HZ, type LightSnapshot } from '../src/lights';
+import { applyLights, lampHaloPalette, LIGHT_EMISSIVE, LIGHT_INTENSITY, resolveLights, TURN_SIGNAL_HZ, type LightSnapshot } from '../src/lights';
 
 /**
  * 0.4.2 B11: the lamp state machine is pinned here, independently of the render
@@ -89,5 +89,31 @@ describe('K8 lamps (0.4.2 B11)', () => {
     // Off half of the cycle: the left side goes back to the dark colour.
     applyLights(lamps, resolveLights(leftHeld, 1 / (2 * TURN_SIGNAL_HZ)));
     expect(read(lamps.slots.frontTurn.left).getHex()).toBe(lamps.palette.turnOff.getHex());
+  });
+  it('lights the Phase 2-5 halo with the lamp and keeps it dark otherwise', () => {
+    const lamps = buildK8Bus('low').lights;
+    const halo = lamps.halo;
+    expect(halo?.isInstancedMesh).toBe(true);
+    expect(halo?.count).toBe(8);
+    const colours = lampHaloPalette();
+    const read = (index: number) => { const color = new THREE.Color(); halo!.getColorAt(index, color); return color.getHex(); };
+
+    applyLights(lamps, resolveLights(idle, 0));
+    expect(read(lamps.slots.brake.left)).toBe(0x000000);
+    expect(read(lamps.slots.frontTurn.left)).toBe(0x000000);
+    expect(read(lamps.slots.position.left)).toBe(colours.position.getHex());
+
+    applyLights(lamps, resolveLights(braking, 0));
+    expect(read(lamps.slots.brake.left)).toBe(colours.brakeOn.getHex());
+    expect(read(lamps.slots.brake.right)).toBe(colours.brakeOn.getHex());
+
+    const leftHeld: LightSnapshot = { ...idle, manualInput: { ...idle.manualInput, left: true } };
+    applyLights(lamps, resolveLights(leftHeld, 0));
+    expect(read(lamps.slots.frontTurn.left)).toBe(colours.turnOn.getHex());
+    expect(read(lamps.slots.rearTurn.left)).toBe(colours.turnOn.getHex());
+    expect(read(lamps.slots.frontTurn.right)).toBe(0x000000);
+    // 闪烁的暗半周：光晕跟着灭。
+    applyLights(lamps, resolveLights(leftHeld, 1 / (2 * TURN_SIGNAL_HZ)));
+    expect(read(lamps.slots.frontTurn.left)).toBe(0x000000);
   });
 });
