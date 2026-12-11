@@ -1,4 +1,56 @@
-# Carrick Bus Sim · 深圳公交（0.9.0）
+# Carrick Bus Sim · 深圳公交（0.11.0）
+
+## 未发布 · 真实化 Phase 2-7：GLB 壳按 3150 mm 与 9° 下沿重做，并设为 high/ultra 默认
+
+**范围**：重做 K8 的 Blender 壳（`scripts/k8-shell/k8_shell.py` v10）与 GLB 资产，把壳设为 high / ultra 的默认车壳，并补齐运行时接入、门禁与文档；线路 / 站点 / 场景 / 行车数据不动。
+
+- **资产**：`public/shell/k8-shell.glb` 241,800 B，SHA-256 `f980e2b62f83297cb55103609fd50019a9835fa8d4a666a6b2999248a6a097f9`（`scripts/k8-shell/` 与 `public/shell/` 两处一致）。9,076 三角形（`body_shell` 7,588 / `glass` 102 / `dark_parts` 1,226 / `door_leaves` 160）；包络 min [-1.67, -5.245, 0.24]、max [1.68, 5.245, 3.15]，长 10.49、宽 2.50、含后视镜 3.35、高 3.15、离地间隙 0.24 m；门位 4.15 / 1.10 与 −0.70 / 1.35；导出审计接近角 9.074°、离去角 9.054°；86 个站位、导出警告为空。GLB 没有 COLOR_0，颜色全在材质上（`paint_teal` / `paint_black` / `paint_rail` / `paint_white` / `paint_ac` / `paint_ac_top` / `dark` / `steel` / `glass` / `mirror_glass`）。
+
+- **默认挂壳**：无参数即挂壳（`shellModeFromQuery` 默认 `'glb'`），`?shell=off` / `0` / `procedural` 是唯一的退出开关，未知值按默认处理；low / medium 不请求 GLB。实机 1 次请求、加载 533–555 ms。
+
+- **按材质类烘焙**：四个节点烘成三张共享材质——一张双面顶点色漆面（`body_shell` + `dark_parts`）、一张透明玻璃（`glass` + `mirror_glass`，双面 + `forceSinglePass`，每片仍只画一层，不透明度 0.5）、每片门扇一张 RGBA 顶点色网格。壳路径的绘制单元与程序化车相同（1 漆面 + 1 玻璃 + 4 门扇），`busMeshes` 仍是 20（内饰 2 / 外观 18 / 门扇 4）。
+
+- **门扇内表面**：改成「门框环 + 内侧玻璃」（外侧玻璃内凹 1 cm 不变），代价 +40 三角形（9,036 → 9,076）。
+
+- **加载失败不再重建车**：程序化车本身完整（门位与壳一致），只记 `shellState().error` 并 `console.warn`。
+
+- **按需导入**：`shell-glb.ts` 对 `bus-model` 改为 `import()`，加载器与只导入查询辅助函数的单测不再静态拉进整个车体模块。
+
+- **修掉的缺陷（目视核对才发现）**：烘焙时每个顶点写入 4 个分量（RGB + alpha），而漆面 / 玻璃几何体声明的是 3 分量属性，颜色流整体错位一格，整车渲染成渐变彩虹色。绘制调用、三角形数、GLB 请求数与全部浏览器门禁都不受影响，所以门禁全绿也没有暴露；是抓完证据帧目视核对才发现的。现在颜色只存 RGB、alpha 单独一条流，`geometryFrom` 断言两条流与顶点数一致——再错位会直接抛错并走已实现的失败路径退化为程序化车，而不是静默出彩虹。
+
+- **门禁**：`shell-option.test.ts`（查询解析）、`shell-glb.spec.ts` 4 例（默认挂壳 / `?shell=off` / 绘制调用 / 冷启动与失败回退）、`draw-budget.spec.ts`（含 `waitShell`）、`model-views.spec.ts`（遮罩隐藏后等壳就绪）。
+
+- **绘制调用**（默认路径，high 挂壳）：low follow **40**、low 最差 overview **78**（≤80）、high follow **90**（≤140）、high 最差 overview **141**（≤200）；内饰占比 17.62%，`errors: []`。上一版程序化车为 92 / 147。
+
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 69 文件 453 项通过；`w103-wide` / `ui-048` / `draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在本分支自己的开发服务器（源码入口，headless Chromium）上 **18/19** 通过——唯一失败是 `ui-048` A8（建筑标签必须来自 chunk OSM 名），本机竞态，与本次改动无关；单独重跑 `ui-048` **7/7** 通过。
+
+- **证据**：`docs/bus-realism-plan/evidence/after-p27-*.png`（high 档 15 帧：正交前 / 侧（车门侧、远侧、开门）/ 顶、车头正前 / 近景 / 侧前、车尾正后 / 近景 / 侧后、左侧、车顶俯视、跟车 1500 m、车厢内视）与 `after-p27-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，壳 `ready` 且 4 个节点齐全）。
+
+- **未闭合**：设计验收待 大肥鱼；封面 `public/cover.webp` 仍是程序化车帧；壳与程序化车仍有细节差异（程序化后视镜的琥珀色小灯、车顶深色小盒、车头灯壳高度差 8 cm）。
+
+## 未发布 · 真实化 Phase 2-6：接近角 / 离去角 9°/9°（裙边两端沿切线上收）
+
+**范围**：只改 K8 程序化车体悬长部分的下沿（裙边、底架、前后保险杠、门槛下青绿板）以及随之变化的审计与门禁；线路 / 站点 / 场景 / 行车数据不动，GLB 壳资产不动。
+
+- **公告值**：接近角 9°、离去角 9°（2026-12-06 核实，工信部公告页），已进 `K8_SPECS` 与 `K8_SPEC_SOURCES`。
+
+- **造型**（2026-12-06 决定）：裙边两端按 9° 上收，不保留 0.24 m 平直下沿加暗色底。切线取「与轮胎相切、与地面成 9°」的直线，`overhangLimitM(d, θ, R)` = `tanθ·d − R·(1/cosθ − 1)`：悬长末端（车头 d = 2.33 m、车尾 d = 3.16 m）的限值是 0.363 / 0.495 m，0.24 m 平直段最多离轴 1.534 m（`overhangFlatReachM`，已含余量）。所有悬长件下沿比切线高 `K8_OVERHANG_MARGIN_M = 3 mm` 余量，合并烘焙成 float32 后的舍入不会把顶点压到线下。原来的 0.24 m 平直下沿在悬长末端按同一个角度函数只量出约 5.94° / 4.37°。
+
+- **几何**：`skirtBottomAt(z)` = `max(0.24, 切线 + 3 mm)`，折点在 `frontKneeZ = 4.449 m` / `rearKneeZ = −3.619 m`；裙边（`addSkirt`）、底架与门槛下青绿板（`makeDoor`）都改成侧视轮廓沿 X 挤出的棱柱（`profilePanel`），不再用矩形盒拼。前保险杠下沿 0.37 m、后保险杠下沿 0.50 m（`ceil((限值 + 余量) × 100) / 100`），前后下唇（原 0.24–0.35 m）撤掉。
+
+- **审计**：`K8ModelAudit` 增加 `angles`（`approachDeg` / `departureDeg` 与前后限制点 `zM`、`yM`），`measureK8Bus` 逐顶点按切线量（车轮是 InstancedMesh、贴花与光晕带 `auditExclude`，都不参与）。实测：接近角 **9.076°**、离去角 **9.055°**（low / medium / high / ultra 四档一致），限制点 z = ±5.20 m、y = 0.3589 / 0.4904 m；包络 10.49 × 2.50 × 3.15 m、离地间隙 0.24 m 不变。
+
+- **门禁**：新增 `overhang-angles.test.ts`（四档 × 3 项 + 1 项自检 = 13 项）。逐顶点不低于 9° 切线（限值用测试内独立常量算）；实测角 ≥ 9° 且 ≤ 9.5°（不能靠把悬长整个切掉过关）；限制点落在悬长末端；审计读数存在；从地面向上的射线抽查（轴距内与轮拱旁 0.24 m、悬长里贴线、门槛板 0.30 m、保险杠下沿）。自检项把平直 0.24 m 裙边代进同一个角度函数必须 < 9°，否则这道门禁量不出问题。公告值 9° 与车轴位置写死在测试里，不从模型常量导入。
+
+- **合并件数与三角形**：静态件 `before` / `consumed` 由 low 143 / 129、medium 152 / 138、high 与 ultra 153 / 138 变为 low 141 / 127、medium 150 / 136、high 与 ultra 151 / 136（`bus-merge.test.ts` 的 `consumed ≥ 90` 不变），减少的是撤掉的前后下唇；`merged` 2、绘制单元 15（low）/ 16（非 low）不变；三角形数不变（low 8,298 / medium 11,334 / high 16,086 / ultra 16,234）。
+
+- **绘制调用**（Phase 2-6 落地时）：默认 follow low **40** / high **92**（≤140），最差 overview low **78**（≤80）/ high **147**（≤200）；内饰占比 17.62%。挂壳后的当前读数见文首 Phase 2-7。
+
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 69 文件 453 项通过；7 个浏览器规格在开发服务器（源码入口，headless Chromium）上通过（Phase 2-7 落地后为 18/19，唯一失败为 `ui-048` A8 本机竞态）。
+
+- **证据**：`docs/bus-realism-plan/evidence/after-p26-*.png`（high 档：正交开门侧 / 远侧 / 正视、车头正前 / 侧前 / 近景、车尾正后 / 侧后 / 近景、跟车 1500 m；low 档：正交侧视、正视）与 `after-p26-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，含 `angles` 9.076 / 9.055）。封面 `public/cover.webp` 未重拍（改动在车底，封面机位看不出来）。
+
+- **未闭合**：悬长下沿的具体形状（折点位置、有无导流槽 / 护板）没有公开照片或图纸核对；保险杠抬高后车头车尾下方露出深色底架与轮胎的观感待设计验收；GLB 壳已按同一 9° 下沿重做（Phase 2-7）。
 
 ## 未发布 · 真实化 Phase 2-5 第二步：K8「干线巴士涂装」
 
