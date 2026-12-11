@@ -154,6 +154,7 @@ test('the default path mounts the GLB at high/ultra only, with one request and t
   // 2. High mounts it: one request, four nodes, body bbox, 72° doors, kerb side, six wheels.
   await setQuality(page, 'high');
   await waitShellReady(page);
+  await expect(page.locator('[data-bus="shell-notice"]'), 'a mounted shell shows no failure notice').toBeHidden();
   const shell = await page.evaluate(() => ({ state: window.__CARRICK_BUS_SIM_AUDIT__.shellState(), audit: window.__CARRICK_BUS_SIM_AUDIT__.modelAudit() }));
   expect(shell.state.active && shell.state.ready, 'high mounts the shell').toBe(true);
   expect(shell.state.requests, 'exactly one GLB request').toBe(1);
@@ -347,6 +348,16 @@ test('a failed GLB keeps the procedural bus with no error and no stuck mask', as
     masked: window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked,
     running: window.__CARRICK_BUS_SIM_AUDIT__.getState().running,
   }));
+  // 0.11.2: the procedural bus is a complete fallback, so the game keeps running — but it says
+  // why the body changed instead of swapping skins silently.
+  const notice = page.locator('[data-bus="shell-notice"]');
+  await expect(notice, 'the shell failure is announced').toBeVisible();
+  await expect(notice, 'the notice names the fallback').toContainText('外壳模型未能加载');
+  await expect(notice, 'the notice says the bus is still drivable').toContainText('程序化车身');
+  const noticeText = await page.locator('[data-bus="shell-notice-text"]').textContent();
+  await page.screenshot({ path: join(evidenceDir, 'shell-failed-notice.png') });
+  await page.locator('[data-bus="shell-notice-close"]').click();
+  await expect(notice, 'the notice can be dismissed').toBeHidden();
   expect(failed.shell.ready, 'the failed shell is not mounted').toBe(false);
   expect(failed.shell.error, 'the failure is recorded for the audit').toBeTruthy();
   expect(failed.shell.requests, 'one failed GLB attempt').toBe(1);
@@ -360,5 +371,5 @@ test('a failed GLB keeps the procedural bus with no error and no stuck mask', as
   await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.setRunning(true));
   await page.waitForFunction(clock => window.__CARRICK_BUS_SIM_AUDIT__.getState().clockSeconds > clock + 0.5, before, { timeout: 30_000 });
   expect(errors, 'no page errors on fallback').toEqual([]);
-  writeFileSync(join(evidenceDir, 'shell-failed.json'), JSON.stringify(failed, null, 2));
+  writeFileSync(join(evidenceDir, 'shell-failed.json'), JSON.stringify({ ...failed, noticeText }, null, 2));
 });
