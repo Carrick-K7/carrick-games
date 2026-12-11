@@ -53,6 +53,10 @@ export const K8_MODEL = {
   frontOverhangM: K8_SPECS.frontOverhangM,
   /** 公告 3160 mm */
   rearOverhangM: K8_SPECS.rearOverhangM,
+  /** 公告接近角 9° */
+  approachAngleDeg: K8_SPECS.approachAngleDeg,
+  /** 公告离去角 9° */
+  departureAngleDeg: K8_SPECS.departureAngleDeg,
   /** 公告轮胎 275/70R22.5 的名义外径 0.9565 m / 2 */
   wheelRadiusM: K8_SPECS.tireOuterRadiusM,
   /** 轮拱开口直径（推定量自参考照片：轮拱内缘 / 轮胎外廓 ≈ 1.24）→ 1.24 × 0.9565 */
@@ -83,6 +87,39 @@ export const K8_MODEL = {
 
 const DOOR_SWING_RAD = K8_MODEL.doorSwingDeg * Math.PI / 180;
 
+/** 公告接近角 / 离去角（工信部公告 9°/9°）。 */
+export const K8_APPROACH_ANGLE_DEG = K8_MODEL.approachAngleDeg;
+export const K8_DEPARTURE_ANGLE_DEG = K8_MODEL.departureAngleDeg;
+
+/**
+ * 接近角 / 离去角的切线：与轮胎（半径 R、轮心高 R）相切、与地面成 angleDeg 的直线，在距车轴
+ * d 处的离地高度 y = tanθ·d − R·(1/cosθ − 1)。车轴之前 / 之后的任何车身点都不能低于它。
+ */
+export function overhangLimitM(distanceFromAxleM: number, angleDeg: number, radiusM = K8_MODEL.wheelRadiusM): number {
+  const rad = THREE.MathUtils.degToRad(angleDeg);
+  return Math.tan(rad) * distanceFromAxleM - radiusM * (1 / Math.cos(rad) - 1);
+}
+
+/**
+ * 过 (d, y) 且与轮胎相切的直线与地面的夹角（度）：φ + asin(R / L)，φ 为轮心到该点的方位角，
+ * L 为轮心到该点的距离。点在轮胎圆内（L ≤ R）时不限制，返回 90。
+ */
+export function overhangAngleDeg(distanceFromAxleM: number, heightM: number, radiusM = K8_MODEL.wheelRadiusM): number {
+  const dy = heightM - radiusM;
+  const length = Math.hypot(distanceFromAxleM, dy);
+  if (length <= radiusM) return 90;
+  return THREE.MathUtils.radToDeg(Math.atan2(dy, distanceFromAxleM) + Math.asin(radiusM / length));
+}
+
+/** 建模余量：悬长件下沿比 9° 切线高 3 mm，合并烘焙成 float32 后的舍入不会把顶点压到线下。 */
+export const K8_OVERHANG_MARGIN_M = 0.003;
+
+/** 裙边平直段（离地 skirtBottomM）最多能伸到离车轴多远：切线（+余量）升到 skirtBottomM 的地方。 */
+export function overhangFlatReachM(angleDeg: number, skirtBottomM: number, radiusM = K8_MODEL.wheelRadiusM): number {
+  const rad = THREE.MathUtils.degToRad(angleDeg);
+  return (skirtBottomM - K8_OVERHANG_MARGIN_M + radiusM * (1 / Math.cos(rad) - 1)) / Math.tan(rad);
+}
+
 export type K8Lights = K8Lamps;
 
 export interface K8BusModel {
@@ -96,7 +133,7 @@ export interface K8BusModel {
   axles: { frontZ: number; rearZ: number };
   lights: K8Lights;
   setDoors(front: number, middle: number): void;
-  /** 0.7.0: present only when the GLB shell is mounted at high/ultra. */
+  /** 0.9.x Phase 2-7: present when the GLB shell is mounted (the default skin at high/ultra). */
   shell?: ShellRig;
 }
 
@@ -119,6 +156,8 @@ export interface K8ModelAudit {
   dimensions: { lengthM: number; widthM: number; heightM: number; groundClearanceM: number };
   ratios: { lengthToWidth: number; heightToLength: number };
   axles: { wheelbaseM: number; frontOverhangM: number; rearOverhangM: number; frontAxleZ: number; rearAxleZ: number };
+  /** 接近 / 离去角（0.9.x Phase 2-6）：实测最小切线角（度）与限制它的车身点（车身坐标）。 */
+  angles: { approachDeg: number; departureDeg: number; approachLimit: { zM: number; yM: number } | null; departureLimit: { zM: number; yM: number } | null };
   wheel: { diameterM: number; radiusM: number; archOpeningM: number; archToDiameterRatio: number; diameterToHeightRatio: number };
   doors: { front: K8DoorAudit; middle: K8DoorAudit };
   windows: { bottomM: number; topM: number; bandM: number; bandToHeightRatio: number; pillarWidthM: number; pillarCount: number };
@@ -441,6 +480,9 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
     const pillars: THREE.Mesh[] = [];
     const localMatrix = new THREE.Matrix4();
     const transformed = new THREE.Box3();
+    // 接近 / 离去角：逐顶点量（切线与轮胎相切），限制点记下来供门禁与证据核对。
+    const angle = { approachDeg: 90, departureDeg: 90, approachLimit: null as { zM: number; yM: number } | null, departureLimit: null as { zM: number; yM: number } | null };
+    const vertex = new THREE.Vector3();
     model.root.traverse(object => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry) return;
@@ -464,6 +506,20 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
       bounds.union(transformed);
       if (!mesh.userData.clearanceExclude) clearanceBounds.union(transformed);
       if (mesh.userData.windowBand) windowBounds.union(transformed);
+      const position = mesh.geometry.getAttribute('position');
+      for (let index = 0; index < position.count; index++) {
+        vertex.fromBufferAttribute(position, index).applyMatrix4(localMatrix);
+        const frontDistance = vertex.z - model.axles.frontZ;
+        if (frontDistance > 0) {
+          const deg = overhangAngleDeg(frontDistance, vertex.y);
+          if (deg < angle.approachDeg) { angle.approachDeg = deg; angle.approachLimit = { zM: vertex.z, yM: vertex.y }; }
+        }
+        const rearDistance = model.axles.rearZ - vertex.z;
+        if (rearDistance > 0) {
+          const deg = overhangAngleDeg(rearDistance, vertex.y);
+          if (deg < angle.departureDeg) { angle.departureDeg = deg; angle.departureLimit = { zM: vertex.z, yM: vertex.y }; }
+        }
+      }
     });
 
     const lengthM = bounds.max.z - bounds.min.z;
@@ -539,8 +595,13 @@ export function measureK8Bus(model: K8BusModel): K8ModelAudit {
         frontCornerRadiusM: auditNumber(Number(found.frontFascia?.userData.fascia?.cornerRadiusM)),
         rearCornerRadiusM: auditNumber(Number(found.rearFascia?.userData.fascia?.cornerRadiusM)),
       },
+      angles: {
+        approachDeg: auditNumber(angle.approachDeg, 3), departureDeg: auditNumber(angle.departureDeg, 3),
+        approachLimit: angle.approachLimit ? { zM: auditNumber(angle.approachLimit.zM), yM: auditNumber(angle.approachLimit.yM) } : null,
+        departureLimit: angle.departureLimit ? { zM: auditNumber(angle.departureLimit.zM), yM: auditNumber(angle.departureLimit.yM) } : null,
+      },
       measurement: {
-        method: 'Mesh 包围盒（车体坐标，车高自地面 y=0 起算，离地间隙取挡泥板以外的最低点；前挡按玻璃平面 z/y 跨度反算倾角，轮径取轮胎圆柱 radiusTop×2，轮拱取圆环 radius+tube 外径）',
+        method: 'Mesh 包围盒（车体坐标，车高自地面 y=0 起算，离地间隙取挡泥板以外的最低点；前挡按玻璃平面 z/y 跨度反算倾角，轮径取轮胎圆柱 radiusTop×2，轮拱取圆环 radius+tube 外径；接近/离去角逐顶点按与轮胎相切的切线量，车轮、贴花、后视镜除外）',
         excluded: ['文字/车牌贴花', '后视镜', '挡泥板（仅离地间隙）'], unit: 'm',
       },
     };
@@ -917,6 +978,28 @@ function leafMaterial(quality: QualityLevel) {
   return created;
 }
 
+/**
+ * 0.9.x Phase 2-7：GLB 壳用的三张共享材质。漆面是 paint 桶材质的克隆并改成双面（壳是单层蒙皮，
+ * 从车厢里看也要有墙）；玻璃是玻璃桶材质的克隆并改成双面单通道（壳的玻璃是单片，从车外看得到
+ * 远侧车窗、从车内看得到近侧车窗，每片仍只画一层）；门扇是实体，沿用程序化门叶材质。克隆只改
+ * side / forceSinglePass，程序化车自己的桶材质不受影响。
+ */
+const shellMaterialCache = new Map<QualityLevel, { paint: THREE.Material; glass: THREE.Material; leaf: THREE.Material }>();
+export function k8ShellMaterials(quality: QualityLevel): { paint: THREE.Material; glass: THREE.Material; leaf: THREE.Material } {
+  const cached = shellMaterialCache.get(quality);
+  if (cached) return cached;
+  const paint = classMaterial('paint', quality).clone();
+  paint.side = THREE.DoubleSide;
+  paint.userData.shared = true;
+  const glass = glassBucketMaterial(quality).clone();
+  glass.side = THREE.DoubleSide;
+  glass.forceSinglePass = true;
+  glass.userData.shared = true;
+  const created = { paint, glass, leaf: leafMaterial(quality) };
+  shellMaterialCache.set(quality, created);
+  return created;
+}
+
 function mergeLeafParts(leaf: THREE.Group, quality: QualityLevel) {
   leaf.updateMatrixWorld(true);
   const toLeaf = new THREE.Matrix4().copy(leaf.matrixWorld).invert();
@@ -996,8 +1079,7 @@ function mergeTexturedDecals(body: THREE.Group) {
   return merged;
 }
 
-export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options: { shell?: boolean } = {}): K8BusModel {
-  const shell = options.shell === true;
+export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusModel {
   const lineName = livery.lineName ?? 'M288';
   const sideText = `${lineName}  ${livery.sideFrom ?? '坂田'} ↔ ${livery.sideTo ?? '文澜'}`;
   const plateText = `粤B·${livery.plate ?? K8_PLATE}`;
@@ -1036,12 +1118,11 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
 
   // ---- 底架：0.9.x 二踏结构把下沿抬到裙边离地间隙 0.24 m（厂家资料），顶面伸进主地板 1 cm；
   //      宽度收到 1.8 m，两侧不伸进车门踏步井 ----
-  body.add(box(1.8, 0.36, 9.9, dark, quality, { y: 0.42 }));
+  // 底架在 9° 切线轮廓（skirtBottomAt / profilePanel）定义之后创建，见下。
   // ---- 侧墙：白腰带 + 玻璃带 + 蓝裙边；右侧留前门/中门两个真开洞 ----
-  // 0.7.0 GLB shell: the accepted Blender layout is front door centre +1.60 / middle -0.75
-  // (2.35 m apart). The procedural bus keeps its 0.4.x layout unless the shell is mounted.
-  const frontDoorCenter = shell ? 1.60 : 4.15, frontDoorWidth = K8_MODEL.frontDoorWidthM;
-  const middleDoorCenter = shell ? -0.75 : -0.7, middleDoorWidth = shell ? 1.40 : K8_MODEL.middleDoorWidthM;
+  // 0.9.x Phase 2-7：门位与 GLB 壳一致（前门中心 +4.15 / 中门 −0.70，净宽 1.10 / 1.35）。
+  const frontDoorCenter = 4.15, frontDoorWidth = K8_MODEL.frontDoorWidthM;
+  const middleDoorCenter = -0.7, middleDoorWidth = K8_MODEL.middleDoorWidthM;
   const frontDoorStart = frontDoorCenter - frontDoorWidth / 2, frontDoorEnd = frontDoorCenter + frontDoorWidth / 2;
   const middleDoorStart = middleDoorCenter - middleDoorWidth / 2, middleDoorEnd = middleDoorCenter + middleDoorWidth / 2;
   // 0.4.2: the door side (-X, right of the bus) is the segmented wall; the far
@@ -1057,6 +1138,34 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   const windowBottom = K8_MODEL.windowBottomM, windowTop = K8_MODEL.windowTopM; // 1.54–2.58
   const windowBand = windowTop - windowBottom;                       // 1.04
   const roofBottom = 2.66, roofTop = 2.98;
+  // ---- 0.9.x Phase 2-6 接近 / 离去角 9°/9°（公告）：车轴之前 / 之后的任何车身点都不能低于与轮胎
+  //      相切的 9° 切线。裙边、底架与门槛下板的下沿从 0.24 m 起沿切线上收（+3 mm 余量）。----
+  const skirtBottomAt = (z: number): number => {
+    const front = z > frontAxleZ ? overhangLimitM(z - frontAxleZ, K8_APPROACH_ANGLE_DEG) : -Infinity;
+    const rear = z < rearAxleZ ? overhangLimitM(rearAxleZ - z, K8_DEPARTURE_ANGLE_DEG) : -Infinity;
+    return Math.max(skirtBottom, front + K8_OVERHANG_MARGIN_M, rear + K8_OVERHANG_MARGIN_M);
+  };
+  const frontKneeZ = frontAxleZ + overhangFlatReachM(K8_APPROACH_ANGLE_DEG, skirtBottom);
+  const rearKneeZ = rearAxleZ - overhangFlatReachM(K8_DEPARTURE_ANGLE_DEG, skirtBottom);
+  /** 侧视轮廓（车身 z–y 平面）沿 X 挤出 depth：下沿走 skirtBottomAt（+lift），上沿 top，外表面在 xOuter。 */
+  const profilePanel = (zFrom: number, zTo: number, top: number, depth: number, xOuter: number, colour: number, lift = 0): THREE.Mesh => {
+    const breaks = [zFrom, zTo];
+    for (const knee of [frontKneeZ, rearKneeZ]) if (knee > zFrom + 1e-6 && knee < zTo - 1e-6) breaks.push(knee);
+    breaks.sort((left, right) => left - right);
+    const shape = new THREE.Shape();
+    shape.moveTo(breaks[0], skirtBottomAt(breaks[0]) + lift);
+    for (const z of breaks.slice(1)) shape.lineTo(z, skirtBottomAt(z) + lift);
+    shape.lineTo(zTo, top);
+    shape.lineTo(zFrom, top);
+    shape.closePath();
+    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), material(colour, quality));
+    // 局部 X → 车身 Z，局部 Y → 车身 Y，挤出方向（局部 +Z）→ 车身 -X（与轮拱补板同一套朝向）。
+    mesh.rotation.y = -Math.PI / 2;
+    mesh.position.set(xOuter, 0, 0);
+    return mesh;
+  };
+  // 底架：下沿跟着 9° 切线走（原为 0.24–0.60 m 的整块），顶面伸进主地板 1 cm；宽 1.8 m，不伸进踏步井。
+  body.add(profilePanel(-4.95, 4.95, 0.60, 1.8, 0.9, dark));
   const pillarWidth = K8_MODEL.windowPillarM;
 
   const addWall = (side: 1 | -1, zFrom: number, zTo: number) => {
@@ -1080,9 +1189,9 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     for (const edge of [zFrom + 0.035, zTo - 0.035]) body.add(box(0.028, windowBand, 0.07, dark, quality, { x: side * (wallHalf - 0.014), y: (windowBottom + windowTop) / 2, z: edge }));
   };
   const addSkirt = (side: 1 | -1, zFrom: number, zTo: number) => {
-    const len = zTo - zFrom;
-    if (len <= 0.02) return;
-    body.add(box(0.05, beltBottom - skirtBottom, len, teal, quality, { x: side * (wallHalf - 0.025), y: (skirtBottom + beltBottom) / 2, z: (zFrom + zTo) / 2 }));
+    if (zTo - zFrom <= 0.02) return;
+    // 下沿按 9° 切线上收（见 skirtBottomAt）；外表面与墙面同在 wallHalf。
+    body.add(profilePanel(zFrom, zTo, beltBottom, 0.05, side > 0 ? wallHalf : -wallHalf + 0.05, teal));
   };
 
   addWall(1, -wallEnd, wallEnd);
@@ -1171,9 +1280,13 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     body.add(frontTurn); lampParts.frontTurn[key] = frontTurn;
     body.add(box(0.08, 0.06, 0.003, red, quality, { x: side * 1.08, y: 0.55, z: 5.2435, emissive: 0x2a0504 }));
   }
-  const frontBumper = rounded(2.5, 0.46, 0.14, 0.08, teal, quality, { y: 0.50, z: 5.175 });
+  // 保险杠下沿：9° 切线（+余量）在保险杠外表面处的限值，向上取整到厘米（low/medium 档是直角盒，
+  // 外表面下棱就是最低点；high/ultra 的圆角只会更高）。
+  const bumperTop = 0.73;
+  const frontBumperBottom = Math.ceil((overhangLimitM(halfLength - frontAxleZ, K8_APPROACH_ANGLE_DEG) + K8_OVERHANG_MARGIN_M) * 100) / 100;
+  const frontBumper = rounded(2.5, bumperTop - frontBumperBottom, 0.14, 0.08, teal, quality, { y: (bumperTop + frontBumperBottom) / 2, z: 5.175 });
   body.add(frontBumper);
-  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: 5.21 }));   // 下唇 0.24–0.35，不低于裙边
+  // 下唇（原 0.24–0.35 m）低于 9° 切线在车头的限值 0.366 m，Phase 2-6 撤掉；保险杠下沿按切线上收。
   for (let slat = 0; slat < 3; slat++) body.add(box(1.3, 0.03, 0.003, dark, quality, { y: 0.60 + slat * 0.07, z: 5.2435 }));
   // 0.9.x Phase 2-5 无商标涂装：原「BYD」厂标贴花撤掉了，车头车尾都不带真实厂标。
   // 大型车号牌 440 × 220 mm（公告不含号牌尺寸，按号牌规格）；画布收窄到 320 px，字形不被压扁。
@@ -1238,9 +1351,10 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // 格栅条外表面原来正好落在 −5.241 m：Phase 2-5 第一步把尾围板内收 4 mm 之后两者共面，
   // 会互相遮挡；外移 2 mm 打破共面（仍在外廓 −5.245 m 以内）。
   for (let slat = 0; slat < 4; slat++) body.add(box(1.5, 0.04, 0.02, dark, quality, { y: 1.22 + slat * 0.1, z: -5.233 }));
-  const rearBumper = rounded(2.5, 0.46, 0.14, 0.08, teal, quality, { y: 0.50, z: -5.175 });
+  const rearBumperBottom = Math.ceil((overhangLimitM(K8_MODEL.rearOverhangM, K8_DEPARTURE_ANGLE_DEG) + K8_OVERHANG_MARGIN_M) * 100) / 100;
+  const rearBumper = rounded(2.5, bumperTop - rearBumperBottom, 0.14, 0.08, teal, quality, { y: (bumperTop + rearBumperBottom) / 2, z: -5.175 });
   body.add(rearBumper);
-  body.add(box(2.3, 0.11, 0.06, dark, quality, { y: 0.295, z: -5.21 }));  // 下唇 0.24–0.35，不低于裙边
+  // 下唇（原 0.24–0.35 m）低于 9° 切线在车尾的限值 0.498 m，Phase 2-6 撤掉；保险杠下沿按切线上收。
   const rearPlate = textPlane(plateText, 0.44, 0.22, '#17202a', '#f2d36b', 56, 320);
   rearPlate.mesh.rotation.y = Math.PI; rearPlate.mesh.position.set(0, 0.62, -5.2455); body.add(rearPlate.mesh);
 
@@ -1398,7 +1512,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     const makeLeaf = (pivotZ: number, toward: 1 | -1) => {
       const hinge = new THREE.Group(); hinge.position.set(doorSide * (wallHalf - 0.062), 0, pivotZ);
       const panel = new THREE.Group(); panel.position.z = toward * leafWidth / 2;
-      panel.add(box(0.04, 0.64, leafWidth - 0.02, shell ? 0x2f7a4a : teal, quality, { y: threshold + 0.32 }));
+      panel.add(box(0.04, 0.64, leafWidth - 0.02, teal, quality, { y: threshold + 0.32 }));
       panel.add(box(0.04, 0.10, leafWidth, teal, quality, { y: threshold + 0.69 }));
       const leafGlass = box(0.03, 1.20, leafWidth - 0.06, glass, quality, { y: threshold + 1.27, metalness: 0.5, roughness: 0.14 });
       leafGlass.material = glassMaterial(glass, quality);   // Phase 2-4：门叶合并时按顶点透明度烘进去，不另加网格
@@ -1419,7 +1533,8 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
     }
     // 门楣在车窗带的高度里（2.34–2.58 m），与门框立柱同属黑色车窗带（照片：车门四周是黑框）。
     body.add(box(0.09, 0.24, opening, dark, quality, { x: doorSide * (wallHalf - 0.045), y: threshold + doorHeight + 0.12, z: center }));
-    body.add(box(0.08, 0.12, opening, teal, quality, { x: doorSide * (wallHalf - 0.04), y: 0.31, z: center }));
+    // 门槛下的青绿板：下沿跟着裙边走（高 1 cm），前门在悬长里所以要按 9° 切线上收。
+    body.add(profilePanel(center - opening / 2, center + opening / 2, threshold + 0.03, 0.08, -wallHalf + 0.08, teal, 0.01));
     body.add(box(0.05, 0.05, 0.2, amber, quality, { x: doorSide * (wallHalf - 0.025), y: 2.56, z: center, emissive: 0x3a2408 }));
     // 不锈钢门槛（一级踏步面 = 0.34 m）；0.9.x 起内缘伸到门内立面底下（x = -0.908）。
     body.add(box(0.34, 0.04, opening - 0.08, silver, quality, { x: doorSide * (wallHalf - 0.17), y: threshold - 0.02, z: center }));
@@ -1443,7 +1558,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // ---- 0.4.5 车厢内饰；0.9.x Phase 2-2 改成二踏结构 + 原厂 31 座 ----
   addCabinInterior(body, quality, {
     doorZones: [[frontDoorStart, frontDoorEnd], [middleDoorStart, middleDoorEnd]],
-    deckFrontZ: shell ? -1.48 : -1.40,
+    deckFrontZ: -1.40,
     frontAxleZ,
     archHalf,
   });
@@ -1452,7 +1567,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}, options
   // 所以线路字也改成白字、无底色；运营商标志与「MAIN-LINE 干线」字样按无商标口径不做。
   const decalProud = 0.002;
   const rightSide = textPlane(sideText, 1.85, 0.26, '#f4f8fb', null, 44);
-  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + decalProud, 1.27, shell ? -3.55 : 2.35); body.add(rightSide.mesh);
+  rightSide.mesh.rotation.y = Math.PI / 2; rightSide.mesh.position.set(wallHalf + decalProud, 1.27, 2.35); body.add(rightSide.mesh);
   // 0.4.2: the line decal on the door side sits between the two doors, so it cannot
   // float across the front-door opening now that the doors moved to -X.
   const leftSide = textPlane(sideText, 1.85, 0.26, '#f4f8fb', null, 44);

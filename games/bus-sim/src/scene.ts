@@ -322,7 +322,7 @@ export class BusScene {
   constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean; loadingLabel?: string } = {}) {
     this.loadingLabel = options.loadingLabel;
     this.quality = options.quality ?? detectDefaultQuality();
-    this.shellRequested = options.shell === true;
+    this.shellRequested = options.shell !== false;   // 0.9.x Phase 2-7：默认挂 GLB 壳（仍限 high/ultra）
     startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
     this.lodMode = options.lod === 'legacy' ? 'legacy' : 'layered';
@@ -415,7 +415,7 @@ export class BusScene {
       sideTo: shortStopName(lastStop.name),
       // 车牌不随线路变：buildK8Bus 用固定的虚构号段 K8_PLATE（粤B·58207D）。
     };
-    this.bus = buildK8Bus(this.quality, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
+    this.bus = buildK8Bus(this.quality, this.livery); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
     this.ensureShell();
     // 0.4.5: the 皇庭广场 架空层 terminal replaces the generic start apron on that line.
     if (this.terminalLayoutData) {
@@ -1350,7 +1350,7 @@ export class BusScene {
     };
   }
 
-  /** 0.8.2: the GLB shell is opt-in (`?shell=glb`) and still only high/ultra. */
+  /** 0.9.x Phase 2-7: the GLB shell is the default skin (`?shell=off` opts out), still only high/ultra. */
   private shellActive(): boolean {
     return this.shellRequested && (this.quality === 'high' || this.quality === 'ultra');
   }
@@ -1366,29 +1366,21 @@ export class BusScene {
     this.shellLoading = true;
     this.shellRequests += 1;
     const startedAt = performance.now();
-    void loadShellGlb(this.shellUrl()).then(rig => {
+    void loadShellGlb(this.shellUrl(), this.quality).then(rig => {
       this.shellRig = rig;
-      if (!this.disposed && this.shellActive()) applyShellToModel(this.bus, rig);
+      if (!this.disposed && this.shellActive()) {
+        applyShellToModel(this.bus, rig);
+        setShadow(this.bus.root, this.shadowsOn);   // 烘焙出来的壳网格是新的，阴影标记要跟着补上
+      }
     }).catch(error => {
       this.shellError = error instanceof Error ? error.message : String(error);
       console.warn('K8 GLB shell', error);
-      // 0.7.4: a failed shell must fall back to the accepted procedural bus. The stand-in
-      // built for the shell has the shell door openings, so rebuild rather than keep it.
-      this.restoreProceduralBus();
+      // 0.9.x Phase 2-7：程序化车本身就是完整的（门位与壳一致），加载失败就保持它不动，
+      // 只把错误记进审计钩子。
     }).finally(() => {
       this.shellLoadMs = Math.round(performance.now() - startedAt);
       this.shellLoading = false;
     });
-  }
-
-  /** Undo the shell-layout stand-in after a failed GLB load (never touches a live shell). */
-  private restoreProceduralBus(): void {
-    if (this.disposed || !this.shellActive() || this.bus.shell) return;
-    this.scene.remove(this.bus.root);
-    disposeObject(this.bus.root);
-    this.bus = buildK8Bus(this.quality, this.livery);
-    this.scene.add(this.bus.root);
-    setShadow(this.bus.root, this.shadowsOn);
   }
 
   /** 0.7.0 QA: drive the shell door hinges directly (the frame loop calls the same path). */
@@ -2962,9 +2954,12 @@ export class BusScene {
     this.stream.dispose();
     if (this.bus.shell) this.bus.shell.root.removeFromParent();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
-    this.bus = buildK8Bus(level, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root);
+    this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
     setShadow(this.bus.root, this.shadowsOn);
-    if (this.shellRig && this.shellActive()) applyShellToModel(this.bus, this.shellRig); else this.ensureShell();
+    if (this.shellRig && this.shellActive()) {
+      applyShellToModel(this.bus, this.shellRig);
+      setShadow(this.bus.root, this.shadowsOn);
+    } else this.ensureShell();
     this.rebuildWorld();
     this.applyQualitySettings();
     this.stream = this.makeStream(error => console.warn('chunk load', error));

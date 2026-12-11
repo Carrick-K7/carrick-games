@@ -187,6 +187,12 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
     return Number.isFinite(firstRoadFrameAt);
   }, { timeout: 120_000 });
   await expect(page.locator('[data-bus="loading-mask"]')).toBeHidden();
+  // 0.9.x Phase 2-7: at high/ultra the GLB shell swaps in asynchronously; the proof frames must
+  // not straddle that swap, or the byte-stability check below would compare two skins.
+  await page.waitForFunction(() => {
+    const state = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { shellState?: () => { active: boolean; ready: boolean } } }).__CARRICK_BUS_SIM_AUDIT__?.shellState?.();
+    return !state || !state.active || state.ready;
+  }, undefined, { timeout: 120_000 });
   await page.waitForTimeout(150);
 
   const audit = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.modelAudit()!);
