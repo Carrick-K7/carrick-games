@@ -97,7 +97,11 @@ describe('North brook through the estate holes, grazed valleys and county horizo
     const sources=[...legacy,...grass,...ground,...water,near.water];const points:[string,number,number,number,number[],number[]][]=[
       ['bridge',0,1.73,-38,[-45,-49,-53,-61,-69,-85],[67,72,79,85,94,104]],
       ['north bank',-4.6,1.65,-44.2,[-45,-48,-52,-60,-75],[67,72,83,92,98]],
-      ['south bank',19.62,1.65,-33,[-45,-53,-60,-69],[67,72,78,83,103]],
+      // The south bank station stands just east of the bridge. The meandering
+      // course now carries the creek's westward continuation behind the
+      // bridge's own railing from further east, so the eye has to stand near
+      // the bridge to see the brook leave the property in BOTH directions.
+      ['south bank',12,1.65,-33,[-45,-53,-60,-69],[67,72,78,83,103]],
       ['roof',-16.5,8.85,-11.7,[-45,-54,-62,-84,-107],[67,76,89,110,129]],
     ];
     for(const [i,xs] of [[3,[-150,-75,98,145,240,330]],[6,[160,230,360,490,680,800,900]]] as const){const v=VILLA_FLIGHT_SCENIC[i]!;points.push([`flight leg ${i}`,v.x,v.y+1.875,v.z,[...xs.slice(0,3)],[...xs.slice(3)]]);}

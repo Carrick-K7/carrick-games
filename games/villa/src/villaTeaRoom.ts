@@ -14,6 +14,12 @@ export const VILLA_TEA_ROOM_ANCHORS = {
   'tea-service': { x: TEA_TABLE.x + .40, y: TEA_TABLE.trayTop + .15, z: TEA_TABLE.z + .17 },
 } as const;
 export type TeaRoomTarget = keyof typeof VILLA_TEA_ROOM_ANCHORS;
+/** The three guest places at the tea table. Sitting at one of them is what
+ * turns the standing service into a seated tasting. */
+export const TEA_ROOM_SEATS = ['stool-tea-1', 'stool-tea-2', 'stool-tea-3'] as const;
+export function isTeaRoomSeat(id: string | null | undefined): boolean {
+  return !!id && (TEA_ROOM_SEATS as readonly string[]).includes(id);
+}
 export type TeaRoomAction = 'select' | 'brew' | 'pour' | 'drink' | 'busy';
 export type TeaRoomPhase = 'idle' | 'steeping' | 'infused' | 'pouring' | 'served' | 'drinking';
 export interface TeaRoomState { leaf: string | null; phase: TeaRoomPhase; elapsed: number }
@@ -53,7 +59,7 @@ const both = (name: string, zh: string) => ({ name, zh });
 export function teaRoomPrompt(state: TeaRoomState, target: TeaRoomTarget) {
   if (target === 'tea-cabinet') return state.phase === 'idle' ? both('Choose tea leaves', '开茶柜选茶') : both('Finish the tea at the table', '请先品完茶席上的茶');
   const recipe = teaLeaf(state.leaf);
-  if (!recipe) return both('Choose leaves at the tea cabinet', '先去茶柜选一款茶');
+  if (!recipe) return both('Take tea from the caddy', '从茶罐取茶');
   switch (state.phase) {
     case 'idle': return both(`Brew ${recipe.name} · ${recipe.celsius}°C`, `冲泡${recipe.zh} · ${recipe.celsius}°C`);
     case 'steeping': {
@@ -69,8 +75,8 @@ export function teaRoomPrompt(state: TeaRoomState, target: TeaRoomTarget) {
 export function teaRoomFeedback(state: TeaRoomState, action: TeaRoomAction | 'chosen' | 'infused' | 'served' | 'finished', zh: boolean): string {
   const t = teaLeaf(state.leaf);
   switch (action) {
-    case 'select': return zh ? '先到东墙的茶柜取茶。' : 'Choose leaves from the cabinet on the east wall.';
-    case 'chosen': return t ? (zh ? `${t.zh}已备好。到矮茶桌冲泡。` : `${t.name} measured out. Brew it at the low table.`) : '';
+    case 'select': return zh ? '先挑一罐茶，茶叶就装进茶桌上的茶罐。' : 'Choose a caddy; the leaves go into the caddy on the tea table.';
+    case 'chosen': return t ? (zh ? `已从茶罐取出${t.zh}。到茶席冲泡。` : `Took ${t.name} from the caddy. Brew it at the low table.`) : '';
     case 'brew': return t ? (zh ? `${t.celsius}°C 注水，浸泡 ${teaSteepSeconds(t)} 游戏秒。` : `Water at ${t.celsius}°C. Steep for ${teaSteepSeconds(t)} game seconds.`) : '';
     case 'infused': return zh ? '茶已泡好，可以出汤。' : 'The infusion is ready to pour.';
     case 'pour': return t ? (zh ? `${t.liquorZh}的茶汤正流入杯中。` : `${t.liquor} liquor is pouring into the cup.`) : '';

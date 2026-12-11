@@ -94,19 +94,19 @@ describe('close-range residential fittings, interrogated as visitor-visible tria
 
   it('carries the refrigerator shelf bins and gasket with each door while exposing stocked shelves behind them', () => {
     const scene = make(), fridge = createVillaFridge(scene), state = createVillaWardrobes(), g = scene.getObjectByName('Kitchen/fridge-door-chill')!;
-    const targets = meshes(g), mid = -(F.width - .03) / 2;
+    const targets = meshes(g), mid = -(F.width / 2 - .009) / 2;
     for (const p of [0, .53, 1]) {
       state.wardrobes[F.id].progress = p; fridge.update(state); scene.updateMatrixWorld(true);
       // Empty vertical space inside an actual pocket, then its thin floor, not a block.
-      const from = g.localToWorld(v(mid + .047, -.116, -.096));
-      const h = hit(from, g.localToWorld(v(mid + .047, -.26, -.096)), targets);
-      expect(g.worldToLocal(h.point).y).toBeCloseTo(-.223, 4);
-      const retainer = hit(g.localToWorld(v(mid + .047, -.163, -.212)), g.localToWorld(v(mid + .047, -.163, -.090)), targets);
+      const from = g.localToWorld(v(mid + .047, -.500, -.096));
+      const h = hit(from, g.localToWorld(v(mid + .047, -.660, -.096)), targets);
+      expect(g.worldToLocal(h.point).y).toBeCloseTo(-.613, 4);
+      const retainer = hit(g.localToWorld(v(mid + .047, -.553, -.212)), g.localToWorld(v(mid + .047, -.553, -.090)), targets);
       expect(g.worldToLocal(retainer.point).z).toBeLessThan(-.158);
-      const gasket = hit(g.localToWorld(v(mid + .351, .014, -.10)), g.localToWorld(v(mid + .351, .014, -.010)), targets);
+      const gasket = hit(g.localToWorld(v(mid + .165, .014, -.10)), g.localToWorld(v(mid + .165, .014, -.010)), targets);
       expect(gasket.distance).toBeLessThan(.071);
     }
-    const bottles = meshes(fridge.root), x = F.x - .21, y = F.y + 1.529;
+    const bottles = meshes(fridge.root), x = F.x + .071, y = F.y + 1.529;
     const stock = hit(v(x, y, F.z + .44), v(x, y, F.z - .30), bottles);
     expect(stock.point.z - F.z).toBeGreaterThan(-.18); expect(stock.point.z - F.z).toBeLessThan(-.13);
   });
@@ -167,12 +167,12 @@ describe('close-range residential fittings, interrogated as visitor-visible tria
     const local = (x: number, y: number, z: number) => car.localToWorld(v(x, y, z));
     lift.update(e); s.updateMatrixWorld(true);
     const labels = all.filter(m => m.material instanceof THREE.MeshBasicMaterial && m.material.map);
-    const legend = hit(local(.823, 1.335, -5.32), local(.823, 1.335, -5.14), labels);
+    const legend = hit(local(1.223, 1.335, -5.32), local(1.223, 1.335, -5.14), labels);
     const pixel = [legend.uv!.x * 256, (1 - legend.uv!.y) * 256], glyph = glyphs.find(([text]) => text === '3')!;
     expect(pixel[0]).toBeCloseTo(glyph[1], 3); expect(pixel[1]).toBeCloseTo(glyph[2], 3);
     const through = hit(local(0, 1.02, -7.35), local(.75, 1.02, -7.35), all); expect(through).toBeUndefined();
     const hand = hit(local(0, 1.02, -7.20), local(0, 1.02, -7.37), all); expect(hand.point.z - (E.centerZ + 6.3)).toBeCloseTo(-7.27, 2);
-    const vent = hit(local(.66, 2.30, -6.67), local(.66, 2.45, -6.67), all), ceiling = hit(local(.66, 2.30, -6.695), local(.66, 2.45, -6.695), all);
+    const vent = hit(local(1.06, 2.30, -6.67), local(1.06, 2.45, -6.67), all), ceiling = hit(local(1.06, 2.30, -6.695), local(1.06, 2.45, -6.695), all);
     expect(vent.point.y - ceiling.point.y).toBeGreaterThan(.07);
     const leaves = meshes(s).filter(m => m.parent?.name.includes('-door-') && m.parent.name.includes('landing-0'));
     const testGate = () => hit(v(E.centerX + .12, 1.55, E.frontZ + .4), v(E.centerX + .12, 1.55, E.frontZ - .2), leaves);

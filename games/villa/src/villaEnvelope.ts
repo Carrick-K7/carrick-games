@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, slabFaces, type Section } from './villaArchitecturalStock.js';
 import { courseSurface } from './villaFloorFinish.js';
-import { faceInteriorWalls, fitRoomLining, putInteriorFloor, roomFinishes } from './villaRoomLining.js';
+import { faceInteriorWalls, fitCeiling, fitRoomLining, putInteriorFloor, roomFinishes, tintGeometry } from './villaRoomLining.js';
 import { dressedCourses, dressTimber, exteriorTimber, stoneTint, sample01 } from './villaWeatheredFinish.js';
 import { exteriorPane, fitExteriorGlass, flashedRoof } from './villaExteriorBuildEnvelope.js';
 import { VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaMaterial, type VillaWallSpan } from './villaWorld.js';
@@ -51,7 +51,7 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces) {
       const soffit=slabFaces(v.x,v.y,v.z,v.w,v.h,v.d,true);
       if(v.assembly==='storey-slab'){
         const uv=soffit.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2.5,uv.getY(i)*2.5);
-        shell.geometry(soffit,interior.ceiling);
+        shell.geometry(tintGeometry(soffit,[1,1,1]),interior.ceiling);
       }else shell.geometry(soffit,underside);
       if(timber) putInteriorFloor(shell,v,top,interior);
       else {
@@ -164,8 +164,9 @@ export function createVillaEnvelope(parent: THREE.Object3D, m: VillaSurfaces) {
   // remodelling its open plan. Keep the authored light and all walking/door clearances below it.
   for (let i=0;i<13;i++) {
     const x=19.40+i*.52;
-    shell.geometry(millSection('z',6.55,[[-.031,0],[.031,0],[.031,-.065],[.022,-.078],[-.02,-.078],[-.031,-.066]]),ash,[x,6.993,-5.02]);
+    shell.geometry(millSection('z',6.55,[[-.031,0],[.031,0],[.031,-.065],[.022,-.078],[-.02,-.078],[-.031,-.066]]),ash,[x,6.893,-5.02]);
   }
   fitRoomLining(shell,interior);
+  fitCeiling(shell,interior);
   shell.finish(); return shell.root;
 }

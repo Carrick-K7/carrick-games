@@ -41,6 +41,35 @@ export const VILLA_LANDING_SHELVES: Readonly<Record<LandingShelfId, LandingShelf
     ],
   },
 };
+
+export interface GalleryShelf {
+  id: string; x: number; z: number; yaw: number; width: number; depth: number; edition: number;
+}
+/** The gallery's own presses, two runs against its solid walls. The east run
+ *  stands on the bath wall (z=1) and the west run on the room wall (x=-4);
+ *  both stop short of every opening, the landing pair's reading apron and the
+ *  resident walking line, and neither stands in front of a window. */
+export const VILLA_GALLERY_SHELVES: readonly GalleryShelf[] = [
+  // east run: the bath wall of the gallery, fronts facing the walking route
+  { id: 'gallery-east-1', x: 9.830, z: 1.297, yaw: 0, width: 1.46, depth: .43, edition: 8 },
+  { id: 'gallery-east-2', x: 11.410, z: 1.297, yaw: 0, width: 1.46, depth: .43, edition: 9 },
+  { id: 'gallery-east-3', x: 12.990, z: 1.297, yaw: 0, width: 1.46, depth: .43, edition: 10 },
+  { id: 'gallery-east-4', x: 14.570, z: 1.297, yaw: 0, width: 1.46, depth: .43, edition: 11 },
+  { id: 'gallery-east-5', x: 16.150, z: 1.297, yaw: 0, width: 1.46, depth: .43, edition: 12 },
+  // west run: the room wall of the gallery, split by the guest and ensuite doors
+  { id: 'gallery-west-1', x: -3.703, z: -17.445, yaw: Math.PI / 2, width: 1.20, depth: .43, edition: 13 },
+  { id: 'gallery-west-2', x: -3.703, z: -12.460, yaw: Math.PI / 2, width: 1.48, depth: .43, edition: 14 },
+  { id: 'gallery-west-3', x: -3.703, z: -10.860, yaw: Math.PI / 2, width: 1.48, depth: .43, edition: 15 },
+  { id: 'gallery-west-4', x: -3.703, z: -9.260, yaw: Math.PI / 2, width: 1.48, depth: .43, edition: 16 },
+  { id: 'gallery-west-5', x: -3.703, z: -7.660, yaw: Math.PI / 2, width: 1.48, depth: .43, edition: 17 },
+  { id: 'gallery-west-6', x: -3.703, z: -6.060, yaw: Math.PI / 2, width: 1.48, depth: .43, edition: 18 },
+  { id: 'gallery-west-7', x: -3.703, z: -1.425, yaw: Math.PI / 2, width: 1.55, depth: .43, edition: 19 },
+  { id: 'gallery-west-8', x: -3.703, z: 0.325, yaw: Math.PI / 2, width: 1.55, depth: .43, edition: 20 },
+];
+/** The reading apron in front of a case, and the radius a reader may need in
+ *  front of it. Shared so the gallery presses keep clear of both. */
+export const LANDING_BROWSE_DEPTH = .78, LANDING_BROWSE_RADIUS = .86;
+
 export function isLandingShelfId(id: string): id is LandingShelfId {
   return id === 'landing-shelf-verse' || id === 'landing-shelf-field';
 }
@@ -49,7 +78,7 @@ export function landingShelfPoint(s: LandingShelf, u: number, h: number, v: numb
   const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
   return { x: s.x + c*u + n*v, y: LANDING_LIBRARY_FLOOR + h, z: s.z - n*u + c*v };
 }
-const browseDepth = .78, browseRadius = .86;
+const browseDepth = LANDING_BROWSE_DEPTH, browseRadius = LANDING_BROWSE_RADIUS;
 export const VILLA_LANDING_LIBRARY_HOTSPOTS = Object.values(VILLA_LANDING_SHELVES).map(s => ({
   id: s.id, ...landingShelfPoint(s, 0, 0, browseDepth), radius: browseRadius,
   name: `Browse ${s.name.toLowerCase()}`, zh: `翻看「${s.zh}」`,

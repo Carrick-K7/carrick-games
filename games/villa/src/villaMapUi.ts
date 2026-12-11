@@ -4,6 +4,7 @@ import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NO
 import { VILLA_PRIVATE_TAXI_OUT } from './villaAirfieldLayout.js';
 import { drawVillaApronGuide } from './villaApronGuide.js';
 import { VILLA_BADMINTON, villaBadmintonContains } from './villaBadmintonLayout.js';
+import { VILLA_GLASS_WALKWAY } from './villaGlassWalkway.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
 import { VILLA_ELEVATOR } from './villaElevator.js';
@@ -17,6 +18,8 @@ import { VILLA_BATH_SLIDING_LEAVES, type VillaBathDoorState } from './villaBathD
 import { VILLA_ROAD_SPECS, VILLA_ROAD_VEHICLES } from './villaFleet.js';
 import { villaCarNavigationLabel, type VillaCarNavigationDestination } from './villaCarNavigation.js';
 import { VILLA_STREAM_BRIDGE, VILLA_STREAM_PATH } from './villaStream.js';
+import { VILLA_STREAM_PAVILION } from './villaStreamPavilion.js';
+import { VILLA_ESTATE_TREE_RING } from './villaEstateTreeRing.js';
 import { VILLA_BROOK_STATIONS, brookIndex } from './villaBrookSurvey.js';
 import { VILLA_PASTURE_BLOOM_DRIFTS } from './villaPastureBloomsLayout.js';
 import { VILLA_LANDING_SHELVES } from './villaLandingLibraryData.js';
@@ -154,11 +157,30 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   for(let i=BROOK_WALK_ROWS.length-1;i>=0;i--){const [z,,right]=BROOK_WALK_ROWS[i];ctx.lineTo(mx(right),mz(z));}
   ctx.closePath();ctx.fill();
   rect(bridge.minX, bridge.maxX, bridge.approachMinZ, bridge.approachMaxZ, '#a9825c');
+  // The creek-side pavilion and the perimeter tree belt: both are real estate
+  // structures, so the plan sheet shows them like any other fixed work.
+  const pav = VILLA_STREAM_PAVILION;
+  rect(pav.apron.minX, pav.apron.maxX, pav.apron.minZ, pav.apron.maxZ, dark ? '#7c7259' : '#b2a481');
+  rect(pav.floor.minX, pav.floor.maxX, pav.floor.minZ, pav.floor.maxZ, dark ? '#a8a087' : '#d5ccb1');
+  for (const tree of VILLA_ESTATE_TREE_RING) {
+    ctx.fillStyle=dark?'#37522e':'#4d6f37';ctx.beginPath();
+    ctx.arc(mx(tree.x),mz(tree.z),Math.max(1.3,2.3*scale),0,Math.PI*2);ctx.fill();
+  }
+  // The pavilion's name is drawn after the belt's dots, in the label ink and
+  // at the label size: the paving colours above would otherwise paint it, and
+  // a tree dot could cover it. It stands on the open lawn east of the apron,
+  // clear of the northern tree dots, the trail and the water.
+  ctx.font = `500 ${Math.min(12 * s, Math.max(9, scale * 4.8))}px ${UI_FONT}`;
+  ctx.fillStyle = dark ? '#fff2d9' : '#354a3b';
+  ctx.textAlign='left';ctx.fillText(zh?'溪畔亭':'Pavilion',mx(pav.apron.maxX)+4,mz(pav.apron.minZ)+6);ctx.textAlign='center';
   for (const field of VILLA_ESTATE_FIELDS) rect(field.minX, field.maxX, field.minZ, field.maxZ, field.crop === 'lavender' ? '#978ca1' : field.crop === 'corn' ? '#a2aa64' : '#7e9463');
   const pond = VILLA_POND_BOUNDS;
   ctx.fillStyle = '#70a3a4'; ctx.beginPath(); ctx.ellipse(mx((pond.minX + pond.maxX) / 2), mz((pond.minZ + pond.maxZ) / 2), (pond.maxX - pond.minX) * scale / 2, (pond.maxZ - pond.minZ) * scale / 2, 0, 0, Math.PI * 2); ctx.fill();
   ctx.font = `500 ${Math.min(12 * s, Math.max(9, scale * 4.8))}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#fff2d9' : '#354a3b';
-  for (const [x, z, en, cn] of [[0, 0, 'Home', '主屋'], [39.6, -6, 'Garage', '车库'], [17, -46, 'North stream', '北侧小溪'], [-17.6, 48, 'Fields', '田地'], [-13, 78, 'Pond', '池塘'], [14, 126, 'Viewpoint', '缓坡观景']] as const) ctx.fillText(zh ? cn : en, mx(x), mz(z), Math.max(34, 20 * scale));
+  for (const [x, z, en, cn] of [[0, 0, 'Home', '主屋'], [39.6, -6, 'Garage', '车库'], [17, -38, 'North stream', '北侧小溪'], [-17.6, 48, 'Fields', '田地'], [-13, 78, 'Pond', '池塘'], [14, 126, 'Viewpoint', '缓坡观景']] as const) ctx.fillText(zh ? cn : en, mx(x), mz(z), Math.max(34, 20 * scale));
+  // The covered glass walk between the north door and the hall's porch.
+  const walk=VILLA_GLASS_WALKWAY.deck;
+  rect(walk.minX,walk.maxX,walk.minZ,walk.maxZ,dark?'#6d97a8':'#a8c8d2');
   const {bounds:court,centre, courtWidth} = VILLA_BADMINTON;
   rect(court.minX,court.maxX,court.minZ,court.maxZ,dark?'#558275':'#719c8b');
   ctx.fillStyle='#faf2da';ctx.fillRect(mx(centre.x)-.6,mz(centre.z-courtWidth/2),1.2,courtWidth*scale);

@@ -134,8 +134,10 @@ it('drives and brushes the actual furnished 1F through openings, then physically
 describe('robot-only section and controller',()=>{
   it('rejects window sills, exterior doors, the detached sports hall, pool and stair/lift mouths while fitting real radius through the lounge-to-garage sill',()=>{
     const floor=new VillaVacuumFloor();floor.seal();
-    for(const [ax,az,bx,bz] of [[-22,-3,-26,-3],[0,8,0,11],[0,-17,0,-20],[-20,8,-20,10],[5,8,5,10],[42,1,42,4],[-25,0,-34,0],[1,1,1,-1],[4.55,-4.1,4.55,-5.1],[38,-11,38,-14]])expect(floor.clear(ax,az,bx,bz)).toBe(false);
-    expect(floor.clear(VILLA_BADMINTON.centre.x,VILLA_BADMINTON.centre.z,54.6,-18)).toBe(false);
+    for(const [ax,az,bx,bz] of [[-22,-3,-26,-3],[0,8,0,11],[0,-17,0,-20],[-20,8,-20,10],[5,8,5,10],[42,1,42,4],[-25,0,-34,0],[1,1,1,-1],[4.55,-4.1,4.55,-5.1],[38,-25.4,38,-26.4]])expect(floor.clear(ax,az,bx,bz)).toBe(false);
+    // The detached sports hall is outside the robot's own grid: it cannot
+    // reach the hall's floor, nor the threshold in front of its door.
+    expect(floor.clear(VILLA_BADMINTON.centre.x,VILLA_BADMINTON.centre.z,VILLA_BADMINTON.entrance.x,VILLA_BADMINTON.entrance.z)).toBe(false);
     expect(floor.clear(26,.4,30,.4)).toBe(true);expect(floor.height(29,.4)).toBe(.015);
     expect(floor.clear(28,-1.6,28.5,-1.6)).toBe(false);expect(floor.clear(28,-.6-R/2,28.6,-.6-R/2)).toBe(false);
     expect(floor.clear(21,-10,21,-8)).toBe(true);expect(floor.clear(24,-10,24,-8)).toBe(false);

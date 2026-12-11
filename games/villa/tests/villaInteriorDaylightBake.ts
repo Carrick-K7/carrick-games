@@ -4,7 +4,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { VILLA_GARAGE_EXTENT as G } from '../src/villaEstateLayout.js';
-import { STOREY, VILLA_BLOCKS, VILLA_RAMPS } from '../src/villaWorld.js';
+import { STOREY, VILLA_ALL_RAMPS, VILLA_BLOCKS } from '../src/villaWorld.js';
 import { STAIR_JOINERY as J, STAIR_TURN, stairSoffitY, stairWalkingY } from '../src/villaStairLayout.js';
 import { VILLA_HOME_LIGHTS } from '../src/villaHome.js';
 import { indoorVolumes, roomGrid as g } from '../src/villaInteriorDaylightGrid.js';
@@ -45,7 +45,7 @@ export function opticalShell() {
     if(glass) stair.transmission=.91;
     boxes.push({lo:[x0,Math.min(low(z0),low(z1)),Math.min(z0,z1)],hi:[x1,Math.max(high(z0),high(z1)),Math.max(z0,z1)],rho,glassAxis:glass?0:-1,stair});
   };
-  for (const r of VILLA_RAMPS) {
+  for (const r of VILLA_ALL_RAMPS) {
     const dz=(r.endZ-r.startZ)/J.steps, floor=(z:number)=>stairWalkingY(r,z), below=(z:number)=>stairSoffitY(r,z);
     for(let i=0;i<J.steps;i++) raked(r.minX,r.maxX,r.startZ+i*dz,r.startZ+(i+1)*dz,below,()=>r.bottom+(i+1)*(r.top-r.bottom)/J.steps,.43);
     for(const [lo,hi,glassX] of [[r.minX-J.sideOutset,r.minX,r.minX-.031],[r.maxX,r.maxX+J.sideOutset,r.maxX+.031]]) {

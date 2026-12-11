@@ -71,12 +71,20 @@ describe('Villa gaming hardware in the assembled room',()=>{
     const lower=ray(equipment,[sx+.52,.57,8.34],[0,0,1],.24)[0];
     expect(lower.point.z).toBeLessThan(face.point.z-.032);
   });
-  it('retains a closed transparent case face across all three existing decorative bays',()=>{
+  it('replaces the closed decorative case with an open wall rack for the three firearms',()=>{
+    // The locked cabinet and its glass front are gone from the gaming room.
     for(const y of [.66,1.52,2.28]) for(const x of [9.51,10.70]) {
-      const hit=ray(equipment,[x,y,3.72],[0,0,-1],.5)[0];expect(hit).toBeDefined();
-      expect(((hit.object as THREE.Mesh).material as THREE.Material).transparent).toBe(true);
-      expect(hit.point.z).toBeCloseTo(3.514,3);
+      expect(ray(equipment,[x,y,3.72],[0,0,-1],.5)[0]).toBeUndefined();
     }
+    // The new rack hangs on the snooker side of the same wall, without glazing.
+    const rack=scene.getObjectByName('villaWeaponRack')!;
+    const parts=meshes(rack);
+    expect(parts.length).toBeGreaterThan(3);
+    expect(parts.some(m=>(m.material as THREE.Material).transparent)).toBe(false);
+    const hit=ray(parts,[9.15,1.52,1.5],[0,0,1],2)[0];
+    expect(hit).toBeDefined();
+    expect(hit!.point.z).toBeLessThan(2.89);
+    expect(hit!.point.z).toBeGreaterThan(2.5);
   });
 });
 

@@ -5,6 +5,7 @@ import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
 import { VILLA_RELAX_SEATS, resolveVillaSeatPosition, villaSeatExitCandidates } from '../src/villaSeating';
 import { VILLA_AQUARIUM, VILLA_TEA_BAR, VILLA_FIREPLACE_WALL } from '../src/villaLivingLayout';
+import { TEA_ROOM_SEATS } from '../src/villaTeaRoom';
 import { VILLA_CAR } from '../src/villaActivities';
 import { POOL } from '../src/villaWorld';
 
@@ -133,7 +134,7 @@ villaRegression('villa all furniture seats and bed poses support free look and c
   test.setTimeout(90_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await fixture(page);
   const blockedSeat = VILLA_RELAX_SEATS.find(seat => seat.id === 'sofa-master')!;
-  const r = await page.evaluate(({ entries, blockedExits, layout }) => {
+  const r = await page.evaluate(({ entries, blockedExits, layout, teaRoomSeats }) => {
     const { game: g, key, tick, pose, photo, cleanup } = (window as any).__villaLife;
     const furnishings = g.scene.scene.children.find((o: any) => o.userData.relaxSeats);
     const seats = furnishings.userData.relaxSeats, results = []; let poolView = '';
@@ -153,7 +154,10 @@ villaRegression('villa all furniture seats and bed poses support free look and c
       const view = g.view(), position = { ...g.position }, yaw = g.yaw;
       const buttons = g.buttons(), secondary = buttons.find((b: any) => b.id === 'secondary');
       const noPedals = !buttons.some((b: any) => ['brake', 'reset-activity', 'jump', 'crouch'].includes(b.id));
-      const appropriateSecondary = seat.id === 'chair-pc' ? secondary?.label === 'Power' : !secondary;
+      // The tea room's three stools pour and sip from the seated secondary button
+      // (villa.ts), so they carry exactly that label; no other seat has one.
+      const appropriateSecondary = seat.id === 'chair-pc' ? secondary?.label === 'Power'
+        : teaRoomSeats.includes(seat.id) ? secondary?.label === 'Tea' : !secondary;
       if (seat.id === 'lounger-west') poolView = photo();
       key('w'); key(' '); key('arrowleft'); tick(5); key('w', false); key(' ', false); key('arrowleft', false);
       const anchored = JSON.stringify(position) === JSON.stringify(g.position) && g.motion.offset === 0 && g.yaw !== yaw;
@@ -188,6 +192,7 @@ villaRegression('villa all furniture seats and bed poses support free look and c
     entries: VILLA_RELAX_SEATS.map(seat => ({ id: seat.id, approaches: [seat.approach, ...seat.exits].map(from => ({ from, to: resolveVillaSeatPosition(seat, from) })) })),
     blockedExits: villaSeatExitCandidates(blockedSeat, resolveVillaSeatPosition(blockedSeat, blockedSeat.approach), blockedSeat.approach),
     layout: { aquarium: VILLA_AQUARIUM, tea: VILLA_TEA_BAR, wall: VILLA_FIREPLACE_WALL },
+    teaRoomSeats: [...TEA_ROOM_SEATS],
   });
   expect(r.results).toHaveLength(VILLA_RELAX_SEATS.length); expect(r.results.map((seat: any) => seat.id)).toEqual(VILLA_RELAX_SEATS.map(seat => seat.id));
   expect(r.results.filter((seat: any) => seat.kind === 'sofa')).toHaveLength(VILLA_RELAX_SEATS.filter(seat => seat.kind === 'sofa').length);
@@ -214,7 +219,9 @@ villaRegression('villa electric scooter has reachable parking, handbrake, steeri
   const r = await page.evaluate(() => {
     const { game: g, key, tick, photo, walk, cleanup } = (window as any).__villaLife;
     const home = { ...g.state.scooter };
-    key('h'); walk(home.x + 2.3, 11.5); walk(home.x + 2.3, home.z + 3.4);
+    // The relocated garage-east path light stands at (51.32, 11.30), 0.2 m off the
+    // entrance's z=11.5 line: step south of it before crossing the apron.
+    key('h'); walk(0, 12.5); walk(home.x + 2.3, 12.5); walk(home.x + 2.3, home.z + 3.4);
     g.yaw = Math.atan2(2.3, 3.4); g.pitch = -.23; const exterior = photo();
     walk(home.x + 1, home.z + 3.4); walk(home.x + 1, home.z - .23); const target = g.hotspot()?.id;
     key('e'); tick(12); const mounted = g.state.seated === 'scooter'; const cockpit = photo();

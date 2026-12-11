@@ -36,7 +36,10 @@ export const VILLA_GARDEN_TREES = [
   { x: 9.5, z: 23, scale: 1.15, species: 'apple' },
   { x: 16.5, z: 60, scale: 1.2, species: 'orange' },
   { x: 22, z: 14.5, scale: 1, species: 'lemon' },
-  { x: 34.4, z: -15.6, scale: 1.2, species: 'mango' },
+  // Moved clear of the shell: the garage now reaches z=-26, so the old site
+  // stood inside its floor. The tree keeps the open ground north-west of the
+  // garage, west of its shell and clear of the stream's bank.
+  { x: 24, z: -27.5, scale: 1.2, species: 'mango' },
   { x: -8, z: -23.4, scale: 1.15, species: 'apple' },
   { x: 8, z: -23.4, scale: 1.1, species: 'cherry' },
   // Roadside fruit trees, one every several metres of verge — sparse, never a hedge.

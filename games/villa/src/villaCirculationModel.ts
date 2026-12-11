@@ -3,7 +3,7 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { millSection, turnSection, type Section } from './villaArchitecturalStock.js';
 import type { VillaSurfaces } from './villaEnvelope.js';
 import { dressTimber, exteriorTimber } from './villaWeatheredFinish.js';
-import { VILLA_RAMPS, VILLA_RAILS, type VillaCollider } from './villaWorld.js';
+import { STOREY, VILLA_NORTH_RAMPS, VILLA_RAMPS, VILLA_RAILS, type VillaCollider, type VillaRamp } from './villaWorld.js';
 import { fitVillaStairBody, villaStairFinishes } from './villaStairModel.js';
 
 const grip: Section = [[-.018,-.021],[.018,-.021],[.031,-.014],[.035,-.004],[.035,.010],[.028,.021],[.014,.026],[-.014,.026],[-.028,.021],[-.035,.010],[-.035,-.004],[-.031,-.014]];
@@ -54,17 +54,18 @@ export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfac
   const finishes=villaStairFinishes(m), {hand, posts:casting, saddles:brass}=finishes;
   fitVillaStairBody(b,finishes);
   const metal=villaMaterial('#584e43',.38,.56); // unchanged exterior guard stock
-  const inner:RailPoint[]=[];
-  for(const [flight,r] of VILLA_RAMPS.entries()) {
+  /** One flight's handrail: the outer side is its own sweep, the inner side
+   *  joins the chain, and both carry real posts and saddles. */
+  const flightRail=(r:VillaRamp, chain:RailPoint[], next:VillaRamp|undefined, first:boolean)=>{
     const run=r.endZ-r.startZ, rise=r.top-r.bottom, dir=Math.sign(run);
     for(const side of [-1,1]) {
       const edge=side<0?r.minX-.045:r.maxX+.045, hx=edge-side*offset, angle=-Math.atan(rise/run);
-      const inboard=side===-dir, path:RailPoint[]=inboard?inner:[];
-      if(!inboard || !flight) path.push([hx,r.bottom+railHeight,r.startZ]);
+      const inboard=side===-dir, path:RailPoint[]=inboard?chain:[];
+      if(!inboard || first) path.push([hx,r.bottom+railHeight,r.startZ]);
       for(const t of [.022,.978,1]) path.push([hx,r.bottom+railHeight+rise*t,r.startZ+run*t]);
       if(!inboard) b.geometry(sweepHandstock(path),hand);
-      else if(flight+1<VILLA_RAMPS.length) {
-        const next=VILLA_RAMPS[flight+1], nx=side>0?next.minX-.045+offset:next.maxX+.045-offset, radius=(nx-hx)/2;
+      else if(next) {
+        const nx=side>0?next.minX-.045+offset:next.maxX+.045-offset, radius=(nx-hx)/2;
         for(let j=1;j<=10;j++) { const a=Math.PI*j/10;path.push([hx+radius*(1-Math.cos(a)),r.top+railHeight,r.endZ+dir*Math.abs(radius)*Math.sin(a)]); }
       }
       for(let i=0;i<=12;i+=2){
@@ -79,15 +80,29 @@ export function createVillaStairAndGuards(parent: THREE.Object3D, m: VillaSurfac
         b.geometry(millSection('z',.061,saddle.map(([d,h])=>[-side*d,h])),brass,[edge,y+railHeight,z],[angle,0,0]);
       }
     }
-  }
+  };
+  const inner:RailPoint[]=[];
+  VILLA_RAMPS.forEach((r,flight)=>flightRail(r,inner,VILLA_RAMPS[flight+1],flight===0));
   b.geometry(sweepHandstock(inner),hand);
+  // The four-way branch keeps its own continuous handrail: up the west flight,
+  // hairpin at the north arrival, down the east flight, hairpin at the landing.
+  const branch:RailPoint[]=[];
+  VILLA_NORTH_RAMPS.forEach((r,flight)=>flightRail(r,branch,VILLA_NORTH_RAMPS[flight+1],flight===0));
+  b.geometry(sweepHandstock(branch),hand);
+  // The landings join the two chains: the divider rail crosses the landing's
+  // north edge in both directions.
+  for(const base of [0,STOREY]){
+    const y=base+1.8+railHeight;
+    b.geometry(sweepHandstock([[1.09,y,-5.5],[1.09,y,-6.9]]),hand);
+    b.geometry(sweepHandstock([[1.31,y,-6.9],[1.31,y,-5.5]]),hand);
+  }
   for(const r of VILLA_RAILS.filter(s=>s.maxZ-s.minZ>1||s.maxX-s.minX>1)) {
     const w=r.maxX-r.minX,d=r.maxZ-r.minZ,h=r.maxY-r.minY, length=Math.max(w,d), n=Math.ceil(length/1.85), step=length/n;
     b.at((r.minX+r.maxX)/2,r.minY,(r.minZ+r.maxZ)/2,w>d?0:Math.PI/2,()=>{
       b.geometry(millSection('x',length,shoe),metal,[0,0,0]);
       // Change only the inner gallery / half-landing guards. Roof edges and
       // bedroom balconies retain their original stock, sections and materials.
-      const inside=r.minY<7.19 && r.minZ>-7.2 && r.maxZ<.65 && r.minX>-.96 && r.maxX<3.4;
+      const inside=r.minY<7.19 && r.minZ>-13.2 && r.maxZ<.65 && r.minX>-.96 && r.maxX<3.4;
       const rebated:Section=[[-.030,-.020],[-.013,-.032],[-.010,-.032],[-.010,-.013],[.010,-.013],[.010,-.032],[.013,-.032],
         [.030,-.020],[.033,-.006],[.031,.007],[.023,.017],[.010,.021],[-.010,.021],[-.023,.017],[-.031,.007],[-.033,-.006]];
       b.geometry(millSection('x',length,inside?rebated:grip),inside?hand:metal,[0,h,0]);

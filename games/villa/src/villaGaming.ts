@@ -10,6 +10,7 @@ import { finishingVeneer } from './villaRecreationSurfaces.js';
 import { deskPad, inkKey, studioScreen, studioWiring } from './villaStudioDevices.js';
 import { coachPanel } from './villaCoachwork.js';
 import { figureBow, figureCrown, figureFeatures, figureLegAndBoot, figureSleeve, galleryLiner, galleryShelf } from './villaGamingCollection.js';
+import { createVillaWeaponRack } from './villaWeaponRack.js';
 
 type V3 = [number, number, number];
 
@@ -310,14 +311,12 @@ export function createVillaGaming(parent: THREE.Object3D): {
   const rubber = villaMaterial('#20272b', .87);
   const steel = villaMaterial('#697782', .28, .8);
   const walnut = villaMaterial('#68452e', .62);
-  const wood = villaMaterial('#925937', .48);
   const white = villaMaterial('#e8edf0', .42);
   const grey = villaMaterial('#8eabb2', .47, .25);
   const turquoise = villaMaterial('#21c6c5', .36, .17);
   const blue = villaMaterial('#268ee2', .45);
   const red = villaMaterial('#ed585f', .45);
   const green = villaMaterial('#133f35', .6);
-  const orange = villaMaterial('#fa842d', .5);
   const glass = new THREE.MeshPhysicalMaterial({ color: '#d6faff', transparent: true, opacity: .13, roughness: .07, metalness: .04, depthWrite: false, side: THREE.DoubleSide });
   const warm = new THREE.MeshStandardMaterial({ color: '#ffe4b2', emissive: '#ffc575', emissiveIntensity: .8 });
   const rgb = new THREE.MeshStandardMaterial({ color: '#54dedc', emissive: '#25d3dd', emissiveIntensity: 1.1 });
@@ -330,10 +329,6 @@ export function createVillaGaming(parent: THREE.Object3D): {
   const cable = (points: V3[], radius: number, mat: THREE.Material) => {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
     b.geometry(new THREE.TubeGeometry(curve, 20, radius, 6, false), mat);
-  };
-  const silhouette = (points: [number, number][], depth: number, mat: THREE.Material, pos: V3) => {
-    const shape = new THREE.Shape(); points.forEach(([x, y], i) => i ? shape.lineTo(x, y) : shape.moveTo(x, y)); shape.closePath();
-    b.geometry(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 1 }), mat, pos);
   };
   const canvas = (width: number, height: number) => {
     const element = document.createElement('canvas'); element.width = width; element.height = height;
@@ -481,102 +476,10 @@ export function createVillaGaming(parent: THREE.Object3D): {
   registerVillaSeatCollider(b.colliders[b.colliders.length - 1], 'chair-pc');
   mark('ergonomicGamingChair', [7.25, 0, 5.1], { seatId: 'chair-pc', sitable: true, cushionHeight: .55, yaw: 0, wheels: 5, headrest: true, lumbar: true, armrests: 2 });
 
-  // North-wall locked replica cabinet, warm rim light, three horizontal display bays.
-  b.at(10.35, 0, 3.3, 0, () => {
-    b.box(0, 1.4, -.185, 2.9, 2.55, .045, walnut);
-    b.box(0, 1.4, -.153, 2.77, 2.43, .018, rubber);
-    for (const x of [-1.43, 1.43]) b.box(x, 1.4, 0, .04, 2.55, .42, walnut);
-    for (const y of [.125,2.675]) galleryShelf(b,2.9,.42,y,.045,walnut,steel);
-    for(const [y,h] of [[.60,.79],[1.42,.77],[2.22,.72]]) galleryLiner(b,0,y,-.142,2.72,h,rubber,wood);
-    for (const y of [.2,1,1.83,2.61]) {
-      b.geometry(bentRail([[-1.378,y+.025,-.110],[-1.363,y,-.112],[-1.344,y-.002,-.112],
-        [1.344,y-.002,-.112],[1.363,y,-.112],[1.378,y+.025,-.110]],.006,8),warm);
-    }
-    b.box(0, 1.4, .211, 2.82, 2.46, .006, glass, 0);
-    b.box(0, 1.4, .219, .017, 2.46, .014, black);
-    b.box(.045, 1.31, .232, .035, .065, .021, steel, .006);
-    b.cylinder(.045, 1.31, .245, .009, .009, .005, black, [Math.PI / 2, 0, 0], 10);
-    for (const y of [.74, 1.59, 2.33]) for (const x of [-.6, .55]) {
-      b.beam([x, y - .06, -.14], [x, y - .06, .02], .009, steel);
-      b.beam([x, y - .06, .02], [x, y, .02], .009, black);
-    }
-    // Pure exterior silhouettes: no ammunition, mechanism, or functional parts.
-    b.at(-1.17, 2.22, -.045, 0, () => {
-      silhouette([[0, -.1], [.37, -.025], [.46, .04], [.4, .13], [.06, .11], [0, .04]], .07, wood, [0, 0, 0]);
-      b.box(.77, .055, .04, .66, .13, .095, black, .008);
-      b.box(1.24, .06, .04, .37, .12, .09, wood, .014);
-      b.beam([1.08, .15, .04], [1.6, .15, .04], .015, steel);
-      b.beam([1.4, .07, .04], [2.13, .07, .04], .022, black);
-      b.box(1.95, .125, .04, .027, .15, .04, steel, .002);
-      b.beam([2.13, .07, .04], [2.16, .07, .04], .024, orange);
-      // Curved 30-round magazine: a swept banana profile, not a rectangle.
-      silhouette([[.9, -.005], [1.0, -.005], [1.05, -.13], [1.12, -.27], [1.14, -.38],
-        [1.06, -.4], [1.0, -.29], [.95, -.15], [.89, -.03]], .05, black, [0, 0, .015]);
-      for (let i = 0; i < 3; i++) b.beam([.92 + i * .012, -.1, .046], [.97 + i * .022, -.34, .046], .0035, steel);
-      // Trigger, guard, magazine release and selector lever on the receiver side.
-      silhouette([[.86, -.02], [.9, -.02], [.895, -.085], [.865, -.09]], .02, steel, [0, 0, .052]);
-      silhouette([[.84, -.005], [.93, -.005], [.925, -.115], [.905, -.12], [.9, -.03], [.85, -.03]], .014, black, [0, 0, .03]);
-      b.box(.83, -.055, .052, .03, .028, .012, black, .002);
-      b.box(1.02, .03, .052, .07, .014, .01, steel, .002);
-      // Pistol grip raked back, with a steel buttplate and sling loops.
-      silhouette([[.59, 0], [.71, -.015], [.67, -.22], [.56, -.19]], .07, wood, [0, 0, .01]);
-      b.box(1.87, .09, .04, .022, .17, .09, steel, .003);
-      for (const x of [1.9, .3]) { b.beam([x, .0, .04], [x, .06, .04], .006, steel); ring(x, .0, .04, .016, .003, steel, [0, Math.PI / 2, 0]); }
-      // Front sight post with ears, rear tangent leaf and the slant brake.
-      b.box(1.9, .155, .04, .02, .045, .03, steel, .002);
-      for (const dz of [-.018, .018]) b.box(1.9, .168, .04 + dz, .014, .022, .008, steel, .001);
-      b.box(1.18, .125, .04, .07, .02, .05, steel, .002);
-      silhouette([[2.12, .05], [2.2, .06], [2.19, .1], [2.11, .09]], .04, steel, [0, 0, .0]);
-      ring(.77, -.079, .055, .055, .006, steel);
-    });
-    b.at(-1.28, 1.48, -.045, 0, () => {
-      silhouette([[0, -.09], [.38, -.055], [.66, .025], [1.89, .025], [1.89, .095], [.7, .09], [.4, .045], [.03, .13]], .074, wood, [0, 0, 0]);
-      b.beam([.59, .118, .037], [2.5, .118, .037], .017, steel);
-      b.box(.76, .114, .038, .4, .075, .09, black, .004);
-      // Two barrel bands, the bolt with its turned-down handle, and sling slots.
-      for (const x of [1.35, 1.77]) { b.box(x, .055, .038, .045, .115, .085, steel, .002); b.beam([x - .02, .115, .038], [x + .02, .115, .038], .008, steel); }
-      b.beam([.88, .14, .075], [.9, .065, .125], .009, steel); b.ellipsoid(.9, .065, .125, .021, .021, .021, black);
-      b.cylinder(.9, .075, .098, .008, .008, .05, steel, [Math.PI / 2, 0, 0], 10);
-      for (const x of [1.02, 2.1]) b.beam([x, -.02, .038], [x + .06, -.02, .038], .005, steel);
-      // Trigger and guard under the receiver, hooded front sight, steel buttplate.
-      silhouette([[.8, .02], [.84, .02], [.835, -.05], [.805, -.055]], .018, steel, [0, 0, .048]);
-      silhouette([[.78, .03], [.87, .03], [.865, -.075], [.845, -.08], [.84, .045], [.79, .045]], .012, black, [0, 0, .028]);
-      b.box(2.28, .1, .037, .022, .04, .028, steel, .002);
-      for (const dz of [-.016, .016]) b.box(2.28, .112, .037 + dz, .015, .02, .007, steel, .001);
-      b.box(.06, .052, .037, .022, .105, .078, steel, .003);
-      ring(.69, -.045, .06, .055, .007, black);
-      b.box(2.32, .153, .037, .03, .09, .03, black, .002);
-      b.beam([2.5, .118, .037], [2.53, .118, .037], .018, orange);
-    });
-    b.at(-.63, .64, -.04, 0, () => {
-      b.box(.48, .1, .04, .75, .18, .11, black, .009);
-      b.box(.08, .08, .04, .1, .21, .13, rubber, .01);
-      b.box(.38, .214, .04, .27, .025, .04, steel, .004);
-      b.box(.92, .1, .04, .15, .13, .1, rubber, .008);
-      b.beam([.98, .1, .04], [1.14, .1, .04], .022, black);
-      b.beam([1.14, .1, .04], [1.165, .1, .04], .024, orange);
-      silhouette([[.25, .02], [.4, .02], [.36, -.23], [.22, -.21]], .08, rubber, [0, 0, 0]);
-      // Curved magazine with witness ribs.
-      silhouette([[.6, -.115], [.68, -.115], [.7, -.21], [.76, -.3], [.7, -.325], [.66, -.24], [.61, -.16]], .045, black, [0, 0, .018]);
-      for (let i = 0; i < 3; i++) b.box(.585 + i * .012, -.19 - i * .04, .062, .012, .07, .006, steel, .001);
-      // Trigger, guard, selector drum and magazine release.
-      silhouette([[.6, -.02], [.64, -.02], [.635, -.08], [.605, -.085]], .016, steel, [0, 0, .046]);
-      silhouette([[.58, -.005], [.67, -.005], [.665, -.1], [.645, -.105], [.64, -.02], [.59, -.02]], .011, black, [0, 0, .026]);
-      b.cylinder(.5, -.02, .052, .014, .014, .022, steel, [0, 0, Math.PI / 2], 10);
-      ring(.47, -.045, .055, .056, .006, black);
-      // Drum front sight, rear aperture and the cocking handle tube.
-      b.cylinder(.99, .217, .04, .028, .028, .03, steel, [0, 0, Math.PI / 2], 12);
-      ring(.99, .217, .04, .02, .006, black, [Math.PI / 2, 0, 0]);
-      b.box(.66, .245, .04, .05, .022, .04, steel, .002);
-      b.cylinder(.86, .17, .062, .011, .011, .055, steel, [0, 0, Math.PI / 2], 8);
-      for (let i = 0; i < 3; i++) b.box(.9, .1 + i * .028, .07, .02, .008, .006, steel, .001);
-      // Extending stock rails collapsed along the receiver.
-      for (const dz of [-.045, .045]) b.beam([.3, .13, .04 + dz], [.72, .13, .04 + dz], .008, steel);
-      b.box(.31, .13, .04, .03, .11, .11, rubber, .006);
-    });
-  });
-  b.collide(10.35, .125, 3.3, 2.9, 2.55, .44);
-  mark('lockedReplicaCabinet', [10.35, 1.4, 3.3], { locked: true, decorativeOnly: true, replicaNames: ['AK47', 'MosinNagant', 'MP5K'], orangeMuzzleTips: true });
+  // The replica display moved out of the gaming room: three detailed
+  // firearms now hang on an open wall rack behind the snooker table.
+  const rack = createVillaWeaponRack(parent);
+  b.colliders.push(...rack.colliders);
 
   const figureDisplay = createVillaAnimeFigureDisplay(b.root, warm);
   const figureNames = figureDisplay.figureNames;
@@ -701,6 +604,7 @@ export function createVillaGaming(parent: THREE.Object3D): {
         rgbPink.color.set(state.gaming && state.displayLights ? '#eab9fc' : '#30313a');
         warm.emissiveIntensity = state.displayLights ? .8 : 0;
         warm.color.set(state.displayLights ? '#ffe4b2' : '#665b49');
+        rack.setLights(state.displayLights);
         pcMonitorMat.color.set(state.gaming ? '#ffffff' : '#030607'); sideMonitorMat.color.copy(pcMonitorMat.color);
       }
       if (tick !== lastTick || lastSource !== state.screenSource) {

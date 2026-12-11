@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { createVillaGarden, VILLA_GARDEN_TREES } from '../src/villaGarden.js';
 import { VILLA_RELAX_SEATS } from '../src/villaSeating.js';
+import { VILLA_GALLERY_SHELVES } from '../src/villaLandingLibraryData.js';
 import { VILLA_WALL_COLLIDERS, VILLA_RAILS, VILLA_ROOMS, villaCollides, villaRoomAt, moveVillaPlayer, type VillaPosition } from '../src/villaWorld.js';
 import { VILLA_HOME_LIGHTS, VILLA_SECURITY_CAMERAS } from '../src/villaHome.js';
 import { POOL, VILLA_GARAGE_EXTENT } from '../src/villaEstateLayout.js';
@@ -89,6 +90,27 @@ describe('whole-map renovation acceptance: real geometry and live collision', ()
     const vanity = furniture.colliders.find(c => Math.abs((c.minX + c.maxX) / 2 - 13.7) < .01 && c.maxY < 5)!;
     expect(vanity.maxX).toBeLessThan(14.85); // clear of the fully open far leaf
   });
+
+  it('keeps both bath door approaches and the new gallery presses clear of each other',()=>{
+    // The gallery presses stand along the gallery walls; neither bath door may
+    // lose its landing approach to them.
+    for (const [which,x,z0,z1] of [['west',8,-6.2,-3.4],['east',17,-4,0]] as const) {
+      const approach={minX:x-1, maxX:x-.11, minZ:z0, maxZ:z1};
+      const blocking=furniture.colliders.filter(c=>c.minY>3.5&&c.maxY<6
+        &&c.minX<approach.maxX&&c.maxX>approach.minX&&c.minZ<approach.maxZ&&c.maxZ>approach.minZ);
+      expect(blocking,`${which} bath door approach`).toEqual([]);
+      expect(villaCollides({x:x-1.2,y:3.6,z:(z0+z1)/2},obstacles(),1.75)).toBe(false); // clear of the parked leaf
+    }
+    // Every gallery press stands on the gallery floor of the first storey.
+    expect(VILLA_GALLERY_SHELVES.length).toBeGreaterThanOrEqual(13);
+    for (const s of VILLA_GALLERY_SHELVES) {
+      expect(villaRoomAt({x:s.x,y:3.6,z:s.z}).id).toBe('gallery');
+      const installed=furniture.colliders.filter(c=>c.minY>3.5&&c.maxY<6
+        &&Math.abs((c.minX+c.maxX)/2-s.x)<.05&&Math.abs((c.minZ+c.maxZ)/2-s.z)<.05);
+      expect(installed.length).toBeGreaterThan(0);
+    }
+  });
+
   it('rests three distinct grill lids at their own hinges and resets all animations', () => {
     const lids = [1, 2, 3].map(i => scene.getObjectByName(`roof-grill-lid-${i}`)!);
     expect(lids.every(Boolean)).toBe(true);

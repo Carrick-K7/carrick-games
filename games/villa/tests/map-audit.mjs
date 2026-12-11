@@ -24,6 +24,12 @@ export const views = [
   ['vegetables', -1, 0, 24, -8, 18, -.18],
   ['garage-apron', 48, 0, 12, 41, -1, -.02],
   ['garage', 49.7, 0, .6, 39, -5, -.05],
+  // The enlarged garage: its east end from the apron, the marked walkway down
+  // the central aisle, and the open gallery row on the north side.
+  ['garage-east', 67, 0, 17, 50, -2, -.04],
+  ['garage-aisle', 30, 0, -6.65, 61, -6.65, -.02],
+  ['garage-gallery', 45.5, 0, -9.5, 45.5, -16, -.10],
+  ['garage-east-bays', 58.5, 0, 9, 58.5, -2, -.06],
   ['sedan', 29.4, 0, 1.5, 32.4, -2.6, -.10],
   ['sedan-rear', 34.4, 0, -6.9, 32.4, -2.6, -.14],
   ['pickup', 40.7, 0, .9, 37.7, -2.6, -.09],
@@ -44,8 +50,8 @@ export const views = [
   ['empty-lounge', 24, 0, 6.5, 20, -6, -.05],
   ['robot', 3.2, 0, -9, 4.45, -7.7, -.68],
   ['upstairs-hall', 6.9, 3.6, -9, 0, -12, -.08],
-  ['master', -12.5, 3.6, 7.7, -17.5, 2.1, -.10],
-  ['master-vanity', -20.1, 3.6, 3.3, -22.1, .59, -.15],
+  ['master', -12.5, 3.6, 7.7, -18.3, 2.1, -.10],
+  ['master-vanity', -20.1, 3.6, 3.3, -22.3, .59, -.15],
   ['master-lounge', -14.9, 3.6, 6.0, -9.4, 6.1, -.10],
   ['guest', -13.6, 3.6, -14.7, -21.3, -11.1, -.09],
   ['guest-entry', -2.7, 3.6, -14.7, -12, -14.7, -.04],

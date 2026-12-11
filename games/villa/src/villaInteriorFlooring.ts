@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sample01 } from './villaWeatheredFinish.js';
+import { VILLA_ELEVATOR } from './villaElevator.js';
 import type { VillaBlock } from './villaWorld.js';
 import { TIMBER_METRES } from './villaMillFinish.js';
 
@@ -11,7 +12,7 @@ export type FloorTrade = 'plank'|'parquet'|'washed'|'terrazzo'|'rubber'|'wool';
 export function villaFloorTrade(x:number,z:number,y:number):FloorTrade {
   if(y<1) {
     if(x>=17 && z < -9)return 'wool';
-    if(x>=5.65 && x<17 && z< -9)return 'rubber';
+    if(x>=VILLA_ELEVATOR.maxX && x<17 && z< -9)return 'rubber';
     if((x>=-13 && x<-2 && z< -9)||(x>=-11.9&&x< -2&&z>=-9&&z< -4.6))return 'terrazzo';
     if(x<-2 && z>=-9)return 'parquet';
     if(x<-13 && z< -9)return 'washed';
@@ -82,7 +83,7 @@ class LaidCourse {
 }
 export function cutInteriorFloor(v:Pick<VillaBlock,'x'|'z'|'w'|'d'>,top:number){
   const cuts=(a:number,b:number,values:number[])=>[a,...values.filter(k=>k>a+.00001&&k<b-.00001),b];
-  const xx=cuts(v.x-v.w/2,v.x+v.w/2,[-13,-11.9,-4,-2,5.65,8,17]),zz=cuts(v.z-v.d/2,v.z+v.d/2,[-9,-4.6,0,1]);
+  const xx=cuts(v.x-v.w/2,v.x+v.w/2,[-13,-11.9,-4,-2,VILLA_ELEVATOR.maxX,8,17]),zz=cuts(v.z-v.d/2,v.z+v.d/2,[-9,-4.6,0,1]);
   const parts=new Map<FloorTrade,LaidCourse>();for(let i=1;i<xx.length;i++)for(let j=1;j<zz.length;j++){
     const r:Rect=[xx[i-1]!,xx[i]!,zz[j-1]!,zz[j]!],kind=villaFloorTrade((r[0]+r[1])/2,(r[2]+r[3])/2,top);
     let b=parts.get(kind);if(!b){b=new LaidCourse(kind,top);parts.set(kind,b);}b.region(r);

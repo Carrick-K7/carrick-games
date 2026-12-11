@@ -12,7 +12,7 @@ import { createVillaFenceBankGeometry } from '../src/villaFenceBank.js';
 import { addVillaPales,shelteredBay } from '../src/villaGardenFence.js';
 import { VillaModelBuilder } from '../src/villaModel.js';
 import { VILLA_BUILDING_GROUND_CUTS,villaPondContains,villaTerrainGroundHeight } from '../src/villaEstateLayout.js';
-import { villaStreamContains } from '../src/villaStream.js';
+import { villaStreamContains, villaStreamSectionAt } from '../src/villaStream.js';
 
 describe('meter-scale courtyard and veil of garden ground',()=>{
   const parent=new THREE.Group(),gravel=new THREE.MeshStandardMaterial({vertexColors:true});let root:THREE.Group,mesh:THREE.Mesh;
@@ -46,7 +46,7 @@ describe('wood joints, shade and botanical charts',()=>{
     const g=createVillaFenceBankGeometry(),mat=new THREE.MeshBasicMaterial(),m=new THREE.Mesh(g,mat),ray=new THREE.Raycaster();m.updateMatrixWorld();
     const top=(x:number,z:number)=>{ray.set(new THREE.Vector3(x,8,z),new THREE.Vector3(0,-1,0));return ray.intersectObject(m)[0]?.point.y;};
     for(const [x,z] of [[-40.3,19.2081],[-40.3,110],[62.3,7],[11,-58.3],[-.84,162.3]])expect(top(x,z)).toBeCloseTo(villaTerrainGroundHeight(x,z),3);
-    const streamZ=-38+1.7*Math.sin(-40*.088); // sample actual channel polygon, not an approximate bank width
+    const streamZ=villaStreamSectionAt(-40.5)!.z; // sample the actual channel section, not an approximate bank width
     let n=0;for(let z=streamZ-7;z<=streamZ+7;z+=.12){if(villaStreamContains(-40.5,z,0,true)){expect(top(-40.5,z)).toBeUndefined();n++;}}expect(n).toBeGreaterThan(12);
     expect(top(-42.2,20)!).toBeLessThan(-1.13);g.dispose();mat.dispose();
   });

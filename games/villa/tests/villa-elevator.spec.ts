@@ -33,11 +33,11 @@ villaRegression('villa elevator carries a walking passenger continuously, interl
     };
     const car = game.scene.scene.getObjectByName('elevator-car');
     const leaf = (floor: number) => game.scene.scene.getObjectByName(`elevator-landing-${floor}-door-right-inner`);
-    key('h'); walk(0, 1.4); walk(4.55, 1.4); walk(4.55, -3.8); key('w'); tick(15); key('w', 'keyup');
+    key('h'); walk(0, 1.4); walk(4.95, 1.4); walk(4.95, -3.8); key('w'); tick(15); key('w', 'keyup');
     const gateStopped = game.position.z > -4.32;
     key('e'); tick(8); key('w'); tick(4); key('w', 'keyup');
     const partialGateStopped = game.position.z > -4.32;
-    tick(6); walk(4.55, -5.8);
+    tick(6); walk(4.95, -5.8);
     const journey = (floor: number) => {
       key(String(floor + 1)); const x = game.position.x, z = game.position.z;
       key('w'); key('Shift'); key('ArrowLeft');
@@ -57,19 +57,19 @@ villaRegression('villa elevator carries a walking passenger continuously, interl
     };
     const up = journey(2); game.yaw = Math.PI; game.pitch = .02; game.time++; game.renderFrame();
     const cabinImage = canvas.toDataURL();
-    walk(4.55, -3.8); const roofExit = { ...game.position };
+    walk(4.95, -3.8); const roofExit = { ...game.position };
     // Leave by the swapped staircase, then summon the now-empty car downstairs.
-    walk(4.55, 2); walk(2.06, 2); walk(2.06, 1.4); // clear the pavilion's side-wall corner before entering
+    walk(4.95, 2); walk(2.06, 2); walk(2.06, 1.4); // clear the pavilion's side-wall corner before entering
     walk(2.06, -6.2); walk(0.04, -6.2); walk(0.04, 1.4);
     const stairsStillWork = Math.abs(game.position.y - 3.6) < .01;
-    walk(0.04, 1.4); walk(4.55, -3.8); key('e');
+    walk(0.04, 1.4); walk(4.95, -3.8); key('e');
     const waitingY = game.position.y; let waitBudget = 240;
     while (game.state.elevator.phase !== 'open' && waitBudget-- > 0) game.update(.05);
     const emptyCall = waitBudget > 0 && game.position.y === waitingY && game.state.elevator.floor === 1 && !game.state.elevator.riding;
-    walk(4.55, -5.8); const down = journey(0); walk(4.55, -3.8); const groundExit = { ...game.position };
+    walk(4.95, -5.8); const down = journey(0); walk(4.95, -3.8); const groundExit = { ...game.position };
     // A body crossing the sill must never trigger departure.
-    walk(4.55, -4.0); key('3'); const sillSafe = game.state.elevator.phase === 'open' && !game.state.elevator.riding;
-    walk(4.55, -5.8); key('3'); tick(35); key('h');
+    walk(4.95, -4.0); key('3'); const sillSafe = game.state.elevator.phase === 'open' && !game.state.elevator.riding;
+    walk(4.95, -5.8); key('3'); tick(35); key('h');
     const homeResets = game.state.elevator.phase === 'closed' && car.position.y === 0 && !game.state.elevator.riding && game.position.z === 11.5;
     game.init(); const restartResets = game.state.elevator.y === 0 && game.state.elevator.door === 0;
     game.destroy(); const cleaned = !canvas.dataset.villaElevator; canvas.remove();
@@ -78,7 +78,7 @@ villaRegression('villa elevator carries a walking passenger continuously, interl
   for (const flag of ['gateStopped', 'partialGateStopped', 'stairsStillWork', 'emptyCall', 'sillSafe', 'homeResets', 'restartResets', 'cleaned'] as const) expect(result[flag], flag).toBe(true);
   for (const trip of [result.up, result.down]) {
     expect(trip).toMatchObject({ continuous: true, aligned: true, sealed: true, stationaryXZ: true, canLook: true });
-    expect(trip.door).toBeCloseTo(.66, 5);
+    expect(trip.door).toBeCloseTo(.81, 5);
   }
   expect(result.up.y).toBe(7.2); expect(result.down.y).toBe(0);
   expect(result.roofExit.y).toBe(7.2); expect(result.groundExit.y).toBe(0);
@@ -99,7 +99,7 @@ villaRegression('villa car panel lists floors top-first and drives real open/clo
     game.prepare(); game.start(); cancelAnimationFrame(game.animationId);
     const panel = () => game.buttons().filter((b: any) => b.id.startsWith('elevator-'));
     game.state.elevator.riding = true; game.state.elevator.phase = 'open'; game.state.elevator.door = 1;
-    game.position = { x: 4.55, y: 0, z: -5.8 }; game.eyeY = 0;
+    game.position = { x: 4.95, y: 0, z: -5.8 }; game.eyeY = 0;
     const buttons = panel().map((b: any) => ({ id: b.id, label: b.label, x: b.x, y: b.y, w: b.w, h: b.h }));
     const floors = buttons.slice(0, 3), doors = buttons.slice(3);
     const topFirst = buttons.map((b: any) => b.id).join(',') === 'elevator-2,elevator-1,elevator-0,elevator-open,elevator-close';
@@ -144,7 +144,7 @@ villaRegression('a real click on the lift panel works while the pointer is locke
       game.prepare(); game.start(); cancelAnimationFrame(game.animationId);
       game.setViewport({ width: 1120, height: 700, dpr: 1, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
       game.state.elevator.riding = true; game.state.elevator.phase = 'open'; game.state.elevator.door = 1;
-      game.position = { x: 4.55, y: 0, z: -5.8 }; game.eyeY = 0; game.renderFrame();
+      game.position = { x: 5.6, y: 0, z: -5.2 }; game.eyeY = 0; game.renderFrame();
       (window as any).__liftPanel = game;
       // Observe only: never cancel input, change game state or replace a handler.
       // Capture precedes canvas input; bubble follows Villa's existing document listeners.
@@ -262,7 +262,7 @@ villaRegression('villa elevator floor buttons accept real coarse-pointer taps', 
           if (budget <= 0) throw new Error('Walk blocked at ' + JSON.stringify(game.position));
         }
       };
-      key('h'); walk(0, 1.4); walk(4.55, 1.4); walk(4.55, -3.8); key('e'); tick(18);
+      key('h'); walk(0, 1.4); walk(4.95, 1.4); walk(4.95, -3.8); key('e'); tick(18);
       key('w'); tick(9); key('w', 'keyup'); game.renderFrame();
       const b = game.buttons().find((b: any) => b.id === 'elevator-2'); if (!b) throw new Error('No cabin floor button');
       const r = canvas.getBoundingClientRect();

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { millSection, type Section } from './villaArchitecturalStock.js';
 import type { VillaSurfaces } from './villaEnvelope.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { STAIR_JOINERY as J, STAIR_TURN, stairSoffitY } from './villaStairLayout.js';
+import { STAIR_JOINERY as J, STAIR_TURN, rampTurn, stairSoffitY } from './villaStairLayout.js';
 import { sample01 } from './villaWeatheredFinish.js';
-import { STOREY, VILLA_RAMPS, type VillaRamp } from './villaWorld.js';
+import { STOREY, VILLA_ALL_RAMPS, VILLA_NORTH_RAMPS, VILLA_RAMPS, type VillaRamp } from './villaWorld.js';
 
 function finish(name: string, color: string, roughness: number, metalness = 0) {
   const m = villaMaterial(color, roughness, metalness); m.name = `stair/${name}`; return m;
@@ -57,9 +57,12 @@ function fitFlight(b: VillaModelBuilder, r: VillaRamp, flight: number, m: Finish
     bed.push([length,rise-J.oakThickness]);
     // Both waists bear 80 mm onto the half-landing's cut ledge. This tongue
     // is part of the load-carrying section, not a plate painted over a butt.
-    if(dir<0) bed.push([length+J.turnBearing,rise-J.oakThickness], [length+J.turnBearing,rise-J.bearingBed], [length,rise-J.bearingBed]);
+    // The landing is at one end of the flight: the tongue follows it, so a
+    // branch flight can leave a landing northward and still bear on it.
+    const turn=rampTurn(r);
+    if(turn==='end') bed.push([length+J.turnBearing,rise-J.oakThickness], [length+J.turnBearing,rise-J.bearingBed], [length,rise-J.bearingBed]);
     bed.push([length,underside(length)], [0,underside(0)]);
-    if(dir>0) bed.push([0,-J.bearingBed], [-J.turnBearing,-J.bearingBed], [-J.turnBearing,-J.oakThickness], [0,-J.oakThickness]);
+    if(turn==='start') bed.push([0,-J.bearingBed], [-J.turnBearing,-J.bearingBed], [-J.turnBearing,-J.oakThickness], [0,-J.oakThickness]);
     b.geometry(millSection('x',width,bed),m.soffit);
 
     for (let i=0; i<J.steps; i++) {
@@ -105,15 +108,30 @@ function fitFlight(b: VillaModelBuilder, r: VillaRamp, flight: number, m: Finish
   });
 }
 
-function fitTurn(b: VillaModelBuilder, incoming: VillaRamp, returning: VillaRamp, m: Finishes) {
-  const h=incoming.top,{minX,maxX,minZ,maxZ} = STAIR_TURN.case, width=maxX-minX, length=maxZ-minZ, cx=(minX+maxX)/2;
+/** One half-landing and every flight that bears on it: the pair that
+ *  arrives from the south and the pair that leaves or arrives from the north. */
+function fitTurn(b: VillaModelBuilder, flights: readonly VillaRamp[], m: Finishes) {
+  const first=flights[0]!, h=rampTurn(first)==='end'?first.top:first.bottom,
+    {minX,maxX,minZ,maxZ} = STAIR_TURN.case, width=maxX-minX, length=maxZ-minZ, cx=(minX+maxX)/2;
   const rim=(x0:number,x1:number,z0:number,z1:number,lo:number,hi:number) =>
     b.geometry(millSection('x',x1-x0,[[z0,lo],[z1,lo],[z1,hi],[z0,hi]]),m.soffit,[(x0+x1)/2,h,0]);
-  const seat=maxZ-J.turnBearing;
+  const seat=maxZ-J.turnBearing, branch=STAIR_TURN.walk.minZ, branchSeat=branch+J.turnBearing;
+  // Each flight's bearing tongue lands in the landing's edge: the south pair at
+  // the mouth, the north pair at the branch edge.
+  const turnZ=(r:VillaRamp)=>rampTurn(r)==='end'?r.endZ:r.startZ;
+  const south=flights.filter(r=>turnZ(r)===maxZ), north=flights.filter(r=>turnZ(r)===branch);
+  const gaps=(from:number,to:number,rs:readonly VillaRamp[])=>{
+    const bands=rs.map(r=>[r.minX,r.maxX] as const).sort((a,b)=>a[0]-b[0]);
+    const out:[number,number][]=[];let cursor=from;
+    for(const [a,b] of bands){ if(a>cursor) out.push([cursor,a]); cursor=Math.max(cursor,b); }
+    if(cursor<to) out.push([cursor,to]);
+    return out;
+  };
   rim(minX,maxX,minZ,maxZ,-J.atTurn,-J.bearingBed); // the uninterrupted bottom and the bearing ledge
-  rim(minX,maxX,minZ,seat,-J.bearingBed,-J.oakThickness);
-  for(const [x0,x1] of [[minX,incoming.minX],[incoming.maxX,returning.minX],[returning.maxX,maxX]])
-    rim(x0,x1,seat,maxZ,-J.bearingBed,-J.oakThickness); // pockets left only for the actual two tongues
+  rim(minX,maxX,minZ,branch,-J.bearingBed,-J.oakThickness); // the folded rim at the branch edge
+  rim(minX,maxX,branchSeat,seat,-J.bearingBed,-J.oakThickness);
+  for(const [x0,x1] of gaps(minX,maxX,north)) rim(x0,x1,branch,branchSeat,-J.bearingBed,-J.oakThickness);
+  for(const [x0,x1] of gaps(minX,maxX,south)) rim(x0,x1,seat,maxZ,-J.bearingBed,-J.oakThickness); // pockets left only for the actual tongues
   // Cross-laid landing boards have a 1.6 mm eased butt above their bed,
   // never a light leak. They finish at the last tread rather than over it.
   const n=8, pitch=length/n;
@@ -136,8 +154,15 @@ function fitTurn(b: VillaModelBuilder, incoming: VillaRamp, returning: VillaRamp
 }
 
 export function fitVillaStairBody(b: VillaModelBuilder, m: Finishes) {
-  for (const [i,r] of VILLA_RAMPS.entries()) {
-    fitFlight(b,r,i,m);
-    if (r.endZ < r.startZ) fitTurn(b,r,VILLA_RAMPS[i+1]!,m);
+  for (const [i,r] of VILLA_RAMPS.entries()) fitFlight(b,r,i,m);
+  for (const [i,r] of VILLA_NORTH_RAMPS.entries()) fitFlight(b,r,100+i,m);
+  // Every half-landing is built once, with all four flights that bear on it:
+  // the pair that arrives from the south and the pair that leaves to the north.
+  const landings = new Map<number, VillaRamp[]>();
+  for (const r of VILLA_ALL_RAMPS) {
+    const level = rampTurn(r) === 'end' ? r.top : r.bottom;
+    const flights = landings.get(level);
+    if (flights) flights.push(r); else landings.set(level, [r]);
   }
+  for (const flights of landings.values()) fitTurn(b, flights, m);
 }

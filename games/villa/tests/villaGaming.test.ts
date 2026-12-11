@@ -135,21 +135,16 @@ describe('Villa gaming integration stays functional', () => {
     expect(pc.userData.components).toContain('motherboard');
     expect(inside, 'motherboard assembly geometry inside the tower').toBeGreaterThan(400);
     expect(colors.size, 'the board is more than one flat slab').toBeGreaterThan(3);
-    // Each display replica must carry real external detail - sights, trigger
-    // group, magazine - not just a receiver box. Count geometry per bay.
-    root.updateMatrixWorld(true);
-    const probe = new THREE.Vector3(), bays = [[-1.17, 2.22], [-1.28, 1.48], [-.63, .64]] as const;
-    const bayCounts = bays.map(([bx, by]) => {
-      const box = new THREE.Box3(new THREE.Vector3(10.35 + bx - .35, by - .55, 3.3 - .16), new THREE.Vector3(10.35 + bx + 3.0, by + .4, 3.3 + .14));
-      let count = 0;
-      for (const mesh of meshes(root)) {
-        const position = mesh.geometry.getAttribute('position');
-        for (let i = 0; i < position.count; i++) if (box.containsPoint(probe.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld))) count++;
-      }
-      return count;
-    });
-    for (const count of bayCounts) expect(count, 'replica detail geometry').toBeGreaterThan(700);
-    expect(root.getObjectByName('lockedReplicaCabinet')!.userData.replicaNames).toEqual(['AK47', 'MosinNagant', 'MP5K']);
+    // Each displayed firearm must carry real external detail - receiver,
+    // barrel, stock, magazine and sights - not just a receiver box.
+    for (const id of ['ak47', 'mosinNagant', 'mp5k']) {
+      const gun = root.getObjectByName('weapon-' + id)!;
+      expect(gun, 'weapon mesh ' + id).toBeDefined();
+      const position = gun.geometry.getAttribute('position');
+      expect(position.count, 'weapon detail vertices ' + id).toBeGreaterThan(400);
+      expect(gun.geometry.index!.count / 3, 'weapon triangles ' + id).toBeGreaterThan(600);
+    }
+    expect(root.getObjectByName('villaWeaponRack')!.userData.replicaNames).toEqual(['AK47', 'MosinNagant', 'MP5K']);
     expect(root.getObjectByName('consoleMediaShelf')!.userData.consoleSources).toEqual(['pc', 'ps', 'switch']);
     const display = root.getObjectByName('originalAnimeFigureWall')!;
     const light = meshes(display).map(m => m.material as THREE.MeshStandardMaterial).find(m => m.emissive?.getHexString() === 'ffc575')!;

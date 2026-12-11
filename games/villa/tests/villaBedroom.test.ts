@@ -34,12 +34,12 @@ describe('north-wall master bedroom joinery', () => {
     expect(bays).toHaveLength(5);
     bays.forEach((bay, i) => {
       expect(bay.userData).toMatchObject({ doors: 2, handles: 2 });
-      expect(bay.position.x).toBeCloseTo(-11.2 + (i + 0.5) * 1.04);
+      expect(bay.position.x).toBeCloseTo(-15.9 + (i + 0.5) * 1.04);
       expect(bay.position.y).toBe(3.6);
     });
     const wardrobeColliders = colliders.filter(c => c.minX >= w.x - w.width / 2 - 1e-8 && c.maxX <= w.x + w.width / 2 + 1e-8);
-    expect(Math.min(...wardrobeColliders.map(c => c.minX))).toBeCloseTo(-11.2);
-    expect(Math.max(...wardrobeColliders.map(c => c.maxX))).toBeCloseTo(-6);
+    expect(Math.min(...wardrobeColliders.map(c => c.minX))).toBeCloseTo(-15.9);
+    expect(Math.max(...wardrobeColliders.map(c => c.maxX))).toBeCloseTo(-10.7);
     expect(Math.min(...wardrobeColliders.map(c => c.minZ))).toBeCloseTo(0.15);
     expect(Math.max(...wardrobeColliders.map(c => c.maxZ))).toBeCloseTo(w.handleFrontZ);
     // Real sides, back, shelves and independently moving doors replace a giant solid box.

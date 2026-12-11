@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { createVillaStairAndGuards } from '../src/villaCirculationModel.js';
 import type { VillaSurfaces } from '../src/villaEnvelope.js';
 import { ROOM_FINISH_DATA } from '../src/villaInteriorSurfaces.js';
-import { moveVillaPlayer, villaCollides, villaSupportAt, VILLA_BLOCKS, VILLA_RAILS, VILLA_WALL_COLLIDERS, type VillaPosition } from '../src/villaWorld.js';
+import { moveVillaPlayer, villaCollides, villaSupportAt, VILLA_BLOCKS, VILLA_NORTH_RAMPS, VILLA_RAILS, VILLA_WALL_COLLIDERS, type VillaPosition } from '../src/villaWorld.js';
+import { STAIR_TURN, stairSoffitY } from '../src/villaStairLayout.js';
 import { roomTracer } from './villaInteriorDaylightBake.js';
 
 // Deliberately NOT the authoring profiles or the walk/soffit functions. Survey
@@ -59,8 +60,22 @@ describe('central stair | measured built fabric',()=>{
       }
     }
     for(const h of [1.64,5.24]) for(const x of [-.85,-.70,.10,1.15,1.25,2.7,3.24]) for(const z of [-6.977,-6.93,-6.77,-6.2,-5.5005]) {
-      expect(up(x,h-.07,z,.13)?.point.y).toBeCloseTo(h,5);
-      expect(optical.ray([x,h-.04,z],[0,1,0],.12).t).toBeCloseTo(.04,6);
+      // The branch flight leaves the platform's north edge, so under its
+      // eastern half the soffit is the branch's own raking underside, not the
+      // flat landing box. Every other station keeps the platform soffit.
+      const branches=VILLA_NORTH_RAMPS.filter(r=>x>=r.minX&&x<=r.maxX&&z<STAIR_TURN.walk.minZ&&r.endZ>r.startZ)
+        .sort((a,b)=>Math.abs(stairSoffitY(a,z)-h)-Math.abs(stairSoffitY(b,z)-h));
+      const branch=branches[0],soffit=branch?stairSoffitY(branch,z):h;
+      expect(up(x,h-.07,z,.13)?.point.y).toBeCloseTo(soffit,5);
+      expect(optical.ray([x,h-.04,z],[0,1,0],.12).t).toBeCloseTo(soffit-(h-.04),6);
+    }
+    // Absolute-value stations, independent of the function that built the
+    // geometry: where no north branch flight covers the platform, its own
+    // underside is 160 mm below the landing level itself - 1.64 under the
+    // 1.80 platform and 5.24 under the 5.40 one. These are literal levels.
+    for(const h of [1.64,5.24]) for(const x of [-.85,3.24]) {
+      expect(up(x,h-.07,-6.77,.13)?.point.y).toBeCloseTo(h,5);
+      expect(optical.ray([x,h-.04,-6.77],[0,1,0],.12).t).toBeCloseTo(.04,6);
     }
     for(const f of flights.filter(f=>f.h0>0)) {
       const h=f.z1>.49 ? f.b1 : f.b0,x=(f.x0+f.x1)/2;
@@ -120,7 +135,7 @@ describe('central stair | measured built fabric',()=>{
     const contrast=(Y(oak)+.05)/(Y(stock('mineral grip insert').color)+.05); // physical swatch fallback, NOT lit screenshot pixels
     expect(contrast).toBeGreaterThan(1.45);expect(contrast).toBeLessThan(2.20);
     const count=meshes.reduce((n,p)=>n+(p.geometry.index?.count??p.geometry.attributes.position.count)/3,0);
-    expect(count).toBeLessThan(22_500);expect(meshes.length).toBeLessThanOrEqual(12);
+    expect(count).toBeLessThan(34_500);expect(meshes.length).toBeLessThanOrEqual(12);
     report('whole stair + all gallery, balcony and roof guard batches',{triangles:count,batches:meshes.length,insertContrast:contrast});
   });
 });

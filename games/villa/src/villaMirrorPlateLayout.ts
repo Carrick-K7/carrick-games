@@ -1,14 +1,16 @@
+import { VILLA_ELEVATOR } from './villaElevator.js';
+
 /** Authoring datums shared by the glass, its offline cameras and the optical tests.
  * Axes point from the silver INTO the occupied room; +Z is south. */
 export const VILLA_MIRROR_ROOMS = ['master', 'dressing', 'ensuite', 'bath', 'gym'] as const;
 export type MirrorRoom = typeof VILLA_MIRROR_ROOMS[number];
 export const VILLA_MIRROR_SITES = {
-  master:   { eye:[-22.1,5.38,.27],   axis:[0,0,1],  lo:[-24.09,3.61,.11],   hi:[-4.11,6.99,8.89] },
+  master:   { eye:[-22.3,5.38,.27],   axis:[0,0,1],  lo:[-24.09,3.61,.11],   hi:[-4.11,6.99,8.89] },
   dressing: { eye:[-13.31,4.94,-2],  axis:[-1,0,0], lo:[-24.09,3.61,-8.89], hi:[-13.11,6.99,-.11] },
   ensuite:  { eye:[-8,5.56,-8.75],   axis:[0,0,1],  lo:[-12.89,3.61,-8.89], hi:[-4.11,6.99,-.11] },
   bath:     { eye:[13.7,5.56,.75],   axis:[0,0,-1], lo:[8.11,3.61,-8.89],   hi:[16.89,6.99,.89] },
   // North wall's occupied face is z=-18.09; keep the eye in front of the mounted silver, not inside solid plaster.
-  gym:      { eye:[15.5,1.45,-18.03],axis:[0,0,1],  lo:[5.65,.01,-18.09],   hi:[16.89,3.39,1] },
+  gym:      { eye:[15.5,1.45,-18.03],axis:[0,0,1],  lo:[VILLA_ELEVATOR.maxX,.01,-18.09],   hi:[16.89,3.39,1] },
 } as const;
 export const VILLA_MIRROR_LIGHT = { master:'master', dressing:'wardrobe', ensuite:'ensuite', bath:'bath', gym:'gym' } as const;
 export const VILLA_MIRROR_LAYERS = ['dayOff', 'dayLit', 'nightOff', 'nightLit'] as const;

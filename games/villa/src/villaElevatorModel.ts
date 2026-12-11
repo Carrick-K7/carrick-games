@@ -12,6 +12,13 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
   update(state: VillaElevatorState): boolean;
 } {
   const e = VILLA_ELEVATOR;
+  // The shaft grew 0.8 m east and the car with it: the shaft's inner width
+  // follows the cabin, and every half-width below is one of these three.
+  const CAR_W = e.carMaxX - e.carMinX;         // 2.76 m cabin
+  const SHAFT_INNER = e.maxX - e.minX - .12;    // 2.88 m between the glass planes
+  const SHAFT_HALF = SHAFT_INNER / 2;           // 1.44 m
+  const DOOR_POCKET = e.doorWidth / 2 + .225;   // the landing pocket beyond the door
+  const COP_X = e.panelX - e.centerX;           // the operating panel on the front-right return
   // This model authors its geometry in the shaft's own frame; the root below
   // translates that frame onto the real shaft. Convert world coordinates with
   // these rather than re-deriving offsets by hand.
@@ -63,25 +70,25 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
 
   const top = 10.1;
   // A recessed foundation under the car, not garden turf or a walkable floor.
-  shaft.box(0, -.36, -6.3, 2.08, .12, 2.28, dark, 0);
+  shaft.box(0, -.36, -6.3, SHAFT_INNER, .12, 2.28, dark, 0);
   // Thin glass occupies the collision planes, not solid duplicated wall volumes.
   // Facade faces extend to -5.04, matching the specified z=-5.1, depth=.12 collider.
-  for (const x of [-1.04, 1.04]) {
+  for (const x of [-SHAFT_HALF, SHAFT_HALF]) {
     shaft.geometry(new THREE.PlaneGeometry(2.28, top), glass, [x, top / 2, -6.3], [0, Math.PI / 2, 0]);
     for (const z of [-7.44, -5.16]) shaft.box(x, top / 2, z, .09, top, .09, bronze, .006);
   }
-  shaft.geometry(new THREE.PlaneGeometry(2.08, top), glass, [0, top / 2, -7.44]);
-  shaft.geometry(new THREE.PlaneGeometry(2.08, 2.28), glass, [0, top - .01, -6.3], [-Math.PI / 2, 0, 0]);
-  shaft.box(0, top - .045, -5.1, 2.08, .09, .12, bronze, .005);
+  shaft.geometry(new THREE.PlaneGeometry(SHAFT_INNER, top), glass, [0, top / 2, -7.44]);
+  shaft.geometry(new THREE.PlaneGeometry(SHAFT_INNER, 2.28), glass, [0, top - .01, -6.3], [-Math.PI / 2, 0, 0]);
+  shaft.box(0, top - .045, -5.1, SHAFT_INNER, .09, .12, bronze, .005);
   for (const y of [0.045, 3.6, 7.2, top - .045]) {
-    shaft.box(0, y, -7.44, 2.08, .075, .08, bronze, .004);
-    for (const x of [-1.04, 1.04]) shaft.box(x, y, -6.3, .075, .075, 2.28, bronze, .004);
+    shaft.box(0, y, -7.44, SHAFT_INNER, .075, .08, bronze, .004);
+    for (const x of [-SHAFT_HALF, SHAFT_HALF]) shaft.box(x, y, -6.3, .075, .075, 2.28, bronze, .004);
   }
   // Recessed vertical guide tracks read through the glass; no extra shaft floors.
   for (const sign of [-1, 1]) {
-    shaft.box(sign * 1.011, top / 2, -6.85, .012, top, .071, dark, 0);
-    shaft.box(sign * .996, top / 2, -6.85, .020, top, .012, brushed, .002);
-    for (const y of [.52, 3.88, 7.46]) shaft.box(sign * 1.023, y, -6.85, .034, .092, .121, bronze, .003);
+    shaft.box(sign * (SHAFT_HALF - .029), top / 2, -6.85, .012, top, .071, dark, 0);
+    shaft.box(sign * (SHAFT_HALF - .044), top / 2, -6.85, .020, top, .012, brushed, .002);
+    for (const y of [.52, 3.88, 7.46]) shaft.box(sign * (SHAFT_HALF - .017), y, -6.85, .034, .092, .121, bronze, .003);
   }
 
   type Leaf = { root: THREE.Group; travel: number; amount: number };
@@ -94,8 +101,9 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
       const side = direction < 0 ? 'left' : 'right';
       const leaf = new IndexedFittingBuilder(parentNode, `${name}-${side}-${track === 0 ? 'inner' : 'outer'}`);
       leaf.root.position.y = y;
-      // Four rigid .325m leaves telescope on separate 10mm-deep tracks.
-      // Inner leaves travel .66m; outer leaves travel .33m, stacking inside ±.985m.
+      // Four rigid leaves telescope on separate 10mm-deep tracks.
+      // Inner leaves travel twice the leaf width; outer leaves travel one leaf
+      // width, so the parked stack clears the opening by exactly one leaf.
       // The moving kick plate clears the top of the sill; only its guide gib
       // enters the milled slot. No change to leaf travel or the safety gate.
       const carLeaf=name==='elevator-car-door', foot=carLeaf?.014:0;
@@ -112,12 +120,12 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
       for (const face of [-1, 1]) for (const y of [.085, .101])
         leaf.box(center, y, depth + face * .0051, width - .043, .003, .001, dark, 0);
       leaf.box(direction*(start+.004),(2.29+foot)/2,depth,.008,2.29-foot,.012,dark,0);
-      return { root: leaf.finish(), travel: direction * (track === 0 ? .66 : .33), amount: -1 };
+      return { root: leaf.finish(), travel: direction * (track === 0 ? width * 2 + .01 : width + .005), amount: -1 };
     }));
   const landings: Leaf[][] = [];
   for (const [floor, y] of e.floors.entries()) {
     const headerHeight = Math.min(3.6, top - y) - 2.3;
-    for (const x of [-.875, .875]) {
+    for (const x of [-DOOR_POCKET, DOOR_POCKET]) {
       // Hollow pocket, not a solid block intersecting the parked leaves. The
       // jamb lips hide their ends; between the skins both tracks remain free.
       // The folded face catches light at a 4 mm arris. Its hems stop outside
@@ -127,20 +135,21 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
       shaft.box(x + Math.sign(x) * .216, y + 1.15, -5.1, .018, 2.3, .091, bronze, .002);
       shaft.box(x, y + 2.294, -5.1, .45, .012, .091, bronze, .002);
     }
-    shaft.geometry(new THREE.PlaneGeometry(2.08, headerHeight), glass,
+    shaft.geometry(new THREE.PlaneGeometry(SHAFT_INNER, headerHeight), glass,
       [0, y + 2.3 + headerHeight / 2, -5.1]);
-    shaft.geometry(millSection('x',2.08,[[-.06,0],[.058,0],[.063,.006],[.063,.095],[.058,.100],[-.059,.100],[-.059,.091],
+    shaft.geometry(millSection('x',SHAFT_INNER,[[-.06,0],[.058,0],[.063,.006],[.063,.095],[.058,.100],[-.059,.100],[-.059,.091],
       [.052,.091],[.052,.013],[-.043,.013],[-.043,.021],[-.060,.021]]),brushed,[0,y+2.3,-5.1]);
     shaft.geometry(millSection('x',e.doorWidth,[[-.051,0],[-.041,.001],[-.035,.008],[.035,.008],[.039,.002],[.048,.002],[.05,.012],[-.051,.012]]),dark,[0,y+2.301,-5.099]);
     shaft.geometry(trackedSill(e.doorWidth,false),brushed,[0,y,-5.016]);
     shaft.geometry(panel(.39,.108,.012,.025,.003),dark,[0,y+2.349,-5.029]);
     label(shaft, 0, 0, y + 2.349, -5.016, .30, .081);
     // Small natural call station: raised circular button and numeric landing label.
-    shaft.box(.865, y + 1.13, -5.025, .115, .235, .03, brushed, .006);
+    const callX = SHAFT_HALF - .095;
+    shaft.box(callX, y + 1.13, -5.025, .115, .235, .03, brushed, .006);
     shaft.geometry(vessel([[.020, 0], [.030, .001], [.032, .004], [.031, .008], [.026, .010], [.024, .008], [.023, .011],
-      [.021, .013], [0, .013]], 20), bronze, [.865, y + 1.09, -5.008], [Math.PI / 2, 0, 0]);
-    label(shaft, floor + 1, .865, y + 1.195, -5.008, .052, .038);
-    label(shaft, 4, .865, y + 1.09, -4.994, .038, .025);
+      [.021, .013], [0, .013]], 20), bronze, [callX, y + 1.09, -5.008], [Math.PI / 2, 0, 0]);
+    label(shaft, floor + 1, callX, y + 1.195, -5.008, .052, .038);
+    label(shaft, 4, callX, y + 1.09, -4.994, .038, .025);
     landings.push(makeDoors(shaft.root, `elevator-landing-${floor}-door`, y, -5.076));
   }
   shaft.finish();
@@ -150,48 +159,49 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
   // The car lives under the translated shaft root, so its floor uses local Z.
   car.box(localX((e.carMinX + e.carMaxX) / 2), -.055, localZ((e.carMinZ + e.carMaxZ) / 2),
     e.carMaxX - e.carMinX, .11, e.carMaxZ - e.carMinZ, stone, .004);
-  car.box(0, -.125, -6.24, 1.89, .03, 2.25, bronze, 0);
+  car.box(0, -.125, -6.24, CAR_W - .07, .03, 2.25, bronze, 0);
   const vents: [number, number, number, number][] = [];
-  for (const x of [-.66, .66]) for (let i = 0; i < 6; i++) vents.push([x, .42 + i * .050, .105, .010]);
-  car.geometry(piercedPanel(1.96, 2.30, .09, vents), stone, [0, 2.395, -6.25], [-Math.PI / 2, 0, 0]);
-  for (const x of [-.66, .66]) car.box(x, 2.436, -6.792, .235, .005, .308, bronze, 0);
-  for (const x of [-.84, .84]) {
+  for (const x of [-CAR_W / 2 + .32, CAR_W / 2 - .32]) for (let i = 0; i < 6; i++) vents.push([x, .42 + i * .050, .105, .010]);
+  car.geometry(piercedPanel(CAR_W, 2.30, .09, vents), stone, [0, 2.395, -6.25], [-Math.PI / 2, 0, 0]);
+  for (const x of [-CAR_W / 2 + .32, CAR_W / 2 - .32]) car.box(x, 2.436, -6.792, .235, .005, .308, bronze, 0);
+  for (const x of [-CAR_W / 2 + .14, CAR_W / 2 - .14]) {
     car.box(x, 2.347, -6.25, .048, .014, 1.92, brushed, .003);
     car.box(x, 2.338, -6.25, .029, .007, 1.896, warm, .002);
   }
   // No second full-height side glass: slim cabin edge posts preserve sightlines.
-  for (const x of [-.966, .966]) {
+  for (const x of [-CAR_W / 2 + .014, CAR_W / 2 - .014]) {
     for (const z of [-7.35, -5.15]) car.box(x, 1.175, z, .028, 2.35, .028, bronze, .003);
     car.box(x, .055, -6.25, .028, .11, 2.22, bronze, .003);
   }
   // Three drawn blanks over a dark backing. Their visible face sits on the
   // original liner plane. Small corner wraps turn the brushing into the side
   // reveals; the entire side window between the posts remains clear.
-  car.box(0,1.175,-7.383,1.93,2.35,.004,dark,0);
-  for(let i=-1;i<=1;i++) car.geometry(linerBlank(.632,2.189,.29+i*.17),brushed,[i*.638,1.235,-7.370]);
+  car.box(0,1.175,-7.383,CAR_W-.03,2.35,.004,dark,0);
+  car.geometry(linerBlank(.632,2.189,.29),brushed,[0,1.235,-7.370]);
+  for(const side of [-1,1]) car.geometry(linerBlank(1.048,2.189,.29+side*.17),brushed,[side*.846,1.235,-7.370]);
   for(const side of [-1,1]) {
-    car.geometry(linerBlank(.174,2.189,.54),brushed,[side*.969,1.235,-7.270],[0,-side*Math.PI/2,0]);
-    car.geometry(linerBlank(.28,2.292,.25+side*.2),brushed,[side*.810,1.167,-5.154],[0,Math.PI,0]);
+    car.geometry(linerBlank(.174,2.189,.54),brushed,[side*(CAR_W/2-.011),1.235,-7.270],[0,-side*Math.PI/2,0]);
+    car.geometry(linerBlank(.28,2.292,.25+side*.2),brushed,[side*.985,1.167,-5.154],[0,Math.PI,0]);
   }
-  car.geometry(millSection('x',1.916,[[-.010,.003],[.012,.003],[.016,.008],[.016,.125],[.011,.132],[-.009,.132],[-.009,.125],[.009,.125],[.009,.012],[-.010,.012]]),bronze,[0,0,-7.369]);
-  car.geometry(cabinetPull(1.648, .077, .0205), bronze, [0, 1.02, -7.367]);
-  for (const x of [-.824, .824]) car.geometry(vessel([[.024, 0], [.029, .002], [.030, .005], [.027, .009], [.021, .011]], 16), brushed,
+  car.geometry(millSection('x',CAR_W-.044,[[-.010,.003],[.012,.003],[.016,.008],[.016,.125],[.011,.132],[-.009,.132],[-.009,.125],[.009,.125],[.009,.012],[-.010,.012]]),bronze,[0,0,-7.369]);
+  car.geometry(cabinetPull(CAR_W-.312, .077, .0205), bronze, [0, 1.02, -7.367]);
+  for (const x of [-CAR_W/2+.156, CAR_W/2-.156]) car.geometry(vessel([[.024, 0], [.029, .002], [.030, .005], [.027, .009], [.021, .011]], 16), brushed,
     [x, 1.02, -7.367], [Math.PI / 2, 0, 0]);
-  car.geometry(millSection('x',1.96,[[-.038,0],[-.026,.002],[-.024,.018],[.023,.018],[.027,.002],[.038,0],[.038,.076],[-.038,.076]]),brushed,[0,2.300,-5.117]);
+  car.geometry(millSection('x',CAR_W,[[-.038,0],[-.026,.002],[-.024,.018],[.023,.018],[.027,.002],[.038,0],[.038,.076],[-.038,.076]]),brushed,[0,2.300,-5.117]);
   // Flush COP on the rear-facing return, deep display bezel above the plungers.
-  car.geometry(panel(.218,.638,.016,.025,.003),brushed,[.823,1.266,-5.170]);
-  car.geometry(surround(.183,.106,.011,[[0,0],[0,.004],[.004,.007],[.009,.007],[.013,.002],[.013,0]],3),bronze,[.823,1.492,-5.183],[0,Math.PI,0]);
-  car.geometry(panel(.158,.082,.006,.004),dark,[.823,1.492,-5.183]);
-  label(car,0,.823,1.492,-5.1855,.145,.074,Math.PI);
+  car.geometry(panel(.218,.638,.016,.025,.003),brushed,[COP_X,1.266,-5.170]);
+  car.geometry(surround(.183,.106,.011,[[0,0],[0,.004],[.004,.007],[.009,.007],[.013,.002],[.013,0]],3),bronze,[COP_X,1.492,-5.183],[0,Math.PI,0]);
+  car.geometry(panel(.158,.082,.006,.004),dark,[COP_X,1.492,-5.183]);
+  label(car,0,COP_X,1.492,-5.1855,.145,.074,Math.PI);
   // Braille number sign (dots 3,4,5,6), followed by each distinct digit.
   for(let row=0;row<3;row++) {
     const y=1.335-row*.105, digit=row===0?[1,4]:row===1?[1,2]:[1];
     for(const [cell,dots] of [[0,[3,4,5,6]],[1,digit]] as const) for(const dot of dots) {
-      const x=.897-cell*.009-(dot>3?.0028:0), dy=.003-(dot-1)%3*.003;
+      const x=COP_X+.074-cell*.009-(dot>3?.0028:0), dy=.003-(dot-1)%3*.003;
       car.geometry(vessel([[.00085,0],[.00082,.00045],[.00048,.00075],[0,.0008]],8),dark,[x,y+dy,-5.183],[-Math.PI/2,0,0]);
     }
   }
-  const seatKeys=cabinKeys(car,brushed,bronze,dark,label);
+  const seatKeys=cabinKeys(car,brushed,bronze,dark,label,COP_X);
   // Tiled car floor: warm stone tiles with visible grout and a bronze threshold
   // strip, so the cabin reads as a finished interior rather than bare ground.
   // A 4x4 field inside the cabin only: the previous loop added its running
@@ -205,7 +215,7 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     car.box(fieldX - fieldXSpan / 2 + tileW / 2 + col * (tileW + grout), tileY,
       fieldZc - fieldZ / 2 + tileD / 2 + row * (tileD + grout), tileW, .008, tileD, tile, .0015);
   }
-  car.geometry(trackedSill(1.91,true),brushed,[0,0,sillCenter]);
+  car.geometry(trackedSill(CAR_W-.05,true),brushed,[0,0,sillCenter]);
   const carDoors = makeDoors(car.root, 'elevator-car-door', 0, -5.114);
   car.finish();
 

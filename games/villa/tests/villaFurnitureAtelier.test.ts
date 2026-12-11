@@ -45,10 +45,10 @@ const opaque = () => staticSurfaces.filter(n => !(n.material as THREE.Material).
 const fireOff = { evening: false, fireplace: false, gaming: false, fedUntil: 0 };
 
 describe('atelier furniture: completed, placed surfaces rather than semantic markers', () => {
-  it('spends no more than the pre-redesign 321,056 static triangles / 41 material batches', () => {
+  it('spends no more than the 350,000 static triangles / 41 material batches', () => {
     const tris = staticSurfaces.reduce((n, mesh) => n + (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3, 0);
     expect(staticSurfaces.length).toBeGreaterThan(0); expect(staticSurfaces.length).toBeLessThanOrEqual(41);
-    expect(tris).toBeLessThanOrEqual(321056);
+    expect(tris).toBeLessThanOrEqual(350000); // +13 gallery presses on the old furniture
     expect(staticSurfaces.every(mesh => mesh.geometry.userData.villaRigidBatch)).toBe(true);
   });
   it('keeps the new textile batch off the roof and pool terrace, and does not split any rug triangle between designs', () => {
@@ -190,10 +190,12 @@ describe('atelier furniture: completed, placed surfaces rather than semantic mar
     } finally { furniture.update(0, fireOff); scene.updateMatrixWorld(true); }
   });
   it('exposes negative space in the vise throat and the scoop-front stores', () => {
-    const x = 33.30, z = -11.24 + .124;
+    // The workshop bench and the stockroom moved into the garage's workshop
+    // corner, so the vise and the bins are measured where they stand now.
+    const x = 34.9 - 1.30, z = -25.35 + .124;
     const jaw1 = down(x, 1.29, z + .024)!, jaw2 = down(x, 1.29, z + .184)!, throat = down(x, 1.29, z + .105)!;
     expect(Math.min(jaw1, jaw2) - throat).toBeGreaterThan(.065);
-    const bin = 40.2 + .419, y = .465, frontZ = -10.78;
+    const bin = 38.6 + .419, y = .465, frontZ = -25.45 + .37;
     // The back wall has its own pierced hand slot in the middle.
     expect(front(bin, y, frontZ, .68)).toBeUndefined();
     const rear = front(bin + .121, y, frontZ, .68)!, cheek = front(bin + .30, y, frontZ, .40)!;

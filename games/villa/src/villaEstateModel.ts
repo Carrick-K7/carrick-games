@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { VILLA_ESTATE_FIELDS, VILLA_ESTATE_VIEWPOINT, VILLA_GARAGE_EXTENT, VILLA_POND, villaTerrainHeight } from './villaEstateLayout.js';
+import { VILLA_ESTATE_FIELDS, VILLA_ESTATE_VIEWPOINT, VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_COLUMNS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_PLAN, VILLA_NORTH_WALL, VILLA_POND, villaTerrainHeight } from './villaEstateLayout.js';
 import { NatureMesh, fieldStone, polar, type P3 } from './villaNatureGeometry.js';
 import { addRiparianPond, addRiparianLilies } from './villaRiparianPond.js';
 import { addPondHabitat } from './villaRiparianBanks.js';
@@ -9,6 +9,8 @@ import { RiparianTrail } from './villaRiparianTrail.js';
 import { timberMember } from './villaOutdoorJoinery.js';
 import { VILLA_SOUTH_ROAD_SAMPLES } from './villaDrivingCourse.js';
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
+import { createVillaStreamPavilion } from './villaStreamPavilion.js';
+import { createVillaEstateTreeRing } from './villaEstateTreeRing.js';
 import type { VillaCollider } from './villaWorld.js';
 
 /** Fixed geometry; only the pond's surface normal field advances. No base lawn,
@@ -87,12 +89,24 @@ export function createVillaEstateModel(parent: THREE.Object3D): { colliders: Vil
   const gx = (x: number) => x - 12 + g.minX;
   // The north-wall props also track the wall: authored at minZ=-8 originally.
   const gz = (z: number) => z + (g.minZ + 8);
+  // The enlarged garage gave the open gallery row the whole north strip, so the
+  // workshop moves into the north-west corner (x 28.3..36.55) that the gallery
+  // leaves clear, and each prop keeps its own offset from that corner.
+  const wx = (x: number) => gx(x) - 14.6;
+  const wt = (x: number) => gx(x) - 21;
+  const wj = (x: number) => gx(x) - 18.6;
+  const wy = (x: number) => gx(x) - 17.36;
+  const wjz = (z: number) => gz(z) + 3.6;
+  // The trolley and the charging pedestal hang off the north wall as well, so
+  // the deeper shell leaves them against the wall instead of in the aisle.
+  const wtz = (z: number) => z + (g.minZ + 10.1);
+  const cz = (z: number) => z + (g.minZ + 10.5);
   // Rear workbench; the two reserved bay centres stay drive-through corridors.
-  workshop.box(gx(28.8), .89, gz(-7.24), 3.6, .10, .72, timber, .025);
-  for (const x of [27.25, 30.35]) for (const z of [gz(-7.48), gz(-7)]) workshop.box(gx(x), .43, z, .075, .86, .075, metal, .006);
-  workshop.box(gx(28.8), 1.57, gz(-7.64), 3.55, 1.08, .045, charcoal, .006);
+  workshop.box(wx(28.8), .89, gz(-7.24), 3.6, .10, .72, timber, .025);
+  for (const x of [27.25, 30.35]) for (const z of [gz(-7.48), gz(-7)]) workshop.box(wx(x), .43, z, .075, .86, .075, metal, .006);
+  workshop.box(wx(28.8), 1.57, gz(-7.64), 3.55, 1.08, .045, charcoal, .006);
   for (let i = 0; i < 9; i++) {
-    const x = gx(27.4 + i * .35);
+    const x = wx(27.4 + i * .35);
     const hi = 1.76 + i % 3 * .075, face = gz(-7.58);
     // Each hung tool rests on a bent peg that returns into the slatboard.
     workshop.beam([x, hi - .07, gz(-7.64)], [x, hi - .07, face + .015], .009, metal, 6);
@@ -115,40 +129,40 @@ export function createVillaEstateModel(parent: THREE.Object3D): { colliders: Vil
       workshop.box(x, hi + .062, face, .021, .027, .007, metal, .002);
     }
   }
-  workshop.collide(gx(28.8), 0, gz(-7.28), 3.7, 2.14, .85);
+  workshop.collide(wx(28.8), 0, gz(-7.28), 3.7, 2.14, .85);
   // Tool trolley along east wall, real drawers, casters and push handle. It
   // parks north of the east window, clear of the SUV's door/exit corridor: at
   // the old z=-3.8 spot it clipped the reserved-2 exit anchor and blocked boarding.
-  workshop.box(gx(33.8), .55, -8.0, .62, .72, 1.03, red, .026);
-  workshop.box(gx(33.8), .93, -8.0, .68, .055, 1.09, charcoal, .014);
+  workshop.box(wt(33.8), .55, wtz(-8.0), .62, .72, 1.03, red, .026);
+  workshop.box(wt(33.8), .93, wtz(-8.0), .68, .055, 1.09, charcoal, .014);
   for (let i = 0; i < 5; i++) {
-    workshop.box(gx(33.479), .318 + i * .12, -8, .022, .113, .935, red, .006);
-    workshop.box(gx(33.458), .348 + i * .12, -8, .034, .025, .69, metal, .006);
+    workshop.box(wt(33.479), .318 + i * .12, wtz(-8), .022, .113, .935, red, .006);
+    workshop.box(wt(33.458), .348 + i * .12, wtz(-8), .034, .025, .69, metal, .006);
   }
   // Casters touch the slab: a wheel floating 5 cm read as clipping, not height.
   for (const x of [33.6, 34]) for (const z of [-8.4, -7.6]) {
-    workshop.cylinder(gx(x), .075, z, .075, .075, .06, charcoal, [0, 0, Math.PI / 2], 12);
-    for (const side of [-1, 1]) workshop.box(gx(x) + side * .041, .136, z, .015, .133, .045, metal, .006);
-    workshop.cylinder(gx(x), .075, z, .021, .021, .102, metal, [0, 0, Math.PI / 2], 8);
+    workshop.cylinder(wt(x), .075, wtz(z), .075, .075, .06, charcoal, [0, 0, Math.PI / 2], 12);
+    for (const side of [-1, 1]) workshop.box(wt(x) + side * .041, .136, wtz(z), .015, .133, .045, metal, .006);
+    workshop.cylinder(wt(x), .075, wtz(z), .021, .021, .102, metal, [0, 0, Math.PI / 2], 8);
   }
-  workshop.beam([gx(33.52), .83, -8.5], [gx(33.52), .83, -8.75], .019, metal); workshop.beam([gx(33.52), .83, -8.75], [gx(34.05), .83, -8.75], .019, metal);
-  workshop.collide(gx(33.8), 0, -8.1, .75, .98, 1.4);
+  workshop.beam([wt(33.52), .83, wtz(-8.5)], [wt(33.52), .83, wtz(-8.75)], .019, metal); workshop.beam([wt(33.52), .83, wtz(-8.75)], [wt(34.05), .83, wtz(-8.75)], .019, metal);
+  workshop.collide(wt(33.8), 0, wtz(-8.1), .75, .98, 1.4);
   // Floor jack stays parked against the northern wall, not under a spawn vehicle.
   for (const side of [-1, 1]) {
-    const x = gx(32.6) + side * .167;
-    timberMember(workshop, [x, .11, gz(-7.31)], [x, .11, gz(-6.49)], .057, .115, red, .012);
+    const x = wj(32.6) + side * .167;
+    timberMember(workshop, [x, .11, wjz(-7.31)], [x, .11, wjz(-6.49)], .057, .115, red, .012);
     for (const z of [-7.25, -6.54]) {
-      workshop.cylinder(x, .065, gz(z), .065, .065, .067, charcoal, [0, 0, Math.PI / 2], 12);
-      workshop.cylinder(x, .065, gz(z), .022, .022, .080, metal, [0, 0, Math.PI / 2], 8);
+      workshop.cylinder(x, .065, wjz(z), .065, .065, .067, charcoal, [0, 0, Math.PI / 2], 12);
+      workshop.cylinder(x, .065, wjz(z), .022, .022, .080, metal, [0, 0, Math.PI / 2], 8);
     }
-    timberMember(workshop, [x, .13, gz(-6.78)], [gx(32.6) + side * .064, .267, gz(-7.12)], .049, .064, metal, .008);
+    timberMember(workshop, [x, .13, wjz(-6.78)], [wj(32.6) + side * .064, .267, wjz(-7.12)], .049, .064, metal, .008);
   }
-  workshop.beam([gx(32.42), .12, gz(-6.68)], [gx(32.78), .12, gz(-6.68)], .026, metal);
-  workshop.cylinder(gx(32.6), .275, gz(-7.12), .104, .081, .030, charcoal);
-  workshop.geometry(new THREE.TorusGeometry(.089, .012, 6, 20), charcoal, [gx(32.6), .294, gz(-7.12)], [Math.PI/2, 0, 0]);
-  workshop.beam([gx(32.6), .102, gz(-6.7)], [gx(32.6), .97, gz(-6.28)], .018, metal);
-  workshop.beam([gx(32.6), .83, gz(-6.348)], [gx(32.6), .97, gz(-6.28)], .024, charcoal, 8);
-  workshop.collide(gx(32.6), 0, gz(-6.85), .58, 1.06, 1.28);
+  workshop.beam([wj(32.42), .12, wjz(-6.68)], [wj(32.78), .12, wjz(-6.68)], .026, metal);
+  workshop.cylinder(wj(32.6), .275, wjz(-7.12), .104, .081, .030, charcoal);
+  workshop.geometry(new THREE.TorusGeometry(.089, .012, 6, 20), charcoal, [wj(32.6), .294, wjz(-7.12)], [Math.PI/2, 0, 0]);
+  workshop.beam([wj(32.6), .102, wjz(-6.7)], [wj(32.6), .97, wjz(-6.28)], .018, metal);
+  workshop.beam([wj(32.6), .83, wjz(-6.348)], [wj(32.6), .97, wjz(-6.28)], .024, charcoal, 8);
+  workshop.collide(wj(32.6), 0, wjz(-6.85), .58, 1.06, 1.28);
   for (let i = 0; i < 3; i++) {
     // Section of a tyre: open bead and stamped sidewall rising to a broad
     // tread with moulded grooves. Unlike a doughnut these stack on flat lips.
@@ -156,24 +170,64 @@ export function createVillaEstateModel(parent: THREE.Object3D): { colliders: Vil
     rubber.round([[.004,.208],[.002,.258],[.009,.326],[.022,.359],[.037,.379],[.053,.385],[.060,.377],[.068,.385],
       [.095,.386],[.102,.378],[.110,.386],[.145,.385],[.152,.377],[.160,.384],[.178,.371],[.193,.347],[.202,.305],
       [.210,.25],[.206,.208],[.186,.201],[.026,.201],[.004,.208]], 28);
-    workshop.geometry(rubber.geometry(), charcoal, [gx(33.76), i * .208, gz(-5.75)]);
+    workshop.geometry(rubber.geometry(), charcoal, [wy(33.76), i * .208, gz(-5.75) + 2.85]);
   }
-  workshop.collide(gx(33.76), 0, gz(-5.75), .82, .68, .82);
+  workshop.collide(wy(33.76), 0, gz(-5.75) + 2.85, .82, .68, .82);
   const charger = new THREE.Group(); charger.name = 'garage-charging-pedestal'; charger.userData = { kind: 'charging-pedestal', count: 1 }; root.add(charger);
   const charge = new VillaModelBuilder(charger, 'charging-pedestal-details');
   const cx = gx(13.05);
-  charge.box(cx, .60, -6.3, .24, 1.2, .22, metal, .025); charge.box(cx, 1.25, -6.3, .37, .43, .25, charcoal, .045);
-  charge.box(cx, 1.30, -6.164, .24, .11, .012, villaMaterial(0x8caea2, .3), .009);
+  charge.box(cx, .60, cz(-6.3), .24, 1.2, .22, metal, .025); charge.box(cx, 1.25, cz(-6.3), .37, .43, .25, charcoal, .045);
+  charge.box(cx, 1.30, cz(-6.164), .24, .11, .012, villaMaterial(0x8caea2, .3), .009);
   const cable = new NatureMesh();
-  cable.stem([[cx - .082,1.055,-6.19,.016],[cx - .120,.994,-6.142,.015],[cx - .157,.817,-6.127,.015],
-    [cx - .145,.669,-6.12,.015],[cx - .092,.613,-6.114,.015],[cx + .016,.605,-6.111,.015],
-    [cx + .102,.665,-6.114,.015],[cx + .145,.81,-6.118,.015],[cx + .146,.997,-6.123,.015]], 7);
+  cable.stem([[cx - .082,1.055,cz(-6.19),.016],[cx - .120,.994,cz(-6.142),.015],[cx - .157,.817,cz(-6.127),.015],
+    [cx - .145,.669,cz(-6.12),.015],[cx - .092,.613,cz(-6.114),.015],[cx + .016,.605,cz(-6.111),.015],
+    [cx + .102,.665,cz(-6.114),.015],[cx + .145,.81,cz(-6.118),.015],[cx + .146,.997,cz(-6.123),.015]], 7);
   charge.geometry(cable.geometry(), charcoal);
-  charge.beam([cx + .144,.956,-6.124], [cx + .146,1.059,-6.135], .024, metal, 8);
-  charge.box(cx + .146, 1.068, -6.145, .052, .112, .076, charcoal, .015);
-  charge.cylinder(cx + .146, 1.101, -6.166, .029, .029, .079, metal, [Math.PI / 2, 0, 0], 10);
-  charge.box(cx, .032, -6.30, .345, .064, .310, charcoal, .009);
-  for (const dx of [-.13,.13]) for (const dz of [-.115,.115]) charge.cylinder(cx + dx, .068, -6.30 + dz, .016, .016, .01, metal, [0, 0, 0], 6);
-  charge.collide(cx, 0, -6.27, .47, 1.5, .47); charge.finish(); workshop.finish();
-  return { colliders: [...model.colliders, ...workshop.colliders, ...charge.colliders], updatePond: pond.update };
+  charge.beam([cx + .144,.956,cz(-6.124)], [cx + .146,1.059,cz(-6.135)], .024, metal, 8);
+  charge.box(cx + .146, 1.068, cz(-6.145), .052, .112, .076, charcoal, .015);
+  charge.cylinder(cx + .146, 1.101, cz(-6.166), .029, .029, .079, metal, [Math.PI / 2, 0, 0], 10);
+  charge.box(cx, .032, cz(-6.30), .345, .064, .310, charcoal, .009);
+  for (const dx of [-.13,.13]) for (const dz of [-.115,.115]) charge.cylinder(cx + dx, .068, cz(-6.30 + dz), .016, .016, .01, metal, [0, 0, 0], 6);
+  charge.collide(cx, 0, cz(-6.27), .47, 1.5, .47); charge.finish(); workshop.finish();
+
+  // Floor markings and structure. Every bay is painted, the pedestrian band is
+  // marked in a different colour so it never reads as another bay, and the
+  // columns stand in the gaps between the bays rather than in their mouths.
+  const markings = new VillaModelBuilder(root, 'garage-floor-markings');
+  const structure = new VillaModelBuilder(root, 'garage-structure');
+  const bayPaint = villaMaterial(0xcbb469, .97), walkPaint = villaMaterial(0xd9d3bd, .97);
+  const plan = VILLA_GARAGE_PLAN;
+  const stripe = (x: number, z: number, w: number, d: number, material: THREE.Material) => markings.box(x, .022, z, w, .012, d, material, 0);
+  for (const bay of VILLA_GARAGE_ALL_BAYS) {
+    const front = bay.row === 'south' ? plan.innerMaxZ : plan.northRowFrontZ;
+    const back = bay.row === 'south' ? plan.southRowBackZ : plan.northRowBackZ;
+    const width = bay.doorMaxX - bay.doorMinX;
+    stripe(bay.doorMinX + .04, (front + back) / 2, .08, Math.abs(front - back), bayPaint);
+    stripe(bay.doorMaxX - .04, (front + back) / 2, .08, Math.abs(front - back), bayPaint);
+    stripe((bay.doorMinX + bay.doorMaxX) / 2, back + .04, width, .08, bayPaint);
+  }
+  const walk = plan.walk;
+  stripe((walk.legEastX + walk.eastX) / 2, walk.bandNorthZ + .04, walk.eastX - walk.legEastX, .08, walkPaint);
+  stripe((walk.legEastX + walk.eastX) / 2, walk.bandSouthZ - .04, walk.eastX - walk.legEastX, .08, walkPaint);
+  stripe(walk.legWestX + .04, (walk.legSouthZ + walk.legNorthZ) / 2, .08, walk.legSouthZ - walk.legNorthZ, walkPaint);
+  stripe(walk.legEastX - .04, (walk.legSouthZ + walk.legNorthZ) / 2, .08, walk.legSouthZ - walk.legNorthZ, walkPaint);
+  for (let x = walk.legEastX + .7; x < walk.eastX - .4; x += 1.4) stripe(x, (walk.bandNorthZ + walk.bandSouthZ) / 2, .06, walk.width - .28, walkPaint);
+  for (const column of VILLA_GARAGE_COLUMNS) {
+    structure.box(column.x, 1.7, column.z, column.width, 3.375, column.width, stone, .012);
+    structure.collide(column.x, 0, column.z, column.width, 3.375, column.width);
+  }
+  // The garage now reaches north past the house's north wall, so the house's
+  // east wall no longer closes its west side. This return wall does, from the
+  // garage's north wall to the house's north-east corner: without it the shell
+  // would stand open to the lawn and a car could drive out sideways.
+  const westWallX = VILLA_GARAGE_EXTENT.minX, westWallNorth = VILLA_GARAGE_EXTENT.minZ - .11;
+  const westWallLength = VILLA_NORTH_WALL.inner - westWallNorth;
+  structure.box(westWallX, 1.7, (westWallNorth + VILLA_NORTH_WALL.inner) / 2, .22, 3.4, westWallLength, stone, .012);
+  structure.collide(westWallX, 0, (westWallNorth + VILLA_NORTH_WALL.inner) / 2, .22, 3.4, westWallLength);
+  markings.finish(); structure.finish();
+  // The creek-side pavilion and the perimeter tree belt: both are fixed estate
+  // geometry, and both hand their trunk and bench colliders to the walker.
+  const pavilion = createVillaStreamPavilion(root);
+  const treeRing = createVillaEstateTreeRing(root);
+  return { colliders: [...model.colliders, ...workshop.colliders, ...charge.colliders, ...structure.colliders, ...pavilion.colliders, ...treeRing.colliders], updatePond: pond.update };
 }

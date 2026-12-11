@@ -41,11 +41,19 @@ describe('free-swimming dace in the actual north stream',()=>{
       // sections (including special bridge stations). +/- sine extrema enclose
       // times outside the sampled animation tests too. Expand for the full fish.
       const left=f.x-f.reach-.14-.043,right=f.x+f.reach+.14+.043;
-      for(let i=1;i<VILLA_STREAM_SECTIONS.length;i++){
-        const u=Math.max(left,VILLA_STREAM_SECTIONS[i-1]!.x),v=Math.min(right,VILLA_STREAM_SECTIONS[i]!.x);
-        if(u>=v)continue;
-        const a=villaStreamSectionAt(u)!,b=villaStreamSectionAt(v)!,laneLo=f.lane-.122-.046,laneHi=f.lane+.122+.046;
-        const zMin=Math.min(a.z+a.halfWidth*laneLo,b.z+b.halfWidth*laneLo)-r,zMax=Math.max(a.z+a.halfWidth*laneHi,b.z+b.halfWidth*laneHi)+r;
+      const laneLo=f.lane-.122-.046,laneHi=f.lane+.122+.046;
+      // The shoal rides the CURRENT centreline, so its swept band has to
+      // follow the bend. One axis-aligned box across a whole half-metre
+      // section reported a false bank hit wherever the course turned: the
+      // box was wider than the fish's own path, not the fish bigger than
+      // its lane. Step the band along the course so each box is the local
+      // section, and keep the same triangle test.
+      const probe=(x:number)=>{const s=villaStreamSectionAt(x)!;return {lo:s.z+s.halfWidth*laneLo,hi:s.z+s.halfWidth*laneHi};};
+      const step=.05;
+      for(let x=left;x<right-1e-9;x+=step){
+        const u=x,v=Math.min(right,x+step);
+        const p0=probe(u),p1=probe(v);
+        const zMin=Math.min(p0.lo,p1.lo)-r,zMax=Math.max(p0.hi,p1.hi)+r;
         const swept=new THREE.Box3(new THREE.Vector3(u-r,bottom,zMin),new THREE.Vector3(v+r,top,zMax));
         for(const batch of [body,tail] as THREE.InstancedMesh[])expect(batch.boundingBox!.containsBox(swept)).toBe(true);
         for(const ox of [u-r,v+r]){const q=villaStreamSectionAt(ox)!;edgeMargin=Math.min(edgeMargin,zMin-q.z+q.halfWidth,q.z+q.halfWidth-zMax);}

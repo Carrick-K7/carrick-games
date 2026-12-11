@@ -18,13 +18,24 @@ export const VILLA_STREAM_PATH = { minZ: -54, maxZ: -18.5, halfWidth: 1.1 } as c
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const finite = (p: VillaStreamPoint) => Number.isFinite(p.x) && Number.isFinite(p.z);
-/** Authored lazy bends, not a high-frequency serpentine. The centre meets the
- * bridge at (0,-38); width stays 2.16–2.80m, narrowing around its abutments. */
+const TAU = Math.PI * 2;
+/** One authored meander term. Each term is written as a difference so the
+ * whole course meets the bridge at exactly (0,-38) without a hidden offset,
+ * and so every term vanishes there by construction. */
+const streamBend = (x: number, amplitude: number, phase: number, wavelength: number) =>
+  amplitude * (Math.sin(TAU * (x - phase) / wavelength) - Math.sin(TAU * (-phase) / wavelength));
+/** Authored meander, not a high-frequency serpentine: a 114.9 m sweep carries
+ * the broad bow, a 39.5 m term and an 18.5 m term add the shoulders and the
+ * secondary bends. The centre runs from z=-46.26 (west end) through -38.00 at
+ * the bridge to -34.97 (the southern bow under the house's north lawn) and
+ * back to -45.97 (east end): 11.29 m peak to peak, steepest tangent 21.3 deg.
+ * Width stays 2.16-2.80m. */
 export const VILLA_STREAM_SECTIONS = [...new Set([
   ...Array.from({ length: (VILLA_STREAM.maxX - VILLA_STREAM.minX) / VILLA_STREAM.sampleMetres + 1 }, (_, i) => VILLA_STREAM.minX + i * VILLA_STREAM.sampleMetres),
   VILLA_STREAM_BRIDGE.minX, VILLA_STREAM_BRIDGE.maxX,
 ])].sort((a, b) => a - b).map(x => ({
-  x, z: -38 + 2.45 * Math.sin(x / 16) + .90 * Math.sin(x / 7.8),
+  x,
+  z: -38 + streamBend(x, 4.6384, -15.32, 114.938) + streamBend(x, 1.08, 1.9176, 39.4893) + streamBend(x, .30964, -10.5918, 18.4946),
   halfWidth: 1.24 + .10 * Math.sin(x / 12 + .6) + .06 * Math.sin(x / 4.7),
 }));
 export type VillaStreamSection = typeof VILLA_STREAM_SECTIONS[number];

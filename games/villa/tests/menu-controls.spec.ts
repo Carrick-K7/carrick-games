@@ -26,7 +26,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
   test.describe('Villa direct utilities and game menu', () => {
     test.use({ hasTouch: true });
     villaRegression('two44 CSS utilities clear chrome, open map/terminal and preserve menu pause ownership', async ({ page }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(120_000);
       await page.addInitScript(() => localStorage.setItem('cg-lang', 'en'));
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto('/#/villa');
@@ -88,7 +88,10 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
 
       await actions.locator('[data-action-id="villa-home"]').tap();
       await expect(menu).toBeHidden();
-      await expect.poll(async () => JSON.parse((await canvas.getAttribute('data-villa-position'))!)).toEqual(VILLA_ENTRANCE);
+      // The teleport itself is synchronous, but this DOM telemetry only refreshes on the next
+      // rendered frame, and a software-GL frame at the entrance measured up to 1.2 s locally:
+      // CI shard 3/7 of run 48822203760 exceeded the 5 s poll default. The assertion is unchanged.
+      await expect.poll(async () => JSON.parse((await canvas.getAttribute('data-villa-position'))!), { timeout: 30_000 }).toEqual(VILLA_ENTRANCE);
       await expect(canvas).toHaveAttribute('data-game-prepare-count', prepareCount!);
       await expect(canvas).toHaveAttribute('data-game-presentation', 'active');
     });

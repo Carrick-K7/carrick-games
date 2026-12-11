@@ -46,9 +46,9 @@ type Legend = (b:VillaModelBuilder,row:number,x:number,y:number,z:number,w:numbe
 /** Independent plungers in fixed, annular bezels. The five steel faces share
  * one instanced draw; their engraved legends share one four-vertex-per-key draw.
  * Both move the same 4 mm into the bore. Never register a second input handler. */
-export function cabinKeys(car:IndexedFittingBuilder, steel:THREE.Material, ring:THREE.Material, rubber:THREE.Material, label:Legend) {
-  const keys = [[.823,1.335,.034,3],[.823,1.230,.034,2],[.823,1.125,.034,1],
-    [.788,1.020,.026,5],[.858,1.020,.026,6]] as const;
+export function cabinKeys(car:IndexedFittingBuilder, steel:THREE.Material, ring:THREE.Material, rubber:THREE.Material, label:Legend, panelX = .823) {
+  const keys = [[panelX,1.335,.034,3],[panelX,1.230,.034,2],[panelX,1.125,.034,1],
+    [panelX-.035,1.020,.026,5],[panelX+.035,1.020,.026,6]] as const;
   const keysZ=-5.1835,cap=vessel([[.94,0],[1,.001],[1,.007],[.94,.010],[.83,.0115],[0,.0115]],24), pCap=cap.getAttribute('position');
   const capUV=new Float32Array(pCap.count*2);for(let i=0;i<pCap.count;i++){capUV[2*i]=.4+pCap.getX(i)*.12;capUV[2*i+1]=.53+pCap.getZ(i)*.21;}
   cap.setAttribute('uv',new THREE.BufferAttribute(capUV,2));const faces=new THREE.InstancedMesh(cap,steel,keys.length);

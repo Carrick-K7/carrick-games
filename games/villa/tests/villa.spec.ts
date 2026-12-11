@@ -135,7 +135,10 @@ test.describe('Warm Villa', () => {
       walk(-1.5, -3.65); walk(-8, -3.65); walk(-8, -4.9); walk(-16, -4.9);
       walk(-16, -10.5); walk(-13, -10.5); walk(-13, -14.7); walk(-1.5, -14.7);
       walk(6.4, -14.7); walk(6.4, -13.4); walk(10.5, -13.4); // study
-      walk(6.4, -13.4); walk(6.4, -4.8); walk(6.8, -4.8);
+      // The enlarged lift shaft (x 3.45..6.45, z -7.0..-4.6) now reaches the old
+      // x=6.4 line: come back through the aisle between the shaft and the bath
+      // wall (x 6.45..7.89), which is the same 7.2 line the ground floor uses.
+      walk(7.2, -13.4); walk(7.2, -4.8); walk(6.8, -4.8);
       const useBathDoor = (id: string) => {
         game.yaw = -Math.PI / 2;
         if (game.hotspot()?.id !== id) throw new Error(`Door approach targets ${game.hotspot()?.id}, not ${id}`);
@@ -155,7 +158,9 @@ test.describe('Warm Villa', () => {
       descend(); walk(2.06, 1.4); descend();
       // All north ground-floor zones, using actual furnished doorways.
       walk(-1.5, 1.4); walk(-1.5, -14.3); walk(-5, -14.3); walk(-14.4, -14.3); // laundry, tea
-      walk(-1.5, -14.3); walk(-1.5, -10); walk(7.2, -10); walk(7.2, 0); // gym, snooker
+      // The four-way branch's north flights (x -0.7..3.1, z -12.9..-6.9) now stand
+      // across the old z=-10 line: cross north of their foot instead.
+      walk(-1.5, -14.3); walk(7.2, -14.3); walk(7.2, -10); walk(7.2, 0); // gym, snooker
       walk(21.5, 0); walk(21.5, -10.2); walk(21.5, 1.4); // cinema, cleared lounge
       walk(4.2, 1.4); walk(4.2, 4); // gaming room
       walk(4.2, 1.4); walk(garageBay.x, 1.4); // internally connected garage

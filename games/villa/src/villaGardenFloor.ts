@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VILLA_GARDEN_TREES, VILLA_VEGETABLE_BEDS } from './villaGarden.js';
 import { POOL, VILLA_BUILDING_GROUND_CUTS, VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FIELDS, VILLA_ESTATE_VIEWPOINT, VILLA_POND, villaTerrainGroundHeight } from './villaEstateLayout.js';
-import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
+import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_APRON, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_STREAM, VILLA_STREAM_BOUNDS, VILLA_STREAM_PATH, villaStreamContains, villaStreamSectionAt } from './villaStream.js';
 import { NatureMesh } from './villaNatureGeometry.js';
@@ -9,6 +9,8 @@ import {VILLA_BADMINTON} from './villaBadmintonLayout.js';
 import { lawnPatch, lawnPhotoUV } from './villaLawnFinish.js';
 import { brookWalkContains } from './villaBrookWalkLayout.js';
 import { villaAirportMouthExcludesPlant } from './villaAirportApproachMouth.js';
+import { VILLA_GLASS_WALKWAY } from './villaGlassWalkway.js';
+import { VILLA_STREAM_PAVILION } from './villaStreamPavilion.js';
 
 // A gardener can walk to all four sides of each raised bed. The dressing is part of
 // the walking surface, NOT a fifth raised box or a collider across the pet route.
@@ -95,8 +97,14 @@ function roadExclusion(){const cells=new Map<string,Segment[]>(),size=8;
     for(let ix=Math.floor((Math.min(a.x,b.x)-reach)/size);ix<=Math.floor((Math.max(a.x,b.x)+reach)/size);ix++)for(let iz=Math.floor((Math.min(a.z,b.z)-reach)/size);iz<=Math.floor((Math.max(a.z,b.z)+reach)/size);iz++){const k=`${ix},${iz}`;let v=cells.get(k);if(!v){v=[];cells.set(k,v);}v.push(seg);}}
   return(x:number,z:number,blade=false)=>{const s=cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`);return s?.some(v=>{const u=x-v.x,w=z-v.z,t=clamp((u*v.dx+w*v.dz)*v.inv);return (u-t*v.dx)**2+(w-t*v.dz)**2<(v.radius+(blade?.16:0))**2;})??false;};
 }
+/** Paving laid on the lawn datum since 1.25.0: the creek pavilion's flags and
+ *  gravel apron, the glass walkway's deck and the garage's bay apron. A blade
+ *  would grow up through all three, so no station stands on them. The .16 m
+ *  margin is the longest blade's reach, as on the road verges. */
+const PAVED=[VILLA_STREAM_PAVILION.floor,VILLA_STREAM_PAVILION.apron,VILLA_GLASS_WALKWAY.deck,VILLA_GARAGE_APRON];
 function groundRoom(x:number,z:number,isRoad:(x:number,z:number)=>boolean){
   if(isRoad(x,z)||kitchenCourtDistance(x,z)<.035||VILLA_BUILDING_GROUND_CUTS.some(b=>x>b.minX-.20&&x<b.maxX+.20&&z>b.minZ-.2&&z<b.maxZ+.2))return false;
+  if(PAVED.some(r=>x>r.minX-.16&&x<r.maxX+.16&&z>r.minZ-.16&&z<r.maxZ+.16))return false;
   if(x>POOL.minX-1.35&&x<POOL.maxX+1.5&&z>POOL.minZ-1.25&&z<POOL.maxZ+4.47)return false;
   if(z>9&&z<13.75&&x>-22&&x<17 || z>1.5&&z<23&&x>28&&x<52 || Math.abs(x)<2.7&&z>VILLA_STREAM_PATH.minZ-1&&z<VILLA_STREAM_PATH.maxZ+1)return false;
   if(VILLA_ESTATE_FIELDS.some(b=>x>b.minX-.26&&x<b.maxX+.26&&z>b.minZ-.26&&z<b.maxZ+.26))return false;

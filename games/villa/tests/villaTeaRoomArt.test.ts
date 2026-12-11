@@ -82,7 +82,7 @@ describe('the mounted tea room, not a living-room-only prop',()=>{
       expect(ray.intersectObjects(meshes)[0].point.y).toBeCloseTo(base,3);
     });
     expect(meshes.length).toBeLessThanOrEqual(41);
-    expect(meshes.reduce((acc,m)=>acc+(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3,0)).toBeLessThanOrEqual(321056);
+    expect(meshes.reduce((acc,m)=>acc+(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3,0)).toBeLessThanOrEqual(350000); // +13 gallery presses on the old furniture
   });
   it('mounts a separate three-ledge vessel wall on the solid south return; a real clay pot, lid, hollow pitcher and arched whisk stand free',()=>{
     const gallery=obj('display-wall'),parts=gallery.children as THREE.Mesh[],ray=new THREE.Raycaster();

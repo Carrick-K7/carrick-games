@@ -9,17 +9,48 @@ import {
 const rect = (minX: number, maxX: number, minZ: number, maxZ: number) => [{ x: minX, z: minZ }, { x: maxX, z: minZ }, { x: maxX, z: maxZ }, { x: minX, z: maxZ }];
 
 describe('Villa one-source stream, banks and crossing safety', () => {
-  it('composes a modest meander entirely north of the retained fruit trees', () => {
+  it('composes a surveyed meander that stays inside the estate envelope', () => {
     expect(VILLA_STREAM.minX).toBeLessThan(-40); expect(VILLA_STREAM.maxX).toBeGreaterThan(62);
     expect(VILLA_STREAM_SECTIONS.length).toBeLessThan(240);
     for (const s of VILLA_STREAM_SECTIONS) {
       expect(Object.values(s).every(Number.isFinite)).toBe(true);
-      expect(s.z).toBeGreaterThan(-42); expect(s.z).toBeLessThan(-34);
+      // The course now sweeps from the western bow (-46.26) to the bow under
+      // the house's north lawn (-34.97) and back to -45.97 in the east. It may
+      // run north of the old -42 line, but it never enters the house, the
+      // garage's 4 m clear strip or the northern fence.
+      expect(s.z).toBeGreaterThan(-46.4); expect(s.z).toBeLessThan(-34.8);
       expect(s.halfWidth * 2).toBeGreaterThan(2.1); expect(s.halfWidth * 2).toBeLessThan(2.81);
-      expect(s.z + s.halfWidth + VILLA_STREAM.bankWidth).toBeLessThan(-29);
+      // The south bank stays north of the garage's north wall (-26) by 4 m.
+      expect(s.z + s.halfWidth + VILLA_STREAM.bankWidth).toBeLessThan(-32);
+      // The north bank keeps 8 m off the perimeter fence (-58.3).
+      expect(s.z - s.halfWidth - VILLA_STREAM.bankWidth).toBeGreaterThan(-50);
     }
     expect(villaStreamSectionAt(0)!.z).toBe(-38);
     expect(VILLA_STREAM_WATER_OUTLINE).toHaveLength(VILLA_STREAM_SECTIONS.length * 2);
+  });
+  it('reads as a bend, not a straight run: measurable excursion, tangent and clearances', () => {
+    const zs = VILLA_STREAM_SECTIONS.map(s => s.z);
+    const peakToPeak = Math.max(...zs) - Math.min(...zs);
+    // 11.29 m peak to peak against the old 5.2 m: the course is a meander.
+    expect(peakToPeak).toBeGreaterThan(10.5);
+    let steepest = 0;
+    for (let i = 1; i < VILLA_STREAM_SECTIONS.length; i++) {
+      const a = VILLA_STREAM_SECTIONS[i - 1]!, b = VILLA_STREAM_SECTIONS[i]!;
+      steepest = Math.max(steepest, Math.abs(b.z - a.z) / (b.x - a.x));
+    }
+    // 21.3 degrees at the steepest tangent (the old course never passed 15).
+    expect(steepest).toBeGreaterThan(.30); expect(steepest).toBeLessThan(.46);
+    // Three surveyed bows: the west bow, the bow under the house and the east bow.
+    expect(villaStreamSectionAt(-36)!.z).toBeLessThan(-44.5);
+    expect(villaStreamSectionAt(12)!.z).toBeGreaterThan(-35.5);
+    expect(villaStreamSectionAt(12)!.z).toBeLessThan(-34.5);
+    expect(villaStreamSectionAt(60)!.z).toBeLessThan(-44);
+    // The centre still meets the bridge exactly, and the deck covers the water.
+    expect(villaStreamSectionAt(0)!.z).toBe(-38);
+    for (let x = -2.4; x <= 2.4; x += .2) {
+      const s = villaStreamSectionAt(x)!;
+      expect(s.z).toBeGreaterThan(-39.4); expect(s.z).toBeLessThan(-36.6);
+    }
   });
   it('shares contiguous convex bank cutouts and exact drawn water quads', () => {
     for (let i = 0; i < VILLA_STREAM_CUTOUTS.length; i++) {

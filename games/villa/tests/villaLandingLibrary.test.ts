@@ -4,7 +4,9 @@ import { createVillaLandingLibrary } from '../src/villaLandingLibrary.js';
 import { PRESS_WIDTH, PRESS_HEIGHT, PRESS_TITLES, PRESS_SPINES } from '../src/villaLandingLibraryAtlasData.js';
 import { shelfBindings } from '../src/villaLandingLibraryBindings.js';
 import { VILLA_LANDING_LIBRARY_HOTSPOTS as stops, VILLA_LANDING_SHELVES as catalog, landingShelfReachable, landingShelfPoint, type LandingShelf } from '../src/villaLandingLibraryData.js';
-import { createVillaElevator, createVillaElevatorColliders, villaElevatorSupportAt } from '../src/villaElevator.js';
+import { LANDING_BROWSE_DEPTH, LANDING_BROWSE_RADIUS, VILLA_GALLERY_SHELVES } from '../src/villaLandingLibraryData.js';
+import { VILLA_RESIDENT_NODES } from '../src/villaResidentRoutes.js';
+import { VILLA_ELEVATOR, createVillaElevator, createVillaElevatorColliders, villaElevatorSupportAt } from '../src/villaElevator.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { addSurveyedSun } from '../src/villaSolarSurvey.js';
 import { bindRoomSurfaces } from '../src/villaInteriorSurfaces.js';
@@ -43,7 +45,7 @@ describe('a pair of presses in the real second-storey stair hall',()=>{
   it('preserves the 41-batch furniture contract and budgets the new installation separately',()=>{
     const old:THREE.Mesh[]=[];installed.traverse(o=>{if(o instanceof THREE.Mesh && o.name==='Batched villa details')old.push(o);});
     const triangles=(m:THREE.Mesh)=>(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3;
-    expect(old.length).toBeLessThanOrEqual(41);expect(old.reduce((n,m)=>n+triangles(m),0)).toBeLessThanOrEqual(321056);
+    expect(old.length).toBeLessThanOrEqual(41);expect(old.reduce((n,m)=>n+triangles(m),0)).toBeLessThanOrEqual(350000); // +13 gallery presses on the old furniture
     expect(root.parent).toBe(scene);expect(root.children).toHaveLength(2);expect(colliders).toHaveLength(2);
     const total=mesh.reduce((n,m)=>n+triangles(m),0);expect(total).toBeGreaterThan(0);expect(total).toBeLessThanOrEqual(6420); // <2% of the original static triangle ceiling
     for(const m of mesh){expect(m.geometry.userData.villaRigidBatch).toBe(true);expect(m.castShadow && m.receiveShadow && m.material.fog && !m.material.transparent).toBe(true);
@@ -104,7 +106,9 @@ describe('a pair of presses in the real second-storey stair hall',()=>{
       expect(s.z-s.depth/2-STAIR_HOLE.maxZ).toBeGreaterThan(2.5);
     }
     // Retain the known two axes of the open family floor and turns to all the old entrances.
-    walk(stair,[[4.2,1.32],[4.2,5],[17.45,5]]);walk(elevator,[[6.4,-4.22],[6.4,-4.8],[8.56,-4.8]]);
+    walk(stair,[[4.2,1.32],[4.2,5],[17.45,5]]);// The landing exit is measured from the lift's own shaft, not from a fixed point:
+    // the turn around the shaft's guide rail stays walkable whatever the car width.
+    walk(elevator,[[VILLA_ELEVATOR.maxX+.25,-4.22],[VILLA_ELEVATOR.maxX+.25,-4.8],[8.56,-4.8]]);
     walk(stair,[[-1.55,1.32],[-1.55,-15],[-4.45,-15]]);walk(stair,[[0,1.32],[0,2.6],[-4.45,2.6]]);
     walk(stair,[[0,1.32],[0,2.62],[-7.32,2.62],[-7.32,9.44]]);
   });
@@ -165,5 +169,57 @@ describe('a pair of presses in the real second-storey stair hall',()=>{
     const dims=villaRendererSize(320,568,2,true),corners=[-.5,.5].map(u=>P.clone().addScaledVector(vec(s,1,0,0),u*b.t*.74).project(camera));
     expect((corners[1].x-corners[0].x)*dims.w/2).toBeGreaterThan(20);
     expect(ray(eye,P.clone().sub(eye).normalize(),eye.distanceTo(P)+.007)[0].object).toBe(press);
+  });
+
+  it('lines the gallery walls with presses that keep the landing pair, the windows and the resident line free',()=>{
+    const gallery=VILLA_GALLERY_SHELVES;
+    expect(gallery.length).toBe(13);
+    const boxes=gallery.map(s=>{
+      const c=Math.cos(s.yaw),n=Math.sin(s.yaw),hw=s.width/2+.05,hd=s.depth/2;
+      const pts=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([u,v])=>({x:s.x+c*u+n*v,z:s.z-n*u+c*v}));
+      return {s,minX:Math.min(...pts.map(p=>p.x)),maxX:Math.max(...pts.map(p=>p.x)),
+        minZ:Math.min(...pts.map(p=>p.z)),maxZ:Math.max(...pts.map(p=>p.z))};
+    });
+    for(const b of boxes){
+      // A real installed case: on the gallery floor, borne by it, with its own box.
+      expect(villaRoomAt(pos(b.s.x,b.s.z)).id).toBe('gallery');
+      expect(villaSupportAt(b.s.x,b.s.z,STOREY)).toBe(STOREY);
+      const box=existing.find(c=>Math.abs(c.minX-b.minX)<.02&&Math.abs(c.maxX-b.maxX)<.02
+        &&Math.abs(c.minZ-b.minZ)<.02&&Math.abs(c.maxZ-b.maxZ)<.02);
+      expect(box,`${b.s.id} has no installed collision box`).toBeDefined();
+      expect(box!.maxY-box!.minY).toBeGreaterThan(2.3);
+      // No press may stand in front of an upper-floor window.
+      for(const window of VILLA_OPENING_SCHEDULE.filter(o=>o.base===STOREY&&!o.door&&o.axis==='x'&&o.fixed>8))
+        for(const x of [window.from,(window.from+window.to)/2,window.to])
+          expect(Math.hypot(b.s.x-x,b.s.z-window.fixed),`${b.s.id} masks a window`).toBeGreaterThan(5.1);
+    }
+    // The two landing presses keep their own reading apron and browse circle.
+    for(const s of Object.values(catalog)){
+      const front={x:Math.sin(s.yaw),z:Math.cos(s.yaw)},lateral={x:Math.cos(s.yaw),z:-Math.sin(s.yaw)};
+      const centre={x:s.x+front.x*s.depth/2,z:s.z+front.z*s.depth/2};
+      const corner=(d:number,l:number)=>({x:centre.x+front.x*d+lateral.x*l,z:centre.z+front.z*d+lateral.z*l});
+      const quad=[corner(0,LANDING_BROWSE_RADIUS),corner(0,-LANDING_BROWSE_RADIUS),
+        corner(LANDING_BROWSE_DEPTH,LANDING_BROWSE_RADIUS),corner(LANDING_BROWSE_DEPTH,-LANDING_BROWSE_RADIUS)];
+      const apron={minX:Math.min(...quad.map(p=>p.x)),maxX:Math.max(...quad.map(p=>p.x)),
+        minZ:Math.min(...quad.map(p=>p.z)),maxZ:Math.max(...quad.map(p=>p.z))};
+      for(const b of boxes)
+        expect(apron.minX<b.maxX&&apron.maxX>b.minX&&apron.minZ<b.maxZ&&apron.maxZ>b.minZ,
+          `${b.s.id} blocks the reading apron of ${s.id}`).toBe(false);
+      const stop=stops.find(h=>h.id===s.id)!;
+      for(const b of boxes){
+        const dx=Math.max(b.minX-stop.x,0,stop.x-b.maxX), dz=Math.max(b.minZ-stop.z,0,stop.z-b.maxZ);
+        expect(Math.hypot(dx,dz),`${b.s.id} blocks the browse circle of ${s.id}`).toBeGreaterThan(LANDING_BROWSE_RADIUS);
+      }
+    }
+    // The resident line from the stair to the reading hall stays walkable.
+    const stair=walk(pos(2.06,.26,3.528),[[2.06,1.32]]);
+    walk(stair,[[2.2,2.6],[6,5.6],[17,5.75]]);
+    for(const node of ['gallery','galleryEast','libraryDoor'] as const){
+      const p=VILLA_RESIDENT_NODES[node];
+      for(const b of boxes){
+        const dx=Math.max(b.minX-p.x,0,p.x-b.maxX), dz=Math.max(b.minZ-p.z,0,p.z-b.maxZ);
+        expect(Math.hypot(dx,dz),`${b.s.id} blocks the route node ${node}`).toBeGreaterThan(.23);
+      }
+    }
   });
 });

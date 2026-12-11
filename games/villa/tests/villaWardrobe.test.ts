@@ -32,7 +32,8 @@ describe('wardrobe hinge simulation and visible interior', () => {
       expect(model.colliders).toBe(array);
       model.doorColliders.forEach((c, j) => { expect(c).toBe(doors[j]); expect(Object.values(c).every(Number.isFinite)).toBe(true); expect(c.maxZ).toBeLessThan(1.5); });
       expect(villaCollides(VILLA_MASTER_WARDROBE.approach, [...VILLA_WALL_COLLIDERS, ...model.colliders], 1.75)).toBe(false);
-      for (let x = -10.7; x < -2; x += 0.17) expect(villaCollides({ x, y: 3.6, z: 2.65 }, model.colliders)).toBe(false);
+      // The row now spans x=-15.9..-10.7, so the aisle sweep starts at its west end.
+      for (let x = -15.9; x < -2; x += 0.17) expect(villaCollides({ x, y: 3.6, z: 2.65 }, model.colliders)).toBe(false);
     }
     expect(doors).not.toEqual(initial); expect(model.update(state)).toBe(false);
     model.update(createVillaWardrobes()); doors.forEach((c, i) => expect(c).toEqual(initial[i]));
@@ -66,7 +67,7 @@ describe('kitchen fridge-freezer is a real openable', () => {
   it('swings both leaves open, lit inside, and returns them closed', () => {
     const { root, model } = makeFridge(), state = createVillaWardrobes();
     const chill = root.getObjectByName('Kitchen/fridge-door-chill')!, freezer = root.getObjectByName('Kitchen/fridge-door-freeze')!;
-    expect(chill.rotation.y).toBe(0); expect(freezer.rotation.y).toBe(0);
+    expect(chill.rotation.y).toBeCloseTo(0, 6); expect(freezer.rotation.y).toBeCloseTo(0, 6);
     const leaf = chill.children[0] as THREE.Mesh;
     root.updateMatrixWorld(true);
     const closedBox = new THREE.Box3().setFromObject(leaf);
@@ -74,7 +75,8 @@ describe('kitchen fridge-freezer is a real openable', () => {
     expect(advanceVillaWardrobes(state, 2)).toBe(true);
     expect(model.update(state)).toBe(true);
     expect(state.wardrobes[VILLA_FRIDGE_FREEZER.id].progress).toBe(1);
-    expect(chill.rotation.y).toBeGreaterThan(1); expect(freezer.rotation.y).toBeGreaterThan(1);
+    // The two leaves swing away from each other on their own outer hinges.
+    expect(chill.rotation.y).toBeGreaterThan(1); expect(freezer.rotation.y).toBeLessThan(-1);
     root.updateMatrixWorld(true);
     const openBox = new THREE.Box3().setFromObject(leaf);
     // The leaf really sweeps out of the carcass rather than only rotating in place.

@@ -6,14 +6,127 @@ import { VILLA_AIRFIELD, VILLA_APRON_SERVICE_Y, villaPrivateApronContains, villa
  * Pure game-local datums: World, vehicles and scene all consume this file.
  */
 export const VILLA_ESTATE_BOUNDS = { minX: -40, maxX: 62, minZ: -58, maxZ: 162 } as const;
-export const VILLA_GARAGE_EXTENT = { minX: 28.2, maxX: 51, minZ: -12, maxZ: 2, roofY: 3.5 } as const;
-/** Bays keep their 16.2 m setback from the house's east wall and their spacing,
- *  so the four doors, the pickup's own anchors and every approach stay valid. */
+export const VILLA_GARAGE_EXTENT = { minX: 28.2, maxX: 62, minZ: -26, maxZ: 2, roofY: 3.5 } as const;
+/** The garage's own plan, derived from the shell so the walls and the bays can
+ *  never drift apart. The shell walls are 0.22 m thick on their centre line. */
+const garageInnerMaxZ = VILLA_GARAGE_EXTENT.maxZ - .11;
+const garageInnerMinZ = VILLA_GARAGE_EXTENT.minZ + .11;
+/** The plan is authored in whole centimetres, so every derived line is snapped
+ *  back onto that grid. Two lines that are meant to meet must not differ by a
+ *  2e-15 m float, which would read as a hairline gap in a painted parking bay
+ *  and would refuse a 5.72 m pickup that is exactly as long as its bay. */
+const mm = (n: number) => Math.round(n * 1000) / 1000;
+/** The roller-door row: 7.5 m deep from the south wall inwards, so the
+ *  longest vehicle in the fleet parks wholly inside its own bay. */
+const southRowDepth = 7.5;
+/** The central aisle: 6.4 m clear between the two rows. The pickup's own
+ *  minimum turning radius is 3.45 / tan(0.53) = 5.894 m, so 6.4 m is the
+ *  width that lets the longest vehicle in the fleet turn out of the aisle
+ *  and into a gallery bay instead of only the sedan. */
+const aisleWidth = 6.4;
+/** The open gallery row: 5.9 m deep. The pickup is 5.72 m long, so it parks
+ *  nose-in with 9 cm of air at each end instead of touching the painted line. */
+const galleryRowDepth = 5.9;
+const southRowBackZ = mm(garageInnerMaxZ - southRowDepth);
+const northRowFrontZ = mm(garageInnerMaxZ - southRowDepth - aisleWidth);
+const northRowBackZ = mm(garageInnerMaxZ - southRowDepth - aisleWidth - galleryRowDepth);
+/** The drive line through the central aisle, clear of the columns and of
+ *  the marked walkway band. */
+const aisleZ = mm(garageInnerMaxZ - southRowDepth - aisleWidth / 2);
+/** Where a vehicle stands in an open gallery bay: the middle of the row, so
+ *  every vehicle in the fleet parks wholly inside every one of the eight. */
+const galleryBayZ = mm((northRowFrontZ + northRowBackZ) / 2);
+export const VILLA_GARAGE_PLAN = {
+  innerMinX: VILLA_GARAGE_EXTENT.minX + .11,
+  innerMaxX: VILLA_GARAGE_EXTENT.maxX - .11,
+  innerMinZ: garageInnerMinZ,
+  innerMaxZ: garageInnerMaxZ,
+  southRowBackZ,
+  aisleWidth,
+  northRowFrontZ,
+  northRowBackZ,
+  aisleZ,
+  /** The marked pedestrian band: 1.3 m wide, from the house's east door to the
+   *  garage's east end, clear of every bay, column and roller door. It runs
+   *  along the BACK of the roller-door row, where a parked car cannot reach
+   *  it, so the aisle's own drive line and the band's north edge stay apart. */
+  walk: {
+    width: 1.3,
+    bandSouthZ: southRowBackZ,
+    bandNorthZ: mm(southRowBackZ - 1.3),
+    legWestX: VILLA_GARAGE_EXTENT.minX + .11,
+    legEastX: 29.95,
+    legSouthZ: 1.8,
+    legNorthZ: mm(southRowBackZ - 1.3),
+    eastX: 61.2,
+  },
+} as const;
+/** The eight roller-door bays along the garage's south wall. The south wall cuts
+ *  one doorway per bay in THIS list, so the list must hold the row that has
+ *  doors and nothing else: two overlapping doorways leave their timber jambs
+ *  standing inside one another, and those jambs block the cars in the real
+ *  doors. The first four keep the pickup's own anchors and every approach. */
 export const VILLA_GARAGE_BAYS = [
-  { id: 'sedan', x: 32.4, z: -2.6, doorMinX: 30.2, doorMaxX: 34.7 },
-  { id: 'pickup', x: 37.7, z: -2.6, doorMinX: 35.5, doorMaxX: 39.9 },
-  { id: 'reserved-1', x: 42.2, z: -2.6, doorMinX: 40.3, doorMaxX: 44.2 },
-  { id: 'reserved-2', x: 46.9, z: -2.6, doorMinX: 44.9, doorMaxX: 49 },
+  { id: 'sedan', row: 'south', x: 32.4, z: -2.6, doorMinX: 30.2, doorMaxX: 34.7 },
+  { id: 'pickup', row: 'south', x: 37.7, z: -2.6, doorMinX: 35.5, doorMaxX: 39.9 },
+  { id: 'reserved-1', row: 'south', x: 42.2, z: -2.6, doorMinX: 40.3, doorMaxX: 44.2 },
+  { id: 'reserved-2', row: 'south', x: 46.9, z: -2.6, doorMinX: 44.9, doorMaxX: 49 },
+  { id: 'bay-05', row: 'south', x: 50.65, z: -2.6, doorMinX: 49.2, doorMaxX: 52.1 },
+  { id: 'bay-06', row: 'south', x: 53.75, z: -2.6, doorMinX: 52.3, doorMaxX: 55.2 },
+  { id: 'bay-07', row: 'south', x: 56.85, z: -2.6, doorMinX: 55.4, doorMaxX: 58.3 },
+  { id: 'bay-08', row: 'south', x: 59.95, z: -2.6, doorMinX: 58.5, doorMaxX: 61.4 },
+] as const;
+/** The eight open gallery bays on the north side of the central aisle. They face
+ *  the aisle and carry no roller door, so the one south drive reaches every one.
+ *  The row stops 1.09 m short of the shell's east wall: the pickup's own outer
+ *  front corner sweeps 1.75 m east of a bay's centre line on the turn out of
+ *  the aisle, so the easternmost bay's centre has to stand at x <= 60.14 for
+ *  that corner to clear the wall at 61.89. */
+export const VILLA_GARAGE_GALLERY_BAYS = [
+  { id: 'north-01', row: 'north', x: 38.1, z: galleryBayZ, doorMinX: 36.65, doorMaxX: 39.55 },
+  { id: 'north-02', row: 'north', x: 41.2, z: galleryBayZ, doorMinX: 39.75, doorMaxX: 42.65 },
+  { id: 'north-03', row: 'north', x: 44.3, z: galleryBayZ, doorMinX: 42.85, doorMaxX: 45.75 },
+  { id: 'north-04', row: 'north', x: 47.4, z: galleryBayZ, doorMinX: 45.95, doorMaxX: 48.85 },
+  { id: 'north-05', row: 'north', x: 50.5, z: galleryBayZ, doorMinX: 49.05, doorMaxX: 51.95 },
+  { id: 'north-06', row: 'north', x: 53.6, z: galleryBayZ, doorMinX: 52.15, doorMaxX: 55.05 },
+  { id: 'north-07', row: 'north', x: 56.7, z: galleryBayZ, doorMinX: 55.25, doorMaxX: 58.15 },
+  { id: 'north-08', row: 'north', x: 59.8, z: galleryBayZ, doorMinX: 58.35, doorMaxX: 61.25 },
+] as const;
+/** All sixteen bays, the roller-door row first. */
+export const VILLA_GARAGE_ALL_BAYS = [...VILLA_GARAGE_BAYS, ...VILLA_GARAGE_GALLERY_BAYS] as const;
+/** The workshop corner: the north-west strip the gallery row leaves free for
+ *  the benches, the tool board and the charging pedestal. No bay reaches it. */
+export const VILLA_GARAGE_WORKSHOP = {
+  minX: VILLA_GARAGE_EXTENT.minX + .11,
+  maxX: 36.55,
+  minZ: VILLA_GARAGE_EXTENT.minZ + .11,
+  maxZ: VILLA_GARAGE_PLAN.northRowFrontZ,
+} as const;
+/** The service hall behind the open gallery row: the benches, the stockroom
+ *  and the tyre store, with the gallery's back line as its southern edge.
+ *  The workshop strip above joins it, so the two form one L-shaped
+ *  back-of-house around the parking rows. */
+export const VILLA_GARAGE_SERVICE_HALL = {
+  minX: VILLA_GARAGE_EXTENT.minX + .11,
+  maxX: VILLA_GARAGE_EXTENT.maxX - .11,
+  minZ: VILLA_GARAGE_EXTENT.minZ + .11,
+  maxZ: VILLA_GARAGE_PLAN.northRowBackZ,
+} as const;
+/** Structural pilasters on the gallery's back wall, one in each gap between
+ *  the open bays. They stand clear of every bay mouth and of the walkway
+ *  band, and clear of the swing of a car turning in off the aisle. The
+ *  roller-door row needs none: the masonry piers between its doors are that
+ *  wall's own structure, and a column there would stand in the swinging
+ *  envelope of the truck that reverses in. */
+export const VILLA_GARAGE_COLUMNS = [
+  { x: 36.55, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 39.65, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 42.75, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 45.85, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 48.95, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 52.05, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 55.15, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
+  { x: 58.25, z: VILLA_GARAGE_PLAN.northRowBackZ, width: .12 },
 ] as const;
 export const VILLA_PICKUP_LIMITS = { halfWidth: 1.2, halfLength: 2.86, height: 1.98, wheelbase: 3.45, maxSpeed: 140 / 3.6, maxReverse: 3.5, maxSteer: .53 } as const;
 const pickupBay = VILLA_GARAGE_BAYS[1];
@@ -44,6 +157,14 @@ export const VILLA_ESTATE_BUILDINGS = [
   { id: 'house', minX: -24.2, maxX: 28.2, minZ: -18.2, maxZ: 9 },
   { id: 'garage', ...VILLA_GARAGE_EXTENT },
 ] as const;
+/** The estate's OPEN structures: a roof carried on posts, with no walls and no
+ * rain roof of its own. They are listed apart from VILLA_ESTATE_BUILDINGS,
+ * which means a closed building that keeps the rain off an occupied room and
+ * therefore carries a solid roof height. An open pavilion must never inherit
+ * that 7.24 m solid roof, so the two lists stay apart. */
+export const VILLA_ESTATE_OPEN_STRUCTURES = [
+  { id: 'creek-pavilion', minX: 5.6, maxX: 12.4, minZ: -48.6, maxZ: -41.0, roofTop: 3.62 },
+] as const;
 /** House envelope as wall centre lines, with the slab and fascia overhang 0.2 m
  * outside. The interior doubled west, east and north in 1.3.0 while the stair
  * and lift core stayed exactly where it was, so the core now sits near the
@@ -68,12 +189,25 @@ const fenceWest = VILLA_ESTATE_BOUNDS.minX - .3, fenceEast = VILLA_ESTATE_BOUNDS
 const fenceNorth = VILLA_ESTATE_BOUNDS.minZ - .3, fenceSouth = VILLA_ESTATE_BOUNDS.maxZ + .3;
 export const VILLA_ESTATE_FENCE_SEGMENTS = [
   { from: { x: fenceWest, z: fenceNorth }, to: { x: fenceWest, z: fenceSouth } },
-  { from: { x: fenceEast, z: fenceNorth }, to: { x: fenceEast, z: fenceSouth } },
+  // The east boundary steps around the enlarged garage: the garage's own east
+  // wall is the boundary between its north and south walls, so no rail ever
+  // crosses the shell or stands inside the shell.
+  { from: { x: fenceEast, z: fenceNorth }, to: { x: fenceEast, z: VILLA_GARAGE_EXTENT.minZ - .2 } },
+  { from: { x: fenceEast, z: VILLA_GARAGE_EXTENT.maxZ + .3 }, to: { x: fenceEast, z: fenceSouth } },
   { from: { x: fenceWest, z: fenceNorth }, to: { x: fenceEast, z: fenceNorth } },
   // Terminate both the visible timber and its broad-phase chunks against the
   // masonry returns. There is no old invisible rail across the driving lane.
   { from: { x: fenceWest, z: fenceSouth }, to: { x: VILLA_SOUTH_GATE.x - VILLA_SOUTH_GATE.fenceHalf, z: fenceSouth } },
   { from: { x: fenceEast, z: fenceSouth }, to: { x: VILLA_SOUTH_GATE.x + VILLA_SOUTH_GATE.fenceHalf, z: fenceSouth } },
+] as const;
+/** The east boundary hedge, planted along the east fence. It never stands in
+ *  the enlarged garage: it runs south of the garage's south wall and again
+ *  north of its north wall, and the court approach runs between it and the
+ *  badminton hall. */
+export const VILLA_ESTATE_HEDGE_X = VILLA_ESTATE_BOUNDS.maxX - 1.15;
+export const VILLA_ESTATE_HEDGE_SITES = [
+  ...[3.6, 5.6, 7.6, 9.6, 11.6, 13.6, 15.6, 17.6, 19.6].map(z => ({ x: VILLA_ESTATE_HEDGE_X, z })),
+  ...[-28.4, -30.4, -32.4, -34.4].map(z => ({ x: VILLA_ESTATE_HEDGE_X, z })),
 ] as const;
 export const VILLA_POND_BOUNDS = { minX: -20, maxX: -6, minZ: 67, maxZ: 88 } as const;
 export const VILLA_POND = { x: -13, z: 77.5, radiusX: 7, radiusZ: 10.5, waterY: -.10 } as const;

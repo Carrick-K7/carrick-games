@@ -42,9 +42,14 @@ export const VILLA_PATH_LIGHTS: readonly VillaPathLight[] = [
   site('forecourt-link','hood',22.95,10.12,1.21,.82,.57),
   site('garage-turn','hood',27.90,9.94,1.36,.96,.28),
   site('apron-island','hood',39.80,7.05,1.32,.36,-.93),
-  site('garage-east','hood',51.32,8.4,1.35,-.91,-.41),
-  site('service-verge','hood',51.92,-5.40,1.18,.90,.43),
-  site('court-approach','hood',52.22,-15.60,1.10,.97,.24),
+  // The enlarged garage owns the ground these three used to light: its south
+  // wall runs to the estate boundary and its north wall stops short of the
+  // house. The forecourt pair moves south of the bay doors, and the court's
+  // approach is lit from the alley west of the hall's porch, clear of the
+  // walk that runs along the house's north wall to the north door.
+  site('garage-east','hood',51.32,11.30,1.35,-.91,-.41),
+  site('service-verge','hood',57.60,11.30,1.18,.90,.43),
+  site('court-approach','hood',-16.60,-19.45,1.10,.976,-.218),
   site('north-door','hood',-1.65,-23.65,.97,.79,.61),
   site('bridge-south','hood',-2.8,-33,1.16,.87,-.49),
   site('bridge-north','hood',2.8,-43,1.16,-.86,.51),

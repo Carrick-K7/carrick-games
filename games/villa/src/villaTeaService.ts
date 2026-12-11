@@ -7,6 +7,7 @@ import { coupe, teaCloth, thrownCup } from './villaKilnTable.js';
 import { teaLeaf, teaSteepSeconds } from './villaTeaCollection.js';
 import { makeTeaDose } from './villaTeaDryLeaves.js';
 import { createTeaRoom, TEA_TABLE as T, VILLA_TEA_ROOM_HOTSPOTS, type TeaRoomState } from './villaTeaRoom.js';
+import { TEA_CADDY } from './villaTeaCaddy.js';
 import { TEA_SPOUT_TIP, teaCupShell, teaPotBody, teaPotLid } from './villaTeaWare.js';
 import { createTeaRoomLiquor, sampleTeaDecant, sampleTeaSip, TEA_GAIWAN_OUTLET, TEA_TASTING_SCALE } from './villaTeaLiquor.js';
 
@@ -123,7 +124,11 @@ export function createTeaService(parent: THREE.Object3D) {
     if(leaves.mesh.visible){
       const slide=steep?smooth(e,.27,.50):0,drop=steep?smooth(e,.49,.79):0;
       offset.set(.137*slide,.008+.046*slide*slide,0).applyQuaternion(scoop.quaternion).add(scoop.position);
-      leaves.mesh.position.set(mix(offset.x,bowlRest[0],drop),mix(offset.y,bowlRest[1]+.027,drop),mix(offset.z,bowlRest[2],drop));
+      // The measured dose waits in the caddy until the scoop lifts it out, so
+      // the leaves cross the short distance instead of appearing on the scoop.
+      const transfer=steep?smooth(e,0,.26):0;
+      const bx=mix(TEA_CADDY.dose.x,offset.x,transfer),by=mix(TEA_CADDY.dose.y,offset.y,transfer),bz=mix(TEA_CADDY.dose.z,offset.z,transfer);
+      leaves.mesh.position.set(mix(bx,bowlRest[0],drop),mix(by,bowlRest[1]+.027,drop),mix(bz,bowlRest[2],drop));
       leaves.mesh.rotation.z=scoop.rotation.z*(1-drop);leaves.mesh.scale.setScalar(1-.49*slide);
     }
 
