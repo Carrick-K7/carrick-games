@@ -67,6 +67,12 @@ async function pull(page: Page, holdMs = 160) {
 
 if (!process.env.GAME_ID || process.env.GAME_ID === 'armory') {
   test.describe('Armory Bench', () => {
+    // A cold mount parses a 3.2 MB GLB and builds the studio through software WebGL, and the
+    // Mosin case loads a second model on top of that. Measured 7-12 s per case on a desktop
+    // software renderer and about 20 s of boot alone on a loaded CI runner, so the default
+    // 30 s per-test budget is not enough here.
+    test.describe.configure({ timeout: 120_000 });
+
     test('boots the AKM with measured data, merged meshes and a HUD that never overlaps itself', async ({ page }) => {
       const { consoleErrors, pageErrors } = await collectErrors(page);
       await bootArmory(page);
@@ -197,6 +203,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'armory') {
   });
 
   test.describe('Armory Bench touch', () => {
+    test.describe.configure({ timeout: 120_000 });
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 
     test('every action button is a 44px target and the on-screen trigger fires', async ({ page }) => {
