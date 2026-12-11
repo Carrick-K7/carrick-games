@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ChunkStream, chunkDistance, wantedChunkKeys, type ChunkDescriptor, type ChunkDetail, type ChunkWanted } from './chunks';
 import { loadChunkTimed, type AssetResolver, type BusManifest, type BusRoadNames, type BusRoute, type ChunkData, type TimedChunk } from './data';
@@ -107,14 +106,32 @@ function setShadow(root: THREE.Object3D, enabled: boolean) {
   });
 }
 
-function skyTexture(look: Look) {
+/**
+ * 0.9.x P0: how far the environment's sky is pulled toward its own luminance. The studio
+ * room it replaces filled the scene with neutral light, and a full-colour sky at the same
+ * energy turned every shaded surface blue (measured on the street frame: grass 158,182,141 →
+ * 142,186,163, asphalt 131,137,135 → 99,127,143). 0.7 brings the fill back to near neutral
+ * (white sphere 0.293, 0.320, 0.308) while the reflections still read as sky.
+ */
+const SKY_ENV_WHITE_BALANCE = 0.7;
+
+/** `#rrggbb` mixed `amount` toward its own luminance (0 = unchanged, 1 = grey). */
+function desaturateHex(hex: string, amount: number) {
+  const value = parseInt(hex.slice(1), 16);
+  const r = (value >> 16) & 255, g = (value >> 8) & 255, b = value & 255;
+  const grey = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const mix = (channel: number) => Math.round(channel + (grey - channel) * amount);
+  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+}
+
+function skyTexture(look: Look, whiteBalance = 0) {
   const rich = look === 'rich';
   // 0.6.0: rich 用 512×256，横向够宽才能烘太阳侧光晕；flat 保持 0.5.5 的 4×512。
   const width = rich ? 512 : 4, height = rich ? 256 : 512;
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const context = canvas.getContext('2d')!;
   const gradient = context.createLinearGradient(0, 0, 0, height);
-  for (const [stop, color] of skyStopsFor(look)) gradient.addColorStop(stop, color);
+  for (const [stop, color] of skyStopsFor(look)) gradient.addColorStop(stop, whiteBalance > 0 ? desaturateHex(color, whiteBalance) : color);
   context.fillStyle = gradient; context.fillRect(0, 0, width, height);
   if (rich) {
     // 太阳侧光晕烘进贴图：不新增 mesh、不加 draw call。u 方向画三次，接缝处不断。
@@ -162,11 +179,15 @@ export class BusScene {
     vertexColors: boolean;
     /** Building batches keep their window-band UVs; pavement batches drop them. */
     keepUv: boolean;
+    /** Building walls and roofs: a chunk's pieces are skipped while its near layer is attached. */
+    building: boolean;
     geometries: Map<string, Array<{ geometry: THREE.BufferGeometry; color: THREE.Color }>>;
     owned: THREE.BufferGeometry | null;
   }>();
   private readonly baseBatchMaterials = new Map<string, THREE.Material>();
   private readonly dirtyBaseBatches = new Set<string>();
+  /** 0.9.x P0: last seen set of chunks with an attached near layer (see rebuildBaseBatches). */
+  private lastNearSignature = '';
   /** 0.5.4: `layered` (default) keeps the base resident and adds near detail as a child
    *  layer; `legacy` restores the 0.5.3 single-build tier for A/B (`?lod=legacy`). */
   private readonly lodMode: 'layered' | 'legacy';
@@ -301,7 +322,7 @@ export class BusScene {
   constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean; loadingLabel?: string } = {}) {
     this.loadingLabel = options.loadingLabel;
     this.quality = options.quality ?? detectDefaultQuality();
-    this.shellRequested = options.shell === true;
+    this.shellRequested = options.shell !== false;   // 0.9.x Phase 2-7：默认挂 GLB 壳（仍限 high/ultra）
     startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
     this.lodMode = options.lod === 'legacy' ? 'legacy' : 'layered';
@@ -392,9 +413,9 @@ export class BusScene {
       destination: shortStopName(lastStop.name),
       sideFrom: shortStopName(this.route.stops[0].name),
       sideTo: shortStopName(lastStop.name),
-      plate: this.route.name,
+      // 车牌不随线路变：buildK8Bus 用固定的虚构号段 K8_PLATE（粤B·58207D）。
     };
-    this.bus = buildK8Bus(this.quality, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
+    this.bus = buildK8Bus(this.quality, this.livery); this.scene.add(this.bus.root); setShadow(this.bus.root, this.shadowsOn);
     this.ensureShell();
     // 0.4.5: the 皇庭广场 架空层 terminal replaces the generic start apron on that line.
     if (this.terminalLayoutData) {
@@ -1329,7 +1350,7 @@ export class BusScene {
     };
   }
 
-  /** 0.8.2: the GLB shell is opt-in (`?shell=glb`) and still only high/ultra. */
+  /** 0.9.x Phase 2-7: the GLB shell is the default skin (`?shell=off` opts out), still only high/ultra. */
   private shellActive(): boolean {
     return this.shellRequested && (this.quality === 'high' || this.quality === 'ultra');
   }
@@ -1345,29 +1366,21 @@ export class BusScene {
     this.shellLoading = true;
     this.shellRequests += 1;
     const startedAt = performance.now();
-    void loadShellGlb(this.shellUrl()).then(rig => {
+    void loadShellGlb(this.shellUrl(), this.quality).then(rig => {
       this.shellRig = rig;
-      if (!this.disposed && this.shellActive()) applyShellToModel(this.bus, rig);
+      if (!this.disposed && this.shellActive()) {
+        applyShellToModel(this.bus, rig);
+        setShadow(this.bus.root, this.shadowsOn);   // 烘焙出来的壳网格是新的，阴影标记要跟着补上
+      }
     }).catch(error => {
       this.shellError = error instanceof Error ? error.message : String(error);
       console.warn('K8 GLB shell', error);
-      // 0.7.4: a failed shell must fall back to the accepted procedural bus. The stand-in
-      // built for the shell has the shell door openings, so rebuild rather than keep it.
-      this.restoreProceduralBus();
+      // 0.9.x Phase 2-7：程序化车本身就是完整的（门位与壳一致），加载失败就保持它不动，
+      // 只把错误记进审计钩子。
     }).finally(() => {
       this.shellLoadMs = Math.round(performance.now() - startedAt);
       this.shellLoading = false;
     });
-  }
-
-  /** Undo the shell-layout stand-in after a failed GLB load (never touches a live shell). */
-  private restoreProceduralBus(): void {
-    if (this.disposed || !this.shellActive() || this.bus.shell) return;
-    this.scene.remove(this.bus.root);
-    disposeObject(this.bus.root);
-    this.bus = buildK8Bus(this.quality, this.livery);
-    this.scene.add(this.bus.root);
-    setShadow(this.bus.root, this.shadowsOn);
   }
 
   /** 0.7.0 QA: drive the shell door hinges directly (the frame loop calls the same path). */
@@ -2497,6 +2510,7 @@ export class BusScene {
       let batchMaterial = material;
       let vertexColors = false;
       let keepUv = false;
+      let building = false;
       if (lambert && (category === 'road' || category === 'paint' || category === 'sidewalk')) {
         id = `paved|${block}|${category}`;
         batchMaterial = this.baseBatchMaterial(`paved|${category}`);
@@ -2506,12 +2520,14 @@ export class BusScene {
         batchMaterial = this.baseBatchMaterial('furniture|buildings', material);
         vertexColors = true;
         keepUv = Boolean((material as THREE.MeshBasicMaterial).map);
+        building = true;
       } else if (named.startsWith('merged stop part ')) {
         id = 'furniture|stops';
         batchMaterial = this.baseBatchMaterial('furniture|stops');
         vertexColors = true;
       } else {
         id = `mat|${material.uuid}`;
+        building = named.startsWith('building roofs');
       }
       let batch = this.baseBatches.get(id);
       if (!batch) {
@@ -2525,7 +2541,7 @@ export class BusScene {
         setShadow(batchMesh, this.shadowsOn);
         if (this.auditing || this.loadingIdentity) this.paintCoverage(batchMesh);
         this.scene.add(batchMesh);
-        batch = { material: batchMaterial, mesh: batchMesh, vertexColors, keepUv, geometries: new Map(), owned: null };
+        batch = { material: batchMaterial, mesh: batchMesh, vertexColors, keepUv, building, geometries: new Map(), owned: null };
         this.baseBatches.set(id, batch);
       }
       const list = batch.geometries.get(key) ?? [];
@@ -2574,19 +2590,36 @@ export class BusScene {
 
   /** Rebuild dirty base batches once per frame. */
   private rebuildBaseBatches() {
+    // 0.9.x P0: a chunk with an attached near layer draws its buildings from that layer, so the
+    // base building batches drop that chunk's pieces while it is attached and take them back
+    // when it detaches. Everything else in the base chunk keeps drawing unchanged.
+    const nearKeys = this.details.activeKeys;
+    const nearSignature = nearKeys.join('|');
+    if (nearSignature !== this.lastNearSignature) {
+      this.lastNearSignature = nearSignature;
+      for (const [id, batch] of this.baseBatches) if (batch.building) this.dirtyBaseBatches.add(id);
+    }
     if (!this.dirtyBaseBatches.size) return;
+    const near = new Set(nearKeys);
     for (const id of [...this.dirtyBaseBatches]) {
       this.dirtyBaseBatches.delete(id);
       const batch = this.baseBatches.get(id);
       if (!batch) continue;
       if (batch.owned) { batch.owned.dispose(); batch.owned = null; }
-      const pieces = [...batch.geometries.values()].flat();
+      const pieces = [...batch.geometries.entries()].filter(([key]) => !(batch.building && near.has(key))).flatMap(([, list]) => list);
       if (pieces.length === 0) {
-        this.scene.remove(batch.mesh);
-        batch.mesh.geometry.dispose();
-        this.baseBatches.delete(id);
+        // A building batch whose every resident chunk is covered by a near layer stays alive
+        // (hidden) so the pieces come back when those layers detach.
+        if (batch.geometries.size === 0) {
+          this.scene.remove(batch.mesh);
+          batch.mesh.geometry.dispose();
+          this.baseBatches.delete(id);
+        } else {
+          batch.mesh.visible = false;
+        }
         continue;
       }
+      batch.mesh.visible = true;
       if (pieces.length === 1) { batch.mesh.geometry = pieces[0].geometry; continue; }
       const prepared: THREE.BufferGeometry[] = [];
       for (const piece of pieces) {
@@ -2839,6 +2872,36 @@ export class BusScene {
     if (map) { map.dispose(); this.sun.shadow.map = null; }
   }
 
+  /**
+   * 0.9.x P0: the PBR environment is the game's own sky instead of the three.js studio room,
+   * whose box lights showed up as bright rectangles in the bus glass and paint. The dome is
+   * painted from the same sky stops as the visible sky, so the sun glow sits where the sun
+   * light is, and the lower hemisphere takes the hemisphere light's ground colour, so the
+   * underside of the bus reflects ground instead of the bright horizon haze. It is its own
+   * white-balanced canvas: the visible sky keeps its full colour.
+   */
+  private buildSkyEnvironment(): THREE.Texture {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const scene = new THREE.Scene();
+    const sky = skyTexture(this.look, SKY_ENV_WHITE_BALANCE);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(40, 32, 18),
+      new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false }),
+    );
+    dome.renderOrder = -100;
+    const ground = new THREE.Mesh(
+      new THREE.SphereGeometry(39, 24, 9, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: lightingFor(this.quality, this.look).groundColor, side: THREE.BackSide, fog: false }),
+    );
+    scene.add(dome, ground);
+    const texture = pmrem.fromScene(scene, 0.04).texture;
+    pmrem.dispose();
+    dome.geometry.dispose(); (dome.material as THREE.Material).dispose();
+    ground.geometry.dispose(); (ground.material as THREE.Material).dispose();
+    sky.dispose();
+    return texture;
+  }
+
   private applyQualitySettings() {
     const settings = QUALITY[this.quality];
     const shadow = this.shadowSettings();
@@ -2861,12 +2924,9 @@ export class BusScene {
     this.scene.environment = null; this.environmentTexture = null;
     previous?.dispose();
     if (settings.environment) {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const room = new RoomEnvironment();
-      this.environmentTexture = pmrem.fromScene(room, 0.04).texture;
+      this.environmentTexture = this.buildSkyEnvironment();
       this.scene.environment = this.environmentTexture;
       this.scene.environmentIntensity = settings.environmentIntensity;
-      pmrem.dispose(); room.dispose();
     }
     if (this.ground.userData.qualityLevel !== this.quality) {
       const previousMaterial = this.ground.material;
@@ -2894,9 +2954,12 @@ export class BusScene {
     this.stream.dispose();
     if (this.bus.shell) this.bus.shell.root.removeFromParent();
     this.scene.remove(this.bus.root); disposeObject(this.bus.root);
-    this.bus = buildK8Bus(level, this.livery, { shell: this.shellActive() }); this.scene.add(this.bus.root);
+    this.bus = buildK8Bus(level, this.livery); this.scene.add(this.bus.root);
     setShadow(this.bus.root, this.shadowsOn);
-    if (this.shellRig && this.shellActive()) applyShellToModel(this.bus, this.shellRig); else this.ensureShell();
+    if (this.shellRig && this.shellActive()) {
+      applyShellToModel(this.bus, this.shellRig);
+      setShadow(this.bus.root, this.shadowsOn);
+    } else this.ensureShell();
     this.rebuildWorld();
     this.applyQualitySettings();
     this.stream = this.makeStream(error => console.warn('chunk load', error));

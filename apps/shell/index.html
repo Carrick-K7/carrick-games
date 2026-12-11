@@ -10,6 +10,31 @@
   <link rel="icon" href="/brand/logo.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="/brand/icon-192.png" type="image/png" sizes="192x192">
   <link rel="manifest" href="/app.webmanifest">
+  <script>
+    (function () {
+      var d = document.documentElement;
+      try {
+        var t = localStorage.getItem('cg-theme');
+        if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+        var l = localStorage.getItem('cg-lang') === 'en' ? 'en' : 'zh';
+        d.setAttribute('data-lang', l);
+        d.lang = l === 'zh' ? 'zh-CN' : 'en';
+      } catch (e) {}
+      if (typeof fetch === 'function') {
+        var c = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = c ? setTimeout(function () { c.abort(); }, 15000) : 0;
+        var opts = { cache: 'no-cache', credentials: 'same-origin', priority: 'high' };
+        if (c) opts.signal = c.signal;
+        window.__CARRICK_BOOT_CATALOG__ = {
+          timer: timer,
+          promise: fetch('/games/index.json', opts).then(
+            function (response) { return { ok: true, response: response }; },
+            function (error) { return { ok: false, error: error }; }
+          )
+        };
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="/src/styles/app.css">
 </head>
 <body>
@@ -39,7 +64,7 @@
 
     <div class="header-actions">
       <button class="site-brand" id="siteBrand" type="button" aria-label="Carrick Games — Choose a game" aria-haspopup="dialog" aria-controls="gameLibrary" aria-expanded="false" title="Carrick Games — Choose a game">
-        <img src="/brand/logo.svg" width="22" height="22" alt="">
+        <img src="/brand/logo.svg" width="22" height="22" alt="" fetchpriority="high">
       </button>
       <button class="game-menu-trigger game-help-trigger" id="helpBtn" type="button" aria-label="Controls" title="Controls (?)" aria-controls="helpOverlay" aria-expanded="false" aria-keyshortcuts="Shift+/"><span aria-hidden="true">?</span></button>
       <button class="game-menu-trigger" id="overflowBtn" type="button" aria-label="Game menu" aria-haspopup="dialog" aria-controls="overflowMenu" aria-expanded="false">
@@ -48,7 +73,7 @@
       <button class="shell-backdrop" id="shellBackdrop" type="button" tabindex="-1" aria-label="Close game menu" hidden></button>
       <section class="overflow-menu" id="overflowMenu" role="dialog" aria-modal="true" aria-labelledby="gameMenuTitle" tabindex="-1" hidden>
         <header class="app-header">
-          <span class="wordmark" id="gameMenuTitle"><img src="/brand/logo.svg" width="24" height="24" alt=""><span>Carrick<span class="wordmark-secondary"> Games</span></span></span>
+          <span class="wordmark" id="gameMenuTitle"><img src="/brand/logo.svg" width="24" height="24" alt="" decoding="async"><span>Carrick<span class="wordmark-secondary"> Games</span></span></span>
           <button class="dialog-close" id="menuCloseBtn" type="button" aria-label="Close menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
         </header>
         <div class="menu-body">
@@ -117,7 +142,7 @@
       <section class="library-dialog" role="dialog" aria-modal="true" aria-labelledby="libraryHeadingTitle" tabindex="-1">
         <div class="library-dialog-header">
           <div class="library-title">
-            <span class="library-brand"><img src="/brand/logo.svg" width="22" height="22" alt="">Carrick Games</span>
+            <span class="library-brand"><img src="/brand/logo.svg" width="22" height="22" alt="" decoding="async">Carrick Games</span>
             <h1 id="libraryHeadingTitle">Choose a game</h1>
             <p id="librarySummary">A little space to play.</p>
           </div>

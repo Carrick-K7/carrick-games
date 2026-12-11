@@ -69,10 +69,6 @@ import { installVillaOrchardLight } from './villaOrchardSurface.js';
 import { createVillaShelterPlanting } from './villaShelterPlanting.js';
 import { createVillaPetModel } from './villaPetModel.js';
 import { createVillaPetFeederModel } from './villaPetFeederModel.js';
-import { blendResidentPose, createVillaResidentRig, sampleResidentClip, type ResidentPose, type VillaResidentRig } from './villaResidentModel.js';
-import type { ResidentSpec } from './villaResidentData.js';
-import { VILLA_RESIDENT_PLACES, villaResidentSeatFit, type VillaResidentId } from './villaResidentDailyLife.js';
-import type { VillaResident, VillaResidentsState } from './villaResidents.js';
 import type { VillaPetFeeders } from './villaPetFeeders.js';
 import type { VillaPetsState } from './villaPets.js';
 import { createVillaHome, villaAtmosphere, VILLA_SECURITY_CAMERAS, type VillaHomeState } from './villaHome.js';
@@ -93,8 +89,6 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>;
   grandJet?:VillaFlightState; grandJetVisit?:Pick<VillaGrandJetVisit,'phase'|'door'>; badminton?:ReturnType<typeof createVillaBadminton>;
   snooker: VillaSnookerState; snookerActive: boolean; pets: VillaPetsState;
-  /** Optional residents; absent on older snapshots and whenever the feature is off. */
-  residents?: VillaResidentsState;
 };
 
 /** Discrete inputs only. Animation clocks, rain/light blends, wardrobe progress,
@@ -107,19 +101,9 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}/${state.residents?.enabled ? state.residents.controlled : 'off'}`;
+  return `${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.revision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
 }
 
-/** One skinned pose per resident, cross-faded whenever the state machine changes clip. */
-interface ResidentScratch { key: string; from: ResidentPose; now: ResidentPose; out: ResidentPose; idle: ResidentPose; blend: number; last: number }
-const _residentQuat = new Float32Array(4);
-/** out[k..] = a * b (or conj(a) * b), normalized. Reading and writing the same slot is safe. */
-function mulPoseRotation(out: Float32Array, k: number, a: Float32Array, ka: number, b: Float32Array, kb: number, conjugate = false): void {
-  const s = conjugate ? -1 : 1, ax = s * a[ka]!, ay = s * a[ka + 1]!, az = s * a[ka + 2]!, aw = a[ka + 3]!, bx = b[kb]!, by = b[kb + 1]!, bz = b[kb + 2]!, bw = b[kb + 3]!;
-  const x = aw * bx + ax * bw + ay * bz - az * by, y = aw * by - ax * bz + ay * bw + az * bx, z = aw * bz + ax * by - ay * bx + az * bw, w = aw * bw - ax * bx - ay * by - az * bz;
-  const length = Math.hypot(x, y, z, w) || 1;
-  out[k] = x / length; out[k + 1] = y / length; out[k + 2] = z / length; out[k + 3] = w / length;
-}
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
 /** Readback rows are bottom-up; the reusable canvas ImageData is top-down. */
 export function villaFlipSecurityPixels(source: Uint8Array, destination: Uint8ClampedArray, width: number, height: number): void {
@@ -279,9 +263,6 @@ export class VillaScene {
   private readonly southGate: ReturnType<typeof createVillaSouthGate>;
   private readonly snooker: ReturnType<typeof createVillaSnookerModel>;
   private readonly pets: ReturnType<typeof createVillaPetModel>;
-  private residentRigs: Map<VillaResidentId, VillaResidentRig> | null = null;
-  private residentScratch = new Map<VillaResidentId, ResidentScratch>();
-  private residentObstacles: readonly VillaCollider[] | null = null;
   private readonly feederModel: ReturnType<typeof createVillaPetFeederModel>;
   readonly drivingObstacles: VillaCollider[];
   readonly pickupObstacles: VillaCollider[];
@@ -641,94 +622,10 @@ export class VillaScene {
     this.course.update(state.driving);
     if(state.feeders)this.feederModel.update(state.feeders,time);
     this.updatePets(time, state.pets);
-    this.updateResidents(time, state.residents);
   }
 
   /** Keep the vehicle-only pet bounds in sync without dirtying baked sun shadows. */
   updatePets(time: number, state: VillaPetsState) { if (state) this.pets.update(time, state); }
-
-  /** Residents are optional: nothing is built, and no obstacle list changes, until the game hands
-   *  over the decoded specs. A failure leaves no half-built rig behind for the caller to switch off. */
-  setResidents(specs: readonly ResidentSpec[] | null, obstacles: readonly VillaCollider[] | null): void {
-    const lists = [this.drivingObstacles, this.pickupObstacles, this.suvObstacles, this.scooterObstacles];
-    const drop = () => {
-      if (!this.residentObstacles) return;
-      for (const list of lists) for (const box of this.residentObstacles) { const index = list.indexOf(box); if (index >= 0) list.splice(index, 1); }
-      this.residentObstacles = null;
-    };
-    if (!specs) {
-      if (this.residentRigs) { for (const rig of this.residentRigs.values()) rig.dispose(); this.residentRigs = null; this.residentScratch = new Map(); }
-      drop();
-      return;
-    }
-    if (!obstacles || this.residentObstacles === obstacles) return;
-    drop();
-    if (!this.residentRigs) {
-      const rigs = new Map<VillaResidentId, VillaResidentRig>();
-      try {
-        for (const spec of specs) {
-          const rig = createVillaResidentRig(spec);
-          // The surveyed sun registers materials while it is built, so a body created later has to be
-          // handed over: without this it misses the room irradiance and sun occlusion its furniture gets.
-          this.surveyedSun?.wireReceiver(rig.material);
-          this.scene.add(rig.root);
-          rigs.set(spec.id, rig);
-        }
-      }
-      catch (error) { for (const rig of rigs.values()) rig.dispose(); throw error; }
-      this.residentRigs = rigs; this.residentScratch = new Map();
-    }
-    this.residentObstacles = obstacles;
-    for (const list of lists) list.push(...obstacles);
-  }
-
-  /** Bodies currently drawn; published so a browser gate can prove the default path has none. */
-  get residentDrawCount(): number {
-    let count = 0;
-    if (this.residentRigs) for (const rig of this.residentRigs.values()) if (rig.mesh.visible) count++;
-    return count;
-  }
-
-  private residentPose(rig: VillaResidentRig, r: VillaResident, time: number): ResidentPose {
-    let s = this.residentScratch.get(r.id);
-    if (!s) { s = { key: '', from: rig.newPose(), now: rig.newPose(), out: rig.newPose(), idle: rig.newPose(), blend: 1, last: time }; this.residentScratch.set(r.id, s); }
-    const key = r.phase + '/' + r.clip;
-    if (key !== s.key) { s.key = key; s.from.rotations.set(s.out.rotations); s.from.positions.set(s.out.positions); s.blend = 0; }
-    const sit = rig.clips.get('sit')!, idle = rig.clips.get('idle')!;
-    if (r.phase === 'seated' && r.clip === 'idle') {
-      // A sitter with nothing to do holds the seated pose and borrows only the idle clip's small motions.
-      sampleResidentClip(sit, sit.duration, s.now);
-      sampleResidentClip(idle, time, s.idle);
-      for (const bone of rig.subtle) {
-        mulPoseRotation(_residentQuat, 0, idle.rotations, bone * 4, s.idle.rotations, bone * 4, true);
-        mulPoseRotation(s.now.rotations, bone * 4, s.now.rotations, bone * 4, _residentQuat, 0);
-      }
-    } else sampleResidentClip(rig.clips.get(r.clip) ?? idle, r.phase === 'stand' ? Math.max(0, sit.duration - r.clipTime) : r.clipTime, s.now);
-    // The state owns the yaw, so a turning clip contributes its stepping but never its baked root rotation.
-    if (r.clip === 'turn') s.now.rotations.set(rig.rootRest, 0);
-    s.blend = Math.min(1, s.blend + Math.max(0, Math.min(0.1, time - s.last)) / 0.22); s.last = time;
-    return blendResidentPose(s.from, s.now, s.blend * s.blend * (3 - 2 * s.blend), s.out);
-  }
-
-  updateResidents(time: number, state: VillaResidentsState | undefined): void {
-    if (!this.residentRigs || !state?.enabled) return;
-    const eye = this.primaryView;
-    for (const r of state.residents) {
-      const rig = this.residentRigs.get(r.id), metrics = state.metrics[r.id];
-      if (!rig || !metrics) continue;
-      const pose = this.residentPose(rig, r, time);
-      // A seat above the authored height lifts the whole body; a lower one folds the legs instead.
-      const onSeat = (r.phase === 'sit' || r.phase === 'seated' || r.phase === 'stand') && !!r.at;
-      const fit = onSeat ? villaResidentSeatFit(VILLA_RESIDENT_PLACES[r.at!].seatSurface, metrics.seatHeight) : { lift: 0, fold: 0 };
-      const weight = onSeat ? rig.seatWeight(rig.hipsY(pose)) : 0, lift = fit.lift * weight;
-      rig.root.position.set(r.x, r.y + lift, r.z); rig.root.rotation.y = r.yaw;
-      rig.apply(pose, r.clip === 'tea' ? ['cupR'] : r.clip === 'read' ? ['bookL'] : [], fit.fold * weight);
-      rig.setContactHeight(0.014 - lift);
-      // The body the player currently is stays invisible, and a body the camera stands inside is not drawn either.
-      const inside = Math.hypot(r.x - eye.x, r.z - eye.z) < 0.55 && Math.abs(r.y - eye.y) < 2;
-      rig.setDrawn(state.controlled !== r.id && !inside, true);
-    }
-  }
 
   /** Read-only mechanical position/state, never a second simulation for a camera or terminal. */
   vacuumProbe() { return this.furnishings.vacuumProbe(); }

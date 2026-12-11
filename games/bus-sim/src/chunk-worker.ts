@@ -45,7 +45,8 @@ function handleGeometry(request: GeometryBuildRequest) {
     const meshes: MeshData[] = [];
     const data = request.data as ChunkData;
     const stopHeadings = new Map(request.stopHeadings);
-    // 0.5.4: base chunks carry no buildings, so a LOD change never re-meshes the road.
+    // 0.9.x P0: the base layer carries the carriageway plus the resident buildings; the near
+    // layer re-draws the same footprints with the near material.
     if (request.layer === 'detail') {
       buildChunkBuildingsInto(data, request.quality, new Set(request.landmarkIds), request.clearRect, mesh => meshes.push(mesh));
     } else {

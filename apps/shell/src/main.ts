@@ -1,8 +1,12 @@
 import {
+  CATALOG_REVISION,
   GAME_GROUPS,
+  GAME_INDEX,
   GAME_LIST_ORDER,
   GAMES,
+  getGameById,
   refreshCatalog,
+  type CatalogIndexEntry,
   type GameInstance,
   type GameMeta,
 } from './catalog.js';
@@ -23,8 +27,7 @@ import { saveStoredRecord } from '@carrick/game-sdk/storage';
 import { isPixelMode } from '@carrick/game-sdk/render';
 import { normalizeKey } from './ui/keyboard-input.js';
 import { guideHasMode, renderGuideMode, renderGuideNoteDisclosure, type GuideMode } from './ui/control-guide.js';
-import { GameListRenderer, nextGridIndex, renderGameCard, settleArtworkImage } from './ui/catalog-presentation.js';
-import { escapeHtml } from './ui/html.js';
+import { GameListRenderer, nextGridIndex, settleArtworkImage } from './ui/catalog-presentation.js';
 import { renderLevelGridHTML, type LevelSelectState } from '@carrick/game-sdk/levelselect';
 
 let currentGameName: string | null = null;
@@ -40,86 +43,185 @@ let loadController: AbortController | undefined;
 let pendingGameName: string | null = null;
 let previousGameName: string | null = null;
 let loadOverlayActive = false;
+let libraryOpen = false;
+let menuOpen = false;
+let helpOpen = false;
 let isRunning = false;
 let isLoadingGame = false;
 let prepareGameToken = 0;
-const getCurrentMeta = () => currentRelease ?? GAMES.find(game => game.id === currentGameName);
+const getCurrentMeta = () => currentRelease ?? getGameById(currentGameName);
 let shellOverlayOpen = false;
 let gameOverlayOpen = false;
 let overlayCaptureOwner: GameInstance | null = null;
+let overlayBatchDepth = 0;
+let overlaySyncPending = false;
+let stageInert = false;
+let canvasInert = false;
+let helpInert = false;
+let actionsInert = false;
+
 const guideSheetQuery = '(max-width: 720px), (max-height: 480px), (pointer: coarse)';
-const isHelpOpen = () => document.getElementById('helpOverlay')?.hidden === false;
-const isGuideSheet = () => window.matchMedia(guideSheetQuery).matches
+const guideSheetMql = window.matchMedia(guideSheetQuery);
+const coarsePointerMql = window.matchMedia('(pointer: coarse)');
+const isHelpOpen = () => helpOpen;
+const isGuideSheet = () => guideSheetMql.matches
   || (window.visualViewport?.width ?? window.innerWidth) <= 720
   || (window.visualViewport?.height ?? window.innerHeight) <= 480;
 let guideModePreference: GuideMode | null = null;
 let libraryCategory = 'all';
 let previousLibraryQuery = '';
-let libraryMarkup = '';
 const libraryCards = new GameListRenderer();
-let libraryFilterMarkup = '';
 
+// Cached fixed shell element references (resolved once after DOM parse).
+const el = {
+  gameApp: document.getElementById('gameApp'),
+  stage: document.querySelector('main'),
+  gameCanvas: document.getElementById('gameCanvas') as HTMLCanvasElement | null,
+  loadingOverlay: document.getElementById('loadingOverlay'),
+  loadingSpinner: document.getElementById('loadingSpinner'),
+  loadingStatus: document.getElementById('loadingStatus'),
+  loadError: document.getElementById('loadError'),
+  loadErrorMessage: document.getElementById('loadErrorMessage'),
+  retryLoadBtn: document.getElementById('retryLoadBtn') as HTMLButtonElement | null,
+  resumePreviousBtn: document.getElementById('resumePreviousBtn'),
+  chooseAnotherBtn: document.getElementById('chooseAnotherBtn'),
+  reloadAppBtn: document.getElementById('reloadAppBtn'),
+  headerActions: document.querySelector<HTMLElement>('.header-actions'),
+  siteBrand: document.getElementById('siteBrand'),
+  helpBtn: document.getElementById('helpBtn'),
+  overflowBtn: document.getElementById('overflowBtn'),
+  shellBackdrop: document.getElementById('shellBackdrop'),
+  overflowMenu: document.getElementById('overflowMenu'),
+  menuBody: document.querySelector<HTMLElement>('#overflowMenu .menu-body'),
+  menuCloseBtn: document.getElementById('menuCloseBtn'),
+  gameMenuGroupLabel: document.getElementById('gameMenuGroupLabel'),
+  pageMenuGroupLabel: document.getElementById('pageMenuGroupLabel'),
+  gamePickerBtn: document.getElementById('gamePickerBtn'),
+  pickerMenuLabel: document.getElementById('pickerMenuLabel'),
+  pickerCurrentLabel: document.getElementById('pickerCurrentLabel'),
+  selectedGameLabel: document.getElementById('selectedGameLabel'),
+  pickerShortcut: document.getElementById('pickerShortcut'),
+  restartBtn: document.getElementById('restartBtn') as HTMLButtonElement | null,
+  demoBtn: document.getElementById('demoBtn') as HTMLButtonElement | null,
+  updateGameBtn: document.getElementById('updateGameBtn') as HTMLButtonElement | null,
+  currentGameActions: document.getElementById('currentGameActions'),
+  statsPanel: document.getElementById('statsPanel'),
+  languageMenuLabel: document.getElementById('languageMenuLabel'),
+  themeMenuLabel: document.getElementById('themeMenuLabel'),
+  menuGameVersion: document.getElementById('menuGameVersion'),
+  shellVersion: document.getElementById('shellVersion'),
+  guideBackdrop: document.getElementById('guideBackdrop'),
+  helpOverlay: document.getElementById('helpOverlay'),
+  helpTitle: document.getElementById('helpTitle'),
+  helpGameName: document.getElementById('helpGameName'),
+  helpGameVersion: document.getElementById('helpGameVersion'),
+  helpCloseBtn: document.getElementById('helpCloseBtn'),
+  guideBody: document.getElementById('guideBody'),
+  guideModes: document.getElementById('guideModes'),
+  keyboardPanel: document.getElementById('keyboardPanel'),
+  touchHelp: document.getElementById('touchHelp'),
+  guideNotes: document.getElementById('guideNotes'),
+  gameLibrary: document.getElementById('gameLibrary'),
+  libraryBackdrop: document.querySelector<HTMLElement>('[data-library-close]'),
+  libraryDialog: document.querySelector<HTMLElement>('.library-dialog'),
+  libraryHeadingTitle: document.getElementById('libraryHeadingTitle'),
+  librarySummary: document.getElementById('librarySummary'),
+  searchInput: document.getElementById('searchInput') as HTMLInputElement | null,
+  libraryCloseBtn: document.getElementById('libraryCloseBtn'),
+  libraryContent: document.querySelector<HTMLElement>('.library-content'),
+  libraryFilters: document.getElementById('libraryFilters'),
+  gameList: document.getElementById('gameList'),
+  libraryResultCount: document.getElementById('libraryResultCount'),
+  libraryKeyboardHints: document.getElementById('libraryKeyboardHints'),
+  langButtons: Array.from(document.querySelectorAll<HTMLButtonElement>('.lang-btn')),
+  themeButtons: Array.from(document.querySelectorAll<HTMLButtonElement>('.theme-btn')),
+  guideModeButtons: Array.from(document.querySelectorAll<HTMLButtonElement>('#guideModes [data-guide-mode]')),
+};
+
+let lastPresentationKey = '';
 function updatePresentationControls() {
   const zh = isZhLang();
+  const key = `${zh ? 1 : 0}:${helpOpen ? 1 : 0}`;
+  if (key === lastPresentationKey) return;
+  lastPresentationKey = key;
   const brandLabel = `Carrick Games — ${zh ? '选择游戏' : 'Choose a game'}`;
-  const brand = document.getElementById('siteBrand');
-  brand?.setAttribute('aria-label', brandLabel);
-  brand?.setAttribute('title', brandLabel);
-  const helpTrigger = document.getElementById('helpBtn');
-  const helpLabel = isHelpOpen() ? (zh ? '收起操作指南' : 'Close controls') : (zh ? '操作指南' : 'Controls');
-  helpTrigger?.setAttribute('aria-label', helpLabel);
-  helpTrigger?.setAttribute('title', `${helpLabel} (?)`);
-  const labels: Record<string, string> = { helpTitle: zh ? '操作指南' : 'Controls' };
-  for (const [id, label] of Object.entries(labels)) {
-    const element = document.getElementById(id);
-    if (element) element.textContent = label;
+  el.siteBrand?.setAttribute('aria-label', brandLabel);
+  el.siteBrand?.setAttribute('title', brandLabel);
+  const helpLabel = helpOpen ? (zh ? '收起操作指南' : 'Close controls') : (zh ? '操作指南' : 'Controls');
+  el.helpBtn?.setAttribute('aria-label', helpLabel);
+  el.helpBtn?.setAttribute('title', `${helpLabel} (?)`);
+  if (el.helpTitle) el.helpTitle.textContent = zh ? '操作指南' : 'Controls';
+  const closeMenuLabel = zh ? '关闭菜单' : 'Close menu';
+  el.menuCloseBtn?.setAttribute('aria-label', closeMenuLabel);
+  el.shellBackdrop?.setAttribute('aria-label', closeMenuLabel);
+  const closeHelpLabel = zh ? '关闭操作指南' : 'Close controls';
+  el.helpCloseBtn?.setAttribute('aria-label', closeHelpLabel);
+  el.guideBackdrop?.setAttribute('aria-label', closeHelpLabel);
+  el.guideBody?.setAttribute('aria-label', zh ? '游戏操作指南，可滚动' : 'Game controls, scroll to read');
+  el.helpCloseBtn?.setAttribute('title', zh ? '关闭 (Esc)' : 'Close (Esc)');
+}
+
+function runOverlayBatch(fn: () => void) {
+  overlayBatchDepth++;
+  try {
+    fn();
+  } finally {
+    overlayBatchDepth--;
+    if (overlayBatchDepth === 0 && overlaySyncPending) {
+      syncShellOverlayState();
+    }
   }
-  document.getElementById('menuCloseBtn')?.setAttribute('aria-label', zh ? '关闭菜单' : 'Close menu');
-  document.getElementById('shellBackdrop')?.setAttribute('aria-label', zh ? '关闭菜单' : 'Close menu');
-  for (const id of ['helpCloseBtn', 'guideBackdrop']) document.getElementById(id)?.setAttribute('aria-label', zh ? '关闭操作指南' : 'Close controls');
-  document.getElementById('guideBody')?.setAttribute('aria-label', zh ? '游戏操作指南，可滚动' : 'Game controls, scroll to read');
-  document.getElementById('helpCloseBtn')?.setAttribute('title', zh ? '关闭 (Esc)' : 'Close (Esc)');
 }
 
 function syncShellOverlayState() {
-  const library = !!document.getElementById('gameLibrary')?.classList.contains('open');
-  const menu = !!document.getElementById('overflowMenu') && !document.getElementById('overflowMenu')!.hidden;
-  const guide = isHelpOpen();
-  const open = library || menu || guide || loadOverlayActive;
+  if (overlayBatchDepth > 0) {
+    overlaySyncPending = true;
+    return;
+  }
+  overlaySyncPending = false;
+  const open = libraryOpen || menuOpen || helpOpen || loadOverlayActive;
+  const canvas = el.gameCanvas;
   if (open && !gameOverlayOpen) {
-    overlayCaptureOwner = document.pointerLockElement === document.getElementById('gameCanvas') ? currentGameInstance : null;
+    overlayCaptureOwner = document.pointerLockElement === canvas ? currentGameInstance : null;
   }
-  const stage = document.querySelector('main');
-  if (stage) stage.inert = library || menu || guide;
-  const canvas = document.getElementById('gameCanvas');
-  if (canvas) canvas.inert = open;
-  const help = document.getElementById('helpOverlay');
-  if (help) help.inert = library || menu;
-  const actions = document.querySelector<HTMLElement>('.header-actions');
-  if (actions) actions.inert = library;
+  const nextStageInert = libraryOpen || menuOpen || helpOpen;
+  if (el.stage && stageInert !== nextStageInert) {
+    el.stage.inert = nextStageInert;
+    stageInert = nextStageInert;
+  }
+  if (canvas && canvasInert !== open) {
+    canvas.inert = open;
+    canvasInert = open;
+  }
+  const nextHelpInert = libraryOpen || menuOpen;
+  if (el.helpOverlay && helpInert !== nextHelpInert) {
+    el.helpOverlay.inert = nextHelpInert;
+    helpInert = nextHelpInert;
+  }
+  if (el.headerActions && actionsInert !== libraryOpen) {
+    el.headerActions.inert = libraryOpen;
+    actionsInert = libraryOpen;
+  }
   // Both protected reading panels keep the shared tools usable for direct switching.
-  for (const id of ['helpBtn', 'siteBrand']) {
-    const trigger = document.getElementById(id);
-    if (trigger) trigger.inert = false;
-  }
+  if (el.helpBtn && el.helpBtn.inert) el.helpBtn.inert = false;
+  if (el.siteBrand && el.siteBrand.inert) el.siteBrand.inert = false;
   shellOverlayOpen = open;
   if (open !== gameOverlayOpen) {
     if (open) releaseHeldInputs(); else overlayCaptureOwner = null;
     gameOverlayOpen = open;
     currentGameInstance?.setPresentationPaused?.(open);
     currentGameInstance?.onShellOverlayChange?.(open);
-    if (open && document.pointerLockElement === document.getElementById('gameCanvas')) document.exitPointerLock?.();
+    if (open && document.pointerLockElement === canvas) document.exitPointerLock?.();
     // Flush game-owned DOM affordances (for example Villa's Use button) once
     // before suspending frames, without advancing the simulation.
     repaintCurrentFrame();
   }
 }
 
-
 function focusGameSurface() {
   if (gameOverlayOpen) return;
   // Games play immediately on entry, so keyboard focus returns to the canvas.
-  document.getElementById('gameCanvas')?.focus({ preventScroll: true });
+  el.gameCanvas?.focus({ preventScroll: true });
 }
 
 /** Close is the continuation action; no extra Return button or gameplay click. */
@@ -154,84 +256,188 @@ function setHashGame(name: string) {
 }
 
 function updateActionButton() {
-  const restart = document.getElementById('restartBtn') as HTMLButtonElement | null;
+  const zh = isZhLang();
+  const restart = el.restartBtn;
   if (restart) {
-    restart.hidden = !currentGameInstance || !isRunning || isLoadingGame;
-    restart.textContent = isZhLang() ? '重新开始' : 'Restart';
+    const hidden = !currentGameInstance || !isRunning || isLoadingGame;
+    if (restart.hidden !== hidden) restart.hidden = hidden;
+    const text = zh ? '重新开始' : 'Restart';
+    if (restart.textContent !== text) restart.textContent = text;
   }
-  updateDemoButton();
-}
-
-function updateDemoButton() {
-  const btn = document.getElementById('demoBtn') as HTMLButtonElement | null;
-  if (!btn) return;
-  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
-  const canDemo = !!currentGameInstance && typeof currentGameInstance.startDemo === 'function' && !isLoadingGame;
-  btn.hidden = !canDemo;
-  btn.disabled = !canDemo;
-  btn.textContent = zh ? '示例' : 'Demo';
+  const demo = el.demoBtn;
+  if (demo) {
+    const canDemo = !!currentGameInstance && typeof currentGameInstance.startDemo === 'function' && !isLoadingGame;
+    if (demo.hidden !== !canDemo) demo.hidden = !canDemo;
+    if (demo.disabled !== !canDemo) demo.disabled = !canDemo;
+    const text = zh ? '示例' : 'Demo';
+    if (demo.textContent !== text) demo.textContent = text;
+  }
 }
 
 function updateGameTitle() {
-  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  const zh = isZhLang();
   const meta = getCurrentMeta();
-  const selectedGameLabel = document.getElementById('selectedGameLabel');
-  if (selectedGameLabel) {
-    selectedGameLabel.textContent = meta ? (zh ? meta.nameZh : meta.name) : (zh ? '浏览全部游戏' : 'Browse all games');
+  const label = meta ? (zh ? meta.nameZh : meta.name) : (zh ? '浏览全部游戏' : 'Browse all games');
+  if (el.selectedGameLabel && el.selectedGameLabel.textContent !== label) {
+    el.selectedGameLabel.textContent = label;
   }
-  const currentLabel = document.getElementById('pickerCurrentLabel');
-  if (currentLabel) {
-    currentLabel.hidden = !meta;
-    currentLabel.textContent = zh ? '当前：' : 'Current: ';
+  if (el.pickerCurrentLabel) {
+    el.pickerCurrentLabel.hidden = !meta;
+    const prefix = zh ? '当前：' : 'Current: ';
+    if (el.pickerCurrentLabel.textContent !== prefix) el.pickerCurrentLabel.textContent = prefix;
   }
-  const picker = document.getElementById('gamePickerBtn');
-  if (picker) picker.title = zh ? '打开游戏库' : 'Open game library';
-  const canvas = document.getElementById('gameCanvas');
-  if (canvas && meta) {
+  if (el.gamePickerBtn) el.gamePickerBtn.title = zh ? '打开游戏库' : 'Open game library';
+  if (el.gameCanvas && meta) {
     const gameName = zh ? meta.nameZh : meta.name;
-    canvas.setAttribute('aria-label', zh ? `${gameName}游戏画布` : `${gameName} game canvas`);
+    el.gameCanvas.setAttribute('aria-label', zh ? `${gameName}游戏画布` : `${gameName} game canvas`);
   }
 }
 
-function updateVirtualKeyboardHighlight(pressedSet: Set<string>) {
-  document.querySelectorAll('.vkey').forEach((el) => {
-    const k = el.getAttribute('data-key') || '';
-    el.classList.toggle('pressed', pressedSet.has(k));
-  });
+// O(1) virtual keyboard keycap highlight index & alias lookup table.
+const pressedKeys = new Set<string>();
+const vkeyByKey = new Map<string, HTMLElement[]>();
+const keyboardAliasMap = new Map<string, string[]>();
+let aliasMapRelease: GameMeta | undefined;
+
+function syncKeyboardAliasMap(meta: GameMeta | undefined) {
+  if (meta === aliasMapRelease) return;
+  aliasMapRelease = meta;
+  keyboardAliasMap.clear();
+  const panel = meta?.controls.keyboardPanel;
+  if (!panel?.length) return;
+  for (let i = 0; i < panel.length; i++) {
+    const entry = panel[i]!;
+    const canonical = normalizeKey(entry.key);
+    const register = (raw: string) => {
+      const alias = normalizeKey(raw);
+      let list = keyboardAliasMap.get(alias);
+      if (!list) {
+        list = [];
+        keyboardAliasMap.set(alias, list);
+      }
+      if (!list.includes(canonical)) list.push(canonical);
+    };
+    register(entry.key);
+    if (entry.aliases) {
+      for (let j = 0; j < entry.aliases.length; j++) register(entry.aliases[j]!);
+    }
+  }
+}
+
+function setVkeyPressed(key: string, pressed: boolean) {
+  const elements = vkeyByKey.get(key);
+  if (!elements) return;
+  for (let i = 0; i < elements.length; i++) {
+    elements[i]!.classList.toggle('pressed', pressed);
+  }
+}
+
+function addPressedKey(key: string) {
+  if (pressedKeys.has(key)) return;
+  pressedKeys.add(key);
+  setVkeyPressed(key, true);
+}
+
+function removePressedKey(key: string) {
+  if (!pressedKeys.has(key)) return;
+  pressedKeys.delete(key);
+  setVkeyPressed(key, false);
+}
+
+function applyKeyEvent(e: KeyboardEvent, down: boolean) {
+  const k = e.key;
+  const isSpace = e.code === 'Space';
+  const isSingle = k.length === 1;
+  const lower = isSingle ? k.toLowerCase() : k;
+  if (down && e.repeat && pressedKeys.has(k)) return;
+  const apply = down ? addPressedKey : removePressedKey;
+  apply(k);
+  if (isSpace && k !== ' ') apply(' ');
+  if (isSingle && lower !== k) apply(lower);
+  if (keyboardAliasMap.size > 0) {
+    const mappedA = keyboardAliasMap.get(k);
+    if (mappedA) for (let i = 0; i < mappedA.length; i++) apply(mappedA[i]!);
+    if (isSingle && lower !== k) {
+      const mappedB = keyboardAliasMap.get(lower);
+      if (mappedB) for (let i = 0; i < mappedB.length; i++) apply(mappedB[i]!);
+    }
+    if (isSpace && k !== ' ') {
+      const mappedC = keyboardAliasMap.get(' ');
+      if (mappedC) for (let i = 0; i < mappedC.length; i++) apply(mappedC[i]!);
+    }
+  }
 }
 
 function releaseHeldInputs() {
-  for (const key of [...pressedKeys]) window.dispatchEvent(new KeyboardEvent('keyup', { key }));
-  pressedKeys.clear();
+  if (pressedKeys.size > 0) {
+    const held = Array.from(pressedKeys);
+    for (let i = 0; i < held.length; i++) {
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: held[i] }));
+    }
+    for (const k of pressedKeys) setVkeyPressed(k, false);
+    pressedKeys.clear();
+  }
   for (const button of [0, 1, 2]) window.dispatchEvent(new MouseEvent('mouseup', { button }));
   // Some engines (WPE WebKit) expose TouchEvent yet throw when constructing
   // one; releasing held touches is best-effort and must never break a load.
   try {
-    if (typeof TouchEvent !== 'undefined') document.getElementById('gameCanvas')?.dispatchEvent(new TouchEvent('touchcancel', { changedTouches: [] }));
+    if (typeof TouchEvent !== 'undefined') el.gameCanvas?.dispatchEvent(new TouchEvent('touchcancel', { changedTouches: [] }));
   } catch {
     // best-effort only
   }
-  updateVirtualKeyboardHighlight(pressedKeys);
 }
 
-function getLevelSelectState(): LevelSelectState | null {
+function getLevelSelectState(telemetryOnly = false): LevelSelectState | null {
   if (!currentGameInstance) return null;
-  return currentGameInstance.getFrameTelemetry()?.levelSelect
-    ?? currentGameInstance.getShellSnapshot().levelSelect
-    ?? null;
+  const telemetry = currentGameInstance.getFrameTelemetry();
+  if (telemetry?.levelSelect) return telemetry.levelSelect;
+  if (telemetryOnly) return null;
+  return currentGameInstance.getShellSnapshot().levelSelect ?? null;
 }
 
-function renderStats() {
-  const container = document.getElementById('statsPanel');
+let lastStatsHasLevel = false;
+let lastLevelCur = -1;
+let lastLevelBest = -1;
+let lastLevelUnlocked = -1;
+let lastLevelSel = -1;
+let lastLevelState = '';
+let lastLevelZh: boolean | null = null;
+
+function renderStats(lsInput?: LevelSelectState | null) {
+  const container = el.statsPanel;
   if (!container) return;
-  const ls = getLevelSelectState();
+  const ls = lsInput !== undefined ? lsInput : getLevelSelectState();
   if (!ls) {
-    container.hidden = true;
-    container.innerHTML = '';
+    if (lastStatsHasLevel || !container.hidden) {
+      container.hidden = true;
+      container.replaceChildren();
+      lastStatsHasLevel = false;
+      lastLevelCur = -1;
+      lastLevelState = '';
+    }
     return;
   }
 
-  const zh = document.documentElement.getAttribute('data-lang') === 'zh';
+  const zh = isZhLang();
+  if (
+    lastStatsHasLevel
+    && lastLevelCur === ls.currentLevel
+    && lastLevelBest === ls.bestLevel
+    && lastLevelUnlocked === ls.unlockedLevel
+    && lastLevelSel === ls.selectedLevel
+    && lastLevelState === ls.gameState
+    && lastLevelZh === zh
+  ) {
+    return;
+  }
+  lastStatsHasLevel = true;
+  lastLevelCur = ls.currentLevel;
+  lastLevelBest = ls.bestLevel;
+  lastLevelUnlocked = ls.unlockedLevel;
+  lastLevelSel = ls.selectedLevel;
+  lastLevelState = ls.gameState;
+  lastLevelZh = zh;
+
   const driving = ls.gameState === 'playing' || ls.gameState === 'demo';
   const current = ls.currentLevel + 1;
   const selected = ls.selectedLevel + 1;
@@ -245,47 +451,44 @@ function renderStats() {
       <div class="level-picker-grid">${renderLevelGridHTML(ls, ls.selectedLevel, zh)}</div>
     </details>
   `;
-
-  container.querySelectorAll('.level-cell').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = parseInt(btn.getAttribute('data-level') || '', 10);
-      if (isNaN(idx)) return;
-      currentGameInstance?.selectLevel?.(idx);
-      const details = container.querySelector('details');
-      if (details instanceof HTMLDetailsElement) details.open = false;
-    });
-  });
 }
 
-function updateLiveScoreDisplay() {
-  const ls = getLevelSelectState();
+function updateLiveScoreDisplay(telemetryOnly = false) {
+  const ls = getLevelSelectState(telemetryOnly);
   if (!ls) return;
-  const snapshot = `${ls.currentLevel},${ls.bestLevel},${ls.unlockedLevel},${ls.selectedLevel},${ls.gameState}`;
-  if (snapshot !== lastLevelSelectSnapshot) {
-    lastLevelSelectSnapshot = snapshot;
-    renderStats();
+  if (
+    !lastStatsHasLevel
+    || lastLevelCur !== ls.currentLevel
+    || lastLevelBest !== ls.bestLevel
+    || lastLevelUnlocked !== ls.unlockedLevel
+    || lastLevelSel !== ls.selectedLevel
+    || lastLevelState !== ls.gameState
+  ) {
+    renderStats(ls);
   }
 }
 
 function setLoadingOverlay(active: boolean) {
   loadOverlayActive = active;
-  const el = document.getElementById('loadingOverlay');
-  if (el) {
-    el.classList.toggle('active', active);
-    el.setAttribute('aria-busy', String(active && isLoadingGame));
+  if (el.loadingOverlay) {
+    el.loadingOverlay.classList.toggle('active', active);
+    el.loadingOverlay.setAttribute('aria-busy', String(active && isLoadingGame));
   }
   syncShellOverlayState();
 }
 
 function updateRecoveryButton(closing = false) {
-  const recovery = document.getElementById('resumePreviousBtn');
+  const recovery = el.resumePreviousBtn;
   if (!recovery) return;
-  recovery.hidden = closing || document.getElementById('loadError')?.hidden !== false
-    || (!currentGameInstance && !previousGameName);
-  recovery.textContent = currentGameInstance
-    ? isRunning ? (isZhLang() ? '继续之前的游戏' : 'Resume previous game')
-      : (isZhLang() ? '返回当前游戏' : 'Return to current game')
-    : (isZhLang() ? '重新打开之前的游戏' : 'Restart previous game');
+  const hidden = closing || el.loadError?.hidden !== false || (!currentGameInstance && !previousGameName);
+  if (recovery.hidden !== hidden) recovery.hidden = hidden;
+  if (hidden) return;
+  const zh = isZhLang();
+  const label = currentGameInstance
+    ? isRunning ? (zh ? '继续之前的游戏' : 'Resume previous game')
+      : (zh ? '返回当前游戏' : 'Return to current game')
+    : (zh ? '重新打开之前的游戏' : 'Restart previous game');
+  if (recovery.textContent !== label) recovery.textContent = label;
 }
 
 function setLoadError(message: string | null, reloadRequired = false) {
@@ -293,100 +496,123 @@ function setLoadError(message: string | null, reloadRequired = false) {
   // still-unacknowledged close or its navigation/reload escape paths.
   const closing = message === null && closeGate.isClosing;
   if (closing) message = closingGameMessage();
-  const error = document.getElementById('loadError');
-  const spinner = document.getElementById('loadingSpinner');
-  const messageEl = document.getElementById('loadErrorMessage');
-  const retry = document.getElementById('retryLoadBtn');
-  if (error) error.hidden = message == null;
-  if (spinner) spinner.hidden = message != null;
-  if (messageEl) messageEl.textContent = message ?? '';
-  if (retry instanceof HTMLButtonElement) {
-    retry.textContent = isZhLang() ? '重试' : 'Retry';
-    retry.disabled = reloadRequired || closing;
+  const hasMessage = message != null;
+  if (el.loadError) el.loadError.hidden = !hasMessage;
+  if (el.loadingSpinner) el.loadingSpinner.hidden = hasMessage;
+  if (el.loadErrorMessage) el.loadErrorMessage.textContent = message ?? '';
+  const zh = isZhLang();
+  if (el.retryLoadBtn) {
+    el.retryLoadBtn.textContent = zh ? '重试' : 'Retry';
+    el.retryLoadBtn.disabled = reloadRequired || closing;
   }
   updateRecoveryButton(closing);
-  const choose = document.getElementById('chooseAnotherBtn');
-  if (choose) { choose.hidden = !message; choose.textContent = isZhLang() ? '选择其他游戏' : 'Choose another game'; }
-  const reload = document.getElementById('reloadAppBtn');
-  if (reload) { reload.hidden = !message; reload.textContent = isZhLang() ? '重新加载页面' : 'Reload application'; }
-  if (message) document.getElementById('loadingStatus')?.replaceChildren();
+  if (el.chooseAnotherBtn) {
+    el.chooseAnotherBtn.hidden = !message;
+    if (message) el.chooseAnotherBtn.textContent = zh ? '选择其他游戏' : 'Choose another game';
+  }
+  if (el.reloadAppBtn) {
+    el.reloadAppBtn.hidden = !message;
+    if (message) el.reloadAppBtn.textContent = zh ? '重新加载页面' : 'Reload application';
+  }
+  if (message && el.loadingStatus?.firstChild) el.loadingStatus.replaceChildren();
 }
 
 /** Live state marker for automated checks; not part of the game API. */
 function setGameRunningFlag(running: boolean) {
-  document.getElementById('gameCanvas')?.setAttribute('data-game-running', String(running));
+  el.gameCanvas?.setAttribute('data-game-running', String(running));
 }
 
-let scorePollFrame: number | null = null;
-let lastLevelSelectSnapshot = '';
+let scorePollTimer: number | null = null;
 
 function startScorePolling() {
   stopScorePolling();
-  lastLevelSelectSnapshot = '';
-  updateLiveScoreDisplay();
-
-  if (currentGameInstance?.getFrameTelemetry()) {
-    const tick = () => {
-      updateLiveScoreDisplay();
-      scorePollFrame = window.requestAnimationFrame(tick);
-    };
-    scorePollFrame = window.requestAnimationFrame(tick);
-    return;
-  }
-
+  const ls = getLevelSelectState(true);
+  if (!ls) return;
+  updateLiveScoreDisplay(true);
+  // Poll at low frequency only for games that actually publish frame-level telemetry,
+  // avoiding a permanent 60fps requestAnimationFrame loop in the shell.
+  const poll = () => {
+    scorePollTimer = null;
+    if (!currentGameInstance || !isRunning) return;
+    updateLiveScoreDisplay(true);
+    scorePollTimer = window.setTimeout(poll, 250);
+  };
+  scorePollTimer = window.setTimeout(poll, 250);
 }
 
 function stopScorePolling() {
-  if (scorePollFrame != null) {
-    cancelAnimationFrame(scorePollFrame);
-    scorePollFrame = null;
+  if (scorePollTimer != null) {
+    window.clearTimeout(scorePollTimer);
+    scorePollTimer = null;
+  }
+}
+
+let lastKeyboardRenderKey = '';
+
+function rebuildVkeyIndex() {
+  vkeyByKey.clear();
+  const panel = el.keyboardPanel;
+  if (!panel) return;
+  const nodes = panel.querySelectorAll<HTMLElement>('.vkey');
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]!;
+    const key = node.getAttribute('data-key') || '';
+    let bucket = vkeyByKey.get(key);
+    if (!bucket) {
+      bucket = [];
+      vkeyByKey.set(key, bucket);
+    }
+    bucket.push(node);
+    if (pressedKeys.has(key)) node.classList.add('pressed');
   }
 }
 
 function renderKeyboard() {
-  const container = document.getElementById('keyboardPanel');
+  const container = el.keyboardPanel;
   if (!container) return;
   // Help describes the pinned running release, never a newer catalog candidate.
   const meta = getCurrentMeta();
   const zh = isZhLang();
   if (!meta) {
+    const key = `empty:${zh ? 1 : 0}`;
+    if (key === lastKeyboardRenderKey) return;
+    lastKeyboardRenderKey = key;
+    vkeyByKey.clear();
     container.hidden = false;
     container.innerHTML = `<p class="guide-section-notes">${zh ? '选择游戏后，这里会显示操作说明。' : 'Choose a game to see its controls.'}</p>`;
-    for (const id of ['touchHelp', 'guideNotes', 'helpGameName']) {
-      const element = document.getElementById(id);
-      if (element) element.textContent = '';
-    }
-    const modes = document.getElementById('guideModes');
-    if (modes) modes.hidden = true;
+    if (el.touchHelp) el.touchHelp.textContent = '';
+    if (el.guideNotes) el.guideNotes.textContent = '';
+    if (el.helpGameName) el.helpGameName.textContent = '';
+    if (el.guideModes) el.guideModes.hidden = true;
     return;
   }
-  const preferred = guideModePreference ?? (window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard');
+  const preferred = guideModePreference ?? (coarsePointerMql.matches ? 'touch' : 'keyboard');
   const keyboardAvailable = guideHasMode(meta.controls, 'keyboard');
   const touchAvailable = guideHasMode(meta.controls, 'touch');
   const mode = guideHasMode(meta.controls, preferred) ? preferred : touchAvailable ? 'touch' : 'keyboard';
-  const guide = document.getElementById('helpOverlay');
-  if (guide) guide.dataset.inputMode = mode;
+  const renderKey = `${meta.entry}|${zh ? 1 : 0}|${mode}`;
+  if (renderKey === lastKeyboardRenderKey) return;
+  lastKeyboardRenderKey = renderKey;
+  if (el.helpOverlay) el.helpOverlay.dataset.inputMode = mode;
   container.innerHTML = renderGuideMode(meta.controls, zh, 'keyboard');
   container.hidden = mode !== 'keyboard';
-  const touch = document.getElementById('touchHelp');
-  if (touch) {
-    touch.innerHTML = renderGuideMode(meta.controls, zh, 'touch');
-    touch.hidden = mode !== 'touch';
+  rebuildVkeyIndex();
+  if (el.touchHelp) {
+    el.touchHelp.innerHTML = renderGuideMode(meta.controls, zh, 'touch');
+    el.touchHelp.hidden = mode !== 'touch';
   }
-  const notes = document.getElementById('guideNotes');
-  if (notes) notes.innerHTML = renderGuideNoteDisclosure(meta.controls, zh, mode);
-  const modes = document.getElementById('guideModes');
-  if (modes) {
-    modes.hidden = !(keyboardAvailable && touchAvailable);
-    modes.setAttribute('aria-label', zh ? '操作方式' : 'Input method');
-    modes.querySelectorAll<HTMLButtonElement>('[data-guide-mode]').forEach(button => {
+  if (el.guideNotes) el.guideNotes.innerHTML = renderGuideNoteDisclosure(meta.controls, zh, mode);
+  if (el.guideModes) {
+    el.guideModes.hidden = !(keyboardAvailable && touchAvailable);
+    el.guideModes.setAttribute('aria-label', zh ? '操作方式' : 'Input method');
+    for (let i = 0; i < el.guideModeButtons.length; i++) {
+      const button = el.guideModeButtons[i]!;
       const keyboard = button.dataset.guideMode === 'keyboard';
       button.textContent = keyboard ? (zh ? '键盘与鼠标' : 'Keyboard & mouse') : (zh ? '触屏' : 'Touch');
       button.setAttribute('aria-pressed', String(button.dataset.guideMode === mode));
-    });
+    }
   }
-  const name = document.getElementById('helpGameName');
-  if (name) name.textContent = zh ? meta.nameZh : meta.name;
+  if (el.helpGameName) el.helpGameName.textContent = zh ? meta.nameZh : meta.name;
 }
 
 function renderControls() {
@@ -399,7 +625,7 @@ function renderControls() {
 // with their game, so a pinned shell never reaches into a newer game's internals.
 (window as unknown as { __GAME_VIEWPORT_DEBUG__?: unknown }).__GAME_VIEWPORT_DEBUG__ = {
   info() {
-    const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement | null;
+    const canvas = el.gameCanvas;
     if (!currentGameInstance || !canvas) return null;
     return {
       ...currentGameInstance.getDiagnostics?.(),
@@ -410,21 +636,6 @@ function renderControls() {
     };
   },
 };
-
-function getKeysFromEvent(e: KeyboardEvent): string[] {
-  const keys: string[] = [e.key];
-  if (e.code === 'Space') keys.push(' ');
-  if (e.key.length === 1) keys.push(e.key.toLowerCase());
-  const meta = getCurrentMeta();
-  for (const panelKey of meta?.controls.keyboardPanel || []) {
-    const aliases = [panelKey.key, ...(panelKey.aliases || [])].map(normalizeKey);
-    if (aliases.some((alias) => keys.includes(alias))) {
-      keys.push(normalizeKey(panelKey.key));
-    }
-  }
-  // Deduplicate
-  return [...new Set(keys)];
-}
 
 function saveRecord(gameId: string, score: number) {
   saveStoredRecord(gameId, score);
@@ -470,7 +681,7 @@ function createGameHost(meta: GameMeta, canvas: HTMLCanvasElement, token: number
     requestShellRender: () => { if (ownsHost()) renderControls(); },
     presentation: {
       openControls: () => { if (ownsHost()) setHelpOpen(true); },
-      isControlsOpen: () => ownsHost() && isHelpOpen(),
+      isControlsOpen: () => ownsHost() && helpOpen,
       setActions(actions) {
         if (!ownsHost()) return;
         currentActions = actions.filter(action => action && typeof action.id === 'string' && typeof action.label === 'string' && typeof action.labelZh === 'string' && typeof action.run === 'function').slice(0, 16);
@@ -480,56 +691,81 @@ function createGameHost(meta: GameMeta, canvas: HTMLCanvasElement, token: number
   };
 }
 
+let shellVersionRendered = false;
+
 function renderGameActions() {
-  const container = document.getElementById('currentGameActions');
+  const zh = isZhLang();
+  const container = el.currentGameActions;
   if (container) {
-    const focusedAction = document.activeElement instanceof HTMLElement && container.contains(document.activeElement)
-      && !document.getElementById('overflowMenu')?.hidden ? document.activeElement.dataset.actionId : undefined;
-    container.replaceChildren();
-    for (const action of currentActions) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'menu-action';
-      button.dataset.actionId = action.id;
-      button.textContent = isZhLang() ? action.labelZh : action.label;
-      button.setAttribute('aria-label', button.textContent);
-      button.disabled = !!action.disabled || isLoadingGame;
-      if (action.checked !== undefined) button.setAttribute('aria-pressed', String(action.checked));
+    const focusedAction = menuOpen && document.activeElement instanceof HTMLElement && container.contains(document.activeElement)
+      ? document.activeElement.dataset.actionId : undefined;
+    if (currentActions.length === 0) {
+      if (container.firstChild) container.replaceChildren();
+      container.hidden = true;
+    } else {
+      const frag = document.createDocumentFragment();
       const owner = activeHostToken;
-      button.addEventListener('click', () => {
-        if (owner !== activeHostToken || button.disabled) return;
-        // Opening a game-owned panel must not briefly re-capture the pointer.
-        if (action.checked === undefined) setOverflowOpen(false);
-        try {
-          if (currentLifecycle) currentLifecycle.inCall = true;
-          action.run();
-          checkLifecycleReport();
-          if (currentLifecycle) currentLifecycle.inCall = false;
-          rememberRunningGame();
-          updateLifecyclePresentation();
-          updateActionButton();
-          if (isRunning) startScorePolling();
-          renderGameActions();
-        } catch (error) { if (owner === activeHostToken) void failCurrentGame(error); }
-      });
-      container.append(button);
+      let restoreButton: HTMLButtonElement | undefined;
+      for (let i = 0; i < currentActions.length; i++) {
+        const action = currentActions[i]!;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'menu-action';
+        button.dataset.actionId = action.id;
+        const label = zh ? action.labelZh : action.label;
+        button.textContent = label;
+        button.setAttribute('aria-label', label);
+        button.disabled = !!action.disabled || isLoadingGame;
+        if (action.checked !== undefined) button.setAttribute('aria-pressed', String(action.checked));
+        button.addEventListener('click', () => {
+          if (owner !== activeHostToken || button.disabled) return;
+          // Opening a game-owned panel must not briefly re-capture the pointer.
+          if (action.checked === undefined) setOverflowOpen(false);
+          try {
+            if (currentLifecycle) currentLifecycle.inCall = true;
+            action.run();
+            checkLifecycleReport();
+            if (currentLifecycle) currentLifecycle.inCall = false;
+            rememberRunningGame();
+            updateLifecyclePresentation();
+            updateActionButton();
+            if (isRunning) startScorePolling();
+            renderGameActions();
+          } catch (error) { if (owner === activeHostToken) void failCurrentGame(error); }
+        });
+        if (focusedAction && action.id === focusedAction && !button.disabled) restoreButton = button;
+        frag.appendChild(button);
+      }
+      container.replaceChildren(frag);
+      container.hidden = false;
+      restoreButton?.focus({ preventScroll: true });
     }
-    container.hidden = currentActions.length === 0;
-    if (focusedAction) Array.from(container.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
-      .find(button => button.dataset.actionId === focusedAction)?.focus({ preventScroll: true });
   }
-  for (const id of ['menuGameVersion', 'helpGameVersion']) {
-    const element = document.getElementById(id);
-    if (element) { element.textContent = currentRelease ? `v${currentRelease.version}` : ''; element.hidden = !currentRelease; }
+  const versionText = currentRelease ? `v${currentRelease.version}` : '';
+  const versionHidden = !currentRelease;
+  if (el.menuGameVersion) {
+    if (el.menuGameVersion.textContent !== versionText) el.menuGameVersion.textContent = versionText;
+    if (el.menuGameVersion.hidden !== versionHidden) el.menuGameVersion.hidden = versionHidden;
   }
-  const shell = document.getElementById('shellVersion');
-  if (shell) { shell.textContent = `Carrick Games ${shellVersion}`; shell.hidden = false; }
-  const update = document.getElementById('updateGameBtn') as HTMLButtonElement | null;
-  const latest = GAMES.find(game => game.id === currentGameName);
+  if (el.helpGameVersion) {
+    if (el.helpGameVersion.textContent !== versionText) el.helpGameVersion.textContent = versionText;
+    if (el.helpGameVersion.hidden !== versionHidden) el.helpGameVersion.hidden = versionHidden;
+  }
+  if (!shellVersionRendered && el.shellVersion) {
+    el.shellVersion.textContent = `Carrick Games ${shellVersion}`;
+    el.shellVersion.hidden = false;
+    shellVersionRendered = true;
+  }
+  const update = el.updateGameBtn;
+  const latest = getGameById(currentGameName);
   if (update) {
-    update.hidden = !currentRelease || !latest || latest.entry === currentRelease.entry;
-    update.disabled = isLoadingGame;
-    if (latest) update.textContent = isZhLang() ? `更新到 v${latest.version}（重新开始）` : `Update to v${latest.version} (restart)`;
+    const hideUpdate = !currentRelease || !latest || latest.entry === currentRelease.entry;
+    if (update.hidden !== hideUpdate) update.hidden = hideUpdate;
+    if (update.disabled !== isLoadingGame) update.disabled = isLoadingGame;
+    if (latest) {
+      const updateText = zh ? `更新到 v${latest.version}（重新开始）` : `Update to v${latest.version} (restart)`;
+      if (update.textContent !== updateText) update.textContent = updateText;
+    }
   }
 }
 
@@ -542,6 +778,7 @@ function closingGameMessage() {
 function discardCurrentGame(): Promise<void> {
   const instance = currentGameInstance;
   const styles = currentStyles;
+  const hadActive = !!(instance || styles || currentGameName !== null);
   // Revoke ownership synchronously, before calling any game code. Only the
   // captured instance/style lease may be touched by the eventual completion.
   activeHostToken = -1;
@@ -553,19 +790,19 @@ function discardCurrentGame(): Promise<void> {
   currentActions = [];
   overlayCaptureOwner = null;
   isRunning = false;
+  syncKeyboardAliasMap(undefined);
   stopScorePolling();
   setGameRunningFlag(false);
-  releaseHeldInputs();
-  if (document.pointerLockElement === document.getElementById('gameCanvas')) document.exitPointerLock?.();
-  if (instance || styles) {
-    setLoadError(closingGameMessage());
-    const retry = document.getElementById('retryLoadBtn') as HTMLButtonElement | null;
-    if (retry) retry.disabled = true;
-    const resume = document.getElementById('resumePreviousBtn');
-    if (resume) resume.hidden = true;
-  }
+  if (hadActive) releaseHeldInputs();
+  if (document.pointerLockElement === el.gameCanvas) document.exitPointerLock?.();
   const closed = closeGate.close(instance, styles);
-  updateLifecyclePresentation();
+  // Only show the closing banner when an async destroy is actually still pending.
+  if ((instance || styles) && closeGate.isClosing) {
+    setLoadError(closingGameMessage());
+    if (el.retryLoadBtn) el.retryLoadBtn.disabled = true;
+    if (el.resumePreviousBtn) el.resumePreviousBtn.hidden = true;
+  }
+  if (hadActive) updateLifecyclePresentation();
   return closed;
 }
 
@@ -575,9 +812,9 @@ function checkLifecycleReport() {
 
 function updateLifecyclePresentation() {
   updateRecoveryButton(closeGate.isClosing);
-  // The renderer owns card attributes and their templates even while hidden.
-  // Direct current/active writes would leave its cached before-state untrue.
-  renderGameList((document.getElementById('searchInput') as HTMLInputElement | null)?.value || '');
+  // O(1) fast path: patch only the previous and next current cards in place.
+  if (libraryCards.patchCurrent(currentGameName, isZhLang(), isRunning)) return;
+  renderGameList(el.searchInput?.value || '');
 }
 
 function finishGameCall() {
@@ -590,8 +827,12 @@ function finishGameCall() {
   updateLifecyclePresentation();
 }
 
+let lastRememberedGame = '';
 function rememberRunningGame() {
-  if (isRunning && currentGameName) savePreference('cg-last-game', currentGameName);
+  if (isRunning && currentGameName && currentGameName !== lastRememberedGame) {
+    lastRememberedGame = currentGameName;
+    savePreference('cg-last-game', currentGameName);
+  }
 }
 
 function cancelPendingLoad() {
@@ -613,15 +854,20 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
   loadController = controller;
   pendingGameName = name;
   isLoadingGame = true;
-  setLoadingOverlay(true);
-  if (!preserveUi) setHelpOpen(false, false);
+  const meta = getGameById(name);
+  // Start module & stylesheet network preflight immediately before DOM updates.
+  const preflight = meta ? prepareRelease(meta, controller.signal) : undefined;
+  runOverlayBatch(() => {
+    setLoadingOverlay(true);
+    if (!preserveUi && helpOpen) setHelpOpen(false, false);
+  });
   setLoadError(null);
   updateActionButton();
   renderGameActions();
-  const meta = GAMES.find(game => game.id === name);
-  const title = meta ? (isZhLang() ? meta.nameZh : meta.name) : name;
-  const status = document.getElementById('loadingStatus');
-  if (status) status.textContent = isZhLang() ? `正在加载 ${title}…` : `Loading ${title}…`;
+  const zh = isZhLang();
+  const title = meta ? (zh ? meta.nameZh : meta.name) : name;
+  const status = el.loadingStatus;
+  if (status) status.textContent = zh ? `正在加载 ${title}…` : `Loading ${title}…`;
   let prepared: PreparedRelease | undefined;
   let mountedHostToken: number | undefined;
   let awaitingClose = false;
@@ -630,9 +876,9 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
   }, 5000);
   const timeout = window.setTimeout(() => controller.abort(), 45_000);
   try {
-    if (!meta) throw new Error('Game is not available in the current catalog');
+    if (!meta || !preflight) throw new Error('Game is not available in the current catalog');
     // The old simulation remains paused and intact until the complete ESM/CSS preflight succeeds.
-    prepared = await prepareRelease(meta, controller.signal);
+    prepared = await preflight;
     if (token !== prepareGameToken) return false;
     window.clearTimeout(timeout);
     previousGameName = currentGameName ?? previousGameName;
@@ -644,7 +890,7 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
     // The network deadline applies only to preflight, never to close receipts.
     if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
     setLoadError(null);
-    const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
+    const canvas = el.gameCanvas!;
     canvas.tabIndex = 0;
     canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     delete canvas.dataset.parkingState;
@@ -657,6 +903,7 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
     currentRelease = meta;
     currentGameName = name;
     currentStyles = prepared.releaseStyles;
+    syncKeyboardAliasMap(meta);
     const module = prepared.module;
     prepared = undefined; // Ownership transferred to this host, not the load intent.
     const next = validateGame(module.create(createGameHost(meta, canvas, mountedHostToken)));
@@ -664,7 +911,7 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
     checkLifecycleReport();
     next.prepare();
     checkLifecycleReport();
-    lastViewportKey = '';
+    resetViewportFitCache();
     fitGameCanvas();
     next.setPresentationPaused?.(gameOverlayOpen);
     next.onShellOverlayChange?.(gameOverlayOpen);
@@ -696,11 +943,12 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
     isLoadingGame = false;
     const unavailable = !meta;
     const reloadRequired = error instanceof ReleaseReloadRequiredError;
+    const isZh = isZhLang();
     setLoadError(awaitingClose
-      ? (isZhLang() ? '游戏关闭失败，保存尚未确认。可以选择其他游戏或重新加载页面。' : 'The game could not close; saving is not confirmed. Choose another game or reload.')
+      ? (isZh ? '游戏关闭失败，保存尚未确认。可以选择其他游戏或重新加载页面。' : 'The game could not close; saving is not confirmed. Choose another game or reload.')
       : reloadRequired
-      ? (isZhLang() ? '浏览器未能恢复此游戏资源。请重新加载页面，或返回之前的游戏。' : 'The browser could not recover this game resource. Reload the application or return to your previous game.')
-      : isZhLang()
+      ? (isZh ? '浏览器未能恢复此游戏资源。请重新加载页面，或返回之前的游戏。' : 'The browser could not recover this game resource. Reload the application or return to your previous game.')
+      : isZh
         ? (unavailable ? '此游戏暂不可用，请选择其他游戏。' : '游戏加载失败，可以重试或选择其他游戏。')
         : (unavailable ? 'This game is unavailable. Please choose another game.' : 'The game could not load. Retry or choose another game.'), reloadRequired);
     setLoadingOverlay(true);
@@ -717,31 +965,82 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
 }
 
 /** Viewport ownership belongs to the app; no shell controls reserve game space. */
-let lastViewportKey = '';
+let lastRootW = -1;
+let lastRootH = -1;
+let lastRootL = Number.NaN;
+let lastRootT = Number.NaN;
+let lastSafeW = -1;
+let lastSafeH = -1;
+let cachedSafeTop = 0;
+let cachedSafeRight = 0;
+let cachedSafeBottom = 0;
+let cachedSafeLeft = 0;
+
+let fitGameId: string | null = null;
+let fitW = -1;
+let fitH = -1;
+let fitDpr = -1;
+let fitST = -1;
+let fitSR = -1;
+let fitSB = -1;
+let fitSL = -1;
+let fitLogicalW = -1;
+let fitLogicalH = -1;
+
+function resetViewportFitCache() {
+  fitGameId = null;
+  fitW = -1;
+}
 
 function fitGameCanvas() {
-  const root = document.getElementById('gameApp');
-  const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement | null;
+  const root = el.gameApp;
+  const canvas = el.gameCanvas;
   if (!root || !canvas) return;
   // Browser chrome fullscreen (F11) is just another viewport resize.
   const visual = window.visualViewport;
   const width = visual?.width ?? window.innerWidth;
   const height = visual?.height ?? window.innerHeight;
   if (!(width > 0 && height > 0)) return;
-  root.style.width = `${width}px`;
-  root.style.height = `${height}px`;
-  root.style.left = `${visual?.offsetLeft ?? 0}px`;
-  root.style.top = `${visual?.offsetTop ?? 0}px`;
-  const style = getComputedStyle(root);
-  const inset = (edge: string) => Math.max(0, parseFloat(style.getPropertyValue(`--safe-${edge}`)) || 0);
-  const viewport: GameViewport = {
-    width, height, dpr: window.devicePixelRatio || 1,
-    safeArea: { top: inset('top'), right: inset('right'), bottom: inset('bottom'), left: inset('left') },
-  };
+  const offsetLeft = visual?.offsetLeft ?? 0;
+  const offsetTop = visual?.offsetTop ?? 0;
+
   const meta = getCurrentMeta();
-  const key = JSON.stringify([currentGameName, viewport, meta?.canvasSize]);
-  if (key === lastViewportKey || !currentGameInstance || !meta) return;
-  lastViewportKey = key;
+  // Read safe-area CSS custom properties BEFORE mutating root geometry to avoid forced reflow,
+  // and skip entirely when no game is mounted yet.
+  if (currentGameInstance && meta && (width !== lastSafeW || height !== lastSafeH)) {
+    const style = getComputedStyle(root);
+    cachedSafeTop = Math.max(0, parseFloat(style.getPropertyValue('--safe-top')) || 0);
+    cachedSafeRight = Math.max(0, parseFloat(style.getPropertyValue('--safe-right')) || 0);
+    cachedSafeBottom = Math.max(0, parseFloat(style.getPropertyValue('--safe-bottom')) || 0);
+    cachedSafeLeft = Math.max(0, parseFloat(style.getPropertyValue('--safe-left')) || 0);
+    lastSafeW = width;
+    lastSafeH = height;
+  }
+
+  if (width !== lastRootW) { root.style.width = `${width}px`; lastRootW = width; }
+  if (height !== lastRootH) { root.style.height = `${height}px`; lastRootH = height; }
+  if (offsetLeft !== lastRootL) { root.style.left = `${offsetLeft}px`; lastRootL = offsetLeft; }
+  if (offsetTop !== lastRootT) { root.style.top = `${offsetTop}px`; lastRootT = offsetTop; }
+
+  if (!currentGameInstance || !meta) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (
+    fitGameId === currentGameName
+    && fitW === width && fitH === height && fitDpr === dpr
+    && fitST === cachedSafeTop && fitSR === cachedSafeRight
+    && fitSB === cachedSafeBottom && fitSL === cachedSafeLeft
+    && fitLogicalW === meta.canvasSize.width && fitLogicalH === meta.canvasSize.height
+  ) {
+    return;
+  }
+  fitGameId = currentGameName;
+  fitW = width; fitH = height; fitDpr = dpr;
+  fitST = cachedSafeTop; fitSR = cachedSafeRight; fitSB = cachedSafeBottom; fitSL = cachedSafeLeft;
+  fitLogicalW = meta.canvasSize.width; fitLogicalH = meta.canvasSize.height;
+  const viewport: GameViewport = {
+    width, height, dpr,
+    safeArea: { top: cachedSafeTop, right: cachedSafeRight, bottom: cachedSafeBottom, left: cachedSafeLeft },
+  };
   if (currentGameInstance.setViewport) currentGameInstance.setViewport(viewport);
   else currentGameInstance.setDisplayScale?.(Math.min(width, height * meta.canvasSize.width / meta.canvasSize.height));
 }
@@ -767,14 +1066,16 @@ async function failCurrentGame(error: unknown): Promise<void> {
   previousGameName = failedName ?? previousGameName;
   const closed = discardCurrentGame();
   if (!selecting) {
-    setOverflowOpen(false);
-    setHelpOpen(false, false);
-    closeGameLibrary();
-    isLoadingGame = false;
-    setLoadError(isZhLang()
-      ? '游戏操作未能完成。可以重新打开游戏，或选择其他游戏。'
-      : 'The game action could not finish. Restart the game or choose another game.');
-    setLoadingOverlay(true);
+    runOverlayBatch(() => {
+      if (menuOpen) setOverflowOpen(false);
+      if (helpOpen) setHelpOpen(false, false);
+      if (libraryOpen) setGameLibraryOpen(false, false);
+      isLoadingGame = false;
+      setLoadError(isZhLang()
+        ? '游戏操作未能完成。可以重新打开游戏，或选择其他游戏。'
+        : 'The game action could not finish. Restart the game or choose another game.');
+      setLoadingOverlay(true);
+    });
     updateActionButton();
     renderControls();
   }
@@ -831,8 +1132,11 @@ export async function loadGame(name: string, replace = false, preserveUi = false
     focusGameSurface();
     return;
   }
-  if (!preserveUi) closeGameLibrary();
-  const preparing = prepareGame(name, preserveUi, closeSinceIntent);
+  let preparing!: Promise<boolean>;
+  runOverlayBatch(() => {
+    if (!preserveUi && libraryOpen) setGameLibraryOpen(false, false);
+    preparing = prepareGame(name, preserveUi, closeSinceIntent);
+  });
   const intent = prepareGameToken;
   if (await preparing && intent === prepareGameToken) {
     setHashGame(name);
@@ -842,12 +1146,15 @@ export async function loadGame(name: string, replace = false, preserveUi = false
 
 /** Refresh discovery in the background without replacing the running release. */
 async function refreshLibraryCatalog() {
-  const before = JSON.stringify(GAMES);
+  const beforeRevision = CATALOG_REVISION;
   try {
     await refreshCatalog();
-    renderGameActions();
-    if (before !== JSON.stringify(GAMES) && document.getElementById('gameLibrary')?.classList.contains('open')) {
-      renderGameList((document.getElementById('searchInput') as HTMLInputElement | null)?.value || '');
+    if (CATALOG_REVISION !== beforeRevision) {
+      libraryCards.prunePool(new Set(GAME_LIST_ORDER));
+      renderGameActions();
+      if (libraryOpen) {
+        renderGameList(el.searchInput?.value || '');
+      }
     }
   } catch (error) {
     // Discovery is optional while cached entries remain usable; never turn it into a game failure.
@@ -855,36 +1162,33 @@ async function refreshLibraryCatalog() {
   }
 }
 
-function setGameLibraryOpen(open: boolean) {
-  const library = document.getElementById('gameLibrary');
-  const trigger = document.getElementById('gamePickerBtn');
+function setGameLibraryOpen(open: boolean, restoreFocus = true) {
+  const library = el.gameLibrary;
+  const trigger = el.gamePickerBtn;
   if (!library || !trigger) return;
-  const wasOpen = library.classList.contains('open');
-  if (wasOpen === open) return;
+  if (libraryOpen === open) return;
+  libraryOpen = open;
   library.classList.toggle('open', open);
   trigger.setAttribute('aria-expanded', String(open));
-  document.getElementById('siteBrand')?.setAttribute('aria-expanded', String(open));
-  document.body.classList.toggle('library-open', open);
-  syncShellOverlayState();
+  el.siteBrand?.setAttribute('aria-expanded', String(open));
   if (open) {
-    setHelpOpen(false, false);
-    setOverflowOpen(false);
-    library.setAttribute('aria-hidden', 'false');
-    // Release held movement keys before modal input is isolated.
-    releaseHeldInputs();
-    renderGameList((document.getElementById('searchInput') as HTMLInputElement | null)?.value || '');
+    runOverlayBatch(() => {
+      if (helpOpen) setHelpOpen(false, false);
+      if (menuOpen) setOverflowOpen(false);
+      library.setAttribute('aria-hidden', 'false');
+      syncShellOverlayState();
+    });
+    renderGameList(el.searchInput?.value || '');
     // Keep the full touch grid visible: focusing search would open the phone's
     // software keyboard before the player has chosen to type.
-    const focusTarget = window.matchMedia('(pointer: coarse)').matches
-      ? library.querySelector<HTMLElement>('.library-dialog')
-      : document.getElementById('searchInput');
+    const focusTarget = coarsePointerMql.matches ? el.libraryDialog : el.searchInput;
     focusTarget?.focus({ preventScroll: true });
     void refreshLibraryCatalog();
   } else {
-    focusGameSurface();
     library.setAttribute('aria-hidden', 'true');
+    syncShellOverlayState();
+    if (restoreFocus) focusGameSurface();
   }
-  syncShellOverlayState();
 }
 
 function closeGameLibrary() {
@@ -903,216 +1207,407 @@ function focusOverlayTarget(target: HTMLElement | undefined, scroller: HTMLEleme
 }
 
 function setOverflowOpen(open: boolean) {
-  const menu = document.getElementById('overflowMenu');
-  const trigger = document.getElementById('overflowBtn');
+  const menu = el.overflowMenu;
+  const trigger = el.overflowBtn;
   if (!menu || !trigger) return;
-  const wasOpen = !menu.hidden;
-  const hadFocus = menu.contains(document.activeElement);
+  if (menuOpen === open) return;
+  const hadFocus = menuOpen && menu.contains(document.activeElement);
+  menuOpen = open;
   menu.hidden = !open;
-  menu.dataset.presentation = isGuideSheet() ? 'sheet' : 'reference';
-  if (open) menu.setAttribute('aria-owns', 'siteBrand helpBtn overflowBtn'); else menu.removeAttribute('aria-owns');
-  const backdrop = document.getElementById('shellBackdrop');
-  if (backdrop) backdrop.hidden = !open;
+  const presentation = isGuideSheet() ? 'sheet' : 'reference';
+  if (menu.dataset.presentation !== presentation) menu.dataset.presentation = presentation;
+  if (open) menu.setAttribute('aria-owns', 'siteBrand helpBtn overflowBtn');
+  else menu.removeAttribute('aria-owns');
+  if (el.shellBackdrop) el.shellBackdrop.hidden = !open;
   trigger.setAttribute('aria-expanded', String(open));
-  if (open) setHelpOpen(false, false);
-  syncShellOverlayState();
-  if (open && !wasOpen) document.getElementById('gamePickerBtn')?.focus({ preventScroll: true });
-  if (!open && hadFocus) focusGameSurface();
+  runOverlayBatch(() => {
+    if (open && helpOpen) setHelpOpen(false, false);
+    syncShellOverlayState();
+  });
+  if (open) {
+    updateLiveScoreDisplay();
+    el.gamePickerBtn?.focus({ preventScroll: true });
+  } else if (hadFocus) {
+    focusGameSurface();
+  }
 }
 
 function updateGuidePresentation() {
-  const help = document.getElementById('helpOverlay');
+  const help = el.helpOverlay;
   if (!help) return;
-  const sheet = isGuideSheet();
-  help.dataset.presentation = sheet ? 'sheet' : 'reference';
-  const menu = document.getElementById('overflowMenu');
-  if (menu) menu.dataset.presentation = sheet ? 'sheet' : 'reference';
-  help.setAttribute('role', 'dialog');
-  help.setAttribute('aria-modal', 'true');
-  // Keep the visible toggle in the modal's accessibility and keyboard scope.
-  if (isHelpOpen()) help.setAttribute('aria-owns', 'siteBrand helpBtn overflowBtn'); else help.removeAttribute('aria-owns');
-  const backdrop = document.getElementById('guideBackdrop');
-  if (backdrop) backdrop.hidden = !isHelpOpen();
+  const presentation = isGuideSheet() ? 'sheet' : 'reference';
+  if (help.dataset.presentation !== presentation) help.dataset.presentation = presentation;
+  if (el.overflowMenu && el.overflowMenu.dataset.presentation !== presentation) {
+    el.overflowMenu.dataset.presentation = presentation;
+  }
+  if (helpOpen) help.setAttribute('aria-owns', 'siteBrand helpBtn overflowBtn');
+  else help.removeAttribute('aria-owns');
+  if (el.guideBackdrop) el.guideBackdrop.hidden = !helpOpen;
   syncShellOverlayState();
 }
 
 function setHelpOpen(open: boolean, restoreFocus = true) {
-  const help = document.getElementById('helpOverlay');
+  const help = el.helpOverlay;
   if (!help) return;
-  const wasOpen = !help.hidden;
-  if (wasOpen && !open) releaseHeldInputs();
-  help.hidden = !open;
-  document.getElementById('helpBtn')?.setAttribute('aria-expanded', String(open));
-  document.getElementById('gameApp')?.classList.toggle('controls-open', open);
-  if (open) {
-    // Set the guide state first: swapping menu → guide must not briefly resume
-    // the game or reacquire the pointer between the two overlays.
-    setOverflowOpen(false);
-    renderKeyboard();
-    if (!wasOpen) document.getElementById('guideBody')?.scrollTo(0, 0);
+  if (helpOpen === open) return;
+  const wasOpen = helpOpen;
+  if (wasOpen && !open) {
+    releaseHeldInputs();
+    if (el.guideBody && el.guideBody.scrollTop !== 0) el.guideBody.scrollTop = 0;
   }
-  updateGuidePresentation();
+  helpOpen = open;
+  help.hidden = !open;
+  el.helpBtn?.setAttribute('aria-expanded', String(open));
+  el.gameApp?.classList.toggle('controls-open', open);
+  runOverlayBatch(() => {
+    if (open) {
+      // Set the guide state first: swapping menu → guide must not briefly resume
+      // the game or reacquire the pointer between the two overlays.
+      if (menuOpen) setOverflowOpen(false);
+      renderKeyboard();
+    }
+    updateGuidePresentation();
+  });
   updatePresentationControls();
-  if (open) document.getElementById('helpCloseBtn')?.focus({ preventScroll: true });
+  if (open) el.helpCloseBtn?.focus({ preventScroll: true });
   else if (wasOpen && restoreFocus) focusGameSurface();
 }
 
-function renderLibraryFilters(zh: boolean, matches: GameMeta[]) {
-  const heading = document.getElementById('libraryHeadingTitle');
-  if (heading) heading.textContent = zh ? '选择游戏' : 'Choose a game';
-  const summary = document.getElementById('librarySummary');
-  if (summary) summary.textContent = zh ? '留一点时间，玩点喜欢的。' : 'A little space to play.';
-  const search = document.getElementById('searchInput') as HTMLInputElement | null;
-  if (search) {
-    search.placeholder = zh ? '找一款想玩的游戏…' : 'Find your next game…';
-    search.setAttribute('aria-label', zh ? '搜索游戏' : 'Search games');
-  }
-  const filters = document.getElementById('libraryFilters');
-  if (filters) {
-    const focusedCategory = document.activeElement instanceof HTMLElement && filters.contains(document.activeElement) ? document.activeElement.dataset.category : undefined;
-    // A removed category remains selectable until the player deliberately clears it.
-    const groups = [{ id: 'all', name: 'All games', nameZh: '全部' }, ...GAME_GROUPS.filter(group => group.id === libraryCategory || GAMES.some(game => game.group === group.id))];
-    filters.setAttribute('aria-label', zh ? '游戏分类' : 'Game category');
-    const markup = groups.map(group => {
-      const count = group.id === 'all' ? matches.length : matches.filter(game => game.group === group.id).length;
-      return `<button class="library-filter" type="button" data-category="${escapeHtml(group.id)}" aria-pressed="${libraryCategory === group.id}" aria-controls="gameList"><span${group.id === 'all' ? '' : ' class="game-list-group"'}>${escapeHtml(zh ? group.nameZh : group.name)}</span><span class="game-group-count" aria-hidden="true">${count}</span></button>`;
-    }).join('');
-    if (markup !== libraryFilterMarkup) {
-      filters.innerHTML = markup;
-      libraryFilterMarkup = markup;
-      if (focusedCategory) Array.from(filters.querySelectorAll<HTMLButtonElement>('[data-category]')).find(button => button.dataset.category === focusedCategory)?.focus({ preventScroll: true });
-    }
-  }
-  const hints = document.getElementById('libraryKeyboardHints');
-  const hintMarkup = `<span><kbd>↑</kbd><kbd>↓</kbd> ${zh ? '浏览' : 'Browse'}</span><span><kbd>↵</kbd> ${zh ? '开始玩' : 'Play'}</span><span><kbd>Esc</kbd> ${zh ? '关闭' : 'Close'}</span>`;
-  if (hints && hints.innerHTML !== hintMarkup) hints.innerHTML = hintMarkup;
+interface FilterButtonHandle {
+  btn: HTMLButtonElement;
+  labelEl: HTMLSpanElement;
+  countEl: HTMLSpanElement;
+  pressed: boolean;
+  label: string;
+  count: number;
 }
 
+const filterButtons = new Map<string, FilterButtonHandle>();
+let lastFilterGroupSignature = '';
+let lastLibraryChromeZh: boolean | null = null;
+let catalogGroupRev = -1;
+const catalogPopulatedGroups = new Set<string>();
+
+function ensureCatalogPopulatedGroups() {
+  if (catalogGroupRev === CATALOG_REVISION) return;
+  catalogGroupRev = CATALOG_REVISION;
+  catalogPopulatedGroups.clear();
+  for (let i = 0; i < GAME_INDEX.length; i++) {
+    catalogPopulatedGroups.add(GAME_INDEX[i]!.group);
+  }
+}
+
+function renderLibraryFilters(zh: boolean, matches: readonly CatalogIndexEntry[]) {
+  if (lastLibraryChromeZh !== zh) {
+    lastLibraryChromeZh = zh;
+    if (el.libraryHeadingTitle) el.libraryHeadingTitle.textContent = zh ? '选择游戏' : 'Choose a game';
+    if (el.librarySummary) el.librarySummary.textContent = zh ? '留一点时间，玩点喜欢的。' : 'A little space to play.';
+    if (el.searchInput) {
+      el.searchInput.placeholder = zh ? '找一款想玩的游戏…' : 'Find your next game…';
+      el.searchInput.setAttribute('aria-label', zh ? '搜索游戏' : 'Search games');
+    }
+    if (el.libraryFilters) el.libraryFilters.setAttribute('aria-label', zh ? '游戏分类' : 'Game category');
+    if (el.libraryKeyboardHints) {
+      el.libraryKeyboardHints.innerHTML = `<span><kbd>↑</kbd><kbd>↓</kbd> ${zh ? '浏览' : 'Browse'}</span><span><kbd>↵</kbd> ${zh ? '开始玩' : 'Play'}</span><span><kbd>Esc</kbd> ${zh ? '关闭' : 'Close'}</span>`;
+    }
+  }
+
+  const filters = el.libraryFilters;
+  if (!filters) return;
+  ensureCatalogPopulatedGroups();
+
+  // Single O(N) pass to compute counts for every category.
+  const counts = new Map<string, number>();
+  for (let i = 0; i < matches.length; i++) {
+    const g = matches[i]!.group;
+    counts.set(g, (counts.get(g) ?? 0) + 1);
+  }
+
+  // A removed category remains selectable until the player deliberately clears it.
+  const groups: Array<{ id: string; name: string; nameZh: string }> = [{ id: 'all', name: 'All games', nameZh: '全部' }];
+  let signature = 'all';
+  for (let i = 0; i < GAME_GROUPS.length; i++) {
+    const group = GAME_GROUPS[i]!;
+    if (group.id === libraryCategory || catalogPopulatedGroups.has(group.id)) {
+      groups.push(group);
+      signature += `|${group.id}`;
+    }
+  }
+
+  if (signature !== lastFilterGroupSignature) {
+    const focusedCategory = document.activeElement instanceof HTMLElement && filters.contains(document.activeElement)
+      ? document.activeElement.dataset.category : undefined;
+    filterButtons.clear();
+    const frag = document.createDocumentFragment();
+    let restoreBtn: HTMLButtonElement | undefined;
+    for (let i = 0; i < groups.length; i++) {
+      const group = groups[i]!;
+      const count = group.id === 'all' ? matches.length : (counts.get(group.id) ?? 0);
+      const label = zh ? group.nameZh : group.name;
+      const pressed = libraryCategory === group.id;
+      const btn = document.createElement('button');
+      btn.className = 'library-filter';
+      btn.type = 'button';
+      btn.dataset.category = group.id;
+      btn.setAttribute('aria-pressed', String(pressed));
+      btn.setAttribute('aria-controls', 'gameList');
+      const labelEl = document.createElement('span');
+      if (group.id !== 'all') labelEl.className = 'game-list-group';
+      labelEl.textContent = label;
+      const countEl = document.createElement('span');
+      countEl.className = 'game-group-count';
+      countEl.setAttribute('aria-hidden', 'true');
+      countEl.textContent = String(count);
+      btn.append(labelEl, countEl);
+      filterButtons.set(group.id, { btn, labelEl, countEl, pressed, label, count });
+      if (focusedCategory && group.id === focusedCategory) restoreBtn = btn;
+      frag.appendChild(btn);
+    }
+    filters.replaceChildren(frag);
+    lastFilterGroupSignature = signature;
+    restoreBtn?.focus({ preventScroll: true });
+    return;
+  }
+
+  // Fast in-place patch: zero DOM rebuilds, zero focus loss.
+  for (let i = 0; i < groups.length; i++) {
+    const group = groups[i]!;
+    const handle = filterButtons.get(group.id)!;
+    const count = group.id === 'all' ? matches.length : (counts.get(group.id) ?? 0);
+    const label = zh ? group.nameZh : group.name;
+    const pressed = libraryCategory === group.id;
+    if (handle.pressed !== pressed) {
+      handle.btn.setAttribute('aria-pressed', String(pressed));
+      handle.pressed = pressed;
+    }
+    if (handle.label !== label) {
+      handle.labelEl.textContent = label;
+      handle.label = label;
+    }
+    if (handle.count !== count) {
+      handle.countEl.textContent = String(count);
+      handle.count = count;
+    }
+  }
+}
+
+let libraryRenderedOnce = false;
+let lastRenderedCatalogRev = -1;
+let lastRenderedTerm = '';
+let lastRenderedCategory = '';
+let lastRenderedZh: boolean | null = null;
+let lastResultCountText = '';
+
+const listScrolledState = { list: false, content: false };
+
 function renderGameList(filter = '') {
-  const list = document.getElementById('gameList');
+  const list = el.gameList;
   if (!list) return;
   const zh = isZhLang();
   const term = filter.trim().toLowerCase();
-  const visible = document.getElementById('gameLibrary')?.classList.contains('open');
-  const scrollTop = visible && term === previousLibraryQuery ? list.scrollTop : 0;
-  const content = list.parentElement;
-  const contentScrollTop = visible && term === previousLibraryQuery ? content?.scrollTop ?? 0 : 0;
+
+  // Fast skip when catalog, query, category and language are unchanged.
+  if (
+    libraryRenderedOnce
+    && CATALOG_REVISION === lastRenderedCatalogRev
+    && term === lastRenderedTerm
+    && libraryCategory === lastRenderedCategory
+    && zh === lastRenderedZh
+  ) {
+    libraryCards.patchCurrent(currentGameName, zh, isRunning);
+    return;
+  }
+
+  const sameQuery = term === previousLibraryQuery;
+  const content = el.libraryContent;
+  // Only read scrollTop when needed: reading scrollTop in a rapid typing loop
+  // forces Blink to synchronously lay out all cards on every keystroke.
+  const scrollTop = libraryOpen && sameQuery && listScrolledState.list ? list.scrollTop : 0;
+  const contentScrollTop = libraryOpen && sameQuery && content && listScrolledState.content ? content.scrollTop : 0;
   previousLibraryQuery = term;
-  const oldCards = Array.from(list.querySelectorAll<HTMLButtonElement>('.game-list-item'));
-  const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
-  const focusedId = focused?.closest<HTMLButtonElement>('.game-list-item')?.dataset.id;
-  const focusedIndex = oldCards.findIndex(card => card.dataset.id === focusedId);
-  const matches = GAMES.filter(game => !term || [game.name, game.nameZh, game.desc, game.descZh].some(text => text.toLowerCase().includes(term)));
+  if (libraryOpen && !sameQuery) {
+    if (listScrolledState.list) { list.scrollTop = 0; listScrolledState.list = false; }
+    if (content && listScrolledState.content) { content.scrollTop = 0; listScrolledState.content = false; }
+  }
+
+  const activeEl = document.activeElement;
+  const focused = activeEl instanceof HTMLElement && list.contains(activeEl) ? activeEl : null;
+  let focusedId: string | undefined;
+  let focusedIndex = -1;
+  if (focused) {
+    const focusedCard = focused.closest<HTMLButtonElement>('.game-list-item');
+    focusedId = focusedCard?.dataset.id;
+    if (focusedCard) {
+      const children = list.children;
+      for (let i = 0; i < children.length; i++) {
+        if (children[i] === focusedCard) { focusedIndex = i; break; }
+      }
+    }
+  }
+
+  // GAME_INDEX is pre-sorted and pre-lowercased once per catalog update.
+  let matches: readonly CatalogIndexEntry[];
+  if (!term) {
+    matches = GAME_INDEX;
+  } else {
+    const found: CatalogIndexEntry[] = [];
+    for (let i = 0; i < GAME_INDEX.length; i++) {
+      const entry = GAME_INDEX[i]!;
+      if (entry.searchHaystack.includes(term)) found.push(entry);
+    }
+    matches = found;
+  }
+
   renderLibraryFilters(zh, matches);
-  const filtered = matches.filter(game => libraryCategory === 'all' || game.group === libraryCategory).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-  const count = document.getElementById('libraryResultCount');
+
+  let filtered: readonly CatalogIndexEntry[];
+  if (libraryCategory === 'all') {
+    filtered = matches;
+  } else {
+    const subset: CatalogIndexEntry[] = [];
+    for (let i = 0; i < matches.length; i++) {
+      const entry = matches[i]!;
+      if (entry.group === libraryCategory) subset.push(entry);
+    }
+    filtered = subset;
+  }
+
   const countText = zh ? `${filtered.length} 款游戏` : `${filtered.length} ${filtered.length === 1 ? 'game' : 'games'}`;
-  if (count && count.textContent !== countText) count.textContent = countText;
-  const markup = filtered.length ? filtered.map(game => renderGameCard(game, currentGameName, zh, isRunning)).join('')
-    : `<div class="search-empty"><strong>${zh ? '暂时没有找到' : 'No games found'}</strong><span>${zh ? '换个关键词，或者看看全部游戏。' : 'Try another name, or make room for something different.'}</span><button type="button" class="quiet-button" data-clear-search>${zh ? '查看全部游戏' : 'Show all games'}</button></div>`;
-  // Even a changed current badge or catalog title must keep surviving native
-  // card targets connected while the player is focusing, scrolling or tapping.
-  if (markup !== libraryMarkup) {
-    libraryCards.render(list, markup);
-    libraryMarkup = markup;
-    if (focused) {
-      const cards = Array.from(list.querySelectorAll<HTMLButtonElement>('.game-list-item'));
-      const target = cards.find(card => card.dataset.id === focusedId)
-        ?? cards[Math.min(Math.max(focusedIndex, 0), cards.length - 1)]
-        ?? list.querySelector<HTMLElement>('[data-clear-search]');
+  if (el.libraryResultCount && lastResultCountText !== countText) {
+    el.libraryResultCount.textContent = countText;
+    lastResultCountText = countText;
+  }
+
+  libraryCards.renderItems(list, filtered, currentGameName, zh, isRunning);
+  libraryRenderedOnce = true;
+  lastRenderedCatalogRev = CATALOG_REVISION;
+  lastRenderedTerm = term;
+  lastRenderedCategory = libraryCategory;
+  lastRenderedZh = zh;
+
+  if (focused && document.activeElement !== focused) {
+    if (focused.isConnected) {
+      focused.focus({ preventScroll: true });
+    } else {
+      const cards = list.querySelectorAll<HTMLButtonElement>('.game-list-item');
+      let target: HTMLElement | null = null;
+      if (focusedId) {
+        for (let i = 0; i < cards.length; i++) {
+          if (cards[i]!.dataset.id === focusedId) { target = cards[i]!; break; }
+        }
+      }
+      if (!target && cards.length > 0) {
+        target = cards[Math.min(Math.max(focusedIndex, 0), cards.length - 1)]!;
+      }
+      if (!target) target = list.querySelector<HTMLElement>('[data-clear-search]');
       target?.focus({ preventScroll: true });
     }
   }
-  // display:none reads as zero. Do not overwrite the browser's retained scroll
-  // position with that zero when a hidden library receives a lifecycle update.
-  if (visible) {
-    list.scrollTop = scrollTop;
-    if (content) content.scrollTop = contentScrollTop;
+
+  // display:none reads as zero. Never write scrollTop = 0 after DOM mutations
+  // because Blink forces a full synchronous layout pass to clamp scroll offsets.
+  if (libraryOpen && sameQuery) {
+    if (scrollTop !== 0) list.scrollTop = scrollTop;
+    if (content && contentScrollTop !== 0) content.scrollTop = contentScrollTop;
   }
 }
 
-function setLang(lang: 'en' | 'zh') {
+let activeLang: 'en' | 'zh' | null = null;
+let activeTheme: 'light' | 'dark' | 'system' | null = null;
+
+function setLang(lang: 'en' | 'zh', initialBoot = false) {
+  savePreference('cg-lang', lang);
+  const changed = activeLang !== lang || document.documentElement.getAttribute('data-lang') !== lang;
+  activeLang = lang;
   document.documentElement.setAttribute('data-lang', lang);
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  savePreference('cg-lang', lang);
+  if (!changed && !initialBoot) return;
   updateActionButton();
   updateGameTitle();
-  renderControls();
-  renderGameList((document.getElementById('searchInput') as HTMLInputElement)?.value || '');
-  const languageLabel = document.getElementById('languageMenuLabel');
-  const themeLabel = document.getElementById('themeMenuLabel');
-  const gameGroupLabel = document.getElementById('gameMenuGroupLabel');
-  const pageGroupLabel = document.getElementById('pageMenuGroupLabel');
-  const pickerLabel = document.getElementById('pickerMenuLabel');
-  const overflowButton = document.getElementById('overflowBtn');
-  if (languageLabel) languageLabel.textContent = lang === 'zh' ? '语言' : 'Language';
-  if (themeLabel) themeLabel.textContent = lang === 'zh' ? '主题' : 'Theme';
+  if (!initialBoot) {
+    renderControls();
+    renderGameList(el.searchInput?.value || '');
+  } else {
+    renderGameActions();
+  }
+  const zh = lang === 'zh';
+  if (el.languageMenuLabel) el.languageMenuLabel.textContent = zh ? '语言' : 'Language';
+  if (el.themeMenuLabel) el.themeMenuLabel.textContent = zh ? '主题' : 'Theme';
   // The menu keeps this game's own controls apart from the page's settings.
-  if (gameGroupLabel) gameGroupLabel.textContent = lang === 'zh' ? '本游戏' : 'This game';
-  if (pageGroupLabel) pageGroupLabel.textContent = lang === 'zh' ? '页面设置' : 'Page settings';
-  if (pickerLabel) pickerLabel.textContent = lang === 'zh' ? '选择游戏' : 'Choose a game';
-  if (overflowButton) overflowButton.setAttribute('aria-label', lang === 'zh' ? '游戏菜单与设置' : 'Game menu and settings');
+  if (el.gameMenuGroupLabel) el.gameMenuGroupLabel.textContent = zh ? '本游戏' : 'This game';
+  if (el.pageMenuGroupLabel) el.pageMenuGroupLabel.textContent = zh ? '页面设置' : 'Page settings';
+  if (el.pickerMenuLabel) el.pickerMenuLabel.textContent = zh ? '选择游戏' : 'Choose a game';
+  if (el.overflowBtn) el.overflowBtn.setAttribute('aria-label', zh ? '游戏菜单与设置' : 'Game menu and settings');
   updatePresentationControls();
-  document.getElementById('libraryCloseBtn')?.setAttribute('aria-label', lang === 'zh' ? '关闭' : 'Close');
-  document.querySelector('[data-library-close]')?.setAttribute('aria-label', lang === 'zh' ? '关闭游戏库' : 'Close game library');
-  document.getElementById('keyboardPanel')?.setAttribute('aria-label', lang === 'zh' ? '键盘与鼠标操作' : 'Keyboard and mouse mapping');
-  document.querySelectorAll<HTMLButtonElement>('.theme-btn').forEach((button) => {
-    const labels = lang === 'zh' ? { light: '浅色', dark: '深色', system: '跟随系统' } : { light: 'Light', dark: 'Dark', system: 'System' };
-    button.textContent = labels[button.dataset.set as keyof typeof labels];
-  });
-  document.querySelectorAll('.lang-btn').forEach((b) => {
-    const target = b.getAttribute('data-lang');
-    b.classList.toggle('active', target === lang);
-    b.setAttribute('aria-pressed', String(target === lang));
-  });
-  repaintCurrentFrame();
+  el.libraryCloseBtn?.setAttribute('aria-label', zh ? '关闭' : 'Close');
+  el.libraryBackdrop?.setAttribute('aria-label', zh ? '关闭游戏库' : 'Close game library');
+  el.keyboardPanel?.setAttribute('aria-label', zh ? '键盘与鼠标操作' : 'Keyboard and mouse mapping');
+  const themeLabels = zh ? { light: '浅色', dark: '深色', system: '跟随系统' } : { light: 'Light', dark: 'Dark', system: 'System' };
+  for (let i = 0; i < el.themeButtons.length; i++) {
+    const button = el.themeButtons[i]!;
+    button.textContent = themeLabels[button.dataset.set as keyof typeof themeLabels];
+  }
+  for (let i = 0; i < el.langButtons.length; i++) {
+    const button = el.langButtons[i]!;
+    const active = button.dataset.lang === lang;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  if (!initialBoot) repaintCurrentFrame();
 }
 
-function setTheme(mode: 'light' | 'dark' | 'system') {
+function setTheme(mode: 'light' | 'dark' | 'system', initialBoot = false) {
+  savePreference('cg-theme', mode);
+  const changed = activeTheme !== mode;
+  activeTheme = mode;
   const root = document.documentElement;
   if (mode === 'light' || mode === 'dark') {
     root.setAttribute('data-theme', mode);
   } else {
     root.removeAttribute('data-theme');
   }
-  savePreference('cg-theme', mode);
-  document.querySelectorAll('.theme-btn').forEach((b) => {
-    const active = b.getAttribute('data-set') === mode;
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-pressed', String(active));
-  });
-  repaintCurrentFrame();
+  if (!changed && !initialBoot) return;
+  for (let i = 0; i < el.themeButtons.length; i++) {
+    const button = el.themeButtons[i]!;
+    const active = button.dataset.set === mode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  if (!initialBoot) repaintCurrentFrame();
 }
 
 // Repaint static (non-looping) scenes after theme or language changes.
 function repaintCurrentFrame() {
+  if (!currentGameInstance) return;
   try {
-    currentGameInstance?.renderFrame?.();
+    currentGameInstance.renderFrame?.();
   } catch {
     // A failed repaint is harmless; the next frame will pick the change up.
   }
 }
 
-// Global keyboard highlight listener
-const pressedKeys = new Set<string>();
+// Global keyboard highlight listener (O(1) hot path during active gameplay).
 window.addEventListener('keydown', (e) => {
-  const target = e.target instanceof Element ? e.target : null;
-  if (target?.closest('input, [contenteditable="true"]')) return;
-  if (target?.closest('button, summary') && (e.key === ' ' || e.key === 'Enter')) return;
+  const isCanvas = e.target === el.gameCanvas;
+  if (!isCanvas) {
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('input, [contenteditable="true"]')) return;
+    if (target?.closest('button, summary') && (e.key === ' ' || e.key === 'Enter')) return;
+  }
   // Prevent page scrolling from arrow keys and Space
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+  const k = e.key;
+  if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight' || k === ' ') {
     e.preventDefault();
   }
-  getKeysFromEvent(e).forEach((k) => pressedKeys.add(k));
-  updateVirtualKeyboardHighlight(pressedKeys);
+  applyKeyEvent(e, true);
 });
 window.addEventListener('keyup', (e) => {
-  getKeysFromEvent(e).forEach((k) => pressedKeys.delete(k));
-  updateVirtualKeyboardHighlight(pressedKeys);
+  applyKeyEvent(e, false);
 });
 window.addEventListener('blur', () => {
+  if (pressedKeys.size === 0) return;
+  for (const k of pressedKeys) setVkeyPressed(k, false);
   pressedKeys.clear();
-  updateVirtualKeyboardHighlight(pressedKeys);
 });
 
 let fitCanvasScheduled = false;
@@ -1120,9 +1615,9 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
 
 // Init UI
 (async function init() {
-  const root = document.getElementById('gameApp');
+  const root = el.gameApp;
   if (root) canvasFitObserver.observe(root);
-  window.matchMedia(guideSheetQuery).addEventListener('change', () => {
+  guideSheetMql.addEventListener('change', () => {
     updateGuidePresentation();
     renderKeyboard();
   });
@@ -1135,72 +1630,92 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
   };
   watchDensity();
   document.addEventListener('pointerlockchange', () => {
-    const locked = document.pointerLockElement === document.getElementById('gameCanvas');
+    const locked = document.pointerLockElement === el.gameCanvas;
     // A pending game capture must not steal the cursor after a menu opened.
     if (locked && gameOverlayOpen) { document.exitPointerLock?.(); return; }
     root?.classList.toggle('pointer-locked', locked);
   });
   fitGameCanvas();
 
-  for (const id of ['siteBrand', 'gamePickerBtn']) {
-    document.getElementById(id)?.addEventListener('click', () => {
-      const open = !document.getElementById('gameLibrary')?.classList.contains('open');
-      setGameLibraryOpen(open);
-    });
-  }
-  document.getElementById('libraryCloseBtn')?.addEventListener('click', event => closeUiFromUser(closeGameLibrary, event));
-  document.querySelector('[data-library-close]')?.addEventListener('click', event => closeUiFromUser(closeGameLibrary, event));
-  document.getElementById('overflowBtn')?.addEventListener('click', (event) => {
+  // Delegated level-picker click handler (registered once instead of per-render).
+  el.statsPanel?.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest<HTMLElement>('.level-cell') : null;
+    if (!btn) return;
+    const idx = parseInt(btn.getAttribute('data-level') || '', 10);
+    if (isNaN(idx)) return;
+    currentGameInstance?.selectLevel?.(idx);
+    const details = el.statsPanel?.querySelector('details');
+    if (details instanceof HTMLDetailsElement) details.open = false;
+    updateLiveScoreDisplay();
+  });
+
+  const toggleLibrary = () => setGameLibraryOpen(!libraryOpen);
+  el.siteBrand?.addEventListener('click', toggleLibrary);
+  el.gamePickerBtn?.addEventListener('click', toggleLibrary);
+  el.libraryCloseBtn?.addEventListener('click', event => closeUiFromUser(closeGameLibrary, event));
+  el.libraryBackdrop?.addEventListener('click', event => closeUiFromUser(closeGameLibrary, event));
+  el.overflowBtn?.addEventListener('click', (event) => {
     event.stopPropagation();
-    const open = document.getElementById('overflowMenu')?.hidden ?? true;
-    closeGameLibrary();
-    if (open) setOverflowOpen(true);
-    else closeUiFromUser(() => setOverflowOpen(false), event);
+    const shouldOpen = !menuOpen;
+    if (shouldOpen) {
+      runOverlayBatch(() => {
+        if (libraryOpen) setGameLibraryOpen(false, false);
+        setOverflowOpen(true);
+      });
+    } else {
+      closeUiFromUser(() => {
+        runOverlayBatch(() => {
+          if (libraryOpen) setGameLibraryOpen(false, false);
+          setOverflowOpen(false);
+        });
+      }, event);
+    }
   });
   document.addEventListener('click', (event) => {
+    if (!menuOpen) return;
     // A game action may synchronously replace its own button while bubbling.
     // The dispatch path, unlike target.closest(), retains the original menu.
     if (!event.composedPath().some(node => node instanceof Element && node.matches('.header-actions'))) setOverflowOpen(false);
   });
   document.addEventListener('keydown', (event) => {
-    const library = document.getElementById('gameLibrary');
-    const open = library?.classList.contains('open');
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    const k = event.key;
+    if ((event.metaKey || event.ctrlKey) && (k === 'k' || k === 'K')) {
       event.preventDefault();
       event.stopPropagation();
-      if (open) closeUiFromUser(closeGameLibrary, event); else setGameLibraryOpen(true);
+      if (libraryOpen) closeUiFromUser(closeGameLibrary, event); else setGameLibraryOpen(true);
       return;
     }
-    if (open && library) {
+    if (libraryOpen && el.gameLibrary) {
       // Palette typing/navigation must never reach the active game's window
       // input listeners. Native button activation and search editing still work.
       event.stopPropagation();
       // IME candidate confirmation/navigation is editing, not game selection.
       if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === 'Escape') {
+      if (k === 'Escape') {
         event.preventDefault();
         closeUiFromUser(closeGameLibrary, event);
         return;
       }
-      const rows = Array.from(library.querySelectorAll<HTMLButtonElement>('.game-list-item'));
+      const rows = Array.from(el.gameLibrary.querySelectorAll<HTMLButtonElement>('.game-list-item'));
       const activeIndex = rows.indexOf(document.activeElement as HTMLButtonElement);
-      const searching = event.target === document.getElementById('searchInput');
-      const cardNavigation = activeIndex >= 0 && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key);
-      if (cardNavigation || (searching && ['ArrowDown', 'ArrowUp'].includes(event.key))) {
+      const searching = event.target === el.searchInput;
+      const cardNavigation = activeIndex >= 0 && (k === 'ArrowDown' || k === 'ArrowUp' || k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End');
+      if (cardNavigation || (searching && (k === 'ArrowDown' || k === 'ArrowUp'))) {
         event.preventDefault();
         const firstTop = rows[0]?.offsetTop;
-        const columns = rows.filter(row => row.offsetTop === firstTop).length || 1;
-        const next = nextGridIndex(activeIndex, rows.length, columns, event.key);
+        let columns = 0;
+        for (let i = 0; i < rows.length && rows[i]!.offsetTop === firstTop; i++) columns++;
+        const next = nextGridIndex(activeIndex, rows.length, columns || 1, k);
         rows[next]?.focus({ preventScroll: true });
         rows[next]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      } else if (event.key === 'Enter' && searching) {
+      } else if (k === 'Enter' && searching) {
         event.preventDefault();
         rows[0]?.click();
-      } else if (event.key === 'Tab') {
-        const focusable = Array.from(library.querySelectorAll<HTMLElement>('.library-dialog button:not([disabled]), .library-dialog input')).filter(element => element.getClientRects().length > 0);
+      } else if (k === 'Tab') {
+        const focusable = Array.from(el.gameLibrary.querySelectorAll<HTMLElement>('.library-dialog button:not([disabled]), .library-dialog input')).filter(element => element.getClientRects().length > 0);
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (document.activeElement === library.querySelector('.library-dialog')) {
+        if (document.activeElement === el.libraryDialog) {
           event.preventDefault();
           (event.shiftKey ? last : first)?.focus();
         } else if (event.shiftKey && document.activeElement === first) {
@@ -1213,93 +1728,112 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
       }
       return;
     }
-    const editing = event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]');
-    if (event.key === '?' && !editing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
-      event.preventDefault(); event.stopPropagation();
-      if (!event.repeat) {
-        if (isHelpOpen()) closeUiFromUser(() => setHelpOpen(false), event); else setHelpOpen(true);
+
+    // Fast path during active gameplay on canvas: zero DOM queries or .closest() walks.
+    const onCanvas = event.target === el.gameCanvas;
+    if (k === '?' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
+      const editing = !onCanvas && event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]');
+      if (!editing) {
+        event.preventDefault(); event.stopPropagation();
+        if (!event.repeat) {
+          if (helpOpen) closeUiFromUser(() => setHelpOpen(false), event); else setHelpOpen(true);
+        }
+        return;
+      }
+    }
+    if (!menuOpen && !helpOpen) {
+      if (!onCanvas && event.target instanceof Element && event.target.closest('.header-actions, .help-overlay')) {
+        // Arrow/Space scrolling inside the guide is native, never game input.
+        event.stopPropagation();
       }
       return;
     }
-    const menu = document.getElementById('overflowMenu');
-    if (menu && !menu.hidden) {
+    if (menuOpen && el.overflowMenu) {
       event.stopPropagation();
-      if (event.key === 'Escape') { event.preventDefault(); closeUiFromUser(() => setOverflowOpen(false), event); }
-      else if (event.key === 'Tab') {
-        const buttons = [...menu.querySelectorAll<HTMLElement>('button:not([disabled]), summary'), document.getElementById('siteBrand')!, document.getElementById('helpBtn')!, document.getElementById('overflowBtn')!]
-          .filter(el => el.getClientRects().length > 0);
+      if (k === 'Escape') { event.preventDefault(); closeUiFromUser(() => setOverflowOpen(false), event); }
+      else if (k === 'Tab') {
+        const buttons = [...el.overflowMenu.querySelectorAll<HTMLElement>('button:not([disabled]), summary'), el.siteBrand!, el.helpBtn!, el.overflowBtn!]
+          .filter(node => node.getClientRects().length > 0);
         const index = buttons.indexOf(document.activeElement as HTMLElement);
         const next = index < 0 ? (event.shiftKey ? buttons.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
         event.preventDefault();
-        focusOverlayTarget(buttons[next], menu.querySelector<HTMLElement>('.menu-body'));
+        focusOverlayTarget(buttons[next], el.menuBody);
       }
-    } else if (isHelpOpen() && event.key === 'Escape') {
-      event.preventDefault(); event.stopPropagation(); closeUiFromUser(() => setHelpOpen(false), event);
-    } else if (isHelpOpen()) {
+    } else if (helpOpen) {
       event.stopPropagation();
-      if (event.key === 'Tab') {
-        const help = document.getElementById('helpOverlay')!;
-        const targets = [...help.querySelectorAll<HTMLElement>('button:not([disabled]), summary, [tabindex="0"]'), document.getElementById('siteBrand')!, document.getElementById('helpBtn')!, document.getElementById('overflowBtn')!].filter(el => el.getClientRects().length > 0);
+      if (k === 'Escape') {
+        event.preventDefault(); closeUiFromUser(() => setHelpOpen(false), event);
+      } else if (k === 'Tab' && el.helpOverlay) {
+        const targets = [...el.helpOverlay.querySelectorAll<HTMLElement>('button:not([disabled]), summary, [tabindex="0"]'), el.siteBrand!, el.helpBtn!, el.overflowBtn!]
+          .filter(node => node.getClientRects().length > 0);
         const index = targets.indexOf(document.activeElement as HTMLElement);
         const next = index < 0 ? (event.shiftKey ? targets.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + targets.length) % targets.length;
         event.preventDefault();
-        focusOverlayTarget(targets[next], document.getElementById('guideBody'));
+        focusOverlayTarget(targets[next], el.guideBody);
       }
-    } else if (event.target instanceof Element && event.target.closest('.header-actions, .help-overlay')) {
-      // Arrow/Space scrolling inside the guide is native, never game input.
-      event.stopPropagation();
     }
   });
   document.addEventListener('keyup', (event) => {
-    if (shellOverlayOpen || (event.target instanceof Element && event.target.closest('.header-actions, .help-overlay'))) {
+    if (shellOverlayOpen) {
+      event.stopPropagation();
+      return;
+    }
+    if (event.target !== el.gameCanvas && event.target instanceof Element && event.target.closest('.header-actions, .help-overlay')) {
       event.stopPropagation();
     }
   });
-  const shortcut = document.getElementById('pickerShortcut');
-  if (shortcut) shortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+  if (el.pickerShortcut) el.pickerShortcut.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
   window.visualViewport?.addEventListener('resize', updateGuidePresentation);
-  document.getElementById('guideModes')?.addEventListener('click', event => {
+  el.guideModes?.addEventListener('click', event => {
     const mode = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-guide-mode]')?.dataset.guideMode : undefined;
     if (mode !== 'keyboard' && mode !== 'touch') return;
     guideModePreference = mode;
     renderKeyboard();
-    document.getElementById('guideBody')?.scrollTo(0, 0);
+    if (el.guideBody) el.guideBody.scrollTop = 0;
   });
-  document.querySelectorAll<HTMLElement>('.lang-btn').forEach((button) => {
+  for (let i = 0; i < el.langButtons.length; i++) {
+    const button = el.langButtons[i]!;
     button.addEventListener('click', () => {
       setLang(button.dataset.lang === 'en' ? 'en' : 'zh');
     });
-  });
-  document.querySelectorAll<HTMLElement>('.theme-btn').forEach((button) => {
+  }
+  for (let i = 0; i < el.themeButtons.length; i++) {
+    const button = el.themeButtons[i]!;
     button.addEventListener('click', () => {
       const mode = button.dataset.set;
       if (mode === 'light' || mode === 'dark' || mode === 'system') setTheme(mode);
     });
-  });
+  }
   const savedLang = readPreference('cg-lang');
   const savedTheme = readPreference('cg-theme');
-  setLang(savedLang === 'en' ? 'en' : 'zh');
-  setTheme(savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system');
+  setLang(savedLang === 'en' ? 'en' : 'zh', true);
+  setTheme(savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system', true);
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (!document.documentElement.hasAttribute('data-theme')) repaintCurrentFrame();
   });
 
-  const search = document.getElementById('searchInput') as HTMLInputElement | null;
+  const search = el.searchInput;
   if (search) {
     search.addEventListener('input', () => renderGameList(search.value));
   }
 
-  document.getElementById('libraryFilters')?.addEventListener('click', event => {
+  el.libraryFilters?.addEventListener('click', event => {
     const category = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-category]')?.dataset.category : undefined;
     if (!category || category === libraryCategory) return;
     libraryCategory = category;
-    document.getElementById('gameList')?.scrollTo(0, 0);
-    document.querySelector('.library-content')?.scrollTo(0, 0);
+    if (el.gameList && listScrolledState.list) { el.gameList.scrollTop = 0; listScrolledState.list = false; }
+    if (el.libraryContent && listScrolledState.content) { el.libraryContent.scrollTop = 0; listScrolledState.content = false; }
     renderGameList(search?.value || '');
   });
-  const gameList = document.getElementById('gameList');
+  const gameList = el.gameList;
+  el.libraryContent?.addEventListener('scroll', () => {
+    listScrolledState.content = (el.libraryContent?.scrollTop ?? 0) !== 0;
+  }, { passive: true });
   if (gameList) {
+    gameList.addEventListener('scroll', () => {
+      listScrolledState.list = gameList.scrollTop !== 0;
+    }, { passive: true });
     const getGameId = (target: EventTarget | null) =>
       target instanceof Element ? target.closest<HTMLButtonElement>('.game-list-item')?.dataset.id : undefined;
     for (const type of ['load', 'error']) gameList.addEventListener(type, event => {
@@ -1311,8 +1845,8 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
       if (event.target instanceof Element && event.target.closest('[data-clear-search]')) {
         libraryCategory = 'all';
         if (search) search.value = '';
-        gameList.scrollTo(0, 0);
-        document.querySelector('.library-content')?.scrollTo(0, 0);
+        if (listScrolledState.list) { gameList.scrollTop = 0; listScrolledState.list = false; }
+        if (el.libraryContent && listScrolledState.content) { el.libraryContent.scrollTop = 0; listScrolledState.content = false; }
         renderGameList();
         search?.focus({ preventScroll: true });
         return;
@@ -1325,36 +1859,31 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
     });
   }
 
-  document.getElementById('restartBtn')?.addEventListener('click', () => {
+  el.restartBtn?.addEventListener('click', () => {
     setOverflowOpen(false);
     startPreparedGame();
   });
-  for (const id of ['menuCloseBtn', 'shellBackdrop']) {
-    document.getElementById(id)?.addEventListener('click', event => closeUiFromUser(() => setOverflowOpen(false), event));
-  }
-  document.getElementById('helpBtn')?.addEventListener('click', event => {
+  el.menuCloseBtn?.addEventListener('click', event => closeUiFromUser(() => setOverflowOpen(false), event));
+  el.shellBackdrop?.addEventListener('click', event => closeUiFromUser(() => setOverflowOpen(false), event));
+  el.helpBtn?.addEventListener('click', event => {
     event.stopPropagation();
-    if (isHelpOpen()) closeUiFromUser(() => setHelpOpen(false), event); else setHelpOpen(true);
+    if (helpOpen) closeUiFromUser(() => setHelpOpen(false), event); else setHelpOpen(true);
   });
-  for (const id of ['helpCloseBtn', 'guideBackdrop']) {
-    document.getElementById(id)?.addEventListener('click', event => closeUiFromUser(() => setHelpOpen(false), event));
-  }
+  el.helpCloseBtn?.addEventListener('click', event => closeUiFromUser(() => setHelpOpen(false), event));
+  el.guideBackdrop?.addEventListener('click', event => closeUiFromUser(() => setHelpOpen(false), event));
 
-  const demoBtn = document.getElementById('demoBtn') as HTMLButtonElement | null;
-  if (demoBtn) {
-    demoBtn.addEventListener('click', () => {
-      setOverflowOpen(false);
-      startDemoForCurrentGame();
-    });
-  }
+  el.demoBtn?.addEventListener('click', () => {
+    setOverflowOpen(false);
+    startDemoForCurrentGame();
+  });
 
   const initialChoice = () => {
     const hash = getHashGame();
     if (hash) return hash;
     if (window.location.hash) return null;
     const last = readPreference('cg-last-game');
-    return (last && GAMES.some(game => game.id === last) ? last : null)
-      ?? (GAMES.some(game => game.id === 'gacha') ? 'gacha' : GAME_LIST_ORDER[0]);
+    return (last && getGameById(last) ? last : null)
+      ?? (getGameById('gacha') ? 'gacha' : GAME_LIST_ORDER[0]);
   };
   const catalogFailure = (error: unknown) => {
     isLoadingGame = false;
@@ -1373,17 +1902,23 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
     isLoadingGame = true;
     setLoadError(null);
     setLoadingOverlay(true);
+    const beforeRev = CATALOG_REVISION;
     void refreshCatalog().then(async () => {
+      if (CATALOG_REVISION !== beforeRev) {
+        libraryCards.prunePool(new Set(GAME_LIST_ORDER));
+        renderGameActions();
+        if (libraryOpen) renderGameList(el.searchInput?.value || '');
+      }
       if (token !== prepareGameToken) return;
       const target = requested ?? initialChoice();
       if (!target) throw new Error('No available game for this link');
       await loadGame(target, replace, false, closeSinceIntent);
     }).catch(error => { if (token === prepareGameToken) catalogFailure(error); });
   };
-  document.getElementById('retryLoadBtn')?.addEventListener('click', () => loadFromCatalog(pendingGameName, true));
-  document.getElementById('chooseAnotherBtn')?.addEventListener('click', () => setGameLibraryOpen(true));
-  document.getElementById('reloadAppBtn')?.addEventListener('click', () => window.location.reload());
-  document.getElementById('resumePreviousBtn')?.addEventListener('click', event => {
+  el.retryLoadBtn?.addEventListener('click', () => loadFromCatalog(pendingGameName, true));
+  el.chooseAnotherBtn?.addEventListener('click', () => setGameLibraryOpen(true));
+  el.reloadAppBtn?.addEventListener('click', () => window.location.reload());
+  el.resumePreviousBtn?.addEventListener('click', event => {
     // Presence owns recovery; loading/stopped scenes still have state to keep.
     // Only a retired instance needs reconstruction from previousGameName.
     if (currentGameInstance) {
@@ -1391,7 +1926,7 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
       if (currentGameName) setHashGame(currentGameName);
     } else if (previousGameName) void loadGame(previousGameName, true);
   });
-  document.getElementById('updateGameBtn')?.addEventListener('click', () => {
+  el.updateGameBtn?.addEventListener('click', () => {
     if (!currentGameName) return;
     setOverflowOpen(false);
     void loadGame(currentGameName, true);
@@ -1409,17 +1944,17 @@ const canvasFitObserver = new ResizeObserver(scheduleViewportFit);
   const initialToken = ++prepareGameToken;
   isLoadingGame = true;
   setLoadingOverlay(true);
-  const status = document.getElementById('loadingStatus');
-  if (status) status.textContent = isZhLang() ? '正在获取游戏库…' : 'Loading the game library…';
+  if (el.loadingStatus) el.loadingStatus.textContent = isZhLang() ? '正在获取游戏库…' : 'Loading the game library…';
   try {
     await refreshCatalog();
     if (initialToken !== prepareGameToken) return;
-    renderGameList((document.getElementById('searchInput') as HTMLInputElement | null)?.value || '');
     const initialGame = initialChoice();
     if (!initialGame) throw new Error('No available game for this link');
-    // A library/help panel opened during discovery is a newer user choice.
-    // Prepare default play beneath it, paused, rather than dismissing that UI.
-    await loadGame(initialGame, false, true);
+    // Start downloading the initial game BEFORE building hidden library DOM so
+    // the browser dispatches entry.js + CSS immediately while library cards mount.
+    const loading = loadGame(initialGame, false, true);
+    renderGameList(el.searchInput?.value || '');
+    await loading;
   } catch (error) { if (initialToken === prepareGameToken) catalogFailure(error); }
 })().catch(error => {
   isLoadingGame = false;

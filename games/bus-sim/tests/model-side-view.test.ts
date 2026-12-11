@@ -35,7 +35,9 @@ function envelope(model: K8BusModel): Envelope {
     transformed.copy(mesh.geometry.boundingBox!).applyMatrix4(local);
     bounds.union(transformed);
   });
-  return { length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y - bounds.min.y };
+  // 车高自地面起算：轮胎是 InstancedMesh，不进这个包围盒；二踏结构把底架抬到离地 0.24 m 之后，
+  // 包围盒下沿已经不是地面（挡泥板更低），所以量 bounds.max.y。
+  return { length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y };
 }
 
 function doorLeaves(model: K8BusModel): THREE.Group[] {
@@ -113,7 +115,7 @@ describe('K8 side orthographic view (0.3.7)', () => {
     const model = buildK8Bus(quality);
     const closed = envelope(model);
     expect(closed.length).toBeCloseTo(10.49, 1);
-    expect(closed.height).toBeCloseTo(3.2, 1);
+    expect(closed.height).toBeCloseTo(3.15, 1);
 
     model.setDoors(1, 1);
     for (const leaf of doorLeaves(model)) expect(Math.abs(leaf.rotation.y)).toBeCloseTo(DOOR_SWING_RAD, 6);

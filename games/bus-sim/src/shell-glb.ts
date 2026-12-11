@@ -1,14 +1,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { QualityLevel } from './quality';
 import type { K8BusModel, K8ModelAudit } from './bus-model';
 
 /**
- * 0.7.0 K8 GLB shell (Blender v9, 25,974 triangles).
+ * 0.9.x Phase 2-7: the K8 GLB shell (Blender v10, 9,076 triangles) is the default skin at
+ * high/ultra. `?shell=off` (also `0` / `procedural`) goes back to the procedural Three.js
+ * bus; every other value, an absent one included, mounts the shell.
  *
  * The GLB is authored in Blender with +Y forward and +Z up. The exporter maps that to
  * glTF -Z forward, +Y up; the game's bus front is +Z, so the shell is rotated 180° about Y.
  * The doors are authored on Blender +X (the vehicle's right-hand side), which becomes the
  * game's -X (kerb side) after that rotation — the side the stop platform is on.
+ *
+ * The four GLB nodes are baked into three shared materials: one double-sided vertex-colour
+ * paint mesh (body_shell + dark_parts), one transparent glass mesh (glass + mirror_glass)
+ * and one RGBA vertex-colour mesh per door leaf. The shell path then costs the same draw
+ * calls as the procedural bus: 1 paint + 1 glass + 4 leaves.
  *
  * `door_leaves` is one merged mesh per material (paint / dark / glass). It is split here
  * into the four physical leaves (front + middle, two leaves each), re-parented onto hinges
@@ -22,18 +30,12 @@ export interface ShellDoorAudit {
   swingDeg: number;
 }
 
-/**
- * 0.8.2: the procedural Three.js bus is the default skin at every quality tier again.
- * `?shell=glb` (also `on` / `1`) is the only way to mount the GLB shell, and it is still
- * limited to high/ultra by BusScene. Every absent/unknown value means procedural, so the
- * 0.7.4 default-on behaviour is gone.
- */
 export type ShellMode = 'glb' | 'off';
 
 export function shellModeFromQuery(params: URLSearchParams | null | undefined): ShellMode {
   const value = params?.get('shell')?.trim().toLowerCase();
-  if (value === 'glb' || value === 'on' || value === '1') return 'glb';
-  return 'off';
+  if (value === 'off' || value === '0' || value === 'procedural') return 'off';
+  return 'glb';
 }
 
 export function shellRequestedFromQuery(params: URLSearchParams | null | undefined): boolean {
@@ -44,6 +46,8 @@ export interface ShellAudit {
   lengthM: number;
   widthM: number;
   heightM: number;
+  /** Lowest point of the shell body node above the ground (the GLB has no wheels). */
+  groundClearanceM: number;
   /** Bounding width of body + glass + dark parts (mirrors included), reported separately. */
   widthWithMirrorsM: number;
   bodyNodes: string[];
@@ -51,9 +55,10 @@ export interface ShellAudit {
 
 export interface ShellRig {
   root: THREE.Group;
-  body: THREE.Object3D;
-  glass: THREE.Object3D;
-  dark: THREE.Object3D;
+  /** body_shell + dark_parts baked into one double-sided vertex-colour paint mesh. */
+  paint: THREE.Mesh;
+  /** glass + mirror_glass baked into one transparent vertex-colour mesh. */
+  glass: THREE.Mesh;
   doors: { front: THREE.Group; middle: THREE.Group };
   setDoors(front: number, middle: number): void;
   audit: ShellAudit;
@@ -61,21 +66,103 @@ export interface ShellRig {
 
 const DOOR_SWING_DEG = 72;
 const SHELL_WIDTH_TOLERANCE_M = 0.02;
+const SHELL_LENGTH_M = 10.49;
+const SHELL_WIDTH_M = 2.5;
+const SHELL_HEIGHT_M = 3.15;
 
 /** Blender-side door layout (metres, +Y forward) mirrored into glTF -Z space. */
 const DOOR_LAYOUT = {
-  front: { fromZ: -2.15, toZ: -1.05, centerZ: -1.60, widthM: 1.10 },
-  middle: { fromZ: 0.05, toZ: 1.45, centerZ: 0.75, widthM: 1.40 },
+  front: { fromZ: -4.70, toZ: -3.60, centerZ: -4.15, widthM: 1.10 },
+  middle: { fromZ: 0.025, toZ: 1.375, centerZ: 0.70, widthM: 1.35 },
 } as const;
 const DOOR_THRESHOLD_M = 0.34;
 const DOOR_HEIGHT_M = 2.0;
+/** Outer face of the GLB door leaves (k8_shell.py LEAF_OUTER_X); the hinges sit on it. */
+const LEAF_OUTER_X_M = 1.24;
 
-type LeafGeometry = { material: THREE.Material; positions: number[]; normals: number[]; uvs: number[]; index: number[] };
+type LeafName = 'front-a' | 'front-b' | 'middle-a' | 'middle-b';
+type BakedTriangles = { positions: number[]; normals: number[]; colours: number[]; alphas: number[] };
 
-function splitDoorLeaves(node: THREE.Object3D | undefined): Map<'front-a' | 'front-b' | 'middle-a' | 'middle-b', LeafGeometry[]> {
-  const leaves = new Map<'front-a' | 'front-b' | 'middle-a' | 'middle-b', LeafGeometry[]>();
-  if (!node) return leaves;
-  const bins: Array<['front-a' | 'front-b' | 'middle-a' | 'middle-b', (z: number) => boolean]> = [
+function meshesOf(...nodes: THREE.Object3D[]): THREE.Mesh[] {
+  const meshes: THREE.Mesh[] = [];
+  for (const node of nodes) {
+    node.traverse(object => { if ((object as THREE.Mesh).isMesh) meshes.push(object as THREE.Mesh); });
+  }
+  return meshes;
+}
+
+function materialOf(mesh: THREE.Mesh): THREE.MeshStandardMaterial {
+  return (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
+}
+
+function geometryFrom(target: BakedTriangles, rgba: boolean): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(target.positions), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(target.normals), 3));
+  // Colours are stored RGB-only and the alpha lives in its own stream, so a 3-component
+  // attribute can never be fed a 4-component stream: that mismatch reads every vertex one
+  // component late and paints the whole shell in shifting rainbow gradients.
+  const vertexCount = target.positions.length / 3;
+  if (target.colours.length !== vertexCount * 3) throw new Error('K8 shell bake: colour stream does not match the vertex count');
+  if (!rgba) {
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(target.colours), 3));
+    return geometry;
+  }
+  if (target.alphas.length !== vertexCount) throw new Error('K8 shell bake: alpha stream does not match the vertex count');
+  const colours = new Float32Array(vertexCount * 4);
+  for (let index = 0; index < vertexCount; index++) {
+    colours[index * 4] = target.colours[index * 3];
+    colours[index * 4 + 1] = target.colours[index * 3 + 1];
+    colours[index * 4 + 2] = target.colours[index * 3 + 2];
+    colours[index * 4 + 3] = target.alphas[index];
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
+  return geometry;
+}
+
+/**
+ * Bake every triangle of `meshes` into one non-indexed geometry in `toRoot` space, with each
+ * source material's colour as vertex colour. `rgba` adds the alpha channel a door leaf needs
+ * (glass material → `glassAlpha`, everything else → 1); the paint and glass meshes use
+ * their own material's uniform opacity instead.
+ */
+function bakeMeshes(meshes: THREE.Mesh[], toRoot: THREE.Matrix4, rgba: boolean, glassAlpha: number): THREE.BufferGeometry {
+  const target: BakedTriangles = { positions: [], normals: [], colours: [], alphas: [] };
+  const matrix = new THREE.Matrix4();
+  const vertex = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  for (const mesh of meshes) {
+    const geometry = mesh.geometry as THREE.BufferGeometry;
+    const position = geometry.getAttribute('position');
+    if (!position) continue;
+    const normal = geometry.getAttribute('normal');
+    const index = geometry.getIndex();
+    const material = materialOf(mesh);
+    const colour = material.color ?? new THREE.Color(0xffffff);
+    const alpha = rgba && /glass/i.test(material.name) ? glassAlpha : 1;
+    matrix.multiplyMatrices(toRoot, mesh.matrixWorld);
+    const triangleCount = (index ? index.count : position.count) / 3;
+    for (let triangle = 0; triangle < triangleCount; triangle++) {
+      for (let corner = 0; corner < 3; corner++) {
+        const id = index ? index.getX(triangle * 3 + corner) : triangle * 3 + corner;
+        vertex.fromBufferAttribute(position, id).applyMatrix4(matrix);
+        target.positions.push(vertex.x, vertex.y, vertex.z);
+        if (normal) {
+          direction.fromBufferAttribute(normal, id).transformDirection(matrix);
+          target.normals.push(direction.x, direction.y, direction.z);
+        } else target.normals.push(0, 1, 0);
+        target.colours.push(colour.r, colour.g, colour.b);
+        target.alphas.push(alpha);
+      }
+    }
+  }
+  return geometryFrom(target, rgba);
+}
+
+/** Split `door_leaves` into the four physical leaves, each one RGBA vertex-colour geometry. */
+function splitDoorLeaves(node: THREE.Object3D, toRoot: THREE.Matrix4, glassAlpha: number): Map<LeafName, THREE.BufferGeometry> {
+  const targets = new Map<LeafName, BakedTriangles>();
+  const bins: Array<[LeafName, (z: number) => boolean]> = [
     ['front-a', z => z <= DOOR_LAYOUT.front.centerZ],
     ['front-b', z => z > DOOR_LAYOUT.front.centerZ],
     ['middle-a', z => z <= DOOR_LAYOUT.middle.centerZ],
@@ -84,7 +171,10 @@ function splitDoorLeaves(node: THREE.Object3D | undefined): Map<'front-a' | 'fro
   const insideDoor = (z: number) =>
     (z >= DOOR_LAYOUT.front.fromZ && z <= DOOR_LAYOUT.front.toZ) ||
     (z >= DOOR_LAYOUT.middle.fromZ && z <= DOOR_LAYOUT.middle.toZ);
-  node.updateMatrixWorld(true);
+  const matrix = new THREE.Matrix4();
+  const centre = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
+  const direction = new THREE.Vector3();
   node.traverse(object => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
@@ -92,65 +182,65 @@ function splitDoorLeaves(node: THREE.Object3D | undefined): Map<'front-a' | 'fro
     const position = geometry.getAttribute('position');
     if (!position) return;
     const normal = geometry.getAttribute('normal');
-    const uv = geometry.getAttribute('uv');
     const index = geometry.getIndex();
-    const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.Material;
+    const material = materialOf(mesh);
+    const colour = material.color ?? new THREE.Color(0xffffff);
+    const alpha = /glass/i.test(material.name) ? glassAlpha : 1;
+    matrix.multiplyMatrices(toRoot, mesh.matrixWorld);
     const triangleCount = (index ? index.count : position.count) / 3;
-    const targets = new Map<'front-a' | 'front-b' | 'middle-a' | 'middle-b', LeafGeometry>();
-    for (const [name] of bins) targets.set(name, { material, positions: [], normals: [], uvs: [], index: [] });
-    const vertex = new THREE.Vector3();
     for (let triangle = 0; triangle < triangleCount; triangle++) {
       const ids = [0, 1, 2].map(offset => (index ? index.getX(triangle * 3 + offset) : triangle * 3 + offset));
-      let centreZ = 0;
-      for (const id of ids) { vertex.fromBufferAttribute(position, id); centreZ += vertex.z / 3; }
-      if (!insideDoor(centreZ)) continue;
-      const bin = bins.find(([, test]) => test(centreZ))?.[0];
-      if (!bin) continue;
-      const target = targets.get(bin)!;
-      const base = target.positions.length / 3;
+      centre.set(0, 0, 0);
+      for (const id of ids) centre.add(vertex.fromBufferAttribute(position, id));
+      centre.multiplyScalar(1 / 3).applyMatrix4(matrix);
+      if (!insideDoor(centre.z)) continue;
+      const name = bins.find(([, test]) => test(centre.z))?.[0];
+      if (!name) continue;
+      let target = targets.get(name);
+      if (!target) { target = { positions: [], normals: [], colours: [], alphas: [] }; targets.set(name, target); }
       for (const id of ids) {
-        target.positions.push(position.getX(id), position.getY(id), position.getZ(id));
-        if (normal) target.normals.push(normal.getX(id), normal.getY(id), normal.getZ(id));
-        if (uv) target.uvs.push(uv.getX(id), uv.getY(id));
+        vertex.fromBufferAttribute(position, id).applyMatrix4(matrix);
+        target.positions.push(vertex.x, vertex.y, vertex.z);
+        if (normal) {
+          direction.fromBufferAttribute(normal, id).transformDirection(matrix);
+          target.normals.push(direction.x, direction.y, direction.z);
+        } else target.normals.push(0, 1, 0);
+        target.colours.push(colour.r, colour.g, colour.b);
+        target.alphas.push(alpha);
       }
-      target.index.push(base, base + 1, base + 2);
-    }
-    for (const [name, target] of targets) {
-      if (target.index.length === 0) continue;
-      const list = leaves.get(name);
-      if (list) list.push(target); else leaves.set(name, [target]);
     }
   });
+  const leaves = new Map<LeafName, THREE.BufferGeometry>();
+  for (const [name, target] of targets) leaves.set(name, geometryFrom(target, true));
   return leaves;
 }
 
-function leafMesh(leaf: LeafGeometry, hingeZ: number, hingeX: number): THREE.Mesh {
-  const geometry = new THREE.BufferGeometry();
-  const positions = new Float32Array(leaf.positions.length);
-  for (let index = 0; index < leaf.positions.length; index += 3) {
-    positions[index] = leaf.positions[index] - hingeX;
-    positions[index + 1] = leaf.positions[index + 1];
-    positions[index + 2] = leaf.positions[index + 2] - hingeZ;
+/** Re-origin a leaf onto its hinge so the group rotation swings it about the door edge. */
+function leafMesh(geometry: THREE.BufferGeometry, hingeZ: number, material: THREE.Material): THREE.Mesh {
+  const position = geometry.getAttribute('position');
+  for (let index = 0; index < position.count; index++) {
+    position.setXYZ(index, position.getX(index) - LEAF_OUTER_X_M, position.getY(index), position.getZ(index) - hingeZ);
   }
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  if (leaf.normals.length) geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(leaf.normals), 3));
-  if (leaf.uvs.length) geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(leaf.uvs), 2));
-  geometry.setIndex(leaf.index);
-  return new THREE.Mesh(geometry, leaf.material);
+  position.needsUpdate = true;
+  geometry.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'door leaf panel (shell)';
+  return mesh;
 }
 
 function buildDoor(
-  leaves: Map<'front-a' | 'front-b' | 'middle-a' | 'middle-b', LeafGeometry[]>,
+  leaves: Map<LeafName, THREE.BufferGeometry>,
   layout: { fromZ: number; toZ: number; centerZ: number; widthM: number },
   prefix: 'front' | 'middle',
   name: string,
+  material: THREE.Material,
 ): { group: THREE.Group; set(progress: number): void } {
   const group = new THREE.Group(); group.name = name;
-  const outerX = 1.25;
-  const hingeFront = new THREE.Group(); hingeFront.position.set(outerX, 0, layout.fromZ); hingeFront.name = `${name} front hinge`;
-  const hingeRear = new THREE.Group(); hingeRear.position.set(outerX, 0, layout.toZ); hingeRear.name = `${name} rear hinge`;
-  for (const leaf of leaves.get(`${prefix}-a`) ?? []) hingeFront.add(leafMesh(leaf, layout.fromZ, outerX));
-  for (const leaf of leaves.get(`${prefix}-b`) ?? []) hingeRear.add(leafMesh(leaf, layout.toZ, outerX));
+  const hingeFront = new THREE.Group(); hingeFront.position.set(LEAF_OUTER_X_M, 0, layout.fromZ); hingeFront.name = `${name} front hinge`;
+  const hingeRear = new THREE.Group(); hingeRear.position.set(LEAF_OUTER_X_M, 0, layout.toZ); hingeRear.name = `${name} rear hinge`;
+  const frontLeaf = leaves.get(`${prefix}-a`), rearLeaf = leaves.get(`${prefix}-b`);
+  if (frontLeaf) hingeFront.add(leafMesh(frontLeaf, layout.fromZ, material));
+  if (rearLeaf) hingeRear.add(leafMesh(rearLeaf, layout.toZ, material));
   group.add(hingeFront, hingeRear);
   group.userData.leaves = [hingeFront, hingeRear];
   group.userData.openingWidthM = layout.widthM;
@@ -163,7 +253,8 @@ function buildDoor(
     set(progress: number) {
       const angle = Math.max(0, Math.min(1, progress)) * swing;
       // The leaf on the front edge swings with -angle; the rear-edge leaf with +angle.
-      // Both move toward -X (into the cabin) after the root's 180° rotation.
+      // Both move toward -X in the shell's own frame, which the root's 180° rotation turns
+      // into +X in the game — the cabin side of the kerb-side doors.
       hingeFront.rotation.y = -angle;
       hingeRear.rotation.y = angle;
     },
@@ -177,8 +268,8 @@ function boxOf(objects: THREE.Object3D[]): { lengthM: number; widthM: number; he
   return { lengthM: size.z, widthM: size.x, heightM: size.y, minX: box.min.x, maxX: box.max.x };
 }
 
-/** Load, orient, re-hinge and measure the K8 GLB shell. */
-export async function loadShellGlb(url: string): Promise<ShellRig> {
+/** Load, orient, bake, re-hinge and measure the K8 GLB shell. */
+export async function loadShellGlb(url: string, quality: QualityLevel = 'high'): Promise<ShellRig> {
   const gltf = await new GLTFLoader().loadAsync(url);
   const sceneRoot = gltf.scene;
   const body = sceneRoot.getObjectByName('body_shell');
@@ -188,35 +279,49 @@ export async function loadShellGlb(url: string): Promise<ShellRig> {
   if (!body || !glass || !dark || !doorNode) throw new Error('K8 shell GLB is missing body_shell / glass / dark_parts / door_leaves');
 
   sceneRoot.updateMatrixWorld(true);
+  const toRoot = new THREE.Matrix4().copy(sceneRoot.matrixWorld).invert();
   const bodyBox = new THREE.Box3().setFromObject(body);
   const bodySize = bodyBox.getSize(new THREE.Vector3());
   const allBox = boxOf([body, glass, dark]);
   const lengthM = bodySize.z;
   const widthM = bodySize.x;
-  // The shell mesh starts at the skirt (y≈0.30); the published height is measured from the ground.
+  // The shell mesh starts at the skirt (y = 0.24); the published height is measured from the ground.
   const heightM = bodyBox.max.y;
   const warnings: string[] = [];
-  if (Math.abs(lengthM - 10.49) > SHELL_WIDTH_TOLERANCE_M) warnings.push(`length ${lengthM.toFixed(3)}`);
-  if (Math.abs(widthM - 2.5) > SHELL_WIDTH_TOLERANCE_M) warnings.push(`width ${widthM.toFixed(3)}`);
-  if (Math.abs(heightM - 3.2) > SHELL_WIDTH_TOLERANCE_M) warnings.push(`height ${heightM.toFixed(3)}`);
+  if (Math.abs(lengthM - SHELL_LENGTH_M) > SHELL_WIDTH_TOLERANCE_M) warnings.push(`length ${lengthM.toFixed(3)}`);
+  if (Math.abs(widthM - SHELL_WIDTH_M) > SHELL_WIDTH_TOLERANCE_M) warnings.push(`width ${widthM.toFixed(3)}`);
+  if (Math.abs(heightM - SHELL_HEIGHT_M) > SHELL_WIDTH_TOLERANCE_M) warnings.push(`height ${heightM.toFixed(3)}`);
   if (warnings.length) throw new Error(`K8 shell GLB body out of tolerance: ${warnings.join(', ')}`);
 
-  const leaves = splitDoorLeaves(doorNode);
-  const front = buildDoor(leaves, DOOR_LAYOUT.front, 'front', 'front door (shell)');
-  const middle = buildDoor(leaves, DOOR_LAYOUT.middle, 'middle', 'middle door (shell)');
-  doorNode.visible = false;
+  // 0.9.x Phase 2-7: the shell materials and the glass opacity live in bus-model, which the game
+  // loads anyway. A static value import here would make this loader — and the query helpers that
+  // unit tests import on their own — pull the whole bus model, so it is loaded on demand.
+  const { K8_GLASS_OPACITY, k8ShellMaterials } = await import('./bus-model');
+  const materials = k8ShellMaterials(quality);
+  const paint = new THREE.Mesh(bakeMeshes(meshesOf(body, dark), toRoot, false, K8_GLASS_OPACITY), materials.paint);
+  paint.name = 'shell paint';
+  const glassMesh = new THREE.Mesh(bakeMeshes(meshesOf(glass), toRoot, false, K8_GLASS_OPACITY), materials.glass);
+  glassMesh.name = 'shell glass';
+  const leaves = splitDoorLeaves(doorNode, toRoot, K8_GLASS_OPACITY);
+  const front = buildDoor(leaves, DOOR_LAYOUT.front, 'front', 'front door (shell)', materials.leaf);
+  const middle = buildDoor(leaves, DOOR_LAYOUT.middle, 'middle', 'middle door (shell)', materials.leaf);
+  // The GLB's own meshes are never drawn: every triangle was baked above, so free them here.
+  for (const mesh of meshesOf(sceneRoot)) {
+    mesh.geometry.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose();
+  }
 
   const root = new THREE.Group();
   root.name = 'K8 GLB shell';
   root.rotation.y = Math.PI;
-  root.add(sceneRoot);
-  root.add(front.group, middle.group);
+  root.add(paint, glassMesh, front.group, middle.group);
   const rig: ShellRig = {
-    root, body, glass, dark,
+    root, paint, glass: glassMesh,
     doors: { front: front.group, middle: middle.group },
     setDoors(frontProgress: number, middleProgress: number) { front.set(frontProgress); middle.set(middleProgress); },
     audit: {
       lengthM, widthM, heightM,
+      groundClearanceM: bodyBox.min.y,
       widthWithMirrorsM: allBox.widthM,
       bodyNodes: ['body_shell', 'glass', 'dark_parts', 'door_leaves'],
     },
@@ -251,7 +356,10 @@ export function shellModelAudit(model: K8BusModel, base: K8ModelAudit): K8ModelA
   const rig = model.shell!;
   return {
     ...base,
-    dimensions: { lengthM: rig.audit.lengthM, widthM: rig.audit.widthM, heightM: rig.audit.heightM },
+    dimensions: {
+      lengthM: rig.audit.lengthM, widthM: rig.audit.widthM, heightM: rig.audit.heightM,
+      groundClearanceM: Number(rig.audit.groundClearanceM.toFixed(4)),
+    },
     ratios: {
       lengthToWidth: Number((rig.audit.lengthM / rig.audit.widthM).toFixed(4)),
       heightToLength: Number((rig.audit.heightM / rig.audit.lengthM).toFixed(4)),

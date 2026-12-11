@@ -366,7 +366,7 @@ export class BusControls {
               </section>
               <aside class="start-side">
                 <div class="start-side-label">车型</div>
-                <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.20 m</span></div>
+                <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.15 m</span></div>
                 <p class="start-mix" data-bus="start-mix">${MIXED_FLEET[currentEntry?.lineId ?? currentEntry?.id ?? ''] ?? ''}</p>
                 <div class="start-actions">
                   <p class="start-selected">已选 <span data-bus="start-selected">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</span></p>

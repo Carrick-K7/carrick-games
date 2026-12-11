@@ -68,12 +68,12 @@ interface BusAuditHandle {
 interface Capture { shot: OrthographicResult; pixels: PixelStats }
 
 const ACCEPTANCE = {
-  lengthM: 10.49, widthM: 2.5, heightM: 3.2,
-  lengthToWidth: 4.196, heightToLength: 0.305,
-  wheelDiameterM: 1.02, archToDiameterRatio: 1.24, diameterToHeightRatio: 1.02 / 3.2,
+  lengthM: 10.49, widthM: 2.5, heightM: 3.15,
+  lengthToWidth: 4.196, heightToLength: 3.15 / 10.49,
+  wheelDiameterM: 0.9565, archToDiameterRatio: 1.24, diameterToHeightRatio: 0.9565 / 3.15,
   wheelbaseM: 5.0, frontOverhangM: 2.33, rearOverhangM: 3.16,
   frontDoorWidthM: 1.1, middleDoorWidthM: 1.35, doorHeightM: 2.0, doorThresholdM: 0.34,
-  windowBottomM: 1.54, windowBandToHeightRatio: 1.04 / 3.2, windowPillarM: 0.1,
+  windowBottomM: 1.54, windowBandToHeightRatio: 1.04 / 3.15, windowPillarM: 0.1,
   windshieldRakeDeg: 8, frontCornerRadiusM: 0.26, rearCornerRadiusM: 0.24,
 } as const;
 
@@ -187,6 +187,12 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
     return Number.isFinite(firstRoadFrameAt);
   }, { timeout: 120_000 });
   await expect(page.locator('[data-bus="loading-mask"]')).toBeHidden();
+  // 0.9.x Phase 2-7: at high/ultra the GLB shell swaps in asynchronously; the proof frames must
+  // not straddle that swap, or the byte-stability check below would compare two skins.
+  await page.waitForFunction(() => {
+    const state = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { shellState?: () => { active: boolean; ready: boolean } } }).__CARRICK_BUS_SIM_AUDIT__?.shellState?.();
+    return !state || !state.active || state.ready;
+  }, undefined, { timeout: 120_000 });
   await page.waitForTimeout(150);
 
   const audit = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.modelAudit()!);

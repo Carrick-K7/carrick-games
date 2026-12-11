@@ -19,8 +19,14 @@ export interface QualitySettings {
   shadows: boolean;
   shadowSize: number;
   shadowFilter: ShadowFilter;
-  /** PMREM room environment (scene.environment). */
+  /** PMREM built from the game's own sky dome (scene.environment). */
   environment: boolean;
+  /**
+   * scene.environmentIntensity. 0.9.x P0: the white-balanced sky PMREM carries about 1/4.7 of
+   * the studio room's measured irradiance (white diffuse sphere, radiance up 0.363 vs 1.766,
+   * all 0.313 vs 1.459), so the high/ultra values are the former 0.55 / 0.9 times 4.7: the
+   * fill light stays where it was while the reflections change from a room to the sky.
+   */
   environmentIntensity: number;
   /** PBR metal/glass response; only meaningful when environment is on. */
   reflections: boolean;
@@ -86,7 +92,7 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     level: 'high', label: '高', note: 'RTX 5070 / 1440p 默认',
     pixelRatio: 1.5, antialias: true,
     shadows: true, shadowSize: 2048, shadowFilter: 'pcf',
-    environment: true, environmentIntensity: 0.55, reflections: true, toneMappingExposure: 1.1,
+    environment: true, environmentIntensity: 2.6, reflections: true, toneMappingExposure: 1.1,
     fogNear: 440, fogFar: 2200, viewDistance: 2900, skylineDistance: 2600,
     materialTier: 'standard', textureSize: 128, anisotropy: 4,
     treeSpacing: 24, lampSpacing: 30,
@@ -99,7 +105,7 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     level: 'ultra', label: '极高', note: 'RTX 5070 / 1440p 目标画质',
     pixelRatio: 2, antialias: true,
     shadows: true, shadowSize: 4096, shadowFilter: 'soft',
-    environment: true, environmentIntensity: 0.9, reflections: true, toneMappingExposure: 1.15,
+    environment: true, environmentIntensity: 4.2, reflections: true, toneMappingExposure: 1.15,
     fogNear: 560, fogFar: 3000, viewDistance: 3600, skylineDistance: 3200,
     materialTier: 'physical', textureSize: 256, anisotropy: 8,
     treeSpacing: 16, lampSpacing: 24,

@@ -59,9 +59,11 @@ describe('Shell close barrier', () => {
     await gate.wait();
   });
 
-  it('supports synchronous legacy destroy', async () => {
-    const old = game(() => undefined), styles = vi.fn();
-    await new GameCloseGate().close(old, styles);
+  it('supports synchronous legacy destroy and clears isClosing immediately without pending wait', async () => {
+    const old = game(() => undefined), styles = vi.fn(), gate = new GameCloseGate();
+    const close = gate.close(old, styles);
+    expect(gate.isClosing).toBe(false);
+    await close;
     expect(old.stop).toHaveBeenCalledOnce(); expect(old.destroy).toHaveBeenCalledOnce();
     expect(styles).toHaveBeenCalledOnce();
   });

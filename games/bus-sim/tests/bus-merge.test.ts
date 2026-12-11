@@ -42,6 +42,12 @@ describe('0.6.1 bus static merge', () => {
       expect(lamps.mesh.userData.lamp).toBe(true);
       expect((lamps.mesh.parent as THREE.Object3D).userData.merged).not.toBe(true);
       expect(lamps.slots.frontTurn.left).not.toBe(lamps.slots.frontTurn.right);
+      // Phase 2-5 光晕：同样是一个 8 实例的 InstancedMesh，不并进车壳，也不计入包络审计。
+      const halo = lamps.halo;
+      expect(halo?.isInstancedMesh).toBe(true);
+      expect(halo?.count).toBe(8);
+      expect(halo?.userData.auditExclude).toBe(true);
+      expect((halo?.parent as THREE.Object3D).userData.merged).not.toBe(true);
       // Door leaves keep their hinge pivot and still swing.
       for (const door of [model.doors.front, model.doors.middle]) {
         const leaves = door.userData.leaves as THREE.Group[];
@@ -63,7 +69,7 @@ describe('0.6.1 bus static merge', () => {
       const audit = measureK8Bus(model);
       expect(audit.dimensions.lengthM).toBeCloseTo(10.49, 2);
       expect(audit.dimensions.widthM).toBeCloseTo(2.5, 2);
-      expect(audit.dimensions.heightM).toBeCloseTo(3.2, 2);
+      expect(audit.dimensions.heightM).toBeCloseTo(3.15, 2);
     });
   }
 
@@ -77,7 +83,7 @@ describe('0.6.1 bus static merge', () => {
     expect(stats.totalAfter).toBeLessThanOrEqual(100);
     expect(envelope.dimensions.lengthM).toBeCloseTo(10.49, 2);
     expect(envelope.dimensions.widthM).toBeCloseTo(2.5, 2);
-    expect(envelope.dimensions.heightM).toBeCloseTo(3.2, 2);
+    expect(envelope.dimensions.heightM).toBeCloseTo(3.15, 2);
     // The windshield stays individual: the envelope audit reads its own rotation.
     let windshield = 0;
     model.root.traverse(object => { if (object.userData.windshield) windshield++; });

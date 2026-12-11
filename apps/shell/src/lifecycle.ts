@@ -49,18 +49,42 @@ export class GameCloseGate {
     this.latest = pending.then(() => ({ ok: true as const }), error => ({ ok: false as const, error }));
     if (instance) this.closed.set(instance, pending);
     const finish = () => { if (this.pending === pending) this.pending = undefined; };
+    const settle = (errors: unknown[], styles?: () => void) => {
+      try { styles?.(); } catch (error) { errors.push(error); }
+      finish();
+      if (errors.length === 0) resolve();
+      else if (errors.length === 1) reject(errors[0]);
+      else reject(new GameCloseError(errors));
+    };
+
+    const errors: unknown[] = [];
+    try { instance?.stop(); } catch (error) { errors.push(error); }
+    let destroyResult: unknown;
+    let mayBeThenable = false;
+    try {
+      destroyResult = instance?.destroy();
+      // Do not touch .then synchronously here so throwing getters still assimilate via await.
+      mayBeThenable = destroyResult !== null && (typeof destroyResult === 'object' || typeof destroyResult === 'function');
+    } catch (error) {
+      errors.push(error);
+    }
+
+    if (!mayBeThenable) {
+      // Synchronous void/primitive destroy settles immediately without spinning a pending closing banner.
+      settle(errors, releaseStyles);
+      return pending;
+    }
+
     void (async () => {
-      const errors: unknown[] = [];
-      try { instance?.stop(); } catch (error) { errors.push(error); }
       try {
         // Await assimilates foreign-realm promises and thenables as well as void.
         // stop failure must not prevent the one resource-disposal attempt.
-        await instance?.destroy();
-      } catch (error) { errors.push(error); }
-      try { releaseStyles?.(); } catch (error) { errors.push(error); }
-      if (errors.length === 1) throw errors[0];
-      if (errors.length > 1) throw new GameCloseError(errors);
-    })().then(() => { finish(); resolve(); }, error => { finish(); reject(error); });
+        await destroyResult;
+      } catch (error) {
+        errors.push(error);
+      }
+      settle(errors, releaseStyles);
+    })();
     return pending;
   }
 }

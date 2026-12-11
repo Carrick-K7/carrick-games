@@ -11,12 +11,12 @@ import { planNetwork as planRoadNetwork, planSurface as planRoadSurface, roadSur
 import { planStreetFurniture } from './street-furniture';
 import { stopApronSpec, stopBodySpec, stopIsTerminal } from './stop-body';
 import { recordExtrasDetail } from './long-tasks';
-import { SURFACE_NOISE_TILE_M, surfaceNoiseFor, surfaceNoiseRange, type Look } from './atmosphere';
+import { SURFACE_NOISE_TILE_M, mulberry32, surfaceNoiseFor, surfaceNoiseRange, type Look } from './atmosphere';
 
-type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
+type MaterialKind = 'asphalt' | 'asphalt-base' | 'sidewalk' | 'curb' | 'white' | 'yellow' | 'building-a' | 'building-b' | 'building-c' | 'roof' | 'shelter' | 'glass' | 'metal' | 'tree' | 'leaf' | 'lamp' | 'lamp-head';
 const COLORS: Record<MaterialKind, number> = {
   asphalt: 0x3d484d, 'asphalt-base': 0x3d484d, sidewalk: 0xb9b8ae, curb: 0xd5d1c3, white: 0xf1f3e8, yellow: 0xe3b63c,
-  'building-a': 0xb8ad9b, 'building-b': 0xc9beaa, 'building-c': 0x9ba5a4, shelter: 0x295369, glass: 0x8cc6d4, metal: 0x394e58,
+  'building-a': 0xb8ad9b, 'building-b': 0xc9beaa, 'building-c': 0x9ba5a4, roof: 0x8f918c, shelter: 0x295369, glass: 0x8cc6d4, metal: 0x394e58,
   tree: 0x5b4631, leaf: 0x436f3b, lamp: 0x2e3d43, 'lamp-head': 0xf4e2a1,
 };
 export const ROAD_Y = ROAD_BASE_Y;
@@ -65,7 +65,9 @@ function buildingTexture(size: number) {
     context.fillStyle = '#b7c9c9'; context.fillRect(x + 2, y + 2, Math.max(3, cell * 0.18), 1);
   }
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping; texture.repeat.set(2, 2);
+  // 0.9.x P0: wall UVs are emitted in tile units (one tile = 4 bays × 4 storeys), so the
+  // texture itself must not repeat again — `repeat(2, 2)` made one 4×4 window tile cover 0.5 m.
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping; texture.repeat.set(1, 1);
   texture.userData.shared = true;
   buildingTextureCache.set(size, texture); return texture;
 }
@@ -152,7 +154,7 @@ export interface SurfaceParams { roughness: number; metalness: number; envMapInt
 const SURFACE_PARAMS: Record<MaterialKind, readonly [number, number]> = {
   asphalt: [0.94, 0.04], 'asphalt-base': [0.94, 0.04],
   sidewalk: [0.88, 0.02], curb: [0.78, 0.02], white: [0.82, 0.02], yellow: [0.8, 0.02],
-  'building-a': [0.82, 0.03], 'building-b': [0.82, 0.03], 'building-c': [0.82, 0.03],
+  'building-a': [0.82, 0.03], 'building-b': [0.82, 0.03], 'building-c': [0.82, 0.03], roof: [0.9, 0.02],
   shelter: [0.72, 0.12], glass: [0.16, 0.35], metal: [0.34, 0.55],
   tree: [0.9, 0], leaf: [0.85, 0], lamp: [0.3, 0.6], 'lamp-head': [0.5, 0.1],
 };
@@ -376,10 +378,14 @@ export function meshFromBuffers(data: MeshData, quality: QualityLevel) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
   if (data.uvs) geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
   if (data.indices) geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
-  // 0.8.x A: worker-built buildings arrive as buffers; in facade mode they take the
-  // facade material on the main thread. The default path keeps the generic material.
+  // 0.8.x A: worker-built buildings arrive as buffers; in facade mode they take the sparse
+  // facade material on the main thread. 0.9.x P0: the default path takes the window texture as
+  // well — the generic flat material left every worker-built wall blank.
   const facadeKind = FACADE_FOR_KIND[data.kind];
-  const mesh = new THREE.Mesh(geometry, facadeMode && facadeKind ? facadeFarMaterial(data.kind, quality) : material(data.kind, quality));
+  const wallMaterial = facadeKind
+    ? (facadeMode ? facadeFarMaterial(data.kind, quality) : buildingMaterial(data.kind, quality))
+    : null;
+  const mesh = new THREE.Mesh(geometry, wallMaterial ?? material(data.kind, quality));
   mesh.name = data.name;
   return mesh;
 }
@@ -1168,26 +1174,49 @@ function applyBuffers(geometry: THREE.BufferGeometry, buffers: MeshBuffers) {
   if (buffers.indices) geometry.setIndex(new THREE.BufferAttribute(buffers.indices, 1));
 }
 
-function instancedMesh(geometry: THREE.BufferGeometry, meshMaterial: THREE.Material, matrices: THREE.Matrix4[]) {
+/** One InstancedMesh; `tints` are linear multipliers on the material colour, one per instance. */
+function instancedMesh(geometry: THREE.BufferGeometry, meshMaterial: THREE.Material, matrices: THREE.Matrix4[], tints?: THREE.Color[]) {
   const mesh = new THREE.InstancedMesh(geometry, meshMaterial, matrices.length);
   matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
   mesh.instanceMatrix.needsUpdate = true;
+  if (tints) {
+    tints.forEach((tint, index) => mesh.setColorAt(index, tint));
+    mesh.instanceColor!.needsUpdate = true;
+  }
   return mesh;
 }
-function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: QualitySettings, quality: QualityLevel, chunkKey = 'chunk') {
+export function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: QualitySettings, quality: QualityLevel, chunkKey = 'chunk') {
   const group = new THREE.Group(); group.name = 'street furniture';
   const plan = planStreetFurniture(runs, stops, quality, chunkKey);
   if (!plan.trees.length && !plan.lamps.length) return group;
   if (plan.trees.length) {
-    const detail = settings.treeDetail >= 2 ? 1 : 0;
-    const trunkMatrices: THREE.Matrix4[] = [], crownMatrices: THREE.Matrix4[] = [];
-    plan.trees.forEach((spot) => {
-      const crown = spot.crownRadius;
-      trunkMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 1.2, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
-      crownMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 2.55, -spot.position.y), new THREE.Quaternion(), new THREE.Vector3(crown, crown, crown)));
-    });
+    // 0.9.x P0: high draws the 80-face crown that only ultra had (`treeDetail >= 1`), and
+    // every tree above medium gets its own yaw, crown size and leaf tint so a row no longer
+    // repeats one tree. The jitter is seeded by the chunk key, so a rebuilt chunk draws the
+    // same trees; the crown only ever shrinks (0.84–1.00 of the planned radius), which is
+    // what keeps the canopy out of the carriageway.
+    const varied = settings.treeDetail >= 1;
+    const random = mulberry32(hashString(`${chunkKey}|trees`));
+    const trunkMatrices: THREE.Matrix4[] = [], crownMatrices: THREE.Matrix4[] = [], crownTints: THREE.Color[] = [];
+    for (const spot of plan.trees) {
+      const yaw = varied ? random() * Math.PI * 2 : 0;
+      const size = varied ? 0.84 + random() * 0.16 : 1;
+      const tall = varied ? 0.9 + random() * 0.2 : 1;
+      const tint = new THREE.Color(1, 1, 1);
+      if (varied) {
+        // Linear multipliers on the leaf colour: brightness 0.74–1.14 and a warm/cool shift
+        // (red 0.6–1.6 against blue 1.6–0.6) that reads as yellow-green to blue-green.
+        const warm = random(), bright = 0.74 + random() * 0.4;
+        tint.setRGB(bright * (0.6 + warm), bright, bright * (1.6 - warm));
+      }
+      const rotation = new THREE.Quaternion().setFromAxisAngle(UP, yaw);
+      const crown = spot.crownRadius * size;
+      trunkMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 1.2, -spot.position.y), rotation, new THREE.Vector3(1, 1, 1)));
+      crownMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(spot.position.x, 2.55, -spot.position.y), rotation, new THREE.Vector3(crown, crown * tall, crown)));
+      crownTints.push(tint);
+    }
     group.add(instancedMesh(new THREE.CylinderGeometry(0.13, 0.2, 2.4, 5), material('tree', quality), trunkMatrices));
-    group.add(instancedMesh(new THREE.IcosahedronGeometry(1, detail), material('leaf', quality), crownMatrices));
+    group.add(instancedMesh(new THREE.IcosahedronGeometry(1, varied ? 1 : 0), material('leaf', quality), crownMatrices, varied ? crownTints : undefined));
   }
   if (plan.lamps.length) {
     const poleMatrices: THREE.Matrix4[] = [], armMatrices: THREE.Matrix4[] = [], headMatrices: THREE.Matrix4[] = [];
@@ -1210,36 +1239,107 @@ function buildFurniture(runs: Run[], stops: ChunkData['stops'], settings: Qualit
   return group;
 }
 
-function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>, sink?: MeshSink, variantMode: 'near' | 'far' = 'near') {
-  const groups = new Map<MaterialKind, THREE.BufferGeometry[]>();
+/** 0.9.x P0: one texture tile is 4 × 4 window cells; a cell is one bay wide and one storey tall. */
+const FACADE_BAY_M = 3.2;
+const FACADE_FLOOR_M = 3.0;
+const FACADE_TILE_CELLS = 4;
+
+interface BuildingGeometry { walls: THREE.BufferGeometry; roof: THREE.BufferGeometry }
+
+/**
+ * 0.9.x P0: walls and roof as separate geometry. Wall UVs are measured in bays and storeys,
+ * so one window cell covers about 3.2 m × 3.0 m; `ExtrudeGeometry`'s metre UVs with
+ * `repeat(2, 2)` had squeezed the same 4×4 tile into 0.5 m (12.5 cm windows) and had put the
+ * window texture on the roof as well. `unit` maps one whole facade image onto one wall face
+ * (the `?facade=1` path). Every wall gets a whole number of bays and the whole building a
+ * whole number of storeys, so no window is cut at a corner or at the parapet.
+ */
+function buildingGeometry(
+  polygon: Array<{ x: number; y: number }>, height: number,
+  uvMode: 'tile' | 'unit', cell: { x: number; y: number } | null,
+): BuildingGeometry | null {
+  if (polygon.length < 3 || !(height > 0)) return null;
+  let area2 = 0;
+  for (let index = 0; index < polygon.length; index++) {
+    const a = polygon[index], b = polygon[(index + 1) % polygon.length];
+    area2 += a.x * b.y - b.x * a.y;
+  }
+  if (!Number.isFinite(area2) || Math.abs(area2) < 1e-6) return null;
+  // Outward normal of a counter-clockwise ring is to the right of the directed edge.
+  const orientation = area2 > 0 ? 1 : -1;
+  const floors = Math.max(1, Math.round(height / FACADE_FLOOR_M));
+  const vEnd = uvMode === 'tile' ? floors / FACADE_TILE_CELLS : 1;
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+  for (let index = 0; index < polygon.length; index++) {
+    const a = polygon[index], b = polygon[(index + 1) % polygon.length];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-4) continue;
+    // World space is (x, height, -y): the footprint's y points north.
+    const nx = (dy / length) * orientation, nz = (dx / length) * orientation;
+    const bays = Math.max(1, Math.round(length / FACADE_BAY_M));
+    const uEnd = uvMode === 'tile' ? bays / FACADE_TILE_CELLS : 1;
+    const base = positions.length / 3;
+    positions.push(a.x, 0, -a.y, b.x, 0, -b.y, b.x, height, -b.y, a.x, height, -a.y);
+    for (let repeat = 0; repeat < 4; repeat++) normals.push(nx, 0, nz);
+    const u0 = cell ? cell.x * 0.5 : 0, v0 = cell ? cell.y * 0.5 : 0;
+    const scale = cell ? 0.5 : 1;
+    uvs.push(u0, v0, u0 + uEnd * scale, v0, u0 + uEnd * scale, v0 + vEnd * scale, u0, v0 + vEnd * scale);
+    // Triangle (A, B, B_top) faces (dy, 0, dx) in world space; flip it on a clockwise ring.
+    if (orientation > 0) indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    else indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+  if (!indices.length) return null;
+  const walls = new THREE.BufferGeometry();
+  walls.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  walls.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  walls.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  walls.setIndex(indices);
+  const shape = new THREE.Shape();
+  polygon.forEach((point, index) => index ? shape.lineTo(point.x, point.y) : shape.moveTo(point.x, point.y));
+  const roof = new THREE.ShapeGeometry(shape);
+  roof.rotateX(-Math.PI / 2);
+  roof.translate(0, height, 0);
+  return { walls, roof };
+}
+/** Pin every UV of a roof to one texel, so the roof renders flat whatever the wall texture is. */
+function pinRoofUv(roof: THREE.BufferGeometry, uv: number): THREE.BufferGeometry {
+  const attribute = roof.getAttribute('uv');
+  for (let index = 0; index < attribute.count; index++) attribute.setXY(index, uv, uv);
+  return roof;
+}
+function buildBuildings(buildings: BuildingBlock[], quality: QualityLevel, excluded: Set<string>, sink?: MeshSink, variantMode: 'near' | 'far' = 'near', nameTag = '') {
+  const walls = new Map<MaterialKind, THREE.BufferGeometry[]>();
+  const roofs: THREE.BufferGeometry[] = [];
+  // 0.9.x P0 (draw gate): a separate roof batch cost one draw call per chunk that has
+  // buildings, which pushed the worst overview past its 80-call budget. On the default path
+  // the roof rides in its wall mesh with every UV pinned to one wall-base texel, so it stays
+  // flat, never shows a window and costs nothing. `?facade=1` keeps its own roof batch: its
+  // atlas has no guaranteed flat texel.
+  const foldRoof = !facadeMode;
+  const roofUv = 0.5 / QUALITY[quality].textureSize;
   for (const building of buildings) {
     if (excluded.has(building.id) || building.polygon.length < 3) continue;
     try {
-      const shape = new THREE.Shape();
-      building.polygon.forEach((point, index) => index ? shape.lineTo(point.x, point.y) : shape.moveTo(point.x, point.y));
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: building.height, bevelEnabled: false, curveSegments: 1 });
-      geometry.rotateX(-Math.PI / 2);
-      if (facadeMode && variantMode === 'near') {
-        // 0.8.x A v2: each near building samples one of the 2×2 variant cells.
-        const variant = hashString(building.id) % FACADE_VARIANTS;
-        const cellX = variant % 2, cellY = Math.floor(variant / 2);
-        const uv = geometry.getAttribute('uv');
-        for (let index = 0; index < uv.count; index++) {
-          const u = uv.getX(index), v = uv.getY(index);
-          uv.setXY(index, cellX * 0.5 + (u - Math.floor(u)) * 0.5, cellY * 0.5 + (v - Math.floor(v)) * 0.5);
-        }
-        uv.needsUpdate = true;
-      }
+      // 0.8.x A v2: each near building samples one of the 2×2 variant cells; far batches and
+      // the default window texture tile instead.
+      const variant = hashString(building.id) % FACADE_VARIANTS;
+      const atlas = facadeMode && variantMode === 'near';
+      const built = buildingGeometry(building.polygon, building.height, facadeMode ? 'unit' : 'tile', atlas ? { x: variant % 2, y: Math.floor(variant / 2) } : null);
+      if (!built) continue;
       const kind = buildingColor(building.id);
-      if (!groups.has(kind)) groups.set(kind, []);
-      groups.get(kind)!.push(geometry);
+      if (!walls.has(kind)) walls.set(kind, []);
+      walls.get(kind)!.push(built.walls);
+      if (foldRoof) walls.get(kind)!.push(pinRoofUv(built.roof, roofUv)); else roofs.push(built.roof);
     } catch (error) { console.warn(`Skipped invalid building ${building.id}`, error); }
   }
   const group = new THREE.Group(); group.name = 'buildings';
-  for (const [kind, geometries] of groups) {
-    const mesh = mergeMeshList(geometries, kind, quality, `buildings ${kind}`, sink);
+  for (const [kind, geometries] of walls) {
+    const mesh = mergeMeshList(geometries, kind, quality, `buildings${nameTag} ${kind}`, sink);
     if (mesh) { mesh.material = buildingMaterial(kind, quality); group.add(mesh); }
   }
+  const roofMesh = mergeMeshList(roofs, 'roof', quality, `building roofs${nameTag}`, sink);
+  if (roofMesh) group.add(roofMesh);
   return group;
 }
 /**
@@ -1474,7 +1574,10 @@ export function buildChunkGeometryInto(
   for (const [builder, kind, name] of [[sidewalk, 'sidewalk', 'sidewalks'], [curb, 'curb', 'kerbs'], [white, 'white', 'lane markings'], [yellow, 'yellow', 'centre line']] as const) {
     mergeInto(builder, kind, quality, name, sink);
   }
-  if (detail === 'full') buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds), sink);
+  // 0.9.x P0: buildings are resident in every chunk, so the city exists beyond the near ring.
+  // The near layer re-draws the same footprints with the near material; the base batch skips a
+  // chunk while its near layer is attached (scene.rebuildBaseBatches), so nothing double-draws.
+  buildBuildings(clearedBuildings(data.buildings, clearRect), quality, new Set(landmarkIds), sink, detail === 'full' ? 'near' : 'far', detail === 'full' ? '' : ' far');
   return { runs };
 }
 
@@ -1517,8 +1620,9 @@ export function buildChunkExtrasForData(
 
 /**
  * 0.5.4 M2: buildings only, as plain buffers, for the additive near layer. The base
- * chunk never carries buildings, so a LOD change can add/remove this layer without
- * re-meshing the carriageway. Worker-safe (no DOM, no materials).
+ * chunk already carries the buildings, so this layer re-draws the same footprints with the near
+ * material and the scene skips the base pieces while it is attached. Worker-safe (no DOM, no
+ * materials).
  */
 export function buildChunkBuildingsInto(
   data: ChunkData, quality: QualityLevel, landmarkIds: ReadonlySet<string>,
