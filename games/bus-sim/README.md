@@ -1,5 +1,33 @@
 # Carrick Bus Sim · 深圳公交（0.9.0）
 
+## 未发布 · 真实化 Phase 2-7：GLB 壳按 3150 mm 与 9° 下沿重做，并设为 high/ultra 默认
+
+**范围**：重做 K8 的 Blender 壳（`scripts/k8-shell/k8_shell.py` v10）与 GLB 资产，把壳设为 high / ultra 的默认车壳，并补齐运行时接入、门禁与文档；线路 / 站点 / 场景 / 行车数据不动。
+
+- **资产**：`public/shell/k8-shell.glb` 241,800 B，SHA-256 `f980e2b62f83297cb55103609fd50019a9835fa8d4a666a6b2999248a6a097f9`（`scripts/k8-shell/` 与 `public/shell/` 两处一致）。9,076 三角形（`body_shell` 7,588 / `glass` 102 / `dark_parts` 1,226 / `door_leaves` 160）；包络 min [-1.67, -5.245, 0.24]、max [1.68, 5.245, 3.15]，长 10.49、宽 2.50、含后视镜 3.35、高 3.15、离地间隙 0.24 m；门位 4.15 / 1.10 与 −0.70 / 1.35；导出审计接近角 9.074°、离去角 9.054°；86 个站位、导出警告为空。GLB 没有 COLOR_0，颜色全在材质上（`paint_teal` / `paint_black` / `paint_rail` / `paint_white` / `paint_ac` / `paint_ac_top` / `dark` / `steel` / `glass` / `mirror_glass`）。
+
+- **默认挂壳**：无参数即挂壳（`shellModeFromQuery` 默认 `'glb'`），`?shell=off` / `0` / `procedural` 是唯一的退出开关，未知值按默认处理；low / medium 不请求 GLB。实机 1 次请求、加载 533–555 ms。
+
+- **按材质类烘焙**：四个节点烘成三张共享材质——一张双面顶点色漆面（`body_shell` + `dark_parts`）、一张透明玻璃（`glass` + `mirror_glass`，双面 + `forceSinglePass`，每片仍只画一层，不透明度 0.5）、每片门扇一张 RGBA 顶点色网格。壳路径的绘制单元与程序化车相同（1 漆面 + 1 玻璃 + 4 门扇），`busMeshes` 仍是 20（内饰 2 / 外观 18 / 门扇 4）。
+
+- **门扇内表面**：改成「门框环 + 内侧玻璃」（外侧玻璃内凹 1 cm 不变），代价 +40 三角形（9,036 → 9,076）。
+
+- **加载失败不再重建车**：程序化车本身完整（门位与壳一致），只记 `shellState().error` 并 `console.warn`。
+
+- **按需导入**：`shell-glb.ts` 对 `bus-model` 改为 `import()`，加载器与只导入查询辅助函数的单测不再静态拉进整个车体模块。
+
+- **修掉的缺陷（目视核对才发现）**：烘焙时每个顶点写入 4 个分量（RGB + alpha），而漆面 / 玻璃几何体声明的是 3 分量属性，颜色流整体错位一格，整车渲染成渐变彩虹色。绘制调用、三角形数、GLB 请求数与全部浏览器门禁都不受影响，所以门禁全绿也没有暴露；是抓完证据帧目视核对才发现的。现在颜色只存 RGB、alpha 单独一条流，`geometryFrom` 断言两条流与顶点数一致——再错位会直接抛错并走已实现的失败路径退化为程序化车，而不是静默出彩虹。
+
+- **门禁**：`shell-option.test.ts`（查询解析）、`shell-glb.spec.ts` 4 例（默认挂壳 / `?shell=off` / 绘制调用 / 冷启动与失败回退）、`draw-budget.spec.ts`（含 `waitShell`）、`model-views.spec.ts`（遮罩隐藏后等壳就绪）。
+
+- **绘制调用**（默认路径，high 挂壳）：low follow **40**、low 最差 overview **78**（≤80）、high follow **90**（≤140）、high 最差 overview **141**（≤200）；内饰占比 17.62%，`errors: []`。上一版程序化车为 92 / 147。
+
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 69 文件 453 项通过；`w103-wide` / `ui-048` / `draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **19/19** 通过。
+
+- **证据**：`docs/bus-realism-plan/evidence/after-p27-*.png`（high 档 15 帧：正交前 / 侧（车门侧、远侧、开门）/ 顶、车头正前 / 近景 / 侧前、车尾正后 / 近景 / 侧后、左侧、车顶俯视、跟车 1500 m、车厢内视）与 `after-p27-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，壳 `ready` 且 4 个节点齐全）。
+
+- **未闭合**：设计验收待 大肥鱼；封面 `public/cover.webp` 仍是程序化车帧；壳与程序化车仍有细节差异（程序化后视镜的琥珀色小灯、车顶深色小盒、车头灯壳高度差 8 cm）。
+
 ## 未发布 · 真实化 Phase 2-6：接近角 / 离去角 9°/9°（裙边两端沿切线上收）
 
 **范围**：只改 K8 程序化车体悬长部分的下沿（裙边、底架、前后保险杠、门槛下青绿板）以及随之变化的审计与门禁；线路 / 站点 / 场景 / 行车数据不动，GLB 壳资产不动。
@@ -22,7 +50,7 @@
 
 - **证据**：`docs/bus-realism-plan/evidence/after-p26-*.png`（high 档：正交开门侧 / 远侧 / 正视、车头正前 / 侧前 / 近景、车尾正后 / 侧后 / 近景、跟车 1500 m；low 档：正交侧视、正视）与 `after-p26-audit.json`（high 档，RTX 5070 / D3D11，抓帧 0 报错，含 `angles` 9.076 / 9.055）。同机位 before 用 Phase 2-5 第二步的 `after-p25b-ortho-side.png` / `after-p25b-ortho-side-far.png` / `after-p25b-ortho-front.png` / `after-p25b-ortho-front-low.png` / `after-p25b-orbit-front.png` / `after-p25b-orbit-front-quarter.png` / `after-p25b-orbit-rear.png` / `after-p25b-orbit-rear-quarter.png` / `after-p25b-follow-1500.png`。封面 `public/cover.webp` 未重拍（改动在车底，封面机位看不出来）。
 
-- **未闭合**：悬长下沿的具体形状（折点位置、有无导流槽 / 护板）没有公开照片或图纸核对；保险杠抬高后车头车尾下方露出深色底架与轮胎的观感待设计验收；GLB 壳仍是旧下沿（Phase 2-7 重做）。
+- **未闭合**：悬长下沿的具体形状（折点位置、有无导流槽 / 护板）没有公开照片或图纸核对；保险杠抬高后车头车尾下方露出深色底架与轮胎的观感待设计验收；GLB 壳已按同一 9° 下沿重做（Phase 2-7）。
 
 ## 未发布 · 真实化 Phase 2-5 第二步：开始页车型选择
 
@@ -38,7 +66,7 @@
 
 - **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 68 文件 440 项通过；`w103-wide` / `ui-048` / `draw-budget` / `lod-layers` / `model-views` / `shell-glb` / `terminal-interior` 在 shell 开发服务器（源码入口，headless Chromium）上 **19/19** 通过。开始页在 M288 与 M198 下各抓一帧人工核对（1 个单选项、已选中、「本线 1 个车型」、全页无「混编」、0 报错）。
 
-- **未做**：第二个车型；接近 / 离去角 9°/9° 已在 Phase 2-6 完成（见文首）；GLB 壳按 3150 mm 重做（2-7）。
+- **未做**：第二个车型；接近 / 离去角 9°/9° 已在 Phase 2-6 完成、GLB 壳按 3150 mm 重做已在 Phase 2-7 完成（均见文首）。
 
 ## 未发布 · 真实化 Phase 2-5 第二步：K8「干线巴士涂装」
 

@@ -64,7 +64,7 @@ async function settle(page) {
     return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
   }, { timeout: 120_000 });
 }
-/** 0.8.2: the default has no shell to wait for; only the `?shell=glb` high-tier shots wait. */
+/** 0.9.x Phase 2-7: the default high/ultra tier mounts the shell asynchronously, so those shots wait. */
 async function waitShell(page) {
   await page.waitForFunction(() => {
     const state = window.__CARRICK_BUS_SIM_AUDIT__.shellState?.();
