@@ -2,10 +2,10 @@
   "format": "villa-room-radiance-v1",
   "authoring": {
     "version": "1.26.0",
-    "revision": "e8b336c5c3bead0a5a90e7ffa99ede08c9f5324c",
+    "revision": "44cede59e8f085cb065aaf80d9da5278dd17251c",
     "entrySha256": "37074688c6c4113b370e4afe204bdb71279098361ccd0de812674306e5b84e10",
-    "descriptorSha256": "9410ac5b1e8330b11f79076b4f75bd66420e01f0448829d4d8c2358310261a73",
-    "catalogSha256": "fbd5f65b1a2b23af915bc4e3e33204c03df74d7d34e516613d5f4875ab1ecb52",
+    "descriptorSha256": "b8f9286e0cfbd3ba88a40b95363c9565aaa9d66d45f8bf0b9149fbbf9ad639f3",
+    "catalogSha256": "4e4827357f900cf89a335dd92a86de1cbc074bc5a5e3453f4d70fbfa7bd4e59b",
     "chromium": "147.0.7727.15",
     "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
     "renderHelperSha256": "383fa79ff2a9212bd33db504c69f4a7af43f10c70e87d7ed1900bbc25e5e21c3",
