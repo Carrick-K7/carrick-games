@@ -79,6 +79,10 @@ export const requiredCasters = [
   batch('villa-terraces-and-pool'), batch('villa-estate-fence'), batch('villa-south-gate','gate/masonry-and-fittings'), batch('villa-smart-home', 'villa-room-light-fixtures'),
   [furniture, 'Batched villa details'], batch(furniture,'tea-room/display-wall'), batch(garden), batch('villa-driving-course', 'garden-road'),
   batch('villa-estate-additions', 'estate-landscape'), batch('villa-north-stream', 'villa-stream-bank-details'),
+  // The enlarged garage's fixed columns and west return wall left the registered envelope batch, and the
+  // creek pavilion, the perimeter tree belt and the walkway's steel frame are new fixed estate geometry.
+  batch('villa-estate-additions', 'garage-structure'), batch('villa-estate-additions', 'villa-stream-pavilion'),
+  batch('villa-estate-additions', 'villa-estate-tree-ring'), batch('villa-glass-walkway', 'glass-walkway-frame'),
   batch('villa-outdoor-living', 'villa-swing-frame'), [...shadeTree, 'shelter/root-flare-forks-and-twigs'], ...leafPaths,
 ];
 // Mounted frames only: no swing pivot/seat, portable chair, pets, vehicles, scooter, doors, rain,

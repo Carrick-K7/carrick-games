@@ -33,7 +33,7 @@ export class TeaRoomDialog {
   private disposed = false;
   constructor(private readonly host: HTMLElement) {}
   get visible(): boolean { return this.active !== null; }
-  open(state: TeaRoomState, zh: boolean, onChoose: (id: string) => void, onClose?: () => void): boolean {
+  open(state: TeaRoomState, zh: boolean, onChoose: (id: string) => void, onClose?: () => void, source: 'cabinet' | 'caddy' = 'cabinet'): boolean {
     if (this.disposed || this.active || state.phase !== 'idle') return false;
     const d = this.host.ownerDocument, dialog = d.createElement('dialog');
     if (typeof dialog.showModal !== 'function') return false;
@@ -46,8 +46,8 @@ export class TeaRoomDialog {
     add('style', dialog, styleText);
     const form = add('form', dialog); form.method = 'dialog';
     const header = add('header', form), top = add('div', header);
-    add('span', top, l('TEA ROOM  /  COLLECTION', '茶室  /  藏茶录')).className = 'vt-edition';
-    const heading = add('h1', top, l('Tea cabinet', '藏茶柜')); heading.id = `${id}-title`;
+    add('span', top, source === 'caddy' ? l('TEA ROOM  /  CADDY', '茶室  /  茶罐') : l('TEA ROOM  /  COLLECTION', '茶室  /  藏茶录')).className = 'vt-edition';
+    const heading = add('h1', top, source === 'caddy' ? l('Tea caddy', '茶罐') : l('Tea cabinet', '藏茶柜')); heading.id = `${id}-title`;
     dialog.setAttribute('aria-labelledby', heading.id);
     const close = add('button', header, l('Close', '合上')); close.type = 'submit'; close.value = 'cancel';
     const page = add('div', form); page.className = 'vt-page';

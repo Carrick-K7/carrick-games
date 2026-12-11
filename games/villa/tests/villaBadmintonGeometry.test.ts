@@ -16,32 +16,46 @@ const local=(x:number,y:number,z:number)=>V(B.centre.x+x,y,B.centre.z+z);
 const mesh=(name:string)=>model.root.getObjectByName(`badminton/${name}`) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
 const cast=(objects:THREE.Object3D[],start:THREE.Vector3,dir:THREE.Vector3,far=50)=>{ray.set(start,dir);ray.far=far;return ray.intersectObjects(objects,false)[0];};
 const cuts=(r:typeof B.bounds|typeof B.roof)=>[{x:r.minX,z:r.minZ},{x:r.maxX,z:r.minZ},{x:r.maxX,z:r.maxZ},{x:r.minX,z:r.maxZ}];
+type Rect={minX:number;maxX:number;minZ:number;maxZ:number};
+// The shortest distance between two axis-aligned rectangles: zero when they
+// overlap, the true gap otherwise.
+const rectGap=(a:Rect,b:Rect)=>{const dx=Math.max(0,Math.max(a.minX-b.maxX,b.minX-a.maxX)),dz=Math.max(0,Math.max(a.minZ-b.maxZ,b.minZ-a.maxZ));return Math.hypot(dx,dz);};
 const stamp=(x:number,z:number):VillaPosition=>({x,y:0,z});
 beforeAll(()=>{model=createVillaBadmintonModel(world);world.updateMatrixWorld(true);});
 
 describe('Villa walk-in badminton pavilion: independent geometry and survey',()=>{
   it('leaves the creek and planted banks, garage work yard, orchard and traversable road alone on existing flat support',()=>{
     const b=B.bounds,r=B.roof,g=VILLA_GARAGE_EXTENT;expect(r.maxX).toBeLessThan(VILLA_ESTATE_BOUNDS.maxX-4);
-    expect(g.minZ-B.landing.maxZ).toBeGreaterThan(4);expect(villaStreamIntersectsPolygon(cuts(r),2,true)).toBe(false);
+    // The garage's own footprint and the hall's entrance forecourt keep a 4 m
+    // clear work yard between them. Measured as the shortest distance between
+    // the two rectangles, so the yard must hold in whichever direction the
+    // hall stands, not only when it sits due north of the garage.
+    expect(rectGap(g,B.landing)).toBeGreaterThan(4);expect(villaStreamIntersectsPolygon(cuts(r),2,true)).toBe(false);
     const xs=[r.minX,r.maxX,...VILLA_STREAM_SECTIONS.filter(s=>s.x>r.minX&&s.x<r.maxX).map(s=>s.x)];
     for(const x of xs){const s=villaStreamSectionAt(x)!;expect(r.minZ-(s.z+s.halfWidth+VILLA_STREAM.bankWidth)).toBeGreaterThan(4.9);}
     for(let x=b.minX;x<=b.maxX;x+=.5)for(let z=b.minZ;z<=b.maxZ;z+=.5){
       expect(villaTerrainGroundHeight(x,z)).toBe(0);expect(villaSupportAt(x,z,0)).toBe(0);expect(villaDistanceToRoad(x,z)).toBeGreaterThan(19);}
-    const mango=VILLA_GARDEN_TREES.find(t=>t.species==='mango'&&t.z<0)!;
-    // Test actual branches, fruit and leaf quads of THIS seeded tree, not a trunk radius. Pigment is immaterial here.
-    const builder=new VillaModelBuilder(new THREE.Group(),'survey-mango'),finish=()=>new THREE.MeshStandardMaterial({map:new THREE.Texture()});
-    builder.at(mango.x,0,mango.z,0,()=>addVillaOrchardTree(builder,'mango',mango.scale,VILLA_GARDEN_TREES.indexOf(mango)*2.399,{bark:finish(),leaf:finish(),fruit:finish(),stalk:finish()}));
-    const crown=builder.finish(),hull=new THREE.Box3(V(b.minX-.16,-.2,b.minZ-.16),V(b.maxX+.16,B.roofTop,b.maxZ+.16)),tri=new THREE.Triangle();let triangles=0,intersects=false;
-    crown.traverse(o=>{if(!(o instanceof THREE.Mesh))return;const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i+=3){
-      tri.a.fromBufferAttribute(p,i);tri.b.fromBufferAttribute(p,i+1);tri.c.fromBufferAttribute(p,i+2);triangles++;if(hull.intersectsTriangle(tri))intersects=true;}});
-    expect(triangles).toBeGreaterThan(1000);expect(intersects).toBe(false);
+    // Every orchard tree that stands near the new footprint must keep its crown.
+    // Test actual branches, fruit and leaf quads of THESE seeded trees, not a trunk radius. Pigment is immaterial here.
+    const near=VILLA_GARDEN_TREES.filter(t=>t.x>b.minX-8&&t.x<b.maxX+8&&t.z>b.minZ-8&&t.z<b.maxZ+8);
+    expect(near.length).toBeGreaterThan(1);
+    const hull=new THREE.Box3(V(b.minX-.16,-.2,b.minZ-.16),V(b.maxX+.16,B.roofTop,b.maxZ+.16)),tri=new THREE.Triangle();
+    for(const tree of near){
+      const builder=new VillaModelBuilder(new THREE.Group(),'survey-'+tree.species),finish=()=>new THREE.MeshStandardMaterial({map:new THREE.Texture()});
+      builder.at(tree.x,0,tree.z,0,()=>addVillaOrchardTree(builder,tree.species,tree.scale,VILLA_GARDEN_TREES.indexOf(tree)*2.399,{bark:finish(),leaf:finish(),fruit:finish(),stalk:finish()}));
+      const crown=builder.finish();let triangles=0,intersects=false;
+      crown.traverse(o=>{if(!(o instanceof THREE.Mesh))return;const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i+=3){
+        tri.a.fromBufferAttribute(p,i);tri.b.fromBufferAttribute(p,i+1);tri.c.fromBufferAttribute(p,i+2);triangles++;if(hull.intersectsTriangle(tri))intersects=true;}});
+      expect(triangles,tree.species).toBeGreaterThan(1000);expect(intersects,tree.species).toBe(false);
+    }
   });
   it('walks through the real column-free entrance at y=0, reaches the rack, and can walk around either end of the net',()=>{
     const door=B.entrance,route=[...VILLA_WALL_COLLIDERS,...solids];
-    let fromGarage=moveVillaPlayer(stamp(55.80,3.2),0,-18,route);
-    fromGarage=moveVillaPlayer(fromGarage,door.x-fromGarage.x,0,route);
-    fromGarage=moveVillaPlayer(fromGarage,0,B.approach.z-fromGarage.z,route);
-    expect(fromGarage.x).toBeCloseTo(door.x,7);expect(fromGarage.z).toBeCloseTo(B.approach.z,7);expect(fromGarage.y).toBe(0);
+    // The way in is the house's own north door: the alley along the north wall
+    // runs west to the hall's porch, and that porch door is the only opening.
+    let fromHouse=moveVillaPlayer(stamp(0,-19.60),B.approach.x,0,route);
+    fromHouse=moveVillaPlayer(fromHouse,0,B.approach.z-fromHouse.z,route);
+    expect(fromHouse.x).toBeCloseTo(B.approach.x,7);expect(fromHouse.z).toBeCloseTo(B.approach.z,7);expect(fromHouse.y).toBe(0);
     for(const off of [-.93,0,.93]) {
       const p=moveVillaPlayer(stamp(door.x+off,door.z+1.6),0,-3.4,solids);expect(p.y).toBe(0);expect(p.z).toBeCloseTo(door.z-1.8,8);
       for(const y of [.14,1.58,2.59])expect(cast([mesh('maple'),mesh('structure')],V(door.x+off,y,door.z+.8),V(0,0,-1),1.4)).toBeUndefined();

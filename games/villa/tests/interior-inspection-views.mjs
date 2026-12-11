@@ -12,4 +12,6 @@ export const interiorViews = [
   ['bath-stone',12.4,3.6,-1.46,11.42,-3.27,-.43],
   ['hearth-at-rest',-9.05,0,1.87,-10,.22,-.30,'crouch'],
   ['tea-canisters',-15.03,0,-10.27,-13.33,-10.75,-.14],
+  ['weapon-rack',9.15,0,1.42,9.15,2.87,.02],
+  ['weapon-rack-table',9.15,0,-1.05,9.15,2.87,.04],
 ];

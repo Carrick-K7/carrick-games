@@ -185,7 +185,12 @@ describe('Villa scenic road and vehicle transforms', () => {
   });
   it('rejects a garage-wall crossing despite a supported and unobstructed endpoint', () => {
     const vehicle = createVillaVehicle(new THREE.Group());
-    const state = { ...createVillaDriving(), x: VILLA_GARAGE_EXTENT.maxX - 1.5, z: -0.8 };
+    // The garage's west wall is the house's east wall. Park the sedan against
+    // it with its nose pointing west, so the driver's exit falls on the lounge
+    // side: the endpoint itself stands on the house floor, but the party wall
+    // is in the way. The garage's east wall is the property line, so there is
+    // no longer ground beyond it to stand on.
+    const state = { ...createVillaDriving(), x: VILLA_GARAGE_EXTENT.minX + 1.5, z: -2.6, yaw: Math.PI };
     vehicle.update(0, { ...createVillaActivities(), carDoorOpen: true, driving: state });
     const obstacles = [...VILLA_WALL_COLLIDERS, ...vehicle.colliders], exit = villaCarAnchors(state).exit;
     expect(villaDrivingPoseBlocked(state, obstacles)).toBe(false);

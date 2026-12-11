@@ -76,8 +76,16 @@ describe('surveyed room daylight', () => {
   it('finds bright shaded windows, covered cinema glazing, and darker far galleries and garage bays', () => {
     const north = sample(12,4.6,-17.8), deep = sample(12,4.6,-13);
     expect(north.direct).toBe(0); expect(deep.direct).toBe(0); expect(north.sky).toBeGreaterThan(deep.sky*3);
-    expect(sample(27.7,1.5,-14.8).sky).toBeGreaterThan(sample(22.7,1.5,-17.5).sky*3);
-    expect(sample(5.4,4.6,8).sky).toBeGreaterThan(sample(6.8,4.8,-11.8).sky*4);
+    // The bright shaded window is the east lounge's own east pane (z 4..8). The
+    // cinema's east pane (z -16..-12) now stands UNDER the enlarged garage's
+    // roof, so it looks into the garage instead of at the sky and is no longer
+    // a sky source. Same wall, same storey, same 0.5 m stand-off and height.
+    expect(sample(27.7,1.5,6).sky).toBeGreaterThan(sample(22.7,1.5,-17.5).sky*3);
+    // And the roofed-over pane is darker than even the covered cinema glazing.
+    expect(sample(27.7,1.5,-14.8).sky).toBeLessThan(sample(22.7,1.5,-17.5).sky);
+    // The far gallery point stands NORTH of the stair void (its north end moved
+    // to z=-12.9 with the four-way stair), not beside its skylight.
+    expect(sample(5.4,4.6,8).sky).toBeGreaterThan(sample(6.8,4.8,-13.8).sky*4);
     // The paving blocks the lower hemisphere: no bright 'outside ground' leaking up into rear bays.
     expect(sample(46,.23,.8).sky).toBeGreaterThan(sample(46,.8,-8.2).sky*3);
     expect(sample(-22.3,3.34,3.2).bounce).toBeGreaterThan(sample(-15,3.34,3).bounce*1.7);

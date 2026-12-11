@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {describe,it,expect,afterEach,vi} from 'vitest';
 import {cutInteriorFloor,villaFloorTrade} from '../src/villaInteriorFlooring.js';
-import {wetWallPanel,faceInteriorWalls,roomFinishes} from '../src/villaRoomLining.js';
+import {wetWallPanel,faceInteriorWalls,roomFinishes,roomTint,VILLA_CEILING_DROP} from '../src/villaRoomLining.js';
 import {chartMillStock,bindMillMaterial,insideOccupiedFabric} from '../src/villaMillFinish.js';
 import {interiorSwatches,bindRoomSurfaces,ROOM_FINISH_DATA,ROOM_NORMAL_SCALE} from '../src/villaInteriorSurfaces.js';
 import {VILLA_INTERIOR_SWATCHES,VILLA_INTERIOR_SWATCH_NORMALS} from '../src/villaInteriorSwatchData.js';
 import {VillaModelBuilder} from '../src/villaModel.js';
 import {VILLA_BLOCKS} from '../src/villaWorld.js';
+import {createVillaEnvelope,type VillaSurfaces} from '../src/villaEnvelope.js';
 
 const hit=(o:THREE.Object3D,p:number[],d:number[],far=4)=>new THREE.Raycaster(new THREE.Vector3(...p),new THREE.Vector3(...d),0,far).intersectObject(o,true)[0];
 afterEach(()=>vi.unstubAllGlobals());
@@ -90,6 +91,82 @@ describe('indoor material construction, not a replacement render',()=>{
     expect(fills).toContain('rgb(128,128,255)'); // a flat, identity normal until the map decodes
     hardware.dispose();
   });
+
+  it('hangs a real ceiling over every room: a dropped soffit, a moulded cornice and a panelled dado',()=>{
+    const scene=new THREE.Scene();
+    const materials=Object.fromEntries(['oak','stone','plaster','glass','bronze','roof'].map(k=>[k,new THREE.MeshStandardMaterial({name:k,transparent:k==='glass'})])) as VillaSurfaces;
+    const shell=createVillaEnvelope(scene,materials);
+    const meshOf=(name:string)=>{const found:THREE.Mesh[]=[];shell.traverse(o=>{if(o instanceof THREE.Mesh&&(o.material as THREE.MeshStandardMaterial).name===name)found.push(o);});return found;};
+    const ceiling=meshOf('inside/chalk-soffit')[0]!,boards=meshOf('inside/limed-oak-wall')[0]!,caps=meshOf('inside/waxed-ash')[0]!,walls=meshOf('inside/lime-finish')[0]!;
+    const colour=(mesh:THREE.Mesh,tint:readonly number[])=>{
+      const c=mesh.geometry.getAttribute('color');let best=Infinity;
+      for(let i=0;i<c.count;i++)best=Math.min(best,Math.max(Math.abs(c.getX(i)-tint[0]!),Math.abs(c.getY(i)-tint[1]!),Math.abs(c.getZ(i)-tint[2]!)));
+      return best;
+    };
+    try{
+      // Plain interior surfaces: one side, no emission, no cut-out.
+      for(const m of [ceiling,boards,caps,walls]){
+        expect(m.material.side).toBe(THREE.FrontSide);
+        expect(m.material.emissive.getHex()).toBe(0);
+        expect(m.material.alphaTest).toBe(0);
+        expect(m.material.transparent).toBe(false);
+      }
+      // The role is unchanged: plaster still binds one swatch on wall and ceiling.
+      expect(ceiling.material.userData.villaInteriorFinish).toBe('plaster');
+      expect(walls.material.userData.villaInteriorFinish).toBe('plaster');
+      // The soffit hangs a real drop below the slab instead of meeting it flush.
+      expect(VILLA_CEILING_DROP).toBeGreaterThanOrEqual(.06);
+      expect(VILLA_CEILING_DROP).toBeLessThanOrEqual(.10);
+      const ground=hit(shell,[-8,1.6,4],[0,1,0],3)!;
+      expect(ground.object).toBe(ceiling);
+      expect(ground.point.y).toBeCloseTo(3.4-VILLA_CEILING_DROP,2);
+      const upper=hit(shell,[12.5,5.2,-13.6],[0,1,0],3)!;
+      expect(upper.object).toBe(ceiling);
+      expect(upper.point.y).toBeCloseTo(7-VILLA_CEILING_DROP,2);
+      // A moulded cornice closes the wall head: the band over the wall sits just
+      // under the soffit, and the plain ceiling resumes beyond its projection.
+      const cornice=hit(shell,[-2,1.6,-18.05],[0,1,0],3)!;
+      expect(cornice.object).toBe(ceiling);
+      expect(cornice.point.y).toBeLessThan(3.4-VILLA_CEILING_DROP);
+      expect(cornice.point.y).toBeGreaterThan(3.4-VILLA_CEILING_DROP-.01);
+      const soffit=hit(shell,[-2,1.6,-17.5],[0,1,0],3)!;
+      expect(soffit.object).toBe(ceiling);
+      expect(soffit.point.y).toBeCloseTo(3.4-VILLA_CEILING_DROP,2);
+      // The dado is panelled timber with a planted cap rail, not a painted stripe,
+      // and it never crosses an opening: the pool-garden door on the west wall
+      // stands clear, so the wainscot lives on the returns beside it.
+      expect(hit(shell,[-23.5,.6,3.9],[-1,0,0],1.2)).toBeUndefined();
+      const panel=hit(shell,[-23.63,.6,8.0],[0,0,1],1.2)!;
+      expect(panel.object).toBe(boards);
+      expect(panel.point.z).toBeGreaterThan(8.84);
+      expect(panel.point.z).toBeLessThan(8.88);
+      const cap=hit(shell,[-23.63,1.15,8.0],[0,0,1],1.2)!;
+      expect(cap.object).toBe(caps);
+      expect(cap.point.z).toBeGreaterThan(8.82);
+      expect(cap.point.z).toBeLessThan(8.86);
+      // The dining room reads its own dado from the dining side of the wall.
+      const dining=hit(shell,[-11.5,.6,-7.9],[0,0,-1],1.2)!;
+      expect(dining.object).toBe(boards);
+      expect(dining.point.z).toBeGreaterThan(-8.88);
+      expect(dining.point.z).toBeLessThan(-8.84);
+      const diningCap=hit(shell,[-11.5,1.15,-7.9],[0,0,-1],1.2)!;
+      expect(diningCap.object).toBe(caps);
+      // Every room keeps its own paint: one role, many vertex tints, zero bytes.
+      const living=roomTint(-24.05,1.7,3.9,'wall');
+      expect(colour(walls,[living[0],living[1]*.99,living[2]*.974])).toBeLessThan(1e-6);
+      expect(colour(walls,[.43,.46,.45])).toBeLessThan(1e-6);
+      const livingCeiling=roomTint(-8,3.3,4,'ceiling');
+      const ensuiteCeiling=roomTint(-10,6.9,-12,'ceiling');
+      expect(colour(ceiling,livingCeiling)).toBeLessThan(1e-6);
+      expect(colour(ceiling,ensuiteCeiling)).toBeLessThan(1e-6);
+      expect(livingCeiling[0]).not.toBeCloseTo(ensuiteCeiling[0],3);
+    }finally{
+      scene.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+      for(const m of new Set(Object.values(materials)))m.dispose();
+      scene.clear();
+    }
+  });
+
   it('leaves the room usable when a relief map fails to decode',async()=>{
     const imgs:Img[]=[];
     class Img{naturalWidth=0;naturalHeight=0;decoding='';onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(url:string){imgs.push(this);}}

@@ -65,7 +65,7 @@ import { GRAND_JET_CABIN_LAYOUT as grandCabin } from './villaGrandJetCabinLayout
 import { VillaGrandJetVisit } from './villaGrandJetVisit.js';
 import { VILLA_ROAD_SIGHT, villaRoadView, villaRoadGear } from './villaRoadSight.js';
 import { VILLA_BADMINTON, createVillaBadminton, interactVillaBadminton, leaveVillaBadminton, advanceVillaBadminton, villaBadmintonPrompt, villaBadmintonGuidance } from './villaBadminton.js';
-import { createTeaRoom, selectTeaRoomLeaf, interactTeaRoom, advanceTeaRoom, teaRoomPrompt, teaRoomFeedback, VILLA_TEA_ROOM_ANCHORS, type TeaRoomState } from './villaTeaRoom.js';
+import { createTeaRoom, selectTeaRoomLeaf, interactTeaRoom, advanceTeaRoom, teaRoomPrompt, teaRoomFeedback, isTeaRoomSeat, VILLA_TEA_ROOM_ANCHORS, type TeaRoomState } from './villaTeaRoom.js';
 import { TeaRoomDialog } from './villaTeaRoomDialog.js';
 import { isLandingShelfId, type LandingShelfId } from './villaLandingLibraryData.js';
 import { LandingLibraryDialog } from './villaLandingLibraryDialog.js';
@@ -305,7 +305,7 @@ export class VillaGame extends BaseGame {
     else this.refuse(this.isZhLang() ? '此浏览器打不开书目，书名也印在书脊上。' : 'The list could not open. You can also read the titles on the spines.');
     this.syncAudioPause(); this.syncFeedingSession(); this.publishState();
   }
-  private selectCabinetTea() {
+  private selectCabinetTea(source: 'cabinet' | 'caddy' = 'cabinet') {
     if (this.state.teaRoom.phase!=='idle') { this.refuse(this.isZhLang()?'先喝完这一泡，再换茶叶。':'Finish this infusion before choosing another tea.'); return; }
     this.clearInput(); this.mouseLookEnabled=false; this.unlock(); this.useButton?.hide();
     const root=this.canvas.closest<HTMLElement>('#gameApp') ?? this.canvas.parentElement ?? document.body;
@@ -314,10 +314,22 @@ export class VillaGame extends BaseGame {
     const opened=this.teaDialog.open(this.state.teaRoom,this.isZhLang(),id=>{
       this.syncAudioPause();
       if(selectTeaRoomLeaf(this.state.teaRoom,id)) { this.audio.cue('ui-tab'); this.message(teaRoomFeedback(this.state.teaRoom,'chosen',this.isZhLang())); }
-    },()=>{this.clearInput();this.syncAudioPause();this.syncFeedingSession();this.publishState();this.syncUseButton();});
+    },()=>{this.clearInput();this.syncAudioPause();this.syncFeedingSession();this.publishState();this.syncUseButton();},source);
     this.syncFeedingSession();
-    if(!opened)this.refuse(this.isZhLang()?'此浏览器无法打开藏茶柜，请使用支持原生对话框的浏览器。':'This browser could not open the tea cabinet.');
+    if(!opened)this.refuse(this.isZhLang()?(source==='caddy'?'此浏览器无法打开茶罐，请使用支持原生对话框的浏览器。':'此浏览器无法打开藏茶柜，请使用支持原生对话框的浏览器。')
+      :(source==='caddy'?'This browser could not open the tea caddy.':'This browser could not open the tea cabinet.'));
     this.syncAudioPause(); this.publishState();
+  }
+  /** The tea table's own chain: take a caddy of leaves, brew, decant, then
+   * sip. The same steps work standing at the table or seated in a guest place. */
+  private useTeaService() {
+    const zh = this.isZhLang(), state = this.state.teaRoom;
+    if (state.phase === 'idle' && !state.leaf) { this.selectCabinetTea('caddy'); return; }
+    const action = interactTeaRoom(state);
+    this.audio.cue(action==='brew'?'tea-brew':action==='pour'?'tea-pour':action==='drink'?'tea-drink':action==='select'?'moment':'busy');
+    this.message(teaRoomFeedback(state,action,zh));
+    this.scene?.updateActivities(this.time, this.state, this.groundPosition(), this.yaw);
+    this.publishState();
   }
   private toggleFlightAP() {
     if(!isVillaPilotSeat(this.state.seated)||this.mapOpen||this.terminal?.visible||this.helpOpen||this.shellOpen()||this.presentationPaused||document.hidden||this.audioFocusLost)return;
@@ -1307,6 +1319,7 @@ export class VillaGame extends BaseGame {
     pub.set(data,'villaTeaCabinet',String(!!this.teaDialog?.visible));
     pub.set(data,'villaLibraryOpen',String(!!this.libraryDialog?.visible));
     pub.setJson(data,'villaTeaRoom',`${tray.phase}:${tray.leaf}`,()=>({phase:tray.phase,leaf:tray.leaf}));
+    pub.set(data,'villaTeaCaddy',tray.leaf??'empty');
     pub.setJson(data,'villaBadminton',`${court.phase}:${court.rally}:${court.best}:${court.misses}`,()=>({phase:court.phase,rally:court.rally,best:court.best,misses:court.misses}));
     pub.setJson(data,'villaFlight',`${flight.phase}:${flight.autopilot}:${flight.x.toFixed(2)}:${flight.y.toFixed(2)}:${flight.z.toFixed(2)}:${flight.heading.toFixed(3)}:${flight.throttle.toFixed(2)}:${flight.speed.toFixed(2)}`,()=>villaFlightTelemetry(flight));
     const jet=this.state.jet,guest=this.state.jetVisit,stage=guest.phase,door=Math.round(guest.door*100);
@@ -1465,6 +1478,10 @@ export class VillaGame extends BaseGame {
       const label = zh ? (camp ? (this.state.outdoor.camping.carried ? '放下' : '搬起') : pc ? '电源' : door ? '车门' : '信号')
         : (camp ? (this.state.outdoor.camping.carried ? 'Place' : 'Carry') : pc ? 'Power' : door ? 'Door' : 'Input');
       buttons.push({ id: 'secondary', x: layout.buttons[2]!.x, y: layout.buttons[2]!.y, w: 44 * s, h: 44 * s, label });
+    }
+    if (this.touchMode && this.state.seated && isTeaRoomSeat(this.state.relaxSeatId)) {
+      // The Exit circle still stands up; this painted button pours and sips.
+      buttons.push({ id: 'secondary', x: layout.buttons[2]!.x, y: layout.buttons[2]!.y, w: 44 * s, h: 44 * s, label: zh ? '品茶' : 'Tea' });
     }
     if (this.inElevator()) {
       const w = (this.touchMode ? 46 : 64) * s, gap = 8 * s;
@@ -1963,6 +1980,9 @@ export class VillaGame extends BaseGame {
   private secondaryInteraction() {
     if (this.transition || this.enterCarAt !== Infinity || this.exitCarAt !== Infinity) return;
     if(this.state.badminton.phase!=='idle'){this.activate('badminton-end');return;}
+    // Seated at the tea table the secondary action is the service itself, so
+    // the tasting keeps E free for standing up.
+    if(this.state.seated && isTeaRoomSeat(this.state.relaxSeatId)){this.useTeaService();return;}
     const id = this.hotspot()?.id;
     if (this.state.outdoor.camping.carried || (!this.state.seated && id === 'camping-chair')) { this.toggleCampingCarry(); return; }
     if (isVillaRoadVehicle(this.state.seated) || (!this.state.seated && isVillaRoadVehicle(id))) {
@@ -1998,7 +2018,15 @@ export class VillaGame extends BaseGame {
     }
     if (this.state.seated === 'racing') return zh ? `拉力赛 · W 油门 / S 刹车 · A/D 转向 · 空格手刹 · E 起身 · Q ${this.state.screenSource.toUpperCase()}` : `Rally · W throttle / S brake · A/D steer · Space handbrake · E exit · Q ${this.state.screenSource.toUpperCase()}`;
     if (this.state.seated === 'scooter') return zh ? 'W 加速 · S 刹车 · A/D 转向 · 空格手刹 · 停稳后 E 下车 · R 复位' : 'W accelerate · S brake · A/D steer · Space handbrake · E dismount when stopped · R reset';
-    if (this.state.seated) return zh ? '坐下来慢慢看风景 · E 或点离开起身' : 'Sit back and enjoy the view · E or Exit to stand';
+    if (this.state.seated) {
+      if (isTeaRoomSeat(this.state.relaxSeatId)) {
+        const prompt = teaRoomPrompt(this.state.teaRoom, 'tea-service');
+        return this.touchMode
+          ? (zh ? `品茶：${prompt.zh} · 点“离开”起身` : `Tea: ${prompt.name} · Exit to stand`)
+          : (zh ? `Q  ${prompt.zh} · E 起身` : `Q  ${prompt.name} · E stand`);
+      }
+      return zh ? '坐下来慢慢看风景 · E 或点离开起身' : 'Sit back and enjoy the view · E or Exit to stand';
+    }
     const hotspot = this.hotspot();
     if (!hotspot) return null;
     if (isVillaRoadVehicle(hotspot.id)) return zh ? 'E 或 Q 开门并自动入座' : 'E or Q opens the door and seats you automatically';
@@ -2073,11 +2101,7 @@ export class VillaGame extends BaseGame {
         if(interactVillaBadminton(this.state.badminton,this.groundPosition(),this.yaw)){this.audio.cue('moment');this.message(villaBadmintonGuidance(this.state.badminton,this.groundPosition(),zh));}break;
       case 'pet-feeders': this.setTerminal(true,'pets');break;
       case 'tea-cabinet': this.selectCabinetTea();break;
-      case 'tea-service': {
-        const action=interactTeaRoom(this.state.teaRoom);
-        this.audio.cue(action==='brew'?'tea-brew':action==='pour'?'tea-pour':action==='drink'?'tea-drink':action==='select'?'moment':'busy');
-        this.message(teaRoomFeedback(this.state.teaRoom,action,zh));break;
-      }
+      case 'tea-service': this.useTeaService(); break;
       case 'tea-bar': {
         const action = interactVillaTea(this.state.tea);
         this.audio.cue(action === 'brewing' ? 'tea-brew' : action === 'drinking' ? 'tea-drink' : 'busy');
@@ -2120,7 +2144,7 @@ export class VillaGame extends BaseGame {
       case 'media': this.secondaryInteraction(); break;
       case 'figures': case 'replicas':
         this.state.displayLights = !this.state.displayLights; this.audio.lightClick();
-        this.message(zh ? (this.state.displayLights ? '收藏柜灯光已开启。' : '收藏柜灯光已关闭。') : (this.state.displayLights ? 'Collection lights on.' : 'Collection lights off.')); break;
+        this.message(zh ? (this.state.displayLights ? '展示架射灯已开启。' : '展示架射灯已关闭。') : (this.state.displayLights ? 'Display lights on.' : 'Display lights off.')); break;
       case 'aquarium':
         this.state.fedUntil = this.time + 8; this.audio.cue('feed-fish');
         this.message(zh ? '小鱼们游过来了。今天也要好好吃饭。' : 'The fish gather for dinner. A little everyday happiness.'); break;
@@ -2423,6 +2447,10 @@ export class VillaGame extends BaseGame {
       const h=villaFlightHud(this.pilotFlight(),zh,this.touchMode);lines.push(h.title,h.telemetry,h.guidance);
     } else if(this.state.badminton.phase!=='idle') {
       const b=this.state.badminton;lines.push(zh?`羽毛球 · 连击 ${b.rally}  /  最佳 ${b.best}`:`Badminton · rally ${b.rally}  /  best ${b.best}`,villaBadmintonGuidance(b,this.groundPosition(),zh));
+    } else if (this.state.seated && isTeaRoomSeat(this.state.relaxSeatId)) {
+      // Seated at the tea table the secondary action is the service, so the
+      // tasting hint has to be on screen: the prompt badge is hidden while seated.
+      lines.push(zh ? '茶室 · 茶席' : 'Tea room · tea table', this.interactionHint() ?? '');
     } else if (isVillaRoadVehicle(this.state.seated) || this.state.seated === 'scooter') {
       const vehicle = this.state.seated === 'scooter' ? this.state.scooter : this.roadState(this.state.seated);
       const gear=villaRoadGear(vehicle.speed,vehicle.handbrake);
@@ -2450,7 +2478,7 @@ export class VillaGame extends BaseGame {
     // not at that approach point (which can be behind the camera when close).
     const anchors: Partial<Record<VillaHotspot['id'], VillaPosition>> = {
       ...VILLA_TEA_ROOM_ANCHORS, badminton: {...VILLA_BADMINTON.rack,y:1.18},
-      figures: { x: 2.58, y: 1.4, z: 6.45 }, replicas: { x: 10.35, y: 1.4, z: 3.5 },
+      figures: { x: 2.58, y: 1.4, z: 6.45 }, replicas: { x: 9.15, y: 1.4, z: 2.72 },
       racing: { ...VILLA_RACING.seat, y: 1.3 }, gaming: { x: 7.05, y: 1.5, z: 3.7 },
       media: { ...VILLA_RACING.screen }, snooker: { ...VILLA_SNOOKER.center, y: VILLA_SNOOKER.height + .15 },
       fireplace: { x: -10, y: 1.35, z: .78 }, aquarium: { ...VILLA_AQUARIUM.anchor },
@@ -2471,7 +2499,7 @@ export class VillaGame extends BaseGame {
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
     const roofLabel: [string, string] = this.state.home.clock.mode === 'real' || this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
-    const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关柜灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
+    const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关射灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
     const label = !target.id.startsWith('bath-door-') && this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
     if (this.canvas.dataset.villaPrompt !== target.id) this.canvas.dataset.villaPrompt = target.id;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ELEVATOR_IDLE_SECONDS, VILLA_ELEVATOR, advanceVillaElevator, createVillaElevator, createVillaElevatorColliders, idleVillaElevator,
-  requestVillaElevator, requestVillaElevatorDoor, villaElevatorCabinContains, villaElevatorDoorwayObstructed,
+  requestVillaElevator, requestVillaElevatorDoor, villaElevatorCabinContains, villaElevatorDoorwayObstructed, villaElevatorPanelButtons,
   villaElevatorShaftContains, villaElevatorSupportAt, type VillaElevatorState,
 } from '../src/villaElevator';
 import {
@@ -224,6 +224,31 @@ describe('Villa elevator idle closure', () => {
 });
 
 describe('Villa elevator support and safety gates', () => {
+  it('carries a 2.76 m car in a 3.0 m shaft behind a 1.6 m doorway', () => {
+    expect(VILLA_ELEVATOR.maxX - VILLA_ELEVATOR.minX).toBeCloseTo(3, 6);
+    expect(VILLA_ELEVATOR.carMaxX - VILLA_ELEVATOR.carMinX).toBeCloseTo(2.76, 6);
+    expect(VILLA_ELEVATOR.doorWidth).toBeCloseTo(1.6, 6);
+    expect(VILLA_ELEVATOR.centerX).toBeCloseTo((VILLA_ELEVATOR.minX + VILLA_ELEVATOR.maxX) / 2, 6);
+    expect(VILLA_ELEVATOR.centerX).toBeCloseTo((VILLA_ELEVATOR.carMinX + VILLA_ELEVATOR.carMaxX) / 2, 6);
+    // The shaft grew east, not west: the old west face and the old cabin width stay.
+    expect(VILLA_ELEVATOR.minX).toBeCloseTo(3.45, 6);
+    expect(VILLA_ELEVATOR.carMinX).toBeCloseTo(3.57, 6);
+    // The car's own ceiling spans the wider cabin.
+    const gates = createVillaElevatorColliders();
+    const ceiling = gates.colliders.find(c => Math.abs(c.minY - 2.3) < 1e-8 && Math.abs(c.maxY - 2.48) < 1e-8)!;
+    expect(ceiling.maxX - ceiling.minX).toBeCloseTo(2.76, 6);
+    expect(villaElevatorShaftContains(6.35, -5.8)).toBe(true);
+    expect(villaElevatorShaftContains(6.5, -5.8)).toBe(false);
+    // The operating panel sits on the widened cabin's front-right return.
+    const buttons = villaElevatorPanelButtons(createVillaElevator());
+    expect(buttons.length).toBe(5);
+    for (const button of buttons) {
+      expect(button.x).toBeGreaterThan(VILLA_ELEVATOR.carMaxX - 0.4);
+      expect(button.x).toBeLessThan(VILLA_ELEVATOR.carMaxX);
+      expect(button.z).toBeGreaterThan(VILLA_ELEVATOR.carMaxZ - 0.3);
+      expect(button.z).toBeLessThan(VILLA_ELEVATOR.carMaxZ);
+    }
+  });
   it.each([0, 1, 2])('blocks every landing except fully open aligned floor %i', floor => {
     const gates = createVillaElevatorColliders();
     for (const phase of ['closed', 'opening', 'open', 'closing', 'moving'] as const) {
@@ -240,8 +265,8 @@ describe('Villa elevator support and safety gates', () => {
   it('updates independent collider sets without sharing mutable gate objects', () => {
     const a = createVillaElevatorColliders(), b = createVillaElevatorColliders();
     a.update(atFloor(0, true));
-    expect(villaCollides({ x: 4.55, y: 0, z: -4.6 }, a.colliders)).toBe(false);
-    expect(villaCollides({ x: 4.55, y: 0, z: -4.6 }, b.colliders)).toBe(true);
+    expect(villaCollides({ x: 4.95, y: 0, z: -4.6 }, a.colliders)).toBe(false);
+    expect(villaCollides({ x: 4.95, y: 0, z: -4.6 }, b.colliders)).toBe(true);
   });
   it('keeps the mutable cabin ceiling attached between floors and rejects head penetration', () => {
     const gates = createVillaElevatorColliders();
@@ -250,40 +275,40 @@ describe('Villa elevator support and safety gates', () => {
     for (const y of [0, 1.8, 3.6, 5.4, 7.2]) {
       gates.update({ ...createVillaElevator(), y });
       expect(ceiling.minY).toBeCloseTo(y + 2.3); expect(ceiling.maxY).toBeCloseTo(y + 2.48);
-      expect(villaCollides({ x: 4.55, y, z: -5.8 }, gates.colliders, 1.75)).toBe(false);
-      expect(villaCollides({ x: 4.55, y: y + .5, z: -5.8 }, gates.colliders, 1.75)).toBe(false);
-      expect(villaCollides({ x: 4.55, y: y + .65, z: -5.8 }, gates.colliders, 1.75)).toBe(true);
+      expect(villaCollides({ x: 4.95, y, z: -5.8 }, gates.colliders, 1.75)).toBe(false);
+      expect(villaCollides({ x: 4.95, y: y + .5, z: -5.8 }, gates.colliders, 1.75)).toBe(false);
+      expect(villaCollides({ x: 4.95, y: y + .65, z: -5.8 }, gates.colliders, 1.75)).toBe(true);
     }
     const independent = createVillaElevatorColliders();
-    expect(villaCollides({ x: 4.55, y: .65, z: -5.8 }, independent.colliders, 1.75)).toBe(true);
-    expect(villaCollides({ x: 4.55, y: .65, z: -5.8 }, gates.colliders, 1.75)).toBe(false);
+    expect(villaCollides({ x: 4.95, y: .65, z: -5.8 }, independent.colliders, 1.75)).toBe(true);
+    expect(villaCollides({ x: 4.95, y: .65, z: -5.8 }, gates.colliders, 1.75)).toBe(false);
   });
   it('removes static support throughout the shaft on all floors and between floors', () => {
-    for (const y of [0, 1.8, 3.6, 5.4, 7.2]) for (const x of [3.55, 4.55, 5.55]) for (const z of [-6.95, -5.8, -4.65]) {
+    for (const y of [0, 1.8, 3.6, 5.4, 7.2]) for (const x of [3.5, 4.95, 6.4]) for (const z of [-6.95, -5.8, -4.65]) {
       expect(villaElevatorShaftContains(x, z)).toBe(true);
       expect(villaSupportAt(x, z, y)).toBeNull();
     }
   });
   it.each([0, 1.8, 3.6, 5.4, 7.2])('supports passengers only at the car at y=%s', y => {
     const state = { ...createVillaElevator(), y };
-    expect(villaElevatorSupportAt(state, 4.55, -5.8, y)).toBe(y);
-    expect(villaElevatorSupportAt(state, 4.55, -5.8, y + .29)).toBe(y);
-    for (const oldY of [y + .31, y - .31, NaN, Infinity]) expect(villaElevatorSupportAt(state, 4.55, -5.8, oldY)).toBeNull();
-    for (const [x, z] of [[3.55, -5.8], [5.55, -5.8], [4.55, -6.91], [4.55, -4.53]]) {
+    expect(villaElevatorSupportAt(state, 4.95, -5.8, y)).toBe(y);
+    expect(villaElevatorSupportAt(state, 4.95, -5.8, y + .29)).toBe(y);
+    for (const oldY of [y + .31, y - .31, NaN, Infinity]) expect(villaElevatorSupportAt(state, 4.95, -5.8, oldY)).toBeNull();
+    for (const [x, z] of [[3.5, -5.8], [6.4, -5.8], [4.95, -6.91], [4.95, -4.53]]) {
       expect(villaElevatorSupportAt(state, x, z, y)).toBeNull();
     }
     for (const floorY of floors) if (Math.abs(floorY - y) > .3) {
-      expect(world(state).support(4.55, -5.8, floorY)).toBeNull();
+      expect(world(state).support(4.95, -5.8, floorY)).toBeNull();
     }
-    expect(villaElevatorCabinContains({ x: 4.55, y, z: -5.8 }, state)).toBe(true);
-    expect(villaElevatorCabinContains({ x: 4.55, y: y + .3, z: -5.8 }, state)).toBe(false);
+    expect(villaElevatorCabinContains({ x: 4.95, y, z: -5.8 }, state)).toBe(true);
+    expect(villaElevatorCabinContains({ x: 4.95, y: y + .3, z: -5.8 }, state)).toBe(false);
   });
   it('detects a doorway footprint but not a rider safely inside or on another landing', () => {
     const state = atFloor(1, true);
-    for (const [x, z] of [[4.55, -4.6], [5.35, -4.8], [3.75, -4.4]]) {
+    for (const [x, z] of [[4.95, -4.6], [5.75, -4.8], [4.15, -4.4]]) {
       expect(villaElevatorDoorwayObstructed({ x, y: floors[1], z }, state)).toBe(true);
     }
-    for (const p of [{ x: 4.55, y: floors[1], z: -5.8 }, { x: 5.55, y: floors[1], z: -4.6 }, { x: 4.55, y: 0, z: -4.6 }]) {
+    for (const p of [{ x: 4.95, y: floors[1], z: -5.8 }, { x: 6.15, y: floors[1], z: -4.6 }, { x: 4.95, y: 0, z: -4.6 }]) {
       expect(villaElevatorDoorwayObstructed(p, state)).toBe(false);
     }
   });
@@ -363,10 +388,10 @@ describe('Villa elevator car door buttons and manual floor panel', () => {
 describe('Villa elevator physical world integration', () => {
   it.each([0, 1, 2])('walks both ways through open floor %i and stops at its closed portal', floor => {
     const state = atFloor(floor, true), y = floors[floor];
-    const start = { x: 4.55, y, z: -3.8 };
-    const inside = walk(state, start, [[4.55, -5.8]]);
+    const start = { x: 4.95, y, z: -3.8 };
+    const inside = walk(state, start, [[4.95, -5.8]]);
     expect(inside.y).toBe(y);
-    expect(walk(state, inside, [[4.55, -3.8]])).toEqual(start);
+    expect(walk(state, inside, [[4.95, -3.8]])).toEqual(start);
     const w = world(atFloor(floor));
     const stopped = w.move(start, 0, -2);
     expect(stopped.z).toBeGreaterThanOrEqual(VILLA_ELEVATOR.carMaxZ + PLAYER_RADIUS - 1e-8);
@@ -376,7 +401,7 @@ describe('Villa elevator physical world integration', () => {
     expect(withoutCarSupport.z).toBeGreaterThan(VILLA_ELEVATOR.frontZ);
   });
   it.each([0, 1, 2])('does not tunnel through floor %i gates or the open cabin rear at high speed', floor => {
-    const start = { x: 4.55, y: floors[floor], z: -3.8 };
+    const start = { x: 4.95, y: floors[floor], z: -3.8 };
     for (const carFloor of [0, 1, 2]) {
       const w = world(atFloor(carFloor));
       const stopped = w.move(start, 0, -50);
@@ -390,7 +415,7 @@ describe('Villa elevator physical world integration', () => {
     expect(villaCollides(inside, open.colliders)).toBe(false);
   });
   it.each([0, 1, 2])('preserves both narrow bypass routes around the shaft on floor %i', floor => {
-    for (const x of [-1.5, 6.0]) {
+    for (const x of [-1.5, 6.9]) {
       const start = { x, y: floors[floor], z: -4.3 };
       const end = walk(atFloor(0), start, [[x, -8]]);
       expect(end.y).toBe(start.y);
@@ -419,6 +444,6 @@ describe('Villa elevator physical world integration', () => {
       expect(overlapX > 1e-8 && overlapZ > 1e-8, `slab at (${slab.x}, ${slab.z}) overlaps shaft`).toBe(false);
     }
     const covers = (x: number, z: number) => slabs.some(b => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
-    for (const [x, z] of [[-1.5, -6.3], [6.0, -6.3], [3.275, -6.3], [4.55, -3.0], [4.55, -8]]) expect(covers(x, z)).toBe(true);
+    for (const [x, z] of [[-1.5, -6.3], [6.9, -6.3], [3.275, -6.3], [4.95, -3.0], [4.95, -8]]) expect(covers(x, z)).toBe(true);
   });
 });

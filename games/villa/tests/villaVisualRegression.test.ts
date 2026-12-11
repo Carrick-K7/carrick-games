@@ -6,7 +6,7 @@ import { createVillaDriving, villaCarAnchors } from '../src/villaDriving.js';
 import { furnishVilla } from '../src/villaFurnishings.js';
 import { createVillaHomeModel } from '../src/villaHomeModel.js';
 import { advanceVillaHome, createVillaHome, setVillaRoomLight, setVillaTimeOfDay } from '../src/villaHome.js';
-import { VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT } from '../src/villaEstateLayout.js';
+import { VILLA_ESTATE_BOUNDS, VILLA_ESTATE_HEDGE_SITES, VILLA_GARAGE_EXTENT } from '../src/villaEstateLayout.js';
 import { VILLA_BLOCKS } from '../src/villaWorld.js';
 import { plantRay, plantSection } from './villaHedgeProbes.js';
 import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH } from '../src/villaEstateLayout';
@@ -85,8 +85,12 @@ describe('Villa observed visual regression geometry', () => {
       triangleCount++; if (garage.intersectsTriangle(triangle)) intrusions++;
     });
     expect(triangleCount).toBeGreaterThan(1000); expect(intrusions).toBe(0);
-    for (const x of [WEST.outer - .55, VILLA_ESTATE_BOUNDS.maxX - 1.15]) for (let i = 0; i < 14; i++) {
-      const z = -12 + i * 2.45, parcel = plantSection(foliage,x,z);
+    const hedgeSites = [
+      ...Array.from({ length: 14 }, (_, i) => ({ x: WEST.outer - .55, z: -12 + i * 2.45 })),
+      ...VILLA_ESTATE_HEDGE_SITES.map(site => ({ x: site.x, z: site.z })),
+    ];
+    for (const site of hedgeSites) {
+      const { x, z } = site, parcel = plantSection(foliage,x,z);
       try {
         // Test the crown's occupied AREA, including visible holes; an exact
         // centre line may pass between cut leaves. Reject bare axes and shells.
@@ -103,7 +107,7 @@ describe('Villa observed visual regression geometry', () => {
         }
       } finally { parcel.forEach(mesh=>mesh.geometry.dispose()); }
     }
-  });
+  }, 30_000);
 
   it('places a substantial switched emissive roof band outside real fascia triangles while keeping exactly six unshadowed lights', () => {
     const root = scene(), home = createVillaHome(), model = createVillaHomeModel(root), roof = model.glow('terrace');

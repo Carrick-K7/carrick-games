@@ -3,8 +3,8 @@
 export const retreatViews = [
   ['studio-picture-window',8.65,0,5.58,9.45,12.8,.025],
   ['tea-room-salon',-16.34,0,-12.64,-19.20,-16.35,-.14],
-  ['pavilion-arrival',53.1,0,-14.45,49.6,-25.3,.17],
-  ['pavilion-playing-floor',54.45,0,-23.47,38.8,-23.47,.045],
+  ['pavilion-arrival',-9.60,0,-19.05,-13.20,-20.35,.17],
+  ['pavilion-playing-floor',-13.35,0,-23.47,-29.00,-23.47,.045],
   ['brook-fish-bridge',1.87,.08,-37.84,4.5,-37.17,-.67],
   ['brook-pine-path',-6.6,0,-49.1,-17,-50,.025],
   ['alpenglow-north-bank',-3.5,0,-52.4,-78,-440,.12],

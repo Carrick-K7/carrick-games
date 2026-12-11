@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
-import { millSection, slabFaces } from './villaArchitecturalStock.js';
+import { millSection, slabFaces, type Section } from './villaArchitecturalStock.js';
 import { cutInteriorFloor, type FloorTrade } from './villaInteriorFlooring.js';
 import { insideOccupiedFabric } from './villaMillFinish.js';
 import { finishTexture, sample01 } from './villaWeatheredFinish.js';
-import type { VillaBlock } from './villaWorld.js';
+import { VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_ROOMS, villaRoomAt, type VillaBlock } from './villaWorld.js';
 import { BATH_DOOR_IDS, bathHallPlate } from './villaBathDoorLayout.js';
 
 function ordered(name:string,pigment:string,role:'oak'|'limestone'|'plaster',tint:string,r:number,vertex=false){
@@ -28,6 +28,31 @@ export function roomFinishes(){
     reveals:villaMaterial('#726b61',.91), tile:villaMaterial('#c5d1c1',.32),ceramicJoint:villaMaterial('#b9b6a7',.91)};
 }
 export type RoomFinishes=ReturnType<typeof roomFinishes>;
+/** Room colour travels as a pure vertex tint: no new swatch, no extra byte and
+ *  no extra draw call, while the plaster role still binds the same finish. A warm
+ *  living room, a soft bedroom, a cool wet room and a dark cinema must not read
+ *  as one undifferentiated white box. */
+export type InteriorTint = readonly [number, number, number];
+const NEUTRAL_TINT: InteriorTint = [1, 1, 1];
+const ROOM_TINT: Record<string, InteriorTint> = {
+  'living': [1.030, 1.000, .948], 'east-lounge': [1.026, 1.000, .952],
+  'kitchen': [1.014, 1.000, .980], 'tea-room': [1.004, .994, .970],
+  'master': [1.004, .970, .966], 'guest': [1.004, .970, .966],
+  'wardrobe': [1.002, .988, .978], 'ensuite': [.962, .992, 1.020],
+  'bath': [1, 1, 1], 'cinema': [1, 1, 1],
+  'gaming': [.972, .982, 1.004], 'snooker': [1.002, .994, .984],
+  'gym': [.992, 1.000, 1.000], 'utility': [.996, 1.000, .996],
+  'study': [1.000, .992, .970], 'reading-hall': [1.000, .982, .958],
+  'massage': [1.000, .986, .972], 'gallery': [1.020, 1.000, .960],
+};
+/** The room that owns this point, and its paint. A soffit is the same room one
+ *  step quieter, so the ceiling never reads as a second, colder plane. */
+export function roomTint(x:number, y:number, z:number, kind:'wall'|'ceiling'='wall'): InteriorTint {
+  const base = ROOM_TINT[villaRoomAt({x,y,z}).id] ?? NEUTRAL_TINT;
+  return kind === 'ceiling'
+    ? [1 + (base[0]-1)*.45, 1 + (base[1]-1)*.45, 1 + (base[2]-1)*.45]
+    : base;
+}
 export function putInteriorFloor(b:VillaModelBuilder,v:VillaBlock,top:number,m:RoomFinishes){
   for(const {trade,geometry} of cutInteriorFloor(v,top)){if(geometry.getAttribute('position').count)b.geometry(geometry,m.floor[trade]);else geometry.dispose();}
 }
@@ -40,7 +65,9 @@ export function faceInteriorWalls(b:VillaModelBuilder,v:VillaBlock,m:RoomFinishe
     const a=indices[i]!,nx=n.getX(a),ny=n.getY(a),nz=n.getZ(a),x=v.x+nx*(v.w/2+.016),y=v.y+ny*(v.h/2+.016),z=v.z+nz*(v.d/2+.016);
     const interior=insideOccupiedFabric(x,y,z);(interior?inside:outside).push(...indices.slice(i,i+6));if(!interior)continue;
     const cinema=x>=17&&y<3.55&&z< -9,wet=y>=3.60&&x>8&&x<17&&z<1&&z> -9;
-    const color=cinema?[.43,.46,.45]:wet?[.91,.95,.95]:[1,.99,.974];
+    const base=cinema?[.43,.46,.45]:wet?[.91,.95,.95]:[1,.99,.974];
+    const tint=roomTint(x,y,z,'wall');
+    const color=[base[0]*tint[0],base[1]*tint[1],base[2]*tint[2]];
     for(const j of new Set(indices.slice(i,i+6))){uv.setXY(j,uv.getX(j)*2.5,uv.getY(j)*2.5);tints.set(color,j*3);}
   }
   if(inside.length){const g=geometry.clone();g.clearGroups();g.setIndex(inside);g.setAttribute('color',new THREE.BufferAttribute(tints,3));b.geometry(g,m.wall);}
@@ -60,6 +87,139 @@ export function wetWallPanel(w:number,h:number){
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.computeVertexNormals();return g;
 }
+/** The real ceiling build-up: the soffit drops 100 mm below the slab, every
+ *  room keeps its own colour, and a moulded cornice closes the junction so the
+ *  wall head is no longer one hard line against a raw slab. */
+export const VILLA_CEILING_DROP = .10;
+/** One cornice section, measured from the wall face into the room: a flat
+ *  soffit band, a coved throat and a short return into the wall. */
+const CORNICE_SECTION: Section = [[-.006,0],[.120,0],[.120,.014],[.104,.028],[.082,.044],[.050,.060],[.018,.074],[-.006,.082]];
+export interface VillaWallRun { axis:'x'|'z'; fixed:number; base:number; from:number; to:number }
+
+/** Full-height plaster walls, grouped per line and continued across their own
+ *  openings: a cornice runs over a door head, it does not stop at the jamb. */
+export function villaWallRuns(): VillaWallRun[] {
+  const lines=new Map<string,{axis:'x'|'z';fixed:number;base:number;spans:{from:number;to:number}[]}>();
+  for(const v of VILLA_BLOCKS){
+    if(v.material!=='plaster'||!v.solid||v.h<3.39||v.y>=7)continue;
+    const alongX=Math.abs(v.d-.22)<1e-6, alongZ=Math.abs(v.w-.22)<1e-6;
+    if(!alongX&&!alongZ)continue;
+    const axis=alongX?'x':'z', fixed=alongX?v.z:v.x;
+    const from=alongX?v.x-v.w/2:v.z-v.d/2, to=alongX?v.x+v.w/2:v.z+v.d/2;
+    const base=v.y-v.h/2, key=base+'|'+axis+'|'+fixed.toFixed(4);
+    const line=lines.get(key)??{axis,fixed,base,spans:[]};
+    line.spans.push({from,to});lines.set(key,line);
+  }
+  const runs:VillaWallRun[]=[];
+  for(const line of lines.values()){
+    line.spans.sort((a,b)=>a.from-b.from);
+    let current=line.spans[0]!;
+    for(const span of line.spans.slice(1)){
+      const bridged=VILLA_OPENING_SCHEDULE.some(o=>o.axis===line.axis&&Math.abs(o.base-line.base)<1e-6
+        &&Math.abs(o.fixed-line.fixed)<1e-6&&o.from<=current.to+.06&&o.to>=span.from-.06);
+      if(bridged){current={from:current.from,to:span.to};continue;}
+      runs.push({axis:line.axis,fixed:line.fixed,base:line.base,from:current.from,to:current.to});
+      current=span;
+    }
+    runs.push({axis:line.axis,fixed:line.fixed,base:line.base,from:current.from,to:current.to});
+  }
+  return runs;
+}
+/** The dropped ceiling plane of one storey, cut on every room boundary so a
+ *  single cell never mixes two rooms' colour. */
+function ceilingFields(base:number,runs:VillaWallRun[]){
+  const fields:{x0:number;x1:number;z0:number;z1:number;y:number}[]=[];
+  for(const v of VILLA_BLOCKS){
+    if(v.assembly!=='storey-slab')continue;
+    const soffit=v.y-v.h/2;
+    if(Math.abs(soffit-3.4-base)>1e-6)continue;
+    let x0=v.x-v.w/2,x1=v.x+v.w/2,z0=v.z-v.d/2,z1=v.z+v.d/2;
+    const wall=(axis:'x'|'z',fixed:number,from:number,to:number)=>runs.find(r=>r.axis===axis
+      &&Math.abs(r.base-base)<1e-6&&Math.abs(r.fixed-fixed)<1e-6&&r.from<to&&r.to>from);
+    const west=wall('z',x0+.2,z0,z1); if(west)x0=west.fixed;
+    const east=wall('z',x1-.2,z0,z1); if(east)x1=east.fixed;
+    const north=wall('x',z0+.2,x0,x1); if(north)z0=north.fixed;
+    const south=wall('x',z1-.2,x0,x1); if(south)z1=south.fixed;
+    if(x1-x0<.02||z1-z0<.02)continue;
+    const y=soffit-VILLA_CEILING_DROP, floor=Math.round(base/3.6);
+    const cutX=new Set<number>([x0,x1]), cutZ=new Set<number>([z0,z1]);
+    for(const room of VILLA_ROOMS){
+      if(room.floor!==floor)continue;
+      for(const c of [room.minX,room.maxX]) if(c>x0&&c<x1)cutX.add(c);
+      for(const c of [room.minZ,room.maxZ]) if(c>z0&&c<z1)cutZ.add(c);
+    }
+    const xs=[...cutX].sort((a,b)=>a-b), zs=[...cutZ].sort((a,b)=>a-b);
+    for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
+      const ax=xs[i]!,bx=xs[i+1]!,az=zs[j]!,bz=zs[j+1]!;
+      if(bx-ax<.01||bz-az<.01)continue;
+      fields.push({x0:ax,x1:bx,z0:az,z1:bz,y});
+    }
+  }
+  return fields;
+}
+/** One batch merges only like attributes: a finish that carries a vertex
+ *  tint needs the colour channel on every piece that joins it. */
+export function tintGeometry(geometry:THREE.BufferGeometry,tint:InteriorTint):THREE.BufferGeometry{
+  if(geometry.getAttribute('color'))return geometry;
+  const count=geometry.getAttribute('position').count;
+  const rgb=new Float32Array(count*3);
+  for(let i=0;i<count;i++){rgb[i*3]=tint[0];rgb[i*3+1]=tint[1];rgb[i*3+2]=tint[2];}
+  geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+  return geometry;
+}
+/** Build the dropped ceiling and the cornice that closes it. The slab soffit
+ *  stays as the plenum backing; nothing is drawn twice in the same place. */
+export function fitCeiling(b:VillaModelBuilder,m:RoomFinishes){
+  const runs=villaWallRuns();
+  for(const base of [0,3.6]){
+    for(const f of ceilingFields(base,runs)){
+      const tint=roomTint((f.x0+f.x1)/2,f.y,(f.z0+f.z1)/2,'ceiling');
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute([f.x0,f.y,f.z0, f.x1,f.y,f.z0, f.x1,f.y,f.z1, f.x0,f.y,f.z1],3));
+      g.setAttribute('normal',new THREE.Float32BufferAttribute([0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0],3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute([f.x0/2.5,f.z0/2.5, f.x1/2.5,f.z0/2.5, f.x1/2.5,f.z1/2.5, f.x0/2.5,f.z1/2.5],2));
+      g.setAttribute('color',new THREE.Float32BufferAttribute([...tint,...tint,...tint,...tint],3));
+      g.setIndex([0,1,2,0,2,3]);
+      b.geometry(g,m.ceiling);
+    }
+  }
+  for(const run of runs){
+    const length=run.to-run.from;
+    if(length<.05)continue;
+    // The garage is a workshop, not a finished room: no cornice under its roof slab.
+    if(run.axis==='x'?(run.fixed<-18.31||run.fixed>9.11):(run.fixed<-24.31||run.fixed>28.31))continue;
+    const ceilingY=run.base+3.4-VILLA_CEILING_DROP, mid=(run.from+run.to)/2;
+    for(const side of [-1,1]){
+      const face=run.fixed+side*.11;
+      const probe=run.axis==='x'?{x:mid,y:run.base+1.7,z:face+side*.016}:{x:face+side*.016,y:run.base+1.7,z:mid};
+      if(!insideOccupiedFabric(probe.x,probe.y,probe.z))continue;
+      const section=CORNICE_SECTION.map(([d,h])=>[side*d,h] as [number,number]);
+      const g=millSection(run.axis,length,section);
+      const tint=roomTint(run.axis==='x'?mid:face,run.base+1.7,run.axis==='x'?face:mid,'wall');
+      b.geometry(tintGeometry(g,tint),m.ceiling,run.axis==='x'?[mid,ceilingY-.002,face]:[face,ceilingY-.002,mid]);
+    }
+  }
+}
+/** Wainscot runs on the room side of a wall. Each run stops short of every
+ *  opening, so no dado crosses a window, a door or its approach. */
+const DADO_RUNS: readonly {x:number;y:number;z:number;w:number;h:number;yaw:number}[] = [
+  // ground floor
+  {x:-13.10, y:.007, z:8.878, w:2.20, h:1.15, yaw:Math.PI},   // living room, south pier
+  {x:-3.00, y:.007, z:8.878, w:3.00, h:1.15, yaw:Math.PI},     // living room, south pier (full solid band to the hall door)
+  // The living room's west wall carries a real pool-garden door and two
+  // windows: no continuous dado band survives there, so the run moved to the
+  // south wall's west return, which meets the west return at the corner.
+  {x:-23.63, y:.007, z:8.878, w:0.86, h:1.15, yaw:Math.PI},   // living room, south wall, west return
+  {x:-24.088, y:.007, z:8.50, w:1.00, h:1.15, yaw:Math.PI/2},  // living room, west return
+  {x:-11.500, y:.007, z:-8.878, w:5.60, h:1.15, yaw:0},       // dining, north wall (dining side), clear of the tea room's switch return
+  // first floor
+  {x:-12.50, y:3.607, z:-18.078, w:3.00, h:1.15, yaw:0},       // guest room, north wall
+  {x:12.50, y:3.607, z:-9.122, w:9.00, h:1.15, yaw:Math.PI},   // study, south wall
+  {x:18.25, y:3.607, z:8.878, w:2.50, h:1.15, yaw:Math.PI},    // reading hall, south wall
+  {x:17.122, y:3.607, z:8.25, w:1.50, h:1.15, yaw:Math.PI/2},  // reading hall, west return
+  {x:2.50, y:3.607, z:-18.078, w:11.00, h:1.20, yaw:0},        // gallery, north wall
+  {x:16.00, y:3.607, z:8.878, w:2.00, h:1.15, yaw:Math.PI},    // gallery, south wall
+];
 /** No wall cells across a window, threshold, hinge sweep or switch. Real lining and
  * rails only at the backs of installed furniture; the eastern empty hall stays empty. */
 export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
@@ -83,8 +243,9 @@ export function fitRoomLining(b:VillaModelBuilder,m:RoomFinishes){
     }
     b.geometry(millSection('x',w+.042,[[-.003,-.037],[.028,-.037],[.030,-.030],[.043,-.020],[.045,-.008],[.042,0],[-.003,0]]),m.rail,[0,h+.016,.000]);
   });
-  dado(-17.75,3.607,.123,6.54,1.27,0);       // head of master bed, not its window wall
+  dado(-18.49,3.607,.123,5.06,1.27,0);       // head of master bed, stopping short of the fitted wardrobe
   dado(-10.50,3.607,-9.125,7.32,1.12,Math.PI); // quiet guest sitting area
+  for(const run of DADO_RUNS)dado(run.x,run.y,run.z,run.w,run.h,run.yaw);
   // Standard socket/switch faces are 86mm, not switches big enough to live on the floor.
   // Stations are held to solid doorway returns rather than floating by an approximate room centre.
   const switchFace=(x:number,y:number,z:number,yaw:number)=>b.at(x,y,z,yaw,()=>{

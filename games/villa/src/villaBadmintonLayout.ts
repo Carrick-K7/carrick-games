@@ -1,13 +1,20 @@
 import type { VillaCollider, VillaPosition } from './villaWorld.js';
 
-// +X runs down the court; +Z is the garden/garage side. All physical input,
-// rendered stock, floor/grass cuts and rain shelter use this one surveyed datum.
-const bounds = { minX: 37.30, maxX: 56.70, minZ: -29.05, maxZ: -17.90 } as const;
+// +X runs down the court; +Z is the house side. All physical input, rendered
+// stock, floor/grass cuts and rain shelter use this one surveyed datum.
+// The hall stands on the north lawn between the house's north wall and the
+// stream's south bank, west of the brook walk, so the enlarged garage can take
+// the whole north-east ground. The porch opens on the alley that runs along
+// the house's north wall to the north door.
+const bounds = { minX: -30.50, maxX: -11.10, minZ: -31.50, maxZ: -20.35 } as const;
 const centre = { x: (bounds.minX + bounds.maxX) / 2, y: 0, z: (bounds.minZ + bounds.maxZ) / 2 };
-const entrance = { x: 54.60, y: 0, z: bounds.maxZ };
+const entrance = { x: centre.x + 7.60, y: 0, z: bounds.maxZ };
 const point = (u: number, y: number, v: number) => ({ x: centre.x + u, y, z: centre.z + v });
 export const VILLA_BADMINTON = {
-  bounds, centre, entrance, landing: { minX: 53.1, maxX: 56.1, minZ: bounds.maxZ, maxZ: -16.55 },
+  bounds, centre, entrance,
+  // The covered threshold in front of the door: 3 m wide, 1.35 m deep, always
+  // derived from the wall it stands against.
+  landing: { minX: entrance.x - 1.5, maxX: entrance.x + 1.5, minZ: bounds.maxZ, maxZ: bounds.maxZ + 1.35 },
   wall: .24, doorWidth: 2.52, doorHeight: 2.84,
   roof: { minX: bounds.minX - .40, maxX: bounds.maxX + .40, minZ: bounds.minZ - .38, maxZ: bounds.maxZ + .38 },
   roofTop: 9.68, roofPitch: .13, clearHeight: 8.23,

@@ -4,6 +4,7 @@ import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as N
 import { VILLA_AQUARIUM, VILLA_RELAX_SEATS, villaRelaxSeat, resolveVillaSeatPosition } from './villaSeating.js';
 import {VILLA_BADMINTON, villaBadmintonContains} from './villaBadmintonLayout.js';
 import {VILLA_TEA_ROOM_HOTSPOTS} from './villaTeaRoom.js';
+import {VILLA_WEAPON_RACK_HOTSPOT} from './villaWeaponRack.js';
 import { VILLA_LANDING_LIBRARY_HOTSPOTS, isLandingShelfId, landingShelfReachable, type LandingShelfId } from './villaLandingLibraryData.js';
 import { BATH_DOOR_IDS, BATH_USE_REACH, VILLA_BATH_DOOR_DIMENSIONS, VILLA_BATH_OPENINGS } from './villaBathDoorLayout.js';
 import { VILLA_TEA_BAR } from './villaLivingLayout.js';
@@ -37,6 +38,10 @@ export interface VillaRoom {
 }
 export interface VillaRamp {
   minX: number; maxX: number; startZ: number; endZ: number; bottom: number; top: number; base: number;
+  /** Which end of the flight meets a half-landing: the landing's own level is
+   *  the height at that end, so a branch flight may leave a landing northward
+   *  and still bear on its 160 mm boxed ledge. */
+  turn?: 'start' | 'end';
 }
 export const STOREY = 3.6;
 export const EYE_HEIGHT = 1.65;
@@ -47,12 +52,28 @@ export const VILLA_ENTRANCE: VillaPosition = { x: 0, y: 0, z: 11.5 };
 /** The staircase and the lift swapped places: the stairwell now occupies the
  * former shaft footprint (shifted west, same 3.95 x 7.5 size) and the lift
  * shaft sits in the north end of the former stairwell. */
-export const STAIR_HOLE = { minX: -0.85, maxX: 3.1, minZ: -7, maxZ: 0.5 };
+export const STAIR_HOLE = { minX: -0.85, maxX: 3.1, minZ: -12.9, maxZ: 0.5 };
 export { POOL } from './villaEstateLayout.js';
-export const VILLA_RAMPS: VillaRamp[] = [0, STOREY].flatMap(base => [
-  { minX: -0.7, maxX: 1.08, startZ: 0.5, endZ: -5.5, bottom: base, top: base + 1.8, base },
-  { minX: 1.32, maxX: 3.1, startZ: -5.5, endZ: 0.5, bottom: base + 1.8, top: base + STOREY, base },
-]);
+export const VILLA_RAMPS: VillaRamp[] = [
+  // The original two-module stair: up the west side, across the half-landing,
+  // back down the east side.
+  { minX: -0.7, maxX: 1.08, startZ: 0.5, endZ: -5.5, bottom: 0, top: 1.8, base: 0, turn: 'end' },
+  { minX: 1.32, maxX: 3.1, startZ: -5.5, endZ: 0.5, bottom: 1.8, top: 3.6, base: 0, turn: 'start' },
+  { minX: -0.7, maxX: 1.08, startZ: 0.5, endZ: -5.5, bottom: 3.6, top: 5.4, base: 3.6, turn: 'end' },
+  { minX: 1.32, maxX: 3.1, startZ: -5.5, endZ: 0.5, bottom: 5.4, top: 7.2, base: 3.6, turn: 'start' },
+];
+/** The four-way branch: two more flights leave each half-landing to the north.
+ *  The west one climbs to the storey above, the east one descends to the storey
+ *  below, so every landing now opens north as well as south. They keep their
+ *  own list so the original stair's continuous handrail is never broken. */
+export const VILLA_NORTH_RAMPS: VillaRamp[] = [
+  { minX: 1.32, maxX: 3.1, startZ: -12.9, endZ: -6.9, bottom: 0, top: 1.8, base: 0, turn: 'end' },
+  { minX: -0.7, maxX: 1.08, startZ: -6.9, endZ: -12.9, bottom: 1.8, top: 3.6, base: 0, turn: 'start' },
+  { minX: 1.32, maxX: 3.1, startZ: -12.9, endZ: -6.9, bottom: 3.6, top: 5.4, base: 3.6, turn: 'end' },
+  { minX: -0.7, maxX: 1.08, startZ: -6.9, endZ: -12.9, bottom: 5.4, top: 7.2, base: 3.6, turn: 'start' },
+];
+/** Every flight the house owns, in walking order. */
+export const VILLA_ALL_RAMPS: readonly VillaRamp[] = [...VILLA_RAMPS, ...VILLA_NORTH_RAMPS];
 /** Riser and cap levels within one module. bodyBottom is the foot of the
  * riser, not head clearance under the entire flight (see stairSoffitY). */
 export const STAIR_FINISH_THICKNESS = STAIR_JOINERY.oakThickness;
@@ -187,7 +208,11 @@ wall('z', EAST.inner, NORTH.inner, SOUTH.inner, STOREY, [{ from: -8, to: -2 }, {
 // one door per west room, and a wide opening onto the stair hall.
 wall('z', -4, NORTH.inner, SOUTH.inner, STOREY, [
   { from: -16.5, to: -13.5, door: true }, { from: -4.8, to: -2.5, door: true }, { from: 1.5, to: 3.8, door: true }]);
-wall('x', 0, WEST.inner, -4, STOREY);
+// The primary suite is one room again: the master bedroom opens straight
+// into the ensuite through a real 1.5 m cased doorway. The opening sits in the
+// only clear band of the ensuite's south wall (x=-10.6..-9.1, between the WC
+// and the towel console), so both sides keep a full 1.2 m approach depth.
+wall('x', 0, WEST.inner, -4, STOREY, [{ from: -10.6, to: -9.1, door: true }]);
 // After the room swap this z=-9 wall joins the guest bedroom (north) with the
 // dressing room (south-west): guests reach the wardrobe directly.
 wall('x', -9, WEST.inner, -4, STOREY, [{ from: -19, to: -15, door: true }]);
@@ -222,17 +247,17 @@ for (const y of [STOREY, STOREY * 2]) {
   // while STAIR_HOLE.minX is -0.85 left a 15 cm slit down the full depth of the
   // upper storeys, which read as a seam in the floor.
   add(-12.6, cy, -4.6, 23.6, 0.2, 27.6, finish, false, 'storey-slab');
-  add(1.15, cy, -12.7, 3.9, 0.2, 11.4, finish, false, 'storey-slab');
+  add(1.15, cy, -15.65, 3.9, 0.2, 5.5, finish, false, 'storey-slab');
   add(1.15, cy, 4.85, 3.9, 0.2, 8.7, finish, false, 'storey-slab');
   add(3.275, cy, -4.6, 0.35, 0.2, 27.6, finish, false, 'storey-slab');
-  add(4.55, cy, -12.7, 2.2, 0.2, 11.4, finish, false, 'storey-slab');
-  add(4.55, cy, 2.3, 2.2, 0.2, 13.8, finish, false, 'storey-slab');
-  add(17.025, cy, -4.6, 22.75, 0.2, 27.6, finish, false, 'storey-slab');
+  add(4.95, cy, -12.7, 3.0, 0.2, 11.4, finish, false, 'storey-slab');
+  add(4.95, cy, 2.3, 3.0, 0.2, 13.8, finish, false, 'storey-slab');
+  add(17.425, cy, -4.6, 21.95, 0.2, 27.6, finish, false, 'storey-slab');
 }
 add(-10.475, -0.13, -4.6, 27.85, 0.26, 27.6, 'oak', false, 'ground-slab');
-add(17.025, -0.13, -4.6, 22.75, 0.26, 27.6, 'oak', false, 'ground-slab');
-add(4.55, -0.13, -12.7, 2.2, 0.26, 11.4, 'oak', false, 'ground-slab');
-add(4.55, -0.13, 2.3, 2.2, 0.26, 13.8, 'oak', false, 'ground-slab');
+add(17.425, -0.13, -4.6, 21.95, 0.26, 27.6, 'oak', false, 'ground-slab');
+add(4.95, -0.13, -12.7, 3.0, 0.26, 11.4, 'oak', false, 'ground-slab');
+add(4.95, -0.13, 2.3, 3.0, 0.26, 13.8, 'oak', false, 'ground-slab');
 add(-5, STOREY - 0.1, 10.25, 13, 0.2, 2.5, 'stone', false, 'balcony-slab');
 // Layered fascia and timber accent fins make a composed modern exterior.
 for (const y of [3.42, 7.02]) {
@@ -244,14 +269,17 @@ for (const y of [3.42, 7.02]) {
 for (let x = -2.65; x <= -1.65; x += 0.16) add(x, 3.5, 9.17, 0.07, 6.9, 0.14, 'oak', false, 'fin');
 add(0, 2.94, 10, 3.8, 0.14, 2.2, 'oak', false, 'canopy');
 // Third-storey glazed stair pavilion; both stairs open onto the terrace at the front.
-wall('z', -1.15, -7.35, 1.25, 7.2, [{ from: -6.9, to: 0.9 }]);
-wall('z', 3.27, -7.35, 1.25, 7.2, [{ from: -6.9, to: 0.9 }]);
-wall('x', -7.35, -1.15, 3.27, 7.2, [{ from: -0.8, to: 2.92 }]);
+wall('z', -1.15, -14.3, 1.25, 7.2, [{ from: -12.7, to: 0.9 }]);
+wall('z', 3.27, -14.3, 1.25, 7.2, [{ from: -12.7, to: 0.9 }]);
+// The north wall stands 1.29 m clear of the north branch's top landing, so the
+// climber steps onto a real platform instead of a 0.19 m slot, and the opening
+// aligned with that flight (x=-0.70..1.08) is a door, not a pane of glass.
+wall('x', -14.3, -1.15, 3.27, 7.2, [{ from: -0.7, to: 1.08, door: true }, { from: 1.28, to: 2.92 }]);
 // The stair hole's NON-walkable half (over the descending flight) keeps its open
 // south edge guarded by a frosted glass balustrade: see through, never step through.
 add(0.165, 7.75, 0.5, 2.07, 1.06, 0.05, 'glass', true);
 add(0.165, 8.315, 0.5, 2.11, 0.05, 0.08, 'bronze', true);
-add(1.06, 10.6, -3.05, 4.82, 0.2, 9.1, 'roof', false);
+add(1.06, 10.6, -6.525, 4.82, 0.2, 16.05, 'roof', false);
 
 /** Rail collision matches the visible handrails and glass guards. */
 export const VILLA_RAILS: VillaCollider[] = [];
@@ -259,7 +287,7 @@ function rail(x: number, z: number, w: number, d: number, y: number, height = 1.
   VILLA_RAILS.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, minY: y, maxY: y + height });
 }
 // Stair guards run along the rising surfaces, including the central divider.
-for (const ramp of VILLA_RAMPS) {
+for (const ramp of VILLA_ALL_RAMPS) {
   for (let i = 0; i < 12; i++) {
     const z = ramp.startZ + (ramp.endZ - ramp.startZ) * (i + 0.5) / 12;
     const y = ramp.bottom + (ramp.top - ramp.bottom) * i / 12;
@@ -270,13 +298,15 @@ for (const ramp of VILLA_RAMPS) {
 for (const base of [0, STOREY]) {
   rail(-0.81, -6.2, 0.09, 1.4, base + 1.8);
   rail(3.21, -6.2, 0.09, 1.4, base + 1.8);
-  rail(1.2, -6.93, 4.05, 0.09, base + 1.8);
+  // The north edge now carries the branch flights: only the divider slot is
+  // left open, and the flights guard their own sides.
+  rail(1.2, -6.93, 0.24, 0.09, base + 1.8);
 }
 // Floor-level guards stop a player stepping sideways into the open stairwell.
 for (const y of [3.6, 7.2]) {
-  rail(-0.87, -3.25, 0.08, 7.5, y);
-  rail(3.27, -3.25, 0.08, 7.5, y);
-  rail(1.2, -7.03, 4.2, 0.08, y);
+  rail(-0.87, -6.2, 0.08, 13.4, y);
+  rail(3.27, -6.2, 0.08, 13.4, y);
+  rail(1.2, -12.93, 0.24, 0.08, y);
   rail(1.2, 0.51, 0.16, 0.12, y);
 }
 // Rooftop and bedroom balcony glass balustrades.
@@ -353,7 +383,7 @@ export function villaSupportAt(x: number, z: number, previousY: number, headHeig
     }
   }
   if (inRect(x, z, { minX: -11.5, maxX: 1.5, minZ: 9, maxZ: 11.5 })) heights.push(STOREY);
-  for (const ramp of VILLA_RAMPS) {
+  for (const ramp of VILLA_ALL_RAMPS) {
     const z0 = Math.min(ramp.startZ,ramp.endZ), z1 = Math.max(ramp.startZ,ramp.endZ);
     if (x >= ramp.minX && x <= ramp.maxX && z >= z0 && z <= z1) heights.push(stairWalkingY(ramp,z));
     const underside = stairLowestOverhead(ramp,x,z,PLAYER_RADIUS);
@@ -423,7 +453,9 @@ export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   { id: 'media', ...VILLA_RACING.media, radius: 1.25, name: 'Screen input: PC / PlayStation / Switch', zh: '大屏信号源：PC / PlayStation / Switch' },
   { id: 'figures', x: 3.1, y: 0, z: 6.45, radius: 1.25, name: 'Original anime figure collection · display lights', zh: '原创动漫美少女手办 · 开关柜灯' },
   { id: 'snooker', x: 9.15, y: 0, z: -.95, radius: 1.1, name: 'Play snooker practice', zh: '开始斯诺克练习' },
-  { id: 'replicas', x: 10.35, y: 0, z: 4.1, radius: 1.15, name: 'Replica collection · display lights', zh: '仿真武器收藏 · 开关柜灯' },
+  // The wall-mounted weapon display replaced the old glass replica cabinet,
+  // so the trigger point follows the rack's own stand-off line.
+  { ...VILLA_WEAPON_RACK_HOTSPOT },
   { id: 'tea', x: -8, y: 0, z: 3.6, name: 'A moment for warm tea', zh: '喝一杯热茶' },
   { id: 'roof', x: -7, y: 7.2, z: 3.4, name: 'Enjoy the rooftop evening', zh: '享受天台晚风' },
   ...BATH_DOOR_IDS.map(which => { const o = VILLA_BATH_OPENINGS[which];

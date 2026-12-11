@@ -18,9 +18,15 @@ export const STAIR_TURN = {
 export function stairWalkingY(r: VillaRamp, z: number) {
   return r.bottom + (r.top - r.bottom) * ((z - r.startZ) / (r.endZ - r.startZ));
 }
+/** Which end of a flight meets a half-landing. */
+export function rampTurn(r: VillaRamp): 'start' | 'end' {
+  return r.turn ?? (r.startZ < r.endZ ? 'start' : 'end');
+}
 export function stairSoffitY(r: VillaRamp, z: number) {
   const t = (z - r.startZ) / (r.endZ - r.startZ);
-  const fromTurn = r.startZ < r.endZ ? t : 1 - t;
+  // The half-landing is at one end: the flight bears on its 160 mm boxed ledge
+  // there and on the 200 mm storey slab at the other.
+  const fromTurn = rampTurn(r) === 'start' ? t : 1 - t;
   return stairWalkingY(r, z) - (STAIR_JOINERY.atTurn + fromTurn * (STAIR_JOINERY.atFloor - STAIR_JOINERY.atTurn));
 }
 

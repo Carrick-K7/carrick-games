@@ -40,6 +40,10 @@ const VILLA_SCENIC_ROAD_SAMPLES: readonly RoadPoint[] = Array.from({ length: 145
 });
 /** Garage driveway, now aligned with the first bay's new x after the garage
  *  moved east with the enlarged house. */
+/** The bay apron in front of the garage's south wall. It reaches from the
+ *  first roller door to the last one, so every bay is entered off paved
+ *  ground instead of the lawn. */
+export const VILLA_GARAGE_APRON = { minX: 29, maxX: 62, minZ: 2, maxZ: 5, centreX: 45.5, width: 33 } as const;
 export const VILLA_GARAGE_DRIVE: readonly RoadPoint[] = [
   // Centred east of the house's east wall: the old x=32.4 line let the shoulder
   // reach x=27.5, inside the east lounge — a real clip, not a cosmetic one.
@@ -89,7 +93,10 @@ export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: V
   asphalt.name = 'estate-road-asphalt'; shoulder.name = 'estate-road-shoulder'; paint.name='estate-road-edge-paint';
   asphalt.map = shoulder.map = paint.map = mineralAggregate(); asphalt.vertexColors=shoulder.vertexColors=paint.vertexColors=true;
   const runs:DriveRun[]=VILLA_ESTATE_ROAD_PATHS.map((points,i)=>({points,width:points===VILLA_GARAGE_DRIVE?VILLA_SCENIC_ROAD.drivewayWidth:VILLA_SCENIC_ROAD.width, y:.038+i*.002,verge:true}));
-  runs.push({points:[{x:39.6,z:2},{x:39.6,z:3.5},{x:39.6,z:5}],width:21.2,y:.048,verge:false},
+  // The bay apron now serves the whole south wall of the big garage: it
+  // reaches from the first roller door to the east one, so every bay is
+  // entered off paved ground instead of the lawn.
+  runs.push({points:[{x:VILLA_GARAGE_APRON.centreX,z:VILLA_GARAGE_APRON.minZ},{x:VILLA_GARAGE_APRON.centreX,z:3.5},{x:VILLA_GARAGE_APRON.centreX,z:VILLA_GARAGE_APRON.maxZ}],width:VILLA_GARAGE_APRON.width,y:.048,verge:false},
     {points:[{x:46.5,z:4.5},{x:44,z:13},{x:41,z:22},{x:38,z:30}],width:6.3,y:.049,verge:true});
   const mask=junctionMask(runs);
   for(const run of runs){

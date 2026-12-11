@@ -1,27 +1,59 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import {
   EYE_HEIGHT, PLAYER_RADIUS, POOL, STAIR_TREAD_THICKNESS, STOREY, VILLA_BLOCKS, VILLA_ENTRANCE, VILLA_HOTSPOTS,
   VILLA_RAILS, VILLA_RAMPS, VILLA_ROOMS, VILLA_SPAWN, VILLA_WALL_COLLIDERS,
   moveVillaPlayer, nearestVillaHotspot, villaCollides, villaFloor, villaRoomAt, villaSupportAt,
   type VillaCollider, type VillaPosition,
 } from '../src/villaWorld';
+import { furnishVilla } from '../src/villaFurnishings';
+import { VILLA_MASTER_WARDROBE } from '../src/villaWardrobe';
 import { VILLA_ESTATE_BOUNDS, VILLA_PICKUP, villaTerrainHeight } from '../src/villaEstateLayout';
 import { VILLA_EAST_WALL, VILLA_NORTH_WALL, VILLA_SOUTH_WALL, VILLA_WEST_WALL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_BAYS } from '../src/villaEstateLayout';
 const WEST = VILLA_WEST_WALL, SOUTH = VILLA_SOUTH_WALL, NORTH = VILLA_NORTH_WALL, EAST = VILLA_EAST_WALL;
 
 const architecture = [...VILLA_WALL_COLLIDERS, ...VILLA_RAILS];
 type Waypoint = readonly [number, number];
+/** The house's own furniture, built by the real authoring code: a door that
+ *  only clears the walls is not a door a visitor can walk through. */
+let furnitureScene: THREE.Scene | null = null;
+let furnitureColliders: VillaCollider[] = [];
+function villaFurnitureColliders(): VillaCollider[] {
+  if (furnitureScene) return furnitureColliders;
+  const context = new Proxy({
+    fillRect: () => {}, fillStyle: '', font: '', textAlign: '', textBaseline: '', strokeStyle: '', lineWidth: 0,
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+    putImageData: () => {}, getImageData: (x: number, y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+    drawImage: () => {}, save: () => {}, restore: () => {}, translate: () => {}, rotate: () => {}, scale: () => {},
+    beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {}, arc: () => {}, fill: () => {}, stroke: () => {},
+    measureText: () => ({ width: 10 }),
+  }, { get: (target, key) => (key in target ? (target as Record<string, unknown>)[key] : () => {}), set: () => true });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => context, width: 256, height: 256 }) });
+  try {
+    furnitureScene = new THREE.Scene();
+    furnitureColliders = furnishVilla(furnitureScene).colliders;
+  } finally { vi.unstubAllGlobals(); }
+  return furnitureColliders;
+}
+afterAll(() => {
+  if (!furnitureScene) return;
+  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
+  furnitureScene.traverse(node => { if (node instanceof THREE.Mesh) { geometries.add(node.geometry); (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => materials.add(m)); } });
+  geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
+  furnitureScene.clear(); furnitureScene = null;
+});
 // Follow real routes, never assigning the next floor height or teleporting to waypoints.
-function walk(start: VillaPosition, points: readonly Waypoint[], step = 0.05) {
+function walk(start: VillaPosition, points: readonly Waypoint[], step = 0.05, colliders: readonly VillaCollider[] = architecture) {
   let p = { ...start };
   for (const [x, z] of points) {
     const count = Math.max(1, Math.ceil(Math.hypot(x - p.x, z - p.z) / step));
     const dx = (x - p.x) / count;
     const dz = (z - p.z) / count;
     for (let i = 0; i < count; i++) {
-      const next = moveVillaPlayer(p, dx, dz, architecture);
+      const next = moveVillaPlayer(p, dx, dz, colliders);
       expect(Math.abs(next.y - p.y), 'continuous vertical movement').toBeLessThanOrEqual(0.3);
-      expect(villaCollides(next, architecture), 'route must not enter architecture').toBe(false);
+      expect(villaCollides(next, colliders), 'route must not enter architecture').toBe(false);
       p = next;
     }
     expect(p.x, `waypoint x=${x}, z=${z}`).toBeCloseTo(x, 5);
@@ -116,6 +148,52 @@ describe('Villa continuous staircase routes', () => {
   });
 });
 
+describe('Villa four-way staircase branch', () => {
+  it('climbs the north-west branch to the storey above and descends the north-east one to this storey', () => {
+    // The west branch leaves the half-landing at 1.8 m and reaches 3.6 m at the north.
+    expect(villaSupportAt(0.19, -9.9, 2.7)).toBeCloseTo(2.7, 6);
+    expect(villaSupportAt(0.19, -12.4, 3.45)).toBeCloseTo(3.45, 6);
+    // The east branch leaves the same landing and reaches this storey's floor.
+    expect(villaSupportAt(2.2, -9.9, 0.9)).toBeCloseTo(0.9, 6);
+    expect(villaSupportAt(2.2, -12.4, 0.15)).toBeCloseTo(0.15, 6);
+    // The upper module repeats the same pair one storey higher.
+    expect(villaSupportAt(0.19, -9.9, 6.3)).toBeCloseTo(6.3, 6);
+    expect(villaSupportAt(0.19, -12.4, 7.05)).toBeCloseTo(7.05, 6);
+    expect(villaSupportAt(2.2, -9.9, 4.5)).toBeCloseTo(4.5, 6);
+    expect(villaSupportAt(2.2, -12.4, 3.75)).toBeCloseTo(3.75, 6);
+    // The landing joins all four: it still carries its own level.
+    expect(villaSupportAt(1.2, -6.2, 1.8)).toBeCloseTo(1.8, 6);
+    expect(villaSupportAt(1.2, -6.2, 5.4)).toBeCloseTo(5.4, 6);
+  });
+  it('walks the north-west branch up to the roof garden through the pavilion door', () => {
+    // The half-landing at 5.4 leads north up the west branch. The pavilion's
+    // north wall stands 1.29 m clear of the top landing and its opening is a
+    // door, so the climb ends on the roof garden instead of against glass.
+    const up = walk({ x: 0.19, y: 5.4, z: -6.2 }, [[0.19, -12.5], [0.19, -14.6], [0.19, -16.5]]);
+    expect(up.y).toBeCloseTo(2 * STOREY, 6);
+    // The same landing still feeds the east branch down to the first floor.
+    const down = walk({ x: 2.2, y: 5.4, z: -6.2 }, [[2.2, -9.0]]);
+    expect(down.y).toBeLessThan(5.4);
+    expect(down.y).toBeGreaterThan(4.5);
+    // The first-floor branch still reaches its own half-landing.
+    const first = walk({ x: 2.2, y: 0, z: -13.6 }, [[2.2, -7.0], [1.2, -6.2]]);
+    expect(first.y).toBeCloseTo(1.8, 6);
+  });
+  it('keeps the branch flights walkable and refuses the low soffit under them', () => {
+    // Under the west branch the ground floor is walkable where the soffit lifts.
+    expect(villaSupportAt(0.19, -9.9, 0)).toBe(0);
+    expect(villaSupportAt(0.19, -9.9, 0, 1.75)).toBe(0);
+    // ...but not where the flight soffit drops below standing height.
+    expect(villaSupportAt(0.19, -7.2, 0, 1.75)).toBeNull();
+    expect(villaSupportAt(0.19, -7.2, 0, 1.05)).toBe(0);
+    // The descending east branch leaves too little room under it to walk at all.
+    expect(villaSupportAt(2.2, -9.9, 0, 1.75)).toBeNull();
+    // The branch floors never replace the storey slabs inside the open stairwell.
+    expect(villaSupportAt(0.19, -9.9, 3.6)).toBeNull();
+    expect(villaSupportAt(2.2, -9.9, 7.2)).toBeNull();
+  });
+});
+
 describe('Villa doors and furniture-free room reachability', () => {
   const doors = [
     { name: 'front entrance', from: [0, 0, 11.5], to: [0, 7.5] },
@@ -132,6 +210,27 @@ describe('Villa doors and furniture-free room reachability', () => {
     { name: 'bathroom east door', from: [17.8, STOREY, -2], to: [15.5, -2] },
     { name: 'bedroom balcony', from: [-7.3, STOREY, 7.5], to: [-7.3, 10] },
   ];
+  it('opens the primary suite through a real cased doorway that the fitted joinery cannot block', () => {
+    // The real furniture, not only the walls: the master wardrobe, the ensuite
+    // fittings and every other piece the house places on that storey.
+    const furniture = villaFurnitureColliders();
+    const furnished = [...architecture, ...furniture];
+    const door = -9.85;                       // the cased opening at x=-10.6..-9.1
+    const master = { x: door, y: STOREY, z: 1.2 }, ensuite = { x: door, y: STOREY, z: -1.2 };
+    expect(walk(master, [[door, -1.2]], 0.05, furnished).y).toBeCloseTo(STOREY, 6);
+    expect(walk(ensuite, [[door, 1.2]], 0.05, furnished).y).toBeCloseTo(STOREY, 6);
+    expect(villaRoomAt(ensuite).id).toBe('ensuite');
+    expect(villaRoomAt(master).id).toBe('master');
+    // The wall still blocks elsewhere along the same line.
+    const blocked = moveVillaPlayer({ x: -16.5, y: STOREY, z: 0.4 }, 0, -2, architecture);
+    expect(blocked.z).toBeGreaterThan(0);
+    // Nothing stands in the opening or in either 1.2 m approach depth.
+    const inSpan = furniture.filter(c => c.maxX > -10.65 && c.minX < -9.05
+      && c.maxZ > -1.2 && c.minZ < 1.2 && c.maxY > STOREY + 0.05 && c.minY < STOREY + 2.6);
+    expect(inSpan).toHaveLength(0);
+    // The fitted wardrobe stands west of the opening, not across it.
+    expect(VILLA_MASTER_WARDROBE.x + VILLA_MASTER_WARDROBE.width / 2).toBeLessThanOrEqual(-10.65);
+  });
   it.each(doors)('$name is passable in both directions', ({ from, to }) => {
     const start = { x: from[0], y: from[1], z: from[2] };
     const end = walk(start, [[to[0], to[1]]]);
@@ -160,7 +259,7 @@ describe('Villa doors and furniture-free room reachability', () => {
       { route: [[2.06, 1.3], [-1.5, 1.3], [-1.5, -3.65], [-8, -3.65]], room: 'ensuite' },
       { route: [[2.06, 1.3], [-1.5, 1.3], [-1.5, -3.65], [-8, -3.65], [-8, -4.9], [-18, -4.9]], room: 'wardrobe' },
       // Clear the bathroom wall's 0.11m half-thickness plus player radius before turning east.
-      { route: [[2.06, 1.3], [6.4, 1.6], [6.4, -4.8], [7.2, -4.8], [9.5, -4.8]], room: 'bath' },
+      { route: [[2.06, 1.3], [6.9, 1.6], [6.9, -4.8], [7.2, -4.8], [9.5, -4.8]], room: 'bath' },
       { route: [[2.06, 1.3], [4.2, 1.3], [4.2, 5]], room: 'gallery' },
       { route: [[2.06, 1.3], [4.2, 1.3], [4.2, 5], [20, 5]], room: 'reading-hall' },
       { route: [[2.06, 1.3], [4.2, 1.3], [4.2, 5], [21.5, 5], [21.5, -11]], room: 'massage' },
@@ -181,7 +280,10 @@ describe('Villa collision, support and safe boundaries', () => {
       expect(studies, `floor ${floor ? 1 : 0} studies`).toHaveLength(floor ? 1 : 0);
       for (const room of rooms) {
         expect(Math.min(room.maxX - room.minX, room.maxZ - room.minZ), `${room.id} shorter side`).toBeGreaterThan(2.4);
-        expect(Math.max(room.maxX - room.minX, room.maxZ - room.minZ), `${room.id} longer side`).toBeLessThanOrEqual(23);
+        // The garage is a building, not a room: it is a two-row hall with a
+        // central aisle by design, so it carries its own, larger limit.
+        const limit = room.id === 'garage' ? 34 : 23;
+        expect(Math.max(room.maxX - room.minX, room.maxZ - room.minZ), `${room.id} longer side`).toBeLessThanOrEqual(limit);
       }
     }
   });

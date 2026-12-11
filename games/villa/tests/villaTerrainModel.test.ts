@@ -5,7 +5,7 @@ import { VILLA_BUILDING_GROUND_CUTS, VILLA_ESTATE_BOUNDS as BOUNDS, VILLA_ESTATE
 import {VILLA_BADMINTON as HALL} from '../src/villaBadmintonLayout.js';
 import { brookWalkingBed } from '../src/villaBrookWalkStone.js';
 import { POOL, villaSupportAt } from '../src/villaWorld.js';
-import { VILLA_STREAM, villaStreamSectionAt, villaStreamTerrainHeight } from '../src/villaStream.js';
+import { VILLA_STREAM, villaStreamContains, villaStreamSectionAt, villaStreamTerrainHeight } from '../src/villaStream.js';
 
 type P = { x: number; y: number; z: number };
 type Triangle = [P, P, P];
@@ -120,14 +120,18 @@ describe('Villa sampled terrain mesh and exact water openings', () => {
   it('retains outside support across estate bounds, grid seams and right up to the water margins', () => {
     const samples: [number, number][] = [];
     const inBuilding = (x: number, z: number) => [...VILLA_BUILDING_GROUND_CUTS,HALL.bounds,HALL.landing].some(r => x>r.minX && x<r.maxX && z>r.minZ && z<r.maxZ);
-    // Areas inside the old combined rectangle, but outside either actual building: the mango
-    // north of the garage and the verge beside the apron need the same ground that supports a visitor.
-    for (const [x,z] of [[34.4,-15.6],[29.1,-13],[50.5,-17.8],[45.1,8.5],[29,8.2]]) {
+    // Ground that a visitor can still stand on around the enlarged garage:
+    // the mango's new site north-west of it, the lawn strip west of its return
+    // wall, the verge north of the gallery row and the apron verge. The ground
+    // the garage now covers is the garage's own floor, so it has no lawn.
+    for (const [x,z] of [[24,-27.5],[27.4,-19.8],[50.5,-27.5],[45.1,8.5],[29,8.2]]) {
       const beneath=at(x,z); expect(beneath.length).toBeGreaterThan(0);
       for (const t of beneath) for(const v of t) expect(v.y).toBeCloseTo(villaTerrainGroundHeight(v.x,v.z)-.022,5);
     }
     for (let x = BOUNDS.minX + 0.123; x <= BOUNDS.maxX; x += 2.13) for (let z = BOUNDS.minZ + 0.217; z <= BOUNDS.maxZ; z += 3.17) if (!inPool(x, z) && !inPond(x, z) && !inBuilding(x, z) && villaStreamTerrainHeight(x, z) === null) samples.push([x, z]);
-    for (const x of [BOUNDS.minX + 0.001, BOUNDS.maxX - 0.001]) for (const z of [BOUNDS.minZ + 0.001, 0, 61.5, 121, BOUNDS.maxZ - 0.001]) samples.push([x, z]);
+    // The garage's east wall now IS the property boundary: that ground is the
+    // garage floor, not lawn, so the boundary sample skips the building.
+    for (const x of [BOUNDS.minX + 0.001, BOUNDS.maxX - 0.001]) for (const z of [BOUNDS.minZ + 0.001, 0, 61.5, 121, BOUNDS.maxZ - 0.001]) if (!inBuilding(x, z)) samples.push([x, z]);
     for (const x of [POOL.minX - 0.01, POOL.maxX + 0.01]) for (let z = POOL.minZ; z <= POOL.maxZ; z += 0.7) samples.push([x, z]);
     for (const z of [POOL.minZ - 0.01, POOL.maxZ + 0.01]) for (let x = POOL.minX; x <= POOL.maxX; x += 0.7) samples.push([x, z]);
     for (let i = 0; i < 256; i++) { const a = i * Math.PI / 128; samples.push([VILLA_POND.x + Math.cos(a) * VILLA_POND.radiusX * 1.002, VILLA_POND.z + Math.sin(a) * VILLA_POND.radiusZ * 1.002]); }
@@ -160,6 +164,10 @@ describe('Villa terrain-following perimeter fence', () => {
       const count = Math.ceil(Math.hypot(segment.to.x - segment.from.x, segment.to.z - segment.from.z) / 2);
       for (const index of [0, Math.floor(count / 2), count]) {
         const x = segment.from.x + (segment.to.x - segment.from.x) * index / count, z = segment.from.z + (segment.to.z - segment.from.z) * index / count, floor = villaTerrainHeight(x, z);
+        // The stream runs under the east boundary: the fence deliberately has no
+        // post there, so water continues beyond the property instead of through
+        // a timber dam.
+        if (villaStreamContains(x, z, .12, true)) continue;
         ray.set(new THREE.Vector3(x, floor + 3, z), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObjects(meshes)[0]; expect(hit).toBeDefined(); expect(hit.point.y).toBeCloseTo(floor + 1.2, 4);
         expect(fence.colliders.some(c => x >= c.minX - 1e-6 && x <= c.maxX + 1e-6 && z >= c.minZ - 1e-6 && z <= c.maxZ + 1e-6 && floor >= c.minY - 0.005 && floor + 1.2 <= c.maxY + 0.005)).toBe(true);
       }

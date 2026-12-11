@@ -88,14 +88,16 @@ villaRegression('villa upgrades are physical models with reachable car seats, si
     // Actual walking through furnished rooms; only the documented H action resets position.
     // 1.1.0 moved the snooker lounge's west wall east to x=8, so the route now
     // runs north up the middle and turns east past that wall.
-    key('h'); walk(0, 1.4); walk(0, 2.6); walk(4.5, 2.6); walk(4.5, 0.5); walk(8.2, 0.5);
+    // The wall display rack on the z=3 wall stands 0.22 m off the snooker-facing
+    // face at z=2.89, so the lounge lane runs at z=2.4 instead of z=2.6.
+    key('h'); walk(0, 1.4); walk(0, 2.4); walk(4.5, 2.4); walk(4.5, 0.5); walk(8.2, 0.5);
     const snookerVisited = game.visited.has('snooker');
     // Run at the table from the apron in front of it; the rack must stop the run.
     // (The alcove west of the table is narrower than the player, by design.)
     walk(8.2, 0.0);
     game.yaw = 0; key('Shift'); key('w'); tick(12); key('w', 'keyup'); key('Shift', 'keyup');
     const tableBlocksRun = game.position.z > -1.83 && game.position.z <= -1.2;
-    walk(8.2, 0.5); walk(8.2, 2.6); walk(4.5, 2.6); walk(4.5, 1.4); walk(carExit.x, 1.4); walk(carExit.x, 1.5); walk(carExit.x, carExit.z);
+    walk(8.2, 0.5); walk(8.2, 2.4); walk(4.5, 2.4); walk(4.5, 1.4); walk(carExit.x, 1.4); walk(carExit.x, 1.5); walk(carExit.x, carExit.z);
     key('e'); tick(14); const openAngle = door.rotation.y;
     const doorHasGlazing = door.children.some((o: any) => o.userData.kind === 'glazing');
     const doorStaysOpenDuringEntry = game.state.carDoorOpen;

@@ -19,7 +19,7 @@ afterAll(()=>{const materials=new Set<THREE.Material>(),textures=new Set<THREE.T
 
 describe('interior fabrication in world metres',()=>{
   it('beds a bevelled tip and stopped slip strip in every tread above the continuous raked soffit',()=>{
-    scene.updateMatrixWorld(true);expect(triangles(stock)).toBeLessThanOrEqual(29_650);
+    scene.updateMatrixWorld(true);expect(triangles(stock)).toBeLessThanOrEqual(34_500);
     for(const r of VILLA_RAMPS) for(let i=0;i<12;i++){
       const z=r.startZ+(r.endZ-r.startZ)*(i+.5)/12,x=(r.maxX+r.minX)/2,y=r.bottom+(r.top-r.bottom)*(i+1)/12, front=Math.sign(r.startZ-r.endZ);
       const down=(d:number)=>cast(stock,[x,y+.06,z+front*d],[0,-1,0],.12)[0];

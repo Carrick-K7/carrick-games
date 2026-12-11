@@ -4,9 +4,13 @@ import type { VillaCollider, VillaPosition } from './villaWorld.js';
  * The staircase and the lift swapped places: the shaft now sits inside the
  * north end of the former stairwell, with its doors still facing +Z. */
 export const VILLA_ELEVATOR = {
-  minX: 3.45, maxX: 5.65, minZ: -7.0, maxZ: -4.6, frontZ: -4.6,
-  centerX: 4.55, centerZ: -5.8, doorWidth: 1.3,
-  carMinX: 3.57, carMaxX: 5.53, carMinZ: -6.9, carMaxZ: -4.54,
+  minX: 3.45, maxX: 6.45, minZ: -7.0, maxZ: -4.6, frontZ: -4.6,
+  centerX: 4.95, centerZ: -5.8, doorWidth: 1.6,
+  carMinX: 3.57, carMaxX: 6.33, carMinZ: -6.9, carMaxZ: -4.54,
+  /** The car operating panel: the front-right return, 157 mm inboard of the
+   *  cabin's right cheek and 143.5 mm behind the cabin's front edge. Both
+   *  numbers are real offsets, not the old authored-frame constants. */
+  panelX: 6.33 - 0.157, panelZ: -4.54 - 0.1435,
   floors: [0, 3.6, 7.2] as const,
 };
 export type VillaElevatorPhase = 'closed' | 'opening' | 'open' | 'closing' | 'moving';
@@ -36,7 +40,7 @@ export interface VillaElevatorPanelButton { id: `elevator-floor-${number}` | 'el
  * current height, so a visitor can aim the crosshair at them. The panel sits on
  * the front-right return of the car, facing back into the cabin. */
 export function villaElevatorPanelButtons(state: VillaElevatorState): readonly VillaElevatorPanelButton[] {
-  const px = VILLA_ELEVATOR.centerX + .823, pz = VILLA_ELEVATOR.centerZ + 6.3 - 5.19;
+  const px = VILLA_ELEVATOR.panelX, pz = VILLA_ELEVATOR.panelZ;
   const buttons: VillaElevatorPanelButton[] = [];
   for (let row = 0; row < 3; row++) {
     const floor = 2 - row, y = state.y + 1.335 - row * .105;
@@ -138,17 +142,17 @@ export function createVillaElevatorColliders(): { colliders: VillaCollider[]; up
     const c = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, minY: y, maxY: y + h };
     colliders.push(c); return c;
   };
-  box(e.centerX - 1.04, 0, e.centerZ, 0.12, 10.1, 2.4);
-  box(e.centerX + 1.04, 0, e.centerZ, 0.12, 10.1, 2.4);
-  box(e.centerX, 0, e.centerZ - 1.14, 2.2, 10.1, 0.12);
+  box(e.minX + .06, 0, e.centerZ, 0.12, 10.1, 2.4);
+  box(e.maxX - .06, 0, e.centerZ, 0.12, 10.1, 2.4);
+  box(e.centerX, 0, e.centerZ - 1.14, e.maxX - e.minX, 10.1, 0.12);
   const gates = e.floors.map(y => {
     const height = Math.min(3.6, 10.1 - y);
-    box(e.centerX - 0.875, y, e.frontZ, 0.45, height, 0.12);
-    box(e.centerX + 0.875, y, e.frontZ, 0.45, height, 0.12);
-    box(e.centerX, y + 2.3, e.frontZ, 1.3, height - 2.3, 0.12);
-    return box(e.centerX, y, e.frontZ, 1.3, 2.3, 0.12);
+    box(e.centerX - e.doorWidth / 2 - .225, y, e.frontZ, 0.45, height, 0.12);
+    box(e.centerX + e.doorWidth / 2 + .225, y, e.frontZ, 0.45, height, 0.12);
+    box(e.centerX, y + 2.3, e.frontZ, e.doorWidth, height - 2.3, 0.12);
+    return box(e.centerX, y, e.frontZ, e.doorWidth, 2.3, 0.12);
   });
-  const ceiling = box(e.centerX, 2.3, e.centerZ, 1.96, .18, 2.36);
+  const ceiling = box(e.centerX, 2.3, e.centerZ, e.carMaxX - e.carMinX, .18, 2.36);
   const update = (state: VillaElevatorState) => {
     ceiling.minY = state.y + 2.3; ceiling.maxY = state.y + 2.48;
     gates.forEach((gate, floor) => {

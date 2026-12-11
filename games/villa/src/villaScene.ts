@@ -38,6 +38,7 @@ import type {VillaGrandJetVisit} from './villaGrandJetVisit.js';
 import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
 import {createVillaBadminton, VILLA_BADMINTON_COLLIDERS} from './villaBadminton.js';
 import {createVillaBadmintonModel} from './villaBadmintonModel.js';
+import {createVillaGlassWalkway} from './villaGlassWalkway.js';
 import {villaPrivateWalkContains} from './villaAirfieldLayout.js';
 import { addVillaRegionalGround, addVillaRollingDowns } from './villaRollingDowns.js';
 import { addVillaAirportApproach } from './villaAirportApproach.js';
@@ -461,6 +462,8 @@ export class VillaScene {
     addVillaRollingDowns(this.scene);addVillaRegionalGround(this.scene);
     this.retreat=createVillaAlpineRetreat(this.scene);this.colliders.push(...this.retreat.colliders);
     this.badmintonHall=createVillaBadmintonModel(this.scene);this.colliders.push(...VILLA_BADMINTON_COLLIDERS);
+    // The covered glass walk from the north door to the hall's porch.
+    const glassWalkway=createVillaGlassWalkway(this.scene);this.colliders.push(...glassWalkway.colliders);
     this.southGate=createVillaSouthGate(this.scene,this.roomSwatches.maps.limestone);this.colliders.push(...this.southGate.colliders);
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     const library = createVillaLandingLibrary(this.scene);

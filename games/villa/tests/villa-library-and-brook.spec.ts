@@ -35,7 +35,7 @@ villaRegression('walk the stairs to two readable landing bookcases and browse th
     const second=await page.evaluate(()=>{const f=(window as any).libraryVisit,g=f.g;f.walk(7.12,2.9);f.walk(7.12,4.82);f.walk(5.85,4.82);const back=g.hotspot()?.id;f.walk(7.12,4.82);f.walk(7.12,2.12);f.walk(7.83,2.575);g.yaw=-2.61;g.pitch=-.42;f.draw();return [back,g.hotspot()?.id];});
     expect(second[0]).not.toBe('landing-shelf-verse');expect(second[1]).toBe('landing-shelf-field');
     await page.keyboard.press('e');await expect(dialog).toHaveAccessibleName('自然与故事');await expect(dialog.locator('h2')).toHaveText(['瓦尔登湖','昆虫记','绿山墙的安妮','小王子','小妇人']);await expect(dialog).toContainText('法布尔');await dialog.getByRole('button',{name:'合上'}).click();await expect(dialog).toHaveCount(0);
-    await page.evaluate(()=>{const f=(window as any).libraryVisit;f.walk(7.1,2.2);f.walk(4.55,2.2);f.walk(4.55,-3.8);});await expect(page.locator('#books-brook')).toHaveAttribute('data-villa-target','elevator');expect(issues).toEqual([]);
+    await page.evaluate(()=>{const f=(window as any).libraryVisit;f.walk(7.1,2.2);f.walk(4.95,2.2);f.walk(4.95,-3.8);});await expect(page.locator('#books-brook')).toHaveAttribute('data-villa-target','elevator');expect(issues).toEqual([]);
   }finally{await close(page);}
 });
 

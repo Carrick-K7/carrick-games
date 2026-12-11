@@ -67,7 +67,9 @@ describe('pantry stonework, fittings and daily use', () => {
       state.wardrobes[F.id].progress = progress; fridge.update(state); root.updateMatrixWorld(true);
       const food = surface(fridge.root, m => (m.material as THREE.Material).name === 'pantry/cold-provisions');
       const trays = surface(fridge.root, m => m.parent === fridge.root && !food.includes(m));
-      for (const [dx, z, y] of [[-.21 + .037, -.18, 1.386], [-.16, -.088, .341], [.145, -.067, .641]]) {
+      // The chilled column stands on the right of the cabinet: three bottles
+      // bear on the glass shelf at 1.38 m.
+      for (const [dx, z, y] of [[.106, -.18, 1.386], [.173, -.106, 1.386], [.258, -.185, 1.386]]) {
         const x = F.x + dx, zz = F.z + z;
         const shelf = probe(trays, v(x, y + .027, zz), v(x, y - .045, zz));
         const heel = probe(food, v(x, y - .019, zz), v(x, y + .030, zz));
@@ -76,10 +78,11 @@ describe('pantry stonework, fittings and daily use', () => {
       const colors = food[0].geometry.getAttribute('color'); let warm = 0, green = 0;
       for (let i = 0; i < colors.count; i++) { warm += Number(colors.getX(i) > 1.25 * colors.getY(i)); green += Number(colors.getY(i) > 1.1 * colors.getX(i)); }
       expect(warm).toBeGreaterThan(70); expect(green).toBeGreaterThan(30);
-      const leaf = fridge.root.getObjectByName('Kitchen/fridge-door-chill')!, mid = -(F.width - .03) / 2;
+      const leaf = fridge.root.getObjectByName('Kitchen/fridge-door-chill')!, mid = -(F.width / 2 - .009) / 2;
       const at = (x: number, y: number, z: number) => leaf.localToWorld(v(x, y, z));
-      const shoulder = probe([leaf], at(mid - .181, -.138, -.158), at(mid - .181, -.138, -.06));
-      const empty = probe([leaf], at(mid, -.138, -.158), at(mid, -.138, -.06));
+      // The lowest bin carries a bottle; the space beside it is empty.
+      const shoulder = probe([leaf], at(mid - .0533, -.50, -.158), at(mid - .0533, -.50, -.06));
+      const empty = probe([leaf], at(mid, -.50, -.158), at(mid, -.50, -.06));
       expect(shoulder).toBeDefined(); expect(empty).toBeUndefined();
     }
   });
@@ -88,9 +91,12 @@ describe('pantry stonework, fittings and daily use', () => {
     state.wardrobes[F.id].progress = 1; fridge.update(state); root.updateMatrixWorld(true);
     const wall = VILLA_WALL_COLLIDERS.find(c => c.minX < F.x && c.maxX > F.x && c.maxY > 1.81 && c.minY < 1.64 && c.maxZ < F.z && c.maxZ > F.z - .4)!;
     expect(wall).toBeDefined();
-    const at = (x: number, y: number) => probe([root], v(F.x + x, y, F.z + .31), v(F.x + x, y, wall.maxZ));
-    expect(at(.273, 1.731).point.z - wall.maxZ).toBeGreaterThan(.020);
-    const slot = at(0, 1.790), cheek = at(.022, 1.790);
+    const at = (x: number, y: number) => probe([root], v(F.x + x, y, F.z + .45), v(F.x + x, y, wall.maxZ));
+    // The centre mullion stands well in front of the kitchen partition.
+    expect(at(0, 1.731).point.z - wall.maxZ).toBeGreaterThan(.020);
+    // The chilled column's plenum grille: a slot and the cheek beside it.
+    const column = (F.width - .06 - .024) / 4 + .012;
+    const slot = at(column - .108, 1.854), cheek = at(column - .090, 1.854);
     expect(cheek.point.z - slot.point.z).toBeGreaterThan(.009);
     expect(slot.point.z - wall.maxZ).toBeGreaterThan(.032);
   });

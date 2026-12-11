@@ -45,8 +45,8 @@ function contains(q:Quad,p:RoadPoint) {
 export function villaRoadTourPaved(p:RoadPoint):boolean {
   const {x,z}=p,g=VILLA_GARAGE_EXTENT;
   if(x>=g.minX&&x<=g.maxX&&z>=g.minZ&&z<=g.maxZ)return true;
-  // Actual 21.2 m x 3 m bay cross-apron in createVillaDrivingCourse.
-  if(x>=39.6-10.6 && x<=39.6+10.6 && z>=2 && z<=5)return true;
+  // Actual 33 m x 3 m bay cross-apron in createVillaDrivingCourse.
+  if(x>=45.5-16.5 && x<=45.5+16.5 && z>=2 && z<=5)return true;
   if(villaAirportApproachContains(x,z))return true;
   return (grid??=pavement()).get(tile(x,z))?.some(q=>contains(q,p))??false;
 }

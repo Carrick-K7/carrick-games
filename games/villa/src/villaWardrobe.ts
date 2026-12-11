@@ -1,18 +1,26 @@
 import * as THREE from 'three';
-import { PantryBuilder, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel } from './villaPantryCold.js';
+import { PantryBuilder, coldLiner, doorProvisions, glassLedge, stockColdShelves, wrappedParcel, type ColdColumn } from './villaPantryCold.js';
 import { villaMaterial } from './villaModel.js';
 import { foldedLinen, formedTube, surround, vessel, panel } from './villaFittingGeometry.js';
 import { FittedCaseBuilder, fittedVeneer, hanger, hangingGarment, shoe, wovenCloth } from './villaCabinetDressings.js';
 import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider, type VillaPosition } from './villaWorld.js';
 
+/** The master suite's fitted wardrobe runs along the north wall of the
+ *  primary bedroom. It stands WEST of the ensuite doorway, not on top of it:
+ *  the cased opening at x=[-10.6,-9.1] needs a clear approach on both sides,
+ *  and the only free band of the ensuite's south wall is the 2.0 m between the
+ *  WC and the towel console. Its west end stops short of the bed's own
+ *  clearance zone (the bed's east edge is x=-16.15). */
 export const VILLA_MASTER_WARDROBE = {
-  id: 'wardrobe-master', x: -8.6, y: 3.6, z: 0.54, width: 5.2, depth: 0.78, height: 2.68,
+  id: 'wardrobe-master', x: -13.3, y: 3.6, z: 0.54, width: 5.2, depth: 0.78, height: 2.68,
   bays: 5, doorsPerBay: 2, handleFrontZ: 1.084,
-  approach: { x: -8.6, y: 3.6, z: 2.05 }, anchor: { x: -8.6, y: 5, z: 1.1 },
+  approach: { x: -13.3, y: 3.6, z: 2.05 }, anchor: { x: -13.3, y: 5, z: 1.1 },
   name: 'Wardrobe', zh: '衣柜',
 } as const;
-/** A tall fridge-freezer: same openable-door contract as the wardrobe, so the
- *  hotspot, toggle and animation plumbing is shared rather than duplicated. */
+/** A side-by-side fridge-freezer: same openable-door contract as the wardrobe,
+ *  so the hotspot, toggle and animation plumbing is shared rather than
+ *  duplicated. The reserved footprint is unchanged; only the front is split
+ *  into two full-height leaves with a real mullion between them. */
 export const VILLA_FRIDGE_FREEZER = {
   id: 'fridge-freezer', x: -3.15, y: 0, z: -8.58, width: 0.78, depth: 0.74, height: 1.92,
   bays: 1, doorsPerBay: 2, handleFrontZ: 0,
@@ -228,8 +236,9 @@ export function createVillaWardrobe(parent: THREE.Object3D) {
   return { root: b.root, colliders: b.colliders, doorColliders: panels, update };
 }
 
-/** Two-leaf fridge-freezer: a stainless carcass whose doors swing on their
- *  hinges, with lit shelves behind them once open. */
+/** Side-by-side fridge-freezer: a stainless carcass split into two columns —
+ *  a freezer on the left and a chilled cabinet on the right — behind two
+ *  full-height doors that swing on their own outer hinges. */
 export function createVillaFridge(parent: THREE.Object3D) {
   const b = new PantryBuilder(parent, 'Kitchen/fridge-freezer'), f = VILLA_FRIDGE_FREEZER;
   const steel = villaMaterial('#bcbcb2', .43, .61), shell = villaMaterial('#a1a49b', .54, .32);
@@ -238,58 +247,73 @@ export function createVillaFridge(parent: THREE.Object3D) {
   const food = villaMaterial('#ffffff', .66), seal = villaMaterial('#494b44', .82);
   food.vertexColors = inner.vertexColors = true; food.name = 'pantry/cold-provisions';
   const glow = villaMaterial('#eef4f6', 0.6); glow.emissive.set('#dff0f6'); glow.emissiveIntensity = 0;
-  const doorWidth = f.width - 0.03, hingeX = f.width / 2 - 0.015;
-  const leaves: THREE.Group[] = [];
+  // Two columns and two doors: the freezer on the left, the chilled cabinet on
+  // the right, separated by a real mullion instead of a painted seam.
+  const divider = .024, columnWidth = (f.width - .06 - divider) / 2;
+  const freeze: ColdColumn = { x: -(divider / 2 + columnWidth / 2), width: columnWidth };
+  const chill: ColdColumn = { x: +(divider / 2 + columnWidth / 2), width: columnWidth };
+  const leafWidth = f.width / 2 - .009, hingeX = f.width / 2 - .003, leafHeight = f.height - .05;
+  const leaves: { group: THREE.Group; side: number }[] = [];
   const panels: VillaCollider[] = [];
   b.at(f.x, f.y, f.z, 0, () => {
-    // Carcass: back, two sides, top, bottom and the divider between the two zones.
+    // Carcass: back, two sides, top and bottom.
     b.box(0, .96, -f.depth / 2 + .02, f.width, f.height, .04, shell, .004);
     for (const x of [-f.width / 2 + .015, f.width / 2 - .015]) b.box(x, .96, 0, .03, f.height, f.depth, shell, .004);
     b.box(0, f.height - .015, 0, f.width, .03, f.depth, shell, .004);
     b.box(0, .015, 0, f.width, .03, f.depth, shell, .004);
-    b.box(0, 1.15, 0, f.width - .06, .025, f.depth - .06, inner, 0);
     b.collide(0, 0, 0, f.width, f.height, f.depth);
-    // The kick and mullion fill the *stationary* space between doors. Shelves stop
-    // short of closed dairy racks; no intersecting slabs are hidden by a door.
-    b.box(0, .071, .336, doorWidth, .136, .043, seal, .004);
-    for (let i = 0; i < 4; i++) b.box(0, .032 + i * .022, .362, doorWidth - .082, .008, .006, shell, 0);
-    b.box(0, 1.045, .326, doorWidth, .089, .073, shell, .004);
-    coldLiner(b, inner, seal);
-    for (const y of [.32, .62, 1.38, 1.64]) glassLedge(b, y, glassShelf, inner);
-    b.box(0, 1.846, -.262, .47, .023, .041, glow, .004);
-    stockColdShelves(b, food);
-    for (const [i, y] of [.066, .326, .626].entries()) {
-      b.box(0, y + .008, -.07, .65, .014, .44, inner, 0);
-      for (const x of [-.315, .315]) b.box(x, y + .094, -.07, .021, .174, .44, inner, 0);
-      b.box(0, y + .090, -.283, .622, .17, .013, inner, 0);
-      b.box(0, y + .075, .146, .64, .145, .014, glassShelf, .004);
-      b.box(0, y + .150, .15, .63, .015, .019, steel, .003);
-      for (const [j, x] of [-.158, .145].entries()) wrappedParcel(b, food, x, y + .015, -.088 + .021 * j, i * 2 + j);
+    // The centre mullion is a real partition; the two doors never share a plane.
+    b.box(0, .96, 0, divider, f.height - .06, f.depth - .07, inner, .004);
+    b.box(0, .96, .318, divider + .006, f.height - .12, .055, shell, .004);
+    // The toe kick and its vent slots sit below both doors.
+    b.box(0, .071, .336, f.width - .03, .136, .043, seal, .004);
+    for (let i = 0; i < 4; i++) b.box(0, .032 + i * .022, .362, f.width - .11, .008, .006, shell, 0);
+    for (const col of [freeze, chill]) {
+      coldLiner(b, inner, seal, col, f.height);
+      b.box(col.x, f.height - .045, 0, col.width - .02, .014, f.depth - .09, inner, 0);
+      b.box(col.x, .034, 0, col.width - .02, .014, f.depth - .09, inner, 0);
+      b.box(col.x, f.height - .072, -.252, col.width * .60, .016, .028, glow, .004);
     }
-    // The liner, compression gasket and bottle retainer travel with each leaf.
-    // All metal/liner/seal parts for a given moving door are only three draws.
-    for (const zone of [{ cY: 1.5, height: .82 }, { cY: .57, height: .86 }]) {
-      const door = new PantryBuilder(b.root, `Kitchen/fridge-door-${zone.cY > 1 ? 'chill' : 'freeze'}`), mid = -doorWidth / 2;
-      const group = door.root; group.position.set(f.x + hingeX, f.y + zone.cY, f.z + f.depth / 2 + .012);
-      door.geometry(panel(doorWidth, zone.height, .024, .049, .005), steel, [mid, 0, 0]);
-      door.geometry(surround(doorWidth - .030, zone.height - .030, .028,
+    // The chilled column: a crisper, five glass shelves and the daily stock.
+    for (const y of [.42, .78, 1.1565, 1.38, 1.64]) glassLedge(b, chill, y, glassShelf, inner);
+    b.box(chill.x, .100, -.055, chill.width - .04, .120, .40, glassShelf, .004);
+    stockColdShelves(b, food, chill);
+    // The freezer column: three shelves of wrapped parcels.
+    for (const y of [.52, 1.02, 1.50]) glassLedge(b, freeze, y, glassShelf, inner);
+    for (const [i, y] of [.52, 1.02, 1.50].entries())
+      wrappedParcel(b, food, freeze.x + (i % 2 ? .03 : -.03), y + .006, -.10, i * 2 + 1);
+    // Two hinged leaves, each with its own liner, bins and a vertical pull.
+    for (const [side, isChill] of [[1, true], [-1, false]] as const) {
+      const door = new PantryBuilder(b.root, `Kitchen/fridge-door-${isChill ? 'chill' : 'freeze'}`);
+      const group = door.root, mid = -side * leafWidth / 2;
+      group.position.set(f.x + side * hingeX, f.y + f.height / 2, f.z + f.depth / 2 + .012);
+      door.geometry(panel(leafWidth, leafHeight, .024, .049, .005), steel, [mid, 0, 0]);
+      // The compression gasket and the formed inner panel travel with the leaf.
+      door.geometry(surround(leafWidth - .030, leafHeight - .030, .028,
         [[.021, -.024], [.019, -.032], [.014, -.032], [.010, -.029], [.007, -.033], [.003, -.033], [0, -.028], [0, -.022]], 4), seal, [mid, 0, 0]);
-      door.geometry(panel(doorWidth - .078, zone.height - .079, .033, .012, .003), inner, [mid, 0, -.029]);
-      door.geometry(formedTube([[0, -.199, .024, .010], [0, -.198, .036, .012], [0, -.189, .047, .012],
-        [0, -.173, .054, .013], [0, .171, .054, .013], [0, .187, .049, .012], [0, .197, .036, .011],
-        [0, .198, .024, .010]], 12, 0, [1, 0, 0]), steel, [-doorWidth + .068, .023, 0]);
-      const cy = zone.height * .27;
-      door.box(mid + .15, cy, .025, .12, .031, .004, seal, .002);
-      for (const y of [-.23, .10]) {
-        door.box(mid, y, -.093, doorWidth - .16, .014, .137, inner, 0);
-        for (const x of [mid - .282, mid + .282]) door.box(x, y + .042, -.096, .015, .089, .135, inner, 0);
-        door.beam([mid - .28, y + .067, -.157], [mid + .28, y + .067, -.157], .0055, steel, 8);
-        door.box(mid, y + .022, -.158, .568, .047, .01, inner, .002);
+      door.geometry(panel(leafWidth - .062, leafHeight - .062, .033, .012, .003), inner, [mid, 0, -.029]);
+      // A full-height pull next to the meeting seam, mirrored on both leaves.
+      const pull = -side * (leafWidth / 2 - .052);
+      door.geometry(formedTube([[0, -.700, .024, .010], [0, -.699, .036, .012], [0, -.690, .047, .012],
+        [0, -.674, .054, .013], [0, .674, .054, .013], [0, .690, .047, .012], [0, .699, .036, .011],
+        [0, .700, .024, .010]], 12, 0, [1, 0, 0]), steel, [mid + pull, 0, 0]);
+      for (const y of [-.026, .026]) door.box(mid + pull, y, .028, .022, .022, .016, steel, .003);
+      // A small brushed plate on the outer third of each door.
+      door.box(mid + side * (leafWidth / 2 - .085), -.28, .014, .105, .026, .003, seal, .002);
+      // Three bins per door; the contents ride on their own floors.
+      const floors = [-.62, -.02, .58];
+      for (const y of floors) {
+        door.box(mid, y, -.093, leafWidth - .075, .014, .137, inner, 0);
+        for (const x of [mid - leafWidth / 2 + .035, mid + leafWidth / 2 - .035]) door.box(x, y + .042, -.096, .015, .089, .135, inner, 0);
+        door.beam([mid - leafWidth / 2 + .04, y + .067, -.157], [mid + leafWidth / 2 - .04, y + .067, -.157], .0055, steel, 8);
+        door.box(mid, y + .022, -.158, leafWidth - .115, .047, .01, inner, .002);
       }
-      doorProvisions(door, inner, mid, zone.cY > 1);
-      door.finish(); leaves.push(group);
-      panels.push({ minX: f.x + hingeX - doorWidth, maxX: f.x + hingeX, minZ: f.z + f.depth / 2 - .01, maxZ: f.z + f.depth / 2 + .06,
-        minY: f.y + zone.cY - zone.height / 2, maxY: f.y + zone.cY + zone.height / 2 });
+      doorProvisions(door, inner, mid, isChill, leafWidth, floors.map(y => y + .007));
+      door.finish(); leaves.push({ group, side });
+      const pivot = f.x + side * hingeX;
+      panels.push({ minX: side > 0 ? pivot - leafWidth : pivot, maxX: side > 0 ? pivot : pivot + leafWidth,
+        minZ: f.z + f.depth / 2 - .01, maxZ: f.z + f.depth / 2 + .06,
+        minY: f.y + .025, maxY: f.y + f.height - .025 });
     }
   });
   b.finish();
@@ -300,16 +324,16 @@ export function createVillaFridge(parent: THREE.Object3D) {
     if (progress === lastProgress) return false;
     lastProgress = progress;
     const angle = progress * progress * (3 - 2 * progress) * Math.PI * 0.62;
-    for (const leaf of leaves) {
-      leaf.rotation.y = angle;
+    leaves.forEach((leaf, index) => {
+      leaf.group.rotation.y = leaf.side * angle;
       // The open leaf sweeps into the room; close the collider gap it leaves behind.
-      const reach = Math.cos(angle) * doorWidth, swing = Math.sin(angle) * doorWidth;
-      const index = leaves.indexOf(leaf);
+      const span = Math.max(Math.cos(angle), Math.sin(angle)) * leafWidth, swing = Math.sin(angle) * leafWidth;
+      const pivot = f.x + leaf.side * hingeX;
       Object.assign(panels[index], {
-        minX: Math.min(f.x + hingeX - reach, f.x + hingeX - swing), maxX: f.x + hingeX,
+        minX: leaf.side > 0 ? pivot - span : pivot, maxX: leaf.side > 0 ? pivot : pivot + span,
         minZ: f.z + f.depth / 2 - .01, maxZ: f.z + f.depth / 2 + .06 + Math.abs(swing),
       });
-    }
+    });
     return true;
   }
   update();

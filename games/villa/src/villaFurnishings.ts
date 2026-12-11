@@ -12,13 +12,14 @@ import { createVillaTeaBar } from './villaTeaBar.js';
 import { fitTeaCabinet } from './villaTeaCabinet.js';
 import { createTeaDisplayWall } from './villaTeaDisplay.js';
 import { createTeaService, fitTeaTable } from './villaTeaService.js';
+import { createTeaCaddy } from './villaTeaCaddy.js';
 import type { TeaRoomState } from './villaTeaRoom.js';
 import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, registerVillaSeatCollider, villaRelaxSeat } from './villaSeating.js';
 import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
 import type { VillaPracticalSink } from './villaHomeModel.js';
 import { createVillaLinenShades } from './villaLinenShades.js';
 import type { VillaHomeState } from './villaHome.js';
-import { VILLA_ESTATE_BOUNDS, VILLA_WEST_WALL } from './villaEstateLayout.js';
+import { VILLA_ESTATE_BOUNDS, VILLA_ESTATE_HEDGE_SITES, VILLA_WEST_WALL } from './villaEstateLayout.js';
 import { createVillaAquariumLife } from './villaAquarium.js';
 import { createVillaTankStudy } from './villaTankStudy.js';
 import type { VillaTeaState } from './villaTea.js';
@@ -34,6 +35,7 @@ import { insidePlanter, planter, type RoomSpecimen } from './villaFurniturePlant
 import { cabinetChair, indoorTable, writingDesk } from './villaCabinetmaker.js';
 import { createDomesticPrintAtlas, HOUSE_PRINT, printChart, type PrintTile } from './villaDomesticArt.js';
 import { mountedPrint } from './villaLibrary.js';
+import { VILLA_GALLERY_SHELVES } from './villaLandingLibraryData.js';
 import { bedstead, curtain, sofaFrame, towelRoll } from './villaFurnitureTextiles.js';
 import { dress, makeInteriorTextiles, measuredSheet, textileSeatKit } from './villaUpholsteryFinish.js';
 import { casedPillow } from './villaUpholsterySeats.js';
@@ -351,6 +353,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   fitTeaCabinet(kit, artMat); fitTeaTable(kit);
   colliders.push(...createTeaDisplayWall(root, artMat, oak.map));
   const teaService = createTeaService(root);
+  // The working leaf caddy stands on the tea table, outside the baked batch.
+  const teaCaddy = createTeaCaddy(root, artMat);
   at(-18.6, 0, -13.6, 0, () => {
     for (const [i, [x, z, yaw]] of ([[-1.75, -2.2, -Math.PI / 2], [1.75, -2.7, Math.PI / 2], [0.1, -0.35, 0]] as const).entries()) {
       const id = `stool-tea-${i + 1}`;
@@ -435,6 +439,11 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     at(-3.48,0,-3.68,0,()=>shelf(1.49,1)); at(3.73,0,-3.68,0,()=>shelf(1.17,2));
   });
   rug(12.5, 3.617, -11.4, 4.8, 3.2, 0.028, 'madder');
+  // The sunlit gallery carries two continuous runs of presses against its solid
+  // walls: the bath wall to the east and the room wall to the west. Every run
+  // stops at an opening, keeps the landing pair's reading apron free and leaves
+  // the resident walking line between the stair and the reading hall open.
+  for(const g of VILLA_GALLERY_SHELVES) at(g.x, 3.6, g.z, g.yaw, () => shelf(g.width, g.edition));
   // Fitted suite cabinetry, real double basins and shower: authored around the
   // doors, rather than solid placeholder boxes spanning glazing and passages.
   const suite = createVillaSuiteFittings(root); colliders.push(...suite.colliders);
@@ -590,13 +599,17 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // The botanical perimeter pots in villaGarden replace the old interior pot
   // row, avoiding doubled pots at the south parapet and beside the grills.
 
-  // Workbench and its tool board, in the garage's north strip beside the
-  // estate's rear bench: a workshop bench belongs in the workshop, never on the
-  // snooker lounge's wall. The hollow, opening-door sedan lives in villaVehicle.
-  at(34.6, 0, -11.24, 0, () => workshop(kit));
-  // Storage belongs in the garage's northern service strip, not the deliberately
-  // empty lounge. This span is between, not across, the workshop benches.
-  at(40.2, 0, -11.15, 0, () => stockroom(kit));
+  // Workbench and its tool board, in the garage's workshop corner: a workshop
+  // bench belongs in the workshop, never on the snooker lounge's wall. The
+  // enlarged garage gave the open gallery row the whole north strip, so the
+  // corner at x 28.3..37.05 is the bay-free service zone and the bench stands
+  // against the garage's north wall with its cleats to the wall. The hollow
+  // sedan lives in villaVehicle.
+  at(34.9, 0, -25.35, 0, () => workshop(kit));
+  // Storage belongs in the same service hall, not the deliberately empty
+  // lounge: the racks stand against the north wall behind the open gallery
+  // row, facing the service floor.
+  at(38.6, 0, -25.45, 0, () => stockroom(kit));
 
   // Both loungers face -Z across the widened west pool from its dry south deck.
   for (const id of ['lounger-west', 'lounger-east']) {
@@ -614,10 +627,15 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // The same ten perimeter tree sites are now planted by villaGarden.
   // West pool hedge: a row fully outside the facade, never straddling the west
   // glazing, which used to leave green orbs growing through the window frames.
-  for (let i = 0; i < 28; i++) {
-    const x = i < 14 ? VILLA_WEST_WALL.outer - .55 : VILLA_ESTATE_BOUNDS.maxX - 1.15;
-    at(x, 0, -12 + i % 14 * 2.45, 0, () => topiary(kit, i < 14 ? .50 : .72, 1.03 + .19 * random(), i, i % 3 ? leaf : leafLight));
+  for (let i = 0; i < 14; i++) {
+    at(VILLA_WEST_WALL.outer - .55, 0, -12 + i * 2.45, 0, () => topiary(kit, .50, 1.03 + .19 * random(), i, i % 3 ? leaf : leafLight));
   }
+  // The east row is the estate's boundary hedge. The enlarged garage now owns
+  // that boundary, so the row runs south of the garage's south wall and again
+  // north of its north wall: never inside the shell.
+  VILLA_ESTATE_HEDGE_SITES.forEach((site, i) => {
+    at(site.x, 0, site.z, 0, () => topiary(kit, .72, 1.03 + .19 * random(), i + 14, i % 3 ? leaf : leafLight));
+  });
   for (const [x, z] of [[-9, 11], [-10.5, 16], [7, 11], [8.5, 18], [-22.6, 11.5]]) { plant(x, 0, z, 1, true, true); plant(x + 0.8, 0, z + 0.3, 0.65, true, true); }
   hit(-22.6, 0, 11.5, .5, .39, .5); hit(-21.8, 0, 11.8, .325, .2535, .325);
   // These two existing pots share the pets' lawn: preserve their solid footprints.
@@ -664,6 +682,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     teaService.update(state.teaRoom, visitor);
     const reset = t === 0 || t < previousTime;
     const dt = reset ? 0 : Math.max(0, t - previousTime); previousTime = t;
+    teaCaddy.update(state.teaRoom, dt);
     aquariumLife.update(t, dt, feeding);
     // Evaluate every updater before aggregating; short-circuit OR used to skip
     // fridge updates whenever the bedroom wardrobe was moving.

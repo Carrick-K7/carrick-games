@@ -24,6 +24,12 @@ export const views = [
   ['vegetables', -1, 0, 24, -8, 18, -.18],
   ['garage-apron', 48, 0, 12, 41, -1, -.02],
   ['garage', 49.7, 0, .6, 39, -5, -.05],
+  // The enlarged garage: its east end from the apron, the marked walkway down
+  // the central aisle, and the open gallery row on the north side.
+  ['garage-east', 67, 0, 17, 50, -2, -.04],
+  ['garage-aisle', 30, 0, -6.65, 61, -6.65, -.02],
+  ['garage-gallery', 45.5, 0, -9.5, 45.5, -16, -.10],
+  ['garage-east-bays', 58.5, 0, 9, 58.5, -2, -.06],
   ['sedan', 29.4, 0, 1.5, 32.4, -2.6, -.10],
   ['sedan-rear', 34.4, 0, -6.9, 32.4, -2.6, -.14],
   ['pickup', 40.7, 0, .9, 37.7, -2.6, -.09],

@@ -15,7 +15,7 @@ import { villaCollides } from '../src/villaWorld.js';
 import { villaCarOverlaps } from '../src/villaDriving.js';
 import { villaPickupOverlaps } from '../src/villaPickup.js';
 import { fitExteriorGlass } from '../src/villaExteriorBuildEnvelope.js';
-import { VILLA_GARAGE_BAYS } from '../src/villaEstateLayout.js';
+import { VILLA_GARAGE_BAYS, VILLA_GARAGE_GALLERY_BAYS } from '../src/villaEstateLayout.js';
 import { VILLA_ESTATE_ROAD_PATHS } from '../src/villaDrivingCourse.js';
 import { VILLA_PET_VISIT_ROUTE } from '../src/villaPets.js';
 
@@ -79,10 +79,18 @@ describe('Villa night optics, field and existing lamp budget',()=>{
       for(let j=0;j<=steps;j++)checkWalk(x+(nx-x)*j/steps,z+(nz-z)*j/steps);
     }}
     walk(VILLA_PET_VISIT_ROUTE);walk([[0,11.5],[28.6,11.5],[42.2,11.5],[42.2,-5]]);
-    walk([[-14.1,11.5],[0,11.5],[0,7]]);walk([[54.6,12],[54.6,VILLA_BADMINTON.entrance.z-1]]);
+    walk([[-14.1,11.5],[0,11.5],[0,7]]);
+    // The hall's approach: out of the house's north door, west along the alley
+    // to the porch, then in through the door itself.
+    walk([[0,-19.60],[VILLA_BADMINTON.entrance.x,-19.60],[VILLA_BADMINTON.entrance.x,VILLA_BADMINTON.entrance.z-1]]);
     for(const side of [-.60,.60])walk([[side,-18.6],[side,-53.8]]);
     walk(VILLA_PET_FEEDER_SITES.map(s=>[s.bowl.approachX,s.bowl.approachZ]));
+    // The roller-door row is swept along its own door corridor; the open
+    // gallery row has no door, so its corridor is the central aisle.
     for(const b of VILLA_GARAGE_BAYS)for(let z=-2;z<=8;z+=.25){
+      const pose={x:b.x,z,yaw:0};expect(boxes.some(c=>villaPickupOverlaps(pose,c)),b.id).toBe(false);
+    }
+    for(const b of VILLA_GARAGE_GALLERY_BAYS)for(let z=-10.5;z<=-6.5;z+=.25){
       const pose={x:b.x,z,yaw:0};expect(boxes.some(c=>villaPickupOverlaps(pose,c)),b.id).toBe(false);
     }
     for(const path of VILLA_ESTATE_ROAD_PATHS)for(let i=1;i<path.length;i++) {
@@ -102,7 +110,9 @@ describe('Villa night optics, field and existing lamp budget',()=>{
       // Include the edge facing a route, not merely the centre of an empty den.
       for(const dx of [-.50,0,.50])for(const dz of [-.50,0,.50]) expect(sample(field,s.x+dx,s.z+dz),id).toBe(0);
     }
-    for(const [x,z] of [[0,10.65],[-5.5,11.35],[14.3,11.4],[24.4,11.4],[29.8,10.8],[40.6,5.5],[53.3,-5.0],[54.0,-15.3],[0,-23.0],[-.9,-34.0],[.9,-42.0],[0,-50.2]]) {
+    // The hall's own approach point sits on its threshold paving, west of the
+    // porch door; the old east-lawn station now belongs to the enlarged garage.
+    for(const [x,z] of [[0,10.65],[-5.5,11.35],[14.3,11.4],[24.4,11.4],[29.8,10.8],[40.6,5.5],[58.4,11.7],[-14.5,-19.8],[0,-23.0],[-.9,-34.0],[.9,-42.0],[0,-50.2]]) {
       const value=sample(field,x,z);out[`${x},${z}`]=value;expect(value,`${x},${z}`).toBeGreaterThan(.05);
     }
     expect(sample(field,VILLA_BADMINTON.centre.x,VILLA_BADMINTON.centre.z)).toBe(0);

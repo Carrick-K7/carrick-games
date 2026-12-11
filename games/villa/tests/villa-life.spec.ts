@@ -2,14 +2,25 @@ import { villaOutdoor, villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
+import { VILLA_ELEVATOR } from '../src/villaElevator.js';
+import { VILLA_HOTSPOTS } from '../src/villaWorld.js';
 import type { GameHost } from '@carrick/game-sdk/game';
 
 const moduleUrl = () => gameModuleUrl('villa');
 
+/** The walking lines follow the real hotspots and the real shaft, so a moved
+ *  table or lift can never leave this spec walking to a stale coordinate. The
+ *  lift now stands in the former stairwell: its centre is 4.95, the landing
+ *  doors are 1.6 m wide on that centre and the car sits at z -5.8. */
+const snookerSpot = VILLA_HOTSPOTS.find(hotspot => hotspot.id === 'snooker')!;
+const liftShaftX = VILLA_ELEVATOR.centerX;
+const liftLandingZ = VILLA_ELEVATOR.frontZ + .8;
+const liftCarZ = VILLA_ELEVATOR.centerZ;
+
 /** One manually stepped real Villa controller/scene per test; no wall-clock physics waits. */
 async function mount(page: Page, touch = false) {
   await openVillaFixturePage(page);
-  await page.evaluate(async ({ url, touch }) => {
+  await page.evaluate(async ({ url, touch, snookerX, snookerZ }) => {
     const { VillaGame } = await import(url);
     const canvas = document.createElement('canvas'); canvas.id = 'villa-life';
     Object.assign(canvas.style, { position: 'fixed', top: '20px', left: '10px', zIndex: '10000' });
@@ -37,7 +48,7 @@ async function mount(page: Page, touch = false) {
         if (budget <= 0) throw new Error(`Blocked walking to (${x},${z}): ${JSON.stringify(game.position)}`);
       }
     };
-    const toSnooker = () => { press('h'); walk(0, 1.3); walk(9.15, 1.3); walk(9.15, -.95); };
+    const toSnooker = () => { press('h'); walk(0, 1.3); walk(snookerX, 1.3); walk(snookerX, snookerZ); };
     if (touch) for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
       canvas.addEventListener(type, () => {
         // BaseGame already delivers native touch input: forwarding again would
@@ -48,7 +59,7 @@ async function mount(page: Page, touch = false) {
     }
     (window as any).villaLife = { game, key, press, tick, walk, toSnooker };
     press('h');
-  }, { url: moduleUrl(), touch });
+  }, { url: moduleUrl(), touch, snookerX: snookerSpot.x, snookerZ: snookerSpot.z });
 }
 async function dispose(page: Page) {
   await page.evaluate(() => {
@@ -150,7 +161,7 @@ villaRegression('villa life: crouching slows walking, jumping moves feet, and lo
 villaRegression('villa life: immersive HUD keeps only location/map and terminal; an occupied lift stays open until departure', async ({ page }) => {
   test.setTimeout(90_000); await mount(page);
   try {
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate(({ liftX, landingZ, carZ }) => {
       const { game, press, tick, walk } = (window as any).villaLife;
       const context = game.canvas.getContext('2d') as CanvasRenderingContext2D;
       const original = context.fillText; let footerText: string[] = [];
@@ -167,15 +178,15 @@ villaRegression('villa life: immersive HUD keeps only location/map and terminal;
       const utilityIds = game.buttons().map((button: any) => button.id);
       press('i'); const normalText = hudText(), restored = game.canvas.dataset.villaImmersive === 'false' && game.buttons().some((b: any) => b.id === 'map');
       const normalUtilityIds = game.utilityButtons().map((button: any) => button.id);
-      walk(0, 1.4); walk(4.55, 1.4); walk(4.55, -3.8); press('e'); tick(18); walk(4.55, -5.8); tick(140);
+      walk(0, 1.4); walk(liftX, 1.4); walk(liftX, landingZ); press('e'); tick(18); walk(liftX, carZ); tick(140);
       const heldOpen = game.state.elevator.phase === 'open' && game.state.elevator.door === 1 && game.state.elevator.idleFor === 0;
-      walk(4.55, -3.8); tick(60); const beforeTimeout = game.state.elevator.phase === 'open';
+      walk(liftX, landingZ); tick(60); const beforeTimeout = game.state.elevator.phase === 'open';
       const y = game.state.elevator.y; let noTravel = true;
       for (let i = 0; i < 50; i++) { tick(1); noTravel &&= game.state.elevator.phase !== 'moving' && game.state.elevator.y === y; }
       const closed = game.state.elevator.phase === 'closed' && game.state.elevator.door === 0;
       press('e'); tick(18); const reopened = game.state.elevator.phase === 'open' && game.state.elevator.y === y;
       return { immersiveText, immersive, promptHidden, utilityIds, normalText, normalUtilityIds, footerText, restored, heldOpen, beforeTimeout, noTravel, closed, reopened };
-    });
+    }, { liftX: liftShaftX, landingZ: liftLandingZ, carZ: liftCarZ });
     expect(result.immersive).toBe('true'); expect(result.utilityIds).toEqual(['map', 'terminal']);
     expect(result.immersiveText).toEqual(['1F · Welcome home ▾', 'Terminal']);
     expect(result.normalUtilityIds).toEqual(['map', 'terminal']);
