@@ -565,7 +565,7 @@ test('workflow isolates dispatch, uses exact SHA/Node22 and constant unlist with
 test('the shared full gate retains failed browser evidence without weakening verification', async () => {
   const workflow = await readFile(new URL('../../.github/workflows/deploy.yml', import.meta.url), 'utf8');
   const common = workflow.slice(workflow.indexOf('\n  common:'), workflow.indexOf('\n  games:'));
-  assert.match(common, /run: timeout -k 10 7200 node scripts\/ci\.mjs verify all/);
+  assert.match(common, /run: timeout -k 10 10800 node scripts\/ci\.mjs verify all/);
   assert.match(common, /name: Preserve failed shared browser evidence\s+if: failure\(\)\s+uses: actions\/upload-artifact@v4/);
   assert.match(common, /name: shared-attempt-\$\{\{ github.run_attempt \}\}-failure\s+path: test-results\/\s+retention-days: 1\s+if-no-files-found: ignore/);
   assert.doesNotMatch(common, /continue-on-error|--update-snapshots|--retries/);
@@ -578,11 +578,11 @@ test('every deploy job is bounded and the publish log survives a failed publish 
     const end = workflow.slice(start + 1).search(/\n  [a-z][a-z0-9_-]*:\n/);
     return end === -1 ? workflow.slice(start) : workflow.slice(start, start + 1 + end);
   };
-  const budgets = { unlist: 10, plan: 10, common: 150, games: 60, game_checks: 30, game_tests: 60, game_finalize: 20, shell: 150, 'bootstrap-shell': 150 };
+  const budgets = { unlist: 10, plan: 10, common: 210, games: 60, game_checks: 30, game_tests: 60, game_finalize: 20, shell: 150, 'bootstrap-shell': 150 };
   for (const [name, minutes] of Object.entries(budgets)) {
     assert.match(job(name), new RegExp(`^    timeout-minutes: ${minutes}$`, 'm'), `job ${name} budget`);
   }
-  assert.match(job('common'), /run: timeout -k 10 7200 node scripts\/ci\.mjs verify all/);
+  assert.match(job('common'), /run: timeout -k 10 10800 node scripts\/ci\.mjs verify all/);
   // Split cells keep an explicit wall bound; the shard bound must fit inside its job.
   const bounds = { games: 2400, game_checks: 1200, game_tests: 2400, game_finalize: 600 };
   for (const [name, seconds] of Object.entries(bounds)) {
@@ -608,7 +608,7 @@ test('every deploy job is bounded and the publish log survives a failed publish 
     assert.doesNotMatch(body, /DEPLOY_SSH_KEY|DEPLOY_PORT/, `no SSH 2222 secrets ${name}`);
     assert.ok(7200 + 120 < budgets[name] * 60, `worst case fits job budget ${name}`);
   }
-  assert.ok(7200 + 120 < budgets.common * 60, 'worst case fits common budget');
+  assert.ok(10800 + 120 < budgets.common * 60, 'worst case fits common budget');
 });
 test('stage integration retains fresh inputs, post-test CAS/counterpart and push-only publication guards', async () => {
   const source = await readFile(new URL('../../scripts/ci.mjs', import.meta.url), 'utf8');
