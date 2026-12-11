@@ -18,7 +18,7 @@
 
 - **证据**：`docs/bus-realism-plan/evidence/before-p111-doors-{closed,open}.png`（0.11.0 的切分逻辑）与 `after-p111-doors-{closed,open}.png`（本分支）同机位对照、`after-p111-leaf-audit.json`（4 片门扇 × 120 顶点，前门 2 / 中门 2）与两份 `*-p111-doors-audit.json`（抓帧 0 报错）。
 
-- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 70 文件 457 项通过；7 个浏览器规格在本分支自己的开发服务器（源码入口，headless Chromium）上 **19/19** 通过（`ui-048` A8 用时 1.0m）。
+- **验证**：`node scripts/check.mjs types bus-sim` 通过；`npx vitest run games/bus-sim` 70 文件 457 项通过；7 个浏览器规格在本分支自己的开发服务器（源码入口，headless Chromium）上 **19/19** 通过（`ui-048` A8 用时 1.0m）。另给 `wheel-arch` 的射线门禁加了显式超时（high 档那条在 CI 机器上跑 5.1 s，正好压在 vitest 默认的 5 s 上；断言未改）。
 
 - **未闭合**：设计验收仍待 大肥鱼；壳加载失败的 HUD 提示未做（失败路径仍保留程序化车并记 `shellState().error`）。
 ## 0.11.0 已发布 · 真实化 Phase 2-7：GLB 壳按 3150 mm 与 9° 下沿重做，并设为 high/ultra 默认

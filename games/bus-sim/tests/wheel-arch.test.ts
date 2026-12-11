@@ -29,8 +29,10 @@ function isInterior(object: THREE.Object3D | null): boolean {
 }
 
 describe('0.9.x Phase 2-3 轮拱上角与衬板', () => {
+  // 第三条在 high 档要打约一万条射线（每条都重算一次世界矩阵），本地约 2 s、CI 机器上 5.1 s，
+  // 正好压在 vitest 默认的 5 s 上。给显式超时，断言不动。
   for (const quality of ['low', 'medium', 'high'] as const) {
-    it(`closes the arch corners with body panel at ${quality}`, () => {
+    it(`closes the arch corners with body panel at ${quality}`, { timeout: 60_000 }, () => {
       const model = buildK8Bus(quality);
       for (const side of [-1, 1] as const) for (const axle of [FRONT_AXLE_Z, REAR_AXLE_Z]) for (const dz of [-1, 1]) {
         // 拱圈外侧上角：离轮心 0.563 m（半个拱宽内 3 cm）、高于轮心 0.55 m，落在补板范围内。
@@ -41,7 +43,7 @@ describe('0.9.x Phase 2-3 轮拱上角与衬板', () => {
       }
     });
 
-    it(`keeps the wheel-well backing in front of the tyre edge at ${quality}`, () => {
+    it(`keeps the wheel-well backing in front of the tyre edge at ${quality}`, { timeout: 60_000 }, () => {
       const model = buildK8Bus(quality);
       for (const side of [-1, 1] as const) for (const axle of [FRONT_AXLE_Z, REAR_AXLE_Z]) {
         // 轮胎外径与拱圈内径之间（半径 0.49 m，装饰圈不覆盖这里）：第一层只能是衬板。
@@ -52,7 +54,7 @@ describe('0.9.x Phase 2-3 轮拱上角与衬板', () => {
       }
     });
 
-    it(`shows only tyre, ring and backing inside the arch opening at ${quality}`, () => {
+    it(`shows only tyre, ring and backing inside the arch opening at ${quality}`, { timeout: 60_000 }, () => {
       const model = buildK8Bus(quality);
       for (const side of [-1, 1] as const) for (const axle of [FRONT_AXLE_Z, REAR_AXLE_Z]) {
         for (let y = SKIRT_BOTTOM; y <= WHEEL_RADIUS + ARCH_HALF; y += 0.02) {
