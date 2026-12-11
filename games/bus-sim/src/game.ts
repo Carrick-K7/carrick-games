@@ -48,9 +48,14 @@ export class BusGame extends BaseGame {
     const root = document.createElement('div'); root.className = 'bus-game-ui';
     root.innerHTML = `
       <div class="bus-error" role="alert" hidden></div>
+      <div class="bus-notice" role="status" data-bus="shell-notice" hidden>
+        <span data-bus="shell-notice-text"></span>
+        <button type="button" data-bus="shell-notice-close" aria-label="关闭提示">知道了</button>
+      </div>
       <ol class="visually-hidden" aria-label="公交站序" data-bus="stations"></ol>
       <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-bus="announcer"></div>
     `;
+    root.querySelector('[data-bus="shell-notice-close"]')?.addEventListener('click', () => this.hideShellNotice());
     mount.append(root); this.ui = root;
   }
   private async load(token: number, lineId?: string) {
@@ -62,13 +67,14 @@ export class BusGame extends BaseGame {
   }
   private mount(data: BusLineData) {
     if (!this.ui) return;
+    this.hideShellNotice();   // 新线路会重新尝试挂壳，旧提示不能留到新线路上
     this.lineId = data.line.id;
     this.canvas.setAttribute('aria-label', `${data.line.name} ${data.line.direction} ${data.line.stops} 站三维模拟。使用按钮开始、暂停、复位、切换视角、线路和画质`);
     this.simulation = new BusSimulation(data.route, data.driving);
     this.scene?.dispose();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     setFacadeMode(params?.get('facade') === '1');
-    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames, shell: shellRequestedFromQuery(params),
+    this.scene = new BusScene(this.canvas.parentElement ?? this.canvas, data.route, data.manifest, data.driving, error => this.showError(error), { assetUrl: this.host.assetUrl, canvas: this.canvas, loading: params?.get('loading') === 'legacy' ? 'legacy' : 'tiered', packs: params?.get('packs') === 'legacy' ? 'legacy' : 'bundles', parse: params?.get('parse') === 'worker' ? 'worker' : 'main', build: params?.get('build') === 'main' ? 'main' : 'worker', lod: params?.get('lod') === 'legacy' ? 'legacy' : 'layered', look: params?.get('look') === 'flat' ? 'flat' : 'rich', shadows: params?.get('shadows') === '0' ? false : undefined, roadNames: data.roadNames, shell: shellRequestedFromQuery(params), onShellError: message => this.showShellNotice(message),
       loadingLabel: `${data.line.name} ${data.line.direction} · ${data.route.stops[0].name} → ${data.route.stops[data.route.stops.length - 1].name}` });
     this.exposeAuditHook();
     // 0.5.1: `?bench=1` imports the measurement panel on demand only. A normal load issues
@@ -143,6 +149,25 @@ export class BusGame extends BaseGame {
     const state = this.simulation.snapshot();
     const value = `当前站：${state.currentStop.name}；下一站：${state.nextStop?.name || '无，线路已完成'}；${state.doors.state === 'closed' ? '车门关闭' : '车门动作中'}`;
     if (announcer.textContent !== value) announcer.textContent = value;
+  }
+  /**
+   * 0.11.2: the GLB shell failed and the procedural bus took over. That fallback is complete, so
+   * the game keeps running — but the player is told, because the body they see is not the one
+   * the default skin promises. Dismissible; cleared when a line switch retries the shell.
+   */
+  private showShellNotice(message: string) {
+    const element = this.ui?.querySelector<HTMLElement>('[data-bus="shell-notice"]');
+    const text = this.ui?.querySelector<HTMLElement>('[data-bus="shell-notice-text"]');
+    if (!element || !text) return;
+    // 原始原因只进悬停提示、console.warn 与 shellState().error：玩家要的是「还能不能开」，
+    // 不是一段 fetch 报错；把它塞进正文会把提示撑成三行并压住开始界面。
+    text.textContent = '外壳模型未能加载，已改用程序化车身，可以继续驾驶。';
+    text.title = message;
+    element.hidden = false;
+  }
+  private hideShellNotice() {
+    const element = this.ui?.querySelector<HTMLElement>('[data-bus="shell-notice"]');
+    if (element) element.hidden = true;
   }
   private showError(error: unknown) {
     const element = this.ui?.querySelector('[role="alert"]');

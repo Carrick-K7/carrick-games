@@ -224,6 +224,8 @@ export class BusScene {
   private shellRig: ShellRig | null = null;
   private shellLoading = false;
   private shellError: string | null = null;
+  /** 0.11.2: the shell keeps the procedural bus on failure, so the host is told instead of the game. */
+  private readonly onShellError: ((message: string) => void) | null;
   /** 0.7.4 local audit: GLB starts and wall time so the release can report the real cost. */
   private shellRequests = 0;
   private shellLoadMs: number | null = null;
@@ -319,10 +321,11 @@ export class BusScene {
   private readonly pointerUpHandler = (event: PointerEvent) => this.onPointerUp(event);
   private readonly wheelHandler = (event: WheelEvent) => this.onWheel(event);
 
-  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean; loadingLabel?: string } = {}) {
+  constructor(private readonly container: HTMLElement, private readonly route: BusRoute, private readonly manifest: BusManifest, private readonly driving: DrivingData, onError: (error: Error) => void, options: { assetUrl?: AssetResolver; canvas?: HTMLCanvasElement; quality?: QualityLevel; loading?: 'tiered' | 'legacy'; roadNames?: BusRoadNames; packs?: 'bundles' | 'legacy'; parse?: 'worker' | 'main'; build?: 'main' | 'worker'; lod?: 'layered' | 'legacy'; look?: Look; shadows?: boolean; shell?: boolean; loadingLabel?: string; onShellError?: (message: string) => void } = {}) {
     this.loadingLabel = options.loadingLabel;
     this.quality = options.quality ?? detectDefaultQuality();
     this.shellRequested = options.shell !== false;   // 0.9.x Phase 2-7：默认挂 GLB 壳（仍限 high/ultra）
+    this.onShellError = options.onShellError ?? null;
     startTaskAudit();
     this.legacyLoading = options.loading === 'legacy';
     this.lodMode = options.lod === 'legacy' ? 'legacy' : 'layered';
@@ -1376,7 +1379,8 @@ export class BusScene {
       this.shellError = error instanceof Error ? error.message : String(error);
       console.warn('K8 GLB shell', error);
       // 0.9.x Phase 2-7：程序化车本身就是完整的（门位与壳一致），加载失败就保持它不动，
-      // 只把错误记进审计钩子。
+      // 只把错误记进审计钩子。0.11.2：同时告诉宿主，让玩家知道车身为什么换了。
+      if (!this.disposed) this.onShellError?.(this.shellError);
     }).finally(() => {
       this.shellLoadMs = Math.round(performance.now() - startedAt);
       this.shellLoading = false;

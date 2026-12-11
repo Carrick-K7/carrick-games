@@ -1,0 +1,34 @@
+{
+  "note": "线上 0.11.1 冒烟：把 games.carrick7.com 整站代理到 127.0.0.1，浏览器执行的是已发布字节（game.ts 的审计钩子只在 localhost 挂载）。",
+  "origin": "http://127.0.0.1:9911",
+  "remote": "https://games.carrick7.com",
+  "assetBase": "/games/bus-sim/0.11.1/4577a44829db0f960752166bd6806325480e2c19/",
+  "module": { "id": "bus-sim", "version": "0.11.1", "apiVersion": 1 },
+  "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 (0x00002F04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "shell": {
+    "requested": true,
+    "active": true,
+    "ready": true,
+    "error": null,
+    "requests": 1,
+    "loadMs": 11148,
+    "nodes": ["body_shell", "glass", "dark_parts", "door_leaves"],
+    "widthWithMirrorsM": 3.3499999046325684
+  },
+  "colours": {
+    "paint": { "vertices": 26442, "colourItems": 26442, "itemSize": 3, "aligned": true, "distinct": 7, "inRange": true },
+    "glass": { "vertices": 306, "colourItems": 306, "itemSize": 3, "aligned": true, "distinct": 2, "inRange": true },
+    "leaves": [
+      { "name": "door leaf panel (shell)", "door": "front", "vertices": 120, "itemSize": 4, "aligned": true, "inRange": true },
+      { "name": "door leaf panel (shell)", "door": "front", "vertices": 120, "itemSize": 4, "aligned": true, "inRange": true },
+      { "name": "door leaf panel (shell)", "door": "middle", "vertices": 120, "itemSize": 4, "aligned": true, "inRange": true },
+      { "name": "door leaf panel (shell)", "door": "middle", "vertices": 120, "itemSize": 4, "aligned": true, "inRange": true }
+    ]
+  },
+  "hinge": {
+    "both": { "front": [-1.2566, 1.2566], "middle": [-1.2566, 1.2566] },
+    "frontOnly": { "front": [-1.2566, 1.2566], "middle": [0, 0] },
+    "middleOnly": { "front": [0, 0], "middle": [-1.2566, 1.2566] }
+  },
+  "errors": []
+}
