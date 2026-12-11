@@ -16,7 +16,7 @@ test.describe('Carrick Games - Lifecycle', () => {
   });
 
   test('all games render HD Retro layered canvas scenes', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000); // One cold mount per published game; Armory's software-WebGL boot alone is ~20 s.
     for (const id of ALL_GAME_IDS) {
       await selectGame(page, id);
       await startGame(page);
@@ -27,7 +27,7 @@ test.describe('Carrick Games - Lifecycle', () => {
   });
 
   test('all games accept real touch events without page errors', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000); // One cold mount per published game; Armory's software-WebGL boot alone is ~20 s.
     const { pageErrors } = await collectErrors(page);
     for (const id of ALL_GAME_IDS) {
       await selectGame(page, id);
@@ -70,6 +70,7 @@ test.describe('Keyboard Games - Smoke', () => {
   for (const profile of KEYBOARD_GAMES) {
     test(`${profile.id}: starts and handles keyboard without errors`, async ({ page }) => {
       if (profile.id === 'villa') test.setTimeout(60_000); // Cold software WebGL + fourteen real key gestures.
+      if (profile.id === 'armory') test.setTimeout(90_000); // Cold software WebGL boot plus fourteen real key gestures.
       const { consoleErrors, pageErrors } = await collectErrors(page);
       await selectGame(page, profile.id);
       await startGame(page);

@@ -28,7 +28,7 @@ export async function selectGame(page: Page, gameId: string) {
   if (meta) {
     // A previous game stays intact during preflight. Wait for the requested
     // identity AND successful startup, not an old label or an early ID alone.
-    const mountTimeout = ['cs', 'cs-kimi', 'villa'].includes(gameId) ? 45_000 : 15_000;
+    const mountTimeout = ['cs', 'cs-kimi', 'villa', 'armory'].includes(gameId) ? 45_000 : 15_000;
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', gameId, { timeout: mountTimeout });
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: mountTimeout });
     await expect(page.locator('#loadingOverlay')).not.toHaveClass(/active/, { timeout: mountTimeout });

@@ -1,0 +1,389 @@
+{
+  "gun": "ak47",
+  "blend": "D:\\Projects\\minimax-m4\\blender\\ak47\\blend\\ak47.blend",
+  "mode": "export",
+  "warnings": [],
+  "material_overrides": {},
+  "material_resolution": {},
+  "objects": 117,
+  "meshes": 111,
+  "triangles": 45664,
+  "vertices": 23181,
+  "materials": [
+    "AK_Brass",
+    "AK_Copper",
+    "AK_Dark",
+    "AK_HandguardGap",
+    "AK_Steel_Bright",
+    "AK_Steel_Magazine",
+    "AK_Steel_Parkerized",
+    "AK_Steel_Worn",
+    "AK_Wood_Grip",
+    "AK_Wood_Handguard",
+    "AK_Wood_Stock"
+  ],
+  "material_count": 11,
+  "hidden_in_blend": [
+    "AK_Case_Spent",
+    "AK_Rounds_Bullet",
+    "AK_Rounds_Case"
+  ],
+  "bbox_min": [
+    -0.2341,
+    -0.0375,
+    -0.1964
+  ],
+  "bbox_max": [
+    0.6472,
+    0.0226,
+    0.0502
+  ],
+  "length_m": 0.8813,
+  "root": "AK_Root",
+  "root_properties": {
+    "BUTT_X": -0.2325,
+    "MUZZLE_X": 0.6475,
+    "BREECH_X": 0.225,
+    "CROWN_X": 0.63,
+    "CARRIER_TRAVEL": 0.07,
+    "BOLT_TURN": 0.6108652381980153,
+    "SEL_ANGLE": -0.1832595714594046,
+    "MAG_PIVOT": [
+      0.2095,
+      0.0,
+      -0.04
+    ],
+    "TRIG_PIVOT": [
+      0.08,
+      0.0,
+      -0.028
+    ],
+    "SEL_PIVOT": [
+      0.0615,
+      -0.0165,
+      -0.0035
+    ],
+    "SIGHT_NOTCH": [
+      0.229,
+      0.0475
+    ],
+    "SIGHT_POST": [
+      0.605,
+      0.0475
+    ],
+    "EYE_X": -0.151,
+    "GAS_Z": 0.0235,
+    "TRIG_MAX": 0.22,
+    "SEL_AUTO": 0.0,
+    "SEL_SEMI": 0.18675022996339324,
+    "MAG_ROCK": -0.5934119456780721,
+    "MAG_DROP_Z": -0.3,
+    "CASE_P0": [
+      0.18,
+      -0.015,
+      0.018
+    ],
+    "CASE_V": [
+      0.28,
+      -0.45,
+      0.42
+    ],
+    "CASE_G": 2.6,
+    "CASE_SPIN": [
+      7.0,
+      -11.0,
+      5.0
+    ],
+    "RECOIL_DX": -0.03,
+    "RECOIL_RY": -0.045,
+    "SHOULDER": [
+      -0.2225,
+      0.0,
+      -0.05
+    ],
+    "RIG_SOURCE": "ak47_action.py (action v07)"
+  },
+  "moving_parts": {
+    "AK_Carrier": {
+      "type": "EMPTY",
+      "parent": "AK_Root",
+      "location": [
+        0.232,
+        0.0,
+        0.0
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "AK_Bolt",
+        "AK_Bolt_Body",
+        "AK_Carrier_Body",
+        "AK_Carrier_ChargingHandle",
+        "AK_Carrier_ChargingHandleTip",
+        "AK_Carrier_Piston"
+      ]
+    },
+    "AK_Bolt": {
+      "type": "EMPTY",
+      "parent": "AK_Carrier",
+      "location": [
+        -0.007,
+        0.0,
+        0.0
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "AK_Bolt_Body"
+      ]
+    },
+    "AK_Trigger": {
+      "type": "EMPTY",
+      "parent": "AK_Root",
+      "location": [
+        0.08,
+        0.0,
+        -0.028
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "AK_Trigger_Blade"
+      ]
+    },
+    "AK_Selector": {
+      "type": "EMPTY",
+      "parent": "AK_Root",
+      "location": [
+        0.0615,
+        -0.0165,
+        -0.0035
+      ],
+      "rotation_euler": [
+        0.0,
+        -0.18326,
+        0.0
+      ],
+      "children": [
+        "AK_Selector_Arm",
+        "AK_Selector_Boss",
+        "AK_Selector_Pin",
+        "AK_Selector_Tab"
+      ]
+    },
+    "AK_Magazine": {
+      "type": "EMPTY",
+      "parent": "AK_Root",
+      "location": [
+        0.2095,
+        0.0,
+        -0.04
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "AK_Magazine_Body",
+        "AK_Magazine_FloorPlate",
+        "AK_Magazine_FrontLug",
+        "AK_Magazine_RearLug",
+        "AK_Magazine_Rib_L1",
+        "AK_Magazine_Rib_L2",
+        "AK_Magazine_Rib_L3",
+        "AK_Magazine_Rib_L4",
+        "AK_Magazine_Rib_R1",
+        "AK_Magazine_Rib_R2",
+        "AK_Magazine_Rib_R3",
+        "AK_Magazine_Rib_R4"
+      ]
+    }
+  },
+  "material_audit": {
+    "AK_Brass": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "AK_Copper": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "AK_Dark": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "AK_HandguardGap": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "AK_Steel_Bright": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "AK_Steel_Magazine": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "AK_Steel_Parkerized": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "AK_Steel_Worn": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "AK_Wood_Grip": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "AK_Wood_Handguard": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "AK_Wood_Stock": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    }
+  },
+  "excluded": [
+    "AK_Flash",
+    "AK_Flash_Light",
+    "AK_Target_Board",
+    "AK_Target_Ring_1",
+    "AK_Target_Ring_2",
+    "AK_Target_Ring_3",
+    "AK_Target_Ring_4",
+    "Backdrop",
+    "Cam_Butt",
+    "Cam_Eye",
+    "Cam_Front",
+    "Cam_Gas",
+    "Cam_Grip",
+    "Cam_Hero",
+    "Cam_Mag",
+    "Cam_Muzzle",
+    "Cam_RcvTop",
+    "Cam_RearSight",
+    "Cam_Receiver",
+    "Cam_Side_L",
+    "Cam_Side_R",
+    "Cam_Top",
+    "Light_EyeFill",
+    "Light_Fill",
+    "Light_Key",
+    "Light_Rim",
+    "Light_Top"
+  ],
+  "axes": "blender: +X muzzle, +Z up, -Y shooter's right; glTF: +X muzzle, +Y up, +Z shooter's right",
+  "images": 0,
+  "modifiers": 60,
+  "modifier_types": {
+    "BEVEL": 30,
+    "WEIGHTED_NORMAL": 30
+  },
+  "evaluated_triangles": 54296,
+  "rig_extras": {
+    "TRIG_MAX": 0.22,
+    "SEL_AUTO": 0.0,
+    "SEL_SEMI": 0.18675022996339324,
+    "MAG_ROCK": -0.5934119456780721,
+    "MAG_DROP_Z": -0.3,
+    "CASE_P0": [
+      0.18,
+      -0.015,
+      0.018
+    ],
+    "CASE_V": [
+      0.28,
+      -0.45,
+      0.42
+    ],
+    "CASE_G": 2.6,
+    "CASE_SPIN": [
+      7.0,
+      -11.0,
+      5.0
+    ],
+    "RECOIL_DX": -0.03,
+    "RECOIL_RY": -0.045,
+    "SHOULDER": [
+      -0.2225,
+      0.0,
+      -0.05
+    ],
+    "RIG_SOURCE": "ak47_action.py (action v07)"
+  },
+  "bake": {
+    "size": 2048,
+    "samples": 16,
+    "materials": 11,
+    "ao_distance_m": 0.06,
+    "uv": {
+      "uv_min": [
+        0.0034,
+        0.0034
+      ],
+      "uv_max": [
+        0.9966,
+        0.9892
+      ],
+      "uv_area": 0.4433
+    }
+  },
+  "out": "D:\\Projects\\minimax-m4\\blender\\ak47\\renders\\test\\bake\\ak47_baked.glb",
+  "out_bytes": 3211308
+}

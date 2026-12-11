@@ -93,8 +93,11 @@ jobs:
     runs-on: ubuntu-24.04
     # Full suite: 46.5 min on run 44917285119; 71 min and still on test 363/515 when
     # the 4200s bound fired on run 46523649272 (2026-12-01). The suite grows with each
-    # game, so budget 120 min of work and keep the job bound above it.
-    timeout-minutes: 150
+    # game and runner speed varies: 593 tests took 90 min on run 47667867886 (2026-12-06),
+    # while the same suite ran about 1.4-1.55x slower on 2026-12-11 and was still on test
+    # 433/600 when the 7200s bound fired on run 48782658017. Budget 180 min of work and
+    # keep the job bound above it.
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@v6
         with:
@@ -115,7 +118,7 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium webkit
       - name: Typecheck, build, unit and full browser suite
-        run: timeout -k 10 7200 node scripts/ci.mjs verify all
+        run: timeout -k 10 10800 node scripts/ci.mjs verify all
       - name: Preserve failed shared browser evidence
         if: failure()
         uses: actions/upload-artifact@v4
