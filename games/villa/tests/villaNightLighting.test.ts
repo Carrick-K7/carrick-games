@@ -203,9 +203,9 @@ describe('Villa night optics, field and existing lamp budget',()=>{
     // Exactly the inverse-square distance window & receiver cosine used by THREE.
     const incident=(l:THREE.PointLight,x:number,y:number,z:number)=>{const d=l.position.distanceTo(vec(x,y,z));
       return l.intensity/Math.max(.01,d**l.decay)*Math.max(0,1-(d/l.distance)**4)**2*Math.max(0,(l.position.y-y)/d);};
-    lamps.setView(state,vec(-17.4,5.25,3.6));
+    lamps.setView(state,vec(-18.2,5.25,3.6));
     const bedroom=(x:number,z:number)=>slots.reduce((sum,l)=>sum+(l.userData.room==='master'?incident(l,x,3.64,z):0),0);
-    const pillowSide=bedroom(-19.28,.88), farCorner=bedroom(-23.38,8.25);
+    const pillowSide=bedroom(-20.08,.88), farCorner=bedroom(-23.38,8.25);
     expect(pillowSide).toBeGreaterThan(.6);expect(farCorner).toBeLessThan(pillowSide*.18);
     const near=incident(light,-10,.20,1.38), far=incident(light,-10,.01,4.5);
     expect(near).toBeGreaterThan(3);expect(near).toBeGreaterThan(20*far);expect(incident(light,-10,0,7)).toBe(0);

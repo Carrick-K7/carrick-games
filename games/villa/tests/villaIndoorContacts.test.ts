@@ -25,7 +25,7 @@ describe('indoor fixed furniture receivers',()=>{
     const map=createIndoorContacts(unpackSurvey,packed),bytes=map.image.data! as Uint8Array,off=g.w*g.h;
     const probe=(x:number,z:number,f=0)=>[bytes[2*(off*f+at(x,z))],bytes[2*(off*f+at(x,z))+1]];
     try{expect(map.format).toBe(THREE.RGFormat);expect(map.minFilter).toBe(THREE.LinearFilter);expect(bytes.byteLength).toBeLessThan(1.4e6);
-      expect(probe(-17.5,2.1,1)[0]).toBeLessThan(193);expect(probe(-17.5,2.1,1)[1]).toBeLessThan(90);
+      expect(probe(-18.3,2.1,1)[0]).toBeLessThan(193);expect(probe(-18.3,2.1,1)[1]).toBeLessThan(90);
       expect(probe(-15.4,6.5,1)[0]).toBeGreaterThan(219);expect(probe(23.5,5.25,0)).toEqual([255,255]);
     }finally{map.dispose();}
   });

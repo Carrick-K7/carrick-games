@@ -254,6 +254,38 @@ describe('Villa doors and furniture-free room reachability', () => {
       furnishings!.update(0, { ...idle, wardrobes });
     }
   });
+  it('keeps the master wardrobe carcass clear of solid furniture and its first leaf usable', () => {
+    // The row fills the north wall from x=-15.9 to the ensuite doorway, so the
+    // bed's east nightstand has to stand WEST of that end, never inside it: a
+    // cabinet embedded in the carcass hides the first compartment and stops its
+    // leaf from opening. The wardrobe's own joinery is all thin panels, shelves
+    // and leaves, so any solid furniture collider inside the carcass is a defect.
+    const w = VILLA_MASTER_WARDROBE, furniture = villaFurnitureColliders();
+    const carcass: VillaCollider = { minX: w.x - w.width / 2, maxX: w.x + w.width / 2, minZ: w.z - w.depth / 2, maxZ: w.z + w.depth / 2, minY: w.y, maxY: w.y + w.height };
+    // The wardrobe's own panels, shelves and leaves are thin in one axis
+    // (<= 0.15 m), so a box at least 0.3 m thick in every axis can only be
+    // foreign furniture standing inside the reserved carcass volume.
+    const solid = furniture.filter(c => Math.min(c.maxX - c.minX, c.maxY - c.minY, c.maxZ - c.minZ) >= 0.3);
+    const embedded = solid.filter(c => c.minX < carcass.maxX && c.maxX > carcass.minX && c.minY < carcass.maxY && c.maxY > carcass.minY
+      && c.minZ < carcass.maxZ && c.maxZ > carcass.minZ);
+    expect(embedded).toEqual([]);
+    // The browser spec probes the first leaf's own front: shut, the leaf blocks
+    // a standing visitor; fully open, that same spot is clear of everything.
+    const furnished = [...architecture, ...furniture];
+    const door = furnitureScene!.getObjectByName('wardrobe/door-1')!;
+    const probe = { x: door.position.x + 0.08, y: w.y, z: door.position.z + 0.315 };
+    expect(villaCollides(probe, furnished, 1.75)).toBe(true);
+    const wardrobes = createVillaWardrobes();
+    const idle = { evening: false, fireplace: false, gaming: false, fedUntil: 0 };
+    try {
+      wardrobes.wardrobes[w.id] = { open: true, progress: 1 };
+      furnishings!.update(0, { ...idle, wardrobes });
+      expect(villaCollides(probe, furnished, 1.75)).toBe(false);
+    } finally {
+      wardrobes.wardrobes[w.id] = { open: false, progress: 0 };
+      furnishings!.update(0, { ...idle, wardrobes });
+    }
+  });
   it.each(doors)('$name is passable in both directions', ({ from, to }) => {
     const start = { x: from[0], y: from[1], z: from[2] };
     const end = walk(start, [[to[0], to[1]]]);

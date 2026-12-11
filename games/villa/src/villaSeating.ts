@@ -97,7 +97,7 @@ export const VILLA_RELAX_SEATS: readonly VillaRelaxSeat[] = [
   small('chair-master-reading', 'chair', M.chair.x, 3.6, M.chair.z, M.chair.yaw, .65, .68, 1.08, [p(-12.9, 3.6, 4), p(-11.35, 3.6, 4.3)]),
   sofa('sofa-guest-lounge', G.sofa.x, 3.6, G.sofa.z, G.sofa.width, G.sofa.yaw, [p(-12.7, 3.6, -10.15), p(-8.3, 3.6, -10.15), p(-10.5, 3.6, -11.35)]),
   small('bench-master', 'stool', M.bench.x, 3.6, M.bench.z, Math.PI, M.bench.width, M.bench.depth, 1.10,
-    [p(-17.5, 3.6, 6.2), p(-17.5, 3.6, 4.45), p(-18.8, 3.6, 5.3), p(-16.2, 3.6, 5.3)]),
+    [p(M.bench.x, 3.6, M.bench.z + .9), p(M.bench.x, 3.6, M.bench.z - .85), p(M.bench.x - 1.3, 3.6, M.bench.z), p(M.bench.x + 1.3, 3.6, M.bench.z)]),
   small('bench-guest-window', 'stool', G.bench.x, 3.6, G.bench.z, 0, G.bench.width, G.bench.depth, 1.10,
     [p(-15.7, 3.6, -16.25), p(-17.45, 3.6, -17.15), p(-13.95, 3.6, -17.15)]),
   { ...small('chair-pc', 'chair', 7.25, 0, 5.1, 0, 0.7, 0.75, 1.11, [p(6.35, 0, 5.2), p(7.25, 0, 5.97), p(8.15, 0, 5.2)]), controller: 'pc' },
