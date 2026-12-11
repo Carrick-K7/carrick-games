@@ -162,15 +162,19 @@ function bakeMeshes(meshes: THREE.Mesh[], toRoot: THREE.Matrix4, rgba: boolean, 
 /** Split `door_leaves` into the four physical leaves, each one RGBA vertex-colour geometry. */
 function splitDoorLeaves(node: THREE.Object3D, toRoot: THREE.Matrix4, glassAlpha: number): Map<LeafName, THREE.BufferGeometry> {
   const targets = new Map<LeafName, BakedTriangles>();
-  const bins: Array<[LeafName, (z: number) => boolean]> = [
-    ['front-a', z => z <= DOOR_LAYOUT.front.centerZ],
-    ['front-b', z => z > DOOR_LAYOUT.front.centerZ],
-    ['middle-a', z => z <= DOOR_LAYOUT.middle.centerZ],
-    ['middle-b', z => z > DOOR_LAYOUT.middle.centerZ],
-  ];
-  const insideDoor = (z: number) =>
-    (z >= DOOR_LAYOUT.front.fromZ && z <= DOOR_LAYOUT.front.toZ) ||
-    (z >= DOOR_LAYOUT.middle.fromZ && z <= DOOR_LAYOUT.middle.toZ);
+  // The door is picked by its own z range first, then the leaf by that door's centre. Testing
+  // the four leaves as one ordered list of predicates put every middle-door triangle into
+  // `front-b` (its z is also greater than the front centre), so the middle door got no leaf of
+  // its own and its panels swung with the front door's rear hinge — 0.11.0, caught by the
+  // leaf/colour gate in `shell-glb.spec.ts`. The GLB carries 160 triangles, 40 per leaf.
+  const leafOf = (z: number): LeafName | null => {
+    for (const door of ['front', 'middle'] as const) {
+      const layout = DOOR_LAYOUT[door];
+      if (z < layout.fromZ || z > layout.toZ) continue;
+      return z <= layout.centerZ ? `${door}-a` : `${door}-b`;
+    }
+    return null;
+  };
   const matrix = new THREE.Matrix4();
   const centre = new THREE.Vector3();
   const vertex = new THREE.Vector3();
@@ -193,8 +197,7 @@ function splitDoorLeaves(node: THREE.Object3D, toRoot: THREE.Matrix4, glassAlpha
       centre.set(0, 0, 0);
       for (const id of ids) centre.add(vertex.fromBufferAttribute(position, id));
       centre.multiplyScalar(1 / 3).applyMatrix4(matrix);
-      if (!insideDoor(centre.z)) continue;
-      const name = bins.find(([, test]) => test(centre.z))?.[0];
+      const name = leafOf(centre.z);
       if (!name) continue;
       let target = targets.get(name);
       if (!target) { target = { positions: [], normals: [], colours: [], alphas: [] }; targets.set(name, target); }
@@ -239,8 +242,11 @@ function buildDoor(
   const hingeFront = new THREE.Group(); hingeFront.position.set(LEAF_OUTER_X_M, 0, layout.fromZ); hingeFront.name = `${name} front hinge`;
   const hingeRear = new THREE.Group(); hingeRear.position.set(LEAF_OUTER_X_M, 0, layout.toZ); hingeRear.name = `${name} rear hinge`;
   const frontLeaf = leaves.get(`${prefix}-a`), rearLeaf = leaves.get(`${prefix}-b`);
-  if (frontLeaf) hingeFront.add(leafMesh(frontLeaf, layout.fromZ, material));
-  if (rearLeaf) hingeRear.add(leafMesh(rearLeaf, layout.toZ, material));
+  // A missing leaf used to leave half a door silently behind (0.11.0). Fail loudly instead, so
+  // the loader's fallback keeps the complete procedural bus and records shellState().error.
+  if (!frontLeaf || !rearLeaf) throw new Error(`K8 shell bake: the ${prefix} door is missing a leaf`);
+  hingeFront.add(leafMesh(frontLeaf, layout.fromZ, material));
+  hingeRear.add(leafMesh(rearLeaf, layout.toZ, material));
   group.add(hingeFront, hingeRear);
   group.userData.leaves = [hingeFront, hingeRear];
   group.userData.openingWidthM = layout.widthM;
@@ -374,4 +380,66 @@ export function shellModelAudit(model: K8BusModel, base: K8ModelAudit): K8ModelA
       widthWithMirrorsM: Number(rig.audit.widthWithMirrorsM.toFixed(3)),
     },
   };
+}
+
+/** One baked mesh's colour stream, measured against its vertex count. */
+export interface ShellColourMeshAudit {
+  vertices: number;
+  colourItems: number;
+  itemSize: number;
+  /** The colour attribute holds exactly one item per vertex. */
+  aligned: boolean;
+  distinct: number;
+  /** Every component is inside 0..1. */
+  inRange: boolean;
+}
+
+export interface ShellColourAudit {
+  paint: ShellColourMeshAudit;
+  glass: ShellColourMeshAudit;
+  leaves: Array<ShellColourMeshAudit & { name: string; door: 'front' | 'middle' }>;
+}
+
+function colourAuditOf(mesh: THREE.Mesh): ShellColourMeshAudit {
+  const position = mesh.geometry.getAttribute('position');
+  const colour = mesh.geometry.getAttribute('color');
+  const colourItems = colour?.count ?? 0;
+  const distinct = new Set<string>();
+  let inRange = true;
+  if (colour) {
+    for (let index = 0; index < colourItems; index++) {
+      const r = colour.getX(index);
+      const g = colour.getY(index);
+      const b = colour.getZ(index);
+      if (!(r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1)) inRange = false;
+      distinct.add(`${r.toFixed(4)},${g.toFixed(4)},${b.toFixed(4)}`);
+    }
+  }
+  return {
+    vertices: position.count,
+    colourItems,
+    itemSize: colour?.itemSize ?? 0,
+    aligned: colourItems === position.count,
+    distinct: distinct.size,
+    inRange,
+  };
+}
+
+/**
+ * Structural check on the baked vertex colours. A colour stream fed to the wrong item size
+ * reads one component late on every vertex, which paints the whole shell in shifting
+ * gradients while draw calls, triangle counts and GLB request counts all stay green — the
+ * 0.11.0 defect that only a screenshot exposed. This audit makes it measurable.
+ */
+export function shellColourAudit(rig: ShellRig): ShellColourAudit {
+  const leaves: Array<ShellColourMeshAudit & { name: string; door: 'front' | 'middle' }> = [];
+  // Each leaf is reported with the door group it hangs on, so a split that produces four
+  // meshes but hangs two of them on the wrong door still fails the gate.
+  for (const [door, group] of [['front', rig.doors.front], ['middle', rig.doors.middle]] as const) {
+    group.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh && mesh.geometry) leaves.push({ name: mesh.name, door, ...colourAuditOf(mesh) });
+    });
+  }
+  return { paint: colourAuditOf(rig.paint), glass: colourAuditOf(rig.glass), leaves };
 }

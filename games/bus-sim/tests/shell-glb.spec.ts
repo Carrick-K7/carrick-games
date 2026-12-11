@@ -32,6 +32,11 @@ interface ShellState {
 }
 interface AuditApi {
   shellState(): ShellState;
+  shellColourAudit(): {
+    paint: { vertices: number; colourItems: number; itemSize: number; aligned: boolean; distinct: number; inRange: boolean };
+    glass: { vertices: number; colourItems: number; itemSize: number; aligned: boolean; distinct: number; inRange: boolean };
+    leaves: Array<{ name: string; door: 'front' | 'middle'; vertices: number; colourItems: number; itemSize: number; aligned: boolean; distinct: number; inRange: boolean }>;
+  } | null;
   setShellDoors(front: number, middle: number): void;
   modelAudit(): { dimensions: { lengthM: number; widthM: number; heightM: number }; shell?: { widthWithMirrorsM: number; bodyNodes: string[] }; doors: { front: { centerZM: number; swingDeg: number; leafCount: number }; middle: { centerZM: number; swingDeg: number; leafCount: number } } };
   setQuality(level: 'low' | 'medium' | 'high' | 'ultra'): unknown;
@@ -177,6 +182,29 @@ test('the default path mounts the GLB at high/ultra only, with one request and t
   const side = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.doorSide());
   expect(side?.side, 'shell doors sit on the right (kerb) side').toBe('right');
   expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.wheelState())).wheels).toBe(6);
+
+  // 2d. The baked vertex colours are one stream per vertex. A stream fed to the wrong item
+  //     size reads one component late on every vertex and paints the shell in shifting
+  //     gradients while draw calls, triangles and request counts all stay green (0.11.0).
+  const colours = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.shellColourAudit());
+  expect(colours?.paint.aligned, 'paint colours line up with the vertices').toBe(true);
+  expect(colours?.paint.itemSize, 'paint carries RGB only').toBe(3);
+  expect(colours?.paint.distinct, 'paint is a flat livery palette, not a gradient stream').toBeLessThanOrEqual(16);
+  expect(colours?.paint.inRange, 'paint colours stay inside 0..1').toBe(true);
+  expect(colours?.glass.aligned, 'glass colours line up with the vertices').toBe(true);
+  expect(colours?.glass.itemSize, 'glass carries RGB only').toBe(3);
+  expect(colours?.leaves.length, 'four door leaves').toBe(4);
+  // 0.11.1: the split used to hang the middle door's panels on the front door's rear hinge,
+  // so the middle door had no leaf of its own. Each door must keep its own two leaves.
+  for (const door of ['front', 'middle'] as const) {
+    expect(colours?.leaves.filter(leaf => leaf.door === door).length, `${door} door keeps its own two leaves`).toBe(2);
+  }
+  for (const leaf of colours?.leaves ?? []) {
+    expect(leaf.aligned, `${leaf.name} colours line up`).toBe(true);
+    expect(leaf.itemSize, `${leaf.name} carries RGBA`).toBe(4);
+    expect(leaf.vertices, `${leaf.name} has triangles`).toBeGreaterThan(0);
+    expect(leaf.inRange, `${leaf.name} colours stay inside 0..1`).toBe(true);
+  }
 
   // 2b. Medium drops the shell immediately for the procedural bus.
   await setQuality(page, 'medium');

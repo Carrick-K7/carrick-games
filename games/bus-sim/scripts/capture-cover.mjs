@@ -38,11 +38,15 @@ page.on('pageerror', error => errors.push('pageerror: ' + error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push('console: ' + message.text()); });
 
 await page.goto(base, { waitUntil: 'domcontentloaded' });
+// The standalone page only creates the simulation after 发车, so `getState()` stays null
+// until Space is pressed and waiting for it here never resolves. Wait for the first road
+// frame, press Space, then wait for the simulation to exist.
 await page.waitForFunction(() => {
   const handle = window.__CARRICK_BUS_SIM__;
-  return Boolean(handle && handle.getState()) && Number.isFinite(handle.loadingAudit()?.metrics?.firstRoadFrameAt);
+  return Boolean(handle && Number.isFinite(handle.loadingAudit()?.metrics?.firstRoadFrameAt));
 }, undefined, { timeout: 300_000 });
 await page.keyboard.press('Space'); // 发车
+await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__?.getState()), undefined, { timeout: 60_000 });
 await page.waitForTimeout(800);
 await page.evaluate(level => window.__CARRICK_BUS_SIM__.setQuality(level), quality);
 await page.keyboard.press('h'); // HUD 全隐

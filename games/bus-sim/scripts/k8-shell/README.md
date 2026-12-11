@@ -17,8 +17,13 @@ shell by 大肥鱼 is still open.
 | file | bytes | sha256 |
 |---|---:|---|
 | `public/shell/k8-shell.glb` | 241,800 | `f980e2b62f83297cb55103609fd50019a9835fa8d4a666a6b2999248a6a097f9` |
-| `k8_shell.py` | 53,256 | `3356da8ebad793549334f981f33d97cce86d5421cc886b250af58448d09f4c99` |
-| `k8_render.py` | 10,328 | `9ac5a27f3bacb1411b38a6ff5b0ea4592aeca9e7724874135356bedf1cd6f595` |
+| `k8_shell.py` | 52,100 | `141c045a8e79c3ff6f25907d622d4d24ffc683edec3f6ac5fe301d48fbcab585` |
+| `k8_render.py` | 10,030 | `e6ff1aceb9d639371a616c692088094cb4a30e3796e5a63b37104bb2ba735199` |
+
+The byte counts and hashes are the bytes **as stored in git** (LF). A Windows working copy that
+checks the scripts out with CRLF endings hashes differently, so `tests/k8-shell-sums.test.ts`
+normalises CRLF to LF for the two `.py` files and hashes the GLB raw; that test is the gate that
+keeps this table, both `SHA256SUMS` files and the files in the tree in agreement.
 
 The generator also writes `k8-shell.glb` next to itself (not committed); the published copy is
 `public/shell/k8-shell.glb`, and `public/shell/SHA256SUMS` records its hash.
@@ -31,8 +36,10 @@ no warnings.
 Blender source (`.blend`) is deliberately **not** committed; the Python generator above is the
 source of record and reproduces the GLB.
 
-The `k8_render.py` row of the 0.8.2 table (10,033 B, `e6ff1ace…`) was stale; the hash above is
-the file that is actually in the tree.
+The 0.11.0 rows recorded the Windows working copies (53,256 / 10,328 B, `3356da8e…` /
+`9ac5a27f…`), which no LF checkout — CI included — can reproduce; 0.11.1 records the tree
+bytes above. The 0.8.2 `k8_render.py` row (10,033 B, `e6ff1ace…`) already carried the hash of
+those bytes with a stale byte count.
 
 ## Rebuild
 
