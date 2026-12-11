@@ -90,7 +90,9 @@ describe('street furniture policy (0.4.7)', () => {
 });
 
 describe('six live combinations (0.4.7 density audit)', () => {
-  it('holds every combination under the per-class caps with no clearance/spacing violation', () => {
+  // The six frozen chunk sets are audited from disk; under parallel load this is the one
+  // test in the file that outruns the 5 s default, so it carries its own budget.
+  it('holds every combination under the per-class caps with no clearance/spacing violation', { timeout: 60_000 }, () => {
     const evidence: unknown[] = [];
     for (const line of registry.lines) {
       const manifest = read(line.manifestUrl);

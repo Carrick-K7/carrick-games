@@ -6,7 +6,7 @@ import { BundleStream } from './bundles';
 import type { DrivingData } from './driving';
 import { sampleRoute, type BusSnapshot } from './simulation';
 import { REAR_LAMP_Z_M, applyWheelPose, buildK8Bus, measureK8Bus, wheelSpinRadians, type K8BusModel, type K8Livery, type K8ModelAudit } from './bus-model';
-import { applyShellToModel, loadShellGlb, shellModelAudit, type ShellRig } from './shell-glb';
+import { applyShellToModel, loadShellGlb, shellColourAudit, shellModelAudit, type ShellColourAudit, type ShellRig } from './shell-glb';
 import { buildChunkDetailLayer, buildChunkDetails, buildChunkExtrasForData, getMarkingWidthScale, mergeStopGroups, meshFromBuffers, setMarkingWidthScale, setSurfaceLook, stopFromData, surfaceNoiseTexture, surfaceParams } from './road-details';
 import { ChunkGeometryWorker } from './geometry-worker';
 import { releaseIdentity } from './release-identity';
@@ -1402,6 +1402,11 @@ export class BusScene {
       widthWithMirrorsM: this.bus?.shell?.audit.widthWithMirrorsM,
       doorAngles: this.bus?.shell ? { front: leaves(this.bus.shell.doors.front), middle: leaves(this.bus.shell.doors.middle) } : undefined,
     };
+  }
+
+  /** 0.11.1 QA: structural check on the baked shell vertex colours (see shellColourAudit). */
+  shellColourAudit(): ShellColourAudit | null {
+    return this.bus?.shell ? shellColourAudit(this.bus.shell) : null;
   }
 
   /**

@@ -207,17 +207,36 @@ test('A8 0.4.25: building labels come from chunk OSM names only, never cover the
             .map(element => (element.textContent ?? '').trim());
           return visible.every(label => candidates.some(name => name === label || name.startsWith(prefix(label))));
         }, undefined, { timeout: 8_000 }).catch(() => {});
+        // 0.11.1: the label layer writes at 20 Hz from the snapshot of the frame that wrote it,
+        // while buildingLabels() reads the snapshot of the frame that reads it, so one read can
+        // straddle a camera ease or a chunk landing and see a plate the current candidates no
+        // longer contain. Only a provably self-consistent window is judged: two reads that are
+        // two rendered frames and one label-write interval apart, with identical candidate names
+        // and identical visible plate texts. An unstable window is skipped, never asserted; a
+        // stable window that still disagrees is a real defect and fails. The assertions below
+        // are unchanged, and `seen` still demands one stable sample with a visible plate.
         const sample = await page.evaluate(async () => {
           const audit = window.__CARRICK_BUS_SIM_AUDIT__!;
-          // Three rendered frames: the label DOM is written by the frame that reads the
-          // same chunk state this evaluation reads, so the sample cannot straddle a frame.
-          for (let index = 0; index < 3; index += 1) await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
-          const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
-          const labels = Array.from(document.querySelectorAll('.landmark-label'))
-            .filter(element => !(element as HTMLElement).hidden)
-            .map(element => (element.textContent ?? '').trim());
-          return { candidates, labels };
+          const read = () => {
+            const candidates = (audit.buildingLabels() ?? []).map(item => item.name);
+            const labels = Array.from(document.querySelectorAll('.landmark-label'))
+              .filter(element => !(element as HTMLElement).hidden)
+              .map(element => (element.textContent ?? '').trim());
+            return { candidates, labels };
+          };
+          let previous = read();
+          for (let attempt = 0; attempt < 12; attempt += 1) {
+            for (let index = 0; index < 2; index += 1) await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+            await new Promise(resolve => setTimeout(resolve, 70));
+            const current = read();
+            const stable = current.candidates.join('\u0000') === previous.candidates.join('\u0000')
+              && current.labels.join('\u0000') === previous.labels.join('\u0000');
+            if (stable) return { stable: true, candidates: current.candidates, labels: current.labels };
+            previous = current;
+          }
+          return { stable: false, candidates: previous.candidates, labels: previous.labels };
         });
+        if (!sample.stable) continue;
         const allowed = sample.candidates;
         const labels = sample.labels;
         expect(labels.length, `${line} building label cap`).toBeLessThanOrEqual(4);

@@ -1,0 +1,190 @@
+{
+  "url": "http://127.0.0.1:5233",
+  "errors": [],
+  "shell": {
+    "requested": true,
+    "active": true,
+    "ready": true,
+    "error": null,
+    "requests": 1,
+    "loadMs": 627,
+    "nodes": [
+      "body_shell",
+      "glass",
+      "dark_parts",
+      "door_leaves"
+    ],
+    "widthWithMirrorsM": 3.3499999046325684,
+    "doorAngles": {
+      "front": [
+        0,
+        0
+      ],
+      "middle": [
+        0,
+        0
+      ]
+    }
+  },
+  "colours": {
+    "paint": {
+      "vertices": 26442,
+      "colourItems": 26442,
+      "itemSize": 3,
+      "aligned": true,
+      "distinct": 7,
+      "inRange": true
+    },
+    "glass": {
+      "vertices": 306,
+      "colourItems": 306,
+      "itemSize": 3,
+      "aligned": true,
+      "distinct": 2,
+      "inRange": true
+    },
+    "leaves": [
+      {
+        "name": "door leaf panel (shell)",
+        "door": "front",
+        "vertices": 120,
+        "colourItems": 120,
+        "itemSize": 4,
+        "aligned": true,
+        "distinct": 3,
+        "inRange": true
+      },
+      {
+        "name": "door leaf panel (shell)",
+        "door": "front",
+        "vertices": 120,
+        "colourItems": 120,
+        "itemSize": 4,
+        "aligned": true,
+        "distinct": 3,
+        "inRange": true
+      },
+      {
+        "name": "door leaf panel (shell)",
+        "door": "middle",
+        "vertices": 120,
+        "colourItems": 120,
+        "itemSize": 4,
+        "aligned": true,
+        "distinct": 3,
+        "inRange": true
+      },
+      {
+        "name": "door leaf panel (shell)",
+        "door": "middle",
+        "vertices": 120,
+        "colourItems": 120,
+        "itemSize": 4,
+        "aligned": true,
+        "distinct": 3,
+        "inRange": true
+      }
+    ]
+  },
+  "model": {
+    "model": "CK6100LGEV2",
+    "dimensions": {
+      "lengthM": 10.489999771118164,
+      "widthM": 2.5,
+      "heightM": 3.1500000953674316,
+      "groundClearanceM": 0.24
+    },
+    "ratios": {
+      "lengthToWidth": 4.196,
+      "heightToLength": 0.3003
+    },
+    "axles": {
+      "wheelbaseM": 5,
+      "frontOverhangM": 2.33,
+      "rearOverhangM": 3.16,
+      "frontAxleZ": 2.915,
+      "rearAxleZ": -2.085
+    },
+    "wheel": {
+      "diameterM": 0.9565,
+      "radiusM": 0.4783,
+      "archOpeningM": 1.186,
+      "archToDiameterRatio": 1.24,
+      "diameterToHeightRatio": 0.3037
+    },
+    "doors": {
+      "front": {
+        "widthM": 1.1,
+        "heightM": 2,
+        "thresholdM": 0.34,
+        "centerZM": 4.15,
+        "side": "right",
+        "lateralOffsetM": -1.188,
+        "leafCount": 2,
+        "swingDeg": 72
+      },
+      "middle": {
+        "widthM": 1.35,
+        "heightM": 2,
+        "thresholdM": 0.34,
+        "centerZM": -0.7,
+        "side": "right",
+        "lateralOffsetM": -1.188,
+        "leafCount": 2,
+        "swingDeg": 72
+      }
+    },
+    "windows": {
+      "bottomM": 1.54,
+      "topM": 2.58,
+      "bandM": 1.04,
+      "bandToHeightRatio": 0.3302,
+      "pillarWidthM": 0.1,
+      "pillarCount": 10
+    },
+    "windshield": {
+      "rakeDeg": 8
+    },
+    "fascia": {
+      "frontCornerRadiusM": 0.26,
+      "rearCornerRadiusM": 0.24
+    },
+    "angles": {
+      "approachDeg": 9.076,
+      "departureDeg": 9.055,
+      "approachLimit": {
+        "zM": 5.2,
+        "yM": 0.3589
+      },
+      "departureLimit": {
+        "zM": -5.2,
+        "yM": 0.4904
+      }
+    },
+    "measurement": {
+      "method": "GLB body_shell bounding box (mirrors reported separately)",
+      "excluded": [
+        "mirrors (widthWithMirrorsM)"
+      ],
+      "unit": "m"
+    },
+    "shell": {
+      "bodyNodes": [
+        "body_shell",
+        "glass",
+        "dark_parts",
+        "door_leaves"
+      ],
+      "widthWithMirrorsM": 3.35
+    },
+    "quality": "high",
+    "placement": {
+      "position": [
+        721.288180324751,
+        0.05,
+        4790.058329828901
+      ],
+      "rotationY": 1.6341230312851491
+    }
+  }
+}
