@@ -7,7 +7,7 @@ import {
   type VillaCollider, type VillaPosition,
 } from '../src/villaWorld';
 import { furnishVilla } from '../src/villaFurnishings';
-import { VILLA_MASTER_WARDROBE } from '../src/villaWardrobe';
+import { createVillaWardrobes, VILLA_MASTER_WARDROBE } from '../src/villaWardrobe';
 import { VILLA_ESTATE_BOUNDS, VILLA_PICKUP, villaTerrainHeight } from '../src/villaEstateLayout';
 import { VILLA_EAST_WALL, VILLA_NORTH_WALL, VILLA_SOUTH_WALL, VILLA_WEST_WALL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_BAYS } from '../src/villaEstateLayout';
 const WEST = VILLA_WEST_WALL, SOUTH = VILLA_SOUTH_WALL, NORTH = VILLA_NORTH_WALL, EAST = VILLA_EAST_WALL;
@@ -18,6 +18,7 @@ type Waypoint = readonly [number, number];
  *  only clears the walls is not a door a visitor can walk through. */
 let furnitureScene: THREE.Scene | null = null;
 let furnitureColliders: VillaCollider[] = [];
+let furnishings: ReturnType<typeof furnishVilla> | null = null;
 function villaFurnitureColliders(): VillaCollider[] {
   if (furnitureScene) return furnitureColliders;
   const context = new Proxy({
@@ -32,7 +33,8 @@ function villaFurnitureColliders(): VillaCollider[] {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context, width: 256, height: 256 }) });
   try {
     furnitureScene = new THREE.Scene();
-    furnitureColliders = furnishVilla(furnitureScene).colliders;
+    furnishings = furnishVilla(furnitureScene);
+    furnitureColliders = furnishings.colliders;
   } finally { vi.unstubAllGlobals(); }
   return furnitureColliders;
 }
@@ -230,6 +232,27 @@ describe('Villa doors and furniture-free room reachability', () => {
     expect(inSpan).toHaveLength(0);
     // The fitted wardrobe stands west of the opening, not across it.
     expect(VILLA_MASTER_WARDROBE.x + VILLA_MASTER_WARDROBE.width / 2).toBeLessThanOrEqual(-10.65);
+  });
+  it('keeps the master wardrobe hotspot standable with its doors shut and fully open', () => {
+    // The hotspot is where a visitor stands. With the row moved west of the
+    // ensuite doorway, the low storage divider's north end takes the floor in
+    // front of the middle doors: a hotspot there sits inside a collider, and the
+    // door-swing guard then rolls every opening back (progress stays 0).
+    const furniture = villaFurnitureColliders();
+    const furnished = [...architecture, ...furniture];
+    const hotspot = VILLA_MASTER_WARDROBE.approach;
+    expect(villaCollides(hotspot, furnished, 1.75)).toBe(false);
+    const wardrobes = createVillaWardrobes();
+    const idle = { evening: false, fireplace: false, gaming: false, fedUntil: 0 };
+    try {
+      wardrobes.wardrobes[VILLA_MASTER_WARDROBE.id] = { open: true, progress: 1 };
+      furnishings!.update(0, { ...idle, wardrobes });
+      // The ten leaves sweep out to z≈1.46; the hotspot must clear them as well.
+      expect(villaCollides(hotspot, furnished, 1.75)).toBe(false);
+    } finally {
+      wardrobes.wardrobes[VILLA_MASTER_WARDROBE.id] = { open: false, progress: 0 };
+      furnishings!.update(0, { ...idle, wardrobes });
+    }
   });
   it.each(doors)('$name is passable in both directions', ({ from, to }) => {
     const start = { x: from[0], y: from[1], z: from[2] };

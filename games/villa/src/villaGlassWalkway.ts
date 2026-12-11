@@ -22,6 +22,11 @@ import type { VillaCollider } from './villaWorld.js';
  * as the hall's own porch canopy spans 3.06 m without a post, so stepping out
  * of the door is an open doorway and not a stile.
  *
+ * The hall side carries no post opposite the doorway either: the brook walk
+ * leaves the north door straight north for the footbridge, so a post there
+ * would stand in its centre line. That bay spans 2.80 m between the posts at
+ * x = -1.20 and x = 1.60, both outside the walk's 2.2 m corridor.
+ *
  * Two glasses, as the house itself does. The canopy is the envelope's own
  * solar-control outer ply (a reflective garden field with a dark gasket at
  * every pane edge), so it reads as glass against the sky. The deck is clear
@@ -41,8 +46,10 @@ export const VILLA_GLASS_WALKWAY = {
   post: { size: .09, footing: -.30 },
   /** Post centre lines: hall side and house side. */
   postZ: { hall: -20.28, house: -18.405 },
-  /** Hall side: a full 1.40 m bay rhythm along the whole run. */
-  hallPostXs: [1.60, .20, -1.20, -2.60, -4.00, -5.40, -6.80, -8.20, -9.60, -11.00],
+  /** Hall side: the same 1.40 m rhythm, less the bay the north door and the
+   * brook walk share. No post may stand opposite the doorway or inside the
+   * brook walk's 2.2 m corridor (x = 0 +- 1.1) that leaves it for the footbridge. */
+  hallPostXs: [1.60, -1.20, -2.60, -4.00, -5.40, -6.80, -8.20, -9.60, -11.00],
   /** House side: the same rhythm, minus the two bays the north door occupies. */
   housePostXs: [1.60, -2.60, -4.00, -5.40, -6.80, -8.20, -9.60, -11.00],
   /** Canopy: glass underside at the west end, 1.5% fall toward the porch. */

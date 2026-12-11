@@ -32,7 +32,8 @@ describe('wardrobe hinge simulation and visible interior', () => {
       expect(model.colliders).toBe(array);
       model.doorColliders.forEach((c, j) => { expect(c).toBe(doors[j]); expect(Object.values(c).every(Number.isFinite)).toBe(true); expect(c.maxZ).toBeLessThan(1.5); });
       expect(villaCollides(VILLA_MASTER_WARDROBE.approach, [...VILLA_WALL_COLLIDERS, ...model.colliders], 1.75)).toBe(false);
-      for (let x = -10.7; x < -2; x += 0.17) expect(villaCollides({ x, y: 3.6, z: 2.65 }, model.colliders)).toBe(false);
+      // The row now spans x=-15.9..-10.7, so the aisle sweep starts at its west end.
+      for (let x = -15.9; x < -2; x += 0.17) expect(villaCollides({ x, y: 3.6, z: 2.65 }, model.colliders)).toBe(false);
     }
     expect(doors).not.toEqual(initial); expect(model.update(state)).toBe(false);
     model.update(createVillaWardrobes()); doors.forEach((c, i) => expect(c).toEqual(initial[i]));

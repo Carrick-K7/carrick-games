@@ -111,6 +111,21 @@ describe('villa glass walkway', () => {
     expect(without.length).toBeGreaterThan(40);
   });
 
+  it('leaves the brook walk open where it crosses the deck', () => {
+    // The stone walk leaves the north door straight north (x = 0, 2.2 m wide)
+    // on its way to the footbridge, so no post may stand in that corridor.
+    for (const c of VILLA_GLASS_WALKWAY_COLLIDERS) {
+      expect(c.maxX < -1.1 || c.minX > 1.1).toBe(true);
+    }
+    // And a visitor really walks out of the door, across the deck and off its
+    // hall-side edge without being stopped or pushed aside.
+    const colliders = [...VILLA_WALL_COLLIDERS, ...VILLA_GLASS_WALKWAY_COLLIDERS];
+    let p = { x: 0, y: 0, z: -18.20 };
+    for (let i = 0; i < 50; i++) p = moveVillaPlayer(p, 0, -.05, colliders);
+    expect(p.x).toBeCloseTo(0, 3);
+    expect(p.z).toBeCloseTo(-20.70, 2);
+  });
+
   it('walks the whole way from the north door to the hall with zero blockage', () => {
     const colliders = [...worldColliders(), ...VILLA_GLASS_WALKWAY_COLLIDERS];
     const route: [number, number][] = [[0, -18.20], [0, -19.60], [-12.30, -19.60], [-13.20, -20.35], [-12.30, -22.60]];
