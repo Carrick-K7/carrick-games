@@ -77,11 +77,11 @@ describe('surveyed room daylight', () => {
     const north = sample(12,4.6,-17.8), deep = sample(12,4.6,-13);
     expect(north.direct).toBe(0); expect(deep.direct).toBe(0); expect(north.sky).toBeGreaterThan(deep.sky*3);
     // The bright shaded window is the east lounge's own east pane (z 4..8). The
-    // cinema's east pane (z -16..-12) now stands UNDER the enlarged garage's
-    // roof, so it looks into the garage instead of at the sky and is no longer
-    // a sky source. Same wall, same storey, same 0.5 m stand-off and height.
+    // cinema has no east pane at all: that opening (z -16..-12) was removed
+    // because it looked into the garage's workshop corner under the garage roof,
+    // so the wall is solid and the same 0.5 m stand-off reads darker than even
+    // the cloth-covered cinema glazing on the north wall.
     expect(sample(27.7,1.5,6).sky).toBeGreaterThan(sample(22.7,1.5,-17.5).sky*3);
-    // And the roofed-over pane is darker than even the covered cinema glazing.
     expect(sample(27.7,1.5,-14.8).sky).toBeLessThan(sample(22.7,1.5,-17.5).sky);
     // The far gallery point stands NORTH of the stair void (its north end moved
     // to z=-12.9 with the four-way stair), not beside its skylight.

@@ -169,10 +169,10 @@ wall('z', WEST.inner, NORTH.inner, SOUTH.inner, 0, [
   { from: -4.3, to: -1.9, door: true },
   { from: -1.6, to: 2.3 }, { from: 2.5, to: 5.2, door: true }, { from: 5.5, to: 8 }]);
 wall('z', EAST.inner, NORTH.inner, SOUTH.inner, 0, [
-  // No glass into the garage: the glazed panel facing the cars read as an
-  // unexplained screen from the lounge. The wall is solid and a small fountain
-  // sits against it instead.
-  { from: -16, to: -12 }, { from: -0.8, to: 1.8, door: true }, { from: 4, to: 8 }]);
+  // No glass into the garage: the cinema's east pane (z -16..-12) looked into
+  // the workshop corner under the garage roof, so that opening is gone and the
+  // wall is solid there. The only way through to the cars is the real door.
+  { from: -0.8, to: 1.8, door: true }, { from: 4, to: 8 }]);
 // The west wing is one deep open-plan volume now, split into three bands.
 wall('x', -9, WEST.inner, -2, 0, [{ from: -20.5, to: -15, door: true }]);
 // A cased opening, not a door: the studio still reads as part of the wing.

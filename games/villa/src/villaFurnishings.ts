@@ -513,7 +513,9 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   at(-7.5, 3.6, 7.1, 0, () => lamp(true)); plant(-14.2, 3.6, 7, 1.3);
   // Low storage divider gives the large room a human-scale sleeping zone,
   // with clear passages at both ends. It is NOT a new enclosing room wall.
-  at(-13.7, 3.6, 3.6, Math.PI / 2, () => {
+  // Its north end stands 1.97 m clear of the wardrobe front (z=0.93), so the
+  // middle bays are physically approachable; the hotspot stays at bay four.
+  at(-13.7, 3.6, 4.32, Math.PI / 2, () => {
     at(0, 0, 0, Math.PI, () => cabinet(kit, 2.8, .40, .904, 3, cream, stone));
     books(-.7, .904, -.02, 16, true); plant(.95, .905, 0, .46);
     hit(0, 0, 0, 2.84, 1.22, .44);
