@@ -53,15 +53,20 @@ export async function sampleBuildings(line: string, landmarks: Landmark[], first
   // Capture these first so an overlapping A8 position can reuse the same frame.
   if (line === 'm198-inbound') {
     const views = new Set<number>();
+    const gaps = new Set<number>();
     for (const item of landmarks.filter(item => item.mileage > 300)) {
       for (const gap of [240, 160, 80]) {
         const distance = item.mileage - gap;
-        if ((await probe(distance, gap)).length) views.add(Math.max(first, Math.min(last, distance)));
+        const key = Math.max(first, Math.min(last, distance));
+        if (!gaps.has(gap) && !views.has(key) && (await probe(distance, gap)).length) {
+          views.add(key);
+          gaps.add(gap);
+        }
         if (views.size >= 2) break;
       }
       if (views.size >= 2) break;
     }
-    assert(views.size >= 2, `${line} near/far views should each show a landmark label`);
+    assert(views.size >= 2 && gaps.size >= 2, `${line} near/far views should each show a landmark label`);
   }
 
   const near: string[] = [];

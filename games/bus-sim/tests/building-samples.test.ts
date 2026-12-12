@@ -44,6 +44,8 @@ describe('building-label browser gate', () => {
       return gap === 160 ? empty : visible;
     });
     expect(gaps).toEqual([240, 160, 80]);
+    await expect(sampleBuildings('m198-inbound', landmarks, 0, 12400, async (_, gap) => gap === 240 ? visible : empty))
+      .rejects.toThrow(/near\/far/);
     await expect(sampleBuildings('m198-inbound', landmarks, 0, 12400, async distance => distance === 760 ? visible : empty))
       .rejects.toThrow(/near\/far/);
   });

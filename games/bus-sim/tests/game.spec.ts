@@ -67,8 +67,10 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   await page.locator('[data-bus="resume"]').click();
   await expect(page.locator('[data-bus="pause-overlay"]')).toBeHidden();
-  for (const view of ['street', 'overview', 'follow'] as const) {
-    await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setView(value), view);
+  // Exercise the game-owned shortcuts after the line has finished loading.
+  await page.locator('#gameCanvas').focus();
+  for (const [key, view] of [['2', 'street'], ['3', 'overview'], ['1', 'follow']] as const) {
+    await page.keyboard.press(key);
     await expect(page.locator(`[data-bus-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
   }
   await page.keyboard.press('r');

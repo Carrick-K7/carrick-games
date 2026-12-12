@@ -22,7 +22,10 @@ test('only direct installer modifications qualify for the engine proof', () => {
   for (const status of ['D', 'R', 'A']) assert(!installerOnly([path], [`${status}\t${path}`]));
   assert(!installerOnly([path, 'scripts/ci.mjs'], [`M\t${path}`]));
   assert(!installerOnly([], []));
-  assert.match(jobs(workflow).shared, /engine\.launch\(\)/);
+  const { installer } = jobs(workflow);
+  assert.match(installer, /webkit: \['false', 'true'\]/);
+  assert.match(installer, /webkit: \$\{\{ matrix\.webkit \}\}/);
+  assert.match(installer, /engine\.launch\(\)/);
 });
 
 test('a docs-only plan stays empty; auxiliary checks and pending releases are independent', () => {

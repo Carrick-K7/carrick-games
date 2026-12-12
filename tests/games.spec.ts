@@ -59,8 +59,13 @@ for (const profile of profiles) {
       await page.mouse.click(box.x + box.width * (0.3 + (i % 3) * 0.2), box.y + box.height * (0.3 + (i % 2) * 0.3));
       await page.evaluate(() => new Promise(requestAnimationFrame));
     }
-    for (const key of keys) {
+    if (profile.ready) {
+      await expect(page.locator(profile.ready)).toBeVisible();
+      await canvas.focus();
+    }
+    for (const [index, key] of keys.entries()) {
       await page.keyboard.press(key);
+      if (index === 0 && profile.afterFirstKey) await expect(page.locator(profile.afterFirstKey)).toBeVisible();
       await page.evaluate(() => new Promise(requestAnimationFrame));
     }
     // This is an explicit observation window for delayed failures, not a readiness delay.

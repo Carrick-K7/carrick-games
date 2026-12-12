@@ -8,7 +8,7 @@ declare const window: { __CARRICK_BUS_SIM_AUDIT__?: {
     metrics: { drivableAt: number | null; firstRoadFrameAt: number | null };
   };
   sceneDebug(): { lastDistance: number; streamPending: number; streamQueued: number; lod?: { building: number; queued: number } };
-  diagnostics(): { camera: { distanceToBusMeters: number } };
+  diagnostics(): { camera: { distanceToBusMeters: number; frameDeltaSeconds: number } };
   getState(): { distance: number } | null;
   frames(): number;
   lineId(): string;
@@ -124,12 +124,25 @@ export async function switchDrivingLine(page: Page, id: string) {
 export async function placeBus(page: Page, distance: number, view: 'hud' | 'follow' = 'hud') {
   const pose = await page.evaluate(value => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__!;
-    return { frame: api.frames(), distance: api.setDistance(value).distance };
+    return { frame: api.frames(), from: api.getState()!.distance, distance: api.setDistance(value).distance };
   }, distance);
-  await page.waitForFunction(({ frame, distance, view }) => {
+  await page.waitForFunction(async ({ frame, from, distance, view }) => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__!;
-    return api.frames() > frame && api.sceneDebug().lastDistance === distance
-      && (view === 'hud' || api.diagnostics().camera.distanceToBusMeters < 30);
+    if (api.frames() <= frame || api.sceneDebug().lastDistance !== distance) return false;
+    if (view === 'hud') return true;
+    // After a long jump the camera position snaps, but the aim still interpolates.
+    // Bound its residual from real draw deltas (aimSmoothing); two empty DOM reads
+    // before convergence do not count as a stable view. Include the two 30 m leads.
+    let error = Math.abs(distance - from) + 61;
+    while (error > 0.25) {
+      if (api.frames() > frame) {
+        frame = api.frames();
+        const dt = api.diagnostics().camera.frameDeltaSeconds;
+        error *= 1 - Math.min(1, Math.max(0.05, dt * 8));
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return api.sceneDebug().lastDistance === distance && api.diagnostics().camera.distanceToBusMeters < 30;
   }, { ...pose, view }, { timeout: 20_000 });
 }
 

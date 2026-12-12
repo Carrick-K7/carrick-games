@@ -48,7 +48,7 @@ jobs:
   shared:
     name: Shared library and data checks
     needs: plan
-    if: needs.plan.outputs.shared == 'true' || needs.plan.outputs.installer == 'true'
+    if: needs.plan.outputs.shared == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -62,19 +62,31 @@ jobs:
           name: release-plan
           path: .ci
       - run: npm ci --include=dev
-      - if: needs.plan.outputs.shared == 'true'
-        run: timeout -k 10 1200 node scripts/ci.mjs cell-checks shared
-      - if: needs.plan.outputs.installer == 'true'
-        uses: ./.github/actions/browsers
+      - run: timeout -k 10 1200 node scripts/ci.mjs cell-checks shared
+
+  installer:
+    needs: plan
+    if: needs.plan.outputs.installer == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        webkit: ['false', 'true']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/ci-node
+      - uses: ./.github/actions/browsers
         timeout-minutes: 12
         with:
-          webkit: 'true'
-      - if: needs.plan.outputs.installer == 'true'
-        name: Prove both installed browsers can render a page
+          webkit: ${{ matrix.webkit }}
+      - name: Prove each installed engine can render a page
+        env:
+          WEBKIT: ${{ matrix.webkit }}
         run: |
           node --input-type=module <<'JS'
           import { chromium, webkit } from 'playwright';
-          for (const engine of [chromium, webkit]) {
+          for (const engine of process.env.WEBKIT === 'true' ? [chromium, webkit] : [chromium]) {
             const browser = await engine.launch();
             try {
               const page = await browser.newPage();

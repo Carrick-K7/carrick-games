@@ -110,9 +110,15 @@ export function installerOnly(paths, status) {
 
 // Some documentation is an executable test input. These checks augment (never
 // replace) the target selection, including outstanding work on a docs-only push.
-export function dataChecks(paths) {
+export function dataChecks(paths, targets = []) {
   const checks = [];
-  if (paths.some(path => path === 'README.md' || path === 'apps/shell/index.html' || /^games\/[^/]+\/game\.json$/.test(path))) {
+  // A later docs push must not bypass a failed inventory check for pending
+  // metadata. Only the owning target's runtime reason matters, never old tests.
+  const pendingInventory = targets.some(({ id, runtime, reasons, baseline }) => {
+    const path = id === 'shell' ? 'apps/shell/index.html' : `games/${id}/game.json`;
+    return runtime && (baseline === null || reasons.includes(`pending:runtime:${id}:${path}`));
+  });
+  if (pendingInventory || paths.some(path => path === 'README.md' || path === 'apps/shell/index.html' || /^games\/[^/]+\/game\.json$/.test(path))) {
     checks.push('tests/unit/workspace-inventory.test.ts');
   }
   if (paths.some(path => /^docs\/bus-map-audit\/[^/]+\.json$/.test(path))) {

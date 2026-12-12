@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { canonical, fetchProductionSnapshot, installPublishedArtifact, releaseURL, validateArtifact, validateProductionSnapshot, RELEASE_ORIGIN } from '../../scripts/release-store.mjs';
-import { checkOwners, ciSequence, componentState, counterpartFingerprint, counterpartGeneration, exactTestPath, gameIdentities, verifyPairing, isInitialTarget, planOutputs, requireVersionBump, sourceBaseStatus, unitTestOwners } from '../../scripts/ci.mjs';
+import { requireIdenticalArtifact, sourceIdentity, checkOwners, ciSequence, componentState, counterpartFingerprint, counterpartGeneration, exactTestPath, gameIdentities, verifyPairing, isInitialTarget, planOutputs, requireVersionBump, sourceBaseStatus, unitTestOwners } from '../../scripts/ci.mjs';
 
 const revision = number => number.toString(16).padStart(40, '0');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -140,6 +140,17 @@ test('bootstrap identity proof includes reused revisions and rejects missing or 
   assert.notEqual(gameIdentities(equivalent), expected);
   assert.notEqual(gameIdentities({ games: [] }), expected);
   assert.notEqual(gameIdentities({ games: [...catalog.games, { ...catalog.games[0], id: 'extra' }] }), expected);
+});
+test('bootstrap receipts use the served old seed; current candidates may not overwrite a different immutable build', () => {
+  const { plan, data } = snapshotPlan();
+  assert.deepEqual(sourceIdentity(plan, 'snake'), [plan.revision]);
+  plan.bootstrap = true;
+  assert.deepEqual(sourceIdentity(plan, 'snake'), [plan.revision]);
+  plan.targets[0].runtime = false;
+  assert.deepEqual(sourceIdentity(plan, 'snake'), [data.sha, data.game.version]);
+  assert.deepEqual(sourceIdentity(plan, 'shell'), [plan.revision]);
+  requireIdenticalArtifact(structuredClone(data.artifact), data.artifact);
+  assert.throws(() => requireIdenticalArtifact(data.artifact, { ...data.artifact, files: {} }), /different bytes/);
 });
 test('runtime changes require independent version bump; test-only and new packages do not', () => {
   assert.equal(requireVersionBump({ runtime: true }, component, { version: '1.0.0' }), null);

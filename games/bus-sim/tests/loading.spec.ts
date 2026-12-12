@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { builtCatalog } from '../../../tests/support/releases';
-import { waitForBusAudit, waitForDrivable } from './bus-browser';
+import { placeBus, waitForBusAudit, waitForDrivable } from './bus-browser';
 
 /**
  * W16 gate: the cold start must never show bare ground. From game boot until the game
@@ -70,6 +70,21 @@ test('the shared drivable wait rejects a revealed scene without the drivable sig
   await expect(waitForDrivable(page, 100)).rejects.toMatchObject({ name: 'TimeoutError', message: expect.stringContaining('100ms') });
   await signal(0);
   await waitForDrivable(page, 5_000);
+});
+
+test('a snapped camera position does not settle a long jump while the look target is still travelling', async ({ page }) => {
+  await page.evaluate(() => {
+    let frames = 0, distance = 0;
+    const tick = () => { frames++; requestAnimationFrame(tick); };
+    Object.assign(window, { __CARRICK_BUS_SIM_AUDIT__: {
+      getState: () => ({ distance }), frames: () => frames,
+      setDistance: (value: number) => { distance = value; requestAnimationFrame(tick); return { distance }; },
+      sceneDebug: () => ({ lastDistance: distance }),
+      diagnostics: () => ({ camera: { distanceToBusMeters: 15, frameDeltaSeconds: 1 / 60 } }),
+    } });
+  });
+  await placeBus(page, 1000, 'follow');
+  expect(await page.evaluate(() => (window as any).__CARRICK_BUS_SIM_AUDIT__.frames())).toBeGreaterThan(50);
 });
 
 const COLD_START_LINES = [

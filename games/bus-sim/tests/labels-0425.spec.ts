@@ -58,7 +58,7 @@ async function visibleLabels(page: import('@playwright/test').Page, kind: 'cross
       crossRoads: labels('.cross-label'),
       projected: api.crossLabels() ?? [],
       audit: api.labelAudit(),
-      hud: Array.from(document.querySelectorAll<HTMLElement>('[data-hud-item], [data-im="capsule"], [data-bus="dock"], .manual-pad'))
+      hud: Array.from(document.querySelectorAll<HTMLElement>('[data-hud-item], [data-im="map"], [data-im="ops"], [data-im="capsule"], [data-bus="dock"], .manual-pad'))
         .filter(element => !element.hidden && element.getClientRects().length > 0)
         .map(element => element.getBoundingClientRect().toJSON()),
     });
@@ -163,7 +163,7 @@ test('0.4.25 building plates come only from chunk names and stay within the four
       const frame = await visibleLabels(page, 'building');
       expect(frame.distance, `${line} @${distance} m rendered mileage`).toBe(Math.max(first, Math.min(last, distance)));
       if (captureEvidence && gap && frame.stable && frame.buildings.length) {
-        await page.screenshot({ path: join(uiEvidenceDir, `landmarks-${gap}m.png`) });
+        await page.screenshot({ path: join(uiEvidenceDir, `landmarks-${gap}m-at-${frame.distance.toFixed(2)}.png`) });
       }
       return { stable: frame.stable, candidates: frame.candidates, labels: frame.buildings, hud: frame.hud };
     });

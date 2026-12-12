@@ -36,6 +36,7 @@ async function expectRunning(page: Page, id: string) {
 async function startScenario(page: Page, profile: Scenario) {
   test.setTimeout(profile.timeout ?? 20_000);
   const { consoleErrors, pageErrors } = await collectErrors(page);
+  await page.goto(`/#/${profile.id}`);
   await selectGame(page, profile.id);
   await expectRunning(page, profile.id);
   return async () => {
@@ -89,7 +90,7 @@ export async function runGameover(
   profile: GameProfile,
   restart: (page: Page) => Promise<void> = clickCanvas,
 ) {
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     sessionStorage.setItem('test-scores', '[]');
     window.addEventListener('carrick:score', event => {
       const scores = JSON.parse(sessionStorage.getItem('test-scores')!) as number[];

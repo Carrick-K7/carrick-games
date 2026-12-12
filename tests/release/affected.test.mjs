@@ -497,6 +497,12 @@ test('data contracts are additive and never create or suppress a pending release
     assert.deepEqual(dataChecks([changed]), ['tests/unit/workspace-inventory.test.ts']);
   }
   assert.deepEqual(dataChecks(['games/snake/src/index.ts']), []);
+  const pending = select({ triggerPaths: ['AGENTS.md'], pendingPathsById: { snake: ['games/snake/game.json'] } });
+  assert.deepEqual(dataChecks(['AGENTS.md'], pending.targets), ['tests/unit/workspace-inventory.test.ts']);
+  const initial = [{ id: 'new', baseline: null, runtime: true, reasons: ['pending:runtime:new:games/new/package.json'] }];
+  assert.deepEqual(dataChecks(['AGENTS.md'], initial), ['tests/unit/workspace-inventory.test.ts']);
+  const notPending = select({ triggerPaths: ['AGENTS.md'], pendingPathsById: { snake: ['games/pong/game.json', 'games/snake/src/index.ts'] } });
+  assert.deepEqual(dataChecks(['AGENTS.md'], notPending.targets), []);
   assert.deepEqual(select({ triggerPaths: paths }).targets, []);
   assert.deepEqual(flags(select({ triggerPaths: paths, pendingPathsById: { snake: ['games/snake/src/index.ts'] } })), expected(['snake'], true, true));
 });

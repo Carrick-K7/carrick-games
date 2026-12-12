@@ -214,7 +214,7 @@ export async function createPlan({ environment = process.env, snapshot = null } 
     full: selection.full || !triggerBase || (snapshot.bootstrap && targets.length > 0),
     sourceOnly: snapshot.bootstrap, sequence: environment.GITHUB_RUN_NUMBER ? ciSequence(environment) : null,
     snapshot, components: records.components, libraries: records.libraries, alreadyHandledAhead: [...aheadIds], targets,
-    installer, dataChecks: dataChecks(triggerPaths).filter(file => !targets.some(t => file.startsWith(`games/${t.id}/`))) };
+    installer, dataChecks: dataChecks(triggerPaths, targets).filter(file => !targets.some(t => file.startsWith(`games/${t.id}/`))) };
 }
 function targetPlan(plan, id) {
   assert(plan.schemaVersion === 1 && SHA.test(plan.revision), 'Invalid CI plan');
@@ -296,12 +296,13 @@ export async function checkCell(plan, id) {
   }
   if (files.length) await node(vitest, ['run', ...new Set(files)], env);
 }
-async function artifactFor(id, revision) {
+async function artifactFor(id, revision, seededVersion) {
   const workspace = id === 'shell' ? await shellWorkspace() : await gameWorkspace(id);
-  const directory = id === 'shell' ? join(DIST, 'shell', revision) : join(DIST, 'games', id, workspace.pkg.version, revision);
+  const version = seededVersion ?? workspace.pkg.version;
+  const directory = id === 'shell' ? join(DIST, 'shell', revision) : join(DIST, 'games', id, version, revision);
   const descriptor = id === 'shell' ? 'manifest.json' : 'game.json';
   const artifact = await json(join(directory, descriptor));
-  assert(artifact.revision === revision && artifact.kind === (id === 'shell' ? 'shell' : 'game') && artifact.version === workspace.pkg.version, 'Candidate artifact identity mismatch');
+  assert(artifact.revision === revision && artifact.kind === (id === 'shell' ? 'shell' : 'game') && artifact.version === version && (id === 'shell' || artifact.id === id), 'Candidate artifact identity mismatch');
   assert(canonical(await fileDigests(directory, [descriptor])) === canonical(artifact.files), 'Candidate bytes differ from tested inventory');
   return { directory, artifact, descriptor };
 }
@@ -333,6 +334,19 @@ export function verifyPairing(plan, id, live) {
     counterpartFingerprint(live, id) === counterpartFingerprint(plan.snapshot, id), `${id}: counterpart changed; replan before verifying`);
 }
 
+export function sourceIdentity(plan, id) {
+  // A successful seed that is reused after an interrupted bootstrap may have
+  // a different revision *and* version. Qualify the identity in the test catalog.
+  if (plan.bootstrap && id !== 'shell' && !plan.targets.find(t => t.id === id)?.runtime) {
+    const seed = plan.snapshot.catalog.games.find(game => game.id === id);
+    if (seed) return [seed.revision, seed.version];
+  }
+  return [plan.revision];
+}
+export function requireIdenticalArtifact(previous, candidate) {
+  if (previous) assert(canonical(previous) === canonical(candidate), 'Same immutable identity has different bytes');
+}
+
 export async function prepareStore(plan, id) {
   const target = targetPlan(plan, id);
   if (target.publish || plan.bootstrap) verifyPairing(plan, id, await fetchProductionSnapshot());
@@ -342,7 +356,7 @@ export async function prepareStore(plan, id) {
   if (plan.full) {
     const verified = await json(FULL_STAMP);
     assert(verified.plan === fingerprint(plan) && verified.revision === plan.revision, 'Missing matching full-source verification');
-    source = await artifactFor(id, plan.revision);
+    source = await artifactFor(id, ...sourceIdentity(plan, id));
     assert(canonical(source.artifact) === canonical(verified.artifacts[id]), 'Source artifact differs from the verified candidate');
     if (plan.sourceOnly) {
       assert(await storeDigest(DIST) === verified.store, 'Bootstrap store differs from the verified store');
@@ -362,17 +376,18 @@ export async function prepareStore(plan, id) {
   } else await downloadCounterparts(snapshot, DIST);
   await installPreviewShell(join(DIST, 'shell', snapshot.manifest.revision));
   await atomicJson(join(DIST, 'games/index.json'), snapshot.catalog);
+  const live = componentState(snapshot, id);
+  const previous = live.revision === plan.revision && live.version === target.version
+    ? (await artifactFor(id, plan.revision)).artifact : null;
   let artifact;
   if (source) {
     artifact = source.artifact;
     const destination = id === 'shell' ? join(DIST, 'shell', plan.revision) : join(DIST, 'games', id, artifact.version, plan.revision);
     await mkdir(dirname(destination), { recursive: true });
-    if (existsSync(destination)) {
-      const pinned = await artifactFor(id, plan.revision);
-      assert(canonical(pinned.artifact) === canonical(artifact), 'Same immutable identity has different bytes');
-    } else await cp(source.directory, destination, { recursive: true });
+    if (!previous) await cp(source.directory, destination, { recursive: true });
     if (id === 'shell') await installPreviewShell(destination);
   } else artifact = id === 'shell' ? await buildShell(plan.revision) : await buildGame(await gameWorkspace(id), plan.revision);
+  requireIdenticalArtifact(previous, artifact);
   if (id !== 'shell') await assembleCatalog([artifact]);
   return artifactFor(id, plan.revision);
 }
@@ -413,8 +428,11 @@ async function prepareSource(plan) {
     }
   }
   const artifacts = {};
-  for (const { id } of plan.components) artifacts[id] = (await artifactFor(id, plan.revision)).artifact;
-  return { artifacts, catalog: await json(join(DIST, 'games/index.json')) };
+  for (const { id } of plan.components) artifacts[id] = (await artifactFor(id, ...sourceIdentity(plan, id))).artifact;
+  const catalog = await json(join(DIST, 'games/index.json'));
+  const games = Object.values(artifacts).filter(a => a.kind === 'game');
+  assert(gameIdentities({ games }) === gameIdentities(catalog), 'Source identities differ from the catalog under test');
+  return { artifacts, catalog };
 }
 
 async function playwright(context, files, list = false) {
@@ -454,7 +472,8 @@ export async function prepareCell(plan, id, { serial = false } = {}) {
       expectedGeneration: targetPlan(plan, id).expectedGeneration, expectedCounterpartGeneration: counterpartGeneration(plan.snapshot, id) });
   }
   if (id === 'all' || id === 'shell') {
-    await run('npm', ['run', 'test:preview'], { CG_TEST_CATALOG: join(DIST, 'games/index.json') });
+    await run(process.execPath, ['--test', 'tests/support/shell-fixtures.test.ts', 'tests/support/shell-artifacts.test.ts'],
+      { CG_TEST_CATALOG: join(DIST, 'games/index.json') });
   }
   const scope = id === 'villa' ? (await import('../games/villa/tests/villaBrowserPolicy.mjs')).preparedVillaScope(plan)
     : { tier: 'full', reason: 'unrestricted' };
@@ -480,20 +499,20 @@ export async function prepareCell(plan, id, { serial = false } = {}) {
   return manifest;
 }
 
-async function loadCell(plan, id) {
+async function loadCell(plan, id, expected = process.env.CG_MANIFEST_DIGEST) {
   checkCheckout(plan, id);
   const manifest = await json(cellFile(id));
   assert(manifest.id === id && manifest.revision === plan.revision && manifest.plan === fingerprint(plan)
     && manifest.run === (process.env.GITHUB_RUN_ID ?? null), 'Cell belongs to a different run, plan or target');
-  if (process.env.GITHUB_ACTIONS || process.env.CG_MANIFEST_DIGEST) {
-    assert(fingerprint(manifest) === process.env.CG_MANIFEST_DIGEST, 'Missing or changed test inventory');
+  if (process.env.GITHUB_ACTIONS || expected) {
+    assert(fingerprint(manifest) === expected, 'Missing or changed test inventory');
   }
   if (manifest.scope.tier !== 'full') assert(process.env.GITHUB_RUN_ATTEMPT === '1' && process.env.VILLA_FULL_REGRESSION !== '1',
     'A reduced cell cannot be partially rerun. Re-run all jobs to collect the full suite.');
   return manifest;
 }
-export async function testCellShard(plan, id, index) {
-  const manifest = await loadCell(plan, id);
+export async function testCellShard(plan, id, index, expected) {
+  const manifest = await loadCell(plan, id, expected);
   const shard = Number(index), part = manifest.parts[shard - 1];
   assert(part && part.shard === shard, 'Invalid shard number');
   assert(await storeDigest(DIST) === manifest.store, 'Prepared preview bytes changed before testing');
@@ -505,8 +524,8 @@ export async function testCellShard(plan, id, index) {
   await saveJSON(join(resultsDir(id), `${shard}.json`), { shard, manifest: fingerprint(manifest), cases: fingerprint(ran), seconds });
   await summary(`${id} ${shard}/${manifest.parts.length}: ${ran.filter(t => !t.skip).length} passed; ${seconds.toFixed(1)}s actual / ${part.seconds}s estimate.`);
 }
-export async function finalizeCell(plan, id) {
-  const manifest = await loadCell(plan, id);
+export async function finalizeCell(plan, id, expected) {
+  const manifest = await loadCell(plan, id, expected);
   const receipts = await Promise.all((await filesUnder(resultsDir(id))).map(json));
   verifyParts(manifest, receipts);
   const stamp = { id, revision: plan.revision, plan: manifest.plan, store: manifest.store, ...manifest.proof };
@@ -519,9 +538,9 @@ export async function verify(plan, id) {
     if (plan.targets.length > 1 || plan.dataChecks?.length) await checkCell(plan, 'shared');
     await checkCell(plan, id);
   }
-  await prepareCell(plan, id, { serial: true });
-  await testCellShard(plan, id, 1);
-  await finalizeCell(plan, id);
+  const expected = fingerprint(await prepareCell(plan, id, { serial: true }));
+  await testCellShard(plan, id, 1, expected);
+  await finalizeCell(plan, id, expected);
 }
 
 export function planOutputs(plan) {

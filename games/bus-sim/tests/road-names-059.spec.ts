@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { bootDriving as boot, captureEvidence, enterDrive, placeBus as place, switchBusLine } from './bus-browser';
 
 /**
- * W59 第一件 acceptance: the HUD shows the OSM road name at the bus's real mileage,
+ * W59 第一件 acceptance: the diagnostic layer tracks the OSM road name at the bus's real mileage,
  * on every line and both directions, after switching and while driving manually.
  * The expectation is read from the same frozen pack the runtime loads, so a data or
  * lookup regression fails without a golden list of names.
@@ -103,7 +103,7 @@ test('W59 road name follows mileage on all six line/direction combinations', asy
       const expected = lookup(line, distance);
       expect(hud.text, `${line} @${distance} m HUD road`).toBe(expected.name);
       expect(hud.wayId, `${line} @${distance} m HUD wayId`).toBe(expected.wayId);
-      expect(hud.insideBar, `${line} road name stays in the HUD card`).toBe(true);
+      expect(hud.insideBar, `${line} road name stays in the diagnostic layer`).toBe(true);
       expect(hud.hudOverflow, `${line} HUD must not overflow`).toBeLessThanOrEqual(1);
       samples.push({ line, distance, expected: expected.name ?? '', actual: hud.text, wayId: hud.wayId });
     }
@@ -163,11 +163,11 @@ test('W59 direction switch and manual driving keep the road name exact', async (
   if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'road-name-manual-1280.png') });
 });
 
-test('W59 HUD road name screenshot at desktop and phone width', async ({ page }) => {
+test('W59 road diagnostics and visible driving HUD at desktop and phone width', async ({ page }) => {
   await boot(page);
   await switchLine(page, 'm288');
-  // 坂雪岗大道 is the long primary corridor at the start of M288; the screenshot must
-  // be readable evidence, so place the bus well inside the span with a stop nearby.
+  // 坂雪岗大道 is the long primary corridor at the start of M288; the name is diagnostic data.
+  // Place the bus well inside the span with a stop nearby.
   const pack = packs.get('m288')!;
   const span = pack.spans.find(item => item.name === '坂雪岗大道' && item.endM - item.startM > 300) ?? namedSample('m288');
   const distance = Math.round(span.startM + (span.endM - span.startM) * 0.5);
@@ -175,6 +175,8 @@ test('W59 HUD road name screenshot at desktop and phone width', async ({ page })
     await page.setViewportSize({ width, height });
     await place(page, distance);
     const hud = await roadHud(page);
+    await expect(page.locator('[data-im="next"]')).toBeVisible();
+    await expect(page.locator('[data-im="speed"]')).toBeVisible();
     expect(hud.text, `${name}px road name`).toBe(span.name);
     expect(hud.fontSize, `${name}px road name font`).toBeGreaterThanOrEqual(11);
     if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `road-name-hud-${name}.png`) });
