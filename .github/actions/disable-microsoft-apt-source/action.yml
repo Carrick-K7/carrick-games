@@ -1,0 +1,32 @@
+name: Disable unreachable Microsoft apt source
+description: >-
+  Neutralise packages.microsoft.com before Playwright installs browser
+  dependencies, so an unrelated mirror answering 403 cannot fail a whole job.
+
+runs:
+  using: composite
+  steps:
+    - name: Neutralise packages.microsoft.com
+      shell: bash
+      run: |
+        set -u
+        disabled=0
+        # One repository per line: drop only the offending lines.
+        if [ -f /etc/apt/sources.list ] && sudo grep -q 'packages\.microsoft\.com' /etc/apt/sources.list; then
+          sudo sed -i '/packages\.microsoft\.com/d' /etc/apt/sources.list
+          echo "disabled packages.microsoft.com in /etc/apt/sources.list"
+          disabled=1
+        fi
+        # sources.list.d holds both one-line (.list) and deb822 (.sources) stanzas;
+        # moving the whole file aside is correct for both.
+        for entry in /etc/apt/sources.list.d/*; do
+          [ -f "$entry" ] || continue
+          if sudo grep -q 'packages\.microsoft\.com' "$entry"; then
+            sudo mv "$entry" "$entry.carrick-disabled"
+            echo "disabled $entry"
+            disabled=1
+          fi
+        done
+        if [ "$disabled" = 0 ]; then
+          echo "no packages.microsoft.com apt source present"
+        fi
