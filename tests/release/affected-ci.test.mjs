@@ -89,10 +89,11 @@ test('known newer handled history is not confused with missing or divergent sour
   assert.equal(sourceBaseStatus(base, candidate, { hasSource: () => true, isAncestor: from => from === candidate }), 'ahead');
 });
 test('exact browser filters cannot import another game through a shared tests path suffix', () => {
-  const path = '/tmp/scope+[1]/tests/contract.spec.ts';
+  const root = join(tmpdir(), 'scope+[1]');
+  const path = join(root, 'tests', 'contract.spec.ts');
   const filter = new RegExp(exactTestPath(path));
   assert.equal(filter.test(path), true);
-  assert.equal(filter.test('/tmp/scope+[1]/games/other/tests/contract.spec.ts'), false);
+  assert.equal(filter.test(join(root, 'games', 'other', 'tests', 'contract.spec.ts')), false);
   assert.equal(filter.test(path.replace('.spec.', '-spec-')), false);
 });
 test('unit-test ownership includes transitive declared libraries but never another game', () => {

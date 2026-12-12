@@ -14,7 +14,7 @@ const fromRoot = file => posix(relative(ROOT, resolve(ROOT, file)));
 
 export function exactTestPath(file) {
   // CLI filters are regular expressions over absolute paths, not globs.
-  return `^${posix(resolve(ROOT, file)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+  return `^${resolve(ROOT, file).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
 }
 
 export async function browserFiles(plan, id) {
@@ -107,6 +107,8 @@ export function browserSchedule({ id, files, cases, weights, full, tier = 'full'
 
 export function verifyParts(manifest, receipts) {
   const hash = fingerprint(manifest);
+  assert(manifest.parts.length > 0, 'Empty browser inventory');
+  assert.deepEqual(manifest.parts.map(p => p.shard), manifest.parts.map((_, index) => index + 1), 'Invalid shard ordinals');
   assert.equal(receipts.length, manifest.parts.length, 'Missing or extra shard receipts');
   for (const part of manifest.parts) {
     const receipt = receipts.find(r => r.shard === part.shard);

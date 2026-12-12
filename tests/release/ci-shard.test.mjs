@@ -80,6 +80,7 @@ test('a receipt from a different plan, candidate, counterpart or partition never
   const manifest = { plan: 'plan', store: 'store', counterpart: 'shell', parts: [1, 2].map(shard => ({ shard, cases: [entry(`spec${shard}`)] })) };
   const receipts = manifest.parts.map(p => ({ shard: p.shard, manifest: fingerprint(manifest), cases: fingerprint(p.cases) }));
   verifyParts(manifest, receipts.toReversed());
+  assert.throws(() => verifyParts({ parts: [] }, []), /Empty/);
   for (const field of ['plan', 'store', 'counterpart']) assert.throws(() => verifyParts({ ...manifest, [field]: 'changed' }, receipts));
   assert.throws(() => verifyParts(manifest, receipts.slice(1)));
   assert.throws(() => verifyParts(manifest, [receipts[0], receipts[0]]));

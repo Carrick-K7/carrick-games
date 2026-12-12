@@ -485,7 +485,9 @@ async function loadCell(plan, id) {
   const manifest = await json(cellFile(id));
   assert(manifest.id === id && manifest.revision === plan.revision && manifest.plan === fingerprint(plan)
     && manifest.run === (process.env.GITHUB_RUN_ID ?? null), 'Cell belongs to a different run, plan or target');
-  if (process.env.CG_MANIFEST_DIGEST) assert(fingerprint(manifest) === process.env.CG_MANIFEST_DIGEST, 'Changed test inventory');
+  if (process.env.GITHUB_ACTIONS || process.env.CG_MANIFEST_DIGEST) {
+    assert(fingerprint(manifest) === process.env.CG_MANIFEST_DIGEST, 'Missing or changed test inventory');
+  }
   if (manifest.scope.tier !== 'full') assert(process.env.GITHUB_RUN_ATTEMPT === '1' && process.env.VILLA_FULL_REGRESSION !== '1',
     'A reduced cell cannot be partially rerun. Re-run all jobs to collect the full suite.');
   return manifest;

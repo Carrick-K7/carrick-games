@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { installerOnly } from '../../scripts/affected.mjs';
 import { planOutputs } from '../../scripts/ci.mjs';
 
-const read = path => readFileSync(new URL(`../../.github/${path}`, import.meta.url), 'utf8');
+const read = path => readFileSync(new URL(`../../.github/${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const workflow = read('workflows/deploy.yml');
 const cells = read('workflows/verify-target.yml');
 const nightly = read('workflows/map-audit-nightly.yml');

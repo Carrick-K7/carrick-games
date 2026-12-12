@@ -112,7 +112,9 @@ export function installerOnly(paths, status) {
 // replace) the target selection, including outstanding work on a docs-only push.
 export function dataChecks(paths) {
   const checks = [];
-  if (paths.includes('README.md')) checks.push('tests/unit/workspace-inventory.test.ts');
+  if (paths.some(path => path === 'README.md' || path === 'apps/shell/index.html' || /^games\/[^/]+\/game\.json$/.test(path))) {
+    checks.push('tests/unit/workspace-inventory.test.ts');
+  }
   if (paths.some(path => /^docs\/bus-map-audit\/[^/]+\.json$/.test(path))) {
     checks.push('games/bus-sim/tests/map-audit-gate.test.ts');
   }

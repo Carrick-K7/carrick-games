@@ -493,6 +493,10 @@ test('data contracts are additive and never create or suppress a pending release
   const paths = ['docs/bus-map-audit/audit-thresholds.json', 'docs/bus-map-audit/audit-1.0.0.json', 'README.md'];
   assert.deepEqual(dataChecks(paths), ['tests/unit/workspace-inventory.test.ts', 'games/bus-sim/tests/map-audit-gate.test.ts']);
   assert.deepEqual(dataChecks(['docs/bus-map-audit/photo.png', 'docs/example.json']), []);
+  for (const changed of ['apps/shell/index.html', 'games/new-game/game.json']) {
+    assert.deepEqual(dataChecks([changed]), ['tests/unit/workspace-inventory.test.ts']);
+  }
+  assert.deepEqual(dataChecks(['games/snake/src/index.ts']), []);
   assert.deepEqual(select({ triggerPaths: paths }).targets, []);
   assert.deepEqual(flags(select({ triggerPaths: paths, pendingPathsById: { snake: ['games/snake/src/index.ts'] } })), expected(['snake'], true, true));
 });
