@@ -1,0 +1,123 @@
+{
+  "source": "online-verify.log",
+  "failed": 0,
+  "checks": [
+    {
+      "result": "PASS",
+      "name": "catalog is API 1 JSON",
+      "detail": "generation 210"
+    },
+    {
+      "result": "PASS",
+      "name": "catalog villa version is 1.26.1",
+      "detail": "version 1.26.1 revision cf0441649e08ed8a2409ebdf91861ddfc1b4be04 generation 37 sequence 1797039923000"
+    },
+    {
+      "result": "PASS",
+      "name": "catalog villa revision is the expected main head",
+      "detail": "cf0441649e08ed8a2409ebdf91861ddfc1b4be04"
+    },
+    {
+      "result": "INFO",
+      "name": "bus-sim 0.11.2 revision a88cb6015c841ba9d4ed6c019e3bc3f42c89420b generation 70 sequence 1797036062000",
+      "detail": ""
+    },
+    {
+      "result": "PASS",
+      "name": "catalog generation advanced",
+      "detail": "209 → 210"
+    },
+    {
+      "result": "PASS",
+      "name": "active game set unchanged",
+      "detail": "armory,bus-sim,cs,gacha,minesweeper,parking,red-homestead,texashold,villa"
+    },
+    {
+      "result": "PASS",
+      "name": "22 tombstones unchanged",
+      "detail": "22"
+    },
+    {
+      "result": "PASS",
+      "name": "shell untouched",
+      "detail": "shell 0.6.0 generation 6"
+    },
+    {
+      "result": "PASS",
+      "name": "catalog entry path matches the release",
+      "detail": "/games/villa/1.26.1/cf0441649e08ed8a2409ebdf91861ddfc1b4be04/entry.js"
+    },
+    {
+      "result": "PASS",
+      "name": "descriptor identity",
+      "detail": "version 1.26.1 revision cf0441649e08ed8a2409ebdf91861ddfc1b4be04 apiVersion 1 entry entry.js"
+    },
+    {
+      "result": "PASS",
+      "name": "descriptor inventories files",
+      "detail": "19 files"
+    },
+    {
+      "result": "PASS",
+      "name": "every inventoried file matches its descriptor SHA-256",
+      "detail": "19/19"
+    },
+    {
+      "result": "PASS",
+      "name": "entry.js matches the locally verified build",
+      "detail": "ddce3bb7d5f65e9c855ea100d93c9198af23f2afec21797e45b856dedb0b2555 (3597284 B)"
+    },
+    {
+      "result": "PASS",
+      "name": "published bytes equal the local build (except the documented descriptor/icon cases)",
+      "detail": "19/19 byte-identical"
+    },
+    {
+      "result": "PASS",
+      "name": "retained 1.26.0 entry and descriptor still return 200",
+      "detail": "entry 200 descriptor 200"
+    },
+    {
+      "result": "PASS",
+      "name": "a missing path returns 404",
+      "detail": "status 404"
+    },
+    {
+      "result": "SUMMARY",
+      "name": "15/15 checks passed",
+      "detail": ""
+    }
+  ],
+  "summary": {
+    "version": "1.26.1",
+    "revision": "cf0441649e08ed8a2409ebdf91861ddfc1b4be04",
+    "generation": 37,
+    "sequence": 1797039923000,
+    "catalogGeneration": 210,
+    "entrySha256": "ddce3bb7d5f65e9c855ea100d93c9198af23f2afec21797e45b856dedb0b2555",
+    "entryBytes": 3597284,
+    "fileCount": 19,
+    "shell": {
+      "version": "0.6.0",
+      "generation": 6
+    },
+    "busSim": {
+      "version": "0.11.2",
+      "revision": "a88cb6015c841ba9d4ed6c019e3bc3f42c89420b",
+      "generation": 70,
+      "sequence": 1797036062000
+    },
+    "tombstones": 22,
+    "active": [
+      "armory",
+      "bus-sim",
+      "cs",
+      "gacha",
+      "minesweeper",
+      "parking",
+      "red-homestead",
+      "texashold",
+      "villa"
+    ]
+  }
+}

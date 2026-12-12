@@ -1,0 +1,22 @@
+{
+  "note": "Real shell on the published build. The page text readback is empty because the shell HUD is not in document.body.innerText, so the walking and map evidence is the four frames. entry.js was served to the page by request interception from the published bytes after their SHA-256 was checked against the descriptor, because this host's link delivers 3.6 MB in about 52 s, past the shell's 45 s load deadline; every other request went to the origin. This host also runs with NODE_TLS_REJECT_UNAUTHORIZED=0, so the integrity argument rests on SHA-256 and byte identity with the local build, not on the transport layer.",
+  "entry": {
+    "version": "1.26.1",
+    "revision": "cf0441649e08ed8a2409ebdf91861ddfc1b4be04",
+    "entryBytes": 3597284,
+    "sha256": "ddce3bb7d5f65e9c855ea100d93c9198af23f2afec21797e45b856dedb0b2555",
+    "descriptorSha256": "ddce3bb7d5f65e9c855ea100d93c9198af23f2afec21797e45b856dedb0b2555",
+    "match": true
+  },
+  "loader": "loader settled after 3000 ms: ?",
+  "pageErrors": [],
+  "consoleErrors": [],
+  "failedRequests": [],
+  "responsesAtOrAbove400": [],
+  "frames": [
+    "smoke-1-start.png",
+    "smoke-2-walked.png",
+    "smoke-3-map.png",
+    "smoke-4-after-map.png"
+  ]
+}
