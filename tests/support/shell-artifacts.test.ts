@@ -1,7 +1,8 @@
-import { test, expect } from '@playwright/test';
+import test from 'node:test';
+import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { builtCatalog } from './support/releases';
+import { builtCatalog } from './releases.ts';
 
 test('Vite owns production module loading and emits hashed assets', () => {
   const builtIndex = readFileSync(join(process.cwd(), 'dist/index.html'), 'utf8');

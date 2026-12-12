@@ -239,28 +239,31 @@ villaRegression('villa 1.25.1: no resident chunk is ever requested, even when on
   } finally { await cleanup(page, log); }
 });
 
-villaRegression('villa 1.25.1: the house draws exactly the same frame as it did without the residents', async ({ page }) => {
+villaRegression('villa 1.25.1: consecutive tea-room frames are consistent in this build with no residents drawn', async ({ page }) => {
   test.setTimeout(180_000);
   const log = await mount(page, 720);
+  const samples = process.env.CG_EVIDENCE === '1' ? 8 : 0;
   try {
-    const base = await page.evaluate(async view => {
+    const base = await page.evaluate(async ({ view, samples }) => {
       const f = (window as any).__villaResidents;
       await f.g.scene.groundSwatches.ready;
       f.pose(view.p, view.yaw, view.pitch); f.measure(2); f.measure(2);
-      f.measure(2); f.baseline = f.grab();
-      // A second default frame is what "unchanged" looks like on this machine.
-      f.measure(2); const control = f.diff(f.baseline, f.grab());
-      const ms: number[] = []; for (let i = 0; i < 8; i++) ms.push(f.measure(2).ms);
+      // Same build, pose and game time: a consistency check, not a historical comparison.
+      f.measure(2); const first = f.grab();
+      f.measure(2); const control = f.diff(first, f.grab());
+      const ms: number[] = [];
+      for (let i = 0; i < samples; i++) ms.push(f.measure(2).ms);
       return { control, ms, stats: f.stats(f.measure(2)) };
-    }, TEA_VIEW);
-    expect(base.control, 'two default frames differ, so the pixel gate would prove nothing').toBe(0);
-    // No resident geometry, no resident draw call, no resident texture: the 1.24.0 numbers.
+    }, { view: TEA_VIEW, samples });
+    expect(base.control, 'consecutive fixed-time frames differ in this build').toBe(0);
     expect(await objects(page)).toBe(0);
     expect(await drawn(page)).toEqual([]);
     expect(base.stats.geometries).toBeGreaterThan(0);
-    const evidence = test.info().outputPath('villa-residents-frame-cost.json');
-    writeFileSync(evidence, JSON.stringify({ view: TEA_VIEW, base }, null, 2));
-    await test.info().attach('villa-residents-frame-cost', { path: evidence, contentType: 'application/json' });
+    if (samples) {
+      const evidence = test.info().outputPath('villa-residents-frame-cost.json');
+      writeFileSync(evidence, JSON.stringify({ view: TEA_VIEW, base }, null, 2));
+      await test.info().attach('villa-residents-frame-cost', { path: evidence, contentType: 'application/json' });
+    }
     expect(log.runtime).toEqual([]);
   } finally { await cleanup(page, log); }
 });

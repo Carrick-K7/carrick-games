@@ -142,12 +142,10 @@
     "tests/games.spec.ts": 306.0,
     "tests/picker-layout.spec.ts": 35.06,
     "tests/shell-accessibility.spec.ts": 0.96,
-    "tests/shell-artifacts.spec.ts": 0.05,
     "tests/shell-awaitable-lifecycle.spec.ts": 35.0,
     "tests/shell-catalog-presentation.spec.ts": 4.93,
     "tests/shell-design.spec.ts": 12.62,
     "tests/shell-lifecycle.spec.ts": 18.24,
-    "tests/support/shell-fixtures.spec.ts": 0.06,
     "tests/visual.spec.ts": 4.64
   }
 }

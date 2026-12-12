@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { GAMES, type GameMeta } from './catalog';
-import { mappingWidth, selectCurrentGame, selectFixedSwitchGames, selectGuideGames, selectLongMappingGames, selectMobileSwitchGames, selectResponsiveWindowGames, selectSearchGame, selectSpacedGame } from './shell-fixtures';
+import test from 'node:test';
+import { expect } from '@playwright/test';
+import { parseGameMeta, type GameMeta } from '../../packages/game-sdk/src/catalog.ts';
+import { builtCatalog } from './releases.ts';
+import { mappingWidth, selectCurrentGame, selectFixedSwitchGames, selectGuideGames, selectLongMappingGames, selectMobileSwitchGames, selectResponsiveWindowGames, selectSearchGame, selectSpacedGame } from './shell-fixtures.ts';
 
-// Pure selector contracts. The normal source and pinned-published Shell gates
-// collect these through tests/**/*.spec.ts; no page or fabricated metadata.
+// Run after assembly, for both the full source and pinned Shell previews.
+const GAMES = builtCatalog().games.map(parseGameMeta).toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 const matches = (catalog: readonly GameMeta[], query: string) => catalog.filter(game => [game.name, game.nameZh, game.desc, game.descZh]
   .some(text => text.toLowerCase().includes(query.trim().toLowerCase())));
 const uniquelyNamed = (catalog: readonly GameMeta[], game: GameMeta) => [game.name, game.nameZh]

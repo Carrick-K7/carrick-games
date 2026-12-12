@@ -446,8 +446,15 @@ export async function prepareCell(plan, id, { serial = false } = {}) {
   if (id === 'all') Object.assign(proof, await prepareSource(plan));
   else {
     const candidate = await prepareStore(plan, id);
+    if (id === 'bus-sim') {
+      const published = plan.snapshot.catalog.games.find(g => g.id === id);
+      if (published) await node('games/bus-sim/tests/published-cache.mjs', [published.version, published.revision]);
+    }
     Object.assign(proof, { digest: fingerprint(candidate.artifact), counterpart: counterpartFingerprint(plan.snapshot, id),
       expectedGeneration: targetPlan(plan, id).expectedGeneration, expectedCounterpartGeneration: counterpartGeneration(plan.snapshot, id) });
+  }
+  if (id === 'all' || id === 'shell') {
+    await run('npm', ['run', 'test:preview'], { CG_TEST_CATALOG: join(DIST, 'games/index.json') });
   }
   const scope = id === 'villa' ? (await import('../games/villa/tests/villaBrowserPolicy.mjs')).preparedVillaScope(plan)
     : { tier: 'full', reason: 'unrestricted' };

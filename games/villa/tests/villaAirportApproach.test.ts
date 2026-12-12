@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addVillaAirportApproach } from '../src/villaAirportApproach.js';
 import { VILLA_AIRFIELD, VILLA_APRON_SERVICE_ROAD, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, villaAirfieldX, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
@@ -7,7 +7,7 @@ import { VILLA_AIRPORT_APPROACH_STATIONS as stations, VILLA_AIRPORT_ASPHALT_OUTL
 import { VILLA_SOUTH_GATE as gate, isVillaPoweredGateLeaf } from '../src/villaSouthGateLayout.js';
 import { createVillaSouthGate } from '../src/villaSouthGate.js';
 import { VILLA_ESTATE_BOUNDS, villaTerrainGroundHeight, villaTerrainHeight } from '../src/villaEstateLayout.js';
-import { PLAYER_RADIUS, moveVillaPlayer, villaRoomAt, villaSupportAt } from '../src/villaWorld.js';
+import { PLAYER_RADIUS, moveVillaPlayer, villaRoomAt, villaSupportAt, type VillaCollider } from '../src/villaWorld.js';
 import { advanceVillaDriving, createVillaDriving, villaCarSafeExit, villaDrivingPoseBlocked, villaVehicleGroundClear, VILLA_CAR_LIMITS } from '../src/villaDriving.js';
 import { advanceVillaPickup, createVillaPickup, villaPickupPoseBlocked, villaPickupSafeExit, VILLA_PICKUP_LIMITS } from '../src/villaPickup.js';
 import { advanceVillaSuv, createVillaSuv, villaSuvPoseBlocked, villaSuvSafeExit, VILLA_SUV_LIMITS } from '../src/villaSuv.js';
@@ -209,57 +209,96 @@ describe('one surveyed airport approach and its public turning head',()=>{
       for(const horizon of [20,65]) {const actual=villaAirportApproachEdgeDistance(x,z,horizon);if(d<=horizon)expect(actual).toBeCloseTo(d,10);else expect(actual).toBe(Infinity);}
     }
   });
-  it('drives from the old loop in the outbound lane, turns at the terminal and drives back in the other lane through live gate leaves',()=>{
-    const profiles=[{id:'driving',create:createVillaDriving,advance:advanceVillaDriving,limits:VILLA_CAR_LIMITS,exit:villaCarSafeExit},
-      {id:'pickup',create:createVillaPickup,advance:advanceVillaPickup,limits:VILLA_PICKUP_LIMITS,exit:villaPickupSafeExit},
-      {id:'suv',create:createVillaSuv,advance:advanceVillaSuv,limits:VILLA_SUV_LIMITS,exit:villaSuvSafeExit},
-      {id:'scooter',create:createVillaScooter,advance:advanceVillaScooter,limits:VILLA_SCOOTER_LIMITS,exit:villaScooterSafeExit}] as const;
-    const lane=(side:number)=>stations.map(p=>{const u=Math.max(0,Math.min(1,(97-p.z)/22));return villaApproachOffset(p,side*(2.45+4.25*u*u*(3-2*u)));});
-    const sweep=Array.from({length:31},(_,i)=>{const a=Math.PI*(i+1)/32;return {x:head.x+6.7*Math.cos(a),z:head.z-6.7*Math.sin(a)};});
-    const path=[...lane(-1),...sweep,...lane(1).reverse()],dropAt=stations.length+15;
-    const gateRig=createVillaSouthGate(new THREE.Group()),dt=1/30,house={x:0,z:0};
-    try {for(const p of profiles){
-      const state={...p.create(),...path[0]!,yaw:0};let i=1,madeDropoff=false;
-      gateRig.update(0,house,{},0);
-      for(let step=1;step<15000&&i<path.length&&!state.contact;step++) {
-        gateRig.update(step*dt,house,{[p.id]:state},0);
-        let q=path[i]!;while(Math.hypot(state.x-q.x,state.z-q.z)<3.0){if(++i===path.length)break;q=path[i]!;}
-        if(i===path.length)break;
-        const dx=q.x-state.x,dz=q.z-state.z,right=dx*Math.cos(state.yaw)-dz*Math.sin(state.yaw);
-        const curvature=2*right/(dx*dx+dz*dz),scooterFactor=p.id==='scooter'?1+Math.abs(state.speed)*.13:1;
-        const steer=-Math.atan(p.limits.wheelbase*curvature*scooterFactor)/p.limits.maxSteer;
-        const stopping=!madeDropoff&&i>=dropAt,pace=state.x>90&&state.x<head.x-100 ? 9.5 : 3.6,throttle=state.speed<pace?.8:0;
-        p.advance(state,{throttle,steer,brake:stopping},dt,gateRig.colliders);
-        if(stopping&&state.speed===0){const exit=p.exit(state,gateRig.colliders);expect(exit).not.toBeNull();expect(villaSupportAt(exit!.x,exit!.z,exit!.y)).toBe(exit!.y);madeDropoff=true;}
-      }
-      expect({vehicle:p.id,contacts:state.collisions,i,madeDropoff},`${p.id} @${state.x},${state.z}`).toEqual({vehicle:p.id,contacts:0,i:path.length,madeDropoff:true});
-      expect(state.distance).toBeGreaterThan(2160);expect(state.z).toBeLessThan(155);
-      if(process.env.VILLA_AIRPORT_AUDIT)console.info('manual road return',p.id,{distance:state.distance,contacts:state.collisions});
-    }} finally {dispose(gateRig.root);}
+
+  const cars = [
+    { id: 'car', user: 'driving', create: createVillaDriving, advance: advanceVillaDriving, limits: VILLA_CAR_LIMITS, exit: villaCarSafeExit, blocked: villaDrivingPoseBlocked },
+    { id: 'pickup', user: 'pickup', create: createVillaPickup, advance: advanceVillaPickup, limits: VILLA_PICKUP_LIMITS, exit: villaPickupSafeExit, blocked: villaPickupPoseBlocked },
+    { id: 'suv', user: 'suv', create: createVillaSuv, advance: advanceVillaSuv, limits: VILLA_SUV_LIMITS, exit: villaSuvSafeExit, blocked: villaSuvPoseBlocked },
+  ] as const;
+  const vehicles = [
+    ...cars,
+    { id: 'scooter', user: 'scooter', create: createVillaScooter, advance: advanceVillaScooter, limits: VILLA_SCOOTER_LIMITS, exit: villaScooterSafeExit },
+  ] as const;
+  const dt = 1 / 30, house = { x: 0, z: 0 };
+  const lane = (side: number) => stations.map(p => {
+    const u = Math.max(0, Math.min(1, (97 - p.z) / 22));
+    return villaApproachOffset(p, side * (2.45 + 4.25 * u * u * (3 - 2 * u)));
   });
-  it('physically auto-parks the three chassis from the terminal via the gate; previous estate paths are not replaced',()=>{
-    const profiles=[{id:'car',create:createVillaDriving,limits:VILLA_CAR_LIMITS,advance:advanceVillaDriving,blocked:villaDrivingPoseBlocked},
-      {id:'pickup',create:createVillaPickup,limits:VILLA_PICKUP_LIMITS,advance:advanceVillaPickup,blocked:villaPickupPoseBlocked},
-      {id:'suv',create:createVillaSuv,limits:VILLA_SUV_LIMITS,advance:advanceVillaSuv,blocked:villaSuvPoseBlocked}] as const;
-    const root=new THREE.Group(),estate=createVillaEstateModel(root),powered=createVillaSouthGate(root),live=[...estate.colliders,...powered.colliders];
-    try {for(const profile of profiles) {
-      const state={...profile.create(),x:head.x+2,z:head.z,yaw:profile.id==='suv'?0:Math.PI},run=createVillaParkRun();
-      run.active=true;run.points=villaParkRoute(profile.id,state);const dt=1/30;
-      const survey=live.filter(o=>!isVillaPoweredGateLeaf(o));
-      powered.update(0,{x:0,z:0},{},0);
-      expect(villaParkRouteClear(run.points,pose=>profile.blocked(pose,live))).toBe(false);
-      expect(villaParkRouteClear(run.points,pose=>profile.blocked(pose,survey))).toBe(true);
-      let crossed=false,arrived=false,maxStep=0;
-      for(let i=0;i<(300+900/3)/dt&&!arrived&&!run.failed;i++){
-        const {x,z}=state,control=advanceVillaPark(profile.id,state,state.speed,profile.limits,run,dt);
-        powered.update(i*dt,{x:0,z:0},{[profile.id==='car'?'driving':profile.id]:state},0);
-        profile.advance(state,control.input,dt,live);maxStep=Math.max(maxStep,Math.hypot(state.x-x,state.z-z));
-        crossed ||= z>VILLA_ESTATE_BOUNDS.maxZ&&state.z<=VILLA_ESTATE_BOUNDS.maxZ&&Math.abs(state.x-gate.x)<4;
-        arrived=control.arrived;
+  const sweep = Array.from({ length: 31 }, (_, i) => {
+    const a = Math.PI * (i + 1) / 32;
+    return { x: head.x + 6.7 * Math.cos(a), z: head.z - 6.7 * Math.sin(a) };
+  });
+  const path = [...lane(-1), ...sweep, ...lane(1).reverse()], dropAt = stations.length + 15;
+
+  it.each(vehicles)('$id drives from the old loop, turns at the terminal and returns in the other lane through live gate leaves', p => {
+    const gateRig = createVillaSouthGate(new THREE.Group());
+    try {
+      const state = { ...p.create(), ...path[0]!, yaw: 0 }, users = { [p.user]: state };
+      let i = 1, madeDropoff = false;
+      gateRig.update(0, house, {}, 0);
+      for (let step = 1; step < 15000 && i < path.length && !state.contact; step++) {
+        gateRig.update(step * dt, house, users, 0);
+        let q = path[i]!;
+        while (Math.hypot(state.x - q.x, state.z - q.z) < 3.0) {
+          if (++i === path.length) break;
+          q = path[i]!;
+        }
+        if (i === path.length) break;
+        const dx = q.x - state.x, dz = q.z - state.z, right = dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw);
+        const curvature = 2 * right / (dx * dx + dz * dz), scooterFactor = p.id === 'scooter' ? 1 + Math.abs(state.speed) * .13 : 1;
+        const steer = -Math.atan(p.limits.wheelbase * curvature * scooterFactor) / p.limits.maxSteer;
+        const stopping = !madeDropoff && i >= dropAt, pace = state.x > 90 && state.x < head.x - 100 ? 9.5 : 3.6;
+        p.advance(state, { throttle: state.speed < pace ? .8 : 0, steer, brake: stopping }, dt, gateRig.colliders);
+        if (stopping && state.speed === 0) {
+          const exit = p.exit(state, gateRig.colliders);
+          expect(exit).not.toBeNull();
+          expect(villaSupportAt(exit!.x, exit!.z, exit!.y)).toBe(exit!.y);
+          madeDropoff = true;
+        }
       }
-      expect({id:profile.id,failed:run.failed,collisions:state.collisions,crossed,arrived},`stopped at ${state.x}, ${state.z}`).toEqual({id:profile.id,failed:'',collisions:0,crossed:true,arrived:true});
-      expect(maxStep).toBeLessThan(4.7*dt);expect(villaVehicleParked(profile.id,state)).toBe(true);expect(state.distance).toBeGreaterThan(1100);
-      if(process.env.VILLA_AIRPORT_AUDIT)console.info('physical garage return',profile.id,{distance:state.distance,seconds:run.elapsed,contacts:state.collisions,maxStep});
-    }} finally {dispose(root);}
+      expect({ vehicle: p.user, contacts: state.collisions, i, madeDropoff }, `${p.user} @${state.x},${state.z}`)
+        .toEqual({ vehicle: p.user, contacts: 0, i: path.length, madeDropoff: true });
+      expect(state.distance).toBeGreaterThan(2160);
+      expect(state.z).toBeLessThan(155);
+      if (process.env.VILLA_AIRPORT_AUDIT) console.info('manual road return', p.user, { distance: state.distance, contacts: state.collisions });
+    } finally { dispose(gateRig.root); }
+  });
+
+  describe('physical return from the terminal via the gate', () => {
+    // Only the fixed estate is shared. Each journey starts with its own gate and clock.
+    let obstacles: readonly VillaCollider[];
+    beforeAll(() => {
+      const root = new THREE.Group();
+      obstacles = createVillaEstateModel(root).colliders;
+      return () => dispose(root);
+    });
+
+    it.each(cars)('$id auto-parks without replacing the estate paths', profile => {
+      const powered = createVillaSouthGate(new THREE.Group());
+      try {
+        const state = { ...profile.create(), x: head.x + 2, z: head.z, yaw: profile.id === 'suv' ? 0 : Math.PI };
+        const users = { [profile.user]: state }, run = createVillaParkRun();
+        run.active = true; run.points = villaParkRoute(profile.id, state);
+        const live = [...obstacles, ...powered.colliders], survey = live.filter(o => !isVillaPoweredGateLeaf(o));
+        powered.update(0, house, {}, 0);
+        expect(villaParkRouteClear(run.points, pose => profile.blocked(pose, live))).toBe(false);
+        expect(villaParkRouteClear(run.points, pose => profile.blocked(pose, survey))).toBe(true);
+        let crossed = false, arrived = false, maxStep = 0;
+        for (let i = 0; i < (300 + 900 / 3) / dt && !arrived && !run.failed; i++) {
+          const { x, z } = state, control = advanceVillaPark(profile.id, state, state.speed, profile.limits, run, dt);
+          powered.update(i * dt, house, users, 0);
+          profile.advance(state, control.input, dt, live);
+          maxStep = Math.max(maxStep, Math.hypot(state.x - x, state.z - z));
+          crossed ||= z > VILLA_ESTATE_BOUNDS.maxZ && state.z <= VILLA_ESTATE_BOUNDS.maxZ && Math.abs(state.x - gate.x) < 4;
+          arrived = control.arrived;
+        }
+        expect({ id: profile.id, failed: run.failed, collisions: state.collisions, crossed, arrived }, `stopped at ${state.x}, ${state.z}`)
+          .toEqual({ id: profile.id, failed: '', collisions: 0, crossed: true, arrived: true });
+        expect(maxStep).toBeLessThan(4.7 * dt);
+        expect(villaVehicleParked(profile.id, state)).toBe(true);
+        expect(state.distance).toBeGreaterThan(1100);
+        if (process.env.VILLA_AIRPORT_AUDIT) console.info('physical garage return', profile.id, { distance: state.distance, seconds: run.elapsed, contacts: state.collisions, maxStep });
+      } finally { dispose(powered.root); }
+    });
   });
 });
