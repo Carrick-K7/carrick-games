@@ -1,20 +1,28 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, type InputProfile } from '../../../tests/support/gameover';
 
-async function suicideChess(page: Page) {
-  const canvas = page.locator('#gameCanvas');
-  const box = await canvas.boundingBox();
-  if (!box) return;
-  // Move pawn, then move king toward danger
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.85);
-  await page.waitForTimeout(600);
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.7);
-  await page.waitForTimeout(4000);
-  // Move king again toward danger
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.7);
-  await page.waitForTimeout(600);
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.55);
-  await page.waitForTimeout(4000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'chess', suicide: suicideChess, timeout: 25000, expectScore: false };
+export const inputProfile: InputProfile = {
+  id: 'chess', timeout: 25_000,
+  async exercise(page) {
+    const box = await page.locator('#gameCanvas').boundingBox();
+    if (!box) throw new Error('Missing chess board');
+    // A click on the same square deselects. Drag each pawn and wait for the reply.
+    for (const [col, row] of [[4, 4], [7, 5]]) {
+      const x = 30 + col * 60;
+      const at = (r: number) => box.y + (36 + 30 + r * 60) * box.height / 560;
+      const clientX = box.x + box.width * x / 480;
+      await page.mouse.click(clientX, at(6));
+      await page.mouse.move(clientX, at(6));
+      await page.mouse.down();
+      await page.mouse.move(clientX, at(row));
+      await page.mouse.up();
+      await expect.poll(async () => {
+        const labels = await frameLabels(page);
+        return {
+          moved: !labels.some(label => label.text === '♙' && label.x === x && label.y === 428),
+          replied: labels.some(label => /^(White to move|白方回合)/.test(label.text)),
+        };
+      }).toEqual({ moved: true, replied: true });
+    }
+  },
+};

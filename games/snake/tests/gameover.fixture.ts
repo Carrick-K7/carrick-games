@@ -1,12 +1,11 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { nextResult, type GameProfile } from '../../../tests/support/gameover';
 
-async function suicideSnake(page: Page) {
-  // Go right then immediately left -> wall collision
-  await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('ArrowLeft');
-  await page.waitForTimeout(1500);
-}
-
-export const gameoverProfile: GameProfile = { id: 'snake', suicide: suicideSnake, timeout: 15000 };
+export const gameoverProfile: GameProfile = {
+  id: 'snake', timeout: 15_000, expectScore: true, tone: 'danger',
+  async suicide(page) {
+    // Reversals are ignored. The snake continues right into the wall.
+    await page.keyboard.press('ArrowRight');
+    await nextResult(page);
+    await page.keyboard.press('ArrowLeft');
+  },
+};

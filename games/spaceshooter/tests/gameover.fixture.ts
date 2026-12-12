@@ -1,9 +1,11 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, type InputProfile } from '../../../tests/support/gameover';
 
-async function suicideSpaceshooter(page: Page) {
-  // Stay still, enemy will crash into you
-  await page.waitForTimeout(5000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'spaceshooter', suicide: suicideSpaceshooter, timeout: 15000 };
+export const inputProfile: InputProfile = {
+  id: 'spaceshooter', timeout: 15_000,
+  async exercise(page) {
+    // Keep the idle-play window without assuming a particular collision time.
+    await page.waitForTimeout(5000);
+    expect((await frameLabels(page)).map(label => label.text)).toContainEqual(expect.stringMatching(/^(SCORE|得分)\s+\d+$/));
+  },
+};

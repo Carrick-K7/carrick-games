@@ -61,8 +61,9 @@ export async function selectGame(page: Page, gameId: string) {
 }
 
 export async function startGame(page: Page) {
-  // Games play immediately on entry; the helper only settles the run loop.
-  await page.waitForTimeout(300);
+  // Startup is already checked by selectGame. Wait for the next completed paint,
+  // not a machine-dependent 300 ms guess.
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
 export async function openOverflow(page: Page) {

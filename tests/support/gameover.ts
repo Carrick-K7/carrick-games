@@ -1,91 +1,129 @@
-import { test, expect, type ConsoleMessage, type Page } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { collectErrors, filterFavicon, selectGame } from './gameplay';
+import { builtCatalog } from './releases';
 
-// Generic game-over mechanics only. Each game owns its profile and strategy.
+interface Scenario {
+  id: string;
+  timeout?: number;
+}
 
-async function collectErrors(page: Page) {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  page.on('console', (msg: ConsoleMessage) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+// The existing game-owned terminal strategies and restart callbacks use this ABI.
+// A scenario without a provable end belongs in runInputExercise instead.
+export interface GameProfile extends Scenario {
+  suicide?: (page: Page) => Promise<void>;
+  expectScore: true;
+  tone?: 'success' | 'danger' | 'neutral';
+  score?: number;
+  afterRestart?: (page: Page) => Promise<void>;
+}
+
+export interface InputProfile extends Scenario {
+  exercise: (page: Page) => Promise<void>;
+}
+
+async function expectRunning(page: Page, id: string) {
+  const release = builtCatalog().games.find(game => game.id === id);
+  if (!release) throw new Error(`Missing release for ${id}`);
+  const canvas = page.locator('#gameCanvas');
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-game-id', id);
+  await expect(canvas).toHaveAttribute('data-game-version', release.version);
+  await expect(canvas).toHaveAttribute('data-game-revision', release.revision);
+  await expect(canvas).toHaveAttribute('data-game-running', 'true');
+  await expect(canvas).toHaveAttribute('data-game-presentation', 'active');
+}
+
+async function startScenario(page: Page, profile: Scenario) {
+  test.setTimeout(profile.timeout ?? 20_000);
+  const { consoleErrors, pageErrors } = await collectErrors(page);
+  await selectGame(page, profile.id);
+  await expectRunning(page, profile.id);
+  return async () => {
+    await expectRunning(page, profile.id);
+    expect(filterFavicon(consoleErrors)).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  };
+}
+
+/** Synchronize with a real update/draw before sending an input that could restart. */
+export async function nextResult(page: Page) {
+  return page.locator('#gameCanvas').evaluate(async canvas => {
+    await new Promise(requestAnimationFrame);
+    return canvas.getAttribute('data-game-result');
   });
-  page.on('pageerror', (err: Error) => pageErrors.push(err.message));
-  return { consoleErrors, pageErrors };
 }
 
-async function selectGame(page: Page, gameId: string) {
-  await page.keyboard.press('Control+k');
-  const item = page.locator(`.game-list-item[data-id="${gameId}"]`);
-  await item.scrollIntoViewIfNeeded();
-  await item.click();
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+/** Observe only text actually drawn on this canvas in the next frame, never a private instance. */
+export async function frameLabels(page: Page) {
+  return page.locator('#gameCanvas').evaluate(async (canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d')!;
+    const labels: { text: string; x: number; y: number }[] = [];
+    const fill = ctx.fillText;
+    ctx.fillText = function (text, x, y, ...rest) {
+      labels.push({ text, x, y });
+      fill.call(this, text, x, y, ...rest);
+    };
+    try {
+      await new Promise(requestAnimationFrame);
+      return labels;
+    } finally {
+      ctx.fillText = fill;
+    }
+  });
 }
 
-async function startGame(page: Page) {
-  // Games play immediately on entry; the helper only settles the run loop.
-  await page.waitForTimeout(400);
+async function clickCanvas(page: Page) {
+  await page.locator('#gameCanvas').click({ position: { x: 12, y: 12 } });
 }
 
-function filterFavicon(errors: string[]) {
-  return errors.filter(e => !e.toLowerCase().includes('favicon'));
+async function expectCleared(page: Page) {
+  const canvas = page.locator('#gameCanvas');
+  await expect(canvas).not.toHaveAttribute('data-game-result');
+  await expect(canvas).not.toHaveAttribute('data-game-result-title');
+  expect(await nextResult(page)).toBeNull();
 }
 
-async function mockReportScore(page: Page) {
+/** Exercise the real shell and the game's own input path, not just a score event. */
+export async function runGameover(
+  page: Page,
+  profile: GameProfile,
+  restart: (page: Page) => Promise<void> = clickCanvas,
+) {
   await page.evaluate(() => {
     sessionStorage.setItem('test-scores', '[]');
-    window.addEventListener('carrick:score', (event) => {
-      const scores = JSON.parse(sessionStorage.getItem('test-scores') || '[]') as number[];
+    window.addEventListener('carrick:score', event => {
+      const scores = JSON.parse(sessionStorage.getItem('test-scores')!) as number[];
       scores.push((event as CustomEvent<number>).detail);
       sessionStorage.setItem('test-scores', JSON.stringify(scores));
     });
   });
-}
+  const readScores = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('test-scores')!) as number[]);
+  const finish = await startScenario(page, profile);
+  await profile.suicide?.(page);
+  const canvas = page.locator('#gameCanvas');
+  await expect(canvas).toHaveAttribute('data-game-result', profile.tone ?? /^(success|danger|neutral)$/);
+  await expect(canvas).toHaveAttribute('data-game-result-title', /\S/);
+  // Many games submit from draw(). Observe another terminal frame to catch double submissions.
+  expect(await nextResult(page)).toMatch(profile.tone ?? /^(success|danger|neutral)$/);
+  const scores = await readScores();
+  expect(scores, `${profile.id}: exactly one terminal score`).toHaveLength(1);
+  expect(Number.isFinite(scores[0])).toBe(true);
+  if (profile.score !== undefined) expect(scores[0]).toBe(profile.score);
 
-async function getScores(page: Page): Promise<number[]> {
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem('test-scores') || '[]') as number[]);
-}
-
-async function restartGame(page: Page) {
-  await page.locator('#gameCanvas').click({ position: { x: 12, y: 12 } });
-  await page.waitForTimeout(500);
-}
-
-export interface GameProfile {
-  id: string;
-  suicide: (page: Page) => Promise<void>;
-  timeout?: number;
-  expectScore?: boolean; // true only when the strategy deterministically reaches a score-reporting end state
-}
-
-/** Keep registrations in game-owned specs; inject any game-owned restart action. */
-export async function runGameover(
-  page: Page,
-  profile: GameProfile,
-  restart: (page: Page) => Promise<void> = restartGame,
-) {
-  test.setTimeout(profile.timeout || 20000);
-  const { consoleErrors, pageErrors } = await collectErrors(page);
-  await mockReportScore(page);
-
-  await selectGame(page, profile.id);
-  await startGame(page);
-
-  await profile.suicide(page);
-
-  const scores = await getScores(page);
-  const hasReported = scores.length > 0;
-
-  if (profile.expectScore === true) {
-    expect(hasReported, `[${profile.id}] should report score during deterministic game-over path`).toBe(true);
-    await expect(
-      page.locator('#gameCanvas'),
-      `[${profile.id}] should expose the shared result state`,
-    ).toHaveAttribute('data-game-result', /^(success|danger|neutral)$/);
-  }
-
-  // Restart should always work; terminal-specific actions belong to the game.
   await restart(page);
-  await page.waitForTimeout(500);
+  await expectCleared(page);
+  await profile.afterRestart?.(page);
+  await finish();
+  expect(await readScores(), `${profile.id}: restarting must not score again`).toEqual(scores);
+}
 
-  expect(filterFavicon(consoleErrors)).toHaveLength(0);
-  expect(pageErrors).toHaveLength(0);
+/** A follow-up canvas click is not evidence of a restart unless a result was visible. */
+export async function runInputExercise(page: Page, profile: InputProfile) {
+  const finish = await startScenario(page, profile);
+  await profile.exercise(page);
+  const result = await nextResult(page);
+  await clickCanvas(page);
+  if (result !== null) await expectCleared(page);
+  expect((await frameLabels(page)).length, `${profile.id}: HUD redraw after input`).toBeGreaterThan(0);
+  await finish();
 }

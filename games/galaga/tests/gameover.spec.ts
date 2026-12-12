@@ -1,14 +1,8 @@
 import { test } from '@playwright/test';
-import { runGameover } from '../../../tests/support/gameover';
-import { gameoverProfile as profile } from './gameover.fixture';
+import { runInputExercise } from '../../../tests/support/gameover';
+import { inputProfile } from './gameover.fixture';
 
-test.describe('Game Over - Arcade', () => {
-  test.beforeEach(async ({ page }) => {
-    // Enter this package directly instead of loading an unrelated default game.
-    await page.goto(`/#/${profile.id}`);
-  });
-
-  test(`${profile.id}: reaches game over and restarts cleanly`, async ({ page }) => {
-    await runGameover(page, profile);
-  });
+test('galaga: the HUD keeps rendering through idle play and a canvas click', async ({ page }) => {
+  await page.goto('/#/galaga');
+  await runInputExercise(page, inputProfile);
 });

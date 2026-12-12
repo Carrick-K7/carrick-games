@@ -1,9 +1,11 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, type InputProfile } from '../../../tests/support/gameover';
 
-async function suicideAsteroids(page: Page) {
-  // No thrust, asteroid hits you
-  await page.waitForTimeout(6000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'asteroids', suicide: suicideAsteroids, timeout: 15000 };
+export const inputProfile: InputProfile = {
+  id: 'asteroids', timeout: 15_000,
+  async exercise(page) {
+    // Preserve the idle-play observation window; collisions depend on the random field.
+    await page.waitForTimeout(6000);
+    expect((await frameLabels(page)).map(label => label.text)).toContainEqual(expect.stringMatching(/^LVL [1-9]\d*$/));
+  },
+};

@@ -1,9 +1,11 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, type InputProfile } from '../../../tests/support/gameover';
 
-async function suicideDoodlejump(page: Page) {
-  // No movement, fall off screen
-  await page.waitForTimeout(4000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'doodlejump', suicide: suicideDoodlejump, timeout: 15000 };
+export const inputProfile: InputProfile = {
+  id: 'doodlejump', timeout: 15_000,
+  async exercise(page) {
+    // The idle player can land on another platform; falling is not guaranteed.
+    await page.waitForTimeout(4000);
+    expect((await frameLabels(page)).map(label => label.text)).toContainEqual(expect.stringMatching(/^(SCORE|得分) \d+$/));
+  },
+};

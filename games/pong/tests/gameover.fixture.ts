@@ -1,12 +1,18 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { type InputProfile } from '../../../tests/support/gameover';
 
-async function suicidePong(page: Page) {
-  // Move paddle away from ball to let AI score
-  await page.keyboard.press('ArrowUp');
-  await page.waitForTimeout(200);
-  await page.keyboard.press('ArrowUp');
-  await page.waitForTimeout(8000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'pong', suicide: suicidePong, timeout: 20000 };
+export const inputProfile: InputProfile = {
+  id: 'pong', timeout: 20_000,
+  async exercise(page) {
+    const paddlePixel = () => page.locator('#gameCanvas').evaluate((canvas: HTMLCanvasElement) =>
+      Array.from(canvas.getContext('2d')!.getImageData(26 * canvas.width / 600, canvas.height / 2, 1, 1).data));
+    const initial = await paddlePixel();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.down('ArrowUp');
+    try {
+      await expect.poll(paddlePixel).not.toEqual(initial);
+    } finally {
+      await page.keyboard.up('ArrowUp');
+    }
+  },
+};

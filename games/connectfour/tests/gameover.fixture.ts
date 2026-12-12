@@ -1,15 +1,15 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { nextResult, type GameProfile } from '../../../tests/support/gameover';
 
-async function suicideConnectfour(page: Page) {
-  const canvas = page.locator('#gameCanvas');
-  const box = await canvas.boundingBox();
-  if (!box) return;
-  // Drop a few pieces, AI will connect four quickly
-  for (let i = 0; i < 4; i++) {
-    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.2);
-    await page.waitForTimeout(1500);
-  }
-}
-
-export const gameoverProfile: GameProfile = { id: 'connectfour', suicide: suicideConnectfour, timeout: 20000, expectScore: false };
+export const gameoverProfile: GameProfile = {
+  id: 'connectfour', timeout: 20_000, expectScore: true, tone: 'danger', score: 0,
+  async suicide(page) {
+    const box = await page.locator('#gameCanvas').boundingBox();
+    if (!box) throw new Error('Missing Connect Four board');
+    // Split our discs between the edges. The AI can play the centre four times.
+    for (const [turn, column] of [0, 6, 0, 6].entries()) {
+      await page.mouse.click(box.x + box.width * (40 + column * 60) / 440, box.y + box.height * 0.2);
+      expect(await nextResult(page)).toBe(turn === 3 ? 'danger' : null);
+    }
+  },
+};
