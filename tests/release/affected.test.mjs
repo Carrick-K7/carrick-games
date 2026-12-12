@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, impactOfPaths, selectAffected } from '../../scripts/affected.mjs';
+import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, dataChecks, impactOfPaths, selectAffected } from '../../scripts/affected.mjs';
 
 // Tiny data-only fixtures: deliberately no application parser, Git, filesystem or cache.
 const workspace = (id, dir, dependencies = {}) => ({ id, dir, pkg: { name: `@fixture/${id}`, version: '1.0.0', dependencies } });
@@ -461,7 +461,7 @@ test('PR complete profile entries target only their owners without the shared fu
 });
 
 test('PR selector and contract edits rely on the plan job, not the shared full gate', () => {
-  const contractPaths = ['scripts/affected.mjs', 'scripts/ci.mjs', 'tests/release/affected.test.mjs'];
+  const contractPaths = ['scripts/affected.mjs', 'tests/release/affected.test.mjs'];
   for (const path of contractPaths) {
     assert.deepEqual(select({ mode: 'pr', triggerPaths: [path] }), { targets: [], full: false });
   }
@@ -476,7 +476,7 @@ test('main and other verification inputs still require the shared full gate in P
     assert.equal(result.full, true);
     assert.deepEqual(targetIds(result), ids);
   }
-  for (const path of ['scripts/check.mjs', 'scripts/release-store.mjs', '.github/workflows/deploy.yml', 'tests/fixtures/state.json']) {
+  for (const path of ['scripts/ci.mjs', 'scripts/ci-browser.mjs', 'scripts/check.mjs', 'scripts/release-store.mjs', '.github/workflows/deploy.yml', 'tests/fixtures/state.json']) {
     const result = select({ mode: 'pr', triggerPaths: [path] });
     assert.equal(result.full, true);
     assert.deepEqual(targetIds(result), ids);
@@ -489,8 +489,16 @@ test('main never uses the PR profile shortcut', () => {
   assert.deepEqual(flags(result), expected(ids, false, false, true));
 });
 
+test('data contracts are additive and never create or suppress a pending release', () => {
+  const paths = ['docs/bus-map-audit/audit-thresholds.json', 'docs/bus-map-audit/audit-1.0.0.json', 'README.md'];
+  assert.deepEqual(dataChecks(paths), ['tests/unit/workspace-inventory.test.ts', 'games/bus-sim/tests/map-audit-gate.test.ts']);
+  assert.deepEqual(dataChecks(['docs/bus-map-audit/photo.png', 'docs/example.json']), []);
+  assert.deepEqual(select({ triggerPaths: paths }).targets, []);
+  assert.deepEqual(flags(select({ triggerPaths: paths, pendingPathsById: { snake: ['games/snake/src/index.ts'] } })), expected(['snake'], true, true));
+});
+
 test('partial or shared profile edits fail safe to full PR verification', () => {
-  for (const line of ["+  keys: ['Space'],", "+  delayMs: 1000,", '+  // comment', '+function helper() {}']) {
+  for (const line of ["+  { id: 'snake',", "+ { id: 'snake', keys: external },", "+  keys: ['Space'],", "+  delayMs: 1000,", '+  // comment', '+function helper() {}']) {
     assert.equal(classifyProfileDiff(line), null);
   }
   const result = select({ mode: 'pr', triggerPaths: ['tests/support/profiles.ts'], triggerProfileIds: null });

@@ -6,7 +6,9 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { ROOT, DIST, fileDigests, filesUnder, gameIds, gameWorkspace, json, posix, shellWorkspace } from './workspaces.mjs';
-import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, impactOfPaths, selectAffected } from './affected.mjs';
+import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, dataChecks, impactOfPaths, selectAffected } from './affected.mjs';
+import { browserFiles, CELL_SHARDS, exactTestPath, shardFiles } from './ci-browser.mjs';
+export { exactTestPath } from './ci-browser.mjs';
 import { canonical, fetchProductionSnapshot, fetchReleaseJSON, installPublishedArtifact, isIntentionalDelist, validateProductionCatalog, validateProductionSnapshot, RELEASE_ORIGIN } from './release-store.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -17,10 +19,6 @@ const FULL_STAMP = join(CI_DIR, 'full-verified.json');
 const PROFILE_PATH = 'tests/support/profiles.ts';
 const SSH_TIMEOUT_ARGS = ['-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4'];
 export const PUBLISH_TIMEOUT_MS = 600_000;
-/** Game browser suites fan out over this many machines; keep in sync with the workflow matrix. */
-export const CELL_SHARDS = 7;
-/** Fallback wall-clock weight for a spec the shard weights file has never measured. */
-export const DEFAULT_SHARD_WEIGHT = 15;
 const PUBLISH_STDERR_LINES = 20;
 const goodInteger = value => Number.isSafeInteger(value) && value >= 0;
 function assert(value, message) { if (!value) throw new Error(message); }
@@ -84,7 +82,7 @@ export function sourceBaseStatus(base, candidate, { initial = false, hasSource =
 }
 function changedPaths(base, head) {
   assert(SHA.test(base) && SHA.test(head), 'Git diff requires full commit revisions');
-  return execFileSync('git', ['diff', '--name-only', '-z', base, head, '--'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+  return execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', base, head, '--'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
 }
 function jsonAt(revision, path) {
   assert(SHA.test(revision), 'Git object requires full revision');
@@ -233,7 +231,8 @@ export async function createPlan({ environment = process.env, snapshot = null } 
   return { schemaVersion: 1, mode, revision, bootstrap: snapshot.bootstrap,
     full: selection.full || !triggerBase || (snapshot.bootstrap && targets.length > 0),
     sourceOnly: snapshot.bootstrap, sequence: environment.GITHUB_RUN_NUMBER ? ciSequence(environment) : null,
-    snapshot, components: records.components, libraries: records.libraries, alreadyHandledAhead: [...aheadIds], targets };
+    snapshot, components: records.components, libraries: records.libraries, alreadyHandledAhead: [...aheadIds], targets,
+    dataChecks: dataChecks(triggerPaths).filter(file => !targets.some(t => file.startsWith(`games/${t.id}/`))) };
 }
 function targetPlan(plan, id) {
   assert(plan.schemaVersion === 1 && SHA.test(plan.revision), 'Invalid CI plan');
@@ -251,11 +250,6 @@ async function run(command, args, extraEnv = {}) {
   });
 }
 const node = (script, args = [], environment = {}) => run(process.execPath, [script, ...args], environment);
-export function exactTestPath(path) {
-  // Playwright CLI filters are regular expressions over absolute paths. A bare
-  // "tests/" also matches games/<other>/tests and destroys cell isolation.
-  return `^${posix(resolve(ROOT, path)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
-}
 export function unitTestOwners(plan, id) {
   const component = plan.components.find(component => component.id === id);
   assert(component, 'Unknown unit-test owner');
@@ -377,37 +371,18 @@ export async function verify(plan, id) {
   await node('scripts/check.mjs', ['types', id]);
   await packageUnitTests(plan, id);
   if (id !== 'shell') await node('node_modules/vitest/vitest.mjs', ['run', 'tests/unit/workspace-contract.test.ts'], { CG_TEST_CATALOG: '' });
-  const environment = { CG_TEST_CATALOG: join(DIST, 'games/index.json'), GAME_ID: id === 'shell' ? '' : id };
-  if (id === 'shell') {
-    // Generic shell tests never import a game's implementation. The store is
-    // the candidate shell plus every current published game, not source games.
-    const tests = (await filesUnder(join(ROOT, 'tests'))).filter(path => path.endsWith('.spec.ts'));
-    assert(tests.length, 'Missing generic shell browser tests');
-    await node('node_modules/@playwright/test/cli.js', ['test', ...tests.map(exactTestPath)], environment);
-  } else {
-    const directory = join(ROOT, 'games', id, 'tests');
-    const tests = existsSync(directory) ? (await filesUnder(directory)).filter(path => path.endsWith('.spec.ts')) : [];
-    await node('node_modules/@playwright/test/cli.js', ['test', ...[...tests, 'tests/contract.spec.ts'].map(exactTestPath)], environment);
-  }
+  const { tests, environment } = await cellBrowserTests(plan, id);
+  await node('node_modules/@playwright/test/cli.js', ['test', ...tests.map(exactTestPath)], environment);
   const verified = await artifactFor(id, plan.revision);
   await saveJSON(join(CI_DIR, `verified-${id}.json`), { revision: plan.revision, id,
     digest: createHash('sha256').update(canonical(verified.artifact)).digest('hex'),
     counterpart: counterpartFingerprint(candidate.snapshot, id), expectedGeneration: candidate.expectedGeneration,
     expectedCounterpartGeneration: counterpartGeneration(candidate.snapshot, id) });
 }
-/** Absolute spec files + playwright environment for one game (or shell) cell. */
 export async function cellBrowserTests(plan, id) {
   targetPlan(plan, id);
   const environment = { CG_TEST_CATALOG: join(DIST, 'games/index.json'), GAME_ID: id === 'shell' ? '' : id };
-  if (id === 'shell') {
-    // Generic shell tests never import a game's implementation.
-    const tests = (await filesUnder(join(ROOT, 'tests'))).filter(path => path.endsWith('.spec.ts'));
-    assert(tests.length, 'Missing generic shell browser tests');
-    return { tests, environment };
-  }
-  const directory = join(ROOT, 'games', id, 'tests');
-  const tests = existsSync(directory) ? (await filesUnder(directory)).filter(path => path.endsWith('.spec.ts')) : [];
-  return { tests: [...tests, join(ROOT, 'tests/contract.spec.ts')], environment };
+  return { tests: (await browserFiles(plan, id)).map(file => resolve(ROOT, file)), environment };
 }
 
 export async function shardWeights() {
@@ -415,31 +390,6 @@ export async function shardWeights() {
   if (!existsSync(path)) return {};
   const data = await json(path);
   return data?.seconds ?? {};
-}
-
-/**
- * Deterministic greedy partition of spec files into shards by measured wall weight.
- * Files are never split: each shard runs whole spec files, so a shared page fixture
- * stays inside one worker. The caller asserts the union is exactly the cell's list.
- */
-export function shardFiles(files, total, weights = {}) {
-  assert(Number.isInteger(total) && total >= 1, 'Shard count must be a positive integer');
-  assert(files.length >= total, `Cannot split ${files.length} spec files into ${total} shards`);
-  const weightOf = file => {
-    const measured = weights[posix(relative(ROOT, file))];
-    return Number.isFinite(measured) && measured > 0 ? measured : DEFAULT_SHARD_WEIGHT;
-  };
-  const ordered = [...files].sort((a, b) => weightOf(b) - weightOf(a)
-    || posix(relative(ROOT, a)).localeCompare(posix(relative(ROOT, b))));
-  const buckets = Array.from({ length: total }, () => ({ load: 0, files: [] }));
-  for (const file of ordered) {
-    let target = 0;
-    for (let index = 1; index < total; index += 1) if (buckets[index].load < buckets[target].load) target = index;
-    buckets[target].files.push(file);
-    buckets[target].load += weightOf(file);
-  }
-  for (const bucket of buckets) bucket.files.sort((a, b) => posix(relative(ROOT, a)).localeCompare(posix(relative(ROOT, b))));
-  return buckets;
 }
 
 /**
