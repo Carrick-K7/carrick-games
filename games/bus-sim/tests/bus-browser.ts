@@ -126,24 +126,21 @@ export async function placeBus(page: Page, distance: number, view: 'hud' | 'foll
     const api = window.__CARRICK_BUS_SIM_AUDIT__!;
     return { frame: api.frames(), from: api.getState()!.distance, distance: api.setDistance(value).distance };
   }, distance);
-  await page.waitForFunction(async ({ frame, from, distance, view }) => {
+  // waitForFunction polls the truthiness of the predicate *before* awaiting it.
+  // Keep it synchronous: Promise<false> would accept a jump before its first draw.
+  // The same per-call argument retains the residual across animation frames.
+  await page.waitForFunction(sample => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__!;
-    if (api.frames() <= frame || api.sceneDebug().lastDistance !== distance) return false;
-    if (view === 'hud') return true;
-    // After a long jump the camera position snaps, but the aim still interpolates.
-    // Bound its residual from real draw deltas (aimSmoothing); two empty DOM reads
-    // before convergence do not count as a stable view. Include the two 30 m leads.
-    let error = Math.abs(distance - from) + 61;
-    while (error > 0.25) {
-      if (api.frames() > frame) {
-        frame = api.frames();
-        const dt = api.diagnostics().camera.frameDeltaSeconds;
-        error *= 1 - Math.min(1, Math.max(0.05, dt * 8));
-      }
-      await new Promise(requestAnimationFrame);
-    }
-    return api.sceneDebug().lastDistance === distance && api.diagnostics().camera.distanceToBusMeters < 30;
-  }, { ...pose, view }, { timeout: 20_000 });
+    const frame = api.frames();
+    if (frame <= sample.frame || api.sceneDebug().lastDistance !== sample.distance) return false;
+    if (sample.view === 'hud') return true;
+    // Position can snap while aim still interpolates. Bound residual with the
+    // camera's actual dt (aimSmoothing), including both 30 m look-ahead offsets.
+    sample.frame = frame;
+    const camera = api.diagnostics().camera;
+    sample.error *= 1 - Math.min(1, Math.max(0.05, camera.frameDeltaSeconds * 8));
+    return sample.error <= 0.25 && camera.distanceToBusMeters < 30;
+  }, { ...pose, view, error: Math.abs(pose.distance - pose.from) + 61 }, { timeout: 20_000 });
 }
 
 // Pixel, identity-render and golden assertions never go through this opt-in.

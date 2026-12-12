@@ -250,7 +250,7 @@ test('Carrick Bus Sim switches lines only through 返回开始界面', async ({ 
 type CameraAudit = {
   __CARRICK_BUS_SIM_AUDIT__?: {
     diagnostics: () => { camera?: { view: string; frameDeltaSeconds: number; distanceToBusMeters: number; position: [number, number, number] } }
-    getState?: () => { distance: number; speedKmh: number }
+    getState?: () => { distance: number; speedKmh: number; clockSeconds: number }
   }
 }
 
@@ -261,11 +261,17 @@ test('Carrick Bus Sim chase camera keeps up with the bus at shell frame rates', 
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
   await page.locator('[data-bus="line-start"]').click();
   // 0.4.0's shell path passed dt=0 to the chase smoothing, so on this SwiftShader
-  // renderer the camera sat ~95 m behind the bus after 60 s. 15 s of auto driving
-  // is enough to fail that regression long before the bus reaches the first stop.
-  await page.waitForTimeout(15_000);
-  const camera = await page.evaluate(() => (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.diagnostics().camera ?? null);
-  const state = await page.evaluate(() => (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.getState?.() ?? null);
+  // renderer the camera sat ~95 m behind the bus after 60 s. Wait for 15 s of
+  // actual automatic driving, not host time: update() caps each step at 0.1 s.
+  // Do not advance the simulation manually or wait until the distance passes.
+  await page.waitForFunction(() => {
+    const state = (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.getState?.();
+    return !!state && state.clockSeconds >= 15;
+  });
+  const { state, camera } = await page.evaluate(() => {
+    const api = (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__!;
+    return { state: api.getState?.(), camera: api.diagnostics().camera ?? null };
+  });
   expect(state?.distance, `bus only moved ${state?.distance} m`).toBeGreaterThan(40);
   expect(camera, 'scene diagnostics must expose the chase camera').not.toBeNull();
   expect(camera!.view).toBe('follow');

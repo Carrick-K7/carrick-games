@@ -144,6 +144,9 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'armory') {
       await bootArmory(page);
 
       await page.keyboard.press('2');
+      // The second asset is a cold async load too. Observe completion first,
+      // without retrying the input or accepting a stale ready flag from boot.
+      await expect.poll(() => readState(page), { timeout: 60_000 }).toMatchObject({ loading: false, ready: true, error: null });
       await expect.poll(async () => (await readState(page))!.gunId).toBe('mosin-nagant');
       await expect.poll(async () => (await readState(page))!.action?.kind).toBe('bolt-action');
       let state = (await readState(page))!;

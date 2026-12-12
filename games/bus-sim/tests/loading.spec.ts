@@ -78,7 +78,8 @@ test('a snapped camera position does not settle a long jump while the look targe
     const tick = () => { frames++; requestAnimationFrame(tick); };
     Object.assign(window, { __CARRICK_BUS_SIM_AUDIT__: {
       getState: () => ({ distance }), frames: () => frames,
-      setDistance: (value: number) => { distance = value; requestAnimationFrame(tick); return { distance }; },
+      // Make the zero-frame race deterministic even on a fast machine.
+      setDistance: (value: number) => { distance = value; setTimeout(() => requestAnimationFrame(tick), 200); return { distance }; },
       sceneDebug: () => ({ lastDistance: distance }),
       diagnostics: () => ({ camera: { distanceToBusMeters: 15, frameDeltaSeconds: 1 / 60 } }),
     } });
