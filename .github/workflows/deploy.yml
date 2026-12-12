@@ -5,76 +5,36 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      game_ids:
-        description: Game IDs to unlist, separated by whitespace or commas
-        required: true
-        type: string
 
 permissions:
   contents: read
 
-env:
-  CI: true
-  RELEASE_SHA: ${{ github.sha }}
-
-defaults:
-  run:
-    shell: bash
-
-# There is deliberately no workflow-wide concurrency or all-games-success gate.
-# Only the same component queues behind itself; the server provides final CAS.
+# The independent publisher consumes this exact workflow's successful main push
+# and its single release-plan. CI never receives deployment credentials.
 jobs:
-  unlist:
-    name: Owner-requested game unlist
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.repository == 'Carrick-K7/carrick-games' && github.repository_owner == 'Carrick-K7' &&
-      github.ref == 'refs/heads/main' && github.actor == 'Carrick-K7' &&
-      github.triggering_actor == 'Carrick-K7' && github.run_attempt == 1
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.sha }}
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-      - name: Local unlist notice (public SSH 2222 retired)
-        env:
-          GAME_IDS: ${{ inputs.game_ids }}
-        run: |
-          echo "Public SSH 2222 deployment is retired. Run locally on OrangeVPS:"
-          echo "  carrick-publish-games --unlist ${GAME_IDS}"
-          exit 1
-
   plan:
     name: Select affected releases
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-      games: ${{ steps.plan.outputs.games }}
-      shell: ${{ steps.plan.outputs.shell }}
-      shell_publish: ${{ steps.plan.outputs.shell_publish }}
-      browser_matrix: ${{ steps.plan.outputs.browser_matrix }}
-      split: ${{ steps.plan.outputs.split }}
-      bootstrap: ${{ steps.plan.outputs.bootstrap }}
+      targets: ${{ steps.plan.outputs.targets }}
+      shared: ${{ steps.plan.outputs.shared }}
+      pinned: ${{ steps.plan.outputs.pinned }}
       full: ${{ steps.plan.outputs.full }}
+      bootstrap: ${{ steps.plan.outputs.bootstrap }}
+      shell: ${{ steps.plan.outputs.shell }}
+      installer: ${{ steps.plan.outputs.installer }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
-          node-version: "22"
-      - name: Verify release selection and contracts
+          node-version: '22'
+      - name: Verify selection, release and scheduling contracts
         run: node --test tests/release/*.test.mjs
-      - name: Pin production state and select workspaces
-        id: plan
+      - id: plan
         run: node scripts/ci.mjs plan
       - uses: actions/upload-artifact@v4
         with:
@@ -85,367 +45,112 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  common:
-    name: Verify actual shared changes or initial source store
+  shared:
+    name: Shared library and data checks
     needs: plan
-    if: github.event_name != 'workflow_dispatch' && needs.plan.outputs.full == 'true'
-    # Locked Playwright supports 24.04; ubuntu-latest can now select unsupported 26.04.
+    if: needs.plan.outputs.shared == 'true' || needs.plan.outputs.installer == 'true'
     runs-on: ubuntu-24.04
-    # Full suite: 46.5 min on run 44917285119; 71 min and still on test 363/515 when
-    # the 4200s bound fired on run 46523649272 (2026-12-01). The suite grows with each
-    # game and runner speed varies: 593 tests took 90 min on run 47667867886 (2026-12-06),
-    # while the same suite ran about 1.4-1.55x slower on 2026-12-11 and was still on test
-    # 433/600 when the 7200s bound fired on run 48782658017. Budget 180 min of work and
-    # keep the job bound above it.
-    timeout-minutes: 210
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
-          node-version: "22"
+          node-version: '22'
           cache: npm
       - uses: actions/download-artifact@v4
         with:
           name: release-plan
           path: .ci
       - run: npm ci --include=dev
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - if: needs.plan.outputs.shared == 'true'
+        run: timeout -k 10 1200 node scripts/ci.mjs cell-checks shared
+      - if: needs.plan.outputs.installer == 'true'
+        uses: ./.github/actions/browsers
+        timeout-minutes: 12
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - uses: ./.github/actions/disable-microsoft-apt-source
-      - name: Install Playwright browsers
+          webkit: 'true'
+      - if: needs.plan.outputs.installer == 'true'
+        name: Prove both installed browsers can render a page
         run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium webkit; then
-              exit 0
-            fi
-            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
-            sleep 30
-          done
-          exit 1
-      - name: Typecheck, build, unit and full browser suite
-        run: timeout -k 10 10800 node scripts/ci.mjs verify all
-      - name: Preserve failed shared browser evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shared-attempt-${{ github.run_attempt }}-failure
-          path: test-results/
-          retention-days: 1
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verified-source-store
-          path: |
-            dist/
-            .ci/full-verified.json
-          overwrite: true
-          include-hidden-files: true
-          retention-days: 1
-          if-no-files-found: error
+          node --input-type=module <<'JS'
+          import { chromium, webkit } from 'playwright';
+          for (const engine of [chromium, webkit]) {
+            const browser = await engine.launch();
+            try {
+              const page = await browser.newPage();
+              await page.setContent('<main>ready</main>');
+              await page.getByText('ready').waitFor();
+            } finally { await browser.close(); }
+          }
+          JS
 
-  games:
-    name: Game ${{ matrix.id }} prepare
-    needs: [plan, common]
-    if: >-
-      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' &&
-      (needs.common.result == 'success' || needs.common.result == 'skipped')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    concurrency:
-      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-prepare
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-plan
-          path: .ci
-      - if: needs.plan.outputs.full == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: verified-source-store
-          path: .
-      - run: npm ci --include=dev
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - name: Disable unreachable Microsoft apt source
-        if: needs.plan.outputs.split != 'true'
-        uses: ./.github/actions/disable-microsoft-apt-source
-      - name: Install browsers for the legacy single-job path
-        if: needs.plan.outputs.split != 'true'
-        run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium webkit; then
-              exit 0
-            fi
-            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
-            sleep 30
-          done
-          exit 1
-      # The shared full gate keeps the proven single-job path: its cells already share
-      # one verified store, and re-uploading that store per cell would multiply 149 MB
-      # artifacts by every game. Only steady-state cell runs fan out.
-      - name: Prepare candidate store, typecheck and unit tests
-        if: needs.plan.outputs.split == 'true'
-        run: timeout -k 10 2400 node scripts/ci.mjs cell-prepare '${{ matrix.id }}'
-      - name: Verify candidate with pinned published counterparts
-        if: needs.plan.outputs.split != 'true'
-        run: timeout -k 10 7200 node scripts/ci.mjs verify '${{ matrix.id }}'
-      - uses: actions/upload-artifact@v4
-        if: needs.plan.outputs.split == 'true'
-        with:
-          name: cell-store-${{ matrix.id }}
-          path: |
-            dist/
-            .ci/cell-${{ matrix.id }}.json
-          overwrite: true
-          include-hidden-files: true
-          retention-days: 1
-          if-no-files-found: error
-      - name: Ready for local publish (public SSH 2222 retired)
-        if: needs.plan.outputs.split != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish
-        run: |
-          echo "CI verified '${{ matrix.id }}' at ${RELEASE_SHA}. Public SSH 2222 is retired."
-          echo "Publish locally on OrangeVPS with: carrick-publish-games '${{ matrix.id }}'"
-
-  game_checks:
-    name: Game ${{ matrix.id }} typecheck and unit
-    needs: [plan]
-    if: >-
-      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' &&
-      needs.plan.outputs.split == 'true'
+  pinned:
+    name: Verify immutable published inputs once
+    needs: plan
+    if: needs.plan.outputs.pinned == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    concurrency:
-      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-checks
-      cancel-in-progress: false
+    outputs:
+      digest: ${{ steps.pin.outputs.pinned }}
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
-          node-version: "22"
-          cache: npm
+          node-version: '22'
       - uses: actions/download-artifact@v4
         with:
           name: release-plan
           path: .ci
-      - run: npm ci --include=dev
-      - name: Typecheck and unit tests
-        run: timeout -k 10 1200 node scripts/ci.mjs cell-checks '${{ matrix.id }}'
-
-  game_tests:
-    name: Game ${{ matrix.id }} tests ${{ matrix.shard }}/${{ matrix.total }}
-    needs: [plan, games]
-    if: >-
-      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' && needs.plan.outputs.split == 'true' &&
-      needs.games.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.browser_matrix) }}
-    concurrency:
-      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-shard-${{ matrix.shard }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v6
+      - id: pin
+        run: timeout -k 10 1200 node scripts/ci.mjs pin
+      - uses: actions/upload-artifact@v4
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci --include=dev
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - uses: ./.github/actions/disable-microsoft-apt-source
-      - name: Install Playwright browsers
-        run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium webkit; then
-              exit 0
-            fi
-            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
-            sleep 30
-          done
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-plan
-          path: .ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: cell-store-${{ matrix.id }}
-          path: .
-      - name: Run one measured shard of the browser cell
-        run: timeout -k 10 2400 node scripts/ci.mjs cell-tests '${{ matrix.id }}' ${{ matrix.shard }} ${{ matrix.total }}
-      - name: Preserve failed browser evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: game-${{ matrix.id }}-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}-failure
-          path: test-results/
+          name: pinned-store
+          path: .ci/pinned/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
           retention-days: 1
-          if-no-files-found: ignore
 
-  game_finalize:
-    name: Game ${{ matrix.id }} finalize
-    needs: [plan, game_tests, game_checks]
+  common:
+    name: Source integration
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
+    uses: ./.github/workflows/verify-target.yml
+    with:
+      target: all
+
+  targets:
+    name: Verify ${{ matrix.id }}
+    needs: [plan, common, pinned]
     if: >-
-      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.games == 'true' && needs.plan.outputs.split == 'true' &&
-      needs.game_tests.result == 'success' && needs.game_checks.result == 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.targets == 'true' &&
+      (needs.plan.outputs.full != 'true' || needs.common.result == 'success') &&
+      (needs.plan.outputs.pinned != 'true' || needs.pinned.result == 'success')
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     concurrency:
-      group: carrick-games-${{ github.ref }}-${{ matrix.id }}-finalize
+      group: carrick-games-${{ github.ref }}-${{ matrix.id }}
       cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-plan
-          path: .ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: cell-store-${{ matrix.id }}
-          path: .
-      - name: Hash the exact artifact the shards tested
-        run: timeout -k 10 600 node scripts/ci.mjs cell-finalize '${{ matrix.id }}'
-      - name: Ready for local publish (public SSH 2222 retired)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish
-        run: |
-          echo "CI verified '${{ matrix.id }}' at ${RELEASE_SHA}. Public SSH 2222 is retired."
-          echo "Publish locally on OrangeVPS with: carrick-publish-games '${{ matrix.id }}'"
-
-  shell:
-    name: Shell with currently published games
-    needs: [plan, common]
-    if: >-
-      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.shell == 'true' &&
-      needs.plan.outputs.bootstrap != 'true' &&
-      (needs.common.result == 'success' || needs.common.result == 'skipped')
-    runs-on: ubuntu-24.04
-    concurrency:
-      group: carrick-games-${{ github.ref }}-shell
-      cancel-in-progress: false
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-plan
-          path: .ci
-      - if: needs.plan.outputs.full == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: verified-source-store
-          path: .
-      - run: npm ci --include=dev
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - uses: ./.github/actions/disable-microsoft-apt-source
-      - name: Install Playwright browsers
-        run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium webkit; then
-              exit 0
-            fi
-            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
-            sleep 30
-          done
-          exit 1
-      - run: timeout -k 10 7200 node scripts/ci.mjs verify shell
-      - name: Ready for local publish (public SSH 2222 retired)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.shell_publish == 'true'
-        run: |
-          echo "CI verified shell at ${RELEASE_SHA}. Public SSH 2222 is retired."
-          echo "Publish locally on OrangeVPS with: carrick-publish-games shell"
+    uses: ./.github/workflows/verify-target.yml
+    with:
+      target: ${{ matrix.id }}
+      full: ${{ needs.plan.outputs.full == 'true' }}
+      parallel: ${{ matrix.parallel }}
+      pinned: ${{ needs.pinned.outputs.digest }}
 
   bootstrap-shell:
-    name: Initial shell cutover after every game is seeded
-    needs: [plan, common, games]
+    name: Initial shell after all game seeds
+    needs: [plan, common, targets]
     if: >-
-      always() && github.event_name != 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.bootstrap == 'true' &&
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.bootstrap == 'true' &&
       needs.plan.outputs.shell == 'true' && needs.common.result == 'success' &&
-      (needs.games.result == 'success' || (github.event_name == 'pull_request' && needs.games.result == 'skipped'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
+      (needs.targets.result == 'success' || (github.event_name == 'pull_request' && needs.plan.outputs.targets == 'false'))
     concurrency:
       group: carrick-games-${{ github.ref }}-shell
       cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-plan
-          path: .ci
-      - uses: actions/download-artifact@v4
-        with:
-          name: verified-source-store
-          path: .
-      - run: npm ci --include=dev
-      - uses: ./.github/actions/disable-microsoft-apt-source
-      - name: Install Playwright browsers
-        run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium webkit; then
-              exit 0
-            fi
-            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
-            sleep 30
-          done
-          exit 1
-      - run: timeout -k 10 7200 node scripts/ci.mjs verify shell
-      - name: Ready for local bootstrap shell publish (public SSH 2222 retired)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.shell_publish == 'true'
-        run: |
-          echo "CI verified bootstrap shell at ${RELEASE_SHA}. Public SSH 2222 is retired."
-          echo "Publish locally on OrangeVPS with: carrick-publish-games shell"
+    uses: ./.github/workflows/verify-target.yml
+    with:
+      target: shell
+      full: true

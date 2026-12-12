@@ -100,6 +100,14 @@ function prSelectionContractPath(path) {
     || /^tests\/release\/[^/]+\.test\.mjs$/.test(path);
 }
 
+// Only in-place edits to the installer itself qualify. Workflow topology, a
+// removed action and mixed input changes all retain conservative fan-out.
+export function installerOnly(paths, status) {
+  return paths.length > 0 && paths.every(path => [
+    '.github/actions/browsers/action.yml', '.github/actions/disable-microsoft-apt-source/action.yml',
+  ].includes(path) && status.includes(`M\t${path}`));
+}
+
 // Some documentation is an executable test input. These checks augment (never
 // replace) the target selection, including outstanding work on a docs-only push.
 export function dataChecks(paths) {

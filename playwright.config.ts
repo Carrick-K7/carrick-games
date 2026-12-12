@@ -18,7 +18,9 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${port}`,
-    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    // Retries are disabled. Opt into the extra tracing cost for diagnostics only.
+    trace: process.env.CG_TRACE === '1' ? 'retain-on-failure' : 'off',
   },
   projects: [
     {

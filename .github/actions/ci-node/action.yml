@@ -1,0 +1,21 @@
+name: Restore verified plan and toolchain
+description: Load the single plan artifact from this workflow run.
+inputs:
+  install:
+    description: Install the locked development tools
+    default: 'true'
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: '22'
+        cache: npm
+    - uses: actions/download-artifact@v4
+      with:
+        name: release-plan
+        path: .ci
+    - if: inputs.install == 'true'
+      shell: bash
+      run: npm ci --include=dev
