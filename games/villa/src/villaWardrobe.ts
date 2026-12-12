@@ -14,12 +14,12 @@ import { PLAYER_RADIUS, setVillaColliderNarrowPhase, type VillaCollider, type Vi
 export const VILLA_MASTER_WARDROBE = {
   id: 'wardrobe-master', x: -13.3, y: 3.6, z: 0.54, width: 5.2, depth: 0.78, height: 2.68,
   bays: 5, doorsPerBay: 2, handleFrontZ: 1.084,
-  // The visitor stands at the fourth bay, not at the row's centre: the low
-  // storage divider's north end (x=-13.92..-13.48, from z=2.18) takes the floor
-  // 1.25 m in front of the middle doors, so a hotspot at x=-13.3 sat inside its
-  // collider and the door-swing guard rolled every opening back. Bay four is
-  // clear of the divider, of the open leaves (which reach z=1.46) and of the
-  // ensuite doorway's own approach.
+  // The visitor stands at the fourth bay, not at the row's centre. The low
+  // storage divider's north end (x=-13.92..-13.48) moved south from z=2.18 to
+  // z=2.90, so it now leaves 1.97 m in front of the middle doors instead of
+  // 1.25 m and a visitor can physically stand at those bays too. The hotspot
+  // keeps the verified bay-four position, clear of the open leaves (which reach
+  // z=1.46) and of the ensuite doorway's own approach.
   approach: { x: -12.26, y: 3.6, z: 2.05 }, anchor: { x: -12.26, y: 5, z: 1.1 },
   name: 'Wardrobe', zh: '衣柜',
 } as const;
