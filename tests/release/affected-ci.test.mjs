@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { canonical, fetchProductionSnapshot, installPublishedArtifact, releaseURL, validateArtifact, validateProductionSnapshot, RELEASE_ORIGIN } from '../../scripts/release-store.mjs';
-import { ciSequence, componentState, counterpartFingerprint, counterpartGeneration, deploymentPort, exactTestPath, gameIdentities, guardedTargetFence, isInitialTarget, planOutputs, requireVersionBump, sourceBaseStatus, unitTestOwners } from '../../scripts/ci.mjs';
+import { checkOwners, ciSequence, componentState, counterpartFingerprint, counterpartGeneration, deploymentPort, exactTestPath, gameIdentities, guardedTargetFence, isInitialTarget, planOutputs, requireVersionBump, sourceBaseStatus, unitTestOwners } from '../../scripts/ci.mjs';
 
 const revision = number => number.toString(16).padStart(40, '0');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -111,6 +111,18 @@ test('unit-test ownership includes transitive declared libraries but never anoth
     libraries: [{ id: 'sdk', dir: 'packages/game-sdk', pkg: { name: '@carrick/game-sdk', dependencies: { '@carrick/helpers': '*' } } },
       { id: 'helpers', dir: 'packages/helpers', pkg: { name: '@carrick/helpers' } }] };
   assert.deepEqual(unitTestOwners(plan, 'snake').map(owner => owner.id), ['snake', 'sdk', 'helpers']);
+});
+test('each declared test owner runs once, inline for one target and shared for a fan-out', () => {
+  const make = (id, deps = {}) => ({ id, dir: id, pkg: { name: id, dependencies: deps } });
+  const plan = { targets: [{ id: 'a' }], components: [make('a', { sdk: '*' }), make('b', { sdk: '*' })],
+    libraries: [make('sdk', { data: '*' }), make('data'), make('unused')] };
+  const owners = id => checkOwners(plan, id).map(o => o.id);
+  assert.deepEqual(owners('a'), ['a', 'sdk', 'data']);
+  assert.deepEqual(owners('shared'), []);
+  plan.targets.push({ id: 'b' });
+  assert.deepEqual(owners('a'), ['a']);
+  assert.deepEqual(owners('b'), ['b']);
+  assert.deepEqual(owners('shared'), ['sdk', 'data']);
 });
 test('game fences and fingerprints ignore unrelated game promotions but track shell changes', () => {
   const { catalog, manifest } = fixture();

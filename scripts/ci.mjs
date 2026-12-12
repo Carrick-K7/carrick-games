@@ -274,10 +274,45 @@ async function unitFiles(directory) {
   }
   return files;
 }
-async function packageUnitTests(plan, id) {
-  const tests = [];
-  for (const owner of unitTestOwners(plan, id)) tests.push(...await unitFiles(join(ROOT, owner.dir)));
-  if (tests.length) await node('node_modules/vitest/vitest.mjs', ['run', ...tests.map(path => posix(relative(ROOT, path)))], { CG_TEST_CATALOG: '' });
+// In a multi-target run, a single job owns the union of transitive libraries.
+// A light, single-target run needs no additional machine or Vitest invocation.
+export function checkOwners(plan, id) {
+  if (id === 'shared') {
+    if (plan.targets.length < 2) return [];
+    const libraries = plan.targets.flatMap(t => unitTestOwners(plan, t.id).slice(1));
+    return [...new Map(libraries.map(owner => [owner.dir, owner])).values()];
+  }
+  const owners = unitTestOwners(plan, id);
+  return plan.targets.length > 1 ? owners.slice(0, 1) : owners;
+}
+export async function checkCell(plan, id) {
+  const env = { CG_TEST_CATALOG: '', GAME_ID: '', CG_WORKSPACE_ID: '' };
+  const vitest = 'node_modules/vitest/vitest.mjs';
+  if (id === 'all') {
+    assert(plan.full, 'A full check was not selected');
+    await node('scripts/check.mjs', ['types', 'all']);
+    await node(vitest, ['run'], env);
+    return;
+  }
+  assert(!plan.full, 'Full checks belong to the source job');
+  const files = [];
+  if (id === 'shared') {
+    files.push(...plan.dataChecks);
+    if (plan.targets.some(t => t.reasons.includes(`trigger:profile:${t.id}`))) {
+      files.push('tests/unit/browser-profiles.test.ts', 'tests/unit/workspace-inventory.test.ts');
+    }
+  } else {
+    targetPlan(plan, id);
+    await node('scripts/check.mjs', ['types', id]);
+    if (id !== 'shell') {
+      files.push('tests/unit/workspace-contract.test.ts');
+      env.CG_WORKSPACE_ID = id;
+    }
+  }
+  for (const owner of checkOwners(plan, id)) {
+    for (const file of await unitFiles(join(ROOT, owner.dir))) files.push(posix(relative(ROOT, file)));
+  }
+  if (files.length) await node(vitest, ['run', ...new Set(files)], env);
 }
 async function artifactFor(id, revision) {
   const workspace = id === 'shell' ? await shellWorkspace() : await gameWorkspace(id);
@@ -344,9 +379,7 @@ export async function verify(plan, id) {
   if (id === 'all') {
     assert(plan.full, 'A full build was not selected');
     await rm(FULL_STAMP, { force: true });
-    await node('scripts/check.mjs', ['types', 'all']);
-    await run('npm', ['run', 'test:release']);
-    await node('node_modules/vitest/vitest.mjs', ['run'], { CG_TEST_CATALOG: '' });
+    await checkCell(plan, 'all');
     await rm(DIST, { recursive: true, force: true });
     await node('scripts/build.mjs', ['all'], { RELEASE_SHA: plan.revision });
     if (plan.bootstrap) {
@@ -368,9 +401,7 @@ export async function verify(plan, id) {
   targetPlan(plan, id);
   await rm(join(CI_DIR, `verified-${id}.json`), { force: true });
   const candidate = await prepareStore(plan, id);
-  await node('scripts/check.mjs', ['types', id]);
-  await packageUnitTests(plan, id);
-  if (id !== 'shell') await node('node_modules/vitest/vitest.mjs', ['run', 'tests/unit/workspace-contract.test.ts'], { CG_TEST_CATALOG: '' });
+  if (!plan.full) await checkCell(plan, id);
   const { tests, environment } = await cellBrowserTests(plan, id);
   await node('node_modules/@playwright/test/cli.js', ['test', ...tests.map(exactTestPath)], environment);
   const verified = await artifactFor(id, plan.revision);
@@ -405,14 +436,6 @@ export async function prepareCell(plan, id) {
     counterpart: counterpartFingerprint(candidate.snapshot, id),
     expectedGeneration: candidate.expectedGeneration,
     expectedCounterpartGeneration: counterpartGeneration(candidate.snapshot, id) });
-}
-
-/** Typecheck and unit tests for a cell; runs beside the browser shards, not before them. */
-export async function checkCell(plan, id) {
-  targetPlan(plan, id);
-  await node('scripts/check.mjs', ['types', id]);
-  await packageUnitTests(plan, id);
-  if (id !== 'shell') await node('node_modules/vitest/vitest.mjs', ['run', 'tests/unit/workspace-contract.test.ts'], { CG_TEST_CATALOG: '' });
 }
 
 /** One browser shard: whole spec files, chosen by measured weight, against the prepared dist. */
