@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bootDriving as boot, captureEvidence, enterDrive, placeBus as place, switchBusLine } from './bus-browser';
 
 /**
  * W59 第一件 acceptance: the HUD shows the OSM road name at the bus's real mileage,
@@ -67,27 +68,10 @@ declare global {
   interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi }
 }
 
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-  await drive(page);
-}
-
-async function drive(page: import('@playwright/test').Page) {
-  const start = page.locator('[data-bus="line-start"]');
-  if (await start.isVisible()) {
-    await start.click();
-    await page.waitForTimeout(450);
-  }
-}
-
 async function switchLine(page: import('@playwright/test').Page, id: string) {
-  await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
-  await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
+  await switchBusLine(page, id, 90_000);
   await page.waitForFunction(() => Boolean(document.querySelector('[data-bus="road"]')?.textContent), undefined, { timeout: 30_000 });
-  await drive(page);
+  await enterDrive(page);
 }
 
 async function roadHud(page: import('@playwright/test').Page) {
@@ -103,11 +87,6 @@ async function roadHud(page: import('@playwright/test').Page) {
       hudOverflow: document.documentElement.scrollWidth - window.innerWidth,
     };
   });
-}
-
-async function place(page: import('@playwright/test').Page, distance: number) {
-  await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), distance);
-  await page.waitForTimeout(350);
 }
 
 test('W59 road name follows mileage on all six line/direction combinations', async ({ page }) => {
@@ -181,7 +160,7 @@ test('W59 direction switch and manual driving keep the road name exact', async (
     expect(hud.text, `manual @${state.distance.toFixed(1)} m`).toBe(expected.name);
     expect(hud.wayId, `manual @${state.distance.toFixed(1)} m wayId`).toBe(expected.wayId);
   }
-  await page.screenshot({ path: join(evidenceDir, 'road-name-manual-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'road-name-manual-1280.png') });
 });
 
 test('W59 HUD road name screenshot at desktop and phone width', async ({ page }) => {
@@ -194,11 +173,10 @@ test('W59 HUD road name screenshot at desktop and phone width', async ({ page })
   const distance = Math.round(span.startM + (span.endM - span.startM) * 0.5);
   for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
     await place(page, distance);
     const hud = await roadHud(page);
     expect(hud.text, `${name}px road name`).toBe(span.name);
     expect(hud.fontSize, `${name}px road name font`).toBeGreaterThanOrEqual(11);
-    await page.screenshot({ path: join(evidenceDir, `road-name-hud-${name}.png`) });
+    if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `road-name-hud-${name}.png`) });
   }
 });

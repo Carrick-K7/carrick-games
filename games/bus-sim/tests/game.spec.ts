@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
+import { captureEvidence, waitForBusAudit } from './bus-browser';
 
 async function waitForMovement(page: import('@playwright/test').Page) {
   // The pause overlay may only show after the bus has moved (0.4.18 semantics); 0.8.1
@@ -197,7 +198,7 @@ for (const line of COMBOS) {
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
     await expect(page.locator('[data-bus="current"]')).toContainText(line.firstStop, { timeout: 60_000 });
     await expect(page.locator('[data-bus="next"]')).not.toHaveText(line.firstStop);
-    await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
+    await waitForBusAudit(page, 60_000);
     const lineId = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.lineId());
     expect(lineId).toBe(line.id);
     const surfaces = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.surfaceAudit());
@@ -381,7 +382,7 @@ test('K8 lamps follow the driving state and the doors stay on the right side', a
       brake: { whileBraking: braking?.brake, afterRelease: released?.brake, brakeIntensity: braking?.intensity.brake, positionIntensity: braking?.intensity.position },
       doorSides,
     }, null, 2));
-    await page.screenshot({ path: join(evidenceDir, 'production-042-lights.png') });
+    if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'production-042-lights.png') });
   }
   expect(errors).toEqual([]);
 });

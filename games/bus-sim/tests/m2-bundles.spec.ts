@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { loadDrivable as load, waitForAllChunks } from './bus-browser';
 
 /**
  * 0.5.0 M2: 2 km transport bundles + the parse-only Worker.
@@ -11,21 +12,6 @@ import { expect, test, type Page } from '@playwright/test';
  * - A Worker that cannot start must fall back to a main-thread parse and still play:
  *   that is the one兜底 that must never produce a blank screen.
  */
-async function load(page: Page, url: string) {
-  await page.goto(url);
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
-  await page.waitForFunction(
-    () => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => unknown } }).__CARRICK_BUS_SIM_AUDIT__?.loadingAudit),
-    { timeout: 60_000 },
-  );
-  await page.waitForFunction(() => {
-    const audit = (window as unknown as {
-      __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => { scene?: { masked: boolean }; metrics: { drivableAt: number | null } } }
-    }).__CARRICK_BUS_SIM_AUDIT__?.loadingAudit?.();
-    return Boolean(audit && audit.scene?.masked === false && audit.metrics.drivableAt !== null);
-  }, { timeout: 90_000 });
-  await expect(page.locator('[data-bus="loading-mask"]')).toBeHidden({ timeout: 30_000 });
-}
 
 interface BundleStats {
   bundles: number; loaded: number; requests: number; workerParses: number; mainParses: number;
@@ -42,10 +28,7 @@ function loadingAudit(page: Page) {
 }
 
 async function waitAllChunks(page: Page) {
-  await page.waitForFunction(() => {
-    const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => { scene?: { dataLoaded: number; dataTotal: number } } } }).__CARRICK_BUS_SIM_AUDIT__?.loadingAudit?.();
-    return Boolean(audit?.scene && audit.scene.dataTotal > 0 && audit.scene.dataLoaded === audit.scene.dataTotal);
-  }, { timeout: 240_000 });
+  await waitForAllChunks(page, 240_000);
 }
 
 function packPaths(page: Page) {

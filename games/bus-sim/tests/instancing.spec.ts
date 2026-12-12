@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { switchBusLine, waitForBusAudit, waitForStream, waitForUnmaskedScene } from './bus-browser';
 
 /**
  * 0.5.5 M2: signals and stops are drawn as merged/instanced geometry.
@@ -35,18 +36,8 @@ const LINES = ['m288', 'm288-inbound', 'm198', 'm198-inbound', 'm584', 'm584-inb
 async function load(page: Page) {
   await page.goto('/#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
-  await page.waitForFunction(() => {
-    const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { loadingAudit: () => { scene?: { masked: boolean } } } }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit();
-    return audit.scene?.masked === false;
-  }, { timeout: 120_000 });
-}
-
-async function settle(page: Page) {
-  await page.waitForFunction(() => {
-    const debug = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { sceneDebug: () => { streamPending: number; streamQueued: number; lod?: { building: number; queued: number } } } }).__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
-    return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
-  }, { timeout: 120_000 });
+  await waitForBusAudit(page, 60_000);
+  await waitForUnmaskedScene(page, 120_000);
 }
 
 test('signals are instanced and stops stay auditable on all six combinations', async ({ page }) => {
@@ -56,10 +47,9 @@ test('signals are instanced and stops stay auditable on all six combinations', a
   await load(page);
   const summary: Array<{ line: string; signals: number; instanced: number; lamps: number[]; drawCalls: number; stops: number }> = [];
   for (const line of LINES) {
-    await page.evaluate(id => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { switchLine: (id: string) => void } }).__CARRICK_BUS_SIM_AUDIT__.switchLine(id), line);
-    await page.waitForFunction((id: string) => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { lineId: () => string } }).__CARRICK_BUS_SIM_AUDIT__.lineId() === id, line, { timeout: 90_000 });
-    await page.waitForFunction(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { loadingAudit: () => { scene?: { masked: boolean } } } }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, undefined, { timeout: 120_000 });
-    await settle(page);
+    await switchBusLine(page, line, 90_000);
+    await waitForUnmaskedScene(page, 120_000);
+    await waitForStream(page, 'base+lod', 120_000);
     const scene = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { loadingAudit: () => { scene: SceneAudit } } }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene);
     expect(scene.signals, `${line} signal inventory`).not.toBeNull();
     // 0.6.4: one merged structure mesh + three lens InstancedMeshes.

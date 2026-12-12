@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForBusAudit, waitForStream, waitForUnmaskedScene } from './bus-browser';
 
 /**
  * 0.6.0 质感第一版：默认生效性与回退。
@@ -22,11 +23,8 @@ interface SceneAudit { masked: boolean; quality: string; lighting: LightingRepor
 async function load(page: Page, url: string) {
   await page.goto(url);
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
-  await page.waitForFunction(() => {
-    const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { loadingAudit: () => { scene?: { masked: boolean } } } }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit();
-    return audit.scene?.masked === false;
-  }, { timeout: 120_000 });
+  await waitForBusAudit(page, 60_000);
+  await waitForUnmaskedScene(page, 120_000);
 }
 
 async function scene(page: Page) {
@@ -36,10 +34,7 @@ async function scene(page: Page) {
 async function setQuality(page: Page, level: 'low' | 'medium' | 'high' | 'ultra') {
   await page.evaluate(next => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { setQuality: (level: string) => unknown } }).__CARRICK_BUS_SIM_AUDIT__.setQuality(next), level);
   await page.waitForFunction(next => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { loadingAudit: () => { scene: SceneAudit } } }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene.quality === next, level, { timeout: 120_000 });
-  await page.waitForFunction(() => {
-    const debug = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: { sceneDebug: () => { streamPending: number; streamQueued: number } } }).__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
-    return debug.streamPending === 0 && debug.streamQueued === 0;
-  }, undefined, { timeout: 180_000 });
+  await waitForStream(page, 'base', 180_000);
 }
 
 test('the richer look is the default path', async ({ page }) => {

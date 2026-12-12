@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { captureEvidence } from './bus-browser';
 import { join } from 'node:path';
 
 /**
@@ -47,8 +47,7 @@ test('W101 B: synthesized audio unlocks on gesture, mute=0, settings persist', a
   await expect(page.locator('[data-sound-output="master"]')).toHaveText('35%');
 
   const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? join(process.cwd(), 'test-results');
-  mkdirSync(evidenceDir, { recursive: true });
-  await page.screenshot({ path: join(evidenceDir, 'audio-settings-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'audio-settings-1280.png') });
 
   // Persistence: reload, open settings, the master stays at 35%.
   await page.reload({ waitUntil: 'domcontentloaded' });

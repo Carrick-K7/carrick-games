@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodePng, luminance } from './lib/png.mjs';
+import { captureEvidence, waitForBusAudit } from './bus-browser';
 
 /**
  * 0.8.4 Bus-feel machine gate. Runs the real `?bench=1` page, reads the same JSON a
@@ -56,7 +57,7 @@ test('0.8.4 feel gates and 1280 evidence', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?bench=1#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 60_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 60_000 });
+  await waitForBusAudit(page, 60_000);
   // The start button exists only after the route registry paints; clicking too early
   // leaves the start overlay up and every later screenshot would show the menu.
   await expect(page.locator('[data-bus="line-start"]')).toBeVisible({ timeout: 60_000 });
@@ -100,7 +101,7 @@ test('0.8.4 feel gates and 1280 evidence', async ({ page }) => {
   expect(report.feelLive.tailLamp.brake).toBe(false);
   expect(report.feel.tailLamp.brightness.brakeGain).toBeGreaterThanOrEqual(0.3);
   expect(await page.evaluate(() => document.querySelector('[data-bench="chart"] polyline')?.getAttribute('points')?.split(' ').length ?? 0)).toBeGreaterThan(40);
-  await page.screenshot({ path: resolve(outputDir, '01-accel-curve-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: resolve(outputDir, '01-accel-curve-1280.png') });
 
   // Pitch evidence: pause a full-service stop just past the 0.35 s pedal ramp.
   await page.evaluate(() => {
@@ -120,8 +121,10 @@ test('0.8.4 feel gates and 1280 evidence', async ({ page }) => {
     panel.style.left = '12px'; panel.style.right = 'auto'; panel.style.width = '520px';
     for (const selector of ['pre', '.bench-feel', '.bench-panel-actions']) panel.querySelectorAll(selector).forEach(element => { if (element instanceof HTMLElement) element.style.display = 'none'; });
   });
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: resolve(outputDir, '02-brake-pitch-1280.png') });
+  if (captureEvidence) {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: resolve(outputDir, '02-brake-pitch-1280.png') });
+  }
 
   // Roll evidence: a real bend 7.4 s after departure (about 2° at 37 km/h).
   await page.evaluate(() => {
@@ -132,7 +135,7 @@ test('0.8.4 feel gates and 1280 evidence', async ({ page }) => {
   await page.waitForTimeout(400);
   const rolling = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__.feelLive());
   expect(Math.abs(rolling!.rollDeg)).toBeGreaterThan(1.0);
-  await page.screenshot({ path: resolve(outputDir, '03-roll-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: resolve(outputDir, '03-roll-1280.png') });
 
   // Tail-lamp evidence: close rear view, day state then brake state.
   await page.evaluate(() => {
@@ -143,14 +146,14 @@ test('0.8.4 feel gates and 1280 evidence', async ({ page }) => {
   });
   await page.waitForTimeout(800);
   const day = await captureLamps(page, outputDir, '04-tail-day');
-  await page.screenshot({ path: resolve(outputDir, '04-tail-day-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: resolve(outputDir, '04-tail-day-1280.png') });
   await page.evaluate(() => {
     const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: AuditApi }).__CARRICK_BUS_SIM_AUDIT__;
     audit.setRunning(true); audit.setManualInput({ throttle: false, brake: true }); audit.step(0.4); audit.setRunning(false);
   });
   await page.waitForTimeout(300);
   const brake = await captureLamps(page, outputDir, '05-tail-brake');
-  await page.screenshot({ path: resolve(outputDir, '05-tail-brake-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: resolve(outputDir, '05-tail-brake-1280.png') });
   expect(day.audit!.brake).toBe(false);
   expect(brake.audit!.brake).toBe(true);
   for (const side of ['left', 'right'] as const) {

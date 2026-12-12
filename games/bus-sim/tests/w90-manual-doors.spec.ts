@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { bootBus as boot, captureEvidence } from './bus-browser';
 import { join } from 'node:path';
 
 /**
@@ -13,7 +13,6 @@ import { join } from 'node:path';
  */
 
 const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-073-doors';
-mkdirSync(evidenceDir, { recursive: true });
 
 interface Snapshot {
   dwelling: boolean;
@@ -28,13 +27,6 @@ interface AuditApi {
   setManualInput(input: { throttle?: boolean; brake?: boolean }): unknown;
 }
 declare global { interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi } }
-
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-}
 
 test('O/P open and close the doors at a stop; manual mode never auto-opens', async ({ page }) => {
   test.setTimeout(150_000);
@@ -62,7 +54,7 @@ test('O/P open and close the doors at a stop; manual mode never auto-opens', asy
   await page.keyboard.press('o');
   await expect.poll(() => page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState()?.doors.state), { timeout: 15_000 }).toBe('open');
   expect((await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState()))!.doors.interlock).toBe(true);
-  await page.screenshot({ path: join(evidenceDir, 'doors-open-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'doors-open-1280.png') });
 
   await page.keyboard.press('p');
   await expect.poll(() => page.evaluate(() => {
@@ -81,5 +73,5 @@ test('操作说明页列出 O/P 与手动/自动规则', async ({ page }) => {
   await expect(help).toBeVisible();
   await expect(help).toContainText('O 开门 · P 关门');
   await expect(help).toContainText('手动模式需手动开/关');
-  await page.screenshot({ path: join(evidenceDir, 'help-doors-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'help-doors-1280.png') });
 });

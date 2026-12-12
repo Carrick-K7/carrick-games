@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bootDriving as boot, captureEvidence, placeBus as place, switchDrivingLine as switchLine } from './bus-browser';
 import type { BusSlope } from '../src/data';
 import { formatSlope } from '../src/slope';
 
@@ -16,44 +17,7 @@ const registry = read('public/packs/lines.json') as { lines: { id: string; manif
 const packs = new Map<string, BusSlope>();
 for (const line of registry.lines) packs.set(line.id, read(`public/packs/${line.id}-slope.json`));
 
-interface AuditApi {
-  lineId(): string;
-  switchLine(id: string): string;
-  setDistance(distance: number): unknown;
-  getState(): { distance: number; speedKmh: number };
-  diagnostics(): { line?: string; camera?: { distanceToBusMeters: number } };
-}
-declare global {
-  interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi }
-}
-
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-  await drive(page);
-}
-
-async function drive(page: import('@playwright/test').Page) {
-  const start = page.locator('[data-bus="line-start"]');
-  if (await start.isVisible()) {
-    await start.click();
-    await page.waitForTimeout(450);
-  }
-}
-
-async function switchLine(page: import('@playwright/test').Page, id: string) {
-  await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
-  await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
-  await page.waitForTimeout(400);
-  await drive(page);
-}
-
-async function place(page: import('@playwright/test').Page, distance: number) {
-  await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), distance);
-  await page.waitForTimeout(350);
-}
+declare const window: { __CARRICK_BUS_SIM_AUDIT__: { getState(): { distance: number; speedKmh: number } } };
 
 async function slopeHud(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
@@ -131,13 +95,12 @@ test('W59 slope screenshot at desktop and phone width', async ({ page }) => {
   const distance = best.index * pack.spacingM;
   for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
     await place(page, distance);
     const hud = await slopeHud(page);
     const state = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState());
     const expected = packs.get('m198')!.displayPercent[Math.round(state.distance / 10)];
     expect(hud.text, `${name}px slope @${state.distance.toFixed(0)} m`).toBe(`坡度 ${formatSlope(expected)}`);
     expect(hud.note).toContain('Copernicus DEM 30m (DSM)');
-    await page.screenshot({ path: join(evidenceDir, `slope-hud-${name}.png`) });
+    if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `slope-hud-${name}.png`) });
   }
 });

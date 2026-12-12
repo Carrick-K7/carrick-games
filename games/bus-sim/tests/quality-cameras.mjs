@@ -62,7 +62,7 @@ async function settle(page) {
   await page.waitForFunction(() => {
     const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
     return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
-  }, { timeout: 120_000 });
+  }, undefined, { timeout: 120_000 });
 }
 /** 0.9.x Phase 2-7: the default high/ultra tier mounts the shell asynchronously, so those shots wait. */
 async function waitShell(page) {

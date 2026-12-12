@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { captureEvidence } from './bus-browser';
 import { join } from 'node:path';
 
 /**
@@ -10,7 +10,6 @@ import { join } from 'node:path';
  * - the quality choice survives a reload and still rebuilds the scene.
  */
 const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-081-immersive';
-mkdirSync(evidenceDir, { recursive: true });
 
 async function boot(page: import('@playwright/test').Page) {
   await page.goto('/#/bus-sim');
@@ -55,17 +54,16 @@ test('0.8.1 settings persist and H keeps notifications while hiding the HUD', as
   await expect(page.locator('[data-im="next"]')).toBeHidden();
   await expect(page.locator('[data-bus="dock"]')).toBeVisible();
   await expect(page.locator('[data-bus="dock"]')).toContainText('HUD 已隐藏');
-  await page.screenshot({ path: join(evidenceDir, 'hud-hidden-with-toast-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'hud-hidden-with-toast-1280.png') });
 
   // Pause is also a notification, not part of the HUD. The capsule pause works whether
   // the auto stop left the simulation running or dwelling, so it does not race Space.
   await page.mouse.move(640, 715);
-  await page.waitForTimeout(250);
   await page.locator('[data-im-capsule="pause"]').click();
   await expect(pause).toBeVisible();
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   await expect(page.locator('[data-im="hud"]')).toBeHidden();
-  await page.screenshot({ path: join(evidenceDir, 'hud-hidden-with-pause-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'hud-hidden-with-pause-1280.png') });
   await page.locator('[data-bus="resume"]').click();
   await expect(pause).toBeHidden();
   await page.keyboard.press('h');
@@ -79,7 +77,7 @@ test('0.8.1 settings persist and H keeps notifications while hiding the HUD', as
   await expect(page.locator('[data-pref="show-fps"]')).toBeChecked();
   await expect(page.locator('[data-bus-quality-option="medium"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.diagnostics().quality)).toBe('medium');
-  await page.screenshot({ path: join(evidenceDir, 'settings-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'settings-1280.png') });
   await page.locator('[data-bus="settings-back"]').click();
 });
 
