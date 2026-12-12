@@ -116,7 +116,17 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium webkit
+      - uses: ./.github/actions/disable-microsoft-apt-source
+      - name: Install Playwright browsers
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium webkit; then
+              exit 0
+            fi
+            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
+            sleep 30
+          done
+          exit 1
       - name: Typecheck, build, unit and full browser suite
         run: timeout -k 10 10800 node scripts/ci.mjs verify all
       - name: Preserve failed shared browser evidence
@@ -175,9 +185,20 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - name: Disable unreachable Microsoft apt source
+        if: needs.plan.outputs.split != 'true'
+        uses: ./.github/actions/disable-microsoft-apt-source
       - name: Install browsers for the legacy single-job path
         if: needs.plan.outputs.split != 'true'
-        run: npx playwright install --with-deps chromium webkit
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium webkit; then
+              exit 0
+            fi
+            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
+            sleep 30
+          done
+          exit 1
       # The shared full gate keeps the proven single-job path: its cells already share
       # one verified store, and re-uploading that store per cell would multiply 149 MB
       # artifacts by every game. Only steady-state cell runs fan out.
@@ -262,7 +283,17 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium webkit
+      - uses: ./.github/actions/disable-microsoft-apt-source
+      - name: Install Playwright browsers
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium webkit; then
+              exit 0
+            fi
+            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
+            sleep 30
+          done
+          exit 1
       - uses: actions/download-artifact@v4
         with:
           name: release-plan
@@ -354,7 +385,17 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium webkit
+      - uses: ./.github/actions/disable-microsoft-apt-source
+      - name: Install Playwright browsers
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium webkit; then
+              exit 0
+            fi
+            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
+            sleep 30
+          done
+          exit 1
       - run: timeout -k 10 7200 node scripts/ci.mjs verify shell
       - name: Ready for local publish (public SSH 2222 retired)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.shell_publish == 'true'
@@ -391,7 +432,17 @@ jobs:
           name: verified-source-store
           path: .
       - run: npm ci --include=dev
-      - run: npx playwright install --with-deps chromium webkit
+      - uses: ./.github/actions/disable-microsoft-apt-source
+      - name: Install Playwright browsers
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium webkit; then
+              exit 0
+            fi
+            echo "::warning::playwright install attempt ${attempt} failed; retrying in 30s"
+            sleep 30
+          done
+          exit 1
       - run: timeout -k 10 7200 node scripts/ci.mjs verify shell
       - name: Ready for local bootstrap shell publish (public SSH 2222 retired)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.shell_publish == 'true'
