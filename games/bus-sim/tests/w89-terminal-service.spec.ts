@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bootBus as boot, captureEvidence, enterDrive, switchBusLine, waitForUnmaskedScene } from './bus-browser';
 
 /**
  * 0.7.2 terminal service apron gate (real build).
@@ -32,17 +33,9 @@ interface AuditApi {
 }
 declare global { interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi } }
 
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-}
-
 async function switchLine(page: import('@playwright/test').Page, id: string) {
-  await page.evaluate(lineId => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(lineId), id);
-  await expect.poll(() => page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.lineId()), { timeout: 90_000 }).toBe(id);
-  await page.waitForTimeout(1500);
+  await switchBusLine(page, id, 90_000);
+  await waitForUnmaskedScene(page, 90_000);
 }
 
 test('0.7.2 terminal service apron: three batches, 6 m edge lines, none off-terminal', async ({ page }) => {
@@ -53,10 +46,7 @@ test('0.7.2 terminal service apron: three batches, 6 m edge lines, none off-term
   await boot(page);
   await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setQuality('high'));
   await switchLine(page, 'm198-inbound');
-  if (await page.locator('[data-bus="line-start"]').isVisible()) {
-    await page.locator('[data-bus="line-start"]').click();
-    await page.waitForTimeout(500);
-  }
+  await enterDrive(page);
 
   // The audit is enabled as soon as the terminal zone exists; the batches arrive with the
   // terminal chunk's geometry (Worker or inline fallback), so poll for all three names.
@@ -70,20 +60,21 @@ test('0.7.2 terminal service apron: three batches, 6 m edge lines, none off-term
   expect(audit.totalTriangles).toBeGreaterThan(0);
   for (const mesh of audit.meshes) expect(mesh.triangles, `${mesh.name} triangles`).toBeGreaterThan(0);
 
-  // Evidence frames: the bay mouth (follow) and the terminal overview.
-  await page.evaluate(() => {
-    const api = window.__CARRICK_BUS_SIM_AUDIT__!;
-    api.setDistance(0);
-    api.setView('follow');
-  });
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: join(evidenceDir, 'terminal-service-follow-1280.png') });
-  // Top-down audit frame over the 6 m service way (x −2225 / y −9855) to read the kerb,
-  // the 1.25 m pavement and the two 2.68 m edge lines; the follow frame shows the bay mouth.
-  const auditShot = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.auditSnapshot({
-    x: -2233, y: -9795, widthMeters: 70, title: '0.7.2 场站 service 段 · 路缘 / 铺装 / 边线',
-  }));
-  if (auditShot?.dataUrl) writeFileSync(join(evidenceDir, 'terminal-service-audit.png'), Buffer.from(auditShot.dataUrl.split(',')[1], 'base64'));
+  if (captureEvidence) {
+    // The follow frame shows the bay mouth; the top-down frame shows the kerb,
+    // the 1.25 m pavement and the two 2.68 m edge lines.
+    await page.evaluate(() => {
+      const api = window.__CARRICK_BUS_SIM_AUDIT__!;
+      api.setDistance(0);
+      api.setView('follow');
+    });
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: join(evidenceDir, 'terminal-service-follow-1280.png') });
+    const auditShot = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.auditSnapshot({
+      x: -2233, y: -9795, widthMeters: 70, title: '0.7.2 场站 service 段 · 路缘 / 铺装 / 边线',
+    }));
+    if (auditShot?.dataUrl) writeFileSync(join(evidenceDir, 'terminal-service-audit.png'), Buffer.from(auditShot.dataUrl.split(',')[1], 'base64'));
+  }
 
   // A non-terminal line must not carry the batches.
   await switchLine(page, 'm288');

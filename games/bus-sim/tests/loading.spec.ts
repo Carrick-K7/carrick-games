@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { builtCatalog } from '../../../tests/support/releases';
+import { placeBus, waitForBusAudit, waitForDrivable } from './bus-browser';
 
 /**
  * W16 gate: the cold start must never show bare ground. From game boot until the game
@@ -57,6 +58,36 @@ interface BusAuditHandle {
   step: (seconds: number) => { distance: number }
 }
 
+test('the shared drivable wait rejects a revealed scene without the drivable signal at its own deadline', async ({ page }) => {
+  // A misplaced { timeout } in the page argument slot would use this much longer default.
+  page.setDefaultTimeout(5_000);
+  const signal = (drivableAt: number | null) => page.evaluate(value => {
+    Object.assign(window, { __CARRICK_BUS_SIM_AUDIT__: {
+      loadingAudit: () => ({ scene: { masked: false }, metrics: { drivableAt: value } }),
+    } });
+  }, drivableAt);
+  await signal(null);
+  await expect(waitForDrivable(page, 100)).rejects.toMatchObject({ name: 'TimeoutError', message: expect.stringContaining('100ms') });
+  await signal(0);
+  await waitForDrivable(page, 5_000);
+});
+
+test('a snapped camera position does not settle a long jump while the look target is still travelling', async ({ page }) => {
+  await page.evaluate(() => {
+    let frames = 0, distance = 0;
+    const tick = () => { frames++; requestAnimationFrame(tick); };
+    Object.assign(window, { __CARRICK_BUS_SIM_AUDIT__: {
+      getState: () => ({ distance }), frames: () => frames,
+      // Make the zero-frame race deterministic even on a fast machine.
+      setDistance: (value: number) => { distance = value; setTimeout(() => requestAnimationFrame(tick), 200); return { distance }; },
+      sceneDebug: () => ({ lastDistance: distance }),
+      diagnostics: () => ({ camera: { distanceToBusMeters: 15, frameDeltaSeconds: 1 / 60 } }),
+    } });
+  });
+  await placeBus(page, 1000, 'follow');
+  expect(await page.evaluate(() => (window as any).__CARRICK_BUS_SIM_AUDIT__.frames())).toBeGreaterThan(50);
+});
+
 const COLD_START_LINES = [
   { id: 'm288', label: 'M288', url: '/?audit=1#/bus-sim' },
   { id: 'm198', label: 'M198', url: '/?line=m198&audit=1#/bus-sim' },
@@ -76,12 +107,9 @@ for (const line of COLD_START_LINES) test(`cold start never shows bare ground be
   await page.goto(line.url);
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
   // The shell flips data-game-running before the game's async load attaches its QA hook.
-  await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
+  await waitForBusAudit(page, 60_000);
   expect(await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.lineId())).toBe(line.id);
-  await page.waitForFunction(() => {
-    const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => LoadingAudit } }).__CARRICK_BUS_SIM_AUDIT__?.loadingAudit?.();
-    return Boolean(audit && audit.scene && audit.scene.masked === false && audit.metrics.drivableAt !== null);
-  }, { timeout: 60_000 });
+  await waitForDrivable(page, 60_000);
 
   const audit = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit());
   const failures = audit.samples
@@ -114,8 +142,8 @@ for (const line of COLD_START_LINES) test(`cold start never shows bare ground be
   // every chunk is in the data cache.
   await page.waitForFunction(() => {
     const audit = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => LoadingAudit } }).__CARRICK_BUS_SIM_AUDIT__?.loadingAudit?.();
-    return audit?.metrics.allChunksAt !== null && audit?.scene != null && audit.scene.dataLoaded >= audit.scene.dataTotal;
-  }, { timeout: 60_000 });
+    return Number.isFinite(audit?.metrics.allChunksAt) && audit?.scene != null && audit.scene.dataLoaded >= audit.scene.dataTotal;
+  }, undefined, { timeout: 60_000 });
   const final = await page.evaluate(() => (window as unknown as { __CARRICK_BUS_SIM_AUDIT__: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__.loadingAudit());
   expect(final.metrics.allChunksAt).not.toBeNull();
   expect(final.scene!.dataLoaded).toBe(final.scene!.dataTotal);

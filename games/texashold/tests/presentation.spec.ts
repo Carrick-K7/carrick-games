@@ -201,16 +201,26 @@ test('showdown stays visible; next hand and terminal restart remain single actio
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => (window as any).poker.completedHands)).toBe(1);
   expect(await page.evaluate(() => (window as any).poker.state)).toBe('playing');
-  await page.evaluate(() => {
+  const chips = await page.evaluate(() => {
     const g = (window as any).poker;
     g.completedHands = 10;
+    const chips = g.players[0].chips;
     g.finishTournament(); g.finishTournament(); g.renderFrame();
+    return chips;
   });
-  expect(await page.evaluate(() => (window as any).scores.length)).toBe(1);
+  expect(await page.evaluate(() => (window as any).scores)).toEqual([chips]);
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-result', 'success');
   await button(page, 'next').click();
-  expect(await page.evaluate(() => (window as any).poker.completedHands)).toBe(0);
   await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-game-result');
+  await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-game-result-title');
+  expect(await page.evaluate(() => (window as any).poker.getDiagnostics())).toMatchObject({
+    state: 'playing', completedHands: 0, stage: 'preflop', chips: [200, 190, 180, 200], pot: 30,
+  });
+  await button(page, 'call').click();
+  expect(await page.evaluate(() => (window as any).poker.getDiagnostics())).toMatchObject({
+    chips: [180, 190, 180, 200], pot: 50,
+  });
+  expect(await page.evaluate(() => (window as any).scores)).toEqual([chips]);
 });
 
 test('real betting state cover capture', async ({ page }, testInfo) => {

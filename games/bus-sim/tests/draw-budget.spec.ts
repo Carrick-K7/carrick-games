@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { switchBusLine, waitForBusAudit, waitForStream, waitForUnmaskedScene } from './bus-browser';
 
 /**
  * 0.6.1: the static K8 shell is merged per shared material while the moving parts stay
@@ -49,12 +50,9 @@ declare global {
 async function load(page: Page) {
   await page.goto('/#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 120_000 });
-  await page.waitForFunction(() => {
-    const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
-    return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
-  }, { timeout: 120_000 });
+  await waitForBusAudit(page, 60_000);
+  await waitForUnmaskedScene(page, 120_000);
+  await settle(page);
 }
 
 async function read(page: Page) {
@@ -67,17 +65,11 @@ async function read(page: Page) {
 async function setQuality(page: Page, level: 'low' | 'high') {
   await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__.setQuality(next), level);
   await page.waitForFunction(next => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene.quality === next, level, { timeout: 120_000 });
-  await page.waitForFunction(() => {
-    const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
-    return debug.streamPending === 0 && debug.streamQueued === 0;
-  }, { timeout: 180_000 });
+  await waitForStream(page, 'base', 180_000);
 }
 
 async function settle(page: Page) {
-  await page.waitForFunction(() => {
-    const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
-    return debug.streamPending === 0 && debug.streamQueued === 0 && debug.lod?.building === 0 && debug.lod?.queued === 0;
-  }, { timeout: 120_000 });
+  await waitForStream(page, 'base+lod', 120_000);
 }
 
 /** 0.9.x Phase 2-7: the default high tier mounts the shell asynchronously, so wait for it. */
@@ -89,9 +81,8 @@ async function waitShell(page: Page) {
 
 /** The worst camera of the 10-camera evidence set: M198 inbound overview, 1500 m. */
 async function gotoWorstOverview(page: Page) {
-  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.switchLine('m198-inbound'));
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === 'm198-inbound', undefined, { timeout: 120_000 });
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await switchBusLine(page, 'm198-inbound', 120_000);
+  await waitForUnmaskedScene(page, 180_000);
   await page.evaluate(() => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__;
     api.setDistance(1500);
@@ -103,9 +94,8 @@ async function gotoWorstOverview(page: Page) {
 }
 
 async function gotoDefaultFollow(page: Page) {
-  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.switchLine('m288'));
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.lineId() === 'm288', undefined, { timeout: 120_000 });
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await switchBusLine(page, 'm288', 120_000);
+  await waitForUnmaskedScene(page, 180_000);
   await page.evaluate(() => {
     const api = window.__CARRICK_BUS_SIM_AUDIT__;
     api.setDistance(0);
@@ -175,8 +165,8 @@ test('the merged shell cuts bus draw units and keeps every moving part', async (
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
   // The audit hook is attached in mount(), after the async line load, so a fresh page can
   // report running first; the first load() waits for it and this reload must too.
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, { timeout: 180_000 });
+  await waitForBusAudit(page, 60_000);
+  await waitForUnmaskedScene(page, 180_000);
   await setQuality(page, 'high');
   await gotoDefaultFollow(page);
   const proceduralHigh = await read(page);

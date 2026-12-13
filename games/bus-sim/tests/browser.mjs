@@ -12,8 +12,8 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 mkdirSync(resolve('test-results'), { recursive: true });
 try {
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), { timeout: 30000 });
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, { timeout: 30000 });
+  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), undefined, { timeout: 30000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, undefined, { timeout: 30000 });
   assert(await page.title() === 'Carrick Bus Sim · 深圳 M288', 'Wrong page title');
   assert(await page.locator('#station-list li').count() === 31, 'Expected 31 stations');
   assert((await page.locator('[data-bus="current"]').textContent()).includes('坂田旭景佳园总站'), 'Wrong initial station');
@@ -112,7 +112,7 @@ try {
   assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().mode) === 'auto', 'Auto mode did not resume');
   // Quality switch is immediate and persisted.
   await page.locator('[data-bus-quality]').selectOption('medium');
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().quality === 'medium', { timeout: 15000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().quality === 'medium', undefined, { timeout: 15000 });
   // Auto stop: advance until a station door opens, then verify the interlock blocks movement.
   await page.locator('[data-bus="reset"]').click();
   await page.locator('[data-bus="toggle"]').click();
@@ -125,16 +125,16 @@ try {
   assert((await page.locator('[data-bus="dock"]').textContent()).includes('停站完成'), 'Missing docking prompt');
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.advance(10));
   assert(await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState().doors.state === 'closed'), 'Doors did not close');
-  await page.screenshot({ path: resolve('test-results/bus-sim-follow.png'), fullPage: true });
+  if (process.env.CG_EVIDENCE === '1') await page.screenshot({ path: resolve('test-results/bus-sim-follow.png'), fullPage: true });
   await page.locator('[data-bus="reset"]').click();
   state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());
   assert(state.travelledMeters === 0 && state.currentStop.sequence === 1, 'Reset did not restore the route');
   await page.locator('[data-bus-view="overview"]').click();
-  await page.screenshot({ path: resolve('test-results/bus-sim-overview.png'), fullPage: true });
+  if (process.env.CG_EVIDENCE === '1') await page.screenshot({ path: resolve('test-results/bus-sim-overview.png'), fullPage: true });
   await page.locator('[data-bus-view="follow"]').click();
   await page.locator('[data-bus="toggle"]').click();
   await page.evaluate(() => window.__CARRICK_BUS_SIM__.step(7200));
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, { timeout: 30000 });
+  await page.waitForFunction(() => window.__CARRICK_BUS_SIM__.getState().loadedChunks.length > 0, undefined, { timeout: 30000 });
   state = await page.evaluate(() => window.__CARRICK_BUS_SIM__.getState());
   assert(state.finished && state.currentStop.sequence === 31, 'Bus did not complete all 31 stops');
   assert(state.loadedChunks.length <= 9, 'Loaded chunk set is not bounded');

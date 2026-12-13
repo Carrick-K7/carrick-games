@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bootDriving as boot, captureEvidence, enterDrive, placeBus as place, switchBusLine } from './bus-browser';
 
 /**
- * W59 第一件 acceptance: the HUD shows the OSM road name at the bus's real mileage,
+ * W59 第一件 acceptance: the diagnostic layer tracks the OSM road name at the bus's real mileage,
  * on every line and both directions, after switching and while driving manually.
  * The expectation is read from the same frozen pack the runtime loads, so a data or
  * lookup regression fails without a golden list of names.
@@ -67,27 +68,10 @@ declare global {
   interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi }
 }
 
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-  await drive(page);
-}
-
-async function drive(page: import('@playwright/test').Page) {
-  const start = page.locator('[data-bus="line-start"]');
-  if (await start.isVisible()) {
-    await start.click();
-    await page.waitForTimeout(450);
-  }
-}
-
 async function switchLine(page: import('@playwright/test').Page, id: string) {
-  await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
-  await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
+  await switchBusLine(page, id, 90_000);
   await page.waitForFunction(() => Boolean(document.querySelector('[data-bus="road"]')?.textContent), undefined, { timeout: 30_000 });
-  await drive(page);
+  await enterDrive(page);
 }
 
 async function roadHud(page: import('@playwright/test').Page) {
@@ -105,11 +89,6 @@ async function roadHud(page: import('@playwright/test').Page) {
   });
 }
 
-async function place(page: import('@playwright/test').Page, distance: number) {
-  await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), distance);
-  await page.waitForTimeout(350);
-}
-
 test('W59 road name follows mileage on all six line/direction combinations', async ({ page }) => {
   test.setTimeout(300_000);
   await boot(page);
@@ -124,7 +103,7 @@ test('W59 road name follows mileage on all six line/direction combinations', asy
       const expected = lookup(line, distance);
       expect(hud.text, `${line} @${distance} m HUD road`).toBe(expected.name);
       expect(hud.wayId, `${line} @${distance} m HUD wayId`).toBe(expected.wayId);
-      expect(hud.insideBar, `${line} road name stays in the HUD card`).toBe(true);
+      expect(hud.insideBar, `${line} road name stays in the diagnostic layer`).toBe(true);
       expect(hud.hudOverflow, `${line} HUD must not overflow`).toBeLessThanOrEqual(1);
       samples.push({ line, distance, expected: expected.name ?? '', actual: hud.text, wayId: hud.wayId });
     }
@@ -181,24 +160,25 @@ test('W59 direction switch and manual driving keep the road name exact', async (
     expect(hud.text, `manual @${state.distance.toFixed(1)} m`).toBe(expected.name);
     expect(hud.wayId, `manual @${state.distance.toFixed(1)} m wayId`).toBe(expected.wayId);
   }
-  await page.screenshot({ path: join(evidenceDir, 'road-name-manual-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'road-name-manual-1280.png') });
 });
 
-test('W59 HUD road name screenshot at desktop and phone width', async ({ page }) => {
+test('W59 road diagnostics and visible driving HUD at desktop and phone width', async ({ page }) => {
   await boot(page);
   await switchLine(page, 'm288');
-  // 坂雪岗大道 is the long primary corridor at the start of M288; the screenshot must
-  // be readable evidence, so place the bus well inside the span with a stop nearby.
+  // 坂雪岗大道 is the long primary corridor at the start of M288; the name is diagnostic data.
+  // Place the bus well inside the span with a stop nearby.
   const pack = packs.get('m288')!;
   const span = pack.spans.find(item => item.name === '坂雪岗大道' && item.endM - item.startM > 300) ?? namedSample('m288');
   const distance = Math.round(span.startM + (span.endM - span.startM) * 0.5);
   for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
     await place(page, distance);
     const hud = await roadHud(page);
+    await expect(page.locator('[data-im="next"]')).toBeVisible();
+    await expect(page.locator('[data-im="speed"]')).toBeVisible();
     expect(hud.text, `${name}px road name`).toBe(span.name);
     expect(hud.fontSize, `${name}px road name font`).toBeGreaterThanOrEqual(11);
-    await page.screenshot({ path: join(evidenceDir, `road-name-hud-${name}.png`) });
+    if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `road-name-hud-${name}.png`) });
   }
 });

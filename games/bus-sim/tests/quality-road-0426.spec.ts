@@ -1,19 +1,5 @@
 import { expect, test } from '@playwright/test';
-
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-}
-
-async function drive(page: import('@playwright/test').Page) {
-  const start = page.locator('[data-bus="line-start"]');
-  if (await start.isVisible()) {
-    await start.click();
-    await page.waitForTimeout(450);
-  }
-}
+import { bootBus as boot, enterDrive as drive, waitForBusAudit } from './bus-browser';
 
 test('road-name data keeps the unnamed fallback at 1280 and 390', async ({ page }) => {
   test.setTimeout(120_000);
@@ -40,7 +26,7 @@ test('a manual quality choice is remembered across reloads', async ({ page }) =>
   await page.locator('[data-bus="line-settings"]').click();
   await expect(page.locator('[data-bus="settings-page"]')).toBeVisible();
   await page.locator('[data-bus-quality-option="ultra"]').click();
-  await page.waitForTimeout(500);
+  await expect(page.locator('[data-bus-quality-option="ultra"]')).toHaveAttribute('aria-pressed', 'true');
   const stored = await page.evaluate(() => ({
     value: localStorage.getItem('ds-bus-quality'),
     user: localStorage.getItem('ds-bus-quality-user'),
@@ -50,7 +36,7 @@ test('a manual quality choice is remembered across reloads', async ({ page }) =>
   expect(stored.user, 'a manual choice is marked as user-selected').toBe('1');
   await page.reload();
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForTimeout(1500);
+  await waitForBusAudit(page, 45_000);
   const afterReload = await page.evaluate(() => (document.querySelector('[data-bus-quality]') as HTMLSelectElement).value);
   expect(afterReload, 'the remembered choice survives a reload').toBe('ultra');
 });

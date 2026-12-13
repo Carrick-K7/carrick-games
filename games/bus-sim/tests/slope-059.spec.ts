@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { bootDriving as boot, captureEvidence, placeBus as place, switchDrivingLine as switchLine } from './bus-browser';
 import type { BusSlope } from '../src/data';
 import { formatSlope } from '../src/slope';
 
 /**
- * W59 第三件 acceptance: the HUD shows the DEM-derived grade at the bus mileage on all
+ * W59 第三件 acceptance: the diagnostic layer tracks the DEM-derived grade at the bus mileage on all
  * six lines and both viewport widths, labelled with the Copernicus DSM source. This is
  * display-only — no physics reads the slope.
  */
@@ -16,44 +17,7 @@ const registry = read('public/packs/lines.json') as { lines: { id: string; manif
 const packs = new Map<string, BusSlope>();
 for (const line of registry.lines) packs.set(line.id, read(`public/packs/${line.id}-slope.json`));
 
-interface AuditApi {
-  lineId(): string;
-  switchLine(id: string): string;
-  setDistance(distance: number): unknown;
-  getState(): { distance: number; speedKmh: number };
-  diagnostics(): { line?: string; camera?: { distanceToBusMeters: number } };
-}
-declare global {
-  interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi }
-}
-
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-  await drive(page);
-}
-
-async function drive(page: import('@playwright/test').Page) {
-  const start = page.locator('[data-bus="line-start"]');
-  if (await start.isVisible()) {
-    await start.click();
-    await page.waitForTimeout(450);
-  }
-}
-
-async function switchLine(page: import('@playwright/test').Page, id: string) {
-  await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
-  await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
-  await page.waitForTimeout(400);
-  await drive(page);
-}
-
-async function place(page: import('@playwright/test').Page, distance: number) {
-  await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), distance);
-  await page.waitForTimeout(350);
-}
+declare const window: { __CARRICK_BUS_SIM_AUDIT__: { getState(): { distance: number; speedKmh: number } } };
 
 async function slopeHud(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
@@ -81,7 +45,7 @@ function expectedAt(line: string, distance: number) {
   return { index, display: pack.displayPercent[index], raw: pack.raw[index], smooth: pack.smooth[index] };
 }
 
-test('W59 slope HUD follows the DEM profile on all six line/direction combinations', async ({ page }) => {
+test('W59 slope diagnostics follow the DEM profile on all six line/direction combinations', async ({ page }) => {
   test.setTimeout(300_000);
   await boot(page);
   const samples: Array<{ line: string; distance: number; expected: string; actual: string }> = [];
@@ -99,7 +63,7 @@ test('W59 slope HUD follows the DEM profile on all six line/direction combinatio
       const hud = await slopeHud(page);
       const state = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState());
       const expected = expectedAt(line, state.distance);
-      expect(hud.hidden, `${line} slope visible`).toBe(false);
+      expect(hud.hidden, `${line} diagnostic slope populated`).toBe(false);
       expect(hud.text, `${line} @${state.distance.toFixed(0)} m slope`).toBe(`坡度 ${formatSlope(expected.display)}`);
       expect(hud.title, `${line} source title`).toContain('Copernicus DEM 30m (DSM)');
       expect(hud.title, `${line} non-measured disclaimer`).toContain('非实测纵断面');
@@ -109,19 +73,19 @@ test('W59 slope HUD follows the DEM profile on all six line/direction combinatio
       expect(hud.hudOverflow, `${line} HUD overflow`).toBeLessThanOrEqual(1);
       expect(hud.note, `${line} attribution note`).toContain('Copernicus DEM 30m (DSM)');
       expect(hud.note).toContain('由 DEM 推算，非实测纵断面');
-      samples.push({ line, distance: Math.round(state.distance), expected: hud.text, actual: hud.text });
+      samples.push({ line, distance: Math.round(state.distance), expected: `坡度 ${formatSlope(expected.display)}`, actual: hud.text });
     }
   }
   expect(samples.length).toBe(18);
   writeFileSync(join(evidenceDir, 'slope-samples.json'), JSON.stringify(samples, null, 2));
 });
 
-test('W59 slope screenshot at desktop and phone width', async ({ page }) => {
+test('W59 slope data and visible driving HUD at desktop and phone width', async ({ page }) => {
   test.setTimeout(180_000);
   await boot(page);
   await switchLine(page, 'm198');
   const pack = packs.get('m198')!;
-  // Prefer a visible nonzero grade so the screenshot proves the value, not just the row.
+  // Use a nonzero grade so the data check rules out an empty or default reading.
   let best = { index: 0, value: 0 };
   for (let index = 0; index < pack.samples; index++) {
     const value = Math.abs(pack.displayPercent[index]);
@@ -131,13 +95,14 @@ test('W59 slope screenshot at desktop and phone width', async ({ page }) => {
   const distance = best.index * pack.spacingM;
   for (const [width, height, name] of [[1280, 800, '1280'], [390, 844, '390']] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
     await place(page, distance);
+    await expect(page.locator('[data-im="next"]')).toBeVisible();
+    await expect(page.locator('[data-im="speed"]')).toBeVisible();
     const hud = await slopeHud(page);
     const state = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.getState());
     const expected = packs.get('m198')!.displayPercent[Math.round(state.distance / 10)];
     expect(hud.text, `${name}px slope @${state.distance.toFixed(0)} m`).toBe(`坡度 ${formatSlope(expected)}`);
     expect(hud.note).toContain('Copernicus DEM 30m (DSM)');
-    await page.screenshot({ path: join(evidenceDir, `slope-hud-${name}.png`) });
+    if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `slope-hud-${name}.png`) });
   }
 });

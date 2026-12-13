@@ -146,8 +146,7 @@ For the complete local build and browser checks:
 npm run typecheck
 npm run test:unit
 npm run test:release
-npm run build
-npm run test:e2e
+npm run test:e2e  # Includes build and test:preview
 ```
 
 Playwright uses the built preview at `http://localhost:8080`; install its browsers when needed with `npx playwright install chromium webkit`. For manual preview after building, run `npm run preview -- --host 127.0.0.1 --port 8080`.
@@ -156,13 +155,15 @@ Focused iteration can use `npm run typecheck -- snake` and `npm run build:game -
 
 ## Deployment and Operations
 
-One `.github/workflows/deploy.yml` DAG checks pull requests and plans independent publications on `main`. In steady state, each game candidate is tested with a **pinned published shell**; a shell candidate is tested with **pinned published games**. An unrelated game's failure does not block an independent game release. Docs/test-only changes do not themselves publish runtime artifacts; pending, unhandled runtime changes are still evaluated separately.
+The `.github/workflows/deploy.yml` entry checks pull requests and plans independent releases on `main`. Source checks run once for matching inputs, using the selected components and their declared libraries. Small targets run inline; larger suites split whole files across single-worker machines. Playwright's actual results must cover the collected inventory. Use `CG_EVIDENCE=1` for optional evidence frames and `CG_TRACE=1` for failure traces.
+
+Each game candidate is tested with a **pinned published shell**; the shell candidate is tested with **pinned published games**. Components collect results independently. A successful exact-SHA main run and matching release plan are required before the separate publisher can act. Documentation/test changes alone do not create releases; unhandled runtime changes are checked independently.
 
 The first migration is a special full-suite gate: seed all tested game identities first, then activate the modern shell last. Repeated bootstrap attempts reuse unchanged, already-seeded identities. This bootstrap still requires full typecheck, unit tests, build and all E2E before an application commit, followed by exact-SHA Actions monitoring and public smoke tests.
 
 The private `Carrick-K7/carrick-ops` repository owns the restricted publisher, Caddy mounts, rollback wrappers and read-only doctor. Publication validates complete immutable inventories and promotes only one target under generation/sequence/counterpart fences. It never restores a whole catalog over another game's release. All immutable releases are retained—no automatic garbage collection; monitor disk and inodes.
 
-Delisting is a catalog operation, not a new game build. The repository owner can explicitly dispatch the existing workflow on `main` with `game_ids` (space/comma-separated IDs); it reuses the restricted publisher without installing dependencies or building games. The tool chooses fencing values, reports each target's result and stops on uncertainty. Ordinary CI cannot re-list an intentionally delisted game; restoration requires an explicit activation of a retained version/SHA. Existing browser resources remain available. A failed or partial operation is not reported as complete. Old workflow runs cannot be rerun to acquire new fences; inspect the result, then issue a new dispatch for a new intent.
+Delisting is an explicitly authorized operation on the publication host, not a new game build or a GitHub Actions command. Ordinary CI cannot re-list intentionally delisted games. Restoration requires an explicit activation of a retained version and revision. Existing browser resources remain available.
 
 The first cutover pins one validated copy of the in-service legacy release so existing `/assets/`, `/cs/`, `/gacha/`, `/fonts/` and `/brand/` URLs keep serving those bytes. Missing pinned resources return 404, not modern files or SPA HTML. Prior modern immutable URLs also remain reachable. Rollbacks must use the ops wrappers, never a manual symlink switch.
 

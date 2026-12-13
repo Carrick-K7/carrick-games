@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseVillaTier, classifyVillaInputs } from './villaBrowserPolicy.mjs';
+import { chooseVillaTier, classifyVillaInputs, preparedVillaScope } from './villaBrowserPolicy.mjs';
 
 const base='a'.repeat(40), head='b'.repeat(40);
 const reason=(p:string)=>`pending:runtime:villa:games/villa/${p}`;
@@ -34,6 +34,27 @@ describe('Villa browser coverage is narrowed only by proven leaf inputs',()=>{
     const a=candidate();for(const patch of [{head:base},{head:''},{paired:false},{attempt:2},{cleanBeforeChange:false}]) expect(chooseVillaTier({...a,...patch}).tier).toBe('full');
     for(const patch of [{full:true},{bootstrap:true},{sourceOnly:true},{mode:'unknown'},{targets:[]},{targets:[{...a.plan.targets[0],error:'stale'}]}]) expect(chooseVillaTier({...a,plan:{...a.plan,...patch}}).tier).toBe('full');
     a.plan.snapshot.catalog.games[0].revision=head;expect(chooseVillaTier(a).tier).toBe('full');
+  });
+  it('uses the prepared checkout and preview, not a stale Actions job name', () => {
+    const { plan } = candidate([reason('public/cover.webp')]);
+    const shell = { revision: base, generation: 1 };
+    Object.assign(plan.snapshot, { manifest: shell });
+    Object.assign(plan.snapshot.catalog, { shell, generation: 12 });
+    Object.assign(plan.targets[0], { version: next.version });
+    const current = { shell, generation: 12, games: [{ id: 'villa', version: next.version, revision: head }] };
+    const files: Record<string, unknown> = { '.ci/plan.json': plan, event: { before: base },
+      'dist/games/index.json': current, 'dist/manifest.json': shell };
+    const env = { GITHUB_WORKFLOW_REF: 'Carrick-K7/carrick-games/.github/workflows/deploy.yml@refs/heads/main',
+      GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'Carrick-K7/carrick-games', GITHUB_JOB: 'prepare', GITHUB_EVENT_PATH: 'event',
+      GITHUB_SHA: head, GITHUB_EVENT_NAME: 'push', GITHUB_RUN_ATTEMPT: '1' };
+    const io = { read: (path: string) => files[path], git: (cmd: string) => cmd === 'rev-parse' ? head : '' };
+    expect(preparedVillaScope(plan, env, io).tier).toBe('core');
+    for (const patch of [{ GITHUB_RUN_ATTEMPT: '2' }, { GITHUB_SHA: base }, { GITHUB_REPOSITORY: 'other/repo' },
+      { VILLA_FULL_REGRESSION: '1' }, { GITHUB_EVENT_NAME: 'pull_request' }, { GITHUB_WORKFLOW_REF: 'custom' }]) {
+      expect(preparedVillaScope(plan, { ...env, ...patch }, io).tier).toBe('full');
+    }
+    current.generation++;
+    expect(preparedVillaScope(plan, env, io).tier).toBe('full');
   });
   it('compares reduced proposals to full releases during rollout and at the periodic checkpoint',()=>{
     for(const g of [18,19,20,24]) expect(chooseVillaTier(candidate([reason('public/cover.webp')],g))).toMatchObject({tier:'full',proposed:'core'});

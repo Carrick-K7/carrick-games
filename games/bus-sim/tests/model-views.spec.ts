@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
+import { captureEvidence, waitForFirstRoadFrame } from './bus-browser';
 import type { OrthographicView } from '../src/model-views';
 
 /**
@@ -175,18 +176,11 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
   await page.waitForFunction(() => {
     const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__;
     return Boolean(handle?.modelAudit?.());
-  }, { timeout: 60_000 });
+  }, undefined, { timeout: 60_000 });
 
   // The 0.3.5 loading gate paints the whole scene with identity colours; wait until it has
   // lifted (firstRoadFrameAt) or the proof frames would capture that flat fake.
-  await page.waitForFunction(() => {
-    const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: {
-      loadingAudit?: () => { metrics?: { firstRoadFrameAt?: number | null } }
-    } }).__CARRICK_BUS_SIM_AUDIT__;
-    const firstRoadFrameAt = handle?.loadingAudit?.()?.metrics?.firstRoadFrameAt;
-    return Number.isFinite(firstRoadFrameAt);
-  }, { timeout: 120_000 });
-  await expect(page.locator('[data-bus="loading-mask"]')).toBeHidden();
+  await waitForFirstRoadFrame(page);
   // 0.9.x Phase 2-7: at high/ultra the GLB shell swaps in asynchronously; the proof frames must
   // not straddle that swap, or the byte-stability check below would compare two skins.
   await page.waitForFunction(() => {
@@ -334,7 +328,7 @@ test('K8 model meets W17-4 dimensions and renders top, front and side orthograph
     audit, views: evidence,
     doorOpenPixelDiff: doorDiff, closedFrameReproducibility: reproducibility,
   }, null, 2));
-  await page.screenshot({ path: join(evidenceDir, 'bus-k8-shell.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'bus-k8-shell.png') });
   expect(errors).toEqual([]);
   console.log('[model-audit] ' + JSON.stringify(audit));
 });

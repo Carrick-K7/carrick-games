@@ -1,0 +1,190 @@
+name: Verify a selected context
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      full:
+        description: Reuse this run's completed source verification
+        type: boolean
+        default: false
+      parallel:
+        description: Run source checks beside preparation for heavy targeted changes
+        type: boolean
+        default: false
+      pinned:
+        type: string
+        default: ''
+permissions:
+  contents: read
+env:
+  CI: true
+  RELEASE_SHA: ${{ github.sha }}
+  TARGET: ${{ inputs.target }}
+
+# Each call owns one target, so a failed preparation never skips sibling games.
+jobs:
+  checks:
+    if: inputs.parallel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/ci-node
+      - run: timeout -k 10 1200 node scripts/ci.mjs cell-checks "$TARGET"
+
+  prepare:
+    name: Prepare and verify inline if small
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      matrix: ${{ steps.collect.outputs.matrix }}
+      split: ${{ steps.collect.outputs.split }}
+      manifest: ${{ steps.collect.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-node
+      - if: inputs.full
+        uses: actions/download-artifact@v4
+        with:
+          name: store-all
+          path: dist
+      - if: inputs.full
+        uses: actions/download-artifact@v4
+        with:
+          name: verified-all
+          path: .ci
+      - if: inputs.pinned != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: pinned-store
+          path: .ci/pinned
+      - if: inputs.target != 'all' && !inputs.full && !inputs.parallel
+        run: timeout -k 10 1200 node scripts/ci.mjs cell-checks "$TARGET"
+      - id: collect
+        name: Freeze preview and collect actual cases
+        env:
+          CG_PINNED_DIGEST: ${{ inputs.pinned }}
+        run: timeout -k 10 2100 node scripts/ci.mjs cell-prepare "$TARGET"
+      - if: steps.collect.outputs.split == 'true' || inputs.target == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-${{ inputs.target }}
+          path: dist/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory-${{ inputs.target }}
+          path: .ci/cell-${{ inputs.target }}.json
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+      - if: steps.collect.outputs.split == 'false'
+        uses: ./.github/actions/browsers
+        timeout-minutes: 12
+        with:
+          webkit: ${{ steps.collect.outputs.webkit }}
+      - if: steps.collect.outputs.split == 'false'
+        name: Run a single slice without another machine
+        env:
+          CG_MANIFEST_DIGEST: ${{ steps.collect.outputs.manifest }}
+        run: |
+          timeout -k 10 2400 node scripts/ci.mjs cell-tests "$TARGET" 1
+          node scripts/ci.mjs cell-finalize "$TARGET"
+      - if: inputs.target == 'all' && steps.collect.outputs.split == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-all
+          path: .ci/full-verified.json
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - if: failure()
+        uses: ./.github/actions/failure-evidence
+        with:
+          label: ${{ inputs.target }}-prepare
+
+  browser:
+    name: Browser shard ${{ matrix.shard }}
+    needs: prepare
+    if: needs.prepare.outputs.split == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/ci-node
+      - uses: ./.github/actions/browsers
+        timeout-minutes: 12
+        with:
+          webkit: ${{ matrix.webkit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-${{ inputs.target }}
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: inventory-${{ inputs.target }}
+          path: .ci
+      - name: Verify exact slice and inventory
+        env:
+          CG_MANIFEST_DIGEST: ${{ needs.prepare.outputs.manifest }}
+          SHARD: ${{ matrix.shard }}
+        run: timeout -k 10 2400 node scripts/ci.mjs cell-tests "$TARGET" "$SHARD"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receipt-${{ inputs.target }}--${{ matrix.shard }}
+          path: .ci/results-${{ inputs.target }}/
+          include-hidden-files: true
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - if: failure()
+        uses: ./.github/actions/failure-evidence
+        with:
+          label: ${{ inputs.target }}-${{ matrix.shard }}
+
+  account:
+    name: Verify coverage receipts
+    needs: [checks, prepare, browser]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.split == 'true' &&
+      (needs.checks.result == 'success' || !inputs.parallel) && needs.browser.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/ci-node
+        with:
+          install: 'false'
+      - uses: actions/download-artifact@v4
+        with:
+          name: inventory-${{ inputs.target }}
+          path: .ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: receipt-${{ inputs.target }}--*
+          merge-multiple: true
+          path: .ci/results-${{ inputs.target }}
+      - env:
+          CG_MANIFEST_DIGEST: ${{ needs.prepare.outputs.manifest }}
+        run: timeout -k 10 300 node scripts/ci.mjs cell-finalize "$TARGET"
+      - if: inputs.target == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-all
+          path: .ci/full-verified.json
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 1

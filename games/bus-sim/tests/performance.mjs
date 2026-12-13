@@ -11,7 +11,7 @@ const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-
 const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
 try {
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), { timeout: 30000 });
+  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM__), undefined, { timeout: 30000 });
   await page.evaluate(level => window.__CARRICK_BUS_SIM__.setQuality(level), quality);
   const environment = await page.evaluate(() => ({ userAgent: navigator.userAgent, renderer: window.__CARRICK_BUS_SIM__.getState().graphics?.renderer ?? null, viewport: { width: innerWidth, height: innerHeight }, devicePixelRatio }));
   await page.locator('[data-bus="toggle"]').click();

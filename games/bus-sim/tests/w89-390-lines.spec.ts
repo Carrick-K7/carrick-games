@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { captureEvidence } from './bus-browser';
 import { join } from 'node:path';
 
 /**
@@ -9,7 +9,6 @@ import { join } from 'node:path';
  * screen without vertical scrolling.
  */
 const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-080-start';
-mkdirSync(evidenceDir, { recursive: true });
 
 async function boot(page: import('@playwright/test').Page) {
   await page.goto('/#/bus-sim');
@@ -69,7 +68,7 @@ for (const [width, height, name, oneScreen] of [[390, 844, '390', false], [1280,
         expect(row.fonts.route).toBe('14px');
         expect(row.fonts.meta).toBe('12px');
       }
-      await page.screenshot({ path: join(evidenceDir, `start-${name}.png`) });
+      if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `start-${name}.png`) });
     });
   });
 }

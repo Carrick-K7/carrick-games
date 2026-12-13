@@ -1,0 +1,35 @@
+name: Install browsers for the selected tests
+description: Use the locked Playwright CLI and retry installation failures only.
+inputs:
+  webkit:
+    description: Install WebKit in addition to Chromium
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "value=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.version.outputs.value }}-webkit-${{ inputs.webkit }}
+    - uses: ./.github/actions/disable-microsoft-apt-source
+    - name: Install selected engines and system libraries
+      shell: bash
+      env:
+        WEBKIT: ${{ inputs.webkit }}
+      run: |
+        engines=(chromium)
+        case "$WEBKIT" in
+          true) engines+=(webkit) ;;
+          false) ;;
+          *) exit 1 ;;
+        esac
+        for attempt in 1 2 3; do
+          if node node_modules/@playwright/test/cli.js install --with-deps "${engines[@]}"; then exit 0; fi
+          if (( attempt == 3 )); then exit 1; fi
+          echo "::warning::Playwright install attempt ${attempt} failed; retrying in 30s"
+          sleep 30
+        done

@@ -1,137 +1,81 @@
 import { test, expect } from '@playwright/test';
 import { collectErrors, selectGame, startGame, filterFavicon, canvasColorCount } from './support/gameplay';
-import { KEYBOARD_GAMES as KEYBOARD_PROFILES, CLICK_GAMES as CLICK_PROFILES, selectedProfiles } from './support/profiles';
+import { KEYBOARD_GAMES, CLICK_GAMES, selectedProfiles } from './support/profiles';
 
-// Shared browser contracts consume metadata and release URLs, never game sources.
-// A game-only job registers only its input profile and opens that release directly.
-const KEYBOARD_GAMES = selectedProfiles(KEYBOARD_PROFILES);
-const CLICK_GAMES = selectedProfiles(CLICK_PROFILES);
-const ALL_GAME_IDS = [...KEYBOARD_GAMES, ...CLICK_GAMES].map(game => game.id);
-if (!ALL_GAME_IDS.length) throw new Error('No published games selected for browser smoke coverage');
-const entryRoute = `/#/${ALL_GAME_IDS.includes('gacha') ? 'gacha' : ALL_GAME_IDS[0]}`;
+const profiles = selectedProfiles([...KEYBOARD_GAMES, ...CLICK_GAMES]);
+if (!profiles.length) throw new Error('No published games selected for browser smoke coverage');
+const entryRoute = `/#/${profiles.find(p => p.id === 'gacha')?.id ?? profiles[0].id}`;
 
-test.describe('Carrick Games - Lifecycle', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto(entryRoute);
-  });
-
-  test('all games render HD Retro layered canvas scenes', async ({ page }) => {
-    test.setTimeout(180_000); // One cold mount per published game; Armory's software-WebGL boot alone is ~20 s.
-    for (const id of ALL_GAME_IDS) {
-      await selectGame(page, id);
-      await startGame(page);
-      const renderStyle = await page.locator('#gameCanvas').evaluate((canvas: HTMLCanvasElement) => canvas.dataset.renderStyle);
-      expect(renderStyle).toBe('minimal-hd');
-      expect(await canvasColorCount(page)).toBeGreaterThanOrEqual(1);
-    }
-  });
-
-  test('all games accept real touch events without page errors', async ({ page }) => {
-    test.setTimeout(180_000); // One cold mount per published game; Armory's software-WebGL boot alone is ~20 s.
-    const { pageErrors } = await collectErrors(page);
-    for (const id of ALL_GAME_IDS) {
-      await selectGame(page, id);
-      await startGame(page);
-      await page.locator('#gameCanvas').evaluate((canvas: HTMLCanvasElement) => {
-        const rect = canvas.getBoundingClientRect();
-        const touch = new Touch({
-          identifier: 1,
-          target: canvas,
-          clientX: rect.left + rect.width / 2,
-          clientY: rect.top + rect.height / 2,
-          radiusX: 2,
-          radiusY: 2,
-        });
-        canvas.dispatchEvent(new TouchEvent('touchstart', {
-          bubbles: true,
-          cancelable: true,
-          touches: [touch],
-          targetTouches: [touch],
-          changedTouches: [touch],
-        }));
-        canvas.dispatchEvent(new TouchEvent('touchend', {
-          bubbles: true,
-          cancelable: true,
-          touches: [],
-          targetTouches: [],
-          changedTouches: [touch],
-        }));
-      });
-    }
+// Exercise repeated switches in one document. Read the frame before the touch,
+// without doing a second cold traversal of the same catalog. Native taps and
+// multi-touch behavior are tested separately; these events are synthetic.
+test('each selected game renders and accepts a synthetic touch across switches', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { pageErrors } = await collectErrors(page);
+  await page.goto(entryRoute);
+  const canvas = page.locator('#gameCanvas');
+  for (const { id } of profiles) await test.step(id, async () => {
+    await selectGame(page, id);
+    await startGame(page);
+    await expect(canvas).toHaveAttribute('data-render-style', 'minimal-hd');
+    expect(await canvasColorCount(page)).toBeGreaterThanOrEqual(1);
+    await canvas.evaluate((element: HTMLCanvasElement) => {
+      const rect = element.getBoundingClientRect();
+      const touch = new Touch({ identifier: 1, target: element, clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2, radiusX: 2, radiusY: 2 });
+      for (const type of ['touchstart', 'touchend']) {
+        const touches = type === 'touchstart' ? [touch] : [];
+        element.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+          touches, targetTouches: touches, changedTouches: [touch] }));
+      }
+    });
     expect(pageErrors).toEqual([]);
   });
+  expect(pageErrors).toEqual([]);
 });
 
-test.describe('Keyboard Games - Smoke', () => {
-  test.beforeEach(async ({ page }) => {
+const extraKeys: Record<string, string[]> = { wordle: [...'apple'], sudoku: ['1', '2'], texashold: ['c', 'f'] };
+for (const profile of profiles) {
+  test(`${profile.id}: handles its configured keyboard and pointer input`, async ({ page }) => {
+    if (profile.id === 'villa') test.setTimeout(60_000);
+    if (profile.id === 'armory') test.setTimeout(90_000);
+    const { consoleErrors, pageErrors } = await collectErrors(page);
     await page.goto(entryRoute);
-  });
-
-  for (const profile of KEYBOARD_GAMES) {
-    test(`${profile.id}: starts and handles keyboard without errors`, async ({ page }) => {
-      if (profile.id === 'villa') test.setTimeout(60_000); // Cold software WebGL + fourteen real key gestures.
-      if (profile.id === 'armory') test.setTimeout(90_000); // Cold software WebGL boot plus fourteen real key gestures.
-      const { consoleErrors, pageErrors } = await collectErrors(page);
-      await selectGame(page, profile.id);
-      await startGame(page);
-      for (const key of (profile.keys || [])) {
-        await page.keyboard.press(key);
-        await page.waitForTimeout(150);
-      }
-      await page.waitForTimeout(profile.delayMs || 1500);
-      expect(filterFavicon(consoleErrors)).toHaveLength(0);
-      expect(pageErrors).toHaveLength(0);
+    await selectGame(page, profile.id);
+    await startGame(page);
+    const canvas = page.locator('#gameCanvas');
+    await expect(canvas).toBeVisible();
+    const counts = await page.evaluateHandle(() => {
+      const seen = { keys: 0, clicks: 0 };
+      window.addEventListener('keydown', e => { if (e.isTrusted) seen.keys++; }, true);
+      window.addEventListener('pointerdown', e => { if (e.isTrusted) seen.clicks++; }, true);
+      return seen;
     });
-  }
-});
-
-test.describe('Click Games - Smoke', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto(entryRoute);
+    const keys = [...(profile.keys ?? []), ...(extraKeys[profile.id] ?? [])];
+    const clicks = profile.clicks ?? (keys.length ? 0 : 1);
+    for (let i = 0; i < clicks; i++) {
+      const box = await canvas.boundingBox();
+      if (!box) throw new Error(`${profile.id}: no playable canvas`);
+      await page.mouse.click(box.x + box.width * (0.3 + (i % 3) * 0.2), box.y + box.height * (0.3 + (i % 2) * 0.3));
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    if (profile.ready) {
+      await expect(page.locator(profile.ready)).toBeVisible();
+      await canvas.focus();
+    }
+    for (const [index, key] of keys.entries()) {
+      await page.keyboard.press(key);
+      if (index === 0 && profile.afterFirstKey) await expect(page.locator(profile.afterFirstKey)).toBeVisible();
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    // This is an explicit observation window for delayed failures, not a readiness delay.
+    if (profile.delayMs) await page.waitForTimeout(profile.delayMs);
+    const seen = await counts.jsonValue();
+    expect(seen.keys).toBeGreaterThanOrEqual(keys.length);
+    expect(seen.clicks).toBeGreaterThanOrEqual(clicks);
+    await expect(canvas).toHaveAttribute('data-game-id', profile.id);
+    await expect(canvas).toHaveAttribute('data-game-running', 'true');
+    expect(filterFavicon(consoleErrors)).toEqual([]);
+    expect(pageErrors).toEqual([]);
   });
-
-  for (const profile of CLICK_GAMES) {
-    test(`${profile.id}: starts and handles clicks without errors`, async ({ page }) => {
-      const { consoleErrors, pageErrors } = await collectErrors(page);
-      await selectGame(page, profile.id);
-      await startGame(page);
-      const canvas = page.locator('#gameCanvas');
-      await expect(canvas).toBeVisible();
-      const clicks = profile.clicks || 1;
-      for (let i = 0; i < clicks; i++) {
-        // Click different positions to increase coverage.
-        const box = await canvas.boundingBox();
-        if (box) {
-          const offsetX = box.width * (0.3 + (i % 3) * 0.2);
-          const offsetY = box.height * (0.3 + (i % 2) * 0.3);
-          await page.mouse.click(box.x + offsetX, box.y + offsetY);
-        } else {
-          await canvas.click();
-        }
-        await page.waitForTimeout(300);
-      }
-      // Wordle and Sudoku also benefit from keyboard input.
-      if (profile.id === 'wordle') {
-        await page.keyboard.press('a');
-        await page.keyboard.press('p');
-        await page.keyboard.press('p');
-        await page.keyboard.press('l');
-        await page.keyboard.press('e');
-        await page.waitForTimeout(200);
-      }
-      if (profile.id === 'sudoku') {
-        await page.keyboard.press('1');
-        await page.keyboard.press('2');
-        await page.waitForTimeout(200);
-      }
-      if (profile.id === 'texashold') {
-        await page.keyboard.press('c');
-        await page.keyboard.press('f');
-        await page.waitForTimeout(200);
-      }
-      await page.waitForTimeout(profile.delayMs || 1000);
-      expect(filterFavicon(consoleErrors)).toHaveLength(0);
-      expect(pageErrors).toHaveLength(0);
-    });
-  }
-});
+}

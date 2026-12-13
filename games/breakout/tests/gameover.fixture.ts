@@ -1,9 +1,10 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, type GameProfile } from '../../../tests/support/gameover';
 
-async function suicideBreakout(page: Page) {
-  // Do nothing, ball drops
-  await page.waitForTimeout(6000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'breakout', suicide: suicideBreakout, timeout: 15000 };
+// The opening ball breaks one brick and misses the stationary paddle.
+export const gameoverProfile: GameProfile = {
+  id: 'breakout', timeout: 15_000, expectScore: true, tone: 'danger', score: 10,
+  async afterRestart(page) {
+    expect((await frameLabels(page)).map(label => label.text)).toContainEqual(expect.stringMatching(/^(BRICKS|砖块) 24$/));
+  },
+};

@@ -85,7 +85,7 @@ function testPath(path) {
 
 function verificationPath(path) {
   return testPath(path)
-    || ['scripts/check.mjs', 'scripts/ci.mjs', 'scripts/affected.mjs', 'scripts/release-store.mjs'].includes(path)
+    || ['scripts/check.mjs', 'scripts/ci.mjs', 'scripts/ci-browser.mjs', 'scripts/affected.mjs', 'scripts/release-store.mjs'].includes(path)
     || path.startsWith('.github/');
 }
 
@@ -94,10 +94,38 @@ function verificationPath(path) {
 // sending that PR through every game's full suite cannot exercise the change
 // further. Keep this PR-only and narrow: main and every other verification path
 // still require the shared full gate.
-const PR_SELECTION_CONTRACT_PATHS = new Set(['scripts/affected.mjs', 'scripts/ci.mjs']);
+const PR_SELECTION_CONTRACT_PATHS = new Set(['scripts/affected.mjs']);
 function prSelectionContractPath(path) {
   return PR_SELECTION_CONTRACT_PATHS.has(path)
     || /^tests\/release\/[^/]+\.test\.mjs$/.test(path);
+}
+
+// Only in-place edits to the installer itself qualify. Workflow topology, a
+// removed action and mixed input changes all retain conservative fan-out.
+export function installerOnly(paths, status) {
+  return paths.length > 0 && paths.every(path => [
+    '.github/actions/browsers/action.yml', '.github/actions/disable-microsoft-apt-source/action.yml',
+  ].includes(path) && status.includes(`M\t${path}`));
+}
+
+// Some documentation is an executable test input. These checks augment (never
+// replace) the target selection, including outstanding work on a docs-only push.
+export function dataChecks(paths, targets = []) {
+  const checks = [];
+  // A later docs push must not bypass a failed inventory check for pending
+  // metadata. Only the owning target's runtime reason matters, never old tests.
+  const pendingInventory = targets.some(({ id, runtime, reasons, baseline }) => {
+    const path = id === 'shell' ? 'apps/shell/index.html' : `games/${id}/game.json`;
+    return runtime && (baseline === null || reasons.includes(`pending:runtime:${id}:${path}`));
+  });
+  if (pendingInventory || paths.some(path => path === 'README.md' || path === 'apps/shell/index.html' || /^games\/[^/]+\/game\.json$/.test(path))) {
+    checks.push('tests/unit/workspace-inventory.test.ts');
+  }
+  if (paths.some(path => /^docs\/bus-map-audit\/[^/]+\.json$/.test(path))) {
+    checks.push('games/bus-sim/tests/map-audit-gate.test.ts');
+  }
+  if (paths.includes('games/bus-sim/scripts/k8-shell/README.md')) checks.push('games/bus-sim/tests/k8-shell-sums.test.ts');
+  return checks;
 }
 
 // Developer tooling that neither the build nor any test consumes. Its only output
@@ -292,7 +320,7 @@ export function classifyProfileDiff(diff) {
     if (!/^[+-]/.test(line) || /^(?:\+\+|---)/.test(line)) continue;
     const text = line.slice(1).trim();
     if (!text) continue;
-    const match = /^\{\s*id:\s*'([a-z0-9]+(?:-[a-z0-9]+)*)',/.exec(text);
+    const match = /^\{\s*id:\s*'([a-z0-9]+(?:-[a-z0-9]+)*)',\s*(?:keys:\s*\[(?:'[^'\n]*'(?:,\s*'[^'\n]*')*)?\]|clicks:\s*\d+)(?:,\s*delayMs:\s*\d+)?\s*\},?$/.exec(text);
     if (!match) return null;
     ids.add(match[1]);
   }

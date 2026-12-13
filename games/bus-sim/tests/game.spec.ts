@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
+import { captureEvidence, waitForBusAudit } from './bus-browser';
 
 async function waitForMovement(page: import('@playwright/test').Page) {
   // The pause overlay may only show after the bus has moved (0.4.18 semantics); 0.8.1
@@ -66,8 +67,10 @@ test('Carrick Bus Sim release loads frozen packs and usable native controls', as
   await expect(page.locator('[data-bus="dock"]')).toContainText('已暂停');
   await page.locator('[data-bus="resume"]').click();
   await expect(page.locator('[data-bus="pause-overlay"]')).toBeHidden();
-  for (const view of ['street', 'overview', 'follow'] as const) {
-    await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setView(value), view);
+  // Exercise the game-owned shortcuts after the line has finished loading.
+  await page.locator('#gameCanvas').focus();
+  for (const [key, view] of [['2', 'street'], ['3', 'overview'], ['1', 'follow']] as const) {
+    await page.keyboard.press(key);
     await expect(page.locator(`[data-bus-view="${view}"]`)).toHaveAttribute('aria-pressed', 'true');
   }
   await page.keyboard.press('r');
@@ -197,7 +200,7 @@ for (const line of COMBOS) {
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 60_000 });
     await expect(page.locator('[data-bus="current"]')).toContainText(line.firstStop, { timeout: 60_000 });
     await expect(page.locator('[data-bus="next"]')).not.toHaveText(line.firstStop);
-    await page.waitForFunction(() => Boolean((window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: unknown }).__CARRICK_BUS_SIM_AUDIT__), { timeout: 60_000 });
+    await waitForBusAudit(page, 60_000);
     const lineId = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.lineId());
     expect(lineId).toBe(line.id);
     const surfaces = await page.evaluate(() => (window as unknown as LineAudit).__CARRICK_BUS_SIM_AUDIT__!.surfaceAudit());
@@ -247,7 +250,7 @@ test('Carrick Bus Sim switches lines only through 返回开始界面', async ({ 
 type CameraAudit = {
   __CARRICK_BUS_SIM_AUDIT__?: {
     diagnostics: () => { camera?: { view: string; frameDeltaSeconds: number; distanceToBusMeters: number; position: [number, number, number] } }
-    getState?: () => { distance: number; speedKmh: number }
+    getState?: () => { distance: number; speedKmh: number; clockSeconds: number }
   }
 }
 
@@ -258,11 +261,17 @@ test('Carrick Bus Sim chase camera keeps up with the bus at shell frame rates', 
   await expect(page.locator('[data-bus="current"]')).toContainText('坂田旭景佳园总站', { timeout: 45_000 });
   await page.locator('[data-bus="line-start"]').click();
   // 0.4.0's shell path passed dt=0 to the chase smoothing, so on this SwiftShader
-  // renderer the camera sat ~95 m behind the bus after 60 s. 15 s of auto driving
-  // is enough to fail that regression long before the bus reaches the first stop.
-  await page.waitForTimeout(15_000);
-  const camera = await page.evaluate(() => (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.diagnostics().camera ?? null);
-  const state = await page.evaluate(() => (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.getState?.() ?? null);
+  // renderer the camera sat ~95 m behind the bus after 60 s. Wait for 15 s of
+  // actual automatic driving, not host time: update() caps each step at 0.1 s.
+  // Do not advance the simulation manually or wait until the distance passes.
+  await page.waitForFunction(() => {
+    const state = (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__?.getState?.();
+    return !!state && state.clockSeconds >= 15;
+  });
+  const { state, camera } = await page.evaluate(() => {
+    const api = (window as unknown as CameraAudit).__CARRICK_BUS_SIM_AUDIT__!;
+    return { state: api.getState?.(), camera: api.diagnostics().camera ?? null };
+  });
   expect(state?.distance, `bus only moved ${state?.distance} m`).toBeGreaterThan(40);
   expect(camera, 'scene diagnostics must expose the chase camera').not.toBeNull();
   expect(camera!.view).toBe('follow');
@@ -381,7 +390,7 @@ test('K8 lamps follow the driving state and the doors stay on the right side', a
       brake: { whileBraking: braking?.brake, afterRelease: released?.brake, brakeIntensity: braking?.intensity.brake, positionIntensity: braking?.intensity.position },
       doorSides,
     }, null, 2));
-    await page.screenshot({ path: join(evidenceDir, 'production-042-lights.png') });
+    if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'production-042-lights.png') });
   }
   expect(errors).toEqual([]);
 });

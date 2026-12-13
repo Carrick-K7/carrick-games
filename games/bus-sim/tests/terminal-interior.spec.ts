@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { builtCatalog } from '../../../tests/support/releases';
+import { captureEvidence, waitForFirstRoadFrame } from './bus-browser';
 
 /**
  * 0.4.5 gate: 皇庭广场 架空层公交场站 (M198 回程首站) and the cabin interior.
@@ -62,6 +63,8 @@ interface FacadeAudit {
 interface TerminalShot { view: string; dataUrl: string; width: number; height: number }
 
 interface BusAuditHandle {
+  setView: (view: 'follow' | 'street' | 'overview') => unknown;
+  switchLine: (id: string) => string;
   terminalAudit: () => TerminalAudit | null;
   terminalFacadeAudit: () => FacadeAudit | null;
   interiorAudit: () => InteriorAudit;
@@ -81,7 +84,7 @@ async function waitForAudit(page: import('@playwright/test').Page) {
   await page.waitForFunction(() => {
     const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: BusAuditHandle }).__CARRICK_BUS_SIM_AUDIT__;
     return Boolean(handle?.terminalAudit && handle?.interiorAudit);
-  }, { timeout: 90_000 });
+  }, undefined, { timeout: 90_000 });
 }
 
 function saveDataUrl(dir: string, name: string, dataUrl: string) {
@@ -102,11 +105,7 @@ test('0.4.5/0.4.18 皇庭广场架空层场站（结构线）+ 车厢内饰', as
   await page.goto('/#/bus-sim');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
   await waitForAudit(page);
-  await page.waitForFunction(() => {
-    const handle = (window as unknown as { __CARRICK_BUS_SIM_AUDIT__?: { loadingAudit?: () => { metrics?: { firstRoadFrameAt?: number | null } } } }).__CARRICK_BUS_SIM_AUDIT__;
-    return Number.isFinite(handle?.loadingAudit?.()?.metrics?.firstRoadFrameAt);
-  }, { timeout: 120_000 });
-  await expect(page.locator('[data-bus="loading-mask"]')).toBeHidden();
+  await waitForFirstRoadFrame(page);
 
   // M288 (and every non-terminal line) must not build the terminal.
   const defaultTerminal = await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__.terminalAudit());
@@ -178,24 +177,21 @@ test('0.4.5/0.4.18 皇庭广场架空层场站（结构线）+ 车厢内饰', as
   expect(terminalEntry.view).toBe('entry');
   expect(terminalTop.dataUrl.startsWith('data:image/png;base64,')).toBe(true);
 
-  // Evidence: the bus at the terminal, a wider street view, the door-open side frame
-  // and the isolated cabin render.
-  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setView('follow'));
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: join(evidenceDir, 'terminal-follow.png') });
-  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setView('street'));
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: join(evidenceDir, 'terminal-street.png') });
-  await page.evaluate(() => window.__CARRICK_BUS_SIM_AUDIT__!.setView('overview'));
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: join(evidenceDir, 'terminal-overview.png') });
-  saveDataUrl(evidenceDir, 'door-open-side.png', doorTab.dataUrl);
-  saveDataUrl(evidenceDir, 'cabin-door-open.png', cabinView.dataUrl);
-  saveDataUrl(evidenceDir, 'terminal-cutaway-top.png', terminalTop.dataUrl);
-  saveDataUrl(evidenceDir, 'terminal-street-entry.png', terminalEntry.dataUrl);
-  // 同一张 1.7 m 街面视角单独存一份，作为「街面右侧能读出柱 + 檐口 + 栏杆」的证据帧。
-  saveDataUrl(evidenceDir, 'terminal-street-level.png', terminalEntry.dataUrl);
-  saveDataUrl(evidenceDir, 'cabin-isolated.png', interior.dataUrl);
+  // Only the human-eye camera tour and exporting the proof frames are optional.
+  if (captureEvidence) {
+    for (const [view, delay] of [['follow', 600], ['street', 800], ['overview', 1200]] as const) {
+      await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.setView(next), view);
+      await page.waitForTimeout(delay);
+      await page.screenshot({ path: join(evidenceDir, `terminal-${view}.png`) });
+    }
+    saveDataUrl(evidenceDir, 'door-open-side.png', doorTab.dataUrl);
+    saveDataUrl(evidenceDir, 'cabin-door-open.png', cabinView.dataUrl);
+    saveDataUrl(evidenceDir, 'terminal-cutaway-top.png', terminalTop.dataUrl);
+    saveDataUrl(evidenceDir, 'terminal-street-entry.png', terminalEntry.dataUrl);
+    // 同一张 1.7 m 街面视角单独存一份，作为「街面右侧能读出柱 + 檐口 + 栏杆」的证据帧。
+    saveDataUrl(evidenceDir, 'terminal-street-level.png', terminalEntry.dataUrl);
+    saveDataUrl(evidenceDir, 'cabin-isolated.png', interior.dataUrl);
+  }
   writeFileSync(join(evidenceDir, 'terminal-interior.json'), JSON.stringify({
     release: { version: release.version, revision: release.revision },
     terminal, facade, interior: { ...interior, dataUrl: undefined }, minInteriorRatio: MIN_INTERIOR_RATIO, errors,

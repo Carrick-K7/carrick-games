@@ -1,11 +1,16 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, nextResult, type GameProfile } from '../../../tests/support/gameover';
 
-async function suicideStacker(page: Page) {
-  // Wait for block to pass edge then lock -> miss
-  await page.waitForTimeout(1200);
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(2000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'stacker', suicide: suicideStacker, timeout: 15000 };
+export const gameoverProfile: GameProfile = {
+  id: 'stacker', timeout: 15_000, expectScore: true,
+  async suicide(page) {
+    // Every lock either ends the round or advances one of the sixteen rows.
+    for (let row = 0; row < 16; row++) {
+      await page.keyboard.press('Space');
+      if (await nextResult(page)) return;
+    }
+  },
+  async afterRestart(page) {
+    expect((await frameLabels(page)).map(label => label.text)).toContainEqual(expect.stringMatching(/^(SCORE|得分) 0$/));
+  },
+};

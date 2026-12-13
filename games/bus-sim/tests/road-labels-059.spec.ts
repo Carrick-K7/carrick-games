@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { bootDriving as boot, captureEvidence, placeBus, switchDrivingLine as switchLine } from './bus-browser';
 import { join } from 'node:path';
 import { roadLabelPlan } from '../src/road-labels';
 import type { BusRoadNames } from '../src/data';
@@ -10,7 +11,6 @@ import type { BusRoadNames } from '../src/data';
  * names come from the frozen pack, so a label for an unnamed/service way fails here.
  */
 const evidenceDir = process.env.BUS_EVIDENCE_DIR ?? 'test-results/bus-059-road-labels';
-mkdirSync(evidenceDir, { recursive: true });
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const registry = read('public/packs/lines.json') as { lines: { id: string; manifestUrl: string }[] };
@@ -33,38 +33,9 @@ declare global {
   interface Window { __CARRICK_BUS_SIM_AUDIT__?: AuditApi }
 }
 
-async function boot(page: import('@playwright/test').Page) {
-  await page.goto('/#/bus-sim');
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'bus-sim', { timeout: 45_000 });
-  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 45_000 });
-  await drive(page);
-}
-
-async function drive(page: import('@playwright/test').Page) {
-  const start = page.locator('[data-bus="line-start"]');
-  if (await start.isVisible()) {
-    await start.click();
-    await page.waitForTimeout(450);
-  }
-}
-
-async function switchLine(page: import('@playwright/test').Page, id: string) {
-  await page.evaluate(next => window.__CARRICK_BUS_SIM_AUDIT__!.switchLine(next), id);
-  await page.waitForFunction(target => window.__CARRICK_BUS_SIM_AUDIT__?.lineId() === target, id, { timeout: 90_000 });
-  await page.waitForTimeout(500);
-  await drive(page);
-}
-
 async function place(page: import('@playwright/test').Page, distance: number) {
-  await page.evaluate(value => window.__CARRICK_BUS_SIM_AUDIT__!.setDistance(value), distance);
-  // A 14 km jump leaves the smoothed chase camera far behind; the projected anchor is
-  // culled until it converges, so wait for the real camera-to-bus gap instead of a
-  // fixed sleep.
-  await page.waitForFunction(() => {
-    const camera = window.__CARRICK_BUS_SIM_AUDIT__?.diagnostics().camera;
-    return camera ? camera.distanceToBusMeters < 30 : false;
-  }, undefined, { timeout: 20_000 }).catch(() => {});
+  await placeBus(page, distance, 'follow');
+  // Allow the 20 Hz DOM labels to catch up with the smoothed follow camera.
   await page.waitForTimeout(250);
 }
 
@@ -146,7 +117,7 @@ test('W59 road labels are named main roads only, readable and capped with landma
       }
       if (labels.roads.length) {
         shownRoads = labels.roads.length;
-        await page.screenshot({ path: join(evidenceDir, `road-labels-${line}.png`) });
+        if (captureEvidence) await page.screenshot({ path: join(evidenceDir, `road-labels-${line}.png`) });
         break;
       }
     }
@@ -177,9 +148,8 @@ test('W59 screenshot with multiple road labels and distance fade sampled', async
   const labels = await visibleLabels(page);
   expect(labels.roads.length, 'screenshot spot shows road labels').toBeGreaterThanOrEqual(1);
   for (const road of labels.roads) expect(road.font).toBeGreaterThanOrEqual(12);
-  await page.screenshot({ path: join(evidenceDir, 'road-labels-m198-1280.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'road-labels-m198-1280.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(500);
   await place(page, best.distance);
   const phone = await visibleLabels(page);
   expect(phone.roads.length + phone.buildings.length + phone.crossRoads.length, 'phone label budget').toBeLessThanOrEqual(6);
@@ -187,5 +157,5 @@ test('W59 screenshot with multiple road labels and distance fade sampled', async
     expect(road.font, 'phone road label font').toBeGreaterThanOrEqual(12);
     expect(phone.hud.some(block => overlaps(road.rect, block)), 'phone road label must not cover the HUD').toBe(false);
   }
-  await page.screenshot({ path: join(evidenceDir, 'road-labels-m198-390.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'road-labels-m198-390.png') });
 });

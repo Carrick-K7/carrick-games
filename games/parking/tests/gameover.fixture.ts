@@ -1,10 +1,19 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import type { GameProfile } from '../../../tests/support/gameover';
 
-async function suicideParking(page: Page) {
-  // Accelerate into wall
-  await page.keyboard.press('ArrowUp');
-  await page.waitForTimeout(1500);
-}
-
-export const gameoverProfile: GameProfile = { id: 'parking', suicide: suicideParking, timeout: 15000 };
+export const gameoverProfile: GameProfile = {
+  id: 'parking', timeout: 15_000, expectScore: true, tone: 'danger', score: 0,
+  async suicide(page) {
+    const canvas = page.locator('#gameCanvas');
+    await expect(canvas).toHaveAttribute('data-parking-state', 'playing');
+    await page.keyboard.down('ArrowUp');
+    try {
+      await expect(canvas).toHaveAttribute('data-parking-state', 'crash');
+    } finally {
+      await page.keyboard.up('ArrowUp');
+    }
+  },
+  async afterRestart(page) {
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-parking-state', 'playing');
+  },
+};

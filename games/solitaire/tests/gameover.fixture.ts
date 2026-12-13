@@ -1,18 +1,18 @@
-import { type Page } from '@playwright/test';
-import { type GameProfile } from '../../../tests/support/gameover';
+import { expect } from '@playwright/test';
+import { frameLabels, type InputProfile } from '../../../tests/support/gameover';
 
-async function suicideSolitaire(page: Page) {
-  const canvas = page.locator('#gameCanvas');
-  const box = await canvas.boundingBox();
-  if (!box) return;
-  // Click various areas to move cards
-  for (let i = 0; i < 15; i++) {
-    const x = box.x + box.width * (0.1 + (i % 7) * 0.12);
-    const y = box.y + box.height * (0.15 + (i % 3) * 0.2);
-    await page.mouse.click(x, y);
-    await page.waitForTimeout(300);
-  }
-  await page.waitForTimeout(2000);
-}
-
-export const gameoverProfile: GameProfile = { id: 'solitaire', suicide: suicideSolitaire, timeout: 20000, expectScore: false };
+export const inputProfile: InputProfile = {
+  id: 'solitaire', timeout: 20_000,
+  async exercise(page) {
+    const box = await page.locator('#gameCanvas').boundingBox();
+    if (!box) throw new Error('Missing Solitaire board');
+    const labels = async () => (await frameLabels(page)).map(label => label.text);
+    expect(await labels()).toContain('24');
+    await page.mouse.click(box.x + box.width * 442 / 480, box.y + box.height * 51 / 640);
+    expect(await labels()).toContain('23');
+    // Follow the draw with the original mix of tableau and empty-area clicks.
+    for (let i = 0; i < 15; i++) {
+      await page.mouse.click(box.x + box.width * (0.1 + i % 7 * 0.12), box.y + box.height * (0.15 + i % 3 * 0.2));
+    }
+  },
+};

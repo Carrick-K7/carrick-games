@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { captureEvidence, waitForBusAudit, waitForStream, waitForUnmaskedScene } from './bus-browser';
 
 /**
  * 0.9.x Phase 2-7 K8 skin acceptance: the Blender GLB shell is the default skin at high/ultra.
@@ -70,15 +71,12 @@ function trackShellRequests(page: import('@playwright/test').Page): () => string
 async function boot(page: import('@playwright/test').Page, url = '/#/bus-sim') {
   await page.goto(url);
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 90_000 });
-  await page.waitForFunction(() => Boolean(window.__CARRICK_BUS_SIM_AUDIT__), undefined, { timeout: 90_000 });
-  await page.waitForFunction(() => window.__CARRICK_BUS_SIM_AUDIT__.loadingAudit().scene?.masked === false, undefined, { timeout: 180_000 });
+  await waitForBusAudit(page, 90_000);
+  await waitForUnmaskedScene(page, 180_000);
 }
 
 async function settle(page: import('@playwright/test').Page) {
-  await page.waitForFunction(() => {
-    const debug = window.__CARRICK_BUS_SIM_AUDIT__.sceneDebug();
-    return debug.streamPending === 0 && debug.streamQueued === 0;
-  }, undefined, { timeout: 120_000 });
+  await waitForStream(page, 'base', 120_000);
 }
 
 async function setQuality(page: import('@playwright/test').Page, level: 'low' | 'medium' | 'high' | 'ultra') {
@@ -231,7 +229,7 @@ test('the default path mounts the GLB at high/ultra only, with one request and t
   expect(errors, 'no page errors').toEqual([]);
 
   writeFileSync(join(evidenceDir, 'shell-default.json'), JSON.stringify({ low, medium, shell, dropped, hinge, side, cam01, overview }, null, 2));
-  await page.screenshot({ path: join(evidenceDir, 'shell-default.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'shell-default.png') });
 });
 
 test('?shell=off keeps the procedural bus at every tier and issues no GLB request', async ({ page }) => {
@@ -284,7 +282,7 @@ test('?shell=off keeps the procedural bus at every tier and issues no GLB reques
 
   expect(errors, 'no page errors').toEqual([]);
   writeFileSync(join(evidenceDir, 'shell-off.json'), JSON.stringify({ low, high, cam01, overview }, null, 2));
-  await page.screenshot({ path: join(evidenceDir, 'shell-off.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'shell-off.png') });
 });
 
 test('a cold start is revealed before the held GLB finishes, then the shell swaps in', async ({ page }) => {
@@ -355,7 +353,7 @@ test('a failed GLB keeps the procedural bus with no error and no stuck mask', as
   await expect(notice, 'the notice names the fallback').toContainText('外壳模型未能加载');
   await expect(notice, 'the notice says the bus is still drivable').toContainText('程序化车身');
   const noticeText = await page.locator('[data-bus="shell-notice-text"]').textContent();
-  await page.screenshot({ path: join(evidenceDir, 'shell-failed-notice.png') });
+  if (captureEvidence) await page.screenshot({ path: join(evidenceDir, 'shell-failed-notice.png') });
   await page.locator('[data-bus="shell-notice-close"]').click();
   await expect(notice, 'the notice can be dismissed').toBeHidden();
   expect(failed.shell.ready, 'the failed shell is not mounted').toBe(false);

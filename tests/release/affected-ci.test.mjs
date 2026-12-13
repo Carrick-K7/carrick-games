@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { canonical, fetchProductionSnapshot, installPublishedArtifact, releaseURL, validateArtifact, validateProductionSnapshot, RELEASE_ORIGIN } from '../../scripts/release-store.mjs';
-import { ciSequence, componentState, counterpartFingerprint, counterpartGeneration, deploymentPort, exactTestPath, gameIdentities, guardedTargetFence, isInitialTarget, planOutputs, requireVersionBump, sourceBaseStatus, unitTestOwners } from '../../scripts/ci.mjs';
+import { requireIdenticalArtifact, sourceIdentity, checkOwners, ciSequence, componentState, counterpartFingerprint, counterpartGeneration, exactTestPath, gameIdentities, verifyPairing, isInitialTarget, planOutputs, requireVersionBump, sourceBaseStatus, unitTestOwners } from '../../scripts/ci.mjs';
 
 const revision = number => number.toString(16).padStart(40, '0');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -56,16 +56,6 @@ test('CI sequence preserves workflow run order and rerun attempts', () => {
     assert.throws(() => ciSequence({ GITHUB_RUN_NUMBER: run, GITHUB_RUN_ATTEMPT: attempt }));
   }
 });
-test('deployment SSH port preserves the legacy default and accepts explicit port boundaries', () => {
-  assert.equal(deploymentPort(), '22');
-  assert.equal(deploymentPort(''), '22');
-  for (const port of ['1', '22', '2222', '65535']) assert.equal(deploymentPort(port), port);
-});
-test('deployment SSH port rejects noncanonical, out-of-range and argument-like values', () => {
-  for (const port of ['0', '65536', '100000', '-1', '+22', '022', '2.5', '1e3', '22 ', ' 22', '22\n', '22 -o ProxyCommand=x', null, 22]) {
-    assert.throws(() => deploymentPort(port), /Invalid deployment SSH port/);
-  }
-});
 test('state lookup uses active entry, tombstone, then generation zero', () => {
   const { catalog, manifest } = fixture();
   const snapshot = { catalog, manifest };
@@ -99,10 +89,11 @@ test('known newer handled history is not confused with missing or divergent sour
   assert.equal(sourceBaseStatus(base, candidate, { hasSource: () => true, isAncestor: from => from === candidate }), 'ahead');
 });
 test('exact browser filters cannot import another game through a shared tests path suffix', () => {
-  const path = '/tmp/scope+[1]/tests/contract.spec.ts';
+  const root = join(tmpdir(), 'scope+[1]');
+  const path = join(root, 'tests', 'contract.spec.ts');
   const filter = new RegExp(exactTestPath(path));
   assert.equal(filter.test(path), true);
-  assert.equal(filter.test('/tmp/scope+[1]/games/other/tests/contract.spec.ts'), false);
+  assert.equal(filter.test(join(root, 'games', 'other', 'tests', 'contract.spec.ts')), false);
   assert.equal(filter.test(path.replace('.spec.', '-spec-')), false);
 });
 test('unit-test ownership includes transitive declared libraries but never another game', () => {
@@ -111,6 +102,18 @@ test('unit-test ownership includes transitive declared libraries but never anoth
     libraries: [{ id: 'sdk', dir: 'packages/game-sdk', pkg: { name: '@carrick/game-sdk', dependencies: { '@carrick/helpers': '*' } } },
       { id: 'helpers', dir: 'packages/helpers', pkg: { name: '@carrick/helpers' } }] };
   assert.deepEqual(unitTestOwners(plan, 'snake').map(owner => owner.id), ['snake', 'sdk', 'helpers']);
+});
+test('each declared test owner runs once, inline for one target and shared for a fan-out', () => {
+  const make = (id, deps = {}) => ({ id, dir: id, pkg: { name: id, dependencies: deps } });
+  const plan = { targets: [{ id: 'a' }], components: [make('a', { sdk: '*' }), make('b', { sdk: '*' })],
+    libraries: [make('sdk', { data: '*' }), make('data'), make('unused')] };
+  const owners = id => checkOwners(plan, id).map(o => o.id);
+  assert.deepEqual(owners('a'), ['a', 'sdk', 'data']);
+  assert.deepEqual(owners('shared'), []);
+  plan.targets.push({ id: 'b' });
+  assert.deepEqual(owners('a'), ['a']);
+  assert.deepEqual(owners('b'), ['b']);
+  assert.deepEqual(owners('shared'), ['sdk', 'data']);
 });
 test('game fences and fingerprints ignore unrelated game promotions but track shell changes', () => {
   const { catalog, manifest } = fixture();
@@ -138,6 +141,17 @@ test('bootstrap identity proof includes reused revisions and rejects missing or 
   assert.notEqual(gameIdentities({ games: [] }), expected);
   assert.notEqual(gameIdentities({ games: [...catalog.games, { ...catalog.games[0], id: 'extra' }] }), expected);
 });
+test('bootstrap receipts use the served old seed; current candidates may not overwrite a different immutable build', () => {
+  const { plan, data } = snapshotPlan();
+  assert.deepEqual(sourceIdentity(plan, 'snake'), [plan.revision]);
+  plan.bootstrap = true;
+  assert.deepEqual(sourceIdentity(plan, 'snake'), [plan.revision]);
+  plan.targets[0].runtime = false;
+  assert.deepEqual(sourceIdentity(plan, 'snake'), [data.sha, data.game.version]);
+  assert.deepEqual(sourceIdentity(plan, 'shell'), [plan.revision]);
+  requireIdenticalArtifact(structuredClone(data.artifact), data.artifact);
+  assert.throws(() => requireIdenticalArtifact(data.artifact, { ...data.artifact, files: {} }), /different bytes/);
+});
 test('runtime changes require independent version bump; test-only and new packages do not', () => {
   assert.equal(requireVersionBump({ runtime: true }, component, { version: '1.0.0' }), null);
   assert.match(requireVersionBump({ runtime: true }, component, { version: '1.1.0' }), /version >/);
@@ -157,35 +171,33 @@ test('a blocked version bump names the shared input that widened the target', ()
   assert.match(owned, /games\/snake\/src\/index\.ts/, 'without a shared cause the target\'s own reason is shown');
   assert.doesNotMatch(requireVersionBump({ runtime: true, reasons: [] }, component, { version: '1.1.0' }), /affected by/);
 });
-test('unchanged fence does not need to infer publication/rollback history', () => {
+test('a timestamped host generation change requires a new plan, not a CI sequence comparison', () => {
   const { plan, snapshot } = snapshotPlan();
-  assert.equal(guardedTargetFence(plan, 'snake', snapshot, { sequence: 2001, isAncestor: () => false }), 1);
-});
-test('queued newer automatic ancestor may acquire a fresh fence only before tests', () => {
-  const { plan, snapshot } = snapshotPlan();
-  Object.assign(snapshot.catalog.games[0], { generation: 2, sequence: 2001, revision: revision(3), handledRevision: revision(3) });
-  assert.equal(guardedTargetFence(plan, 'snake', snapshot, { sequence: 3001, isAncestor: () => true, packageAt: () => ({ version: '1.0.1' }) }), 2);
-});
-test('fence refresh rejects rollback, newer sequence, unknown ancestry and non-bumped version', () => {
-  for (const mode of ['rollback', 'sequence', 'ancestry', 'version']) {
-    const { plan, snapshot } = snapshotPlan();
-    const state = snapshot.catalog.games[0];
-    Object.assign(state, { generation: 2, sequence: 2001, revision: revision(3), handledRevision: revision(3) });
-    if (mode === 'rollback') state.revision = revision(1);
-    assert.throws(() => guardedTargetFence(plan, 'snake', snapshot, { sequence: mode === 'sequence' ? 1001 : 3001,
-      isAncestor: () => mode !== 'ancestry', packageAt: () => ({ version: mode === 'version' ? '1.1.0' : '1.0.1' }) }));
+  const live = structuredClone(snapshot);
+  verifyPairing(plan, 'snake', live);
+  Object.assign(live.catalog.games[0], { generation: 2, sequence: 1796579952000, revision: revision(3), handledRevision: revision(3) });
+  for (const patch of [{}, { active: false }, { handledRevision: revision(4) }]) {
+    Object.assign(live.catalog.games[0], patch);
+    assert.throws(() => verifyPairing(plan, 'snake', live), /target changed/);
   }
+  plan.targets[0].publish = false;
+  verifyPairing(plan, 'snake', live);
 });
-test('an already-current successful candidate can be reverified without changing its fence', () => {
+test('game qualification tolerates unrelated promotions but cannot silently switch shell', () => {
   const { plan, snapshot } = snapshotPlan();
-  Object.assign(snapshot.catalog.games[0], { generation: 2, sequence: 3001, revision: plan.revision, handledRevision: plan.revision, version: '1.1.0' });
-  assert.equal(guardedTargetFence(plan, 'snake', snapshot, { sequence: 3002 }), 2);
+  const live = structuredClone(snapshot);
+  live.catalog.generation++;
+  verifyPairing(plan, 'snake', live);
+  live.catalog.shell.generation++;
+  assert.throws(() => verifyPairing(plan, 'snake', live), /counterpart/);
 });
-test('PR counterpart refresh never authorizes a deployment', () => {
+test('shell qualification fences the whole catalog', () => {
   const { plan, snapshot } = snapshotPlan();
-  plan.mode = 'pr';
-  snapshot.catalog.games[0].generation = 9;
-  assert.equal(guardedTargetFence(plan, 'snake', snapshot), 9);
+  plan.targets = [{ id: 'shell', publish: true, expectedGeneration: 1 }];
+  const live = structuredClone(snapshot);
+  verifyPairing(plan, 'shell', live);
+  live.catalog.generation++;
+  assert.throws(() => verifyPairing(plan, 'shell', live), /counterpart/);
 });
 test('release URL policy rejects other origins, traversal, queries and fragments', () => {
   assert.equal(releaseURL('/games/index.json'), `${RELEASE_ORIGIN}/games/index.json`);
@@ -311,22 +323,4 @@ test('workflow outputs distinguish shell verification from shell publication', (
   plan.targets = [];
   assert.equal(planOutputs(plan).shell, 'false');
   assert.equal(planOutputs(plan).shell_publish, 'false');
-});
-test('workflow isolates steady-state games and shell, with only an explicit bootstrap aggregate gate', async () => {
-  const workflow = await readFile(new URL('../../.github/workflows/deploy.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /fail-fast: false/);
-  assert.match(workflow, /npm ci --include=dev/);
-  // 2026-12-05: the cell runs as prepare -> measured shards -> finalize hash.
-  assert.match(workflow, /node scripts\/ci\.mjs cell-prepare '\$\{\{ matrix\.id \}\}'/);
-  assert.match(workflow, /node scripts\/ci\.mjs cell-tests '\$\{\{ matrix\.id \}\}' \$\{\{ matrix\.shard \}\} \$\{\{ matrix\.total \}\}/);
-  assert.match(workflow, /matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.browser_matrix\) \}\}/);
-  assert.match(workflow, /needs: \[plan, game_tests, game_checks\]/);
-  assert.match(workflow, /node scripts\/ci\.mjs cell-finalize '\$\{\{ matrix\.id \}\}'/);
-  assert.match(workflow, /bootstrap-shell:[\s\S]*needs: \[plan, common, games\]/);
-  const shell = workflow.slice(workflow.indexOf('\n  shell:'), workflow.indexOf('\n  bootstrap-shell:'));
-  assert.match(shell, /needs: \[plan, common\]/);
-  assert.match(shell, /needs\.plan\.outputs\.shell_publish == 'true'/);
-  assert.doesNotMatch(shell, /needs:.*games/);
-  assert.doesNotMatch(workflow, /^concurrency:/m);
-  assert.doesNotMatch(workflow, /test-and-deploy-all|hash-cache/);
 });

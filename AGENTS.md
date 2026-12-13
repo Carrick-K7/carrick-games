@@ -2,7 +2,7 @@
 
 This is the repository's development authority. `README.md` is for external readers; `DESIGN.md` is the visual and interaction authority. Keep only these three root project documents; do not add deployment, heartbeat, memory or visual-style documents without explicit approval.
 
-**Local publication (2026-11-30):** Public SSH port 2222 is retired. GitHub Actions runs full verification on `ubuntu-24.04`; once `main` CI is green, `carrick-games-autopublish.timer` on OrangeVPS automatically polls, builds, and publishes changed targets every 15 minutes (no manual deploy step required; use `carrick-publish-games [id]` or `carrick-publish-games --unlist <id>` only for immediate publish/delist). Publishing is not immediate: it happens on the next 15-minute poll only after CI is green; worst-case merge-to-live is about 15 minutes plus CI time. See `/root/projects/carrick-ops/DEPLOY.md` for whole-host deployment rules.
+**Local publication:** GitHub Actions only verifies and emits a release plan. The host publisher independently checks the exact main push and rebuilds the selected targets from the lockfile. Its polling interval is 15 minutes when enabled; CI success, an enabled timer and a published version are different facts. Manual publication and delisting require separate authority. Public SSH deployment is retired.
 
 **Release evidence:** this document records contracts and required closure, not proof of a verified deployment. Use exact-SHA CI results and live component descriptors. A documentation-only delegation does not authorize builds, commits, pushes or production mutation.
 
@@ -115,7 +115,7 @@ tests/                  Generic shell/browser/release contracts
 package-lock.json       The single npm-workspaces lockfile
 vite.config.ts          Development catalog and Vitest configuration
 playwright.config.ts    Built-preview browser tests
-.github/workflows/deploy.yml  One component-oriented deployment DAG
+.github/workflows/deploy.yml  Verification entry; verify-target.yml is callable only
 dist/                   Generated local release store; not source
 ```
 
@@ -138,7 +138,7 @@ Use **Node.js ≥22.18.0** and npm workspaces (`apps/*`, `games/*`, `packages/*`
 | `revision` | Full 40-character lowercase source commit SHA. |
 | Target `generation` | Activation/CAS fence, advanced by promotions, rollbacks and failure recovery. |
 | Catalog `generation` | Aggregate catalog activation fence; not an individual game's target fence. |
-| `sequence` | Monotonic CI intent order: `github.run_number * 1000 + github.run_attempt`. |
+| `sequence` | The plan uses `github.run_number * 1000 + github.run_attempt`. The publisher assigns its own monotonic sequence. Never compare the two clocks. |
 | `handledRevision` | Last successfully auto-promoted source baseline; not necessarily the active revision after rollback, and never a test-verification watermark. |
 
 The permanent discovery endpoint is **`/games/index.json` API 1**. An incompatible future protocol needs an explicit retained catalog/compatibility migration, not an in-place reinterpretation that breaks old shells.
@@ -240,8 +240,7 @@ npm ci
 npm run typecheck
 npm run test:unit
 npm run test:release
-npm run build
-npm run test:e2e
+npm run test:e2e  # builds once, runs test:preview, then takes the browser lock
 ```
 
 Run the whole list after the final change has landed, before an application release. A docs-only or investigation task ends with its scoped handoff instead: it must not build, run artifact-producing tests, commit, push or deploy. When work is split across subtasks, the parent release owner performs the final verification once every in-flight change has landed.
@@ -263,7 +262,7 @@ Always pass an ID to `build:game`; omitting it is not a safe one-game command. A
 **VPS local browser budget (multi-worktree rule):** on the shared no-GPU VPS, multiple worktrees launching SwiftShader Chromium concurrently cause severe thrashing and timeouts. Follow three rules during local iteration:
 1. Run fast non-browser checks first (`npm run typecheck -- <id>`, `npm run test:unit`); do not open a browser until logic and types are green.
 2. Serialize all local Chromium / Playwright / custom `.mjs` visual scripts across worktrees through `node tests/with-browser-lock.mjs <cmd>` (or `/usr/local/bin/vps-browser-lock <cmd>`). `npm run test:e2e` and `games/villa/tests/check-browser.mjs` already acquire this lock automatically.
-3. Run only the targeted `.spec.ts` locally (4K / DPR=2 software-GL budget checks skip locally unless `CG_FULL_RENDER=1`); leave full-suite multi-game regression to free public GitHub Actions (`ubuntu-latest`) on PR/push.
+3. Run only the targeted `.spec.ts` locally (4K / DPR=2 software-GL budget checks skip locally unless `CG_FULL_RENDER=1`); leave full-suite multi-game regression to free public GitHub Actions (`ubuntu-24.04`) on PR/push.
 
 **Releases use the actual orchestrator**, never an unconditional all-component gate or a hand-selected test subset. In the workflow environment with exact checkout/event context:
 
@@ -276,58 +275,30 @@ node scripts/ci.mjs verify shell
 node scripts/ci.mjs verify all
 ```
 
-**Villa browser coverage (approved 2026-11-22):** [`check-browser.mjs`](<games/villa/tests/check-browser.mjs>) runs `core`, `outdoor` or `full` against an existing preview for development feedback; it cannot create a verified receipt. The normal pinned game job still runs the Villa/SDK units and generic release contract. Its [Villa-only policy](<games/villa/tests/villaBrowserPolicy.mjs>) admits seven browser cases for an isolated cover, icon or display-copy change; a reviewed water/lawn leaf selects eleven. An unrecognised change, shared drawing/input/collision change, changed tests/policy, outstanding failed runtime candidate, retry, stale pairing, or uncertain history runs the complete suite. Main records its proposed tier alongside full results through the first three target generations after the rollout baseline (18); every fifth target generation is also a full regression. `VILLA_FULL_REGRESSION=1` requests more coverage, never less. No selection changes another game's gate; an unrestricted repository or scheduled soak still collects every Villa case. The mobile WebKit cold entrance is a real readiness check, not a fallback mock. The parked-at-home assertion now lives within the estate-return journey: 61 browser bodies cover the former 62 scenarios. Timed water/grass and lighting inspections are distinct art acceptance, not extra Playwright cases.
+**Browser coverage:** The ordinary Node plan contract runs before target selection without an npm install. The actual candidate store is assembled before Playwright collection. `source` and `shell` run `npm run test:preview` on the exact assembled catalog. The planner sends the same frozen file/case/engine inventory to inline and sharded runs. Keep a single Playwright worker per runner with no test retries. Do not weaken image assertions; `CG_EVIDENCE=1` adds optional captures and `CG_TRACE=1` enables failure traces. The Bus full map audit remains separate; its approved input reports and thresholds are verification inputs even under docs. Recheck published Bus caching with `node games/bus-sim/tests/published-cache.mjs <version> <40sha>`.
 
-`plan` writes `.ci/plan.json`; `verify` consumes the selected plan (or `verify <id> --plan <path>`). These are not standalone offline commands: they pin/download published artifacts, prepare the built preview and require the plan's revision and selected target. The game cell checks its own unit/browser tests, transitive declared-library unit tests and the generic release contract against a **pinned published shell**. The shell cell checks shell/transitive-library units and generic browser contracts against **pinned published games**, never freshly built unrelated source games. `prepare` alone is not verification. Only the guarded CI `publish <id|shell>` step publishes.
+**Villa:** only a matching checkout, canonical plan, verified preview, known history and reviewed inputs can select `core` or `outdoor`. Repeated attempts, uncertain history, shared inputs and every fifth target generation take the full suite. `VILLA_FULL_REGRESSION=1` requests more coverage. The two iOS registrations are mutually exclusive: cold for ordinary paired feedback, late for source and designated regressions. A reduced run cannot reuse its old partial shards on retry; rerun all jobs. The game-owned local `check-browser.mjs` tiers never generate a verification receipt.
+
+`plan` writes `.ci/plan.json`. Verification commands require the matching event, full SHA and pinned published artifacts. Game candidates run against the pinned published shell, shell candidates against pinned published games. Workspace and transitive library units run once per matching source context, not once per pairing. A source-only preview is not proof of a published pairing. Only a full set of matching successful receipts closes a sharded context; an assembled store alone is never verified.
 
 ## CI Selection and Publication Safety
 
-One `.github/workflows/deploy.yml` DAG handles PR verification and main publication, plus an owner-only manual `workflow_dispatch` for game delisting. Manual operations never enter the application build/test/publish jobs. Use component-level concurrency with `cancel-in-progress: false` and game matrix `fail-fast: false`, not a workflow-wide queue or steady-state all-games-success barrier.
+The existing `.github/workflows/deploy.yml` DAG handles PR verification and main push planning. A reusable, call-only workflow isolates each target's preparation, checks and browser jobs. Preserve component-level concurrency with `cancel-in-progress: false` and `fail-fast: false`. A sibling failure must not hide other results, but the host requires the overall exact-SHA main workflow to be successful before publishing. Never skip main planning, even for documentation.
 
 - Main runtime diffs are computed independently from **each target's `handledRevision`** to the candidate. Test-only selection uses the current push event's `before` or the PR merge-base, never the last verification watermark and never the union of other targets' source baselines.
 - A docs/test-only change does not itself publish an artifact. A later docs push can still select previously unhandled runtime changes for non-delisted targets; do not silently lose failed releases. Intentional delists exclude pending auto-publication and publication-only version gates, while relevant current edits remain testable. Old test changes must not keep fanning out forever.
 - Shared libraries affect their real declared reverse consumers transitively. Recognized workspace-only lock records can be scoped; root workspace/toolchain/config or uncertain/external lock changes conservatively fan out. Shared verification changes may require a full check without runtime publication.
 - Runtime version failures belong to the target cell, not a global version-validation gate. Known older candidates whose descendant is already handled are skipped; unavailable or diverged source history is fenced, not guessed.
-- A queued target may replan **before testing only** for a safe newer known intent: a prior automatic ancestor won, the candidate sequence is newer, and the candidate SemVer exceeds the newly handled version. A rollback, inactive target, newer intent or unknown ancestry must not acquire fresh fences. Never blindly refresh CAS after tests.
-- Pin published counterpart artifacts and validate their complete inventories before testing. Publish exactly the verified bytes/identity, recheck relevant newer source/test/dependency changes, and retain the tested counterpart fence. Same identity with different bytes is rejected; identical retries may be no-ops after health checks.
+- Verify the original plan's target and counterpart generations. A stale plan cannot acquire fresh fences in a later job. Replan and retest instead. The host rechecks the live target, counterpart and source before switching.
+- Download the complete pinned counterpart inventories. The preview and every candidate must match their digests before and after testing. Do not confuse the plan archive digest with a deployed build digest. Verify public bytes separately after an authorized publication.
+
 - The one-time full-suite bootstrap gate has already run and is not a standing dependency on every component succeeding. Its seeding rules return only for a deliberate disaster-recovery re-bootstrap: test every candidate and every reused partial seed, seed games before the modern shell, and publish exactly the tested `(id, version, revision, apiVersion)` identity set — no missing or extra entry, and no force-bump or rebuild substitution for an unchanged seed. Main bootstrap with intentional delists is rejected before builds and requires a separate explicit recovery plan; the source-wide gate must not silently reseed hidden games. Unmarked null-history failed-first seeds remain retryable.
 
 ## Deployment and Operational Reference
 
-The private `/root/projects/carrick-ops` checkout / `Carrick-K7/carrick-ops` repository owns the restricted publisher, site mounts, rollback and doctor. Read its **actual `RUNBOOK.md`** before operational work. Application CI streams one static release archive through its own restricted SSH key; it must never overwrite root Caddy, systemd, firewall, another site's files or another application's deployment tooling.
+CI has read-only repository access. Do not restore SSH credentials, CI publisher commands or a manual delist dispatch. The independent host publisher owns promotion, rollback, compensation and delisting. It accepts only a successful `push` on `main` at the current remote SHA, the configured workflow ID/path, the latest run and attempt, and a matching unexpired `release-plan` archive containing only `plan.json`. A plan reused from an earlier attempt must still belong to that same run. An expired or inconsistent plan needs a new full verification, never a bypass.
 
-The root-owned `/usr/local/libexec/carrick-deploy-games` wrapper accepts these modern archive commands:
-
-```text
-deploy-game <id> <version> <40sha> <expectedTargetGeneration> <sequence> <expectedShellGeneration>
-deploy <40sha> <expectedShellGeneration> <sequence> <expectedCatalogGeneration>
-remove-game <id> <expectedTargetGeneration> <sequence> <expectedShellGeneration>
-```
-
-`remove-game` is the ops-owned delist command: it moves that game's catalog entry to `tombstones[id]` with `delisted: true`, so the game leaves `/games/index.json` and every shell picker while immutable files remain retained. Ordinary `deploy-game` cannot undo an intentional delist; an explicit `activate-game` with a retained version/SHA can. Legacy tombstones with a valid non-null `handledRevision` and no marker remain delisted; unmarked null-history tombstones are failed first publications and may retry. Any present marker other than literal `true` is invalid. Both CI and the locked publisher enforce this distinction, and failure compensation preserves complete prior tombstone data.
-
-Automatic push/PR jobs never remove games. The repository owner's explicit `workflow_dispatch` on `main` accepts `game_ids` and uses the existing restricted publisher/credentials; no separate account, key or local privilege bypass is introduced. The owner must also be the triggering actor, and only attempt 1 is accepted: inspect an uncertain result, then start a new dispatch for a new intent instead of rerunning an old operation. All IDs are validated before any write. One snapshot supplies target/Shell generations and target sequence + 1; already-delisted targets only recheck state, and no failure refreshes fences or retries writes automatically. Batch operations stop at the first failure/unknown and report each result without undoing earlier successes. The manual job does not install dependencies, build games or run application tests. Before/after identities and outcomes stay in the Actions run; never print credentials. Example:
-
-```bash
-gh workflow run deploy.yml --repo Carrick-K7/carrick-games --ref main \
-  -f game_ids='aimlab cs-kimi sudoku'
-```
-
-This is an explicit owner operation, not scheduled-agent authority. An accepted dispatch or successful SSH exit is not closure: inspect the exact run and public catalog. Unknown or failed SSH stays non-successful even if a snapshot currently looks removed, because server-side checks may still compensate. Current public-check failure compensation remains; it may restore the previous state. Old direct hashes can show recoverable load errors rather than automatically redirecting. See the Ops Games protocol for installation, compensation and recovery.
-
-App-side invariants: a game's **target generation** comes from its catalog entry, then `tombstones[id]`, then zero. Its tested **counterpart generation** is `catalog.shell.generation`, so an unrelated game's publication cannot invalidate it. The shell's **target generation** is `catalog.shell.generation`, while its tested **counterpart generation** is the top-level `catalog.generation`, because every published game is its tested counterpart. Generations are canonical nonnegative safe integers and deployment sequence is positive. The older modern forms without the final counterpart argument are rejected; `deploy <sha>` is legacy-only and never a modern fallback.
-
-Everything else about the publisher — staged validation before the short promotion lock, sealing the artifact, re-reading state under that lock to check target CAS, sequence, counterpart and API compatibility, merging **only the target** into the catalog, the recovery journal, and the pinned legacy release — belongs to the RUNBOOK. Read it there instead of acting from this summary. Two consequences this repository relies on: a failed activation restores only the affected target and advances its generation while preserving sequence and handled history, and a crash is not a success until the public checks pass after recovery. Retain **every** immutable game and shell release: no pruning, automatic GC or quiet cleanup — removing old browser resources needs a separately agreed session/reload policy and authorization.
-
-Games live physically at `/var/www/games.carrick7.com/games/<id>/<version>/<sha>/`; modern shell releases at `releases/<sha>/` are also served through `/shell/<sha>/`. `current` supplies shell HTML, not the ownership base for every game's assets. `/games/index.json` is the mutable discovery document.
-
-Required GitHub secrets, under their existing names: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_URL`, `DEPLOY_SSH_KEY` (a repository-specific restricted deployment private key) and `DEPLOY_KNOWN_HOSTS` (pinned host-key lines for `DEPLOY_HOST`).
-
-Do not print private keys or commit temporary credentials. Workflow `SSH_KEY`/`SSH_HOST`/`SSH_USER` are environment mappings of these secrets, not new secret names.
-
-### Host preparation, observation and rollback
-
-These are ops-side operations owned by the RUNBOOK and the `carrick-ops` scripts. This repository never performs them, and the application workflow must not run them. In outline, so an agent recognises the boundary: doctor and plan are read-only, scheduled observation does not authorize repair, and exit 2 means an observability failure rather than ill health. Host preparation uses only the Games-scoped `apply-deploy-tools.sh`/`apply-caddy.sh` variants — never all-service or all-site — and preserves the root Caddyfile, unrelated site snippets, systemd and firewall. Rollback uses the fenced `activate-game`/`activate-shell` wrappers, never direct symlink changes: it advances activation generation while preserving `handledRevision` and sequence, does not rewind history or restore a whole catalog, lets queued old fences fail, and leaves a separately planned newer release free to proceed — so pause that component's CI promotion first if a rollback must stay pinned, and never rerun an old intent with fresh fences to undo it. Run the daily doctor and an exact descriptor/entry or shell-manifest public smoke afterwards. Exact commands and arguments live in the RUNBOOK.
+A game's target generation comes from its catalog entry, then its tombstone, then zero. Its tested counterpart is the shell. A shell's counterpart is the catalog generation. Never restore an older whole catalog over another game. An explicitly delisted target or a legacy tombstone with handled history cannot be auto-promoted. Unmarked null history is a failed first publish and can be retried. Any present delist marker other than literal `true` fails closed. Retain all immutable releases for existing sessions and recovery. Never change host services, secrets, permissions or deployment tooling from this workflow.
 
 ## Agent Release Closure
 
