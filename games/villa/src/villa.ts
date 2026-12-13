@@ -103,7 +103,7 @@ const TOUCH_LOOK_SENSITIVITY = 0.0036;
 export class VillaGame extends BaseGame {
   private scene: VillaScene | null = null;
   private firstStageFit: GameViewport | null = null;
-  private unavailable = false;
+  private get unavailable() { return !this.scene || this.scene.recovering; }
   private position: VillaPosition = { ...VILLA_SPAWN };
   private yaw = -0.74;
   private pitch = 0.14;
@@ -468,7 +468,7 @@ export class VillaGame extends BaseGame {
   }
 
   private use() {
-    if (!this.running || this.mapOpen || this.terminal?.visible || this.objectDialogOpen() || this.helpOpen || this.immersive || this.shellOpen()) return;
+    if (!this.running || this.unavailable || this.mapOpen || this.terminal?.visible || this.objectDialogOpen() || this.helpOpen || this.immersive || this.shellOpen()) return;
     this.usePressedUntil = this.time + .28;
     this.interact(); this.publishState(); this.syncUseButton();
   }
@@ -528,12 +528,28 @@ export class VillaGame extends BaseGame {
     this.telemetry.resetCache();
     this.touchMode = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     if (!this.scene) {
-      try { this.scene = new VillaScene(this.resolveAsset); this.unavailable = false; }
-      catch { this.unavailable = true; }
+      try { this.scene = new VillaScene(this.resolveAsset, () => this.onGraphicsChange()); }
+      catch { this.scene = null; }
     } else this.scene.resetVacuum?.();
     this.scene?.invalidateCameraFrame?.();
     this.scene?.updateActivities(0, this.state);
     this.publishState();
+  }
+
+  private onGraphicsChange() {
+    if (!this.running) return;
+    if (this.unavailable) {
+      this.interruptHouseClock();
+      this.clearInput();
+      this.unlock();
+    }
+    this.syncAudioPause();
+    this.syncFeedingSession();
+    this.syncUseButton();
+    this.publishState();
+    // Shell overlays suspend the frame loop. Repaint the recovered camera
+    // without restarting play or advancing the simulation behind the guide.
+    if (this.presentationPaused) this.renderFrame();
   }
 
   protected onStart() {
@@ -621,6 +637,7 @@ export class VillaGame extends BaseGame {
   }
 
   private lockPointer() {
+    if (this.unavailable) return;
     this.primeAudio();
     if (this.touchMode || this.objectDialogOpen() || this.mapOpen || this.terminal?.visible || this.helpOpen || this.shellOpen()) return;
     if (document.pointerLockElement === this.canvas || this.wantPointerLock) return;
@@ -841,7 +858,7 @@ export class VillaGame extends BaseGame {
   update(dt: number) {
     // Passive pause synchronization only; never create/resume audio in a frame.
     this.syncAudioPause();
-    if (this.objectDialogOpen()) return;
+    if (this.scene?.recovering || this.objectDialogOpen()) return;
     dt = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
     this.time += dt;
     this.audioEngine = null;
@@ -1176,7 +1193,7 @@ export class VillaGame extends BaseGame {
     const inRoadCab=isVillaRoadVehicle(this.state.seated);
     pub.set(data, 'villaFloor', isVillaPilotSeat(this.state.seated)?'air':this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'?'cabin':inRoadCab?'road':String(villaFloor(this.position.y) + 1));
     pub.set(data, 'villaRoom', this.location().id);
-    pub.set(data, 'villaRenderer', this.unavailable ? 'unavailable' : 'webgl');
+    pub.set(data, 'villaRenderer', this.scene?.recovering ? 'recovering' : this.unavailable ? 'unavailable' : 'webgl');
     pub.set(data, 'villaMap', String(this.mapOpen));
     pub.set(data, 'villaMapFloor', String(this.mapFloor + 1));
     const ly = +this.yaw.toFixed(3), lp = +this.pitch.toFixed(3);
@@ -2083,7 +2100,7 @@ export class VillaGame extends BaseGame {
   }
 
   handleInput(e: KeyboardEvent | TouchEvent | MouseEvent) {
-    if (!this.running || this.objectDialogOpen()) return;
+    if (!this.running || this.scene?.recovering || this.objectDialogOpen()) return;
     if (['keydown', 'mousedown', 'touchstart', 'touchend'].includes(e.type)) this.primeAudio(e);
     if (e instanceof KeyboardEvent) {
       const key = e.key.toLowerCase();
@@ -2210,6 +2227,16 @@ export class VillaGame extends BaseGame {
   }
 
   draw(ctx: CanvasRenderingContext2D) {
+    if (this.scene?.recovering) {
+      // The shared 2D canvas still holds the last presented world. Leave it
+      // intact while the browser repairs the separate WebGL context.
+      const x = this.width / 2, y = this.height / 2;
+      ctx.fillStyle = '#252e2e'; ctx.fillRect(x - 126, y - 24, 252, 48);
+      ctx.fillStyle = '#f2e9d8'; ctx.font = `17px ${UI_FONT}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(this.isZhLang() ? '正在恢复 3D 画面…' : 'Restoring the 3D view…', x, y);
+      return;
+    }
     const reading = this.objectDialogOpen();
     if (!reading) this.syncUseButton();
     const zh = this.isZhLang(), dark = this.isDarkTheme();

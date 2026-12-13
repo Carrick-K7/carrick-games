@@ -3,6 +3,58 @@ import { expect, test } from '@playwright/test';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { openVillaFixturePage } from './villaBrowserHost';
 
+villaCore('a restored WebGL context repaints the paused guide without advancing the visit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openVillaFixturePage(page);
+  const result = await page.evaluate(async url => {
+    const { VillaGame } = await import(url);
+    const canvas = document.createElement('canvas');
+    document.querySelector('#gameApp')!.append(canvas);
+    const game = new VillaGame({ canvas, logicalWidth: 400, logicalHeight: 250, isDarkTheme: () => false,
+      isZhLang: () => false, isPixelMode: () => false, getRecord: () => null, reportScore() {}, requestShellRender() {} });
+    try {
+      game.prepare(); game.start(); cancelAnimationFrame(game.animationId);
+      const surface = game.scene.renderer.domElement;
+      const extension = game.scene.renderer.getContext().getExtension('WEBGL_lose_context');
+      // Let the browser finish dispatch and process preventDefault() before
+      // requesting restoration. A microtask inside the lost event is too early.
+      const next = (type: string) => new Promise<void>(resolve => {
+        surface.addEventListener(type, () => requestAnimationFrame(() => resolve()), { once: true });
+      });
+      const ctx = canvas.getContext('2d')!;
+      const sample = () => {
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const colors = new Set<number>();
+        for (let i = 0; i < pixels.length; i += 4 * 97) colors.add(pixels[i] << 16 | pixels[i + 1] << 8 | pixels[i + 2]);
+        return { renderer: canvas.dataset.villaRenderer, colors: colors.size, time: game.time, position: canvas.dataset.villaPosition };
+      };
+      const before = sample();
+      const lost = next('webglcontextlost');
+      extension.loseContext(); await lost;
+      game.handleInput(new KeyboardEvent('keydown', { key: 'w' }));
+      game.update(.05);
+      game.setPresentationPaused(true); game.onShellOverlayChange(true); game.renderFrame();
+      const recovering = sample();
+      // A cleared display must be repainted by restoration itself. The game
+      // loop is stopped and there is no manual draw after restoring.
+      ctx.clearRect(0, 0, game.width, game.height);
+      const restored = next('webglcontextrestored');
+      extension.restoreContext(); await restored;
+      return { before, recovering, after: sample(), paused: canvas.dataset.gamePresentation, held: game.keys.has('w') };
+    } finally { game.destroy(); canvas.remove(); }
+  }, gameModuleUrl('villa'));
+  expect(result.before.renderer).toBe('webgl');
+  expect(result.recovering.renderer).toBe('recovering');
+  expect(result.after.renderer).toBe('webgl');
+  expect(result.paused).toBe('paused');
+  expect(result.held).toBe(false);
+  for (const frame of [result.before, result.recovering, result.after]) {
+    expect(frame.colors).toBeGreaterThan(100);
+    expect(frame.position).toBe(result.before.position);
+    expect(frame.time).toBe(result.before.time);
+  }
+});
+
 villaCore('software world presents the actual completed RGBA frame and its camera; an intervening action discards the pending frame',async({page})=>{
   test.setTimeout(90_000); await openVillaFixturePage(page);
   const result=await page.evaluate(async url=>{

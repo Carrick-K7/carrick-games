@@ -44,7 +44,7 @@ which also writes the intermediate base / ORM / normal / AO PNGs next to the GLB
 material change, no file written): replace `-- --bake 1 …` with `-- --audit 1`.
 
 A rebuild is not guaranteed to be byte-identical, so after any rebuild regenerate
-`../public/models/SHA256SUMS` and update `../public/CREDITS.md`.
+`../public/models/SHA256SUMS.txt` and update `../public/CREDITS.md`.
 
 ## Reports
 
@@ -57,7 +57,7 @@ material count, AO reach, UV statistics).
 In bake mode `material_resolution` is empty, and `material_audit[…].images` counts images
 in the **source** procedural materials (0), not the baked ones. `out` / `out_bytes` record
 where the bake ran in the model workspace; the shipped file is that file copied unchanged,
-which `SHA256SUMS` verifies.
+which `SHA256SUMS.txt` verifies.
 
 ## Audit result (2026-12-06, baked)
 

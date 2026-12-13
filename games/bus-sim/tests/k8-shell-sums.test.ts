@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 /**
  * 0.11.1：K8 壳资产的校验和门禁。
  *
- * `scripts/k8-shell/SHA256SUMS` 记录两个 Blender 生成脚本，`public/shell/SHA256SUMS` 记录发布用的
+ * `scripts/k8-shell/SHA256SUMS` 记录两个 Blender 生成脚本，`public/shell/SHA256SUMS.txt` 记录发布用的
  * GLB。0.11.0 发布时表里记的是 Windows 工作副本（CRLF）的哈希，而仓库里存的是 LF 字节，
  * 于是任何 LF 检出（CI 就是）都复现不出记录值，门禁形同虚设。这里把口径固定成「git 里的字节」：
  * 文本文件先把 CRLF 归一成 LF 再算哈希（与检出平台无关），GLB 按原始字节算。
@@ -16,7 +16,7 @@ interface Entry { dir: string; name: string; hash: string }
 
 const SUMS: { file: string; dir: string; names: string[] }[] = [
   { file: 'scripts/k8-shell/SHA256SUMS', dir: 'scripts/k8-shell/', names: ['k8_shell.py', 'k8_render.py'] },
-  { file: 'public/shell/SHA256SUMS', dir: 'public/shell/', names: ['k8-shell.glb'] },
+  { file: 'public/shell/SHA256SUMS.txt', dir: 'public/shell/', names: ['k8-shell.glb'] },
 ];
 
 function parseSums(file: string, dir: string): Entry[] {
@@ -54,7 +54,7 @@ const readme = readFileSync(new URL('scripts/k8-shell/README.md', APP), 'utf8');
 const grouped = (bytes: number) => String(bytes).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 describe('K8 shell checksums', () => {
-  it('lists exactly the committed artifacts in both SHA256SUMS files', () => {
+  it('lists exactly the committed artifacts in both checksum files', () => {
     for (const sum of SUMS) {
       expect(parseSums(sum.file, sum.dir).map(entry => entry.name).sort(), `${sum.file} inventory`).toEqual([...sum.names].sort());
     }

@@ -23,10 +23,10 @@ shell by 大肥鱼 is still open.
 The byte counts and hashes are the bytes **as stored in git** (LF). A Windows working copy that
 checks the scripts out with CRLF endings hashes differently, so `tests/k8-shell-sums.test.ts`
 normalises CRLF to LF for the two `.py` files and hashes the GLB raw; that test is the gate that
-keeps this table, both `SHA256SUMS` files and the files in the tree in agreement.
+keeps this table, the source and published checksum files and the files in the tree in agreement.
 
 The generator also writes `k8-shell.glb` next to itself (not committed); the published copy is
-`public/shell/k8-shell.glb`, and `public/shell/SHA256SUMS` records its hash.
+`public/shell/k8-shell.glb`, and `public/shell/SHA256SUMS.txt` records its hash.
 
 Nodes and triangles: `body_shell` 7,588, `glass` 102, `dark_parts` 1,226, `door_leaves` 160.
 Body envelope: 10.49 × 2.50 × 3.15 m; with mirrors 3.35 m (reported separately).
@@ -55,7 +55,7 @@ need Blender.
 
 `k8_shell.py` writes `k8-shell.glb` and prints a `K8_SHELL_REPORT` line (triangle counts,
 envelope, doors, angles, warnings). Copy the GLB to `../../public/shell/` and update
-`../../public/shell/SHA256SUMS`. Blender 5.2 uses the `BLENDER_EEVEE` engine id. Moving the
+`../../public/shell/SHA256SUMS.txt`. Blender 5.2 uses the `BLENDER_EEVEE` engine id. Moving the
 scripts to another machine needs base64 + `certutil -decode`; `more >` corrupts the source (CRLF).
 
 ## Integration contract

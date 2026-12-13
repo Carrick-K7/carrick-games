@@ -94,8 +94,8 @@ describe('shipped models match the rig adapters', () => {
 });
 
 describe('model inventory', () => {
-  it('SHA256SUMS matches the shipped bytes', () => {
-    const sums = readFileSync(join(modelsDir, 'SHA256SUMS'), 'utf8')
+  it('SHA256SUMS.txt matches the shipped bytes', () => {
+    const sums = readFileSync(join(modelsDir, 'SHA256SUMS.txt'), 'utf8')
       .split(/\r?\n/)
       .filter(line => line.trim())
       .map(line => {

@@ -281,6 +281,7 @@ export class VillaScene {
   private readonly sky: THREE.ShaderMaterial;
   private disposed = false;
   private contextLost = false;
+  get recovering() { return this.contextLost; }
   private readonly atmosphereColor = new THREE.Color();
   private readonly securityCamera = new THREE.PerspectiveCamera(66, 16 / 9, .065, 1020);
   private securityTarget: THREE.WebGLRenderTarget | null = null;
@@ -323,6 +324,7 @@ export class VillaScene {
     event.preventDefault(); this.contextLost = true; this.securityKey = '';
     this.readback?.dispose(); this.readback = null;
     this.invalidateCameraFrame();
+    this.contextChanged?.();
   };
   private readonly onContextRestored = () => {
     this.contextLost = false; this.renderer.shadowMap.needsUpdate = true;
@@ -334,9 +336,10 @@ export class VillaScene {
     this.securityOutput?.dispose(); this.securityOutput = null;
     this.securityKey = ''; this.securityLastAt = -Infinity;
     this.softwareInputFrames = 0; this.lastStateKey = '';
+    this.contextChanged?.();
   };
 
-  constructor(resolveAsset?: (path: string) => string) {
+  constructor(resolveAsset?: (path: string) => string, private readonly contextChanged?: () => void) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
     const gl = this.renderer.getContext();
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
