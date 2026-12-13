@@ -13,11 +13,18 @@ export async function collectErrors(page: Page) {
   return { consoleErrors, pageErrors };
 }
 
+/** Observe the actual owner in the page. Overlay visibility can change
+ * before the browser has finished releasing the native pointer lock. */
+export async function waitForPointerLock(page: Page, ownerId: string | null, timeout = 5_000) {
+  await page.waitForFunction(expected => (document.pointerLockElement?.id ?? null) === expected,
+    ownerId, { timeout });
+}
+
 export async function selectGame(page: Page, gameId: string) {
   // Follow the current game's Esc contract before targeting shell controls.
   if (await page.evaluate(() => !!document.pointerLockElement)) {
     await page.keyboard.press('Escape');
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await waitForPointerLock(page, null);
   }
   await page.keyboard.press('Control+k');
   const item = page.locator(`.game-list-item[data-id="${gameId}"]`);

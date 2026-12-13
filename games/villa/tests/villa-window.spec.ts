@@ -1,5 +1,6 @@
 import { villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
+import { waitForPointerLock } from '../../../tests/support/gameplay';
 import { installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
 
 const CANVAS = '#gameCanvas';
@@ -12,7 +13,9 @@ async function startVilla(page: Page, releaseCursor = true) {
   await canvas.click();
   if (releaseCursor) {
     await page.keyboard.press('Escape');
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+    await waitForPointerLock(page, null);
+  } else {
+    await waitForPointerLock(page, 'gameCanvas', 30_000);
   }
   return canvas;
 }
@@ -54,7 +57,6 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
 
   villaRegression('captured play → ? → read → close continues directly without held movement or an extra Resume', async ({ page }, testInfo) => {
     const errors = captureErrors(page), canvas = await startVilla(page, false);
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id), { timeout: 30_000 }).toBe('gameCanvas');
     await assertWindow(page);
     const prepared = await canvas.getAttribute('data-game-prepare-count');
     await page.keyboard.down('w');
@@ -62,7 +64,7 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     await expect(page.locator('#helpOverlay')).toBeVisible();
     await expect(page.locator('#helpCloseBtn')).toBeFocused();
     await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await waitForPointerLock(page, null);
     const position = await canvas.getAttribute('data-villa-position');
     const look = await canvas.getAttribute('data-villa-look');
     await page.keyboard.up('w');
@@ -71,23 +73,37 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     await assertRenderedCamera(page);
     await page.screenshot({ path: testInfo.outputPath('villa-direct-help.png') });
     await page.locator('#helpCloseBtn').click();
-    await expect(canvas).toBeFocused();
-    await expect(canvas).toHaveAttribute('data-game-presentation', 'active');
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('gameCanvas');
+    await Promise.all([
+      expect(canvas).toBeFocused(),
+      expect(canvas).toHaveAttribute('data-game-presentation', 'active'),
+      waitForPointerLock(page, 'gameCanvas'),
+    ]);
     await page.waitForTimeout(250);
-    await expect(canvas).toHaveAttribute('data-villa-position', position!);
-    await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!);
-    await expect(canvas).toHaveAttribute('data-villa-look', look!);
+    await Promise.all([
+      expect(canvas).toHaveAttribute('data-villa-position', position!),
+      expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!),
+      expect(canvas).toHaveAttribute('data-villa-look', look!),
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  villaRegression('closing help with ? restores capture while Escape leaves the cursor free', async ({ page }) => {
+    const errors = captureErrors(page);
+    await startVilla(page, false);
     await page.keyboard.press('Shift+Slash');
     await expect(page.locator('#helpOverlay')).toBeVisible();
+    await waitForPointerLock(page, null);
     await page.keyboard.press('Shift+Slash');
-    await expect(page.locator('#helpOverlay')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('gameCanvas');
+    await Promise.all([
+      expect(page.locator('#helpOverlay')).toBeHidden(),
+      waitForPointerLock(page, 'gameCanvas'),
+    ]);
     await page.keyboard.press('/'); // The retained Villa alias uses the same capture ownership.
     await expect(page.locator('#helpOverlay')).toBeVisible();
+    await waitForPointerLock(page, null);
     await page.keyboard.press('Escape');
     await expect(page.locator('#helpOverlay')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await waitForPointerLock(page, null);
     expect(errors).toEqual([]);
   });
 
@@ -114,7 +130,7 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
       await expect(canvas).not.toHaveAttribute('data-villa-renderer', /.+/);
       await expect(canvas).toHaveAttribute('data-logical-width', '400');
       await expect(canvas).toHaveAttribute('data-logical-height', '400');
-      await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+      await waitForPointerLock(page, null);
       await page.setViewportSize({ width: 1360, height: 900 });
       await expect.poll(() => canvas.evaluate(c => c.parentElement?.id)).toBe('canvasWrapper');
     } finally {

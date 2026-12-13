@@ -1,5 +1,6 @@
 import { villaCore, villaRegression } from './villaBrowserCases';
 import { test, expect } from '@playwright/test';
+import { waitForPointerLock } from '../../../tests/support/gameplay';
 import { installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
 
 villaRegression('villa captures the mouse on the first canvas click and releases it for its picker', async ({ page }) => {
@@ -14,7 +15,7 @@ villaRegression('villa captures the mouse on the first canvas click and releases
     // the click; the contract is that the click DOES grant it, not how fast.
     await page.evaluate(() => document.addEventListener('pointerlockerror', () => { (window as any).__lockError = true; }, true));
     await canvas.click();
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id ?? null), { timeout: 30_000 }).toBe('gameCanvas');
+    await waitForPointerLock(page, 'gameCanvas', 30_000);
     expect(await page.evaluate(() => (window as any).__lockError ?? false), 'the browser refused pointer capture').toBe(false);
     const before = await canvas.getAttribute('data-villa-look');
     // CDP absolute moves under pointer lock emit equal-and-opposite recenter
@@ -23,7 +24,7 @@ villaRegression('villa captures the mouse on the first canvas click and releases
     await expect.poll(() => canvas.getAttribute('data-villa-look')).not.toBe(before);
     await page.keyboard.press('Control+k');
     await expect(page.locator('#gameLibrary')).toHaveClass(/open/);
-    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id ?? null)).toBeNull();
+    await waitForPointerLock(page, null);
     await page.locator(`.game-list-item[data-id="${VILLA_SWITCH_ID}"]`).click();
     await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-villa-renderer', /.+/);
     await expect(canvas).toHaveAttribute('data-game-id', VILLA_SWITCH_ID);
