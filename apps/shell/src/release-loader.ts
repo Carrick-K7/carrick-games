@@ -4,6 +4,10 @@ import type { Game } from '@carrick/game-sdk/game';
 const modules = new Map<string, Promise<GameModule>>();
 const failedImports = new Map<string, number>();
 const MAX_IMPORT_ATTEMPTS = 3;
+// Native import() exposes neither progress nor cancellation. One large entry
+// can take over eight minutes at 30 KiB/s. Cap the shared request, not each
+// selection waiting on it, so a timed-out import cannot poison Retry forever.
+const IMPORT_TIMEOUT_MS = 10 * 60_000;
 export class ReleaseReloadRequiredError extends Error {
   constructor() { super('The browser could not recover this module graph. Reload the application.'); }
 }
@@ -34,12 +38,19 @@ export function importGame(release: GameRelease): Promise<GameModule> {
   // A poisoned transitive chunk may still require the explicit full reload.
   const url = new URL(release.entry, window.location.origin);
   if (failures) url.searchParams.set('__carrick_retry', String(failures));
-  const promise: Promise<GameModule> = import(/* @vite-ignore */ url.href).then(value => validateModule(value, release)).catch(error => {
-    const count = failures + 1;
-    failedImports.set(release.entry, count);
-    if (modules.get(release.entry) === promise) modules.delete(release.entry);
-    throw count >= MAX_IMPORT_ATTEMPTS ? new ReleaseReloadRequiredError() : error;
+  let timer: number;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error('Game module loading timed out')), IMPORT_TIMEOUT_MS);
   });
+  const promise: Promise<GameModule> = Promise.race([import(/* @vite-ignore */ url.href), deadline])
+    .finally(() => window.clearTimeout(timer))
+    .then(value => validateModule(value, release))
+    .catch(error => {
+      const count = failures + 1;
+      failedImports.set(release.entry, count);
+      if (modules.get(release.entry) === promise) modules.delete(release.entry);
+      throw count >= MAX_IMPORT_ATTEMPTS ? new ReleaseReloadRequiredError() : error;
+    });
   modules.set(release.entry, promise);
   return promise;
 }

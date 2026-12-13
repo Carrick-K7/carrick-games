@@ -119,6 +119,38 @@ test('shared current edits still verify hidden source; failed-first targets rema
   assert.equal(selected.targets.find(target => target.id === 'snake').publish, false);
   assert.equal(selected.targets.length, components.length);
 });
+test('a shared toolchain ships the shell first and reselects every pending visible game on the next push', () => {
+  const snapshot = hide(fixture());
+  const pending = Object.fromEntries(components.map(c => [c.id, ['package-lock.json']]));
+  const first = selection(snapshot, { triggerPaths: ['package-lock.json'], pendingPathsById: pending });
+  assert.equal(first.full, true);
+  assert.equal(first.targets.length, components.length);
+  assert(first.targets.every(t => t.test && t.runtime));
+  assert.deepEqual(first.targets.filter(t => t.publish).map(t => t.id), ['shell']);
+  assert.deepEqual(first.targets.filter(t => t.deferredUntil === 'shell').map(t => t.id), ['villa', 'sudoku']);
+  const villa = first.targets.find(t => t.id === 'villa');
+  assert.match(requireVersionBump(villa, components[2], { version: '1.0.0' }), /version >/);
+  // A new push before the promotion cannot release the games either.
+  assert.deepEqual(selection(snapshot, { pendingPathsById: pending }).targets.filter(t => t.publish).map(t => t.id), ['shell']);
+  const next = selection(snapshot, { pendingPathsById: { ...pending, shell: [] } });
+  assert.equal(next.full, true);
+  assert(next.targets.every(t => t.test && !t.deferredUntil));
+  assert.deepEqual(next.targets.filter(t => t.publish).map(t => t.id), ['villa', 'sudoku']);
+  const pr = selection(snapshot, { mode: 'pr', triggerPaths: ['package-lock.json'] });
+  assert(pr.targets.every(t => t.test && !t.deferredUntil && !t.publish));
+});
+test('deferred games still reject changed pairing, generation and visibility', () => {
+  const snapshot = fixture();
+  const candidate = plan(snapshot, { publish: false, deferredUntil: 'shell' });
+  verifyPairing(candidate, 'snake', snapshot);
+  const changed = structuredClone(snapshot);
+  changed.catalog.shell.generation++;
+  assert.throws(() => verifyPairing(candidate, 'snake', changed), /counterpart/);
+  const replaced = structuredClone(snapshot);
+  replaced.catalog.games[0].generation++;
+  assert.throws(() => verifyPairing(candidate, 'snake', replaced), /target changed/);
+  assert.throws(() => verifyPairing(candidate, 'snake', hide(fixture())), /delist/);
+});
 test('main bootstrap with intentional delists fails at planning with an explicit recovery diagnostic', () => {
   for (const state of [tombstone(), tombstone(null, { delisted: true }), tombstone(revision(1), { delisted: true })]) {
     assert.throws(() => selection(hide(fixture(), 'snake', state), { bootstrap: true }),

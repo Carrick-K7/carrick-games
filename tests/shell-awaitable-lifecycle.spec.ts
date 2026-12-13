@@ -146,6 +146,56 @@ test('ABA selection during close mounts only the newest intent and keeps its exa
   await cleanErrors(page, fixture.errors);
 });
 
+for (const outcome of ['finish', 'resume', 'timeout'] as const) {
+  test(`slow entry preflight can ${outcome} without losing the old session or reusing a stalled import`, async ({ page }) => {
+    await page.clock.install();
+    const fixture = await lifecycleFixture(page);
+    const candidate = fixture.game('alpha');
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const requests: string[] = [];
+    await page.route(`**${candidate.entry}*`, async route => {
+      requests.push(new URL(route.request().url()).search);
+      if (requests.length === 1) await held;
+      await route.fallback();
+    });
+    try {
+      await page.goto('/#/gacha'); await ready(page, 'gacha');
+      await choose(page, 'alpha');
+      await expect.poll(() => requests.length).toBe(1);
+      // Only the module is delayed. Do not fast-forward a pending CSS timer.
+      await page.waitForFunction(url => Array.from(document.styleSheets).some(sheet => sheet.href?.endsWith(url)), candidate.styles[0]);
+      await page.clock.fastForward(55_000);
+      await expect(page.locator('#loadingStatus')).toHaveText('Still loading alpha…');
+      await expect(page.locator('#loadError')).toBeHidden();
+      await expect(page.locator('#retryLoadBtn')).toBeHidden();
+      await expect(page.locator('#chooseAnotherBtn')).toBeVisible();
+      await expect(page.locator('#reloadAppBtn')).toBeVisible();
+      await expect(page.locator('#resumePreviousBtn')).toBeVisible();
+      expect((await instances(page))[0]).toMatchObject({ paused: true, destroy: 0, stop: 0 });
+      if (outcome === 'resume') {
+        await page.locator('#resumePreviousBtn').click();
+        await ready(page, 'gacha');
+      } else if (outcome === 'timeout') {
+        await page.clock.fastForward(10 * 60_000);
+        await expect(page.locator('#loadError')).toBeVisible();
+        await page.locator('#retryLoadBtn').click();
+        await ready(page, 'alpha');
+        expect(requests).toEqual(['', '?__carrick_retry=1']);
+      }
+      const finished = page.waitForEvent('requestfinished', r => r.url().endsWith(candidate.entry));
+      release();
+      await finished;
+      await ready(page, outcome === 'resume' ? 'gacha' : 'alpha');
+      await expect(page.locator('#loadActions')).toBeHidden();
+      expect((await instances(page)).map(i => [i.id, i.destroy])).toEqual(outcome === 'resume'
+        ? [['gacha', 0]] : [['gacha', 1], ['alpha', 0]]);
+      if (outcome !== 'timeout') expect(requests).toEqual(['']);
+      await cleanErrors(page, fixture.errors);
+    } finally { release(); }
+  });
+}
+
 test('CSS preflight keeps the old paused instance resumable; cancellation cannot later close it', async ({ page }) => {
   const fixture = await lifecycleFixture(page);
   let release!: () => void, requested = false;
@@ -456,8 +506,11 @@ test('same-instance trusted overlay dismissal alone can restore capture; teardow
   });
   await page.goto('/#/gacha'); await ready(page, 'gacha');
   await page.evaluate(() => (window as any).__fixtureCapture());
-  await page.locator('#helpBtn').click(); await page.locator('#helpCloseBtn').click();
-  expect((await instances(page))[0].capture).toBe(1);
+  await page.locator('#helpBtn').click();
+  const paused = (await instances(page))[0];
+  await page.locator('#helpCloseBtn').click();
+  // A slow game draw must not run ahead of a trusted capture request.
+  expect((await instances(page))[0]).toMatchObject({ capture: 1, framesAtCapture: paused.frames });
   await page.evaluate(() => (window as any).__fixtureCapture());
   await page.locator('#helpBtn').click(); await page.keyboard.press('Escape');
   expect((await instances(page))[0].capture).toBe(1);

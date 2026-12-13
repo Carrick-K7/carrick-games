@@ -13,11 +13,14 @@ export async function collectErrors(page: Page) {
   return { consoleErrors, pageErrors };
 }
 
-/** Observe the actual owner in the page. Overlay visibility can change
- * before the browser has finished releasing the native pointer lock. */
-export async function waitForPointerLock(page: Page, ownerId: string | null, timeout = 5_000) {
-  await page.waitForFunction(expected => (document.pointerLockElement?.id ?? null) === expected,
-    ownerId, { timeout });
+/** The DOM owner can change before pointerlockchange reaches the shell and
+ * the game's input listeners. Wait for both before sending the next gesture.
+ * Poll independently of the cost of software-rendered animation frames. */
+export async function waitForPointerLock(page: Page, ownerId: 'gameCanvas' | null, timeout = 5_000) {
+  await page.waitForFunction(expected => {
+    const locked = document.getElementById('gameApp')?.classList.contains('pointer-locked');
+    return (document.pointerLockElement?.id ?? null) === expected && locked === (expected !== null);
+  }, ownerId, { timeout, polling: 20 });
 }
 
 export async function selectGame(page: Page, gameId: string) {

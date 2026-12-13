@@ -26,7 +26,7 @@ export function moduleSource(release: GameRelease, options: FixtureOptions = {})
       const probe = window.__lifecycleProbe ||= { instances: [], hosts: [], controls: [] };
       const options = ${JSON.stringify(options)};
       const item = { id, serial: probe.instances.length + 1, prepare: 0, start: 0, stop: 0, destroy: 0,
-        input: 0, ticks: 0, paused: false, capture: 0, writers: 0,
+        input: 0, ticks: 0, paused: false, capture: 0, frames: 0, writers: 0,
         capability: hasGameLifecycle(host), protocol: host.lifecycle?.protocol, version: host.lifecycle?.version,
         awaitsDestroy: host.lifecycle?.awaitsDestroy };
       probe.instances.push(item); probe.hosts.push(host);
@@ -47,13 +47,13 @@ export function moduleSource(release: GameRelease, options: FixtureOptions = {})
       host.presentation?.setActions([{ id: 'fixture-action', label: 'Fixture action', labelZh: '测试操作', run() { fail('action'); } }]);
       report(options.createReport); fail('create');
       return {
-        init(){}, update(){}, draw(){}, renderFrame(){}, handleInput(){},
+        init(){}, update(){}, draw(){}, renderFrame(){ item.frames++; }, handleInput(){},
         prepare(){ item.prepare++; report(options.prepareReport); fail('prepare'); },
         start(){ item.start++; window.addEventListener('keydown', onInput); timer = setInterval(() => { if (!item.paused) item.ticks++; }, 10); report(options.startReport); fail('start'); },
         restart(){ report(options.restartReport); fail('restart'); },
         startDemo(){ fail('demo'); },
         setPresentationPaused(paused){ item.paused = paused; host.canvas.dataset.gamePresentation = paused ? 'paused' : 'active'; },
-        restorePointerCapture(){ item.capture++; },
+        restorePointerCapture(){ item.capture++; item.framesAtCapture = item.frames; },
         setViewport(viewport){ host.canvas.style.width = viewport.width + 'px'; host.canvas.style.height = viewport.height + 'px'; },
         getShellSnapshot(){return {};}, getFrameTelemetry(){return null;},
         stop(){ item.stop++; clearInterval(timer); window.removeEventListener('keydown', onInput); if (options.stopThrows) throw new Error('fixture stop failure'); },

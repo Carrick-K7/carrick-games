@@ -80,6 +80,7 @@ const el = {
   loadingStatus: document.getElementById('loadingStatus'),
   loadError: document.getElementById('loadError'),
   loadErrorMessage: document.getElementById('loadErrorMessage'),
+  loadActions: document.getElementById('loadActions'),
   retryLoadBtn: document.getElementById('retryLoadBtn') as HTMLButtonElement | null,
   resumePreviousBtn: document.getElementById('resumePreviousBtn'),
   chooseAnotherBtn: document.getElementById('chooseAnotherBtn'),
@@ -205,14 +206,16 @@ function syncShellOverlayState() {
   if (el.siteBrand && el.siteBrand.inert) el.siteBrand.inert = false;
   shellOverlayOpen = open;
   if (open !== gameOverlayOpen) {
+    const resumingCapture = !open && isRunning && overlayCaptureOwner === currentGameInstance && !!currentGameInstance;
     if (open) releaseHeldInputs(); else overlayCaptureOwner = null;
     gameOverlayOpen = open;
     currentGameInstance?.setPresentationPaused?.(open);
     currentGameInstance?.onShellOverlayChange?.(open);
     if (open && document.pointerLockElement === canvas) document.exitPointerLock?.();
-    // Flush game-owned DOM affordances (for example Villa's Use button) once
-    // before suspending frames, without advancing the simulation.
-    repaintCurrentFrame();
+    // Flush controls on pause and the initial frame on mount. A game that
+    // owned capture repaints on its next frame, leaving this user gesture
+    // available to closeUiFromUser before an expensive synchronous draw.
+    if (!resumingCapture) repaintCurrentFrame();
   }
 }
 
@@ -478,7 +481,7 @@ function setLoadingOverlay(active: boolean) {
 function updateRecoveryButton(closing = false) {
   const recovery = el.resumePreviousBtn;
   if (!recovery) return;
-  const hidden = closing || el.loadError?.hidden !== false || (!currentGameInstance && !previousGameName);
+  const hidden = closing || el.loadActions?.hidden !== false || (!currentGameInstance && !previousGameName);
   if (recovery.hidden !== hidden) recovery.hidden = hidden;
   if (hidden) return;
   const zh = isZhLang();
@@ -487,6 +490,20 @@ function updateRecoveryButton(closing = false) {
       : (zh ? '返回当前游戏' : 'Return to current game')
     : (zh ? '重新打开之前的游戏' : 'Restart previous game');
   if (recovery.textContent !== label) recovery.textContent = label;
+}
+
+function showLoadActions(mode: 'slow' | 'error' | 'closing' | null, reloadRequired = false) {
+  if (el.loadActions) el.loadActions.hidden = !mode;
+  updateRecoveryButton(mode === 'closing');
+  if (!mode) return;
+  const zh = isZhLang();
+  if (el.retryLoadBtn) {
+    el.retryLoadBtn.hidden = mode === 'slow';
+    el.retryLoadBtn.textContent = zh ? '重试' : 'Retry';
+    el.retryLoadBtn.disabled = reloadRequired || mode === 'closing';
+  }
+  if (el.chooseAnotherBtn) el.chooseAnotherBtn.textContent = zh ? '选择其他游戏' : 'Choose another game';
+  if (el.reloadAppBtn) el.reloadAppBtn.textContent = zh ? '重新加载页面' : 'Reload application';
 }
 
 function setLoadError(message: string | null, reloadRequired = false) {
@@ -498,20 +515,7 @@ function setLoadError(message: string | null, reloadRequired = false) {
   if (el.loadError) el.loadError.hidden = !hasMessage;
   if (el.loadingSpinner) el.loadingSpinner.hidden = hasMessage;
   if (el.loadErrorMessage) el.loadErrorMessage.textContent = message ?? '';
-  const zh = isZhLang();
-  if (el.retryLoadBtn) {
-    el.retryLoadBtn.textContent = zh ? '重试' : 'Retry';
-    el.retryLoadBtn.disabled = reloadRequired || closing;
-  }
-  updateRecoveryButton(closing);
-  if (el.chooseAnotherBtn) {
-    el.chooseAnotherBtn.hidden = !message;
-    if (message) el.chooseAnotherBtn.textContent = zh ? '选择其他游戏' : 'Choose another game';
-  }
-  if (el.reloadAppBtn) {
-    el.reloadAppBtn.hidden = !message;
-    if (message) el.reloadAppBtn.textContent = zh ? '重新加载页面' : 'Reload application';
-  }
+  showLoadActions(closing ? 'closing' : hasMessage ? 'error' : null, reloadRequired);
   if (message && el.loadingStatus?.firstChild) el.loadingStatus.replaceChildren();
 }
 
@@ -795,11 +799,7 @@ function discardCurrentGame(): Promise<void> {
   if (document.pointerLockElement === el.gameCanvas) document.exitPointerLock?.();
   const closed = closeGate.close(instance, styles);
   // Only show the closing banner when an async destroy is actually still pending.
-  if ((instance || styles) && closeGate.isClosing) {
-    setLoadError(closingGameMessage());
-    if (el.retryLoadBtn) el.retryLoadBtn.disabled = true;
-    if (el.resumePreviousBtn) el.resumePreviousBtn.hidden = true;
-  }
+  if ((instance || styles) && closeGate.isClosing) setLoadError(null);
   if (hadActive) updateLifecyclePresentation();
   return closed;
 }
@@ -870,22 +870,22 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
   let mountedHostToken: number | undefined;
   let awaitingClose = false;
   const slow = window.setTimeout(() => {
-    if (token === prepareGameToken && isLoadingGame && status) status.textContent = isZhLang() ? `仍在加载 ${title}，也可以选择其他游戏。` : `Still loading ${title}. You can choose another game.`;
+    if (token !== prepareGameToken || !isLoadingGame || closeGate.isClosing) return;
+    if (status) status.textContent = isZhLang() ? `仍在加载 ${title}…` : `Still loading ${title}…`;
+    showLoadActions('slow');
   }, 5000);
-  const timeout = window.setTimeout(() => controller.abort(), 45_000);
   try {
     if (!meta || !preflight) throw new Error('Game is not available in the current catalog');
     // The old simulation remains paused and intact until the complete ESM/CSS preflight succeeds.
     prepared = await preflight;
     if (token !== prepareGameToken) return false;
-    window.clearTimeout(timeout);
+    window.clearTimeout(slow);
     previousGameName = currentGameName ?? previousGameName;
     awaitingClose = true;
     await discardCurrentGame();
     await closeSinceIntent();
     awaitingClose = false;
     if (token !== prepareGameToken) return false;
-    // The network deadline applies only to preflight, never to close receipts.
     if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
     setLoadError(null);
     const canvas = el.gameCanvas!;
@@ -957,7 +957,6 @@ export async function prepareGame(name: string, preserveUi = false, closeSinceIn
   } finally {
     prepared?.releaseStyles();
     window.clearTimeout(slow);
-    window.clearTimeout(timeout);
     if (loadController === controller) loadController = undefined;
   }
 }

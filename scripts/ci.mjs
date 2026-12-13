@@ -51,14 +51,26 @@ export function selectReleaseTargets({ snapshot, ...inputs }) {
     pendingPathsById: Object.fromEntries(Object.entries(inputs.pendingPathsById ?? {}).filter(([id]) => !hidden.has(id))),
     unknownBaseIds: (inputs.unknownBaseIds ?? []).filter(id => !hidden.has(id)) });
   const trigger = impactOfPaths(inputs.triggerPaths ?? [], { ...inputs, lockChanges: inputs.triggerLockChanges, manifestChanges: inputs.triggerManifestChanges });
-  return { ...selection, targets: selection.targets.map(target => hidden.has(target.id)
-    ? { ...target, hidden: true, publish: false, runtime: target.runtime || !!trigger.targets[target.id]?.runtime }
-    : target) };
+  // A shared input can require both sides to ship. Publishing either side
+  // invalidates the other's tested counterpart. Keep every check (including
+  // SemVer) and let the next push replan the games from their unchanged bases.
+  const shellFirst = !inputs.bootstrap && selection.targets.some(t => t.id === 'shell' && t.publish);
+  const targets = selection.targets.map(target => {
+    if (hidden.has(target.id)) {
+      return { ...target, hidden: true, publish: false, runtime: target.runtime || !!trigger.targets[target.id]?.runtime };
+    }
+    if (shellFirst && target.id !== 'shell' && target.publish) {
+      return { ...target, publish: false, deferredUntil: 'shell' };
+    }
+    return target;
+  });
+  return { ...selection, targets };
 }
+const needsLivePairing = target => target.publish || target.deferredUntil === 'shell';
 export function assertPublicationVisible(plan, id, snapshot) {
   const target = targetPlan(plan, id);
   const hidden = isHiddenTarget(snapshot, id);
-  assert(!target.publish || !hidden, `${id}: intentional delist forbids automatic publication`);
+  assert(!needsLivePairing(target) || !hidden, `${id}: intentional delist forbids automatic publication`);
   return hidden;
 }
 function hasCommit(revision) {
@@ -334,7 +346,7 @@ export function verifyPairing(plan, id, live) {
   const target = targetPlan(plan, id);
   assertPublicationVisible(plan, id, live);
   assert(!!plan.bootstrap === live.bootstrap, 'Bootstrap mode changed; replan');
-  if (!target.publish) return;
+  if (!needsLivePairing(target)) return;
   // The host sequence is timestamp-based, not the Actions run/attempt number.
   // The host consumes the original plan; changing a fence here would not update it.
   assert(componentState(live, id).generation === target.expectedGeneration, `${id}: target changed; replan before verifying`);
@@ -357,7 +369,7 @@ export function requireIdenticalArtifact(previous, candidate) {
 
 export async function prepareStore(plan, id) {
   const target = targetPlan(plan, id);
-  if (target.publish || plan.bootstrap) verifyPairing(plan, id, await fetchProductionSnapshot());
+  if (needsLivePairing(target) || plan.bootstrap) verifyPairing(plan, id, await fetchProductionSnapshot());
   const { snapshot } = plan;
   const { buildGame, buildShell, assembleCatalog, atomicJson, installPreviewShell } = await import('./build.mjs');
   let source;

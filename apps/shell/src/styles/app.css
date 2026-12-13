@@ -83,7 +83,7 @@ button:active:not(:disabled) { transition-duration: 60ms; }
 .spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 750ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .load-error { max-width: 420px; color: var(--text); }
-.load-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+.load-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 420px; }
 .quiet-button { min-width: 44px; min-height: 44px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; }
 .quiet-button:hover { background: var(--accent-soft); border-color: var(--accent); }
 

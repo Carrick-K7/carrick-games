@@ -11,11 +11,10 @@ async function startVilla(page: Page, releaseCursor = true) {
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
   // Entering plays immediately; the first canvas click grants mouse capture.
   await canvas.click();
+  await waitForPointerLock(page, 'gameCanvas', 30_000);
   if (releaseCursor) {
     await page.keyboard.press('Escape');
     await waitForPointerLock(page, null);
-  } else {
-    await waitForPointerLock(page, 'gameCanvas', 30_000);
   }
   return canvas;
 }
