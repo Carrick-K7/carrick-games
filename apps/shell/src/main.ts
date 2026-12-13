@@ -1534,7 +1534,9 @@ function setLang(lang: 'en' | 'zh', initialBoot = false) {
   if (el.gameMenuGroupLabel) el.gameMenuGroupLabel.textContent = zh ? '本游戏' : 'This game';
   if (el.pageMenuGroupLabel) el.pageMenuGroupLabel.textContent = zh ? '页面设置' : 'Page settings';
   if (el.pickerMenuLabel) el.pickerMenuLabel.textContent = zh ? '选择游戏' : 'Choose a game';
-  if (el.overflowBtn) el.overflowBtn.setAttribute('aria-label', zh ? '游戏菜单与设置' : 'Game menu and settings');
+  const menuLabel = zh ? '游戏菜单与设置' : 'Game menu and settings';
+  el.overflowBtn?.setAttribute('aria-label', menuLabel);
+  el.overflowBtn?.setAttribute('title', menuLabel);
   updatePresentationControls();
   el.libraryCloseBtn?.setAttribute('aria-label', zh ? '关闭' : 'Close');
   el.libraryBackdrop?.setAttribute('aria-label', zh ? '关闭游戏库' : 'Close game library');
