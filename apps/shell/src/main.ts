@@ -3,7 +3,6 @@ import {
   GAME_GROUPS,
   GAME_INDEX,
   GAME_LIST_ORDER,
-  GAMES,
   getGameById,
   refreshCatalog,
   type CatalogIndexEntry,
@@ -63,7 +62,6 @@ let actionsInert = false;
 const guideSheetQuery = '(max-width: 720px), (max-height: 480px), (pointer: coarse)';
 const guideSheetMql = window.matchMedia(guideSheetQuery);
 const coarsePointerMql = window.matchMedia('(pointer: coarse)');
-const isHelpOpen = () => helpOpen;
 const isGuideSheet = () => guideSheetMql.matches
   || (window.visualViewport?.width ?? window.innerWidth) <= 720
   || (window.visualViewport?.height ?? window.innerHeight) <= 480;
