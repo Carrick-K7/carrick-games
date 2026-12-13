@@ -1,8 +1,8 @@
 # Warm Villa 1.25.0 · 两位可选居民证据
 
-1.25.0 把两位可选居民（呼呼 `huhu`、啾啾 `jiujiu`）放进别墅：按屋内时钟作息、可在终端设置页用第一人称扮演、设置项**默认关闭**。本目录只放证据帧与机器读数；规格与实现说明见 [`games/villa/assets-sources/residents/README.md`](../../games/villa/assets-sources/residents/README.md)（离线资产与重生成配方）、[`DESIGN.md`](../../DESIGN.md) 的 **Optional residents** 条目，以及 [`AGENTS.md`](../../AGENTS.md) 的 1.25.0 发布记录。参考图不入库、不入发布、不上传第三方，本目录也不含任何参考图。
+1.25.0 把两位可选居民（呼呼 `huhu`、啾啾 `jiujiu`）放进别墅：按屋内时钟作息、可在终端设置页用第一人称扮演、设置项**默认关闭**。本目录保留证据帧、机器读数和[美术重做记录](ART-REDO-TODO.md)；规格与实现说明见 [`games/villa/assets-sources/residents/README.md`](../../games/villa/assets-sources/residents/README.md)（离线资产与重生成配方）、[`DESIGN.md`](../../DESIGN.md) 的 **Optional residents** 条目，以及 [1.25.0 发布记录](https://github.com/Carrick-K7/carrick-games/blob/10c6d48110ea486c9a6c7de0c08de150a1a3ac85/AGENTS.md)。参考图不入库、不入发布、不上传第三方，本目录也不含任何参考图。
 
-> **挂起（1.25.1，尚未发布）：** 两位居民已从线上版本移除——终端开关、扮演按钮、运行时创建与 `carrick:villa:residents:v1` 的读写全部封闭，历史持久化的 `true` 不再生效；居民源码保留在仓库里（`games/villa/src/villaResident*.ts`、`villaResidents.ts`、`villaResidentRender.ts`），美术资产与重做 TODO 在分支 `feat/villa-125-art`。本目录保留 1.25.0 上线时的历史证据。
+> **自 1.25.1 起挂起。** 两位居民已从线上版本移除，终端开关、扮演按钮、运行时创建与 `carrick:villa:residents:v1` 的读写全部封闭，历史持久化的 `true` 不再生效；居民源码保留在仓库里（`games/villa/src/villaResident*.ts`、`villaResidents.ts`、`villaResidentRender.ts`），呼呼第 5 版[草稿](../../games/villa/assets-sources/residents/draft_huhu_v5/)与默认模型分开保存。本目录保留 1.25.0 上线时的历史证据。
 
 ## 目录
 

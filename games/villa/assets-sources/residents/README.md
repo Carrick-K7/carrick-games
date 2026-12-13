@@ -1,9 +1,8 @@
 # Villa resident characters
 
-Offline source for the two resident characters shipped in
-[`src/villaResidentData.ts`](../../src/villaResidentData.ts).  The characters are
-modelled, rigged and animated in Blender; the runtime only reads the generated
-data module, so nothing here ships to the browser.
+The default Blender export reproduces the two characters retained in
+[`src/villaResidentData.ts`](../../src/villaResidentData.ts). The residents
+have been suspended since 1.25.1. Neither model is in the browser build.
 
 * `resident_lib.py` - geometry helpers (super-ellipse sweeps, ellipsoids, caps,
   ribbons), skin weight helpers, the three.js axis conversion and the binary
@@ -22,9 +21,15 @@ blender --background --python games/villa/assets-sources/residents/build_residen
 node games/villa/assets-sources/prepare_resident_meshes.mjs .tmp/residents/export --write
 ```
 
-The packer verifies by default and only writes with `--write`; `--check` validates
-the committed module on its own.  The Blender export is deterministic: two runs
-of the same build produce byte identical files.
+The packer compares the export with the committed module by default. Use
+`--check` to validate that module on its own. Only `--write` replaces it.
+
+Use `--only huhu` or `--only jiujiu` to export one of the original characters.
+The [Huhu v5 draft](draft_huhu_v5/) is loaded only with `--only huhu-v5`.
+That option puts the export and Blender file under a separate `huhu-v5/`
+subdirectory of each output root, even when using custom output paths.
+See the [review notes](../../../../docs/villa-125-residents/ART-REDO-TODO.md)
+for commands and outstanding design work.
 
 ## Conventions
 

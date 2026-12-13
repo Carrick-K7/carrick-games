@@ -7,6 +7,7 @@ Run headless:
 The export is deterministic: the same script and the same Blender build produce
 the same bytes, so the packer can regenerate the committed module byte for byte.
 """
+import argparse
 import json
 import math
 import os
@@ -195,6 +196,8 @@ def setup_material(obj):
     attribute.attribute_name = "palette"
     tree.links.new(attribute.outputs["Color"], principled.inputs["Base Color"])
     principled.inputs["Roughness"].default_value = 0.75
+    # The game renders front faces only, so a flipped face has to be missing in the preview too.
+    material.use_backface_culling = True
     obj.data.materials.append(material)
 
 
@@ -405,18 +408,24 @@ def build_character(module, out_dir, blend_dir):
 
 
 def main():
-    argv = sys.argv
-    out_dir = ".tmp/residents/export"
-    blend_dir = ".tmp/residents/blend"
-    if "--" in argv:
-        extra = argv[argv.index("--") + 1:]
-        for index, value in enumerate(extra):
-            if value == "--out" and index + 1 < len(extra):
-                out_dir = extra[index + 1]
-            if value == "--blend" and index + 1 < len(extra):
-                blend_dir = extra[index + 1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", default=".tmp/residents/export")
+    parser.add_argument("--blend", default=".tmp/residents/blend")
+    parser.add_argument("--only", choices=("huhu", "jiujiu", "huhu-v5"))
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    out_dir, blend_dir = args.out, args.blend
+    if args.only == "huhu-v5":
+        from draft_huhu_v5 import resident_huhu as draft
+
+        # The draft shares the frozen model's internal ID. Isolate both outputs.
+        out_dir = os.path.join(out_dir, "huhu-v5")
+        blend_dir = os.path.join(blend_dir, "huhu-v5")
+        modules = (draft,)
+    else:
+        residents = {"huhu": resident_huhu, "jiujiu": resident_jiujiu}
+        modules = (residents[args.only],) if args.only else residents.values()
     reset_scene()
-    for module in (resident_huhu, resident_jiujiu):
+    for module in modules:
         build_character(module, out_dir, blend_dir)
         for obj in list(bpy.data.objects):
             bpy.data.objects.remove(obj, do_unlink=True)

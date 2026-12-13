@@ -16,7 +16,7 @@ import { openVillaFixturePage } from './villaBrowserHost';
  *  feature no longer has an entry point at all. They were removed rather than left failing; the
  *  behaviour they covered is still gated by the retained unit suite in `villaResidents.test.ts`
  *  (schedule, seat fit, routes, takeover and the stored preference), and restoring the feature means
- *  bringing this file back from 1.25.0 together with the art assets on branch `feat/villa-125-art`. */
+ *  reviewing the 1.25.0 browser cases alongside the retained art in assets-sources/residents/. */
 
 const VILLA_VERSION = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 const moduleUrl = () => process.env.VILLA_MODULE_URL || gameModuleUrl('villa');

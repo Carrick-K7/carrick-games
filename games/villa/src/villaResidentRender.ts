@@ -13,7 +13,7 @@ import type { VillaCollider, VillaPosition } from './villaWorld.js';
  *  This module, and the resident sources beside it, stay in the repository but are not referenced by
  *  the game entry, so nothing of them reaches the published bundle. Restoring the feature means
  *  wiring this renderer back into `villaScene.ts`, re-adding the terminal switch and the runtime
- *  paths in `villa.ts`; the art assets and the redo notes live on branch `feat/villa-125-art`. */
+ *  paths in `villa.ts`. See docs/villa-125-residents/ART-REDO-TODO.md for the offline draft. */
 
 /** What the renderer needs from the scene it draws into. */
 export interface VillaResidentRenderHost {
