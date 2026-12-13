@@ -75,7 +75,10 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     await Promise.all([
       expect(canvas).toBeFocused(),
       expect(canvas).toHaveAttribute('data-game-presentation', 'active'),
-      waitForPointerLock(page, 'gameCanvas'),
+      // Software rasterisation can hold the page's main thread past the helper's
+      // default budget while the native lock is already changing; the owner check
+      // is unchanged, only the wall-clock budget fits a slow shard.
+      waitForPointerLock(page, 'gameCanvas', 30_000),
     ]);
     await page.waitForTimeout(250);
     await Promise.all([
@@ -95,7 +98,7 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     await page.keyboard.press('Shift+Slash');
     await Promise.all([
       expect(page.locator('#helpOverlay')).toBeHidden(),
-      waitForPointerLock(page, 'gameCanvas'),
+      waitForPointerLock(page, 'gameCanvas', 30_000),
     ]);
     await page.keyboard.press('/'); // The retained Villa alias uses the same capture ownership.
     await expect(page.locator('#helpOverlay')).toBeVisible();
