@@ -2,6 +2,7 @@ import type { BusScene, ViewMode } from './scene';
 import type { BusSimulation, BusSnapshot } from './simulation';
 import type { BusLineInfo, BusRoadNames, BusSlope } from './data';
 import { roadNameAt } from './data';
+import { K8_SPECS } from './driving';
 import { formatSlope, slopeAt } from './slope';
 import { QUALITY_ORDER, qualityLabel, type QualityLevel } from './quality';
 import { planLabels } from './label-plan';
@@ -27,10 +28,8 @@ const FIRST_STOPS: Record<string, string[]> = {
   m584: ['观景路中', '新田市场2', '新田老三村', '观湖沙博小区', '观澜建材市场'],
   'm584-inbound': ['科学馆地铁站', '市总工会', '通新岭地铁站', '市健研中心', '体育馆东'],
 };
-/** Only M198 runs a mixed fleet; every other line shows the K8 card alone. */
-const MIXED_FLEET: Record<string, string> = {
-  m198: '混编 · 5 车型：K8 / 中通 H11E / 创维 6856·6108 / C8B / 海格 V11E',
-};
+const K8_DIMENSIONS = [K8_SPECS.lengthM, K8_SPECS.widthM, K8_SPECS.heightM]
+  .map(metres => metres.toFixed(2)).join(' × ');
 const DOOR_STATE_LABEL: Record<BusSnapshot['doors']['state'], string> = {
   closed: 'closed', opening: 'opening', open: 'open', closing: 'closing',
 };
@@ -82,7 +81,6 @@ export class BusControls {
     mapPanel: HTMLElement; mapTitle: HTMLElement; mapStops: SVGElement; mapRoute: SVGElement;
     mapTravelled: SVGElement; mapBus: SVGElement; mapBusDot: SVGElement; mapTravelledLabel: HTMLElement; mapRemainingLabel: HTMLElement;
     mapCollapse: HTMLButtonElement;
-    startMix: HTMLElement;
     pauseLine: HTMLElement; pauseNext: HTMLElement; pauseTrip: HTMLElement; pauseFoot: HTMLElement; startSelected: HTMLElement;
   };
   private held = new Set<string>();
@@ -159,14 +157,13 @@ export class BusControls {
     const LINE_ROWS = entries.map((entry, index) => {
       const groupStart = index === 0 || entries[index - 1].lineId !== entry.lineId;
       const km = (entry.sourceDistanceMeters / 1000).toFixed(1);
-      const mixed = MIXED_FLEET[entry.lineId];
       const first = FIRST_STOPS[entry.id] ?? [];
       return `<li class="line-item${groupStart ? ' line-group-start' : ''}">
         <button type="button" class="line-row" data-bus-line-row="${entry.id}" aria-pressed="${entry.id === currentLine}">
           <span class="line-bar" aria-hidden="true"></span>
           <span class="line-no heading">${entry.name}</span>
           <span class="line-dir body">${entry.direction}</span>
-          <span class="line-route"><span class="body">${entry.subtitle}</span>${mixed ? `<span class="line-mixed caption">${mixed}</span>` : ''}<span class="line-more" hidden><span class="line-more-stats"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span><span class="line-more-stops">前 5 站：${first.join(' / ')}</span></span></span>
+          <span class="line-route"><span class="body">${entry.subtitle}</span><span class="line-more" hidden><span class="line-more-stats"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span><span class="line-more-stops">前 5 站：${first.join(' / ')}</span></span></span>
           <span class="line-meta caption"><span class="mono">${entry.stops}</span> 站 · <span class="mono">${km}</span> km</span>
         </button>
       </li>`;
@@ -349,9 +346,11 @@ export class BusControls {
                 <ul class="line-list">${LINE_ROWS}</ul>
               </section>
               <aside class="start-side">
-                <div class="start-side-label">车型</div>
-                <div class="start-vehicle"><b>K8 纯电动公交</b><span>10.49 × 2.50 × 3.15 m</span></div>
-                <p class="start-mix" data-bus="start-mix">${MIXED_FLEET[currentEntry?.lineId ?? currentEntry?.id ?? ''] ?? ''}</p>
+                <div class="start-side-label">驾驶车型</div>
+                <div class="start-vehicle">
+                  <b>${K8_SPECS.alias} 纯电动公交</b>
+                  <span>${K8_SPECS.model} · ${K8_DIMENSIONS} m</span>
+                </div>
                 <div class="start-actions">
                   <p class="start-selected">已选 <span data-bus="start-selected">${currentEntry?.name ?? 'M288'} ${currentEntry?.direction ?? '去程'}</span></p>
                   <button type="button" class="start-go" data-bus="line-start">发车</button>
@@ -477,7 +476,6 @@ export class BusControls {
       mapTravelledLabel: mount.querySelector<HTMLElement>('[data-im="map-travelled-label"]')!,
       mapRemainingLabel: mount.querySelector<HTMLElement>('[data-im="map-remaining-label"]')!,
       mapCollapse: mount.querySelector<HTMLButtonElement>('[data-im="map-collapse"]')!,
-      startMix: q('start-mix'),
       pauseLine: mount.querySelector<HTMLElement>('[data-im="pause-line"]')!,
       pauseNext: mount.querySelector<HTMLElement>('[data-im="pause-next"]')!,
       pauseTrip: mount.querySelector<HTMLElement>('[data-im="pause-trip"]')!,
@@ -888,7 +886,6 @@ export class BusControls {
       if (more) more.hidden = !active;
     }
     this.refs.startSelected.textContent = `${entry.name} ${entry.direction}`;
-    this.refs.startMix.textContent = MIXED_FLEET[entry.lineId] ?? '';
   }
   private showToast(text: string, ms = 2600, locked = false) {
     if (this.toastTimer) { clearTimeout(this.toastTimer); this.toastTimer = null; }

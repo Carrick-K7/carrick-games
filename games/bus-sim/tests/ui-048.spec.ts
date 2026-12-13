@@ -264,12 +264,13 @@ test('A1 0.7.0: pause overlay shows while paused and resumes via the 继续 butt
   await page.locator('[data-bus="settings-back"]').click();
   await expect(settings).toBeHidden();
   await expect(overlay).toBeVisible();
-  // 0.7.0 第三/四页：线路选择（6 行、M198 混编展示）与操作说明，真跳转回家
+  // 0.7.0 第三/四页：线路选择（6 行、同一驾驶车型）与操作说明，真跳转回家
   await page.locator('[data-bus="lines-open"]').click();
   const linePage = page.locator('[data-bus="line-page"]');
   await expect(linePage).toBeVisible();
   await expect(page.locator('[data-bus-line-row]')).toHaveCount(6);
-  await expect(page.locator('[data-bus-line-row="m198"]')).toContainText('混编 · 5 车型');
+  await expect(linePage.locator('.start-vehicle b')).toHaveText('K8 纯电动公交');
+  await expect(linePage).not.toContainText('混编');
   await expect(page.locator('[data-bus-line-row="m288"]')).toContainText('站');
   await page.locator('[data-bus="line-help"]').click();
   await expect(page.locator('[data-bus="help-page"]')).toBeVisible();
