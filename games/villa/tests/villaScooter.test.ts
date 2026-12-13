@@ -3,13 +3,11 @@ import * as THREE from 'three';
 import { advanceVillaScooter, villaScooterSafeExit, createVillaScooter, isVillaScooterCollider, registerVillaScooterColliders, villaScooterAnchors, villaScooterExitClear, villaScooterFootprint, villaScooterOverlaps, villaScooterPoseBlocked, VILLA_SCOOTER, VILLA_SCOOTER_BOUNDS, VILLA_SCOOTER_LIMITS } from '../src/villaScooter.js';
 import { createVillaScooterModel } from '../src/villaScooterModel.js';
 import { isVillaVehicleCollider, registerVillaVehicleColliders, villaCarOverlaps, VILLA_SCENIC_ROAD } from '../src/villaDriving.js';
-import { createVillaGarden } from '../src/villaGarden.js';
+import { createVillaGarden, VILLA_GARDEN_TREES } from '../src/villaGarden.js';
 import { VILLA_CAR } from '../src/villaActivities.js';
-import { VILLA_SCOOTER_PARKING, villaTerrainHeight, villaTerrainOrientation } from '../src/villaEstateLayout.js';
+import { VILLA_EAST_WALL, VILLA_SCOOTER_PARKING, villaTerrainHeight, villaTerrainOrientation } from '../src/villaEstateLayout.js';
 import { moveVillaPlayer, villaCollides, villaSupportAt, VILLA_WALL_COLLIDERS, POOL, type VillaCollider } from '../src/villaWorld.js';
-import { POOL } from '../src/villaWorld';
-import { VILLA_EAST_WALL } from '../src/villaEstateLayout';
-import { VILLA_GARDEN_TREES } from '../src/villaGarden';
+
 const idle = { throttle: 0, steer: 0, brake: false, handbrake: false };
 const open = () => ({ ...createVillaScooter(), x: 20, z: 25 });
 const tick = (state: ReturnType<typeof createVillaScooter>, input = idle, seconds = 1, boxes: VillaCollider[] = []) => {

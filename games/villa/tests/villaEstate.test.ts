@@ -1,27 +1,63 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { furnishVilla } from '../src/villaFurnishings.js';
-import { VILLA_EAST_WALL as EAST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH, VILLA_WEST_WALL as WEST } from '../src/villaEstateLayout.js';
-import { VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FIELDS, VILLA_ESTATE_FENCE_SEGMENTS, VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_GALLERY_BAYS, VILLA_POND, VILLA_SCOOTER_PARKING, villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainBounds, villaTerrainHeight, villaTerrainGroundHeight, villaTerrainLocalPoint, villaTerrainNormal, villaTerrainOrientation } from '../src/villaEstateLayout.js';
+import {
+  VILLA_EAST_WALL as EAST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH, VILLA_WEST_WALL as WEST,
+  VILLA_ESTATE_BOUNDS, VILLA_ESTATE_BUILDINGS, VILLA_ESTATE_FIELDS, VILLA_ESTATE_FENCE_SEGMENTS,
+  VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_GALLERY_BAYS, VILLA_POND, VILLA_SCOOTER_PARKING,
+  villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainBounds, villaTerrainHeight,
+  villaTerrainGroundHeight, villaTerrainLocalPoint, villaTerrainNormal, villaTerrainOrientation,
+} from '../src/villaEstateLayout.js';
 import { createVillaEstateModel } from '../src/villaEstateModel.js';
-import { furnishVilla } from '../src/villaFurnishings.js';
-import { createVillaGarden } from '../src/villaGarden.js';
-import { VILLA_WALL_COLLIDERS, type VillaCollider } from '../src/villaWorld.js';
+import { createVillaGlassWalkway } from '../src/villaGlassWalkway.js';
+import { createVillaGarden, VILLA_GARDEN_TREES } from '../src/villaGarden.js';
+import { villaSupportAt, VILLA_WALL_COLLIDERS, POOL, type VillaCollider } from '../src/villaWorld.js';
 import { createVillaTerrainGeometry, createVillaEstateFence } from '../src/villaTerrainModel.js';
-import { createVillaDrivingCourse, VILLA_SOUTH_ROAD_SAMPLES, villaDistanceToRoad } from '../src/villaDrivingCourse.js';
-import { villaDrivingPoseBlocked, villaCarAnchors, villaCarExitClear, createVillaDriving, advanceVillaDriving } from '../src/villaDriving.js';
+import { createVillaDrivingCourse, VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE, VILLA_SOUTH_ROAD_SAMPLES, villaDistanceToRoad } from '../src/villaDrivingCourse.js';
+import { villaDrivingPoseBlocked, villaCarAnchors, villaCarExitClear, createVillaDriving, advanceVillaDriving, VILLA_SCENIC_ROAD } from '../src/villaDriving.js';
 import { villaPickupPoseBlocked } from '../src/villaPickup.js';
-import { villaSupportAt, VILLA_WALL_COLLIDERS, POOL } from '../src/villaWorld.js';
-import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from '../src/villaDrivingCourse';
-import { VILLA_SCENIC_ROAD } from '../src/villaDriving';
-import { VILLA_ESTATE_BUILDINGS, VILLA_GARAGE_EXTENT } from '../src/villaEstateLayout';
-import { POOL } from '../src/villaWorld';
-import { VILLA_GARDEN_TREES } from '../src/villaGarden';
+import { requiredCasters } from './bake-exterior-sun.mjs';
+
 const dispose = (root: THREE.Object3D) => {
   const materials = new Set<THREE.Material>(); root.traverse(node => { if (node instanceof THREE.Mesh) { node.geometry.dispose(); (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => materials.add(m)); } }); materials.forEach(m => m.dispose());
 };
 
 describe('Villa authoritative estate terrain and layout', () => {
+  it('accounts for opaque shadow casters in the estate additions and glass walkway', () => {
+    const scene = new THREE.Group();
+    createVillaEstateModel(scene);
+    createVillaGlassWalkway(scene);
+    try {
+      // Only these interior batches are outside the exterior survey. Check the
+      // full path and actual bounds so a new child or a moved prop gets reviewed.
+      const interior = [
+        ['garage-maintenance-equipment', 'garage-maintenance-equipment/surface'],
+        ['garage-charging-pedestal', 'charging-pedestal-details', 'charging-pedestal-details/surface'],
+        ['garage-floor-markings', 'garage-floor-markings/surface'],
+      ].map(parts => JSON.stringify(['villa-estate-additions', ...parts]));
+      const garage = VILLA_GARAGE_EXTENT;
+      const underRoof = new THREE.Box3(
+        new THREE.Vector3(garage.minX, -Infinity, garage.minZ),
+        new THREE.Vector3(garage.maxX, garage.roofY, garage.maxZ),
+      );
+      const paths = new Set<string>();
+      scene.traverseVisible(mesh => {
+        if (!(mesh instanceof THREE.Mesh) || !mesh.castShadow) return;
+        expect(Array.isArray(mesh.material), mesh.name).toBe(false);
+        if (mesh.material.transparent || !mesh.material.visible) return;
+        const path: string[] = [];
+        for (let node: THREE.Object3D = mesh; node !== scene; node = node.parent!) path.unshift(node.name);
+        const key = JSON.stringify(path);
+        if (interior.includes(key)) {
+          expect(underRoof.containsBox(new THREE.Box3().setFromObject(mesh)), key).toBe(true);
+        }
+        paths.add(key);
+      });
+      const registered = requiredCasters.filter(([root]) => root === 'villa-estate-additions' || root === 'villa-glass-walkway');
+      expect(paths).toEqual(new Set([...registered.map(path => JSON.stringify(path)), ...interior]));
+    } finally { dispose(scene); }
+  });
+
   it('keeps the estate flat under the house, pool and garden and spans the enlarged plot', () => {
     expect(VILLA_ESTATE_BOUNDS).toEqual({ minX: -40, maxX: 62, minZ: -58, maxZ: 162 });
     for (let x = -38; x <= 60; x += 2) for (let z = -24; z <= 35; z++) expect(villaTerrainHeight(x, z)).toBe(0);

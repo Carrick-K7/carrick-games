@@ -8,9 +8,10 @@ import {
 } from '../src/villaWorld';
 import { furnishVilla } from '../src/villaFurnishings';
 import { createVillaWardrobes, VILLA_MASTER_WARDROBE } from '../src/villaWardrobe';
-import { VILLA_ESTATE_BOUNDS, VILLA_PICKUP, villaTerrainHeight } from '../src/villaEstateLayout';
-import { VILLA_EAST_WALL, VILLA_NORTH_WALL, VILLA_SOUTH_WALL, VILLA_WEST_WALL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_BAYS } from '../src/villaEstateLayout';
-const WEST = VILLA_WEST_WALL, SOUTH = VILLA_SOUTH_WALL, NORTH = VILLA_NORTH_WALL, EAST = VILLA_EAST_WALL;
+import {
+  VILLA_EAST_WALL as EAST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH, VILLA_WEST_WALL as WEST,
+  VILLA_ESTATE_BOUNDS, VILLA_GARAGE_BAYS, VILLA_PICKUP, villaTerrainHeight,
+} from '../src/villaEstateLayout';
 
 const architecture = [...VILLA_WALL_COLLIDERS, ...VILLA_RAILS];
 type Waypoint = readonly [number, number];

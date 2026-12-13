@@ -6,6 +6,7 @@ import { createVillaHome, VILLA_SECURITY_CAMERAS } from '../src/villaHome.js';
 import { VILLA_ENTRANCE } from '../src/villaWorld.js';
 import { createVillaHomeModel } from '../src/villaHomeModel.js';
 import { createVillaOutdoor } from '../src/villaOutdoor.js';
+import { VillaPetFeeders } from '../src/villaPetFeeders.js';
 import { createVillaOutdoorModel } from '../src/villaOutdoorModel.js';
 
 const instances: VillaScene[] = [];
@@ -77,6 +78,25 @@ function fixture() {
 }
 
 describe('Villa scene logical cache and live Home/Outdoor integration', () => {
+  it('retains the world on overlay ownership changes but invalidates it on actual dispensing', () => {
+    const feeders = new VillaPetFeeders(null);
+    const state = { ...snapshot(), feeders };
+    feeders.setForeground(true);
+    const frame = villaSceneInputKey(state), revision = feeders.revision;
+    feeders.setForeground(false);
+    expect(villaSceneInputKey(state)).toBe(frame);
+    feeders.setForeground(true);
+    expect(villaSceneInputKey(state)).toBe(frame);
+    expect(feeders.revision).toBeGreaterThan(revision);
+    expect(feeders.snapshot().revision).toBe(feeders.revision);
+    const clock = { mode: 'real' as const, dayKey: 100, discontinuity: 0 };
+    feeders.advance({ ...clock, minute: 419 });
+    feeders.advance({ ...clock, minute: 420 });
+    expect(feeders.offer('parrot')).not.toBeNull();
+    expect(villaSceneInputKey(state)).not.toBe(frame);
+    feeders.dispose();
+  });
+
   it('keys logical actions, not animated blends, wardrobe progress, swing or carried-chair motion', () => {
     const state = snapshot(), first = villaSceneInputKey(state);
     state.home!.darkness = .83; state.home!.rain = .6; state.home!.lightLevels.living = .4;

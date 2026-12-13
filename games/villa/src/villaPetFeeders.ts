@@ -100,7 +100,10 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
   get writable() { return this.owner.writable; }
   setForeground(on: boolean): void { this.owner.setForeground(on); }
   dispose(): void { this.owner.dispose(); }
-  get revision() { return this.version; }
+  // A change of foreground owner resets sampling and animation, even when
+  // the inventory is unchanged. Only ledger changes invalidate the 3D frame.
+  get revision() { return this.version + this.epoch; }
+  get ledgerRevision() { return this.version; }
   get enabled() { return this.saved.enabled; }
   get presentationEpoch() { return this.epoch; }
   /** Civil sample used to invalidate the slow hay-settling visual; never an animation delta. */
@@ -108,7 +111,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
   /** Soft restart/hidden/overlay boundary, including a return one minute later with the same clock token.
    * Forget the sampling and animation epochs, never the settings, food, last serving or handled days. */
   resync(): void {
-    this.sync(); this.cursor = null; this.civil = null; this.epoch++; this.version++;
+    this.sync(); this.cursor = null; this.civil = null; this.epoch++;
     for (const r of this.readings) { r.sequence = 0; r.droppedAt = null; }
   }
   private derive() {
@@ -245,7 +248,7 @@ export class VillaPetFeeders implements VillaPetFeedingPort {
     }
     const stocks = {} as Record<VillaPetId, number>, bowls = {} as Record<VillaPetId, boolean>;
     sites.forEach((s, i) => { stocks[s.id] = this.saved.stock[i]; bowls[s.id] = this.saved.tray[i] !== null; });
-    return { enabled: this.enabled, revision: this.version, persistent: !!this.store, careRole: this.owner.role, writable: this.writable, capacity: VILLA_FEEDER_CAPACITY,
+    return { enabled: this.enabled, revision: this.revision, persistent: !!this.store, careRole: this.owner.role, writable: this.writable, capacity: VILLA_FEEDER_CAPACITY,
       schedule, next, last: this.saved.last && { ...this.saved.last }, stocks, bowls };
   }
 }
