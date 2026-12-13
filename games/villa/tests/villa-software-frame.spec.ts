@@ -74,6 +74,12 @@ villaCore('software world presents the actual completed RGBA frame and its camer
       // framebuffer may be cleared), independent of the asynchronous row-flip/readback path.
       const dst=document.createElement('canvas');dst.width=s.cachedFrame.width;dst.height=s.cachedFrame.height;
       const ctx=dst.getContext('2d')!;ctx.drawImage(s.renderer.domElement,0,0);const expected=ctx.getImageData(0,0,dst.width,dst.height).data;
+      // Force the foreground transition while the frame is in flight. A
+      // feeder ownership change alone must preserve the submitted pixels.
+      const revision = game.state.feeders.revision;
+      game.setPresentationPaused(true);
+      game.setPresentationPaused(false);
+      if (game.state.feeders.revision === revision) throw Error('Feeder session did not change');
       for(let i=0;i<80 && s.readback?.pending;i++){await new Promise(resolve=>requestAnimationFrame(resolve));game.time+=.015;game.renderFrame();}
       const actual=s.cachedFrame.getContext('2d').getImageData(0,0,dst.width,dst.height).data;
       let different=0;for(let i=0;i<actual.length;i++)if(actual[i]!==expected[i])different++;
