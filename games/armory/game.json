@@ -1,0 +1,122 @@
+{
+  "id": "armory",
+  "group": "action",
+  "order": 12.5,
+  "icon": "icon.svg",
+  "cover": {
+    "src": "cover.webp",
+    "width": 640,
+    "height": 400
+  },
+  "name": "Armory Bench",
+  "nameZh": "枪械展示台",
+  "desc": "A 3D firearm bench: switch between an AKM and a Mosin-Nagant M91/30, switch studio, bench and range scenes, orbit the camera and fire with recoil, muzzle flash and ejected cases.",
+  "descZh": "3D 枪械展示台：切换 AKM 与莫辛纳甘 M91/30，切换摄影棚、展台与靶场，拖拽环绕观察，扣扳机可见后坐、枪口焰与抛壳。",
+  "canvasSize": {
+    "width": 1280,
+    "height": 800
+  },
+  "controls": {
+    "keyboard": [
+      {
+        "keys": ["Space", "F"],
+        "action": "Pull the trigger (hold for automatic fire)",
+        "actionZh": "扣扳机（按住连发）"
+      },
+      {
+        "keys": ["B"],
+        "action": "Work the bolt (Mosin-Nagant)",
+        "actionZh": "拉栓上膛（莫辛纳甘）"
+      },
+      {
+        "keys": ["R"],
+        "action": "Reload",
+        "actionZh": "换弹匣 / 装弹"
+      }
+    ],
+    "touch": [
+      {
+        "icon": "tap",
+        "action": "Use the on-screen trigger, bolt, reload, selector, sight and view buttons",
+        "actionZh": "点击屏幕上的扳机、拉栓、装弹、快慢机、机瞄与视角按钮"
+      },
+      {
+        "icon": "swipe",
+        "action": "Drag to orbit, pinch to zoom",
+        "actionZh": "拖拽环绕、双指缩放"
+      }
+    ],
+    "notes": [
+      {
+        "audience": "all",
+        "text": "The range is game scale: it is not a ballistic or performance claim.",
+        "textZh": "靶场是游戏尺度，不是弹道或性能声明。"
+      },
+      {
+        "audience": "all",
+        "text": "The data panel shows only what was measured from the models (size, triangles, parts, materials, rig travel); it lists no real-world specifications.",
+        "textZh": "参数面板只显示从模型量出的数据（尺寸、三角面、部件、材质、行程），不列真实世界规格。"
+      }
+    ],
+    "sections": [
+      {
+        "id": "view",
+        "title": "View, guns and scenes",
+        "titleZh": "视角、枪支与场景",
+        "keyboard": [
+          {
+            "keys": ["1", "2"],
+            "action": "Switch between the AKM and the Mosin-Nagant",
+            "actionZh": "在 AKM 与莫辛纳甘之间切换"
+          },
+          {
+            "keys": ["V"],
+            "action": "Next scene (studio, bench, range)",
+            "actionZh": "切换场景（摄影棚、展台、靶场）"
+          },
+          {
+            "keys": ["G"],
+            "action": "Toggle the sight picture",
+            "actionZh": "切换机瞄视角"
+          },
+          {
+            "keys": ["0"],
+            "action": "Reset the camera",
+            "actionZh": "复位视角"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "keyboard",
+            "text": "Arrow keys orbit, + and - zoom.",
+            "textZh": "方向键环绕，+ 与 - 缩放。"
+          }
+        ]
+      },
+      {
+        "id": "action",
+        "title": "Action details",
+        "titleZh": "动作细节",
+        "keyboard": [
+          {
+            "keys": ["X"],
+            "action": "Cycle the AKM selector (safe, semi, auto)",
+            "actionZh": "切换 AKM 快慢机（保险、单发、连发）"
+          }
+        ],
+        "notes": [
+          {
+            "audience": "all",
+            "text": "The Mosin-Nagant starts with a full magazine and an empty chamber: work the bolt once to chamber the first round, and again after every shot.",
+            "textZh": "莫辛纳甘开局弹匣满、膛内无弹：先拉栓上一次膛，每打一发都要再拉栓抛壳。"
+          },
+          {
+            "audience": "all",
+            "text": "The AKM selector starts on semi-automatic; automatic fire is a game setting on the same model.",
+            "textZh": "AKM 快慢机默认单发；连发是同一模型上的游戏设定。"
+          }
+        ]
+      }
+    ]
+  }
+}

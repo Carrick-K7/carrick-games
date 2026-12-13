@@ -1,0 +1,11 @@
+{
+  "name": "@carrick/game-armory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@carrick/game-sdk": "*",
+    "three": "^0.185.1"
+  }
+}

@@ -1,0 +1,376 @@
+{
+  "gun": "mosin-nagant",
+  "blend": "D:\\Projects\\minimax-m4\\blender\\mosin-nagant\\blend\\mosin_nagant.blend",
+  "mode": "export",
+  "warnings": [],
+  "material_overrides": {},
+  "material_resolution": {},
+  "objects": 91,
+  "meshes": 85,
+  "triangles": 51114,
+  "vertices": 25829,
+  "materials": [
+    "MN_Brass",
+    "MN_ClipSteel",
+    "MN_Copper",
+    "MN_Dark",
+    "MN_Steel_Blued",
+    "MN_Steel_Bright",
+    "MN_Steel_Worn",
+    "MN_Wood_Handguard",
+    "MN_Wood_Stock"
+  ],
+  "material_count": 9,
+  "hidden_in_blend": [
+    "MN_Case_Spent",
+    "MN_Clip_Back",
+    "MN_Clip_Lip_L",
+    "MN_Clip_Lip_R",
+    "MN_Clip_Side_L",
+    "MN_Clip_Side_R",
+    "MN_Round_1",
+    "MN_Round_1_Bullet",
+    "MN_Round_2",
+    "MN_Round_2_Bullet",
+    "MN_Round_3",
+    "MN_Round_3_Bullet",
+    "MN_Round_4",
+    "MN_Round_4_Bullet",
+    "MN_Round_5",
+    "MN_Round_5_Bullet"
+  ],
+  "bbox_min": [
+    -0.30237,
+    -0.07769,
+    -0.152
+  ],
+  "bbox_max": [
+    0.93,
+    0.02275,
+    0.0656
+  ],
+  "length_m": 1.23237,
+  "root": "MN_Root",
+  "root_properties": {
+    "BOLT_TRAVEL": 0.098,
+    "COCK_TRAVEL": 0.02,
+    "BREECH_X": 0.2,
+    "COCK_X": 0.0415,
+    "MAG_X0": 0.1,
+    "MAG_X1": 0.196,
+    "ROUND_PITCH": 0.0126,
+    "ROUND_BASE_X": 0.107,
+    "FOLL_X": 0.106,
+    "FOLL_BASE_Z": -0.07655,
+    "FOLL_TOP": 0.0634,
+    "CLIP_X0": 0.1045,
+    "CLIP_Z0": 0.0093,
+    "CLIP_PITCH": 0.013,
+    "MUZZLE_X": 0.93,
+    "BELLY_Z": -0.05,
+    "ROUND_Z": [
+      -0.0185,
+      -0.0311,
+      -0.0437,
+      -0.0563,
+      -0.0689
+    ],
+    "ROUND_TILT": [
+      2.0,
+      5.0,
+      8.0,
+      11.0,
+      13.3
+    ],
+    "TRIG_MAX": 0.22,
+    "BOLT_LIFT": -1.5707963267948966,
+    "CASE_V": [
+      -0.08,
+      -0.55,
+      0.48
+    ],
+    "CASE_G": 2.6,
+    "CASE_SPIN": [
+      7.0,
+      -11.0,
+      5.0
+    ],
+    "SHOULDER": [
+      -0.3,
+      0.0,
+      -0.08
+    ],
+    "RECOIL_DX": -0.032,
+    "RECOIL_RY": -0.05,
+    "CLIP_LIFT": 0.24,
+    "CASE_P0": [
+      0.11898422496570646,
+      0.0,
+      0.0
+    ],
+    "CLIP_SEAT_Z": 0.0024999999999999996,
+    "IN_CLIP_X": 0.1057,
+    "RIG_SOURCE": "mosin_action.py (action v04)"
+  },
+  "moving_parts": {
+    "MN_Bolt": {
+      "type": "EMPTY",
+      "parent": "MN_Root",
+      "location": [
+        0.2,
+        0.0,
+        0.0
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "MN_Bolt_Body",
+        "MN_Bolt_ConnectingBar",
+        "MN_Bolt_FiringPinHole",
+        "MN_Bolt_GuideRib",
+        "MN_Bolt_Handle",
+        "MN_Bolt_Root"
+      ]
+    },
+    "MN_Cock": {
+      "type": "EMPTY",
+      "parent": "MN_Root",
+      "location": [
+        0.0415,
+        0.0,
+        0.0
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "MN_Cock_Body",
+        "MN_Cock_Knob",
+        "MN_Cock_Neck",
+        "MN_Cock_PinHole",
+        "MN_Cock_Ridge",
+        "MN_Cock_SlotFloor"
+      ]
+    },
+    "MN_Trigger": {
+      "type": "EMPTY",
+      "parent": "MN_Root",
+      "location": [
+        0.064,
+        0.0,
+        -0.052
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "MN_Trigger_Blade"
+      ]
+    },
+    "MN_Follower": {
+      "type": "EMPTY",
+      "parent": "MN_Root",
+      "location": [
+        0.106,
+        0.0,
+        -0.07655
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "MN_Follower_Plate"
+      ]
+    },
+    "MN_Clip": {
+      "type": "EMPTY",
+      "parent": "MN_Root",
+      "location": [
+        0.1045,
+        0.0,
+        0.0025
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "children": [
+        "MN_Clip_Back",
+        "MN_Clip_Lip_L",
+        "MN_Clip_Lip_R",
+        "MN_Clip_Side_L",
+        "MN_Clip_Side_R"
+      ]
+    }
+  },
+  "material_audit": {
+    "MN_Brass": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "MN_ClipSteel": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "MN_Copper": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "MN_Dark": {
+      "principled": true,
+      "base_color_linked": false,
+      "roughness_linked": false,
+      "metallic_linked": false,
+      "normal_linked": false,
+      "images": 0
+    },
+    "MN_Steel_Blued": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "MN_Steel_Bright": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "MN_Steel_Worn": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "MN_Wood_Handguard": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    },
+    "MN_Wood_Stock": {
+      "principled": true,
+      "base_color_linked": true,
+      "roughness_linked": true,
+      "metallic_linked": false,
+      "normal_linked": true,
+      "images": 0
+    }
+  },
+  "excluded": [
+    "Backdrop",
+    "Cam_Bolt",
+    "Cam_Butt",
+    "Cam_Eye",
+    "Cam_Front",
+    "Cam_Hero",
+    "Cam_Mag",
+    "Cam_Muzzle",
+    "Cam_RcvTop",
+    "Cam_RearSight",
+    "Cam_Receiver",
+    "Cam_Side_L",
+    "Cam_Side_R",
+    "Cam_Top",
+    "Light_EyeFill",
+    "Light_Fill",
+    "Light_Key",
+    "Light_Rim",
+    "Light_Top",
+    "MN_Flash",
+    "MN_Flash_Light",
+    "MN_Target_Board",
+    "MN_Target_Ring_1",
+    "MN_Target_Ring_2",
+    "MN_Target_Ring_3",
+    "MN_Target_Ring_4"
+  ],
+  "axes": "blender: +X muzzle, +Z up, -Y shooter's right; glTF: +X muzzle, +Y up, +Z shooter's right",
+  "images": 0,
+  "modifiers": 48,
+  "modifier_types": {
+    "BEVEL": 24,
+    "WEIGHTED_NORMAL": 24
+  },
+  "evaluated_triangles": 59874,
+  "rig_extras": {
+    "TRIG_MAX": 0.22,
+    "BOLT_LIFT": -1.5707963267948966,
+    "CASE_V": [
+      -0.08,
+      -0.55,
+      0.48
+    ],
+    "CASE_G": 2.6,
+    "CASE_SPIN": [
+      7.0,
+      -11.0,
+      5.0
+    ],
+    "SHOULDER": [
+      -0.3,
+      0.0,
+      -0.08
+    ],
+    "RECOIL_DX": -0.032,
+    "RECOIL_RY": -0.05,
+    "CLIP_LIFT": 0.24,
+    "CASE_P0": [
+      0.11898422496570646,
+      0.0,
+      0.0
+    ],
+    "CLIP_SEAT_Z": 0.0024999999999999996,
+    "IN_CLIP_X": 0.1057,
+    "RIG_SOURCE": "mosin_action.py (action v04)"
+  },
+  "bake": {
+    "size": 2048,
+    "samples": 16,
+    "materials": 9,
+    "ao_distance_m": 0.06,
+    "uv": {
+      "uv_min": [
+        0.002,
+        0.002
+      ],
+      "uv_max": [
+        0.998,
+        0.998
+      ],
+      "uv_area": 0.3812
+    }
+  },
+  "out": "D:\\Projects\\minimax-m4\\blender\\mosin-nagant\\renders\\test\\bake\\mosin_baked.glb",
+  "out_bytes": 2718248
+}
