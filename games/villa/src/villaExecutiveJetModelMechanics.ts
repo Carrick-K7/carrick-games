@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ovalLoop, roundedLoop, turnedSection, type P3 } from './villaVehicleSections.js';
+import { roundedLoop, turnedSection, type P3 } from './villaVehicleSections.js';
 import { VILLA_EXECUTIVE_JET as D, VILLA_EXECUTIVE_JET_STEPS as STEPS, VILLA_EXECUTIVE_JET_GEAR as GEAR, executiveJetSkinX } from './villaExecutiveJetModelDatums.js';
 import { J, ease, mix, type JetStock, type JetRig } from './villaExecutiveJetModelStock.js';
 

@@ -3,11 +3,7 @@ import {
   PARKING_GAME_WIDTH,
 } from './parkingConstants.js';
 import { parkingCarCollides, parkingCarIsParked } from './parkingGeometry.js';
-import {
-  PARKING_MAX_STEER,
-  PARKING_MIN_TURN_RADIUS,
-  PARKING_WHEEL_BASE,
-} from './parkingPhysics.js';
+import { PARKING_MIN_TURN_RADIUS } from './parkingPhysics.js';
 import type {
   Level,
   ParkingDemoPose,
@@ -342,7 +338,7 @@ function routePosesFromSamples(
   startAngle: number,
   finalAngle: number
 ): ParkingDemoPose[] {
-  const desiredAngles = samples.map((point, index) => {
+  const desiredAngles = samples.map((_, index) => {
     if (index === samples.length - 1) return finalAngle;
     const next = samples[Math.min(index + 1, samples.length - 1)];
     const prev = samples[Math.max(index - 1, 0)];

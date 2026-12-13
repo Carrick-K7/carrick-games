@@ -312,8 +312,6 @@ export class CounterStrikeGame extends BaseGame {
   private keys = new Set<string>();
   private firing = false;
   private triggerPulse = false;
-  private mouseX = 0;
-  private mouseY = 0;
   private scoreboardHeld = false;
 
   private buyOpen = false;
@@ -1169,10 +1167,10 @@ export class CounterStrikeGame extends BaseGame {
       if (this.paused) return;
 
       if (e.type === 'mousemove') {
-        const point = this.canvasPoint(e.clientX, e.clientY);
-        this.mouseX = point.x;
-        this.mouseY = point.y;
-        if (this.buyOpen) this.updateBuyHover(point.x, point.y);
+        if (this.buyOpen) {
+          const point = this.canvasPoint(e.clientX, e.clientY);
+          this.updateBuyHover(point.x, point.y);
+        }
         if (document.pointerLockElement === this.canvas) {
           this.angle += e.movementX * MOUSE_SENS;
           this.pitch = clamp(this.pitch - e.movementY * MOUSE_SENS * 0.75, -PITCH_MAX, PITCH_MAX);
@@ -3104,7 +3102,6 @@ export class CounterStrikeGame extends BaseGame {
     const metalDark = '#1b1e23';
     const wood = '#8a5a34';
     const olive = '#66764a';
-    const polymer = '#33373e';
 
     const has = (...ids: WeaponId[]) => ids.includes(id);
     const isAk = has('ak47', 'galil');

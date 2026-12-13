@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { markingSpec, crosswalkPitchM, type MarkingSpec } from './markings';
+import { markingSpec, type MarkingSpec } from './markings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingBlock, ChunkData, RoadSegment } from './data';
 import { QUALITY, type QualityLevel, type QualitySettings } from './quality';
@@ -37,14 +37,6 @@ const SIDEWALK_HIGHWAYS = new Set(['primary', 'secondary', 'tertiary', 'resident
 // 6 m carriageway edge lines. Outside that radius service ways are untouched.
 export const TERMINAL_SERVICE_RADIUS_M = 200;
 export interface TerminalServiceZone { x: number; y: number; radiusM?: number }
-// A link road is the same asphalt plane as its parent class; the old -1 rank dropped it 1.5 mm
-// per class below the mainline and read as a sunken, separate fragment at every merge.
-const HIGHWAY_RANK: Record<string, number> = {
-  motorway: 5, motorway_link: 5, trunk: 4, trunk_link: 4,
-  primary: 3, primary_link: 3, secondary: 3, secondary_link: 3,
-  tertiary: 2, tertiary_link: 2, residential: 1, living_street: 1, unclassified: 1, service: 0,
-};
-
 /** Height of a carriageway surface. Paint must stay above every rank. */
 export function roadSurfaceY(highway: string) {
   return planRoadSurfaceY(highway);
@@ -393,9 +385,6 @@ function world(p: THREE.Vector2, y: number) { return new THREE.Vector3(p.x, y, -
 function worldDirection(direction: THREE.Vector2) { return new THREE.Vector3(direction.x, 0, -direction.y); }
 function nodeKey(point: THREE.Vector2) { return `${Math.round(point.x * 100)}:${Math.round(point.y * 100)}`; }
 function hashString(value: string) { let hash = 0; for (const character of value) hash = (hash * 31 + character.charCodeAt(0)) | 0; return Math.abs(hash); }
-function roadRank(highway: string) {
-  return HIGHWAY_RANK[highway] ?? 1;
-}
 function polygonToWorld(points: THREE.Vector2[], y: number) { return points.map(point => world(point, y)); }
 
 interface RoadMeta { index: number; a: THREE.Vector2; b: THREE.Vector2; length: number; dir: THREE.Vector2; width: number; highway: string; oneway: boolean; lanes: number; laneWidth: number; wayId?: string; }
@@ -633,10 +622,6 @@ function addStrip(builder: MeshBuilder, inner: THREE.Vector2[], outer: THREE.Vec
     }
     builder.quad([world(inner[index], y), world(outer[index], y), world(outer[index + 1], y), world(inner[index + 1], y)]);
   }
-}
-function addWall(builder: MeshBuilder, points: THREE.Vector2[], yBottom: number, yTop: number, outward: THREE.Vector2) {
-  const hint = worldDirection(outward);
-  for (let index = 0; index < points.length - 1; index++) builder.quad([world(points[index], yBottom), world(points[index + 1], yBottom), world(points[index + 1], yTop), world(points[index], yTop)], hint);
 }
 function sidewalkWidth(highway: string, settings: QualitySettings) {
   const base = highway.startsWith('primary') ? 2.6 : highway.startsWith('secondary') ? 2.2 : highway.startsWith('tertiary') ? 1.9 : highway === 'unclassified' ? 1.5 : 1.6;
@@ -1124,7 +1109,7 @@ export function stopFromData(data: StopData, quality: QualityLevel): THREE.Group
  * so `stopAudit()` can still name and measure every stop; label meshes are reparented
  * with their world transform kept.
  */
-export function mergeStopGroups(groups: THREE.Group[], quality: QualityLevel): THREE.Group {
+export function mergeStopGroups(groups: THREE.Group[]): THREE.Group {
   const merged = new THREE.Group(); merged.name = 'merged stops';
   const byKind = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[] }>();
   for (const stop of groups) {
@@ -1653,7 +1638,7 @@ export function buildChunkDetailLayer(
   const extras = buildChunkExtras(data, buildRuns(network), quality, landmarkIds, [], clearRect, facadeNear);
   group.userData.facade = extras.userData.facade;
   while (extras.children.length) group.add(extras.children[0]);
-  if (stopGroups.length) group.add(mergeStopGroups(stopGroups, quality));
+  if (stopGroups.length) group.add(mergeStopGroups(stopGroups));
   return group;
 }
 

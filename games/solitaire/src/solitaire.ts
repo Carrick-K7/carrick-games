@@ -82,20 +82,7 @@ interface ThemePalette {
 
 type Phase = 'ready' | 'playing' | 'won';
 
-type MoveRecord = {
-  kind: 'tableau' | 'foundation' | 'stock' | 'waste-to-tab' | 'tab-to-found' | 'found-to-tab';
-  cardIdx?: number;
-  from?: number;
-  to?: number;
-  faceUp?: boolean;
-  cards?: Card[];
-  revealedCard?: Card;
-  wasteCard?: Card;
-};
-
 export class SolitaireGame extends BaseGame {
-  // Deck state
-  private deck: Card[] = [];
   // 7 tableau columns
   private tableau: Card[][] = [[], [], [], [], [], [], []];
   // Stock (face-down draw pile)
@@ -112,18 +99,6 @@ export class SolitaireGame extends BaseGame {
 
   // Selection state
   private selectedSrc: { type: 'tab' | 'waste' | 'found'; col?: number; index?: number; card?: Card } | null = null;
-  // Hover highlight
-  private hoveredCard: { type: 'tab' | 'waste' | 'found'; col?: number; index?: number } | null = null;
-
-  // Drag state
-  private dragging: {
-    type: 'tab' | 'waste';
-    col?: number;
-    index?: number;
-    cards: Card[];
-    ox: number;
-    oy: number;
-  } | null = null;
 
   // Touch state
   private touchStartTime = 0;
@@ -146,13 +121,10 @@ export class SolitaireGame extends BaseGame {
     this.elapsed = 0;
     this.resetScoreReport();
     this.selectedSrc = null;
-    this.hoveredCard = null;
-    this.dragging = null;
     this.stock = [];
     this.waste = [];
     this.tableau = [[], [], [], [], [], [], []];
     this.foundations = [[], [], [], []];
-    this.deck = [];
     this.particles.clear();
     this.floats.clear();
   }
@@ -177,7 +149,7 @@ export class SolitaireGame extends BaseGame {
 
     this.drawFoundations(ctx, theme);
     this.drawStockWaste(ctx, theme);
-    this.drawTableau(ctx, theme, zh);
+    this.drawTableau(ctx, theme);
     this.particles.draw(ctx);
     drawVignette(ctx, W, H, this.isDarkTheme() ? 0.22 : 0.09);
     this.floats.draw(ctx);
@@ -511,13 +483,7 @@ export class SolitaireGame extends BaseGame {
     }
 
     const dest = this.tableau[colIdx];
-    if (dest.length === 0) {
-      // Only Kings can go on empty columns
-      if (cards[0].rank !== 12) return;
-    } else {
-      const top = dest[dest.length - 1];
-      if (!canPlaceOnTableau(cards[0], dest)) return;
-    }
+    if (!canPlaceOnTableau(cards[0], dest)) return;
 
     if (this.selectedSrc.type === 'waste') {
       this.waste.pop();
@@ -693,7 +659,7 @@ export class SolitaireGame extends BaseGame {
     }
   }
 
-  private drawTableau(ctx: CanvasRenderingContext2D, theme: ThemePalette, zh: boolean) {
+  private drawTableau(ctx: CanvasRenderingContext2D, theme: ThemePalette) {
     for (let c = 0; c < 7; c++) {
       const tx = MARGIN_X + c * (CW + GAP_X);
       let ty = TAB_Y;

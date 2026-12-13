@@ -55,11 +55,11 @@ function plinth(b:AirportStock) {
   // The parallel taxiway runs the whole length of the runway, fifty metres
   // from its centre line, and five connectors join the two.
   const tw=taxiway,twCentreX=(tw.minX+tw.maxX)/2-gridX;
-  b.sheet(4,40,(u,v)=>p2(tw.minX-gridX+u*(tw.maxX-tw.minX),APRON_Y-.010,tw.minZ+(tw.maxZ-tw.minZ)*v),(x,_y,z)=>{
+  b.sheet(4,40,(u,v)=>p2(tw.minX-gridX+u*(tw.maxX-tw.minX),APRON_Y-.010,tw.minZ+(tw.maxZ-tw.minZ)*v),x=>{
     const wear=Math.exp(-(((Math.abs(x-twCentreX))/1.2)**2));return mixing.copy(asphalt).lerp(track,wear*.5).getHex();},[0,1,0]);
   stripe(twCentreX,(tw.minZ+tw.maxZ)/2,.18,tw.maxZ-tw.minZ-4,APRON_Y+.008,cream);
   for(const z0 of VILLA_TAXIWAYS){
-    b.sheet(6,3,(u,v)=>p2(tw.maxX-gridX+u*(rw.minX-tw.maxX),APRON_Y-.009,z0+(2*v-1)*VILLA_CONNECTOR_HALF_WIDTH),(x,_y,z)=>{
+    b.sheet(6,3,(u,v)=>p2(tw.maxX-gridX+u*(rw.minX-tw.maxX),APRON_Y-.009,z0+(2*v-1)*VILLA_CONNECTOR_HALF_WIDTH),(_x,_y,z)=>{
       const wear=Math.exp(-(((Math.abs(z-z0))/1.2)**2));return mixing.copy(asphalt).lerp(track,wear*.5).getHex();},[0,1,0]);
     // The connector's centre line runs east-west along it, inside its own fifteen-metre width.
     stripe((tw.maxX+rw.minX)/2-gridX,z0,rw.minX-tw.maxX-2,.18,APRON_Y+.008,cream);

@@ -1,9 +1,7 @@
 import { BaseGame, createDefaultGameHost, type GameHost, type GameShellSnapshot, type GameViewport } from '@carrick/game-sdk/game';
 import { getRetroPalette } from '@carrick/game-sdk/render';
 import {
-  FloatTexts,
   Particles,
-  ScreenShake,
   fx,
   ease,
 } from '@carrick/game-sdk/fx';
@@ -25,7 +23,6 @@ const STARTING_CHIPS = 200;
 const SMALL_BLIND = 10;
 const BIG_BLIND = 20;
 const TOTAL_HANDS = 10;
-const CARD_H = 50;
 
 type Suit = 0 | 1 | 2 | 3;
 type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown';
@@ -124,13 +121,10 @@ export class TexasHoldGame extends BaseGame {
   private currentPlayerIndex: number | null = null;
   private currentBet = 0;
   private completedHands = 0;
-  private banner: LocalizedText = { en: '', zh: '' };
   private pendingSystemDelay = 0;
   private pendingSystemAction: (() => void) | null = null;
   private showdownHands = new Map<number, HandValue>();
   private readonly particles = new Particles();
-  private readonly floats = new FloatTexts();
-  private readonly shake = new ScreenShake();
   private actions: PokerActions | null = null;
   private readonly motion = new PokerMotion();
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -161,13 +155,10 @@ export class TexasHoldGame extends BaseGame {
     this.currentBet = 0;
     this.completedHands = 0;
     this.logs = [];
-    this.banner = { en: '', zh: '' };
     this.pendingSystemDelay = 0;
     this.pendingSystemAction = null;
     this.showdownHands.clear();
     this.particles.clear();
-    this.floats.clear();
-    this.shake.reset();
     this.resetScoreReport();
 
     for (const player of this.players) {
@@ -184,8 +175,6 @@ export class TexasHoldGame extends BaseGame {
     if (this.reducedMotion.matches) this.motion.settle();
     this.validateConfirmation();
     this.particles.update(dt);
-    this.floats.update(dt);
-    this.shake.update(dt);
     if (this.state !== 'playing') return;
 
     if (this.pendingSystemAction) {
@@ -249,10 +238,7 @@ export class TexasHoldGame extends BaseGame {
     this.drawPlayers(ctx, theme, zh, layout);
     this.drawStatusBar(ctx, theme, zh, layout);
     this.drawChipFlights(ctx, theme, layout);
-    if (!this.reducedMotion.matches) {
-      this.particles.draw(ctx);
-      this.floats.draw(ctx);
-    }
+    if (!this.reducedMotion.matches) this.particles.draw(ctx);
     if (this.state === 'gameOver') this.drawOverlay(ctx, theme, zh);
     this.syncActions(layout, zh);
   }
@@ -386,7 +372,7 @@ export class TexasHoldGame extends BaseGame {
     this.handPots = [];
     this.highlightedSeat = null;
     this.motion.reset();
-    this.particles.clear(); this.floats.clear();
+    this.particles.clear();
     this.pendingSystemAction = null;
     this.pendingSystemDelay = 0;
     this.showdownHands.clear();
@@ -416,10 +402,6 @@ export class TexasHoldGame extends BaseGame {
     this.stage = 'preflop';
     this.state = 'playing';
     this.currentBet = 0;
-    this.banner = {
-      en: `Hand ${this.completedHands + 1}/${TOTAL_HANDS}`,
-      zh: `第 ${this.completedHands + 1}/${TOTAL_HANDS} 局`,
-    };
 
     this.deck = this.createDeck();
     this.shuffleDeck(this.deck);
@@ -783,20 +765,12 @@ export class TexasHoldGame extends BaseGame {
     }
 
     this.state = 'betweenHands';
-    this.banner = {
-      en: `Hand ${this.completedHands} complete. Press Space or Enter.`,
-      zh: `第 ${this.completedHands} 局结束。按 Space 或 Enter。`,
-    };
   }
 
   private finishTournament() {
     this.state = 'gameOver';
     this.currentPlayerIndex = null;
     this.score = this.players[0].chips;
-    this.banner = {
-      en: `Tournament over. Score ${this.score}.`,
-      zh: `牌局结束。得分 ${this.score}。`,
-    };
     const palette = getRetroPalette(this.isDarkTheme());
     if (this.players[0].chips > 0) {
       this.particles.emit(fx.confetti(this.width / 2, 72, [palette.primary, palette.cyan, palette.amber, palette.violet]));
@@ -805,7 +779,6 @@ export class TexasHoldGame extends BaseGame {
         if (!this.isDarkTheme()) emit.blend = 'source-over';
         this.particles.emit(emit);
       }
-      this.shake.add(0.4);
     }
 
     this.submitScoreOnce(this.score);

@@ -1067,7 +1067,7 @@ export class VillaGame extends BaseGame {
       { raining: home.weather === 'rain' || home.rain > .18 }, clock, this.feeders);
     this.scene?.updatePets(this.time, this.state.pets);
     this.promptAlpha += ((this.hotspot() && !this.state.seated && !this.state.snookerActive ? 1 : 0) - this.promptAlpha) * Math.min(1, dt * 10);
-    const listener = this.groundPosition(), view = this.view(), earY = view.y + (view.eyeHeight ?? EYE_HEIGHT);
+    const view = this.view(), earY = view.y + (view.eyeHeight ?? EYE_HEIGHT);
     this.audio.update({
       roomId: this.location().id,
       poolDistance: this.audioDistance({ x: (POOL.minX + POOL.maxX) / 2, y: 0, z: (POOL.minZ + POOL.maxZ) / 2 }),
@@ -2251,7 +2251,7 @@ export class VillaGame extends BaseGame {
   private drawHud(ctx: CanvasRenderingContext2D) {
     if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = '';
     if (this.canvas.dataset.villaContextFeedback !== '') this.canvas.dataset.villaContextFeedback = '';
-    const zh = this.isZhLang(), s = this.uiScale(), safe = this.safe(), compact = this.compactHud();
+    const zh = this.isZhLang(), s = this.uiScale(), compact = this.compactHud();
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
     for (const b of this.buttons()) {
       ctx.fillStyle = b.id === `elevator-${this.state.elevator.target}` ? 'rgba(79,103,69,.92)' : 'rgba(33,35,31,.72)';

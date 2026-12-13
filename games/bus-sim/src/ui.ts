@@ -62,7 +62,6 @@ export class BusControls {
   private readonly simulation: BusSimulation;
   private readonly scene: BusScene;
   private readonly hud: HTMLElement;
-  private readonly controls: HTMLElement;
   private readonly labelLayer: HTMLElement;
   private readonly labelPool: HTMLElement[] = [];
   private readonly refs: {
@@ -157,21 +156,6 @@ export class BusControls {
     const entries = options.lines ?? [];
     const currentLine = options.current ?? entries[0]?.id ?? 'm288';
     const currentEntry = entries.find(line => line.id === currentLine) ?? entries[0];
-    const currentBase = currentEntry?.lineId ?? currentEntry?.id ?? 'm288';
-    const baseIds = [...new Set(entries.map(line => line.lineId ?? line.id))];
-    const lineButtons = baseIds.length > 1
-      ? `<span class="hud-lines" role="group" aria-label="线路切换">${baseIds.map(id => {
-        const entry = entries.find(line => (line.lineId ?? line.id) === id)!;
-        return `<button type="button" class="hud-line" data-bus-line="${id}" aria-pressed="${id === currentBase}" title="${entry.subtitle}">${entry.name}</button>`;
-      }).join('')}</span>`
-      : '';
-    // 0.4.22：有切换按钮时当前线路只由按钮的高亮表示，不再额外渲染 badge，
-    // 否则 HUD 里会出现两个高亮的 M288（0.4.18 的截图就是这样）。
-    const routeBadge = lineButtons ? '' : `<b class="hud-route-badge" data-bus="line-name">${currentEntry?.name ?? 'M288'}</b>`;
-    const directions = entries.filter(line => (line.lineId ?? line.id) === currentBase);
-    const directionButtons = directions.length > 1
-      ? `<span class="hud-lines" role="group" aria-label="方向切换">${directions.map(line => `<button type="button" class="hud-line" data-bus-dir="${line.directionKey ?? 'outbound'}" aria-pressed="${line.id === currentLine}" title="${line.subtitle}">${line.direction ?? '去程'}</button>`).join('')}</span>`
-      : '';
     const LINE_ROWS = entries.map((entry, index) => {
       const groupStart = index === 0 || entries[index - 1].lineId !== entry.lineId;
       const km = (entry.sourceDistanceMeters / 1000).toFixed(1);
@@ -440,7 +424,6 @@ export class BusControls {
     root.append(mount);
     const q = <T extends HTMLElement>(name: string) => mount.querySelector<T>(`[data-bus="${name}"]`)!;
     this.hud = mount.querySelector<HTMLElement>('.hud')!;
-    this.controls = mount.querySelector<HTMLElement>('.controls')!;
     this.labelLayer = mount.querySelector<HTMLElement>('.landmark-layer')!;
     for (let index = 0; index < 6; index += 1) {
       const label = document.createElement('span');

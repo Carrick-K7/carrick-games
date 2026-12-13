@@ -23,10 +23,12 @@ describe('source workspace inventory', () => {
     expect(documented, 'README must declare the source workspace inventory').not.toBeNull();
     expect(Number(documented![1])).toBeGreaterThan(0);
     expect(ids).toHaveLength(Number(documented![1]));
-    const readmeNames = [...readme.matchAll(/^\| ([^|]+?) \| [^|]+? \| (?:Casual|Action|Puzzle|Board & Card) \|$/gm)]
-      .map(match => match[1]);
-    expect(readmeNames).toHaveLength(ids.length);
-    expect(new Set(readmeNames)).toEqual(new Set(GAMES.map(game => game.name)));
+    const rows = readme.match(/^\| [^|\n]+ \| [^|\n]+ \| (?:Casual|Action|Puzzle|Board & Card) \|$/gm) ?? [];
+    const expected = GAMES.map(game => {
+      const group = GAME_GROUPS.find(item => item.id === game.group);
+      return `| ${game.name} | ${game.nameZh} | ${group?.name} |`;
+    });
+    expect(rows.sort()).toEqual(expected.sort());
   });
 
   it('catalog uses four App Store-style primary groups', () => {

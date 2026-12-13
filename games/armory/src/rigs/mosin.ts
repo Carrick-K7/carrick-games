@@ -3,7 +3,7 @@ import type {
   ChamberState, EjectPort, FirearmMeasure, FirearmRig, RecoilSpec, SightEye,
 } from '../firearm.js';
 import type { GunInstance } from '../models.js';
-import { ease, listExtra, numberExtra, radians, seg, setYaw, SIGHT_EYE_BEHIND_BUTT_M, sightEyeFromBoxes, vectorExtra } from './extras.js';
+import { listExtra, numberExtra, radians, seg, setYaw, SIGHT_EYE_BEHIND_BUTT_M, sightEyeFromBoxes, vectorExtra } from './extras.js';
 import {
   firingPinGeometry, helixGeometry, MAG_SPRING_LENGTH, MAG_SPRING_SEAT, PIN_COLLAR_X, PIN_SPRING_LENGTH, PIN_SPRING_X,
 } from './internals.js';

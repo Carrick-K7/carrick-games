@@ -98,12 +98,8 @@ export class FlappyBirdGame extends BaseGame {
     const pw = pipe.width;
     const inPipeX = bx + br > px && bx - br < px + pw;
     const inTop = by - br < pipe.topHeight;
-    const inBottom = by + br > this.height - this.groundHeight - (this.height - this.groundHeight - pipe.topHeight - pipe.gap);
-    // Simpler: compute bottom pipe y
-    const bottomY = pipe.topHeight + pipe.gap;
-    const inBottomPipe = by + br > bottomY;
-    if (inPipeX && (inTop || inBottomPipe)) return true;
-    return false;
+    const inBottom = by + br > pipe.topHeight + pipe.gap;
+    return inPipeX && (inTop || inBottom);
   }
 
   update(dt: number) {

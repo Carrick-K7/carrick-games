@@ -19,7 +19,7 @@ import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
 import type { VillaPracticalSink } from './villaHomeModel.js';
 import { createVillaLinenShades } from './villaLinenShades.js';
 import type { VillaHomeState } from './villaHome.js';
-import { VILLA_ESTATE_BOUNDS, VILLA_ESTATE_HEDGE_SITES, VILLA_WEST_WALL } from './villaEstateLayout.js';
+import { VILLA_ESTATE_HEDGE_SITES, VILLA_WEST_WALL } from './villaEstateLayout.js';
 import { createVillaAquariumLife } from './villaAquarium.js';
 import { createVillaTankStudy } from './villaTankStudy.js';
 import type { VillaTeaState } from './villaTea.js';

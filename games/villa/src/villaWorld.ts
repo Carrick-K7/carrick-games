@@ -12,7 +12,7 @@ import type { VillaPetId } from './villaPets.js';
 import { VILLA_STREAM_BOUNDS, villaStreamContains } from './villaStream.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_BAYS, VILLA_PICKUP, VILLA_SUV, villaPondContains, villaTerrainHeight } from './villaEstateLayout.js';
 import { VILLA_AIRPORT_DROPOFF, villaAirportApproachContains } from './villaAirportApproachLayout.js';
-import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, villaPrivateApronContains, villaPrivateFootContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
+import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, villaPrivateApronContains, villaPrivateFootContains } from './villaAirfieldLayout.js';
 import { STAIR_JOINERY, STAIR_TURN, stairFootprintTouches, stairLowestOverhead, stairWalkingY } from './villaStairLayout.js';
 
 /** Shared metre-scale architecture and walk surfaces: rendering and collision agree. */

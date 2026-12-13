@@ -39,7 +39,6 @@ import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
 import {createVillaBadminton, VILLA_BADMINTON_COLLIDERS} from './villaBadminton.js';
 import {createVillaBadmintonModel} from './villaBadmintonModel.js';
 import {createVillaGlassWalkway} from './villaGlassWalkway.js';
-import {villaPrivateWalkContains} from './villaAirfieldLayout.js';
 import { addVillaRegionalGround, addVillaRollingDowns } from './villaRollingDowns.js';
 import { addVillaAirportApproach } from './villaAirportApproach.js';
 import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';

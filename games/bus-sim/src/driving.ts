@@ -389,7 +389,7 @@ export function k8MayDepart(frontLeaf01: number, middleLeaf01: number): boolean 
 export function signalPhase(timing: TrafficTiming, signal: Pick<TrafficSignal, 'offsetSeconds'>, elapsedSeconds: number): SignalPhase {
   const cycle = timing.cycleSeconds;
   const t = ((elapsedSeconds + signal.offsetSeconds) % cycle + cycle) % cycle;
-  const green = timing.greenSeconds, amber = timing.amberSeconds, allRed = timing.allRedSeconds;
+  const green = timing.greenSeconds, amber = timing.amberSeconds;
   if (t < green) return { state: 'green', remainingSeconds: green - t, elapsedInCycle: t };
   if (t < green + amber) return { state: 'amber', remainingSeconds: green + amber - t, elapsedInCycle: t };
   return { state: 'red', remainingSeconds: cycle - t, elapsedInCycle: t };

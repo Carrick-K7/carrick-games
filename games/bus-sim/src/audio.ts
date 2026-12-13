@@ -27,8 +27,6 @@ export interface AudioAudit {
   muted: boolean;
 }
 
-type Ctx = AudioContext & { webkitAudioContext?: typeof AudioContext };
-
 function clamp01(value: number, fallback: number) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
 }

@@ -88,7 +88,7 @@ async function settlement(page: Page, kind: Settlement = 'kicker') {
     g.state = 'playing'; g.stage = 'river'; g.completedHands = 0; g.dealerIndex = 0;
     g.pendingAllIn = null; g.pendingSystemAction = null; g.pendingSystemDelay = 0;
     g.showdownHands.clear(); g.handPots = []; g.highlightedSeat = null;
-    g.motion.reset(); g.particles.clear(); g.floats.clear();
+    g.motion.reset(); g.particles.clear();
     g.resolveShowdown();
     g.renderFrame();
   }, kind);

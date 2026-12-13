@@ -241,7 +241,7 @@ test('real betting state cover capture', async ({ page }, testInfo) => {
         else if (g.isHumanTurn()) g.handleHumanAction('call');
         else g.update(0.1);
       }
-      g.particles.clear(); g.floats.clear(); g.motion.settle();
+      g.particles.clear(); g.motion.settle();
       g.renderFrame();
       return g.getDiagnostics();
     } finally { Math.random = random; }

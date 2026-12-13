@@ -20,7 +20,7 @@ function cabinLining({soft:b, satin, light}:CabinShop) {
   const lower = WAL.y-.36, upper=capY;
   for(const sg of [-1,1]) {
     const sidePatch=(z0:number,z1:number,h0:number,h1:number,col:number,rows=5)=>
-      b.patch(Math.max(2,Math.ceil((z1-z0)*2)),rows,(u,v)=>wall(sg,mix(h0,h1,v),mix(z0,z1,u)),col,[-sg,0,0],(u,v)=>.90+.10*v);
+      b.patch(Math.max(2,Math.ceil((z1-z0)*2)),rows,(u,v)=>wall(sg,mix(h0,h1,v),mix(z0,z1,u)),col,[-sg,0,0],(_,v)=>.90+.10*v);
     const door=jet.door;
     if(sg<0){sidePatch(-4.56,door.z-door.width/2-.015,F,upper,C.mould);sidePatch(door.z+door.width/2+.015,first,F,upper,C.ivory);}
     else sidePatch(-4.56,first,F,upper,C.mould);
@@ -47,7 +47,7 @@ function cabinLining({soft:b, satin, light}:CabinShop) {
     // upper corner of the door: the head lining must not bridge the aperture.
     const roof=(u:number,z:number,drop=0):P3=>[sg*u*cheek(capY,z),yOfRoof(u)-F-drop,z];
     const roofPatch=(a:number,d:number,z0:number,z1:number,drop:number,col:number)=>
-      b.patch(6,7,(u,v)=>roof(mix(a,d,u),mix(z0,z1,v),drop),col,[0,-1,0],(u,v)=>1-.09*u);
+      b.patch(6,7,(u,v)=>roof(mix(a,d,u),mix(z0,z1,v),drop),col,[0,-1,0],u=>1-.09*u);
     roofPatch(0,.51,-4.56,last,.015,C.ivory);
     roofPatch(.51,.555,-4.56,last,.006,C.mould);
     roofPatch(.555,.84,-4.56,last,.001,C.chalk);

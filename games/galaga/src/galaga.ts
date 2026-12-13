@@ -50,10 +50,6 @@ function getTheme(): { isDark: boolean; bg: string; primary: string; enemyDrone:
   };
 }
 
-function getText(isZh: boolean, en: string, zh: string): string {
-  return isZh ? zh : en;
-}
-
 // ─── Interfaces ──────────────────────────────────────────────────────────────
 interface Bullet {
   x: number; y: number; active: boolean; isEnemy: boolean;
@@ -104,10 +100,7 @@ export class GalagaGame extends BaseGame {
 
   // Formation movement
   private formDir = 1; // 1=right, -1=left
-  private formMoveTimer = 0;
   private formMoveAccum = 0;
-  private formationMinX = 0;
-  private formationMaxX = 0;
 
   // Enemy firing
   private enemyFireTimer = 0;
@@ -138,7 +131,6 @@ export class GalagaGame extends BaseGame {
     this.lives = 3;
     this.wave = 1;
     this.formDir = 1;
-    this.formMoveTimer = 0;
     this.formMoveAccum = 0;
     this.enemyFireTimer = 0;
     this.waveClearTimer = 0;
@@ -176,14 +168,6 @@ export class GalagaGame extends BaseGame {
         this.enemies.push(enemy);
       }
     }
-    this.computeFormationBounds();
-  }
-
-  private computeFormationBounds() {
-    const leftmost = Math.min(...this.enemies.filter(e => e.alive).map(e => e.formCol));
-    const rightmost = Math.max(...this.enemies.filter(e => e.alive).map(e => e.formCol));
-    this.formationMinX = FORMATION_LEFT + leftmost * ENEMY_SPACING_X;
-    this.formationMaxX = FORMATION_LEFT + rightmost * ENEMY_SPACING_X;
   }
 
   private startGame() {
@@ -256,7 +240,6 @@ export class GalagaGame extends BaseGame {
   }
 
   update(dt: number) {
-    const isZh = this.isZhLang();
     this.particles.update(dt);
     this.floats.update(dt);
     this.shake.update(dt);
@@ -538,7 +521,7 @@ export class GalagaGame extends BaseGame {
 
     drawVignette(ctx, W, H, isDark ? 0.25 : 0.12);
     this.floats.draw(ctx);
-    this.drawHUD(ctx, isDark, isZh);
+    this.drawHUD(ctx, isDark);
 
     // Wave clear flash
     if (this.waveClearTimer > 0 && this.enemies.filter(e => e.alive).length === 0) {
@@ -557,7 +540,7 @@ export class GalagaGame extends BaseGame {
 
     // Overlays
     if (this.state === 'start') {
-      this.drawOverlay(ctx, isDark, isZh,
+      this.drawOverlay(ctx, isDark,
         'GALAGA',
         isZh ? '大战役' : '',
         '',
@@ -572,7 +555,7 @@ export class GalagaGame extends BaseGame {
     }
   }
 
-  private drawHUD(ctx: CanvasRenderingContext2D, isDark: boolean, isZh: boolean) {
+  private drawHUD(ctx: CanvasRenderingContext2D, isDark: boolean) {
     ctx.font = "13px system-ui, sans-serif";
     ctx.fillStyle = isDark ? '#ef5350' : '#c62828';
     ctx.fillText(`LIVES:${this.lives}`, 155, 22);
@@ -654,7 +637,7 @@ export class GalagaGame extends BaseGame {
     }
   }
 
-  private drawOverlay(ctx: CanvasRenderingContext2D, isDark: boolean, isZh: boolean,
+  private drawOverlay(ctx: CanvasRenderingContext2D, isDark: boolean,
                      en1: string, en2: string, en3: string, zh: string) {
     ctx.fillStyle = isDark ? 'rgba(0,0,0,0.75)' : 'rgba(0,0,0,0.55)';
     ctx.fillRect(0, 0, W, H);

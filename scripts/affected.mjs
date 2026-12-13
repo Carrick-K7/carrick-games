@@ -11,6 +11,21 @@ import { isDeepStrictEqual } from 'node:util';
 const own = (object, key) => Object.hasOwn(object, key);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** The same declared library closure owns runtime checks and unit tests. */
+export function declaredClosure(targets, libraries) {
+  const byName = new Map(libraries.map(library => [library.pkg.name, library]));
+  const queue = [...targets];
+  const seen = new Set(queue.map(target => target.pkg.name));
+  for (const target of queue) {
+    for (const name of Object.keys(target.pkg.dependencies ?? {})) {
+      if (seen.has(name) || !byName.has(name)) continue;
+      seen.add(name);
+      queue.push(byName.get(name));
+    }
+  }
+  return queue;
+}
+
 function relativePath(value) {
   if (typeof value !== 'string') throw new TypeError('Expected a relative POSIX path');
   const path = value.replace(/^(?:\.\/)+/, '');
@@ -72,7 +87,7 @@ function ignoredPath(path) {
   const basename = parts.at(-1);
   return parts.some(part => part === 'docs' || part === 'memory')
     || /\.(?:md|mdx|markdown)$/.test(basename)
-    || /^(?:readme|agents|design)(?:\..*)?$/.test(basename)
+    || /^(?:readme|agents|design)(?:\.txt)?$/.test(basename)
     || basename === '.gitignore';
 }
 

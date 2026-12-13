@@ -29,7 +29,7 @@ import { roadLabelPlan } from './road-labels';
 import { BuildingNameIndex } from './building-labels';
 import { crossLabelPlan } from './cross-labels';
 import { DetailLayerController } from './lod';
-import { HAZE_COLOR, fogFor, isLook, lightingFor, shadowFor, shadowTexelM, skyStopsFor, sunDirectionFor, sunOffsetFor, sunUvFor, surfaceNoiseFor, type Look } from './atmosphere';
+import { fogFor, isLook, lightingFor, shadowFor, shadowTexelM, skyStopsFor, sunDirectionFor, sunOffsetFor, sunUvFor, surfaceNoiseFor, type Look } from './atmosphere';
 
 /** 0.6.4: base chunks are batched per 4×4 chunk block (2 km) so a follow camera can cull. */
 const BASE_BLOCK_CHUNKS = 4;
@@ -2207,7 +2207,7 @@ export class BusScene {
     const group = new THREE.Group();
     const wrapStarted = performance.now();
     for (const mesh of meshes) group.add(meshFromBuffers(mesh, this.quality));
-    if (mergeStops && stopGroups.length) group.add(mergeStopGroups(stopGroups, this.quality));
+    if (mergeStops && stopGroups.length) group.add(mergeStopGroups(stopGroups));
     else for (const stopGroup of stopGroups) group.add(stopGroup);
     const wrapMs = performance.now() - wrapStarted;
     let extrasMs = 0;

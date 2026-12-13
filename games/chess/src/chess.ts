@@ -1,7 +1,7 @@
 import {
   BaseGame,
   createDefaultGameHost,
-  type GameHost, type GameShellSnapshot,
+  type GameHost,
   isDarkTheme as getEffectiveDarkTheme,
   isZhLang as getEffectiveZhLang,
 } from '@carrick/game-sdk/game';
@@ -75,7 +75,6 @@ export class ChessGame extends BaseGame {
   private aiThinking = false;
   private touchStart: { r: number; c: number } | null = null;
   private animTime = 0;
-  private lastAiTime = 0;
   private readonly particles = new Particles();
   private readonly floats = new FloatTexts();
   private readonly shake = new ScreenShake();
@@ -382,7 +381,6 @@ export class ChessGame extends BaseGame {
   private asyncAI() {
     if (this.turn !== 'b' || this.phase !== 'play') return;
     this.aiThinking = true;
-    this.lastAiTime = performance.now();
 
     // Use setTimeout to avoid blocking
     this.setManagedTimeout(() => {
@@ -573,7 +571,7 @@ export class ChessGame extends BaseGame {
 
     // Game over overlay
     if (this.phase === 'gameover') {
-      this.drawGameOver(ctx, theme);
+      this.drawGameOver(ctx);
     }
   }
 
@@ -631,7 +629,7 @@ export class ChessGame extends BaseGame {
 
   private startBtnBounds: { x: number; y: number; w: number; h: number } | null = null;
 
-  private drawGameOver(ctx: CanvasRenderingContext2D, theme: ReturnType<typeof getTheme>) {
+  private drawGameOver(ctx: CanvasRenderingContext2D) {
     const msgKey = this.gameResult || 'draw';
     const msgs: Record<string, string> = { whiteWin: 'whiteWin', blackWin: 'blackWin', stalemate: 'stalemate', draw: 'draw' };
     const zh = this.isZhLang();

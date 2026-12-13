@@ -112,7 +112,7 @@ export function addVillaPineSquirrels(parent:THREE.Group){
   });
   const pose=createPineSquirrelPose(),base=new THREE.Object3D(),joint=new THREE.Object3D(),mat=new THREE.Matrix4();
   const pigment=new THREE.Color();
-  VILLA_PINE_SQUIRRELS.forEach((s,i)=>{pigment.setRGB(i===1?.81:1,i===2?.80:.94,i===2?.71:.89);
+  VILLA_PINE_SQUIRRELS.forEach((_,i)=>{pigment.setRGB(i===1?.81:1,i===2?.80:.94,i===2?.71:.89);
     for(let j=0;j<batches.length;j++){const b=batches[j]!;if(j<3)b.setColorAt(i,pigment);else{b.setColorAt(2*i,pigment);b.setColorAt(2*i+1,pigment);}}
   });
   const place=(part:number,i:number,x:number,y:number,z:number,rx:number,ry:number,rz:number)=>{

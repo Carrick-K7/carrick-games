@@ -181,13 +181,10 @@ function signalStructureMaterial(quality: QualityLevel) {
 
 export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel): SignalWorld {
   const group = new THREE.Group(); group.name = 'traffic signals and crossings';
+  if (!signals.length) return { group, signals, red: null, amber: null, green: null, states: [] };
   const markingGeometries: THREE.BufferGeometry[] = [];
-  const poleMaterial = material(0x2e3b40, quality, { metalness: 0.5, roughness: 0.45 });
-  const housingMaterial = material(0x111b20, quality, { roughness: 0.4 });
-  const backboardMaterial = material(0x0d222c, quality, { roughness: 0.5 });
 
-  // 0.5.5: every repeated signal part becomes one InstancedMesh for the whole line.
-  // The head is a rigid body: compose the part matrix as headMatrix * localOffset.
+  // The head is a rigid body. Compose each part as headMatrix * localOffset.
   const poleMatrices: THREE.Matrix4[] = [];
   const footMatrices: THREE.Matrix4[] = [];
   const armMatrices: THREE.Matrix4[] = [];
@@ -250,7 +247,7 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
 
   // 0.6.4: the six structural parts become one merged mesh with vertex colours (they are
   // static); the three lens colours stay InstancedMesh because their state is per signal.
-  const structure = (() => {
+  {
     const parts: Array<{ geometry: THREE.BufferGeometry; matrices: THREE.Matrix4[]; color: number }> = [
       { geometry: new THREE.CylinderGeometry(0.09, 0.14, 6.3, 8), matrices: poleMatrices, color: 0x2e3b40 },
       { geometry: new THREE.CylinderGeometry(0.32, 0.42, 0.32, 10), matrices: footMatrices, color: 0x111b20 },
@@ -278,35 +275,31 @@ export function buildSignalWorld(signals: TrafficSignal[], quality: QualityLevel
     for (const part of parts) part.geometry.dispose();
     const merged = mergeGeometries(pieces, false);
     for (const piece of pieces) piece.dispose();
-    if (!merged) return null;
-    const mesh = new THREE.Mesh(merged, signalStructureMaterial(quality));
-    mesh.name = 'signal structure';
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    return mesh;
-  })();
-  const instanced = (geometry: THREE.BufferGeometry, partMaterial: THREE.Material, matrices: THREE.Matrix4[], name: string) => {
-    if (!matrices.length) return null;
-    const mesh = new THREE.InstancedMesh(geometry, partMaterial, matrices.length);
-    mesh.name = name;
+    if (merged) {
+      const mesh = new THREE.Mesh(merged, signalStructureMaterial(quality));
+      mesh.name = 'signal structure';
+      mesh.frustumCulled = false;
+      group.add(mesh);
+    }
+  }
+  const lampGeometry = new THREE.CircleGeometry(0.235, 20);
+  const lamps = (matrices: THREE.Matrix4[], color: string, dim: THREE.Color) => {
+    const mesh = new THREE.InstancedMesh(lampGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }), matrices.length);
+    mesh.name = `signal ${color} lamps`;
     // One object spans the whole line, so per-instance culling is not available.
     mesh.frustumCulled = false;
-    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    matrices.forEach((matrix, index) => {
+      mesh.setMatrixAt(index, matrix);
+      mesh.setColorAt(index, dim);
+    });
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
     group.add(mesh);
     return mesh;
   };
-  const lampGeometry = new THREE.CircleGeometry(0.235, 20);
-  const lampMaterial = () => new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const red = instanced(lampGeometry, lampMaterial(), lampMatrices[0], 'signal red lamps');
-  const amber = instanced(lampGeometry, lampMaterial(), lampMatrices[1], 'signal amber lamps');
-  const green = instanced(lampGeometry, lampMaterial(), lampMatrices[2], 'signal green lamps');
-  if (red && amber && green) {
-    for (let index = 0; index < signals.length; index++) {
-      red.setColorAt(index, DIM_RED); amber.setColorAt(index, DIM_AMBER); green.setColorAt(index, DIM_GREEN);
-    }
-    for (const mesh of [red, amber, green]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
+  const red = lamps(lampMatrices[0], 'red', DIM_RED);
+  const amber = lamps(lampMatrices[1], 'amber', DIM_AMBER);
+  const green = lamps(lampMatrices[2], 'green', DIM_GREEN);
 
   if (markingGeometries.length) {
     const merged = mergeGeometries(markingGeometries, false);

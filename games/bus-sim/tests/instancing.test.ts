@@ -56,6 +56,14 @@ describe('0.5.5 signal instancing', () => {
     crossGreenSeconds: 20, crossAmberSeconds: 5, source: 'test',
   };
 
+  it('leaves a route with no signals empty and safe to update', () => {
+    const world = buildSignalWorld([], 'low');
+    updateSignalLights(world, { signalTiming: timing } as DrivingData, 1);
+    expect(world.group.children).toHaveLength(0);
+    expect([world.red, world.amber, world.green]).toEqual([null, null, null]);
+    expect(world.states).toEqual([]);
+  });
+
   it('merges the six structural parts and keeps one InstancedMesh per lens colour', () => {
     const world = buildSignalWorld(signals, 'low');
     const instanced = world.group.children.filter(child => (child as THREE.InstancedMesh).isInstancedMesh);
@@ -137,7 +145,7 @@ describe('0.5.5 stop merging and audit metadata', () => {
 
   it('merges several stops by material while keeping one metadata group per stop', () => {
     const groups = [stopFromData(normalStop(1), 'low'), stopFromData(normalStop(2), 'low')];
-    const merged = mergeStopGroups(groups, 'low');
+    const merged = mergeStopGroups(groups);
     const meshes = merged.children.filter(child => (child as THREE.Mesh).isMesh);
     const metadata = merged.children.filter(child => child.name.startsWith('bus stop '));
     expect(metadata).toHaveLength(2);

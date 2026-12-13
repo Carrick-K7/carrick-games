@@ -153,7 +153,6 @@ export class GachaGame extends BaseGame {
   private isNewItem = false;
   private notify = '';
   private notifyTimer = 0;
-  private statsPage = 0;
   private galleryTier: GachaTierId = 'rarespecial';
   private unlockT = 0;
   private crackSparked = false; // one-shot spark burst when the lid cracks
@@ -232,7 +231,6 @@ export class GachaGame extends BaseGame {
     this.shakeFx.reset();
     this.revealFlash = 0;
     this.beamT = 0;
-    this.statsPage = 0;
     this.unlockT = 0;
     this.isNewItem = false;
     this.publishMenuActions();
@@ -662,7 +660,6 @@ export class GachaGame extends BaseGame {
     // A stale menu callback must not interrupt or restart the committed reveal.
     if (this.opening) return;
     this.sfx.click();
-    this.statsPage = 0;
     this.screen = 'stats';
     this.renderFrame();
   }
@@ -1288,7 +1285,6 @@ export class GachaGame extends BaseGame {
     // no blueprint grid or guides: the rarity glow alone frames it.
     // Silhouette stands in while the texture streams in.
     const iconId = item.icon ?? item.kind;
-    const panelX = -cw / 2 + 16;
     const panelY = -chh / 2 + 16;
     const panelW = cw - 32;
     const panelH = chh * 0.52;
@@ -1344,7 +1340,7 @@ export class GachaGame extends BaseGame {
 
     // Buttons — one primary action only
     const again = this.hitAgain();
-    this.primaryButton(ctx, again, zh ? '再抽一次' : 'DRAW AGAIN', p);
+    this.primaryButton(ctx, again, zh ? '再抽一次' : 'DRAW AGAIN');
   }
 
   /* ─── Gallery (collection book: tier rail + large showcase cards) ─── */
@@ -1753,28 +1749,12 @@ export class GachaGame extends BaseGame {
     ctx.fillText('Shift+R ' + (zh ? '重置统计' : 'reset stats'), this.width - 26, this.height - 12);
   }
 
-  private pager(ctx: CanvasRenderingContext2D, page: number, totalPages: number, p: GachaPalette) {
-    const y = this.height - 30;
-    ctx.font = '11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = p.textDim;
-    ctx.fillText(`${page + 1} / ${totalPages}`, this.width / 2, y);
-    ctx.fillStyle = page > 0 ? p.textDim : p.textFaint;
-    ctx.textAlign = 'left';
-    ctx.fillText('‹', 168, y);
-    ctx.fillStyle = page < totalPages - 1 ? p.textDim : p.textFaint;
-    ctx.textAlign = 'right';
-    ctx.fillText('›', this.width - 168, y);
-  }
-
   /* ─── Shared drawing helpers ─── */
 
   private primaryButton(
     ctx: CanvasRenderingContext2D,
     hit: { x: number; y: number; w: number; h: number },
     label: string,
-    p: GachaPalette,
   ) {
     const dark = this.isDarkTheme();
     const grad = ctx.createLinearGradient(0, hit.y, 0, hit.y + hit.h);

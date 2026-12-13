@@ -4,7 +4,7 @@ import type { VillaFlightState } from './villaFlight.js';
 import { VILLA_FLIGHT_SCENIC, VILLA_FLIGHT_RETURN } from './villaFlightRoute.js';
 import { VILLA_EXECUTIVE_JET as jet } from './villaExecutiveJetModelDatums.js';
 import { EXECUTIVE_DISPLAYS as screens } from './villaExecutiveCabinLayout.js';
-import { CabinBatch, type CabinShop, type P2, type P3, ellipseInPlan, mix, mount, palette as C, plan, trimPlate } from './villaExecutiveCabinStock.js';
+import { CabinBatch, type CabinShop, type P2, type P3, mix, mount, palette as C, trimPlate } from './villaExecutiveCabinStock.js';
 import { roundedLoop } from './villaVehicleSections.js';
 import { upholsteredSeat } from './villaExecutiveCabinSaloon.js';
 

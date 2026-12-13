@@ -106,6 +106,14 @@ test('docs, Markdown, README, AGENTS, DESIGN, memory and gitignore do not select
   assert.deepEqual(select({ triggerPaths: ['README.md'] }), { targets: [], full: false });
 });
 
+test('a documentation-like basename does not hide runtime code or styles', () => {
+  for (const name of ['design.ts', 'Design.css', 'readme.js', 'agents.json']) {
+    const path = `games/snake/src/${name}`;
+    assertImpact(impact([path]), ['snake'], true);
+    assert.deepEqual(flags(select({ pendingPathsById: pendingForAll([path]) })), expected(['snake'], true, true));
+  }
+});
+
 test('SDK changes reach declared consumers only, not unrelated targets', () => {
   assertImpact(impact(['packages/game-sdk/src/game.ts']), sdkConsumers, true);
 });

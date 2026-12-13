@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ovalLoop, roundedLoop, turnedSection, type P3 } from './villaVehicleSections.js';
+import { roundedLoop, turnedSection, type P3 } from './villaVehicleSections.js';
 import { PAINT as C, rail, roundedBlock, type RigPart, type Stock } from './villaPrivatePlaneCraft.js';
 
 /** Physical flight deck stock. The eye sits in the left seat, behind both the

@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, DIST, fileDigests, filesUnder, gameIds, gameWorkspace, json, posix, shellWorkspace } from './workspaces.mjs';
-import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, dataChecks, impactOfPaths, installerOnly, selectAffected } from './affected.mjs';
+import { classifyLockChanges, classifyManifestChanges, classifyProfileDiff, compareSemver, dataChecks, declaredClosure, impactOfPaths, installerOnly, selectAffected } from './affected.mjs';
 import { browserCases, browserFiles, browserSchedule, exactTestPath, fingerprint, verifyParts } from './ci-browser.mjs';
 export { exactTestPath } from './ci-browser.mjs';
 import { canonical, fetchProductionSnapshot, installPublishedArtifact, isIntentionalDelist } from './release-store.mjs';
@@ -66,7 +66,7 @@ function hasCommit(revision) {
   try { git(['cat-file', '-e', `${revision}^{commit}`]); return true; } catch { return false; }
 }
 function ancestor(base, head) {
-  if (!hasCommit(base) || !hasCommit(head)) return false;
+  if (!SHA.test(base) || !SHA.test(head)) return false;
   try { git(['merge-base', '--is-ancestor', base, head]); return true; } catch { return false; }
 }
 export function sourceBaseStatus(base, candidate, { initial = false, hasSource = hasCommit, isAncestor = ancestor } = {}) {
@@ -107,11 +107,26 @@ export async function discoverComponents() {
   }
   return { components, libraries };
 }
-function lockChanges(base, head, records) {
-  return classifyLockChanges(jsonAt(base, 'package-lock.json'), jsonAt(head, 'package-lock.json'), records);
-}
-function manifestChanges(base, head) {
-  return classifyManifestChanges(jsonAt(base, 'package.json'), jsonAt(head, 'package.json'));
+// Only share reads inside this plan. Two targets can use the same source diff
+// while still having independent publication histories and generation fences.
+function sourceDiffs(head, records) {
+  const byBase = new Map();
+  const current = new Map();
+  function readHead(path) {
+    if (!current.has(path)) current.set(path, jsonAt(head, path));
+    return current.get(path);
+  }
+  return base => {
+    if (!byBase.has(base)) {
+      const paths = changedPaths(base, head);
+      const lock = paths.includes('package-lock.json')
+        ? classifyLockChanges(jsonAt(base, 'package-lock.json'), readHead('package-lock.json'), records) : null;
+      const manifest = paths.includes('package.json')
+        ? classifyManifestChanges(jsonAt(base, 'package.json'), readHead('package.json')) : null;
+      byBase.set(base, { paths, lock, manifest });
+    }
+    return byBase.get(base);
+  };
 }
 export function requireVersionBump(target, component, previousPackage) {
   if (component.discoveryError) return `${component.id}: ${component.discoveryError}`;
@@ -136,8 +151,8 @@ async function saveJSON(path, value) {
 }
 export async function createPlan({ environment = process.env, snapshot = null } = {}) {
   const mode = environment.GITHUB_EVENT_NAME === 'pull_request' ? 'pr' : 'main';
-  const revision = environment.GITHUB_SHA || git(['rev-parse', 'HEAD']);
-  assert(SHA.test(revision) && revision === git(['rev-parse', 'HEAD']), 'Checkout must match the workflow commit');
+  const revision = git(['rev-parse', 'HEAD']);
+  assert(SHA.test(revision) && (!environment.GITHUB_SHA || revision === environment.GITHUB_SHA), 'Checkout must match the workflow commit');
   const event = environment.GITHUB_EVENT_PATH ? await json(environment.GITHUB_EVENT_PATH) : {};
   const records = await discoverComponents();
   snapshot ??= await fetchProductionSnapshot();
@@ -154,12 +169,12 @@ export async function createPlan({ environment = process.env, snapshot = null } 
       triggerBase = null;
     }
   }
-  const triggerPaths = triggerBase ? changedPaths(triggerBase, revision) : ['tsconfig.json'];
+  const diff = sourceDiffs(revision, records);
+  const { paths: triggerPaths, lock: triggerLockChanges, manifest: triggerManifestChanges } =
+    triggerBase ? diff(triggerBase) : { paths: ['tsconfig.json'] };
   const triggerProfileIds = mode === 'pr' && triggerBase && triggerPaths.includes(PROFILE_PATH)
     ? classifyProfileDiff(git(['diff', '--unified=0', triggerBase, revision, '--', PROFILE_PATH]))
     : null;
-  const triggerLockChanges = triggerBase ? lockChanges(triggerBase, revision, records) : { global: true, owners: [] };
-  const triggerManifestChanges = triggerBase ? manifestChanges(triggerBase, revision) : { runtime: true };
   const pendingPathsById = {};
   const lockChangesById = {};
   const manifestChangesById = {};
@@ -181,9 +196,10 @@ export async function createPlan({ environment = process.env, snapshot = null } 
     } else if (status === 'unknown') {
       unknownBaseIds.push(component.id);
     } else {
-      pendingPathsById[component.id] = changedPaths(base, revision);
-      lockChangesById[component.id] = lockChanges(base, revision, records);
-      manifestChangesById[component.id] = manifestChanges(base, revision);
+      const { paths, lock, manifest } = diff(base);
+      pendingPathsById[component.id] = paths;
+      lockChangesById[component.id] = lock;
+      manifestChangesById[component.id] = manifest;
     }
   }
   const installer = !!triggerBase && triggerPaths.some(p => p.startsWith('.github/actions/')) &&
@@ -205,7 +221,8 @@ export async function createPlan({ environment = process.env, snapshot = null } 
     }
     // Version validation is per cell, not a global gate that could block a
     // second independent game when one author forgot their version bump.
-    const previous = bases[target.id] && hasCommit(bases[target.id]) ? jsonAt(bases[target.id], `${component.dir}/package.json`) : null;
+    const previous = target.runtime && !target.hidden && !target.error && bases[target.id]
+      ? jsonAt(bases[target.id], `${component.dir}/package.json`) : null;
     const error = target.error || requireVersionBump(target, component, previous);
     return { ...target, publish: mode === 'main' && target.publish && !error, ...(error ? { error } : {}),
       version: component.pkg.version ?? null, expectedGeneration: state.generation, baseline: bases[target.id] ?? null };
@@ -235,16 +252,7 @@ const node = (script, args = [], environment = {}) => run(process.execPath, [scr
 export function unitTestOwners(plan, id) {
   const component = plan.components.find(component => component.id === id);
   assert(component, 'Unknown unit-test owner');
-  const owners = [component];
-  const seen = new Set([component.pkg.name]);
-  const libraries = new Map(plan.libraries.map(library => [library.pkg.name, library]));
-  for (let cursor = 0; cursor < owners.length; cursor++) {
-    for (const name of Object.keys(owners[cursor].pkg.dependencies ?? {})) {
-      if (seen.has(name) || !libraries.has(name)) continue;
-      seen.add(name); owners.push(libraries.get(name));
-    }
-  }
-  return owners;
+  return declaredClosure([component], plan.libraries);
 }
 async function unitFiles(directory) {
   const files = [];
@@ -535,12 +543,17 @@ export async function finalizeCell(plan, id, expected) {
 export async function verify(plan, id) {
   // Standalone verification has no external library job or matrix.
   if (id !== 'all' && !plan.full) {
-    if (plan.targets.length > 1 || plan.dataChecks?.length) await checkCell(plan, 'shared');
+    if (needsSharedChecks(plan)) await checkCell(plan, 'shared');
     await checkCell(plan, id);
   }
   const expected = fingerprint(await prepareCell(plan, id, { serial: true }));
   await testCellShard(plan, id, 1, expected);
   await finalizeCell(plan, id, expected);
+}
+
+export function needsSharedChecks(plan) {
+  return !plan.full && (plan.targets.length > 1 || plan.dataChecks?.length > 0 ||
+    plan.targets.some(t => t.reasons?.includes(`trigger:profile:${t.id}`)));
 }
 
 export function planOutputs(plan) {
@@ -557,8 +570,7 @@ export function planOutputs(plan) {
   return { matrix: JSON.stringify({ include }), targets: String(include.length > 0),
     installer: String(!!plan.installer && !plan.full),
     pinned: String(!plan.bootstrap && plan.targets.length > 1),
-    shared: String(!plan.full && (plan.targets.length > 1 || plan.dataChecks?.length > 0 ||
-      plan.targets.some(t => t.reasons?.includes(`trigger:profile:${t.id}`)))),
+    shared: String(needsSharedChecks(plan)),
     games: String(targets.some(t => t.id !== 'shell')), shell: String(!!shell), shell_publish: String(!!shell?.publish),
     bootstrap: String(plan.bootstrap), full: String(plan.full) };
 }

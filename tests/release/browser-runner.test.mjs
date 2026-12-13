@@ -43,6 +43,9 @@ test('a docs-only plan stays empty; auxiliary checks and pending releases are in
 });
 
 test('shared verification owns the source suite once, not once per pinned target', () => {
+  const profile = { id: 'snake', reasons: ['trigger:profile:snake'] };
+  assert.equal(planOutputs({ targets: [profile], full: false }).shared, 'true');
+  assert.equal(planOutputs({ targets: [profile], full: true }).shared, 'false');
   const targets = [{ id: 'villa' }, { id: 'snake' }, { id: 'shell' }];
   const scoped = planOutputs({ targets, full: false });
   assert.equal(scoped.shared, 'true');

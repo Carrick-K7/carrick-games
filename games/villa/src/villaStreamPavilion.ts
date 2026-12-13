@@ -97,7 +97,6 @@ export function createVillaStreamPavilion(parent: THREE.Object3D): { colliders: 
         builder.geometry(painted(box(1.46, .07, 1.46), pavingColor), stone));
     // A loose gravel apron of four larger stones around the paved square.
     const west = P.apron.minX - c.x, east = P.apron.maxX - c.x, north = P.apron.minZ - c.z, south = P.apron.maxZ - c.z;
-    const inner = 2.3;
     for (const [x, z, w, d] of [
       [west + .55, (north + south) / 2, 1.1, south - north],
       [east - .55, (north + south) / 2, 1.1, south - north],

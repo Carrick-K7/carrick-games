@@ -47,7 +47,7 @@ function roof(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, d:
   polygon(ctx, [iso(x, y + d, h), iso(x + w, y + d, h), iso(x + w, y + d / 2, h + rise), iso(x, y + d / 2, h + rise)], '#774c3d');
   polygon(ctx, [iso(x + w, y, h), iso(x + w, y + d, h), iso(x + w, y + d / 2, h + rise)], '#a88062');
 }
-function windows(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, d: number, h: number, rows: number) {
+function windows(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, d: number, rows: number) {
   for (let row = 0; row < rows; row++) {
     const z = 7 + row * 10;
     for (let i = 0; i < Math.max(1, Math.floor(w * 2)); i++) {
@@ -106,7 +106,7 @@ function makeBuilding(kind: BuildingKind): HTMLCanvasElement {
     box(ctx, .2, .15, Math.max(.8, w * .5), d - .45, 27, '#b39d73', '#8a7857', '#a18d63');
     for (let i = 0; i < 2; i++) cylinder(ctx, w - .48, .45 + i * .65, name === 'power' ? 10 : 12, name === 'power' ? 48 : 34, '#687e70');
     box(ctx, .25, .18, w * .40, .35, 36, '#a25242', '#733e36', '#8b493b');
-    windows(ctx, .2, .15, Math.max(.8, w * .5), d - .45, 25, 1);
+    windows(ctx, .2, .15, Math.max(.8, w * .5), d - .45, 1);
   } else if (name === 'yard' || name === 'workshop' || name === 'warehouse') {
     box(ctx, .10, .15, w - .25, d - .30, 26, '#b8ad8a', '#8b8469', '#a59b77');
     roof(ctx, .08, .10, w - .20, d - .20, 27, 12, '#9a5e49');
@@ -130,7 +130,7 @@ function makeBuilding(kind: BuildingKind): HTMLCanvasElement {
     box(ctx, .15, .15, w - .30, d - .30, height, '#c8c1a1', '#b4a688', '#c4b798');
     if (tall) box(ctx, .10, .10, w - .20, d - .20, height + 4, '#8b9d8b', '#7e8c79', '#97a58c');
     else roof(ctx, .08, .08, w - .16, d - .16, height + 1, 13, name === 'house' ? '#b77352' : '#667f6c');
-    windows(ctx, .15, .15, w - .30, d - .30, height, tall ? 5 : 2);
+    windows(ctx, .15, .15, w - .30, d - .30, tall ? 5 : 2);
     if (name === 'clinic') { const p = iso(w / 2, .15, height + 5); ctx.fillStyle = '#f2e9ce'; ctx.fillRect(p.x - 6, p.y - 8, 12, 12); ctx.fillStyle = '#a65549'; ctx.fillRect(p.x - 1.5, p.y - 6, 3, 8); ctx.fillRect(p.x - 4, p.y - 3.5, 8, 3); }
     if (name === 'market') { const p = iso(w * .5, d - .05, 12); for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#ded2aa' : '#a66d50'; ctx.fillRect(p.x - 20 + i * 8, p.y - 4, 8, 8); } }
   }

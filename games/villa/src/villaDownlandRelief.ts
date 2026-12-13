@@ -243,7 +243,6 @@ export function villaFlightGroundHeight(x:number,z:number):number {
   if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
   if(villaEstateContains(x,z))return villaTerrainHeight(x,z);
   if(villaAirportApproachContains(x,z,0,true))return villaAirportRoadbedHeight(x,z,villaTerrainGroundHeight);
-  const {apron,runway}=VILLA_AIRFIELD;
   const bench=VILLA_AIRFIELD_BENCH;
   const onBench=x>=bench.minX&&x<=bench.maxX&&z>=bench.minZ&&z<=bench.maxZ?VILLA_AIRFIELD.benchY:-Infinity;
   return Math.max(onBench,villaBrookedGroundHeight(x,z));

@@ -3,7 +3,7 @@ import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
 import type { VillaFlightState } from './villaFlight.js';
 import { VILLA_GRAND_JET as jet } from './villaGrandJetModelDatums.js';
 import { GRAND_JET_DISPLAYS as screens } from './villaGrandJetCabinLayout.js';
-import { CabinBatch, type CabinShop, type P2, type P3, ellipseInPlan, mix, mount, palette as C, plan, trimPlate } from './villaExecutiveCabinStock.js';
+import { CabinBatch, type CabinShop, type P2, type P3, mix, mount, palette as C, trimPlate } from './villaExecutiveCabinStock.js';
 import { roundedLoop } from './villaVehicleSections.js';
 import { upholsteredSeat } from './villaExecutiveCabinSaloon.js';
 
@@ -152,7 +152,7 @@ function fixedFaces() {
       for (let j = 0; j < 3; j++) rect(b, i, -.124, -.026 + j * .036, .125, -.025 + j * .036, ink.contour, .0012);
       // Geographic chart (north up) scaled from the runway's own extents.
       const trace = (points: P2[], w: number, col: number) => { for (let k = 1; k < points.length; k++) stroke2(b, i, points[k - 1], points[k], w, col, .0020); };
-      const rw = VILLA_AIRFIELD.runway, rx = (rw.minX + rw.maxX) / 2;
+      const rw = VILLA_AIRFIELD.runway;
       const a = chart(rw.minX, rw.minZ), c = chart(rw.maxX, rw.maxZ);
       trace([a, c], .0034, ink.white);
       const t = VILLA_AIRFIELD.terminal, pt = chart(t.x, t.z);

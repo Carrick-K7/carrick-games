@@ -211,7 +211,6 @@ export function findMapPath(
   const cameFrom = new Map<number, number>();
   const gScore = new Map<number, number>([[index(startC, startR), 0]]);
   const closed = new Set<number>();
-  const h = (c: number, r: number) => Math.abs(c - goalC) + Math.abs(r - goalR);
 
   while (open.length > 0) {
     open.sort((a, b) => (gScore.get(a) ?? Infinity) - (gScore.get(b) ?? Infinity));

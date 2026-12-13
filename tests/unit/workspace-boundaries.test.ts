@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkBoundaries, dependencyClosure } from '../../scripts/check.mjs';
+import { checkBoundaries, checkWorkspaceLock, dependencyClosure } from '../../scripts/check.mjs';
 import { fileDigests } from '../../scripts/workspaces.mjs';
 import { isReleaseRelativePath } from '../../packages/game-sdk/src/catalog.ts';
 
@@ -41,6 +41,36 @@ test('a library cannot smuggle a declared game dependency into another game', as
   await writeFile(join(root, 'packages/b/src/index.ts'), "import '@carrick/game-other';");
   await assert.rejects(checkBoundaries([target], root), /games cannot depend on games/);
 }));
+
+test('only own dependency names count and the verified source list excludes test fixtures', async () => fixture(async ({ root, target }) => {
+  const entry = join(target.dir, 'src/index.ts');
+  await writeFile(entry, "import 'constructor';");
+  await assert.rejects(checkBoundaries([target], root), /undeclared dependency: constructor/);
+  target.pkg.dependencies.empty = '';
+  await writeFile(entry, "import 'empty';");
+  await assert.rejects(checkBoundaries([target], root), /undeclared dependency: empty/);
+  await writeFile(entry, "import './local';");
+  const local = join(target.dir, 'src/local.ts');
+  await writeFile(local, 'export {};');
+  await writeFile(join(target.dir, 'src/input.test.ts'), "import 'vitest';");
+  const { roots } = await checkBoundaries([target], root);
+  assert.deepEqual(roots.sort(), [entry, local, ...['a', 'b'].map(id => join(root, 'packages', id, 'src/index.ts'))].sort());
+}));
+
+test('lock versions and links must match the selected workspace', () => {
+  const root = tmpdir();
+  const workspace = { dir: join(root, 'games/one'), pkg: { name: '@fixture/one', version: '1.1.0' } };
+  const record = { ...workspace.pkg };
+  const link = { link: true, resolved: 'games/one' };
+  const lock = { packages: { 'games/one': record, 'node_modules/@fixture/one': link, 'games/other': {} } };
+  const check = () => checkWorkspaceLock([workspace], lock, root);
+  check();
+  record.version = '1.0.0';
+  assert.throws(check, /games\/one.*@fixture\/one@1\.1\.0/);
+  record.version = workspace.pkg.version;
+  link.resolved = 'games/other';
+  assert.throws(check, /package-lock\.json/);
+});
 
 test('public asset symlinks are rejected before a build can dereference them', async () => fixture(async ({ root, target }) => {
   await mkdir(join(target.dir, 'public'));

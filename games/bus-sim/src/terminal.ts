@@ -410,7 +410,6 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   // parking rows, and a readable terminal name plate. The front edge beam is the 0.4.18
   // eave coping (one member instead of two coincident boxes that hid each other).
   const beamY = TERMINAL_SPEC.clearHeightM + 0.12;
-  const frontEdge = layout.footprint.lateralFromM + layout.roofPlan.openFrontM;
   for (const along of [-28, -12, 4, 20, 36, 52, 68, 86]) {
     const point = place(along, layout.footprint.lateralFromM + layout.roofPlan.openFrontM / 2, beamY);
     group.add(slab(0.35, 0.4, layout.roofPlan.openFrontM, 0x3c4347, '顶棚梁', point.x, point.y, point.z, rotation));
@@ -460,7 +459,6 @@ export function buildTerminalGroup(layout: TerminalLayout, _quality: QualityLeve
   };
   const roofTopY = TERMINAL_SPEC.clearHeightM + 0.4;
   const spanAlong = alongToM - alongFromM;
-  const spanLateral = lateralToM - lateralFromM;
   // 0.4.18: the 0.8 m parapet band is replaced by the eave coping + thin railing below,
   // so the deck edge reads as a line instead of a low solid wall.
   for (const [along, lateral, widthM, depthM] of [[-18, lateralFromM + 8, 6, 4], [30, lateralFromM + 12, 7, 5], [66, lateralFromM + 6, 5, 4]] as const) {

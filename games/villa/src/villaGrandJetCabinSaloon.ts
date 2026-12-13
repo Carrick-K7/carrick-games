@@ -32,7 +32,7 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
   const lower = WAL.y - .40, upper = capY;
   for (const sg of [-1, 1]) {
     const sidePatch = (z0: number, z1: number, h0: number, h1: number, col: number, rows = 5, inset = .085) =>
-      b.patch(Math.max(2, Math.ceil((z1 - z0) * 2)), rows, (u, v) => wall(sg, mix(h0, h1, v), mix(z0, z1, u), inset), col, [-sg, 0, 0], (u, v) => .90 + .10 * v);
+      b.patch(Math.max(2, Math.ceil((z1 - z0) * 2)), rows, (u, v) => wall(sg, mix(h0, h1, v), mix(z0, z1, u), inset), col, [-sg, 0, 0], (_, v) => .90 + .10 * v);
     const door = jet.door;
     const doorLo = door.z - door.width / 2 - .015, doorHi = door.z + door.width / 2 + .015;
     // The port wall stops CLEAR of the doorway. The entry is a real opening in
@@ -68,7 +68,7 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
     // upper corner of the door: the head lining must not bridge the aperture.
     const roof = (u: number, z: number, drop = 0): P3 => [sg * u * cheek(capY, z), yOfRoof(u, z) - F - drop, z];
     const roofPatch = (a: number, d: number, z0: number, z1: number, drop: number, col: number) =>
-      b.patch(6, 8, (u, v) => roof(mix(a, d, u), mix(z0, z1, v), drop), col, [0, -1, 0], (u, v) => 1 - .09 * u);
+      b.patch(6, 8, (u, v) => roof(mix(a, d, u), mix(z0, z1, v), drop), col, [0, -1, 0], u => 1 - .09 * u);
     roofPatch(0, .51, deckFront, last, .015, C.ivory);
     roofPatch(.51, .555, deckFront, last, .006, C.mould);
     roofPatch(.555, .84, deckFront, last, .001, C.chalk);

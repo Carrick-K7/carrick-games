@@ -1,4 +1,4 @@
-import { BaseGame, createDefaultGameHost, type GameHost, type GameShellSnapshot } from '@carrick/game-sdk/game';
+import { BaseGame, createDefaultGameHost, type GameHost } from '@carrick/game-sdk/game';
 import { getRetroPalette } from '@carrick/game-sdk/render';
 import {
   FloatTexts,

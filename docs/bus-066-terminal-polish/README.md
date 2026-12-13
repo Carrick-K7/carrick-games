@@ -1,7 +1,7 @@
 # Bus Sim 0.4.20 · 场站三处观感证据（W66）
 
 大肥鱼 2026-12-01 在 0.4.18 跟车实拍里指出三处观感问题；本目录只放同机位证据帧，规格与实现说明见
-[`games/bus-sim/README.md`](../../games/bus-sim/README.md) 的 0.4.20 节。
+[0.4.20 版本记录](https://github.com/Carrick-K7/carrick-games/blob/10c6d48110ea486c9a6c7de0c08de150a1a3ac85/games/bus-sim/README.md#L790-L803)。
 
 ## 证据帧（1280×720，正式 shell，软件 Chromium/SwiftShader）
 

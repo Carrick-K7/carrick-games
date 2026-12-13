@@ -1,5 +1,4 @@
 import { ROAD_BASE_Y } from './surfaces';
-import type { QualitySettings } from './quality';
 
 /**
  * 0.4.10 站台形体：每一档画质都要有可辨认的站台。

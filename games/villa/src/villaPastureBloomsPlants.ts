@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { AlpineSkin } from './villaAlpineRetreatMesh.js';
 import type { PastureForm } from './villaPastureBloomsLayout.js';
 
-type P = [number,number,number];
 const tau=2*Math.PI;
 const spring=new THREE.Color('#819377'), shade=new THREE.Color('#758469'), stem=new THREE.Color('#9ba184');
 const milk=new THREE.Color('#d9d2bd'), pollen=new THREE.Color('#b0a589'), blush=new THREE.Color('#c6a8b1');

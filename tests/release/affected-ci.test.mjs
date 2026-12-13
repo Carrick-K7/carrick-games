@@ -115,6 +115,16 @@ test('each declared test owner runs once, inline for one target and shared for a
   assert.deepEqual(owners('b'), ['b']);
   assert.deepEqual(owners('shared'), ['sdk', 'data']);
 });
+test('shared and cyclic library references terminate with one owner apiece', () => {
+  const lib = (name, dependencies) => ({ id: name, dir: name, pkg: { name, dependencies } });
+  const plan = {
+    components: [lib('one', { a: '*', b: '*' }), lib('two', { b: '*', one: '*' })],
+    libraries: [lib('a', { b: '*' }), lib('b', { a: '*' })],
+    targets: [{ id: 'one' }, { id: 'two' }],
+  };
+  assert.deepEqual(unitTestOwners(plan, 'two').map(o => o.id), ['two', 'b', 'a']);
+  assert.deepEqual(checkOwners(plan, 'shared').map(o => o.id), ['a', 'b']);
+});
 test('game fences and fingerprints ignore unrelated game promotions but track shell changes', () => {
   const { catalog, manifest } = fixture();
   const snapshot = { catalog, manifest };

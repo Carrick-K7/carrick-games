@@ -194,7 +194,7 @@ export class WordleGame extends BaseGame {
     }
 
     if (this.gameOver && !this.animating && this.flips.length === 0) {
-      this.drawOverlay(ctx, theme, zh);
+      this.drawOverlay(ctx, zh);
     }
   }
 
@@ -535,7 +535,7 @@ export class WordleGame extends BaseGame {
     ctx.fillText(message, W / 2, boxY + boxH / 2 + 1);
   }
 
-  private drawOverlay(ctx: CanvasRenderingContext2D, theme: Theme, zh: boolean) {
+  private drawOverlay(ctx: CanvasRenderingContext2D, zh: boolean) {
     this.drawResultOverlay(ctx, {
       title: this.won ? (zh ? '恭喜！' : 'YOU WIN!') : (zh ? '游戏结束' : 'GAME OVER'),
       tone: this.won ? 'success' : 'danger',

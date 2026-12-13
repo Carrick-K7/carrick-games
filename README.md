@@ -1,6 +1,6 @@
 # Carrick Games
 
-A repository of 31 browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
+A collection of browser games in a quiet, modern interface, with independently versioned static releases and an operator-managed live selection.
 
 Live site: https://games.carrick7.com/
 
@@ -8,7 +8,7 @@ Live site: https://games.carrick7.com/
 
 ## Games
 
-The repository contains these 31 playable games. The live game's library follows `/games/index.json`; delisted workspaces and their historical resources are retained:
+The repository contains these 31 playable games. The [live catalog](https://games.carrick7.com/games/index.json) lists the games currently available. Delisted workspaces and historical releases are retained.
 
 | Game | Chinese | Type |
 |------|---------|------|
@@ -44,9 +44,11 @@ The repository contains these 31 playable games. The live game's library follows
 | Solitaire | 纸牌 | Board & Card |
 | Texas Hold'em | 德州扑克 | Board & Card |
 
+For Shenzhen routes, driving controls and offline map data, see the [Carrick Bus Sim guide](games/bus-sim/README.md).
+
 ## Peaceful City Building: Red Homestead
 
-[Play Red Homestead / 红色家园](https://games.carrick7.com/#red-homestead): an early-access, no-combat isometric city builder. Deploy a construction vehicle, mine finite ore, build housing and public services, and watch a small population use the city. A session stops when ended; a homestead persists in the current browser and does not run while away. Export backups regularly.
+[Play Red Homestead / 红色家园](https://games.carrick7.com/#/red-homestead): an early-access, no-combat isometric city builder. Deploy a construction vehicle, mine finite ore, build housing and public services, and watch a small population use the city. A session stops when ended; a homestead persists in the current browser and does not run while away. Export backups regularly.
 
 - The three bundled maps and their default art are **authored practice content**, not replicas of original Red Alert 2 maps.
 - **Worlds → Classic materials & maps** imports local source resources into actual gameplay, not merely an image viewer. A map requires its MAP/MPR, matching theater INI, ISO palette and referenced TMP tiles; ore needs its overlay data and matching rules declarations. Selected peaceful building SHP and unarmed vehicle VXL/HVA pairs use the matching UNIT palette. Extracted files and unencrypted MIX are supported within the displayed budgets; encrypted MIX is not.
@@ -56,9 +58,9 @@ The repository contains these 31 playable games. The live game's library follows
 
 ## 3D Exploration: Warm Villa
 
-[Play Warm Villa / 暖居别墅](https://games.carrick7.com/#villa): a cozy three-story 3D home with continuous stairs, interactive furnishings, six peaceful pets and a drivable country estate. The entrance faces south (**+Z**); east is **+X**, toward the expanded garage, and north (**-Z**) leads to the woodland stream and footbridge. Explore the living room, kitchen, aquarium, gaming/snooker rooms and pool; upstairs bedrooms, frosted sliding-door bathroom, dressing room and library; the roof garden with working barbecue grills; the covered glass walkway to the badminton hall, the creek-side pavilion and the perimeter tree belt; and the rolling southern landscape, fields, pond and distant lakeside airfield valley.
+[Play Warm Villa / 暖居别墅](https://games.carrick7.com/#/villa): a cozy three-story 3D home with continuous stairs, interactive furnishings, six peaceful pets and a drivable country estate. The entrance faces south (**+Z**); east is **+X**, toward the expanded garage, and north (**-Z**) leads to the woodland stream and footbridge. Explore the living room, kitchen, aquarium, gaming/snooker rooms and pool; upstairs bedrooms, frosted sliding-door bathroom, dressing room and library; the roof garden with working barbecue grills; the covered glass walkway to the badminton hall, the creek-side pavilion and the perimeter tree belt; and the rolling southern landscape, fields, pond and distant lakeside airfield valley.
 
-The features below describe Villa's independent **1.26.0 source version**, not a deployment announcement. `games/villa/package.json` is the version source of truth; `games/villa/src/villaVersion.ts` and the release entry read it. The shell and other games have their own versions.
+The following features describe the source tree. Villa's version comes from its [workspace manifest](games/villa/package.json). The [live catalog](https://games.carrick7.com/games/index.json) reports the published version.
 
 - **Desktop:** WASD moves; Shift runs, C crouches, and Space jumps with gravity and head clearance. Mouse movement looks without holding a button; Esc frees the cursor, and a scene click captures it. ↑/↓ walks and ←/→ turns. E performs the current action, sits/lies down or leaves. Q carries/places a camping chair or operates the relevant vehicle-door/screen secondary action. P opens the smart terminal, V engages or cancels one-key auto-parking, M opens the floor/estate plan, T cycles day/evening/night, and H returns to the entrance. Getting into a road vehicle is forgiving: standing anywhere at the driver's door counts, and if the door's swing is blocked the character steps back out of the way and then opens it.
 - **Game window:** play starts automatically and the villa fills the webpage, adapting its camera and HUD to the screen's aspect ratio. Photographic surface swatches, room-mirror plates and baked solar/contact lighting stream progressively from immutable release-local `assets/` files via per-instance `assetUrl` so cold-start script compilation stays fast. Pointer capture still needs the first scene click. Use the browser's own F11 command for fullscreen; there is no app fullscreen button, F shortcut or persistent instruction footer.
@@ -66,7 +68,7 @@ The features below describe Villa's independent **1.26.0 source version**, not a
 - **Quiet view:** I toggles immersive mode: the HUD shows only the current floor and location. Tap that location to restore controls on touchscreens. The modern utility layout keeps only map/location and terminal access in the Villa HUD; Home and Immersive live in the game menu, with time/weather in the terminal. Both proximity interactions and in-world badges enforce wall and window line-of-sight so fixtures cannot be triggered blindly through solid partitions or exterior glazing.
 - **Smart home:** P opens a game-local terminal over the live 3D villa backdrop for individual/all room lights, fireplace and aquarium lighting, gradual day/evening/night and clear/rain transitions, one-key vehicle auto-parking, ambient sound, snooker aiming guides and mouse/touch look sensitivity. Night stays readable with lights off. A wall-aware six-point-light budget with smooth boundary tapering serves the nearby rooms without wall bleed or corridor popping, while five fitted interior mirrors blend day/night/lamp reflections cleanly. Select one actual live CCTV view at a time from around the villa and estate; these are rendered scene views using an isolated visibility slot, not decorative photos. The terminal is separate from the shell's read-only `?` guide.
 - **Touch:** left joystick walks or drives; drag on the right to look. Context buttons provide crouch/jump, held braking, resets, elevator floors and interactions. The Use/Exit circle has a native accessible touch target for Safari, with one action per press and visible feedback when the target is too far away or an action must wait. Snooker has separate aim, power and shot buttons outside the table view, with its Exit target separated from Shot on narrow phones.
-- **The plan:** the interior doubled west, east and north while keeping the stair and lift core near the middle of the plan: a study plus laundry on the west ground floor and a dressing room plus ensuite above, a home cinema and lounge on the east ground floor and a play room plus guest suite above, two frosted-glass sliding doors on the upstairs bathroom, and a kitchen back door onto the pool path. Opening M automatically selects the Estate & stream overview when exploring the north stream or outer estate, and distinguishes glazed windows and sliding doors from structural walls on floor plans.
+- **The plan:** the interior doubled west, east and north while keeping the stair and lift core near the middle of the plan: a tea room and laundry on the west ground floor and a dressing room plus ensuite above, a home cinema and lounge on the east ground floor and a play room plus guest suite above, two frosted-glass sliding doors on the upstairs bathroom, and a kitchen back door onto the pool path. Opening M automatically selects the Estate & stream overview when exploring the north stream or outer estate, and distinguishes glazed windows and sliding doors from structural walls on floor plans.
 - **Reading the HUD:** **Tab** frees the mouse while playing, which is how the map, terminal and page buttons are clicked; **P** opens the terminal directly. The terminal's settings tab holds look sensitivity, ambient sound and the snooker aiming guide — the page's own language and theme live under **…** → Page settings.
 - **Elevator:** the lift shaft is now 3.0 m wide with a 1.6 m door and stands beside the stair's half-landing, while the oak stair runs the core's full depth as a south and a north flight pair sharing that landing, so every floor has a stair mouth at both ends. Press E (or tap Use) at the lift doorway, then use the on-screen car panel — 3F/2F/1F listed top floor first, with separate Open and Close buttons — or press 1/2/3 for a floor and O/K for the doors. All three floors are connected by continuous travel, with the stairs retained. Doors stay open while occupied or the sill is obstructed; an empty car closes after four seconds. Calling it again reopens the doors.
 - **Rally rig:** E selects the playable PC forest rally. W accelerates, S uses the service brake, A/D steers, Space applies the handbrake, R restarts and E stands. Winding gravel roads, hills, pine trees, roadside rocks and stage splits replace the circuit. The circular three-spoke wheel turns smoothly in the correct direction from the driver's view. Q retains the original virtual PlayStation/Switch demos, not physical console streaming.
@@ -104,18 +106,19 @@ Opening the library refreshes the catalog without swapping a running release. **
 ```text
 apps/shell/           Thin host: navigation, loading, preferences and shell UI
   src/ public/ tests/
-games/<id>/          30 independent @carrick/game-<id> packages
+games/<id>/          Independent @carrick/game-<id> packages
   package.json       Own SemVer and declared dependencies
   game.json          Localized metadata, controls, icon and cover references
   src/index.ts       id, version, apiVersion: 1, create(host)
   src/ public/ tests/  Own mechanics, resources and fixtures
 packages/game-sdk/   Shared ABI, lifecycle, renderer and geometry; own unit tests
+packages/lifecycle/  Optional API-1 lifecycle and asynchronous close contracts
 packages/weapon-art/ Pure shared weapon icons used by Gacha and CS Kimi
 scripts/             Workspace validation, builds and release orchestration
 tests/               Generic shell/release contracts and reusable support
 ```
 
-This is an npm-workspaces monorepo with **one root lockfile** and **Node.js ≥22.18.0**. It uses TypeScript, Vite, Canvas 2D, Vitest and Playwright. The existing `three` dependency is limited to CS, CS Kimi, Villa and Carrick Bus Sim; no additional external runtime library is introduced.
+This is an npm-workspaces monorepo with **one root lockfile** and **Node.js ≥22.18.0**. It uses TypeScript, Vite, Canvas 2D, Vitest and Playwright. Only CS, CS Kimi, Villa, Carrick Bus Sim and Armory Bench depend on `three`.
 
 - `/games/index.json` is the permanent API-1 discovery endpoint.
 - Each game owns `/games/<id>/<SemVer>/<40-character-sha>/entry.js` and its CSS, chunks, bundled SDK/dependencies, assets, icon and `cover.webp` in the same immutable release.

@@ -1111,7 +1111,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   // 青绿车身 + 黑色车窗带 + 窗上蓝色边带 + 白色车顶与空调罩。蓝白“城市剪影”是 2017 年起
   // 部分 M500 车辆改涂的后续变体，不再作为本车涂装。
   const white = 0xf3f7f8, teal = K8_TRUNK_TEAL, rail = K8_TRUNK_RAIL, dark = 0x151c21, glass = 0x1d3c48,
-    rubber = 0x14181b, silver = 0xb9c4c9, amber = 0xe8a33d, red = 0xd63a30, cabin = 0x0a0f12;
+    rubber = 0x14181b, silver = 0xb9c4c9, amber = 0xe8a33d, red = 0xd63a30;
   // 0.9.x 公告对齐：原来靠凸出 2 mm 的天蓝细条 / 城市剪影撑到公告半宽；干线涂装没有这两样，
   // 墙面外表面直接落在公告半宽 1.250 m，实测车宽仍是公告 2.500 m。
   const wallHalf = width / 2;                              // 1.250 body side
@@ -1137,7 +1137,6 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   const beltBottom = 1.09, beltTop = K8_MODEL.windowBottomM;        // 1.09–1.54
   const windowBottom = K8_MODEL.windowBottomM, windowTop = K8_MODEL.windowTopM; // 1.54–2.58
   const windowBand = windowTop - windowBottom;                       // 1.04
-  const roofBottom = 2.66, roofTop = 2.98;
   // ---- 0.9.x Phase 2-6 接近 / 离去角 9°/9°（公告）：车轴之前 / 之后的任何车身点都不能低于与轮胎
   //      相切的 9° 切线。裙边、底架与门槛下板的下沿从 0.24 m 起沿切线上收（+3 mm 余量）。----
   const skirtBottomAt = (z: number): number => {
@@ -1229,7 +1228,7 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
 
   // ---- 圆角前脸：黑色窗罩（带前挡开口）+ 青绿下围 + 蓝色额部 + 倾斜前挡 ----
   const windshieldRake = THREE.MathUtils.degToRad(K8_MODEL.windshieldRakeDeg);
-  const windshieldBottom = 1.46, windshieldHeight = 1.12, windshieldCenterY = 2.02;
+  const windshieldCenterY = 2.02;
   // 黑色窗罩整体内收 2 mm：青绿下围 / 蓝色额部的外表面与保险杠外表面（5.245 m）共面，
   // 实测车长仍是公告 10.49 m。
   const frontMask = fascia(2.46, 1.90, K8_MODEL.frontCornerRadiusM, 0.08, 0.10, dark, quality, {
@@ -1388,9 +1387,6 @@ export function buildK8Bus(quality: QualityLevel, livery: K8Livery = {}): K8BusM
   }
 
   // ---- 车轮：前单胎 + 后双胎，轮距来自公告；挂在 root 上，车身侧倾时不跟着歪 ----
-  const tireMaterial = material(rubber, quality, { roughness: 0.92 });
-  const hubMaterial = material(silver, quality, { metalness: 0.7, roughness: 0.3 });
-  const capMaterial = material(0x2b3338, quality, { metalness: 0.4, roughness: 0.5 });
   const wheelSegments = quality === 'ultra' ? 24 : quality === 'high' ? 20 : 14;
   const wheels: THREE.Group[] = [];
   const addWheel = (x: number, z: number, wheelWidth: number) => {
