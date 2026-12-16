@@ -8,7 +8,7 @@ Live site: https://games.carrick7.com/
 
 ## Games
 
-The repository contains these 31 playable games. The [live catalog](https://games.carrick7.com/games/index.json) lists the games currently available. Delisted workspaces and historical releases are retained.
+The repository contains these 32 playable games. The [live catalog](https://games.carrick7.com/games/index.json) lists the games currently available. Delisted workspaces and historical releases are retained.
 
 | Game | Chinese | Type |
 |------|---------|------|
@@ -43,6 +43,9 @@ The repository contains these 31 playable games. The [live catalog](https://game
 | Connect Four | 四子连珠 | Board & Card |
 | Solitaire | 纸牌 | Board & Card |
 | Texas Hold'em | 德州扑克 | Board & Card |
+| Snooker | 斯诺克 | Board & Card |
+
+[Snooker / 斯诺克](https://games.carrick7.com/#/snooker) supports matches against the computer and free practice. Aim with the pointer, pull back along the cue and release, or set power and press Space. Switch between overhead (2), full table (3) and smart camera (C). Open the menu for practice layouts, opponent difficulty, venue and sound.
 
 For Shenzhen routes, driving controls and offline map data, see the [Carrick Bus Sim guide](games/bus-sim/README.md).
 
@@ -118,7 +121,7 @@ scripts/             Workspace validation, builds and release orchestration
 tests/               Generic shell/release contracts and reusable support
 ```
 
-This is an npm-workspaces monorepo with **one root lockfile** and **Node.js ≥22.18.0**. It uses TypeScript, Vite, Canvas 2D, Vitest and Playwright. Only CS, CS Kimi, Villa, Carrick Bus Sim and Armory Bench depend on `three`.
+This is an npm-workspaces monorepo with **one root lockfile** and **Node.js ≥22.18.0**. It uses TypeScript, Vite, Canvas 2D, Vitest and Playwright. Only CS, CS Kimi, Villa, Carrick Bus Sim, Armory Bench and Snooker depend on `three`.
 
 - `/games/index.json` is the permanent API-1 discovery endpoint.
 - Each game owns `/games/<id>/<SemVer>/<40-character-sha>/entry.js` and its CSS, chunks, bundled SDK/dependencies, assets, icon and `cover.webp` in the same immutable release.

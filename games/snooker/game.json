@@ -1,0 +1,74 @@
+{
+  "id": "snooker",
+  "group": "tabletop",
+  "order": 25,
+  "icon": "icon.svg",
+  "cover": { "src": "cover.webp", "width": 640, "height": 400 },
+  "name": "Snooker",
+  "nameZh": "斯诺克",
+  "desc": "Play a frame against the computer or practise shots with adjustable spin, power and three camera views.",
+  "descZh": "与电脑对战，或自由摆球练习。切换三种机位，调节力度和杆法，挑战单杆 147 分。",
+  "canvasSize": { "width": 1280, "height": 800 },
+  "controls": {
+    "keyboard": [
+      { "keys": ["Mouse"], "action": "Move to aim. Hold, pull back along the cue and release to strike.", "actionZh": "移动鼠标瞄准，按住沿球杆向后拉，松开出杆。" },
+      { "keys": ["←", "→", "Shift"], "action": "Fine-tune aim. Hold Shift for smaller steps.", "actionZh": "左右键微调瞄准，按住 Shift 更精细。" },
+      { "keys": ["↑", "↓", "Space"], "action": "Set power, then press Space to strike.", "actionZh": "上下键调节力度，空格出杆。" }
+    ],
+    "touch": [
+      { "icon": "tap", "action": "Tap the cloth to aim. Use the arrow buttons for fine adjustment.", "actionZh": "轻点台面瞄准，点按左右箭头微调。" },
+      { "icon": "swipe", "action": "Pull back along the cue and release, or set the slider and tap Strike.", "actionZh": "沿球杆向后拉，松手击球。也可以调节滑杆后点“出杆”。" },
+      { "icon": "hold", "action": "Drag the white ball control to set spin. Tap its centre to reset.", "actionZh": "拖动右下方白球设置击球点，点中心回到中杆。" }
+    ],
+    "sections": [
+      {
+        "id": "cue",
+        "title": "Spin and power",
+        "titleZh": "杆法与力度",
+        "keyboard": [
+          { "keys": ["W", "S", "A", "D"], "action": "Top, back, left or right spin. Shift makes smaller adjustments.", "actionZh": "高杆、低杆、左塞、右塞。按住 Shift 精调。" },
+          { "keys": ["X"], "action": "Reset spin, or double-click the white ball control.", "actionZh": "回到中杆，也可双击右下方白球。" },
+          { "keys": ["Esc"], "action": "Cancel pull, placement or camera adjustment.", "actionZh": "取消蓄力，退出摆球或视角调整。" }
+        ],
+        "notes": [
+          { "audience": "all", "text": "Push forward to reduce power. Returning to the starting point cancels the stroke. Spin resets after each shot.", "textZh": "蓄力时往前推可减力，推回原点可取消。每次出杆后自动回到中杆。" }
+        ]
+      },
+      {
+        "id": "camera",
+        "title": "Cameras and guides",
+        "titleZh": "机位与引导线",
+        "keyboard": [
+          { "keys": ["2", "3", "C"], "action": "Overhead, full table, or smart camera behind your current aim.", "actionZh": "切换俯视、全桌或沿当前瞄准方向智能取景。" },
+          { "keys": ["Alt", "Drag"], "action": "Orbit or pan. Right-drag also works. Scroll to zoom.", "actionZh": "拖动调整视角，也可按住右键拖动。滚轮缩放。" },
+          { "keys": ["R", "G"], "action": "Reset camera or cycle guide length.", "actionZh": "R 重置视角，G 切换引导线长度。" }
+        ],
+        "touch": [
+          { "icon": "swipe", "action": "Pinch to zoom. Drag with two fingers to rotate or pan.", "actionZh": "双指捏合缩放，双指拖动旋转或平移。" },
+          { "icon": "tap", "action": "Tap the active camera to reframe. Change guides in the menu.", "actionZh": "再次点按当前机位可重新取景。菜单里可调引导线。" }
+        ],
+        "notes": [
+          { "audience": "all", "text": "The guide estimates travel at the selected power. The ghost ring shows first contact. The smart camera suggests an initial aim each turn.", "textZh": "引导线按当前力度预测行程，虚圈标出首次接触位置。智能机位在每回合开始时推荐瞄准方向。" }
+        ]
+      },
+      {
+        "id": "rules",
+        "title": "Scoring and fouls",
+        "titleZh": "计分与犯规",
+        "notes": [
+          { "audience": "all", "text": "Alternate reds (1) and colours, which return to their spots. After the last red and colour, clear yellow (2), green (3), brown (4), blue (5), pink (6), then black (7).", "textZh": "红球 1 分，红彩交替，彩球复位。最后一红一彩后依次清台，黄 2、绿 3、棕 4、蓝 5、粉 6、黑 7。" },
+          { "audience": "all", "text": "A foul gives the opponent 4–7 points. Accept the table or ask for another shot. Only a foul and a miss allows replacement. Place the white in the D after a scratch.", "textZh": "犯规罚 4 至 7 分。可接手或要求对手继续，判为未尽力解球时还可复位重打。白球落袋后在 D 区摆球。" },
+          { "audience": "all", "text": "Nominate a free ball when offered. A tied final black is re-spotted. First contact identifies your colour after a red. Referee decisions are simulated.", "textZh": "获得自由球时可指定替代球。最后黑球后同分则重置黑球。红球后的彩球由首次接触识别，裁判判罚为模拟。" }
+        ]
+      },
+      {
+        "id": "practice",
+        "title": "Free practice",
+        "titleZh": "自由练习",
+        "notes": [
+          { "audience": "all", "text": "Open the menu to practise with a full rack, line-up or six colours. Drag balls in placement mode and undo up to 20 shots. Any ball can score.", "textZh": "在菜单中选择自由练习，可切换标准、一字和六彩球型。摆球时可拖动任意球，练习不限顺序，最多可撤销 20 杆。" }
+        ]
+      }
+    ]
+  }
+}

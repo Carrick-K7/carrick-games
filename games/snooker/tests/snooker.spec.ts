@@ -1,0 +1,251 @@
+import { test, expect, type Page } from '@playwright/test';
+import { collectErrors, canvasColorCount } from '../../../tests/support/gameplay';
+import { gameModuleUrl } from '../../../tests/support/releases';
+
+function state(page: Page) {
+  return page.evaluate(() => (window as any).__GAME_VIEWPORT_DEBUG__.info());
+}
+
+async function open(page: Page, view = '2d') {
+  const errors = await collectErrors(page);
+  await page.addInitScript((view) => {
+    localStorage.setItem('cg-lang', 'en');
+    const key = 'carrick.snooker.preferences.v1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ view }));
+  }, view);
+  await page.goto('/#/snooker');
+  const canvas = page.locator('#gameCanvas');
+  await expect(canvas).toHaveAttribute('data-game-running', 'true');
+  await expect(canvas).toHaveAttribute('data-game-id', 'snooker');
+  await expect(canvas).toHaveAttribute('data-viewport-mode', 'responsive');
+  await expect(page.locator('.snk-hud')).toHaveCount(1);
+  return errors;
+}
+
+async function action(page: Page, id: string) {
+  await page.locator('#overflowBtn').click();
+  await page.locator('[data-action-id="snooker-' + id + '"]').click();
+}
+
+test('aim, cancel, shoot, pause, resume and let the computer reply', async ({ page }) => {
+  const urls: string[] = [];
+  page.on('request', (r) => urls.push(r.url()));
+  const errors = await open(page);
+  const canvas = page.locator('#gameCanvas');
+  const base = await canvas.getAttribute('data-game-asset-base');
+  expect(base).toBeTruthy();
+  await expect.poll(() => urls.filter((u) => u.endsWith('.wav')).length).toBe(8);
+  expect(urls.filter((u) => u.endsWith('.wav')).every((u) => u.includes(base!))).toBe(true);
+  expect(urls.some((u) => u.includes('/chunks/view3d-'))).toBe(false);
+  const { cueScreen: p } = await state(page);
+  await page.mouse.move(p.x + 340, p.y);
+  const before = (await state(page)).angle;
+  await page.keyboard.press('Shift+ArrowRight');
+  const fine = (await state(page)).angle;
+  expect(fine - before).toBeCloseTo(0.00045, 6);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 270, p.y);
+  expect((await state(page)).pull).toBeGreaterThan(20);
+  expect((await state(page)).angle).toBe(fine);
+  await page.keyboard.press('?');
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
+  expect(await state(page)).toMatchObject({ shots: 0, pull: null });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('s');
+  expect((await state(page)).spin.y).toBeLessThan(0);
+  await page.mouse.move(p.x + 320, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 290, p.y);
+  await page.mouse.up();
+  await expect.poll(async () => (await state(page)).shots).toBe(1);
+  expect((await state(page)).spin).toEqual({ x: 0, y: 0 });
+  await page.keyboard.press('?');
+  const paused = await state(page);
+  await page.waitForTimeout(220);
+  expect((await state(page)).time).toBe(paused.time);
+  await page.setViewportSize({ width: 938, height: 580 });
+  expect((await state(page)).cue).toEqual(paused.cue);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state(page)).shots, { timeout: 15000 }).toBe(2);
+  expect((await state(page)).scores[1]).toBeGreaterThanOrEqual(4);
+  expect(urls.some((url) => url.includes(base!) && url.includes('planner-worker'))).toBe(true);
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
+test('practice placement, shot undo, rack changes, and score preservation on cancel', async ({ page }) => {
+  const errors = await open(page);
+  await action(page, 'mode');
+  expect((await state(page)).mode).toBe('practice');
+  await action(page, 'line');
+  const { cue, cueScreen: p, frame } = await state(page);
+  await page.locator('.snk-place').click();
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 120, p.y - 15);
+  await page.mouse.up();
+  const moved = (await state(page)).cue;
+  expect(moved.x).toBeGreaterThan(cue.x);
+  await page.locator('.snk-place').click();
+  await page.locator('.snk-slider input').fill('2');
+  await page.locator('.snk-strike').click();
+  await expect(page.locator('.snk-undo')).toBeVisible({ timeout: 5000 });
+  await page.locator('.snk-undo').click();
+  expect(await state(page)).toMatchObject({ cue: moved, undo: 0 });
+  await action(page, 'colours');
+  await page.locator('[data-choice="cancel"]').click();
+  expect(await state(page)).toMatchObject({ frame, cue: moved, reds: 15 });
+  await action(page, 'colours');
+  await page.locator('[data-choice="confirm"]').click();
+  expect(await state(page)).toMatchObject({ reds: 0, shots: 0, mode: 'practice' });
+  await page.keyboard.press('g');
+  await action(page, 'venue');
+  expect(await state(page)).toMatchObject({ guideLength: 500, venue: 'club' });
+  await page.reload();
+  await expect(page.locator('.snk-hud')).toHaveCount(1);
+  expect(await state(page)).toMatchObject({ guideLength: 500, venue: 'club', view: '2d' });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
+test('finishing the 3D download during a pull preserves the first stroke', async ({ page }) => {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/chunks/view3d-*.js', async (route) => {
+    await ready;
+    await route.continue();
+  });
+  const errors = await open(page, 'smart');
+  const { cueScreen: p, loading } = await state(page);
+  expect(loading).toBe(true);
+  await page.mouse.move(p.x + 240, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 196, p.y);
+  const { pull } = await state(page);
+  expect(pull).toBeGreaterThan(0);
+  release();
+  await expect.poll(async () => (await state(page)).loading).toBe(false);
+  expect(await state(page)).toMatchObject({ renderer: '2d', pull, shots: 0 });
+  await page.mouse.up();
+  await expect.poll(async () => (await state(page)).shots).toBe(1);
+  expect(await state(page)).toMatchObject({ renderer: '2d', status: 'moving', pull: null });
+  await expect.poll(async () => (await state(page)).renderer, { timeout: 20000 }).toMatch(/-3d$/);
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
+test('software 3D keeps both venues, three views and the selected aim without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: any[]) {
+      if (type === 'webgl2') return null;
+      return get.call(this, type, ...args);
+    } as typeof get;
+  });
+  const errors = await open(page, 'smart');
+  await expect.poll(async () => (await state(page)).renderer, { timeout: 15000 }).toBe('software-3d');
+  expect(await canvasColorCount(page)).toBeGreaterThan(20);
+  await page.keyboard.press('Shift+ArrowRight');
+  const { angle, cueScreen: smart } = await state(page);
+  await page.keyboard.press('3');
+  await expect.poll(async () => (await state(page)).cueScreen.x).toBeLessThan(smart.x - 60);
+  await action(page, 'venue');
+  await page.keyboard.press('2');
+  await page.keyboard.press('c');
+  await expect.poll(async () => (await state(page)).cueScreen.x).toBeCloseTo(smart.x, 0);
+  expect(await state(page)).toMatchObject({ angle, view: 'smart', venue: 'club', frame: 1, shots: 0 });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 });
+  test('fits controls, maps the portrait table, adjusts spin and survives rotation', async ({ page }) => {
+    const errors = await open(page);
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [844, 390],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await state(page)).width).toBe(width);
+      const issues = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('.snk-hud button,.snk-hud input,#siteBrand,#helpBtn,#overflowBtn')];
+        const boxes = all.map((btn) => btn.getBoundingClientRect()).filter((r) => r.width && r.height);
+        return boxes
+          .filter(
+            (r, i) =>
+              r.width < 44 ||
+              r.height < 44 ||
+              r.x < 0 ||
+              r.y < 0 ||
+              r.right > innerWidth ||
+              r.bottom > innerHeight ||
+              boxes.slice(i + 1).some((b) => b.x < r.right && b.right > r.x && b.y < r.bottom && b.bottom > r.y),
+          )
+          .map((r) => r.toJSON());
+      });
+      expect(issues).toEqual([]);
+    }
+    const { cueScreen: p } = await state(page);
+    await page.touchscreen.tap(p.x, p.y - 180);
+    expect(Math.abs((await state(page)).angle)).toBeLessThan(0.01);
+    const spin = page.locator('.snk-spin');
+    const box = (await spin.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + 7);
+    expect((await state(page)).spin.y).toBeGreaterThan(0.5);
+    await page.locator('.snk-more').tap();
+    await page.locator('.snk-strike').tap();
+    await expect.poll(async () => (await state(page)).shots).toBe(1);
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect(await state(page)).toMatchObject({ frame: 1, shots: 1, spin: { x: 0, y: 0 } });
+    expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+  });
+});
+
+test('a final black submits once, restarts on Enter and closes without a stale HUD', async ({ page }) => {
+  await page.route('**/snooker-fixture', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><div id="gameApp"><canvas id="gameCanvas" tabindex="0"></canvas></div>',
+    }),
+  );
+  await page.goto('/snooker-fixture');
+  const result = await page.evaluate(async (url) => {
+    const { create } = await import(url);
+    localStorage.setItem('carrick.snooker.preferences.v1', JSON.stringify({ view: '2d', sound: false }));
+    const canvas = document.querySelector('canvas')!,
+      scores: number[] = [];
+    const app = create({
+      canvas,
+      logicalWidth: 980,
+      logicalHeight: 620,
+      isZhLang: () => true,
+      isDarkTheme: () => false,
+      isPixelMode: () => false,
+      getRecord: () => null,
+      reportScore: (n: number) => scores.push(n),
+      requestShellRender() {},
+    });
+    app.prepare();
+    app.start();
+    const game = app.game;
+    for (const b of game.balls) if (b.value && b.value !== 7) b.active = false;
+    game.phase = 'clear';
+    game.clearValue = 7;
+    game.shoot(0, 30);
+    game.world.first = [7];
+    game.world.potted = [7];
+    game.balls.find((b: { id: number }) => b.id === 7).active = false;
+    game.finishShot();
+    game.changed();
+    app.renderFrame();
+    app.renderFrame();
+    const title = canvas.dataset.gameResultTitle;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const again = app.getDiagnostics();
+    app.destroy();
+    return { title, scores, again, count: document.querySelectorAll('.snk-hud').length };
+  }, gameModuleUrl('snooker'));
+  expect(result).toMatchObject({ title: '你赢得本局', scores: [7], again: { frame: 2, reds: 15, shots: 0 }, count: 0 });
+});

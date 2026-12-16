@@ -12,6 +12,7 @@ export interface GameProfile {
 
 export const KEYBOARD_GAMES: GameProfile[] = [
   { id: 'snake', keys: ['ArrowRight', 'ArrowUp', 'ArrowDown'], delayMs: 1500 },
+  { id: 'snooker', keys: ['2', 'ArrowLeft', 'ArrowUp', 'w', 'Space'], delayMs: 1500 },
   { id: 'breakout', keys: ['ArrowLeft', 'ArrowRight', 'Space'], delayMs: 2000 },
   { id: 'tetris', keys: ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'Space'], delayMs: 2000 },
   { id: 'pong', keys: ['ArrowUp', 'ArrowDown', 'w', 's'], delayMs: 2000 },
