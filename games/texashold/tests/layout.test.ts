@@ -26,3 +26,39 @@ describe('poker layout', () => {
     expect(l.dock.y + l.dock.h).toBeLessThanOrEqual(342);
   });
 });
+
+describe('responsive table proportions', () => {
+  it('uses the available table width and increases both card sizes on larger monitors', () => {
+    let previous = pokerLayout(1024, 720);
+    for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
+      const l = pokerLayout(width, height);
+      expect(l.table.w).toBeGreaterThan(width * 0.9);
+      expect(l.human.h).toBeGreaterThan(previous.human.h);
+      expect(l.board.h).toBeGreaterThan(previous.board.h);
+      expect(l.human.x + l.human.w / 2).toBeCloseTo(width / 2);
+      expect(l.board.x + l.board.w / 2).toBeCloseTo(width / 2);
+      expect(l.sizing!.x - l.status.x - l.status.w).toBeGreaterThanOrEqual(8);
+      previous = l;
+    }
+  });
+
+  it('separates the centre seat, pot, cards and controls across breakpoints and insets', () => {
+    const safe = { top: 8, right: 10, bottom: 21, left: 14 };
+    for (const w of [320, 390, 440, 480, 768, 800, 1024, 1400]) {
+      for (const h of [320, 375, 480, 540, 549, 550, 609, 610, 667, 900]) {
+        if (w < 440 && h < 480) continue;
+        const l = pokerLayout(w + safe.left + safe.right, h + safe.top + safe.bottom, safe);
+        const middle = l.opponents[1];
+        expect(middle.badgeY + 14).toBeLessThan(l.potAnchor.y - l.potHeight / 2);
+        expect(l.potAnchor.y + l.potHeight / 2).toBeLessThan(l.board.y);
+        expect(l.human.y + l.human.h).toBeLessThan(l.status.y);
+        expect(l.board.x).toBeGreaterThan(l.left);
+        if (l.compact) expect(l.board.x + l.board.w + 10).toBeLessThan(l.human.x);
+        else expect(l.board.y + l.board.h + 8).toBeLessThan(l.human.y);
+        if (l.sizing) expect(l.sizing.y + l.sizing.h).toBeLessThan(l.dock.y);
+        expect(l.table.y).toBeGreaterThan(safe.top + 64);
+        expect(l.dock.y + l.dock.h).toBeLessThan(h + safe.top);
+      }
+    }
+  });
+});

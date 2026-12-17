@@ -10,7 +10,7 @@ import {
   describeLiveHand,
   type PokerCard,
 } from './texasholdRules.js';
-import { pokerLayout, type PokerLayout } from './texasholdLayout.js';
+import { boardGap, pokerLayout, type PokerLayout } from './texasholdLayout.js';
 import { PokerActions, type PokerAction, type PokerActionId, type PokerSizingOptions, type PokerSizingPreset } from './texasholdActions.js';
 import { evaluateBestHand, compareHands, explainComparison, type PokerHandValue } from './texasholdHands.js';
 import { PokerMotion } from './texasholdMotion.js';
@@ -146,7 +146,7 @@ export class TexasHoldGame extends BaseGame {
   private readonly particles = new Particles();
   private actions: PokerActions | null = null;
   private readonly motion = new PokerMotion();
-  private readonly renderer = new PokerRenderer();
+  private readonly renderer: PokerRenderer;
   private readonly audio = new PokerAudio();
   private readonly prefs: PokerPreferences;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -166,6 +166,7 @@ export class TexasHoldGame extends BaseGame {
 
   constructor(host?: GameHost) {
     super(host ?? createDefaultGameHost('gameCanvas', W, H));
+    this.renderer = new PokerRenderer(this.host.assetUrl);
     this.prefs = loadPokerPreferences();
     this.audio.setEnabled(this.prefs.sound);
     window.addEventListener('blur', this.cancelPendingInput);
@@ -531,7 +532,11 @@ export class TexasHoldGame extends BaseGame {
     if (this.presentationPaused || !this.isHumanTurn()) return;
     this.validateConfirmation();
     if (!this.getActions().some(button => button.id === action && button.enabled)) return;
-    if (action === 'all-in') {
+    // Taking the slider to the end is still an all-in. Keep the same separate
+    // confirmation as the dedicated button, including for the R shortcut.
+    const human = this.players[0];
+    const fullStack = action === 'raise' && this.getRaiseTarget(human) === human.chips + human.bet;
+    if (action === 'all-in' || fullStack) {
       if (this.pendingAllIn) this.confirmAllIn();
       else {
         this.pendingAllIn = this.confirmationKey();
@@ -1246,46 +1251,43 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private drawHeader(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
-    const hand = Math.min(TOTAL_HANDS, this.completedHands + (this.state === 'playing' ? 1 : 0));
-    const y = l.top + 8;
+    const hand = Math.max(1, Math.min(TOTAL_HANDS, this.completedHands + (this.state === 'playing' ? 1 : 0)));
+    const size = l.wide ? Math.max(14, Math.min(22, l.width / 81)) : l.width < 380 ? 12 : l.compact ? 13 : 15;
+    const y = l.top + size * 0.95;
     const handText = zh ? `第 ${hand} / ${TOTAL_HANDS} 局` : `Hand ${hand} / ${TOTAL_HANDS}`;
-    this.text(ctx, handText, l.left + 4, y, 13, theme.text, 'left', 600);
-
-    // Street breadcrumb pips on wide screens, concise label on narrow screens.
-    if (l.wide) {
-      const streets: readonly [Street, string, string][] = [
-        ['preflop', 'Preflop', '翻牌前'],
-        ['flop', 'Flop', '翻牌'],
-        ['turn', 'Turn', '转牌'],
-        ['river', 'River', '河牌'],
-        ['showdown', 'Showdown', '摊牌'],
-      ];
-      const cx = l.left + l.width / 2;
-      const spacing = 62;
-      const startX = cx - ((streets.length - 1) * spacing) / 2;
-      streets.forEach(([key, en, zhLabel], idx) => {
-        const active = this.stage === key;
-        const sx = startX + idx * spacing;
-        this.text(ctx, zh ? zhLabel : en, sx, y, 12, active ? theme.gold : theme.muted, 'center', active ? 700 : 500);
-        if (active) {
-          ctx.fillStyle = theme.gold;
-          ctx.fillRect(sx - 12, y + 4, 24, 1.8);
-        }
-      });
-    } else {
-      this.text(ctx, this.getStreetLabel(zh), l.left + l.width / 2, y, 13, theme.muted, 'center', 600);
+    const blindText = zh ? `盲注 ${SMALL_BLIND} / ${BIG_BLIND}` : `Blinds ${SMALL_BLIND} / ${BIG_BLIND}`;
+    const inset = l.wide ? size * 1.3 : 3;
+    this.text(ctx, handText, l.dock.x + inset, y, size, theme.text, 'left', 650);
+    this.text(ctx, blindText, l.dock.x + l.dock.w - inset, y, size, theme.text, 'right', 600);
+    const cx = l.left + l.width / 2;
+    const accent = theme.dark ? '#f6d791' : '#784700';
+    if (!l.wide) {
+      this.text(ctx, this.getStreetLabel(zh), cx, y, size, accent, 'center', 700);
+      return;
     }
 
-    this.text(
-      ctx,
-      zh ? `盲注 ${SMALL_BLIND} / ${BIG_BLIND}` : `Blinds ${SMALL_BLIND} / ${BIG_BLIND}`,
-      l.left + l.width - 4,
-      y,
-      13,
-      theme.muted,
-      'right',
-      500,
-    );
+    const streets: readonly [Street, string, string][] = [
+      ['preflop', 'Preflop', '翻牌前'], ['flop', 'Flop', '翻牌'], ['turn', 'Turn', '转牌'],
+      ['river', 'River', '河牌'], ['showdown', 'Showdown', '摊牌'],
+    ];
+    const gap = Math.min(size * 2.25, l.width / 27);
+    ctx.font = `650 ${size}px system-ui, sans-serif`;
+    const widths = streets.map(([, en, cn]) => ctx.measureText(zh ? cn : en).width);
+    let start = cx - (widths.reduce((sum, value) => sum + value, 0) + gap * 4) / 2;
+    streets.forEach(([key, en, cn], i) => {
+      const active = this.stage === key;
+      const middle = start + widths[i] / 2;
+      this.text(ctx, zh ? cn : en, middle, y, size, active ? accent : theme.muted, 'center', active ? 700 : 500);
+      if (active) {
+        ctx.fillStyle = accent;
+        ctx.fillRect(middle - widths[i] * 0.44, y + 7, widths[i] * 0.88, 2);
+      }
+      start += widths[i] + gap;
+      if (i < 4) {
+        ctx.fillStyle = withAlpha(theme.muted, 0.55);
+        ctx.fillRect(start - gap * 0.76, y - size * 0.4, gap * 0.52, 1);
+      }
+    });
   }
 
   private drawCommunity(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
@@ -1293,9 +1295,9 @@ export class TexasHoldGame extends BaseGame {
     const cx = x + w / 2;
     const pulse = this.reducedMotion.matches ? 0 : this.motion.potPulse();
     const realPotCount = this.handPots.filter(p => !p.refund).length;
-    this.renderer.drawPotDisplay(ctx, l.potAnchor, this.getPotSize(), realPotCount, zh, theme, l.compact, pulse);
+    this.renderer.drawPotDisplay(ctx, l.potAnchor, this.getPotSize(), realPotCount, zh, l.potHeight, pulse);
 
-    const gap = l.wide ? 8 : 6;
+    const gap = boardGap(h);
     const cw = Math.min((w - gap * 4) / 5, h * 0.71);
     const start = cx - (cw * 5 + gap * 4) / 2;
     const hasWinnerHighlight = this.state !== 'playing' && this.highlightedSeat !== null && (this.reducedMotion.matches || this.motion.highlightReady());
@@ -1318,14 +1320,11 @@ export class TexasHoldGame extends BaseGame {
 
   private drawStreetBets(ctx: CanvasRenderingContext2D, theme: PokerPalette, l: PokerLayout) {
     if (this.state !== 'playing') return;
-    // Suppress separate felt bet pills on tight portrait or ultra-short landscape screens
-    // where seat plaques already display the exact live action amount cleanly.
-    if (!l.wide && (l.width < 340 || this.height <= 360)) return;
     for (const player of this.players) {
       if (player.bet <= 0 || player.out) continue;
       const anchor = l.betAnchors[player.seat];
       if (!anchor) continue;
-      this.renderer.drawStreetBet(ctx, anchor, player.bet, theme, l.compact);
+      this.renderer.drawStreetBet(ctx, anchor, player.bet, theme, l.width < 1100);
     }
   }
 
@@ -1342,267 +1341,113 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private drawPlayers(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
-    const hasWinnerHighlight = this.state !== 'playing' && this.highlightedSeat !== null && (this.reducedMotion.matches || this.motion.highlightReady());
-
-    for (let index = 1; index < this.players.length; index += 1) {
-      const player = this.players[index];
+    const highlighting = this.highlightedSeat !== null && (this.reducedMotion.matches || this.motion.highlightReady());
+    const ch = l.opponentCardHeight;
+    for (const player of this.players.slice(1)) {
+      const { seat: index, persona } = player;
+      if (!persona) continue;
       const seat = l.opponents[index - 1];
+      const { plaque, cards } = seat;
       const active = this.currentPlayerIndex === index && this.state === 'playing';
       const dim = player.folded || player.out;
       const selected = this.highlightedSeat === index;
+      const revealed = this.revealHole(player);
       const name = zh ? player.nameZh : player.name;
       const net = player.wonThisHand - player.committed;
-      const ch = l.opponentCardHeight;
-      const cw = ch * 0.72;
-      const ultraShort = l.compact && this.height <= 350;
-      const cardY = seat.y + (ultraShort ? 23 : 28);
-      const narrowSeat = seat.width < 110;
+      const delta = this.state !== 'playing' && player.committed > 0 ? ` ${this.signed(net)}` : '';
+      const label = `${active ? '› ' : selected ? '✓ ' : ''}${name}${delta}`;
+      const status = this.playerStatus(player, zh);
 
-      // Refined seat plaque backing card (rich opaque velvet glass so it stays crisp over rail edges)
-      const plaqueW = Math.min(seat.width, l.wide ? 164 : narrowSeat ? seat.width - 2 : 138);
-      const plaqueX = seat.x - plaqueW / 2;
-      const plaqueY = seat.y - 13;
-      const plaqueH = (ultraShort ? 23 : 28) + ch + (ultraShort ? 31 : 37);
-      ctx.save();
-      if (dim) ctx.globalAlpha = 0.72;
-      roundRectPath(ctx, plaqueX, plaqueY, plaqueW, plaqueH, 10);
-      ctx.fillStyle = selected
-        ? 'rgba(34, 38, 22, 0.92)'
-        : theme.dark
-          ? 'rgba(10, 21, 17, 0.86)'
-          : 'rgba(15, 33, 26, 0.88)';
-      ctx.fill();
-      ctx.strokeStyle = active
-        ? '#5eead4'
-        : selected
-          ? '#f0cb72'
-          : withAlpha(theme.gold, 0.34);
-      ctx.lineWidth = active || selected ? 1.5 : 1;
-      ctx.stroke();
-      ctx.restore();
-
-      // Persona avatar medallion (shown when plaque has room)
-      if (!narrowSeat && player.persona) {
-        this.renderer.drawAvatarMedallion(
-          ctx,
-          plaqueX + 15,
-          seat.y + (ultraShort ? 4 : 6),
-          ultraShort ? 9.5 : 11,
-          player.persona,
-          active,
-          dim,
-          theme,
-        );
-      }
-
-      // Name + net settlement delta (fit cleanly inside narrow seats!)
-      const nameLabel = `${active ? '› ' : selected ? '✓ ' : ''}${name}${this.state !== 'playing' && player.committed > 0 ? ` ${this.signed(net)}` : ''}`;
-      let nameFont = narrowSeat ? 11.5 : ultraShort ? 11.5 : 13;
-      ctx.font = `${active ? 650 : 600} ${nameFont}px system-ui, -apple-system, sans-serif`;
-      const maxNameW = narrowSeat ? Math.min(86, plaqueW - 6) : plaqueW - 36;
-      while (ctx.measureText(nameLabel).width > maxNameW && nameFont > 9) {
-        nameFont -= 0.5;
-        ctx.font = `${active ? 650 : 600} ${nameFont}px system-ui, -apple-system, sans-serif`;
-      }
-      this.text(
-        ctx,
-        nameLabel,
-        seat.x + (!narrowSeat ? 6 : 0),
-        seat.y - (ultraShort ? 1 : 0),
-        nameFont,
-        player.wonThisHand > 0 ? '#f4d27c' : dim ? theme.mutedOnFelt : theme.textOnFelt,
-        'center',
-        active ? 700 : 600,
-      );
-
-      // Chip stack readout
-      this.text(
-        ctx,
-        String(player.chips),
-        seat.x + (!narrowSeat ? 6 : 0),
-        seat.y + (ultraShort ? 15 : 19),
-        narrowSeat || ultraShort ? 14 : 17,
-        dim ? theme.mutedOnFelt : '#f9f5e8',
-        'center',
-        700,
-      );
-
-      // Hole cards
-      for (let i = 0; i < player.hole.length; i += 1) {
+      this.renderer.drawSeat(ctx, plaque, persona, label, player.chips, active, selected, dim,
+        this.reducedMotion.matches ? 1 : this.motion.turnProgress());
+      for (let i = 0; i < player.hole.length; i++) {
         const card = player.hole[i];
-        const revealed = this.revealHole(player);
         const isBest = selected && this.highlighted(card);
-        const cardDim = dim || (hasWinnerHighlight && revealed && !isBest);
-        this.drawAnimatedCard(
-          ctx,
-          seat.x - cw - 2 + i * (cw + 4),
-          cardY,
-          cw,
-          ch,
-          card,
-          revealed,
-          theme,
-          cardDim,
-          `hole:${index}:${i}`,
-          this.state !== 'playing' && revealed,
-          player.folded ? index : undefined,
-          isBest,
-          l.deckAnchor,
-        );
+        const gap = revealed ? ch * 0.05 : -ch * 0.15;
+        this.drawAnimatedCard(ctx, cards.x + (i - 1) * ch * 0.71 + (i - 0.5) * gap, cards.y,
+          ch * 0.71, ch, card, revealed, theme, dim || (highlighting && revealed && !isBest),
+          `hole:${index}:${i}`, revealed, player.folded ? index : undefined, isBest, l.deckAnchor,
+          revealed ? 0 : (i - 0.5) * 0.23);
+      }
+      if (status) {
+        const size = l.wide ? Math.min(22, Math.max(13, ch * 0.17)) : Math.min(16, Math.max(11, ch * 0.22));
+        const badgeX = l.compact ? plaque.x + plaque.w / 2 : seat.x;
+        this.renderer.drawPill(ctx, badgeX, seat.badgeY, status, this.actionBadgeTone(player, theme),
+          size, seat.width - 4, selected ? '#f0cb72' : undefined);
       }
 
-      // Semantic action / showdown hand pill
-      const actionText = this.playerStatus(player, zh);
-      if (actionText) {
-        const badgeW = narrowSeat ? Math.min(88, plaqueW - 4) : plaqueW - 10;
-        const tone = this.actionBadgeTone(player, theme);
-        this.renderer.drawPill(
-          ctx,
-          seat.x,
-          cardY + ch + (ultraShort ? 10 : 12.5),
-          actionText,
-          tone,
-          narrowSeat || ultraShort ? 9.5 : 11,
-          badgeW,
-          player.wonThisHand > 0 ? withAlpha('#f0cb72', 0.78) : undefined,
-        );
-      }
-
-      const markerX = Math.min(this.width - 14, Math.max(14, plaqueX + plaqueW + (l.wide ? 4 : -4)));
-      this.drawSeatMarkers(ctx, index, markerX, seat.y + (ultraShort ? 14 : 18), l.compact);
-      this.seatLayout[index] = { x: seat.x, y: cardY + ch / 2 };
-
-      if (active) {
-        ctx.fillStyle = '#5eead4';
-        const emphasis = this.reducedMotion.matches ? 1 : this.motion.turnProgress();
-        const lineWidth = 30 + 14 * (1 - emphasis);
-        roundRectPath(ctx, seat.x - lineWidth / 2, plaqueY + plaqueH - 2, lineWidth, 2.5, 1.25);
-        ctx.fill();
-      }
+      const markerSize = l.wide ? Math.min(40, Math.max(22, ch * 0.36)) : Math.min(26, Math.max(17, ch * 0.39));
+      // Two markers can belong to one player heads-up. Keep them off the card indices.
+      const markerX = l.wide
+        ? index === 2 ? seat.x + seat.width / 2 + markerSize * 0.81 : plaque.x + plaque.w
+        : l.compact ? plaque.x + markerSize * 0.14 : seat.x + ch * 0.76 + markerSize / 2;
+      const markerY = l.wide ? plaque.y + plaque.h / 2 : l.compact
+        ? plaque.y + plaque.h * 0.62 : cards.y + ch / 2;
+      this.drawSeatMarkers(ctx, index, markerX, markerY, markerSize);
+      this.seatLayout[index] = { x: cards.x, y: cards.y + ch / 2 };
     }
+    this.drawHuman(ctx, theme, zh, l, highlighting);
+  }
 
-    // Human Hero Seat
+  private drawHuman(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout, highlighting: boolean) {
     const human = this.players[0];
-    const { x, y, w: hw, h } = l.human;
-    const cw = h * 0.71;
-    const cardGap = l.wide ? 8 : 6;
-    const humanSelected = this.highlightedSeat === 0;
-    const humanActive = this.isHumanTurn();
-
-    // Rich opaque velvet-glass hero dashboard (always high contrast in both light & dark themes)
-    const infoX = x + cw * 2 + cardGap + (l.compact ? 10 : 14);
-    const infoW = Math.max(92, x + hw - infoX + (l.wide ? 12 : 4));
-    ctx.save();
-    roundRectPath(ctx, infoX - 8, y + 1, infoW + 8, h - 2, 11);
-    ctx.fillStyle = humanSelected
-      ? 'rgba(34, 38, 22, 0.92)'
-      : theme.dark
-        ? 'rgba(10, 21, 17, 0.86)'
-        : 'rgba(14, 32, 25, 0.88)';
-    ctx.fill();
-    ctx.strokeStyle = humanActive
-      ? '#5eead4'
-      : humanSelected
-        ? '#f0cb72'
-        : withAlpha(theme.gold, 0.34);
-    ctx.lineWidth = humanActive || humanSelected ? 1.5 : 1;
-    ctx.stroke();
-    ctx.restore();
-
-    for (let i = 0; i < human.hole.length; i += 1) {
-      const card = human.hole[i];
-      const isBest = humanSelected && this.highlighted(card);
-      const cardDim = human.folded || human.out || (hasWinnerHighlight && !isBest);
-      this.drawAnimatedCard(
-        ctx,
-        x + i * (cw + cardGap),
-        y,
-        cw,
-        h,
-        card,
-        !human.folded,
-        theme,
-        cardDim,
-        `hole:0:${i}`,
-        false,
-        human.folded ? 0 : undefined,
-        isBest,
-        l.deckAnchor,
-      );
-    }
-
-    const tx = infoX + 2;
-    const humanLabel = zh ? '你的筹码' : 'Your chips';
-    this.text(
-      ctx,
-      humanLabel,
-      tx,
-      y + Math.round(h * 0.25),
-      l.compact || h <= 60 ? 10.5 : 12,
-      human.wonThisHand > 0 ? '#f4d27c' : theme.mutedOnFelt,
-      'left',
-      500,
-    );
-    this.text(
-      ctx,
-      String(human.chips),
-      tx,
-      y + Math.round(h * (l.wide ? 0.56 : 0.62)),
-      l.compact || h <= 60 ? 19 : l.wide ? 26 : 23,
-      '#faf6e8',
-      'left',
-      700,
-    );
-
-    const humanStatus = this.state === 'playing'
-      ? (this.prefs.handHint && !human.folded && human.hole.length === 2
-        ? describeLiveHand(human.hole, this.community, zh)
-        : this.playerStatus(human, zh))
+    const { x, y, w, h } = l.human;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const selected = this.highlightedSeat === 0;
+    const active = this.isHumanTurn();
+    const balance = zh ? '你的筹码' : 'Your stack';
+    const showHand = this.prefs.handHint && !human.folded && human.hole.length === 2;
+    const caption = this.state === 'playing'
+      ? showHand ? describeLiveHand(human.hole, this.community, zh) : this.playerStatus(human, zh)
       : `${zh ? '净收益' : 'Net'} ${this.signed(human.wonThisHand - human.committed)}`;
-
-    if (humanStatus) {
-      let statusSize = l.compact || h <= 60 ? 10 : 11.5;
-      ctx.font = `600 ${statusSize}px system-ui, -apple-system, sans-serif`;
-      while (ctx.measureText(humanStatus).width > infoW - 6 && statusSize > 8.5) {
-        statusSize -= 0.5;
-        ctx.font = `600 ${statusSize}px system-ui, -apple-system, sans-serif`;
-      }
-      this.text(
-        ctx,
-        humanStatus,
-        tx,
-        y + Math.round(h * (l.wide ? 0.77 : 0.87)),
-        statusSize,
-        human.wonThisHand > 0 ? '#f4d27c' : '#6ef2dc',
-        'left',
-        600,
-      );
-    }
-
-    // Secondary action line on generous desktop hero box when hand hint is shown
-    if (this.state === 'playing' && this.prefs.handHint && l.wide && !human.folded) {
-      const lastAct = this.playerStatus(human, zh);
-      if (lastAct) {
-        this.text(ctx, lastAct, tx, y + Math.round(h * 0.93), 10.5, theme.mutedOnFelt, 'left', 500);
-      }
-    }
-
-    if (humanActive) {
-      ctx.fillStyle = '#5eead4';
-      const progress = this.reducedMotion.matches ? 1 : this.motion.turnProgress();
-      ctx.globalAlpha = 0.45 + progress * 0.55;
-      roundRectPath(ctx, x, y + h + 5, cw * 2 + cardGap, 2.5, 1.25);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-
-    const heroMarkerX = x - (l.compact ? 14 : 18);
-    if (heroMarkerX < 14) {
-      this.drawSeatMarkers(ctx, 0, x + 11, y - 12, true);
+    const playing = this.state === 'playing';
+    const color = selected ? '#ffe29c' : active ? '#79f1d0' : '#f6eddb';
+    const cardGap = h * 0.045;
+    const cw = h * 0.71;
+    const pairW = 2 * cw + cardGap;
+    const cardsX = l.splitHand ? cx - pairW / 2 : x;
+    const marker = Math.min(l.splitHand ? 44 : 25, Math.max(18, h * 0.23));
+    if (l.splitHand) {
+      const wing = (w - pairW) / 2;
+      const plaqueH = h * 0.66;
+      const size = Math.max(13, Math.min(24, h * 0.095));
+      this.renderer.drawPlaque(ctx, { x, y: cy - plaqueH / 2, w, h: plaqueH }, active, selected);
+      const amountX = x + wing * 0.5;
+      const infoX = x + w - wing * 0.5;
+      this.text(ctx, balance, amountX, cy - h * 0.087, size, theme.mutedOnFelt, 'center', 500);
+      this.text(ctx, String(human.chips), amountX, cy + h * 0.192, h * 0.235, '#ffdf9d', 'center', 750);
+      const title = !playing ? (zh ? '本局结算' : 'This hand')
+        : showHand ? (zh ? '当前牌型' : 'Your hand') : (zh ? '本轮行动' : 'Your action');
+      this.text(ctx, title, infoX, cy - h * 0.087, size, theme.mutedOnFelt, 'center', 500);
+      this.renderer.fitText(ctx, caption || '—', infoX, cy + h * 0.147, Math.max(17, h * 0.158), color, wing - 22);
+      this.drawSeatMarkers(ctx, 0, x, cy, marker);
     } else {
-      this.drawSeatMarkers(ctx, 0, heroMarkerX, y + 20, l.compact);
+      const infoX = x + pairW + Math.min(10, h * 0.08);
+      const infoW = w - (infoX - x);
+      const mid = infoX + infoW / 2;
+      const size = Math.min(16, Math.max(11, h * 0.143));
+      this.renderer.drawPlaque(ctx, { x: infoX, y, w: infoW, h }, active, selected);
+      this.renderer.fitText(ctx, balance, mid, y + h * 0.23, size, theme.mutedOnFelt, infoW - 8);
+      this.text(ctx, String(human.chips), mid, y + h * 0.615, Math.min(34, h * 0.344), '#ffdf9d', 'center', 750);
+      const divider = caption.lastIndexOf(' · ');
+      if (divider > 0 && h >= 85 && caption.length * size * 0.59 > infoW - 6) {
+        this.renderer.fitText(ctx, caption.slice(0, divider), mid, y + h * 0.78, size * 0.9, color, infoW - 8);
+        this.renderer.fitText(ctx, caption.slice(divider + 3), mid, y + h * 0.93, size * 0.9, color, infoW - 8);
+      } else {
+        this.renderer.fitText(ctx, caption, mid, y + h * 0.885, size, color, infoW - 8);
+      }
+      this.drawSeatMarkers(ctx, 0, x - marker * 0.68, cy, marker);
     }
-    this.seatLayout[0] = { x: x + cw, y: y + h / 2 };
+
+    for (let i = 0; i < human.hole.length; i++) {
+      const card = human.hole[i];
+      const best = selected && this.highlighted(card);
+      this.drawAnimatedCard(ctx, cardsX + i * (cw + cardGap), y, cw, h, card, !human.folded,
+        theme, human.folded || human.out || (highlighting && !best), `hole:0:${i}`, false,
+        human.folded ? 0 : undefined, best, l.deckAnchor, (i - 0.5) * 0.11);
+    }
+    this.seatLayout[0] = { x: cardsX + pairW / 2, y: cy };
   }
 
   private playerStatus(player: Player, zh: boolean): string {
@@ -1616,18 +1461,18 @@ export class TexasHoldGame extends BaseGame {
     return player.lastAction ? (zh ? player.lastAction.zh : player.lastAction.en) : '';
   }
 
-  private drawSeatMarkers(ctx: CanvasRenderingContext2D, index: number, x: number, y: number, compact: boolean) {
+  private drawSeatMarkers(ctx: CanvasRenderingContext2D, index: number, x: number, y: number, size: number) {
     const markers: ('D' | 'SB' | 'BB')[] = [];
     if (index === this.dealerIndex) markers.push('D');
     if (index === this.smallBlindIndex) markers.push('SB');
     if (index === this.bigBlindIndex) markers.push('BB');
-    const step = compact ? 20 : 23;
+    const step = size + 2;
     markers.forEach((marker, i) => {
-      const my = y - 6 + i * step;
+      const my = y + (i - (markers.length - 1) / 2) * step;
       if (marker === 'D') {
-        this.renderer.drawDealerButton(ctx, x, my, compact ? 19 : 22);
+        this.renderer.drawDealerButton(ctx, x, my, size * 1.14);
       } else {
-        this.renderer.drawBlindChip(ctx, x, my, marker, compact ? 18 : 20);
+        this.renderer.drawBlindChip(ctx, x, my, marker, size);
       }
     });
   }
@@ -1655,10 +1500,10 @@ export class TexasHoldGame extends BaseGame {
         const pot = this.getPotSize();
         const odds = Math.round((toCall / Math.max(1, pot + toCall)) * 100);
         return zh
-          ? `轮到你行动 · 需跟 ${toCall}（底池赔率 ${odds}%）`
-          : `Your turn · ${toCall} to call (${odds}% pot odds)`;
+          ? `轮到你 · 跟注 ${toCall} · 底池赔率 ${odds}%`
+          : `Your turn · Call ${toCall} · ${odds}% pot odds`;
       }
-      return zh ? '轮到你行动 · 可免费过牌或下注' : 'Your turn · Check or open the betting';
+      return zh ? '轮到你 · 可过牌或下注' : 'Your turn · Check or bet';
     }
     if (this.currentPlayerIndex !== null) {
       const player = this.players[this.currentPlayerIndex];
@@ -1667,15 +1512,37 @@ export class TexasHoldGame extends BaseGame {
     return zh ? '正在发牌…' : 'Dealing…';
   }
 
+  private canSizeBet() {
+    return this.isHumanTurn() && !this.pendingAllIn && this.getRaiseBounds(this.players[0]).canRaise;
+  }
+
   private drawStatusBar(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
-    const color = this.pendingAllIn
-      ? '#f28b96'
-      : this.isHumanTurn()
-        ? theme.primary
-        : this.state !== 'playing'
-          ? theme.gold
-          : theme.muted;
-    this.text(ctx, this.status(zh), l.left + l.width / 2, l.statusY, 13, color, 'center', 600);
+    if (this.detailsOpen) return;
+    const sizing = this.canSizeBet();
+    const adjust = !l.sizing && sizing;
+    if (adjust && this.sizingPopoverOpen) return;
+    const inline = l.wide && sizing;
+    const color = this.pendingAllIn ? (theme.dark ? '#ffacb0' : '#a01727')
+      : this.state !== 'playing' ? (theme.dark ? '#efcf8b' : '#734605')
+      : this.isHumanTurn() ? theme.primary : theme.text;
+    const w = (inline ? l.status.w : l.dock.w) - (adjust ? 56 : 0);
+    const size = l.wide ? Math.max(15, Math.min(25, l.width * 0.0135)) : w < 340 ? 13 : 15;
+    const settled = this.state === 'betweenHands' && l.columns === 2;
+    const waiting = !l.wide && l.sizing && !sizing;
+    const y = waiting && !settled ? (l.status.y + l.dock.y) / 2 : l.statusY;
+    this.renderer.fitText(ctx, this.status(zh), l.dock.x + w / 2, y + size * 0.35, size, color, w - 4);
+    if (settled) {
+      // The second row vacated by betting controls can show the settlement
+      // without moving the board or opening the detailed pot breakdown.
+      const human = this.players[0];
+      const rowY = (l.status.y + l.status.h + l.dock.y + l.dock.h - l.buttonHeight) / 2;
+      const label = zh ? ['投入', '收回'] : ['Committed', 'Returned'];
+      [human.committed, human.wonThisHand].forEach((amount, i) => {
+        const cx = l.dock.x + l.dock.w * (0.25 + i * 0.5);
+        this.text(ctx, label[i], cx, rowY - 3, 13, theme.muted, 'center', 500);
+        this.text(ctx, String(amount), cx, rowY + 20, 20, theme.text, 'center', 700);
+      });
+    }
   }
 
   private buildSizingOptions(l: PokerLayout, zh: boolean): PokerSizingOptions | null {
@@ -1702,7 +1569,7 @@ export class TexasHoldGame extends BaseGame {
     const presets: PokerSizingPreset[] = [
       { id: 'min', label: zh ? '最小' : 'Min', value: bounds.min, enabled: true },
       { id: 'half', label: zh ? '½ 池' : '½ Pot', value: halfPot, enabled: halfPot > bounds.min && halfPot <= bounds.max },
-      { id: 'three-quarter', label: '¾', value: threeQuarter, enabled: threeQuarter > halfPot && threeQuarter < fullPot && threeQuarter <= bounds.max },
+      { id: 'three-quarter', label: zh ? '¾ 池' : '¾ Pot', value: threeQuarter, enabled: threeQuarter > halfPot && threeQuarter < fullPot && threeQuarter <= bounds.max },
       { id: 'pot', label: zh ? '满池' : 'Pot', value: fullPot, enabled: fullPot > bounds.min && fullPot <= bounds.max },
     ].filter((preset, idx, list) =>
       // Hide redundant presets on very narrow screens or when values collapse into one another.
@@ -1712,18 +1579,19 @@ export class TexasHoldGame extends BaseGame {
 
     const rect = l.sizing ?? {
       x: l.dock.x,
-      y: Math.max(l.top + 8, l.dock.y - 44),
-      w: l.dock.w,
-      h: 38,
+      y: l.dock.y - 44,
+      w: l.dock.w - 56,
+      h: 44,
     };
 
     return {
       x: rect.x,
       y: rect.y,
       width: rect.w,
+      height: rect.h,
       min: bounds.min,
       max: bounds.max,
-      step: 5,
+      step: bounds.min % 5 === 0 && bounds.max % 5 === 0 ? 5 : 1,
       value,
       label: zh ? '加注金额' : 'Raise amount',
       valueText: zh ? `加注到 ${value}` : `Raise to ${value}`,
@@ -1737,12 +1605,22 @@ export class TexasHoldGame extends BaseGame {
       this.canvas,
       id => this.activateAction(id),
       amount => this.setCustomRaiseSize(amount, false),
+      () => {
+        if (this.presentationPaused || this.layout().sizing || !this.canSizeBet()) return;
+        this.sizingPopoverOpen = !this.sizingPopoverOpen;
+        this.renderFrame();
+      },
     );
     this.actions.sync({
       actions: this.getActions(),
       x: l.dock.x,
-      y: l.dock.y,
+      y: this.state === 'playing' ? l.dock.y : l.dock.y + l.dock.h - l.buttonHeight,
       width: l.dock.w,
+      top: l.top,
+      buttonHeight: l.buttonHeight,
+      adjustLabel: !l.sizing && this.canSizeBet()
+        ? this.sizingPopoverOpen ? (zh ? '收起调注' : 'Hide bet sizing') : (zh ? '调节下注金额' : 'Adjust bet size')
+        : undefined,
       columns: this.state === 'playing' ? l.columns : 2,
       dark: this.isDarkTheme(),
       hidden: this.presentationPaused,
@@ -1897,6 +1775,7 @@ export class TexasHoldGame extends BaseGame {
     foldedSeat?: number,
     highlighted = false,
     deckOrigin?: { x: number; y: number },
+    rotation = 0,
   ) {
     const reduce = this.reducedMotion.matches;
     let progress = reduce ? 1 : this.motion.card(key);
@@ -1917,6 +1796,11 @@ export class TexasHoldGame extends BaseGame {
         ctx.translate(0, (flip ? 0 : (1 - ease('outCubic', progress)) * -10) + fold * 5 + hlLift);
       }
     }
+    if (rotation && !reduce) {
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.rotate(rotation);
+      ctx.translate(-x - w / 2, -y - h / 2);
+    }
     if (flip && progress < 1) {
       ctx.translate(x + w / 2, 0);
       ctx.scale(Math.max(0.03, Math.abs(1 - progress * 2)), 1);
@@ -1925,7 +1809,7 @@ export class TexasHoldGame extends BaseGame {
     this.drawCard(ctx, x, y, w, h, card, faceUp && (!flip || progress >= 0.5), theme, dim && foldedSeat === undefined);
     if (foldedSeat !== undefined) {
       // Face down from the first folded frame: even the transition cannot leak ranks.
-      ctx.globalAlpha *= 0.55 * fold;
+      ctx.globalAlpha *= 0.61 * fold;
       roundRectPath(ctx, x, y, w, h, Math.max(4, Math.min(8, w * 0.12)));
       ctx.fillStyle = theme.feltEdge;
       ctx.fill();

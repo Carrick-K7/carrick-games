@@ -11,12 +11,14 @@ async function fixture(page: Page, zh = true, dark = true) {
     document.documentElement.dataset.lang = zh ? 'zh' : 'en';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     const game = new TexasHoldGame({
+      assetUrl: (path: string) => new URL(path, new URL(url, location.href)).href,
       canvas: document.querySelector('canvas'), logicalWidth: 440, logicalHeight: 520,
       isDarkTheme: () => document.documentElement.dataset.theme === 'dark',
       isZhLang: () => document.documentElement.dataset.lang === 'zh', isPixelMode: () => false,
       getRecord: () => null, reportScore: (score: number) => w.scores.push(score), requestShellRender() {},
     });
     w.poker = game;
+    await Promise.all([game.renderer.portraits.decode(), game.renderer.court.decode()]);
     game.init();
     game.setViewport({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
     game.currentPlayerIndex = 0;
@@ -35,6 +37,11 @@ const button = (page: Page, id: string) => page.locator(`[data-texashold-actions
 
 for (const view of [
   { width: 1440, height: 900, zh: true, dark: true },
+  { width: 1920, height: 1080, zh: true, dark: false },
+  { width: 1024, height: 768, zh: false, dark: true },
+  { width: 800, height: 550, zh: false, dark: false },
+  { width: 768, height: 1024, zh: true, dark: true },
+  { width: 375, height: 667, zh: false, dark: false },
   { width: 390, height: 844, zh: true, dark: false },
   { width: 320, height: 568, zh: false, dark: true },
   { width: 320, height: 480, zh: false, dark: false },
@@ -224,12 +231,12 @@ test('showdown stays visible; next hand and terminal restart remain single actio
 });
 
 test('real betting state cover capture', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 640, height: 400 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await fixture(page);
   const state = await page.evaluate(() => {
     const g = (window as any).poker;
     // Drive real shuffled hands through existing rules, never compose an invented board.
-    let seed = 71;
+    let seed = 156;
     const random = Math.random;
     Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
     try {

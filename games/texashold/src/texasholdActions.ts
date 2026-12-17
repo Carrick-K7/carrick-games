@@ -19,6 +19,7 @@ export interface PokerSizingOptions {
   x: number;
   y: number;
   width: number;
+  height: number;
   min: number;
   max: number;
   step: number;
@@ -29,9 +30,37 @@ export interface PokerSizingOptions {
   floating?: boolean;
 }
 
+const glyphs = {
+  fold: 'M5 5l14 14M19 5 5 19',
+  cancel: 'M5 5l14 14M19 5 5 19',
+  call: 'M4 12.5 9.5 18 20 6',
+  raise: 'm5 16 7-7 7 7M5 10l7-7 7 7',
+  'all-in': 'M3 7a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 7v10a9 4 0 0 0 18 0V7M3 12a9 4 0 0 0 18 0M9 7h6',
+  details: 'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4',
+  next: 'M3 12h17m-7-7 7 7-7 7',
+  adjust: 'M3 7h4m6 0h8M3 17h9m6 0h3M7 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+};
+
+function icon(doc: Document, action: keyof typeof glyphs) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = doc.createElementNS(ns, 'path');
+  path.setAttribute('d', glyphs[action]);
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+
 /** Native, game-owned controls + accessible raise sizing bar. Coordinates are CSS pixels in the canvas parent. */
 export class PokerActions {
   private readonly root: HTMLDivElement;
+  private readonly adjust: HTMLButtonElement;
   private readonly sizingRoot: HTMLDivElement;
   private readonly sizingLabel: HTMLLabelElement;
   private readonly sizingPresetsWrap: HTMLDivElement;
@@ -50,7 +79,8 @@ export class PokerActions {
   constructor(
     canvas: HTMLCanvasElement,
     onAction: (id: PokerActionId) => void,
-    onRaiseSize?: (amount: number) => void,
+    onRaiseSize: (amount: number) => void,
+    onToggle: () => void,
   ) {
     const parent = canvas.parentElement;
     if (!parent) throw new Error('PokerActions requires a canvas parent');
@@ -63,98 +93,88 @@ export class PokerActions {
 
     const style = document.createElement('style');
     style.textContent = `
-      [data-texashold-actions] > button {
-        background:var(--poker-surface);color:var(--poker-text);border-color:var(--poker-border);
-        border-style:solid;cursor:pointer;
-        box-shadow:0 2px 8px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.08);
-        transition:background-color 110ms ease,border-color 110ms ease,box-shadow 110ms ease,filter 110ms ease;
+      [data-texashold-actions] > button,
+      [data-texashold-sizing] button, [data-texashold-adjust] {
+        appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;touch-action:manipulation;
+        margin:0;padding:0 5px;border:1px solid var(--poker-border);border-radius:10px;
+        background:var(--poker-surface);color:var(--poker-text);font:650 14px/1.2 system-ui,sans-serif;
+        font-variant-numeric:tabular-nums;
       }
+      [data-texashold-actions] > button {
+        width:100%;height:var(--target);align-items:center;justify-content:center;gap:0.52em;
+        font-size:var(--label);border-radius:calc(var(--target) * 0.24);
+        box-shadow:0 3px 6px #0002,inset 0 1px 0 #ffffff30,inset 0 -3px 0 #0002;
+        background:linear-gradient(#ffffff0d, #00000008),var(--poker-surface);
+      }
+      [data-texashold-actions] svg, [data-texashold-adjust] svg {
+        height:1.2em;width:1.2em;pointer-events:none;flex:none;
+      }
+      [data-texashold-actions][data-tight] > button svg { display:none; }
       [data-texashold-actions] > button[data-tone="raise"]:enabled {
-        border-color:var(--poker-gold-border);
-        background:var(--poker-raise-bg);
+        background:linear-gradient(165deg,#ffebbb 0%,#efcc86 62%,#dbad66);
+        border-color:#f8d792;color:#38270f;
       }
       [data-texashold-actions] > button[data-tone="all-in"]:enabled {
-        border-color:var(--poker-allin-border);
+        background:linear-gradient(155deg,#6f3039,#491925);border-color:#a65b64;color:#ffdfdc;
       }
-      [data-texashold-actions] > button[data-primary] {
-        background:var(--poker-accent);color:var(--poker-on-accent);border-color:var(--poker-accent);
-        box-shadow:0 3px 12px rgba(15,118,110,0.28), inset 0 1px 0 rgba(255,255,255,0.22);
+      [data-texashold-actions] > button[data-primary]:enabled {
+        background:linear-gradient(165deg,#198978,#08655b);
+        border-color:#3cb3a0;color:#fff;
       }
-      [data-texashold-actions] > button[data-tone="confirm-allin"] {
-        background:var(--poker-confirm-bg);color:#ffffff;border-color:var(--poker-confirm-border);
-        box-shadow:0 3px 14px rgba(180,36,52,0.34), inset 0 1px 0 rgba(255,255,255,0.2);
+      [data-texashold-actions] > button[data-tone="confirm-allin"]:enabled {
+        background:linear-gradient(165deg,#d33b46,#9b2034);border-color:#f78b8b;color:white;
       }
-      [data-texashold-actions] > button:enabled:hover {
-        box-shadow:0 4px 12px rgba(0,0,0,0.24), inset 0 0 0 1px currentColor;
-      }
-      [data-texashold-actions] > button:enabled:active {
-        filter:brightness(.93);
-      }
+      [data-texashold-actions] > button:enabled:hover, [data-texashold-adjust]:hover,
+      [data-texashold-sizing] button:enabled:hover { filter:brightness(1.12);border-color:var(--poker-gold-accent); }
+      [data-texashold-actions] > button:enabled:active { filter:brightness(.93);box-shadow:inset 0 2px 5px #0004; }
       [data-texashold-actions] > button:disabled {
         background:var(--poker-disabled);color:var(--poker-muted);border-color:var(--poker-border);
         box-shadow:none;cursor:not-allowed;opacity:1;
       }
-      [data-texashold-actions] > button:focus-visible,
-      [data-texashold-sizing] button:focus-visible {
-        outline:3px solid var(--poker-accent);outline-offset:3px;
-      }
-      [data-texashold-details]:focus-visible {
+      [data-texashold-actions] > button:focus-visible, [data-texashold-adjust]:focus-visible,
+      [data-texashold-sizing] button:focus-visible, [data-texashold-details]:focus-visible {
         outline:3px solid var(--poker-accent);outline-offset:2px;
       }
       @media (prefers-reduced-motion: no-preference) {
-        [data-texashold-actions] > button {
-          transition:background-color 110ms ease,border-color 110ms ease,box-shadow 110ms ease,filter 110ms ease,scale 110ms ease-out;
+        [data-texashold-actions] > button, [data-texashold-sizing] button {
+          transition:background-color 110ms,border-color 110ms,box-shadow 110ms,filter 110ms,scale 110ms;
         }
-        [data-texashold-actions] > button:enabled:active {
-          scale:0.98;
-        }
+        [data-texashold-actions] > button:enabled:active { scale:0.98; }
       }
-      @media (prefers-reduced-motion: reduce) {
-        [data-texashold-actions] > button,
-        [data-texashold-sizing] button { transition:none; }
+      [data-texashold-adjust] {
+        position:absolute;z-index:3;height:44px;width:56px;
+        border-color:transparent;background:transparent;color:var(--poker-gold-text);
       }
-
-      /* Precision Bet Sizing Bar & Native Range Slider (separate WebKit/Firefox blocks) */
+      [data-texashold-adjust] svg { height:23px;width:23px;vertical-align:middle; }
       [data-texashold-sizing] {
-        position:absolute;box-sizing:border-box;z-index:3;
-        display:none;align-items:center;gap:8px;padding:0 10px;
-        border:1px solid var(--poker-border);border-radius:10px;
-        background:var(--poker-sizing-bg);color:var(--poker-text);
-        box-shadow:0 4px 14px rgba(0,0,0,0.18);
-        font:500 12px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-        font-variant-numeric:tabular-nums;
+        position:absolute;box-sizing:border-box;z-index:3;display:none;align-items:center;gap:12px;
+        border-radius:12px;color:var(--poker-text);
+        font:500 14px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
       }
       [data-texashold-sizing] .poker-sr-only {
         position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
         clip-path:inset(50%);white-space:nowrap;border:0;
       }
-      [data-texashold-sizing] .poker-presets {
-        display:flex;align-items:center;gap:4px;flex-shrink:0;
-      }
+      [data-texashold-sizing] .poker-presets { display:flex;align-items:center;gap:6px;flex:none; }
       [data-texashold-sizing] .poker-presets button {
-        appearance:none;box-sizing:border-box;height:28px;min-width:38px;padding:0 8px;margin:0;
-        border:1px solid var(--poker-border);border-radius:7px;
-        background:var(--poker-surface);color:var(--poker-text);
-        font:600 11px/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-        cursor:pointer;touch-action:manipulation;white-space:nowrap;
-        transition:background-color 100ms ease,border-color 100ms ease,color 100ms ease;
+        align-items:center;justify-content:center;height:44px;min-width:clamp(48px,5vw,90px);
+        font-size:clamp(14px,1.12vw,18px);font-weight:600;white-space:nowrap;
       }
       [data-texashold-sizing] .poker-presets button[aria-pressed="true"] {
         background:var(--poker-gold-pill-bg);border-color:var(--poker-gold-border);color:var(--poker-gold-text);
+        box-shadow:inset 0 -2px 0 var(--poker-gold-border);
       }
-      [data-texashold-sizing] .poker-presets button:enabled:hover {
-        border-color:var(--poker-gold-border);
-      }
-      [data-texashold-sizing] .poker-presets button:disabled {
-        opacity:0.42;cursor:not-allowed;
-      }
+      [data-texashold-sizing] .poker-presets button:disabled { opacity:0.42;cursor:not-allowed; }
       [data-texashold-sizing] .poker-readout {
-        flex-shrink:0;min-width:34px;text-align:right;font-weight:700;font-size:13px;
+        flex-shrink:0;min-width:2.4em;text-align:center;font-weight:740;font-size:clamp(16px,1.5vw,26px);
         color:var(--poker-gold-text);
       }
+      [data-texashold-sizing][data-tight] {gap:6px;}
+      [data-texashold-sizing][data-tight] .poker-presets {gap:3px;}
+      [data-texashold-sizing][data-tight] .poker-presets button {font-size:12px;min-width:44px;padding:0 3px;}
       [data-texashold-sizing] input[type="range"] {
         --slider-track-size: 6px;
-        --slider-thumb-size: 18px;
+        --slider-thumb-size: 24px;
         --slider-track-radius: 999px;
         --slider-thumb-radius: 50%;
         --slider-track-color: var(--poker-slider-track);
@@ -166,7 +186,7 @@ export class PokerActions {
         --control-value: 20;
         --slider-progress: calc(progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%);
 
-        appearance:none;flex:1 1 72px;min-width:54px;inline-size:100%;block-size:36px;
+        appearance:none;flex:1 1 72px;min-width:54px;inline-size:100%;block-size:44px;
         margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;
         touch-action:pan-y;
       }
@@ -230,7 +250,7 @@ export class PokerActions {
     this.details.setAttribute('aria-labelledby', `${detailsId}-title`);
     this.details.tabIndex = 0;
     this.details.hidden = true;
-    this.details.style.cssText = 'position:absolute;bottom:calc(100% + 28px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:100%;max-width:min(100%,460px);max-height:min(180px, calc(100dvh - 160px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--poker-border) transparent;padding:10px 14px;border:1px solid var(--poker-gold-border);border-radius:10px;background:var(--poker-surface);color:var(--poker-text);box-shadow:0 8px 24px rgba(0,0,0,0.28);font:400 14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;';
+    this.details.style.cssText = 'position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:100%;max-width:min(100%,560px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--poker-border) transparent;padding:16px 18px;border:1px solid var(--poker-gold-border);border-radius:10px;background:var(--poker-surface);color:var(--poker-text);box-shadow:0 8px 24px rgba(0,0,0,0.28);font:400 14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;';
     this.detailsTitle = document.createElement('div');
     this.detailsTitle.id = `${detailsId}-title`;
     this.detailsTitle.style.cssText = 'font-size:14px;font-weight:700;line-height:1.4;color:var(--poker-gold-text);';
@@ -295,7 +315,7 @@ export class PokerActions {
     });
     this.sizingRoot.addEventListener('click', event => {
       event.stopPropagation();
-      if (this.destroyed || this.hidden || !onRaiseSize) return;
+      if (this.destroyed || this.hidden || this.sizingRoot.hidden) return;
       const target = event.target as HTMLElement | null;
       const presetBtn = target?.closest('button[data-preset]') as HTMLButtonElement | null;
       if (presetBtn && !presetBtn.disabled) {
@@ -304,13 +324,25 @@ export class PokerActions {
       }
     });
     this.sizingSlider.addEventListener('input', () => {
-      if (this.destroyed || this.hidden) return;
+      if (this.destroyed || this.hidden || this.sizingRoot.hidden) return;
       this.syncSliderVars();
       const value = Number(this.sizingSlider.value);
-      if (Number.isFinite(value)) onRaiseSize?.(value);
+      if (Number.isFinite(value)) onRaiseSize(value);
     });
 
-    parent.append(this.root, this.sizingRoot);
+    this.sizingRoot.id = `${sliderId}-group`;
+    this.adjust = document.createElement('button');
+    this.adjust.type = 'button';
+    this.adjust.hidden = true;
+    this.adjust.dataset.texasholdAdjust = '';
+    this.adjust.setAttribute('aria-controls', this.sizingRoot.id);
+    this.adjust.addEventListener('click', event => {
+      event.stopPropagation();
+      if (!this.destroyed && !this.hidden && !this.adjust.hidden) onToggle();
+    });
+    this.adjust.addEventListener('keydown', stopActivationKey);
+    this.adjust.addEventListener('keyup', stopActivationKey);
+    parent.append(this.root, this.adjust, this.sizingRoot);
   }
 
   private syncSliderVars(): void {
@@ -325,6 +357,9 @@ export class PokerActions {
     y: number;
     width: number;
     columns: number;
+    buttonHeight: number;
+    top: number;
+    adjustLabel?: string;
     dark: boolean;
     hidden: boolean;
     status: string;
@@ -337,6 +372,9 @@ export class PokerActions {
     if (this.root.hidden !== hidden) this.root.hidden = hidden;
     const layout: Record<string, string> = {
       display: hidden ? 'none' : 'grid',
+      '--target': `${options.buttonHeight}px`,
+      '--label': `${width / columns < 125 ? 13 : Math.min(Math.floor(width / columns / 9.2), Math.max(15, Math.round(options.buttonHeight * 0.315)))}px`,
+      'column-gap': `${Math.max(8, Math.round(width * 0.012))}px`,
       left: `${x}px`,
       top: `${y}px`,
       width: `${Math.max(0, width)}px`,
@@ -346,29 +384,25 @@ export class PokerActions {
       if (this.root.style.getPropertyValue(property) !== value) this.root.style.setProperty(property, value);
     }
 
+    this.root.toggleAttribute('data-tight', width / columns < 156);
     if (this.dark !== dark) {
       this.dark = dark;
       const palette: Record<string, string> = {
-        surface: dark ? '#14201c' : '#ffffff',
+        surface: dark ? '#202b32' : '#fffbf4',
         text: dark ? '#edf5f1' : '#14231f',
-        border: dark ? '#344940' : '#c3d0c9',
+        border: dark ? '#445057' : '#bbae9a',
         accent: dark ? '#5eead4' : '#0f766e',
-        'on-accent': dark ? '#0e1d19' : '#ffffff',
-        disabled: dark ? '#182420' : '#e7edea',
-        muted: dark ? '#99b0a5' : '#566b62',
+        disabled: dark ? '#192228' : '#e7e4db',
+        muted: dark ? '#acbabb' : '#565b5d',
         'gold-accent': dark ? '#e2bd6c' : '#b88224',
         'gold-border': dark ? 'rgba(226, 189, 108, 0.56)' : 'rgba(184, 130, 36, 0.55)',
         'gold-text': dark ? '#f3d48c' : '#85580f',
         'gold-pill-bg': dark ? 'rgba(226, 189, 108, 0.18)' : 'rgba(226, 189, 108, 0.24)',
-        'raise-bg': dark ? '#1c2620' : '#fdfbf5',
-        'allin-border': dark ? 'rgba(224, 102, 114, 0.5)' : 'rgba(186, 48, 64, 0.4)',
-        'confirm-bg': dark ? '#b82538' : '#b82538',
-        'confirm-border': dark ? '#f27c88' : '#96192a',
-        'sizing-bg': dark ? 'rgba(14, 24, 21, 0.94)' : 'rgba(255, 255, 255, 0.96)',
         'slider-track': dark ? '#344b42' : '#c6d3cc',
       };
       for (const [name, value] of Object.entries(palette)) {
         this.root.style.setProperty(`--poker-${name}`, value);
+        this.adjust.style.setProperty(`--poker-${name}`, value);
         this.sizingRoot.style.setProperty(`--poker-${name}`, value);
       }
     }
@@ -376,13 +410,28 @@ export class PokerActions {
     // Sync sibling raise sizing bar
     const showSizing = !hidden && !!sizing;
     if (this.sizingRoot.hidden !== !showSizing) this.sizingRoot.hidden = !showSizing;
+    const toggle = !!options.adjustLabel && !hidden;
+    if (this.adjust.hidden === toggle) this.adjust.hidden = !toggle;
+    if (toggle && options.adjustLabel) {
+      this.adjust.style.left = `${x + width - 56}px`;
+      this.adjust.style.top = `${y - 44}px`;
+      if (this.adjust.getAttribute('aria-expanded') !== String(showSizing)) {
+        this.adjust.setAttribute('aria-expanded', String(showSizing));
+        this.adjust.replaceChildren(icon(this.root.ownerDocument, showSizing ? 'cancel' : 'adjust'));
+      }
+      if (this.adjust.title !== options.adjustLabel) {
+        this.adjust.title = options.adjustLabel;
+        this.adjust.setAttribute('aria-label', options.adjustLabel);
+      }
+    }
     if (showSizing && sizing) {
+      this.sizingRoot.toggleAttribute('data-tight', sizing.width < 400);
       const sizingLayout: Record<string, string> = {
         display: 'flex',
         left: `${sizing.x}px`,
         top: `${sizing.y}px`,
         width: `${Math.max(0, sizing.width)}px`,
-        height: '38px',
+        height: `${sizing.height}px`,
       };
       for (const [property, value] of Object.entries(sizingLayout)) {
         if (this.sizingRoot.style.getPropertyValue(property) !== value) {
@@ -428,8 +477,6 @@ export class PokerActions {
         if (btn.dataset.value !== valAttr) btn.dataset.value = valAttr;
         if (btn.hidden) btn.hidden = false;
         if (btn.style.display !== 'inline-flex') btn.style.display = 'inline-flex';
-        btn.style.alignItems = 'center';
-        btn.style.justifyContent = 'center';
         const disabled = !preset.enabled;
         if (btn.disabled !== disabled) btn.disabled = disabled;
         const active = preset.enabled && preset.value === sizing.value;
@@ -441,6 +488,8 @@ export class PokerActions {
       }
     } else if (this.sizingRoot.style.display !== 'none') {
       this.sizingRoot.style.display = 'none';
+      this.sizingSlider.disabled = true;
+      for (const button of this.presetButtons.values()) button.disabled = true;
     }
 
     if (this.status.textContent !== status) this.status.textContent = status;
@@ -453,6 +502,7 @@ export class PokerActions {
       detailsButton.setAttribute('aria-expanded', String(!detailsHidden));
     }
     if (details) {
+      this.details.style.maxHeight = `${Math.min(width < 480 ? 180 : 340, y - options.top - 36)}px`;
       if (this.detailsTitle.textContent !== details.title) this.detailsTitle.textContent = details.title;
       if (this.detailsBody.textContent !== details.body) this.detailsBody.textContent = details.body;
     }
@@ -477,10 +527,10 @@ export class PokerActions {
           button.setAttribute('aria-controls', this.details.id);
           button.setAttribute('aria-expanded', String(!detailsHidden));
         }
-        button.style.cssText = 'appearance:none;box-sizing:border-box;min-width:0;width:100%;height:48px;margin:0;padding:0 8px;border-width:1px;border-radius:11px;font:600 14px/1.25 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;text-align:center;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation;';
+        button.append(icon(this.root.ownerDocument, action.id), action.label);
         this.buttons.set(action.id, button);
       }
-      if (button.textContent !== action.label) button.textContent = action.label;
+      if (button.textContent !== action.label) button.lastChild!.textContent = action.label;
       if (button.hidden) button.hidden = false;
       const disabled = hidden || !action.enabled;
       if (button.disabled !== disabled) button.disabled = disabled;
@@ -492,7 +542,7 @@ export class PokerActions {
         if (tone) button.dataset.tone = tone;
         else delete button.dataset.tone;
       }
-      if (button.style.display !== 'block') button.style.display = 'block';
+      if (button.style.display !== 'flex') button.style.display = 'flex';
       if (button !== cursor) this.root.insertBefore(button, cursor);
       cursor = button.nextSibling;
     }
@@ -516,6 +566,7 @@ export class PokerActions {
     this.destroyed = true;
     this.hidden = true;
     this.sizingRoot.remove();
+    this.adjust.remove();
     this.root.remove();
     this.buttons.clear();
     this.presetButtons.clear();

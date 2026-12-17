@@ -1,5 +1,13 @@
-export interface PokerRect { x: number; y: number; w: number; h: number }
 export interface PokerPoint { x: number; y: number }
+export interface PokerRect extends PokerPoint { w: number; h: number }
+
+/** The anchor is the horizontal centre and top of the seat, including its cards. */
+export interface OpponentSeat extends PokerPoint {
+  width: number;
+  plaque: PokerRect;
+  cards: PokerPoint;
+  badgeY: number;
+}
 
 export interface PokerLayout {
   left: number;
@@ -7,150 +15,135 @@ export interface PokerLayout {
   top: number;
   compact: boolean;
   wide: boolean;
+  table: PokerRect;
   opponentCardHeight: number;
-  opponents: { x: number; y: number; width: number }[];
+  opponents: OpponentSeat[];
   board: PokerRect;
   human: PokerRect;
+  splitHand: boolean;
   dock: PokerRect;
-  /** Dedicated inline raise-sizing strip above the dock when vertical room allows, else null (popover mode). */
   sizing: PokerRect | null;
-  columns: number;
+  status: PokerRect;
   statusY: number;
-  /** Physical poker table outer bounds (including hardwood rim and padded leather rail). */
-  table: PokerRect;
-  /** On-felt chip positions for each seat's live street bet (0 = human, 1..3 = opponents). */
+  columns: number;
+  buttonHeight: number;
   betAnchors: PokerPoint[];
-  /** Physical center pot chip stack anchor on the felt. */
   potAnchor: PokerPoint;
-  /** Physical deck shoe anchor from which dealt cards fly out. */
+  potHeight: number;
   deckAnchor: PokerPoint;
 }
 
-/** CSS-pixel UI geometry; resizing never changes the cards or betting state. */
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Work inward from the safe edges. The action targets stay put through every turn and confirmation. */
 export function pokerLayout(width: number, height: number, safe = { top: 0, right: 0, bottom: 0, left: 0 }): PokerLayout {
-  const availableW = width - safe.left - safe.right;
-  const availableH = height - safe.top - safe.bottom;
-  const wide = availableW >= 800 && availableH >= 560;
-  const w = Math.min(wide ? 1040 : 880, availableW - 24);
-  const left = safe.left + (availableW - w) / 2;
+  const vw = width - safe.left - safe.right;
+  const vh = height - safe.top - safe.bottom;
+  const compact = vh < 550 && vw >= 440;
+  const wide = vw >= 800 && vh >= 550 && vw >= vh;
+  const top = safe.top + 64;
+  const cx = safe.left + vw / 2;
+  const w = Math.min(vw - 2 * Math.round(clamp(vw * 0.025, 6, 80)), vh * 2.35);
+  const left = cx - w / 2;
+  const columns = !compact && w < 470 ? 2 : 4;
+  const rows = columns === 2 ? 2 : 1;
+  const buttonHeight = compact || vh < 610 ? 48 : Math.round(clamp(vh * 0.072, 52, 76));
+  const dockH = rows * buttonHeight + (rows - 1) * 8;
+  const dockW = wide ? Math.round(w * 0.92) : w;
+  const dockY = height - safe.bottom - Math.round(clamp(vh * 0.024, 12, 44)) - dockH;
+  const dock = { x: cx - dockW / 2, y: dockY, w: dockW, h: dockH };
 
-  const compact = availableH < 500 && w >= 440;
-  const ultraShort = compact && availableH <= 350;
-  const tight = !compact && availableH < 540;
-  const inlineSizing = !compact && !tight && availableH >= 610 && w >= 340;
+  // On desktop, the decision and raise controls share a line. A short table needs
+  // that line for both, so the user can replace the status with the slider.
+  const inline = wide || vh >= 610;
+  const barH = Math.round(clamp(vh * 0.055, 44, 60));
+  const barY = dockY - barH - (wide ? 12 : inline ? 8 : 0);
+  const barW = wide ? Math.round(dockW * 0.61) : dockW;
+  const sizing = inline ? { x: dock.x + dockW - barW, y: barY, w: barW, h: barH } : null;
+  const status = wide
+    ? { x: dock.x, y: barY, w: dockW - barW - 16, h: barH }
+    : inline
+      ? { x: dock.x, y: barY - 38, w: dockW, h: 38 }
+      : { x: dock.x, y: barY, w: dockW, h: barH };
+  const statusY = status.y + status.h / 2;
+  const ty = top + (wide ? Math.round(clamp(vh * 0.062, 40, 78)) : compact ? 22 : 30);
+  const th = Math.max(100, status.y - ty - (wide ? Math.round(vh * 0.024) : 2));
+  const table = { x: left, y: ty, w, h: th };
+  const bottom = ty + th;
 
-  const columns = !compact && w < 480 ? 2 : 4;
-  const dockH = columns === 2 ? 104 : 48;
-  const targetSpan = wide ? 728 : inlineSizing ? 748 : 660;
-  const top = Math.max(safe.top + 64, (height - targetSpan) / 2);
-  const bottom = wide
-    ? Math.min(height - safe.bottom - 14, top + targetSpan - 12)
-    : height - safe.bottom - 12;
+  // Constrain the cards by both the depth of the felt and the space between seats.
+  const shallow = !wide && !compact && th < 290;
+  const boardH = Math.floor(Math.min(
+    compact ? th * 0.338 : wide ? th * 0.25 : th * (shallow ? 0.203 : 0.225),
+    compact ? w * 0.123 : wide ? w * 0.116 : w * 0.229,
+  ));
+  const boardW = boardH * 3.55 + 4 * boardGap(boardH);
+  const boardX = (compact ? left + w * 0.3 : cx) - boardW / 2;
+  const boardY = compact ? ty + th * 0.618 : ty + th * (wide ? 0.476 : 0.598) - boardH / 2;
+  const board = { x: boardX, y: boardY, w: boardW, h: boardH };
+  const potHeight = clamp(th * (compact ? 0.137 : 0.082), compact ? 20 : shallow ? 22 : 26, wide ? 86 : 52);
+  const potAnchor = {
+    x: compact && th <= 165 ? cx : boardX + boardW / 2,
+    y: boardY - potHeight / 2 - clamp(th * (th < 390 ? 0.022 : 0.032), 3, 28),
+  };
+  const deckAnchor = { x: cx - boardW * 0.53, y: potAnchor.y };
 
-  const dockY = bottom - dockH;
-  const sizing: PokerRect | null = inlineSizing
-    ? { x: left, y: dockY - 46, w, h: 38 }
-    : null;
-  const statusY = (sizing ? sizing.y : dockY) - 13;
-
-  const humanH = compact ? (ultraShort ? 52 : availableH >= 380 ? 64 : 56) : tight ? 58 : wide ? 94 : 78;
-  const humanGap = compact ? (ultraShort ? 14 : 18) : tight ? 16 : wide ? 28 : 24;
-  const humanY = statusY - humanH - humanGap;
-
-  const opponentY = top + (compact ? (ultraShort ? 26 : 32) : tight ? 32 : wide ? 50 : 44);
-  const opponentCardHeight = ultraShort ? 24 : compact || tight ? 28 : wide ? 50 : 38;
-
-  const boardW = compact
-    ? Math.min(w * 0.49, 320)
-    : Math.min(w - (wide ? 280 : 28), wide ? 424 : 336);
-  const cardH = compact
-    ? Math.min(60, Math.max(46, humanH - 2))
-    : wide
-      ? 96
-      : Math.max(48, Math.min(78, (humanY - opponentY - 86) * 0.5));
-
-  const minBoardY = opponentY + 28 + opponentCardHeight + 17 + (wide ? 56 : 42);
-  const idealBoardY = (opponentY + (wide ? 98 : 88) + humanY - cardH + 4) / 2;
-  const boardY = compact
-    ? humanY + Math.max(2, (humanH - cardH) / 2)
-    : Math.min(humanY - cardH - 12, Math.max(minBoardY, idealBoardY));
-
-  const opponents = [0, 1, 2].map((i) => ({
-    x: wide ? left + w * [0.135, 0.5, 0.865][i] : left + w * (i + 0.5) / 3,
-    y: wide && i !== 1 ? boardY - 22 : opponentY,
-    width: wide ? 176 : w / 3 - 8,
-  }));
-
-  const boardX = compact ? left + Math.max(16, w * 0.035) : left + (w - boardW) / 2;
-  const humanW = compact ? Math.min(w * 0.39, 250) : wide ? 316 : Math.min(w - 28, 266);
-  const humanX = compact
-    ? left + w * 0.59
-    : left + w / 2 - humanW / 2;
-
-  const tableTop = top + (compact ? 14 : 22);
-  const tableBottom = Math.min(statusY - 12, humanY + humanH + (wide ? 24 : compact ? 12 : 18));
-  const table: PokerRect = {
-    x: left,
-    y: tableTop,
-    w,
-    h: Math.max(120, tableBottom - tableTop),
+  const splitHand = !compact && w >= 550;
+  const humanH = Math.floor(Math.min(
+    compact ? th * 0.352 : wide ? th * 0.295 : th * 0.23,
+    compact ? w * 0.123 : splitHand ? w * 0.225 : Math.min(w * 0.357, (w - 165) / 1.465),
+  ));
+  const humanW = compact ? w * 0.407 : splitHand
+    ? Math.min(w * 0.75, humanH * 1.46 + Math.max(340, humanH * 2.52))
+    : Math.min(w - 50, humanH * 1.46 + 155);
+  const human = {
+    x: compact ? left + w * 0.578 : cx - humanW / 2 + (splitHand ? 0 : 8),
+    y: bottom - humanH - Math.max(4, th * (compact ? 0.042 : 0.023)), w: humanW, h: humanH,
   };
 
-  const boardCenterX = boardX + boardW / 2;
-  const opponentBottomCompact = opponentY + (ultraShort ? 22 : 26) + opponentCardHeight + 22;
-  const potY = compact
-    ? Math.max(opponentBottomCompact + 12, Math.min(boardY - 16, (opponentBottomCompact + boardY) / 2))
-    : boardY - 28;
-  const potAnchor: PokerPoint = {
-    x: compact ? (ultraShort ? left + w * 0.5 : boardCenterX) : boardCenterX,
-    y: potY,
-  };
+  // Horizontal seats at the far rail leave enough depth for the pot. On the
+  // sides the pair sits above the portrait. Phones have three equal columns.
+  const ch = Math.floor(Math.min(
+    wide ? th * 0.146 : compact ? th * 0.225 : th * (shallow ? 0.107 : 0.126),
+    wide ? w * 0.081 : compact ? w * 0.079 : w * 0.17,
+  ));
+  const opponents = [0, 1, 2].map((i): OpponentSeat => {
+    const side = wide && i !== 1;
+    const x = side ? left + w * (i === 0 ? 0.132 : 0.868) : left + w * (i + 0.5) / 3;
+    const across = compact || (wide && !side);
+    const seatW = wide ? Math.min(w * 0.187, Math.max(150, ch * 2.52)) : Math.min(w / 3 - 6, Math.max(108, ch * 3.9));
+    const ph = wide ? ch * 0.86 : compact ? ch * 1.1 : Math.min(th * 0.137, seatW * 0.51);
+    const pw = compact ? Math.min(seatW - ch * 1.5, ph * 2.85) : seatW;
+    const pairW = across ? ch * (wide ? 1.72 : 1.5) : 0;
+    const y = side ? boardY + boardH / 2 - ch * 1.18 : ty + (wide || shallow || compact ? 0 : 3);
+    const plaque = { x: x - (pw + pairW) / 2, y: y + (side ? ch * 1.06 : 0), w: pw, h: ph };
+    const cards = {
+      x: across ? plaque.x + pw + pairW * 0.52 : x,
+      y: y + (across || side ? 0 : ph + clamp(th * 0.012, 3, 8)),
+    };
+    const badgeY = Math.max(cards.y + ch, plaque.y + ph) + (wide ? clamp(ch * 0.24, 15, 30) : compact || shallow ? 9 : 12);
+    return { x, y, width: pw + pairW, plaque, cards, badgeY };
+  });
 
-  // Position deck shoe cleanly beside the center pot pill (never colliding with left opponent's bet chips).
-  const deckAnchor: PokerPoint = {
-    x: wide ? potAnchor.x - 124 : Math.max(table.x + 36, boardX - 18),
-    y: wide ? potAnchor.y + 4 : boardY + cardH * 0.45,
-  };
-
-  // On-felt street bet chip anchors between each seat and the center pot.
-  const betAnchors: PokerPoint[] = [
-    // Human (seat 0)
-    {
-      x: compact ? humanX + 26 : humanX + humanW * 0.22,
-      y: compact ? humanY - 15 : Math.max(boardY + cardH + 22, humanY - 22),
-    },
-    // Left opponent (seat 1)
-    wide
-      ? { x: opponents[0].x + 104, y: opponents[0].y + 42 }
-      : { x: opponents[0].x + 12, y: opponents[0].y + 28 + opponentCardHeight + 42 },
-    // Top opponent (seat 2)
-    {
-      x: opponents[1].x + (wide ? 72 : 28),
-      y: opponents[1].y + 28 + opponentCardHeight + (wide ? 32 : 42),
-    },
-    // Right opponent (seat 3)
-    wide
-      ? { x: opponents[2].x - 104, y: opponents[2].y + 42 }
-      : { x: opponents[2].x - 12, y: opponents[2].y + 28 + opponentCardHeight + 42 },
-  ];
-
+  // Small tables show action amounts under the seats and omit separate stacks.
+  const betAnchors: PokerPoint[] = [];
+  if (wide) {
+    const sideGap = boardX - (opponents[0].x + opponents[0].width / 2);
+    const betX = boardX - Math.max(sideGap / 2, w < 1100 ? 37 : 50);
+    const betY = boardY + boardH * 0.22;
+    betAnchors.push(
+      { x: cx - humanW * 0.37, y: boardY + boardH + th * 0.069 },
+      { x: betX, y: betY },
+      { x: cx + opponents[1].width * 0.56, y: ty + th * 0.185 },
+      { x: 2 * cx - betX, y: betY },
+    );
+  }
   return {
-    left,
-    width: w,
-    top,
-    compact,
-    wide,
-    opponentCardHeight,
-    opponents,
-    board: { x: boardX, y: boardY, w: boardW, h: cardH },
-    human: { x: humanX, y: humanY, w: humanW, h: humanH },
-    dock: { x: left, y: dockY, w, h: dockH },
-    sizing,
-    columns,
-    statusY,
-    table,
-    betAnchors,
-    potAnchor,
-    deckAnchor,
+    left, width: w, top, compact, wide, table, opponentCardHeight: ch, opponents, board, human, splitHand,
+    dock, sizing, status, columns, buttonHeight, statusY, betAnchors, potAnchor, potHeight, deckAnchor,
   };
+}
+
+export function boardGap(height: number): number {
+  return clamp(Math.round(height * 0.075), 4, 18);
 }

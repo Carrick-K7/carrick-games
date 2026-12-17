@@ -14,6 +14,7 @@ async function fixture(page: Page, zh = true, dark = true) {
     document.documentElement.dataset.lang = zh ? 'zh' : 'en';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     const g = new TexasHoldGame({
+      assetUrl: (path: string) => new URL(path, new URL(url, location.href)).href,
       canvas: document.querySelector('canvas'),
       logicalWidth: 440,
       logicalHeight: 520,
@@ -28,6 +29,7 @@ async function fixture(page: Page, zh = true, dark = true) {
       },
     });
     w.poker = g;
+    await Promise.all([g.renderer.portraits.decode(), g.renderer.court.decode()]);
     g.init();
     g.setViewport({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
     g.currentPlayerIndex = 0;
@@ -216,4 +218,65 @@ test('multi-hand automated tournament conserves all 800 chips across variable NL
   expect(summary.handsPlayed).toBeGreaterThanOrEqual(4);
   expect(summary.minTotal).toBe(800);
   expect(summary.maxTotal).toBe(800);
+});
+
+for (const viewport of [{ width: 320, height: 480 }, { width: 480, height: 320 }]) {
+  test(`touch bet sizing stays above the dock at ${viewport.width}×${viewport.height}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport, hasTouch: true, deviceScaleFactor: 2 });
+    try {
+      const page = await context.newPage();
+      await fixture(page, false);
+      const adjust = page.getByRole('button', { name: 'Adjust bet size' });
+      const sizing = page.locator('[data-texashold-sizing]');
+      const dock = page.locator('[data-texashold-actions]');
+      const original = await dock.boundingBox();
+      await expect(adjust).toHaveAttribute('aria-expanded', 'false');
+      await adjust.tap();
+      await expect(sizing).toBeVisible();
+      const close = page.getByRole('button', { name: 'Hide bet sizing' });
+      const toggleBox = (await close.boundingBox())!;
+      const boxes = await sizing.locator('button:visible,input').evaluateAll(nodes => nodes.map(node => {
+        const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+        return { left, right, top, bottom, width, height };
+      }));
+      expect(boxes.length).toBeGreaterThanOrEqual(3);
+      for (const box of boxes) {
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(toggleBox.x);
+        expect(box.top).toBeGreaterThanOrEqual(64);
+        expect(box.bottom).toBeLessThanOrEqual(original!.y);
+      }
+      await sizing.locator('[data-preset="pot"]').tap();
+      await close.tap();
+      await expect(sizing).toBeHidden();
+      await expect(dock.locator('[data-action="raise"]')).toHaveText('Raise to 70');
+      expect(await dock.boundingBox()).toEqual(original);
+      expect(await page.evaluate(() => (window as any).poker.getDiagnostics().chips[0])).toBe(200);
+      await page.evaluate(() => (window as any).poker.destroy());
+      await expect(page.locator('[data-texashold-adjust]')).toHaveCount(0);
+    } finally { await context.close(); }
+  });
+}
+
+test('full-stack raises from the slider use the all-in confirmation for clicks and shortcuts', async ({ page }) => {
+  await fixture(page, false);
+  const slider = page.locator('[data-texashold-sizing] input');
+  await slider.focus();
+  await page.keyboard.press('End');
+  const dock = page.locator('[data-texashold-actions]');
+  await expect(dock.locator('[data-action="raise"]')).toHaveText('Raise to 200');
+  await dock.locator('[data-action="raise"]').click();
+  await expect(dock.locator('[data-action="all-in"]')).toHaveText('Confirm 200');
+  await dock.locator('[data-action="cancel"]').click();
+  await page.locator('canvas').focus();
+  await page.keyboard.press('r');
+  const pending = await page.evaluate(() => (window as any).poker.getDiagnostics());
+  expect(pending.allInConfirmation).toBe(true);
+  expect(pending.chips[0]).toBe(200);
+  await page.keyboard.press('Enter');
+  const final = await page.evaluate(() => (window as any).poker.getDiagnostics());
+  expect(final.allInConfirmation).toBe(false);
+  expect(final.chips[0]).toBe(0);
+  expect(final.pot).toBe(pending.pot + 200);
 });

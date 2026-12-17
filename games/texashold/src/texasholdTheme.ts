@@ -137,18 +137,18 @@ const FELT_SPECS: Record<FeltStyle, {
 }> = {
   emerald: {
     dark: {
-      bg: '#08100e', bgInner: '#10201b',
-      felt: '#144234', feltCenter: '#1d5d48', feltEdge: '#0c2920',
+      bg: '#070e12', bgInner: '#243537',
+      felt: '#0c5146', feltCenter: '#20816a', feltEdge: '#061f20',
       woodOuter: '#22150d', woodMid: '#442817', woodHighlight: '#6b4228',
-      railOuter: '#141a18', railMid: '#242e2a', railHighlight: '#3b4a44', railStitch: 'rgba(214, 184, 124, 0.28)',
-      cardBack: '#15362d', cardBackMid: '#1f4d40', cardBackAccent: '#d6b87c',
+      railOuter: '#141a18', railMid: '#242e2a', railHighlight: '#49443c', railStitch: 'rgba(214, 184, 124, 0.28)',
+      cardBack: '#112634', cardBackMid: '#25465b', cardBackAccent: '#d6b87c',
     },
     light: {
-      bg: '#ecefe9', bgInner: '#f7f8f5',
-      felt: '#1c5a46', feltCenter: '#27725a', feltEdge: '#123e30',
+      bg: '#d6cbb9', bgInner: '#fff8e7',
+      felt: '#126753', feltCenter: '#299576', feltEdge: '#072f2c',
       woodOuter: '#4c321e', woodMid: '#724d30', woodHighlight: '#9b7049',
       railOuter: '#23302b', railMid: '#31423c', railHighlight: '#4b6159', railStitch: 'rgba(232, 208, 155, 0.36)',
-      cardBack: '#183f34', cardBackMid: '#235849', cardBackAccent: '#e4c785',
+      cardBack: '#142632', cardBackMid: '#2a4a5b', cardBackAccent: '#e4c785',
     },
   },
   midnight: {
@@ -187,10 +187,10 @@ const FELT_SPECS: Record<FeltStyle, {
 
 export function createPokerPalette(dark: boolean, feltStyle: FeltStyle, fourColorDeck: boolean): PokerPalette {
   const spec = FELT_SPECS[feltStyle][dark ? 'dark' : 'light'];
-  const red = '#c62838';
-  const black = '#182420';
+  const red = '#c72840';
+  const black = '#142331';
   const suits: readonly [string, string, string, string] = fourColorDeck
-    ? ['#c62838', '#1d5fb8', '#167547', '#182420']
+    ? ['#c72840', '#1d5fb8', '#167547', '#142331']
     : [red, red, black, black];
 
   return {
@@ -217,7 +217,7 @@ export function createPokerPalette(dark: boolean, feltStyle: FeltStyle, fourColo
     surfaceMuted: dark ? 'rgba(10, 22, 18, 0.42)' : 'rgba(10, 32, 24, 0.28)',
     border: dark ? 'rgba(165, 206, 189, 0.22)' : 'rgba(20, 44, 34, 0.16)',
     borderStrong: dark ? 'rgba(222, 196, 138, 0.45)' : 'rgba(182, 142, 68, 0.45)',
-    primary: dark ? '#5eead4' : '#0f766e',
+    primary: dark ? '#70ecd4' : '#005e53',
     gold: dark ? '#e8c474' : '#c9932e',
     goldSoft: dark ? 'rgba(232, 196, 116, 0.22)' : 'rgba(201, 147, 46, 0.2)',
     text: dark ? '#f2f7f4' : '#142620',

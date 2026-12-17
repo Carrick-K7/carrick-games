@@ -1,5 +1,5 @@
 import { ease, makeSprite, shade, withAlpha } from '@carrick/game-sdk/fx';
-import type { PokerLayout, PokerPoint } from './texasholdLayout.js';
+import type { PokerLayout, PokerPoint, PokerRect } from './texasholdLayout.js';
 import type { PokerCard } from './texasholdRules.js';
 import type { PokerPalette } from './texasholdTheme.js';
 import type { AiPersona } from './texasholdAi.js';
@@ -119,56 +119,40 @@ function drawSuitGlyph(ctx: CanvasRenderingContext2D, suit: number, cx: number, 
   ctx.restore();
 }
 
-function drawCourtEmblem(ctx: CanvasRenderingContext2D, rank: number, suit: number, cx: number, cy: number, w: number, h: number, color: string, gold: string): void {
-  const bw = w * 0.56;
-  const bh = h * 0.56;
-  ctx.save();
-  // Subtle cream/champagne inner court frame.
-  roundRectPath(ctx, cx - bw / 2, cy - bh / 2, bw, bh, 3);
-  ctx.fillStyle = withAlpha(gold, 0.12);
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(gold, 0.58);
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
-
-  // Royal crown / crest motif scaled to card size.
-  const cw = bw * 0.54;
-  const ch = bh * 0.24;
-  const topY = cy - bh * 0.18;
-  ctx.fillStyle = gold;
-  ctx.strokeStyle = withAlpha(color, 0.65);
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  if (rank === 13) {
-    // King: 3-point imperial crown
-    ctx.moveTo(cx - cw / 2, topY + ch);
-    ctx.lineTo(cx - cw * 0.55, topY);
-    ctx.lineTo(cx - cw * 0.18, topY + ch * 0.45);
-    ctx.lineTo(cx, topY - ch * 0.2);
-    ctx.lineTo(cx + cw * 0.18, topY + ch * 0.45);
-    ctx.lineTo(cx + cw * 0.55, topY);
-    ctx.lineTo(cx + cw / 2, topY + ch);
-  } else if (rank === 12) {
-    // Queen: graceful coronet with pearls
-    ctx.moveTo(cx - cw * 0.48, topY + ch);
-    ctx.quadraticCurveTo(cx - cw * 0.45, topY + ch * 0.1, cx - cw * 0.24, topY + ch * 0.35);
-    ctx.lineTo(cx, topY - ch * 0.18);
-    ctx.lineTo(cx + cw * 0.24, topY + ch * 0.35);
-    ctx.quadraticCurveTo(cx + cw * 0.45, topY + ch * 0.1, cx + cw * 0.48, topY + ch);
-  } else {
-    // Jack: heraldic chevron shield crest
-    ctx.moveTo(cx - cw * 0.42, topY);
-    ctx.lineTo(cx + cw * 0.42, topY);
-    ctx.lineTo(cx + cw * 0.36, topY + ch * 0.72);
-    ctx.lineTo(cx, topY + ch * 1.15);
-    ctx.lineTo(cx - cw * 0.36, topY + ch * 0.72);
+/** Pip rows run from the top of the card to the bottom. Pips below the centre face away. */
+function drawPips(ctx: CanvasRenderingContext2D, rank: number, suit: Suit, x: number, y: number, w: number, h: number, ink: string) {
+  const size = w * (rank < 4 ? 0.30 : rank < 8 ? 0.204 : 0.184);
+  const pip = (dx: number, dy: number) => {
+    ctx.save();
+    ctx.translate(x + dx * w, y + dy * h);
+    if (dy > 0.5) ctx.rotate(Math.PI);
+    drawSuitGlyph(ctx, suit, 0, 0, size, ink);
+    ctx.restore();
+  };
+  const rows = rank < 6 ? [0.205, 0.795] : rank < 9 ? [0.175, 0.5, 0.825] : [0.155, 0.385, 0.615, 0.845];
+  for (const dy of rows) {
+    if (rank < 4) pip(0.5, dy);
+    else { pip(0.355, dy); pip(0.645, dy); }
   }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  if (rank === 3 || rank === 5 || rank === 9) pip(0.5, 0.5);
+  if (rank === 7 || rank === 8) pip(0.5, 0.337);
+  if (rank === 8) pip(0.5, 0.663);
+  if (rank === 10) { pip(0.5, 0.27); pip(0.5, 0.73); }
+}
 
-  // Central suit medallion below crest.
-  drawSuitGlyph(ctx, suit, cx, cy + bh * 0.16, Math.min(bw, bh) * 0.56, color);
+function drawCourt(ctx: CanvasRenderingContext2D, image: HTMLImageElement, rank: number, x: number, y: number, w: number, h: number) {
+  const cell = image.naturalWidth / 3;
+  const side = w * 0.508;
+  ctx.save();
+  ctx.translate(x + w * 0.51, y + h * 0.5);
+  ctx.imageSmoothingQuality = 'high';
+  for (let i = 0; i < 2; i++) {
+    ctx.drawImage(image, (rank - 11) * cell, 0, cell, image.naturalHeight, -side / 2, -side, side, side + 0.25);
+    ctx.rotate(Math.PI);
+  }
+  ctx.strokeStyle = '#967140';
+  ctx.lineWidth = Math.max(0.75, w * 0.009);
+  ctx.strokeRect(-side / 2, -side, side, side * 2);
   ctx.restore();
 }
 
@@ -189,7 +173,22 @@ export class PokerRenderer {
   private cardBackCache = new Map<string, HTMLCanvasElement>();
   private dealerSprite: HTMLCanvasElement | null = null;
 
+  private portraits?: HTMLImageElement;
+  private court?: HTMLImageElement;
+
+  constructor(assetUrl?: (path: string) => string) {
+    // Instance-owned images need no load callback. The live canvas picks up decoded
+    // artwork on its next frame and keeps rank/suit or initials on a failed load.
+    if (!assetUrl) return;
+    this.portraits = new Image();
+    this.portraits.src = assetUrl('opponents.webp');
+    this.court = new Image();
+    this.court.src = assetUrl('court.webp');
+  }
+
   dispose(): void {
+    this.portraits = undefined;
+    this.court = undefined;
     this.tableCache = null;
     this.tableKey = '';
     this.weavePattern = null;
@@ -199,7 +198,7 @@ export class PokerRenderer {
   }
 
   drawBackdropAndTable(ctx: CanvasRenderingContext2D, w: number, h: number, dpr: number, theme: PokerPalette, l: PokerLayout): void {
-    const scale = Math.min(2, Math.max(1, dpr || 1));
+    const scale = Math.min(2, dpr || 1, Math.sqrt(8294400 / (w * h)));
     const key = [
       Math.round(w), Math.round(h), scale.toFixed(2),
       theme.dark ? 'd' : 'l', theme.feltStyle,
@@ -217,8 +216,8 @@ export class PokerRenderer {
   private ensureWeavePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
     if (this.weavePattern) return this.weavePattern;
     const tile = document.createElement('canvas');
-    tile.width = 24;
-    tile.height = 24;
+    tile.width = 128;
+    tile.height = 128;
     const tctx = tile.getContext('2d');
     if (!tctx) return null;
     // Fine diagonal woven baize texture (deterministic pseudo-random).
@@ -227,14 +226,14 @@ export class PokerRenderer {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 0x100000000;
     };
-    for (let y = 0; y < 24; y += 2) {
-      for (let x = 0; x < 24; x += 2) {
+    for (let y = 0; y < tile.height; y++) {
+      for (let x = 0; x < tile.width; x++) {
         const v = rand();
         if (v > 0.62) {
-          tctx.fillStyle = `rgba(255,255,255,${(v - 0.62) * 0.08})`;
+          tctx.fillStyle = `rgba(255,255,255,${(v - 0.62) * 0.085})`;
           tctx.fillRect(x, y, 2, 1);
         } else if (v < 0.34) {
-          tctx.fillStyle = `rgba(0,0,0,${(0.34 - v) * 0.14})`;
+          tctx.fillStyle = `rgba(0,0,0,${(0.34 - v) * 0.22})`;
           tctx.fillRect(x, y, 1, 2);
         }
       }
@@ -244,160 +243,131 @@ export class PokerRenderer {
   }
 
   private renderTableOffscreen(w: number, h: number, scale: number, theme: PokerPalette, l: PokerLayout): HTMLCanvasElement {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(w * scale));
-    canvas.height = Math.max(1, Math.round(h * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return canvas;
-    ctx.scale(scale, scale);
-
-    // 1. Studio room ambient backdrop + soft top overhead lamp falloff.
-    const cx = l.table.x + l.table.w / 2;
-    const cy = l.table.y + l.table.h * 0.46;
-    const bgGrad = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.12, cx, cy, Math.max(w, h) * 0.82);
-    bgGrad.addColorStop(0, theme.bgInner);
-    bgGrad.addColorStop(1, theme.bg);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle dark-mode overhead pendant room haze.
-    if (theme.dark) {
-      const glow = ctx.createRadialGradient(cx, l.table.y, 10, cx, l.table.y + l.table.h * 0.45, l.table.w * 0.68);
-      glow.addColorStop(0, withAlpha(theme.gold, 0.055));
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    // 2. Physical table geometry.
     const { x, y, w: tw, h: th } = l.table;
-    const outerRadius = l.wide ? th / 2 : Math.min(th * 0.38, tw * 0.19, 64);
-    const woodThickness = l.wide ? 9 : l.compact ? 5 : 6;
-    const railThickness = l.wide ? 15 : l.compact ? 8 : 10;
+    const cx = x + tw / 2;
+    const cy = y + th / 2;
+    const depth = Math.min(tw, th);
+    const radius = depth * (l.wide ? 0.5 : l.compact ? 0.31 : 0.21);
+    const rim = depth * (l.wide ? 0.068 : 0.052);
+    const wood = rim * 0.28;
 
-    // Grounded contact shadow beneath the table.
-    ctx.save();
-    roundRectPath(ctx, x + 2, y + (l.wide ? 12 : 7), tw - 4, th, outerRadius);
-    ctx.fillStyle = theme.dark ? 'rgba(0, 0, 0, 0.52)' : 'rgba(18, 34, 28, 0.22)';
-    ctx.filter = `blur(${l.wide ? 16 : 9}px)`;
-    ctx.fill();
-    ctx.restore();
+    return makeSprite(w, h, ctx => {
+      const contour = (inset: number) => {
+        ctx.beginPath();
+        ctx.roundRect(x + inset, y + inset, tw - inset * 2, th - inset * 2, Math.max(0, radius - inset));
+      };
+      const edge = (inset: number, color: string | CanvasGradient, width: number) => {
+        contour(inset);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      };
+      const background = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(tw, th) * 0.62);
+      background.addColorStop(0, theme.bgInner);
+      background.addColorStop(1, theme.bg);
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, w, h);
 
-    // 3. Outer burnished hardwood rim.
-    roundRectPath(ctx, x, y, tw, th, outerRadius);
-    const woodGrad = ctx.createLinearGradient(x, y, x, y + th);
-    woodGrad.addColorStop(0, theme.woodHighlight);
-    woodGrad.addColorStop(0.28, theme.woodMid);
-    woodGrad.addColorStop(0.76, theme.woodOuter);
-    woodGrad.addColorStop(1, shade(theme.woodOuter, -0.22));
-    ctx.fillStyle = woodGrad;
-    ctx.fill();
-    ctx.strokeStyle = withAlpha('#ffffff', theme.dark ? 0.14 : 0.28);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // 4. Padded stitched leather armrest rail.
-    const rx = x + woodThickness;
-    const ry = y + woodThickness;
-    const rw = tw - woodThickness * 2;
-    const rh = th - woodThickness * 2;
-    const railRadius = Math.max(12, outerRadius - woodThickness);
-    roundRectPath(ctx, rx, ry, rw, rh, railRadius);
-    const railGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh);
-    railGrad.addColorStop(0, theme.railHighlight);
-    railGrad.addColorStop(0.22, theme.railMid);
-    railGrad.addColorStop(0.82, theme.railOuter);
-    railGrad.addColorStop(1, shade(theme.railOuter, -0.25));
-    ctx.fillStyle = railGrad;
-    ctx.fill();
-
-    // Delicate saddle-stitch seam around the crest of the leather bolster.
-    ctx.save();
-    const stitchInset = railThickness * 0.45;
-    roundRectPath(ctx, rx + stitchInset, ry + stitchInset, rw - stitchInset * 2, rh - stitchInset * 2, Math.max(8, railRadius - stitchInset));
-    ctx.strokeStyle = theme.railStitch;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-    ctx.restore();
-
-    // 5. Recessed woven baize felt well.
-    const fx = rx + railThickness;
-    const fy = ry + railThickness;
-    const fw = Math.max(40, rw - railThickness * 2);
-    const fh = Math.max(40, rh - railThickness * 2);
-    const feltRadius = Math.max(8, railRadius - railThickness);
-
-    ctx.save();
-    roundRectPath(ctx, fx, fy, fw, fh, feltRadius);
-    ctx.clip();
-
-    // Overhead spotlight gradient across the baize.
-    const fcx = fx + fw / 2;
-    const fcy = fy + fh * 0.44;
-    const feltGrad = ctx.createRadialGradient(fcx, fcy, Math.min(fw, fh) * 0.08, fcx, fcy, Math.max(fw, fh) * 0.72);
-    feltGrad.addColorStop(0, theme.feltCenter);
-    feltGrad.addColorStop(0.56, theme.felt);
-    feltGrad.addColorStop(1, theme.feltEdge);
-    ctx.fillStyle = feltGrad;
-    ctx.fillRect(fx, fy, fw, fh);
-
-    // Subtle procedural woven cloth texture.
-    const weave = this.ensureWeavePattern(ctx);
-    if (weave) {
-      ctx.fillStyle = weave;
-      ctx.fillRect(fx, fy, fw, fh);
-    }
-
-    // Inner rail lip shadow cast onto the felt perimeter.
-    ctx.save();
-    roundRectPath(ctx, fx - 4, fy - 4, fw + 8, fh + 8, feltRadius + 4);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.46)';
-    ctx.lineWidth = l.wide ? 18 : 11;
-    ctx.filter = `blur(${l.wide ? 8 : 5}px)`;
-    ctx.stroke();
-    ctx.restore();
-
-    // 6. Inlaid champagne-brass betting track oval & quiet salon emblem watermark.
-    const trackInsetX = l.wide ? 30 : l.compact ? 14 : 18;
-    const trackInsetY = l.wide ? 24 : l.compact ? 12 : 16;
-    if (fw > trackInsetX * 2 + 40 && fh > trackInsetY * 2 + 40) {
-      const tx = fx + trackInsetX;
-      const ty = fy + trackInsetY;
-      const ttw = fw - trackInsetX * 2;
-      const tth = fh - trackInsetY * 2;
-      const tr = Math.max(8, feltRadius - Math.min(trackInsetX, trackInsetY));
-
-      roundRectPath(ctx, tx, ty, ttw, tth, tr);
-      ctx.strokeStyle = theme.inlayLine;
-      ctx.lineWidth = 1.25;
+      // Satin chevrons in the surround. Draw once, including the large soft contact shadow.
+      ctx.save();
+      ctx.strokeStyle = theme.dark ? 'rgba(237,202,143,0.02)' : 'rgba(95,68,34,0.025)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = -h; i < w / 2 + h; i += 14) {
+        ctx.moveTo(i, 0); ctx.lineTo(i - cy, cy); ctx.lineTo(i, cy * 2);
+        ctx.moveTo(w - i, 0); ctx.lineTo(w - i + cy, cy); ctx.lineTo(w - i, cy * 2);
+      }
       ctx.stroke();
+      ctx.restore();
 
-      roundRectPath(ctx, tx + 3.5, ty + 3.5, ttw - 7, tth - 7, Math.max(6, tr - 3.5));
-      ctx.strokeStyle = withAlpha(theme.gold, theme.dark ? 0.11 : 0.14);
-      ctx.lineWidth = 0.75;
-      ctx.stroke();
-    }
+      contour(0);
+      ctx.save();
+      ctx.shadowColor = theme.dark ? '#000' : '#2d1c0b82';
+      ctx.shadowBlur = rim * scale;
+      ctx.shadowOffsetY = rim * 0.35 * scale;
+      ctx.fillStyle = '#160e0b';
+      ctx.fill();
+      ctx.restore();
 
-    // Subtle center felt embossed crest (spade watermark behind community lane).
-    if (!l.compact) {
-      drawSuitGlyph(ctx, 3, fcx, l.board.y + l.board.h * 0.52, Math.min(fw, fh) * 0.24, theme.watermark);
-    }
+      // Separate highlights along the lacquered wood and the chamfered brass fillet.
+      const metal = ctx.createLinearGradient(x, y, x + tw, y + th * 0.12);
+      for (const [position, color] of [
+        [0, '#a8864b'], [0.09, '#fff1c4'], [0.26, '#9e6b31'], [0.41, '#f3d298'],
+        [0.52, '#9f7448'], [0.74, '#e5c38d'], [0.9, '#916638'], [1, '#ffedb4'],
+      ] as const) metal.addColorStop(position, color);
+      const walnut = ctx.createLinearGradient(0, y, 0, y + th);
+      walnut.addColorStop(0, theme.woodHighlight);
+      walnut.addColorStop(0.45, theme.woodMid);
+      walnut.addColorStop(0.9, theme.woodOuter);
+      walnut.addColorStop(1, theme.woodMid);
+      ctx.fillStyle = walnut;
+      ctx.fill();
+      edge(0.5, '#ffdb9a63', 1);
+      edge(wood * 0.42, '#1d0c0470', wood * 0.3);
+      edge(wood * 0.77, metal, Math.max(0.7, wood * 0.14));
 
-    ctx.restore();
+      // Successive contours model the curved cross-section of the padded rail.
+      contour(wood);
+      ctx.fillStyle = theme.railOuter;
+      ctx.fill();
+      const leather = ctx.createLinearGradient(0, y, 0, y + th);
+      leather.addColorStop(0, theme.railHighlight);
+      leather.addColorStop(0.46, theme.railMid);
+      leather.addColorStop(0.8, theme.railHighlight);
+      leather.addColorStop(1, theme.railMid);
+      for (let i = 0; i < 18; i++) {
+        const t = (i + 0.5) / 18;
+        ctx.globalAlpha = Math.sin(Math.PI * t) ** 1.6;
+        edge(wood + (rim - wood) * t, leather, (rim - wood) / 18 + 0.8);
+      }
+      ctx.globalAlpha = 1;
+      edge(wood + 1, '#090606bb', 1.6);
+      edge(rim * 0.5, '#fff1cd21', 1);
+      ctx.setLineDash([Math.max(2, rim * 0.13), Math.max(2, rim * 0.09)]);
+      edge(rim * 0.76, theme.railStitch, 1);
+      ctx.setLineDash([]);
+      edge(rim - 1, metal, 1.7);
 
-    // Crisp rim highlight separating leather bolster from felt well.
-    roundRectPath(ctx, fx, fy, fw, fh, feltRadius);
-    ctx.strokeStyle = withAlpha(theme.gold, theme.dark ? 0.22 : 0.28);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // 7. Discreet physical card shoe / deck stack on wide tables (positioned beside the pot, clear of seats & bets).
-    if (l.wide) {
-      this.drawDeckShoe(ctx, l.deckAnchor.x, l.deckAnchor.y, 26, 36, theme);
-    }
-
-    return canvas;
+      ctx.save();
+      contour(rim);
+      ctx.clip();
+      // Project the light pool into the actual felt aspect ratio, including portrait tables.
+      ctx.save();
+      ctx.translate(cx, cy - th * 0.05);
+      ctx.scale(tw * 0.55, th * 0.58);
+      const felt = ctx.createRadialGradient(-0.07, -0.08, 0, 0, 0, 1.06);
+      felt.addColorStop(0, theme.feltCenter);
+      felt.addColorStop(0.60, theme.felt);
+      felt.addColorStop(1, theme.feltEdge);
+      ctx.fillStyle = felt;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+      const weave = this.ensureWeavePattern(ctx);
+      if (weave) {
+        ctx.fillStyle = weave;
+        ctx.fillRect(x, y, tw, th);
+      }
+      // Recessed lip, then an inset rule with diamond sights.
+      for (let i = 0; i < 24; i++) {
+        ctx.globalAlpha = 0.08 * (1 - i / 24);
+        edge(rim, '#05070a', rim * (i + 1) / 12);
+      }
+      ctx.globalAlpha = 1;
+      const track = rim + depth * (l.wide ? 0.057 : 0.039);
+      edge(track, theme.inlayLine, 1.25);
+      edge(track + 4, withAlpha(theme.gold, 0.14), 1);
+      if (l.wide) {
+        for (const dx of [-0.22, 0.22]) {
+          for (const dy of [-1, 1]) {
+            const sx = cx + dx * tw;
+            const sy = cy + dy * (th / 2 - track - 2);
+            drawSuitGlyph(ctx, 1, sx, sy, rim * 0.42, theme.inlayAccent);
+          }
+        }
+        this.drawDeckShoe(ctx, l.deckAnchor.x, l.deckAnchor.y, l.potHeight * 0.69, l.potHeight * 0.96, theme);
+      }
+      ctx.restore();
+    }, scale);
   }
 
   private drawDeckShoe(ctx: CanvasRenderingContext2D, cx: number, cy: number, cw: number, ch: number, theme: PokerPalette): void {
@@ -509,16 +479,16 @@ export class PokerRenderer {
   /** Renders a live seat street bet on the felt (chip stack + crisp pill value). */
   drawStreetBet(ctx: CanvasRenderingContext2D, anchor: PokerPoint, amount: number, theme: PokerPalette, compact: boolean): void {
     if (amount <= 0) return;
-    const scale = compact ? 0.66 : 0.78;
-    const chipOffset = compact ? -14 : -18;
+    const scale = compact ? 0.78 : 1.25;
+    const chipOffset = compact ? -14 : -24;
     this.drawChipStack(ctx, anchor.x + chipOffset, anchor.y + 1, amount, scale, 2);
 
     const text = String(amount);
     ctx.save();
-    ctx.font = `600 ${compact ? 10 : 11}px system-ui, -apple-system, sans-serif`;
+    ctx.font = `600 ${compact ? 11 : 15}px system-ui, -apple-system, sans-serif`;
     const tw = ctx.measureText(text).width;
     const pw = Math.max(26, tw + 12);
-    const ph = compact ? 16 : 18;
+    const ph = compact ? 18 : 25;
     const px = anchor.x + (compact ? -2 : 0);
     const py = anchor.y - ph / 2;
     roundRectPath(ctx, px, py, pw, ph, ph / 2);
@@ -682,12 +652,15 @@ export class PokerRenderer {
     dim: boolean,
   ): void {
     ctx.save();
-    if (dim) ctx.globalAlpha *= 0.42;
+
 
     const r = Math.max(4, Math.min(8, w * 0.12));
 
     // Soft grounded felt contact shadow (cheap offset rounded fill, no shadowBlur storm).
-    roundRectPath(ctx, x + 1.5, y + 2.6, w, h, r);
+    roundRectPath(ctx, x + h * 0.016, y + h * 0.045, w, h, r);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    ctx.fill();
+    roundRectPath(ctx, x, y + h * 0.024, w, h, r);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
     ctx.fill();
 
@@ -722,70 +695,55 @@ export class PokerRenderer {
     const suit = card.suit as Suit;
     const color = theme.suits[suit] ?? theme.black;
     const rankStr = rankLabel(card.rank);
-    const small = h <= 52;
-
-    if (small) {
-      // Compact opponent / small landscape card: ultra-legible rank + crisp suit vector.
-      const fontSize = Math.max(11, Math.round(h * 0.34));
-      ctx.fillStyle = color;
-      ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(rankStr, x + w * 0.5, y + h * 0.44);
-      drawSuitGlyph(ctx, suit, x + w * 0.5, y + h * 0.73, Math.min(w, h) * 0.42, color);
+    // Compact cards use the whole face for the index. At table scale both
+    // corners are readable across the felt, with a larger upright index.
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (h < 78) {
+      ctx.font = `750 ${Math.max(11, Math.round(h * 0.39))}px system-ui, sans-serif`;
+      ctx.fillText(rankStr, x + w / 2, y + h * 0.285, w * 0.92);
+      drawSuitGlyph(ctx, suit, x + w / 2, y + h * 0.704, w * 0.53, color);
     } else {
-      // Full casino card with top-left index, bottom-right inverted index (when h >= 68), and bespoke center artwork.
-      const rankSize = Math.max(13, Math.min(19, Math.round(h * 0.215)));
-      const padX = Math.max(5.5, w * 0.12);
-      const padY = Math.max(14, h * 0.22);
-      const miniPipSize = Math.max(8, rankSize * 0.58);
-
-      // Top-left corner index
-      ctx.fillStyle = color;
-      ctx.font = `700 ${rankSize}px system-ui, -apple-system, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      const idxX = x + padX + (rankStr === '10' ? 6.5 : 3.5);
-      ctx.fillText(rankStr, idxX, y + padY);
-      drawSuitGlyph(ctx, suit, idxX, y + padY + miniPipSize * 0.78, miniPipSize, color);
-
-      // Bottom-right inverted corner index on generous cards
-      if (h >= 72) {
-        ctx.save();
-        ctx.translate(x + w - (idxX - x), y + h - padY + 4);
-        ctx.rotate(Math.PI);
-        ctx.fillStyle = color;
-        ctx.font = `700 ${Math.max(11, Math.round(rankSize * 0.84))}px system-ui, -apple-system, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText(rankStr, 0, 0);
-        drawSuitGlyph(ctx, suit, 0, miniPipSize * 0.72, miniPipSize * 0.82, color);
-        ctx.restore();
-      }
-
-      // Center artwork
-      const centerX = x + w * (h >= 72 ? 0.52 : 0.58);
-      const centerY = y + h * (h >= 72 ? 0.52 : 0.62);
-      if (card.rank >= 11 && card.rank <= 13 && h >= 64) {
-        drawCourtEmblem(ctx, card.rank, suit, x + w * 0.52, y + h * 0.53, w, h, color, theme.gold);
-      } else if (card.rank === 14) {
-        // Ornate Ace centerpiece with subtle gold inner ring
-        const aceSize = Math.min(w * 0.54, h * 0.36);
-        if (h >= 72) {
-          ctx.strokeStyle = withAlpha(theme.gold, 0.42);
-          ctx.lineWidth = 0.85;
+      const indexed = card.rank !== 14 && (h >= 96 || card.rank >= 11);
+      const drawIndex = (scale: number) => {
+        const height = h * scale;
+        const indexX = w * (indexed ? 0.128 : 0.197) * scale;
+        ctx.font = `750 ${Math.round(height * (indexed ? 0.201 : 0.247))}px system-ui, sans-serif`;
+        ctx.fillText(rankStr, indexX, height * (indexed ? 0.115 : 0.149), indexX * 1.69);
+        drawSuitGlyph(ctx, suit, indexX, height * (indexed ? 0.258 : 0.325), height * (indexed ? 0.111 : 0.129), color);
+      };
+      ctx.save();
+      ctx.translate(x, y);
+      drawIndex(1);
+      ctx.translate(w, h);
+      ctx.rotate(Math.PI);
+      drawIndex(indexed ? 0.86 : 0.77);
+      ctx.restore();
+      const centerX = x + w * 0.53;
+      const centerY = y + h * 0.52;
+      if (indexed && card.rank <= 10) {
+        drawPips(ctx, card.rank, suit, x, y, w, h, color);
+      } else if (indexed && this.court?.complete && this.court.naturalWidth) {
+        drawCourt(ctx, this.court, card.rank, x, y, w, h);
+      } else {
+        if (card.rank === 14) {
+          ctx.strokeStyle = '#bf934b99';
+          ctx.lineWidth = Math.max(1, h * 0.008);
           ctx.beginPath();
-          ctx.arc(centerX, centerY, aceSize * 0.72, 0, Math.PI * 2);
+          ctx.ellipse(centerX, centerY, w * 0.284, h * 0.24, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        drawSuitGlyph(ctx, suit, centerX, centerY, aceSize, color);
-      } else {
-        // Sculpted centerpiece suit emblem
-        const pipSize = Math.min(w * 0.48, h * 0.33);
-        drawSuitGlyph(ctx, suit, centerX, centerY, pipSize, color);
+        drawSuitGlyph(ctx, suit, centerX, centerY, w * 0.518, color);
       }
     }
 
+    // Shade the stock itself. Alpha on the whole card would show the rail through the paper.
+    if (dim) {
+      roundRectPath(ctx, x, y, w, h, r);
+      ctx.fillStyle = '#07162257';
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -830,8 +788,67 @@ export class PokerRenderer {
     ctx.restore();
   }
 
+  fitText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, color: string, width: number): void {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = color;
+    ctx.font = `650 ${Math.round(size)}px system-ui, sans-serif`;
+    const measured = ctx.measureText(text).width;
+    if (measured > width) ctx.font = `650 ${Math.max(10, Math.floor(size * width / measured))}px system-ui, sans-serif`;
+    ctx.fillText(text, x, baseline, width);
+  }
+
+  drawPlaque(ctx: CanvasRenderingContext2D, box: PokerRect, active: boolean, selected: boolean) {
+    const { x, y, w, h } = box;
+    const r = Math.min(h * 0.32, w * 0.16);
+    roundRectPath(ctx, x, y + h * 0.055, w, h, r);
+    ctx.fillStyle = 'rgba(0,0,0,.36)';
+    ctx.fill();
+    const enamel = ctx.createLinearGradient(x, y, x, y + h);
+    enamel.addColorStop(0, selected ? '#524027' : active ? '#173d39' : '#233038');
+    enamel.addColorStop(1, '#091117');
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.fillStyle = enamel;
+    ctx.fill();
+    ctx.lineWidth = active || selected ? 2 : 1;
+    ctx.strokeStyle = selected ? '#fbd481' : active ? '#6deccf' : '#c3a574bd';
+    ctx.stroke();
+  }
+
+  drawSeat(ctx: CanvasRenderingContext2D, box: PokerRect, persona: AiPersona, label: string, stack: number,
+    active: boolean, selected: boolean, dim: boolean, emphasis: number) {
+    const { x, y, w, h } = box;
+    const cy = y + h / 2;
+    ctx.save();
+    // On a small screen a long settlement delta can use the full nameplate.
+    ctx.font = '650 11px system-ui, sans-serif';
+    const space = w - ctx.measureText(label).width - 6;
+    const diameter = w >= 92 && h >= 32 && space >= 32 ? Math.min(w * 0.434, h * 1.14, space) : 0;
+    const indent = diameter * 0.95;
+    const middle = x + (w + indent) / 2;
+    if (dim) ctx.globalAlpha = 0.9;
+    this.drawPlaque(ctx, { x: x + indent / 2, y, w: w - indent / 2, h }, active, selected);
+    if (diameter) {
+      this.drawAvatarMedallion(ctx, x + diameter / 2, cy, diameter / 2, persona, active, dim);
+    }
+    const color = dim ? '#cad3d3' : selected ? '#ffd476' : '#fff7ea';
+    const size = Math.max(11, Math.min(26, h * 0.25));
+    this.fitText(ctx, label, middle, y + h * 0.385, size, color, w - indent - (w < 110 ? 4 : 12));
+    const amountSize = Math.max(14, Math.min(44, h * 0.377));
+    ctx.font = `750 ${Math.round(amountSize)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = dim ? '#c0c6c7' : '#ffe1a0';
+    ctx.fillText(String(stack), middle, y + h * 0.846);
+    if (active) {
+      const length = w * (0.26 + 0.14 * (1 - emphasis));
+      ctx.fillStyle = '#82ffe1';
+      ctx.fillRect(middle - length / 2, y + h - 1, length, 3);
+    }
+    ctx.restore();
+  }
+
   /** Draws a refined persona avatar medallion inside an opponent plaque. */
-  drawAvatarMedallion(
+  private drawAvatarMedallion(
     ctx: CanvasRenderingContext2D,
     cx: number,
     cy: number,
@@ -839,10 +856,9 @@ export class PokerRenderer {
     persona: AiPersona,
     active: boolean,
     dim: boolean,
-    theme: PokerPalette,
   ): void {
     ctx.save();
-    if (dim) ctx.globalAlpha = 0.45;
+    if (dim) ctx.globalAlpha = 0.70;
     // Outer ring
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -852,11 +868,21 @@ export class PokerRenderer {
     ctx.fillStyle = g;
     ctx.fill();
 
-    ctx.strokeStyle = active ? theme.primary : withAlpha(persona.accent, 0.85);
-    ctx.lineWidth = active ? 2 : 1.25;
+    ctx.strokeStyle = active ? '#65efcf' : withAlpha(persona.accent, 0.95);
+    ctx.lineWidth = Math.max(3, radius * (active ? 0.19 : 0.12));
     ctx.stroke();
 
-    // Crisp initial monogram
+    const image = this.portraits;
+    if (image?.complete && image.naturalWidth) {
+      const sw = image.naturalWidth / 3;
+      ctx.clip();
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, (persona.seat - 1) * sw, 0, sw, image.naturalHeight,
+        cx - radius, cy - radius, radius * 2, radius * 2);
+      ctx.restore();
+      return;
+    }
+    // Initials remain usable while artwork decodes or if the asset is unavailable.
     ctx.fillStyle = '#faf7f0';
     ctx.font = `700 ${Math.round(radius * 0.96)}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
@@ -865,55 +891,44 @@ export class PokerRenderer {
     ctx.restore();
   }
 
-  /** Draws the sculpted center pot pill + physical clay chip cluster above the community cards. */
   drawPotDisplay(
-    ctx: CanvasRenderingContext2D,
-    anchor: PokerPoint,
-    pot: number,
-    sidePotCount: number,
-    zh: boolean,
-    theme: PokerPalette,
-    compact: boolean,
-    pulse: number,
+    ctx: CanvasRenderingContext2D, anchor: PokerPoint, pot: number,
+    count: number, zh: boolean, height: number, pulse: number,
   ): void {
-    const scale = 1 + pulse * 0.055;
-    const potText = `${zh ? '底池' : 'Pot'}  ${pot}`;
-    const subText = sidePotCount > 1 ? (zh ? `含 ${sidePotCount - 1} 边池` : `${sidePotCount} pots`) : '';
-
     ctx.save();
     ctx.translate(anchor.x, anchor.y);
+    const scale = 1 + pulse * 0.045;
     ctx.scale(scale, scale);
-
-    ctx.font = `700 ${compact ? 12.5 : 16}px system-ui, -apple-system, sans-serif`;
-    const labelW = ctx.measureText(potText).width;
-    const hasChips = pot > 0;
-    const chipSpace = hasChips ? (compact ? 28 : 40) : 0;
-    const pw = Math.max(compact ? 88 : 124, labelW + chipSpace + 22);
-    const ph = compact ? 22 : 30;
-
-    // Grounded velvet-glass pot pill
-    roundRectPath(ctx, -pw / 2, -ph / 2, pw, ph, ph / 2);
-    ctx.fillStyle = theme.dark ? 'rgba(8, 17, 14, 0.82)' : 'rgba(11, 30, 23, 0.82)';
+    const label = count > 1 ? (zh ? `${count} 个底池` : `${count} pots`) : (zh ? '底池' : 'Pot');
+    const fontSize = Math.max(11, height * 0.39);
+    const valueSize = Math.max(14, height * 0.67);
+    const labelFont = `600 ${fontSize}px system-ui, sans-serif`;
+    const valueFont = `750 ${valueSize}px system-ui, sans-serif`;
+    ctx.font = labelFont;
+    const labelW = ctx.measureText(label).width;
+    ctx.font = valueFont;
+    const valueW = ctx.measureText(String(pot)).width;
+    const chipW = height * 1.35;
+    const gap = height * 0.24;
+    const w = chipW + labelW + valueW + gap * 4.8;
+    const half = w / 2;
+    roundRectPath(ctx, -half, -height / 2, w, height, height / 2);
+    const ink = ctx.createLinearGradient(0, -height / 2, 0, height / 2);
+    ink.addColorStop(0, 'rgba(3,10,15,0.78)');
+    ink.addColorStop(1, 'rgba(3,10,15,0.49)');
+    ctx.fillStyle = ink;
     ctx.fill();
-    ctx.strokeStyle = withAlpha(theme.gold, 0.52);
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#eec27a6e';
     ctx.stroke();
-
-    if (hasChips) {
-      this.drawChipStack(ctx, -pw / 2 + (compact ? 18 : 24), 2, pot, compact ? 0.58 : 0.72, 2);
-    }
-
-    ctx.fillStyle = '#f8f3e3';
-    ctx.textAlign = hasChips ? 'left' : 'center';
+    this.drawChipStack(ctx, -half + gap + chipW / 2, height * 0.09, pot, height / 30, 2);
     ctx.textBaseline = 'middle';
-    ctx.fillText(potText, hasChips ? -pw / 2 + chipSpace + 4 : 0, 0.5);
-
-    if (subText) {
-      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = theme.gold;
-      ctx.textAlign = 'center';
-      ctx.fillText(subText, 0, ph / 2 + 9);
-    }
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffe1a1';
+    ctx.fillText(String(pot), half - gap * 1.6, 0);
+    ctx.font = labelFont;
+    ctx.fillStyle = '#f9f2df';
+    ctx.fillText(label, half - valueW - gap * 2.6, 0);
     ctx.restore();
   }
 

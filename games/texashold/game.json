@@ -6,8 +6,8 @@
   "cover": { "src": "cover.webp", "width": 640, "height": 400 },
   "name": "Texas Hold'em",
   "nameZh": "德州扑克",
-  "desc": "Luxury four-seat No-Limit Hold’em with distinct AI personas, precision bet sizing, chip stacks and foley audio.",
-  "descZh": "高质感四人无限注德州扑克，含个性 AI 对手、自由加注尺度、筹码堆与牌桌拟真音效。",
+  "desc": "Read three distinct opponents, size your bets and play up to ten hands of No-Limit Hold’em.",
+  "descZh": "四人无限注德州扑克。与三位风格各异的对手同桌，自由调节下注额，十手决胜。",
   "canvasSize": { "width": 440, "height": 520 },
   "controls": {
     "keyboard": [
@@ -17,7 +17,7 @@
     ],
     "touch": [
       { "icon": "tap", "action": "Tap Fold / Call / Raise / All-in buttons", "actionZh": "点击弃牌 / 跟注 / 加注 / 全下按钮" },
-      { "icon": "tap", "action": "Use quick presets or the slider to size raises", "actionZh": "使用快捷底池按钮或滑块调节加注额" },
+      { "icon": "tap", "action": "Set the amount with presets or the slider. On short screens, tap the sliders icon.", "actionZh": "用预设或滑块调节金额。小屏可点右侧的调节图标展开。" },
       { "icon": "tap", "action": "All-in requires a separate confirmation", "actionZh": "全下需要再次确认，可点击取消" }
     ],
     "sections": [{
