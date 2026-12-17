@@ -6,27 +6,30 @@
   "cover": { "src": "cover.webp", "width": 640, "height": 400 },
   "name": "Texas Hold'em",
   "nameZh": "德州扑克",
-  "desc": "Four-player Hold’em with betting rounds, AI opponents, and showdown scoring.",
-  "descZh": "四人德州扑克,含下注轮、AI 对手与摊牌结算。",
+  "desc": "Luxury four-seat No-Limit Hold’em with distinct AI personas, precision bet sizing, chip stacks and foley audio.",
+  "descZh": "高质感四人无限注德州扑克，含个性 AI 对手、自由加注尺度、筹码堆与牌桌拟真音效。",
   "canvasSize": { "width": 440, "height": 520 },
   "controls": {
     "keyboard": [
       { "keys": ["F"], "action": "Fold", "actionZh": "弃牌" },
       { "keys": ["C"], "action": "Call / Check", "actionZh": "跟注 / 过牌" },
-      { "keys": ["R"], "action": "Raise", "actionZh": "加注" }
+      { "keys": ["R"], "action": "Bet / Raise", "actionZh": "下注 / 加注" }
     ],
     "touch": [
       { "icon": "tap", "action": "Tap Fold / Call / Raise / All-in buttons", "actionZh": "点击弃牌 / 跟注 / 加注 / 全下按钮" },
-      { "icon": "tap", "action": "All-in requires a separate confirmation", "actionZh": "全下需要再次确认，可点击取消" },
-      { "icon": "tap", "action": "Inspect Hand details or tap Next hand after showdown", "actionZh": "摊牌后查看结算详情，或点击下一局" }
+      { "icon": "tap", "action": "Use quick presets or the slider to size raises", "actionZh": "使用快捷底池按钮或滑块调节加注额" },
+      { "icon": "tap", "action": "All-in requires a separate confirmation", "actionZh": "全下需要再次确认，可点击取消" }
     ],
     "sections": [{
       "id": "more", "title": "More actions", "titleZh": "更多操作",
       "keyboard": [
+        { "keys": ["↑", "↓"], "action": "Adjust raise size (or [ / ])", "actionZh": "微调加注金额（也可用 [ / ]）" },
         { "keys": ["A", "Enter"], "action": "Prepare all-in, then Enter to confirm", "actionZh": "准备全下，再按回车确认" },
-        { "keys": ["Escape"], "action": "Cancel all-in / close hand details", "actionZh": "取消全下 / 收起结算详情" },
-        { "keys": ["Space", "Enter"], "action": "Next hand / restart", "actionZh": "进入下一局 / 重开" },
-        { "keys": ["Tab"], "action": "Focus an action; Enter to confirm", "actionZh": "选择操作，回车确认" }
+        { "keys": ["Escape"], "action": "Cancel all-in / close sizing or details", "actionZh": "取消全下 / 收起调注或详情" },
+        { "keys": ["Space", "Enter"], "action": "Next hand / restart", "actionZh": "进入下一局 / 重开" }
+      ],
+      "notes": [
+        { "text": "Switch table felt style, 4-color deck, live hand hints, pace and table sounds in the game menu.", "textZh": "可在游戏菜单切换桌布配色、四色花色牌、牌力提示、节奏与牌桌音效。", "audience": "all" }
       ]
     }]
   }
