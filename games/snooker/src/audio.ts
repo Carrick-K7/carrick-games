@@ -13,6 +13,9 @@ const samples: Sample[] = Object.values(soundSamples).flat();
 // CC0 table recordings, decoded once. See public/audio/CREDITS.md.
 export class TableAudio {
   enabled = true;
+  venue: 'masters' | 'club' = 'masters';
+  private noise?: AudioBuffer;
+  private rolling?: { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode };
   private context: AudioContext | null = null;
   private output: DynamicsCompressorNode | null = null;
   private loading: Promise<void> | null = null;
@@ -80,7 +83,41 @@ export class TableAudio {
     }
   }
 
-  private emit(type: Sound, speed: number, key: string) {
+  private bedNoise(ctx: AudioContext) {
+    if (!this.noise) {
+      const sound = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = sound.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      this.noise = sound;
+    }
+    return this.noise;
+  }
+  roll(speed: number, position: number) {
+    const ctx = this.context;
+    if (!ctx || !this.enabled || !this.output || ctx.state !== 'running' || speed < 0.04) {
+      this.rolling?.source.stop();
+      this.rolling = undefined;
+      return;
+    }
+    if (!this.rolling) {
+      const source = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner();
+      source.buffer = this.bedNoise(ctx);
+      source.loop = true;
+      gain.gain.value = 0;
+      filter.type = 'lowpass';
+      source.connect(filter).connect(gain).connect(pan).connect(this.output);
+      source.start();
+      this.rolling = { source, gain, pan, filter };
+    }
+    const { gain, pan, filter } = this.rolling;
+    filter.frequency.setTargetAtTime(95 + Math.min(4, speed) * 125, ctx.currentTime, 0.04);
+    pan.pan.setTargetAtTime(position * 0.75, ctx.currentTime, 0.04);
+    gain.gain.setTargetAtTime(0.044 * Math.min(1, speed / 2.5), ctx.currentTime, 0.05);
+  }
+  private emit(type: Sound, speed: number, key: string, position: number) {
     const variants = soundSamples[type],
       variation = this.variations.get(type) ?? 0;
     const ctx = this.context;
@@ -125,24 +162,57 @@ export class TableAudio {
       source.playbackRate.value = 1;
       const gain = ctx.createGain();
       gain.gain.value = volume * layer.weight;
-      source.connect(gain).connect(this.output);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = position * 0.8;
+      source.connect(gain).connect(pan).connect(this.output);
+      // First wall reflection. A larger, upholstered arena has a later,
+      // softer return than the timber room.
+      const delay = ctx.createDelay(0.1),
+        reflection = ctx.createGain();
+      delay.delayTime.value = this.venue === 'club' ? 0.024 : 0.051;
+      reflection.gain.value = this.venue === 'club' ? 0.16 : 0.09;
+      pan.connect(delay).connect(reflection).connect(this.output);
       this.voices.add(source);
       source.onended = () => {
         this.voices.delete(source);
         source.disconnect();
         gain.disconnect();
+        pan.disconnect();
+        delay.disconnect();
+        reflection.disconnect();
       };
       source.start(t);
+      if (type === 'pot') {
+        const net = ctx.createBufferSource(),
+          env = ctx.createGain(),
+          filter = ctx.createBiquadFilter();
+        net.buffer = this.bedNoise(ctx);
+        filter.type = 'bandpass';
+        filter.frequency.value = 1150;
+        env.gain.setValueAtTime(0.06, t + 0.08);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 0.33);
+        net.connect(filter).connect(env).connect(pan);
+        this.voices.add(net);
+        net.onended = () => {
+          this.voices.delete(net);
+          net.disconnect();
+          filter.disconnect();
+          env.disconnect();
+        };
+        net.start(t + 0.08, 0, 0.25);
+      }
     }
   }
 
-  play(e: PhysicsEvent) {
-    this.emit(e.type, e.speed, `${e.type}:${Math.min(e.a, e.b ?? e.a)}:${Math.max(e.a, e.b ?? e.a)}`);
+  play(e: PhysicsEvent, position: number) {
+    this.emit(e.type, e.speed, `${e.type}:${Math.min(e.a, e.b ?? e.a)}:${Math.max(e.a, e.b ?? e.a)}`, position);
   }
-  strike(power: number) {
-    this.emit('cue', powerToSpeed(power), 'cue');
+  strike(power: number, position: number) {
+    this.emit('cue', powerToSpeed(power), 'cue', position);
   }
   silence() {
+    this.rolling?.source.stop();
+    this.rolling = undefined;
     for (const voice of this.voices) voice.stop();
     this.voices.clear();
   }

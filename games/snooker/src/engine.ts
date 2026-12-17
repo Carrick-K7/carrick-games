@@ -1,496 +1,43 @@
-// All distances are metres. Ball centres and cushion geometry are shared by
-// the physics, the plan view, the 3D view, aiming and the computer player.
-export const W = 3.569,
-  H = 1.778,
-  R = 0.02625,
-  BAULK = 0.737,
-  DR = 0.292;
-export const DT = 1 / 240;
-export const MAX_GUIDE_LENGTH = 500;
-export const GUIDE_PRESETS = [
-  { label: '无', value: 0 },
-  { label: '短', value: 35 },
-  { label: '长', value: 100 },
-  { label: '超长', value: MAX_GUIDE_LENGTH },
-] as const;
-export function guidePreset(value: number) {
-  const length = Number.isFinite(value) ? value : 100;
-  return GUIDE_PRESETS.reduce(
-    (best, p) => (Math.abs(p.value - length) < Math.abs(best.value - length) ? p : best),
-    GUIDE_PRESETS[0] as (typeof GUIDE_PRESETS)[number],
-  );
-}
-export function nextGuideLength(value: number) {
-  return GUIDE_PRESETS[(GUIDE_PRESETS.indexOf(guidePreset(value)) + 1) % GUIDE_PRESETS.length].value;
-}
-export type Vec = { x: number; y: number };
-export type Mode = 'ai' | 'practice';
-export type Difficulty = 'easy' | 'club' | 'expert';
-export type Phase = 'red' | 'colour' | 'clear';
-export type Status = 'ready' | 'moving' | 'thinking' | 'decision' | 'over';
-export type Ball = Vec & {
-  id: number;
-  value: number;
-  vx: number;
-  vy: number;
-  rx: number;
-  ry: number;
-  side: number;
-  active: boolean;
-  sunkAt: number;
-  pocket: number;
-};
-export const NAMES: Record<number, string> = {
-  0: '白球',
-  1: '红球',
-  2: '黄球',
-  3: '绿球',
-  4: '棕球',
-  5: '蓝球',
-  6: '粉球',
-  7: '黑球',
-};
-export const COLOURS: Record<number, string> = {
-  0: '#f5f1df',
-  1: '#bd1023',
-  2: '#edc227',
-  3: '#125c2e',
-  4: '#754022',
-  5: '#125bb3',
-  6: '#e889a6',
-  7: '#101214',
-};
-export const SPOTS: Record<number, Vec> = {
-  2: { x: BAULK, y: H / 2 + DR },
-  3: { x: BAULK, y: H / 2 - DR },
-  4: { x: BAULK, y: H / 2 },
-  5: { x: W / 2, y: H / 2 },
-  6: { x: W * 0.75, y: H / 2 },
-  7: { x: W - 0.324, y: H / 2 },
-};
-// The fall zone sits behind the rounded jaws. A visible well is larger than
-// the fall zone, and is partly covered by the cushions, as on a real table.
-// WPBSA pocket conformity is defined by templates; these are model dimensions.
-export const POCKETS = [
-  { x: -0.031, y: -0.031, r: 0.042, well: 0.055 },
-  { x: W / 2, y: -0.077, r: 0.041, well: 0.059 },
-  { x: W + 0.031, y: -0.031, r: 0.042, well: 0.055 },
-  { x: -0.031, y: H + 0.031, r: 0.042, well: 0.055 },
-  { x: W / 2, y: H + 0.077, r: 0.041, well: 0.059 },
-  { x: W + 0.031, y: H + 0.031, r: 0.042, well: 0.055 },
-];
-export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-export const length = (a: Vec) => Math.hypot(a.x, a.y);
-export const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y });
-export const add = (a: Vec, b: Vec): Vec => ({ x: a.x + b.x, y: a.y + b.y });
-export const mul = (a: Vec, n: number): Vec => ({ x: a.x * n, y: a.y * n });
-export const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y;
-export const unit = (a: Vec): Vec => mul(a, 1 / (length(a) || 1));
-export const distance = (a: Vec, b: Vec) => length(sub(a, b));
-const cloneBalls = (balls: Ball[]) => balls.map((b) => ({ ...b }));
+import {
+  W,
+  H,
+  R,
+  BAULK,
+  DR,
+  DT,
+  MAX_GUIDE_LENGTH,
+  POCKETS,
+  SPOTS,
+  NAMES,
+  cloneBalls,
+  rack,
+  clamp,
+  add,
+  mul,
+  unit,
+  dot,
+  sub,
+  distance,
+  length,
+  nearest,
+  pathClear,
+  validPosition,
+  inD,
+  raycast,
+  speedToPower,
+  type Ball,
+  type Vec,
+  type Mode,
+  type Phase,
+  type Difficulty,
+  type Status,
+} from './geometry';
+import { World, departureDirection } from './physics';
+import { cuePose } from './stroke';
+import { sealed, visible, visibleFromD } from './visibility';
+export * from './geometry';
+export { World, type PhysicsEvent } from './physics';
 
-// Rounded mouths with about 89 mm corner and 92 mm middle throats.
-// The old corner curve pinched to 69 mm behind an 89 mm entry. These are
-// game geometry dimensions, not a substitute for an approved pocket template.
-const longRail: Vec[] = [
-  { x: 0.07, y: 0 },
-  { x: W / 2 - 0.059, y: 0 },
-  { x: W / 2 - 0.053, y: -0.002 },
-  { x: W / 2 - 0.049, y: -0.009 },
-  { x: W / 2 - 0.046, y: -0.018 },
-  { x: W / 2 - 0.049, y: -0.03 },
-  { x: W / 2 - 0.061, y: -0.056 },
-  { x: W / 2 - 0.074, y: -0.107 },
-  { x: 0.003, y: -0.107 },
-  { x: 0.017, y: -0.064 },
-  { x: 0.03, y: -0.043 },
-  { x: 0.041, y: -0.026 },
-  { x: 0.052, y: -0.012 },
-  { x: 0.06, y: -0.003 },
-];
-// Generate end rails from the very same corner profile to keep all four
-// corner pockets symmetric when their jaw curvature changes.
-const cornerEnd = longRail.slice(8).map((p) => ({ x: p.y, y: p.x }));
-const shortRail: Vec[] = [
-  { x: 0, y: 0.07 },
-  { x: 0, y: H - 0.07 },
-  ...cornerEnd
-    .slice()
-    .reverse()
-    .map((p) => ({ x: p.x, y: H - p.y })),
-  ...cornerEnd,
-];
-export const CUSHIONS: Vec[][] = [
-  longRail,
-  longRail.map((p) => ({ x: W - p.x, y: p.y })),
-  longRail.map((p) => ({ x: p.x, y: H - p.y })),
-  longRail.map((p) => ({ x: W - p.x, y: H - p.y })),
-  shortRail,
-  shortRail.map((p) => ({ x: W - p.x, y: p.y })),
-];
-export const EDGES = CUSHIONS.flatMap((poly) =>
-  poly.map((a, i) => {
-    const b = poly[(i + 1) % poly.length],
-      along = sub(b, a),
-      len = length(along);
-    const tangent = mul(along, 1 / len);
-    return { a, b, len, tangent, n: { x: -tangent.y, y: tangent.x } };
-  }),
-);
-
-// Each cushion is a solid polygon. Use its nearest boundary once, instead of
-// independently bouncing against adjacent segments at a rounded jaw.
-const SOLID_CUSHIONS = CUSHIONS.map((poly) => ({
-  poly,
-  winding: Math.sign(
-    poly.reduce((sum, a, i) => {
-      const b = poly[(i + 1) % poly.length];
-      return sum + a.x * b.y - b.x * a.y;
-    }, 0),
-  ),
-  minX: Math.min(...poly.map((p) => p.x)) - R,
-  maxX: Math.max(...poly.map((p) => p.x)) + R,
-  minY: Math.min(...poly.map((p) => p.y)) - R,
-  maxY: Math.max(...poly.map((p) => p.y)) + R,
-}));
-
-export function newBall(id: number, value: number, p: Vec): Ball {
-  return { id, value, ...p, vx: 0, vy: 0, rx: 0, ry: 0, side: 0, active: true, sunkAt: -100, pocket: -1 };
-}
-export function rack(layout: 'standard' | 'line' | 'colours' = 'standard'): Ball[] {
-  const balls = [newBall(0, 0, { x: 0.58, y: H / 2 + 0.14 })];
-  for (let v = 2; v <= 7; v++) balls.push(newBall(v, v, SPOTS[v]));
-  let id = 8;
-  if (layout === 'standard')
-    for (let row = 0; row < 5; row++)
-      for (let n = 0; n <= row; n++)
-        balls.push(
-          newBall(id++, 1, {
-            x: SPOTS[6].x + R * 2 + 0.002 + row * R * Math.sqrt(3) * 1.002,
-            y: H / 2 + (n * 2 - row) * R * 1.002,
-          }),
-        );
-  if (layout === 'line')
-    for (let n = 0; n < 15; n++) balls.push(newBall(id++, 1, { x: W * 0.66, y: 0.18 + (n * (H - 0.36)) / 14 }));
-  return balls;
-}
-function nearest(p: Vec, a: Vec, b: Vec): Vec {
-  const v = sub(b, a),
-    t = clamp(dot(sub(p, a), v) / (dot(v, v) || 1), 0, 1);
-  return add(a, mul(v, t));
-}
-export function pathClear(a: Vec, b: Vec, balls: Ball[], exclude: number[] = [], padding = R * 2.01): boolean {
-  return !balls.some((o) => o.active && !exclude.includes(o.id) && distance(o, nearest(o, a, b)) < padding);
-}
-export function inD(p: Vec): boolean {
-  return p.x <= BAULK + 1e-7 && distance(p, { x: BAULK, y: H / 2 }) <= DR + 1e-7;
-}
-export function validPosition(p: Vec, balls: Ball[], id: number): boolean {
-  return (
-    p.x >= R &&
-    p.x <= W - R &&
-    p.y >= R &&
-    p.y <= H - R &&
-    !balls.some((b) => b.active && b.id !== id && distance(p, b) < 2 * R + 0.0001) &&
-    !POCKETS.some((k) => distance(p, k) < k.r + 0.004)
-  );
-}
-export type PhysicsEvent = { type: 'ball' | 'cushion' | 'pot'; speed: number; a: number; b?: number };
-export class World {
-  balls: Ball[];
-  time = 0;
-  first: number[] = [];
-  firstAt = -1;
-  potted: number[] = [];
-  off: number[] = [];
-  // The solver also runs thousands of times per candidate shot. Keep scratch
-  // space on the world so previews and AI never share live simulation state.
-  private previous = new Float64Array(44);
-  private altered = new Uint8Array(22);
-  onEvent?: (event: PhysicsEvent) => void;
-  constructor(balls: Ball[]) {
-    this.balls = balls;
-  }
-  resetEvents() {
-    this.first = [];
-    this.firstAt = -1;
-    this.potted = [];
-    this.off = [];
-  }
-  strike(angle: number, power: number, spin: Vec) {
-    this.resetEvents();
-    const cue = this.balls[0],
-      length = Math.max(1, Math.hypot(spin.x, spin.y));
-    const tipX = (spin.x / length) * 0.5,
-      tipY = (spin.y / length) * 0.5,
-      offset2 = tipX * tipX + tipY * tipY;
-    // Horizontal cue, solid sphere I=2mR²/5: Rω/v = 5h/(2R).
-    // The control's outer ring is a half-radius tip offset, not an extra
-    // angular-speed multiplier. A finite cue mass also reduces translation
-    // on off-centre hits (ball/cue mass ratio approximated as 0.32).
-    const speed = (powerToSpeed(power) * 1.32) / (1.32 + 2.5 * offset2),
-      dx = Math.cos(angle),
-      dy = Math.sin(angle);
-    cue.vx = dx * speed;
-    cue.vy = dy * speed;
-    cue.rx = dx * speed * 2.5 * tipY;
-    cue.ry = dy * speed * 2.5 * tipY;
-    cue.side = (-spin.x / length) * speed * 26;
-  }
-  tick(dt = DT) {
-    // Keep fast strokes from crossing a rounded jaw between collision checks.
-    let speedSquared = 0;
-    for (const b of this.balls) if (b.active) speedSquared = Math.max(speedSquared, b.vx * b.vx + b.vy * b.vy);
-    const speed = Math.sqrt(speedSquared);
-    const steps = Math.max(1, Math.ceil((speed * dt) / (R * 0.33)));
-    for (let n = 0; n < steps; n++) this.advance(dt / steps);
-  }
-  private advance(dt: number) {
-    this.time += dt;
-    if (this.balls.length > this.altered.length) {
-      this.previous = new Float64Array(this.balls.length * 2);
-      this.altered = new Uint8Array(this.balls.length);
-    }
-    const { previous, altered } = this;
-    altered.fill(0);
-    const sideDecay = Math.exp(-0.7 * dt);
-    for (let i = 0; i < this.balls.length; i++) {
-      const b = this.balls[i];
-      if (!b.active) continue;
-      previous[2 * i] = b.x;
-      previous[2 * i + 1] = b.y;
-      const resting = !b.vx && !b.vy && !b.rx && !b.ry && !b.side;
-      if (resting && b.x > R && b.x < W - R && b.y > R && b.y < H - R) continue;
-      const sx = b.vx - b.rx,
-        sy = b.vy - b.ry,
-        slip = Math.hypot(sx, sy);
-      if (slip > 0.006) {
-        const f = Math.min(1.75 * dt, slip / 3.5);
-        b.vx -= (sx / slip) * f;
-        b.vy -= (sy / slip) * f;
-        b.rx += (sx / slip) * f * 2.5;
-        b.ry += (sy / slip) * f * 2.5;
-      } else {
-        // Resolve the tiny remaining slip with the same friction impulse;
-        // snapping angular speed to translation can otherwise add energy.
-        b.vx = (2.5 * b.vx + b.rx) / 3.5;
-        b.vy = (2.5 * b.vy + b.ry) / 3.5;
-        const speed = Math.hypot(b.vx, b.vy),
-          newSpeed = Math.max(0, speed - 0.115 * dt);
-        const k = speed > 0.002 ? newSpeed / speed : 0;
-        b.vx *= k;
-        b.vy *= k;
-        b.rx = b.vx;
-        b.ry = b.vy;
-      }
-      b.side *= sideDecay;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (b.x > R && b.x < W - R && b.y > R && b.y < H - R) continue;
-      if (this.resolveCushions(b)) altered[i] = 1;
-      const pi = POCKETS.findIndex((p) => distance(b, p) < p.r);
-      if (pi >= 0) {
-        b.active = false;
-        b.sunkAt = this.time;
-        b.pocket = pi;
-        this.potted.push(b.id);
-        this.onEvent?.({ type: 'pot', speed: Math.hypot(b.vx, b.vy), a: b.id });
-        b.vx = b.vy = b.rx = b.ry = b.side = 0;
-        continue;
-      }
-      if (b.x < -0.19 || b.x > W + 0.19 || b.y < -0.19 || b.y > H + 0.19) {
-        b.active = false;
-        b.sunkAt = this.time;
-        this.off.push(b.id);
-        b.vx = b.vy = b.rx = b.ry = 0;
-      }
-    }
-    for (let pass = 0; pass < 4; pass++) {
-      let contact = false;
-      for (let i = 0; i < this.balls.length; i++) {
-        const a = this.balls[i];
-        if (!a.active) continue;
-        for (let j = i + 1; j < this.balls.length; j++) {
-          const b = this.balls[j];
-          if (!b.active) continue;
-          // A swept pair can only meet if both coordinate intervals intersect
-          // the diameter band. Keep fast grazing contacts, including at jaws.
-          let dx = b.x - a.x,
-            dy = b.y - a.y;
-          const canSweep = !pass && !altered[i] && !altered[j];
-          const x = canSweep ? previous[2 * j] - previous[2 * i] : dx;
-          if ((dx > 2 * R && x > 2 * R) || (dx < -2 * R && x < -2 * R)) continue;
-          const y = canSweep ? previous[2 * j + 1] - previous[2 * i + 1] : dy;
-          if ((dy > 2 * R && y > 2 * R) || (dy < -2 * R && y < -2 * R)) continue;
-          let d2 = dx * dx + dy * dy,
-            remaining = 0,
-            swept = false;
-          if (canSweep) {
-            const vx = dx - x,
-              vy = dy - y;
-            const aa = vx * vx + vy * vy,
-              bb = x * vx + y * vy,
-              cc = x * x + y * y - 4 * R * R,
-              disc = bb * bb - aa * cc;
-            if (aa > 1e-16 && bb < 0 && cc >= -1e-12 && disc >= 0) {
-              const t = (-bb - Math.sqrt(disc)) / aa;
-              if (t >= -1e-8 && t <= 1) {
-                const fraction = clamp(t, 0, 1);
-                a.x = previous[2 * i] + (a.x - previous[2 * i]) * fraction;
-                a.y = previous[2 * i + 1] + (a.y - previous[2 * i + 1]) * fraction;
-                b.x = previous[2 * j] + (b.x - previous[2 * j]) * fraction;
-                b.y = previous[2 * j + 1] + (b.y - previous[2 * j + 1]) * fraction;
-                dx = b.x - a.x;
-                dy = b.y - a.y;
-                d2 = dx * dx + dy * dy;
-                remaining = dt * (1 - fraction);
-                swept = true;
-              }
-            }
-          }
-          if ((!swept && d2 > 4 * R * R) || d2 < 1e-14) continue;
-          const d = Math.sqrt(d2),
-            nx = dx / d,
-            ny = dy / d;
-          const overlap = Math.max(0, (R * 2 - d + 0.000001) * 0.5);
-          a.x -= nx * overlap;
-          a.y -= ny * overlap;
-          b.x += nx * overlap;
-          b.y += ny * overlap;
-          const relative = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-          contact = true;
-          altered[i] = altered[j] = 1;
-          if (relative <= 0) continue;
-          const impulse = relative * 0.985;
-          a.vx -= impulse * nx;
-          a.vy -= impulse * ny;
-          b.vx += impulse * nx;
-          b.vy += impulse * ny;
-          // Complete this substep using post-contact velocities. The contact
-          // normal now exactly matches the raycast ghost, including thin cuts.
-          a.x += a.vx * remaining;
-          a.y += a.vy * remaining;
-          b.x += b.vx * remaining;
-          b.y += b.vy * remaining;
-          if (a.id === 0 && (this.firstAt < 0 || Math.abs(this.firstAt - this.time) < DT * 0.51)) {
-            this.firstAt = this.time;
-            if (!this.first.includes(b.id)) this.first.push(b.id);
-          }
-          this.onEvent?.({ type: 'ball', speed: relative, a: a.id, b: b.id });
-        }
-      }
-      if (!contact) break;
-      for (const ball of this.balls)
-        if (ball.active && (ball.x <= R || ball.x >= W - R || ball.y <= R || ball.y >= H - R))
-          this.resolveCushions(ball);
-    }
-  }
-  private resolveCushions(b: Ball) {
-    let touched = false;
-    for (const { poly, winding, minX, maxX, minY, maxY } of SOLID_CUSHIONS) {
-      if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
-      let inside = false,
-        best = Infinity,
-        point: Vec = poly[0],
-        outward: Vec = { x: 0, y: 1 };
-      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const a = poly[j],
-          c = poly[i];
-        if (a.y > b.y !== c.y > b.y && b.x < ((c.x - a.x) * (b.y - a.y)) / (c.y - a.y) + a.x) inside = !inside;
-        const p = nearest(b, a, c),
-          d = distance(b, p);
-        if (d < best) {
-          best = d;
-          point = p;
-          const edge = unit(sub(c, a));
-          outward = { x: edge.y * winding, y: -edge.x * winding };
-        }
-      }
-      if (!inside && best >= R) continue;
-      const n = best > 1e-9 ? mul(sub(b, point), (inside ? -1 : 1) / best) : outward;
-      const depth = inside ? R + best : R - best;
-      b.x += n.x * (depth + 0.000002);
-      b.y += n.y * (depth + 0.000002);
-      touched = true;
-      const vn = b.vx * n.x + b.vy * n.y;
-      if (vn >= 0) continue;
-      b.vx -= n.x * vn * 1.8;
-      b.vy -= n.y * vn * 1.8;
-      const side = clamp(b.side * 0.0022, -Math.abs(vn) * 0.24, Math.abs(vn) * 0.24);
-      b.vx += -n.y * side;
-      b.vy += n.x * side;
-      b.side *= 0.55;
-      b.rx *= 0.55;
-      b.ry *= 0.55;
-      this.onEvent?.({ type: 'cushion', speed: -vn, a: b.id });
-    }
-    return touched;
-  }
-  moving() {
-    return this.balls.some(
-      (b) => b.active && (b.vx * b.vx + b.vy * b.vy > 0.007 ** 2 || b.rx * b.rx + b.ry * b.ry > 0.01 ** 2),
-    );
-  }
-}
-export function powerToSpeed(power: number) {
-  return 0.08 + Math.pow(clamp(power, 1, 100) / 100, 1.25) * 5.25;
-}
-export function speedToPower(speed: number) {
-  return clamp(Math.pow(Math.max(0, speed - 0.08) / 5.25, 1 / 1.25) * 100, 1, 100);
-}
-
-type RayHit = { distance: number; point: Vec; normal: Vec; ball?: Ball; pocket?: number };
-function rayCircle(origin: Vec, dir: Vec, centre: Vec, radius: number): number {
-  const diff = sub(centre, origin),
-    t = dot(diff, dir),
-    discriminant = radius * radius - dot(diff, diff) + t * t;
-  if (discriminant < 0) return Infinity;
-  const hit = t - Math.sqrt(discriminant);
-  return hit > 0.000001 ? hit : Infinity;
-}
-export function raycast(origin: Vec, dir: Vec, balls: Ball[], maxDistance = 10, ignore: number[] = [0]): RayHit | null {
-  let result: RayHit | null = null;
-  let best = maxDistance;
-  POCKETS.forEach((p, index) => {
-    const d = rayCircle(origin, dir, p, p.r);
-    if (d < best) {
-      best = d;
-      const point = add(origin, mul(dir, d));
-      result = { distance: d, point, normal: unit(sub(point, p)), pocket: index };
-    }
-  });
-  for (const ball of balls) {
-    if (!ball.active || ignore.includes(ball.id)) continue;
-    const d = rayCircle(origin, dir, ball, R * 2);
-    if (d < best) {
-      best = d;
-      const point = add(origin, mul(dir, d));
-      result = { distance: d, point, normal: unit(sub(point, ball)), ball };
-    }
-  }
-  for (const { a, len, tangent, n } of EDGES) {
-    const denom = dot(dir, n);
-    if (Math.abs(denom) > 1e-8)
-      for (const sign of [-1, 1]) {
-        const d = (dot(sub(a, origin), n) + sign * R) / denom;
-        if (d <= 0.00001 || d >= best) continue;
-        const point = add(origin, mul(dir, d)),
-          t = dot(sub(point, a), tangent);
-        if (t >= 0 && t <= len) {
-          best = d;
-          result = { distance: d, point, normal: mul(n, sign) };
-        }
-      }
-    // Each endpoint appears exactly once as the start of the next edge.
-    const d = rayCircle(origin, dir, a, R);
-    if (d < best) {
-      best = d;
-      const point = add(origin, mul(dir, d));
-      result = { distance: d, point, normal: unit(sub(point, a)) };
-    }
-  }
-  return result;
-}
 export type Guide = {
   segments: { a: Vec; b: Vec; kind: 'cue' | 'object' | 'tangent' }[];
   ghost: Vec | null;
@@ -514,7 +61,7 @@ export function guide(balls: Ball[], angle: number, guideLength: number): Guide 
     if (hit.ball) {
       result.ghost = end;
       result.ball = hit.ball;
-      const objectDir = unit(sub(hit.ball, end));
+      const objectDir = departureDirection(dir, unit(sub(hit.ball, end)));
       const objectLength = Math.min((0.62 * guideLength) / 100, remaining),
         tangent = sub(dir, mul(objectDir, dot(dir, objectDir)));
       const objectHit = raycast(hit.ball, objectDir, balls, objectLength, [0, hit.ball.id]);
@@ -540,11 +87,18 @@ export function guide(balls: Ball[], angle: number, guideLength: number): Guide 
 
 // Forecast charging distance with the actual solver, without modifying the
 // live world. Each displayed track ends at its next ball contact or stop.
-export function powerGuide(balls: Ball[], angle: number, power: number, spin: Vec, guideLength: number): Guide {
+export function powerGuide(
+  balls: Ball[],
+  angle: number,
+  power: number,
+  spin: Vec,
+  guideLength: number,
+  lift = 0,
+): Guide {
   const result: Guide = { segments: [], ghost: null, ball: null };
   if (power <= 0 || guideLength <= 0 || !balls[0]?.active) return result;
   const sim = new World(cloneBalls(balls));
-  sim.strike(angle, power, spin);
+  sim.strike(angle, power, spin, lift);
   let target: number | null = null,
     cueDone = false,
     objectDone = false;
@@ -621,13 +175,13 @@ export function powerGuide(balls: Ball[], angle: number, power: number, spin: Ve
       cueDone ||
       budget[cueKind] <= 0 ||
       !cue.active ||
-      (Math.hypot(cue.vx, cue.vy) < 0.007 && Math.hypot(cue.rx, cue.ry) < 0.01);
+      (cue.z === 0 && Math.hypot(cue.vx, cue.vy) < 0.0001 && Math.hypot(cue.rx, cue.ry) < 0.0001);
     const objectFinished =
       !object ||
       objectDone ||
       budget.object <= 0 ||
       !object.active ||
-      (Math.hypot(object.vx, object.vy) < 0.007 && Math.hypot(object.rx, object.ry) < 0.01);
+      (object.z === 0 && Math.hypot(object.vx, object.vy) < 0.0001 && Math.hypot(object.rx, object.ry) < 0.0001);
     if (object && objectFinished && object.active && !objectDone && budget.object > 0)
       result.outcome = { kind: 'stop', point: { x: object.x, y: object.y } };
     if (cueFinished && objectFinished) break;
@@ -643,12 +197,20 @@ type Snapshot = {
   turn: number;
   hand: boolean;
   freeAvailable: boolean;
+  colour: number | null;
   freeBall: number | null;
   scores: number[];
   break: number;
   highest: number[];
 };
-export type Foul = { points: number; reason: string; miss: boolean; offender: number; fullContact: boolean };
+export type Foul = {
+  points: number;
+  reason: string;
+  miss: boolean;
+  beforeStroke?: boolean;
+  offender: number;
+  fullContact: boolean;
+};
 export class SnookerGame {
   world: World;
   mode: Mode;
@@ -662,7 +224,42 @@ export class SnookerGame {
   highest = [0, 0];
   hand = true;
   freeAvailable = false;
+  colour: number | null = null;
   freeBall: number | null = null;
+  private shot = { angle: 0, power: 0, spin: { x: 0, y: 0 }, lift: 0 };
+  private quietTurns = 0;
+  private rerackCountdown = -1;
+  stalemate = false;
+  get canClaim() {
+    return (
+      !this.stalemate &&
+      this.mode === 'ai' &&
+      this.phase === 'clear' &&
+      this.clearValue === 7 &&
+      this.scores[this.turn] - this.scores[1 - this.turn] > 7 &&
+      (this.status === 'ready' || this.status === 'thinking')
+    );
+  }
+  claim() {
+    if (this.canClaim) {
+      this.endBlack();
+      this.changed();
+    }
+  }
+  resolveStalemate(replay: boolean) {
+    if (!this.stalemate) return;
+    this.stalemate = false;
+    if (replay) this.rerack();
+    else {
+      this.rerackCountdown = 6;
+      this.changed();
+    }
+  }
+  private rerack() {
+    this.frame--;
+    this.reset('ai');
+    this.message = '僵局重摆，由原开球方开球';
+  }
   foul: Foul | null = null;
   lastFoul: Foul | null = null;
   message = '在 D 区调整白球，然后瞄准开球';
@@ -695,7 +292,7 @@ export class SnookerGame {
     return this.balls.filter((b) => b.active && b.value === 1).length;
   }
   get onValue() {
-    return this.phase === 'red' ? 1 : this.phase === 'colour' ? 0 : this.clearValue;
+    return this.phase === 'red' ? 1 : this.phase === 'colour' ? (this.colour ?? 0) : this.clearValue;
   }
   get remaining() {
     return (
@@ -719,7 +316,15 @@ export class SnookerGame {
     this.onChange?.();
   }
   onBalls() {
-    return this.balls.filter((b) => b.active && (this.phase === 'colour' ? b.value > 1 : b.value === this.onValue));
+    return this.balls.filter(
+      (b) =>
+        b.active &&
+        (this.phase === 'colour'
+          ? this.colour === null
+            ? b.value > 1
+            : b.value === this.colour
+          : b.value === this.onValue),
+    );
   }
   selectable() {
     return this.balls.filter((b) => b.active && b.value > 1);
@@ -732,6 +337,7 @@ export class SnookerGame {
       turn: this.turn,
       hand: this.hand,
       freeAvailable: this.freeAvailable,
+      colour: this.colour,
       freeBall: this.freeBall,
       scores: [...this.scores],
       break: this.break,
@@ -746,6 +352,7 @@ export class SnookerGame {
     this.hand = s.hand;
     this.freeAvailable = s.freeAvailable;
     this.freeBall = s.freeBall;
+    this.colour = s.colour;
     if (score) {
       this.scores = [...s.scores];
       this.break = s.break;
@@ -776,10 +383,36 @@ export class SnookerGame {
     this.misses = 0;
     this.warning = false;
     this.blackChoice = false;
+    this.colour = null;
+    this.stalemate = false;
+    this.rerackCountdown = -1;
+    this.quietTurns = 0;
     this.shotCount = 0;
     this.frame++;
     this.message = mode === 'ai' ? '在 D 区调整白球，然后瞄准开球' : '自由击球，也可以移动球来布置练习';
     this.changed();
+  }
+  applyPlan(shot: AIShot) {
+    if (this.status !== 'thinking') return;
+    if (shot.placement && this.hand && inD(shot.placement) && validPosition(shot.placement, this.balls, 0)) {
+      this.cue.x = shot.placement.x;
+      this.cue.y = shot.placement.y;
+    }
+    if (this.freeAvailable) this.nominateFree(shot.freeId ?? null);
+    if (this.phase === 'colour') this.nominateColour(shot.value);
+    this.changed();
+  }
+  nominateColour(id: number | null) {
+    if (this.phase !== 'colour' || !['ready', 'thinking'].includes(this.status)) return;
+    if (id !== null && !this.selectable().some((b) => b.id === id)) return;
+    this.colour = id;
+    this.changed();
+  }
+  indicatedColour(angle: number) {
+    if (this.colour !== null) return this.colour;
+    if (this.selectable().some((b) => distance(b, this.cue) <= 2 * R + 0.00002)) return null;
+    const b = raycast(this.cue, { x: Math.cos(angle), y: Math.sin(angle) }, this.balls)?.ball;
+    return b && b.value > 1 ? b.value : null;
   }
   nominateFree(id: number | null) {
     if (!this.freeAvailable || !['ready', 'thinking'].includes(this.status)) return;
@@ -798,36 +431,26 @@ export class SnookerGame {
     b.x = p.x;
     b.y = p.y;
     b.active = true;
-    b.vx = b.vy = b.rx = b.ry = 0;
+    b.vx = b.vy = b.rx = b.ry = b.vz = b.z = b.side = 0;
     this.changed();
     return true;
   }
   fullVisibility(balls = this.balls, cue = balls[0], phase = this.phase, value = this.onValue, extremes = true) {
     const on = balls.filter((b) => b.active && (phase === 'colour' ? b.value > 1 : b.value === value));
-    return on.some((b) => {
-      const d = sub(b, cue),
-        n = unit({ x: -d.y, y: d.x });
-      const blockers = balls.filter(
-        (o) => o.active && o.id !== 0 && o.id !== b.id && (phase === 'red' ? o.value !== 1 : true),
-      );
-      if (!extremes)
-        return [-1, -0.5, 0, 0.5, 1].some((side) =>
-          pathClear(cue, add(b, mul(n, R * 1.98 * side)), blockers, [], R * 1.999),
-        );
-      return [-1, 1].every((side) => pathClear(cue, add(b, mul(n, R * 1.999 * side)), blockers, [], R * 1.999));
-    });
+    const blockers = balls.filter((b) => b.active && b.id !== 0 && !on.includes(b));
+    return on.some((target) => visible(cue, target, blockers, extremes));
   }
   isSnookered() {
     if (!this.hand) return !this.fullVisibility();
-    for (let x = BAULK - DR; x <= BAULK; x += 0.024)
-      for (let y = H / 2 - DR; y <= H / 2 + DR; y += 0.024) {
-        const p = { x, y };
-        if (inD(p) && validPosition(p, this.balls, 0) && this.fullVisibility(this.balls, { ...this.cue, ...p }))
-          return false;
-      }
-    return true;
+    const on = this.onBalls();
+    return !visibleFromD(
+      this.balls,
+      on,
+      this.balls.filter((b) => b.active && b.id !== 0 && !on.includes(b)),
+    );
   }
-  shoot(angle: number, power: number, spin: Vec = { x: 0, y: 0 }) {
+  shoot(angle: number, power: number, spin: Vec = { x: 0, y: 0 }, lift = 0) {
+    if (this.stalemate || !Number.isFinite(lift)) return false;
     if (
       !['ready', 'thinking'].includes(this.status) ||
       this.blackChoice ||
@@ -842,6 +465,9 @@ export class SnookerGame {
       (this.mode === 'ai' && this.hand && !inD(this.cue))
     )
       return false;
+    if (cuePose(this.balls, angle, spin, lift).blocked) return false;
+    if (this.phase === 'colour' && this.mode === 'ai') this.colour = this.indicatedColour(angle);
+    this.shot = { angle, power: clamp(power, 1, 100), spin: { ...spin }, lift };
     this.before = this.snapshot();
     if (this.mode === 'practice') {
       this.undoStack.push(this.before);
@@ -849,12 +475,12 @@ export class SnookerGame {
     }
     const touching = this.balls.filter((b) => b.id !== 0 && b.active && distance(this.cue, b) <= R * 2 + 0.00002);
     this.touched = touching
-      .filter((b) => (this.phase === 'colour' ? b.value > 1 : b.value === this.onValue) || b.id === this.freeBall)
+      .filter((b) => (this.freeBall !== null ? b.id === this.freeBall : b.value === this.onValue))
       .map((b) => b.id);
     const dir = { x: Math.cos(angle), y: Math.sin(angle) };
     this.pushed = touching.filter((b) => dot(sub(b, this.cue), dir) > 0.00001).map((b) => b.id);
     this.touchFoul = this.pushed.length > 0;
-    this.world.strike(angle, clamp(power, 1, 100), { x: clamp(spin.x, -1, 1), y: clamp(spin.y, -1, 1) });
+    this.world.strike(angle, this.shot.power, spin, lift);
     this.status = 'moving';
     this.hand = false;
     this.quiet = 0;
@@ -901,7 +527,8 @@ export class SnookerGame {
       Object.assign(ball, p);
       ball.active = true;
       ball.sunkAt = -100;
-      ball.vx = ball.vy = ball.rx = ball.ry = 0;
+      ball.pocket = -1;
+      ball.vx = ball.vy = ball.rx = ball.ry = ball.side = ball.z = ball.vz = 0;
     }
   }
   spotCue() {
@@ -912,23 +539,73 @@ export class SnookerGame {
     for (let x = BAULK; x > BAULK - DR; x -= 0.02)
       for (let y = H / 2 - DR; y <= H / 2 + DR; y += 0.02) candidates.push({ x, y });
     const p = candidates.find((p) => inD(p) && validPosition(p, this.balls, 0));
-    if (p) Object.assign(this.cue, p, { active: true, sunkAt: -100, vx: 0, vy: 0, rx: 0, ry: 0 });
+    if (p)
+      Object.assign(this.cue, p, {
+        active: true,
+        sunkAt: -100,
+        pocket: -1,
+        z: 0,
+        vz: 0,
+        side: 0,
+        vx: 0,
+        vy: 0,
+        rx: 0,
+        ry: 0,
+      });
     this.hand = true;
   }
   private setNewTurn() {
     this.break = 0;
+    this.colour = null;
     this.phase = this.reds > 0 ? 'red' : 'clear';
     if (this.phase === 'clear')
       this.clearValue = Math.min(...this.balls.filter((b) => b.active && b.value > 1).map((b) => b.value), 7);
     this.freeBall = null;
     this.freeAvailable = false;
   }
+  // Section 3.9. A previously stationary hanger that falls independently
+  // cannot score. Recreate the unsupported position at the nearest stable
+  // lip and replay the stroke off-screen to test whether it was in the way.
+  private reviewPocket(before: Snapshot) {
+    const fallen = this.world.unassisted;
+    if (!fallen.length) return false;
+    for (const b of before.balls) {
+      if (!fallen.includes(b.id)) continue;
+      const well = POCKETS[this.balls.find((o) => o.id === b.id)!.pocket];
+      if (distance(b, well) < well.well) {
+        const axis = unit(sub(b, well));
+        const dir = length(axis) > 0 ? axis : unit(sub({ x: W / 2, y: H / 2 }, well));
+        Object.assign(b, add(well, mul(dir, well.well + 1e-6)));
+      }
+      b.z = b.vz = 0;
+    }
+    const check = new World(cloneBalls(before.balls));
+    const { angle, power, spin, lift } = this.shot;
+    check.strike(angle, power, spin, lift);
+    let affected = false;
+    check.onEvent = (e) => {
+      if (e.type === 'ball' && (fallen.includes(e.a) || fallen.includes(e.b!))) affected = true;
+    };
+    for (let n = 0; n < 12000 && check.moving() && !affected; n++) check.tick();
+    if (!affected) {
+      for (const b of before.balls) if (fallen.includes(b.id)) Object.assign(this.balls.find((o) => o.id === b.id)!, b);
+      return false;
+    }
+    return true;
+  }
   finishShot() {
     if (!this.before) return;
+    const interference = this.reviewPocket(this.before);
     const potted = this.world.potted.map((id) => this.balls.find((b) => b.id === id)!),
       off = this.world.off.map((id) => this.balls.find((b) => b.id === id)!);
     const first = this.world.first.map((id) => this.balls.find((b) => b.id === id)!);
     if (this.mode === 'practice') {
+      if (interference) {
+        this.restore(this.before);
+        this.undoStack.pop();
+        this.changed();
+        return;
+      }
       const points = potted.reduce((n, b) => n + b.value, 0);
       this.scores[0] += points;
       this.break = points > 0 && this.cue.active ? this.break + points : 0;
@@ -943,18 +620,9 @@ export class SnookerGame {
       this.changed();
       return;
     }
-    // After a red, every colour is available. The actual first contact selects
-    // this stroke's colour; no UI nomination or stale default can reject it.
-    const touchedColour =
-      this.touched.length === 1 ? (this.before.balls.find((b) => b.id === this.touched[0])?.value ?? 0) : 0;
-    const value =
-      this.phase === 'colour'
-        ? first.length === 1 && first[0].value > 1
-          ? first[0].value
-          : first.length === 0
-            ? touchedColour
-            : 0
-        : this.onValue;
+    // Nomination is frozen before impact. A missed black is still a
+    // seven-point infringement even when the cue first strikes the pink.
+    const value = this.onValue;
     const free = this.freeBall;
     const firstGood =
       free !== null
@@ -964,8 +632,13 @@ export class SnookerGame {
     const wrongFirst = !firstGood && !touchingGood;
     const illegalPots = potted.filter((b) => b.value === 0 || (b.id !== free && b.value !== value));
     const errors: string[] = [];
-    if (wrongFirst) errors.push(first.length ? `先碰到${first.map((b) => NAMES[b.value]).join('、')}` : '未碰到目标球');
+    if (wrongFirst && (!interference || first.length > 0))
+      errors.push(first.length ? `先碰到${first.map((b) => NAMES[b.value]).join('、')}` : '未碰到目标球');
     if (this.touchFoul) errors.push('贴球推杆');
+    else if (this.world.pushed) errors.push('推杆');
+    else if (this.world.doubleHit) errors.push('连击');
+    if (this.world.jumped) errors.push('跳球');
+    if (this.phase === 'colour' && !value) errors.push('未指定彩球');
     if (potted.some((b) => b.value === 0)) errors.push('白球落袋');
     if (illegalPots.some((b) => b.value > 0)) errors.push('非目标球落袋');
     if (off.length) errors.push('球离开台面');
@@ -976,21 +649,42 @@ export class SnookerGame {
       points = potted
         .filter((b) => b.value === value || b.id === free)
         .reduce((n, b) => n + (b.id === free ? value : b.value), 0);
-    // A free ball must not be used as the sole snookering ball after a safety.
+    // A free ball must not be used as the effective snookering ball after a safety.
     if (
       free !== null &&
       !points &&
       this.balls.filter((b) => b.active && b.value > 0).length > 2 &&
       this.isSnookered()
     ) {
-      const without = this.balls.map((b) => (b.id === free ? { ...b, active: false } : b));
-      if (this.fullVisibility(without)) errors.push('利用自由球形成斯诺克');
+      const blockers = this.balls.filter((b) => b.id && b.active && b.value !== value);
+      const nominated = blockers.find((b) => b.id === free);
+      // WPBSA 2.17(b,c). For each red the nearest obstruction counts,
+      // including equal distances. It must be effective against every red.
+      if (
+        nominated &&
+        this.onBalls().every(
+          (target) =>
+            !visible(this.cue, target, [nominated], true) &&
+            !blockers.some(
+              (b) =>
+                distance(this.cue, b) < distance(this.cue, nominated) - 1e-8 && !visible(this.cue, target, [b], true),
+            ),
+        )
+      )
+        errors.push('利用自由球形成斯诺克');
     }
     const foul = errors.length > 0;
-    [...potted, ...off]
-      .filter((b) => b.value > 1 && (foul || this.phase !== 'clear' || b.id === free))
-      .sort((a, b) => b.value - a.value)
-      .forEach((b) => this.spot(b));
+    if (interference) this.restore(this.before);
+    if (interference && !foul) {
+      this.message = '袋沿球自行落袋，恢复原位重打';
+      this.changed();
+      return;
+    }
+    if (!interference)
+      [...potted, ...off]
+        .filter((b) => b.value > 1 && (foul || this.phase !== 'clear' || b.id === free))
+        .sort((a, b) => b.value - a.value)
+        .forEach((b) => this.spot(b));
     if (!this.cue.active) this.spotCue();
     if (foul) {
       const involved = [
@@ -999,7 +693,11 @@ export class SnookerGame {
         ...illegalPots,
         ...off,
       ];
-      const penalty = Math.max(4, value, ...involved.map((b) => (b.id === free ? value : b.value)));
+      const penalty = Math.max(
+        this.phase === 'colour' && !value ? 7 : 4,
+        value,
+        ...involved.map((b) => (b.id === free ? value : b.value)),
+      );
       const beforeRemaining =
         this.before.balls.filter((b) => b.active && b.value === 1).length * 8 +
         (this.before.phase === 'colour' ? 7 : 0) +
@@ -1016,14 +714,31 @@ export class SnookerGame {
           (this.before!.phase === 'colour' ? b.value > 1 : b.value === value) &&
           pathClear(this.before!.balls[0], b, this.before!.balls, [0, b.id], R * 2),
       );
-      const miss = wrongFirst && (!(neededBefore || neededAfter) || (this.warning && fullContact)) && !this.touchFoul;
+      const possible = this.before.balls.filter(
+        (b) => b.active && b.value && (this.before!.phase === 'colour' ? b.value > 1 : b.value === value),
+      );
+      const impossible = possible.length > 0 && possible.every((b) => sealed(b, this.before!.balls));
+      let adequate = false;
+      if (impossible) {
+        // Referee approximation. Remove only the obstructing balls and
+        // check the actual line and pace, including indirect routes.
+        const test = new World(cloneBalls([this.before.balls[0], ...possible]));
+        test.strike(this.shot.angle, this.shot.power, this.shot.spin, this.shot.lift);
+        for (let i = 0; i < 4800 && test.moving() && !test.first.length; i++) test.tick();
+        adequate = test.first.length > 0;
+      }
+      const miss =
+        !interference &&
+        wrongFirst &&
+        !this.touchFoul &&
+        (this.misses > 0 || (!(neededBefore || neededAfter) && !adequate));
       this.foul = { points: penalty, reason: errors.join(' · '), miss, offender: this.turn, fullContact };
       this.lastFoul = this.foul;
       this.turn = 1 - this.turn;
       this.setNewTurn();
       this.freeAvailable = this.isSnookered();
       this.message = `犯规，${this.turn === 0 ? '你' : '电脑'} +${penalty} 分 · ${errors.join(' · ')}`;
-      if (this.warning && miss && fullContact) {
+      if (this.warning && miss) {
         this.winner = this.turn;
         this.status = 'over';
         this.message = '连续三次未解到可直击目标球，判负';
@@ -1039,6 +754,7 @@ export class SnookerGame {
         this.highest[this.turn] = Math.max(this.highest[this.turn], this.break);
         if (this.phase === 'red') this.phase = 'colour';
         else if (this.phase === 'colour') {
+          this.colour = null;
           this.phase = this.reds > 0 ? 'red' : 'clear';
           this.clearValue = 2;
         } else if (potted.some((b) => b.value === value && b.id !== free)) this.clearValue++;
@@ -1050,23 +766,75 @@ export class SnookerGame {
       }
       this.status = this.humanTurn ? 'ready' : 'thinking';
     }
-    if (wasFinalBlack && (foul || points > 0)) this.endBlack();
+    this.colour = null;
+    // Section 2.1. Only the leading striker can elect to finish the
+    // clearance. A non-striker more than seven ahead wins immediately.
+    if (this.phase === 'clear' && this.clearValue === 7 && this.scores[1 - this.turn] - this.scores[this.turn] > 7)
+      this.endBlack();
+    else if (wasFinalBlack && (foul || points > 0)) this.endBlack();
     else if (!foul && this.phase === 'clear' && this.clearValue > 7) this.endBlack();
 
+    const stayed =
+      !foul &&
+      !points &&
+      !this.blackChoice &&
+      this.status !== 'over' &&
+      this.before.balls.every((b, i) => !b.active || distance(b, this.balls[i]) < (b.id === 0 ? 0.12 : 0.04));
+    if (!stayed) {
+      this.quietTurns = 0;
+      this.rerackCountdown = -1;
+    } else if (this.rerackCountdown > 0) {
+      if (--this.rerackCountdown === 0) {
+        this.rerack();
+        return;
+      }
+    } else if (++this.quietTurns >= 6) this.stalemate = true;
+    this.changed();
+  }
+  // Section 3, 10(i,j) and 14(e). The player can touch an object
+  // while holding the white. There was no stroke and hence no miss.
+  disturb(balls: Ball[]) {
+    if (this.mode !== 'ai' || this.stalemate || this.blackChoice || !['ready', 'thinking'].includes(this.status))
+      return;
+    const touched = balls.filter((b) => b.active && this.balls.includes(b) && (!this.hand || b.id !== 0));
+    if (!touched.length) return;
+    this.before = this.snapshot();
+    this.world.resetEvents();
+    const points = Math.max(
+      4,
+      this.phase === 'colour' && !this.colour ? 7 : this.onValue,
+      ...touched.map((b) => (b.id === this.freeBall ? this.onValue : b.value)),
+    );
+    this.foul = this.lastFoul = {
+      points,
+      offender: this.turn,
+      miss: false,
+      fullContact: false,
+      beforeStroke: true,
+      reason: '出杆前扰球',
+    };
+    this.turn = 1 - this.turn;
+    this.scores[this.turn] += points;
+    this.setNewTurn();
+    this.freeAvailable = this.isSnookered();
+    this.status = 'decision';
+    this.quietTurns = 0;
+    this.rerackCountdown = -1;
+    if (this.phase === 'clear' && this.clearValue === 7) this.endBlack();
     this.changed();
   }
   resolveFoul(action: 'accept' | 'again' | 'replace') {
     if (this.status !== 'decision' || !this.foul || !this.before) return;
     const foul = this.foul;
-    // Playing again uses the current position; replacement requires a Miss.
-    if (action === 'replace' && !foul.miss) return;
+    // A pre-stroke infringement can also be restored without counting as a miss.
+    if (action === 'replace' && !foul.miss && !foul.beforeStroke) return;
     if (action === 'replace') {
       this.restore(this.before, false);
       this.break = 0;
       this.freeAvailable = false;
       this.freeBall = null;
-      if (foul.fullContact) this.misses++;
-      else this.misses = 0;
+      this.colour = null;
+      if (!foul.beforeStroke) this.misses = foul.fullContact || this.misses ? this.misses + 1 : 0;
       this.warning = this.misses >= 2;
       this.message = this.warning ? '警告：再次未解到可直击目标球将判负' : '恢复原位，由犯规方重打';
     } else if (action === 'again') {
@@ -1133,7 +901,16 @@ export class SnookerGame {
   }
 }
 
-export type AIShot = { angle: number; power: number; spin: Vec; value: number; rating: number; freeId?: number };
+export type AIShot = {
+  angle: number;
+  power: number;
+  spin: Vec;
+  value: number;
+  rating: number;
+  freeId?: number;
+  placement?: Vec;
+  intent?: 'safety' | 'attack';
+};
 export type ShotSuggestion = {
   angle: number;
   ballId: number;
@@ -1149,8 +926,11 @@ export function recommendShot(game: SnookerGame): ShotSuggestion | null {
       b.active &&
       b.value > 0 &&
       (game.mode === 'practice' ||
-        b.id === game.freeBall ||
-        (game.phase === 'colour' ? b.value > 1 : b.value === game.onValue)),
+        (game.freeBall !== null
+          ? b.id === game.freeBall
+          : game.phase === 'colour' && !game.colour
+            ? b.value > 1
+            : b.value === game.onValue)),
   );
   if (!cue.active || !targets.length) return null;
   let best: ShotSuggestion | null = null;
@@ -1212,8 +992,31 @@ export function recommendShot(game: SnookerGame): ShotSuggestion | null {
   return best;
 }
 export function planAI(game: SnookerGame, exact = false): AIShot {
-  const cue = game.cue,
-    balls = game.balls;
+  const deficit = game.scores[1 - game.turn] - game.scores[game.turn];
+  const needFouls = deficit > game.remaining;
+  const protecting = deficit < -game.remaining;
+  const balls = cloneBalls(game.balls),
+    cue = balls[0];
+  let placement: Vec | undefined;
+  if (game.hand && game.turn === 1) {
+    const scratch = new SnookerGame();
+    scratch.restore(game.snapshot());
+    let quality = -Infinity;
+    for (const radius of [0, 0.14, 0.275])
+      for (let i = -4; i <= 4; i++) {
+        const a = (i * Math.PI) / 8;
+        const p = { x: BAULK - radius * Math.cos(a), y: H / 2 + radius * Math.sin(a) };
+        if (!validPosition(p, balls, 0)) continue;
+        Object.assign(scratch.cue, p);
+        const choice = recommendShot(scratch);
+        if (choice && choice.rating > quality) {
+          placement = p;
+          quality = choice.rating;
+        }
+        if (!radius) break;
+      }
+    if (placement) Object.assign(cue, placement);
+  }
   const targets = balls.filter(
     (b) =>
       b.active &&
@@ -1236,6 +1039,10 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     const potted = sim.potted.map((id) => sim.balls.find((b) => b.id === id)!);
     return (
       !sim.moving() &&
+      !sim.pushed &&
+      !sim.doubleHit &&
+      !sim.jumped &&
+      !cuePose(balls, c.angle, c.spin).blocked &&
       !sim.off.length &&
       sim.balls[0].active &&
       sim.first.length > 0 &&
@@ -1248,17 +1055,19 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     );
   };
   // Reward a usable next pot, not merely the minimum speed that reaches a pocket.
-  const positionScore = (sim: World) => {
+  const positionScore = (sim: World, opponent = false) => {
     const cue = sim.balls[0],
       reds = sim.balls.some((b) => b.active && b.value === 1);
     const next = sim.balls.filter(
       (b) =>
         b.active &&
-        (game.phase === 'red'
-          ? b.value > 1
-          : game.phase === 'colour' && reds
-            ? b.value === 1
-            : b.value === (game.phase === 'clear' ? game.clearValue + 1 : 2)),
+        (opponent
+          ? b.value === (reds ? 1 : game.clearValue)
+          : game.phase === 'red'
+            ? b.value > 1
+            : game.phase === 'colour' && reds
+              ? b.value === 1
+              : b.value === (game.phase === 'clear' ? game.clearValue + 1 : 2)),
     );
     let best = 0;
     for (const ball of next)
@@ -1296,12 +1105,16 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
       if (h && h.ball?.id !== ball.id) continue;
       const d1 = distance(cue, ghost),
         d2 = distance(ball, pocket);
-      const objectSpeed = Math.sqrt(0.24 + 0.23 * d2) / 0.72;
+      // Pre-compensate for throw before simulating actual side and pace.
+      const thrown = departureDirection(dir, out);
+      const correction = unit(sub(mul(out, 2), thrown));
+      const corrected = sub(sub(ball, mul(correction, 2 * R)), cue);
+      const objectSpeed = Math.sqrt(0.24 + 0.25 * d2) / 0.7;
       const speed = Math.sqrt(Math.pow(objectSpeed / cut, 2) + 0.23 * d1) / 0.72;
       const power = speedToPower(speed);
       const rating = cut * 3 - d1 * 0.35 - d2 * 0.45 + (freeFor(ball) !== undefined ? game.onValue : ball.value) * 0.07;
       candidates.push({
-        angle: Math.atan2(dir.y, dir.x),
+        angle: Math.atan2(corrected.y, corrected.x),
         power,
         preferredPower: clamp(28 + d1 * 10 + d2 * 9, 30, 78),
         value: ball.value,
@@ -1321,13 +1134,15 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
       { power: clamp(Math.max(c.power * 1.4, 72), 1, 100), spin: { x: 0, y: 0.22 } },
       { power: clamp(Math.max(c.power * 1.35, 66), 1, 100), spin: { x: 0, y: -0.25 } },
     ];
+    if (game.difficulty !== 'easy')
+      for (const x of [-0.36, 0.36]) options.push({ power: Math.max(c.power, 56), spin: { x, y: 0.05 } });
     for (const option of options) {
-      const shot = { ...c, ...option },
+      const shot: AIShot = { ...c, ...option, angle: c.angle + option.spin.x * 0.025, intent: 'attack' },
         sim = simulate(shot);
       if (!isLegal(sim, shot) || !sim.potted.length) continue;
       const score =
-        10 +
-        c.rating +
+        (needFouls && game.reds <= 1 ? -8 : 7) +
+        (protecting ? 2.7 : 1) * c.rating +
         sim.potted.length +
         positionScore(sim) +
         Math.min(2, Math.max(0, initialCluster - clustered(sim.balls)) * 0.25) -
@@ -1339,7 +1154,7 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     }
     if (chosen && game.difficulty !== 'expert') break;
   }
-  if (!chosen) {
+  {
     const angles: number[] = [];
     for (const ball of targets) {
       const base = Math.atan2(ball.y - cue.y, ball.x - cue.x),
@@ -1379,25 +1194,67 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     escapes.sort((a, b) => b.rating - a.rating);
     const distinct = escapes
       .filter((c, i) => escapes.slice(0, i).every((p) => Math.abs(p.angle - c.angle) > 0.012))
-      .slice(0, 6);
-    let safeBest = -Infinity;
+      .slice(0, needFouls ? 16 : 6);
+    const opponentValue = game.reds > 0 ? 1 : game.clearValue;
+    const safetyOptions = [
+      { power: 0, side: 0 },
+      { power: 52, side: 0 },
+      { power: 76, side: 0 },
+      ...(game.difficulty === 'easy'
+        ? []
+        : [
+            { power: 68, side: -0.42 },
+            { power: 68, side: 0.42 },
+          ]),
+    ];
+    if (needFouls) for (const power of [35, 45, 61, 83, 94]) safetyOptions.push({ power, side: 0 });
     for (const c of distinct)
-      for (const power of [c.power, Math.max(52, c.power), Math.max(76, c.power)]) {
-        const shot = { ...c, power: clamp(power, 1, 100) },
+      for (const option of safetyOptions) {
+        const power = Math.max(option.power, c.power);
+        const shot: AIShot = {
+            ...c,
+            angle: c.angle + option.side * 0.026,
+            spin: { x: option.side, y: -0.08 },
+            intent: 'safety',
+            power: clamp(power, 1, 100),
+          },
           sim = simulate(shot);
         if (!isLegal(sim, shot)) continue;
         const separation = sim.balls
-          .filter((b) => b.active && b.value > 0)
+          .filter((b) => b.active && b.value === opponentValue)
           .reduce((near, b) => Math.min(near, distance(sim.balls[0], b)), W);
         const spread = Math.min(4, Math.max(0, initialCluster - clustered(sim.balls)) * 0.45);
-        const score = c.rating + spread + separation * 0.5 + sim.potted.length * 3 - power * 0.003;
-        if (score > safeBest) {
+        const white = sim.balls[0];
+        const hidden = !game.fullVisibility(sim.balls, white, 'clear', opponentValue, false);
+        if (c.freeId && !sim.potted.length && hidden) continue;
+        const exposure = positionScore(sim, true);
+        const screened = needFouls && !game.fullVisibility(sim.balls, white, 'clear', opponentValue);
+        const pressure = needFouls
+          ? (screened ? 4 : 0) +
+            Math.max(
+              0,
+              ...sim.balls
+                .filter((b) => b.active && b.value > 0 && b.value !== opponentValue)
+                .map((b) => 1.8 - distance(white, b) * 3),
+            )
+          : 0;
+        const safety =
+          pressure +
+          c.rating -
+          spread +
+          separation * (protecting ? 1.5 : 0.8) +
+          (white.x < BAULK && game.reds ? 1.25 : 0) +
+          (hidden ? (needFouls ? 14 : 5) : 0) -
+          Math.max(0, exposure) * (protecting ? 4 : 2) -
+          power * 0.003;
+        const score = sim.potted.length ? (needFouls ? -9 : 10 + positionScore(sim)) : safety;
+        if (score > best) {
           chosen = shot;
-          safeBest = score;
+          best = score;
         }
       }
     // Keep the best geometric escape when every simulation predicts a foul.
-    if (!chosen) chosen = escapes[0];
+    if (!chosen) chosen = escapes.find((o) => !cuePose(balls, o.angle, o.spin).blocked);
   }
   if (!chosen) {
     const b = targets[0] ?? balls.find((b) => b.active && b.value > 0)!;
@@ -1415,6 +1272,18 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     chosen.angle += (Math.random() + Math.random() - 1) * error;
     chosen.power *= 1 + (Math.random() - 0.5) * (game.difficulty === 'easy' ? 0.08 : 0.025);
   }
+  if (cuePose(balls, chosen.angle, chosen.spin).blocked) {
+    chosen.spin = { x: 0, y: 0.4 };
+    for (let i = 0; i < 360; i++) {
+      const a = chosen.angle + (Math.ceil(i / 2) * (i % 2 ? -1 : 1) * Math.PI) / 180;
+      if (!cuePose(balls, a, chosen.spin).blocked) {
+        chosen.angle = a;
+        break;
+      }
+    }
+  }
+  chosen.placement = placement;
+  chosen.rating = Number.isFinite(best) ? best : chosen.rating;
   chosen.power = clamp(chosen.power, 1, 100);
   return chosen;
 }

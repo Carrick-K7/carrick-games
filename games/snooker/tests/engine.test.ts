@@ -6,6 +6,8 @@ import * as e from '../src/engine';
 const { W, H, R, BAULK, DR, POCKETS, SnookerGame, World, newBall, rack, distance, guide, planAI, inD } = e;
 function adjudicate(g: e.SnookerGame, first: number[], potted: number[] = [], off: number[] = []) {
   g.status = 'ready';
+  // These tests inject the contact list, so specify the player's intent separately.
+  if (g.phase === 'colour') g.nominateColour(first[0] >= 2 && first[0] <= 7 ? first[0] : 2);
   assert.ok(g.shoot(0, 30));
   g.world.first = first;
   g.world.potted = potted;
@@ -164,7 +166,7 @@ check('Tip offsets do not add energy, modest draw wears off over distance, and f
     previous = current;
   }
 });
-check('Red then colour scores without nomination, retains turn and re-spots colour', () => {
+check('Red then nominated colour scores, retains turn and re-spots colour', () => {
   const g = new SnookerGame();
   adjudicate(g, [8], [8]);
   assert.equal(g.scores[0], 1);
@@ -192,7 +194,7 @@ check('All six colours are legal immediately after a red, with their actual poin
     assert.ok(g.balls.find((b) => b.value === value)!.active);
   }
 });
-check('A colour safety is legal without nomination; missing every ball has no stale black penalty', () => {
+check('A nominated colour safety is legal; missing every ball has no stale black penalty', () => {
   for (let value = 2; value <= 7; value++) {
     const g = new SnookerGame();
     adjudicate(g, [8], [8]);
@@ -292,17 +294,15 @@ check('Fifteen red-black pairs followed by the colours produce a 147 break', () 
   assert.equal(g.highest[0], 147);
   assert.equal(g.status, 'over');
 });
-check('A large deficit does not end the frame before the final black is played', () => {
+check('A non-striker leading by more than seven wins on the last pink', () => {
   const g = new SnookerGame();
   g.balls.filter((b) => b.value > 0 && b.value < 6).forEach((b) => (b.active = false));
   g.phase = 'clear';
   g.clearValue = 6;
   g.scores = [0, 40];
   adjudicate(g, [6], [6]);
-  assert.equal(g.status, 'ready');
-  assert.equal(g.winner, null);
-  adjudicate(g, [7], [7]);
   assert.equal(g.status, 'over');
+  assert.deepEqual(g.scores, [6, 40]);
   assert.equal(g.winner, 1);
 });
 check('Clearance fouls re-spot the target colour and preserve the target sequence', () => {

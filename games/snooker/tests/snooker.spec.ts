@@ -249,3 +249,55 @@ test('a final black submits once, restarts on Enter and closes without a stale H
   }, gameModuleUrl('snooker'));
   expect(result).toMatchObject({ title: '你赢得本局', scores: [7], again: { frame: 2, reds: 15, shots: 0 }, count: 0 });
 });
+
+test('preserves manual aim, elevation and frame when moving between the two 3D venues', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'carrick.snooker.preferences.v1',
+      JSON.stringify({ view: 'smart', sound: false, guideLength: 0 }),
+    ),
+  );
+  const errors = await open(page, 'smart');
+  await expect.poll(async () => (await state(page)).renderer, { timeout: 30000 }).toMatch(/-3d$/);
+  await page.keyboard.press('Shift+ArrowRight');
+  const { angle, cue, frame } = await state(page);
+  await page.keyboard.press('e');
+  await action(page, 'room');
+  await expect.poll(async () => (await state(page)).overview).toBe(true);
+  await action(page, 'venue');
+  expect(await state(page)).toMatchObject({
+    angle,
+    cue,
+    frame,
+    view: 'table',
+    venue: 'club',
+    lift: 6,
+    guideLength: 0,
+    shots: 0,
+  });
+  await page.keyboard.press('c');
+  await expect.poll(async () => (await state(page)).overview).toBe(false);
+  expect(await state(page)).toMatchObject({ view: 'smart', angle, frame, lift: 6, shots: 0 });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+test('accepts a deliberate forward delivery and keeps a return to the origin cancellable', async ({ page }) => {
+  const errors = await open(page);
+  const { cueScreen: p } = await state(page);
+  const x = p.x + 240;
+  await page.mouse.move(x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, p.y);
+  await page.mouse.move(x, p.y);
+  await page.mouse.up();
+  expect((await state(page)).shots).toBe(0);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, p.y);
+  const peak = (await state(page)).pull;
+  await page.mouse.move(x + 25, p.y);
+  await expect.poll(async () => (await state(page)).shots).toBe(1);
+  await page.mouse.up();
+  expect(await state(page)).toMatchObject({ shots: 1, power: peak, pull: null });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});

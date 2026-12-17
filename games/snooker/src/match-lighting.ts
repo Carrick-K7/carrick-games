@@ -5,7 +5,7 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 // and luminaire housing, so revealing either cannot black out the cloth.
 export function buildMatchLighting(scene: T.Scene, webgl = true) {
   if (webgl) RectAreaLightUniformsLib.init();
-  const ambient = new T.HemisphereLight(0xe9eeeb, 0x819181, 0.57);
+  const ambient = new T.HemisphereLight(0xe9eeeb, 0x91a19a, 0.76);
   ambient.name = 'neutral-room-fill';
   scene.add(ambient);
   const key = new T.DirectionalLight(0xfffdf6, 0.92);
@@ -46,12 +46,13 @@ export function buildMatchLighting(scene: T.Scene, webgl = true) {
     fill.position.set(x, 1.4, z);
     scene.add(fill);
   }
-  const rig = { key, areas };
+  const rig = { key, areas, ambient };
   setMatchVenue(rig, 'masters');
   return rig;
 }
 export function setMatchVenue(rig: ReturnType<typeof buildMatchLighting>, venue: string) {
   const height = venue === 'club' ? 1.77 : 2.53;
+  rig.ambient.color.setHex(venue === 'club' ? 0xffefdc : 0xe2ecff);
   rig.key.position.set(0, height, 0);
   rig.key.target.position.set(0, 0, 0);
   rig.key.shadow.camera.far = height + 1.1;

@@ -14,6 +14,7 @@ import {
   powerGuide,
   clamp,
 } from './engine';
+import { shaftPosition, type CuePose } from './stroke';
 import { POCKET_CAPS } from './pocket-shape';
 export type TableSize = {
   width: number;
@@ -35,7 +36,10 @@ export type ViewState = {
   placing: boolean;
   aim: boolean;
   selected: number | null;
-  pullback: number;
+  pose: CuePose;
+  travel: number;
+  lift: number;
+  follow: boolean;
   now: number;
   revision: number;
   position: number;
@@ -227,15 +231,23 @@ export class View2D implements TableRenderer {
       c.fill();
     }
     if (state.aim && !state.placing && game.status !== 'moving') {
-      const key = [state.angle, state.guideLength, state.power, state.spin.x, state.spin.y, state.position].join('|');
+      const key = [
+        state.angle,
+        state.guideLength,
+        state.power,
+        state.spin.x,
+        state.spin.y,
+        state.lift,
+        state.position,
+      ].join('|');
       if (key !== this.guideKey) {
         this.guideKey = key;
-        this.cachedGuide = powerGuide(game.balls, state.angle, state.power, state.spin, state.guideLength);
+        this.cachedGuide = powerGuide(game.balls, state.angle, state.power, state.spin, state.guideLength, state.lift);
       }
       this.drawGuide(this.cachedGuide!);
     }
     for (const b of game.balls) {
-      let scale = 1,
+      let scale = 1 + clamp(b.z, -0.04, 0.2) * 0.5,
         alpha = 1,
         x = b.x,
         y = b.y;
@@ -288,7 +300,7 @@ export class View2D implements TableRenderer {
       }
       c.restore();
     }
-    if (state.aim && !state.placing && game.cue.active && game.status !== 'moving') this.drawCue(game, state);
+    if ((state.aim || state.follow) && !state.placing && game.cue.active) this.drawCue(state);
   }
   private drawGuide(g: Guide) {
     const c = this.ctx;
@@ -326,13 +338,18 @@ export class View2D implements TableRenderer {
     }
     c.restore();
   }
-  private drawCue(game: SnookerGame, s: ViewState) {
+  private drawCue(s: ViewState) {
     const c = this.ctx,
-      gap = R + 0.012 + s.pullback * 0.24;
+      p = shaftPosition(s.pose, s.travel),
+      gap = 0.004 - 0.005;
     c.save();
-    c.translate(game.cue.x, game.cue.y);
+    c.translate(p.x, p.y);
     c.rotate(s.angle);
-    c.translate(0, s.spin.x * R * 0.5);
+    c.scale(Math.cos(s.pose.elevation), 1);
+    if (s.pose.extension) {
+      c.fillStyle = '#221e1a';
+      c.fillRect(-1.94, -0.013, 0.47, 0.026);
+    }
     c.shadowColor = '#0008';
     c.shadowBlur = 0.008 * this.scale;
     c.shadowOffsetY = 0.009 * this.scale;

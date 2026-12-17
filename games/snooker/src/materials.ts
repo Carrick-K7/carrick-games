@@ -10,9 +10,9 @@ export function clothCanvas() {
   for (let y = 0; y < 256; y++)
     for (let x = 0; x < 256; x++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
-      const fibre = ((seed >>> 24) / 255 - 0.5) * 3.2;
-      const nap = Math.sin((y * Math.PI) / 16 + Math.sin((x * Math.PI) / 32) * 0.35) * 0.45;
-      const variation = Math.sin((x * Math.PI) / 128) * Math.sin((y * Math.PI) / 64) * 0.35;
+      const fibre = ((seed >>> 24) / 255 - 0.5) * 10.5;
+      const nap = Math.sin((y * Math.PI) / 16 + Math.sin((x * Math.PI) / 32) * 0.35) * 1.2;
+      const variation = Math.sin((x * Math.PI) / 128) * Math.sin((y * Math.PI) / 64) * 0.95;
       const n = fibre + nap + variation,
         i = (y * 256 + x) * 4;
       image.data[i] = 47 + n * 0.65;
@@ -128,35 +128,5 @@ export function venueCanvas(kind: 'walnut' | 'carpet' | 'leather' | 'stone', ton
       image.data[i + 3] = 255;
     }
   c.putImageData(image, 0, 0);
-  return canvas;
-}
-
-// Printed fabric between the raised bronze ribs behind the competition table.
-// One repeat spans two metres. The edges share the same deep blue undercoat.
-export function arenaCanvas() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 512;
-  const c = canvas.getContext('2d')!;
-  c.fillStyle = '#101c2b';
-  c.fillRect(0, 0, 640, 512);
-  for (const x of [160, 480]) {
-    const glow = c.createRadialGradient(x, 458, 0, x, 458, 300);
-    glow.addColorStop(0, '#306073');
-    glow.addColorStop(1, '#193e5500');
-    c.fillStyle = glow;
-    c.fillRect(0, 0, 640, 512);
-    for (let i = 0; i < 11; i++) {
-      c.beginPath();
-      c.arc(x, 388, 82 + i * 7, Math.PI * 0.1, Math.PI * 1.9);
-      c.strokeStyle = i === 10 ? '#cdb68f80' : '#85b4bf38';
-      c.lineWidth = i === 10 ? 2 : 1;
-      c.stroke();
-    }
-  }
-  for (let x = 0; x < 640; x += 6) {
-    c.fillStyle = '#02081828';
-    c.fillRect(x, 0, 2, 512);
-  }
   return canvas;
 }

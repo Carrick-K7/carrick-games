@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { W, H, BAULK, DR, POCKETS, SPOTS, type Vec } from './engine';
-import { clothCanvas, woodCanvas, cueCanvas, venueCanvas, arenaCanvas } from './materials';
+import { clothCanvas, woodCanvas, cueCanvas, venueCanvas } from './materials';
+import { buildArena, loungeBay, loungeDetails } from './venues';
 import { TABLE_ASSET } from './table-asset';
 
 export function shapeOf(points: Vec[]) {
@@ -88,7 +89,30 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
     hole.absarc(p.x - W / 2, H / 2 - p.y, p.well, 0, Math.PI * 2, true);
     s.holes.push(hole);
   }
-  const bed = new T.Mesh(new T.ShapeGeometry(s, 72), cloth);
+  // Keep the arc tessellation local to each pocket. Triangulating the
+  // entire cloth with six circles creates metre-long slivers that expose
+  // isolated slate pixels when seen along the cue.
+  const xs = [-0.145, 0.12, W / 2 - 0.12, W / 2 + 0.12, W - 0.12, W + 0.145];
+  const ys = [-0.145, 0.09, H - 0.09, H + 0.145];
+  const panels: T.Shape[] = [];
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < ys.length; j++) {
+      const x = xs[i - 1],
+        right = xs[i],
+        y = ys[j - 1],
+        bottom = ys[j];
+      const panel = shapeOf([
+        { x, y },
+        { x: right, y },
+        { x: right, y: bottom },
+        { x, y: bottom },
+      ]);
+      POCKETS.forEach((p, k) => {
+        if (p.x > x && p.x < right && p.y > y && p.y < bottom) panel.holes.push(s.holes[k]);
+      });
+      panels.push(panel);
+    }
+  const bed = new T.Mesh(new T.ShapeGeometry(panels, 72), cloth);
   bed.name = 'table-cloth';
   bed.rotation.x = -Math.PI / 2;
   bed.receiveShadow = true;
@@ -111,6 +135,7 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
   const slab = new T.Mesh(slabG, ebony);
   slab.name = 'table-slate';
   slab.position.y = -0.08;
+  slab.castShadow = true;
   slab.receiveShadow = true;
   root.add(slab);
   const rubber = new T.MeshStandardMaterial({
@@ -167,6 +192,7 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
     root.add(well);
     const dark = new T.Mesh(new T.CircleGeometry(p.well * 0.9, 72), new T.MeshBasicMaterial({ color: 0x030504 }));
     dark.name = 'pocket-bottom-' + index;
+    dark.castShadow = true;
     dark.rotation.x = -Math.PI / 2;
     dark.position.set(p.x - W / 2, -0.117, p.y - H / 2);
     root.add(dark);
@@ -240,17 +266,27 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
     new T.Vector2(0.054, 0.33),
     new T.Vector2(0.074, 0.39),
     new T.Vector2(0.092, 0.49),
+    new T.Vector2(0.093, 0.512),
+    new T.Vector2(0.081, 0.526),
+    new T.Vector2(0.086, 0.557),
   ];
   for (const x of [-1.53, -0.53, 0.53, 1.53])
     for (const z of [-0.66, 0.66]) {
       const leg = new T.Mesh(new T.LatheGeometry(profile, 20), wood);
-      leg.position.set(x, -0.82, z);
+      leg.position.set(x, -0.818, z);
+      leg.name = 'table-leg';
+      const capital = box(root, 0.204, 0.181, 0.208, x, -0.1705, z, wood);
+      capital.name = 'table-capital';
+      box(root, 0.205, 0.009, 0.209, x, -0.249, z, trim);
+      if (z > 0) box(root, 0.142, 0.148, 1.32, x, -0.154, 0, ebony);
       leg.castShadow = true;
       root.add(leg);
       const foot = new T.Mesh(new T.CylinderGeometry(0.086, 0.084, 0.011, 20), trim);
-      foot.position.set(x, -0.808, z);
+      foot.position.set(x, -0.8235, z);
+      foot.name = 'table-foot';
       root.add(foot);
     }
+  for (const z of [-0.66, 0.66]) box(root, 3.31, 0.101, 0.135, 0, -0.1305, z, wood);
   box(root, W - 0.35, 0.075, 0.075, 0, -0.44, -0.66, ebony);
   box(root, W - 0.35, 0.075, 0.075, 0, -0.44, 0.66, ebony);
   label(root, 'C A R R I C K', 0.31, 0.037, '#c5b387', '#342329', 0.28, 0.046, H / 2 + 0.146, true);
@@ -284,6 +320,12 @@ export function buildCue() {
   bumper.rotation.z = -Math.PI / 2;
   bumper.position.x = -1.475;
   root.add(bumper);
+  const extension = new T.Mesh(new T.CylinderGeometry(0.0147, 0.015, 0.47, 20), mat(0x262227, 0.48));
+  extension.rotation.z = -Math.PI / 2;
+  extension.position.x = -1.712;
+  extension.name = 'cue-extension';
+  extension.visible = false;
+  root.add(extension);
   root.traverse((o) => {
     if (o instanceof T.Mesh) o.castShadow = true;
   });
@@ -297,7 +339,7 @@ export function buildVenues(scene: T.Scene) {
   masters.name = 'competition-venue';
   club.name = 'private-room';
   const floor = (root: T.Group, m: T.Material) => {
-    const f = box(root, root === club ? 8.8 : 12, 0.02, root === club ? 7.2 : 11, 0, -0.839, 0, m);
+    const f = box(root, 17.5, 0.02, 16.5, 0, -0.839, 0, m);
     f.name = 'venue-floor';
   };
   const surface = (kind: 'walnut' | 'carpet' | 'leather' | 'stone', roughness: number, repeat = 1) => {
@@ -324,41 +366,32 @@ export function buildVenues(scene: T.Scene) {
   walnut.userData.rounded = 0.006;
   stone.userData.rounded = 0.012;
   upholstery.userData.rounded = 0.034;
+  carpet.color.setHex(0x719bb6);
   floor(masters, carpet);
-  floor(club, surface('walnut', 0.68, 8));
+  // The fitted rug and boards share one finished floor datum.
+  const planks = surface('walnut', 0.68, 8);
+  for (const sign of [-1, 1]) {
+    box(club, 2.1, 0.02, 7.2, sign * 3.35, -0.839, 0, planks).name = 'venue-floor';
+    box(club, 4.6, 0.02, 2.15, 0, -0.839, sign * 2.525, planks).name = 'venue-floor';
+  }
   // Flush plank joints keep the private room floor from reading as one flat slab.
   const joints = new T.LineBasicMaterial({ color: 0x302a22, transparent: true, opacity: 0.35 });
   for (let row = 0; row < 24; row++) {
     const z = -3.6 + row * 0.3;
-    line(club, [new T.Vector3(-4.4, -0.828, z), new T.Vector3(4.4, -0.828, z)], joints);
+    for (const s of [-1, 1])
+      line(
+        club,
+        [new T.Vector3(s * 4.4, -0.828, z), new T.Vector3(s * (Math.abs(z) < 1.45 ? 2.3 : 0), -0.828, z)],
+        joints,
+      );
     for (let x = -4.4 + (row % 2) * 0.9; x < 4.4; x += 1.8)
-      line(club, [new T.Vector3(x, -0.828, z), new T.Vector3(x, -0.828, z + 0.3)], joints);
+      if (Math.abs(z + 0.15) > 1.6 || Math.abs(x) > 2.3)
+        line(club, [new T.Vector3(x, -0.828, z), new T.Vector3(x, -0.828, z + 0.3)], joints);
   }
   const navy = mat(0x353e3d, 0.92),
     edge = mat(0x525b57, 0.7),
     metal = mat(0x48514f, 0.4, 0.65);
-  // Free-standing acoustic baffles beyond the boards. Cut away a wall when
-  // the camera is outside it. The baffles never cast onto the playing area.
-  const fabric = texture(arenaCanvas());
-  fabric.wrapS = T.RepeatWrapping;
-  fabric.repeat.set(4, 1);
-  const backdrop = new T.MeshBasicMaterial({ map: fabric });
-  const bronze = new T.MeshBasicMaterial({ color: 0xaa9065 });
-  for (const sign of [-1, 1]) {
-    const end = new T.Group();
-    end.position.x = sign * 4.65;
-    end.rotation.y = (-sign * Math.PI) / 2;
-    end.userData.cutaway = { axis: 'x', sign, bound: 4.55 };
-    masters.add(end);
-    const face = new T.Mesh(new T.PlaneGeometry(8, 1.6), backdrop);
-    face.position.y = 0.62;
-    end.add(face);
-    for (let n = -4; n <= 4; n++) {
-      box(end, 0.055, 1.6, 0.07, n, 0.62, 0.035, navy).castShadow = false;
-      box(end, 0.009, 1.6, 0.005, n, 0.62, 0.071, bronze).castShadow = false;
-    }
-    for (const y of [-0.025, 0.005, 1.39]) box(end, 8, 0.008, 0.01, 0, y, 0.08, bronze).castShadow = false;
-  }
+  buildArena(masters);
   const chair = (parent: T.Object3D, x: number, y: number, z: number, yaw: number) => {
     const g = new T.Group();
     g.name = 'player-chair';
@@ -385,6 +418,7 @@ export function buildVenues(scene: T.Scene) {
   const barrier = (w: number, d: number, x: number, z: number) => {
     const g = new T.Group();
     g.name = 'arena-barrier';
+    g.userData.cutaway = { axis: w > d ? 'z' : 'x', sign: Math.sign(w > d ? z : x), bound: w > d ? 3.6 : 4.2 };
     masters.add(g);
     box(g, w, 0.72, d, x, -0.47, z, navy);
     box(g, w, 0.025, d + 0.015, x, -0.098, z, walnut);
@@ -475,7 +509,8 @@ export function buildVenues(scene: T.Scene) {
   };
   scoringMachine(masters, -3.2, -2.9, 0.22);
   scoringMachine(masters, 3.2, -2.9, -0.22);
-  const leather = upholstery;
+  const leather = surface('leather', 0.49, 2);
+  leather.color.setHex(0xa0ffed);
   leather.userData.rounded = 0.046;
   const rearWall = new T.Group();
   rearWall.name = 'room-rear-wall';
@@ -483,7 +518,7 @@ export function buildVenues(scene: T.Scene) {
   club.add(rearWall);
   box(rearWall, 8.8, 3.05, 0.12, 0, 0.69, -3.54, mat(0x686861, 0.95));
   for (let i = -19; i <= 19; i++) box(rearWall, 0.045, 2.9, 0.03, i * 0.2, 0.66, -3.465, walnut);
-  const rug = box(club, 4.6, 0.008, 2.9, 0, -0.821, 0, surface('carpet', 1, 7));
+  const rug = box(club, 4.6, 0.008, 2.9, 0, -0.833, 0, surface('carpet', 1, 7));
   rug.name = 'venue-rug';
   rug.receiveShadow = true;
   const rugEdge = new T.LineBasicMaterial({ color: 0xaaa18a, transparent: true, opacity: 0.4 });
@@ -495,7 +530,7 @@ export function buildVenues(scene: T.Scene) {
       [2.22, 1.37],
       [-2.22, 1.37],
       [-2.22, -1.37],
-    ].map(([x, z]) => new T.Vector3(x, -0.816, z)),
+    ].map(([x, z]) => new T.Vector3(x, -0.828, z)),
     rugEdge,
   );
   // Three-seat leather sofa: recessed seats, arms, piping and low brass feet.
@@ -507,7 +542,7 @@ export function buildVenues(scene: T.Scene) {
   box(sofa, 1.94, 0.47, 0.16, 0, -0.27, -0.28, leather);
   for (const side of [-1, 1]) {
     box(sofa, 0.17, 0.3, 0.68, side * 0.94, -0.38, 0.005, leather);
-    for (const z of [-0.2, 0.21]) box(sofa, 0.04, 0.08, 0.04, side * 0.79, -0.755, z, mat(0x8a7650, 0.4, 0.5));
+    for (const z of [-0.2, 0.21]) box(sofa, 0.04, 0.144, 0.04, side * 0.79, -0.757, z, mat(0x8a7650, 0.4, 0.5));
   }
   for (let n = -1; n <= 1; n++) {
     const seat = box(sofa, 0.55, 0.13, 0.48, n * 0.565, -0.43, 0.035, leather);
@@ -524,7 +559,7 @@ export function buildVenues(scene: T.Scene) {
   // Small side table and a cue case beside the seating.
   const sideTable = stone;
   box(club, 0.4, 0.036, 0.43, -2.77, -0.37, -2.74, sideTable);
-  box(club, 0.07, 0.43, 0.07, -2.77, -0.6, -2.74, sideTable);
+  box(club, 0.07, 0.441, 0.07, -2.77, -0.6085, -2.74, sideTable);
   box(club, 0.24, 0.043, 0.16, -2.77, -0.327, -2.74, mat(0x1c2827, 0.8));
   const cabinet = new T.Group();
   cabinet.name = 'display-cabinet';
@@ -532,7 +567,7 @@ export function buildVenues(scene: T.Scene) {
   club.add(cabinet);
   const brass = mat(0x8b7850, 0.4, 0.6),
     cabinetWood = walnut;
-  box(cabinet, 1.45, 0.12, 0.39, 0, -0.745, 0, cabinetWood);
+  box(cabinet, 1.45, 0.144, 0.39, 0, -0.757, 0, cabinetWood);
   box(cabinet, 1.45, 0.07, 0.39, 0, 0.86, 0, cabinetWood);
   for (const x of [-0.7, 0.7]) box(cabinet, 0.05, 1.58, 0.39, x, 0.045, 0, cabinetWood);
   box(cabinet, 1.37, 1.55, 0.04, 0, 0.06, -0.18, mat(0x30352e, 0.94));
@@ -574,11 +609,15 @@ export function buildVenues(scene: T.Scene) {
     handles.scale.x = 1.7;
     cabinet.add(handles);
   }
-  for (let n = 0; n < 5; n++) {
-    const stick = new T.Mesh(new T.CylinderGeometry(0.0048, 0.012, 1.42, 10), mat(n % 2 ? 0xc0a778 : 0x9b8056, 0.5));
-    stick.position.set(-0.51 + n * 0.25, 0.04, -0.09);
-    stick.rotation.z = (n - 2) * 0.012;
-    cabinet.add(stick);
+  for (const [i, color] of [0x51413a, 0x394131, 0x2e4551, 0x7c5841, 0x69413a, 0x365249, 0x3c3941].entries()) {
+    const x = -0.573 + i * 0.072,
+      h = 0.215 + ((i * 3) % 4) * 0.024;
+    box(cabinet, 0.07, h, 0.193, x, -0.242 + h / 2, 0.023, mat(color, 0.8));
+    for (const dy of [0.04, 0.07]) box(cabinet, 0.057, 0.006, 0.003, x, -0.242 + dy, 0.121, brass);
+  }
+  for (const z of [-0.055, 0.076]) {
+    box(cabinet, 0.97, 0.08, 0.113, 0, -0.64, z, mat(0x262426, 0.6));
+    for (const x of [-0.36, 0.36]) box(cabinet, 0.02, 0.08, 0.014, x, -0.64, z + 0.052, brass);
   }
   label(cabinet, 'C A R R I C K', 0.65, 0.085, '#b4a079', '#2d241d', 0, 0.862, 0.201);
   // Warm cabinet illumination stays subordinate to neutral table lighting.
@@ -599,12 +638,7 @@ export function buildVenues(scene: T.Scene) {
     wall.name = side < 0 ? 'room-left-wall' : 'room-right-wall';
     wall.userData.cutaway = { axis: 'x', sign: side, bound: 4.35 };
     club.add(wall);
-    box(wall, 0.12, 3.05, 7.2, side * 4.4, 0.69, 0, plaster);
-    box(wall, 0.035, 0.14, 7.06, side * 4.32, -0.75, 0, skirting);
-    for (const z of [-2, 1.9]) {
-      box(wall, 0.03, 0.6, 0.28, side * 4.315, 0.74, z, mat(0x433e32, 0.6));
-      box(wall, 0.035, 0.4, 0.16, side * 4.29, 0.74, z, new T.MeshBasicMaterial({ color: 0xd5c5a2 }));
-    }
+    loungeBay(wall, side, walnut, brass);
   }
   const front = new T.Group();
   front.name = 'room-door-wall';
@@ -620,6 +654,7 @@ export function buildVenues(scene: T.Scene) {
   box(front, 0.14, 0.025, 0.04, 2.0, 0.14, 3.475, brass);
   box(front, 5.45, 0.14, 0.035, -1.65, -0.75, 3.455, skirting);
   box(front, 2.15, 0.14, 0.035, 3.3, -0.75, 3.455, skirting);
+  loungeDetails(club, rearWall, front, walnut, brass);
   const roof = new T.Group();
   roof.name = 'room-ceiling';
   roof.userData.roof = 2.12;
@@ -639,7 +674,17 @@ export function buildVenues(scene: T.Scene) {
       const panel = box(rig, 0.89, 0.009, 0.87, x, height - 0.05, 0, new T.MeshBasicMaterial({ color: 0xe4e2d4 }));
       panel.name = 'diffused-table-light';
     }
-    for (const x of [-1.15, 1.15]) box(rig, 0.012, 0.42, 0.012, x, height + 0.25, 0, brass);
+    for (const x of [-1.15, 1.15])
+      box(
+        rig,
+        0.012,
+        parent === club ? 0.265 : 0.405,
+        0.012,
+        x,
+        height + (parent === club ? 0.1775 : 0.2475),
+        0,
+        brass,
+      );
   };
   lighting(masters, 2.65);
   lighting(club, 1.88);

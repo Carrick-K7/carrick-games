@@ -1,5 +1,7 @@
+import { BallReflections } from './optics';
+import { shaftPosition, shaftRadius } from './stroke';
 import * as THREE from 'three';
-import { W, H, R, BAULK, DR, POCKETS, COLOURS, Vec, SnookerGame, powerGuide, clamp } from './engine';
+import { W, H, R, BAULK, DR, POCKETS, Vec, SnookerGame, powerGuide, clamp } from './engine';
 import type { ViewState, TableSize, TableRenderer } from './view2d';
 import { buildTable, buildCue, buildVenues, updateVenue, studioEnvironment } from './table-scene';
 import { Software3D } from './software3d';
@@ -49,7 +51,10 @@ export class View3D implements TableRenderer {
   private dirty = true;
   private lastRevision = -1;
   private lastVenue = '';
-  private previousTime = 0;
+  private reflections = new BallReflections();
+  private rest = new THREE.Group();
+  private restHandle: THREE.Mesh;
+  private overviewActive = false;
   private sphere = new THREE.SphereGeometry(R, 32, 24);
   private disc = new THREE.PlaneGeometry(R * 3, R * 3);
   private shadowMat = contactShadow();
@@ -92,11 +97,22 @@ export class View3D implements TableRenderer {
     this.cue = buildCue();
     this.guideGroup.userData.dynamic = true;
     this.scene.add(this.cue, this.guideGroup);
-    // A soft contact patch follows each ball. Reserve the depth atlas for
-    // stationary geometry, so cue and camera motion do not refill it.
-    this.cue.traverse((o) => {
-      o.castShadow = false;
-    });
+    this.rest.name = 'mechanical-rest';
+    this.rest.userData.dynamic = true;
+    const brass = new THREE.MeshStandardMaterial({ color: 0xd4ab6a, metalness: 0.55, roughness: 0.3 });
+    for (const sign of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0031, 0.051, 12), brass);
+      arm.rotation.x = sign * 0.75;
+      arm.castShadow = true;
+      this.rest.add(arm);
+    }
+    this.restHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.007, 0.012, 1, 14),
+      new THREE.MeshStandardMaterial({ color: 0xa38158, roughness: 0.55 }),
+    );
+    this.restHandle.castShadow = true;
+    this.restHandle.userData.dynamic = true;
+    this.scene.add(this.rest, this.restHandle);
     const circle = new THREE.RingGeometry(R + 0.007, R + 0.0087, 48);
     circle.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(
@@ -145,21 +161,12 @@ export class View3D implements TableRenderer {
     }
   }
   private addBall(id: number, value: number) {
-    const mat =
-      this.ballMaterials.get(value) ??
-      new THREE.MeshPhysicalMaterial({
-        color: COLOURS[value],
-        roughness: 0.14,
-        metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.1,
-        envMapIntensity: value === 0 ? 0.85 : 1.4,
-      });
+    const mat = this.ballMaterials.get(value) ?? this.reflections.material(value);
     this.ballMaterials.set(value, mat);
     const ball = new THREE.Mesh(this.sphere, mat);
     ball.userData.dynamic = true;
     ball.userData.kind = 'ball';
-    ball.castShadow = false;
+    ball.castShadow = true;
     ball.receiveShadow = true;
     this.scene.add(ball);
     this.ballMeshes.set(id, ball);
@@ -175,10 +182,10 @@ export class View3D implements TableRenderer {
   private markers = new Map<string, THREE.Mesh>();
 
   private updateGuides(game: SnookerGame, s: ViewState) {
-    const key = [s.angle, s.guideLength, s.power, s.spin.x, s.spin.y, s.position].join('|');
+    const key = [s.angle, s.guideLength, s.power, s.spin.x, s.spin.y, s.lift, s.position].join('|');
     if (key === this.guideKey) return;
     this.guideKey = key;
-    const guide = powerGuide(game.balls, s.angle, s.power, s.spin, s.guideLength);
+    const guide = powerGuide(game.balls, s.angle, s.power, s.spin, s.guideLength, s.lift);
     for (const child of this.guideGroup.children) child.visible = false;
     // Re-aiming changes endpoints every frame. Reuse GPU buffers and shaders.
     guide.segments.forEach(({ a, b, kind }, i) => {
@@ -269,6 +276,7 @@ export class View3D implements TableRenderer {
       this.smart.update({
         game,
         angle: state.angle,
+        shaftElevation: state.pose.elevation,
         aspect: this.camera.aspect,
         venue: state.venue,
         now: state.now,
@@ -283,15 +291,13 @@ export class View3D implements TableRenderer {
     this.dirty = false;
     if (this.lastVenue !== state.venue) {
       setMatchVenue(this.lights, state.venue);
-      if (this.gl) this.gl.shadowMap.needsUpdate = true;
       this.lastVenue = state.venue;
     }
-    const elapsed = Math.max(0, game.world.time - this.previousTime);
-    this.previousTime = game.world.time;
+    if (this.gl) this.gl.shadowMap.needsUpdate = true;
     updateVenue(this.venues, this.camera, game, state.venue);
     this.scene.userData.venue = state.venue;
     this.scene.userData.scoreRevision = [...game.scores, game.break, game.turn, game.frame].join('/');
-    this.gl?.setClearColor(state.venue === 'masters' ? 0x626763 : 0x40382e);
+    this.gl?.setClearColor(state.venue === 'masters' ? 0x10202d : 0x343033);
     const ids = new Set(game.balls.map((b) => b.id));
     for (const [id, mesh] of this.ballMeshes)
       if (!ids.has(id)) {
@@ -301,13 +307,14 @@ export class View3D implements TableRenderer {
     for (const b of game.balls) {
       const m = this.ballMeshes.get(b.id) ?? this.addBall(b.id, b.value),
         shadow = this.ballShadows.get(b.id)!;
-      let y = R,
+      let y = R + b.z,
         size = 1,
         x = b.x,
         z = b.y;
       const t = (game.world.time - b.sunkAt) / 0.25;
       m.visible = b.active || b.pocket >= 0;
-      shadow.visible = b.active;
+      shadow.visible = b.active && b.z >= 0;
+      shadow.scale.setScalar(1 + Math.min(0.55, b.z * 4));
       m.userData.collected = !b.active;
       if (!b.active && b.pocket >= 0) {
         const p = POCKETS[b.pocket],
@@ -323,30 +330,44 @@ export class View3D implements TableRenderer {
           side = p.y > H / 2 ? 1 : -1;
         x = b.x + (p.x - b.x) * k + direction * along * travel;
         z = b.y + (p.y - b.y) * k + side * 0.05 * travel;
-        y = R - k * k * 0.27 - travel * 0.065 + Math.floor(slot / 15) * R * 2;
+        y = R + b.z - k * (0.35 + 0.65 * k) * (0.27 + b.z) - travel * 0.065 + Math.floor(slot / 15) * R * 2;
         size = 1;
       }
       m.position.set(x - W / 2, y, z - H / 2);
       m.scale.setScalar(size);
       shadow.position.set(b.x - W / 2, 0.0018, b.y - H / 2);
-      if (b.active && Math.hypot(b.vx, b.vy) > 0.01) {
-        const axis = new THREE.Vector3(b.vy, 0, -b.vx).normalize();
-        m.rotateOnWorldAxis(axis, (Math.hypot(b.vx, b.vy) / R) * elapsed);
-      }
+      m.quaternion.set(b.qx, b.qy, b.qz, b.qw);
     }
-    this.cue.visible = state.aim && !state.placing && game.status !== 'moving' && game.cue.active;
-    this.guideGroup.visible = this.cue.visible;
+    this.reflections.update(this.ballMeshes, this.camera);
+    this.cue.visible = (state.aim || state.follow) && !state.placing && game.cue.active;
+    this.guideGroup.visible = state.aim && this.cue.visible;
+    this.rest.visible = this.restHandle.visible = this.cue.visible && state.pose.rest;
     if (this.cue.visible) {
-      const gap = R + 0.012 + state.pullback * 0.24;
-      const side = state.spin.x * R * 0.5,
-        follow = state.spin.y * R * 0.5;
-      this.cue.position.set(
-        game.cue.x - W / 2 - Math.cos(state.angle) * gap - Math.sin(state.angle) * side,
-        R + follow,
-        game.cue.y - H / 2 - Math.sin(state.angle) * gap + Math.cos(state.angle) * side,
-      );
-      this.cue.rotation.set(0, -state.angle, -0.037);
-      this.updateGuides(game, state);
+      const pose = state.pose,
+        p = shaftPosition(pose, state.travel);
+      this.cue.position.set(p.x - W / 2, p.height, p.y - H / 2);
+      this.cue.rotation.set(0, -state.angle, -pose.elevation, 'YXZ');
+      this.cue.getObjectByName('cue-extension')!.visible = pose.extension;
+      if (this.rest.visible) {
+        const c = Math.cos(pose.elevation),
+          s = Math.sin(pose.elevation);
+        const along = pose.bridge / c - pose.contact + (pose.high * s) / c;
+        const head = shaftPosition(pose, along - 0.005);
+        const top = head.height - shaftRadius(along) - 0.004;
+        this.rest.position.set(head.x - W / 2, top, head.y - H / 2);
+        this.rest.rotation.y = -state.angle;
+        this.rest.scale.y = Math.max(0.25, top / 0.01865);
+        const end = new THREE.Vector3(
+          this.rest.position.x - 1.51 * (pose.dx + pose.dy * pose.skew),
+          Math.max(0.084, top + 0.055),
+          this.rest.position.z - 1.51 * (pose.dy - pose.dx * pose.skew),
+        );
+        const delta = end.clone().sub(this.rest.position);
+        this.restHandle.position.lerpVectors(this.rest.position, end, 0.5);
+        this.restHandle.scale.y = delta.length();
+        this.restHandle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+      }
+      if (this.guideGroup.visible) this.updateGuides(game, state);
     }
     const selected = game.balls.find((b) => b.id === state.selected);
     this.ring.visible = !!selected && selected.active;
@@ -359,13 +380,16 @@ export class View3D implements TableRenderer {
   resize(size: TableSize) {
     const { width: w, height: h, dpr } = size;
     if (!this.size || this.size.width < this.size.height !== w < h) {
-      this.yaw = w < h ? -Math.PI / 2 : 0;
-      this.elevation = w < h ? 1.12 : 0.79;
+      this.yaw = this.overviewActive ? (w < h ? -1.525 : -0.64) : w < h ? -Math.PI / 2 : 0;
+      this.elevation = this.overviewActive ? 0.284 : w < h ? 1.12 : 0.79;
     }
     this.size = size;
     const scale = Math.min(dpr, 2, Math.sqrt(3_000_000 / (w * h)));
     this.gl?.setSize(Math.max(1, Math.floor(w * scale)), Math.max(1, Math.floor(h * scale)), false);
     this.software?.resize(w, h, dpr);
+    // In portrait, widen the lens inside the room. Pulling the camera
+    // through a wall to fit the cloth would expose the back of the set.
+    this.camera.fov = this.overviewActive && w < h ? (2 * Math.atan((0.59 * h) / w) * 180) / Math.PI : 35;
     this.camera.setViewOffset(w, h, (size.right - size.left) / 2, (size.bottom - size.top) / 2, w, h);
     // Fit the actual playing area between the HUDs in a bounded search.
     const corners: THREE.Vector3[] = [];
@@ -399,7 +423,10 @@ export class View3D implements TableRenderer {
       this.camera.updateMatrixWorld();
       return;
     }
-    const d = this.baseDistance / (fitting ? 1 : this.zoom);
+    const d =
+      this.overviewActive && !fitting
+        ? Math.max(this.size.width < this.size.height ? 4.28 : 5.25, this.baseDistance * 1.06) / this.zoom
+        : this.baseDistance / (fitting ? 1 : this.zoom);
     this.camera.position.set(
       Math.sin(this.yaw) * Math.cos(this.elevation) * d,
       Math.sin(this.elevation) * d,
@@ -425,6 +452,7 @@ export class View3D implements TableRenderer {
     if (this.smartView && this.smart.prepareAim()) this.updateCamera();
   }
   resumeCamera() {
+    if (this.overviewActive) this.resetCamera();
     this.smart.resume();
   }
   orbit(dx: number, dy: number) {
@@ -440,7 +468,16 @@ export class View3D implements TableRenderer {
     else this.zoom = clamp(this.zoom * Math.exp(-delta * 0.001), 0.35, 2.4);
     this.updateCamera();
   }
+  overview() {
+    this.smartView = false;
+    this.overviewActive = true;
+    this.zoom = 1;
+    this.yaw = this.size.width < this.size.height ? -1.525 : -0.64;
+    this.elevation = 0.284;
+    this.resize(this.size);
+  }
   resetCamera() {
+    this.overviewActive = false;
     this.smart.resume();
     this.yaw = this.size.width < this.size.height ? -Math.PI / 2 : 0;
     this.elevation = this.size.width < this.size.height ? 1.12 : 0.79;
@@ -453,6 +490,7 @@ export class View3D implements TableRenderer {
       textures = new Set<THREE.Texture>();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Line) {
+        if (o instanceof THREE.InstancedMesh) o.dispose();
         geometries.add(o.geometry);
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           materials.add(m);

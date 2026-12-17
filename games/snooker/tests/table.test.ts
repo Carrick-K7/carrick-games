@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { buildTable, buildVenues, updateVenue } from '../src/table-scene';
 import { buildMatchLighting, setMatchVenue } from '../src/match-lighting';
 import { POCKET_CAPS } from '../src/pocket-shape';
-import { W, H, R, POCKETS, CUSHIONS, World, newBall, type Vec } from '../src/engine';
+import { cuePose, shaftPosition, shaftRadius } from '../src/stroke';
+import { W, H, R, rack, POCKETS, CUSHIONS, World, newBall, type Vec } from '../src/engine';
 
 // Exercise the real Blender export without a browser texture backend.
 vi.mock('../src/materials', () => {
@@ -136,6 +137,38 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
       assert.ok(bounds.max.y < -0.24);
       assert.ok(bounds.getSize(new THREE.Vector3()).x > 0.8);
     }
+    const bounds = (n: string) => meshes.filter((m) => m.name === n).map((m) => new THREE.Box3().setFromObject(m));
+    const feet = bounds('table-foot'),
+      legs = bounds('table-leg'),
+      capitals = bounds('table-capital');
+    for (const parts of [feet, legs, capitals]) assert.equal(parts.length, 8);
+    for (let i = 0; i < 8; i++) {
+      assert.ok(Math.abs(feet[i].min.y + 0.829) < 1e-6);
+      assert.ok(Math.abs(feet[i].max.y - legs[i].min.y) < 1e-6);
+      assert.ok(Math.abs(legs[i].max.y - capitals[i].min.y) < 1e-6);
+      assert.ok(Math.abs(capitals[i].max.y - bounds('table-slate')[0].min.y) < 1e-6);
+    }
+    // Measure against the exported cushion and top rail, not just the solver's rectangle.
+    for (const spin of [
+      { x: 0, y: 0 },
+      { x: 0, y: -1 },
+      { x: 0.8, y: 0.6 },
+    ]) {
+      const pose = cuePose(rack(), -0.02, spin);
+      assert.ok(!pose.blocked);
+      for (const travel of [-pose.follow, 0.007, 0.1008, 0.24]) {
+        for (let shaft = 0.28; shaft < 0.97; shaft += 0.003) {
+          const p = shaftPosition(pose, travel + shaft);
+          ray.set(new THREE.Vector3(p.x - W / 2, 1, p.y - H / 2), new THREE.Vector3(0, -1, 0));
+          const hit = ray.intersectObjects(meshes, false)[0];
+          if (!hit) continue;
+          assert.ok(
+            p.height - shaftRadius(shaft) > hit.point.y,
+            'Cue penetrates ' + hit.object.name + ' by ' + (hit.point.y + shaftRadius(shaft) - p.height) + ' m',
+          );
+        }
+      }
+    }
     const venues = buildVenues(scene);
     let seats = 0,
       rests = 0;
@@ -143,10 +176,18 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
       if (o.name === 'spectator-seat') seats++;
       if (o.name === 'player-rest-area') rests++;
     });
-    assert.equal(seats, 0);
+    assert.equal(seats, 220);
     assert.equal(rests, 2);
-    assert.ok(!venues.masters.getObjectByName('player-tunnel'));
-    assert.ok(!venues.masters.getObjectByName('stand-tier'));
+    assert.ok(venues.masters.getObjectByName('player-tunnel'));
+    assert.ok(venues.masters.getObjectByName('stand-tier'));
+    assert.ok(venues.club.getObjectByName('lounge-bay'));
+    assert.ok(venues.masters.getObjectByName('broadcast-camera'));
+    const people = venues.masters.getObjectsByProperty('name', 'audience');
+    assert.equal(people.length, 4);
+    for (const crowd of people) {
+      assert.ok(crowd instanceof THREE.InstancedMesh);
+      assert.ok(crowd.count > 0 && crowd.count <= crowd.instanceMatrix.count);
+    }
     assert.equal(venues.screens.length, 3);
     scene.updateMatrixWorld(true);
     const furnishings = venues.masters.children.filter((o) => ['player-rest-area', 'scoring-machine'].includes(o.name));

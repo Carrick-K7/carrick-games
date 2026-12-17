@@ -6,8 +6,8 @@
   "cover": { "src": "cover.webp", "width": 640, "height": 400 },
   "name": "Snooker",
   "nameZh": "斯诺克",
-  "desc": "Play a frame against the computer or practise shots with adjustable spin, power and three camera views.",
-  "descZh": "与电脑对战，或自由摆球练习。切换三种机位，调节力度和杆法，挑战单杆 147 分。",
+  "desc": "Play a frame in the tournament arena or private room. Practise cue elevation, spin, position and safety play.",
+  "descZh": "在正式比赛场馆或私人包间与电脑对战，也可自由摆球，练习抬杆、加塞、走位和防守。",
   "canvasSize": { "width": 1280, "height": 800 },
   "controls": {
     "keyboard": [
@@ -27,11 +27,13 @@
         "titleZh": "杆法与力度",
         "keyboard": [
           { "keys": ["W", "S", "A", "D"], "action": "Top, back, left or right spin. Shift makes smaller adjustments.", "actionZh": "高杆、低杆、左塞、右塞。按住 Shift 精调。" },
+          { "keys": ["E"], "action": "Cycle minimum cue elevation. The cue lifts to clear cushions and balls.", "actionZh": "切换最低抬杆角度。球杆会自动抬高避开库边和障碍球。" },
           { "keys": ["X"], "action": "Reset spin, or double-click the white ball control.", "actionZh": "回到中杆，也可双击右下方白球。" },
           { "keys": ["Esc"], "action": "Cancel pull, placement or camera adjustment.", "actionZh": "取消蓄力，退出摆球或视角调整。" }
         ],
         "notes": [
-          { "audience": "all", "text": "Push forward to reduce power. Returning to the starting point cancels the stroke. Spin resets after each shot.", "textZh": "蓄力时往前推可减力，推回原点可取消。每次出杆后自动回到中杆。" }
+          { "audience": "all", "text": "The menu sets minimum elevation. A rest or extension is fitted for long reaches. Change aim or tip position if blocked. Excessive lift can cause a jump foul.", "textZh": "菜单可调最低抬杆角度，远台自动使用架杆器或加长把。挡杆时请调整方向或击球点，抬杆过高可能跳球犯规。" },
+          { "audience": "all", "text": "Return to the starting point to cancel. After a pull of at least 12%, push through it to strike at peak power. Spin resets after each shot.", "textZh": "推回起点可取消。回拉至少 12% 后，继续前送越过起点可手动出杆，力度取回拉峰值。出杆后击球点回中。" }
         ]
       },
       {
@@ -48,7 +50,7 @@
           { "icon": "tap", "action": "Tap the active camera to reframe. Change guides in the menu.", "actionZh": "再次点按当前机位可重新取景。菜单里可调引导线。" }
         ],
         "notes": [
-          { "audience": "all", "text": "The guide estimates travel at the selected power. The ghost ring shows first contact. The smart camera suggests an initial aim each turn.", "textZh": "引导线按当前力度预测行程，虚圈标出首次接触位置。智能机位在每回合开始时推荐瞄准方向。" }
+          { "audience": "all", "text": "The guide estimates travel at the selected power. The ghost ring shows first contact. Only guided practice suggests a line. Switch rooms or choose Venue overview from the menu without resetting the frame.", "textZh": "引导线按当前力度预测行程，虚圈标出首次接触位置。仅开启引导线的智能机位练习提供推荐方向。可在菜单切换场地或查看场馆全景，保留当前球局。" }
         ]
       },
       {
@@ -56,9 +58,11 @@
         "title": "Scoring and fouls",
         "titleZh": "计分与犯规",
         "notes": [
+          { "audience": "all", "text": "Place the white inside the D. Releasing it against another ball is a pre-stroke foul. You can move across balls while holding it.", "textZh": "手中球在 D 区内摆放。按住时可以移过其他球，松手时白球碰到其他球会判出杆前扰球。" },
           { "audience": "all", "text": "Alternate reds (1) and colours, which return to their spots. After the last red and colour, clear yellow (2), green (3), brown (4), blue (5), pink (6), then black (7).", "textZh": "红球 1 分，红彩交替，彩球复位。最后一红一彩后依次清台，黄 2、绿 3、棕 4、蓝 5、粉 6、黑 7。" },
+          { "audience": "all", "text": "When only black remains, a striker leading by more than seven can claim the frame in the menu. If the non-striker leads by more than seven, the frame ends.", "textZh": "仅剩黑球时，击球方领先超过七分可在菜单申领本局胜利。非击球方领先超过七分时自动结束本局。" },
           { "audience": "all", "text": "A foul gives the opponent 4–7 points. Accept the table or ask for another shot. Only a foul and a miss allows replacement. Place the white in the D after a scratch.", "textZh": "犯规罚 4 至 7 分。可接手或要求对手继续，判为未尽力解球时还可复位重打。白球落袋后在 D 区摆球。" },
-          { "audience": "all", "text": "Nominate a free ball when offered. A tied final black is re-spotted. First contact identifies your colour after a red. Referee decisions are simulated.", "textZh": "获得自由球时可指定替代球。最后黑球后同分则重置黑球。红球后的彩球由首次接触识别，裁判判罚为模拟。" }
+          { "audience": "all", "text": "Nominate a free ball when offered. A tied final black is re-spotted. After a red, aim directly or select a colour before shooting. Declare a colour for ambiguous or touching positions. Referee decisions are simulated.", "textZh": "获得自由球时可指定替代球。最后黑球后同分则重置黑球。进红后可直接瞄准彩球，也可提前指定。线路不明或贴彩球时须先报彩。裁判判罚为模拟。" }
         ]
       },
       {

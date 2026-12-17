@@ -3,7 +3,16 @@ import type { Stroke } from './controls';
 import { limitSpin, spinFromKey, spinName } from './shot-spin';
 import type { View } from './preferences';
 
-export type Decision = 'accept' | 'again' | 'replace' | 'first' | 'second' | 'confirm' | 'cancel';
+export type Decision =
+  | 'rerack'
+  | 'continue'
+  | 'accept'
+  | 'again'
+  | 'replace'
+  | 'first'
+  | 'second'
+  | 'confirm'
+  | 'cancel';
 export type Pending = 'practice' | 'ai' | 'concede' | 'layout';
 export type TextPair = [string, string];
 const names = ['White', 'Red', 'Yellow', 'Green', 'Brown', 'Blue', 'Pink', 'Black'];
@@ -11,7 +20,12 @@ const names = ['White', 'Red', 'Yellow', 'Green', 'Brown', 'Blue', 'Pink', 'Blac
 function foulText(reason: string) {
   const messages: Record<string, string> = {
     未碰到目标球: 'Missed the ball on',
-    贴球推杆: 'Push shot',
+    贴球推杆: 'Pushed a touching ball',
+    出杆前扰球: 'Ball touched before striking',
+    推杆: 'Push shot',
+    连击: 'Double hit',
+    跳球: 'Jump shot',
+    未指定彩球: 'No nominated colour',
     白球落袋: 'White potted',
     非目标球落袋: 'Wrong ball potted',
     球离开台面: 'Ball off the table',
@@ -157,13 +171,14 @@ export class Hud {
       notice?: TextPair;
       pull?: number;
       striking: boolean;
+      equipment?: TextPair;
     },
   ) {
     const { zh, placing, pending, notice, pull } = opts;
     const t = (en: string, cn: string) => (zh ? cn : en);
     const practice = game.mode === 'practice',
       over = game.status === 'over';
-    const ready = game.status === 'ready' && game.humanTurn && !game.blackChoice;
+    const ready = game.status === 'ready' && game.humanTurn && !game.blackChoice && !game.stalemate;
     const canShoot = ready && !placing && !pending;
     const text = (selector: string, value: string) => {
       const el = this.el(selector);
@@ -185,18 +200,29 @@ export class Hud {
     this.el('.snk-undo').hidden = !practice || placing || !game.undoStack.length;
     text('.snk-undo', t('Undo', '撤销'));
     const select = this.el<HTMLSelectElement>('.snk-free');
-    select.hidden = !game.freeAvailable || placing;
+    const colour = !practice && game.phase === 'colour';
+    select.hidden = (!game.freeAvailable && !colour) || placing;
     if (!select.hidden) {
-      const eligible = game.balls.filter((b) => b.active && b.value && b.value !== game.onValue);
-      const key = [zh, ...eligible.map((b) => b.id)].join('/');
+      const eligible = colour
+        ? game.selectable()
+        : game.balls.filter((b) => b.active && b.value && b.value !== game.onValue);
+      const key = [zh, colour, ...eligible.map((b) => b.id)].join('/');
       if (this.selectedOptions !== key) {
         this.selectedOptions = key;
-        select.setAttribute('aria-label', t('Nominate free ball', '指定自由球'));
-        select.replaceChildren(new Option(t('No free ball', '不用自由球'), ''));
+        select.setAttribute(
+          'aria-label',
+          colour ? t('Nominate colour', '指定彩球') : t('Nominate free ball', '指定自由球'),
+        );
+        select.replaceChildren(new Option(colour ? t('By aim', '按瞄准报彩') : t('No free ball', '不用自由球'), ''));
         for (const b of eligible)
-          select.add(new Option(t('Free · ' + names[b.value], '自由球 · ' + NAMES[b.value]), String(b.id)));
+          select.add(
+            new Option(
+              colour ? t(names[b.value], NAMES[b.value]) : t('Free · ' + names[b.value], '自由球 · ' + NAMES[b.value]),
+              String(b.id),
+            ),
+          );
       }
-      select.value = String(game.freeBall ?? '');
+      select.value = String((colour ? game.colour : game.freeBall) ?? '');
     }
 
     const message = notice
@@ -209,13 +235,15 @@ export class Hud {
             : t('Place the white in the D', '在 D 区内摆放白球')
           : game.warning && ready
             ? t('Another miss could lose the frame', '再次未解到目标球可能判负')
-            : '';
+            : ready && opts.equipment
+              ? t(...opts.equipment)
+              : '';
     this.el('.snk-message').hidden = !message;
     text('.snk-message', message);
     const value = game.balls.find((b) => b.id === game.freeBall)?.value ?? game.onValue;
     const target = practice
       ? t('Any ball', '任意球')
-      : game.phase === 'colour'
+      : game.phase === 'colour' && !game.colour
         ? t('Any colour', '任意彩球')
         : t(names[value], NAMES[value]);
     this.el('.snk-status i').style.backgroundColor = ready && !practice ? COLOURS[value] : '#ead7aa';
@@ -268,10 +296,10 @@ export class Hud {
 
     const panel = this.el('.snk-choice');
     const decision = game.status === 'decision' && game.humanTurn && game.foul;
-    const key = [pending, game.blackChoice, decision && game.shotCount, zh].join('/');
+    const key = [pending, game.stalemate, game.blackChoice, decision && game.shotCount, zh].join('/');
     if (key === this.popup) return;
     this.popup = key;
-    panel.hidden = !pending && !decision && !game.blackChoice;
+    panel.hidden = !pending && !decision && !game.blackChoice && !game.stalemate;
     if (panel.hidden) return;
     const buttons = this.el('.snk-choice div');
     buttons.replaceChildren();
@@ -292,6 +320,17 @@ export class Hud {
       );
       button('cancel', t('Continue', '继续当前局'));
       button('confirm', concede ? t('Concede', '确认认输') : t('New frame', '开始新局'));
+    } else if (game.stalemate) {
+      text('h2', t('Stalemate', '僵局'));
+      text(
+        'p',
+        t(
+          'Re-rack now or play six more strokes to change the position.',
+          '可立即重摆。继续比赛后，双方各打三杆仍无变化将重摆。',
+        ),
+      );
+      button('rerack', t('Re-rack', '重摆'));
+      button('continue', t('Play on', '继续比赛'));
     } else if (decision) {
       text('h2', t('Opponent foul  +', '对手犯规  +') + decision.points);
       text(
@@ -300,7 +339,7 @@ export class Hud {
       );
       button('accept', t('Take shot', '接手击球'));
       button('again', t('Ask CPU to play', '对手继续'));
-      if (decision.miss) button('replace', t('Replace and replay', '复位重打'));
+      if (decision.miss || decision.beforeStroke) button('replace', t('Replace and replay', '复位重打'));
     } else {
       text('h2', t('Re-spotted black', '同分，重置黑球'));
       text('p', t('You won the toss. Choose who goes first.', '你赢得掷币，请选择先后手。'));

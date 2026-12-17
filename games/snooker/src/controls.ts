@@ -12,7 +12,7 @@ export class CueControls {
   private pointers = new Map<number, Vec>();
   private lastMouse?: Vec;
   private orbit = false;
-  private pulling?: { origin: Vec; direction: Vec; distance: number; power: number };
+  private pulling?: { origin: Vec; direction: Vec; distance: number; power: number; peak: number };
   private readonly lifetime = new AbortController();
   get power() {
     return this.pulling?.power;
@@ -32,7 +32,8 @@ export class CueControls {
       aiming(): boolean;
       placing(): boolean;
       unlock(): void;
-      strike(power: number): void;
+      strike(power: number, manual?: boolean): void;
+      releaseWhite(point: Vec): void;
       place(point: Vec, pick: boolean): void;
       changed(updateHud?: boolean): void;
     },
@@ -112,7 +113,7 @@ export class CueControls {
         y: cue.y + Math.sin(this.shot.angle) * 0.15,
       });
     const d = Math.max(0.001, distance(a, b));
-    this.pulling = { origin, direction: { x: (b.x - a.x) / d, y: (b.y - a.y) / d }, distance: 0, power: 0 };
+    this.pulling = { origin, direction: { x: (b.x - a.x) / d, y: (b.y - a.y) / d }, distance: 0, power: 0, peak: 0 };
     this.state.changed();
   };
 
@@ -131,8 +132,18 @@ export class CueControls {
         const other = [...this.pointers.values()].find((o) => o !== p);
         if (other) view.zoomBy((distance(last, other) - distance(p, other)) * 5);
         view.orbit((p.x - last.x) / (other ? 2 : 1), (p.y - last.y) / (other ? 2 : 1));
-      } else if (this.pulling) this.pull(p);
-      else if (this.state.placing()) {
+      } else if (this.pulling) {
+        this.pull(p);
+        // Return to the origin to cancel or deliberately pass through
+        // the cue ball. Consume the pointer before dispatching impact.
+        if (this.pulling.peak >= 12 && this.pulling.distance <= -14 && this.state.aiming()) {
+          const power = this.pulling.peak;
+          this.pulling = undefined;
+          this.pointers.delete(e.pointerId);
+          if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+          this.state.strike(power, true);
+        }
+      } else if (this.state.placing()) {
         const point = view.point(p.x, p.y);
         if (point) this.state.place(point, false);
       }
@@ -162,6 +173,7 @@ export class CueControls {
     drag.distance = (origin.x - p.x) * direction.x + (origin.y - p.y) * direction.y;
     const range = clamp(this.canvas.clientWidth * 0.15, 92, 190);
     drag.power = drag.distance > 3 ? clamp(((drag.distance - 3) * 100) / range, 1, 100) : 0;
+    drag.peak = Math.max(drag.peak, drag.power);
   }
 
   private up = (e: PointerEvent) => {
@@ -171,6 +183,11 @@ export class CueControls {
     this.pulling = undefined;
     this.pointers.delete(e.pointerId);
     if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+    if (!this.orbit && this.state.placing() && this.state.enabled()) {
+      const p = this.state.point(e.clientX, e.clientY);
+      const point = this.state.view().point(p.x, p.y);
+      if (point) this.state.releaseWhite(point);
+    }
     if (stroke && stroke.distance > 8 && this.state.aiming() && this.state.enabled()) this.state.strike(stroke.power);
     this.state.changed();
   };

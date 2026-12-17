@@ -53,6 +53,11 @@ it('holds aim and reframes without changing the shot in both rooms', () => {
       }
     }
 
+  for (const degrees of [12, 20, 30, 45, 68]) {
+    const shaft = (degrees * Math.PI) / 180;
+    const pose = frameShot(opening, -0.02, 0.46, 'club', shaft);
+    assert.ok(pose.elevation - shaft > 0.18, 'Eye clears the raised shaft');
+  }
   const smart = new SmartCamera(),
     input = { game, angle, aspect: 1.6, venue: 'masters', now: 0, locked: false, reducedMotion: false, placing: false };
   smart.update(input);

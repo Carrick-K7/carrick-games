@@ -58,7 +58,13 @@ function fit(p: SmartPose, points: Vec[], aspect: number, venue: string) {
   }
   return p;
 }
-export function frameShot(game: SnookerGame, angle: number, aspect: number, venue: string): SmartPose {
+export function frameShot(
+  game: SnookerGame,
+  angle: number,
+  aspect: number,
+  venue: string,
+  shaftElevation = 0,
+): SmartPose {
   const points = shotPoints(game, angle),
     cue = points[0],
     target = points[1] ?? cue;
@@ -73,7 +79,7 @@ export function frameShot(game: SnookerGame, angle: number, aspect: number, venu
     x: cue.x - W / 2,
     z: cue.y - H / 2,
     yaw: -angle - Math.PI / 2,
-    elevation: 0.34,
+    elevation: Math.max(0.34, shaftElevation + 0.19),
     distance: 0.85,
     lookX: cue.x + Math.cos(angle) * ahead - W / 2,
     lookZ: cue.y + Math.sin(angle) * ahead - H / 2,
@@ -270,6 +276,7 @@ function frameAction(points: Vec[], yaw: number, aspect: number, venue: string):
 export type SmartInput = {
   game: SnookerGame;
   angle: number;
+  shaftElevation?: number;
   aspect: number;
   venue: string;
   now: number;
@@ -319,7 +326,10 @@ export class SmartCamera {
     const { game: g, angle, aspect, venue, now, locked, reducedMotion, placing } = input;
     const moving = g.status === 'moving',
       key = [g.frame, g.shotCount, g.turn].join('/'),
-      layout = aspect.toFixed(3) + '/' + venue;
+      // Only reframe when the shaft approaches the eye. Quantising the
+      // clearance avoids chasing tiny changes during fine aim.
+      shaft = moving ? 0 : Math.ceil(Math.max(0, (input.shaftElevation ?? 0) - 0.15) * 12) / 12,
+      layout = aspect.toFixed(3) + '/' + venue + '/' + shaft;
     this.cue = { x: g.cue.x - W / 2, z: g.cue.y - H / 2 };
     if (locked) {
       if (this.pausedAt === null) this.pausedAt = now;
@@ -363,7 +373,7 @@ export class SmartCamera {
       const mode = g.humanTurn && g.status === 'ready' && g.cue.active && !placing && !g.blackChoice ? 'shot' : 'wide';
       if (this.force || mode !== this.mode || layout !== this.layout) {
         this.move(
-          mode === 'shot' ? frameShot(g, angle, aspect, venue) : frameTable(this.pose.yaw, aspect, venue),
+          mode === 'shot' ? frameShot(g, angle, aspect, venue, shaft + 0.15) : frameTable(this.pose.yaw, aspect, venue),
           now,
           700,
         );

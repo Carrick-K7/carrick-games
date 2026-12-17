@@ -231,8 +231,13 @@ export class Software3D {
     this.matrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     const lines: T.Line[] = [];
     const frustum = new T.Frustum().setFromProjectionMatrix(this.matrix);
+    const audiences: T.InstancedMesh[] = [];
     scene.traverse((o) => {
       if (!this.visible(o) || this.dynamic(o)) return;
+      if (o instanceof T.InstancedMesh) {
+        audiences.push(o);
+        return;
+      }
       if (o instanceof T.Line) {
         lines.push(o);
         return;
@@ -403,6 +408,7 @@ export class Software3D {
       }
     });
     c.setTransform(1, 0, 0, 1, 0, 0);
+    for (const audience of audiences) this.drawAudience(audience, image, depth);
     c.putImageData(image, 0, 0);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     for (const o of lines) {
@@ -456,6 +462,38 @@ export class Software3D {
     vignette.addColorStop(1, '#0001');
     c.fillStyle = vignette;
     c.fillRect(0, 0, this.width, this.height);
+  }
+  // Project the same seated figures as small depth-tested ellipses in
+  // the cached CPU background. Their axes come from the instance matrix.
+  private drawAudience(audience: T.InstancedMesh, image: ImageData, depth: Float32Array) {
+    const { width, height, data } = image;
+    const mat = new T.Matrix4(),
+      colour = new T.Color();
+    for (let i = 0; i < audience.count; i++) {
+      audience.getMatrixAt(i, mat);
+      mat.premultiply(audience.matrixWorld).premultiply(this.matrix);
+      const m = mat.elements;
+      if (m[15] < 0.1) continue;
+      const x = (m[12] / m[15] + 1) * width * 0.5,
+        y = (1 - m[13] / m[15]) * height * 0.5,
+        z = m[14] / m[15];
+      const rx = (Math.hypot(m[0], m[4], m[8]) * width * 0.5) / m[15],
+        ry = (Math.hypot(m[1], m[5], m[9]) * height * 0.5) / m[15];
+      if (x + rx < 0 || x - rx > width || y + ry < 0 || y - ry > height) continue;
+      audience.getColorAt(i, colour);
+      colour.convertLinearToSRGB();
+      for (let v = Math.max(0, Math.ceil(y - ry)); v <= Math.min(height - 1, y + ry); v++)
+        for (let u = Math.max(0, Math.ceil(x - rx)); u <= Math.min(width - 1, x + rx); u++) {
+          const index = v * width + u;
+          const d2 = ((x - u) / rx) ** 2 + ((y - v) / ry) ** 2;
+          if (d2 >= 1 || depth[index] < z) continue;
+          depth[index] = z;
+          const shade = (0.51 + (0.16 * (y - v)) / ry - 0.18 * d2) * 255;
+          data[index * 4] = shade * colour.r;
+          data[index * 4 + 1] = shade * colour.g;
+          data[index * 4 + 2] = shade * colour.b;
+        }
+    }
   }
   private drawBall(o: T.Mesh) {
     const c = this.ctx,
