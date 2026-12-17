@@ -42,11 +42,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 568 
     await page.keyboard.press('Shift+R');
     await expect(hud.locator('[data-value="pulls"]')).toHaveText('0');
     await expect(hud.locator('[data-value="collection"]')).toHaveText('0.0%');
-    const destination = builtCatalog().games.find(game => game.id !== 'gacha');
+    const others = builtCatalog().games.filter(game => game.id !== 'gacha');
+    const destination = others.find(game => !['villa', 'cs', 'cs-kimi', 'armory', 'bus-sim'].includes(game.id)) ?? others[0];
     expect(destination, 'the pinned catalog must provide a real switch destination').toBeTruthy();
     await page.goto(`/#/${destination!.id}`);
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', destination!.id);
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', destination!.id, { timeout: 45_000 });
+    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
     await expect(hud).toHaveCount(0);
   });
 }

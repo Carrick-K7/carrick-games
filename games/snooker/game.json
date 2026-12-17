@@ -1,7 +1,7 @@
 {
   "id": "snooker",
   "group": "tabletop",
-  "order": 25,
+  "order": 0.1,
   "icon": "icon.svg",
   "cover": { "src": "cover.webp", "width": 640, "height": 400 },
   "name": "Snooker",

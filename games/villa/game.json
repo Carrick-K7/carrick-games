@@ -1,7 +1,7 @@
 {
   "id": "villa",
   "group": "casual",
-  "order": 1.5,
+  "order": 0,
   "icon": "icon.svg",
   "cover": {
     "src": "cover.webp",
