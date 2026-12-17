@@ -174,6 +174,7 @@ export class PokerRenderer {
   private dealerSprite: HTMLCanvasElement | null = null;
 
   private portraits?: HTMLImageElement;
+  private extraPortraits?: HTMLImageElement;
   private court?: HTMLImageElement;
 
   constructor(assetUrl?: (path: string) => string) {
@@ -182,12 +183,15 @@ export class PokerRenderer {
     if (!assetUrl) return;
     this.portraits = new Image();
     this.portraits.src = assetUrl('opponents.webp');
+    this.extraPortraits = new Image();
+    this.extraPortraits.src = assetUrl('players.webp');
     this.court = new Image();
     this.court.src = assetUrl('court.webp');
   }
 
   dispose(): void {
     this.portraits = undefined;
+    this.extraPortraits = undefined;
     this.court = undefined;
     this.tableCache = null;
     this.tableKey = '';
@@ -816,14 +820,15 @@ export class PokerRenderer {
   }
 
   drawSeat(ctx: CanvasRenderingContext2D, box: PokerRect, persona: AiPersona, label: string, stack: number,
-    active: boolean, selected: boolean, dim: boolean, emphasis: number) {
+    active: boolean, selected: boolean, dim: boolean, emphasis: number, inlineStatus = '') {
     const { x, y, w, h } = box;
     const cy = y + h / 2;
     ctx.save();
     // On a small screen a long settlement delta can use the full nameplate.
     ctx.font = '650 11px system-ui, sans-serif';
     const space = w - ctx.measureText(label).width - 6;
-    const diameter = w >= 92 && h >= 32 && space >= 32 ? Math.min(w * 0.434, h * 1.14, space) : 0;
+    const diameter = !inlineStatus && w >= 72 && h >= 30 && space >= 14
+      ? Math.min(w * 0.425, h * 1.11, Math.max(27, space)) : 0;
     const indent = diameter * 0.95;
     const middle = x + (w + indent) / 2;
     if (dim) ctx.globalAlpha = 0.9;
@@ -838,7 +843,12 @@ export class PokerRenderer {
     ctx.font = `750 ${Math.round(amountSize)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = dim ? '#c0c6c7' : '#ffe1a0';
-    ctx.fillText(String(stack), middle, y + h * 0.846);
+    if (inlineStatus) {
+      this.fitText(ctx, `${stack} · ${inlineStatus}`, middle, y + h * 0.846, Math.min(13, h * 0.41),
+        ctx.fillStyle, w - 4);
+    } else {
+      ctx.fillText(String(stack), middle, y + h * 0.846, w - indent - 6);
+    }
     if (active) {
       const length = w * (0.26 + 0.14 * (1 - emphasis));
       ctx.fillStyle = '#82ffe1';
@@ -872,12 +882,13 @@ export class PokerRenderer {
     ctx.lineWidth = Math.max(3, radius * (active ? 0.19 : 0.12));
     ctx.stroke();
 
-    const image = this.portraits;
+    const image = persona.seat > 3 ? this.extraPortraits : this.portraits;
     if (image?.complete && image.naturalWidth) {
       const sw = image.naturalWidth / 3;
+      const frame = persona.seat > 3 ? persona.seat - 4 : persona.seat - 1;
       ctx.clip();
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(image, (persona.seat - 1) * sw, 0, sw, image.naturalHeight,
+      ctx.drawImage(image, (frame % 3) * sw, Math.floor(frame / 3) * sw, sw, sw,
         cx - radius, cy - radius, radius * 2, radius * 2);
       ctx.restore();
       return;
@@ -966,7 +977,7 @@ export class PokerRenderer {
     ctx.fillStyle = tone.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(text, cx, cy + size * 0.34);
+    ctx.fillText(text, cx, cy + size * 0.34, Math.max(1, maxWidth - 6));
     ctx.restore();
   }
 }

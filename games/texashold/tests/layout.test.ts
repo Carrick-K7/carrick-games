@@ -62,3 +62,27 @@ describe('responsive table proportions', () => {
     }
   });
 });
+
+describe('table sizes', () => {
+  for (let seats = 2; seats <= 10; seats++) it(`separates all ${seats} seats from cards and controls`, () => {
+    for (const [width, height] of [...views, [440, 320], [800, 550], [768, 1024], [1024, 768]]) {
+      const layout = pokerLayout(width, height, undefined, seats);
+      expect(layout.opponents).toHaveLength(seats - 1);
+      const ch = layout.opponentCardHeight;
+      const zones = layout.opponents.map(s => ({
+        x: s.x - s.width / 2, y: s.y, w: s.width,
+        h: Math.max(s.plaque.y + s.plaque.h, s.cards.y + ch) - s.y,
+      }));
+      for (const [index, z] of zones.entries()) {
+        expect(z.x).toBeGreaterThanOrEqual(0);
+        expect(z.x + z.w).toBeLessThanOrEqual(width);
+        expect(z.y).toBeGreaterThanOrEqual(64);
+        expect(z.y + z.h).toBeLessThan(layout.status.y);
+        for (const other of [...zones.slice(index + 1), layout.board, layout.human]) {
+          expect(z.x + z.w <= other.x || other.x + other.w <= z.x ||
+            z.y + z.h <= other.y || other.y + other.h <= z.y, `${width}×${height} seat ${index + 1}`).toBe(true);
+        }
+      }
+    }
+  });
+});

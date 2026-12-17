@@ -7,6 +7,7 @@ import {
   withAlpha,
 } from '@carrick/game-sdk/fx';
 import {
+  dealPack,
   describeLiveHand,
   type PokerCard,
 } from './texasholdRules.js';
@@ -15,6 +16,8 @@ import { PokerActions, type PokerAction, type PokerActionId, type PokerSizingOpt
 import { evaluateBestHand, compareHands, explainComparison, type PokerHandValue } from './texasholdHands.js';
 import { PokerMotion } from './texasholdMotion.js';
 import { AI_PERSONAS, chooseAiDecision, type AiPersona } from './texasholdAi.js';
+import { loadTable, saveTable, type TableSettings } from './texasholdTable.js';
+import { PokerTablePicker } from './texasholdPicker.js';
 import { PokerAudio } from './texasholdAudio.js';
 import {
   createPokerPalette,
@@ -29,10 +32,8 @@ import { PokerRenderer, rankLabel, roundRectPath, suitSymbol, type BadgeTone, ty
 
 const W = 440;
 const H = 520;
-const STARTING_CHIPS = 200;
 const SMALL_BLIND = 10;
 const BIG_BLIND = 20;
-const TOTAL_HANDS = 10;
 
 type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'showdown';
 type TableState = 'playing' | 'betweenHands' | 'gameOver';
@@ -86,46 +87,29 @@ interface SeatLayout {
 }
 
 export class TexasHoldGame extends BaseGame {
-  score = STARTING_CHIPS;
+  private settings = loadTable();
+  private picker: PokerTablePicker | null = null;
+  score: number = this.settings.stack;
 
   override getShellSnapshot(): GameShellSnapshot {
     return { score: this.score };
   }
 
-  private readonly players: Player[] = [
-    {
-      seat: 0, name: 'You', nameZh: '你', isHuman: true,
-      chips: STARTING_CHIPS, hole: [], folded: false, allIn: false, out: false,
-      bet: 0, committed: 0, acted: false, reopenBlocked: false,
-      lastAction: null, lastActionKind: 'none', wonThisHand: 0,
-    },
-    ...AI_PERSONAS.map((persona) => ({
-      seat: persona.seat,
-      name: persona.name,
-      nameZh: persona.nameZh,
-      isHuman: false,
-      persona,
-      chips: STARTING_CHIPS,
-      hole: [] as Card[],
-      folded: false,
-      allIn: false,
-      out: false,
-      bet: 0,
-      committed: 0,
-      acted: false,
-      reopenBlocked: false,
-      lastAction: null as LocalizedText | null,
-      lastActionKind: 'none' as ActionKind,
-      wonThisHand: 0,
-    })),
-  ];
+  private players = this.createPlayers();
+  private readonly seatLayout: SeatLayout[] = [];
 
-  private readonly seatLayout: SeatLayout[] = [
-    { x: W / 2, y: 344 },
-    { x: 78, y: 96 },
-    { x: W / 2, y: 52 },
-    { x: W - 78, y: 96 },
-  ];
+  private createPlayers(): Player[] {
+    return Array.from({ length: this.settings.seats }, (_, seat) => {
+      const persona = AI_PERSONAS[seat - 1];
+      return {
+        seat, persona, isHuman: seat === 0,
+        name: persona?.name ?? 'You', nameZh: persona?.nameZh ?? '你',
+        chips: this.settings.stack, hole: [], folded: false, allIn: false, out: false,
+        bet: 0, committed: 0, acted: false, reopenBlocked: false,
+        lastAction: null, lastActionKind: 'none', wonThisHand: 0,
+      };
+    });
+  }
 
   private deck: Card[] = [];
   private community: Card[] = [];
@@ -184,6 +168,10 @@ export class TexasHoldGame extends BaseGame {
 
   private syncMenuActions() {
     const actions: GameMenuAction[] = [
+      {
+        id: 'table-settings', label: 'Table settings', labelZh: '牌局设置',
+        run: () => this.openSettings(),
+      },
       {
         id: 'sound',
         label: 'Table sounds',
@@ -247,11 +235,39 @@ export class TexasHoldGame extends BaseGame {
     this.host.presentation?.setActions?.(actions);
   }
 
+  private openSettings() {
+    if (!this.picker || this.presentationPaused || this.picker.open) return;
+    this.pendingAllIn = null;
+    this.detailsOpen = false;
+    this.sizingPopoverOpen = false;
+    this.audio.setPaused(true);
+    this.picker.show(this.settings, this.isZh(), this.isDarkTheme(), this.state === 'gameOver');
+    this.renderFrame();
+  }
+
+  private exitSettings(next?: TableSettings) {
+    if (!this.picker?.open || this.presentationPaused) return;
+    this.picker.close();
+    this.audio.setPaused(false);
+    if (next) {
+      this.settings = next;
+      saveTable(next);
+      this.init();
+    }
+    this.canvas.focus({ preventScroll: true });
+    this.renderFrame();
+  }
+
   init() {
-    this.score = STARTING_CHIPS;
+    this.picker?.close();
+    this.audio.setPaused(this.presentationPaused);
+    this.players = this.createPlayers();
+    this.seatLayout.length = 0;
+    this.score = this.settings.stack;
     this.state = 'playing';
     this.stage = 'preflop';
-    this.dealerIndex = -1;
+    // Seat the human first to act preflop in hand one. The button then rotates.
+    this.dealerIndex = Math.max(0, this.players.length - 3) - 1;
     this.smallBlindIndex = 0;
     this.bigBlindIndex = 0;
     this.currentPlayerIndex = null;
@@ -269,17 +285,12 @@ export class TexasHoldGame extends BaseGame {
     this.particles.clear();
     this.resetScoreReport();
 
-    for (const player of this.players) {
-      player.chips = STARTING_CHIPS;
-      this.resetPlayerForHand(player);
-    }
-
     this.syncMenuActions();
     this.startNewHand();
   }
 
   update(dt: number) {
-    if (this.presentationPaused) return;
+    if (this.presentationPaused || this.picker?.open) return;
     this.motion.update(dt);
     if (this.reducedMotion.matches) this.motion.settle();
     this.validateConfirmation();
@@ -312,6 +323,7 @@ export class TexasHoldGame extends BaseGame {
 
   override setPresentationPaused(paused: boolean) {
     if (paused) {
+      this.picker?.close();
       this.pendingAllIn = null;
       this.detailsOpen = false;
       this.sizingPopoverOpen = false;
@@ -325,6 +337,11 @@ export class TexasHoldGame extends BaseGame {
     const raiseBounds = this.getRaiseBounds(this.players[0]);
     return {
       state: this.state,
+      settings: { ...this.settings },
+      settingsOpen: this.picker?.open ?? false,
+      dealer: this.dealerIndex,
+      smallBlind: this.smallBlindIndex,
+      bigBlind: this.bigBlindIndex,
       stage: this.stage,
       completedHands: this.completedHands,
       pot: this.getPotSize(),
@@ -349,7 +366,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private layout(): PokerLayout {
-    return pokerLayout(this.width, this.height, this.viewport?.safeArea);
+    return pokerLayout(this.width, this.height, this.viewport?.safeArea, this.players.length);
   }
 
   draw(ctx: CanvasRenderingContext2D) {
@@ -372,7 +389,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   handleInput(e: KeyboardEvent | TouchEvent | MouseEvent) {
-    if (this.presentationPaused) return;
+    if (this.presentationPaused || this.picker?.open) return;
     if (e.type === 'mousedown' || e.type === 'touchstart' || e.type === 'keydown') {
       this.audio.unlock();
     }
@@ -424,6 +441,8 @@ export class TexasHoldGame extends BaseGame {
     this.sizingPopoverOpen = false;
     this.motion.reset();
     this.audio.dispose();
+    this.picker?.destroy();
+    this.picker = null;
     this.renderer.dispose();
     this.actions?.destroy();
     this.actions = null;
@@ -509,6 +528,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private validateConfirmation() {
+    if (this.picker?.open) return;
     const key = this.confirmationKey();
     if (this.pendingAllIn && (!this.isHumanTurn() || this.pendingAllIn !== key)) {
       this.pendingAllIn = null;
@@ -553,7 +573,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private isHumanTurn(): boolean {
-    return this.state === 'playing' &&
+    return !this.picker?.open && this.state === 'playing' &&
       this.pendingSystemAction === null &&
       this.currentPlayerIndex === 0 &&
       !this.players[0].folded &&
@@ -604,7 +624,6 @@ export class TexasHoldGame extends BaseGame {
     this.currentBet = 0;
 
     this.deck = this.createDeck();
-    this.shuffleDeck(this.deck);
 
     for (let round = 0; round < 2; round += 1) {
       for (const index of live) {
@@ -620,10 +639,9 @@ export class TexasHoldGame extends BaseGame {
 
     this.postBlind(this.smallBlindIndex, SMALL_BLIND, 'SB', '小盲');
     this.postBlind(this.bigBlindIndex, BIG_BLIND, 'BB', '大盲');
-    this.currentBet = this.players[this.bigBlindIndex].bet;
-
-    const firstToAct = headsUp ? this.smallBlindIndex : this.nextActingPlayerIndex(this.bigBlindIndex);
-    this.beginBettingRound(firstToAct, this.currentBet);
+    // A short blind does not lower the bring-in while two players can still bet.
+    const bringIn = this.actingCount() > 1 ? BIG_BLIND : Math.max(...this.players.map(p => p.bet));
+    this.beginBettingRound(this.nextActingPlayerIndex(this.bigBlindIndex), bringIn);
 
     this.pushLog(
       `Hand ${this.completedHands + 1}: blinds ${SMALL_BLIND}/${BIG_BLIND}`,
@@ -638,15 +656,7 @@ export class TexasHoldGame extends BaseGame {
       player.reopenBlocked = false;
     }
 
-    if (firstPlayerIndex === null) {
-      this.currentPlayerIndex = null;
-      this.scheduleSystemAction(this.prefs.fastPace ? 0.42 : 0.72, () => this.advanceStreet());
-      return;
-    }
-
-    const next = this.findNextEligibleFrom(firstPlayerIndex);
-    this.currentPlayerIndex = next;
-
+    this.currentPlayerIndex = firstPlayerIndex;
     if (this.currentPlayerIndex === null || this.isBettingRoundComplete()) {
       this.currentPlayerIndex = null;
       this.scheduleSystemAction(this.prefs.fastPace ? 0.42 : 0.72, () => this.advanceStreet());
@@ -655,27 +665,30 @@ export class TexasHoldGame extends BaseGame {
 
   private planAiDecision(playerIndex: number) {
     const player = this.players[playerIndex];
-    const persona = player.persona ?? AI_PERSONAS[0];
+    if (!player.persona || player.isHuman) throw new Error('Expected an AI seat');
+    const persona = player.persona;
     const bounds = this.getRaiseBounds(player);
-    const contenders = this.getContendingPlayers();
-    const dist = this.distanceFromDealer(playerIndex);
-    const positionRatio = contenders.length <= 1 ? 1 : (dist === 0 ? 1 : Math.min(1, dist / Math.max(1, this.players.length - 1)));
-    const street = this.stage === 'showdown' ? 'river' : this.stage;
+    // Only public betting state and detached copies of this player's known
+    // cards cross into the strategy. Never pass a Player, game or dealer object.
+    const order = this.getContendingPlayers().sort((a, b) => this.actionOrder(a) - this.actionOrder(b));
+    const copy = ({ rank, suit }: Card) => ({ rank, suit });
     return chooseAiDecision({
       seat: playerIndex,
-      persona,
-      stage: street,
-      hole: player.hole,
-      community: this.community,
+      persona: { ...persona },
+      difficulty: this.settings.difficulty,
+      stage: this.stage === 'showdown' ? 'river' : this.stage,
+      hole: player.hole.map(copy),
+      community: this.community.map(copy),
       chips: player.chips,
       bet: player.bet,
       currentBet: this.currentBet,
       minRaiseTo: bounds.min,
       canRaise: bounds.canRaise,
+      canAllIn: this.canAllIn(player),
       pot: this.getPotSize(),
       bigBlind: BIG_BLIND,
-      activeContenders: contenders.length,
-      positionRatio,
+      activeContenders: order.length,
+      positionRatio: order.indexOf(playerIndex) / Math.max(1, order.length - 1),
       hasInitiative: this.lastAggressorIndex === playerIndex,
     });
   }
@@ -696,13 +709,13 @@ export class TexasHoldGame extends BaseGame {
 
     const toCall = Math.max(0, this.currentBet - player.bet);
     const bounds = this.getRaiseBounds(player);
-    let action = requestedAction;
+    // Identical enforcement for both kinds of player, including an attempted
+    // shove after a short all-in which has not reopened betting.
+    const illegal = (requestedAction === 'raise' && !bounds.canRaise)
+      || (requestedAction === 'all-in' && !this.canAllIn(player));
+    const action = illegal ? 'call' : requestedAction;
     let fullRaiseReopen = false;
     let shortAllInRaise = false;
-
-    if (action === 'raise' && !bounds.canRaise) {
-      action = player.chips > toCall && !player.reopenBlocked ? 'all-in' : 'call';
-    }
 
     if (action === 'fold') {
       player.folded = true;
@@ -785,7 +798,9 @@ export class TexasHoldGame extends BaseGame {
     } else if (shortAllInRaise) {
       for (const other of this.players) {
         if (other === player || other.folded || other.allIn || other.out) continue;
-        if (other.acted) other.reopenBlocked = true;
+        if (other.acted || other.reopenBlocked) {
+          other.reopenBlocked = this.currentBet - other.bet < this.lastRaiseSize;
+        }
         other.acted = false;
       }
       player.acted = true;
@@ -924,20 +939,25 @@ export class TexasHoldGame extends BaseGame {
         }
       }
 
-      const orderedWinners = winners.sort((a, b) => this.distanceFromDealer(a) - this.distanceFromDealer(b));
-      const share = Math.floor(segment / orderedWinners.length);
-      let remainder = segment % orderedWinners.length;
+      const orderedWinners = winners.sort((a, b) => this.actionOrder(a) - this.actionOrder(b));
+      const refund = this.players.filter(player => player.committed >= level).length === 1;
+      const eligibleSeats = eligible.map(({ index }) => index);
+      const previousPot = this.handPots[this.handPots.length - 1];
+      const merged = !refund && previousPot && !previousPot.refund && previousPot.eligible.join(',') === eligibleSeats.join(',');
+      // A folded stack can introduce another level of the same pot. Split its
+      // combined amount once so a seat cannot collect repeated odd chips.
+      const total = segment + (merged ? previousPot.amount : 0);
+      const share = Math.floor(total / orderedWinners.length);
+      const remainder = total % orderedWinners.length;
 
       const payouts: Record<number, number> = {};
-      for (const winnerIndex of orderedWinners) {
-        const payout = share + (remainder > 0 ? 1 : 0);
-        if (remainder > 0) remainder -= 1;
+      for (const [position, winnerIndex] of orderedWinners.entries()) {
+        const payout = share + (position < remainder ? 1 : 0) - (merged ? previousPot.payouts[winnerIndex] : 0);
         payouts[winnerIndex] = payout;
         this.players[winnerIndex].chips += payout;
         this.players[winnerIndex].wonThisHand += payout;
       }
 
-      const refund = this.players.filter(player => player.committed >= level).length === 1;
       const loserHands = eligible.filter(({ index }) => !orderedWinners.includes(index))
         .map(({ index }) => this.showdownHands.get(index)!).sort((a, b) => this.compareHands(b, a));
       const explanation = refund
@@ -947,9 +967,7 @@ export class TexasHoldGame extends BaseGame {
           : loserHands[0]
             ? explainComparison(bestHand, loserHands[0])
             : { en: 'Only eligible hand', zh: '唯一有资格赢取此底池的手牌' };
-      const eligibleSeats = eligible.map(({ index }) => index);
-      const previousPot = this.handPots[this.handPots.length - 1];
-      if (!refund && previousPot && !previousPot.refund && previousPot.eligible.join(',') === eligibleSeats.join(',')) {
+      if (merged) {
         previousPot.amount += segment;
         for (const [seat, payout] of Object.entries(payouts)) {
           previousPot.payouts[Number(seat)] = (previousPot.payouts[Number(seat)] ?? 0) + payout;
@@ -1057,7 +1075,7 @@ export class TexasHoldGame extends BaseGame {
     if (won) {
       this.particles.emit(fx.confetti(this.width / 2, 72, ['#e8c474', palette.primary, '#ffffff', palette.amber]));
     } else {
-      for (const emit of fx.explosion(this.seatLayout[0].x, this.seatLayout[0].y, [palette.red, palette.amber])) {
+      for (const emit of fx.explosion(this.seatLayout[0]?.x ?? this.width / 2, this.seatLayout[0]?.y ?? this.height * 0.7, [palette.red, palette.amber])) {
         if (!this.isDarkTheme()) emit.blend = 'source-over';
         this.particles.emit(emit);
       }
@@ -1069,7 +1087,7 @@ export class TexasHoldGame extends BaseGame {
   private shouldEndTournament(): boolean {
     const human = this.players[0];
     const opponentsAlive = this.players.slice(1).some((player) => player.chips > 0);
-    return human.chips <= 0 || this.completedHands >= TOTAL_HANDS || !opponentsAlive;
+    return human.chips <= 0 || this.completedHands >= this.settings.hands || !opponentsAlive;
   }
 
   private resetPlayerForHand(player: Player) {
@@ -1105,9 +1123,18 @@ export class TexasHoldGame extends BaseGame {
     }
   }
 
+  private canIncreaseBet(player: Player): boolean {
+    return !player.reopenBlocked && this.players.some(other =>
+      other !== player && !other.folded && !other.out && !other.allIn);
+  }
+
+  private canAllIn(player: Player): boolean {
+    return player.chips > 0 && (player.chips + player.bet <= this.currentBet || this.canIncreaseBet(player));
+  }
+
   private getRaiseBounds(player: Player): { canRaise: boolean; min: number; max: number } {
     const maxTotal = player.bet + player.chips;
-    if (player.reopenBlocked || maxTotal <= this.currentBet) {
+    if (!this.canIncreaseBet(player) || maxTotal <= this.currentBet) {
       return { canRaise: false, min: this.currentBet, max: this.currentBet };
     }
     const minIncrement = Math.max(BIG_BLIND, this.lastRaiseSize);
@@ -1127,22 +1154,27 @@ export class TexasHoldGame extends BaseGame {
     return bounds.min;
   }
 
+  private actingCount() {
+    return this.players.filter(p => !p.folded && !p.out && !p.allIn).length;
+  }
+
   private isBettingRoundComplete(): boolean {
     const contenders = this.getContendingPlayers();
     if (contenders.length <= 1) return true;
 
+    const canBet = this.actingCount() > 1;
     return !this.players.some((player) =>
       !player.folded &&
       !player.out &&
       !player.allIn &&
-      (!player.acted || player.bet !== this.currentBet),
+      ((canBet && !player.acted) || player.bet < this.currentBet),
     );
   }
 
   private getContendingPlayers(): number[] {
     return this.players
       .map((player, index) => ({ player, index }))
-      .filter(({ player }) => !player.folded && !player.out && player.hole.length === 2)
+      .filter(({ player }) => !player.folded && !player.out)
       .map(({ index }) => index);
   }
 
@@ -1169,11 +1201,15 @@ export class TexasHoldGame extends BaseGame {
     for (let step = 1; step <= this.players.length; step += 1) {
       const index = (fromIndex + step + this.players.length) % this.players.length;
       const player = this.players[index];
-      if (!player.folded && !player.out && !player.allIn && player.hole.length === 2) {
+      if (!player.folded && !player.out && !player.allIn) {
         return index;
       }
     }
     return null;
+  }
+
+  private actionOrder(index: number) {
+    return this.distanceFromDealer(index) || this.players.length;
   }
 
   private distanceFromDealer(index: number): number {
@@ -1205,22 +1241,7 @@ export class TexasHoldGame extends BaseGame {
 
   private compareHands(a: HandValue, b: HandValue): number { return compareHands(a, b); }
 
-  private createDeck(): Card[] {
-    const deck: Card[] = [];
-    for (let suit = 0 as Suit; suit <= 3; suit = (suit + 1) as Suit) {
-      for (let rank = 2; rank <= 14; rank += 1) {
-        deck.push({ rank, suit });
-      }
-    }
-    return deck;
-  }
-
-  private shuffleDeck(deck: Card[]) {
-    for (let i = deck.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-  }
+  private createDeck = dealPack;
 
   private pushLog(en: string, zh: string) {
     this.logs.unshift({ en, zh });
@@ -1251,10 +1272,10 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private drawHeader(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
-    const hand = Math.max(1, Math.min(TOTAL_HANDS, this.completedHands + (this.state === 'playing' ? 1 : 0)));
+    const hand = Math.max(1, Math.min(this.settings.hands, this.completedHands + (this.state === 'playing' ? 1 : 0)));
     const size = l.wide ? Math.max(14, Math.min(22, l.width / 81)) : l.width < 380 ? 12 : l.compact ? 13 : 15;
     const y = l.top + size * 0.95;
-    const handText = zh ? `第 ${hand} / ${TOTAL_HANDS} 局` : `Hand ${hand} / ${TOTAL_HANDS}`;
+    const handText = zh ? `第 ${hand} / ${this.settings.hands} 局` : `Hand ${hand} / ${this.settings.hands}`;
     const blindText = zh ? `盲注 ${SMALL_BLIND} / ${BIG_BLIND}` : `Blinds ${SMALL_BLIND} / ${BIG_BLIND}`;
     const inset = l.wide ? size * 1.3 : 3;
     this.text(ctx, handText, l.dock.x + inset, y, size, theme.text, 'left', 650);
@@ -1355,11 +1376,17 @@ export class TexasHoldGame extends BaseGame {
       const name = zh ? player.nameZh : player.name;
       const net = player.wonThisHand - player.committed;
       const delta = this.state !== 'playing' && player.committed > 0 ? ` ${this.signed(net)}` : '';
-      const label = `${active ? '› ' : selected ? '✓ ' : ''}${name}${delta}`;
+      const many = this.players.length > 4;
+      const role = [this.dealerIndex === index ? 'D' : '', this.smallBlindIndex === index ? 'SB' : '',
+        this.bigBlindIndex === index ? 'BB' : ''].filter(Boolean).join('/');
+      const roleLabel = many && !l.wide && role ? role + ' ' : '';
+      const label = `${roleLabel}${active ? '› ' : selected ? '✓ ' : ''}${name}${delta}`;
       const status = this.playerStatus(player, zh);
+      const street = many && this.state === 'playing' && player.bet > 0 && !dim
+        ? (player.allIn ? (zh ? '全下 ' : 'All-in ') : (zh ? '下注 ' : 'Bet ')) + player.bet : status;
 
       this.renderer.drawSeat(ctx, plaque, persona, label, player.chips, active, selected, dim,
-        this.reducedMotion.matches ? 1 : this.motion.turnProgress());
+        this.reducedMotion.matches ? 1 : this.motion.turnProgress(), seat.inlineStatus ? street : '');
       for (let i = 0; i < player.hole.length; i++) {
         const card = player.hole[i];
         const isBest = selected && this.highlighted(card);
@@ -1369,21 +1396,21 @@ export class TexasHoldGame extends BaseGame {
           `hole:${index}:${i}`, revealed, player.folded ? index : undefined, isBest, l.deckAnchor,
           revealed ? 0 : (i - 0.5) * 0.23);
       }
-      if (status) {
+      if (street && !seat.inlineStatus) {
         const size = l.wide ? Math.min(22, Math.max(13, ch * 0.17)) : Math.min(16, Math.max(11, ch * 0.22));
-        const badgeX = l.compact ? plaque.x + plaque.w / 2 : seat.x;
-        this.renderer.drawPill(ctx, badgeX, seat.badgeY, status, this.actionBadgeTone(player, theme),
+        const badgeX = l.compact && !many ? plaque.x + plaque.w / 2 : seat.x;
+        this.renderer.drawPill(ctx, badgeX, seat.badgeY, street, this.actionBadgeTone(player, theme),
           size, seat.width - 4, selected ? '#f0cb72' : undefined);
       }
 
       const markerSize = l.wide ? Math.min(40, Math.max(22, ch * 0.36)) : Math.min(26, Math.max(17, ch * 0.39));
       // Two markers can belong to one player heads-up. Keep them off the card indices.
-      const markerX = l.wide
-        ? index === 2 ? seat.x + seat.width / 2 + markerSize * 0.81 : plaque.x + plaque.w
+      const markerX = many ? plaque.x + (cards.x > plaque.x ? 0 : plaque.w) : l.wide
+        ? cards.x > plaque.x + plaque.w ? seat.x + seat.width / 2 + markerSize * 0.81 : plaque.x + plaque.w
         : l.compact ? plaque.x + markerSize * 0.14 : seat.x + ch * 0.76 + markerSize / 2;
       const markerY = l.wide ? plaque.y + plaque.h / 2 : l.compact
         ? plaque.y + plaque.h * 0.62 : cards.y + ch / 2;
-      this.drawSeatMarkers(ctx, index, markerX, markerY, markerSize);
+      if (!many || l.wide) this.drawSeatMarkers(ctx, index, markerX, markerY, markerSize);
       this.seatLayout[index] = { x: cards.x, y: cards.y + ch / 2 };
     }
     this.drawHuman(ctx, theme, zh, l, highlighting);
@@ -1416,7 +1443,7 @@ export class TexasHoldGame extends BaseGame {
       const amountX = x + wing * 0.5;
       const infoX = x + w - wing * 0.5;
       this.text(ctx, balance, amountX, cy - h * 0.087, size, theme.mutedOnFelt, 'center', 500);
-      this.text(ctx, String(human.chips), amountX, cy + h * 0.192, h * 0.235, '#ffdf9d', 'center', 750);
+      this.renderer.fitText(ctx, String(human.chips), amountX, cy + h * 0.192, h * 0.235, '#ffdf9d', wing - 14);
       const title = !playing ? (zh ? '本局结算' : 'This hand')
         : showHand ? (zh ? '当前牌型' : 'Your hand') : (zh ? '本轮行动' : 'Your action');
       this.text(ctx, title, infoX, cy - h * 0.087, size, theme.mutedOnFelt, 'center', 500);
@@ -1429,7 +1456,7 @@ export class TexasHoldGame extends BaseGame {
       const size = Math.min(16, Math.max(11, h * 0.143));
       this.renderer.drawPlaque(ctx, { x: infoX, y, w: infoW, h }, active, selected);
       this.renderer.fitText(ctx, balance, mid, y + h * 0.23, size, theme.mutedOnFelt, infoW - 8);
-      this.text(ctx, String(human.chips), mid, y + h * 0.615, Math.min(34, h * 0.344), '#ffdf9d', 'center', 750);
+      this.renderer.fitText(ctx, String(human.chips), mid, y + h * 0.615, Math.min(34, h * 0.344), '#ffdf9d', infoW - 8);
       const divider = caption.lastIndexOf(' · ');
       if (divider > 0 && h >= 85 && caption.length * size * 0.59 > infoW - 6) {
         this.renderer.fitText(ctx, caption.slice(0, divider), mid, y + h * 0.78, size * 0.9, color, infoW - 8);
@@ -1611,6 +1638,8 @@ export class TexasHoldGame extends BaseGame {
         this.renderFrame();
       },
     );
+    this.picker ??= new PokerTablePicker(this.canvas, () => this.openSettings(), next => this.exitSettings(next));
+    this.picker.sync(this.settings, zh, this.isDarkTheme(), this.presentationPaused, this.viewport?.safeArea);
     this.actions.sync({
       actions: this.getActions(),
       x: l.dock.x,
@@ -1623,7 +1652,7 @@ export class TexasHoldGame extends BaseGame {
         : undefined,
       columns: this.state === 'playing' ? l.columns : 2,
       dark: this.isDarkTheme(),
-      hidden: this.presentationPaused,
+      hidden: this.presentationPaused || this.picker.open,
       status: this.status(zh),
       details: this.detailsOpen && this.state !== 'playing' ? this.resultDetails(zh) : undefined,
       sizing: this.buildSizingOptions(l, zh),
@@ -1631,7 +1660,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private activateAction(id: PokerActionId) {
-    if (this.presentationPaused) return;
+    if (this.presentationPaused || this.picker?.open) return;
     this.audio.unlock();
     if (id === 'cancel') {
       this.pendingAllIn = null;
@@ -1680,7 +1709,7 @@ export class TexasHoldGame extends BaseGame {
         enabled: canAct && canRaise,
         tone: 'raise',
       },
-      { id: 'all-in', label: zh ? '全下' : 'All-in', enabled: canAct && human.chips > 0, tone: 'all-in' },
+      { id: 'all-in', label: zh ? '全下' : 'All-in', enabled: canAct && this.canAllIn(human), tone: 'all-in' },
     ];
   }
 
@@ -1688,7 +1717,7 @@ export class TexasHoldGame extends BaseGame {
     this.drawResultOverlay(ctx, {
       title: zh ? '牌局结束' : 'Tournament complete',
       tone: this.players[0].chips > 0 ? 'success' : 'danger',
-      details: [`${zh ? '筹码' : 'Chips'} ${this.score}`, `${zh ? '完成局数' : 'Hands'} ${this.completedHands}/${TOTAL_HANDS}`],
+      details: [`${zh ? '筹码' : 'Chips'} ${this.score}`, `${zh ? '完成局数' : 'Hands'} ${this.completedHands}/${this.settings.hands}`],
       hint: zh ? '点击、空格或回车重新开始' : 'Click, Space or Enter to play again',
     });
   }

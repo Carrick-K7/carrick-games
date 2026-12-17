@@ -5,6 +5,34 @@ export interface PokerCard {
   rank: number;
 }
 
+export function freshPack() {
+  return Array.from({ length: 52 }, (_, i) => ({
+    suit: Math.floor(i / 13) as 0 | 1 | 2 | 3, rank: 2 + i % 13,
+  }));
+}
+
+/** One uniformly shuffled pack per hand. Decision rolls and effects never
+ * consume the dealer's random stream. Reject the uneven tail before modulo. */
+export function dealPack() {
+  const cards = freshPack();
+  const words = new Uint32Array(64);
+  let cursor = words.length;
+  for (let n = cards.length; n > 1; n--) {
+    const limit = Math.floor(0x100000000 / n) * n;
+    let word: number;
+    do {
+      if (cursor === words.length) {
+        crypto.getRandomValues(words);
+        cursor = 0;
+      }
+      word = words[cursor++];
+    } while (word >= limit);
+    const j = word % n;
+    [cards[n - 1], cards[j]] = [cards[j], cards[n - 1]];
+  }
+  return cards;
+}
+
 export interface DrawAnalysis {
   flushDraw: boolean;
   openEndedStraight: boolean;

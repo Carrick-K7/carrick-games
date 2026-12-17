@@ -1,5 +1,6 @@
-import { evaluateBestHand } from './texasholdHands.js';
-import { analyzeDraws, evaluatePreflopStrength, type PokerCard } from './texasholdRules.js';
+import { compareHands, evaluateBestHand } from './texasholdHands.js';
+import { analyzeDraws, evaluatePreflopStrength, freshPack, type PokerCard } from './texasholdRules.js';
+import type { TableSettings } from './texasholdTable.js';
 
 export type AiArchetype = 'tag' | 'lag' | 'balanced';
 
@@ -65,6 +66,36 @@ export const AI_PERSONAS: readonly AiPersona[] = [
     bluffRate: 0.16,
     slowPlayRate: 0.22,
   },
+  {
+    seat: 4, name: 'Yuki', nameZh: '雪乃', title: 'Patient', titleZh: '耐心派',
+    monogram: 'Y', accent: '#71daca', archetype: 'tag',
+    tightness: 0.7, aggression: 0.55, bluffRate: 0.08, slowPlayRate: 0.24,
+  },
+  {
+    seat: 5, name: 'Dante', nameZh: '但丁', title: 'Bluffer', titleZh: '诈唬派',
+    monogram: 'D', accent: '#f19278', archetype: 'lag',
+    tightness: 0.3, aggression: 0.75, bluffRate: 0.36, slowPlayRate: 0.07,
+  },
+  {
+    seat: 6, name: 'Noor', nameZh: '诺尔', title: 'Trapper', titleZh: '埋伏派',
+    monogram: 'N', accent: '#c7a1fc', archetype: 'balanced',
+    tightness: 0.55, aggression: 0.5, bluffRate: 0.14, slowPlayRate: 0.32,
+  },
+  {
+    seat: 7, name: 'Leo', nameZh: '里奥', title: 'Pressure', titleZh: '施压派',
+    monogram: 'L', accent: '#efbe65', archetype: 'lag',
+    tightness: 0.42, aggression: 0.9, bluffRate: 0.22, slowPlayRate: 0.05,
+  },
+  {
+    seat: 8, name: 'Iris', nameZh: '伊蕾', title: 'Selective', titleZh: '精选派',
+    monogram: 'I', accent: '#ed9bb5', archetype: 'tag',
+    tightness: 0.65, aggression: 0.77, bluffRate: 0.12, slowPlayRate: 0.14,
+  },
+  {
+    seat: 9, name: 'Mei', nameZh: '小梅', title: 'Flexible', titleZh: '灵活派',
+    monogram: 'M', accent: '#95cb88', archetype: 'balanced',
+    tightness: 0.45, aggression: 0.6, bluffRate: 0.19, slowPlayRate: 0.16,
+  },
 ];
 
 export interface AiDecisionContext {
@@ -78,6 +109,8 @@ export interface AiDecisionContext {
   currentBet: number;
   minRaiseTo: number;
   canRaise: boolean;
+  canAllIn?: boolean;
+  difficulty?: TableSettings['difficulty'];
   pot: number;
   bigBlind: number;
   activeContenders: number;
@@ -185,10 +218,39 @@ function snapBetSize(target: number, minRaiseTo: number, maxTotal: number, bigBl
   return Math.max(minRaiseTo, Math.min(maxTotal, rounded));
 }
 
+/** Estimate the share of the pot against anonymous hands, including split pots.
+ * The unseen pool includes every possible folded card. It is rebuilt solely
+ * from this seat's two cards and the board, never from the dealer's pack. */
+export function estimateEquity(ctx: Pick<AiDecisionContext, 'hole' | 'community' | 'activeContenders'>,
+  rng: () => number, trials = 96): number {
+  const known = [...ctx.hole, ...ctx.community];
+  const unseen = freshPack().filter(c => !known.some(k => k.rank === c.rank && k.suit === c.suit));
+  let share = 0;
+  for (let t = 0; t < trials; t++) {
+    let remaining = unseen.length;
+    const sample = () => {
+      const index = Math.floor(rng() * remaining--);
+      [unseen[index], unseen[remaining]] = [unseen[remaining], unseen[index]];
+      return unseen[remaining];
+    };
+    const board = [...ctx.community];
+    while (board.length < 5) board.push(sample());
+    const mine = evaluateBestHand([...ctx.hole, ...board]);
+    let tied = 1;
+    for (let i = 1; i < ctx.activeContenders; i++) {
+      const result = compareHands(mine, evaluateBestHand([sample(), sample(), ...board]));
+      if (result < 0) { tied = 0; break; }
+      if (result === 0) tied++;
+    }
+    if (tied) share += 1 / tied;
+  }
+  return share / trials;
+}
+
 export function chooseAiDecision(ctx: AiDecisionContext): AiDecision {
   const rng = ctx.rng ?? Math.random;
   const roll = rng();
-  const toCall = Math.max(0, ctx.currentBet - ctx.bet);
+  const toCall = Math.min(ctx.chips, Math.max(0, ctx.currentBet - ctx.bet));
   const maxTotal = ctx.bet + ctx.chips;
   const potAfterCall = Math.max(1, ctx.pot + toCall);
   const potOdds = toCall / potAfterCall; // 0..0.5+
@@ -205,7 +267,7 @@ export function chooseAiDecision(ctx: AiDecisionContext): AiDecision {
   // Subtle persona & position adjustments (+4 late position, -3 early, slight variance).
   const posBonus = (ctx.positionRatio - 0.45) * 9;
   const tightnessShift = (0.5 - ctx.persona.tightness) * 16; // LAG +2.6, TAG -1.9
-  const multiwayPenalty = Math.max(0, ctx.activeContenders - 2) * 3.5;
+  const multiwayPenalty = Math.min(13, Math.max(0, ctx.activeContenders - 2) * 3.5);
   const noise = (rng() - 0.5) * 6;
   const effectiveStrength = Math.max(0, Math.min(100, rawStrength + posBonus + tightnessShift - multiwayPenalty + noise));
 
@@ -236,6 +298,34 @@ export function chooseAiDecision(ctx: AiDecisionContext): AiDecision {
   const baseThink = (complexity: number) =>
     Number((0.42 + complexity * 0.32 + rng() * 0.22).toFixed(2));
 
+  if (ctx.difficulty === 'casual') {
+    // A loose, straightforward opponent: less selective, seldom raises or bluffs.
+    const estimate = rawStrength + tightnessShift + (rng() - 0.5) * 26;
+    if (ctx.canRaise && estimate >= 70 && roll < ctx.persona.aggression * 0.65) {
+      return { action: 'raise', raiseTo: ctx.minRaiseTo, thinkSeconds: baseThink(0.4) };
+    }
+    const call = !toCall || estimate >= 20 + potOdds * 65 || roll < 0.2;
+    return { action: call ? 'call' : 'fold', thinkSeconds: baseThink(0.25) };
+  }
+
+  if (ctx.difficulty === 'expert') {
+    const equity = estimateEquity(ctx, rng);
+    const pressure = toCall / Math.max(1, ctx.chips);
+    const edge = equity - potOdds;
+    const margin = 0.035 + pressure * 0.13 - (posBonus + tightnessShift) / 180;
+    const value = equity > Math.max(0.46, 0.71 - ctx.activeContenders * 0.06) && edge > margin + 0.09;
+    const bluff = ctx.activeContenders <= 3 && !toCall && spr > 1 &&
+      (draws.outs >= 8 || (ctx.hasInitiative && ctx.positionRatio > 0.5)) && roll < ctx.persona.bluffRate;
+    if (ctx.canRaise && (bluff || (value && roll > ctx.persona.slowPlayRate * 0.55))) {
+      return { ...chooseRaiseAmount(equity > 0.8 ? 0.85 : 0.55), thinkSeconds: baseThink(0.8) };
+    }
+    // A board that forces a split must never be folded to a big bet.
+    const sharedBoard = ctx.community.length === 5 && compareHands(
+      evaluateBestHand(ctx.community), evaluateBestHand([...ctx.hole, ...ctx.community])) === 0;
+    const call = !toCall || edge >= (sharedBoard ? 0 : margin) || (equity >= 0.5 && edge >= 0);
+    return { action: call ? 'call' : 'fold', thinkSeconds: baseThink(0.6) };
+  }
+
   // 1. Facing no bet (toCall === 0): check, value bet, c-bet, or semi-bluff.
   if (toCall === 0) {
     // Monster slow-play trap occasionally on flop/turn.
@@ -244,7 +334,7 @@ export function chooseAiDecision(ctx: AiDecisionContext): AiDecision {
     }
     // Strong value bet / shove when low SPR.
     if (effectiveStrength >= 82 && ctx.chips > 0) {
-      if (spr <= 1.15 && rawStrength >= 84) {
+      if (spr <= 1.15 && rawStrength >= 84 && (ctx.canAllIn ?? ctx.canRaise)) {
         return { action: 'all-in', thinkSeconds: baseThink(0.9) };
       }
       if (ctx.canRaise) {
@@ -275,7 +365,7 @@ export function chooseAiDecision(ctx: AiDecisionContext): AiDecision {
   // 2. Facing a bet (toCall > 0): evaluate pot odds, stack commitment, raises & folds.
   // Monster hand: shove or value raise.
   if (rawStrength >= 88 && ctx.chips > 0) {
-    if (toCall >= ctx.chips || spr <= 1.4 || roll < 0.42) {
+    if ((ctx.canAllIn ?? ctx.canRaise) && (toCall >= ctx.chips || spr <= 1.4 || roll < 0.42)) {
       return { action: 'all-in', thinkSeconds: baseThink(0.95) };
     }
     if (ctx.canRaise && roll < 0.85) {

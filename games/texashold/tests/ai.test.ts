@@ -10,11 +10,11 @@ function cards(text: string): PokerCard[] {
 }
 
 describe('Texas Hold’em multi-personality AI', () => {
-  it('defines three distinct bilingual personas with varied tightness and aggression', () => {
-    expect(AI_PERSONAS).toHaveLength(3);
+  it('defines nine distinct bilingual personas with varied tightness and aggression', () => {
+    expect(AI_PERSONAS.map(p => p.seat)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(new Set(AI_PERSONAS.map(p => p.archetype)).size).toBe(3);
-    expect(new Set(AI_PERSONAS.map(p => p.name)).size).toBe(3);
-    expect(new Set(AI_PERSONAS.map(p => p.nameZh)).size).toBe(3);
+    expect(new Set(AI_PERSONAS.map(p => p.name)).size).toBe(9);
+    expect(new Set(AI_PERSONAS.map(p => p.nameZh)).size).toBe(9);
     const tag = AI_PERSONAS.find(p => p.archetype === 'tag')!;
     const lag = AI_PERSONAS.find(p => p.archetype === 'lag')!;
     expect(tag.tightness).toBeGreaterThan(lag.tightness);

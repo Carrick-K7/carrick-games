@@ -144,7 +144,7 @@ test('menu preferences toggle felt theme, 4-color deck and live hint without red
       menuIds: (window as any).menuBatches.at(-1).map((a: any) => a.id),
     };
   });
-  expect(before.menuIds).toEqual(['sound', 'four-color', 'hand-hint', 'felt', 'fast-pace']);
+  expect(before.menuIds).toEqual(['table-settings', 'sound', 'four-color', 'hand-hint', 'felt', 'fast-pace']);
 
   // Switch to Midnight Royal Blue felt + 4-color deck via menu actions.
   const mid = await page.evaluate(() => {

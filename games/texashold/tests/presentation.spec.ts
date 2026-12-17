@@ -18,7 +18,7 @@ async function fixture(page: Page, zh = true, dark = true) {
       getRecord: () => null, reportScore: (score: number) => w.scores.push(score), requestShellRender() {},
     });
     w.poker = game;
-    await Promise.all([game.renderer.portraits.decode(), game.renderer.court.decode()]);
+    await Promise.all([game.renderer.portraits.decode(), game.renderer.extraPortraits.decode(), game.renderer.court.decode()]);
     game.init();
     game.setViewport({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
     game.currentPlayerIndex = 0;
@@ -221,11 +221,11 @@ test('showdown stays visible; next hand and terminal restart remain single actio
   await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-game-result');
   await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-game-result-title');
   expect(await page.evaluate(() => (window as any).poker.getDiagnostics())).toMatchObject({
-    state: 'playing', completedHands: 0, stage: 'preflop', chips: [200, 190, 180, 200], pot: 30,
+    state: 'playing', completedHands: 0, stage: 'preflop', chips: [200, 200, 190, 180], pot: 30,
   });
   await button(page, 'call').click();
   expect(await page.evaluate(() => (window as any).poker.getDiagnostics())).toMatchObject({
-    chips: [180, 190, 180, 200], pot: 50,
+    chips: [180, 200, 190, 180], pot: 50,
   });
   expect(await page.evaluate(() => (window as any).scores)).toEqual([chips]);
 });
@@ -236,9 +236,16 @@ test('real betting state cover capture', async ({ page }, testInfo) => {
   const state = await page.evaluate(() => {
     const g = (window as any).poker;
     // Drive real shuffled hands through existing rules, never compose an invented board.
-    let seed = 156;
+    g.settings = { seats: 6, stack: 1000, hands: 20, difficulty: 'standard' };
+    let seed = 95;
     const random = Math.random;
     Math.random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    // Only this isolated test page supplies reproducible words to the real shuffle.
+    const source = crypto.getRandomValues;
+    (crypto as any).getRandomValues = (words: Uint32Array) => {
+      for (let i = 0; i < words.length; i++) words[i] = Math.floor(Math.random() * 4294967296);
+      return words;
+    };
     try {
       g.init();
       for (let step = 0; step < 2000; step++) {
@@ -251,11 +258,12 @@ test('real betting state cover capture', async ({ page }, testInfo) => {
       g.particles.clear(); g.motion.settle();
       g.renderFrame();
       return g.getDiagnostics();
-    } finally { Math.random = random; }
+    } finally { Math.random = random; crypto.getRandomValues = source; }
   });
   expect(state.stage).toBe('flop');
   expect(state.communityCount).toBe(3);
   expect(state.currentPlayer).toBe(0);
+  expect(state.chips).toHaveLength(6);
   await page.screenshot({ path: testInfo.outputPath('cover.png') });
 });
 
@@ -302,4 +310,149 @@ test('live shell overlays pause and hide actions without replacing the instance'
   expect((await info()).chips).toEqual(before.chips);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-texashold-actions]')).toBeVisible();
+});
+
+test('all difficulties decide without reading any other hand or the remaining pack', async ({ page }) => {
+  await fixture(page);
+  const decisions = await page.evaluate(() => {
+    const g = (window as any).poker;
+    const originalRandom = Math.random;
+    const verdicts = [];
+    try {
+      for (const difficulty of ['casual', 'standard', 'expert']) {
+        g.settings = { ...g.settings, seats: 10, difficulty };
+        g.init();
+        for (const [stage, count] of [['preflop', 0], ['flop', 3], ['turn', 1], ['river', 1]] as const) {
+          g.stage = stage;
+          g.dealCommunityCards(count);
+          for (let seat = 1; seat < 10; seat++) {
+            g.currentPlayerIndex = seat;
+            const decide = () => {
+              let seed = 44;
+              Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 0x100000000);
+              return g.planAiDecision(seat);
+            };
+            const expected = decide();
+            const others = g.players.filter((p: any) => p.seat !== seat);
+            const hidden = g.deck.concat(...others.map((p: any) => p.hole)).reverse();
+            for (const p of others) p.hole = hidden.splice(0, 2);
+            g.deck = hidden;
+            const swapped = decide();
+            const deny = () => { throw new Error('AI tried to access hidden information'); };
+            const deck = g.deck;
+            const hands = others.map((p: any) => p.hole);
+            Object.defineProperty(g, 'deck', { configurable: true, get: deny, set: deny });
+            for (const p of others) Object.defineProperty(p, 'hole', { configurable: true, get: deny, set: deny });
+            const guarded = decide();
+            Object.defineProperty(g, 'deck', { configurable: true, writable: true, value: deck });
+            others.forEach((p: any, i: number) => Object.defineProperty(p, 'hole', { configurable: true, writable: true, value: hands[i] }));
+            verdicts.push({ expected, swapped, guarded });
+          }
+        }
+      }
+    } finally { Math.random = originalRandom; }
+    return verdicts;
+  });
+  expect(decisions).toHaveLength(108);
+  for (const { expected, swapped, guarded } of decisions) {
+    expect(swapped).toEqual(expected);
+    expect(guarded).toEqual(expected);
+  }
+});
+
+test('first actor, alternating blinds, hand limits and chip conservation for every table size', async ({ page }) => {
+  await fixture(page);
+  const results = await page.evaluate(() => {
+    const g = (window as any).poker;
+    const w = window as any;
+    const result = [];
+    for (let seats = 2; seats <= 10; seats++) {
+      g.settings = { ...g.settings, seats, hands: 5, stack: 5000 };
+      g.init();
+      for (let hand = 0; hand < 5; hand++) {
+        const info = g.getDiagnostics();
+        const pack = [...g.deck, ...g.players.flatMap((p: any) => p.hole)];
+        if (pack.length !== 52 || new Set(pack.map(c => c.suit * 13 + c.rank)).size !== 52) throw Error('Duplicate card');
+        const deck = g.deck.slice().reverse();
+        const rotation = [];
+        for (let street = 0; street < 4; street++) {
+          const round = [];
+          for (let move = 0; move < seats; move++) {
+            if (g.currentPlayerIndex == null) throw Error('Skipped actor');
+            round.push(g.currentPlayerIndex);
+            g.performPlayerAction(g.currentPlayerIndex, 'call');
+          }
+          if (g.currentPlayerIndex !== null || !g.pendingSystemAction) throw Error('Unfinished betting');
+          rotation.push(round);
+          g.update(1);
+        }
+        if (g.community.some((c: any, i: number) => c !== deck[i])) throw Error('Board did not follow deal order');
+        const settled = g.getDiagnostics();
+        result.push({ seats, hand, first: info.currentPlayer, dealer: info.dealer, sb: info.smallBlind,
+          bb: info.bigBlind, rotation, state: settled.state, total: settled.chips.reduce((a: number, b: number) => a + b, 0),
+          hands: settled.completedHands, scores: w.scores.length });
+        if (hand < 4) g.startNewHand();
+      }
+    }
+    return result;
+  });
+  expect(results).toHaveLength(45);
+  for (const r of results) {
+    const offset = (i: number) => (r.dealer + i) % r.seats;
+    expect(r.sb).toBe(offset(r.seats === 2 ? 0 : 1));
+    expect(r.bb).toBe(offset(r.seats === 2 ? 1 : 2));
+    expect(r.first).toBe((r.bb + 1) % r.seats);
+    for (const [i, order] of r.rotation.entries()) {
+      expect(order).toEqual(Array.from({ length: r.seats }, (_, j) => ((i ? offset(1) : r.first) + j) % r.seats));
+    }
+    expect(r.total).toBe(5000 * r.seats);
+    expect(r.hands).toBe(r.hand + 1);
+    expect(r.state).toBe(r.hand === 4 ? 'gameOver' : 'betweenHands');
+    expect(r.scores).toBe(r.seats - (r.hand === 4 ? 1 : 2));
+  }
+});
+
+test('human and AI cannot bypass a short all-in by shoving and cannot bet into a dry side pot', async ({ page }) => {
+  await fixture(page);
+  const flags = await page.evaluate(() => {
+    const g = (window as any).poker;
+    return [0, 1].map(seat => {
+      g.init();
+      g.players.forEach((p: any) => Object.assign(p, { bet: 40, committed: 40, chips: 160, acted: true, allIn: false }));
+      g.lastRaiseSize = 20; g.currentBet = 40;
+      const short = (seat + 3) % 4;
+      g.players[short].chips = 10;
+      g.currentPlayerIndex = short;
+      g.performPlayerAction(short, 'all-in');
+      const canRaise = g.getRaiseBounds(g.players[seat]).canRaise;
+      const canShove = g.canAllIn(g.players[seat]);
+      g.performPlayerAction(seat, 'all-in');
+      const matched = g.players[seat].bet;
+      g.players.forEach((p: any) => { if (p.seat !== seat) p.allIn = true; });
+      g.advanceStreet();
+      return { canRaise, canShove, matched, actor: g.currentPlayerIndex, next: Boolean(g.pendingSystemAction) };
+    });
+  });
+  for (const f of flags) expect(f).toEqual({ canRaise: false, canShove: false, matched: 50, actor: null, next: true });
+});
+
+test('split one pot once across folded contribution levels and give the odd chip left of the button', async ({ page }) => {
+  await fixture(page);
+  const splits = await page.evaluate(() => {
+    const g = (window as any).poker;
+    return [3, 4].map(short => {
+      g.settings = { ...g.settings, seats: 5 };
+      g.init();
+      g.dealerIndex = 0;
+      g.community = [10, 11, 12, 13, 14].map(rank => ({ suit: 0, rank }));
+      g.players.forEach((p: any, i: number) => {
+        p.hole = [{ rank: 2 + i, suit: 1 }, { rank: 2 + i, suit: 2 }];
+        p.committed = [20, 20, short, 6, 11][i]; p.chips = 200 - p.committed;
+        p.folded = i > 1;
+      });
+      g.resolveShowdown();
+      return g.handPots.map((pot: any) => pot.payouts);
+    });
+  });
+  expect(splits).toEqual([[{ 0: 30, 1: 30 }], [{ 0: 30, 1: 31 }]]);
 });
