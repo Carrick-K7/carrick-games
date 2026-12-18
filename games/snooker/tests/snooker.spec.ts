@@ -37,6 +37,10 @@ async function checkLayout(page: Page, width: number, height: number) {
           ...document.querySelectorAll('.snk-hud button,.snk-hud input,.snk-board,#siteBrand,#helpBtn,#overflowBtn'),
         ];
         const boxes = all.map((btn) => btn.getBoundingClientRect()).filter((r) => r.width && r.height);
+        // In the shot camera the butt of the cue occupies the centre
+        // of the lower edge, even when no two buttons overlap.
+        const centre = innerWidth / 2;
+        const coversCue = (r: DOMRect) => r.bottom > innerHeight - 48 && r.left < centre + 16 && r.right > centre - 16;
         return boxes
           .filter(
             (r, i) =>
@@ -46,6 +50,7 @@ async function checkLayout(page: Page, width: number, height: number) {
               r.y < 0 ||
               r.right > innerWidth ||
               r.bottom > innerHeight ||
+              coversCue(r) ||
               boxes.slice(i + 1).some((b) => b.x < r.right && b.right > r.x && b.y < r.bottom && b.bottom > r.y),
           )
           .map((r) => r.toJSON());
@@ -204,6 +209,10 @@ test.describe('touch', () => {
     const errors = await open(page);
     for (const [width, height] of [
       [320, 568],
+      [375, 812],
+      [410, 900],
+      [428, 926],
+      [456, 920],
       [568, 320],
       [844, 390],
       [390, 844],

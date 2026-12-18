@@ -47,7 +47,7 @@
   fill: none;
   flex-shrink: 0;
 }
-.snk-hud :is(button, input):focus-visible,
+.snk-hud button:focus-visible,
 .snk-centre:has(select:focus-visible) {
   outline: 2px solid white;
   outline-offset: -3px;
@@ -270,6 +270,16 @@
   width: clamp(124px, 14cqw, 220px);
   position: relative;
   height: 56px;
+}
+/* The range overlaps the readout for a larger hit area. Put keyboard
+   focus around the whole control so it never cuts through the value. */
+.snk-slider input:focus-visible {
+  outline: none;
+}
+.snk-slider:has(input:focus-visible) {
+  outline: 2px solid white;
+  outline-offset: 1px;
+  border-radius: 6px;
 }
 .snk-slider > div {
   display: flex;
@@ -627,11 +637,24 @@
   .snk-hud .snk-strike svg {
     display: none;
   }
+  /* Keep the near end of the cue visible between the two control groups.
+     Only the range can shrink, never the strike target. */
+  .snk-power {
+    max-width: calc(50% - 22px);
+  }
   .snk-hud .snk-strike {
+    flex: none;
     width: 64px;
   }
   .snk-slider {
-    width: clamp(56px, 100cqw - 328px, 112px);
+    min-width: 44px;
+    width: 112px;
+  }
+  .snk-tip {
+    padding-left: 1px;
+  }
+  .snk-tip .snk-spin {
+    margin-inline: 1px 2px;
   }
 }
 @container snooker (max-width: 455px) {
@@ -650,8 +673,12 @@
     border: 0;
     box-shadow: inset 0 0 0 1px var(--rule);
   }
-  .snk-slider {
-    width: clamp(52px, 100cqw - 292px, 126px);
+  .snk-power {
+    gap: 6px;
+    padding-left: 8px;
+  }
+  .snk-hud .snk-strike {
+    width: 62px;
   }
 }
 @container snooker (max-width: 595px) {
@@ -662,23 +689,26 @@
     font-size: 11px;
   }
 }
-@container snooker (max-width: 375px) {
+@container snooker (max-width: 410px) {
+  .snk-slider:lang(en) span {
+    display: none;
+  }
+}
+@container snooker (max-width: 383px) {
   .snk-slider span {
     display: none;
   }
-  .snk-power {
-    gap: 6px;
-    padding-left: 8px;
+}
+@container snooker (max-width: 349px) {
+  .snk-slider output {
+    font-size: 14px;
   }
-  .snk-hud .snk-strike {
-    width: 62px;
-  }
-  .snk-slider {
-    width: calc(100cqw - 270px);
+  .snk-bottom {
+    padding-inline: 6px;
   }
   .snk-tip .snk-spin {
     width: 44px;
     height: 44px;
-    margin-inline: 1px 2px;
+    margin-inline: 0;
   }
 }
