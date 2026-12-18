@@ -95,6 +95,9 @@ export class Snooker extends BaseGame {
         }
       },
       adjust: (direction) => this.adjust(direction, true),
+      lift: () => {
+        if (this.canAct && !this.controls?.active) this.cycleLift();
+      },
       strike: () => this.strike(this.shot.power),
       decide: (action) => this.decide(action),
       nominate: (id) => {
@@ -166,13 +169,13 @@ export class Snooker extends BaseGame {
 
   private tableSize(): TableSize {
     const { top = 0, bottom = 0, left = 0, right = 0 } = this.viewport?.safeArea ?? {};
-    const narrow = this.width <= 660 && (this.height > 450 || this.width <= 530);
+    const narrow = this.width - left - right < 560;
     return {
       width: this.width,
       height: this.height,
       dpr: this.pixelRatio,
-      top: top + (narrow ? 112 : 64),
-      bottom: bottom + (narrow ? 148 : this.height <= 450 ? 80 : 98),
+      top: top + (narrow ? 116 : 64),
+      bottom: bottom + (narrow || this.height <= 450 ? 76 : 96),
       left: left + 10,
       right: right + 10,
     };
@@ -705,11 +708,10 @@ export class Snooker extends BaseGame {
     const degrees = ((pose.elevation * 180) / Math.PI).toFixed(1) + '°';
     const equipment: TextPair | undefined = pose.blocked
       ? ['Cue obstructed', '后方挡杆']
-      : pose.rest || this.lift || pose.elevation > 0.15
-        ? [
-            (pose.rest ? (pose.extension ? 'Long rest · ' : 'Rest · ') : '') + 'Elevation ' + degrees,
-            (pose.rest ? (pose.extension ? '加长架杆 · ' : '架杆 · ') : '') + '抬杆 ' + degrees,
-          ]
+      : pose.rest
+        ? pose.extension
+          ? ['Long rest', '加长架杆']
+          : ['Rest', '架杆']
         : undefined;
     if (this.hudDirty) {
       this.hud.show(g, {
@@ -723,6 +725,9 @@ export class Snooker extends BaseGame {
         pull,
         striking: !!this.stroke,
         equipment,
+        elevation: degrees,
+        manualLift: this.lift > 0,
+        blocked: pose.blocked,
       });
       this.hudDirty = false;
     }

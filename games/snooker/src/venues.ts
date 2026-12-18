@@ -1,4 +1,3 @@
-import { seatAudience } from './audience';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -106,8 +105,7 @@ export function buildArena(root: T.Group) {
           block(steel, centre, level - 0.035, z + 0.397, half, 0.026, 0.01);
           for (let n = 0; n < seats; n++) {
             const x = side * (0.76 + (half * (n + 0.5)) / seats);
-            // A seat anchor in tier space also identifies the occupied
-            // envelope after the timber and upholstery are batched.
+            // Mark the seat centre so the finished, batched seating can be checked for clearance.
             const anchor = new T.Object3D();
             anchor.position.set(x, 0.438, 0);
             anchor.name = 'spectator-seat';
@@ -204,7 +202,6 @@ export function buildArena(root: T.Group) {
         block(mint, x, -0.117, 0.017, half, 0.01, 0.095);
       }
       finish();
-      seatAudience(stand, signum + (end ? 836 : 47));
     }
   for (const side of [-1, 1]) {
     const camera = new T.Group();

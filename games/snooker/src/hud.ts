@@ -52,6 +52,7 @@ interface Actions {
   place(): void;
   power(value: number): void;
   adjust(delta: number): void;
+  lift(): void;
   spin(value: Vec): void;
   strike(): void;
   decide(action: Decision): void;
@@ -72,30 +73,62 @@ export class Hud {
     const root = this.root;
     root.className = 'snk-hud';
     root.innerHTML = `
-      <div class="snk-tools">
+      <div class="snk-top">
         <div class="snk-views" role="group">
-          <button data-view="2d">2D</button><button data-view="table"></button><button data-view="smart"></button>
+          <button data-view="2d">2D</button>
+          <button data-view="table">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14 8 6h8l5 8v2H3zM3 14h18M5 16v3m14-3v3M9 11h.1m3-2h.1m2.9 2h.1"/></svg>
+            <span></span>
+          </button>
+          <button data-view="smart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"/><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>
+            <span></span>
+          </button>
         </div>
         <div class="snk-setup">
-          <button class="snk-place"></button><button class="snk-undo"></button>
-          <select class="snk-free"></select>
+          <button class="snk-place">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="m9 5 3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg>
+            <span></span>
+          </button>
+          <button class="snk-undo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+            <span></span>
+          </button>
+        </div>
+        <div class="snk-board" role="group">
+          <div class="snk-side"><span></span><b></b></div>
+          <div class="snk-centre">
+            <span class="snk-frame"></span>
+            <div class="snk-status"><i></i><span></span>
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
+            </div>
+            <select class="snk-free" hidden></select>
+          </div>
+          <div class="snk-side"><span></span><b></b></div>
         </div>
       </div>
       <div class="snk-message" role="status"></div>
       <div class="snk-bottom">
-        <div class="snk-score" role="status">
-          <div class="snk-status"><i></i><span></span></div>
-          <div class="snk-board"><span></span><b></b><div></div><b></b><span></span></div>
-        </div>
         <div class="snk-power">
           <div class="snk-slider"><div><span></span><output></output></div>
             <input type="range" min="1" max="100" step="1"/>
           </div>
-          <button class="snk-strike"></button>
+          <button class="snk-strike">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 19 10-9m-7 12 8-10M3 19l3 3"/><circle cx="18" cy="6" r="3.5" fill="currentColor" stroke="none"/></svg>
+            <span></span>
+          </button>
         </div>
         <div class="snk-tip">
-          <button class="snk-less"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
-          <button class="snk-more"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button>
+          <div class="snk-adjust">
+            <button class="snk-less"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg></button>
+            <span></span>
+            <button class="snk-more"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></button>
+          </div>
+          <button class="snk-lift">
+            <svg viewBox="0 0 28 16" aria-hidden="true"><path d="M2 14h24M2 14 22 2M13 8a12 12 0 0 1 1.5 6"/></svg>
+            <span></span>
+          </button>
           <button class="snk-spin"><i></i></button>
         </div>
       </div>
@@ -109,6 +142,7 @@ export class Hud {
     this.el('.snk-less').onclick = () => actions.adjust(-1);
     this.el('.snk-more').onclick = () => actions.adjust(1);
     this.el('.snk-strike').onclick = actions.strike;
+    this.el('.snk-lift').onclick = actions.lift;
     const select = this.el<HTMLSelectElement>('.snk-free');
     select.onchange = () => actions.nominate(select.value === '' ? null : Number(select.value));
     const slider = this.el<HTMLInputElement>('input');
@@ -139,7 +173,9 @@ export class Hud {
     };
     // Pointer controls return keyboard ownership to the table. Tab-driven
     // activation keeps the user's chosen button or range focused.
-    root.addEventListener('pointerup', () => canvas.focus({ preventScroll: true }));
+    root.addEventListener('pointerup', (e) => {
+      if (e.target !== select) canvas.focus({ preventScroll: true });
+    });
     spin.ondblclick = () => actions.spin({ x: 0, y: 0 });
     spin.onclick = (e) => {
       if (!e.detail) actions.spin({ x: 0, y: 0 });
@@ -172,6 +208,9 @@ export class Hud {
       pull?: number;
       striking: boolean;
       equipment?: TextPair;
+      elevation: string;
+      manualLift: boolean;
+      blocked: boolean;
     },
   ) {
     const { zh, placing, pending, notice, pull } = opts;
@@ -186,22 +225,32 @@ export class Hud {
     };
     this.root.hidden = over && !pending;
     if (this.root.hidden) return;
+    const labelButton = (selector: string, label: string) => {
+      const button = this.el<HTMLButtonElement>(selector);
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      text(selector + ' span', label);
+    };
     this.el('.snk-views').setAttribute('aria-label', t('Camera', '机位'));
-    text('[data-view="table"]', t('Table', '全桌'));
-    text('[data-view="smart"]', t('Smart', '智能'));
+    labelButton('[data-view="table"]', t('Table', '全桌'));
+    labelButton('[data-view="smart"]', t('Smart', '智能'));
     for (const btn of this.root.querySelectorAll<HTMLButtonElement>('[data-view]')) {
-      btn.disabled = opts.failed && btn.dataset.view !== '2d';
+      btn.disabled = !!pending || (opts.failed && btn.dataset.view !== '2d');
       btn.setAttribute('aria-pressed', String(btn.dataset.view === opts.view));
     }
-    this.el('.snk-setup').hidden = !ready || !!pending;
-    this.el('.snk-place').hidden = !practice && !game.hand;
-    text('.snk-place', placing ? t('Done', '完成') : practice ? t('Set balls', '摆球') : t('Place white', '摆白球'));
+    const canUndo = practice && !placing && game.undoStack.length > 0;
+    this.el('.snk-setup').hidden = !ready || !!pending || !(practice || game.hand);
+    labelButton(
+      '.snk-place',
+      placing ? t('Done', '完成') : practice ? t('Set balls', '摆球') : t('Place white', '摆白球'),
+    );
     this.el('.snk-place').setAttribute('aria-pressed', String(placing));
-    this.el('.snk-undo').hidden = !practice || placing || !game.undoStack.length;
-    text('.snk-undo', t('Undo', '撤销'));
+    this.el('.snk-undo').hidden = !canUndo;
+    labelButton('.snk-undo', t('Undo', '撤销'));
     const select = this.el<HTMLSelectElement>('.snk-free');
     const colour = !practice && game.phase === 'colour';
-    select.hidden = (!game.freeAvailable && !colour) || placing;
+    select.hidden = !canShoot || (!game.freeAvailable && !colour);
+    select.disabled = pull !== undefined || opts.striking;
     if (!select.hidden) {
       const eligible = colour
         ? game.selectable()
@@ -225,54 +274,72 @@ export class Hud {
       select.value = String((colour ? game.colour : game.freeBall) ?? '');
     }
 
-    const message = notice
-      ? t(...notice)
-      : opts.loading
-        ? t('Loading 3D…', '正在加载 3D…')
-        : placing
-          ? practice
-            ? t('Drag a ball into position', '拖动球调整球位')
-            : t('Place the white in the D', '在 D 区内摆放白球')
-          : game.warning && ready
-            ? t('Another miss could lose the frame', '再次未解到目标球可能判负')
-            : ready && opts.equipment
-              ? t(...opts.equipment)
-              : '';
+    const message = pending
+      ? ''
+      : notice
+        ? t(...notice)
+        : opts.loading
+          ? t('Loading 3D…', '正在加载 3D…')
+          : placing
+            ? practice
+              ? t('Drag a ball into position', '拖动球调整球位')
+              : t('Place the white in the D', '在 D 区内摆放白球')
+            : game.warning && ready
+              ? t('Another miss could lose the frame', '再次未解到目标球可能判负')
+              : ready && opts.equipment
+                ? t(...opts.equipment)
+                : '';
     this.el('.snk-message').hidden = !message;
     text('.snk-message', message);
-    const value = game.balls.find((b) => b.id === game.freeBall)?.value ?? game.onValue;
+    // Preview exactly the colour the rules would infer if the cue were
+    // delivered now. Looking at a ball never changes a manual nomination.
+    const inferred = ready && colour && !game.colour ? game.indicatedColour(this.shot.angle) : null;
+    const value = game.balls.find((b) => b.id === game.freeBall)?.value ?? inferred ?? game.onValue;
     const target = practice
       ? t('Any ball', '任意球')
-      : game.phase === 'colour' && !game.colour
-        ? t('Any colour', '任意彩球')
+      : colour && !value
+        ? t('Colour', '报彩')
         : t(names[value], NAMES[value]);
-    this.el('.snk-status i').style.backgroundColor = ready && !practice ? COLOURS[value] : '#ead7aa';
-    text(
-      '.snk-status span',
-      ready
-        ? target
-        : game.status === 'moving'
-          ? t('In play', '走球中')
-          : game.humanTurn
-            ? t('Your call', '请选择')
-            : game.foul
-              ? t('Foul +', '犯规 +') + game.foul.points
-              : t('Thinking…', '电脑思考中'),
+    const ball = this.el('.snk-status i');
+    ball.hidden = !ready || practice || !value;
+    ball.style.backgroundColor = COLOURS[value];
+    const status = ready
+      ? target
+      : game.status === 'moving'
+        ? t('In play', '走球中')
+        : game.humanTurn
+          ? t('Your call', '请选择')
+          : game.foul
+            ? t('Foul +', '犯规 +') + game.foul.points
+            : t('Thinking', '电脑思考中');
+    const heading = game.break
+      ? t('Break ', '单杆 ') + game.break
+      : practice
+        ? t('Practice', '练习')
+        : t('Frame ' + game.frame, '第 ' + game.frame + ' 局');
+    const board = this.el('.snk-board');
+    board.dataset.turn = practice ? 'practice' : String(game.turn);
+    const left = practice ? t('Score', '得分') : t('You', '你');
+    const right = practice ? t('Best', '最高') : t('CPU', '电脑');
+    const second = practice ? game.highest[0] : game.scores[1];
+    text('.snk-side:first-child span', left);
+    text('.snk-side:last-child span', right);
+    text('.snk-side:first-child b', String(game.scores[0]));
+    text('.snk-side:last-child b', String(second));
+    text('.snk-status span', status);
+    text('.snk-frame', !select.hidden && game.freeAvailable ? t('Free ball', '自由球') : heading);
+    board.setAttribute(
+      'aria-label',
+      [
+        left,
+        game.scores[0],
+        right,
+        second,
+        heading,
+        status,
+        practice ? '' : game.turn === 0 ? t('Your turn', '你击球') : t('CPU turn', '电脑击球'),
+      ].join(' '),
     );
-    this.el('.snk-board').dataset.turn = String(game.turn);
-    text('.snk-board span:first-child', practice ? t('Score', '得分') : t('You', '你'));
-    text('.snk-board span:last-child', practice ? t('Best', '最高') : t('CPU', '电脑'));
-    text('.snk-board b:first-of-type', String(game.scores[0]));
-    text('.snk-board b:last-of-type', String(practice ? game.highest[0] : game.scores[1]));
-    text(
-      '.snk-board div',
-      game.break
-        ? t('Break ', '单杆 ') + game.break
-        : practice
-          ? t('Practice', '练习')
-          : t('Frame ' + game.frame, '第 ' + game.frame + ' 局'),
-    );
-
     this.el('.snk-power').hidden = this.el('.snk-tip').hidden = !canShoot;
     if (canShoot) {
       const power = Math.round(pull ?? this.shot.power),
@@ -282,15 +349,24 @@ export class Hud {
       const slider = this.el<HTMLInputElement>('input');
       slider.setAttribute('aria-label', label);
       slider.value = String(Math.max(1, power));
+      slider.setAttribute('aria-valuetext', power + '%');
       slider.style.setProperty('--power', power + '%');
-      text('.snk-strike', pull ? t('Release', '松开') : t('Strike', '出杆'));
+      text('.snk-strike span', pull ? t('Release', '松开') : t('Strike', '出杆'));
+      this.el<HTMLButtonElement>('.snk-strike').disabled = opts.blocked;
+      text('.snk-adjust span', t('Aim', '微调'));
+      const lift = this.el('.snk-lift');
+      lift.title =
+        t('Cue elevation', '抬杆角度') + ' ' + opts.elevation + (opts.manualLift ? '' : t(' · Auto', ' · 自动'));
+      lift.setAttribute('aria-label', lift.title);
+      lift.dataset.manual = String(opts.manualLift);
+      text('.snk-lift span', opts.elevation);
       this.el('.snk-less').setAttribute('aria-label', t('Aim left', '向左微调'));
       this.el('.snk-more').setAttribute('aria-label', t('Aim right', '向右微调'));
       const { x, y } = this.shot.spin;
       this.spinButton.style.setProperty('--x', 50 + x * 40 + '%');
       this.spinButton.style.setProperty('--y', 50 - y * 40 + '%');
-      this.spinButton.setAttribute('aria-label', t('Cue spin', '击球点'));
       this.spinButton.title = t('Spin (' + x.toFixed(2) + ', ' + y.toFixed(2) + ')', spinName(this.shot.spin));
+      this.spinButton.setAttribute('aria-label', t('Cue spin', '击球点') + ' · ' + this.spinButton.title);
       this.el('.snk-power').inert = this.el('.snk-tip').inert = pull !== undefined || opts.striking;
     }
 

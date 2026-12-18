@@ -170,23 +170,26 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
       }
     }
     const venues = buildVenues(scene);
-    let seats = 0,
-      rests = 0;
-    venues.masters.traverse((o) => {
-      if (o.name === 'spectator-seat') seats++;
-      if (o.name === 'player-rest-area') rests++;
-    });
-    assert.equal(seats, 220);
-    assert.equal(rests, 2);
+    const seating = venues.masters.getObjectsByProperty('name', 'spectator-seat');
+    assert.equal(seating.length, 220);
+    assert.equal(venues.masters.getObjectsByProperty('name', 'player-rest-area').length, 2);
     assert.ok(venues.masters.getObjectByName('player-tunnel'));
     assert.ok(venues.masters.getObjectByName('stand-tier'));
     assert.ok(venues.club.getObjectByName('lounge-bay'));
     assert.ok(venues.masters.getObjectByName('broadcast-camera'));
-    const people = venues.masters.getObjectsByProperty('name', 'audience');
-    assert.equal(people.length, 4);
-    for (const crowd of people) {
-      assert.ok(crowd instanceof THREE.InstancedMesh);
-      assert.ok(crowd.count > 0 && crowd.count <= crowd.instanceMatrix.count);
+    assert.equal(venues.masters.getObjectByName('audience'), undefined);
+    // Cast from the space a seated person would occupy, down onto the
+    // actual upholstery. Empty seats must be unobstructed on all four stands.
+    const chairMeshes: THREE.Mesh[] = [];
+    venues.masters.traverse((o) => {
+      if (o instanceof THREE.Mesh) chairMeshes.push(o);
+    });
+    scene.updateMatrixWorld(true);
+    for (const seat of seating) {
+      const anchor = seat.getWorldPosition(new THREE.Vector3());
+      ray.set(anchor.clone().add(new THREE.Vector3(0, 0.83, 0)), new THREE.Vector3(0, -1, 0));
+      const cushion = ray.intersectObjects(chairMeshes, false)[0];
+      assert.ok(cushion && Math.abs(cushion.point.y - anchor.y - 0.049) < 0.001, 'Each cushion is empty');
     }
     assert.equal(venues.screens.length, 3);
     scene.updateMatrixWorld(true);

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { collectErrors, canvasColorCount } from '../../../tests/support/gameplay';
-import { gameModuleUrl } from '../../../tests/support/releases';
+import { builtCatalog, gameModuleUrl } from '../../../tests/support/releases';
 
 function state(page: Page) {
   return page.evaluate(() => (window as any).__GAME_VIEWPORT_DEBUG__.info());
@@ -25,6 +25,35 @@ async function open(page: Page, view = '2d') {
 async function action(page: Page, id: string) {
   await page.locator('#overflowBtn').click();
   await page.locator('[data-action-id="snooker-' + id + '"]').click();
+}
+
+async function checkLayout(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await expect.poll(async () => (await state(page)).width).toBe(width);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const all = [
+          ...document.querySelectorAll('.snk-hud button,.snk-hud input,.snk-board,#siteBrand,#helpBtn,#overflowBtn'),
+        ];
+        const boxes = all.map((btn) => btn.getBoundingClientRect()).filter((r) => r.width && r.height);
+        return boxes
+          .filter(
+            (r, i) =>
+              r.width < 44 ||
+              r.height < 44 ||
+              r.x < 0 ||
+              r.y < 0 ||
+              r.right > innerWidth ||
+              r.bottom > innerHeight ||
+              boxes.slice(i + 1).some((b) => b.x < r.right && b.right > r.x && b.y < r.bottom && b.bottom > r.y),
+          )
+          .map((r) => r.toJSON());
+      }),
+    )
+    .toEqual([]);
+  await expect(page.locator('.snk-lift')).toBeVisible();
+  await expect(page.locator('.snk-board')).toBeVisible();
 }
 
 test('aim, cancel, shoot, pause, resume and let the computer reply', async ({ page }) => {
@@ -90,6 +119,18 @@ test('practice placement, shot undo, rack changes, and score preservation on can
   await page.locator('.snk-slider input').fill('2');
   await page.locator('.snk-strike').click();
   await expect(page.locator('.snk-undo')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('.snk-frame')).toHaveText('Practice');
+  for (const [w, h] of [
+    [320, 568],
+    [560, 320],
+    [670, 375],
+    [800, 560],
+    [1141, 700],
+    [1261, 800],
+    [1280, 800],
+  ]) {
+    await checkLayout(page, w, h);
+  }
   await page.locator('.snk-undo').click();
   expect(await state(page)).toMatchObject({ cue: moved, undo: 0 });
   await action(page, 'colours');
@@ -167,29 +208,15 @@ test.describe('touch', () => {
       [844, 390],
       [390, 844],
     ]) {
-      await page.setViewportSize({ width, height });
-      await expect.poll(async () => (await state(page)).width).toBe(width);
-      const issues = await page.evaluate(() => {
-        const all = [...document.querySelectorAll('.snk-hud button,.snk-hud input,#siteBrand,#helpBtn,#overflowBtn')];
-        const boxes = all.map((btn) => btn.getBoundingClientRect()).filter((r) => r.width && r.height);
-        return boxes
-          .filter(
-            (r, i) =>
-              r.width < 44 ||
-              r.height < 44 ||
-              r.x < 0 ||
-              r.y < 0 ||
-              r.right > innerWidth ||
-              r.bottom > innerHeight ||
-              boxes.slice(i + 1).some((b) => b.x < r.right && b.right > r.x && b.y < r.bottom && b.bottom > r.y),
-          )
-          .map((r) => r.toJSON());
-      });
-      expect(issues).toEqual([]);
+      await checkLayout(page, width, height);
     }
     const { cueScreen: p } = await state(page);
     await page.touchscreen.tap(p.x, p.y - 180);
     expect(Math.abs((await state(page)).angle)).toBeLessThan(0.01);
+    await page.locator('.snk-lift').tap();
+    expect((await state(page)).lift).toBe(6);
+    await expect(page.locator('.snk-lift')).toHaveText('6.0°');
+    await expect(page.locator('.snk-message')).toBeHidden();
     const spin = page.locator('.snk-spin');
     const box = (await spin.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + 7);
@@ -198,20 +225,23 @@ test.describe('touch', () => {
     await page.locator('.snk-strike').tap();
     await expect.poll(async () => (await state(page)).shots).toBe(1);
     await page.setViewportSize({ width: 844, height: 390 });
-    expect(await state(page)).toMatchObject({ frame: 1, shots: 1, spin: { x: 0, y: 0 } });
+    expect(await state(page)).toMatchObject({ frame: 1, shots: 1, lift: 0, spin: { x: 0, y: 0 } });
     expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
   });
 });
 
-test('a final black submits once, restarts on Enter and closes without a stale HUD', async ({ page }) => {
+async function localFrame(page: Page) {
+  const styles = builtCatalog().games.find((g) => g.id === 'snooker')!.styles;
   await page.route('**/snooker-fixture', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><div id="gameApp"><canvas id="gameCanvas" tabindex="0"></canvas></div>',
+      body: `<!doctype html><style>*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}#gameApp{position:relative;width:100vw;height:100vh;--safe-top:0px;--safe-right:0px;--safe-bottom:0px;--safe-left:0px;--font-ui:sans-serif}</style>
+        ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join('')}
+        <div id="gameApp"><canvas id="gameCanvas" tabindex="0"></canvas></div>`,
     }),
   );
   await page.goto('/snooker-fixture');
-  const result = await page.evaluate(async (url) => {
+  return page.evaluateHandle(async (url) => {
     const { create } = await import(url);
     localStorage.setItem('carrick.snooker.preferences.v1', JSON.stringify({ view: '2d', sound: false }));
     const canvas = document.querySelector('canvas')!,
@@ -229,6 +259,65 @@ test('a final black submits once, restarts on Enter and closes without a stale H
     });
     app.prepare();
     app.start();
+    return { app, scores };
+  }, gameModuleUrl('snooker'));
+}
+
+test('the score shows the inferred colour, respects a nomination and offers free balls in place', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const frame = await localFrame(page);
+  const angle = await frame.evaluate(({ app }) => {
+    const game = app.game;
+    game.phase = 'colour';
+    game.hand = false;
+    const blue = game.balls.find((ball: { value: number }) => ball.value === 5);
+    app.shot.angle = Math.atan2(blue.y - game.cue.y, blue.x - game.cue.x);
+    game.break = 107;
+    game.scores = [107, 28];
+    game.changed();
+    app.renderFrame();
+    return app.getDiagnostics().angle;
+  });
+  const target = page.locator('.snk-status');
+  const select = page.getByRole('combobox', { name: '指定彩球' });
+  await expect(page.locator('.snk-frame')).toHaveText('单杆 107');
+  await expect(target).toHaveText('蓝球');
+  expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await select.selectOption('7');
+  expect(
+    await frame.evaluate(({ app }) => {
+      app.renderFrame();
+      return app.getDiagnostics();
+    }),
+  ).toMatchObject({ angle, nominated: 7, shots: 0 });
+  await expect(target).toHaveText('黑球');
+  await select.selectOption('');
+  await frame.evaluate(({ app }) => app.renderFrame());
+  await expect(target).toHaveText('蓝球');
+  await frame.evaluate(({ app }) => {
+    const game = app.game;
+    game.phase = 'red';
+    game.break = 0;
+    game.freeAvailable = true;
+    game.changed();
+    app.renderFrame();
+  });
+  await expect(page.locator('.snk-frame')).toHaveText('自由球');
+  await page.getByRole('combobox', { name: '指定自由球' }).selectOption('3');
+  expect(
+    await frame.evaluate(({ app }) => {
+      app.renderFrame();
+      return app.getDiagnostics();
+    }),
+  ).toMatchObject({ angle, nominated: 3, target: 1, shots: 0 });
+  await expect(target).toHaveText('绿球');
+  await frame.evaluate(({ app }) => app.destroy());
+});
+
+test('a final black submits once, restarts on Enter and closes without a stale HUD', async ({ page }) => {
+  const frame = await localFrame(page);
+  const result = await frame.evaluate(({ app, scores }) => {
+    const canvas = document.querySelector('canvas')!;
     const game = app.game;
     for (const b of game.balls) if (b.value && b.value !== 7) b.active = false;
     game.phase = 'clear';
@@ -246,7 +335,7 @@ test('a final black submits once, restarts on Enter and closes without a stale H
     const again = app.getDiagnostics();
     app.destroy();
     return { title, scores, again, count: document.querySelectorAll('.snk-hud').length };
-  }, gameModuleUrl('snooker'));
+  });
   expect(result).toMatchObject({ title: '你赢得本局', scores: [7], again: { frame: 2, reds: 15, shots: 0 }, count: 0 });
 });
 

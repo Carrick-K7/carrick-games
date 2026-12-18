@@ -32,7 +32,7 @@
           { "keys": ["Esc"], "action": "Cancel pull, placement or camera adjustment.", "actionZh": "取消蓄力，退出摆球或视角调整。" }
         ],
         "notes": [
-          { "audience": "all", "text": "The menu sets minimum elevation. A rest or extension is fitted for long reaches. Change aim or tip position if blocked. Excessive lift can cause a jump foul.", "textZh": "菜单可调最低抬杆角度，远台自动使用架杆器或加长把。挡杆时请调整方向或击球点，抬杆过高可能跳球犯规。" },
+          { "audience": "all", "text": "Tap the angle to change the minimum cue elevation. The number shows the actual elevation. A rest or extension is fitted for long reaches. Change aim or tip position if blocked. Excessive lift can cause a jump foul.", "textZh": "点按角度可调整最低抬杆角度，数字显示实际角度。远台自动使用架杆器或加长把。挡杆时请调整方向或击球点，抬杆过高可能跳球犯规。" },
           { "audience": "all", "text": "Return to the starting point to cancel. After a pull of at least 12%, push through it to strike at peak power. Spin resets after each shot.", "textZh": "推回起点可取消。回拉至少 12% 后，继续前送越过起点可手动出杆，力度取回拉峰值。出杆后击球点回中。" }
         ]
       },
@@ -62,7 +62,7 @@
           { "audience": "all", "text": "Alternate reds (1) and colours, which return to their spots. After the last red and colour, clear yellow (2), green (3), brown (4), blue (5), pink (6), then black (7).", "textZh": "红球 1 分，红彩交替，彩球复位。最后一红一彩后依次清台，黄 2、绿 3、棕 4、蓝 5、粉 6、黑 7。" },
           { "audience": "all", "text": "When only black remains, a striker leading by more than seven can claim the frame in the menu. If the non-striker leads by more than seven, the frame ends.", "textZh": "仅剩黑球时，击球方领先超过七分可在菜单申领本局胜利。非击球方领先超过七分时自动结束本局。" },
           { "audience": "all", "text": "A foul gives the opponent 4–7 points. Accept the table or ask for another shot. Only a foul and a miss allows replacement. Place the white in the D after a scratch.", "textZh": "犯规罚 4 至 7 分。可接手或要求对手继续，判为未尽力解球时还可复位重打。白球落袋后在 D 区摆球。" },
-          { "audience": "all", "text": "Nominate a free ball when offered. A tied final black is re-spotted. After a red, aim directly or select a colour before shooting. Declare a colour for ambiguous or touching positions. Referee decisions are simulated.", "textZh": "获得自由球时可指定替代球。最后黑球后同分则重置黑球。进红后可直接瞄准彩球，也可提前指定。线路不明或贴彩球时须先报彩。裁判判罚为模拟。" }
+          { "audience": "all", "text": "Tap the target on the scoreboard to nominate a colour or a free ball. A tied final black is re-spotted. After a red, aim directly or select a colour before shooting. Declare a colour for ambiguous or touching positions. Referee decisions are simulated.", "textZh": "点记分牌中间的目标球可报彩或指定自由球。最后黑球后同分则重置黑球。进红后可直接瞄准彩球，也可提前指定。线路不明或贴彩球时须先报彩。裁判判罚为模拟。" }
         ]
       },
       {

@@ -1,301 +1,404 @@
-/* This layer shares the stage's safe area, focus and pause ownership. */
+/* The HUD's container is the usable stage, inside all four safe insets. */
 .snk-hud {
-  --navy: #101e2ef2;
-  --gold: #eed196;
-  --line: #ffffff26;
-  --float: 0 3px 12px #0003, inset 0 0 0 1px var(--line);
-  --edge: clamp(12px, 1.8vw, 28px);
+  --ink: #0a1b21;
+  --panel: rgb(9 27 34 / 96%);
+  --gold: #f3d59b;
+  --soft: #b6c9ca;
+  --rule: rgb(220 243 243 / 16%);
+  --edge: clamp(12px, 1.6cqw, 24px);
   position: absolute;
   inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  container: snooker / size;
   z-index: 2;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-  color: #faf9f3;
-  font: 500 14px/1.3 var(--font-ui);
+  color: #f6f8f6;
+  font: 500 14px/1.25 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
-.snk-hud button,
-.snk-hud select,
-.snk-hud input {
+.snk-hud :is(button, select, input) {
   min-height: 44px;
   min-width: 44px;
   pointer-events: auto;
   touch-action: manipulation;
-  border: none;
-  background: transparent;
-  border-radius: 9px;
+  border: 0;
+  background: none;
+  border-radius: 10px;
   font: inherit;
   font-weight: 600;
   color: inherit;
   cursor: pointer;
 }
-.snk-hud button:focus-visible,
-.snk-hud input:focus-visible,
-.snk-hud select:focus-visible {
+.snk-hud button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.snk-hud svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+}
+.snk-hud :is(button, input):focus-visible,
+.snk-centre:has(select:focus-visible) {
   outline: 2px solid white;
-  outline-offset: 2px;
+  outline-offset: -3px;
+  box-shadow: 0 0 0 2px var(--ink);
+  z-index: 1;
 }
-.snk-hud button:hover {
-  background-color: #ffffff20;
+.snk-hud button:disabled {
+  cursor: default;
 }
-.snk-hud button:active {
-  background-color: #ffffff38;
+@media (hover: hover) {
+  .snk-hud button:enabled:hover {
+    background-color: #ffffff1a;
+  }
 }
-.snk-tools,
+.snk-hud button:enabled:active {
+  background-color: #ffffff30;
+}
+.snk-views,
+.snk-setup,
+.snk-board,
+.snk-power,
+.snk-tip,
+.snk-message {
+  border-radius: 12px;
+  background-color: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--rule),
+    0 2px 6px #0002;
+}
+
+/* Three anchors. The centre of the cue line stays clear down to the rail. */
+.snk-top,
 .snk-views,
 .snk-setup,
 .snk-power,
 .snk-tip,
-.snk-status {
+.snk-status,
+.snk-side,
+.snk-adjust {
   display: flex;
   align-items: center;
 }
-.snk-tools {
+.snk-top {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  gap: 10px;
+  inset: 12px 12px auto;
+  gap: 8px;
+}
+.snk-top button {
+  position: relative;
+  padding-inline: 12px;
 }
 .snk-views,
-.snk-setup > *,
-.snk-power,
-.snk-tip,
-.snk-choice,
-.snk-board,
-.snk-status,
-.snk-message {
-  border-radius: 12px;
-  background: var(--navy);
-  box-shadow: var(--float);
+.snk-setup {
+  flex: none;
 }
-.snk-views {
-  padding: 0 2px;
+.snk-views button:first-child {
+  width: 55px;
 }
-.snk-views button {
-  position: relative;
-  padding: 0 14px;
-}
-.snk-views button[aria-pressed='true'] {
+.snk-top button[aria-pressed='true'] {
   color: var(--gold);
+  background: #294149;
+  box-shadow: inset 0 0 0 1px #eddbbb47;
 }
-.snk-views button[aria-pressed='true']::after {
+.snk-top button[aria-pressed='true']::after {
   content: '';
   position: absolute;
-  bottom: 4px;
-  left: 22%;
-  right: 22%;
+  inset: auto 32% 3px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: 2px;
   background: currentColor;
 }
-.snk-setup {
+.snk-place[aria-pressed='true'] svg:first-child,
+.snk-place[aria-pressed='false'] svg:nth-child(2) {
+  display: none;
+}
+.snk-setup svg {
+  color: var(--gold);
+}
+.snk-board {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 102px minmax(0, 1fr);
+  width: 354px;
+  height: 48px;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 10px;
+  background: #09191ff7;
+}
+.snk-side {
+  position: relative;
+  justify-content: space-between;
+  padding: 0 14px 0 19px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.snk-side:last-child {
+  flex-direction: row-reverse;
+  padding-inline: 14px 19px;
+}
+.snk-side b {
+  font-size: 25px;
+  font-weight: 700;
+  color: #f8f7ee;
+  line-height: 1;
+}
+.snk-board[data-turn='0'] .snk-side:first-child,
+.snk-board[data-turn='1'] .snk-side:last-child,
+.snk-board[data-turn='practice'] .snk-side:first-child {
+  background: var(--gold);
+  color: var(--ink);
+}
+.snk-board[data-turn='0'] .snk-side:first-child::before,
+.snk-board[data-turn='1'] .snk-side:last-child::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  width: 0;
+  border-block: 4px solid transparent;
+  border-left: 5px solid currentColor;
+}
+.snk-board[data-turn='1'] .snk-side:last-child::before {
+  left: auto;
+  right: 8px;
+  transform: rotate(180deg);
+}
+.snk-board[data-turn='0'] .snk-side:first-child b,
+.snk-board[data-turn='1'] .snk-side:last-child b,
+.snk-board[data-turn='practice'] .snk-side:first-child b {
+  color: inherit;
+}
+.snk-centre {
+  position: relative;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  background: #20343c;
+}
+.snk-frame {
+  font-size: 12px;
+  color: #c3d1d2;
+  font-weight: 500;
+}
+.snk-status {
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 650;
   gap: 6px;
 }
-.snk-setup > * {
-  padding: 0 12px;
-  background-color: var(--navy);
+.snk-status i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-image: radial-gradient(circle at 30% 24%, #fff, #fff3 21%, transparent 42%, #0005 85%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff40,
+    0 1px 2px #0006;
 }
-.snk-setup button:hover,
-.snk-setup button[aria-pressed='true'] {
-  background-color: #324963;
+.snk-status svg {
+  width: 12px;
+  height: 12px;
+  display: none;
 }
-.snk-setup select {
-  max-width: 150px;
-  background-color: var(--navy);
+.snk-centre:has(select:not([hidden])) {
+  color: var(--gold);
 }
-.snk-setup button {
-  background: var(--navy);
+.snk-centre:has(select:not([hidden])) svg {
+  display: block;
+}
+.snk-hud select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--surface);
 }
 .snk-message {
   position: absolute;
-  top: 66px;
+  top: 68px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 8px 16px;
-  text-align: center;
   width: max-content;
-  max-width: 92%;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  text-align: center;
+  color: var(--gold);
 }
+
+.snk-hud:has(.snk-place[aria-pressed='true']) .snk-message {
+  top: auto;
+  bottom: var(--edge);
+}
+
+/* One native range for both pointer and keyboard delivery. */
 .snk-bottom {
   position: absolute;
-  bottom: var(--edge);
-  left: var(--edge);
-  right: var(--edge);
+  inset: 0;
+  padding: 0 var(--edge) var(--edge);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
 }
-.snk-score,
 .snk-power,
 .snk-tip {
-  position: absolute;
-  bottom: 0;
-}
-.snk-score {
-  left: 50%;
-  transform: translateX(-50%);
-}
-.snk-board {
-  display: grid;
-  grid-template-columns: 1fr 46px 88px 46px 1fr;
-  align-items: stretch;
-  width: 330px;
-  height: 40px;
-  text-align: center;
-  overflow: hidden;
-  border-radius: 9px;
-}
-.snk-board > * {
-  display: grid;
-  place-items: center;
-}
-.snk-board b {
-  background: var(--gold);
-  font-size: 21px;
-  color: #152332;
-}
-.snk-board div {
-  background: #1c3047;
-  font-size: 13px;
-}
-.snk-board span {
-  position: relative;
-}
-.snk-board[data-turn='0'] span:first-child::before,
-.snk-board[data-turn='1'] span:last-child::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: calc(50% - 5px);
-  border-left: 5px solid var(--gold);
-  border-block: 5px solid transparent;
-}
-.snk-board[data-turn='1'] span:last-child::before {
-  transform: rotate(180deg);
-  left: auto;
-  right: 7px;
-}
-.snk-status {
-  width: max-content;
-  margin: 0 auto 5px;
-  gap: 6px;
-  padding: 5px 12px;
-  font-size: 13px;
-  border-radius: 20px;
-}
-.snk-status i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-image: radial-gradient(circle at 33% 28%, #fffd, transparent 30%, #0003);
-  box-shadow: inset 0 0 0 1px #fff5;
+  padding: 6px;
+  height: 68px;
 }
 .snk-power {
-  left: 0;
-  padding: 5px 7px 5px 15px;
-  gap: 15px;
+  gap: 18px;
+  padding-left: 18px;
 }
 .snk-slider {
-  width: clamp(95px, 13vw, 185px);
+  width: clamp(124px, 14cqw, 220px);
   position: relative;
-  height: 52px;
+  height: 56px;
 }
 .snk-slider > div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  padding-top: 3px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 20px;
 }
 .snk-slider output {
   color: var(--gold);
+  font-size: 17px;
+  font-weight: 700;
 }
-.snk-slider input {
+.snk-hud .snk-slider input {
   appearance: none;
   position: absolute;
   width: 100%;
   height: 44px;
-  bottom: -7px;
-  background: linear-gradient(to right, var(--gold) var(--power), #ffffff45 var(--power)) center/100% 4px no-repeat;
+  bottom: -3px;
   touch-action: none;
+  cursor: ew-resize;
+  background:
+    linear-gradient(to right, var(--gold) var(--power), #4a6066 var(--power)) center/100% 5px no-repeat,
+    repeating-linear-gradient(90deg, #afc7cb99 0 1px, transparent 1px 10%) center 33px / calc(100% - 16px) 4px no-repeat;
 }
 .snk-slider input::-webkit-slider-thumb {
   appearance: none;
-  border: none;
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: white;
+  box-shadow: 0 0 0 2px #1b3037;
 }
 .snk-slider input::-moz-range-thumb {
-  border: none;
+  border: 0;
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: white;
+  box-shadow: 0 0 0 2px #1b3037;
 }
-.snk-power .snk-strike,
-.snk-choice button:first-child {
-  padding: 0 17px;
+.snk-hud .snk-strike {
+  width: 102px;
+  height: 100%;
+  font-size: 16px;
+  font-weight: 700;
   background: var(--gold);
-  color: #152332;
+  color: var(--ink);
 }
-.snk-hud .snk-strike:hover,
-.snk-choice button:first-child:hover {
-  background: #ffe6ae;
+.snk-hud .snk-strike:enabled:hover {
+  background: #ffe5ae;
 }
-.snk-tip {
-  right: 0;
-  padding: 5px 8px;
+.snk-hud .snk-strike:enabled:active {
+  background: #e8bf7b;
 }
-.snk-tip svg {
-  width: 20px;
-  height: 20px;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  fill: none;
-  vertical-align: middle;
+.snk-adjust {
+  gap: 0;
+}
+.snk-adjust span {
+  font-size: 13px;
+  color: var(--soft);
+}
+.snk-adjust button {
+  height: 52px;
+}
+.snk-tip .snk-lift {
+  flex-direction: column;
+  gap: 3px;
+  height: 52px;
+  width: 62px;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  font-size: 13px;
+}
+.snk-tip .snk-lift svg {
+  width: 25px;
+  height: 16px;
+  color: var(--gold);
+}
+.snk-tip .snk-lift[data-manual='true'] {
+  color: var(--gold);
 }
 .snk-tip .snk-spin {
   position: relative;
-  margin-left: 6px;
+  margin-inline: 7px 2px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
-  width: 58px;
-  height: 58px;
-  background: radial-gradient(circle at 35% 26%, white, #f8f6eb 42%, #d9d2bb 66%, #928d7b);
-  box-shadow: 0 2px 4px #0005;
-  touch-action: none;
+  background: radial-gradient(circle at 33% 23%, white, #faf7ed 42%, #d5ceb9 74%, #88846e);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 0 3px #e7d4aa70;
   cursor: crosshair;
+  touch-action: none;
 }
-.snk-spin::before,
-.snk-spin::after {
-  position: absolute;
+.snk-spin::before {
   content: '';
-  inset: 12% calc(50% - 0.5px);
-  background: #29354440;
-}
-.snk-spin::after {
-  transform: rotate(90deg);
+  position: absolute;
+  inset: 10%;
+  border: 1px dashed #152f3840;
+  border-radius: 50%;
+  background:
+    linear-gradient(#22323b56, #22323b56) center/1px 100% no-repeat,
+    linear-gradient(#22323b56, #22323b56) center/100% 1px no-repeat;
 }
 .snk-spin i {
   position: absolute;
   top: var(--y);
   left: var(--x);
   transform: translate(-50%, -50%);
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid #fff;
-  background: #b72237;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid white;
   border-radius: 50%;
-  box-shadow: 0 1px 4px #0004;
-  z-index: 1;
+  background: #bf213b;
+  box-shadow: 0 1px 3px #0004;
 }
 .snk-choice {
   position: absolute;
-  top: calc(50% + 16px);
+  top: calc(50% + 24px);
   left: 50%;
   transform: translate(-50%, -50%);
-  padding: 20px;
-  max-height: calc(100% - 105px);
+  max-height: calc(100% - 96px);
   overflow: auto;
-  width: min(430px, 100% - 24px);
+  width: min(432px, 100% - 24px);
+  padding: 20px;
   pointer-events: auto;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -305,146 +408,277 @@
   font-size: 19px;
 }
 .snk-choice p {
-  margin: 10px 0 16px;
+  margin: 8px 0 18px;
   color: var(--muted);
+  line-height: 1.5;
 }
 .snk-choice > div {
   display: flex;
-  gap: 7px;
   flex-wrap: wrap;
+  gap: 8px;
 }
 .snk-choice button {
-  padding: 0 12px;
+  flex: auto;
+  padding-inline: 12px;
   background: var(--inset);
   border: 1px solid var(--border-strong);
 }
-.snk-choice button:hover {
+.snk-choice button:enabled:hover {
   background: var(--accent-soft);
 }
-@container shell (max-width: 930px) {
+.snk-choice button:first-child {
+  background: var(--accent);
+  color: var(--surface);
+  border-color: transparent;
+}
+.snk-choice button:first-child:enabled:hover {
+  background: var(--text);
+}
+
+.snk-board[data-turn='practice'] .snk-side {
+  padding-inline: 8px;
+}
+@container snooker (max-width: 1380px) {
+  .snk-setup .snk-undo span {
+    display: none;
+  }
   .snk-board {
-    width: 268px;
-    grid-template-columns: 1fr 36px 74px 36px 1fr;
-    height: 36px;
+    width: 310px;
+    grid-template-columns: 1fr 94px 1fr;
   }
-  .snk-board b {
-    font-size: 18px;
+  .snk-side {
+    padding-inline: 18px 8px;
   }
-  .snk-board[data-turn='0'] span:first-child::before {
-    left: 3px;
+  .snk-side:last-child {
+    padding-inline: 8px 18px;
   }
-  .snk-board[data-turn='1'] span:last-child::before {
-    right: 3px;
-  }
-  .snk-views button {
-    padding: 0 8px;
-  }
-  .snk-power {
-    gap: 9px;
-    padding: 2px 5px 2px 10px;
-  }
-  .snk-power .snk-strike {
-    padding: 0 10px;
-  }
-  .snk-tip {
-    padding: 4px;
-  }
-  .snk-tip .snk-spin {
-    height: 48px;
-    width: 48px;
-    margin: 0;
-  }
-  .snk-slider {
-    width: 88px;
-  }
-  .snk-message {
-    top: 65px;
+  .snk-side b {
+    font-size: 22px;
   }
 }
-@container shell (max-width: 660px) {
-  .snk-score {
-    bottom: 66px;
+@container snooker (max-width: 1200px) {
+  .snk-views span {
+    display: none;
   }
-  .snk-setup {
-    position: absolute;
-    top: 50px;
-    left: 0;
-    width: max-content;
-  }
-  .snk-setup > * {
-    padding: 0 8px;
-  }
-  .snk-message {
-    top: 112px;
-  }
-  .snk-views button {
-    padding: 0 6px;
-  }
-  .snk-bottom:has(.snk-power[hidden]) .snk-score {
-    bottom: 0;
+  .snk-views button:first-child {
+    width: 44px;
   }
 }
-@container shell (max-width: 364px) {
-  .snk-views button {
-    padding: 0 2px;
+@container snooker (max-width: 960px) {
+  .snk-setup span {
+    display: none;
+  }
+  .snk-board {
+    width: 280px;
+    grid-template-columns: 1fr 88px 1fr;
+  }
+  .snk-side {
+    padding: 0 7px 0 17px;
+  }
+  .snk-side:last-child {
+    padding-inline: 7px 17px;
+  }
+  .snk-side b {
+    font-size: 20px;
+  }
+  .snk-side {
     font-size: 12px;
   }
-  .snk-views button + button {
-    border-left: 1px solid #ffffff18;
-    border-radius: 0;
+}
+@container snooker (max-width: 799px) {
+  .snk-top {
+    padding-right: 156px;
+    gap: 6px;
   }
+  .snk-board {
+    position: relative;
+    left: auto;
+    transform: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-inline: auto;
+    max-width: 278px;
+    grid-template-columns: minmax(0, 1fr) 86px minmax(0, 1fr);
+    height: 44px;
+  }
+  .snk-centre {
+    gap: 0;
+  }
+  .snk-status {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@container snooker (max-width: 799px) or (max-height: 450px) {
+  .snk-bottom {
+    padding: 0 12px 12px;
+    gap: 6px;
+  }
+  .snk-tip,
+  .snk-power {
+    height: 56px;
+    padding: 4px;
+  }
+  .snk-power {
+    gap: 10px;
+    padding-left: 12px;
+  }
+  .snk-slider {
+    width: 108px;
+    height: 48px;
+  }
+  .snk-slider > div {
+    line-height: 17px;
+    font-size: 12px;
+  }
+  .snk-slider output {
+    font-size: 15px;
+  }
+  .snk-slider input[type='range'] {
+    bottom: -4px;
+    background-position:
+      center,
+      center 31px;
+  }
+  .snk-hud .snk-strike {
+    width: 78px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .snk-tip .snk-spin {
+    width: 46px;
+    height: 46px;
+    margin-inline: 4px 2px;
+  }
+  .snk-tip .snk-lift {
+    height: 44px;
+    width: 52px;
+  }
+  .snk-adjust button {
+    height: 44px;
+  }
+}
+@container snooker (max-width: 799px) {
+  .snk-board[data-turn='practice'] .snk-side,
+  .snk-side,
+  .snk-side:last-child {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    font-size: 11px;
+    padding: 0;
+  }
+  .snk-side b {
+    font-size: 18px;
+  }
+  .snk-board[data-turn='0'] .snk-side:first-child::before {
+    left: 5px;
+  }
+  .snk-board[data-turn='1'] .snk-side:last-child::before {
+    right: 5px;
+  }
+  .snk-board {
+    grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr);
+  }
+  .snk-status {
+    gap: 3px;
+  }
+  .snk-status i {
+    width: 11px;
+    height: 11px;
+  }
+}
+@container snooker (max-width: 669px) {
+  .snk-adjust span {
+    display: none;
+  }
+}
+@container snooker (max-width: 559px) {
+  .snk-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 0;
+  }
+  .snk-views {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .snk-setup {
+    grid-area: 2/1;
+  }
+  .snk-board {
+    grid-area: 2/2;
+    max-width: 310px;
+    width: 100%;
+  }
+  .snk-top:has(.snk-setup[hidden]) .snk-board {
+    grid-column: 1/-1;
+  }
+  .snk-message {
+    top: 114px;
+    font-size: 13px;
+  }
+  .snk-choice {
+    top: calc(50% + 52px);
+    max-height: calc(100% - 128px);
+    padding: 16px;
+  }
+  .snk-hud .snk-strike svg {
+    display: none;
+  }
+  .snk-hud .snk-strike {
+    width: 64px;
+  }
+  .snk-slider {
+    width: clamp(56px, 100cqw - 328px, 112px);
+  }
+}
+@container snooker (max-width: 455px) {
+  /* Leave the full width of the power slider to the thumb. On phones
+     elevation occupies the space beside the score under the shell menu. */
+  .snk-hud:has(.snk-tip:not([hidden])) .snk-top {
+    padding-right: 56px;
+  }
+  .snk-tip .snk-lift {
+    position: absolute;
+    right: 12px;
+    top: 64px;
+    width: 48px;
+    background: var(--panel);
+    border-radius: 12px;
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .snk-slider {
+    width: clamp(52px, 100cqw - 292px, 126px);
+  }
+}
+@container snooker (max-width: 595px) {
+  .snk-board[data-turn='practice'] {
+    grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  }
+  .snk-board[data-turn='practice'] .snk-centre * {
+    font-size: 11px;
+  }
+}
+@container snooker (max-width: 375px) {
   .snk-slider span {
     display: none;
+  }
+  .snk-power {
+    gap: 6px;
+    padding-left: 8px;
+  }
+  .snk-hud .snk-strike {
+    width: 62px;
+  }
+  .snk-slider {
+    width: calc(100cqw - 270px);
   }
   .snk-tip .snk-spin {
     width: 44px;
     height: 44px;
-  }
-  .snk-slider {
-    width: 66px;
-    font-size: 12px;
-  }
-  .snk-power .snk-strike {
-    padding: 0 6px;
-  }
-  .snk-power {
-    gap: 6px;
-  }
-}
-@container shell (max-height: 450px) and (max-width: 660px) {
-  .snk-score {
-    bottom: 0;
-  }
-  .snk-board {
-    width: 188px;
-    grid-template-columns: 1fr 27px 58px 27px 1fr;
-    font-size: 12px;
-  }
-  .snk-board div {
-    font-size: 11px;
-  }
-  .snk-slider {
-    width: 65px;
-    font-size: 12px;
-  }
-  .snk-setup {
-    top: 0;
-    left: 168px;
-  }
-  .snk-setup > * {
-    padding-inline: 5px;
-    font-size: 12px;
-  }
-  .snk-setup select {
-    max-width: 96px;
-  }
-}
-@container shell (max-height: 450px) and (max-width: 530px) {
-  .snk-score {
-    bottom: 61px;
-  }
-  .snk-setup {
-    top: 48px;
-    left: 0;
+    margin-inline: 1px 2px;
   }
 }
