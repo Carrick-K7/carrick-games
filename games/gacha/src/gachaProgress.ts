@@ -1,3 +1,4 @@
+import metadata from '../game.json';
 import { GACHA_POOL } from './gachaData.js';
 import type { GachaStats } from './gachaStorage.js';
 import './gachaProgress.css';
@@ -39,7 +40,7 @@ export class GachaNavigationHud {
       }
       root.append(this.element);
     }
-    this.element.setAttribute('aria-label', zh ? '抽卡导航' : 'Gacha navigation');
+    this.element.setAttribute('aria-label', zh ? `${metadata.nameZh} 导航` : `${metadata.name} navigation`);
     this.element.dataset.gachaScreen = canvas.dataset.gachaScreen;
     // The game supplies its known safe gameplay viewport, not a DOM measurement.
     this.element.style.left = `${box.x}px`;

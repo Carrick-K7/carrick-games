@@ -59,6 +59,7 @@
   touch-action: manipulation;
   cursor: pointer;
 }
+.gacha-nav-button[data-gacha-action="back"] { white-space: normal; text-wrap: balance; }
 .gacha-nav-button:hover { border-color: #38a8cb; }
 .gacha-nav-button:focus-visible { outline: 2px solid #38a8cb; outline-offset: 2px; }
 .gacha-nav-button:disabled { pointer-events: none; }

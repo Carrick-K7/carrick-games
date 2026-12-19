@@ -1,5 +1,5 @@
 /*
- * Gacha — CS:GO-style case opening with official rarity odds.
+ * Carrick Fortune — CS:GO-style case opening with official rarity odds.
  *
  * Screens: menu (case + tier strip + hint) → unlock (case shake + lid)
  * → opening (mode-driven reel) → result (rarity reveal), plus gallery
@@ -19,6 +19,7 @@
  */
 
 import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } from '@carrick/game-sdk/game';
+import metadata from '../game.json';
 import { GachaSfx } from './gachaAudio.js';
 import { GachaNavigationHud, GachaProgressHud, type GachaNavButton } from './gachaProgress.js';
 import {
@@ -563,7 +564,7 @@ export class GachaGame extends BaseGame {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = p.text;
-    ctx.fillText(zh ? '抽卡' : 'Gacha', 26, 32);
+    ctx.fillText(zh ? metadata.nameZh : metadata.name, 26, 32);
     ctx.strokeStyle = p.panelBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -690,9 +691,10 @@ export class GachaGame extends BaseGame {
 
   private navButtons(): GachaNavButton[] {
     const { w, h } = this.navigationBox();
+    const backWidth = w < 400 ? 132 : 188;
     const back: GachaNavButton = {
-      id: 'back', label: this.isZhLang() ? '返回抽卡' : 'Back to Gacha',
-      x: w - 144, y: 8, w: 132, h: 44,
+      id: 'back', label: this.isZhLang() ? `返回 ${metadata.nameZh}` : `Back to ${metadata.name}`,
+      x: w - backWidth - 12, y: 8, w: backWidth, h: 44,
       run: () => { if (!this.presentationPaused) { this.sfx.click(); this.gotoMenu(); } },
     };
     if (this.screen === 'gallery' || this.screen === 'stats') return [back];

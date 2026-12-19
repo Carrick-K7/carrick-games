@@ -4,8 +4,8 @@
   "order": 0.2,
   "icon": "icon.svg",
   "cover": { "src": "cover.webp", "width": 640, "height": 400 },
-  "name": "Gacha",
-  "nameZh": "抽卡",
+  "name": "Carrick Fortune",
+  "nameZh": "Carrick Fortune",
   "desc": "CS:GO-grade case opening. Official odds, strip spin reveal, and pull statistics.",
   "descZh": "CSGO 分级开箱:官方概率、转轮揭晓动画与抽取统计。",
   "canvasSize": { "width": 640, "height": 480 },
@@ -29,7 +29,7 @@
           { "icon": "tap", "action": "Open Collection, then tap a rarity tier to browse its items", "actionZh": "打开「收藏册」，点击稀有度查看对应物品" }
         ],
         "notes": [
-          { "audience": "all", "text": "Each draw is recorded once when opening begins. Browsing Collection or returning to Gacha during the reveal keeps that draw.", "textZh": "每次抽取在开箱开始时记录一次。揭晓期间浏览收藏册或返回抽卡，不会丢失本次抽取。" }
+          { "audience": "all", "text": "Each draw is recorded once when opening begins. Browsing Collection or returning to Carrick Fortune during the reveal keeps that draw.", "textZh": "每次抽取在开箱开始时记录一次。揭晓期间浏览收藏册或返回 Carrick Fortune，不会丢失本次抽取。" }
         ]
       },
       {
@@ -53,12 +53,12 @@
         "title": "Return and reset",
         "titleZh": "返回与重置",
         "keyboard": [
-          { "keys": ["Escape"], "action": "Back to Gacha", "actionZh": "返回抽卡" },
-          { "keys": ["R"], "action": "Back to Gacha", "actionZh": "返回抽卡" },
+          { "keys": ["Escape"], "action": "Back to Carrick Fortune", "actionZh": "返回 Carrick Fortune" },
+          { "keys": ["R"], "action": "Back to Carrick Fortune", "actionZh": "返回 Carrick Fortune" },
           { "keys": ["Shift", "R"], "action": "Reset stats and collection outside an opening", "actionZh": "非开箱期间重置统计与收藏进度" }
         ],
         "touch": [
-          { "icon": "tap", "action": "Use Back to Gacha in Collection, Stats, or during an opening", "actionZh": "在收藏册、统计页或开箱期间点击「返回抽卡」" },
+          { "icon": "tap", "action": "Use Back to Carrick Fortune in Collection, Stats, or during an opening", "actionZh": "在收藏册、统计页或开箱期间点击「返回 Carrick Fortune」" },
           { "icon": "tap", "action": "Use the selector beneath the case when multiple opening animations are available", "actionZh": "有多种开箱动画时，可点击箱子下方的选择器切换" }
         ],
         "notes": [

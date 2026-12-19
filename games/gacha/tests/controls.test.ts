@@ -257,14 +257,17 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') describe('Gacha app
     expect(f.buttons().some(button => ['stats', 'sound'].includes(button.dataset.gachaAction))).toBe(false);
   });
 
-  it.each([false, true])('routes Collection and menu Stats through explicit localized Back to Gacha (zh=%s)', zh => {
+  it.each([false, true])('uses the Carrick Fortune title and localized navigation in both languages (zh=%s)', zh => {
     const f = fixture({ zh }); f.game.init(); f.game.setViewport(viewport(390, 844));
+    expect(zh ? metadata.nameZh : metadata.name).toBe('Carrick Fortune');
+    expect(f.canvas.ctx.fillText).toHaveBeenCalledWith('Carrick Fortune', 26, 32);
+    expect(f.navigation()[0].getAttribute('aria-label')).toBe(zh ? 'Carrick Fortune 导航' : 'Carrick Fortune navigation');
     for (const route of ['collection', 'stats']) {
       if (route === 'collection') f.button('collection').click();
       else f.action('gacha-stats').run();
       expect(f.canvas.dataset.gachaScreen).toBe(route === 'collection' ? 'gallery' : 'stats');
       expect(f.buttons()).toHaveLength(1);
-      expect(f.button('back').textContent).toBe(zh ? '返回抽卡' : 'Back to Gacha');
+      expect(f.button('back').textContent).toBe(zh ? '返回 Carrick Fortune' : 'Back to Carrick Fortune');
       expect(f.button('back').getAttribute('aria-label')).toBe(f.button('back').textContent);
       expect(f.button('back').dataset.testid).toBe('gacha-back');
       f.button('back').click();

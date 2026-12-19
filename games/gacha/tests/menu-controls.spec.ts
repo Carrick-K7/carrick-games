@@ -28,6 +28,7 @@ async function navigationFits(page: Page) {
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     expect(await button.getAttribute('aria-label')).toBe(await button.textContent());
+    expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     rectangles.push({ x: box.x, y: box.y, w: box.width, h: box.height });
   }
   for (let i = 0; i < rectangles.length; i++) {
@@ -36,6 +37,24 @@ async function navigationFits(page: Page) {
 }
 
 if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
+  for (const lang of ['en', 'zh']) {
+    test(`Carrick Fortune is searchable and keeps its existing game link (${lang})`, async ({ page }) => {
+      await page.addInitScript(lang => localStorage.setItem('cg-lang', lang), lang);
+      await page.goto('/#/gacha');
+      const canvas = page.locator('#gameCanvas');
+      await expect(canvas).toHaveAttribute('data-game-running', 'true');
+      await expect(canvas).toHaveAccessibleName(/Carrick Fortune/);
+      await expect(page.locator('#selectedGameLabel')).toHaveText('Carrick Fortune');
+      await page.locator('#helpBtn').click();
+      await expect(page.locator('#helpGameName')).toHaveText('Carrick Fortune');
+      await expect(page.locator('#keyboardPanel')).toContainText(lang === 'zh' ? '返回 Carrick Fortune' : 'Back to Carrick Fortune');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Control+k');
+      await page.locator('#searchInput').fill('Carrick Fortune');
+      await expect(page.locator('.game-list-item[data-id="gacha"] .game-list-name')).toHaveText('Carrick Fortune');
+    });
+  }
+
   test.describe('Gacha native navigation and menu actions', () => {
     test.use({ hasTouch: true });
     test.beforeEach(async ({ page }) => {
@@ -60,7 +79,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
         await collection.tap();
         await expect(canvas).toHaveAttribute('data-gacha-screen', 'gallery');
         await expect(collection).toHaveCount(0);
-        await expect(page.getByTestId('gacha-back')).toHaveText('Back to Gacha');
+        await expect(page.getByTestId('gacha-back')).toHaveText('Back to Carrick Fortune');
         await navigationFits(page);
         await page.getByTestId('gacha-back').tap();
         await expect(canvas).toHaveAttribute('data-gacha-screen', 'menu');
@@ -112,7 +131,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       await stats.click();
       await expect(page.locator('#overflowMenu')).toBeHidden();
       await expect(canvas).toHaveAttribute('data-gacha-screen', 'stats');
-      await expect(page.getByTestId('gacha-back')).toHaveText('Back to Gacha');
+      await expect(page.getByTestId('gacha-back')).toHaveText('Back to Carrick Fortune');
       await page.getByTestId('gacha-back').click();
       await expect(canvas).toHaveAttribute('data-gacha-screen', 'menu');
       await expect(canvas).toHaveAttribute('data-game-prepare-count', prepareCount!);

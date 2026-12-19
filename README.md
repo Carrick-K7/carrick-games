@@ -13,7 +13,7 @@ The repository contains these 32 playable games. The [live catalog](https://game
 | Game | Chinese | Type |
 |------|---------|------|
 | Carrick Bus Sim | 深圳公交 3D 模拟 | Casual |
-| Gacha | 抽卡 | Casual |
+| Carrick Fortune | Carrick Fortune | Casual |
 | Parking | 停车 | Casual |
 | Warm Villa | 暖居别墅 | Casual |
 | Red Homestead — Early Access | 红色家园 · 先行版 | Casual |
@@ -97,10 +97,10 @@ The following features describe the source tree. Villa's version comes from its 
 - Games start automatically after preparation; a game's own arena/mode menu is allowed. Keyboard, mouse and touch input, pointer capture and audio retain browser gesture rules.
 - Help shows up to three essentials for the current device, then expandable details. Reading pauses simulation and managed timers without clearing an intentional gameplay pause. Escape never recaptures the pointer.
 - The menu leads with **Choose a game**, then contextual actions, restart/demo/level controls where supported, language/theme and subtle version information. Language and theme changes keep the menu open.
-- Gacha keeps Draw and one native Collection control; statistics and sound move to its menu. Villa keeps map/location and terminal utilities rather than a row of permanent shortcuts.
+- Carrick Fortune keeps Draw and one native Collection control; statistics and sound move to its menu. Villa keeps map/location and terminal utilities rather than a row of permanent shortcuts.
 - Light, dark and system themes, system typography and a modern shared result panel. Existing game worlds, palettes and mechanics are not globally restyled.
 - Responsive 3D cameras/HUDs for CS, CS Kimi and Villa; complete fixed boards at their original proportions, bounded HiDPI rendering and consistent pointer coordinates during resize/rotation.
-- Existing browser score storage and hash links remain. Selection prefers a direct `#id` link, otherwise the last successfully loaded game, otherwise Gacha or the first available game.
+- Existing browser score storage and hash links remain. Selection prefers a direct `#id` link, otherwise the last successfully loaded game, otherwise Carrick Fortune or the first available game.
 
 Opening the library refreshes the catalog without swapping a running release. **Continue** returns to the existing instance even when a new version is listed; **Update … (restart)** is an explicit choice. A switch preflights JavaScript and CSS while preserving the paused old instance. A pre-teardown failure can resume it; after teardown, recovery honestly offers a restart rather than claiming a lost session can be restored. Retry, resume-or-restart, choose another game and reload remain reachable.
 
@@ -116,7 +116,7 @@ games/<id>/          Independent @carrick/game-<id> packages
   src/ public/ tests/  Own mechanics, resources and fixtures
 packages/game-sdk/   Shared ABI, lifecycle, renderer and geometry; own unit tests
 packages/lifecycle/  Optional API-1 lifecycle and asynchronous close contracts
-packages/weapon-art/ Pure shared weapon icons used by Gacha and CS Kimi
+packages/weapon-art/ Pure shared weapon icons used by Carrick Fortune and CS Kimi
 scripts/             Workspace validation, builds and release orchestration
 tests/               Generic shell/release contracts and reusable support
 ```

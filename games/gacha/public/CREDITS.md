@@ -1,4 +1,4 @@
-# Gacha sound credits
+# Carrick Fortune sound credits
 
 The case-opening kit in `public/audio/` is built from **CC0 (public domain)**
 recordings published by [Kenney](https://kenney.nl/assets) as *Casino Audio*,
