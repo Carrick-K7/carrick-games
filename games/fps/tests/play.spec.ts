@@ -137,3 +137,31 @@ test('armory swaps a single secondary and persists three slots', async ({ page }
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!)))
     .toMatchObject({ kit: 0, secondary: 2, sidearm: 9, blade: 11 });
 });
+
+test('briefing draws the complete map before spawning and after switching teams', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+      if (this.canvas.id === 'chart' && label === 'N') {
+        const state = this.canvas.dataset;
+        state.draws = String(Number(state.draws || 0) + 1);
+      }
+      draw.call(this, label, ...args);
+    };
+  });
+  await page.goto('/fps/');
+  for (const mode of [0, 1, 2, 3]) {
+    await page.locator('#formats button').nth(mode).click();
+    await page.getByRole('button', { name: mode % 2 ? '东岬港' : '作战简报', exact: true }).click();
+    const chart = page.locator('#chart');
+    await expect(chart).toBeVisible();
+    await expect(chart).toHaveAttribute('data-draws', '1');
+    await page.locator('#dialogBody [data-config=team]:not(.on)').click();
+    await expect(chart).toHaveAttribute('data-draws', '2');
+    await page.keyboard.press('Escape');
+    await expect(chart).toBeHidden();
+  }
+  expect(errors).toEqual([]);
+});

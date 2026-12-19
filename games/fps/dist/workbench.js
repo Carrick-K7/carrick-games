@@ -1,6 +1,6 @@
-import {loadPlan} from './handling.js?v=2.10.0'
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.10.0'
-import {kits} from './world.js?v=2.10.0'
+import {loadPlan} from './handling.js?v=2.10.1'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.10.1'
+import {kits} from './world.js?v=2.10.1'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[

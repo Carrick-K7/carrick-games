@@ -1,20 +1,20 @@
-import {roofs,roofAt} from './roofs.js?v=2.10.0'
-import {armorHP} from './armor.js?v=2.10.0'
-import {support,sightName} from './attachments.js?v=2.10.0'
-import {badges} from './ui.js?v=2.10.0'
+import {roofs,roofAt} from './roofs.js?v=2.10.1'
+import {armorHP} from './armor.js?v=2.10.1'
+import {support,sightName} from './attachments.js?v=2.10.1'
+import {badges} from './ui.js?v=2.10.1'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.10.0'
-import {spans,spanAt,overhang} from './elevation.js?v=2.10.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.10.0'
-import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.10.0'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.10.0'
-import {roomAt,deckAt} from './layout.js?v=2.10.0'
-import {clamp,zones,dist,clear} from './world.js?v=2.10.0';
+import {formats,stations,sideName} from './matches.js?v=2.10.1'
+import {spans,spanAt,overhang} from './elevation.js?v=2.10.1'
+import {coast,sectorName,tracks} from './harbour.js?v=2.10.1'
+import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.10.1'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.10.1'
+import {roomAt,deckAt} from './layout.js?v=2.10.1'
+import {clamp,zones,dist,clear} from './world.js?v=2.10.1';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -104,7 +104,7 @@ function floorPlans(c,r,x,y,w,h){
 function interiorMap(c,r,ox,oz,scale,full){
  for(const roof of roofs){
   if(!full&&dist(r.p,roof)>85)continue
-  const active=roofAt(r.p.x,r.p.z)===roof
+  const active=r.p&&roofAt(r.p.x,r.p.z)===roof
   fill(c,ox+(roof.x-roof.w/2)*scale,oz+(roof.z-roof.d/2)*scale,roof.w*scale,roof.d*scale,active?'#bedeee95':'#b5d6f52b')
   for(const f of roof.flights){
    const a=f.point(0),b=f.point(12)

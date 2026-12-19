@@ -1,21 +1,21 @@
-import {outcome} from './outcome.js?v=2.10.0'
-import {readMods,customize} from './attachments.js?v=2.10.0'
-import {workbench,bindBench} from './workbench.js?v=2.10.0'
-import {modeTiles,serviceRecord} from './deck.js?v=2.10.0'
-import {transfers} from './profile.js?v=2.10.0'
-import {formats,sideName} from './matches.js?v=2.10.0'
-import {tricks} from './tricks.js?v=2.10.0'
-import {Redeploy} from './redeploy.js?v=2.10.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.0'
-import {coast,breakthrough} from './harbour.js?v=2.10.0'
-import {icon,embers,silhouette} from './ui.js?v=2.10.0';
-import {Pace,FrameLoop} from './pace.js?v=2.10.0'
-import {Tape,action as drive} from './tape.js?v=2.10.0'
-import {prepare} from './preparation.js?v=2.10.0'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.0'
-import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.0';
-import {Interface,chart} from './hud.js?v=2.10.0';
-import {AudioEngine} from './sound.js?v=2.10.0';
+import {outcome} from './outcome.js?v=2.10.1'
+import {readMods,customize} from './attachments.js?v=2.10.1'
+import {workbench,bindBench} from './workbench.js?v=2.10.1'
+import {modeTiles,serviceRecord} from './deck.js?v=2.10.1'
+import {transfers} from './profile.js?v=2.10.1'
+import {formats,sideName} from './matches.js?v=2.10.1'
+import {tricks} from './tricks.js?v=2.10.1'
+import {Redeploy} from './redeploy.js?v=2.10.1'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.1'
+import {coast,breakthrough} from './harbour.js?v=2.10.1'
+import {icon,embers,silhouette} from './ui.js?v=2.10.1';
+import {Pace,FrameLoop} from './pace.js?v=2.10.1'
+import {Tape,action as drive} from './tape.js?v=2.10.1'
+import {prepare} from './preparation.js?v=2.10.1'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.1'
+import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.1';
+import {Interface,chart} from './hud.js?v=2.10.1';
+import {AudioEngine} from './sound.js?v=2.10.1';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -58,7 +58,7 @@ const redeploy=new Redeploy(id=>{
   lock();sfx.init();sfx.ambient(true);sfx.music('deploy');loop.start(view.soft)
  }
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.0')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.1')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -119,7 +119,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.10.0'),import('./sim.js?v=2.10.0'),prepare('play',[],report)
+  import('./render.js?v=2.10.1'),import('./sim.js?v=2.10.1'),prepare('play',[],report)
  ])
  return {Display:render.Display,Round:simulation.Round,art}
 }
@@ -199,7 +199,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.0')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.1')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -211,7 +211,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.0')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.1')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -255,7 +255,7 @@ function show(id){
   title='对局设置';content=option('模式','format',formats.map(x=>x.title))+option('所在阵营','team',cfg.format===1||cfg.format===3?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+'<p class="tip">单人作战　/　'+q.size+' 对 '+q.size+'　/　'+(q.size*2-1)+' 名 AI</p><p>'+q.detail+'</p>'+confirm()
  }else if(id==='brief'){
   const q=formats[cfg.format]
-  title='作战简报';content=cfg.format?'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港作战区域"></canvas><div><h3>东岬港　/　'+q.title+'</h3><p>'+(cfg.format===3?'三处据点':q.zones[0].label)+'　·　'+q.size+' 对 '+q.size+'</p><p>'+q.detail+'</p>'+(cfg.format===3?'<p>沿黄色楼梯上二层。A 维修库、B 转运大厅、C 港务中心均可从两侧登楼。按 M 查看据点与楼梯位置。</p>':'')+option('所在阵营','team',cfg.format===1||cfg.format===3?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>':'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港六区地图"></canvas><div><h3>东岬港　/　突破模式</h3><p>'+coast.x*2+' × '+coast.z*2+' 米　·　'+zones.length+' 个据点　·　16 对 16</p><p>从南部编组场出发，绕过调度楼进入南堤货站，经船坞、转运大厅、港务中心和西岸油库抵达北堤泵房。金色箭头指向高处，维修库、转运大厅与港务中心可登二楼。装甲车只受 RPG 直击伤害，每次部署携带两发。</p><h3>占领规则</h3><p>进攻方在圈内人数占优时推进，每完成三分之一即保留该段。每占一处，增加 '+breakthrough.ticketBonus+' 点增援和 '+breakthrough.timeBonus+' 秒。守方耗尽对方增援或时间即胜。</p>'+option('所在阵营','team',teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>'
+  title='作战简报';content=cfg.format?'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港作战区域"></canvas><div><h3>东岬港　/　'+q.title+'</h3><p>'+(cfg.format===3?'三处据点':q.zones[0].label)+'　·　'+q.size+' 对 '+q.size+'</p><p>'+q.detail+'</p>'+(cfg.format===3?'<p>三个据点均可从两侧登上二层。东库、西库的外梯通往屋顶，按 M 查看上行箭头。</p>':'')+option('所在阵营','team',cfg.format===1||cfg.format===3?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>':'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港六区地图"></canvas><div><h3>东岬港　/　突破模式</h3><p>'+coast.x*2+' × '+coast.z*2+' 米　·　'+zones.length+' 个据点　·　16 对 16</p><p>从南部编组场出发，绕过调度楼进入南堤货站，经船坞、转运大厅、港务中心和西岸油库抵达北堤泵房。金色箭头指向高处，东库、西库的外梯通往屋顶。装甲车只受 RPG 直击伤害，每次部署携带两发。</p><h3>占领规则</h3><p>进攻方在圈内人数占优时推进，每完成三分之一即保留该段。每占一处，增加 '+breakthrough.ticketBonus+' 点增援和 '+breakthrough.timeBonus+' 秒。守方耗尽对方增援或时间即胜。</p>'+option('所在阵营','team',teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>'
  }else if(id==='pause'){
   title=watching?'回放暂停':'战斗暂停';content='<p>东岬港　/　'+round.rules.title+'　/　'+sideName(round)+'　/　'+(round.format===3?(round.local?.label||'三点争夺'):(round.format?'':round.zone.id+' ')+round.zone.label)+'</p>'+performanceRows()+'<br>'+command('resume',watching?'继续回放':'继续战斗','hot')+command('help','操作指南')+command('options','游戏设置')+command('full','切换全屏')+(watching?command('leave','结束回放','dim'):command('exit','退出对局','dim'))
  }else if(id==='exit'){

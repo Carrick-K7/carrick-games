@@ -1,6 +1,6 @@
 // A fixed time step keeps the hoist pinned and the fabric stable at both frame-rate extremes.
 import * as T from './vendor/three.module.js'
-import {texture} from './geo.js?v=2.10.0'
+import {texture} from './geo.js?v=2.10.1'
 const {sin,cos,min,max,sqrt}=Math
 const NX=18,NY=10,ROW=NX+1,dt=1/60
 const width=2.55,height=1.45

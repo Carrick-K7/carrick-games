@@ -1,20 +1,26 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {chart} from '../dist/hud.js?v=2.10.0'
-import {Round} from '../dist/sim.js?v=2.10.0'
-import {firstContact} from '../dist/body.js?v=2.10.0'
-import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.10.0'
-import {cues} from '../dist/cues.js?v=2.10.0'
-import {stations} from '../dist/matches.js?v=2.10.0'
-import {longarms,secondaries} from '../dist/loadout.js?v=2.10.0'
-const labels=(format,full=true,station=null)=>{
+import {chart} from '../dist/hud.js?v=2.10.1'
+import {Round} from '../dist/sim.js?v=2.10.1'
+import {firstContact} from '../dist/body.js?v=2.10.1'
+import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.10.1'
+import {cues} from '../dist/cues.js?v=2.10.1'
+import {stations} from '../dist/matches.js?v=2.10.1'
+import {longarms,secondaries} from '../dist/loadout.js?v=2.10.1'
+const labels=(format,full=true,station=null,p={x:0,z:0})=>{
  const printed=[]
  const c=new Proxy({fillText:(s,x,y)=>printed.push({s,x,y})},{get:(a,k)=>a[k]??(()=>{})})
- chart(c,{format,boxes:[],phase:0,team:0,p:{x:0,z:0},station},0,0,305,490,full)
+ chart(c,{format,boxes:[],phase:0,team:0,p,station},0,0,305,490,full)
  return printed
 }
 const tags=list=>list.map(q=>q.s).filter(s=>/^[A-F]$/.test(s)).join('')
+// Before deployment, the lobby draws the full map with no player or roster.
+for(const mode of [0,1,2,3]){
+ const briefing=labels(mode,true,null,null)
+ assert.deepEqual(briefing,labels(mode))
+ assert.equal(briefing.at(-1).s,'N')
+}
 assert.equal(tags(labels(0)),'ABCDEF')
 assert.equal(tags(labels(1)),'')
 assert.equal(tags(labels(1,false)),'')
