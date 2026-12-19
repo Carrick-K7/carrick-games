@@ -75,6 +75,11 @@ async function serve(app, dev) {
   // Preview raw static ESM in development. Production tests only see the selected app(s).
   const allow = (req, res, next) => {
     const path = new URL(req.url, 'http://localhost').pathname;
+    // Explicit archives are downloads. Vite otherwise labels them as HTTP-compressed JSON.
+    if (path.endsWith('.json.gz')) {
+      res.setHeader('Content-Type', 'application/gzip');
+      res.setHeader('Content-Encoding', 'identity');
+    }
     if (apps.some((t) => t.prefix !== '/' && t.prefix === path + '/')) {
       return res.writeHead(308, { Location: path + '/' + new URL(req.url, 'http://localhost').search }).end();
     }

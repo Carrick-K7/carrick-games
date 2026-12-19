@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 for (const city of ['bantian', 'singapore'])
   test('enter ' + city + ' from the map selector', async ({ page }) => {
@@ -69,5 +71,14 @@ test('both service replays, night frames and acceptance records load under the s
   await expect(photo).toHaveAttribute('src', /^validation\/frames\/night-/);
   await ready();
   await expect(page.locator('#error')).toBeEmpty();
+  const { files } = await (await request.get(base + 'release.json')).json();
+  for (const name of ['roads', 'bus']) {
+    const path = 'validation/' + name + '.json.gz';
+    const pending = page.waitForEvent('download');
+    await page.locator('a[download][href="' + path + '"]').click();
+    const bytes = await readFile(await (await pending).path());
+    expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(files[path]);
+  }
   await expect(page.locator('#app-recovery')).toHaveCount(0);
 });
