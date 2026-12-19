@@ -1,21 +1,21 @@
-import {outcome} from './outcome.js?v=2.10.1'
-import {readMods,customize} from './attachments.js?v=2.10.1'
-import {workbench,bindBench} from './workbench.js?v=2.10.1'
-import {modeTiles,serviceRecord} from './deck.js?v=2.10.1'
-import {transfers} from './profile.js?v=2.10.1'
-import {formats,sideName} from './matches.js?v=2.10.1'
-import {tricks} from './tricks.js?v=2.10.1'
-import {Redeploy} from './redeploy.js?v=2.10.1'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.1'
-import {coast,breakthrough} from './harbour.js?v=2.10.1'
-import {icon,embers,silhouette} from './ui.js?v=2.10.1';
-import {Pace,FrameLoop} from './pace.js?v=2.10.1'
-import {Tape,action as drive} from './tape.js?v=2.10.1'
-import {prepare} from './preparation.js?v=2.10.1'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.1'
-import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.1';
-import {Interface,chart} from './hud.js?v=2.10.1';
-import {AudioEngine} from './sound.js?v=2.10.1';
+import {outcome} from './outcome.js?v=2.10.2'
+import {readMods,customize} from './attachments.js?v=2.10.2'
+import {workbench,bindBench} from './workbench.js?v=2.10.2'
+import {modeTiles,serviceRecord} from './deck.js?v=2.10.2'
+import {transfers} from './profile.js?v=2.10.2'
+import {formats,sideName} from './matches.js?v=2.10.2'
+import {tricks} from './tricks.js?v=2.10.2'
+import {Redeploy} from './redeploy.js?v=2.10.2'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.2'
+import {coast,breakthrough} from './harbour.js?v=2.10.2'
+import {icon,embers,silhouette} from './ui.js?v=2.10.2';
+import {Pace,FrameLoop} from './pace.js?v=2.10.2'
+import {Tape,action as drive} from './tape.js?v=2.10.2'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.10.2'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.2'
+import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.2';
+import {Interface,chart} from './hud.js?v=2.10.2';
+import {AudioEngine} from './sound.js?v=2.10.2';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -32,7 +32,9 @@ if(!Number.isInteger(cfg.format)||!formats[cfg.format])cfg.format=0
 Object.assign(cfg,loadout(cfg))
 if(!Array.isArray(stats.byMode))stats.byMode=[{played:stats.played,wins:stats.wins,downs:stats.downs}]
 for(let i=0;i<formats.length;i++)stats.byMode[i]??={played:0,wins:0,downs:0}
-const hud=new Interface($('hud'),touch),sfx=new AudioEngine(cfg);
+const compact=compactStart(performance.now(),navigator.connection)
+const hud=new Interface($('hud'),touch),sfx=new AudioEngine(cfg,compact)
+$('loading').classList.toggle('compact',compact)
 $('formats').innerHTML=modeTiles(formats)
 const difficulties=['简单','标准','老兵'],teams=['进攻方','防守方'];
 let mode='home',dialog='',panel='home',round,view,keys={},last=0,clock=0,edgeTurn=0,noticeTimer,starting=false,locked=false,retryLock=0,chosen=null;
@@ -58,7 +60,7 @@ const redeploy=new Redeploy(id=>{
   lock();sfx.init();sfx.ambient(true);sfx.music('deploy');loop.start(view.soft)
  }
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.1')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.2')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -119,7 +121,9 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.10.1'),import('./sim.js?v=2.10.1'),prepare('play',[],report)
+  import('./render.js?v=2.10.2'),import('./sim.js?v=2.10.2'),prepare(compact?'field':'play',[],report),
+  // Avoid a serial round trip through the renderer, then three.module, then core.
+  import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
  return {Display:render.Display,Round:simulation.Round,art}
 }
@@ -199,7 +203,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.1')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.2')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -211,7 +215,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.1')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.2')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -372,9 +376,10 @@ async function play(source=null){
  $('loading').hidden=false;$('notice').hidden=true;if(!source)lock();
  try{
   await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));
-  const {Display,Round,art}=await battlefield((pending,n,retryFile)=>{
+  const {Display,Round,art}=await battlefield((pending,n,retryFile,kb)=>{
    if(!starting)return
-   const status=pending.length?(n-pending.length)+' / '+n+'　'+pending.join(' · '):'正在准备画面'
+   const amount=kb?'　'+(kb/1024).toFixed(2)+' MB':''
+   const status=pending.length?(n-pending.length)+' / '+n+'　'+pending.join(' · ')+amount:'正在准备画面'
    loadStage.textContent=retryFile?'正在重试 '+retryFile+'　·　'+status:status
   })
   if(source)watching=source
@@ -395,6 +400,7 @@ async function play(source=null){
   if(!painted)view.draw(round,0)
   $('telemetry').hidden=true;$('telemetry').textContent=''
   hud.draw(round,view,16,cfg);
+  if(compact&&!navigator.connection?.saveData)refineField(round.visualKit)
   last=performance.now();clock=0;mode='fight';sfx.ambient(true);sfx.event('respawn',{},round);
   if(document.hidden){pause();return}
   loop.start(view.soft)
@@ -404,7 +410,7 @@ async function play(source=null){
   }else if(!watching&&!touch&&!document.pointerLockElement)note('点击画面锁定鼠标，也可用方向键转动视角',3400)
  }catch(e){
   console.error(e);leave()
-  const file=e.message?.match(/(?:mesh:|资源不可用 )([a-z0-9]+)/i)?.[1]
+  const file=e.message?.match(/(?:mesh:|资源不可用 )([a-z0-9-]+)/i)?.[1]
   note(file?'模型 '+file+' 加载失败，请重试':'战场准备中断，请刷新后重试',5000)
  }finally{starting=false;$('loading').hidden=true}
 }
@@ -416,10 +422,10 @@ document.addEventListener('click',e=>{
   unlockMusic();sync();sfx.score?.next();scoreStatus();return
  }
  if(act==='music'){
-  const playing=sfx.score?.playing
+  const initial=!sfx.score,playing=sfx.score?.playing||sfx.score?.loading
   if(playing){cfg.previousMusic=cfg.music;cfg.music=0}
   else{cfg.music=cfg.music||cfg.previousMusic||60;cfg.mute=false;if(!cfg.volume)cfg.volume=68}
-  unlockMusic();sync();if(!playing)sfx.score?.play();scoreStatus();return
+  unlockMusic();sync();if(!initial&&!playing)sfx.score?.play();scoreStatus();return
  }
  if(b.dataset.pose){sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true;return}
  if(b.dataset.sample){
@@ -697,6 +703,8 @@ function route(){
  else if(location.hash==='#armory')visit('armory')
  else visit('home')
 }
+$('startup').hidden=true
+lobby.removeAttribute('inert')
 route()
 // Give the first interaction (especially streaming music) a head start.
 setTimeout(()=>{

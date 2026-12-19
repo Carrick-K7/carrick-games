@@ -1,8 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {coast} from './harbour.js?v=2.10.1'
+import {onFullSize} from './preparation.js?v=2.10.2'
+import {coast} from './harbour.js?v=2.10.2'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.10.1'
+import {lightFrame} from './daylight.js?v=2.10.2'
 import * as T from './vendor/three.module.js';
 const textures=new WeakMap();
 function pixels(img,w=512,h=w){
@@ -31,6 +32,9 @@ export class Raster{
   if(!art)return;
   this.sky=pixels(art.sky,2048,768);this.road=pixels(art.ground);this.detail=pixels(art.plate);
   this.frame=0;this.roadMip=pixels(art.ground,128,128)
+  onFullSize(art.sky,img=>{this.sky=pixels(img,2048,768)})
+  onFullSize(art.ground,img=>{this.road=pixels(img);this.roadMip=pixels(img,128,128)})
+  onFullSize(art.plate,img=>{this.detail=pixels(img)})
  }
  setSize(w,h){
   this.w=this.canvas.width=w;this.h=this.canvas.height=h;

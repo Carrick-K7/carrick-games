@@ -11,6 +11,10 @@ export const rev={
  "breakline.webp": "a319a0b99bd7d707",
  "carrick-fps.webp": "89517aba8efdf6dd",
  "cement.webp": "5f51f4d588649653",
+ "field-bank.mp3": "dad4ac0fb884dfcb",
+ "field-gear.bin": "62aec97a1a3bf964",
+ "field-surfaces.bin": "23031b6f3c755789",
+ "field-units.bin": "736d08824f9fb81a",
  "flight.bin": "2755647546216420",
  "grain.webp": "bb6412c6089845dc",
  "graphite.webp": "fa3e4abe945140a7",
@@ -18,6 +22,7 @@ export const rev={
  "harbor.mp3": "78a2fae86c552419",
  "hide.webp": "cbf7e5a52e293e21",
  "kit.bin": "49a0d8f5d27e3c17",
+ "mist-cue.mp3": "9080a2e84a932439",
  "mist.mp3": "d67167ee1b10cbf6",
  "mosin-base.jpg": "ca424bd435fc1800",
  "mosin-n.jpg": "65175633ae708d5d",
@@ -40,7 +45,9 @@ export const rev={
  "recovery.webp": "42d0f0d46fb4215c",
  "ripstop.webp": "b5783ea1b975f08c",
  "sky.webp": "d32d9ef7e4dccdbf",
+ "surge-cue.mp3": "07a3b625460b3331",
  "surge.mp3": "aa4fe56499730d5d",
+ "tide-cue.mp3": "ea8db246efe95a59",
  "tide.mp3": "f8844612976dcd5a"
 }
 export const media=file=>"art/"+file+"?v="+rev[file]

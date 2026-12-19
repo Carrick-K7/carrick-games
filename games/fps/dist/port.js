@@ -1,19 +1,20 @@
-import {galleryArt} from './gallery-art.js?v=2.10.1'
-import {roofArt} from './roof-art.js?v=2.10.1'
-import {roofAt} from './roofs.js?v=2.10.1'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.10.1'
-import {control} from './control.js?v=2.10.1'
-import {viaducts} from './viaduct.js?v=2.10.1'
-import {spanAt} from './elevation.js?v=2.10.1'
-import {coast} from './harbour.js?v=2.10.1'
-import {quays} from './quays.js?v=2.10.1'
-import {district,screenPanel,hoist} from './district.js?v=2.10.1'
-import {halls,roomAt,deckAt} from './layout.js?v=2.10.1'
-import {marker} from './fabric.js?v=2.10.1'
-import {rover} from './models.js?v=2.10.1';
+import {onFullSize} from './preparation.js?v=2.10.2'
+import {galleryArt} from './gallery-art.js?v=2.10.2'
+import {roofArt} from './roof-art.js?v=2.10.2'
+import {roofAt} from './roofs.js?v=2.10.2'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.10.2'
+import {control} from './control.js?v=2.10.2'
+import {viaducts} from './viaduct.js?v=2.10.2'
+import {spanAt} from './elevation.js?v=2.10.2'
+import {coast} from './harbour.js?v=2.10.2'
+import {quays} from './quays.js?v=2.10.2'
+import {district,screenPanel,hoist} from './district.js?v=2.10.2'
+import {halls,roomAt,deckAt} from './layout.js?v=2.10.2'
+import {marker} from './fabric.js?v=2.10.2'
+import {rover} from './models.js?v=2.10.2';
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.10.1';
-import {zones,rand} from './world.js?v=2.10.1';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.10.2';
+import {zones,rand} from './world.js?v=2.10.2';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -27,9 +28,10 @@ const word=(m,key,txt,bg='#131f28',fg='#f1e9d6',s=72)=>{
 function surfaces(mats,sheet){
  const rects={bayWall:[0,0,1,.25],bayEnd:[0,.5,.25,.25],traffic:[0,.25,1,.25],pallet:[.25,.5,.25,.25],shutter:[.5,.5,.25,.25],drumPaint:[.75,.5,.25,.25],hangar:[0,.75,1,.25]}
  for(const [key,[u,v,w,h]] of Object.entries(rects)){
-  const W=sheet.width,H=sheet.height,long=w===1;
-  const map=texture(long?1280:384,384,(ctx,a,b)=>{
-   ctx.drawImage(sheet,u*W+2,v*H+2,w*W-4,h*H-4,0,0,a,b)
+  const long=w===1
+  const draw=(source,ctx,a,b)=>{
+   const {width:W,height:H}=source
+   ctx.drawImage(source,u*W+2,v*H+2,w*W-4,h*H-4,0,0,a,b)
    if(key==='bayWall'||key==='bayEnd'||key==='hangar'||key==='drumPaint'){
     const data=ctx.getImageData(0,0,a,b),p=data.data
     for(let i=0;i<p.length;i+=4){
@@ -40,6 +42,13 @@ function surfaces(mats,sheet){
     }
     ctx.putImageData(data,0,0)
    }
+  }
+  const map=texture(long?1280:384,384,(ctx,a,b)=>draw(sheet,ctx,a,b))
+  onFullSize(sheet,full=>{
+   // The CPU renderer caches sampled pixels by image identity.
+   const canvas=map.image.cloneNode(false)
+   draw(full,canvas.getContext('2d'),canvas.width,canvas.height)
+   map.image=canvas;map.needsUpdate=true
   })
   map.wrapS=T.RepeatWrapping;map.anisotropy=4;
   const paint=key==='bayWall'||key==='bayEnd'||key==='drumPaint';

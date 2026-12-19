@@ -1,14 +1,45 @@
-import {media} from './resources.js?v=2.10.1'
+import {media} from './resources.js?v=2.10.2'
 export const pieces=[
  {file:'mist',title:'雾港',seconds:100,bar:2.5},
  {file:'tide',title:'潮痕',seconds:120,bar:3},
  {file:'surge',title:'破浪',seconds:115.2,bar:2.4}
 ]
+// Warm only the short welcome phrase while the native module graph arrives.
+// Web Audio and audible playback still require a player gesture.
+let welcome
+export function warmWelcome(){
+ if(document.hidden||navigator.connection?.saveData||location.hash)return
+ try{
+  const cfg=JSON.parse(localStorage.getItem('breakwater-settings-v1')||'{}')
+  if(cfg.mute||cfg.volume===0||cfg.music===0)return
+ }catch{}
+ const ctrl=new AbortController()
+ const timer=setTimeout(()=>ctrl.abort(),45000)
+ welcome={ctrl,bytes:fetch(media('mist-cue.mp3'),{signal:ctrl.signal})
+  .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null).finally(()=>clearTimeout(timer))}
+}
+async function cueBytes(url,signal){
+ const warm=welcome
+ welcome=null
+ if(warm){
+  const stop=()=>warm.ctrl.abort()
+  if(url===media('mist-cue.mp3')){
+   signal.addEventListener('abort',stop,{once:true})
+   const bytes=await warm.bytes
+   signal.removeEventListener('abort',stop)
+   if(bytes)return bytes
+  }else stop()
+ }
+ signal.throwIfAborted()
+ const response=await fetch(url,{signal,priority:'high'})
+ if(!response.ok)throw Error('Music unavailable')
+ return response.arrayBuffer()
+}
 // Stream browser music through the same gain and ducking chain as the offline mix.
 // Discard an obsolete request immediately, even while its first bytes are pending.
-async function openTrack(ctx,track,offset,signal){
- const url=media(track.file+'.mp3')
- if(ctx.createMediaElementSource&&typeof Audio!=='undefined'){
+async function openTrack(ctx,track,offset,signal,short){
+ const url=media(track.file+(short?'-cue':'')+'.mp3')
+ if(!short&&ctx.createMediaElementSource&&typeof Audio!=='undefined'){
   const audio=new Audio()
   const node=ctx.createMediaElementSource(audio)
   const release=()=>{
@@ -28,9 +59,7 @@ async function openTrack(ctx,track,offset,signal){
    if(e.name!=='NotAllowedError')throw e
   }finally{signal.removeEventListener('abort',release)}
  }
- const r=await fetch(url,{signal})
- if(!r.ok)throw Error(track.file+' unavailable')
- const buffer=await ctx.decodeAudioData(await r.arrayBuffer())
+ const buffer=await ctx.decodeAudioData(await cueBytes(url,signal))
  const node=ctx.createBufferSource()
  node.buffer=buffer;node.loopEnd=Math.min(buffer.duration,track.seconds)
  return {node,release:()=>node.disconnect()}
@@ -58,6 +87,7 @@ export class Score{
   this.wanted=this.lobby=(this.wanted+1)%pieces.length;this.play()
  }
  play(){
+  this.requested=true
   this.completed.delete('lobby')
   this.failed.clear()
   this.update('lobby')
@@ -81,22 +111,26 @@ export class Score{
  }
  async change(){
   const id=this.wanted,track=pieces[id]
+  // Automatic playback is a phrase, never a long download. The song controls
+  // can still request any entire piece. Offline mix tools use the masters.
+  const short=!!this.ctx.createMediaElementSource&&(this.scene!=='lobby'||!this.requested)
   if(this.loading){
-   if(this.loading.id===id&&this.gain)return
+   if(this.loading.id===id&&this.loading.short===short&&this.gain)return
    this.loading.ctrl.abort();this.loading=null
   }
   if(!this.gain||this.index===id||this.failed.has(id))return
-  const ctrl=new AbortController(),start=this.resume[id]
-  this.loading={id,ctrl}
+  const ctrl=new AbortController(),start=short?0:this.resume[id]
+  this.loading={id,ctrl,short}
   const timeout=setTimeout(()=>ctrl.abort(),45000)
   try{
-   const candidate=await openTrack(this.ctx,track,start,ctrl.signal)
+   const candidate=await openTrack(this.ctx,track,start,ctrl.signal,short)
    if(this.loading?.ctrl!==ctrl||ctrl.signal.aborted){
     candidate.release()
     if(this.loading?.ctrl===ctrl)throw Error('Music loading timed out')
     return
    }
    this.transition(candidate,id,start)
+   this.short=short
    this.loading=null
    this.notify()
   }catch(e){
@@ -143,7 +177,7 @@ export class Score{
   const now=this.ctx.currentTime,old=pieces[this.index]
   const t=this.audio?.currentTime??Math.max(0,now-this.began)
   // Resume at a phrase boundary when a player switches back to a piece.
-  this.resume[this.index]=t>old.seconds-5?0:Math.round(t/(2*old.bar))*2*old.bar
+  if(!this.short)this.resume[this.index]=t>old.seconds-5?0:Math.round(t/(2*old.bar))*2*old.bar
   const a=this.channel.gain
   a.cancelScheduledValues(now);a.setTargetAtTime(0,now,Math.max(.005,seconds*.22))
   this.stop(seconds)
@@ -153,8 +187,12 @@ export class Score{
   const changed=this.scene!==scene,cue=cues[scene]
   if(changed){
    // Pausing or redeploying must not restart a one-shot combat cue.
-   if(this.source&&cues[this.scene]?.seconds)this.completed.add(this.scene)
-   if(scene==='loading')this.completed.clear()
+   if(this.source&&(cues[this.scene]?.seconds||this.short))this.completed.add(this.scene)
+   if(scene==='loading'){
+    this.completed.clear()
+    this.requested=false
+    welcome?.ctrl.abort();welcome=null
+   }
    if(this.source&&cue)this.fadeOut(.35)
    this.scene=scene
    this.wanted=cue?.id??this.lobby

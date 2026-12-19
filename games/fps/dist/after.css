@@ -95,7 +95,7 @@
 /* A match closes over the quay. Keep the skyline and soldier visible. */
 #overlay[data-outcome]{--medal:#c2d3dc;--wash:#0f1b25a6;--sheet:min(590px,44vw);justify-content:flex-start;background:#07121c;backdrop-filter:none;isolation:isolate}
 #overlay[data-outcome]::before,#overlay[data-outcome]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
-#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.10.1) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
+#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.10.2) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
 #overlay[data-outcome]::after{background:linear-gradient(90deg,#04111cf5, #081923c9 34%,#0a1b2661 61%,#0c182000 90%),linear-gradient(0deg,#03101bed,transparent 48%),var(--wash)}
 #overlay[data-outcome=victory]{--medal:#f6d492;--wash:transparent}
 #overlay[data-outcome=victory]::before{filter:sepia(.21) saturate(1.1) brightness(.99)}

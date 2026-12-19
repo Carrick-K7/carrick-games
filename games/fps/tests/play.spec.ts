@@ -54,13 +54,24 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     page.on('pageerror', (e) => errors.push(e.message));
     let attempts = 0;
     const stalled: Route[] = [];
+    const assets: string[] = [];
+    page.on('request', req => {
+      const file = new URL(req.url()).pathname.split('/art/')[1];
+      if (file) assets.push(file);
+    });
     if (index === 0) {
+      await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g', downlink: 30 },
+      }));
       await page.route(/\/art\/addons\.bin\?v=/, (route) => ++attempts === 1
         ? route.fulfill({ status: 503, body: 'Temporary failure' })
         : route.continue());
     } else {
       // Withhold the first byte until the round has drawn a frame and paused.
-      await page.route(/\/art\/mist\.mp3\?v=/, (route) => { stalled.push(route); });
+      await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+        value: { saveData: true },
+      }));
+      await page.route(/\/art\/mist-cue\.mp3\?v=/, (route) => { stalled.push(route); });
     }
     // Exercise a laptop-sized arena on headless software GL with the real default effects.
     await page.setViewportSize({ width: 960, height: 540 });
@@ -82,6 +93,10 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
     await expect(page.locator('#scoreName')).toHaveAttribute('aria-pressed', 'false');
     if (index === 0) expect(attempts).toBe(2);
+    else {
+      expect(assets).toEqual(expect.arrayContaining(['kit.bin', 'field-units.bin', 'field-gear.bin', 'field-surfaces.bin', 'field-bank.mp3']));
+      expect(assets.filter(file => /^(portrait|harbor|addons|recon|ak47-|pier|mist\.)/.test(file))).toEqual([]);
+    }
     await Promise.all(stalled.map((route) => route.abort()));
     await expect(page.locator('#view')).toBeVisible();
     expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#view')!.width)).toBeGreaterThan(100);
@@ -164,4 +179,102 @@ test('briefing draws the complete map before spawning and after switching teams'
     await expect(chart).toBeHidden();
   }
   expect(errors).toEqual([]);
+});
+
+test('a slow connection gets one short welcome cue, then silence without a full track download', async ({ page }) => {
+  const errors: string[] = [], audio: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', req => {
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith('.mp3')) audio.push(path.split('/').at(-1)!);
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { downlink: 1.5, effectiveType: '3g' } });
+    const play = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof play>) {
+      if (this.buffer && this.buffer.duration > 9.8 && this.buffer.duration < 10.2) {
+        const meter = this.context.createAnalyser();
+        this.connect(meter);
+        const data = new Float32Array(meter.fftSize);
+        Object.assign(window, {
+          cuePlaying() {
+            meter.getFloatTimeDomainData(data);
+            return data.some(x => Math.abs(x) > .0002);
+          },
+        });
+      }
+      return play.apply(this, args);
+    };
+  });
+  const signal = () => page.evaluate(() => (window as typeof window & { cuePlaying?: () => boolean }).cuePlaying?.() ?? false);
+  await page.goto('/fps/');
+  const music = page.locator('#scoreName');
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => audio).toEqual(['mist-cue.mp3']);
+  await page.locator('#formats button').nth(2).click();
+  await expect(music).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(signal).toBe(true);
+  await expect(music).toHaveAttribute('aria-pressed', 'false', { timeout: 15000 });
+  await expect.poll(signal).toBe(false);
+  await page.locator('#formats button').first().click();
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  expect(audio).toEqual(['mist-cue.mp3', 'field-bank.mp3']);
+  expect(errors).toEqual([]);
+});
+
+test('compact textures can be upgraded after the first upload without invalidating materials', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.goto('/fps/');
+  const result = await page.evaluate(async () => {
+    const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')!.content;
+    const module = (name: string) => import(new URL(name, document.baseURI).href);
+    const [T, { prepare, refineField }, { texImage }] = await Promise.all([
+      module('vendor/three.module.js'), module('preparation.js?v=' + version), module('geo.js?v=' + version),
+    ]);
+    const art = await prepare('field');
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    const renderer = gl && new T.WebGLRenderer({ canvas, context: gl });
+    const texture = texImage(art['ak47-base']);
+    const errors: number[] = [];
+    const check = () => {
+      if (gl) {
+        renderer.initTexture(texture);
+        errors.push(gl.getError());
+      }
+      return texture.image.width;
+    };
+    const before = check();
+    await refineField(0);
+    const after = check();
+    texture.dispose();
+    const count = renderer?.info.memory.textures ?? 0;
+    renderer?.dispose();
+    return { before, after, count, errors };
+  });
+  expect(result.before).toBe(512);
+  expect(result.after).toBeGreaterThan(result.before);
+  expect(result.errors.every(error => error === 0)).toBe(true);
+  expect(result.count).toBe(0);
+});
+
+test('a late lobby module cannot expose a non-responsive play button', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/app\.js\?v=/, async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto('/fps/', { waitUntil: 'commit' });
+  const play = page.locator('[data-do=play]');
+  try {
+    await expect(page.locator('#startup')).toBeVisible();
+    await expect(page.locator('#lobby')).toHaveAttribute('inert', '');
+    await expect(play).toBeHidden();
+  } finally {
+    release();
+  }
+  await expect(page.locator('#startup')).toBeHidden();
+  await expect(play).toBeVisible();
+  await expect(page.locator('#formats button')).toHaveCount(4);
 });

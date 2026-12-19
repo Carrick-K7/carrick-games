@@ -1,4 +1,4 @@
-import {knifeTime} from './loadout.js?v=2.10.1'
+import {knifeTime} from './loadout.js?v=2.10.2'
 
 // Simulation time only, independent of display FPS, key repeat and combat RNG.
 // A tap plays a full pass. A hold or second tap connects another pass at the

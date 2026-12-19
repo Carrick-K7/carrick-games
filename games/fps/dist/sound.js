@@ -1,14 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.10.1'
-import {tricks} from './tricks.js?v=2.10.1'
-import {knifeTime} from './loadout.js?v=2.10.1'
-import {footstepAudibility} from './footsteps.js?v=2.10.1'
-import {media} from './resources.js?v=2.10.1'
-import {overhang} from './elevation.js?v=2.10.1'
-import {Score,scoreScene} from './score.js?v=2.10.1'
-import {roomAt,deckAt,halls} from './layout.js?v=2.10.1'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.10.1'
-import {loadPlan} from './handling.js?v=2.10.1'
-import {cues} from './cues.js?v=2.10.1'
+import {inspectDuration} from './inspection.js?v=2.10.2'
+import {tricks} from './tricks.js?v=2.10.2'
+import {knifeTime} from './loadout.js?v=2.10.2'
+import {footstepAudibility} from './footsteps.js?v=2.10.2'
+import {media} from './resources.js?v=2.10.2'
+import {overhang} from './elevation.js?v=2.10.2'
+import {Score,scoreScene} from './score.js?v=2.10.2'
+import {roomAt,deckAt,halls} from './layout.js?v=2.10.2'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.10.2'
+import {loadPlan} from './handling.js?v=2.10.2'
+import {cues} from './cues.js?v=2.10.2'
+import {fieldCues} from './field-cues.js?v=2.10.2'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -32,7 +33,8 @@ export function connectOutput(c,source){
  source.connect(trim);trim.connect(ceiling);ceiling.connect(c.destination)
 }
 export class AudioEngine{
- constructor(cfg){
+ constructor(cfg,compact=false){
+  this.compact=compact
   this.cfg=cfg;this.history=new Map();this.active=new Set();this.generation=0
   this.room=-2;this.strideTime=this.chipTime=this.pulseTime=this.passTime=-1;this.walk=0;this.last=-1;this.nextRotor=0;this.fieldTime=-1;this.nearTime=-1
   this.selfTime=-1;this.previousTail=null;this.side=1;this.lastId=-1;this.previousSelf=null
@@ -40,7 +42,8 @@ export class AudioEngine{
  get suspended(){return (this.ctx?.state==='suspended'||this.ctx?.state==='interrupted')&&!this.ctx.startRendering}
  get now(){return this.ctx?.currentTime||0}
  preload(){
-  return this.bytes??=fetch(media('harbor.mp3'),{priority:'low'}).then(r=>{
+  const file=this.compact?'field-bank.mp3':'harbor.mp3'
+  return this.bytes??=fetch(media(file),{priority:this.compact?'auto':'low',signal:AbortSignal.timeout(75000)}).then(r=>{
    if(!r.ok)throw Error('Cannot load sound bank')
    return r.arrayBuffer()
   }).catch(()=>{this.bytes=null;return null})
@@ -98,7 +101,7 @@ export class AudioEngine{
    c.addEventListener?.('statechange',()=>this.onTrack?.())
    this.ready=bank?Promise.resolve(bank):this.preload().then(async bytes=>{
     // A failed background fetch must not leave the entire session silent.
-    if(!bytes){await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
+    if(!bytes){this.compact=true;await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
     return bytes?c.decodeAudioData(bytes):null
    })
      .then(b=>this.bank=b).catch(()=>null)
@@ -142,7 +145,7 @@ export class AudioEngine{
  voice(key,volume,when=this.now,pan=0,rate=1,bus='props',cutoff=0){
   const c=this.ctx
   if(!c||!this.bank||this.cfg.mute||this.cfg.volume===0||volume<.004)return
-  const regions=cues.entries[key]
+  const regions=(this.compact?fieldCues:cues.entries)[key]
   if(!regions)return
   let i=Math.floor(Math.random()*regions.length)
   if(i===this.history.get(key)&&regions.length>1)i=(i+1+Math.floor(Math.random()*(regions.length-1)))%regions.length

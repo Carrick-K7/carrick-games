@@ -1,11 +1,11 @@
-import {fallState} from './fallen.js?v=2.10.1'
-import {deckAt} from './layout.js?v=2.10.1'
-import {bind,characterPose,hanging} from './motion.js?v=2.10.1'
-import {mannequin} from './skin.js?v=2.10.1'
+import {fallState} from './fallen.js?v=2.10.2'
+import {deckAt} from './layout.js?v=2.10.2'
+import {bind,characterPose,hanging} from './motion.js?v=2.10.2'
+import {mannequin} from './skin.js?v=2.10.2'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.10.1';
-import {clamp,trace} from './world.js?v=2.10.1';
+import {texImage,texture} from './geo.js?v=2.10.2';
+import {clamp,trace} from './world.js?v=2.10.2';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 export function unpack(raw){
  const view=new DataView(raw);

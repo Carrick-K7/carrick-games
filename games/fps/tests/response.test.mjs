@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.10.1'
+import {Round} from '../dist/sim.js?v=2.10.2'
 for(const kit of [0,5]){
  let events=0
  const r=new Round({kit:0,secondary:5,seed:36142},(type,e)=>{if(type==='shot'&&!e.a.i)events++})

@@ -1,4 +1,4 @@
-@font-face{font-family:Barlow;src:url(art/BarlowCondensed_700Bold.ttf);font-weight:100 1000}
+@font-face{font-family:Barlow;font-display:swap;src:url(art/BarlowCondensed_700Bold.ttf);font-weight:100 1000}
 :root{color-scheme:dark;--signal:#ffc33b;--dim:#a3b2bc;--line:#cadfeb38;--side:5.1vw;--mono:"Courier New",monospace;--cn:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
 *{box-sizing:border-box;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}

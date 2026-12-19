@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.js';
+import {onFullSize} from './preparation.js?v=2.10.2'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
@@ -86,7 +87,13 @@ export function texture(w,h,draw){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 export function texImage(image){
- const tex=new T.Texture(image);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;return tex
+ const tex=new T.Texture(image)
+ onFullSize(image,full=>{
+  // WebGL 2 allocates immutable storage at the first upload's dimensions.
+  // Retire that allocation before reusing this material's texture reference.
+  tex.dispose();tex.image=full;tex.needsUpdate=true
+ })
+ tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;tex.needsUpdate=true;return tex
 }
 export const lighter=(color,mult=1.65)=>new T.Color(color).multiplyScalar(mult);
 export function paint(images){
