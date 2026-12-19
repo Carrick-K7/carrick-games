@@ -43,7 +43,9 @@ async function buildFiles(app, base, outDir) {
             input: { page: join(app.dir, 'index.html'), entry: join(app.dir, 'src/index.ts') },
             preserveEntrySignatures: 'strict',
             output: {
-              chunkFileNames: 'chunks/[name]-[hash].js',
+              // Direct use of the exported classes resolves optional artwork beside
+              // import.meta.url. Keep eager modules at the release root with entry.js.
+              chunkFileNames: (chunk) => (chunk.isDynamicEntry ? 'chunks/[name]-[hash].js' : '[name]-[hash].js'),
               entryFileNames: (chunk) => (chunk.name === 'entry' ? 'entry.js' : 'assets/[name]-[hash].js'),
             },
           }
