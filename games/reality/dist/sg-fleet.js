@@ -8,6 +8,8 @@
 import {PI,T,C,S,WHITE,clamp,model,face,wall,plane,box,blob,pole,local} from './geo.js'
 import {LIT,draw,surface,materials,refreshTexture,rearPass,software} from './render.js'
 import {txt,rect} from './paint.js'
+import {prepareCars,drawCar} from './sg-coachwork.js'
+import {personalCar} from './sg-cars.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
  sides=[-1,1],axBus=[-3.32,2.58],axTaxi=[-1.375,1.325],g={}
@@ -1104,14 +1106,14 @@ function drawBusDoors(c,v,door,first){
    const a=door*1.502
    for(const s of sides){
     const x=(first?-1.225:-1.267)+.322*S(a)
-    draw(first?g.doorFrame:v.door,...offset(c,x,0,z+s*(.645-.322*C(a))),h+s*a)
+    draw(first?g.doorFrame:v.door,...offset(c,x,0,z+s*(.645-.322*C(a))),h+s*a,c.pitch)
    }
   }else if(i===2){
    // Single rear leaf of the 12.5 m MAN shifts forward along the body.
-   draw(g.thirdDoor,...offset(c,-1.267-.115*Math.min(1,door*4),0,z-1.24*door),h)
+   draw(g.thirdDoor,...offset(c,-1.267-.115*Math.min(1,door*4),0,z-1.24*door),h,c.pitch)
   }else for(const s of sides){
    const x=first?-1.225-.085*door:-1.267-.115*Math.min(1,door*4)
-   draw(first?g.doorFrame:v.door,...offset(c,x,0,z+s*(.322+.605*door)),h)
+   draw(first?g.doorFrame:v.door,...offset(c,x,0,z+s*(.322+.605*door)),h,c.pitch)
   }
  }
 }
@@ -1223,15 +1225,24 @@ export function prepareSGFleet(){
   }
  }
  prepareCoaches()
+ prepareCars(g,rod)
 }
 function offset(c,x,y,z){
  const h=c.h||0
+ if(c.pitch){
+  const u=C(c.pitch),v=S(c.pitch)
+  ;[y,z]=[y*u-z*v,z*u+y*v]
+ }
  return [c.x+x*C(h)-z*S(h),(c.elev||0)+y,c.z+x*S(h)+z*C(h)]
 }
 export function sgEye(c,pan=0,tilt=0,zoom=1,mode=0,aspect=1.78){
- const bus=c.spec==='bus',m=bus?(g.models?.[c.model]?.m||mounts.bus):mounts.taxi
+ const bus=c.spec==='bus',m=bus?(g.models?.[c.model]?.m||mounts.bus):personalCar(c.spec)||mounts.taxi
  const [x,y,z]=m.eye
- return [...offset(c,x+.049*S(pan),y-.042*S(tilt),z+.049*(1-C(pan))),(c.h||0)+pan-(bus?.023:.045),clamp(tilt+(bus?.263:.189),-1.11,1.26),mode,clamp(zoom*clamp((bus?1.245:1.161)+(1.7-aspect)*.335,1.13,1.376),.641,1.504)]
+ const personal=personalCar(c.spec)
+ const heading=(c.h||0)+pan-(bus?.023:personal?.095:.045)
+ const pitch=tilt+(bus?.263:personal?.15:.189)-(c.pitch||0)*C(pan)
+ const fov=clamp((bus?1.245:personal?1.238:1.161)+(1.7-aspect)*.335,1.13,1.376)
+ return [...offset(c,x+.049*S(pan),y-.042*S(tilt),z+.049*(1-C(pan))),heading,clamp(pitch,-1.11,1.26),mode,clamp(zoom*fov,.641,1.504)]
 }
 let mirrorAt=-1,frame=0
 // Optional render callback uses the main scene without the player vehicle before startFrame.
@@ -1240,14 +1251,18 @@ export function updateSGMirrors(c,mode,time,show,pan=0){
  mirrorAt=time
  const bus=c.spec==='bus',s=bus?sides[frame++%2]:[1,0,-1,0][frame++%4]
  if(Math.abs(pan-s*.85)>1.65)return
- const screen=g.mirror[s],pos=bus?[s*1.53,2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:s?[s*1.09,.982,-.59]:[0,1.12,2.28]
- const cam=[...offset(c,...pos),c.h+PI-.081*s,.13,mode,bus?.788:s?.485:.276]
+ const spec=personalCar(c.spec)
+ const screen=g.mirror[s],pos=bus?[s*1.53,2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:
+  spec?s?[s*(spec.W+.133),spec.eye[1]-.16,spec.eye[2]-.55]:[0,spec.eye[1],spec.L+.01]:
+  s?[s*1.09,.982,-.59]:[0,1.12,2.28]
+ const cam=[...offset(c,...pos),c.h+PI-.081*s,.13+(c.pitch||0),mode,bus?.788:s?.485:.276]
  rearPass(cam,screen.canvas,()=>show(cam,screen.canvas.width/screen.canvas.height))
  refreshTexture(screen.id,screen.canvas)
 }
 export function drawSGVehicle(c,first=false){
+ if(personalCar(c.spec))return drawCar(c,first,g,offset)
  const bus=c.spec==='bus',v=bus?(g.models[c.model]||g.bus):g.taxi,m=v.m,h=c.h||0,door=clamp(c.door||0,0,1),steer=c.steer||0
- const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h)
+ const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
  const name=c.dest||'Kent Ridge',no=c.route||'95'
  if(first){
   const speed=Math.round(Math.abs(c.v||0)*3.6)
@@ -1255,11 +1270,11 @@ export function drawSGVehicle(c,first=false){
   g.console.update([bus,c.hired,name,no,c.clock,door>.01].join('/'),ctx=>consoleArt(ctx,c,bus))
   if(!bus)g.flag.update(!!c.hired,ctx=>paintSign(ctx,c.hired?'HIRED':'TAXI',c.hired?'#ff7552':'#60ec83'))
   base(v.cab)
-  draw(v.wheel,...offset(c,...m.column),h,bus?-.745:-.245,steer*(bus?9.88:7.1))
+  draw(v.wheel,...offset(c,...m.column),h,(bus?-.745:-.245)+(c.pitch||0),steer*(bus?9.88:7.1))
   if(bus)drawBusDoors(c,v,door,true)
   for(let i=0;i<2;i++){
    const [x,y,z]=m.column,pressed=i?c.throttle??(Math.abs(c.v)>.2&&!c.brake?.18:0):c.brake?1:0
-   draw(v.pedals[i],...offset(c,x+(i?.109:-.049),y-.458,z-.152-pressed*.029),h,.334+pressed*.241)
+   draw(v.pedals[i],...offset(c,x+(i?.109:-.049),y-.458,z-.152-pressed*.029),h,.334+pressed*.241+(c.pitch||0))
   }
   return
  }
@@ -1269,8 +1284,9 @@ export function drawSGVehicle(c,first=false){
   if(v.op?.[c.operator])base(v.op[c.operator])
   drawBusDoors(c,v,door,false)
  }else base(v.flag[c.hired?1:0])
- base(v.shadow);base(v.body)
+ if(!c.studio)base(v.shadow)
+ base(v.body)
  if(c.brake)base(v.brake)
  for(let i=0;i<2;i++)for(let j=0;j<m.axles.length;j++)
-  draw((j===1&&v.driveRims||v.rims)[i],...offset(c,sides[i]*m.track,m.radius,m.axles[j]),h+(j?0:steer),-(c.travel||0)/m.radius)
+  draw((j===1&&v.driveRims||v.rims)[i],...offset(c,sides[i]*m.track,m.radius,m.axles[j]),h+(j?0:steer),(c.pitch||0)-(c.travel||0)/m.radius)
 }

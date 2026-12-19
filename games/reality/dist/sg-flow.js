@@ -1,6 +1,6 @@
 // Ambient traffic follows connected OSM ways. A path is extended at nodes,
 // never recycled at the end of a short way. Only simulated traffic queues.
-import {db,nearby,nearRoad} from './sg-net.js'
+import {db,nearby,roadPitch} from './sg-net.js'
 const {min,max,sin,cos,abs,hypot,round,atan2}=Math
 const node=(x,z)=>round(x*10)+round(z*10)*1000000
 let pool=[],lastTime=-1,next=0,previous=null,serial=0,random=4036
@@ -16,7 +16,7 @@ export function signalPhase(x,z,h,time){
 export function prepareFlow(){
  lights.clear()
  for(const s of db.signals)lights.set(node(s[0],s[1]),s)
- pool=[];previous=null;lastTime=-1;next=0;serial=0
+ pool=[];previous=null;lastTime=-1;next=0;serial=0;random=4036
 }
 function continuation(leg){
  const {w,m,j,u,v}=leg,a=w[5],x=a[j],z=a[j+1]
@@ -76,7 +76,12 @@ function extend(a){
   const l=hypot(xx-a.x1,zz-a.z1)
   if(l>.02){
    const light=lights.get(node(x,z))
-   a.legs.push({x:a.x1,z:a.z1,u:(xx-a.x1)/l,v:(zz-a.z1)/l,l,start:a.total,end:a.total+l,light,w:p.w})
+   const leg={x:a.x1,z:a.z1,u:(xx-a.x1)/l,v:(zz-a.z1)/l,l,start:a.total,end:a.total+l,light,w:p.w}
+   if(p.w.deck){
+    leg.to=p.w.offsets[p.j/2]??p.w[7]
+    leg.from=leg.to-p.l*p.m
+   }
+   a.legs.push(leg)
    a.total+=l;a.x1=xx;a.z1=zz
   }
   a.next=b
@@ -93,10 +98,16 @@ function pose(a){
  a.h=atan2(x1-x0,z0-z1)
  const leg=a.legs.find(e=>e.end>=a.d)??a.legs.at(-1)
  a.w=leg.w
- if(leg.w[3]&2){
-  const p=nearRoad(a.x,a.z,1,true,a.elev-.073)
-  if(p)a.elev=p.elev+.073
- }else a.elev=.073
+ // Remain on the chosen flyover even when an at-grade road is closer.
+ // At crossings a nearest-road query could put a car below its own deck.
+ a.elev=.073;a.pitch=0
+ if(leg.w.deck){
+  const at=leg.from+(leg.to-leg.from)*min(1,max(0,(a.d-leg.start)/leg.l))
+  const deck=leg.w.deck
+  const seg=deck.find(s=>at<=s[8]+s[5])||deck.at(-1)
+  a.elev+=seg[6]+(seg[7]-seg[6])*max(0,min(1,(at-seg[8])/seg[5]))
+  a.pitch=roadPitch(seg,a.h)
+ }
 }
 function seed(c,initial,time){
  const offers=[]
@@ -108,7 +119,7 @@ function seed(c,initial,time){
    for(let i=0;i<n;i++){
     const t=(i+.13+rand()*.74)*l/n,dx=x+u*t-c.x,dz=z+v*t-c.z
     const d=hypot(dx,dz),forward=dx*sin(c.h)-dz*cos(c.h)
-    if(d>262||d<(initial?14:forward>0?163:73))continue
+    if(d>350||d<(initial?14:forward>0?258:141))continue
     for(const m of (w[3]&1?[1]:[-1,1]))offers.push({s,t,m,score:d+rand()*126-forward*.3+w[0]*9})
    }
   }
@@ -133,7 +144,8 @@ export function stepTraffic(c,time,obstacles=[]){
  let dt=spawn?0:min(.36,time-lastTime)
  previous={x:c.x,z:c.z};lastTime=time
  if(spawn)pool=[]
- pool=pool.filter(a=>hypot(c.x-a.x,c.z-a.z)<310&&!(a.end&&a.total-a.d<.3&&hypot(c.x-a.x,c.z-a.z)>82))
+ // At a dead end the car stays stopped until it leaves the visible area.
+ pool=pool.filter(a=>hypot(c.x-a.x,c.z-a.z)<390)
  if(spawn||time>next){seed(c,spawn,time);next=time+.94}
  const others=[...pool,...obstacles,c]
  while(dt>0){

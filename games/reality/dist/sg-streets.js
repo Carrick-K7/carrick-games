@@ -433,11 +433,13 @@ function frontage(b){
   if(edges.length>=(carpark?8:home?5:1))break
   if(edges.length&&t.w<10)continue
   let gap=road.clearance(t.x,t.z)
-  if(gap<.33&&!home&&!carpark)continue
-  if(t.w>7&&gap>.48){
-   let end=t.w*.437
-   gap=min(gap,road.clearance(t.x-end*t.u,t.z-end*t.v),road.clearance(t.x+end*t.u,t.z+end*t.v))
+  // Check the whole extrusion, including the ends of long shop rows.
+  const n=Math.ceil(t.w/1.6)
+  for(let k=0;k<=n&&gap>.6;k++){
+   const along=(k/n-.5)*t.w
+   gap=min(gap,road.clearance(t.x+along*t.u,t.z+along*t.v))
   }
+  if(gap<.61)continue
   const d=clamp(gap-.52,.18,home?3.4:2.8)
   if(inside(b[3],t.x-t.v*d,t.z+t.u*d))continue
   edges.push({...t,d})

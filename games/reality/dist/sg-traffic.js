@@ -1,4 +1,3 @@
-import {westHall,eastHall} from './sg-boon.js'
 import {timetable,vehicle,runsOn,specialDay,frequency,midnight,dayType,dayMS,pace} from './sg-dispatch.js'
 import {db,nearby,busTrip,distTo} from './sg-net.js'
 import {busTick,busPose} from './sg-service.js'
@@ -56,8 +55,8 @@ export function serviceFleet(p,t,currentBus,now){
  lastClock=now
  for(let i=coaches.length-1;i>=0;i--){
   const {c,b}=coaches[i]
-  if(b.finished||distTo(c,p)>415||b.no===currentBus?.no&&b.dir===currentBus.dir){coaches.splice(i,1);continue}
-  for(let left=dt;left>0;left-=.05)advance(c,b,Math.min(.05,left))
+  if(distTo(c,p)>415||b.no===currentBus?.no&&b.dir===currentBus.dir){coaches.splice(i,1);continue}
+  for(let left=dt;left>0;left-=.05)advance(c,b,Math.min(.05,left),p)
  }
  if(coaches.length<3&&t>=nextQuery){
   nextQuery=t+3.9
@@ -97,12 +96,34 @@ export function serviceFleet(p,t,currentBus,now){
  }
  return coaches.map(o=>o.c)
 }
-function advance(c,b,dt){
- c.door+=clamp((c.open?1:0)-c.door,-dt*1.65,dt*1.65)
- busTick(c,b,dt,()=>{})
+// Only simulated services queue. A second coach leaving a neighbouring bay
+// must not drive through a player who is still waiting with the doors open.
+function serviceLimit(c,b,player){
+ const dir=b.reverseEnd&&b.at<b.reverseEnd-1e-5?-1:1
+ const u=S(c.h)*dir,v=-C(c.h)*dir
+ let limit=Infinity
+ function consider(p){
+  if(c===p||Math.abs((p.elev??p.y-1.67)-c.elev)>2.4)return
+  const dx=p.x-c.x,dz=p.z-c.z,d=dx*u+dz*v
+  if(d<.1||d>55)return
+  const cos=Math.abs(C(p.h-c.h)),sin=Math.abs(S(p.h-c.h))
+  const l=p.spec==='bus'?6.24:p.y!=null?.34:2.5,w=p.spec==='bus'?1.29:p.y!=null?.34:1
+  if(Math.abs(dx*v-dz*u)>1.37+w*cos+l*sin)return
+  const gap=Math.max(0,d-(p.spec==='bus'?9.32:8.48)-l*cos-w*sin)
+  limit=Math.min(limit,.72*gap,Math.sqrt(5.2*gap))
+ }
+ consider(player)
+ for(const a of coaches)consider(a.c)
+ return limit
 }
-export function serviceTraffic(p,t,currentBus,now){
- const fleet=serviceFleet(p,t,currentBus,now)
- for(const c of fleet)if(!(p.y&&(westHall(c)||eastHall(c)))&&c.elev>-.1&&distTo(c,p)>(p.spec==='bus'?11:8))drawSGVehicle(c)
- return fleet
+function advance(c,b,dt,player){
+ c.door+=clamp((c.open?1:0)-c.door,-dt*1.65,dt*1.65)
+ busTick(c,b,dt,()=>{},player?serviceLimit(c,b,player):Infinity)
+}
+export function drawServices(p,fleet){
+ const underground=(p.elev??p.y-1.67)<-.13
+ for(const c of fleet){
+  if((c.elev<-.13)!==underground)continue
+  drawSGVehicle(c)
+ }
 }

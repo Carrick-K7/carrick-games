@@ -14,8 +14,9 @@ import {prepareLocals,drawLocal} from './sg-locals.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareStreets,streetFacade} from './sg-streets.js'
 import {drawSGVehicle} from './sg-fleet.js'
-import {jwStops,jwCurb,xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock} from './sg-net.js'
-import {model,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
+import {jwStops,jwCurb,xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock,floorOf} from './sg-net.js'
+import {lowerWalls,lowerRoof,openFloor,trimScenery} from './sg-clearance.js'
+import {model,meshOffsets,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
 import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software} from './render.js'
 import {initPaint,nightWindows,trees,palms,mats,rect,txt,label,facades} from './paint.js'
 import {campusMasks,nus,ntu,sentosa} from './sg-campus.js'
@@ -166,7 +167,9 @@ export function createWorld(){
  }
  water=model(()=>plane(0,-.48,0,6800,6800,WHITE,art.sea,97,97))
  for(const [lon,lat,rad,fn]of [[103.8604,1.2856,915,marina],[103.9897,1.36,420,changi],[103.7732,1.30418,410,nus],[103.683,1.345,577,ntu],[103.8177,1.258,1660,sentosa]]){
-  const [x,z]=xy(lon,lat);icons.push({x,z,rad,mesh:model(fn)})
+  const [x,z]=xy(lon,lat)
+  const mesh=model(fn,batch=>trimScenery(batch,db.roads,edgeIndex({x,z},Math.ceil((rad+106)/cellSize))))
+  icons.push({x,z,rad,mesh})
  }
  streamMeshes()
 }
@@ -223,19 +226,28 @@ function ground(o,near){
   })
  }
 }
-function interchange(b,near,labels){
+function clippedRoof(a,t,cut,top,roof){
+ for(const polygon of lowerRoof(a,t,cut)){
+  const pt=([x,z])=>[x,top,z]
+  for(let i=2;i<polygon.length;i++)face(pt(polygon[0]),pt(polygon[i-1]),pt(polygon[i]),null,roof)
+ }
+}
+function interchange(b,near,cut){
  const [name,wallRings,columns,lights]=b.passage
  const bl=name==='Boon Lay Int'
  const a=b[3],triangles=b[4]
- tri(a,triangles,6.16,0x93928c)
+ if(cut)clippedRoof(a,triangles,cut,6.16,0x93928c)
+ else tri(a,triangles,6.16,0x93928c)
  if(!near)return
  tri(a,triangles,.011,0xe7e1d4,mats.pave,4.2)
  if(bl)boonHall()
  for(const [x,z]of lights){
+  if(cut&&openFloor(cut,x,z))continue
   box(x,6,z,2.56,.21,.46,0x827e76,true)
   plane(x,5.879,z,2.44,.36,0xfff9d9,LIT)
  }
  for(const [x,z]of columns){
+  if(cut&&openFloor(cut,x,z))continue
   box(x,3,z,.63,6.15,.63,0xb2b5ad)
   box(x,.87,z,.69,1.75,.69,0x29585b)
   for(const y of [.37,1.36])box(x,y,z,.704,.11,.704,0xf5bd31)
@@ -245,6 +257,7 @@ function interchange(b,near,labels){
    const dx=a[i]-a[i-2],dz=a[i+1]-a[i-1],l=hypot(dx,dz)
    if(l<.08)continue
    const h=Math.atan2(dz,dx),x=a[i-2]+dx*.5,z=a[i-1]+dz*.5
+   if(cut&&openFloor(cut,x,z))continue
    if(bl&&replaceBLWall(x,z))continue
    wall(x,1.89,z,l,3.8,h,WHITE,art.glass,.89,l/6.4,1)
    wall(x,4.24,z,l,.95,h,0x155149)
@@ -277,15 +290,59 @@ function interchange(b,near,labels){
   }
  }
 }
+function arcade(b,cut,near,tex,roof){
+ const [,ht,lo,a,t]=b,top=ht*.1,bottom=lo*.1,cap=min(top,cut.ceiling)
+ if(near&&!bottom)tri(a,t,.009,0xc2c5bc,mats.pave,3.2)
+ if(cap===top){
+  clippedRoof(a,t,cut,top,roof)
+ }else{
+  tri(a,t,cap,0x777e7d)
+  // Edge beam and narrow strip lights mark the opening even at night.
+  if(near)for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
+   const dx=a[i]-a[j],dz=a[i+1]-a[j+1],w=hypot(dx,dz)
+   if(w<.2)continue
+   const h=Math.atan2(dz,dx)
+   wall(a[j]+dx/2,cap+.085,a[j+1]+dz/2,w,.26,h,0xbec4bb)
+   const n=Math.ceil(w/5.2)
+   for(let k=0;k<n;k++){
+    const d=(k+.5)/n,x=a[j]+dx*d,z=a[j+1]+dz*d
+    if(openFloor(cut,x,z))plane(x,cap-.053,z,min(1.35,w/n*.7),.18,0xfff3cb,LIT,1,1,h)
+   }
+  }
+ }
+ for(const [x,z,u,v,recess] of lowerWalls(a,cut,inside)){
+  const w=hypot(u,v),angle=Math.atan2(v,u),cx=x+u/2,cz=z+v/2
+  if(!recess||!near||cap-bottom<4){
+   wall(cx,(cap+bottom)/2,cz,w,cap-bottom,angle,WHITE,tex,.86+.12*u/w-.075*v/w,max(.14,w/12),max(.16,(cap-bottom)/26))
+  }else{
+   wall(cx,bottom+.39,cz,w,.78,angle,0x838d8d)
+   wall(cx,bottom+1.99,cz,w,2.42,angle,WHITE,art.glass,.86,max(.14,w/4.2))
+   wall(cx,bottom+3.29,cz,w,.18,angle,0xddbc6a)
+   wall(cx,(cap+bottom+3.38)/2,cz,w,cap-bottom-3.38,angle,0x9ba3a0)
+   const count=Math.ceil(w/6.4)
+   if(w>1)for(let i=0;i<count;i++){
+    const k=(i+.5)/count
+    local(x+u*k,0,z+v*k,angle,()=>{
+     box(0,bottom+1.72,0,.21,3.44,.28,0x919fa4)
+     for(const y of [.54,.89])box(0,bottom+y,0,.23,.125,.295,0xffcb4c)
+     if(cap<top)plane(0,cap-.044,.36,min(w/count*.63,1.72),.19,0xfff4cf,LIT)
+    })
+   }
+  }
+ }
+}
 function buildings(o,near){
  for(let b of o.b){
   const [kind,ht,lo,a,t,x,z,hide]=b
   if(hide)continue
-  if(b.passage)interchange(b,near,o.labels)
-  const y=ht*.1,base=lo*.1,seed=abs(round(x*.22+z*.29)),glass=kind===2||y>86
+  const cut=floorOf(b),y=ht*.1,base=cut?cut.ceiling:lo*.1,seed=abs(round(x*.22+z*.29)),glass=kind===2||y>86
   if(!near&&ht<89)continue
   const idx=glass?seed%5:5+seed%7,tex=facades[idx]
   const roof=glass?0x859da3:kind===3?0x929caa:kind===0&&seed%4===0?0xb57254:0xb7b9b5
+  if(cut){
+   arcade(b,cut,near,tex,roof)
+   if(base>=y)continue
+  }
   tri(a,t,y,roof)
   for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
    const u=a[j],v=a[j+1],l=a[i]-u,d=a[i+1]-v,len=hypot(l,d)
@@ -298,20 +355,24 @@ function buildings(o,near){
     face([u,.001,v],[u+l,.001,v+d],[u+l+k,.001,v+d+k*.46],[u+k,.001,v+k*.46],0x738368)
    }
   }
-  if(near){if(b.sg?.name==='Fu Lu Shou Complex')fuLuShou(tree);else streetFacade(b)}
   if(y>=24&&a.length>=8&&inside(a,x,z)){
    box(x,y+.73,z,5,1.53,4.39,0xa9aba5)
    if(near)for(let j=-1;j<2;j++)box(x+3.3*j,y+.29,z+3.29,2.35,.63,1.69,0x95a2a0)
   }
  }
 }
-function roadItems(o,labels){
+function roadItems(o,labels,overlaps){
  for(const [x,z]of o.s){
   let a=nearRoad(x,z,1)
   if(!a||a.w[0]>5)continue
   const r=a.w[1]*.05+.55
-  o.lights.push([a.x+a.v*r,a.z-a.u*r,a.h,x,z,a.elev])
-  if(!(a.w[3]&1))o.lights.push([a.x-a.v*r,a.z+a.u*r,a.h+PI,x,z,a.elev])
+  for(const side of a.w[3]&1?[1]:[1,-1]){
+   for(let d=r;d<=r+6;d+=.5){
+    const X=a.x+side*a.v*d,Z=a.z-side*a.u*d
+    if(overlaps(a.s[0],X,a.elev,Z,.3)||inBlock(X,Z,a.elev))continue
+    o.lights.push([X,Z,side===1?a.h:a.h+PI,x,z,a.elev]);break
+   }
+  }
 
  }
  for(const [x,z,n,st,id]of o.t){
@@ -322,7 +383,7 @@ function roadItems(o,labels){
   const curb=jwCurb(id)
   const sign=curb||((x-a.x)*a.v-(z-a.z)*a.u)>0?1:-1,r=sign*(a.w[1]*.05+1.74)
   const u=a.x+a.v*r,v=a.z-a.u*r,h=a.h+(sign>0?-1:1)*PI/2
-  if(inBlock(u,v))continue
+  if(inBlock(u,v)||!curb&&[-4.7,-2,0,2,4.7].some(t=>overlaps(a.s[0],u+a.u*t,0,v+a.v*t,1.51)))continue
   o.stops.push([u,v,h])
   const services=[...db.stopServices.get(id)||[]].sort((a,b)=>parseInt(a)-parseInt(b))
   if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services})
@@ -354,15 +415,23 @@ function build(o,lod){
  if(cached)dropMesh(cached.mesh)
  const near=lod===2
  o.labels=[];o.stops=[];o.lights=[]
+ let start
+ const overlaps=edgeIndex(o)
  const mesh=model(()=>{
   ground(o,near)
-  const overlaps=near&&edgeIndex(o)
   for(const s of o.r)if(s[6]>=0&&s[7]>=0)roadStrip(s,near,o.labels,tree,overlaps)
-  infrastructure(o,near,tree,overlaps)
   buildings(o,near)
+  start=meshOffsets()
+  infrastructure(o,near,tree,overlaps)
+  for(const b of o.b)if(!b[7]){
+   if(b.passage)interchange(b,near,floorOf(b))
+   if(!near||b.floor&&b.floor.ceiling>=b[1]*.1)continue
+   if(b.sg?.name==='Fu Lu Shou Complex')fuLuShou(tree)
+   else streetFacade(b)
+  }
   coreTile(o,near);universityTile(o,near);drawArc(o,near,tree);metroTile(o,near)
-  if(near){roadItems(o,o.labels);exitTile(o,overlaps)}
- })
+  if(near){roadItems(o,o.labels,overlaps);exitTile(o,overlaps)}
+ },batch=>trimScenery(batch,db.roads,overlaps,start))
  cached={mesh,lod,tick};packed.set(o,cached);serial++
  return cached
 }
@@ -424,7 +493,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  for(const {o,d}of layers){
   let old=packed.get(o)
   if(mirror&&!old)continue
-  const lod=d<(software?435:560)+(old?.lod===2?95:0)?2:1
+  const lod=d<max(software?435:560,(o.radius||0)+112)+(old?.lod===2?95:0)?2:1
   const a=mirror?old:build(o,lod)
   draw(a.mesh)
   if(a.lod===2){
@@ -444,13 +513,14 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
   }
  }
 }
-export function trafficAt(c,time,night=false,obstacles=[]){
+export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,time,obstacles)){
  for(const [u,v,r,x,z,y]of visibleLights)if(hypot(c.x-u,c.z-v)<240)draw(signals[signalPhase(x,z,r,time)],u,y,v,r)
- for(const p of stepTraffic(c,time,obstacles)){
+ for(const p of cars){
   const d=hypot(c.x-p.x,c.z-p.z)
-  if(d>270||d<(c.spec==='bus'?8:c.y!=null?1.55:4.5)&&abs(p.elev-(c.elev||0))<2)continue
+  // Centre distance cannot tell adjacent lanes from an overlap. Depth
+  // testing handles occlusion, including a car alongside a double decker.
   if(p.id%12===0){
    drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(p.id%3),night})
-  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night)
+  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch)
  }
 }

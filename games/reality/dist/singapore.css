@@ -47,3 +47,128 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 @media(max-width:680px) and (orientation:portrait){.departures{padding:9px 12px}.departures .times{margin:5px 0}}
 
 .scheduleFilters button{flex:1 1 auto;padding-inline:5px;white-space:normal;line-height:1.3;font-size:clamp(11px,1.04vw,13px)}
+
+/* Singapore settings and the orbitable showroom */
+#inputMode{position:fixed;right:var(--pad);bottom:calc(var(--pad) + 76px);padding:7px 13px;font-size:14px}
+#inputMode svg{color:var(--lime)}
+#panel:has(#prefs:not([hidden])){width:min(890px,94vw);padding:22px 25px;overflow:hidden;display:flex;flex-direction:column}
+#panel:not([open]){display:none!important}
+#panel:has(#prefs:not([hidden]))::backdrop{background:radial-gradient(ellipse at 50% 36%,#233f4dfc,#06121bfa);backdrop-filter:blur(20px)}
+#prefs{min-height:0;display:flex;flex-direction:column}
+#prefTabs{display:flex;flex:none;gap:6px;padding:4px;background:#08151e;border-radius:13px;margin-bottom:18px}
+#prefTabs button{flex:1;color:#bfd1dc;min-width:0}
+#prefTabs [aria-selected=true]{box-shadow:inset 0 0 0 1px #cafa7438;background:#233c40;color:var(--lime)}
+#prefPages{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#54717c transparent}
+#prefPages>section{min-height:min(468px,calc(94dvh - 177px))}
+#prefPages>section:not(#garage){padding:8px 16px}
+#prefs h3{font-size:19px;line-height:1.24;margin:12px 0;font-weight:650}
+#prefs .hint{font-size:14px;line-height:1.64;color:#b6ccd5;margin:12px 0 22px}
+#garage{display:grid;grid-template-columns:241px minmax(0,1fr);grid-template-rows:minmax(295px,1fr) auto;gap:14px 18px}
+#modelList{display:grid;gap:5px;grid-auto-rows:1fr}
+#modelList button{justify-content:space-between;text-align:left;color:#dceaf0;padding:9px 12px;font:600 14px/1.24 system-ui;white-space:normal}
+#modelList button[aria-pressed=true]{color:var(--lime);background:#c2fe7112;box-shadow:inset 0 0 0 1px #c2fe7161}
+#modelList button small{display:block;font-size:12px;font-weight:450;letter-spacing:.045em;color:#9eb7c1;margin-bottom:4px}
+#modelList button[aria-pressed=true] small{color:#d2e7bf}
+#modelList button.current small:after{content:"  ·  当前";color:var(--lime)}
+#modelList kbd{font-size:12px;color:#d6e2e6;background:#c4dfeb13}
+#studio{position:relative;overflow:hidden;isolation:isolate;min-width:0;background:linear-gradient(166deg,#dbe7e9 0%,#97afb9 44%,#b9cdd3 52%,#78909b 100%);border-radius:15px;color:#132937;display:grid;grid-template-rows:auto 1fr auto}
+#studio:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 61% 40%,#eff7f9cf 0,#f6fafb00 69%)}
+#modelLabel{padding:17px 20px 0;pointer-events:none}
+#modelLabel h3{margin:0;font-size:21px;letter-spacing:-.025em}
+#modelNote{margin:3px 0 0;font:500 13px/1.4 system-ui;letter-spacing:.02em;color:#294451}
+#showroom{display:block;width:100%;height:100%;min-height:0;position:absolute;top:0;left:0;touch-action:none;cursor:grab;z-index:-1;outline-offset:-3px}
+#showroom:active{cursor:grabbing}
+#angles{grid-row:3;display:flex;gap:3px;justify-self:center;background:#0a1a25c2;border-radius:10px;padding:3px;margin-bottom:12px}
+#angles button{color:#e1eef3;font-size:13px;min-height:29px;padding:5px 13px;border-radius:7px}
+#angles button[aria-pressed=true]{color:#102020;background:var(--lime)}
+.vehicleInfo{grid-column:1/-1;display:flex;align-items:center;gap:20px;background:#0a1a25;border-radius:14px;padding:16px}
+#dimensions{display:grid;grid-template-columns:repeat(4,1fr);flex:1;gap:6px;margin:0;font-variant-numeric:tabular-nums}
+#dimensions dt{color:#9db5c2;font-size:12px}
+#dimensions dd{font-size:16px;color:#f0f8fb;font-weight:600;white-space:nowrap}
+#dimensions small{font-weight:400;font-size:12px;color:#a8bdc9}
+#chooseCar{min-width:137px;min-height:46px;background:var(--lime);color:#142925}
+#chooseCar:is(:focus-visible,:hover){background:#deff9e}
+#chooseCar:disabled{opacity:.49;cursor:default}
+#fareNotice{grid-column:1/-1;color:#ffdfa4;font-size:14px;margin:0}
+#fareNotice button{display:inline-flex;background:#ffffff12}
+#steerOptions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#steerOptions button{display:block;text-align:left;padding:18px;white-space:normal;background:#19303e;border:1px solid transparent}
+#steerOptions span{display:block;margin-top:7px;line-height:1.5;font-size:14px;color:#bbd0da;font-weight:400}
+#steerOptions [aria-pressed=true]{background:#c2fe7112;border-color:#c2fe7199}
+#prefs .setting{gap:16px;padding:18px 0}
+#prefs input[type=range]{min-width:50px;max-width:62%;flex:1;padding:0;accent-color:var(--lime);cursor:pointer}
+#prefs input[type=range]:focus-visible{outline:1px solid #b2d9e3;outline-offset:5px}
+#prefs input:disabled{opacity:.33;cursor:default}
+#prefs output{min-width:49px;text-align:right;font-variant-numeric:tabular-nums;color:var(--lime)}
+#prefs label{margin-right:auto}
+#worldPage h3:not(:first-child){margin-top:38px}
+#localTime{font:600 17px system-ui;color:var(--lime);margin-left:10px}
+#muteButton{margin-right:auto}
+#hours button{flex:1}
+.shortcuts{margin:4px 0;font-size:15px;gap:17px 28px}
+#prefs summary{padding:12px 0;font-weight:600;color:#d1e6ec}
+#prefs details{border-top:1px solid #ffffff17}
+@media(pointer:coarse),(max-width:680px){
+ #inputMode{bottom:212px}
+ #counter b{font-size:30px}
+}
+@media(max-width:680px),(max-height:560px){
+ #panel:has(#prefs:not([hidden])){padding:12px}
+ #prefTabs{gap:2px;margin-bottom:11px}
+ #prefTabs button{padding:6px;min-height:34px}
+ #prefs .setting{gap:6px;padding:12px 0}
+ #prefPages>section:not(#garage){padding:0 4px}
+ #prefPages>section{min-height:min(448px,calc(94dvh - 137px))}
+ #garage{grid-template-columns:1fr;grid-template-rows:auto clamp(200px,35dvh,300px) auto;gap:10px}
+ #modelList{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+ #modelList button{padding:8px 1px;justify-content:center;text-align:center;font-size:12px}
+ #modelList button small,#modelList kbd{display:none}
+ #modelLabel{padding:11px 13px 0}
+ #modelLabel h3{font-size:17px}
+ #modelNote{font-size:12px}
+ #angles{margin-bottom:7px}
+ #angles button{min-height:26px;padding:4px 10px;font-size:12px}
+ .vehicleInfo{display:grid;gap:12px;padding:10px}
+ #dimensions{gap:5px}
+ #dimensions dd{font-size:14px}
+ #dimensions small{font-size:10px}
+ #chooseCar{min-height:40px}
+ .shortcuts{font-size:14px;gap:14px 10px;grid-template-columns:80px 1fr}
+ #steerOptions{gap:8px}
+ #steerOptions button{padding:12px}
+ #hours button{padding-inline:4px}
+}
+@media(max-height:535px){
+ #counter b{font-size:30px}
+ #inputMode{bottom:69px;right:var(--pad);min-height:32px;padding:5px 10px}
+ #touch{bottom:113px}
+}
+#modelList .short{display:none}
+@media(max-width:680px),(max-height:560px){
+ #modelList .short{display:inline}
+ #modelList .long{display:none}
+ #buschoose span{font-size:0}
+ #buschoose span:after{content:'公交';font-size:12px}
+}
+@media(min-width:530px) and (max-height:560px){
+ #panel:has(#prefs:not([hidden])){padding:9px}
+ #panel:has(#prefs:not([hidden])) .bar{position:absolute;inset:11px 10px auto 16px;pointer-events:none}
+ #panel:has(#prefs:not([hidden])) #close{pointer-events:auto}
+ #prefTabs{margin:0 48px 8px 61px}
+ #prefPages>section{min-height:min(370px,calc(94dvh - 72px))}
+ #garage{grid-template-columns:clamp(74px,13vw,127px) 1fr clamp(118px,19vw,172px);grid-template-rows:min(370px,calc(94dvh - 72px));gap:7px}
+ #modelList{grid-template-columns:1fr}
+ #modelList button{min-height:30px}
+ .vehicleInfo{grid-column:3;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:9px}
+ #dimensions{display:flex;flex-direction:column;justify-content:space-around;gap:3px}
+ #dimensions div{display:flex;justify-content:space-between;align-items:baseline}
+ #chooseCar{min-width:0;padding:5px 7px}
+ #modelLabel{padding:8px 9px 0}
+ #modelLabel h3{font-size:15px}
+ #modelNote{font-size:11px}
+ #angles button{min-height:27px;padding:4px 7px}
+ #angles{margin-bottom:4px}
+ #worldPage h3:not(:first-child){margin-top:14px}
+ #prefs .hint{margin:7px 0 10px}
+ #prefs .setting{padding:8px 0}
+}

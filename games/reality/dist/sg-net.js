@@ -6,6 +6,9 @@ import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
 import {passages} from './sg-passages.js'
 import {priorityWays} from './sg-priority.js'
+import {groundFloor,bounds,within,openFloor} from './sg-clearance.js'
+import {roadProfiles,serviceProfile} from './sg-grades.js'
+import {surfaceLink} from './sg-surface.js'
 // RWS B1. The changing grade is measured along the two portal ways.
 // Map layer -1 is mapped to a 7.2 m drop. This is a clearance estimate.
 export const hubDepth=-7.2
@@ -86,7 +89,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
  tiles.clear();roadCells.clear()
  roads.push(...priorityWays())
  const points=masks.map(([x,z,r])=>[...xy(x,z),r])
- db={names,roads,signals,runways,blocks,ground,coast,water,zones,stops,lines,places,roadIndex:new Map()}
+ db={names,roads,signals,runways,blocks,ground,coast,water,zones,stops,lines,places,roadIndex:new Map(),solids:new Map()}
  const [[rt,ri],[bt,bi],nodes,foot,rail]=streets||[[[],[]],[[],[]],[],[],[]]
  const estates=bt.map(([type,name='',number='',street='',levels=0,roof='',colour=''])=>({type,name,number,street,levels,roof,colour}))
  let ix=0
@@ -96,7 +99,18 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   b.sg=estates[bi[ix++]]
   const [x,z]=mid(decimal(b[3]))
   b[5]=x;b[6]=z;b[7]=points.some(([u,v,r])=>Math.abs(u-x)<r&&Math.abs(v-z)<r&&dist(x-u,z-v)<r)
+  b.bounds=bounds(b[3])
   add(x,z,'b',b)
+  const o=tiles.get(cell(x,z)),{left,right,top,bottom}=b.bounds
+  o.radius=Math.max(o.radius||0,dist(Math.max(o.x-left,right-o.x),Math.max(o.z-top,bottom-o.z)))
+  // Some terminals span several tiles. Index the entire footprint for
+  // collision, while keeping just one copy of its visible geometry.
+  for(let i=Math.floor(left/cellSize);i<=Math.floor(right/cellSize);i++)
+   for(let j=Math.floor(top/cellSize);j<=Math.floor(bottom/cellSize);j++){
+    const k=key(i,j)
+    if(!db.solids.has(k))db.solids.set(k,[])
+    db.solids.get(k).push(b)
+   }
  }
  for(const [code,way,coords,tris]of aprons){
   const a=decimal(coords.slice()),[x,z]=mid(a)
@@ -120,7 +134,7 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   const x=a[j-2],z=a[j-1],u=a[j],v=a[j+1],n=Math.ceil(dist(u-x,v-z)/185)
   for(let f=0;f<n;f++)add(x+(u-x)*(f+.5)/n,z+(v-z)*(f+.5)/n,'a',[r,x+(u-x)*f/n,z+(v-z)*f/n,x+(u-x)*(f+1)/n,z+(v-z)*(f+1)/n])
  }}
- const ends=new Map(),joints=new Map()
+ const joints=new Map()
  // Count approaches at shared OSM vertices. Different elevations must not
  // create an at-grade junction at a flyover.
  for(let j=0;j<roads.length;j++){
@@ -159,31 +173,31 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   return len>.01?clamp((x*v-z*u)/Math.max(.1,len+x*u+z*v),-1.55,1.55):0
  }
 
- for(const w of roads){
-  const a=decimal(w[5])
-  if(w[3]&2)for(const j of [0,a.length-2]){
-   const k=nodeKey(a[j],a[j+1]);ends.set(k,(ends.get(k)||0)+1)
-  }
- }
+ for(const w of roads)decimal(w[5])
+ const profiles=roadProfiles(roads,names,joints,nodeKey)
  for(let id=0;id<roads.length;id++){
   let w=roads[id],a=w[5],flags=w[3],total=0
   for(let j=2;j<a.length;j+=2)total+=dist(a[j]-a[j-2],a[j+1]-a[j-1])
   w[7]=total;w[8]=id
   if(w[4]&&(!db.roadIndex.has(w[4])||total>db.roadIndex.get(w[4])[7]))db.roadIndex.set(w[4],w)
-  const height=(flags&2)?(names[w[4]]==='Sentosa Gateway'?4:Math.min(14,4.85*Math.max(1,w[6]))):0
-  const pre=height&&ends.get(nodeKey(a[0],a[1]))>1?height*12:0,post=height&&ends.get(nodeKey(a.at(-2),a.at(-1)))>1?height*12:0
+  const profile=profiles.get(w)
   const depth=woodWays.get(id),underground=depth||(flags&4)&&rwsZone(a[0],a[1])
-  const level=t=>depth?hubDepth*(depth[0]+(depth[1]-depth[0])*t/total):underground?hubDepth*clamp(id===12310?t/117:id===12723?(total-t)/total:1,0,1):Math.max(0,Math.min(height,(t+pre)/12,(total-t+post)/12))
+  const level=t=>depth?hubDepth*(depth[0]+(depth[1]-depth[0])*t/total):hubDepth*clamp(id===12310?t/117:id===12723?(total-t)/total:1,0,1)
   if(underground||id===63343||id===7616)w.b1=true
   let d=0
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,len=dist(dx,dz)
    if(len<.02)continue
-   const n=Math.ceil(len/(height||underground?22:155)),U=dx/len,V=dz/len
+   const n=Math.ceil(len/(profile?13:underground?22:155)),U=dx/len,V=dz/len
+   const start=d
+   const y=t=>underground?level(t):profile?profile(j/2-1,t-start,len,t,total):0
+   if(profile)(w.offsets??=[])[j/2-1]=start
    const m0=j>2?bend(x-a[j-4],z-a[j-3],U,V):0,m1=j+2<a.length?bend(a[j+2]-a[j],a[j+3]-a[j+1],U,V):0
    for(let l=0;l<n;l++){
     const u=x+dx*l/n,v=z+dz*l/n
-    add(u+dx*.5/n,v+dz*.5/n,'r',[id,u,v,dx/len,dz/len,len/n,level(d),level(d+len/n),d,l===0?m0:0,l===n-1?m1:0])
+    const segment=[id,u,v,U,V,len/n,y(d),y(d+len/n),d,l===0?m0:0,l===n-1?m1:0]
+    add(u+dx*.5/n,v+dz*.5/n,'r',segment)
+    if(profile)(w.deck??=[]).push(segment)
     d+=len/n
    }
   }
@@ -250,23 +264,22 @@ export function dry(x,z){
  }},3)
  return ground&&!wet
 }
+export const floorOf=b=>groundFloor(b,db.roads,nearby,inside,cellSize)
 export function inBlock(x,z,y=0){
  if(y<-.15&&hubZone(x,z))return false
- let hit=false
- nearby(x,z,o=>{
-  if(hit)return
-  for(const b of o.b){
-   if(b[1]*.1<=y+.25||b[2]*.1>=y+1.2&&!b.passage||!inside(b[3],x,z))continue
+ for(const b of db.solids.get(cell(x,z))||[]){
+   if(!within(b.bounds,x,z)||b[1]*.1<=y+.25||b[2]*.1>=y+1.2&&!b.passage||!inside(b[3],x,z))continue
+   const cut=floorOf(b)
+   if(cut&&y+.28<cut.ceiling&&openFloor(cut,x,z))continue
    if(y<4.6&&passage(x,z,b)===false)continue
    // The overhead EW28 station has no ground-floor wall across St 63.
    // Restrict the opening to the road + verges, outside both stair cores.
    if(y<4.65&&b.sg?.type==='train_station'&&Math.abs(x+13643)<82&&
       Math.abs(z-1372.8+.00888*(x+13643))<16.95)continue
    if(b.passage&&y+1.2<6.2&&!b.passage[1].some(([p,...holes])=>inside(p,x,z)&&!holes.some(r=>inside(r,x,z))))continue
-   hit=true;break
-  }
- })
- return hit
+   return true
+ }
+ return false
 }
 // A 30 m cell never crosses a 240 m tile. Cache a conservative, ordered
 // subset of the original nine tiles. Any excluded segment costs more than
@@ -288,6 +301,18 @@ function localRoads(x,z){
  if(roadCells.size>=8192)roadCells.delete(roadCells.keys().next().value)
  roadCells.set(k,list)
  return list
+}
+// A flyover is a camera obstruction even when the road below is a better
+// planar match. Look at both levels, including the underside of its rails.
+export function atDeck(x,z,y,ground){
+ for(const [id,a,b,u,v,len,lo,hi]of localRoads(x,z)){
+  if(Math.max(lo,hi)<ground+2.65||Math.min(lo,hi)>y+1.04||Math.max(lo,hi)<y-1.28)continue
+  const t=clamp((x-a)*u+(z-b)*v,0,len)
+  if((x-a-t*u)**2+(z-b-t*v)**2>(db.roads[id][1]*.05+.62)**2)continue
+  const deck=lo+(hi-lo)*t/len
+  if(deck>ground+2.65&&y>deck-1.04&&y<deck+1.28)return true
+ }
+ return false
 }
 export function nearRoad(x,z,r=1,drive=false,last=null,hub=false){
  let d2=Infinity,best=null
@@ -331,6 +356,9 @@ export function worldStop(v){
  const a=db.stops[v];return {x:a[0],z:a[1],name:a[2],street:a[3],id:v}
 }
 export const distTo=(a,b)=>dist(a.x-b.x,a.z-b.z)
+export function roadPitch(s,h){
+ return s?Math.atan((s[7]-s[6])*(s[3]*Math.sin(h)-s[4]*Math.cos(h))/s[5]):0
+}
 export function point(a,d){
  d=clamp(d,0,a.total)
  let lo=0,hi=a.length-1
@@ -358,6 +386,19 @@ export function onTrack(line,p,min=0,max=Infinity,expected=null){
  }
  return res
 }
+// Timetabled traffic and the player can ride the same alignment many
+// times. Share its profile, never the mutable progress or stop records.
+const serviceGrades=new WeakMap(),serviceLines=new WeakMap()
+export function busHeight(trip,at){
+ const key=serviceLines.get(trip.seg)||trip.seg
+ let grade=serviceGrades.get(key)
+ if(!grade){
+  grade=serviceProfile(trip,point,localRoads,db.roads)
+  serviceGrades.set(key,grade)
+ }
+ const {heights,step}=grade,d=at/step,i=Math.min(heights.length-2,Math.floor(d))
+ return heights[i]+(heights[i+1]-heights[i])*(d-i)
+}
 export function busTrip(line,links=db.links){
  const [no,dir,title,ids,a]=line
  const list=ids.map(worldStop)
@@ -369,7 +410,7 @@ export function busTrip(line,links=db.links){
  // A shared OSM alignment is preferred for each pair of stops. If it is
  // disconnected, use the matching portion of the published service shape.
  const direct=list.map((s,i)=>i?distTo(s,list[i-1]):0)
- let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0
+ let total=direct.reduce((x,y)=>x+y,0),cut=0,prev=0,unmatched=0,surfaceFrom=null
  const path=[],anchors=[]
  const append=(x,z)=>{if(!path.length||Math.hypot(path.at(-2)-x,path.at(-1)-z)>.21)path.push(x,z)}
  for(let i=0;i<list.length;i++){
@@ -380,6 +421,11 @@ export function busTrip(line,links=db.links){
    const shift=woodLinks[no+'/'+dir+'/'+(i-1)]
    if(shift&&shift[2])list[i-1].berth='B'+shift[2]
    let link=shift?.[0]||links?.[no+'/'+dir+'/'+(i-1)]||links?.[list[i-1].id+'-'+stop.id]
+   if(link&&links===db.links){
+    const surface=surfaceLink(ids,i,link)
+    if(surface!==link)surfaceFrom??=i===1?0:i
+    link=surface
+   }
    link=boonLink(link,no,list[i-1],stop)
    if(no==='179'&&link)link=campusBends(link)
    if(link){
@@ -397,6 +443,7 @@ export function busTrip(line,links=db.links){
  }
  const seg=track(path)
  if(!seg.length)return null
+ if(links===db.links)serviceLines.set(seg,line)
  for(let i=0;i<list.length;i++){
   const q=list[i]
   if(q.gate!=null&&!q.alight)q.service=no
@@ -424,6 +471,6 @@ export function busTrip(line,links=db.links){
   if(stop)hub=[onTrack(seg,{x:594,z:10526},stop.d-1100,stop.d-200).d,onTrack(seg,{x:568.4,z:10513.3},stop.d+100,stop.d+940).d]
  }
  const reverseEnd=list[0].changeGear?seg[list[0].changeGear-1].end:0
- return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd}
+ return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom}
 }
 

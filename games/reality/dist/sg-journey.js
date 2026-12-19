@@ -1,17 +1,17 @@
-import {db,busTrip,track,onTrack,distTo} from './sg-net.js'
+import {db,busTrip,track,onTrack,distTo,nearRoad,roadPitch} from './sg-net.js'
 import {busPose} from './sg-service.js'
 import {vehicle,pace} from './sg-dispatch.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
-export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}){
+export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,stopId:bus.list[index]?.id,rev:26}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,stopId:bus.list[index]?.id,rev:27}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
-  return journey.write(JSON.stringify({car,foot,b,j,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}))
+  return journey.write(JSON.stringify({car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
  }catch{return false}
 }
 export function readSingapore(journey){
@@ -22,7 +22,7 @@ export function readSingapore(journey){
  if(s.foot&&![s.foot.x,s.foot.y,s.foot.z,s.foot.h].every(Number.isFinite))return false
  if(s.j&&(!Array.isArray(s.j.path)||s.j.path.length<4||s.j.path.length%2||!s.j.path.every(Number.isFinite)))return false
  car={...s.car,v:0,throttle:0,steer:0};foot=s.foot
- ;({hour=-1,mouse=true,sound=true,viewMode=0,pan=0,tilt=0,zoom=1}=s)
+ ;({hour=-1,mouse=false,sound=true,viewMode=0,pan=0,tilt=0,zoom=1}=s)
  virtualTime=Number.isFinite(s.virtualTime)?s.virtualTime:null
  if(s.b){
   const l=db.lines.find(v=>v[0]===s.b.no&&v[1]===s.b.dir)
@@ -47,6 +47,15 @@ export function readSingapore(journey){
    }
   }
   const target=bus.list[bus.index]
+  // A corrected surface alignment can shorten a link by more than a km.
+  // Project an old trip within its own stop pair so a loop cannot skip
+  // calls. Keep the position and heading of a manually driven vehicle.
+  if((s.b.rev||0)<27&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom){
+   const start=bus.list[bus.index-1]?.d??0
+   const held=bus.index===0||bus.wait>0||bus.finished||bus.served===bus.index
+   bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start
+   if(bus.auto)Object.assign(car,busPose(bus,bus.at))
+  }
   if(s.b.rev<=24&&target.id==='51011'&&target.platform&&
     (bus.wait>0||bus.served===bus.index||bus.auto&&bus.at>target.d)){
    bus.at=target.d;Object.assign(car,busPose(bus,bus.at))
@@ -57,5 +66,19 @@ export function readSingapore(journey){
   car.model=v.model;car.operator=v.operator
  }
  if(s.j)fare={...s.j,seg:track(s.j.path)}
- return {car,foot,bus,fare,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}
+ // A previous save may refer to the old heights at a flyover seam. Keep
+ // the player's horizontal position and heading when fitting the deck.
+ if(!Number.isFinite(car.pitch)){
+  car.pitch=0
+  if(bus?.auto){
+   const p=busPose(bus,bus.at)
+   car.elev=p.elev;car.pitch=p.pitch
+  }else if(db&&car.elev>.1){
+   const q=nearRoad(car.x,car.z,1,false,car.elev-.073)
+   if(q?.w.deck&&q.d<=q.w[1]*.05+.5){car.elev=q.elev+.073;car.pitch=roadPitch(q.s,car.h)}
+  }
+ }
+ const level=Number.isFinite(s.level)&&s.level>0&&s.level<=100?s.level:78
+ const sensitivity=Number.isFinite(s.sensitivity)&&s.sensitivity>=40&&s.sensitivity<=180?s.sensitivity:100
+ return {car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}
 }

@@ -82,12 +82,12 @@ function crossingWidth(con,id){
 }
 // A short-lived spatial index of neighboring paved ribbons. Entire ramps may
 // share pavement for tens of metres before their mapped centerlines separate.
-export function edgeIndex(o){
+export function edgeIndex(o,radius=1){
  const grid=new Map(),code=(i,j)=>i+j*65536,size=16
  nearby(o.x,o.z,t=>{
   for(const s of t.r){
    const [id,x,z,u,v,len]=s,w=db.roads[id]
-   if(w[0]>6||w[3]&4)continue
+   if(w[0]>6||s[6]<0||s[7]<0)continue
    const r=w[1]*.05+1.45,xx=x+u*len,zz=z+v*len
    const i0=Math.floor((min(x,xx)-r)/size),j0=Math.floor((min(z,zz)-r)/size)
    const i1=Math.floor((max(x,xx)+r)/size),j1=Math.floor((max(z,zz)+r)/size)
@@ -98,20 +98,24 @@ export function edgeIndex(o){
     g.push(s)
    }
   }
- })
- return (id,x,y,z,margin=.15)=>{
+ },radius)
+ function overlaps(id,x,y,z,margin=.15,top=y){
   const list=grid.get(code(Math.floor(x/size),Math.floor(z/size)))
   if(!list)return false
   for(const s of list){
    if(s[0]===id)continue
    const t=(x-s[1])*s[3]+(z-s[2])*s[4]
    const a=clamp(t,0,s[5])
-   if(abs(y-s[6]-(s[7]-s[6])*a/s[5])>1.2)continue
+   const elevation=s[6]+(s[7]-s[6])*a/s[5]
+   if(elevation>top+1.2||elevation<y-1.2)continue
    const r=db.roads[s[0]][1]*.05+margin
    if((x-s[1]-a*s[3])**2+(z-s[2]-a*s[4])**2<r*r)return true
   }
   return false
  }
+ overlaps.cells=grid
+ overlaps.size=size
+ return overlaps
 }
 export function roadStrip(s,detail,signs,tree,overlaps){
  const [id,x,z,u,v,len,sy,ey,start,m0=0,m1=0]=s,way=db.roads[id]
@@ -152,11 +156,12 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   const slices=Math.max(1,Math.ceil(len/2.7))
   for(let i=0;i<=slices;i++){
    const t=min(len,(i+.5)*len/slices)
-   const ok=i<slices&&!overlaps(id,...p(t,r+d*.43,0),.65)&&!apronGap(...p(t,r+d*.48,0))
+   const [cx,cy,cz]=p(t,r+d*.43,0)
+   const ok=i<slices&&!overlaps(id,cx,cy-(bridge?3.25:0),cz,.78,cy)&&!apronGap(...p(t,r+d*.48,0))
    if(ok&&begin==null)begin=i*len/slices
    if(!ok&&begin!=null){ranges.push([begin,i*len/slices]);begin=null}
   }
-  if(bridge&&d<0&&sy>2.3&&start%34<len&&!overlaps(id,x,0,z,1.2))box(x,sy/2-.4,z,1.61,sy,1.79,0x828a8a)
+  if(bridge&&d<0&&sy>2.3&&start%34<len&&!overlaps(id,x,0,z,1.21,sy-1.4))box(x,sy/2-.4,z,1.61,sy,1.79,0x828a8a)
   for(const [lo,hi] of ranges){
    if(bridge){
     strip(r,r+d*.55,lo,hi,h-.02,0xa4a69f)
@@ -240,7 +245,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   const joins=joint(way[5][0],way[5][1])||[]
   if(circles[t[0]]&&(!joins.some(j=>j!==id&&db.roads[j].sg?.[0]===t[0])||total>480)){
    const [xx,yy,zz]=marker(at)
-   if(!overlaps(id,xx,yy,zz,.6)&&!inBlock(xx,zz,yy)){
+   if(!overlaps(id,xx,yy,zz,.6,yy+2.8)&&!inBlock(xx,zz,yy)){
     pole(xx,yy+1.36,zz,.045,2.72,steel,6,1)
     wall(xx-u*.09,yy+2.56,zz-v*.09,.74,.74,H,WHITE,circles[t[0]])
    }
@@ -248,11 +253,13 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   if(boardSites.has(id)&&!joins.some(j=>j!==id&&db.roads[j].sg?.[5]===t[5])){
    const [xx,yy,zz]=p(at,0,.035)
    const bits=[...new Set(t[5].split(/[;|]/).map(a=>a.trim()).filter(Boolean))].slice(0,2)
-   if(bits.length){
+   // Check the actual span of overhead signs and the full height of their
+   // uprights, including other roads passing above the mounting surface.
+   if(bits.length&&![-3.3,-1.65,0,1.65,3.3].some(k=>overlaps(id,xx-v*k,yy+2.5,zz+u*k,1,yy+7.5))){
     const supports=[]
     for(const direction of [-1,1]){
      let offset=w+.41
-     while(offset<=w+16&&overlaps(id,...p(at,direction*offset,0),.5))offset+=.9
+     while(offset<=w+16&&overlaps(id,xx-v*direction*offset,yy,zz+u*direction*offset,.5,yy+7))offset+=.9
      if(offset<=w+16)supports.push(direction*offset)
     }
     if(supports.length)local(xx,yy,zz,H,()=>{
@@ -271,7 +278,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   if(cross&&cross[0]<=5){
    const [xx,,zz]=marker(max(.8,len-b-1.8))
    const rd=nearRoad(xx,zz)
-   if(rd&&rd.d>rd.w[1]*.05+.05&&!inBlock(xx,zz)){
+   if(rd&&rd.d>rd.w[1]*.05+.05&&!inBlock(xx,zz)&&!overlaps(id,xx,0,zz,.44,3.1)){
     pole(xx,1.52,zz,.052,3.04,steel,6,1)
     signs.push({x:xx-u*.09,z:zz-v*.09,y:2.88,h:H,name:compact(db.names[cross[4]])})
    }
@@ -282,13 +289,13 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   for(let d of [-1,1]){
    const [xx,,zz]=p(along,d*(w+2.76),0)
    const rd=nearRoad(xx,zz)
-   if(!rd||rd.d<rd.w[1]*.05+1.12||inBlock(xx,zz))continue
+   if(!rd||rd.d<rd.w[1]*.05+1.12||inBlock(xx,zz)||overlaps(id,xx,0,zz,1.12,10))continue
    let full=false
    nearby(xx,zz,o=>{if(!full&&o.t.some(t=>abs(t[0]-xx)<10&&abs(t[1]-zz)<10))full=true})
    if(full||arcWalk(xx,zz))continue
    const m=round(abs(xx+3*zz))
    if(m%4!==0)tree(xx,zz,7.7+m%5,m%4===3&&m%11!==0?m+1:m)
-   else if(t[11]!=='no'){
+   else if(t[11]!=='no'&&!overlaps(id,xx+v*d*2.03,4.2,zz-u*d*2.03,.55,8.2)){
     pole(xx,4.1,zz,.116,8.2,0x738388,6,.62)
     local(xx,0,zz,H,()=>{
      box(-d*.98,8.13,0,2,.117,.109,silver)
@@ -333,12 +340,25 @@ export function infrastructure(o,near,tree,overlaps){
    }
    plane(0,kind===1?.028:.024,0,l+.15,kind===1?2.08:1.82,kind===1?0xa75245:WHITE,kind===1?0:mats.pave,l/3.36,.63)
    if(kind===2){
-    box(0,3.12,0,l+.13,.132,2.53,0x96a8ae,true)
-    for(let j=-l/2;j<l/2;j+=4.5)box(j,1.55,.99,.089,3.09,.089,0x768488)
+    // Covered walkways stop at the kerb. Avoid a three-metre roof and
+    // its columns crossing an intersecting bus lane.
+    const n=Math.ceil(l/1.3)
+    let start=0
+    for(let i=0;i<=n;i++){
+     const f=(i+.5)/n
+     if(i<n&&!overlaps(-1,x+dx*f,0,z+dz*f,1.51))continue
+     if(i>start){
+      const a=l*(start/n-.5),b=l*(i/n-.5)
+      box((a+b)/2,3.12,0,b-a+.04,.132,2.53,0x96a8ae,true)
+      for(let j=a+.16;j<b;j+=4.5)box(j,1.55,.99,.089,3.09,.089,0x768488)
+     }
+     start=i+1
+    }
    }
   })
  }
  for(const [x,z,k,ref,type]of o.d){
+  if((k==='tree'||k==='street_lamp')&&overlaps(-1,x,0,z,k==='tree'?.55:.28))continue
   if(k==='tree'){if(arcWalk(x,z))continue;tree(x,z,6.8+abs(round(x+z))%5,abs(round(x-2*z)));continue}
   if(k==='street_lamp'){pole(x,3.76,z,.103,7.52,steel,6,.6);plane(x,7.5,z,.45,.78,0xffedbc,LIT);continue}
   if(!['crossing','stop','give_way','motorway_junction'].includes(k))continue
@@ -350,6 +370,7 @@ export function infrastructure(o,near,tree,overlaps){
     if(type==='zebra'){
      for(let j=-w+.39;j<w-.18;j+=.93)plane(j,.087,0,.47,3.2,line)
      for(let s of [-1,1]){
+      if(overlaps(a.s[0],a.x-a.v*s*(w+.36),a.elev,a.z+a.u*s*(w+.36),.18))continue
       for(let j=0;j<6;j++)pole(s*(w+.36),.22+j*.43,0,.069,.44,j%2?0xf7f5e8:0x243034,6,1)
       box(s*(w+.36),2.67,0,.246,.28,.246,0xffb832)
      }

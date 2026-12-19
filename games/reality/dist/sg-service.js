@@ -1,6 +1,7 @@
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
-import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock} from './sg-net.js'
+import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch} from './sg-net.js'
 import {clamp,C,S} from './geo.js'
+import {personalCar} from './sg-cars.js'
 const id=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
 // Discover a reachable fare on the directed road graph around the current cab.
 // Keeping the graph local gives short rides without allocating the island twice.
@@ -59,6 +60,7 @@ export function serviceRoad(c,rand=Math.random){
 export function busPose(trip,at){
  const {seg,total}=trip
  const t=clamp(at,0,total),p=point(seg,t),ahead=point(seg,t+5.1),back=point(seg,t-4.7)
+ p.pitch=0
  if(trip.reverseEnd&&t<trip.reverseEnd+5.2){
   // Tangents are sampled on the same side of the stationary gear change.
   // The chassis faces the platform even though progress initially runs backwards.
@@ -78,7 +80,12 @@ export function busPose(trip,at){
  const base=trip.hub
  const inHub=base&&t>=base[0]&&t<=base[1]||trip.wood?.some(w=>t>=w[0]&&t<=w[1])
  const r=nearRoad(p.x,p.z,1,false,!inHub&&hubZone(p.x,p.z)?0:null,inHub)
- p.elev=.072+(r?.elev||0);p.limit=inHub?23:r?.w?.sg?.[0]||0
+ p.elev=.072+(inHub?r?.elev||0:busHeight(trip,t));p.limit=inHub?23:r?.w?.sg?.[0]||0
+ if(inHub)p.pitch=roadPitch(r?.s,p.h)
+ else{
+  const a=Math.max(0,t-3),b=Math.min(total,t+3)
+  p.pitch=Math.atan2(busHeight(trip,b)-busHeight(trip,a),b-a)
+ }
  return p
 }
 import {atBay} from './sg-kerbs.js'
@@ -93,7 +100,7 @@ export function aligned(c,s){
  }
  return Math.min(distTo(c,s.bay),distTo(c,s))<32
 }
-export function busTick(c,b,dt,signal){
+export function busTick(c,b,dt,signal,trafficLimit=Infinity){
  const {seg,list,total}=b
  const next=list[b.index]
  if(!next||b.finished)return
@@ -123,7 +130,7 @@ export function busTick(c,b,dt,signal){
  c.open=false
  if(c.door>.04)return
  if(b.reverseEnd&&b.at<b.reverseEnd-1e-5){
-  const rem=b.reverseEnd-b.at,speed=Math.min(1.82,Math.sqrt(2.75*rem),Math.abs(c.v)+1.09*dt)
+  const rem=b.reverseEnd-b.at,speed=Math.min(trafficLimit,1.82,Math.sqrt(2.75*rem),Math.abs(c.v)+1.09*dt)
   const step=rem<.012?rem:Math.min(rem,speed*dt)
   b.at+=step;c.travel-=step;c.brake=speed+.001<Math.abs(c.v)
   const p=busPose(b,b.at),angle=Math.atan2(S(p.h-c.h),C(p.h-c.h))
@@ -144,9 +151,9 @@ export function busTick(c,b,dt,signal){
  const left=b.plan?b.plan[b.index]-b.runTime:0
  const pace=left>9?Math.max(3.1,rem/Math.max(1,left-8)):16.6
  const speed=c.limit>0?Math.min(16.65,c.limit/3.6):16.65
- const target=Math.min(pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
+ const target=Math.min(trafficLimit,pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
  const old=c.v
- c.v=clamp(target,Math.max(0,c.v-dt*2.8),Math.max(0,c.v)+dt*1.47);c.brake=old>c.v
+ c.v=Math.min(trafficLimit,clamp(target,Math.max(0,c.v-dt*2.8),Math.max(0,c.v)+dt*1.47));c.brake=old>c.v
  c.throttle=target>old?.8:0
  const step=rem<=.035?Math.max(0,rem):Math.max(0,Math.min(c.v*dt,rem))
  b.at+=step;c.travel+=step
@@ -164,10 +171,10 @@ export function distanceStep(c,v,rot,dt){
  return [S(a)*v*dt,-C(a)*v*dt]
 }
 export function drive(c,dt,f,steer,braking){
- const bus=c.spec==='bus'
- const wheel=bus?5.92:2.7
- const limit=(bus?.59:.54)/(1+(c.v/(bus?10.6:13.4))**2)
- c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:6.8)))
+ const bus=c.spec==='bus',spec=personalCar(c.spec),sport=spec?.id==='carrera'
+ const wheel=spec?.wheel??(bus?5.92:2.7)
+ const limit=(spec?.turn??(bus?.59:.54))/(1+(c.v/(bus?10.6:sport?14.8:13.4))**2)
+ c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:sport?9:6.8)))
  const rd=nearRoad(c.x,c.z,1,false,c.elev-.07),on=rd&&rd.d<rd.w[1]*.05+1
  const brake=braking||f*c.v<-.2||c.door>.01
  c.brake=brake;c.throttle=brake?0:Math.abs(f)
@@ -176,11 +183,11 @@ export function drive(c,dt,f,steer,braking){
   const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013:2.1
   v=Math.sign(v)*Math.max(0,Math.abs(v)-drag*dt)
  }else{
-  const acc=bus?1.63:3.41
-  v+=f*acc*(1-Math.pow(Math.abs(v)/(bus?22.2:48),2))*dt
+  const acc=spec?(f<0?2.7:spec.acceleration):bus?1.63:3.41
+  v+=f*acc*(1-Math.pow(Math.abs(v)/(spec?.max??(bus?22.2:48)),2))*dt
  }
  if(!on&&Math.abs(v)>6.7)v-=Math.sign(v)*Math.min(Math.abs(v)-6.7,dt*7)
- v=clamp(v,-5.2,bus?16.67:49)
+ v=clamp(v,-5.2,spec?.max??(bus?16.67:49))
  const rot=Math.tan(c.steer)/wheel*v*dt
  const [dx,dz]=distanceStep(c,v,rot,dt),x=c.x+dx,z=c.z+dz
  if(Math.abs(v)>.001){
@@ -191,6 +198,7 @@ export function drive(c,dt,f,steer,braking){
   const hit=hall||!road&&(!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
   if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.brake=true;return}
   c.elev=.073+y
+  c.pitch=road?roadPitch(next.s,c.h):0
  }
  c.travel+=v*dt;c.v=v;c.h+=rot;c.x=x;c.z=z
 }

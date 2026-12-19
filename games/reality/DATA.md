@@ -1,8 +1,27 @@
-# Carrick Reality · 2.5.0
+# Carrick Reality · 2.6.0
 
 2026 年 12 月 19 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.6.0 · 新加坡街道与私家车
+
+在新加坡按 G 或 Esc 打开设置。车库内可拖动车身预览或用左右键旋转。1 回出租车，2、3、4 分别驾驶下表三款车，5 选公交。V 切换跟车、驾驶舱与高位视角。可用 `?city=sg&place=bay&car=carrera&time=day` 直接试驾，另两款车的参数为 `e200` 和 `jazz`。私家车可使用 K 停车。出租车载客期间须先结束行程。
+
+选型按新加坡陆路交通管理局 [LTA 新车注册成本月报](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update/M032-Car_Cost_Update.pdf) 2026 年 11 月版核对。该链接会滚动更新，表中保留当月序号和排量供核对。三款分别代表三种驾驶需求，登记记录不能用于推断销量排名。尺寸单位为毫米，车宽不含后视镜。
+
+| 车辆与新加坡规格 | 月报序号 | 排量 cm³ | 长 × 宽 × 高 | 轴距 |
+| --- | ---: | ---: | --- | ---: |
+| [Mercedes-Benz E 200](https://www.mercedes-benz.com.sg/passengercars/models/saloon/e-class/overview.html) · W214 Avantgarde | 138 | 1,999 | 4,949 × 1,880 × 1,468 | 2,961 |
+| [Porsche 911 Carrera](https://www.porsche.com/singapore/en/models/911/carrera-models/911-carrera/) · 992.2 | 163 | 2,981 | 4,542 × 1,852 × 1,302 | 2,450 |
+| [Honda Jazz Crosstar e:HEV](https://honda.com.sg/new-cars/hatchback/new-jazz.html) · 1.5 | 90 | 1,498 | 4,095 × 1,725 × 1,567 | 2,531 |
+
+- E 级的轴距和前悬另见[奔驰 W214 手册](https://www.mercedes-benz.ie/services/manuals/e-class-saloon-2023-02-w214-mbux/vehicle-data/vehicle-dimensions/)和[车型尺寸图](https://cic.com.cy/files/brochures/E-Klasse_W214_ePaper_23_2_02_ENG%20FINAL.pdf#page=12)。911 的前后轮距、轮胎和车轴位置另参考[保时捷技术规格](https://newsroom.porsche.com/dam/jcr%3A86fc9a9b-ece1-4cca-9930-39a78e89baf3/992.2%20911%20Carrera%20and%20Carrera%20Cabriolet%20Technical%20Specifications.pdf.PDF#page=1)。Jazz 采用新加坡版 185/60 R16 轮胎和 1,496 / 1,486 毫米轮距。
+- 三辆右舵车采用手工编写的截面、轮拱、灯具、轮辋和驾驶舱生成网格。外形细节、座椅与眼点、车牌、Jazz 前悬、E 级轮距和选装轮胎均为模拟。转向、加速和制动供游戏使用。E 200 和 911 的直线加速曲线分别以 7.5 秒和 4.1 秒到 100 km/h 为目标，Jazz 暂取 9.9 秒。没有使用厂商 CAD、录音或联网运行资源。
+- 驾驶页或 B 切换键盘与鼠标。键盘用 W/S 和 A/D，鼠标按住左键给油、按住右键制动或倒车，横移转向，中键拖动环顾。触屏按钮仍可用。首次按键、点击或触摸可启动本地合成音效，T 开关公交车门，J 鸣笛，N 静音。视听页可调音量与时间。切换窗口或打开菜单时释放输入并消音。
+- 道路和建筑仍使用本游戏的 OSM 衍生数据。按路幅切开重叠底层与矮屋顶，在立柱、站棚、店面和定制地标上保留车辆净空。桥面相接处统一标高，普通高架每层暂按 5.5 米、道路纵坡上限按 1/11 估算。模拟车辆按行驶路段取高度，近车在路口排队或停在路径终点。公交按线路方向、路幅和标高连续匹配地面与高架，兀兰和名胜世界仍用各自的地下通道。没有实测每一处坡度、桥下净空、外墙或车道位置。
+- `sg-surface.js` 依据包内 OpenStreetMap 路网，为榜鹅、大士西路、山景、吉宝路与布莱德路附近 25 个运营方向修正错接高架或穿过双桥之间的站间轨迹。保留站序和原始站点，按单向道路、车道宽度和相邻站间轨迹估算横向位置与匝道衔接。旧存档在受影响区间按下一站重定位行程里程。模拟线位仍有偏差，尤其是并行车道间的短接、换乘站及临时改道。
+- `node check-sg-driving.mjs` 复测路面中心与两侧、交叉口墙面和屋顶、车身长度与高度、轴距、车位、存档、文礼跟车镜头和车流连续性。浏览器回归见 `tests/sg-driving.spec.ts`。历史验收页继续展示 2.5.0 快照，保留既有机位、图片和验收状态。
 
 ## 2.5.0 · 文礼换乘与南大步行
 

@@ -1,30 +1,36 @@
+import {personalCar,parkingSize} from './sg-cars.js'
+import {setupSettings} from './sg-settings.js'
+import {drivingAudio} from './sg-sound.js'
 import {readSingapore,saveSingapore} from './sg-journey.js'
 import {arcWalk,arcGrade,arcBarrier,arcClose,base as lwn} from './sg-arc.js'
 import {kerb,atKerb,atBay,stopObstacle} from './sg-kerbs.js'
-import {apronView,outbound,eastHall,eastU,eastV,eastRow,gates,gateAt,footBlock,defaults,world,gateX,closeToBL,westHall,boardingPoint,origin,uv,inConcourse} from './sg-boon.js'
+import {outbound,eastU,eastV,eastRow,gates,gateAt,footBlock,defaults,world,gateX,closeToBL,boardingPoint,origin,uv,inConcourse} from './sg-boon.js'
+import {chase} from './sg-chase.js'
 import {frameDuration} from './journey.js'
 import {progress as saveSlot} from './progress.js'
 import {observe,locateLot} from './parking.js'
 import {drawLots} from './lot-model.js'
 import {mountParking} from './parking-ui.js'
 import {localNow,midnight,minuteAt,hm,vehicle,pace,timetable,runsOn,nextRun,dateStr} from './sg-dispatch.js'
-import {serviceTraffic} from './sg-traffic.js'
+import {serviceFleet,drawServices} from './sg-traffic.js'
+import {stepTraffic} from './sg-flow.js'
 import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
-import {readData,worldStop,indexData,db,marks,jwCurb,nearRoad,parking,inBlock,dry,distTo,busTrip} from './sg-net.js'
+import {readData,worldStop,indexData,db,marks,jwCurb,nearRoad,parking,inBlock,dry,distTo,busTrip,roadPitch} from './sg-net.js'
 import {createWorld,drawWorld,masks,trafficAt} from './sg-world.js'
 import {sgEye,prepareSGFleet,drawSGVehicle,updateSGMirrors} from './sg-fleet.js'
 import {drive,serviceRoad,busPose,busTick} from './sg-service.js'
-import {gateChooser,setupMap,kerbServices,radar,openAtlas,preferences} from './sg-map.js'
+import {gateChooser,setupMap,kerbServices,radar,openAtlas} from './sg-map.js'
 import {C,S,clamp,PI} from './geo.js'
 const $=id=>document.getElementById(id)
 const panel=$('panel'),params=new URLSearchParams(window.offlineSearch||location.search),journey=saveSlot('sg','carrick.sg.2')
 const keys=new Set(),pressed=(...codes)=>codes.some(k=>keys.has(k))
 const lengthLabel=v=>v>999?(v/1000).toFixed(1)+' km':Math.ceil(Math.max(0,v))+' m'
-const newCar=(q,spec='taxi')=>({x:q.x,z:q.z,h:q.h,elev:q.elev+.073,spec,v:0,steer:0,throttle:0,travel:0,brake:false,open:false,door:0,hired:false})
+const newCar=(q,spec='taxi')=>({x:q.x,z:q.z,h:q.h,elev:q.elev+.073,pitch:q.pitch??roadPitch(q.s,q.h),spec,v:0,steer:0,throttle:0,travel:0,brake:false,open:false,door:0,hired:false})
 const player=()=>foot||car,route=()=>bus||fare
-let car,foot,bus,fare,ready=false,mode=0,hour=-1,mouse=true,sound=true,viewMode=0
+let car,foot,bus,fare,ready=false,mode=0,hour=-1,mouse=false,sound=true,level=78,sensitivity=100,viewMode=0
 let pointer=null,pan=0,tilt=0,zoom=1,steering=0,stamp=0,lastHUD=-1000,lastSave=0,tipTimer,seconds=0
-let audio,hum,volume,clockText='',lastClock=-Infinity
+let audio,background=false,clockText='',lastClock=-Infinity
+const touches=new Map()
 let virtualTime=null,manualSet=0
 function gameNow(){
  if(virtualTime!=null)return virtualTime
@@ -36,29 +42,13 @@ function setTime(h){
  if(bus)bus.departure=null
  lastClock=-Infinity;settings()
 }
-function chirp(){
- if(!sound)return
- try{
-  if(!audio){
-   audio=new AudioContext()
-   hum=audio.createOscillator();volume=audio.createGain();volume.gain.value=0
-   hum.type='triangle';hum.frequency.value=47
-   hum.connect(volume).connect(audio.destination);hum.start()
-  }
-  if(audio.state==='suspended')audio.resume()
- }catch{}
+function stop(){
+ keys.clear();steering=0
+ if(pointer&&view.hasPointerCapture(pointer.id))view.releasePointerCapture(pointer.id)
+ pointer=null
+ for(const [id,el] of touches)if(el.hasPointerCapture(id))el.releasePointerCapture(id)
+ touches.clear();audio?.hush()
 }
-function horn(){
- if(!sound||!audio)return
- const t=audio.currentTime
- for(let freq of car.spec==='bus'?[252,316]:[395,493]){
-  let a=audio.createOscillator(),v=audio.createGain();a.type='triangle';a.frequency.value=freq
-  v.gain.setValueAtTime(.00001,t);v.gain.exponentialRampToValueAtTime(.12,t+.018);v.gain.setValueAtTime(.112,t+.27);v.gain.exponentialRampToValueAtTime(.0001,t+.37)
-  a.connect(v).connect(audio.destination);a.start(t);a.stop(t+.39)
- }
-}
-function hush(){if(volume)volume.gain.setTargetAtTime(0,audio.currentTime,.02)}
-function stop(){keys.clear();steering=0;pointer=null;hush()}
 function toast(msg,ms=2500){
  clearTimeout(tipTimer);$('toast').textContent=msg;$('toast').hidden=false
  tipTimer=setTimeout(()=>$('toast').hidden=true,ms)
@@ -66,12 +56,12 @@ function toast(msg,ms=2500){
 function resetCam(n=0){viewMode=n;pan=0;tilt=0;zoom=1;lastHUD=-1000}
 function save(){
  if(!ready||!car)return
- return saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom})
+ return saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom})
 }
 function load(){
  const data=readSingapore(journey)
  if(!data)return false
- ;({car,foot,bus,fare,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}=data)
+ ;({car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}=data)
  return true
 }
 function home(){
@@ -91,8 +81,9 @@ function travel(t){
  const q=parking(t.x,t.z)
  const ok=t.eye<0||dry(t.x,t.z)&&!inBlock(t.x,t.z)
  if(!t.slug&&(!q||q.d>500)&&!ok)return false
+ stop()
  const here=q&&q.d<1200?q:parking(marks[0].x,marks[0].z)
- car=newCar(here);fare=bus=foot=null
+ car=newCar(here,personalCar(car?.spec)?.id);fare=bus=foot=null
  if(t.eye){
   foot={x:t.x,z:t.z,h:t.h,y:t.eye,base:t.tilt||0,name:t.zh||t.name,scenic:!t.walk&&!t.concourse&&!roadside,waiting:roadside?.id,service:t.service,ok}
  }else if(ok&&(!q||q.d>180||t.id)){
@@ -104,11 +95,22 @@ function travel(t){
  else if(ready)toast((t.zh||t.name)+(foot?.scenic?'　·　F 上车':!foot&&q?.d>22?'　·　附近道路 '+lengthLabel(q.d):''))
  return true
 }
-function chooseTaxi(){
- let p=player(),q=parking(p.x,p.z)
+function chooseVehicle(spec){
+ if(fare&&spec!=='taxi'){toast('请先结束出租车行程');return}
+ const p=player(),useCurrent=!bus&&(!foot||distTo(foot,car)<260)
+ const q=useCurrent?car:parking(p.x,p.z)
  if(!q){toast('附近没有可行驶的道路');return}
- if(!bus&&foot&&distTo(foot,car)<260){foot=null;resetCam();save();return}
- car=newCar(q);bus=foot=fare=null;resetCam();save();toast('已切换出租车　·　靠左行驶')
+ if(panel.open)panel.close()
+ stop()
+ if(spec!==car.spec||!useCurrent){
+  // Switching a personal car preserves the current lane, heading and bay.
+  const previous=car
+  car=newCar(q,spec)
+  if(useCurrent)Object.assign(car,{elev:q.elev,v:q.v,parked:q.parked,parkingAim:q.parkingAim,released:q.released})
+  if(previous.spec==='taxi'&&spec!=='taxi')fare=null
+ }
+ bus=foot=null;resetCam();save()
+ toast((personalCar(spec)?.name||'蓝色出租车')+'　·　靠左行驶')
 }
 function selectedAt(i){
  return gates[i]?.includes(foot?.service)?foot.service:defaults[i]
@@ -125,6 +127,7 @@ function routes(){
  openAtlas('lines',i>=0?stationTrip(i):bus||null)
 }
 function board(){
+ stop()
  const k=atKerb(foot)
  if(k&&foot.waiting===k.id&&!bus&&kerbServices(k.id))return
  const i=gateAt(foot)
@@ -170,6 +173,7 @@ function board(){
  toast('请在路边空地停车后下车')
 }
 function startBus(t,i,auto,departure=null){
+ stop()
  const row=timetable(t.no,t.dir)
  const chosen=i===0&&departure&&runsOn(row,departure.ts).includes(departure.m)?departure:null
  const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts)
@@ -192,7 +196,7 @@ function manual(){
  if(!bus.finished)toast('已接管驾驶'+(car.open?'　·　T 关门':''))
 }
 function pickup(){
- if(foot)return
+ if(foot||personalCar(car.spec))return
  if(car.parked){toast('先按 K 解除驻车');return}
  if(Math.abs(car.v)>.17){toast('请先停稳');return}
  car.v=0
@@ -212,8 +216,9 @@ function remaining(){
 }
 function physics(dt){
  const mouseDrive=pointer?.drive
- let f=+pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')
- const s=+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),braking=pressed('Space')
+ const direction=(code,arrow)=>((!mouse||foot)&&pressed(code,arrow))||[...touches.values()].some(el=>el.dataset.k===code)
+ let f=+direction('KeyW','ArrowUp')-direction('KeyS','ArrowDown')
+ const s=+direction('KeyD','ArrowRight')-direction('KeyA','ArrowLeft'),braking=pressed('Space')
  if(mouseDrive)f+=pointer.thrust
  f=clamp(f,-1,1)
  if(foot?.scenic&&(s||f)){
@@ -243,7 +248,7 @@ function physics(dt){
  if(!bus?.auto)drive(car,dt,f,clamp(s+steering,-1,1),braking||car.open||fare?.boarding>0)
  if(!bus&&!fare){
   if(inLot&&Math.abs(car.v)<3.3)car.v=clamp(car.v,-1.7,2.2)
-  if(observe('sg',car,taxiSize,dt,!f)){save();lastHUD=-1000}
+  if(observe('sg',car,parkingSize(car),dt,!f)){save();lastHUD=-1000}
  }
  if(bus)busTick(car,bus,dt,toast)
  if(fare){
@@ -261,12 +266,43 @@ function clock(now){
  mode=hr>=20||hr<6?2:hr>=18||hr<7?1:0
  $('clock').textContent=clockText
 }
+function soundStatus(){
+ const live=sound&&audio?.running()
+ const label=live?'静音':sound?'点击启用声音':'开启声音'
+ $('sound').setAttribute('aria-pressed',String(!!live))
+ $('sound').setAttribute('aria-label',label)
+ $('sound').title=label+' (N)'
+ $('muted').style.display=live?'none':''
+ $('muteButton').textContent=sound?'静音':'开启声音'
+ $('volume').value=sound?level:0
+ $('volValue').value=$('volume').value+'%'
+ $('audioHint').textContent=sound?'关闭设置后播放车辆和路面声音，按 N 可随时静音。':'已静音。开启声音或调高音量可恢复。'
+}
 function settings(){
  for(let e of document.querySelectorAll('[data-hour]'))e.setAttribute('aria-pressed',virtualTime==null&&+e.dataset.hour===hour)
- $('mouse').setAttribute('aria-pressed',mouse)
- $('sound').setAttribute('aria-pressed',sound)
- $('muted').style.display=sound?'none':''
+ $('mouse').setAttribute('aria-pressed',String(mouse))
+ $('keyboard').setAttribute('aria-pressed',String(!mouse))
+ $('sensitivity').disabled=!mouse
+ $('sensitivity').value=sensitivity
+ $('senseValue').value=sensitivity+'%'
+ $('drivingHint').textContent=mouse?'松开鼠标自动回正。中键拖动环顾，按 B 切回键盘。':'按住鼠标左键拖动环顾，按 B 切换鼠标驾驶。'
+ $('inputMode').querySelector('span').textContent=mouse?'鼠标':'键盘'
+ $('mouseIcon').style.display=mouse?'':'none'
+ $('keysIcon').style.display=mouse?'none':''
+ $('localTime').textContent=hm(minuteAt(gameNow()))
+ soundStatus()
  lastClock=-Infinity;save()
+}
+function inputMode(useMouse){
+ stop();mouse=useMouse;settings()
+ if(!panel.open)toast(mouse?'鼠标驾驶　·　左键油门，右键制动，横移转向':'键盘驾驶　·　W / S 油门与制动，A / D 转向')
+}
+function toggleSound(retry=false){
+ if(retry&&sound&&!audio.running()){audio.unlock();return}
+ sound=!sound
+ if(sound)audio.unlock()
+ else audio.hush()
+ settings()
 }
 function hud(){
  parkingUI.update()
@@ -277,12 +313,14 @@ function hud(){
  const k=atKerb(foot)
  const place=k?k.id+' · '+db.stops[k.id][2]:gate>=0?'B'+(gate+1)+' · Boon Lay':hall?'Boon Lay Interchange':p.name||near?.name||'Singapore'
  $('street').textContent=place
+ car.street=place
  $('counter').hidden=!!foot
  $('speed').textContent=Math.round(Math.abs(car.v)*3.6)
  $('gear').textContent=car.v<-.1?'R':car.v>.1?'D':'P'
  const label=(id,word,key)=>{const e=$(id);if(e.dataset.word===word)return;e.dataset.word=word;e.textContent=word;const k=document.createElement('kbd');k.textContent=key;e.append(k)}
  label('drive',foot?.fromArcBus&&!k?'返回站台后上车':k&&foot.waiting===k.id&&!bus?'经停线路':gate>=0&&!(bus&&distTo(car,foot)<9)?'搭乘 '+selectedAt(gate):foot?'上车':'下车','F')
- $('pickup').hidden=!!foot
+ $('pickup').hidden=!!foot||!!personalCar(car.spec)
+ $('inputMode').hidden=!!foot
  label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':remaining()<32?'下客':'行程','T')
  const task=$('task');task.hidden=!(bus||fare)
  if(!task.hidden){
@@ -305,30 +343,20 @@ function hud(){
  }
  if(!document.body.classList.contains('hide'))radar(p,route())
 }
-function camera(aspect){
+function camera(aspect,coaches){
  if(foot)return [foot.x,foot.y,foot.z,foot.h,clamp(foot.base+tilt,-1.35,1.4),mode,1.062*zoom,.404]
  if(viewMode===2&&(car.parkingAim||car.parked)){
   const a=car.h+pan,d=5.6
   return [car.x-S(a)*d,12*zoom,car.z+C(a)*d,a,clamp(1.38+tilt,.55,1.53),mode,1.25,.61]
  }
  if(viewMode===1)return [...sgEye(car,pan,tilt,zoom,mode,aspect),.59]
- const under=car.elev<-.13||westHall(car)||eastHall(car),high=!under&&viewMode===2,h=car.h+pan,dist=high?26:bus?14.6:8.35
- let d=dist*zoom
- if(bus&&under){
-  const inside=apronView(car,h,d,tilt,zoom,mode)
-  if(inside)return inside
- }
- if(!high)for(let t=bus?7:3.25;t<d;t+=1.4){
-  if(inBlock(car.x-S(h)*t,car.z+C(h)*t,car.elev+3)){d=Math.max(bus?6.8:3.3,t-.85);break}
- }
- const y=under?Math.min(bus?4.91:3.59,5.18/zoom):high?38:bus?5.85:3.55
- return [car.x-S(h)*d,car.elev+y*zoom,car.z+C(h)*d,h,clamp((high?.935:bus?.246:.26)+tilt,-.8,1.49),mode,1.055,.58]
+ return chase(car,pan,tilt,zoom,mode,viewMode===2,coaches)
 }
 function changeView(){
  if(foot){if(foot.scenic){foot=null;resetCam()}else {tilt=0;zoom=1};return}
  resetCam((viewMode+1)%3)
 }
-function offerBus(){
+function offerBus(coaches){
  if(!foot||!closeToBL(foot.x,foot.z))return
  const [u,v]=uv(foot.x,foot.z)
  if(v>22||!inConcourse(u,v))return
@@ -338,6 +366,7 @@ function offerBus(){
  if(east?(k<6||k>=gates.length):(k<0||k>=6))return
  const [x,z]=east?world(eastU,eastV(k)):world(gateX(k)+4.95,0)
  if(bus&&Math.hypot(x-car.x,z-car.z)<13)return
+ if(coaches.some(c=>Math.hypot(x-c.x,z-c.z)<(east?5.5:12.5)))return
  const route=selectedAt(k),t=outbound(db.lines,route)
  if(!t)return
  const {model,operator}=vehicle(route,null,t[1])
@@ -345,55 +374,66 @@ function offerBus(){
 }
 function paint(t){
  const w=Math.max(innerWidth,1),h=Math.max(innerHeight,1)
- const moving=Math.abs(car.v)>.05||pointer||keys.size>0
+ const moving=Math.abs(car.v)>.05||pointer||keys.size>0||touches.size>0
  const max=software?(moving?475000:1160000):Math.min(3500000,w*h*devicePixelRatio**2)
  const k=Math.min(devicePixelRatio||1,Math.sqrt(max/(w*h)))
  const W=Math.max(1,Math.floor(w*k)),H=Math.max(1,Math.floor(h*k))
  if(view.width!==W||view.height!==H){resize(W,H);sky.width=W;sky.height=H}
- const cam=camera(W/H),first=!foot&&viewMode===1
  car.clock=clockText;car.night=mode===2
- if(first)updateSGMirrors(car,mode,t/1000,(a,r)=>{drawWorld(a,r,true,car);drawLots('sg',a,car)},pan)
+ // One simulation step per frame. Mirrors share these exact poses.
+ const p=player(),coaches=serviceFleet(p,seconds,bus,gameNow())
+ const cam=camera(W/H,coaches),first=!foot&&viewMode===1
+ const cars=(foot?foot.y-1.67:car.elev)>=-.13?stepTraffic(p,seconds,coaches):null
+ const traffic=()=>{
+  drawServices(p,coaches)
+  if(cars)trafficAt(p,seconds,mode===2,coaches,cars)
+ }
+ if(first)updateSGMirrors(car,mode,t/1000,(a,r)=>{drawWorld(a,r,true,car);drawLots('sg',a,car);traffic()},pan)
  startFrame(cam);staticWorld(cam,()=>drawWorld(cam,W/H,false,player()))
  drawLots('sg',cam,car)
- if((foot?foot.y-1.67:car.elev)>=-.13){trafficAt(player(),seconds,mode===2,serviceTraffic(player(),seconds,bus,gameNow()))}
- offerBus()
+ traffic()
+ offerBus(coaches)
  if(!foot||distTo(foot,car)<1200)drawSGVehicle(car,first)
  finish()
 }
 function frame(t){
  let elapsed=frameDuration(stamp,t);stamp=t
- if(!panel.open&&!document.hidden&&!parkingUI.visible){
+ if(!panel.open&&!document.hidden&&!background&&!parkingUI.visible){
   seconds+=elapsed
   if(virtualTime!=null&&!bus?.paused)virtualTime+=elapsed*1000
   while(elapsed>1e-9){const delta=Math.min(.028,elapsed);physics(delta);elapsed-=delta}
   clock(t)
-  if(audio&&sound){
-   const speed=Math.abs(car.v)
-   hum.frequency.setTargetAtTime((bus?39:54)+speed*(bus?3.3:4.2),audio.currentTime,.055)
-   volume.gain.setTargetAtTime(foot||car.parked?0:Math.min(.07,.009+speed*.002+car.throttle*.015),audio.currentTime,.08)
-  }
+  audio.tick(car,viewMode===1,foot||car.parked||bus?.paused?0:level)
   paint(t)
   if(t-lastHUD>130){hud();lastHUD=t}
   if(t-lastSave>2250){save();lastSave=t}
  }
  requestAnimationFrame(frame)
 }
-const taxiSize={W:.88,L:2.27}
 let parkingUI
 function inputs(){
  $('mapSwitch').onclick=home
  parkingUI=mountParking('sg',{
-  player,car:()=>car,size:()=>taxiSize,driving:()=>!foot,save,toast,board,stop,
-  blocked:()=>bus?'公交车无法使用小客车位，请先在设置中切换出租车。':fare?'请先完成行程或在设置中取消行程。':'',
+  player,car:()=>car,size:()=>parkingSize(car),driving:()=>!foot,save,toast,board,stop,
+  blocked:()=>bus?'公交车无法使用小客车位，请先在车库切换小客车。':fare?'请先完成行程或在设置中取消行程。':'',
   resume:()=>{stamp=performance.now();lastHUD=-1000},
   move:(q,manual)=>{
    if(panel.open)panel.close()
    foot=null
-   Object.assign(car,q,{elev:.073,v:0,steer:0,brake:false,throttle:0})
+   Object.assign(car,q,{elev:.073,pitch:0,v:0,steer:0,brake:false,throttle:0})
    resetCam(manual?2:0);stop();save()
   }
  })
- const controls={KeyK:parkingUI.action,KeyF:board,KeyV:changeView,KeyJ:horn,Digit1:chooseTaxi,Digit5:routes,KeyT:pickup,KeyM:()=>openAtlas(),Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')}
+ audio=drivingAudio(()=>sound&&!document.hidden&&!background,soundStatus,toast)
+ const openSettings=setupSettings({active:()=>car,hire:()=>fare,choose:chooseVehicle,onFoot:()=>!!foot})
+ const preferences=()=>{settings();openSettings()}
+ const controls={
+  KeyK:parkingUI.action,KeyF:board,KeyV:changeView,KeyJ:()=>audio.horn(!!bus),KeyT:pickup,
+  Digit1:()=>chooseVehicle('taxi'),Digit2:()=>chooseVehicle('e200'),
+  Digit3:()=>chooseVehicle('carrera'),Digit4:()=>chooseVehicle('jazz'),Digit5:routes,
+  KeyB:()=>inputMode(!mouse),KeyN:()=>toggleSound(),KeyM:()=>openAtlas(),
+  KeyG:preferences,Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')
+ }
  $('drive').onclick=board;$('pickup').onclick=pickup;$('camera').onclick=changeView
  $('mapBtn').onclick=$('mini').onclick=controls.KeyM;$('settings').onclick=preferences
  $('buschoose').onclick=$('buses').onclick=controls.Digit5
@@ -403,58 +443,79 @@ function inputs(){
   else openAtlas()
  }
  $('cancelFare').onclick=()=>{fare=null;car.hired=false;car.dest='';panel.close();save();toast('行程已取消')}
- $('taxi').onclick=()=>{panel.close();chooseTaxi()}
+ $('inputMode').onclick=controls.KeyB
  $('unstuck').onclick=()=>{
   const p=player(),q=parking(p.x,p.z);panel.close()
   if(!q){toast('附近没有道路');return}
   foot=null
-  Object.assign(car,{x:q.x,z:q.z,h:q.h,elev:q.elev+.073,v:0,steer:0,parked:null,parkingAim:null,released:false})
+  Object.assign(car,{x:q.x,z:q.z,h:q.h,elev:q.elev+.073,pitch:roadPitch(q.s,q.h),v:0,steer:0,parked:null,parkingAim:null,released:false})
   manual();resetCam();save()
  }
  $('clock').onclick=()=>{setTime(virtualTime!=null?-1:({[-1]:6,6:12,12:18,18:22,22:-1})[hour]??-1);toast(hour<0?'同步新加坡时间':'已切换时间',1200)}
- $('mouse').onclick=()=>{mouse=!mouse;settings()}
- $('sound').onclick=()=>{sound=!sound;if(sound)chirp();else hush();settings()}
+ $('mouse').onclick=()=>inputMode(true)
+ $('keyboard').onclick=()=>inputMode(false)
+ $('sensitivity').oninput=e=>{sensitivity=+e.target.value;settings()}
+ $('sound').onclick=()=>toggleSound(true)
+ $('muteButton').onclick=()=>toggleSound()
+ $('volume').oninput=e=>{
+  sound=+e.target.value>0
+  if(sound){level=+e.target.value;audio.unlock()}
+  else audio.hush()
+  settings()
+ }
  $('close').onclick=()=>panel.close()
- for(let e of document.querySelectorAll('[data-hour]'))e.onclick=()=>{setTime(+e.dataset.hour);panel.close()}
+ for(let e of document.querySelectorAll('[data-hour]'))e.onclick=()=>setTime(+e.dataset.hour)
  panel.onclose=()=>{stop();stamp=performance.now();save();lastHUD=-1000}
  window.addEventListener('keydown',e=>{
   if(parkingUI.visible)return
   if(panel.open){
-   if(e.target.tagName!=='INPUT'&&['KeyM','Digit5'].includes(e.code)){panel.close();e.preventDefault()}
+   if(!e.repeat&&e.target.tagName!=='INPUT'&&['KeyM','Digit5','KeyG'].includes(e.code)){panel.close();e.preventDefault()}
    return
   }
   if(e.altKey||e.metaKey||e.ctrlKey)return
-  chirp()
   if(controls[e.code]||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
   if(e.repeat)return
+  if(mouse&&!foot&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
+   toast('鼠标驾驶中　·　按 B 切换键盘',1500);return
+  }
   keys.add(e.code)
   if(controls[e.code])controls[e.code]()
  })
  window.addEventListener('keyup',e=>keys.delete(e.code))
- window.addEventListener('blur',stop)
- window.addEventListener('pagehide',save)
- document.addEventListener('visibilitychange',()=>{stop();save();stamp=performance.now()})
- document.addEventListener('pointerdown',chirp)
+ const focus=active=>{
+  background=!active
+  if(background){stop();save()}
+  stamp=performance.now()
+ }
+ window.addEventListener('blur',()=>focus(false))
+ window.addEventListener('focus',()=>focus(true))
+ window.addEventListener('pagehide',()=>focus(false))
+ window.addEventListener('pageshow',()=>focus(true))
+ document.addEventListener('visibilitychange',()=>focus(!document.hidden&&document.hasFocus()))
  for(let el of document.querySelectorAll('[data-k]')){
-  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(el.dataset.k)}
-  el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>keys.delete(el.dataset.k)
+  el.onpointerdown=e=>{
+   if(panel.open||parkingUI.visible)return
+   el.setPointerCapture(e.pointerId);touches.set(e.pointerId,el)
+  }
+  el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>touches.delete(e.pointerId)
  }
  view.oncontextmenu=e=>e.preventDefault()
  view.onpointerdown=e=>{
   e.preventDefault()
+  if(pointer||panel.open||parkingUI.visible||![0,1,2].includes(e.button))return
   const drive=mouse&&!foot&&e.pointerType==='mouse'&&e.button!==1
-  pointer={x:e.clientX,y:e.clientY,drive,thrust:e.button===2?-1:1,pan:foot?foot.h:pan,tilt}
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,drive,thrust:e.button===2?-1:1,pan:foot?foot.h:pan,tilt}
   view.setPointerCapture(e.pointerId)
  }
  view.onpointermove=e=>{
-  if(!pointer)return
+  if(e.pointerId!==pointer?.id)return
   let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
-  if(pointer.drive){steering=clamp(dx/(innerWidth*.176),-1,1);return}
+  if(pointer.drive){steering=clamp(dx*sensitivity/(innerWidth*17.6),-1,1);return}
   if(foot)foot.h=pointer.pan-dx*.004
   else pan=pointer.pan-dx*.005
   tilt=clamp(pointer.tilt-dy*.004,-1.28,1.25)
  }
- view.onlostpointercapture=view.onpointercancel=view.onpointerup=()=>{steering=0;pointer=null}
+ view.onlostpointercapture=view.onpointercancel=view.onpointerup=e=>{if(e.pointerId===pointer?.id){steering=0;pointer=null}}
  view.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.62,1.46)}
  view.ondblclick=()=>{zoom=1;pan=tilt=0}
 }
@@ -484,6 +545,7 @@ async function launch(){
   startBus(trip,clamp(+(params.get('stop')||0)||0,0,trip.list.length-2)|0,params.get('ride')!=='0',departure)
  }
  else if(spot||!restored)travel(spot||marks[0])
+ if(personalCar(params.get('car'))&&!trip)chooseVehicle(params.get('car'))
  if(params.has('time'))setTime(({day:12,dusk:18,night:22,sync:-1})[params.get('time')]??hour)
  if(params.get('view')==='cab'){foot=null;resetCam(1)}
  if(location.search&&window.name!=='carrick-offline')try{history.replaceState(null,'',location.pathname)}catch{}

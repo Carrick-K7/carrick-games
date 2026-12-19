@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {indexData,marks,busTrip,parking,point,distTo} from './dist/sg-net.js'
+import {indexData,marks,busTrip,parking,point,distTo,nearby,nearRoad} from './dist/sg-net.js'
 import {createCanvas} from '@napi-rs/canvas'
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {busPose,busTick,drive,serviceRoad}=await import('./dist/sg-service.js')
@@ -9,10 +9,40 @@ const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
 const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'))
 db.links=load('links')
 let served=0,domestic=new Set(),pairs=new Set(),n=0,errors=[],outliers=[],berthFar=0,fallback=0,limit=0,max=0
+// Check the rendered road strips independently of the service's fitted
+// profile. At stacked crossings any surface at the right level is valid.
+function matchesDeck(q){
+ let found=false
+ nearby(q.x,q.z,t=>{
+  if(found)return
+  for(const [id,x,z,u,v,len,lo,hi]of t.r){
+   const w=db.roads[id]
+   if(w[0]>6||lo<0||hi<0)continue
+   const d=(q.x-x)*u+(q.z-z)*v
+   if(d< -1||d>len+1)continue
+   const k=Math.min(len,Math.max(0,d))
+   if((q.x-x-u*k)**2+(q.z-z-v*k)**2>(w[1]*.05+1.2)**2)continue
+   if(Math.abs(q.elev-.072-lo-(hi-lo)*k/len)<.55){found=true;break}
+  }
+ })
+ return found
+}
+let samples=0,high=0,peak=0,crossings=0
 for(let l of db.lines){
  const b=busTrip(l)
  if(!b){errors.push(l.slice(0,3));continue}
  n++
+ let height=busPose(b,0).elev
+ for(let d=0;d<b.total;d+=4){
+  const q=busPose(b,d),delta=Math.abs(q.elev-height)
+  if(!(delta<.85))assert.fail('Discontinuous deck on service '+b.no+'/'+b.dir+' at '+d)
+  if(q.elev>=.072&&(q.elev>=.172||nearRoad(q.x,q.z)?.elev>=.25)){
+   if(!matchesDeck(q))assert.fail('No supporting deck on service '+b.no+'/'+b.dir+' at '+d)
+   crossings++
+  }
+  peak=Math.max(peak,delta);height=q.elev;samples++
+  if(height>5)high++
+ }
  for(let i=0;i<b.list.length;i++){
   const o=b.list[i],p=point(b.seg,o.d)
   const r=distTo(p,o)
@@ -50,6 +80,8 @@ for(let l of db.lines){
  console.log('arrival',b.no,b.dir,visits,Math.round(b.total),Math.round(at),'seconds','fallback',b.unmatched)
 }
 let taxi=0
+assert(high>50000)
+console.log('Singapore bus elevations',{samples,crossings,high,peak})
 for(let t of marks){
  const p=parking(t.x,t.z);assert(p)
  const c={x:p.x,z:p.z,h:p.h,v:0,elev:p.elev+.073,spec:'taxi',steer:0,door:0,travel:0}
