@@ -42,6 +42,9 @@ test('full, explicit, per-app state constrains initial publication and rollback'
   };
   const row = { ...initial('utopia'), initial: false, generation: 3, handledRevision: env.GITHUB_SHA, handledVersion: '1.1.0', active };
   assert.equal(validateState('utopia', row), row);
+  const reverted = { ...row, active: null, previous: active, reverted: true };
+  assert.equal(validateState('utopia', reverted), reverted);
+  assert.throws(() => validateState('utopia', { ...reverted, previous: null }));
   for (const bad of [{ id: 'portal' }, { revision: 'bad' }, { base: '/utopia/' }, { digest: 'short' }])
     assert.throws(() => validateState('utopia', { ...row, active: { ...active, ...bad } }));
 });

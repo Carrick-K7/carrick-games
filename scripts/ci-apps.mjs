@@ -37,7 +37,11 @@ export function validateState(id, row) {
     assert.equal(row.initial, false);
     assert.ok(row.generation > 0 && sha.test(row.handledRevision));
     compareSemver(row.handledVersion, row.handledVersion);
-    for (const identity of [row.active, ...(row.previous === null ? [] : [row.previous])]) {
+    // A first-version rollback retains its handled baseline even when the legacy route is back.
+    if (row.active === null) assert.ok(row.reverted === true && row.previous);
+    else assert.ok(!Object.hasOwn(row, 'reverted'));
+    const identities = row.active === null ? [row.previous] : [row.active, ...(row.previous === null ? [] : [row.previous])];
+    for (const identity of identities) {
       assert.ok(identity?.schema === 2 && identity.id === id);
       assert.ok(sha.test(identity.revision) && digest.test(identity.digest));
       assert.match(identity.updated, /^\d{4}-\d\d-\d\d$/);

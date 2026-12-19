@@ -5,6 +5,8 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     test.setTimeout(120000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // Exercise a laptop-sized arena on headless software GL with the real default effects.
+    await page.setViewportSize({ width: 960, height: 540 });
     await page.goto('/fps/');
     const mode = page.locator('#formats button').nth(index);
     await expect(mode).toContainText(title);
@@ -13,9 +15,12 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     await page.locator('[data-do=play]').click();
     await expect(page.locator('#field')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
+    // Loading closes after the first actual draw. Pause before further browser round trips
+    // so SwiftShader does not queue new battle frames while we inspect that frame.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
     await expect(page.locator('#view')).toBeVisible();
     expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#view')!.width)).toBeGreaterThan(100);
-    await page.keyboard.press('Escape');
     expect(errors).toEqual([]);
   });
 }

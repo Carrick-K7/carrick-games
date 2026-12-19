@@ -7,6 +7,7 @@ import { sample, available, check, capacity, population, built, makeLot } from '
 import { BlockGrid, canWalk, Street } from '../src/street.ts'
 import { depth, room, local, street, walkable } from '../src/interiors.ts'
 import { Simulation, choices } from '../src/simulation.ts'
+import { seats } from '../src/venues.ts'
 import { isSlip, through, lead, rampLen, expressPoint, len } from '../src/express.ts'
 import { nodes, edges, sample as point, highway } from '../src/map.ts'
 import { toGrid, zoneYaw, moon, near, nearest } from '../src/curves.ts'
@@ -132,6 +133,8 @@ console.log(
   newLots.map((l) => [l.kind, l.h, l.growth.level]),
 )
 const road = new Simulation(sample())
+// Keep the driving fixture independent of random weather and restaurant demand.
+road.supply.setWeather(road, 0)
 assert.equal(new Set(road.cars.map((c) => c.kind)).size, fleet.length)
 assert.equal(fleet.length, 14)
 let ramps = 0
@@ -234,10 +237,23 @@ for (const l of entry) {
   st.step(14, new Set(['KeyW']))
   q = local(l, st)
   assert.ok(walkable(l, q.x, q.z))
+  // A busy restaurant may be full after the drive. Exercise both states in every room.
+  const prior = road.rooms.blocks.get(l.id)
+  const occupied = Array.from({ length: seats(l) }, (_, seat) => ({ visit: { seat, unit: st.unit } }))
+  const diners = new Set(occupied)
+  road.rooms.blocks.set(l.id, diners)
+  st.sit()
+  assert.equal(st.sitting, false)
+  assert.equal(road.rooms.player.seat, -1)
+  assert.equal(road.rooms.message, '暂时满座，请稍候')
+  diners.delete(occupied[0])
   st.sit()
   assert.ok(st.sitting)
+  assert.equal(road.rooms.player.seat, 0)
   st.sit()
   assert.ok(!st.sitting)
+  if (prior) road.rooms.blocks.set(l.id, prior)
+  else road.rooms.blocks.delete(l.id)
   st.leave()
   assert.equal(st.mode, 'walk')
   assert.ok(canWalk(st, road, blocks))
