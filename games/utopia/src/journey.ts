@@ -8,7 +8,18 @@ import { record } from './routines.ts'
 import { nodes } from './map.ts'
 
 type Way = [number, number, number?]
-type Phase = 'idle' | 'walk' | 'drive' | 'transfer' | 'wait' | 'rail' | 'bridge' | 'hall' | 'gate' | 'away'
+type Phase =
+  | 'idle'
+  | 'pickup'
+  | 'walk'
+  | 'drive'
+  | 'transfer'
+  | 'wait'
+  | 'rail'
+  | 'bridge'
+  | 'hall'
+  | 'gate'
+  | 'away'
 export type Away = {
   id: number
   destination: '舟岚市'
@@ -28,6 +39,10 @@ export class AirportTrip {
   car?: Car
   train?: Train
   slot?: (typeof spaces)[number]
+  pickup?: (typeof spaces)[number]
+  get destination() {
+    return this.pickup ?? this.slot
+  }
   path: Way[] = []
   timer = 0
   returnAt = 0
@@ -56,14 +71,18 @@ export class AirportTrip {
         c.parking?.phase === 'park' &&
         c.parking.space.garage === east,
     )
-    const c = pool.find((c) => c.id === 56) ?? pool[0]
-    if (!c) return '东麓车场暂时没有停放的私家车，请稍后再试'
     const s = spaces.find((s) => s.garage === bay && !w.parking.taken.has(s))
     if (!s) return '珊瑚湾车场暂时满位，请稍后再试'
+    const parked = pool.find((c) => c.id === 56) ?? pool[0]
+    const pickup = parked ? undefined : spaces.find((s) => s.garage === east && !w.parking.taken.has(s))
+    const c = parked ?? (pickup && w.requestTransfer(east))
+    if (!c) return '东麓车场暂时无法接车，请稍后再试'
+    this.pickup = pickup
+    if (pickup) w.parking.taken.add(pickup)
     this.slot = s
     w.parking.taken.add(s)
     this.car = c
-    c.parking!.rest = 99999
+    if (c.parking) c.parking.rest = 99999
     this.owner = p
     const e = entrance(p.home, p.id)
     w.rooms.drop(p)
@@ -82,14 +101,17 @@ export class AirportTrip {
       [125, -70.7],
       [133.3, -70.7],
       [133.3, -68.2],
-      [136.1, -68.2],
-      [136.1, c.z],
-      [c.x - 1.38, c.z],
     ]
-    this.change(w, 'walk', '步行取车', '东麓停车场', -3)
+    if (pickup) this.change(w, 'pickup', '步行至接车点', '东麓停车场', -3)
+    else this.walkToCar(w, c)
     return ''
   }
+  private walkToCar(w: Simulation, c: Car) {
+    this.path.push([136.1, -68.2], [136.1, c.z], [c.x - 1.38, c.z])
+    this.change(w, 'walk', '步行取车', '东麓停车场', -3)
+  }
   goal(c: Car) {
+    if (this.pickup) return c.to === east.from ? east.to : east.from
     return c.goal === turn ? bay.from : bay.to
   }
   get first() {
@@ -105,6 +127,8 @@ export class AirportTrip {
     record(p, w.minutes, id, phase === 'wait' || phase === 'gate' || phase === 'away' ? 1 : 0)
   }
   release(w: Simulation) {
+    if (this.pickup && this.car?.parking?.space !== this.pickup) w.parking.taken.delete(this.pickup)
+    this.pickup = undefined
     if (this.slot && this.car?.parking?.space !== this.slot) w.parking.taken.delete(this.slot)
     if (this.car?.parking?.phase === 'park') this.car.parking.rest = 48
     this.owner = this.car = this.train = this.slot = undefined
@@ -199,6 +223,13 @@ export class AirportTrip {
     }
     p.speed = 0
     switch (this.phase) {
+      case 'pickup':
+        if (c.parking?.phase === 'park' && c.parking.space === this.pickup) {
+          this.pickup = undefined
+          c.parking.rest = 99999
+          this.walkToCar(w, c)
+        } else p.action = '等待车辆驶入东麓停车场'
+        break
       case 'walk':
         this.change(w, 'drive', '驾车前往车站', '珊瑚湾停车场', -4)
         c.parking!.rest = 0

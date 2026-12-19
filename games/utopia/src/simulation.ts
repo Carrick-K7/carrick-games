@@ -23,7 +23,7 @@ import { room } from './interiors.ts'
 import { design } from './designs.ts'
 import { address, record, type Profile, type Entry } from './routines.ts'
 import { residentsAt, capacity, makeLot } from './city.ts'
-import { Parking, garageAt, spaces, type Maneuver, garages } from './parking.ts'
+import { Parking, garageAt, spaces, type Maneuver, type Garage, garages } from './parking.ts'
 import { Rides } from './rides.ts'
 import { islandRoutine, homesteads } from './islanders.ts'
 import {
@@ -385,6 +385,35 @@ export class Simulation {
   }
   hail(p?: Person) {
     return this.fleet.hail(this, route, p)
+  }
+  // If the east garage is empty, bring a real vehicle back to the correct
+  // side of its entrance. A car already turning cannot change its next lane.
+  requestTransfer(g: Garage) {
+    let best: Car | undefined,
+      cost = Infinity
+    for (const c of this.cars) {
+      if (
+        this.reserved(c) ||
+        c === this.driver ||
+        c.parking ||
+        c.turn >= 0 ||
+        c.kind === 1 ||
+        carLength(c.kind) > 2.41
+      )
+        continue
+      const approaching = c.from === g.from && c.to === g.to && c.run <= g.start
+      if (!approaching && !this.hasDirectCabRoute(c, g.from, g.to)) continue
+      const d = approaching ? g.start - c.run : dist(c, c.to.center) + routes[c.to.id][g.from.id] + g.start
+      if (d < cost) {
+        best = c
+        cost = d
+      }
+    }
+    if (!best) return
+    best.goal = best.from === g.from && best.to === g.to && best.run <= g.start ? g.to : g.from
+    best.next = route(best)
+    best.dest = g.name + '停车场 · 接旅客'
+    return best
   }
   rides = new Rides()
   rooms = new Rooms()
@@ -1548,7 +1577,7 @@ export class Simulation {
         const g = garageAt(between(c.from, c.to))
         if (
           g &&
-          ((trip && g === garages[0]) || c.ev?.toPlug === g) &&
+          ((trip && g === this.trip.destination?.garage) || c.ev?.toPlug === g) &&
           c.from === g.from &&
           this.parking.active.has(g) &&
           oldRun <= g.start &&
@@ -1562,8 +1591,8 @@ export class Simulation {
             c.ev && c.ev.toPlug !== g
               ? undefined
               : trip
-                ? g === garages[0]
-                  ? this.trip.slot
+                ? g === this.trip.destination?.garage
+                  ? this.trip.destination
                   : undefined
                 : spaces.find((s) => s.garage === g && !this.parking.taken.has(s))
           if (spot) {

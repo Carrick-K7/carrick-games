@@ -215,7 +215,7 @@ export class Drivers {
     if (!r) return ''
     const o = c.ev?.order ?? r.order
     const transfer = w.trip.car === c ? w.trip.owner : undefined
-    const member = transfer ?? r.owner
+    const member = r.owner
     const row = (k: string, s: string) =>
       '<div class="drvRow"><small>' + k + '</small><span>' + s + '</span></div>'
     const title = w.driver === c ? '玩家驾驶' : transfer ? '空港接驳' : this.role(c)
@@ -230,11 +230,13 @@ export class Drivers {
         ? row('同行亲友', c.operator)
         : o
           ? row(o.aboard ? '乘车人' : '等候接送', passengerButton(o.p))
-          : transfer && w.trip.phase === 'drive'
-            ? row('驾驶中', passengerButton(transfer))
-            : !c.parking && c.kind === 1
-              ? row('载客状态', '巡游候客')
-              : '') +
+          : transfer && (w.trip.phase === 'pickup' || w.trip.phase === 'walk')
+            ? row('预约旅客', passengerButton(transfer))
+            : transfer && w.trip.phase === 'drive'
+              ? row('驾驶中', passengerButton(transfer))
+              : !c.parking && c.kind === 1
+                ? row('载客状态', '巡游候客')
+                : '') +
       (c.delivery
         ? row('配送进度', w.breakfast.status + ' · ' + w.breakfast.cargo + ' 份')
         : row(r.calls ? '上一站' : '本程起点', clock(r.lastTime) + '　' + stopName(r.previous))) +

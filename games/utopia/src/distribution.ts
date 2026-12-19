@@ -19,7 +19,7 @@ export const operator = (w: Simulation, c: Car) =>
     ? '玩家本人'
     : c.ev
       ? '星环智行 · 无人驾驶'
-      : c === w.trip.car && w.trip.owner
+      : c === w.trip.car && w.trip.owner && w.trip.phase === 'drive'
         ? w.trip.owner.name
         : w.drivers.who(c)
 export function vehicleTask(c: Car) {

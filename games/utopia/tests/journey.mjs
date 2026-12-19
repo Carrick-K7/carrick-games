@@ -48,3 +48,44 @@ u.speed = 4
 for (let i = 0; i < Math.ceil(425 / 0.65 / 0.8) + 3; i++) u.step(0.2)
 assert.equal(u.trip.phase, 'idle')
 console.log('Transfer and return OK')
+
+// Let every parked east-side vehicle leave in ordinary traffic. Booking a
+// flight must still work, without teleporting a car or borrowing an occupied one.
+const empty = new Simulation(sample())
+empty.supply.setWeather(empty, 0)
+const hasEastCar = () => empty.cars.some((c) => c.parking?.space.garage === garages[1])
+for (let i = 0; i < 600 && hasEastCar(); i++) empty.step(1)
+assert(!hasEastCar())
+const originalSpaces = new Set(empty.parking.taken)
+const positions = empty.cars.map((c) => [c.x, c.z])
+assert.equal(empty.trip.start(empty), '')
+assert.equal(empty.trip.phase, 'pickup')
+assert.equal(empty.parking.taken.size, originalSpaces.size + 2)
+assert.deepEqual(
+  empty.cars.map((c) => [c.x, c.z]),
+  positions,
+)
+empty.trip.release(empty)
+assert.deepEqual(empty.parking.taken, originalSpaces)
+assert.equal(empty.trip.start(empty), '')
+const { pickup, car, owner, slot: destination } = empty.trip
+assert.equal(pickup.garage, garages[1])
+assert.equal(destination.garage, garages[0])
+assert(!car.ev && !car.delivery && !car.parking && empty.reserved(car))
+empty.mount(car)
+assert.equal(empty.driver, null)
+let atEast = false
+for (let i = 0; i < 4000 && empty.trip.phase !== 'away'; i++) {
+  const { x, z } = car
+  empty.step(0.2)
+  assert(Math.hypot(x - car.x, z - car.z) < 2.5, 'transfer car jumped')
+  assert(!car.onboard && !empty.drivers.book[car.id].order)
+  assert(!owner.cab && !owner.ride && !owner.at && !owner.visit)
+  if (empty.trip.phase === 'pickup') assert(!owner.hidden)
+  if (car.parking?.space === pickup && car.parking.phase === 'park') atEast = true
+  if (empty.trip.phase === 'drive') assert(atEast)
+}
+assert(atEast && empty.trip.phase === 'away')
+assert.equal(car.parking.space, destination)
+assert.equal(empty.parking.taken.size, empty.cars.filter((c) => c.parking).length)
+console.log('PASS empty east garage, cancellation, pickup and airport transfer')
