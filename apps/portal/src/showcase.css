@@ -1,0 +1,348 @@
+#showcase {
+  --focus: #fff;
+  --fade: light-dark(#0a0e14a8, #0a0e14);
+  --shadow: light-dark(#0a0e1422, #0a0e1485);
+  --shade: #0b151f;
+  --art-width: 100%;
+  --art-x: 50%;
+  --art-y: 16%;
+  --mark: clamp(350px, 35vw, 638px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background: var(--shade);
+  touch-action: pan-y pinch-zoom;
+}
+#scenery, #scenery::after, .scene {
+  position: absolute;
+  inset: 0;
+}
+#scenery {
+  z-index: -1;
+  container-type: size;
+  max-width: 2300px;
+  margin: auto;
+  background: radial-gradient(ellipse at 75% 50%, color-mix(in srgb, var(--tint) 24%, var(--shade)), var(--shade) 70%);
+}
+.scene {
+  width: var(--art-width);
+  margin-left: auto;
+}
+.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--art-x) var(--art-y);
+  opacity: 0;
+  mask-image: linear-gradient(to right, transparent, black 30%);
+}
+.scene img.ready { opacity: 1; animation: arrive .36s ease-out; }
+@keyframes arrive {
+  from { opacity: 0; transform: scale(1.015); }
+}
+#scenery::after {
+  content: '';
+  background:
+    linear-gradient(to top, var(--fade), var(--shadow) 13%, transparent 36%),
+    linear-gradient(180deg, #070d19da, #070d193d 16%, transparent 30%),
+    linear-gradient(90deg, var(--shade) 1%, color-mix(in srgb, var(--shade) 85%, transparent) 32%, transparent 67%);
+}
+#showcase[data-id='fps'] { --shade: #101f2b; --art-y: 8%; }
+#showcase[data-id='villa'] { --shade: #211816; --art-width: 78%; --art-y: 48%; }
+#showcase[data-id='reality'] { --shade: #061e2c; --art-width: 83%; --art-y: 57%; }
+#showcase[data-id='utopia'] { --shade: #231b25; --art-width: 86%; --art-y: 25%; }
+#showcase[data-id='snooker'] { --shade: #081817; --art-width: 69%; --art-y: 54%; }
+#showcase[data-id='fortune'] { --shade: #0d1522; --art-width: 57%; --art-y: 48%; }
+#showcase[data-id='poker'] { --shade: #0d1d20; }
+
+/* Keep the in-game status bar above the visible portion of the canvas. */
+:is([data-id='villa'], [data-id='fortune']) .scene img {
+  position: absolute;
+  top: -10%;
+  height: 110%;
+}
+
+/* The original poker court strip supplies the artwork on the three cards. */
+[data-id='poker'] .scene {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52%;
+  top: -7%;
+  font: 720 clamp(18px, 2.2vw, 36px)/1 'Noto Serif SC', serif;
+}
+[data-id='poker'] .scene div {
+  width: min(26%, 30cqh);
+  max-width: 264px;
+  aspect-ratio: 5 / 7;
+  padding: .38em;
+  background: #f8edd5;
+  color: #172335;
+  border: 1px solid #d7b988;
+  border-radius: .4em;
+  box-shadow: -5px 12px 35px #0008, inset 0 0 0 .1em #fff8;
+  position: relative;
+  transform: translate(24%, 10%) rotate(-15deg);
+}
+[data-id='poker'] .scene div:nth-child(2) { transform: rotate(1deg); color: #b32d27; }
+[data-id='poker'] .scene div:nth-child(3) { transform: translate(-24%, 9%) rotate(17deg); }
+[data-id='poker'] .scene div::after {
+  content: '';
+  position: absolute;
+  inset: 0 8%;
+  margin: auto;
+  aspect-ratio: 1;
+  background: url('/scenes/poker.webp') left center / 300% auto;
+  border: 1px solid #51373050;
+}
+[data-id='poker'] .scene div:nth-child(2)::after { background-position-x: center; }
+[data-id='poker'] .scene div:nth-child(3)::after { background-position-x: right; }
+
+/* Type and controls share a baseline across all seven scenes. */
+.stage {
+  min-height: clamp(506px, calc(100svh - clamp(280px, 21vw, 395px)), 44vw);
+  padding-top: calc(var(--top) + 42px);
+  padding-bottom: 54px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: clamp(24px, 2.2vw, 42px);
+  align-content: center;
+  align-items: center;
+}
+.intro { grid-column: 1 / -1; min-width: 0; }
+.intro .genre {
+  color: #e5eaf1;
+  font-size: clamp(13px, 1vw, 17px);
+  font-weight: 550;
+  letter-spacing: .08em;
+}
+.intro .genre::before {
+  content: '';
+  width: 25px;
+  height: 12px;
+  transform: skewX(-22deg);
+  background: repeating-linear-gradient(to right, var(--tint) 0 5px, transparent 5px 9px);
+  margin: 0 12px 0 2px;
+}
+.intro .genre span:first-child { color: var(--tint); }
+#game {
+  position: relative;
+  width: var(--mark);
+  max-width: 100%;
+  height: calc(var(--mark) * .225);
+  margin: clamp(14px, 1.15vw, 24px) 0 clamp(14px, 1.35vw, 24px);
+  display: flex;
+  align-items: center;
+}
+#game img { display: none; }
+[data-id='fps'] #game.with-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 .08em .3em #0003);
+}
+[data-id='fps'] #game.with-logo .wordmark {
+  position: absolute;
+  opacity: 0;
+}
+.wordmark {
+  display: flex;
+  flex-direction: column;
+  text-transform: uppercase;
+  line-height: 1;
+  filter: drop-shadow(0 4px 20px #0003);
+}
+.wordmark span {
+  font-size: calc(var(--mark) * .038);
+  font-weight: 700;
+  letter-spacing: .38em;
+  margin: 0 0 .25em .22em;
+}
+.wordmark strong {
+  font-size: calc(var(--mark) * .188);
+  letter-spacing: -.055em;
+  line-height: .98;
+  font-weight: 850;
+}
+[data-id='villa'] .wordmark {
+  align-items: center;
+  background: linear-gradient(170deg, #ffeddb, #fff 45%, #ebc090);
+  color: transparent;
+  background-clip: text;
+}
+[data-id='villa'] strong { font-family: 'Noto Serif SC', serif; letter-spacing: .1em; font-weight: 460; }
+[data-id='reality'] .wordmark { transform: skewX(-11deg); margin-left: 5px; }
+[data-id='reality'] .wordmark span { color: var(--tint); }
+[data-id='utopia'] .wordmark { text-transform: none; }
+[data-id='utopia'] .wordmark span { letter-spacing: .24em; margin-bottom: 0; }
+[data-id='utopia'] strong { font-size: calc(var(--mark) * .213); font-weight: 750; }
+[data-id='snooker'] strong { font-size: calc(var(--mark) * .175); font-weight: 750; }
+[data-id='snooker'] .wordmark span { color: var(--tint); }
+[data-id='poker'] strong {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 750;
+  letter-spacing: .02em;
+  color: var(--tint);
+}
+[data-id='fortune'] strong { font-weight: 520; font-size: calc(var(--mark) * .165); letter-spacing: .04em; }
+.descriptions p {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.descriptions p.current { visibility: visible; }
+.descriptions {
+  display: grid;
+  container-type: inline-size;
+  max-width: min(46%, 29em);
+  font-size: clamp(16px, 1.25vw, 21px);
+  font-weight: 430;
+  line-height: 1.82;
+  color: #e0e8ef;
+  letter-spacing: .025em;
+  text-shadow: 0 2px 8px #0006;
+}
+@container (min-width: 22em) {
+  .descriptions p:lang(zh) { white-space: pre-line; }
+}
+:lang(en).descriptions { line-height: 1.55; letter-spacing: 0; font-size: clamp(17px, 1.35vw, 23px); }
+.launch, #enter, .browse, .meter {
+  display: flex;
+  align-items: center;
+}
+.launch { gap: clamp(20px, 1.9vw, 34px); }
+#enter {
+  background: var(--tint);
+  color: #10151b;
+  font-weight: 700;
+  font-size: clamp(16px, 1.2vw, 21px);
+  letter-spacing: .035em;
+  gap: 12px;
+  height: clamp(52px, 4vw, 64px);
+  padding-inline: 1.95em;
+  border-radius: 10px;
+  box-shadow: 0 5px 20px #0002;
+  transition: transform .18s, background-color .18s;
+}
+#enter:lang(en) { letter-spacing: 0; }
+#enter:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--tint) 80%, white); }
+#enter:active { transform: none; }
+#release {
+  color: #bfccd6;
+  font-size: clamp(13px, .99vw, 16px);
+  text-shadow: 0 1px 6px #0007;
+  white-space: pre-wrap;
+}
+.browse {
+  gap: 12px;
+  color: #fff;
+}
+.browse button {
+  border: 1px solid #ffffff63;
+  background: #0d131b59;
+  backdrop-filter: blur(14px);
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+}
+#previous svg { transform: rotate(180deg); }
+.browse button:hover { color: #16191d; background: white; }
+.meter {
+  gap: 13px;
+  margin-right: 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #d8dee6;
+  text-shadow: 0 1px 5px #0009;
+}
+.meter b { font-size: 18px; font-weight: 650; color: #fff; }
+.meter i {
+  position: relative;
+  width: clamp(68px, 7vw, 120px);
+  height: 2px;
+  background: #ffffff47;
+}
+.meter i::after {
+  content: '';
+  display: block;
+  width: var(--progress);
+  height: 100%;
+  background: #fff;
+  transition: width .3s;
+}
+@media (min-width: 2301px) {
+  #scenery { mask-image: linear-gradient(90deg, transparent, black 9% 91%, transparent); }
+  #showcase { background: linear-gradient(to top, var(--fade), var(--shade) 18%); }
+}
+@media (max-width: 1199px) {
+  #showcase { --mark: 39vw; }
+  .stage { min-height: clamp(470px, 54vw, 540px); }
+  .descriptions { max-width: 48%; }
+}
+@media (max-width: 920px) {
+  #showcase { --mark: 43vw; }
+  .stage { row-gap: 24px; padding-top: calc(var(--top) + 32px); padding-bottom: 50px; }
+  .descriptions { max-width: 53%; }
+  .meter i { width: 38px; }
+  .meter { gap: 8px; margin-right: 2px; }
+  .browse { gap: 8px; }
+  #enter { padding-inline: 1.5em; }
+  #showcase[data-id='fps'] { --art-x: 63%; }
+  #showcase[data-id='fortune'] { --art-x: 43%; }
+}
+@media (min-width: 681px) and (max-height: 510px) {
+  #showcase { --mark: min(39vw, 80svh); }
+  .stage {
+    min-height: max(340px, 96svh);
+    padding-top: calc(68px + env(safe-area-inset-top));
+    padding-bottom: 26px;
+    row-gap: 16px;
+  }
+  #game { margin: 10px 0; }
+  .descriptions, .descriptions:lang(en) { font-size: 15px; line-height: 1.55; }
+  #enter, .browse button { height: 44px; }
+}
+@media (max-width: 680px) {
+  #showcase {
+    --mark: min(76vw, 355px);
+    --picture: clamp(270px, 75vw, 390px);
+  }
+  #showcase .scene {
+    width: 100%;
+    height: var(--picture);
+    top: 0;
+  }
+  .scene img { mask-image: none; }
+  #scenery::after {
+    background:
+      linear-gradient(to top, var(--fade), transparent 11%),
+      linear-gradient(180deg, #050a14eb, #050a1422 25%, transparent 47%, var(--shade) 96%) top / 100% var(--picture) no-repeat,
+      linear-gradient(180deg, transparent calc(var(--picture) - 1px), var(--shade) var(--picture));
+  }
+  #showcase[data-id='fps'] { --art-x: 86%; --art-y: 0%; }
+  #showcase[data-id='fortune'] { --art-x: 50%; --art-y: 42%; }
+  [data-id='poker'] .scene { align-items: flex-start; padding-top: calc(var(--picture) * .23); font-size: 16px; }
+  [data-id='poker'] .scene div { width: min(22.5%, 132px); }
+  .stage {
+    min-height: 0;
+    row-gap: 22px;
+    padding-top: calc(var(--picture) - 66px + env(safe-area-inset-top));
+    padding-bottom: 48px;
+  }
+  #game { margin: 12px 0; }
+  .intro .genre { font-size: 12px; letter-spacing: .035em; text-shadow: 0 1px 5px #000b; }
+  .intro .genre:lang(en) { letter-spacing: 0; }
+  .descriptions, .descriptions:lang(en) { font-size: 15px; line-height: 1.67; max-width: 34em; }
+  #enter { height: 48px; padding-inline: 1.3em; gap: 9px; font-size: 15px; }
+  .launch { position: relative; }
+  #release { position: absolute; top: calc(100% + 8px); font-size: 12px; white-space: pre; }
+  .browse button { width: 44px; height: 44px; }
+  .meter { font-size: 13px; gap: 5px; }
+  .meter b { font-size: 15px; }
+  .meter i { height: 13px; transform: rotate(20deg); width: 1px; }
+  .meter i::after { display: none; }
+}
+@media (max-width: 369px) {
+  .meter { display: none; }
+  .intro .genre:lang(en) span + span { display: none; }
+}

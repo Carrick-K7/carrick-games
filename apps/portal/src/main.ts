@@ -1,5 +1,6 @@
 import './style.css';
 import { library, destination, versionLabel } from './library';
+import { showcase } from './showcase';
 
 function route() {
   const url = destination(location.hash, location.search);
@@ -11,7 +12,7 @@ if (!route()) renderLibrary();
 
 function read(key: string) {
   try {
-    return localStorage.getItem('cg:portal:' + key) ?? localStorage.getItem('cg-' + key);
+    return localStorage.getItem('cg:portal:' + key) ?? (key === 'view' ? null : localStorage.getItem('cg-' + key));
   } catch {
     return null;
   }
@@ -24,65 +25,135 @@ function save(key: string, value: string) {
   }
 }
 
+async function statusText(id: string) {
+  try {
+    const response = await fetch('/' + id + '/current.json', { cache: 'no-cache' });
+    const row = response.ok && (await response.json());
+    const label = versionLabel(row, id);
+    if (label)
+      return typeof row.updated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.updated)
+        ? label + '  ·  ' + row.updated
+        : label;
+  } catch {
+    /* A missing status document never disables navigation. */
+  }
+  return '';
+}
+
 function renderLibrary() {
-  let zh = read('lang') !== 'en';
+  const root = document.documentElement;
   const language = document.querySelector<HTMLButtonElement>('#language')!;
   const theme = document.querySelector<HTMLButtonElement>('#theme')!;
-  const root = document.documentElement;
-  root.dataset.theme = read('theme') ?? 'system';
-  const cards = library.map(([id, name, descZh, descEn]) => {
-    const card = document
-      .querySelector<HTMLTemplateElement>('#card')!
-      .content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
+  const gallery = document.querySelector<HTMLButtonElement>('#gallery')!;
+  const list = document.querySelector<HTMLButtonElement>('#list')!;
+  const template = document.querySelector<HTMLTemplateElement>('#card')!;
+  const shelf = document.querySelector('#shelf')!;
+  const stage = showcase(select);
+  let lang: 'zh' | 'en' = read('lang') === 'en' ? 'en' : 'zh';
+  const stored = read('theme');
+  root.dataset.theme = stored === 'light' || stored === 'system' ? stored : 'dark';
+  root.dataset.view = read('view') === 'list' ? 'list' : 'gallery';
+  let active = 0;
+  let hover: number | undefined;
+
+  const cards = library.map(([id, name, copy], index) => {
+    const card = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
     card.href = '/' + id + '/';
+    card.dataset.id = id;
     card.querySelector('h3')!.textContent = 'Carrick ' + name;
     const art = card.querySelector('img')!;
+    art.onerror = () => (art.hidden = true);
     art.src = import.meta.env.BASE_URL + 'covers/' + id + '.webp';
-    art.onerror = () => {
-      art.hidden = true;
-    };
-    document.querySelector('#shelf')!.append(card);
-    const label = card.querySelector('small')!;
-    async function refresh() {
-      try {
-        const response = await fetch(card.href + 'current.json', { cache: 'no-cache' });
-        const row = response.ok && (await response.json());
-        const text = versionLabel(row, id);
-        if (text) {
-          label.textContent = text;
-          if (typeof row.updated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.updated))
-            label.textContent += '  ·  ' + row.updated;
-        }
-      } catch {
-        /* A missing status document never disables navigation. */
+    shelf.append(card);
+
+    // A deliberate hover previews the title. Clicking always follows the real link.
+    card.onpointerenter = (event) => {
+      if (event.pointerType === 'mouse' && root.dataset.view === 'gallery') {
+        clearTimeout(hover);
+        hover = window.setTimeout(() => select(index), 160);
       }
+    };
+    card.onpointerleave = () => clearTimeout(hover);
+    card.onfocus = () => {
+      if (card.matches(':focus-visible') && root.dataset.view === 'gallery') select(index);
+    };
+    card.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || root.dataset.view !== 'gallery') return;
+      const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (offset) cards[(index + offset + cards.length) % cards.length].card.focus();
+    };
+
+    const label = card.querySelector('small')!;
+    let request = 0;
+    async function refresh() {
+      const current = ++request;
+      const text = await statusText(id);
+      if (request !== current) return;
+      label.textContent = text;
+      stage.updateVersion(index, text);
     }
     void refresh();
-    addEventListener('pageshow', (event) => {
-      if (event.persisted) void refresh();
-    });
-    return () => {
-      card.querySelector('p')!.textContent = zh ? descZh : descEn;
-      card.querySelector('.open')!.textContent = zh ? '进入 →' : 'Play →';
+    return {
+      card,
+      label,
+      refresh,
+      paint() {
+        const { genre, feature, description } = copy[lang];
+        card.querySelector('.genre span')!.textContent = genre;
+        card.querySelector('.genre span + span')!.textContent = feature;
+        card.querySelector('p')!.textContent = description;
+        card.querySelector('.open span')!.textContent = lang === 'zh' ? '进入游戏' : 'Play now';
+      },
     };
   });
+  addEventListener('pageshow', (event) => {
+    if (event.persisted) for (const card of cards) void card.refresh();
+  });
+
+  function select(index: number) {
+    clearTimeout(hover);
+    cards[active].card.classList.remove('selected');
+    active = index;
+    const { card, label } = cards[active];
+    card.classList.add('selected');
+    if (root.dataset.view === 'gallery') stage.render(active, lang, label.textContent ?? '');
+  }
   function paint() {
+    const zh = lang === 'zh';
     root.lang = zh ? 'zh-CN' : 'en';
     document.querySelector('#title')!.textContent = zh ? '游戏库' : 'Library';
-    language.textContent = zh ? 'English' : '中文';
+    document.querySelector('#count')!.textContent = String(library.length);
+    document.querySelector('.views')!.setAttribute('aria-label', zh ? '显示方式' : 'View');
+    language.querySelector('span')!.textContent = zh ? 'English' : '中文';
     const modes = zh ? ['跟随系统', '浅色', '深色'] : ['System', 'Light', 'Dark'];
     const current = modes[['system', 'light', 'dark'].indexOf(root.dataset.theme!)];
+    theme.querySelector('use')!.setAttribute('href', '#' + root.dataset.theme);
     theme.title = (zh ? '切换主题 · ' : 'Theme · ') + current;
-    theme.setAttribute('aria-label', theme.title);
-    for (const paintCard of cards) paintCard();
+    gallery.title = zh ? '封面视图' : 'Cover view';
+    list.title = zh ? '列表视图' : 'List view';
+    for (const button of [theme, gallery, list]) button.setAttribute('aria-label', button.title);
+    for (const button of [gallery, list]) {
+      button.setAttribute('aria-pressed', String(button.id === root.dataset.view));
+    }
+    for (const card of cards) card.paint();
+    select(active);
+  }
+  for (const button of [gallery, list]) {
+    button.onclick = () => {
+      if (root.dataset.view === button.id) return;
+      root.dataset.view = button.id;
+      save('view', button.id);
+      paint();
+      window.scrollTo(0, 0);
+    };
   }
   language.onclick = () => {
-    zh = !zh;
-    save('lang', zh ? 'zh' : 'en');
+    lang = lang === 'zh' ? 'en' : 'zh';
+    save('lang', lang);
     paint();
   };
   theme.onclick = () => {
-    const next = root.dataset.theme === 'system' ? 'light' : root.dataset.theme === 'light' ? 'dark' : 'system';
+    const next = root.dataset.theme === 'system' ? 'dark' : root.dataset.theme === 'dark' ? 'light' : 'system';
     root.dataset.theme = next;
     save('theme', next);
     paint();

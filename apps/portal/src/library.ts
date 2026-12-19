@@ -1,11 +1,123 @@
 export const library = [
-  ['fps', 'FPS', '在东岬港集结，选择阵营、装备与战术。', 'Choose a side, gear up and fight for East Cape Harbour.'],
-  ['villa', 'Villa', '漫步庄园，照料宠物，驾驶私人飞机。', 'Explore your estate, care for pets and take to the skies.'],
-  ['reality', 'Reality', '沿真实街道穿行深圳坂田与新加坡。', 'Drive the streets of Shenzhen and Singapore.'],
-  ['utopia', 'Utopia', '建造晴屿湾，走进居民的一天。', 'Build a coastal city and follow its residents through a day.'],
-  ['snooker', 'Snooker', '练习走位，挑战一杆清台。', 'Practise position play and build a break.'],
-  ['poker', 'Poker', '选择牌桌，开始一局无限注德州扑克。', 'Take a seat for a game of No-Limit Hold’em.'],
-  ['fortune', 'Fortune', '开启箱子，收集心仪的藏品。', 'Open cases and build your collection.'],
+  [
+    'fps',
+    'FPS',
+    {
+      zh: {
+        genre: '第一人称射击',
+        feature: '四种战斗模式',
+        description: '在东岬港打响 16 对 16 的占领战。突袭转运大厅，或从二层回廊掩护 AI 队友。',
+      },
+      en: {
+        genre: 'First-person shooter',
+        feature: '4 modes',
+        description:
+          'Fight for East Cape Harbour in a 16v16 battle. Storm the transit hall or cover your AI squad from the upper gallery.',
+      },
+    },
+  ],
+  [
+    'villa',
+    'Villa',
+    {
+      zh: {
+        genre: '生活模拟',
+        feature: '私人庄园',
+        description: '喂饱宠物，泡一壶茶，再开车穿过庄园。黄昏时分，驾驶私人飞机迎着落日起飞。',
+      },
+      en: {
+        genre: 'Life sim',
+        feature: 'Private estate',
+        description:
+          'Feed your pets and brew a pot of tea. At dusk, drive across the estate and fly your own plane into the sunset.',
+      },
+    },
+  ],
+  [
+    'reality',
+    'Reality',
+    {
+      zh: {
+        genre: '城市驾驶',
+        feature: '深圳 · 新加坡',
+        description: '在深圳坂田自由驾驶，找个车位倒车入库。也可以前往新加坡文礼，搭上 79 路公交。',
+      },
+      en: {
+        genre: 'Driving sim',
+        feature: 'Shenzhen & Singapore',
+        description:
+          'Drive through Bantian in Shenzhen and reverse into a parking space, or head to Boon Lay in Singapore and catch bus 79.',
+      },
+    },
+  ],
+  [
+    'utopia',
+    'Utopia',
+    {
+      zh: {
+        genre: '城市建造',
+        feature: '晴屿湾',
+        description: '从一片空地开始，规划晴屿湾的街道。跟着冷链车过桥，看看早餐能否准时送达。',
+      },
+      en: {
+        genre: 'City builder',
+        feature: 'Qingyu Bay',
+        description:
+          'Build a coastal city from an empty plot. Follow the morning delivery truck across the bridge to see if breakfast arrives on time.',
+      },
+    },
+  ],
+  [
+    'snooker',
+    'Snooker',
+    {
+      zh: {
+        genre: '台球竞技',
+        feature: '斯诺克',
+        description: '在私人包间摆球，练习加塞和走位。再到赛场挑战电脑对手，试试能否一杆清台。',
+      },
+      en: {
+        genre: 'Cue sports',
+        feature: 'Snooker',
+        description:
+          'Practise spin and position in a private room. Then face the computer in the arena and try to clear the table in one break.',
+      },
+    },
+  ],
+  [
+    'poker',
+    'Poker',
+    {
+      zh: {
+        genre: '无限注德州扑克',
+        feature: '2 至 10 人桌',
+        description: '从单挑到十人满桌，自选筹码和 AI 难度。观察对手的下注，决定跟注、加注还是弃牌。',
+      },
+      en: {
+        genre: 'Texas Hold’em',
+        feature: '2–10 seats',
+        description:
+          'Play no-limit Hold’em heads-up or at a full table of ten. Set the stacks and AI difficulty, then read the bets and call, raise or fold.',
+      },
+    },
+  ],
+  [
+    'fortune',
+    'Fortune',
+    {
+      zh: {
+        genre: '模拟开箱',
+        feature: '收藏图鉴',
+        description: '打开箱子，等转轮停下揭晓藏品。对照图鉴补齐收藏，查看各稀有度的抽取记录。',
+      },
+      en: {
+        genre: 'Case collecting',
+        feature: 'Item gallery',
+        description:
+          'Open a case and see where the reel stops. Browse your collection for missing items and check your draw history by rarity.',
+      },
+    },
+  ],
 ] as const;
 
 const aliases = new Map([
