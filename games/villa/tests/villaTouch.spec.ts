@@ -1,7 +1,7 @@
 import { villaCore, villaRegression } from './villaBrowserCases';
 import { test, expect } from '@playwright/test';
 import { waitForPointerLock } from '../../../tests/support/gameplay';
-import { installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
+import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID } from './villaBrowserHost';
 
 villaRegression('villa captures the mouse on the first canvas click and releases it on document navigation', async ({ page }) => {
   test.setTimeout(60_000);
@@ -22,7 +22,7 @@ villaRegression('villa captures the mouse on the first canvas click and releases
     // events. Supply raw relative MouseEvent deltas to the real document listener.
     await page.evaluate(() => document.dispatchEvent(new MouseEvent('mousemove', { movementX: 70, movementY: 12, bubbles: true })));
     await expect.poll(() => canvas.getAttribute('data-villa-look')).not.toBe(before);
-    await page.keyboard.press('Control+k');
+    await leaveVillaByKeyboard(page);
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
     await expect(page.locator('#gameCanvas, [data-villa-use]')).toHaveCount(0);
     expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();

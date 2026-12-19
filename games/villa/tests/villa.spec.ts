@@ -2,7 +2,7 @@ import { villaCore, villaRegression } from './villaBrowserCases';
 import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { gameModuleUrl } from '../../../tests/support/releases';
-import { openVillaFixturePage, installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
+import { openVillaFixturePage, installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID } from './villaBrowserHost';
 import { VILLA_AQUARIUM } from '../src/villaLivingLayout';
 import { VILLA_GARAGE_BAYS } from '../src/villaEstateLayout';
 
@@ -79,7 +79,7 @@ test.describe('Warm Villa', () => {
       // Mouse movement alone changes view; no held button or drag gesture.
       await page.mouse.move(box!.x + box!.width * 0.66, box!.y + box!.height * 0.53, { steps: 4 });
       await expect.poll(() => canvas.getAttribute('data-villa-look')).not.toBe(lookBefore);
-      await page.keyboard.press('Control+k');
+      await leaveVillaByKeyboard(page);
       await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
       await expect(page.locator('#gameCanvas, [data-villa-use]')).toHaveCount(0);
       expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();

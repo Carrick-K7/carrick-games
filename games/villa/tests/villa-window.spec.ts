@@ -1,7 +1,7 @@
 import { villaRegression } from './villaBrowserCases';
 import { test, expect, type Page } from '@playwright/test';
 import { waitForPointerLock } from '../../../tests/support/gameplay';
-import { installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
+import { installVillaSwitchTarget, leaveVillaByKeyboard, VILLA_SWITCH_ID } from './villaBrowserHost';
 
 const CANVAS = '#gameCanvas';
 async function startVilla(page: Page, releaseCursor = true) {
@@ -119,7 +119,7 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
         await page.setViewportSize(size); await assertWindow(page); await assertRenderedCamera(page);
         await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!);
       }
-      await page.keyboard.press('Control+k');
+      await leaveVillaByKeyboard(page);
       await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
       await expect(page.locator('#gameCanvas, [data-villa-use]')).toHaveCount(0);
       expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();

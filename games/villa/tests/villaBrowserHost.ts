@@ -19,3 +19,13 @@ export async function installVillaSwitchTarget(page: Page) {
     return route.fulfill({contentType: 'text/html', body: '<title>Library</title><main id="villa-test-destination" tabindex="0">Library</main><script>document.querySelector("main").focus()</script>'});
   });
 }
+
+/** A keyboard press can resolve while the old WebGL document is still unloading.
+ * Wait for the exact portal document before the caller checks focus and teardown. */
+export async function leaveVillaByKeyboard(page: Page) {
+  const portal = new URL('/', page.url()).href;
+  await Promise.all([
+    page.waitForURL(portal, { waitUntil: 'domcontentloaded', timeout: 30_000 }),
+    page.keyboard.press('Control+k'),
+  ]);
+}
