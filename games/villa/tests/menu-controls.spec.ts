@@ -29,7 +29,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
       test.setTimeout(120_000);
       await page.addInitScript(() => localStorage.setItem('cg-lang', 'en'));
       await page.setViewportSize({ width: 320, height: 568 });
-      await page.goto('/#/villa');
+      await page.goto('/villa/');
       const canvas = page.locator('#gameCanvas');
       // The first real software-GL scene compiles before the game marks itself running.
       await expect(canvas).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });

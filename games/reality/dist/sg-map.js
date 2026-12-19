@@ -1,0 +1,400 @@
+import {lots,parkingPins} from './parking.js'
+import {stations} from './sg-stations.js'
+import {runsOn,specialDay,timetable,dayType,nextRun,vehicle,operators,exactCount,fullRosters,dateStr,hm,frequency,bandNames} from './sg-dispatch.js'
+let scheduledOnly=false
+import {db,marks,nearby,distTo,busTrip,worldStop,nearRoad} from './sg-net.js'
+import {clamp} from './geo.js'
+
+const $=id=>document.getElementById(id)
+const map=$('map'),panel=$('panel'),rows=$('rows'),search=$('search')
+const sea='#12384a',lime='#cdfa70'
+const text=(tag,s,cls='')=>{let e=document.createElement(tag);e.className=cls;e.textContent=s;return e}
+const button=(s,fn,cls='')=>{let e=text('button',s,cls);e.onclick=fn;return e}
+const full={x:1650,z:1220,span:58000},center={...full}
+const stopCounts=new Map(),stopServices=new Map()
+const norm=s=>s.toLowerCase().replace(/[\s.,·\-'/]/g,'')
+const priority=['95','179','123','199','36','96','151','10','14','97','50','7','30','858']
+const hints={95:'NUS · 国大',179:'NTU · 南大',123:'Sentosa · 圣淘沙',199:'NTU · 南大',36:'樟宜机场',96:'NUS · 国大'}
+let atlas,groups,callbacks,tab='places',route=null,pin=null,hits=[],drag,mapView,pick=0
+const toPixels=(v,x,z)=>[v.w/2+(x-v.x)*v.s,v.h/2+(z-v.z)*v.s]
+function line(ctx,a,v){
+ for(let i=0;i<a.length;i+=2){
+  const x=v.w/2+(a[i]-v.x)*v.s,y=v.h/2+(a[i+1]-v.z)*v.s
+  i?ctx.lineTo(x,y):ctx.moveTo(x,y)
+ }
+}
+function overview(){
+ const out=document.createElement('canvas')
+ const v={w:out.width=3960,h:out.height=2820,x:0,z:1900,s:.066}
+ const g=out.getContext('2d',{alpha:false})
+ g.fillStyle=sea;g.fillRect(0,0,v.w,v.h)
+ for(const [list,color]of [[db.coast,'#295447'],[db.water,sea]]){
+  g.fillStyle=color
+  for(let rings of list){g.beginPath();for(const a of rings){line(g,a,v);g.closePath()}g.fill('evenodd')}
+ }
+ for(let c=6;c>=0;c--){
+  g.beginPath()
+  for(const w of db.roads)if(w[0]===c)line(g,w[5],v)
+  g.lineWidth=[2.95,2.2,1.9,1.28,1,.8,.58][c]
+  g.strokeStyle=c<2?'#c9b888':c<4?'#82a4a9':'#54727b';g.stroke()
+ }
+ return {out,v}
+}
+function dot(g,x,y,r,fill,edge='#142b37'){
+ g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=fill;g.fill();g.lineWidth=1.5;g.strokeStyle=edge;g.stroke()
+}
+function design(g,v,mini,trip,position){
+ g.fillStyle=sea;g.fillRect(0,0,v.w,v.h)
+ const a=atlas.v,k=v.s/a.s
+ const [left,top]=toPixels(v,a.x,a.z)
+ g.drawImage(atlas.out,left-k*a.w/2,top-k*a.h/2,a.w*k,a.h*k)
+ const labels=[],bounds=[],printed=new Set()
+ function label(x,y,s,c='#f4fcf9',size=13){
+  if(!s||x<-40||x>v.w+40||y<8||y>v.h-12||printed.has(s))return false
+  g.font='600 '+size+'px "Segoe UI",sans-serif'
+  const r=g.measureText(s).width/2+8,t=size*.63
+  if(x-r< -15||x+r>v.w+15||bounds.some(b=>Math.abs(b[0]-x)<r+b[2]&&Math.abs(b[1]-y)<t+b[3]))return false
+  printed.add(s);bounds.push([x,y,r,t])
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3;g.strokeStyle='#102832'
+  g.strokeText(s,x,y);g.fillStyle=c;g.fillText(s,x,y)
+  return true
+ }
+ if(v.s>.095){
+  const near=[],max=Math.ceil(Math.max(v.w,v.h)/v.s/480)+1
+  nearby(v.x,v.z,o=>near.push(o),max)
+  if(v.s>.32){
+   g.beginPath()
+   for(const o of near)for(const b of o.b){line(g,b[3],v);g.closePath()}
+   g.fillStyle='#416361';g.fill()
+  }
+  g.lineCap='round'
+  for(let n=mini?6:7;n>=0;n--){
+   g.strokeStyle=n<2?'#d8bc82':n<5?'#95acb2':n===7?'#537677':'#72969b'
+   g.lineWidth=Math.max(n<3?1.8:.81,[14,12,10,8,7,5,3,2][n]*v.s)
+   g.beginPath()
+   for(let o of near)for(let [i,x,z,u,t,l]of o.r){
+    const w=db.roads[i];if(w[0]!==n)continue
+    const [xx,yy]=toPixels(v,x,z)
+    g.moveTo(xx,yy);g.lineTo(xx+u*l*v.s,yy+t*l*v.s)
+    if(n<6&&l*v.s>24&&w[4])labels.push([xx+u*l*v.s*.5,yy+t*l*v.s*.5,db.names[w[4]]])
+   }
+   g.stroke()
+  }
+  if(v.s>.38&&!mini)for(const o of near){
+   for(const [x,z,n,street,id]of o.t){
+    const [u,t]=toPixels(v,x,z);dot(g,u,t,3,'#80cefe');hits.push([u,t,{x,z,name:n,street,id}])
+   }
+  }
+ }
+ if(trip){
+  g.beginPath();line(g,trip.path,v)
+  g.lineCap='round';g.lineJoin='round';g.lineWidth=mini?10:7;g.strokeStyle='#192b45';g.stroke()
+  g.lineWidth=mini?6:4.4;g.strokeStyle=trip.no?'#57dbff':'#cfff73';g.stroke()
+  if(trip.list){
+   for(let s of trip.list){
+    const stop=s.berth?s.bay:s
+    const [x,y]=toPixels(v,stop.x,stop.z)
+    dot(g,x,y,s===trip.list[trip.index??pick]?6:3.5,'#f5ffff')
+    if(!mini)hits.push([x,y,s])
+   }
+  }else dot(g,...toPixels(v,trip.path.at(-2),trip.path.at(-1)),8,lime)
+ }
+ if(!mini){
+  if(v.s>.105&&!trip)for(const [code,name,zh,x,z]of stations){
+   const [u,t]=toPixels(v,x,z)
+   if(u<0||t<0||u>v.w||t>v.h)continue
+   const color=code.startsWith('EW')?'#30bc89':code.startsWith('NS')?'#fa706c':'#b8b6c6'
+   dot(g,u,t,5,color);label(u,t-12,code+' '+(zh||name),'#f8ffee',12)
+   hits.push([u,t,{x,z,name:code+' · '+name,zh}])
+  }
+  if(pin){let [x,y]=toPixels(v,pin.x,pin.z);dot(g,x,y,7,lime);label(x,y-19,pin.zh||pin.name,lime,14)}
+  for(let t of marks){
+   const [x,y]=toPixels(v,t.x,t.z)
+   if(x<-5||x>v.w+5||y<-5||y>v.h+5)continue
+   if(label(x,y-14,t.zh,lime,13)||v.s>.04){
+    dot(g,x,y,4.5,lime);hits.push([x,y,t])
+   }
+  }
+  if(v.s>.043)for(let [n,zone,x,z]of db.zones)label(...toPixels(v,x,z),v.s<.12?zone:n,'#b1c7c9',11)
+ }
+ for(const [x,y,n]of labels)label(x,y,n,'#edf4ed',mini?19:12)
+ if(mini||v.s>.17)parkingPins(g,'sg',t=>toPixels(v,t.x,t.z),mini?12:9)
+ const [x,y]=toPixels(v,position.x,position.z)
+ g.save();g.translate(x,y);g.rotate(position.h||0)
+ g.beginPath();g.moveTo(0,-14);g.lineTo(10,11);g.lineTo(0,7);g.lineTo(-10,11);g.closePath()
+ g.strokeStyle='#163747';g.lineWidth=5;g.stroke();g.fillStyle='#fcffff';g.fill();g.restore()
+ g.textAlign='left';g.textBaseline='top';g.font='600 '+(mini?19:12)+'px Arial';g.fillStyle='#eefaff'
+ g.fillText('N ↑',15,13)
+ if(!mini){
+  const d=[10000,5000,2000,1000,500,250,100,50,25,10].find(d=>d*v.s<115)||10
+  g.fillRect(15,48,d*v.s,2);g.fillText(d>=1000?d/1000+' km':d+' m',15,32)
+  g.font='11px Arial';g.fillText('© OpenStreetMap contributors',13,v.h-19)
+ }
+}
+function redraw(){
+ if(!panel.open||$('atlas').hidden)return
+ const w=map.clientWidth,h=map.clientHeight,scale=Math.min(2,devicePixelRatio||1)
+ if(!w||!h)return
+ map.width=Math.round(w*scale);map.height=Math.round(h*scale)
+ let g=map.getContext('2d');g.scale(scale,scale)
+ mapView={...center,w,h,s:Math.min(w,h*1.36)/center.span};hits=[]
+ design(g,mapView,false,route||callbacks.route(),callbacks.player())
+}
+export function radar(position,trip){
+ if(!atlas)return
+ const r=$('radar')
+ design(r.getContext('2d'),{w:r.width,h:r.height,s:trip?.no ? .67 : .88,x:position.x,z:position.z},true,trip,position)
+}
+function locate(t,zoom=true){
+ if(t.berth)t={...t,x:t.bay.x,z:t.bay.z,name:t.name+' · '+t.berth}
+ pin=t
+ const box=$('pin');box.replaceChildren(text('span',t.zh||t.name||'地图选点'),button('前往',()=>go(t)));box.hidden=false
+ if(stopServices.get(t.id)?.length&&!route)box.append(button('经停线路',()=>atStation(t)))
+ if(zoom){center.x=t.x;center.z=t.z;center.span=1350}
+ redraw()
+}
+function go(t){if(callbacks.travel(t)!==false)panel.close();else $('pin').replaceChildren(text('span','附近没有可到达的陆地，请重新选点'))}
+function reset(){pin=null;$('pin').hidden=true;Object.assign(center,full);redraw()}
+function atStation(t){
+ rows.replaceChildren(button('‹ 返回',renderList),text('div',t.name+' · '+t.id,'note'))
+ for(const [line,i] of stopServices.get(t.id)){
+  const r=text('div','','row'),act=button('',()=>routeDetails(busTrip(line),i))
+  act.append(text('em',line[0]),text('span','→ '+db.stops[line[3].at(-1)][2]))
+  r.append(act);rows.append(r)
+ }
+ rows.scrollTop=0
+}
+function routeDetails(t,i=0){
+ pick=clamp(i,0,t.list.length-2);route=t
+ rows.replaceChildren()
+ const action=text('div','','routeAct'),current=t.list[pick]
+ const info=timetable(t.no,t.dir),now=callbacks.gameNow()
+ let selected=pick===0?nextRun(info,now):null
+ const run=auto=>{panel.close();callbacks.startBus(t,pick,auto,selected)}
+ action.append(button('‹ 线路',()=>switchTab('lines')),button('驾驶',()=>run(false),'primary'),button('搭乘',()=>run(true)))
+ const card=text('section','','departures')
+ const cap=text('div','','runTitle')
+ cap.append(text('strong',t.no+' 路'),text('span',(t.total/1000).toFixed(1)+' km · '+t.list.length+' 站'))
+ card.append(cap,text('b',current.name+(current.berth?' · '+current.berth:'')+' → '+(t.list[0].id===t.list.at(-1).id?t.title.split('⟲').at(-1).trim():t.list.at(-1).name)))
+ const fleet=text('div','','fleet'),when=text('div','','when'),controls=text('div','','times')
+ const update=()=>{
+  const c=vehicle(t.no,selected?.m,t.dir,selected?.ts)
+  fleet.textContent=(operators[c.operator]||c.operator||'')+' · '+c.note
+  when.textContent=selected?dateStr(selected.ts)+' · '+hm(selected.m)+' 从首站发车':pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
+  for(const b of controls.children)b.setAttribute('aria-pressed',String(b.dataset.time)===(selected?String(selected.m):'free'))
+ }
+ card.append(fleet)
+ if(info.times){
+  const days=text('div','','times')
+  const schedules=[info.times,...(info.departures?.slice(1).map(d=>d.map(a=>a[0]))||[])]
+  const e=specialDay(info,now)
+  if(e)card.append(text('small','今日节前调班 · '+(e.exact?.map(hm).join(' / ')||e.window?.map(hm).join(' – ')+'，未公布逐班时间')))
+  if(info.boarding)card.append(text('small','首站只发车，搭乘从 '+t.list[1].name+' 开始，约晚 3 分钟。'))
+  if(info.shortStarts)card.append(text('small','此表列全程班次，不含中途站始发的区间班次。'))
+  if(info.rosterSource)card.append(text('small','采用配车登记表，旧时刻表另列的 5 班未计入。'))
+  if(schedules.filter(v=>v.length).length===1)card.append(text('small','工作日发车 · 周末及公共假日停驶'))
+  if(!pick){
+   const change=(type,initial=false)=>{
+    controls.replaceChildren()
+    if(!initial)selected=nextRun(info,now,null,type)
+    for(let b of days.children)b.setAttribute('aria-pressed',String(+b.dataset.kind===type))
+    const slots=[...schedules[type]]
+    if(e?.exact&&type===0)slots.unshift(...e.exact.filter(m=>m*60000>=now%86400000))
+    for(const m of new Set(slots)){
+     const b=button(hm(m),()=>{selected=nextRun(info,now,m,type);update()})
+     b.dataset.time=m;controls.append(b)
+    }
+    const free=button('自由出发',()=>{selected=null;update()});free.dataset.time='free';controls.append(free)
+    update()
+   }
+   if(schedules.filter(v=>v.length).length>1){
+    schedules.forEach((list,i)=>{
+     if(!list.length)return
+     const b=button(['工作日','周六','周日及假日'][i],()=>change(i))
+     b.dataset.kind=i;days.append(b)
+    })
+    card.append(days)
+   }
+   change(selected?dayType(selected.ts):0,true)
+  }else{
+   const first=button('回首站选班次',()=>routeDetails(t,0));controls.append(first)
+  }
+  card.append(controls)
+  if(info.review)card.append(text('small','部分时刻待复核 · 按 Land Transport Guru 表发车','review'))
+ }else if(info.windows){
+  let day=dayType(now)
+  const days=text('div','','times'),slot=text('small','','interval')
+  const change=()=>{
+   const w=info.windows[day],f=day===dayType(now)?frequency(info,now):info.bands?.[day]
+   for(const [i,b]of Array.from(days.children).entries())b.setAttribute('aria-pressed',i===day)
+   slot.replaceChildren(text('b',w?('首站 '+hm(w[0])+' – '+(w[1]>=1440?'次日 ':'')+hm(w[1])):'当日无班次'))
+   if(w&&f)for(let j=0;j<4;j++){
+    const a=f[j];if(!a)continue
+    const item=text('span',bandNames[j])
+    item.append(text('i',a[0]+(a[0]!==a[1]?'–'+a[1]:'')+' 分钟一班'));slot.append(item)
+   }
+   slot.append(text('small',f?'分时班距 · 无逐班时刻':'仅有首末班资料'))
+  }
+  ;['工作日','周六','周日及假日'].forEach((s,i)=>days.append(button(s,()=>{day=i;change()})))
+  card.append(days,slot);change()
+ }
+ card.append(when)
+ const evidence=text('details',''),source=text('summary','资料来源')
+ evidence.append(source)
+ function link(s,url){
+  const a=text('a',s);a.href=url;a.target='_blank';a.rel='noopener noreferrer';evidence.append(a)
+ }
+ if(t.wood?.length)link('兀兰站台与出口','https://landtransportguru.net/woodlands-integrated-transport-hub/')
+ if(info.lta)link('LTA 站序','https://www.lta.gov.sg/map/busService/bus_route_xml/'+t.no+'.xml')
+ if(info.eve)link('节前调整','https://www.lta.gov.sg/content/dam/ltagov/Interactive_map/pdf/XmasNYEve_OpHrAdjustmentPM_20261224.pdf')
+ if(info.times||info.bands)link('时刻与班距','https://landtransportguru.net/bus'+t.no.toLowerCase()+'/')
+ if(t.no==='95'||t.no==='660'||t.no==='660M')link('SBS Transit','https://www.sbstransit.com.sg/Service/BusService?Dir='+(t.dir+1)+'&ServiceNo='+t.no+'&ServiceType='+(t.no==='95'?'Basic':'Non-Basic'))
+ const v=vehicle(t.no,null,t.dir)
+ if(v.source)link('配车记录',v.source)
+ if(v.photo)link('实拍',v.photo)
+ evidence.append(text('small','2026.12.19 数据快照。途中用时由模拟计算，临时调车及延误未同步。'))
+ card.append(evidence)
+ rows.append(action,card);update()
+ t.list.forEach((s,j)=>{
+  const r=addRow(s.name+(s.berth?' · '+s.berth:''),s.street+' · '+s.id,s,j<t.list.length-1?()=>routeDetails(t,j):null,''+(j+1),j<t.list.length-1?'选为起点':'前往')
+  if(j===pick)r.classList.add('selected')
+ })
+ rows.scrollTop=0
+ const xs=t.list.map(s=>s.x),zs=t.list.map(s=>s.z)
+ center.x=(Math.max(...xs)+Math.min(...xs))/2;center.z=(Math.max(...zs)+Math.min(...zs))/2
+ center.span=Math.max(1600,(Math.max(...xs)-Math.min(...xs))*1.32,(Math.max(...zs)-Math.min(...zs))*1.81)
+ pin=null;$('pin').hidden=true;redraw()
+}
+function addRow(title,sub,t,fn,number,action='前往'){
+ const el=text('div','','row'),first=button('',()=>locate(t)),name=text('span',title)
+ if(number)first.append(text('em',number))
+ name.append(text('small',sub));first.append(name);el.append(first,button(action,fn||(()=>go(t)),'loc'))
+ rows.append(el);return el
+}
+function renderList(){
+ route=null;pin=null;$('pin').hidden=true;rows.replaceChildren()
+ const q=norm(search.value)
+ let list
+ if(!q&&tab==='places')list=groups.places
+ else if(!q&&tab==='lines')list=groups.lines
+ else{
+  const pos=callbacks.player()
+  const order=q?[tab,...Object.keys(groups).filter(k=>k!==tab)]:[tab]
+  list=[]
+  for(const key of order){
+   let results=groups[key].filter(t=>!q||t.key.includes(q))
+   if(q&&key==='lines')results.sort((a,b)=>Number(b.line[0].toLowerCase()===q)-Number(a.line[0].toLowerCase()===q))
+   else if(key!=='places')results.sort((a,b)=>distTo(pos,a)-distTo(pos,b))
+   list.push(...results.slice(0,q?80:results.length))
+  }
+  if(q&&/^\d+[a-z]?$/.test(q))list.sort((a,b)=>Number(b.line?.[0].toLowerCase()===q)-Number(a.line?.[0].toLowerCase()===q))
+ }
+ if(tab==='lines'){
+  const bar=text('div','','scheduleFilters')
+  for(const [on,name]of [[false,'全部线路'],[true,'逐班时刻 · '+exactCount+' 条'],['roster','逐班配车 · '+fullRosters.size+' 条']]){
+   const btn=button(name,()=>{scheduledOnly=on;renderList()})
+   btn.setAttribute('aria-pressed',scheduledOnly===on)
+   bar.append(btn)
+  }
+  rows.append(bar)
+  if(scheduledOnly)list=list.filter(t=>t.line&&timetable(t.line[0],t.line[1]).times&&(scheduledOnly!=='roster'||fullRosters.has(t.line[0])))
+ }
+ function more(start=0){
+  for(let t of list.slice(start,start+85)){
+   if(t.line){
+    const r=text('div','','row'),a=button('',()=>{let trip=busTrip(t.line);if(trip)routeDetails(trip)})
+    const desc=text('span',t.name);desc.append(text('small',t.sub));a.append(text('em',t.line[0]),desc);r.append(a);rows.append(r)
+   }else addRow(t.zh||t.name,t.sub||t.name,t)
+  }
+  if(start+85<list.length){let next=button('显示更多',()=>{next.remove();more(start+85)});rows.append(next)}
+ }
+ more();rows.scrollTop=0
+ if(!list.length)rows.append(text('p','未找到匹配项，试试英文路名或公交编号。','note'))
+ redraw()
+}
+function switchTab(t){
+ if(tab!==t)scheduledOnly=false
+ tab=t;search.value=''
+ for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab)
+ renderList()
+}
+function show(settings){
+ callbacks.stop();$('heading').textContent=settings?'设置':'新加坡 · Singapore'
+ $('mapActions').hidden=settings;$('prefs').hidden=!settings;$('atlas').hidden=settings
+ if(!panel.open)panel.showModal()
+}
+export function openAtlas(t='places',trip=null){
+ show(false);reset();switchTab(t)
+ if(trip)routeDetails(trip,trip.index)
+ else if(callbacks.route()&&t==='places'){
+  const {path}=callbacks.route(),p=callbacks.player()
+  const xs=[p.x],zs=[p.z]
+  for(let j=0;j<path.length;j+=2){xs.push(path[j]);zs.push(path[j+1])}
+  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...zs)-Math.min(...zs)
+  center.x=Math.min(...xs)+w/2;center.z=Math.min(...zs)+h/2
+  center.span=clamp(Math.max(830,w*1.22,h*1.73),830,59000)
+  redraw()
+ }
+}
+export function preferences(){show(true)}
+export function setupMap(api){
+ callbacks=api;atlas=overview()
+ const index=t=>({...t,key:norm([t.name,t.zh,t.sub,t.slug,t.line?.[0]].join(' '))})
+ const lines=db.lines.map(line=>{
+  const [no,dir,title,ids]=line,a=db.stops[ids[0]],b=db.stops[ids.at(-1)]
+  for(let i=0;i<ids.length;i++){
+   const id=ids[i]
+   if(!stopCounts.has(id)){stopCounts.set(id,new Set());stopServices.set(id,[])}
+   stopCounts.get(id).add(no)
+   if(i+1<ids.length)stopServices.get(id).push([line,i])
+  }
+  const row=timetable(no,dir),times=row.times
+  const info=times?' · '+hm(times[0])+' – '+hm(times.at(-1))+' · 工作日 '+times.length+' 班':row.bands?' · 分时班距':''
+  return index({line,name:a===b?title:a[2]+' → '+b[2],sub:(hints[no]?hints[no]+' · ':'')+ids.length+' 站'+info})
+ })
+ const rank=l=>priority.includes(l.line[0])?priority.indexOf(l.line[0]):99
+ lines.sort((a,b)=>rank(a)-rank(b))
+ const stops=Object.keys(db.stops).map(id=>{
+  const s=worldStop(id);return index({...s,sub:s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
+ })
+ const poi=db.places.map(([name,zh,cat,x,z])=>index({name,zh,x,z,sub:(zh?name+' · ':'')+cat.replaceAll('_',' ')}))
+ for(let [code,name,zh,x,z]of stations)poi.unshift(index({name:code+' · '+name,zh,x,z,sub:code+'  '+name+'  '+zh+'站'}))
+ for(let [id,w]of db.roadIndex){
+  const a=w[5],i=2*Math.floor(a.length/4)
+  poi.push(index({name:db.names[id],x:a[i],z:a[i+1],sub:'道路'}))
+ }
+ for(let [name,sub,x,z]of db.zones)poi.push(index({name,sub,x,z}))
+ groups={places:marks.map(index),poi,stops,lines}
+ for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>switchTab(b.dataset.tab)
+ search.oninput=()=>{scheduledOnly=false;renderList()}
+ $('here').onclick=()=>{Object.assign(center,{x:api.player().x,z:api.player().z,span:1650});redraw()}
+ $('reset').onclick=reset
+ function zoom(f,x=mapView.w/2,y=mapView.h/2){
+  let prev=center.span
+  center.span=clamp(prev*f,140,69000)
+  center.x+=(x-mapView.w/2)/mapView.s*(1-center.span/prev)
+  center.z+=(y-mapView.h/2)/mapView.s*(1-center.span/prev)
+  redraw()
+ }
+ $('plus').onclick=()=>zoom(.53);$('minus').onclick=()=>zoom(1.87)
+ map.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.76:1.34,e.offsetX,e.offsetY)}
+ map.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,a:center.x,b:center.z};map.setPointerCapture(e.pointerId)}
+ map.onpointermove=e=>{if(drag){center.x=drag.a-(e.clientX-drag.x)/mapView.s;center.z=drag.b-(e.clientY-drag.y)/mapView.s;redraw()}}
+ map.onpointercancel=()=>drag=null
+ map.onpointerup=e=>{
+  if(!drag)return
+  const click=Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<6;drag=null
+  if(!click)return
+  const [u,v]=[e.offsetX,e.offsetY]
+  if(mapView.s>.17){
+   const lot=lots.sg.find(t=>{const [x,y]=toPixels(mapView,t.x,t.z);return Math.hypot(x-u,y-v)<13})
+   if(lot){document.dispatchEvent(new CustomEvent('lotselect',{detail:lot.id}));return}
+  }
+  const match=hits.map(([x,y,t])=>[Math.hypot(x-u,y-v),t]).sort((a,b)=>a[0]-b[0])[0]
+  if(match?.[0]<15){locate(match[1],false);return}
+  const x=center.x+(u-mapView.w/2)/mapView.s,z=center.z+(v-mapView.h/2)/mapView.s
+  const p=nearRoad(x,z)
+  locate({x,z,name:p?.d<110&&p.name||'地图选点'},false)
+ }
+ addEventListener('resize',redraw)
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Carrick Reality</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23162631' width='32' height='32' rx='8'/%3E%3Cpath d='M16 4L27 26L16 21L5 26Z' fill='%23c8fa66'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;color:white;background:#0c161b;font:16px 'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;--accent:#ccfa70;--pad:clamp(26px,6vw,116px);overflow:hidden}
+main{height:100dvh;display:flex;flex-direction:column;isolation:isolate;padding:clamp(24px,5.6vh,70px) var(--pad) clamp(26px,6vh,80px);min-height:340px}
+.art,.shade{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:57% 50%;z-index:-2;opacity:0;transition:opacity .68s ease,transform 1.4s ease;transform:scale(1.04)}
+.shade,.active{opacity:1;transform:none}
+.shade{z-index:-1;background:linear-gradient(0deg,#04121bf5,transparent 46%),linear-gradient(90deg,#08141cba,transparent 72%),linear-gradient(#00101a55,transparent 21%)}
+header,footer,.switcher,.stamp,.logo,.choice,.start,.region{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+.logo{gap:14px;font:italic 900 clamp(18px,1.7vw,34px) Arial;letter-spacing:-.04em}.logo svg{width:1.74em;fill:var(--accent)}.logo span{font-weight:400}
+.stamp{font-size:13px;letter-spacing:.15em;font-weight:600;gap:17px}.stamp i{height:12px;width:1px;background:#ffffff80}
+section{margin:auto 0 0;padding-bottom:clamp(27px,6vh,93px)}
+.region{gap:14px;color:var(--accent);font-size:15px;font-weight:700;letter-spacing:.14em}.region:before{content:'';width:42px;height:3px;background:currentColor}
+h1{font-size:clamp(70px,10vw,182px);font-weight:850;margin:.12em 0 .07em;line-height:1.16;letter-spacing:-.05em}h2{font:600 clamp(17px,2.15vw,38px) Arial;letter-spacing:.23em;margin:0 0 1em .24em}
+p{font-size:clamp(14px,1.18vw,20px);color:#efefeb;margin:0 0 0 .24em;letter-spacing:.05em;text-shadow:0 1px 6px #0007}
+footer{border-top:1px solid #ffffff4a;padding-top:clamp(17px,3.1vh,46px);gap:22px}
+button{font:inherit;font-size:16px;color:inherit;cursor:pointer;border:none;border-radius:12px;padding:0;transition:background .2s,box-shadow .2s,transform .2s}button:focus-visible{outline:3px solid white;outline-offset:4px}button:active{transform:scale(.975)}
+.switcher{gap:14px}.choice{padding:6px 15px 6px 6px;gap:14px;background:#07121ea1;border:1px solid #ffffff30;text-align:left;position:relative;min-width:clamp(190px,17vw,288px)}
+.choice:hover{background:#2b3b47}.choice[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#0a202ad9}
+.choice img{width:clamp(75px,7vw,132px);height:clamp(55px,7vh,89px);object-fit:cover;border-radius:7px}.choice b{font-size:17px;letter-spacing:.035em}.choice small{display:block;font:500 13px Arial;color:#c5d0d3;margin-top:6px;letter-spacing:.04em}
+.choice[aria-pressed=true] b{color:var(--accent)}.start{border-radius:12px;justify-content:center;background:var(--accent);min-width:clamp(190px,17vw,290px);padding:23px 31px;color:#0b1e1c;gap:28px;font-size:18px;font-weight:750;letter-spacing:.06em}.start:hover{background:#dfff9d;box-shadow:0 4px 36px #b9ff6a31}.start kbd{font:500 13px Arial;border:1px solid #15261376;padding:3px 6px;border-radius:5px}
+@media(max-width:760px){footer{flex-wrap:wrap;gap:15px}.switcher,.start{width:100%}.choice{flex:1;min-width:0;padding:5px;gap:9px}.choice img{width:35%;height:51px}.choice small{font-size:11px}.choice b{font-size:15px}.start{padding:15px}.start kbd{display:none}.art{object-position:65% center}.stamp{font-size:11px;gap:10px}section{padding-bottom:28px}.shade{background:linear-gradient(#00151d65,transparent 24%,#04121b26 42%,#04121bf7 90%)}}
+@media(max-height:570px){main{padding:18px 5vw}footer{padding-top:12px;flex-wrap:nowrap}section{padding-bottom:16px}h1{font-size:54px}h2{font-size:15px;margin-bottom:10px}.choice{min-width:135px;gap:8px}.choice small{font-size:11px}.choice img{width:54px;height:43px}.start{width:auto;min-width:130px;padding:15px 19px}.start kbd{display:none}.switcher{width:auto}.art{object-position:50% 60%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+footer{align-items:flex-end}.pick{display:flex;align-items:center;gap:14px;margin-bottom:16px;letter-spacing:.09em;font-size:14px}.pick span{color:#cee0e5;font-size:14px}.choice{min-width:clamp(218px,19vw,310px);padding-right:34px}.choice[aria-pressed=true]:after{content:'✓';position:absolute;right:11px;top:10px;font:bold 12px Arial;background:var(--accent);color:#0d2025;padding:2px 4px;border-radius:50%}.choice small{font-family:inherit;font-size:12px;line-height:1.35;color:#d8e0e4;letter-spacing:.01em}.start{height:calc(clamp(55px,7vh,89px) + 14px)}.stamp{white-space:nowrap}
+@media(max-width:810px){footer{flex-wrap:wrap;gap:17px}.chooser,.switcher,.start{width:100%}.choice{flex:1;min-width:0;gap:9px;padding:6px 4px 6px 6px}.choice img{width:33%;height:56px}.choice[aria-pressed=true]:after{left:9px;right:auto;top:9px}.choice small{font-size:11px}.start{height:54px;min-width:120px}.logo{gap:8px}.stamp{letter-spacing:.06em}.start kbd,.pick span{display:none}}
+@media(max-width:490px){main{--pad:18px}.switcher{gap:10px}.choice b{font-size:14px}.choice{gap:6px}.stamp{gap:6px;font-size:11px}.logo{font-size:16px}.region{font-size:12px;gap:7px}.region:before{width:20px}p{font-size:12px;line-height:1.8}.choice img{width:30%;height:48px}}
+@media(max-height:570px){body{overflow:auto}main{min-height:330px;padding:14px 4vw}footer{flex-wrap:nowrap;gap:14px}.pick{margin-bottom:8px}.chooser{width:auto;flex:1}.choice{min-width:0;flex:1;padding:5px 7px;gap:7px}.choice img{width:29%;height:41px}.choice b{font-size:14px}.choice[aria-pressed=true]:after{left:9px;right:auto}.start{width:auto;min-width:104px;height:53px;padding:9px 14px}.start kbd{display:none}.stamp{font-size:11px}section{padding-bottom:10px}p{font-size:12px}}
+@media(max-width:510px) and (max-height:570px){footer{flex-wrap:wrap;gap:10px}.start,.chooser{width:100%}.start{height:41px}main{min-height:426px}.choice img{height:40px}}
+</style></head><body>
+<main><img class="art" alt="" src="./bantian.webp"><img class="art active" alt="" src="./sg-cover.webp"><div class="shade"></div>
+<header><div class="logo"><svg viewBox="0 0 49 33"><path d="M39 1H16L1 16.5 8 32h23l6-7H14l-3-7L21 8h12zM29 12h18l-6.7 8H22z"/></svg><div>CARRICK <span>REALITY</span></div></div><div class="stamp">2.3.0<i></i><time></time></div></header>
+<section aria-live="polite"><div class="region" id="code"></div><h1>新加坡</h1><h2>SINGAPORE</h2><p></p></section>
+<footer><div class="chooser"><div class="pick"><strong>选择地图</strong><span>←　→</span></div><div class="switcher" role="group" aria-label="选择地图"><button class="choice" aria-pressed="false"><img alt="" src="./bantian.webp"><b>深圳 · 坂田<small>深圳</small></b></button><button class="choice" aria-pressed="true"><img alt="" src="./sg-cover.webp"><b>新加坡<small>新加坡</small></b></button></div></div>
+<button class="start"><span>进入城市</span> <kbd>Enter</kbd></button></footer></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const query=new URLSearchParams(location.search)
+let city=1
+function get(k){try{return localStorage.getItem(k)}catch{return null}}
+function saved(i){
+ try{const state=JSON.parse(get(i?'carrick.reality.sg.1':'carrick.reality.sz.1')??get(i?'carrick.sg.2':'carrick.city.journey.v1'))
+ return Number.isFinite(state?.car?.x)&&Number.isFinite(state?.car?.z)?state:null}catch{return null}
+}
+function select(i){
+ all('.choice small').forEach((el,j)=>{
+  const s=saved(j)
+  el.textContent=!s?'首次进入':s.car.parked?'已停放 · '+s.car.parked:'继续上次行程'
+ })
+ city=i
+ all('.art').forEach((e,j)=>e.classList.toggle('active',i===j))
+ all('.choice').forEach((e,j)=>e.setAttribute('aria-pressed',i===j))
+ $('#code').textContent=i?'SGP   /   01°17′ N   103°51′ E':'CHN   /   22°38′ N   114°04′ E'
+ $('h1').textContent=i?'新加坡':'深圳'
+ $('h2').textContent=i?'SINGAPORE':'SHENZHEN'
+ $('p').textContent=i?'滨海湾　·　圣淘沙　·　NUS　·　NTU　·　樟宜机场':'坂田　·　天安云谷　·　万科广场　·　旭景佳园'
+ $('.start span').textContent=saved(i)?'继续游戏':'进入城市'
+}
+function enter(i=city,search=''){
+ try{localStorage.setItem('carrick.reality.last',String(i))}catch{}
+ if(window.launchOffline){window.launchOffline(i,search);return}
+ const target=(i?'./singapore.html':'./bantian.html')+search
+ if(search)location.replace(target)
+ else location.href=target
+}
+function clock(){$('time').textContent=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Singapore',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())}
+clock();setInterval(clock,10000)
+select((get('carrick.reality.last')??get('carrick.last'))==='0'?0:1)
+all('.choice').forEach((b,i)=>{b.onclick=()=>select(i);b.ondblclick=()=>enter(i)})
+$('.start').onclick=()=>enter()
+addEventListener('keydown',e=>{if(e.repeat||window.inGame||e.altKey||e.metaKey||e.ctrlKey)return;if(['ArrowLeft','ArrowRight'].includes(e.key)){select(1-city);all('.choice')[city].focus();e.preventDefault()}if(e.key==='Enter'){e.preventDefault();const i=all('.choice').indexOf(e.target);if(i>=0&&city!==i)select(i);else enter()}})
+addEventListener('pageshow',()=>select((get('carrick.reality.last')??get('carrick.last'))==='0'?0:1))
+if(query.get('city')==='sg')enter(1,location.search)
+else if([...query.keys()].some(k=>['place','shop','test','approach','car','bus','map','store','taxi','cpu','time','view','city','model','stop','pedals'].includes(k)))enter(0,location.search)
+</script></body></html>

@@ -1,0 +1,293 @@
+import { flightAt } from './flights.ts'
+import * as T from 'three'
+import * as shader from './shaders.ts'
+import { Kit, signs } from './kit.ts'
+import { smooth, sin, cos, TAU, rand } from './math.ts'
+import { sea, waterGrid, coastTexture, vessels, reflectCamera } from './water.ts'
+const vec = (c: number) => new T.Vector3((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
+const uniform = <T>(value: T) => ({ value })
+const depth = (w: number, h: number) => new T.DepthTexture(w, h, T.UnsignedIntType)
+function noise() {
+  const data = new Uint8Array(256 * 256),
+    r = rand(299)
+  for (let i = 0; i < data.length; i++) data[i] = r() * 256
+  const t = new T.DataTexture(data, 256, 256, T.RedFormat)
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.needsUpdate = true
+  return t
+}
+export class Display {
+  r: T.WebGLRenderer
+  scene = new T.Scene()
+  cam = new T.PerspectiveCamera(39, 1, 0.16, 2100)
+  light = new T.OrthographicCamera(-600, 600, 510, -510, 1, 1540)
+  mirror = this.cam.clone()
+  shadow = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
+  target = new T.WebGLRenderTarget(1, 1, { depthTexture: depth(1, 1) })
+  glow = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  reflection = new T.WebGLRenderTarget(1, 1)
+  u = {
+    subject: uniform(new T.Vector4(0, 0, 0, 0)),
+    terrace: uniform(0),
+    roomCut: uniform(new T.Vector4()),
+    time: uniform(0),
+    hour: uniform(12),
+    day: uniform(1),
+    dusk: uniform(0),
+    rain: uniform(0),
+    wet: uniform(0),
+    sun: uniform(new T.Vector3()),
+    vista: uniform(0),
+    haze: uniform(vec(0xffeecc)),
+    topSky: uniform(vec(0x88dcfb)),
+    grain: uniform(noise()),
+    signs: uniform(signs()),
+    coast: uniform(coastTexture()),
+    traffic: uniform(vessels(0)),
+    jets: uniform([new T.Vector4(), new T.Vector4()]),
+    capture: uniform(0),
+    lightPV: uniform(new T.Matrix4()),
+    depthMap: uniform(this.shadow.depthTexture),
+    px: uniform(1 / 2048),
+    mirrorPV: uniform(new T.Matrix4()),
+    reflection: uniform(this.reflection.texture),
+    refl: uniform(1),
+  }
+  fx = {
+    src: uniform(this.target.texture),
+    zbuf: uniform(this.target.depthTexture),
+    blurred: uniform(this.glow.texture),
+    pixel: uniform(new T.Vector2()),
+    level: uniform(2),
+    street: uniform(0),
+    dof: uniform(1),
+    day: this.u.day,
+    focus: uniform(100),
+    nearClip: uniform(0.16),
+  }
+  mat = new T.ShaderMaterial({ vertexShader: shader.vert, fragmentShader: shader.frag, uniforms: this.u })
+  shadowMat = new T.MeshBasicMaterial({ colorWrite: false })
+  sky = new T.Mesh(
+    new T.SphereGeometry(10, 32, 16),
+    new T.ShaderMaterial({
+      uniforms: this.u,
+      vertexShader: shader.skyVert,
+      fragmentShader: shader.skyFrag,
+      side: T.BackSide,
+      depthWrite: false,
+    }),
+  )
+  water = new T.Mesh(
+    waterGrid(),
+    new T.ShaderMaterial({
+      uniforms: this.u,
+      vertexShader: shader.waterVert,
+      fragmentShader: shader.waterFrag,
+    }),
+  )
+  quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
+  ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  post = new T.ShaderMaterial({
+    uniforms: this.fx,
+    vertexShader: shader.passVert,
+    fragmentShader: shader.postFrag,
+  })
+  blur = new T.ShaderMaterial({
+    uniforms: this.fx,
+    vertexShader: shader.passVert,
+    fragmentShader: shader.blurFrag,
+  })
+  lastLight = -999
+  dirty = true
+  count = 0
+  calls = 0
+  triangles = 0
+  staticKits: Kit[] = []
+  mobile: Kit[] = []
+  lastReflection = -1
+  lastMirrorEye = new T.Vector3(1000, 0, 0)
+  lastMirrorQ = new T.Quaternion()
+  private restoreMoving: boolean[] = []
+  showMoving(on: boolean) {
+    this.mobile.forEach((k, i) => {
+      if (!on) this.restoreMoving[i] = k.root.visible
+      k.root.visible = on && this.restoreMoving[i]
+    })
+  }
+  weather = new T.Group()
+  level = 2
+  constructor(public canvas: HTMLCanvasElement) {
+    const r = (this.r = new T.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+      alpha: false,
+      preserveDrawingBuffer: false,
+    }))
+    r.info.autoReset = false
+    this.sky.frustumCulled = false
+    this.sky.renderOrder = 2
+    this.water.position.y = sea
+    this.water.renderOrder = 1
+    this.scene.add(this.water, this.sky, this.weather)
+    const d = this.shadow.depthTexture!
+    d.compareFunction = T.LessEqualCompare
+    d.minFilter = d.magFilter = T.LinearFilter
+    this.quad.frustumCulled = false
+  }
+  kit(moving = false, chunk = false) {
+    const k = new Kit(this.mat, moving, chunk)
+    this.scene.add(k.root)
+    if (!moving) this.staticKits.push(k)
+    else this.mobile.push(k)
+    return k
+  }
+  testing1080 = false
+  resize(level = this.level) {
+    this.level = level
+    const w = innerWidth,
+      h = innerHeight,
+      scale =
+        Math.min(
+          devicePixelRatio,
+          level === 2 ? 1.5 : 1,
+          Math.sqrt([1200000, 2500000, 4500000][level] / (w * h)),
+        ) * [0.84, 1, 1][level]
+    this.cam.aspect = this.testing1080 ? 16 / 9 : w / h
+    this.cam.updateProjectionMatrix()
+    this.r.setSize(
+      this.testing1080 ? 1920 : Math.floor(w * scale),
+      this.testing1080 ? 1080 : Math.floor(h * scale),
+      false,
+    )
+    const x = this.canvas.width,
+      y = this.canvas.height
+    this.target.samples = level === 2 ? 4 : 0
+    this.target.dispose()
+    this.target.setSize(x, y)
+    this.glow.setSize(Math.ceil(x / 4), Math.ceil(y / 4))
+    const res = level === 2 ? 0.54 : 0.39
+    this.reflection.setSize(Math.ceil(x * res), Math.ceil(y * res))
+    this.fx.pixel.value.set(1 / x, 1 / y)
+    this.fx.level.value = level
+    this.u.refl.value = level > 0 ? 1 : 0
+    const tex = [1024, 2048, 4096][level]
+    this.shadow.setSize(tex, tex)
+    this.u.px.value = 1 / tex
+    this.dirty = true
+    this.lastReflection = -1
+  }
+  draw(t: number, minutes: number, rain: number, wet: number, focus: number) {
+    const u = this.u,
+      r = this.r,
+      c = this.cam
+    r.info.reset()
+    const hr = minutes / 60,
+      angle = ((hr - 6) / 24) * TAU
+    const elev = sin(angle),
+      day = smooth((elev + 0.16) / 0.38),
+      dusk = Math.exp(-Math.pow((elev - 0.05) / 0.28, 2)) * (1 - rain * 0.83)
+    u.time.value = t
+    u.traffic.value = vessels(t)
+    for (let j = 0; j < 2; j++) {
+      const f = flightAt(t, j)
+      u.jets.value[j].set(f.x, f.z, f.y, f.yaw)
+    }
+    u.hour.value = hr
+    u.day.value = day
+    u.rain.value = rain
+    u.wet.value = wet
+    u.dusk.value = dusk
+    u.haze.value
+      .copy(vec(0x395584))
+      .lerp(vec(0xd9eff4), day)
+      .lerp(vec(0xffb172), dusk * 0.86)
+      .lerp(vec(day > 0.5 ? 0xb5cbd5 : 0x33476a), rain * 0.76)
+    u.topSky.value
+      .copy(vec(0x0e193d))
+      .lerp(vec(0x59b3e8), day)
+      .lerp(vec(0x766caa), dusk * 0.56)
+      .lerp(u.haze.value, rain * 0.65)
+    const sun = u.sun.value
+      .set(cos(angle), Math.max(0.18, elev * 1.4 + 0.22), 0.52 * sin(angle + 0.83) + 0.55)
+      .normalize()
+    this.fx.focus.value = focus
+    this.fx.nearClip.value = c.near
+    u.vista.value = focus
+    const enclosed = !!c.userData.closedRoom
+    if (!enclosed || this.dirty)
+      for (const kit of this.staticKits) kit.detail(c.position, [43, 87, 150][this.level])
+    const relight = this.dirty || Math.abs(minutes - this.lastLight) > (this.level === 2 ? 8 : 18)
+    if (relight) {
+      this.lastLight = minutes
+      this.dirty = false
+      const l = this.light
+      l.position.copy(sun).multiplyScalar(741)
+      l.position.x += 48
+      l.position.z -= 217
+      l.lookAt(48, 0, -217)
+      l.updateMatrixWorld()
+      u.lightPV.value.multiplyMatrices(l.projectionMatrix, l.matrixWorldInverse)
+      this.showMoving(false)
+      this.scene.overrideMaterial = this.shadowMat
+      this.sky.visible = this.water.visible = this.weather.visible = false
+      r.setRenderTarget(this.shadow)
+      r.render(this.scene, l)
+      this.sky.visible = this.water.visible = true
+      this.weather.visible = true
+      this.scene.overrideMaterial = null
+      this.showMoving(true)
+    }
+    c.updateMatrixWorld()
+    // The mirrored camera is reprojected between captures. It moves independently of the waves.
+    const move =
+      c.position.distanceToSquared(this.lastMirrorEye) > Math.max(0.08, focus * 0.004) ** 2 ||
+      1 - Math.abs(c.quaternion.dot(this.lastMirrorQ)) > 0.000007
+    if (
+      this.level > 0 &&
+      u.terrace.value < 1.5 &&
+      (this.lastReflection < 0 ||
+        relight ||
+        (move &&
+          (this.count % 4 === 0 ||
+            1 - Math.abs(c.quaternion.dot(this.lastMirrorQ)) > 0.0007 ||
+            c.position.distanceToSquared(this.lastMirrorEye) > 9)) ||
+        Math.abs(this.lastReflection - t) > 0.105)
+    ) {
+      this.lastMirrorEye.copy(c.position)
+      this.lastMirrorQ.copy(c.quaternion)
+      this.lastReflection = t
+      const m = this.mirror
+      u.mirrorPV.value.copy(reflectCamera(c, m))
+      u.capture.value = 1
+      this.water.visible = this.weather.visible = false
+      for (const kit of this.staticKits) kit.detail(c.position, 0)
+      r.setRenderTarget(this.reflection)
+      r.render(this.scene, m)
+      u.capture.value = 0
+      for (const kit of this.staticKits) kit.detail(c.position, [43, 87, 150][this.level])
+      this.water.visible = true
+      this.weather.visible = true
+    }
+    if (enclosed) for (const kit of this.staticKits) kit.root.visible = false
+    this.weather.visible = this.water.visible = !enclosed
+    r.setRenderTarget(this.target)
+    r.render(this.scene, c)
+    if (enclosed) for (const kit of this.staticKits) kit.root.visible = true
+    this.weather.visible = this.water.visible = true
+    if (this.level > 0) {
+      this.quad.material = this.blur
+      r.setRenderTarget(this.glow)
+      r.render(this.quad, this.ortho)
+    }
+    this.quad.material = this.post
+    r.setRenderTarget(null)
+    r.render(this.quad, this.ortho)
+    this.count++
+    this.calls = r.info.render.calls
+    this.triangles = r.info.render.triangles
+  }
+}

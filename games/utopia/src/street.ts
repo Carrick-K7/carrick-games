@@ -1,0 +1,470 @@
+import { isSite, precinctPath } from './quarters.ts'
+import { unit, unitCount, dwelling, homeSeat, entrance } from './units.ts'
+import { banks } from './valley.ts'
+import { farmOutline, beachOutline, trailGround, ridgeY } from './places.ts'
+import { lotAngle, near, nearest } from './curves.ts'
+import { wood } from './botany.ts'
+import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
+import { inside, east, west, edges, nodes, highway, len, sample, onBridge } from './map.ts'
+import { type Lot, size } from './city.ts'
+import { through, inJunction, arm, isSlip, lead } from './express.ts'
+import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
+import { local, street, room, depth, walkable } from './interiors.ts'
+import { fleet } from './fleet.ts'
+import { Kit, ink, iron } from './kit.ts'
+
+export type StreetMode = 'walk' | 'drive' | 'inside'
+const isGreen = (l: Lot) => l.kind === 'park' || l.kind === 'garden'
+const corners = nodes.filter((n) => n.fillet),
+  rotaries = nodes.filter((n) => n.rotary)
+function ground(p: Point) {
+  const h = trailGround(p)
+  if (h >= 0) return h + 0.048
+  if (p.x < -250 && p.z > -224) return 0.087
+  if (p.x > 50 && p.z > 82) return 0.057
+  let n = Infinity
+  for (const e of edges) {
+    if (through(e.a, e.b) && e.a.x !== e.b.x) continue
+    if (e.walkOnly || !near(p, e, 3.2)) continue
+    const q = nearest(p, e)
+    if ((e.a.fillet && q.d < 5.75) || (e.b.fillet && e.span - q.d < 5.75)) continue
+    n = Math.min(n, q.gap)
+  }
+  for (const j of corners) if (j.fillet && near(p, j.fillet, 3.2)) n = Math.min(n, nearest(p, j.fillet).gap)
+  if (rotaries.some((j) => dist(p, j.center) < 6.48)) n = 0
+  return highway(p.x, p.z) + (n < 3.03 ? 0.102 : 0.232)
+}
+export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
+  let wharf = false
+  for (const l of w.lots) {
+    if (Math.abs(p.x - l.x) > 28 || Math.abs(p.z - l.z) > 28 || !isSite(l.kind)) continue
+    const q = local(l, p)
+    if (Math.max(Math.abs(q.x), Math.abs(q.z)) < size(l) * 0.5) {
+      if (!precinctPath(l.kind, q.x, q.z)) return false
+      if (l.kind === 'marina' || l.kind === 'depot') wharf = true
+    }
+  }
+  const bridge = wharf || (p.x > 262 && p.x < 284 && p.z > -54 && p.z < 22) || onBridge(p)
+  if (trailGround(p) >= 0) return true
+  if (p.x < -134 && p.x > -251 && p.z < -66 && ridgeY(p.x, p.z) > 0.24) return false
+  if (
+    p.x > 50 &&
+    p.z > 82 &&
+    (Math.hypot(p.x - 79, p.z - 103) < 8.5 || (Math.abs(p.x - 115) < 15.56 && Math.abs(p.z - 102) < 11.5))
+  )
+    return false
+  if (
+    !bridge &&
+    !inside(p, east) &&
+    !inside(p, west) &&
+    !inside(p, farmOutline) &&
+    !inside(p, beachOutline) &&
+    !banks.some((b) => inside(p, b))
+  )
+    return false
+  if (rotaries.some((n) => dist(p, n.center) < 3.02)) return false
+  if (inJunction(p) && Math.abs(p.x + 60) > 3.96) return false
+  if (Math.abs(p.z + 136) < 3.22 && p.x > -118 && p.x < -2 && Math.abs(p.x + 60) > 3.74) return false
+  for (const l of w.lots) {
+    if (Math.abs(l.x - p.x) > size(l) * 0.71 + 0.12 || Math.abs(l.z - p.z) > size(l) * 0.71 + 0.12) continue
+    const q = local(l, p)
+    if (isSite(l.kind)) continue
+    if (isGreen(l)) {
+      if (
+        l.kind === 'garden' &&
+        Math.hypot(q.x + 0.61, q.z * 1.2) < 6.01 &&
+        Math.abs(q.x - 1.24 - q.z * 0.4) > 0.68
+      )
+        return false
+      if (l.kind === 'park' && Math.hypot(q.x, q.z) < 1.74) return false
+      continue
+    }
+    if (room(l) && dwelling(l)) {
+      let door = false
+      for (let i = 0; i < unitCount(l); i++) {
+        const e = entrance(l, i)
+        if (q.z > e.z + 0.11 && Math.abs(q.x - e.x) < 0.61) door = true
+      }
+      if (door) continue
+    } else if (room(l) && q.z > depth(l) + 0.13 && Math.abs(q.x) < 0.81) continue
+    const side = size(l) * 0.48
+    if (Math.abs(q.x) < side && Math.abs(q.z) < side) return false
+  }
+  const y = ground(p)
+  if (obstacles.hit(p, y)) return false
+  for (const c of w.cars) {
+    if (Math.abs(c.x - p.x) > 3 || Math.abs(c.z - p.z) > 3 || Math.abs(c.y - y) > 1.3) continue
+    const dx = p.x - c.x,
+      dz = p.z - c.z
+    if (
+      Math.abs(dx * cos(c.a) - dz * sin(c.a)) < fleet[c.kind][1] / 2 + 0.2 &&
+      Math.abs(dx * sin(c.a) + dz * cos(c.a)) < 0.83
+    )
+      return false
+  }
+  return true
+}
+// Store only solid objects at pedestrian height, once per map. Nearby poles,
+// rails, station halls and tree trunks use their oriented footprint.
+export class BlockGrid {
+  cells = new Map<number, number[][]>()
+  constructor(k?: Kit) {
+    if (!k) return
+    for (const b of k.buckets.values()) {
+      if (!['b', 'c', 'round', wood].includes(b.kind)) continue
+      for (let j = 0; j < b.mat.length; j += 16) {
+        const m = b.mat,
+          x = m[j + 12],
+          y = m[j + 13],
+          z = m[j + 14],
+          w = Math.hypot(m[j], m[j + 2]),
+          d = Math.hypot(m[j + 8], m[j + 10]),
+          h = Math.abs(m[j + 5])
+        if (
+          y + h / 2 < 0.43 ||
+          y - h / 2 > 3.34 ||
+          h < 0.31 ||
+          w < 0.01 ||
+          Math.max(w, d) > 19 ||
+          Math.min(w, d) > 9
+        )
+          continue
+        if (Math.abs(y - 0.35) < 0.005 && w > 1) continue
+        const s = [x, z, y, h / 2, w / 2 + 0.15, d / 2 + 0.15, m[j] / w, m[j + 2] / w]
+        const r = Math.hypot(w, d) / 2 + 0.2
+        for (let u = Math.floor((x - r) / 4); u <= Math.floor((x + r) / 4); u++)
+          for (let v = Math.floor((z - r) / 4); v <= Math.floor((z + r) / 4); v++) {
+            const key = u + 500 * v
+            if (!this.cells.has(key)) this.cells.set(key, [])
+            this.cells.get(key)!.push(s)
+          }
+      }
+    }
+  }
+  hit(p: Point, y: number) {
+    const v = this.cells.get(Math.floor(p.x / 4) + 500 * Math.floor(p.z / 4))
+    if (!v) return false
+    return v.some(
+      ([x, z, h, r, w, d, c, s]) =>
+        h - r < y + 0.98 &&
+        h + r > y + 0.24 &&
+        Math.abs((p.x - x) * c + (p.z - z) * s) < w &&
+        Math.abs((p.z - z) * c - (p.x - x) * s) < d,
+    )
+  }
+}
+export class Street {
+  mode: StreetMode = 'walk'
+  x = 0
+  z = 0
+  y = 1.12
+  yaw = 0
+  pitch = 0.035
+  glance = 0
+  sitting = false
+  steps = 0
+  nearby: Lot | null = null
+  unit = 0
+  hall = false
+  terminal() {
+    this.w.rooms.player = null
+    this.w.mount(null)
+    this.w.walker = null
+    this.car = null
+    this.sitting = false
+    this.building = this.nearby = null
+    this.mode = 'inside'
+    this.hall = true
+    this.x = 288.2
+    this.y = 5.61
+    this.z = -15.9
+    this.pitch = 0.029
+    this.yaw = -pi / 2
+  }
+  upstairs = false
+  building: Lot | null = null
+  car: Car | null = null
+  constructor(
+    public w: Simulation,
+    public blocks: BlockGrid,
+  ) {}
+  walk(origin: Point) {
+    this.hall = false
+    this.w.rooms.player = null
+    this.w.mount(null)
+    this.car = null
+    this.sitting = false
+    this.mode = 'walk'
+    this.building = null
+    let best = Infinity
+    const zone = this.w.lots.find((l) => isSite(l.kind) && dist(origin, l) < size(l) * 0.57)
+    if (zone && canWalk(origin, this.w, this.blocks)) {
+      this.x = origin.x
+      this.z = origin.z
+      this.yaw = lotAngle(zone)
+      best = 0
+    } else if (inside(origin, farmOutline) || inside(origin, beachOutline) || trailGround(origin) >= 0) {
+      const start = canWalk(origin, this.w, this.blocks)
+        ? origin
+        : origin.x < 0
+          ? { x: -310, z: 0 }
+          : { x: 95, z: 94 }
+      this.x = start.x
+      this.z = start.z
+      this.yaw = 0
+      best = 0
+    }
+    if (best > 0)
+      for (const e of edges) {
+        if (through(e.a, e.b)) continue
+        for (const i of [0.25, 0.36, 0.55, 0.73])
+          for (const j of [-1, 1]) {
+            const { x, z, a: angle } = sample(e.a, e.b, e.span * i, j * 3.88)
+            const d = dist(origin, { x, z })
+            if (d >= best || !canWalk({ x, z }, this.w, this.blocks)) continue
+            best = d
+            this.x = x
+            this.z = z
+            this.yaw = angle - pi / 2
+          }
+      }
+    this.pitch = 0.018
+    this.y = ground(this) + 0.891
+    this.w.walker = this
+    this.scan()
+  }
+  arrive(l: Lot, index = 0) {
+    if (!room(l)) return
+    this.w.mount(null)
+    this.w.walker = null
+    this.car = null
+    this.mode = 'inside'
+    this.sitting = false
+    this.hall = false
+    this.building = l
+    this.nearby = null
+    this.upstairs = false
+    this.unit = index % unitCount(l)
+    this.w.rooms.player = { l, seat: -1, unit: this.unit }
+    this.w.rooms.message = ''
+    const e = entrance(l, this.unit)
+    Object.assign(this, street(l, e.x, e.z - 0.52))
+    this.yaw = lotAngle(l) + (dwelling(l) ? -0.24 * unit(l, this.unit).mirror : 0.148)
+    this.pitch = 0.087
+    this.y = dwelling(l) ? 1.109 : 1.18
+  }
+  leave() {
+    const l = this.building
+    if (!l) return
+    this.sitting = false
+    const e = entrance(l, this.unit)
+    this.w.rooms.player = null
+    this.w.rooms.message = ''
+    const p = street(l, e.x, e.z + 0.58)
+    if (!canWalk(p, this.w, this.blocks)) this.walk(p)
+    else {
+      Object.assign(this, p)
+      this.mode = 'walk'
+      this.w.walker = this
+      this.building = null
+      this.y = ground(this) + 0.89
+      this.yaw = lotAngle(l) + pi
+      this.pitch = 0.014
+      this.scan()
+    }
+  }
+  stairs() {
+    const l = this.building
+    if (!l || !dwelling(l)) return
+    const u = unit(l, this.unit)
+    if (this.sitting) this.sit()
+    this.upstairs = !this.upstairs
+    Object.assign(this, street(l, u.x, u.front - (this.upstairs ? 1.14 : 1.21)))
+    this.y = this.upstairs ? 2.964 : 1.105
+    this.yaw = lotAngle(l)
+    this.pitch = 0.116
+    this.w.rooms.message = ''
+  }
+  sit() {
+    const l = this.building!
+    const player = this.w.rooms.player!
+    const seat = this.w.rooms.free(l, this.unit)
+    if (!this.sitting && seat < 0) {
+      this.w.rooms.message = '暂时满座，请稍候'
+      return
+    }
+    this.sitting = !this.sitting
+    player.seat = this.sitting ? seat : -1
+    if (dwelling(l)) {
+      this.upstairs = false
+      const a = unit(l, this.unit),
+        h = homeSeat(l, this.unit, seat)
+      Object.assign(this, street(l, this.sitting ? h.x : a.x, this.sitting ? h.z : a.front - 1.25))
+      this.y = this.sitting ? 0.941 : 1.097
+      this.yaw = lotAngle(l) + (this.sitting ? h.a - pi / 2 : 0)
+      this.pitch = 0.14
+      return
+    }
+    const x = l.kind === 'library' ? [-4.41, -2.16, 2.16, 4.41][seat] : seat === 0 ? -1.77 : 1.77
+    Object.assign(this, street(l, this.sitting ? x : 0, depth(l) - (this.sitting ? 1.53 : 1.79)))
+    this.y = this.sitting ? 0.973 : 1.098
+    this.yaw = lotAngle(l) + pi
+    this.pitch = this.sitting ? 0.126 : 0.023
+  }
+  scan() {
+    this.nearby = null
+    let best = 3.55
+    for (const l of this.w.lots)
+      if (room(l)) {
+        if (Math.abs(l.x - this.x) > 12 || Math.abs(l.z - this.z) > 12) continue
+        for (let j = 0; j < unitCount(l); j++) {
+          const e = entrance(l, j),
+            d = dist(street(l, e.x, e.z + 0.23), this),
+            q = local(l, this)
+          if (d < best && q.z > e.z - 0.3) {
+            this.nearby = l
+            this.unit = j
+            best = d
+          }
+        }
+      }
+  }
+  drive(c: Car) {
+    this.sitting = false
+    this.nearby = this.building = null
+    this.hall = false
+    this.car = c
+    this.mode = 'drive'
+    this.w.walker = null
+    this.w.mount(c)
+    this.pitch = 0.027
+    this.glance = 0
+    this.step(0, new Set())
+  }
+  look(dx: number, dy: number) {
+    if (this.car) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
+    else this.yaw -= dx * 0.0048
+    this.pitch = clamp(this.pitch + dy * 0.0043, -0.98, 1.05)
+  }
+  before(keys: Set<string>) {
+    this.w.throttle = keys.has('KeyS') ? -1 : keys.has('KeyW') ? 1 : 0
+    if (this.w.throttle) this.w.cruise = false
+  }
+  step(dt: number, keys: Set<string>) {
+    if (this.car) {
+      const c = this.car,
+        bus = [2, 11, 13].includes(c.kind)
+      this.glance *= Math.exp(-dt * 2)
+      this.yaw = c.a - pi / 2 + this.glance
+      const length = fleet[c.kind][1],
+        nose = bus ? length * 0.5 - 0.38 : c.kind === 3 || c.kind === 10 ? 0.825 : 0.124
+      this.x = c.x + nose * cos(c.a) - 0.169 * sin(c.a)
+      this.z = c.z - nose * sin(c.a) - 0.169 * cos(c.a)
+      this.y = c.y + (bus ? 1.19 : 0.858) + nose * Math.sin(c.slope)
+      return
+    }
+    if (this.sitting) return
+    const key = (s: string) => Number(keys.has(s))
+    const v = key('KeyW') - key('KeyS'),
+      u = key('KeyD') - key('KeyA')
+    this.yaw += dt * 1.91 * (key('ArrowLeft') - key('ArrowRight'))
+    if (!(u || v)) return
+    const amount =
+      (dt * (this.building ? 1.04 : keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3.67 : 1.84)) /
+      Math.hypot(u, v)
+    const count = Math.max(1, Math.ceil(amount / 0.091))
+    const dx = ((u * cos(this.yaw) - v * sin(this.yaw)) * amount) / count,
+      dz = ((-u * sin(this.yaw) - v * cos(this.yaw)) * amount) / count
+    const test = (x: number, z: number) => {
+      if (this.hall) {
+        const d = Math.abs(z + 16)
+        if (x < 284.56 || x > 300.7 || d > 11.45) return false
+        if (
+          (d > 1.54 && Math.abs(x - 290.19) < 0.927) ||
+          (d > 3.14 && d < 10.68 && (Math.abs(x - 294.62) < 0.63 || Math.abs(x - 297.675) < 0.63))
+        )
+          return false
+        if (Math.abs(x - 299.05) < 0.73 && Math.abs(d - 0.95) < 0.42) return false
+        if (Math.abs(d - 4) < 0.69 && (Math.abs(x - 286.96) < 0.7 || Math.abs(x - 299.48) < 0.7)) return false
+        return true
+      }
+      if (this.building) {
+        const q = local(this.building, { x, z })
+        return walkable(this.building, q.x, q.z, this.unit, this.upstairs)
+      }
+      return canWalk({ x, z }, this.w, this.blocks)
+    }
+    for (let n = 0; n < count; n++) {
+      if (test(this.x + dx, this.z)) this.x += dx
+      if (test(this.x, this.z + dz)) this.z += dz
+    }
+    this.steps += amount * 7.8
+    if (this.hall) return
+    if (!this.building) {
+      this.y = lerp(this.y, ground(this) + 0.89 + 0.016 * sin(this.steps), 1 - Math.exp(-dt * 27))
+      this.scan()
+    }
+  }
+  close() {
+    this.w.rooms.player = null
+    this.w.walker = null
+    this.w.mount(null)
+  }
+  get roadName() {
+    const c = this.car
+    if (!c) return ''
+    if (c.turn >= 0) return '通过路口'
+    if (onExpress(c) && c.run < lead - 1)
+      return (isSlip(c.from, c.to) ? '已选匝道' : '直行') + ' · D 匝道  ↑ 直行'
+    if (onExpress(c) && c.run < len(c.from, c.to) - 20)
+      return isSlip(c.from, c.to) ? '青岚立交 · 匝道' : '青岚立交 · 主线'
+    const can = choices(c)
+    const arrow = (id: keyof typeof can, label: string) =>
+      can[id] ? (can[id] === c.next ? '【' + label + '】' : label) : ''
+    return [
+      arrow('left', 'A 左'),
+      arrow('straight', '↑ 直'),
+      arrow('right', 'D 右'),
+      arm(c.to) >= 0 ? arrow('ramp', 'R 匝道') : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+}
+export function cabin(k: Kit, s: Street) {
+  const c = s.car!
+  k.at(s.x, s.y, s.z, c.a).grade(c.slope)
+  const wheel = 0x243441,
+    tint = 0x4a5a69
+  k.add('round', 0.57, -0.428, 0.156, 0.69, 0.25, 1.36, ink)
+  k.box(0.55, -0.297, 0.16, 0.39, 0.024, 1.32, tint)
+  k.box(0.395, -0.323, 0.156, 0.035, 0.026, 1.26, 0xc3d1c4)
+  k.add('round', 1.056, -0.335, 0.16, 0.608, 0.086, 1.197, c.color)
+  k.box(0.481, -0.227, -0.027, 0.205, 0.104, 0.381, wheel)
+  // The dash gauge follows simulated speed. Two trim strips frame the vents.
+  k.box(0.376, -0.214, -0.025, 0.008, 0.068, 0.304, 0x14242e)
+  for (let n = 0; n < 15; n++) {
+    const on = n < Math.round(c.speed * 1.25)
+    const lit = on ? (n >= 11 ? 0xffac58 : 0x5bd7ce) : 0x37485a
+    k.box(0.369, -0.213, 0.018 * (n - 8), 0.008, n % 5 ? 0.018 : 0.032, 0.011, lit, on ? 3 : 0)
+  }
+  for (const z of [-0.328, 0.314, 0.575]) {
+    k.add('round', 0.322, -0.321, z, 0.07, 0.052, 0.174, 0x1a2730)
+    for (let n = 0; n < 4; n++) k.box(0.284, -0.332 + 0.008 * n, z, 0.01, 0.003, 0.141, iron)
+  }
+  k.box(0.394, -0.262, 0.426, 0.024, 0.146, 0.213, ink)
+  k.box(0.38, -0.257, 0.426, 0.01, 0.125, 0.195, 0x17313a)
+  k.box(0.371, -0.259, 0.426, 0.009, 0.014, 0.157, 0x418695, 9)
+  for (let i = 0; i < 3; i++) k.box(0.368, -0.274, 0.37 + i * 0.052, 0.008, 0.078, 0.009, 0x34545f)
+  k.box(0.36, -0.226, 0.423, 0.006, 0.041, 0.009, 0x88dad3, 9)
+  k.add('ring', 0.38, -0.266, 0, 0.314, 0.314, 1.34, wheel, 0, pi / 2, -0.23)
+  k.add('c', 0.38, -0.266, 0, 0.104, 0.069, 0.11, wheel, 0, 0, 0, pi / 2)
+  k.box(0.38, -0.264, 0, 0.036, 0.053, 0.28, wheel)
+  for (let j of [-1, 1]) {
+    const z = 0.15 + j * 0.633
+    k.rod(0.71, -0.352, z, 0.354, 0.396, z, 0.069, wheel, 0, 'b')
+    k.add('round', 0.643, -0.192, z + j * 0.129, 0.086, 0.098, 0.171, wheel)
+    k.box(0.596, -0.19, z + j * 0.129, 0.008, 0.074, 0.145, 0x9bbdcc)
+    k.box(0.59, -0.212, z + j * 0.129, 0.004, 0.029, 0.145, 0x61858e)
+  }
+}

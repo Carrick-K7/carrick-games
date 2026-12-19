@@ -1,0 +1,93 @@
+name: Independent app checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Compare with this commit
+        default: "HEAD^"
+        required: true
+permissions:
+  contents: read
+
+env:
+  CG_BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.1
+      - run: npm run test:release
+      - id: plan
+        run: node scripts/plan.mjs "$CG_BASE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-check-plan-${{ github.run_attempt }}
+          path: .ci/apps.json
+          include-hidden-files: true
+          if-no-files-found: error
+  app:
+    needs: plan
+    if: needs.plan.outputs.targets != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.targets) }}
+    concurrency:
+      group: app-check-${{ github.ref }}-${{ matrix.app }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-check-plan-${{ github.run_attempt }}
+          path: .ci
+      - run: npm run install:app -- "$TARGET"
+      - name: Install browser engines
+        run: |
+          engines=(chromium)
+          if [[ "$TARGET" == villa ]]; then engines+=(webkit); fi
+          npx --no-install playwright install --with-deps "${engines[@]}"
+      - run: node scripts/verify-app.mjs "$TARGET"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-check-${{ matrix.app }}-${{ github.run_attempt }}
+          path: .ci/${{ matrix.app }}.receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+  integration:
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.1
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:integration

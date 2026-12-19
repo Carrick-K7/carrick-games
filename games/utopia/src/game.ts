@@ -1,0 +1,607 @@
+import { isSite } from './quarters.ts'
+import { landmark } from './city.ts'
+import { arena, carousel } from './rides.ts'
+import { toGrid, project, zoneYaw, lotAngle } from './curves.ts'
+import { isCoffee, titleOf, design } from './designs.ts'
+import { type Zone } from './city.ts'
+import { zoneLot } from './growth.ts'
+import { BlockGrid } from './street.ts'
+import { Display } from './renderer.ts'
+import { CameraRig, isLot, type Target } from './camera.ts'
+import { Soundscape } from './audio.ts'
+import { landscape } from './landscape.ts'
+import { building } from './architecture.ts'
+import { Simulation, type Person } from './simulation.ts'
+import { move } from './motion.ts'
+import { atmosphere } from './atmosphere.ts'
+import { Kit } from './kit.ts'
+import { available, check, makeLot, size, plans, type Lot, type Kind } from './city.ts'
+import { snapshot, read, write, fresh, type State } from './save.ts'
+export type Tool = 'browse' | 'build' | 'move' | 'remove'
+const qa = new URLSearchParams(location.search).has('qa')
+function localStorageSafe(report: string) {
+  try {
+    localStorage.setItem('carrick.tiny.perf', report)
+  } catch {}
+}
+export class Game {
+  display: Display
+  camera: CameraRig
+  sound = new Soundscape()
+  world: Simulation
+  zone: Zone | null = null
+  evolving: Kit
+  growthRevision = 0
+  scene: Kit
+  dynamic: Kit
+  preview: Kit
+  light: (w: Simulation) => void
+  tool: Tool = 'browse'
+  selected: Target | null = null
+  kind: Kind | null = null
+  moving: Lot | null = null
+  turn = 0
+  pads: { x: number; z: number }[] = []
+  padId = 0
+  ghost: Lot | null = null
+  reason = ''
+  stars = new Set<number>()
+  prev: Lot[][] = []
+  next: Lot[][] = []
+  lastX = -1
+  lastY = 0
+  stamp = 0
+  needsSave = false
+  autoOk = true
+  // A fixed-size local sample, measured from browser frame presentation timestamps.
+  bench: number[] = []
+  timing = false
+  benchmarkElapsed = 0
+  report = ''
+  tourBench?: { step: number; quality: number; speed: number; wait: number; results: string[]; dof: number }
+  startTourBench() {
+    if (this.tourBench) return
+    this.mode('browse')
+    const d = this.display
+    this.timing = false
+    this.tourBench = {
+      step: 0,
+      quality: d.level,
+      speed: this.world.speed,
+      wait: 1,
+      results: [],
+      dof: d.fx.dof.value,
+    }
+    d.testing1080 = true
+    this.canvas.style.objectFit = 'contain'
+    d.fx.dof.value = 1
+    d.resize(2)
+    this.world.speed = 1
+    this.benchView()
+  }
+  benchView() {
+    const test = this.tourBench!,
+      n = test.step
+    this.bench = []
+    test.wait = 1
+    this.benchmarkElapsed = 0
+    const cafe = this.world.lots.find(isCoffee)
+    if (n === 0) this.camera.reset()
+    if (n === 1) this.camera.fly(22)
+    if (n === 2) {
+      if (cafe) this.camera.explore(this.world).arrive(cafe)
+      else this.camera.explore(this.world).terminal()
+    }
+    if (n === 3) this.camera.fly(5)
+    this.camera.update(0, this.world, true)
+    this.change()
+    this.notify(
+      '1080p 高画质 · ' +
+        (n + 1) +
+        '/4 · ' +
+        ['海湾', '鸟瞰', cafe ? '咖啡馆' : '航站楼', '空港'][n] +
+        ' · Esc 停止',
+      5600,
+    )
+  }
+  endTourBench(complete = false) {
+    const test = this.tourBench
+    if (!test) return
+    this.tourBench = undefined
+    this.world.speed = test.speed
+    this.display.testing1080 = false
+    this.canvas.style.objectFit = ''
+    this.display.fx.dof.value = test.dof
+    this.display.resize(test.quality)
+    this.camera.reset()
+    this.bench = []
+    this.benchmarkElapsed = 0
+    this.change()
+    if (complete) {
+      this.report = '1920×1080 高画质 · 平均 FPS / 1% 低帧 / P95 帧耗时　' + test.results.join('　')
+      localStorageSafe(this.report)
+      this.notify('巡测完成 · 在设置的性能栏查看四个机位的结果', 5200)
+    } else this.notify('巡测已停止')
+  }
+  startBench() {
+    this.bench = []
+    this.timing = true
+    this.benchmarkElapsed = 0
+    this.report = ''
+  }
+  record(dt: number) {
+    const test = this.tourBench
+    if ((!this.timing && !test) || dt <= 0) return
+    if (test && (test.wait -= dt) > 0) return
+    this.benchmarkElapsed += dt
+    this.bench.push(dt)
+    if (this.benchmarkElapsed >= (test ? 5 : 15)) {
+      const sorted = this.bench.slice().sort((a, b) => a - b)
+      const low = sorted.slice(-Math.ceil(0.01 * sorted.length))
+      const mean = sorted.length / this.benchmarkElapsed,
+        bottom = low.length / low.reduce((s, d) => s + d, 0)
+      const pct = (q: number) => (1000 * sorted[Math.ceil(q * sorted.length) - 1]).toFixed(2)
+      if (test) {
+        const name = ['海湾', '鸟瞰', this.world.lots.some(isCoffee) ? '咖啡馆' : '航站楼', '空港'][test.step]
+        test.results.push(
+          name + ' ' + mean.toFixed(1) + ' / ' + bottom.toFixed(1) + ' / ' + pct(0.95) + ' ms',
+        )
+        if (++test.step === 4) this.endTourBench(true)
+        else this.benchView()
+        return
+      }
+      const size = this.canvas.width + '×' + this.canvas.height
+      this.report =
+        size +
+        ' · ' +
+        ['流畅', '均衡', '高画质'][this.display.level] +
+        ' · 平均 ' +
+        mean.toFixed(1) +
+        ' FPS · 1% 低帧 ' +
+        bottom.toFixed(1) +
+        ' FPS · P95 ' +
+        pct(0.95) +
+        ' ms · P99 ' +
+        pct(0.99) +
+        ' ms'
+      localStorageSafe(this.report)
+      this.notify(this.report, 8500)
+      this.timing = false
+    }
+  }
+  fps = 0
+  frames = 0
+  elapsed = 0
+  first = 0
+  qualityHint = false
+  gpuName = ''
+  change = () => {}
+  tick = () => {}
+  notify: (s: string, ms?: number) => void = () => {}
+  escape = () => {}
+  constructor(public canvas: HTMLCanvasElement) {
+    const d = (this.display = new Display(canvas))
+    this.camera = new CameraRig(d.cam)
+    const s = read() || fresh()
+    const gl = d.r.getContext(),
+      ext = gl.getExtension('WEBGL_debug_renderer_info')
+    try {
+      this.report = localStorage.getItem('carrick.tiny.perf') || ''
+    } catch {}
+    this.gpuName = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'WebGL 2'
+    this.qualityHint = !!(
+      ext && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+    )
+    if (this.qualityHint && !qa && !s.stamp) s.quality = 0
+    if (qa) s.quality = new URLSearchParams(location.search).get('quality') === '2' ? 2 : 1
+    d.resize(s.quality)
+    d.fx.dof.value = Number(s.dof)
+    this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
+    this.world.minutes = s.time
+    this.world.locked = s.locked
+    this.world.weather = s.weather
+    this.world.growth = s.growth
+    Object.assign(this.world.rooms.pocket, s.pocket)
+    this.world.trip.restore(this.world, s.away)
+    this.stars = new Set(s.favorites)
+    const map = d.kit(false, true)
+    landscape(map)
+    this.camera.blocks = new BlockGrid(map)
+    this.evolving = d.kit(false, true)
+    this.light = atmosphere(d, map)
+    this.scene = d.kit(false, true)
+    this.dynamic = d.kit(true)
+    this.preview = d.kit(true)
+    this.rebuild()
+    this.camera.update(0, this.world, true)
+  }
+  state() {
+    return snapshot(
+      this.world,
+      this.stars,
+      this.tourBench?.quality ?? this.display.level,
+      !!(this.tourBench?.dof ?? this.display.fx.dof.value),
+    )
+  }
+  save(slot = 'auto') {
+    const ok = write(this.state(), slot)
+    if (slot === 'auto') {
+      this.autoOk = ok
+      this.needsSave = false
+    }
+    return ok
+  }
+  load(s: State) {
+    this.zone = null
+    this.growthRevision = 0
+    this.ghost = null
+    this.tool = 'browse'
+    this.selected = this.kind = this.moving = null
+    this.prev = []
+    this.next = []
+    this.stars = new Set(s.favorites)
+    this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
+    this.world.minutes = s.time
+    this.world.locked = s.locked
+    this.world.weather = s.weather
+    this.world.growth = s.growth
+    Object.assign(this.world.rooms.pocket, s.pocket)
+    this.world.trip.restore(this.world, s.away)
+    if (s.quality !== this.display.level) this.display.resize(s.quality)
+    this.display.fx.dof.value = Number(s.dof)
+    this.camera.reset()
+    this.rebuild()
+    this.save()
+    this.change()
+  }
+  rebuild() {
+    const k = this.scene
+    k.reset()
+    for (const lot of this.world.lots) if (!lot.growth && lot.id !== this.moving?.id) building(k, lot)
+    k.flush()
+    this.rebuildGrowth()
+  }
+  rebuildGrowth() {
+    this.growthRevision = this.world.revision
+    const k = this.evolving
+    k.reset()
+    for (const lot of this.world.lots) if (lot.growth && lot.id !== this.moving?.id) building(k, lot)
+    k.flush()
+    this.display.dirty = true
+    this.needsSave = true
+  }
+  commit(lots: Lot[], record = true) {
+    if (record) {
+      this.prev.push(this.world.lots)
+      if (this.prev.length > 80) this.prev.shift()
+      this.next = []
+    }
+    this.selected = this.moving = null
+    this.world.connect(lots)
+    this.rebuild()
+    this.save()
+    this.change()
+  }
+  undo(redo = false) {
+    const before = redo ? this.next : this.prev,
+      after = redo ? this.prev : this.next
+    if (!before.length) return
+    after.push(this.world.lots)
+    this.commit(before.pop()!, false)
+    this.notify(redo ? '已重做' : '已撤销')
+  }
+  mode(tool: Tool, keep?: Lot) {
+    if (this.camera.street || this.camera.activity) this.camera.stop()
+    if (this.camera.seat) this.camera.reset()
+    else if (this.camera.tour || this.camera.airwatch || this.camera.following) this.camera.stop()
+    const rebuild = this.moving || keep
+    this.selected = null
+    this.kind = null
+    this.zone = null
+    this.moving = keep || null
+    this.turn = keep?.turn || 0
+    this.tool = tool
+    if (rebuild) this.rebuild()
+    if (tool !== 'browse') {
+      this.camera.goal.y = 1
+      this.camera.goal.pitch = Math.max(0.85, this.camera.goal.pitch)
+    }
+    this.change()
+  }
+  follow(item: Target) {
+    this.mode('browse')
+    this.selected = item
+    this.camera.focus(item)
+    if (isLot(item)) this.camera.frameLot(item, this.world.lots)
+    this.change()
+  }
+  rotate() {
+    const target =
+      this.moving?.kind || this.kind || (this.selected && isLot(this.selected) ? this.selected.kind : '')
+    if (target && isSite(target)) {
+      this.notify('片区沿专属地块和出入口布置')
+      return
+    }
+    if (this.moving || this.kind) {
+      this.turn = (this.turn + 1) % 4
+      this.updateGhost()
+      this.change()
+    } else if (this.selected && isLot(this.selected)) {
+      const lot = this.selected,
+        updated = { ...lot, turn: (lot.turn + 1) % 4 }
+      this.commit(this.world.lots.map((l) => (l === lot ? updated : l)))
+      this.selected = updated
+      this.change()
+    }
+  }
+  hints() {
+    const kind = this.moving?.kind || this.kind
+    this.pads = kind ? available(kind, this.world.lots, this.moving?.id) : []
+    this.padId = 0
+  }
+  findPad() {
+    if (!this.pads.length) {
+      this.notify('暂无合适空地，可移动或拆除现有建筑')
+      return
+    }
+    const p = this.pads[this.padId++ % this.pads.length]
+    Object.assign(this.camera.goal, { x: p.x, y: 0, z: p.z + 2, pitch: 1.04, d: 56, yaw: 0.24 })
+  }
+  updateGhost() {
+    const l = this.moving,
+      kind = l?.kind || this.kind
+    this.ghost = null
+    this.reason = ''
+    if (!kind || this.lastX < 0) return
+    const p = this.camera.ground(this.lastX, this.lastY)
+    if (!p) return
+    const lots = this.world.lots
+    if (isSite(kind)) {
+      const site = landmark(kind)
+      if (Math.hypot(site.x - p.x, site.z - p.z) > size(site) * 0.85) return
+      this.ghost = { ...site, id: Math.max(0, ...lots.map((l) => l.id)) + 1 }
+      this.reason = check(this.ghost, lots)
+      return
+    }
+    const g = toGrid(p)
+    let x = Math.round(g.x * 2) * 0.5,
+      z = Math.round(g.z * 2) * 0.5
+    const grid = (t: number, start: number) => {
+      const data = [15]
+      if (plans[kind][1] < 10) data.unshift(10.25, 19.75)
+      const s = start + Math.floor((t - start) / 30) * 30
+      for (let a of data)
+        if (Math.abs(s + a - t) < (a === 15 && plans[kind][1] >= 10 ? 5 : 1.85)) return s + a
+      return t
+    }
+    if (z > -224 && (x < 1 || x > 38)) {
+      x = grid(x, x < 1 ? -120 : 69)
+      z = grid(z, -76)
+    }
+    if (zoneYaw(p) && z >= -90) return
+    ;({ x, z } = project({ x, z }))
+    for (let pad of this.pads)
+      if (Math.abs(p.x - pad.x) < plans[kind][1] * 0.55 && Math.abs(p.z - pad.z) < plans[kind][1] * 0.55) {
+        x = pad.x
+        z = pad.z
+        break
+      }
+    this.ghost = l
+      ? { ...l, axis: undefined, x, z, turn: this.turn }
+      : makeLot(kind, x, z, Math.max(0, ...lots.map((l) => l.id)) + 1, this.turn)
+    this.reason = check(this.ghost, lots)
+    if (this.zone && !l) this.ghost = zoneLot(this.zone, x, z, this.ghost.id, this.turn)
+    if (!l && this.ghost.kind === 'shop') {
+      const occupied = lots.some((b) => b.kind === 'shop' && design(b) === 0)
+      this.ghost.design = occupied ? design(this.ghost) || 1 : 0
+    }
+    if (
+      !this.reason &&
+      z > -224 &&
+      ((x > 5 && x < 12) || x < -124 || (x > 133 && !zoneYaw(this.ghost)) || (z < -80 && z > -90) || z > 49)
+    )
+      this.reason = '此处为滨水或铁路绿化带'
+  }
+  click(x: number, y: number) {
+    if (this.camera.activity) {
+      const a = this.camera.activity,
+        p = this.camera.ground(x, y)
+      if (a.mode === 'bumper' && p)
+        a.target = { x: Math.max(102.3, Math.min(127.7, p.x)), z: Math.max(93.8, Math.min(110.2, p.z)) }
+      return
+    }
+    this.lastX = x
+    this.lastY = y
+    this.updateGhost()
+    if (this.camera.seat) {
+      this.camera.reset()
+      this.change()
+      return
+    }
+    if (this.camera.tour || this.camera.airwatch) this.camera.stop()
+    if (this.ghost) {
+      if (this.reason) {
+        this.notify(this.reason)
+        return
+      }
+      const l = this.ghost
+      if (this.moving) {
+        this.commit(this.world.lots.map((a) => (a.id === l.id ? l : a)))
+        this.notify('已移至新址')
+      } else {
+        this.commit([...this.world.lots, l])
+        this.hints()
+        this.notify(l.growth ? '已划定地块，点击查看开发进度' : '已建成' + titleOf(l))
+      }
+      return
+    }
+    const obj = this.camera.pick(x, y, this.world, this.tool !== 'browse')
+    if (this.tool === 'browse') {
+      if (this.camera.following) this.camera.stop()
+      if (!obj) {
+        const p = this.camera.ground(x, y)
+        if (p && Math.abs(p.x - arena.x) < arena.halfX + 0.6 && Math.abs(p.z - arena.z) < arena.halfZ + 0.7)
+          this.camera.startActivity('bumper', this.world)
+        else if (p && Math.hypot(p.x - carousel.x, p.z - carousel.z) < 8.3)
+          this.camera.startActivity('horses', this.world)
+      }
+      this.selected = obj
+      this.change()
+      return
+    }
+    if (this.tool === 'build') {
+      this.notify('先从下方选择一种建筑')
+      return
+    }
+    if (!obj || !isLot(obj)) {
+      this.notify('请点击一栋建筑或公园')
+      return
+    }
+    if (this.tool === 'remove') {
+      this.commit(this.world.lots.filter((l) => l !== obj))
+      this.notify('已拆除，可按 Ctrl + Z 撤销')
+    }
+    if (this.tool === 'move') isSite(obj.kind) ? this.notify('该片区已绑定专属用地') : this.mode('move', obj)
+  }
+  drawPreview() {
+    this.updateGhost()
+    const k = this.preview
+    k.reset()
+    const kind = this.moving?.kind || this.kind
+    if (kind)
+      for (const pad of this.pads) {
+        k.at(pad.x, 0, pad.z, zoneYaw(pad))
+        const w = plans[kind][1]
+        for (const s of [-1, 1]) {
+          k.box(w * 0.5 * s, 0.13, 0, 0.143, 0.19, w, 0x52debc, 10)
+          k.box(0, 0.13, w * 0.5 * s, w, 0.19, 0.143, 0x52debc, 10)
+          k.box(0, 0.17, 0, w * 0.29, 0.13, 0.55, 0xedffef, 10, s < 0 ? -Math.PI / 2 : 0)
+        }
+      }
+    const l = this.ghost || (this.selected && isLot(this.selected) ? this.selected : null)
+    if (l) {
+      const a = size(l),
+        c = this.reason ? 0xe94b31 : 0x19bba1
+      if (this.ghost && !this.reason) building(k, l)
+      k.at(l.x, 0, l.z, zoneYaw(l))
+      for (const s of [-1, 1]) {
+        k.box(a * 0.5 * s, 0.39, 0, 0.21, 0.18, a + 0.18, c, 10)
+        k.box(0, 0.39, a * 0.5 * s, a, 0.18, 0.21, c, 10)
+        if (this.ghost && this.reason) k.box(0, 0.42, 0, a * 1.36, 0.17, 0.22, c, 10, (s * Math.PI) / 4)
+      }
+    }
+    k.flush()
+  }
+  frame(dt: number) {
+    const d = this.display,
+      w = this.world
+    this.record(dt)
+    this.elapsed += dt
+    this.frames++
+    if (this.elapsed >= 0.72) {
+      this.fps = Math.round((this.frames / this.elapsed) * 10) / 10
+      this.frames = this.elapsed = 0
+    }
+    dt = Math.min(0.16, dt)
+    this.camera.street?.before(this.camera.keys)
+    w.step(dt)
+    if (this.growthRevision !== w.revision) this.rebuildGrowth()
+    this.camera.update(dt, w)
+    const street = this.camera.street
+    move(this.dynamic, w, d.cam, street)
+    const f = this.camera.following
+    const person = f?.type === 'person' ? (f as Person) : null
+    if (f && !person?.hidden)
+      d.u.subject.value.set(
+        f.x + (person?.ox ?? 0),
+        f.y + (f.type === 'train' ? 1.15 : 0.66),
+        f.z + (person?.oz ?? 0),
+        f.type === 'train' ? 1.4 : f.type === 'car' ? 0.93 : 0.65,
+      )
+    else d.u.subject.value.w = 0
+    const indoor = street?.building || w.rooms.watching?.visit?.l
+    d.fx.street.value = street || indoor ? 1 : 0
+    this.light(w)
+    d.u.terrace.value = indoor
+      ? w.rooms.light(indoor, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0, w.minutes)
+        ? 2
+        : 3
+      : this.camera.seat
+        ? 1
+        : 0
+    if (indoor)
+      d.u.roomCut?.value.set(indoor.x, indoor.z, lotAngle(indoor), indoor.kind === 'library' ? 6.85 : 4.22)
+    if (street?.hall || (w.trip.owner === this.camera.following && w.trip.indoor)) {
+      d.u.roomCut?.value.set(287, -16, 0, 20)
+      d.u.terrace.value = 2
+    }
+    d.weather.visible = true
+    if (this.kind || this.moving || this.selected || this.ghost || this.preview.root.visible) {
+      this.preview.root.visible = !!(this.kind || this.moving || this.selected)
+      this.drawPreview()
+    }
+    this.sound.update(w, d.cam.position, indoor)
+    const rain = [0, 0.36, 0.67, 1, 0.18][w.weather],
+      wet = [0, 0, 0.63, 1, 0.89][w.weather]
+    d.draw(w.t, w.minutes, rain, wet, this.camera.now.d)
+    this.tick()
+  }
+  run() {
+    const loop = (ms: number) => {
+      if (!document.hidden) {
+        const dt = this.stamp ? (ms - this.stamp) / 1000 : 0
+        this.frame(dt)
+        this.stamp = ms
+        if (!this.first) {
+          this.first = performance.now()
+          document.getElementById('loading')?.remove()
+        }
+      }
+      if (!qa) requestAnimationFrame(loop)
+    }
+    window.addEventListener('resize', () => this.display.resize())
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.save()
+        this.camera.keys.clear()
+      }
+      this.stamp = 0
+    })
+    addEventListener('pagehide', () => this.save())
+    if (!qa) setInterval(() => this.save(), 15000)
+    if (qa) {
+      Object.assign(window, {
+        game: this,
+        render: (
+          x: number,
+          y: number,
+          z: number,
+          X: number,
+          Y: number,
+          Z: number,
+          m: number,
+          q = 1,
+          r = 0,
+        ) => {
+          const v = this.camera.now,
+            d = Math.hypot(x - X, y - Y, z - Z)
+          Object.assign(v, {
+            x: X,
+            y: Y,
+            z: Z,
+            d,
+            yaw: Math.atan2(x - X, z - Z),
+            pitch: Math.asin((y - Y) / d),
+          })
+          this.camera.stop()
+          this.world.minutes = m
+          this.world.weather = r
+          if (this.display.level !== q) this.display.resize(q)
+          this.frame(0)
+          return [this.display.calls, this.display.triangles, this.first]
+        },
+      })
+      loop(performance.now())
+    } else requestAnimationFrame(loop)
+  }
+}

@@ -20,7 +20,7 @@ test.describe('Warm Villa', () => {
     await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,18,17).getTime()));
     await installVillaSwitchTarget(page);
     try {
-      await page.goto('/#/villa');
+      await page.goto('/villa/');
       const canvas = page.locator('#gameCanvas');
       // Cold software-WebGL setup can outlast the generic 5s locator timeout.
       await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
@@ -80,12 +80,10 @@ test.describe('Warm Villa', () => {
       await page.mouse.move(box!.x + box!.width * 0.66, box!.y + box!.height * 0.53, { steps: 4 });
       await expect.poll(() => canvas.getAttribute('data-villa-look')).not.toBe(lookBefore);
       await page.keyboard.press('Control+k');
-      await page.locator(`.game-list-item[data-id="${VILLA_SWITCH_ID}"]`).click();
-      await expect(canvas).not.toHaveAttribute('data-villa-renderer', /.+/);
-      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+      await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
+      await expect(page.locator('#gameCanvas, [data-villa-use]')).toHaveCount(0);
+      expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
     } finally {
-      // Library opening refreshes discovery asynchronously; drain the real fetch
-      // callback before Playwright tears down the page, without ignoring errors.
       await page.unrouteAll({ behavior: 'wait' });
     }
     expect(errors).toEqual([]);

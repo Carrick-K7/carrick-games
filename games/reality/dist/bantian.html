@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+ <title>Carrick Reality</title><meta name="description" content="从珠江旭景佳园开 M198 到天安云谷，漫步云平台，驾驶深圳出租，步行进入沃尔玛社区店。">
+ <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23162631' width='32' height='32' rx='8'/%3E%3Cpath d='M16 4L27 26L16 21L5 26Z' fill='%23c8fa66'/%3E%3C/svg%3E">
+ <link rel="preload" as="image" href="./bantian.webp" fetchpriority="high">
+ <link rel="stylesheet" href="./app.css">
+ <link rel="modulepreload" href="./game.js">
+ <link rel="modulepreload" href="./geodata.js">
+ <link rel="modulepreload" href="./transit-data.js">
+</head>
+<body>
+<main id="play" inert>
+<svg aria-hidden="true" style="display:none"><defs>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5.2-8 12-8 12S4 15.2 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.9"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.35"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.45 1.45M17.65 17.65l1.45 1.45M4.9 19.1l1.45-1.45M17.65 6.35l1.45-1.45"/></symbol>
+ <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M2 18h20M5 22h14M12 2v3m-8 3 2 2m14-2-2 2M6 18a6 6 0 0 1 12 0"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/></symbol>
+ <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z M16 10l5 5m0-5-5 5"/></symbol>
+ <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.15 9.25c.3-4.47 7.58-3.37 5.64.65-.75 1.58-2.79 1.5-2.79 4m0 3v.1"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+ <symbol id="i-camera" viewBox="0 0 24 24"><path d="M9 4h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+ <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m7 22 4-7 1-7 4 5h4M5 13l2-4 5-1m-1 7 5 3 1 4"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+</defs></svg>
+<canvas id="sky" width="1600" height="900" aria-hidden="true"></canvas><canvas id="city" aria-label="深圳坂田三维街景，按 W A S D 移动，按 F 切换步行和驾驶"></canvas>
+<div id="shade"></div>
+<div id="windHud" aria-hidden="true" hidden><span id="windGear"></span><b id="windV"></b><span>km/h</span><em id="windLimit" hidden></em></div>
+<div id="trafficReadout" class="glass" hidden><div class="signalHead"><b id="sigIcon">↑</b><b id="sigSec"></b></div><div><strong id="lightTitle"></strong><small id="lightDesc"></small></div></div>
+<div id="advisory" class="glass" hidden></div>
+<section id="service" hidden class="glass">
+ <button id="lineHead" title="选择线路或换乘"><strong id="lineCode"></strong><span id="stopType"></span><b id="stopName"></b><em id="stopHint"></em></button>
+ <div id="lineProgress"><i></i></div>
+ <div id="busKeys">
+  <button id="frontDoor" title="开关前门 ([)">前门</button>
+  <button id="rearDoor" title="开关后门 (])">后门</button>
+  <button id="bothDoors" title="同时开关两扇车门 (T)">关门</button>
+  <button id="busCam" title="切换至车内或车外查看车门">车厢</button>
+ </div>
+ <div id="serviceBottom"><span id="busSpeed"></span><div id="busAt"></div><button id="connection" hidden>换乘 M198</button></div>
+</section>
+<button id="interact" class="glass" hidden></button>
+<div id="inShop" class="glass" hidden><button id="exitShop">离店 <kbd>E</kbd></button><span id="shopStatus"></span></div>
+<header>
+ <div class="place glass"><svg class="pin"><use href="#i-pin"/></svg><h1>深圳<span>·</span>坂田</h1><i></i><span id="street">布龙路</span></div>
+ <nav>
+  <button class="glass" id="sun" aria-label="时间设置" title="时间设置"><svg><use href="#i-sun"/></svg><span id="gameTime"></span></button>
+  <button class="circle glass" id="openAtlas" title="地图 (M)" aria-label="地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg></button>
+  <button class="circle glass" id="audio" aria-label="开启声音" title="开启声音"><svg><use href="#i-mute"/></svg></button>
+  <button class="circle glass" id="help" aria-label="设置" title="设置 (H)"><svg viewBox="0 0 24 24"><path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>
+ </nav>
+</header>
+<section id="taxi" hidden class="glass">
+ <div id="taxiLine"><strong id="taxiState">空车</strong><b id="taxiTarget"></b><span id="taxiDist"></span></div>
+ <div id="taxiGuide"></div>
+ <button id="duty" title="暂停接客，保留本班流水 (Y)">停运</button>
+ <button id="taxiAct" hidden></button>
+ <div id="taxiFare" hidden></div>
+ <details id="receipt" hidden><summary>费用明细</summary><div id="ticket"></div></details>
+</section>
+<button id="mini" aria-label="打开片区地图" title="打开片区地图 (M)"><canvas id="radar" width="504" height="332"></canvas><kbd>M</kbd></button>
+<div class="guide glass">
+ <div class="keys" hidden><span id="moveText">驾驶</span></div><i></i>
+ <div class="keys" hidden><kbd id="aux">空格</kbd><span id="auxText">手刹</span></div><i></i>
+ <button class="keys" id="switch"><kbd>F</kbd><span id="enterText">下车</span></button><i></i>
+ <button class="keys" id="horn" aria-label="鸣笛" title="按住鸣笛 (J)"><kbd>J</kbd><span>鸣笛</span></button><i class="hornBreak"></i>
+ <button class="keys" id="pedals" title="踏板特写 (O)" aria-pressed="false"><kbd>O</kbd><span>踏板</span></button>
+ <button class="keys" id="camera" title="切换视角 (V)"><kbd>V</kbd><span id="viewName">第一人称</span></button>
+</div>
+<div id="mouseAxis" hidden aria-hidden="true"><span></span></div>
+<div id="pedalInset" hidden>
+ <canvas id="pedalLens" width="480" height="270" aria-label="驾驶员脚部动作"></canvas>
+ <div><span>刹车</span><b><em id="brakeBar"></em></b><b><em id="gasBar"></em></b><span>油门</span></div>
+</div>
+<div id="speed"><span id="modeRead"></span><div id="driveLine"><span id="driveFill"></span></div><svg viewBox="0 0 200 200" id="dial"></svg><div id="number">0</div><div id="unit">km/h</div><b id="gear">P</b></div>
+<div id="foot" class="glass" hidden><svg><use href="#i-walk"/></svg>步行</div>
+<div id="touch">
+ <div><button class="circle glass" data-key="KeyA"><svg style="transform:rotate(-90deg)"><use href="#i-chevron"/></svg></button><button class="circle glass" data-key="KeyD"><svg style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></button></div>
+ <div><button class="circle glass" data-key="KeyS"><svg style="transform:rotate(180deg)"><use href="#i-chevron"/></svg></button><button class="circle glass" data-key="KeyW"><svg><use href="#i-chevron"/></svg></button></div>
+</div>
+<div id="sources"><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap 贡献者</a><span> · </span><a target="_blank" rel="noopener" href="https://doi.org/10.6084/m9.figshare.28904453.v4">3D-GloBFP</a> · <a target="_blank" rel="noopener" href="https://doi.org/10.17632/b4t2wxhn2y.5">CMAB</a></div>
+<div id="rideStatus" role="status" class="glass"></div>
+<div id="toast"  role="status" class="glass" hidden></div>
+<div id="overlay" hidden>
+ <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+  <div class="bar"><h2 id="panelTitle">片区地图</h2><div class="mapActions" id="mapActions" hidden><button id="openLots">停车场</button><button id="mapSwitch">切换地图</button></div><button id="close" class="circle" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+  <div id="busArea" hidden>
+   <div id="lineList"></div>
+   <div id="journey">
+    <div id="routeTop"><span id="routeBadge"></span><div id="routeName"></div><button id="reverseBus">⇄　换向</button></div>
+    <p id="journeyInfo"></p>
+    <div id="dutyBus">
+     <img id="busProfile" alt="">
+     <div><strong id="assignedName"></strong><span id="coachSpec"></span><span id="coachFinish"></span></div>
+     <button type="button" id="pickCoach" title="切换本线路的其他车型">换车型</button>
+    </div>
+    <div id="stationList"></div>
+    <div id="boardBar"><button id="manualStart">驾驶这辆公交车</button></div>
+   </div>
+  </div>
+  <div id="mapArea"><div id="mapBox"><canvas id="map" width="734" height="1140" aria-label="坂田街道地图"></canvas>
+    <div id="mapTools"><button id="locate" title="定位到我"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.4"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>我的位置</button><button id="zoomIn" aria-label="放大">+</button><button id="zoomLess" aria-label="缩小">−</button><button id="zoomOut">全图</button></div></div><div id="dest">
+    <div id="modes"><button id="travel">一键前往</button><button id="inspect" aria-pressed="false">核对数据</button></div>
+    <input autocomplete="off" placeholder="搜索店名、铺号、车站或道路" aria-label="搜索地点或道路" id="search" type="search"><div id="categories" aria-label="地点分类"></div><div id="storeFloors" aria-label="天安云谷楼层" hidden></div><div id="places"></div>
+    <div id="inspectArea" hidden>
+     <div class="legend"><span>标注或设计</span><span>按层数折算</span><span>遥感估算</span><span>邻近推算</span></div>
+     <div class="sLegend"><b></b> 地图信号点　<em></em> 推定点位</div>
+     <div id="featureInfo"><strong id="objName">点选站台、信号灯、建筑或道路</strong><div id="objInfo">放大至 3 倍可点选站台。箭头表示行驶方向，绿色有公开站点参考，白色按沿线推定。</div><a id="objSrc" target="_blank" rel="noopener" hidden></a><a id="heightSrc" target="_blank" rel="noopener" hidden></a></div>
+    </div>
+    <p class="mapnote">点击名称直接前往，点定位图标可先查看。拖动或缩放地图，点道路可驾车直达。<br>橙线为活动边界，绿虚线为街道边界。</p>
+   </div></div>
+  <div id="desk" hidden>
+   <div role="tablist" id="tabs" aria-label="设置分类">
+    <button id="garageTab" role="tab" data-tab="garage" aria-controls="showroom"><svg viewBox="0 0 24 24"><path d="M4 11 6 6Q6 5 8 5H16Q18 5 18 6L20 11M3 11H21V18H3ZM1 10H4M20 10H23M6 14H8M16 14H18M5 18V20M19 18V20"/></svg>车辆</button>
+    <button id="driveTab" role="tab" data-tab="drive" aria-controls="driverPrefs"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 10h18M10 12l-3 7m7-7 3 7"/></svg>驾驶</button>
+    <button id="timeTab" role="tab" data-tab="time" aria-controls="timePrefs"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l5 2"/></svg>时间</button>
+    <button id="keysTab" role="tab" data-tab="keys" aria-controls="bindings"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.4M8.5 9h.4M12 9h.4M15.5 9h.4M19 9h.4M5 12h.4M8.5 12h.4M12 12h.4M15.5 12h.4M19 12h.4M8 15h8"/></svg>按键</button>
+   </div>
+   <div id="pages">
+    <section id="showroom" data-page="garage" role="tabpanel" aria-labelledby="garageTab">
+     <div id="choices" aria-label="选择预览车辆"></div>
+     <div id="studio">
+      <div id="carScene">
+       <div class="carTop"><div><h3 id="carName"></h3><p id="carEdition"></p></div><span id="carUse">当前车辆</span></div>
+       <canvas id="spinCar" width="1040" height="456" aria-label="车辆三维预览，可左右拖动旋转" tabindex="0"></canvas>
+       <div id="views" aria-label="车辆预览视角"><button data-angle="0">前侧</button><button data-angle="1">侧面</button><button data-angle="2">后侧</button><button data-angle="3">车头</button><button data-angle="4">车尾</button><button data-angle="5">内饰</button></div>
+      </div>
+      <div id="facts"></div>
+      <div class="carActions"><button id="busGarage">公交线路 <kbd>5</kbd></button><div id="changeBus" hidden><button aria-label="上一款公交" data-coach="-1">‹</button><span id="busIdx"></span><button aria-label="下一款公交" data-coach="1">›</button></div><button id="pickCar" class="accent">切换车辆</button></div>
+     </div>
+    </section>
+    <section id="driverPrefs" data-page="drive" role="tabpanel" aria-labelledby="driveTab" hidden>
+     <div class="controlsSettings">
+      <div class="settingItem"><div><b>鼠标驾驶</b><small id="mouseTip">左键加速，右键制动或倒车，按住左右移动转向。中键拖动环顾。</small></div><button class="toggle" id="mouseSwitch" role="switch" aria-checked="true" aria-label="鼠标驾驶"></button></div>
+      <div class="settingItem"><label for="sensitivity">转向灵敏度</label><input id="sensitivity" type="range" min="25" max="175" step="5" value="100"><output id="sensitivityValue" for="sensitivity">100%</output></div>
+      <div class="settingItem"><div><b>踏板特写</b><small>驾驶位显示油门和制动踏板的实时行程。</small></div><button class="toggle" id="pedalSwitch" role="switch" aria-label="踏板特写" aria-checked="false"></button></div>
+      <div class="settingItem"><label for="volume">游戏音量</label><input id="volume" type="range" min="0" max="100" step="1" value="76"><output id="volumeValue" for="volume">76%</output></div>
+      <div class="settingItem"><div><b>车辆脱困</b><small>仅在车辆受困时移至附近可通行的道路。</small></div><button id="roadReturn">移至路面 <kbd>P</kbd></button></div>
+     </div>
+    </section>
+    <section id="timePrefs" data-page="time" role="tabpanel" aria-labelledby="timeTab" hidden>
+     <div id="timeScene">
+      <canvas id="skyClock" width="1560" height="424" aria-hidden="true"></canvas>
+      <div class="timeCaption"><span>深圳 · 坂田</span><output id="wallClock" for="timeScrub"></output><span id="sunPhase"></span></div>
+     </div>
+     <div class="settingItem"><div><b>同步深圳时间</b><small id="realTime">北京时间 · UTC+8</small></div><button class="toggle" role="switch" id="realSwitch" aria-label="同步深圳时间" aria-checked="true"></button></div>
+     <div class="dayBar"><input type="range" id="timeScrub" aria-label="调整时间" min="0" max="1439" value="720"><div id="hours"><button data-hour="0">午夜</button><button data-hour="6">清晨</button><button data-hour="12">正午</button><button data-hour="18">黄昏</button><button data-hour="21">夜晚</button></div></div>
+    </section>
+    <section id="bindings" data-page="keys" role="tabpanel" aria-labelledby="keysTab" hidden></section>
+   </div>
+   <div class="deskBottom"><span id="saveNotice" role="status"></span><button id="switchCity">切换地图</button><button id="about">关于 Carrick Reality</button></div>
+  </div>
+  <div id="aboutArea" hidden>
+   <button class="settingLink" id="backHelp">‹　返回设置</button>
+   <h3>Carrick Reality　2.3.0</h3>
+   <p><a id="accessLink" href="./access.html" target="_blank" rel="noopener">道路可达性核查 · 查看全部 355 个原始端点</a></p>
+   <p>地图放大后，红色横杠标出路尽头。核查图按游戏道路的共用节点和高度计算，包含边界截口。未核实的支路连接为游戏拟合，不代表真实车辆可通行。</p>
+   <p>按 M 可直达云亭、水云间剧场、6 栋乐读书房和 11 栋下沉广场。上层步道与地面车行道分开，楼梯以金色标出。参考<a target="_blank" rel="noopener" href="https://www.gooood.cn/pavilion-c-china-by-o-office-architects.htm">云亭设计图</a>、<a target="_blank" rel="noopener" href="https://www.d-arts.cn/article/article_info/key/MTIwMzg5MTA1MzCD34FlsJyscw.html">二期景观照明</a>与公开商铺地址。立面、标高、楼梯、商铺次序及营业状态为模拟。</p>
+   <p><a id="streetLink" href="./streets.html" target="_blank" rel="noopener">拖动对比 8 处街景 · 1.9.0 与 1.10.0</a></p>
+   <p>按 M 搜索「坂兴路」，从同兴路向东开往坂雪岗大道。选「龙岗国际艺术中心」可步行逛东广场，按 F 回车。乘 M198 时，在「中海日辉台」前后可看到贝尔路站、艺术中心与慢行道。</p>
+   <p><a target="_blank" rel="noopener" href="https://www.lg.gov.cn/lgjzgwj/gkmlpt/content/12/12855/post_12855718.html">坂兴路通车资料</a>给出双向三车道、限速 20 公里和下穿形式。20 米为道路红线宽度。模型采用约 10.3 米机动车道，线位、坡度与上盖范围为估算。<a target="_blank" rel="noopener" href="https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_12865897.html">艺术中心</a>按公开规划和照片模拟外观。</p>
+   <p>沿线参考<a target="_blank" rel="noopener" href="https://jt.shenchuang.com/anews/20210104/1572364.shtml">道路改造实拍</a>、<a target="_blank" rel="noopener" href="https://shenzhen.sina.com.cn/news/m/2020-11-02/detail-iiznctkc9117741.shtml">慢行系统</a>和<a target="_blank" rel="noopener" href="https://www.zhubo.com/work/office-and-industrial-park/119.html">天安云谷设计资料</a>。39 处安全岛按模型路面间隙推算。店面、楼体、连廊、护栏、标牌、绿植与出入口朝向均有模拟，未逐处实测。游戏不提供实时导航。</p>
+   <p>点右上角「地图」或按 M。选「门店」可按楼层查看天安云谷。点店名直达门口，点定位图标先看地图。四楼的 79 号渔船还可以从 3 栋 B 座东侧的云平台楼梯步行前往。地标、道路和地铁站可直接选取。前往店铺或公交站台时会下车，按 F 可回到停放在附近的车上。</p>
+   <p>沿街店面依据公开地址选取楼栋或街区，铺位、装修及营业状态为模拟。除沃尔玛外，门店仅展示外观。座舱参照公开配置，显示界面、车队加装设备和加速响应按游戏体验设计。</p>
+   <p>按 M 打开地图，选「核对数据」。点道路可查看单幅路宽和车道数依据，放大后点箭头可查看站台朝向和线路。绿色箭头有公开站点参考，白色按线路推定。<a id="auditLink" href="./checks.html" target="_blank" rel="noopener">1.9.0 站位与路宽对照图</a></p>
+   <p>坂雪岗大道、五和大道、吉华路和贝尔路部分路段参考<a target="_blank" rel="noopener" href="https://www.sznews.com/news/content/2020-04/16/content_23064163_0.htm">道路改造资料</a>，岗头附近按<a target="_blank" rel="noopener" href="https://www.sznews.com/news/content/mb/2020-05/26/content_23188785.htm">环城路工程</a>调整。部分站位参考<a target="_blank" rel="noopener" href="https://www.amap.com/place/BV11041895">高德公交站点</a>。道路宽度、双向站台和转弯半径为模拟值，未逐处实测。</p>
+   <h3>深圳公交</h3>
+   <p>按 5 打开线路表，点选始发站或任一中途站。M198 可从珠江旭景佳园直达天安云谷，反向多停岗头地铁站。坂田旭景佳园总站可先乘 M288、M453 或 M505，到珠江旭景佳园换 M198。到站点击站名即可选同站线路。</p>
+   <p>W / S 控速、A / D 转向。停稳后按 [ 或 ] 分别控制前后门，T 同时开关。开门时车辆锁止。偏离线路按 P 回到前一站。使用本机支持的普通话语音报站，无语音时播放提示音。</p>
+   <p>站序参考<a href="https://jtys.sz.gov.cn/jtzx/wycx/gjcx/gjfw/content/post_12216644.html" target="_blank" rel="noopener">深圳市交通运输局公开表</a>和<a href="https://www.modiauto.com.cn/cx/bus_7077.html" target="_blank" rel="noopener">线路站表</a>。线路仅开行游戏区间，站位、行车线、停靠时长、车辆及配时均为模拟。高峰专线 221 号和高快巴士 32 号在游戏中全天开放。未接入实时调度和临时改线。</p>
+   <p>选线时显示本区间的代表车型，多种配车可按「换车型」切换。982 为单组塞拉门，按 T 开关车门。车型参考<a href="https://sztrans.huijiwiki.com/wiki/M198" target="_blank" rel="noopener">深圳交通百科配车记录</a>、<a href="https://m.chinabuses.com/product/buses/9307.html" target="_blank" rel="noopener">车型参数</a>和实车照片。车身、门位、涂装、车牌和座舱为模拟。创维 8.5 米车、10.5 米车的外廓按同系列估算，8.5 米和 11 米车的轴距为估算。没有接入实时车辆调度。</p>
+   <p>保留 M568 历史区间。根据<a href="https://www.lg.gov.cn/bmzz/jtysj/xxgk/qt/gzdt/content/post_12966988.html" target="_blank" rel="noopener">龙岗区线路调整公告</a>，原 M568 已更名为高峰专线 68 号，部分站点已取消。</p>
+   <h3>天安云谷</h3>
+   <p>在地图中点「天安云谷」从云平台出发。沿平台各处楼梯下到街面，或按 V 切换到俯瞰视角，拖动环看楼群、滚轮缩放。按 F 返回居里夫人大道上的车辆。</p>
+   <p>一、二期的主体楼号参照<a href="https://gxj.sz.gov.cn/gkmlpt/content/11/11661/post_11661345.html" target="_blank" rel="noopener">深圳市工信局名单</a>。4 栋 180 米，6、11 栋 150 米，参考<a href="https://www.shenzhenxiezilou.com/dashajianjie/post/760.html" target="_blank" rel="noopener">楼宇资料</a>。其余楼高、11 栋位置、幕墙、空中花园与雕塑均为模拟。楼内和封闭连廊暂未开放。</p>
+   <h3>沃尔玛社区店</h3>
+   <p>截至 2026 年 12 月 17 日，坂田街道内能核实开业的是<a href="https://www.jiemian.com/article/14183758.html" target="_blank" rel="noopener">龙岗华创里社区店</a>。海达和成店在游戏中可进入，营业状态待核实。</p>
+   <p>在地图上可前往门口。正对沃集鲜入口往前走，感应门自动打开，也可点击玻璃门或按 E。走出店门或按 E 离店，按 F 回车。华创里店参考<a href="https://caifuhao.eastmoney.com/news/20260403152202815111340" target="_blank" rel="noopener">实地探店报道</a>模拟分区和九台自助收银机。海达和成店依据<a href="https://4403.bidcenter.com.cn/bidinfo-17-a0f73512c37219a9ff3776c6eb11d269b3b84c6db3fcbf56.html" target="_blank" rel="noopener">装修信息</a>模拟开放，实际营业状态未核实。</p>
+   <p>靠近货架，点击商品可查看品名、规格和参考价。每店 80 种商品，其中 50 种为沃集鲜。小绿瓶、咸奶油泡芙、抹茶甜品和烤鸡等参考华创里探店记录，其他货品参照<a href="https://www.walmart.cn/newsroom/1876.html" target="_blank" rel="noopener">沃尔玛中国</a>公开商品和同类市售产品选配。包装为重绘，陈列、规格和价格仅供游戏体验，未接入门店实时库存或售价。商场外观与出入口均为模拟。</p>
+   <h3>深圳出租</h3>
+   <p>按 4 换乘比亚迪 e6。停稳后按 T 接客，乘客坐好、关门后开始计价。沿蓝线到达下客点，停稳后按 T 停表，乘客下车后结算。接送镜头结束会恢复原视角。空车时按 Y 停运或出车。按 F 可下车，暂停菜单会冻结计时。切换车辆或快速前往其他地点会结束未结算的行程。</p>
+   <p>按<a href="https://jtys.sz.gov.cn/zwgk/xxgkml/zcfgjjd/zcfg/content/post_9062356.html" target="_blank" rel="noopener">深圳巡游车运价</a>模拟路边扬招。首 2 公里 10 元，之后 2.70 元/公里，低于 10 km/h 每分钟另计 0.80 元。20 到 35 公里部分加收 30%，再往后加收 60%。夜景代表 23 时至次日 6 时，起步和当段里程另加 30%。</p>
+   <p>按游戏时间与实际行驶距离连续估算，以分为单位结算。无预约、节假日或特殊区域附加费。顶灯参考<a href="https://www.sz.gov.cn/attachment/0/854/854480/9184339.pdf" target="_blank" rel="noopener">深圳车载智能终端规范</a>。载客时熄屏，停运时显示红字。客源、上下客点、车牌、运营编号和车载设备均为模拟，中英文乘车提示由 MeloTTS 合成，车内外音效在本地混音。</p>
+   <h3>驾驶</h3>
+   <p>按 G 可转动预览、查看内饰、切换车辆。数字 6 选择迈巴赫 S 680。道路使用米制投影，驾驶时每秒对应一秒。全油门零百按干燥平路调校，Model S Plaid 扣除第一英尺起步。出租车动力按功率和质量估算。公交限速 70 km/h。</p>
+   <p>车辆轮廓、座舱和玻璃为程序建模。部分公交采用相近批次或同系列内饰参考。创维 8.5 米、10.5 米和 11 米车型的部分尺寸含估算。<a href="https://www.mercedes-benz.com.cn/content/dam/mb-vehicles-data-cn/2024brochure/oct/Mercedes-Maybach-S-Class.pdf" target="_blank" rel="noopener">迈巴赫 S 级配置资料</a></p>
+   <p>从道路直接驶入草地、空地或铺装广场，按 P 返回道路。地图放大后可直接点选空地，也可以按住 Shift 点击。轮胎按接触面分别计算附着和阻力，悬架随加减速、转弯和地面高差响应。车辆动力、路面起伏与悬架参数为游戏近似值。</p>
+   <p>橙线标出模拟范围。护栏、封路标志和界外延伸的道路、树丛为游戏场景。水面、建筑、树干、隔离带、桥边及陡坡会限制通行。</p>
+   <p>按 O 打开踏板特写。前进中按 S 制动，停稳后继续按住 S 切入倒挡。空格拉手刹。按 Q 或 E 操作转向灯。</p>
+   <p>按住 Shift 和 W 轻踩油门，路口请自行制动。驶入最左车道或打左转灯可查看左转信号。点击或按键后启用声音。</p>
+   <p>车辆外观、座舱与动态表现按公开规格和照片近似重建。出租车参考<a target="_blank" rel="noopener" href="https://product.58che.com/280/279609/param.shtml">比亚迪 e6 出租版</a>和<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:(CHN-Guangdong)_Taxis_along_Fuhua_Road_2024-05-26.jpg">深圳街头实拍</a>。</p>
+   <h3>坂田街道</h3>
+   <p class="note">143 个地图信号点，五和路口另补 3 个模拟点。布龙路与坂雪岗大道参考<a href="https://static.nfnews.com/content/202604/13/c12332534.html?enterColumnId=79" target="_blank" rel="noopener">2026 年改造航拍图</a>。灯杆、停止线、等候区、相位和倒计时均为推算，未连接实时信控。</p>
+   <p class="note">路网及部分建筑取自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap（ODbL）</a>。补充轮廓和估算高度来自 <a target="_blank" rel="noopener" href="https://doi.org/10.6084/m9.figshare.28904453.v4">Che 等的 3D-GloBFP（2020）</a> 和 <a target="_blank" rel="noopener" href="https://doi.org/10.17632/b4t2wxhn2y.5">Zhang、Zhao 与 Long 的 CMAB V5（CC BY 4.0）</a>。万致天地塔楼采用<a href="https://www.lg.gov.cn/lgcsgxj/attachment/1/1433/1433561/11221335.pdf" target="_blank" rel="noopener">公示设计高度</a>。路宽、标线、外立面、景观和车流为示意。边界取自 <a href="https://www.openstreetmap.org/relation/9281969" target="_blank" rel="noopener">OSM 坂田街道</a>，山区参考 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> 简化高程，城区已平整。楼高和道路数据有缺漏，仅供漫游。按 M 可核对要素来源。</p>
+  </div>
+ </section>
+</div>
+<dialog id="marketDialog" aria-labelledby="marketTitle">
+ <div class="marketInside">
+  <button id="marketDismiss" aria-label="关闭"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  <div id="productArt" hidden><canvas id="productPhoto" width="400" height="400"></canvas></div>
+  <div class="marketCopy">
+   <p id="productBrand"></p>
+   <h2 id="marketTitle"></h2>
+   <p id="marketWait" role="status"></p>
+   <div id="productTicket" hidden><div>游戏参考价<strong id="productPrice"></strong></div><span id="productUnit"></span></div>
+   <button id="shopRetry" class="primary" hidden>重新加载</button>
+  </div>
+ </div>
+</dialog>
+</main>
+<section id="boot" aria-label="Carrick Reality · 坂田加载中">
+ <img class="bootArt" src="./bantian.webp" alt="" fetchpriority="high" decoding="async">
+ <div class="bootBrand">
+  <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 18 14 3h19l-5 7H17l-6 8 6 8h11l5 7H14Z M16 18l3-4h13l-3 4 3 4H19Z"/></svg>
+  CARRICK REALITY
+ </div>
+ <div class="bootTitle">
+  <div class="bootPlace"><svg aria-hidden="true"><use href="#i-pin"/></svg>深圳<span>SHENZHEN</span></div>
+  <h1>坂田</h1>
+  <div class="bootEn">BANTIAN</div>
+ </div>
+ <div class="bootFoot">
+  <div class="bootReadout">
+   <p id="loading" role="status" aria-live="polite">正在读取城市数据</p>
+   <span id="bootNumber" aria-hidden="true">0<small>%</small></span>
+  </div>
+  <div id="bootLine" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+   <div id="bootFill"><svg viewBox="0 0 38 20" aria-hidden="true"><path fill-rule="evenodd" d="M2 2Q2 0 5 0H31Q34 0 35 3L37 11V16H33a5 5 0 0 0-10 0H14a5 5 0 0 0-10 0H1V4ZM5 3V9H10V3ZM12 3V9H17V3ZM19 3V9H24V3ZM26 3V9H33L32 4Q32 3 31 3Z"/><circle cx="9" cy="16" r="3.25"/><circle cx="28" cy="16" r="3.25"/></svg></div>
+   <span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <div id="bootRecovery" hidden><button id="retry">重新加载</button><button id="fallback">使用兼容模式</button></div>
+ </div>
+ <noscript>请启用 JavaScript 后刷新页面。</noscript>
+</section>
+<script>
+{
+ const el=id=>document.getElementById(id)
+ let complete=false
+ function fail(){
+  if(complete)return
+  el('loading').textContent='未能加载场景，请重试'
+  el('bootNumber').hidden=el('bootLine').hidden=true
+  el('bootRecovery').hidden=false
+  el('fallback').hidden=new URLSearchParams(location.search).has('cpu')
+ }
+ el('retry').onclick=()=>location.reload()
+ el('fallback').onclick=()=>{const url=new URL(location.href);url.searchParams.set('cpu','1');location.replace(url)}
+ const failedScript=e=>{if(e.target?.tagName==='SCRIPT'||e.error)fail()}
+ window.addEventListener('error',failedScript,true)
+ window.bantianBoot={
+  fail,
+  show(percent,title){
+   if(complete)return
+   el('bootNumber').hidden=el('bootLine').hidden=false
+   el('bootRecovery').hidden=true
+   el('loading').textContent=title
+   el('bootLine').setAttribute('aria-valuenow',percent)
+   el('bootLine').style.setProperty('--stage',percent+'%')
+   el('bootNumber').firstChild.nodeValue=percent
+  },
+  finish(){
+   this.show(100,'准备就绪')
+   complete=true
+   window.removeEventListener('error',failedScript,true)
+   el('play').inert=false
+   const panel=el('boot')
+   panel.classList.add('depart')
+   panel.setAttribute('aria-hidden','true')
+   setTimeout(()=>panel.remove(),480)
+  }
+ }
+}
+</script>
+<script type="module" src="./game.js"></script>
+</body></html>

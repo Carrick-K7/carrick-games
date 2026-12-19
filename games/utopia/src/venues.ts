@@ -1,0 +1,477 @@
+import type { Lot } from './city.ts'
+import { design, isCoffee } from './designs.ts'
+import { clock, pi, clamp, dist } from './math.ts'
+import type { Person } from './simulation.ts'
+import { room, street, local, depth, tables } from './interiors.ts'
+import { lotAngle } from './curves.ts'
+import { unit, unitCount, homeSeat, dwelling, entrance } from './units.ts'
+
+export type Visit = {
+  l: Lot
+  seat: number
+  slot: number
+  time: number
+  phase: string
+  duration: number
+  employee: boolean
+  waiting: boolean
+  leaving: boolean
+  seated: boolean
+  path: number[][]
+  still: boolean
+  x: number
+  z: number
+  a: number
+  unit: number
+  lamp: boolean
+}
+export type Pocket = { loan: boolean; purchases: number; last: string }
+const service = ['现磨咖啡', '可颂', '郁金香', '诗集', '蜜橘', '汤面', '茉莉茶', '爵士唱片', '冰淇淋']
+export function hours(l: Lot) {
+  if (l.kind === 'library') return [480, 1200]
+  if (l.kind === 'clinic') return [480, 1080]
+  if (l.kind === 'shop')
+    return [
+      [420, 1215],
+      [360, 1110],
+      [510, 1170],
+      [540, 1260],
+      [390, 1170],
+      [390, 1260],
+      [570, 1250],
+      [630, 1290],
+      [590, 1230],
+    ][design(l)]
+  return [0, 1440]
+}
+export const opened = (l: Lot, m: number) => {
+  const [a, b] = hours(l)
+  return m >= a && m < b
+}
+export function sales(l: Lot, loan: boolean) {
+  if (dwelling(l)) return '开关灯'
+  if (l.kind === 'library') return loan ? '归还图书' : '借阅图书'
+  if (l.kind === 'clinic') return '挂号问诊'
+  return (design(l) === 0 ? '点一杯' : '购买') + service[design(l)]
+}
+export const seats = (l: Lot) => (l.kind === 'library' || dwelling(l) ? 4 : 2)
+const countStaff = (l: Lot) => (l.kind === 'library' ? 2 : 1)
+export const hoursText = (l: Lot) => hours(l).map(clock).join(' – ')
+type Way = number[]
+function set(v: Visit, phase: string, duration: number, ...path: Way[]) {
+  v.phase = phase
+  v.time = 0
+  v.duration = duration
+  v.path = path
+  v.still = false
+  v.seated = false
+}
+function kiosk(l: Lot) {
+  return l.kind === 'library' ? [0, -0.76, pi / 2] : [-0.08, -0.29, pi / 2]
+}
+function chair(l: Lot, i: number) {
+  if (l.kind === 'clinic') return [i ? 1.83 : -1.83, 0.85, pi / 2]
+  return [tables(l.kind === 'library')[i], depth(l) - 1.46, -pi / 2]
+}
+export class Rooms {
+  watching?: Person
+  visitors = new Set<Person>()
+  blocks = new Map<number, Set<Person>>()
+  player: { l: Lot; seat: number; unit: number } | null = null
+  orders = new Map<number, number>()
+  lamps = new Map<string, boolean>()
+  pocket: Pocket = { loan: false, purchases: 0, last: '' }
+  purchase?: { l: Lot; remain: number; item: string }
+  message = ''
+  light(l: Lot, j: number, m: number) {
+    const manual = this.lamps.get(l.id + '-' + j)
+    if (manual !== undefined) return manual
+    if (!dwelling(l))
+      return (
+        opened(l, m) || [...(this.blocks.get(l.id) ?? [])].some((p) => p.visit?.employee && !p.visit.leaving)
+      )
+    for (const p of this.blocks.get(l.id) ?? []) if (p.visit?.unit === j && p.visit.lamp) return true
+    return false
+  }
+  switch(l: Lot, j: number, m: number) {
+    const next = !this.light(l, j, m)
+    this.lamps.set(l.id + '-' + j, next)
+    return next ? '已开灯' : '已关灯'
+  }
+  order(l: Lot, m: number) {
+    if (!opened(l, m)) return '休息中 · ' + hoursText(l)
+    if (this.purchase) return '正在准备，请稍候'
+    const item =
+      l.kind === 'library'
+        ? this.pocket.loan
+          ? '归还图书'
+          : '借阅图书'
+        : l.kind === 'clinic'
+          ? '健康咨询'
+          : service[design(l)]
+    this.purchase = { l, remain: l.kind === 'library' ? 1.8 : 4, item }
+    this.orders.set(l.id, 5)
+    return (this.message = '已受理 · ' + item)
+  }
+  shopTick(dt: number) {
+    for (const [id, left] of this.orders)
+      if (left <= dt) this.orders.delete(id)
+      else this.orders.set(id, left - dt)
+    const p = this.purchase
+    if (!p) return
+    p.remain -= dt
+    if (p.remain <= 0) {
+      if (p.l.kind === 'library') this.pocket.loan = !this.pocket.loan
+      else if (p.l.kind === 'shop') this.pocket.purchases++
+      this.pocket.last = p.item
+      this.message =
+        p.l.kind === 'library'
+          ? this.pocket.loan
+            ? '已借阅《潮汐图志》'
+            : '图书已归还'
+          : p.l.kind === 'clinic'
+            ? '健康咨询完成'
+            : '已取到' + p.item
+      this.purchase = undefined
+    }
+  }
+  free(l: Lot, j = 0, start = 0) {
+    for (let i = start; i < seats(l); i++) {
+      if (this.player?.l === l && this.player.seat === i && this.player.unit === j) continue
+      let taken = false
+      for (const p of this.blocks.get(l.id) ?? []) if (p.visit?.seat === i && p.visit.unit === j) taken = true
+      if (!taken) return i
+    }
+    return -1
+  }
+  drop(p: Person) {
+    if (!p.visit) return
+    this.blocks.get(p.visit.l.id)?.delete(p)
+    this.visitors.delete(p)
+    p.visit = undefined
+    p.speed = 0
+  }
+  reset() {
+    for (const p of this.visitors) this.drop(p)
+    this.blocks.clear()
+  }
+  enter(p: Person, m: number) {
+    const l = p.at
+    if (!l || !room(l) || p.farm !== undefined) return
+    this.drop(p)
+    let group = this.blocks.get(l.id)
+    if (!group) {
+      group = new Set()
+      this.blocks.set(l.id, group)
+    }
+    const employee = p.work === l && !dwelling(l)
+    const j = l.kind === 'flats' ? p.id % unitCount(l) : 0
+    const used = new Set<number>()
+    for (const r of group)
+      if (r.visit && r.visit.employee === employee && r.visit.unit === j) used.add(r.visit.slot)
+    let slot = 0
+    while (used.has(slot)) slot++
+    // Extra employees in larger buildings work upstairs, away from the public floor.
+    if (employee && slot >= countStaff(l)) {
+      p.action = '楼上办公'
+      return
+    }
+    const e = entrance(l, j)
+    const v: Visit = {
+      l,
+      seat: -1,
+      slot,
+      time: 0,
+      phase: '',
+      duration: 0,
+      employee,
+      waiting: false,
+      leaving: false,
+      seated: false,
+      path: [],
+      still: false,
+      x: e.x,
+      z: e.z + 0.18,
+      a: pi / 2,
+      unit: j,
+      lamp: false,
+    }
+    p.visit = v
+    this.visitors.add(p)
+    group.add(p)
+    if (dwelling(l)) {
+      const u = unit(l, j)
+      set(v, '进门换鞋', 1.25, [e.x, e.z - 0.49], [u.x, e.z - 0.68, pi / 2])
+    } else if (employee) {
+      if (l.kind === 'library')
+        set(v, '整理书架', 7, [0, 2], [slot ? 1.82 : -1.82, 1], [slot ? 1.82 : -1.82, -1.6, slot ? pi : 0])
+      else
+        set(
+          v,
+          isCoffee(l) ? '开门亮灯' : '准备营业',
+          2.2,
+          [0, 0.14],
+          [1.41, -0.15],
+          [1.43, -1.37],
+          [-0.74, -1.38, -pi / 2],
+        )
+    } else if (!opened(l, m) || slot >= seats(l) + 2) {
+      v.waiting = true
+      set(v, opened(l, m) ? '满座等候' : '等候开门', 5, [0.63 + slot * 0.32, e.z + 0.56, pi / 2])
+    } else this.queue(p, v)
+    this.advance(p, 0.001, m)
+  }
+  queue(p: Person, v: Visit) {
+    const l = v.l
+    v.waiting = false
+    if (l.kind === 'library') {
+      set(v, p.loan ? '归还图书' : '办理借阅', 3, [0, 1.7], kiosk(l))
+      return
+    }
+    set(v, '排队等候', 0.8 + v.slot * 1.3, [0, 1.21], [0.05, 0.23 + v.slot * 0.42, pi / 2])
+  }
+  leave(p: Person) {
+    const v = p.visit!
+    if (v.leaving) return
+    v.leaving = true
+    v.seat = -1
+    const l = v.l,
+      e = entrance(l, v.unit)
+    let path: Way[] = []
+    if (dwelling(l)) {
+      const u = unit(l, v.unit)
+      path = [
+        [u.x, v.z],
+        [u.x, e.z - 0.68],
+        [e.x, e.z - 0.49],
+      ]
+    } else if (v.employee && l.kind !== 'library')
+      path = [
+        [1.42, -1.36],
+        [1.44, -0.12],
+        [0, 0.14],
+      ]
+    else if (l.kind === 'library')
+      path = [
+        [v.x, 2.4],
+        [0, 2.65],
+      ]
+    else if (!v.waiting)
+      path = [
+        [v.x, 0.03],
+        [0, 0.19],
+      ]
+    set(v, v.employee ? '打烊离店' : '准备出门', 0, ...path, [e.x, e.z + 0.18, -pi / 2])
+  }
+  next(p: Person, v: Visit, m: number) {
+    const { l, phase } = v
+    if (v.leaving) {
+      this.drop(p)
+      p.nextCheck = 0
+      return
+    }
+    if (dwelling(l)) {
+      const u = unit(l, v.unit),
+        d = u.front,
+        s = u.mirror,
+        h = homeSeat(l, v.unit)
+      const evening = m > 974 && m < 1320,
+        breakfast = m > 332 && m < 479
+      if (phase === '进门换鞋' && (evening || m < 410 || m > 1320)) {
+        v.lamp = true
+        set(v, '打开门厅灯', 1.7, [u.x, d - 0.96, pi / 2])
+        return
+      }
+      if (
+        (evening || breakfast) &&
+        phase !== '在家用餐' &&
+        phase !== '沙发小憩' &&
+        phase !== '听音乐' &&
+        phase !== '在家阅读'
+      ) {
+        if (this.free(l, v.unit) === 0 && v.slot === 0) {
+          v.seat = 0
+          set(v, '在家用餐', 20, [u.x, d - 1.45], [h.x, d - 1.45], [h.x, h.z, h.a])
+          return
+        }
+      }
+      v.seat = -1
+      const rest = m >= 1330 || m < 330
+      const act = rest
+        ? '就寝休息'
+        : m > 505 && m < 968
+          ? '居家办公'
+          : p.hobby === '音乐' || p.id % 4 === 1
+            ? '听音乐'
+            : p.id % 3
+              ? '沙发小憩'
+              : '在家阅读'
+      v.lamp = !rest && (m >= 990 || m < 440)
+      if (!rest) v.seat = this.free(l, v.unit, 1)
+      const seat = homeSeat(l, v.unit, v.seat)
+      const couple = (this.blocks.get(l.id)?.size ?? 0) > 1
+      const x = rest ? u.x + s * (u.w / 2 - 0.618 + (couple ? (v.slot % 2 ? 0.207 : -0.207) : 0)) : seat.x
+      const z = rest ? d - 4.48 : seat.z
+      if (phase !== act || Math.abs(v.z - z) > 0.06)
+        set(v, act, 20, [u.x, v.z], [u.x, z], [x, z, s === 1 ? pi : 0])
+      else v.time = 0
+      return
+    }
+    if (v.employee) {
+      if (l.kind === 'library') {
+        const s = v.slot ? 1 : -1
+        set(v, phase === '整理书架' ? '接待读者' : '整理书架', 16, [
+          s * 1.82,
+          phase === '整理书架' ? -0.47 : -2.94,
+          s > 0 ? pi : 0,
+        ])
+      } else {
+        const order = this.orders.has(l.id)
+        const stage =
+          m > hours(l)[1] - 15
+            ? '收拾柜台'
+            : l.kind === 'clinic'
+              ? '接诊咨询'
+              : order
+                ? isCoffee(l)
+                  ? '制作咖啡'
+                  : '打包商品'
+                : phase === '招呼来客'
+                  ? '整理柜台'
+                  : '招呼来客'
+        set(v, stage, order ? 2 : 5, [order ? -1.74 : stage === '招呼来客' ? 0.24 : -0.77, -1.36, -pi / 2])
+      }
+      return
+    }
+    if (v.waiting) {
+      if (opened(l, m) && this.free(l) >= 0) {
+        this.queue(p, v)
+        return
+      }
+      if (m >= hours(l)[1] || (!opened(l, m) && m < hours(l)[0] - 35)) {
+        p.skip = l
+        p.nextCheck = 0
+      }
+      v.time = 0
+      return
+    }
+    if (phase === '排队等候') {
+      const busy = [...(this.blocks.get(l.id) ?? [])].some(
+        (r) =>
+          r !== p &&
+          r.visit &&
+          !r.visit.employee &&
+          ['点单', '选购商品', '问诊挂号', '等待取餐', '结账取货', '健康咨询'].includes(r.visit.phase),
+      )
+      if (busy) {
+        v.time = 0
+        return
+      }
+      set(v, isCoffee(l) ? '点单' : l.kind === 'clinic' ? '问诊挂号' : '选购商品', 2.4, kiosk(l))
+      this.orders.set(l.id, 7)
+      return
+    }
+    if (phase === '点单' || phase === '选购商品' || phase === '问诊挂号') {
+      set(v, l.kind === 'clinic' ? '健康咨询' : isCoffee(l) ? '等待取餐' : '结账取货', 4, [
+        -0.81,
+        -0.26,
+        pi / 2,
+      ])
+      return
+    }
+    if (phase === '办理借阅' || phase === '归还图书') p.loan = !p.loan
+    if (phase === '等待取餐' || phase === '结账取货') p.bought = service[design(l)]
+    if (v.seat < 0) {
+      const i = this.free(l)
+      if (i < 0) {
+        set(v, '等候空座', 3, [0.55, 1.32, pi / 2])
+        return
+      }
+      v.seat = i
+      const a = chair(l, i)
+      const reading = l.kind === 'library' || (l.kind === 'shop' && design(l) === 3)
+      set(
+        v,
+        reading ? '靠窗阅读' : l.kind === 'clinic' ? '候诊休息' : isCoffee(l) ? '坐下喝咖啡' : '坐下休息',
+        30,
+        ...(l.kind === 'library'
+          ? [
+              [0, 2.56],
+              [a[0], 2.56],
+            ]
+          : [
+              [0, 0.05],
+              [a[0], 0.07],
+            ]),
+        a,
+      )
+    } else v.time = 0
+  }
+  advance(p: Person, dt: number, m: number) {
+    const v = p.visit!
+    const b = v.path[0]
+    if (b) {
+      const d = Math.hypot(v.x - b[0], v.z - b[1]),
+        step = Math.min(d, dt * 0.97)
+      if (d > 0.001) v.a = Math.atan2(v.z - b[1], b[0] - v.x)
+      v.x += ((b[0] - v.x) * step) / (d || 1)
+      v.z += ((b[1] - v.z) * step) / (d || 1)
+      if (step >= d) {
+        v.path.shift()
+        if (b.length > 2) v.a = b[2]
+      }
+      p.walk += step * 6.9
+      p.speed = 0.97
+      const pose = street(v.l, v.x, v.z)
+      p.x = pose.x
+      p.z = pose.z
+      p.a = lotAngle(v.l) + v.a
+      p.ox = p.oz = 0
+      p.y = v.employee && v.z < -1.13 && v.l.kind !== 'library' ? 0.291 : 0.224
+    } else {
+      p.speed = 0
+      v.still = true
+      v.seated =
+        v.seat >= 0 ||
+        v.phase === '沙发小憩' ||
+        v.phase === '在家阅读' ||
+        v.phase === '听音乐' ||
+        v.phase === '居家办公'
+      if (!v.employee && !dwelling(v.l) && !opened(v.l, m) && !v.leaving && !v.waiting) {
+        p.skip = v.l
+        p.nextCheck = 0
+      }
+      if (v.employee && this.orders.has(v.l.id) && v.phase === '招呼来客') v.time = v.duration
+      if ((v.time += dt) >= v.duration) this.next(p, v, m)
+    }
+    if (p.visit) p.action = v.path.length && v.seat >= 0 ? '走向座位' : v.phase
+  }
+  // Fast forward only the visit that is underway when loading a saved clock.
+  warm(p: Person, elapsed: number, m: number) {
+    let t = clamp(elapsed, 0, 46)
+    while (p.visit && t > 0.001) {
+      const v = p.visit
+      const dt = v.path.length
+        ? Math.max(0.001, dist(v, { x: v.path[0][0], z: v.path[0][1] }) / 0.97)
+        : Math.max(0.001, v.duration - v.time)
+      const step = Math.min(dt + 0.0001, t)
+      this.advance(p, step, m)
+      t -= step
+    }
+  }
+}
+// Walk around the plot perimeter when an entrance faces away from the nearest street.
+export function approach(l: Lot, j: number, origin: { x: number; z: number }) {
+  const e = entrance(l, j),
+    front = e.z + 0.6
+  const q = local(l, origin),
+    outer = l.kind === 'library' ? 7.16 : 3.94,
+    side = q.x < 0 ? -outer : outer
+  const path = []
+  if (q.z < front - 0.41) {
+    if (Math.abs(q.x) < outer && q.z < 0) path.push(street(l, side, Math.min(q.z, -outer)))
+    path.push(street(l, side, front))
+  }
+  path.push(street(l, e.x, front), street(l, e.x, e.z + 0.18))
+  return path
+}

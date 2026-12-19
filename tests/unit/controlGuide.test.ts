@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GAMES } from '../support/catalog.ts';
-import { renderTouchGuide, renderGuideMode } from '../../apps/shell/src/ui/control-guide.js';
-import { renderVirtualKeyboard } from '../../apps/shell/src/ui/virtual-keyboard.js';
+import { renderTouchGuide, renderGuideMode } from '../../packages/game-page/src/ui/control-guide.js';
+import { renderVirtualKeyboard } from '../../packages/game-page/src/ui/virtual-keyboard.js';
 
-// Cross-game metadata audit. Synthetic presentation fixtures live in apps/shell/tests.
+// Cross-game metadata audit. Synthetic presentation fixtures live in packages/game-page/tests.
 describe('one catalog-driven control guide for every game', () => {
   for (const game of GAMES) for (const zh of [false, true]) {
     it(`${game.id} ${zh ? 'zh' : 'en'} renders complete keyboard and touch guidance`, () => {
@@ -24,15 +24,12 @@ describe('one catalog-driven control guide for every game', () => {
       for (const entry of [...allKeyboard, ...allTouch]) expect(zh ? entry.actionZh : entry.action).not.toBe('');
     });
   }
-  it.skipIf(!GAMES.some(game => game.id === 'villa') || !GAMES.some(game => game.id === 'cs'))('keeps Villa activity instructions in the common catalog instead of a separate panel', () => {
+  it.skipIf(!GAMES.some(game => game.id === 'villa'))('keeps Villa activity instructions in the common catalog instead of a separate panel', () => {
     const villa = GAMES.find(g => g.id === 'villa')!;
     expect(renderGuideMode(villa.controls, false, 'keyboard')).toContain('Snooker practice');
     expect(renderGuideMode(villa.controls, true, 'touch')).toContain('斯诺克练习');
     expect(renderGuideMode(villa.controls, false, 'keyboard')).toContain('Toggle the shared controls guide');
     const villaKeys = [villa.controls, ...(villa.controls.sections ?? [])].flatMap(group => group.keyboard ?? []);
     expect(villaKeys.some(row => row.keys.includes('F'))).toBe(false);
-    const cs = GAMES.find(g => g.id === 'cs')!;
-    const csKeys = [cs.controls, ...(cs.controls.sections ?? [])].flatMap(group => group.keyboard ?? []);
-    expect(csKeys.find(row => row.keys.includes('F'))?.action.toLowerCase()).toContain('inspect');
   });
 });

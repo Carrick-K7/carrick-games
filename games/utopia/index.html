@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,user-scalable=no" />
+    <meta name="theme-color" content="#0b4b51" />
+    <meta name="description" content="在晴屿湾建一座理想小城。跟居民乘北河线去中环上班，穿过枫桥老街，在风铃海岸等一场日落。" />
+    <meta property="og:title" content="Carrick Utopia" />
+    <meta property="og:description" content="从山间的第一班车，到海湾的最后一盏灯。自由建造，走进每个人的一天。" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Carrick Utopia</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="./src/utopia.svg?inline" />
+  </head>
+  <body style="margin: 0; overflow: hidden">
+    <canvas id="game" style="display: block; width: 100vw; height: 100vh; touch-action: none"></canvas>
+    <main id="ui"></main>
+    <div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(165deg,#e6f7ed,#c3e5de 56%,#ffe2b3);color:#11444b;text-align:center;font-family:system-ui,sans-serif">
+      <div style="display:grid;justify-items:center;gap:13px">
+        <svg width="80" height="80" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#0b4b51"/><circle cx="28.5" cy="13" r="6.2" fill="#ffc478"/><path fill="#a3ebca" d="M14 26v-7l6-3v10l5-3v5z"/><path fill="#fff9e9" d="M8 12l5-3v14c0 15 22 15 22 0V11l5 3v10c0 21-32 21-32 0Z"/><path fill="none" stroke="#5ed9cb" stroke-width="2.9" stroke-linecap="round" d="M13 26c7-6 14 6 22-2"/></svg>
+        <strong style="font-size:clamp(30px,5vw,50px);letter-spacing:-1.2px">Carrick Utopia</strong>
+        <span style="font-size:16px;letter-spacing:2px">从山间的第一班车，到海湾的最后一盏灯</span>
+        <span style="margin-top:22px;font-size:14px;color:#365c61">正在唤醒晴屿湾…</span>
+      </div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

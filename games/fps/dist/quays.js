@@ -1,0 +1,121 @@
+// Docks extended along the railway. Static details share the port's material bins.
+import {tracks,coast} from './harbour.js?v=2.7.0'
+import {PI,lighter} from './geo.js?v=2.7.0'
+const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
+ pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
+function wagon(g,b){
+ const shade=lighter([0x934830,0x28565e,0x5d614d][b.c],1.63)
+ g.at(b.x,0,b.z)
+ g.box(0,2.32,0,3.57,3.19,11.36,shade,'plate',0,0,0,2,2)
+ g.box(0,4.04,0,3.67,.25,11.5,steel)
+ g.box(0,.48,0,2.84,.88,11.03,dark)
+ for(const s of [-1,1]){
+  for(let i=-5.22;i<5.45;i+=1.07)g.box(1.791*s,2.36,i,.11,3.16,.083,shade)
+  for(const y of [.84,3.82])g.box(s*1.8,y,0,.145,.14,11.32,dark)
+  g.box(s*1.83,2.24,0,.12,2.85,3.68,shade,'shutter')
+  g.box(s*1.87,3.72,0,.19,.14,5.63,dark)
+  g.add('plane',s*1.86,2.9,-3.37,2.35,.62,1,pale,'railmark',0,s*PI/2)
+  g.add('plane',0,2.39,s*5.694,3.52,3.02,1,shade,'bayEnd',0,s===1?0:PI)
+  g.box(0,1.12,s*5.74,3.51,.14,.17,gold)
+  g.box(0,.63,s*5.78,.51,.43,.4,dark)
+  for(const d of [-1,1]){
+   g.box(d*1.49,1.37,s*5.72,.17,.22,.1,red,'light')
+   for(const z of [2.98,4.61])g.cyl(s*1.09,.45,z*d,.89,.23,.89,dark,'flat',0,0,PI/2)
+  }
+ }
+ g.reset()
+}
+function refinery(g,b){
+ const {x,z,w,h}=b,diam=w-.54
+ g.at(x,0,z)
+ g.box(0,1,0,w,2,w,concrete,'cement',0,0,0,4,1)
+ g.add('round',0,h/2+.6,0,diam,h-1.2,diam,lighter(0xced1be,1.5),'plate',0,0,0,8,3)
+ for(let j=0;j<6;j++)g.add('round',0,2+(h-2)*j/5,0,diam+.13,j===4?1.18:.13,diam+.13,j===4?red:steel)
+ g.add('round',0,h+.44,0,diam*.72,.78,diam*.72,0x838e83)
+ g.cyl(0,h+1.1,0,1.4,1.7,1.4,steel)
+ for(const s of [-1,1]){
+  g.box(.42*s,h*.5,w*.5,.09,h+1.9,.096,dark)
+  g.add('plane',0,h*.56,s*(w*.5-.19),4,1.43,1,pale,'oilmark',0,s===1?0:PI)
+  g.box(0,1.66,w*.5*s,w,.17,.075,rust)
+ }
+ for(let y=1.9;y<h+.9;y+=.48)g.box(0,y,w*.5,.86,.061,.074,dark)
+ for(let i=0;i<18;i++){
+  const a=i*PI/9
+  g.box((diam*.5-.33)*Math.sin(a),h+.56,(diam*.5-.33)*Math.cos(a),.076,1.22,.076,gold)
+  g.box((diam*.5-.41)*Math.sin(a),h+1.1,(diam*.5-.41)*Math.cos(a),diam*.175,.075,.075,gold,'flat',0,a)
+ }
+ g.reset()
+}
+export function quays(g,bg,r,mats,word){
+ word(mats,'railmark','S O U T H    /    1928','#202f32','#eae4cb',54)
+ word(mats,'station','A    /    SOUTH   YARD','#16525c','#f9f2d6',51)
+ word(mats,'oilmark','E   /   PETROL','#8c3724','#f6e9ce',61)
+ for(const b of r.boxes){
+  if(b.type==='wagon')wagon(g,b)
+  if(b.type==='tank')refinery(g,b)
+  if(b.type==='truss'){
+   const station=b.z>0
+   g.at(b.x,0,b.z);g.box(0,.53,0,1.13,1.06,1.28,concrete,'cement')
+   for(const s of [-1,1])g.box(s*.42,b.h/2,0,.22,b.h,1.04,station?blue:rust)
+   g.box(0,b.h/2,0,.72,b.h,.25,steel)
+   for(let j=1;j<5;j++)g.box(0,j*.41,0,1.08,.20,1.12,j%2?gold:dark)
+   g.reset()
+  }
+ }
+ for(const t of tracks){
+  for(const s of [-1,1]){
+   g.box(t+s*1.08,.045,147,.104,.087,101,rail)
+   g.box(t+s*1.08,.103,147,.074,.034,101,0x96948d)
+  }
+  for(let z=97;z<198;z+=1.02)g.box(t,.029,z,3.24,.052,.19,0x635441,'plate')
+ }
+ // Steel roof, sawtooth fascias, skylights and signage on both approaches.
+ g.at(0,0,128);g.box(0,10,0,26,.4,32,0xa5adab,'plate',0,0,0,6,8)
+ for(const s of [-1,1]){
+  g.box(s*12.85,9.78,0,.34,.95,32,blue)
+  g.box(s*6.46,10.97,0,13.29,.25,32,0x638181,'plate',0,0,-s*.122,5,6)
+  for(let z=-15;z<16;z+=3.8)g.box(s*6.46,11.11,z,13.25,.09,.11,dark,'flat',0,0,-s*.122)
+  g.box(0,8.13,s*15.41,12.78,2.97,.41,dark)
+  g.add('plane',0,8.13,s*15.64,12.57,2.81,1,pale,'station',0,s>0?0:PI)
+  for(const y of [6.59,9.68])g.box(0,y,s*15.4,12.84,.13,.72,gold)
+  for(let z=-13;z<=13;z+=6.5){
+   g.box(s*5,8.86,z,2.68,.23,.54,dark)
+   g.box(s*5,8.71,z,2.46,.09,.46,0xffefc3,'light')
+   g.box(s*5,9.41,z,.058,1,.064,dark)
+  }
+ }
+ for(const z of [-14,0,14]){
+  for(const y of [8.5,9.64])g.box(0,y,z,25.6,.21,.54,blue)
+  for(let i=-10;i<=10;i++)g.beam([i,8.56,z],[i+1,9.61,z],.15,.19,steel)
+  for(const s of [-1,1])g.beam([11*s,5.3,z],[8*s,8.6,z],.46,.47,blue)
+ }
+ g.reset()
+ for(const z of [-117,-105]){
+  g.box(-53,6.9,z,23,.39,1.71,rust)
+  for(const k of [-1,1])g.cyl(-53,7.45,z+.42*k,.73,23,.73,k>0?gold:steel,'flat',0,0,PI/2)
+  for(let x=-64;x<=-42;x+=2)g.box(x,7.29,z,.14,1,1.78,steel)
+ }
+ // Ballasted service roads and berth markers. The playable boundary ends at the kerb.
+ for(const side of [-1,1]){
+  for(const x of [49,82])for(let z=-193;z<194;z+=8)g.box(x*side,.019,z,.13,.025,3.91,0xd9c08a)
+  for(const z of [-85,94])for(let x=-103;x<103;x+=8)g.box(x,.022,z,.15,.023,3.64,0xd8bc80,'flat',0,PI/2)
+  for(let i=-196;i<198;i+=5){
+   const x=(coast.x+.25)*side
+   g.box(x,.41,i,.54,.82,5,0x8d9796,'cement')
+   g.box(x,.85,i,.56,.07,2.48,gold)
+   if(i%3===0)g.cyl(x,1.21,i,.44,.98,.44,dark)
+  }
+  for(let x=-102;x<=105;x+=12)bg.box(x,2.34,side*200,11.94,4.7,3,lighter((x%5)?steel:blue,1.52),'plate',0,0,0,4,1)
+  // Coastal chimneys, distant housing and water towers along the outer industrial belt.
+  for(let j=0;j<8;j++){
+   const x=side*(124+7*(j%4)),z=-178+j*49
+   bg.box(x,6,z,22,12,31,0x819295,'hangar',0,0,0,2,1)
+   if(j%2)for(const k of [0,1]){
+    const H=34+k*6
+    bg.cyl(x,H/2,z+8*k,4.5,H,4.5,0xa18a77,'cement')
+    for(let h=0;h<3;h++)bg.cyl(x,H-2-h*4,z+8*k,4.6,1.8,4.6,0xa33e2d)
+    bg.cyl(x,H+.3,z+8*k,.54,.7,.54,0xff7133,'light')
+   }
+  }
+ }
+}

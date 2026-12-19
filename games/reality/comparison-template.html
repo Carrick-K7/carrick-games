@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carrick Reality</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a22;color:#f3f5f7;font:15px system-ui,"Microsoft YaHei",sans-serif}main{width:min(94vw,1180px,148vh);margin:auto;padding:20px 0}header,section,footer,nav{display:flex;align-items:center;gap:12px}header,footer{justify-content:space-between}b{font-size:18px}h1{font-size:clamp(23px,3.7vw,34px);letter-spacing:.01em;line-height:1.2;margin:6px 0}small{color:#a2b7c5;letter-spacing:.09em;font-size:12px}a,button{font:inherit;background:#1f303c;border:none;padding:10px 16px;text-decoration:none;color:#f4f6f7;cursor:pointer;border-radius:9px;white-space:nowrap}a{background:#a9f1ce;color:#10332d;font-weight:650}button:hover{background:#385261}button:focus-visible,a:focus-visible{outline:2px solid #90e3b4}figure{margin:18px 0;position:relative;--x:41%;border-radius:14px;overflow:hidden;line-height:0;isolation:isolate;box-shadow:0 10px 22px #02090f47;aspect-ratio:16/9;background:#223242;user-select:none}
+figure img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#old{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+figure span{position:absolute;top:14px;color:white;padding:5px 12px;line-height:1.5;background:#101e2ddc;border-radius:7px;font:600 14px system-ui}#prev{left:14px}#cur{right:14px;background:#075647e6}
+#mark{position:absolute;top:0;bottom:0;left:var(--x);width:3px;background:white;box-shadow:0 0 5px #0005;pointer-events:none}
+#mark:before{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);content:'‹   ›';border-radius:50%;width:46px;height:46px;font:700 24px/42px system-ui;color:#123041;white-space:pre;text-align:center;background:white;box-shadow:0 1px 10px #0004}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}figure:focus-within{outline:2px solid #8bdcae;outline-offset:3px}
+nav{gap:7px;flex-wrap:wrap;margin:16px 0 8px}nav button{font-size:14px;padding:9px 13px;color:#bdd0dc}nav button[aria-current=true]{background:#b1efd1;color:#0e3d34}p{margin:6px 0;color:#c6d7e0;line-height:1.75}section{align-items:flex-start}section strong{display:inline-block;min-width:62px;color:#97d6bc;font-size:17px;font-weight:600;margin-top:11px}
+footer{border-top:1px solid #ffffff18;padding-top:13px;color:#94aaba;font-size:13px;margin-top:18px}footer button{font-size:13px;padding:7px 13px}footer div{display:flex;gap:7px}
+@media(max-width:700px){main{width:94vw}header b{font-size:16px}section{display:block}nav{display:flex;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin;padding-bottom:10px}section strong{font-size:14px;margin:0}footer{flex-wrap:wrap}p{font-size:14px}figure span{top:8px;font-size:11px}#mark:before{width:34px;height:34px;font:700 17px/32px system-ui}}
+</style>
+<main>
+<header><b>深圳 · 坂田　<small>街景对照</small></b><a id="jump" target="_blank" rel="noopener">进入游戏 ↗</a></header>
+<figure><img id="current" alt="新版游戏场景"><img id="old" alt="上一版游戏场景"><span id="prev">1.9.0</span><span id="cur">1.10.0</span><div id="mark"></div><input type="range" id="reveal" min="0" max="100" value="41" aria-label="拖动查看两个版本的街景"></figure>
+<section aria-live="polite"><strong id="count"></strong><div><h1 id="spot"></h1><p id="notes"></p></div></section>
+<nav aria-label="切换场景"></nav>
+<footer><span>拖动分界线对比同机位游戏画面。建筑与道路细节为模拟，车流随版本变化。</span><div><button id="left">← 上一处</button><button id="right">下一处 →</button></div></footer>
+</main>
+<script>
+const views=/*CAPTURES*/[],el=id=>document.getElementById(id),range=el('reveal'),nav=document.querySelector('nav')
+let idx=0
+const buttons=views.map(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>set(i);nav.append(b);return b})
+function set(i){
+ idx=(i+views.length)%views.length
+ const [name,info,url,before,after]=views[idx]
+ el('spot').textContent=name;el('notes').textContent=info;el('count').textContent=String(idx+1).padStart(2,'0')+' / 08'
+ el('old').src=before;el('current').src=after
+ el('jump').href='./'+url
+ el('jump').hidden=location.protocol==='blob:'||location.protocol==='file:'
+ buttons.forEach((b,j)=>b.setAttribute('aria-current',String(j===idx)))
+ if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=buttons[idx].offsetLeft-nav.offsetLeft-36
+}
+range.oninput=()=>document.querySelector('figure').style.setProperty('--x',range.value+'%')
+el('left').onclick=()=>set(idx-1);el('right').onclick=()=>set(idx+1)
+set(0)
+</script></html>

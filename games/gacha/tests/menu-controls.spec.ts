@@ -38,9 +38,9 @@ async function navigationFits(page: Page) {
 
 if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
   for (const lang of ['en', 'zh']) {
-    test(`Carrick Fortune is searchable and keeps its existing game link (${lang})`, async ({ page }) => {
+    test(`Carrick Fortune identifies this game in the menu and help (${lang})`, async ({ page }) => {
       await page.addInitScript(lang => localStorage.setItem('cg-lang', lang), lang);
-      await page.goto('/#/gacha');
+      await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       await expect(canvas).toHaveAccessibleName(/Carrick Fortune/);
@@ -49,9 +49,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       await expect(page.locator('#helpGameName')).toHaveText('Carrick Fortune');
       await expect(page.locator('#keyboardPanel')).toContainText(lang === 'zh' ? '返回 Carrick Fortune' : 'Back to Carrick Fortune');
       await page.keyboard.press('Escape');
-      await page.keyboard.press('Control+k');
-      await page.locator('#searchInput').fill('Carrick Fortune');
-      await expect(page.locator('.game-list-item[data-id="gacha"] .game-list-name')).toHaveText('Carrick Fortune');
+      await expect(page).toHaveTitle('Carrick Fortune');
     });
   }
 
@@ -67,7 +65,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
     for (const viewport of viewports) {
       test(`${viewport.width}x${viewport.height}: one labeled Collection target stays at least44 real CSS pixels`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.goto('/#/gacha');
+        await page.goto('/fortune/');
         const canvas = page.locator('#gameCanvas');
         await expect(canvas).toHaveAttribute('data-game-running', 'true');
         const collection = page.getByTestId('gacha-collection');
@@ -100,7 +98,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
 
     test('keyboard activation, Stats, Sound and reveal navigation do not restart or duplicate pulls', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto('/#/gacha');
+      await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       const prepareCount = await canvas.getAttribute('data-game-prepare-count');

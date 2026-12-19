@@ -1,0 +1,437 @@
+import {progress as saveSlot} from './progress.js'
+import {observe,locateLot} from './parking.js'
+import {drawLots} from './lot-model.js'
+import {mountParking} from './parking-ui.js'
+import {localNow,midnight,minuteAt,hm,vehicle,pace,timetable,runsOn,nextRun,dateStr} from './sg-dispatch.js'
+import {serviceTraffic} from './sg-traffic.js'
+import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
+import {readData,indexData,db,marks,nearRoad,parking,inBlock,dry,distTo,track,onTrack,busTrip} from './sg-net.js'
+import {createWorld,drawWorld,masks,trafficAt} from './sg-world.js'
+import {sgEye,prepareSGFleet,drawSGVehicle,updateSGMirrors} from './sg-fleet.js'
+import {drive,serviceRoad,busPose,busTick} from './sg-service.js'
+import {setupMap,radar,openAtlas,preferences} from './sg-map.js'
+import {C,S,clamp,PI} from './geo.js'
+const $=id=>document.getElementById(id)
+const panel=$('panel'),params=new URLSearchParams(window.offlineSearch||location.search),journey=saveSlot('sg','carrick.sg.2')
+const keys=new Set(),pressed=(...codes)=>codes.some(k=>keys.has(k))
+const lengthLabel=v=>v>999?(v/1000).toFixed(1)+' km':Math.ceil(Math.max(0,v))+' m'
+const newCar=(q,spec='taxi')=>({x:q.x,z:q.z,h:q.h,elev:q.elev+.073,spec,v:0,steer:0,throttle:0,travel:0,brake:false,open:false,door:0,hired:false})
+const player=()=>foot||car,route=()=>bus||fare
+let car,foot,bus,fare,ready=false,mode=0,hour=-1,mouse=true,sound=true,viewMode=0
+let pointer=null,pan=0,tilt=0,zoom=1,steering=0,stamp=0,lastHUD=-1000,lastSave=0,tipTimer,seconds=0
+let audio,hum,volume,clockText='',lastClock=-Infinity
+let virtualTime=null,manualSet=0
+function gameNow(){
+ if(virtualTime!=null)return virtualTime
+ const t=localNow()
+ return hour<0?t:midnight(t)+hour*3600000+(seconds-manualSet)*1000
+}
+function setTime(h){
+ virtualTime=null;hour=h;manualSet=seconds
+ if(bus)bus.departure=null
+ lastClock=-Infinity;settings()
+}
+function chirp(){
+ if(!sound)return
+ try{
+  if(!audio){
+   audio=new AudioContext()
+   hum=audio.createOscillator();volume=audio.createGain();volume.gain.value=0
+   hum.type='triangle';hum.frequency.value=47
+   hum.connect(volume).connect(audio.destination);hum.start()
+  }
+  if(audio.state==='suspended')audio.resume()
+ }catch{}
+}
+function horn(){
+ if(!sound||!audio)return
+ const t=audio.currentTime
+ for(let freq of car.spec==='bus'?[252,316]:[395,493]){
+  let a=audio.createOscillator(),v=audio.createGain();a.type='triangle';a.frequency.value=freq
+  v.gain.setValueAtTime(.00001,t);v.gain.exponentialRampToValueAtTime(.12,t+.018);v.gain.setValueAtTime(.112,t+.27);v.gain.exponentialRampToValueAtTime(.0001,t+.37)
+  a.connect(v).connect(audio.destination);a.start(t);a.stop(t+.39)
+ }
+}
+function hush(){if(volume)volume.gain.setTargetAtTime(0,audio.currentTime,.02)}
+function stop(){keys.clear();steering=0;pointer=null;hush()}
+function toast(msg,ms=2500){
+ clearTimeout(tipTimer);$('toast').textContent=msg;$('toast').hidden=false
+ tipTimer=setTimeout(()=>$('toast').hidden=true,ms)
+}
+function resetCam(n=0){viewMode=n;pan=0;tilt=0;zoom=1;lastHUD=-1000}
+function save(){
+ if(!ready||!car)return
+ let b=null,j=null
+ if(bus){
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,stopId:bus.list[index]?.id,rev:23}
+ }
+ if(fare){const {seg,...rest}=fare;j=rest}
+ try{
+  journey.write(JSON.stringify({car,foot,b,j,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}))
+ }catch{}
+}
+function load(){
+ let s
+ try{s=JSON.parse(journey.read())}catch{}
+ if(!s?.car||!Number.isFinite(s.car.x+s.car.z+s.car.elev+s.car.h))return false
+ car={...s.car,v:0,throttle:0,steer:0};foot=s.foot
+ ;({hour,mouse,sound,viewMode,pan,tilt,zoom}=s)
+ virtualTime=Number.isFinite(s.virtualTime)?s.virtualTime:null
+ if(s.b){
+  const l=db.lines.find(v=>v[0]===s.b.no&&v[1]===s.b.dir)
+  if(l)bus=Object.assign(busTrip(l),s.b)
+  if(!bus||!bus.list[bus.index])return false
+  if(s.b.rev<22||!s.b.rev||s.b.rev===22&&bus.wood?.length||s.b.stopId!==bus.list[bus.index].id){
+   const nearest=onTrack(bus.seg,car,0,bus.total,s.b.at)
+   if(nearest){
+    bus.at=s.b.wait>0&&s.b.stopId===bus.list[s.b.index]?.id?bus.list[s.b.index].d:nearest.d
+    const index=bus.list.findIndex(q=>q.d>=bus.at-1.5)
+    bus.index=index<0?bus.list.length-1:index
+    if(bus.served!=null)bus.served=bus.index
+    if(s.b.wait>0)bus.at=bus.list[bus.index].d
+    if(bus.auto||s.b.wait>0&&bus.wood?.length)Object.assign(car,busPose(bus,bus.at))
+   }
+  }
+  bus.plan=pace(bus)
+  const v=vehicle(bus.no,bus.departure?.m,bus.dir,bus.departure?.ts)
+  car.model=v.model;car.operator=v.operator
+ }
+ if(s.j)fare={...s.j,seg:track(s.j.path)}
+ return true
+}
+function home(){
+ save()
+ if(window.parent!==window&&window.name==='carrick-offline')parent.postMessage('carrick-home','*')
+ else location.href='./'
+}
+$('home').onclick=$('back').onclick=home
+$('retry').onclick=()=>window.name==='carrick-offline'?home():location.reload()
+function travel(t){
+ const q=parking(t.x,t.z)
+ const ok=t.eye<0||dry(t.x,t.z)&&!inBlock(t.x,t.z)
+ if(!t.slug&&(!q||q.d>500)&&!ok)return false
+ const here=q&&q.d<1200?q:parking(marks[0].x,marks[0].z)
+ car=newCar(here);fare=bus=foot=null
+ if(t.eye){
+  foot={x:t.x,z:t.z,h:t.h,y:t.eye,base:t.tilt||0,name:t.zh,scenic:true,ok}
+ }else if(ok&&(!q||q.d>180||t.id)){
+  foot={x:t.x,z:t.z,h:q?.h||0,y:1.67,base:0,name:t.name,ok:true}
+ }
+ resetCam();save()
+ if(ready)toast((t.zh||t.name)+(foot?.scenic?'　·　F 上车':!foot&&q?.d>22?'　·　附近道路 '+lengthLabel(q.d):''))
+ return true
+}
+function chooseTaxi(){
+ let p=player(),q=parking(p.x,p.z)
+ if(!q){toast('附近没有可行驶的道路');return}
+ if(!bus&&foot&&distTo(foot,car)<260){board();return}
+ car=newCar(q);bus=foot=fare=null;resetCam();save();toast('已切换出租车　·　靠左行驶')
+}
+function board(){
+ if(foot){foot=null;resetCam();save();return}
+ if(Math.abs(car.v)>.17){toast('请先停车');return}
+ if(bus)bus.auto=false
+ car.v=0
+ const dir=car.spec==='bus'?-1:1
+ for(const k of [dir,-dir])for(let n of [1.95,2.8,4]){
+  let x=car.x+C(car.h)*n*k,z=car.z+S(car.h)*n*k
+  if(!dry(x,z)&&car.elev<.6||inBlock(x,z,car.elev))continue
+  foot={x,z,h:car.h,y:car.elev+1.65,base:0,ok:true};resetCam();save();return
+ }
+ toast('请在路边空地停车后下车')
+}
+function startBus(t,i,auto,departure=null){
+ const row=timetable(t.no,t.dir)
+ const chosen=i===0&&departure&&runsOn(row,departure.ts).includes(departure.m)?departure:null
+ const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts)
+ if(chosen){virtualTime=chosen.ts-6000;lastClock=-Infinity;settings()}
+ const plan=pace(t)
+ bus=Object.assign(t,{index:i,at:t.list[i].d,auto,served:null,paused:false,finished:false,departure:chosen,plan,runTime:(plan?.[i]||0)-(auto?(chosen?6:4.6):0),wait:auto?(chosen?6:4.6):0})
+ if(auto&&i===0&&row.boarding){
+  bus.index=row.boarding;bus.at=t.list[row.boarding].d
+  bus.runTime=(plan?.[row.boarding]||0)-bus.wait
+  if(chosen)virtualTime+=(plan?.[row.boarding]||0)*1000
+ }
+ const q=busPose(t,bus.at)
+ car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:1,open:true}
+ foot=fare=null;resetCam();save()
+ toast(t.no+' 路 · '+fleet.note+'　'+(chosen?hm(chosen.m)+' 发车 · ':'')+(auto?'点击站名可暂停':'T 关门发车'),4650)
+}
+function manual(){
+ if(!bus?.auto)return
+ bus.auto=false;bus.paused=false;bus.wait=0
+ if(!bus.finished)toast('已接管驾驶'+(car.open?'　·　T 关门':''))
+}
+function pickup(){
+ if(foot)return
+ if(car.parked){toast('先按 K 解除驻车');return}
+ if(Math.abs(car.v)>.17){toast('请先停稳');return}
+ car.v=0
+ if(bus){manual();car.open=!car.open;return}
+ if(!fare){
+  fare=serviceRoad(car)
+  if(!fare){toast('请移至附近的公共道路接客');return}
+  car.hired=true;car.dest=fare.drop;toast('乘客上车　·　'+fare.drop);save();return
+ }
+ if(fare.boarding>0)return
+ if(remaining()>32){openAtlas();return}
+ toast('乘客已下车　·　S$ '+fare.cash.toFixed(2),4000)
+ fare=null;car.hired=false;car.dest='';save()
+}
+function remaining(){
+ return fare?Math.hypot(car.x-fare.path.at(-2),car.z-fare.path.at(-1)):0
+}
+function physics(dt){
+ const mouseDrive=pointer?.drive
+ let f=+pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')
+ const s=+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),braking=pressed('Space')
+ if(mouseDrive)f+=pointer.thrust
+ f=clamp(f,-1,1)
+ if(foot?.scenic&&(s||f)){
+  if(!foot.ok||foot.y>28)board()
+  else {const underground=foot.y<0;foot.scenic=false;foot.name='';foot.base=0;if(!underground)foot.y=1.67;resetCam()}
+ }
+ if(foot){
+  if(!f&&!s)return
+  const speed=(pressed('ShiftLeft','ShiftRight')?5.4:1.65)*dt/Math.hypot(f,s)
+  const x=foot.x+(f*S(foot.h)+s*C(foot.h))*speed,z=foot.z+(-f*C(foot.h)+s*S(foot.h))*speed
+  const inHall=foot.y<0&&Math.abs(x-96)<36&&Math.abs(z-10315)<36
+  const w=nearRoad(x,z,1,false,foot.y-1.67,foot.y<0)
+  const on=w&&w.d<w.w[1]*.05+1.3,y=inHall?-7.2:on?w.elev:0
+  if(Math.abs(y+1.67-foot.y)>1.85||(!on&&!dry(x,z))||inBlock(x,z,y))return
+  Object.assign(foot,{x,z,y:y+1.67,name:''});return
+ }
+ if(car.parked){car.v=0;car.throttle=0;return}
+ const inLot=!bus&&!fare&&locateLot('sg',car.x,car.z)&&Math.abs(car.elev)<.35
+ if(inLot&&Math.abs(car.v)<3.3)f*=.44
+ if(bus?.auto&&(s||f||braking))manual()
+ car.door+=clamp((car.open?1:0)-car.door,-dt*1.62,dt*1.62)
+ if(!bus?.auto)drive(car,dt,f,clamp(s+steering,-1,1),braking||car.open||fare?.boarding>0)
+ if(!bus&&!fare){
+  if(inLot&&Math.abs(car.v)<3.3)car.v=clamp(car.v,-1.7,2.2)
+  if(observe('sg',car,taxiSize,dt,!f)){save();lastHUD=-1000}
+ }
+ if(bus)busTick(car,bus,dt,toast)
+ if(fare){
+  if(fare.boarding>0){fare.boarding-=dt;return}
+  fare.seconds+=dt;fare.distance+=Math.abs(car.v)*dt
+  fare.cash=4.4+.26*Math.floor(fare.distance/400+fare.seconds/92)
+ }
+}
+function clock(now){
+ if(now-lastClock<1000)return
+ lastClock=now
+ const nowTime=gameNow(),hr=Math.floor(minuteAt(nowTime)/60)
+ $('clock').title=virtualTime!=null?dateStr(nowTime)+' · 点击恢复时间同步':'切换时间'
+ clockText=hm(minuteAt(nowTime))
+ mode=hr>=20||hr<6?2:hr>=18||hr<7?1:0
+ $('clock').textContent=clockText
+}
+function settings(){
+ for(let e of document.querySelectorAll('[data-hour]'))e.setAttribute('aria-pressed',virtualTime==null&&+e.dataset.hour===hour)
+ $('mouse').setAttribute('aria-pressed',mouse)
+ $('sound').setAttribute('aria-pressed',sound)
+ $('muted').style.display=sound?'none':''
+ lastClock=-Infinity;save()
+}
+function hud(){
+ parkingUI.update()
+ $('cancelFare').hidden=!fare
+ const p=player(),near=nearRoad(p.x,p.z)
+ const place=p.name||near?.name||'Singapore'
+ $('street').textContent=place
+ $('counter').hidden=!!foot
+ $('speed').textContent=Math.round(Math.abs(car.v)*3.6)
+ $('gear').textContent=car.v<-.1?'R':car.v>.1?'D':'P'
+ const label=(id,word,key)=>{const e=$(id);if(e.dataset.word===word)return;e.dataset.word=word;e.textContent=word;const k=document.createElement('kbd');k.textContent=key;e.append(k)}
+ label('drive',foot?'上车':'下车','F')
+ $('pickup').hidden=!!foot
+ label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':remaining()<32?'下客':'行程','T')
+ const task=$('task');task.hidden=!(bus||fare)
+ if(!task.hidden){
+  const no=document.createElement('strong'),sub=document.createElement('small')
+  let name=''
+  if(bus){
+   const s=bus.list[bus.index];no.textContent=bus.no
+   name=s.name+(s.berth?' · '+s.berth:'')
+   const rem=Math.max(bus.at>s.d?distTo(car,s.bay):s.d-bus.at,distTo(car,s.bay))
+   sub.textContent=bus.finished?'已到终点　·　选择线路':(bus.index+1)+' / '+bus.list.length+'　'+(bus.departure&&bus.index===0&&car.open?hm(bus.departure.m)+' 发车':car.open?'车门已开':lengthLabel(rem))+'　'+(bus.auto?(bus.paused?'继续搭乘 ▷':'暂停搭乘 Ⅱ'):'站序 ›')
+  }else{
+   no.textContent='S$ '+fare.cash.toFixed(2);name=fare.drop
+   sub.textContent=fare.boarding>0?'乘客上车中':remaining()<32?'停车后按 T 下客':'距目的地 '+lengthLabel(remaining())+'　·　查看路线 ›'
+  }
+  task.replaceChildren(no,document.createTextNode(name),sub)
+ }
+ if(!document.body.classList.contains('hide'))radar(p,route())
+}
+function camera(aspect){
+ if(foot)return [foot.x,foot.y,foot.z,foot.h,clamp(foot.base+tilt,-1.35,1.4),mode,1.062*zoom,.404]
+ if(viewMode===2&&(car.parkingAim||car.parked)){
+  const a=car.h+pan,d=5.6
+  return [car.x-S(a)*d,12*zoom,car.z+C(a)*d,a,clamp(1.38+tilt,.55,1.53),mode,1.25,.61]
+ }
+ if(viewMode===1)return [...sgEye(car,pan,tilt,zoom,mode,aspect),.59]
+ const under=car.elev<-.13,high=!under&&viewMode===2,h=car.h+pan,dist=high?26:bus?14.6:8.35
+ let d=dist*zoom
+ if(!high)for(let t=bus?7:3.25;t<d;t+=1.4){
+  if(inBlock(car.x-S(h)*t,car.z+C(h)*t,car.elev+3)){d=Math.max(bus?6.8:3.3,t-.85);break}
+ }
+ const y=under?Math.min(bus?4.91:3.59,5.18/zoom):high?38:bus?5.85:3.55
+ return [car.x-S(h)*d,car.elev+y*zoom,car.z+C(h)*d,h,clamp((high?.935:bus?.246:.26)+tilt,-.8,1.49),mode,1.055,.58]
+}
+function changeView(){
+ if(foot){if(foot.scenic){foot=null;resetCam()}else {tilt=0;zoom=1};return}
+ resetCam((viewMode+1)%3)
+}
+function paint(t){
+ const w=Math.max(innerWidth,1),h=Math.max(innerHeight,1)
+ const moving=Math.abs(car.v)>.05||pointer||keys.size>0
+ const max=software?(moving?475000:1160000):Math.min(3500000,w*h*devicePixelRatio**2)
+ const k=Math.min(devicePixelRatio||1,Math.sqrt(max/(w*h)))
+ const W=Math.max(1,Math.floor(w*k)),H=Math.max(1,Math.floor(h*k))
+ if(view.width!==W||view.height!==H){resize(W,H);sky.width=W;sky.height=H}
+ const cam=camera(W/H),first=!foot&&viewMode===1
+ car.clock=clockText;car.night=mode===2
+ if(first)updateSGMirrors(car,mode,t/1000,(a,r)=>{drawWorld(a,r,true,car);drawLots('sg',a,car)},pan)
+ startFrame(cam);staticWorld(cam,()=>drawWorld(cam,W/H,false,player()))
+ drawLots('sg',cam,car)
+ if((foot?foot.y-1.67:car.elev)>=-.13){trafficAt(player(),seconds,mode===2,serviceTraffic(player(),seconds,bus,gameNow()))}
+ if(!foot||distTo(foot,car)<1200)drawSGVehicle(car,first)
+ finish()
+}
+function frame(t){
+ let elapsed=Math.min(bus?.auto?1.5:.35,Math.max(0,(t-stamp)/1000));stamp=t
+ if(!panel.open&&!document.hidden&&!parkingUI.visible){
+  seconds+=elapsed
+  if(virtualTime!=null&&!bus?.paused)virtualTime+=elapsed*1000
+  while(elapsed>.00001){const delta=Math.min(.028,elapsed);physics(delta);elapsed-=delta}
+  clock(t)
+  if(audio&&sound){
+   const speed=Math.abs(car.v)
+   hum.frequency.setTargetAtTime((bus?39:54)+speed*(bus?3.3:4.2),audio.currentTime,.055)
+   volume.gain.setTargetAtTime(foot||car.parked?0:Math.min(.07,.009+speed*.002+car.throttle*.015),audio.currentTime,.08)
+  }
+  paint(t)
+  if(t-lastHUD>130){hud();lastHUD=t}
+  if(t-lastSave>2250){save();lastSave=t}
+ }
+ requestAnimationFrame(frame)
+}
+const taxiSize={W:.88,L:2.27}
+let parkingUI
+function inputs(){
+ $('mapSwitch').onclick=home
+ parkingUI=mountParking('sg',{
+  player,car:()=>car,size:()=>taxiSize,driving:()=>!foot,save,toast,board,stop,
+  blocked:()=>bus?'公交车无法使用小客车位，请先在设置中切换出租车。':fare?'请先完成行程或在设置中取消行程。':'',
+  resume:()=>{stamp=performance.now();lastHUD=-1000},
+  move:(q,manual)=>{
+   if(panel.open)panel.close()
+   foot=null
+   Object.assign(car,q,{elev:.073,v:0,steer:0,brake:false,throttle:0})
+   resetCam(manual?2:0);stop();save()
+  }
+ })
+ const controls={KeyK:parkingUI.action,KeyF:board,KeyV:changeView,KeyJ:horn,Digit1:chooseTaxi,Digit5:()=>openAtlas('lines'),KeyT:pickup,KeyM:()=>openAtlas(),Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')}
+ $('drive').onclick=board;$('pickup').onclick=pickup;$('camera').onclick=changeView
+ $('mapBtn').onclick=$('mini').onclick=controls.KeyM;$('settings').onclick=preferences
+ $('buschoose').onclick=$('buses').onclick=controls.Digit5
+ $('task').onclick=()=>{
+  if(bus?.auto&&!bus.finished){bus.paused=!bus.paused;lastHUD=-1000}
+  else if(bus)openAtlas('lines',bus)
+  else openAtlas()
+ }
+ $('cancelFare').onclick=()=>{fare=null;car.hired=false;car.dest='';panel.close();save();toast('行程已取消')}
+ $('taxi').onclick=()=>{panel.close();chooseTaxi()}
+ $('unstuck').onclick=()=>{
+  const p=player(),q=parking(p.x,p.z);panel.close()
+  if(!q){toast('附近没有道路');return}
+  foot=null
+  Object.assign(car,{x:q.x,z:q.z,h:q.h,elev:q.elev+.073,v:0,steer:0,parked:null,parkingAim:null,released:false})
+  manual();resetCam();save()
+ }
+ $('clock').onclick=()=>{setTime(virtualTime!=null?-1:({[-1]:6,6:12,12:18,18:22,22:-1})[hour]??-1);toast(hour<0?'同步新加坡时间':'已切换时间',1200)}
+ $('mouse').onclick=()=>{mouse=!mouse;settings()}
+ $('sound').onclick=()=>{sound=!sound;if(sound)chirp();else hush();settings()}
+ $('close').onclick=()=>panel.close()
+ for(let e of document.querySelectorAll('[data-hour]'))e.onclick=()=>{setTime(+e.dataset.hour);panel.close()}
+ panel.onclose=()=>{stop();stamp=performance.now();save();lastHUD=-1000}
+ window.addEventListener('keydown',e=>{
+  if(parkingUI.visible)return
+  if(panel.open){
+   if(e.target.tagName!=='INPUT'&&['KeyM','Digit5'].includes(e.code)){panel.close();e.preventDefault()}
+   return
+  }
+  if(e.altKey||e.metaKey||e.ctrlKey)return
+  chirp()
+  if(controls[e.code]||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
+  if(e.repeat)return
+  keys.add(e.code)
+  if(controls[e.code])controls[e.code]()
+ })
+ window.addEventListener('keyup',e=>keys.delete(e.code))
+ window.addEventListener('blur',stop)
+ window.addEventListener('pagehide',save)
+ document.addEventListener('visibilitychange',()=>{stop();save();stamp=performance.now()})
+ document.addEventListener('pointerdown',chirp)
+ for(let el of document.querySelectorAll('[data-k]')){
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(el.dataset.k)}
+  el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>keys.delete(el.dataset.k)
+ }
+ view.oncontextmenu=e=>e.preventDefault()
+ view.onpointerdown=e=>{
+  e.preventDefault()
+  const drive=mouse&&!foot&&e.pointerType==='mouse'&&e.button!==1
+  pointer={x:e.clientX,y:e.clientY,drive,thrust:e.button===2?-1:1,pan:foot?foot.h:pan,tilt}
+  view.setPointerCapture(e.pointerId)
+ }
+ view.onpointermove=e=>{
+  if(!pointer)return
+  let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
+  if(pointer.drive){steering=clamp(dx/(innerWidth*.176),-1,1);return}
+  if(foot)foot.h=pointer.pan-dx*.004
+  else pan=pointer.pan-dx*.005
+  tilt=clamp(pointer.tilt-dy*.004,-1.28,1.25)
+ }
+ view.onlostpointercapture=view.onpointercancel=view.onpointerup=()=>{steering=0;pointer=null}
+ view.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.62,1.46)}
+ view.ondblclick=()=>{zoom=1;pan=tilt=0}
+}
+const progress=async(n,s)=>{$('message').textContent=s;$('progress').value=n;await new Promise(r=>setTimeout(r,28))}
+async function launch(){
+ await progress(7,'正在读取道路、海岸与公交站点')
+ await init()
+ let done=0
+ const data=await Promise.all(['roads','blocks','land','transit','places','links','streets'].map(async key=>{
+  const value=await readData(key);$('progress').value=10+(++done)*6;return value
+ }))
+ await progress(50,'正在连接全岛街区与公交线路')
+ const streets=data.pop(),links=data.pop();indexData(...data,masks,streets);db.links=links
+ await progress(68,'正在准备地标与车辆')
+ prepareSGFleet();createWorld();upload(new Uint8Array(4096**2))
+ await progress(83,'正在绘制全岛地图')
+ setupMap({player,travel,startBus,route,stop,gameNow})
+ await progress(96,'正在抵达新加坡')
+ const spot=marks.find(t=>t.slug===params.get('place'))
+ const l=db.lines.find(x=>x[0]===params.get('bus')&&x[1]===+(params.get('dir')||0))
+ const trip=l&&busTrip(l)
+ const restored=load()
+ if(trip){
+  const tm=params.get('depart'),valid=/^([01]\d|2[0-3]):[0-5]\d$/.test(tm)
+  const departure=valid?nextRun(timetable(trip.no,trip.dir),localNow(),60*(+tm.slice(0,2))+(+tm.slice(3))):null
+  startBus(trip,clamp(+(params.get('stop')||0)||0,0,trip.list.length-2)|0,params.get('ride')!=='0',departure)
+ }
+ else if(spot||!restored)travel(spot||marks[0])
+ if(params.has('time'))setTime(({day:12,dusk:18,night:22,sync:-1})[params.get('time')]??hour)
+ if(params.get('view')==='cab'){foot=null;resetCam(1)}
+ if(location.search&&window.name!=='carrick-offline')try{history.replaceState(null,'',location.pathname)}catch{}
+ inputs();settings()
+ stamp=performance.now();clock(stamp);paint(stamp);hud()
+ ready=true;save();$('loader').hidden=true
+ if(params.has('map'))openAtlas(params.get('map')==='bus'?'lines':'places')
+ else if(!bus&&foot?.scenic)toast('拖动环顾　·　F 上车　·　M 选择目的地',4000)
+ stamp=performance.now();requestAnimationFrame(frame)
+}
+launch().catch(err=>{
+ console.error(err);$('message').textContent='新加坡地图未能加载 · '+err.message;$('retry').hidden=false
+})

@@ -1,11 +1,12 @@
 {
   "name": "@carrick/game-villa",
-  "version": "1.26.5",
+  "version": "1.26.6",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
     "@carrick/game-sdk": "*",
-    "three": "^0.185.1"
+    "three": "^0.185.1",
+    "@carrick/game-page": "*"
   }
 }

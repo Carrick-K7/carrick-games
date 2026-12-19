@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { collectErrors, filterFavicon, selectGame } from './gameplay';
-import { builtCatalog } from './releases';
+import { collectErrors, filterFavicon } from './gameplay';
+import { builtCatalog, appPath } from './releases';
 
 interface Scenario {
   id: string;
@@ -36,8 +36,7 @@ async function expectRunning(page: Page, id: string) {
 async function startScenario(page: Page, profile: Scenario) {
   test.setTimeout(profile.timeout ?? 20_000);
   const { consoleErrors, pageErrors } = await collectErrors(page);
-  await page.goto(`/#/${profile.id}`);
-  await selectGame(page, profile.id);
+  await page.goto(appPath(profile.id));
   await expectRunning(page, profile.id);
   return async () => {
     await expectRunning(page, profile.id);

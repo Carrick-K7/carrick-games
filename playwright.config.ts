@@ -1,4 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
+import { ids, target } from './scripts/targets.mjs';
+
+const selected = (process.env.CG_APPS?.split(',') ?? ids).map(target);
+const matches =
+  process.env.CG_INTEGRATION === '1'
+    ? ['tests/apps/integration.spec.ts']
+    : [...selected.map((app: { path: string }) => app.path + '/tests/**/*.spec.ts'), 'tests/apps/standalone.spec.ts'];
 
 // The preview port is overridable so two checkouts on one machine can run their
 // suites side by side. The server is never reused: a foreign listener on this
@@ -8,7 +15,7 @@ if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error('CG_PR
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['tests/**/*.spec.ts', 'games/*/tests/**/*.spec.ts'],
+  testMatch: matches,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
@@ -17,7 +24,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: `http://127.0.0.1:${port}`,
     screenshot: 'only-on-failure',
     // Retries are disabled. Opt into the extra tracing cost for diagnostics only.
     trace: process.env.CG_TRACE === '1' ? 'retain-on-failure' : 'off',
@@ -28,11 +35,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    // --strictPort keeps a busy port a startup failure rather than a silent move
-    // to a port the tests are not pointed at.
-    command: `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
-    port,
-    reuseExistingServer: false,
-  },
+  webServer:
+    process.env.CG_MANAGED_PREVIEW === '1'
+      ? undefined
+      : {
+          // --strictPort keeps a busy port a startup failure rather than a silent move
+          // to a port the tests are not pointed at.
+          command: `node scripts/apps.mjs preview ${selected.length === 1 ? selected[0].id : ''} --port=${port}`,
+          port,
+          reuseExistingServer: false,
+        },
 });

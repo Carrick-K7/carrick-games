@@ -12,3 +12,8 @@ playwright-report/
 
 # 各分支的工作树统一收在仓库内，不再散落到 /root/projects
 .worktrees/
+
+# These two Sites projects author their static ES modules here.
+!games/fps/dist/
+!games/reality/dist/
+/out/

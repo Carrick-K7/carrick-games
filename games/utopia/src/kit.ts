@@ -1,0 +1,391 @@
+import * as T from 'three'
+import { shops } from './shops.ts'
+import { pi } from './math.ts'
+// One unit is approximately two metres. All solid parts share one material.
+export type FX = number | number[]
+export const gold = 0xffc56d,
+  cream = 0xfff6dd,
+  ink = 0x354759,
+  iron = 0x718695,
+  glass = 0x498398,
+  paper = 0xf8f7ec
+export const shapes: Record<string, T.BufferGeometry> = {
+  b: new T.BoxGeometry(),
+  pole: new T.CylinderGeometry(0.5, 0.5, 1, 6),
+  lowring: new T.TorusGeometry(0.5, 0.012, 4, 22),
+  c: new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  disc: new T.CylinderGeometry(0.5, 0.5, 1, 32),
+  cone: new T.CylinderGeometry(0.02, 0.5, 1, 12),
+  orb: new T.SphereGeometry(0.5, 10, 7),
+  leaf: new T.IcosahedronGeometry(0.5, 1),
+  tuft: new T.IcosahedronGeometry(0.5, 0),
+  ring: new T.TorusGeometry(0.5, 0.012, 6, 64),
+  plane: new T.PlaneGeometry(1, 1),
+  wedge: new T.CylinderGeometry(0, 0.706, 1, 4).rotateY(pi / 4),
+}
+// Smooth distant foliage while keeping its inexpensive silhouette.
+const crown = shapes.tuft.getAttribute('position')
+const leafN = shapes.tuft.getAttribute('normal')
+for (let i = 0; i < crown.count; i++) leafN.setXYZ(i, 2 * crown.getX(i), 2 * crown.getY(i), 2 * crown.getZ(i))
+function bevel() {
+  const s = new T.Shape()
+  const r = 0.105
+  s.moveTo(-0.5 + r, -0.5)
+  s.lineTo(0.5 - r, -0.5)
+  s.quadraticCurveTo(0.5, -0.5, 0.5, -0.5 + r)
+  s.lineTo(0.5, 0.5 - r)
+  s.quadraticCurveTo(0.5, 0.5, 0.5 - r, 0.5)
+  s.lineTo(-0.5 + r, 0.5)
+  s.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - r)
+  s.lineTo(-0.5, -0.5 + r)
+  s.quadraticCurveTo(-0.5, -0.5, -0.5 + r, -0.5)
+  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 3 })
+    .translate(0, 0, -0.5)
+    .rotateX(-pi / 2)
+}
+shapes.round = bevel()
+function cut(g: T.BufferGeometry) {
+  const p = g.getAttribute('position'),
+    u = g.getAttribute('uv')
+  for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) + 0.5, p.getY(i) + 0.5)
+  return g
+}
+shapes.disc = cut(shapes.disc)
+let id = 0
+export const distantCanopies = new Map<string, string>([
+  ['round', 'b'],
+  ['orb', 'tuft'],
+  ['disc', 'c'],
+  ['ring', 'lowring'],
+  ['c', 'pole'],
+  ['leaf', 'tuft'],
+])
+export const fineFoliage = new Set<string>()
+export const forestGroups = new Set<string>()
+export function custom(g: T.BufferGeometry) {
+  const k = 'shape' + id++
+  shapes[k] = g
+  return k
+}
+export function land(pts: number[][]) {
+  const s = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z)))
+  return custom(
+    new T.ExtrudeGeometry(s, { bevelEnabled: false, depth: 1 }).translate(0, 0, -0.5).rotateX(-pi / 2),
+  )
+}
+type Bucket = {
+  kind: string
+  mat: number[]
+  col: number[]
+  fx: number[]
+  levels?: number[]
+  full?: T.BufferGeometry
+  reduced?: T.BufferGeometry
+  mesh?: T.InstancedMesh
+  cap: number
+  near: boolean
+}
+// One stable counting sort per static tile. Far views draw a prefix of the
+// same instance buffers. No buffer rewrite or per-instance JS in the render loop.
+function bands(b: Bucket, n: number) {
+  const counts = [0, 0, 0, 0],
+    groups = new Uint8Array(n)
+  const m = b.mat
+  for (let i = 0; i < n; i++) {
+    const o = i * 16
+    const size = Math.max(
+      m[o] ** 2 + m[o + 1] ** 2 + m[o + 2] ** 2,
+      m[o + 4] ** 2 + m[o + 5] ** 2 + m[o + 6] ** 2,
+      m[o + 8] ** 2 + m[o + 9] ** 2 + m[o + 10] ** 2,
+    )
+    const j = size > 1.21 ? 0 : size > 0.25 ? 1 : size > 0.0529 ? 2 : 3
+    groups[i] = j
+    counts[j]++
+  }
+  b.levels = [counts[0], counts[0] + counts[1], n - counts[3], n]
+  if (counts.includes(n)) return
+  const off = [0, ...b.levels]
+  const mat = new Array<number>(n * 16),
+    col = new Array<number>(n * 3),
+    fx = new Array<number>(n * 4)
+  for (let i = 0; i < n; i++) {
+    const j = off[groups[i]]++
+    for (let k = 0; k < 16; k++) mat[16 * j + k] = m[16 * i + k]
+    for (let k = 0; k < 3; k++) col[3 * j + k] = b.col[3 * i + k]
+    for (let k = 0; k < 4; k++) fx[4 * j + k] = b.fx[4 * i + k]
+  }
+  b.mat = mat
+  b.col = col
+  b.fx = fx
+}
+const temp = new T.Matrix4(),
+  q = new T.Quaternion(),
+  e = new T.Euler(),
+  s = new T.Vector3(),
+  p = new T.Vector3(),
+  v = new T.Vector3(),
+  up = new T.Vector3(0, 1, 0)
+export class Kit {
+  buckets = new Map<string, Bucket>()
+  root = new T.Group()
+  private lastEye = new T.Vector3(Infinity, Infinity, Infinity)
+  private lastDetail = -1
+  originX = 0
+  base = new T.Matrix4()
+  near = false
+  constructor(
+    public material: T.ShaderMaterial,
+    public dynamic = false,
+    public chunk = false,
+  ) {}
+  at(x = 0, y = 0, z = 0, a = 0) {
+    this.base.makeRotationY(a).setPosition(x + this.originX, y, z)
+    return this
+  }
+  grade(angle: number) {
+    if (angle) this.base.multiply(temp.makeRotationZ(angle))
+    return this
+  }
+  reset() {
+    for (const b of this.buckets.values()) {
+      b.mat.length = b.col.length = b.fx.length = 0
+    }
+    this.at()
+  }
+  add(
+    k: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: number,
+    f: FX = 0,
+    a = 0,
+    rx = 0,
+    rz = 0,
+  ) {
+    q.setFromEuler(e.set(rx, a, rz, 'YXZ'))
+    this.part(k, x, y, z, w, h, d, c, f)
+  }
+  part(k: string, x: number, y: number, z: number, w: number, h: number, d: number, c: number, f: FX) {
+    temp.compose(p.set(x, y, z), q, s.set(w, h, d)).premultiply(this.base)
+    const m = temp.elements
+    let key = (this.near ? '!' : '') + k
+    if (
+      this.chunk &&
+      (this.near || forestGroups.has(k) || ['b', 'leaf', 'c', 'tuft', 'round', 'orb', 'disc'].includes(k))
+    ) {
+      const tile = fineFoliage.has(k) ? 44 : 96
+      key += ':' + Math.floor(m[12] / tile) + ',' + Math.floor(m[14] / tile)
+    }
+    let b = this.buckets.get(key)
+    if (!b) {
+      b = { kind: k, mat: [], col: [], fx: [], cap: 0, near: this.near }
+      this.buckets.set(key, b)
+    }
+    for (let i = 0; i < 16; i++) b.mat.push(m[i])
+    b.col.push((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
+    if (typeof f === 'number') b.fx.push(f, 0, 0, 0)
+    else b.fx.push(f[0], f[1] || 0, f[2] || 0, f[3] || 0)
+  }
+  box(x: number, y: number, z: number, w: number, h: number, d: number, c: number, f: FX = 0, a = 0) {
+    this.add('b', x, y, z, w, h, d, c, f, a)
+  }
+  cyl(x: number, y: number, z: number, d: number, h: number, c: number, f: FX = 0) {
+    this.add('c', x, y, z, d, h, d, c, f)
+  }
+  ball(x: number, y: number, z: number, w: number, h: number, d: number, c: number, f: FX = 0) {
+    this.add('orb', x, y, z, w, h, d, c, f)
+  }
+  rod(
+    x: number,
+    y: number,
+    z: number,
+    X: number,
+    Y: number,
+    Z: number,
+    d: number,
+    c: number,
+    f: FX = 0,
+    k = 'c',
+  ) {
+    const l = v.set(X - x, Y - y, Z - z).length()
+    if (l < 0.0001) return
+    q.setFromUnitVectors(up, v.normalize())
+    this.part(k, (x + X) / 2, (y + Y) / 2, (z + Z) / 2, d, l, d, c, f)
+  }
+  flush() {
+    this.lastDetail = -1
+    for (const b of this.buckets.values()) {
+      const count = b.mat.length / 16
+      if (!count) {
+        if (b.mesh) b.mesh.count = 0
+        continue
+      }
+      b.levels = undefined
+      if (
+        !this.dynamic &&
+        this.chunk &&
+        count > 24 &&
+        ['b', 'round', 'c', 'orb', 'tuft', 'leaf', 'disc'].includes(b.kind)
+      )
+        bands(b, count)
+      if (b.cap < count) {
+        if (b.mesh) {
+          b.full?.dispose()
+          b.reduced?.dispose()
+          b.mesh.dispose()
+          this.root.remove(b.mesh)
+        }
+        b.cap = this.dynamic ? Math.ceil(count * 1.15) + 12 : count
+        const g = shapes[b.kind].clone()
+        g.setAttribute('tint', new T.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3))
+        g.setAttribute('fx', new T.InstancedBufferAttribute(new Float32Array(b.cap * 4), 4))
+        b.full = g
+        const alt = distantCanopies.get(b.kind)
+        if (alt && !this.dynamic) {
+          b.reduced = shapes[alt].clone()
+          b.reduced.name = alt
+          for (const key of ['tint', 'fx']) b.reduced.setAttribute(key, g.getAttribute(key))
+        }
+        b.mesh = new T.InstancedMesh(g, this.material, b.cap)
+        if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        b.mesh.frustumCulled = !this.dynamic
+        b.mesh.matrixAutoUpdate = false
+        b.mesh.matrixWorldAutoUpdate = false
+        this.root.add(b.mesh)
+      }
+      const m = b.mesh!
+      m.geometry = b.full!
+      m.count = count
+      m.instanceMatrix.array.set(b.mat)
+      m.instanceMatrix.needsUpdate = true
+      for (const [name, array] of [
+        ['tint', b.col],
+        ['fx', b.fx],
+      ] as const) {
+        const a = m.geometry.getAttribute(name)
+        a.array.set(array)
+        a.needsUpdate = true
+      }
+      if (!this.dynamic) m.computeBoundingSphere()
+    }
+  }
+  detail(eye: T.Vector3, dist: number) {
+    if (this.lastDetail === dist && eye.distanceToSquared(this.lastEye) < 0.49) return
+    this.lastDetail = dist
+    this.lastEye.copy(eye)
+    for (const b of this.buckets.values()) {
+      const m = b.mesh,
+        s = m?.boundingSphere
+      if (!m || !s || !b.mat.length) continue
+      const d = Math.sqrt(eye.distanceToSquared(s.center)) - s.radius
+      if (b.near) {
+        const reach = fineFoliage.has(b.kind) ? 0.42 : 0.61
+        m.visible = dist > 0 && d < dist * reach
+        if (!m.visible) continue
+      }
+      if (b.levels) {
+        m.count = b.levels[d > 480 ? 0 : d > 225 ? 1 : d > 109 ? 2 : 3]
+        if (!m.count) {
+          m.visible = false
+          continue
+        }
+        m.visible = true
+      }
+      if (b.reduced && b.full) m.geometry = d > Math.max(49, dist * 0.49) ? b.reduced : b.full
+    }
+  }
+}
+export const labels = [
+  '晴屿百货',
+  'BAY COFFEE',
+  '海 风 书 店',
+  'CARRICK UTOPIA',
+  '湾岸食堂',
+  'SUN MART',
+  '青 旅 店',
+  '花 与 茶',
+  '晴屿中央站',
+  '展 望 台',
+  '青屿设计',
+  'O C E A N',
+  '灯塔码头',
+  '珊瑚湾站',
+  '湾区空港',
+  '骑行驿站',
+  '↑  鹭洲    ↗  中环',
+  '↑  中环    ↗  西港',
+  '↑  西港    ↗  松涛',
+  '↑  松涛    ↗  鹭洲',
+  '山岚图书馆',
+  '社 区 诊 所',
+  '海风咖啡',
+  '今日特调',
+  ...shops.slice(1).map((s) => s.name),
+  'A1 空港快线',
+  'A1',
+  'A2',
+  'A3',
+  'A4',
+  'A5',
+  'A6',
+  '湾区空港站',
+  '冰果小屋',
+  '浪花商店',
+  '椰子汽水',
+  '南湾乐园',
+  '出发大厅',
+  'A',
+  'B',
+  'C',
+  '白石溪站',
+  '晴川里站',
+  '北湾河口站',
+  '鹭洲站',
+  '中环站',
+  '杉谷大学',
+  '枫桥老街',
+  '晴川科技园',
+  '白石湖',
+  '风铃帆船会',
+  '西港物流',
+  'UTOPIA',
+  '枫糖饼铺',
+  '春和茶楼',
+  '山谷陶坊',
+  '杉谷山货',
+  '北河线',
+]
+export function signs() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 96 * labels.length
+  const g = c.getContext('2d')!
+  g.scale(1, 0.75)
+  g.fillStyle = '#fff'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  labels.forEach((t, i) => {
+    g.font = 'bold 78px "Microsoft YaHei","Noto Sans CJK SC",sans-serif'
+    g.fillText(t, 256, 128 * i + 61, 464)
+  })
+  const tex = new T.CanvasTexture(c)
+  tex.anisotropy = 4
+  return tex
+}
+export function sign(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  c: number,
+  i: number,
+  a = 0,
+) {
+  k.add('plane', x, y, z, w, h, 1, c, [5, i, labels.length], a)
+}

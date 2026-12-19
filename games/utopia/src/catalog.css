@@ -1,0 +1,595 @@
+/* Full-city collection. All controls live in one modal so the canvas keeps its shortcuts outside it. */
+#atlas {
+  --teal: #126e69;
+  color: #193e49;
+  padding: 0;
+  border: 1px solid #ffffffbd;
+  border-radius: 25px;
+  box-shadow:
+    0 28px 96px #08243250,
+    0 6px 20px #0e395222;
+  width: min(1110px, 94vw);
+  height: min(795px, 91dvh);
+  max-width: none;
+  max-height: none;
+  background: #f7faf8;
+  overflow: hidden;
+  font-size: 14px;
+}
+#atlas:not([open]) {
+  display: none;
+}
+#atlas::backdrop {
+  background: #0c283a62;
+  backdrop-filter: blur(6px);
+}
+.atlas-content {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+  padding: 24px 25px 23px;
+}
+.atlas-head,
+.atlas-tools,
+.atlas-search,
+.atlas-groups,
+.map-title,
+.focus-name,
+#featured dl div,
+.card-meta {
+  display: flex;
+  align-items: center;
+}
+.atlas-head {
+  gap: 13px;
+}
+.atlas-head h2 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: 0.03em;
+}
+.atlas-icon,
+.atlas-head [data-leave] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+}
+.atlas-icon {
+  background: var(--teal);
+  color: #fff;
+}
+.atlas-head [data-leave] {
+  margin-left: auto;
+  background: #e6eeeb;
+}
+.atlas-head [data-leave]:hover {
+  background: #d3e4df;
+}
+#atlasTotal {
+  color: #537178;
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-tools {
+  gap: 10px;
+  padding: 19px 0 17px;
+}
+.atlas-tools .pick,
+.atlas-search {
+  position: relative;
+  background: white;
+  border: 1px solid #d6e2df;
+  border-radius: 12px;
+  height: 42px;
+  flex-shrink: 0;
+}
+.pick select {
+  appearance: none;
+  position: relative;
+  display: block;
+  border: 0;
+  background: transparent;
+  padding: 0 35px 0 14px;
+  height: 100%;
+  min-width: 122px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.pick svg {
+  position: absolute;
+  right: 11px;
+  top: 13px;
+  pointer-events: none;
+}
+.atlas-search {
+  padding: 0 13px;
+  flex: 1;
+  gap: 9px;
+  min-width: 120px;
+}
+.atlas-search svg {
+  flex-shrink: 0;
+  color: #598087;
+}
+.atlas-search input {
+  background: none;
+  border: none;
+  outline: none;
+  width: 100%;
+  padding: 0;
+  user-select: text;
+}
+.atlas-search input::placeholder {
+  color: #6b848b;
+}
+.atlas-tools .pick:focus-within,
+.atlas-search:focus-within {
+  border-color: #238d81;
+  box-shadow: 0 0 0 3px #238d811c;
+}
+.clear-list,
+.no-results button {
+  color: var(--teal);
+  font-weight: 600;
+  padding: 0 10px;
+}
+.atlas-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 19px;
+  min-height: 0;
+}
+.atlas-left {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.atlas-groups {
+  gap: 3px;
+  overflow: auto;
+  scrollbar-width: none;
+  padding-bottom: 12px;
+}
+.atlas-groups button {
+  border-radius: 10px;
+  color: #49646b;
+  font-weight: 600;
+  flex: none;
+  min-width: 52px;
+  padding: 0 13px;
+}
+.atlas-groups button[aria-pressed='true'] {
+  background: #186f69;
+  color: white;
+}
+#lotGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 2px 10px 14px 1px;
+  overflow: auto;
+  scrollbar-color: #b4cbc4 transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#lotGrid .property {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  padding: 5px 5px 11px;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  border: 1px solid #dfe8e6;
+  background: #fff;
+  border-radius: 16px;
+  text-align: left;
+  min-width: 0;
+  box-shadow: 0 2px 3px #254e5010;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+#lotGrid button.property.current {
+  border-color: #17857a;
+  box-shadow:
+    0 0 0 1px #17857a,
+    0 5px 15px #21494410;
+}
+#lotGrid button.property:focus-visible {
+  outline-offset: -2px;
+  outline-color: #df802a;
+}
+.model-tray {
+  height: clamp(103px, 14.2vh, 149px);
+  position: relative;
+  background: linear-gradient(156deg, #dcf2ee, #f1f5e9);
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.model-tray.group1 {
+  background: linear-gradient(145deg, #d3e6ef, #f1f6f2);
+}
+.model-tray.group2 {
+  background: linear-gradient(148deg, #d1e8e8, #e7f1ee);
+}
+.model-tray.group3,
+.model-tray.group4 {
+  background: linear-gradient(155deg, #f4e6d5, #fbf6e9);
+}
+.model-tray.group5 {
+  background: linear-gradient(155deg, #d9ebd5, #f1f7e7);
+}
+.model-tray.group7 {
+  background: linear-gradient(165deg, #d9e7f0, #edf1f4);
+}
+.model-tray small {
+  z-index: 1;
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  font-weight: 600;
+  color: #56727a;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lot-model {
+  display: block;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 6%;
+  height: 93%;
+  aspect-ratio: 1;
+  background-image: url('./catalog.webp');
+  background-repeat: no-repeat;
+  background-size: 700% 800%;
+  filter: drop-shadow(1px 6px 3px #173f4b25);
+  transition: transform 0.2s;
+}
+.property.current .lot-model {
+  transform: translate(-50%, -2px) scale(1.025);
+}
+.property b {
+  margin: 8px 6px 3px;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
+.card-meta {
+  margin: 0 6px;
+  justify-content: space-between;
+  color: #567179;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.card-meta em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.no-results {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 50px 0;
+  color: #638284;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.atlas-map {
+  border-radius: 19px;
+  min-height: 0;
+  overflow: auto;
+  background: white;
+  border: 1px solid #dfe8e6;
+  scrollbar-width: thin;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.map-title {
+  gap: 5px;
+  font-size: 16px;
+  font-weight: 650;
+  margin-bottom: 13px;
+}
+.map-title svg {
+  color: var(--teal);
+}
+#atlasCount {
+  margin-left: auto;
+  color: #57747b;
+  font-size: 14px;
+  font-weight: 500;
+}
+.harbor-map {
+  width: 100%;
+  display: block;
+  border-radius: 12px;
+  max-height: 32vh;
+  background: #b9e0e3;
+}
+#featured {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.focus-name {
+  margin: 16px 0 2px;
+  justify-content: space-between;
+  gap: 6px;
+}
+.focus-name b {
+  font-size: 18px;
+}
+.focus-name span {
+  font-weight: 600;
+  font-size: 13px;
+  color: #5d787e;
+}
+.focus-address {
+  color: #58777d;
+}
+#featured dl {
+  display: grid;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid #e5ece8;
+  margin: 14px 0 17px;
+}
+#featured dt {
+  color: #658187;
+}
+#featured dd {
+  margin: 0 0 0 auto;
+  font-weight: 600;
+}
+#featured .cta {
+  align-self: stretch;
+  margin-top: auto;
+  min-height: 42px;
+  font-size: 15px;
+}
+#details .design-row {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 11px;
+}
+.design-row > button {
+  flex: 1;
+  font-size: 13px;
+  padding: 5px;
+}
+#panel .open-catalog {
+  display: flex;
+  width: 100%;
+  font-size: 14px;
+  gap: 6px;
+  margin-top: 12px;
+}
+#fixedTitle {
+  position: absolute;
+  top: calc(var(--pad) + 77px);
+  left: var(--pad);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#fixedTitle button {
+  font-size: 14px;
+  padding: 4px 8px;
+}
+@media (max-width: 1080px) {
+  #lotGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .atlas-lower {
+    grid-template-columns: minmax(0, 1fr) 266px;
+    gap: 12px;
+  }
+  .atlas-groups button {
+    min-width: 0;
+    padding: 0 11px;
+  }
+  .atlas-map {
+    padding: 12px;
+  }
+}
+@media (max-width: 910px) {
+  .atlas-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-map {
+    display: none;
+  }
+  .atlas-content {
+    padding: 17px;
+  }
+  #lotGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .pick select {
+    min-width: 103px;
+  }
+  #guide {
+    display: none;
+  }
+}
+@media (max-width: 750px) {
+  #dock button {
+    min-width: 9.8vw;
+  }
+  #lotGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-right: 3px;
+  }
+  .atlas-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    gap: 7px;
+    padding: 12px 0;
+  }
+  .atlas-search {
+    grid-column: 1/-1;
+  }
+  .atlas-tools .pick,
+  .atlas-search {
+    height: 36px;
+  }
+  .pick select {
+    padding: 0 21px 0 8px;
+    min-width: 0;
+  }
+  .pick svg {
+    right: 5px;
+    top: 10px;
+  }
+  .clear-list {
+    padding: 0 3px;
+  }
+  .model-tray {
+    height: 110px;
+  }
+  .card-meta {
+    font-size: 12px;
+  }
+  .atlas-head {
+    gap: 8px;
+  }
+  .atlas-head h2 {
+    font-size: 18px;
+  }
+  #atlasTotal {
+    font-size: 12px;
+  }
+}
+@media (max-width: 560px) {
+  #atlas {
+    width: 98vw;
+    height: 96dvh;
+    border-radius: 18px;
+  }
+  #lotGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .atlas-content {
+    padding: 13px;
+  }
+  .atlas-groups button {
+    padding: 0 9px;
+  }
+  .atlas-head {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    row-gap: 0;
+  }
+  .atlas-icon {
+    grid-row: 1/3;
+  }
+  #atlasTotal {
+    margin: 0;
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .atlas-head [data-leave] {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+  .atlas-tools {
+    font-size: 13px;
+  }
+  #dock {
+    padding: 4px;
+    width: 98vw;
+    justify-content: space-evenly;
+  }
+  #dock button {
+    min-width: 0;
+    flex: 1;
+  }
+  #dock .sep {
+    display: none;
+  }
+}
+@media (max-height: 660px) {
+  #atlas {
+    height: 98dvh;
+  }
+  .atlas-content {
+    padding: 11px 16px;
+  }
+  .atlas-tools {
+    padding: 7px 0;
+  }
+  .atlas-groups {
+    padding-bottom: 6px;
+  }
+  .harbor-map {
+    max-height: 25vh;
+  }
+  .focus-name {
+    margin-top: 8px;
+  }
+  #featured dl {
+    margin: 8px 0;
+    padding-top: 7px;
+    gap: 4px;
+  }
+}
+
+[data-plot] {
+  cursor: pointer;
+}
+[data-plot]:hover {
+  fill: #ed632e;
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+#smallCount {
+  display: none;
+}
+@media (max-width: 910px) {
+  #smallCount {
+    display: block;
+    color: #537178;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (max-width: 560px) {
+  #smallCount {
+    position: absolute;
+    top: 16px;
+    right: 66px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 330px) {
+  .atlas-icon {
+    display: none;
+  }
+  .atlas-head {
+    grid-template-columns: 1fr auto;
+  }
+  #atlasTotal {
+    grid-column: 1;
+  }
+  .atlas-head [data-leave] {
+    grid-column: 2;
+  }
+}

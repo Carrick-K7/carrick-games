@@ -25,7 +25,7 @@ export async function observeVillaColdShell(page: Page, info: TestInfo, launch: 
     if (r.url().length > 512 || !/^https?:/.test(r.url())) return;
     const url = new URL(r.url()); if (url.origin !== origin) return;
     const p = url.pathname;
-    if (p === '/' || p === '/games/index.json' || /^\/shell\/[a-f0-9]{40}\/assets\/[^/]+\.js$/.test(p) || /^\/games\/villa\/[^/]+\/[a-f0-9]{40}\/entry\.js$/.test(p)) return p;
+    if (p === '/villa/' || /^\/villa\/releases\/[^/]+\/[a-f0-9]{40}\/.*\.js$/.test(p)) return p;
   };
   const requested = (r: Request) => { const path = resource(r); if (path) mark('request', path); };
   const response = (r: Response) => { const path = resource(r.request()); if (path) mark('response', { path, status:r.status() }); };
@@ -44,7 +44,7 @@ export async function observeVillaColdShell(page: Page, info: TestInfo, launch: 
   try {
     await page.exposeBinding('__villaQaFirstWorld', ({frame}, state) => {
       const url=new URL(frame.url());
-      if(frame!==page.mainFrame() || url.origin!==origin || url.hash!=='#/villa') return;
+      if(frame!==page.mainFrame() || url.origin!==origin || url.pathname!=='/villa/') return;
       if(state.id==='villa' && state.renderer==='webgl' && state.running==='true' && state.prepared>0 && !state.inert && state.overlay===false &&
         state.renderWidth>0 && state.renderHeight>0 && state.aspect>0){ mark('usable real world observed',state); notify(performance.now()); }
     });

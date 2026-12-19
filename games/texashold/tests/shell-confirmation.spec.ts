@@ -5,7 +5,7 @@ test.use({ hasTouch: true });
 const allIn = (page: Page) => page.locator('[data-texashold-actions] [data-action="all-in"]');
 const info = (page: Page) => page.evaluate(() => (window as any).__GAME_VIEWPORT_DEBUG__.info());
 async function ready(page: Page) {
-  await page.goto('/#/texashold');
+  await page.goto('/poker/');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   await expect(allIn(page)).toBeEnabled({ timeout: 15000 });
   return (await info(page)).chips[0];

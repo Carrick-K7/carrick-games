@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 100" fill-rule="evenodd">
+ <title>Carrick FPS</title>
+ <defs>
+  <path id="C" d="M10 0H42L52 10V37H34V17H18V83H34V62H52V90L42 100H10L0 90V10Z"/>
+  <path id="R" d="M0 0H43L53 10V48L46 55L54 100H35L28 61H18V100H0ZM18 17V44H35V17Z"/>
+ </defs>
+ <g transform="translate(10 0) skewX(-5.7)" fill="#f7f6ed">
+  <use href="#C"/>
+  <path transform="translate(56)" d="M0 100 13 0H43L56 100H38L36 82H20L18 100ZM22 65H34L29 18H27Z"/>
+  <use href="#R" x="116"/><use href="#R" x="175"/>
+  <path d="M234 0H253V100H234Z"/>
+  <use href="#C" x="259"/>
+  <path transform="translate(317)" d="M0 0H18V40L35 0H55L34 47L55 100H35L22 66L18 75V100H0Z"/>
+  <g fill="#ffc33b">
+   <path transform="translate(394)" d="M0 0H46V18H18V42H41V59H18V100H0Z"/>
+   <path transform="translate(445)" d="M0 0H43L53 10V53L43 63H18V100H0ZM18 17V46H35V17Z"/>
+   <path transform="translate(504)" d="M10 0H43L53 10V32H35V17H18V34L53 56V90L43 100H10L0 90V67H18V83H35V66L0 44V10Z"/>
+  </g>
+ </g>
+</svg>

@@ -1,0 +1,10 @@
+{
+  "name": "@carrick/game-page",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./src/page.ts",
+  "dependencies": {
+    "@carrick/game-sdk": "*"
+  }
+}

@@ -4,7 +4,7 @@ import { gameModuleUrl } from '../../../tests/support/releases';
 if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
   test.describe('Game rules', () => {
     test('Gacha records deterministic pulls, persists stats, and supports reset', async ({ page }) => {
-      await page.goto('/#/gacha');
+      await page.goto('/fortune/');
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
 
       const result = await page.evaluate(async (moduleUrl) => {

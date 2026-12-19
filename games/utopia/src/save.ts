@@ -1,0 +1,275 @@
+import type { Away } from './journey.ts'
+import type { Pocket } from './venues.ts'
+import { designCount } from './designs.ts'
+import { zoning, floors } from './growth.ts'
+import { homesteads } from './islanders.ts'
+import { citizens } from './fleet.ts'
+import { project } from './curves.ts'
+import { plans, addSites, suburbs, sample, check, type Lot } from './city.ts'
+import type { Profile, Entry } from './routines.ts'
+import { Simulation } from './simulation.ts'
+export const key = 'carrick.tiny.01'
+export const weatherNames = ['晴朗', '多云', '小雨', '大雨', '雨后']
+export type State = {
+  format: 'TINY-05'
+  layout: 2
+  profiles?: Profile[]
+  pocket?: Pocket
+  away?: Away
+  north: 1
+  utopia?: 1
+  growth: boolean
+  buildings: Lot[]
+  time: number
+  weather: number
+  locked: boolean
+  favorites: number[]
+  quality: number
+  dof: boolean
+  stamp: number
+}
+export function fresh(): State {
+  return {
+    format: 'TINY-05',
+    layout: 2,
+    north: 1,
+    utopia: 1,
+    growth: true,
+    buildings: sample(),
+    time: 952,
+    weather: 0,
+    locked: false,
+    favorites: [],
+    quality: 2,
+    dof: true,
+    stamp: 0,
+  }
+}
+export function parse(json: string): State {
+  if (json.length > 750000) throw Error('文件过大')
+  const o = JSON.parse(json)
+  if (
+    !['TINY-01', 'TINY-05'].includes(o?.format) ||
+    !Array.isArray(o.buildings) ||
+    o.buildings.length > 1800 ||
+    !Number.isFinite(o.time) ||
+    o.time < 0 ||
+    o.time >= 1440
+  )
+    throw Error('请选择有效的 Carrick Utopia 存档')
+  const lots: Lot[] = []
+  for (const item of o.buildings) {
+    if (!item || typeof item !== 'object') throw Error('建筑记录无效')
+    const { id, h, x, z, turn, seed } = item as Lot
+    const kind = item.kind === 'metro' ? 'bikes' : (item as Lot).kind
+    if (
+      !Object.hasOwn(plans, kind) ||
+      typeof kind !== 'string' ||
+      !Number.isInteger(id) ||
+      id <= 0 ||
+      id > 1e7 ||
+      ![0, 1, 2, 3].includes(turn) ||
+      !Number.isInteger(seed) ||
+      seed < 0 ||
+      seed > 1e6 ||
+      !Number.isFinite(h) ||
+      h < 2.9 ||
+      h > 72 ||
+      lots.some((l) => l.id === id)
+    )
+      throw Error('建筑记录无效')
+    const l: Lot = { kind, id, h, x, z, turn, seed }
+    if (kind === 'flats') l.h = Math.min(h, 6.3)
+    if (item.axis !== undefined) {
+      if (!Number.isFinite(item.axis) || Math.abs(item.axis) > 7 || z >= -224) throw Error('地块朝向无效')
+      l.axis = item.axis
+    }
+    if (item.design !== undefined) {
+      if (!Number.isInteger(item.design) || item.design < 0 || item.design >= designCount(kind))
+        throw Error('未知的建筑样式')
+      l.design = item.design
+    }
+    if (item.growth) {
+      const { zone, level, progress, age, fill } = item.growth as NonNullable<Lot['growth']>
+      if (
+        typeof zone !== 'string' ||
+        !Object.hasOwn(zoning, zone) ||
+        zoning[zone] !== kind ||
+        ![1, 2, 3].includes(level) ||
+        (floors[zone][level - 1] !== h && !(zone === 'home' && [10, 15, 21][level - 1] === h)) ||
+        ![age, progress, fill].every(Number.isFinite) ||
+        age < 0 ||
+        age > 1e10 ||
+        progress < 0 ||
+        progress > 1 ||
+        fill < 0 ||
+        fill > 1 ||
+        (progress < 1 && fill > 0)
+      )
+        throw Error('规划记录无效')
+      l.h = floors[zone][level - 1]
+      l.growth = { zone, level, progress, age, fill }
+    }
+    if (o.layout !== 2) Object.assign(l, project(l))
+    if (check(l, lots)) throw Error('存档含有重叠的建筑或无效位置')
+    lots.push(l)
+  }
+  // Existing saves retain every player edit. New blocks never overlap the original map.
+  if (o.format === 'TINY-01' && lots.length) {
+    let next = Math.max(...lots.map((l) => l.id), 1000)
+    for (const l of sample().slice(74, 124)) {
+      l.id = ++next
+      if (!check(l, lots)) lots.push(l)
+    }
+  }
+  if ((!o.north || o.format === 'TINY-01') && lots.length) {
+    let next = Math.max(2600, ...lots.map((l) => l.id))
+    for (const l of suburbs()) {
+      if (lots.some((o) => o.id === l.id)) l.id = ++next
+      if (!check(l, lots)) lots.push(l)
+    }
+  }
+  const upgrade = (!o.utopia || !o.north || o.format === 'TINY-01') && lots.length > 0
+  if (upgrade) addSites(lots)
+  return {
+    format: 'TINY-05',
+    layout: 2,
+    north: 1,
+    utopia: 1,
+    ...(Array.isArray(o.profiles)
+      ? {
+          profiles: o.profiles.slice(0, citizens + homesteads.length).map((p: Profile) => ({
+            home: Number.isInteger(p?.home) ? p.home : 0,
+            loan: p?.loan === true,
+            bought: typeof p?.bought === 'string' ? p.bought.slice(0, 16) : undefined,
+            job: !upgrade && Number.isInteger(p?.job) ? p.job : 0,
+            log: Array.isArray(p?.log)
+              ? p.log
+                  .slice(-6)
+                  .filter(
+                    (e) =>
+                      Array.isArray(e) &&
+                      e.length === 3 &&
+                      e.every(Number.isInteger) &&
+                      e[0] >= 0 &&
+                      e[0] < 1440 &&
+                      e[2] >= 0 &&
+                      e[2] <= 2,
+                  )
+              : [],
+          })),
+        }
+      : {}),
+    pocket: {
+      loan: o.pocket?.loan === true,
+      purchases:
+        Number.isSafeInteger(o.pocket?.purchases) && o.pocket.purchases >= 0 ? o.pocket.purchases : 0,
+      last: typeof o.pocket?.last === 'string' ? o.pocket.last.slice(0, 20) : '',
+    },
+    away:
+      o.away?.destination === '舟岚市' &&
+      [o.away.id, o.away.vehicle, o.away.slot].every(Number.isSafeInteger) &&
+      Number.isFinite(o.away.remaining) &&
+      o.away.remaining > 0 &&
+      o.away.remaining <= 425 &&
+      Number.isFinite(o.away.returnAt) &&
+      o.away.returnAt >= 0 &&
+      o.away.returnAt < 1440
+        ? {
+            id: o.away.id,
+            destination: '舟岚市',
+            returnAt: o.away.returnAt,
+            vehicle: o.away.vehicle,
+            slot: o.away.slot,
+            remaining: o.away.remaining,
+          }
+        : undefined,
+    growth: o.growth !== false,
+    buildings: lots,
+    time: o.time,
+    locked: !!o.locked,
+    weather: [0, 1, 2, 3, 4].includes(o.weather) ? o.weather : 0,
+    favorites: Array.isArray(o.favorites)
+      ? o.favorites.filter((n: number) => Number.isInteger(n) && n >= 0 && n < citizens + homesteads.length)
+      : [],
+    quality: [0, 1, 2].includes(o.quality) ? o.quality : 2,
+    dof: o.dof !== false,
+    stamp: +o.stamp || 0,
+  }
+}
+export function read(slot = 'auto'): State | null {
+  try {
+    const s = localStorage.getItem(key + '.' + slot)
+    return s ? parse(s) : null
+  } catch {
+    return null
+  }
+}
+export function write(s: State, slot = 'auto') {
+  try {
+    // Preserve the raw V0.1 save once per slot, before writing a migrated city.
+    const original = localStorage.getItem(key + '.' + slot)
+    if (original && !localStorage.getItem(key + '.v09.' + slot)) {
+      try {
+        if (!JSON.parse(original)?.north) localStorage.setItem(key + '.v09.' + slot, original)
+      } catch {}
+    }
+    if (original && !localStorage.getItem(key + '.v011.' + slot)) {
+      try {
+        if (!JSON.parse(original)?.utopia) localStorage.setItem(key + '.v011.' + slot, original)
+      } catch {}
+    }
+    const beforeRoads = key + '.v07.' + slot
+    if (original && !localStorage.getItem(beforeRoads)) {
+      try {
+        if (JSON.parse(original)?.layout !== 2) localStorage.setItem(beforeRoads, original)
+      } catch {}
+    }
+    const oldKey = key + '.v01.' + slot
+    if (original && !localStorage.getItem(oldKey)) {
+      let legacy = false
+      try {
+        legacy = JSON.parse(original)?.format === 'TINY-01'
+      } catch {}
+      if (legacy) localStorage.setItem(oldKey, original)
+    }
+    localStorage.setItem(key + '.' + slot, JSON.stringify(s))
+    return true
+  } catch {
+    return false
+  }
+}
+export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof: boolean): State {
+  return {
+    format: 'TINY-05',
+    layout: 2,
+    north: 1,
+    utopia: 1,
+    profiles: w.profiles.map((p) => ({
+      home: p.home?.id ?? 0,
+      job: p.work?.id ?? 0,
+      loan: !!p.loan,
+      bought: p.bought,
+      log: p.log.map((a) => [...a] as Entry),
+    })),
+    pocket: { ...w.rooms.pocket },
+    away: w.trip.save(),
+    growth: w.growth,
+    buildings: w.lots,
+    time: w.minutes,
+    weather: w.weather,
+    locked: w.locked,
+    favorites: [...stars],
+    quality,
+    dof,
+    stamp: Date.now(),
+  }
+}
+export function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob),
+    link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}

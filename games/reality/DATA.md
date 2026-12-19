@@ -1,0 +1,357 @@
+# Carrick Reality · 2.3.0
+
+2026 年 12 月 19 日
+
+从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.3.0 · 地图选择和停车
+
+- 首页选图后按回车进入。按 M 打开地图可切换，也可从设置中切换。新加坡和坂田独立保存进度，继续使用原站地址。旧档只在新版尚无该城市进度时导入。后台旧页不会把进度写回新版存档。
+- 按 K 或打开地图中的「停车场」，选择停车场和 01 至 03 号位。支持直接停入和手动泊车。手动模式从车位前开始，S 倒车、W 前进、A 和 D 转向、空格制动。按 V 可以切换视角。也可从街道直接开进停车场。
+- 根据车型长宽、朝向和整车相对车位的位置判定。车身进线、沿车位方向摆正、松开油门并保持静止约 0.72 秒后驻车。F 上下车，K 解除驻车后正常驶出。更换地图或重开时保留车位。公交车及载客中的出租车不允许使用小客车位。
+- 目前新加坡 10 处、深圳 7 处，共 51 个 3.25 × 6.4 米的模拟车位。仅按游戏空地、周边道路、碰撞和渲染检查选址，未核实实际停车设施、收费和空位。在线和下载的离线文件分属不同浏览器存储环境，不会自动互通存档。
+
+## 新加坡 · 资料与比例
+
+- 基础地理数据来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，[Geofabrik 区域提取](https://download.geofabrik.de/asia/malaysia-singapore-brunei.html) 的源数据时间戳为 2026-12-16 21:21:18 UTC。整理后的道路、建筑、海岸、地点、线路匹配等衍生数据库以 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，见新加坡设置下方的下载入口。所有 bin 文件均为 gzip JSON。渲染器和美术程序独立于地理数据库。
+- 区划取自 [URA Master Plan 2019 Subzone Boundary](https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view) 的 332 个分区。[HDB Property Information](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view) 中的街道、组屋编号和最高层数用于补充模型。资料适用 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence)。HDB 记录以缩写规范化后的街名、楼号匹配，有潜在同名或附属楼误差。
+- 以东经 103.82°、北纬 1.35° 为局部原点，x 向东，z 向南。经度每度 111290 米，纬度每度 110575 米。路网、建筑位置、相机、车速均以米和秒为单位，无驾驶里程压缩。原始道路和建筑坐标量化到 0.1 米，图形按 240 米网格动态加载。47 个海岸多边形包含本岛和部分离岛，不能当作行政岛屿数量或官方国土面积。
+- 143584 条道路要素包含分段、连接道、服务道和部分步行街，共有 4683 个名称。道路未逐条实测，桥隧、坡度、车行权限、车道、树木和地形做过简化。建筑轮廓 124293 个，2849 个取标注高度，23386 个依据 OSM 层数，11864 个参考 HDB 层数，86194 个按用途和尺寸等估算。手工地标替换附近部分普通楼体，外立面、窗格和商户标识按场景生成。地点库 26210 条，不代表同样数量的可入内建筑。
+- 滨海湾金沙、艺术科学博物馆、鱼尾狮、摩天轮、滨海湾花园、星耀樟宜、樟宜控制塔、NUS University Town、NTU The Hive 和 ADM、圣淘沙 SkyHelix 和巴拉湾吊桥等为定制外观。网格基于地图轮廓与位置，[CNA](https://infographics.channelnewsasia.com/jewel-changi-airport/index.html) 提供星耀樟宜穹顶外尺寸参考。视点可能高于地面或在水面上，按 F 切换到附近道路。校园建筑和商业建筑均未开放室内。
+- 公交资料取自 [SG Bus Data](https://github.com/cheeaun/sgbusdata) 提供的站点、线路、站序和形状数据，原始来源包括 LTA、OneMap 和 OpenStreetMap。采集快照包含 5212 个站点（含本轮补录的 2 站）、605 个编号及变体、802 组方向。游戏排除 4 个新山站点，并将 160 和 950 的跨境循环线拆为境内去程和返程，保留 5208 个站点和 804 个方向。7841 组境内相邻站点中，7817 组有通用道路匹配，特殊路径按线路、方向和区间单独覆盖。之前 31 个缺少路径的区间已补齐，保留使用官方轨迹的路段。大站可能使用交通枢纽中心坐标，手动开门以车道停靠位置为准。路线、乘客、调度、到站时间和车费为模拟，不表示实时运营情况。
+- 蓝色出租车参考 [Toyota Prius](https://i.i-sgcm.com/new_cars/cars/11829/brochures/brochure_20181024032745.pdf) 外形及 [ComfortDelGro](https://zig.live/a-look-at-how-comfortdelgro-taxi-has-evolved-through-the-decades/) 涂装，绿色单层巴士参考 [MAN A22](https://landtransportguru.net/man-a22-euro-6/)。内饰和动力均为近似。均右舵，路面靠左。搭乘时可以暂停，在驾驶模式用 T 操作车门。出租车路边停稳后按 T 接客，按 M 查看目的地和路线。
+
+## 2.2.1 兀兰换乘与地面站场
+
+- 兀兰综合交通枢纽（46009、46008）单独处理地下通道。47009 临时总站仍在地面。位置参考 [SMRT 周边图](https://journey.smrt.com.sg/static/journey/img/Woodlands%20Integrated%20Transport%20Hub_Go-To%20Map.pdf)，站台排序与候车区参考 SMRT 开站资料的[站厅平面图](https://landtransportguru.net/web/wp-content/uploads/2021/06/WITH-Brochure-2-2048x1448.jpg)，具体线路同时对照[站台及出入口资料](https://landtransportguru.net/woodlands-integrated-transport-hub/)。资料里有开站时的旧线路安排，未据此恢复停运线路或采用旧时刻。外观参考[站内玻璃屏及候车区](https://landtransportguru.net/web/wp-content/uploads/2021/06/Woodlands-ITH-Interior-Jun21-27.jpg)。游戏不包含来源照片。
+- 站台 B1 至 B7、B9 至 B14 共 13 个上客位置。39 个线路号中，911、912、913 在枢纽内分两个方向停靠。169、169A、169B 从 B2 出发，960 和 960e 从 B14 出发。B10 出发的 161、168、168A 经内部通道从东侧离开。通道按地图中心线与实际坡道方向生成，站台在车道上的精确位置、地下深度 7.2 米、开口和净空均为估算。游戏校验 42 次停车与建模站台中心相差最多约 1 米，不能据此推断模型与实地的偏差。地下与地面分层渲染，坡道口会切换视野。
+- 地面站场按同版 OSM 的 24 个 bus_station 区域铺装。补充的 sg-aprons.js 与 sg-wood-data.js 以 ODbL 1.0 提供。后者优先于原线路匹配数据，包含按方向匹配的 74 个区间，按站序记录坐标数组、正负长度及上车站台号。坐标以分米计，正长度表示从该段起点出发的地下路程，负长度表示向该段终点驶入的地下路程，单位米。
+- 直接打开 `?city=sg&bus=169A&stop=0&time=day` 或 `?city=sg&bus=960e&stop=0&time=day` 体验两个出口。行程默认自由出发，按 5 可选择明确的发车时刻。带有地点或公交的分享链接会改变该城市的续玩位置。
+
+## 2.2.0 新加坡
+
+### 道路与街景
+
+- 在基础路网之外增加 479 段允许公交驶入的道路，为避免私家车误入，新增路段不供出租车规划。对 18 个枢纽的 479 次进出站重算路径。这两项分别统计地图要素和公交行程。19 个楼体按通道切开底层，内部设施和净空为估算。站间匹配记录见 sg-bays-audit.json。设置页提供 ODbL 地理数据下载，除原有的 gzip JSON 外，sg-priority.js、sg-passages.js、sg-stations.js 为未混淆的静态数据模块。
+- 结合 [名胜世界交通指南](https://www.rwsentosa.com/en/about/getting-here)、[巴士站资料](https://landtransportguru.net/resorts-world-sentosa-bus-terminal/) 与 [2023 年站台照片](https://commons.wikimedia.org/wiki/File:Resorts_World_Sentosa_bus_stop_12-11-2023.jpg)，按地图线路重做 123 路经过 14519 站的匝道、地下站、出站路段，地下 7.2 米为游戏估算。直接打开 `?city=sg&bus=123&stop=40&time=day` 可体验。重点区间以米记录，格式为线路号、方向、区间。95/0/0 从 905 调到 481，179/0/22 从 905 调到 627，123/0/39 从 2545 调到 2533，123/0/40 由缺失改为 1744，502/0/76 从 60 调到 91，652/0/10 从 2212 调到 1319，854e/0/23 从 3691 调到 3909。按 [854e](https://landtransportguru.net/bus854e/) 和站序沿 PIE 至 Bedok North Road。651 两处保留经过 Blk 749 的路径，旧路线轨迹与站表存在差异。
+- [交通警察驾驶理论手册 B 部分](https://www.police.gov.sg/docs/spf/spf/knowledge-hub/traffic/bt-eng-24126.pdf#page=28) 第 42、43 段用于出口预告牌式样。219 个出口节点中，167 处可识别来车与分岔方向，161 处找到可用安装点。上游 100、200 或 300 米按游戏道路长度放样。位置、颜色、牌面内容与立牌方式尚未逐处对照街景。补充排水路缘、盲道与公交站。周边车按有向道路行驶，可排队、制动、亮灯。新增车辆参考 Corolla Altis、Sienta、Atto 3、Hiace、Isuzu NHR，车牌为生成数据。信号只约束模拟车流，玩家可自由驾驶。
+- 参照 [LTA 网络图](https://www.lta.gov.sg/content/ltagov/en/map/train.html)、[文礼站出口](https://journey.smrt.com.sg/journey/station_info/boon-lay/exits/) 与 [裕廊坊](https://jurongpoint.com/location)，加入 41 座高架地铁站和 42 座轻轨站、159 组出入口楼梯、文礼至裕廊坊的连廊。补回 21 段轨道地图线，累计单线长度约 38 公里。未建运行列车。楼梯和通道为外观模型。使用 `?city=sg&place=boonlay` 查看。
+- [国大](https://nus.edu.sg/research/)、[中央图书馆](https://www.nus.edu.sg/nuslibraries/spaces/our-libraries/central-library)、[南大 Gaia](https://www.ntu.edu.sg/business/news-events/news/story-detail/welcome-to-gaia) 和 [华裔馆](https://www.ntu.edu.sg/chc/contact-us) 的外观参考校方资料。补充校园入口并调整 95、179 的 12 处候车设施。新加坡河至莱佛士坊包括浮尔顿酒店、One Fullerton、加文纳桥、桥北与河岸部分店屋、大华银行大厦等。参照 [URA 浮尔顿大厦](https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/071-fltbdg/)、[浮尔顿历史建筑群](https://www.fullertonhotels.com/the-fullerton-heritage-singapore/about-us)、[URA 桥梁资料](https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/073-sbrg/)、[UOB](https://www.uob.com.sg/gallery/reachingforthesky.html)。立面、材质和周围植被为程序建模。参考照片没有打包进游戏。
+
+### 发车与车辆
+
+- 按 5 查看逐班时刻，新增 925A、502A、142A、302A、241A、138M、851e、960e、188e、457、169A、169B，合计 56 个编号、103 个方向。普通工作日 463 班，周六 89 班，周日和公共假日 74 班。每个班次都按其运营日单独计算。工作日 184 班可核到车型，153 班参考线路配车，122 班参考实拍，169A、169B 的 4 班只能用相同层数的车型代替。周末 13 班有逐班车型。特殊调度日不沿用普通班次的具体配车。95、179、123 仍只提供有依据的运营时间或班距，途经站时间及附近巴士出现时间由游戏推算。
+- 逐班证据、站序与时间窗口见 sg-calendar-data.json。校核 [646](https://landtransportguru.net/bus646/)、[97e 返程](https://travelguide.simplygo.com.sg/Bus/Info/97e/Return)、[10e](https://go-aheadsingapore.com/bus-services/service-10e/)。646 修正到 07:23 的班次没有可对应的逐班车型。10e 参考现运营商线路实拍，不能推断到每辆车。97e 和 960e 返程区分不载客起点与首个载客站，502A 从第二站上客。142A 暂不计中途始发班次，302A 不使用未能与配车表对应的额外时刻。
+- [LTA 2026 年 12 月 24 日和 31 日调整](https://www.lta.gov.sg/content/dam/ltagov/Interactive_map/pdf/XmasNYEve_OpHrAdjustmentPM_20261224.pdf) 涉及游戏内 59 个方向，26 个有明确时刻，32 个只有时段，另一个仅列末班。临时运营时段不拆分成虚构的逐班时刻。所有资料均为采集快照。
+
+## 2.1.0 路段、街景与公交证据（历史记录，更新项见上文）
+
+- 本轮复用相同时间的 [Geofabrik 地图快照](https://download.geofabrik.de/asia/malaysia-singapore-brunei/malaysia-singapore-brunei-261216.osm.pbf)。143583 段道路匹配到补充属性，含 77937 段限速、41891 段转向车道、2952 段公交车道、1946 段目的地记录。属性可重叠。数字表示资料覆盖，不表示每处都有路牌或逐一核验了实物位置。支柱、牌面高度与摆位根据车道和分岔推算。标线和配色参考 [LTA 驾驶规则](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/road_safety_and_vehicle_rules/driving-rules.html) 和 [公交优先措施](https://www.lta.gov.sg/content/ltagov/en/who_we_are/our_work/public_transport_system/bus/bus_priority_schemes.html)。
+- 补充数据匹配 120864 个建筑轮廓，约 31001 栋在近景使用店屋、组屋、商业裙楼、学校、停车楼等增强立面。按 [URA 店屋结构资料](https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/) 及地址和业态推断。立面、招牌位置、橱窗和夜间灯光是游戏模型。17476 组步行和自行车道、268 组高架轨道来自地图线形，离地高度简化。
+- 对 141 个方向的 [LTA 站表](https://www.lta.gov.sg/map/busService/bus_route_xml/673.xml) 与官方路线核对。按 [12 月 13 日新增站点](https://landtransportguru.net/event/new-bs-sumang-lane-dec26/) 调整 Sumang Lane，含 104、382A、382G、382W 和 673。382A 以该日读取的 LTA 短线数据为准。另对 72 个方向仅比对缺失的区间。用 [LTA KML](https://www.lta.gov.sg/map/busService/bus_route_kml/673-1.kml) 约束道路匹配，177 个区间改走更符合走向的道路，77 个区间沿轨迹行驶，保留疑点清单。附加键为线路号、方向数组下标、区间下标，用斜杠分隔。高架层级、车道及地下交通枢纽仍有偏差。
+- [SG Bus Data 首末班](https://data.busrouter.sg/v1/firstlast.min.json) 补充常规线路，LTA XML 优先。71 个方向有分时班距，95 路按 [SBS Transit](https://www.sbstransit.com.sg/Service/BusService?Dir=1&ServiceNo=95&ServiceType=Basic) 修正。只有明确列出始发时刻的 44 个线路号在游戏中开放逐班选择，共 88 个方向和 314 个工作日发车时间。时刻来自各线路的 Land Transport Guru 文章，例如 [646](https://landtransportguru.net/bus646/)、[660](https://landtransportguru.net/bus660/)、[10e](https://landtransportguru.net/bus10e/)。660 及 660M 按 [SBS Transit 首站时间窗口](https://www.sbstransit.com.sg/Service/BusService?Dir=1&ServiceNo=660&ServiceType=Non-Basic) 与运营资料交叉核对。646 去程、10e 去程和 97e 返程与 SgWiki 的时刻存在一至两分钟差异，界面保留待复核标记。起点小时、分钟使用新加坡当地时间。公共假日按 MOM [2026](https://www.mom.gov.sg/newsroom/press-releases/2025/0616-public-holidays-for-2026) 及 [2027](https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027) 日历处理。区间行驶和停靠根据首末班进程、旅行时间、道路条件模拟。
+- 605 个线路号与变体取自 [SgWiki 公开配车资料](https://sgwiki.com/wiki/Bus_Deployments_by_Service) 和 Land Transport Guru 实拍。每个编号在 sg-assignments.js 保留来源。逐班可选的 314 班中，110 班可按车牌记录关联到具体车型，82 班按线路配车、113 班按同运营商线路实拍匹配，10e 的 9 班只确认双层，以 B9TL 模拟。仅 11 个编号双向每班均有车型记录。所有记录是公开快照，无法保证现场调车。未校准的社区时刻表保留在源文件中，不用于生成额外发车次数。
+- 车体按新加坡实车参考绘制。[Volvo B9TL](https://landtransportguru.net/volvo-b9tl-wright/)、[MAN A95](https://landtransportguru.net/man-a95/)、[A95 三门](https://landtransportguru.net/man-a95-euro-6-3-door/)、[Citaro](https://landtransportguru.net/mercedes-benz-citaro/)、[Scania K230UB](https://landtransportguru.net/scania-k230ub/)、[Zhongtong N12](https://landtransportguru.net/zhongtong-lck6126evg-lta-production-batch/)、[BYD B12](https://landtransportguru.net/byd-bc12a04/) 和原 MAN A22。车牌为示例，方向盘、标志与部分仪表按车型变化，驾驶台基础结构复用，轴距、灯组和内饰为近似。
+- 进入新加坡按 5，选「逐班时刻」或「逐班配车」。在首站选时刻后点驾驶或搭乘。按所选班次跳至可运营日发车前六秒。搭乘自动发车，手动驾驶由 T 控制车门。点击右上时钟可恢复当前时间。自由出发允许任意时段、任意非终点站上车。
+
+## 重新生成和校验
+
+生产部署仅需 dist。重新生成地理数据时使用 Python 3、osmium、numpy、shapely、scipy、mapbox_earcut、polyline。原始资料放在单独工作目录，下载 Geofabrik Malaysia-Singapore-Brunei PBF 为 full.osm.pbf，另备以上 URA GeoJSON 和 HDB CSV 为 zones.geojson 与 hdb.csv。将 https://data.busrouter.sg/v1/ 下的 stops.min.json、services.min.json、routes.min.json 分别保存为 stops.json、services.json、routes.json。只使用自己从原始 PBF 生成的中间文件。
+
+1. 在工作目录下建 whole 子目录，从其中执行 `python3 /path/to/extract-sg.py ../full.osm.pbf`。
+2. 在项目目录执行 `python3 build-sg.py /path/to/workdir` 和 `python3 sg-links.py`。原始数据更新后数量与匹配结果可能改变。
+3. 2.1.0 的补充数据可独立更新。将同版地图命名为 map.pbf，移走其他版本的 street-features.dat 缓存，执行 `python3 sg-street-data.py DATA_DIR`。公交资料还需要 Python 的 lxml 与 BeautifulSoup。将 SgWiki 分类页面保存成对应页面名称加 .html，线路文章按 bus 加编号保存。依次执行 `python3 build-assignments.py WIKI_DIR DATA_DIR`、`python3 build-schedules.py DATA_DIR`、`python3 sg-align.py DATA_DIR`。脚本开头列明输入，时刻和线路数据均为构建产物，游戏不依赖这些网站在线可用。刷新源数据前先核对新站、时刻冲突和线路编号变化。
+4. 在 sg-align.py 完成后执行 `python3 sg-bays.py DATA_DIR`、`python3 sg-underpass.py`、`python3 extract-stations.py DATA_DIR` 和 `python3 sg-calendar.py`。地理数据使用 Shapely 2 与本地生成的 street-features.dat。时刻脚本默认使用仓库内的核对结果，也可传入带 evidence.json、eve.json 和 lta加线路号.xml 的目录。更新时须先核对窗口、首发站与车型。运行 `node check-singapore.mjs` 检查修改后的站间路径、通道、出口与车流。
+5. 地面站场由 `python3 extract-sg-aprons.py DATA_DIR` 生成，使用 Shapely 2.1 和 GEOS 3.10 或更高版本。兀兰区间在 sg-bays.py 之后执行 `python3 sg-wood.py`。地图升级后重新核对车道编号和端点，不能直接沿用旧编号。运行 `node check-woodlands.mjs` 验证站台、坡道与净空，`node check-road-index.mjs` 对照附近道路的结果。30 米网格仅缓存近处的候选路段，超过 24 米或没有合适道路时执行原范围检索。
+6. 运行 `node check-sg.mjs` 检查线路、停靠和出租车。测试覆盖所有方向、26960 个站序位置的开关门，以及 95、179、199、36 和 123 双向的全程搭乘。实际路线的不同时段和所有道路碰撞没有逐段验证。运行 `node render-sg.mjs /tmp/views bay nus ntu sentosa changi` 可预览场景。
+7. 运行 `node check-dispatch.mjs --network` 验证全部可选班次发车、节假日、运营商和车型，并逐方向跑完全线。
+8. 运行 `node check-retail.mjs`、`node check-cloud.mjs`、`node check-journey.mjs`、`node check-launch.mjs` 校验深圳商铺、通行、存档及加速。运行 `node offline.mjs /path/to/Carrick-Reality-2.3.0-Offline.html` 打包单文件版。离线版使用内嵌资源，需支持 DecompressionStream 和 WebAssembly 的现代浏览器，存档依赖浏览器对本地文件存储的支持。
+
+# 深圳 · 坂田街道｜三维漫游与模型说明
+
+2026 年 12 月 18 日 · 1.17.0
+
+## 1.17.0 商业街与楼层
+
+天安云谷现有 43 个商业网点。地图上的商铺支持店名、常用简称、楼栋和铺号。二楼云平台可沿 3 栋 B 座东侧的模拟楼梯到达四楼。半地下网点按临街面接入，11 栋负一层按下沉广场接入。楼层标签对应公开地址，通路、橱窗、门牌、楼梯及临街顺序为游戏内拟合。不能逐一确认当日营业、迁址及铺位分隔。原有商超内部保持不变。
+
+- [招商银行](https://www.amap.com/place/B0FFK1JNKR)、[平安银行](https://www.amap.com/place/B0FFLOWNRR)、[工商银行](https://www.amap.com/place/B0K09A1Y5U)、[银行网点参考](https://jt.dushiquan.net/shenzhen/station_3994/zb/14.html)、[建设银行](https://sz.city8.com/financial/861mre70e8y7bfe715)。
+- [木屋烧烤官网两店名录](https://www.muwubbq.com/)、[云谷二店](https://www.amap.com/place/B0H2PUP2J8)、[79号渔船](https://gs.ctrip.com/html5/you/foods/fooddetail/26/134822620.html)、[八合里](https://www.amap.com/place/B0FFHKX3WR)。
+- 其他新增餐饮参考开饭喇深圳地址，龙发鸡煲 r10903913，鸟鹏连锁编号 10049809，农耕记 r5719752，费大厨 r10763639，韩欢喜 r9635104，林里 r9526683，喜姐 r5729739，库迪连锁编号 10028318，煲珠公 10028265。地址冲突的铺位不作为本次新增点。
+
+
+## 1.16.0 路网核查与天安云谷
+
+### 道路
+
+按 M 放大地图可查看路尽头。在「设置 → 关于 Carrick Reality」打开[核查图](dist/access.html)，按路名、道路编号、端点编号或类型筛选并导出 CSV。在线版可从核查图回到游戏中该段路的车道。过短的边界残段改用与之相接的路口。离线 HTML 内也打包核查图，打开为独立页面，保留查询和 CSV 功能。
+
+- 按游戏中的米制道路中心线、共用节点及标高计算连接度，边界点按覆盖多边形的 5.5 厘米容差识别。1.15.0 的 355 个单端点中，139 个为边界截口，216 个在图内。22 个图内端点完成连接或坐标、标高校正，包含同一段路的两端，不能解读为 22 条新路。保留 194 个图内单端点，其中内部路 95、居住区街巷 59、未分级道路 38、城市支路 2。其余几何调校含桥墩、匝道、路肩和建筑转角。最短街巷、路侧空间不足处只画地图标志。
+- 1,339 段合计约 350.4 公里。主体无向连通分量含 1,270 段。其余 69 段分成 31 组，每组均触及边界。检查范围不含区外路网，未将隔离带、桥下平面交叉和同位置隧道强行接通。按游戏地形补了一条工业区内部回转通道，五和大道旁原本孤立的园区道路用一条模拟通道接出。
+- 龙岗区建筑工务署发布的[坂兴路](https://www.lg.gov.cn/lgjzgwj/gkmlpt/content/12/12855/post_12855718.html)和[思诚路、求索路](https://www.lg.gov.cn/bmzz/jzgwj/xxgk/qt/gzdt/content/post_12924734.html)通车资料用于核对连接关系、车道数和限速。坂兴路东端原来与近侧车道重叠，此次将其接点合并。思诚路、求索路均按双向四车道处理，复原到游戏中两路交接的弯道，思诚路以东未能确认的后续线形未补画。其余接点按现有道路切线和建筑留空拟合。图中未核实每一处真实门禁、实地路权、限行或单行方向，不能当作导航。
+- 运行 `node audit-access.mjs road.json` 和 `CAR=4 node audit-access.mjs maybach.json`。先按间距不超过 0.95 米找可容纳车身的横断面，再沿各段中心线按间距不超过 0.46 米顺序调用游戏碰撞和桥隧高度函数，继承上一采样点的标高。边界最后半车长加半车宽单独处理。问界 M9 761,441 次、迈巴赫 S 680 761,407 次顺序采样，均未发现静态阻断。此测试不覆盖每一条车道、每个转向或随机车流。路网变更后用 `node export-access.mjs road.json` 重建核查图，并复查 22 个历史修正点。
+- `node check-cloud.mjs` 对各楼梯进行双向踏步检测，从云平台检查 34 个目的地的步行连通性，用五款乘用车核验全部 355 个点位的落车位置及思诚路和求索路连接弯。另用 `node check-retail.mjs`、`node check-streets.mjs`、`node probe-network.mjs` 和 `LINES=M198 node check-bus.mjs live` 核查门店、站台和公交。测试脚本输出于本地，均无需联网。
+
+### 天安云谷
+
+- 参考[筑博设计](https://www.zhubo.com/work/office-and-industrial-park/119.html)、[深圳市工信局](https://gxj.sz.gov.cn/gkmlpt/content/11/11661/post_11661345.html)、[楼宇资料](https://www.parkchn.com/list-pubdate/7793.html)、[二期 6 至 8 栋规划公示](https://www.lg.gov.cn/bmzz/csgxj/xxgk/qt/tzgg/content/post_2737476.html)及[11 栋周边规划](https://www.lg.gov.cn/bmzz/csgxj/xxgk/qt/tzgg/content/post_2737640.html)。在原有轮廓上搭建退台、石材竖梃、办公塔楼和裙房。8 栋以[曼哈顿酒店的楼层记录](https://www.sz.gov.cn/attachment/1/1434/1434097/11227799.pdf#page=122)为参考，重做酒店立面和屋顶。10 栋尚无可靠定位，未单独添加。5 栋及 11 栋位置属推断。建筑面积、外墙开间、广告、标高、绿化和灯光均为近似。
+- [源计划建筑师事务所的云亭图纸及照片](https://www.gooood.cn/pavilion-c-china-by-o-office-architects.htm)用于复原三座二层悬挑展厅、天窗和地面架空广场。[二期景观照明](https://www.d-arts.cn/article/article_info/key/MTIwMzg5MTA1MzCD34FlsJyscw.html)用于还原水云间剧场的弧形台阶、张拉膜和灯带。极创公园跑道及树形遮阳棚为示意。[天安集团中期业绩](https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0821/2026082101366_c.pdf)中的三期施工范围用施工体量和塔吊表示，未模拟实时进度。
+- 五组楼梯连接云平台、下沉广场及商业步道。下沉广场以相邻上层围合实现高差，未开挖整块地形。6 栋 [M1 乐读书房](https://www.szreading.org.cn/newsinfo/6087291.html)可步行进入，和[3 栋 D 座三楼的少儿分馆](https://www.szlglib.com.cn/information/856)分别表现。店面以橱窗、柜台和招牌为主，其他楼层、屋顶、封闭连廊和剧院内部未开放。实际客户动线、临时围挡及营业状态无法逐铺确认。
+- 27 个商业网点使用公开地址按楼栋和楼层布置。主入口具体顺序、朝向和装修为模拟，出现在半地下的银行与餐饮店使用地面层等效入口。资料中的铺号有冲突时不重复占用。依据包括[兴业银行](https://m.cib.com.cn/branch/ShenZhen/outlets/)、[招商银行](https://www.amap.com/place/B0FFK1JNKR)、[阿嬷手作](https://www.amap.com/place/B0JRJMAVQC)、[星巴克](https://www.amap.com/place/B0FFGIKOOW)、[CoCo](https://ditu.amap.com/place/B0G1BY92VL)、[海王星辰](https://www.amap.com/place/B0FFIN3ON0)、[屈臣氏](https://wjw.sz.gov.cn/attachment/1/1708/1708617/12755943.pdf#page=11)、[纵横国际影城](https://www.sz.gov.cn/attachment/1/1708/1708618/12756243.pdf#page=17)与[政务服务分中心](https://www.lg.gov.cn/xxgk/ztzl/btgjhjq/yzfw/content/post_12477657.html)。
+- 二期可查[4 栋肯德基](https://m.bendibao.com/wangdian/dian/5633135.shtm)、[喜家德](https://www.amap.com/place/B0FFMHQC4O)、[喜茶](https://www.trip.com/restaurant/china/shenzhen/detail/restaurant-30974081/)、[Manner](https://www.openrice.com.cn/zh/shenzhen/restaurants?chainId=10028212)、[八合里](https://www.amap.com/place/B0FFHKX3WR)、[海底捞](https://m.bendibao.com/wangdian/dian/5788637.shtm)、[三清一味](https://www.amap.com/place/B0KG7Z8YZB)、[新辣宴](https://www.amap.com/place/B0I3LU0AN5)、[木屋烧烤](https://www.amap.com/place/B0H2PUP2J8)和[11 栋肯德基](https://m.bendibao.com/wangdian/dian/5633187.shtm)。品牌和标识仅用于识别店铺。
+
+## 1.15.0 车辆、时间与续玩
+
+游戏和随附页面的浏览器标签为 Carrick Reality。首次进入默认驾驶迈巴赫 S 680，已有存档则在原位置继续。按 M 查看地图和快速前往，G 打开车库，H 打开设置。下方旧版说明仅记录当时功能，现版取消了自动驾驶、玩家红灯自动制动和返回出发点。公交车仍有车门联锁，路上其他车辆仍识别信号灯。路线回放程序仅用于离线测试。
+
+- 按住左键加速，按住右键制动至停车后可倒车。按住任一鼠标按键并左右移动可转向，松开时方向回正。中键拖动转头。Shift 与加速键同时按下为小油门。数字键 1 到 6 依次对应问界、特斯拉、雷克萨斯、深圳出租、公交和迈巴赫。O 显示踏板细节。
+- 车库可旋转外观、切换前后及侧面、查看内饰。选择公交后可用左右箭头按钮浏览不同车身和驾驶室，再选线路与发车站。
+- 默认以设备时间换算深圳时间。支持手动调时，时间以实际速度前进。图形引擎按清晨、日间、黄昏和夜晚选择三组光照，晨昏共用一组。游戏铺满窗口，首次驾驶操作时尝试进入浏览器全屏。
+- 游戏每隔约 1.6 秒及失焦、切后台、离开时写入本机浏览器。存档包括位置、朝向、车型、视角、时间设置、步行和门店状态等。重开后车辆静止。更换浏览器、不同地址、离线文件及清除站点数据会影响存档。关闭存储权限时设置页会有提示。
+- 此版用米制投影和真实帧间隔，最长物理步长 10 毫秒。直线无碰撞、无坡度的 60 km/h 匀速位移计算，一分钟为 1,000 米。该校验不模拟现实拥堵、交通灯等待时长、施工、绕路等。游戏内支路与出入口含近似重建。
+- 平路全油门校准目标取自[问界 M9](https://hima.auto/wenjie/m9/configuration/) 4.7 秒、[Model S Plaid](https://www.ithome.com/0/646/078.htm) 2.1 秒、[LS 500h](https://www.lexus.com.cn/models/ls/spec) 5.4 秒与[迈巴赫 S 680 4MATIC](https://www.mercedes-benz.com.cn/content/dam/mb-vehicles-data-cn/2024brochure/oct/Mercedes-Maybach-S-Class.pdf) 4.7 秒。Plaid 采用扣除第一英尺的口径，从静止开始的游戏时长约 2.36 秒。[比亚迪 e6 出租版](https://product.58che.com/280/279609/param.shtml)按额定配置和估计轮端功率计算，约 11.95 秒。公交按 70 km/h 限速。动力、悬架和声浪属模拟。
+
+### 车辆形态参考
+
+参考厂商尺寸、公开实拍图库及图像检索提供的画面描述。厂商标注的长宽高与轴距用于核对五辆车的车身网格，宽度不含后视镜，出租车不计加装顶灯。车窗、饰条、屏幕、座椅和灯组为程序重建。没有扫描数据，部分照片的年款、内饰选配与运营批次不同，未能逐张读取所有原片。路面背景车使用简化的轿车、旅行车、SUV 和公交模型。未将第三方图库原图嵌入游戏。
+
+| 车辆 | 可回看的照片或图集 | 对照部位 |
+| --- | --- | --- |
+| 迈巴赫 S 680 | [实车外观](https://www.vegasautogallery.com/used-vehicle-2024-mercedes-benz-s-class-maybach-s-680-c-3774/)、[车身](https://uncrate.com/fr/article/mercedes-maybach-s-680-4matic-berline-2022/)、[前脸](https://mercedes-benzchinhhang.com/mercedes-maybach-s680-4matic-1457729.html)、[内饰](https://www.autohome.com.cn/cars/imgs-3665-67446-10-x/10355464.html)、[全景](https://photo.yiche.com/photo/show_4373_12500745/?style=176916) | 长后门、后侧窗、纵向格栅、立标、轮圈、双仪表和竖屏。采用香槟金与深色双色漆、棕色皮革和木饰 |
+| 问界 M9 六座 | [2025 纯电 Ultra](https://www.autohome.com.cn/cars/imgs-7207-72094-1-x/12113313.html)、[六座内饰](https://photo.yiche.com/photo/show_9993_11404011/) | 蓝银分色、车顶传感器、横贯灯带、三联屏、座椅和门板 |
+| Model S Plaid | [2023 实车](https://carsandbids.com/auctions/9XNQmlVx/2023-tesla-model-s-plaid)、[座舱](https://www.automobile-propre.com/articles/essai-video-tesla-model-s-plaid-accelerer-ou-discuter-il-faudra-choisir/) | 溜背、全景玻璃、半幅方向盘、悬浮横屏 |
+| LS 500h 行政版 | [前侧](https://photo.yiche.com/photo/show_1996_11501627/)、[后侧](https://photo.yiche.com/photo/show_1996_11431310/)、[正面内饰](https://photo.yiche.com/photo/show_1996_8361543/?color=35479)、[2024 细节](https://www.autohome.com.cn/cars/imgs-341-66049-10-x/9491266.html) | 纺锤形格栅、灯眉、时钟、折线门饰 |
+| 深圳出租 e6 | [出租版外观一](https://www.autohome.com.cn/cars/imgs-831-70469-1-x/10810216.html)、[外观二](https://www.autohome.com.cn/cars/imgs-831-70469-1-x/10810215.html)、[外观三](https://www.autohome.com.cn/cars/imgs-831-70469-1-x/10810210.html)、[同系列内饰](https://www.bitauto.com/mx/byd/byd-e6/image-9-s1004-g7-a1-p0/) | 车顶行李架、后门、双表、营运设备和蓝白涂装。加装件按深圳运营场景处理 |
+| 比亚迪 K8、K7 | [深圳 K8](https://busphoto.eu/photo/431887/)、[驾驶位](https://www.evlook.com/news-27078.html)、[K7 车系](https://en.wikipedia.org/wiki/List_of_BYD_Auto_vehicles) | 驾驶台、后视镜、窗带。K7 部分内饰参考 K8 |
+| 比亚迪 B7、B8 | [B7 客舱](https://m.chinabuses.org/product/buses/1778.html)、[深圳运营外观](https://www.evupdates.com/Home/Index/article_article/id/1120.html) | 浅蓝座椅、黄色扶手和低入口。B8 部分细节参考 B 系列 |
+| 比亚迪 C8、C8B | [深圳 C8 驾驶台](https://www.hkitalk.net/HKiTalk2/thread-1012027-1-1.html)、[快线车辆](https://www.sohu.com/a/428436172_654270) | 高地板、长途座位、按键和黄扶手。C8B 部分驾驶台参考 C8 |
+| 创维 7、8.5、10.5、11 米 | [7 米](https://www.chinabuses.org/product/buses/1971.html)、[8.5 米同系列](https://www.chinabuses.com/product/buses/17582.html)、[10.5 米](https://www.chinabuses.com/buses/2026/0512/article_119044.html)、[11 米近型](https://www.xnyauto.com/bus/27721.html) | 方向盘、控制屏、车门布局、驾驶席安全带。部分长度、前后悬与轴距来自同系列或估算 |
+
+运行 node check-journey.mjs 复核实体车身、轴距、时间、输入与存档。node check-launch.mjs 校验动力，node check-bus.mjs 和 node check-rack.mjs 校验线路、车门与转向。node offline.mjs 构建包含资源的单文件版本。
+
+## 1.14.0 坂田地图、沿街店面与座舱
+
+点左上角「地图」或按 M，按地标、门店、地铁、公交和道路筛选。点列表中的定位按钮可先查看周边，点目的地名称或「前往」直达。地图支持拖动、滚轮和双指缩放。进入门店外或站台后按 F 回到附近车辆。可直接打开 `?map=1`，用 `?shop=cloud-coffee` 到天安云谷云平台，或用 `?shop=cloud-mcd` 到首层。
+
+新增 17 处临街店面，保留两家可进入的沃尔玛。地址和楼层参考[麦当劳餐厅清单](https://www.mcdonalds.com.cn/page/giftcard-available-stores/)、[建行星巴克门店表](https://www.ccb.com/cn/html1/branch/js/subject/17/0824lzf/list_xbk.html)、[肯德基天安云谷餐厅](https://m.bendibao.com/wangdian/dian/5633135.shtm)、[1-7 BREAD](https://th.openrice.com/zh/shenzhen/r-1-7bread-%E5%9D%82%E7%94%B0-%E8%A5%BF%E5%BC%8F-%E9%BA%B5%E5%8C%85-%E8%A5%BF%E9%A4%85-r11081567)、[喜茶门店清单](https://www.yidianlife.com/xc_store.html)、[龙岗区定点药店名单](https://banshi.shenchuang.com/1512451.shtml)、[坂田天虹华为合作店](https://m.bendibao.com/wangdian/dian/5704368.shtm)和[中国银行万科城支行](https://sz.bendibao.com/wangdian/dian/5259962.shtm)。门牌不明确的铺面按所在建筑群选址，具体朝向、开间、橱窗和陈列为模拟。名单不反映实时营业状态。
+
+问界 M9 的三联屏、Model S 的驾驶仪表和横屏、LS 500h 的混动仪表和时钟、e6 的双表与出租终端分别绘制。配置参考[鸿蒙智行](https://hima.auto/wenjie/m9-new/configuration/)、[特斯拉车主手册](https://www.tesla.cn/ownersmanual/models/zh_cn_us/GUID-29A7E205-A689-41D1-B69C-3AE821CB70E7.html)、[雷克萨斯](https://www.lexus.com.cn/models/ls/spec?from=YicheApp)、[比亚迪 e6 出租版配置](https://car.autohome.com.cn/config/spec/70469.html)及[比亚迪客车介绍](https://www.bjcv.com/node/11770)。屏幕内容按游戏路网和驾驶状态生成。键盘加速按日常市区驾驶调校，测试结果仅代表游戏手感。
+
+`node check-launch.mjs` 记录各车起步和加速时间。`node check-retail.mjs` 检查 17 处门店和 105 个站台的步行落点与四种车型的停车位置。
+
+## 1.13.0 天安云谷
+
+点「天安云谷」或在地图中选择同名目的地。从云平台可经东西楼梯往返街面。「俯瞰园区」支持拖动和滚轮。按 F 回车。直达链接可用 `?place=yungu`，加 `&view=aerial` 可俯瞰，加 `&time=night` 可看夜景。
+
+一、二期主体按[深圳市工信局的园区介绍](https://gxj.sz.gov.cn/gkmlpt/content/11/11661/post_11661345.html)选取 1 栋 A、B 座，2 栋，3 栋 A 至 D 座，4 栋、6 栋、11 栋。保留 OSM 和 GloBFP 底图轮廓。4 栋按 40 层、180 米，6 栋与 11 栋按 34 层、150 米搭建，参照[楼宇公开资料](https://www.shenzhenxiezilou.com/dashajianjie/post/760.html)。底图中 4 栋的东侧主塔位置与 11 栋对应的西侧无名轮廓按布局推定。其余高度、楼层和立面均为模拟。地图「核对数据」可点楼查看建模依据。
+
+跨街云平台和玻璃连廊参照[筑博设计](https://www.zhubo.com/work/office-and-industrial-park/119.html)及[龙岗区政协提案答复](https://www.lg.gov.cn/bmzz/zxwyh/taxx/tadf/content/post_1690252.html)。平台标高 7.56 米，两端各 42 级台阶。花园、雕塑、铺装、店招、楼梯、连廊端点与下穿出入口按游戏行走和驾驶体验设计。写字楼内和封闭连廊仅展示外观。游戏不提供实际路线指引。
+
+在已安装项目依赖的环境运行 `node check-cloud.mjs` 可复核楼栋、正反向步行、站台前门前往西楼梯的连通性、栏杆、水池、桥下车道和回车位置。运行 `LINES=M198 node check-bus.mjs live` 检查两方向全程。
+
+截至 2026 年 12 月 17 日，坂田街道内可查到[龙岗华创里社区店的正式开业报道](https://www.jiemian.com/article/14183758.html)。龙岗海达和成店的[室内装修工程公示](https://4403.bidcenter.com.cn/bidinfo-17-a0f73512c37219a9ff3776c6eb11d269b3b84c6db3fcbf56.html)载明合同竣工日期为 11 月 26 日，尚未核实开业。游戏保留该处模拟门店。
+
+## 1.12.0 沃集鲜、车辆与乘客
+
+两家社区店各有 80 款商品，其中 50 款选用沃集鲜，优先在冷藏柜、饮料、烘焙区展示。选品参考[社区店报道](https://caifuhao.eastmoney.com/news/20260417002518109327020)、[沃集鲜商品介绍](https://www.sohu.com/a/984007387_120013927)和[南方网商品报道](https://static.nfnews.com/content/202601/08/c12062516.html)。比例是游戏设定。包装为重绘，规格、库存与标价按场景模拟，实际门店可能不同。门外使用店内场景的预渲染图，接近时玻璃门滑开，走到门槛后载入室内。两店均保留 E 键、点击入口和店内快捷入口。
+
+车流中的轮胎按行程和车轮半径独立滚动，前轮按道路曲率偏转。按 O 可查看座舱中的脚和踏板。油门、刹车、换脚及转向灯拨杆读取物理步进后的车辆状态。自动公交使用同一套踏板动作。踏板行程和人物姿势按游戏体验设置。深圳出租的前后灯组、车标、车身饰条、窗贴和顶灯为模拟细节。人物采用四张原创成年面孔贴图与带五官轮廓的三维模型。
+
+## 1.11.0 加载页与社区店商品
+
+加载页采用 M198 公交主题插画。百分比按渲染器初始化、街区构建、车辆装配和首帧渲染等阶段加权计算，无法用来推算下载量或剩余秒数。首帧绘制成功后自动进入。加载失败时可以重试或切换到兼容模式。常规开局暂缓加载商店贴图和建模，打开沃尔玛菜单时预取贴图，首次进店时生成所选店铺。
+
+华创里和海达和成各有 64 种可查看的商品，采用同一份商品清单。点击商品或价签可查看大图、品名、规格和游戏参考价。门店实物与市售商品为绘图参考，包装、货架布局、规格及售价均为游戏模拟，未读取实时库存或门店价目表。
+
+- [华创里探店记录](https://caifuhao.eastmoney.com/news/20260403152202815111340)介绍了小绿瓶纯牛奶、泡芙、奥尔良烤鸡和炸鸡桶。
+- 沃尔玛中国介绍过[社区店和自有品牌调味品](https://www.walmart.cn/newsroom/1876.html)、[抹茶甜品](https://www.walmart.cn/newsroom/1892.html)、[酸奶、板栗仁和吐司](https://www.walmart.cn/newsroom/1900.html)以及[大米和饼干](https://www.walmart.cn/newsroom/189.html)。其他包装食品和饮料参考常见市售产品。
+- 粤式熟食参考[深圳其他门店的报道](https://www.sohu.com/a/1025955124_120114194)。两家门店的完整在售清单均未逐项核实。
+
+运行 `node check-shops.mjs` 可检查两店动线、商品数量、陈列分区和点击结果。运行 `node offline.mjs` 生成内嵌资源的单文件离线版，也可将输出文件路径作为第一个参数传入。
+
+## 1.10.0 街景和道路
+
+此版本保留 1.9.0 的公交运行轨迹和路宽依据，在运行时叠加 2026 年新通路和建筑。底图快照及 checks.html 仍对应 1.9.0。运行时含 1,338 段道路和 16,250 个建筑轮廓。旧遥感轮廓 -343402、-343406 位于贝尔路 D 口和新广场内，运行时停用。项目自定义建筑和道路使用负编号，不冒用 OSM 标识。
+
+| 范围 | 公开资料 | 游戏中推算的部分 |
+| --- | --- | --- |
+| 坂兴路 | [龙岗区通车公告](https://www.lg.gov.cn/lgjzgwj/gkmlpt/content/12/12855/post_12855718.html) 给出全长约 405 米、设计段长 387 米、双向 3 车道、限速 20 公里，坂福北路口下沉及上盖广场 | 同兴路至大道西侧车道按本地米制坐标接线，约 397 米。模拟铺面 10.3 米，东向两车道、西向一车道。下沉深度、坡长、标线和洞口位置为模拟。20 米为红线宽度 |
+| 龙岗国际艺术中心 | [许可证](https://www.sz.gov.cn/attachment/1/1395/1395636/11060808.pdf) 的地上五层、最高 47 米及[深圳市政府场馆资料](https://www.sz.gov.cn/szzt2010/szwtt/wtcg/whcg/content/post_12865897.html) | 广场和大厅位置、立柱、屋面、檐口、停车口及景观依据地块和图片估计，仅做外观。原黄金山公园现名山花烂漫公园。公交站保留站表原名 |
+| 坂雪岗大道沿线 | [市政工程照片](https://jt.shenchuang.com/anews/20210104/1572364.shtml) 和[慢行道与站棚](https://shenzhen.sina.com.cn/news/m/2020-11-02/detail-iiznctkc9117741.shtml) 可见 900×600 毫米铺装、绿化分隔、盲道、白栏、拱棚、彩色风雨廊。[深圳地铁 10 号线](https://www.szmc.net/szmc_m/shentieyunying/yunyingzixun/wuzhangaichengchezhinan/line10wzass/) | 分段截面、设施间距、灯杆和站棚样式按实拍选型，准确位置未核实。绿化参考[市城管局林荫道公示](https://cgj.sz.gov.cn/xsmh/szlh/gggs/content/post_12560998.html)及[花期报道](https://www.sznews.com/news/content/2026-07/03/content_32110341.htm)，不随真实季节变化 |
+| 天安云谷和沿线建筑 | [设计方介绍](https://www.zhubo.com/work/office-and-industrial-park/119.html)、[交通部门关于连廊与平台的答复](https://www.lg.gov.cn/bmzz/zxwyh/taxx/tadf/content/post_1690252.html)、[3D 入口参会指引](https://www.iotworld.com.cn/html/News/202603/bc014dcca1ba95d8.shtml)、[旭景佳园](https://shenzhen.leyoujia.com/xq/detail/101.html)、[江南时代广场](https://www.jiangnanshidaidasha.cn/)、[坂田大厦](https://www.szbtds.cn/) | 店铺招牌、建筑相对高度、阳台、空调机、玻璃、结构和连接体带有艺术推演。连廊为方案示意，未核验竣工尺寸。普通店铺按业态模拟，不代表实际商家。车库门头和地铁口只做外观 |
+| 路口、车道与站台 | [布龙路改造](https://static.nfnews.com/content/202604/13/c12332534.html) 及既有路口中心线 | 39 处安全岛取右转支路和主路之间的封闭区域并内缩倒圆。所有引导牌的文字编排和位置、信号配时为游戏模拟。旧路名雪岗北路在岗头段显示为环城北路 |
+
+按 M 选择「龙岗国际艺术中心」或「坂兴路」。可用 ?place=arts、?place=banxing 或 ?bus=M198&stop=7 直达。引擎在本地生成纹理和几何，无需在线地图密钥。
+
+- 执行 python make-islands.py 由路面重算岛面，需要 Shapely 2.1 及项目的 Node 依赖。修改道路后应同步重算。
+- 执行 node check-streets.mjs 检查四款车辆双向穿越下沉路段、地面衔接和跳转位置。
+- 执行 node verify-alignment.mjs、python verify-platforms.py、node probe-network.mjs 检查轮位、站台朝向和车身净空。执行 LINES=M198,982 node check-bus.mjs live 检查双向运营。输出均为模型内部一致性度量。
+- 执行 npm run engine 重建含地面阴影双线性采样的离线软件渲染器。硬件渲染另带视角相关的玻璃反射。
+
+- 在新旧两份代码中分别执行 node streetshots.mjs 目录名，使用同一套机位。执行 node compare-streets.mjs 旧目录 新目录，可重新生成八处街景对照。程序只读游戏渲染画面。
+
+下面的历史版本记录说明当时的数据口径。
+
+## 1.9.0 站台与道路复核
+
+按 M 打开「核对数据」。公交驾驶时地图先定位到当前车辆。绿色箭头对应有公开点位参考的站台，白色箭头按沿线位置推定。地图可以点选双向站台，也可以查看车道数的资料来源与模拟路宽。在线版的 `checks.html` 保存了这次改版前后的对比快照。图中距离按同一方向的站台中心计算，只表示模型改动量。
+
+- 复核 M198 去程 11 站、返程 12 站，返程增加岗头地铁站。区间通过坂雪岗大道、环城路和居里夫人大道。环城路部分底图名称沿用雪岗北路。中海日辉台在坂雪岗大道与贝尔路各有停靠点，两者独立处理。
+- 13 个站名使用地图公开位置作沿路参照，按两侧道路推算 26 处站台。参考点经坐标系近似换算后投到有向道路，避开路口和支路，不能代替逐站测绘。其余 79 处按道路和站序推定。线路走向、灯相、站台形状、调度均为游戏模拟。部分急弯仍以可行驶为目标调整，不能用于实际导航。
+- 道路继续以 OSM 路网为基础。修改 92 段模拟宽度，其中 51 段调整车道数。以坂雪岗大道、五和大道和环城路部分标准段双向六车道、布龙路部分标准段双向八车道为参照。保留局部路口的车道数差异，底图值与采用值不同时在核对模式显示。外侧混行道取 3.50 米，内侧取 3.25 米，边带各取 0.15 米。五和大道吉华路口以南约 280 米的部分路面与沿街建筑轮廓重叠，在保持路口控制点的前提下将双向路缘向东微调，最大约 3 米。这处修正、局部路缘、绿化和匝道半径为模拟。红线宽度不作为车行道宽度。
+- 公开资料包括[深圳市交通运输局站序](https://jtys.sz.gov.cn/jtzx/wycx/gjcx/gjfw/content/post_12216644.html)、[中海日辉台](https://ditu.amap.com/place/BV10244473)、[坂田交警中队](https://www.amap.com/place/BV11041895)、[天安云谷](https://ditu.amap.com/place/BV10880083)、[坂雪岗周边道路提升](https://www.sznews.com/news/content/2020-04/16/content_23064163_0.htm)、[环城路](https://www.sznews.com/news/content/mb/2020-05/26/content_23188785.htm)、[坂雪岗大道南段及布龙路](https://news.sina.com.cn/c/2007-12-24/150913135040s.shtml)、[深圳道路设计标准](https://zjj.sz.gov.cn/attachment/1/1470/1470344/11414685.pdf)。部分资料早于近年的路口改造。
+- 重新生成线路使用 `node compile-bus.mjs`。道路断面和曲线见 `dist/streets.js`，公共几何函数见 `dist/geometry.js`，物理站台和行车线见 `dist/network.js`。编译后的线路数据应与断面规则同时更新。
+- `node verify-alignment.mjs` 逐米检查车型轮心投影、车头方向及车门两端。此次 68 种线路、方向和配车组合共 1,215,972 个轮位样点，路面外 0 个。636 组停靠的车身侧面距站台边缘约 26.5 至 38.5 厘米。转角变化大于每 3 米 0.36 弧度的局部弯道按线路方向统计有 14 处。它们需要更细的实景和车辆转弯数据。上述为离散模型校验。
+- `python verify-platforms.py` 检查站台、周边道路和建筑。另用 `node probe-network.mjs` 检查静态障碍，`node check-rack.mjs` 核查所有配车，`node check-bus.mjs live` 测试默认配车与模拟交通。
+
+## 怎样体验
+
+浏览器直接打开随附的离线 HTML。开局车辆为珠江旭景佳园站停靠的 M198。按 Y 自动发车，或按 T 关门，等门扇收好后按 W 手动起步。建议桌面端使用横屏全屏模式。支持 WebGL，图形加速不可用时自动尝试 WebAssembly 软件光栅化，移动中的分辨率会自适应降低。城市数据和车辆保存在本地页面内，游玩无需加载在线地图。
+
+| 操作 | 效果 |
+| --- | --- |
+| W、S、A、D 或方向键 | 前进、制动及倒车、左右转向。空格手刹 |
+| 鼠标拖动、滚轮 | 转头、改变视野。双击或 X 回正 |
+| 按住 Z 或 B | 临时向左或右看，松手回到原角度 |
+| PgUp、PgDn、Home | 升降或复位座椅视点 |
+| F、V | 下车步行或返回车内、循环切换第一人称、跟随和俯瞰 |
+| Shift | 步行时奔跑 |
+| 1、2、3、4 或 G | 选择乘用车、出租车或打开车库 |
+| 5 | 选择公交区间、方向、车型和发车站 |
+| 公交 Y、T、[、] | 切换自动驾驶、开关全部车门、开关前门、开关后门。982 仅用 T |
+| 公交 I、P | 切换车厢、车门和驾驶位视角，返回上一站 |
+| 步行 E | 在站台选车，进入或离开门店 |
+| K、L | 分别切换转向辅助、红灯强停 |
+| 出租车 T、Y | 停稳后按 T 接客或结算，空车时按 Y 停运或出车 |
+| 乘用车和出租车 P | 回到之前行驶的道路，缺少记录时寻找附近道路 |
+| J | 按住鸣笛。也可以长按屏幕上的鸣笛按钮 |
+| N、减号、加号 | 静音或恢复、降低或提高音量。在 H 操作说明中可以拖动音量滑块 |
+| 驾车 Q、E | 左右转向灯，再按一次取消 |
+| M | 选择地点、搜索道路，或在地图上缩放、拖动、点击道路。切换到核对数据可以查看要素依据 |
+| U、H、R | 切换界面显示、打开帮助、回到出发点 |
+
+## 车型与驾驶
+
+按 5 打开线路表。选择线路后，若有多款车可选，点「换车型」循环选择。选好站点和方向后，可手动发车或启用自动驾驶。按 Y 交接控制，按 I 观察车厢和车门。单门车只有一组开门按钮。线路换向、回站和返程均保留车型。在线版可用查询参数直接进入指定车辆和站点，例如 `?bus=M198&model=S10&stop=9`。
+
+车辆加减速、转弯引起的点头和侧倾已减弱，草地、路缘及坡度仍单独影响四轮。自动驾驶按道路弯曲程度和车辆转动速度确定转角。方向盘与两个前轮共用同一转向数据，内外轮转角按转弯半径分别计算。用同样的 40 km/h 初速进行制动和短时转向试验，默认公交模型的点头峰值从 2.36° 降到 0.59°，侧倾峰值从 4.45° 降到 1.33°。这是游戏内对比，测量时扣除了道路坡度。
+
+| 游戏线路 | 默认车型 | 其他可选车型 |
+| --- | --- | --- |
+| M198 | CK6100LGEV2 | NJL6856EVF3、NJL6108EVF、BYD6100LLEV、BYD6110LLEV |
+| M288 | CK6100LGEV2 | — |
+| 高峰专线221号 | BYD6850HZEV5 | CK6100LGEV2、NJL6856EVF3 |
+| M584 | BYD6100LLEV | CK6100LGEV2 |
+| M572 | BYD6700B2EV1 | BYD6871B2EV1 |
+| M309 | CK6100LGEV2 | — |
+| M568（历史） | BYD6700B2EV1 | — |
+| M547 | CK6100LGEV2 | BYD6100LLEV、BYD6110LLEV |
+| E27 | NJL6117EVG10 | BYD6100LLEV、BYD6110LLEV |
+| 982 | NJL6700EVD | — |
+| M453 | CK6100LGEV2 | BYD6700B2EV1 |
+| M505 | CK6100LGEV2 | NJL6700EVD |
+| M300 | BYD6700B2EV1 | CK6100LGEV2、NJL6856EVF3 |
+| M156 | BYD6871B2EV1 | — |
+| 高快巴士32号 | BYD6110LLEV | BYD6100LLEV |
+| M385 | CK6100LGEV2 | BYD6700B2EV1 |
+
+车型选择参考深圳交通百科的 [M198](https://sztrans.huijiwiki.com/wiki/M198)、[982](https://sztrans.huijiwiki.com/wiki/982)、[E27](https://sztrans.huijiwiki.com/wiki/E27) 等线路配车记录。参考 [创维 10 米级车辆交付报道](https://m.chinabuses.com/news/7/article_120640.html)、[创维 8 米级车辆车门资料](https://kagamihara.cn/bus.php/71367)、[比亚迪车型规格](https://m.chinabuses.com/product/buses/9307.html)。M568 依[龙岗区公告](https://www.lg.gov.cn/bmzz/jtysj/xxgk/qt/gzdt/content/post_12966988.html)保留更名前的历史区间。背景车流使用简化模型，按路段重合和方向分配线路，未匹配区间显示回场。
+
+这些是选取的代表车型，不覆盖每次配车变更。车身曲面、灯组、内饰、涂装、车门位置、质量和动力标定均为游戏近似，车牌为模拟。创维 NJL6856EVF3 的外廓及轴距、NJL6108EVF 的外廓和 NJL6117EVG10 的轴距参考相近车型估算。站台和车辆运行时间没有接入实时调度。
+
+## 公交与门店
+
+游戏提供 16 条双向区间，覆盖 54 个不同站名，按位置和方向合并为 105 处候车站台。可驾驶 10 种公交车型，模型长度从 6.99 米至 10.995 米。982 的单组塞拉门、B7 的轴间双门及高地板车辆的单扇门分别制作。自动驾驶会根据站距、弯道、前车和红灯控制调整速度，进站停车并控制前后门。手动驾驶需停稳后开门。按方向键或踩下制动可以接管。语音报站需要浏览器提供普通话语音，缺少语音时仍有电子屏和提示音。
+
+[珠江旭景佳园](https://www.modiauto.com.cn/cx/bus_s35412.html) 和[天安云谷](https://www.modiauto.com.cn/cx/bus_s197124.html) 两个同名站表中共同的线路为 [M198](https://www.modiauto.com.cn/cx/bus_7077.html)。游戏区间去程 11 站，返程 12 站。坂田旭景佳园总站是另一处站点，可乘 M288、M453 或 M505 在珠江旭景佳园换乘。部分其他线路只到园区周边。线路表中可以切换方向并从中途发车。
+
+站序参考[深圳市交通运输局公开表](https://www.sz.gov.cn/xxgk/sydwxxgk/jt/gj/ywxx/gjlx/content/post_12183737.html)与公开站表。站台位置、进出站轨迹、部分道路连接与实际运营有差异。高峰线路在游戏中全天可用。仅供模拟驾驶，未接入实时调度、实际到站时间和临时改道。
+
+在「沃尔玛」中选择店外或店内。华创里社区店按[开业信息](https://jg-static.eeo.com.cn/article/info?id=a0d5fb0855dc4824af4f1058fb151e87)和[实地探店](https://caifuhao.eastmoney.com/news/20260403152202815111340)模拟约 500 平方米的门店、主要商品区、现场加工柜台和九台自助收银机。海达和成店依据五和大道 118 号地下商业空间的[室内装修资料](https://4403.bidcenter.com.cn/bidinfo-17-a0f73512c37219a9ff3776c6eb11d269b3b84c6db3fcbf56.html)模拟约 564 平方米的店内布局，实际营业状态未核实。两店均以独立场景呈现，街面入口和动线为模拟，商品来源见 1.11.0 说明。
+
+## 声音与街道
+
+点击画面或按驾驶键后开启音频，默认音量为 76%。右上角扬声器可以静音。游戏在当前浏览器内记住音量和静音选择。打开操作说明、地图或车库、切到后台时声音会淡出。若受浏览器播放策略限制，回到游戏再点一次扬声器即可。
+
+车辆的动力声、轮胎、风噪和制动声会根据速度、油门与制动变化。车外交通声随距离、相对速度和朝向变化，车内含隔音衰减，进入隧道有延迟反射。转向灯、倒车、上下车、碰撞和步行触发相应音效。环境声和机械声由程序合成，另有出租车语音播报。网页和离线版使用同一套混音。GLB 不含运行时音效。
+
+街道保留汽车、公交车和红绿灯，仅在出租车运营时显示当前订单的乘客。玩家可以下车步行，第三人称步行仍可看见自己。
+
+停稳后接客，等乘客走到右后门、上车并关门后开始计费。驶至蓝线终点停稳并按 T，开始下车时停止计费，下车动作完成后结算。切换车辆或从地图快速前往其他地点会结束未完成的订单。
+
+## 开放地面和片区边界
+
+在地图中选择「草地试驾」或「边界试驾」可直接前往两处测试起点。放大地图后点选空地，也可按住 Shift 点击空地。车辆可通过路沿、铺装场地、草坪和可攀爬的缓坡。建筑、水面、树干、隔离带及桥边限制通行。橙线对应游戏活动边界，护栏、反光挡块、指引牌与界外延伸道路属于游戏布景。
+
+四款车分别设定质量、轮上功率、空气阻力、重心高度、簧载固有频率、阻尼和能量回收强度。左右前轮按阿克曼转向几何计算，四轮分开采样地形和胎面附着。动力和悬架参数用于模拟驾驶手感，未经实车标定。每 12 米抽样的可放置点位包含孤立区域，不能作为实际连通可达面积。
+
+## 空间范围与精度
+
+模型采用 [OpenStreetMap 坂田街道关系 9281969](https://www.openstreetmap.org/relation/9281969) 构成的完整外环，按本地投影计算为 27.757 平方公里。[龙岗区政府的街道概况](https://www.lg.gov.cn/lgbtjdb/gkmlpt/content/13/13020/post_13020029.html) 列出 28.51 平方公里和 12 个社区。两者面积不一致，没有取得用于逐段校对的官方勘界线。外环向外缓冲约 140 米，再与第三版片区取并集，模型总范围约 31.573 平方公里。外扩范围也包含相邻街道，不能据此确认行政边界。
+
+原始地图要素时间不一，合并提取数据中最新的编辑时间为 2026 年 12 月 8 日。地图缺标与在建项目会导致道路、建筑等与现场存在差异。住宅、商业、园区立面与桥梁细节均为示意。水域与公园按公开轮廓绘制，树木、绿化、灯杆及饰面采用程序生成。城区地面已平整，周围山体基于 Skadi 高程的平滑相对起伏。高架坡道与隧道深度依层级推定。外观模型不提供室内步行或地铁进站，也不代表真实通行权限。仅用于漫游、研究和视觉参考，不能用于导航、测量或工程决策。
+
+## 文件与坐标
+
+- Bantian-City.glb 含静态城市、道路、建筑、植被、街道设施和默认问界 M9。移动交通、灯色、后视镜和仪表的实时更新在网页中运行。导入 Blender 时建议按分组隐藏不需要的节点。材质采用 KHR_materials_unlit，外部编辑器的色彩管理可能改变显示效果。
+- Bantian-WGS84.geojson 使用 WGS 84 经纬度，按 properties.kind 筛选 boundary、street、building、land、path、footbridge、metro_exit。道路方向遵循源折线，单向路根据标记修正。不要直接叠加到使用其他坐标基准的底图上。
+- Roads.csv 与 Buildings.csv 可按行序同 GLB 对应分组核对。一个 OSM way 可能被裁成多段，节点名称可重复。建筑两段屋面也可能共用同一个 way。其余四份 CSV 见交通部分。
+- GLB 采用米为单位，地面 Y=0，X 向东，负 Z 向北。基于 WGS 84 椭球的局部横轴墨卡托投影，中央经线 114.0656°E，原点纬度 22.6302°N，比例因子 1，无假东、假北。节点平移量与局部坐标相加得到位置。高度是相对地面高度。
+
+## 建筑轮廓与高度依据
+
+全场景有 16,250 个不同的源轮廓，1,825 个来自 OpenStreetMap，14,425 个来自 3D-GloBFP。万致天地一个轮廓依公示设计拆成两段屋面，因此建筑分组和清单有 16,251 条，含 15,400 个与街道外环内部相交的建筑面。轮廓数量与现场楼栋清点数不可直接等同。尚未逐栋核对实景。原始轮廓优先保留 OSM，遥感补充轮廓剔除了与 OSM 楼栋、路面、已识别施工区域等相冲突的部分。
+
+| height_basis | 面数 | 高度来源 |
+| --- | ---: | --- |
+| plan | 5 | 万致天地四座塔楼的设计标高分段，依次为 206.43、176.01 / 180.21、181.98、179.45 米 |
+| roof | 1 | 万科广场裙房主屋面 35.03 米 |
+| osm | 9 | OSM 高度属性 |
+| floors | 295 | OSM 地上层数乘以 3.12 或 3.9 米估算层高 |
+| retail | 2 | 商业层数乘以 4.8 米估算层高 |
+| remote | 14,425 | 3D-GloBFP 的 2020 年遥感轮廓与估算高度 |
+| match | 899 | OSM 轮廓匹配 3D-GloBFP 估算高度 |
+| cmab | 138 | OSM 轮廓匹配 CMAB 估算高度 |
+| group | 7 | 多个遥感轮廓按相交面积加权 |
+| nearby | 431 | 130 米内同尺度轮廓估算高度的中位数 |
+| proxy | 39 | 缺少可比高度，按占地粗估为 6.5 或 13.2 米 |
+
+## 路网、信号与验证
+
+- 1,337 段道路折线，含外扩范围共约 349.42 公里，在 OSM 街道外环内约 308.94 公里。分隔道路双向分别累计，含服务路和内部道路。278 段带有车道数标注。部分主干道按上文资料调整，其余缺失的车道数和宽度按道路级别估算。另有 291 条慢行路径、49 段人行天桥相关折线、11 个地铁站的 52 个出入口。部分狭窄位置仅绘制站名牌。
+- Signals.csv 含 143 个与路网关联的 OSM 信号节点和 3 个五和路口的推定点。道路关联、停止线、转向放行、行人灯、配时、倒计时及灯杆位置均有推算。51 组本地模拟信号采用分组周期。没有接入交警实时信号、车流、施工封闭和绿波控制系统。直行与左转的放行逻辑会根据所在车道及转向灯改变。
+- Crossings.csv 中 187 个过街点直接关联道路，2 个匹配相邻道路，1 个仅记录。TurnRules.csv 有 51 条节点转向限制。SpeedLimits.csv 有 43 个数字限速路段。地图中的道路只供模拟驾驶，部分告示仅作提示。
+- 17 个建筑面的下层按街道交叠情况局部留出通道，在 Buildings.csv 和 GeoJSON 单列标记。此处理保留屋面轮廓，通道净高和形状未经现场核实。没有对全部车型在每个车道和转向做连续扫掠验证。
+- 四款车各执行 146 次红灯停车测试，合计 584 次。另按 0.25 秒步长检查同组信号的放行冲突。结果用于检查程序内部逻辑。自动车流覆盖部分线路并沿本地路径循环，不代表真实路口车辆行为。
+
+## 车辆
+
+第五版增加独立制动卡钳、轮毂和胎纹细节，以及车灯结构、后窗加热丝、雨刷、门把手和钣金折线。网页车漆和玻璃使用随视角与行驶距离偏移的模拟环境贴图。四款车各自使用不同仪表和方向盘。
+
+单车 GLB 以车身几何中心在地面的投影为原点，朝向 −Z，Y 朝上。车身、轮胎、卡钳、外后视镜、座舱和方向盘均可分开选择。车外玻璃采用不透明反射材质，建议隐藏外壳查看座舱。网页从驾驶座眼点绘制三维空间，方向盘可转动，三面后视镜从不同位置分帧渲染后方街景。仪表车速、挡位和中控地图会响应车辆状态。电量、时钟、温度为装饰。车身和座舱分别针对外视图及驾驶位调整，内饰安装位置、曲面、材质、车辆性能和镜面视场均为近似还原，没有厂家 CAD 或三维扫描。车牌为虚构示例。
+
+| 文件 | 参考版本 | 长 × 宽 × 高（mm） | 轴距（mm） |
+| --- | --- | --- | --- |
+| AITO-M9-Ultra.glb | 问界 M9 2026 款纯电 Ultra 享六座 | 5285 × 2026 × 1845 | 3125 |
+| Tesla-Model-S-Plaid.glb | Tesla Model S Plaid，中等悬架高度 | 5046 × 1987 × 1430 | 2960 |
+| Lexus-LS500h.glb | 雷克萨斯 LS 500h 行政版 | 5235 × 1900 × 1450 | 3125 |
+| Bantian-E6-V7.glb | 比亚迪 e6 深圳出租，含右后门开合动画 | 4695 × 1810 × 1690 | 2800 |
+
+宽度不含两侧外后视镜。出租车车高不含顶灯。程序按导出网格顶点和四轮原点复核了上述四个数值，取整到毫米。这个检查仅覆盖外接尺寸与轴距。
+
+- [问界 M9 产品与配置](https://aito.auto/model/m9-new/configuration/) · [外观与内饰](https://aito.auto/model/m9-new/)
+- [Tesla Model S 车主手册尺寸页](https://www.tesla.cn/ownersmanual/models/en_cn/GUID-91E5877F-3CD2-4B3B-B2B8-B5DB4A6C0A05.html)
+- [雷克萨斯 LS 中国规格](https://www.lexus.com.cn/models/ls/spec) · [产品画册](https://oss-online.lexus.com.cn/archive/lexus/files/LS_Brochure.pdf)
+
+## 来源和署名
+
+1. © OpenStreetMap contributors，数据摘取日期 2026-12-12。对要素做了裁剪、投影、筛选、分组和属性补充。本包中的衍生地理数据库以 Open Database License 1.0 提供。https://www.openstreetmap.org/copyright 及 https://opendatacommons.org/licenses/odbl/1-0/
+2. Che, Y. 等，3D-GloBFP，2020 年影像，格网 2265，取建筑轮廓、Height 与原始记录号。裁剪、投影、过滤冲突和匹配。https://doi.org/10.6084/m9.figshare.28904453.v4 及 https://doi.org/10.5194/essd-16-5357-2024
+3. Zhang, Y., Zhao, H. 与 Long, Y.（2025），CMAB V5，珠三角分片 zhusanjiaoyi20220302。对部分轮廓做匹配并提取估算高度。https://doi.org/10.17632/b4t2wxhn2y.5 ，CC BY 4.0，https://creativecommons.org/licenses/by/4.0/
+4. 深圳市龙岗区城市更新和土地整备局，2024-04-01，万致天地商业中心 1 栋屋顶总平面图修改公示及附件，宗地 G03309-0037。https://www.lg.gov.cn/lgcsgxj/gkmlpt/content/11/11221/post_11221335.html
+5. 深圳市龙岗区商务局，坂田天虹与百佳华坂田领汇广场项目简介。https://www.lg.gov.cn/bmzz/gxj/xxgk/ztzl/lgqdxsc/content/post_1488642.html 及 https://www.lg.gov.cn/bmzz/gxj/xxgk/ztzl/lgqdxsc/content/post_1488647.html
+6. 中国建筑，2024-10-12，万致天地商业综合体开业报道中的建筑外观参考。https://www.cscec.com.cn/xwzx_new/zqydt_new/202410/3821778.html
+
+7. 地形参考 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，Skadi 数据块 [N22E114](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N22/N22E114.hgt.gz)，取样简化为局部相对高程。
+8. [龙岗政府在线园区外观参考](https://www.lg.gov.cn/xxgk/xwzx/lgyw/bmdt/content/post_10511497.html) 和 [华为科研中心参考](https://www.szadg.com/1331.html)。园区归属参考 OSM 地块 218215502 与 1068798210。外观和标识位置为示意。
+9. 布龙路与坂雪岗大道路口参考 [深圳晚报](https://www.sznews.com/news/content/mb/2026-03/10/content_31970957.htm) 和 [南方+](https://static.nfnews.com/content/202604/13/c12332534.html?enterColumnId=79) 的改造报道和现场图。

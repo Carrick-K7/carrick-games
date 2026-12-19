@@ -3,7 +3,8 @@ import { lstat, readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, filesUnder, gameWorkspaces, json, posix, workspaceTargets } from './workspaces.mjs';
+import { ROOT, filesUnder, json, posix } from './files.mjs';
+import { ids, target } from './targets.mjs';
 import { declaredClosure } from './affected.mjs';
 
 export function compilerConfig(roots) {
@@ -28,11 +29,11 @@ export async function dependencyClosure(targets, root = ROOT) {
   return declaredClosure(targets, libraries);
 }
 export async function checkBoundaries(targets, root = ROOT) {
-  targets ??= await gameWorkspaces();
+  targets ??= ids.map(target);
   const problems = [], roots = [];
   const workspaces = await dependencyClosure(targets, root);
   for (const workspace of workspaces) {
-    const sourceDir = join(workspace.dir, 'src');
+    const sourceDir = join(workspace.dir, workspace.format === 'static' ? 'dist' : 'src');
     if (!existsSync(sourceDir)) throw new Error(`Missing source directory: ${sourceDir}`);
     for (const directory of [sourceDir, join(workspace.dir, 'public')].filter(existsSync)) {
       if ((await lstat(directory)).isSymbolicLink()) throw new Error(`${directory}: workspace source/assets cannot be symlinks`);
@@ -44,7 +45,7 @@ export async function checkBoundaries(targets, root = ROOT) {
       roots.push(file);
       const imports = ts.preProcessFile(await readFile(file, 'utf8'), true, true).importedFiles;
       for (const imported of imports) {
-        const specifier = imported.fileName;
+        const specifier = imported.fileName.split('?')[0];
         const location = posix(relative(root, file));
         if (specifier.startsWith('.')) {
           const resolved = resolve(file, '..', specifier);
@@ -56,7 +57,7 @@ export async function checkBoundaries(targets, root = ROOT) {
           const name = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
           const dependencies = workspace.pkg.dependencies ?? {};
           if (!Object.hasOwn(dependencies, name) || !dependencies[name]) problems.push(`${location}: undeclared dependency: ${name}`);
-          if (name.startsWith('@carrick/game-') && name !== '@carrick/game-sdk') problems.push(`${location}: games cannot depend on games: ${name}`);
+          if (name.startsWith('@carrick/game-') && !['@carrick/game-page', '@carrick/game-sdk'].includes(name)) problems.push(`${location}: games cannot depend on games: ${name}`);
         }
       }
     }
@@ -94,7 +95,7 @@ export async function typecheck(targets) {
 }
 async function main() {
   const [mode = 'types', ...args] = process.argv.slice(2);
-  const targets = await workspaceTargets(args);
+  const targets = (args.length ? args : ids).map(target);
   if (mode === 'types') {
     await typecheck(targets);
   } else if (mode === 'boundaries') {

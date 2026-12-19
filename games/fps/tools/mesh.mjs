@@ -1,0 +1,234 @@
+// Offline modeler. Cross sections, swept curves and bevels in a Y-up right handed space.
+import * as T from '../dist/vendor/three.module.js'
+import {writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {gzipSync} from 'node:zlib'
+export const {PI,cos,sin,abs,sqrt,min,max,pow,atan2,hypot}=Math, TAU=2*PI
+export const clip=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+t*(b-a),sp=(v,k)=>Math.sign(v)*abs(v)**k;
+export const rgb=(c)=>Array.isArray(c)?c:[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]
+const v=(p)=>new T.Vector3(...p);
+const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,d)=>a.map(x=>x*d);
+export const vec=(a,b,t)=>add(a,mul(sub(b,a),t))
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+const norm=a=>mul(a,1/(hypot(...a)||1))
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
+const basis=(n)=>abs(n[0])>abs(n[1])&&abs(n[0])>abs(n[2])?0:abs(n[1])>abs(n[2])?1:2
+const faces=(n,k,close)=>{let f=[];for(let i=0;i<k-1;i++)for(let j=0;j<n;j++){let a=i*n+j,b=i*n+(j+1)%n;f.push([a,a+n,b],[b,a+n,b+n])}
+ if(close){const h=n*(k-1);for(let i=1;i<n-1;i++)f.push([0,i,i+1],[h,h+i+1,h+i])}
+ return f}
+export class Sculpt{
+ constructor(name,detail=2){
+  this.name=name;this.l=detail;this.hero=name.startsWith('gear');this.parts=new Map();this.joint('body');this.use('rubber',0x313330)
+ }
+ joint(name){this.j=name;return this}
+ use(mat,shade=0xffffff,project=null,tile=3){
+  this.mat=mat;this.shade=rgb(shade);this.project=project;this.tile=tile;return this
+ }
+ setPivot(x=0,y=0,z=0,rx=0,ry=0,rz=0){
+  this.matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz,'YXZ')).setPosition(x,y,z)
+  return this
+ }
+ restore(){this.matrix=null;return this}
+ setStyle(o){this.mat=o.mat;this.shade=o.shade;this.project=o.project;this.tile=o.tile;return this}
+ poly(points,triangles,normals=null,brightness=null){
+  const key=this.j+'|'+this.mat;
+  if(!this.parts.has(key))this.parts.set(key,{j:this.j,m:this.mat,v:[],idx:[],pieces:[]})
+  const dst=this.parts.get(key),start=dst.v.length/11,t0=dst.idx.length;
+  if(this.matrix){
+   points=points.map(p=>v(p).applyMatrix4(this.matrix).toArray())
+   if(normals)normals=normals.map(p=>v(p).transformDirection(this.matrix).toArray())
+  }
+  const lo=points.reduce((a,b)=>a.map((x,i)=>min(x,b[i]))),hi=points.reduce((a,b)=>a.map((x,i)=>max(x,b[i]))),center=vec(lo,hi,.5),radius=hypot(...sub(lo,hi))*.502
+  const smooth=normals||points.map(()=>[0,0,0])
+  const ft=triangles.map(([a,b,c])=>{
+   const n=norm(cross(sub(points[b],points[a]),sub(points[c],points[a])))
+   if(!normals)for(const i of [a,b,c])smooth[i]=add(smooth[i],n)
+   return n
+  });
+  let cache=new Map()
+  for(let i=0;i<triangles.length;i++){
+   let normal=ft[i],dim=basis(normal)
+   for(const j of triangles[i]){
+    let p=points[j],uv=this.project?this.project(p,normal):[p[dim===0?2:0]*this.tile,p[dim===1?2:1]*this.tile]
+    let hash=j+'.'+Math.round(uv[0]*10000)+'.'+Math.round(uv[1]*10000)
+    if(!cache.has(hash)){
+     cache.set(hash,dst.v.length/11);const value=brightness?brightness[j]:1;
+     dst.v.push(...p,...norm(smooth[j]),uv[0],uv[1],...mul(this.shade,value))
+    }
+    dst.idx.push(cache.get(hash))
+   }
+  }
+  dst.pieces.push(...center,radius,start,dst.v.length/11-start,t0,dst.idx.length-t0)
+ }
+ // Loft around the Y axis with optional varying superelliptic sections and radial displacement.
+ loft(rows,N=16,power=1,deform=null,map=null,closed=true){
+  let pts=[],values=[];
+  for(let k=0;k<rows.length;k++){
+   const [y,x,z,w,d,e=power]=rows[k];
+   for(let i=0;i<N;i++){
+    let a=i/N*TAU,q=deform?deform(a,k,rows[k]):[1,0,1];
+    const p=[x+w*sp(cos(a),e)*q[0],y+q[1],z+d*sp(sin(a),e)*q[0]];
+    pts.push(map?map(p,a,k):p);values.push(q[2]??1)
+   }
+  }
+  if(this.hero&&closed&&map)this.shell(pts,N,null,values)
+  else this.poly(pts,faces(N,rows.length,closed),null,values)
+ }
+ pod(x,y,z,w,h,d,n=12,m=7,e=1){
+  this.loft(repeat(m+1,i=>{
+   let a=PI*(i/m-.5);return [y+h*sp(sin(a),e),x,z,w*max(.005,sp(cos(a),e)),d*max(.005,sp(cos(a),e))]
+  }),n,e)
+ }
+ // Keep cap normals independent. A triangulated disk must not pull the
+ // silhouette normals toward the fan origin or smear the end-grain UVs.
+ shell(pts,n,nn=null,values=null){
+  const k=pts.length/n,triangles=faces(n,k,false)
+  for(const end of [0,1]){
+   const first=(end?k-1:0)*n,h=pts.length
+   const normal=norm(cross(sub(pts[first+1],pts[first]),sub(pts[first+2],pts[first])))
+   for(let i=0;i<n;i++){
+    pts.push(pts[first+i])
+    if(values)values.push(values[first+i])
+    if(nn)nn.push(end?mul(normal,-1):normal)
+   }
+   for(let i=1;i<n-1;i++)triangles.push(end?[h,h+i+1,h+i]:[h,h+i,h+i+1])
+  }
+  this.poly(pts,triangles,nn,values)
+ }
+ tube(points,r,n=8,roll=0){
+  const pp=[],nn=[],tan=[]
+  const polish=this.hero&&Math.max(...(Array.isArray(r)?r:[r]))>3.9
+  const light=[]
+  if(polish){
+   points=points.slice()
+   r=Array.isArray(r)?r.slice():points.map(()=>r)
+   // A narrow soft edge, with constant cost independent of screen size.
+   for(const back of [false,true]){
+    const j=back?points.length-1:0,next=j+(back?-1:1)
+    const span=hypot(...sub(points[j],points[next]))
+    const bevel=min(.75,r[j]*.095,span*.19)
+    if(bevel<.32||abs(r[j]-r[next])>span*.5)continue
+    const h=back?j:j+1,q=vec(points[j],points[next],bevel/span),R=r[j]
+    r[j]-=bevel
+    r.splice(h,0,R);points.splice(h,0,q)
+   }
+  }
+  for(let i=0;i<points.length;i++)tan.push(norm(sub(points[min(points.length-1,i+1)],points[max(i-1,0)])))
+  let u=norm(cross(tan[0],abs(tan[0][2])>.88?[1,0,0]:[0,0,1]))
+  for(let j=0;j<points.length;j++){
+   const p=points[j],dir=tan[j],b=norm(cross(u,dir));u=norm(cross(dir,b));
+   const R=Array.isArray(r)?r[j]:r
+   let slope=0
+   if(polish){
+    const tilt=i=>Math.atan2(r[i+1]-r[i],max(.0001,hypot(...sub(points[i+1],points[i]))))
+    slope=j===0?tilt(0):j===points.length-1?tilt(j-1):(tilt(j-1)+tilt(j))*.5
+   }
+   for(let i=0;i<n;i++){
+    let a=TAU*i/n+roll,nrm=add(mul(u,cos(a)),mul(b,sin(a)))
+    pp.push(add(p,mul(nrm,R)))
+    nn.push(slope?add(mul(nrm,cos(slope)),mul(dir,-sin(slope))):nrm)
+    if(polish)light.push(1+min(.143,abs(slope)*.265))
+   }
+  }
+  if(polish)this.shell(pp,n,nn,light)
+  else this.poly(pp,faces(n,points.length,true),nn)
+ }
+ pin(a,b,r,n=10){this.tube([a,b],r,n)}
+ // Rounded box with explicit per-vertex normals on the bevel and flat faces.
+ box(x,y,z,w,h,d,r=0,rot=[0,0,0],bevel=1){
+  const s=[w/2,h/2,d/2];r=min(...s,r)*.999
+  const pts=[],nn=[],f=[],light=[],R=new T.Euler(...rot,'YXZ');
+  for(let ax=0;ax<3;ax++)for(const side of [-1,1]){
+   let a=(ax+1)%3,b=(ax+2)%3,base=pts.length
+   const cuts=(c)=>!r?[-c,c]:bevel>1?[-c,-c+r*.4,-c+r,c-r,c-r*.4,c]:[-c,-c+r,c-r,c]
+   let xs=cuts(s[a]),ys=cuts(s[b]),L=xs.length;
+   for(const u of xs)for(const v0 of ys){
+    let q=[0,0,0];q[ax]=s[ax]*side;q[a]=u;q[b]=v0
+    let origin=q.map((val,i)=>clip(val,r-s[i],s[i]-r)),n=norm(sub(q,origin))
+    if(!r)n[ax]=side;
+    else q=add(origin,mul(n,r))
+    pts.push(add([x,y,z],v(q).applyEuler(R).toArray()))
+    nn.push(v(n).applyEuler(R).toArray());light.push(abs(n[ax])<.9?1.13:1)
+   }
+   for(let i=0;i<L-1;i++)for(let j=0;j<L-1;j++){
+    const t=base+i*L+j
+    if(side>0)f.push([t,t+L,t+1],[t+1,t+L,t+L+1]);else f.push([t,t+1,t+L],[t+1,t+L+1,t+L])
+   }
+  }
+  this.poly(pts,f,nn,light)
+ }
+ // Extrude an arbitrary side outline with chamfered edges along the normal axis.
+ panel(axis,center,width,outline,edge=.002){
+  let A=(axis+1)%3,B=(axis+2)%3;
+  const xy=outline.map(a=>a.slice()),len=xy.length
+  let area=0;
+  for(let i=0;i<len;i++){let j=(i+1)%len;area+=xy[i][0]*xy[j][1]-xy[j][0]*xy[i][1]}
+  if(area>0)xy.reverse()
+  let u=xy.reduce((a,p)=>a+p[0]/len,0),v0=xy.reduce((a,p)=>a+p[1]/len,0)
+  const ctr=[u,v0],pts=[],val=[];
+  edge=min(edge,width*.45)
+  let sections=edge?[[-width/2,edge,1],[-width/2+edge,0,1.22],[width/2-edge,0,1.22],[width/2,edge,1]]:[[-width/2,0,1],[width/2,0,1]]
+  // Offset each edge along its inward normal. Clamp the miter near
+  // tight corners to prevent thin decorative panels from folding over.
+  const offsets=this.hero&&edge?xy.map((p,i)=>{
+   const a=sub(p,xy[(i+len-1)%len]),b=sub(xy[(i+1)%len],p)
+   const [dx,dy]=add(norm(a),norm(b)),f=min(1.9,2/max(.05,dx*dx+dy*dy))
+   const vec0=[dy*f,-dx*f]
+   return mul(vec0,min(1,.39*min(hypot(...a),hypot(...b))/max(.001,edge*hypot(...vec0))))
+  }):null
+  if(offsets&&this.l===2){
+   const w=width*.5,e=edge,t=.293*e
+   sections=[[-w,e,1],[-w+t,t,1.17],[-w+e,0,1.075],[w-e,0,1.075],[w-t,t,1.17],[w,e,1]]
+  }
+  for(const [pos,inset,l] of sections)for(let i=0;i<len;i++){
+   const xy0=xy[i]
+   const k=offsets?add(xy0,mul(offsets[i],inset)):vec(xy0,ctr,inset/max(hypot(xy0[0]-u,xy0[1]-v0),.0001))
+   let p=[0,0,0];p[axis]=center+pos;p[A]=k[0];p[B]=k[1];pts.push(p);val.push(l)
+  }
+  const tris=faces(len,sections.length,false)
+  for(let j=0;j<2;j++){
+   const base=j*(sections.length-1)*len,off=pts.length;
+   for(let k=0;k<len;k++){pts.push(pts[base+k]);val.push(1)}
+   let caps=T.ShapeUtils.triangulateShape(xy.map((a,i)=>new T.Vector2(pts[base+i][A],pts[base+i][B])),[])
+   for(let [a,b,c] of caps){if(!j)[b,c]=[c,b];tris.push([off+a,off+b,off+c])}
+  }
+  this.poly(pts,tris,null,val)
+ }
+}
+export function archive(models,output,ao=true){
+ const descriptor=[],data=[];let sum=0;
+ for(const model of models){
+  const parts=Array.from(model.parts.values()),buf=[]
+  let count=0,nt=0;
+  for(const p of parts){
+   let v=Float32Array.from(p.v);if(v.some(x=>!isFinite(x)))throw Error(model.name+' '+p.j+' bad vertex');
+   const idx=Uint32Array.from(p.idx);buf.push(Buffer.from(new Uint32Array([v.length/11,idx.length]).buffer),Buffer.from(v.buffer),Buffer.from(idx.buffer))
+   count+=v.length/11;nt+=idx.length/3
+  }
+  const samples=model.l>0?36:12;
+  const raw=Buffer.concat(buf),result=ao?spawnSync(process.env.AO||'/tmp/port-ao',[String(samples),String(model.radius||.09)],{input:raw,maxBuffer:128e6}):null
+  if(ao&&result.status!==0)throw Error(String(result.stderr));
+  const shade=ao?new Float32Array(result.stdout.buffer,result.stdout.byteOffset,count):null;
+  let offset=0;
+  for(const p of parts){
+   const native=/^(AK|MN)_/.test(p.m)
+   const n=p.v.length/11,indices=Uint32Array.from(p.idx),pieces=Float32Array.from(p.pieces),verts=Buffer.alloc(n*16)
+   for(let i=0;i<n;i++){
+    const j=i*11,k=i*16
+    for(let a=0;a<3;a++){
+     verts.writeInt16LE(clip(Math.round(p.v[j+a]*8192),-32767,32767),k+a*2)
+     verts.writeInt8(clip(Math.round(p.v[j+3+a]*127),-127,127),k+6+a)
+     verts.writeUInt8(clip(Math.round((shade?native?.78+.22*shade[i+offset]:shade[i+offset]:1)*p.v[j+8+a]*127),0,255),k+9+a)
+    }
+    for(let a=0;a<2;a++)verts.writeInt16LE(clip(Math.round(p.v[j+6+a]*(native?16384:4096)),-32767,32767),k+12+a*2)
+   }
+   offset+=n
+   descriptor.push([model.name,p.j,p.m,n,indices.length,pieces.length]);
+   data.push(verts,Buffer.from(indices.buffer),Buffer.from(pieces.buffer))
+  }
+  sum+=nt;console.log(model.name,count,'verts',nt,'triangles')
+ }
+ let string=JSON.stringify(descriptor);while(string.length%4)string+=' ';
+ const result=gzipSync(Buffer.concat([Buffer.from(new Uint32Array([string.length]).buffer),Buffer.from(string),...data]),{level:8})
+ writeFileSync(output,result);console.log(output,sum,'triangles',Math.round(result.length/1024),'KiB')
+}

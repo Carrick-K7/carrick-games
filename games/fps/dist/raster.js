@@ -1,0 +1,376 @@
+const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
+import {coast} from './harbour.js?v=2.7.0'
+const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
+// Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
+import {lightFrame} from './daylight.js?v=2.7.0'
+import * as T from './vendor/three.module.js';
+const textures=new WeakMap();
+function pixels(img,w=512,h=w){
+ const maps=textures.get(img)||{};if(maps[w])return maps[w];
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+ const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,w,h);
+ const p=new Uint32Array(c.getImageData(0,0,w,h).data.buffer);maps[w]=p;textures.set(img,maps);return p
+}
+const rgb=(r,g,b)=>0xff000000|Math.min(255,Math.max(0,r))|Math.min(255,Math.max(0,g))<<8|Math.min(255,Math.max(0,b))<<16;
+// Bilinear sRGB samples in packed 8-bit pairs for the studio and high detail modes.
+function sampleRGB(p,u,v,maskU,maskV,shift){
+ const x=Math.floor(u),y=Math.floor(v),a=x&maskU,b=(x+1)&maskU,c=(y&maskV)<<shift,d=((y+1)&maskV)<<shift
+ const A=p[a+c],B=p[b+c],C=p[a+d],D=p[b+d],f=(u-x)*32|0,g=(v-y)*32|0
+ const r=32-f,t=32-g
+ const j=((A&0xff00ff)*r+(B&0xff00ff)*f)>>>5&0xff00ff,k=((C&0xff00ff)*r+(D&0xff00ff)*f)>>>5&0xff00ff
+ const green=(((A&0xff00)*r+(B&0xff00)*f)*t+((C&0xff00)*r+(D&0xff00)*f)*g)>>>10&0xff00
+ return (j*t+k*g)>>>5&0xff00ff|green|A&0xff000000
+}
+const tmp=new T.Matrix4(),MV=new T.Matrix4();
+const ax=new Float32Array(8192),ay=new Float32Array(8192),az=new Float32Array(8192),au=new Float32Array(8192),av=new Float32Array(8192);
+const ar=new Float32Array(8192),ag=new Float32Array(8192),ab0=new Float32Array(8192);
+const poly=new Int32Array(6),camV=new T.Vector3();
+export class Raster{
+ constructor(canvas,art){
+  this.ctx=canvas.getContext('2d',{alpha:!art});this.canvas=canvas;this.shadowMap={};
+  if(!art)return;
+  this.sky=pixels(art.sky,2048,768);this.road=pixels(art.ground);this.detail=pixels(art.plate);
+  this.frame=0;this.roadMip=pixels(art.ground,128,128)
+ }
+ setSize(w,h){
+  this.w=this.canvas.width=w;this.h=this.canvas.height=h;
+  this.skyU=new Int32Array(w);this.cosines=new Float32Array(w)
+  this.image=this.ctx.createImageData(w,h);this.buf=new Uint32Array(this.image.data.buffer);this.z=new Float32Array(w*h);
+ }
+ clear(){this.layer=0;this.frame++}
+ clearDepth(){this.layer=1;this.z.fill(0)}
+ // Keep the dock plane in the depth test, but shade visible background
+ // only. Opaque geometry writes nonzero alpha, including opaque black.
+ groundDepth(cam){
+  const w=this.w,h=this.h,f=this.f,z=this.z,cp=Math.cos(cam.rotation.x),sp=Math.sin(cam.rotation.x)
+  const roll=cam.rotation.z,sr=Math.sin(roll),cr=Math.cos(roll),tilt=Math.abs(roll)>.009
+  const sky=-.006+(tilt?Math.abs(sr)*w/f*.51:0),height=-cam.position.y
+  this.buf.fill(0)
+  for(let y=0;y<h;y++){
+   const i=y*w,dy=(h*.5-y)/f,vy=sp+cp*dy
+   if(vy>=sky)z.fill(0,i,i+w)
+   else if(!tilt)z.fill(1/(height/vy),i,i+w)
+   else for(let x=0;x<w;x++){
+    const v=sp+cp*(cr*dy+sr*((x-w*.5)/f))
+    z[i+x]=v>=-.006?0:1/(height/v)
+   }
+  }
+ }
+ backdrop(cam){
+  const w=this.w,h=this.h,f=this.f,zbuf=this.z,buf=this.buf,pos=cam.position,sun=this.sky,road=this.road,ao=this.ao,noise=this.detail;
+  const cp=Math.cos(cam.rotation.x),sp=Math.sin(cam.rotation.x),cy=Math.cos(cam.rotation.y),sy=-Math.sin(cam.rotation.y);
+  const yaw=-cam.rotation.y,roll=cam.rotation.z;
+  // A rolled horizon needs a different floor depth at each pixel. Keep
+  // the straight-ahead scanline fast path when the camera is upright.
+  const sr=Math.sin(roll),cr0=Math.cos(roll),tilt=Math.abs(roll)>.009
+  const field=this.field,data=field?.data,ox=field?.x||0,oz=field?.z||0;
+  // Horizontal rays intersect the dock plane. The sky is sampled from a mirrored panorama.
+  const u=this.skyU,cs=this.cosines;
+  for(let x=0;x<w;x++){
+   const a=(x-w*.5)/f;let s=(.5+(yaw+Math.atan(a))/Math.PI)*2048|0;s&=4095;
+   u[x]=s>=2048?4095-s:s;cs[x]=1/Math.sqrt(1+a*a)
+  }
+  for(let y=0;y<h;y++){
+   const dy=(h*.5-y)/f,vy0=sp+cp*dy,forward=cp-sp*dy;
+   let ofs=y*w;
+   if(vy0>=-.006+(tilt?Math.abs(sr)*w/f*.51:0)){
+    const a=717-Math.atan2(vy0,forward)*652;
+    for(let x=0;x<w;x++,ofs++){
+     if(buf[ofs])continue
+     const iy=Math.min(767,Math.max(0,717+(a-717)*cs[x]+roll*(w*.5-x)*.73))|0;
+     buf[ofs]=sun[(iy<<11)+u[x]];zbuf[ofs]=0
+    }
+   }else{
+    let vy=vy0,d=-pos.y/vy,k=d*forward
+    const dx=cy*d/f,dz=sy*d/f;
+    let px=pos.x+k*sy-dx*w/2,pz=pos.z-k*cy-dz*w/2;
+    let fade=Math.min(1,d*d/(d*d+11800)),depth=1/d;
+    let fine=w>900&&d<11;
+    let hi=.115+.64*Math.min(1,3/(.7+Math.abs(k))),lo=1-hi;
+    for(let x=0;x<w;x++,ofs++,px+=dx,pz+=dz){
+     if(buf[ofs])continue
+     if(tilt){
+      const u0=(x-w*.5)/f,ac=cr0*u0-sr*dy,up=cr0*dy+sr*u0
+      vy=sp+cp*up
+      if(vy>=-.006){
+       const iy=Math.min(767,Math.max(0,717-Math.atan2(vy,cp-sp*up)*652*cs[x]))|0
+       buf[ofs]=sun[(iy<<11)+u[x]];zbuf[ofs]=0;continue
+      }
+      d=-pos.y/vy;depth=1/d;k=d*(cp-sp*up)
+      px=pos.x+k*sy+d*cy*ac;pz=pos.z-k*cy+d*sy*ac
+      fade=d*d/(d*d+11800);fine=w>900&&d<11
+      hi=.115+.64*Math.min(1,3/(.7+Math.abs(k)));lo=1-hi
+     }
+     zbuf[ofs]=depth;
+     if(Math.abs(px)>=gx||Math.abs(pz)>=gz){buf[ofs]=0xff99836c;continue}
+     const texel=fine?sampleRGB(road,px*102.4,pz*102.4,511,511,9):road[((px*102.4)&511)+(((pz*102.4)&511)<<9)];
+     const base=this.roadMip[((px*25.6)&127)+(((pz*25.6)&127)<<7)];
+     const n=noise[((px*30)&511)+(((pz*30)&511)<<9)]&255;
+     const light=(ao[(((px+gx)*ux)|0)+((((pz+gz)*uz)|0)<<10)]&255)/255;
+     const puddle=(noise[((px*9.5+133)&511)+(((pz*9.5+261)&511)<<9)]&255)
+     const wet=Math.min(.88,Math.max(0,n*.55+puddle*.45-74)*.016)*(1+cs[x])*.51;
+     const reflect=sun[((595-80*vy|0)<<11)+u[x]];
+     let exposure=1,heat=0;
+     const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;
+     if(data&&((xx|zz)>>>0)<512){
+      const o=((zz<<9)+xx)*4;
+      if(data[o]||data[o+1]){
+       const feather=Math.min(1,(256-Math.max(Math.abs(xx-256),Math.abs(zz-256)))*.052);
+       exposure-=data[o]*.00316*feather;
+       heat=(data[o+1]*.387+data[o+2]*(.14+1.75*wet)*(texel&255)/89)*feather*(.23+.77*light)
+      }
+     }
+     const a=light*(1-fade)*exposure,shine=Math.max(0,1-Math.abs(u[x]-886)/290)*wet*Math.min(1,k*.18);
+     const haze=shine*72;
+     const cr=(((texel&255)*hi+(base&255)*lo)*.91+haze+(reflect&255)*wet*.53)*a+heat+fade*162;
+     const cg=((((texel>>8)&255)*hi+((base>>8)&255)*lo)*1.015+haze*.76+((reflect>>8)&255)*wet*.54)*a+heat*.427+fade*183;
+     const cb=((((texel>>16)&255)*hi+((base>>16)&255)*lo)*1.155+haze*.49+((reflect>>16)&255)*wet*.56)*a+heat*.099+fade*195;
+     buf[ofs]=0xff000000|Math.min(255,cr)|Math.min(255,cg)<<8|Math.min(255,cb)<<16
+    }
+   }
+  }
+ }
+ render(scene,cam){
+  cam.updateMatrixWorld();scene.updateMatrixWorld();
+  this.f=cam.projectionMatrix.elements[5]*this.h/2;
+  this.near=this.layer?.02:.11;
+  let pending=!this.layer
+  if(pending){
+   if(!this.ao)scene.traverse(o=>{const tex=o.material?.uniforms?.ao?.value;if(tex)this.ao=pixels(tex.image,1024,2048)});
+   this.groundDepth(cam)
+  }
+  const sprites=[];
+  scene.traverseVisible(o=>{
+   if(o.isSprite){sprites.push(o);return}
+   if(!o.isMesh||o.material.isShaderMaterial||o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width>400)return;
+   if(pending&&o.material.opacity<1&&(!o.isInstancedMesh||o.count)){this.backdrop(cam);pending=false}
+   if(o.isInstancedMesh){
+    for(let i=0;i<o.count;i++){o.getMatrixAt(i,tmp);tmp.premultiply(o.matrixWorld);this.mesh(o,tmp,cam)}
+   }else this.mesh(o,o.matrixWorld,cam)
+  });
+  if(pending)this.backdrop(cam)
+  for(const s of sprites)this.sprite(s,cam);
+  if(this.layer||!this.deferPresent){
+   if(this.field&&this.lightTable)lightFrame(this.buf,this.lightTable)
+   this.ctx.putImageData(this.image,0,0)
+  }
+ }
+ mesh(obj,model,cam){
+  this.coverage=obj.userData.coverage??1
+  const mat=obj.material,geo=obj.geometry,at=geo.attributes,ch=geo.userData.chunks;
+  const pt=at.position.array,nl=at.normal.array,cc=at.color?.array,uv=at.uv.array,idx=geo.index.array;
+  const m=MV.multiplyMatrices(cam.matrixWorldInverse,model).elements,world=model.elements;
+  const w=this.w,h=this.h,f=this.f,cx=w*.5,cy=h*.5,near=this.near;
+  const mx=cx/f,my=cy/f,isLight=mat.isMeshBasicMaterial;
+  const dynamic=obj.isInstancedMesh;
+  const baked=mat.userData.atlas,atlasSize=baked?(this.field&&this.w<970?1024:2048):0
+  const count=ch?ch.length:8,tex=mat.map?(baked?pixels(mat.map.image,atlasSize,atlasSize):mat.userData.hd?pixels(mat.map.image,2048,1024):mat.userData.long?pixels(mat.map.image,1024,512):pixels(mat.map.image)):null;
+  this.sx=mat.userData.hd?2047:mat.userData.long?1023:511;this.sy=mat.userData.hd?1023:511;this.shift=mat.userData.hd?11:mat.userData.long?10:9;
+  if(baked){this.sx=this.sy=atlasSize-1;this.shift=atlasSize===2048?11:10}
+  const forged=!!geo.userData.forge;
+  const metal=mat.metalness||0,rough=mat.roughness||.74,glass=mat.name==='glass'||mat.name==='airGlass',glint=mat.name==='lume'?1:mat.name==='unit'?.33:0;
+  const red=mat.color.r,green=mat.color.g,blue=mat.color.b;
+  const coating=mat.name==='coating'
+  const mirror=(coating||mat.name==='visor')&&mat.userData.sky?pixels(mat.userData.sky,2048,768):null
+  const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
+  const bright=baked&&mat.name.endsWith('_Bright')
+  const finish=steel||oil||mat.name==='shellac'||coating
+  const polish=steel?(baked?.286:.173):oil?(baked?.065:.037):.026
+  const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
+  const lx=world[0]*sx+world[1]*sy+world[2]*sz,ly=world[4]*sx+world[5]*sy+world[6]*sz,lz=world[8]*sx+world[9]*sy+world[10]*sz;
+  const sideX=Math.sqrt(1+mx*mx),sideY=Math.sqrt(1+my*my)
+  for(let ci=0;ci<count;ci+=8){
+   const x=ch?ch[ci]:0,y=ch?ch[ci+1]:0,z=ch?ch[ci+2]:0,rad=ch?ch[ci+3]:4;
+   const depth=-(m[2]*x+m[6]*y+m[10]*z+m[14]);
+   if(depth+rad<=near||depth-rad>135)continue;
+   if(forged&&depth>7&&rad*f<depth*.94)continue;
+   if(!dynamic&&!forged&&(depth>37&&rad<.5||depth>63&&rad<1.4||depth>12&&rad*f<depth*1.65))continue;
+   if(dynamic&&depth>25&&rad<.085&&rad*f<depth*.77)continue;
+   const tx=m[0]*x+m[4]*y+m[8]*z+m[12],ty=m[1]*x+m[5]*y+m[9]*z+m[13];
+   if(Math.abs(tx)>depth*mx+rad*sideX||Math.abs(ty)>depth*my+rad*sideY)continue;
+   let from=ch?ch[ci+4]:0,len=ch?ch[ci+5]:pt.length/3,first=ch?ch[ci+6]:0,last=ch?first+ch[ci+7]:idx.length;
+   const fog=this.layer?0:Math.min(.86,depth*depth/(depth*depth+11800)),fade=(1-fog)*1.04;
+   let left=0,right=0,top=0,bottom=0,bad=0;
+   this.smooth=forged&&(this.layer||depth<9||depth<16&&this.w>=850);
+   this.filtered=(this.w>900||!this.field)&&(this.layer||depth<9)&&!mat.alphaTest;
+   const high=this.smooth;
+   const heat=!this.field||isLight?0:this.layer?this.field.local*1.46+(this.flash||0)*12:depth>26?0:
+    this.field.light(world[0]*x+world[4]*y+world[8]*z+world[12],world[2]*x+world[6]*y+world[10]*z+world[14])*2.4;
+   for(let j=0;j<len;j++){
+    const k=from+j,i=k*3;
+    const px=pt[i],py=pt[i+1],pz=pt[i+2],zz=-(m[2]*px+m[6]*py+m[10]*pz+m[14]);
+    az[j]=zz;
+    ax[j]=(m[0]*px+m[4]*py+m[8]*pz+m[12])*f;
+    ay[j]=-(m[1]*px+m[5]*py+m[9]*pz+m[13])*f;
+    au[j]=uv[k*2]*this.sx;av[j]=(1-uv[k*2+1])*this.sy;
+    if(high){
+     const x=nl[i],y=nl[i+1],z=nl[i+2];
+     const ny=world[1]*x+world[5]*y+world[9]*z;
+     const vx=m[0]*x+m[4]*y+m[8]*z,vy=m[1]*x+m[5]*y+m[9]*z,vz=m[2]*x+m[6]*y+m[10]*z;
+     const sun=Math.max(0,x*lx+y*ly+z*lz);
+     // Warm key, cool hemisphere, and a view-dependent strip reflection.
+     const top=Math.max(0,ny),rim=1-Math.min(1,Math.abs(vz));
+     const b=Math.max(0,-.5*vx+.64*vy+.58*vz),b2=b*b,b4=b2*b2;
+     const spec=b4*b4*(.24+metal*2.7);
+     const reflected=2*vy*vz;
+     const sky=Math.min(1,Math.max(0,reflected*2.5+.48));
+     const refl=glass?(.27+1.2*sky+2.4*rim*rim):metal*(.25*sky+.62*rim*rim);
+     const edge=Math.max(0,vx*.82+vy*.33-vz*.43);
+     const back=edge*edge*edge*(this.layer?1.24:.68);
+     const studio=this.layer?.15:.015;
+     const val=(.60+studio+ny*.22+sun*1.11+refl+spec+back)*(1-(this.layer?.29:0)*(this.roof||0))+glint*2;
+     const shine=(rim*rim*(1-rough)*.68+spec*.39+refl*.32+back*.23);
+     ar[j]=Math.sqrt(cc[i]*red*(val+.12*sun+heat)+.014*shine+.012*heat)*fade;
+     ag[j]=Math.sqrt(cc[i+1]*green*(val+.035*top+.36*heat)+.021*shine+.003*heat)*fade;
+     ab0[j]=Math.sqrt(cc[i+2]*blue*(val+.15*top+.215*back-.19*sun+.049*heat)+.027*shine)*fade;
+     let horizon=2*vy*vz,drift=2*vx*vz
+     if(finish){
+      // Reflection at the actual vertex-to-eye angle. Long facets no
+      // longer share a constant highlight during inspection or motion.
+      const dx=-ax[j]/f,dy=ay[j]/f,inv=1/Math.sqrt(dx*dx+dy*dy+zz*zz+.00000001)
+      const eye=Math.min(1,Math.max(0,(dx*vx+dy*vy+zz*vz)*inv))
+      horizon=2*vy*eye-dy*inv;drift=2*vx*eye-dx*inv
+      const slope=horizon+.156*drift
+      const topBand=Math.max(0,1-Math.abs(slope-.594)*(steel?3.87:2.43))
+      const lowBand=Math.max(0,1-Math.abs(slope+.173)*9)
+      const fresnel=(1-eye)*(1-eye)
+      const glimmer=polish*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel)
+      // The bright steel atlas stores a high specular albedo. On the CPU,
+      // modulate it with an environment band instead of clipping it to white.
+      const contrast=bright?.384+.212*Math.max(0,horizon):baked?(steel?.94+.16*Math.max(0,horizon):1.09):steel?.822+.224*Math.max(0,horizon):.964
+      ar[j]=contrast*ar[j]+glimmer*(oil?1.21:.87)
+      ag[j]=contrast*ag[j]+glimmer
+      ab0[j]=contrast*ab0[j]+glimmer*(oil?.77:1.08)
+     }
+     if(mirror){
+      // Reflection vector of the curved lens against the game's sky panorama.
+      const elevation=Math.max(-1,Math.min(1,horizon)),dx=drift
+      const u=Math.floor(1024+dx*882+world[8]*97)&2047
+      const v=Math.min(767,Math.max(0,644-elevation*637))
+      const rgb=mirror[((v|0)<<11)+u]
+      const fresnel=.54+.21*rim+.36*rim*rim
+      const light=(.09+.33*Math.max(0,elevation+.24))*fresnel
+      const ribbon=Math.max(0,1-Math.abs(elevation-.652)*7)
+      const diffuse=Math.max(0,-elevation)*.035
+      ar[j]=(.072+diffuse+light*(rgb&255)*.0032+ribbon*.092)*fade
+      ag[j]=(.105+diffuse+light*((rgb>>>8)&255)*.0041+ribbon*.109)*fade
+      ab0[j]=(.13+diffuse+light*((rgb>>>16)&255)*.0048+ribbon*.123)*fade
+      if(coating){
+       const stripe=Math.max(0,1-Math.abs(elevation+.13*dx-.157)*5.8)
+       ar[j]=ar[j]*.51+.062+.154*stripe
+       ag[j]=ag[j]*.89+.043+.225*stripe
+       ab0[j]=ab0[j]*1.05+.017+.264*stripe
+      }
+     }
+    }
+    if(zz<=near)bad++;
+    if(ax[j]<-zz*cx)left++;if(ax[j]>zz*cx)right++;if(ay[j]<-zz*cy)top++;if(ay[j]>zz*cy)bottom++
+   }
+   if(left===len||right===len||top===len||bottom===len||bad===len)continue;
+   for(let j=first;j<last;j+=3){
+    const i0=idx[j]-from,i1=idx[j+1]-from,i2=idx[j+2]-from;
+    let size=3;poly[0]=i0;poly[1]=i1;poly[2]=i2;
+    if(bad&&(az[i0]<near||az[i1]<near||az[i2]<near)){
+     let tail=len;size=0;
+     for(let k=0;k<3;k++){
+      const a=idx[j+k]-from,b=idx[j+(k+1)%3]-from;
+      if(az[a]>=near)poly[size++]=a;
+      if((az[a]<near)!==(az[b]<near)){
+       const t=(near-az[a])/(az[b]-az[a]);
+       ax[tail]=ax[a]+t*(ax[b]-ax[a]);ay[tail]=ay[a]+t*(ay[b]-ay[a]);az[tail]=near;
+       au[tail]=au[a]+(au[b]-au[a])*t;av[tail]=av[a]+(av[b]-av[a])*t;if(high){
+        ar[tail]=ar[a]+t*(ar[b]-ar[a]);ag[tail]=ag[a]+t*(ag[b]-ag[a]);ab0[tail]=ab0[a]+t*(ab0[b]-ab0[a]);
+       }
+       poly[size++]=tail++
+      }
+     }
+    }
+    for(let k=1;k<size-1;k++){
+     const a=poly[0],b=poly[k],c=poly[k+1];
+     const za=1/az[a],zb=1/az[b],zc=1/az[c],x0=ax[a]*za+cx,y0=ay[a]*za+cy,x1=ax[b]*zb+cx,y1=ay[b]*zb+cy,x2=ax[c]*zc+cx,y2=ay[c]*zc+cy;
+     if((x0<.5&&x1<.5&&x2<.5)||(x0>w-.5&&x1>w-.5&&x2>w-.5)||
+        (y0<.5&&y1<.5&&y2<.5)||(y0>h-.5&&y1>h-.5&&y2>h-.5))continue
+     const cross=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);
+     if(cross>-.18&&(mat.side!==2||cross<.18))continue;
+     if(high){this.tri(x0,y0,za,x1,y1,zb,x2,y2,zc,cross,a,b,c,tex,ar[a],ag[a],ab0[a],fog,1);continue}
+     const ni=idx[j]*3;
+     const diff=nl[ni]*lx+nl[ni+1]*ly+nl[ni+2]*lz;
+     const shine=this.layer?.22+.46*Math.pow(Math.max(0,nl[ni+1]*.74+nl[ni+2]*.53-nl[ni]*.41),6):0;
+     const value=isLight?1:geo.userData.forge?(.78+.17*nl[ni+1]+.86*Math.max(0,diff)+shine):(.51+.11*nl[ni+1]+.82*Math.max(0,diff)+shine);
+     const rr=Math.sqrt((cc?cc[ni]*red:red)*(value+heat))*fade,gg=Math.sqrt((cc?cc[ni+1]*green:green)*(value+.36*heat))*fade,bb=Math.sqrt((cc?cc[ni+2]*blue:blue)*(value+.065+.049*heat))*fade;
+     this.tri(x0,y0,za,x1,y1,zb,x2,y2,zc,cross,a,b,c,tex,rr,gg,bb,fog,mat.opacity)
+    }
+   }
+  }
+ }
+ tri(x0,y0,z0,x1,y1,z1,x2,y2,z2,cross,a,b,c,tex,rr,gg,bb,fog,opacity){
+  const w=this.w,h=this.h,buf=this.buf,depth=this.z;
+  let yStart=Math.max(0,Math.ceil(Math.min(y0,y1,y2)-.5)),yEnd=Math.min(h,Math.ceil(Math.max(y0,y1,y2)-.5));
+  if(yEnd<=yStart||Math.ceil(Math.min(x0,x1,x2)-.5)>=Math.ceil(Math.max(x0,x1,x2)-.5))return;
+  const dx1=(y2-y0)/cross,dx2=(y0-y1)/cross,dy1=(x0-x2)/cross,dy2=(x1-x0)/cross;
+  const ddx=dx1*(z1-z0)+dx2*(z2-z0),ddy=dy1*(z1-z0)+dy2*(z2-z0);
+  const ua=au[a]*z0,ub=au[b]*z1,uc=au[c]*z2,va=av[a]*z0,vb=av[b]*z1,vc=av[c]*z2;
+  const ux=dx1*(ub-ua)+dx2*(uc-ua),uy=dy1*(ub-ua)+dy2*(uc-ua),vx=dx1*(vb-va)+dx2*(vc-va),vy=dy1*(vb-va)+dy2*(vc-va);
+  const kr=fog*167,kg=fog*184,kb=fog*195,solid=rgb(rr*255+kr,gg*255+kg,bb*255+kb);
+  const smooth=this.smooth&&Math.abs(cross)>1;
+  const coverage=this.coverage
+  let rx=0,ry=0,gx=0,gy=0,bx=0,by=0;
+  if(smooth){
+   rx=dx1*(ar[b]-rr)+dx2*(ar[c]-rr);ry=dy1*(ar[b]-rr)+dy2*(ar[c]-rr);
+   gx=dx1*(ag[b]-gg)+dx2*(ag[c]-gg);gy=dy1*(ag[b]-gg)+dy2*(ag[c]-gg);
+   bx=dx1*(ab0[b]-bb)+dx2*(ab0[c]-bb);by=dy1*(ab0[b]-bb)+dy2*(ab0[c]-bb)
+  }
+  const s0=(x1-x0)/(y1-y0),s1=(x2-x1)/(y2-y1),s2=(x0-x2)/(y0-y2);
+  for(let y=yStart;y<yEnd;y++){
+   const py=y+.5,off=py-y0;
+   const ab=(py<y0)!==(py<y1),bc=(py<y1)!==(py<y2);
+   const l=ab?x0+off*s0:x2+(py-y2)*s2,r=bc?x1+(py-y1)*s1:x2+(py-y2)*s2;
+   const start=Math.max(0,Math.ceil(Math.min(l,r)-.5)),end=Math.min(w,Math.ceil(Math.max(l,r)-.5));
+   if(start>=end)continue
+   let ix=y*w+start,delta=start+.5-x0,d=z0+delta*ddx+off*ddy,u=ua+delta*ux+off*uy,v=va+delta*vx+off*vy;
+   if(smooth){
+    let R=rr+delta*rx+off*ry,G=gg+delta*gx+off*gy,B=bb+delta*bx+off*by;
+    for(let x=start;x<end;x++,ix++,d+=ddx,u+=ux,v+=vx,R+=rx,G+=gx,B+=bx){
+     if(d<=depth[ix]||coverage<1&&coverage*16<=dither[(y&3)*4+(x&3)])continue;
+     const p=tex?(this.filtered?sampleRGB(tex,u/d,v/d,this.sx,this.sy,this.shift):tex[((u/d)&this.sx)+(((v/d)&this.sy)<<this.shift)]):-1;
+     if(!(p>>>24))continue;
+     buf[ix]=rgb((p&255)*R+kr,((p>>8)&255)*G+kg,((p>>16)&255)*B+kb);depth[ix]=d
+    }
+    continue
+   }
+   for(let x=start;x<end;x++,ix++,d+=ddx,u+=ux,v+=vx){
+    if(d<=depth[ix]||coverage<1&&coverage*16<=dither[(y&3)*4+(x&3)])continue;
+    if(tex){
+     const p=this.filtered?sampleRGB(tex,u/d,v/d,this.sx,this.sy,this.shift):tex[((u/d)&this.sx)+(((v/d)&this.sy)<<this.shift)];
+     if(!(p>>>24))continue;
+     if(opacity<1){
+      const t=(p>>>24)*opacity/255,s=1-t,q=buf[ix]
+      buf[ix]=rgb(((p&255)*rr+kr)*t+(q&255)*s,(((p>>8)&255)*gg+kg)*t+((q>>8)&255)*s,(((p>>16)&255)*bb+kb)*t+((q>>16)&255)*s)
+      continue
+     }
+     buf[ix]=rgb((p&255)*rr+kr,((p>>8)&255)*gg+kg,((p>>16)&255)*bb+kb)
+    }else if(opacity<.8)buf[ix]=((buf[ix]>>1)&0x7f7f7f)+((solid>>1)&0x7f7f7f)|0xff000000;
+    else buf[ix]=solid;
+    depth[ix]=d
+   }
+  }
+ }
+ sprite(o,cam){
+  const p=camV.setFromMatrixPosition(o.matrixWorld).applyMatrix4(cam.matrixWorldInverse),d=-p.z;
+  if(d<.05||(!this.layer&&d<1.3))return;
+  const s=this.f/d,w=this.w,h=this.h,x=p.x*s+w*.5,y=-p.y*s+h*.5,hx=o.scale.x*s/2,hy=o.scale.y*s/2;
+  const mat=o.material,c=mat.color,m=pixels(mat.map.image,128,128),add=mat.blending===T.AdditiveBlending;
+  const l=Math.max(0,Math.floor(x-hx)),r=Math.min(w,x+hx),t=Math.max(0,Math.floor(y-hy)),b=Math.min(h,y+hy),z=1/d;
+  const cr=Math.sqrt(c.r),cg=Math.sqrt(c.g),cb=Math.sqrt(c.b);
+  for(let j=t;j<b;j++){
+   const row=Math.max(0,(j-y)*64/hy+64|0)<<7;
+   for(let i=l;i<r;i++){
+    const k=j*w+i;if(this.z[k]>z)continue;
+    const sample=m[row+Math.max(0,(i-x)*64/hx+64|0)];
+    const a=(sample>>>24)*mat.opacity/255;if(a<.01)continue;
+    const old=this.buf[k],scale=add?1:1-a,iv=(sample&255)*a;
+    this.buf[k]=rgb((old&255)*scale+cr*iv,((old>>8)&255)*scale+cg*((sample>>8)&255)*a,((old>>16)&255)*scale+cb*((sample>>16)&255)*a)
+   }
+  }
+ }
+}

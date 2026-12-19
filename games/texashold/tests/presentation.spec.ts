@@ -355,7 +355,7 @@ test('long English showdown labels stay within narrow seats', async ({ page }, t
 });
 
 test('live shell overlays pause and hide actions without replacing the instance', async ({ page }) => {
-  await page.goto('/#/texashold');
+  await page.goto('/poker/');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   await expect(page.locator('[data-texashold-actions]')).toBeVisible();
   await page.keyboard.press('?');

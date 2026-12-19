@@ -24,15 +24,8 @@ export async function waitForPointerLock(page: Page, ownerId: 'gameCanvas' | nul
 }
 
 export async function selectGame(page: Page, gameId: string) {
-  // Follow the current game's Esc contract before targeting shell controls.
-  if (await page.evaluate(() => !!document.pointerLockElement)) {
-    await page.keyboard.press('Escape');
-    await waitForPointerLock(page, null);
-  }
-  await page.keyboard.press('Control+k');
-  const item = page.locator(`.game-list-item[data-id="${gameId}"]`);
-  await item.scrollIntoViewIfNeeded();
-  await item.click();
+  const { appPath } = await import('./releases');
+  await page.goto(appPath(gameId));
   const meta = GAMES.find((g) => g.id === gameId);
   const zh = await page.locator('html').getAttribute('data-lang') === 'zh';
   if (meta) {
@@ -66,7 +59,6 @@ export async function selectGame(page: Page, gameId: string) {
       return canvasViewportIssues(sample, meta.canvasSize, gameId === 'gacha');
     }, { timeout: mountTimeout, message: `${gameId}: first rendered frame must satisfy its public viewport contract` }).toEqual([]);
   }
-  await expect(page.locator('#gameLibrary')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
 }
 

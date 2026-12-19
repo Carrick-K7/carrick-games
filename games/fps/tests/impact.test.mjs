@@ -1,0 +1,89 @@
+import {layers} from '../dist/sound.js?v=2.7.0'
+import assert from 'node:assert/strict'
+import {Round} from '../dist/sim.js?v=2.7.0'
+import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.7.0'
+import {cues} from '../dist/cues.js?v=2.7.0'
+import {readFileSync} from 'node:fs'
+let state=9414
+Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+const events=[]
+const start=(kit=5)=>{
+ events.length=0
+ const r=new Round({kit},(type,data)=>events.push({type,...data}))
+ r.units=[r.p];r.p.z=81;r.aim=true;r.ads=1;r.time=16
+ return r
+}
+function ticks(r,num,fire=false){for(let f=0;f<num;f++)r.update(1/60,{fire})}
+assert.deepEqual(primaries.map(i=>kits[i].name),['莫辛纳甘','AK47','AWP','M1 加兰德','PPSH-41','MG42','MP40'])
+assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,3,9])
+{
+ const r=start()
+ assert.equal(r.zoom,4.2)
+ ticks(r,1,true)
+ assert.equal(r.supply[0],4)
+ assert.ok(r.cycling&&r.scoped)
+ ticks(r,5,true)
+ assert.ok(r.scoped)
+ ticks(r,19,true)
+ assert.ok(!r.scoped)
+ ticks(r,90,true)
+ assert.equal(r.shots,1)
+ assert.ok(!r.cycling&&r.scoped)
+ assert.deepEqual(events.filter(e=>e.type==='cycle').map(e=>e.cue),cycleCues.map(c=>c[1]))
+ ticks(r,1);ticks(r,1,true)
+ assert.equal(r.shots,2)
+ r.aim=false;ticks(r,97)
+ assert.ok(!r.scoped)
+}
+{
+ const r=start();ticks(r,1,true)
+ r.select(1);ticks(r,21);r.select(0);ticks(r,22);ticks(r,1,true)
+ assert.equal(r.shots,1)
+ ticks(r,44)
+ assert.equal(r.cycling,false)
+ ticks(r,1,true);r.refill();ticks(r,70)
+ assert.ok(!r.reload&&r.reloadQueued)
+ ticks(r,13)
+ assert.ok(r.reload>0&&!r.reloadQueued)
+ ticks(r,155)
+ assert.equal(r.supply[0],5)
+ assert.equal(r.reserve[0],23)
+}
+{
+ const r=start();r.supply[0]=1;ticks(r,1,true)
+ assert.equal(r.supply[0],0);assert.ok(!r.cycling)
+ ticks(r,29);assert.ok(r.reload>0)
+ ticks(r,150);assert.equal(r.supply[0],5)
+ assert.equal(events.filter(e=>e.type==='cycle').length,0)
+}
+for(const [type,surface] of [['crate','timber'],['container','metal'],['car','metal'],['block','stone'],['ground','dirt']]){
+ const r=start();r.boxes=[]
+ assert.equal(surfaceOf(type),surface)
+ if(type==='ground')r.p.pitch=-.5
+ else r.boxes.push({type,minX:-3,maxX:3,minZ:70,maxZ:72,x:0,z:71,w:6,d:2,h:4,top:4,y:0,hp:Infinity})
+ r.fire()
+ const shot=events.find(e=>e.type==='shot')
+ assert.equal(shot.surface,surface)
+ assert.ok(shot.wall)
+}
+for(const [kit,pitch,head,kill] of [[0,-.02,false,false],[5,-.02,false,true],[5,0,true,true]]){
+ const r=start(kit),b={...r.p,i:16,x:0,z:58.6,team:1,immune:0}
+ r.units.push(b);r.p.pitch=pitch;r.fire()
+ const hit=events.find(e=>e.type==='hit')
+ assert.ok(hit.direct&&Number.isFinite(hit.at.x))
+ assert.equal(hit.head,head)
+ assert.equal(hit.kill,kill)
+ assert.ok(b.impactPower>0)
+}
+assert.equal(kits.length,12)
+assert.deepEqual(kits.slice(10).map(k=>k.name),['蝴蝶刀','爪子刀'])
+for(const [i,k] of kits.entries())if(!k.melee)assert.ok(cues.entries['fire'+layers[i]].length>=3)
+for(const key of ['metal','stone','timber','dirt','hit','precision','down','field','open','short','long','foot','boom',...cycleCues.map(c=>c[1])])assert.ok(cues.entries[key]?.length,key)
+let last=0
+const all=Object.values(cues.entries).flat().sort((a,b)=>a[0]-b[0])
+for(const [at,len] of all){
+ assert.ok(at>=last&&len>0&&at+len<=cues.seconds+.00001)
+ last=at+len
+}
+assert.ok(readFileSync(new URL('../dist/art/harbor.mp3',import.meta.url)).length>800000)
+console.log('Verified single-shot, scope, animation cues, cancel, swap, reload, contact types and',all.length,'sound regions.')

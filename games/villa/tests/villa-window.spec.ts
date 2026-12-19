@@ -5,7 +5,7 @@ import { installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
 
 const CANVAS = '#gameCanvas';
 async function startVilla(page: Page, releaseCursor = true) {
-  await page.goto('/#/villa');
+  await page.goto('/villa/');
   const canvas = page.locator(CANVAS);
   await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
@@ -109,7 +109,7 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     expect(errors).toEqual([]);
   });
 
-  villaRegression('window resizing, picker focus and switching keep the persistent root and clear old game state', async ({ page }) => {
+  villaRegression('window resizing, portal focus and navigation and clear old game state', async ({ page }) => {
     await installVillaSwitchTarget(page);
     const errors = captureErrors(page);
     try {
@@ -120,24 +120,10 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
         await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!);
       }
       await page.keyboard.press('Control+k');
-      await expect(page.locator('#searchInput')).toBeFocused();
-      await page.locator(`.game-list-item[data-id="${VILLA_SWITCH_ID}"]`).click();
-      // The picker click starts an async handoff; the *old* Villa canvas is
-      // deliberately inert while it is closing. Check focus on the new game,
-      // after the same real readiness boundary as a direct hash switch.
-      await expect(canvas).toHaveAttribute('data-game-id', VILLA_SWITCH_ID, { timeout: 45_000 });
-      await expect(page.locator('#loadingOverlay')).not.toHaveClass(/active/, { timeout: 45_000 });
-      await expect(page.locator('#gameCanvas')).toBeFocused();
-      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
-      await expect(canvas).not.toHaveAttribute('data-villa-renderer', /.+/);
-      await expect(canvas).toHaveAttribute('data-logical-width', '400');
-      await expect(canvas).toHaveAttribute('data-logical-height', '400');
-      await waitForPointerLock(page, null);
-      await page.setViewportSize({ width: 1360, height: 900 });
-      await expect.poll(() => canvas.evaluate(c => c.parentElement?.id)).toBe('canvasWrapper');
+      await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
+      await expect(page.locator('#gameCanvas, [data-villa-use]')).toHaveCount(0);
+      expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
     } finally {
-      // Library opening refreshes discovery asynchronously; drain the real fetch
-      // callback before Playwright tears down the page, without ignoring errors.
       await page.unrouteAll({ behavior: 'wait' });
     }
     expect(errors).toEqual([]);

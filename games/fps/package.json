@@ -1,0 +1,12 @@
+{
+  "name": "@carrick/game-fps",
+  "private": true,
+  "version": "2.7.0",
+  "type": "module",
+  "scripts": {
+    "test": "node tools/verify.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.80"
+  }
+}

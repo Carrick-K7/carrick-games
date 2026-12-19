@@ -1,0 +1,23 @@
+{
+  "name": "@carrick/game-utopia",
+  "version": "0.12.0",
+  "scripts": {
+    "test": "node --experimental-transform-types tests/simulation.mjs && node --experimental-transform-types tests/bay.mjs && node --experimental-transform-types tests/clearance.mjs && node --experimental-transform-types tests/expansion.mjs && node --experimental-transform-types tests/districts.mjs && node --experimental-transform-types tests/interface.mjs && node --experimental-transform-types tests/coast.mjs && node --experimental-transform-types tests/valley.mjs && node --experimental-transform-types tests/rope.mjs && node --experimental-transform-types tests/rooms.mjs && node --experimental-transform-types tests/journey.mjs && node --experimental-transform-types tests/utopia.mjs",
+    "pack:offline": "vite build && node pack.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "bench": "node tests/bench.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "linkedom": "^0.18.12",
+    "playwright-core": "^1.56.1"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

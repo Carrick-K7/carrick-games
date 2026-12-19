@@ -1,0 +1,1900 @@
+import { stops } from './northLine.ts'
+import { sites, isSite, siteKeys } from './quarters.ts'
+import { street } from './interiors.ts'
+import { size } from './city.ts'
+import { tile, imageOf } from './thumbs.ts'
+import { address, diary, routine, remoteWork } from './routines.ts'
+import { garages, slotCount } from './parking.ts'
+import type { Activity } from './rides.ts'
+import { portCalls } from './water.ts'
+import { flightAt } from './flights.ts'
+import { Catalog } from './catalog.ts'
+import { isCoffee, titleOf, designCount, design, numberOf } from './designs.ts'
+import { built, capacity, type Zone } from './city.ts'
+import { potential, status, zoneTitles, zoning } from './growth.ts'
+import { sales, hoursText, opened } from './venues.ts'
+import { dwelling, unitName, unitCount } from './units.ts'
+import { room } from './interiors.ts'
+import { arm, isSlip, through } from './express.ts'
+import { type Car } from './simulation.ts'
+import { dist } from './math.ts'
+import { postcard } from './postcard.ts'
+import { icon, logo } from './icons.ts'
+import { Game, type Tool } from './game.ts'
+import { isLot, viewpoints } from './camera.ts'
+import { plans, population, district, type Kind, type Lot } from './city.ts'
+import { clock, pi } from './math.ts'
+import { type Person } from './simulation.ts'
+import { read, parse, fresh, weatherNames, download } from './save.ts'
+const by = (s: string) => document.getElementById(s)!
+const btn = (key: string, title: string, symbol = '', cls = '') =>
+  `<button type="button" data-do="${key}" title="${title}" class="${cls}">${symbol ? icon(symbol) : ''}${title}</button>`
+const ib = (key: string, title: string, symbol = key) =>
+  `<button type="button" data-do="${key}" title="${title}" aria-label="${title}" class="icon">${icon(symbol)}</button>`
+const sep = '<i class="sep"></i>'
+const header = (title: string, act = 'close') =>
+  `<header class="bet"><h3>${title}</h3>${ib(act, '关闭', 'close')}</header>`
+const fields = (pairs: (string | number)[][]) =>
+  '<div class="fields">' +
+  pairs.map(([k, v]) => `<div class="field"><span>${k}</span><b>${v}</b></div>`).join('') +
+  '</div>'
+const tabs = (arr: string[], selected: number, cmd: string) =>
+  '<div class="tabs">' +
+  arr.map((n, i) => btn(cmd + '-' + i, n, '', selected === i ? 'active' : '')).join('') +
+  '</div>'
+const n = (value: number) => value.toLocaleString('zh-CN')
+const toolNames: Record<Tool, string> = { browse: '浏览', build: '建造', move: '移动', remove: '拆除' }
+const act = (s: string) => document.querySelector<HTMLButtonElement>('[data-do="' + s + '"]')!
+function miniature(kind: Kind) {
+  const colors: Record<Kind, string> = {
+    library: '#387585',
+    campus: '#a95b40',
+    lab: '#3f9a9e',
+    market: '#c6753d',
+    lake: '#55a18c',
+    marina: '#4186a5',
+    depot: '#698393',
+    clinic: '#db6458',
+    spire: '#367a90',
+    twin: '#3b8f8d',
+    tower: '#5881ab',
+    villa: '#d6764a',
+    flats: '#d3a174',
+    shop: '#cd7050',
+    park: '#68a773',
+    garden: '#398e71',
+    needle: '#ea6c42',
+    wheel: '#dd7456',
+    bikes: '#4a89a0',
+    mall: '#de9761',
+    shell: '#75a5c3',
+    hotel: '#917eae',
+  }
+  const c = colors[kind]
+  let shape = ''
+  const add = (x: number, y: number, w: number, h: number, color = c) => {
+    shape +=
+      '<rect x="' +
+      x +
+      '" y="' +
+      y +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" rx="1.5" fill="' +
+      color +
+      '"/><rect x="' +
+      (x + w * 0.69) +
+      '" y="' +
+      y +
+      '" width="' +
+      w * 0.31 +
+      '" height="' +
+      h +
+      '" fill="#15394c" opacity=".24"/>'
+    for (let i = y + 3; i < y + h - 2; i += 4)
+      shape +=
+        '<path d="M' +
+        (x + 2) +
+        ' ' +
+        i +
+        'h' +
+        (w * 0.63 - 2) +
+        '" stroke="#fff" stroke-width="1.7" opacity=".82"/>'
+  }
+  if (kind === 'wheel')
+    shape =
+      '<path d="M16 37l8-19 8 19M6 19h36M24 2v34M12 7l24 24M12 31L36 7" stroke="#719195"/><circle cx="24" cy="19" r="16" fill="none" stroke-width="3" stroke="' +
+      c +
+      '"/><circle cx="24" cy="19" r="4" fill="' +
+      c +
+      '"/>'
+  else if (kind === 'needle')
+    shape =
+      '<path d="M16 38L24 4l8 34M24 36V1" stroke="' +
+      c +
+      '" stroke-width="2"/><circle cx="24" cy="15" r="7" fill="' +
+      c +
+      '"/><path d="M17 15h14" stroke="#fff" stroke-width="2"/>'
+  else if (kind === 'park' || kind === 'garden') {
+    shape =
+      '<ellipse cx="23" cy="34" rx="20" ry="6" fill="#8fc882"/><ellipse cx="26" cy="33" rx="9" ry="4" fill="#71cfda"/>'
+    for (let i of [12, 24, 35])
+      shape +=
+        '<rect x="' +
+        (i - 1) +
+        '" y="20" width="2" height="14" fill="#9b7552"/><circle cx="' +
+        i +
+        '" cy="' +
+        (i === 24 ? 14 : 22) +
+        '" r="8.5" fill="' +
+        (i === 24 ? c : '#7dbd6a') +
+        '"/>'
+  } else if (kind === 'shell')
+    shape =
+      '<ellipse cx="24" cy="34" rx="19" ry="4" fill="#6a9aac"/><path d="M10 34L4 14Q25 17 26 34L18 5Q34 9 33 34L32 10L44 31Z" stroke="#759ca7" fill="#e7f5f4"/>'
+  else if (kind === 'twin') {
+    add(9, 7, 12, 30)
+    add(27, 3, 12, 34)
+    add(9, 13, 30, 6)
+  } else if (kind === 'spire') {
+    add(14, 16, 21, 22)
+    add(17, 8, 15, 12)
+    add(20, 2, 10, 11)
+  } else if (kind === 'flats') {
+    add(6, 15, 17, 22, '#edc596')
+    add(24, 15, 17, 22, '#daab83')
+    shape +=
+      '<path d="M4 16L14 6L24 16L33 6L43 16Z" fill="' +
+      c +
+      '"/><path d="M11 37v-8h5v8M29 37v-8h5v8" fill="#745141"/>'
+  } else if (kind === 'villa' || kind === 'shop' || kind === 'bikes') {
+    add(9, 19, 31, 18, '#e4b686')
+    shape +=
+      '<path d="M5 21l18-13 20 13Z" fill="' +
+      c +
+      '"/><rect x="21" y="27" width="6" height="10" fill="#795543"/>'
+  } else {
+    add(9, 15, 17, 22, '#9eb9ba')
+    add(20, 5, 19, 32)
+  }
+  return (
+    '<svg width="43" height="43" viewBox="0 0 48 42"><ellipse cx="24" cy="37" rx="20" ry="3.5" fill="#cfdfdc"/>' +
+    shape +
+    '</svg>'
+  )
+}
+export class Interface {
+  catalog: Catalog
+  fixedName = ''
+  panel = ''
+  censusPage = 0
+  censusFilter = ''
+  censusHome = 0
+  census() {
+    const w = this.g.world
+    const list = w.people.filter(
+      (p) =>
+        (!this.censusHome || p.home?.id === this.censusHome) &&
+        (
+          p.name +
+          p.job +
+          p.hobby +
+          this.address(p) +
+          (p.work ? address(p.work) : '') +
+          (p.gate ? '北河线' + stops[p.gate.station].name : '') +
+          p.dest +
+          p.action
+        ).includes(this.censusFilter),
+    )
+    const pages = Math.max(1, Math.ceil(list.length / 10))
+    this.censusPage = Math.min(Math.max(this.censusPage, 0), pages - 1)
+    const start = this.censusPage * 10
+    const rows = list
+      .slice(start, start + 10)
+      .map(
+        (p) =>
+          '<button class="tenant" data-do="person-' +
+          p.id +
+          '"><span><strong>' +
+          p.name +
+          '</strong>　' +
+          p.job +
+          '<small>' +
+          this.address(p) +
+          '</small></span><i id="live' +
+          p.id +
+          '">' +
+          p.action +
+          '</i></button>',
+      )
+      .join('')
+    by('censusList').innerHTML =
+      (rows || '<p>没有找到匹配的居民</p>') +
+      '<div class="bet">' +
+      btn('prevpage', '上一页', '', 'ghost') +
+      '<small>' +
+      (this.censusPage + 1) +
+      ' / ' +
+      pages +
+      ' · ' +
+      list.length +
+      ' 人</small>' +
+      btn('nextpage', '下一页', '', 'ghost') +
+      '</div>'
+  }
+  address(p: Person) {
+    return p.farm !== undefined
+      ? '禾风岛 · ' + (p.farm + 1) + ' 号农舍'
+      : p.home
+        ? address(p.home) + unitName(p.home, p.id)
+        : '等待迁入'
+  }
+  toast = 0
+  speed = 1
+  lastTick = 0
+  lastAction = ''
+  hidden = false
+  streetHint = -1
+  constructor(public g: Game) {
+    by('ui').innerHTML = `
+   <div id="brand" class="glass"><button data-do="files" title="城市与存档">${logo}<span><b>Carrick Utopia</b><small>晴屿湾</small></span>${icon('down', 14)}</button>${sep}<button id="population" data-do="data" title="城市数据">${icon('people')}<span id="pop"></span></button></div>
+   <div id="weather" class="glass"><button id="sky" data-do="time" title="时间与天气"><span class="row" id="condition"></span><span id="clock"></span>${icon('down', 14)}</button>${sep}${ib('pause', '暂停 / 继续 · 空格')}<button id="speed" title="切换速度" data-do="speed">1×</button></div>
+   <div id="utilities" class="glass">${ib('sound', '声音与音乐', 'mute')}${ib('photo', '保存无界面照片 · P', 'camera')}${ib('gear', '偏好设置与操作')}</div>
+   <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}${ib('hide', '隐藏界面 · H')}</div>
+   <div id="guide"></div><div id="streetbar" class="glass"></div>
+   <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('data', '数据', 'chart')}</nav>
+   <dialog id="atlas" aria-labelledby="atlasTitle"></dialog><div id="fixedTitle" class="glass" hidden></div>
+   <div id="shelf" class="window"></div><div id="toolbar" class="glass"></div>
+   <div id="details" class="window"></div><div id="panel" class="window"></div>
+   <div id="follow"></div><div id="mark" hidden></div><div id="notice"></div>
+   <input type="file" accept=".json,application/json" hidden id="file"/>
+  `
+    this.catalog = new Catalog(by('atlas') as HTMLDialogElement, (record) => {
+      this.panel = ''
+      if (record.lot) {
+        this.fixedName = ''
+        g.follow(record.lot)
+      } else if (record.facility) {
+        g.mode('browse')
+        const { x, z, span, y, pitch, yaw, name } = record.facility
+        g.camera.stop()
+        g.camera.goal = { x, z, y, d: span, pitch, yaw }
+        this.fixedName = name
+        this.refresh()
+      }
+    })
+    by('ui').onclick = (e) => {
+      let b = (e.target as Element).closest('button')
+      if (b && b.dataset.do) this.action(b.dataset.do)
+    }
+    by('file').onchange = async (e) => {
+      const input = e.target as HTMLInputElement,
+        f = input.files?.[0]
+      input.value = ''
+      if (!f) return
+      try {
+        const state = parse(await f.text())
+        g.save('backup')
+        this.panel = ''
+        g.load(state)
+        this.note('已载入存档')
+      } catch (e) {
+        this.note(e instanceof SyntaxError ? '无法识别文件格式' : (e as Error).message)
+      }
+    }
+    g.notify = (s, ms) => this.note(s, ms)
+    g.change = () => this.refresh()
+    g.tick = () => this.tick()
+    this.bind()
+    this.refresh()
+    if (g.qualityHint && !location.search.includes('qa'))
+      this.note('检测到软件渲染，建议在浏览器中开启硬件加速', 6000)
+  }
+  note(s: string, ms = 2350) {
+    clearTimeout(this.toast)
+    by('notice').textContent = s
+    this.toast = window.setTimeout(() => (by('notice').textContent = ''), ms)
+  }
+  updatePanel() {
+    const g = this.g,
+      w = g.world,
+      d = g.display,
+      p = by('panel')
+    p.className = 'window ' + this.panel
+    if (!this.panel) {
+      p.innerHTML = ''
+      return
+    }
+    let html = ''
+    if (this.panel === 'time') {
+      html =
+        header('时间与天气') +
+        `<div class="bet"><b class="big" id="displayTime">${clock(w.minutes)}</b>${btn('lock', w.locked ? '已锁定时刻' : '锁定时刻', '', w.locked ? 'active' : 'ghost')}</div>
+   <input id="range" type="range" min="0" max="1439" value="${Math.floor(w.minutes)}" aria-label="设置时刻">
+   <div class="row">${['清晨', '正午', '黄昏', '夜景'].map((s, i) => btn('hour-' + [399, 750, 1064, 1215][i], s, '', 'ghost')).join('')}</div>
+   <h4>天气</h4>${tabs(weatherNames, w.weather, 'weather')}
+   <h4>城市速度</h4>${tabs(['暂停', '1×', '2×', '4×'], [0, 1, 2, 4].indexOf(w.speed), 'rate')}
+   <p>锁定时刻后，市民和交通仍会继续活动。</p>`
+    } else if (this.panel === 'explore') {
+      const coffee = w.lots.some(isCoffee)
+      const books = w.lots.some((l) => l.kind === 'library')
+      html =
+        header('漫游晴屿湾') +
+        '<div class="lineMenu"><b>北河线</b><span>白石溪至中环</span><div class="row">' +
+        btn('commute-450', '早高峰 07:30', '', 'cta') +
+        btn('commute-1080', '晚高峰 18:00', '', 'ghost') +
+        '</div><small>选择时刻，跟随一位通勤居民</small></div>' +
+        '<div class="precincts">' +
+        siteKeys
+          .map((k) => {
+            const a = w.lots.find((l) => l.kind === k)
+            return a
+              ? '<button data-do="district-' +
+                  a.id +
+                  '"><i>' +
+                  tile(imageOf(a)) +
+                  '</i><span>' +
+                  sites[k].title +
+                  '<small>' +
+                  sites[k].district +
+                  '</small></span></button>'
+              : ''
+          })
+          .join('') +
+        '</div>' +
+        '<div class="row">' +
+        btn('walk', '就地步行', 'walk', 'cta') +
+        btn('drive', '附近驾车', 'car', 'ghost') +
+        '</div>' +
+        '<h4>室内生活</h4><div class="row">' +
+        (coffee
+          ? btn('inside-shop', '海风咖啡', '', 'ghost') + btn('staff', '跟随咖啡师', '', 'ghost')
+          : '') +
+        (books ? btn('inside-library', '图书馆', '', 'ghost') : '') +
+        '</div><div class="row gap">' +
+        (['villa', 'flats', 'clinic'] as Kind[])
+          .map((k, i) =>
+            w.lots.some((l) => l.kind === k && room(l))
+              ? btn('inside-' + k, ['独栋', '联排', '诊所'][i], '', 'ghost')
+              : '',
+          )
+          .join('') +
+        '</div>' +
+        '<div class="row gap">' +
+        btn('journey', w.trip.owner ? '继续跟随旅客' : '空港之旅', 'train', 'ghost') +
+        btn('hall', '候机大厅', '', 'ghost') +
+        '</div>' +
+        '<h4>北郊与河谷</h4><div class="row">' +
+        btn('view-26', '北郊全景', '', 'ghost') +
+        btn('view-27', '联排别墅', '', 'ghost') +
+        btn('view-28', '独栋花园', '', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('garage-0', '珊瑚湾停车场', 'car', 'ghost') +
+        btn('garage-2', '晴川里停车场', '', 'ghost') +
+        '</div>' +
+        '<h4>南湾乐园</h4><div class="row">' +
+        btn('play-bumper', '碰碰车', 'car', 'cta') +
+        btn('play-horses', '旋转木马', '', 'ghost') +
+        btn('view-19', '沙滩', '', 'ghost') +
+        '</div>' +
+        '<h4>栖霞山与禾风岛</h4><div class="row">' +
+        btn('play-climb', '登山', 'walk', 'ghost') +
+        btn('play-lift', '乘缆车', '', 'ghost') +
+        btn('view-18', '远眺雪岭', '', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('view-16', '禾风岛', '', 'ghost') +
+        btn('play-ferry', '乘渡轮', '', 'ghost') +
+        btn('farmer', '跟随岛民', '', 'ghost') +
+        '</div>' +
+        '<div class="row gap">' +
+        btn('view-22', '全城鸟瞰', '', 'ghost') +
+        btn('view-20', '空港轻轨', '', 'ghost') +
+        btn('view-17', '栖霞山', '', 'ghost') +
+        '</div>' +
+        '<h4>滨海取景</h4><div class="row">' +
+        btn('view-14', '月湾弧桥', '', 'ghost') +
+        btn('view-15', '青岚环岛', '', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('view-9', '中环天际线', '', 'ghost') +
+        btn('view-10', '临海栈桥', '', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('view-11', '镜水河道', '', 'ghost') +
+        btn('view-13', '西港林岛', '', 'ghost') +
+        '</div>' +
+        '<h4>空港岛</h4><div class="row">' +
+        btn('view-5', '空港全景', '', 'ghost') +
+        btn('view-12', '廊桥机位', '', 'ghost') +
+        '</div>' +
+        '<div class="row gap">' +
+        btn('airshow', '跟看起降', 'tour', 'cta') +
+        btn('shuttle', '接驳巴士', 'car', 'ghost') +
+        '</div>' +
+        '<h4>北湾新区</h4><div class="row">' +
+        btn('view-6', '青岚立交', 'layers', 'ghost') +
+        btn('ride', '开上快速路', 'car', 'ghost') +
+        '</div>' +
+        '<div class="row gap">' +
+        btn('view-7', '鹭洲新城', '', 'ghost') +
+        btn('view-8', '松涛里', '', 'ghost') +
+        '</div>' +
+        '<p>在街上按住鼠标拖动环顾，走到门前按 E 入内。也可以点选车辆，接管驾驶。</p>'
+    } else if (this.panel === 'grow') {
+      html =
+        header('街区规划') +
+        '<div class="bet"><b>自然生长</b>' +
+        btn('growth', w.growth ? '已开启' : '已暂停', '', w.growth ? 'active' : 'ghost') +
+        '</div>' +
+        '<p>选好用途，点击一块空地。工地会逐步建成，等居民或商户迁入后，发展条件好的楼房会加盖新楼层。</p>' +
+        '<div class="zones">' +
+        (Object.keys(zoning) as Zone[])
+          .map(
+            (key) =>
+              '<button data-do="zone-' +
+              key +
+              '">' +
+              miniature(zoning[key]) +
+              '<span><b>' +
+              zoneTitles[key] +
+              '</b><small>' +
+              {
+                home: '联排住宅 · 靠近公园和工作地',
+                business: '街铺 · 需要周边客流',
+                office: '写字楼 · 需要居民和交通',
+              }[key] +
+              '</small>' +
+              icon('plus', 17) +
+              '</span></button>',
+          )
+          .join('') +
+        '</div><h4>城市进度</h4><div class="stats"><div>规划与施工<b id="planned"></b></div><div>已投入使用<b id="opened"></b></div></div>' +
+        '<div class="row gap">' +
+        (w.lots.some((l) => l.growth) ? btn('project', '查看发展地块', 'pin', 'ghost') : '') +
+        btn('kind-library', '建图书馆', '', 'ghost') +
+        btn('kind-clinic', '建诊所', '', 'ghost') +
+        '</div>'
+    } else if (this.panel === 'gear') {
+      html =
+        header('偏好设置') +
+        '<h4>画质</h4>' +
+        tabs(['流畅', '均衡', '精致'], d.level, 'level') +
+        '<h4>镜头与声音</h4><div class="row">' +
+        btn('dof', '微缩景深', '', d.fx.dof.value ? 'active' : 'ghost') +
+        btn('toggleSound', '环境音', '', g.sound.playing ? 'active' : 'ghost') +
+        btn('music', '钢琴曲', '', g.sound.music ? 'active' : 'ghost') +
+        '</div>' +
+        '<h4>精选机位</h4><div class="spots">' +
+        viewpoints.map((v, i) => btn('view-' + i, v.name, '', 'ghost')).join('') +
+        '</div>' +
+        (w.lots.some(isCoffee)
+          ? '<div class="row" style="margin-top:6px">' + btn('seat', '去海风咖啡坐坐', '', 'cta') + '</div>'
+          : '') +
+        '<h4>视角</h4><div class="row">' +
+        btn('iso', '等角俯视', 'layers', 'ghost') +
+        btn('full', '全屏', 'full', 'ghost') +
+        '</div>' +
+        '<h4>性能 · 144 FPS 目标</h4><p>1080p 高画质 · 每帧预算 6.94 毫秒</p><div id="perf" class="sub"></div><div class="row">' +
+        btn('bench', '当前视角 15 秒', '', 'ghost') +
+        btn('testRoute', '1080p 四景巡测', '', 'ghost') +
+        '</div><div class="sub" id="benchText"></div><div class="sub" id="gpuName"></div>' +
+        fields([
+          ['平移', '左键拖动 / WASD'],
+          ['旋转与俯仰', '按住右键拖动'],
+          ['缩放', '滚轮'],
+          ['旋转建筑', 'R'],
+          ['建筑总览', 'G'],
+          ['撤销 / 重做', 'Ctrl + Z / Y'],
+          ['隐藏 / 显示界面', 'H'],
+          ['步行 / 快走', 'WASD / Shift'],
+          ['进门或出门', 'E'],
+          ['上车、下车或入座', 'F'],
+          ['加速 / 刹车 / 巡航', 'W / S / Q'],
+          ['左转 / 直行 / 右转', 'A / ↑ / D'],
+          ['选择匝道', 'R'],
+          ['返回', 'Esc'],
+        ]) +
+        '<div class="sub">Carrick Utopia　V0.12.0</div>'
+    } else if (this.panel === 'files') {
+      const manual = read('manual'),
+        bk = read('backup')
+      html =
+        header('Carrick Utopia') +
+        '<div class="bayquote">晴屿湾 <span>·</span> 北河线开通<br><small>从山间的第一班车，到海湾的最后一盏灯</small></div>' +
+        '<div class="row gap">' +
+        btn('postcard', '保存当前画面为明信片', 'camera', 'ghost') +
+        '</div><h4>城市存档</h4>' +
+        '<p>每 15 秒和编辑后自动保存。浏览器可能会按文件路径分别保存进度，迁移前可导出备份。</p>' +
+        '<div class="list">' +
+        btn('save', '保存到手动存档', 'save') +
+        (manual ? btn('restore', '读取手动存档 · ' + clock(manual.time)) : '') +
+        '<div class="row">' +
+        btn('export', '导出存档') +
+        btn('import', '导入存档') +
+        '</div></div><h4>切换地图</h4><div class="row">' +
+        btn('demo', '示范城', 'home', 'ghost') +
+        btn('empty', '空地建城', 'build', 'ghost') +
+        '</div>' +
+        '<p>空地保留地形、公共交通和路网。切换前会备份当前城市。</p>' +
+        (bk ? btn('backup', '返回上次备份', 'undo', 'ghost') : '')
+    } else if (this.panel === 'census') {
+      html =
+        header('居民名册') +
+        '<input id="tenantSearch" type="search" placeholder="姓名、职业、住址、工作地或北河线" aria-label="查找居民" autocomplete="off"><div id="censusList"></div>'
+    } else if (this.panel === 'data') {
+      html =
+        header('城市运行') +
+        `<div class="stats">${[
+          ['常住人口', '<span id="dataPop">' + n(w.people.length) + '</span>'],
+          ['已建地块', '<span id="dataBuilt">' + w.lots.filter(built).length + '</span>'],
+          ['户外居民', '<span id="outdoor"></span>'],
+          ['停放车辆 / 车位', '<span id="parkingCount"></span>'],
+        ]
+          .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
+          .join('')}</div>
+    <div class="row">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}</div>
+    <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
+    <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
+    <div class="row gap">${btn('commute', '跟随通勤者', 'people', 'ghost')}${btn('train-3', '跟随北河线', 'train', 'ghost')}</div>
+    <div class="bet"><span id="delivered"></span>${btn('courier', '跟随货车', '', 'ghost')}</div>
+    <h4 class="bet">正在行驶的车辆 <b id="flow"></b></h4><div class="meter"><i id="meter"></i></div>
+    <h4>跟随观察</h4><div class="row">${btn('trace-car', '车辆', 'car', 'ghost')}${btn('trace-person', '居民', 'people', 'ghost')}${btn('trace-train', '列车', 'train', 'ghost')}</div>
+    <h4>停车场 · 已停放 / 车位</h4>${garages.map((p, i) => '<div class="bet"><span>' + p.name + '　<b id="garage' + i + '"></b></span>' + btn('garage-' + i, '定位', 'pin', 'ghost') + '</div>').join('')}
+    <h4>晴屿轻轨 · 空港环线与北河线</h4><div class="stationList">${stops.map((s) => btn('riverstop-' + s.index, s.name.replace(/站$/, ''))).join('')}</div><div id="trains"></div>
+    <h4>对外航线</h4>
+    <div class="bet"><span id="flight0"></span>${btn('airshow', '跟看起降', '', 'ghost')}</div>
+    <div class="bet"><span id="flight1"></span>${btn('view-5', '空港全景', '', 'ghost')}</div>
+    <div class="bet"><span id="freight"></span>${btn('view-23', '西港码头', '', 'ghost')}</div>
+    <div class="bet"><span id="river"></span>${btn('view-24', '河口航道', '', 'ghost')}</div>
+    <h4>收藏的居民</h4>${g.stars.size ? [...g.stars].map((i) => btn('person-' + i, w.profiles[i].name, 'heart', 'ghost')).join(' ') : '<p>点击街上的居民，可查看去向并收藏。</p>'}
+    <div class="sub">人口按入住名册统计，含禾风岛居民。点击姓名可以跟随。</div>`
+    }
+    p.innerHTML = html
+    if (this.panel === 'census') {
+      const input = by('tenantSearch') as HTMLInputElement
+      input.value = this.censusFilter
+      input.oninput = () => {
+        this.censusHome = 0
+        this.censusFilter = input.value.trim()
+        this.censusPage = 0
+        this.census()
+      }
+      this.census()
+    }
+    if (this.panel === 'time') by('range').onchange = () => w.setTime(w.minutes)
+    if (this.panel === 'time')
+      by('range').oninput = (e) => {
+        w.minutes = Number((e.target as HTMLInputElement).value)
+        this.tick(true)
+      }
+  }
+  inspect() {
+    const g = this.g,
+      o = g.selected,
+      p = by('details')
+    if (!o || this.panel) {
+      p.innerHTML = ''
+      return
+    }
+    if (isLot(o)) {
+      p.innerHTML =
+        header(titleOf(o) + ' · ' + numberOf(o), 'dismiss') +
+        (o.growth ? '<div id="projectInfo" data-built="' + built(o) + '"></div>' : '') +
+        fields([
+          ['所在街区', district(o)],
+          ...(o.growth ? [['规划用途', zoneTitles[o.growth.zone]] as [string, string]] : []),
+          ['建筑高度', '<span id="height"></span>'],
+          [
+            capacity(o) ? '入住 / 容量' : o.kind === 'campus' ? '师生人数' : '工作人数',
+            '<span id="occupied"></span>',
+          ],
+        ]) +
+        (isSite(o.kind)
+          ? '<p>' +
+            sites[o.kind].detail +
+            '</p><div class="row gap">' +
+            btn('stroll', '实地散步', 'walk', 'cta') +
+            btn('tenantjob', '跟随一人', 'people', 'ghost') +
+            '</div>'
+          : '') +
+        '<div class="design-row">' +
+        btn('catalog', '建筑总览', 'catalog', 'ghost') +
+        (built(o) && designCount(o.kind) > 1
+          ? btn('restyle', o.kind === 'shop' ? '更换店铺' : '切换外观', 'spin', 'ghost')
+          : '') +
+        '</div>' +
+        (capacity(o)
+          ? '<div class="row gap">' + btn('household-' + o.id, '查看住户', 'people', 'ghost') + '</div>'
+          : '') +
+        (room(o)
+          ? '<div class="row gap">' +
+            (unitCount(o) > 1
+              ? Array.from({ length: unitCount(o) }, (_, j) =>
+                  btn('inside-' + j, '进入 ' + String.fromCharCode(65 + j) + ' 户', '', 'ghost'),
+                ).join('')
+              : btn('inside', '进入' + titleOf(o), 'walk', 'cta')) +
+            '</div>'
+          : '') +
+        (isCoffee(o)
+          ? '<div class="row" style="margin-bottom:7px">' + btn('seat', '坐到露台上', '', 'cta') + '</div>'
+          : '') +
+        '<div class="row">' +
+        btn('locate', '近看', 'follow', 'cta') +
+        (isSite(o.kind)
+          ? ''
+          : btn('relocate', '移动', 'move', 'ghost') + btn('rotate', '旋转', 'spin', 'ghost')) +
+        '</div><div class="row">' +
+        btn('bulldoze', '拆除建筑', 'remove', 'warn') +
+        '</div>'
+    } else {
+      const a = o as Person,
+        res = o.type === 'person',
+        f = g.camera.following === o
+
+      let ps: (string | number)[][] = res
+        ? [
+            ['年龄与职业', a.age + ' 岁 · ' + a.job],
+            ['爱好', a.hobby],
+            ['住所', '<button class="placeLink" data-do="visitHome" id="lives" title="定位住宅"></button>'],
+            [
+              '工作地',
+              '<button class="placeLink" data-do="visitWork" id="works" title="定位工作地"></button>',
+            ],
+          ]
+        : []
+      if (res && a.gate) ps.push(['通勤线路', '北河线 · ' + stops[a.gate.station].name])
+      ps.push(['当前状态', '<span id="activity"></span>'], ['目的地', '<span id="destination"></span>'])
+      if (!res) ps.push(['当前时速', '<span id="velocity"></span>'])
+      p.innerHTML =
+        header(o.name, 'dismiss') +
+        fields(ps) +
+        (res ? '<h4>最近行踪</h4><div id="diary"></div><p id="forth"></p>' : '') +
+        (o.type === 'car'
+          ? '<div class="row gap">' + btn('drive', '驾驶这辆车', 'car', 'cta') + '</div>'
+          : '') +
+        '<div class="row">' +
+        btn(f ? 'stopFollow' : 'locate', f ? '结束跟随' : '跟随观察', 'follow', 'cta') +
+        (res
+          ? btn('portrait', '特写', '', 'ghost') +
+            btn(
+              'star',
+              g.stars.has(o.id) ? '已收藏' : '收藏',
+              'heart',
+              g.stars.has(o.id) ? 'active' : 'ghost',
+            )
+          : '') +
+        '</div>'
+    }
+  }
+  refresh() {
+    const g = this.g,
+      w = g.world,
+      d = g.camera
+    if (
+      g.selected ||
+      g.tool !== 'browse' ||
+      this.panel ||
+      d.street ||
+      d.activity ||
+      d.airwatch ||
+      d.tour ||
+      d.seat ||
+      d.following
+    )
+      this.fixedName = ''
+    by('fixedTitle').hidden = !this.fixedName
+    by('fixedTitle').innerHTML = this.fixedName
+      ? '<b>' +
+        this.fixedName +
+        '</b>' +
+        btn('catalog', '建筑总览', 'catalog', 'ghost') +
+        ib('unpin', '关闭', 'close')
+      : ''
+    by('pop').textContent = n(w.people.length)
+    const person = d.street
+    const mode = person?.mode ?? 'city'
+    if (g.canvas.dataset.view && g.canvas.dataset.view !== mode && typeof g.canvas.animate === 'function')
+      g.canvas.animate([{ opacity: 0.58 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
+    g.canvas.dataset.view = mode
+    g.canvas.classList.toggle('onfoot', !!person)
+    by('ui').classList.toggle('first', !!person)
+    const sbar = by('streetbar')
+    if (person) {
+      const car = person.car
+      sbar.innerHTML = person.hall
+        ? '<div class="directions"><b>湾区空港 · A3 候机厅</b><small>WASD 行走 · 拖动环顾</small></div>' +
+          btn('exitView', '返回全景 · Esc')
+        : car
+          ? '<div class="speed"><b id="km"></b> km/h</div><div class="directions"><b id="turns"></b><small id="driveHelp"></small></div>' +
+            btn('cruise', '巡航', '', 'ghost') +
+            btn('stepOut', '下车 · F') +
+            ib('exitView', '返回全景 · Esc', 'close')
+          : person.building
+            ? '<div class="directions"><b>' +
+              titleOf(person.building) +
+              unitName(person.building, person.unit) +
+              '</b><small id="roomStatus">' +
+              (person.sitting ? '拖动环顾' : 'WASD 行走 · 拖动环顾') +
+              '</small></div>' +
+              (dwelling(person.building)
+                ? btn('stairs', person.upstairs ? '下楼' : '上楼', '', 'ghost')
+                : '') +
+              btn('buy', sales(person.building, w.rooms.pocket.loan), '', 'ghost') +
+              btn(
+                'sit',
+                person.sitting
+                  ? '起身 · F'
+                  : dwelling(person.building) || person.building.kind === 'clinic'
+                    ? '坐下 · F'
+                    : '靠窗坐下 · F',
+                '',
+                'ghost',
+              ) +
+              btn('leave', '出门 · E') +
+              ib('exitView', '返回全景 · Esc', 'close')
+            : '<div class="directions"><b id="streetName"></b><small>WASD 行走 · Shift 快走 · 拖动环顾</small></div>' +
+              btn('enter', '进门 · E', '', 'cta') +
+              btn('drive', '驾车 · F', 'car', 'ghost') +
+              ib('exitView', '返回全景 · Esc', 'close')
+    } else sbar.innerHTML = ''
+    act('grow').classList.toggle('active', this.panel === 'grow' || !!g.zone)
+    act('explore').classList.toggle('active', this.panel === 'explore')
+    g.canvas.classList.toggle('tool', g.tool !== 'browse')
+    for (let t in toolNames)
+      act(t).classList.toggle(
+        'active',
+        t === g.tool && !d.tour && !g.zone && !['grow', 'explore'].includes(this.panel),
+      )
+    act('tour').classList.toggle('active', d.tour)
+    act('tour').innerHTML = icon(d.tour ? 'pause' : 'tour') + (d.tour ? '结束' : '巡游')
+    act('sound').innerHTML = icon(g.sound.playing ? 'volume' : 'mute')
+    act('pause').innerHTML = icon(w.speed ? 'pause' : 'play')
+    by('speed').textContent = (w.speed || this.speed) + '×'
+    g.hints()
+    const build = g.tool === 'build' && !g.kind,
+      bar = by('toolbar')
+    by('shelf').innerHTML = build
+      ? header('自由建造 · 无限资源', 'browse') +
+        '<div class="goods">' +
+        (Object.keys(plans) as Kind[])
+          .filter((k) => !isSite(k) || !w.lots.some((l) => l.kind === k))
+          .map(
+            (k) =>
+              `<button data-do="kind-${k}" class="${g.kind === k ? 'active' : ''}">${miniature(k)}${plans[k][0]}</button>`,
+          )
+          .join('') +
+        '</div>'
+      : ''
+    bar.className = build ? 'glass shelf' : 'glass'
+    const hint =
+      g.tool === 'remove'
+        ? '点击建筑拆除'
+        : g.tool === 'move'
+          ? g.moving
+            ? '点击空地确认移动'
+            : '选择要移动的建筑'
+          : g.kind
+            ? '点击空地连续建造'
+            : '选择建筑后点击空地'
+    bar.innerHTML =
+      g.tool !== 'browse'
+        ? ib('undo', '撤销 · Ctrl+Z') +
+          ib('redo', '重做 · Ctrl+Y') +
+          sep +
+          (g.zone
+            ? btn('grow', '换规划', 'grow', 'ghost')
+            : g.kind
+              ? btn('build', '换建筑', 'layers', 'ghost')
+              : '') +
+          '<span id="tip">' +
+          hint +
+          '</span>' +
+          (g.kind || g.moving
+            ? ib('rotate', '旋转 · R', 'spin') + btn('find', '找空地', 'pin', 'ghost')
+            : '') +
+          ib('browse', '结束编辑 · Esc', 'close')
+        : ''
+    if (g.tool !== 'browse') {
+      act('undo').disabled = !g.prev.length
+      act('redo').disabled = !g.next.length
+    }
+    const ride = d.activity?.mode
+    by('follow').innerHTML = ride
+      ? '<span id="rideTitle"></span>' +
+        (ride === 'bumper'
+          ? btn('play-bumper', '重开')
+          : ride === 'climb'
+            ? btn('autowalk', w.rides.auto ? '停步' : '自动走')
+            : ride === 'ferry'
+              ? btn('view-16', '去岛上')
+              : ride === 'lift'
+                ? btn('view-17', '看全山')
+                : '') +
+        btn('exitView', '退出')
+      : d.airwatch
+        ? '<span id="flightTitle">空港 · 跟看起降</span>' + btn('exitView', '退出')
+        : d.seat
+          ? '露台小坐 · 右键环顾 ' + btn('exitView', '起身')
+          : d.tour
+            ? icon('tour', 17) + ' 自动巡游 ' + btn('exitView', '退出')
+            : d.following
+              ? icon('follow', 17) +
+                ' 跟随 ' +
+                d.following.name +
+                (w.trip.owner === d.following ? '<span id="tripStep"></span>' : '') +
+                btn('exitView', '退出')
+              : ''
+    by('guide').innerHTML =
+      g.tool !== 'browse' || d.following || d.activity || d.airwatch || d.tour || d.seat
+        ? ''
+        : '<span>' +
+          icon('pin', 16) +
+          '<b id="where"></b></span><small>拖动平移 · 右键旋转 · 滚轮缩放</small>'
+    this.updatePanel()
+    this.inspect()
+    this.tick(true)
+  }
+
+  tick(force = false) {
+    const g = this.g,
+      w = g.world,
+      c = g.camera,
+      d = g.display,
+      o = g.selected
+    const mark = by('mark')
+    mark.hidden = true
+    if (o && !isLot(o) && !this.panel && !c.following) {
+      const q = c.screen(o.x, o.y + (o.type === 'train' ? 2 : 1.26), o.z)
+      if (q.show) {
+        mark.style.left = q.x + 'px'
+        mark.style.top = q.y + 'px'
+        mark.hidden = false
+      }
+    }
+    by('needle').style.transform = 'rotate(' + -c.now.yaw + 'rad)'
+    const t = performance.now()
+    if (t - this.lastTick < 200 && !force) return
+    this.lastTick = t
+    this.catalog.tick(w.lots, w.revision)
+    const put = (id: string, v: string) => {
+      const el = by(id)
+      if (el && el.textContent !== v) el.textContent = v
+    }
+    if (c.activity) {
+      put('rideTitle', (w.speed ? '' : '已暂停 · ') + w.rides.title(w.t))
+      if (w.rides.mode === 'climb') act('autowalk').textContent = w.rides.auto ? '停步' : '自动走'
+    }
+    if (c.airwatch) {
+      const a = flightAt(w.t, 0),
+        b = flightAt(w.t, 1)
+      const first = a.phase < 100 ? a : b,
+        second = first === a ? b : a
+      const f = first.phase < 26 || (first.phase >= 43.5 && first.phase < 69.5) ? first : second
+      put(
+        'flightTitle',
+        '湾区空港 · ' +
+          (f.id ? '湾航 208' : '湾航 107') +
+          ' · ' +
+          f.action +
+          (f.phase >= 35 && f.phase < 161 ? ' · ' + (f.phase < 97 ? '飞往' : '来自') + f.city : ''),
+      )
+    }
+    put('where', district(c.now))
+    put('pop', n(w.people.length))
+    put('dataPop', n(w.people.length))
+    if (this.panel === 'census') {
+      for (const row of document.querySelectorAll<HTMLElement>('.tenant i')) {
+        const p = w.profiles[Number(row.id.slice(4))]
+        if (p) put(row.id, p.action)
+      }
+    }
+    put('dataBuilt', String(w.lots.filter(built).length))
+    if (this.panel === 'grow') {
+      put('planned', String(w.lots.filter((l) => !built(l)).length))
+      put('opened', String(w.lots.filter((l) => l.growth && built(l)).length))
+    }
+    if (o && isLot(o) && !this.panel) {
+      put('height', built(o) ? '约 ' + Math.round(o.h * 2) + ' 米' : '施工中')
+      put(
+        'occupied',
+        capacity(o)
+          ? population([o]) + ' / ' + capacity(o)
+          : w.people.filter((p) => p.work === o).length + ' 人',
+      )
+      if (o.growth && by('projectInfo')) {
+        const h = o.growth,
+          score = potential(o, w.lots, w.cars)
+        const label = h.zone === 'home' ? '入住' : '入驻'
+        const text =
+          '<div class="bet"><b>' +
+          status(o) +
+          '</b><span>' +
+          (w.growth ? '等级 ' + h.level + ' / 3' : '已暂停') +
+          '</span></div><div class="meter"><i style="width:' +
+          Math.round(100 * (built(o) ? h.fill : h.progress)) +
+          '%"></i></div><div class="sub">' +
+          label +
+          ' ' +
+          Math.floor(100 * h.fill) +
+          '% · 发展评分 ' +
+          Math.round(100 * score.score) +
+          '<br>交通 ' +
+          Math.round(100 * score.road) +
+          '　绿地 ' +
+          Math.round(100 * score.park) +
+          '　服务 ' +
+          Math.round(100 * score.service) +
+          '　需求 ' +
+          Math.round(100 * score.demand) +
+          (h.level < 3 && score.score < (h.level === 1 ? 0.32 : 0.52)
+            ? '<br>增加附近公园、图书馆或诊所可改善条件。'
+            : '') +
+          '</div>'
+        if (by('projectInfo').dataset.built !== String(built(o))) {
+          this.inspect()
+          by('projectInfo').dataset.built = String(built(o))
+          put('height', built(o) ? '约 ' + Math.round(o.h * 2) + ' 米' : '施工中')
+          put(
+            'occupied',
+            capacity(o)
+              ? population([o]) + ' / ' + capacity(o)
+              : w.people.filter((p) => p.work === o).length + ' 人',
+          )
+        }
+        by('projectInfo').innerHTML = text
+      }
+    }
+    if (c.street) {
+      const v = c.street
+      if (v.car) {
+        put('km', String(Math.round(v.car.speed * 7.2)))
+        put('turns', v.roadName)
+        put('driveHelp', (v.car.speed < 0.2 ? v.car.action + ' · ' : '') + 'W 加速 · S 刹车 · Q 巡航')
+        act('cruise').classList.toggle('active', w.cruise)
+      } else if (v.building) {
+        const l = v.building,
+          r = w.rooms
+        const status = dwelling(l)
+          ? '家中 · ' + (v.upstairs ? '楼上' : '一楼')
+          : (opened(l, w.minutes) ? '营业中 ' : '休息中 ') + hoursText(l)
+        put(
+          'roomStatus',
+          r.purchase
+            ? '准备中 · ' + Math.ceil(r.purchase.remain) + ' 秒'
+            : r.message || status + ' · 拖动环顾',
+        )
+        const buy = act('buy')
+        if (buy && buy.textContent !== sales(l, r.pocket.loan)) buy.textContent = sales(l, r.pocket.loan)
+      } else if (!v.building && !v.hall) {
+        put('streetName', district(v))
+        act('enter').hidden = !v.nearby
+        if (v.nearby) act('enter').textContent = '进入' + titleOf(v.nearby) + ' · E'
+      }
+    }
+    put('clock', clock(w.minutes))
+    put('displayTime', clock(w.minutes))
+    put('tripStep', w.trip.owner ? ' · ' + w.trip.owner.action : '')
+    const code =
+      w.weather === 1 || w.weather === 4
+        ? 'cloud'
+        : w.weather
+          ? 'rain'
+          : w.minutes > 1110 || w.minutes < 351
+            ? 'moon'
+            : 'sun'
+    if (by('condition').dataset.state !== code) {
+      by('condition').dataset.state = code
+      by('condition').innerHTML = icon(code, 23)
+      by('condition').style.color = code === 'sun' ? '#f1aa30' : code === 'moon' ? '#6173aa' : '#4d90b0'
+    }
+    if (this.panel === 'time' && !by('range').matches(':active'))
+      (by('range') as HTMLInputElement).value = String(Math.floor(w.minutes))
+    if (this.panel === 'gear') put('gpuName', g.gpuName)
+    if (this.panel === 'gear')
+      put('benchText', g.timing ? '采样中 · 还剩 ' + Math.ceil(15 - g.benchmarkElapsed) + ' 秒' : g.report)
+    if (this.panel === 'gear')
+      put(
+        'perf',
+        g.fps.toFixed(1) +
+          ' FPS　' +
+          g.canvas.width +
+          ' × ' +
+          g.canvas.height +
+          '　' +
+          (d.triangles / 10000).toFixed(0) +
+          ' 万三角形',
+      )
+    if (this.panel === 'data') {
+      const calls = portCalls(w.t)
+      put('freight', calls.freight)
+      put('river', calls.river)
+      for (let i = 0; i < 2; i++) {
+        const f = flightAt(w.t, i)
+        put(
+          'flight' + i,
+          (i ? '湾航 208' : '湾航 107') +
+            ' · ' +
+            (f.phase >= 97 && f.phase < 187 ? f.city + ' 来航' : '飞往 ' + f.city) +
+            ' · ' +
+            (f.visible ? f.action : '城外'),
+        )
+      }
+      const flow = w.cars.filter((v) => v.speed > 0.15).length
+      const parked = w.cars.filter((c) => c.parking?.phase === 'park')
+      put('parkingCount', parked.length + ' / ' + slotCount)
+      put('outdoor', String(w.people.filter((p) => !p.hidden).length))
+      garages.forEach((g, i) =>
+        put('garage' + i, parked.filter((c) => c.parking?.space.garage === g).length + ' / ' + g.count),
+      )
+      put('flow', flow + ' / ' + w.cars.length)
+      by('meter').style.width = (100 * flow) / w.cars.length + '%'
+      const commuters = w.people.filter((p) => p.gate)
+      put('cbdJobs', w.people.filter((p) => p.work && district(p.work) === '晴屿中环').length + ' 人就业')
+      put('workers', String(commuters.length))
+      put('ontrain', String(commuters.filter((p) => p.ride?.phase === 'ride').length))
+      put('working', String(commuters.filter((p) => p.at === p.work).length))
+      put('delivered', '本次配送到达 ' + w.deliveries + ' 趟')
+      const info = w.trains
+        .map(
+          (t) =>
+            '<div class="bet"><span>' +
+            t.name +
+            '</span>' +
+            btn('train-' + t.id, t.action + ' · ' + t.dest) +
+            '</div>',
+        )
+        .join('')
+      if (info !== this.lastAction || !by('trains').innerHTML) {
+        by('trains').innerHTML = info
+        this.lastAction = info
+      }
+    }
+    if (o && !isLot(o)) {
+      if (o.type === 'person') {
+        const a = o as Person
+        put('lives', this.address(a))
+        put(
+          'works',
+          a.farm !== undefined
+            ? '禾风岛 · 海风农场'
+            : remoteWork(a)
+              ? '居家办公'
+              : a.work
+                ? address(a.work)
+                : '社区服务',
+        )
+        put('diary', diary(a, w.lots).join('\n'))
+        if (a.home)
+          put(
+            'forth',
+            w.trip.owner === a
+              ? w.trip.detail
+              : a.farm !== undefined
+                ? '农忙随天气和时刻安排'
+                : '下一站　' + routine(a, w.minutes, w.weather === 3).next,
+          )
+        const portrait = document.querySelector<HTMLButtonElement>('[data-do="portrait"]')
+        if (portrait) {
+          portrait.hidden = !!a.hidden
+          portrait.disabled = !!a.hidden
+        }
+      }
+      put('activity', o.action)
+      put('destination', o.dest)
+      put('velocity', Math.round(o.speed * 7.2) + ' km/h')
+    }
+    if (g.ghost && by('tip')) {
+      put(
+        'tip',
+        g.reason ||
+          (g.zone ? zoneTitles[g.zone] : titleOf(g.ghost)) +
+            ' · ' +
+            (g.moving ? '点击落位' : '点击建造') +
+            ' · R 旋转',
+      )
+      by('tip').className = g.reason ? 'warn' : ''
+    }
+  }
+  hide() {
+    this.hidden = !this.hidden
+    by('ui').classList.toggle('hide', this.hidden)
+    gCursor(this.g.canvas, this.hidden)
+  }
+  escape() {
+    const g = this.g
+    if (g.tourBench) {
+      g.endTourBench()
+      return
+    }
+    if (this.catalog.open) {
+      this.catalog.close()
+      return
+    }
+    if (this.fixedName) this.fixedName = ''
+    else if (this.hidden) this.hide()
+    else if (this.panel) this.panel = ''
+    else if (g.camera.street) this.action('exitView')
+    else if (g.camera.seat) g.camera.reset()
+    else if (g.camera.activity || g.camera.tour || g.camera.airwatch || g.camera.following) {
+      g.camera.stop()
+      g.selected = null
+    } else if (g.moving) g.mode('move')
+    else if (g.zone) {
+      g.zone = null
+      g.mode('browse')
+      this.panel = 'grow'
+    } else if (g.kind) g.kind = null
+    else if (g.tool !== 'browse') g.mode('browse')
+    else g.selected = null
+    this.refresh()
+  }
+  action(cmd: string) {
+    const [a, x] = cmd.split('-'),
+      i = Number(x)
+    const g = this.g,
+      d = g.display,
+      w = g.world,
+      c = g.camera,
+      o = g.selected
+    if (g.tourBench) g.endTourBench()
+    if (a in toolNames) {
+      this.panel = ''
+      g.mode(a as Tool)
+      return
+    }
+    if (['gear', 'time', 'files', 'data', 'grow', 'explore'].includes(a)) {
+      if (g.tool !== 'browse') g.mode('browse')
+      this.panel = this.panel === a ? '' : a
+      if (this.panel) g.selected = null
+      this.refresh()
+      return
+    }
+    switch (a) {
+      case 'visitHome':
+      case 'visitWork': {
+        if (!o || isLot(o) || o.type !== 'person') break
+        const resident = o as Person
+        const place = a === 'visitHome' || remoteWork(resident) ? resident.home : resident.work
+        if (!place) break
+        if (resident.farm === undefined) {
+          g.follow(place)
+          return
+        }
+        g.mode('browse')
+        Object.assign(c.goal, {
+          x: place.x,
+          y: 0.6,
+          z: place.z,
+          d: 24,
+          pitch: 0.78,
+          yaw: place.z > 0 ? 0.18 : Math.PI + 0.18,
+        })
+        break
+      }
+      case 'household':
+      case 'census':
+        this.panel = 'census'
+        this.censusHome = a === 'household' ? i : 0
+        this.censusFilter = this.censusHome ? numberOf({ id: i } as Lot) : ''
+        this.censusPage = 0
+        g.selected = null
+        break
+      case 'nextpage':
+      case 'prevpage':
+        this.censusPage += a === 'prevpage' ? -1 : 1
+        this.census()
+        return
+      case 'garage': {
+        this.panel = ''
+        g.mode('browse')
+        c.stop()
+        const park = garages[i]
+        Object.assign(c.goal, {
+          ...park.center,
+          y: 0.32,
+          d: i < 2 ? 33 : 46,
+          pitch: 0.87,
+          yaw: park.p.a + 0.28,
+        })
+        this.note(park.name + '停车场 · ' + park.count + ' 个车位')
+        break
+      }
+      case 'catalog': {
+        if (this.catalog.open) {
+          this.catalog.close()
+          return
+        }
+        this.panel = ''
+        if (this.hidden) this.hide()
+        if (g.tool !== 'browse' || c.street) g.mode('browse')
+        c.keys.clear()
+        this.refresh()
+        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined)
+        return
+      }
+      case 'unpin':
+        this.fixedName = ''
+        break
+      case 'restyle':
+        if (o && isLot(o) && built(o) && designCount(o.kind) > 1) {
+          const next = { ...o, design: (design(o) + 1) % designCount(o.kind) }
+          if (next.kind === 'shop' && next.design === 0 && w.lots.some(isCoffee)) next.design = 1
+          g.commit(w.lots.map((l) => (l === o ? next : l)))
+          g.selected = next
+          this.note(titleOf(next) + ' · ' + (design(next) + 1) + ' / ' + designCount(next.kind))
+        }
+        break
+      case 'project': {
+        const lots = w.lots.filter((l) => l.growth)
+        if (!lots.length) break
+        this.panel = ''
+        this.streetHint = (this.streetHint + 1) % lots.length
+        g.follow(lots[this.streetHint])
+        return
+      }
+      case 'growth':
+        w.growth = !w.growth
+        g.save()
+        break
+      case 'zone': {
+        this.panel = ''
+        g.mode('build')
+        g.zone = x as Zone
+        g.kind = zoning[g.zone]
+        g.lastX = -1
+        g.turn = 0
+        this.refresh()
+        if (w.lots.length > 45 || isSite(x)) g.findPad()
+        if (!w.growth) this.note('自然生长已暂停，可在规划中开启')
+        return
+      }
+      case 'district': {
+        const l = w.lots.find((q) => q.id === i)
+        if (l) {
+          this.panel = ''
+          g.follow(l)
+          return
+        }
+        break
+      }
+      case 'stroll': {
+        if (!o || !isLot(o) || !isSite(o.kind)) break
+        this.panel = ''
+        g.mode('browse')
+        c.explore(w).walk(street(o, 0, size(o) / 2 - 1.17))
+        break
+      }
+      case 'tenantjob': {
+        const p = w.people
+          .filter((p) => p.work === o)
+          .sort((a, b) => Number(b.job === '大学生') - Number(a.job === '大学生'))[0]
+        if (!p) {
+          this.note('暂无常驻人员')
+          break
+        }
+        this.panel = ''
+        g.follow(p)
+        return
+      }
+      case 'riverstop': {
+        const s = stops[i]
+        this.panel = ''
+        g.mode('browse')
+        Object.assign(c.goal, { x: s.x, z: s.z, y: 9.6, d: 64, yaw: 1.02, pitch: 0.34 })
+        break
+      }
+      case 'courier': {
+        const car = w.cars.find((c) => c.dest.includes('配送')) ?? w.cars.find((c) => c.kind === 10)
+        if (car) {
+          this.panel = ''
+          g.follow(car)
+          return
+        }
+        break
+      }
+      case 'commute': {
+        const team = w.people.filter((p) => p.gate)
+        if (!team.length) {
+          this.note('需有北郊住户和中环办公楼')
+          break
+        }
+        if (Number.isFinite(i)) {
+          w.setTime(i)
+          if (!w.speed) w.speed = 1
+        }
+        const p =
+          team.find((p) => p.ride?.phase === 'ride') ??
+          team.find((p) => p.ride?.phase === 'wait') ??
+          team.find((p) => p.ride) ??
+          team[0]
+        this.panel = ''
+        g.follow(p)
+        this.note(p.ride ? '北河线 · ' + p.name + '的通勤途中' : '当前不在通勤途中，可从漫游选择早晚高峰')
+        return
+      }
+      case 'walk': {
+        const point = { ...c.now }
+        this.panel = ''
+        g.mode('browse')
+        c.explore(w).walk(point)
+        break
+      }
+      case 'ride':
+      case 'drive': {
+        const point = c.street || c.now
+        const pool = w.cars.filter(
+          (car) => !car.parking && (a !== 'ride' || through(car.from, car.to) || isSlip(car.from, car.to)),
+        )
+        const approaching = w.cars.filter((car) => arm(car.to) >= 0 && car.turn < 0)
+        const list = pool.length ? pool : approaching.length ? approaching : w.cars
+        const origin = a === 'ride' ? { x: -60, z: -136 } : point
+        const vehicle =
+          o && !isLot(o) && o.type === 'car'
+            ? (o as Car)
+            : list.reduce((a, b) => (dist(a, origin) < dist(b, origin) ? a : b))
+        this.panel = ''
+        g.mode('browse')
+        if (vehicle === w.trip.car) {
+          this.note('车主正在出行，可从漫游继续跟随')
+          break
+        }
+        c.explore(w).drive(vehicle)
+        if (a === 'ride' && !pool.length) w.steer('ramp')
+        w.speed = 1
+        this.note('已接管' + vehicle.name + ' · 自动跟车与等灯', 2900)
+        break
+      }
+      case 'cruise':
+        w.cruise = !w.cruise
+        break
+      case 'stepOut':
+        if (c.street?.car) c.street.walk({ ...c.street })
+        break
+      case 'enter':
+        if (c.street?.nearby) c.street.arrive(c.street.nearby, c.street.unit)
+        break
+      case 'journey': {
+        const message = w.trip.start(w)
+        if (message) {
+          this.note(message)
+          break
+        }
+        this.panel = ''
+        g.follow(w.trip.owner!)
+        if (!w.speed) w.speed = 1
+        this.note(w.trip.detail)
+        return
+      }
+      case 'hall':
+        this.panel = ''
+        g.mode('browse')
+        c.explore(w).terminal()
+        break
+      case 'staff': {
+        const p = w.people.find((p) => p.work && isCoffee(p.work))
+        if (p) {
+          this.panel = ''
+          g.follow(p)
+          return
+        }
+        this.note('尚未有店员到岗')
+        break
+      }
+      case 'inside': {
+        const l =
+          (!x || /^\d+$/.test(x)) && o && isLot(o) && room(o)
+            ? o
+            : x === 'shop'
+              ? w.lots.find(isCoffee)
+              : w.lots.find((l) => room(l) && l.kind === x)
+        if (l) {
+          this.panel = ''
+          g.mode('browse')
+          c.explore(w).arrive(l, x && /^\d+$/.test(x) ? i : 0)
+        }
+        break
+      }
+      case 'stairs':
+        c.street?.stairs()
+        break
+      case 'buy': {
+        const v = c.street,
+          l = v?.building
+        if (l && v) {
+          const msg = dwelling(l) ? w.rooms.switch(l, v.unit, w.minutes) : w.rooms.order(l, w.minutes)
+          w.rooms.message = msg
+          this.note(msg)
+        }
+        break
+      }
+      case 'sit':
+        if (c.street?.building) c.street.sit()
+        break
+      case 'leave':
+        c.street?.leave()
+        break
+      case 'close':
+        this.panel = ''
+        break
+      case 'dismiss':
+        g.selected = null
+        break
+      case 'play':
+        this.panel = ''
+        g.mode('browse')
+        c.startActivity(x as Activity, w)
+        break
+      case 'autowalk':
+        w.rides.auto = !w.rides.auto
+        break
+      case 'farmer': {
+        const person = w.people.find((p) => p.farm === 1)
+        this.panel = ''
+        if (person) g.follow(person)
+        return
+      }
+      case 'airshow':
+        this.panel = ''
+        g.mode('browse')
+        c.stop()
+        c.airwatch = true
+        break
+      case 'shuttle': {
+        this.panel = ''
+        g.mode('browse')
+        const bus = w.cars.find((b) => b.shuttle)
+        if (bus) g.follow(bus)
+        break
+      }
+      case 'tour': {
+        this.panel = ''
+        if (c.tour) c.stop()
+        else {
+          g.mode('browse')
+          c.voyage()
+        }
+        break
+      }
+      case 'seat': {
+        const target = o && isLot(o) && isCoffee(o) ? o : w.lots.find(isCoffee)
+        this.panel = ''
+        g.mode('browse')
+        if (target) c.sit(target)
+        break
+      }
+      case 'exitView':
+        if (c.street) {
+          c.stop()
+          Object.assign(c.goal, { pitch: 0.776, d: 67, y: 3 })
+        } else if (c.seat) c.reset()
+        else c.stop()
+        g.selected = null
+        break
+      case 'stopFollow':
+        c.stop()
+        break
+      case 'home':
+        this.fixedName = ''
+        c.reset()
+        g.selected = null
+        this.panel = ''
+        break
+      case 'north':
+        c.stop()
+        c.goal.yaw = 0
+        break
+      case 'iso':
+        c.stop()
+        c.goal.pitch = 0.66
+        c.goal.yaw = pi / 4
+        c.goal.d = Math.max(55, c.now.d)
+        this.panel = ''
+        break
+      case 'plus':
+      case 'minus':
+        c.zoom(a === 'plus' ? -248 : 248, innerWidth / 2, innerHeight / 2)
+        break
+      case 'hide':
+        this.hide()
+        return
+      case 'full': {
+        try {
+          const p = document.fullscreenElement
+            ? document.exitFullscreen()
+            : document.documentElement.requestFullscreen()
+          p.catch(() => this.note('浏览器未允许全屏，可以按 F11'))
+        } catch {
+          this.note('可按 F11 进入全屏')
+        }
+        break
+      }
+      case 'postcard':
+      case 'photo': {
+        const selection = g.selected,
+          tool = g.kind,
+          moving = g.moving
+        g.selected = g.kind = g.moving = null
+        try {
+          g.frame(0)
+          const stamp = clock(w.minutes)
+          const isCard = a === 'postcard'
+          const canvas = isCard ? postcard(g.canvas, stamp, weatherNames[w.weather]) : g.canvas
+          canvas.toBlob((b) => {
+            if (!b) return this.note('图片生成失败，请重试')
+            download(
+              b,
+              'Carrick-Utopia-晴屿湾-' + (isCard ? '明信片-' : '') + stamp.replace(':', '') + '.png',
+            )
+            this.note(isCard ? '已保存晴屿湾明信片' : '已保存无界面照片')
+          }, 'image/png')
+        } catch {
+          this.note('图片生成失败，请重试')
+        } finally {
+          g.selected = selection
+          g.moving = moving
+          g.kind = tool
+        }
+        break
+      }
+      case 'toggleSound':
+      case 'sound':
+        try {
+          g.sound.toggle()
+        } catch {
+          this.note('当前环境未提供音频输出')
+        }
+        break
+      case 'music':
+        g.sound.music = !g.sound.music
+        if (g.sound.music && !g.sound.playing) g.sound.toggle()
+        break
+      case 'dof':
+        d.fx.dof.value = 1 - d.fx.dof.value
+        if (d.level === 0) this.note('景深在均衡和精致画质下生效')
+        g.save()
+        break
+      case 'level':
+        d.resize(i)
+        g.save()
+        break
+      case 'view':
+        this.panel = ''
+        c.fly(i)
+        g.selected = null
+        break
+      case 'testRoute':
+        this.panel = ''
+        g.startTourBench()
+        break
+      case 'bench':
+        g.startBench()
+        this.panel = ''
+        this.note('已开始采样，可自由移动镜头')
+        break
+      case 'pause':
+        if (w.speed) {
+          this.speed = w.speed
+          w.speed = 0
+        } else w.speed = this.speed
+        break
+      case 'speed':
+        w.speed = (w.speed || this.speed) === 4 ? 1 : (w.speed || this.speed) * 2
+        this.speed = w.speed
+        break
+      case 'rate':
+        w.speed = [0, 1, 2, 4][i]
+        this.speed = w.speed || this.speed
+        break
+      case 'hour':
+        w.setTime(i)
+        break
+      case 'lock':
+        w.locked = !w.locked
+        break
+      case 'weather':
+        w.weather = i
+        break
+      case 'trace': {
+        this.panel = ''
+        const arr = x === 'car' ? w.cars : x === 'person' ? w.people : w.trains
+        const list = arr
+          .filter((v) => v.speed > 0.25 || v.type === 'train')
+          .sort((a, b) => Math.hypot(a.x - c.now.x, a.z - c.now.z) - Math.hypot(b.x - c.now.x, b.z - c.now.z))
+        g.follow(list[0] || arr[0])
+        return
+      }
+      case 'train':
+      case 'person':
+        this.panel = ''
+        if (a === 'person' && !w.profiles[i]?.home) {
+          this.note('这位居民正在等待新住所')
+          break
+        }
+        g.follow(a === 'person' ? w.profiles[i] : w.trains[i])
+        return
+      case 'portrait':
+        if (o && !isLot(o) && o.type === 'person') {
+          if (c.following !== o) g.follow(o)
+          c.portrait(o as Person, w.weather)
+        }
+        break
+      case 'star':
+        if (o && !isLot(o)) {
+          if (g.stars.has(o.id)) g.stars.delete(o.id)
+          else g.stars.add(o.id)
+          g.save()
+        }
+        break
+      case 'locate':
+        if (o) g.follow(o)
+        return
+      case 'relocate':
+        if (o && isLot(o)) g.mode('move', o)
+        return
+      case 'bulldoze':
+        if (o && isLot(o)) {
+          g.commit(w.lots.filter((l) => l !== o))
+          this.note('已拆除，可按 Ctrl + Z 撤销')
+        }
+        return
+      case 'kind':
+        if (this.panel || g.tool !== 'build') {
+          this.panel = ''
+          g.mode('build')
+        }
+        g.zone = null
+        g.kind = x as Kind
+        g.turn = 0
+        g.lastX = -1
+        this.refresh()
+        if (w.lots.length > 45 || isSite(x)) g.findPad()
+        return
+      case 'find':
+        g.findPad()
+        return
+      case 'rotate':
+        g.rotate()
+        break
+      case 'undo':
+      case 'redo':
+        g.undo(a === 'redo')
+        break
+      case 'save':
+        this.note(g.save('manual') ? '已保存到手动存档' : '无法写入本地存档，请使用导出')
+        break
+      case 'export':
+        download(
+          new Blob([JSON.stringify(g.state())], { type: 'application/json' }),
+          'Carrick-Utopia-晴屿湾-V0.12.0.json',
+        )
+        break
+      case 'import':
+        by('file').click()
+        break
+      case 'demo':
+      case 'empty':
+      case 'backup':
+      case 'restore': {
+        const dest = a === 'restore' ? read('manual') : a === 'backup' ? read('backup') : fresh()
+        if (!dest) {
+          this.note('未找到有效存档')
+          break
+        }
+        if (a === 'empty') dest.buildings = []
+        if (a === 'demo' || a === 'empty') {
+          dest.quality = d.level
+          dest.dof = !!d.fx.dof.value
+        }
+        if (!g.save('backup') && !confirm('浏览器无法自动备份，仍要切换城市吗？')) return
+        this.panel = ''
+        g.load(dest)
+        this.note(a === 'empty' ? '空地模式 · 已保留路网和交通' : '城市已载入')
+        break
+      }
+    }
+    this.refresh()
+  }
+  bind() {
+    const g = this.g,
+      el = g.canvas,
+      c = g.camera
+    let down = false,
+      dx = 0,
+      dy = 0,
+      right = false,
+      moved = false,
+      lastX = 0,
+      lastY = 0
+    el.oncontextmenu = (e) => e.preventDefault()
+    el.onpointerdown = (e) => {
+      if (e.button !== 0 && e.button !== 2 && e.button !== 1) return
+      if (this.hidden && e.pointerType === 'touch') {
+        this.hide()
+        return
+      }
+      if (this.fixedName) {
+        this.fixedName = ''
+        by('fixedTitle').hidden = true
+      }
+      el.setPointerCapture(e.pointerId)
+      down = true
+      moved = false
+      dx = lastX = e.clientX
+      dy = lastY = e.clientY
+      right = e.button === 2
+      if (this.panel) {
+        this.panel = ''
+        this.refresh()
+        moved = true
+      }
+    }
+    el.onpointermove = (e) => {
+      const x = e.clientX,
+        y = e.clientY
+      g.lastX = x
+      g.lastY = y
+      if (down) {
+        if (Math.hypot(x - dx, y - dy) > 4) moved = true
+        if (moved) {
+          const cut = c.tour || c.airwatch || c.following || c.seat
+          if (right || c.street) c.rotate(x - lastX, y - lastY)
+          else c.pan(x - lastX, y - lastY)
+          if (cut && !c.following && !c.seat) this.refresh()
+        }
+        lastX = x
+        lastY = y
+      }
+    }
+    el.onpointerleave = () => {
+      if (!down) g.lastX = -1
+    }
+    el.onpointerup = (e) => {
+      if (!down) return
+      down = false
+      if (!moved) {
+        if (right) {
+          if (g.kind || g.moving) this.escape()
+        } else if (!this.hidden && !c.street) g.click(e.clientX, e.clientY)
+      }
+    }
+    el.onpointercancel = () => (down = false)
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        const was = c.tour || c.airwatch
+        c.zoom(e.deltaY * (e.deltaMode === 1 ? 20 : 1), e.clientX, e.clientY)
+        if (was) this.refresh()
+      },
+      { passive: false },
+    )
+    addEventListener('keydown', (e) => {
+      if (this.panel === 'census' && (e.target as HTMLElement)?.tagName === 'INPUT' && e.code !== 'Escape')
+        return
+      if (this.catalog.open) {
+        if (e.isComposing) return
+        if (
+          e.code === 'Escape' ||
+          (e.code === 'KeyG' && !e.repeat && (e.target as HTMLElement)?.tagName !== 'INPUT')
+        ) {
+          e.preventDefault()
+          this.catalog.close()
+        }
+        return
+      }
+      if (e.code === 'Escape') {
+        this.escape()
+        return
+      }
+      if (
+        c.activity &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        [
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowLeft',
+          'ArrowRight',
+          'KeyW',
+          'KeyA',
+          'KeyS',
+          'KeyD',
+          'ShiftLeft',
+          'ShiftRight',
+        ].includes(e.code)
+      ) {
+        e.preventDefault()
+        c.keys.add(e.code)
+        return
+      }
+      if (c.street && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const v = c.street
+        if (!['KeyH', 'KeyP', 'Space', 'Home'].includes(e.code)) {
+          if (e.repeat) return
+          if (v.hall && ['KeyE', 'KeyF'].includes(e.code)) return
+          if (e.code === 'KeyE') {
+            this.action(v.building ? 'leave' : 'enter')
+            return
+          }
+          if (e.code === 'KeyF') {
+            this.action(v.car ? 'stepOut' : v.building ? 'sit' : 'drive')
+            return
+          }
+          if (e.code === 'KeyQ' && v.car) {
+            this.action('cruise')
+            return
+          }
+          if (
+            [
+              'KeyW',
+              'KeyA',
+              'KeyS',
+              'KeyD',
+              'KeyR',
+              'ArrowLeft',
+              'ArrowRight',
+              'ArrowUp',
+              'ShiftLeft',
+              'ShiftRight',
+            ].includes(e.code)
+          ) {
+            e.preventDefault()
+            if (v.car && ['KeyA', 'KeyD', 'KeyR', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+              const dir =
+                e.code === 'KeyA' || e.code === 'ArrowLeft'
+                  ? 'left'
+                  : e.code === 'KeyD' || e.code === 'ArrowRight'
+                    ? 'right'
+                    : e.code === 'KeyR'
+                      ? 'ramp'
+                      : 'straight'
+              if (!g.world.steer(dir)) this.note('当前路段无法向该方向转弯', 1250)
+              this.tick(true)
+            } else c.keys.add(e.code)
+          }
+          return
+        }
+      }
+      if (e.ctrlKey || e.metaKey) {
+        if (c.street && e.code !== 'KeyS') return
+        if (['KeyZ', 'KeyY', 'KeyS'].includes(e.code)) {
+          e.preventDefault()
+          this.action(e.code === 'KeyS' ? 'save' : e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo')
+        }
+        return
+      }
+      if (e.altKey || e.repeat) return
+      const map: Record<string, string> = {
+        KeyH: 'hide',
+        KeyP: 'photo',
+        KeyR: 'rotate',
+        Space: 'pause',
+        Home: 'home',
+        KeyT: 'tour',
+        KeyB: 'build',
+        KeyG: 'catalog',
+      }
+      if (map[e.code]) {
+        e.preventDefault()
+        this.action(map[e.code])
+        return
+      }
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        if (c.tour || c.airwatch || c.following || c.seat) {
+          c.stop()
+          this.refresh()
+        }
+        c.keys.add(e.code)
+      }
+    })
+    addEventListener('keyup', (e) => c.keys.delete(e.code))
+    addEventListener('blur', () => {
+      down = false
+      c.keys.clear()
+    })
+  }
+}
+function gCursor(canvas: HTMLCanvasElement, hide: boolean) {
+  canvas.style.cursor = hide ? 'none' : ''
+}

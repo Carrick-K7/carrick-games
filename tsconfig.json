@@ -14,6 +14,6 @@
     "types": ["vite/client"],
     "noEmit": true
   },
-  "include": ["apps/*/src/**/*", "games/*/src/**/*", "packages/*/src/**/*"],
+  "include": ["apps/portal/src/**/*", "games/villa/src/**/*", "games/snooker/src/**/*", "games/texashold/src/**/*", "games/gacha/src/**/*", "packages/*/src/**/*"],
   "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts", "**/__tests__/**"]
 }

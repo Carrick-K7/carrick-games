@@ -77,7 +77,7 @@ export function registerVillaInteractionTests() {
     // No routing on cold entry: in WebKit, even a destination-only route enables
     // page-wide network interception. Let the real browser discover and load Villa.
     await observeVillaColdShell(page, test.info(), async (mark,waitForReady) => {
-      await page.goto('/#/villa'); mark('navigation returned; renderer assertion begins');
+      await page.goto('/villa/'); mark('navigation returned; renderer assertion begins');
       // The actual usable frame must arrive within 45s, independent of when the
       // locator can next poll on software GL. Retain the host's longer watchdog
       // for re-reading that live DOM state; it cannot extend the frame deadline.
@@ -92,15 +92,9 @@ export function registerVillaInteractionTests() {
     await button.tap();
     await page.waitForFunction(() => /吃饱|full/.test(document.getElementById('gameCanvas')!.dataset.villaUseFeedback!));
     expect(await page.locator('#gameCanvas').evaluate(c => JSON.parse(c.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
-    // A different hash refreshes discovery before resolving its destination.
-    // Only now add our tiny handoff target, leaving the actual cold launch untouched.
     await installVillaSwitchTarget(page);
-    await page.goto(`/#/${VILLA_SWITCH_ID}`);
-    // Hash navigation is not a completed game handoff. In software WebKit the
-    // old 3D teardown may keep the main thread busy beyond the default5s poll.
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', VILLA_SWITCH_ID, { timeout: 45_000 });
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
-    await expect(page.locator('#loadingOverlay')).not.toHaveClass(/active/, { timeout: 45_000 });
+    await page.locator('#siteBrand').tap();
+    await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeVisible();
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);
   });
 

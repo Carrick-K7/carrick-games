@@ -1,0 +1,483 @@
+// Real controller, DOM and camera. Audio output and the GPU driver are stubbed.
+import { parseHTML } from 'linkedom'
+import * as T from 'three'
+import assert from 'node:assert/strict'
+const { window, document } = parseHTML(
+  '<html><body><canvas id="game"></canvas><main id="ui"></main></body></html>',
+)
+const mem = new Map()
+Object.assign(globalThis, {
+  window,
+  document,
+  location: { search: '' },
+  innerWidth: 1400,
+  innerHeight: 800,
+  addEventListener: window.addEventListener.bind(window),
+  localStorage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) },
+})
+const src = (id) => import('../src/' + id + '.ts')
+const [
+  { Game },
+  { Interface },
+  { Simulation },
+  { CameraRig },
+  { Kit },
+  { landscape },
+  { BlockGrid },
+  { sample },
+] = await Promise.all(['game', 'ui', 'simulation', 'camera', 'kit', 'landscape', 'street', 'city'].map(src))
+const mat = new T.ShaderMaterial()
+const kit = () => new Kit(mat, false, true)
+const map = kit()
+landscape(map)
+const g = Object.create(Game.prototype)
+const cam = new T.PerspectiveCamera(39, innerWidth / innerHeight, 0.16, 1000)
+Object.assign(g, {
+  canvas: document.getElementById('game'),
+  camera: new CameraRig(cam),
+  world: new Simulation(sample()),
+  scene: kit(),
+  evolving: kit(),
+  dynamic: kit(),
+  preview: kit(),
+  zone: null,
+  tool: 'browse',
+  selected: null,
+  kind: null,
+  moving: null,
+  turn: 0,
+  pads: [],
+  padId: 0,
+  ghost: null,
+  reason: '',
+  stars: new Set(),
+  prev: [],
+  next: [],
+  lastX: -1,
+  lastY: 0,
+  stamp: 0,
+  needsSave: false,
+  autoOk: true,
+  sound: { playing: false, music: false, update() {} },
+  fps: 60,
+  frames: 0,
+  elapsed: 0,
+  gpuName: 'Test',
+  bench: [],
+  report: '',
+  display: {
+    resize() {},
+    dirty: true,
+    triangles: 0,
+    level: 2,
+    cam,
+    fx: { dof: { value: 1 }, street: {} },
+    u: { terrace: {}, subject: { value: new T.Vector4() } },
+    draw() {},
+    weather: {},
+  },
+  light() {},
+})
+const c = g.camera
+c.blocks = new BlockGrid(map)
+g.rebuild()
+c.update(0, g.world, true)
+const ui = new Interface(g)
+const btn = (name) => {
+  const b = document.querySelector('[data-do="' + name + '"]')
+  assert.ok(
+    b && !b.hidden,
+    'missing btn ' + name + ' in ' + ui.panel + ' / ' + document.getElementById('streetbar').innerHTML,
+  )
+  b.click()
+  c.update(0, g.world, true)
+  g.frame(0)
+  ui.tick(true)
+}
+const key = (code, fn = () => {}) => {
+  const send = (type) =>
+    window.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true }), { code }))
+  send('keydown')
+  fn()
+  send('keyup')
+  g.frame(0.015)
+  ui.tick(true)
+}
+for (const ride of ['lift', 'climb', 'ferry', 'horses', 'bumper']) {
+  btn('explore')
+  btn('play-' + ride)
+  assert.equal(c.activity?.mode, ride)
+  assert.ok(document.getElementById('rideTitle').textContent.length > 4)
+  if (ride === 'climb') {
+    key('KeyW', () => g.frame(0.1))
+    assert.ok(c.activity.distance > 0.1)
+    btn('autowalk')
+    const start = c.activity.distance
+    g.frame(0.1)
+    assert.ok(c.activity.distance > start)
+  } else if (ride === 'bumper') {
+    const car = c.activity.cars[0],
+      x = car.x
+    key('ArrowRight', () => g.frame(0.1))
+    assert.ok(car.x > x)
+    btn('play-bumper')
+    assert.equal(c.activity.score, 0)
+  }
+  key('Escape')
+  assert.ok(!c.activity)
+}
+btn('explore')
+btn('farmer')
+assert.equal(c.following.farm, 1)
+key('Escape')
+btn('explore')
+btn('view-16')
+btn('explore')
+btn('walk')
+assert.ok(c.street.x < -250)
+key('Escape')
+btn('explore')
+btn('view-19')
+const field = c.screen(115, 0.2, 102)
+g.click(field.x, field.y)
+assert.equal(c.activity?.mode, 'bumper')
+key('Escape')
+console.log(
+  'PASS island walk, islander follow, all five attractions, keyboard control, field click and reset',
+)
+btn('explore')
+btn('view-14')
+assert.equal(c.now.z, 49)
+btn('explore')
+btn('view-15')
+assert.equal(c.now.x, -90)
+btn('explore')
+btn('view-13')
+assert.ok(c.now.x < -179)
+btn('explore')
+btn('view-12')
+assert.equal(c.now.x, 311)
+btn('explore')
+btn('airshow')
+assert.ok(c.airwatch)
+assert.ok(document.getElementById('flightTitle').textContent.includes('湾航'))
+key('Escape')
+assert.ok(!c.airwatch)
+btn('explore')
+btn('shuttle')
+assert.ok(c.following.shuttle && c.following.kind === 2)
+key('Escape')
+assert.ok(!c.following)
+g.follow(g.world.lots.find((l) => l.id === 18))
+btn('inside')
+assert.equal(c.street.building.id, 18)
+assert.ok(document.getElementById('streetbar').textContent.includes('浅湾花舍'))
+key('Escape')
+btn('explore')
+btn('inside-shop')
+assert.equal(c.street.building.id, 19)
+key('Escape')
+console.log('PASS island, apron, runway, A1 follow, florist interior and sole cafe')
+btn('explore')
+btn('view-6')
+assert.equal(c.now.z, -136)
+btn('explore')
+btn('ride')
+const car = c.street.car
+assert.equal(g.world.driver, car)
+const before = car.run
+key('KeyW', () => {
+  for (let i = 0; i < 10; i++) g.frame(0.1)
+})
+assert.ok(car.run > before)
+key('KeyQ')
+assert.ok(g.world.cruise)
+btn('stepOut')
+assert.equal(g.world.driver, null)
+assert.equal(c.street.mode, 'walk')
+btn('drive')
+assert.ok(g.world.driver)
+key('KeyF')
+assert.equal(c.street.mode, 'walk')
+key('Escape')
+assert.equal(c.street, null)
+console.log('PASS explore, ride, keyboard, throttle, cruise, step out, resume, Escape')
+for (const kind of ['shop', 'library']) {
+  btn('explore')
+  btn('inside-' + kind)
+  assert.equal(c.street.building.kind, kind)
+  if (g.world.rooms.free(c.street.building, 0) < 0) {
+    btn('sit')
+    assert.ok(!c.street.sitting && g.world.rooms.message.includes('满座'))
+    for (let j = 0; j < 240 && g.world.rooms.free(c.street.building, 0) < 0; j++) g.world.step(0.5)
+  }
+  btn('sit')
+  assert.ok(c.street.sitting)
+  key('KeyF')
+  assert.ok(!c.street.sitting)
+  btn('leave')
+  assert.ok(c.street.nearby)
+  key('KeyE')
+  assert.equal(c.street.building.kind, kind)
+  key('KeyE')
+  assert.equal(c.street.mode, 'walk')
+  btn('enter')
+  assert.ok(c.street.building)
+  btn('exitView')
+  assert.equal(c.street, null)
+  assert.equal(cam.fov, 39)
+}
+console.log('PASS walk, enter, exit, window seat, camera')
+btn('grow')
+btn('growth')
+assert.equal(g.world.growth, false)
+btn('growth')
+btn('zone-home')
+const pt = c.screen(g.pads[0].x, 0, g.pads[0].z)
+g.click(pt.x, pt.y)
+assert.equal(g.world.lots.length, sample().length + 1)
+const last = g.world.lots.at(-1)
+assert.equal(last.growth.zone, 'home')
+btn('browse')
+g.follow(last)
+g.world.step(15)
+g.frame(0)
+ui.tick(true)
+assert.ok(document.querySelector('#projectInfo').innerHTML.includes('施工'))
+btn('files')
+btn('save')
+const done = last.growth.progress
+if (!ui.panel) btn('files')
+btn('empty')
+assert.equal(g.world.lots.length, 0)
+btn('files')
+btn('restore')
+assert.equal(g.world.lots.at(-1).growth.progress, done)
+btn('grow')
+btn('project')
+assert.ok(document.querySelector('#projectInfo'))
+g.world.step(230)
+g.frame(0)
+ui.tick(true)
+console.log(
+  'PASS zoning, construction, pause and resume, manual save, empty map, load and follow construction',
+)
+btn('data')
+btn('train-0')
+assert.equal(c.following?.type, 'train')
+btn('exitView')
+btn('tour')
+assert.ok(c.tour)
+key('Escape')
+btn('build')
+btn('kind-park')
+const p = g.pads[0],
+  hit = c.screen(p.x, 0, p.z)
+g.click(hit.x, hit.y)
+assert.equal(g.world.lots.length, sample().length + 2)
+g.undo()
+assert.equal(g.world.lots.length, sample().length + 1)
+g.undo(true)
+assert.equal(g.world.lots.length, sample().length + 2)
+btn('browse')
+btn('gear')
+btn('view-7')
+btn('home')
+btn('data')
+btn('trace-person')
+assert.ok(document.getElementById('lives').textContent.includes(' · '))
+const resident = c.following
+g.world.weather = 0
+btn('portrait')
+assert.equal(c.following, resident)
+assert.equal(c.goal.d, 2.36)
+assert.equal(c.frontView, true)
+assert.ok(Math.abs(c.now.x - resident.x - resident.ox) < 0.0001)
+assert.ok(Math.abs(c.now.z - resident.z - resident.oz) < 0.0001)
+assert.ok(Math.cos(c.now.yaw - resident.a - Math.PI * 0.5) > 0)
+const wasStar = g.stars.has(resident.id)
+btn('star')
+assert.notEqual(g.stars.has(resident.id), wasStar)
+btn('exitView')
+assert.equal(c.following, null)
+assert.equal(c.frontView, false)
+g.world.weather = 2
+g.follow(g.world.people.find((p) => !p.hidden && p.id % 5 !== 0))
+btn('portrait')
+assert.equal(c.goal.d, 2.98)
+btn('exitView')
+console.log('PASS portrait, front-facing camera, rainy framing, favorite, exit')
+console.log('PASS train, tour, manual placement, undo and redo')
+clearTimeout(ui.toast)
+
+const { design, titleOf } = await src('designs')
+const { parse } = await src('save')
+const { facilities } = await src('landmarks')
+const choose = (selector) => {
+  const el = document.querySelector('#atlas ' + selector)
+  assert.ok(el, selector)
+  el.dispatchEvent(new window.Event('click', { bubbles: true }))
+  c.update(0, g.world, true)
+  ui.tick(true)
+}
+key('KeyG')
+const atlas = ui.catalog
+assert.ok(atlas.open)
+assert.equal(atlas.shown.length, g.world.lots.length + facilities.length)
+choose('[data-plot="b13"]')
+assert.equal(atlas.active, 'b13')
+assert.ok(document.querySelector('.property.current[data-key="b13"]'))
+choose('[data-group="2"]')
+assert.ok(atlas.shown.every((i) => ['tower', 'lab'].includes(i.lot.kind)))
+const search = document.getElementById('lotSearch')
+search.value = '#013'
+search.oninput()
+assert.equal(atlas.shown.length, 1)
+assert.equal(atlas.active, 'b13')
+assert.ok(document.getElementById('featured').textContent.includes('棱光大厦'))
+key('KeyW', () => assert.ok(!c.keys.has('KeyW')))
+choose('button.property')
+assert.equal(atlas.open, false)
+assert.equal(g.selected.id, 13)
+assert.ok(Math.abs(c.now.x - g.selected.x) < 1e-7)
+const old = g.selected,
+  prior = design(old)
+btn('restyle')
+const updated = g.selected
+assert.notEqual(design(updated), prior)
+assert.equal(updated.x, old.x)
+assert.equal(updated.h, old.h)
+assert.equal(updated.seed, old.seed)
+assert.equal(parse(JSON.stringify(g.state())).buildings.find((b) => b.id === 13).design, design(updated))
+g.undo()
+assert.equal(design(g.world.lots.find((b) => b.id === 13)), prior)
+g.undo(true)
+assert.equal(design(g.world.lots.find((b) => b.id === 13)), design(updated))
+g.follow(updated)
+btn('catalog')
+assert.equal(atlas.shown.length, 1)
+assert.equal(document.getElementById('lotSearch').value, '#013')
+assert.ok(document.getElementById('featured').textContent.includes(titleOf(updated)))
+choose('[data-clear]')
+choose('[data-group="7"]')
+assert.ok(atlas.shown.some((i) => i.title === '湾区空港'))
+choose('button[data-key="f2"]')
+assert.equal(c.now.x, facilities[2].x)
+assert.equal(c.now.z, facilities[2].z)
+assert.ok(!document.getElementById('fixedTitle').hidden)
+btn('catalog')
+choose('[data-clear]')
+const input = document.getElementById('lotSearch')
+input.value = '<img src=test>'
+input.oninput()
+assert.equal(atlas.shown.length, 0)
+assert.ok(!document.querySelector('#lotGrid img'))
+choose('.no-results [data-clear]')
+assert.equal(atlas.shown.length, g.world.lots.length + facilities.length)
+key('Escape')
+assert.ok(!atlas.open)
+btn('home')
+btn('data')
+btn('catalog')
+assert.ok(atlas.open)
+key('Escape')
+console.log(
+  'PASS open, search, filter, map, keyboard isolation, restyle, reload, undo/redo, return, facility, empty search',
+)
+btn('home')
+btn('data')
+assert.ok(document.getElementById('garage0').textContent.includes('5'))
+btn('census')
+assert.equal(document.querySelectorAll('.tenant').length, 10)
+const person = g.world.profiles[411]
+const censusSearch = document.getElementById('tenantSearch')
+censusSearch.value = person.name
+censusSearch.oninput()
+btn('person-' + person.id)
+assert.equal(g.selected, person)
+assert.equal(c.following, person)
+assert.ok(document.getElementById('diary').textContent.length > 0)
+assert.ok(document.getElementById('forth').textContent.includes('下一站'))
+btn('visitHome')
+assert.equal(g.selected, person.home)
+btn('household-' + person.home.id)
+assert.equal(
+  document.querySelectorAll('.tenant').length,
+  g.world.people.filter((p) => p.home === person.home).length,
+)
+key('Escape')
+btn('explore')
+btn('garage-0')
+const { garages } = await src('parking')
+assert.equal(c.goal.x, garages[0].center.x)
+btn('explore')
+btn('view-27')
+assert.ok(c.goal.z < -224)
+console.log('PASS census, name, resident log and follow, household filter, parking and suburb shortcuts')
+clearTimeout(ui.toast)
+btn('home')
+for (const kind of ['villa', 'flats', 'clinic']) {
+  btn('explore')
+  btn('inside-' + kind)
+  assert.equal(c.street.building.kind, kind)
+  if (kind !== 'clinic') {
+    btn('stairs')
+    assert.equal(c.street.upstairs, true)
+    btn('stairs')
+    assert.equal(c.street.upstairs, false)
+    btn('buy')
+    assert.ok(g.world.rooms.message.endsWith('灯'))
+  }
+  btn('exitView')
+}
+btn('explore')
+btn('hall')
+assert.ok(c.street.hall)
+btn('exitView')
+assert.ok(!c.street)
+btn('explore')
+btn('staff')
+assert.equal(c.following.job, '咖啡师')
+btn('home')
+btn('explore')
+btn('journey')
+assert.ok(g.world.trip.owner && g.world.trip.owner === c.following)
+g.startBench()
+for (let i = 0; i < 2170; i++) g.record(1 / 144)
+assert.match(g.report, /144.0 FPS/)
+assert.match(g.report, /P95 6.94 ms/)
+btn('home')
+btn('gear')
+btn('testRoute')
+assert.ok(g.tourBench)
+for (let i = 0; i < 3600; i++) g.record(1 / 144)
+assert.ok(!g.tourBench)
+assert.ok(g.report.includes('鸟瞰') && g.report.includes('空港'))
+console.log('PASS home lights, stairs, clinic, terminal, barista, airport trip, frame timing arithmetic')
+const { canWalk } = await src('street')
+const { siteKeys } = await src('quarters')
+for (const kind of siteKeys) {
+  const l = g.world.lots.find((p) => p.kind === kind)
+  btn('explore')
+  btn('district-' + l.id)
+  assert.equal(g.selected, l)
+  btn('stroll')
+  const at = c.street
+  assert.ok(at && canWalk(at, g.world, c.blocks), kind + ' starting position')
+  const { x, z } = at
+  for (let i = 0; i < 25; i++) at.step(0.04, new Set(['KeyW']))
+  assert.ok(canWalk(at, g.world, c.blocks) && Math.hypot(at.x - x, at.z - z) > 1.2, kind + ' entry path')
+  btn('exitView')
+}
+for (const time of [450, 1080]) {
+  btn('explore')
+  btn('commute-' + time)
+  assert.equal(c.following.ride?.phase, 'ride')
+  assert.ok(c.following.ride.train.north === (time === 450 ? 1 : -1))
+  btn('data')
+  assert.ok(document.getElementById('cbdJobs').textContent.includes('人就业'))
+  btn('riverstop-4')
+  assert.equal(c.goal.z, -16)
+}
+console.log('PASS all six walks, morning and evening commutes, dashboard and Central Station')
+clearTimeout(ui.toast)

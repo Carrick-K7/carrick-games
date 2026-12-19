@@ -8,7 +8,7 @@ const radio = (page: Page, field: string, value: string | number) =>
   panel(page).locator(`input[name="${field}"][value="${value}"]`);
 
 test('a draft can be cancelled, and opening it does not consume a turn or confirm a bet', async ({ page }) => {
-  await page.goto('/#/texashold');
+  await page.goto('/poker/');
   const initial = await infoAfterLoad(page);
   expect(initial.settings).toEqual({ seats: 4, hands: 10, stack: 200, difficulty: 'standard' });
   await actions(page).locator('[data-action=all-in]').click();
@@ -45,7 +45,7 @@ for (const [width, height, seats] of [[1440, 900, 10], [390, 844, 9], [320, 480,
     const context = await browser.newContext({ baseURL, viewport: { width, height }, hasTouch: true, locale: 'zh-CN', colorScheme: 'dark' });
     try {
       const page = await context.newPage();
-      await page.goto('/#/texashold');
+      await page.goto('/poker/');
       await infoAfterLoad(page);
       await settings(page).tap();
       for (const [key, value] of Object.entries({ seats, hands: 50, stack: 5000, difficulty: 'expert' })) {
@@ -81,7 +81,7 @@ for (const [width, height, seats] of [[1440, 900, 10], [390, 844, 9], [320, 480,
 }
 
 test('a single heads-up hand ends the match and Play again keeps its settings', async ({ page }) => {
-  await page.goto('/#/texashold');
+  await page.goto('/poker/');
   await settings(page).click();
   await radio(page, 'seats', 2).check();
   await radio(page, 'hands', 1).check();

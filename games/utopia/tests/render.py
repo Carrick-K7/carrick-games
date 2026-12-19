@@ -1,0 +1,126 @@
+# Rasterize the game's meshes with its own shaders in a surfaceless OpenGL context.
+# Includes the reflection camera, moving surface, real shoreline lookup and boat tracks. No HUD.
+import json,moderngl as gl,numpy as np,sys
+from PIL import Image,ImageDraw,ImageFont
+from pathlib import Path
+ctx=gl.create_standalone_context(backend='egl')
+def run(name):
+ d=json.load(open('shots/'+name+'.json'))
+ W,H=d['width'],d['height']
+ vert='#version 330\nin vec3 position, normal;in vec2 uv;in mat4 instanceMatrix;uniform mat4 projectionMatrix,modelMatrix,viewMatrix;uniform vec3 cameraPosition;\n'
+ frag='#version 330\nuniform vec3 cameraPosition;out vec4 color;\n'
+ f32=lambda a:np.array(a,'f4').tobytes()
+ def prog(v,f):
+  v=v.replace('attribute','in').replace('varying','out')
+  f=f.replace('varying','in').replace('texture2D','texture').replace('gl_FragColor','color').replace('highp ','')
+  return ctx.program(vertex_shader=vert+v,fragment_shader=frag+f)
+ sh=d['shaders']
+ mat=prog(sh['vert'],sh['frag'])
+ shadow=prog('uniform mat4 lightPV; void main(){gl_Position=lightPV*instanceMatrix*vec4(position,1.);}', 'void main(){color=vec4(1.);}')
+ back=prog('out vec3 ray;uniform mat4 inv;void main(){gl_Position=vec4(position,1.);ray=(inv*vec4(position.xy,1.,1.)).xyz;}',sh['skyFrag'])
+ water=prog(sh['waterVert'],sh['waterFrag'])
+ post=prog(sh['passVert'],sh['postFrag'])
+ blur=prog(sh['passVert'],sh['blurFrag'])
+ vis=ctx.texture((W,H),4)
+ output=ctx.simple_framebuffer((W,H),4)
+ zbuf=ctx.depth_texture((W,H));zbuf.compare_func=''
+ target=ctx.framebuffer([vis],zbuf)
+ glow=ctx.texture((W//4,H//4),4);glf=ctx.framebuffer([glow])
+ dep=ctx.depth_texture((3072,3072));dep.compare_func='<=';dep.repeat_x=dep.repeat_y=False
+ dep.filter=(gl.LINEAR,gl.LINEAR)
+ lf=ctx.framebuffer(depth_attachment=dep)
+ tex=Image.new('L',(512,128*len(d['labels'])))
+ draw=ImageDraw.Draw(tex)
+ font=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',77,index=2)
+ for i,label in enumerate(d['labels']):
+  draw.text((256,i*128+62),label,255,font=font,anchor='mm',stroke_width=1)
+ signs=ctx.texture(tex.size,1,tex.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes());signs.swizzle='RRRR';signs.build_mipmaps()
+ noise=ctx.texture((256,256),1,np.random.default_rng(3201).integers(256,size=65536,dtype='u1').tobytes());noise.build_mipmaps()
+ elev=np.sin((d['hour']-6)*np.pi/12)
+ day=np.clip((elev+.16)/.38,0.,1.)
+ day=day*day*(3.-2.*day)
+ rain=d['rain']
+ dusk=np.exp(-((elev-.05)/.28)**2)*(1.-.83*rain)
+ rgb=lambda c:np.array([(c>>16)&255,(c>>8)&255,c&255])/255.
+ mix=lambda a,b,t:a+(b-a)*t
+ haze=mix(mix(mix(rgb(0x395584),rgb(0xd9eff4),day),rgb(0xffb172),dusk*.86),rgb(0xb5cbd5 if day>.5 else 0x33476a),rain*.76)
+ sky=mix(mix(mix(rgb(0x0e193d),rgb(0x59b3e8),day),rgb(0x766caa),dusk*.56),haze,rain*.65)
+ coast=ctx.texture((1280,1280),1,Path('shots/coast.raw').read_bytes() if name!='catalog' else None)
+ coast.repeat_x=coast.repeat_y=False
+ coast.filter=(gl.LINEAR,gl.LINEAR)
+ mirror=ctx.texture((int(W*.54),int(H*.54)),4)
+ mirror.repeat_x=mirror.repeat_y=False
+ mirror.filter=(gl.LINEAR,gl.LINEAR)
+ mb=ctx.framebuffer([mirror],ctx.depth_renderbuffer(mirror.size))
+ inv=np.array(d['m']).reshape(4,4).T;inv[:3,3]=0
+ inv=np.linalg.inv(np.array(d['proj']).reshape(4,4).T@inv).T
+ I=np.eye(4)
+ uniforms={'projectionMatrix':d['proj'],'viewMatrix':d['m'],'cameraPosition':d['eye'],'modelMatrix':I,'mirrorPV':I,'inv':inv,'day':day,'hour':float(d['hour']),'dusk':0.,'rain':0.,'wet':0.,'sun':d['sun'],'time':0.,'haze':[.85,.935,.956] if day else [.223,.33,.51],'topSky':[.35,.7,.91] if day else [.055,.098,.24],'lightPV':d['pv'],'px':1./3072,'terrace':2. if d['inside'] else 0.,'subject':[0,0,0,0],'grain':0,'signs':1,'depthMap':2,'reflection':0,'refl':0.,'level':2.,'dof':1.,'street':float(d['fp']),'focus':float(d['focus']),'vista':float(d['focus']),'pixel':[1./W,1./H],'src':3,'zbuf':4,'blurred':5}
+ uniforms.update(nearClip=d.get('nearClip',.16),jets=d.get('jets',[0.]*8),mirrorPV=d['mirrorPV'],coast=6,traffic=d['traffic'],reflection=7,refl=1.,capture=0.,time=d['t'],rain=rain,wet=rain,dusk=dusk,topSky=sky,haze=haze)
+ for pr in [shadow,mat,back,water,post,blur]:
+  for key,val in uniforms.items():
+   if key not in pr:continue
+   if isinstance(val,(np.ndarray,list)):pr[key].write(f32(val))
+   else:pr[key].value=val
+  for key in pr:
+   if isinstance(pr[key],gl.Uniform) and key not in uniforms:print('unknown',key)
+ noise.use(0);signs.use(1)
+ data={key:[ctx.buffer(f32(b)) for b in entry] for key,entry in d['geo'].items()}
+ packets=[]
+ for m in d['meshes']:
+  p,n,uv=data[m['kind']]
+  attrs=[(p,'3f','position'),(ctx.buffer(f32(m['mat'])),'16f/i','instanceMatrix')]
+  solid=ctx.vertex_array(shadow,attrs)
+  attrs.extend([(n,'3f','normal'),(uv,'2f','uv'),(ctx.buffer(f32(m['col'])),'3f/i','tint'),(ctx.buffer(f32(m['fx'])),'4f/i','fx')])
+  packets.append((solid,ctx.vertex_array(mat,attrs),len(m['mat'])//16,m['show'],m['static']))
+ lf.use();lf.clear();ctx.enable(gl.DEPTH_TEST|gl.CULL_FACE)
+ for va,_,cnt,_,stat in packets:
+  if stat:va.render(instances=cnt)
+ dep.use(2);coast.use(6)
+ if name=='catalog':
+  target.use()
+  target.clear(0,0,0,0)
+  for _,va,cnt,show,_ in packets:
+   if show:va.render(instances=cnt)
+  image=Image.frombytes('RGBA',(W,H),target.read(components=4,alignment=1)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+  image.resize((1344,1536),Image.Resampling.LANCZOS).save('shots/catalog.webp',quality=93,method=6)
+  image.thumbnail((700,700))
+  image.save('shots/check.png')
+  return
+ xy=np.array([[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]],'f4')
+ q=ctx.buffer(f32(np.c_[xy,np.zeros(6)]));uv=ctx.buffer(f32(xy*.5+.5))
+ def horizon(view):
+  m=np.array(view).reshape(4,4).T
+  m[:3,3]=0
+  inv=np.linalg.inv(np.array(d['proj']).reshape(4,4).T@m).T
+  back['inv'].write(f32(inv))
+  ctx.disable(gl.DEPTH_TEST)
+  ctx.vertex_array(back,[(q,'3f','position')]).render()
+  ctx.enable(gl.DEPTH_TEST)
+ mb.use();mb.clear()
+ horizon(d['reflectionView'])
+ mat['viewMatrix'].write(f32(d['reflectionView']))
+ mat['cameraPosition'].write(f32(d['reflectionEye']))
+ mat['capture'].value=1.
+ for m,(_,va,cnt,show,_) in zip(d['meshes'],packets):
+  if m['reflect']:va.render(instances=cnt)
+ mat['capture'].value=0.
+ mat['viewMatrix'].write(f32(d['m']))
+ mat['cameraPosition'].write(f32(d['eye']))
+ mirror.use(7)
+ target.use();target.clear()
+ horizon(d['m'])
+ water['modelMatrix'].write(f32([1,0,0,0,0,1,0,0,0,0,1,0,0,-.87,0,1]))
+ p=ctx.buffer(Path('shots/water.raw').read_bytes())
+ ctx.vertex_array(water,[(p,'3f','position')]).render()
+ for _,va,cnt,show,_ in packets:
+  if show:va.render(instances=cnt)
+ ctx.disable(gl.DEPTH_TEST|gl.CULL_FACE)
+ vis.use(3);zbuf.use(4)
+ glf.use();ctx.vertex_array(blur,[(q,'3f','position'),(uv,'2f','uv')]).render()
+ glow.use(5);output.use()
+ ctx.vertex_array(post,[(q,'3f','position'),(uv,'2f','uv')]).render()
+ img=Image.frombytes('RGB',(W,H),output.read(components=3)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+ img.save('shots/'+name+'.jpg',quality=93)
+ print(name,flush=True)
+for f in sys.argv[1:]:run(f)

@@ -13,7 +13,7 @@ async function open(page: Page, view = '2d') {
     const key = 'carrick.snooker.preferences.v1';
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ view }));
   }, view);
-  await page.goto('/#/snooker');
+  await page.goto('/snooker/');
   const canvas = page.locator('#gameCanvas');
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
   await expect(canvas).toHaveAttribute('data-game-id', 'snooker');

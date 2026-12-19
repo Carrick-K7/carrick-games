@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import * as T from '../dist/vendor/three.module.js'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.7.0'
+import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.7.0'
+import {fitModel} from '../dist/mounts.js?v=2.7.0'
+import {unpack} from '../dist/collection.js?v=2.7.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.7.0'
+import {flourish} from '../dist/blade-art.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.7.0'
+import {Tape} from '../dist/tape.js?v=2.7.0'
+import {drawSight} from '../dist/hud.js?v=2.7.0'
+import {knifeTime} from '../dist/loadout.js?v=2.7.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.7.0'
+
+const m={assets:{}}
+for(const file of ['kit','arms','addons',...galleryItems.map(id=>'portrait'+id)]){
+ const b=gunzipSync(readFileSync(new URL('../dist/art/'+file+'.bin',import.meta.url)))
+ Object.assign(m.assets,unpack(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)))
+}
+for(const {material} of Object.values(m.assets).flat())m[material]??=new T.MeshStandardMaterial({name:material})
+const base=structuredClone(kits),all=Object.fromEntries(galleryItems.map(i=>[i,fullMask(i)]))
+const tick=(r,n,input={})=>{for(let i=0;i<n;i++)r.update(1/60,{...input})}
+const match=(id,mask=0)=>{
+ const small=sidearms.includes(id)
+ const r=new Round({kit:small?0:id,sidearm:small?id:3,mods:{[id]:mask},seed:496})
+ r.units=[r.p];r.slot=Number(small);r.time=8
+ return r
+}
+let total=0,combinations=0
+for(const id of galleryItems){
+ const k=kits[id],parts=sockets[id],mask=all[id]
+ assert.equal(parts.length,sidearms.includes(id)?5:6)
+ assert.equal(customize(id),k)
+ for(let u=0;u<=mask;u++){
+  const g=customize(id,u)
+  assert.equal(g.mask||0,u)
+  assert.equal(g.damage,k.damage)
+  assert.equal(g.interval,k.interval)
+  assert.equal(!!g.laser,!!(u&8))
+  assert.equal(!!g.reticle,!!(u&1))
+  assert.equal(!!g.scope,g.zoom>2)
+  assert(g.kick>0&&g.kick<=k.kick&&g.mag>=k.mag&&g.reload>0)
+  const chosen=installed(id,u)
+  assert.equal(chosen.reduce((a,p)=>a|p.bit,0),u)
+  combinations++
+ }
+ total+=parts.length
+ for(const {bit,slot,name,effect} of parts){
+  const g=customize(id,bit)
+  assert(name&&effect&&slot)
+  assert([g.kick!==k.kick,g.mag!==k.mag,g.reload!==k.reload,g.laser,g.bipod,g.suppressed,g.reticle].some(Boolean))
+ }
+ const r=match(id,mask)
+ assert.equal(r.supply[r.mag],r.gun.mag)
+ assert.equal(r.reserve[r.mag],r.gun.mag*5)
+ r.supply[r.mag]--;r.refill()
+ assert(Math.abs(r.reload-r.gun.reload*(id===5?.68:1))<1e-9)
+ tick(r,Math.ceil(r.gun.reload*60)+2)
+ assert.equal(r.supply[r.mag],r.gun.mag)
+ assert.equal(r.reserve[r.mag],r.gun.mag*5-1)
+ for(const level of [1,2]){
+  const model=viewmodel(id,m,false,level,mask),d=model.userData
+  assert.equal(d.level,level)
+  for(const part of parts)assert(d.accessories.some(o=>o.userData.socket===part.bit&&o.children.length))
+  assert(d.cy>d.iron&&d.L>d.baseLength)
+  assert.equal(d.parts.factoryLens?.visible??false,false)
+  if(!['loops','pouch','chargerCase'].includes(parts[4].key)){
+   assert(d.parts.pack.children.some(o=>o.userData.socket===16))
+   assert(d.newPack.children.some(o=>o.name.startsWith('addon_')))
+  }
+  r.reload=r.loadPlan.span*.44
+  poseHands(model,r,new Carriage())
+  if([3,5,6].includes(id)){
+   assert(!d.newPack&&d.parts.pack.visible&&d.carrier.visible)
+   assert(d.carrier.position.y>0)
+   assert.equal(d.parts.pack.position.length(),0)
+  }else assert(d.newPack.visible&&!d.parts.pack.visible)
+  r.reload=0
+  poseHands(model,r,new Carriage())
+  assert(!d.newPack?.visible&&!d.carrier?.visible&&d.parts.pack.visible)
+  model.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite)))
+  r.fire()
+  tick(r,k.bolt?29:3)
+  const h=new Carriage()
+  poseHands(model,r,h)
+  const active=d.shells.filter(s=>s.o.visible)
+  assert.equal(active.length,1)
+  assert(active[0].o.matrixWorld.elements.every(Number.isFinite))
+  if(id===7)assert(d.belt.length===6&&d.belt.every(o=>o.visible))
+  tick(r,90);poseHands(model,r,h)
+  assert(d.shells.every(s=>!s.o.visible))
+  r.supply[r.mag]=r.gun.mag
+  const prev=[...d.accessories]
+  fitModel(model,m,0)
+  assert(prev.every(o=>o.parent===null))
+  assert.equal(d.cy,k.bolt?id===2?.108:.084:d.iron)
+  if(k.bolt)assert.equal(d.parts.factoryLens.visible,true)
+  fitModel(model,m,mask)
+  assert.equal(d.accessories.length,prev.length)
+  if(id===6||!r.gun.scope){
+   const aim=id===6?0:1
+   const g=viewmodel(id,m,false,level,aim)
+   const snap=match(id,aim)
+   snap.ads=1
+   poseHands(g,snap,new Carriage())
+   const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1),.023,1.65)
+   const visible=[]
+   g.traverseVisible(o=>{if(o.isMesh)visible.push(o)})
+   assert.equal(ray.intersectObjects(visible,false).length,0,'Obstructed sight '+id+' level '+level)
+  }
+ }
+}
+assert.deepEqual(kits,base)
+assert.equal(total,52);assert.equal(combinations,512)
+let configurations=0,pictures=0
+const noReticle=new Proxy({},{get(){throw Error('Unexpected HUD marking on iron sight')}})
+for(const id of galleryItems){
+ const sights=opticChoices(id),k=kits[id],bare=sights[0].code
+ assert.equal(sights[0].key,'iron')
+ assert.equal(sights.length,k.bolt?4:3)
+ assert.equal(new Set(sights.map(p=>p.key)).size,sights.length)
+ const known=new Set()
+ for(const s of sights){
+  for(let other=0;other<fullMask(id);other+=2){
+   const v=withSight(id,other,s.code)
+   known.add(v);configurations++
+   assert.equal(sightCode(v),s.code)
+   assert.equal(withSight(id,v,bare),other|bare)
+   assert.equal(readMods({[id]:v},true)[id]||0,v)
+   const g=customize(id,v),mods=installed(id,v)
+   assert.equal(g.mask||0,v)
+   assert.equal(!!g.reticle,!!(v&1));assert.equal(g.damage,k.damage);assert.equal(g.bolt,k.bolt)
+   assert.deepEqual(mods.map(p=>p.bit),sockets[id].filter(p=>v&p.bit).map(p=>p.bit))
+   if(v&1)assert.equal(mods[0].key,s.key)
+   if(s.key==='iron')assert(!g.scope&&!g.reticle)
+  }
+ }
+ for(let v=0;v<256;v++)if(!known.has(v))assert.throws(()=>readMods({[id]:v},true))
+ for(const level of [1,2]){
+  const model=viewmodel(id,m,false,level,0),d=model.userData
+  for(const s of [...sights,sights[0]]){
+   const v=withSight(id,fullMask(id),s.code),r=match(id,v)
+   assert.equal(new Tape(r.config).cfg.mods[id],v)
+   r.ads=1;fitModel(model,m,v);poseHands(model,r,new Carriage())
+   const mounted=d.accessories.filter(o=>o.userData.socket===1)
+   assert.deepEqual(mounted.map(o=>o.name),s.code&1?[s.key]:[])
+   if(k.bolt)assert.equal(d.parts.factoryLens.visible,s.key==='factory')
+   if(id===2)assert.equal(d.parts.backup.visible,s.key==='iron')
+   if(s.key==='iron'){
+    assert.equal(d.cy,d.iron);assert.equal(r.scopeMix,0)
+    drawSight(noReticle,320,180,640,360,r)
+   }
+   if(!r.gun.scope){
+    const meshes=[]
+    model.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+    const probe=y=>new T.Raycaster(new T.Vector3(0,y,0),new T.Vector3(0,0,-1),.023,1.65).intersectObjects(meshes,false)
+    assert.equal(probe(0).length,0,'Blocked '+id+' '+s.key+' level '+level)
+    if(s.key==='iron'){
+     const below=probe(-.0012)
+     assert(below.length,'Missing front post '+id+' level '+level)
+    }
+    pictures++
+   }else assert.equal(r.scopeMix,1)
+  }
+ }
+}
+assert.equal(configurations,832)
+for(const v of [256,-1,1.5,'65',null,Infinity,NaN,2**32+65])assert.throws(()=>readMods({0:v},true))
+console.log(configurations,'validated builds and',pictures,'unobstructed open sight pictures')
+assert.deepEqual(readMods({0:1,1:-2,3:32,4:1,10:1}),{0:1})
+assert.throws(()=>readMods({3:32},true))
+const settings={mods:all,kit:0,sidearm:9,volume:80,sens:33,quality:1,format:0,team:0,level:2,shake:1,fps:0,fov:65,music:60,feedback:80,mute:false,brightness:70}
+const zero={played:0,wins:0,downs:0}
+const p=profile(settings,{...zero,assists:0,points:0,seconds:0,deaths:0,byMode:[zero,zero,zero]})
+assert.deepEqual(readProfile(JSON.stringify(p)).settings.mods,all)
+const mixed=Object.fromEntries(galleryItems.map(id=>[id,withSight(id,fullMask(id),kits[id].bolt?128:65)]))
+const envelope=profile({...settings,mods:mixed},p.career)
+assert.deepEqual(readProfile(JSON.stringify(envelope)).settings.mods,mixed)
+const r=match(0,8),baseline=match(0)
+assert(Math.abs(dispersion(r)/dispersion(baseline)-.75)<1e-6)
+const tape=new Tape(r.config),next=match(0,8)
+tape.action(r,'laser');tape.capture(r,{})
+tape.read(next,0)
+assert(!r.laserOn&&!next.laserOn)
+assert.equal(dispersion(r),dispersion(baseline))
+const noDraw=new Proxy({},{get(){throw Error('Permanent hip-fire mark')}})
+for(const a of [r,baseline])for(const ads of [0,.16,.36,.52]){
+ a.ads=ads;drawSight(noDraw,320,180,640,360,a)
+}
+r.ads=0;r.toggleLaser()
+r.p.pitch=-.32;assert(r.laserDistance()>0)
+r.inspect();tick(r,2);assert.equal(r.laserDistance(),0)
+tick(r,1,{tap:true});assert.equal(r.inspectLeft,0)
+const pod=match(5,4),bare=match(5)
+pod.p.prone=bare.p.prone=1
+assert.equal(support(pod),1)
+assert(Math.abs(dispersion(pod)/dispersion(bare)-.65)<1e-6)
+pod.fire();bare.fire()
+assert(Math.abs(pod.p.pitch/bare.p.pitch-.6)<1e-6)
+pod.p.moving=3;assert.equal(support(pod),0)
+const climb=bits=>{
+ const r=match(0,bits);r.aim=true;tick(r,42)
+ for(let n=0;n<80&&r.shots<8;n++)tick(r,1,{fire:true})
+ assert.equal(r.shots,8)
+ return r.p.pitch*180/Math.PI
+}
+assert(climb(0)>2.9&&climb(0)<5.5);assert(climb(63)<climb(0))
+for(const id of [10,11]){
+ const d={id,profile:new T.Group(),edge:new T.Group(),free:new T.Group()}
+ const part=id===10?d.free:d.profile
+ flourish(d,knifeTime.inspect*.49)
+ assert(Math.abs(part.rotation.z)>5.8)
+ flourish(d,knifeTime.inspect)
+ assert(Math.abs(Math.abs(part.rotation.z)-4*Math.PI)<.001)
+ flourish(d,0);assert.equal(Math.abs(part.rotation.z),0)
+}
+console.log(total,'sockets across',combinations,'gun builds, meshes at two levels, ADS, reload, recoil, laser, replay, profile and blade pivots passed.')

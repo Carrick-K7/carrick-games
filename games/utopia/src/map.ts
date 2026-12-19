@@ -1,0 +1,297 @@
+import { valleyGrid } from './valley.ts'
+import { airportShift } from './places.ts'
+import {
+  layout,
+  fillet,
+  moon,
+  cape,
+  eastWest,
+  trace,
+  near,
+  nearest,
+  sampleAt,
+  type Junction,
+  type Path,
+} from './curves.ts'
+import { pi, sin, cos, dist, mod, type Point } from './math.ts'
+import { arm, isSlip, through, len as expressLen } from './express.ts'
+// Sparse, long promontories and a rocky skerry. The channels between
+// neighbourhoods remain open, including the full ferry and shipping fairways.
+export const hills = [
+  [-228, -215, 82, 15, 28],
+  [244, -207, 68, 14, 23],
+  [-169, -613, 171, 33, 36],
+  [203, -622, 139, 23, 43],
+  [-204, 24, 24, 11, 49],
+]
+export function headland(i: number, u: number, v: number) {
+  const x = i === 4 ? v : u,
+    z = i === 4 ? u : v
+  const mid =
+    0.23 * sin(4.7 * x + i * 1.95) + 0.18 * x + 0.085 * sin(11 * x + i) + 0.021 * cos(27 * x - 11 * z)
+  const q = (z - mid) * 1.67
+  const p = x + 0.087 * sin(q * 3.2 + i)
+  // Underlying rock with a shelf, saddles, headwalls and eroded gullies.
+  const t =
+    1 -
+    p * p * 1.41 -
+    q * q +
+    0.13 * sin(14 * x + 6 * z + 5 * i) +
+    0.074 * cos(25 * z - 12 * x) +
+    0.047 * cos(39 * x + 28 * z + i)
+  const shelf = Math.min(t, (0.995 - Math.abs(x)) * 4, (0.995 - Math.abs(z)) * 4)
+  const f =
+    0.68 +
+    0.22 * cos(x * 9 + i * 2.4) +
+    0.1 * cos(x * 18 - 8 * z) +
+    0.084 * sin(21 * z + 6 * x) +
+    0.039 * cos(41 * z + 23 * x)
+  return shelf > 0 ? Math.max(0.03, f) * hills[i][3] * shelf ** 1.32 - 0.87 : Math.max(-2, shelf * 6 - 0.87)
+}
+export const west = [
+  [-152, -87],
+  [-157, -148],
+  [-137, -193],
+  [-121, -209],
+  [-63, -214],
+  [-21, -210],
+  [8, -205],
+  [19, -176],
+  [12, -148],
+  [14, -118],
+  [15, -88],
+  [13, -63],
+  [16, -49],
+  [12, -21],
+  [14, 8],
+  [16, 30],
+  [14, 46],
+  [7, 54],
+  [-39, 54],
+  [-51, 51],
+  [-85, 54],
+  [-115, 53],
+  [-130, 49],
+  [-137, 23],
+  [-135, -17],
+  [-142, -58],
+]
+export const airIsland = [
+  [170, -105],
+  [181, -122],
+  [210, -126],
+  [242, -137],
+  [413, -137],
+  [428, -120],
+  [428, 101],
+  [409, 119],
+  [247, 119],
+  [225, 107],
+  [191, 101],
+  [170, 76],
+].map(([x, z]) => [x + airportShift, z])
+export const east = [
+  [54, -83],
+  [55, -109],
+  [60, -146],
+  [79, -190],
+  [94, -215],
+  [116, -216],
+  [161, -192],
+  [173, -171],
+  [165, -130],
+  [152, -105],
+  [138, -88],
+  [150, -54],
+  [149, -10],
+  [145, 44],
+  [150, 67],
+  [142, 82],
+  [108, 85],
+  [80, 81],
+  [63, 80],
+  [55, 64],
+  [55, 45],
+  [44, 42],
+  [42, 39],
+  [42, 19],
+  [46, 17],
+  [53, 14],
+  [58, -18],
+  [54, -37],
+  [51, -49],
+  [42, -51],
+  [42, -73],
+  [47, -76],
+]
+export const xs = [-120, -90, -60, -30, 0, 69, 99, 129],
+  zs = [-76, -46, -16, 14, 44, 74, -106, -136, -166, -196]
+export type Node = Junction & { next: number[]; drives: number[] }
+export type Edge = Path & { a: Node; b: Node; bridge: boolean; walkOnly: boolean }
+export const nodes: Node[] = [],
+  edges: Edge[] = []
+for (let z of zs)
+  for (let x of xs)
+    if (!(
+      (z === 74 && (x <= 0 || x === 129)) ||
+      (z === -196 && x > 0) ||
+      (z === -136 && x < 0 && x > -120) ||
+      ((z === -166 || z === -106) && x === -60)
+    ))
+      nodes.push({ x, z, ...layout(x, z), id: nodes.length, next: [], drives: [] })
+for (const z of [-46, -16, 14])
+  nodes.push({ x: 183, z, ...layout(183, z), id: nodes.length, next: [], drives: [] })
+const byKey = new Map<number, Edge>()
+export const between = (a: Node, b: Node) => byKey.get(a.id * 1024 + b.id)!
+export const len = (a: Node, b: Node) => between(a, b)?.span ?? expressLen(a, b)
+export function sample(a: Node, b: Node, d: number, side = 0) {
+  const e = between(a, b)
+  return sampleAt(e, d, side, e.a !== a)
+}
+const connections: { a: Node; b: Node; bridge: boolean }[] = []
+const promenades = new Set([
+  '-90,14,S',
+  '-30,-76,S',
+  '-120,-46,E',
+  '99,-46,S',
+  '99,-16,E',
+  '69,-106,E',
+  '129,-136,S',
+])
+for (const a of nodes)
+  for (const b of nodes) {
+    const bridge =
+      moon(a, b) ||
+      (a.x === 0 && b.x === 69 && a.z === b.z && (a.z === -46 || a.z === 14 || a.z === -136)) ||
+      (a.x === 129 && b.x === 183 && a.z === b.z && (a.z === -46 || a.z === 14))
+    if (
+      (through(a, b) && (b.x > a.x || b.z > a.z)) ||
+      (b.x === a.x && b.z === a.z + 30) ||
+      (b.z === a.z && b.x === a.x + 30) ||
+      bridge ||
+      cape(a, b)
+    ) {
+      a.next.push(b.id)
+      b.next.push(a.id)
+      connections.push({ a, b, bridge })
+    }
+  }
+const valley = valleyGrid()
+for (const coord of valley.coords) nodes.push({ ...coord, id: nodes.length, next: [], drives: [] })
+for (const [x, z, X, Z, bridge] of valley.paths) {
+  const a = nodes.find((n) => n.x === x && n.z === z)!,
+    b = nodes.find((n) => n.x === X && n.z === Z)!
+  a.next.push(b.id)
+  b.next.push(a.id)
+  connections.push({ a, b, bridge: !!bridge })
+}
+for (const n of nodes) {
+  if (n.rotary || n.next.length !== 2 || n.x === 183) continue
+  const [a, b] = n.next.map((i) => nodes[i])
+  if (eastWest(n, a) !== eastWest(n, b)) n.fillet = fillet(n, a, b)
+}
+for (const { a, b, bridge } of connections) {
+  const walkOnly = promenades.has([a.x, a.z, b.x === a.x ? 'S' : 'E'].join(','))
+  const e = { a, b, ...trace(a, b, bridge), bridge, walkOnly }
+  edges.push(e)
+  byKey.set(a.id * 1024 + b.id, e)
+  byKey.set(b.id * 1024 + a.id, e)
+}
+// Only traffic takes the expressway. Sidewalks use the parallel neighbourhood streets.
+for (const a of nodes) {
+  a.drives = a.next.filter((id) => !between(a, nodes[id]).walkOnly)
+  if (arm(a) >= 0) a.drives.push(nodes.find((b) => isSlip(a, b))!.id)
+}
+export const hub = (p: Point) => nodes.reduce((a, b) => (dist(a.center, p) < dist(b.center, p) ? a : b))
+export function segmentDist(p: Point, a: Node, b: Node) {
+  const e = between(a, b)
+  if (!near(p, e, 45))
+    return Math.hypot(Math.max(e.minX - p.x, 0, p.x - e.maxX), Math.max(e.minZ - p.z, 0, p.z - e.maxZ))
+  return nearest(p, e).gap
+}
+const bridges = edges.filter((e) => e.bridge)
+export const onBridge = (p: Point) => bridges.some((e) => near(p, e, 4.4) && nearest(p, e).gap < 4.4)
+export function highway(x: number, z: number) {
+  const p = { x, z }
+  for (const e of bridges) {
+    if (!near(p, e, 5.4)) continue
+    const q = nearest(p, e)
+    if (q.gap < 5.4) return q.y
+  }
+  return 0
+}
+// Keep one common classification for the street furniture and the traffic rules.
+// The river bridges, four expressway arms and five arterial crossings retain lights.
+const controlled = new Set(
+  nodes
+    .filter(
+      (n) =>
+        arm(n) >= 0 ||
+        (n.x === -60 && (n.z === -46 || n.z === 14)) ||
+        (n.x === 99 && (n.z === -76 || n.z === 44)) ||
+        (n.x === -30 && n.z === -16),
+    )
+    .map((n) => n.id),
+)
+for (const e of edges)
+  if (e.bridge && e.a.x === 0) {
+    controlled.add(e.a.id)
+    controlled.add(e.b.id)
+  }
+export const signalized = (n: Node) => controlled.has(n.id)
+// A T-junction gives the continuous road priority. On a four-way crossing,
+// the waterside avenues and the two central boulevards take precedence.
+const mainEW = nodes.map((n) => {
+  if (n.drives.length === 3) return n.drives.filter((i) => eastWest(n, nodes[i])).length === 2
+  return n.z === -136 || n.z === -46 || n.z === 14 || ![-60, -30, 99].includes(n.x)
+})
+export function yieldsToMain(n: Node, from: Node) {
+  return !n.rotary && n.drives.length > 2 && !signalized(n) && eastWest(n, from) !== mainEW[n.id]
+}
+export const phase = (n: Node, t: number) => mod(t + n.id * 2.1, 26)
+export function green(n: Node, t: number, horizontal: boolean) {
+  if (!signalized(n)) return true
+  const f = phase(n, t)
+  return horizontal ? f < 8 : f >= 9 && f < 17
+}
+// Rounded elevated loop. Arc length is the common parameter of rails and carriage bogies.
+const rx = 19,
+  ww = 358,
+  hh = 109,
+  arc = rx * pi * 0.5
+export const length = 2 * (ww + hh) + 4 * arc
+export function rail(d: number) {
+  let l = mod(d, length)
+  for (let i = 0; i < 4; i++) {
+    const a = -pi * 0.5 * i
+    const x = [-113, 264, 245, -132][i],
+      z = [60, 41, -87, -68][i],
+      side = i % 2 ? hh : ww
+    if (l <= side) return { x: x + cos(a) * l, z: z + sin(a) * l, a: -a }
+    l -= side
+    if (l <= arc) {
+      const u = l / rx
+      return {
+        x: x + cos(a) * (side + rx * sin(u)) + sin(a) * rx * (1 - cos(u)),
+        z: z + sin(a) * (side + rx * sin(u)) - cos(a) * rx * (1 - cos(u)),
+        a: u - a,
+      }
+    }
+    l -= arc
+  }
+  return { x: -113, z: 60, a: 0 }
+}
+export const stations = [
+  { d: 38, name: '晴屿中央站' },
+  { d: 197, name: '珊瑚湾站' },
+  { d: ww + arc + 57, name: '湾区空港站' },
+]
+export const inside = (p: Point, poly: number[][]) => {
+  let hit = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [x, y] = poly[i],
+      [X, Y] = poly[j]
+    if (y > p.z != Y > p.z && p.x < ((X - x) * (p.z - y)) / (Y - y) + x) hit = !hit
+  }
+  return hit
+}

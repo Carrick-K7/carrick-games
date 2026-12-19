@@ -1,0 +1,300 @@
+// Original external cosmetic meshes for the Carrick hand rig. All geometry
+// is in the artist's arbitrary local space. No cutaways or internal parts.
+import {Sculpt,TAU,cos,sin} from './mesh.mjs'
+const metal=0x3a4249,dark=0x1c252e,black=0x12191f,lip=0x778188,pale=0xabb8be,
+ brass=0xcd9b5e,clay=0x9b805d,honey=0xf2ba48,green=0x626744,mid=0x51595c
+const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case']
+export function accessories(){
+ return keys.flatMap(key=>[build(key,1),build(key,2)])
+}
+function build(key,l){
+ const g=new Sculpt('addon_'+key+'_'+l,l),fine=l===2,N=fine?28:14
+ const sides=[-1,1],use=(c,m='blued')=>g.use(m,c,([x,y,z])=>[(z+.17*x)*.006,(y+x*.37)*.007])
+ const box=(c,x,y,z,w,h,d,r=1,a=0,m)=>use(c,m).box(x,y,z,w,h,d,r,[a,0,0])
+ const wire=(c,path,r,n=N,m)=>use(c,m).tube(path,r,n)
+ const disk=(c,x,y,z,r,h,axis=2,n=N,m)=>{
+  const a=[x,y,z],b=a.slice();a[axis]-=h/2;b[axis]+=h/2
+  wire(c,[a,b],r,n,m)
+ }
+ const bolt=(x,y,z,r=3)=>{
+  disk(black,x,y,z,r+1,2,0,10)
+  disk(lip,x+Math.sign(x),y,z,r,2,0,10)
+  if(fine)disk(dark,x+Math.sign(x)*2,y,z,r*.6,1,0,6)
+ }
+ const panel=(c,points,w,x=0,b=1,m)=>use(c,m).panel(0,x,w,points,b)
+ // A hollow bevelled housing. Both faces stay open in the gameplay model.
+ function window(y,z,rx,ry,wall,depth,power,c){
+  const p=[],t=[],light=[],count=fine?44:24,exp=x=>Math.sign(x)*Math.abs(x)**power
+  const rows=[[0,0,1],[0,depth-1,1],[1,depth,1.24],[wall-1,depth,1.1],[wall,depth-1,.63],[wall,0,.68],[0,0,.85]]
+  for(const [inset,f,bright] of rows)for(let j=0;j<count;j++){
+   const a=j*TAU/count
+   p.push([(rx-inset)*exp(cos(a)),y+(ry-inset)*exp(sin(a)),z+f-depth/2])
+   light.push(bright)
+  }
+  for(let i=0;i<rows.length-1;i++)for(let j=0;j<count;j++){
+   const a=i*count+j,b=i*count+(j+1)%count
+   t.push([a,b,a+count],[b,b+count,a+count])
+  }
+  use(c).poly(p,t,null,light)
+ }
+ function plate(length,width=33){
+  box(dark,0,1,0,width,11,length,2)
+  for(const s of sides){
+   box(metal,s*(width/2-1),4,0,6,8,length-4)
+   for(const z of [-.31,.31])bolt(s*(width/2+2),3,length*z)
+  }
+  if(fine)for(let i=-3;i<=3;i++)box(mid,0,7,i*length/8,width+2,3,6,0)
+ }
+ const stripe=(x,y,z,w,c=brass)=>{if(fine)for(let j=0;j<3;j++)box(c,x,y,z+j*3,1,w,1.5,.2,.29)}
+ function cap(x,y,z,r,axis){
+  const s=axis===0?Math.sign(x):1
+  disk(dark,x,y,z,r,11,axis)
+  disk(mid,x+(axis?0:s*5),y+(axis?5:0),z,r+1,4,axis)
+  disk(black,x+(axis?0:s*7),y+(axis?7:0),z,r-2,1,axis)
+  if(fine)for(let j=0;j<16;j++){
+   const a=j*TAU/16,X=axis?cos(a)*r:0,Y=axis?0:cos(a)*r
+   box(lip,x+X,y+Y,z+sin(a)*r,axis?1:6,axis?6:1,1,0)
+  }
+ }
+ if(key==='micro'){
+  plate(84)
+  box(metal,0,15,0,31,19,49,3)
+  window(42,0,27,27,5,71,1,dark)
+  for(const s of sides)window(42,s*32,28,28,6.2,9,1,mid)
+  window(42,37,26,26,3,2,1,lip)
+  cap(0,71,-4,9,1);cap(-29,42,-4,13,0);cap(28,42,-4,9,0)
+  for(const s of sides)stripe(s*16,14,3,5,honey)
+ }else if(key==='holo'||key==='reflex'){
+  const mini=key==='reflex',H=mini?30:47,R=mini?19:32,B=mini?16:27,Z=mini?-13:-16
+  plate(mini?47:93,mini?32:49)
+  box(metal,0,mini?9:14,0,mini?37:55,mini?11:20,mini?43:87,4)
+  window(H,Z,R,B,mini?3:5,mini?10:31,.53,dark)
+  window(H,Z+(mini?4:14),R+.6,B+.6,mini?2.3:3,3,.53,mid)
+  if(!mini){
+   box(black,0,19,17,46,16,42,3)
+   for(const s of sides){
+    box(clay,s*30,37,Z,5,44,34,2)
+    bolt(s*33,23,Z)
+    disk(black,s*28,12,20,6,4,0,14);stripe(s*28,14,-24,6)
+   }
+   box(clay,0,74,Z,48,4,33)
+  }else for(const s of sides){bolt(s*18,11,-7,2);stripe(s*19,10,4,4)}
+ }else if(key==='enclosed'){
+  plate(45,31)
+  box(metal,0,11,0,38,14,44,3)
+  window(32,0,20,17,3.4,40,.46,dark)
+  for(const s of sides){
+   window(32,s*19,20.6,17.6,3.5,3.6,.46,mid)
+   box(metal,s*19,27,0,4,21,35,2)
+   bolt(s*20,11,-9,2)
+  }
+  for(const z of [-8,7]){
+   disk(black,-22,28,z,5,3,0,12);box(lip,-24,28,z,1,1,6,0)
+  }
+  box(lip,-24,28,7,1,6,1,0)
+  box(black,0,49,0,24,2,26,1)
+  box(0x395056,0,50,0,19,1,22,0,0,'coating')
+  if(fine)for(let i=-2;i<=2;i++)box(mid,i*3.6,50.6,0,.4,.3,21,0)
+ }else if(key==='compact'){
+  plate(70,35)
+  panel(metal,[[-32,7],[-27,22],[15,27],[29,8]],30)
+  wire(dark,[-56,-52,-34,-28,-12,24,29,48,51].map(z=>[0,45,z]),[21,23,23,19,19,23,25,25,24])
+  for(const [z,r,d] of [[-51,24,8],[-32,23,5],[19,24,5],[36,26,14],[49,25,4]]){
+   disk(metal,0,45,z,r,d)
+   disk(lip,0,45,z+d/2,r+.15,1)
+  }
+  for(const s of sides){
+   disk(black,0,45,s>0?51:-56,21,3)
+   disk(s>0?0x2b5668:0x613f2e,0,45,s>0?53:-58,18,1,2,N,'coating')
+   bolt(s*15,14,-13,2);stripe(s*15,15,2,6)
+  }
+  cap(0,67,-2,10,1);cap(-23,45,-2,13,0);cap(22,45,-2,8,0)
+  if(fine)for(let i=0;i<28;i++){
+   const a=i*TAU/28
+   disk(i%4?mid:black,26*cos(a),45+26*sin(a),36,1,11,2,6)
+  }
+ }else if(key==='prism'||key==='precision'||key==='variable'){
+  const short=key==='prism',big=key==='variable',H=short?48:big?52:49
+  const A=short?-82:big?-215:-181,B=short?67:big?142:117
+  const r=short?24:big?35:29
+  plate(short?95:178)
+  wire(dark,[A,A+4,A+(short?24:52),A+(short?45:90),B-76,B-54,B-5,B].map(z=>[0,H,z]),
+   [r-2,r,r,17,17,25,25,23])
+  for(const s of sides){
+   box(mid,0,22,s*(short?27:59),32,35,23,3)
+   disk(metal,0,H,s*(short?27:59),22,23)
+   for(const j of sides)bolt(j*17,17,s*(short?27:59))
+  }
+  for(const [z,size] of [[A+6,r+1],[A+19,r+1],[B-8,26],[B-34,27],[-4,22]]){
+   disk(metal,0,H,z,size,9)
+   disk(z===B-34?brass:lip,0,H,z+3,size+.4,1.6)
+  }
+  cap(0,H+26,0,short?10:16,1)
+  for(const s of sides)cap(s*25,H,0,short?9:13,0)
+  if(fine)for(let j=0;j<32;j++){
+   let a=j*TAU/32
+   disk(j%4?mid:dark,26*cos(a),H+26*sin(a),B-33,1.2,14,2,6)
+  }
+  disk(black,0,H,B,23,6)
+  disk(0x24576b,0,H,B+3.4,19,1.7,2,N,'coating')
+  disk(0x284d55,0,H,A-1,r-4,2.5,2,N,'coating')
+  if(short)wire(0xb7361f,[[0,H+23,-73],[0,H+28,-51],[0,H+22,-12]],2.6,9,'edge')
+ }else if(['pbs','can','shortCan','brake','comp','flash'].includes(key)){
+  const L={pbs:167,can:185,shortCan:137,brake:89,comp:51,flash:78}[key],r={pbs:22,can:24,shortCan:17,brake:20,comp:17,flash:23}[key]
+  const isCan=L>100
+  disk(dark,0,0,0,r-2,18);disk(mid,0,0,-9,r,8)
+  wire(key==='can'?0x6f6452:metal,[[0,0,-L],[0,0,5]],[r-2,r-1])
+  for(const z of [-L+5,-L+14,-28,-17])disk(dark,0,0,z,r,5)
+  disk(lip,0,0,-L,r-2,2);disk(black,0,0,-L-1.3,r*.65,1.2)
+  if(isCan){
+   for(let j=0;j<(key==='pbs'?8:3);j++)disk(key==='pbs'?mid:dark,0,0,-35-j*9,r+1,4)
+   for(const s of sides)stripe(r*s,0,-L+27,9,clay)
+   if(fine)for(let j=0;j<24;j++){
+    const a=j*TAU/24;disk(lip,r*cos(a),r*sin(a),-19,1,14,2,5)
+   }
+  }else{
+   for(const s of sides)for(let j=0;j<(key==='comp'?2:3);j++){
+    const z=-L+12+j*(L-18)/3
+    box(black,s*(r-1.3),0,z,3.5,r*1.13,L*.14,1.5,key==='brake'?.26:0)
+    box(black,0,r-1.3,z,r,2.6,L*.15)
+   }
+   if(key==='flash')for(let j=0;j<3;j++){
+    const a=j*TAU/3
+    disk(metal,16*cos(a),16*sin(a),-L+14,7,43,2,8)
+   }
+  }
+ }else if(key==='grip'){
+  box(metal,0,-4,0,37,12,125,2)
+  panel(dark,[[-5,-62],[-48,-50],[-58,-32],[-57,-18],[-21,44],[-33,47],[-25,65],[-6,59]],34,0,2,'rubber')
+  for(const s of sides){
+   panel(mid,[[-13,-40],[-40,-34],[-18,9]],4,17*s)
+   for(const z of [-42,44])bolt(18*s,-10,z)
+  }
+  for(let i=0;i<7;i++)box(metal,0,-54+5*i,-21+i*9,37,4,5,1,-.46)
+ }else if(key==='pod'){
+  box(metal,0,-8,0,44,26,59,4)
+  wire(dark,[[-38,-19,0],[38,-19,0]],11)
+  for(const s of sides){
+   bolt(s*39,-19,0,7)
+   g.joint(s>0?'R':'L')
+   const P=(y,x=30)=>[s*x,y-19,0]
+   wire(metal,[P(0),P(-65),P(-87),P(-153)],[10,11,9,7])
+   for(const y of [-12,-53,-75,-103,-140])disk(y===-103?lip:dark,...P(y),11,6,1)
+   box(black,...P(-158),27,21,37,7,0,'rubber')
+   wire(lip,[P(0,21),P(-65,17)],2,8)
+   if(fine)for(let j=0;j<11;j++)disk(dark,...P(-9-j*3.7,20),4,2,1,8)
+  }
+ }else if(key==='wrap'){
+  for(const s of sides){
+   box(black,27*s,0,0,7,88,54,3,-.31,'rubber')
+   for(let j=0;j<7;j++)box(metal,s*31,32-j*10,-10+j*3,3,3,44,1,.1,'rubber')
+   bolt(s*31,-34,10)
+  }
+  for(const y of [-30,0,30])box(black,0,y,-25-y*.34,55,14,14,5,-.31,'rubber')
+ }else if(key==='beam'||key==='miniBeam'){
+  const small=key==='miniBeam',c=small?metal:clay,L=small?54:94,R=small?13:19
+  box(dark,small?0:16,small?14:0,0,small?24:17,small?14:23,L*.77,3)
+  box(c,0,0,0,R*2,small?28:35,L,6)
+  for(const s of sides){
+   disk(dark,s*R*.48,1,-L*.5,small?6:9,21)
+   disk(s<0?0x38ee96:0x236486,s*R*.48,1,-L*.5-11,small?4:6,2,2,16,'edge')
+   bolt(-R,0,s*L*.33,2)
+  }
+  box(black,-R,0,0,3,16,26)
+  box(honey,-R-2,3,0,1,7,21,0)
+  if(fine)for(let i=0;i<3;i++)box(pale,-R-2,-3-i*2,0,1,1,20-i*3,0)
+  if(!small){cap(0,20,9,10,1);disk(dark,0,18,-18,8,3,1)}
+  g.joint('lit');disk(0x25e895,0,0,L*.5,3.1,2,2,12,'edge')
+ }else if(key==='extended'||key==='curve'){
+  const bend=key==='curve'
+  box(dark,0,-25,0,43,64,62,4,0,'rubber')
+  for(let j=0;j<3;j++)for(const s of sides)box(mid,22*s,-24,-19+j*19,2,44,5)
+  box(metal,0,-55,0,48,13,68,3)
+  box(black,0,-61,0,48,5,67,2)
+  if(bend)for(let j=0;j<3;j++)box(mid,0,-j*5,0,46,2,65)
+  for(const s of sides)stripe(s*24,-54,-6,7,brass)
+ }else if(key==='drum'){
+  box(metal,0,82,0,42,53,50,3)
+  disk(0x505443,0,0,0,89,104,0,fine?48:24)
+  for(const s of sides){
+   for(const [x,r,c] of [[49,91,dark],[54,85,mid],[56,78,0x393e37],[58,58,metal],[61,16,dark]])disk(c,s*x,0,0,r,5,0,fine?48:24)
+   for(let j=0;j<10;j++){
+    const a=j*TAU/10
+    wire(mid,[[60*s,24*cos(a),24*sin(a)],[59*s,72*cos(a),72*sin(a)]],3,8)
+   }
+   bolt(64*s,0,0,8)
+  }
+ }else if(key==='belt'){
+  box(green,0,0,0,129,178,125,8,0,'shellac')
+  for(const z of [-47,48])box(metal,0,0,z,134,181,13,4)
+  for(const s of sides){
+   for(let j=0;j<5;j++)box(0x828066,64*s,-57+26*j,0,6,10,75,2)
+   box(dark,65*s,49,0,9,38,54,3);box(clay,70*s,48,0,4,16,28)
+  }
+ }else if(key==='loops'||key==='pouch'){
+  box(0x584132,0,0,0,58,83,131,6,0,'shellac')
+  for(const s of sides){
+   box(0x826142,s*29,0,0,6,75,132,2,0,'shellac')
+   if(key==='loops'){
+    for(let i=0;i<6;i++){
+     const z=-50+i*20
+     wire(brass,[[38*s,-32,z],[38*s,16,z],[38*s,24,z],[38*s,38,z]],[7,7,4,1],12,'edge')
+     box(0x73563e,s*39,-3,z,19,38,18,6,0,'shellac')
+     disk(honey,s*38,-33,z,8,3,1,12,'edge')
+    }
+   }else{
+    box(green,40*s,-3,0,23,65,108,5,0,'shellac')
+    box(0x838464,48*s,17,0,15,35,111,4,0,'shellac')
+    for(const z of [-31,31]){box(0x4a493b,56*s,1,z,4,33,18);bolt(s*59,-9,z,4)}
+   }
+  }
+ }else if(key==='chargerCase'){
+  box(0x55321e,0,0,0,16,53,51,4,0,'shellac')
+  box(0x895432,-6,11,0,12,28,54,4,0,'shellac')
+  box(0x906040,-11,-4,1,5,28,12,2,0,'shellac')
+  disk(brass,-14,-10,1,3.6,1,0,12,'edge')
+  if(fine)for(const s of sides)for(let j=-4;j<5;j++)box(clay,-12,j*2.6+11,23*s,1,1.35,1,.12)
+ }else if(key==='case'){
+  wire(0xb48746,[[0,0,-20],[0,0,-15],[0,0,-12],[0,0,16]],[4.55,4.55,5.6,5.9],10,'edge')
+  disk(0x24190d,0,0,-20.25,3.78,.65,2,10)
+  disk(0x6c4825,0,0,17,4.67,2.6,2,10,'edge')
+  disk(0xd0a16a,0,0,19,6,2,2,10,'edge')
+  disk(0x7a562e,0,0,20,2.35,1,2,8)
+ }else if(key==='cartridge'||key==='link'){
+  wire(0xd7904b,[[0,0,-37],[0,0,-32],[0,0,-21],[0,0,-14]],[.6,2.7,4,4],12,'edge')
+  wire(0xe8b567,[[0,0,-19],[0,0,-13],[0,0,-10],[0,0,24]],[4.4,4.4,5.9,6.2],12,'edge')
+  disk(0x935928,0,0,25,5,3,2,12,'edge');disk(brass,0,0,27.2,6.4,2,2,12,'edge')
+  disk(0x9c633c,0,0,28.5,2.5,.8,2,10,'edge')
+  if(key==='link'){
+   disk(metal,0,0,7,7.1,15,2,10);box(lip,7,0,7,7,4,13,1)
+   for(const z of [-2,16])disk(mid,0,0,z,7.25,2,2,10)
+  }
+ }else if(key==='strip'){
+  box(mid,0,0,30,13,69,3,1)
+  for(const s of sides)box(lip,6*s,0,28,2.5,69,6,1)
+  for(let j=-2;j<=2;j++)disk(dark,0,13*j,32,2.55,1,2,9)
+ }else if(key==='enbloc'){
+  box(0x566065,0,0,30,29,55,3,1)
+  for(const s of sides){
+   box(metal,14*s,0,15,3,55,32,1)
+   for(const z of [5,24])box(mid,16*s,0,z,2,50,3,1)
+   box(lip,14*s,0,29,4,55,4,1)
+   for(const y of [-23,23])box(mid,11*s,y,13,5,3,27,1)
+  }
+ }else if(key==='pull'){
+  box(metal,0,0,0,44,22,59,3)
+  wire(dark,[[0,0,-20],[0,-19,-24],[0,-31,-15],[0,-32,15],[0,-19,24],[0,0,20]],6,10,'rubber')
+ }else if(key==='pad'){
+  box(black,0,0,0,62,122,29,9,0,'rubber')
+  box(mid,0,0,-10,63,117,5,2)
+  box(dark,0,0,12,60,118,14,6,0,'rubber')
+  for(let i=0;i<9;i++)box(metal,0,-47+i*12,18,53,5,4,1,0,'rubber')
+  for(const s of sides)for(const y of [-39,38])bolt(s*31,y,0,3)
+ }
+ for(const p of g.parts.values()){
+  for(let j=0;j<p.v.length;j+=11)for(let i=0;i<3;i++)p.v[j+i]*=.001
+  for(let j=0;j<p.pieces.length;j+=8)for(let i=0;i<4;i++)p.pieces[j+i]*=.001
+ }
+ g.radius=.029
+ return g
+}

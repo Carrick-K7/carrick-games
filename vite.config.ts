@@ -1,16 +1,15 @@
 import { defineConfig } from 'vitest/config';
-import { resolve } from 'node:path';
-import { gameCatalogPlugin } from './scripts/vite-catalog.mjs';
+import { ids, workspacePath } from './scripts/targets.mjs';
 
-const root = import.meta.dirname;
+const selected = process.env.CG_APPS?.split(',') ?? ids;
 export default defineConfig({
-  root: resolve(root, 'apps/shell'),
-  publicDir: resolve(root, 'apps/shell/public'),
-  plugins: [gameCatalogPlugin()],
-  server: { fs: { allow: [root] } },
-  build: { outDir: resolve(root, 'dist'), manifest: true, sourcemap: false },
   test: {
-    root,
-    include: ['tests/unit/**/*.test.ts', 'apps/shell/**/*.test.ts', 'games/*/**/*.test.ts', 'packages/*/**/*.test.ts'],
+    include: [
+      ...selected.map((id: string) => workspacePath(id) + '/tests/**/*.test.ts'),
+      'packages/*/tests/**/*.test.ts',
+      'tests/unit/controlGuide.test.ts',
+      'tests/unit/viewport-contract.test.ts',
+      'tests/unit/workspace-boundaries.test.ts',
+    ],
   },
 });

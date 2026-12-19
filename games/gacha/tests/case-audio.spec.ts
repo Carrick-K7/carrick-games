@@ -30,7 +30,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       page.on('pageerror', (error) => errors.push(String(error)));
       const audio = recordAudioRequests(page);
 
-      await page.goto('/#/gacha');
+      await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       // A trusted gesture lets the game open its audio context and fetch the kit.
@@ -58,7 +58,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
 
     test('ships decodable, non-silent recordings', async ({ page }) => {
       const audio = recordAudioRequests(page);
-      await page.goto('/#/gacha');
+      await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await canvas.click({ position: { x: 20, y: 20 } });
       await expect.poll(() => audio.size, { timeout: 20000 }).toBeGreaterThan(15);
@@ -94,7 +94,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       await page.route('**/audio/*.wav', (route) => route.abort());
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(String(error)));
-      await page.goto('/#/gacha');
+      await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       await canvas.click({ position: { x: 20, y: 20 } });

@@ -1,0 +1,313 @@
+import {fallState} from './fallen.js?v=2.7.0'
+import {media} from './resources.js?v=2.7.0'
+import {deckAt} from './layout.js?v=2.7.0'
+import {characterPose,hanging} from './motion.js?v=2.7.0'
+import {mannequin} from './skin.js?v=2.7.0'
+export {characterPose}
+import * as T from './vendor/three.module.js';
+import {texImage,texture} from './geo.js?v=2.7.0';
+import {clamp,trace} from './world.js?v=2.7.0';
+const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
+export function unpack(raw){
+ const view=new DataView(raw);
+ const size=view.getUint32(0,true);
+ let offset=4+size;
+ const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size))),out={};
+ for(const [name,part,material,count,n,cl] of meta){
+  const tile=/^(AK|MN)_/.test(material)?16384:4096
+  const g=new T.BufferGeometry(),pos=new Float32Array(count*3),uv=new Float32Array(count*2),norm=new Float32Array(count*3),color=new Float32Array(count*3);
+  for(let i=0;i<count;i++,offset+=16){
+   for(let j=0;j<3;j++){
+    pos[i*3+j]=view.getInt16(offset+j*2,true)/8192;
+    norm[i*3+j]=view.getInt8(offset+6+j)/127;
+    color[i*3+j]=linearColor[view.getUint8(offset+9+j)]
+   }
+   for(let j=0;j<2;j++)uv[i*2+j]=view.getInt16(offset+12+j*2,true)/tile
+  }
+  for(const [key,data,stride] of [['position',pos,3],['normal',norm,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.BufferAttribute(data,stride))
+  g.setIndex(new T.BufferAttribute(new Uint32Array(raw,offset,n),1));offset+=n*4
+  g.userData.chunks=new Float32Array(raw,offset,cl);offset+=cl*4;g.userData.forge=true;
+  if(name.startsWith('kestrel')){
+   for(let i=0;i<pos.length;i++)pos[i]*=4;
+   for(let i=0;i<cl;i+=8)for(let j=0;j<4;j++)g.userData.chunks[i+j]*=4
+  }
+  (out[name]??=[]).push({part,material,g})
+ }
+ if(offset!==raw.byteLength)throw Error('Incomplete mesh archive');
+ return out
+}
+export async function fetchModels(pack,signal){
+ const response=await fetch(media(pack+'.bin'),{signal});
+ if(!response.ok)throw Error('Model unavailable: '+pack)
+ let buffer=await response.arrayBuffer();
+ if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ return unpack(buffer)
+}
+export function dress(m,art){
+ const create=(name,map,roughness=.75,metalness=0,detail=0,color=0xffffff)=>{
+  const params={vertexColors:true,roughness,metalness,color};
+  if(map){
+   params.map=texImage(art[map]);
+   if(detail){params.bumpMap=params.map;params.bumpScale=detail}
+  }
+  const obj=m[name]=new T.MeshStandardMaterial(params);obj.name=name;
+  obj.userData.hd=map==='operator'||map==='recovery'||map==='airframe';return obj
+ }
+ create('uniform','operator',.83,0,.045)
+ create('rescue','recovery',.6,.09,.046,0xa4a486)
+ create('airframe','airframe',.51,.23,.042)
+ create('airGlass','airframe',.24,.31,0,0x9da2a8)
+ create('cloth','ripstop',.88,0,.09)
+ const twill=texture(512,512,(c,w,h)=>{
+  const image=c.createImageData(w,h),buf=image.data
+  let rng=4816
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const j=(y*w+x)*4
+   rng=(Math.imul(rng,1664525)+1013904223)>>>0
+   const jitter=(rng>>>24)/255
+   const i=116+Math.sin((y+x)*Math.PI*.25)*10+Math.sin(y*Math.PI*.5)*6+(jitter-.5)*22-
+      Math.max(0,Math.cos(x*Math.PI/16))**26*8+4*Math.sin(y*Math.PI/64)
+   buf[j]=i;buf[j+1]=i*.963;buf[j+2]=i*.87;buf[j+3]=255
+  }
+  c.putImageData(image,0,0)
+ })
+ twill.wrapS=twill.wrapT=T.RepeatWrapping;twill.anisotropy=4
+ const weave=create('weave',null,.95,0,0,0xb0b3af)
+ weave.bumpMap=weave.map=twill;weave.bumpScale=.022
+ create('rubber',null,.78)
+ create('soft','hide',.64,.03,.08)
+ create('metal','oxide',.45,.48,.048)
+ create('silver','alloy',.52,.43,.028)
+ const walnut=create('walnut',art.grain?'grain':null,.48,.017,.012)
+ walnut.userData.long=true
+ const burnish=create('blued',art.patina?'patina':null,.348,.59,.011)
+ burnish.userData.long=true
+ const lacquer=create('shellac',art.patina?'patina':null,.56,.08,.014)
+ lacquer.userData.long=true
+ create('edge',null,.34,.64)
+ const crystal=create('coating',null,.133,.65)
+ crystal.userData.sky=art.sky;crystal.envMapIntensity=1.86
+ burnish.envMapIntensity=1.22;walnut.envMapIntensity=.89
+ create('glass',null,.19,.48)
+ create('visor',null,.115,.81);m.visor.envMapIntensity=2.1;m.visor.userData.sky=art.sky
+ create('unit',null,.56,.09)
+ create('lume',null,.28,.2);m.lume.emissive.set(0x40b6d6);m.lume.emissiveIntensity=.97;
+ create('painted',null,.56,.18)
+ m.assets=art.meshes;
+ for(const [prefix,tag] of [['AK_','ak47'],['MN_','mosin']]){
+  const base=art[tag+'-base']
+  if(!base)continue
+  const atlas=texImage(base);atlas.anisotropy=8
+  for(const part of m.assets[prefix==='AK_'?'gear0_1':'gear5_1']||[]){
+   const name=part.material
+   if(!name.startsWith(prefix)||m[name])continue
+   const wood=name.includes('_Wood_'),dark=name.endsWith('_Dark')||name.endsWith('Gap')
+   const polished=name.endsWith('Bright')||name.endsWith('Brass')||name.endsWith('Copper')
+   const metal=!wood&&!dark
+   const mat=m[name]=new T.MeshStandardMaterial({
+    map:atlas,vertexColors:true,metalness:metal?.74:.02,roughness:dark?.76:wood?.41:polished?.328:.46,side:T.DoubleSide
+   })
+   mat.name=name;mat.userData.atlas=tag;mat.userData.finish=wood?'wood':metal?'steel':'dark'
+   mat.envMapIntensity=metal?1.06:.9
+  }
+ }
+ return m
+}
+export function finishProp(m,art,tag){
+ if(!art||!art[tag+'-orm']||!art[tag+'-n'])return
+ const data=key=>{
+  const tex=texImage(art[tag+'-'+key])
+  tex.colorSpace=T.NoColorSpace;tex.anisotropy=4
+  return tex
+ }
+ const orm=data('orm'),normal=data('n')
+ for(const mat of Object.values(m)){
+  if(mat?.userData?.atlas!==tag)continue
+  mat.normalMap=normal;mat.normalScale.setScalar(.88)
+  mat.aoMap=mat.metalnessMap=mat.roughnessMap=orm
+  mat.roughness=mat.metalness=1
+  mat.aoMapIntensity=.5
+  mat.needsUpdate=true
+ }
+}
+export function collect(m,key,rig=false){
+ const root=new T.Group();root.name=key;
+ const parts={};
+ for(const {part,material,g} of m.assets[key]){
+  const mesh=new T.Mesh(g,m[material]);
+  if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
+  const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part
+ }
+ root.userData.parts=parts;return root
+}
+const M=()=>new T.Matrix4();
+const palette=(m,side)=>{
+ let dict={...m}
+ for(const key of ['uniform','cloth','unit']){
+  let mat=dict[key]=m[key].clone();
+  const tint=key==='unit'?(side?0xf85a28:0x63e1d3):(side?0xffc695:0xb3d0c8);
+  mat.color.set(tint)
+  if(key==='unit'){mat.emissive.set(tint);mat.emissiveIntensity=.3}
+ }
+ return dict
+}
+const {sin,cos}=Math;
+export function infantry(world,m,software){
+ const teams=[palette(m,0),palette(m,1)],batches=[];
+ for(let i=0;i<2;i++)for(let l=0;l<2;l++){
+  const parts=m.assets[l===0?'patrol':'recon'+(l-1)].map(({g,part,material})=>{
+   const mesh=new T.InstancedMesh(g,teams[i][material],16);mesh.frustumCulled=false;
+   mesh.count=0;mesh.receiveShadow=true;mesh.userData.soldier=true;world.add(mesh)
+   return {part,mesh}
+  });batches.push(parts)
+ }
+ const pools=Array.from({length:4},()=>[]),used=new Uint8Array(4)
+ function applySkin(team,lod,joints){
+  const k=team*2+lod-2,n=used[k]++
+  let actor=pools[k][n]
+  if(!actor){actor=mannequin(teams[team],'recon'+(lod-1),software);pools[k].push(actor);world.add(actor)}
+  actor.visible=true;actor.updatePose(joints)
+ }
+ // Keep settled models separate from the live 16-player instance buffers.
+ // A still figure is skinned only once. Reuse its meshes after cleanup.
+ const resting=new Map(),freeBodies=Array.from({length:8},()=>[])
+ function borrow(team,lod){
+  const key=team*4+lod,pool=freeBodies[key]
+  if(pool.length)return pool.pop()
+  const skin=lod>=2,m=teams[team]
+  const model=skin?mannequin(m,'recon'+(lod-1),software):collect(m,lod?'recon0':'patrol',true)
+  const materials=new Map(),objects=[]
+  model.traverse(o=>{
+   if(!o.isMesh)return
+   if(!materials.has(o.material)){
+    const mat=o.material.clone()
+    mat.userData={...o.material.userData}
+    // Hash coverage against depth. The front of a fading body still
+    // occludes its back, and nearby cover still occludes the entire body.
+    if(!software)mat.alphaHash=true
+    materials.set(o.material,mat)
+   }
+   o.material=materials.get(o.material)
+   o.castShadow=false;o.receiveShadow=true;o.userData.soldier=true;objects.push(o)
+  })
+  model.name='Fallen';world.add(model)
+  return {model,lod,key,skin,materials:[...materials.values()],objects}
+ }
+ function release(body,entry){
+  entry.model.visible=false;entry.still=null
+  freeBodies[entry.key].push(entry);resting.delete(body)
+ }
+ function drawFallen(r,cam,field,low){
+  const ally=r.watchingAlly,distScale=Math.tan(cam.fov*Math.PI/360)/.65
+  for(const entry of resting.values())entry.seen=false
+  for(const body of r.fallen||[]){
+   if(!body.i&&r.p.hp<=0&&!ally&&r.p.lastDamage===body.born)continue
+   const a=fallState(body,r.time),x=a.x-cam.position.x,z=a.z-cam.position.z,d=Math.hypot(x,z)
+   if(d>118||body.opacity<=0)continue
+   pos.set(a.x,a.y+.86-.63*a.fall,a.z).applyMatrix4(screen)
+   if(d>2.4&&(pos.z< -1||pos.z>=1||Math.abs(pos.x)>1.05+3/d||Math.abs(pos.y)>1.12+3.1/d))continue
+   const rel=d*distScale
+   let entry=resting.get(body)
+   const limit=(d,tier)=>d*((entry?.lod||0)>=tier?1.11:.95)
+   const lod=rel<limit(software?(low?0:3.7):12,3)?3:rel<limit(software?(low?5:8):31,2)?2:rel<limit(software?24:72,1)?1:0
+   if(entry&&entry.lod!==lod){release(body,entry);entry=null}
+   if(!entry){entry=borrow(body.team,lod);resting.set(body,entry)}
+   entry.seen=true;entry.model.visible=true
+   if(!entry.still){
+    const joints=characterPose(a,a.time,a.angle,a.pitch,a.fall,a.step)
+    if(entry.skin)entry.model.updatePose(joints)
+    else for(const [key,o] of Object.entries(entry.model.userData.parts)){
+     o.matrixAutoUpdate=false;o.matrix.copy(joints[key]);o.matrixWorldNeedsUpdate=true
+    }
+    if(field&&d<28)field.person(a,joints,body.opacity)
+    if(a.fall>=1)entry.still=Object.fromEntries(Object.entries(joints).map(([k,v])=>[k,v.clone()]))
+   }else if(field&&d<28)field.person(a,entry.still,body.opacity)
+   if(software)for(const o of entry.objects)o.userData.coverage=body.opacity
+   else for(const mat of entry.materials)mat.opacity=body.opacity
+  }
+  for(const [body,entry] of resting)if(!entry.seen)release(body,entry)
+ }
+ const seen=new WeakMap(),pos=new T.Vector3(),screen=M();
+ return (r,cam,dt=1/60,field,lightweight=false)=>{
+  for(const batch of batches)for(const {mesh} of batch)mesh.count=0;
+  screen.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+  used.fill(0);
+  for(const a of r.units){
+   if(!a.i||a.hp<=0)continue;
+   const d=Math.hypot(cam.position.x-a.x,cam.position.z-a.z);
+   // Avoid putting the inside of a friendly mesh over the player's camera.
+   if((a.team===r.team&&d<.94)||d<.38)continue
+   pos.set(a.x,a.y+1,a.z).applyMatrix4(screen)
+   if(pos.z< -1||pos.z>=1||d>132||Math.abs(pos.x)>1.04+1.8/d||Math.abs(pos.y)>1.12+2.6/d)continue;
+   if(d>10){
+    const start=cam.position,dx=a.x-start.x,dz=a.z-start.z,wx=dz/d*.41,wz=-dx/d*.41;
+    const dy=a.y+1.835-start.y;
+    if(trace(r.boxes,start.x,start.y,start.z,dx,dy,dz,.995)<.995&&
+       trace(r.boxes,start.x,start.y,start.z,dx+wx,dy-.06,dz+wz,.995)<.995&&
+       trace(r.boxes,start.x,start.y,start.z,dx-wx,dy-.06,dz-wz,.995)<.995&&
+       trace(r.boxes,start.x,start.y,start.z,dx,-start.y+.3,dz,.995)<.995)continue
+   }
+   let state=seen.get(a);
+   if(!state||r.time-state.t>.45)state={yaw:a.yaw,move:clamp(a.moving*.71),speed:a.moving,turn:0,moveDir:0,pitch:0,t:r.time,fall:0};
+   state.t=r.time;seen.set(a,state)
+   const gain=1-Math.exp(-dt*14)
+   state.yaw+=Math.atan2(sin(a.yaw-state.yaw),cos(a.yaw-state.yaw))*gain;
+   const diff=Math.atan2(sin(a.yaw-state.yaw),cos(a.yaw-state.yaw))
+   const travel=a.travelYaw-state.yaw+(a.backStep?Math.PI:0)
+   const dir=a.moving>.14?Math.atan2(sin(travel),cos(travel)):0
+   state.turn+=(clamp(diff*1.25,-1,1)-state.turn)*gain
+   state.moveDir+=(clamp(dir||0,-1.52,1.52)-state.moveDir)*gain;
+   state.move+=(clamp(a.moving*1.1)-state.move)*gain;
+   state.speed+=(a.moving-state.speed)*gain;
+   state.i=a.i;state.x=a.x;state.y=a.y;state.z=a.z;state.walk=a.walk;state.target=a.target;state.flash=a.flash;state.phase=a.phase;
+   state.pitch+=(clamp(a.pitch,-.5,.5)-state.pitch)*gain;
+   const elapsed=Math.max(0,r.time-a.lastDamage)
+   state.impact=elapsed<.34?Math.min(1,(elapsed+.012)*42)*Math.exp(-elapsed*12.5)*(a.impactPower||0):0
+   state.impactSide=a.impactSide||0
+   // Estimate the supporting plane locally. Reject the cliff side of a ledge.
+   let sx=0,sz=0
+   if(a.y>.001){
+    const {x,y,z}=a
+    const l=deckAt(x-.2,z,y),r=deckAt(x+.2,z,y),b=deckAt(x,z-.2,y),f=deckAt(x,z+.2,y)
+    if(Math.abs(l-r)<.16&&Math.abs(l-y)<.12)sx=(r-l)*2.5
+    if(Math.abs(b-f)<.16&&Math.abs(b-y)<.12)sz=(f-b)*2.5
+   }
+   state.slopeX=(state.slopeX??sx)*(1-gain)+sx*gain
+   state.slopeZ=(state.slopeZ??sz)*(1-gain)+sz*gain
+   state.duck=a.duck||0
+   state.fall=0;
+   const rel=d*Math.tan(cam.fov*Math.PI/360)/.65;
+   const keep=state.lod??0
+   const limit=(d,tier)=>d*(keep>=tier?1.08:.94)
+   // At low CPU resolutions reserve skinning for the people nearest
+   // the camera. A scope still buys more detail through relative distance.
+   const lod=software&&lightweight
+    ?rel<limit(5.8,2)?2:rel<limit(21,1)?1:0
+    :rel<limit(software?4.45:20,3)?3:rel<limit(software?10.1:45,2)?2:rel<limit(software?27:88,1)?1:0
+   state.lod=lod
+   if(lod>1)hanging(state,dt,a.phase||0,state.move,state.turn,r.time)
+   const joints=characterPose(state,r.time,state.yaw,state.pitch,state.fall,state.move);
+   const head=joints.head.elements
+   a.markerY=head[5]*1.837-head[9]*.026+head[13]
+   if(lod>1)applySkin(a.team,lod,joints)
+   else for(const {part,mesh} of batches[a.team*2+lod])mesh.setMatrixAt(mesh.count++,joints[part])
+   if(field&&d<28)field.person(a,joints)
+  }
+  if(resting.size||r.fallen?.length)drawFallen(r,cam,field,lightweight)
+  for(const batch of batches)for(const {mesh} of batch){mesh.visible=mesh.count>0;mesh.instanceMatrix.needsUpdate=true}
+  for(let k=0;k<4;k++)for(let n=used[k];n<pools[k].length;n++)pools[k][n].visible=false
+
+ }
+}
+
+// A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
+export function environment(renderer,art){
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+ const ctx=canvas.getContext('2d');
+ const ramp=ctx.createLinearGradient(0,0,0,512);
+ ramp.addColorStop(0,'#4a6b8b');ramp.addColorStop(.5,'#babfba');ramp.addColorStop(.54,'#4f5254');ramp.addColorStop(1,'#222326')
+ ctx.fillStyle=ramp;ctx.fillRect(0,0,1024,512)
+ ctx.save();ctx.translate(0,72);ctx.drawImage(art.sky,0,0,512,192);ctx.translate(1024,0);ctx.scale(-1,1);ctx.drawImage(art.sky,0,0,512,192);ctx.restore()
+ const src=new T.CanvasTexture(canvas);src.colorSpace=T.SRGBColorSpace;
+ const baker=new T.PMREMGenerator(renderer),env=baker.fromEquirectangular(src);baker.dispose();src.dispose();return env
+}

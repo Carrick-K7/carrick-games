@@ -1,0 +1,143 @@
+Carrick FPS  2.7.0
+声场与录音
+
+各条声音均作了节选、调色、分层、动态和空间处理。作品名称沿用素材库标签。
+同名录音和档案音轨只代表素材出处，并未还原某件历史实物的原始声压或音色。
+所有新增资源随游戏提供。播放时无需访问外部服务。
+
+莫辛纳甘、AK47、PPSH-41
+The Free Firearm Sound Library. CC0 1.0.
+Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney.
+M_21P, M_26P / C_28P, C_31P / P_16P, P_30P.
+https://opengameart.org/content/the-free-firearm-sound-library
+https://github.com/petroulacl/fps-asset-kit/tree/a19b7458a593598211c95ec46ef4eb4b6d1f94d7/sfx/firearm_sfx
+AWP 为多源拟音。主层采用上述音库 T_17P 和 W_24P 的节选。
+其他配层使用 A_34P, F_41P, U_19P, E_18P, G_20P, G_31P, B_16P and V_22P.
+
+M1 加兰德
+MPierluissi, GUNRif_M1 GARAND GUNSHOT_MP.wav and GUNRif_M1 GARAND RELOAD_MP.wav. CC0 1.0.
+https://freesound.org/people/MPierluissi/sounds/460851/
+https://freesound.org/people/MPierluissi/sounds/460855/
+
+沙漠之鹰
+vabadus, Desert Eagle .50AE shot. CC0 1.0.
+https://freesound.org/people/vabadus/sounds/151071/
+
+MP40
+U.S. Army Signal Corps, MP40.ogv. CC0 1.0 per Wikimedia Commons.
+Four short fragments of the mono soundtrack, blended with other field recordings.
+https://commons.wikimedia.org/wiki/File:MP40.ogv
+CC0 1.0 applies to the CC0 sources above.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+毛瑟与 MG42 使用以下署名授权的声音片段。
+Mauser C96- Gunshot by Astronaut77890. CC BY 4.0.
+https://freesound.org/people/Astronaut77890/sounds/709930/
+MG 42 (Solo) WW2.wav by Lubini. CC BY 4.0. The creator describes a layered effect.
+https://freesound.org/people/Lubini/sounds/338242/
+Both excerpts have been shortened, filtered, layered, spatialized and remixed.
+These edits do not imply endorsement. License for the two original works
+https://creativecommons.org/licenses/by/4.0/
+
+下列为沿用的环境、载具、动作、命中与配乐制作记录。
+
+Carrick FPS
+Sound design for version 7
+
+The hit and precision sounds use soft impacts, punch and cloth from the
+CC0 collection below, with original shaped air. Kill confirmation layers short
+contact, latch and fabric recordings, with no musical pitch ladder.
+Slide and crawl textures reuse these cloth and soft impact recordings.
+
+The game plays a single locally hosted stereo master, harbor.mp3.
+The recording excerpts below were sourced under the CC0 1.0 dedication.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The Free Firearm Sound Library
+Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney.
+Near and distant transient and tail recordings. Source extracts from
+https://github.com/yegors/hard-lines/tree/main/public/audio
+Recording credits and CC0 provenance
+https://github.com/yegors/hard-lines/blob/main/public/audio/README.md
+
+Shoes on concrete
+Joseph Sardin, BigSoundBank / LaSonothèque. Four step excerpts via the collection above.
+https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html
+
+Additional impact and movement recordings from the Lavender CC0 collection
+https://github.com/Robj1925/free-sfx-library/tree/main/sounds/lavender-cc0-sounds
+  Kenney, Impact Sounds and RPG Audio
+  100-CC0-wood-metal-SFX
+  bb - Toolbox Rummaging (Sept 2021)
+  The last collection provided Big Metal Brush 1, Click 1 and Good Thunk.
+
+The individual samples have been cut, layered, filtered, pitch shifted, spatialized
+and mixed with generated sound. See tools/stems and tools/soundbank.py for the master source.
+
+步行录音 · 24 段，来自 Carrick 前线 V62。交替声组为游戏分组。
+Hard · GboxMikeFozzy, Footsteps: subway walking (CC0)
+https://opengameart.org/content/footsteps-0
+Gravel · Ali_6868, Gravel Footsteps (CC0)
+https://freesound.org/people/Ali_6868/packs/21608/
+Metal · Eelke, boots on aluminum ladder 01
+https://freesound.org/people/Eelke/sounds/462598/
+Prepared gravel and metal set by congusbongus / C-Dogs SDL
+https://opengameart.org/content/footsteps-on-different-surfaces
+The prepared Eelke set lists CC BY 3.0, the source page lists CC BY 4.0.
+https://creativecommons.org/licenses/by/3.0/
+https://creativecommons.org/licenses/by/4.0/
+Changes include trimming, gain, mono mix, resampling, fades and MP3 encoding.
+Source files, authors, edits and hashes are recorded in tools/stems/walking/sources.json.
+
+V8 original score — 潮痕 / After the Tide
+40 bars, 80 BPM, 120 s. Original melody, arrangement and spatial mix for Carrick FPS.
+See tools/tide.py and tools/tide.json for the offline render and sample selection.
+
+2.5.0  /  Original score — 雾港 / Mist, 40 bars in 3/4, 72 BPM, 100 s.
+破浪 / Surge, 48 bars in 4/4, 100 BPM, 115.2 s.
+Original music, arrangement, performance programming and mixing for Carrick FPS.
+Scores and sample manifest in tools/suite.py and tools/suite.json.
+All three tracks use instruments from Versilian Studios Chamber Orchestra 2, Community Edition (CC0).
+Recordings by Sam Gossner and Simon Dalzell. Sample cutting by Elan Hickler / Soundemote.
+https://versilian-studios.com/vsco-community/
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+
+2.1.0  /  Hand animation audio
+The game uses edited Foley, including substitute recordings. These are not model-specific historical recordings. Source recordings from Freesound, preserved in the Carrick V62 project. Excerpts trimmed, filtered, layered, spatialized, level matched and encoded to MP3.
+
+Freesound - MagazineRelease_01.wav by fastson
+https://freesound.org/people/fastson/sounds/399122/
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+
+Freesound - Magazine_01.wav by fastson
+https://freesound.org/people/fastson/sounds/399121/
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+
+Freesound - BoltLoad_01.wav by fastson
+https://freesound.org/people/fastson/sounds/399119/
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+
+Freesound - Bolt Action Rifle Reload by AugustSandberg
+https://freesound.org/people/AugustSandberg/sounds/508747/
+CC0-1.0  https://creativecommons.org/publicdomain/zero/1.0/
+
+Freesound - Pistol reloads by Ruben_Uitenweerde
+https://freesound.org/people/Ruben_Uitenweerde/sounds/486165/
+CC-BY-3.0  https://creativecommons.org/licenses/by/3.0/
+
+Freesound - GUNRif_M1 GARAND RELOAD 2_MP.wav by MPierluissi
+https://freesound.org/people/MPierluissi/sounds/460854/
+CC0-1.0  https://creativecommons.org/publicdomain/zero/1.0/
+
+Freesound - GUNMech_M1 GARAND CLIP EJECT_MP.wav by MPierluissi
+https://freesound.org/people/MPierluissi/sounds/460848/
+CC0-1.0  https://creativecommons.org/publicdomain/zero/1.0/
+
+Freesound - Remington 870 12 gauge shotgun pump racking cha chock by TotallyPhilip
+https://freesound.org/people/TotallyPhilip/sounds/755495/
+CC0-1.0  https://creativecommons.org/publicdomain/zero/1.0/
+
+2.7.0 声音改编
+沙漠之鹰沿用 vabadus 的实录，叠加本页已署名的 P226、SG 和机械录音节选。重新制作近声、早期反射和远处尾声。
+刀具使用程序生成的破风层和已有衣料、卡扣、转轴与撞击采样，按每个动作的时间线混合。
+回合和终局提示由本作《破浪 / Breakwater》选段重新编排，添加低鼓、气流与混响。原始采样和录音署名见上。

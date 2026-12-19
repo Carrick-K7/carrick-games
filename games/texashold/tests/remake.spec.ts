@@ -204,7 +204,9 @@ test('multi-hand automated tournament conserves all 800 chips across variable NL
         } else if (g.isHumanTurn()) {
           const actions = g.getActions();
           const raise = actions.find((a: any) => a.id === 'raise' && a.enabled);
-          if (raise && step % 5 === 0) g.handleHumanAction('raise');
+          // A full-stack raise changes the available controls until explicitly confirmed.
+          if (actions.some((a: any) => a.tone === 'confirm-allin' && a.enabled)) g.handleHumanAction('all-in');
+          else if (raise && step % 5 === 0) g.handleHumanAction('raise');
           else g.handleHumanAction('call');
         } else {
           g.update(0.25);

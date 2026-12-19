@@ -1,18 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { GameCatalog } from '../../packages/game-sdk/src/catalog';
+import { GAMES } from './catalog';
 
-/** Tests exercise the actual self-contained ESM entry, never a shell's lazy chunk. */
-export function builtCatalog(): GameCatalog {
-  return JSON.parse(readFileSync(process.env.CG_TEST_CATALOG || join(process.cwd(), 'dist/games/index.json'), 'utf8')) as GameCatalog;
+const read = (name: string) => JSON.parse(readFileSync(join(process.cwd(), 'out', name), 'utf8'));
+
+export function appPath(name: string) {
+  return '/' + ({ texashold: 'poker', gacha: 'fortune' }[name] ?? name) + '/';
 }
-export function gameModuleUrl(id: string): string {
-  const release = builtCatalog().games.find(game => game.id === id);
-  if (!release) throw new Error(`Game was not built: ${id}`);
-  return release.entry;
+
+// The old fixtures need ESM class exports and CSS, but the page needs no catalog.
+function builtGame(id: string) {
+  const { base: assetBase, version, revision } = read(appPath(id) + 'current.json');
+  const { files } = read(assetBase + 'release.json');
+  return { id, assetBase, version, revision, entry: assetBase + 'entry.js',
+    styles: Object.keys(files).filter(path => path.endsWith('.css')).map(path => assetBase + path) };
 }
-export function gameAssetUrl(id: string, relative: string): string {
-  const release = builtCatalog().games.find(game => game.id === id);
-  if (!release) throw new Error(`Game was not built: ${id}`);
-  return `${release.assetBase}${relative}`;
-}
+export const builtCatalog = () => ({ games: GAMES.map(game => builtGame(game.id)) });
+export const gameModuleUrl = (id: string) => builtGame(id).entry;
+export const gameAssetUrl = (id: string, path: string) => builtGame(id).assetBase + path;

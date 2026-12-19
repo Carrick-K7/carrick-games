@@ -1,11 +1,12 @@
 {
   "name": "@carrick/game-snooker",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
     "@carrick/game-sdk": "*",
-    "three": "^0.185.1"
+    "three": "^0.185.1",
+    "@carrick/game-page": "*"
   }
 }

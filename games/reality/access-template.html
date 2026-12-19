@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>Carrick Reality</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b22;color:#f6f8f9;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}main{display:grid;grid-template-columns:360px 1fr;height:100dvh}section,aside{min-width:0;min-height:0}aside{display:flex;flex-direction:column;background:#faf9f6;color:#182932;z-index:1;box-shadow:5px 0 19px #03122228}
+header{padding:22px 22px 12px}h1{font-size:25px;font-weight:700;margin:5px 0 10px}small{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.9px;color:#476269}p{margin:6px 0}header p{font-size:13px;color:#526469}button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #078a83}input{width:100%;margin:10px 0 9px;padding:9px 11px;border:1px solid #d5dedd;background:#fff;border-radius:8px}
+nav{display:flex;gap:4px}nav button{font-size:12px;background:#eaecea;padding:5px 8px;border-radius:7px;flex:1;white-space:nowrap}nav button.on{color:white;background:#153945}#listing{overflow:auto;flex:1;padding:1px 10px 12px}#listing button{border-top:1px solid #e4e7e6;padding:12px;width:100%;display:flex;align-items:center;text-align:left;line-height:1.6;gap:12px}#listing button:hover{background:#eff1f0}#listing button.on{border-radius:9px;background:#dcecea}#listing b{font-weight:650}#listing small{letter-spacing:0;font-size:11px}i{display:inline-block;border-radius:50%;height:9px;width:9px;flex:none}#listing em{font-style:normal;margin-left:auto;color:#426067;font-size:12px}footer{border-top:1px solid #ddd;padding:10px 20px;display:flex;align-items:center;justify-content:space-between}footer button{background:#e4efec;border-radius:6px;padding:5px 10px;font-size:13px}
+section{position:relative;overflow:hidden;background:#14222c}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.legend,.tools,article{position:absolute;background:#11232eeb;border:1px solid #fff2;border-radius:13px;box-shadow:0 3px 15px #06162125}
+.legend{display:flex;gap:16px;top:20px;left:22px;padding:10px 16px;font-size:12px}.legend span{display:flex;gap:6px;align-items:center}.tools{top:20px;right:20px;display:flex;flex-direction:column;padding:3px}.tools button{height:35px;width:36px;font-size:20px;border-radius:9px}.tools button:hover{background:#ffffff20}article{bottom:23px;left:22px;width:min(425px,calc(100% - 44px));padding:16px 20px;color:#e6f0f3}h2{margin:5px 0 7px;font-size:19px}article small{color:#8edcce}article p{font-size:13px}article span{font:12px/1.4 ui-monospace,monospace;color:#a1b9c6}article a{display:inline-block;margin-left:12px;color:#c2ede4}#note{color:#b8cbd3;font-size:11px}a{color:#abd9d5;text-decoration:none}.credit{position:absolute;bottom:3px;right:10px;font-size:10px;color:#94a7b1}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:56% 44%}aside{grid-row:2}header{padding:9px 16px 5px}header>small,header p{display:none}h1{font-size:17px;display:inline-block;margin:0 0 6px}input{float:right;width:51%;margin:0 0 5px;padding:4px 8px}nav{clear:both}article{bottom:17px;padding:9px 13px;left:12px;width:calc(100% - 24px)}article span,#note{font-size:10px}h2{font-size:16px;margin:1px}article p{font-size:12px;margin:2px}.legend{top:12px;left:10px;gap:8px;padding:7px 9px;font-size:10px}.tools{top:10px;right:12px}footer{padding:4px 16px;font-size:12px}}
+</style></head><body><main>
+<aside><header><small>CARRICK REALITY　/　坂田　1.16.0</small><h1>道路可达性核查</h1>
+<p>共核查 355 个原始端点。图中 22 个修复点标在原断点，194 个路尽头和 139 个边界截口标在现址。</p>
+<input type="search" placeholder="搜索路名、编号或道路 ID" id="query" aria-label="搜索路名、编号或道路 ID">
+<nav id="groups"></nav></header><div id="listing"></div>
+<footer><span id="count"></span><button id="download">导出筛选结果 CSV</button></footer></aside>
+<section><canvas id="view" aria-label="坂田游戏地图，可点击端点查看详情"></canvas>
+<div class="legend" id="legend"></div><div class="tools"><button id="plus" aria-label="放大">＋</button><button id="minus" aria-label="缩小">−</button><button id="overview" aria-label="全图">⌖</button></div>
+<article><small id="kicker"></small><h2 id="name"></h2><p id="detail"></p><span id="coords"></span><a id="visit" style="display:none">游戏中前往 ↗</a><p id="note">游戏模拟路网，点位为局部米制坐标。按中心线和高度核查连通性，未判定现实通行权、交通管制和所有转向。</p></article>
+<div class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</div></section>
+</main><script>
+const data=/*DATA*/null,$=k=>document.getElementById(k),c=$('view'),g=c.getContext('2d')
+const hue=['#61dec6','#ffab6a','#a6b3ec'],ink=['#118b7a','#db722b','#7182c6'],states=['已修复','路尽头','边界截口']
+let pick=null,mode=-1,hits=[],cx=170,cz=-692,zoom=1,s=1,width,height
+const X=x=>(x-cx)*s+width/2,Z=z=>(z-cz)*s+height/2
+function path(p){g.moveTo(X(p[0][0]),Z(p[0][1]));for(let j=1;j<p.length;j++)g.lineTo(X(p[j][0]),Z(p[j][1]))}
+function dot(x,y,r,fill,line='#14212b'){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=fill;g.fill();g.strokeStyle=line;g.lineWidth=1.2;g.stroke()}
+function draw(){
+ const d=Math.min(devicePixelRatio||1,2)
+ width=c.clientWidth;height=c.clientHeight
+ if(c.width!==Math.round(width*d)||c.height!==Math.round(height*d)){c.width=Math.round(width*d);c.height=Math.round(height*d)}
+ g.setTransform(d,0,0,d,0,0);s=Math.min((width-26)/4810,(height-24)/9590)*zoom
+ g.fillStyle='#11202a';g.fillRect(0,0,width,height)
+ g.beginPath();path(data.boundary);g.closePath();g.fillStyle='#1d323a';g.fill();g.strokeStyle='#6d8087';g.lineWidth=1;g.stroke()
+ g.lineJoin=g.lineCap='round';g.beginPath();for(let p of data.lines)path(p)
+ g.strokeStyle='#789096';g.lineWidth=Math.min(10,Math.max(.68,s*4.65));g.stroke()
+ if(pick){g.beginPath();path(data.lines[pick.i]);g.lineWidth=Math.max(3,s*5.1);g.strokeStyle='#e1f6e9';g.stroke()}
+ for(let r of hits){let x=X(r.x),y=Z(r.z);if(x<-9||x>width+9||y<-9||y>height+9)continue;dot(x,y,zoom<4?3.5:5.1,hue[r.state])}
+ if(pick){let x=X(pick.x),y=Z(pick.z);dot(x,y,13,'#11202a96','#fff');dot(x,y,7,hue[pick.state],'#fff')}
+}
+function set(r){
+ pick=r
+ $('kicker').textContent=r?'#'+String(r.k).padStart(3,'0')+'　'+states[r.state]+'　/　'+r.group:'1,339 段　/　350.4 公里'
+ $('name').textContent=r?r.name:'坂田路网'
+ $('detail').textContent=r?r.note:'主体路网相连的有 1,270 段。其余 69 段分属 31 个触及地图边界的路网片段。选择端点可查看位置和处理记录。'
+ $('coords').textContent=r?'X '+r.x+'   Z '+r.z+'  ·  ID '+r.id:'拖动平移　滚轮缩放　⌖ 返回全图'
+ $('visit').style.display=r&&/^https?:$/.test(location.protocol)?'inline-block':'none'
+ if(r){$('visit').href='./?approach='+r.i+'_'+r.dir;cx=r.x;cz=r.z;zoom=15}
+ else{cx=170;cz=-692;zoom=1}
+ document.querySelectorAll('#listing button').forEach(b=>b.classList.toggle('on',!!r&&+b.dataset.key===r.k))
+ draw()
+}
+function filter(){
+ const term=$('query').value.toLowerCase().trim()
+ hits=data.records.filter(r=>(mode<0||mode===r.state)&&[r.name,r.id,r.k,r.note,r.group,r.type].join(' ').toLowerCase().includes(term))
+ const list=$('listing');list.replaceChildren();list.scrollTop=0
+ for(let r of hits){
+  const b=document.createElement('button');b.dataset.key=r.k
+  b.innerHTML='<i></i><span><b></b><br><small></small></span><em></em>'
+  b.querySelector('i').style.background=ink[r.state];b.querySelector('b').textContent=r.name
+  b.querySelector('small').textContent='#'+String(r.k).padStart(3,'0')+'　ID '+r.id
+  b.querySelector('em').textContent=states[r.state];b.onclick=()=>set(r);list.append(b)
+ }
+ if(!hits.length)list.textContent='没有符合条件的点位'
+ $('count').textContent=hits.length+' / '+data.records.length+' 个端点'
+ for(let b of $('groups').children)b.classList.toggle('on',+b.dataset.k===mode)
+ set(null)
+}
+for(let k=-1;k<3;k++){
+ const b=document.createElement('button');b.textContent=k===-1?'全部':states[k];b.dataset.k=k
+ b.onclick=()=>{mode=k;filter()};$('groups').append(b)
+ if(k>=0){const t=document.createElement('span');t.innerHTML='<i style="background:'+hue[k]+'"></i>'+states[k];$('legend').append(t)}
+}
+let drag
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag={x:e.clientX,z:e.clientY,cx,cz}}
+c.onpointermove=e=>{if(!drag)return;const x=e.clientX-drag.x,z=e.clientY-drag.z;cx=drag.cx-x/s;cz=drag.cz-z/s;draw()}
+c.onpointerup=e=>{
+ if(!drag)return
+ const click=Math.hypot(e.clientX-drag.x,e.clientY-drag.z)<6;drag=null
+ if(!click)return
+ const dist=r=>Math.hypot(X(r.x)-e.offsetX,Z(r.z)-e.offsetY),q=hits.slice().sort((a,b)=>dist(a)-dist(b))[0]
+ if(q&&dist(q)<13){set(q);document.querySelector('#listing button.on')?.scrollIntoView({block:'nearest'})}
+}
+c.onpointercancel=()=>drag=null
+function scale(f,x=width/2,y=height/2){const k=Math.max(1,Math.min(112,zoom*f));cx+=(x-width/2)/s*(1-zoom/k);cz+=(y-height/2)/s*(1-zoom/k);zoom=k;draw()}
+c.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.0019),e.offsetX,e.offsetY)}
+$('plus').onclick=()=>scale(1.78);$('minus').onclick=()=>scale(1/1.78);$('overview').onclick=()=>set(null)
+$('query').oninput=filter;window.onresize=draw
+$('download').onclick=()=>{
+ const csv=[['点位','路名或附近街道','道路ID','局部X米','局部Z米','分类','路网','游戏中处理'],...hits.map(r=>[r.k,r.name,r.id,r.x,r.z,states[r.state],r.group,r.note])].map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}));a.download='Carrick-Reality-Roads.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+}
+filter()
+</script></body></html>

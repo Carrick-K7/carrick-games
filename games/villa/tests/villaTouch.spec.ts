@@ -3,11 +3,11 @@ import { test, expect } from '@playwright/test';
 import { waitForPointerLock } from '../../../tests/support/gameplay';
 import { installVillaSwitchTarget, VILLA_SWITCH_ID } from './villaBrowserHost';
 
-villaRegression('villa captures the mouse on the first canvas click and releases it for its picker', async ({ page }) => {
+villaRegression('villa captures the mouse on the first canvas click and releases it on document navigation', async ({ page }) => {
   test.setTimeout(60_000);
   await installVillaSwitchTarget(page);
   try {
-    await page.goto('/#/villa');
+    await page.goto('/villa/');
     const canvas = page.locator('#gameCanvas');
     await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
     await expect(canvas).toHaveAttribute('data-game-running', 'true');
@@ -23,15 +23,10 @@ villaRegression('villa captures the mouse on the first canvas click and releases
     await page.evaluate(() => document.dispatchEvent(new MouseEvent('mousemove', { movementX: 70, movementY: 12, bubbles: true })));
     await expect.poll(() => canvas.getAttribute('data-villa-look')).not.toBe(before);
     await page.keyboard.press('Control+k');
-    await expect(page.locator('#gameLibrary')).toHaveClass(/open/);
-    await waitForPointerLock(page, null);
-    await page.locator(`.game-list-item[data-id="${VILLA_SWITCH_ID}"]`).click();
-    await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-villa-renderer', /.+/);
-    await expect(canvas).toHaveAttribute('data-game-id', VILLA_SWITCH_ID);
-    await expect(canvas).toHaveAttribute('data-game-running', 'true');
+    await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeFocused();
+    await expect(page.locator('#gameCanvas, [data-villa-use]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
   } finally {
-    // Library opening refreshes discovery asynchronously; drain the real fetch
-    // callback before Playwright tears down the page, without ignoring errors.
     await page.unrouteAll({ behavior: 'wait' });
   }
 });
@@ -42,7 +37,7 @@ villaCore('villa coarse-pointer map and real multi-touch use usable targets and 
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/#/villa');
+  await page.goto('/villa/');
   const canvas = page.locator('#gameCanvas');
   await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
@@ -111,7 +106,7 @@ villaRegression('villa hover-look works without dragging when capture is denied,
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new DOMException('Capture disabled by this test', 'NotAllowedError'));
   });
-  await page.goto('/#/villa');
+  await page.goto('/villa/');
   const canvas = page.locator('#gameCanvas');
   await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 45_000 });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');

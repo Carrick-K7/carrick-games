@@ -12,18 +12,19 @@ if(process.env.VILLA_MODULE_URL) throw Error('Feedback must test the catalog ent
 if(process.env.CI || process.env.GITHUB_ACTIONS || process.env.GITHUB_SHA || process.env.CG_TEST_CATALOG){
   console.error('Local feedback cannot select the scope of a pinned CI run. Use the release orchestrator.');process.exit(2);
 }
-const root=fileURLToPath(new URL('../../../',import.meta.url)), catalog=resolve(root,'dist/games/index.json');
-if(!existsSync(catalog)) throw Error('No built preview. Run npm run build or prepare the pinned Villa store first.');
-const game=JSON.parse(readFileSync(catalog,'utf8')).games.find(g=>g.id==='villa');
-if(!game) throw Error('The preview does not contain Villa');
+const root=fileURLToPath(new URL('../../../',import.meta.url)), catalog=resolve(root,'out/villa/current.json');
+if(!existsSync(catalog)) throw Error('No built preview. Run npm run build -- villa first.');
+const game=JSON.parse(readFileSync(catalog,'utf8'));
+if(game.id!=='villa') throw Error('The preview does not contain Villa');
 console.error(`Testing built Villa ${game.version} ${game.revision}; no publish receipt will be created.`);
 const listing=option==='--list';
 const lockBin='/usr/local/bin/vps-browser-lock';
 const useLock=!listing && process.env.VPS_BROWSER_LOCK_DISABLED!=='1' && process.env.VPS_BROWSER_LOCK_HELD!=='1' && existsSync(lockBin);
-const pwArgs=['node_modules/@playwright/test/cli.js','test','games/villa/tests/','tests/contract\\.spec\\.ts$',
+const pwArgs=['node_modules/@playwright/test/cli.js','test',
   '--output',`games/villa/test-results/feedback/${tier}`,...(listing?['--list','--reporter=json']:[])];
-const result=spawnSync(useLock?lockBin:process.execPath,useLock?[process.execPath,...pwArgs]:pwArgs,{cwd:root,encoding:'utf8',stdio:listing?['ignore','pipe','inherit']:'inherit',
-  env:{...process.env,GAME_ID:'villa',VILLA_LOCAL_FEEDBACK:tier}});
+const command=listing ? pwArgs : ['scripts/apps.mjs','browser','villa'];
+const result=spawnSync(useLock?lockBin:process.execPath,useLock?[process.execPath,...command]:command,{cwd:root,encoding:'utf8',stdio:listing?['ignore','pipe','inherit']:'inherit',
+  env:{...process.env,CG_APPS:'villa',CG_CANVAS:'villa',GAME_ID:'villa',VILLA_LOCAL_FEEDBACK:tier}});
 if(result.error) throw result.error;process.exitCode=result.status??1;
 if(listing && !process.exitCode){
   const rows=[];

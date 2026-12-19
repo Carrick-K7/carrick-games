@@ -1,0 +1,4119 @@
+{
+ "evidence": {
+  "925A": {
+   "source": "https://sgwiki.com/wiki/Trunk_Services_925_-_950#Short-Trip_925A",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/925A.xml",
+   "LTG": "https://landtransportguru.net/bus925a/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/925A",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "47009",
+     "stops": 18,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        420,
+        453
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         420,
+         "Citaro"
+        ],
+        [
+         439,
+         "Citaro"
+        ],
+        [
+         453,
+         "A22"
+        ]
+       ]
+      },
+      "sat": {
+       "xml": [
+        421,
+        458
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         421,
+         "A22"
+        ],
+        [
+         438,
+         "Citaro"
+        ],
+        [
+         458,
+         "A22"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "trip-specific model"
+  },
+  "502A": {
+   "source": "https://sgwiki.com/wiki/Express_Services_502_-_518#Express_502A",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/502A.xml",
+   "LTG": "https://landtransportguru.net/bus502a/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/502A",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "22609",
+     "stops": 32,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        436,
+        476
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         436,
+         "A22"
+        ],
+        [
+         456,
+         "A22"
+        ],
+        [
+         476,
+         "B9TL"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "trip-specific model",
+   "firstBoarding": {
+    "stop": "22191",
+    "offsetMinutes": 3,
+    "nonBoardingOrigin": "22609"
+   }
+  },
+  "142A": {
+   "source": "https://sgwiki.com/wiki/Trunk_Services_140_-_148#Short-Trip_142A",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/142A.xml",
+   "LTG": "https://landtransportguru.net/bus142a/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/142A",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "52009",
+     "stops": 16,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        388,
+        404
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         388,
+         "K230UB"
+        ],
+        [
+         404,
+         "K230UB"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "trip-specific model",
+   "shortStarts": {
+    "60201": [
+     [
+      442,
+      "K230UB"
+     ],
+     [
+      469,
+      "K230UB"
+     ]
+    ]
+   }
+  },
+  "302A": {
+   "source": "https://sgwiki.com/wiki/Choa_Chu_Kang_Feeder_Services_300_-_307#Short-Trip_302A",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/302A.xml",
+   "LTG": "https://landtransportguru.net/bus302a/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/302A",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "45321",
+     "stops": 8,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        367,
+        1161
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         367,
+         "BC12A04"
+        ],
+        [
+         371,
+         "BC12A04"
+        ],
+        [
+         385,
+         "BC12A04"
+        ],
+        [
+         394,
+         "BC12A04"
+        ],
+        [
+         403,
+         "BC12A04"
+        ],
+        [
+         410,
+         "LCK6126EVG"
+        ],
+        [
+         418,
+         "BC12A04"
+        ],
+        [
+         422,
+         "BC12A04"
+        ],
+        [
+         1037,
+         "BC12A04"
+        ],
+        [
+         1047,
+         "BC12A04"
+        ],
+        [
+         1058,
+         "BC12A04"
+        ],
+        [
+         1068,
+         "BC12A04"
+        ],
+        [
+         1079,
+         "BC12A04"
+        ],
+        [
+         1086,
+         "BC12A04"
+        ],
+        [
+         1097,
+         "BC12A04"
+        ],
+        [
+         1108,
+         "BC12A04"
+        ],
+        [
+         1119,
+         "BC12A04"
+        ],
+        [
+         1144,
+         "BC12A04"
+        ],
+        [
+         1156,
+         "A95"
+        ],
+        [
+         1161,
+         "BC12A04"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "trip-specific model",
+   "olderLTGOnly": [
+    "07:14",
+    "07:25",
+    "18:58",
+    "19:26",
+    "19:48"
+   ]
+  },
+  "241A": {
+   "source": "https://sgwiki.com/wiki/Boon_Lay_Feeder_Services_240_-_243#Short-Trip_241A",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/241A.xml",
+   "LTG": "https://landtransportguru.net/bus241a/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/241A",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "27271",
+     "stops": 9,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        365,
+        563
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         365,
+         ""
+        ],
+        [
+         369,
+         ""
+        ],
+        [
+         375,
+         ""
+        ],
+        [
+         385,
+         ""
+        ],
+        [
+         390,
+         ""
+        ],
+        [
+         397,
+         ""
+        ],
+        [
+         407,
+         ""
+        ],
+        [
+         416,
+         ""
+        ],
+        [
+         423,
+         ""
+        ],
+        [
+         437,
+         ""
+        ],
+        [
+         448,
+         ""
+        ],
+        [
+         453,
+         ""
+        ],
+        [
+         466,
+         ""
+        ],
+        [
+         470,
+         ""
+        ],
+        [
+         475,
+         ""
+        ],
+        [
+         481,
+         ""
+        ],
+        [
+         493,
+         ""
+        ],
+        [
+         515,
+         ""
+        ],
+        [
+         521,
+         ""
+        ],
+        [
+         537,
+         ""
+        ],
+        [
+         549,
+         ""
+        ],
+        [
+         563,
+         ""
+        ]
+       ]
+      }
+     },
+     "fleet": [
+      "B9TL"
+     ]
+    }
+   ],
+   "evidence": "roster model only"
+  },
+  "138M": {
+   "source": "https://sgwiki.com/wiki/Trunk_Services_130_-_139#Service_138M",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/138M.xml",
+   "LTG": "https://landtransportguru.net/bus138m/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/138M",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "54009",
+     "stops": 6,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        450,
+        1020
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         450,
+         ""
+        ],
+        [
+         480,
+         ""
+        ],
+        [
+         510,
+         ""
+        ],
+        [
+         540,
+         ""
+        ],
+        [
+         570,
+         ""
+        ],
+        [
+         600,
+         ""
+        ],
+        [
+         630,
+         ""
+        ],
+        [
+         660,
+         ""
+        ],
+        [
+         690,
+         ""
+        ],
+        [
+         720,
+         ""
+        ],
+        [
+         750,
+         ""
+        ],
+        [
+         780,
+         ""
+        ],
+        [
+         810,
+         ""
+        ],
+        [
+         840,
+         ""
+        ],
+        [
+         870,
+         ""
+        ],
+        [
+         900,
+         ""
+        ],
+        [
+         930,
+         ""
+        ],
+        [
+         960,
+         ""
+        ],
+        [
+         990,
+         ""
+        ],
+        [
+         1020,
+         ""
+        ]
+       ]
+      },
+      "sat": {
+       "xml": [
+        450,
+        780
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         450,
+         ""
+        ],
+        [
+         480,
+         ""
+        ],
+        [
+         510,
+         ""
+        ],
+        [
+         540,
+         ""
+        ],
+        [
+         570,
+         ""
+        ],
+        [
+         600,
+         ""
+        ],
+        [
+         630,
+         ""
+        ],
+        [
+         660,
+         ""
+        ],
+        [
+         690,
+         ""
+        ],
+        [
+         720,
+         ""
+        ],
+        [
+         750,
+         ""
+        ],
+        [
+         780,
+         ""
+        ]
+       ]
+      }
+     },
+     "fleet": [
+      "Citaro"
+     ]
+    }
+   ],
+   "evidence": "roster model only"
+  },
+  "851e": {
+   "source": "https://sgwiki.com/wiki/Express_Services_851e_-_963e#Express_851e",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/851e.xml",
+   "LTG": "https://landtransportguru.net/bus851e/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/851e",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "59009",
+     "stops": 24,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        390,
+        720
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         390,
+         "B9TL"
+        ],
+        [
+         420,
+         ""
+        ],
+        [
+         450,
+         "B9TL"
+        ],
+        [
+         480,
+         ""
+        ],
+        [
+         510,
+         ""
+        ],
+        [
+         540,
+         ""
+        ],
+        [
+         570,
+         "B9TL"
+        ],
+        [
+         600,
+         "B9TL"
+        ],
+        [
+         660,
+         "DD"
+        ],
+        [
+         720,
+         "B9TL"
+        ]
+       ]
+      },
+      "sat": {
+       "xml": [
+        510,
+        1080
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         510,
+         "SD"
+        ],
+        [
+         540,
+         "SD"
+        ],
+        [
+         570,
+         ""
+        ],
+        [
+         600,
+         "SD"
+        ],
+        [
+         630,
+         ""
+        ],
+        [
+         660,
+         "SD"
+        ],
+        [
+         690,
+         ""
+        ],
+        [
+         720,
+         "SD"
+        ],
+        [
+         750,
+         "B9TL"
+        ],
+        [
+         780,
+         "DD"
+        ],
+        [
+         810,
+         ""
+        ],
+        [
+         840,
+         "SD"
+        ],
+        [
+         870,
+         ""
+        ],
+        [
+         900,
+         "SD"
+        ],
+        [
+         930,
+         "SD"
+        ],
+        [
+         960,
+         ""
+        ],
+        [
+         990,
+         "SD"
+        ],
+        [
+         1020,
+         ""
+        ],
+        [
+         1050,
+         ""
+        ],
+        [
+         1080,
+         "SD"
+        ]
+       ]
+      },
+      "sun": {
+       "xml": [
+        510,
+        1080
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         510,
+         "SD"
+        ],
+        [
+         540,
+         "SD"
+        ],
+        [
+         570,
+         ""
+        ],
+        [
+         600,
+         "SD"
+        ],
+        [
+         630,
+         ""
+        ],
+        [
+         660,
+         "SD"
+        ],
+        [
+         690,
+         ""
+        ],
+        [
+         720,
+         "SD"
+        ],
+        [
+         750,
+         "B9TL"
+        ],
+        [
+         780,
+         "DD"
+        ],
+        [
+         810,
+         ""
+        ],
+        [
+         840,
+         "SD"
+        ],
+        [
+         870,
+         ""
+        ],
+        [
+         900,
+         "SD"
+        ],
+        [
+         930,
+         "SD"
+        ],
+        [
+         960,
+         ""
+        ],
+        [
+         990,
+         "SD"
+        ],
+        [
+         1020,
+         ""
+        ],
+        [
+         1050,
+         ""
+        ],
+        [
+         1080,
+         "SD"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "dir": 1,
+     "firstStop": "05012",
+     "stops": 21,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        930,
+        1320
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         930,
+         ""
+        ],
+        [
+         960,
+         "B9TL"
+        ],
+        [
+         990,
+         "B9TL"
+        ],
+        [
+         1020,
+         "B9TL"
+        ],
+        [
+         1050,
+         "B9TL"
+        ],
+        [
+         1080,
+         "B9TL"
+        ],
+        [
+         1110,
+         "B9TL"
+        ],
+        [
+         1140,
+         "B9TL"
+        ],
+        [
+         1170,
+         "B9TL"
+        ],
+        [
+         1200,
+         ""
+        ],
+        [
+         1230,
+         ""
+        ],
+        [
+         1260,
+         "DD"
+        ],
+        [
+         1290,
+         "B9TL"
+        ],
+        [
+         1320,
+         "B9TL"
+        ]
+       ]
+      },
+      "sat": {
+       "xml": [
+        870,
+        1350
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         870,
+         ""
+        ],
+        [
+         900,
+         "DD"
+        ],
+        [
+         930,
+         ""
+        ],
+        [
+         960,
+         ""
+        ],
+        [
+         990,
+         ""
+        ],
+        [
+         1020,
+         "DD"
+        ],
+        [
+         1050,
+         "SD"
+        ],
+        [
+         1080,
+         "SD"
+        ],
+        [
+         1110,
+         "SD"
+        ],
+        [
+         1140,
+         ""
+        ],
+        [
+         1170,
+         ""
+        ],
+        [
+         1200,
+         ""
+        ],
+        [
+         1230,
+         "DD"
+        ],
+        [
+         1260,
+         ""
+        ],
+        [
+         1290,
+         "DD"
+        ],
+        [
+         1320,
+         "DD"
+        ],
+        [
+         1350,
+         ""
+        ]
+       ]
+      },
+      "sun": {
+       "xml": [
+        870,
+        1350
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         870,
+         ""
+        ],
+        [
+         900,
+         "DD"
+        ],
+        [
+         930,
+         ""
+        ],
+        [
+         960,
+         ""
+        ],
+        [
+         990,
+         ""
+        ],
+        [
+         1020,
+         "DD"
+        ],
+        [
+         1050,
+         "SD"
+        ],
+        [
+         1080,
+         "SD"
+        ],
+        [
+         1110,
+         "SD"
+        ],
+        [
+         1140,
+         ""
+        ],
+        [
+         1170,
+         ""
+        ],
+        [
+         1200,
+         ""
+        ],
+        [
+         1230,
+         "DD"
+        ],
+        [
+         1260,
+         ""
+        ],
+        [
+         1290,
+         "DD"
+        ],
+        [
+         1320,
+         "DD"
+        ],
+        [
+         1350,
+         ""
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "partial models or deck-only"
+  },
+  "960e": {
+   "source": "https://sgwiki.com/wiki/Express_Services_851e_-_963e#Express_960e",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/960e.xml",
+   "LTG": "https://landtransportguru.net/bus960e/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/960e",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "46009",
+     "stops": 23,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        360,
+        720
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         360,
+         "A22"
+        ],
+        [
+         390,
+         "A22"
+        ],
+        [
+         420,
+         "A22"
+        ],
+        [
+         450,
+         "B9TL"
+        ],
+        [
+         480,
+         "A95"
+        ],
+        [
+         510,
+         "B9TL"
+        ],
+        [
+         540,
+         "B9TL"
+        ],
+        [
+         570,
+         "A95"
+        ],
+        [
+         600,
+         "A95"
+        ],
+        [
+         630,
+         "A95"
+        ],
+        [
+         660,
+         "B9TL"
+        ],
+        [
+         690,
+         "B9TL"
+        ],
+        [
+         720,
+         "A95"
+        ]
+       ]
+      },
+      "sat": {
+       "xml": [
+        480,
+        1110
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         480,
+         ""
+        ],
+        [
+         510,
+         ""
+        ],
+        [
+         540,
+         ""
+        ],
+        [
+         570,
+         ""
+        ],
+        [
+         600,
+         ""
+        ],
+        [
+         630,
+         ""
+        ],
+        [
+         660,
+         ""
+        ],
+        [
+         690,
+         ""
+        ],
+        [
+         720,
+         ""
+        ],
+        [
+         750,
+         ""
+        ],
+        [
+         780,
+         ""
+        ],
+        [
+         810,
+         ""
+        ],
+        [
+         840,
+         ""
+        ],
+        [
+         870,
+         ""
+        ],
+        [
+         930,
+         ""
+        ],
+        [
+         990,
+         ""
+        ],
+        [
+         1050,
+         ""
+        ],
+        [
+         1110,
+         "A95"
+        ]
+       ]
+      },
+      "sun": {
+       "xml": [
+        480,
+        1110
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         480,
+         ""
+        ],
+        [
+         510,
+         ""
+        ],
+        [
+         540,
+         ""
+        ],
+        [
+         570,
+         ""
+        ],
+        [
+         600,
+         ""
+        ],
+        [
+         630,
+         ""
+        ],
+        [
+         660,
+         ""
+        ],
+        [
+         690,
+         "SD"
+        ],
+        [
+         720,
+         ""
+        ],
+        [
+         750,
+         ""
+        ],
+        [
+         780,
+         ""
+        ],
+        [
+         810,
+         ""
+        ],
+        [
+         840,
+         ""
+        ],
+        [
+         870,
+         ""
+        ],
+        [
+         930,
+         ""
+        ],
+        [
+         990,
+         ""
+        ],
+        [
+         1050,
+         ""
+        ],
+        [
+         1110,
+         ""
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "dir": 1,
+     "firstStop": "02101",
+     "stops": 23,
+     "firstPublicStopShift": 2,
+     "days": {
+      "wk": {
+       "xml": [
+        842,
+        1352
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         842,
+         "A22"
+        ],
+        [
+         872,
+         "A22"
+        ],
+        [
+         902,
+         "DD"
+        ],
+        [
+         932,
+         "A95"
+        ],
+        [
+         962,
+         "A22"
+        ],
+        [
+         992,
+         "SD"
+        ],
+        [
+         1022,
+         "A95"
+        ],
+        [
+         1052,
+         "A22"
+        ],
+        [
+         1082,
+         "A95"
+        ],
+        [
+         1112,
+         "A95"
+        ],
+        [
+         1142,
+         "SD"
+        ],
+        [
+         1172,
+         "A95"
+        ],
+        [
+         1202,
+         "A22"
+        ],
+        [
+         1232,
+         "A95"
+        ],
+        [
+         1262,
+         "A22"
+        ],
+        [
+         1292,
+         "A22"
+        ],
+        [
+         1322,
+         "A22"
+        ],
+        [
+         1352,
+         "A22"
+        ]
+       ]
+      },
+      "sat": {
+       "xml": [
+        842,
+        1382
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         842,
+         ""
+        ],
+        [
+         872,
+         ""
+        ],
+        [
+         902,
+         ""
+        ],
+        [
+         932,
+         ""
+        ],
+        [
+         962,
+         ""
+        ],
+        [
+         992,
+         ""
+        ],
+        [
+         1022,
+         ""
+        ],
+        [
+         1052,
+         ""
+        ],
+        [
+         1082,
+         ""
+        ],
+        [
+         1112,
+         ""
+        ],
+        [
+         1142,
+         ""
+        ],
+        [
+         1172,
+         ""
+        ],
+        [
+         1202,
+         "A95"
+        ],
+        [
+         1232,
+         ""
+        ],
+        [
+         1262,
+         ""
+        ],
+        [
+         1292,
+         ""
+        ],
+        [
+         1322,
+         "A95"
+        ],
+        [
+         1352,
+         ""
+        ],
+        [
+         1382,
+         ""
+        ]
+       ]
+      },
+      "sun": {
+       "xml": [
+        842,
+        1382
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         842,
+         ""
+        ],
+        [
+         872,
+         ""
+        ],
+        [
+         902,
+         ""
+        ],
+        [
+         932,
+         ""
+        ],
+        [
+         962,
+         ""
+        ],
+        [
+         992,
+         ""
+        ],
+        [
+         1022,
+         ""
+        ],
+        [
+         1052,
+         ""
+        ],
+        [
+         1082,
+         ""
+        ],
+        [
+         1112,
+         ""
+        ],
+        [
+         1142,
+         ""
+        ],
+        [
+         1172,
+         ""
+        ],
+        [
+         1202,
+         ""
+        ],
+        [
+         1232,
+         "A95"
+        ],
+        [
+         1262,
+         "A95"
+        ],
+        [
+         1292,
+         "A95"
+        ],
+        [
+         1322,
+         ""
+        ],
+        [
+         1352,
+         "A95"
+        ],
+        [
+         1382,
+         "A95"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "partial models or deck-only"
+  },
+  "188e": {
+   "source": "https://sgwiki.com/wiki/Express_Services_174e_-_196e#Express_188e",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/188e.xml",
+   "LTG": "https://landtransportguru.net/bus188e/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/188e",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "44009",
+     "stops": 28,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        428,
+        443
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         428,
+         "A22"
+        ],
+        [
+         443,
+         "SD"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "partial models or deck-only"
+  },
+  "457": {
+   "source": "https://sgwiki.com/wiki/Limited-stop_Services_451_-_461#Limited-stop_457",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/457.xml",
+   "LTG": "https://landtransportguru.net/bus457/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/457",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "64549",
+     "stops": 4,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        390,
+        510
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         390,
+         ""
+        ],
+        [
+         405,
+         ""
+        ],
+        [
+         420,
+         ""
+        ],
+        [
+         435,
+         ""
+        ],
+        [
+         450,
+         ""
+        ],
+        [
+         465,
+         ""
+        ],
+        [
+         480,
+         ""
+        ],
+        [
+         495,
+         ""
+        ],
+        [
+         510,
+         ""
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "dir": 1,
+     "firstStop": "70289",
+     "stops": 4,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        1050,
+        1170
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         1050,
+         ""
+        ],
+        [
+         1065,
+         ""
+        ],
+        [
+         1080,
+         ""
+        ],
+        [
+         1095,
+         ""
+        ],
+        [
+         1110,
+         "BC12A04"
+        ],
+        [
+         1125,
+         ""
+        ],
+        [
+         1140,
+         ""
+        ],
+        [
+         1155,
+         ""
+        ],
+        [
+         1170,
+         "BC12A04"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "partial models or deck-only"
+  },
+  "169A": {
+   "source": "https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169A",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/169A.xml",
+   "LTG": "https://landtransportguru.net/bus169a/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/169A",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "46009",
+     "stops": 28,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        412,
+        419
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         412,
+         "SD"
+        ],
+        [
+         419,
+         "DD"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "partial models or deck-only"
+  },
+  "169B": {
+   "source": "https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169B",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/169B.xml",
+   "LTG": "https://landtransportguru.net/bus169b/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/169B",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "46009",
+     "stops": 9,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        449,
+        462
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         449,
+         "SD"
+        ],
+        [
+         462,
+         "DD"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "partial models or deck-only"
+  },
+  "646": {
+   "source": "https://sgwiki.com/wiki/City_Direct_Services_646_-_649#City_Direct_646",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/646.xml",
+   "LTG": "https://landtransportguru.net/bus646/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/646",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "75531",
+     "stops": 19,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        430,
+        455
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         430,
+         "DD"
+        ],
+        [
+         443,
+         ""
+        ],
+        [
+         455,
+         "DD"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "dir": 1,
+     "firstStop": "03222",
+     "stops": 20,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        1095,
+        1110
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         1095,
+         "DD"
+        ],
+        [
+         1110,
+         "DD"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "existing route, updated deck support only"
+  },
+  "97e": {
+   "source": "https://sgwiki.com/wiki/Express_Services_10e_-_97e#Express_97e",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/97e.xml",
+   "LTG": "https://landtransportguru.net/bus97e/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/97e",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "41009",
+     "stops": 31,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        425,
+        485
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         425,
+         "SD"
+        ],
+        [
+         437,
+         "SD"
+        ],
+        [
+         449,
+         "SD"
+        ],
+        [
+         461,
+         "DD"
+        ],
+        [
+         473,
+         "SD"
+        ],
+        [
+         485,
+         "SD"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "dir": 1,
+     "firstStop": "02101",
+     "stops": 33,
+     "firstPublicStopShift": 2,
+     "days": {
+      "wk": {
+       "xml": [
+        1085,
+        1145
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         1085,
+         "DD"
+        ],
+        [
+         1100,
+         "SD"
+        ],
+        [
+         1115,
+         "DD"
+        ],
+        [
+         1130,
+         "SD"
+        ],
+        [
+         1145,
+         "SD"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "existing route, updated deck support only"
+  },
+  "10e": {
+   "source": "https://sgwiki.com/wiki/Express_Services_10e_-_97e#Express_10e",
+   "LTA": "https://www.lta.gov.sg/map/busService/bus_route_xml/10e.xml",
+   "LTG": "https://landtransportguru.net/bus10e/",
+   "SimplyGo": "https://travelguide.simplygo.com.sg/Bus/Info/10e",
+   "directions": [
+    {
+     "dir": 0,
+     "firstStop": "85049",
+     "stops": 30,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        450,
+        494
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         450,
+         "DD"
+        ],
+        [
+         464,
+         "DD"
+        ],
+        [
+         475,
+         "DD"
+        ],
+        [
+         485,
+         "DD"
+        ],
+        [
+         494,
+         "DD"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "dir": 1,
+     "firstStop": "03222",
+     "stops": 28,
+     "firstPublicStopShift": 0,
+     "days": {
+      "wk": {
+       "xml": [
+        1094,
+        1124
+       ],
+       "agreesWithXml": true,
+       "trips": [
+        [
+         1094,
+         "DD"
+        ],
+        [
+         1104,
+         "DD"
+        ],
+        [
+         1114,
+         "DD"
+        ],
+        [
+         1124,
+         "DD"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "evidence": "existing route, updated deck support only",
+   "photoModels": [
+    "B9TL"
+   ],
+   "photoSource": "https://businterchange.net/busphoto/photos/13450-bus-10e-go-ahead-singapore-volvo-b9tl-sbs3513t"
+  }
+ },
+ "eve": {
+  "source": "https://www.asiaone.com/sites/default/files/2026-12/Bus%20services%20brought%20forward%20Christmas%20Eve.pdf",
+  "dates": [
+   "2026-12-24",
+   "2026-12-31"
+  ],
+  "services": {
+   "6/0": {
+    "stop": "77009",
+    "last": [
+     900
+    ]
+   },
+   "10e/1": {
+    "stop": "03222",
+    "window": [
+     795,
+     840
+    ]
+   },
+   "196e/1": {
+    "stop": "03222",
+    "window": [
+     795,
+     819
+    ]
+   },
+   "646/1": {
+    "stop": "03222",
+    "exact": [
+     795,
+     810
+    ]
+   },
+   "648/1": {
+    "stop": "03222",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "650/1": {
+    "stop": "03222",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "14e/1": {
+    "stop": "09048",
+    "window": [
+     780,
+     804
+    ]
+   },
+   "30e/1": {
+    "stop": "16069",
+    "window": [
+     780,
+     828
+    ]
+   },
+   "43e/1": {
+    "stop": "92059",
+    "window": [
+     770,
+     960
+    ]
+   },
+   "44/1": {
+    "stop": "95151",
+    "window": [
+     735,
+     855
+    ]
+   },
+   "89e/1": {
+    "stop": "95051",
+    "window": [
+     690,
+     810
+    ]
+   },
+   "97e/1": {
+    "stop": "02101",
+    "window": [
+     780,
+     840
+    ]
+   },
+   "174e/1": {
+    "stop": "10499",
+    "window": [
+     771,
+     825
+    ]
+   },
+   "177/0": {
+    "stop": "43009",
+    "window": [
+     690,
+     810
+    ]
+   },
+   "453/1": {
+    "stop": "43009",
+    "window": [
+     780,
+     990
+    ]
+   },
+   "451/1": {
+    "stop": "43571",
+    "window": [
+     780,
+     930
+    ]
+   },
+   "452/1": {
+    "stop": "42151",
+    "window": [
+     780,
+     990
+    ]
+   },
+   "454/0": {
+    "stop": "74009",
+    "window": [
+     720,
+     930
+    ]
+   },
+   "455/0": {
+    "stop": "45009",
+    "window": [
+     780,
+     990
+    ]
+   },
+   "456/0": {
+    "stop": "52499",
+    "window": [
+     735,
+     945
+    ]
+   },
+   "457/1": {
+    "stop": "70289",
+    "window": [
+     750,
+     870
+    ]
+   },
+   "458/1": {
+    "stop": "70289",
+    "window": [
+     750,
+     870
+    ]
+   },
+   "459/1": {
+    "stop": "70289",
+    "window": [
+     750,
+     870
+    ]
+   },
+   "460/0": {
+    "stop": "75009",
+    "window": [
+     720,
+     930
+    ]
+   },
+   "461/1": {
+    "stop": "59049",
+    "window": [
+     750,
+     960
+    ]
+   },
+   "656/1": {
+    "stop": "03241",
+    "exact": [
+     795,
+     810
+    ]
+   },
+   "663/1": {
+    "stop": "03241",
+    "exact": [
+     795,
+     810
+    ]
+   },
+   "652/1": {
+    "stop": "03241",
+    "exact": [
+     790,
+     805
+    ]
+   },
+   "654/1": {
+    "stop": "03241",
+    "window": [
+     790,
+     820
+    ]
+   },
+   "660/1": {
+    "stop": "03241",
+    "window": [
+     792,
+     820
+    ]
+   },
+   "660M/1": {
+    "stop": "03241",
+    "window": [
+     785,
+     813
+    ]
+   },
+   "665/1": {
+    "stop": "03241",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "649/1": {
+    "stop": "03539",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "684/1": {
+    "stop": "03539",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "651/1": {
+    "stop": "03539",
+    "window": [
+     795,
+     810
+    ]
+   },
+   "653/1": {
+    "stop": "03539",
+    "window": [
+     795,
+     810
+    ]
+   },
+   "657/1": {
+    "stop": "03539",
+    "window": [
+     795,
+     810
+    ]
+   },
+   "655/1": {
+    "stop": "03539",
+    "exact": [
+     800,
+     815
+    ]
+   },
+   "667/1": {
+    "stop": "03539",
+    "exact": [
+     800,
+     815
+    ]
+   },
+   "661/1": {
+    "stop": "03539",
+    "exact": [
+     790,
+     805
+    ]
+   },
+   "668/1": {
+    "stop": "03539",
+    "exact": [
+     790,
+     805
+    ]
+   },
+   "670/1": {
+    "stop": "03539",
+    "window": [
+     800,
+     815
+    ]
+   },
+   "674/1": {
+    "stop": "03539",
+    "window": [
+     795,
+     855
+    ]
+   },
+   "647/1": {
+    "stop": "02151",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "666/1": {
+    "stop": "02151",
+    "exact": [
+     788,
+     803
+    ]
+   },
+   "671/1": {
+    "stop": "02151",
+    "window": [
+     745,
+     804
+    ]
+   },
+   "672/1": {
+    "stop": "02151",
+    "window": [
+     773,
+     803
+    ]
+   },
+   "673/1": {
+    "stop": "02149",
+    "exact": [
+     785,
+     800
+    ]
+   },
+   "677/1": {
+    "stop": "02149",
+    "exact": [
+     785,
+     800
+    ]
+   },
+   "675/1": {
+    "stop": "02149",
+    "exact": [
+     790,
+     805
+    ]
+   },
+   "676/1": {
+    "stop": "02149",
+    "exact": [
+     790,
+     805
+    ]
+   },
+   "678/1": {
+    "stop": "02149",
+    "exact": [
+     790,
+     805
+    ]
+   },
+   "679/1": {
+    "stop": "02149",
+    "exact": [
+     780,
+     795
+    ]
+   },
+   "680/1": {
+    "stop": "08041",
+    "exact": [
+     785,
+     800
+    ]
+   },
+   "682/1": {
+    "stop": "08041",
+    "exact": [
+     780,
+     795
+    ]
+   },
+   "681/1": {
+    "stop": "50119",
+    "exact": [
+     785,
+     800
+    ]
+   },
+   "683/1": {
+    "stop": "50119",
+    "exact": [
+     780,
+     795
+    ]
+   },
+   "963e/1": {
+    "stop": "14009",
+    "exact": [
+     780,
+     800
+    ]
+   },
+   "981/1": {
+    "stop": "47121",
+    "window": [
+     760,
+     910
+    ]
+   }
+  }
+ },
+ "stations": {
+  "925A": [
+   [
+    [
+     "47009",
+     "0700"
+    ],
+    [
+     "46549",
+     "0705"
+    ],
+    [
+     "46539",
+     "0707"
+    ],
+    [
+     "46529",
+     "0710"
+    ],
+    [
+     "46491",
+     "0711"
+    ],
+    [
+     "46381",
+     "0714"
+    ],
+    [
+     "45139",
+     "0717"
+    ],
+    [
+     "45129",
+     "0718"
+    ],
+    [
+     "45141",
+     "0720"
+    ],
+    [
+     "49091",
+     "0721"
+    ],
+    [
+     "49101",
+     "0722"
+    ],
+    [
+     "49111",
+     "0723"
+    ],
+    [
+     "49259",
+     "0727"
+    ],
+    [
+     "49189",
+     "0729"
+    ],
+    [
+     "49179",
+     "0730"
+    ],
+    [
+     "49159",
+     "0731"
+    ],
+    [
+     "49149",
+     "0732"
+    ],
+    [
+     "49199",
+     "0735"
+    ]
+   ]
+  ],
+  "502A": [
+   [
+    [
+     "22609",
+     "0716"
+    ],
+    [
+     "22191",
+     "0719"
+    ],
+    [
+     "22181",
+     "0720"
+    ],
+    [
+     "22461",
+     "0722"
+    ],
+    [
+     "22451",
+     "0723"
+    ],
+    [
+     "27301",
+     "0724"
+    ],
+    [
+     "27369",
+     "0725"
+    ],
+    [
+     "27359",
+     "0727"
+    ],
+    [
+     "27389",
+     "0730"
+    ],
+    [
+     "27379",
+     "0731"
+    ],
+    [
+     "22599",
+     "0733"
+    ],
+    [
+     "22449",
+     "0734"
+    ],
+    [
+     "22489",
+     "0737"
+    ],
+    [
+     "21399",
+     "0739"
+    ],
+    [
+     "21421",
+     "0741"
+    ],
+    [
+     "21241",
+     "0741"
+    ],
+    [
+     "09169",
+     "0816"
+    ],
+    [
+     "09179",
+     "0817"
+    ],
+    [
+     "09048",
+     "0819"
+    ],
+    [
+     "09038",
+     "0822"
+    ],
+    [
+     "08138",
+     "0824"
+    ],
+    [
+     "08057",
+     "0827"
+    ],
+    [
+     "08069",
+     "0829"
+    ],
+    [
+     "04179",
+     "0831"
+    ],
+    [
+     "02049",
+     "0833"
+    ],
+    [
+     "02151",
+     "0836"
+    ],
+    [
+     "02161",
+     "0838"
+    ],
+    [
+     "02171",
+     "0839"
+    ],
+    [
+     "03509",
+     "0842"
+    ],
+    [
+     "03519",
+     "0843"
+    ],
+    [
+     "03539",
+     "0845"
+    ],
+    [
+     "03529",
+     "0847"
+    ]
+   ]
+  ],
+  "142A": [
+   [
+    [
+     "52009",
+     "0628"
+    ],
+    [
+     "52509",
+     "0630"
+    ],
+    [
+     "52329",
+     "0631"
+    ],
+    [
+     "52081",
+     "0635"
+    ],
+    [
+     "60081",
+     "0637"
+    ],
+    [
+     "60201",
+     "0638"
+    ],
+    [
+     "60261",
+     "0639"
+    ],
+    [
+     "61061",
+     "0640"
+    ],
+    [
+     "61009",
+     "0642"
+    ],
+    [
+     "61079",
+     "0643"
+    ],
+    [
+     "61101",
+     "0645"
+    ],
+    [
+     "61089",
+     "0648"
+    ],
+    [
+     "61099",
+     "0651"
+    ],
+    [
+     "61069",
+     "0652"
+    ],
+    [
+     "60269",
+     "0654"
+    ],
+    [
+     "60209",
+     "0655"
+    ]
+   ]
+  ],
+  "302A": [
+   [
+    [
+     "45321",
+     "0607"
+    ],
+    [
+     "45389",
+     "0608"
+    ],
+    [
+     "45401",
+     "0610"
+    ],
+    [
+     "45411",
+     "0611"
+    ],
+    [
+     "45421",
+     "0613"
+    ],
+    [
+     "45439",
+     "0613"
+    ],
+    [
+     "45399",
+     "0615"
+    ],
+    [
+     "45329",
+     "0618"
+    ]
+   ]
+  ],
+  "241A": [
+   [
+    [
+     "27271",
+     "0605"
+    ],
+    [
+     "27131",
+     "0606"
+    ],
+    [
+     "27531",
+     "0608"
+    ],
+    [
+     "27141",
+     "0608"
+    ],
+    [
+     "27159",
+     "0610"
+    ],
+    [
+     "27279",
+     "0612"
+    ],
+    [
+     "27309",
+     "0614"
+    ],
+    [
+     "22459",
+     "0615"
+    ],
+    [
+     "22529",
+     "0617"
+    ]
+   ]
+  ],
+  "138M": [
+   [
+    [
+     "54009",
+     "0730"
+    ],
+    [
+     "54059",
+     "0738"
+    ],
+    [
+     "54049",
+     "0740"
+    ],
+    [
+     "54039",
+     "0742"
+    ],
+    [
+     "54241",
+     "0744"
+    ],
+    [
+     "54009",
+     "0747"
+    ]
+   ]
+  ],
+  "851e": [
+   [
+    [
+     "59009",
+     "0630"
+    ],
+    [
+     "59069",
+     "0631"
+    ],
+    [
+     "58999",
+     "0632"
+    ],
+    [
+     "59059",
+     "0634"
+    ],
+    [
+     "59049",
+     "0636"
+    ],
+    [
+     "59039",
+     "0637"
+    ],
+    [
+     "55189",
+     "0645"
+    ],
+    [
+     "55209",
+     "0647"
+    ],
+    [
+     "54059",
+     "0649"
+    ],
+    [
+     "54049",
+     "0650"
+    ],
+    [
+     "54039",
+     "0652"
+    ],
+    [
+     "54019",
+     "0655"
+    ],
+    [
+     "40019",
+     "0717"
+    ],
+    [
+     "07539",
+     "0718"
+    ],
+    [
+     "07589",
+     "0719"
+    ],
+    [
+     "01139",
+     "0720"
+    ],
+    [
+     "01039",
+     "0721"
+    ],
+    [
+     "01029",
+     "0722"
+    ],
+    [
+     "04168",
+     "0723"
+    ],
+    [
+     "04249",
+     "0724"
+    ],
+    [
+     "05029",
+     "0725"
+    ],
+    [
+     "05131",
+     "0726"
+    ],
+    [
+     "05039",
+     "0727"
+    ],
+    [
+     "05019",
+     "0728"
+    ]
+   ],
+   [
+    [
+     "05012",
+     "1530"
+    ],
+    [
+     "05022",
+     "1534"
+    ],
+    [
+     "04222",
+     "1537"
+    ],
+    [
+     "04223",
+     "1538"
+    ],
+    [
+     "04151",
+     "1542"
+    ],
+    [
+     "01013",
+     "1544"
+    ],
+    [
+     "01112",
+     "1546"
+    ],
+    [
+     "07551",
+     "1548"
+    ],
+    [
+     "07531",
+     "1550"
+    ],
+    [
+     "40011",
+     "1553"
+    ],
+    [
+     "54011",
+     "1615"
+    ],
+    [
+     "54031",
+     "1617"
+    ],
+    [
+     "54041",
+     "1618"
+    ],
+    [
+     "54051",
+     "1619"
+    ],
+    [
+     "55201",
+     "1619"
+    ],
+    [
+     "55181",
+     "1620"
+    ],
+    [
+     "59031",
+     "1631"
+    ],
+    [
+     "59041",
+     "1632"
+    ],
+    [
+     "59051",
+     "1633"
+    ],
+    [
+     "58991",
+     "1635"
+    ],
+    [
+     "59009",
+     "1636"
+    ]
+   ]
+  ],
+  "960e": [
+   [
+    [
+     "46009",
+     "0600"
+    ],
+    [
+     "46549",
+     "0604"
+    ],
+    [
+     "46539",
+     "0606"
+    ],
+    [
+     "46529",
+     "0608"
+    ],
+    [
+     "46491",
+     "0608"
+    ],
+    [
+     "40239",
+     "0631"
+    ],
+    [
+     "40089",
+     "0632"
+    ],
+    [
+     "40079",
+     "0633"
+    ],
+    [
+     "40119",
+     "0634"
+    ],
+    [
+     "40069",
+     "0635"
+    ],
+    [
+     "40059",
+     "0637"
+    ],
+    [
+     "40049",
+     "0638"
+    ],
+    [
+     "40039",
+     "0639"
+    ],
+    [
+     "40029",
+     "0640"
+    ],
+    [
+     "40279",
+     "0642"
+    ],
+    [
+     "40019",
+     "0644"
+    ],
+    [
+     "07539",
+     "0645"
+    ],
+    [
+     "07589",
+     "0647"
+    ],
+    [
+     "01059",
+     "0649"
+    ],
+    [
+     "01119",
+     "0650"
+    ],
+    [
+     "01019",
+     "0651"
+    ],
+    [
+     "02049",
+     "0653"
+    ],
+    [
+     "02089",
+     "0656"
+    ]
+   ],
+   [
+    [
+     "02101",
+     "1402"
+    ],
+    [
+     "02051",
+     "1403"
+    ],
+    [
+     "02061",
+     "1405"
+    ],
+    [
+     "04151",
+     "1410"
+    ],
+    [
+     "01013",
+     "1412"
+    ],
+    [
+     "01112",
+     "1414"
+    ],
+    [
+     "07551",
+     "1415"
+    ],
+    [
+     "07531",
+     "1417"
+    ],
+    [
+     "40011",
+     "1421"
+    ],
+    [
+     "40271",
+     "1423"
+    ],
+    [
+     "40021",
+     "1425"
+    ],
+    [
+     "40031",
+     "1427"
+    ],
+    [
+     "40041",
+     "1429"
+    ],
+    [
+     "40051",
+     "1430"
+    ],
+    [
+     "40111",
+     "1431"
+    ],
+    [
+     "40071",
+     "1432"
+    ],
+    [
+     "40081",
+     "1434"
+    ],
+    [
+     "40231",
+     "1434"
+    ],
+    [
+     "46499",
+     "1459"
+    ],
+    [
+     "46521",
+     "1500"
+    ],
+    [
+     "46531",
+     "1502"
+    ],
+    [
+     "46541",
+     "1504"
+    ],
+    [
+     "46009",
+     "1509"
+    ]
+   ]
+  ],
+  "188e": [
+   [
+    [
+     "44009",
+     "0708"
+    ],
+    [
+     "44461",
+     "0711"
+    ],
+    [
+     "44451",
+     "0713"
+    ],
+    [
+     "44441",
+     "0715"
+    ],
+    [
+     "44121",
+     "0718"
+    ],
+    [
+     "43641",
+     "0726"
+    ],
+    [
+     "43831",
+     "0727"
+    ],
+    [
+     "43491",
+     "0728"
+    ],
+    [
+     "43481",
+     "0730"
+    ],
+    [
+     "43471",
+     "0732"
+    ],
+    [
+     "43461",
+     "0733"
+    ],
+    [
+     "43401",
+     "0736"
+    ],
+    [
+     "43321",
+     "0737"
+    ],
+    [
+     "43371",
+     "0739"
+    ],
+    [
+     "43699",
+     "0741"
+    ],
+    [
+     "28629",
+     "0743"
+    ],
+    [
+     "28631",
+     "0745"
+    ],
+    [
+     "28641",
+     "0747"
+    ],
+    [
+     "28651",
+     "0752"
+    ],
+    [
+     "20019",
+     "0759"
+    ],
+    [
+     "16159",
+     "0805"
+    ],
+    [
+     "16149",
+     "0806"
+    ],
+    [
+     "16139",
+     "0807"
+    ],
+    [
+     "15199",
+     "0820"
+    ],
+    [
+     "15169",
+     "0821"
+    ],
+    [
+     "15159",
+     "0822"
+    ],
+    [
+     "15149",
+     "0822"
+    ],
+    [
+     "14009",
+     "0830"
+    ]
+   ]
+  ],
+  "457": [
+   [
+    [
+     "64549",
+     "0630"
+    ],
+    [
+     "64249",
+     "0633"
+    ],
+    [
+     "64239",
+     "0636"
+    ],
+    [
+     "70281",
+     "0655"
+    ]
+   ],
+   [
+    [
+     "70289",
+     "1730"
+    ],
+    [
+     "64231",
+     "1751"
+    ],
+    [
+     "64241",
+     "1752"
+    ],
+    [
+     "64541",
+     "1755"
+    ]
+   ]
+  ],
+  "169A": [
+   [
+    [
+     "46009",
+     "0652"
+    ],
+    [
+     "46271",
+     "0656"
+    ],
+    [
+     "46269",
+     "0659"
+    ],
+    [
+     "46451",
+     "0700"
+    ],
+    [
+     "46461",
+     "0702"
+    ],
+    [
+     "46471",
+     "0704"
+    ],
+    [
+     "46481",
+     "0706"
+    ],
+    [
+     "46721",
+     "0708"
+    ],
+    [
+     "46711",
+     "0710"
+    ],
+    [
+     "47071",
+     "0712"
+    ],
+    [
+     "47821",
+     "0714"
+    ],
+    [
+     "47811",
+     "0716"
+    ],
+    [
+     "47801",
+     "0719"
+    ],
+    [
+     "58141",
+     "0720"
+    ],
+    [
+     "58161",
+     "0721"
+    ],
+    [
+     "58171",
+     "0722"
+    ],
+    [
+     "58181",
+     "0723"
+    ],
+    [
+     "58191",
+     "0724"
+    ],
+    [
+     "58201",
+     "0725"
+    ],
+    [
+     "58069",
+     "0727"
+    ],
+    [
+     "58059",
+     "0729"
+    ],
+    [
+     "58049",
+     "0730"
+    ],
+    [
+     "58269",
+     "0731"
+    ],
+    [
+     "58541",
+     "0733"
+    ],
+    [
+     "59529",
+     "0735"
+    ],
+    [
+     "59259",
+     "0737"
+    ],
+    [
+     "59099",
+     "0739"
+    ],
+    [
+     "59073",
+     "0742"
+    ]
+   ]
+  ],
+  "169B": [
+   [
+    [
+     "46009",
+     "0729"
+    ],
+    [
+     "46271",
+     "0733"
+    ],
+    [
+     "46269",
+     "0736"
+    ],
+    [
+     "46451",
+     "0737"
+    ],
+    [
+     "46461",
+     "0739"
+    ],
+    [
+     "46471",
+     "0741"
+    ],
+    [
+     "46481",
+     "0743"
+    ],
+    [
+     "46721",
+     "0745"
+    ],
+    [
+     "46711",
+     "0747"
+    ]
+   ]
+  ],
+  "646": [
+   [
+    [
+     "75531",
+     "0710"
+    ],
+    [
+     "75521",
+     "0712"
+    ],
+    [
+     "75499",
+     "0715"
+    ],
+    [
+     "75489",
+     "0716"
+    ],
+    [
+     "75479",
+     "0718"
+    ],
+    [
+     "75269",
+     "0720"
+    ],
+    [
+     "75139",
+     "0724"
+    ],
+    [
+     "75161",
+     "0726"
+    ],
+    [
+     "75201",
+     "0728"
+    ],
+    [
+     "75109",
+     "0731"
+    ],
+    [
+     "75039",
+     "0733"
+    ],
+    [
+     "75241",
+     "0735"
+    ],
+    [
+     "75231",
+     "0737"
+    ],
+    [
+     "75221",
+     "0739"
+    ],
+    [
+     "75051",
+     "0741"
+    ],
+    [
+     "03539",
+     "0822"
+    ],
+    [
+     "03529",
+     "0823"
+    ],
+    [
+     "03129",
+     "0824"
+    ],
+    [
+     "03218",
+     "0825"
+    ]
+   ],
+   [
+    [
+     "03222",
+     "1815"
+    ],
+    [
+     "03111",
+     "1818"
+    ],
+    [
+     "03071",
+     "1820"
+    ],
+    [
+     "03381",
+     "1824"
+    ],
+    [
+     "03391",
+     "1825"
+    ],
+    [
+     "75059",
+     "1915"
+    ],
+    [
+     "75229",
+     "1916"
+    ],
+    [
+     "75239",
+     "1917"
+    ],
+    [
+     "75249",
+     "1918"
+    ],
+    [
+     "75031",
+     "1919"
+    ],
+    [
+     "75101",
+     "1920"
+    ],
+    [
+     "75209",
+     "1921"
+    ],
+    [
+     "75169",
+     "1921"
+    ],
+    [
+     "75131",
+     "1923"
+    ],
+    [
+     "75261",
+     "1924"
+    ],
+    [
+     "75471",
+     "1925"
+    ],
+    [
+     "75481",
+     "1925"
+    ],
+    [
+     "75491",
+     "1926"
+    ],
+    [
+     "75529",
+     "1927"
+    ],
+    [
+     "75539",
+     "1928"
+    ]
+   ]
+  ],
+  "97e": [
+   [
+    [
+     "41009",
+     "0705"
+    ],
+    [
+     "40451",
+     "0707"
+    ],
+    [
+     "40479",
+     "0709"
+    ],
+    [
+     "43759",
+     "0711"
+    ],
+    [
+     "43769",
+     "0713"
+    ],
+    [
+     "28439",
+     "0721"
+    ],
+    [
+     "28211",
+     "0723"
+    ],
+    [
+     "28239",
+     "0726"
+    ],
+    [
+     "28229",
+     "0728"
+    ],
+    [
+     "20019",
+     "0733"
+    ],
+    [
+     "17149",
+     "0734"
+    ],
+    [
+     "17139",
+     "0736"
+    ],
+    [
+     "17129",
+     "0738"
+    ],
+    [
+     "18049",
+     "0744"
+    ],
+    [
+     "15059",
+     "0749"
+    ],
+    [
+     "15049",
+     "0750"
+    ],
+    [
+     "14169",
+     "0753"
+    ],
+    [
+     "14129",
+     "0756"
+    ],
+    [
+     "14119",
+     "0758"
+    ],
+    [
+     "14069",
+     "0802"
+    ],
+    [
+     "05641",
+     "0805"
+    ],
+    [
+     "03222",
+     "0808"
+    ],
+    [
+     "03111",
+     "0811"
+    ],
+    [
+     "03071",
+     "0813"
+    ],
+    [
+     "03381",
+     "0817"
+    ],
+    [
+     "03391",
+     "0819"
+    ],
+    [
+     "03511",
+     "0821"
+    ],
+    [
+     "03501",
+     "0823"
+    ],
+    [
+     "02169",
+     "0826"
+    ],
+    [
+     "02159",
+     "0828"
+    ],
+    [
+     "02089",
+     "0830"
+    ]
+   ],
+   [
+    [
+     "02101",
+     "1805"
+    ],
+    [
+     "02051",
+     "1806"
+    ],
+    [
+     "02061",
+     "1807"
+    ],
+    [
+     "02151",
+     "1812"
+    ],
+    [
+     "02161",
+     "1814"
+    ],
+    [
+     "02171",
+     "1816"
+    ],
+    [
+     "03509",
+     "1818"
+    ],
+    [
+     "03519",
+     "1820"
+    ],
+    [
+     "03539",
+     "1824"
+    ],
+    [
+     "03529",
+     "1827"
+    ],
+    [
+     "03129",
+     "1832"
+    ],
+    [
+     "03217",
+     "1835"
+    ],
+    [
+     "05649",
+     "1838"
+    ],
+    [
+     "14061",
+     "1839"
+    ],
+    [
+     "14141",
+     "1844"
+    ],
+    [
+     "14121",
+     "1845"
+    ],
+    [
+     "14161",
+     "1849"
+    ],
+    [
+     "15041",
+     "1854"
+    ],
+    [
+     "15051",
+     "1855"
+    ],
+    [
+     "18041",
+     "1858"
+    ],
+    [
+     "18131",
+     "1859"
+    ],
+    [
+     "17121",
+     "1904"
+    ],
+    [
+     "17131",
+     "1906"
+    ],
+    [
+     "17141",
+     "1907"
+    ],
+    [
+     "20011",
+     "1909"
+    ],
+    [
+     "20271",
+     "1914"
+    ],
+    [
+     "28301",
+     "1919"
+    ],
+    [
+     "28431",
+     "1921"
+    ],
+    [
+     "43761",
+     "1932"
+    ],
+    [
+     "43751",
+     "1934"
+    ],
+    [
+     "40471",
+     "1936"
+    ],
+    [
+     "40459",
+     "1938"
+    ],
+    [
+     "41009",
+     "1940"
+    ]
+   ]
+  ],
+  "10e": [
+   [
+    [
+     "85049",
+     "0730"
+    ],
+    [
+     "85039",
+     "0731"
+    ],
+    [
+     "85029",
+     "0732"
+    ],
+    [
+     "85019",
+     "0732"
+    ],
+    [
+     "94079",
+     "0733"
+    ],
+    [
+     "94069",
+     "0735"
+    ],
+    [
+     "94059",
+     "0736"
+    ],
+    [
+     "94049",
+     "0738"
+    ],
+    [
+     "94089",
+     "0740"
+    ],
+    [
+     "94039",
+     "0741"
+    ],
+    [
+     "94029",
+     "0744"
+    ],
+    [
+     "94019",
+     "0745"
+    ],
+    [
+     "93099",
+     "0748"
+    ],
+    [
+     "93089",
+     "0750"
+    ],
+    [
+     "93079",
+     "0751"
+    ],
+    [
+     "93069",
+     "0753"
+    ],
+    [
+     "93059",
+     "0755"
+    ],
+    [
+     "92159",
+     "0756"
+    ],
+    [
+     "92149",
+     "0758"
+    ],
+    [
+     "92139",
+     "0800"
+    ],
+    [
+     "92129",
+     "0802"
+    ],
+    [
+     "92119",
+     "0805"
+    ],
+    [
+     "92109",
+     "0806"
+    ],
+    [
+     "92099",
+     "0808"
+    ],
+    [
+     "80159",
+     "0820"
+    ],
+    [
+     "02119",
+     "0821"
+    ],
+    [
+     "03019",
+     "0825"
+    ],
+    [
+     "03059",
+     "0826"
+    ],
+    [
+     "03129",
+     "0828"
+    ],
+    [
+     "03217",
+     "0829"
+    ]
+   ],
+   [
+    [
+     "03222",
+     "1814"
+    ],
+    [
+     "03111",
+     "1819"
+    ],
+    [
+     "03071",
+     "1821"
+    ],
+    [
+     "03031",
+     "1823"
+    ],
+    [
+     "03011",
+     "1825"
+    ],
+    [
+     "80151",
+     "1831"
+    ],
+    [
+     "92091",
+     "1845"
+    ],
+    [
+     "92101",
+     "1846"
+    ],
+    [
+     "92111",
+     "1847"
+    ],
+    [
+     "92121",
+     "1849"
+    ],
+    [
+     "92131",
+     "1851"
+    ],
+    [
+     "92141",
+     "1853"
+    ],
+    [
+     "92151",
+     "1854"
+    ],
+    [
+     "93051",
+     "1855"
+    ],
+    [
+     "93061",
+     "1857"
+    ],
+    [
+     "93071",
+     "1859"
+    ],
+    [
+     "93081",
+     "1900"
+    ],
+    [
+     "93091",
+     "1902"
+    ],
+    [
+     "94011",
+     "1903"
+    ],
+    [
+     "94021",
+     "1905"
+    ],
+    [
+     "94031",
+     "1906"
+    ],
+    [
+     "94041",
+     "1908"
+    ],
+    [
+     "94051",
+     "1909"
+    ],
+    [
+     "94061",
+     "1911"
+    ],
+    [
+     "94071",
+     "1913"
+    ],
+    [
+     "85021",
+     "1914"
+    ],
+    [
+     "85031",
+     "1916"
+    ],
+    [
+     "85041",
+     "1917"
+    ]
+   ]
+  ]
+ }
+}

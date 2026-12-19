@@ -1,10 +1,11 @@
 {
   "name": "@carrick/game-texashold",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@carrick/game-sdk": "*"
+    "@carrick/game-sdk": "*",
+    "@carrick/game-page": "*"
   }
 }

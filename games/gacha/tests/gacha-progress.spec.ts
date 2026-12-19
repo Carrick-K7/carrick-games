@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { builtCatalog } from '../../../tests/support/releases';
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 568 }, { width: 667, height: 375 }]) {
   test(`gacha progress stays at page top and clear of canvas/utilities ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     if (viewport.width === 320) await page.addInitScript(() => localStorage.setItem('cg-lang', 'en'));
-    await page.goto('/#/gacha');
+    await page.goto('/fortune/');
     const hud = page.getByTestId('gacha-progress');
     await expect(hud).toBeVisible();
     await expect(hud.locator('[data-value="pulls"]')).toHaveText('0');
@@ -42,12 +41,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 568 
     await page.keyboard.press('Shift+R');
     await expect(hud.locator('[data-value="pulls"]')).toHaveText('0');
     await expect(hud.locator('[data-value="collection"]')).toHaveText('0.0%');
-    const others = builtCatalog().games.filter(game => game.id !== 'gacha');
-    const destination = others.find(game => !['villa', 'cs', 'cs-kimi', 'armory', 'bus-sim'].includes(game.id)) ?? others[0];
-    expect(destination, 'the pinned catalog must provide a real switch destination').toBeTruthy();
-    await page.goto(`/#/${destination!.id}`);
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', destination!.id, { timeout: 45_000 });
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
+    await page.route('**/', r => r.fulfill({ contentType: 'text/html', body: '<title>Library destination</title>' }));
+    await page.locator('#siteBrand').click();
+    await expect(page).toHaveTitle('Library destination');
     await expect(hud).toHaveCount(0);
   });
 }

@@ -25,7 +25,7 @@ villaCore('Villa: real viewport aspect, all screen shapes, and resize without re
   // villa-window spec continues to cover real pointer capture/release.
   await page.addInitScript(() => Object.defineProperty(HTMLCanvasElement.prototype, 'requestPointerLock', { configurable: true, value: () => undefined }));
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/#/villa');
+  await page.goto('/villa/');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-viewport-mode', 'responsive', { timeout: 45_000 });
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'villa');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
@@ -67,7 +67,7 @@ test.describe('Villa bounded high-density renderer', () => {
   villaOutdoor('real 3D renderer keeps its pixel budget at 4K / DPR 2', async ({ page }) => {
     test.skip(!process.env.CI && process.env.CG_FULL_RENDER !== '1', '4K DPR=2 software-GL budget check runs in CI (or with CG_FULL_RENDER=1)');
     test.setTimeout(180_000);
-    await page.goto('/#/villa');
+    await page.goto('/villa/');
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true', { timeout: 45_000 });
     await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'villa');
     await expect.poll(async () => {

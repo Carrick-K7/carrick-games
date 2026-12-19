@@ -1,0 +1,27 @@
+{
+  "source": "Carrick Frontline v62",
+  "archives": [
+    {
+      "filename": "Carrick-Frontline-v62-source-export.zip",
+      "sha256": "ca09f0d2518203e0a0d02eebeb03682a94022ee80069cf067f305e66a922e166",
+      "count": 1711,
+      "bytes": 153183596
+    },
+    {
+      "filename": "Carrick-Frontline-v62-tools-1-export.zip",
+      "sha256": "4b25c9ebdd8f2d1a924bfa232aa81dd65c7d3e3a365ae75650345dd65610bb04",
+      "count": 2331,
+      "bytes": 342029556
+    },
+    {
+      "filename": "Carrick-Frontline-v62-tools-2-export.zip",
+      "sha256": "bd17e48fb396b12c11420db482dc4fd743eb239a0641ab68ec1d8c6d6ade93b0",
+      "count": 3005,
+      "bytes": 384310968
+    }
+  ],
+  "verifiedRuntime": 914,
+  "verifiedQA": 329,
+  "rerun": 18,
+  "command": "python3 scripts/release_check.py --results tools/qa-v62/final"
+}

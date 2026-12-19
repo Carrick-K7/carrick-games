@@ -1,0 +1,150 @@
+import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock} from './sg-net.js'
+import {clamp,C,S} from './geo.js'
+const id=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
+// Discover a reachable fare on the directed road graph around the current cab.
+// Keeping the graph local gives short rides without allocating the island twice.
+export function serviceRoad(c,rand=Math.random){
+ const p=nearRoad(c.x,c.z,1,true)||nearRoad(c.x,c.z)
+ if(!p||p.d>21)return null
+ const g=new Map(),used=new Set()
+ function edge(i,j,l,w,a,b){
+  if(!g.has(i))g.set(i,[])
+  g.get(i).push([j,l,w,a,b])
+ }
+ nearby(c.x,c.z,o=>{
+  for(let [ix] of o.r){
+   if(used.has(ix))continue
+   used.add(ix)
+   const w=db.roads[ix],a=w[5]
+   if(w[0]>5||w[3]&16)continue
+   for(let j=2;j<a.length;j+=2){
+    const i=id(a[j-2],a[j-1]),k=id(a[j],a[j+1])
+    const len=Math.hypot(a[j]-a[j-2],a[j+1]-a[j-1])
+    if(i===k)continue
+    edge(i,k,len,w,j-2,j)
+    if(!(w[3]&1))edge(k,i,len,w,j,j-2)
+   }
+  }
+ },7)
+ const a=p.w[5]
+ let u=0,d=Infinity
+ for(let j=0;j<a.length;j+=2){
+  const s=Math.hypot(a[j]-c.x,a[j+1]-c.z)
+  if(s<d){d=s;u=j}
+ }
+ const start=id(a[u],a[u+1]),queue=[start],via=new Map([[start,null]])
+ const group=[]
+ for(let i=0;i<queue.length&&queue.length<37000;i++){
+  const fr=queue[i],from=via.get(fr)
+  for(let [to,l,w,j,k]of g.get(fr)||[]){
+   if(via.has(to))continue
+   const x=w[5][k],z=w[5][k+1],distance=(from?.distance||0)+l
+   if(distance>2600)continue
+   const rec={fr,x,z,distance,road:db.names[w[4]],to}
+   via.set(to,rec);queue.push(to)
+   if(distance>240&&w[0]>1&&w[4]&&!(w[3]&14)&&l>14&&Math.hypot(c.x-x,c.z-z)>175)group.push(rec)
+  }
+ }
+ if(!group.length)return null
+ const good=group.filter(o=>o.distance>740&&o.distance<1870)
+ const list=good.length>3?good:group
+ const drop=list[Math.floor(rand()*list.length)]
+ const path=[]
+ for(let node=drop;node;node=via.get(node.fr))path.push(node.z,node.x)
+ path.push(a[u+1],a[u]);path.reverse()
+ const seg=track(path)
+ return {path,seg,total:seg.total,drop:drop.road,at:0,distance:0,cash:4.4,seconds:0,boarding:2.2}
+}
+export function busPose(trip,at){
+ const {seg,total}=trip
+ const t=clamp(at,0,total),p=point(seg,t),ahead=point(seg,t+5.1),back=point(seg,t-4.7)
+ p.h=Math.atan2(ahead.x-back.x,back.z-ahead.z)
+ p.x=p.x*.61+(ahead.x+back.x)*.195
+ p.z=p.z*.61+(ahead.z+back.z)*.195
+ const base=trip.hub
+ const inHub=base&&t>=base[0]&&t<=base[1]||trip.wood?.some(w=>t>=w[0]&&t<=w[1])
+ const r=nearRoad(p.x,p.z,1,false,!inHub&&hubZone(p.x,p.z)?0:null,inHub)
+ p.elev=.072+(r?.elev||0);p.limit=inHub?23:r?.w?.sg?.[0]||0
+ return p
+}
+export function busTick(c,b,dt,signal){
+ const {seg,list,total}=b
+ const next=list[b.index]
+ if(!next||b.finished)return
+ if(!b.auto){
+  const q=onTrack(seg,c,Math.max(0,b.at-170),Math.min(total,b.at+900))
+  if(q&&q.dist<60)b.at=q.d
+  if(Math.abs(c.v)<.13&&c.door>.62&&Math.min(distTo(c,next.bay),distTo(c,next))<32&&Math.abs(b.at-next.d)<65&&b.served!==b.index){
+   b.served=b.index;signal(next.name)
+  }
+  if(b.served===b.index&&c.door<.07){
+   if(b.index===list.length-1)b.finished=true
+   else b.index++
+  }
+  return
+ }
+ if(b.paused){c.v=0;return}
+ if(b.plan)b.runTime=(b.runTime||0)+dt
+ if(b.wait>0){
+  b.wait=Math.max(0,b.wait-dt)
+  c.open=b.wait>.85;c.v=0;c.brake=true
+  if(!b.wait){
+   if(b.index===list.length-1){b.finished=true;c.open=true;signal('已到终点站');return}
+   b.index++
+  }
+  return
+ }
+ c.open=false
+ if(c.door>.04)return
+ const rem=next.d-b.at
+ const here=point(seg,b.at),look1=point(seg,b.at+12),look2=point(seg,b.at+26)
+ const bend=Math.max(Math.abs(Math.sin(here.h-look1.h)),Math.abs(Math.sin(here.h-look2.h)))
+ const left=b.plan?b.plan[b.index]-b.runTime:0
+ const pace=left>9?Math.max(3.1,rem/Math.max(1,left-8)):16.6
+ const speed=c.limit>0?Math.min(16.65,c.limit/3.6):16.65
+ const target=Math.min(pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
+ const old=c.v
+ c.v=clamp(target,Math.max(0,c.v-dt*2.8),Math.max(0,c.v)+dt*1.47);c.brake=old>c.v
+ c.throttle=target>old?.8:0
+ const step=Math.max(0,Math.min(c.v*dt,rem))
+ b.at+=step;c.travel+=step
+ const p=busPose(b,b.at),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
+ c.steer+=clamp(delta*5.9/Math.max(step,.2)-c.steer,-1.7*dt,1.7*dt)
+ c.steer=clamp(c.steer,-.6,.6)
+ Object.assign(c,p)
+ if(rem<.14){
+  c.v=0;b.wait=b.plan?Math.max(4.6,Math.min(54,b.plan[b.index]-b.runTime)):4.6;c.open=true;c.steer=0;c.brake=true
+  signal(next.name)
+ }
+}
+export function drive(c,dt,f,steer,braking){
+ const bus=c.spec==='bus'
+ const wheel=bus?5.92:2.7
+ const limit=(bus?.59:.54)/(1+(c.v/(bus?10.6:13.4))**2)
+ c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:6.8)))
+ const rd=nearRoad(c.x,c.z,1,false,c.elev-.07),on=rd&&rd.d<rd.w[1]*.05+1
+ const brake=braking||f*c.v<-.2||c.door>.01
+ c.brake=brake;c.throttle=brake?0:Math.abs(f)
+ let v=c.v
+ if(brake||!f){
+  const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013:2.1
+  v=Math.sign(v)*Math.max(0,Math.abs(v)-drag*dt)
+ }else{
+  const acc=bus?1.63:3.41
+  v+=f*acc*(1-Math.pow(Math.abs(v)/(bus?22.2:48),2))*dt
+ }
+ if(!on&&Math.abs(v)>6.7)v-=Math.sign(v)*Math.min(Math.abs(v)-6.7,dt*7)
+ v=clamp(v,-5.2,bus?16.67:49)
+ const rot=Math.tan(c.steer)/wheel*v*dt
+ const a=c.h+rot*.5,x=c.x+S(a)*v*dt,z=c.z-C(a)*v*dt
+ if(Math.abs(v)>.001){
+  const next=nearRoad(x,z,1,false,c.elev-.07,c.elev<-.23&&hubZone(x,z))
+  const road=next&&next.d<next.w[1]*.05+.35&&next.w[0]!==7
+  const y=road?next.elev:0
+  const hit=!road&&(!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
+  if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.brake=true;return}
+  c.elev=.073+y
+ }
+ c.travel+=v*dt;c.v=v;c.h+=rot;c.x=x;c.z=z
+}
+

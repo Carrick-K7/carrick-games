@@ -1,159 +1,34 @@
-# Carrick Games Design System
+# Carrick Games 视觉与交互
 
-This is the repository's visual and interaction authority. `README.md` is the public overview; `AGENTS.md` owns development, verification and release closure. Keep durable design decisions here rather than adding another root document.
+本页定义新门户和七个独立文档的体验。各作品延续既有美术、镜头、画质、物理、节奏与设备适配。早期 Shell 和归档项目的视觉契约可用 `git show c8c6e98:DESIGN.md` 查阅。
 
-The rules below define the design and acceptance contract. Validate actual desktop/mobile screenshots and interaction tests for each affected release; this document alone is not evidence of a successful deployment.
+## 游戏库
 
-## Product Principle
+- 使用真实的 Carrick Games 青绿色手柄标记和文字。保留原 SVG 路径、`#0d9488`、192 与 512 PNG、独立 maskable 图标以及 `#f6f7f5` 安装背景。标题为 Carrick Games。页首提供语言、主题两个按钮，点击区域至少 44 CSS px。留出系统安全区。
+- 内容优先，安静的中性底色、细边框、低对比留白和可见的键盘焦点。桌面最多四列，在 1140、840、540 和 370 CSS px 附近缩减列数或内边距。小窗口允许滚动。不要强行将全部卡片挤入首屏。深色、浅色和跟随系统都应清楚可读，尊重减少动态效果偏好。
+- 固定展示 FPS、Villa、Reality、Utopia、Snooker、Poker、Fortune。每张卡片用一条真实链接，含完整英文品牌名、双语简介和进入提示。背景请求各游戏的当前版本和源提交 UTC 日期，不等待其返回。请求失败时保留卡片、留空状态。切换游戏使用普通整页导航。
+- 封面为 640×400 实机画面，16:10 展示，不拉伸、拼接、生成游戏示意图或套设备壳。各游戏保留自己的封面和证据，门户保存独立副本。游戏发版无需同步更新门户。更换展示图应在门户工作区单独复核。单张图片缺失仍可通过名称进入。
+- 不设常驻侧栏、推荐、榜单、登录、商城、自动播放预览、全局开始按钮或跨游戏控制层。
 
-Carrick Games is a game window with an on-demand library, not a dashboard. The shell helps a player choose a game, play it and understand the current device's controls. Games may be expressive; their surroundings stay quiet, readable and precise.
+## 独立游戏窗口
 
-Use system typography, soft mineral surfaces, restrained borders and clear focus. No permanent sidebar, hero, landing/start gate, fullscreen toggle, style-mode switch or decorative dashboard. Modernize the shell and **shared result panel only**; do not rewrite existing game worlds, palettes or gameplay to match the shell.
+每页以完整英文产品名为标题，拥有 favicon、初始画面、重新加载路径和限定路径的安装信息。浏览器负责窗口全屏和返回。不要拦截 F11、伪造浏览器全屏、通过重挂画布或 iframe 实现导航。验证普通窗口、窄屏、横竖屏、仅高度变化、系统安全区与高 DPR。真实安装和硬件帧率另行验收。
 
-## Permanent Shell and Canvas
+### FPS、Reality 与 Utopia
 
-- The persistent `#gameApp` and game stage fill the visible viewport, including short landscape screens. No page header, stage gutters, canvas card/bezel/radius/shadow, footer instructions or side rail reserves game space. All overlays and native game accessibility targets stay inside that root; never reparent the canvas.
-- Exactly **three permanent shell actions**, each a real native target rather than a larger visual pseudo-element around a smaller hitbox:
+保留东岬港的战前配置、模拟战斗及首次手势音频，保留 Reality 的双城选择、驾驶舱、地图、泊车和触摸操作，保留晴屿湾的全景、居民与建造界面、WebGL 2 恢复提示。这三款的首屏、相机、键鼠和触控由各自设计决定。不要覆盖统一 HUD 或增加进入步骤。
 
-  | Action | Target | Anchor, plus safe-area insets |
-  |---|---|---|
-  | Carrick Games / `#siteBrand` | 44×44px; exact 22px gamepad, icon-only (the stacked wordmark appears on the `…` menu and library) | Top/left 12px for fixed games; top 12px/right 116px for responsive CS, CS Kimi, Villa, Texas Hold’em, Armory Bench and Snooker |
-  | Help / `?` | 44×44px | Top 12px/right 64px |
-  | Game/settings menu | 44×44px | Top 12px/right 12px |
+### Villa、Snooker、Poker 与 Fortune
 
-- Brand activation opens the existing library, not a home screen. Full Carrick Games identity and the same gamepad also remain in library/menu headers on mobile. Brand/help/menu hide during pointer capture; keyboard `?` still opens help from captured play. Touch keeps the controls reachable.
-- Responsive HUDs reserve the existing 200×44px top-right utility cluster and 64px content clearance. Brand/help/menu are floating, not a new global header.
-- Fixed boards use the largest complete uniformly scaled board within the safe area. Quiet aspect-ratio margins are allowed; stretching, cropping or changing logical board dimensions to fill them is not.
-- CS, CS Kimi and Villa use responsive logical dimensions with actual camera aspect and baseline vertical field of view. Keep HUD coordinates, rendering resolution and world coordinates separate.
-- Keep bounded HiDPI rendering: DPR at most 2 and shared canvas at most 8,294,400 pixels. Game-owned 3D renderers may use a lower rendering budget without shrinking the CSS viewport. `canvasPoint()` remains the input coordinate path.
-- `GameViewport`/`setViewport()` preserve fixed game coordinates; opt-in `resizeLogicalViewport()` does not reinitialize gameplay. Handle window, visual viewport, height-only, DPR and rotation changes.
-- Games autoplay after preparation, without a shell start overlay or external Start button. A game-specific arena/mode menu remains allowed. Pointer capture/audio retain browser gesture rules; the first trusted canvas click captures a 3D game.
+四款游戏各自内置轻量页面。每个文档拥有自己的 `#gameApp`、`#gameCanvas` 和原生可访问目标。准备完成即开始，游戏内部模式菜单可保留。严格区分成功运行、覆盖暂停、手动暂停和失败。启动模块或样式损坏时显示可操作的重试。退出文档释放输入和实例，往返缓存恢复时重新测量视口。
 
-Browser fullscreen belongs to the browser (F11 or its own command). No Fullscreen API, F aliases, app fullscreen buttons or F11 interception. Ordinary resizing must continue to work without fullscreen simulation.
+- 独立页面常驻标记、帮助和菜单，目标均为真实 44×44。帮助距右 64px，菜单距右 12px，距顶 12px，均加安全区。Villa、Snooker、Poker 的标记距右 116px，Fortune 在左上，保留 22px 手柄与原来 HUD 避让。捕获指针时隐藏。标记、菜单首项和 Ctrl/Cmd+K 返回门户。
+- 菜单容纳上下文操作、重新开始、主题与语言。帮助只读，按设备列出最多三项基本操作及分节展开的完整说明。关闭后恢复焦点。遮罩不得叠加、吞掉原有手动暂停或在 Escape 后自行重获指针锁定。右上工具区预留原有 64px 净空。
+- 固定画板保留逻辑尺寸，响应式画板同时更新相机、场景和命中坐标。缩放不重开牌局、不重置球台、不重置漫游或开箱。浏览器后退可能重新加载已被回收的文档，不承诺所有牌局跨文档继续。
+- Snooker 保持球杆视角、瞄准、旋转、力度、选桌、观赛和二维/三维模式。球台外观和投影由游戏拥有，不能更改物理来迁就视图。Fortune 保留进度、抽取、原生 104×44 收藏目标与概率反馈，统计与声音位于菜单。Villa 只在 HUD 露出地图和终端，天气和时钟进入终端，回家与沉浸操作归菜单。
+- 每次迭代覆盖键盘、触摸、缩放和资源失败，视觉基准只断言自己拥有的画面。不同应用的版本和美术分别验收。保留下列原始作品设计记录。
 
-## Library: Real Games, Clear Choices
-
-The library opens from the brand, the menu's first **Choose a game** entry/current-game trigger or Command/Ctrl+K. Selection comes from permanent API-1 `/games/index.json`, not a shell-owned game registry. Metadata, icon and cover belong to each `games/<id>` package/release. Unknown groups fall back to Other without a shell change.
-
-### Layout and Cards
-
-- Desktop: centered dialog **max-width 1120px**, with **32px outer margins** at ordinary sizes. Reflow the grid through **4 / 3 / 2 columns** as available width decreases; never squeeze names or targets to hold four columns.
-- Mobile: near-full-height bottom sheet bounded by the visible viewport and safe area, **two columns with 12px gaps**. At accessibility zoom/large text, use one column instead of clipping or horizontal scrolling.
-- There is **one internal scroll container for library content**, not a scrolling page plus list, cards with their own scrolling, or nested search/category/result scrollers. Header/search/filter/count chrome must not create competing scroll areas. Scrolling through 32 games is intentional; remove the old “all games fit on one screen” constraint.
-- Cards use real **16:10, 640×400 `cover.webp`** game frames, a **16px fully wrapping title** and readable **14–15px body**. No ellipsis, line-clamped game names, tiny text-first icon rows or fake illustrated previews. Localized descriptions remain useful to search and assistive technology.
-- One clear native **Play / Continue** target per card; the cover/title/action treatment is one activation surface, not nested buttons or competing click zones. Focus alone never switches a game. Mark the current game with text/icon or a border plus text, not color alone.
-- Cards use 14px radii; meaningful focus outlines remain visible. A failed cover must not erase the game's name or action. Do not eagerly import all game modules just to draw cards; bounded pointer/focus-intent preloading is allowed.
-- No favorites, recommendations, popularity/sort controls, ratings, live previews or extra dashboard sections.
-
-### Search, Categories and Focus
-
-- Match English and Chinese names/descriptions. Show **All + Casual / Action / Puzzle / Board & Card**; show **Other only when needed**. Keep category choices available without a permanent sidebar.
-- Preserve query, active category, scroll and logical focus across catalog refresh, language/theme changes and card rerenders. A refresh must not jump to the top or unexpectedly focus search.
-- Desktop can autofocus search; coarse-pointer opening focuses the dialog so the software keyboard does not immediately hide games. Keep full names and usable search when the keyboard is intentionally open.
-- Keep keyboard result navigation, Enter activation, visible focus, Escape/backdrop/close dismissal and a focus trap. A polite live result count and a useful empty-result heading/help line are sufficient; avoid extra call-to-action buttons.
-- Opening another shell overlay switches ownership instead of stacking dialogs. Dismiss back to the live canvas when one exists; preserve meaningful focus in loading/error/no-game states.
-
-### Cover Capture and Provenance
-
-Capture actual game frames, not generated illustrations, arbitrary stock screenshots or branded posters. Store the finished asset in `games/<id>/public/cover.webp` and metadata `cover: { src: "cover.webp", width: 640, height: 400 }`. The build publishes the relative reference within that game's immutable release.
-
-Show a recognizable in-game moment, without shell dialogs, capture guidance or unrelated UI. Keep the whole authored board visible for portrait/fixed-board games. Soft **same-frame** side extensions are allowed to fill 16:10 without clipping the board; do not stretch the board, invent a world or crop away gameplay to fill the card. No animated/live preview or decorative text baked over the frame. The parent implementation owns the initial capture/review of all 28 covers; documenting this rule is not evidence that capture is complete.
-
-## Version Awareness and Failure Presentation
-
-Initial routing prefers a direct `#id`, otherwise the last successfully loaded game, otherwise Carrick Fortune/first available. Retain existing hash, browser storage and score behavior. Opening the library refreshes discovery; it does not replace a running release.
-
-- A running current card says **Continue** and resumes the same live instance even if the refreshed catalog advertises a newer version. An existing loading/stopped interface uses **Return to current game**, not Playing or a fictitious Resume; returning must still preserve that exact instance and release.
-- A separate explicit **Update to … (restart)** action in the game menu communicates that adopting the newer release loses the current session. Do not overload Continue/Return, auto-swap versions, or treat SemVer/schemaVersion as runtime compatibility.
-- Preflight candidate JavaScript and CSS with the old instance paused and intact. Only after preflight may the shell tear it down immediately before create/prepare/start. When the host supports awaitable destruction, revoke input and stale-instance authority immediately, then await the one close result before constructing a replacement. Keep Choose/Reload visible during that wait and later preflight; a pending or rejected close is not a successful save. Every in-flight intent must observe its close outcome even when catalog/CSS work finishes later.
-- Pre-teardown errors may offer **Resume** of an intact running instance or **Return to current game** for its retained loading/stopped interface. Do not switch to an older game merely because the current instance is not running. Post-teardown errors must offer **Restart**, never imply that destroyed state is recoverable. Keep **Retry**, **resume-or-restart**, **Choose a game** and **Reload** reachable as appropriate.
-- Loading and error panels occupy the stage without disabling navigation. Stale discovery/import/dismissal completions must not resurrect an overlay or change a newer game choice. Restart/demo/contextual-action failures also need an honest recoverable state, not a spinner or dead action that pretends the game is running.
-- Subtle shell/game version details belong in the menu, not badges on every corner or a persistent version dashboard.
-
-## Game and Settings Menu
-
-- Desktop: **320px wide**, top **64px**, right **12px**, plus safe area. Mobile: bottom sheet with bounded internal overflow, 44px actions and no game resize.
-- Information order: **Choose a game first**, then relevant game actions/restart/demo/level controls, language/theme, and subtle versions. Keep the full brand in its header without moving Choose below a decorative block.
-- The game-library entry is one full-width, at least **76px-high** button: grid icon, accent-weighted **Choose a game / 选择游戏** action inside the button, a secondary **Current: / 当前：** line with the fully wrapping 16px game name, and a persistent right chevron. Keep the quiet tinted surface; do not present the game name alone as if it were a passive status field. The desktop shortcut is secondary and hidden on touch/narrow screens; text, icon and arrow all activate the same target.
-- Language and light/dark/system theme selections **keep the menu open** and repaint game/presentation immediately. Contextual action/level selection may close its disclosure after a choice. All real targets, including close and level cells, are at least 44px.
-- Use one close affordance in the panel. No redundant Return-to-game, duplicate Controls, start action or browser-fullscreen entry.
-- Parking keeps a compact Level disclosure; demo appears only where supported. Genuine gameplay Resume and urgent gameplay feedback stay game-owned rather than being mistaken for shell presentation pause.
-- Brand/help/menu can navigate directly between overlays with one owner, retained focus/pause rules and no extra close step.
-
-## Unified Read-Only Help
-
-Every game uses the floating **? / Controls / 操作指南** trigger and shared panel. It starts closed, never affects stage size and may be opened by the common `?` key even during pointer capture. Existing shortcuts can call `GameHost.presentation.openControls()`.
-
-- Desktop: **420px wide**, top **64px**, right **12px**, plus safe area. Mobile: bounded reading panel/sheet no taller than **88% of the visible viewport**; account for safe areas, software keyboard and rotation. Protect reading with a restrained backdrop.
-- Show a clear title/current game, **at most three essentials for the current device**, then optional disclosure sections. Metadata comes from `game.json`: keyboard/touch entries, titled sections and localized device-scoped notes. Never leak desktop shortcut notes into a touch-only guide just because they are plain text.
-- Use readable 14–15px actions and **28px read-only keycaps**. Keycaps are not interactive buttons or a live keyboard; disclosure summaries, close and other genuine controls have **44px minimum targets**.
-- Keep the 44px close action in the fixed header and **only the body scrolling**. No redundant footer/Return button, duplicate full guide inside the game or persistent shortcut wall around the canvas.
-- Close with `×`, the same `?` trigger/key, Escape or backdrop. Trap focus through help's actual controls/body and the owned brand/help/menu triggers (`siteBrand` included in `aria-owns`); the game stage is inert while reading. Brand switches to the library and menu to navigation without stacking.
-- Opening pauses simulation and SDK-managed timers/delays and releases held keys/fire/touches. Gameplay clocks exclude reading time. Closing removes only presentation-owned pause, preserves a manual gameplay pause and returns focus to play.
-- Only a trusted dismissal for the **same still-live game instance** may restore its prior pointer capture. Escape, internal/programmatic close, game switching and stale async callbacks **never** recapture. Rotation/language/theme updates preserve the live game and readable help.
-
-An ammo counter, interaction prompt, map legend, refusal message or contextual restart cue is gameplay feedback, not a second operation guide. Keep useful game feedback while removing persistent command lists.
-
-## Contextual Game Utilities
-
-Do not hide gameplay merely to make screenshots minimal. Distinguish actual input/feedback from optional utility chrome.
-
-- **Carrick Fortune:** keep Draw and exactly one **native 104×44px Collection** target. Move statistics and sound settings into the game menu; do not retain duplicate canvas/native Collection actions or overlapping hitboxes. Preserve top progress and counters to the right of the fixed-game brand; below 360px, the game-owned top band can stack to 112px rather than the normal 80px. This is not a new global header or a change to shared 64px clearance.
-- **Villa:** utility access in the HUD is **map/location + terminal only**. Time/weather belong in the smart terminal; Home/Immersive are menu actions, while existing keyboard shortcuts remain discoverable in help. Keep genuine movement, Use/Exit, driving, elevator and snooker touch controls. Immersive mode keeps floor/location with a location-tap way back on touch.
-- **Parking:** level selection lives in the menu. **Demo** remains contextual for games supporting it. Moment-to-moment scores/timers/ammo stay in the canvas, not permanent external cards.
-
-## Visual Language
-
-One neutral shell style serves English/Chinese and light/dark/system themes. Theme/language live in the menu and immediately repaint static canvases. No shell-wide pixel/modern style switch.
-
-### Color
-
-| Purpose | Light | Dark |
-|---|---|---|
-| Page/stage (`--page`) | `#F4F6F5` | `#0D1412` |
-| Surface/dialog | `#FFFFFF` | `#151F1B` |
-| Primary text | `#14231F` | `#EDF5F1` |
-| Secondary text | `#5B6E66` | `#A6B9AF` |
-| Semantic accent | `#0F766E` | `#5EEAD4` |
-
-Use quiet theme-derived hairlines and restrained accent tints. Keep text solid and contrast readable. Focus/selection/errors need non-color cues. No category color system, page-level radial ambience, decorative gradients, glow borders or heavy blur. The brand is **exactly `#0d9488` across themes**, distinct from the semantic accent.
-
-### Type, Spacing and Shape
-
-- Use the **system UI font stack** for the shell and shared result panel. Keep Chinese and English equivalent in weight; no decorative display font or uppercase eyebrow labels. Existing game-specific art is not globally rewritten.
-- Full wrapping game names: **16px**; body/actions: **14–15px**. Do not truncate current-game names or shrink labels to fit a phone. Clear modest dialog headings may be larger; no oversized hero/start titles.
-- Spacing scale: **4 / 8 / 12 / 16 / 24 / 32px**.
-- Radii: **dialog 20px / card 14px / button and field 10–12px**. Canvas remains unframed with no page-level radius.
-- Real interactive targets: **44px minimum**. Read-only help keycaps are 28px; they do not need fake button padding or pressed animations. Menu close and level cells are not legacy 40px exceptions.
-- Elevation is reserved for menus/dialogs and kept modest; no floating shadows on every ordinary control. Avoid pill styling without a semantic reason.
-- Desktop library gutters are 32px; mobile card gap is 12px. These are overlay layout values, not stage padding or left/right game gutters.
-
-### Motion
-
-- Controls: **120ms** feedback transitions.
-- Dialogs: **160–180ms** opacity with at most **4px** travel.
-- With `prefers-reduced-motion`, use **no positional movement** and immediate or restrained opacity changes.
-- No stagger, live card previews, heavy backdrop blur, animated ambient decoration or entrance animation on every game card. Gameplay input feedback remains immediate.
-
-### Favicon and Installation Identity
-
-- `apps/shell/public/brand/logo.svg` remains the exact original 24×24 gamepad path and `#0d9488` fill. Page logos, external SVG favicon and PNG fallbacks use that geometry, never a redesigned gamepad or mobile monogram.
-- Keep genuine **192×192 and 512×512 PNGs** for `purpose: any` plus a distinct opaque **512×512 maskable** PNG. Existing icon art uses `#f6f7f5`, regular mark centered at 88% source scale and maskable at 72%, within the central **40%-radius safe circle**. Do not relabel an unpadded regular image as maskable. Installation art's retained background is separate from the modern shell's page token.
-- `apps/shell/public/app.webmanifest` names the app Carrick Games for both names and keeps `/` for `id`, `start_url` and `scope`, standalone display, theme color `#0d9488` and retained background `#f6f7f5`. Sizes, MIME types and purposes must be true.
-- Build rewrites icon references to **`/shell/<sha>/brand/...`**. Modern shell code/icons/manifest resources must use retained shell URLs, not the pinned legacy `/brand/` namespace. `/manifest.json` remains deployment metadata, not the Web App Manifest.
-- No service worker or offline support is introduced. Existing Edge installs may require icon-cache refresh/reinstallation; **native Windows Edge installation remains untested** until actually exercised.
-
-## Canvas Craft and Preserved Game Audits
-
-Existing expressive game art and mechanics remain game-owned. Use `packages/game-sdk/src/fx.ts` for established effects rather than inventing parallel render helpers:
-
-- `fillBevelTile`, `fillSphere`, `shade` and `withAlpha` preserve the existing top-light model.
-- Limit glow to energy, rare rewards, hits and interactive hotspots. Layered scene backgrounds/vignettes belong inside games, not the shell.
-- Keep particles, shake, tweens and float text meaningful and bounded. Cache detailed sprites with `makeSprite()`/`drawSprite()`; avoid per-frame `shadowBlur` storms.
-- Games use `this.isDarkTheme()` / `this.isZhLang()` and `getRetroPalette()` from `packages/game-sdk/src/render.ts`; shell tokens do not imply a global gameplay palette rewrite.
-- Existing `three` use is limited to CS, CS Kimi and Villa, rendered back into the shared 2D canvas contract. Preserve game-owned renderer/resource budgets and private QA fixtures, not shell knowledge of internal scenes.
-
-### Texas Hold’em Table
+### Carrick Poker · Texas Hold’em Table
 
 Texas Hold’em’s game-owned UI uses responsive CSS-pixel drawing coordinates, not a uniformly shrunken portrait board. The default tournament has four seats, 200 chips per seat, 10/20 blinds and a ten-hand limit. Keep side-pot accounting, showdown and single-score reporting intact.
 
@@ -172,29 +47,9 @@ Texas Hold’em’s game-owned UI uses responsive CSS-pixel drawing coordinates,
 - Deal/flip/fold/transfer motion uses a bounded presentation-only simulation timeline, roughly 160–300ms per event, during existing thinking/transition delays rather than added waits. Accounting and card decisions happen once in the rules, never in animation callbacks. Pause freezes progress, resize reprojects current anchors without redealing, restart clears old motion, and reduced-motion settles immediately. Turn emphasis is a one-off line change, not ambient pulsing. Remove native controls and listeners on teardown.
 - The cover is a captured real betting state from the game-owned presentation test, not an illustration or composed mock-up. Browser checks cover bilingual light/dark desktop, 320px portrait, short/notched landscape, touch/keyboard, raise sizing, menu preferences, resize, pause, payout and restart.
 
-### CS Tactical Interface
-
-CS's game-owned interface follows a restrained CS:GO/Panorama-inspired direction, not an official Valve UI or a new shell theme. These are source/design contracts, not release evidence.
-
-- Shuffle each team's authored spawn pool independently for each round, assigning unique slots to the human and bots without changing map data. TDM respawns retain the three-second delay, economy/loadout and shield; filter standing support and live-body occupancy (including the human's actual crouch posture), then randomize only among similarly low-risk slots. Reserve each spawn before selecting the next actor. If no slot is available, keep the actor dead and retry without claiming a fixed one-second countdown. Current Snow/Dust pools must retain at least five distinct supported slots per team; this is not a guarantee against all spawn camping.
-
-- Use charcoal glass-like panels, fine horizontal rules, white underlined selections, CT blue/T sand accents and a muted green primary action. Combat and arena surfaces retain square 0–2px corners; Settings uses a softer 20px panel, 12px controls, unified segmented choices, a circular slider thumb and quiet disclosure/action rows instead of stacked bordered tiles. Keep system fonts and compact numeric hierarchy; no imported proprietary fonts, permanent sidebar or additional shell chrome.
-- The arena menu uses real, static map preview cards and a fixed Start action. Its four maps are Snow Arena, Dust II, Inferno and Mirage. Wide views use a two-column gallery; narrow views retain readable compact rows. Settings, shop, pause, map, radio and results use the same visual vocabulary and exclusive modal ownership, not text showing through overlapping menus. Short/notched panels compact their chrome so a full 44px action can enter the scroll body; below that feasible size, chrome/actions scroll with the content rather than overlap it.
-- Keep shop balance/category navigation fixed while products scroll. Expose owned/insufficient-funds states and purchase/refusal feedback without changing prices or team rules. Scoreboards have a real close target, bounded aligned numeric cells, and a separate footer; opening them or radio from manual pause preserves that pause. Radio remains live when opened during active play, blocks gameplay input while choosing, supports number/Z/X/C shortcuts and touch choices, and never recaptures on Escape.
-- Inferno and Mirage are reference-led browser-scale reconstructions, not extracted maps or surveyed competitive replicas. Use the [game-owned reference manifest](<games/cs/tests/csReferenceEvidence.json>) rather than memory or a generic texture palette: named architectural compositions, correct left/right relationships, real street/catwalk/Window elevations and light/dark material hierarchy matter before decoration. Inferno follows the official CS:GO revision views; the supplemental Mirage Window storefront image has unverified capture date/version and must not be called a current-CS2 survey. Keep distinct banana/apartments/arch and mid/window/connector/palace/market routes, physically supported passages/drop-offs, both bomb sites and team buy zones. New tactical AI consumes each world's routes/callouts, never Dust II coordinates. All four maps share release-local CC0 photographic architectural materials with metre-scaled UVs, bounded mipmaps and at most four concurrent image requests. Keep material batching (new static maps, including owned decoration and sky, ≤12 draws / 50k triangles), full map texture storage including procedural textures ≤48 MiB and initial mobile/base-color-only storage ≤13 MiB; a high-detail map reduced in place may retain its bounded cached detail textures until the next map switch. Touch/short viewports cap 3D at 1.2M pixels with shadows and detailed map layers off; retain 230,400 software-GL and 4.5M desktop ceilings. These bounds do not claim native-device FPS. Dispose all texture slots once when retiring a world; optional photo failures leave usable geometry and explicit diagnostics.
-- Retain genuine HUD-free map frames in `games/cs/public/assets/ui/maps/` with `games/cs/tests/capture-map-previews.mjs` as the capture recipe. Firearm HUD images are exact offline exports of the existing shared weapon-art paths, never newly approximated guns; the game-owned export script records mappings and hashes. Resolve both through the instance's immutable asset URL and contain-fit firearm icons.
-- Preserve real 44px touch targets, fixed headers/footers, scroll/tap separation, pointer cancellation and safe-area/aim clearance. Before mandatory character/map data is ready, paint an asset-independent nonblack backdrop and localized loading state. Map thumbnails use colored, labeled placeholders, never blank image slabs. Once geometry is ready, optional map photographs load at low priority into the same usable materials without gating play, resetting the match/clock/input or moving control targets. Failures retain playable basic surfaces and clear feedback; combat gets no persistent download bar. Keep the previous world visible during mandatory map changes, and make shell Restart safe before the first world exists. Offline artwork capture explicitly awaits completed photographs; it must not mistake a playable fallback for finished artwork.
-- Combat panels remain quiet square backplates with health/armor symbols, weapon silhouettes, team-separated score blocks and a compact killfeed. Capture killing weapon/knife-variant identity at event time; show actual knife/firearm art and original grenade/bomb/headshot symbols without reinterpreting old records after a settings or weapon switch. Never move the aiming origin to make room: important feedback that cannot fit a free lane uses an existing bounded HUD status slot. Do not change map rendering, hit-marker color/geometry, optic layering or camera projection to obtain the style.
-- The conservative minimal HUD removes duplicate health bars, local kill counters and all numeric weapon-slot strips, including temporary strips, not their underlying data/actions or numeric shortcuts. Exact health/armor/cash, ammunition, current weapon and held HE/C4 remain readable. Do not show weapon-action/countdown or passive mode prose (deploy/reload/bolt/grenade/suppressor/burst); reload feedback comes from the weapon animation, with no HUD reload progress line. Preserve objective actions, bomb/round timing and actionable notices. Plant/defuse captions round remaining seconds upward without changing the real action duration or progress. Dead players see death/respawn/spectator information, not stale reload/ammunition.
-- Keep static compact layout envelopes while ink shrinks to the rows in use. Score/timer/goal and alive pips stay visible; radar geometry and information are unchanged. Location and scope captions use per-instance simulation-clock emphasis after changes, with reset/respawn and paused-clock behavior; numeric equipment strips are not rendered. Touch controls keep all existing IDs, actions and >=44px visible surfaces while reducing fill/border weight—no hidden gestures, target shrinkage or loss of manual reload. Basic combat text stays at least 11px.
-- Escape and touch pause show one simple Settings page, not an intermediate pause-menu list. Sensitivity and sound are immediately available; no quality selector is exposed. More settings reveals scoped sensitivity, equipment preferences, feedback, reset and match utilities. Continue and Menu stay reachable. Folding cancels captured controls; score/radio subpanels return to collapsed settings without resuming. Menu-origin settings do not start a match; Escape never recaptures the pointer, while an explicit Continue may.
-- Butterfly motion follows the verified CS:GO draw/inspect frames in the [reference manifest](<games/cs/tests/csReferenceEvidence.json>), not the former fixed-grip small fan. Keep real hinge axes and rigid part scales; draw starts closed, releases/regrips articulated fingers and coordinates wrist, blade and free-handle rotation. The common inspect presents the blade tang near thumb/index contact with both handles forming a V over open supporting fingers. Hand/knife contact must use actual posed surfaces, never floating pieces, stretched phalanges, hidden opacity or shrunken geometry to evade clearance. Only two draw sequences and one inspect family have been verified; do not invent additional rare variants or claim a complete Valve-exact animation set. Retain melee damage/reach/cooldown and compatibility action durations (1.05s draw / 3.4s inspect), which are not asserted to be measured native Valve durations. Any interruption carry is butterfly-only, per-rig and simulation-clock based; paused redraws must not advance it, and missing-clock offline samples remain stateless. Route this continuity only for an actual knife rig: a saved butterfly preference must never activate knife-only pose blending on firearms, HE or C4. Keep local metal/reflection resources separate from other weapons. On narrow viewports, adapt only the actual butterfly view model's combined root/motion X anchor and a stationary aspect-dependent depth; do not alter world aim, camera FOV, rigid scale or apply a per-frame projection trick. Verify complete cutting-blade bounds in ready poses and the entire released/held knife on portrait; an already gripped idle handle/latch tail may naturally leave the lower frame. An offscreen virtual shoulder may move to preserve sleeve length, but neither hand contact nor visible seams may detach.
-- First-person hands use matte warm charcoal gloves and muted field-gray sleeves, not cyan/green skin-like coloring; retain weapon/world lighting, rubber grips and all other materials. HE priming hooks the left index segment through the actual pin ring. Throws keep the spare hand beside the body, send the throwing fingers forward and lower the arm during recovery rather than presenting an upright waving palm. Pose changes use simulation progress, preserve joint lengths and reset after cancellation. On portrait viewports, move only the HE view model horizontally inward so its held body and pin remain in frame; keep desktop placement, world aim, camera projection and model scale unchanged. The existing three strengths, pin/release/recovery timing, fuse, projectile physics and ammunition remain unchanged.
-- The separately requested empty-magazine behavior starts the existing timed reload only when reserve ammunition remains and deploy/bolt/pump actions permit it. It does not invent ammunition, restart repeated empty reloads, synthesize semi-auto input, or bypass pause/modal ownership. Manual reload stays available; the weapon animation communicates the active reload state while exact ammunition stays visible.
-
 ### Warm Villa Source and Design
 
-`games/villa/package.json` is Villa's independent version source; `games/villa/src/villaVersion.ts` reads it. The shell has its own version. The following retains the authored Villa design/audit constraints, **not a claim about deployment status**.
+`games/villa/package.json` is Villa's independent version source; `games/villa/src/villaVersion.ts` reads it. The page is built and versioned with Villa. The following retains the authored Villa design/audit constraints, **not a claim about deployment status**.
 
 - **Object modelling:** first-person distance is the reference. Give each object its own recognizable silhouette, thickness and construction: cloth is cut and draped, ceramics have a returning lip and a hollow interior, window stock has a glazing channel, plant leaves grow from attached branches. Check the back, underside, open and occupied views where reachable. Honest flat sheet, straight timber, round ball and planar display surfaces are appropriate components; subdividing a placeholder, painting a dark opening or adding a tap label is not a substitute for modelling the object. Keep original interaction datums and use scene-owned geometry and materials. The additional close views in `games/villa/tests/atelier-views.mjs` complement, not replace, the room tour and physical section tests.
 - **Outdoor naturalism:** the cultivated garden, pool, orchard, ford and meadows should read as a maintained landscape, not display objects placed on a green plane. Branch origins and leaf-scale/negative space are visible from above and below; distinguish biological leaf shapes and growth stages, not just hue. Examine both the cropped soil sections and the walking aisles. Stone chips break the silhouette only where they rise out of the substrate. Wood grain runs along the cut member; its end, shoulder and buried foot are different surfaces. Transparent water has a real bed and shallows; parked wheels and soft feet meet the actual receiving surface. Preserve open pasture views and grounded routes rather than surrounding the player with a printed forest. Fixed local branch cutouts can describe many leaflets but must sit on attached, differently oriented 3D boughs; no camera-facing whole-tree crowns. Keep fallback and accelerated presentations legible. Camera studies are companion evidence, not device benchmarks or substitutes for normal in-game frames.
@@ -225,69 +80,3 @@ CS's game-owned interface follows a restrained CS:GO/Panorama-inspired direction
 `packages/weapon-art/src/index.ts` and `silhouettes.ts` are the pure shared artwork source used by Carrick Fortune and CS Kimi. Preserve real Counter-Strike silhouettes traced from Valve's official inventory renders, never hand-drawn approximations. Profiles stay orthographic with the principal front view (三视图正视图: muzzle +x, flat profile square to the viewer, no perspective), supersampled for clean small thumbnails; do not add a second perspective asset path.
 
 Size every silhouette surface with `weaponIconFitSize()` and measured `WEAPON_SILHOUETTE_DIMS`, so wide snipers fill their cells and tall knives stay contained. Do not hand-pick fixed icon sizes per new surface. Carrick Fortune's photos in `games/gacha/public/weapons/` are loaded by `games/gacha/src/gachaWeaponIcons.ts` through that instance's immutable asset resolver and contain-fitted by their measured aspect; keep the shared silhouette fallback. Do not move these resources into the pure library or create game-to-game imports. Reel, result, gallery and history retain consistent artwork. **Drop odds are never displayed anywhere**; rarity color and tier name carry prestige.
-
-## Shared Result Panel and Game HUDs
-
-Terminal win/loss/completion uses `BaseGame.drawResultOverlay()` in `packages/game-sdk/src/game.ts`, modernized to the shell's system typography, calm surfaces and clear hierarchy. Preserve score submission and restart semantics; do not restyle the scene underneath, replace game palettes or invent new results for Carrick Fortune/Villa. CS's retained interactive terminal HUD uses `publishResult()` rather than drawing a duplicate panel.
-
-Restart normally uses Space, Enter, click or tap through `BaseGame.isRestartInput()`, except for game-specific continuation semantics. Keep contextual failure/score/record text truthful and readable. A terminal panel is not a new initial start gate.
-
-- Size game text for logical canvas dimensions, not the viewport. Preserve practical minimums of 11px for boards up to 480 logical px and 13px on larger canvases where possible; these game-art minima do not shrink shell body text.
-- Keep critical score/timer/hazard/state information readable. Compact game-owned top bars or anchored HUDs are allowed; permanent external record/description dashboards are not.
-- Use one contextual in-canvas hint at a time, not a duplicated full operation guide. Native game targets stay aligned with the displayed canvas and are removed on cleanup.
-
-## Responsive and Accessibility Acceptance
-
-- The game remains dominant and edge-to-edge at desktop, phone, short landscape and 320px widths. No horizontal overflow or document-level scroll from shell chrome. Use dynamic/visible viewport bounds and safe-area padding, not fixed desktop-height assumptions.
-- Library reflows 4/3/2 desktop columns to two mobile columns, one under accessibility zoom, with full names, 12px mobile gaps and **one** internal scroll area. Do not hide games or shrink text to fit all 28 at once.
-- Help is device-scoped and read-only apart from disclosures/navigation. There is no desktop mapping in a permanent right gutter and no keyboard/mouse panel on coarse pointers.
-- All real shell/menu/disclosure/level/native utility targets are at least 44px. Verify the actual hitboxes, not just their painted size. Read-only help keycaps are 28px.
-- Visible focus, inert stage/modal ownership, focus return, browser gesture restrictions, presentation/manual pause separation and reduced-motion/no-movement behavior survive overlay switching and async failure.
-- Test English and Chinese, light/dark/system, keyboard-only and touch, software-keyboard opening, zoom/large text, rotation, height-only/DPR resize and pointer capture. Game names must never be truncated or collide with controls.
-
-## Game Families
-
-The collection contains **32 games** across four library families:
-
-- Casual (11): Carrick Fortune, Carrick Bus Sim, Parking, Warm Villa, Red Homestead — Early Access, Snake, Flappy Bird, Doodle Jump, Breakout, Pong, Stacker.
-- Action (8): CS, CS Kimi, I Wanna, Space Shooter, Galaga, Asteroids, Aim Lab, Armory Bench.
-- Puzzle (7): Bubble Shooter, Tetris, 2048, Simon Says, Minesweeper, Wordle, Sudoku.
-- Board & Card (6): Checkers, Chess, Connect Four, Solitaire, Texas Hold'em, Snooker.
-
-These labels organize the on-demand library only. All + the four categories are available; Other appears only for an unknown group actually present. The source of each game's name/group/description remains its own metadata, not a parallel design registry.
-
-## Red Homestead — Native-first Requirement
-
-**User correction (2026-10-29, continued and runtime adoption approved 2026-10-30):** the target is the original Red Alert 2 experience with narrow peaceful changes, not a new city simulator with imported sprites. The published 0.1 prototype was rejected as the product direction. Its historical test/release evidence remains factual, but it is not an accepted visual or gameplay baseline for the next version.
-
-- The original game executable owns simulation, production, harvesting, movement, animation, sidebar/UI and rendering. Display its real frames through the existing shared canvas; do not substitute a self-drawn world, reconstructed economy or map thumbnail. Preserve original audio and controls from legitimately supplied resources. Disable optional AI upscaling and visual reinterpretation for the native comparison.
-- RA2 v1.006 and YR are separate engines. A YR/Ares RA2-mode appearance cannot silently replace RA2. A compatible original-EXE runtime is a validation candidate, not proof that all menus, clocks, sound, saved games or long sessions are faithful.
-- First acceptance gate: personally run a complete legitimate installation, verify the original menu and battlefield, native selection/movement/base deployment/harvester loop/build queue, audio, true pause/resume, and a save followed by a fresh runtime restore. Compare against original behavior. A vendor CI pass or synthetic PE test does not satisfy this gate.
-- Only then implement the peaceful modification: one active player, no enemy generation/attacks/crushing/self-destruction/radiation or hidden combat triggers, while preserving native harvesting, transport, deployment and selling. Zero damage is not removal of weapons. Never invent a no-victory INI key or hide a dummy enemy to simulate a lone household. Verify uninterrupted play and selling the last assets; mission-based and Skirmish-based approaches must be described accurately.
-- Persistent homes use validated native game-state serialization. A diagnostic memory diff is not a VM snapshot, and the candidate runtime's SGBYSTG1 container is not proof of Windows SAV interoperability. Full freeze/resume must cover guest CPU, compatibility-layer clocks/scheduling, audio and pending operations; stopping presentation or using a nonzero slow clock is not pause.
-- Native runtime code and corresponding source are approved only within the scope recorded in [the development guide](<AGENTS.md>). No new host services, analytics, multiplayer relay or unrelated framework migration. Original EXE/DLL/MIX/music content stays outside repository/public distributions unless its separate rights are established. Existing source files and licensing/protection checks must not be rewritten or fabricated to force a successful launch.
-- Do not release another approximation while native resources or acceptance evidence are missing. Do not silently delist the already published prototype; any catalog removal follows the explicit owner operation contract.
-
-### Historical 0.1 Prototype — Not the New Acceptance Baseline
-
-- `red-homestead` is a game-owned, responsive 2.5D city-building module. Its shared canvas and native controls remain inside `#gameApp`, reserve shell utilities and use 44px minimum touch targets. Shell overlays pause it without clearing a pre-existing manual pause; resizing never recreates the city.
-- Cedar Bay / Snow Meadow / River Town and their default art are **authored practice content**, not RA2 maps or replicas. The first version is explicitly Early Access, not the finished classic-map recreation. Metadata, mode selection and the in-game status distinguish practice scenery from locally imported terrain/materials. No proprietary source asset is bundled with the public release. A material inspector alone is not sufficient: accepted local files must participate in actual construction, navigation, mining and saved worlds, with native-input and rendered-pixel checks.
-- Session worlds end explicitly and then stop advancing. Homesteads save locally with no wall-clock catch-up. Save errors remain visible, exports create portable backups without source assets, imports create a new world, prior snapshots remain recoverable, and stale tabs must not overwrite a newer save. A shell restart of a homestead opens world management instead of silently discarding it.
-- Only movement, collection, transport and construction behaviors are permitted. No weapon, targeting, damage, crushing, radiation or enemy-spawn logic is part of the simulation. Native build input must distinguish taps from camera drags, and inaccessible ground must not generate mining or transport revenue remotely.
-- The read-only source inspector stays separate from **Classic materials & maps**, which compiles local theater INI tables, original cell/subtile coordinates, matching PAL/TMP imagery and declared resource overlays into playable terrain. Outside-diamond cells are void; nonmatching/missing ground assets fail explicitly. Only selected peaceful building bodies and unarmed vehicle pairs receive city bindings; weapon rules, turrets/barrels and war scripts are not loaded. Work stays in bounded cancellable Workers, with no source-file uploads or network loaders. Imported images are separately cached in IndexedDB and world saves refer to their content fingerprints; missing materials prevent a fictional restore and require re-import. Original bridge/scenery coverage, pixel-exact art offsets/animation, normal/VPL lighting and encrypted MIX remain incomplete and must be disclosed. Community-file compatibility is not original-byte or redistribution certification.
-- Covers are captured from real simulation frames through native build input, using only the public authored practice art. Private source-material screenshots remain game-owned ignored validation output, never release assets. Resident walkers are bounded presentation derived from population, not an additional source of income. Save schema 2 migrates the prior development schema without resetting economic/time state. Screenshots and synthetic fixture tests do not establish full original-game fidelity, physical-device performance or verified deployment.
-
-## Completion Checklist
-
-Before this bootstrap's shell/visual work is release-ready:
-
-- All 28 real covers are captured/reviewed; portrait boards are complete and every icon/cover resolves within its own immutable release.
-- No old one-screen picker, sidebar, hero/start gate, fullscreen alias, duplicate action or contradictory stage gutter survives.
-- Brand/help/menu have the approved actual targets/anchors; menu/help/library have correct widths, mobile bounds, scrolling, full names and focus ownership.
-- Current Continue survives catalog refresh; Update explicitly restarts. Test stale discovery/intent races, JS/CSS preflight failure, post-teardown failure and restart/demo/contextual-action recovery without false session-recovery claims.
-- Help pauses gameplay clocks and releases held input; manual pause survives. Trusted same-instance dismissal is the only recapture route; Escape/internal close never recaptures.
-- Parking level/demo flows, Carrick Fortune Draw/Collection/progress and Villa's real gameplay controls remain usable. Result-panel changes have not rewritten game worlds/palettes.
-- Branding SVG/PNG/manifest identities are genuine and immutable-addressed. No service worker/offline or untested Windows Edge installation claim is added.
-- Game-owned visual/mechanics audits, bilingual/theme/device/resize/HiDPI/accessibility checks and release isolation/fence/old-URL regressions pass.
-- For **this bootstrap**, full `npm run typecheck`, `npm run test:unit`, `npm run test:release`, `npm run build` and **all** `npm run test:e2e` pass after final changes and before the application commit. Future releases use scoped orchestrated checks per `AGENTS.md`, not an unconditional all-28 rule.
-- Commit/push/monitor exact-SHA `deploy.yml` and public smoke follow `AGENTS.md` under the release owner's authorization. Documentation or a local screenshot alone is not deployment closure; record remaining untested platforms honestly.

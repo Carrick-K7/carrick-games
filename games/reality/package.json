@@ -1,0 +1,17 @@
+{
+  "name": "@carrick/game-reality",
+  "version": "2.3.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.80",
+    "assemblyscript": "0.27.31",
+    "esbuild": "0.25.12",
+    "gltf-validator": "2.0.0-dev.3.10"
+  },
+  "scripts": {
+    "verify:geometry": "node verify-alignment.mjs",
+    "engine": "asc engine.ts -o dist/render.wasm --optimize --noAssert --runtime stub --initialMemory 512",
+    "test": "node tests/run.mjs"
+  }
+}

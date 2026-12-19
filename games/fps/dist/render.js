@@ -1,0 +1,364 @@
+import {fitModel} from './mounts.js?v=2.7.0'
+import {kits} from './world.js?v=2.7.0'
+import {createResolutionController} from './resolution-controller.js?v=2.7.0'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.7.0'
+import {overhang} from './elevation.js?v=2.7.0'
+import {cast,castPose} from './handling.js?v=2.7.0'
+import {Daylight} from './daylight.js?v=2.7.0'
+import {Ruins} from './ruins.js?v=2.7.0'
+import {finish} from './finish.js?v=2.7.0'
+import {roomAt} from './layout.js?v=2.7.0'
+import {Contacts} from './contact.js?v=2.7.0'
+import {createLights} from './relight.js?v=2.7.0'
+import {Raster} from './raster.js?v=2.7.0';
+import * as T from './vendor/three.module.js';
+import {clamp,rand,dist} from './world.js?v=2.7.0';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.7.0';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.7.0';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.7.0';
+import {terrain} from './port.js?v=2.7.0';
+
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.7.0'
+export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
+function lights(s){
+ s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
+ const key=new T.DirectionalLight(0xffd9aa,2.68);key.position.set(-43,58,-82);s.add(key);
+ const fill=new T.DirectionalLight(0xb6dafd,.51);fill.position.set(30,22,32);s.add(fill);
+ return key
+}
+export class Display{
+ constructor(canvas,context,art,r,cfg){
+  this.soft=!context;this.gl=this.soft?new Raster(canvas,art):new T.WebGLRenderer({canvas,context,alpha:false,antialias:context.getContextAttributes()?.antialias,powerPreference:'high-performance'});
+  this.gl.autoClear=false;this.cfg=cfg;
+  this.s=new T.Scene();this.s.fog=new T.FogExp2(0xb6c8d0,.0067);
+  this.cam=new T.PerspectiveCamera(66,1,.065,450);this.cam.rotation.order='YXZ';
+  this.vm=new T.Scene();this.lens=new T.PerspectiveCamera(59,1,.015,4);
+  if(!this.soft){
+   this.env=environment(this.gl,art);
+   this.s.environment=this.vm.environment=this.env.texture;
+   this.s.environmentIntensity=.79;this.vm.environmentIntensity=1.29;
+  }
+  this.sun=lights(this.s);this.s.add(this.sun.target);this.viewKey=lights(this.vm);this.sun.castShadow=true;
+  const sh=this.sun.shadow;Object.assign(sh.camera,{left:-82,right:82,top:107,bottom:-107,near:1,far:239});sh.camera.updateProjectionMatrix();
+  sh.mapSize.set(2048,2048);sh.normalBias=.055;sh.bias=-.00026;
+  this.gl.shadowMap.type=T.PCFShadowMap;this.gl.shadowMap.autoUpdate=false;
+  this.materials=dress(paint(art),art)
+  if(!this.soft)finish(this.materials)
+  this.roof=0;this.ambient=this.vm.children.find(o=>o.isHemisphereLight)
+  this.map=terrain(this.s,r,art,this.materials,this.soft);this.army=infantry(this.s,this.materials,this.soft);this.apc=rover(this.materials,this.soft);this.s.add(this.apc);
+  this.footing=new T.Group();
+  const spot=new T.MeshBasicMaterial({color:0x0b0d0d,transparent:true,depthWrite:false,opacity:.47});
+  const patch=new T.CircleGeometry(1,16);
+  for(const [x,z,a,b] of [[0,0,1.31,2.78],...[-1,1].flatMap(side=>[-1.56,.45,1.79].map(z=>[side*.865,z,.43,.61]))]){
+   const plane=new T.Mesh(patch,spot);plane.rotation.x=-PI*.5;plane.position.set(x,.037+(x?.005:0),z);plane.scale.set(a,b,1);
+   this.footing.add(plane)
+  }
+  this.s.add(this.footing);
+  this.hawks=[helicopter(this.materials,this.soft?0:2),helicopter(this.materials,this.soft?0:2)];for(const a of this.hawks)this.s.add(a.heli);
+  this.contacts=new Contacts(this.s);this.ruins=new Ruins(this.s,this.soft);this.lastChip=-1;this.impactT=-10;this.push=0
+  this.mods=r.mods;this.guns=new Map();this.held=null;this.triedDetail=new Set();this.finishes=new Set()
+  for(const id of r.items)this.equip(id)
+  this.flashTex=glow();this.smokeTex=glow('smoke');
+  this.spark=(color,alpha,mode=0)=>new T.Sprite(new T.SpriteMaterial({map:mode?this.smokeTex:this.flashTex,color,transparent:true,opacity:alpha,depthWrite:false,blending:mode?T.NormalBlending:T.AdditiveBlending}));
+  this.flare=this.spark(0xffb844,1);this.vm.add(this.flare);
+  this.muzzle=new T.PointLight(0xff7a32,0,.8);this.vm.add(this.muzzle);
+  this.embers=[0,1,2,3,4].map(n=>flame(n));
+  this.pillars=this.map.fires.map(([x,z,wreck])=>{
+   const cloud=Array.from({length:12},()=>{let b=this.spark(0x4b4e50,.6,1);this.s.add(b);return b});
+   const flame=Array.from({length:5},(_,i)=>{let b=this.spark(i===4?0xff9f20:0xff5416,.99);this.s.add(b);return b});
+   const sparks=Array.from({length:wreck?14:0},(_,i)=>{
+    const b=this.spark(i%3===0?0xffce7b:0xff702d,1.22);b.renderOrder=2;this.s.add(b);return b
+   });
+   return {x,z,cloud,flame,sparks,wreck}
+  });
+  // Crosswinds carry a thin veil of salt spray and backlit dust through the apron.
+  this.haze=Array.from({length:18},(_,i)=>{
+   const o=this.spark(i%3?0xbecdd4:0xffcd91,.19,1)
+   this.s.add(o);return o
+  })
+  this.trail=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xffce74,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false}),96);
+  this.trail.frustumCulled=false;this.s.add(this.trail);
+  this.sparkList=Array.from({length:24},()=>{const o=this.spark(0xff8822,1);o.visible=false;this.s.add(o);return o});
+  this.dust=Array.from({length:12},()=>{const o=this.spark(0x9e866d,.74,1);o.visible=false;this.s.add(o);return o});
+  this.frags=Array.from({length:3},()=>{
+   const o=collect(this.materials,'tideBall1');o.visible=false;this.s.add(o);return o
+  })
+  this.streaks=[];this.index=0;this.si=0;this.frame=0;this.quality=-1;
+  this.relight=createLights(this);this.carriage=new Carriage();this.daylight=new Daylight(this);
+  this.diagnostics=this.soft?null:createRenderDiagnostics(this.gl)
+  this.resolution=createResolutionController()
+  this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.mapId='';this.scale=0;
+ }
+ equip(id){
+  if(!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
+   this.finishes.add(id)
+   propDetail(id).then(art=>finishProp(this.materials,art,propAtlas(id)))
+  }
+  const sharp=!this.soft||this.cfg.quality===2
+  let level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
+  if(sharp&&id<10&&level===1&&!this.triedDetail.has(id)){
+   this.triedDetail.add(id)
+   detailFor(id).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
+  }
+  const key=id*10+level
+  if(!this.guns.has(key)){
+   const gun=viewmodel(id,this.materials,false,level,this.mods[id]||0)
+   gun.visible=false;this.vm.add(gun);this.guns.set(key,gun)
+  }
+  const gun=this.guns.get(key)
+  fitModel(gun,this.materials,this.mods[id]||0)
+  return gun
+ }
+ resize(){
+  const q=this.cfg.quality,gl=this.gl;
+  if(this.quality!==q){this.resolution.reset();this.quality=q;gl.shadowMap.enabled=q!==0;gl.shadowMap.needsUpdate=true;this.stamp=this.n=0;this.dynamic=q===0?.68:q===2?1.26:this.soft?.676:.94}
+  const scale=Math.min(this.soft?Math.min((q===2?1152:q===0?560:920)*Math.min(1,this.dynamic*1.44)/Math.max(1,innerWidth),1):this.dynamic,Math.sqrt((q===2?3100000:1810000)/(innerWidth*innerHeight)));
+  if(this.w!==innerWidth||this.h!==innerHeight||this.scale!==scale){
+   this.w=innerWidth;this.h=innerHeight;this.scale=scale;
+   gl.setSize(Math.round(innerWidth*scale),Math.round(innerHeight*scale),false);
+   this.cam.aspect=this.lens.aspect=innerWidth/innerHeight;this.lens.fov=this.cam.aspect<1?73:59;this.lens.updateProjectionMatrix()
+  }
+ }
+ event(k,e,r){
+  const t=r.time;
+  const fx=(x,y,z,size,color,duration,smoke=false)=>{
+   let o=smoke?this.dust[this.si++%12]:this.sparkList[this.index++%24];
+   o.material.color.set(color);o.position.set(x,y,z);o.visible=true;o.userData={size,time:t,duration,smoke}
+  };
+  if(k==='shot'){
+   const a=e.a,b=e.at;
+   if(a.i&&dist(r.p,a)<17)this.lightfield.burst(a.x,a.z,.097,.69);
+   if(a.i||r.p.ride){
+    let p=V(a.x+Math.sin(a.yaw)*.89,a.y+(a.ride?2.12:1.4-a.duck*.41),a.z-Math.cos(a.yaw)*.89);
+    const dir=V(b.x,b.y,b.z).sub(p);
+    if(a.i)fx(p.x,p.y,p.z,.87,0xff9028,.09);
+    this.streaks.push({p,length:dir.length(),dir:dir.normalize(),t})
+   }
+   if(!a.i){
+    this.impactT=t;this.push=e.gun.bolt?1.46:e.gun.scope?1.05:a.ride?1.38:r.activeKit===1?.43:.67
+    if(!a.ride)this.push*=(e.gun.kick/kits[r.activeKit].kick)*(r.shotImpulse??1)*(e.gun.single?1.48:1.24)
+    this.side=(r.shots%2?1:-1)
+    if(e.surface)this.contacts.emit(r,e,fx)
+   }else if(e.surface&&dist(r.p,b)<24&&t-this.lastChip>.068){
+    this.lastChip=t;this.contacts.emit(r,e,fx)
+   }
+
+  }
+  if(k==='bounce'&&e.power>.23&&dist(e,r.p)<38){
+   const hard=e.material==='metal'
+   fx(e.x,e.y+.04,e.z,.14+e.power*.29,hard?0xaba899:0xaa9880,.18,true)
+  }
+  if(k==='landed'){
+   const {x,z}=e
+   this.shake=Math.max(this.shake,.91*clamp(1-dist(r.p,e)/30))
+   for(let i=0;i<10;i++){
+    const a=PI*.2*i
+    fx(x+1.68*Math.cos(a),.18,z+2.96*Math.sin(a),rand(2.8,5.4),0x9b9285,rand(1.1,2.6),true)
+    if(i%3===0)this.contacts.emit(r,{surface:'stone',at:{x:x+1.58*Math.cos(a),y:.1,z:z+3.2*Math.sin(a)}},fx)
+   }
+   this.ruins.collapse({...e.box,h:.53,type:'slab'},t)
+   this.gl.shadowMap.needsUpdate=true
+  }
+  if(k==='boom'||k==='break'){
+   let huge=k==='boom';
+   const {x,y,z}=e;
+   if(!huge){
+    this.ruins.collapse(e.box,t)
+    const w=e.box?.w||1
+    for(let i=-1;i<=1;i++)fx(x+.32*i*w,y*.45,z+rand(-.4,.4),2.13+.46*w,0x8a8276,1.15+.36*i,true)
+   }
+   this.lightfield.burst(x,z,huge?.85:.28,huge?3.6:.72);
+   if(huge){fx(x,y+1.4,z,16,0xff681b,.58);fx(x,y+.6,z,8,0xffd472,.35)}
+   fx(x,y+1,z,huge?10:2,0x615248,1.67,true);
+   this.shake=Math.max(this.shake,Math.min(1,12/(1+dist(r.p,e)))*(huge?1:.22));
+   for(let i=0;i<12;i++)this.streaks.push({p:V(x,y+.2,z),length:rand(2,8),dir:V(rand(-1,1),rand(.1,1),rand(-1,1)).normalize(),t,fragment:true})
+  }
+  if(k==='hit'&&e.direct)this.contacts.emit(r,e,fx)
+  if(k==='contact'){
+   this.impactT=t;this.push=.32;this.side=r.swingSide
+   this.shake=Math.max(this.shake,.12)
+  }
+  if(k==='hurt')this.shake=.46;
+ }
+ draw(r,dt){
+  this.mods=r.mods;this.resize();this.daylight.update();this.frame++;
+  const cam=this.cam,p=r.p,t=r.time,scope=r.visualGun.scope;
+  if(!this.soft){
+   const sx=Math.round(p.x/24)*24,sz=Math.round(p.z/24)*24
+   if(this.sun.target.position.x!==sx||this.sun.target.position.z!==sz){
+    this.sun.target.position.set(sx,0,sz);this.sun.position.set(sx-43,58,sz-82);this.gl.shadowMap.needsUpdate=true
+   }
+  }
+  const carrier=this.carriage;carrier.advance(r,dt)
+  const bob=carrier.step*(1-r.ads),sway=Math.sin(carrier.phase),walk=Math.cos(carrier.phase*2);
+  const ageDown=p.hp<=0?clamp((r.time-p.lastDamage)/.58):0
+  const dead=ageDown*ageDown*(3-2*ageDown)
+  this.roof+=((roomAt(r.eyeX,r.eyeZ)>=0?1:overhang(r.eyeX,r.eyeZ,p.y)<Infinity?.72:0)-this.roof)*(1-Math.exp(-dt*5))
+  this.ambient.intensity=1.91-this.roof*.29
+  this.viewKey.intensity=2.8-this.roof*1.31
+  this.vm.environmentIntensity=1.39-this.roof*.25
+  this.shake*=Math.exp(-dt*7);
+  const v=this.shake*this.cfg.shake;
+  const age=t-this.impactT
+  const impulse=age>=0&&age<.28?this.push*Math.exp(-age*13.5)*(.52*Math.cos(age*32)+1.22*Math.sin(age*32)):0
+  const roll=(this.side||1)*impulse*.008*this.cfg.shake
+  const fov=.58*impulse*this.cfg.shake/(1+4*r.ads)+2*Math.atan(Math.tan((this.cfg.fov+r.sprint*6+6.2*p.slideMix*(1-r.ads))*PI/360)/r.magnification)*180/PI;
+  cam.fov=fov;cam.updateProjectionMatrix();
+  const slide=p.slideMix*(1-r.ads),lean=p.lean
+  const lift=.018*walk*bob+carrier.offset*.61*(1-r.ads)
+  cam.position.set(r.eyeX,(r.eye+lift)*(1-dead)+(p.y+.265)*dead,r.eyeZ);
+  cam.rotation.set(p.pitch*(1-dead)+rand(-1,1)*v*.016-dead*.045,-p.yaw,sway*bob*.007+roll+rand(-1,1)*v*.009+dead*.37-.148*lean*(1-dead)-.067*slide,'YXZ');
+  const ally=r.watchingAlly
+  if(ally){
+   cam.fov=this.cfg.fov;cam.updateProjectionMatrix()
+   cam.position.set(ally.x,ally.y+1.52-ally.duck*.41,ally.z)
+   cam.rotation.set(ally.pitch,-ally.yaw,0,'YXZ')
+  }
+  cam.updateMatrixWorld();this.map.sky.position.copy(cam.position);
+  const ride=r.vehicle;this.apc.visible=!r.format&&!p.ride;this.apc.position.set(ride.x,ride.hp>0?ride.y:-.78,ride.z);this.apc.rotation.y=-ride.yaw;
+  this.footing.position.set(ride.x,ride.y,ride.z);this.footing.rotation.y=-ride.yaw;
+  this.apc.updateMatrixWorld();this.apc.update(cam);
+  for(const car of this.map.trucks){car.updateMatrixWorld();car.update(cam)}
+  const low=this.quality===0||this.dynamic<.65
+  this.relight(r,dt);this.army(r,cam,dt,this.lightfield,low);
+  const crane=r.load,ageDrop=t-r.fallAt
+  this.map.cargo.position.set(crane.x,crane.y,crane.z)
+  this.map.cargo.rotation.z=crane.falling?-.064*Math.sin(clamp(ageDrop/.81)*PI):0
+  this.map.beacon.visible=!!r.fallAt&&!crane.settled&&Math.sin(t*22)>0
+  if(this.map.beacon.visible)this.lightfield.burst(crane.x,crane.z+3,.18,.34)
+  const key=r.boxes.reduce((a,b)=>a+(b.dead?1:0),0);
+  if(this.mapId!==key){
+   this.mapId=key;this.gl.shadowMap.needsUpdate=true;
+   const m=new T.Matrix4();
+   for(const {inst,list} of this.map.pieces){
+    inst.count=0;
+    for(const old of list){let b=r.boxes[old.index];if(!b.dead)inst.setMatrixAt(inst.count++,m.makeTranslation(b.x,0,b.z))}
+    inst.instanceMatrix.needsUpdate=true
+   }
+  }
+  this.map.flags.forEach((flag,i)=>{
+   flag.visible=!r.format
+   if(!flag.visible)return
+   flag.material.color.set((i<r.phase?0:1)===r.team?0x38dbdf:0xff6230)
+   flag.advance(dt)
+  });
+  this.hawks.forEach(({heli,blades,tail},i)=>{
+   const a=t*.107+i*2.42-.42,rad=i?82:64;
+   heli.position.set(Math.sin(a)*rad,21+8*i+Math.sin(t*.77)*1.7,-Math.cos(a)*rad*1.74+18);
+   heli.rotation.set(-.09,-a-PI/2,.18,'YXZ');blades.rotation.y=t*34;tail.rotation.x=t*38
+  });
+  for(const pillar of this.pillars){
+   const {x,z,cloud,flame,sparks,wreck}=pillar;
+   const far=dist(p,pillar)>(low?63:112);
+   for(let i=0;i<cloud.length;i++){
+    const b=cloud[i],u=(i/12+t*.059+x+100)%1;
+    b.visible=!far&&(!low||i%2===0);if(!b.visible)continue;
+    const size=(3.9+u*18)*(low?1.26:1);
+    b.position.set(x+u*u*21+Math.sin(18*u+x)*1.45,1+u*(28+Math.sin(z)*6),z+u*8);b.scale.set(size,size,1);
+    const radiance=Math.max(0,1-u*4.4)**2
+    b.material.color.setRGB(.054+.81*radiance,.071+.136*radiance,.094-.037*radiance)
+    b.material.opacity=Math.min(.56,(1-u)*1.13)*Math.min(1,.36+u*6);b.material.rotation=Math.sin(u*5)*.48
+   }
+   for(let i=0;i<sparks.length;i++){
+    const b=sparks[i],u=(t*(.4+(i%7)*.051)+i*.6180339)%1
+    b.visible=!far&&dist(p,pillar)<(low?16:45)
+    if(!b.visible)continue
+    const wind=.5*Math.sin(t*2.1+i*5.8+u*2.5),life=.26+Math.sin(Math.PI*u)
+    b.position.set(x+.64*Math.sin(i*1.735)+u*u*2.48+wind,1.12+u*(2.82+2.61*Math.cos(i*3.57)**2),z+.64*Math.cos(i*6.49)+.52*u)
+    b.scale.set(.086*life,.173*life,1);b.material.opacity=Math.max(0,1-u)*2.58;b.material.rotation=-u*.68
+   }
+   for(let i=0;i<flame.length;i++){
+    const b=flame[i];b.visible=!far;
+    if(i<2){
+     b.material.map=this.embers[(Math.floor(t*13)+2*i)%5];b.material.color.set(0xffffff);
+     b.material.opacity=.69;b.position.set(x+.32*i,(wreck?1.47:.89)+i*.64+Math.sin(t*11+x)*.17,z+i*.12);b.scale.set(2.53-i*.49,3.52+Math.cos(t*8+i)*.62,1);
+     continue
+    }
+    const u=(t*1.22+i*.23)%1;
+    b.position.set(x+Math.sin(i*7+t)*.63,(wreck?.97:.48)+u*1.65,z+Math.cos(i*21)*.37);b.scale.set(4.6-u,6.6-u*1.42+Math.sin(t*13+i)*.8,1);b.material.opacity=.69-u*.55
+   }
+  }
+  for(let i=0;i<this.haze.length;i++){
+   const o=this.haze[i],phase=(t*.041+i*.619)%1,x=(i%3-1)*18+phase*27-14,z=64-Math.floor(i/3)*25+i%3*5
+   const depth=Math.hypot(x-p.x,z-p.z)
+   o.visible=depth>9&&depth<(low?41:82)&&roomAt(x,z)<0
+   if(!o.visible)continue
+   o.position.set(x,.26+phase*.49,z)
+   o.material.opacity=(.14+.09*Math.sin(phase*3.14))*Math.sin(phase*3.14)*clamp((depth-9)*.13)
+   o.scale.set(19+phase*10,3.9+phase*2.4,1);o.material.rotation=.06*Math.cos(t*.18+i)
+  }
+  for(const array of [this.sparkList,this.dust])for(const o of array)if(o.visible){
+   let a=o.userData,u=(t-a.time)/a.duration;
+   if(u>=1)o.visible=false;
+   o.material.opacity=1-u;
+   if(a.smoke)o.position.y+=dt*1.57;
+   const size=a.size*(a.smoke?.62+u*.94:1+u*.48);o.scale.set(size,size,1)
+  }
+  this.contacts.draw(t);this.ruins.draw(t,p)
+  this.trail.count=0;
+  const mat=new T.Matrix4(),up=V(0,0,1),q=new T.Quaternion(),temp=V(),sc=V();
+  this.streaks=this.streaks.filter(o=>{
+   let u=(t-o.t)/(o.fragment?.39:Math.max(.085,o.length/214));
+   if(u>1)return false;
+   if(this.trail.count<96){
+    temp.copy(o.p).addScaledVector(o.dir,o.length*u);
+    if(o.fragment)temp.y-=u*u*1.9;
+    mat.compose(temp,q.setFromUnitVectors(up,o.dir),sc.set(.025,.025,o.fragment?.39:Math.min(3,o.length*.25)));
+    this.trail.setMatrixAt(this.trail.count++,mat)
+   }return true
+  });this.trail.instanceMatrix.needsUpdate=true;
+  this.frags.forEach((g,i)=>{
+   const a=r.grenades[i]
+   if(!(g.visible=!!a))return
+   g.position.set(a.x,a.y,a.z);g.rotation.set(a.pitch,a.yaw,a.roll,'YXZ')
+   g.scale.setScalar(1)
+   // Smooth the projection change from first-person art to the world camera.
+   if(a.age<.088&&a.impact<0&&a.owner===p&&a.clean){
+    const [x,y,z]=castPose(cast.release),f=(1-a.age/.088)**2
+    const ratio=Math.tan(fov*PI/360)/Math.tan(this.lens.fov*PI/360)
+    const corrected=temp.set(x*ratio,y*ratio,z).applyMatrix4(cam.matrixWorld)
+    g.position.addScaledVector(corrected.sub(sc.set(a.startX,a.startY,a.startZ)),f)
+    g.scale.setScalar(1+(ratio-1)*f)
+   }
+  });
+  const inHand=!p.ride&&dead<.49&&r.scopeMix<.992;
+  if(this.soft)this.gl.deferPresent=inHand;
+  this.gl.clear();this.gl.render(this.s,cam);
+  const stats=this.gl.info?.render
+  this.drawCount=stats?.calls||0;this.triangles=stats?.triangles||0
+  if(inHand){
+   this.gl.clearDepth();
+   const ix=r.visualKit,gun=this.equip(ix)
+   if(this.held!==gun){if(this.held)this.held.visible=false;gun.visible=true;this.held=gun}
+   poseHands(gun,r,carrier,this.cam.aspect,dead,impulse)
+   const muzzle=V(0,gun.userData.bore||0,-gun.userData.L-.065).applyMatrix4(gun.matrixWorld);
+   this.flare.position.copy(muzzle);this.muzzle.position.copy(muzzle);
+   this.flare.visible=!r.visualGun.melee&&p.flash>.008;this.muzzle.intensity=p.flash*1.2;
+   const bloom=(ix===5?.51:ix===2?.39:.287)*Math.sqrt(r.visualGun.flashScale??1)
+   this.flare.scale.set(bloom,bloom*.87,1);this.flare.material.opacity=1-r.ads*.68;
+   this.gl.render(this.vm,this.lens)
+   this.drawCount+=stats?.calls||0;this.triangles+=stats?.triangles||0
+  }
+ }
+ adapt(ms){
+  if(this.quality!==1||!Number.isFinite(ms))return
+  // Recover quickly on software renderers that take longer than 0.5s
+  // per frame. Exclude long browser interruptions on accelerated devices.
+  if(ms>500&&!this.soft)return
+  ms=Math.min(200,ms)
+  this.stamp+=ms;this.n++;
+  if(this.stamp>(this.soft?680:750)&&this.n>(this.soft?4:7)){
+   const avg=this.stamp/this.n;
+   if(this.soft){
+    if(avg>48)this.dynamic=Math.max(.418,this.dynamic-.21)
+    else if(avg>33.3)this.dynamic=Math.max(.418,this.dynamic-.066)
+    else if(avg<24)this.dynamic=Math.min(.70,this.dynamic+.036)
+   }else this.dynamic=this.resolution.next(this.dynamic,avg*.001,this.stamp*.001,{min:.52,max:1.12})
+   this.stamp=0;this.n=0
+  }
+ }
+ project(x,y,z){
+  const v=V(x,y,z).project(this.cam);return [(1+v.x)*innerWidth*.5,(1-v.y)*innerHeight*.5,v.z<1&&v.z>-1]
+ }
+ reset(){this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.roof=0;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.shake=0;this.mapId='';for(const o of [...this.sparkList,...this.dust])o.visible=false}
+}

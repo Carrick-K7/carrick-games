@@ -290,7 +290,7 @@ villaRegression('villa shell supports a real keyboard elevator trip and walking 
   // Full viewport/DPR coverage lives in game-window.spec.ts.
   await page.setViewportSize({ width: 960, height: 540 });
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto('/#/villa'); const canvas = page.locator('#gameCanvas');
+  await page.goto('/villa/'); const canvas = page.locator('#gameCanvas');
   await expect(canvas).toHaveAttribute('data-villa-renderer', 'webgl', { timeout: 30_000 });
   await expect(canvas).toHaveAttribute('data-game-running', 'true');
   // Entering plays immediately; the first canvas click grants mouse capture.
