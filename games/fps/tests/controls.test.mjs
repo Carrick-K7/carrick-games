@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {kits,free} from '../dist/world.js?v=2.9.1'
-import {cues} from '../dist/cues.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {kits,free} from '../dist/world.js?v=2.10.0'
+import {cues} from '../dist/cues.js?v=2.10.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const solo=(cfg={},event)=>{
  const r=new Round({seed:20261213,...cfg},event)
@@ -9,7 +9,7 @@ const solo=(cfg={},event)=>{
  return r
 }
 {
- const r=solo({kit:5});r.aim=true
+ const r=solo({secondary:5});r.select(1);tick(r,20);r.aim=true
  let old=1
  for(let i=0;i<20;i++){
   tick(r,1);assert.ok(r.magnification>=old&&r.magnification<=6)
@@ -17,10 +17,10 @@ const solo=(cfg={},event)=>{
   old=r.magnification
  }
  assert.ok(r.scoped)
- r.select(1);assert.equal(r.visualKit,5);tick(r,7);assert.equal(r.visualKit,5)
- tick(r,4);assert.equal(r.visualKit,3)
+ r.select(0);assert.equal(r.visualKit,5);tick(r,7);assert.equal(r.visualKit,5)
+ tick(r,4);assert.equal(r.visualKit,0)
  tick(r,15);assert.ok(!r.scoped&&r.magnification<1.01)
- r.select(0);tick(r,20)
+ r.select(1);tick(r,20);assert.equal(r.activeKit,5)
  tick(r,1,{fire:true});tick(r,76)
  tick(r,1,{tap:true});tick(r,12)
  assert.equal(r.shots,2)
@@ -68,7 +68,7 @@ assert.equal(cues.entries.hit.length,5)
 assert.equal(cues.entries.cloth.length,4)
 assert.ok(kits[5].bolt)
 console.log('Frame pacing, re-centering, buffered clicks, switches, fixed-cover detour and repeatability passed.')
-import {Pace} from '../dist/pace.js?v=2.9.1'
+import {Pace} from '../dist/pace.js?v=2.10.0'
 {
  const meter=new Pace()
  meter.observe(1500)
@@ -79,7 +79,7 @@ import {Pace} from '../dist/pace.js?v=2.9.1'
  assert.deepEqual(meter.report(),{fps:52,p95:62,slow:6})
  console.log('Local frame interval report and pause exclusion passed.')
 }
-import {FrameLoop} from '../dist/pace.js?v=2.9.1'
+import {FrameLoop} from '../dist/pace.js?v=2.10.0'
 {
  const records=[],tasks=new Map()
  let id=0

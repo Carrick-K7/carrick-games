@@ -1,7 +1,7 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.9.1'
-import {deckAt} from './layout.js?v=2.9.1'
-import {coast} from './harbour.js?v=2.9.1'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.10.0'
+import {deckAt} from './layout.js?v=2.10.0'
+import {coast} from './harbour.js?v=2.10.0'
 export const cast={duration:1.05,release:.5}
 export const seatAt=.707
 export const cuesForLoad=[[.18,'catch'],[.274,'free'],[.466,'pouch'],[.572,'cloth'],[seatAt,'seat'],[.846,'recover']]
@@ -23,17 +23,18 @@ export function loadPlan(id,gun,from=0,reserve=gun.mag){
   beats.push([t-(i?.534:.682)*reach/span,'pouch'],[t,'seat'])
  }
  beats.push([(last+.436)/span,'recover'])
- return {style,count,span,beats,seats,poses,first,last}
+ // Scale the whole single-round sequence. All pose and sound cues are fractions.
+ return {style,count,span:span/1.5,beats,seats,poses,open:.53/span}
 }
 // Map only the opening and closing motions to the existing animation keys.
 // The central section advances one complete reach / press / release per round.
 export function loadPose(plan,f){
  if(plan?.style!=='round'||!plan.count)return f
- const t=f*plan.span
- if(t<=.53)return t*.19/.53
- if(t<plan.first)return .19+(plan.poses[0]-.19)*(t-.53)/(plan.first-.53)
- if(t>=plan.last)return seatAt+(1-seatAt)*(t-plan.last)/(plan.span-plan.last)
- return plan.poses[0]+(seatAt-plan.poses[0])*(t-plan.first)/(plan.last-plan.first)
+ const first=plan.seats[0],last=plan.seats.at(-1)
+ if(f<=plan.open)return f*.19/plan.open
+ if(f<first)return .19+(plan.poses[0]-.19)*(f-plan.open)/(first-plan.open)
+ if(f>=last)return seatAt+(1-seatAt)*(f-last)/(1-last)
+ return plan.poses[0]+(seatAt-plan.poses[0])*(f-first)/(last-first)
 }
 // Keep a small deterministic history so automatic fire can have multiple
 // shells airborne. A spent bolt round is consumed exactly once, on extraction.

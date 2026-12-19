@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.9.1'
-import {cues} from '../dist/cues.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.10.0'
+import {cues} from '../dist/cues.js?v=2.10.0'
 const dt=1/60,run={ShiftLeft:true,KeyW:true}
 const tick=(r,count,k={})=>{for(let i=0;i<count;i++)r.update(dt,{...k})}
 const make=()=>{
@@ -26,12 +26,18 @@ for(const input of [{KeyC:true},{crouchTap:true},{KeyC:true,crouchTap:true}]){
 }
 for(const ctrl of ['ControlLeft','ControlRight']){
  const r=make()
- tick(r,20,{[ctrl]:true});assert.ok(!r.p.crouched&&r.eye<1.11)
- tick(r,20);assert.ok(r.eye>1.59)
- tick(r,1,{ctrlTap:true});tick(r,20)
- assert.ok(!r.p.crouched&&r.eye>1.6)
- tick(r,1,{crouchTap:true});tick(r,18,{[ctrl]:true});tick(r,18)
- assert.ok(r.p.crouched&&r.eye<1.10)
+ tick(r,36,{[ctrl]:true});tick(r,10)
+ assert.ok(r.p.flat&&!r.p.crouched&&r.eye<.49)
+ tick(r,36,{[ctrl]:true})
+ assert.ok(!r.p.flat&&!r.p.crouched&&r.eye>1.60)
+ assert.deepEqual(r.events.filter(a=>a.k==='prone').map(a=>a.e.down),[true,false])
+ tick(r,26,run)
+ const z=r.p.z
+ tick(r,1,{...run,[ctrl]:true,proneTap:true})
+ assert.ok(r.p.flat&&r.p.diveTime>0&&!r.p.slideTime)
+ tick(r,22,{...run,[ctrl]:true})
+ assert.ok(r.p.flat&&r.eye<.69&&r.p.z<z-.85)
+ assert.ok(!r.events.some(a=>a.k==='slide'))
 }
 {
  const r=make()
@@ -40,7 +46,7 @@ for(const ctrl of ['ControlLeft','ControlRight']){
  tick(r,20);tick(r,1,{crouchTap:true});tick(r,22)
  tick(r,1,{jump:true});assert.ok(!r.p.crouched&&r.p.vy>0)
  tick(r,62);assert.ok(r.eye>1.60)
- tick(r,1,{crouchTap:true});tick(r,24,{KeyZ:true})
+ tick(r,1,{crouchTap:true});tick(r,24,{ControlLeft:true})
  assert.ok(r.p.flat&&!r.p.crouched&&r.eye<.51)
  tick(r,1,{crouchTap:true});tick(r,28)
  assert.ok(!r.p.flat&&r.p.crouched&&Math.abs(r.eye-1.08)<.02)
@@ -50,7 +56,7 @@ for(const ctrl of ['ControlLeft','ControlRight']){
  tick(r,1,{crouchTap:true});r.enter()
  assert.ok(!r.p.ride&&!r.p.crouched&&r.eye===1.61)
 }
-for(const key of ['KeyC','ControlLeft','ControlRight','crouchTap','ctrlTap']){
+for(const key of ['KeyC','crouchTap']){
  const r=make()
  tick(r,26,run)
  const z=r.p.z
@@ -77,7 +83,7 @@ for(const key of ['KeyC','ControlLeft','ControlRight','crouchTap','ctrlTap']){
  tick(r,22,run);assert.ok(r.p.moving>8)
  tick(r,1,{...run,jump:true});tick(r,2,{...run,KeyC:true})
  assert.ok(!r.p.slideTime&&r.p.vy>0)
- tick(r,1,{KeyZ:true});assert.equal(r.p.flat,false)
+ tick(r,1,{ControlLeft:true});assert.equal(r.p.flat,false)
 }
 {
  const r=make();tick(r,19,run)
@@ -91,10 +97,10 @@ for(const key of ['KeyC','ControlLeft','ControlRight','crouchTap','ctrlTap']){
 }
 {
  const r=make()
- tick(r,30,{KeyZ:true});assert.ok(r.eye<.49&&r.p.flat)
+ tick(r,30,{ControlLeft:true});assert.ok(r.eye<.49&&r.p.flat)
  tick(r,30,{KeyW:true});assert.ok(r.p.moving>1.23&&r.p.moving<1.29)
  tick(r,1,{jump:true});assert.equal(r.p.vy,0);assert.equal(r.p.flat,false)
- tick(r,26);tick(r,25,{proneTap:false,KeyZ:true})
+ tick(r,26);tick(r,25,{ControlRight:true});assert.ok(r.p.flat)
  tick(r,1,run);assert.equal(r.p.flat,false)
  tick(r,14,run);tick(r,1,{...run,KeyC:true})
  tick(r,1,{...run,proneTap:true});assert.ok(!r.p.slideTime&&r.p.flat)
@@ -114,8 +120,9 @@ for(const key of ['KeyC','ControlLeft','ControlRight','crouchTap','ctrlTap']){
  r.boxes[0].dead=true;tick(r,22,{KeyE:true});assert.ok(r.eyeX>.46)
  r.throw();assert.equal(r.grenades.length,0);tick(r,30,{KeyE:true});assert.ok(Math.abs(r.grenades[0].x-r.eyeX)<.12)
  r.enter();assert.ok(p.ride&&!p.lean&&!p.flat&&!p.slideTime)
- tick(r,8,{KeyQ:true,KeyZ:true});assert.ok(!p.lean&&!p.flat)
+ tick(r,8,{KeyQ:true,ControlLeft:true});assert.ok(!p.lean&&!p.flat)
  r.enter();assert.ok(!p.ride)
+ tick(r,8,{ControlLeft:true});assert.ok(!p.flat)
  r.spawn(p,true);assert.ok(!p.flat&&!p.lean&&r.eye===1.61)
 }
 {
@@ -132,7 +139,7 @@ for(const key of ['KeyC','ControlLeft','ControlRight','crouchTap','ctrlTap']){
  const at=r.events.find(e=>e.k==='shot').e.at
  assert.ok(at.z<p.z-15&&Math.abs(at.x-r.eyeX)<.16)
  r.boxes=[wall(0,p.z-1.1,5,.05,.96)]
- tick(r,32,{KeyZ:true})
+ tick(r,32,{ControlLeft:true})
  r.think(enemy);assert.ok(!enemy.target)
  assert.ok(r.targetY(true)<.48&&r.targetY(false)>.33)
 }

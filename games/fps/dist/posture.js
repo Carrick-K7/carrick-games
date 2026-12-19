@@ -1,13 +1,14 @@
-import {coast} from './harbour.js?v=2.9.1'
+import {coast} from './harbour.js?v=2.10.0'
 // All posture and collision decisions are made on the 60 Hz simulation clock.
 // Camera and listener use the result even on frames that draw multiple ticks.
-import {clamp} from './world.js?v=2.9.1'
+import {clamp} from './world.js?v=2.10.0'
 
 const duration=.74
 const approach=(a,b,h)=>a+(b-a)*(1-Math.exp(-h))
 export function resetPosture(a){
+ // A Ctrl held through a vehicle exit is not a new press.
  Object.assign(a,{flat:false,diveTime:0,prone:0,proneRate:0,crouched:false,duck:0,lean:0,lookX:0,lookZ:0,slideMix:0,
-  slideTime:0,slideX:0,slideZ:0,readyAt:0,lastC:false,lastCtrl:false,lastZ:false,lastRun:false,stayLow:false})
+  slideTime:0,slideX:0,slideZ:0,readyAt:0,lastC:false,lastCtrl:!!a.lastCtrl,lastRun:false,stayLow:false})
 }
 export function height(a){
  if(a.ride)return 2.17
@@ -23,18 +24,17 @@ function endSlide(round,bump=false){
 }
 export function posture(round,dt,k,f){
  const p=round.p,onFloor=Math.abs(p.vy)<.02
- // Preserve quick presses between ticks. Releasing C or the touch button
- // does not change a latched stance. Ctrl is an independent hold gesture.
+ // Tap flags preserve presses between ticks, including the touch buttons.
+ // Holding or releasing a key must not toggle the stance again.
  const ctrl=!!(k.ControlLeft||k.ControlRight)
- const toggle=!!(k.crouchTap||k.KeyC&&!p.lastC)
- const holdPress=!!(k.ctrlTap||ctrl&&!p.lastCtrl)
- const down=toggle||holdPress,prone=!!(k.proneTap||k.KeyZ&&!p.lastZ)
+ const crouch=!!(k.crouchTap||k.KeyC&&!p.lastC)
+ const prone=!!(k.proneTap||ctrl&&!p.lastCtrl)
  // Pushing a touch stick through its sprint threshold must still allow
  // full-speed crawling. Only an explicit keyboard sprint gets the player up.
  const run=!!((k.ShiftLeft||k.ShiftRight||k.run&&!p.flat)&&f>0)
  const startRun=run&&!p.lastRun
- p.lastC=!!k.KeyC;p.lastCtrl=ctrl;p.lastZ=!!k.KeyZ;p.lastRun=run
- if(!k.KeyC&&!ctrl)p.stayLow=false
+ p.lastC=!!k.KeyC;p.lastCtrl=ctrl;p.lastRun=run
+ if(!k.KeyC)p.stayLow=false
  if(p.ride){
   round.sprint=0
   return {sprint:false,duck:false,side:0}
@@ -44,7 +44,7 @@ export function posture(round,dt,k,f){
  if(prone&&onFloor){
   p.flat=!p.flat
   endSlide(round)
- }else if(p.flat&&(startRun||k.jump||down))p.flat=false
+ }else if(p.flat&&(startRun||k.jump||crouch))p.flat=false
  if(wasFlat!==p.flat){
   p.diveTime=p.flat&&round.sprint>.43&&p.moving>4.65?.31:0
   round.event('prone',{down:p.flat})
@@ -53,18 +53,18 @@ export function posture(round,dt,k,f){
  if(p.flat||wasFlat||startRun||k.jump)p.crouched=false
  if(p.slideTime&&(k.jump||!onFloor))endSlide(round)
  // The press that initiates a slide is consumed by it.
- if(down&&!prone&&!wasFlat&&!k.jump&&p.prone<.18&&onFloor&&!p.slideTime&&round.time>=p.readyAt
+ if(crouch&&!prone&&!wasFlat&&!k.jump&&p.prone<.18&&onFloor&&!p.slideTime&&round.time>=p.readyAt
     &&p.moving>4.65&&round.sprint>.43){
   const speed=Math.hypot(p.vx,p.vz)||1
   p.slideX=p.vx/speed;p.slideZ=p.vz/speed
   p.slideTime=duration;p.readyAt=round.time+1.26;p.stayLow=true;p.crouched=false
   round.event('slide',{})
- }else if(toggle&&!prone&&!p.flat&&!k.jump){
+ }else if(crouch&&!prone&&!p.flat&&!k.jump){
   p.crouched=!p.crouched
  }
  const side=p.slideTime||!onFloor?0:Number(!!k.KeyE)-Number(!!k.KeyQ)
  const sprint=!!(run&&!side&&!k.fire&&!p.flat&&!p.slideTime&&!p.stayLow&&!p.crouched)
- const duck=!!(!sprint&&!p.flat&&(p.crouched||ctrl||holdPress||p.stayLow))
+ const duck=!!(!sprint&&!p.flat&&(p.crouched||p.stayLow))
  if(sprint)round.aim=false
  round.sprint=approach(round.sprint,+sprint,dt*(p.slideTime?26:13))
  // Ease into the floor, retaining velocity if a stance changes mid-motion.

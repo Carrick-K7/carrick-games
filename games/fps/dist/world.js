@@ -1,7 +1,8 @@
-import {coast,breakthrough} from './harbour.js?v=2.9.1'
+import {coast,breakthrough} from './harbour.js?v=2.10.0'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.9.1'
-import {buildDistrict,deckAt} from './layout.js?v=2.9.1'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.10.0'
+import {buildDistrict,deckAt} from './layout.js?v=2.10.0'
+import {roofs,roofAt} from './roofs.js?v=2.10.0'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -20,9 +21,9 @@ export const kits=[
  {name:'蝴蝶刀',type:'近战',melee:true,zoom:1},
  {name:'爪子刀',type:'近战',melee:true,zoom:1}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.9.1'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.10.0'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
-export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer'].includes(type)?'metal':type==='ground'?'dirt':'stone'
+export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 
 export function makePort(){
  const boxes=[];
@@ -34,10 +35,10 @@ export function makePort(){
  const depot=(x,z,w,d,h,c)=>put('depot',x,z,w,d,h,c);
  const car=(x,z,side=0,c=0)=>put('car',x,z,side?5.2:2.35,side?2.35:5.2,c?2.19:2.38,c);
  // Quayside
- for(let z=-91;z<94;z+=12) {if(z!==5&&z!==53)bar(-45,z,0,9); if(z%3&&z!==65&&z!==77)bar(45,z,0,8)}
+ for(let z=-91;z<94;z+=12) {if(![5,17,29,53].includes(z))bar(-45,z,0,9); if(z%3&&![-7,5,65,77].includes(z))bar(45,z,0,8)}
  for(const [x,z,c,s] of [[-35,82,1,2],[-30,82,2,1],[32,87,0,2],[37,87,4,2],[-19,65,2,2],[19,69,1,1],[-25,47,5,1],[-14,47,0,1],[15,43,3,2],[21,43,5,1],[30,45,1,2],[-34,37,0,2],[39,19,5,2],[-16,18,1,2],[-28,16,2,1],[26,5,4,1],[-35,-12,3,2],[34,-16,0,2],[-23,-28,4,1],[11,-36,2,1],[-24,-59,4,2],[18,-69,0,1],[35,-69,2,2],[-33,-86,1,1]]) box(x,z,0,c,s);
  for(const [x,z,c,s] of [[-13,85,4,1],[17,86,1,2],[31,58,0,1],[-32,59,1,1],[-11,56,1,1],[11,33,2,1],[-22,30,3,1],[29,28,5,2],[13,14,4,1],[-34,1,0,2],[28,-25,1,1],[0,-26,1,1],[-33,-43,1,2],[28,-50,0,1],[14,-55,3,1],[-25,-74,2,2],[10,-90,3,1]])box(x,z,1,c,s);
- depot(39,70,13,14,6,2);depot(-39,18,11,15,7,3);depot(-14,-6,20,18,7.8,1);depot(38,2,12,16,6,2);
+ depot(39,70,13,14,6,2);depot(-14,-6,20,18,7.8,1);
  depot(-36,-29,13,14,5.5,1);depot(32,-37,20,14,8,3);depot(-39,-65,11,18,6,2);
  depot(-4,-79,20,11,10,3);depot(27,-84,14,12,6.2,1);
  // Low cover in the contested lanes. The permanent approach buildings are placed last.
@@ -116,7 +117,7 @@ export function move(boxes,a,x,z,r=.38){
  }
  const step=(x,z)=>{
   const room=galleryAt(x,z),flight=room&&flightAt(room,x,z)
-  if(flight&&r>1)return false
+  if(r>1&&(flight||roofAt(x,z)))return false
   const delta=deckAt(x,z,a.y)-a.y
   return delta<=.33
  }
@@ -143,6 +144,16 @@ export class Navigation{
     if(f||landingAt(g,x,z)){
      this.upper[i]=size+nodes.length;nodes.push([i,y])
     }
+   }
+  }
+  for(const r of roofs){
+   for(let x=r.x-8;x<=r.x+8;x++)for(let z=r.z-8;z<=r.z+8;z++){
+    if(!roofAt(x,z))continue
+    const i=this.idx(x,z),y=deckAt(x,z)
+    if(!y)continue
+    closed[i]=1
+    if(!free(boxes,x,z,.47,y))continue
+    this.upper[i]=size+nodes.length;nodes.push([i,y])
    }
   }
   this.grid=new Uint8Array(size+nodes.length)

@@ -1,11 +1,11 @@
-import {fallState} from './fallen.js?v=2.9.1'
-import {deckAt} from './layout.js?v=2.9.1'
-import {characterPose,hanging} from './motion.js?v=2.9.1'
-import {mannequin} from './skin.js?v=2.9.1'
+import {fallState} from './fallen.js?v=2.10.0'
+import {deckAt} from './layout.js?v=2.10.0'
+import {bind,characterPose,hanging} from './motion.js?v=2.10.0'
+import {mannequin} from './skin.js?v=2.10.0'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.9.1';
-import {clamp,trace} from './world.js?v=2.9.1';
+import {texImage,texture} from './geo.js?v=2.10.0';
+import {clamp,trace} from './world.js?v=2.10.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 export function unpack(raw){
  const view=new DataView(raw);
@@ -137,18 +137,57 @@ export function collect(m,key,rig=false){
  root.userData.parts=parts;return root
 }
 const M=()=>new T.Matrix4();
+// Woven tape is part of the uniform at every viewing distance. The same
+// joint transforms, depth test, fog and shadows apply to it as to the wearer.
+function tape(part,at,radius,width,axis,near,stretch=1){
+ const g=new T.CylinderGeometry(radius,radius,width,near?12:8,near?3:1,true)
+ const {position,uv}=g.attributes,n=position.count
+ const color=new T.BufferAttribute(new Float32Array(n*3),3)
+ for(let i=0;i<n;i++){
+  const y=uv.getY(i)-.5,hem=near&&Math.abs(y)>.4
+  // Hem the near mesh. Farther away, use a single strip to avoid subpixel seams.
+  if(near&&!hem)position.setY(i,Math.sign(y)*width*.39)
+  const thread=hem?.21:.84
+  color.setXYZ(i,thread,thread,thread)
+ }
+ g.setAttribute('color',color)
+ g.scale(1,1,stretch)
+ g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize()))
+ g.translate(at.x,at.y,at.z)
+ g.userData.chunks=new Float32Array([at.x,at.y,at.z,radius*1.3,0,n,0,g.index.count])
+ g.userData.forge=true
+ return {part,material:'unit',g}
+}
+function uniforms(m){
+ const assets={...m.assets}
+ for(const key of ['patrol','recon0','recon1','recon2']){
+  const distant=key==='patrol',near=!distant&&key!=='recon0'
+  const helmet=tape('head',new T.Vector3(0,1.74,-.006),distant?.111:.115,near?.031:.04,new T.Vector3(0,1,.08),near,1.16)
+  const sleeves=[-1,1].map(s=>{
+   const a=bind['upper'+s],b=bind['elbow'+s]
+   const center=a.clone().lerp(b,.46)
+   if(distant){center.x=.228*s;center.y=1.36}
+   return tape(near?'upper'+s:'arms',center,.093,near?.072:.084,a.clone().sub(b),near)
+  })
+  assets[key]=[...assets[key],helmet,...sleeves]
+ }
+ return {...m,assets}
+}
 const palette=(m,side)=>{
- let dict={...m}
- for(const key of ['uniform','cloth','unit']){
-  let mat=dict[key]=m[key].clone();
-  const tint=key==='unit'?(side?0xf85a28:0x63e1d3):(side?0xffc695:0xb3d0c8);
+ const dict={...m}
+ const colors=side
+  ?{uniform:0xad746e,cloth:0xc06e63,rubber:0xc38e81,weave:0xb3a79f,unit:0xfc582d}
+  :{uniform:0x5c86af,cloth:0x598dbc,rubber:0x799dca,weave:0x899dbb,unit:0x37bcd9}
+ for(const [key,tint] of Object.entries(colors)){
+  const mat=dict[key]=m[key].clone()
   mat.color.set(tint)
-  if(key==='unit'){mat.emissive.set(tint);mat.emissiveIntensity=.3}
+  if(key==='unit'){mat.emissive.set(tint);mat.emissiveIntensity=.1;mat.roughness=.76}
  }
  return dict
 }
 const {sin,cos}=Math;
 export function infantry(world,m,software){
+ m=uniforms(m)
  const teams=[palette(m,0),palette(m,1)],batches=[];
  for(let i=0;i<2;i++)for(let l=0;l<2;l++){
   const parts=m.assets[l===0?'patrol':'recon'+(l-1)].map(({g,part,material})=>{
@@ -206,7 +245,7 @@ export function infantry(world,m,software){
    const limit=(d,tier)=>d*((entry?.lod||0)>=tier?1.11:.95)
    const lod=rel<limit(software?(low?0:3.7):12,3)?3:rel<limit(software?(low?5:8):31,2)?2:rel<limit(software?24:72,1)?1:0
    if(entry&&entry.lod!==lod){release(body,entry);entry=null}
-   if(!entry){entry=borrow(body.team,lod);resting.set(body,entry)}
+   if(!entry){entry=borrow(+(body.team!==r.team),lod);resting.set(body,entry)}
    entry.seen=true;entry.model.visible=true
    if(!entry.still){
     const joints=characterPose(a,a.time,a.angle,a.pitch,a.fall,a.step)
@@ -270,6 +309,11 @@ export function infantry(world,m,software){
    state.slopeX=(state.slopeX??sx)*(1-gain)+sx*gain
    state.slopeZ=(state.slopeZ??sz)*(1-gain)+sz*gain
    state.duck=a.duck||0
+   state.operating=r.operator===a
+   if(state.operating){
+    state.yaw=a.yaw
+    state.progress=r.channel/(r.sent?7:4)
+   }
    state.fall=0;
    const rel=d*Math.tan(cam.fov*Math.PI/360)/.65;
    const keep=state.lod??0
@@ -284,8 +328,10 @@ export function infantry(world,m,software){
    const joints=characterPose(state,r.time,state.yaw,state.pitch,state.fall,state.move);
    const head=joints.head.elements
    a.markerY=head[5]*1.837-head[9]*.026+head[13]
-   if(lod>1)applySkin(a.team,lod,joints)
-   else for(const {part,mesh} of batches[a.team*2+lod])mesh.setMatrixAt(mesh.count++,joints[part])
+   // Match the flags and scoreboard after changing factions or replaying.
+   const opponent=+(a.team!==r.team)
+   if(lod>1)applySkin(opponent,lod,joints)
+   else for(const {part,mesh} of batches[opponent*2+lod])mesh.setMatrixAt(mesh.count++,joints[part])
    if(field&&d<28)field.person(a,joints)
   }
   if(resting.size||r.fallen?.length)drawFallen(r,cam,field,lightweight)

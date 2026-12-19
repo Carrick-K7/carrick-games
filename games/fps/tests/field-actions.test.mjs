@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
-import {kits,galleryItems} from '../dist/world.js?v=2.9.1'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {Tape} from '../dist/tape.js?v=2.9.1'
-import {customize} from '../dist/attachments.js?v=2.9.1'
-import {loadPlan,seatAt} from '../dist/handling.js?v=2.9.1'
-import {inspectDuration} from '../dist/inspection.js?v=2.9.1'
-import {pieces,Score} from '../dist/score.js?v=2.9.1'
+import {kits,galleryItems} from '../dist/world.js?v=2.10.0'
+import {marksmen} from '../dist/loadout.js?v=2.10.0'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {Tape} from '../dist/tape.js?v=2.10.0'
+import {customize} from '../dist/attachments.js?v=2.10.0'
+import {loadPlan,loadPose,seatAt} from '../dist/handling.js?v=2.10.0'
+import {inspectDuration} from '../dist/inspection.js?v=2.10.0'
+import {pieces,Score} from '../dist/score.js?v=2.10.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
-const make=(kit=0,blade=10)=>{
- const log=[]
- const r=new Round({kit,blade,seed:414},(type,e)=>log.push({type,...e}))
+const make=(id=0,blade=10)=>{
+ const log=[],side=marksmen.includes(id)
+ const r=new Round({kit:side?0:id,secondary:side?id:3,blade,seed:414},(type,e)=>log.push({type,...e}))
  r.units=[r.p];r.time=8;r.log=log
+ if(side){r.select(1);tick(r,20)}
+ assert.equal(r.activeKit,id)
  return r
 }
 for(const id of galleryItems){
@@ -19,32 +22,37 @@ for(const id of galleryItems){
  assert.equal(plan.style,['mag','mag','mag','strip',null,'round','clip','belt','mag','mag'][id])
  assert.equal(plan.count,g.mag)
  if(id!==5)assert.equal(plan.seats.at(-1),seatAt)
- else assert(Math.abs(plan.span-6.02)<1e-6)
+ else assert(Math.abs(plan.span-6.02/1.5)<1e-6)
  assert(plan.beats.every(([time],i,v)=>time>0&&time<1&&(!i||time>v[i-1][0])))
 }
 for(const [id,n]of [[0,45],[1,71],[2,10],[3,10],[5,5],[6,8],[7,100],[8,45],[9,10]])
  assert.equal(customize(id,16).mag,n)
-for(const mask of [0,128,1,65])for(let missing=1;missing<=5;missing++){
+for(const mask of [0,128,1,65,16,144])for(let missing=1;missing<=5;missing++){
  const g=customize(5,mask),s=loadPlan(5,g,5-missing)
- assert.equal(s.style,mask===128&&missing===5?'strip':'round')
+ assert.equal(s.style,(mask&128)&&missing===5?'strip':'round')
  assert.equal(s.seats.length,s.style==='round'?missing:1)
  if(s.style==='strip')assert.equal(s.span,g.reload)
  else {
-  assert(s.span>=2.2&&s.span<6.1)
-  for(let j=1;j<missing;j++)assert(Math.abs((s.seats[j]-s.seats[j-1])*s.span-.93)<1e-6)
+  const reach=mask&16?.82:1,interval=(.26+.67*reach)/1.5
+  assert(Math.abs(s.span-(.66+.81*reach+.83)/1.5-(missing-1)*interval)<1e-6)
+  assert.deepEqual(s.beats.filter(([,name])=>name==='seat').map(([at])=>at),s.seats)
+  for(let j=0;j<missing;j++){
+   assert(Math.abs(loadPose(s,s.seats[j])-s.poses[j])<1e-6)
+   if(j)assert(Math.abs((s.seats[j]-s.seats[j-1])*s.span-interval)<1e-6)
+  }
  }
 }
 {
  const r=make(5)
- r.supply[0]=0
- const old=r.reserve[0]
+ r.supply[1]=0
+ const old=r.reserve[1]
  r.refill()
  tick(r,Math.ceil(r.loadPlan.seats[0]*r.loadPlan.span*60))
- assert.equal(r.supply[0],1);assert.equal(r.reserve[0],old-1)
- r.select(1);tick(r,45);r.select(0);tick(r,45)
- assert.equal(r.supply[0],1)
+ assert.equal(r.supply[1],1);assert.equal(r.reserve[1],old-1)
+ r.select(0);tick(r,45);r.select(1);tick(r,45)
+ assert.equal(r.supply[1],1)
  r.refill();tick(r,Math.ceil(r.loadPlan.span*60)+1)
- assert.equal(r.supply[0],5);assert.equal(r.reserve[0],old-5)
+ assert.equal(r.supply[1],5);assert.equal(r.reserve[1],old-5)
  assert.deepEqual(r.log.filter(e=>e.type==='loaded').map(e=>e.n),[1,1,1,1,1])
 }
 {
@@ -57,13 +65,13 @@ for(const id of [2,5]){
  const r=make(id)
  r.fire();tick(r,23);assert(!r.shells.length)
  tick(r,5);assert.equal(r.shells.filter(Boolean).length,1)
- tick(r,65);r.supply[0]=1;r.fire()
+ tick(r,65);r.supply[1]=1;r.fire()
  assert.equal(r.pendingCase,id)
  r.refill();tick(r,Math.ceil(.29*r.gun.reload*60))
  assert.equal(r.shells.filter(Boolean).length,2);assert.equal(r.pendingCase,null)
- r.select(1);tick(r,25);r.select(0);tick(r,id===5?400:180)
+ r.select(0);tick(r,25);r.select(1);tick(r,id===5?400:180)
  assert.equal(r.shells.filter(Boolean).length,2)
- assert.equal(r.supply[0],r.gun.mag)
+ assert.equal(r.supply[1],r.gun.mag)
 }
 {
  const r=make(1)
@@ -82,7 +90,7 @@ for(const id of [2,5]){
 }
 for(const id of [7,10,11]){
  const r=make(id===7?7:0,id===11?11:10)
- if(id>7){r.select(3);r.inspect();tick(r,22);assert(r.inspectLeft);r.refill()}
+ if(id>7){r.select(2);assert.equal(r.activeKit,id);r.inspect();tick(r,22);assert(r.inspectLeft);r.refill()}
  const duration=Math.ceil(inspectDuration(id)*60)
  r.inspect();tick(r,duration+2);assert(!r.inspectLeft)
  r.inspect();tick(r,30);r.inspect()
@@ -120,8 +128,11 @@ for(const id of [7,10,11]){
   assert(src[0].node.end>src[1].t)
   s.update('charge');await settle();assert.equal(s.title,'破浪')
   s.update('deploy');s.update('charge');await settle();assert.equal(src.length,3)
-  s.update('field');await settle();assert.equal(s.title,'雾港');assert(src[3].at>0)
-  assert.deepEqual(src.map(x=>x.node.loopEnd),[100,120,115.2,100])
+  s.update('field');await settle();assert.equal(s.source,null);assert.equal(src.length,3)
+  s.update('lobby');await settle();assert.equal(s.title,'潮痕')
+  s.next();await settle();assert.equal(s.title,'破浪')
+  s.next();await settle();assert.equal(s.title,'雾港');assert(src.at(-1).at>0)
+  assert.deepEqual(src.map(x=>x.node.loopEnd),[100,120,115.2,120,115.2,100])
  }finally{globalThis.fetch=original}
 }
 console.log('Nine feed profiles, individual round retention, clip timing, prone movement, inspection interruption and replay, three score transitions passed.')

@@ -35,7 +35,7 @@ async function render(name,arr,opts={}){
  s.init(ctx,bank);assert(s.ctx)
  s.music('charge')
  for(let i=0;s.score.loading&&i<600;i++)await new Promise(resolve=>setTimeout(resolve,10))
- if(s.cfg.music){assert(s.score.source?.loop);assert(Math.abs(s.score.source.loopEnd-115.2)<.05)}
+ if(s.cfg.music){assert(s.score.source&&!s.score.source.loop);assert(Math.abs(s.score.source.loopEnd-115.2)<.05)}
  for(let [time,rm] of arr){
   if(typeof rm==='number')s.direct(rm,null,time)
   else s.confirm({kill:rm!=='hit',head:rm==='head'},time)

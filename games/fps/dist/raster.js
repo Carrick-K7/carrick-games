@@ -1,8 +1,8 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {coast} from './harbour.js?v=2.9.1'
+import {coast} from './harbour.js?v=2.10.0'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.9.1'
+import {lightFrame} from './daylight.js?v=2.10.0'
 import * as T from './vendor/three.module.js';
 const textures=new WeakMap();
 function pixels(img,w=512,h=w){
@@ -86,7 +86,7 @@ export class Raster{
     let px=pos.x+k*sy-dx*w/2,pz=pos.z-k*cy-dz*w/2;
     let fade=Math.min(1,d*d/(d*d+11800)),depth=1/d;
     let fine=w>900&&d<11;
-    let hi=.115+.64*Math.min(1,3/(.7+Math.abs(k))),lo=1-hi;
+    let hi=.07+.52*Math.min(1,3/(.7+Math.abs(k))),lo=1-hi;
     for(let x=0;x<w;x++,ofs++,px+=dx,pz+=dz){
      if(buf[ofs])continue
      if(tilt){
@@ -99,7 +99,7 @@ export class Raster{
       d=-pos.y/vy;depth=1/d;k=d*(cp-sp*up)
       px=pos.x+k*sy+d*cy*ac;pz=pos.z-k*cy+d*sy*ac
       fade=d*d/(d*d+11800);fine=w>900&&d<11
-      hi=.115+.64*Math.min(1,3/(.7+Math.abs(k)));lo=1-hi
+      hi=.07+.52*Math.min(1,3/(.7+Math.abs(k)));lo=1-hi
      }
      zbuf[ofs]=depth;
      if(Math.abs(px)>=gx||Math.abs(pz)>=gz){buf[ofs]=0xff99836c;continue}
@@ -108,7 +108,7 @@ export class Raster{
      const n=noise[((px*30)&511)+(((pz*30)&511)<<9)]&255;
      const light=(ao[(((px+gx)*ux)|0)+((((pz+gz)*uz)|0)<<10)]&255)/255;
      const puddle=(noise[((px*9.5+133)&511)+(((pz*9.5+261)&511)<<9)]&255)
-     const wet=Math.min(.88,Math.max(0,n*.55+puddle*.45-74)*.016)*(1+cs[x])*.51;
+     const wet=Math.min(.64,Math.max(0,n*.55+puddle*.45-74)*.012)*(1+cs[x])*.51;
      const reflect=sun[((595-80*vy|0)<<11)+u[x]];
      let exposure=1,heat=0;
      const xx=(px-ox)*16|0,zz=(pz-oz)*16|0;
@@ -121,10 +121,10 @@ export class Raster{
       }
      }
      const a=light*(1-fade)*exposure,shine=Math.max(0,1-Math.abs(u[x]-886)/290)*wet*Math.min(1,k*.18);
-     const haze=shine*72;
-     const cr=(((texel&255)*hi+(base&255)*lo)*.91+haze+(reflect&255)*wet*.53)*a+heat+fade*162;
-     const cg=((((texel>>8)&255)*hi+((base>>8)&255)*lo)*1.015+haze*.76+((reflect>>8)&255)*wet*.54)*a+heat*.427+fade*183;
-     const cb=((((texel>>16)&255)*hi+((base>>16)&255)*lo)*1.155+haze*.49+((reflect>>16)&255)*wet*.56)*a+heat*.099+fade*195;
+     const haze=shine*48;
+     const cr=(((texel&255)*hi+(base&255)*lo)*.97+haze+(reflect&255)*wet*.53)*a+heat+fade*162;
+     const cg=((((texel>>8)&255)*hi+((base>>8)&255)*lo)*1.065+haze*.76+((reflect>>8)&255)*wet*.54)*a+heat*.427+fade*183;
+     const cb=((((texel>>16)&255)*hi+((base>>16)&255)*lo)*1.14+haze*.49+((reflect>>16)&255)*wet*.56)*a+heat*.099+fade*195;
      buf[ofs]=0xff000000|Math.min(255,cr)|Math.min(255,cg)<<8|Math.min(255,cb)<<16
     }
    }
@@ -168,7 +168,7 @@ export class Raster{
   this.sx=mat.userData.hd?2047:mat.userData.long?1023:511;this.sy=mat.userData.hd?1023:511;this.shift=mat.userData.hd?11:mat.userData.long?10:9;
   if(baked){this.sx=this.sy=atlasSize-1;this.shift=atlasSize===2048?11:10}
   const forged=!!geo.userData.forge;
-  const metal=mat.metalness||0,rough=mat.roughness||.74,glass=mat.name==='glass'||mat.name==='airGlass',glint=mat.name==='lume'?1:mat.name==='unit'?.33:0;
+  const metal=mat.metalness||0,rough=mat.roughness||.74,glass=mat.name==='glass'||mat.name==='airGlass',glint=mat.name==='lume'?1:mat.name==='unit'?mat.emissiveIntensity:0;
   const red=mat.color.r,green=mat.color.g,blue=mat.color.b;
   const coating=mat.name==='coating'
   const mirror=(coating||mat.name==='visor')&&mat.userData.sky?pixels(mat.userData.sky,2048,768):null

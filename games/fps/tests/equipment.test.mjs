@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {Tape,action} from '../dist/tape.js?v=2.9.1'
-import {hull,launch,advanceRockets,trackArmor} from '../dist/armor.js?v=2.9.1'
-import {deathView} from '../dist/fallen.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {marksmen} from '../dist/loadout.js?v=2.10.0'
+import {Tape,action} from '../dist/tape.js?v=2.10.0'
+import {hull,launch,advanceRockets,trackArmor} from '../dist/armor.js?v=2.10.0'
+import {deathView} from '../dist/fallen.js?v=2.10.0'
 import {PerspectiveCamera} from '../dist/vendor/three.module.js'
 const step=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
-function match(kit=0,format=0){
- const log=[]
- const r=new Round({seed:73,kit,format},(k,e)=>log.push([k,e]))
- r.log=log;r.time=5;r.bot=()=>{};return r
+function match(id=0,format=0){
+ const log=[],side=marksmen.includes(id)
+ const r=new Round({seed:73,kit:side?0:id,secondary:side?id:3,format},(k,e)=>log.push([k,e]))
+ r.log=log;r.time=5;r.bot=()=>{}
+ if(side){r.select(1);step(r,20)}
+ assert.equal(r.activeKit,id)
+ return r
 }
 for(const id of [0,1,7,8]){
  const a=match(id),b=match(id),tape=new Tape(a.config)

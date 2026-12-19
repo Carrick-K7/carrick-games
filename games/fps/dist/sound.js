@@ -1,14 +1,14 @@
-import {inspectDuration} from './inspection.js?v=2.9.1'
-import {tricks} from './tricks.js?v=2.9.1'
-import {knifeTime} from './loadout.js?v=2.9.1'
-import {footstepAudibility} from './footsteps.js?v=2.9.1'
-import {media} from './resources.js?v=2.9.1'
-import {overhang} from './elevation.js?v=2.9.1'
-import {Score,scoreScene} from './score.js?v=2.9.1'
-import {roomAt,deckAt,halls} from './layout.js?v=2.9.1'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.9.1'
-import {loadPlan} from './handling.js?v=2.9.1'
-import {cues} from './cues.js?v=2.9.1'
+import {inspectDuration} from './inspection.js?v=2.10.0'
+import {tricks} from './tricks.js?v=2.10.0'
+import {knifeTime} from './loadout.js?v=2.10.0'
+import {footstepAudibility} from './footsteps.js?v=2.10.0'
+import {media} from './resources.js?v=2.10.0'
+import {overhang} from './elevation.js?v=2.10.0'
+import {Score,scoreScene} from './score.js?v=2.10.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.10.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.10.0'
+import {loadPlan} from './handling.js?v=2.10.0'
+import {cues} from './cues.js?v=2.10.0'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -37,10 +37,10 @@ export class AudioEngine{
   this.room=-2;this.strideTime=this.chipTime=this.pulseTime=this.passTime=-1;this.walk=0;this.last=-1;this.nextRotor=0;this.fieldTime=-1;this.nearTime=-1
   this.selfTime=-1;this.previousTail=null;this.side=1;this.lastId=-1;this.previousSelf=null
  }
- get suspended(){return this.ctx?.state==='suspended'&&!this.ctx.startRendering}
+ get suspended(){return (this.ctx?.state==='suspended'||this.ctx?.state==='interrupted')&&!this.ctx.startRendering}
  get now(){return this.ctx?.currentTime||0}
  preload(){
-  return this.bytes??=fetch(media('harbor.mp3')).then(r=>{
+  return this.bytes??=fetch(media('harbor.mp3'),{priority:'low'}).then(r=>{
    if(!r.ok)throw Error('Cannot load sound bank')
    return r.arrayBuffer()
   }).catch(()=>{this.bytes=null;return null})
@@ -53,8 +53,6 @@ export class AudioEngine{
    const c=this.ctx=context||new Factory({latencyHint:'interactive'})
    this.bank=bank
    if(this.suspended)this.unlock=c.resume().catch(()=>{})
-   this.ready=bank?Promise.resolve(bank):this.preload().then(b=>b?c.decodeAudioData(b):null)
-     .then(b=>this.bank=b).catch(()=>null)
    this.out=c.createGain()
    const limiter=c.createDynamicsCompressor()
    limiter.threshold.value=-5.5;limiter.knee.value=7;limiter.ratio.value=9
@@ -96,7 +94,14 @@ export class AudioEngine{
    const f=c.createBiquadFilter();f.frequency.value=335
    wind.connect(f);f.connect(this.ambience);this.ambience.connect(this.bus.world);wind.start()
    this.out.gain.value=this.cfg.mute?0:this.cfg.volume*.01
-   this.score=new Score(c,this.out,this.cfg,()=>this.onTrack?.())
+   this.score=new Score(c,this.out,this.cfg,()=>this.onTrack?.(),this.scene)
+   c.addEventListener?.('statechange',()=>this.onTrack?.())
+   this.ready=bank?Promise.resolve(bank):this.preload().then(async bytes=>{
+    // A failed background fetch must not leave the entire session silent.
+    if(!bytes){await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
+    return bytes?c.decodeAudioData(bytes):null
+   })
+     .then(b=>this.bank=b).catch(()=>null)
    this.level()
   }catch(e){this.ctx=null;console.warn('Audio output unavailable',e)}
  }
@@ -107,6 +112,7 @@ export class AudioEngine{
   this.score?.update()
  }
  music(mode){
+  this.scene=mode
   if(this.score&&mode!==this.score.scene)this.score.update(mode)
  }
  ambient(on){
@@ -373,6 +379,20 @@ export class AudioEngine{
   if(k==='switch'||k==='cancelHands'||k==='death'||k==='set'||k==='respawn'||k==='end'||k==='load')this.cancelHands()
   if(!this.ctx||this.cfg.mute||!this.cfg.volume||this.suspended)return
   const listener=r.watchingAlly,p=listener||r.p,t=this.now
+  if(k==='plantStart'||k==='defuseStart'){
+   if(e.a===p){
+    this.handVoice('cloth',.24,t,-.08)
+    this.handVoice('clasp',.19,t+.11,.08)
+   }
+   return
+  }
+  if(k==='transfer'||k==='bombPickup'){
+   if(k==='bombPickup'&&e.a!==p)return
+   this.voice('clasp',.22,t,.05)
+   this.note(554,554,.047,.09,.052)
+   if(k==='transfer')this.note(831,831,.04,.19,.17)
+   return
+  }
   if(k==='set'){
    const won=r.team===e.team
    this.score?.duck(t,.18,1.03)
@@ -540,6 +560,9 @@ export class AudioEngine{
   this.music(scoreScene(r))
   if(!this.ctx||r.p.hp<=0||this.cfg.mute)return
   const p=r.p,t=this.now
+  const beat=r.format===2&&r.operator===p?Math.floor(clamp((r.channel/(r.sent?7:4)-.16)/.68)*8+.5):0
+  if(beat&&beat!==this.deviceBeat)this.note(r.sent?753:595,r.sent?742:604,.028,.047)
+  this.deviceBeat=beat
   this.bridgeHeight=overhang(r.eyeX,r.eyeZ,p.y)
   const area=this.bridgeHeight<Infinity?4:roomAt(r.eyeX,r.eyeZ)
   if(area!==this.room){

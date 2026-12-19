@@ -1,18 +1,20 @@
-import {support,sightName} from './attachments.js?v=2.9.1'
-import {badges} from './ui.js?v=2.9.1'
+import {roofs,roofAt} from './roofs.js?v=2.10.0'
+import {armorHP} from './armor.js?v=2.10.0'
+import {support,sightName} from './attachments.js?v=2.10.0'
+import {badges} from './ui.js?v=2.10.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.9.1'
-import {spans,spanAt,overhang} from './elevation.js?v=2.9.1'
-import {coast,sectorName,tracks} from './harbour.js?v=2.9.1'
-import {Confirmation,sourceName,contact} from './confirmation.js?v=2.9.1'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.9.1'
-import {roomAt,deckAt} from './layout.js?v=2.9.1'
-import {clamp,zones,dist,clear} from './world.js?v=2.9.1';
+import {formats,stations,sideName} from './matches.js?v=2.10.0'
+import {spans,spanAt,overhang} from './elevation.js?v=2.10.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.10.0'
+import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.10.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.10.0'
+import {roomAt,deckAt} from './layout.js?v=2.10.0'
+import {clamp,zones,dist,clear} from './world.js?v=2.10.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -100,6 +102,17 @@ function floorPlans(c,r,x,y,w,h){
  }
 }
 function interiorMap(c,r,ox,oz,scale,full){
+ for(const roof of roofs){
+  if(!full&&dist(r.p,roof)>85)continue
+  const active=roofAt(r.p.x,r.p.z)===roof
+  fill(c,ox+(roof.x-roof.w/2)*scale,oz+(roof.z-roof.d/2)*scale,roof.w*scale,roof.d*scale,active?'#bedeee95':'#b5d6f52b')
+  for(const f of roof.flights){
+   const a=f.point(0),b=f.point(12)
+   const x=ox+a.x*scale,z=oz+a.z*scale,end=oz+b.z*scale
+   line(c,x,z,x,end,'#ffc344b8',Math.max(3,f.w*scale))
+   for(const sign of [-1,1])line(c,x+sign*2,end-3*f.s,x,end,'#fff4ce',1.45)
+  }
+ }
  for(const g of galleries){
   const active=r.p&&galleryAt(r.p.x,r.p.z)===g
   if(!full&&!active&&dist(r.p,g.room)>62)continue
@@ -185,14 +198,44 @@ export function chart(c,r,x,y,w,h,full=true){
  if(r.units){
   for(const a of r.units)if(a.i&&a.hp>0&&a.team===r.team){
    const tx=ox+a.x*scale,tz=oz+a.z*scale;
-   circle(c,tx,tz,full?3.4:2.65,green);circle(c,tx,tz,full?3.5:2.85,'#122d22',.8)
+   if(a===r.carrier)circle(c,tx,tz,6,gold,2)
+   circle(c,tx,tz,full?3.4:2.65,a===r.carrier?gold:green);circle(c,tx,tz,full?3.5:2.85,'#122d22',.8)
   }
+  if(r.dropped&&r.attack===r.team)caseIcon(c,ox+r.dropped.x*scale,oz+r.dropped.z*scale,.68)
   c.save();c.translate(ox+p.x*scale,oz+p.z*scale);c.rotate(p.yaw);
   c.beginPath();c.moveTo(0,0);c.arc(0,0,full?25:42,-2.35,-.79);c.fillStyle='#ffffff33';c.fill();
-  c.beginPath();c.moveTo(0,-10);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.strokeStyle='#071422';c.lineWidth=2;c.stroke();c.fillStyle='white';c.fill();
+  c.beginPath();c.moveTo(0,-10);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.strokeStyle='#071422';c.lineWidth=2;c.stroke();c.fillStyle=p===r.carrier?gold:white;c.fill();
   c.restore()
  }
  c.restore();c.strokeStyle='#cfecff6e';c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1);label(c,'N',x+13,y+14,15,white,'center','Barlow')
+}
+function caseIcon(c,x,y,scale){
+ c.save();c.translate(x,y);c.scale(scale,scale)
+ fill(c,-12,-8,24,17,'#0b1822');fill(c,-10,-6,20,13,gold)
+ fill(c,-6,-9,12,3,gold);fill(c,-5,-6,2,13,dark);fill(c,3,-6,2,13,dark)
+ c.restore()
+}
+function demolitionStatus(c,r,x){
+ const atk=r.attack===r.team,own=r.operator?.team===r.team
+ const duration=r.sent?7:4
+ const holding=r.carrier===r.p
+ const stopped=r.contest&&!!(r.sent||atk)
+ const active=own&&r.focus
+ let text
+ if(stopped)text='区域争夺中'
+ else if(active)text=r.focus.id+' 区  ·  '+(r.sent?'正在拆除':'正在安装')+'   '+(duration-r.channel).toFixed(1)+' s'
+ else if(r.sent)text=r.station.id+' 区已安装  ·  '+(atk?'保护炸弹':'前往拆除')
+ else if(!atk)text='防守 A 和 B 区'
+ else if(r.dropped)text='炸弹掉落  ·  靠近拾取'
+ else if(holding)text='你携带炸弹  ·  前往 A 或 B 区'
+ else text='护送  '+(r.carrier?.name||'持包队友')
+ const width=Math.max(130,text.length*15+30)
+ fill(c,x-width/2,86,width,30,'#05141ed3')
+ label(c,text,x,101,15,active&&r.sent?blue:holding||r.sent||r.dropped&&atk?gold:white)
+ if(r.channel&&(active||stopped&&r.focus&&(r.sent?!atk:atk))){
+  fill(c,x-width/2,116,width,3,dark)
+  fill(c,x-width/2,116,width*clamp(r.channel/duration),3,r.sent?blue:gold)
+ }
 }
 export function drawSight(c,x,y,w,h,r){
  const g=r.visualGun
@@ -311,29 +354,46 @@ function glass(c,x,y,w,h,r){
  }
  c.restore()
 }
+// The simulation owns healing. The pulse follows missing health, so it
+// clears on recovery, pauses with the match and never changes camera motion.
+function woundEdges(c,w,h,r){
+ const p=r.p,loss=clamp(1-p.hp/100)
+ if(!loss||p.ride)return
+ const age=Math.max(0,r.time-p.lastDamage),flash=clamp(1-age/.48)**2
+ const breath=.85-.15*Math.cos(age*3.5)
+ const wound=r.format===2?0:loss*(.19+.52*loss)*breath
+ const alpha=wound+(1-wound)*flash*.64
+ if(alpha<.002)return
+ c.save();c.globalAlpha*=alpha
+ c.translate(w/2,h/2);c.scale(w/2,h/2)
+ const edge=c.createRadialGradient(0,0,.55,0,0,1.42)
+ edge.addColorStop(0,'#790e0c00');edge.addColorStop(.29,'#a41b1115')
+ edge.addColorStop(.52,'#ce241778');edge.addColorStop(.76,'#961008d4')
+ edge.addColorStop(1,'#51060a')
+ fill(c,-1,-1,2,2,edge);c.restore()
+}
 export class Interface{
  constructor(canvas,touch){
   this.canvas=canvas;this.c=canvas.getContext('2d');this.touch=touch;this.reset()
  }
  reset(){
-  this.killfeed=[];this.msg=[];this.arc=[];this.confirmation=new Confirmation();this.hit=0;this.prompt=0;this.text='';this.map=false;this.scores=false
+  this.killfeed=[];this.msg=[];this.damage=new DamageIndicator();this.confirmation=new Confirmation();this.prompt=0;this.text='';this.map=false;this.scores=false
  }
  event(k,e,r){
   const t=r.time;
-  if(k==='death')this.confirmation.reset()
+  if(k==='death'||k==='respawn'){this.confirmation.reset();this.damage.reset()}
   if(k==='kill'){
    if(e.a===r.p&&e.v!==r.p&&r.p.hp>0)this.confirmation.register(t,e)
    this.killfeed.unshift({t,v:e.v,a:e.a,head:e.head,source:e.source});this.killfeed.length=Math.min(4,this.killfeed.length)
   }else if(k==='hit'){
-   this.hitDuration=e.head?.218:.185;this.hit=e.kill?0:t+this.hitDuration;this.precise=e.head
+   this.confirmation.hit(t,e)
   }else if(k==='control'){
    this.msg.push({t:t+2.65,txt:e.id+'  '+e.label+'  ·  '+(e.neutral?'已转为中立':e.team===r.team?'我方占领':'对方占领')})
    if(this.msg.length>2)this.msg.shift()
   }else if(k==='vehicleHit'){
    this.msg.push({t:t+1.35,txt:e.destroyed?'装甲车已摧毁':'装甲受损'})
-  }else if(k==='hurt')this.arc.push({t:t+1,angle:Math.atan2(e.a.x-r.p.x,r.p.z-e.a.z)});
+  }else if(k==='hurt')this.damage.register(t,r.p,e.a)
   else if(k==='zone'||k==='respawn'){
-   if(k==='respawn')this.confirmation.reset()
    this.msg.push({t:t+2.8,txt:k==='zone'?(r.team?'防线后撤  ·  守住 ':'突破成功  ·  进攻 ')+r.zone.id+'  '+r.zone.label:'重新部署  ·  '+r.gun.name});if(this.msg.length>3)this.msg.shift()
   }
  }
@@ -350,7 +410,8 @@ export class Interface{
   let fog=c.createRadialGradient(x,y,Math.min(w,h)*.27,x,y,Math.hypot(x,y));
   fog.addColorStop(0,'#03132100');fog.addColorStop(.75,'#03121e0b');fog.addColorStop(1,'#01091361');c.fillStyle=fog;c.fillRect(0,0,w,h);
   if(!alive&&r.downBody&&!r.ready)return
-  if(alive)drawSight(c,x,y,w,h,r)
+  const operating=r.format===2&&p===r.operator
+  if(alive&&!operating)drawSight(c,x,y,w,h,r)
   if(alive){
    // Nearest visible marker wins when silhouettes overlap in a scope.
    const marked=[]
@@ -367,13 +428,15 @@ export class Interface{
     if(marked.some(m=>Math.abs(m.x-px)<(compact?28:19)&&Math.abs(m.y-labelY)<(compact?49:18)))continue
     if(compact&&scope&&marked.some(m=>m.compact&&Math.abs(m.x-px)<23))continue
     marked.push({x:px,y:labelY,compact})
-    c.lineWidth=1.8;c.beginPath();c.moveTo(px-len,labelY-4);c.lineTo(px,labelY+1);c.lineTo(px+len,labelY-4);c.strokeStyle='#0b2323';c.lineWidth=4.4;c.stroke();c.strokeStyle=green;c.lineWidth=2.7;c.stroke();
+    c.lineWidth=1.8;c.beginPath();c.moveTo(px-len,labelY-4);c.lineTo(px,labelY+1);c.lineTo(px+len,labelY-4);c.strokeStyle='#0b2323';c.lineWidth=4.4;c.stroke();c.strokeStyle=a===r.carrier?gold:green;c.lineWidth=2.7;c.stroke();
     if(!compact&&d<14&&r.ads<.5)hud(a.name,px,py-16,13,green)
    }
    const objectiveLabels=[]
-   for(const target of (r.format?points(r):[q])){
-   const q=target
-   let d=dist(p,q),[u,v,on]=view.project(q.x,4.6+deckAt(q.x,q.z),q.z);
+   const objectives=r.format?points(r):[q]
+   const recover=r.dropped&&r.attack===r.team
+   for(const q of (recover?[r.dropped,...objectives]:objectives)){
+   const dropped=q===r.dropped
+   let d=dist(p,q),[u,v,on]=view.project(q.x,dropped?q.y+1.2:4.6+deckAt(q.x,q.z),q.z);
    let px=u/scale,py=v/scale;
    const inside=d<q.r,off=!on||px<42||px>w-42;
    if(!inside&&r.ads<.7){
@@ -383,6 +446,8 @@ export class Interface{
     px=clamp(px,47,w-47);py=clamp(py,153,h-165);
     if(Math.abs(px-x)<68&&py>y-102&&py<y+104)py=y-105
     for(const offset of [0,69,-69,138,-138]){
+     if(Math.abs(px-x)<68&&Math.abs(py+offset-y)<104)continue
+     if(this.damage.overlaps(px-x,py+offset-y+12,t,p.yaw))continue
      if(py+offset>105&&py+offset<h-88&&!objectiveLabels.some(m=>Math.abs(px-m.px)<54&&Math.abs(py+offset-m.py)<64)){
       py+=offset;break
      }
@@ -390,8 +455,9 @@ export class Interface{
     objectiveLabels.push({px,py})
     c.globalAlpha=.91*clamp(1-r.ads*1.55);
     if(q.contested)circle(c,px,py,19,gold,1.6)
-    tag(c,px,py,q.id,r.format===3?pointColor(q,r):r.format?gold:r.team?blue:red,r.format===3?21:25,q.owner!==-1);
-    hud(Math.round(d)+' m',px,py+32,14);c.globalAlpha=1
+    if(dropped)caseIcon(c,px,py,1.15)
+    else tag(c,px,py,q.id,r.format===3?pointColor(q,r):r.format?gold:r.team?blue:red,r.format===3?21:25,q.owner!==-1);
+    hud((dropped&&Math.abs(q.y-p.y)>2?(q.y>p.y?'↑ ':'↓ '):'')+Math.round(d)+' m',px,py+32,14);c.globalAlpha=1
    }
    }
    if(p.ride){
@@ -399,19 +465,13 @@ export class Interface{
     circle(c,x,y,13,green,1.3);
     hud(Math.abs(r.vehicle.v*3.6).toFixed()+' km/h',x-123,y+68,17,green)
    }
-   if(t<this.hit&&t-this.confirmation.killAt>.205)contact(c,x,y,1-(this.hit-t)/this.hitDuration,this.precise)
    if(p.ride||r.ads<.32&&!r.cycling&&r.vehicle.hp>0&&dist(r.vehicle,p)<5.6){
     let str=p.ride?'V   离开装甲车':'V   驾驶装甲车';
     if(this.touch)str=p.ride?'点按载具键下车':'点按载具键上车';
     fill(c,x-86,h-148,172,32,'#091720b9');hud(str,x,h-132,15)
    }
-   this.arc=this.arc.filter(a=>a.t>t);
-   for(const a of this.arc){
-    const angle=a.angle-p.yaw-PI/2;
-    c.beginPath();c.arc(x,y,112,angle-.34,angle+.34);c.lineWidth=5;c.strokeStyle='rgba(255,68,27,'+clamp((a.t-t)*1.6)+')';c.stroke()
-   }
-   const hurt=Math.max(clamp((38-p.hp)/38)*.72,clamp(1-(t-p.lastDamage)*2.3));
-   if(hurt>0){let vignette=c.createRadialGradient(x,y,Math.min(w,h)*.2,x,y,Math.hypot(x,y));vignette.addColorStop(0,'#51050700');vignette.addColorStop(1,'rgba(174,22,4,'+hurt+')');c.fillStyle=vignette;c.fillRect(0,0,w,h)}
+   this.damage.draw(c,x,y,t,p.yaw)
+   woundEdges(c,w,h,r)
   }
   if(alive)this.confirmation.draw(c,x,y,t)
   // Sector status and local bearings
@@ -453,13 +513,7 @@ export class Interface{
      for(const sign of [-1,1])fill(c,x+sign*98-28,112,56,1,ink)
      hud(result,x,112,24,ink)
      hud(reason,x,140,14,white)
-    }else{
-    const label=r.contest?'双方争夺中':r.focus?r.focus.id+(r.sent?' 区回收中':' 区传输中'):r.sent?r.station.id+' 区正在发送':r.attack===r.team?'占据 A 或 B 区启动信号':'保护 A 和 B 区'
-    const labelWidth=Math.max(122,label.length*16+32)
-    fill(c,x-labelWidth/2,86,labelWidth,29,'#05141ed3')
-    hud(label,x,101,15,r.sent?gold:white)
-    }
-    if(r.channel){fill(c,x-94,77,188,4,'#1a2c38');fill(c,x-94,77,188*r.channel/(r.sent?7:4),4,gold)}
+    }else demolitionStatus(c,r,x)
    }
   }else{
   const dir=r.team?'防守':'进攻',left=r.tickets,slot=.36*width;
@@ -476,7 +530,7 @@ export class Interface{
    hud((ad>0?'正在占领':ad<0?'正在防守':'双方争夺')+'   '+Math.round(r.progress*100)+'%',x,107,16,ad>0?attackColor:ad<0?defColor:white)
   }
   }
-  if(w>800&&!this.touch){
+  if(w>800&&!this.touch&&!operating){
    let deg=(p.yaw*180/PI%360+360)%360;
    for(let i=Math.floor(deg/5)-9;i<deg/5+10;i++){
     let a=(i*5+360)%360,px=x+(i*5-deg)*3.65;
@@ -488,9 +542,9 @@ export class Interface{
   const side=30,base=h-31,mini=this.touch?106:w<770?130:180;
   if(alive&&!this.touch)chart(c,r,side,base-mini,mini,mini,false);
   if(alive&&!this.touch){
-   const room=roomAt(p.x,p.z)
+   const room=roomAt(p.x,p.z),roof=roofAt(p.x,p.z)
    const floor=galleries[room],storey=floor?(flightAt(floor,p.x,p.z)?' · 楼梯':p.y>=upperLevel-.25?' · 2F':' · 1F'):''
-   const local=room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
+   const local=roof?(p.y>=roof.h-.1?roof.name:roof.name.slice(0,2)+' · 外梯'):room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
    const head=base-mini-32
    fill(c,side,head,mini,32,'#071a26e3')
    fill(c,side,head,3,32,gold)
@@ -498,69 +552,77 @@ export class Interface{
    c.strokeStyle='#c6d6dc87';c.lineWidth=1;c.strokeRect(side+mini-28.5,head+7.5,19,17)
    hud('M',side+mini-19,head+16,13,white)
   }
-  const leanText=Math.abs(p.lean)>.17?(p.lean<0?'左侧头':'右侧头'):''
-  const pose=p.slideTime?'滑铲':p.flat?(p.moving>.3?'匍匐':'卧姿'):p.duck>.64?'蹲姿':''
-  if(alive&&!p.ride&&(pose||leanText)){
-   const status=[pose,leanText,p.flat&&!this.touch?'Z 起身':''].filter(Boolean).join('  ·  ')
-   const len=28+status.length*13,py=this.touch?(w<735?286:155):base-174
-   fill(c,w-side-len,py-13,len,26,'#03111ca3');hud(status,w-side-len/2,py,14,white)
-  }
   if(alive){
-  const hx=w-side,hy=this.touch?(w<735?258:143):base,ts=this.touch?.79:1;
-  c.save();c.translate(hx,hy);c.scale(ts,ts);
-  if(!this.touch&&!p.ride){
-   if(!r.format){
-    fill(c,-305,-157,61,29,r.launcher?gold:'#071926cb')
-    hud('5  RPG',-275,-142,13,r.launcher?'#0e1c26':r.rounds?white:gray)
+   const meter=p.ride||r.format===2,extra=meter?26:0
+   const ts=this.touch?.79:1,hy=this.touch?(w<735?258:143):base
+   c.save();c.translate(w-side,hy);c.scale(ts,ts);c.translate(0,-extra)
+   const lean=Math.abs(p.lean)>.17?(p.lean<0?'左侧头':'右侧头'):''
+   const pose=p.slideTime?'滑铲':p.flat?(p.moving>.3?'匍匐':'卧姿'):p.duck>.64?'蹲姿':''
+   if(!p.ride&&(pose||lean)){
+    const status=[pose,lean,p.flat&&!this.touch?'Ctrl 起身':''].filter(Boolean).join('  ·  ')
+    c.font='700 14px '+font
+    const len=Math.ceil(c.measureText(status).width)+24,py=this.touch?extra+16:-118
+    fill(c,-len,py-12,len,24,'#03111ca3');hud(status,-len/2,py,14,white)
    }
-   for(let i=0;i<4;i++){
-    const active=!r.launcher&&r.number===i+1,xx=-242+i*61
-    fill(c,xx,-157,59,29,active?'#ffcb52f2':'#071926cb')
-    const tint=active?'#0e1c26':'#d7e2e8'
-    hud(String(i+1),xx+9,-142,14,tint,'center','Barlow')
-    itemGlyph(c,r.items[r.slotOrder[i]],xx+16,-150,.17,tint)
+   if(!this.touch&&!p.ride&&!operating){
+    const count=r.slotOrder.length,step=228/(count+(r.format?0:1))
+    for(let i=0;i<count;i++){
+     const active=!r.launcher&&r.number===i+1,left=-228+i*step
+     const tint=active?gold:'#d7e2e8'
+     fill(c,left,-102,step-1,25,active?'#152637ec':'#071926b9')
+     if(active)fill(c,left,-79,step-1,2,gold)
+     hud(String(i+1),left+10,-90,14,tint,'center','Barlow')
+     itemGlyph(c,r.items[r.slotOrder[i]],left+step/2-11,-97,.16,tint)
+    }
+    if(!r.format){
+     fill(c,-step,-102,step,25,r.launcher?'#152637ec':'#071926b9')
+     if(r.launcher)fill(c,-step,-79,step,2,gold)
+     hud('5  RPG',-step/2,-90,13,r.launcher?gold:r.rounds?white:gray,'center','Barlow')
+    }
    }
-  }
-  const plate=c.createLinearGradient(-242,0,0,0)
-  plate.addColorStop(0,'#06172245');plate.addColorStop(.2,'#071926b9');plate.addColorStop(1,'#06141fda')
-  fill(c,-242,-124,242,124,plate)
-  fill(c,-4,-124,4,31,gold)
-  hud(r.gun.name,-222,-108,19,white,'left','Barlow')
-  const status=support(r)>.9?'脚架展开':r.gun.mask?sightName(r.gun)+(r.gun.laser?(r.laserOn?' · L 开':' · L 关'):''):r.gun.type
-  hud(p.ride?'车载炮':status,-16,-108,14,r.laserOn?green:'#d2e0e6','right')
-  line(c,-222,-92,-15,-92,'#b8ddfc60')
-  if(r.launcher){
-   const waiting=r.rpgReady-t
-   hud(String(r.rounds).padStart(2,'0'),-222,-59,46,r.rounds?white:gold,'left','Barlow')
-   hud(!r.rounds?'已用尽':waiting>0?'装填 '+waiting.toFixed(1)+' s':'火箭弹',-159,-57,14,gold,'left')
-  }else if(r.gun.melee){
-   itemGlyph(c,r.activeKit,-225,-77,.37,white)
-   hud(this.touch?'检视':'F 检视',-131,-58,13,'#cedde6','left')
-  }else{
-  const supply=r.supply[r.mag],low=supply<=r.gun.mag*.22
-  hud(String(supply).padStart(2,'0'),-223,-59,51,low?gold:white,'left','Barlow')
-  const offset=supply>=100?-142:-161
-  if(r.canSelectFire)hud((this.touch?'':'B  ')+(r.isSingle?'单发':'连发'),offset,-78,12,r.isSingle?gold:'#c5d4db','left')
-  hud('/ '+(p.ride?'∞':r.reserve[r.mag]),offset,-52,23,'#c5d4db','left','Barlow')
-  }
-  if(p.ride){
-   const warning=r.units.some(a=>a.tracking>.34&&a.hp>0)
-   hud(warning?'RPG 瞄准中':'装甲',-16,-54,17,warning?red:blue,'right')
-  }
-  else if(r.launcher)hud(this.touch?'收起':'5 收起',-16,-54,14,gray,'right')
-  else{
-   c.strokeStyle='#c6d6dc90';c.strokeRect(-75,-66,22,22)
-   hud('G',-64,-54,14,white)
-   hud('× '+r.frags,-15,-54,18,r.frags?white:gray,'right')
-  }
-  const hp=clamp((p.ride?r.vehicle.hp/3.3:p.hp)/100)*100,health=hp<35?red:white
-  fill(c,-222,-21,14,4,health);fill(c,-217,-26,4,14,health)
-  for(let i=0;i<5;i++){
-   const start=-199+28*i
-   fill(c,start,-22,26,6,'#c5d1d84d');fill(c,start,-22,26*clamp(hp/20-i),6,health)
-  }
-  hud(String(Math.ceil(hp)),-15,-19,22,health,'right','Barlow')
-  c.restore();
+   const plate=c.createLinearGradient(-228,0,0,0)
+   plate.addColorStop(0,'#07182496');plate.addColorStop(1,'#071623dd')
+   if(operating)fill(c,-228,0,228,extra,plate)
+   else{
+    fill(c,-228,-76,228,76+extra,plate)
+    hud(r.gun.name,-213,-59,18,white,'left','Barlow,'+font)
+    const status=support(r)>.9?'脚架展开':r.gun.mask?sightName(r.gun)+(r.gun.laser?(r.laserOn?' · L 开':' · L 关'):''):r.gun.type
+    hud(p.ride?'车载炮':status,-14,-59,13,r.laserOn?green:'#c7d6df','right')
+    if(r.launcher){
+     const waiting=r.rpgReady-t
+     hud(String(r.rounds).padStart(2,'0'),-214,-27,41,r.rounds?white:gold,'left','Barlow')
+     hud(!r.rounds?'已用尽':waiting>0?'装填 '+waiting.toFixed(1)+' s':'火箭弹',-164,-25,14,gold,'left')
+    }else if(r.gun.melee){
+     itemGlyph(c,r.activeKit,-216,-41,.32,white)
+     hud(this.touch?'检视':'F 检视',-135,-25,13,'#cedde6','left')
+    }else{
+     const supply=r.supply[r.mag],low=supply<=r.gun.mag*.22
+     hud(String(supply).padStart(2,'0'),-214,-27,44,low?gold:white,'left','Barlow')
+     const offset=supply>=100?-148:-165
+     if(r.canSelectFire)hud((this.touch?'':'B  ')+(r.isSingle?'单发':'连发'),offset,-38,12,r.isSingle?gold:'#c5d4db','left')
+     hud('/ '+(p.ride?'∞':r.reserve[r.mag]),offset,-19,21,'#c5d4db','left','Barlow')
+    }
+    if(p.ride){
+     if(r.units.some(a=>a.tracking>.34&&a.hp>0))hud('RPG 瞄准中',-14,-26,15,red,'right')
+    }else if(r.launcher)hud(this.touch?'收起':'5 收起',-14,-26,14,gray,'right')
+    else{
+     if(!this.touch)hud('G',-76,-25,14,'#c5d4db','center','Barlow')
+     itemGlyph(c,'frag',-83,-35,.23,white)
+     hud('× '+r.frags,-14,-25,17,r.frags?white:gray,'right')
+    }
+   }
+   if(meter){
+    const hp=clamp(p.ride?r.vehicle.hp/armorHP:p.hp/100),tint=hp<.35?red:p.ride?blue:white
+    if(p.ride)hud('装甲',-213,10,13,tint,'left')
+    else{fill(c,-213,8,12,4,tint);fill(c,-209,4,4,12,tint)}
+    const start=p.ride?-179:-192
+    for(let i=0;i<5;i++){
+     const x=start+i*25
+     fill(c,x,7,23,6,'#c5d1d84d');fill(c,x,7,23*clamp(hp*5-i),6,tint)
+    }
+    hud(String(Math.ceil(p.ride?hp*100:p.hp)),-14,10,20,tint,'right','Barlow')
+   }
+   c.restore()
   }
   this.killfeed=this.killfeed.filter(k=>t-k.t<4.5);
   if(w>900&&!this.touch)this.killfeed.forEach((k,i)=>{
@@ -577,7 +639,7 @@ export class Interface{
   if(!cfg.fps&&!r.replaying&&!this.touch&&t<4.5&&r.ads<.2&&w>910){
    c.globalAlpha=clamp(4.5-t);fill(c,26,54,219,93,'#04141cbb');fill(c,26,54,3,93,gold)
    hud('WASD  移动     Shift  冲刺',39,75,14,white,'left')
-   hud('C  蹲 / 滑铲     Z / X  卧倒',39,100,14,white,'left')
+   hud('C  蹲 / 滑铲     Ctrl  卧倒',39,100,14,white,'left')
    hud('Q / E  侧头      H  操作',39,125,14,white,'left');c.globalAlpha=1
   }
   if(!alive){

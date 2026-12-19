@@ -33,7 +33,7 @@ async function main(){
  for(let f=0;f<216;f++){
   const start=performance.now()
   for(let n=0;n<4;n++){
-   r.update(1/60,{KeyW:tick<184,ShiftLeft:tick<94,KeyC:tick===64,KeyE:tick>128&&tick<184,KeyZ:tick===205})
+   r.update(1/60,{KeyW:tick<184,ShiftLeft:tick<94,KeyC:tick===64,KeyE:tick>128&&tick<184,ControlLeft:tick===205})
    tick++
   }
   v.draw(r,1/15);hud.draw(r,v,1000/15,cfg)

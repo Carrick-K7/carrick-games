@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {chart} from '../dist/hud.js?v=2.9.1'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {firstContact} from '../dist/body.js?v=2.9.1'
-import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.9.1'
-import {cues} from '../dist/cues.js?v=2.9.1'
-import {stations} from '../dist/matches.js?v=2.9.1'
-import {primaries,sidearms} from '../dist/world.js?v=2.9.1'
+import {chart} from '../dist/hud.js?v=2.10.0'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {firstContact} from '../dist/body.js?v=2.10.0'
+import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.10.0'
+import {cues} from '../dist/cues.js?v=2.10.0'
+import {stations} from '../dist/matches.js?v=2.10.0'
+import {longarms,secondaries} from '../dist/loadout.js?v=2.10.0'
 const labels=(format,full=true,station=null)=>{
  const printed=[]
  const c=new Proxy({fillText:(s,x,y)=>printed.push({s,x,y})},{get:(a,k)=>a[k]??(()=>{})})
@@ -24,9 +24,10 @@ assert.deepEqual(labels(3).filter(d=>d.s.length>=4).map(d=>d.s),['西侧维修�
 assert.equal(tags(labels(2,true,stations[1])),'B')
 const map=labels(2),x=s=>map.find(q=>q.s===s).x
 assert(x('西闸')<x('A')&&x('B')<x('东坡'))
-for(const kit of primaries)for(const sidearm of sidearms){
- const r=new Round({seed:429,format:1,kit,sidearm})
- assert.equal(r.kit,kit);assert.equal(r.sidearm,sidearm)
+for(const kit of longarms)for(const secondary of secondaries){
+ const r=new Round({seed:429,format:1,kit,secondary})
+ assert.equal(r.kit,kit);assert.equal(r.secondary,secondary)
+ assert.deepEqual(r.items,[kit,secondary,10]);assert.equal(r.activeKit,kit)
  const team=r.units.slice(1)
  assert.equal(new Set(team.map(b=>b.profile.style)).size,4)
  const snapshot=team.map(b=>({...b.profile}))
@@ -72,4 +73,4 @@ const m=new Round({seed:201},(k,e)=>{if(k==='stride'&&!e.a.i)events.push(e.kind)
 m.units=[m.p];m.boxes=[]
 for(let i=0;i<65;i++)m.update(1/60,{KeyW:true})
 assert(events.length>=2&&events[0].endsWith('-L')&&events[1].endsWith('-R'))
-console.log('Mode-specific maps, 14 freely paired presets, persistent AI profiles, occlusion, 24 verified takes and placement rhythm passed.')
+console.log('Mode-specific maps, 20 freely paired presets, persistent AI profiles, occlusion, 24 verified takes and placement rhythm passed.')

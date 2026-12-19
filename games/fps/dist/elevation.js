@@ -37,6 +37,19 @@ export function onEdges(a,fn){
   for(const v of [-1,1])fn(side,v*(a.flat-1.78),.47,2.56,v===s?.94:.58)
  }
 }
+// The two quay levels share a covered dispatch dock. The refinery crossing
+// is a manifold deck fed by the pipes spanning the tank farm.
+export const facilities=[
+ {kind:'canopy',x:14.4,z:43,w:15.2,d:13.6,h:.64,y:9},
+ {kind:'booth',x:21.7,z:43,w:2.2,d:8,h:5.4,y:0}
+]
+for(const s of [-1,1])for(const k of [-1,1]){
+ const x=s<0?7.52:21.23
+ facilities.push({kind:'column',x,z:43+k*6.1,w:.54,d:.54,h:9,y:0})
+ facilities.push({kind:'manifold',x:-53+s*3.65,z:-111+k*2.7,w:1.45,d:1.84,h:1.42,y:4.4})
+ facilities.push({kind:'riser',x:-53+s*3.65,z:-111+k*2.7,w:.53,d:.53,h:1.63,y:5.82})
+ facilities.push({kind:'feed',x:-53+s*3.65,z:-111+k*4.35,w:.53,d:3.3,h:.53,y:7.185})
+}
 export function raise(boxes,put){
  // Only the original ground props in the footprint are replaced. Architecture stays.
  const movable=new Set(['crate','drum','car','container','panel','block'])
@@ -60,4 +73,5 @@ export function raise(boxes,put){
   }
   onEdges(a,(u,v,width,length,height)=>solid('parapet',u,v,width,length,height,h))
  }
+ for(const b of facilities)put(b.kind==='canopy'?'ceiling':'plant',b.x,b.z,b.w,b.d,b.h,0,b.y)
 }

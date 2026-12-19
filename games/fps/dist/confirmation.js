@@ -1,72 +1,117 @@
-import {clamp,kits} from './world.js?v=2.9.1'
+import {clamp,kits} from './world.js?v=2.10.0'
 export const sourceName=id=>kits[id]?.name??(id==='frag'?'手雷':id==='rpg'?'RPG-7':'')
-export const confirmationDuration=.64
-const ease=x=>x*x*(3-2*x)
+export const confirmationDuration=.35
+const easeOut=u=>1-(1-clamp(u))**3
 
+// Draw four tapered facets with an open centre. The two upper cuts extend
+// on a headshot so its silhouette stays distinct without relying on colour.
+function mark(c,x,y,gap,end,alpha,head,kill,flash){
+ c.save();c.translate(x,y);c.globalAlpha*=alpha
+ const width=kill?3.75:2.18,half=width/2
+ const inner=gap*Math.SQRT2,outer=end*Math.SQRT2
+ const base=head?'#ffce59':'#f8fcff'
+ const face=c.createRadialGradient(0,0,inner,0,0,outer+(head?5:0))
+ face.addColorStop(0,head?'#fff0af':'#ffffff')
+ face.addColorStop(kill?.19:.48,base)
+ face.addColorStop(kill?.23:.8,kill?'#ff6842':head?'#ffc440':'#e5f7ff')
+ face.addColorStop(1,kill?'#ef3824':head?'#ffad33':'#b5d6e9')
+ c.beginPath()
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  const length=outer+(head&&sy<0?5:0)
+  const edge=length-(kill?4+flash*2:0)
+  const line=(u,v)=>c.lineTo(sx*(u+v)*Math.SQRT1_2,sy*(u-v)*Math.SQRT1_2)
+  c.moveTo(sx*(inner-half)*Math.SQRT1_2,sy*(inner+half)*Math.SQRT1_2)
+  line(edge+half,-half*.61);line(edge-half,half*.61);line(inner,half);c.closePath()
+  if(kill){
+   const from=edge+1.8+flash*1.8
+   c.moveTo(sx*(from+half*.39)*Math.SQRT1_2,sy*(from+half*1.61)*Math.SQRT1_2)
+   line(length+half+flash*3,-half*.47);line(length-half+flash*3,half*.47)
+   line(from-half,half*.61);c.closePath()
+  }
+ }
+ c.lineJoin='round';c.lineWidth=1.9;c.strokeStyle='#08121dd9';c.stroke()
+ c.fillStyle=face;c.fill()
+ if(kill&&flash>.02){
+  c.globalAlpha*=flash*.75;c.fillStyle=head?'#fff1b1':'#ffe5cb'
+  c.fill()
+ }
+ c.restore()
+}
 export function contact(c,x,y,u,head){
  if(u<0||u>=1)return
- c.save();c.translate(x,y);c.rotate(Math.PI*.25)
- c.globalAlpha*=clamp((1-u)*1.75)
- c.fillStyle=head?'#fff1d3':'#fcfefa'
- c.shadowColor='#091118';c.shadowBlur=2.3;c.shadowOffsetY=.8
- const a=7+2*ease(u)
- c.beginPath()
- for(let i=0;i<4;i++){
-  c.moveTo(a,-1.24);c.lineTo(a+7.5,-.6);c.lineTo(a+7.5,.6);c.lineTo(a,1.24);c.closePath()
-  c.rotate(Math.PI/2)
- }
- c.fill();c.restore()
+ const snap=easeOut(u*3.1)
+ mark(c,x,y,9-2.4*snap,16-2*snap,clamp((1-u)*2.3),head,false,0)
 }
 
-// A closing bracket on the axis, followed by one unambiguous seal below
-// the target. No names, counters or text. No marker lingers at rest.
 export class Confirmation{
  constructor(){this.reset()}
- reset(){this.killAt=-10;this.head=false}
+ reset(){this.killAt=this.hitAt=-10;this.head=this.precise=false}
  register(t,e){if(e.v){this.killAt=t;this.head=!!e.head}}
- live(t){return t>=this.killAt&&t-this.killAt<confirmationDuration}
+ hit(t,e){if(!e.kill){this.hitAt=t;this.precise=!!e.head}}
+ live(t){
+  const age=t-this.killAt
+  // A blast can hit several targets in one tick. Show only the kill, then
+  // let the next shot replace it after the initial snap, never stack both.
+  return age>=0&&age<confirmationDuration&&(this.hitAt<=this.killAt||age<.08)
+ }
  draw(c,x,y,t){
-  if(!this.live(t))return
-  const age=t-this.killAt,k=ease(clamp(age/.136)),fade=1-ease(clamp((age-.36)/.28))
-  const ink='#221b18',gold=this.head?'#ffe295':'#ffce88'
-  c.save();c.translate(x,y)
-  if(age<.26){
-   c.save();c.globalAlpha*=1-ease(clamp((age-.127)/.133))
-   c.shadowColor='#210d0c';c.shadowBlur=3.5;c.fillStyle=this.head?'#ffca61':'#ff7854'
-   const a=23-10*k,b=7+3*k
-   c.beginPath()
-   for(let j=0;j<4;j++){
-    c.moveTo(a-b,-b);c.lineTo(a+3.7,0);c.lineTo(a-b,b);c.lineTo(a,0);c.closePath();c.rotate(Math.PI/2)
-   }
-   c.fill();c.restore()
+  if(!this.live(t)){
+   if(this.hitAt>this.killAt)contact(c,x,y,(t-this.hitAt)/(this.precise?.218:.185),this.precise)
+   return
   }
-  c.globalAlpha*=fade
-  c.translate(0,46+6*k);const s=1.21-.21*k;c.scale(s,s)
-  c.shadowColor='#0a0c10';c.shadowBlur=4;c.shadowOffsetY=1.5
-  c.fillStyle=ink;c.beginPath();c.arc(0,0,12.4,0,Math.PI*2);c.fill()
-  c.shadowBlur=0;c.shadowOffsetY=0
-  c.strokeStyle=gold;c.lineWidth=1.3
-  c.beginPath()
-  for(let j=0;j<4;j++){
-   c.moveTo(-9,-8);c.lineTo(0,-17);c.lineTo(9,-8);c.rotate(Math.PI/2)
+  const age=t-this.killAt,snap=easeOut(age/.1),fade=clamp((age-.16)/(confirmationDuration-.16))
+  mark(c,x,y,11.8-5.4*snap,24-5.4*snap-1.6*fade,1-fade*fade,this.head,true,1-snap)
+ }
+}
+
+// Local coordinates point straight ahead. Reuse the gradients for every
+// direction and pulse, without a blur pass on the full HUD.
+const damageRadius=112
+function damageColours(c){
+ const band=c.createLinearGradient(-48,0,48,0)
+ band.addColorStop(0,'#ff221000');band.addColorStop(.22,'#ed211382')
+ band.addColorStop(.5,'#ff351eef');band.addColorStop(.78,'#ed211382');band.addColorStop(1,'#ff221000')
+ const rim=c.createLinearGradient(-32,0,32,0)
+ rim.addColorStop(0,'#ff603200');rim.addColorStop(.5,'#ffead6');rim.addColorStop(1,'#ff603200')
+ const glow=c.createRadialGradient(0,0,0,0,0,45)
+ glow.addColorStop(0,'#ff4223ab');glow.addColorStop(.4,'#fa23144b');glow.addColorStop(1,'#e0230c00')
+ return {band,rim,glow}
+}
+export class DamageIndicator{
+ constructor(){this.directions=[]}
+ reset(){this.directions.length=0}
+ register(t,p,a){
+  const dx=a.x-p.x,dz=p.z-a.z
+  if(!dx&&!dz)return
+  const angle=Math.atan2(dx,dz)
+  // Refresh sustained fire on the same bearing, including across ±π.
+  this.directions=this.directions.filter(d=>Math.cos(d.angle-angle)<.99)
+  this.directions.push({angle,t})
+ }
+ overlaps(dx,dy,t,yaw){
+  // Reserve the bright part of each incoming cue for HUD label placement.
+  return this.directions.some(d=>t-d.t<1&&
+   Math.abs(dx-damageRadius*Math.sin(d.angle-yaw))<64&&
+   Math.abs(dy+damageRadius*Math.cos(d.angle-yaw))<44)
+ }
+ draw(c,x,y,t,yaw){
+  while(this.directions.length&&t-this.directions[0].t>=1)this.directions.shift()
+  if(!this.directions.length)return
+  const {band,rim,glow}=this.colours??=damageColours(c)
+  for(const d of this.directions){
+   const age=t-d.t
+   if(age<0)continue
+   const snap=easeOut(age/.095),fade=clamp((age-.12)/.88)
+   c.save();c.translate(x,y);c.rotate(d.angle-yaw);c.translate(0,-damageRadius-7*(1-snap))
+   c.globalAlpha*=(.72+.28*easeOut(age/.05))*(1-fade*fade*(3-2*fade))
+   c.scale(.85+.15*snap,1.18-.18*snap)
+   c.save();c.scale(1,.39);c.fillStyle=glow;c.fillRect(-45,-45,90,90);c.restore()
+   c.beginPath();c.moveTo(-48,11);c.quadraticCurveTo(-26,.8,-7,-1)
+   c.lineTo(0,-6);c.lineTo(7,-1);c.quadraticCurveTo(26,.8,48,11)
+   c.quadraticCurveTo(0,-1,-48,11)
+   c.fillStyle=band;c.fill()
+   c.beginPath();c.moveTo(-32,7.67);c.quadraticCurveTo(0,2.33,32,7.67)
+   c.strokeStyle=rim;c.lineWidth=1.54;c.stroke();c.restore()
   }
-  c.stroke()
-  const metal=c.createLinearGradient(0,-10,0,10)
-  metal.addColorStop(0,'#fffef0');metal.addColorStop(.58,this.head?'#ffdd7e':'#fff1d8');metal.addColorStop(1,gold)
-  c.fillStyle=metal;c.beginPath()
-  c.moveTo(-8,-1);c.bezierCurveTo(-10,-12,10,-12,8,-1)
-  c.lineTo(7,4);c.lineTo(4.5,5);c.lineTo(3.8,9);c.lineTo(-3.8,9);c.lineTo(-4.5,5);c.lineTo(-7,4);c.closePath()
-  for(const sign of [-1,1]){
-   c.moveTo(sign*6.5,-1.8);c.lineTo(sign*1.3,.1);c.quadraticCurveTo(sign*2,5.4,sign*6,2);c.closePath()
-   c.rect(sign*1.45-.41,6.1,.82,3)
-  }
-  c.moveTo(0,2.2);c.lineTo(1.4,5);c.lineTo(-1.4,5);c.closePath();c.fill('evenodd')
-  if(age<.24){
-   c.globalAlpha*=1-age/.24;c.fillStyle='#fff6de';c.shadowBlur=5;c.shadowColor=gold
-   for(const i of [-1,1]){
-    c.beginPath();c.moveTo(i*13,-1.2);c.lineTo(i*(34-11*k),0);c.lineTo(i*13,1.2);c.fill()
-   }
-  }
-  c.restore()
  }
 }

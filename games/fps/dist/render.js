@@ -1,26 +1,27 @@
-import {rocketArt} from './rocket-art.js?v=2.9.1'
-import {deathView} from './fallen.js?v=2.9.1'
-import {fitModel} from './mounts.js?v=2.9.1'
-import {kits} from './world.js?v=2.9.1'
-import {createResolutionController} from './resolution-controller.js?v=2.9.1'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.9.1'
-import {overhang} from './elevation.js?v=2.9.1'
-import {cast,castPose} from './handling.js?v=2.9.1'
-import {Daylight} from './daylight.js?v=2.9.1'
-import {Ruins} from './ruins.js?v=2.9.1'
-import {finish} from './finish.js?v=2.9.1'
-import {roomAt} from './layout.js?v=2.9.1'
-import {Contacts} from './contact.js?v=2.9.1'
-import {createLights} from './relight.js?v=2.9.1'
-import {Raster} from './raster.js?v=2.9.1';
+import {demolitionArt} from './demolition-art.js?v=2.10.0'
+import {rocketArt} from './rocket-art.js?v=2.10.0'
+import {deathView} from './fallen.js?v=2.10.0'
+import {fitModel} from './mounts.js?v=2.10.0'
+import {kits} from './world.js?v=2.10.0'
+import {createResolutionController} from './resolution-controller.js?v=2.10.0'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.10.0'
+import {overhang} from './elevation.js?v=2.10.0'
+import {cast,castPose} from './handling.js?v=2.10.0'
+import {Daylight} from './daylight.js?v=2.10.0'
+import {Ruins} from './ruins.js?v=2.10.0'
+import {finish} from './finish.js?v=2.10.0'
+import {roomAt} from './layout.js?v=2.10.0'
+import {Contacts} from './contact.js?v=2.10.0'
+import {createLights} from './relight.js?v=2.10.0'
+import {Raster} from './raster.js?v=2.10.0';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.9.1';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.9.1';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.9.1';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.9.1';
-import {terrain} from './port.js?v=2.9.1';
+import {clamp,rand,dist} from './world.js?v=2.10.0';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.10.0';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.10.0';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.10.0';
+import {terrain} from './port.js?v=2.10.0';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.9.1'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.10.0'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
@@ -341,12 +342,14 @@ export class Display{
    }
   });
   this.rocketry(r,carrier)
-  const inHand=!p.ride&&p.hp>0&&r.scopeMix<.992;
+  if(r.format===2&&!this.device)this.device=demolitionArt(this)
+  const operating=this.device?.(r)
+  const inHand=!p.ride&&p.hp>0&&(operating||r.scopeMix<.992);
   if(this.soft)this.gl.deferPresent=inHand;
   this.gl.clear();this.gl.render(this.s,cam);
   const stats=this.gl.info?.render
   this.drawCount=stats?.calls||0;this.triangles=stats?.triangles||0
-  if(inHand&&r.launcher){
+  if(inHand&&(r.launcher||operating)){
    if(this.held)this.held.visible=false
    this.held=null;this.flare.visible=false;this.muzzle.intensity=0
    this.gl.clearDepth();this.gl.render(this.vm,this.lens)

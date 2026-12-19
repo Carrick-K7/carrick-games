@@ -1,8 +1,8 @@
-import {installed} from './attachments.js?v=2.9.1'
-import {groups,groupIndex,cycleChoice,equipped,slotShort} from './loadout.js?v=2.9.1'
-import {kits,clamp} from './world.js?v=2.9.1'
-import {silhouette} from './ui.js?v=2.9.1'
-import {workbench,bindBench} from './workbench.js?v=2.9.1'
+import {installed} from './attachments.js?v=2.10.0'
+import {groups,groupIndex,cycleChoice,equipped,slotShort} from './loadout.js?v=2.10.0'
+import {kits,clamp} from './world.js?v=2.10.0'
+import {silhouette} from './ui.js?v=2.10.0'
+import {workbench,bindBench} from './workbench.js?v=2.10.0'
 
 // Preview is live on entry. Capture the first deliberate edit before its
 // action runs, without replacing the button the user just pressed.

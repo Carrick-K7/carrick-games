@@ -13,7 +13,7 @@
 #deployment button:is(:hover,.hover,:focus-visible):enabled{box-shadow:inset 0 0 0 1px #ffeabd;filter:brightness(1.21)}
 .deployTrack{height:2px;background:var(--edge);margin:1em 0}
 .deployTrack i{display:block;height:100%;background:var(--gold);transform-origin:left}
-.deploySlots{display:grid;gap:.55em;grid-template-columns:repeat(4,minmax(0,1fr))}
+.deploySlots{display:grid;gap:.55em;grid-template-columns:repeat(3,minmax(0,1fr))}
 .deploySlots button{padding:.74em 1em;display:grid;grid-template-columns:1fr 43%;text-align:left;justify-items:stretch;gap:.32em;background:#b8d6e00c;color:#c2d1da;border:1px solid var(--edge)}
 .deploySlots span{gap:.55em;color:#acc0cc;font-size:.88em}
 .deploySlots strong{font-weight:600;color:#f4f6f4;font-size:1.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -30,7 +30,7 @@
 .held .deployTime b{color:#aec0ca;font-size:1.65em}
 .held .deployTrack{height:1px;margin:1.4em 0 2em}
 .held .deployLoadout{display:grid;grid-template-columns:minmax(175px,21%) minmax(0,1fr);gap:4vw}
-.held .deploySlots{grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr))}
+.held .deploySlots{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr))}
 .held .deploySlots button{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:.16em}
 .held .deploySlots em{margin-left:auto}
 .held .deploySlots svg{grid-row:2;grid-column:1;max-height:8vh;align-self:center}
@@ -65,7 +65,7 @@
  .deploySlots button,.held .deploySlots button{padding:.46em .12em;gap:1px;display:flex}
  .deploySlots strong{font-size:.94em;max-width:100%}
  .deploySlots svg,.held .deploySlots svg{height:3.8em;flex:1;max-height:54px}
- .held .deploySlots{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto}
+ .held .deploySlots{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}
  .held .deployLoadout{display:block}
  .held .deployChoices{margin-top:1em}
  .held .deployTrack{margin:.8em 0 1.2em}
@@ -95,7 +95,7 @@
 /* A match closes over the quay. Keep the skyline and soldier visible. */
 #overlay[data-outcome]{--medal:#c2d3dc;--wash:#0f1b25a6;--sheet:min(590px,44vw);justify-content:flex-start;background:#07121c;backdrop-filter:none;isolation:isolate}
 #overlay[data-outcome]::before,#overlay[data-outcome]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
-#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.9.1) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
+#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.10.0) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
 #overlay[data-outcome]::after{background:linear-gradient(90deg,#04111cf5, #081923c9 34%,#0a1b2661 61%,#0c182000 90%),linear-gradient(0deg,#03101bed,transparent 48%),var(--wash)}
 #overlay[data-outcome=victory]{--medal:#f6d492;--wash:transparent}
 #overlay[data-outcome=victory]::before{filter:sepia(.21) saturate(1.1) brightness(.99)}
@@ -174,3 +174,5 @@
  .deployActions button{font-size:.92em;padding:.6em}
 }
 #mobile [data-key=launcher]{left:3%;top:calc(5% + var(--gap))}
+
+#lobby.sub .soundStrip :is(#scoreName,#musicNext,b){display:none}

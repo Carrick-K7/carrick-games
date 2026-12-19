@@ -1,20 +1,23 @@
-import {galleryArt} from './gallery-art.js?v=2.9.1'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.9.1'
-import {control} from './control.js?v=2.9.1'
-import {viaducts} from './viaduct.js?v=2.9.1'
-import {spanAt} from './elevation.js?v=2.9.1'
-import {coast} from './harbour.js?v=2.9.1'
-import {quays} from './quays.js?v=2.9.1'
-import {district,screenPanel,hoist} from './district.js?v=2.9.1'
-import {halls,roomAt,deckAt} from './layout.js?v=2.9.1'
-import {marker} from './fabric.js?v=2.9.1'
-import {rover} from './models.js?v=2.9.1';
+import {galleryArt} from './gallery-art.js?v=2.10.0'
+import {roofArt} from './roof-art.js?v=2.10.0'
+import {roofAt} from './roofs.js?v=2.10.0'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.10.0'
+import {control} from './control.js?v=2.10.0'
+import {viaducts} from './viaduct.js?v=2.10.0'
+import {spanAt} from './elevation.js?v=2.10.0'
+import {coast} from './harbour.js?v=2.10.0'
+import {quays} from './quays.js?v=2.10.0'
+import {district,screenPanel,hoist} from './district.js?v=2.10.0'
+import {halls,roomAt,deckAt} from './layout.js?v=2.10.0'
+import {marker} from './fabric.js?v=2.10.0'
+import {rover} from './models.js?v=2.10.0';
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.9.1';
-import {zones,rand} from './world.js?v=2.9.1';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.10.0';
+import {zones,rand} from './world.js?v=2.10.0';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
-const cans=[0x287991,0xbb4a30,0xb2b9ae,0x365c89,0xc68a45,0x478584];
+// Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
+const cans=[0x69858d,0x9b7f70,0xb2b9b4,0x607780,0xb29b79,0x798888];
 const word=(m,key,txt,bg='#131f28',fg='#f1e9d6',s=72)=>{
  m[key]=new T.MeshLambertMaterial({vertexColors:true,map:texture(512,128,(c)=>{
   if(bg){c.fillStyle=bg;c.fillRect(0,0,512,128)}
@@ -27,11 +30,12 @@ function surfaces(mats,sheet){
   const W=sheet.width,H=sheet.height,long=w===1;
   const map=texture(long?1280:384,384,(ctx,a,b)=>{
    ctx.drawImage(sheet,u*W+2,v*H+2,w*W-4,h*H-4,0,0,a,b)
-   if(key==='bayWall'||key==='bayEnd'){
+   if(key==='bayWall'||key==='bayEnd'||key==='hangar'||key==='drumPaint'){
     const data=ctx.getImageData(0,0,a,b),p=data.data
     for(let i=0;i<p.length;i+=4){
-     const l=(p[i]*.32+p[i+1]*.52+p[i+2]*.16)*(key==='bayEnd'?1.23:1.1);
-     const rust=key==='bayWall'&&p[i]>p[i+1]+15?.42:.08;
+     const value=p[i]*.32+p[i+1]*.52+p[i+2]*.16
+     const l=key==='hangar'?value*.82+47:key==='drumPaint'?value*.8+26:value*(key==='bayEnd'?1.23:1.1)
+     const rust=key==='drumPaint'?.39:key==='bayWall'&&p[i]>p[i+1]+15?.21:.08
      p[i]=l+rust*(p[i]-l);p[i+1]=l+rust*(p[i+1]-l);p[i+2]=l+rust*(p[i+2]-l)
     }
     ctx.putImageData(data,0,0)
@@ -91,7 +95,7 @@ function barrier(g,b){
 function depot(g,b){
  const {x,z,w,d,h,c}=b;
  g.at(x,0,z);g.box(0,h/2,0,w,h,d,lit(c===3?0x7b898b:0xb8b7a9,1.9),'cement',0,0,0,3,1.5);
- g.box(0,h+.1,0,w+.6,.24,d+.56,steel);
+ if(!b.roof)g.box(0,h+.1,0,w+.6,.24,d+.56,steel);
  for(const s of [-1,1]){
   const front=s*(d*.5+.04);
   g.add('plane',0,h*.5,front,w,h,1,0xe5e6e3,'hangar',0,s>0?0:PI)
@@ -106,10 +110,11 @@ function depot(g,b){
   g.add('plane',w*.37*s,2.92,front+.25*s,2.5,.82,1,0xffffff,'depot'+c,0,s>0?0:PI);
   g.add('plane',s*(w/2+.04),h/2,0,d,h,1,0xd4dada,'hangar',0,s*PI/2)
   for(let k=-d/2+1;k<d/2;k+=3.3)g.box(s*(w/2+.08),h/2,k,.18,h,.19,steel);
+  if(b.roof)continue
   g.box(s*w*.32,h+.54,-2,2.4,1.1,2.3,0x798382);
   g.cyl(s*w*.32,h+1.13,-2,1.52,.18,1.52,dark)
  }
- if(c===3){
+ if(c===3&&!b.roof){
   const xx=w*.22;
   g.cyl(xx,h+3.3,1,.1,6.6,.1,steel);g.cyl(xx,h+6.7,1,.19,.28,.19,0xff3519,'light');
   for(let j=0;j<6;j++)g.box(xx,h+3.5+j*.44,1,1.62-j*.18,.07,.06,steel);
@@ -165,7 +170,7 @@ function gantry(g,x,z,sgn){
  g.box(19.5,9.5,0,7,.66,2.48,yellow);g.reset()
 }
 function street(g,x,z,s){
- if(spanAt(x,z))return
+ if(spanAt(x,z)||roofAt(x,z))return
  g.at(x,0,z);
  g.cyl(0,5.25,0,.17,10.5,.17,steel);g.cyl(0,.7,0,.5,1.4,.5,yellow);
  g.beam([0,10,0],[s*2,11,0],.12,.13,dark);g.box(2.3*s,11,0,1.1,.18,.45,dark);g.box(2.3*s,10.895,0,1,.05,.39,light,'light');
@@ -179,6 +184,7 @@ export function terrain(world,r,images,mats,software){
  for(let k=1;k<4;k++)word(mats,'depot'+k,'DOCK   0'+k,'#174550','#eee7d0',87);
  district(world,mats)
  galleryArt(t,mats,word)
+ roofArt(t,mats,word)
  viaducts(t,mats,word)
  for(const b of r.boxes){
   if(b.type==='container')container(t,b);
@@ -305,12 +311,12 @@ export function terrain(world,r,images,mats,software){
  vec2 coord=(p-localBase)/32.;
  vec3 local=texture2D(motionMap,clamp(coord,0.,1.)).rgb;
  local*=1.-smoothstep(.459,.5,max(abs(coord.x-.5),abs(coord.y-.5)));
- vec3 c=a*vec3(.70,.86,.97)*(.69+noise*2.1)*f;
+ vec3 c=a*vec3(.77,.90,.98)*(.82+noise*1.4)*f;
  float s=pow(max(0.,dot(normalize(vec3(.65,.2,.74)),v)),26.);
- float wet=.1+smoothstep(.062,.16,noise+a.g*.16+texture2D(stain,p/6.5).b*.32)*.75;
+ float wet=.1+smoothstep(.062,.16,noise+a.g*.16+texture2D(stain,p/6.5).b*.32)*.55;
  vec3 cloud=texture2D(sky,vec2(.5-v.x*.43,.12+v.y*.43+a.r*.31)).rgb;
  c=mix(c,c*.43+cloud*.31*f,wet*pow(1.-v.y,2.));
- c+=vec3(1.,.68,.36)*s*(wet+a.r*.6)*f*.83;
+ c+=vec3(1.,.74,.49)*s*(wet+a.r*.6)*f*.55;
  c*=1.-local.r*.99;
  c+=vec3(1.,.29,.048)*(local.g*.81+local.b*wet*(.62+a.r*7.))*max(.24,f);
 

@@ -1,4 +1,4 @@
-import {sideName} from './matches.js?v=2.9.1'
+import {sideName} from './matches.js?v=2.10.0'
 
 function laurels(){
  const leaves=Array.from({length:8},(_,i)=>{

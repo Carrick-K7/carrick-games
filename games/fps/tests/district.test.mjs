@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {zones,free,clear,move} from '../dist/world.js?v=2.9.1'
-import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.9.1'
-import {finish} from '../dist/finish.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {zones,free,clear,move} from '../dist/world.js?v=2.10.0'
+import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.10.0'
+import {finish} from '../dist/finish.js?v=2.10.0'
 import * as T from '../dist/vendor/three.module.js'
 let seed=6279
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -70,7 +70,7 @@ const solo=(cfg={},fn)=>{const r=new Round(cfg,fn);r.units=[r.p];return r}
   assert.ok(v.normalMap.isDataTexture&&v.roughnessMap.isDataTexture)
   assert.notEqual(v.normalMap,v.roughnessMap)
  }
- const r=solo({kit:5});r.aim=true
+ const r=solo({secondary:5});r.select(1);step(r,20);assert.equal(r.activeKit,5);r.aim=true
  const mix=[]
  for(let i=0;i<14;i++){r.update(dt);mix.push(r.scopeMix)}
  assert.ok(mix.some(m=>m>0&&m<1)&&mix.at(-1)===1)

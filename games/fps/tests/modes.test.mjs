@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {formats,stations,checkMatch,chooseLane} from '../dist/matches.js?v=2.9.1'
-import {deckAt} from '../dist/layout.js?v=2.9.1'
-import {Tape} from '../dist/tape.js?v=2.9.1'
-const game=(format,team=0,seed=46)=>new Round({format,team,seed,kit:5,sidearm:9})
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {formats,stations,checkMatch,chooseLane} from '../dist/matches.js?v=2.10.0'
+import {deckAt} from '../dist/layout.js?v=2.10.0'
+import {Tape} from '../dist/tape.js?v=2.10.0'
+const game=(format,team=0,seed=46)=>new Round({format,team,seed,kit:0,secondary:5})
 for(const [i,count]of [32,16,10,32].entries()){
  const r=game(i)
  assert.equal(r.units.length,count)
@@ -15,10 +15,12 @@ for(const [i,count]of [32,16,10,32].entries()){
  const another=game(i),tape=new Tape(another.config)
  assert.equal(tape.cfg.format,i)
  for(let n=0;n<250;n++){
+  if(!n)tape.action(r,'slot2')
   const k={KeyW:n<180,fire:n%9===0,KeyQ:n<34}
   tape.capture(r,k);r.update(1/60,k);another.update(1/60,tape.read(another,n))
+  if(n===20){assert.equal(r.activeKit,5);assert.equal(another.activeKit,5)}
  }
- const state=r=>[r.time,r.channel,r.progress,r.scores,r.units.map(a=>[a.x,a.z,a.lane,a.hp])]
+ const state=r=>[r.time,r.channel,r.progress,r.scores,r.carrier?.i,r.operator?.i,r.dropped,r.planted,r.units.map(a=>[a.x,a.z,a.lane,a.hp])]
  assert.deepEqual(state(r),state(another))
 }
 {
@@ -42,7 +44,7 @@ for(const [i,count]of [32,16,10,32].entries()){
  r.damage(r.p,v,110);r.damage(r.p,v,110)
  assert.deepEqual(r.scores,[0,1]);assert.equal(r.p.dead,3);assert(r.chooseKit(8));assert(r.chooseKit(3))
  for(let j=0;j<182;j++)r.update(1/60)
- assert(r.p.hp>0);assert.equal(r.kit,8);assert.equal(r.sidearm,3)
+ assert(r.p.hp>0);assert.equal(r.kit,8);assert.equal(r.secondary,3)
  r.scores=[59,40];r.damage(v,r.p,120);r.update(1/60)
  assert(r.over&&r.win&&!r.draw)
  const d=game(1);d.left=.001;d.update(.02);assert(d.over&&d.draw)
@@ -50,21 +52,21 @@ for(const [i,count]of [32,16,10,32].entries()){
 const put=(a,s)=>Object.assign(a,{x:s.x,y:deckAt(s.x,s.z),z:s.z})
 for(const point of stations){
  const r=game(2),v=r.units[5]
- put(r.p,point)
- checkMatch(r,3.3);assert(!r.sent)
+ assert.equal(r.carrier,r.p);put(r.p,point)
+ checkMatch(r,3.3);assert(!r.sent);assert.equal(r.operator,r.p)
  put(v,point);checkMatch(r,1);assert(r.contest&&!r.sent)
  v.z-=15;checkMatch(r,.71);assert(r.sent);assert.equal(r.station.id,point.id)
  r.time=17;r.damage(r.p,v,110);assert.equal(r.p.hp,0);r.chooseKit(6)
  r.update(1/60);assert.equal(r.p.hp,0)
  put(v,point);checkMatch(r,7.01);assert.equal(r.scores[1],1);assert(r.pauseLeft>0)
- r.update(3.1);assert.equal(r.set,2);assert.equal(r.kit,6);assert.equal(r.p.hp,100);assert(!r.sent)
+ r.update(3.1);assert.equal(r.set,2);assert.equal(r.carrier,r.units[1]);assert.equal(r.planted,null);assert.equal(r.kit,6);assert.equal(r.p.hp,100);assert(!r.sent)
 }
 {
  const r=game(2,1)
  for(let i=0;i<6;i++){
   r.left=0;checkMatch(r,0);r.update(3.1)
  }
- assert.equal(r.set,7);assert.equal(r.attack,1);assert.equal(r.scores[1],6)
+ assert.equal(r.set,7);assert.equal(r.attack,1);assert.equal(r.carrier,r.p);assert.equal(r.scores[1],6)
  put(r.p,stations[1]);checkMatch(r,4.1);assert(r.sent)
  r.left=0;checkMatch(r,.01)
  assert(r.over&&r.win);assert.equal(r.scores[1],7)

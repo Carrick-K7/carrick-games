@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.9.1'
-import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.9.1'
-import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.9.1'
-import {badges} from '../dist/ui.js?v=2.9.1'
-import {Tape} from '../dist/tape.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.10.0'
+import {secondaries} from '../dist/loadout.js?v=2.10.0'
+import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.10.0'
+import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.10.0'
+import {badges} from '../dist/ui.js?v=2.10.0'
+import {Tape} from '../dist/tape.js?v=2.10.0'
 function start(id=0){
- const events=[],side=sidearms.includes(id)
- const r=new Round({seed:78,kit:side?0:id,sidearm:side?id:3},(type,e)=>events.push({type,...e}))
- r.units=[r.p];r.slot=+side;r.time=8;r.events=events
+ const events=[],side=secondaries.includes(id)
+ const r=new Round({seed:78,kit:side?0:id,secondary:side?id:3},(type,e)=>events.push({type,...e}))
+ r.units=[r.p];r.time=8;r.events=events
+ if(side){r.select(1);step(r,20)}
  return r
 }
 const step=(r,n)=>{for(let i=0;i<n;i++)r.update(1/60,{})}
@@ -53,7 +55,7 @@ for(const id of galleryItems){
  const g=r.grenades[0],[x,y,z]=castPose(cast.release)
  assert.equal(r.frags,1);assert.equal(seen(r,'toss').length,1)
  assert.ok(Math.abs(r.eyeX+x-g.x)<1e-7&&Math.abs(r.eye+y-g.y)<1e-7&&Math.abs(r.eyeZ+z-g.z)<1e-7)
- r.select(1);step(r,33);assert.equal(r.activeKit,3)
+ r.select(0);step(r,33);assert.equal(r.activeKit,0)
  g.t=.01;g.x=0;g.z=r.p.z-5;g.y=1;g.vx=g.vy=g.vz=0
  const enemy={...r.p,i:16,x:0,z:g.z,team:1,hp:100,immune:0}
  r.units.push(enemy);r.bot=()=>{};step(r,2)
@@ -69,7 +71,7 @@ for(const id of galleryItems){
  assert.ok(seen(r,'bounce').some(e=>e.material==='metal')&&seen(r,'bounce').some(e=>e.material==='stone'))
 }
 {
- const tape=new Tape({seed:84,kit:8,sidearm:9}),live=new Round(tape.cfg),replay=new Round(tape.cfg)
+ const tape=new Tape({seed:84,kit:8,secondary:9}),live=new Round(tape.cfg),replay=new Round(tape.cfg)
  for(const r of [live,replay]){r.units=[r.p];r.supply[0]=4}
  for(let i=0;i<260;i++){
   const op={0:'load',100:'toss',139:'side'}[i]
@@ -78,5 +80,6 @@ for(const id of galleryItems){
   const state=r=>[r.supply,r.reserve,r.frags,r.throwTime,r.reload,r.visualKit,r.grenades.map(g=>[g.x,g.y,g.z,g.age])]
   assert.deepEqual(state(live),state(replay))
  }
+ assert.equal(live.activeKit,9);assert.equal(replay.activeKit,9)
 }
 console.log('All nine selections, early and late interruption, release, bounce, delayed sources and 260 replay frames passed.')

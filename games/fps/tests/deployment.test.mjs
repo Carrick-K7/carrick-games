@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {Tape,action} from '../dist/tape.js?v=2.9.1'
-import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.9.1'
-import {checkMatch} from '../dist/matches.js?v=2.9.1'
-import {outcome} from '../dist/outcome.js?v=2.9.1'
-import {tricks} from '../dist/tricks.js?v=2.9.1'
-import {knifeTime} from '../dist/loadout.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {Tape,action} from '../dist/tape.js?v=2.10.0'
+import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.10.0'
+import {checkMatch} from '../dist/matches.js?v=2.10.0'
+import {outcome} from '../dist/outcome.js?v=2.10.0'
+import {tricks} from '../dist/tricks.js?v=2.10.0'
+import {knifeTime} from '../dist/loadout.js?v=2.10.0'
 import {Group,Vector3} from '../dist/vendor/three.module.js'
-import {flourish} from '../dist/blade-art.js?v=2.9.1'
+import {flourish} from '../dist/blade-art.js?v=2.10.0'
 
 for(const format of [0,1,2,3]){
  const tape=new Tape({seed:40524,kit:6,sidearm:3,mods:{3:1},format})
@@ -28,27 +28,34 @@ for(const format of [0,1,2,3]){
  }
  const lens=opticChoices(0).at(-1).code
  const mask=withSight(0,fullMask(0),lens)
+ const secondary=format%2?2:9
  const steps=(format===2?live.pauseLeft:live.p.dead)*60
  for(let i=0;i<steps+3;i++){
   if(i===0){
-   for(const op of [{id:3,mask:0},0,{id:0,mask:fullMask(0)},9,{id:9,mask:fullMask(9)},11])action(live,tape,op)
+   for(const op of [{id:3,mask:0},0,{id:0,mask:fullMask(0)},9,{id:9,mask:fullMask(9)},2,{id:2,mask:fullMask(2)},secondary,11])action(live,tape,op)
+   assert.equal(live.pendingSecondary,secondary)
+   assert.equal(live.pendingSidearm,9)
+   assert.equal(live.chooseMods(secondary===2?9:2,0),false)
    assert.deepEqual(live.mods,{3:1})
    assert.equal(live.kit,6)
+   assert.equal(live.secondary,3)
    assert.equal(live.arsenal[0].mask,undefined)
   }
   if(i===steps-2)action(live,tape,{id:0,mask})
   tape.capture(live,{})
   live.update(1/60,{})
   replay.update(1/60,tape.read(replay,i))
-  for(const key of ['mods','pendingMods','kit','supply','reserve','pending','blade'])assert.deepEqual(replay[key],live[key])
+  for(const key of ['mods','pendingMods','items','kit','secondary','supply','reserve','pending','blade'])assert.deepEqual(replay[key],live[key])
  }
  assert.equal(live.p.hp,100)
  assert.equal(live.kit,0);assert.equal(live.blade,11)
- assert.deepEqual(live.mods,{0:mask,9:fullMask(9)})
+ assert.deepEqual(live.mods,{0:mask,2:fullMask(2),9:fullMask(9)})
+ assert.deepEqual(live.items,[0,secondary,11])
+ assert.equal(live.activeKit,0)
  assert.equal(live.supply[0],customize(0,mask).mag)
  assert.equal(live.reserve[0],5*live.supply[0])
  assert.equal(live.gun.mask,mask)
- assert.equal(live.supply[1],customize(9,fullMask(9)).mag)
+ assert.equal(live.supply[1],customize(secondary,fullMask(secondary)).mag)
  assert.deepEqual(tape.cfg.mods,{3:1})
  assert.equal(live.chooseMods(0,0),false)
  for(const winner of [live.team,1-live.team,-1]){

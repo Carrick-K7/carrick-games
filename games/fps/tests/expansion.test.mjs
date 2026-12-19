@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import {Round,redeployTime} from '../dist/sim.js?v=2.9.1'
-import {kits,primaries,trace,free,move,zones} from '../dist/world.js?v=2.9.1'
-import {coast,ramps} from '../dist/harbour.js?v=2.9.1'
-import {Tape,action} from '../dist/tape.js?v=2.9.1'
-import {Confirmation} from '../dist/confirmation.js?v=2.9.1'
-import {scoreScene} from '../dist/score.js?v=2.9.1'
+import {Round,redeployTime} from '../dist/sim.js?v=2.10.0'
+import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.10.0'
+import {longarms} from '../dist/loadout.js?v=2.10.0'
+import {coast,ramps} from '../dist/harbour.js?v=2.10.0'
+import {Tape,action} from '../dist/tape.js?v=2.10.0'
+import {Confirmation} from '../dist/confirmation.js?v=2.10.0'
+import {scoreScene} from '../dist/score.js?v=2.10.0'
 const r=new Round({seed:534}),{nav,boxes}=r
 assert.equal(zones.length,6)
 assert.equal(nav.w*nav.h,(2*coast.x+1)*(2*coast.z+1))
@@ -45,7 +46,8 @@ console.log('All objectives, spawn lines, bridges and corner access routes are c
  console.log('Checked fixed navigation at',props.length,'cover positions and the freight landing.')
 }
 const tick=1/60
-for(const id of primaries){
+const state=r=>[r.kit,r.secondary,r.pendingKit,r.pendingSecondary,r.p.hp,r.supply,r.reserve]
+for(const id of galleryItems){
  const tape=new Tape({seed:71,kit:1,level:1,team:0})
  const live=new Round(tape.cfg),replay=new Round(tape.cfg)
  for(const game of [live,replay]){
@@ -66,17 +68,18 @@ for(const id of primaries){
   tape.capture(live,{})
   live.update(tick,{})
   replay.update(tick,tape.read(replay,i))
-  if(i<299){assert.equal(live.kit,1);assert.equal(live.p.hp,0)}
-  assert.deepEqual([live.kit,live.pendingKit,live.p.hp,live.supply],[replay.kit,replay.pendingKit,replay.p.hp,replay.supply])
+  if(i<299){assert.equal(live.kit,1);assert.equal(live.secondary,3);assert.equal(live.p.hp,0)}
+  assert.deepEqual(state(live),state(replay))
  }
- assert.equal(live.sidearm,9);assert.equal(replay.sidearm,9);assert.equal(live.supply[1],kits[9].mag)
- assert.equal(live.kit,id);assert.equal(live.p.hp,100);assert.equal(live.slot,0)
- assert.equal(live.supply[0],kits[id].mag)
- assert.equal(live.reserve[0],kits[id].mag*5)
- assert.equal(live.gun.name,kits[id].name)
+ const [primary,secondary]=longarms.includes(id)?[id,9]:[0,id]
+ assert.equal(live.kit,primary);assert.equal(live.secondary,secondary)
+ assert.equal(live.p.hp,100);assert.equal(live.slot,0)
+ assert.deepEqual(live.supply.slice(0,2),[kits[primary].mag,kits[secondary].mag])
+ assert.deepEqual(live.reserve.slice(0,2),[kits[primary].mag*5,kits[secondary].mag*5])
+ assert.equal(live.gun.name,kits[primary].name)
  assert.equal(live.ads,0)
 }
-console.log('All 7 death-menu overrides, last-moment choices, inventory resets and replay identity passed.')
+console.log('All 9 firearm overrides, last-moment choices, inventory resets and replay identity passed.')
 const fx=new Confirmation(),events=[]
 const game=new Round({seed:644},(k,e)=>{
  if(k==='kill'&&e.a===game.p&&e.v!==game.p){fx.register(game.time,e);events.push(e)}

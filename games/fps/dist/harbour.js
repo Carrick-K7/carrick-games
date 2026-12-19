@@ -21,7 +21,8 @@ export const breakthrough={
  seconds:540,tickets:150,timeBonus:70,ticketBonus:50,
  zones:lanes.map(([site,south,north,routes],i)=>({...sites[site],site,id:String.fromCharCode(65+i),south,north,routes}))
 }
-export const ramps=[{x:17.5,z:44},{x:-35,z:128},{x:60,z:28},{x:-79,z:-111},{x:40,z:-150}]
+// Only the quay has an elevated loading bay. The other service roads stay level.
+export const ramps=[{x:17.5,z:44}]
 export const tracks=[-22,22]
 export const tracksZ=143
 export function sectorName(p){
@@ -100,9 +101,6 @@ export function expand(boxes,put){
   }
  }
  for(const [x,z] of [[54,59],[-56,19],[76,-65],[-67,68],[39,126],[-44,125],[11,-117],[-25,-154]])bar(x,z,6)
- for(const r of ramps.slice(1)){
-  for(let i=-10;i<=10;i++)put('deck',r.x,r.z+Math.sign(i)*(6.5+Math.abs(i)),6.2,i?1:14,i?(10.5-Math.abs(i))*.24:2.4)
- }
  // Curated prop clusters. Preserve the service lanes and both deployment pads.
  for(const [i,[x,z]] of [[-12,166],[-16,141],[12,130],[-6,121],[4,134],[14,98],[-7,108],[33,115],[5,155],[-35,159],[52,141],[-53,133],[62,175],[-63,110],[-6,-112],[-50,-115],[-55,-107],[-48,-120],[-58,-103],[-32,-116],[20,-131],[10,-171],[-19,-140],[33,-159],[50,-134],[-64,-149]].entries()){
   const n=i%3?1:2
@@ -113,6 +111,7 @@ export function expand(boxes,put){
  for(const s of [-1,1])for(let j=0;j<7;j++){
   const z=-76+j*26
   const x=s*(j%2?76:63)
+  if(x===63&&z===28)continue // East freight lane stays clear of storage.
   if(!boxes.some(b=>Math.abs(b.x-x)<b.w/2+3&&Math.abs(b.z-z)<b.d/2+3)){
    put('crate',x,z,1.65,1.65,2.96,2);put('drum',x+1.51,z,.85,.85,1.23)
   }

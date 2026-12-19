@@ -38,9 +38,20 @@ export class Pack{
    const indices=count>65535?new Uint32Array(b.indices):new Uint16Array(b.indices)
    const chunks=g.userData.chunks=new Float32Array(8*b.parts.length)
    const shadow=key==='flat'||key==='plate'||key==='cement'
+   // Weather the painted structures once, at packing time. Route markings,
+   // lamps, flags and the player's equipment keep their original colours.
+   const structural=shadows&&(shadow||key==='shutter'||key==='hangar'||key==='bayEnd')
    let base=0,start=0,chunk=0
    for(const part of b.parts){
     const {matrix,high,tx,ty,curbY,curbH}=part
+    let {r,gc,b:blue}=part
+    if(structural){
+     const luminance=.213*r+.715*gc+.072*blue
+     const amber=r>.32&&gc>r*.34&&blue<gc*.38
+     const keep=amber?.84:.42
+     const zinc=luminance*(1-keep)+.016
+     r=r*keep+zinc*.96;gc=gc*keep+zinc;blue=blue*keep+zinc*1.04
+    }
     const a=part.g.attributes,idx=part.g.index,len=a.position.count
     n.getNormalMatrix(matrix)
     chunks[chunk++]=matrix.elements[12];chunks[chunk++]=matrix.elements[13]
@@ -53,7 +64,7 @@ export class Pack{
      pos[j]=p.x;pos[j+1]=p.y;pos[j+2]=p.z
      norm[j]=v.x;norm[j+1]=v.y;norm[j+2]=v.z
      const shade=shadow?.72+.28*Math.min(1,Math.max(0,(p.y+.06)*1.15)):1
-     color[j]=part.r*shade;color[j+1]=part.gc*shade;color[j+2]=part.b*shade
+     color[j]=r*shade;color[j+1]=gc*shade;color[j+2]=blue*shade
      uv[k]=a.uv.getX(i)*tx
      uv[k+1]=curbH?(curbY+a.uv.getY(i)*curbH)/ty:a.uv.getY(i)*ty
     }

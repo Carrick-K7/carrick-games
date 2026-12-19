@@ -1,21 +1,21 @@
-import {outcome} from './outcome.js?v=2.9.1'
-import {readMods,customize} from './attachments.js?v=2.9.1'
-import {workbench,bindBench} from './workbench.js?v=2.9.1'
-import {modeTiles,serviceRecord} from './deck.js?v=2.9.1'
-import {transfers} from './profile.js?v=2.9.1'
-import {formats,sideName} from './matches.js?v=2.9.1'
-import {tricks} from './tricks.js?v=2.9.1'
-import {Redeploy} from './redeploy.js?v=2.9.1'
-import {Confirmation,confirmationDuration,contact} from './confirmation.js?v=2.9.1'
-import {coast,breakthrough} from './harbour.js?v=2.9.1'
-import {icon,embers,silhouette} from './ui.js?v=2.9.1';
-import {Pace,FrameLoop} from './pace.js?v=2.9.1'
-import {Tape,action as drive} from './tape.js?v=2.9.1'
-import {Round} from './sim.js?v=2.9.1';
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.9.1'
-import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.9.1';
-import {Interface,chart} from './hud.js?v=2.9.1';
-import {AudioEngine} from './sound.js?v=2.9.1';
+import {outcome} from './outcome.js?v=2.10.0'
+import {readMods,customize} from './attachments.js?v=2.10.0'
+import {workbench,bindBench} from './workbench.js?v=2.10.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.10.0'
+import {transfers} from './profile.js?v=2.10.0'
+import {formats,sideName} from './matches.js?v=2.10.0'
+import {tricks} from './tricks.js?v=2.10.0'
+import {Redeploy} from './redeploy.js?v=2.10.0'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.0'
+import {coast,breakthrough} from './harbour.js?v=2.10.0'
+import {icon,embers,silhouette} from './ui.js?v=2.10.0';
+import {Pace,FrameLoop} from './pace.js?v=2.10.0'
+import {Tape,action as drive} from './tape.js?v=2.10.0'
+import {prepare} from './preparation.js?v=2.10.0'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.0'
+import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.0';
+import {Interface,chart} from './hud.js?v=2.10.0';
+import {AudioEngine} from './sound.js?v=2.10.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -35,7 +35,7 @@ for(let i=0;i<formats.length;i++)stats.byMode[i]??={played:0,wins:0,downs:0}
 const hud=new Interface($('hud'),touch),sfx=new AudioEngine(cfg);
 $('formats').innerHTML=modeTiles(formats)
 const difficulties=['简单','标准','老兵'],teams=['进攻方','防守方'];
-let mode='home',dialog='',panel='home',round,view,keys={},last=0,clock=0,edgeTurn=0,noticeTimer,starting=false,locked=false,retryLock=0,artwork,chosen=null;
+let mode='home',dialog='',panel='home',round,view,keys={},last=0,clock=0,edgeTurn=0,noticeTimer,starting=false,locked=false,retryLock=0,chosen=null;
 let canvas=$('view');
 const loop=new FrameLoop(frame)
 let toldSoft=false,pace=new Pace(),watching=null,recording=null,previous=null,position=0
@@ -58,27 +58,35 @@ const redeploy=new Redeploy(id=>{
   lock();sfx.init();sfx.ambient(true);sfx.music('deploy');loop.start(view.soft)
  }
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.9.1')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.0')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
 function scoreStatus(){
- const playing=!!sfx.ctx&&!!cfg.music&&!cfg.mute&&!!cfg.volume
- const b=$('scoreName')
+ const score=sfx.score,playing=!!score?.playing
+ const b=$('scoreName'),title=score?.title||'雾港'
+ const waiting=!playing&&!!score?.gain&&!sfx.suspended&&!!(score.loading||score.audio&&!score.audio.paused)
+ const failed=!playing&&!waiting&&!!score?.gain&&score.failed.size>0
  b.setAttribute('aria-pressed',String(playing))
- const title=sfx.score?.title||'雾港'
- $('trackTitle').textContent=title
- b.title=(playing?'关闭':'播放')+'配乐《'+title+'》';b.setAttribute('aria-label',b.title)
+ b.setAttribute('aria-busy',String(waiting))
+ $('trackTitle').textContent=waiting?'缓冲中':failed?'重试配乐':title
+ b.title=(playing?'关闭':waiting?'正在缓冲':failed?'重试':'播放')+'配乐《'+title+'》'
+ b.setAttribute('aria-label',b.title)
 }
 function unlockMusic(){
+ const scene=mode==='home'?(panel==='home'?'lobby':'armory'):mode==='start'?'loading':mode
+ if(mode!=='fight')sfx.music(scene)
  sfx.init()
- sfx.music(mode==='home'?(panel==='armory'?'armory':'lobby'):mode==='pause'?'pause':'opening')
+ sfx.score?.retry()
  scoreStatus()
 }
-document.addEventListener('pointerdown',e=>{
- if(!sfx.ctx&&!e.target.closest('[data-do=music]'))unlockMusic()
-})
-document.addEventListener('keydown',e=>{if(!sfx.ctx&& !e.target.closest?.('[data-do=music]'))unlockMusic()})
+function activateAudio(e){
+ if(e.code==='Enter'&&mode==='home'&&!e.target.matches('button'))return
+ if(e.target.closest?.('[data-do=music],[data-do=musicNext],[data-do=play]'))return
+ if(!sfx.ctx||sfx.suspended||sfx.score?.audio?.paused)unlockMusic()
+}
+for(const event of ['pointerdown','pointerup','keydown'])document.addEventListener(event,activateAudio)
+window.addEventListener('online',()=>{if(!document.hidden)sfx.score?.retry()})
 let demoFrame
 const sampleMark=new Confirmation()
 function showConfirmation(kill){
@@ -91,13 +99,13 @@ function showConfirmation(kill){
  const head=false
  sampleMark.reset()
  if(kill)sampleMark.register(at*.001,{v:true,head})
+ else sampleMark.hit(at*.001,{head})
  cv.hidden=false
  function tick(now){
   const t=(now-at)/1000
   ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,420,270)
   if(panel!=='armory'||mode!=='home'||dialog||t>confirmationDuration){cv.hidden=true;return}
-  if(!kill)contact(ctx,210,48,t/.185,false)
-  else sampleMark.draw(ctx,210,48,now*.001)
+  sampleMark.draw(ctx,210,48,now*.001)
   demoFrame=requestAnimationFrame(tick)
  }
  demoFrame=requestAnimationFrame(tick)
@@ -106,16 +114,18 @@ function showConfirmation(kill){
 const page=$('page'),lobby=$('lobby'),field=$('field'),overlay=$('overlay');
 document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
 embers($('embers'));
-let Display;
 const loadStage=document.querySelector('#loading span')
-const preload=async(which='play',ids=equipped(cfg),progress)=>{
- try{
-  const mod=await (artwork??=import('./render.js?v=2.9.1'))
-  Display=mod.Display
-  return await mod.loadImages(which,ids,progress)
- }catch(e){console.error(e);artwork=null;return null}
+// The lobby needs neither Three nor the simulation. Start their requests in
+// parallel with the art, reusing native module and per-file caches on play.
+async function battlefield(report){
+ const [render,simulation,art]=await Promise.all([
+  import('./render.js?v=2.10.0'),import('./sim.js?v=2.10.0'),prepare('play',[],report)
+ ])
+ return {Display:render.Display,Round:simulation.Round,art}
 }
-preload();sfx.preload();
+function preload(which,ids){
+ return prepare(which,ids).catch(error=>{console.warn('Preview unavailable',error);return null})
+}
 function note(msg,duration=2100){$('notice').textContent=msg;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,duration)}
 function sync(){
  $('difficulty').textContent=difficulties[cfg.level]+'难度';
@@ -142,7 +152,7 @@ function visit(where,begin=null){
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  }
  if(panel==='armory'){sfx.clear();sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true}
- sfx.music(where==='armory'?'armory':'lobby')
+ sfx.music(where==='home'?'lobby':'armory')
  page.classList.toggle('armory',where==='armory')
  closeGallery?.();closeGallery=null;
  page.classList.toggle('museum',where==='inspect');
@@ -189,7 +199,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.9.1')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.0')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -201,7 +211,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.9.1')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.0')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -234,9 +244,9 @@ function show(id){
  let title='',content='',badge=''
  if(id==='help'){
   title='操作指南';
-  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['临时蹲下','按住 Ctrl'],['滑铲','冲刺时按 C 或 Ctrl'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Z / X'],['切换单发 / 连发','B'],['换弹','R'],['狙击 / 长枪 / 手枪 / 刀','1 / 2 / 3 / 4'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['投掷','G'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['重生选装','重复按 1 – 4 换装'],['暂停选装 / 确认复活','空格 / Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
+  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['滑铲','冲刺时按 C'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Ctrl'],['切换单发 / 连发','B'],['换弹','R'],['主武器 / 副武器 / 刀','1 / 2 / 3'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['投掷','G'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['重生选装','重复按 1 – 3 换装'],['暂停选装 / 确认复活','空格 / Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
   content=touch?'<p>左侧摇杆移动，推到最上方冲刺。点按蹲键切换蹲下和起身，冲刺时按蹲键滑铲。突破模式点按 RPG 取出或收起反装甲武器。点按卧倒后推摇杆匍匐，点起身恢复站姿，按住左探或右探侧头。滑动右侧转动视角。横屏点按底部装备栏，窄屏点按切换。点按检视看一次，按住连续检视，开火立即打断。自动武器可点按左上角的射击模式切换单发和连发。装配激光器后，点按左上角的激光键开关。建议横屏游玩。</p>':'<div class="controls">'+keys.map(([s,key])=>row(s,'<kbd>'+key+'</kbd>')).join('')+'</div>';
-  content+='<p class="tip">装甲车停在初始部署点旁。上车后前后移动，左右转向，视角独立控制。绿色标记为友军。离开交火后生命值逐渐恢复。</p>'
+  content+='<p class="tip">装甲车停在初始部署点旁。上车后前后移动，左右转向，视角独立控制。友军有青色臂带和头顶标记。副武器可选一把狙击枪或手枪。脱离交火后自动回血，爆破模式显示生命值，其他模式看画面边缘的变化。</p>'
  }else if(id==='options'){
   title='游戏设置';content=slider('主音量','volume',0,100)+slider('配乐音量','music',0,100)+slider('命中与击杀提示','feedback',0,100)+slider('视角灵敏度','sens',5,100)+slider('战场亮度','brightness',0,100)+slider('视野范围','fov',54,88)+option('画面质量','quality',['流畅','自动','高清'])+option('爆炸震动','shake',['关','开'])+option('帧率显示','fps',['关','开'])+
    '<p class="tip">'+(view?.soft?'当前使用软件渲染。自动模式会根据帧率调整分辨率。':'自动模式会根据帧率调整战场分辨率。')+'对局中按 F8 查看渲染器、帧时与 GPU 耗时。</p>'+confirm()
@@ -331,7 +341,9 @@ function roundEvent(k,e){
  if(k==='deploy'&&!watching)redeploy.enter(round)
  if(k==='fireMode')shownKit=null
  if(k==='laser'){shownKit=null;note(e.on?'激光已开启':'激光已关闭',850)}
- if(k==='transfer')note(e.id+' 区信号已启动',1900)
+ if(k==='transfer')note(e.id+' 区炸弹已安装',1800)
+ if(k==='bombDrop'&&round.attack===round.team)note('炸弹掉落，跟随金色箱标拾取',1750)
+ if(k==='bombPickup'&&round.attack===round.team)note((e.a===round.p?'你':e.a.name)+'已拾取炸弹',1600)
  if(k==='end')finish()
  if(k==='death'||k==='respawn'){
   clearInput(k)
@@ -352,7 +364,7 @@ async function play(source=null){
  if(starting||mode==='fight')return;
  closeGallery?.();closeGallery=null;
  watching=null;recording=null;position=0;pace=new Pace();$('observe').hidden=true
- redeploy.leave();sfx.clear();starting=true;mode='start';hide();clearInput();hud.reset();sfx.init();sfx.music('opening');scoreStatus();lobby.hidden=true;field.hidden=false;$('mobile').hidden=!touch;
+ redeploy.leave();sfx.clear();starting=true;mode='start';hide();clearInput();hud.reset();sfx.music('loading');sfx.init();scoreStatus();lobby.hidden=true;field.hidden=false;$('mobile').hidden=!touch;
  const settings=source?.cfg||cfg,match=formats[settings.format]
  $('loadingMeta').textContent=match.title+'　 /　'+match.size+' VS '+match.size+'　 /　'+(settings.format===1||settings.format===3?['蓝队','红队']:teams)[settings.team]
  $('loadingGoal').textContent=match.detail
@@ -360,12 +372,11 @@ async function play(source=null){
  $('loading').hidden=false;$('notice').hidden=true;if(!source)lock();
  try{
   await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f)));
-  const initial=source?.cfg||cfg
-  const art=await preload('play',equipped(initial),(pending,n)=>{
-   loadStage.textContent=pending.length?(n-pending.length)+' / '+n+'　'+pending.join(' · '):'正在准备画面'
+  const {Display,Round,art}=await battlefield((pending,n,retryFile)=>{
+   if(!starting)return
+   const status=pending.length?(n-pending.length)+' / '+n+'　'+pending.join(' · '):'正在准备画面'
+   loadStage.textContent=retryFile?'正在重试 '+retryFile+'　·　'+status:status
   })
-  if(!art)throw Error('Art loading failed');
-  if(!cfg.mute&&cfg.volume&&sfx.ready&&!sfx.bank)await Promise.race([sfx.ready,new Promise(ok=>setTimeout(ok,320))])
   if(source)watching=source
   else recording=new Tape({...cfg,seed:Math.floor(Math.random()*4294967296)})
   round=new Round({...cfg,...(watching||recording).cfg},roundEvent);round.replaying=!!watching
@@ -392,7 +403,9 @@ async function play(source=null){
    note('当前使用 CPU 渲染，启用浏览器硬件加速可改善帧率',3400)
   }else if(!watching&&!touch&&!document.pointerLockElement)note('点击画面锁定鼠标，也可用方向键转动视角',3400)
  }catch(e){
-  console.error(e);leave();note('战场准备中断，请再次进入战场',4000)
+  console.error(e);leave()
+  const file=e.message?.match(/(?:mesh:|资源不可用 )([a-z0-9]+)/i)?.[1]
+  note(file?'模型 '+file+' 加载失败，请重试':'战场准备中断，请刷新后重试',5000)
  }finally{starting=false;$('loading').hidden=true}
 }
 document.addEventListener('click',e=>{
@@ -400,13 +413,13 @@ document.addEventListener('click',e=>{
  const act=b.dataset.do
  if(act==='musicNext'){
   cfg.music=cfg.music||cfg.previousMusic||60;cfg.mute=false;if(!cfg.volume)cfg.volume=68
-  unlockMusic();sync();sfx.score?.next();return
+  unlockMusic();sync();sfx.score?.next();scoreStatus();return
  }
  if(act==='music'){
-  const playing=b.getAttribute('aria-pressed')==='true'
+  const playing=sfx.score?.playing
   if(playing){cfg.previousMusic=cfg.music;cfg.music=0}
-  else{cfg.music=cfg.previousMusic||cfg.music||60;cfg.mute=false;if(!cfg.volume)cfg.volume=68}
-  unlockMusic();sync();return
+  else{cfg.music=cfg.music||cfg.previousMusic||60;cfg.mute=false;if(!cfg.volume)cfg.volume=68}
+  unlockMusic();sync();if(!playing)sfx.score?.play();scoreStatus();return
  }
  if(b.dataset.pose){sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true;return}
  if(b.dataset.sample){
@@ -425,6 +438,7 @@ document.addEventListener('click',e=>{
   })
   return
  }
+ if(act==='play')sfx.music('loading')
  sfx.init();if(act!=='sound')sfx.ui();
  if(b.dataset.config){
   if(['fps','quality'].includes(b.dataset.config)&&Number(b.dataset.val)!==cfg[b.dataset.config])pace=new Pace()
@@ -525,16 +539,16 @@ window.addEventListener('keydown',e=>{
  if(waiting()&&!['KeyP','KeyH'].includes(k)){
   if(!redeploy.held&&/^(Key[WASD]|ShiftLeft|ShiftRight|Arrow(Left|Right|Up|Down))$/.test(k))keys[k]=true
   if(!round.ready)return
-  if(!redeploy.r&&(k==='Space'||k==='KeyB'||/^(Digit|Numpad)[1-4]$/.test(k)))redeploy.enter(round)
+  if(!redeploy.r&&(k==='Space'||k==='KeyB'||/^(Digit|Numpad)[1-3]$/.test(k)))redeploy.enter(round)
   if(k==='Enter'&&!e.target?.closest('button')){e.preventDefault();redeploy.confirm();return}
   if(k==='Space'){e.preventDefault();redeploy.toggle();return}
   if(k==='KeyB'){e.preventDefault();redeploy.editGun();return}
   if(!redeploy.held&&(k==='KeyQ'||k==='KeyE'))round.followAlly(k==='KeyQ'?-1:1)
-  const digit=/^(Digit|Numpad)([1-4])$/.exec(k)
-  if(digit){redeploy.editGun();redeploy.choose(cycleChoice(round.pending,+digit[2]-1));e.preventDefault()}
+  const digit=/^(?:Digit|Numpad)([1-3])$/.exec(k)
+  if(digit){redeploy.editGun();redeploy.choose(cycleChoice(round.pending,+digit[1]-1));e.preventDefault()}
   return
  }
- if(/^(Digit|Numpad)[1-4]$/.test(k)){issue(hotKey[+k.at(-1)-1]);e.preventDefault();return}
+ if(/^(Digit|Numpad)[1-3]$/.test(k)){issue(hotKey[+k.at(-1)-1]);e.preventDefault();return}
  keys[k]=true;
  switch(k){
   case 'KeyP':pause();break;
@@ -548,8 +562,7 @@ window.addEventListener('keydown',e=>{
   case 'KeyG':issue('toss');break;
   case 'KeyV':issue('ride');break;
   case 'KeyC':keys.crouchTap=true;break;
-  case 'ControlLeft':case 'ControlRight':keys.ctrlTap=true;break;
-  case 'KeyX':case 'KeyZ':keys.proneTap=true;break;
+  case 'ControlLeft':case 'ControlRight':keys.proneTap=true;break;
   case 'Tab':hud.scores=true;break;
   case 'KeyM':hud.map=!hud.map;break;
  }
@@ -558,7 +571,7 @@ window.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyF'&&mode=
 window.addEventListener('blur',()=>{if(mode==='fight')pause();else closeGallery?.inspect?.(false)});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){pause();sfx.music('hidden')}
- else sfx.music(mode==='home'?(panel==='armory'?'armory':'lobby'):mode==='end'?'end':'pause')
+ else if(sfx.ctx)unlockMusic()
 });
 const mobile=$('mobile'),stick=$('stick'),belt=$('touchBelt')
 let shownKit
@@ -649,7 +662,7 @@ function frame(t,fallback){
    if(recording)recording.capture(round,keys)
    const current=keys
    round.update(step,current)
-   if(current===keys){keys.tap=keys.crouchTap=keys.ctrlTap=keys.proneTap=keys.jump=false;keys.fire=held}
+   if(current===keys){keys.tap=keys.crouchTap=keys.proneTap=keys.jump=false;keys.fire=held}
   }
   clock-=step
  }
@@ -685,4 +698,9 @@ function route(){
  else visit('home')
 }
 route()
+// Give the first interaction (especially streaming music) a head start.
+setTimeout(()=>{
+ if(mode==='home'&&panel==='home'&&!document.hidden&&!navigator.connection?.saveData)
+  battlefield().catch(error=>console.warn('Battle preload deferred',error))
+},650)
 window.addEventListener('hashchange',route)

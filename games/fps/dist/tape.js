@@ -1,8 +1,9 @@
-import {readMods} from './attachments.js?v=2.9.1'
-import {hotKey} from './loadout.js?v=2.9.1'
+import {readMods} from './attachments.js?v=2.10.0'
+import {hotKey,loadout} from './loadout.js?v=2.10.0'
 // A tape contains only in-game controls at 60 Hz. It never reads raw key
 // events, and is kept in memory for the current page session.
-const controls=['fire','tap','jump','KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyC','ControlLeft','ShiftLeft','ShiftRight','run','ControlRight','KeyQ','KeyE','KeyZ','proneTap','crouchTap','ctrlTap','KeyF','inspectHold']
+// Leave the two retired controls at bits 19 and 22 unused.
+const controls=['fire','tap','jump','KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyC','ControlLeft','ShiftLeft','ShiftRight','run','ControlRight','KeyQ','KeyE',null,'proneTap','crouchTap',null,'KeyF','inspectHold']
 const apply=(round,op)=>{
  if(op&&typeof op==='object')return round.chooseMods(op.id,op.mask)
  if(typeof op==='number')return round.chooseKit(op)
@@ -26,8 +27,8 @@ function look(r,[yaw,pitch,aim]){
 }
 export class Tape{
  constructor(cfg,frames=[]){
-  const {kit,sidearm,alternate,blade,team,level,seed,format}=cfg
-  this.cfg={mods:readMods(cfg.mods),kit,sidearm,alternate,blade,team,level,seed,format};this.frames=frames;this.pending=[]
+  const {team,level,seed,format}=cfg
+  this.cfg={mods:readMods(cfg.mods),...loadout(cfg),team,level,seed,format};this.frames=frames;this.pending=[]
  }
  action(r,op){
   // Preserve the angle at action time, including commands between two ticks.
@@ -36,7 +37,7 @@ export class Tape{
  }
  capture(r,k){
   let mask=0
-  for(let j=0;j<controls.length;j++)if(k[controls[j]])mask|=1<<j
+  for(let j=0;j<controls.length;j++)if(controls[j]&&k[controls[j]])mask|=1<<j
   const f=[r.p.yaw,r.p.pitch,+r.aim,k.forward||0,k.right||0,mask]
   if(this.pending.length){f.push(this.pending);this.pending=[]}
   this.frames.push(f)
@@ -47,7 +48,7 @@ export class Tape{
   if(f[6])for(const action of f[6]){look(r,action);apply(r,action[3])}
   look(r,f)
   const k={forward:f[3],right:f[4]}
-  for(let j=0;j<controls.length;j++)if(f[5]&(1<<j))k[controls[j]]=true
+  for(let j=0;j<controls.length;j++)if(controls[j]&&f[5]&(1<<j))k[controls[j]]=true
   return k
  }
 }

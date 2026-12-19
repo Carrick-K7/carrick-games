@@ -1,7 +1,7 @@
 // Retargeted locomotion, hand constraints and secondary cloth motion.
 // Matrices in this module map bind positions directly to posed positions.
 import * as T from './vendor/three.module.js'
-import {walk,run} from './gaits.js?v=2.9.1'
+import {walk,run} from './gaits.js?v=2.10.0'
 const {sin,cos,abs,sqrt,PI,min,max}=Math,TAU=PI*2
 const V=(...args)=>new T.Vector3(...args),M=()=>new T.Matrix4()
 const clamp=(v,l=0,h=1)=>min(h,max(l,v)),mix=(a,b,t)=>a+(b-a)*t
@@ -57,6 +57,8 @@ function sample(phase,rate,target){
 const groundUp=V(0,1,0),downAxis=V(),groundPlane=M()
 const feet=[V(),V()],angles=[0,0],hip=V(),wrist=V(),shoulder=V(),pole=V()
 export function strideLength(speed){return 1.17+1.49*smooth(1.03,3.77,speed)}
+// Use the same local grip for both wrists and the third-person prop.
+export const caseHeight=(duck,progress)=>1.23-.37*duck-.13*(1-smooth(.01,.17,progress)+smooth(.83,1,progress))
 export function characterPose(a,time,angle,lean,fall,step){
  const speed=a.speed??a.moving??(step*3.6)
  const sx=a.slopeX||0,sz=a.slopeZ||0
@@ -139,14 +141,22 @@ export function characterPose(a,time,angle,lean,fall,step){
   j[fo].setPosition(v.copy(bind[fo]).applyMatrix4(j[fo]).negate().add(feet[i]))
   const arm='upper'+s,fore='elbow'+s,hand='hand'+s
   shoulder.copy(bind[arm]).applyMatrix4(j.chest)
-  wrist.copy(bind[hand]).applyMatrix4(j.arms)
+  if(a.operating)wrist.set(.205*s,caseHeight(crouch,a.progress),-.396)
+  else wrist.copy(bind[hand]).applyMatrix4(j.arms)
   if(s<0&&load>0){wrist.y-=.105*load;wrist.z+=.17*load;wrist.x-=.04*load}
   pole.set(s*(s<0?.41:.72)+e*curve*.13,-1,.23-(back?.32:0)*settle)
   twoBone(arm,fore,hand,shoulder,wrist,pole)
-  j[hand].copy(j.arms)
+  if(a.operating)j[hand].makeTranslation(wrist.x-bind[hand].x,wrist.y-bind[hand].y,wrist.z-bind[hand].z)
+  else j[hand].copy(j.arms)
   if(s<0&&load>0){const el=j[hand].elements;el[13]-=.105*load;el[14]+=.17*load;el[12]-=.04*load}
   const trail=a.swing?.[i]??(.083+.135*e+.094*e*sin(TAU*phase*2+s))
   at(j['strap'+s],j.pack,bind['strap'+s],-trail,0,s*.037+.054*curve*e-.078*turn)
+ }
+ // In the detailed rigs the rifle is separate from the arm segments.
+ // Sling it beside the pack without changing the wrist constraints.
+ if(a.operating&&a.lod>1){
+  j.arms.makeRotationX(-1.38).setPosition(.192,1.52,.249)
+  j.arms.multiply(pivot.makeTranslation(-bind.arms.x,-bind.arms.y,-bind.arms.z)).premultiply(j.pack)
  }
  for(const key of boneNames)j[key].premultiply(global)
  return j

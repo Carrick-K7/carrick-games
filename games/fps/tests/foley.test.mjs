@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {AudioEngine} from '../dist/sound.js?v=2.9.1'
-import {cues} from '../dist/cues.js?v=2.9.1'
-import {kits,galleryItems,cycleCues,sidearms} from '../dist/world.js?v=2.9.1'
-import {cuesForLoad} from '../dist/handling.js?v=2.9.1'
-import {Round} from '../dist/sim.js?v=2.9.1'
+import {AudioEngine} from '../dist/sound.js?v=2.10.0'
+import {cues} from '../dist/cues.js?v=2.10.0'
+import {kits,galleryItems,cycleCues} from '../dist/world.js?v=2.10.0'
+import {secondaries} from '../dist/loadout.js?v=2.10.0'
+import {cuesForLoad} from '../dist/handling.js?v=2.10.0'
+import {Round} from '../dist/sim.js?v=2.10.0'
 const dir=new URL('../tools/stems/foley/',import.meta.url)
 const src=JSON.parse(readFileSync(new URL('sources.json',dir)))
 const credits=readFileSync(new URL('../dist/art/AUDIO-CREDITS.txt',import.meta.url),'utf8')
@@ -24,9 +25,12 @@ for(const id of galleryItems){
  const rig=new AudioEngine({volume:80})
  let trace=[],t=0
  const simulate=(type,e)=>{if(['hand','load','loaded','cycle'].includes(type))rig.event(type,e,r)}
- const side=sidearms.includes(id)
- const r=new Round({kit:side?0:id,sidearm:side?id:3,seed:58},simulate)
- r.units=[r.p];r.slot=+side;r.supply[r.slot]=0
+ const side=secondaries.includes(id)
+ const r=new Round({kit:side?0:id,secondary:side?id:3,seed:58},simulate)
+ r.units=[r.p]
+ if(side){r.select(1);for(let i=0;i<20;i++)r.update(1/60,{})}
+ assert.equal(r.activeKit,id)
+ r.supply[r.mag]=0
  rig.ctx={get currentTime(){return t},state:'running'};rig.bank={}
  rig.voice=(key,vol,time,pan,rate)=>{
   if(!key.startsWith('cycle')&&!key.startsWith('load')&&!['sleeve','empty6'].includes(key))return

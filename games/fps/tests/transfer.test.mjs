@@ -3,25 +3,28 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.9.1'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.0'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
-// Advance a deterministic clock instead of keeping the suite idle for 16 seconds.
+// Advance a deterministic clock instead of waiting out real network stalls.
 const originalFetch=globalThis.fetch,originalImage=globalThis.Image
 const streams=new Map(),signals=new Map(),urls=[]
 mock.timers.enable({apis:['setTimeout']})
 try{
- globalThis.fetch=async(path,{signal})=>{
+ const requests=[]
+ const serve=async(path,{signal,priority},streaming=true)=>{
   const file=path.split('?')[0],data=readFileSync(new URL('../dist/'+file,import.meta.url))
   const type=file.endsWith('.bin')?'application/octet-stream':file.endsWith('.jpg')?'image/jpeg':'image/webp'
+  requests.push({file,priority})
   signals.set(file,signal)
-  const slow=file.endsWith('.bin')||file==='art/airframe.webp'
+  const slow=streaming&&(file.endsWith('.bin')||file==='art/airframe.webp')
   const body=slow?new ReadableStream({start(controller){
    streams.set(file,{controller,data})
    signal.addEventListener('abort',()=>controller.error(signal.reason),{once:true})
   }}):data
   return new Response(body,{headers:{'Content-Type':type}})
  }
+ globalThis.fetch=serve
  globalThis.Image=class{
   async decode(){
    const blob=resolveObjectURL(this.src)
@@ -30,11 +33,14 @@ try{
    urls.push(this.src)
   }
  }
- const job=prepare('play')
+ const job=prepare('play',[0,1])
  await drain()
  assert.equal(streams.size,7)
+ assert.ok(requests.slice(0,6).every(r=>r.file.endsWith('.bin')&&r.priority==='high'))
+ assert.ok(requests.slice(6).every(r=>r.priority==='low'&&!r.file.includes('portrait')))
  for(let part=0;part<4;part++){
-  mock.timers.tick(4000)
+  // A slow first byte, followed by a queue longer than a model's idle timeout.
+  mock.timers.tick(part===0?22000:9000)
   for(const [file,{controller,data}] of streams){
    assert.equal(signals.get(file).aborted,false,file)
    // This request waits in the browser queue for the first three intervals.
@@ -91,6 +97,73 @@ try{
  await Promise.all(rejected)
  assert.equal(await once('stall',()=>1),1)
  assert.equal(await once('trickle',()=>2),2)
+
+ // A fresh page starts a preload, then a match joins while kit.bin retries.
+ // A 503, a broken stream and a stalled transfer all recover in the same launch.
+ const {prepare:load}=await import('../dist/preparation.js?v=2.10.0#retry')
+ const attempts=new Map(),events=[]
+ globalThis.fetch=async(path,options)=>{
+  const file=path.split('?')[0],n=(attempts.get(file)||0)+1
+  attempts.set(file,n)
+  if(file==='art/kit.bin'&&n===1)return new Response(null,{status:503})
+  return serve(path,options,(file==='art/kit.bin'&&n===2)||(file==='art/recon.bin'&&n===1))
+ }
+ const background=load('play',[0])
+ await drain()
+ const match=load('play',[0],(pending,total,retry)=>events.push({pending,total,retry}))
+ assert.equal(events[0].retry,'kit.bin')
+ const stalledModel=signals.get('art/recon.bin')
+ mock.timers.tick(500);await drain()
+ const cut=streams.get('art/kit.bin')
+ cut.controller.enqueue(cut.data.subarray(0,512))
+ await drain()
+ cut.controller.error(new TypeError('connection lost'))
+ await drain()
+ mock.timers.tick(1000);await drain()
+ assert.equal(attempts.get('art/kit.bin'),3)
+ mock.timers.tick(40000);await drain()
+ assert.equal(stalledModel.aborted,false)
+ mock.timers.tick(6000);await drain()
+ assert.equal(stalledModel.aborted,true)
+ mock.timers.tick(500);await drain()
+ const [preloaded,loaded]=await Promise.all([background,match])
+ assert.equal(preloaded,loaded)
+ assert.ok(loaded.meshes.recon2?.length)
+ assert.ok(events.some(e=>e.retry==='recon.bin'))
+ assert.deepEqual(events.at(-1),{pending:[],total:4,retry:undefined})
+ for(const [file,n] of attempts)assert.equal(n,file==='art/kit.bin'?3:file==='art/recon.bin'?2:1,file)
+
+ // Missing models fail immediately. Temporary failures get two retries, and a
+ // later manual launch reuses all the other assets, including the rack close-up.
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.10.0#rack')
+ attempts.clear()
+ let status=404
+ globalThis.fetch=async(path,options)=>{
+  const file=path.split('?')[0]
+  attempts.set(file,(attempts.get(file)||0)+1)
+  if(file==='art/arms.bin'&&status)return new Response(null,{status})
+  return serve(path,options,false)
+ }
+ await assert.rejects(rack('rack',[0]),/arms.bin.*404/)
+ assert.equal(attempts.get('art/arms.bin'),1)
+ status=503
+ const exhausted=assert.rejects(rack('rack',[0]),/arms.bin.*503/)
+ await drain()
+ mock.timers.tick(500);await drain()
+ mock.timers.tick(1000);await exhausted
+ assert.equal(attempts.get('art/arms.bin'),4)
+ status=0
+ assert.ok((await rack('rack',[0])).meshes.gear0_2?.length)
+ assert.equal(attempts.get('art/portrait0.bin'),1)
+ for(const [file,n] of attempts)assert.equal(n,file==='art/arms.bin'?5:1,file)
+
+ // The total deadline also covers the delay between attempts.
+ let tries=0
+ const deadline=assert.rejects(once('backoff',()=>{tries++;throw Error('offline')},100,250,()=>{}),/资源超时/)
+ await drain()
+ mock.timers.tick(250);await deadline
+ mock.timers.tick(1000);await drain()
+ assert.equal(tries,1)
 }finally{
  mock.timers.reset()
  globalThis.fetch=originalFetch

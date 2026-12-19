@@ -1,16 +1,19 @@
-import {layers} from '../dist/sound.js?v=2.9.1'
+import {layers} from '../dist/sound.js?v=2.10.0'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.9.1'
-import {cues} from '../dist/cues.js?v=2.9.1'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.10.0'
+import {cues} from '../dist/cues.js?v=2.10.0'
 import {readFileSync} from 'node:fs'
 let state=9414
 Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
 const events=[]
 const start=(kit=5)=>{
  events.length=0
- const r=new Round({kit},(type,data)=>events.push({type,...data}))
- r.units=[r.p];r.p.z=81;r.aim=true;r.ads=1;r.time=16
+ const r=new Round({kit:0,secondary:5},(type,data)=>events.push({type,...data}))
+ r.units=[r.p]
+ if(kit===5){r.select(1);ticks(r,20)}
+ assert.equal(r.activeKit,kit)
+ r.p.z=81;r.aim=true;r.ads=1;r.time=16
  return r
 }
 function ticks(r,num,fire=false){for(let f=0;f<num;f++)r.update(1/60,{fire})}
@@ -20,7 +23,7 @@ assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,3,9])
  const r=start()
  assert.equal(r.zoom,4.2)
  ticks(r,1,true)
- assert.equal(r.supply[0],4)
+ assert.equal(r.supply[1],4)
  assert.ok(r.cycling&&r.scoped)
  ticks(r,5,true)
  assert.ok(r.scoped)
@@ -37,7 +40,7 @@ assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,3,9])
 }
 {
  const r=start();ticks(r,1,true)
- r.select(1);ticks(r,21);r.select(0);ticks(r,22);ticks(r,1,true)
+ r.select(0);ticks(r,21);r.select(1);ticks(r,22);ticks(r,1,true)
  assert.equal(r.shots,1)
  ticks(r,44)
  assert.equal(r.cycling,false)
@@ -46,14 +49,14 @@ assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,3,9])
  ticks(r,13)
  assert.ok(r.reload>0&&!r.reloadQueued)
  ticks(r,155)
- assert.equal(r.supply[0],5)
- assert.equal(r.reserve[0],23)
+ assert.equal(r.supply[1],5)
+ assert.equal(r.reserve[1],23)
 }
 {
- const r=start();r.supply[0]=1;ticks(r,1,true)
- assert.equal(r.supply[0],0);assert.ok(!r.cycling)
+ const r=start();r.supply[1]=1;ticks(r,1,true)
+ assert.equal(r.supply[1],0);assert.ok(!r.cycling)
  ticks(r,29);assert.ok(r.reload>0)
- ticks(r,Math.ceil(r.loadPlan.span*60));assert.equal(r.supply[0],5)
+ ticks(r,Math.ceil(r.loadPlan.span*60));assert.equal(r.supply[1],5)
  assert.equal(events.filter(e=>e.type==='cycle').length,0)
 }
 for(const [type,surface] of [['crate','timber'],['container','metal'],['car','metal'],['block','stone'],['ground','dirt']]){

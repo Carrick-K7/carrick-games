@@ -2,17 +2,17 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.9.1'
-import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.9.1'
-import {fitModel} from '../dist/mounts.js?v=2.9.1'
-import {unpack} from '../dist/collection.js?v=2.9.1'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.9.1'
-import {flourish} from '../dist/blade-art.js?v=2.9.1'
-import {Round} from '../dist/sim.js?v=2.9.1'
-import {Tape} from '../dist/tape.js?v=2.9.1'
-import {drawSight} from '../dist/hud.js?v=2.9.1'
-import {knifeTime} from '../dist/loadout.js?v=2.9.1'
-import {profile,readProfile} from '../dist/profile.js?v=2.9.1'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.10.0'
+import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.10.0'
+import {fitModel} from '../dist/mounts.js?v=2.10.0'
+import {unpack} from '../dist/collection.js?v=2.10.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.10.0'
+import {flourish} from '../dist/blade-art.js?v=2.10.0'
+import {Round} from '../dist/sim.js?v=2.10.0'
+import {Tape} from '../dist/tape.js?v=2.10.0'
+import {drawSight} from '../dist/hud.js?v=2.10.0'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.10.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.10.0'
 
 const m={assets:{}}
 for(const file of ['kit','arms','addons',...galleryItems.map(id=>'portrait'+id)]){
@@ -23,9 +23,11 @@ for(const {material} of Object.values(m.assets).flat())m[material]??=new T.MeshS
 const base=structuredClone(kits),all=Object.fromEntries(galleryItems.map(i=>[i,fullMask(i)]))
 const tick=(r,n,input={})=>{for(let i=0;i<n;i++)r.update(1/60,{...input})}
 const match=(id,mask=0)=>{
- const small=sidearms.includes(id)
- const r=new Round({kit:small?0:id,sidearm:small?id:3,mods:{[id]:mask},seed:496})
- r.units=[r.p];r.slot=Number(small);r.time=8
+ const side=secondaries.includes(id)
+ const r=new Round({kit:side?0:id,secondary:side?id:3,mods:{[id]:mask},seed:496})
+ r.units=[r.p];r.time=8
+ if(side){r.select(1);tick(r,21)}
+ assert.equal(r.activeKit,id)
  return r
 }
 let total=0,combinations=0
@@ -171,7 +173,7 @@ for(const v of [256,-1,1.5,'65',null,Infinity,NaN,2**32+65])assert.throws(()=>re
 console.log(configurations,'validated builds and',pictures,'unobstructed open sight pictures')
 assert.deepEqual(readMods({0:1,1:-2,3:32,4:1,10:1}),{0:1})
 assert.throws(()=>readMods({3:32},true))
-const settings={mods:all,kit:0,sidearm:9,volume:80,sens:33,quality:1,format:0,team:0,level:2,shake:1,fps:0,fov:65,music:60,feedback:80,mute:false,brightness:70}
+const settings={mods:all,kit:0,secondary:9,sidearm:9,volume:80,sens:33,quality:1,format:0,team:0,level:2,shake:1,fps:0,fov:65,music:60,feedback:80,mute:false,brightness:70}
 const zero={played:0,wins:0,downs:0}
 const p=profile(settings,{...zero,assists:0,points:0,seconds:0,deaths:0,byMode:[zero,zero,zero]})
 assert.deepEqual(readProfile(JSON.stringify(p)).settings.mods,all)
