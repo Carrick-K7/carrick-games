@@ -1,3 +1,6 @@
+import { parkSeat } from './parkArt.ts'
+import { machine } from './works.ts'
+import { spots, type Experience } from './leisure.ts'
 import { isSite } from './quarters.ts'
 import { street } from './interiors.ts'
 import { unit, dwelling, entrance } from './units.ts'
@@ -9,7 +12,8 @@ import { Street, BlockGrid } from './street.ts'
 import { built } from './city.ts'
 import * as T from 'three'
 import { smooth, clamp, lerp, mod, sin, cos, pi, TAU } from './math.ts'
-import { trainPoint } from './northLine.ts'
+import { widthAt, riverbank } from './stationAccess.ts'
+import { trainPoint, stops } from './northLine.ts'
 import type { Actor, Person, Simulation } from './simulation.ts'
 import { size, type Lot } from './city.ts'
 export const home = { x: -10, y: 10, z: 17, d: 203, yaw: 0.319, pitch: 0.478 }
@@ -75,7 +79,21 @@ export class CameraRig {
     const r = this.activity!
     if (w.speed) r.control(dt, this.keys)
     const g = this.goal
-    if (r.mode === 'bumper') {
+    if (r.mode === 'robot') {
+      const m = machine(r.robot, w.supply.state.time)
+      Object.assign(g, {
+        x: m.x,
+        z: m.z,
+        y: m.y + 0.82,
+        pitch: 0.27,
+        d: 4.88,
+        yaw: m.pose === 'work' ? 0.8 : 0.3,
+      })
+    } else if (r.mode in spots) {
+      const mode = r.mode as Experience
+      if (w.speed) r.breakers.control(mode, dt, this.keys, w.t)
+      Object.assign(g, r.breakers.camera(mode, w.t))
+    } else if (r.mode === 'bumper') {
       Object.assign(g, {
         x: arena.x,
         y: 0,
@@ -85,8 +103,7 @@ export class CameraRig {
         yaw: 0,
       })
       return
-    }
-    if (r.mode === 'climb') {
+    } else if (r.mode === 'climb') {
       const p = r.hike
       const summit = smooth((r.distance - trailLength + 5.3) / 5.3)
       const angle = Math.atan2(p.x + 192, p.z + 118)
@@ -132,6 +149,7 @@ export class CameraRig {
   constructor(public cam: T.PerspectiveCamera) {}
   stop() {
     if (this.activity) {
+      if (this.activity.mode === 'dive') Object.assign(this.now, { d: 17, pitch: 0.68, y: 0.1 })
       this.keys.clear()
       this.activity.mode = ''
       this.activity.target = null
@@ -409,6 +427,22 @@ export class CameraRig {
       this.pan(-x * dt * innerHeight * 0.62, -y * dt * innerHeight * 0.62 * Math.max(0.32, sin(n.pitch)))
     const g = this.goal
     if (this.activity) this.rideCamera(dt, w)
+    if (this.activity?.mode === 'coaster') {
+      const seat = parkSeat('coaster', w.t),
+        pitch = Math.asin(clamp(seat.rise ?? 0, -1, 1)) - 0.058 - this.tilt
+      const dir = seat.a + this.offset
+      const x = seat.x + 0.12 * cos(seat.a),
+        z = seat.z - 0.12 * sin(seat.a),
+        y = seat.y + 0.094
+      this.cam.position.set(x, y, z)
+      this.cam.lookAt(x + cos(dir) * cos(pitch), y + sin(pitch), z - sin(dir) * cos(pitch))
+      this.cam.near = 0.063
+      this.cam.fov = 66
+      this.cam.updateProjectionMatrix()
+      this.cam.updateMatrixWorld()
+      Object.assign(this.now, { ...g, x, y, z, d: 4.6 })
+      return
+    }
     if (this.airwatch) Object.assign(g, watch(w.t))
     if (this.tour) {
       this.tourT += dt
@@ -494,14 +528,16 @@ export class CameraRig {
       }
     }
     g.x = clamp(g.x, -395, 550)
-    g.z = clamp(g.z, this.airwatch ? -350 : -674, this.airwatch ? 350 : 243)
+    g.z = clamp(g.z, this.airwatch ? -350 : -674, this.airwatch ? 350 : 308)
     const k = snap ? 1 : 1 - Math.exp(-dt * (this.tour ? 1.4 : this.following ? 5.88 : 10.72))
     for (let j of ['x', 'z', 'y', 'pitch', 'd'] as const) n[j] = lerp(n[j], g[j], k)
     n.yaw += wrap(g.yaw - n.yaw) * (this.following && !snap ? 1 - Math.exp(-dt * 3.35) : k)
     const d = n.d * cos(n.pitch)
     this.cam.position.set(
       n.x + d * sin(n.yaw),
-      Math.max(0.69, n.y + n.d * sin(n.pitch)),
+      this.activity?.mode === 'dive' && n.y < -3.1
+        ? clamp(n.y + n.d * sin(n.pitch), -4.6, -1.19)
+        : Math.max(0.69, n.y + n.d * sin(n.pitch)),
       n.z + d * cos(n.yaw),
     )
     const eye = this.cam.position
@@ -529,7 +565,9 @@ export class CameraRig {
   ground(x: number, y: number) {
     return this.cast(x, y).intersectPlane(down, aim)
   }
+  stationHit = -1
   pick(x: number, y: number, w: Simulation, lotsOnly = false) {
+    this.stationHit = -1
     const ray = this.cast(x, y),
       bb = new T.Box3()
     let best = Infinity,
@@ -578,6 +616,26 @@ export class CameraRig {
       }
     for (const c of w.cars) probe(c, c.x, c.z, 1.5)
     for (const p of w.people) if (!p.hidden) probe(p, p.x + p.ox, p.z + p.oz, 0.89)
+    // A train or a resident takes precedence over the station behind them.
+    if (!result || isLot(result)) {
+      const stationBox = (id: number, X: number, Y: number, Z: number, W: number, H: number, D: number) => {
+        bb.set(low.set(X - W, Y - H, Z - D), high.set(X + W, Y + H, Z + D))
+        if (!ray.intersectBox(bb, aim)) return
+        const d = aim.distanceTo(ray.origin)
+        if (d < best) {
+          this.stationHit = id
+          best = d
+          result = null
+        }
+      }
+      for (const s of stops) {
+        stationBox(s.index, s.x, 12.91, s.z, widthAt(s.index) + 1.38, 2.143, 12.32)
+        stationBox(s.index, s.x, 7.68, s.z, widthAt(s.index) + 4.36, 0.53, 1.73)
+      }
+      stationBox(4, riverbank.x, 4.748, -20.29, 0.997, 4.624, 1.013)
+      for (let j = 0; j <= 13; j++)
+        stationBox(4, riverbank.x, 7.6 - j * 0.558, riverbank.z + j, 1.108, 0.605, 0.539)
+    }
     return result
   }
 }

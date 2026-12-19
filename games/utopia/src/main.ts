@@ -1,12 +1,23 @@
 import './style.css'
 import './catalog.css'
+import './section.css'
 import { Game } from './game.ts'
 import { Interface } from './ui.ts'
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
-try {
-  const game = new Game(canvas)
+import './release.css'
+import { welcome } from './start.ts'
+import { navigate } from './navigation.ts'
+import type { State } from './save.ts'
+import type { Simulation } from './simulation.ts'
+function run(s?: State, target = '', preview?: Simulation) {
+  if (!canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }))
+    throw Error('WebGL 2 不可用')
+
+  const game = new Game(canvas, s, preview)
   const ui = new Interface(game)
   if (location.search.includes('qa')) Object.assign(window, { ui })
+  if (target) navigate(game, target, (k) => ui.action(k))
+  if (s) game.save()
   game.run()
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
@@ -17,19 +28,7 @@ try {
     game.display.dirty = true
     ui.note('显示已恢复')
   })
-} catch (e) {
-  console.error(e)
-  const b = document.getElementById('loading')
-  if (b) {
-    b.style.overflow = 'auto'
-    b.innerHTML = `<div style="width:min(84vw,690px);margin:24px auto;background:#fffcf3;border-radius:22px;overflow:hidden;box-shadow:0 15px 70px #174b4e25">
-      <img src="${import.meta.env.BASE_URL}utopia.jpg" alt="Carrick Utopia · 晴屿湾日落" style="display:block;width:100%;height:auto"/>
-      <div style="padding:24px;line-height:1.7"><strong style="font-size:21px">晴屿湾未能启动</strong>
-      <p>游戏需要 WebGL 2。请在 Edge 或 Chrome 设置中开启图形加速，重启浏览器后重试。</p>
-      <small id="why" style="display:block;overflow-wrap:anywhere;opacity:.8"></small>
-      <button id="retry" style="cursor:pointer;border:0;border-radius:26px;background:#0b4b51;color:white;margin-top:16px;padding:12px 26px;font-size:16px">重新加载</button></div></div>`
-    document.getElementById('retry')!.onclick = () => location.reload()
-  }
-  const why = document.getElementById('why')
-  if (why) why.textContent = String(e)
 }
+const qa = new URLSearchParams(location.search).get('qa')
+if (qa !== null && qa !== 'welcome') run()
+else welcome(run)

@@ -206,6 +206,7 @@ export function avenues(k: Kit, r: () => number) {
         if (Math.abs(p.z + 87) < 3.1 && p.x > -130 && p.x < 138) continue
         const curb = offset(p, p.a, 0, 4.71 * s)
         if (forestClearance(curb.x, curb.z)) continue
+        if (curb.x > 8.41 && curb.x < 13.89 && curb.z > -22.3 && curb.z < 2.35) continue
         if (i === 1 && r() < 0.2) {
           k.box(0, 0.31, s * 4.66, 3.34, 0.18, 1.12, iron)
           k.box(0, 1.17, s * 5, 3.1, 1.73, 0.13, 0x5f9da0)

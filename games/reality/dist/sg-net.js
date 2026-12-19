@@ -1,3 +1,7 @@
+import {campusBends} from './sg-ntu-turns.js'
+import {arcMark,platformMark} from './sg-arc.js'
+import {kerb} from './sg-kerbs.js'
+import {blSpots,passage,boonLink} from './sg-boon.js'
 import {aprons} from './sg-aprons.js'
 import {woodLinks} from './sg-wood-data.js'
 import {passages} from './sg-passages.js'
@@ -44,6 +48,11 @@ export const marks=[
  ['rws','名胜世界换乘站','Resorts World Sentosa · B1',103.8208415,1.2566597,-.217,.016,-5.48],
  ['gb','滨海湾金沙','Marina Bay Sands',103.85766,1.28317,1.56,-.22,20]
 ].map(([slug,zh,name,lon,lat,h,tilt,eye])=>{const [x,z]=xy(lon,lat);return {slug,zh,name,x,z,h,tilt,eye}})
+for(const place of [...blSpots,arcMark,platformMark]){
+ const old=marks.find(t=>t.slug===place.slug)
+ if(old)Object.assign(old,place)
+ else marks.push(place)
+}
 export async function readData(key){
  const embedded=window.sgPacked?.[key]
  let stream
@@ -184,7 +193,10 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
  const overseas=new Set(['46211','46219','46239','47711'])
  for(const [id,s]of Object.entries(stops)){
   if(overseas.has(id)){delete stops[id];continue}
-  s[0]/=10;s[1]/=10;s[4]=id;add(s[0],s[1],'t',s)
+  s[0]/=10;s[1]/=10;s[4]=id
+  const k=kerb(id)
+  if(k)add(k.wait.x,k.wait.z,'t',[k.wait.x,k.wait.z,...s.slice(2)])
+  else add(s[0],s[1],'t',s)
  }
  db.lines=[]
  for(const [no,dir,title,ids,raw] of lines){
@@ -245,6 +257,11 @@ export function inBlock(x,z,y=0){
   if(hit)return
   for(const b of o.b){
    if(b[1]*.1<=y+.25||b[2]*.1>=y+1.2&&!b.passage||!inside(b[3],x,z))continue
+   if(y<4.6&&passage(x,z,b)===false)continue
+   // The overhead EW28 station has no ground-floor wall across St 63.
+   // Restrict the opening to the road + verges, outside both stair cores.
+   if(y<4.65&&b.sg?.type==='train_station'&&Math.abs(x+13643)<82&&
+      Math.abs(z-1372.8+.00888*(x+13643))<16.95)continue
    if(b.passage&&y+1.2<6.2&&!b.passage[1].some(([p,...holes])=>inside(p,x,z)&&!holes.some(r=>inside(r,x,z))))continue
    hit=true;break
   }
@@ -300,6 +317,16 @@ export function parking(x,z){
  const off=p.w[2]>1?(p.w[1]*.05-p.w[1]*.05/p.w[2]):0
  return {...p,x:p.x+p.v*off,z:p.z-p.u*off}
 }
+export const jwStops=['22501','22511','22521','22529','22519','22509']
+export function jwCurb(id){
+ const stop=db.stops[id]
+ if(!stop||!jwStops.includes(id))return null
+ const a=nearRoad(stop[0],stop[1],1,true)
+ if(!a||a.name!=='Jurong West Street 63')return null
+ // Use the oriented lane, not the stop pin. Pin 22521 is inside the carriageway.
+ const t=a.w[1]*.05+1.74
+ return {x:a.x+a.v*t,z:a.z-a.u*t,h:a.h-1.57079632679,a}
+}
 export function worldStop(v){
  const a=db.stops[v];return {x:a[0],z:a[1],name:a[2],street:a[3],id:v}
 }
@@ -352,7 +379,9 @@ export function busTrip(line,links=db.links){
   if(i){
    const shift=woodLinks[no+'/'+dir+'/'+(i-1)]
    if(shift&&shift[2])list[i-1].berth='B'+shift[2]
-   const link=shift?.[0]||links?.[no+'/'+dir+'/'+(i-1)]||links?.[list[i-1].id+'-'+stop.id]
+   let link=shift?.[0]||links?.[no+'/'+dir+'/'+(i-1)]||links?.[list[i-1].id+'-'+stop.id]
+   link=boonLink(link,no,list[i-1],stop)
+   if(no==='179'&&link)link=campusBends(link)
    if(link){
     for(let j=0;j<link.length;j+=2)append(link[j]/10,link[j+1]/10)
    }else{
@@ -370,10 +399,19 @@ export function busTrip(line,links=db.links){
  if(!seg.length)return null
  for(let i=0;i<list.length;i++){
   const q=list[i]
+  if(q.gate!=null&&!q.alight)q.service=no
   q.d=i===0?0:(i===list.length-1?seg.total:seg[anchors[i]-1]?.end??seg.total)
   // Stop identifiers can describe an entire interchange or concourse.
   // Keep the official map pin, and resolve boarding against its bus bay.
+  const k=kerb(q.id)
+  if(k){
+   const at=q.d-k.advance,bay=point(seg,at)
+   if(at>0&&distTo(bay,k)<5.4&&Math.cos(bay.h-k.yaw)>.97){
+    q.originalBay=point(seg,q.d);q.d=at;q.platform=k.wait
+   }
+  }
   q.bay=point(seg,q.d)
+  if(q.changeGear)q.bay.h+=Math.PI
  }
  const wood=[]
  for(let i=1;i<list.length;i++){
@@ -385,6 +423,7 @@ export function busTrip(line,links=db.links){
   const stop=list.find(t=>t.id==='14519')
   if(stop)hub=[onTrack(seg,{x:594,z:10526},stop.d-1100,stop.d-200).d,onTrack(seg,{x:568.4,z:10513.3},stop.d+100,stop.d+940).d]
  }
- return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood}
+ const reverseEnd=list[0].changeGear?seg[list[0].changeGear-1].end:0
+ return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd}
 }
 

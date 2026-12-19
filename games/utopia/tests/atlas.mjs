@@ -3,7 +3,7 @@
 import * as T from 'three'
 import fs from 'node:fs'
 import { Kit, shapes, labels } from '../src/kit.ts'
-import { cells } from '../src/thumbs.ts'
+import { cells as allImages } from '../src/thumbs.ts'
 import { facilities } from '../src/landmarks.ts'
 import { building, spin } from '../src/architecture.ts'
 import { makeLot } from '../src/city.ts'
@@ -23,6 +23,7 @@ cabins(city, 0)
 amuse(city, new Rides(), 0)
 const geo = {},
   meshes = []
+const cells = allImages.filter((s) => !/^works[0-3]$|^ride[0-6]$/.test(s))
 if (cells.length > 56) throw Error('Expand the atlas first')
 function item(id, i) {
   let k = kit()

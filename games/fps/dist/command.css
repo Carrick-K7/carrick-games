@@ -1,7 +1,7 @@
 /* Carrick FPS • East Cape Harbour */
 :root{--navHeight:clamp(72px,10.2vh,110px);--footHeight:clamp(76px,10.8vh,118px);--paper:#f6f6f0;--hair:#d1e2ed46}
 #lobby{background:#112631;isolation:isolate;overflow:clip}
-#keyart{background:url(art/carrick-fps.webp?v=2.7.0) 68% 34%/cover no-repeat;transition:filter .32s}
+#keyart{background:url(art/carrick-fps.webp?v=2.9.0) 68% 34%/cover no-repeat;transition:filter .32s}
 #shade{pointer-events:none;background:linear-gradient(180deg,#030f19cb,transparent 21%,transparent 70%,#020c14dc),linear-gradient(90deg,#07172262 0%,#07182338 35%,transparent 65%)}
 #embers{opacity:.8}
 header{height:var(--navHeight);top:0;gap:clamp(27px,3.15vw,68px);border-bottom:1px solid var(--hair)}
@@ -28,9 +28,9 @@ nav button.active:after{box-shadow:0 -5px 19px #ffc33b58;left:-2px;right:-2px}
 .tags [data-i=caret]{font-size:.64em;transform:rotate(180deg)}
 .tags button:hover i{color:inherit}
 #formats,.actions{width:94%;display:grid;gap:var(--gap)}
-#formats{grid-template-columns:repeat(3,minmax(0,1fr))}
-#formats button{position:relative;height:clamp(80px,6.7vw,127px);overflow:hidden;gap:clamp(13px,1.2vw,24px);background:linear-gradient(110deg,#172932d9,#0b1926bf);border:1px solid #d0dfeb59;color:#eff4f4;transition:background .2s,border-color .2s,transform .2s}
-#formats .patch{width:clamp(29px,2.54vw,52px);height:auto;opacity:.92}
+#formats{grid-template-columns:repeat(4,minmax(0,1fr))}
+#formats button{position:relative;height:clamp(80px,6.7vw,127px);overflow:hidden;gap:clamp(7px,.73vw,15px);padding-inline:3px;background:linear-gradient(110deg,#172932d9,#0b1926bf);border:1px solid #d0dfeb59;color:#eff4f4;transition:background .2s,border-color .2s,transform .2s}
+#formats .patch{width:clamp(24px,2.13vw,44px);height:auto;opacity:.92}
 #formats span{display:grid;gap:.45em;justify-items:start}
 #formats strong{letter-spacing:.045em;font-size:clamp(16px,1.33vw,27px);font-weight:720}
 #formats small{font:700 clamp(15px,1.14vw,22px)/1 Barlow,sans-serif;color:#c0cdd4;letter-spacing:.04em}
@@ -76,7 +76,7 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 .dialog .close{top:clamp(16px,2.12vw,44px);right:clamp(16px,2vw,44px)}
 .dialog .primary,.armory .primary{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
 #notice{background:#081922ef;color:var(--paper);border-left:3px solid var(--signal)}
-#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.7.0) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
+#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.9.0) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
 #loading img{position:absolute;top:7vh;left:var(--side);width:clamp(170px,16vw,340px)}
 #loadingMeta{font-weight:650;color:var(--signal);font-size:clamp(16px,1.25vw,25px);letter-spacing:.05em}
 #loading b{font-size:clamp(42px,6vw,110px);letter-spacing:.07em}
@@ -378,3 +378,25 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 #musicNext{display:grid;place-items:center;color:#cddae3;width:26px;min-height:30px}
 #musicNext:hover,#musicNext:focus-visible{color:var(--signal)}
 @media(max-width:920px){#musicNext{display:none}}
+
+/* Four equal mode tiles, including compact landscape controls. */
+#formats button{min-width:0;white-space:nowrap}
+#formats span{min-width:0}
+@media (max-width:1190px) and (orientation:landscape){
+ #formats button{gap:5px}
+ #formats strong{letter-spacing:0}
+ #formats .patch{width:22px}
+}
+@media (orientation:landscape) and (max-width:760px),(orientation:landscape) and (max-height:450px){
+ #formats .patch{display:none}
+ #formats span{justify-items:center}
+ #formats .selectedMark{width:13px;height:13px}
+}
+@media (max-width:420px){
+ #formats strong{font-size:14px;letter-spacing:0}
+ .segment:has([data-config="format"]){display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:342px){
+ #formats strong{font-size:13px}
+ #formats small{font-size:12px}
+}

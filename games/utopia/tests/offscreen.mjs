@@ -1,4 +1,5 @@
 // Headless geometry / shader regression input. This does not require a browser or DOM.
+import { reefArt } from '../src/oceanArt.ts'
 import { flightAt } from '../src/flights.ts'
 import { coastTexture, waterGrid, reflectCamera, vessels } from '../src/water.ts'
 import fs from 'node:fs'
@@ -168,6 +169,39 @@ for (const name of list) {
   if (name === 'bump') rig.goal = { x: 115, y: 0, z: 102, d: 39, pitch: 1.13, yaw: 0 }
   if (name === 'atlasview') rig.goal = { x: 63, y: 0, z: -56, d: 794, pitch: 1.51, yaw: 0 }
   if (name === 'max') rig.goal = { x: 73, y: 1, z: -63, d: 794, pitch: 0.53, yaw: 0.23 }
+  if (name === 'central' || name === 'centralSun' || name === 'centralClose') {
+    w.setTime(481)
+    for (let i = 0; i < 200; i++) {
+      w.step(0.2)
+      if (w.trains.some((t) => t.north && t.station === 4 && t.hold > 0 && t.hold < 1.76)) break
+    }
+    rig.goal =
+      name === 'centralClose'
+        ? { x: 16.9, y: 5.71, z: -14.85, d: 36.3, pitch: 0.394, yaw: -0.958 }
+        : { x: 18.86, y: 4.02, z: -16, d: 41.2, pitch: 0.25, yaw: -0.84 }
+  }
+  if (name === 'escalator' || name === 'stationElevator' || name === 'stationHall') {
+    const v = rig.explore(w)
+    v.rideStation({ id: 20, station: 4 }, true, name === 'stationElevator')
+    for (let i = 0; i < 1520 && v.guide; i++) {
+      w.t += 1 / 45
+      v.step(1 / 45, new Set())
+      if (
+        (name === 'stationElevator' && v.guide?.body.action === '等候直梯') ||
+        (name === 'stationHall' && v.y < 8.56) ||
+        (name === 'escalator' && v.y < 7.73)
+      )
+        break
+    }
+  }
+  if (name === 'centralEast') rig.goal = { x: 20.5, y: 6.05, z: -16, d: 36, pitch: 0.31, yaw: 1.2 }
+  if (name === 'sakura') rig.goal = { x: -29.8, z: -58.4, y: 3.3, d: 8, pitch: 0.041, yaw: -1.19 }
+  if (name === 'blossoms') rig.goal = { x: 43.35, z: -77, y: 2.19, d: 9, pitch: 0.097, yaw: 0.53 }
+  if (name === 'mapleLeaves') rig.goal = { x: 48.6, z: -477.7, y: 4.34, d: 10.93, pitch: 0.012, yaw: 2.631 }
+  if (name === 'mapleGrove') rig.goal = { x: 41, z: -467, y: 3.35, d: 35, pitch: 0.493, yaw: -0.1 }
+  if (name === 'centralExit') rig.goal = { x: 11, y: 3.1, z: -19, d: 16, pitch: 0.085, yaw: -0.26 }
+  if (name === 'centralPlan') rig.goal = { x: 18, y: 1, z: -16, d: 62, pitch: 1.54, yaw: 0 }
+  if (name === 'northExit') rig.goal = { x: 60, y: 6.5, z: -324, d: 59, pitch: 0.41, yaw: -0.77 }
   if (name === 'airportstation') rig.goal = { x: 264, y: 4, z: -16, d: 61, pitch: 0.42, yaw: -0.78 }
   if (name === 'four') rig.goal = { x: 398, y: 0, z: -5, d: 397, pitch: 1.15, yaw: 1.54 }
   if (name === 'airport') rig.fly(5)
@@ -283,6 +317,50 @@ for (const name of list) {
     rig.explore(w).arrive(w.lots.find((l) => l.id === 19))
     rig.street.sit()
   }
+  const v1 = {
+    works: [424, 2, -327, 204, 0.846, -0.4],
+    assembly: [394, 1.4, -359, 56, 0.6, 0.43],
+    machine: [394, 1.1, -348, 8, 0.33, 0.51],
+    lounge: [476, 1, -292, 24, 0.49, 0.53],
+    spa: [474.2, 0.9, -293, 4.41, 0.25, 0.43],
+    pier: [153, 4, 153, 203, 0.71, 0.29],
+    coaster: [191, 8, 122, 72, 0.37, -0.38],
+    wheel: [101, 10, 160, 56, 0.21, 0.53],
+    south: [144, 3, 153, 271, 0.88, 0.03],
+    charge: [-58, 1, -322, 23, 0.4, 0.32],
+  }[name]
+  if (['dive', 'ski', 'surf', 'swing', 'ship', 'pilot'].includes(name)) {
+    rig.startActivity(name === 'pilot' ? 'coaster' : name, w)
+    if (name === 'pilot') w.t = 13
+    for (let s = 0; s < 40; s++) {
+      w.t += 0.04
+      rig.update(0.04, w, true)
+    }
+    if (name === 'dive') {
+      stat.reset()
+      reefArt(stat)
+      stat.flush()
+    }
+  }
+  if (name === 'nightFloor') rig.goal = { x: 390, y: 1.5, z: -358, d: 35, pitch: 0.43, yaw: 0.46 }
+  if (name === 'baywide') rig.goal = { x: 159, z: 136, y: 7, d: 172, pitch: 0.46, yaw: 0.52 }
+  if (name === 'hangar') rig.goal = { x: 393, y: 1.4, z: -359, d: 48, pitch: 0.49, yaw: 0.4 }
+  if (name === 'link') rig.goal = { x: 310, y: 0, z: -323, d: 93, pitch: 1.04, yaw: -0.11 }
+  if (name === 'worker') {
+    w.supply.state.time = 155
+    w.supply.state.productionTime = 155
+    rig.goal = { x: 391, y: 1, z: -348.48, d: 5.6, pitch: 0.25, yaw: 1.21 }
+  }
+  if (name === 'eveningPark') rig.goal = { x: 151, z: 139, y: 7, d: 148, pitch: 0.45, yaw: 0.345 }
+  if (name === 'docking') {
+    const car = w.fleet.cabs[0]
+    rig.goal = { x: car.x, y: 0.85, z: car.z, d: 6.3, pitch: 0.42, yaw: car.a + 0.28 }
+  }
+  if (name === 'drive') rig.focus(w.cars[0])
+  if (v1) {
+    const [x, y, z, d, pitch, yaw] = v1
+    rig.goal = { x, y, z, d, pitch, yaw }
+  }
   if (name === 'rows') rig.fly(27)
   if (name === 'villas' || name === 'villasunset') rig.fly(28)
   if (name === 'valley') rig.goal = { x: -22, z: -386, y: 0, d: 583, pitch: 1.266, yaw: 0.1 }
@@ -297,9 +375,20 @@ for (const name of list) {
       ? 1.5
       : name === 'bluehour' || name === 'cafeRain'
         ? 18.65
-        : ['night', 'citynight', 'port', 'nightport', 'moonlight', 'sunpark'].includes(name)
+        : [
+              'night',
+              'citynight',
+              'port',
+              'nightport',
+              'moonlight',
+              'sunpark',
+              'eveningPark',
+              'nightFloor',
+            ].includes(name)
           ? 20.1
-          : ['utopia', 'dusk', 'after', 'sunset', 'villasunset', 'golden', 'tide'].includes(name)
+          : ['utopia', 'centralSun', 'dusk', 'after', 'sunset', 'villasunset', 'golden', 'tide'].includes(
+                name,
+              )
             ? 17.72
             : 15.13,
   )

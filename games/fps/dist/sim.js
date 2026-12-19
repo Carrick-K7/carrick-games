@@ -1,20 +1,23 @@
-import {Inspection} from './inspection.js?v=2.7.0'
-import {rememberFall,updateFallen} from './fallen.js?v=2.7.0'
-import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.7.0'
-import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.7.0'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.7.0'
-import {firstContact} from './body.js?v=2.7.0'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.7.0'
-import {spanAt,overhang} from './elevation.js?v=2.7.0'
-import {cast,advanceHands,advanceProp,loadPlan,extract} from './handling.js?v=2.7.0'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.7.0'
-import {newOpening,followOpening} from './routes.js?v=2.7.0'
-import {deckAt} from './layout.js?v=2.7.0'
-import {advanceGait} from './motion.js?v=2.7.0';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,clamp,cycleCues,surfaceOf} from './world.js?v=2.7.0';
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.9.0'
+import {deploy} from './spawn.js?v=2.9.0'
+import {Inspection} from './inspection.js?v=2.9.0'
+import {rememberFall,updateFallen} from './fallen.js?v=2.9.0'
+import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.9.0'
+import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.9.0'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.9.0'
+import {firstContact} from './body.js?v=2.9.0'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.9.0'
+import {spanAt,overhang} from './elevation.js?v=2.9.0'
+import {cast,advanceHands,advanceProp,loadPlan,extract} from './handling.js?v=2.9.0'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.9.0'
+import {planControl} from './control.js?v=2.9.0'
+import {interiorRoof,galleries} from './gallery.js?v=2.9.0'
+import {deckAt} from './layout.js?v=2.9.0'
+import {advanceGait} from './motion.js?v=2.9.0';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,clamp,cycleCues,surfaceOf} from './world.js?v=2.9.0';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {award,beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal} from './matches.js?v=2.7.0'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal} from './matches.js?v=2.9.0'
 export const redeployTime=5
 
 export class Round{
@@ -28,14 +31,15 @@ export class Round{
   this.nav=new Navigation(this.boxes,this.random);
   this.mods=readMods(config.mods);this.pendingMods={...this.mods}
   this.arsenal=kits.map((_,id)=>customize(id,this.mods[id]))
-  this.laserOff=new Set()
+  this.laserOff=new Set();this.singleIds=new Set()
   this.team=config.team||0;this.level=config.level??1;
-  this.time=0;this.start=this.rules.seconds;this.left=this.start;this.tickets=this.rules.tickets;this.phase=0;this.progress=0;this.secured=0;this.zone=this.zones[0];this.inside=[0,0];
-  this.units=Array.from({length:this.rules.size*2},(_,i)=>({i,team:i<this.rules.size?this.team:1-this.team,name:i?names[i-1]:'Carrick',kills:0,deaths:0,points:0,assists:0,captures:0}));
-  this.p=this.units[0];this.pending=loadout(config);this.grenades=[];this.fallen=[];this.streak=0;this.shots=0;this.hits=0;
-  const [px,pz]=this.team?this.zone.north:this.zone.south
-  this.vehicle={x:this.format?400:px-4,z:pz,y:0,hp:this.format?0:330,yaw:this.team?Math.PI:0,v:0};
-  this.load=this.boxes.find(b=>b.type==='freight');this.fallAt=0;this.envTimer=3.3;this.breachCount=[0,0];this.phaseTime=0;
+  this.time=0;this.start=this.rules.seconds;this.left=this.start;this.tickets=this.rules.tickets;this.phase=0;this.progress=0;this.secured=0;this.zone=this.zones[this.format===3?1:0];this.inside=[0,0];
+  this.units=Array.from({length:this.rules.size*2},(_,i)=>({i,team:i<this.rules.size?this.team:1-this.team,name:i?names[i-1]:'Carrick',kills:0,deaths:0,assists:0,captures:0}));
+  this.p=this.units[0];this.pending=loadout(config);this.grenades=[];this.fallen=[];this.shots=0;this.hits=0;
+  const [px,pz]=this.rules.bases?.[this.team]??(this.team?this.zone.north:this.zone.south)
+  this.vehicle={x:this.format?400:px-4,z:pz,y:0,hp:this.format?0:armorHP,yaw:this.team?Math.PI:0,v:0};
+  prepareArmor(this)
+  this.load=this.boxes.find(b=>b.type==='freight');this.fallAt=0;this.envTimer=3.3;this.phaseTime=0;
   // Stable behaviour per teammate across lives, independent of the equipment list.
   for(const a of this.units)if(a.i)a.profile=newPersonality(this.random)
   for(const a of this.units)this.spawn(a,true);
@@ -53,11 +57,23 @@ export class Round{
  get pendingKit(){return this.pending.kit}
  get pendingSidearm(){return this.pending.sidearm}
  get number(){return this.slotOrder.indexOf(this.slot)+1}
+ get canSelectFire(){return !this.p.ride&&[0,1,7,8].includes(this.activeKit)}
+ get isSingle(){return !!(this.gun.single||this.gun.bolt||this.singleIds.has(this.activeKit))}
+ toggleFireMode(){
+  if(!this.canSelectFire||this.p.hp<=0||this.over||this.pauseLeft||this.reload||this.throwTime||this.swap)return
+  this.cancelInspect();this.buffer=0
+  if(this.isSingle)this.singleIds.delete(this.activeKit)
+  else this.singleIds.add(this.activeKit)
+  this.event('fireMode',{single:this.isSingle})
+ }
+ respawnNow(){
+  if(this.ready&&this.format!==2&&this.p.hp<=0&&!this.over)this.p.dead=0
+ }
  get inspectTime(){return this.inspection.time}
  get inspectVariant(){return this.inspection.variant||0}
  get inspectLeft(){return this.inspection.left}
  inspect(){
-  if(this.p.ride||this.swing||this.throwTime||this.reload||this.cycling||this.p.hp<=0||this.pauseLeft||this.over)return
+  if(this.launcher||this.p.ride||this.swing||this.throwTime||this.reload||this.cycling||this.p.hp<=0||this.pauseLeft||this.over)return
   if(this.swap){this.inspection.pending=true;return}
   this.aim=false
   if(this.inspection.begin(this.activeKit))this.event('inspect',{id:this.activeKit,variant:this.inspectVariant})
@@ -68,7 +84,7 @@ export class Round{
  }
  // Spectating is camera-only and cannot alter decisions or the replay seed.
  get watchingAlly(){
-  if(this.format!==2||this.p.hp>0||this.time-this.p.lastDamage<.86)return null
+  if(this.format!==2||this.p.hp>0||(this.downBody?!this.ready:this.time-this.p.lastDamage<.86))return null
   const current=this.units[this.observedIndex]
   if(current?.i&&current.team===this.team&&current.hp>0)return current
   return this.units.find(u=>u.i&&u.team===this.team&&u.hp>0)||null
@@ -79,8 +95,8 @@ export class Round{
   const candidates=this.units.filter(u=>u.i&&u.team===this.team&&u.hp>0)
   this.observedIndex=candidates[(candidates.indexOf(now)+sign+candidates.length)%candidates.length].i
  }
- get activeKit(){return this.p.ride?4:this.items[this.slot]}
- get gun(){return this.arsenal[this.activeKit]}
+ get activeKit(){return this.p.ride?4:this.launcher?12:this.items[this.slot]}
+ get gun(){return this.launcher?launcher:this.arsenal[this.activeKit]}
  get laserOn(){return !!this.gun.laser&&!this.laserOff.has(this.activeKit)}
  toggleLaser(){
   if(!this.gun.laser||this.p.hp<=0||this.swap||this.pauseLeft)return
@@ -100,7 +116,7 @@ export class Round{
   return near<100?near:0
  }
  get visualKit(){return this.items[this.swap>.16?this.previousSlot:this.slot]}
- get visualGun(){return this.p.ride?kits[4]:this.arsenal[this.visualKit]}
+ get visualGun(){return this.launcher?launcher:this.p.ride?kits[4]:this.arsenal[this.visualKit]}
  get magnification(){
   const a=this.ads,smooth=a*a*(3-2*a)
   return Math.pow(this.visualGun.zoom,smooth)
@@ -128,29 +144,21 @@ export class Round{
  get point(){return this.zone}
  routeIndex(a){return (((a.i&15)>>2)+(a.deaths%3===2?1:0)+this.phase+a.team)%4}
  spawn(a,initial=false){
-  const defending=a.team!==this.attack,side=defending?1:-1,[cx,cz]=defending?this.zone.north:this.zone.south
-  let origin=cz+(initial?0:defending?-1:-4),pos
-  if(!a.i&&initial)pos={x:cx,z:origin}
-  else{
-   let best=-1
-   for(let k=0;k<8;k++){
-    const route=this.zone.routes[this.routeIndex(a)]
-    const bias=a.i?clamp((route[0]-cx)*.72,-25,25):0
-    let loc=this.nav.nearby(cx+bias+this.rand(-10,10),origin-side*(initial&&a.i?this.rand(0,14):0),4)
-    if(!this.format&&initial&&a.i&&a.team===this.team&&a.i<5&&!this.team)loc=this.nav.nearby([-7,6,-2,3][a.i-1],origin-[5,7,11,14][a.i-1],1.3)
-    let score=dist(loc,this.vehicle)<3.7?0:100;
-    for(const other of this.units)if(other.hp>0&&a!==other)score=Math.min(score,dist(loc,other)*(other.team===a.team?11:1));
-    if(score>best){pos=loc;best=score}if(score>16)break;
-   }
-  }
-  Object.assign(a,pos,{y:deckAt(pos.x,pos.z),vy:0,vx:0,vz:0,lane:a.i?this.routeIndex(a):-1,stage:-1,entry:null,arrived:false,cover:null,stance:0,pace:0,duck:0,pitch:0,hp:100,yaw:defending?Math.PI:0,immune:this.time+(a.i?1:2.6),lastDamage:-10,impactSide:0,impactPower:0,hitByPlayer:-10,walk:0,phase:(a.i*.6180339)%1,travelYaw:defending?Math.PI:0,backStep:false,moving:0,ride:false,dead:0,target:null,fire:this.rand(.28,.7),think:this.rand(.02,.35),plan:0,flash:0,skill:this.rand(.78,1.15),stride:this.rand(3.05,4.45),bias:this.rand(-1,1),blocked:0});
+  const defending=a.team!==this.attack,pos=deploy(this,a,initial)
+  const facing=this.format===3?(defending?-1:1)*Math.PI/2:defending?Math.PI:0
+  a.objective=a.goal=null
+  Object.assign(a,pos,{y:deckAt(pos.x,pos.z),vy:0,vx:0,vz:0,lane:a.i?this.routeIndex(a):-1,stage:-1,arrived:false,stance:0,pace:0,duck:0,pitch:0,hp:100,yaw:facing,immune:this.time+(a.i?1:2.6),lastDamage:-10,impactSide:0,impactPower:0,hitByPlayer:-10,walk:0,phase:(a.i*.6180339)%1,travelYaw:facing,backStep:false,moving:0,ride:false,dead:0,target:null,fire:this.rand(.28,.7),think:this.rand(.02,.35),plan:0,flash:0,skill:this.rand(.78,1.15),stride:this.rand(3.05,4.45),bias:this.rand(-1,1),blocked:0});
   if(a.profile){
    a.stride*=.5+.5*a.profile.pace
    a.skill*=.5+.45*a.profile.accuracy
   }
+  a.specialist=!this.format&&a.team!==this.team&&a.i%4===0
+  a.tracking=a.nextRocket=0
   a.steps=createFootstepState(a,a.i%2?'R':'L')
   a.voice=[0,1,8,7,0,8,1][a.i%7];a.until=0;a.blockedLane=false
   if(!a.i){
+   this.launcher=false;this.rounds=2;this.rpgReady=0
+   this.ready=false;this.downBody=null;this.deploymentAt=Infinity
    this.observedIndex=0;Object.assign(this,this.pending)
    for(const id of new Set([...Object.keys(this.mods),...Object.keys(this.pendingMods)].map(Number))){
     if(this.mods[id]===this.pendingMods[id])continue
@@ -169,13 +177,22 @@ export class Round{
    this.burst=0;this.lastShot=-10;this.lastArm=-1;this.settleAfter=0;this.shouldered=false;this.aimRate=0
    this.cycleLeft=this.cueIndex=0;this.fireHeld=this.reloadQueued=false;this.slot=0;this.supply=[...this.items.map(id=>this.arsenal[id].mag??0),kits[4].mag]
    this.reserve=this.supply.map((count,i)=>i===4?Infinity:count*5)
-   this.aim=false;this.ads=0;this.reload=0;this.cool=0;this.recoil=0;this.swap=0;this.frags=2;this.throwTime=0;this.streak=0;this.sprint=0;this.nextSupply=0;
+   this.aim=false;this.ads=0;this.reload=0;this.cool=0;this.recoil=0;this.swap=0;this.frags=2;this.throwTime=0;this.sprint=0;this.nextSupply=0;
    if(!initial)this.event('respawn',{kit:this.kit})
   }
  }
+ toggleLauncher(){
+  if(this.format||this.p.ride||this.p.hp<=0||this.throwTime||this.over||this.pauseLeft)return
+  if(!this.launcher&&!this.rounds)return
+  this.launcher=!this.launcher
+  this.cancelInspect();this.reload=this.swing=this.buffer=0;this.aim=this.reloadQueued=false
+  this.swap=.4;this.cool=.4;this.previousSlot=this.slot
+  this.event('switch',{id:this.activeKit})
+ }
  select(slot){
-  if(this.p.ride||this.p.hp<=0||slot===this.slot||!this.slotOrder.includes(slot))return
+  if(this.p.ride||this.p.hp<=0||slot===this.slot&&!this.launcher||!this.slotOrder.includes(slot))return
   this.swing=0;this.inspection.stop();this.changedAt=this.time
+  this.launcher=false
   this.previousSlot=this.swap>.16?this.previousSlot:this.slot
   this.reloadQueued=false;this.slot=slot;this.reload=this.throwTime=0;this.swap=this.swap>.16?this.swap:.32;this.aim=false;this.cool=.15
   this.buffer=0;this.event('switch',{id:this.activeKit})
@@ -188,12 +205,12 @@ export class Round{
   if(p.slideTime)this.event('slideEnd',{bump:false})
   this.swing=0;this.inspection.stop()
   this.event('cancelHands',{})
-  resetPosture(p);this.sprint=0
+  this.launcher=false;resetPosture(p);this.sprint=0
   this.previousSlot=this.slot;this.reloadQueued=false;this.reload=this.throwTime=0;this.swap=.32;this.aim=false;this.cool=.32;this.buffer=0
  }
  refill(){
   this.cancelInspect()
-  if(this.gun.melee||this.throwTime||this.p.hp<=0)return
+  if(this.launcher||this.gun.melee||this.throwTime||this.p.hp<=0)return
   if(this.cycling){this.reloadQueued=true;return}
   const s=this.mag;
   if(this.p.hp>0&&!this.reload&&this.supply[s]<this.gun.mag&&this.reserve[s]>0&&!this.swap){
@@ -202,7 +219,7 @@ export class Round{
   }
  }
  throw(){
-  if(this.frags<=0||this.throwTime||this.swap||this.p.ride||this.p.hp<=0)return
+  if(this.launcher||this.frags<=0||this.throwTime||this.swap||this.p.ride||this.p.hp<=0)return
   this.reloadQueued=false;this.aim=false;this.reload=this.buffer=this.throwCue=0
   this.swing=0;this.inspection.stop()
   this.event('cancelHands',{})
@@ -212,7 +229,7 @@ export class Round{
  // than moving a character or trapping their vehicle when the load lands.
  crane(){
   const b=this.load
-  if(this.format===2||!b||b.settled||this.phase<this.zones.findIndex(q=>q.site==='transfer'))return
+  if(this.format===2||!b||b.settled||this.format!==3&&this.phase<this.zones.findIndex(q=>q.site==='transfer'))return
   if(!this.fallAt){
    if(this.time-this.phaseTime<4)return
    if(dist(this.p,this.zone)>21&&this.progress<.26&&this.time-this.phaseTime<27)return
@@ -242,6 +259,7 @@ export class Round{
   if(this.over)return;
   this.time+=dt
   if(this.fallen.length)updateFallen(this)
+  if(this.p.hp<=0&&!this.ready&&this.time>=this.deploymentAt){this.ready=true;this.event('deploy',{})}
   if(this.pauseLeft){
    // Results are final, but the camera, locomotion and animation stay live.
    if(this.p.hp>0&&dt<this.pauseLeft)this.player(dt,input,true)
@@ -265,6 +283,7 @@ export class Round{
     for(const e of events)this.event('stride',{...e,a})
    }
   }
+  if(this.rockets.length)advanceRockets(this,dt)
   for(let i=this.grenades.length-1;i>=0;i--){
    const g=this.grenades[i]
    if(g.born!==this.time)advanceProp(this,g,dt)
@@ -280,10 +299,10 @@ export class Round{
   this.progress=clamp(this.progress,this.secured);
   if(occupying&&this.time>=this.nextSupply){
    this.nextSupply=this.time+12;this.reserve[0]=Math.max(this.reserve[0],this.arsenal[this.kit].mag*3);this.reserve[2]=Math.max(this.reserve[2],this.arsenal[this.alternate].mag*3);this.reserve[1]=this.arsenal[this.sidearm].mag*5;this.frags=Math.min(2,this.frags+1);
-   award(this,this.p,30);this.event('supply',{})
+   this.event('supply',{})
   }
   if(this.progress>=1){
-   if(occupying&&!this.team){award(this,this.p,350);this.p.captures++}
+   if(occupying&&!this.team){this.p.captures++}
    this.phase++;
    if(this.phase===this.zones.length)return this.end(0);
    this.zone=this.zones[this.phase];this.progress=0;this.secured=0;this.phaseTime=this.time;this.tickets+=this.rules.ticketBonus;this.left+=this.rules.timeBonus;
@@ -315,7 +334,7 @@ export class Round{
    if(!this.swap&&!this.cycling)this.event('shoulder',{raised:this.shouldered})
   }
   // Exact critically damped spring, preserving speed across a reversal.
-  const goal=aimTarget?1:0,omega=this.swap?45:(kits[this.activeKit].bolt?25:kits[this.activeKit].scope?28:33)*(this.gun.handling??1)
+  const goal=aimTarget?1:0,omega=this.swap?45:(this.gun.bolt?25:this.gun.scope?28:33)*(this.gun.handling??1)
   const y=this.ads-goal,dy=this.aimRate+omega*y,fall=Math.exp(-omega*dt)
   this.ads=clamp(goal+(y+dy*dt)*fall)
   this.aimRate=(this.aimRate-omega*dy*dt)*fall
@@ -334,7 +353,7 @@ export class Round{
    let scale=speed/Math.max(1,Math.hypot(f,r));
    const sy=Math.sin(a.yaw),cy=Math.cos(a.yaw);
    const ox=a.x,oz=a.z;
-   const weight=1-Math.exp(-dt*(a.vy?7.5:f||r?16:24))
+   const weight=1-Math.exp(-dt*(a.diveTime>0?4.7:a.vy?7.5:f||r?16:24))
    if(a.slideTime)slideVelocity(a,dt,r)
    else{
     a.vx+=((sy*f+cy*r)*scale-a.vx)*weight
@@ -344,8 +363,8 @@ export class Round{
    a.moving=Math.hypot(a.x-ox,a.z-oz)/dt;
    slideTravel(this,dt)
    let floor=deckAt(a.x,a.z,a.y);
-   const roof=overhang(a.x,a.z,a.y)
-   for(const b of this.boxes)if(!b.dead&&b.type!=='deck'&&b.top<a.y+.12&&a.x>=b.minX-.35&&a.x<=b.maxX+.35&&a.z>=b.minZ-.35&&a.z<=b.maxZ+.35)floor=Math.max(floor,b.top);
+   const roof=Math.min(overhang(a.x,a.z,a.y),interiorRoof(a.x,a.z,a.y))
+   for(const b of this.boxes)if(!b.dead&&b.type!=='deck'&&b.type!=='gallery'&&b.top<a.y+.12&&a.x>=b.minX-.35&&a.x<=b.maxX+.35&&a.z>=b.minZ-.35&&a.z<=b.maxZ+.35)floor=Math.max(floor,b.top);
    if(k.jump&&!a.flat&&a.y<=floor+.015)a.vy=6.52;
    k.jump=false;a.vy-=dt*15;a.y+=dt*a.vy;
    if(a.y+1.79>roof){a.y=roof-1.79;a.vy=Math.min(0,a.vy)}
@@ -363,6 +382,15 @@ export class Round{
    if(this.inspection.pending&&!this.swap)this.inspect()
    const repeat=this.inspection.advance(dt,k.KeyF||k.inspectHold)
    if(repeat)this.event(repeat==='turn'?'inspectTurn':'inspect',{id:this.activeKit,variant:this.inspectVariant})
+  }
+  if(this.launcher){
+   if(!this.rounds&&this.time>=this.rpgReady-.85)this.toggleLauncher()
+   else if(this.rounds&&!this.swap&&this.time>=this.rpgReady&&(k.tap||k.fire&&!this.fireHeld)){
+    launch(this,a,this.eyeX,this.eye,this.eyeZ,forward(a.yaw,a.pitch))
+    this.rounds--;this.rpgReady=this.time+(this.rounds?launcher.interval:1.52)
+    this.aim=false;this.recoil=1.2
+   }
+   this.fireHeld=!!k.fire;return
   }
   if(this.gun.melee){
    this.aim=false;this.buffer=0;this.fireHeld=!!k.fire
@@ -382,7 +410,7 @@ export class Round{
   // A short click arriving at the end of recovery survives a single frame.
   this.buffer=Math.max(0,this.buffer-dt)
   if((k.tap||k.fire&&!this.fireHeld)&&this.cool<=.064&&!this.swap&&!this.reload&&!this.throwTime&&this.supply[s])this.buffer=.075
-  const trigger=this.buffer>0||k.fire&&(!(this.gun.single||this.gun.bolt)||!this.fireHeld||k.tap)
+  const trigger=this.buffer>0||k.fire&&(!this.isSingle||!this.fireHeld||k.tap)
   this.fireHeld=!!k.fire
   if(trigger&&!this.cycling&&!this.reload&&!this.swap&&!this.throwTime&&this.cool<=0&&this.supply[s]>0){
    this.buffer=0;this.fire();this.cool+=this.gun.bolt&&!this.supply[s]?.44:this.gun.interval;
@@ -413,11 +441,13 @@ export class Round{
  }
  fire(){
   const a=this.p,g=this.gun;
-  if(g.melee)return
+  if(g.melee||this.launcher)return
   const spread=dispersion(this),kick=g.kick*(1-.4*support(this))
   let d=forward(a.yaw+this.rand(-1,1)*spread,a.pitch+this.rand(-1,1)*spread);
   const eye=this.eye,ex=this.eyeX,ez=this.eyeZ,impact={};let length=trace(this.boxes,ex,eye,ez,d.x,d.y,d.z,170,impact);
   if(d.y<0&&-eye/d.y<length){length=-eye/d.y;impact.box=null;impact.ground=true}
+  const car=a.ride?length:hull(this.vehicle,ex,eye,ez,d.x,d.y,d.z,length)
+  if(car<length){length=car;impact.ground=false;impact.box=null;impact.vehicle=true}
   let hit=null,head=false;
   for(const b of this.units)if(b.hp>0&&b.team!==a.team){
    const contact=firstContact(b,ex,eye,ez,d,length)
@@ -428,7 +458,7 @@ export class Round{
   this.supply[this.mag]--;this.shots++;a.flash=.067*(g.flashScale??1);
   // Recoil affects the next ray, after resolving this one. Only the
   // reversible part settles. Clamp it so a burst never drags the view down.
-  const sustained=!g.single&&!g.bolt&&!a.ride&&this.lastArm===this.activeKit&&this.time-this.lastShot<g.interval+.105
+  const sustained=!this.isSingle&&!a.ride&&this.lastArm===this.activeKit&&this.time-this.lastShot<g.interval+.105
   this.burst=sustained?this.burst+1:0
   this.lastShot=this.time;this.lastArm=this.activeKit
   const ramp=Math.min(1,this.burst/6),old=a.pitch
@@ -445,37 +475,35 @@ export class Round{
   if(g.bolt)this.pendingCase=this.activeKit
   else if(!a.ride)extract(this)
   if(g.bolt&&this.supply[this.mag]){this.cycleLeft=g.interval;this.cueIndex=0}
-  const surface=!hit&&(impact.ground||impact.box)?surfaceOf(impact.ground?'ground':impact.box.type):null
+  const surface=!hit&&impact.vehicle?'metal':!hit&&(impact.ground||impact.box)?surfaceOf(impact.ground?'ground':impact.box.type):null
   const clip=this.activeKit===6&&!this.supply[this.mag]
   if(clip)this.lastClip=this.time
   this.event('shot',{a,at,gun:g,clip,wall:!!surface,surface,box:impact.box})
   if(hit){if(hit.immune<=this.time)this.hits++;this.damage(hit,a,g.damage*(head?2.2:1),head,at)}
-  else if(impact.box&&at.y>=-.01)this.breakBox(impact.box,g.damage,a);
   if(a.ride&&length<165)this.explode(at,a,3.5,70,4);
- }
- breakBox(b,amount,a){
-  if(b.dead||!Number.isFinite(b.hp))return;
-  b.hp-=amount;
-  if(b.hp<=0){b.dead=true;this.nav.rebuild(b);this.breachCount[+!!a.i]++;newOpening(this,b)
-   this.event('break',{x:b.x,y:b.y+b.h*.55,z:b.z,surface:surfaceOf(b.type),box:b,a});if(b.type==='drum')this.explode(b,a,7,155,'drum')}
  }
  explode(origin,owner,r,power,source='frag'){
   const {x,z}=origin,y=Math.max(.5,origin.y||0);
-  this.event('boom',{x,y,z});
+  this.event('boom',{x,y,z,source});
   for(const b of this.units){
    if(b.hp<=0||b.team===owner.team&&b!==owner)continue;
-   let d=Math.hypot(b.x-x,b.z-z,b.y+1-y);
-   if(d<r&&clear(this.boxes,origin,b.i?b:this.sight,y,b.i?b.y+1.22:this.targetY(false)))this.damage(b,owner,power*(1-d/r)*(b===owner?.48:1),false,null,source)
+   const d=Math.hypot(b.x-x,b.z-z,b.y+1-y)
+   if(d>=r)continue
+   const target=b.i?b:this.sight,ty=b.i?b.y+1.22:this.targetY(false)
+   if(!clear(this.boxes,origin,target,y,ty))continue
+   if(this.vehicle.wreck&&hull(this.vehicle,x,y,z,target.x-x,ty-y,target.z-z,1)<.998)continue
+   this.damage(b,owner,power*(1-d/r)*(b===owner?.48:1),false,null,source)
   }
-  for(const b of this.boxes)if(!b.dead&&Number.isFinite(b.hp)&&dist(origin,b)<r*.7)this.breakBox(b,109,owner)
  }
  damage(v,a,n,head=false,at=null,source=a===this.p?this.activeKit:(a.voice??0)){
   if(this.over||this.pauseLeft||v.hp<=0||v.immune>this.time)return;
   if(v.ride){
-   this.vehicle.hp-=n;
+   if(source!=='rpg')return
+   damageArmor(this.vehicle,n)
    if(this.vehicle.hp>0){this.event('hurt',{a});return}
-   v.ride=false;n=150;this.event('boom',{x:v.x,y:1,z:v.z})
+   v.ride=false;n=150;this.event('boom',{x:v.x,y:v.y+1,z:v.z})
   }
+  if(source==='rpgBlast')source='rpg'
   v.hp=Math.max(0,v.hp-n);v.lastDamage=this.time;
   if(v.i){
    v.impactSide=Math.sin(a.yaw-v.yaw)>.05?1:((v.i+this.shots)&1?1:-1)
@@ -487,21 +515,33 @@ export class Round{
   v.dead=v.i?this.rand(4,7):redeployTime;v.deaths++;
   rememberFall(this,v,a)
   scoreDown(this,a,v);
-  if(a!==v){a.kills++;a.points+=head?125:100}
-  if(!v.i){this.pending=loadout(this);this.pendingMods={...this.mods};this.swing=0;this.inspection.stop();this.reloadQueued=false;this.throwTime=this.reload=0;this.killer=a.name;this.aim=false;this.event('death',{a})}
-  else if(!a.i)this.streak++;
-  else if(this.time-v.hitByPlayer<6){this.p.assists++;award(this,this.p,50);this.event('assist',{v})}
-  this.event('kill',{a,v,head,source,points:a===v?0:head?125:100})
+  if(a!==v)a.kills++
+  if(!v.i){
+   this.launcher=false;this.downBody=this.fallen.at(-1);this.ready=false
+   this.deploymentAt=this.time+Math.max(1.05,this.downBody.duration+.24)
+   this.ads=this.aimRate=this.sprint=this.swap=this.cycleLeft=0
+   this.pending=loadout(this);this.pendingMods={...this.mods};this.swing=0;this.inspection.stop();this.reloadQueued=false;this.throwTime=this.reload=0;this.killer=a.name;this.aim=false;this.event('death',{a})}
+  else if(a.i&&this.time-v.hitByPlayer<6){this.p.assists++;this.event('assist',{v})}
+  this.event('kill',{a,v,head,source})
  }
  // Four approach corridors per sector. Waypoints are shared so the flow field
  // can be reused. Once through, the squad fans out to distinct spaces.
  plan(a){
   a.profile??=newPersonality(this.random)
+  if(this.format===3)return planControl(this,a)
   const q=this.zone,def=a.team!==this.attack,side=def?-1:1
   if(a.stage!==this.phase||a.blockedLane||(!a.arrived&&this.time>=a.until)){
    const forced=a.blockedLane
    a.lane=chooseLane(this,a,forced);a.blockedLane=false;a.stage=this.phase
    a.arrived=!forced&&(a.z-q.z)*side<12
+  }
+  // One of every six troops takes the gallery while the others keep the lower exits.
+  if(this.format!==2&&a.i%6===2){
+   const floor=galleries[this.format===1?1:[-1,0,1,2][this.phase]]
+   if(floor&&Math.abs(a.z-floor.room.z)<31&&dist(a,floor.room)<42){
+    a.goal=floor.targets[(a.i+2*a.team+a.deaths)%floor.targets.length]
+    a.arrived=true;a.plan=this.rand(4.3,7.1);return
+   }
   }
   const lane=q.routes[a.lane]
   const x=lane[0],z=lane[def?2:1],ridge=spanAt(x,z)
@@ -526,8 +566,8 @@ export class Round{
  think(a){
   a.profile??=newPersonality(this.random)
   a.think=this.rand(.2,.31)
-  const eye=a.y+1.44-a.duck*.41,wall={}
-  let best=null,score=52,screen=null,nearest=18
+  const eye=a.y+1.44-a.duck*.41
+  let best=null,score=52
   for(const b of this.units){
    if(b.team===a.team||b.hp<=0||b.immune>this.time)continue
    const range=dist(a,b)
@@ -535,22 +575,17 @@ export class Round{
    let d=range*(b===a.target?.79:1)
    if(d>=score)continue
    const tx=b.i?b.x:this.eyeX,tz=b.i?b.z:this.eyeZ,ty=b.i?b.y+1.36-b.duck*.41:this.targetY(true)
-   const n=trace(this.boxes,a.x,eye,a.z,tx-a.x,ty-eye,tz-a.z,1,wall)
-   if(n<.998){
-    if(n*range<nearest&&range<34&&Number.isFinite(wall.box?.hp)){
-     screen=wall.box;nearest=n*range
-    }
-    continue
-   }
+   if(trace(this.boxes,a.x,eye,a.z,tx-a.x,ty-eye,tz-a.z,1)<.998)continue
+   if(this.vehicle.wreck&&hull(this.vehicle,a.x,eye,a.z,tx-a.x,ty-eye,tz-a.z,1)<.998)continue
    let focus=0
    for(const friend of this.units)if(friend!==a&&friend.team===a.team&&friend.hp>0&&friend.target===b)focus++
-   if(!b.i&&focus>=3&&range>6)continue
+   if(b.ride&&a.specialist&&a.nextRocket<=this.time)d*=.31
+   else if(!b.i&&focus>=3&&range>6)continue
    d*=(1+.31*focus)*(!b.i&&b.flash<=0?1.19:1)
    if(d<score){best=b;score=d}
   }
   if(best&&a.target!==best)a.fire=Math.max(a.fire,reactionDelay(a.profile,this.random)*.64)
   a.target=best
-  a.cover=!best&&screen&&(a.cover===screen||this.random()<.22)?screen:null
   if(a.stance<=0){
    a.stance=this.rand(.82,2.18)
    a.low=!!(best&&a.arrived&&this.random()<.36*a.profile.hold)
@@ -559,48 +594,48 @@ export class Round{
  }
  bot(a,dt){
   a.fire-=dt;a.think-=dt;a.plan-=dt;a.stance-=dt
-  const def=a.team!==this.attack,zone=this.zone,near=dist(a,zone),foe=a.team!==this.team
-  followOpening(this,a)
   if(a.plan<=0)this.plan(a)
+  const zone=a.objective||this.zone,def=this.format===3?zone.owner===a.team:a.team!==this.attack,near=dist(a,zone),foe=a.team!==this.team
   if(a.think<=0)this.think(a)
   if(a.target?.hp<=0)a.target=null
-  if(a.cover?.dead)a.cover=null
-  const enemy=a.target,focus=enemy||a.cover
+  const enemy=a.target
   a.duck+=((enemy&&a.low?1:0)-a.duck)*(1-Math.exp(-dt*9))
   const below=overhang(a.x,a.z,a.y)<Infinity
-  let [dx,dz]=a.entry?.crossing?[a.goal.x-a.x,a.goal.z-a.z]:this.nav.direction(a,a.goal)
+  let [dx,dz]=this.nav.direction(a,a.goal)
   const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l
   let speed=a.stride*(foe?[.9,1,1.08][this.level]:1)
-  if(!focus&&near>27)speed*=1.38
+  if(!enemy&&near>27)speed*=1.38
   const sy=a.y+1.42-.41*a.duck
+  const tracking=trackArmor(this,a,dt,sy)
   let yaw=speed&&l>.18?Math.atan2(dx,-dz):a.yaw,pitch=0
-  if(focus){
-   const tx=focus===this.p?this.eyeX:focus.x,tz=focus===this.p?this.eyeZ:focus.z
-   const d=Math.hypot(tx-a.x,tz-a.z),ty=focus===this.p?this.targetY(false):enemy?enemy.y+1.22-enemy.duck*.41:focus.y+Math.min(1.58,focus.h*.65)
+  if(enemy){
+   const tx=enemy===this.p?this.eyeX:enemy.x,tz=enemy===this.p?this.eyeZ:enemy.z
+   const d=Math.hypot(tx-a.x,tz-a.z),ty=enemy===this.p?this.targetY(false):enemy.y+1.22-enemy.duck*.41
    yaw=Math.atan2(tx-a.x,a.z-tz)
    pitch=Math.atan2(ty-sy,d)
-   speed*=enemy?(near<zone.r||d<9?.36:def?.52:.81)*a.pace*(1-.51*a.duck):.76
-   if(a.fire<=0&&Math.cos(yaw-a.yaw)>.92){
+   speed*=(near<zone.r||d<9?.36:def?.52:.81)*a.pace*(1-.51*a.duck)
+   if(tracking)speed*=.085
+   else if(a.fire<=0&&Math.cos(yaw-a.yaw)>.92){
     a.fire=this.rand(.145,.278)+(this.random()<1/(a.profile.burst+1)?a.profile.pause:0)
-    const chance=(.57-d*.0083)*a.skill*(foe?[.64,1,1.24][this.level]:1)*(!focus.i?(focus.ride?1.4:.73):1)
-    const hit=!enemy||this.random()<chance
+    const chance=(.57-d*.0083)*a.skill*(foe?[.64,1,1.24][this.level]:1)*(!enemy.i?(enemy.ride?1.4:.73):1)
+    const hit=this.random()<chance
     const at={x:tx+(hit?0:this.rand(-2,2)),y:ty+(hit?0:this.rand(-1.22,1.38)),z:tz+(hit?0:this.rand(-2,2))}
     // Resolve geometry along every visual streak. The same contact drives
-    // damage to props, transient lights, positional sound and debris.
+    // transient lights, positional sound and surface marks.
     const impact={},vx=at.x-a.x,vy=at.y-sy,vz=at.z-a.z
     let u=trace(this.boxes,a.x,sy,a.z,vx,vy,vz,hit?1:1+Math.min(4,16/(d||1)),impact)
     let surface=impact.box?surfaceOf(impact.box.type):null
     if(vy<0&&-sy/vy<u){u=-sy/vy;impact.box=null;surface='dirt'}
+    const plate=hull(this.vehicle,a.x,sy,a.z,vx,vy,vz,u)
+    if(plate<u){surface='metal';u=plate;impact.box=null}
     at.x=a.x+vx*u;at.y=sy+vy*u;at.z=a.z+vz*u
     a.flash=.068;this.event('shot',{a,at,wall:!!surface,surface,box:impact.box})
-    if(impact.box)this.breakBox(impact.box,this.rand(16,23),a)
-    else if(hit&&enemy&&!surface)this.damage(enemy,a,this.rand(13,21)*(!enemy.i?.79:1))
+    if(hit&&!surface)this.damage(enemy,a,this.rand(13,21)*(!enemy.i?.79:1))
    }
   }
   const turn=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))
   a.yaw+=clamp(turn,-dt*9,dt*9);a.pitch+=(pitch-a.pitch)*Math.min(1,dt*12)
-  if(a.entry)speed=Math.max(speed,a.stride*.73)
-  if(!a.entry&&dist(a,a.goal)<1.04){speed=0;a.plan=Math.min(a.plan,a.arrived?1.74:.075)}
+  if(dist(a,a.goal)<1.04&&Math.abs(a.y-(a.goal.y??deckAt(a.goal.x,a.goal.z,0)))<.85){speed=0;a.plan=Math.min(a.plan,a.arrived?1.74:.075)}
   if(below){
    const span=spanAt(a.x,a.z)
    if(span.cross){dz=Math.sign(a.z-span.z)||1;dx=0}else{dx=Math.sign(a.x-span.x)||1;dz=0}

@@ -1,6 +1,7 @@
-import {coast,breakthrough} from './harbour.js?v=2.7.0'
+import {coast,breakthrough} from './harbour.js?v=2.9.0'
 const {x:XMAX,z:ZMAX}=coast
-import {buildDistrict,deckAt} from './layout.js?v=2.7.0'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.9.0'
+import {buildDistrict,deckAt} from './layout.js?v=2.9.0'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -19,13 +20,13 @@ export const kits=[
  {name:'蝴蝶刀',type:'近战',melee:true,zoom:1},
  {name:'爪子刀',type:'近战',melee:true,zoom:1}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.7.0'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.9.0'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
-export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel'].includes(type)?'metal':type==='ground'?'dirt':'stone'
+export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 
 export function makePort(){
  const boxes=[];
- function put(type,x,z,w,d,h,c=0,y=0){const box={type,x,z,w,d,h,c,y,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,top:h+y,hp:type==='crate'?72:type==='drum'?45:Infinity};box.index=boxes.length;boxes.push(box);return box}
+ function put(type,x,z,w,d,h,c=0,y=0){const box={type,x,z,w,d,h,c,y,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,top:h+y};box.index=boxes.length;boxes.push(box);return box}
  const box=(x,z,side,c=0,stack=1)=>{for(let i=0;i<stack;i++)put('container',x,z,side?12:3,side?3:12,3.05,(c+i*3)%6,3.05*i)};
  const bar=(x,z,side,l=5)=>put('block',x,z,side?l:1,side?1:l,1.13);
  const crate=(x,z,n=1)=>put('crate',x,z,1.65,1.65,n*1.48,n);
@@ -39,7 +40,7 @@ export function makePort(){
  depot(39,70,13,14,6,2);depot(-39,18,11,15,7,3);depot(-14,-6,20,18,7.8,1);depot(38,2,12,16,6,2);
  depot(-36,-29,13,14,5.5,1);depot(32,-37,20,14,8,3);depot(-39,-65,11,18,6,2);
  depot(-4,-79,20,11,10,3);depot(27,-84,14,12,6.2,1);
- // Staggered low cover and destructibles. Lane down the middle stays open at deployment.
+ // Low cover in the contested lanes. The permanent approach buildings are placed last.
  for(const [x,z,l] of [[7,73,6],[-9,70,5],[6,60,6],[-3,49,4],[6,40,4],[-3,36,6],[-10,27,6],[2,21,6],[-24,6,7],[13,3,5],[4,-4,4],[16,-12,5],[6,-17,7],[-14,-20,6],[25,-7,6],[2,-34,6],[-16,-37,5],[-10,-46,7],[-11,-55,4],[0,-62,5],[-12,-68,6],[25,-62,5],[2,-86,6]])bar(x,z,1,l);
  for(const [x,z] of [[-23,79],[27,73],[-37,48],[8,47],[-9,42],[11,24],[-1,9],[21,-4],[-26,-12],[-13,-29],[16,-44],[2,-50],[-15,-61],[24,-72]])bar(x,z,0,5);
  for(const [x,z,n] of [[-10,77,2],[-12,77],[14,68],[16,68,2],[-22,54],[-7,50],[6,52,2],[6,50],[24,50],[27,38,2],[-9,34,2],[5,30],[19,27,2],[-21,21],[-7,12],[3,6,2],[18,5],[20,5,2],[12,-3],[3,-12],[21,-18,2],[-5,-19],[-15,-31,2],[18,-32],[-3,-39,2],[9,-46],[-16,-48,2],[-11,-61],[4,-66,2],[7,-70],[-29,-70],[24,-57,2]])crate(x,z,n);
@@ -47,14 +48,13 @@ export function makePort(){
  car(-5,62,0,1);car(23,55,1);car(-25,37);car(-2,26,0,1);car(22,15);car(-7,7,1);car(20,-20,1,1);car(-8,-28);car(-18,-41,0,1);car(6.45,-41,1);car(20.75,-54);car(-17,-70,1);car(8,-77,0,1);
  buildDistrict(boxes,put);indexBoxes(boxes);return boxes;
 }
-// A padded static spatial index serves both physics and discrete prop destruction.
-// Moving freight stays within its footprint. Dead boxes are skipped immediately.
-const stride=32,cell=(x,z)=>((x+128)>>4)+stride*((z+224)>>4)
+// Static cover and moving freight keep the same footprint for the entire match.
+const stride=32,zBase=256,rows=zBase/8,cell=(x,z)=>((x+128)>>4)+stride*((z+zBase)>>4)
 function indexBoxes(boxes){
- const cells=Array.from({length:stride*30},()=>[])
+ const cells=Array.from({length:stride*rows},()=>[])
  for(const b of boxes){
   for(let i=Math.floor((b.minX+125)/16);i<=Math.floor((b.maxX+131)/16);i++)
-   for(let j=Math.floor((b.minZ+221)/16);j<=Math.floor((b.maxZ+227)/16);j++)cells[i+j*stride].push(b)
+   for(let j=Math.floor((b.minZ+zBase-3)/16);j<=Math.floor((b.maxZ+zBase+3)/16);j++)cells[i+j*stride].push(b)
  }
  Object.defineProperties(boxes,{cells:{value:cells},sizeAtBuild:{value:boxes.length}})
 }
@@ -66,9 +66,9 @@ export function trace(boxes,x,y,z,dx,dy,dz,limit,result){
  const ix=1/(dx||1e-10),iy=1/(dy||1e-10),iz=1/(dz||1e-10);
  let hit=null;
  const useCells=boxes.cells&&boxes.length===boxes.sizeAtBuild&&Math.abs(x)<=XMAX&&Math.abs(z)<=ZMAX
- let ix0=(x+128)>>4,iz0=(z+224)>>4
+ let ix0=(x+128)>>4,iz0=(z+zBase)>>4
  const sx=dx<0?-1:1,sz=dz<0?-1:1
- let ax=dx?((ix0+(dx>0))*16-128-x)*ix:Infinity,az=dz?((iz0+(dz>0))*16-224-z)*iz:Infinity
+ let ax=dx?((ix0+(dx>0))*16-128-x)*ix:Infinity,az=dz?((iz0+(dz>0))*16-zBase-z)*iz:Infinity
  for(;;){
  const group=useCells?boxes.cells[ix0+iz0*stride]:boxes
  for(const b of group){
@@ -92,7 +92,7 @@ export function trace(boxes,x,y,z,dx,dy,dz,limit,result){
  }
  if(!useCells||Math.min(ax,az)>=limit)break
  if(ax<az){ix0+=sx;ax+=16*Math.abs(ix)}else{iz0+=sz;az+=16*Math.abs(iz)}
- if(ix0<0||ix0>=16||iz0<0||iz0>=28)break
+ if(ix0<0||ix0>=16||iz0<0||iz0>=rows)break
  }
  if(result)result.box=hit;
  return limit;
@@ -100,74 +100,94 @@ export function trace(boxes,x,y,z,dx,dy,dz,limit,result){
 export function clear(boxes,a,b,y=1.42,yt=1.42){return trace(boxes,a.x,y,a.z,b.x-a.x,yt-y,b.z-a.z,1)>=.998}
 export function free(boxes,x,z,r=.47,y=0){
  if(x < -XMAX+r||x>XMAX-r||z< -ZMAX+r||z>ZMAX-r)return false;
- for(const b of (r>3?boxes:around(boxes,x,z)))if(!b.dead&&(b.falling||b.y<=y+1.74)&&b.type!=='deck'&&b.top>y+.03&&x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r)return false;
+ for(const b of (r>3?boxes:around(boxes,x,z)))if(!b.dead&&!(b.type==='gallery'&&y>=b.top-.33)&&(b.falling||b.y<=y+1.74)&&b.type!=='deck'&&b.top>y+.03&&x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r)return false;
  return true
 }
 export function move(boxes,a,x,z,r=.38){
  let nx=clamp(a.x+x,-XMAX+r,XMAX-r),nz=clamp(a.z+z,-ZMAX+r,ZMAX-r);
  const near=around(boxes,nx,nz);
  for(const b of near){
-  if(b.dead||b.top<=a.y+.04||(!b.falling&&b.y>a.y+1.75)||b.type==="deck")continue;
+  if(b.dead||b.top<=a.y+.04||b.type==="gallery"&&a.y>=b.top-.33||(!b.falling&&b.y>a.y+1.75)||b.type==="deck")continue;
   if(nx>b.minX-r && nx<b.maxX+r && a.z>b.minZ-r && a.z<b.maxZ+r)nx=x>0?b.minX-r:b.maxX+r;
  }
  for(const b of near){
-  if(b.dead||b.top<=a.y+.04||(!b.falling&&b.y>a.y+1.75)||b.type==="deck")continue;
+  if(b.dead||b.top<=a.y+.04||b.type==="gallery"&&a.y>=b.top-.33||(!b.falling&&b.y>a.y+1.75)||b.type==="deck")continue;
   if(nx>b.minX-r+.00001 && nx<b.maxX+r-.00001 && nz>b.minZ-r && nz<b.maxZ+r)nz=z>0?b.minZ-r:b.maxZ+r;
  }
- if(deckAt(nx,a.z,a.y)>a.y+.28)nx=a.x
- if(deckAt(nx,nz,a.y)>a.y+.28)nz=a.z
+ const step=(x,z)=>{
+  const room=galleryAt(x,z),flight=room&&flightAt(room,x,z)
+  if(flight&&r>1)return false
+  const delta=deckAt(x,z,a.y)-a.y
+  return delta<=.33
+ }
+ if(!step(nx,a.z))nx=a.x
+ if(!step(nx,nz))nz=a.z
  a.x=nx;a.z=nz;
 }
 // Cached reverse breadth-first wavefronts from points in the objective. Each squad has its own route.
 export class Navigation{
  constructor(boxes,random=Math.random){
   this.random=random
-  this.w=XMAX*2+1;this.h=ZMAX*2+1;this.grid=new Uint8Array(this.w*this.h);this.boxes=boxes;this.height=Float32Array.from(this.grid,(_,i)=>deckAt(i%this.w-XMAX,(i/this.w|0)-ZMAX));this.rebuild()
+  this.w=XMAX*2+1;this.h=ZMAX*2+1;this.boxes=boxes
+  // Sparse second layer. A floor and the passage below it share coordinates but
+  // never a node. Only the base of a flight joins the ground and upper graphs.
+  const size=this.floorSize=this.w*this.h
+  this.upper=new Int32Array(size)
+  const nodes=[],closed=this.closed=new Uint8Array(size)
+  for(const g of galleries){
+   const h=g.room
+   for(let x=h.x-h.w/2+1;x<h.x+h.w/2;x++)for(let z=h.z-h.d/2+1;z<h.z+h.d/2;z++){
+    const i=this.idx(x,z),f=flightAt(g,x,z),y=deckAt(x,z)
+    if(f&&y>.03)closed[i]=1
+    if(y<.04||!free(boxes,x,z,.43,y))continue
+    if(f||landingAt(g,x,z)){
+     this.upper[i]=size+nodes.length;nodes.push([i,y])
+    }
+   }
+  }
+  this.grid=new Uint8Array(size+nodes.length)
+  this.height=new Float32Array(this.grid.length)
+  for(let i=0;i<size;i++){
+   const x=i%this.w-XMAX,z=(i/this.w|0)-ZMAX
+   this.height[i]=galleryAt(x,z)?0:deckAt(x,z)
+  }
+  this.flat=new Int32Array(nodes.length)
+  nodes.forEach(([i,y],j)=>{this.height[size+j]=y;this.flat[j]=i})
+  this.rebuild()
  }
  rebuild(b){
   const g=this.grid
   if(!b){
    this.maps=new Map();this.queue=new Int32Array(g.length)
    this.dirs=[-1,1,-this.w,this.w]
-   for(let i=0;i<g.length;i++)g[i]=free(this.boxes,i%this.w-XMAX,(i/this.w|0)-ZMAX,.47,this.height[i])
+   for(let i=0;i<this.floorSize;i++)g[i]=!this.closed[i]&&free(this.boxes,i%this.w-XMAX,(i/this.w|0)-ZMAX,.47,this.height[i])
+   const links=this.links=new Array(g.length)
+   for(let i=this.floorSize;i<g.length;i++){
+    g[i]=1
+    const xy=this.flat[i-this.floorSize]
+    for(const d of this.dirs){
+     const j=this.upper[xy+d]||xy+d
+     if(Math.abs(this.height[i]-this.height[j])>.69||j<this.floorSize&&!g[j])continue
+     ;(links[i]??=[]).push(j)
+     if(j<this.floorSize)(links[j]??=[]).push(i)
+    }
+   }
    return
   }
-  // A falling load can close a route. Destruction can only shorten routes.
-  const opened=[];let closed=false
+  // Only the suspended freight can change walkability during a match.
+  let changed=false
   for(let x=Math.max(-XMAX,Math.floor(b.minX-1));x<=Math.min(XMAX,b.maxX+1);x++)
    for(let z=Math.max(-ZMAX,Math.floor(b.minZ-1));z<=Math.min(ZMAX,b.maxZ+1);z++){
     const i=this.idx(x,z),v=+free(this.boxes,x,z,.47,this.height[i])
-    if(g[i]===v)continue
-    if(v)opened.push(i)
-    else closed=true
-    g[i]=v
+    if(g[i]!==v){g[i]=v;changed=true}
    }
-  if(closed){this.maps.clear();return}
-  if(!opened.length)return
-  // Relax only distances improved by the new opening, respecting the same
-  // step height and radius as flow(). The outer ring is always impassable.
-  const h=this.height,dirs=this.dirs,work=[]
-  for(const d of this.maps.values()){
-   work.length=0
-   for(const i of opened){
-    let best=d[i]
-    for(const step of dirs){
-     const j=i+step
-     if(g[j]&&d[j]+1<best&&Math.abs(h[i]-h[j])<.34)best=d[j]+1
-    }
-    if(best<=d.radius&&best<d[i]){d[i]=best;work.push(i)}
-   }
-   for(let k=0;k<work.length;k++){
-    const i=work[k],v=d[i]+1
-    if(v>d.radius)continue
-    for(const step of dirs){
-     const j=i+step
-     if(g[j]&&v<d[j]&&Math.abs(h[i]-h[j])<.34){d[j]=v;work.push(j)}
-    }
-   }
-  }
+  if(changed)this.maps.clear()
  }
- idx(x,z){return Math.round(x+XMAX)+this.w*Math.round(z+ZMAX)}
+ idx(x,z,y=0){
+  const i=Math.round(x+XMAX)+this.w*Math.round(z+ZMAX)
+  if(y>.26&&this.upper[i]&&Math.abs(y-this.height[this.upper[i]])<1.05)return this.upper[i]
+  return i
+ }
  nearby(x,z,r=0){
   for(let i=0;i<80;i++){
    const a=this.random()*6.283,d=i<35?this.random()*r:r+this.random()*7,X=Math.round(x+Math.sin(a)*d),Z=Math.round(z+Math.cos(a)*d);
@@ -180,7 +200,7 @@ export class Navigation{
   throw Error('No navigable cell near deployment')
  }
  flow(goal,radius=65535){
-  const dest=this.idx(goal.x,goal.z);
+  const dest=this.idx(goal.x,goal.z,goal.y);
   const cached=this.maps.get(dest);if(cached&&cached.radius>=radius)return cached;
   const a=new Uint16Array(this.grid.length),q=this.queue,w=this.w,g=this.grid,h=this.height;
   a.fill(65535);a[dest]=0;q[0]=dest;let head=0,tail=1;
@@ -188,6 +208,12 @@ export class Navigation{
    const i=q[head++];
    const level=a[i]+1,base=h[i]
    if(level>radius)break
+   const links=this.links[i]
+   if(links)for(let j=0;j<links.length;j++){
+    const v=links[j]
+    if(a[v]===65535&&g[v]){a[v]=level;q[tail++]=v}
+   }
+   if(i>=this.floorSize)continue
    for(let j=0;j<4;j++){
     const v=i+(j===0?-1:j===1?1:j===2?-w:w)
     if(g[v]&&a[v]===65535&&Math.abs(h[v]-base)<.34){a[v]=level;q[tail++]=v}
@@ -197,16 +223,39 @@ export class Navigation{
   a.radius=radius;this.maps.set(dest,a);return a
  }
  direction(a,dest){
-  let grid=this.flow(dest,80);let x=Math.round(a.x+XMAX),z=Math.round(a.z+ZMAX),idx=x+this.w*z;
+  let grid=this.flow(dest,80);let x=Math.round(a.x+XMAX),z=Math.round(a.z+ZMAX),idx=this.idx(a.x,a.z,a.y);
+  // Near the edge of a high span the nearest grid centre may sit on the
+  // bridge. Keep the bot on the accessible side until it reaches a ramp.
+  if(idx<this.floorSize&&this.height[idx]>a.y+.36){
+   let min=Infinity,closest=idx
+   for(const d of this.dirs){
+    const beside=idx+d
+    if(!this.grid[beside]||Math.abs(this.height[beside]-a.y)>.34)continue
+    const d2=(beside%this.w-XMAX-a.x)**2+((beside/this.w|0)-ZMAX-a.z)**2
+    if(d2<min){min=d2;closest=beside}
+   }
+   idx=closest;x=idx%this.w;z=idx/this.w|0
+  }
   if(grid[idx]===65535&&grid.radius<65535)grid=this.flow(dest)
   let val=grid[idx],best=idx,bias=1e6;
-  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+  const links=this.links[idx]
+  if(links)for(const i of links)if(grid[i]<val){val=grid[i];best=i}
+  if(idx<this.floorSize)for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
    let i=idx+dx+this.w*dz,v=grid[i];
    if(!this.grid[i]||Math.abs(this.height[i]-this.height[idx])>.34||v>val||v>=grid[idx])continue;
    if(dx&&dz&&(!this.grid[idx+dx]||!this.grid[idx+this.w*dz]))continue;
    let diff=(x+dx-XMAX-dest.x)**2+(z+dz-ZMAX-dest.z)**2;
    if(v<val||diff<bias){val=v;best=i;bias=diff}
   }
+  if(idx>=this.floorSize&&best===idx&&grid[idx]===65535){
+   // Recover if pushed into a railing cell by a nearby unit.
+   const xy=x+this.w*z
+   for(const off of this.dirs){
+    const v=this.upper[xy+off]
+    if(v&&grid[v]<val){val=grid[v];best=v}
+   }
+  }
+  if(best>=this.floorSize)best=this.flat[best-this.floorSize]
   let ax=best%this.w-XMAX-a.x, az=(best/this.w|0)-ZMAX-a.z;
   return [ax,az]
  }

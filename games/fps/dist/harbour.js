@@ -1,5 +1,5 @@
 // One physical map. Modes refer to named control points and deploy lines.
-export const coast={name:'东岬港',x:108,z:198,groundX:112,groundZ:202}
+export const coast={name:'东岬港',x:108,z:230,groundX:112,groundZ:234}
 export const sites={
  rail:{x:0,z:128,r:16,label:'南堤货站'},
  lock:{x:0,z:44,r:13.5,label:'船坞闸口'},
@@ -10,12 +10,12 @@ export const sites={
 }
 // [sector, south deployment, north deployment, approaches (x, south z, north z)]
 const lanes=[
- ['rail',[0,171],[0,88],[[-34,133,120],[0,141,114],[34,136,120],[16,130,126]]],
- ['lock',[0,87],[0,14],[[-22,45,40],[0,56,33],[19,49,40],[10.8,45,41]]],
- ['transfer',[1,30],[13,-44],[[-8,3,-7],[8,2,-18],[26,-1,-5],[17,9,-21]]],
- ['office',[-5,-21],[-6,-89],[[-22,-54,-63],[-6,-55,-71],[11,-58,-62],[1,-52,-70]]],
- ['tanks',[-46,-70],[-53,-143],[[-79,-105,-114],[-53,-109,-113],[-31,-102,-114],[-63,-104,-125]]],
- ['pump',[4,-109],[14,-187],[[-12,-138,-157],[15,-142,-164],[39,-145,-154],[15,-130,-130]]]
+ ['rail',[0,207],[0,66],[[-34,133,120],[0,141,114],[34,136,120],[16,130,126]]],
+ ['lock',[0,107],[-16,-24],[[-22,45,40],[0,56,33],[19,49,40],[10.8,45,41]]],
+ ['transfer',[41,49],[34,-69],[[-8,3,-7],[8,2,-18],[26,-1,-5],[17,9,-21]]],
+ ['office',[-41,4],[-14,-121],[[-22,-54,-63],[-6,-55,-71],[11,-58,-62],[1,-52,-70]]],
+ ['tanks',[-60,-46],[-50,-178],[[-79,-105,-114],[-53,-109,-113],[-31,-102,-114],[-63,-104,-125]]],
+ ['pump',[13,-91],[15,-217],[[-12,-138,-157],[15,-142,-164],[39,-145,-154],[15,-130,-130]]]
 ]
 export const breakthrough={
  seconds:540,tickets:150,timeBonus:70,ticketBonus:50,
@@ -25,6 +25,8 @@ export const ramps=[{x:17.5,z:44},{x:-35,z:128},{x:60,z:28},{x:-79,z:-111},{x:40
 export const tracks=[-22,22]
 export const tracksZ=143
 export function sectorName(p){
+ if(p.z>187)return '南部编组场'
+ if(p.z< -191)return '北堤后勤站'
  if(p.z>99)return p.x>53?'南堤机修区':p.x< -54?'货运支线':'南堤货站'
  if(p.z< -129)return p.x< -40?'西岸后场':'北堤泵房'
  if(p.z< -85&&p.x< -25)return '西岸油库'
@@ -35,7 +37,7 @@ export function sectorName(p){
 export function expand(boxes,put){
  // Keep the central docks intact. Major landmarks are also solids.
  const add=(x,z,w,d,h,c=1)=>put('depot',x,z,w,d,h,c)
- const screen=(x,z,w=4.2)=>Object.assign(put('panel',x,z,w,.26,2.4),{hp:85,maxHp:85})
+ const screen=(x,z,w=4.2)=>put('panel',x,z,w,.26,2.4)
  const bar=(x,z,w=6,d=1)=>put('block',x,z,w,d,1.13)
  const load=(x,z,c=1,side=false,stack=1)=>{
   for(let i=0;i<stack;i++)put('container',x,z,side?12:3,side?3:12,3.05,(c+i*3)%6,3.05*i)

@@ -1,0 +1,240 @@
+{
+ "snapshot": "2026-12-19",
+ "roadCounts": {
+  "motor": {
+   "n": 76099,
+   "metres": 4613718.8
+  },
+  "unknown": {
+   "n": 51993,
+   "metres": 2802840.2
+  },
+  "walk": {
+   "n": 383,
+   "metres": 34609.7
+  },
+  "restricted": {
+   "n": 15069,
+   "metres": 1323924.2
+  },
+  "bus": {
+   "n": 519,
+   "metres": 37914.9
+  }
+ },
+ "roadSegments": 144063,
+ "major": 76099,
+ "edges": 182012,
+ "arcs": 232540,
+ "gradeSeparated": 5410,
+ "deadEnds": 2522,
+ "otherRoadClass": 547,
+ "flaggedByDirection": 297,
+ "entries": 31539,
+ "unknownEntries": 26242,
+ "zones": 332,
+ "areas": 55,
+ "stops": 5208,
+ "calls": 26960,
+ "lines": 605,
+ "numeric": 373,
+ "suffix": 232,
+ "roots": 378,
+ "directions": 804,
+ "exactServices": 56,
+ "given": 626,
+ "identified": 197,
+ "exceptionRows": 59,
+ "reviewStops": [
+  [
+   "52009",
+   "Toa Payoh Int",
+   19,
+   49
+  ],
+  [
+   "28009",
+   "Jurong East Int",
+   15,
+   46.5
+  ],
+  [
+   "51011",
+   "Opp Tan Tong Meng Twr",
+   14,
+   55.6
+  ],
+  [
+   "16009",
+   "Kent Ridge Ter",
+   8,
+   44.4
+  ],
+  [
+   "52499",
+   "St. Michael's Ter",
+   8,
+   58
+  ],
+  [
+   "07551",
+   "Fu Lu Shou Cplx",
+   7,
+   43.6
+  ],
+  [
+   "53009",
+   "Bishan Int",
+   7,
+   57.6
+  ],
+  [
+   "95061",
+   "Airline Hse",
+   6,
+   126.1
+  ],
+  [
+   "84009",
+   "Bedok Int",
+   6,
+   50.1
+  ],
+  [
+   "43009",
+   "Bt Batok Int",
+   6,
+   56.9
+  ],
+  [
+   "67009",
+   "Sengkang Int",
+   4,
+   61.5
+  ],
+  [
+   "75009",
+   "Tampines Int",
+   3,
+   48.7
+  ],
+  [
+   "59009",
+   "Yishun Int",
+   3,
+   79.7
+  ],
+  [
+   "44989",
+   "Gali Batu Ter",
+   2,
+   61.5
+  ],
+  [
+   "47009",
+   "Woodlands Temp Int",
+   1,
+   89.7
+  ]
+ ],
+ "samplesWithModels": [
+  "647",
+  "649",
+  "667",
+  "668",
+  "670",
+  "676",
+  "680",
+  "681",
+  "684",
+  "142A",
+  "174e",
+  "196e",
+  "302A",
+  "502A",
+  "925A"
+ ],
+ "domesticTerminals": [
+  {
+   "no": "160",
+   "d": 0,
+   "stop": "46101",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "160",
+   "d": 1,
+   "stop": "46109",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "170",
+   "d": 0,
+   "stop": "46101",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "170",
+   "d": 1,
+   "stop": "46109",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "950",
+   "d": 0,
+   "stop": "46101",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "950",
+   "d": 1,
+   "stop": "46109",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "170X",
+   "d": 0,
+   "stop": "46101",
+   "name": "W'lands Checkpt"
+  },
+  {
+   "no": "170X",
+   "d": 1,
+   "stop": "46109",
+   "name": "W'lands Checkpt"
+  }
+ ],
+ "baseContacts": 544,
+ "extraBusOnly": [
+  [
+   11392,
+   18756.3,
+   -1094.7,
+   "T3 Basement Drive",
+   [
+    "bus"
+   ],
+   "pending"
+  ],
+  [
+   119266,
+   -3650.4,
+   -9687,
+   "Woodlands Square",
+   [
+    "bus"
+   ],
+   "pending"
+  ],
+  [
+   134739,
+   -8914.8,
+   -1158.9,
+   "",
+   [
+    "bus"
+   ],
+   "pending"
+  ]
+ ]
+}

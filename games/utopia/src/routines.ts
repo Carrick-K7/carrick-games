@@ -47,14 +47,15 @@ export const remoteWork = (p: Person) =>
 export function routine(p: Person, m: number, rain: boolean) {
   const id = p.id
   const cafe = p.work && isCoffee(p.work)
+  // North River riders allow time to get through two levels at each station.
   const start = p.gate
-      ? 358 + ((id * 71) % 112)
+      ? 337 + ((id * 71) % 112) - (p.gate.station === 0 ? 13 : 0)
       : p.work?.kind === 'market'
         ? 318 + ((id * 7) % 44)
         : cafe
           ? 308
           : 361 + ((id * 71) % 198),
-    finish = p.gate ? 989 + ((id * 37) % 109) : cafe ? 1225 : p.breakShop ? 1105 : 901 + ((id * 43) % 216)
+    finish = p.gate ? 975 + ((id * 37) % 109) : cafe ? 1225 : p.breakShop ? 1105 : 901 + ((id * 43) % 216)
   const lunch = p.breakAt ?? 665 + ((id * 17) % 73)
   // Staggered shifts, local lunch breaks and optional stops on the way home.
   const evening = finish + 93 + ((id * 19) % 58)

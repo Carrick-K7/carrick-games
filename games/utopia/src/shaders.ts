@@ -10,6 +10,11 @@ float hash(vec2 p){
 float noise(vec2 p){return texture2D(grain,p).r;}
 vec3 mist(vec3 c,vec3 pos){
  float d=length(cameraPosition-pos);
+ if(cameraPosition.y< -1. && pos.z>190. && cameraPosition.z>200.){
+   float spark=.5+.5*sin(pos.x*4.+sin(pos.z*3.+time*.96)+time*.77)*sin(pos.z*2.4+sin(pos.x*2.-time*.72));
+   vec3 lit=c*vec3(.73,1.07,1.11)+vec3(.068,.16,.14)*pow(spark,4.);
+   return mix(lit,vec3(.048,.44,.52),1.-exp(-d*.068));
+ }
  float altitude=max(abs(cameraPosition.y),vista*.87);
  float mapView=smoothstep(55.,236.,altitude);
  float air=max(0.,d-62.-altitude*.91);
@@ -37,6 +42,11 @@ void main(){
  vec3 size=vec3(length(m[0]),length(m[1]),length(m[2]));
  vec4 p=instanceMatrix*vec4(position,1.);
  if(fx.x==4.) p.xz+=vec2(sin(time*1.55+p.z*.41+p.x*.17),cos(time+p.x*.24))*.062*(fx.y==1.?max(0.,position.y):position.y+.55);
+ if(fx.x==27.){
+   float line=position.z*10.-.2*sin(.74*p.x+time*1.2)-.14*sin(1.67*p.x-time);
+   p.y+=size.y*exp(-line*line*(line<0.?.41:.25))*(1.-smoothstep(.38,.5,abs(position.x)))*(.99+.073*sin(p.x*1.52+time));
+ }
+ if(fx.x==22.)p.yz+=fx.zw*(fract(time*fx.y+.5)-.5);
  P=p.xyz;N=normalize(m*(normal/(size*size)));C=tint;Q=position;V=fx;U=uv;F=normal;
  gl_Position=projectionMatrix*viewMatrix*p;
 }`
@@ -80,6 +90,12 @@ float jetShade(vec4 f){
 uniform float terrace,capture;
 void main(){
  if(capture>.5 && P.y<-.873)discard;
+ if(V.x==27.){
+   float n=noise(P.xz*.04+vec2(time*.012,-time*.036));
+   float f=smoothstep(.23,.49,P.y+.33+n*.39+.07*sin(P.x*7.1));
+   vec3 c=mix(mix(vec3(.071,.443,.53),vec3(.165,.78,.75),P.y+.92),vec3(.83,1.,.99),f);
+   gl_FragColor=vec4(mist(c*(.45+.55*day),P),1.);return;
+ }
  if(subject.w>0.){
   vec3 a=subject.xyz-cameraPosition,b=P-cameraPosition;
   float t=dot(a,b)/max(dot(a,a),.01);
@@ -175,7 +191,42 @@ void main(){
    float canopy=smoothstep(-.55,.41,Q.y+.19*n.y+.37*(branch-.5));
    amb*=.57+.47*canopy+.16*branch;
    a*=mix(vec3(.68,.84,.8),vec3(1.1,1.02,.98),canopy)*(.68+.36*branch+.36*speck);
+   // Distinct flowers, autumn lobes and folded green foliage. A tiny amount
+   // of transmitted light keeps backlit petals from turning grey.
+   if(V.y==2.){
+     float tip=U.x;
+     if(V.z==1.){
+       a=mix(a,vec3(.986,.731,.77),.21+.53*tip);
+       a=mix(a,vec3(.91,.299,.357),.278*U.y);
+       a=mix(a,vec3(1.,.637,.26),smoothstep(.53,.97,U.y));
+       em+=vec3(.051,.021,.017)*day;
+     }else if(V.z==2.){
+       a=mix(vec3(.72,.199,.083),vec3(1.,.734,.19),clamp(.83*tip+.2*U.y+.18*(speck-.5),0.,1.));
+     }else a*=.786+.457*tip;
+     amb*=1.087;
+   }else if(V.y==0.){
+     float fleck=noise((Q.xz+Q.y*vec2(.411,.713))*.224);
+     a*=.8+.383*fleck;
+     if(V.w>0.){
+       float closeView=1.-smoothstep(8.,31.,distance(P,cameraPosition));
+       if(closeView>0.){
+         vec2 uvLeaf=(Q.xz+Q.y*vec2(-.79,.42));
+         float gaps=.61*noise(uvLeaf*.084)+.39*noise(uvLeaf*.184);
+         if(gaps<(V.z>1.5?.57:.447)*closeView)discard;
+         a*=mix(1.,.762+.39*gaps+.14*speck,closeView);
+       }
+     }
+     if(V.z==1.)a=mix(a,vec3(.94,.421,.488),.17);
+     if(V.z==2.)a=mix(a,vec3(.72,.245,.051),.19);
+   }
+   if(V.z==1.||V.z==2.){
+     amb*=mix(1.095,.756,canopy);
+     a=mix(a,clamp(a,vec3(.21,.125,.112),vec3(1.,.858,.81)),.792);
+   }
    soft=.35;
+ }else if(sty==23.){
+   float bark=noise(vec2((Q.x+.62*Q.z)*.118,Q.y*.015));
+   a*=.816+.279*bark+.109*noise(P.zy*.15);
  }else if(sty==5.){
    float m=texture2D(signs,vec2(U.x,1.-(V.y+1.-U.y)/V.z)).a;
    a=mix(a,vec3(1.,.99,.9),m);em=a*lit*(.72+.4*m);
@@ -253,12 +304,28 @@ void main(){
       em+=a*lit*vec3(.465,.403,.327)*pool*(.77+.23*n.y);
     }
  }
+ if(lit>.01&&P.x>49.&&P.z>84.&&P.x<253.&&P.z<223.&&P.y>=.0){
+   float spill=exp(-.005*dot(P.xz-vec2(98.,157.),P.xz-vec2(98.,157.)));
+   vec2 q=vec2(mod(P.x+6.,12.)-6.,P.z-190.);
+   float pool=exp(-dot(q,q)*.028);
+   float pavilion=exp(-.009*pow(max(0.,length(P.xz-vec2(197.,175.))-5.),2.));
+   float ride=exp(-.007*pow(abs(length((P.xz-vec2(191.,118.))*vec2(.61,1.))-17.),2.));
+   float ship=exp(-.008*dot(P.xz-vec2(151.,168.),P.xz-vec2(151.,168.)));
+   em+=lit*(.58+.42*max(.0,n.y))*a*(vec3(.50,.27,.137)*(pavilion+.72*pool+ship+.53*ride)+vec3(.13,.45,.56)*spill);
+ }
+ if(lit>.01&&P.x>342.&&P.z< -256.&&P.z> -390.&&P.y>=.0&&P.y<9.){
+   vec2 q=vec2(mod(P.x+4.,9.)-4.,P.z+293.);
+   float line=exp(-.017*dot(q,q));
+   if(P.x>453.&&P.x<498.)em+=a*lit*vec3(.60,.38,.17)*line;
+   if(P.z< -338.&&P.x>359.&&P.x<428.)em+=a*lit*vec3(.37,.445,.48)*(.78+.22*max(0.,n.y));
+ }
  vec3 ai=mix(vec3(.251,.309,.421),vec3(.614,.682,.773),day);
  ai=mix(ai,vec3(.6,.54,.62),dusk*.51);
  ai*=.86+.14*n.y+.046*n.x;
  vec3 key=mix(vec3(.16,.20,.26),mix(vec3(.54,.49,.39),vec3(.81,.4,.17),dusk),day);
  key*=1.-.58*rain;
  vec3 c=a*amb*(ai+key*(max(nl,0.)*(1.-soft)+soft)*(.07+.93*sh))+em+spec;
+ if(sty==4.&&V.z>0.) c/=1.+.671*max(0.,max(c.r,c.g)-.92);
  if(sty==12.) c+=a*mix(vec3(.24,.17,.113),vec3(.246,.183,.143)*(1.-.79*sh*max(nl,0.)),day);
  if(terrace>.5){
   float bounce=1.-smoothstep(1.22,3.64,length(cameraPosition-P));
@@ -277,8 +344,14 @@ void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position+
 export const skyFrag =
   common +
   `varying vec3 ray;
+uniform float capture;
 void main(){
  vec3 v=normalize(ray); vec3 c=skyColor(v);
+ if(capture<.5 && cameraPosition.y< -1. && cameraPosition.z>190.){
+   float rays=noise(v.xz*.023+time*.0003);
+   gl_FragColor=vec4(mix(vec3(.048,.44,.52),vec3(.54,.97,.91),smoothstep(-.12,.92,v.y)*(.68+.32*rays)),1.);
+   return;
+ }
  if(v.y>.001){
   vec2 pos=v.xz/(v.y+.035)*.0035+vec2(.00027,.00008)*time;
   float cloud=noise(pos)*.59+noise(pos*2.15)*.31+noise(pos*5.)*.10;

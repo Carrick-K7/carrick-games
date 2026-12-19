@@ -1,6 +1,6 @@
 # Carrick Games
 
-Carrick Games 是七款游戏的独立门户。每款游戏有自己的文档、资源、渲染和进度，可以通过直达路径运行。以下路径描述本分支的本地构建及目标路由。当前生产仍使用旧站。
+Carrick Games 是七款游戏的独立门户。每款游戏有自己的文档、资源、渲染和进度，可以通过直达路径运行。这些路径同时用于本地预览和 [Carrick Games](https://games.carrick7.com/) 的独立页面。
 
 | 应用 | 路径 | 工作区 | 实现 |
 | --- | --- | --- | --- |
@@ -55,4 +55,4 @@ npm run preview -- --port=8080
 - `apps/portal` 持有自己的封面快照，不打包游戏。`games/` 保留原游戏 ID 和 28 个已退出活动工作区的项目。FPS、Reality 的 `dist/` 是手写和预制的输入，必须纳入版本控制。新构建统一写入忽略的 `out/`。
 - `packages/` 提供可选游戏页面、SDK 和武器图标。`scripts/` 负责按工作区检查和构建。`tests/apps/` 负责独立启动、路由、发布和兼容契约。旧 Shell、旧工作流和旧证据只用于历史追溯。
 - 每个应用的 package.json 持有独立 SemVer。更新相关原生版本字段后用 `npm install --package-lock-only --ignore-scripts` 同步唯一的根锁。`out/<路径>/current.json` 指向含清单的 `releases/<版本>/<完整提交>/`。本地工作区可重复构建，不可将预览目录当发布包。
-- `.github/workflows/app-checks.yml` 仅做验证。**本分支尚不可直接合入生产分支。** [迁移记录与本地验证](docs/independent-apps/README.md)和[切换与回滚方案](docs/independent-apps/cutover.md)说明原项目、存档、权限检查和后续操作。操作规范见 [AGENTS.md](AGENTS.md)，视觉规范见 [DESIGN.md](DESIGN.md)。
+- `.github/workflows/deploy.yml` 只做验证和出具证据。仅主分支推送会生成可供独立发布器校验的计划。 [迁移记录与本地验证](docs/independent-apps/README.md)和[切换与回滚方案](docs/independent-apps/cutover.md)说明原项目、存档、权限检查和后续操作。操作规范见 [AGENTS.md](AGENTS.md)，视觉规范见 [DESIGN.md](DESIGN.md)。

@@ -1,3 +1,4 @@
+import { parseSupply, type Reserve } from './supply.ts'
 import type { Away } from './journey.ts'
 import type { Pocket } from './venues.ts'
 import { designCount } from './designs.ts'
@@ -26,6 +27,8 @@ export type State = {
   favorites: number[]
   quality: number
   dof: boolean
+  breakfast?: unknown
+  supply?: Reserve
   stamp: number
 }
 export function fresh(): State {
@@ -187,6 +190,8 @@ export function parse(json: string): State {
     growth: o.growth !== false,
     buildings: lots,
     time: o.time,
+    breakfast:o.breakfast,
+    supply: parseSupply(o.supply),
     locked: !!o.locked,
     weather: [0, 1, 2, 3, 4].includes(o.weather) ? o.weather : 0,
     favorites: Array.isArray(o.favorites)
@@ -257,6 +262,8 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     growth: w.growth,
     buildings: w.lots,
     time: w.minutes,
+    breakfast:w.breakfast.save(),
+    supply: parseSupply(w.supply.state),
     weather: w.weather,
     locked: w.locked,
     favorites: [...stars],

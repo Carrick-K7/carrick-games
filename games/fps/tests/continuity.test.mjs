@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {chart} from '../dist/hud.js?v=2.7.0'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {firstContact} from '../dist/body.js?v=2.7.0'
-import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.7.0'
-import {cues} from '../dist/cues.js?v=2.7.0'
-import {stations} from '../dist/matches.js?v=2.7.0'
-import {primaries,sidearms} from '../dist/world.js?v=2.7.0'
+import {chart} from '../dist/hud.js?v=2.9.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {firstContact} from '../dist/body.js?v=2.9.0'
+import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.9.0'
+import {cues} from '../dist/cues.js?v=2.9.0'
+import {stations} from '../dist/matches.js?v=2.9.0'
+import {primaries,sidearms} from '../dist/world.js?v=2.9.0'
 const labels=(format,full=true,station=null)=>{
  const printed=[]
  const c=new Proxy({fillText:(s,x,y)=>printed.push({s,x,y})},{get:(a,k)=>a[k]??(()=>{})})
@@ -19,6 +19,8 @@ assert.equal(tags(labels(0)),'ABCDEF')
 assert.equal(tags(labels(1)),'')
 assert.equal(tags(labels(1,false)),'')
 assert.equal(tags(labels(2)),'AB')
+assert.equal(tags(labels(3)),'ABC')
+assert.deepEqual(labels(3).filter(d=>d.s.length>=4).map(d=>d.s),['西侧维修库','转运大厅','港务中心'])
 assert.equal(tags(labels(2,true,stations[1])),'B')
 const map=labels(2),x=s=>map.find(q=>q.s===s).x
 assert(x('西闸')<x('A')&&x('B')<x('东坡'))

@@ -1,7 +1,8 @@
-import {ramps} from './harbour.js?v=2.7.0'
+import {ramps} from './harbour.js?v=2.9.0'
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.7.0'
-import {halls} from './layout.js?v=2.7.0'
+import {Pack,texture,PI} from './geo.js?v=2.9.0'
+import {frontage} from './gallery.js?v=2.9.0'
+import {halls} from './layout.js?v=2.9.0'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -79,9 +80,13 @@ function shed(g,a){
  const W=w/2,D=d/2
  for(const s of [-1,1]){
   const F=D*s
-  g.box(0,(h+4.6)/2,F,w,h-4.6,.45,id===2?0x687783:0xa5a69d,'hangar',0,0,0,2,1)
-  g.box(0,4.85,F+.26*s,w,.51,.37,coat)
-  g.box(0,5.07,F-.62*s,w-.2,.15,.18,ink)
+  frontage(a,s,(u,width,lo,hi)=>{
+   g.box(u,(hi+lo)/2,F,width,hi-lo,.45,id===2?0x687783:0xa5a69d,'hangar',0,0,0,Math.max(.5,2*width/w),1)
+   if(lo<5){
+    g.box(u,4.85,F+.26*s,width,.51,.37,coat)
+    g.box(u,5.07,F-.36*s,width,.15,.18,ink)
+   }
+  })
   g.box(0,5.29,F+s*.37,gap+2,.18,1.42,ink)
   g.box(0,5.13,F+s*.83,3,.075,.25,id===1?0xb3ffff:0xffd69b,'light')
   g.add('plane',0,6.42,F+s*.28,7.66,1.77,1,white,'tag'+id,0,s<0?PI:0)

@@ -1,4 +1,12 @@
+import { Board } from './board.ts'
+import { navigate } from './navigation.ts'
+import { operator, vehicleTask } from './distribution.ts'
+import { robotName } from './works.ts'
+import { duty } from './supply.ts'
+import { marine } from './leisure.ts'
 import { stops } from './northLine.ts'
+import { sectionHTML, switcher, tickSection } from './sectionPanel.ts'
+import { hasSection, roomsOf } from './sectionRooms.ts'
 import { sites, isSite, siteKeys } from './quarters.ts'
 import { street } from './interiors.ts'
 import { size } from './city.ts'
@@ -25,7 +33,7 @@ import { isLot, viewpoints } from './camera.ts'
 import { plans, population, district, type Kind, type Lot } from './city.ts'
 import { clock, pi } from './math.ts'
 import { type Person } from './simulation.ts'
-import { read, parse, fresh, weatherNames, download } from './save.ts'
+import { read, parse, weatherNames, download } from './save.ts'
 const by = (s: string) => document.getElementById(s)!
 const btn = (key: string, title: string, symbol = '', cls = '') =>
   `<button type="button" data-do="${key}" title="${title}" class="${cls}">${symbol ? icon(symbol) : ''}${title}</button>`
@@ -166,6 +174,7 @@ function miniature(kind: Kind) {
   )
 }
 export class Interface {
+  board: Board
   catalog: Catalog
   fixedName = ''
   panel = ''
@@ -239,18 +248,28 @@ export class Interface {
   streetHint = -1
   constructor(public g: Game) {
     by('ui').innerHTML = `
-   <div id="brand" class="glass"><button data-do="files" title="城市与存档">${logo}<span><b>Carrick Utopia</b><small>晴屿湾</small></span>${icon('down', 14)}</button>${sep}<button id="population" data-do="data" title="城市数据">${icon('people')}<span id="pop"></span></button></div>
+   <div id="brand" class="glass"><button data-do="files" title="城市与存档">${logo}<span><b>Carrick Utopia</b><small>晴屿湾</small></span>${icon('down', 14)}</button>${sep}<button id="population" data-do="data" title="城市简报">${icon('people')}<span id="pop"></span></button></div>
    <div id="weather" class="glass"><button id="sky" data-do="time" title="时间与天气"><span class="row" id="condition"></span><span id="clock"></span>${icon('down', 14)}</button>${sep}${ib('pause', '暂停 / 继续 · 空格')}<button id="speed" title="切换速度" data-do="speed">1×</button></div>
    <div id="utilities" class="glass">${ib('sound', '声音与音乐', 'mute')}${ib('photo', '保存无界面照片 · P', 'camera')}${ib('gear', '偏好设置与操作')}</div>
    <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}${ib('hide', '隐藏界面 · H')}</div>
    <div id="guide"></div><div id="streetbar" class="glass"></div>
-   <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('data', '数据', 'chart')}</nav>
+   <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('board', '看板', 'chart')}</nav>
+   <div id="cityBoard" hidden></div><div id="waterControls" hidden></div>
    <dialog id="atlas" aria-labelledby="atlasTitle"></dialog><div id="fixedTitle" class="glass" hidden></div>
    <div id="shelf" class="window"></div><div id="toolbar" class="glass"></div>
    <div id="details" class="window"></div><div id="panel" class="window"></div>
+   <section id="cutPanel" aria-label="室内剖视" hidden></section>
    <div id="follow"></div><div id="mark" hidden></div><div id="notice"></div>
    <input type="file" accept=".json,application/json" hidden id="file"/>
   `
+    this.board = new Board(
+      by('cityBoard'),
+      () => g.world,
+      (key) => {
+        this.panel = ''
+        navigate(g, key, (k) => this.action(k))
+      },
+    )
     this.catalog = new Catalog(by('atlas') as HTMLDialogElement, (record) => {
       this.panel = ''
       if (record.lot) {
@@ -284,6 +303,7 @@ export class Interface {
         this.note(e instanceof SyntaxError ? '无法识别文件格式' : (e as Error).message)
       }
     }
+    g.showStation = (i) => this.action('riverstop-' + i)
     g.notify = (s, ms) => this.note(s, ms)
     g.change = () => this.refresh()
     g.tick = () => this.tick()
@@ -314,7 +334,7 @@ export class Interface {
         `<div class="bet"><b class="big" id="displayTime">${clock(w.minutes)}</b>${btn('lock', w.locked ? '已锁定时刻' : '锁定时刻', '', w.locked ? 'active' : 'ghost')}</div>
    <input id="range" type="range" min="0" max="1439" value="${Math.floor(w.minutes)}" aria-label="设置时刻">
    <div class="row">${['清晨', '正午', '黄昏', '夜景'].map((s, i) => btn('hour-' + [399, 750, 1064, 1215][i], s, '', 'ghost')).join('')}</div>
-   <h4>天气</h4>${tabs(weatherNames, w.weather, 'weather')}
+   <h4>天气　${btn('autoWeather', w.supply.state.random ? '随机天气 · 已开启' : '开启随机天气', 'cloud', w.supply.state.random ? 'active' : 'ghost')}</h4><p id="wxHint"></p>${tabs(weatherNames, w.weather, 'weather')}
    <h4>城市速度</h4>${tabs(['暂停', '1×', '2×', '4×'], [0, 1, 2, 4].indexOf(w.speed), 'rate')}
    <p>锁定时刻后，市民和交通仍会继续活动。</p>`
     } else if (this.panel === 'explore') {
@@ -322,10 +342,22 @@ export class Interface {
       const books = w.lots.some((l) => l.kind === 'library')
       html =
         header('漫游晴屿湾') +
+        '<div class="row">' +
+        btn('board-7', '南湾乐园与近海', 'pin', 'cta') +
+        btn('board-5', '澄光机器人', 'layers', 'ghost') +
+        '</div>' +
+        '<div class="row gap">' +
+        btn('goto-site0', '自动化工厂', '', 'ghost') +
+        btn('goto-site1', '云端休息室', '', 'ghost') +
+        btn('board-6', '能源站', '', 'ghost') +
+        '</div>' +
         '<div class="lineMenu"><b>北河线</b><span>白石溪至中环</span><div class="row">' +
         btn('commute-450', '早高峰 07:30', '', 'cta') +
         btn('commute-1080', '晚高峰 18:00', '', 'ghost') +
-        '</div><small>选择时刻，跟随一位通勤居民</small></div>' +
+        '</div><small>中环站 · 从站台经站厅到滨河步道</small><div class="row">' +
+        btn('stationWalk-8', '扶梯出站', '', 'ghost') +
+        btn('stationWalk-9', '直梯出站', '', 'ghost') +
+        '</div></div>' +
         '<div class="precincts">' +
         siteKeys
           .map((k) => {
@@ -348,7 +380,11 @@ export class Interface {
         btn('walk', '就地步行', 'walk', 'cta') +
         btn('drive', '附近驾车', 'car', 'ghost') +
         '</div>' +
-        '<h4>室内生活</h4><div class="row">' +
+        '<h4>室内生活</h4>' +
+        (w.lots.some(hasSection)
+          ? '<div class="row gap">' + btn('cutSample', '2.5D 室内剖视', 'layers', 'cta') + '</div>'
+          : '') +
+        '<div class="row">' +
         (coffee
           ? btn('inside-shop', '海风咖啡', '', 'ghost') + btn('staff', '跟随咖啡师', '', 'ghost')
           : '') +
@@ -378,6 +414,15 @@ export class Interface {
         btn('play-bumper', '碰碰车', 'car', 'cta') +
         btn('play-horses', '旋转木马', '', 'ghost') +
         btn('view-19', '沙滩', '', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('play-coaster', '过山车', '', 'ghost') +
+        btn('play-wheel', '摩天轮', '', 'ghost') +
+        btn('play-ship', '海盗船', '', 'ghost') +
+        btn('play-swing', '飞椅', '', 'ghost') +
+        '</div><div class="row gap">' +
+        btn('play-dive', '浮潜', '', 'cta') +
+        btn('play-ski', '摩托艇', '', 'ghost') +
+        btn('play-surf', '冲浪', '', 'ghost') +
         '</div>' +
         '<h4>栖霞山与禾风岛</h4><div class="row">' +
         btn('play-climb', '登山', 'walk', 'ghost') +
@@ -494,13 +539,13 @@ export class Interface {
           ['选择匝道', 'R'],
           ['返回', 'Esc'],
         ]) +
-        '<div class="sub">Carrick Utopia　V0.12.0</div>'
+        '<div class="sub">Carrick Utopia　V1.1.0-dev</div>'
     } else if (this.panel === 'files') {
       const manual = read('manual'),
         bk = read('backup')
       html =
         header('Carrick Utopia') +
-        '<div class="bayquote">晴屿湾 <span>·</span> 北河线开通<br><small>从山间的第一班车，到海湾的最后一盏灯</small></div>' +
+        '<div class="bayquote">晴屿湾 <span>·</span> V1.1.0-dev<br><small>从山间的第一班车，到海湾的最后一盏灯</small></div>' +
         '<div class="row gap">' +
         btn('postcard', '保存当前画面为明信片', 'camera', 'ghost') +
         '</div><h4>城市存档</h4>' +
@@ -511,11 +556,9 @@ export class Interface {
         '<div class="row">' +
         btn('export', '导出存档') +
         btn('import', '导入存档') +
-        '</div></div><h4>切换地图</h4><div class="row">' +
-        btn('demo', '示范城', 'home', 'ghost') +
-        btn('empty', '空地建城', 'build', 'ghost') +
+        '</div></div><div class="row gap">' +
+        btn('menu', '保存并返回开始页', 'home', 'ghost') +
         '</div>' +
-        '<p>空地保留地形、公共交通和路网。切换前会备份当前城市。</p>' +
         (bk ? btn('backup', '返回上次备份', 'undo', 'ghost') : '')
     } else if (this.panel === 'census') {
       html =
@@ -524,6 +567,7 @@ export class Interface {
     } else if (this.panel === 'data') {
       html =
         header('城市运行') +
+        btn('board', '打开全城看板', 'chart', 'cta') +
         `<div class="stats">${[
           ['常住人口', '<span id="dataPop">' + n(w.people.length) + '</span>'],
           ['已建地块', '<span id="dataBuilt">' + w.lots.filter(built).length + '</span>'],
@@ -579,6 +623,7 @@ export class Interface {
     if (isLot(o)) {
       p.innerHTML =
         header(titleOf(o) + ' · ' + numberOf(o), 'dismiss') +
+        (hasSection(o) ? switcher(false) : '') +
         (o.growth ? '<div id="projectInfo" data-built="' + built(o) + '"></div>' : '') +
         fields([
           ['所在街区', district(o)],
@@ -600,7 +645,7 @@ export class Interface {
         '<div class="design-row">' +
         btn('catalog', '建筑总览', 'catalog', 'ghost') +
         (built(o) && designCount(o.kind) > 1
-          ? btn('restyle', o.kind === 'shop' ? '更换店铺' : '切换外观', 'spin', 'ghost')
+          ? btn('restyle', o.kind === 'shop' ? '更换店铺' : '更换款式', 'spin', 'ghost')
           : '') +
         '</div>' +
         (capacity(o)
@@ -644,15 +689,26 @@ export class Interface {
         : []
       if (res && a.gate) ps.push(['通勤线路', '北河线 · ' + stops[a.gate.station].name])
       ps.push(['当前状态', '<span id="activity"></span>'], ['目的地', '<span id="destination"></span>'])
+      if (o.type === 'car') {
+        ps.push(['驾驶者', '<span id="operator"></span>'])
+        if ((o as Car).ev)
+          ps.push(['车队状态', '<span id="dispatch"></span>'], ['电量', '<span id="charge"></span>'])
+      }
       if (!res) ps.push(['当前时速', '<span id="velocity"></span>'])
       p.innerHTML =
         header(o.name, 'dismiss') +
         fields(ps) +
         (res ? '<h4>最近行踪</h4><div id="diary"></div><p id="forth"></p>' : '') +
         (o.type === 'car'
-          ? '<div class="row gap">' + btn('drive', '驾驶这辆车', 'car', 'cta') + '</div>'
+          ? (o as Car).ev
+            ? '<div class="row gap">' +
+              btn('board-3', '查看车队', 'car', 'ghost') +
+              btn('hail', '跟看接送', 'people', 'cta') +
+              '</div>'
+            : '<div class="row gap">' + btn('drive', '驾驶这辆车', 'car', 'cta') + '</div>'
           : '') +
         '<div class="row">' +
+        (res && g.world.fleet.eligible(g.world, a) ? btn('call', '叫无人车', 'car', 'ghost') : '') +
         btn(f ? 'stopFollow' : 'locate', f ? '结束跟随' : '跟随观察', 'follow', 'cta') +
         (res
           ? btn('portrait', '特写', '', 'ghost') +
@@ -670,6 +726,19 @@ export class Interface {
     const g = this.g,
       w = g.world,
       d = g.camera
+    const cut = g.section
+    const surface = by('cutPanel')
+    by('ui').classList.toggle('cutMode', !!cut)
+    surface.hidden = !cut
+    if (cut) {
+      if (g.canvas.dataset.view !== 'section') this.transition()
+      g.canvas.dataset.view = 'section'
+      g.canvas.classList.remove('onfoot')
+      surface.innerHTML = sectionHTML(cut)
+      this.tick(true)
+      return
+    }
+    surface.innerHTML = ''
     if (
       g.selected ||
       g.tool !== 'browse' ||
@@ -683,11 +752,15 @@ export class Interface {
     )
       this.fixedName = ''
     by('fixedTitle').hidden = !this.fixedName
+    const station = stops.findIndex((s) => s.name === this.fixedName)
     by('fixedTitle').innerHTML = this.fixedName
       ? '<b>' +
         this.fixedName +
         '</b>' +
-        btn('catalog', '建筑总览', 'catalog', 'ghost') +
+        (station < 0
+          ? btn('catalog', '建筑总览', 'catalog', 'ghost')
+          : btn('stationWalk-' + 2 * station, '扶梯出站', '', 'cta') +
+            btn('stationWalk-' + (2 * station + 1), '直梯出站', '', 'ghost')) +
         ib('unpin', '关闭', 'close')
       : ''
     by('pop').textContent = n(w.people.length)
@@ -716,6 +789,7 @@ export class Interface {
               '</b><small id="roomStatus">' +
               (person.sitting ? '拖动环顾' : 'WASD 行走 · 拖动环顾') +
               '</small></div>' +
+              btn('cutOpen', '剖视', 'layers', 'ghost') +
               (dwelling(person.building)
                 ? btn('stairs', person.upstairs ? '下楼' : '上楼', '', 'ghost')
                 : '') +
@@ -732,8 +806,9 @@ export class Interface {
               ) +
               btn('leave', '出门 · E') +
               ib('exitView', '返回全景 · Esc', 'close')
-            : '<div class="directions"><b id="streetName"></b><small>WASD 行走 · Shift 快走 · 拖动环顾</small></div>' +
+            : '<div class="directions"><b id="streetName"></b><small id="footHelp">WASD 行走 · Shift 快走 · 拖动环顾</small></div>' +
               btn('enter', '进门 · E', '', 'cta') +
+              btn('liftExit', '直梯出站 · F', '', 'ghost') +
               btn('drive', '驾车 · F', 'car', 'ghost') +
               ib('exitView', '返回全景 · Esc', 'close')
     } else sbar.innerHTML = ''
@@ -799,17 +874,37 @@ export class Interface {
       act('redo').disabled = !g.next.length
     }
     const ride = d.activity?.mode
+    const pad = by('waterControls')
+    pad.hidden = !ride || !marine(ride)
+    if (!pad.hidden) {
+      pad.innerHTML =
+        ['A', 'W', 'S', 'D']
+          .map((s, i) => '<button data-paddle="' + s + '">' + ['←', '↑', '↓', '→'][i] + '</button>')
+          .join('') + btn('pilot', '领航')
+      for (const b of pad.querySelectorAll<HTMLButtonElement>('[data-paddle]')) {
+        const key = b.dataset.paddle!
+        b.onpointerdown = (e) => {
+          b.setPointerCapture(e.pointerId)
+          w.rides.breakers.hold.add(key)
+        }
+        b.onlostpointercapture = () => w.rides.breakers.hold.delete(key)
+      }
+    }
     by('follow').innerHTML = ride
       ? '<span id="rideTitle"></span>' +
-        (ride === 'bumper'
-          ? btn('play-bumper', '重开')
-          : ride === 'climb'
-            ? btn('autowalk', w.rides.auto ? '停步' : '自动走')
-            : ride === 'ferry'
-              ? btn('view-16', '去岛上')
-              : ride === 'lift'
-                ? btn('view-17', '看全山')
-                : '') +
+        (marine(ride)
+          ? btn('play-' + ride, '重开')
+          : ride === 'robot'
+            ? btn('board-5', '名册')
+            : ride === 'bumper'
+              ? btn('play-bumper', '重开')
+              : ride === 'climb'
+                ? btn('autowalk', w.rides.auto ? '停步' : '自动走')
+                : ride === 'ferry'
+                  ? btn('view-16', '去岛上')
+                  : ride === 'lift'
+                    ? btn('view-17', '看全山')
+                    : '') +
         btn('exitView', '退出')
       : d.airwatch
         ? '<span id="flightTitle">空港 · 跟看起降</span>' + btn('exitView', '退出')
@@ -841,6 +936,13 @@ export class Interface {
       c = g.camera,
       d = g.display,
       o = g.selected
+    if (g.section) {
+      const now = performance.now(),
+        update = force || now - this.lastTick > 158
+      if (update) this.lastTick = now
+      tickSection(g, update)
+      return
+    }
     const mark = by('mark')
     mark.hidden = true
     if (o && !isLot(o) && !this.panel && !c.following) {
@@ -856,12 +958,26 @@ export class Interface {
     if (t - this.lastTick < 200 && !force) return
     this.lastTick = t
     this.catalog.tick(w.lots, w.revision)
+    this.board.tick(t)
     const put = (id: string, v: string) => {
       const el = by(id)
       if (el && el.textContent !== v) el.textContent = v
     }
     if (c.activity) {
-      put('rideTitle', (w.speed ? '' : '已暂停 · ') + w.rides.title(w.t))
+      const id = w.rides.robot,
+        bot = duty(id, w.supply.state.time)
+      put(
+        'rideTitle',
+        (w.speed ? '' : '已暂停 · ') +
+          (w.rides.mode === 'robot'
+            ? robotName(id) +
+              '　' +
+              (bot.pose === 'work' && !w.supply.rate ? '产线待机' : bot.task) +
+              '　' +
+              Math.round(bot.battery) +
+              '%'
+            : w.rides.title(w.t)),
+      )
       if (w.rides.mode === 'climb') act('autowalk').textContent = w.rides.auto ? '停步' : '自动走'
     }
     if (c.airwatch) {
@@ -966,13 +1082,43 @@ export class Interface {
         const buy = act('buy')
         if (buy && buy.textContent !== sales(l, r.pocket.loan)) buy.textContent = sales(l, r.pocket.loan)
       } else if (!v.building && !v.hall) {
-        put('streetName', district(v))
-        act('enter').hidden = !v.nearby
-        if (v.nearby) act('enter').textContent = '进入' + titleOf(v.nearby) + ' · E'
+        const onPlatform = !!v.guide && !v.guide.route.length
+        put('streetName', v.stationText || district(v))
+        put(
+          'footHelp',
+          v.guide
+            ? onPlatform
+              ? '拖动环顾 · 选择出站方式'
+              : '自动引导 · 拖动环顾 · 空格暂停'
+            : 'WASD 行走 · Shift 快走 · 拖动环顾',
+        )
+        const drive = by('streetbar').querySelector<HTMLButtonElement>('[data-do=drive]')
+        if (drive) {
+          drive.hidden = !!v.guide
+        }
+        act('enter').hidden = !v.nearby && !v.stationDoor && !onPlatform
+        if (onPlatform) act('enter').textContent = '扶梯出站 · E'
+        else if (v.stationDoor)
+          act('enter').textContent =
+            stops[v.stationDoor.gate.station].name +
+            (v.stationDoor.lift ? ' · 直梯进站' : ' · 扶梯进站') +
+            ' · E'
+        else if (v.nearby) act('enter').textContent = '进入' + titleOf(v.nearby) + ' · E'
+        const alt = act('liftExit')
+        if (alt) alt.hidden = !onPlatform
       }
     }
     put('clock', clock(w.minutes))
     put('displayTime', clock(w.minutes))
+    if (this.panel === 'time') {
+      put(
+        'wxHint',
+        w.supply.state.random
+          ? '约 ' + Math.ceil(w.supply.state.timer) + ' 秒后变化 · 点选天气即可锁定'
+          : '已锁定 · ' + weatherNames[w.weather],
+      )
+      for (let i = 0; i < 5; i++) act('weather-' + i)?.classList.toggle('active', i === w.weather)
+    }
     put('tripStep', w.trip.owner ? ' · ' + w.trip.owner.action : '')
     const code =
       w.weather === 1 || w.weather === 4
@@ -1079,6 +1225,14 @@ export class Interface {
           portrait.disabled = !!a.hidden
         }
       }
+      if (o.type === 'car') {
+        const car = o as Car
+        put('operator', operator(w, car))
+        if (car.ev) {
+          put('dispatch', vehicleTask(car))
+          put('charge', Math.floor(car.ev.soc) + '%')
+        }
+      }
       put('activity', o.action)
       put('destination', o.dest)
       put('velocity', Math.round(o.speed * 7.2) + ' km/h')
@@ -1095,6 +1249,17 @@ export class Interface {
       by('tip').className = g.reason ? 'warn' : ''
     }
   }
+  transition() {
+    const el = this.g.canvas
+    if (typeof el.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      el.animate(
+        [
+          { opacity: 0.35, transform: 'scale(.978)' },
+          { opacity: 1, transform: 'scale(1)' },
+        ],
+        { duration: 280, easing: 'ease-out' },
+      )
+  }
   hide() {
     this.hidden = !this.hidden
     by('ui').classList.toggle('hide', this.hidden)
@@ -1108,6 +1273,11 @@ export class Interface {
     }
     if (this.catalog.open) {
       this.catalog.close()
+      return
+    }
+    if (g.section) {
+      if (this.hidden) this.hide()
+      else this.action('cutBack')
       return
     }
     if (this.fixedName) this.fixedName = ''
@@ -1137,6 +1307,116 @@ export class Interface {
       c = g.camera,
       o = g.selected
     if (g.tourBench) g.endTourBench()
+    if (a === 'board') {
+      c.keys.clear()
+      this.panel = ''
+      this.refresh()
+      this.board.show(i || 0)
+      return
+    }
+    if (a === 'goto') {
+      this.panel = ''
+      navigate(g, x, (k) => this.action(k))
+      return
+    }
+    if (a === 'pilot') {
+      w.rides.breakers.guided = true
+      return
+    }
+    if (a === 'call' && o && !isLot(o) && o.type === 'person') {
+      const cab = w.hail(o as Person)
+      if (cab) {
+        this.note(cab.name + ' 已接单 · ' + o.name)
+        g.follow(cab)
+      } else this.note('请在路口附近叫车，或等待空车')
+      return
+    }
+    if (a === 'hail') {
+      this.board.action('hail')
+      return
+    }
+    if (a === 'cutSample' || a === 'cutOpen') {
+      if (g.section) return
+      const place =
+        a === 'cutSample'
+          ? (w.lots.find((l) => isCoffee(l) && hasSection(l)) ?? w.lots.find(hasSection))
+          : (c.street?.building ?? (o && isLot(o) ? o : undefined))
+      if (!place || !hasSection(place)) return
+      this.panel = ''
+      this.fixedName = ''
+      if (g.tool !== 'browse') g.mode('browse')
+      g.openSection(place, c.street?.unit ?? 0, c.street?.upstairs ? 1 : 0)
+      return
+    }
+    if (g.section && a.startsWith('cut')) {
+      const v = g.section,
+        l = v.lot
+      switch (a) {
+        case 'cutBack':
+          g.closeSection()
+          this.refresh()
+          return
+        case 'cutFloor':
+          if (i !== v.floor) {
+            v.level(i)
+            this.transition()
+          }
+          break
+        case 'cutUnit':
+          if (i !== v.unit) {
+            v.select(i)
+            this.transition()
+          }
+          break
+        case 'cutLeft':
+        case 'cutRight':
+          if (v.plan) v.plan = false
+          v.roll(a === 'cutRight' ? 1 : -1)
+          break
+        case 'cutMinus':
+        case 'cutPlus':
+          v.magnify(a === 'cutPlus' ? -166 : 166)
+          return
+        case 'cutReset':
+          v.home()
+          break
+        case 'cutPlan':
+          v.plan = !v.plan
+          v.panX = 0
+          v.panY = 0
+          break
+        case 'cutLow':
+          v.low = !v.low
+          break
+        case 'cutLight':
+          if (dwelling(l)) this.note(w.rooms.switch(l, v.unit, w.minutes))
+          break
+        case 'cutPause':
+          this.action('pause')
+          return
+        case 'cutSpeed':
+          this.action('speed')
+          return
+        case 'cutPhoto':
+          this.action('photo')
+          return
+        case 'cutFollow':
+          if (v.hot) g.follow(v.hot)
+          return
+        case 'cutWalk': {
+          if (!room(l)) return
+          const j = v.unit,
+            upstairs = v.floor === 1
+          g.mode('browse')
+          const player = c.explore(w)
+          player.arrive(l, j)
+          if (upstairs) player.stairs()
+          break
+        }
+      }
+      this.refresh()
+      return
+    }
     if (a in toolNames) {
       this.panel = ''
       g.mode(a as Tool)
@@ -1280,7 +1560,15 @@ export class Interface {
         const s = stops[i]
         this.panel = ''
         g.mode('browse')
-        Object.assign(c.goal, { x: s.x, z: s.z, y: 9.6, d: 64, yaw: 1.02, pitch: 0.34 })
+        this.fixedName = s.name
+        Object.assign(c.goal, {
+          x: s.x - (i === 4 ? 1.74 : 0),
+          z: s.z,
+          y: i === 4 ? 4.02 : 5.87,
+          d: i === 4 ? 41.2 : 54,
+          yaw: i === 4 ? -0.84 : -0.958,
+          pitch: i === 4 ? 0.25 : 0.394,
+        })
         break
       }
       case 'courier': {
@@ -1312,6 +1600,14 @@ export class Interface {
         this.note(p.ride ? '北河线 · ' + p.name + '的通勤途中' : '当前不在通勤途中，可从漫游选择早晚高峰')
         return
       }
+      case 'stationWalk': {
+        this.panel = ''
+        g.mode('browse')
+        if (!w.speed) w.speed = 1
+        const station = Math.floor(i / 2)
+        c.explore(w).rideStation({ id: stops[station].gates[0], station }, true, !!(i % 2))
+        break
+      }
       case 'walk': {
         const point = { ...c.now }
         this.panel = ''
@@ -1321,9 +1617,16 @@ export class Interface {
       }
       case 'ride':
       case 'drive': {
+        if (c.street?.guide) {
+          if (!c.street.guide.route.length) c.street.rideStation(c.street.guide.gate, true, true)
+          break
+        }
         const point = c.street || c.now
         const pool = w.cars.filter(
-          (car) => !car.parking && (a !== 'ride' || through(car.from, car.to) || isSlip(car.from, car.to)),
+          (car) =>
+            !car.ev &&
+            !car.parking &&
+            (a !== 'ride' || through(car.from, car.to) || isSlip(car.from, car.to)),
         )
         const approaching = w.cars.filter((car) => arm(car.to) >= 0 && car.turn < 0)
         const list = pool.length ? pool : approaching.length ? approaching : w.cars
@@ -1334,6 +1637,12 @@ export class Interface {
             : list.reduce((a, b) => (dist(a, origin) < dist(b, origin) ? a : b))
         this.panel = ''
         g.mode('browse')
+        if(vehicle.delivery){this.note('冷链班车执行自动排班，可跟看配送');g.follow(vehicle);return}
+        if (vehicle.ev) {
+          this.note('星环车辆由系统驾驶，可以跟看行程')
+          g.follow(vehicle)
+          return
+        }
         if (vehicle === w.trip.car) {
           this.note('车主正在出行，可从漫游继续跟随')
           break
@@ -1350,8 +1659,15 @@ export class Interface {
       case 'stepOut':
         if (c.street?.car) c.street.walk({ ...c.street })
         break
+      case 'liftExit':
       case 'enter':
-        if (c.street?.nearby) c.street.arrive(c.street.nearby, c.street.unit)
+        if (c.street?.guide) {
+          if (!c.street.guide.route.length)
+            c.street.rideStation(c.street.guide.gate, true, cmd === 'liftExit')
+        } else if (c.street?.stationDoor) {
+          if (!w.speed) w.speed = 1
+          c.street.rideStation(c.street.stationDoor.gate, false, c.street.stationDoor.lift)
+        } else if (c.street?.nearby) c.street.arrive(c.street.nearby, c.street.unit)
         break
       case 'journey': {
         const message = w.trip.start(w)
@@ -1422,6 +1738,7 @@ export class Interface {
       case 'play':
         this.panel = ''
         g.mode('browse')
+        if (!w.speed) w.speed = 1
         c.startActivity(x as Activity, w)
         break
       case 'autowalk':
@@ -1591,8 +1908,9 @@ export class Interface {
       case 'lock':
         w.locked = !w.locked
         break
+      case 'autoWeather':
       case 'weather':
-        w.weather = i
+        w.supply.setWeather(w, a === 'weather' ? i : -1)
         break
       case 'trace': {
         this.panel = ''
@@ -1665,30 +1983,30 @@ export class Interface {
       case 'export':
         download(
           new Blob([JSON.stringify(g.state())], { type: 'application/json' }),
-          'Carrick-Utopia-晴屿湾-V0.12.0.json',
+          'Carrick-Utopia-晴屿湾-V1.1.0-dev.json',
         )
         break
       case 'import':
         by('file').click()
         break
-      case 'demo':
-      case 'empty':
+      case 'menu':
+        if (!g.save()) {
+          this.note('存储空间不足，请先导出存档')
+          return
+        }
+        location.reload()
+        return
       case 'backup':
       case 'restore': {
-        const dest = a === 'restore' ? read('manual') : a === 'backup' ? read('backup') : fresh()
+        const dest = a === 'restore' ? read('manual') : read('backup')
         if (!dest) {
           this.note('未找到有效存档')
           break
         }
-        if (a === 'empty') dest.buildings = []
-        if (a === 'demo' || a === 'empty') {
-          dest.quality = d.level
-          dest.dof = !!d.fx.dof.value
-        }
         if (!g.save('backup') && !confirm('浏览器无法自动备份，仍要切换城市吗？')) return
         this.panel = ''
         g.load(dest)
-        this.note(a === 'empty' ? '空地模式 · 已保留路网和交通' : '城市已载入')
+        this.note('城市已载入')
         break
       }
     }
@@ -1705,6 +2023,12 @@ export class Interface {
       moved = false,
       lastX = 0,
       lastY = 0
+    const fingers = new Map<number, { x: number; y: number }>()
+    let pinch = 0
+    const gap = () => {
+      const [a, b] = [...fingers.values()]
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    }
     el.oncontextmenu = (e) => e.preventDefault()
     el.onpointerdown = (e) => {
       if (e.button !== 0 && e.button !== 2 && e.button !== 1) return
@@ -1717,6 +2041,14 @@ export class Interface {
         by('fixedTitle').hidden = true
       }
       el.setPointerCapture(e.pointerId)
+      if (g.section) {
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        if (fingers.size > 1) {
+          pinch = gap()
+          moved = true
+          return
+        }
+      }
       down = true
       moved = false
       dx = lastX = e.clientX
@@ -1731,6 +2063,23 @@ export class Interface {
     el.onpointermove = (e) => {
       const x = e.clientX,
         y = e.clientY
+      if (g.section) {
+        const v = g.section
+        if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x, y })
+        if (fingers.size > 1) {
+          const current = gap()
+          if (current > 2 && pinch > 2) v.magnify(-Math.log(current / pinch) / 0.00165)
+          pinch = current
+          return
+        }
+        if (down) {
+          if (Math.hypot(x - dx, y - dy) > 4) moved = true
+          if (moved && !right) v.pan((x - lastX) / innerWidth, (y - lastY) / innerHeight)
+          lastX = x
+          lastY = y
+        } else if (!this.hidden) el.style.cursor = v.pick(x, y, innerWidth, innerHeight) ? 'pointer' : ''
+        return
+      }
       g.lastX = x
       g.lastY = y
       if (down) {
@@ -1749,6 +2098,22 @@ export class Interface {
       if (!down) g.lastX = -1
     }
     el.onpointerup = (e) => {
+      fingers.delete(e.pointerId)
+      if (g.section && down) {
+        if (fingers.size) {
+          moved = true
+          down = false
+          return
+        }
+        down = false
+        if (right && Math.abs(e.clientX - dx) > 25) {
+          this.action(e.clientX > dx ? 'cutRight' : 'cutLeft')
+        } else if (!moved && !this.hidden) {
+          g.section.hot = g.section.pick(e.clientX, e.clientY, innerWidth, innerHeight)
+          this.tick(true)
+        }
+        return
+      }
       if (!down) return
       down = false
       if (!moved) {
@@ -1757,11 +2122,22 @@ export class Interface {
         } else if (!this.hidden && !c.street) g.click(e.clientX, e.clientY)
       }
     }
-    el.onpointercancel = () => (down = false)
+    el.onpointercancel = () => {
+      down = false
+      fingers.clear()
+    }
     el.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault()
+        if (g.section) {
+          g.section.magnify(
+            e.deltaY * (e.deltaMode === 1 ? 20 : 1),
+            e.clientX / innerWidth,
+            e.clientY / innerHeight,
+          )
+          return
+        }
         const was = c.tour || c.airwatch
         c.zoom(e.deltaY * (e.deltaMode === 1 ? 20 : 1), e.clientX, e.clientY)
         if (was) this.refresh()
@@ -1769,6 +2145,16 @@ export class Interface {
       { passive: false },
     )
     addEventListener('keydown', (e) => {
+      if (this.board.open) {
+        if (
+          e.code === 'Escape' ||
+          (e.code === 'KeyM' && (e.target as Element)?.tagName !== 'INPUT' && !e.repeat)
+        ) {
+          e.preventDefault()
+          this.board.close()
+        }
+        return
+      }
       if (this.panel === 'census' && (e.target as HTMLElement)?.tagName === 'INPUT' && e.code !== 'Escape')
         return
       if (this.catalog.open) {
@@ -1784,6 +2170,45 @@ export class Interface {
       }
       if (e.code === 'Escape') {
         this.escape()
+        return
+      }
+      if (g.section) {
+        if (e.ctrlKey || e.metaKey) {
+          if (e.code === 'KeyS') {
+            e.preventDefault()
+            this.action('save')
+          }
+          return
+        }
+        const keys: Record<string, string> = {
+          KeyI: 'cutBack',
+          KeyQ: 'cutLeft',
+          KeyR: 'cutRight',
+          ArrowLeft: 'cutLeft',
+          ArrowRight: 'cutRight',
+          KeyE: 'cutWalk',
+          KeyH: 'hide',
+          KeyP: 'photo',
+          Space: 'cutPause',
+          Home: 'cutReset',
+          KeyV: 'cutPlan',
+          Equal: 'cutPlus',
+          Minus: 'cutMinus',
+        }
+        if (e.code === 'PageUp' || e.code === 'PageDown') {
+          const next = g.section.floor + (e.code === 'PageUp' ? 1 : -1)
+          if (next >= 0 && next < roomsOf(g.section.lot).length) this.action('cutFloor-' + next)
+          e.preventDefault()
+          return
+        }
+        if (keys[e.code]) {
+          e.preventDefault()
+          if (!e.repeat) this.action(keys[e.code])
+        }
+        return
+      }
+      if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        this.action('cutOpen')
         return
       }
       if (
@@ -1872,6 +2297,7 @@ export class Interface {
         Space: 'pause',
         Home: 'home',
         KeyT: 'tour',
+        KeyM: 'board',
         KeyB: 'build',
         KeyG: 'catalog',
       }
@@ -1890,6 +2316,7 @@ export class Interface {
     })
     addEventListener('keyup', (e) => c.keys.delete(e.code))
     addEventListener('blur', () => {
+      fingers.clear()
       down = false
       c.keys.clear()
     })

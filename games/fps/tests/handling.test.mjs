@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.7.0'
-import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.7.0'
-import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.7.0'
-import {badges} from '../dist/ui.js?v=2.7.0'
-import {Tape} from '../dist/tape.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.9.0'
+import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.9.0'
+import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.9.0'
+import {badges} from '../dist/ui.js?v=2.9.0'
+import {Tape} from '../dist/tape.js?v=2.9.0'
 function start(id=0){
  const events=[],side=sidearms.includes(id)
  const r=new Round({seed:78,kit:side?0:id,sidearm:side?id:3},(type,e)=>events.push({type,...e}))
@@ -25,16 +25,16 @@ for(const id of galleryItems){
  assert.equal(r.supply[m],k.mag-3);assert.equal(r.reserve[m],old)
  r.select(1-m);step(r,23)
  assert.equal(r.reload,0);assert.equal(seen(r,'loaded').length,0)
- r.select(m);step(r,23);r.refill();step(r,Math.ceil(r.loadPlan.span*seatAt*60))
+ r.select(m);step(r,23);r.refill();step(r,Math.ceil(r.loadPlan.span*r.loadPlan.seats.at(-1)*60))
  assert.ok(r.reload>0);assert.equal(r.supply[m],k.mag);assert.equal(r.reserve[m],old-3)
  assert.equal(seen(r,'loaded').length,id===5?3:1)
  r.damage(enemy,r.p,101)
  const ev=seen(r,'kill')[0],fx=new Confirmation()
  fx.register(r.time,ev);r.select(1-m);step(r,25)
- assert.equal(sourceName(fx.recent[0].source),k.name)
+ assert.equal(sourceName(ev.source),k.name)
  assert.equal(r.reserve[m],old-3);assert.equal(r.supply[m],k.mag)
  r.select(m);step(r,25)
- r.supply[m]=0;r.reserve[m]=2;r.refill();step(r,Math.ceil(k.reload*60)+3)
+ r.supply[m]=0;r.reserve[m]=2;r.refill();step(r,Math.ceil(r.loadPlan.span*60)+3)
  assert.equal(r.supply[m],2);assert.equal(r.reserve[m],0);assert.equal(seen(r,'loaded').length,id===5?5:2)
  r.throw();r.throw();step(r,29)
  assert.equal(r.frags,2);assert.equal(r.grenades.length,0)

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {AudioEngine} from '../dist/sound.js?v=2.7.0'
-import {cues} from '../dist/cues.js?v=2.7.0'
-import {kits,galleryItems,cycleCues,sidearms} from '../dist/world.js?v=2.7.0'
-import {cuesForLoad} from '../dist/handling.js?v=2.7.0'
-import {Round} from '../dist/sim.js?v=2.7.0'
+import {AudioEngine} from '../dist/sound.js?v=2.9.0'
+import {cues} from '../dist/cues.js?v=2.9.0'
+import {kits,galleryItems,cycleCues,sidearms} from '../dist/world.js?v=2.9.0'
+import {cuesForLoad} from '../dist/handling.js?v=2.9.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
 const dir=new URL('../tools/stems/foley/',import.meta.url)
 const src=JSON.parse(readFileSync(new URL('sources.json',dir)))
 const credits=readFileSync(new URL('../dist/art/AUDIO-CREDITS.txt',import.meta.url),'utf8')
@@ -40,7 +40,7 @@ for(const id of galleryItems){
  rig.previewHands(id,'load',0)
  const expected=trace;trace=[]
  rig.cancelHands();r.refill()
- for(let n=1;n<=Math.ceil(kits[id].reload*60)+3;n++){t=n/60;r.update(1/60,{})}
+ for(let n=1;n<=Math.ceil(r.loadPlan.span*60)+3;n++){t=n/60;r.update(1/60,{})}
  compare(expected,trace);count++
  if(kits[id].bolt){
   t=0;rig.cancelHands();trace=[]

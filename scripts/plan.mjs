@@ -126,7 +126,7 @@ export function createAppPlan({ base, snapshot, working = false }) {
       // New targets require explicit initial state. A missing or malformed row is not a seed.
       if (
         prior?.initial === true &&
-        prior.generation === 0 &&
+        (prior.generation === 0 || (prior.recovered === true && Number.isSafeInteger(prior.generation) && prior.generation > 0)) &&
         from === null &&
         prior.handledVersion === null &&
         !prior.active

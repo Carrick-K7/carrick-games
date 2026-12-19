@@ -1,7 +1,7 @@
-import {readMods} from './attachments.js?v=2.7.0'
-import {loadout,blades} from './loadout.js?v=2.7.0'
-import {primaries,sidearms} from './world.js?v=2.7.0'
-import {formats} from './matches.js?v=2.7.0'
+import {readMods} from './attachments.js?v=2.9.0'
+import {loadout,blades} from './loadout.js?v=2.9.0'
+import {primaries,sidearms} from './world.js?v=2.9.0'
+import {formats} from './matches.js?v=2.9.0'
 
 // Browser storage is scoped to the original host. Only portable game state goes in this file.
 const ranges={volume:[0,100],music:[0,100],feedback:[0,100],brightness:[0,100],sens:[5,100],quality:[0,2],shake:[0,1],fps:[0,1],fov:[54,88],format:[0,formats.length-1],team:[0,1],level:[0,2]}
@@ -23,16 +23,17 @@ export function profile(src,career){
  if(Object.keys(mods).length)settings.mods=mods
  for(const [key,range] of Object.entries(ranges))settings[key]=count(src[key],...range)
  if(src.previousMusic!==undefined)settings.previousMusic=count(src.previousMusic,0,100)
- check(Array.isArray(career.byMode)&&career.byMode.length===formats.length)
+ check(Array.isArray(career.byMode)&&[3,formats.length].includes(career.byMode.length))
  const clean={...results(career),byMode:career.byMode.map(results)}
- for(const key of ['assists','deaths','seconds','points'])clean[key]=count(career[key])
- return {type:'carrick-fps',version:2,settings,career:clean}
+ while(clean.byMode.length<formats.length)clean.byMode.push({played:0,wins:0,downs:0})
+ for(const key of ['assists','deaths','seconds'])clean[key]=count(career[key])
+ return {type:'carrick-fps',version:3,settings,career:clean}
 }
 export function readProfile(text){
  check(text.length<=32768)
  const data=JSON.parse(text)
- check(data.type==='carrick-fps'&&[1,2].includes(data.version))
- if(data.version===2)check(data.settings.alternate!==undefined&&data.settings.blade!==undefined)
+ check(data.type==='carrick-fps'&&[1,2,3].includes(data.version))
+ if(data.version>=2)check(data.settings.alternate!==undefined&&data.settings.blade!==undefined)
  return profile(data.settings,data.career)
 }
 export function transfers(page,cfg,stats,apply,note){
@@ -58,7 +59,7 @@ export function transfers(page,cfg,stats,apply,note){
    check(f.size<=32768)
    const data=readProfile(await f.text())
    if(!el.isConnected)return
-   status.textContent='将用 '+data.career.played+' 局、'+data.career.points+' 分的存档替换本机战绩与设置。'
+   status.textContent='将用 '+data.career.played+' 局的存档替换本机战绩与设置。'
    const ok=document.createElement('button'),cancel=document.createElement('button')
    ok.textContent='确认替换';cancel.textContent='取消'
    ok.onclick=()=>{apply(data);note('已导入战绩与设置')}

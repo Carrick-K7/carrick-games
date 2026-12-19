@@ -9,15 +9,15 @@
 | 目标及初始版本 | 来源与目录 | 迁移范围 |
 | --- | --- | --- |
 | portal 1.0.0 | `apps/portal` | 七张本地封面、品牌、原生链接、双语、主题、版本和源提交日期 |
-| fps 2.7.0 | `games/fps`，原 Breakwater | 保存版本 21，`409365427a5bc23a3bdbe67473795e3f81b46faa`。原 JS、Three、AI、模型、声音、工具、测试 |
+| fps 2.9.0 | `games/fps`，原 Breakwater | 保存版本 24，`36b4d3cc7a6ca1409ae47a5de28c0ebcc0160f00`。四种模式、永久掩体、AI、回廊、模型、声音、工具与测试 |
 | villa 1.26.6 | `games/villa`，从 1.26.5 | 保留 Three.js、住宅、庄园、飞行、宠物、资产和模型来源 |
-| reality 2.3.0 | `games/reality`，原 City | 保存版本 25，`07efb2d6f0d55c596fa2a6deed24f65083ce88d6`。选择页、两张城市图、WASM 和数据工具 |
-| utopia 0.12.0 | `games/utopia`，原 Metropolis | 保存版本 11，`d171a9595c0e2b16ef511ac5a9171c59621c1de8`。模拟、场景、UI、音效、导入导出和离线包工具 |
+| reality 2.5.0 | `games/reality`，原 City | 保存版本 28，`7f69ca9bd6b1edb04b0feda8224c9717dcab4209`。两张城市图、WASM、公交、[回放与验收](../../games/reality/HANDOFF.md) |
+| utopia 1.1.0-dev | `games/utopia`，原 Metropolis | 以保存版本 13 的 1.0.0 为基线，合入[开发交接包](../../games/utopia/HANDOFF.md)中的 Development。Next 的未集成模块单独保留 |
 | snooker 2.1.2 | `games/snooker`，从 2.1.1 | 保留已提交物理、球台、视角、AI 和声音。暂停中的 2.2.0 单独保存，未混入 |
 | poker 2.3.2 | `games/texashold`，从 2.3.1 | 牌局和数据 ID 不变。多局测试在出现确认操作时真实确认全押，继续核对筹码守恒 |
 | fortune 1.1.6 | `games/gacha`，从 1.1.5 | 保留概率、库存、图标、声音和存档 |
 
-原三份工程按保存版本核对了 330、189、95 个受控文件。移除托管元数据、各自安装锁和项目忽略策略，FPS 的旧 quality 报告不充作本次验证。FPS 的工具输入包含项目方提供的两份 GLB，构建后游戏使用相应网格和贴图。保留 Three.js、字体、音频、动作、地图及模型出处。**外发前确认模型和衍生素材、声音与地理数据的分发权限及署名要求**。本地导入不构成公开许可。未更新原 Sites，未采集个人存档或生产数据。
+FPS、Reality 分别核对 341、1266 个受控文件，Utopia 按交接文件清单复核。移除托管元数据、各自安装锁和项目忽略策略，FPS 的旧 quality 报告不充作本次验证。FPS 的工具输入包含项目方提供的两份 GLB，构建后游戏使用相应网格和贴图。保留 Three.js、字体、音频、动作、地图及模型出处。项目方已确认两份 GLB 及其衍生素材的公开发布范围。新增资源须独立核对来源和分发权限。未更新原 Sites，未采集个人存档或生产数据。
 
 Reality 上游 verify 引用了 M097 已退役的自动刹停接口。保留玩家自行制动，验证现有信号状态和前保险杠距离，分别校验车身与含轮宽度。S 680 为 1921 / 1934 mm。实际路网与车辆数据未调整。原始 DATA.md 随包，二进制和路网保留。FPS 的 dist 和 Reality 的 dist 都是输入。Utopia 的 dist 仅为可再生的本地离线包。
 
@@ -32,7 +32,9 @@ Reality 上游 verify 引用了 M097 已退役的自动刹停接口。保留玩�
 - Sites 与目标站的 origin 不同，浏览器无法在新站自动读取原存档。保留原站和文件备份。FPS 在原站战绩页导出档案，目标 `/fps/#export` 先备份再选择导入并确认。Utopia 使用游戏内文件导出、导入和手动存档，验证居民、城市与槽位。只导入本人保存的文件。
 - Reality 保留 `carrick.reality.sz.1`、`carrick.reality.sg.1`、`carrick.reality.last`、`bantian.mix1` 和旧兼容键。可选[本机转移工具](../../games/reality/tools/transfer.js)仅供本人操作。关闭其他标签，分别在旧、新选图页使用开发者工具的本地 Snippet 运行经检查的文件。原页执行 `copy(realityTransfer.backup())`，将返回的 JSON 另存于个人设备。目标空档页执行 `realityTransfer.restore(prompt('粘贴自己的 JSON 备份'))`，刷新核对两城。不会导入活动标签令牌或覆盖已有进度。遇到冲突保留双方数据，由玩家选定。工具不上传数据，未操作真实玩家存档。
 
-## 本地基线与回归方法
+## 初次迁移的本地基线与回归方法
+
+下表仅比较架构迁移前后的同版内容。FPS 为 2.7.0，Reality 为 2.3.0，Utopia 为 0.12.0。不能据此宣称更新后的玩法或真实硬件达到同一性能。
 
 Linux WSL2，Node 24.14.1，Chromium 软件渲染，单 worker、关闭重试。原仓库根类型检查、单元 4324 项通过、1 项条件跳过，完成旧站构建。下表取各 3 个新浏览器上下文中位数。时间从文档启动到可观察状态后的首个动画帧。原四款使用 1200×760，Snooker 固定二维。其他三款使用 1200×750，FPS 从大厅开始 AI 对局，Reality 从进入坂田后的文档计时，Utopia 等加载层消失。资源统计取随后 20 帧的 Resource Timing，不含主文档。数据为迁移阶段的本地样本，不能代表公网或实机 FPS。
 

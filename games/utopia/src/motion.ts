@@ -1,3 +1,8 @@
+import { cafeMotion, cafePose } from './cafeArt.ts'
+import {lotAngle} from './curves.ts'
+import { working } from './works.ts'
+import { parkMotion } from './parkArt.ts'
+import { liftCars } from './stationModels.ts'
 import { trainPoint } from './northLine.ts'
 import { building } from './architecture.ts'
 import { household } from './living.ts'
@@ -46,6 +51,16 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
     belt = bus ? 0.73 : truck ? 0.68 : sports ? 0.58 : high ? 0.77 : 0.677,
     rad = high || bus ? 0.24 : sports ? 0.193 : 0.208
   k.add(paint, 0, (belt + 0.16) * 0.5, 0, L, belt - 0.16, w, col)
+  if (c.ev) {
+    const Y = high ? 1.41 : 1.265
+    k.cyl(0, Y, 0, 0.37, 0.134, 0x1f4155)
+    k.cyl(0, Y + 0.064, 0, 0.34, 0.066, c.ev.order ? 0xffbd61 : 0x56fff1, 10)
+    if (close) {
+      for (const s of [-1, 1]) k.box(0, 0.51, s * w * 0.505, L * 0.7, 0.057, 0.014, 0x008d90)
+      if (c.parking?.phase === 'park' && c.ev.soc < 98)
+        k.add('lowring', 0, 1.77, 0, 0.58, 0.58, 0.58, 0x48ffe6, 10, 0, Math.PI / 2)
+    }
+  }
   if (far) {
     const H = bus ? (t === 11 ? 1.96 : 1.43) : truck ? 1.32 : high ? 0.56 : 0.389
     k.box(
@@ -63,7 +78,17 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
     return
   }
   k.box(0, 0.204, 0, L - 0.11, 0.166, w * 0.968, 0x243844)
+  const occupant = (x: number, y: number, z: number, h: number, side: number) => {
+    const skin = [0xb5a58b, 0xceab8b, 0x916c5d, 0xaf9982][c.id % 4]
+    const hair = c.id % 2 ? 0x1b2d37 : 0x3d393c
+    k.ball(x, y - h * 0.26, z, 0.295, h * 0.54, 0.038, 0x38586a)
+    k.ball(x, y + h * 0.04, z, 0.171, h * 0.51, 0.041, skin)
+    k.ball(x - 0.021, y + h * 0.17, z + side * 0.007, 0.187, h * 0.35, 0.045, hair)
+    k.ball(x + 0.049, y + h * 0.042, z + side * 0.021, 0.021, 0.026, 0.011, ink)
+    k.rod(x + 0.043, y - 0.07, z, x + 0.205, y - 0.038, z, 0.037, 0x798e93)
+  }
   if (bus) {
+    if (close) occupant(L * 0.5 - 0.34, 1.052, -w * 0.496, 0.46, -1)
     const h = t === 11 ? 1.96 : t === 13 ? 1.28 : 1.48
     k.box(0, (h + belt) / 2, 0, L - 0.075, h - belt, w - 0.032, black, [
       1,
@@ -109,6 +134,7 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
     k.add(paint, L * 0.5 - 0.56, 0.96, 0, 0.974, 0.64, w * 0.95, black)
     k.box(L * 0.5 - 0.56, 1.31, 0, 1.02, 0.12, w, col)
     k.box(-0.573, 0.82, 0, L - 1.11, 0.136, w + 0.032, t === 10 ? paper : col)
+    if (close) occupant(L * 0.5 - 0.536, 0.98, -w * 0.48, 0.55, -1)
     if (t === 10) k.box(L * 0.5 - 1.06, 1.471, 0, 0.34, 0.249, 0.97, cream)
     if (close)
       for (let j of [-1, 1]) {
@@ -145,6 +171,10 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
       w * 0.904,
       camper || mini ? cream : col,
     )
+    if (close && c.parking?.phase !== 'park') {
+      if (!c.ev) occupant(cx + 0.146, belt + ch * 0.49, -w * 0.457, ch, -1)
+      else if (c.ev.order?.aboard) occupant(cx - 0.237, belt + ch * 0.49, w * 0.457, ch, 1)
+    }
     if (t === 1) k.box(0, roof + 0.123, 0, 0.316, 0.155, 0.444, cream, 9)
     if (sports) {
       k.box(-0.935, 0.675, 0, 0.132, 0.07, 1.043, ink)
@@ -308,13 +338,22 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   const eye = cam.position
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
   k.reset()
+  if (eye.y < -1 && w.rides.mode === 'dive') {
+    w.rides.breakers.draw(k, 'dive', w.t)
+    k.flush()
+    return
+  }
   const enclosed = cam.userData.closedRoom
+  const shop=w.breakfast.shop
+  const cafe=shop && ((enclosed && shop===enclosed) || (!enclosed && Math.hypot(eye.x-shop.x,eye.z-shop.z,eye.y)<18)) ? w.breakfast.scene(w) : undefined
+  if(cafe&&shop){k.at(shop.x,0,shop.z,lotAngle(shop));cafeMotion(k,cafe);k.at()}
+  const hands=cafe?.worker!==undefined?cafePose(cafe).hands:undefined
   if (enclosed) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
     if (dwelling(enclosed)) household(k, w, enclosed, j)
     else building(k, enclosed)
     for (const p of w.rooms.blocks.get(enclosed.id) ?? [])
-      if (p.visit?.unit === j && !p.visit.waiting && visible(p, 1.84)) pedestrian(k, p, 4, false, w.t)
+      if (p.visit?.unit === j && !p.visit.waiting && visible(p, 1.84)) pedestrian(k, p, 4, false, w.t,cafe?.worker===p.id?hands:undefined)
     k.flush()
     return
   }
@@ -328,8 +367,15 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
         p,
         (eye.x - p.x) ** 2 + (eye.y - p.y) ** 2 + (eye.z - p.z) ** 2,
         !p.visit && !(w.trip.owner === p && w.trip.indoor) && (w.weather === 2 || w.weather === 3),
-        w.t,
+        w.t,cafe?.worker===p.id?hands:undefined,
       )
+  if (visible({ x: 174, y: 0, z: 246 }, 111)) {
+    k.at()
+    w.rides.breakers.draw(k, w.rides.mode, w.t)
+  }
+  if (visible({ x: 428, y: 12, z: -325 }, 125)) working(k, w, eye)
+  if (visible({ x: 162, y: 10, z: 145 }, 108)) parkMotion(k, w.t, eye)
+  liftCars(k, w.t, eye.x, eye.z)
   for (const tr of w.trains) if (visible(tr, 13)) express(k, tr, near(tr, 76))
   for (const l of w.lots) if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
   const current = street?.building ?? w.rooms.watching?.visit?.l

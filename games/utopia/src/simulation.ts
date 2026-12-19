@@ -1,3 +1,7 @@
+import { Breakfast } from './breakfast.ts'
+import { Distribution, type RoboCab } from './distribution.ts'
+import { Supply } from './supply.ts'
+import { stationStep, type Landing } from './stationAccess.ts'
 import { clockRate } from './math.ts'
 import {
   makeTransfer,
@@ -66,6 +70,9 @@ export type Actor = Point & {
   dest: string
 }
 export type Car = Actor & {
+  delivery?: boolean
+  operator: string
+  ev?: RoboCab
   parking?: Maneuver
   shuttle?: boolean
   slope: number
@@ -81,6 +88,7 @@ export type Car = Actor & {
   wait: number
 }
 export type Person = Actor & {
+  cab?: Car
   visit?: Visit
   breakShop?: Lot
   breakAt?: number
@@ -306,6 +314,12 @@ function placeCar(c: Car) {
 }
 export class Simulation {
   t = 0
+  breakfast = new Breakfast()
+  supply = new Supply()
+  fleet = new Distribution()
+  hail(p?: Person) {
+    return this.fleet.hail(this, route, p)
+  }
   rides = new Rides()
   rooms = new Rooms()
   trip = new AirportTrip()
@@ -326,7 +340,9 @@ export class Simulation {
   freight: { lot: Lot; gate: Node }[] = []
   deliveries = 0
   setTime(minute: number) {
+    this.fleet.cancel(this)
     this.minutes = mod(minute, 1440)
+    this.breakfast.seek(this)
     this.rooms.reset()
     for (const p of this.people) if (p.farm === undefined && p !== this.trip.owner) this.startDay(p)
     this.spread(0)
@@ -383,6 +399,7 @@ export class Simulation {
       const c: Car = {
         ...newActor(i, 'car', fleet[kind][0] + ' ' + (i + 101)),
         kind,
+        operator: '',
         from,
         to,
         goal,
@@ -510,10 +527,13 @@ export class Simulation {
       this.trains.push(t)
     }
     this.connect(lots, profiles)
+    this.fleet.register(this)
+    this.supply.step(this, 0)
     this.spread(0)
     this.spread(0)
   }
   connect(lots: Lot[], profiles?: Profile[]) {
+    this.fleet.cancel(this)
     const previousJobs = this.jobs
     if (this.trip.owner && !lots.includes(this.trip.owner.home!)) {
       this.trip.release(this)
@@ -763,13 +783,14 @@ export class Simulation {
     )
     for (const p of mainland) if (p.home && (changes.has(p) || hires.has(p))) this.startDay(p)
     this.people = this.profiles.filter((p) => p.home)
+    this.breakfast.connect(this)
   }
   startDay(p: Person) {
     if (this.trip.owner === p) return
     this.rooms.drop(p)
     p.ride = undefined
     p.skip = undefined
-    const s = routine(p, this.minutes, this.weather === 3)
+    const s = this.breakfast.schedule(p,this.minutes,routine(p, this.minutes, this.weather === 3))
     const settled = !!p.gate && this.minutes - s.time > 225
     const start = settled ? s.place! : s.previous!
     p.node = hub(start)
@@ -802,8 +823,17 @@ export class Simulation {
       while (p.route.length && elapsed > 0) {
         const b = p.route[0]
         const d = Math.hypot(p.x - b.x, p.z - b.z, b.level !== undefined ? b.level - p.y : 0)
-        this.walk(p, elapsed, true)
-        elapsed -= d / Math.max(0.1, p.speed)
+        if (b.level !== undefined) {
+          const tick = Math.min(0.082, elapsed)
+          if (stationStep(p, b as Landing, tick, this.t - elapsed + tick) === 1) {
+            p.route.shift()
+            if (!p.route.length) this.arrive(p)
+          }
+          elapsed -= tick
+        } else {
+          this.walk(p, elapsed, true)
+          elapsed -= d / Math.max(0.1, p.speed)
+        }
       }
     }
     stepPath()
@@ -881,7 +911,7 @@ export class Simulation {
       return
     }
     p.at = p.goal!
-    const s = routine(p, this.minutes, this.weather === 3)
+    const s = this.breakfast.schedule(p,this.minutes,routine(p, this.minutes, this.weather === 3))
     p.speed = 0
     p.action = s.place === p.at ? s.at : '已抵达'
     p.hidden =
@@ -894,7 +924,7 @@ export class Simulation {
   // Each departure represents a change of scheduled destination.
   plan(p: Person, finalLeg = false, override?: Lot) {
     if (!p.home) return
-    const s = routine(p, this.minutes, this.weather === 3),
+    const s = this.breakfast.schedule(p,this.minutes,routine(p, this.minutes, this.weather === 3)),
       place = override ?? s.place!
     p.nextCheck = this.t + 2.1
     if (p.visit) {
@@ -1060,6 +1090,13 @@ export class Simulation {
       if (!spawn && (p.nextCheck ?? 0) <= this.t) this.plan(p)
       return
     }
+    if (b.level !== undefined) {
+      if (stationStep(p, b as Landing, dt, this.t) === 1) {
+        p.route.shift()
+        if (!p.route.length) this.arrive(p)
+      }
+      return
+    }
     if (b.cross !== undefined && !b.started) {
       const n = nodes[b.cross],
         f = phase(n, this.t)
@@ -1080,13 +1117,8 @@ export class Simulation {
     } else if (!b.started && (p.action === '等候过街' || p.action === '通过斑马线'))
       p.action = p.purpose ?? '前往目的地'
     if (b.started && b.cross !== undefined) this.crossing.add(b.cross)
-    const d = b.level !== undefined ? Math.hypot(p.x - b.x, p.z - b.z, p.y - b.level) : dist(p, b),
-      v =
-        b.level !== undefined
-          ? 3.7
-          : b.started
-            ? 1.32
-            : p.pace * (p.gate ? 1.65 : 1) * (this.weather >= 2 && this.weather < 4 ? 1.21 : 1)
+    const d = dist(p, b),
+      v = b.started ? 1.32 : p.pace * (p.gate ? 1.65 : 1) * (this.weather >= 2 && this.weather < 4 ? 1.21 : 1)
     p.a = Math.atan2(p.z - b.z, b.x - p.x)
     const step = Math.min(d, dt * v)
     const t = d > 0 ? step / d : 1
@@ -1094,7 +1126,7 @@ export class Simulation {
     p.z += (b.z - p.z) * t
     p.walk += step * 6.9
     p.speed = v
-    p.y = b.level === undefined ? 0.24 + highway(p.x, p.z) : p.y + (b.level - p.y) * t
+    p.y = 0.24 + highway(p.x, p.z)
     if (step >= d) {
       p.route.shift()
       if (!p.route.length) {
@@ -1139,6 +1171,7 @@ export class Simulation {
       group.push(c)
     }
     for (const c of this.cars) {
+      if (c.delivery && this.breakfast.offroad) continue
       if (
         c.parking &&
         (c.parking.phase === 'park' ||
@@ -1166,7 +1199,7 @@ export class Simulation {
     this.arrivalScore.fill(Infinity)
     for (const c of this.cars) {
       const n = c.to
-      if (c.parking) continue
+      if (c.parking || (c.delivery&&this.breakfast.offroad)) continue
       if (
         c.turn >= 0 ||
         signalized(n) ||
@@ -1222,6 +1255,7 @@ export class Simulation {
     return gap
   }
   drive(c: Car, dt: number) {
+    if (c.delivery&&this.breakfast.drive(this,c,dt,route))return
     const trip = this.trip.car === c
     if (c.parking) {
       if (
@@ -1268,14 +1302,15 @@ export class Simulation {
       if (c.to === c.goal && last - c.run < 0.01) {
         c.wait = manual ? 0 : 0.32 + this.r() * 0.48
         if (trip) c.goal = this.trip.goal(c)
+        else if (c.ev) this.fleet.arrive(this, c)
         else if (c.shuttle) {
           if (!manual) c.wait = 4.6
           c.goal = shuttleNodes[c.to === shuttleNodes[5] ? 1 : 5]
         } else if (!manual && (c.kind === 3 || c.kind === 10) && this.freight.length > 1) {
           const port = this.freight.find((d) => d.lot.kind === 'depot')
           const choices = this.freight.filter((d) => d.gate !== c.to && d !== port)
-          if (this.freight.some((d) => d.gate === c.to)) this.deliveries++
-          const target = port && port.gate !== c.to ? port : pick(choices, this.r)
+          if (this.freight.some((d) => d.gate === c.to)) {this.deliveries++; this.supply.unload(c.id)}
+          const target = port && port.gate !== c.to ? port : (this.supply.dispatch(c.id,choices)??pick(choices, this.r))
           c.goal = target.gate
           c.wait = 0.98 + this.r() * 1.2
         } else {
@@ -1306,7 +1341,14 @@ export class Simulation {
         }
         if (!manual || !this.steering) c.next = route(c)
         const drop = (c.kind === 3 || c.kind === 10) && this.freight.find((d) => d.gate === c.goal)
-        c.dest = drop ? plans[drop.lot.kind][0] + ' · 配送' : c.shuttle ? stopLabel(c.goal) : label(c.goal)
+        c.dest =
+          c.ev?.order || c.ev?.toPlug
+            ? c.dest
+            : drop
+              ? plans[drop.lot.kind][0] + ' · 配送'
+              : c.shuttle
+                ? stopLabel(c.goal)
+                : label(c.goal)
       }
       const before = incoming(c)
       const lead = this.leadCar[c.to.id]
@@ -1346,8 +1388,8 @@ export class Simulation {
       if (!manual && !onExpress(c) && carLength(c.kind) <= 2.41 && c.kind !== 1) {
         const g = garageAt(between(c.from, c.to))
         if (
-          trip &&
-          g === garages[0] &&
+          g &&
+          ((trip && g === garages[0]) || c.ev?.toPlug === g) &&
           c.from === g.from &&
           this.parking.active.has(g) &&
           oldRun <= g.start &&
@@ -1357,11 +1399,14 @@ export class Simulation {
           c.speed = 0
         }
         if (g && c.from === g.from && oldRun <= g.start && c.run >= g.start && !this.parking.active.has(g)) {
-          const spot = trip
-            ? g === garages[0]
-              ? this.trip.slot
-              : undefined
-            : spaces.find((s) => s.garage === g && !this.parking.taken.has(s))
+          const spot =
+            c.ev && c.ev.toPlug !== g
+              ? undefined
+              : trip
+                ? g === garages[0]
+                  ? this.trip.slot
+                  : undefined
+                : spaces.find((s) => s.garage === g && !this.parking.taken.has(s))
           if (spot) {
             this.parking.reserve(c, spot, 0)
             return
@@ -1454,21 +1499,35 @@ export class Simulation {
       this.t += dt
       this.rides.idle(this.t)
       if (!this.locked) this.minutes = mod(this.minutes + dt * clockRate, 1440)
-      this.grow(dt)
+      this.supply.step(this, dt)
+      this.breakfast.tick(this,dt)
+      this.fleet.tick(this, dt, route)
+      this.grow(dt * this.supply.service)
       this.rooms.shopTick(dt)
       this.indexTraffic()
       this.chooseApproaches(dt)
       this.crossing.clear()
       for (const tr of this.trains) if (tr.north) runNorth(tr, this.t)
       for (const p of this.people) {
-        if (p === this.trip.owner) continue
+        if (p === this.trip.owner || p.cab) continue
         if (p.farm !== undefined) {
           islandRoutine(p, this.minutes, this.t, dt, this.weather)
           const field = p.dest.endsWith('田')
           record(p, this.minutes, field ? -2 : -1, field ? (!p.at ? 0 : 1) : p.action === '回家' ? 0 : 1)
         } else this.walk(p, dt)
       }
-      for (const c of this.cars) this.drive(c, dt)
+      for (const c of this.cars) {
+        this.drive(c, dt)
+        const order = c.ev?.order
+        if (order?.aboard) {
+          const p = order.p
+          p.x = c.x
+          p.z = c.z
+          p.y = c.y + 0.51
+          p.a = c.a
+          p.speed = c.speed
+        }
+      }
       for (const tr of this.trains) {
         if (tr.north) continue
         const target = stations[tr.station],
@@ -1496,6 +1555,7 @@ export class Simulation {
         tr.a = a.a
       }
       if (this.trip.owner) this.trip.tick(this, dt)
+      this.breakfast.after(this)
     }
     this.spacingTime += delta * this.speed
     if (this.spacingTime >= 0.03125) {

@@ -29,7 +29,7 @@ ctx=fn(EGL,"eglCreateContext",P,P,P,P,P)(dpy,cfg,None,ints(0x3098,3,0x3038))
 assert ctx and fn(EGL,"eglMakeCurrent",I,P,P,P,P)(dpy,None,None,ctx)
 print(fn(GL,"glGetString",S,U)(0x1F02).decode())
 sources=json.loads(subprocess.check_output(
-    ["node","--input-type=module","-e","import * as sh from './src/shaders.ts';console.log(JSON.stringify(sh))"],
+    ["node","--input-type=module","-e","import * as sh from './src/shaders.ts';import * as rooms from './src/sectionShaders.ts';console.log(JSON.stringify({...sh,...rooms}))"],
     cwd=Path(__file__).resolve().parents[1]))
 precision="""#version 300 es
 precision highp float;
@@ -60,7 +60,7 @@ def verify(name,kind,obj,query):
         raise RuntimeError(name+" "+log.value.decode())
 
 for v,f in (("vert","frag"),("skyVert","skyFrag"),("waterVert","waterFrag"),
-            ("passVert","blurFrag"),("passVert","postFrag")):
+            ("passVert","blurFrag"),("passVert","postFrag"),("roomVert","roomFrag"),("roomScreen","roomPost")):
     prog=fn(GL,"glCreateProgram",U)()
     for stage,k,prefix in ((0x8B31,v,vert),(0x8B30,f,frag)):
         sh=fn(GL,"glCreateShader",U,U)(stage)

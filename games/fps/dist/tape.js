@@ -1,5 +1,5 @@
-import {readMods} from './attachments.js?v=2.7.0'
-import {hotKey} from './loadout.js?v=2.7.0'
+import {readMods} from './attachments.js?v=2.9.0'
+import {hotKey} from './loadout.js?v=2.9.0'
 // A tape contains only in-game controls at 60 Hz. It never reads raw key
 // events, and is kept in memory for the current page session.
 const controls=['fire','tap','jump','KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyC','ControlLeft','ShiftLeft','ShiftRight','run','ControlRight','KeyQ','KeyE','KeyZ','proneTap','crouchTap','ctrlTap','KeyF','inspectHold']
@@ -8,6 +8,9 @@ const apply=(round,op)=>{
  if(typeof op==='number')return round.chooseKit(op)
  if(hotKey.includes(op))return round.select(round.slotOrder[hotKey.indexOf(op)])
  switch(op){
+  case 'launcher':return round.toggleLauncher()
+  case 'respawnNow':return round.respawnNow()
+  case 'fireMode':return round.toggleFireMode()
   case 'laser':return round.toggleLaser()
   case 'inspect':return round.inspect()
   case 'main':return round.select(0)

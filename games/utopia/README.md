@@ -1,10 +1,32 @@
 # Carrick Utopia
 
-**晴屿湾 · V0.12.0 · 2026 年 12 月 19 日**
+**晴屿湾 · V1.1.0-dev** 由 2026 年 12 月 19 日开发快照迁入。请先读[交接说明](HANDOFF.md)。下方玩法介绍沿用 V1.0.0。
 
 ## 试玩
 
-在仓库根目录用 `npm run dev -- utopia` 打开 `/utopia/`。离线版可另用 `npm run pack:offline --workspace games/utopia` 生成，再双击本目录 `dist/Carrick-Utopia-V0.12.0.html`。下文的早期工程记录按当时目录和命令保存。建议使用开启图形加速的 Windows Edge 或 Chrome，运行需要 WebGL 2。游戏使用本地模型、建筑预览图和程序化音效，中文使用系统字体。离线游玩无需联网或安装开发工具。
+打开 [Carrick Utopia](https://games.carrick7.com/utopia/)，或按交接说明生成单文件。建议使用开启图形加速的 Windows Edge 或 Chrome，运行需要 WebGL 2。游戏使用本地模型、建筑预览图和程序化音效，中文使用系统字体。离线游玩无需联网或安装开发工具。
+
+### 第一次进入晴屿湾
+
+开始页默认进入当前城市。有本机自动存档时显示 **继续城市**，首次进入则载入示范城。想换地图，点左上角 **Carrick Utopia → 保存并返回开始页**，再选 **新建城市**。可选空地或新示范城。新建前会写入一个「上次备份」槽位，重要城市请另行导出。
+
+- **了解全城**　开始页点 **城市看板 → 运行模拟** 可先看看城市。在游戏内点底部 **看板** 或按 **M** 打开。全城总览显示空间分布和即时统计，人员、建筑、车辆、交通和机器人名册支持查找、筛选和定位。想看老城区建筑的图卡与外观，按 G。
+- **跟一趟无人车**　从 **全城总览 → 跟看一次无人车接送** 开始，或在 **人员 → 可叫车** 中找到正走向适合上车路段的居民，再在人物卡上点 **叫无人车**。车辆按道路接乘客，到站后乘客走完剩下的路。空车电量降到 32% 时会找充电位，充至 98% 后准备驶离。人员页的 **驾驶员名录** 可以反查其他车的驾驶人。
+- **去南湾**　进入 **看板 → 目的地** 或 **漫游**。坐过山车、摩天轮、海盗船和飞椅，也可玩旋转木马和碰碰车。海上项目默认领航，按方向键或 WASD 接手，点 **领航** 恢复辅助，Esc 退出。浮潜靠近五种生物记录观察，摩托艇依次通过八个浮标，冲浪时左右保持平衡，前后调整速度。
+- **去澄光智造岛**　在机器人名册选一台，跟着头顶的青色光环，观察它上岗、离开工位和回到云端休息室充电。拉近镜头可看到厂房里的自动化生产线。
+- **试试自给自足**　点时间与天气，选定天气后会锁定，也可恢复随机变化。打开 **能源与物资**，试着在傍晚关闭风电，观察储能和产线负荷，再恢复风电。满负荷、部分负荷和暂停会改变四类物资的产出。基础用电全部满足且四项库存均有余量时，连续保障时长才会累积。
+
+### 打开一栋建筑
+
+点一栋已竣工的建筑，选 **内部**，或在建筑卡片上按 I。也可以从 **漫游 → 2.5D 室内剖视** 直接看海风咖啡。选 **外观** 或按 Esc 回到城市。按 Q、R 或按住右键横拖可转动模型。滚轮或双指缩放，拖动查看局部，V 切换俯视，Home 复位，P 导出照片。
+
+- 住宅可在上方选楼层，联排可选 A、B 或 C 户。点灯光开关可控制这一户。按 E 或点 **走进去** 进入当前住户和楼层。第一人称下按 I 可切回剖视。
+- 选中剖视里的居民，再点姓名旁的跟随按钮。居民保持原来的行程，离开房间时剖视中也会消失。
+- 标有 **示意** 的楼层用于展示空间设计。整处到访数来自整栋建筑，示意空间没有独立入住或第一人称行走。露天设施和未竣工建筑没有室内按钮。
+
+### 找到中环站出口
+
+点北河线站台或站名，选择 **扶梯出站** 或 **直梯出站**，跟着引导到人行道，拖动鼠标可环顾。也可以打开 **漫游** 直接选中环站的两种出站方式。到达街面后可用 WASD 散步。在出入口附近按 E 可以再进站。站台按 E 走扶梯，F 坐直梯。Esc 随时退出引导。其他北河线车站的地面段通过直梯衔接。
 
 ### 从山间的第一班车，到海湾的最后一盏灯
 
@@ -19,7 +41,7 @@
 | 风铃海岸 | 风铃游艇码头 | 帆船会所、泊位和浮桥 |
 | 西港 | 西港物流园 | 装卸区和前往各片区的配送车 |
 
-在 **漫游** 中点击目的地，选 **实地散步** 沿步道探索，或者选 **跟随一人** 查看这里的日常。新地点按整块地标制作，开放室外路线，楼内暂未开放。原有住宅、商店和公共建筑仍可按原方式进入。
+在 **漫游** 中点击目的地，选 **实地散步** 沿步道探索，或者选 **跟随一人** 查看这里的日常。新地点按整块地标制作，可观察室外路线和典型室内，楼内暂未开放。原有住宅、商店和公共建筑仍可按原方式进入。
 
 点击左上角 **Carrick Utopia → 保存当前画面为明信片**，导出带标志、当前时间与天气的 PNG。按 P 则只保存游戏画面。
 
@@ -78,9 +100,25 @@
 
 ## 更新记录
 
+### V1.0.0 晴屿湾正式版 · 2026 年 12 月 19 日
+
+- 新增三幅可切换场景的开始页，将新建城市移到开始页。旧城可继续读取。城市看板将总览、清单、能源和目的地连在一起。示范城初始有 536 名居民、432 个建筑地块、196 辆道路车辆。
+- 星环车队有 12 辆无人车，支持接人、送达、泊车、充电和重新出发。其余 184 辆车有具名驾驶者。增加五种天气的随机演变及手动锁定。
+- 按沙滩平面轮廓测算，南湾海滩面积扩大到旧版的 5.41 倍。加入四项陆地游乐设施和浮潜、摩托艇、冲浪三种海上活动。
+- 东北侧新增澄光智造岛。三条产线分别展示装配、质检和封装。24 台机器人轮班，休息室配有 8 张感应充电躺椅。风力、光伏、24,000 kWh 储能、城市负荷和产线出力联动。电力紧张时优先供应基本用电。鲜食、净水、用品和备件按实际产能与需求收支。
+- 自动存档和导出记录储能、车队电量、累计接送、生产及库存、天气模式和连续保障时长。看板的短期曲线和正在执行的叫车订单不会在重载后续接。
+- 现阶段供需按全城汇总。驾驶员作为随车职业名录独立登记，不重复计入住户人口，也没有完整的家庭作息。岛内作业路尚未开放社会车辆通行。下一步计划连接逐批货运与社区配送、驾驶员交班，并在目标显卡上记录复杂场景的帧时间。
+
+### V0.13.0 室内剖视、站台与花木
+
+- 新增 18 类建筑的 2.5D 室内剖视。示范城有 361 栋可以查看，333 栋接入可进入的室内系统，另有 28 栋提供代表性空间。可切换楼层、住户和视角，临近镜头的墙面及高柜自动降低。
+- 北河线 5 座车站共 19 部直梯、11 对上下行扶梯。沿站厅连接 9 个地面入口。中环站新增滨河下行扶梯和临水步道。居民使用实际通道并候梯，通勤出发时刻相应提前。暂不模拟厢内容量和排队，第一人称在车站内按引导移动。
+- 重做花树的五瓣花、秋枫的掌状叶、常绿树的折叠叶片与分叉树干。改进岸石、圆弧和细杆件。远景树冠按实际枝梢拟合轮廓，多处复用同一套网格数据。
+- 局限与后续方向包括补充办公楼层的实际用途与人员活动、站内自由步行、减少极近景偶发的枝叶和人物相交、针对独显实测结果继续调整远近景切换。
+
 ### V0.12.0 北河线开通
 
-- 游戏更名为 Carrick Utopia。全新海湾日落图标、启动画面、城市招牌、分享图和导出文件名。在线入口已迁至 [https://games.carrick7.com/utopia](https://games.carrick7.com/utopia/)。
+- 游戏更名为 Carrick Utopia。全新海湾日落图标、启动画面、城市招牌、分享图和导出文件名。在线入口已迁至 [Carrick Utopia](https://games.carrick7.com/utopia/)。
 - 北河线新增白石溪、晴川里、北湾河口、鹭洲、中环五站和四组列车。空港环线保留。居民会步行进站、候车、乘车、出站再走到目的地。
 - 工作分配计入办公容量、路网距离和车站位置。默认示范城有 536 位居民，中环就业 109 人，其中 97 人从北郊乘轻轨往返。其他城市的人数随布局变化。
 - 北郊五区各有建筑色彩和特色去处。西港新增物流园。六处新场景加入漫游和建筑总览，可步行、跟随工作人员、观察货车配送。
@@ -167,23 +205,27 @@
 
 ## 工程与验证
 
-开发使用 Node.js 22.18+ 或 24 和 npm。在仓库根目录运行 `npm ci`、`npm run dev -- utopia`。类型、单元、构建各用 `npm run typecheck -- utopia`、`npm run test:unit -- utopia` 和 `npm run build -- utopia`。网站位于根目录 `out/utopia/`，离线版另用上文的打包命令。游戏不依赖 CDN。
+开发使用 Node.js 22.18+ 或 24 和 npm。先执行 `npm ci`，随后执行 `npm run dev` 并访问命令给出的本机地址。执行 `npm run build` 会类型检查，并同时生成静态网站目录 `dist` 和根目录独立 HTML。首次安装开发依赖需要可用的 npm 源。打包后的游戏不依赖 CDN。
 
 - `src/units.ts`、`living.ts`、`venues.ts` 和 `journey.ts` 分别定义户型、室内陈设、在店行为以及空港出行。
 - `src/valley.ts` 定义新河岸与路网。`terraces.ts` 搭建联排住宅。`routines.ts` 安排居民日程与行踪。`parking.ts` 管理车场、车位和出入动线。
 - `src/places.ts` 定义地形和路线。`heights.ts`、`village.ts`、`park.ts` 负责场景。`islanders.ts` 和 `rides.ts` 分别管理岛民日程及游玩状态。
 - `src/botany.ts` 定义树冠、树干与枝叶。 `airport.ts`、`aircraft.ts`、`flights.ts` 分别负责空港设施、飞机和航迹。 `shops.ts` 定义商铺款式和关键字。
 - `src/map.ts`、`curves.ts`、`avenues.ts`、`express.ts`、`viaduct.ts` 定义地图、道路曲线、标高及立交模型。车辆与模型使用同一组曲线。
+- `src/sectionView.ts`、`sectionRooms.ts`、`sectionPanel.ts`、`sectionShaders.ts` 管理室内剖视。执行 `node --experimental-transform-types tests/sections.mjs cafe villa-1 library` 后，运行 `python tests/section_gl.py cafe villa-1 library` 可重现无界面的室内图。
+- `src/stationAccess.ts`、`stationModels.ts` 共用站厅坐标、扶梯方向和直梯时刻。`tests/stations.mjs` 按实际三维网格包围盒检查通道，`tests/cutaway.mjs` 验证多户型、选层、人物投影和拾取。
 - `src/commute.ts` 管理岗位和通勤，`northLine.ts` 与 `riverRail.ts` 分别负责行车和线路建模。`quarters.ts` 与 `districtModels.ts` 存放六处目的地的动线与模型。`postcard.ts` 生成玩家明信片。
 - `src/simulation.ts`、`growth.ts`、`fleet.ts`、`city.ts` 管理角色、交通、地块和生长。 `Simulation.plan` 是居民行为接入点。
 - `src/kit.ts`、`renderer.ts`、`shaders.ts`、`motion.ts`、`residents.ts`、`landscape.ts`、`architecture.ts`、`interiors.ts` 负责实例、镜头内物体、建筑及材质。镜头与街道控制在 `camera.ts` 和 `street.ts`。
 - `src/highrise.ts`、`designs.ts` 实现楼体与样式选择。`water.ts` 定义水面网格、岸线距离场、船舶轨迹和反射相机。`catalog.ts`、`catalog.css`、`thumbs.ts`、`landmarks.ts` 负责建筑总览、缩略图与固定设施定位。
+- `src/start.ts`、`board.ts` 和 `navigation.ts` 管理启动和看板。`distribution.ts` 负责派车，`supply.ts` 负责天气、能源、库存和轮班。`works.ts` 与 `worksArt.ts` 提供厂区，`leisure.ts`、`parkArt.ts`、`oceanArt.ts` 负责乐园及海上运动。
+- `tests/release.mjs` 检查开始页、备份、海滩面积、游乐与海上操控、机器人换班、断电与恢复、固定人口下十个模拟日的供给收支、接单送达、充电、天气和存档。新版离屏场景可用 baywide、eveningPark、worker、spa、nightFloor、dive、surf 和 ski 等名称导出。
 - `npm test` 运行完整通勤日、五站行车及间距测试、六处地标步行测试、A1 停靠与航线连续性检查、车道净空扫描、存档迁移、分区生长、驾驶与室内回归、模拟 DOM 操作测试，以及楼体边界、反射相机、尾流、看板和外观存档测试。`tests/coast.mjs` 检查海上航线、跑道分配、岛民全天作息、步道和缆车净空、碰碰车碰撞与通关。`tests/valley.mjs` 验证面积、全天作息、六座停车场、住户迁移与重载。`tests/rope.mjs` 对车厢做 3,801 个位置的净空采样。界面测试保留真实控制器和镜头，替换了音频输出与 GPU 绘制。
 - `node --expose-gc --experimental-transform-types tests/prepare.mjs` 采样 CPU 场景准备、内存和每帧模拟及动态建模用时。指标不含浏览器、着色器编译和 GPU 绘制。
-- 完整浏览器检查使用根命令 `npm run test:e2e -- utopia`。另测离线包时，打包后在此工作区运行 `npm run test:browser` 或 `npm run bench`，可通过 CHROME_PATH 指定浏览器。真实显示帧率要用目标机器实测。
+- 本地如有 Chrome 或 Edge，可设环境变量 `CHROME_PATH` 为浏览器可执行文件路径。先构建，再执行 `npm run test:browser` 和 `npm run bench`。实际显示帧率以游戏内采样为准。
 - 下载包中的 `QA` 收录回归日志、CPU 采样和离屏测试图。生成测试图时，以 `node --experimental-transform-types tests/offscreen.mjs north world rows villas baypark rope-8.48 rope-36 citynight` 导出场景，再以 `python tests/render.py north world rows villas baypark rope-8.48 rope-36 citynight` 用 EGL 绘制。要生成本版封面，先用上述命令渲染 `dusk`，再用 `node tests/poster.mjs` 排版，需 Inkscape、ImageMagick 和 Manrope 字体。离屏渲染需 Linux、OpenGL、Noto CJK 字体及 Python 的 moderngl、numpy、Pillow。全城视角的中间文件较大，建议预留 3 GB 临时空间。
-- 在有 Mesa EGL 和 OpenGL ES 3 的 Linux 上执行 `python tests/gles.py`，可检查五组着色器能否作为 GLSL ES 3.00 编译并链接。重做模型预览图时执行 `node --experimental-transform-types tests/atlas.mjs` 与 `python tests/render.py catalog`，将 `shots/catalog.webp` 复制到 `src/catalog.webp`，然后重建。
-- 本次云端预览的 Chrome 禁用了 WebGL，无法创建图形上下文。未实测浏览器内的看板排版或 RTX 5070 的 1080p 高画质帧率。随包的离屏图由游戏场景、镜头与经桌面 GLSL 适配的着色器生成，包含镜像反射。图中不含操作界面、雨线和透明灯晕，噪声采样和阴影分辨率与浏览器有差异。
+- 在有 Mesa EGL 和 OpenGL ES 3 的 Linux 上执行 `python tests/gles.py`，可检查七组着色器能否作为 GLSL ES 3.00 编译并链接。重做模型预览图时执行 `node --experimental-transform-types tests/atlas.mjs` 与 `python tests/render.py catalog`，将 `shots/catalog.webp` 复制到 `src/catalog.webp`，然后重建。
+- 本次云端预览的 Chrome 禁用了 WebGL，无法创建图形上下文。已在浏览器检查开始页和看板操作。未实测 RTX 5070 的 1080p 高画质帧率。随包的离屏图由游戏场景、镜头与经桌面 GLSL 适配的着色器生成，包含镜像反射。图中不含操作界面、雨线和透明灯晕，噪声采样和阴影分辨率与浏览器有差异。
 - 室内开发见 `INTERIORS.md`。后续将扩展更多跨线换乘、楼层连续行走和实机性能记录。自由铺路、桥梁与轨道编辑继续后移。
 
 游戏模型和音景由本项目程序生成。Three.js 的 MIT 声明见 `LICENSE-THREE.txt`，独立版内也有副本。

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {Tape,action} from '../dist/tape.js?v=2.7.0'
-import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.7.0'
-import {checkMatch} from '../dist/matches.js?v=2.7.0'
-import {outcome} from '../dist/outcome.js?v=2.7.0'
-import {tricks} from '../dist/tricks.js?v=2.7.0'
-import {knifeTime} from '../dist/loadout.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {Tape,action} from '../dist/tape.js?v=2.9.0'
+import {fullMask,customize,withSight,opticChoices} from '../dist/attachments.js?v=2.9.0'
+import {checkMatch} from '../dist/matches.js?v=2.9.0'
+import {outcome} from '../dist/outcome.js?v=2.9.0'
+import {tricks} from '../dist/tricks.js?v=2.9.0'
+import {knifeTime} from '../dist/loadout.js?v=2.9.0'
 import {Group,Vector3} from '../dist/vendor/three.module.js'
-import {flourish} from '../dist/blade-art.js?v=2.7.0'
+import {flourish} from '../dist/blade-art.js?v=2.9.0'
 
-for(const format of [0,1,2]){
+for(const format of [0,1,2,3]){
  const tape=new Tape({seed:40524,kit:6,sidearm:3,mods:{3:1},format})
  const live=new Round(tape.cfg),replay=new Round(tape.cfg)
  for(const r of [live,replay]){
@@ -28,7 +28,7 @@ for(const format of [0,1,2]){
  }
  const lens=opticChoices(0).at(-1).code
  const mask=withSight(0,fullMask(0),lens)
- const steps=(format===0?5:3)*60
+ const steps=(format===2?live.pauseLeft:live.p.dead)*60
  for(let i=0;i<steps+3;i++){
   if(i===0){
    for(const op of [{id:3,mask:0},0,{id:0,mask:fullMask(0)},9,{id:9,mask:fullMask(9)},11])action(live,tape,op)
@@ -84,4 +84,4 @@ for(const id of [10,11]){
  }
  assert.equal(samples.length,3)
 }
-console.log('Three match types, queued attachments, last-tick replay, outcomes and six blade paths passed.')
+console.log('Four match types, queued attachments, last-tick replay, outcomes and six blade paths passed.')

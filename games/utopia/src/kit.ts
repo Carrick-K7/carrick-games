@@ -11,22 +11,41 @@ export const gold = 0xffc56d,
   paper = 0xf8f7ec
 export const shapes: Record<string, T.BufferGeometry> = {
   b: new T.BoxGeometry(),
-  pole: new T.CylinderGeometry(0.5, 0.5, 1, 6),
-  lowring: new T.TorusGeometry(0.5, 0.012, 4, 22),
-  c: new T.CylinderGeometry(0.5, 0.5, 1, 12),
-  disc: new T.CylinderGeometry(0.5, 0.5, 1, 32),
-  cone: new T.CylinderGeometry(0.02, 0.5, 1, 12),
-  orb: new T.SphereGeometry(0.5, 10, 7),
+  pole: new T.CylinderGeometry(0.5, 0.5, 1, 10),
+  lowring: new T.TorusGeometry(0.5, 0.012, 6, 42),
+  c: new T.CylinderGeometry(0.5, 0.5, 1, 18),
+  disc: new T.CylinderGeometry(0.5, 0.5, 1, 42),
+  cone: new T.CylinderGeometry(0.02, 0.5, 1, 18),
+  orb: new T.SphereGeometry(0.5, 16, 11),
   leaf: new T.IcosahedronGeometry(0.5, 1),
-  tuft: new T.IcosahedronGeometry(0.5, 0),
-  ring: new T.TorusGeometry(0.5, 0.012, 6, 64),
+  soft: new T.IcosahedronGeometry(0.5, 1),
+  tuft: new T.IcosahedronGeometry(0.5, 2),
+  ring: new T.TorusGeometry(0.5, 0.012, 9, 84),
   plane: new T.PlaneGeometry(1, 1),
   wedge: new T.CylinderGeometry(0, 0.706, 1, 4).rotateY(pi / 4),
 }
-// Smooth distant foliage while keeping its inexpensive silhouette.
-const crown = shapes.tuft.getAttribute('position')
-const leafN = shapes.tuft.getAttribute('normal')
-for (let i = 0; i < crown.count; i++) leafN.setXYZ(i, 2 * crown.getX(i), 2 * crown.getY(i), 2 * crown.getZ(i))
+// Wind- and water-worn boulders. Keep the outline irregular at street level,
+// round the normals across the strata, flatten the crown and bury the footing.
+const rocks = shapes.tuft.getAttribute('position'),
+  faces = shapes.tuft.getAttribute('normal')
+for (let i = 0; i < rocks.count; i++) {
+  const x = rocks.getX(i),
+    y = rocks.getY(i),
+    z = rocks.getZ(i)
+  const v = 1 + 0.088 * Math.sin(x * 6.2 + y * 11.2 + z * 3.3) + 0.063 * Math.cos(z * 11 + x * 7 - y * 3)
+  rocks.setXYZ(
+    i,
+    x * v + 0.147 * y,
+    y * v * (1.18 - 0.85 * y * y) + 0.028 * Math.cos(x * 7.1 + z * 6),
+    z * v - 0.093 * x,
+  )
+  faces.setXYZ(
+    i,
+    x * 1.92 + 0.16 * Math.sin(y * 9 + z * 6),
+    y * 2.44 + 0.13 * Math.sin(x * 14),
+    z * 2 + 0.17 * Math.sin(y * 7 + x * 7),
+  )
+}
 function bevel() {
   const s = new T.Shape()
   const r = 0.105
@@ -39,7 +58,7 @@ function bevel() {
   s.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - r)
   s.lineTo(-0.5, -0.5 + r)
   s.quadraticCurveTo(-0.5, -0.5, -0.5 + r, -0.5)
-  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 3 })
+  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 5 })
     .translate(0, 0, -0.5)
     .rotateX(-pi / 2)
 }
@@ -54,12 +73,13 @@ shapes.disc = cut(shapes.disc)
 let id = 0
 export const distantCanopies = new Map<string, string>([
   ['round', 'b'],
-  ['orb', 'tuft'],
+  ['orb', 'soft'],
   ['disc', 'c'],
   ['ring', 'lowring'],
   ['c', 'pole'],
-  ['leaf', 'tuft'],
+  ['tuft', 'soft'],
 ])
+export const horizonCanopies = new Map<string, string>()
 export const fineFoliage = new Set<string>()
 export const forestGroups = new Set<string>()
 export function custom(g: T.BufferGeometry) {
@@ -81,6 +101,7 @@ type Bucket = {
   levels?: number[]
   full?: T.BufferGeometry
   reduced?: T.BufferGeometry
+  skyline?: T.BufferGeometry
   mesh?: T.InstancedMesh
   cap: number
   near: boolean
@@ -236,19 +257,36 @@ export class Kit {
         if (b.mesh) {
           b.full?.dispose()
           b.reduced?.dispose()
+          b.skyline?.dispose()
           b.mesh.dispose()
           this.root.remove(b.mesh)
         }
         b.cap = this.dynamic ? Math.ceil(count * 1.15) + 12 : count
-        const g = shapes[b.kind].clone()
+        // Large plants share immutable position, normal and UV buffers between tiles.
+        // Only the instance attributes need to be unique per draw.
+        const base = shapes[b.kind]
+        const copy = (src: T.BufferGeometry) => {
+          if (!this.chunk || this.dynamic || src.getAttribute('position').count < 600) return src.clone()
+          const geo = new T.BufferGeometry()
+          for (const [key, a] of Object.entries(src.attributes)) geo.setAttribute(key, a)
+          if (src.index) geo.setIndex(src.index)
+          return geo
+        }
+        const g = copy(base)
         g.setAttribute('tint', new T.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3))
         g.setAttribute('fx', new T.InstancedBufferAttribute(new Float32Array(b.cap * 4), 4))
         b.full = g
         const alt = distantCanopies.get(b.kind)
         if (alt && !this.dynamic) {
-          b.reduced = shapes[alt].clone()
+          b.reduced = copy(shapes[alt])
           b.reduced.name = alt
           for (const key of ['tint', 'fx']) b.reduced.setAttribute(key, g.getAttribute(key))
+        }
+        const skyline = horizonCanopies.get(b.kind)
+        if (skyline && !this.dynamic) {
+          b.skyline = copy(shapes[skyline])
+          b.skyline.name = skyline
+          for (const key of ['tint', 'fx']) b.skyline.setAttribute(key, g.getAttribute(key))
         }
         b.mesh = new T.InstancedMesh(g, this.material, b.cap)
         if (this.dynamic) b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -295,7 +333,9 @@ export class Kit {
         }
         m.visible = true
       }
-      if (b.reduced && b.full) m.geometry = d > Math.max(49, dist * 0.49) ? b.reduced : b.full
+      if (b.reduced && b.full)
+        m.geometry =
+          b.skyline && (d > 178 || !dist) ? b.skyline : d > Math.max(49, dist * 0.49) ? b.reduced : b.full
     }
   }
 }
@@ -358,6 +398,27 @@ export const labels = [
   '山谷陶坊',
   '杉谷山货',
   '北河线',
+  '直梯 ↑',
+  '↓ 地面',
+  '↓ 站厅',
+  '↑ 站台',
+  '↑ 进站   出站 ↓',
+  '↓ 出站',
+  '地面出口 →',
+  '← 地面出口',
+  '滨河步道 →',
+  '中环商务区 →',
+  '追浪飞车',
+  '海湾之眼',
+  '远航海盗船',
+  '云端飞椅',
+  '智能制造',
+  '云端休憩',
+  '清洁能源',
+  '生态温室',
+  '珊瑚礁浮潜',
+  '白浪冲浪社',
+  '摩托艇码头',
 ]
 export function signs() {
   const c = document.createElement('canvas')

@@ -1,7 +1,8 @@
-import {breakthrough} from './harbour.js?v=2.7.0'
-import {deckAt} from './layout.js?v=2.7.0'
+import {breakthrough} from './harbour.js?v=2.9.0'
+import {deckAt} from './layout.js?v=2.9.0'
 
-// All three match types share the same harbour, streaming set and world simulation.
+import {control,startControl,updateControl} from './control.js?v=2.9.0'
+// All match types share the same harbour, streaming set and world simulation.
 // Only the spawn line, active objectives, roster and scoring change.
 const pier=breakthrough.zones[1],hall=breakthrough.zones[2]
 export const formats=[
@@ -9,28 +10,26 @@ export const formats=[
  {title:'团队竞技',size:8,seconds:480,cap:60,tickets:0,zones:[hall],
   detail:'在转运大厅一带交锋，先得 60 分的队伍获胜。限时 8 分钟，阵亡 3 秒后重新部署。'},
  {title:'爆破',size:5,seconds:120,cap:7,tickets:0,zones:[pier],
-  detail:'每回合一条命，先赢 7 回合获胜。进攻方在 A 或 B 区停留 4 秒启动信号，守方需在 40 秒内留在该区 7 秒回收信号。双方同时在场时暂停交互，第 6 回合后换边。'}
+  detail:'每回合一条命，先赢 7 回合获胜。进攻方在 A 或 B 区停留 4 秒启动信号，守方需在 40 秒内留在该区 7 秒回收信号。双方同时在场时暂停交互，第 6 回合后换边。'},
+ control
 ]
 export const stations=[{id:'A',x:-16,z:45,label:'西闸',r:5.7},{id:'B',x:17,z:43,label:'东坡',r:5.7}]
 export const inStation=(a,s)=>a.hp>0&&Math.hypot(a.x-s.x,a.z-s.z)<s.r&&Math.abs(a.y-deckAt(s.x,s.z))<2.55
-export const sideName=(r,team=r.team)=>r.format===1?['蓝队','红队'][team]:team===r.attack?'进攻方':'防守方'
+export const sideName=(r,team=r.team)=>r.format===1||r.format===3?['蓝队','红队'][team]:team===r.attack?'进攻方':'防守方'
 export function beginMatch(r,index){
  r.format=formats[index]?index:0;r.rules=formats[r.format];r.zones=r.rules.zones
+ if(r.format===3)startControl(r)
  r.scores=[0,0];r.set=1;r.attack=0;r.pauseLeft=0;r.station=null;r.channel=0;r.sent=false
  r.living=[r.rules.size,r.rules.size];r.lastSet='';r.focus=null;r.roundKey=0
  r.respawnSeconds=r.format===1?3:5
  r.pressure=[Array(4).fill(-30),Array(4).fill(-30)]
-}
-export function award(r,who,points){
- who.points+=points
- if(who===r.p)r.event('score',{points})
 }
 export function scoreDown(r,a,v){
  if(!r.format){if(!v.team)r.tickets--}
  else if(r.format===1){
   if(a!==v&&a.team!==v.team&&r.scores[a.team]<r.rules.cap)r.scores[a.team]++
   v.dead=3
- }else v.dead=0
+ }else if(r.format===2)v.dead=0
  if(v.lane>=0)r.pressure[v.team][v.lane]=r.time
 }
 function winSet(r,team,why){
@@ -56,6 +55,7 @@ export function nextSet(r,dt){
  r.event('respawn',{kit:r.kit});r.event('roundStart',{set:r.set})
 }
 export function checkMatch(r,dt){
+ if(r.format===3)return updateControl(r,dt)
  const [a,b]=r.scores
  if(r.format===1){
   if(a>=r.rules.cap||b>=r.rules.cap||r.left<=0)return r.end(a===b?-1:a>b?0:1)
@@ -74,7 +74,7 @@ export function checkMatch(r,dt){
  r.contest=!!who&&r.units.some(u=>u.team!==team&&inStation(u,place))
  if(who&&!r.contest)r.channel+=dt
  if(r.channel+1e-7>=(r.sent?7:4)){
-  award(r,who,200);who.captures++
+  who.captures++
   if(r.sent)return winSet(r,def,'信号已回收')
   r.sent=true;r.station=place;r.channel=0;r.left=40
   for(const bot of r.units)bot.plan=0

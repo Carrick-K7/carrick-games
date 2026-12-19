@@ -29,7 +29,7 @@ p.on('console', (m) => {
     console.error(m.text())
   }
 })
-const url = (process.env.CG_UTOPIA_URL || pathToFileURL('dist/Carrick-Utopia-V' + JSON.parse(fs.readFileSync('package.json', 'utf8')).version + '.html').href) + '?qa=1'
+const url = (process.env.CG_UTOPIA_URL || pathToFileURL('dist/Carrick-Utopia-V' + JSON.parse(fs.readFileSync('package.json', 'utf8')).version + '.html').href) + '?qa=welcome'
 const ev = (js) => p.evaluate(js)
 const btn = (key) =>
   p
@@ -43,16 +43,27 @@ const snap = async () => ev('game.camera.update(0,game.world,true)')
 const coords = async (x, y, z) => ev('game.camera.screen(' + [x, y, z] + ')')
 const click = async (pos) => p.mouse.click(pos.x, pos.y)
 const count = () => ev('game.world.lots.length')
+const enterCity = async (choice) => {
+  if (choice !== 'resume') {
+    await btn('menu')
+    await p.locator('#welcome [data-start="new"]').click()
+  }
+  await p.locator('#welcome [data-start="' + choice + '"]').click()
+  await p.waitForFunction('window.game&&game.first')
+}
 try {
   await p.goto(url)
-  await p.waitForFunction('window.game&&game.first')
+  await enterCity('resume')
   console.log(
     'boot',
     await ev('[game.first,game.world.lots.length,document.getElementById("clock").textContent]'),
   )
   await p.keyboard.press('g')
   await p.locator('#atlas[open]').waitFor()
-  assert.equal(await p.locator('#lotGrid .property').count(), 464)
+  // The development map adds four industrial landmarks and seven coastal attractions.
+  assert.equal(await p.locator('#lotGrid .property').count(), 432 + 43)
+  for (const name of ['生态温室', '海湾之眼'])
+    assert.equal(await p.locator('#lotGrid .property[aria-label*="' + name + '"]').count(), 1)
   await shot('catalog')
   await p.locator('#lotSearch').fill('#013')
   assert.equal(await p.locator('#lotGrid .property').count(), 1)
@@ -154,13 +165,13 @@ try {
   const file = await dl,
     content = fs.readFileSync(await file.path())
   assert.equal(JSON.parse(content).buildings.length, 433)
-  await btn('empty')
+  await enterCity('empty')
   assert.equal(await count(), 0)
   await btn('files')
   await btn('backup')
   assert.equal(await count(), 433)
   await btn('files')
-  await btn('demo')
+  await enterCity('demo')
   assert.equal(await count(), 432)
   await btn('files')
   await p.locator('#file').setInputFiles({ name: 'city.json', mimeType: 'application/json', buffer: content })
@@ -206,6 +217,7 @@ try {
   await btn('sound')
   await ev('game.save()')
   await p.reload()
+  await enterCity('resume')
   assert.equal(await count(), 433)
   assert.equal(await ev('game.stars.size'), 1)
   assert.equal(await ev('game.world.weather'), 2)

@@ -1,6 +1,6 @@
 import { banks } from './valley.ts'
 import { ferry } from './places.ts'
-import { beachOutline, mountainFoot, farmOutline } from './places.ts'
+import { worksOutline, beachOutline, mountainFoot, farmOutline } from './places.ts'
 import { mod } from './math.ts'
 import * as T from 'three'
 import { west, east, airIsland, hills, headland } from './map.ts'
@@ -44,7 +44,16 @@ export function coastTexture() {
       }
   }
   const airport = airIsland
-  for (const outline of [west, east, airport, beachOutline, mountainFoot, farmOutline, ...banks]) {
+  for (const outline of [
+    west,
+    east,
+    airport,
+    worksOutline,
+    beachOutline,
+    mountainFoot,
+    farmOutline,
+    ...banks,
+  ]) {
     for (let i = 0; i < outline.length; i++) {
       const [x, z] = outline[i],
         [X, Z] = outline[(i + 1) % outline.length]
@@ -100,7 +109,7 @@ export function vessels(t: number) {
     x: 29 + 3.24 * sin(p * 2 * Math.PI),
     z: -71 + 352 * (1 - cos(p * 2 * Math.PI)),
   })
-  const merchant = (p: number) => ({ x: -818 + 1130 * p, z: 148 + 570 * p ** 11 })
+  const merchant = (p: number) => ({ x: -818 + 1130 * p, z: 148 + 620 * p ** 5.7 })
   return [merchant, channel, westbound, ferry].map((path, i) => {
     const loop = shipping[i][0],
       p = phaseAt(i, t)

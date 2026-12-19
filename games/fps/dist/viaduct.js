@@ -1,4 +1,4 @@
-import {spans,onEdges} from './elevation.js?v=2.7.0'
+import {spans,onEdges} from './elevation.js?v=2.9.0'
 const dark=0x24343d,grey=0x677474,gold=0xeeb552,white=0xe8e4cd,light=0xffedb6
 const paints=[0x357b84,0x285665,0xac532e,0x4b616d,0x883d29,0x336773,0x883d29]
 export function viaducts(g,m,word){

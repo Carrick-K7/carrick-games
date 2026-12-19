@@ -1,14 +1,17 @@
-import {viaducts} from './viaduct.js?v=2.7.0'
-import {spanAt} from './elevation.js?v=2.7.0'
-import {coast} from './harbour.js?v=2.7.0'
-import {quays} from './quays.js?v=2.7.0'
-import {district,screenPanel,hoist} from './district.js?v=2.7.0'
-import {halls,roomAt,deckAt} from './layout.js?v=2.7.0'
-import {marker} from './fabric.js?v=2.7.0'
-import {rover} from './models.js?v=2.7.0';
+import {galleryArt} from './gallery-art.js?v=2.9.0'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.9.0'
+import {control} from './control.js?v=2.9.0'
+import {viaducts} from './viaduct.js?v=2.9.0'
+import {spanAt} from './elevation.js?v=2.9.0'
+import {coast} from './harbour.js?v=2.9.0'
+import {quays} from './quays.js?v=2.9.0'
+import {district,screenPanel,hoist} from './district.js?v=2.9.0'
+import {halls,roomAt,deckAt} from './layout.js?v=2.9.0'
+import {marker} from './fabric.js?v=2.9.0'
+import {rover} from './models.js?v=2.9.0';
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.7.0';
-import {zones,rand} from './world.js?v=2.7.0';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.9.0';
+import {zones,rand} from './world.js?v=2.9.0';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 const cans=[0x287991,0xbb4a30,0xb2b9ae,0x365c89,0xc68a45,0x478584];
@@ -175,6 +178,7 @@ export function terrain(world,r,images,mats,software){
  word(mats,'serial','DHPU   286149','#c8b596','#1b2730',67);
  for(let k=1;k<4;k++)word(mats,'depot'+k,'DOCK   0'+k,'#174550','#eee7d0',87);
  district(world,mats)
+ galleryArt(t,mats,word)
  viaducts(t,mats,word)
  for(const b of r.boxes){
   if(b.type==='container')container(t,b);
@@ -191,7 +195,7 @@ export function terrain(world,r,images,mats,software){
      o.material=mats.burnt
     }})
    }
-   trucks.push(car);world.add(car)
+   car.userData.hull=b;trucks.push(car);world.add(car)
   }
   if(['crate','drum','panel'].includes(b.type)){
    const key=b.type==='panel'?'panel'+b.h+'x'+b.w:b.type+b.c
@@ -200,15 +204,17 @@ export function terrain(world,r,images,mats,software){
    else found.list.push(b)
   }
  }
- // One hardware-instanced mesh per destructible type and surface.
- const pieces=[];
+ // Fixed cover uses one immutable instance layout for every round.
+ const placement=new T.Matrix4()
  for(const {obj,list} of props)for(const child of obj.children){
   const inst=new T.InstancedMesh(child.geometry,child.material,list.length);inst.castShadow=true;inst.receiveShadow=true;
-  inst.frustumCulled=false;world.add(inst);pieces.push({inst,list})
+  list.forEach((b,i)=>inst.setMatrixAt(i,placement.makeTranslation(b.x,b.y,b.z)))
+  inst.instanceMatrix.needsUpdate=true
+  inst.frustumCulled=false;world.add(inst)
  }
  quays(t,edge,r,mats,word)
  for(const [x,z,s] of [[-122,42,1],[123,-9,-1],[-122,-66,1],[-119,135,1],[121,150,-1],[119,-165,-1]])gantry(edge,x,z,s);
- for(let j=-183;j<196;j+=27)for(const sign of [-1,1])street(t,sign*103.7,j,-sign)
+ for(let j=-coast.z+13;j<coast.z;j+=27)for(const sign of [-1,1])street(t,sign*103.7,j,-sign)
  for(let j=-92;j<100;j+=22){
   for(const sign of [-1,1]){
    street(t,sign*43.7,j,-sign)
@@ -217,7 +223,7 @@ export function terrain(world,r,images,mats,software){
  }
  for(const side of [-1,1])for(const z of [104,120,149,174,-109,-141,-178])street(t,side*18.6,z,-side)
  // Markings, rails, drainage and scattered debris.
- for(let i=-95;i<196;i+=7)t.box(0,.014,i,.115,.013,3.3,0xb6ad94);
+ for(let i=-95;i<coast.z-2;i+=7)t.box(0,.014,i,.115,.013,3.3,0xb6ad94);
  for(const s of [-1,1]){
   for(const x of [4.5,4.78,23,34,40])t.box(x*s,.014,0,.105,.012,195,x===4.5?0xd9be7a:x>24?0x8e9388:0xb19b65);
   for(let z=-95;z<95;z+=12){
@@ -226,16 +232,36 @@ export function terrain(world,r,images,mats,software){
    for(let i=0;i<9;i++)t.box(s*4.6,.035,z-.6+i*.15,.4,.018,.028,0x747b7a);
   }
  }
- for(const q of zones){
-  for(let i=0;i<44;i++){
-   const a=i*PI/22;const rx=q.x+q.r*Math.sin(a),rz=q.z+q.r*Math.cos(a);t.box(rx,.02+deckAt(rx,rz),rz,.92,.02,.15,0xeabb77,'flat',0,a)
-  }
-  const x=q.x+.8,z=q.z;t.at(0,deckAt(x,z),0);
-  t.cyl(x,3.95,z,.086,7.9,.086,0x545d5f);t.cyl(x,.26,z,.43,.52,.43,steel);
-  t.cyl(x,7.98,z,.15,.21,.15,light,'light');t.reset()
+ // Keep the two sets of flags and painted boundaries independent. The same
+ // cached world is used when the player swaps modes or loads a replay.
+ const objectives=(list,indoor)=>{
+  const group=new T.Group(),posts=new Pack()
+  const flags=list.map((q,i)=>{
+   const ring=new Pack(),baseY=deckAt(q.x,q.z,0),height=indoor?6.48:7.9
+   for(let j=0;j<52;j++){
+    const a=j*PI/26,rx=q.x+q.r*Math.sin(a),rz=q.z+q.r*Math.cos(a)
+    ring.box(rx,.05+deckAt(rx,rz,0),rz,.83,.018,.139,0xffffff,'flat',0,a)
+    if(indoor&&landingAt(galleries[i],rx,rz))ring.box(rx,upperLevel+.028,rz,.79,.017,.12,0xffffff,'flat',0,a)
+   }
+   const stripe=ring.build({flat:new T.MeshBasicMaterial({color:0xeabb77})})
+   group.add(stripe)
+   const x=q.x+.8,z=q.z
+   posts.cyl(x,baseY+height/2,z,.086,height,.086,0x545d5f)
+   posts.cyl(x,baseY+.26,z,.43,.52,.43,steel)
+   posts.cyl(x,baseY+height+.08,z,.15,.21,.15,light,'light')
+   const mesh=marker(i*.82)
+   const size=indoor?.68:1
+   mesh.scale.setScalar(size)
+   mesh.position.set(q.x+.8+1.275*size,baseY+height-.83,q.z)
+   mesh.userData.line=stripe.children[0].material
+   group.add(mesh);return mesh
+  })
+  group.add(posts.build(mats,true));world.add(group)
+  return {group,flags}
  }
+ const sectors=objectives(zones,false),points=objectives(control.zones,true)
  for(let i=0;i<680;i++){
-  let x=rand(-105,105),z=rand(-190,190),w=rand(.05,.4);
+  let x=rand(-105,105),z=rand(6-coast.z,coast.z-6),w=rand(.05,.4);
   t.add('rock',x,.02,z,w,.28*w,w*.7,Math.random()>.5?0x504f49:0x7c7c74,'flat',rand(0,3),rand(0,6))
  }
  for(const [x,z] of [[-37,68],[33,31],[-40,-5],[43,-45],[-34,-81],[-72,146],[53,-133],[-80,-82],[95,19],[-26,145]])fires.push([x,z]);
@@ -259,7 +285,7 @@ export function terrain(world,r,images,mats,software){
     ctx.fillStyle='#273a4e59';ctx.fillRect(b.minX+b.top*.26,b.minZ+b.top*.28,b.w+b.top*.4,b.d+b.top*.39)
    }
   }
-  for(const b of r.boxes)if(!b.y&&b.type!=='deck'&&!Number.isFinite(b.hp)){
+  for(const b of r.boxes)if(!b.y&&b.type!=='deck'){
    ctx.shadowBlur=6;ctx.shadowColor='#04090ff0';ctx.fillStyle='#373737';ctx.fillRect(b.minX,b.minZ,b.w,b.d);
    ctx.shadowBlur=0;ctx.fillStyle='#34394165';
    let dx=b.h*.74,dz=b.h*1.42;
@@ -300,8 +326,5 @@ export function terrain(world,r,images,mats,software){
  gl_FragColor=vec4(mix(a,vec3(.075,.155,.25),smoothstep(.78,.96,v.y)),1.);
  #include <colorspace_fragment>
  }`}));sky.renderOrder=-10;world.add(sky);
- const flags=zones.map((q,i)=>{
-  const mesh=marker(i*.82);world.add(mesh);mesh.position.set(q.x+2.075,7.07+deckAt(q.x,q.z),q.z);return mesh
- });
- return {sky,fires,pieces,flags,trucks,ground,...hoist(world,mats)}
+ return {sky,fires,sectors,points,trucks,ground,...hoist(world,mats)}
 }

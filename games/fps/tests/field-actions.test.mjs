@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {kits,galleryItems} from '../dist/world.js?v=2.7.0'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {Tape} from '../dist/tape.js?v=2.7.0'
-import {customize} from '../dist/attachments.js?v=2.7.0'
-import {loadPlan,seatAt} from '../dist/handling.js?v=2.7.0'
-import {inspectDuration} from '../dist/inspection.js?v=2.7.0'
-import {pieces,Score} from '../dist/score.js?v=2.7.0'
+import {kits,galleryItems} from '../dist/world.js?v=2.9.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {Tape} from '../dist/tape.js?v=2.9.0'
+import {customize} from '../dist/attachments.js?v=2.9.0'
+import {loadPlan,seatAt} from '../dist/handling.js?v=2.9.0'
+import {inspectDuration} from '../dist/inspection.js?v=2.9.0'
+import {pieces,Score} from '../dist/score.js?v=2.9.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const make=(kit=0,blade=10)=>{
  const log=[]
@@ -18,7 +18,8 @@ for(const id of galleryItems){
  assert.equal(g.mag,[30,35,10,10,null,5,8,50,32,7][id])
  assert.equal(plan.style,['mag','mag','mag','strip',null,'round','clip','belt','mag','mag'][id])
  assert.equal(plan.count,g.mag)
- assert.equal(plan.seats.at(-1),seatAt)
+ if(id!==5)assert.equal(plan.seats.at(-1),seatAt)
+ else assert(Math.abs(plan.span-6.02)<1e-6)
  assert(plan.beats.every(([time],i,v)=>time>0&&time<1&&(!i||time>v[i-1][0])))
 }
 for(const [id,n]of [[0,45],[1,71],[2,10],[3,10],[5,5],[6,8],[7,100],[8,45],[9,10]])
@@ -27,7 +28,11 @@ for(const mask of [0,128,1,65])for(let missing=1;missing<=5;missing++){
  const g=customize(5,mask),s=loadPlan(5,g,5-missing)
  assert.equal(s.style,mask===128&&missing===5?'strip':'round')
  assert.equal(s.seats.length,s.style==='round'?missing:1)
- assert(s.span<=g.reload)
+ if(s.style==='strip')assert.equal(s.span,g.reload)
+ else {
+  assert(s.span>=2.2&&s.span<6.1)
+  for(let j=1;j<missing;j++)assert(Math.abs((s.seats[j]-s.seats[j-1])*s.span-.93)<1e-6)
+ }
 }
 {
  const r=make(5)
@@ -38,7 +43,7 @@ for(const mask of [0,128,1,65])for(let missing=1;missing<=5;missing++){
  assert.equal(r.supply[0],1);assert.equal(r.reserve[0],old-1)
  r.select(1);tick(r,45);r.select(0);tick(r,45)
  assert.equal(r.supply[0],1)
- r.refill();tick(r,170)
+ r.refill();tick(r,Math.ceil(r.loadPlan.span*60)+1)
  assert.equal(r.supply[0],5);assert.equal(r.reserve[0],old-5)
  assert.deepEqual(r.log.filter(e=>e.type==='loaded').map(e=>e.n),[1,1,1,1,1])
 }
@@ -56,7 +61,7 @@ for(const id of [2,5]){
  assert.equal(r.pendingCase,id)
  r.refill();tick(r,Math.ceil(.29*r.gun.reload*60))
  assert.equal(r.shells.filter(Boolean).length,2);assert.equal(r.pendingCase,null)
- r.select(1);tick(r,25);r.select(0);tick(r,180)
+ r.select(1);tick(r,25);r.select(0);tick(r,id===5?400:180)
  assert.equal(r.shells.filter(Boolean).length,2)
  assert.equal(r.supply[0],r.gun.mag)
 }
@@ -93,7 +98,7 @@ for(const id of [7,10,11]){
  for(let i=0;i<312;i++){
   if(i===1)t.action(a,'inspect')
   if(i===269)t.action(a,'load')
-  const k={KeyF:i<253,proneTap:i===41}
+  const k={KeyF:i<264,proneTap:i===41}
   t.capture(a,k);a.update(1/60,k);b.update(1/60,t.read(b,i))
   assert.deepEqual([a.inspectTime,a.inspectVariant,a.p.prone],[b.inspectTime,b.inspectVariant,b.p.prone])
  }

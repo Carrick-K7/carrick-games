@@ -1,13 +1,14 @@
-import {tricks} from './tricks.js?v=2.7.0'
-import {knifeTime} from './loadout.js?v=2.7.0'
-import {footstepAudibility} from './footsteps.js?v=2.7.0'
-import {media} from './resources.js?v=2.7.0'
-import {overhang} from './elevation.js?v=2.7.0'
-import {Score,scoreScene} from './score.js?v=2.7.0'
-import {roomAt,deckAt,halls} from './layout.js?v=2.7.0'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.7.0'
-import {loadPlan} from './handling.js?v=2.7.0'
-import {cues} from './cues.js?v=2.7.0'
+import {inspectDuration} from './inspection.js?v=2.9.0'
+import {tricks} from './tricks.js?v=2.9.0'
+import {knifeTime} from './loadout.js?v=2.9.0'
+import {footstepAudibility} from './footsteps.js?v=2.9.0'
+import {media} from './resources.js?v=2.9.0'
+import {overhang} from './elevation.js?v=2.9.0'
+import {Score,scoreScene} from './score.js?v=2.9.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.9.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.9.0'
+import {loadPlan} from './handling.js?v=2.9.0'
+import {cues} from './cues.js?v=2.9.0'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -33,7 +34,7 @@ export function connectOutput(c,source){
 export class AudioEngine{
  constructor(cfg){
   this.cfg=cfg;this.history=new Map();this.active=new Set();this.generation=0
-  this.room=-2;this.strideTime=this.chipTime=this.rubbleTime=this.pulseTime=this.passTime=-1;this.walk=0;this.last=-1;this.nextRotor=0;this.fieldTime=-1;this.nearTime=-1
+  this.room=-2;this.strideTime=this.chipTime=this.pulseTime=this.passTime=-1;this.walk=0;this.last=-1;this.nextRotor=0;this.fieldTime=-1;this.nearTime=-1
   this.selfTime=-1;this.previousTail=null;this.side=1;this.lastId=-1;this.previousSelf=null
  }
  get suspended(){return this.ctx?.state==='suspended'&&!this.ctx.startRendering}
@@ -117,7 +118,7 @@ export class AudioEngine{
   if(!this.ctx)return
   for(const v of this.active)this.fade(v,this.now,.012)
   this.slideVoice=null;this.active.clear();this.room=-2;if(this.roomSend)this.roomSend.gain.setTargetAtTime(0,this.now,.011);this.previousTail=this.previousSelf=null;this.selfTime=this.lastId=this.last=-1
-  this.walk=this.nextRotor=this.fieldTime=this.nearTime=this.strideTime=this.chipTime=this.rubbleTime=this.pulseTime=this.passTime=0
+  this.walk=this.nextRotor=this.fieldTime=this.nearTime=this.strideTime=this.chipTime=this.pulseTime=this.passTime=0
   for(const bus of Object.values(this.bus)){bus.gain.cancelScheduledValues(this.now);bus.gain.setValueAtTime(bus===this.bus.hit?(this.cfg.feedback??80)/80:1,this.now)}
   this.score?.duck(this.now,1,0)
   this.lastDown=-10
@@ -245,7 +246,9 @@ export class AudioEngine{
    this.duck('self',at+.016,.84,.075)
    // Keep the perceived pitch constant through a chain. Adjacent kills
    // share the same quiet mix and never add another full-volume accent.
-   this.voice('down',overlap?.47:.74,at,0,rand(.991,1.009),'hit')
+   this.voice('down',overlap?.48:.77,at,0,rand(.921,.94),'hit')
+   this.voice('bladeImpact',overlap?.138:.254,at+.046,0,.75,'hit',860)
+   if(!overlap)this.voice('clasp',.114,at+.088,0,.72,'hit',3100)
   }else this.voice('hit',.493,at,0,rand(.964,1.03),'hit')
   if(e.head)this.voice('precision',e.kill?.178:.194,at+.009,0,rand(.98,1.025),'hit')
  }
@@ -287,7 +290,7 @@ export class AudioEngine{
  // of canvas raster cost. The simulation uses the same cuts at its own events.
  previewHands(id,mode,start,gun=kits[id]){
   if(!this.bank||this.suspended||this.cfg.mute||!this.cfg.volume)return
-  const duration=mode==='cycle'?gun.interval:gun.reload
+  const duration=mode==='cycle'?gun.interval:loadPlan(id,gun).span
   this.score?.duck(start,.29,duration)
   if(mode==='cycle'){
    for(const [t,name]of cycleCues)this.prop(name,start+t,id)
@@ -376,13 +379,28 @@ export class AudioEngine{
    this.voice(won?'roundUp':'roundDown',won?.48:.35,t+.064)
    return
   }
+  if(k==='control'){
+   // Brief two-note confirmation, with the lower cadence for a lost flag.
+   if(e.neutral&&e.team===r.team)return
+   const notes=e.team===r.team?[392,587]:[349,261]
+   this.note(notes[0],notes[0],.06,.24)
+   this.note(notes[1],notes[1],.052,.39,.115)
+   return
+  }
   if(k==='inspectTurn'){this.handVoice('sleeve',.086,t,.18);this.handVoice('cloth',.10,t+.64,-.2);return}
   if(k==='inspect'&&!kits[e.id]?.melee){
-   this.cancelHands();this.handVoice('sleeve',.14,t,.18);this.handVoice('cloth',.12,t+.76,-.14);this.handVoice('sleeve',.073,t+(e.id===3||e.id===9?1.37:1.74),.14);return
+   const d=inspectDuration(e.id)
+   this.cancelHands();this.handVoice('sleeve',.14,t,.18);this.handVoice('cloth',.102,t+d*.19,-.14);this.handVoice('sleeve',.073,t+d*.405,.14);return
   }
   if(k==='swing'||k==='contact'||k==='inspect'||(k==='switch'&&kits[e.id]?.melee))
    return this.bladeCue(k,e.id,t,e.side,e.variant)
   const ex=listener?listener.x:r.eyeX,ey=listener?listener.y+1.52-listener.duck*.41:r.eye,ez=listener?listener.z:r.eyeZ
+  if(k==='rocket'){
+   const d=dist(p,e),pan=panOf(p,e)*.85,v=1/(1+.048*d),at=t+.0027*d
+   this.voice('boom',v*.73,at,pan,1.29,'world',2760)
+   this.voice('sleeve',v*.45,at+.042,pan,.58,'props',3220)
+   return
+  }
   if(k==='landBody'){
    const d=dist(p,e)
    if(d<21){
@@ -392,6 +410,7 @@ export class AudioEngine{
    }
    return
   }
+  if(k==='fireMode'){this.voice('clasp',.185,t,.14,e.single?1.16:.86,'props',4320);return}
   if(k==='laser'){this.voice('clasp',.16,t,.14,e.on?1.32:.9,'props');return}
   if(k==='slide'){
    this.fade(this.slideVoice,t,.029)
@@ -479,31 +498,23 @@ export class AudioEngine{
   }else if(k==='switch'||k==='shoulder'){
    this.voice('cloth',k==='switch'?.272:.136,t,k==='switch'?.32:-.24,k==='switch'?.86:1.23,'props',6120)
   }else if(k==='cycle')this.prop(e.cue,t,r.activeKit)
-  else if(k==='boom'||k==='break'){
+  else if(k==='boom'){
    const d=dist(p,e),power=1/(1+.058*d)
-   if(k==='break'&&d<30&&t>this.rubbleTime){
-    this.rubbleTime=t+.13
-    const pan=panOf(p,e)
-    const panel=e.box?.type==='panel'
-    this.voice('dirt',power*.52,t+.14,pan*.7,.68,'world',2480)
-    if(panel)this.voice('boom',power*.31,t+.033,pan*.68,.82,'world',1370)
-    for(let i=0;i<3;i++){
-     const chip=e.surface==='metal'&&i!==1?'dirt':e.surface
-     this.voice(chip,(.18-i*.043)*power,t+.24+i*.128+rand(0,.09),pan*.64+rand(-.3,.3),rand(.55,.98),'world',chip==='metal'?1870:3120)
-    }
-   }
-   // Collapsing panels had a ring loud enough to mask the dry confirmation.
-   // Keep the physical impact in the scene, with a short muffled edge.
-   const surface=k==='boom'?'boom':e.surface||'timber'
    const at=t+.0024*d,pan=panOf(p,e)*.83
-   if(surface==='metal')this.voice('timber',.39*power,at,pan,.72,'world',1770)
-   this.voice(surface,power*(surface==='boom'?1.16:surface==='metal'?.278:.76),at,pan,rand(.88,1.1),'world',surface==='metal'?2520:d>30?2650:0)
+   if(e.source==='frag'){
+    this.voice('boom',power*1.06,at,pan,.96,'world',d>30?2480:5430)
+    this.voice('stone',.32*power,at+.012,pan,.84,'world',4410)
+    this.voice('dirt',.26*power,at+.142,pan,.85,'world',2940)
+    return
+   }
+   this.voice('boom',power*1.16,at,pan,rand(.88,1.1),'world',d>30?2650:0)
   }else if(k==='hurt'){
    this.voice('dirt',.38,t,panOf(p,e.a)*.43,.8,'props',3020);this.note(113,31,.142,.25)
   }else if(k==='bounce'){
    const d=dist(p,e),level=(.08+.46*e.power)/(1+d*.085),pan=panOf(p,e)*.94
-   this.voice(e.material,level*(e.material==='metal'?.52:.9),t,pan,rand(.718,.872),'world',e.material==='metal'?2630:3570)
-   this.voice('timber',level*.37,t+.006,pan,.69,'world',1870)
+   const metal=e.material==='metal',hard=metal||e.material==='stone'
+   this.voice(e.material,level*(metal?.38:.69),t+d*.0029,pan,rand(.84,.976),'world',metal?2930:2330)
+   if(hard&&e.power>.18)this.voice('clasp',level*.4,t+d*.0029+.01,pan,rand(.85,1.07),'world',3180)
   }else if(k==='hand'||k==='load'||k==='loaded'||k==='toss'){
    const which=k==='hand'?e.cue:k,id=e.id??r.activeKit
    if(which==='load'||which==='loaded'||e.id!=null&&['catch','free','pouch','cloth','recover'].includes(which)){
@@ -514,11 +525,11 @@ export class AudioEngine{
    const pitch=rand(.961,1.032)
    const layer=(key,v,after=0,rate=1,pan=-.19,cut=5800)=>this.voice(key,v,t+after,pan,rate*pitch,'props',cut)
    switch(which){
-    case 'reach':layer('cloth',.331,0,.93,-.31);break
-    case 'hold':layer('brush',.236,0,.974,-.28);layer('clasp',.192,.02,.872,-.23,2700);break
-    case 'motion':layer('cloth',.371,0,.726,-.209,3170);break
-    case 'toss':layer('brush',.294,0,.673,.11,3240);this.note(1140,295,.143,.13,0,.19,true);break
-    case 'back':layer('cloth',.226,0,.828,-.23);break
+    case 'reach':layer('cloth',.216,0,1.025,-.25,4280);break
+    case 'hold':layer('brush',.139,0,1.19,-.18,3690);layer('clasp',.228,.032,1.28,-.13,6690);layer('metal',.067,.066,1.71,-.1,5050);break
+    case 'motion':layer('sleeve',.226,0,1.02,-.18,3950);break
+    case 'toss':layer('clasp',.117,.005,1.04,.09,3640);layer('brush',.109,.023,1.18,.17,2320);break
+    case 'back':layer('cloth',.119,0,1.12,-.1,2850);break
    }
   }else if(k==='zone'||k==='respawn'){
    if(k==='respawn'){this.voice('cloth',.27,t,.1,1);return}

@@ -1,0 +1,407 @@
+{
+ "snapshot": "2026-12-19",
+ "build": "2.5.0",
+ "sources": {
+  "baseline": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "2.3.0 版源代码、合成测试存档、原版同机位截图及回归输出",
+   "url": "qa/v230/baseline.json"
+  },
+  "network": {
+   "date": "2026-12-16",
+   "grade": "推算",
+   "item": "道路中心线和建筑轮廓源自 OSM。转向、净高、车道及可进入性须逐段复查。",
+   "url": "https://download.geofabrik.de/asia/malaysia-singapore-brunei.html"
+  },
+  "wayfinding": {
+   "date": "2026-11",
+   "grade": "已核",
+   "item": "文礼西厅 B1–B6 分组和菠萝引导标志。导览图沿用旧底图，不能用于认定当前运营商。",
+   "url": "https://cdn.dementia.org.sg/uploads/2026/11/DSG-Find-Your-Way-Documentation-Nov-2026.pdf#page=39"
+  },
+  "boarding": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "179 在 B3，199 在 B4。199 临时调整至 B2 的安排已结束。",
+   "url": "https://landtransportguru.net/boon-lay-bus-interchange/"
+  },
+  "walls": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "连廊、转弯、立面、照明与招牌几何根据站图、照片和建筑轮廓拟合。下客位按模拟分配。",
+   "url": "https://landtransportguru.net/boon-lay-bus-interchange/"
+  },
+  "route179": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "179 首末班、区间班距、24 个站序位置和累计 9.6 公里。公开班距不代表逐班实发。",
+   "url": "https://travelguide.simplygo.com.sg/Bus/Info/179"
+  },
+  "future179": {
+   "date": "2026-12-27",
+   "grade": "待生效",
+   "item": "179、179A、179B 计划在 27221 与 27231 之间增设 27111。届时重新核验并迁移旧存档。",
+   "url": "https://www.smrt.com.sg/news-publications/newsroom/service-announcements/bus-services-179,-179a-and-179b-to-serve-additional-bus-stop/"
+  },
+  "fleet": {
+   "date": "2026-12-19",
+   "grade": "待查",
+   "item": "逐班车型需要日期、始发点、时刻与车辆对应。未确认项保留为空。",
+   "url": "https://sgwiki.com/wiki/Bus_Deployments_by_Service"
+  },
+  "game": {
+   "date": "2026-12-19",
+   "grade": "模拟",
+   "item": "游戏运行记录与程序化重建画面，用于版本间复测。",
+   "url": "dist/validation/record.json"
+  },
+  "nsc": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "陆交局 • Thomson Road 施工改道及 51011 迁移通知",
+   "url": "https://t.me/LTASingapore/3421"
+  },
+  "t5": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "51011 原始站点及 14 条线路，未确认临时站棚坐标",
+   "url": "https://buslah.com/stop/51011/"
+  },
+  "fu": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "07551 原始站点及 7 条线路",
+   "url": "https://buslah.com/stop/07551/"
+  },
+  "complex": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "福禄寿大厦 • 到达方式及入口照片",
+   "url": "https://fulushoucomplex.com/getting-there/fu-lu-shou-complex-bus-stop/"
+  },
+  "tower": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "Tower Transit • 169A 和 169B 的服务时间与起讫站",
+   "url": "https://www.towertransit.sg/route/169"
+  },
+  "decks": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "SgWiki • 工作日发车表及单双层配置，未提供四个班次的固定车型",
+   "url": "https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169A"
+  },
+  "picA": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "169A • 两个发车时刻和线路实拍",
+   "url": "https://landtransportguru.net/bus169a/"
+  },
+  "picB": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "169B • 两个发车时刻和线路实拍",
+   "url": "https://landtransportguru.net/bus169b/"
+  },
+  "jpWalk": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "国家图书馆管理局的轮椅通行图，EW27 经 E 出口、裕廊坊进入转换站。",
+   "url": "https://www.nlb.gov.sg/main/main/-/media/NLBMedia/Documents/Visit-Us/Libraries/JWPL/Jurong-West-Public-Library-Wheel-Chair-Route-MRT-File.pdf"
+  },
+  "jpEast": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "B8、Buzz 与通道方位，照片只用作位置线索。",
+   "url": "https://www.nlb.gov.sg/main/main/-/media/NLBMedia/Documents/Visit-Us/Libraries/JWPL/Jurong-West-Library-Wheel-Chair-Route-Bus-File.pdf#page=3"
+  },
+  "closures": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "站台现状补核。A1、B16 和 B17 按施工期处理，A1 以当日社区更新为准，可能随施工调整。",
+   "url": "https://sgwiki.com/wiki/Boon_Lay_Bus_Interchange"
+  },
+  "arcWalk": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "南大步行指南第 15 页，27211 站到 The Arc 的 5 个方位对照点。",
+   "url": "https://www.ntu.edu.sg/docs/librariesprovider125/default-document-library/4ic3dcp-conference-information-18072023.pdf#page=15"
+  },
+  "arcSkin": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "建筑师照片和六层体量。立面细部、入口、照明和坡度由模型估算。",
+   "url": "https://www.dca-architects.com/projects/others/ntu-the-arc"
+  },
+  "journeyTime": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "179 环线全程公开参考范围为 35–48 分钟。未取得同班次的实车计时。",
+   "url": "https://landtransportguru.net/bus179/"
+  }
+ },
+ "items": {
+  "001": [
+   "通过",
+   "冻结 2.3.0 两城测试存档、6 张原版图、底图日期、数据指纹、回归输出和可回退版本 25。",
+   "node check-baseline.mjs",
+   "baseline"
+  ],
+  "002": [
+   "通过",
+   "144,063 条道路和 31,526 个地图地点、站点及入口候选已逐项分为五类。未知项保留待查。4 条跨境线分别在 46101、46109 截止或起步，未添加跨海道路。",
+   "node audit-island.mjs",
+   "network"
+  ],
+  "003": [
+   "通过",
+   "179 和 199 共 511 个机位，日夜各拍一次，合计 1,022 帧。保存 83 处转弯前、中、后，直路每 100 米和全部站台的位置、方向、高度、光照与时刻。",
+   "node check-boon.mjs dist/validation && RECORD=dist/validation/record.json WEBP=1 WIDTH=512 node render-sg.mjs dist/validation/frames",
+   "game"
+  ],
+  "004": [
+   "通过",
+   "两城用游戏位移函数以 60 km/h 跑直线，60 秒行进 1,000 米。覆盖 12、30、60、120、144 帧和掉帧。",
+   "node check-baseline.mjs && node check-journey.mjs",
+   "game"
+  ],
+  "005": [
+   "通过",
+   "按道路、牌面、立面、班次分别记录资料日期、核验范围和冲突。单列模拟画面、暂未生效的调站。",
+   "node verify-milestones.mjs",
+   "wayfinding",
+   "boarding",
+   "network",
+   "walls",
+   "route179",
+   "future179",
+   "fleet"
+  ],
+  "006": [
+   "通过",
+   "两线 49 个站间区间已保留距离、车道推算、开关门时间和截图。相同输入复跑无偏离，注入 8 米偏差能定位首处差异。",
+   "node check-boon.mjs /tmp/cr-check dist/validation/record.json",
+   "game"
+  ],
+  "007": [
+   "通过",
+   "从 EW27 的 E 出口经裕廊坊进入站厅，向西步行到 B3 搭乘 179。含东西两厅和返向在内的 100 条测试路径、151,689 个步行采样点通过。门位和通行已验，尺寸按站图和照片拟合。",
+   "node check-boon.mjs",
+   "jpWalk",
+   "jpEast",
+   "wayfinding",
+   "boarding",
+   "walls"
+  ],
+  "008": [
+   "通过",
+   "文礼 20 次原偏差逐项保留新旧坐标。检查 34 次上客与 29 次下客，东厅含 12 个始发与 9 个驶入方向。179 和 199 分别用手动模式输入驶出、驶入。B4 的 79 路从中途站上车。下客分配、转向半径及工区边界为模拟值。",
+   "node check-boon.mjs && node check-east.mjs && node check-wheel.mjs",
+   "boarding",
+   "jpEast",
+   "closures",
+   "walls"
+  ],
+  "009": [
+   "已修待验",
+   "按车道方向校正 22501、22511、22521 及返程三站。补充先驱站 A、B 出口标识。仍需现实驾驶录像核对车道和街景。",
+   "回放 179 第 2 至第 4 站。",
+   "route179",
+   "network"
+  ],
+  "010": [
+   "已复现",
+   "复核入校和返程环岛的弯道。179 路半径调整后已测试车身对地面建筑的净空，宿舍入口、高差和路缘仍需实景复查。",
+   "回放 179 第 7 至第 10 站。",
+   "game"
+  ],
+  "011": [
+   "已复现",
+   "李伟南图书馆站已接入新站棚和 The Arc 连廊。ADM、图书馆和 CEE 三处仍需逐站核对临街面，完成遮名辨识。",
+   "回放 179 第 11 至第 13 站。",
+   "game"
+  ],
+  "012": [
+   "通过",
+   "27211 站从左侧下车，经过有盖步道、支路过街点和弧形坡道，至 The Arc 入口单程约 139.6 米。179、179A 和 179B 日夜往返共 33,648 步采样，恢复 48 次存档，原车原站继续计站。验收到入口，未建室内。",
+   "node check-arc.mjs",
+   "arcWalk",
+   "arcSkin",
+   "network"
+  ],
+  "013": [
+   "已修待验",
+   "先驱站返程走 B 口并驶入文礼下客区。校园返程的景观和进场路权待现场证据。",
+   "回放 179 第 15 至第 24 站。",
+   "route179"
+  ],
+  "014": [
+   "已修待验",
+   "179 环线 9,587.6 米。四轮均按序开门 24 次，车身与地面建筑、站厅未相交。8 处调整后，手动模式输入的最大中心偏离从 10.4 米降至 1.3 米。未检查全部路缘、杆件与动态车辆，也缺同班次实车计时，暂不计通过。",
+   "node check-loop.mjs",
+   "route179",
+   "journeyTime",
+   "game"
+  ],
+  "017": [
+   "已修待验",
+   "保留原坐标和原始偏差 47.7 m。模拟停车点移到弯道前 16.8 m，距原坐标 55.6 m。地图和候车区跟随左门。14 条线路、2 种来向和 2 种去向共 42 次进站测试通过。浏览器实测检索站号、前往、按 F 显示 14 条线路。施工改道后的站棚与车道仍需现场定位。",
+   "node check-kerbs.mjs",
+   "nsc",
+   "t5",
+   "network"
+  ],
+  "021": [
+   "已修待验",
+   "7 条线路、两种来向共 21 次进站测试通过，原坐标相差 43.6 m。在模拟步行走廊逐点采样至大厦外门，浏览器按 F 搭上 57 路第 30 站，界面显示车门已开。入口造型、步行铺装及站棚位置按照片和游戏路面估算，仍须从街道两端与路口实拍比对。",
+   "node check-kerbs.mjs",
+   "fu",
+   "complex",
+   "network"
+  ],
+  "030": [
+   "已复现",
+   "原 129 次逐项保留偏移记录。文礼 20 次已改道，另 15 站 109 次仍需逐站核对。兀兰 42 个分台匹配均通过回归。",
+   "node audit-island.mjs && node check-woodlands.mjs",
+   "network"
+  ],
+  "033": [
+   "已复现",
+   "完成五类初筛。服务道路中的限时通行、公交例外和实际门禁待核。",
+   "node audit-island.mjs",
+   "network"
+  ],
+  "034": [
+   "已复现",
+   "复现 2,522 个候选尽头。基础路网 544 处接触其他路类，公交补充段另有 3 处。尚未逐一判定误断。",
+   "node audit-island.mjs",
+   "network"
+  ],
+  "035": [
+   "已复现",
+   "方向检查发现 297 个单侧无入边或无出边的候选点。待按高程、转向和真实出入口复核。",
+   "node audit-island.mjs",
+   "network"
+  ],
+  "081": [
+   "已修待验",
+   "建档 605 个编号、804 个方向。373 个纯数字编号、232 个带后缀编号，去后缀后为 378 组。缺少有效截止日的记录保留空值。",
+   "node audit-island.mjs",
+   "fleet"
+  ],
+  "083": [
+   "资料不足",
+   "648 工作日 07:33 班次可核，缺始发时间与车牌的同日记录。",
+   "检查 46449 的配车记录。",
+   "fleet"
+  ],
+  "084": [
+   "资料不足",
+   "654 工作日 07:50 的旧配车记录已过期。晚班调配记录也有冲突。",
+   "复查 67649 发车记录。",
+   "fleet"
+  ],
+  "085": [
+   "资料不足",
+   "14e 工作日 07:25 缺同日车型对应资料。",
+   "复查 84211 首班。",
+   "fleet"
+  ],
+  "090": [
+   "通过",
+   "169A 工作日 06:52、06:59 和 169B 07:29、07:42 已复核。先单层后双层，分别采用该线路实拍出现的 A22 和 A95 示意。单独检查 12 月 21 至 27 日的选班、附近车流和停驶日，四班计入精确车型的数量为 0。",
+   "node check-dispatch.mjs --network",
+   "tower",
+   "picA",
+   "picB",
+   "decks"
+  ],
+  "091": [
+   "已复现",
+   "179 常规班次保留首末班及班距。缺精确时刻的班次按模拟处理。",
+   "打开 179、95、123 路线路页。",
+   "route179"
+  ],
+  "094": [
+   "资料不足",
+   "626 个时刻样本中仅 197 个关联到逐班车型。尚未按完整运营日签收 30 个编号。",
+   "node check-dispatch.mjs --network",
+   "fleet"
+  ],
+  "095": [
+   "通过",
+   "30、60 km/h 各行驶 60 秒，分别抵达 500、1,000 米。掉帧样本含 1.72 秒长帧，新加坡已取消可见帧的时间截断。",
+   "node check-baseline.mjs && node check-journey.mjs",
+   "game"
+  ],
+  "102": [
+   "通过",
+   "51 个地面车位共 270 次正向及倒车入位。车身四角投影检查覆盖斜入、跨线、前后悬越界、未停稳和坡面误驻车。斜坡用合成姿态测试。",
+   "node check-parking.mjs",
+   "game"
+  ],
+  "104": [
+   "已修待验",
+   "两城地面车位新增找车标记，按方向和直线距离指引。店内隐藏跨坐标系距离，K 可回到原车。地面泊位在浏览器实测乌节路 ORC-02 下车步行 4 米、刷新、K 回车及解锁，车位立即可用。再切回坂田，CLD-03 驻车与找车标记保留。多层和地下车库、商场往返的连续实测仍缺。",
+   "node check-resume.mjs && node check-parking.mjs",
+   "game"
+  ],
+  "118": [
+   "已修待验",
+   "浏览器实测首页鼠标和方向键选择、回车进入、M 菜单与设置返回。尚未用真实触屏复测。",
+   "在首页选图，游戏内按 M 切换。",
+   "game"
+  ],
+  "119": [
+   "通过",
+   "浏览器实测两城分别保留 BNL-03、CLD-03，覆盖刷新、关闭、换图和重开。用实际存取模块复跑 120 组双城测试，覆盖 51 个车位、两家门店、行驶、步行、深圳 5 款车、新加坡 4 条巴士线和两城旧版迁移。恢复行驶位置后车速归零。",
+   "node check-resume.mjs && node check-baseline.mjs",
+   "game",
+   "baseline"
+  ],
+  "120": [
+   "通过",
+   "实际同时打开 2.2.1 和两个 2.4.0 页面。旧版在南大，两个新版先后停在 BNL-01 与 BNL-03，旧版最后退出，重开保留 BNL-03。另模拟 360 次后台迟写。",
+   "node check-baseline.mjs",
+   "game",
+   "baseline"
+  ],
+  "125": [
+   "已复现",
+   "单文件版通过预览载入 B4，搭上 199 驶向第 2 站，切换坂田后恢复 CLD-03。尚未做 90 分钟、10 次切换、设备禁网实测。",
+   "node offline.mjs /tmp/Carrick-Reality.html",
+   "game"
+  ],
+  "181": [
+   "已复现",
+   "底图含 55 个规划区与 332 个分区。只有分区参考点，未将附近道路强行归区。",
+   "node audit-island.mjs",
+   "network"
+  ],
+  "183": [
+   "资料不足",
+   "需未参与制作的玩家按原条件进行无导航选道测试。",
+   "",
+   "game"
+  ],
+  "184": [
+   "资料不足",
+   "需熟悉当地的体验者进行遮名街景盲测。",
+   "",
+   "game"
+  ],
+  "187": [
+   "已复现",
+   "本轮通过两城预览、泊车、双城切换与公交数值回归。12 条行程的在线和离线全流程差异尚待复验。",
+   "node verify-milestones.mjs --all",
+   "game"
+  ],
+  "188": [
+   "已复现",
+   "保留 12 月 27 日增站通知。到期后复验脚本将 179 受影响记录退回待核，其他线路和街道仍需持续补核。",
+   "node verify-milestones.mjs",
+   "future179"
+  ]
+ }
+}

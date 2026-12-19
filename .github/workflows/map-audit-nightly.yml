@@ -1,9 +1,6 @@
 name: Nightly Corridor Map Audit
 
-# Full 82,902-point corridor audit, once a night. This is deliberately not a
-# pull_request/push job: PRs and main run the paid-down sampled audit
-# (games/bus-sim/tests/map-audit-sample.test.ts) plus the committed-report gate in
-# the bus-sim cell, so no PR ever waits for this and it never joins the shared gate.
+# Keep auditing the frozen Bus Sim application with its own original toolchain.
 # The nightly run re-measures every point and then enforces the same approved
 # thresholds against the *fresh* report (MAP_AUDIT_REPORT), not the committed one.
 on:
@@ -41,6 +38,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: c8c6e98edfdf76f77d1190b794e142753ec89829
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: "22"

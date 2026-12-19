@@ -1,40 +1,16 @@
 import assert from 'node:assert/strict'
-import {Confirmation,confirmationDuration} from '../dist/confirmation.js?v=2.7.0'
-
-const marks=new Confirmation(),blank=new Proxy({},{get(){throw Error('Drawing outside feedback lifetime')}})
-const lines=[],centres=[]
-let depth=0,flashes=0
-const c={
- save(){depth++},restore(){depth--},translate(x,y){centres.push([x,y])},rotate(){},scale(){},
- beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){flashes++},fillRect(){},
- createRadialGradient(){return {addColorStop(){}}},measureText(s){return {width:s.length*8}},
- strokeText(){},fillText(s,x,y){lines.push([s,y])},globalAlpha:1
-}
-const ev={head:false,v:{name:'Aster'},points:100,source:0}
-marks.draw(blank,0,0,1)
-marks.register(1,ev)
-marks.draw(c,300,200,1.08)
-assert.equal(depth,0)
-assert.equal(flashes,1)
-assert.deepEqual(lines.map(v=>v[0]),['+100'])
-assert.equal(new Set(lines.map(v=>v[1])).size,1)
-lines.length=0;centres.length=0
-marks.register(1.4,{...ev,head:true,points:125,v:{name:'Nova'}})
-marks.draw(c,300,200,1.62,true,115)
-assert.deepEqual(lines.map(v=>v[0].trim()),['+225'])
-assert.equal(flashes,1)
-assert.deepEqual(centres[0],[300,315])
-assert.equal(depth,0)
-assert.equal(confirmationDuration,5)
-marks.register(5.9,{points:50})
-marks.draw(c,300,200,6)
-assert.equal(lines.at(-1)[0],'+275')
-assert.equal(flashes,1)
-marks.register(10.899,{points:350})
-assert.equal(marks.total,625)
-marks.register(15.899,ev)
-assert.equal(marks.count,1)
-assert.equal(marks.total,100)
-marks.draw(blank,0,0,15.899+confirmationDuration)
-assert.equal(marks.total,0)
-console.log('Verified anonymous scoring, kill-only flash and five-second chain boundary.')
+import {Confirmation,contact,confirmationDuration} from '../dist/confirmation.js?v=2.9.0'
+let strokes=0,arcs=0,depth=0
+const c={globalAlpha:1,save(){depth++},restore(){depth--},translate(){},rotate(){},scale(){},
+ beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){strokes++},rect(){},arc(){arcs++},
+ bezierCurveTo(){},quadraticCurveTo(){},stroke(){},createLinearGradient(){return {addColorStop(){}}}}
+const fx=new Confirmation()
+fx.register(0,{points:200});fx.draw(c,0,0,.01);assert.equal(strokes,0)
+contact(c,0,0,.08,false);assert.equal(strokes,1);assert.equal(arcs,0)
+fx.register(1,{v:{name:'Nova'},head:true,source:5});assert(fx.head)
+for(const t of [1,1.15,1.3,1.5])fx.draw(c,0,0,t)
+assert.equal(arcs,4);assert.equal(depth,0)
+fx.draw(c,0,0,1+confirmationDuration+.001);assert.equal(arcs,4)
+fx.register(2,{v:true});assert(!fx.head&&fx.live(2.01))
+fx.reset();assert(!fx.live(2.1))
+console.log('Text-free contacts and distinct confirmations expire and reset cleanly')

@@ -1,0 +1,217 @@
+--- a/src/simulation.ts
++++ b/src/simulation.ts
+@@ -1,3 +1,4 @@
++import { Drivers } from './driver.ts'
+ import { Distribution, type RoboCab } from './distribution.ts'
+ import { Supply } from './supply.ts'
+ import { stationStep, type Landing } from './stationAccess.ts'
+@@ -69,6 +70,7 @@
+   dest: string
+ }
+ export type Car = Actor & {
++  onboard?: Person
+   operator: string
+   ev?: RoboCab
+   parking?: Maneuver
+@@ -314,6 +316,8 @@
+   t = 0
+   supply = new Supply()
+   fleet = new Distribution()
++  drivers = new Drivers()
++  positionCar(c: Car) { placeCar(c) }
+   hail(p?: Person) {
+     return this.fleet.hail(this, route, p)
+   }
+@@ -338,6 +342,7 @@
+   deliveries = 0
+   setTime(minute: number) {
+     this.fleet.cancel(this)
++    this.drivers.cancel(this)
+     this.minutes = mod(minute, 1440)
+     this.rooms.reset()
+     for (const p of this.people) if (p.farm === undefined && p !== this.trip.owner) this.startDay(p)
+@@ -524,12 +529,16 @@
+     }
+     this.connect(lots, profiles)
+     this.fleet.register(this)
++    this.drivers.init(this, route)
+     this.supply.step(this, 0)
+     this.spread(0)
+     this.spread(0)
+   }
+   connect(lots: Lot[], profiles?: Profile[]) {
+-    this.fleet.cancel(this)
++    if (this.lots!==lots) {
++      this.fleet.cancel(this)
++      this.drivers.cancel(this)
++    }
+     const previousJobs = this.jobs
+     if (this.trip.owner && !lots.includes(this.trip.owner.home!)) {
+       this.trip.release(this)
+@@ -717,7 +726,7 @@
+             ['mall', 'hotel', 'tower', 'twin', 'spire'].includes(p.work.kind) &&
+             dist(p.home, l) < 71 &&
+             !p.breakShop &&
+-            p !== this.trip.owner,
++            !p.cab && p !== this.trip.owner,
+         )
+         .sort((a, b) => dist(a.home!, l) - dist(b.home!, l))[0]
+       if (!p) continue
+@@ -775,10 +784,11 @@
+       routeDist,
+       (p) =>
+         p !== this.trip.owner &&
+-        (initial ? !profiles?.[p.id]?.job : added && !p.ride && !isSite(p.work!.kind) && !p.gate),
++        !p.cab && (initial ? !profiles?.[p.id]?.job : added && !p.ride && !isSite(p.work!.kind) && !p.gate),
+     )
+     for (const p of mainland) if (p.home && (changes.has(p) || hires.has(p))) this.startDay(p)
+     this.people = this.profiles.filter((p) => p.home)
++    this.drivers.assign(this)
+   }
+   startDay(p: Person) {
+     if (this.trip.owner === p) return
+@@ -868,6 +878,7 @@
+           !p.gate &&
+           !p.ride &&
+           !isSite(p.work!.kind) &&
++          !p.cab &&
+           p.home !== l &&
+           p !== this.trip.owner,
+       )
+@@ -1294,7 +1305,9 @@
+       // move past the stop check, particularly on an unobstructed A1 approach.
+       if (c.to === c.goal && last - c.run < 0.01) {
+         c.wait = manual ? 0 : 0.32 + this.r() * 0.48
+-        if (trip) c.goal = this.trip.goal(c)
++        const assigned = this.drivers.arrive(this, c)
++        if (assigned) c.wait = Math.max(c.wait, 1.4)
++        else if (trip) c.goal = this.trip.goal(c)
+         else if (c.ev) this.fleet.arrive(this, c)
+         else if (c.shuttle) {
+           if (!manual) c.wait = 4.6
+@@ -1335,7 +1348,7 @@
+         if (!manual || !this.steering) c.next = route(c)
+         const drop = (c.kind === 3 || c.kind === 10) && this.freight.find((d) => d.gate === c.goal)
+         c.dest =
+-          c.ev?.order || c.ev?.toPlug
++          assigned || c.ev?.order || c.ev?.toPlug
+             ? c.dest
+             : drop
+               ? plans[drop.lot.kind][0] + ' · 配送'
+@@ -1378,7 +1391,7 @@
+       c.speed = clamp(aim, c.speed - dt * (manual ? 7.6 : 4.4), c.speed + dt * (manual ? 3.72 : 2.32))
+       const oldRun = c.run
+       c.run += Math.max(0, Math.min(c.speed * dt, room, gap))
+-      if (!manual && !onExpress(c) && carLength(c.kind) <= 2.41 && c.kind !== 1) {
++      if (!manual && !this.drivers.book[c.id]?.order && !onExpress(c) && carLength(c.kind) <= 2.41 && c.kind !== 1) {
+         const g = garageAt(between(c.from, c.to))
+         if (
+           g &&
+@@ -1493,6 +1506,7 @@
+       this.rides.idle(this.t)
+       if (!this.locked) this.minutes = mod(this.minutes + dt * clockRate, 1440)
+       this.supply.step(this, dt)
++      this.drivers.dispatch(this, dt, route)
+       this.fleet.tick(this, dt, route)
+       this.grow(dt * this.supply.service)
+       this.rooms.shopTick(dt)
+@@ -1510,6 +1524,7 @@
+       }
+       for (const c of this.cars) {
+         this.drive(c, dt)
++        this.drivers.sync(this,c)
+         const order = c.ev?.order
+         if (order?.aboard) {
+           const p = order.p
+--- a/src/distribution.ts
++++ b/src/distribution.ts
+@@ -21,7 +21,7 @@
+       ? '星环智行 · 无人驾驶'
+       : c === w.trip.car && w.trip.owner
+         ? w.trip.owner.name
+-        : c.operator
++        : w.drivers.who(c)
+ export function vehicleTask(c: Car) {
+   const ev = c.ev
+   if (!ev) return c.action
+@@ -98,7 +98,7 @@
+       return
+     if (p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63) return
+     const drop = hub(p.goal)
+-    if (dist(p, drop) < 30 || drop.rotary || drop.fillet || !drop.drives.length) return
++    if (dist(p, drop) < (w.weather===2||w.weather===3?20:30) || drop.rotary || drop.fillet || !drop.drives.length) return
+     let nearest = 8,
+       start: Node | undefined
+     for (const n of nodes) {
+@@ -109,20 +109,23 @@
+         nearest = d
+       }
+     }
+-    if (start) return { pickup: start, drop }
++    if (start && start !== drop) return { pickup: start, drop }
+   }
+   hail(w: Simulation, replan: (v: Car) => Node, customer?: Person) {
+     const free = this.cabs.filter(
+       (c) => !c.parking && !c.ev!.order && !c.ev!.toPlug && c.ev!.soc > 32 && c.turn < 0 && c !== w.driver,
+     )
+     if (!free.length) return
+-    let best = customer ? 800 : 160,
++    const rain=w.weather===2||w.weather===3
++    let best = customer ? 800 : rain ? 190 : 160,
+       booking: { c: Car; p: Person; pickup: Node; drop: Node } | undefined
+     for (const p of customer ? [customer] : w.people) {
+       const stop = this.eligible(w, p)
+       if (!stop) continue
+       for (const c of free) {
+-        const d = dist(c.to.center, stop.pickup.center) + dist(c, c.to.center)
++        const length=dist(stop.pickup.center,stop.drop.center)
++        if(c.ev!.soc<17+length*0.025)continue
++        const d = dist(c.to.center, stop.pickup.center) + dist(c, c.to.center) + Math.min(28,100-c.ev!.soc)*0.25 - Math.min(18,length*0.14)
+         if (d < best) {
+           best = d
+           booking = { p, c, ...stop }
+@@ -200,7 +203,7 @@
+       }
+       if (c.parking?.phase === 'park') {
+         ev.toPlug = undefined
+-        ev.soc = Math.min(98, ev.soc + dt * 1.3 * w.supply.service)
++        ev.soc = Math.min(98, ev.soc + dt * 1.3 * (w.supply.chargeRate?.(ev.soc) ?? w.supply.service))
+         c.parking.rest = ev.soc < 98 ? 2 : 0
+       } else {
+         ev.soc = clamp(ev.soc - c.speed * dt * 0.012, 0, 100)
+@@ -217,7 +220,7 @@
+       w.supply.state.cells[ev.id] = ev.soc
+     }
+     if ((this.retry -= dt) <= 0) {
+-      this.retry = 3.7
++      this.retry = w.weather===2||w.weather===3 ? 2.1 : 3.7
+       this.hail(w, replan)
+     }
+   }
+--- a/src/motion.ts
++++ b/src/motion.ts
+@@ -77,9 +77,12 @@
+   }
+   k.box(0, 0.204, 0, L - 0.11, 0.166, w * 0.968, 0x243844)
+   const occupant = (x: number, y: number, z: number, h: number, side: number) => {
+-    const skin = [0xb5a58b, 0xceab8b, 0x916c5d, 0xaf9982][c.id % 4]
+-    const hair = c.id % 2 ? 0x1b2d37 : 0x3d393c
+-    k.ball(x, y - h * 0.26, z, 0.295, h * 0.54, 0.038, 0x38586a)
++    const rider = c.ev?.order?.aboard ? c.ev.order.p : c.onboard
++    const person = (side > 0) === (!!c.ev || c.kind === 1) ? rider : undefined
++    const index = person?.id ?? c.id
++    const skin = [0xb5a58b, 0xceab8b, 0x916c5d, 0xaf9982][index % 4]
++    const hair = index % 2 ? 0x1b2d37 : 0x3d393c
++    k.ball(x, y - h * 0.26, z, 0.295, h * 0.54, 0.038, person?.clothes ?? 0x38586a)
+     k.ball(x, y + h * 0.04, z, 0.171, h * 0.51, 0.041, skin)
+     k.ball(x - 0.021, y + h * 0.17, z + side * 0.007, 0.187, h * 0.35, 0.045, hair)
+     k.ball(x + 0.049, y + h * 0.042, z + side * 0.021, 0.021, 0.026, 0.011, ink)
+@@ -171,7 +174,7 @@
+     )
+     if (close && c.parking?.phase !== 'park') {
+       if (!c.ev) occupant(cx + 0.146, belt + ch * 0.49, -w * 0.457, ch, -1)
+-      else if (c.ev.order?.aboard) occupant(cx - 0.237, belt + ch * 0.49, w * 0.457, ch, 1)
++      if (c.onboard || c.ev?.order?.aboard) occupant(cx - 0.237, belt + ch * 0.49, w * 0.457, ch, 1)
+     }
+     if (t === 1) k.box(0, roof + 0.123, 0, 0.316, 0.155, 0.444, cream, 9)
+     if (sports) {

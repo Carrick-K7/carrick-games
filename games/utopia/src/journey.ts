@@ -47,7 +47,7 @@ export class AirportTrip {
     )
     if (!p?.home) return '东麓联排住宅暂时没有住户'
     const pool = w.cars.filter(
-      (c) => c !== w.driver && c.parking?.phase === 'park' && c.parking.space.garage === east,
+      (c) => !c.ev && c !== w.driver && c.parking?.phase === 'park' && c.parking.space.garage === east,
     )
     const c = pool.find((c) => c.id === 56) ?? pool[0]
     if (!c) return '东麓车场暂时没有停放的私家车，请稍后再试'
@@ -120,8 +120,8 @@ export class AirportTrip {
     const p = w.people.find((p) => p.id === a.id)
     if (!p?.home) return
     const car =
-      w.cars.find((c) => c.id === a.vehicle && c.parking?.space.garage === east) ??
-      w.cars.find((c) => c.parking?.space.garage === east)
+      w.cars.find((c) => !c.ev && c.id === a.vehicle && c.parking?.space.garage === east) ??
+      w.cars.find((c) => !c.ev && c.parking?.space.garage === east)
     const spot =
       spaces.find((s) => s.garage === bay && s.slot === a.slot && !w.parking.taken.has(s)) ??
       spaces.find((s) => s.garage === bay && !w.parking.taken.has(s))

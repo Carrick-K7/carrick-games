@@ -68,7 +68,7 @@ async function buildFiles(app, base, outDir) {
   for (const icon of manifest.icons) icon.src = base + icon.src.replace(/^\//, '');
   await writeFile(join(outDir, 'app.webmanifest'), serialize(manifest));
   const fallback = await readFile(join(ROOT, 'scripts/page-failure.js'), 'utf8');
-  for (const page of app.id === 'reality' ? ['index.html', 'singapore.html', 'bantian.html'] : ['index.html']) {
+  for (const page of app.id === 'reality' ? ['index.html', 'singapore.html', 'bantian.html', 'milestones.html'] : ['index.html']) {
     const path = join(outDir, page);
     let html = await readFile(path, 'utf8');
     if (!html.includes(`<title>${app.title}</title>`)) throw Error(`Unexpected title in ${app.id}/${page}`);

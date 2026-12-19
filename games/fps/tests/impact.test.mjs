@@ -1,8 +1,8 @@
-import {layers} from '../dist/sound.js?v=2.7.0'
+import {layers} from '../dist/sound.js?v=2.9.0'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.7.0'
-import {cues} from '../dist/cues.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.9.0'
+import {cues} from '../dist/cues.js?v=2.9.0'
 import {readFileSync} from 'node:fs'
 let state=9414
 Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
@@ -53,7 +53,7 @@ assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,3,9])
  const r=start();r.supply[0]=1;ticks(r,1,true)
  assert.equal(r.supply[0],0);assert.ok(!r.cycling)
  ticks(r,29);assert.ok(r.reload>0)
- ticks(r,150);assert.equal(r.supply[0],5)
+ ticks(r,Math.ceil(r.loadPlan.span*60));assert.equal(r.supply[0],5)
  assert.equal(events.filter(e=>e.type==='cycle').length,0)
 }
 for(const [type,surface] of [['crate','timber'],['container','metal'],['car','metal'],['block','stone'],['ground','dirt']]){

@@ -1,17 +1,18 @@
-import {support,sightName} from './attachments.js?v=2.7.0'
-import {badges} from './ui.js?v=2.7.0'
+import {support,sightName} from './attachments.js?v=2.9.0'
+import {badges} from './ui.js?v=2.9.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.7.0'
-import {spans,spanAt,overhang} from './elevation.js?v=2.7.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.7.0'
-import {Confirmation,sourceName,contact} from './confirmation.js?v=2.7.0'
-import {roomAt,deckAt} from './layout.js?v=2.7.0'
-import {clamp,zones,dist,clear} from './world.js?v=2.7.0';
+import {formats,stations,sideName} from './matches.js?v=2.9.0'
+import {spans,spanAt,overhang} from './elevation.js?v=2.9.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.9.0'
+import {Confirmation,sourceName,contact} from './confirmation.js?v=2.9.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.9.0'
+import {roomAt,deckAt} from './layout.js?v=2.9.0'
+import {clamp,zones,dist,clear} from './world.js?v=2.9.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -27,16 +28,104 @@ function circle(c,x,y,r,col,w=0){
 function tag(c,x,y,text,color,size=26,filled=true){
  c.save();c.translate(x,y);c.rotate(PI/4);fill(c,-size/2,-size/2,size,size,filled?color:dark);c.strokeStyle=color;c.lineWidth=1.7;c.strokeRect(-size/2,-size/2,size,size);c.restore();label(c,text,x,y+1,size*.8,filled?'#0b1720':white,'center','Barlow')
 }
+const pointColor=(q,r)=>q.owner==null||q.owner<0?gold:q.owner===r.team?blue:red
+function points(r){
+ return r.format===3?r.zones||formats[3].zones:r.format===1?[]:r.format===2?(r.station?[r.station]:stations):zones
+}
+function statusBar(c,r,x,alive){
+ for(const [i,q] of r.zones.entries()){
+  const u=x+(i-1)*40,col=pointColor(q,r)
+  const contested=q.contested||q.owner>=0&&q.challenger>=0
+  if(contested)circle(c,u,59,15.6,gold,1.25+Math.sin(r.time*6)*.6)
+  tag(c,u,59,q.id,col,15,q.owner>=0)
+  if(q.fill>0){
+   fill(c,u-13,76,26,2.5,'#223541')
+   fill(c,u-13,76,26*q.fill,2.5,q.challenger===r.team?blue:red)
+  }
+ }
+ if(!alive)return
+ const q=r.local
+ if(!q){
+  if(r.time<8){
+   fill(c,x-122,87,244,26,'#04151ebf')
+   label(c,'占领并守住据点   ·   目标 '+r.rules.cap+' 分',x,100,14)
+  }
+  return
+ }
+ const ours=q.owner===r.team,winning=q.challenger===r.team
+ const action=q.contested?'争夺中':ours?(q.fill>0?'稳固中':'已控制'):q.owner>=0?'降旗中':!winning&&q.fill>0?'夺回中':'占领中'
+ const fraction=q.contested?q.fill:ours||!winning&&q.owner<0?1-q.fill:q.fill
+ const message=q.id+'  '+q.label+'    '+action+(q.contested?'':!q.fill&&ours?'':'  '+Math.floor(100*clamp(fraction))+'%')
+ fill(c,x-127,86,254,33,'#041521de')
+ label(c,message,x,102,15,q.contested?gold:white)
+ fill(c,x-127,119,254,3,'#30444a')
+ fill(c,x-127,119,254*clamp(fraction),3,q.contested?gold:blue)
+}
+// North-up detail of the galleries. The tactical chart stays at harbour
+// scale while these insets use a common scale for the three buildings.
+function floorPlans(c,r,x,y,w,h){
+ const step=(h-44)/3,scale=Math.min((step-38)/27,(w-24)/29)
+ if(step<126||w<180)return
+ fill(c,x,y,w,h,'#10242eea')
+ label(c,'二层回廊',x+14,y+21,16,white,'left')
+ label(c,'金色为上行楼梯',x+w-13,y+21,12,gold,'right')
+ for(const [i,g] of galleries.entries()){
+  const q=r.zones[i],a=g.room,top=y+43+i*step,col=pointColor(q,r)
+  const player=galleryAt(r.p.x,r.p.z)===g
+  fill(c,x+12,top,w-24,1,'#c7e3ef3b')
+  tag(c,x+24,top+18,q.id,col,13,q.owner!==-1)
+  label(c,q.label,x+43,top+19,14,white,'left')
+  if(player)label(c,'当前位置',x+w-13,top+19,13,green,'right')
+  c.save()
+  c.translate(x+w/2,top+step/2+15)
+  c.scale(scale,scale)
+  fill(c,-a.w/2,-a.d/2,a.w,a.d,'#03111ad6')
+  c.lineWidth=.19;c.strokeStyle='#b5cbd2';c.strokeRect(-a.w/2,-a.d/2,a.w,a.d)
+  for(const b of g.landings)fill(c,b.x-a.x-b.w/2,b.z-a.z-b.d/2,b.w,b.d,'#8ca4ab')
+  for(const b of g.guards)fill(c,b.x-a.x-b.w/2,b.z-a.z-b.d/2,Math.max(b.w,.34),Math.max(b.d,.34),'#34494f')
+  for(const p of g.windows)fill(c,p.x-a.x-p.w/2,p.z-a.z-.23,p.w,.46,'#bdeaff')
+  for(const f of g.flights){
+   c.save();c.translate(f.x-a.x,f.z-a.z);c.rotate(g.cross?-f.s*PI/2:f.s<0?PI:0)
+   fill(c,-1.3,-3,2.6,6,gold)
+   for(const v of [-1.4,.25,1.9])for(const s of [-1,1])line(c,s*.88,v-.44,0,v+.44,'#49381d',.31)
+   c.restore()
+  }
+  for(const u of r.units)if(u.team===r.team&&u.hp>0&&galleryAt(u.x,u.z)===g&&u.y>=3.5&&u.i)circle(c,u.x-a.x,u.z-a.z,.52,green)
+  if(player){
+   const x0=r.p.x-a.x,z0=r.p.z-a.z
+   circle(c,x0,z0,1.03,'#071620');circle(c,x0,z0,.69,white)
+   line(c,x0,z0,x0+2.1*Math.sin(r.p.yaw),z0-2.1*Math.cos(r.p.yaw),white,.41)
+  }
+  c.restore()
+ }
+}
+function interiorMap(c,r,ox,oz,scale,full){
+ for(const g of galleries){
+  const active=r.p&&galleryAt(r.p.x,r.p.z)===g
+  if(!full&&!active&&dist(r.p,g.room)>62)continue
+  if(active&&!full)for(const b of g.landings){
+   fill(c,ox+(b.x-b.w/2)*scale,oz+(b.z-b.d/2)*scale,b.w*scale,b.d*scale,r.p.y>3.4?'#bedeee95':'#b5d6f52b')
+  }
+  for(const f of g.flights){
+   c.save();c.translate(ox+f.x*scale,oz+f.z*scale)
+   c.rotate(g.cross?-f.s*PI/2:f.s<0?PI:0)
+   const dim=Math.max(1.3,scale)
+   fill(c,-1.3*dim,-3*dim,2.6*dim,6*dim,'#ffc344a8')
+   for(const d of [-1,1])for(const k of [-1,1])line(c,k*dim,(d-.5)*dim,0,(d+.38)*dim,'#fff4ce',1.15)
+   c.restore()
+  }
+ }
+}
 export function chart(c,r,x,y,w,h,full=true){
- const p=r.p,scale=full?Math.min(w/(coast.x*2+10),h/(coast.z*2+14)):w/102,ox=x+w/2-(full?0:p.x)*scale,oz=y+h/2-(full?0:p.z)*scale;
+ const p=r.p,scale=full?Math.min(w/(coast.x*2+10),h/(coast.z*2+14)):w/(galleryAt(p.x,p.z)?43:102),ox=x+w/2-(full?0:p.x)*scale,oz=y+h/2-(full?0:p.z)*scale;
  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
  fill(c,x,y,w,h,'#081821cd');fill(c,ox-coast.x*scale,oz-coast.z*scale,2*coast.x*scale,2*coast.z*scale,'#314249c7');
- for(const a of tracks)for(const s of [-1,1])line(c,ox+(a+s)*scale,oz+96*scale,ox+(a+s)*scale,oz+198*scale,'#afc3c6aa',.9)
+ for(const a of tracks)for(const s of [-1,1])line(c,ox+(a+s)*scale,oz+96*scale,ox+(a+s)*scale,oz+coast.z*scale,'#afc3c6aa',.9)
  if(full){
-  for(const i of [-49,49])line(c,ox+i*scale,oz-195*scale,ox+i*scale,oz+195*scale,'#192e389c',6*scale)
+  for(const i of [-49,49])line(c,ox+i*scale,oz-(coast.z-3)*scale,ox+i*scale,oz+(coast.z-3)*scale,'#192e389c',6*scale)
   for(const i of [-85,94])line(c,ox-105*scale,oz+i*scale,ox+105*scale,oz+i*scale,'#192e389c',7*scale)
  }
- for(let j=-200;j<=200;j+=full?25:10){
+ for(let j=-250;j<=250;j+=full?25:10){
   line(c,x,oz+j*scale,x+w,oz+j*scale,'#a4ced81b');line(c,ox+j*scale,y,ox+j*scale,y+h,'#a4ced81b')
  }
  for(const b of r.boxes)if(!b.dead&&!b.y){
@@ -59,6 +148,14 @@ export function chart(c,r,x,y,w,h,full=true){
   }
   c.restore()
  }
+ interiorMap(c,r,ox,oz,scale,full)
+ if(full&&r.format===3){
+  formats[3].bases.forEach(([u,v],t)=>{
+   const bx=ox+u*scale,bz=oz+v*scale,color=r.team===t?blue:red
+   circle(c,bx,bz,5,color);circle(c,bx,bz,8,color,1.5)
+   label(c,t===r.team?'我方':'对方',bx,bz+20,13,color)
+  })
+ }
  if(full&&!r.format)for(let k=1;k<zones.length;k++){
   const a=zones[k-1],b=zones[k]
   c.setLineDash([5,5]);line(c,ox+a.x*scale,oz+a.z*scale,ox+b.x*scale,oz+b.z*scale,'#e7f2ff9e',1.85);c.setLineDash([])
@@ -67,15 +164,21 @@ export function chart(c,r,x,y,w,h,full=true){
   const hall=formats[1].zones[0]
   label(c,hall.label,ox+hall.x*scale,oz+hall.z*scale-21,14,white)
  }
- const marks=r.format===1?[]:r.format===2?(r.station?[r.station]:stations):zones
+ const marks=points(r)
  for(const [i,q] of marks.entries()){
   if(!r.format&&!full&&i!==r.phase)continue;
-  const col=r.format?gold:(i<r.phase?0:1)===r.team?blue:red;
+  const col=r.format===3?pointColor(q,r):r.format?gold:(i<r.phase?0:1)===r.team?blue:red;
   const tx=ox+q.x*scale,tz=oz+q.z*scale;
-  circle(c,tx,tz,q.r*scale,col+'33');circle(c,tx,tz,q.r*scale,col,1.2);tag(c,full?tx:clamp(tx,x+14,x+w-14),full?tz:clamp(tz,y+14,y+h-14),q.id,col,full?20:14);
+  circle(c,tx,tz,q.r*scale,col+'33');circle(c,tx,tz,q.r*scale,q.contested?gold:col,q.contested?2.6:1.2)
+  const local=!full&&r.format===3,ratio=local?Math.max(1,Math.abs(tx-x-w/2)/(w/2-14),Math.abs(tz-y-h/2)/(h/2-14)):1
+  const cx=x+w/2+(tx-x-w/2)/ratio,cz=y+h/2+(tz-y-h/2)/ratio
+  if(!local||dist(p,q)>q.r)tag(c,full?tx:clamp(cx,x+14,x+w-14),full?tz:clamp(cz,y+14,y+h-14),q.id,col,full?20:14,q.owner!==-1)
   if(full){
-   const left=r.format===2?q.id==='A':q.x>2
-   label(c,q.label,tx+(left?-23:23),tz+1,14,white,left?'right':'left')
+   const left=r.format===2?q.id==='A':r.format===3?q.x<0:q.x>2
+   if(r.format===3&&q.id==='B'){
+    line(c,tx+10,tz-10,tx+21,tz-25,col,1.3)
+    label(c,q.label,tx+25,tz-27,14,white,'left')
+   }else label(c,q.label,tx+(left?-23:23),tz+1,14,white,left?'right':'left')
   }
  }
  if(r.vehicle?.hp>0&&!p.ride){const X=ox+r.vehicle.x*scale,Z=oz+r.vehicle.z*scale;fill(c,X-3,Z-5,7,10,'#e2e9be')}
@@ -218,12 +321,16 @@ export class Interface{
  event(k,e,r){
   const t=r.time;
   if(k==='death')this.confirmation.reset()
-  if(k==='score'&&r.p.hp>0)this.confirmation.register(t,e)
   if(k==='kill'){
    if(e.a===r.p&&e.v!==r.p&&r.p.hp>0)this.confirmation.register(t,e)
    this.killfeed.unshift({t,v:e.v,a:e.a,head:e.head,source:e.source});this.killfeed.length=Math.min(4,this.killfeed.length)
   }else if(k==='hit'){
-   this.hitDuration=e.head?.214:.155;this.hit=e.kill?0:t+this.hitDuration;this.precise=e.head
+   this.hitDuration=e.head?.218:.185;this.hit=e.kill?0:t+this.hitDuration;this.precise=e.head
+  }else if(k==='control'){
+   this.msg.push({t:t+2.65,txt:e.id+'  '+e.label+'  ·  '+(e.neutral?'已转为中立':e.team===r.team?'我方占领':'对方占领')})
+   if(this.msg.length>2)this.msg.shift()
+  }else if(k==='vehicleHit'){
+   this.msg.push({t:t+1.35,txt:e.destroyed?'装甲车已摧毁':'装甲受损'})
   }else if(k==='hurt')this.arc.push({t:t+1,angle:Math.atan2(e.a.x-r.p.x,r.p.z-e.a.z)});
   else if(k==='zone'||k==='respawn'){
    if(k==='respawn')this.confirmation.reset()
@@ -242,6 +349,7 @@ export class Interface{
   const hud=(...args)=>label(c,...args);
   let fog=c.createRadialGradient(x,y,Math.min(w,h)*.27,x,y,Math.hypot(x,y));
   fog.addColorStop(0,'#03132100');fog.addColorStop(.75,'#03121e0b');fog.addColorStop(1,'#01091361');c.fillStyle=fog;c.fillRect(0,0,w,h);
+  if(!alive&&r.downBody&&!r.ready)return
   if(alive)drawSight(c,x,y,w,h,r)
   if(alive){
    // Nearest visible marker wins when silhouettes overlap in a scope.
@@ -262,8 +370,8 @@ export class Interface{
     c.lineWidth=1.8;c.beginPath();c.moveTo(px-len,labelY-4);c.lineTo(px,labelY+1);c.lineTo(px+len,labelY-4);c.strokeStyle='#0b2323';c.lineWidth=4.4;c.stroke();c.strokeStyle=green;c.lineWidth=2.7;c.stroke();
     if(!compact&&d<14&&r.ads<.5)hud(a.name,px,py-16,13,green)
    }
-   let lastObjective
-   for(const target of (r.format===1?[]:r.format===2?(r.station?[r.station]:stations):[q])){
+   const objectiveLabels=[]
+   for(const target of (r.format?points(r):[q])){
    const q=target
    let d=dist(p,q),[u,v,on]=view.project(q.x,4.6+deckAt(q.x,q.z),q.z);
    let px=u/scale,py=v/scale;
@@ -274,10 +382,15 @@ export class Interface{
     }
     px=clamp(px,47,w-47);py=clamp(py,153,h-165);
     if(Math.abs(px-x)<68&&py>y-102&&py<y+104)py=y-105
-    if(lastObjective&&Math.abs(px-lastObjective.px)<54&&Math.abs(py-lastObjective.py)<65)py=py+72<h-122?py+72:py-72
-    lastObjective={px,py}
+    for(const offset of [0,69,-69,138,-138]){
+     if(py+offset>105&&py+offset<h-88&&!objectiveLabels.some(m=>Math.abs(px-m.px)<54&&Math.abs(py+offset-m.py)<64)){
+      py+=offset;break
+     }
+    }
+    objectiveLabels.push({px,py})
     c.globalAlpha=.91*clamp(1-r.ads*1.55);
-    tag(c,px,py,q.id,r.format?gold:r.team?blue:red,25);
+    if(q.contested)circle(c,px,py,19,gold,1.6)
+    tag(c,px,py,q.id,r.format===3?pointColor(q,r):r.format?gold:r.team?blue:red,r.format===3?21:25,q.owner!==-1);
     hud(Math.round(d)+' m',px,py+32,14);c.globalAlpha=1
    }
    }
@@ -286,7 +399,7 @@ export class Interface{
     circle(c,x,y,13,green,1.3);
     hud(Math.abs(r.vehicle.v*3.6).toFixed()+' km/h',x-123,y+68,17,green)
    }
-   if(t<this.hit&&t-this.confirmation.killAt>.15)contact(c,x,y,1-(this.hit-t)/this.hitDuration,this.precise)
+   if(t<this.hit&&t-this.confirmation.killAt>.205)contact(c,x,y,1-(this.hit-t)/this.hitDuration,this.precise)
    if(p.ride||r.ads<.32&&!r.cycling&&r.vehicle.hp>0&&dist(r.vehicle,p)<5.6){
     let str=p.ride?'V   离开装甲车':'V   驾驶装甲车';
     if(this.touch)str=p.ride?'点按载具键下车':'点按载具键上车';
@@ -300,10 +413,7 @@ export class Interface{
    const hurt=Math.max(clamp((38-p.hp)/38)*.72,clamp(1-(t-p.lastDamage)*2.3));
    if(hurt>0){let vignette=c.createRadialGradient(x,y,Math.min(w,h)*.2,x,y,Math.hypot(x,y));vignette.addColorStop(0,'#51050700');vignette.addColorStop(1,'rgba(174,22,4,'+hurt+')');c.fillStyle=vignette;c.fillRect(0,0,w,h)}
   }
-  const targetOffset=clamp(h*.208,65,205)
-  const nearCar=p.ride||r.ads<.32&&!r.cycling&&r.vehicle.hp>0&&dist(r.vehicle,p)<5.6
-  const offset=nearCar&&Math.abs(y+targetOffset-(h-132))<36?Math.max(53,h-172-y):targetOffset
-  if(p.hp>0)this.confirmation.draw(c,x,y,t,this.touch||w<800,offset)
+  if(alive)this.confirmation.draw(c,x,y,t)
   // Sector status and local bearings
   const attackColor=r.team?red:blue,defColor=r.team?blue:red;
   const width=Math.min(454,w*(this.touch?.56:.72))
@@ -328,11 +438,12 @@ export class Interface{
    }
    hud(r.scores[r.team],x-slot,35,27,blue,'center','Barlow')
    hud(r.scores[1-r.team],x+slot,35,27,red,'center','Barlow')
-   hud(signal?'我方  '+r.living[r.team]+' 人':'我方',x-slot,59,13,white)
-   hud(signal?'对方  '+r.living[1-r.team]+' 人':'对方',x+slot,59,13,white)
+   hud(signal?'我方  '+r.living[r.team]+' 人':r.format===3?'我方  +'+r.held[r.team]:'我方',x-slot,59,13,white)
+   hud(signal?'对方  '+r.living[1-r.team]+' 人':r.format===3?'对方  +'+r.held[1-r.team]:'对方',x+slot,59,13,white)
    if(r.pauseLeft)hud((r.set===6?'换边  ':'下一回合  ')+Math.ceil(r.pauseLeft)+' s',x,35,17,gold)
    else hud(time(r.left),x,34,25,r.sent||r.left<16?gold:white,'center','Barlow')
-   hud(signal?'第 '+r.set+' 回合  ·  '+sideName(r):'团队竞技  ·  60 分',x,60,14)
+   if(r.format===3)statusBar(c,r,x,alive)
+   else hud(signal?'第 '+r.set+' 回合  ·  '+sideName(r):'团队竞技  ·  60 分',x,60,14)
    if(signal){
     if(r.pauseLeft){
      const [result,reason]=r.lastSet.split('  ·  '),ink=result==='回合胜利'?'#ffebbc':'#ede6df'
@@ -378,11 +489,12 @@ export class Interface{
   if(alive&&!this.touch)chart(c,r,side,base-mini,mini,mini,false);
   if(alive&&!this.touch){
    const room=roomAt(p.x,p.z)
-   const local=room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]:overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
+   const floor=galleries[room],storey=floor?(flightAt(floor,p.x,p.z)?' · 楼梯':p.y>=upperLevel-.25?' · 2F':' · 1F'):''
+   const local=room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
    const head=base-mini-32
    fill(c,side,head,mini,32,'#071a26e3')
    fill(c,side,head,3,32,gold)
-   hud(local,side+13,head+16,14,white,'left')
+   hud(local,side+10,head+16,mini<150?12:14,white,'left')
    c.strokeStyle='#c6d6dc87';c.lineWidth=1;c.strokeRect(side+mini-28.5,head+7.5,19,17)
    hud('M',side+mini-19,head+16,13,white)
   }
@@ -397,8 +509,12 @@ export class Interface{
   const hx=w-side,hy=this.touch?(w<735?258:143):base,ts=this.touch?.79:1;
   c.save();c.translate(hx,hy);c.scale(ts,ts);
   if(!this.touch&&!p.ride){
+   if(!r.format){
+    fill(c,-305,-157,61,29,r.launcher?gold:'#071926cb')
+    hud('5  RPG',-275,-142,13,r.launcher?'#0e1c26':r.rounds?white:gray)
+   }
    for(let i=0;i<4;i++){
-    const active=r.number===i+1,xx=-242+i*61
+    const active=!r.launcher&&r.number===i+1,xx=-242+i*61
     fill(c,xx,-157,59,29,active?'#ffcb52f2':'#071926cb')
     const tint=active?'#0e1c26':'#d7e2e8'
     hud(String(i+1),xx+9,-142,14,tint,'center','Barlow')
@@ -413,16 +529,25 @@ export class Interface{
   const status=support(r)>.9?'脚架展开':r.gun.mask?sightName(r.gun)+(r.gun.laser?(r.laserOn?' · L 开':' · L 关'):''):r.gun.type
   hud(p.ride?'车载炮':status,-16,-108,14,r.laserOn?green:'#d2e0e6','right')
   line(c,-222,-92,-15,-92,'#b8ddfc60')
-  if(r.gun.melee){
+  if(r.launcher){
+   const waiting=r.rpgReady-t
+   hud(String(r.rounds).padStart(2,'0'),-222,-59,46,r.rounds?white:gold,'left','Barlow')
+   hud(!r.rounds?'已用尽':waiting>0?'装填 '+waiting.toFixed(1)+' s':'火箭弹',-159,-57,14,gold,'left')
+  }else if(r.gun.melee){
    itemGlyph(c,r.activeKit,-225,-77,.37,white)
    hud(this.touch?'检视':'F 检视',-131,-58,13,'#cedde6','left')
   }else{
   const supply=r.supply[r.mag],low=supply<=r.gun.mag*.22
   hud(String(supply).padStart(2,'0'),-223,-59,51,low?gold:white,'left','Barlow')
   const offset=supply>=100?-142:-161
+  if(r.canSelectFire)hud((this.touch?'':'B  ')+(r.isSingle?'单发':'连发'),offset,-78,12,r.isSingle?gold:'#c5d4db','left')
   hud('/ '+(p.ride?'∞':r.reserve[r.mag]),offset,-52,23,'#c5d4db','left','Barlow')
   }
-  if(p.ride)hud('装甲',-16,-54,17,blue,'right')
+  if(p.ride){
+   const warning=r.units.some(a=>a.tracking>.34&&a.hp>0)
+   hud(warning?'RPG 瞄准中':'装甲',-16,-54,17,warning?red:blue,'right')
+  }
+  else if(r.launcher)hud(this.touch?'收起':'5 收起',-16,-54,14,gray,'right')
   else{
    c.strokeStyle='#c6d6dc90';c.strokeRect(-75,-66,22,22)
    hud('G',-64,-54,14,white)
@@ -452,7 +577,7 @@ export class Interface{
   if(!cfg.fps&&!r.replaying&&!this.touch&&t<4.5&&r.ads<.2&&w>910){
    c.globalAlpha=clamp(4.5-t);fill(c,26,54,219,93,'#04141cbb');fill(c,26,54,3,93,gold)
    hud('WASD  移动     Shift  冲刺',39,75,14,white,'left')
-   hud('C  切换蹲姿 / 滑铲   Z  趴下',39,100,14,white,'left')
+   hud('C  蹲 / 滑铲     Z / X  卧倒',39,100,14,white,'left')
    hud('Q / E  侧头      H  操作',39,125,14,white,'left');c.globalAlpha=1
   }
   if(!alive){
@@ -469,20 +594,25 @@ export class Interface{
   if(this.map){
    let height=Math.min(h*.84,w*1.51),width=height*.59
    fill(c,0,0,w,h,'#00101ada')
-   chart(c,r,x-width/2,y-height*.5,width,height,true)
-   hud('东岬港   /   216 × 396 m   /   M  关闭地图',x,h-24,17)
+   const plans=r.format===3&&height>430&&w>width+315
+   const column=plans?Math.min(286,w-width-72):0,left=x-(width+column+(plans?16:0))/2
+   chart(c,r,left,y-height*.5,width,height,true)
+   if(plans)floorPlans(c,r,left+width+16,y-height*.5,column,height)
+   hud('东岬港   /   '+coast.x*2+' × '+coast.z*2+' m   /   M  关闭地图',x,h-24,17)
   }
   if(this.scores){
    fill(c,0,0,w,h,'#06141def');const sw=Math.min(1080,w*.92),row=Math.min(33,h/21.5);
    for(let i=0;i<2;i++){
     const lx=x-sw/2+sw*i/2,rx=lx+sw*.47;
     hud(i?'敌军':'我军',lx,h*.09,23,i?red:blue,'left');
-    for(const [str,off] of [['得分',.64],['击杀',.78],['阵亡',.92]])hud(str,lx+(rx-lx)*off,h*.09,15);
-    r.units.filter(a=>(a.team===r.team?0:1)===i).sort((a,b)=>b.points-a.points).forEach((a,k)=>{
+    if(r.format===3)hud('占领',lx+(rx-lx)*.5,h*.09,15)
+    for(const [str,off] of [['击杀',.64],['助攻',.78],['阵亡',.92]])hud(str,lx+(rx-lx)*off,h*.09,15);
+    r.units.filter(a=>(a.team===r.team?0:1)===i).sort((a,b)=>(r.format===3?b.captures-a.captures:0)||b.kills-a.kills||b.assists-a.assists||a.deaths-b.deaths).forEach((a,k)=>{
      const y0=h*.157+k*row,col=a.i?white:gold;
      fill(c,lx,y0-row*.46,rx-lx,row*.92,a.i?'#edf8ff0a':'#ff934728');
      hud(a.name,lx+11,y0,15,col,'left');
-     [a.points,a.kills,a.deaths].forEach((n,j)=>hud(''+n,lx+(rx-lx)*(.64+.14*j),y0,16,col,'center','Barlow'))
+     if(r.format===3)hud(a.captures,lx+(rx-lx)*.5,y0,16,col,'center','Barlow')
+     ;[a.kills,a.assists,a.deaths].forEach((n,j)=>hud(''+n,lx+(rx-lx)*(.64+.14*j),y0,16,col,'center','Barlow'))
     })
    }
   }

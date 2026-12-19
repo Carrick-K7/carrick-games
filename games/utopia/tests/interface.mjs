@@ -248,7 +248,12 @@ btn('files')
 btn('save')
 const done = last.growth.progress
 if (!ui.panel) btn('files')
-btn('empty')
+assert.equal(document.querySelector('[data-do="empty"]'), null)
+assert.equal(document.querySelector('[data-do="demo"]'), null)
+assert.ok(document.querySelector('[data-do="menu"]'))
+ui.panel = ''
+g.load({ ...g.state(), buildings: [], profiles: undefined })
+
 assert.equal(g.world.lots.length, 0)
 btn('files')
 btn('restore')
@@ -478,6 +483,205 @@ for (const time of [450, 1080]) {
   assert.ok(document.getElementById('cbdJobs').textContent.includes('人就业'))
   btn('riverstop-4')
   assert.equal(c.goal.z, -16)
+  assert.ok(!document.getElementById('fixedTitle').hidden)
+  assert.ok(document.getElementById('fixedTitle').textContent.includes('扶梯出站'))
+  c.update(0, g.world, true)
+  const target = c.screen(17, 14.75, -11)
+  g.click(target.x, target.y)
+  assert.equal(c.stationHit, 4)
+  assert.equal(ui.fixedName, '中环站')
 }
 console.log('PASS all six walks, morning and evening commutes, dashboard and Central Station')
+clearTimeout(ui.toast)
+
+// Switch the selected address without replacing it or editing its orientation.
+btn('home')
+const terraced = g.world.lots.find((l) => l.kind === 'flats' && !l.growth)
+const oldRot = terraced.turn
+g.follow(terraced)
+const exterior = { ...c.goal }
+btn('cutOpen')
+assert.equal(g.section.lot, terraced)
+assert.ok(document.getElementById('ui').classList.contains('cutMode'))
+btn('cutUnit-1')
+btn('cutFloor-1')
+btn('cutRight')
+assert.equal(g.section.turn, 1)
+assert.equal(terraced.turn, oldRot)
+btn('cutLow')
+btn('cutPlan')
+assert.ok(g.section.plan && g.section.low)
+btn('cutPlus')
+assert.ok(g.section.zoom > 1)
+btn('cutReset')
+assert.equal(g.section.zoom, 1)
+btn('cutPause')
+assert.equal(g.world.speed, 0)
+btn('cutPause')
+assert.ok(g.world.speed)
+const startLight = g.world.rooms.light(terraced, 1, g.world.minutes)
+btn('cutLight')
+assert.notEqual(g.world.rooms.light(terraced, 1, g.world.minutes), startLight)
+btn('cutWalk')
+assert.ok(!g.section && c.street.upstairs && c.street.unit === 1)
+assert.equal(c.street.building, terraced)
+btn('cutOpen')
+assert.equal(g.section.floor, 1)
+assert.equal(g.section.unit, 1)
+assert.equal(g.world.rooms.player, null)
+key('PageDown')
+assert.equal(g.section.floor, 0)
+key('KeyI')
+assert.equal(g.selected, terraced)
+assert.equal(g.section, undefined)
+assert.deepEqual(c.goal, exterior)
+const officeLot = g.world.lots.find((l) => l.kind === 'tower' && !l.growth)
+g.follow(officeLot)
+key('KeyI')
+assert.ok(document.getElementById('cutPanel').textContent.includes('示意'))
+btn('cutFloor-2')
+assert.equal(g.section.floor, 2)
+assert.ok(!document.querySelector('[data-do="cutWalk"]'))
+key('Escape')
+assert.ok(!g.section)
+assert.equal(g.selected, officeLot)
+btn('explore')
+btn('cutSample')
+assert.equal(g.section.lot.id, 19)
+btn('cutBack')
+assert.ok(!g.section)
+g.follow(g.world.lots.find((l) => l.kind === 'park'))
+assert.ok(!document.querySelector('[data-do="cutOpen"]'))
+console.log('PASS cutaway selection, unit B, both storeys, time, lights, walk, plan and return')
+clearTimeout(ui.toast)
+
+// Walk from the train to the street by both routes and come back on the lift.
+for (const choice of [0, 1]) {
+  btn('explore')
+  btn('stationWalk-' + (8 + choice))
+  const v = c.street
+  assert.ok(v?.guide?.out)
+  const run = () => {
+    let frames = 0
+    while (v.guide?.route.length && frames < 1500) {
+      g.world.t += 0.05
+      v.step(0.05, new Set())
+      frames++
+    }
+    assert.ok(frames < 1500 && frames > 35)
+    ui.tick(true)
+  }
+  run()
+  assert.ok(!v.guide && v.y < 1.3 && v.stationDoor)
+  assert.ok(canWalk(v, g.world, c.blocks))
+  if (choice === 1) {
+    btn('enter')
+    assert.ok(v.guide && !v.guide.out)
+    run()
+    assert.ok(v.y > 12 && v.guide.route.length === 0)
+    btn('liftExit')
+    assert.ok(v.guide.out)
+    run()
+    assert.ok(!v.guide)
+  }
+  btn('exitView')
+}
+console.log('PASS Central Station escalator exit, lift exit and re-entry')
+clearTimeout(ui.toast)
+
+g.load((await src('save')).fresh())
+g.display.kit = () => kit()
+const navigateBoard = (cmd) => {
+  const el = document.querySelector('#cityBoard [data-nav="' + cmd + '"]')
+  assert.ok(el, 'Missing board button ' + cmd + ' in tab ' + ui.board.tab)
+  el.click()
+}
+btn('board')
+assert.equal(ui.board.open, true)
+assert.equal(document.querySelectorAll('#cityBoard .bMetric').length, 5)
+navigateBoard('sky4')
+assert.equal(g.world.weather, 3)
+assert.equal(g.world.supply.state.random, false)
+navigateBoard('sky0')
+assert.equal(g.world.supply.state.random, true)
+for (const tab of [1, 2, 3, 4, 5, 6, 7]) {
+  navigateBoard('tab' + tab)
+  assert.equal(ui.board.tab, tab)
+  if (tab < 6) assert.ok(document.querySelectorAll('#cityBoard button.bRow').length >= 7)
+  if (tab === 1) {
+    navigateBoard('group驾驶员')
+    assert.equal(document.querySelector('#bCount').textContent, '184 / 184 条')
+    navigateBoard('group')
+    navigateBoard('next')
+    assert.equal(ui.board.page, 1)
+    const person = g.world.people[201]
+    const input = document.querySelector('#bFind')
+    input.value = person.name
+    input.oninput()
+    navigateBoard('p' + person.id)
+    assert.equal(g.selected, person)
+    btn('board')
+  }
+  if (tab === 2) {
+    navigateBoard('b13')
+    assert.equal(g.selected.id, 13)
+    btn('board')
+  }
+  if (tab === 3) {
+    navigateBoard('group无人驾驶')
+    assert.equal(document.querySelectorAll('#cityBoard button.bRow').length, 12)
+    const cab = g.world.fleet.cabs[0]
+    navigateBoard('c' + cab.id)
+    assert.equal(g.selected, cab)
+    ui.tick(true)
+    assert.ok(document.getElementById('operator').textContent.includes('无人驾驶'))
+    assert.ok(!document.querySelector('[data-do="drive"]'))
+    btn('board')
+  }
+  if (tab === 5) {
+    navigateBoard('r0')
+    c.update(0, g.world, true)
+    ui.tick(true)
+    assert.equal(c.activity.mode, 'robot')
+    assert.ok(Math.abs(c.now.x - 463.4) < 2)
+    btn('exitView')
+    btn('board')
+  }
+  if (tab === 6) {
+    navigateBoard('load0')
+    assert.equal(g.world.supply.rate, 0)
+    navigateBoard('load3')
+    assert.equal(g.world.supply.rate, 1)
+  }
+}
+navigateBoard('site0')
+assert(!ui.board.open && c.goal.x === 394 && c.goal.z === -359)
+for (const mode of ['coaster', 'swing', 'wheel', 'ship', 'dive', 'surf', 'ski']) {
+  btn('board')
+  navigateBoard('tab7')
+  navigateBoard('play-' + mode)
+  c.update(0, g.world, true)
+  g.frame(0.03)
+  assert.equal(c.activity.mode, mode)
+  assert.ok(Number.isFinite(c.cam.position.y))
+  assert.equal(c.cam.position.y < -1, mode === 'dive')
+  if (mode === 'dive') assert(g.reef.root.visible)
+  btn('exitView')
+  g.frame(0.03)
+  assert.equal(c.activity, null)
+  if (g.reef) assert(!g.reef.root.visible)
+}
+btn('time')
+btn('weather-2')
+assert.equal(g.world.supply.state.random, false)
+btn('autoWeather')
+assert.equal(g.world.supply.state.random, true)
+key('Escape')
+key('KeyM')
+assert.equal(ui.board.open, true)
+key('Escape')
+assert.equal(ui.board.open, false)
+console.log(
+  'PASS full Board navigation including 5 registers, map targets, charging, energy control, robots, 7 attractions, shortcuts and weather',
+)
 clearTimeout(ui.toast)

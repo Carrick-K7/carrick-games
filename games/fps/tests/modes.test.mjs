@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {formats,stations,checkMatch,chooseLane} from '../dist/matches.js?v=2.7.0'
-import {deckAt} from '../dist/layout.js?v=2.7.0'
-import {Tape} from '../dist/tape.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {formats,stations,checkMatch,chooseLane} from '../dist/matches.js?v=2.9.0'
+import {deckAt} from '../dist/layout.js?v=2.9.0'
+import {Tape} from '../dist/tape.js?v=2.9.0'
 const game=(format,team=0,seed=46)=>new Round({format,team,seed,kit:5,sidearm:9})
-for(const [i,count]of [32,16,10].entries()){
+for(const [i,count]of [32,16,10,32].entries()){
  const r=game(i)
  assert.equal(r.units.length,count)
  assert.ok(r.units.every(u=>Number.isFinite(u.x+u.y+u.z)))
@@ -80,7 +80,7 @@ for(const format of [1,2]){
 {
  const r=game(2);r.time=22;r.damage(r.p,r.units[6],150)
  assert.equal(r.watchingAlly,null)
- r.time+=.9
+ r.time+=.9;assert.equal(r.watchingAlly,null);r.update(.2)
  const a=r.watchingAlly
  assert(a.i>0&&a.hp>0&&a.team===r.team)
  r.followAlly(-1);assert.notEqual(r.watchingAlly,a)

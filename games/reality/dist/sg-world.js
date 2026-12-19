@@ -1,3 +1,8 @@
+import {arcMask,arcWalk} from './sg-arc.js'
+import {prepareArc,drawArc} from './sg-arc-art.js'
+import {kerb} from './sg-kerbs.js'
+import {prepareKerbs,shelter,fuLuShou} from './sg-kerb-art.js'
+import {prepareBL,replaceBLWall,boonHall} from './sg-boon-hall.js'
 import {prepareWoodlands,drawWoodlands} from './sg-woodlands.js'
 import {prepareExits,exitTile,advanceSign,badge} from './sg-exits.js'
 import {prepareFlow,stepTraffic,signalPhase} from './sg-flow.js'
@@ -9,14 +14,14 @@ import {prepareLocals,drawLocal} from './sg-locals.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
 import {prepareStreets,streetFacade} from './sg-streets.js'
 import {drawSGVehicle} from './sg-fleet.js'
-import {xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock} from './sg-net.js'
+import {jwStops,jwCurb,xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock} from './sg-net.js'
 import {model,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
 import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software} from './render.js'
 import {initPaint,nightWindows,trees,palms,mats,rect,txt,label,facades} from './paint.js'
 import {campusMasks,nus,ntu,sentosa} from './sg-campus.js'
 import {changi,marina,marinaMasks} from './sg-marina.js'
 const {sqrt,hypot,abs,max,min,floor,round}=Math
-export const masks=[...campusMasks,...universityMasks,...marinaMasks,[103.9897474,1.360219,23],[103.9893342,1.3591688,14]]
+export const masks=[arcMask,...campusMasks,...universityMasks,...marinaMasks,[103.9897474,1.360219,23],[103.9893342,1.3591688,14]]
 const art={},interchangeText=new Map(),icons=[],signs=[],signals=[],visibleLights=[],packed=new Map()
 let tick=0,water,busStop
 const asphalt=0x575e65,sand=0xe7d7ac,silver=0xb5c0c4
@@ -101,9 +106,25 @@ function turf(){
  })
 }
 export function createWorld(){
- initPaint(true);nightWindows();prepareCore();prepareUniversity();prepareMetro();prepareHub();prepareWoodlands();prepareLocals();prepareStreets();prepareRoad();prepareExits()
+ initPaint(true);nightWindows();prepareBL();prepareCore();prepareUniversity();prepareArc();prepareMetro();prepareHub();prepareWoodlands();prepareLocals();prepareStreets();prepareRoad();prepareExits();prepareKerbs(db)
  art.contact=surface(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#09262077');q.addColorStop(.47,'#122f2259');q.addColorStop(1,'#09302300');rect(g,q,0,0,64,64)},4)
  art.sea=seaTex();art.gr=greenRoof()
+ art.jw=new Map(jwStops.map(id=>{
+  const exit=id==='22521'?'A':id==='22529'?'B':null
+  const sign=surface(512,128,g=>{
+   rect(g,'#102f3a',0,0,512,128)
+   rect(g,exit?'#147657':'#197785',0,0,512,45)
+   txt(g,'JURONG WEST ST 63',193,22,26,'#ffffff',350)
+   rect(g,'#fff',399,6,103,33);txt(g,id,450,22,23,'#174d46',91)
+   if(exit){
+    rect(g,'#167451',9,56,110,62)
+    txt(g,'EW28',64,87,35,'#fff',99)
+    txt(g,'Pioneer',243,86,40,'#fff',213)
+    rect(g,'#fac939',372,56,129,62);txt(g,'EXIT '+exit,437,88,33,'#211f1c',118)
+   }else txt(g,db.stops[id][2],256,84,45,'#ffffff',465)
+  },2)
+  return [id,sign]
+ }))
  art.bus=label('SINGAPORE   •   BUS STOP','#1e413b','#f3fff0',8,'',2)
  art.stop=label('BUS','#236862','#ffffff',1,'SG',2)
  art.info=surface(128,128,g=>{
@@ -185,7 +206,7 @@ function ground(o,near){
     const n=Math.floor(A/(kind===1?94:kind===2?250:2600)+rand())
     for(let i=0;i<n&&count<180;i++){
      const r=rand(),s=rand()*(1-r),x=a[u]*r+a[v]*s+a[w]*(1-r-s),z=a[u+1]*r+a[v+1]*s+a[w+1]*(1-r-s)
-     if(kind===2&&inBlock(x,z))continue
+     if(kind===2&&inBlock(x,z)||arcWalk(x,z))continue
      const p=nearRoad(x,z,1)
      if(p&&p.d<p.w[1]*.05+1.7)continue
      tree(x,z,6+rand()*8,floor(rand()*100));count++
@@ -204,10 +225,12 @@ function ground(o,near){
 }
 function interchange(b,near,labels){
  const [name,wallRings,columns,lights]=b.passage
+ const bl=name==='Boon Lay Int'
  const a=b[3],triangles=b[4]
  tri(a,triangles,6.16,0x93928c)
  if(!near)return
  tri(a,triangles,.011,0xe7e1d4,mats.pave,4.2)
+ if(bl)boonHall()
  for(const [x,z]of lights){
   box(x,6,z,2.56,.21,.46,0x827e76,true)
   plane(x,5.879,z,2.44,.36,0xfff9d9,LIT)
@@ -222,6 +245,7 @@ function interchange(b,near,labels){
    const dx=a[i]-a[i-2],dz=a[i+1]-a[i-1],l=hypot(dx,dz)
    if(l<.08)continue
    const h=Math.atan2(dz,dx),x=a[i-2]+dx*.5,z=a[i-1]+dz*.5
+   if(bl&&replaceBLWall(x,z))continue
    wall(x,1.89,z,l,3.8,h,WHITE,art.glass,.89,l/6.4,1)
    wall(x,4.24,z,l,.95,h,0x155149)
    wall(x,.19,z,l,.29,h,0xadada2)
@@ -274,7 +298,7 @@ function buildings(o,near){
     face([u,.001,v],[u+l,.001,v+d],[u+l+k,.001,v+d+k*.46],[u+k,.001,v+k*.46],0x738368)
    }
   }
-  if(near)streetFacade(b)
+  if(near){if(b.sg?.name==='Fu Lu Shou Complex')fuLuShou(tree);else streetFacade(b)}
   if(y>=24&&a.length>=8&&inside(a,x,z)){
    box(x,y+.73,z,5,1.53,4.39,0xa9aba5)
    if(near)for(let j=-1;j<2;j++)box(x+3.3*j,y+.29,z+3.29,2.35,.63,1.69,0x95a2a0)
@@ -291,10 +315,12 @@ function roadItems(o,labels){
 
  }
  for(const [x,z,n,st,id]of o.t){
-  if(universityStop(id)||id==="14519")continue
+  if(kerb(id)){shelter(kerb(id));continue}
+  if(universityStop(id)||id==='14519'||id==='22009')continue
   let a=nearRoad(x,z,1,true)
   if(!a||a.d>27)continue
-  const sign=((x-a.x)*a.v-(z-a.z)*a.u)>0?1:-1,r=sign*(a.w[1]*.05+1.74)
+  const curb=jwCurb(id)
+  const sign=curb||((x-a.x)*a.v-(z-a.z)*a.u)>0?1:-1,r=sign*(a.w[1]*.05+1.74)
   const u=a.x+a.v*r,v=a.z-a.u*r,h=a.h+(sign>0?-1:1)*PI/2
   if(inBlock(u,v))continue
   o.stops.push([u,v,h])
@@ -305,6 +331,18 @@ function roadItems(o,labels){
    for(let j=-10;j<10;j+=2)plane(side,.079,j,.122,1.27,0xf6c438)
    for(const d of [-1,1])plane(side+sign*1.31,.08,d*10,2.73,.13,0xf6c438)
   })
+  if(curb){
+   local(u,0,v,h,()=>{
+    const t=art.jw.get(id)
+    box(0,2.63,1.38,5.48,.91,.14,0x263943)
+    wall(0,2.63,1.46,5.42,.88,0,WHITE,t)
+    box(5.82,1.73,-.13,.1,3.34,.1,silver)
+    wall(5.82,3.34,-.13,3.21,.82,-PI/2,WHITE,t)
+    wall(5.82,3.34,-.13,3.21,.82,PI/2,WHITE,t)
+    plane(0,.066,1,9.9,.28,0xffc243)
+   })
+   continue
+  }
   labels.push({x:u-S(h)*1.36,z:v+C(h)*1.36,y:2.58,h,name:id+'  '+n,bus:true})
  }
 
@@ -322,7 +360,7 @@ function build(o,lod){
   for(const s of o.r)if(s[6]>=0&&s[7]>=0)roadStrip(s,near,o.labels,tree,overlaps)
   infrastructure(o,near,tree,overlaps)
   buildings(o,near)
-  coreTile(o,near);universityTile(o,near);metroTile(o,near)
+  coreTile(o,near);universityTile(o,near);drawArc(o,near,tree);metroTile(o,near)
   if(near){roadItems(o,o.labels);exitTile(o,overlaps)}
  })
  cached={mesh,lod,tick};packed.set(o,cached);serial++

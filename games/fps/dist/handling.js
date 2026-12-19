@@ -1,7 +1,7 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {around,clamp,surfaceOf,trace} from './world.js?v=2.7.0'
-import {deckAt} from './layout.js?v=2.7.0'
-import {coast} from './harbour.js?v=2.7.0'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.9.0'
+import {deckAt} from './layout.js?v=2.9.0'
+import {coast} from './harbour.js?v=2.9.0'
 export const cast={duration:1.05,release:.5}
 export const seatAt=.707
 export const cuesForLoad=[[.18,'catch'],[.274,'free'],[.466,'pouch'],[.572,'cloth'],[seatAt,'seat'],[.846,'recover']]
@@ -12,10 +12,28 @@ export function loadPlan(id,gun,from=0,reserve=gun.mag){
  const style=id===5?(gun.scope||count!==5?'round':'strip'):
   id===3?'strip':id===6?'clip':id===7?'belt':'mag'
  if(style!=='round')return {style,count,total:count+from,span:gun.reload,beats:cuesForLoad,seats:[seatAt]}
- const span=gun.reload*(.6+.08*count)
- const seats=Array.from({length:count},(_,i)=>seatAt-(count-1-i)*.397/Math.max(1,count-1))
- const beats=[[.111,'catch'],[.19,'free'],[.236,'pouch'],...seats.map(t=>[t,'seat']),[.846,'recover']]
- return {style,count,span,beats,seats}
+ // Each handoff takes real time. A pouch shortens the reach, not the bolt stroke.
+ const reach=gun.reload/kits[5].reload
+ const first=.66+.81*reach,step=.26+.67*reach,close=.83
+ const last=first+Math.max(0,count-1)*step,span=last+close
+ const seats=Array.from({length:count},(_,i)=>(first+i*step)/span)
+ const poses=seats.map((_,i)=>count===1?seatAt:.362+(seatAt-.362)*i/(count-1))
+ const beats=[[.263/span,'catch'],[.507/span,'free']]
+ for(const [i,t] of seats.entries()){
+  beats.push([t-(i?.534:.682)*reach/span,'pouch'],[t,'seat'])
+ }
+ beats.push([(last+.436)/span,'recover'])
+ return {style,count,span,beats,seats,poses,first,last}
+}
+// Map only the opening and closing motions to the existing animation keys.
+// The central section advances one complete reach / press / release per round.
+export function loadPose(plan,f){
+ if(plan?.style!=='round'||!plan.count)return f
+ const t=f*plan.span
+ if(t<=.53)return t*.19/.53
+ if(t<plan.first)return .19+(plan.poses[0]-.19)*(t-.53)/(plan.first-.53)
+ if(t>=plan.last)return seatAt+(1-seatAt)*(t-plan.last)/(plan.span-plan.last)
+ return plan.poses[0]+(seatAt-plan.poses[0])*(t-plan.first)/(plan.last-plan.first)
 }
 // Keep a small deterministic history so automatic fire can have multiple
 // shells airborne. A spent bolt round is consumed exactly once, on extraction.

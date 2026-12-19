@@ -1,8 +1,8 @@
 import * as T from './vendor/three.module.js'
-import {texture} from './geo.js?v=2.7.0'
-import {deckAt} from './layout.js?v=2.7.0'
-import {dist} from './world.js?v=2.7.0'
-// Render incoming fragments and settled wreckage in the same bounded pools.
+import {texture} from './geo.js?v=2.9.0'
+import {deckAt} from './layout.js?v=2.9.0'
+import {dist} from './world.js?v=2.9.0'
+// Only the freight landing scatters loose rubble. Fixed cover stays intact.
 // Their trajectories depend on event time so even missed frames end in the same pose.
 const obj=new T.Object3D()
 function layer(scene,geo,mat,size){
@@ -26,8 +26,8 @@ export class Ruins{
  constructor(scene,soft){
   this.soft=soft
   const block=new T.BoxGeometry()
-  this.mesh=[0x765438,0x444c4b,0x899292,0xb4864e].map(color=>layer(scene,block,new T.MeshLambertMaterial({color}),384))
-  this.patches=layer(scene,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:scorch(),depthWrite:false,transparent:true,opacity:.78}),96)
+  this.mesh=[0x444c4b,0x899292,0xb4864e].map(color=>layer(scene,block,new T.MeshLambertMaterial({color}),15))
+  this.patches=layer(scene,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:scorch(),depthWrite:false,transparent:true,opacity:.78}),1)
   this.reset()
  }
  reset(){this.broken=[]}
@@ -35,18 +35,15 @@ export class Ruins{
   if(!b)return
   let seed=b.index*349+992
   const rand=(lo,hi)=>lo+(hi-lo)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-  const items=[],panel=b.type==='panel',wood=b.type==='crate'
-  const n=panel?23:15
-  for(let i=0;i<n;i++){
-   const big=panel&&i<6
+  const items=[]
+  for(let i=0;i<15;i++){
    const vx=rand(-2.6,2.6),vz=rand(-3.5,3.5),vy=rand(.2,3.8),y=b.y+rand(.24,b.h)
    const x=b.x+b.w*rand(-.45,.45),z=b.z+b.d*rand(-.45,.45),life=(vy+Math.sqrt(vy*vy+25*y))/12.5
-   const h=rand(.025,.076),width=big?rand(.67,1.51):rand(.1,.53)
-   items.push({x,y,z,vx,vz,vy,life,h,width,depth:big?rand(.33,.77):wood?rand(.03,.108):rand(.04,.23),
-    mesh:this.mesh[wood?(i%2?0:3):i%6===3?3:i%2?1:2],rot:rand(-2,2),angle:rand(-3,3),spin:rand(-6,6)})
+   const h=rand(.025,.076),width=rand(.1,.53)
+   items.push({x,y,z,vx,vz,vy,life,h,width,depth:rand(.04,.23),
+    mesh:this.mesh[i%6===3?2:i%2?0:1],rot:rand(-2,2),angle:rand(-3,3),spin:rand(-6,6)})
   }
-  this.broken.push({t,b,items})
-  if(this.broken.length>96)this.broken.shift()
+  this.broken=[{t,b,items}]
  }
  draw(t,p){
   const q=this.patches
@@ -62,7 +59,6 @@ export class Ruins{
    const count=d<19?items.length:d<32?8:3
    for(let k=0;k<count;k++){
     const o=items[k],g=o.mesh
-    if(g.count>=384)continue
     const dt=Math.min(o.life,age),u=Math.max(0,age-o.life)
     const along=dt*.61+Math.min(u,.33)*.31,x=o.x+o.vx*along,z=o.z+o.vz*along
     const bounce=Math.sin(Math.min(1,u/.31)*Math.PI)*.152

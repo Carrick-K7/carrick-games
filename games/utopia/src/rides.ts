@@ -21,11 +21,14 @@ export function pony(t: number, i: number) {
     y: 1.69 + 0.26 * sin(2.7 * t + pi * i),
   }
 }
-export type Activity = 'climb' | 'lift' | 'ferry' | 'horses' | 'bumper'
+import { Breakers, spots, type Experience } from './leisure.ts'
+export type Activity = Experience | 'robot' | 'climb' | 'lift' | 'ferry' | 'horses' | 'bumper'
 function vehicle(x: number, z: number, c: number) {
   return { x: x + arena.x, z: z + arena.z, vx: 0, vz: 0, a: pi / 2, paint: c }
 }
 export class Rides {
+  breakers = new Breakers()
+  robot = 0
   mode: Activity | '' = ''
   distance = 0
   climbDirection = 0
@@ -46,6 +49,7 @@ export class Rides {
   }
   enter(mode: Activity, t: number) {
     this.mode = mode
+    this.breakers.reset(mode, t)
     this.target = null
     this.auto = false
     if (mode === 'climb') {
@@ -81,6 +85,7 @@ export class Rides {
     }
   }
   title(t: number) {
+    if (this.mode in spots) return this.breakers.title(this.mode as Experience, t)
     if (this.mode === 'climb')
       return this.distance >= trailLength
         ? '栖霞山顶 · 已登顶，按 S 下山'

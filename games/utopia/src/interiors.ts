@@ -1,3 +1,4 @@
+import { cafeArt } from './cafeArt.ts'
 import { clinic } from './living.ts'
 import { dwelling, unit } from './units.ts'
 import { lotAngle } from './curves.ts'
@@ -41,6 +42,7 @@ export function walkable(l: Lot, x: number, z: number, index?: number, upstairs 
         (dx < -R + 0.55 && back > 3.74)
       )
     return !(
+      (!u.row && dx > 0.68 && dx < 2.23 && back < 0.7) ||
       (dx > R - 0.87 && back < 3.11) ||
       (dx < -R + 0.57 && back > 1.25 && back < 3.41) ||
       (Math.abs(back - 3.49) < 0.13 && Math.abs(dx) > 0.4) ||
@@ -94,6 +96,7 @@ function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
     k.box(x + j * 0.46, 0.376, z, 0.061, 0.381, 0.48, ink)
     k.box(x + j * 0.19, 0.3, z - 0.627, 0.043, 0.224, 0.41, walnut)
   }
+  if (!lib && style === 0) return
   if (style && style !== 3) display(k, x, 0.68, z, style)
   else if (lib || style === 3) {
     for (const side of [-1, 1]) {
@@ -115,7 +118,7 @@ function desk(k: Kit, x: number, z: number, lib: boolean, style: number) {
 }
 function books(k: Kit, x: number, z: number, w: number, h: number, seed: number) {
   const r = rand(seed)
-  k.box(x, 1.03, z, w, 1.68, 0.261, walnut)
+  k.box(x, h === 1 ? 0.418 : 1.03, z, w, h === 1 ? 0.408 : 1.68, 0.261, walnut)
   const colors = [brick, cream, pine, maple, 0x5989ac, 0xf4ab66, 0x8b9c69]
   for (let n = 0; n < h; n++) {
     k.box(x, 0.229 + n * 0.361, z, w + 0.06, 0.05, 0.442, maple)
@@ -175,9 +178,21 @@ function display(k: Kit, x: number, y: number, z: number, i: number) {
         )
   }
 }
-function counter(k: Kit, i: number) {
+function counter(k: Kit, i: number, short = false) {
   k.box(-0.916, 0.525, -0.88, 3.78, 0.682, 0.522, i ? shops[i].color : pine)
   k.box(-0.916, 0.892, -0.88, 3.91, 0.09, 0.623, maple)
+  if (short) {
+    k.box(0, 0.39, -1.981, 5.73, 0.45, 0.341, walnut)
+    for (const s of [-1, 1]) {
+      for (let j = -2; j <= 2; j++) {
+        k.cyl(s * 1.85 + 0.202 * j, 0.696, -1.97, 0.153, 0.154, j % 2 ? cream : maple)
+        k.cyl(s * 1.85 + 0.202 * j, 0.786, -1.97, 0.162, 0.035, pine)
+      }
+    }
+    k.box(0.52, 1.081, -0.81, 0.418, 0.278, 0.095, ink)
+    k.box(0.52, 1.081, -0.869, 0.361, 0.222, 0.036, 0xa4cfca)
+    return
+  }
   k.box(0, 1.45, -2.04, 5.86, 1.69, 0.079, walnut)
   if (i) {
     sign(k, 0, 1.81, -1.951, 1.88, 0.49, shops[i].color, labels.indexOf(shops[i].name))
@@ -240,51 +255,60 @@ function counter(k: Kit, i: number) {
   }
   plant(k, 2.44, -1.65)
 }
-export function roomFront(k: Kit, l: Lot, w: number, h: number, col: number) {
+export function roomFront(
+  k: Kit,
+  l: Lot,
+  w: number,
+  h: number,
+  col: number,
+  section?: { rear: boolean; right: boolean; left: boolean },
+) {
   const lib = l.kind === 'library',
     d = depth(l),
     X = w / 2
-  k.box(0, 0.195, 0, w, 0.047, d * 2, maple)
-  k.box(0, h, 0, w, 0.165, 2 * d, cream)
-  k.box(0, h / 2, -d, w, h, 0.145, lib ? cream : pine)
-  for (const s of [-1, 1]) {
-    k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream)
-    k.box(s * (X + 0.66) * 0.5, 0.304, d, X - 0.66, 0.26, 0.154, walnut)
-    k.box(s * (X + 0.66) * 0.5, h - 0.27, d, X - 0.66, 0.56, 0.13, col)
-    for (const p of [0.68, X * 0.615, X - 0.09]) k.box(s * p, h / 2, d, 0.089, h, 0.113, pine)
-    k.box(s * (X + 0.66) * 0.5, h - 0.661, d, X - 0.66, 0.069, 0.1, pine)
-    k.box(s * 0.65, 1.044, d, 0.062, 1.681, 0.083, maple)
-  }
-  k.box(0, h - 0.164, d + 0.105, w + 0.1, 0.51, 0.305, col)
-  const signW = lib ? 5.4 : 3.09
-  k.box(0, h - 0.244, d + 0.303, signW, 0.674, 0.111, pine)
-  sign(
-    k,
-    0,
-    h - 0.244,
-    d + 0.374,
-    signW - 0.056,
-    0.61,
-    lib || !design(l) ? pine : col,
-    lib ? 20 : l.kind === 'clinic' ? 21 : labels.indexOf(shops[design(l)].name),
-  )
-  if (!lib && l.kind !== 'clinic')
-    for (let j = 0; j < 12; j++) {
-      const tint =
-        design(l) % 3 === 0 ? (j % 2 ? col : cream) : design(l) % 3 === 1 ? col : j % 5 === 0 ? cream : col
-      k.add('b', ((j - 5.5) * w) / 12, 1.953, d + 0.41, w / 12 + 0.001, 0.075, 0.853, tint, 0, 0, 0.26)
-      k.box(((j - 5.5) * w) / 12, 1.786, d + 0.794, w / 12, 0.153, 0.071, tint)
+  if (!section) {
+    k.box(0, 0.195, 0, w, 0.047, d * 2, maple)
+    k.box(0, h, 0, w, 0.165, 2 * d, cream)
+    k.box(0, h / 2, -d, w, h, 0.145, lib ? cream : pine)
+    for (const s of [-1, 1]) {
+      k.box(s * (X - 0.068), h / 2, 0, 0.136, h, d * 2, cream)
+      k.box(s * (X + 0.66) * 0.5, 0.304, d, X - 0.66, 0.26, 0.154, walnut)
+      k.box(s * (X + 0.66) * 0.5, h - 0.27, d, X - 0.66, 0.56, 0.13, col)
+      for (const p of [0.68, X * 0.615, X - 0.09]) k.box(s * p, h / 2, d, 0.089, h, 0.113, pine)
+      k.box(s * (X + 0.66) * 0.5, h - 0.661, d, X - 0.66, 0.069, 0.1, pine)
+      k.box(s * 0.65, 1.044, d, 0.062, 1.681, 0.083, maple)
     }
+    k.box(0, h - 0.164, d + 0.105, w + 0.1, 0.51, 0.305, col)
+    const signW = lib ? 5.4 : 3.09
+    k.box(0, h - 0.244, d + 0.303, signW, 0.674, 0.111, pine)
+    sign(
+      k,
+      0,
+      h - 0.244,
+      d + 0.374,
+      signW - 0.056,
+      0.61,
+      lib || !design(l) ? pine : col,
+      lib ? 20 : l.kind === 'clinic' ? 21 : labels.indexOf(shops[design(l)].name),
+    )
+    if (!lib && l.kind !== 'clinic')
+      for (let j = 0; j < 12; j++) {
+        const tint =
+          design(l) % 3 === 0 ? (j % 2 ? col : cream) : design(l) % 3 === 1 ? col : j % 5 === 0 ? cream : col
+        k.add('b', ((j - 5.5) * w) / 12, 1.953, d + 0.41, w / 12 + 0.001, 0.075, 0.853, tint, 0, 0, 0.26)
+        k.box(((j - 5.5) * w) / 12, 1.786, d + 0.794, w / 12, 0.153, 0.071, tint)
+      }
+  }
   k.near = true
-  for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)
+  if (!section) for (let t = -d + 0.34; t < d; t += 0.314) k.box(0, 0.219, t, w - 0.14, 0.004, 0.011, walnut)
   if (l.kind === 'clinic') {
-    clinic(k)
+    clinic(k, !!section && !section.rear)
     k.near = false
     return
   }
   for (const x of tables(lib)) {
     desk(k, x, d - 0.83, lib, lib ? 0 : design(l))
-    lamp(k, x, d - 1.031, h)
+    if (!section) lamp(k, x, d - 1.031, h)
   }
   if (lib) {
     k.add('disc', 0, 0.233, -1.76, 4.32, 0.023, 3.55, jade)
@@ -307,22 +331,24 @@ export function roomFront(k: Kit, l: Lot, w: number, h: number, col: number) {
     }
     plant(k, 0, -1.76, 0.667)
     for (const s of [-1, 1]) {
-      books(k, s * 3.07, -5.52, 5.29, 4, l.seed + s)
+      books(k, s * 3.07, -5.52, 5.29, section && !section.rear ? 1 : 4, l.seed + s)
       const base = k.base.clone()
       for (const x of [s * 2.87, s * 6.33]) {
         k.base.copy(base)
         const pos = street(l, x, -1.31)
-        k.at(pos.x, 0, pos.z, lotAngle(l) + pi / 2)
-        books(k, 0, 0, 5.24, 4, l.seed + 11)
+        if (section) k.at(x, 0, -1.31, pi / 2)
+        else k.at(pos.x, 0, pos.z, lotAngle(l) + pi / 2)
+        books(k, 0, 0, 5.24, section && !(s < 0 ? section.left : section.right) ? 1 : 4, l.seed + 11)
       }
       k.base.copy(base)
-      lamp(k, s * 1.27, -1.18, h)
+      if (!section) lamp(k, s * 1.27, -1.18, h)
       plant(k, s * 5.89, 4.54)
     }
-    sign(k, 0, 2.27, -5.62, 4.41, 0.629, pine, 20)
+    if (!section || section.rear) sign(k, 0, 2.27, -5.62, 4.41, 0.629, pine, 20)
   } else {
+    if(l.kind==='shop' && !design(l)){ cafeArt(k,!section||section.rear,!!section);k.near=false;return }
     k.base.elements[13] -= 0.107
-    counter(k, design(l))
+    counter(k, design(l), !!section && !section.rear)
     k.base.elements[13] += 0.107
   }
   k.near = false

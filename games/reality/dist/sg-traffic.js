@@ -1,3 +1,4 @@
+import {westHall,eastHall} from './sg-boon.js'
 import {timetable,vehicle,runsOn,specialDay,frequency,midnight,dayType,dayMS,pace} from './sg-dispatch.js'
 import {db,nearby,busTrip,distTo} from './sg-net.js'
 import {busTick,busPose} from './sg-service.js'
@@ -102,6 +103,6 @@ function advance(c,b,dt){
 }
 export function serviceTraffic(p,t,currentBus,now){
  const fleet=serviceFleet(p,t,currentBus,now)
- for(const c of fleet)if(c.elev>-.1&&distTo(c,p)>(p.spec==='bus'?11:8))drawSGVehicle(c)
+ for(const c of fleet)if(!(p.y&&(westHall(c)||eastHall(c)))&&c.elev>-.1&&distTo(c,p)>(p.spec==='bus'?11:8))drawSGVehicle(c)
  return fleet
 }

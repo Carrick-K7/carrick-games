@@ -25,9 +25,9 @@ const W=Number(process.env.WIDTH)||870,H=Math.round(W*9/16)
 resize(W,H);sky.width=W;sky.height=H
 const buffer=createCanvas(W,H),g=buffer.getContext('2d')
 prepareSGFleet();createWorld();upload(new Uint8Array(4096**2))
-const poses=JSON.parse(process.env.CAMS||'{}')
+const poses=process.env.RECORD?JSON.parse(fs.readFileSync(process.env.RECORD)).cameras:JSON.parse(process.env.CAMS||'{}')
 const option=process.argv.slice(3)
-for(let t of marks){
+for(let t of process.env.RECORD?[]:marks){
  const q=parking(t.x,t.z)
  console.log('mark',t.slug,dry(t.x,t.z),inBlock(t.x,t.z),q?.name,Math.round(q?.d))
  poses[t.slug]=[t.x,t.eye||35,t.z,t.h??1.4,t.tilt??.25,0,1.06,.399]
@@ -48,6 +48,7 @@ for(const [name,[id,dir,station,shift=0,view='street',mode=0]] of Object.entries
  poses[name]=[...cam,pose,view==='cab'?'bus':null]
 }
 for(const [name,cam] of Object.entries(poses)){
+ if(process.env.PREFIX&&!name.startsWith(process.env.PREFIX))continue
  if(option.length&&!option.includes(name))continue
  const [q,cab]=cam.slice(8);const c=q?.spec?q:q?{...q,spec:cab==='bus'?'bus':'taxi',steer:.11,v:0,travel:0,door:0,clock:'12:46',elev:q.elev+.065}:null
  console.time(name)
@@ -55,6 +56,7 @@ for(const [name,cam] of Object.entries(poses)){
  if(c){if(c.elev>-.13)trafficAt(c,6,cam[5]===2);drawSGVehicle(c,!!cab)}
  finish()
  g.drawImage(sky,0,0);g.drawImage(view,0,0)
- fs.writeFileSync(dir+'/'+name+'.jpg',buffer.toBuffer('image/jpeg',94))
+ if(process.env.WEBP)fs.writeFileSync(dir+'/'+name+'.webp',buffer.toBuffer('image/webp',74))
+ else fs.writeFileSync(dir+'/'+name+'.jpg',buffer.toBuffer('image/jpeg',94))
  console.timeEnd(name);console.log(info(),Math.round(process.memoryUsage().rss/1024/1024))
 }

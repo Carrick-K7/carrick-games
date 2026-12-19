@@ -25,11 +25,22 @@ const data={
 }
 export const bayWidth=3.25,bayLength=6.4
 export const lots=Object.fromEntries(Object.entries(data).map(([city,rows])=>[city,rows.map(([id,name,x,z,h])=>({id,name,x,z,h,c:Math.cos(h),s:Math.sin(h)}))]))
-export function pose(lot,bay,manual=false){
+export function pose(lot,bay,manual=false,noseIn=false){
  const dx=(bay-2)*bayWidth,dz=manual?8.6:0
- return {x:lot.x+lot.c*dx-lot.s*dz,z:lot.z+lot.s*dx+lot.c*dz,h:lot.h+Math.PI}
+ return {x:lot.x+lot.c*dx-lot.s*dz,z:lot.z+lot.s*dx+lot.c*dz,h:lot.h+(noseIn?0:Math.PI)}
 }
 export function slot(lot,bay){return lot.id+'-0'+bay}
+export function parkingBeacon(city,car,person){
+ if(!person||!car?.parked||car.released)return null
+ const lot=lots[city].find(q=>car.parked.startsWith(q.id+'-'))
+ if(!lot||locateLot(city,car.x,car.z)?.lot!==lot)return null
+ const info={name:lot.name,code:car.parked,level:'地面'}
+ // Interior coordinates belong to the store, not to the exterior road map.
+ if(person.shop!=null)return {...info,metres:null,arrow:''}
+ const dx=car.x-person.x,dz=car.z-person.z
+ const angle=Math.atan2(dx,-dz)-person.h
+ return {...info,metres:Math.hypot(dx,dz),arrow:'↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]}
+}
 export function locateLot(city,x,z){
  for(const lot of lots[city]){
   const u=x-lot.x,v=z-lot.z
@@ -52,7 +63,12 @@ export function assess(city,car,size){
  const side=bayWidth*.5-Math.abs(offset)-size.W*c-size.L*s
  const end=bayLength*.5-Math.abs(dz)-size.L*c-size.W*s
  const angle=Math.asin(s)*180/Math.PI
- return {...q,bay,offset,side,end,angle,code:slot(lot,bay),fits:side>=.04&&end>=.04&&angle<=12,stopped:Math.abs(car.v)<.045}
+ const lateral=bayWidth*.5-size.W*c-size.L*s,depth=bayLength*.5-size.L*c-size.W*s
+ const clear=[lateral+offset,lateral-offset,depth+dz,depth-dz]
+ // The current surface lots are flat. Never snap a car balanced on a ramp
+ // or a different floor to the bay below it.
+ const slope=Math.max(Math.abs(car.pitch||0),Math.abs(car.roll||0))
+ return {...q,bay,offset,side,end,angle,clear,slope,code:slot(lot,bay),fits:side>=.04&&end>=.04&&angle<=12&&slope<.075,stopped:Math.abs(car.v)<.045}
 }
 export function observe(city,car,size,dt,active){
  const q=assess(city,car,size)

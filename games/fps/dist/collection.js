@@ -1,12 +1,12 @@
-import {fallState} from './fallen.js?v=2.7.0'
-import {media} from './resources.js?v=2.7.0'
-import {deckAt} from './layout.js?v=2.7.0'
-import {characterPose,hanging} from './motion.js?v=2.7.0'
-import {mannequin} from './skin.js?v=2.7.0'
+import {fallState} from './fallen.js?v=2.9.0'
+import {media} from './resources.js?v=2.9.0'
+import {deckAt} from './layout.js?v=2.9.0'
+import {characterPose,hanging} from './motion.js?v=2.9.0'
+import {mannequin} from './skin.js?v=2.9.0'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.7.0';
-import {clamp,trace} from './world.js?v=2.7.0';
+import {texImage,texture} from './geo.js?v=2.9.0';
+import {clamp,trace} from './world.js?v=2.9.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 export function unpack(raw){
  const view=new DataView(raw);
@@ -198,10 +198,9 @@ export function infantry(world,m,software){
   freeBodies[entry.key].push(entry);resting.delete(body)
  }
  function drawFallen(r,cam,field,low){
-  const ally=r.watchingAlly,distScale=Math.tan(cam.fov*Math.PI/360)/.65
+  const distScale=Math.tan(cam.fov*Math.PI/360)/.65
   for(const entry of resting.values())entry.seen=false
   for(const body of r.fallen||[]){
-   if(!body.i&&r.p.hp<=0&&!ally&&r.p.lastDamage===body.born)continue
    const a=fallState(body,r.time),x=a.x-cam.position.x,z=a.z-cam.position.z,d=Math.hypot(x,z)
    if(d>118||body.opacity<=0)continue
    pos.set(a.x,a.y+.86-.63*a.fall,a.z).applyMatrix4(screen)

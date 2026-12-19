@@ -8,7 +8,7 @@ const {setCollector}=await import('./dist/render.js')
 const {initPaint}=await import('./dist/paint.js')
 const {assignments}=await import('./dist/bus-fleet.js')
 const test=(x,y,e=1e-6)=>assert(Math.abs(x-y)<e, x+' vs '+y)
-const frames=[[1000/144],[1000/60],[1000/30],[1000/12],[8,348,50,39,274,16,7,12,68,137]]
+const frames=[[1000/144],[1000/120],[1000/60],[1000/30],[1000/12],[8,348,50,39,274,16,7,12,68,137,562,1650]]
 for(const m of fleet.concat(Object.values(assignments).flat())){
  for(const deltas of frames)for(const speed of [30,60]){
   const c={v:speed/3.6,yawRate:0}
@@ -25,7 +25,7 @@ for(const m of fleet.concat(Object.values(assignments).flat())){
   test(Math.hypot(x,z),speed/3.6*60)
  }
 }
-console.log('60 s at 30 / 60 km/h → 500 / 1000 m at 12, 30, 60, 144 Hz and with frame drops')
+console.log('60 s at 30 / 60 km/h → 500 / 1000 m at 12, 30, 60, 120, 144 Hz and with frame drops')
 test(shenzhen(0),480);assert.equal(asClock(shenzhen(16*3600000)), '00:00')
 assert.deepEqual([0,365,720,1080,1423].map(daylight),[2,1,0,1,2])
 for(const width of [360,1366,2048]){

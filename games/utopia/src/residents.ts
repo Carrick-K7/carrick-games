@@ -1,3 +1,4 @@
+import { cafeArm, type CafeHands } from './cafeArt.ts'
 import { hoe } from './islanders.ts'
 // Residents are small articulated figures. All shapes here are shared across the city.
 // +X is forward, Y up. Walk phase comes from distance travelled, not wall-clock time.
@@ -140,7 +141,7 @@ function umbrella(k: Kit, x: number, y: number, z: number, c: number, close: boo
   }
   k.rod(x, y - 0.061, z, x - 0.058, y - 0.061, z, 0.025, ink)
 }
-export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, time: number) {
+export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, time: number,hands?:CafeHands) {
   let look = looks.get(p.id)
   if (!look) {
     look = outfit(p)
@@ -251,6 +252,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
       k.box(foot + 0.059, ankle + 0.016, z, 0.022, 0.009, 0.077, shell)
       k.box(foot + 0.092, ankle + 0.011, z, 0.013, 0.01, 0.061, shell)
     }
+    if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     const hold = wet && s === 1,
       armZ = s * 0.181,
       elbow = working || seated ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017,

@@ -59,8 +59,9 @@ export function vehicle(no,minute=null,dir=null,ts=null){
  const model=drawable.has(specific)?specific:list.length?list[(minute==null?0:Math.floor(minute/3))%list.length]:required==='DD'?'B9TL':'A22'
  const grade=specific===model?'trip':specific||!list.length?'fallback':assigned.length?'line':'photo'
  const proof=grade==='trip'?'班次配车':grade==='line'?'线路配车参考':grade==='photo'?'线路实拍参考':'同层替代'
- const note=proof+' · '+models[model]+(specific&&specific!==model?'（原车 '+(models[specific]||specific)+'）':'')
- return {model,operator:rec.operator,note,grade,required,specific,source:rec.source,photo:row.photoSource||rec.photoSource}
+ const deckOnly=grade==='photo'&&entry&&rec.note==='deck-only'
+ const note=(deckOnly?(entry==='SD'?'单层':'双层')+' · 车型未核，按线路实拍示意':proof)+' · '+models[model]+(specific&&specific!==model?'（原车 '+(models[specific]||specific)+'）':'')
+ return {model,operator:rec.operator,note,grade,required,specific,operatorSource:rec.operatorSource,source:rec.source,photo:row.photoSource||rec.photoSource}
 }
 export const bandNames=['06:30–08:30','08:31–16:59','17:00–19:00','19:00 后']
 export function frequency(row,ts){

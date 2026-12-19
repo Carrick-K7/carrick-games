@@ -269,7 +269,15 @@ function shore(k: Kit, r: () => number) {
           continue
         if (X1 > 40 && X1 < 66 && Z1 < 43) continue
         if (z > 38 && Z > 38) palm(k, i, 1.43, 2.4 + r() * 2, r)
-        else if (r() < 0.7) tree(k, i, 1.61, 2.5 + r() * 2, r)
+        else if (r() < 0.7) {
+          const size = 2.5 + r() * 2
+          // Keep the stair supports, tactile paving and lift lobby clear.
+          if (X1 > 8 && X1 < 15 && Z1 > -22 && Z1 < 2) {
+            r()
+            r()
+            r()
+          } else tree(k, i, 1.61, size, r)
+        }
         k.box(i, 0.33, -0.66, 0.35, 0.28, 0.22, gold, 9)
       }
     }
@@ -283,6 +291,8 @@ function shore(k: Kit, r: () => number) {
   for (let x = -124; x < 5; x += 3.4)
     if ((x <= -91 || x >= -58) && clearOfStreet(x, 50, 5.9)) shrub(k, x, 50, 1 + r(), r)
 }
+import { linkZ } from './places.ts'
+import { worksGround } from './works.ts'
 export function landscape(k: Kit) {
   const r = rand(44)
   relief(k)
@@ -295,6 +305,7 @@ export function landscape(k: Kit) {
   riverRail(k)
   coastLife(k, r)
   village(k)
+  worksGround(k)
   seaside(k)
   k.flush()
 }
@@ -405,7 +416,12 @@ function northBank(k: Kit) {
       k.box(0, -0.61, 0, d + 0.29, 1.23, 1.34, 0xbdaf93)
       for (let i = 1; i < d; i += 1.84) {
         const p = { x: x + ((X - x) * i) / d, z: z + ((Z - z) * i) / d }
-        if (forestClearance(p.x, p.z) || !clearOfStreet(p.x, p.z, 5.8)) continue
+        if (
+          (p.x > 276 && Math.abs(p.z - linkZ(p.x)) < 5.4) ||
+          forestClearance(p.x, p.z) ||
+          !clearOfStreet(p.x, p.z, 5.8)
+        )
+          continue
         const s = 1.2 + r() * 1.5
         k.add('tuft', i - d / 2, -0.55, -0.68, s, 1.28 + r() * 0.65, 1.79, 0xb3aa97, 0, r() * pi)
         if (r() < 0.36) shrub(k, i - d / 2, 0.42, 1.1, r)
@@ -416,7 +432,13 @@ function northBank(k: Kit) {
     for (let j = 0; j < 15700; j++) {
       const x = -351 + r() * 680,
         z = -600 + r() * 362
-      if (forestClearance(x, z) || !inside({ x, z }, poly) || !clearOfStreet(x, z, 21.3)) continue
+      if (
+        (x > 275 && Math.abs(z - linkZ(x)) < 8.45) ||
+        forestClearance(x, z) ||
+        !inside({ x, z }, poly) ||
+        !clearOfStreet(x, z, 21.3)
+      )
+        continue
       const grove = sin(x * 0.052 + z * 0.031) + 0.65 * cos(z * 0.16) + sin(x * 0.112 - z * 0.059)
       if (grove < -0.48) continue
       const town = valleyName({ x, z })

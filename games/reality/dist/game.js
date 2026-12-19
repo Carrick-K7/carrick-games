@@ -3,7 +3,7 @@ import {drawLots} from './lot-model.js'
 import {mountParking} from './parking-ui.js'
 import {approachPoint} from './access.js'
 import {cloudPlaces} from './cloud-district.js'
-import {savePosition,readPosition,shenzhen,daylight,asClock,frameDuration,steering} from './journey.js'
+import {restorePose,savePosition,readPosition,shenzhen,daylight,asClock,frameDuration,steering} from './journey.js'
 import {retail,streetParking,platformSpot} from './retail.js'
 import {cloudStart,parkView,inPark} from './cloud-park.js'
 import {updateControls} from './controls.js'
@@ -353,9 +353,7 @@ function resume(save){
   for(let k of ['at','index','dwell','distance','timer','hold','front','rear','frontCmd','rearCmd','done','off','served','missed'])if(k in b)car.bus[k]=b[k]
  }
  resetChassis(car)
- const q=save.car
- Object.assign(car,{parked:q.parked||null,parkingAim:q.parkingAim||null,released:!!q.released,x:q.x,z:q.z,h:q.h,model:q.model,elev:q.elev||0,deck:q.deck,seatLift:q.seatLift||0,travel:q.travel||0,v:0,steer:0,blink:0,brake:false,edge:Infinity})
- Object.assign(walk,{x:save.walk.x,z:save.walk.z,elev:save.walk.elev||0,h:save.walk.h,a:save.walk.a??save.walk.h,shop:save.walk.shop??null})
+ restorePose(car,walk,save)
  driving=save.driving;viewpoint=save.viewpoint;orbit=save.orbit;tilt=save.tilt;zoom=save.zoom
  special=car.bus&&['inside','doors'].includes(save.special)?save.special:''
  clearArrival(car);meter.restore(save.taxi);refreshGarage(car)

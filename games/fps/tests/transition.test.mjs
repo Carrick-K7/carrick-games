@@ -1,9 +1,9 @@
-import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.7.0'
+import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.9.0'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.7.0'
-import {Tape,action as drive} from '../dist/tape.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.9.0'
+import {Tape,action as drive} from '../dist/tape.js?v=2.9.0'
 // Drive the shipped key events, round boundary and result handlers. Only DOM,
 // pointer lock, rendering and persistent storage are stubs.
 const code=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8')
@@ -11,7 +11,7 @@ const section=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)))
 function boot(team){
  const events={},tap=(kind,code,repeat=false)=>events[kind]({code,repeat,preventDefault(){}})
  const dom={style:{},querySelector(){return this},hidden:false}
- const stub={event(){},stop(){},music(){},ambient(){},enter(){},leave(){}}
+ const stub={editGun(){},event(){},stop(){},music(){},ambient(){},enter(){},leave(){}}
  const w={addEventListener(k,f){events[k]=f}},d={querySelector:()=>dom}
  const cfg={team,seed:4884,format:2,kit:0,sidearm:3}
  const bind=new Function('window','document','Round','cfg','sideName','checkMatch','Tape','drive','stub','dom','loadout','hotKey','nextKey','cycleChoice',`
@@ -73,6 +73,7 @@ console.log('Demolition · survivor, spectator, held/released keys, stick and ma
  }
  s.down('KeyF');s.tick(4);s.up('KeyF');assert(s.r.inspectLeft>0)
  s.r.time=5;s.r.damage(s.r.p,s.r.units[5],150)
+ s.down('Digit4');s.up('Digit4');assert.equal(s.r.pending.blade,10);s.tick(65)
  s.down('Digit4');s.up('Digit4');s.down('Numpad1');s.up('Numpad1')
  assert.equal(s.r.pending.blade,11)
  assert.equal(s.r.pending.kit,2)

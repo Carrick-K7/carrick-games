@@ -44,6 +44,9 @@ function nameplate(code,name,zh){
  },2,5)
 }
 function materials(){
+ art.letters=['A','B'].map(k=>surface(128,96,g=>{
+  rect(g,'#f8c735',0,0,128,96);txt(g,'EXIT',64,21,23,'#122636');txt(g,k,64,62,62,'#122636')
+ },2))
  art.mall=surface(512,64,g=>{
   rect(g,'#eae8e1',0,0,512,64)
   for(let j=0;j<=64;j+=16)rect(g,'#b4b9b8',0,j,512,1)
@@ -300,6 +303,11 @@ function entrance(t,{u,v,side}){
  plane(start-.57,.058,v,.48,4.53,0xeab544)
  plane(start-.46,3.34,v,1.78,.16,0xffffec,LIT)
  panel(t,start-.36,3.11,street,side,4.76)
+ if(t.code==='EW28'){
+  const tex=art.letters[side>0?0:1]
+  wall(start+2.63,3.12,street,.91,.68,side<0?PI:0,WHITE,tex)
+  wall(start-2.65,3.03,v-1.75,.76,.57,PI/2,WHITE,tex)
+ }
  wall(start-2.64,3.077,v,4.13,.515,PI/2,WHITE,t.sign)
 }
 // At Boon Lay the entrances on the north-east side face the mall. The
@@ -342,6 +350,7 @@ function concourse(t,near){
  const pillar=tracks.length>2?edge*.53:min(5,edge*.45)
  for(let k=0;k<n;k++){
   const x=((k+.5)/n-.5)*len
+  if(code==='EW27'&&abs(x+5.3)<5)continue
   for(const d of both){
    let z=pillar*d
    if(!free(x,z,1.6,1.75)){
@@ -361,6 +370,10 @@ function concourse(t,near){
  for(let k=1;k<n-1;k++){
   const x=((k+.5)/n-.5)*len
   if(lrt||!free(x,0,spacing+.14,2*edge+.29))continue
+  if(code==='EW27'&&abs(x+5.3)<spacing*.5+3.3){
+   plane(-5.3,.118,0,.36,edge*2.15,0xf1c038)
+   continue
+  }
   box(x,3.51,0,spacing+.01,7,2*(edge-2.16),0xa8afac)
   for(const d of both){
    const z=(edge-2.11)*d
@@ -373,10 +386,11 @@ function concourse(t,near){
  }
  for(const door of t.doors)entrance(t,door)
  if(code==='EW27'){
-  boonLink(t,-5.3,-edge,-15.62)
+  plane(-5.3,.079,0,22,2*edge+4,WHITE,art.tiles,10,11)
+  wall(-5.3,3.35,edge+.1,5.9,1.11,0,WHITE,art.mall)
   boonLink(t,49.1,-edge,-24.42)
-  mallFront(-5.3,-15.87,23)
-  mallFront(49.1,-24.78,15.4)
+  mallFront(-15.1,-15.87,10.8)
+  mallFront(60.1,-24.78,12)
   plane(-23,.036,17,104,13,WHITE,art.tiles,47,6)
   plane(0,.035,-16,143,13,WHITE,art.tiles,65,6)
   for(let j=-72;j<19;j+=9){
@@ -385,7 +399,7 @@ function concourse(t,near){
     pole(j,.75,22.4,.125,.078,0xe2c35e,8,1)
    }
   }
-  for(let j of [-52.5,0,51]){
+  for(let j of [-52.5,6.4,51]){
    box(j,2.1,9,10,4.15,.56,dark)
    wall(j,1.88,9.3,9.6,3.67,0,WHITE,art.shop,1,2,1)
    box(j,4.45,10.63,11,.26,4.35,0xd4cdba,true)

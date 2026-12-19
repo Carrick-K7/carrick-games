@@ -46,3 +46,28 @@ test('both historical save keys remain readable and a current save wins', async 
   await expect(page.locator('.choice small')).toHaveText(['已停放 · old', '已停放 · new']);
   expect(await page.evaluate(() => localStorage.getItem('carrick.sg.2'))).toContain('old');
 });
+
+test('both service replays, night frames and acceptance records load under the same release', async ({ page, request }) => {
+  const { base, version } = await (await request.get('/reality/current.json')).json();
+  await page.goto('/reality/?milestones#M012');
+  await page.waitForURL('**' + base + 'milestones.html#M012');
+  await expect(page.locator('#M012')).toHaveAttribute('open', '');
+  await expect(page.locator('#version')).toContainText(version);
+  await expect(page.locator('#tasks details')).toHaveCount(188);
+  await expect(page.locator('#summary strong')).toHaveText('14 / 188');
+  await expect(page.locator('#tasks [data-state="通过"]')).toHaveCount(14);
+  const photo = page.locator('#photo');
+  const ready = () => expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await ready();
+  const first = await photo.getAttribute('src');
+  await page.locator('#next').click();
+  await ready();
+  expect(await photo.getAttribute('src')).not.toEqual(first);
+  await page.locator('#b').click();
+  await expect(page.locator('#title')).toContainText('Nanyang Crescent');
+  await page.locator('#light').click();
+  await expect(photo).toHaveAttribute('src', /^validation\/frames\/night-/);
+  await ready();
+  await expect(page.locator('#error')).toBeEmpty();
+  await expect(page.locator('#app-recovery')).toHaveCount(0);
+});

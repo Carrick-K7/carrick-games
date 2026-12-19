@@ -449,7 +449,7 @@ function boarding(o){
  for(const [x,z,,,id] of o.t){
   const nus=x>-5750&&x<-3900&&z>5500&&z<6200
   const ntu=x>-15800&&x<-14550&&z>-50&&z<1150
-  if(!(nus||ntu)||!db.stopServices.get(id)?.has(nus?'95':'179'))continue
+  if(id==='27211'||!(nus||ntu)||!db.stopServices.get(id)?.has(nus?'95':'179'))continue
   if(universityStop(id)){
    const [u,v,h]=bays[id]
    local(u,0,v,h,()=>{bay(id);fittings(nus)})

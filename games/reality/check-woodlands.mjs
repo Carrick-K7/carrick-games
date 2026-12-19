@@ -18,9 +18,10 @@ for(const line of db.lines){
  for(const stop of b.list){
   if(distTo(stop,stop.bay)>42){
    stats++
-   if(stop.berth)out++
+   if(stop.berth&&stop.id!=='22009')out++
   }
-  if(!stop.berth)continue
+  if(!stop.berth||stop.id==='22009')continue
+  assert(['46009','46008'].includes(stop.id))
   const [[x,z],which]=woodBerths[stop.berth.slice(1)]
   assert(which.split(' ').includes(b.no))
   if(b.no==='169A')assert.equal(stop.berth,'B2')

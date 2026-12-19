@@ -1,4 +1,4 @@
-import {sideName} from './matches.js?v=2.7.0'
+import {sideName} from './matches.js?v=2.9.0'
 
 function laurels(){
  const leaves=Array.from({length:8},(_,i)=>{
@@ -18,7 +18,7 @@ export function outcome(r,replay,performance){
  const score=r.format?
   '<div class="teamScore">我方 <b>'+r.scores[team]+'</b><i></i><b>'+r.scores[1-team]+'</b> 对方</div>':
   '<div class="sectorScore"><b>'+r.phase+' <small>/ '+r.zones.length+'</small></b> 据点已突破　·　'+(r.phase===r.zones.length?'港区已被攻占':r.tickets<=0?'进攻方增援耗尽':'守军坚持到最后')+'</div>'
- const figures=[['个人得分',p.points],['击杀',p.kills],['助攻',p.assists],['阵亡',p.deaths],['命中率',r.shots?(100*r.hits/r.shots).toFixed(1)+'%':'—']]
+ const figures=[['击杀',p.kills],['助攻',p.assists],['阵亡',p.deaths],r.format===3?['占领',p.captures]:['命中率',r.shots?(100*r.hits/r.shots).toFixed(1)+'%':'—']]
  const content='<div class="operation">'+(replay?'回放结束　/　':'')+'东岬港　/　'+r.rules.title+'　/　'+sideName(r)+'<time>'+duration(r.time)+'</time></div>'+
   score+'<div class="merits">'+figures.map(([label,value])=>'<div><span>'+label+'</span><b>'+value+'</b></div>').join('')+'</div>'+
   (performance?'<details class="perf"><summary>性能统计</summary>'+performance+'</details>':'')+

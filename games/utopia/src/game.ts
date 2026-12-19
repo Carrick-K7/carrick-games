@@ -1,3 +1,9 @@
+import { linkZ } from './places.ts'
+import { machine } from './works.ts'
+import { hit } from './leisure.ts'
+import { reefArt } from './oceanArt.ts'
+import { Section } from './sectionView.ts'
+import { hasSection } from './sectionRooms.ts'
 import { isSite } from './quarters.ts'
 import { landmark } from './city.ts'
 import { arena, carousel } from './rides.ts'
@@ -25,6 +31,30 @@ function localStorageSafe(report: string) {
   } catch {}
 }
 export class Game {
+  reef?: Kit
+  section?: Section
+  openSection(lot: Lot, j = 0, floor = 0) {
+    if (!hasSection(lot)) return
+    this.closeSection()
+    const c = this.camera
+    if (c.street || c.tour || c.following || c.seat || c.airwatch || c.activity || this.selected !== lot) {
+      c.focus(lot)
+      c.frameLot(lot, this.world.lots)
+      c.update(0, this.world, true)
+    }
+    c.keys.clear()
+    this.selected = lot
+    this.section = new Section(lot, j, floor)
+    this.change()
+  }
+  closeSection() {
+    if (!this.section) return
+    this.section.dispose()
+    if (this.canvas?.style) this.canvas.style.cursor = ''
+    this.section = undefined
+    this.camera.keys.clear()
+    this.display.dirty = true
+  }
   display: Display
   camera: CameraRig
   sound = new Soundscape()
@@ -177,12 +207,17 @@ export class Game {
   gpuName = ''
   change = () => {}
   tick = () => {}
+  showStation: (i: number) => void = () => {}
   notify: (s: string, ms?: number) => void = () => {}
   escape = () => {}
-  constructor(public canvas: HTMLCanvasElement) {
+  constructor(
+    public canvas: HTMLCanvasElement,
+    initial?: State,
+    preview?: Simulation,
+  ) {
     const d = (this.display = new Display(canvas))
     this.camera = new CameraRig(d.cam)
-    const s = read() || fresh()
+    const s = initial || read() || fresh()
     const gl = d.r.getContext(),
       ext = gl.getExtension('WEBGL_debug_renderer_info')
     try {
@@ -196,13 +231,24 @@ export class Game {
     if (qa) s.quality = new URLSearchParams(location.search).get('quality') === '2' ? 2 : 1
     d.resize(s.quality)
     d.fx.dof.value = Number(s.dof)
-    this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
-    this.world.minutes = s.time
-    this.world.locked = s.locked
-    this.world.weather = s.weather
-    this.world.growth = s.growth
-    Object.assign(this.world.rooms.pocket, s.pocket)
-    this.world.trip.restore(this.world, s.away)
+    if (preview) this.world = preview
+    else {
+      this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
+      this.world.minutes = s.time
+      if (s.supply) {
+        this.world.supply.state = structuredClone(s.supply)
+        this.world.fleet.cabs.forEach((c) => (c.ev!.soc = s.supply!.cells[c.ev!.id]))
+        this.world.supply.history = []
+        this.world.supply.sample = 0
+        this.world.supply.step(this.world, 0)
+      }
+      this.world.locked = s.locked
+      this.world.weather = s.weather
+      this.world.growth = s.growth
+      Object.assign(this.world.rooms.pocket, s.pocket)
+      this.world.trip.restore(this.world, s.away)
+    this.world.breakfast.restore(this.world,s.breakfast)
+    }
     this.stars = new Set(s.favorites)
     const map = d.kit(false, true)
     landscape(map)
@@ -232,6 +278,7 @@ export class Game {
     return ok
   }
   load(s: State) {
+    this.closeSection()
     this.zone = null
     this.growthRevision = 0
     this.ghost = null
@@ -242,11 +289,19 @@ export class Game {
     this.stars = new Set(s.favorites)
     this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
     this.world.minutes = s.time
+    if (s.supply) {
+      this.world.supply.state = structuredClone(s.supply)
+      this.world.fleet.cabs.forEach((c) => (c.ev!.soc = s.supply!.cells[c.ev!.id]))
+      this.world.supply.history = []
+      this.world.supply.sample = 0
+      this.world.supply.step(this.world, 0)
+    }
     this.world.locked = s.locked
     this.world.weather = s.weather
     this.world.growth = s.growth
     Object.assign(this.world.rooms.pocket, s.pocket)
     this.world.trip.restore(this.world, s.away)
+    this.world.breakfast.restore(this.world,s.breakfast)
     if (s.quality !== this.display.level) this.display.resize(s.quality)
     this.display.fx.dof.value = Number(s.dof)
     this.camera.reset()
@@ -271,6 +326,7 @@ export class Game {
     this.needsSave = true
   }
   commit(lots: Lot[], record = true) {
+    this.closeSection()
     if (record) {
       this.prev.push(this.world.lots)
       if (this.prev.length > 80) this.prev.shift()
@@ -291,6 +347,7 @@ export class Game {
     this.notify(redo ? '已重做' : '已撤销')
   }
   mode(tool: Tool, keep?: Lot) {
+    this.closeSection()
     if (this.camera.street || this.camera.activity) this.camera.stop()
     if (this.camera.seat) this.camera.reset()
     else if (this.camera.tour || this.camera.airwatch || this.camera.following) this.camera.stop()
@@ -390,6 +447,8 @@ export class Game {
       ? { ...l, axis: undefined, x, z, turn: this.turn }
       : makeLot(kind, x, z, Math.max(0, ...lots.map((l) => l.id)) + 1, this.turn)
     this.reason = check(this.ghost, lots)
+    if (x > 275 && Math.abs(z - linkZ(x)) < 5 + size(this.ghost) * 0.65)
+      this.reason = '请避开澄光大桥和人行道'
     if (this.zone && !l) this.ghost = zoneLot(this.zone, x, z, this.ghost.id, this.turn)
     if (!l && this.ghost.kind === 'shop') {
       const occupied = lots.some((b) => b.kind === 'shop' && design(b) === 0)
@@ -403,6 +462,7 @@ export class Game {
       this.reason = '此处为滨水或铁路绿化带'
   }
   click(x: number, y: number) {
+    if (this.section) return
     if (this.camera.activity) {
       const a = this.camera.activity,
         p = this.camera.ground(x, y)
@@ -438,12 +498,41 @@ export class Game {
     const obj = this.camera.pick(x, y, this.world, this.tool !== 'browse')
     if (this.tool === 'browse') {
       if (this.camera.following) this.camera.stop()
+      if (!obj && this.camera.stationHit >= 0) {
+        this.showStation(this.camera.stationHit)
+        return
+      }
       if (!obj) {
         const p = this.camera.ground(x, y)
         if (p && Math.abs(p.x - arena.x) < arena.halfX + 0.6 && Math.abs(p.z - arena.z) < arena.halfZ + 0.7)
           this.camera.startActivity('bumper', this.world)
         else if (p && Math.hypot(p.x - carousel.x, p.z - carousel.z) < 8.3)
           this.camera.startActivity('horses', this.world)
+        else if (p) {
+          const ride = hit(p.x, p.z)
+          if (ride) this.camera.startActivity(ride, this.world)
+          else if (p.x > 341 && p.z < -254 && p.z > -392 && p.x < 521) {
+            const bot = this.world.supply.state.time
+            let best = 2.35,
+              robot = -1
+            for (let i = 0; i < 24; i++) {
+              const m = machine(i, bot),
+                pos = this.camera.screen(m.x, m.y + 0.7, m.z)
+              const d = Math.min(
+                Math.hypot(m.x - p.x, m.z - p.z),
+                pos.show ? Math.hypot(pos.x - x, pos.y - y) * 0.16 : 100,
+              )
+              if (d < best) {
+                best = d
+                robot = i
+              }
+            }
+            if (robot >= 0) {
+              this.world.rides.robot = robot
+              this.camera.startActivity('robot', this.world)
+            }
+          }
+        }
       }
       this.selected = obj
       this.change()
@@ -506,7 +595,23 @@ export class Game {
     this.camera.street?.before(this.camera.keys)
     w.step(dt)
     if (this.growthRevision !== w.revision) this.rebuildGrowth()
+    if (this.section) {
+      const v = this.section
+      v.prepare(w, dt, d.canvas?.width || innerWidth, d.canvas?.height || innerHeight)
+      if (d.r) v.draw(d)
+      this.sound.update(w, d.cam.position, v.lot)
+      this.tick()
+      return
+    }
     this.camera.update(dt, w)
+    const submerged = d.cam.position.y < -1 && w.rides.mode === 'dive'
+    if (submerged && !this.reef) {
+      this.reef = d.kit(false, true)
+      reefArt(this.reef)
+      this.reef.flush()
+      d.reef = this.reef
+    }
+    if (this.reef) this.reef.root.visible = submerged
     const street = this.camera.street
     move(this.dynamic, w, d.cam, street)
     const f = this.camera.following

@@ -1,0 +1,103 @@
+{
+  "release": "2.3.0",
+  "siteVersion": 25,
+  "commit": "07efb2d6f0d55c596fa2a6deed24f65083ce88d6",
+  "sgSourceUTC": "2026-12-16T21:21:18Z",
+  "szSource": "2026-12-12",
+  "captured": "2026-12-19",
+  "checksums": {
+    "dist/sg/blocks.bin": "df426b60fb4ab91213044136c8292c2a6ab54032a763f0c2f46c285ee2b0657d",
+    "dist/sg/land.bin": "d800b4ff8a5bc0cdf14cdb21fba5be676d86cafdc8bfc9a1b7e98e50a748a15a",
+    "dist/sg/links.bin": "204fc5bbf42ed007e39737e08d06e9ef7cf329b2de7f4225ab13f14465a6ac87",
+    "dist/sg/places.bin": "bde4920f7ab9a8b91216c396e35d1ac82597bbfe40a0473d02eb350d205de58b",
+    "dist/sg/roads.bin": "525cb81db3e4aacc788d46361b87e963394715b65fa85568e1560f99ce970562",
+    "dist/sg/streets.bin": "23fff685e0d1e582f3fef9ed2707b94d6b51117fc7ab3133cbd60d39e71c1d14",
+    "dist/sg/transit.bin": "66ba67fbf8450e9cecad0ee5012c7fa8f3342ba3e3ac7642ce12c3e3902e443e",
+    "dist/geodata.js": "4171ee0e9cd0122bcd8c89e2ef771643ac4c6b1f3169b0ee61e0c2dc515dc1bb",
+    "dist/sg-times.js": "70c8ec5121ac932e804b518922e7a9e20d55680f54f64b7c215d6adc5c465bbd",
+    "dist/sg-assignments.js": "f1281da40e2bac519fa59371c18cb018bb73aeee68abe446c43f506987aa70e5",
+    "dist/transit-data.js": "5fc3bf86fb93ef0cc3d05b84eaf04f7e04d189369d5904e4b74a00c548dbc6c2"
+  },
+  "fixtures": {
+    "sg": {
+      "car": {
+        "x": -3563.529,
+        "z": -9467.622,
+        "h": 4.976699653589793,
+        "spec": "taxi",
+        "travel": 325,
+        "v": 0,
+        "steer": 0,
+        "door": 0,
+        "brake": true,
+        "open": false,
+        "elev": 0.073,
+        "parked": "WDL-02"
+      },
+      "b": null,
+      "foot": null,
+      "j": null,
+      "hour": -1,
+      "mouse": true,
+      "sound": true,
+      "viewMode": 0,
+      "pan": 0,
+      "tilt": 0,
+      "zoom": 1
+    },
+    "sz": {
+      "version": 1,
+      "car": {
+        "x": -303.55390063310443,
+        "z": -3549.8210470312433,
+        "h": 5.249148653589794,
+        "elev": 0,
+        "model": 0,
+        "parked": "CLD-03",
+        "travel": 123
+      },
+      "walk": {
+        "x": 0,
+        "z": 0,
+        "h": 0
+      },
+      "minute": 720,
+      "driving": true,
+      "viewpoint": 1,
+      "orbit": 0,
+      "tilt": 0,
+      "zoom": 1
+    }
+  },
+  "recordings": [
+    [
+      "bt0.jpg",
+      "2285a7673300cb741e47680c067a90bfa3097ea81b8f085b91df058173302b01"
+    ],
+    [
+      "hall.jpg",
+      "c65923af61f67a9e67db5838086d87b7c9ed44d758ef4dd5f28d0441c1e3d8c5"
+    ],
+    [
+      "in.jpg",
+      "417ca492c807c5e1c8b88f029b1e697a2d5a58c068df550a9cb1e2bb41f65e0e"
+    ],
+    [
+      "out.jpg",
+      "7020af27047f4d62ddfcb65bed094df5d1d2e77fb8c707acab113cdfe42a672c"
+    ],
+    [
+      "pioneer.jpg",
+      "58477e92df2ca664ba5fbb71be3b65b8f72b27d0a0570d99f1467717bcfa06cb"
+    ],
+    [
+      "s0.jpg",
+      "0a62015a44a6835cb92dfea20ac6fa47d9f61c63786b8ee5af65c0db57b3dc7d"
+    ]
+  ],
+  "compare": [
+    "WIDTH=720 CAMS='{\"hall\":[-12761.89,1.67,1205.03,-0.3455,0,0,1.04,0.57]}' RUNS='{\"out\":[\"179\",0,0,0,\"cab\"],\"in\":[\"199\",0,-1,0,\"street\"],\"pioneer\":[\"179\",0,3,0,\"street\"]}' node render-sg.mjs qa/compare hall out in pioneer",
+    "node render-views.mjs qa/compare/ '[[0,0,0,1]]'"
+  ],
+  "checks": "node check-journey.mjs && node check-parking.mjs && node check-dispatch.mjs --network && node check-singapore.mjs && node check-woodlands.mjs"
+}

@@ -1,12 +1,12 @@
-import {coast} from './harbour.js?v=2.7.0'
+import {coast} from './harbour.js?v=2.9.0'
 // All posture and collision decisions are made on the 60 Hz simulation clock.
 // Camera and listener use the result even on frames that draw multiple ticks.
-import {clamp} from './world.js?v=2.7.0'
+import {clamp} from './world.js?v=2.9.0'
 
 const duration=.74
 const approach=(a,b,h)=>a+(b-a)*(1-Math.exp(-h))
 export function resetPosture(a){
- Object.assign(a,{flat:false,prone:0,proneRate:0,crouched:false,duck:0,lean:0,lookX:0,lookZ:0,slideMix:0,
+ Object.assign(a,{flat:false,diveTime:0,prone:0,proneRate:0,crouched:false,duck:0,lean:0,lookX:0,lookZ:0,slideMix:0,
   slideTime:0,slideX:0,slideZ:0,readyAt:0,lastC:false,lastCtrl:false,lastZ:false,lastRun:false,stayLow:false})
 }
 export function height(a){
@@ -39,12 +39,14 @@ export function posture(round,dt,k,f){
   round.sprint=0
   return {sprint:false,duck:false,side:0}
  }
+ p.diveTime=Math.max(0,p.diveTime-dt)
  const wasFlat=p.flat
  if(prone&&onFloor){
   p.flat=!p.flat
   endSlide(round)
  }else if(p.flat&&(startRun||k.jump||down))p.flat=false
  if(wasFlat!==p.flat){
+  p.diveTime=p.flat&&round.sprint>.43&&p.moving>4.65?.31:0
   round.event('prone',{down:p.flat})
   if(wasFlat)k.jump=false
  }

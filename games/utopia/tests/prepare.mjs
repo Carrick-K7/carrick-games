@@ -1,3 +1,4 @@
+import { reefArt } from '../src/oceanArt.ts'
 import { coastTexture, waterGrid } from '../src/water.ts'
 // Measures CPU scene setup, simulation and dynamic mesh preparation. No GPU or display timing.
 import * as T from 'three'
@@ -40,10 +41,12 @@ function frame() {
     revision = w.revision
   }
   rig.update(1 / 60, w)
+  if (rig.cam.position.y < -1) reef.detail(rig.cam.position, 150)
   if (!rig.cam.userData.closedRoom) for (const kit of [map, city, growing]) kit.detail(rig.cam.position, 150)
   move(live, w, rig.cam, rig.street)
   return performance.now() - t
 }
+const reef = new Kit(mat, false, true)
 const cameras = {}
 for (const view of [
   'bay',
@@ -64,8 +67,23 @@ for (const view of [
   'villaRoom',
   'library',
   'clinic',
+  'assembly',
+  'parkSouth',
+  'machine',
+  'dive',
   'terminal',
 ]) {
+  if (view === 'assembly' || view === 'parkSouth' || view === 'machine' || view === 'dive') {
+    rig.stop()
+    if (view === 'assembly') rig.goal = { x: 394, y: 1.4, z: -359, d: 56, pitch: 0.6, yaw: 0.43 }
+    if (view === 'parkSouth') rig.goal = { x: 153, y: 4, z: 153, d: 203, pitch: 0.71, yaw: 0.29 }
+    if (view === 'machine') rig.startActivity('robot', w)
+    if (view === 'dive') {
+      reefArt(reef)
+      reef.flush()
+      rig.startActivity('dive', w)
+    }
+  }
   if (view === 'terminal') rig.explore(w).terminal()
   if (['library', 'villaRoom', 'clinic'].includes(view))
     rig.explore(w).arrive(w.lots.find((l) => l.kind === (view === 'villaRoom' ? 'villa' : view)))
@@ -94,7 +112,11 @@ for (const view of [
   const frustum = new T.Frustum().setFromProjectionMatrix(proj)
   let batches = 0,
     faces = 0
-  for (const kit of rig.cam.userData.closedRoom ? [live] : [map, city, growing, live])
+  for (const kit of rig.cam.position.y < -1
+    ? [reef, live]
+    : rig.cam.userData.closedRoom
+      ? [live]
+      : [map, city, growing, live])
     for (const { mesh } of kit.buckets.values()) {
       if (!mesh || !mesh.count || !mesh.visible || (mesh.frustumCulled && !frustum.intersectsObject(mesh)))
         continue

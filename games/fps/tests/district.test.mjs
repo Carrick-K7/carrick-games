@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {zones,free,clear,move} from '../dist/world.js?v=2.7.0'
-import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.7.0'
-import {finish} from '../dist/finish.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {zones,free,clear,move} from '../dist/world.js?v=2.9.0'
+import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.9.0'
+import {finish} from '../dist/finish.js?v=2.9.0'
 import * as T from '../dist/vendor/three.module.js'
 let seed=6279
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -14,20 +14,17 @@ const solo=(cfg={},fn)=>{const r=new Round(cfg,fn);r.units=[r.p];return r}
  assert.deepEqual(halls.map(h=>roomAt(h.x,h.z)),[0,1,2,3])
  assert.ok(zones.every(q=>free(r.boxes,q.x,q.z)))
  const panels=r.boxes.filter(b=>b.type==='panel')
- assert.equal(panels.length,40)
+ assert.equal(panels.length,38)
  for(const [idx,b] of r.boxes.entries())assert.equal(b.index,idx)
  const b=panels.find(b=>b.x===-15.5&&b.z===55),a={x:b.x,y:0,z:56},q={x:b.x,z:54}
  const route=grid.flow(q)[grid.idx(a.x,a.z)]
  assert.ok(!free(r.boxes,b.x,b.z)&&!clear(r.boxes,a,q))
- r.breakBox(b,46,r.p)
- assert.ok(!b.dead&&!clear(r.boxes,a,q))
- r.breakBox(b,48,r.p)
- assert.ok(b.dead&&free(r.boxes,b.x,b.z)&&clear(r.boxes,a,q))
- assert.ok(grid.flow(q)[grid.idx(a.x,a.z)]<route)
+ for(let i=0;i<4;i++)r.explode(a,r.p,6,165,'frag')
+ assert.ok(!b.dead&&!free(r.boxes,b.x,b.z)&&!clear(r.boxes,a,q))
+ assert.equal(grid.flow(q)[grid.idx(a.x,a.z)],route)
  for(let f=0;f<16;f++)move(r.boxes,a,0,-.13)
- assert.equal(roomAt(a.x,a.z),0)
+ assert.equal(roomAt(a.x,a.z),-1)
  assert.ok(r.boxes.some(m=>m.type==='lintel'&&m.area===0&&!m.dead))
- assert.ok(!new Round().boxes[b.index].dead)
 }
 {
  const r=solo()
@@ -60,9 +57,9 @@ const solo=(cfg={},fn)=>{const r=new Round(cfg,fn);r.units=[r.p];return r}
  const events=[],r=new Round({level:1},(k,e)=>{if(k==='break'||k==='stride')events.push(k)})
  step(r,60*20)
  assert.equal(new Set(r.units.slice(1,16).map(a=>a.lane)).size,4)
- assert.ok(r.breachCount[1]>0&&events.includes('break')&&events.includes('stride'))
- assert.equal(r.breachCount[0],0)
- console.log('AI-only scenery changes at 20 s',r.breachCount[1])
+ assert.ok(!events.includes('break')&&events.includes('stride'))
+ assert.ok(!r.boxes.some(b=>b.dead))
+ console.log('Four AI lanes, fixed walls and unobstructed doorways passed')
 }
 {
  const m={}

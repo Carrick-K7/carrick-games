@@ -1,16 +1,49 @@
 import { expect, test } from '@playwright/test';
 
-test('enter a real AI round from the loadout lobby', async ({ page }) => {
-  test.setTimeout(120000);
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/fps/');
-  await page.locator('#formats button').first().click();
-  await page.locator('[data-do=play]').click();
-  await expect(page.locator('#field')).toBeVisible({ timeout: 60000 });
-  await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
-  await expect(page.locator('#view')).toBeVisible();
-  expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#view')!.width)).toBeGreaterThan(100);
-  await page.keyboard.press('Escape');
-  expect(errors).toEqual([]);
+for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
+  test('enter a real AI round from the loadout lobby · ' + title, async ({ page }) => {
+    test.setTimeout(120000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/fps/');
+    const mode = page.locator('#formats button').nth(index);
+    await expect(mode).toContainText(title);
+    await mode.click();
+    await expect(mode).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-do=play]').click();
+    await expect(page.locator('#field')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
+    await expect(page.locator('#view')).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#view')!.width)).toBeGreaterThan(100);
+    await page.keyboard.press('Escape');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('v2 export imports on confirmation and preserves prior modes after reload', async ({ page }) => {
+  const settings = {
+    volume: 31, music: 45, previousMusic: 82, feedback: 80, brightness: 75, mute: false, sens: 45,
+    quality: 1, shake: 1, fps: 0, fov: 66, format: 2, team: 1, level: 1, kit: 0, sidearm: 3, alternate: 5, blade: 10,
+  };
+  const career = {
+    played: 6, wins: 3, downs: 12, assists: 2, deaths: 4, seconds: 100,
+    byMode: [0, 1, 2].map(() => ({ played: 2, wins: 1, downs: 4 })),
+  };
+  const file = { type: 'carrick-fps', version: 2, settings, career: { ...career, points: 5200 } };
+  await page.goto('/fps/#export');
+  const upload = () => page.locator('.profileTools input[type=file]').setInputFiles({
+    name: 'profile.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)),
+  });
+  const saved = () => page.evaluate(() => localStorage.getItem('breakwater-career-v1'));
+  const before = await saved();
+  await upload();
+  await page.locator('.profileTools').getByRole('button', { name: '取消' }).click();
+  expect(await saved()).toEqual(before);
+  await upload();
+  await page.getByRole('button', { name: '确认替换' }).click();
+  await page.reload();
+  expect(JSON.parse((await saved())!)).toEqual({
+    ...career, byMode: [...career.byMode, { played: 0, wins: 0, downs: 0 }],
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('breakwater-settings-v1')!))).toMatchObject(settings);
 });

@@ -2,17 +2,17 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.7.0'
-import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.7.0'
-import {fitModel} from '../dist/mounts.js?v=2.7.0'
-import {unpack} from '../dist/collection.js?v=2.7.0'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.7.0'
-import {flourish} from '../dist/blade-art.js?v=2.7.0'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {Tape} from '../dist/tape.js?v=2.7.0'
-import {drawSight} from '../dist/hud.js?v=2.7.0'
-import {knifeTime} from '../dist/loadout.js?v=2.7.0'
-import {profile,readProfile} from '../dist/profile.js?v=2.7.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.9.0'
+import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.9.0'
+import {fitModel} from '../dist/mounts.js?v=2.9.0'
+import {unpack} from '../dist/collection.js?v=2.9.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.9.0'
+import {flourish} from '../dist/blade-art.js?v=2.9.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {Tape} from '../dist/tape.js?v=2.9.0'
+import {drawSight} from '../dist/hud.js?v=2.9.0'
+import {knifeTime} from '../dist/loadout.js?v=2.9.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.9.0'
 
 const m={assets:{}}
 for(const file of ['kit','arms','addons',...galleryItems.map(id=>'portrait'+id)]){
@@ -56,8 +56,8 @@ for(const id of galleryItems){
  assert.equal(r.supply[r.mag],r.gun.mag)
  assert.equal(r.reserve[r.mag],r.gun.mag*5)
  r.supply[r.mag]--;r.refill()
- assert(Math.abs(r.reload-r.gun.reload*(id===5?.68:1))<1e-9)
- tick(r,Math.ceil(r.gun.reload*60)+2)
+ assert(Math.abs(r.reload-r.loadPlan.span)<1e-9)
+ tick(r,Math.ceil(r.loadPlan.span*60)+2)
  assert.equal(r.supply[r.mag],r.gun.mag)
  assert.equal(r.reserve[r.mag],r.gun.mag*5-1)
  for(const level of [1,2]){

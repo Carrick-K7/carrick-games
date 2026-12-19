@@ -21,6 +21,7 @@ function noise() {
 }
 export class Display {
   r: T.WebGLRenderer
+  reef?: Kit
   scene = new T.Scene()
   cam = new T.PerspectiveCamera(39, 1, 0.16, 2100)
   light = new T.OrthographicCamera(-600, 600, 510, -510, 1, 1540)
@@ -248,6 +249,7 @@ export class Display {
       1 - Math.abs(c.quaternion.dot(this.lastMirrorQ)) > 0.000007
     if (
       this.level > 0 &&
+      c.position.y > -1 &&
       u.terrace.value < 1.5 &&
       (this.lastReflection < 0 ||
         relight ||
@@ -272,11 +274,14 @@ export class Display {
       this.water.visible = true
       this.weather.visible = true
     }
-    if (enclosed) for (const kit of this.staticKits) kit.root.visible = false
-    this.weather.visible = this.water.visible = !enclosed
+    const diving = c.position.y < -1 && this.reef?.root.visible
+    if (enclosed || diving)
+      for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef
+    this.weather.visible = this.water.visible = !enclosed && !diving
     r.setRenderTarget(this.target)
     r.render(this.scene, c)
-    if (enclosed) for (const kit of this.staticKits) kit.root.visible = true
+    if (enclosed || diving)
+      for (const kit of this.staticKits) kit.root.visible = kit !== this.reef || !!diving
     this.weather.visible = this.water.visible = true
     if (this.level > 0) {
       this.quad.material = this.blur

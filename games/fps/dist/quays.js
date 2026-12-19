@@ -1,6 +1,6 @@
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.7.0'
-import {PI,lighter} from './geo.js?v=2.7.0'
+import {tracks,coast} from './harbour.js?v=2.9.0'
+import {PI,lighter} from './geo.js?v=2.9.0'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
@@ -51,6 +51,7 @@ export function quays(g,bg,r,mats,word){
  word(mats,'station','A    /    SOUTH   YARD','#16525c','#f9f2d6',51)
  word(mats,'oilmark','E   /   PETROL','#8c3724','#f6e9ce',61)
  for(const b of r.boxes){
+  if(b.type==='customs')serviceBuilding(g,b,mats,word)
   if(b.type==='wagon')wagon(g,b)
   if(b.type==='tank')refinery(g,b)
   if(b.type==='truss'){
@@ -64,10 +65,10 @@ export function quays(g,bg,r,mats,word){
  }
  for(const t of tracks){
   for(const s of [-1,1]){
-   g.box(t+s*1.08,.045,147,.104,.087,101,rail)
-   g.box(t+s*1.08,.103,147,.074,.034,101,0x96948d)
+   g.box(t+s*1.08,.045,(coast.z+96)/2,.104,.087,coast.z-96,rail)
+   g.box(t+s*1.08,.103,(coast.z+96)/2,.074,.034,coast.z-96,0x96948d)
   }
-  for(let z=97;z<198;z+=1.02)g.box(t,.029,z,3.24,.052,.19,0x635441,'plate')
+  for(let z=97;z<coast.z;z+=1.02)g.box(t,.029,z,3.24,.052,.19,0x635441,'plate')
  }
  // Steel roof, sawtooth fascias, skylights and signage on both approaches.
  g.at(0,0,128);g.box(0,10,0,26,.4,32,0xa5adab,'plate',0,0,0,6,8)
@@ -97,15 +98,15 @@ export function quays(g,bg,r,mats,word){
  }
  // Ballasted service roads and berth markers. The playable boundary ends at the kerb.
  for(const side of [-1,1]){
-  for(const x of [49,82])for(let z=-193;z<194;z+=8)g.box(x*side,.019,z,.13,.025,3.91,0xd9c08a)
+  for(const x of [49,82])for(let z=-coast.z+5;z<coast.z-4;z+=8)g.box(x*side,.019,z,.13,.025,3.91,0xd9c08a)
   for(const z of [-85,94])for(let x=-103;x<103;x+=8)g.box(x,.022,z,.15,.023,3.64,0xd8bc80,'flat',0,PI/2)
-  for(let i=-196;i<198;i+=5){
+  for(let i=2-coast.z;i<coast.z;i+=5){
    const x=(coast.x+.25)*side
    g.box(x,.41,i,.54,.82,5,0x8d9796,'cement')
    g.box(x,.85,i,.56,.07,2.48,gold)
    if(i%3===0)g.cyl(x,1.21,i,.44,.98,.44,dark)
   }
-  for(let x=-102;x<=105;x+=12)bg.box(x,2.34,side*200,11.94,4.7,3,lighter((x%5)?steel:blue,1.52),'plate',0,0,0,4,1)
+  for(let x=-102;x<=105;x+=12)bg.box(x,2.34,side*(coast.z+2),11.94,4.7,3,lighter((x%5)?steel:blue,1.52),'plate',0,0,0,4,1)
   // Coastal chimneys, distant housing and water towers along the outer industrial belt.
   for(let j=0;j<8;j++){
    const x=side*(124+7*(j%4)),z=-178+j*49
@@ -118,4 +119,44 @@ export function quays(g,bg,r,mats,word){
    }
   }
  }
+}
+
+// Dispatch office, workshops and pump control. The concrete lower floor
+// matches the permanent solid used by bullets and the navigation grid.
+function serviceBuilding(g,b,mats,word){
+ const {x,z,w,d,h,c,sign}=b
+ const name='yardSign'+sign.slice(0,2)
+ const tone=[0x386470,0x884735,0x4e5b59][c]
+ word(mats,name,sign,'#1d3235','#fdf1cc',58)
+ g.at(x,0,z)
+ g.box(0,h*.5,0,w,h,d,lighter(concrete,1.61),'cement',0,0,0,w/4,h/4)
+ g.box(0,h-1.21,0,w+.04,2.36,d+.04,lighter(tone,1.98),'plate',0,0,0,w/3,1.4)
+ g.box(0,h+.05,0,w+.49,.24,d+.62,dark)
+ g.box(0,.29,0,w+.11,.58,d+.11,steel,'cement')
+ for(const side of [-1,1]){
+  const front=side*d/2
+  for(const dir of [-1,1]){
+   const col=(w/2-.21)*dir
+   g.box(col,h*.5,front,.42,h,.18,steel)
+   for(let k=0;k<5;k++)g.box(col,.45+.3*k,front+.099*side,.44,.3,.064,k%2?dark:gold)
+   const sx=(w*.25+1.62)*dir
+   const span=w/2-4.4
+   g.box(sx,h-1.44,front+.07*side,span,1.29,.06,dark)
+   g.box(sx,h-1.44,front+.113*side,span-.14,1.13,.056,0x48717c,'plate')
+   for(let k=-2;k<=2;k++)g.box(sx+span*k*.19,h-1.44,front+.155*side,.058,1.21,.062,steel)
+   // Painted chevrons indicate the two covered exits, without a HUD path.
+   for(const v of [-1,1])g.box(col*.79,1.64+v*.32,front+.069*side,.24,.99,.05,0xf0ce79,'flat',0,0,dir*v*.79)
+  }
+  g.box(0,h-1.44,front+.136*side,6.25,1.59,.27,steel)
+  g.add('plane',0,h-1.44,front+.29*side,6.06,1.42,1,pale,name,0,side>0?0:PI)
+  g.box(0,1.36,front+.044*side,4.98,2.72,.15,0x48575b,'plate',0,0,0,2,1)
+  for(let i=1;i<=9;i++)g.box(0,.27*i,front+.14*side,4.92,.044,.035,dark)
+  g.box(0,2.79,front+.18*side,5.66,.12,.62,dark)
+  g.box(0,2.71,front+.38*side,1.54,.07,.11,0xffe7ad,'light')
+ }
+ for(let i=-1;i<=1;i+=2){
+  g.box(i*w*.28,h+.49,0,2.03,.83,1.74,0x768280,'plate')
+  g.box(i*w*.28,h+.92,0,2.18,.094,1.88,steel)
+ }
+ g.reset()
 }

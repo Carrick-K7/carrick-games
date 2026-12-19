@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
-import {kits,free} from '../dist/world.js?v=2.7.0'
-import {cues} from '../dist/cues.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
+import {kits,free} from '../dist/world.js?v=2.9.0'
+import {cues} from '../dist/cues.js?v=2.9.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const solo=(cfg={},event)=>{
  const r=new Round({seed:20261213,...cfg},event)
@@ -40,19 +40,16 @@ const solo=(cfg={},event)=>{
  const panel=r.boxes.find(b=>b.type==='panel'&&b.x===-15.5&&b.z===55)
  r.phase=1;r.zone=r.zones[r.phase]
  r.units=[p,a];Object.assign(a,{x:-16,z:59,goal:{x:-16,z:49},arrived:false,plan:5})
- r.breakBox(panel,44,p)
- assert.ok(!a.entry)
- r.breakBox(panel,55,p)
- assert.ok(a.entry)
+ r.explode({x:panel.x,y:1,z:56},p,6,250,'frag')
  let prior={...a},crossed=false
  for(let i=0;i<180;i++){
   tick(r,1)
   assert.ok(Math.hypot(prior.x-a.x,prior.z-a.z)<.16)
   assert.ok(free(r.boxes,a.x,a.z,.305))
-  if(prior.z>=55&&a.z<55&&Math.abs(a.x-panel.x)<1.16)crossed=true
+  if(prior.z>=55&&a.z<55){assert(Math.abs(a.x-panel.x)>panel.w/2+.3);crossed=true}
   prior={...a}
  }
- assert.ok(crossed&&!a.entry)
+ assert.ok(crossed&&a.z<52)
 }
 {
  // Replay identity must survive unrelated sound, HUD and particle randomness.
@@ -70,8 +67,8 @@ for(const id of [0,5])assert.equal(cues.entries['fire'+id].length,6)
 assert.equal(cues.entries.hit.length,5)
 assert.equal(cues.entries.cloth.length,4)
 assert.ok(kits[5].bolt)
-console.log('Frame pacing, re-centering, buffered clicks, switches, opening traversal and repeatability passed.')
-import {Pace} from '../dist/pace.js?v=2.7.0'
+console.log('Frame pacing, re-centering, buffered clicks, switches, fixed-cover detour and repeatability passed.')
+import {Pace} from '../dist/pace.js?v=2.9.0'
 {
  const meter=new Pace()
  meter.observe(1500)
@@ -82,7 +79,7 @@ import {Pace} from '../dist/pace.js?v=2.7.0'
  assert.deepEqual(meter.report(),{fps:52,p95:62,slow:6})
  console.log('Local frame interval report and pause exclusion passed.')
 }
-import {FrameLoop} from '../dist/pace.js?v=2.7.0'
+import {FrameLoop} from '../dist/pace.js?v=2.9.0'
 {
  const records=[],tasks=new Map()
  let id=0

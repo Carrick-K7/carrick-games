@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {unpack,dress,finishProp} from '../dist/collection.js?v=2.7.0'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.7.0'
-import {propAtlas} from '../dist/preparation.js?v=2.7.0'
-import {customize} from '../dist/attachments.js?v=2.7.0'
-import {fitModel} from '../dist/mounts.js?v=2.7.0'
-import {loadPlan} from '../dist/handling.js?v=2.7.0'
+import {unpack,dress,finishProp} from '../dist/collection.js?v=2.9.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.9.0'
+import {propAtlas} from '../dist/preparation.js?v=2.9.0'
+import {customize} from '../dist/attachments.js?v=2.9.0'
+import {fitModel} from '../dist/mounts.js?v=2.9.0'
+import {loadPlan} from '../dist/handling.js?v=2.9.0'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const art={meshes:{}}
@@ -97,7 +97,7 @@ for(const [id,tag,prefix] of sources){
    assert(d.clip===p.bridge&&d.clip.visible&&d.carrier.visible)
    assert.equal(d.rounds.filter(o=>o.visible).length,5)
    assert(d.rounds.every(o=>o.children[0].geometry===p.round.children[0].geometry))
-   pose(0,{reload:customize(5).reload*.73,reloadEmpty:true})
+   pose(0,{reload:loadPlan(5,customize(5)).span*.805,reloadEmpty:true})
    assert(p.factoryLens.visible&&!d.clip.visible&&d.carrier.visible)
    assert.equal(d.rounds.filter(o=>o.visible).length,1)
    pose(0)

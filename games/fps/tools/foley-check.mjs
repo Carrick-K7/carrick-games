@@ -16,7 +16,7 @@ Math.random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/2**32)
 const db=x=>+(20*Math.log10(Math.max(1e-8,x))).toFixed(1)
 const output=process.argv[3]
 async function render(id,mode,stop=null){
- const k=kits[id],cycle=mode==='cycle',length=cycle?k.interval:k.reload
+ const k=kits[id],cycle=mode==='cycle',length=cycle?k.interval:loadPlan(id,k).span
  const ctx=new OfflineAudioContext(2,Math.round((length+.51)*R),R)
  const s=new AudioEngine({music:0,volume:100,mute:false,feedback:80})
  s.init(ctx,bank)

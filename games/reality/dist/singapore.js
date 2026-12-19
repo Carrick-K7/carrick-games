@@ -1,3 +1,8 @@
+import {readSingapore,saveSingapore} from './sg-journey.js'
+import {arcWalk,arcGrade,arcBarrier,arcClose,base as lwn} from './sg-arc.js'
+import {kerb,atKerb,atBay,stopObstacle} from './sg-kerbs.js'
+import {apronView,outbound,eastHall,eastU,eastV,eastRow,gates,gateAt,footBlock,defaults,world,gateX,closeToBL,westHall,boardingPoint,origin,uv,inConcourse} from './sg-boon.js'
+import {frameDuration} from './journey.js'
 import {progress as saveSlot} from './progress.js'
 import {observe,locateLot} from './parking.js'
 import {drawLots} from './lot-model.js'
@@ -5,11 +10,11 @@ import {mountParking} from './parking-ui.js'
 import {localNow,midnight,minuteAt,hm,vehicle,pace,timetable,runsOn,nextRun,dateStr} from './sg-dispatch.js'
 import {serviceTraffic} from './sg-traffic.js'
 import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
-import {readData,indexData,db,marks,nearRoad,parking,inBlock,dry,distTo,track,onTrack,busTrip} from './sg-net.js'
+import {readData,worldStop,indexData,db,marks,jwCurb,nearRoad,parking,inBlock,dry,distTo,busTrip} from './sg-net.js'
 import {createWorld,drawWorld,masks,trafficAt} from './sg-world.js'
 import {sgEye,prepareSGFleet,drawSGVehicle,updateSGMirrors} from './sg-fleet.js'
 import {drive,serviceRoad,busPose,busTick} from './sg-service.js'
-import {setupMap,radar,openAtlas,preferences} from './sg-map.js'
+import {gateChooser,setupMap,kerbServices,radar,openAtlas,preferences} from './sg-map.js'
 import {C,S,clamp,PI} from './geo.js'
 const $=id=>document.getElementById(id)
 const panel=$('panel'),params=new URLSearchParams(window.offlineSearch||location.search),journey=saveSlot('sg','carrick.sg.2')
@@ -61,42 +66,12 @@ function toast(msg,ms=2500){
 function resetCam(n=0){viewMode=n;pan=0;tilt=0;zoom=1;lastHUD=-1000}
 function save(){
  if(!ready||!car)return
- let b=null,j=null
- if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,stopId:bus.list[index]?.id,rev:23}
- }
- if(fare){const {seg,...rest}=fare;j=rest}
- try{
-  journey.write(JSON.stringify({car,foot,b,j,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}))
- }catch{}
+ return saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom})
 }
 function load(){
- let s
- try{s=JSON.parse(journey.read())}catch{}
- if(!s?.car||!Number.isFinite(s.car.x+s.car.z+s.car.elev+s.car.h))return false
- car={...s.car,v:0,throttle:0,steer:0};foot=s.foot
- ;({hour,mouse,sound,viewMode,pan,tilt,zoom}=s)
- virtualTime=Number.isFinite(s.virtualTime)?s.virtualTime:null
- if(s.b){
-  const l=db.lines.find(v=>v[0]===s.b.no&&v[1]===s.b.dir)
-  if(l)bus=Object.assign(busTrip(l),s.b)
-  if(!bus||!bus.list[bus.index])return false
-  if(s.b.rev<22||!s.b.rev||s.b.rev===22&&bus.wood?.length||s.b.stopId!==bus.list[bus.index].id){
-   const nearest=onTrack(bus.seg,car,0,bus.total,s.b.at)
-   if(nearest){
-    bus.at=s.b.wait>0&&s.b.stopId===bus.list[s.b.index]?.id?bus.list[s.b.index].d:nearest.d
-    const index=bus.list.findIndex(q=>q.d>=bus.at-1.5)
-    bus.index=index<0?bus.list.length-1:index
-    if(bus.served!=null)bus.served=bus.index
-    if(s.b.wait>0)bus.at=bus.list[bus.index].d
-    if(bus.auto||s.b.wait>0&&bus.wood?.length)Object.assign(car,busPose(bus,bus.at))
-   }
-  }
-  bus.plan=pace(bus)
-  const v=vehicle(bus.no,bus.departure?.m,bus.dir,bus.departure?.ts)
-  car.model=v.model;car.operator=v.operator
- }
- if(s.j)fare={...s.j,seg:track(s.j.path)}
+ const data=readSingapore(journey)
+ if(!data)return false
+ ;({car,foot,bus,fare,hour,virtualTime,mouse,sound,viewMode,pan,tilt,zoom}=data)
  return true
 }
 function home(){
@@ -107,31 +82,85 @@ function home(){
 $('home').onclick=$('back').onclick=home
 $('retry').onclick=()=>window.name==='carrick-offline'?home():location.reload()
 function travel(t){
+ const roadside=kerb(t.id)
+ if(roadside)t={...t,...roadside.wait,eye:1.67,...(t.id==='27211'?{h:lwn[2]-PI/2,eye:1.82}:{})}
+ if(t.id==='22009'&&Number.isInteger(t.gate))t={...t,...boardingPoint(t.gate)}
+ if(t.id==='22009'&&t.alight&&!t.east){const [x,z]=world(52,uv(t.bay.x,t.bay.z)[1]);t={...t,x,z,eye:1.67,h:origin[2]+PI,concourse:true}}
+ const curb=jwCurb(t.id)
+ if(curb)t={...t,x:curb.x-S(curb.h)*.68,z:curb.z+C(curb.h)*.68,h:curb.h+PI,eye:1.67}
  const q=parking(t.x,t.z)
  const ok=t.eye<0||dry(t.x,t.z)&&!inBlock(t.x,t.z)
  if(!t.slug&&(!q||q.d>500)&&!ok)return false
  const here=q&&q.d<1200?q:parking(marks[0].x,marks[0].z)
  car=newCar(here);fare=bus=foot=null
  if(t.eye){
-  foot={x:t.x,z:t.z,h:t.h,y:t.eye,base:t.tilt||0,name:t.zh,scenic:true,ok}
+  foot={x:t.x,z:t.z,h:t.h,y:t.eye,base:t.tilt||0,name:t.zh||t.name,scenic:!t.walk&&!t.concourse&&!roadside,waiting:roadside?.id,service:t.service,ok}
  }else if(ok&&(!q||q.d>180||t.id)){
   foot={x:t.x,z:t.z,h:q?.h||0,y:1.67,base:0,name:t.name,ok:true}
  }
  resetCam();save()
- if(ready)toast((t.zh||t.name)+(foot?.scenic?'　·　F 上车':!foot&&q?.d>22?'　·　附近道路 '+lengthLabel(q.d):''))
+ if(ready&&roadside)toast(t.name+'　·　F 选择经停线路　·　1 出租车')
+ else if(ready&&t.concourse)toast('沿地面指引到站台　·　F 搭乘　·　5 选择班次')
+ else if(ready)toast((t.zh||t.name)+(foot?.scenic?'　·　F 上车':!foot&&q?.d>22?'　·　附近道路 '+lengthLabel(q.d):''))
  return true
 }
 function chooseTaxi(){
  let p=player(),q=parking(p.x,p.z)
  if(!q){toast('附近没有可行驶的道路');return}
- if(!bus&&foot&&distTo(foot,car)<260){board();return}
+ if(!bus&&foot&&distTo(foot,car)<260){foot=null;resetCam();save();return}
  car=newCar(q);bus=foot=fare=null;resetCam();save();toast('已切换出租车　·　靠左行驶')
 }
+function selectedAt(i){
+ return gates[i]?.includes(foot?.service)?foot.service:defaults[i]
+}
+function stationTrip(i){
+  const l=outbound(db.lines,selectedAt(i))
+  return l&&busTrip(l)
+}
+function routes(){
+ const k=atKerb(foot)
+ if(k&&kerbServices(k.id))return
+ const i=gateAt(foot)
+ if(i>=0&&gates[i].length>1)return gateChooser(i)
+ openAtlas('lines',i>=0?stationTrip(i):bus||null)
+}
 function board(){
- if(foot){foot=null;resetCam();save();return}
+ const k=atKerb(foot)
+ if(k&&foot.waiting===k.id&&!bus&&kerbServices(k.id))return
+ const i=gateAt(foot)
+ if(i>=0&&!(bus&&distTo(car,foot)<9)){
+  const t=stationTrip(i)
+  if(t){startBus(t,t.list.findIndex(s=>s.id==='22009'),true);return}
+ }
+ if(foot){
+  if(foot.fromArcBus&&bus&&k?.id!=='27211'){toast('沿原路返回 27211 站候车区，再按 F 上车');return}
+  foot=null;resetCam();save();return
+ }
  if(Math.abs(car.v)>.17){toast('请先停车');return}
  if(bus)bus.auto=false
  car.v=0
+ const stop=bus?.list[bus.index]
+ if(atBay(car,stop)){
+  const e=kerb(stop.id).exit
+  foot={...e,y:1.67,base:0,ok:true};car.open=true;resetCam();save()
+  if(stop.id==='27211'){
+   Object.assign(foot,{h:lwn[2]-PI/2,y:1.82,fromArcBus:true})
+   toast('沿有盖步道直行，过支路右转，再向左上坡至 The Arc',5200)
+  }else toast('已到 '+stop.name+'　·　5 换乘　·　F 返回车内')
+  return
+ }
+ const curb=jwCurb(stop?.id)
+ if(curb&&distTo(stop.bay,car)<2){
+  const x=curb.x-S(curb.h)*.45,z=curb.z+C(curb.h)*.45
+  if(!inBlock(x,z)&&dry(x,z)){
+   foot={x,z,h:curb.h,y:1.67,base:0,ok:true};car.open=true;resetCam();save();return
+  }
+ }
+ if(stop?.id==='22009'&&stop.berth&&distTo(car,stop.bay)<1.9){
+  const e=stop.east?boardingPoint(stop.gate):null
+  const [x,z]=e?[e.x,e.z]:stop.alight?world(51.6,uv(stop.bay.x,stop.bay.z)[1]):world(gateX(stop.gate),3.1)
+  foot={x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true};car.open=true;resetCam();save();return
+ }
  const dir=car.spec==='bus'?-1:1
  for(const k of [dir,-dir])for(let n of [1.95,2.8,4]){
   let x=car.x+C(car.h)*n*k,z=car.z+S(car.h)*n*k
@@ -155,7 +184,7 @@ function startBus(t,i,auto,departure=null){
  const q=busPose(t,bus.at)
  car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:1,open:true}
  foot=fare=null;resetCam();save()
- toast(t.no+' 路 · '+fleet.note+'　'+(chosen?hm(chosen.m)+' 发车 · ':'')+(auto?'点击站名可暂停':'T 关门发车'),4650)
+ toast(t.no+' 路 · '+fleet.note+'　'+(chosen?hm(chosen.m)+' 发车 · ':'')+(auto?'点击站名可暂停':t.reverseEnd&&i===0?'T 关门　·　S 倒车出位':'T 关门发车'),4650)
 }
 function manual(){
  if(!bus?.auto)return
@@ -197,9 +226,14 @@ function physics(dt){
   const x=foot.x+(f*S(foot.h)+s*C(foot.h))*speed,z=foot.z+(-f*C(foot.h)+s*S(foot.h))*speed
   const inHall=foot.y<0&&Math.abs(x-96)<36&&Math.abs(z-10315)<36
   const w=nearRoad(x,z,1,false,foot.y-1.67,foot.y<0)
-  const on=w&&w.d<w.w[1]*.05+1.3,y=inHall?-7.2:on?w.elev:0
-  if(Math.abs(y+1.67-foot.y)>1.85||(!on&&!dry(x,z))||inBlock(x,z,y))return
-  Object.assign(foot,{x,z,y:y+1.67,name:''});return
+  const arc=arcWalk(x,z)
+  if(arcBarrier(arc))return
+  const on=w&&w.d<w.w[1]*.05+1.3,y=inHall?-7.2:arcGrade(arc)??(on?w.elev:0)
+  if(Math.abs(y+1.67-foot.y)>1.85||(!on&&!dry(x,z))||inBlock(x,z,y)||footBlock(x,z)||stopObstacle(x,z))return
+  if(arcClose(arc)&&!foot.reachedArc){
+   foot.reachedArc=true;toast('The Arc · 北区教学楼入口'+(foot.fromArcBus?'　沿原路返回 27211 站可继续行程':''),4900)
+  }
+  Object.assign(foot,{x,z,y:y+1.67,name:arcClose(arc)?'NTU · The Arc':''});return
  }
  if(car.parked){car.v=0;car.throttle=0;return}
  const inLot=!bus&&!fare&&locateLot('sg',car.x,car.z)&&Math.abs(car.elev)<.35
@@ -238,13 +272,16 @@ function hud(){
  parkingUI.update()
  $('cancelFare').hidden=!fare
  const p=player(),near=nearRoad(p.x,p.z)
- const place=p.name||near?.name||'Singapore'
+ const gate=gateAt(foot)
+ const hall=foot&&closeToBL(p.x,p.z)&&inConcourse(...uv(p.x,p.z))
+ const k=atKerb(foot)
+ const place=k?k.id+' · '+db.stops[k.id][2]:gate>=0?'B'+(gate+1)+' · Boon Lay':hall?'Boon Lay Interchange':p.name||near?.name||'Singapore'
  $('street').textContent=place
  $('counter').hidden=!!foot
  $('speed').textContent=Math.round(Math.abs(car.v)*3.6)
  $('gear').textContent=car.v<-.1?'R':car.v>.1?'D':'P'
  const label=(id,word,key)=>{const e=$(id);if(e.dataset.word===word)return;e.dataset.word=word;e.textContent=word;const k=document.createElement('kbd');k.textContent=key;e.append(k)}
- label('drive',foot?'上车':'下车','F')
+ label('drive',foot?.fromArcBus&&!k?'返回站台后上车':k&&foot.waiting===k.id&&!bus?'经停线路':gate>=0&&!(bus&&distTo(car,foot)<9)?'搭乘 '+selectedAt(gate):foot?'上车':'下车','F')
  $('pickup').hidden=!!foot
  label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':remaining()<32?'下客':'行程','T')
  const task=$('task');task.hidden=!(bus||fare)
@@ -256,6 +293,10 @@ function hud(){
    name=s.name+(s.berth?' · '+s.berth:'')
    const rem=Math.max(bus.at>s.d?distTo(car,s.bay):s.d-bus.at,distTo(car,s.bay))
    sub.textContent=bus.finished?'已到终点　·　选择线路':(bus.index+1)+' / '+bus.list.length+'　'+(bus.departure&&bus.index===0&&car.open?hm(bus.departure.m)+' 发车':car.open?'车门已开':lengthLabel(rem))+'　'+(bus.auto?(bus.paused?'继续搭乘 ▷':'暂停搭乘 Ⅱ'):'站序 ›')
+   if(bus.reverseEnd&&(bus.at<bus.reverseEnd-1e-5||bus.gearHold>0)&&!car.open){
+    if(bus.auto&&!bus.paused){name='文礼东厅 · '+bus.list[0].berth;sub.textContent=bus.gearHold>0?'停稳换挡　·　准备驶出':'倒车出位　·　'+lengthLabel(Math.max(0,bus.reverseEnd-bus.at))}
+    if(!bus.auto)sub.textContent='S 倒车　·　向左打方向　·　车头摆正后 W 驶出'
+   }
   }else{
    no.textContent='S$ '+fare.cash.toFixed(2);name=fare.drop
    sub.textContent=fare.boarding>0?'乘客上车中':remaining()<32?'停车后按 T 下客':'距目的地 '+lengthLabel(remaining())+'　·　查看路线 ›'
@@ -271,8 +312,12 @@ function camera(aspect){
   return [car.x-S(a)*d,12*zoom,car.z+C(a)*d,a,clamp(1.38+tilt,.55,1.53),mode,1.25,.61]
  }
  if(viewMode===1)return [...sgEye(car,pan,tilt,zoom,mode,aspect),.59]
- const under=car.elev<-.13,high=!under&&viewMode===2,h=car.h+pan,dist=high?26:bus?14.6:8.35
+ const under=car.elev<-.13||westHall(car)||eastHall(car),high=!under&&viewMode===2,h=car.h+pan,dist=high?26:bus?14.6:8.35
  let d=dist*zoom
+ if(bus&&under){
+  const inside=apronView(car,h,d,tilt,zoom,mode)
+  if(inside)return inside
+ }
  if(!high)for(let t=bus?7:3.25;t<d;t+=1.4){
   if(inBlock(car.x-S(h)*t,car.z+C(h)*t,car.elev+3)){d=Math.max(bus?6.8:3.3,t-.85);break}
  }
@@ -282,6 +327,21 @@ function camera(aspect){
 function changeView(){
  if(foot){if(foot.scenic){foot=null;resetCam()}else {tilt=0;zoom=1};return}
  resetCam((viewMode+1)%3)
+}
+function offerBus(){
+ if(!foot||!closeToBL(foot.x,foot.z))return
+ const [u,v]=uv(foot.x,foot.z)
+ if(v>22||!inConcourse(u,v))return
+ const east=u>51&&v<14&&v> -54
+ if(!east&&v<1.6)return
+ const k=east?eastRow(v):Math.round((u-gateX(0))/19.6)
+ if(east?(k<6||k>=gates.length):(k<0||k>=6))return
+ const [x,z]=east?world(eastU,eastV(k)):world(gateX(k)+4.95,0)
+ if(bus&&Math.hypot(x-car.x,z-car.z)<13)return
+ const route=selectedAt(k),t=outbound(db.lines,route)
+ if(!t)return
+ const {model,operator}=vehicle(route,null,t[1])
+ drawSGVehicle({x,z,h:origin[2]-PI/2,spec:'bus',model,operator,route,dest:t[3].at(-1)==='22009'?t[2].split('⟲').at(-1).trim():db.stops[t[3].at(-1)][2],open:true,door:1,elev:.073,v:0,steer:0,travel:0,clock:clockText,night:mode===2},false)
 }
 function paint(t){
  const w=Math.max(innerWidth,1),h=Math.max(innerHeight,1)
@@ -296,15 +356,16 @@ function paint(t){
  startFrame(cam);staticWorld(cam,()=>drawWorld(cam,W/H,false,player()))
  drawLots('sg',cam,car)
  if((foot?foot.y-1.67:car.elev)>=-.13){trafficAt(player(),seconds,mode===2,serviceTraffic(player(),seconds,bus,gameNow()))}
+ offerBus()
  if(!foot||distTo(foot,car)<1200)drawSGVehicle(car,first)
  finish()
 }
 function frame(t){
- let elapsed=Math.min(bus?.auto?1.5:.35,Math.max(0,(t-stamp)/1000));stamp=t
+ let elapsed=frameDuration(stamp,t);stamp=t
  if(!panel.open&&!document.hidden&&!parkingUI.visible){
   seconds+=elapsed
   if(virtualTime!=null&&!bus?.paused)virtualTime+=elapsed*1000
-  while(elapsed>.00001){const delta=Math.min(.028,elapsed);physics(delta);elapsed-=delta}
+  while(elapsed>1e-9){const delta=Math.min(.028,elapsed);physics(delta);elapsed-=delta}
   clock(t)
   if(audio&&sound){
    const speed=Math.abs(car.v)
@@ -332,7 +393,7 @@ function inputs(){
    resetCam(manual?2:0);stop();save()
   }
  })
- const controls={KeyK:parkingUI.action,KeyF:board,KeyV:changeView,KeyJ:horn,Digit1:chooseTaxi,Digit5:()=>openAtlas('lines'),KeyT:pickup,KeyM:()=>openAtlas(),Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')}
+ const controls={KeyK:parkingUI.action,KeyF:board,KeyV:changeView,KeyJ:horn,Digit1:chooseTaxi,Digit5:routes,KeyT:pickup,KeyM:()=>openAtlas(),Escape:preferences,KeyH:()=>document.body.classList.toggle('hide')}
  $('drive').onclick=board;$('pickup').onclick=pickup;$('camera').onclick=changeView
  $('mapBtn').onclick=$('mini').onclick=controls.KeyM;$('settings').onclick=preferences
  $('buschoose').onclick=$('buses').onclick=controls.Digit5
@@ -412,7 +473,8 @@ async function launch(){
  await progress(83,'正在绘制全岛地图')
  setupMap({player,travel,startBus,route,stop,gameNow})
  await progress(96,'正在抵达新加坡')
- const spot=marks.find(t=>t.slug===params.get('place'))
+ const target=params.get('place')
+ const spot=kerb(target)?worldStop(target):marks.find(t=>t.slug===target)
  const l=db.lines.find(x=>x[0]===params.get('bus')&&x[1]===+(params.get('dir')||0))
  const trip=l&&busTrip(l)
  const restored=load()
@@ -429,6 +491,10 @@ async function launch(){
  stamp=performance.now();clock(stamp);paint(stamp);hud()
  ready=true;save();$('loader').hidden=true
  if(params.has('map'))openAtlas(params.get('map')==='bus'?'lines':'places')
+ else if(spot?.slug==='arc')toast('沿坡道前行至 The Arc 入口，反向可至 27211 站',4800)
+ else if(spot?.id==='27211'||atKerb(foot)?.id==='27211'&&!bus)toast('沿有盖步道前往 The Arc　·　F 选择经停线路',4800)
+ else if(atKerb(foot)&&foot.waiting&&!bus)toast('F 选择经停线路　·　1 出租车',4500)
+ else if(spot?.concourse)toast('沿地面指引到站台　·　F 搭乘　·　5 选择班次',5000)
  else if(!bus&&foot?.scenic)toast('拖动环顾　·　F 上车　·　M 选择目的地',4000)
  stamp=performance.now();requestAnimationFrame(frame)
 }

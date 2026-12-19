@@ -1,7 +1,7 @@
 // Visual records are independent of the live roster and its respawn timers.
 // Store scalar pose inputs only. Never copy a target, AI state, or random stream.
-import {around,clamp,trace} from './world.js?v=2.7.0'
-import {deckAt} from './layout.js?v=2.7.0'
+import {around,clamp,trace} from './world.js?v=2.9.0'
+import {deckAt} from './layout.js?v=2.9.0'
 export const restTime=11,fadeTime=2
 const {abs,sin,cos,atan2,min,max,PI}=Math
 const ease=x=>x*x*(3-2*x)
@@ -78,4 +78,26 @@ export function fallState(body,now){
  pose.time=born+age
  pose.step=clamp(pose.speed*1.1)*(1-ease(u))
  return pose
+}
+
+// A single shoulder for the entire shot. Pick its side using the surrounding
+// cover just once, then sweep back along a clipped ray so walls never cut in.
+export function deathView(r,cam){
+ const b=r.downBody,a=fallState(b,r.time),k=ease(a.fall),angle=b.yaw+a.fallAngle
+ const t=clamp((r.time-b.born)/1.05)
+ const x=a.x+sin(angle)*.76*k,z=a.z-cos(angle)*.76*k,y=a.y+1.05-.66*k
+ if(b.camera==null){
+  let best=-Infinity
+  for(const offset of [1.82,-1.82,1.28,-1.28,2.6,-2.6,0,PI]){
+   const theta=angle+offset,dx=sin(theta),dz=-cos(theta)
+   const score=trace(r.boxes,x,y,z,dx,.36,dz,3.8)-.32*abs(abs(offset)-1.82)
+   if(score>best){best=score;b.camera=theta}
+  }
+ }
+ const dx=sin(b.camera),dz=-cos(b.camera),rise=.33+.26*t
+ const range=2.55+ease(t)*.85
+ const room=trace(r.boxes,x,y,z,dx,rise,dz,range+.22)
+ const d=max(.16,min(range,room-.22))
+ cam.position.set(x+dx*d,y+rise*d,z+dz*d)
+ cam.fov=60+16*clamp(1-d/2);cam.updateProjectionMatrix();cam.lookAt(x,y,z)
 }

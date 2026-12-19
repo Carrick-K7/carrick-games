@@ -1,5 +1,6 @@
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.7.0'
-import {kits} from './world.js?v=2.7.0'
+import {loadPlan} from './handling.js?v=2.9.0'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.9.0'
+import {kits} from './world.js?v=2.9.0'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[
@@ -44,7 +45,7 @@ export function bindBench(parent,id,mask,other,apply){
  function summary(p){
   const g=customize(id,mask)
   const amount=Math.round((1-g.kick/base.kick)*100)
-  const text=p?p.name+'　'+p.effect:mechanism(g)+' · '+g.mag+' 发　换弹 '+g.reload.toFixed(2)+' 秒　后坐力 '+(amount?'−'+amount+'%':'原装')
+  const text=p?p.name+'　'+p.effect:mechanism(g)+' · '+g.mag+' 发　换弹 '+loadPlan(id,g).span.toFixed(2)+' 秒　后坐力 '+(amount?'−'+amount+'%':'原装')
   readout.textContent=text;readout.title=text
  }
  function refresh(){

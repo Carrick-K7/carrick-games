@@ -69,8 +69,12 @@ for (const key of process.env.CG_APPS?.split(',') ?? ids) {
           await expect(canvas).toHaveAttribute('data-game-prepare-count', '1');
           await expect(canvas).toBeFocused();
         } else if (key === 'fps') {
-          await expect(page.locator('#formats button')).toHaveCount(3);
+          await expect(page.locator('#formats button')).toHaveCount(4);
+          await expect(page.locator('#formats button').last()).toContainText('占领');
         } else if (key === 'utopia') {
+          await expect(page.locator('#welcome header small')).toHaveText('V' + current.version);
+          await page.locator('#welcome [data-start=resume]').click();
+          await expect(page.locator('#welcome')).toHaveCount(0, { timeout: 60000 });
           await expect(page.locator('#loading')).toHaveCount(0, { timeout: 60000 });
           await expect(page.locator('#game')).toBeVisible();
         } else if (key === 'reality') {

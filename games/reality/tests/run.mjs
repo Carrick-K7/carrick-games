@@ -9,5 +9,8 @@ for (const file of [
     .sort(),
 ]) {
   console.log('Checking', file);
-  execFileSync(process.execPath, [file], { stdio: 'inherit' });
+  const args = file === 'check-boon.mjs' ? ['', 'dist/validation/record.json'] :
+    file === 'check-dispatch.mjs' ? ['--network'] : [];
+  execFileSync(process.execPath, [file, ...args], { stdio: 'inherit' });
 }
+execFileSync(process.execPath, ['verify-milestones.mjs', '--check'], { stdio: 'inherit' });

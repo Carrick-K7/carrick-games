@@ -1,6 +1,6 @@
 {
   "name": "@carrick/game-reality",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "private": true,
   "type": "module",
   "devDependencies": {
@@ -12,6 +12,8 @@
   "scripts": {
     "verify:geometry": "node verify-alignment.mjs",
     "engine": "asc engine.ts -o dist/render.wasm --optimize --noAssert --runtime stub --initialMemory 512",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "verify:sg": "node check-baseline.mjs && node check-resume.mjs && node check-kerbs.mjs && node check-east.mjs && node check-wheel.mjs && node check-arc.mjs && node check-loop.mjs && node check-boon.mjs \"\" dist/validation/record.json && node check-sg.mjs && node check-dispatch.mjs --network && node check-singapore.mjs && node check-woodlands.mjs",
+    "verify:release": "npm run verify:sg && node check-journey.mjs && node check-parking.mjs && node verify-milestones.mjs --check"
   }
 }

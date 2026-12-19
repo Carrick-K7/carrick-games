@@ -43,3 +43,9 @@ export function frameDuration(previous,stamp){
  // Behind-schedule visible frames are fully subdivided. Hidden tabs reset the time origin.
  return Math.max(0,(stamp-previous)*.001)
 }
+
+export function restorePose(car,walk,save){
+ const q=save.car
+ Object.assign(car,{parked:q.parked||null,parkingAim:q.parkingAim||null,released:!!q.released,x:q.x,z:q.z,h:q.h,model:q.model,elev:q.elev||0,deck:q.deck,seatLift:q.seatLift||0,travel:q.travel||0,v:0,steer:0,blink:0,brake:false,edge:Infinity})
+ Object.assign(walk,{x:save.walk.x,z:save.walk.z,elev:save.walk.elev||0,h:save.walk.h,a:save.walk.a??save.walk.h,shop:save.walk.shop??null})
+}

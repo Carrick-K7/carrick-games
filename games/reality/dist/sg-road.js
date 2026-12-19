@@ -1,3 +1,5 @@
+import {arcWalk} from './sg-arc.js'
+import {apronGap} from './sg-kerbs.js'
 import {db,nearRoad,inBlock,nearby} from './sg-net.js'
 import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
 import {surface,LIT} from './render.js'
@@ -150,7 +152,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   const slices=Math.max(1,Math.ceil(len/2.7))
   for(let i=0;i<=slices;i++){
    const t=min(len,(i+.5)*len/slices)
-   const ok=i<slices&&!overlaps(id,...p(t,r+d*.43,0),.65)
+   const ok=i<slices&&!overlaps(id,...p(t,r+d*.43,0),.65)&&!apronGap(...p(t,r+d*.48,0))
    if(ok&&begin==null)begin=i*len/slices
    if(!ok&&begin!=null){ranges.push([begin,i*len/slices]);begin=null}
   }
@@ -283,7 +285,7 @@ export function roadStrip(s,detail,signs,tree,overlaps){
    if(!rd||rd.d<rd.w[1]*.05+1.12||inBlock(xx,zz))continue
    let full=false
    nearby(xx,zz,o=>{if(!full&&o.t.some(t=>abs(t[0]-xx)<10&&abs(t[1]-zz)<10))full=true})
-   if(full)continue
+   if(full||arcWalk(xx,zz))continue
    const m=round(abs(xx+3*zz))
    if(m%4!==0)tree(xx,zz,7.7+m%5,m%4===3&&m%11!==0?m+1:m)
    else if(t[11]!=='no'){
@@ -315,6 +317,7 @@ export function infrastructure(o,near,tree,overlaps){
  }
  if(!near)return
  for(const [kind,x,z,dx,dz,first]of o.f){
+  if(kind===2&&(arcWalk(x+dx*.5,z+dz*.5)||Math.hypot(x+dx*.5+15529.7,z+dz*.5-231.4)<1.2))continue
   const l=hypot(dx,dz)
   if(l<.09)continue
   local(x+dx*.5,0,z+dz*.5,atan2(dz,dx),()=>{
@@ -336,7 +339,7 @@ export function infrastructure(o,near,tree,overlaps){
   })
  }
  for(const [x,z,k,ref,type]of o.d){
-  if(k==='tree'){tree(x,z,6.8+abs(round(x+z))%5,abs(round(x-2*z)));continue}
+  if(k==='tree'){if(arcWalk(x,z))continue;tree(x,z,6.8+abs(round(x+z))%5,abs(round(x-2*z)));continue}
   if(k==='street_lamp'){pole(x,3.76,z,.103,7.52,steel,6,.6);plane(x,7.5,z,.45,.78,0xffedbc,LIT);continue}
   if(!['crossing','stop','give_way','motorway_junction'].includes(k))continue
   const a=nearRoad(x,z,1)

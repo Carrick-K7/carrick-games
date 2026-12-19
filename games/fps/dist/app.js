@@ -1,21 +1,21 @@
-import {outcome} from './outcome.js?v=2.7.0'
-import {readMods,customize} from './attachments.js?v=2.7.0'
-import {workbench,bindBench} from './workbench.js?v=2.7.0'
-import {modeTiles,grade,serviceRecord} from './deck.js?v=2.7.0'
-import {transfers} from './profile.js?v=2.7.0'
-import {formats,sideName} from './matches.js?v=2.7.0'
-import {tricks} from './tricks.js?v=2.7.0'
-import {Redeploy} from './redeploy.js?v=2.7.0'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.7.0'
-import {coast,breakthrough} from './harbour.js?v=2.7.0'
-import {icon,embers,silhouette} from './ui.js?v=2.7.0';
-import {Pace,FrameLoop} from './pace.js?v=2.7.0'
-import {Tape,action as drive} from './tape.js?v=2.7.0'
-import {Round} from './sim.js?v=2.7.0';
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.7.0'
-import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.7.0';
-import {Interface,chart} from './hud.js?v=2.7.0';
-import {AudioEngine} from './sound.js?v=2.7.0';
+import {outcome} from './outcome.js?v=2.9.0'
+import {readMods,customize} from './attachments.js?v=2.9.0'
+import {workbench,bindBench} from './workbench.js?v=2.9.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.9.0'
+import {transfers} from './profile.js?v=2.9.0'
+import {formats,sideName} from './matches.js?v=2.9.0'
+import {tricks} from './tricks.js?v=2.9.0'
+import {Redeploy} from './redeploy.js?v=2.9.0'
+import {Confirmation,confirmationDuration,contact} from './confirmation.js?v=2.9.0'
+import {coast,breakthrough} from './harbour.js?v=2.9.0'
+import {icon,embers,silhouette} from './ui.js?v=2.9.0';
+import {Pace,FrameLoop} from './pace.js?v=2.9.0'
+import {Tape,action as drive} from './tape.js?v=2.9.0'
+import {Round} from './sim.js?v=2.9.0';
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.9.0'
+import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.9.0';
+import {Interface,chart} from './hud.js?v=2.9.0';
+import {AudioEngine} from './sound.js?v=2.9.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -23,7 +23,8 @@ function restore(key,defaults){
 }
 const cfg=restore('breakwater-settings-v1',{volume:68,music:60,feedback:80,brightness:75,mute:false,sens:45,quality:1,shake:1,fps:0,fov:66,format:0,team:0,level:1,kit:0,sidearm:3});
 cfg.mods=readMods(cfg.mods)
-const stats=restore('breakwater-career-v1',{played:0,wins:0,downs:0,assists:0,deaths:0,points:0,seconds:0});
+const stats=restore('breakwater-career-v1',{played:0,wins:0,downs:0,assists:0,deaths:0,seconds:0});
+delete stats.points
 function save(){
  try{localStorage.setItem('breakwater-settings-v1',JSON.stringify(cfg));localStorage.setItem('breakwater-career-v1',JSON.stringify(stats))}catch{}
 }
@@ -57,9 +58,9 @@ const redeploy=new Redeploy(id=>{
   lock();sfx.init();sfx.ambient(true);sfx.music('deploy');loop.start(view.soft)
  }
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.7.0')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.9.0')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
-})
+},()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
 function scoreStatus(){
  const playing=!!sfx.ctx&&!!cfg.music&&!cfg.mute&&!!cfg.volume
@@ -80,26 +81,27 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{if(!sfx.ctx&& !e.target.closest?.('[data-do=music]'))unlockMusic()})
 let demoFrame
 const sampleMark=new Confirmation()
-function showConfirmation(){
+function showConfirmation(kill){
  cancelAnimationFrame(demoFrame)
  const cv=$('feedbackDemo'),ctx=cv.getContext('2d'),at=performance.now()
  const box=$('kitStage').getBoundingClientRect(),mid=box.left+box.width/2
  const size=Math.min(420,box.width+20,Math.max(247,box.height*1.85))
  cv.style.width=size+'px';cv.style.left=mid+'px'
  cv.style.top=box.top+box.height*.8-size*.017+'px'
- const chain=sampleMark.live(at*.001)
- const head=!kits[featured].melee&&chain&&sampleMark.count%2===1
- sampleMark.register(at*.001,{source:featured,v:true,head,points:head?125:100})
+ const head=false
+ sampleMark.reset()
+ if(kill)sampleMark.register(at*.001,{v:true,head})
  cv.hidden=false
  function tick(now){
   const t=(now-at)/1000
   ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,420,270)
   if(panel!=='armory'||mode!=='home'||dialog||t>confirmationDuration){cv.hidden=true;return}
-  sampleMark.draw(ctx,210,48,now*.001)
+  if(!kill)contact(ctx,210,48,t/.185,false)
+  else sampleMark.draw(ctx,210,48,now*.001)
   demoFrame=requestAnimationFrame(tick)
  }
  demoFrame=requestAnimationFrame(tick)
- return {head,chain}
+ return {head}
 }
 const page=$('page'),lobby=$('lobby'),field=$('field'),overlay=$('overlay');
 document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
@@ -108,7 +110,7 @@ let Display;
 const loadStage=document.querySelector('#loading span')
 const preload=async(which='play',ids=equipped(cfg),progress)=>{
  try{
-  const mod=await (artwork??=import('./render.js?v=2.7.0'))
+  const mod=await (artwork??=import('./render.js?v=2.9.0'))
   Display=mod.Display
   return await mod.loadImages(which,ids,progress)
  }catch(e){console.error(e);artwork=null;return null}
@@ -116,7 +118,6 @@ const preload=async(which='play',ids=equipped(cfg),progress)=>{
 preload();sfx.preload();
 function note(msg,duration=2100){$('notice').textContent=msg;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,duration)}
 function sync(){
- $('rank').textContent='LV. '+grade(stats.points);
  $('difficulty').textContent=difficulties[cfg.level]+'难度';
  const load=equipped(cfg)
  $('kitName').innerHTML=load.map((id,i)=>'<span><b>'+(i+1)+'</b>'+kits[id].name+'</span>').join('')
@@ -124,7 +125,7 @@ function sync(){
  $('kitArt').innerHTML=silhouette(cfg.kit)
  document.querySelector('[data-do=sound]').innerHTML=icon(cfg.mute||!cfg.volume?'mute':'volume');
  for(const b of $('formats').children)b.setAttribute('aria-pressed',String(+b.dataset.val===cfg.format))
- $('side').textContent=cfg.format===1?['蓝队','红队'][cfg.team]:teams[cfg.team]
+ $('side').textContent=cfg.format===1||cfg.format===3?['蓝队','红队'][cfg.team]:teams[cfg.team]
  const sound=document.querySelector('[data-do=sound]')
  sound.setAttribute('aria-pressed',String(!cfg.mute&&!!cfg.volume))
  sound.title=cfg.mute||!cfg.volume?'打开声音':'关闭声音'
@@ -188,7 +189,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.7.0')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.9.0')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -200,7 +201,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.7.0')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.9.0')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -233,20 +234,20 @@ function show(id){
  let title='',content='',badge=''
  if(id==='help'){
   title='操作指南';
-  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['临时蹲下','按住 Ctrl'],['滑铲','冲刺时按 C 或 Ctrl'],['左右侧头','按住 Q / E'],['趴下 / 起身','点按 Z'],['换弹','R'],['狙击 / 长枪 / 手枪 / 刀','1 / 2 / 3 / 4'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['投掷','G'],['进入 / 离开装甲车','V'],['战术地图','M'],['重生选装','重复按 1 – 4 换装'],['暂停选装 / 改装配件','空格 / B'],['性能详情','F8'],['记分板','按住 Tab'],['暂停','Esc / P']];
-  content=touch?'<p>左侧摇杆移动，推到最上方冲刺。点按蹲键切换蹲下和起身，冲刺时按蹲键滑铲。点按趴下后推摇杆匍匐，点起身恢复站姿，按住左探或右探侧头。滑动右侧转动视角。横屏点按底部装备栏，窄屏点按切换。点按检视看一次，按住连续检视，开火立即打断。装配激光器后，点按左上角的激光键开关。建议横屏游玩。</p>':'<div class="controls">'+keys.map(([s,key])=>row(s,'<kbd>'+key+'</kbd>')).join('')+'</div>';
+  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['临时蹲下','按住 Ctrl'],['滑铲','冲刺时按 C 或 Ctrl'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Z / X'],['切换单发 / 连发','B'],['换弹','R'],['狙击 / 长枪 / 手枪 / 刀','1 / 2 / 3 / 4'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['投掷','G'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['重生选装','重复按 1 – 4 换装'],['暂停选装 / 确认复活','空格 / Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
+  content=touch?'<p>左侧摇杆移动，推到最上方冲刺。点按蹲键切换蹲下和起身，冲刺时按蹲键滑铲。突破模式点按 RPG 取出或收起反装甲武器。点按卧倒后推摇杆匍匐，点起身恢复站姿，按住左探或右探侧头。滑动右侧转动视角。横屏点按底部装备栏，窄屏点按切换。点按检视看一次，按住连续检视，开火立即打断。自动武器可点按左上角的射击模式切换单发和连发。装配激光器后，点按左上角的激光键开关。建议横屏游玩。</p>':'<div class="controls">'+keys.map(([s,key])=>row(s,'<kbd>'+key+'</kbd>')).join('')+'</div>';
   content+='<p class="tip">装甲车停在初始部署点旁。上车后前后移动，左右转向，视角独立控制。绿色标记为友军。离开交火后生命值逐渐恢复。</p>'
  }else if(id==='options'){
   title='游戏设置';content=slider('主音量','volume',0,100)+slider('配乐音量','music',0,100)+slider('命中与击杀提示','feedback',0,100)+slider('视角灵敏度','sens',5,100)+slider('战场亮度','brightness',0,100)+slider('视野范围','fov',54,88)+option('画面质量','quality',['流畅','自动','高清'])+option('爆炸震动','shake',['关','开'])+option('帧率显示','fps',['关','开'])+
    '<p class="tip">'+(view?.soft?'当前使用软件渲染。自动模式会根据帧率调整分辨率。':'自动模式会根据帧率调整战场分辨率。')+'对局中按 F8 查看渲染器、帧时与 GPU 耗时。</p>'+confirm()
  }else if(id==='match'){
   const q=formats[cfg.format]
-  title='对局设置';content=option('模式','format',formats.map(x=>x.title))+option('所在阵营','team',cfg.format===1?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+'<p class="tip">单人作战　/　'+q.size+' 对 '+q.size+'　/　'+(q.size*2-1)+' 名 AI</p><p>'+q.detail+'</p>'+confirm()
+  title='对局设置';content=option('模式','format',formats.map(x=>x.title))+option('所在阵营','team',cfg.format===1||cfg.format===3?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+'<p class="tip">单人作战　/　'+q.size+' 对 '+q.size+'　/　'+(q.size*2-1)+' 名 AI</p><p>'+q.detail+'</p>'+confirm()
  }else if(id==='brief'){
   const q=formats[cfg.format]
-  title='作战简报';content=cfg.format?'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港作战区域"></canvas><div><h3>东岬港　/　'+q.title+'</h3><p>'+q.zones[0].label+'　·　'+q.size+' 对 '+q.size+'</p><p>'+q.detail+'</p>'+option('所在阵营','team',cfg.format===1?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>':'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港六区地图"></canvas><div><h3>东岬港　/　突破模式</h3><p>'+coast.x*2+' × '+coast.z*2+' 米　·　'+zones.length+' 个据点　·　16 对 16</p><p>从南堤货站出发，穿过船坞、转运大厅和港务中心，经西岸油库抵达北堤泵房。地图上的金色箭头指向高处。货站、转运大厅、港务中心和泵房可从桥上或桥下通过，西岸油库高台有四面坡道。</p><h3>占领规则</h3><p>进攻方在圈内人数占优时推进，每完成三分之一即保留该段。每占一处，增加 '+breakthrough.ticketBonus+' 点增援和 '+breakthrough.timeBonus+' 秒。守方耗尽对方增援或时间即胜。</p>'+option('所在阵营','team',teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>'
+  title='作战简报';content=cfg.format?'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港作战区域"></canvas><div><h3>东岬港　/　'+q.title+'</h3><p>'+(cfg.format===3?'三处据点':q.zones[0].label)+'　·　'+q.size+' 对 '+q.size+'</p><p>'+q.detail+'</p>'+(cfg.format===3?'<p>沿黄色楼梯上二层。A 维修库、B 转运大厅、C 港务中心均可从两侧登楼。按 M 查看据点与楼梯位置。</p>':'')+option('所在阵营','team',cfg.format===1||cfg.format===3?['蓝队','红队']:teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>':'<div class="brief"><canvas width="610" height="980" id="chart" aria-label="东岬港六区地图"></canvas><div><h3>东岬港　/　突破模式</h3><p>'+coast.x*2+' × '+coast.z*2+' 米　·　'+zones.length+' 个据点　·　16 对 16</p><p>从南部编组场出发，绕过调度楼进入南堤货站，经船坞、转运大厅、港务中心和西岸油库抵达北堤泵房。金色箭头指向高处，维修库、转运大厅与港务中心可登二楼。装甲车只受 RPG 直击伤害，每次部署携带两发。</p><h3>占领规则</h3><p>进攻方在圈内人数占优时推进，每完成三分之一即保留该段。每占一处，增加 '+breakthrough.ticketBonus+' 点增援和 '+breakthrough.timeBonus+' 秒。守方耗尽对方增援或时间即胜。</p>'+option('所在阵营','team',teams)+option('AI 难度','level',difficulties)+confirm('进入战场','play')+'</div></div>'
  }else if(id==='pause'){
-  title=watching?'回放暂停':'战斗暂停';content='<p>东岬港　/　'+round.rules.title+'　/　'+sideName(round)+'　/　'+(round.format?'':round.zone.id+' ')+round.zone.label+'</p>'+performanceRows()+'<br>'+command('resume',watching?'继续回放':'继续战斗','hot')+command('help','操作指南')+command('options','游戏设置')+command('full','切换全屏')+(watching?command('leave','结束回放','dim'):command('exit','退出对局','dim'))
+  title=watching?'回放暂停':'战斗暂停';content='<p>东岬港　/　'+round.rules.title+'　/　'+sideName(round)+'　/　'+(round.format===3?(round.local?.label||'三点争夺'):(round.format?'':round.zone.id+' ')+round.zone.label)+'</p>'+performanceRows()+'<br>'+command('resume',watching?'继续回放':'继续战斗','hot')+command('help','操作指南')+command('options','游戏设置')+command('full','切换全屏')+(watching?command('leave','结束回放','dim'):command('exit','退出对局','dim'))
  }else if(id==='exit'){
   title='退出对局';content='<p>退出将结束本场战斗，本局数据不会计入生涯战绩。</p><br>'+command('resume',watching?'继续回放':'继续战斗','hot')+command('leave','返回大厅')
  }else if(id==='end'){
@@ -319,7 +320,7 @@ function finish(){
  if(recording)previous=recording
  if(!watching){
   const record=stats.byMode[round.format];record.played++;record.wins+=+round.win;record.downs+=round.p.kills
-  stats.played++;stats.wins+=+round.win;stats.points+=round.p.points;stats.downs+=round.p.kills;stats.assists+=round.p.assists;stats.deaths+=round.p.deaths;stats.seconds+=Math.round(round.time);
+  stats.played++;stats.wins+=+round.win;stats.downs+=round.p.kills;stats.assists+=round.p.assists;stats.deaths+=round.p.deaths;stats.seconds+=Math.round(round.time);
  }
  sync();show('end')
 }
@@ -327,6 +328,8 @@ function roundEvent(k,e){
  view?.event(k,e,round);hud.event(k,e,round);sfx.event(k,e,round);
  if(k==='set'){clearInput(k);$('notice').hidden=true}
  if(k==='roundStart')note('第 '+round.set+' 回合　·　'+sideName(round)+(round.set===7?'　·　已换边':''),2300)
+ if(k==='deploy'&&!watching)redeploy.enter(round)
+ if(k==='fireMode')shownKit=null
  if(k==='laser'){shownKit=null;note(e.on?'激光已开启':'激光已关闭',850)}
  if(k==='transfer')note(e.id+' 区信号已启动',1900)
  if(k==='end')finish()
@@ -334,7 +337,7 @@ function roundEvent(k,e){
   clearInput(k)
   if(!watching){
    if(k==='death'){
-    redeploy.enter(round);$('mobile').hidden=true;$('notice').hidden=true
+    $('mobile').hidden=true;$('notice').hidden=true
    }else{
     redeploy.leave();$('mobile').hidden=!touch
     Object.assign(cfg,loadout(round),{mods:{...round.mods}});sync()
@@ -351,7 +354,7 @@ async function play(source=null){
  watching=null;recording=null;position=0;pace=new Pace();$('observe').hidden=true
  redeploy.leave();sfx.clear();starting=true;mode='start';hide();clearInput();hud.reset();sfx.init();sfx.music('opening');scoreStatus();lobby.hidden=true;field.hidden=false;$('mobile').hidden=!touch;
  const settings=source?.cfg||cfg,match=formats[settings.format]
- $('loadingMeta').textContent=match.title+'　 /　'+match.size+' VS '+match.size+'　 /　'+(settings.format===1?['蓝队','红队']:teams)[settings.team]
+ $('loadingMeta').textContent=match.title+'　 /　'+match.size+' VS '+match.size+'　 /　'+(settings.format===1||settings.format===3?['蓝队','红队']:teams)[settings.team]
  $('loadingGoal').textContent=match.detail
  loadStage.textContent='正在准备港区'
  $('loading').hidden=false;$('notice').hidden=true;if(!source)lock();
@@ -408,7 +411,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.pose){sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true;return}
  if(b.dataset.sample){
   const mode=b.dataset.sample
-  const detail=mode==='down'?showConfirmation():null
+  const detail=['down','hit'].includes(mode)?showConfirmation(mode==='down'):null
   if(!detail){sampleMark.reset();cancelAnimationFrame(demoFrame);$('feedbackDemo').hidden=true}
   if(['hit','down'].includes(mode)&&!cfg.feedback)return note('命中与击杀提示音已关闭，可在游戏设置中调整')
   for(const x of page.querySelectorAll('[data-sample]'))x.classList.remove('playing')
@@ -520,12 +523,15 @@ window.addEventListener('keydown',e=>{
   if(!['KeyP','KeyH','Tab','KeyM'].includes(k))return
  }
  if(waiting()&&!['KeyP','KeyH'].includes(k)){
-  if(k==='Space'||(k==='Enter'&&redeploy.held&&!e.target?.closest('button'))){e.preventDefault();redeploy.toggle();return}
-  if(k==='KeyB'){e.preventDefault();redeploy.editGun();return}
   if(!redeploy.held&&/^(Key[WASD]|ShiftLeft|ShiftRight|Arrow(Left|Right|Up|Down))$/.test(k))keys[k]=true
+  if(!round.ready)return
+  if(!redeploy.r&&(k==='Space'||k==='KeyB'||/^(Digit|Numpad)[1-4]$/.test(k)))redeploy.enter(round)
+  if(k==='Enter'&&!e.target?.closest('button')){e.preventDefault();redeploy.confirm();return}
+  if(k==='Space'){e.preventDefault();redeploy.toggle();return}
+  if(k==='KeyB'){e.preventDefault();redeploy.editGun();return}
   if(!redeploy.held&&(k==='KeyQ'||k==='KeyE'))round.followAlly(k==='KeyQ'?-1:1)
   const digit=/^(Digit|Numpad)([1-4])$/.exec(k)
-  if(digit){redeploy.choose(cycleChoice(round.pending,+digit[2]-1));e.preventDefault()}
+  if(digit){redeploy.editGun();redeploy.choose(cycleChoice(round.pending,+digit[2]-1));e.preventDefault()}
   return
  }
  if(/^(Digit|Numpad)[1-4]$/.test(k)){issue(hotKey[+k.at(-1)-1]);e.preventDefault();return}
@@ -533,6 +539,8 @@ window.addEventListener('keydown',e=>{
  switch(k){
   case 'KeyP':pause();break;
   case 'KeyH':pause();show('help');break;
+  case 'Digit5':case 'Numpad5':issue('launcher');break
+  case 'KeyB':issue('fireMode');break;
   case 'KeyF':issue('inspect');break;
   case 'KeyL':issue('laser');break;
   case 'Space':keys.jump=true;break;
@@ -541,7 +549,7 @@ window.addEventListener('keydown',e=>{
   case 'KeyV':issue('ride');break;
   case 'KeyC':keys.crouchTap=true;break;
   case 'ControlLeft':case 'ControlRight':keys.ctrlTap=true;break;
-  case 'KeyZ':keys.proneTap=true;break;
+  case 'KeyX':case 'KeyZ':keys.proneTap=true;break;
   case 'Tab':hud.scores=true;break;
   case 'KeyM':hud.map=!hud.map;break;
  }
@@ -555,10 +563,10 @@ document.addEventListener('visibilitychange',()=>{
 const mobile=$('mobile'),stick=$('stick'),belt=$('touchBelt')
 let shownKit
 function updateBelt(){
- const slot=round.p.ride?0:round.number
+ const slot=round.p.ride?0:round.launcher?5:round.number
  const flat=!!round.p.flat,prone=mobile.querySelector('[data-key="prone"]')
  if(prone.getAttribute('aria-pressed')!==String(flat)){
-  prone.textContent=flat?'起身':'趴下'
+  prone.textContent=flat?'起身':'卧倒'
   prone.setAttribute('aria-pressed',String(flat))
  }
  prone.hidden=!!round.p.ride
@@ -568,12 +576,19 @@ function updateBelt(){
  const laser=mobile.querySelector('[data-key="laser"]')
  laser.hidden=!round.gun.laser
  laser.setAttribute('aria-pressed',!!round.laserOn)
+ const trigger=mobile.querySelector('[data-key="fireMode"]')
+ trigger.hidden=!round.canSelectFire;trigger.textContent=round.isSingle?'单发':'连发'
+ trigger.style.left='calc(3% + var(--gap)*'+(laser.hidden?2:3)+')'
  const melee=!!round.gun.melee
  const check=mobile.querySelector('[data-key="inspect"]')
- check.hidden=melee||!!round.p.ride
+ check.hidden=melee||!!round.p.ride||round.launcher
+ const launcher=mobile.querySelector('[data-key="launcher"]')
+ launcher.hidden=!!round.format||!!round.p.ride
+ launcher.textContent=round.launcher?'收起':'RPG'
+ mobile.querySelector('[data-key="frag"]').hidden=round.launcher
  check.style.left=laser.hidden?'calc(3% + var(--gap))':'calc(3% + var(--gap)*2)'
  mobile.querySelector('[data-key="aim"]').textContent=melee?'检视':'瞄'
- mobile.querySelector('[data-key="reload"]').hidden=melee
+ mobile.querySelector('[data-key="reload"]').hidden=melee||round.launcher
  mobile.querySelector('[data-key="fire"]').textContent=melee?'挥击':'开火'
  belt.hidden=!!round.p.ride
  belt.innerHTML=round.slotOrder.map((index,i)=>{
@@ -599,7 +614,7 @@ mobile.addEventListener('pointerdown',e=>{
  else if(k==='aim')aim()
  if(k==='jump')keys.jump=true;if(k==='fire')keys.tap=keys.fire=true;
  if(hotKey.includes(k))issue(k)
- if(k==='laser')issue('laser')
+ if(k==='laser'||k==='fireMode'||k==='launcher')issue(k)
  if(k==='slot')swapSlot();if(k==='reload')issue('load');if(k==='frag')issue('toss');if(k==='ride')issue('ride');if(k==='pause')pause()
 });
 mobile.addEventListener('pointermove',e=>{

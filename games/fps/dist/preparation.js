@@ -1,6 +1,6 @@
-import {media} from './resources.js?v=2.7.0'
-import {fetchModels} from './collection.js?v=2.7.0'
-import {galleryItems} from './world.js?v=2.7.0'
+import {media} from './resources.js?v=2.9.0'
+import {fetchModels} from './collection.js?v=2.9.0'
+import {galleryItems} from './world.js?v=2.9.0'
 const cache=new Map(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']

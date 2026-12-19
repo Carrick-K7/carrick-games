@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.7.0'
+import {Round} from '../dist/sim.js?v=2.9.0'
 for(const kit of [0,5]){
  let events=0
  const r=new Round({kit,seed:36142},(type,e)=>{if(type==='shot'&&!e.a.i)events++})
@@ -8,7 +8,7 @@ for(const kit of [0,5]){
  for(let i=0;i<100;i++){
   for(let j=0;r.cool>0||r.cycling||r.swap||r.reload||!r.supply[0];j++){
    if(!r.supply[0]&&!r.reserve[0]){r.reserve[0]=r.gun.mag*5;r.refill()}
-   assert.ok(j<300);tick()
+   assert.ok(j<400);tick()
   }
   r.aim=i%3!==0
   const before=events

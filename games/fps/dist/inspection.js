@@ -1,9 +1,9 @@
-import {knifeTime} from './loadout.js?v=2.7.0'
+import {knifeTime} from './loadout.js?v=2.9.0'
 
 // Simulation time only, independent of display FPS, key repeat and combat RNG.
 // A tap plays a full pass. A hold or second tap connects another pass at the
 // catch. Long guns stay up between passes instead of lowering to the hip.
-export const inspectDuration=id=>id>=10?knifeTime.inspect:id===3||id===9?2.72:id===7?3.96:3.48
+export const inspectDuration=id=>id>=10?knifeTime.inspect:id===3||id===9?4.4:id===7?6.2:5.5
 export class Inspection{
  constructor(){this.counts=[];this.stop()}
  stop(){this.active=false;this.pending=false;this.repeat=false;this.time=0}

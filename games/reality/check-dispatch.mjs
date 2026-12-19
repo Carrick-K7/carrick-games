@@ -112,6 +112,27 @@ for(let date of [24,31]){
  assert.deepEqual(runsOn(timetable('660',1),day),[])
  assert.equal(specialDay(timetable('457',1),day).window[0],750)
 }
+// M090: operator windows, service-day times and deck are known. A route photo
+// must never turn a deck-only entry into a verified departure-level model.
+const {passing:nearbyTrip}=await import('./dist/sg-traffic.js')
+for(const [no,minutes]of [['169A',[412,419]],['169B',[449,462]]]){
+ const row=timetable(no,0)
+ assert(!fullRosters.has(no))
+ for(let d=0;d<7;d++){
+  const day=Date.UTC(2026,11,21+d),running=d<4
+  assert.deepEqual(runsOn(row,day),running?minutes:[])
+  for(let m=minutes[0]-2;m<=minutes[1]+2;m++){
+   const ts=day+m*60000,j=minutes.indexOf(m)
+   assert.equal(!!nearbyTrip(row,ts,0),running&&j>=0)
+   if(!running||j<0)continue
+   const a=nextRun(row,ts,m),v=vehicle(no,m,0,ts)
+   assert.equal(a.ts,ts);assert.equal(v.grade,'photo');assert.equal(v.specific,null)
+   assert.equal(v.required,j?'DD':'SD');assert.equal(v.model,j?'A95':'A22')
+   assert(v.note.includes('车型未核')&&v.photo&&v.operatorSource)
+  }
+ }
+}
+console.log('169A/169B: four scheduled trips, 7 calendar dates, trip-level vehicles credited 0')
 console.log('weekend',weekend,'trip model',weekendExact,'complete',fullRosters.size)
 for(let code of ['65901','65909'])assert.equal(db.stops[code][3],'Sumang Lane')
 assert.deepEqual([...db.stopServices.get('65901')].sort(),['104','382A','382G','673'])

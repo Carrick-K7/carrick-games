@@ -15,9 +15,9 @@ const plan = JSON.parse(bytes);
 assert.equal(plan.schema, 2);
 assert.equal(plan.targets.filter((t) => t.id === app.id).length, 1, 'Missing or duplicate target');
 if (process.env.GITHUB_ACTIONS) {
-  const { createAppPlan } = await import('./plan.mjs');
-  assert.equal(plan.mode, 'verification');
-  assert.deepEqual(plan, createAppPlan({ base: process.env.CG_BASE }));
+  const { forRun } = await import('./ci-apps.mjs');
+  assert.deepEqual(plan, forRun(process.env, plan.snapshot));
+  assert.equal(process.env.CG_FULL_RENDER, '1');
 }
 const selected = plan.targets.find((t) => t.id === app.id);
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();

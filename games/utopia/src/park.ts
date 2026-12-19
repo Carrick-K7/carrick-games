@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { Kit, ink, cream, glass, iron, gold, paper, custom, labels, sign } from './kit.ts'
 import { sin, cos, pi, TAU, rand } from './math.ts'
+import { parkArt } from './parkArt.ts'
 import { beachOutline } from './places.ts'
-import { palm, grass } from './botany.ts'
+import { palm, grass, shrub } from './botany.ts'
 import { arena, carousel, pony, Rides } from './rides.ts'
 const red = 0xe45844,
   aqua = 0x209caa,
@@ -60,13 +61,14 @@ function shop(k: Kit, x: number, z: number, paint: number, i: number) {
 }
 export function seaside(k: Kit) {
   const r = rand(956)
+  southEnd(k)
   k.at().add(strand, 0, -1.47, 0, 1, 1, 1, 0xf3dbab, 19)
   for (let i = 0; i < 177; i++) {
     k.box(63 + i * 0.51, 0.052, 88, 0.48, 0.106, 3, i % 3 === 1 ? 0xd6a777 : 0xddb185)
     if (i < 58) k.box(94, 0.053, 88 + i * 0.48, 3, 0.115, 0.45, 0xd7ac7e)
   }
   for (let j = 0; j < 3; j++) shop(k, 72 + j * 8.2, 83.11, [red, aqua, brass][j], j)
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 13; i++) {
     const x = 65 + i * 6.7,
       z = 111.56 + 9.1 * sin((i / 13) * pi) + 1.23 * sin(i * 2)
     parasol(k, x, z, [red, 0xffae29, aqua, 0x3b78b4][i % 4], 0.5 * sin(i))
@@ -83,8 +85,7 @@ export function seaside(k: Kit) {
     [109, 84],
     [124, 83],
     [135, 84],
-    [154, 99],
-    [159, 111],
+    [141, 121],
     [133, 114],
     [98, 115],
   ]) {
@@ -187,6 +188,149 @@ export function amuse(k: Kit, rides: Rides, t: number) {
     k.at(s.x, 1.39 + 0.27 * sin(t * 3), s.z)
     k.add(star, 0, 0, 0, 1.19, 1.19, 1.25, 0xffbc28, 3, 0, -1.065, 0.24 * sin(t * 2))
     k.add('ring', 0, -0.96, 0, 2.34, 2.34, 1.3, 0xffdd65, 9, 0, pi / 2)
+  }
+  k.at()
+}
+
+function southEnd(k: Kit) {
+  const r = rand(721)
+  parkArt(k)
+  // Raised timber promenades, with intermittent clusters of shade at the junctions.
+  function walk(x: number, z: number, X: number, Z: number, w = 3.4) {
+    const len = Math.hypot(X - x, Z - z),
+      a = Math.atan2(z - Z, X - x)
+    k.at(x, 0, z, a)
+    k.box(len * 0.5, 0.051, 0, len, 0.077, w + 0.16, 0xb6926c)
+    for (let i = 0; i < len; i += 0.62) k.box(i, 0.083, 0, 0.59, 0.051, w, r() > 0.51 ? 0xf0c492 : 0xeab988)
+    for (const s of [-1, 1]) {
+      k.box(len * 0.5, 0.127, s * w * 0.5, len, 0.06, 0.11, cream)
+      for (let j = 5; j < len - 3; j += 9) {
+        k.cyl(j, 0.68, s * (w * 0.5 + 0.25), 0.147, 1.33, ink)
+        k.cyl(j, 1.4, s * (w * 0.5 + 0.25), 0.242, 0.38, cream, 9)
+        k.cyl(j, 1.62, s * (w * 0.5 + 0.25), 0.28, 0.072, ink)
+      }
+    }
+  }
+  walk(94, 115, 95, 130)
+  walk(95, 130, 67, 156)
+  walk(67, 156, 85, 182)
+  walk(95, 130, 143, 134)
+  walk(143, 134, 124, 170)
+  walk(124, 170, 85, 182)
+  walk(143, 134, 149, 152)
+  walk(149, 152, 185, 148)
+  walk(185, 148, 185, 142)
+  walk(176, 149, 176, 190)
+  walk(124, 170, 122, 189)
+  walk(85, 182, 122, 189)
+  walk(122, 189, 176, 190)
+  walk(176, 190, 230, 188)
+  walk(152, 190, 151, 179)
+  walk(197, 190, 197, 185)
+  walk(99, 178, 98, 168)
+  // Scalloped festoon lights strung between the promenade posts.
+  for (let b = 0; b < 11; b++) {
+    const x = 84 + b * 12
+    k.at()
+    k.cyl(x, 1.94, 192.7, 0.106, 3.76, ink)
+    k.cyl(x, 3.865, 192.7, 0.211, 0.17, brass)
+    if (b === 10) continue
+    let last = 3.79
+    for (let j = 1; j <= 10; j++) {
+      const y = 3.79 - 0.99 * sin((pi * j) / 10)
+      k.rod(x + (j - 1) * 1.2, last, 192.7, x + j * 1.2, y, 192.7, 0.025, ink)
+      k.ball(x + j * 1.2, y - 0.122, 192.7, 0.175, 0.231, 0.175, j % 3 === 0 ? 0x84e4db : 0xffcf89, 9)
+      last = y
+    }
+  }
+  for (const [x, z] of [
+    [65, 131],
+    [57, 155],
+    [63, 172],
+    [71, 185],
+    [86, 143],
+    [114, 150],
+    [133, 128],
+    [141, 145],
+    [125, 182],
+    [165, 182],
+    [222, 180],
+    [234, 146],
+    [239, 131],
+    [242, 110],
+    [221, 88],
+    [197, 85],
+    [177, 87],
+    [226, 161],
+    [171, 160],
+    [106, 139],
+    [131, 157],
+    [132, 182],
+    [209, 153],
+    [82, 132],
+    [61, 192],
+    [198, 193],
+    [213, 197],
+  ]) {
+    k.at()
+    k.add('disc', x, 0.065, z, 7.45, 0.115, 5.84, 0xb3c870, 8)
+    for (let j = 0; j < 3; j++) {
+      const a = j * 2.1 + r()
+      palm(k, x + 2 * cos(a), z + sin(a) * 1.65, 4.75 + r() * 3.31, r)
+      shrub(k, x + cos(a), z + sin(a), 1.3 + r() * 1.7, r)
+    }
+  }
+  for (let j = 0; j < 3; j++) {
+    const x = [89, 149, 220][j],
+      z = [204, 204, 201][j]
+    walk(x, j === 0 ? 183 : 189, x, z)
+    shop(k, x - 5.6, z - 4.2, [aqua, red, brass][j], j)
+    k.at(x - 5.6, 0, z - 4.2)
+    sign(k, 0, 3.28, 1.96, 5.24, 1.01, ink, labels.indexOf(['珊瑚礁浮潜', '白浪冲浪社', '摩托艇码头'][j]))
+    for (let i = -4; i < 5; i++)
+      if (i !== 0 && !(j === 2 && i > 1)) {
+        parasol(
+          k,
+          x + i * 5.7 + r(),
+          z + 3.93 + Math.sin(i * 0.6) * 2.68,
+          [aqua, red, brass, 0x4784b7][(i + 4) % 4],
+          0.48 * sin(i),
+        )
+      }
+  }
+  for (let i = 0; i < 12; i++) parasol(k, 61 + r() * 5, 112 + 7.1 * i, [red, aqua, brass][i % 3], 1.4)
+  for (let i = 0; i < 9; i++) parasol(k, 237 + r() * 3, 124 + 6.6 * i, [brass, aqua, red][i % 3], -1.2)
+  for (let j = 0; j < 3; j++) shop(k, 151 + j * 8, 156, [aqua, red, brass][j], j)
+  for (const [X, Z] of [
+    [58, 172],
+    [73, 140],
+    [82, 126],
+    [116, 144],
+    [126, 127],
+    [138, 178],
+    [177, 199],
+    [214, 159],
+    [228, 168],
+    [116, 200],
+    [81, 193],
+    [186, 88],
+    [213, 90],
+    [145, 86],
+    [237, 101],
+    [138, 163],
+    [235, 184],
+    [190, 155],
+  ]) {
+    k.at(X, 0.042, Z, r() * pi)
+    k.add('disc', 0, 0.052, 0, 8.6, 0.106, 5.06, cream)
+    k.add('disc', 0, 0.13, 0, 8.22, 0.134, 4.76, 0x9fc574, 8)
+    for (let j = 0; j < 18; j++) {
+      const a = r() * TAU
+      grass(k, cos(a) * 3.55, 0.19, sin(a) * 1.89, 1.4, 0.51 + r() * 0.5, r() * pi)
+    }
+    k.at()
+    for (let i = -1; i <= 1; i++) shrub(k, X + 1.49 * i, Z + sin(i), 1.95 + r(), r, 0.15)
+    palm(k, X, Z, 3.49 + r() * 2.76, r)
   }
   k.at()
 }

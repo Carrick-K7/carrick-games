@@ -1,24 +1,26 @@
-import {fitModel} from './mounts.js?v=2.7.0'
-import {kits} from './world.js?v=2.7.0'
-import {createResolutionController} from './resolution-controller.js?v=2.7.0'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.7.0'
-import {overhang} from './elevation.js?v=2.7.0'
-import {cast,castPose} from './handling.js?v=2.7.0'
-import {Daylight} from './daylight.js?v=2.7.0'
-import {Ruins} from './ruins.js?v=2.7.0'
-import {finish} from './finish.js?v=2.7.0'
-import {roomAt} from './layout.js?v=2.7.0'
-import {Contacts} from './contact.js?v=2.7.0'
-import {createLights} from './relight.js?v=2.7.0'
-import {Raster} from './raster.js?v=2.7.0';
+import {rocketArt} from './rocket-art.js?v=2.9.0'
+import {deathView} from './fallen.js?v=2.9.0'
+import {fitModel} from './mounts.js?v=2.9.0'
+import {kits} from './world.js?v=2.9.0'
+import {createResolutionController} from './resolution-controller.js?v=2.9.0'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.9.0'
+import {overhang} from './elevation.js?v=2.9.0'
+import {cast,castPose} from './handling.js?v=2.9.0'
+import {Daylight} from './daylight.js?v=2.9.0'
+import {Ruins} from './ruins.js?v=2.9.0'
+import {finish} from './finish.js?v=2.9.0'
+import {roomAt} from './layout.js?v=2.9.0'
+import {Contacts} from './contact.js?v=2.9.0'
+import {createLights} from './relight.js?v=2.9.0'
+import {Raster} from './raster.js?v=2.9.0';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.7.0';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.7.0';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.7.0';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.7.0';
-import {terrain} from './port.js?v=2.7.0';
+import {clamp,rand,dist} from './world.js?v=2.9.0';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.9.0';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.9.0';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.9.0';
+import {terrain} from './port.js?v=2.9.0';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.7.0'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.9.0'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
@@ -60,6 +62,7 @@ export class Display{
   for(const id of r.items)this.equip(id)
   this.flashTex=glow();this.smokeTex=glow('smoke');
   this.spark=(color,alpha,mode=0)=>new T.Sprite(new T.SpriteMaterial({map:mode?this.smokeTex:this.flashTex,color,transparent:true,opacity:alpha,depthWrite:false,blending:mode?T.NormalBlending:T.AdditiveBlending}));
+  this.rocketry=rocketArt(this)
   this.flare=this.spark(0xffb844,1);this.vm.add(this.flare);
   this.muzzle=new T.PointLight(0xff7a32,0,.8);this.vm.add(this.muzzle);
   this.embers=[0,1,2,3,4].map(n=>flame(n));
@@ -87,7 +90,7 @@ export class Display{
   this.relight=createLights(this);this.carriage=new Carriage();this.daylight=new Daylight(this);
   this.diagnostics=this.soft?null:createRenderDiagnostics(this.gl)
   this.resolution=createResolutionController()
-  this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.mapId='';this.scale=0;
+  this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.scale=0;
  }
  equip(id){
   if(!this.soft&&propAtlas(id)&&!this.finishes.has(id)){
@@ -125,6 +128,12 @@ export class Display{
    let o=smoke?this.dust[this.si++%12]:this.sparkList[this.index++%24];
    o.material.color.set(color);o.position.set(x,y,z);o.visible=true;o.userData={size,time:t,duration,smoke}
   };
+  if(k==='rocket'){
+   const {x,y,z,dir:d}=e
+   fx(x+d.x,y+d.y,z+d.z,1.35,0xffaf67,.13)
+   fx(x-d.x,y-d.y,z-d.z,2.1,0xa19b84,.62,true)
+   if(!e.a.i){this.impactT=t;this.push=1.4}
+  }
   if(k==='shot'){
    const a=e.a,b=e.at;
    if(a.i&&dist(r.p,a)<17)this.lightfield.burst(a.x,a.z,.097,.69);
@@ -159,18 +168,12 @@ export class Display{
    this.ruins.collapse({...e.box,h:.53,type:'slab'},t)
    this.gl.shadowMap.needsUpdate=true
   }
-  if(k==='boom'||k==='break'){
-   let huge=k==='boom';
-   const {x,y,z}=e;
-   if(!huge){
-    this.ruins.collapse(e.box,t)
-    const w=e.box?.w||1
-    for(let i=-1;i<=1;i++)fx(x+.32*i*w,y*.45,z+rand(-.4,.4),2.13+.46*w,0x8a8276,1.15+.36*i,true)
-   }
-   this.lightfield.burst(x,z,huge?.85:.28,huge?3.6:.72);
-   if(huge){fx(x,y+1.4,z,16,0xff681b,.58);fx(x,y+.6,z,8,0xffd472,.35)}
-   fx(x,y+1,z,huge?10:2,0x615248,1.67,true);
-   this.shake=Math.max(this.shake,Math.min(1,12/(1+dist(r.p,e)))*(huge?1:.22));
+  if(k==='boom'){
+   const {x,y,z}=e
+   this.lightfield.burst(x,z,.85,3.6)
+   fx(x,y+1.4,z,16,0xff681b,.58);fx(x,y+.6,z,8,0xffd472,.35)
+   fx(x,y+1,z,10,0x615248,1.67,true)
+   this.shake=Math.max(this.shake,Math.min(1,12/(1+dist(r.p,e))))
    for(let i=0;i<12;i++)this.streaks.push({p:V(x,y+.2,z),length:rand(2,8),dir:V(rand(-1,1),rand(.1,1),rand(-1,1)).normalize(),t,fragment:true})
   }
   if(k==='hit'&&e.direct)this.contacts.emit(r,e,fx)
@@ -205,20 +208,37 @@ export class Display{
   const fov=.58*impulse*this.cfg.shake/(1+4*r.ads)+2*Math.atan(Math.tan((this.cfg.fov+r.sprint*6+6.2*p.slideMix*(1-r.ads))*PI/360)/r.magnification)*180/PI;
   cam.fov=fov;cam.updateProjectionMatrix();
   const slide=p.slideMix*(1-r.ads),lean=p.lean
-  const lift=.018*walk*bob+carrier.offset*.61*(1-r.ads)
+  const lift=.018*walk*bob+carrier.offset*.61*(1-r.ads)-.058*Math.sin(PI*p.diveTime/.31)
   cam.position.set(r.eyeX,(r.eye+lift)*(1-dead)+(p.y+.265)*dead,r.eyeZ);
   cam.rotation.set(p.pitch*(1-dead)+rand(-1,1)*v*.016-dead*.045,-p.yaw,sway*bob*.007+roll+rand(-1,1)*v*.009+dead*.37-.148*lean*(1-dead)-.067*slide,'YXZ');
   const ally=r.watchingAlly
+  if(r.downBody&&p.hp<=0&&!ally)deathView(r,cam)
   if(ally){
    cam.fov=this.cfg.fov;cam.updateProjectionMatrix()
    cam.position.set(ally.x,ally.y+1.52-ally.duck*.41,ally.z)
    cam.rotation.set(ally.pitch,-ally.yaw,0,'YXZ')
   }
   cam.updateMatrixWorld();this.map.sky.position.copy(cam.position);
-  const ride=r.vehicle;this.apc.visible=!r.format&&!p.ride;this.apc.position.set(ride.x,ride.hp>0?ride.y:-.78,ride.z);this.apc.rotation.y=-ride.yaw;
+  const ride=r.vehicle;this.apc.visible=!r.format&&!p.ride;this.apc.position.set(ride.x,ride.y-(ride.hp>0?0:.78),ride.z);this.apc.rotation.y=-ride.yaw;
   this.footing.position.set(ride.x,ride.y,ride.z);this.footing.rotation.y=-ride.yaw;
   this.apc.updateMatrixWorld();this.apc.update(cam);
-  for(const car of this.map.trucks){car.updateMatrixWorld();car.update(cam)}
+  for(const car of this.map.trucks){
+   const b=r.boxes[car.userData.hull.index]
+   const wreck=b.armor===0
+   if(!b.c&&wreck!==!!car.userData.wreck){
+    car.userData.wreck=wreck;car.position.y=wreck?-.71:0;car.rotation.z=wreck?-.117:0
+    car.traverse(o=>{
+     if(!o.isMesh)return
+     if(!o.userData.blackened){
+      o.userData.clean=o.material;o.userData.blackened=o.material.clone()
+      o.userData.blackened.color.multiplyScalar(.31)
+     }
+     o.material=wreck?o.userData.blackened:o.userData.clean
+    })
+    this.gl.shadowMap.needsUpdate=true
+   }
+   car.updateMatrixWorld();car.update(cam)
+  }
   const low=this.quality===0||this.dynamic<.65
   this.relight(r,dt);this.army(r,cam,dt,this.lightfield,low);
   const crane=r.load,ageDrop=t-r.fallAt
@@ -226,22 +246,21 @@ export class Display{
   this.map.cargo.rotation.z=crane.falling?-.064*Math.sin(clamp(ageDrop/.81)*PI):0
   this.map.beacon.visible=!!r.fallAt&&!crane.settled&&Math.sin(t*22)>0
   if(this.map.beacon.visible)this.lightfield.burst(crane.x,crane.z+3,.18,.34)
-  const key=r.boxes.reduce((a,b)=>a+(b.dead?1:0),0);
-  if(this.mapId!==key){
-   this.mapId=key;this.gl.shadowMap.needsUpdate=true;
-   const m=new T.Matrix4();
-   for(const {inst,list} of this.map.pieces){
-    inst.count=0;
-    for(const old of list){let b=r.boxes[old.index];if(!b.dead)inst.setMatrixAt(inst.count++,m.makeTranslation(b.x,0,b.z))}
-    inst.instanceMatrix.needsUpdate=true
-   }
-  }
-  this.map.flags.forEach((flag,i)=>{
-   flag.visible=!r.format
-   if(!flag.visible)return
+  const {points,sectors}=this.map
+  sectors.group.visible=r.format===0
+  points.group.visible=r.format===3
+  if(sectors.group.visible)sectors.flags.forEach((flag,i)=>{
    flag.material.color.set((i<r.phase?0:1)===r.team?0x38dbdf:0xff6230)
    flag.advance(dt)
-  });
+  })
+  if(points.group.visible)points.flags.forEach((flag,i)=>{
+   const q=r.zones[i],team=q.owner===-1?q.challenger:q.owner
+   const tint=team<0?0xe5c98d:team===r.team?0x53d9ff:0xff6344
+   flag.position.y=2.88+2.77*(q.owner===-1?q.fill:1-q.fill)
+   flag.material.color.set(tint)
+   flag.userData.line.color.set(q.contested?0xffcb55:tint)
+   flag.advance(dt)
+  })
   this.hawks.forEach(({heli,blades,tail},i)=>{
    const a=t*.107+i*2.42-.42,rad=i?82:64;
    heli.position.set(Math.sin(a)*rad,21+8*i+Math.sin(t*.77)*1.7,-Math.cos(a)*rad*1.74+18);
@@ -321,12 +340,18 @@ export class Display{
     g.scale.setScalar(1+(ratio-1)*f)
    }
   });
-  const inHand=!p.ride&&dead<.49&&r.scopeMix<.992;
+  this.rocketry(r,carrier)
+  const inHand=!p.ride&&p.hp>0&&r.scopeMix<.992;
   if(this.soft)this.gl.deferPresent=inHand;
   this.gl.clear();this.gl.render(this.s,cam);
   const stats=this.gl.info?.render
   this.drawCount=stats?.calls||0;this.triangles=stats?.triangles||0
-  if(inHand){
+  if(inHand&&r.launcher){
+   if(this.held)this.held.visible=false
+   this.held=null;this.flare.visible=false;this.muzzle.intensity=0
+   this.gl.clearDepth();this.gl.render(this.vm,this.lens)
+   this.drawCount+=stats?.calls||0;this.triangles+=stats?.triangles||0
+  }else if(inHand){
    this.gl.clearDepth();
    const ix=r.visualKit,gun=this.equip(ix)
    if(this.held!==gun){if(this.held)this.held.visible=false;gun.visible=true;this.held=gun}
@@ -360,5 +385,5 @@ export class Display{
  project(x,y,z){
   const v=V(x,y,z).project(this.cam);return [(1+v.x)*innerWidth*.5,(1-v.y)*innerHeight*.5,v.z<1&&v.z>-1]
  }
- reset(){this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.roof=0;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.shake=0;this.mapId='';for(const o of [...this.sparkList,...this.dust])o.visible=false}
+ reset(){this.diagnostics?.clear();this.resolution.reset();this.contacts.reset();this.ruins.reset();this.roof=0;this.gl.shadowMap.needsUpdate=true;this.lastChip=-1;this.push=0;this.impactT=-10;this.carriage.reset();this.lightfield.flash.length=0;this.streaks=[];this.shake=0;for(const o of [...this.sparkList,...this.dust])o.visible=false}
 }

@@ -1,8 +1,8 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.module.js'
-import {collect} from './collection.js?v=2.7.0'
-import {smooth as ramp,seatAt} from './handling.js?v=2.7.0'
+import {collect} from './collection.js?v=2.9.0'
+import {smooth as ramp,seatAt} from './handling.js?v=2.9.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 const hinge=new T.Vector3()
@@ -113,7 +113,7 @@ export function poseAction(d,r,f){
  if(p.follower){
   const plan=r.loadPlan
   const preview=!live&&f&&plan
-  const count=preview?(plan.style==='round'?plan.seats.filter(at=>f>=at).length:f>=seatAt?plan.count:0):remaining
+  const count=preview?(plan.style==='round'?plan.poses.filter(at=>f>=at).length:f>=seatAt?plan.count:0):remaining
   p.follower.position.y=.035*(1-Math.min(1,count/r.gun.mag))
  }
  if(p.trigger){
@@ -152,9 +152,10 @@ export function topLoad(gun,r,f,k,impact,plan){
  }else parts.action.position.z=Math.max(parts.action.position.z,(short?.046:.084)*open)
  let x,h,w,grip
  if(single){
-  const index=plan.seats.findIndex(t=>t>f)
-  const end=plan.seats[index]??seatAt,begin=index>0?plan.seats[index-1]:Math.max(.19,end-.216)
-  const u=index<0?0:index===0?1-ramp(f,begin,end):Math.sin(Math.PI*ramp(f,begin,end))
+  const index=plan.poses.findIndex(t=>t>f+1e-8)
+  const end=plan.poses[index]??seatAt,begin=index>0?plan.poses[index-1]:.19
+  const travel=(f-begin)/(end-begin)
+  const u=index<0?ramp(f,seatAt,.803)*.68:index===0?1-ramp(travel,.15,1):ramp(travel,.065,.405)*(1-ramp(travel,.48,.995))
   x=.085*u;h=y+.009+.09*u*u*u
   if(id===5&&r.gun.scope){
    // Clear the side mount below the tube before reaching centre.
@@ -162,7 +163,7 @@ export function topLoad(gun,r,f,k,impact,plan){
    h=y+.005+.103*ramp(u,.52,1)
   }
   w=z+.017*u
-  carrier.visible=index>=0&&f>begin&&(index===0||f>begin+.41*(end-begin))
+  carrier.visible=index>=0&&travel>(index===0?.135:.42)
   carrier.position.set(x,h+.026,w);carrier.rotation.set(0,.12*u,0)
   clip.visible=false;rounds.forEach((o,j)=>o.visible=!j)
   grip=peak(f,.123,.223,seatAt,.899)

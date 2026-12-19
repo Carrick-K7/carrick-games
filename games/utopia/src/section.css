@@ -1,0 +1,365 @@
+.angle-switch,
+.cutRow,
+.cutUnits,
+.cutActions,
+.cutTime {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.angle-switch {
+  padding: 4px;
+  background: #e7efe9;
+  border-radius: 14px;
+}
+.angle-switch button {
+  flex: 1 1 0;
+  min-height: 37px;
+  border-radius: 11px;
+  font-weight: 600;
+  color: #42685f;
+}
+#details .angle-switch {
+  margin: 0 0 14px;
+}
+#details .angle-switch button.current,
+.cutTop .angle-switch button.current {
+  background: #17635a;
+  color: #fffef5;
+  box-shadow: 0 2px 6px #1631271a;
+}
+#details .angle-switch button:not(.current):hover {
+  background: #d5e4dd;
+}
+#ui.cutMode > :not(#cutPanel):not(#notice) {
+  display: none !important;
+}
+#ui #cutPanel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+  color: #213f43;
+  --foam: rgba(253, 253, 247, 0.955);
+  --teal: #125d57;
+  --pad-cut: clamp(12px, 2.4vw, 28px);
+}
+#ui.cutMode #notice {
+  z-index: 80;
+  top: 74%;
+  bottom: auto;
+}
+#cutPanel button {
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+#cutPanel button:hover {
+  background-color: #dfece6;
+}
+#cutPanel button.current,
+#cutPanel button[data-do='cutWalk'] {
+  background-color: var(--teal);
+  color: #fff;
+}
+#cutPanel button[data-do='cutWalk']:hover {
+  background: #257b6f;
+}
+#cutPanel .cutActions button:not([data-do='cutWalk']):has(svg),
+#cutPanel .cutTime button:has(svg) {
+  padding: 0;
+}
+.cutTop {
+  display: flex;
+  position: absolute;
+  top: 20px;
+  left: var(--pad-cut);
+  right: var(--pad-cut);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.cutTop > *,
+.cutRow,
+.cutUnits,
+.cutActions,
+#cutPerson {
+  pointer-events: auto;
+  background-color: var(--foam);
+  padding: 5px;
+  box-shadow:
+    0 2px 5px #1934350d,
+    0 12px 30px #16313316;
+  border: 1px solid #ffffffa3;
+  backdrop-filter: blur(15px);
+  border-radius: 17px;
+}
+.cutTop .angle-switch {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+#cutPanel .angle-switch button {
+  min-width: 100px;
+}
+.cutName {
+  display: flex;
+  gap: 11px;
+  padding: 9px 21px 9px 10px;
+  align-items: center;
+}
+.cutMark {
+  height: 39px;
+  width: 39px;
+  border-radius: 12px;
+  color: #1b6058;
+  background: #d8ece0;
+  display: grid;
+  place-items: center;
+}
+.cutName b,
+.cutName small {
+  display: block;
+}
+.cutName b {
+  font-size: 17px;
+}
+.cutName small {
+  font-size: 13px;
+  color: #627773;
+  margin-top: 2px;
+  letter-spacing: 0.025em;
+}
+.cutTime time {
+  display: block;
+  margin: 0 4px 0 9px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.cutLevel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 83px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#cutPanel .cutLevel button {
+  height: 32px;
+  font-weight: 500;
+  min-width: 0;
+  padding: 0 13px;
+}
+.cutRow em {
+  font-size: 13px;
+  font-style: normal;
+  color: #975129;
+  border-right: 1px solid #dbddd2;
+  padding: 0 11px 0 8px;
+}
+.cutControls {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.cutActions i {
+  width: 1px;
+  height: 23px;
+  background: #17404220;
+  margin: 0 3px;
+}
+.cutActions [data-do='cutLeft'] svg {
+  transform: scaleX(-1);
+}
+#cutInfo {
+  font-size: 14px;
+  line-height: 1.4;
+  display: inline-block;
+  white-space: nowrap;
+  margin-top: 9px;
+  color: #274448;
+  background: #f9fcf2c2;
+  border-radius: 15px;
+  padding: 4px 13px;
+}
+#cutPerson {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+#cutPerson:before {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  left: calc(50% - 5px);
+  transform: rotate(45deg);
+  background: #fffef6;
+  z-index: -1;
+}
+#cutPerson small {
+  font-weight: 450;
+  font-size: 13px;
+  color: #357c6a;
+}
+#cutPanel button[data-do='cutSpeed'] {
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 796px) {
+  .cutTop {
+    top: 10px;
+    --pad-cut: 10px;
+  }
+  .cutLevel {
+    top: 63px;
+  }
+  #cutPanel .angle-switch button {
+    min-width: 70px;
+    padding: 0 7px;
+  }
+  .cutName {
+    padding: 6px 12px;
+  }
+  .cutName b {
+    font-size: 15px;
+  }
+  .cutName small {
+    font-size: 12px;
+  }
+  .cutMark {
+    display: none;
+  }
+  .cutControls {
+    bottom: 10px;
+  }
+  .cutActions,
+  .cutTime {
+    gap: 1px;
+  }
+  #cutPanel button {
+    height: 35px;
+    min-width: 34px;
+    padding: 0 8px;
+  }
+  .cutActions i {
+    margin: 0 2px;
+  }
+}
+@media (max-width: 585px) {
+  .cutTop .angle-switch {
+    top: 58px;
+  }
+  .cutLevel {
+    top: 111px;
+    gap: 5px;
+  }
+  .cutRow,
+  .cutUnits {
+    padding: 3px;
+    gap: 1px;
+  }
+  #cutPanel .cutLevel button {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .cutTime {
+    padding: 4px;
+  }
+  .cutTime time {
+    font-size: 15px;
+    margin: 0 2px 0 6px;
+  }
+  .cutControls {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #cutPanel .cutActions {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 18px);
+    padding: 4px;
+  }
+  .cutActions i,
+  .cutActions [data-do='cutPlus'],
+  .cutActions [data-do='cutMinus'] {
+    display: none;
+  }
+  #cutInfo {
+    font-size: 13px;
+  }
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  .cutTop {
+    top: 8px;
+  }
+  .cutLevel {
+    left: 14px;
+    top: 77px;
+    transform: none;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cutRow,
+  .cutUnits {
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px;
+    align-items: stretch;
+  }
+  .cutRow em {
+    border: 0;
+    text-align: center;
+  }
+  .cutControls {
+    bottom: 7px;
+  }
+  #cutInfo,
+  .cutName small {
+    display: none;
+  }
+}
+@media (max-width: 475px) {
+  #fixedTitle {
+    gap: 4px;
+    padding: 7px;
+    max-width: calc(100vw - 18px);
+    flex-wrap: wrap;
+  }
+  #fixedTitle button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  #cutPanel .cutLevel button,
+  #cutPanel .cutActions button {
+    padding: 0 5px;
+    font-size: 12px;
+    min-width: 29px;
+  }
+  #cutPanel .cutTop {
+    left: 7px;
+    right: 7px;
+  }
+  .cutTime time {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #game {
+    animation: none !important;
+  }
+}

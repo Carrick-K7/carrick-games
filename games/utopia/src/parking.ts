@@ -51,6 +51,10 @@ export function parkingLots(k: Kit) {
       const x = along(g, i - 0.5)
       k.box(x, 0.204, 10.56, 0.063, 0.025, 3.16, paper)
       if (i < count) {
+        k.add('round', x + 0.92, 0.98, 12.18, 0.48, 1.36, 0.31, 0xeaf5f0)
+        k.add('round', x + 0.92, 1.31, 12, 0.32, 0.38, 0.055, ink)
+        k.box(x + 0.92, 1.37, 11.96, 0.22, 0.081, 0.04, 0x46ffdd, 10)
+        k.box(x + 0.62, 0.77, 12.11, 0.072, 0.76, 0.084, ink)
         k.box(x + 0.92, 0.258, 11.84, 1.02, 0.137, 0.19, 0xf6c468)
         for (const s of [-1, 1]) k.box(x + 0.92 + s * 0.29, 0.332, 11.84, 0.18, 0.017, 0.195, ink)
       }
@@ -188,7 +192,8 @@ export class Parking {
       { garage: g, stop, incoming, exit } = m.space
     if (m.phase === 'park') {
       m.rest -= dt
-      if ((c !== driver && (m.rest > 0 || minute < 345 || minute > 1340)) || this.active.has(g)) return false
+      if ((c !== driver && (m.rest > 0 || (!c.ev && (minute < 345 || minute > 1340)))) || this.active.has(g))
+        return false
       this.active.add(g)
       m.phase = 'back'
     }

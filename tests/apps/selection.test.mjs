@@ -54,10 +54,15 @@ test('only actual reverse consumers use shared code and art', () => {
   assert.deepEqual(chosen('packages/lifecycle/src/index.ts'), []);
   assert.deepEqual(chosen('games/fps/tests/play.spec.ts'), ['fps']);
   assert.equal(select('games/fps/tests/play.spec.ts').targets[0].runtime, false);
+  for (const [path, id] of [['games/utopia/next/src/balance.ts', 'utopia'], ['games/reality/qa/acceptance.json', 'reality']]) {
+    assert.deepEqual(chosen(path), [id]);
+    assert.equal(select(path).targets[0].runtime, false);
+  }
   for (const input of [
     'scripts/plan.mjs',
     'scripts/affected.mjs',
-    '.github/workflows/app-checks.yml',
+    'scripts/ci-apps.mjs',
+    '.github/workflows/deploy.yml',
     'tests/apps/integration.spec.ts',
   ]) {
     const plan = select(input);

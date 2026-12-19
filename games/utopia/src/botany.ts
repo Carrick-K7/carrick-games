@@ -1,15 +1,16 @@
+import { shoots } from './boughs.ts'
 import * as T from 'three'
-import { Kit, custom, shapes, distantCanopies, fineFoliage, forestGroups } from './kit.ts'
+import { Kit, custom, shapes, horizonCanopies, distantCanopies, fineFoliage, forestGroups } from './kit.ts'
 import { sin, cos, rand, pick, pi, TAU } from './math.ts'
 
 // A whorl carries separate sprays. Forks share the exact endpoints of
 // those sprays, so the negative spaces still read as connected branches.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-function canopy(seed: number, column = false, far = false) {
+function canopy(seed: number, column = false, far = false, habit = 0) {
   const r = rand(seed),
     p: number[] = [],
     n: number[] = []
-  const pts = (far ? new T.OctahedronGeometry(0.579, 0) : shapes.tuft).getAttribute('position')
+  const pts = (far ? new T.IcosahedronGeometry(0.533, 0) : shapes.soft).getAttribute('position')
   const twigs: T.BufferGeometry[] = []
   function fork(x: number, y: number, z: number, X: number, Y: number, Z: number, rad: number) {
     if (far) return
@@ -18,12 +19,22 @@ function canopy(seed: number, column = false, far = false) {
     const mid = a.clone().lerp(b, 0.5)
     const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize())
     twigs.push(
-      new T.CylinderGeometry(rad * 0.45, rad, a.distanceTo(b), 4, 1, true)
+      new T.CylinderGeometry(rad * 0.45, rad, a.distanceTo(b), 8, 1, true)
         .applyQuaternion(q)
         .translate(mid.x, mid.y, mid.z),
     )
   }
-  fork(0, -0.51, 0, 0.025, 0.34, -0.014, 0.033)
+  fork(0, -0.501, 0, 0.017, 0.306, -0.014, 0.037)
+  if (habit) {
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.399 + seed
+      const base = -0.481 + 0.041 * i
+      const x = 0.182 * cos(a),
+        z = 0.182 * sin(a)
+      fork(0, base, 0, x, base + 0.177, z, 0.028)
+      fork(x, base + 0.177, z, x * 1.721, base + 0.41, z * 1.721, 0.015)
+    }
+  }
   for (let j = 0; j < (column ? 16 : 13); j++) {
     const a = j * 2.399 + 0.37 * r()
     const f = j / (column ? 15 : 12)
@@ -32,19 +43,25 @@ function canopy(seed: number, column = false, far = false) {
       : j
         ? (0.24 + 0.145 * r()) * Math.sqrt(1 - (f - 0.55) ** 2 * 2)
         : 0
-    const x = cos(a) * radius,
-      z = sin(a) * radius
-    const y = column ? 0.412 - f * 0.8 : 0.36 - f * 0.621 + 0.102 * (r() - 0.5)
+    const x = cos(a) * radius * (habit === 1 ? 1.12 : 1),
+      z = sin(a) * radius * (habit === 2 ? 1.055 : 1)
+    const y = column
+      ? 0.412 - f * 0.8
+      : (habit === 1 ? 0.294 - f * 0.462 : 0.36 - f * 0.621) +
+        (habit ? 0.156 : 0.102) * (r() - 0.5) +
+        (habit === 1 ? 0.058 * cos(a * 2) : 0)
     const w = column ? 0.203 + f * 0.195 : 0.262 + r() * 0.14
     const h = column ? 0.175 + (1 - f) ** 5 * 0.16 : 0.22 + 0.15 * r()
-    const crotch = y - (column ? 0.055 : 0.16)
+    const crotch = y - (column ? 0.055 : habit ? 0.206 : 0.16)
     fork(0, crotch - 0.048, 0, x * 0.55, crotch + 0.058, z * 0.55, 0.018)
     fork(x * 0.55, crotch + 0.058, z * 0.55, x, y, z, 0.012)
     for (let i = 0; i < pts.count; i++) {
       const X = pts.getX(i),
         Y = pts.getY(i),
         Z = pts.getZ(i)
-      const s = 1 + 0.184 * sin(X * 17 + Y * 32 + Z * 53 + j)
+      const s =
+        (habit === 2 ? 0.766 : habit === 1 ? 0.821 : 0.926) *
+        (1 + 0.104 * sin(X * 11 + Y * 8 + Z * 13 + j) + 0.084 * sin(X * 4 + Z * 14 - Y * 9))
       const u = cos(a) * X + sin(a) * Z,
         v = -sin(a) * X + cos(a) * Z
       p.push(x + u * w * s, y + (Y + (column ? -0.39 : 0.18) * X) * h * s, z + v * w * 0.93 * s)
@@ -57,77 +74,52 @@ function canopy(seed: number, column = false, far = false) {
   g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2))
   return [custom(g), far ? '' : custom(mergeGeometries(twigs))]
 }
-// Small clusters on the outer surface break up the silhouette at street level.
-// All cards share one instanced mesh per spatial cell and drop out at a distance.
-function leavesOf(name: string) {
-  const canopy = shapes[name],
-    pos = canopy.getAttribute('position'),
-    normal = canopy.getAttribute('normal')
-  const P: number[] = [],
-    N: number[] = [],
-    index: number[] = [],
-    r = rand(891)
-  for (let j = 0; j < pos.count; j += 60) {
-    for (let t = 0; t < 13; t++) {
-      const i = j + Math.floor(r() * 20) * 3
-      const v = new T.Vector3(),
-        n = new T.Vector3()
-      for (let u = i; u < i + 3; u++) {
-        v.add(new T.Vector3().fromBufferAttribute(pos, u))
-        n.add(new T.Vector3().fromBufferAttribute(normal, u))
-      }
-      v.multiplyScalar(1 / 3)
-      n.normalize()
-      if (v.dot(n) < 0.125) continue
-      for (let s = 0; s < 2; s++) {
-        const q = r() * TAU
-        const axis = new T.Vector3(cos(q), r() * 0.85 - 0.31, sin(q)).multiplyScalar(0.61).add(n).normalize()
-        const perp = new T.Vector3(-axis.z, 0.38 * r(), axis.x)
-          .normalize()
-          .multiplyScalar(0.014 + r() * 0.014)
-        const l = 0.054 + r() * 0.065,
-          base = P.length / 3
-        const orig = v.clone().addScaledVector(n, -0.027)
-        const ctr = orig.clone().addScaledVector(axis, l * 0.54)
-        P.push(
-          ...orig.toArray(),
-          ...ctr.clone().sub(perp).toArray(),
-          ...orig.clone().addScaledVector(axis, l).toArray(),
-          ...ctr.clone().add(perp).toArray(),
-        )
-        for (let j = 0; j < 4; j++) N.push(axis.x, 0.34 + axis.y, axis.z)
-        index.push(
-          base,
-          base + 1,
-          base + 2,
-          base,
-          base + 2,
-          base + 3,
-          base,
-          base + 2,
-          base + 1,
-          base,
-          base + 3,
-          base + 2,
-        )
+// At skyline distance the spacing of adjacent sprays is smaller than a few
+// pixels. Fit a smooth envelope to the *actual* outermost tips in each direction.
+function envelope(name: string) {
+  const g = new T.SphereGeometry(1, 11, 6)
+  const p = g.getAttribute('position'),
+    n = g.getAttribute('normal')
+  const branches = shapes[name].getAttribute('position')
+  const v = new T.Vector3(),
+    q = new T.Vector3(),
+    tip = new T.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    let best = -Infinity
+    for (let j = 0; j < branches.count; j += 3) {
+      q.fromBufferAttribute(branches, j)
+      const d = q.dot(v)
+      const edge = d - 0.937 * Math.sqrt(Math.max(0, q.lengthSq() - d * d))
+      if (edge > best) {
+        best = edge
+        tip.copy(q)
       }
     }
+    q.copy(v).multiplyScalar(tip.dot(v)).lerp(tip, 0.24).multiplyScalar(1.092)
+    p.setXYZ(i, q.x, q.y, q.z)
+    v.addScaledVector(tip, -0.273).normalize()
+    n.setXYZ(i, v.x, v.y + 0.087, v.z)
   }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(P, 3))
-  g.setAttribute('normal', new T.Float32BufferAttribute(N, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2))
-  g.setIndex(index)
   return custom(g)
 }
 const [cloud, forks] = canopy(379),
-  [column, spurs] = canopy(289, true)
-// Keep all branch tips and their variation at a distance. Each very
-// small patch uses eight triangles in the overview instead of twenty.
-distantCanopies.set(cloud, canopy(379, false, true)[0])
-distantCanopies.set(column, canopy(289, true, true)[0])
-const sprays = leavesOf(cloud),
-  needles = leavesOf(column)
+  [column, spurs] = canopy(289, true),
+  [cherry, cherryWood] = canopy(634, false, false, 1),
+  [maple, mapleWood] = canopy(917, false, false, 2)
+for (const [name, seed, style] of [
+  [cloud, 379, 0],
+  [column, 289, 0],
+  [cherry, 634, 1],
+  [maple, 917, 2],
+] as const) {
+  distantCanopies.set(name, canopy(seed, name === column, true, style)[0])
+  horizonCanopies.set(name, envelope(name))
+}
+const sprays = shoots(cloud, 'leaves', 891),
+  needles = shoots(column, 'needles', 318),
+  blossoms = shoots(cherry, 'petals', 129),
+  lobes = shoots(maple, 'maple', 851)
 function crown(
   k: Kit,
   shape: string,
@@ -140,14 +132,54 @@ function crown(
   c: number,
   a: number,
 ) {
-  k.add(shape, x, y, z, w, h, d, c, 4, a)
+  const sakura = shape === cherry,
+    fall = shape === maple
+  k.add(shape, x, y, z, w, h, d, c, [4, 0, sakura ? 1 : fall ? 2 : 0, 1], a)
   const saved = k.near
   k.near = true
-  k.add(shape === cloud ? forks : spurs, x, y, z, w, h, d, 0x73573c, 0, a)
-  k.add(shape === cloud ? sprays : needles, x, y, z, w, h, d, c, 4, a)
+  k.add(
+    sakura ? cherryWood : fall ? mapleWood : shape === cloud ? forks : spurs,
+    x,
+    y,
+    z,
+    w,
+    h,
+    d,
+    0x73573c,
+    0,
+    a,
+  )
+  k.add(
+    sakura ? blossoms : fall ? lobes : shape === cloud ? sprays : needles,
+    x,
+    y,
+    z,
+    w,
+    h,
+    d,
+    c,
+    [4, 2, sakura ? 1 : fall ? 2 : 0],
+    a,
+  )
   k.near = saved
 }
-export const wood = custom(new T.CylinderGeometry(0.25, 0.5, 1, 6))
+function trunk() {
+  const g = new T.CylinderGeometry(0.303, 0.5, 1, 14, 8)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
+    const u = y + 0.5,
+      a = Math.atan2(z, x)
+    const s = 0.941 + 0.336 * Math.exp(-u * 16) + 0.073 * cos(5 * a + u)
+    p.setXYZ(i, x * s + 0.125 * sin(u * 6.28), y, z * s + 0.098 * sin(u * 3.14))
+  }
+  g.computeVertexNormals()
+  return custom(g)
+}
+export const wood = trunk()
+distantCanopies.set(wood, custom(new T.CylinderGeometry(0.304, 0.495, 1, 9, 1, true)))
 
 // Individual curved, tapered palm leaflets with visible gaps. The smaller
 // ground cover uses three points per side, with the tips moving in the wind.
@@ -244,8 +276,9 @@ function blades(palm: boolean, distant = false) {
 const fern = blades(false),
   frond = blades(true)
 distantCanopies.set(frond, blades(true, true))
-for (const shape of [sprays, needles, fern, forks, spurs]) fineFoliage.add(shape)
-for (const shape of [cloud, column, wood, frond]) forestGroups.add(shape)
+for (const shape of [sprays, needles, fern, forks, spurs, cherryWood, mapleWood, blossoms, lobes])
+  fineFoliage.add(shape)
+for (const shape of [cloud, column, wood, frond, cherry, maple]) forestGroups.add(shape)
 const leaf = [0x577e46, 0x64944a, 0x729654, 0x458060, 0x839c58, 0x568952, 0x739350],
   flowers = [0xf7ac99, 0xee9e8a, 0xea99ad]
 const evergreen = [0x396f50, 0x427f56, 0x43794a, 0x387255, 0x578951]
@@ -277,13 +310,13 @@ export function tree(
   const c = pick(pink ? flowers : leaf, r),
     d = size * (0.53 + r() * 0.29),
     a = r() * TAU
-  const narrow = !pink && a < 1.05
+  const narrow = !pink && !tint && a < 1.05
   const xx = x + cos(a) * size * 0.051,
     zz = z - sin(a) * size * 0.051
-  k.rod(x, y - 0.02, z, xx, y + 0.57 * size, zz, 0.073 * size, 0x705541, 0, wood)
+  k.rod(x, y - 0.02, z, xx, y + 0.57 * size, zz, 0.069 * size, 0x705541, 23, wood)
   crown(
     k,
-    narrow ? column : cloud,
+    tint ? maple : pink ? cherry : narrow ? column : cloud,
     xx,
     y + size * (narrow ? 0.61 : 0.705),
     zz,

@@ -58,7 +58,8 @@ await render('maximum',battle,{music:100,volume:100,feedback:100})
 import {kits,galleryItems} from '../dist/world.js'
 import {loadPlan,cuesForCast} from '../dist/handling.js'
 for(const id of galleryItems){
- const ctx=new OfflineAudioContext(2,6*sr,sr)
+ const plan=loadPlan(id,kits[id]),castAt=1.55+plan.span,seat=1.28+plan.seats.at(-1)*plan.span
+ const ctx=new OfflineAudioContext(2,Math.ceil((castAt+1.58)*sr),sr)
  const s=new AudioEngine({music:0,volume:100,feedback:100,mute:false})
  s.init(ctx,bank);assert.ok(s.ctx)
  const k=kits[id],r={activeKit:id,p:{x:0,z:0,yaw:0}}
@@ -67,20 +68,20 @@ for(const id of galleryItems){
  for(let i=0;i<(k.interval<.16?4:1);i++)s.direct(id,null,.05+i*k.interval)
  s.confirm({kill:true,head:true},.137)
  time=1.28;s.event('load',{id},r)
- for(const [start,cue]of loadPlan(id,k).beats){
-  time=1.28+start*k.reload
+ for(const [start,cue]of plan.beats){
+  time=1.28+start*plan.span
   s.event(cue==='seat'?'loaded':'hand',{id,cue},r)
  }
  for(const [start,cue]of cuesForCast){
-  time=4.44+start
+  time=castAt+start
   s.event(cue==='release'?'toss':'hand',{cue},r)
  }
- time=5.57;s.event('bounce',{material:'stone',x:2,z:-2,power:.92},r)
+ time=castAt+1.13;s.event('bounce',{material:'stone',x:2,z:-2,power:.92},r)
  const audio=await ctx.startRendering()
  for(let i=0;i<2;i++){
-  const a=audio.getChannelData(i),peak=stats(a,0,6)[1],contact=stats(a,1.28+.707*k.reload,1.45+.707*k.reload)[0]
-  assert(peak<=-.4&&peak>-12&&contact>-48&&stats(a,4.94,5.1)[0]>-54&&stats(a,5.58,5.69)[0]>-58)
-  if(!i)console.log(k.name,'peak',peak,'seat RMS',contact,'cast RMS',stats(a,4.94,5.1)[0])
+  const a=audio.getChannelData(i),peak=stats(a,0,castAt+1.57)[1],contact=stats(a,seat,seat+.17)[0]
+  assert(peak<=-.4&&peak>-12&&contact>-48&&stats(a,castAt+.50,castAt+.66)[0]>-54&&stats(a,castAt+1.14,castAt+1.25)[0]>-58)
+  if(!i)console.log(k.name,'peak',peak,'seat RMS',contact,'cast RMS',stats(a,castAt+.50,castAt+.66)[0])
  }
 }
 

@@ -96,6 +96,18 @@ export function upload(shadow){
 // A store opened later only uploads materials added since the last scene.
 export function uploadMaterials(first){
  const added=materials.slice(first)
+ // CPU texture wrap uses (pixel & size-1). WebGL 1 repeat and mipmaps
+ // require the same power-of-two sizes. Preserve the original UV extent.
+ for(const m of added){
+  if(!m.c)continue
+  const {width:w,height:h}=m.c
+  if((w&(w-1))===0&&(h&(h-1))===0)continue
+  const tmp=document.createElement('canvas')
+  tmp.width=2**Math.ceil(Math.log2(w));tmp.height=2**Math.ceil(Math.log2(h))
+  tmp.getContext('2d',{willReadFrequently:true}).drawImage(m.c,0,0,tmp.width,tmp.height)
+  m.c=tmp;m.mips=Math.floor(m.mips)
+  m.resized=[tmp.width,tmp.height]
+ }
  if(gl){
   gl.activeTexture(gl.TEXTURE0)
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
@@ -123,6 +135,15 @@ export function uploadMaterials(first){
 }
 export function refreshTexture(id,canvas){
  const m=materials[id]
+ if(m.resized){
+  const dst=m.scratch??=document.createElement('canvas')
+  if(dst.width!==m.resized[0]||dst.height!==m.resized[1]){
+   dst.width=m.resized[0];dst.height=m.resized[1]
+  }
+  const g=dst.getContext('2d',{willReadFrequently:true})
+  g.clearRect(0,0,dst.width,dst.height);g.drawImage(canvas,0,0,dst.width,dst.height)
+  canvas=dst
+ }
  if(gl){
   gl.bindTexture(gl.TEXTURE_2D,m.handle)
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,canvas)

@@ -1,5 +1,7 @@
-import {elevation,raise} from './elevation.js?v=2.7.0'
-import {ramps,expand} from './harbour.js?v=2.7.0'
+import {buildYards} from './yards.js?v=2.9.0'
+import {elevation,raise} from './elevation.js?v=2.9.0'
+import {ramps,expand} from './harbour.js?v=2.9.0'
+import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage} from './gallery.js?v=2.9.0'
 // Shared harbor architecture: collision, navigation, reverb and art read the same footprint.
 export const halls=[
  {id:0,x:-20,z:44,w:16,d:22,h:8.2,gap:6,coat:0xa54229,code:'01',sign:'FERRY  /  REPAIR'},
@@ -7,13 +9,15 @@ export const halls=[
  {id:2,x:-6,z:-64,w:24,d:14,h:9.2,gap:8,coat:0x384858,code:'03',sign:'PORT  /  CONTROL'},
  {id:3,x:15,z:-151,w:28,d:24,h:12,gap:10,coat:0x286470,code:'06',sign:'PUMP  /  HOUSE'}
 ]
+makeGalleries(halls)
 export function roomAt(x,z){
  for(const a of halls)if(Math.abs(x-a.x)<a.w*.5&&Math.abs(z-a.z)<a.d*.5)return a.id
  return -1
 }
 export function deckAt(x,z,feet=Infinity){
  for(const r of ramps)if(Math.abs(x-r.x)<3.1&&Math.abs(z-r.z)<17)return Math.min(2.4,.24*(17-Math.abs(z-r.z)))
- return elevation(x,z,feet)
+ const room=galleryAt(x,z)
+ return room?indoorFloor(room,x,z,feet):elevation(x,z,feet)
 }
 export function buildDistrict(boxes,put){
  // Remove old props only where a new building/raised lane replaces them.
@@ -24,18 +28,18 @@ export function buildDistrict(boxes,put){
     (b.minX<9&&b.maxX>-9&&b.minZ<59&&b.maxZ>54))boxes.splice(i,1)
  }
  const wall=(kind,x,z,w,d,h,y=0,area=0)=>Object.assign(put(kind,x,z,w,d,h,area,y),{area})
- const brittle=(x,z,w,d,h,area,hp=84,y=0)=>Object.assign(wall('panel',x,z,w,d,h,y,area),{hp,maxHp:hp})
+ const panel=(x,z,w,d,h,area)=>wall('panel',x,z,w,d,h,0,area)
  for(const a of halls){
   const {x,z,w,d,h,id,gap}=a
   wall('ceiling',x,z,w,d,.28,h,id)
   for(let s of [-1,1]){
    let front=z+s*d/2,half=(w-gap)*.5
-   wall('lintel',x,front,w,.45,h-4.6,4.6,id)
+   frontage(a,s,(u,width,lo,hi)=>wall('lintel',x+u,front,width,.45,hi-lo,lo,id))
    for(const k of [-1,1]){
-    // Cladding separates from the frame, opening a second aperture.
+    // Fixed cladding on either side of the doorway.
     const wide=Math.min(3,half-1.12)
     wall('pier',x+k*(w/2-(half-wide)/2),front,half-wide,.53,4.6,0,id)
-    brittle(x+k*(gap+wide)*.5,front,wide,.27,4.6,id,93)
+    panel(x+k*(gap+wide)*.5,front,wide,.27,4.6,id)
    }
    const side=x+s*w*.5
    wall('lintel',side,z,.4,d,h-3.95,3.95,id)
@@ -46,7 +50,8 @@ export function buildDistrict(boxes,put){
    const ix=x+s*(w/2-3.2)
    for(let k of [-1,1])wall('pillar',ix,z+k*(d*.5-3),.56,.56,h,0,id)
    for(const k of [-1,1]){
-    const q=put('crate',x+s*(id===0?3.1:5.35),z+k*(id===2?2.95:5.2),1.65,1.65,k===s?2.96:1.48,k===s?2:1)
+    // Preserve a full 1 m routing cell between the repair crates and each flight.
+    const q=put('crate',x+s*(id===0?2.55:5.35),z+k*(id===2?2.95:5.2),1.65,1.65,k===s?2.96:1.48,k===s?2:1)
     q.area=id
    }
   }
@@ -54,11 +59,11 @@ export function buildDistrict(boxes,put){
  for(const side of [-1,1]){
   wall('arch',side*6.85,56.8,1.43,2.75,7.55)
   wall('bridge',side*4.8,56.8,3.3,2.45,.42,5.89)
-  // Breakable roadside screens. Keep clearance around existing cargo.
+  // Fixed roadside screens. Keep clearance around existing cargo.
   for(const [x,z] of [[4.5,53.55],[6.7,39.8],[5,29.6],[5.8,-30],[6.1,-48]]){
    const xx=x*side+(z<0?-3:0)
    if(boxes.some(b=>!b.y&&Math.abs(b.x-xx)<b.w*.5+1.7&&Math.abs(b.z-z)<b.d*.5+.52))continue
-   brittle(xx,z,3.1,.24,2.36,z<0?2:0,79)
+   panel(xx,z,3.1,.24,2.36,z<0?2:0)
   }
  }
  wall('bridge',0,56.8,6.5,2.45,.42,5.89)
@@ -77,6 +82,7 @@ export function buildDistrict(boxes,put){
  put('crate',-3,-62,1.65,1.65,1.48,1)
  expand(boxes,put)
  raise(boxes,put)
+ buildYards(boxes,put)
+ buildGalleries(put)
  for(let i=0;i<boxes.length;i++)boxes[i].index=i
 }
-

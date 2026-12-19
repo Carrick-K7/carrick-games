@@ -100,6 +100,7 @@ function testPath(path) {
 
 function verificationPath(path) {
   return testPath(path)
+    || path === 'scripts/ci-apps.mjs'
     || ['scripts/check.mjs', 'scripts/plan.mjs', 'scripts/activation.mjs', 'scripts/verify-app.mjs', 'scripts/application-check.mjs', 'scripts/ci.mjs', 'scripts/ci-browser.mjs', 'scripts/affected.mjs', 'scripts/release-store.mjs'].includes(path)
     || path.startsWith('.github/');
 }
@@ -180,7 +181,9 @@ function pathImpact(paths, index, lockChanges, runtimeOnly = false, manifestChan
     if (!publicAsset && (ignoredPath(local) || RELEASE_NEUTRAL.has(path))) continue;
     if (dir) {
       const owner = index.byDir.get(dir);
-      const runtime = publicAsset || !testPath(local);
+      const evidence = (dir === 'games/utopia' && local.startsWith('next/'))
+        || (dir === 'games/reality' && local.startsWith('qa/'));
+      const runtime = publicAsset || (!testPath(local) && !evidence);
       ownerImpact(owner.id, runtime, `${runtime ? 'runtime' : 'test'}:${owner.id}:${path}`);
     } else if (path === 'package-lock.json') {
       // A lock summary is considered only when the corresponding lock path changed.

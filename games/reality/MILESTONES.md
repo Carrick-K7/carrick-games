@@ -4,13 +4,17 @@
 
 **最终体验**　在新加坡任选一处现实中对相应交通方式开放的地点，能按真实比例走、开车或乘巴士到达。选错路仍有合法的后续路线，停在正确的一侧，下车能找到入口。熟悉当地的人能认出沿途街区，重开游戏从离开处继续。
 
-[Carrick Reality 2.3.0](https://games.carrick7.com/reality)　·　 2026 年 12 月 19 日。[文礼出发的 179 路](https://games.carrick7.com/reality/?city=sg&bus=179&stop=0&time=day) · [国大 95 路](https://games.carrick7.com/reality/?city=sg&bus=95&stop=0&time=day) · [名胜世界 123 路](https://games.carrick7.com/reality/?city=sg&bus=123&stop=40&time=day)。打开指定线路会更新新加坡存档位置，保留原进度时请从首页进入。
+[Carrick Reality 2.5.0](https://games.carrick7.com/reality)　·　 2026 年 12 月 19 日。[文礼出发的 179 路](https://games.carrick7.com/reality/?city=sg&bus=179&stop=0&time=day) · [国大 95 路](https://games.carrick7.com/reality/?city=sg&bus=95&stop=0&time=day) · [名胜世界 123 路](https://games.carrick7.com/reality/?city=sg&bus=123&stop=40&time=day)。打开指定线路会更新新加坡存档位置，保留原进度时请从首页进入。
+
+[查看逐项验收和 1,022 帧昼夜回放](https://games.carrick7.com/reality/?milestones)　·　[从文礼地铁站步行](https://games.carrick7.com/reality/?city=sg&place=boonlay&time=day)　·　[从 B3 候车线出发](https://games.carrick7.com/reality/?city=sg&place=bl3&time=day)。
+
+[文礼东厅 B7](https://games.carrick7.com/reality/?city=sg&place=bl7&time=day) · [前往李伟南图书馆站](https://games.carrick7.com/reality/?city=sg&bus=179&stop=11&ride=0&time=day) · [The Arc 入口验收](https://games.carrick7.com/reality/?milestones#M012)
 
 ## 从哪一步开始
 
 **19 个阶段，188 个里程碑。** 优先验收 179 路，再把相同的道路、站台、车型和街景标准用到其他线路。每一项都以能独立复测为完成条件。编号表示建议的工作顺序，多个区域可以同时核对资料。
 
-**本版已加入停车。** 在两张地图上按 M 可切换地图或进入停车场，按 K 可直接选场和车位。当前有新加坡 10 处、坂田 7 处模拟地面停车场，共 51 个车位。回归样例用兀兰 WDL-02 和天安云谷附近 CLD-03。真实车库入口、楼层和限制条件继续按 M101–104 复核。
+**两城支持停车。** 在两张地图上按 M 可切换地图或进入停车场，按 K 可直接选场和车位。当前有新加坡 10 处、坂田 7 处模拟地面停车场，共 51 个车位。回归样例用兀兰 WDL-02 和天安云谷附近 CLD-03。真实车库入口、楼层和限制条件继续按 M101–104 复核。
 
 | 编号 | 阶段 | 验收后玩家能做什么 |
 | --- | --- | --- |
@@ -74,7 +78,7 @@
 
 ## 02　第一圈走文礼与南大 179 路
 
-以 M001–006 为基础。当前游戏路径约 9.73 公里，24 次停靠，包含首尾两次文礼。新资料证明里程应调整时，以复核后的路径为准。
+以 M001–006 为基础。2.3.0 路径约 9.73 公里，2.4.0 实测约 9.62 公里，2.5.0 实测约 9.59 公里，24 次停靠，包含首尾两次文礼。新资料证明里程应调整时，以复核后的路径为准。
 
 | 里程碑 | 工作项 | 通过条件 |
 | --- | --- | --- |
@@ -386,7 +390,7 @@ M115 为长距离验收路线。机场和工业区域按公开可通行范围制
 
 ## 下一轮从这里继续
 
-先记录 M001–006 的起点影像与数据，再从 M007 文礼换乘站开始。第一轮应能回答三个问题。站外能否步行找到 179 上车位？车辆能否沿正确车道出站？回程能否停到正确的下客位置？证据不足就列出缺失的站台图、照片或时刻表，保留待核状态。
+M001–006 基线已保存。下轮继续文礼西厅实景复核和 179 路完整手动行程。第一轮应能回答三个问题。站外能否步行找到 179 上车位？车辆能否沿正确车道出站？回程能否停到正确的下客位置？证据不足就列出缺失的站台图、照片或时刻表，保留待核状态。
 
 ## 分区索引
 

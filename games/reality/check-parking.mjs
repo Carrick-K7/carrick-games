@@ -25,15 +25,26 @@ for(const city of ['sg','sz'])for(const lot of lots[city])for(const i of [1,2,3]
  const sg=city==='sg',code=slot(lot,i)
  slots++
  for(const m of sg?[{W:.88,L:2.27}]:fleet){
-  const id=code+' / '+(m.title||'Prius')
-  const car={...pose(lot,i,true),model:m.id,elev:sg?.073:0,hired:false,v:0,steer:0,travel:0,door:0,parkingAim:code}
+  for(const nose of [false,true]){
+  const id=code+' / '+(m.title||'Prius')+(nose?' forward':' reverse')
+  const car={...pose(lot,i,true,nose),model:m.id,elev:sg?.073:0,hired:false,v:0,steer:0,travel:0,door:0,parkingAim:code}
   if(!sg)resetChassis(car)
-  const q={...car,...pose(lot,i)}
+  const q={...car,...pose(lot,i,false,nose)}
   assert(assess(city,q,m).fits,id)
   assert(assess(city,{...q,h:q.h+Math.PI},m).fits)
   assert(!assess(city,{...q,h:q.h+.38},m).fits)
   assert(!assess(city,{...q,x:q.x+lot.c,z:q.z+lot.s},m).fits)
   assert(!observe(city,{...q,v:.3},m,1,true))
+  for(const dir of [-1,1]){
+   const longitudinal=dir*(3.2-m.L+.02),side=dir*(3.25/2-m.W+.03)
+   assert(!observe(city,{...q,x:q.x+side*lot.c,z:q.z+side*lot.s},m,1,true),id)
+   assert(!observe(city,{...q,x:q.x-longitudinal*lot.s,z:q.z+longitudinal*lot.c},m,1,true),id)
+   assert(!observe(city,{...q,pitch:.12*dir},m,1,true),id)
+   assert(!observe(city,{...q,roll:.12*dir},m,1,true),id)
+   assert(!observe(city,{...q,elev:3*dir},m,1,true),id)
+   assert(observe(city,{...q,h:q.h+.067*dir},m,1,true),id)
+   assert(!observe(city,{...q,x:q.x+lot.c*dir*1.625,z:q.z+lot.s*dir*1.625},m,1,true),id)
+  }
   for(let j=0;j<=26;j++){
    const x=q.x-lot.s*.5*j,z=q.z+lot.c*.5*j
    if(!(sg?dry(x,z)&&!inBlock(x,z):clearance(x,z,q.h,m))){fail.push(id+' blocked at '+j*.5);break}
@@ -42,9 +53,9 @@ for(const city of ['sg','sz'])for(const lot of lots[city])for(const i of [1,2,3]
   for(let step=0;step<1200&&!car.parked;step++){
    const gap=assess(city,car,m)?.dz??Infinity
    const brake=gap<=.18
-   if(sg)drive(car,dt,brake?0:-.44,0,brake)
-   else driveStep(car,m,dt,step*dt,{f:brake?0:-.4,steer:0,hand:brake})
-   car.v=Math.max(-1.7,car.v)
+   if(sg)drive(car,dt,brake?0:nose?.44:-.44,0,brake)
+   else driveStep(car,m,dt,step*dt,{f:brake?0:nose?.4:-.4,steer:0,hand:brake})
+   car.v=Math.min(1.7,Math.max(-1.7,car.v))
    observe(city,car,m,dt,brake)
   }
   if(car.parked!==code){fail.push(id+' missed '+JSON.stringify(assess(city,car,m)));continue}
@@ -57,7 +68,8 @@ for(const city of ['sg','sz'])for(const lot of lots[city])for(const i of [1,2,3]
   for(let j=0;j<120;j++)observe(city,car,m,dt,true)
   assert(!car.parked)
   count++
+  }
  }
 }
-console.log(slots,'bays,',count,'reverse and park tests,',fail.length,'errors')
+console.log(slots,'bays,',count,'front-in / reverse and park tests,',fail.length,'errors')
 if(fail.length){for(const line of fail)console.error(line);process.exitCode=1}

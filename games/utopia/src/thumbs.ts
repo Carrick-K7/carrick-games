@@ -9,6 +9,9 @@ export function imageOf(l: Lot) {
   return built(l) ? l.kind + '-' + design(l) : l.growth?.progress ? 'crane' : 'planned'
 }
 export function tile(key: string) {
+  if (/^works[0-3]$|^ride[0-6]$/.test(key))
+    return '<i class="lot-model photoTile ' + key + '" aria-hidden="true"></i>'
+
   const id = Math.max(0, cells.indexOf(key))
   return (
     '<i class="lot-model" aria-hidden="true" style="background-position:' +

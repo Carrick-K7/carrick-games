@@ -1,6 +1,8 @@
 import { type Lot, district } from './city.ts'
 import { nodes, hub } from './map.ts'
-import { departureGates, entrance, stops, railY } from './northLine.ts'
+import { skyway, type Gate, type Landing } from './stationAccess.ts'
+export { skyway, type Gate } from './stationAccess.ts'
+import { departureGates, stops } from './northLine.ts'
 import { dist, type Point } from './math.ts'
 import { record } from './routines.ts'
 import { isSite } from './quarters.ts'
@@ -8,28 +10,12 @@ import type { Person, Train } from './simulation.ts'
 
 export const office = (l: Lot) => ['tower', 'spire', 'twin'].includes(l.kind) && district(l) === '晴屿中环'
 export const commuter = (p: Person) => !!(p.home && p.home.z < -224 && p.work && office(p.work))
-export type Gate = { station: number; id: number }
 export type Transfer = { from: Gate; to: Gate; phase: 'access' | 'wait' | 'ride' | 'exit'; train?: Train }
-export type WalkPoint = Point & { cross?: number; started?: boolean; level?: number }
+export type WalkPoint = Point & Partial<Landing> & { cross?: number; started?: boolean }
 const downtown = { station: 4, id: 20 }
 
 export function makeTransfer(g: Gate, inbound: boolean): Transfer {
   return { from: inbound ? g : downtown, to: inbound ? downtown : g, phase: 'access' }
-}
-export function skyway(g: Gate, side: number, id: number) {
-  const s = stops[g.station],
-    p = entrance(g.station, g.id),
-    y = railY + 0.36
-  const x = s.x + side * (g.station === 0 || g.station === 4 ? 2.35 : 3.87)
-  const lane = (((id * 17) % 21) - 10) * 0.74
-  return [
-    { ...p, level: 0.24 },
-    { ...p, level: 7.58 },
-    { x: s.x, z: s.z, level: 7.58 },
-    { x, z: s.z, level: 7.58 },
-    { x, z: s.z, level: y },
-    { x, z: s.z + lane, level: y },
-  ]
 }
 export function transferTick(p: Person, trains: Train[], minute: number) {
   const r = p.ride
@@ -58,8 +44,13 @@ export function transferTick(p: Person, trains: Train[], minute: number) {
     p.node = nodes[r.to.id]
     p.action = p.purpose = '出站换步行'
     record(p, minute, -20 - r.to.station, 1)
-    p.route = skyway(r.to, t.north!, p.id).reverse()
-    p.route.push({ ...entrance(r.to.station, r.to.id), level: 0.24 })
+    p.route = skyway(r.to, t.north!, p.id, true)
+    // Emerge from the door on the correct platform, not the centre of a through train.
+    const door = p.route[0]
+    p.x = door.x
+    p.z = door.z
+    p.y = door.level!
+    p.route.shift()
   }
   return true
 }

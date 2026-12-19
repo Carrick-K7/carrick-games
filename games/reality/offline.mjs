@@ -56,7 +56,7 @@ let singapore=src('singapore.html')
  .replace('<link rel="stylesheet" href="./singapore.css">',()=>'<style>'+sgStyle+'</style>')
  .replace('<script type="module" src="./singapore.js"></script>',()=>'<script>window.sgPacked='+JSON.stringify(pack)+'</script><script type="module">'+safe(code)+'</script>')
 for(let k of Object.keys(pack))singapore=singapore.replace('href="./sg/'+k+'.bin" download','href="data:application/octet-stream;base64,'+pack[k]+'" download="'+k+'.bin"')
-for(const file of ['sg-priority.js','sg-passages.js','sg-stations.js','sg-aprons.js','sg-wood-data.js']){
+for(const file of ['sg-priority.js','sg-passages.js','sg-stations.js','sg-aprons.js','sg-wood-data.js','sg-boon.js','sg-kerbs.js']){
  const token='href="./'+file+'" download'
  assert(singapore.includes(token))
  singapore=singapore.replace(token,()=>'href="'+data(file,'application/octet-stream')+'" download="'+file+'"')

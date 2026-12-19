@@ -1,8 +1,8 @@
 # Carrick FPS
 
-东岬港的第一人称战术射击。保留模式、阵营、四套装备、AI、回放、第一人称动作和声音。`dist/index.html`、`app.js`、`sim.js`、`world.js` 和 `sound.js` 是原生 ESM 源码。Three.js、字体、美术及音频均随包。禁止清理 dist 或引入其他游戏资产。
+东岬港的第一人称战术射击。保留突破、团队竞技、爆破、占领四种模式、永久掩体、室内回廊、阵营、四套装备、AI、回放、第一人称动作和声音。`dist/index.html`、`app.js`、`sim.js`、`world.js` 和 `sound.js` 是原生 ESM 源码。Three.js、字体、美术及音频均随包。禁止清理 dist 或引入其他游戏资产。
 
-`tools/` 存放制作工具和输入，`tests/` 有原生回归与真实开局。按 [README](README.md) 维护资源清单，修改版本从本目录运行 `node tools/version.mjs --patch` 或合适级别，检查 VERSION、查询参数、package.json 和根锁。保留 `breakwater-settings-v1`、`breakwater-career-v1` 及档案导入导出。保留 art、vendor 和 tools 下所有署名。公开前必须确认模型及衍生素材再分发许可。
+`tools/` 存放制作工具和输入，`tests/` 有原生回归与真实开局。按 [README](README.md) 维护资源清单，修改版本从本目录运行 `node tools/version.mjs --patch` 或合适级别，检查 VERSION、查询参数、package.json 和根锁。保留 `breakwater-settings-v1`、`breakwater-career-v1` 及档案导入导出。保留 art、vendor 和 tools 下所有署名。本次项目方已确认两份源模型和衍生素材可随游戏与源码公开。新增素材需另核来源、分发范围及署名。
 
 ## 常用验证
 

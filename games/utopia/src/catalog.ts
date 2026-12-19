@@ -5,7 +5,7 @@ import { shops } from './shops.ts'
 import { design, category, titleOf, numberOf } from './designs.ts'
 import { facilities, type Facility } from './landmarks.ts'
 import { banks } from './valley.ts'
-import { beachOutline, farmOutline, mountainFoot } from './places.ts'
+import { worksOutline, beachOutline, farmOutline, mountainFoot } from './places.ts'
 import { zoneYaw } from './curves.ts'
 import { airIsland, east, west, nodes, edges, rail, length } from './map.ts'
 import { icon } from './icons.ts'
@@ -130,7 +130,7 @@ function select(key: string, choices: string[], pos: number, label: string) {
     '</label>'
   )
 }
-const patches = [west, east, airIsland, beachOutline, farmOutline, mountainFoot, ...banks]
+const patches = [west, east, airIsland, beachOutline, farmOutline, mountainFoot, worksOutline, ...banks]
   .map((poly) => '<polygon points="' + poly.map((q) => q.join(',')).join(' ') + '"/>')
   .join('')
 const streetMap = (walking: boolean) =>
@@ -166,13 +166,13 @@ const train = Array.from({ length: 160 }, (_, j) => {
   const p = rail((j * length) / 160)
   return p.x.toFixed(1) + ',' + p.z.toFixed(1)
 }).join(' ')
-function miniMap(items: RecordItem[], visible: RecordItem[]) {
+export function miniMap(items: RecordItem[], visible: RecordItem[]) {
   const keys = new Set(visible.map((b) => b.key))
-  return `<svg viewBox="-384 -615 928 790" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
+  return `<svg viewBox="-384 -660 928 920" class="harbor-map" role="group" aria-label="晴屿湾建筑分布图，点击彩色标记选中对应建筑">
  <defs><pattern id="swell" width="24" height="20" patternUnits="userSpaceOnUse"><path d="M0 11 q6 -3 12 0t12 0" fill="none" stroke="#fff" stroke-opacity=".32"/></pattern></defs>
- <rect x="-384" y="-615" width="928" height="790" fill="#b9e0e3"/><rect x="-384" y="-615" width="928" height="790" fill="url(#swell)"/>
+ <rect x="-384" y="-660" width="928" height="920" fill="#b9e0e3"/><rect x="-384" y="-660" width="928" height="920" fill="url(#swell)"/>
  <g fill="#f2eddb" stroke="#fffbee" stroke-width="2.4">${patches}<rect x="-163" y="-53" width="23" height="50"/></g>
- <path d="M373 -120V108M411 -120V108M457 -120V108M495 -120V108M342 -91V79M294 -68V36" stroke="#ced9d9" stroke-width="7"/>
+ <path d="M277 -318L342 -328H511 M350 -262V-382H511V-262Z M373 -120V108M411 -120V108M457 -120V108M495 -120V108M342 -91V79M294 -68V36" fill="none" stroke="#ced9d9" stroke-width="7"/>
  <path d="${walks}" stroke="#a1c49b" stroke-width="4" stroke-dasharray="3 1" fill="none"/>
  <path d="${road}" fill="none" stroke="#fff" stroke-width="6"/>${circles}
  <path d="M-60 -165V-106M-90 -136H-25 M-60 -164Q-59 -136 -29 -136Q-60 -136 -60 -108Q-60 -136 -91 -136Q-60 -136 -60 -164" stroke-width="3" stroke="#adbdc3" fill="none"/>
@@ -207,7 +207,7 @@ function miniMap(items: RecordItem[], visible: RecordItem[]) {
    })
    .join('')}</g>
  <g pointer-events="none" fill="#26535f" font-size="14" font-weight="600" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle">
- <text x="-260" y="-371">杉谷西麓</text><text x="-84" y="-302">晴川里</text><text x="188" y="-485">白石溪</text><text x="-79" y="-148">北湾</text><text x="97" y="-102">鹭洲</text><text x="-49" y="-11">中环</text><text x="102" y="20">珊瑚湾</text></g>
+ <text x="430" y="-327">澄光智造岛</text><text x="160" y="150">南湾乐园</text><text x="-260" y="-371">杉谷西麓</text><text x="-84" y="-302">晴川里</text><text x="188" y="-485">白石溪</text><text x="-79" y="-148">北湾</text><text x="97" y="-102">鹭洲</text><text x="-49" y="-11">中环</text><text x="102" y="20">珊瑚湾</text></g>
  <g id="atlasLocator" pointer-events="none"><circle r="17" fill="#fa7141" opacity=".21"/><circle r="8" stroke="white" stroke-width="3" fill="#ed632e"/></g>
  <path fill="#37646b" d="M181 -198l7 20-7-5-7 5z"/><text x="181" y="-202" font-size="14" fill="#37646b" text-anchor="middle">北</text>
  </svg>`

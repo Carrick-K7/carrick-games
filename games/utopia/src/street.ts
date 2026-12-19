@@ -1,7 +1,17 @@
+import {
+  stationStep,
+  skyway,
+  gateLayout,
+  gates,
+  riverbank,
+  type Gate,
+  type Landing,
+} from './stationAccess.ts'
+import { stops } from './northLine.ts'
 import { isSite, precinctPath } from './quarters.ts'
 import { unit, unitCount, dwelling, homeSeat, entrance } from './units.ts'
 import { banks } from './valley.ts'
-import { farmOutline, beachOutline, trailGround, ridgeY } from './places.ts'
+import { worksOutline, onLink, farmOutline, beachOutline, trailGround, ridgeY } from './places.ts'
 import { lotAngle, near, nearest } from './curves.ts'
 import { wood } from './botany.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
@@ -18,6 +28,7 @@ const isGreen = (l: Lot) => l.kind === 'park' || l.kind === 'garden'
 const corners = nodes.filter((n) => n.fillet),
   rotaries = nodes.filter((n) => n.rotary)
 function ground(p: Point) {
+  if (onLink(p) || inside(p, worksOutline)) return 0.183
   const h = trailGround(p)
   if (h >= 0) return h + 0.048
   if (p.x < -250 && p.z > -224) return 0.087
@@ -44,8 +55,22 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
       if (l.kind === 'marina' || l.kind === 'depot') wharf = true
     }
   }
-  const bridge = wharf || (p.x > 262 && p.x < 284 && p.z > -54 && p.z < 22) || onBridge(p)
+  const bridge =
+    (p.x > 9.18 && p.x < 13.19 && p.z > -20.91 && p.z < 0.76) ||
+    wharf ||
+    onLink(p) ||
+    inside(p, worksOutline) ||
+    (p.x > 262 && p.x < 284 && p.z > -54 && p.z < 22) ||
+    onBridge(p)
   if (trailGround(p) >= 0) return true
+  if (
+    p.z > 91 &&
+    ((Math.abs(p.x - 98) < 17.8 && Math.abs(p.z - 157) < 5.6) ||
+      (Math.abs(p.x - 151) < 18 && Math.abs(p.z - 168) < 7) ||
+      Math.hypot(p.x - 197, p.z - 175) < 10.3 ||
+      (p.x > 151 && p.x < 232 && p.z > 96 && p.z < 142))
+  )
+    return false
   if (p.x < -134 && p.x > -251 && p.z < -66 && ridgeY(p.x, p.z) > 0.24) return false
   if (
     p.x > 50 &&
@@ -166,6 +191,72 @@ export class Street {
   nearby: Lot | null = null
   unit = 0
   hall = false
+  stationDoor?: { gate: Gate; lift: boolean }
+  guide?: {
+    gate: Gate
+    out: boolean
+    route: Landing[]
+    clock: number
+    body: { x: number; y: number; z: number; speed: number; a: number; walk: number; action: string }
+  }
+  rideStation(gate: Gate, out = true, lift = false) {
+    const route = skyway(gate, -1, 2, out, lift)
+    if (!out && !lift && gate.station === 4) route.splice(0, 2)
+    const start = route.shift()!,
+      to = route[0]
+    const body = {
+      x: start.x,
+      y: start.level,
+      z: start.z,
+      a: Math.atan2(start.z - to.z, to.x - start.x),
+      speed: 0,
+      walk: 0,
+      action: out ? '站台 · 准备出站' : '正在进站',
+    }
+    this.guide = { gate, out, route, body, clock: this.w.t }
+    this.w.walker = null
+    this.nearby = null
+    this.stationDoor = undefined
+    this.x = start.x
+    this.z = start.z
+    this.y = start.level + 0.887
+    this.yaw = body.a - pi / 2
+    this.pitch = 0.133
+    this.glance = 0
+  }
+  get stationText() {
+    const q = this.guide
+    return q
+      ? stops[q.gate.station].name +
+          ' · ' +
+          (!q.route.length ? '站台候车' : !this.w.speed ? '已暂停' : q.body.action)
+      : ''
+  }
+  private guideStep(dt: number) {
+    const g = this.guide!,
+      p = g.body
+    if (!g.route.length) return
+    let elapsed = clamp(this.w.t - g.clock, 0, 0.65)
+    g.clock = this.w.t - elapsed
+    while (elapsed > 1e-6 && g.route.length) {
+      const h = Math.min(0.04, elapsed)
+      g.clock += h
+      if (stationStep(p, g.route[0], h, g.clock) === 1) g.route.shift()
+      elapsed -= h
+    }
+    this.x = p.x
+    this.z = p.z
+    this.y = p.y + 0.885 + 0.008 * Math.sin(p.walk)
+    const a = p.a - pi / 2 - this.yaw + this.glance
+    this.yaw += Math.atan2(sin(a), cos(a)) * (1 - Math.exp(-dt * 8.4))
+    this.glance *= Math.exp(-dt * 0.435)
+    if (!g.route.length && g.out) {
+      this.guide = undefined
+      this.w.walker = this
+      this.glance = 0
+      this.scan()
+    }
+  }
   terminal() {
     this.w.rooms.player = null
     this.w.mount(null)
@@ -203,12 +294,20 @@ export class Street {
       this.z = origin.z
       this.yaw = lotAngle(zone)
       best = 0
-    } else if (inside(origin, farmOutline) || inside(origin, beachOutline) || trailGround(origin) >= 0) {
+    } else if (
+      inside(origin, worksOutline) ||
+      onLink(origin) ||
+      inside(origin, farmOutline) ||
+      inside(origin, beachOutline) ||
+      trailGround(origin) >= 0
+    ) {
       const start = canWalk(origin, this.w, this.blocks)
         ? origin
-        : origin.x < 0
-          ? { x: -310, z: 0 }
-          : { x: 95, z: 94 }
+        : origin.x > 330
+          ? { x: 430, z: -332 }
+          : origin.x < 0
+            ? { x: -310, z: 0 }
+            : { x: 95, z: 94 }
       this.x = start.x
       this.z = start.z
       this.yaw = 0
@@ -312,6 +411,15 @@ export class Street {
     this.pitch = this.sitting ? 0.126 : 0.023
   }
   scan() {
+    this.stationDoor = undefined
+    for (const gate of gates) {
+      const s = stops[gate.station]
+      if (Math.abs(s.x - this.x) > 72 || Math.abs(s.z - this.z) > 30) continue
+      if (gate.station === 4 && dist(this, { x: riverbank.x, z: riverbank.z + riverbank.run + 1.34 }) < 2.65)
+        this.stationDoor = { gate, lift: false }
+      else if (dist(this, gateLayout(gate).p) < 2.33) this.stationDoor = { gate, lift: true }
+      if (this.stationDoor) break
+    }
     this.nearby = null
     let best = 3.55
     for (const l of this.w.lots)
@@ -342,7 +450,8 @@ export class Street {
     this.step(0, new Set())
   }
   look(dx: number, dy: number) {
-    if (this.car) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
+    if (this.guide?.route.length) this.glance = clamp(this.glance - dx * 0.0048, -2, 2)
+    else if (this.car) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
     else this.yaw -= dx * 0.0048
     this.pitch = clamp(this.pitch + dy * 0.0043, -0.98, 1.05)
   }
@@ -351,6 +460,10 @@ export class Street {
     if (this.w.throttle) this.w.cruise = false
   }
   step(dt: number, keys: Set<string>) {
+    if (this.guide) {
+      this.guideStep(dt)
+      return
+    }
     if (this.car) {
       const c = this.car,
         bus = [2, 11, 13].includes(c.kind)

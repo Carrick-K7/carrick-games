@@ -38,17 +38,33 @@ export const beachOutline = roundCoast([
   [108, 77],
   [134, 75],
   [148, 70],
-  [156, 85],
-  [169, 101],
-  [167, 116],
-  [150, 127],
-  [129, 129],
-  [114, 126],
-  [99, 130],
-  [77, 123],
-  [56, 115],
-  [51, 98],
+  [180, 71],
+  [223, 72],
+  [248, 89],
+  [256, 133],
+  [250, 182],
+  [229, 216],
+  [186, 224],
+  [151, 217],
+  [114, 225],
+  [64, 218],
+  [46, 196],
+  [46, 144],
+  [47, 98],
 ])
+export const worksOutline = roundCoast([
+  [340, -384],
+  [345, -392],
+  [438, -395],
+  [509, -393],
+  [520, -387],
+  [521, -259],
+  [507, -251],
+  [355, -252],
+  [340, -261],
+])
+export const linkZ = (x: number) => -317.98 - (x - 276.706) * 0.1535
+export const onLink = (p: Point) => p.x >= 276 && p.x <= 344 && Math.abs(p.z - linkZ(p.x)) < 4.1
 export const mountain = { x: -192, z: -118, w: 58, d: 52 }
 // Preserve the eastern switchbacks. Expose a long western spur and
 // undercut the southern and northern bays along the same measured contour.

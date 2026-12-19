@@ -1,11 +1,11 @@
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.7.0'
-import {fitModel,setLegs} from './mounts.js?v=2.7.0'
-import {support} from './attachments.js?v=2.7.0'
-import {inspectDuration} from './inspection.js?v=2.7.0'
-import {skin,poseSkin} from './blade-art.js?v=2.7.0'
-import {cast,castPose,path,seatAt,loadPlan} from './handling.js?v=2.7.0'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.9.0'
+import {fitModel,setLegs} from './mounts.js?v=2.9.0'
+import {support} from './attachments.js?v=2.9.0'
+import {inspectDuration} from './inspection.js?v=2.9.0'
+import {skin,poseSkin} from './blade-art.js?v=2.9.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.9.0'
 import * as T from './vendor/three.module.js';
-import {collect} from './collection.js?v=2.7.0';
+import {collect} from './collection.js?v=2.9.0';
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
@@ -197,7 +197,7 @@ function swapPiece(obj,arc,t,anchor,id){
 function enactLoad(gun,r,f,plan){
  const d=gun.userData,{left,newPack:next}=d,old=d.parts.pack
  const [load,dy,dz,rx,ry,rz]=path(carrierKeys,f),k=Math.max(0,load)
- const impact=ramp(f,.68,seatAt)*(1-ramp(f,seatAt,.757))
+ const impact=plan.style==='round'?Math.max(0,...plan.seats.map(t=>Math.max(0,1-Math.abs(plan.span-r.reload-t*plan.span)/.082))):ramp(f,.68,seatAt)*(1-ramp(f,seatAt,.757))
  if(d.fixed){
   fingers(d,.51*k)
   return topLoad(gun,r,f,k,impact,plan)
@@ -298,7 +298,7 @@ export function animateProp(gun,r,body){
  d.ball.visible=false
  if(d.newPack)d.newPack.visible=false
  const plan=r.reload?(r.loadPlan??loadPlan(d.id,r.gun)):null
- const f=plan?1-sat(r.reload/plan.span):0
+ const f=plan?loadPose(plan,1-sat(r.reload/plan.span)):0
  poseAction(d,r,f)
  p.pack.visible=true;p.pack.position.set(0,0,0);p.pack.rotation.set(0,0,0)
  d.left.position.set(0,0,d.offset);d.left.rotation.set(0,0,0)
@@ -346,8 +346,8 @@ export function animateProp(gun,r,body){
 function inspectionPose(gun,r,aspect){
  const d=gun.userData,id=d.id,u=r.inspectTime/inspectDuration(id)
  const amount=ramp(u,0,.22)*(1-ramp(u,.78,1))*(1-r.ads)
- const phase=2*Math.PI*sat((u-.22)/.56),turn=.5-.5*Math.cos(phase)
- const shift=Math.sin(phase)*turn
+ const phase=Math.PI*(ramp(u,.266,.47)+ramp(u,.606,.765)),turn=.5-.5*Math.cos(phase)
+ const shift=Math.sin(phase)*turn+.097*Math.sin(Math.PI*2*(u-.22)/.56)
  const side=r.inspectVariant===1,high=r.inspectVariant===2
  const narrow=Math.max(0,1/Math.max(.45,aspect)-.72)
  const compact=id===1||id===8,stock=id===7||id===5||id===2||id===6

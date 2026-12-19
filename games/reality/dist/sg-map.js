@@ -1,3 +1,5 @@
+import {outbound,gates,gateX,eastV,world,berthIndex,boardingPoint} from './sg-boon.js'
+import {kerb} from './sg-kerbs.js'
 import {lots,parkingPins} from './parking.js'
 import {stations} from './sg-stations.js'
 import {runsOn,specialDay,timetable,dayType,nextRun,vehicle,operators,exactCount,fullRosters,dateStr,hm,frequency,bandNames} from './sg-dispatch.js'
@@ -92,7 +94,7 @@ function design(g,v,mini,trip,position){
   g.lineWidth=mini?6:4.4;g.strokeStyle=trip.no?'#57dbff':'#cfff73';g.stroke()
   if(trip.list){
    for(let s of trip.list){
-    const stop=s.berth?s.bay:s
+    const stop=s.berth?s.bay:s.platform||s
     const [x,y]=toPixels(v,stop.x,stop.z)
     dot(g,x,y,s===trip.list[trip.index??pick]?6:3.5,'#f5ffff')
     if(!mini)hits.push([x,y,s])
@@ -107,8 +109,17 @@ function design(g,v,mini,trip,position){
    dot(g,u,t,5,color);label(u,t-12,code+' '+(zh||name),'#f8ffee',12)
    hits.push([u,t,{x,z,name:code+' · '+name,zh}])
   }
+  if(v.s>1.34&&Math.hypot(v.x+12746,v.z-1182)<600){
+   for(let i=0;i<gates.length;i++){
+    const [x,y]=toPixels(v,...(i<6?world(gateX(i),3.25):world(68.05,eastV(i)+2.72)))
+    const name='B'+(i+1),col=['#ff8a8b','#ffe179','#d7b0ed','#6fdcb4','#ffba85'][i<6?i>>1:i<12?3:4]
+    dot(g,x,y,4.8,col);label(i<6?x:x-24,i<6?y-14:y,name,col,13)
+    hits.push([x,y,{...boardingPoint(i),name:'文礼 '+name+' · '+gates[i].join(' / '),gate:i,id:'22009'}])
+   }
+  }
   if(pin){let [x,y]=toPixels(v,pin.x,pin.z);dot(g,x,y,7,lime);label(x,y-19,pin.zh||pin.name,lime,14)}
   for(let t of marks){
+   if(/^bl\d+/.test(t.slug))continue
    const [x,y]=toPixels(v,t.x,t.z)
    if(x<-5||x>v.w+5||y<-5||y>v.h+5)continue
    if(label(x,y-14,t.zh,lime,13)||v.s>.04){
@@ -146,20 +157,47 @@ export function radar(position,trip){
  design(r.getContext('2d'),{w:r.width,h:r.height,s:trip?.no ? .67 : .88,x:position.x,z:position.z},true,trip,position)
 }
 function locate(t,zoom=true){
- if(t.berth)t={...t,x:t.bay.x,z:t.bay.z,name:t.name+' · '+t.berth}
+ if(kerb(t.id))t={...t,...kerb(t.id).wait}
+ if(t.berth)t={...t,...(t.gate!=null?boardingPoint(t.gate):{x:t.bay.x,z:t.bay.z}),name:t.name+' · '+t.berth}
  pin=t
  const box=$('pin');box.replaceChildren(text('span',t.zh||t.name||'地图选点'),button('前往',()=>go(t)));box.hidden=false
- if(stopServices.get(t.id)?.length&&!route)box.append(button('经停线路',()=>atStation(t)))
- if(zoom){center.x=t.x;center.z=t.z;center.span=1350}
+ if(t.id==='22009'&&t.gate!=null)box.append(button('站台线路',()=>gateChooser(t.gate)))
+ else if(stopServices.get(t.id)?.length&&!route)box.append(button('经停线路',()=>atStation(t)))
+ if(zoom){center.x=t.x;center.z=t.z;center.span=t.concourse||t.id==='22009'?184:1350}
  redraw()
 }
 function go(t){if(callbacks.travel(t)!==false)panel.close();else $('pin').replaceChildren(text('span','附近没有可到达的陆地，请重新选点'))}
 function reset(){pin=null;$('pin').hidden=true;Object.assign(center,full);redraw()}
+export function kerbServices(id){
+ const k=kerb(id)
+ if(!k||!stopServices.get(id)?.length)return false
+ openAtlas('stops')
+ const t={...worldStop(id),...k.wait}
+ locate(t);atStation(t)
+ return true
+}
+export function gateChooser(i){
+ openAtlas('lines')
+ route=null;pin=null;$('pin').hidden=true
+ const q=boardingPoint(i)
+ Object.assign(center,{x:q.x,z:q.z,span:162});redraw()
+ rows.replaceChildren(button('返回全部线路',()=>switchTab('lines')),text('div','文礼 · B'+(i+1)+'　'+(i<6?'西厅':'东厅'),'note'))
+ for(const no of gates[i]){
+  const t=outbound(db.lines,no)
+  if(!t)continue
+  const r=text('div','','row'),act=button('',()=>routeDetails(busTrip(t),t[3].indexOf('22009')))
+  act.append(text('em',no),text('span',t[3].at(-1)==='22009'?t[2].split('⟲').at(-1).trim():db.stops[t[3].at(-1)][2]))
+  r.append(act,button('候车',()=>go({...q,name:'B'+(i+1),service:no}),'loc'));rows.append(r)
+ }
+ rows.scrollTop=0
+}
 function atStation(t){
  rows.replaceChildren(button('‹ 返回',renderList),text('div',t.name+' · '+t.id,'note'))
+ if(kerb(t.id))rows.append(text('div',t.id==='51011'?'施工改道期间 · 候车位置为估算值':t.id==='27211'?'南洋理工大学 · 沿有盖步道可至 The Arc 入口':'福禄寿大厦 · 候车位置为估算值','note'))
  for(const [line,i] of stopServices.get(t.id)){
   const r=text('div','','row'),act=button('',()=>routeDetails(busTrip(line),i))
-  act.append(text('em',line[0]),text('span','→ '+db.stops[line[3].at(-1)][2]))
+  const gate=t.id==='22009'?berthIndex(line[0]):-1
+  act.append(text('em',line[0]),text('span',(gate>=0?'B'+(gate+1)+' · ':'')+(t.id==='22009'&&line[3].at(-1)==='22009'?line[2].split('⟲').at(-1).trim():db.stops[line[3].at(-1)][2])))
   r.append(act);rows.append(r)
  }
  rows.scrollTop=0
@@ -176,6 +214,11 @@ function routeDetails(t,i=0){
  const cap=text('div','','runTitle')
  cap.append(text('strong',t.no+' 路'),text('span',(t.total/1000).toFixed(1)+' km · '+t.list.length+' 站'))
  card.append(cap,text('b',current.name+(current.berth?' · '+current.berth:'')+' → '+(t.list[0].id===t.list.at(-1).id?t.title.split('⟲').at(-1).trim():t.list.at(-1).name)))
+ const border=t.list.find(s=>s.id==='46101'||s.id==='46109')
+ if(border&&['160','170','170X','950'].includes(t.no))card.append(text('div','仅新加坡境内段 · '+(border===t.list[0]?'从':'至')+'兀兰关卡 '+border.id,'note'))
+ if(current.gate!=null&&!current.alight)card.append(button('步行前往 '+current.berth+' 候车区',()=>go(current)))
+ if(current.east)card.append(text('small','文礼东厅 · 端头式泊位，出发时先倒车。泊位尺寸与操车轨迹为估算。'))
+ if(current.platform)card.append(button('步行前往 '+current.id+' 候车区',()=>go(current)))
  const fleet=text('div','','fleet'),when=text('div','','when'),controls=text('div','','times')
  const update=()=>{
   const c=vehicle(t.no,selected?.m,t.dir,selected?.ts)
@@ -244,12 +287,14 @@ function routeDetails(t,i=0){
  function link(s,url){
   const a=text('a',s);a.href=url;a.target='_blank';a.rel='noopener noreferrer';evidence.append(a)
  }
+ if(t.list.some(s=>s.id==='22009'))link('文礼站台与施工调整','https://landtransportguru.net/boon-lay-bus-interchange/')
  if(t.wood?.length)link('兀兰站台与出口','https://landtransportguru.net/woodlands-integrated-transport-hub/')
  if(info.lta)link('LTA 站序','https://www.lta.gov.sg/map/busService/bus_route_xml/'+t.no+'.xml')
  if(info.eve)link('节前调整','https://www.lta.gov.sg/content/dam/ltagov/Interactive_map/pdf/XmasNYEve_OpHrAdjustmentPM_20261224.pdf')
  if(info.times||info.bands)link('时刻与班距','https://landtransportguru.net/bus'+t.no.toLowerCase()+'/')
  if(t.no==='95'||t.no==='660'||t.no==='660M')link('SBS Transit','https://www.sbstransit.com.sg/Service/BusService?Dir='+(t.dir+1)+'&ServiceNo='+t.no+'&ServiceType='+(t.no==='95'?'Basic':'Non-Basic'))
  const v=vehicle(t.no,null,t.dir)
+ if(v.operatorSource)link('运营商服务时段',v.operatorSource)
  if(v.source)link('配车记录',v.source)
  if(v.photo)link('实拍',v.photo)
  evidence.append(text('small','2026.12.19 数据快照。途中用时由模拟计算，临时调车及延误未同步。'))
@@ -260,7 +305,7 @@ function routeDetails(t,i=0){
   if(j===pick)r.classList.add('selected')
  })
  rows.scrollTop=0
- const xs=t.list.map(s=>s.x),zs=t.list.map(s=>s.z)
+ const xs=t.list.map(s=>(s.platform||s).x),zs=t.list.map(s=>(s.platform||s).z)
  center.x=(Math.max(...xs)+Math.min(...xs))/2;center.z=(Math.max(...zs)+Math.min(...zs))/2
  center.span=Math.max(1600,(Math.max(...xs)-Math.min(...xs))*1.32,(Math.max(...zs)-Math.min(...zs))*1.81)
  pin=null;$('pin').hidden=true;redraw()
@@ -355,7 +400,7 @@ export function setupMap(api){
  const rank=l=>priority.includes(l.line[0])?priority.indexOf(l.line[0]):99
  lines.sort((a,b)=>rank(a)-rank(b))
  const stops=Object.keys(db.stops).map(id=>{
-  const s=worldStop(id);return index({...s,sub:s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
+  const s=worldStop(id);return index({...s,...kerb(id)?.wait,sub:(id==='07551'?'福禄寿大厦 · ':id==='27211'?'李伟南图书馆 · NTU · ':'')+s.street+' · '+id+'　'+[...stopCounts.get(id)||[]].join(' / ')})
  })
  const poi=db.places.map(([name,zh,cat,x,z])=>index({name,zh,x,z,sub:(zh?name+' · ':'')+cat.replaceAll('_',' ')}))
  for(let [code,name,zh,x,z]of stations)poi.unshift(index({name:code+' · '+name,zh,x,z,sub:code+'  '+name+'  '+zh+'站'}))

@@ -12,10 +12,10 @@ import { coastTexture, sea, waterGrid, vessels, reflectCamera } from '../src/wat
 import { building } from '../src/architecture.ts'
 const lots = sample(),
   items = inventory(lots)
-assert.equal(items.length, lots.length + 32)
+assert.equal(items.length, lots.length + 43)
 assert.equal(new Set(items.map((i) => i.key)).size, items.length)
 assert.ok(items.every((i) => cells.includes(i.image)))
-assert.equal(new Set(cells).size, 55)
+assert.equal(new Set(cells).size, 66)
 const q = new Query()
 q.text = '中环 写字楼'
 assert.ok(q.apply(items).length > 4)
@@ -33,7 +33,7 @@ q.text = ''
 q.stage = 2
 assert.equal(q.apply(items).length, 2)
 q.stage = 3
-assert.equal(q.apply(items).length, 32)
+assert.equal(q.apply(items).length, 43)
 q.text = '农舍'
 assert.equal(q.apply(items).length, 8)
 q.text = '缆车'
@@ -118,7 +118,7 @@ const tex = coastTexture(),
 const sampleAt = (x, z) =>
   tex.image.data[Math.floor(((z + 677) * 1280) / 1120) * 1280 + Math.floor(((x + 490) * 1280) / 1120)] / 10
 assert.ok(sampleAt(33, -17) > sampleAt(15, -17) + 10)
-assert.ok(sampleAt(80, 124) < sampleAt(80, 151))
+assert.ok(sampleAt(80, 219) < sampleAt(80, 249))
 assert.ok(waterGrid().getAttribute('position').count > 20000)
 const mirror = cam.clone()
 for (let i = 0; i < 120; i++) {

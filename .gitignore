@@ -16,4 +16,7 @@ playwright-report/
 # These two Sites projects author their static ES modules here.
 !games/fps/dist/
 !games/reality/dist/
+!games/reality/qa/v230/results.log
+!games/utopia/next/integration/driver.patch
+!games/utopia/next/integration/social.patch
 /out/

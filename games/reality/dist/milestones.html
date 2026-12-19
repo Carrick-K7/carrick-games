@@ -1,0 +1,144 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carrick Reality</title><meta name="theme-color" content="#0b171c">
+<style>
+:root{color-scheme:dark;--paper:#0c171c;--line:#2c3b40;--muted:#a3b7bf;--accent:#c2f780}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:#edf3f2;background:var(--paper);font-variant-numeric:tabular-nums}
+main,header{width:min(1180px,92%);margin:0 auto}header,nav,.row,.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:76px;border-bottom:1px solid var(--line)}strong{font-size:18px}header>a{margin-left:auto}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}small,p,details span{color:var(--muted)}p{margin:6px 0 16px;line-height:1.75}h1{font-size:clamp(22px,4vw,35px);line-height:1.35;margin:0}h2{font-size:20px;margin:0 0 8px}
+nav{margin:21px 0 15px}button,select,input{font:inherit;color:inherit;min-height:41px;border-radius:8px;border:1px solid #405059;background:#17272f;padding:7px 14px}select{max-width:100%}button,select{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.5}input:focus,summary:focus-visible,button:focus-visible{outline:2px solid var(--accent)}button[aria-pressed=true]{color:var(--accent);border-color:#97bd69;background:#1e3229}
+section{margin:30px 0}figure{margin:0;overflow:hidden}#photo{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;background:#182c32;border-radius:12px}
+#stage{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(280px,1fr);gap:clamp(18px,3vw,54px);align-items:center;margin:4px 0 24px}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+#stats div{padding:8px 0;border-top:1px solid var(--line)}#stats b{display:block;font-size:21px;font-weight:550}
+#scrub{margin:0;width:100%;padding:0;accent-color:var(--accent);cursor:pointer;height:28px;min-height:28px}
+#where{display:block;font-size:18px;font-weight:600}.tag{font-size:13px;color:var(--accent);letter-spacing:.025em}
+#frame{margin-top:8px}#frame button{padding:0 11px;min-height:36px}#frame small{margin-left:auto}.filters{margin:16px 0;gap:8px}.filters>*{flex:1;min-width:165px}#search{flex:1.7}
+#tasks{border-top:1px solid var(--line)}details{border-bottom:1px solid var(--line)}summary{cursor:pointer;display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:6px;min-height:53px;padding:8px 4px;list-style:none}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary{background:#132329}summary b{font-weight:540}summary em{font-size:13px;font-style:normal;color:#a6b5bc}em[data-state="通过"]{color:var(--accent)}em[data-state="资料不足"]{color:#ecc68e}em[data-state="已修待验"]{color:#7edee1}
+details article{padding:14px 22px 19px 74px;max-width:930px}article a{font-size:14px;display:block;margin:6px 0}article p{margin:5px 0 9px}code{overflow-wrap:anywhere;font-size:13px;color:#9db6be}#summary{padding:25px 0;border-top:1px solid var(--line);margin-bottom:4px}#summary strong{color:var(--accent);font-size:28px}footer{color:var(--muted);font-size:13px;padding:8px 0 40px}footer a{margin-right:14px}
+.evidence{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));margin:14px 0}.evidence img{display:block;width:100%;border-radius:7px;aspect-ratio:16/9}.evidence figcaption{margin-top:6px;color:#c8d6dc;font-size:14px}
+@media(max-width:770px){#stage{display:flex;flex-direction:column;align-items:stretch}header{height:63px}nav{gap:7px}nav button,select{padding:6px 10px}details article{padding:10px 8px 14px}summary{grid-template-columns:49px 1fr auto;font-size:14px}header small{font-size:11px}#stats{grid-template-columns:repeat(2,1fr)}#stats b{font-size:18px}#frame{gap:6px}}
+.evidence a{display:block;margin:0}.evidence figcaption{margin-top:5px}.evidence img{aspect-ratio:16/9;display:block;object-fit:cover}
+#light[aria-pressed=true]{background:#17264d;color:#deebff;border-color:#94acf4}
+.times{border-collapse:collapse;margin:14px 0;width:100%;font-size:14px;text-align:left}.times td,.times th{border-block-end:1px solid var(--line);padding:8px 4px}.times td{font-variant-numeric:tabular-nums}.times th{color:var(--muted);font-weight:500}
+</style></head><body><header><strong>Carrick Reality</strong><small id="version"></small><a href="./">进入游戏 ↗</a></header>
+<main><p id="error" role="alert"></p>
+<section id="stage"><figure><img id="photo" alt="新加坡公交路线游戏回放">
+<div class="row" id="frame"><input id="scrub" type="range" min="0" aria-label="逐帧回放"><button id="prev">上一帧</button><button id="play">播放</button><button id="next">下一帧</button><small id="frameNo"></small></div></figure>
+<div><div class="tag">SINGAPORE　/　线路复测</div><h1 id="title">文礼与南大</h1>
+<nav><button id="a">179 路</button><button id="b">199 路</button>
+<button id="light" aria-pressed="false" title="切换当前机位的昼夜光照">夜间</button><select id="kind" aria-label="画面类型"><option value="stop">只看停靠</option><option value="turn">转弯前后</option><option value="all">完整回放</option></select></nav>
+<span id="where"></span><small id="pos"></small><div id="stats"></div>
+<p><span id="recordBuild"></span>画面来自游戏模拟，点位取自实际运行轨迹。开门时间为本次运行记录，车道根据道路中心线推算。</p>
+<a href="./?city=sg&place=boonlay&time=day">从文礼地铁站出发 ↗</a></div></section>
+<div id="summary" class="row"></div>
+<div class="filters"><input type="search" id="search" placeholder="搜索编号、站名或验收要求" aria-label="搜索里程碑"><select id="phase" aria-label="阶段"><option value="">全部阶段</option></select><select id="filter" aria-label="进度"><option value="">全部状态</option></select></div>
+<p id="count" aria-live="polite"></p><div id="tasks"></div>
+<footer>模拟数据依据 © OpenStreetMap contributors，衍生地理数据以 ODbL 1.0 提供。线路资料来自 LTA、SG Bus Data 及运营商。<br>
+<a download href="validation/milestones.json">验收清单</a><a download href="validation/record.json">行程记录</a><a download href="validation/roads.json.gz">道路分类</a><a download href="validation/bus.json.gz">线路台账</a><a href="https://www.openstreetmap.org/copyright">地图许可</a></footer></main>
+<script type="module">
+const el=id=>document.getElementById(id),make=(tag,str)=>{const v=document.createElement(tag);v.textContent=str;return v}
+const label={stop:'停靠',inside:'弯中',before:'转弯前',after:'转弯后',straight:'沿途'}
+const read=async n=>(await fetch('validation/'+n+'.json')).json()
+try{
+const [data,record]=await Promise.all(['milestones','record'].map(read))
+let no='179',frames=[],timer,night=false
+el('version').textContent=data.version+'　'+data.asOf
+el('recordBuild').textContent='回放版本 '+record.version+' · '
+function put(ch=0){
+ const input=el('scrub'),i=Math.min(frames.length-1,Math.max(0,+input.value+ch)),r=frames[i]
+ input.value=i;el('photo').src='validation/frames/'+(night?'night-':'')+r.id
+ el('where').textContent=r.stop?r.stop+'　'+r.place+(r.berth?' · '+r.berth:''):label[r.kind]+'　'+(r.street||'站内道路')
+ el('pos').textContent=(r.m/1000).toFixed(2)+' km　·　'+(r.stop?'开门 ':'经过 ')+Math.floor(r.open/60)+' 分 '+(r.open%60).toFixed(1)+' 秒'+(r.street?'　·　估算第 '+r.lane+' 车道':'')
+ el('frameNo').textContent=(i+1)+' / '+frames.length
+ el('prev').disabled=i===0;el('next').disabled=i===frames.length-1
+ if(i===frames.length-1)pause()
+}
+function pause(){clearInterval(timer);timer=null;el('play').textContent='播放'}
+function route(n){
+ pause();no=n
+ const t=record.trips[n],kind=el('kind').value
+ frames=t.records.filter(q=>kind==='all'||(kind==='stop'?q.stop:['before','inside','after'].includes(q.kind)))
+ el('a').setAttribute('aria-pressed',n==='179');el('b').setAttribute('aria-pressed',n==='199')
+ el('title').textContent=n==='179'?'文礼 → Nanyang Drive':'文礼 → Nanyang Crescent'
+ el('scrub').max=frames.length-1;el('scrub').value=0
+ el('stats').replaceChildren()
+ for(const [name,value]of [['全程',(t.metres/1000).toFixed(2)+' km'],['模拟用时',Math.floor(t.seconds/60)+' 分 '+Math.floor(t.seconds%60)+' 秒'],['停靠次数',t.stops+' 次'],['上车站台',t.records.find(q=>q.stop).berth]]){
+  const v=make('div','');v.append(make('small',name),make('b',value));el('stats').append(v)
+ }
+ put()
+}
+el('light').onclick=()=>{
+ night=!night;el('light').setAttribute('aria-pressed',String(night));el('light').textContent=night?'白天':'夜间';put()
+}
+el('a').onclick=()=>route('179');el('b').onclick=()=>route('199');el('kind').onchange=()=>route(no)
+el('prev').onclick=()=>{pause();put(-1)};el('next').onclick=()=>{pause();put(1)}
+el('scrub').oninput=()=>{pause();put()}
+el('play').onclick=()=>{if(timer)return pause();if(+el('scrub').value===frames.length-1){el('scrub').value=0;put()}el('play').textContent='暂停';timer=setInterval(()=>put(1),el('kind').value==='stop'?1400:650)}
+route(no)
+const summary=el('summary')
+summary.append(make('strong',data.tally['通过']+' / '+data.items.length),make('b','项通过验收'))
+for(const [s,n] of Object.entries(data.tally)){if(s!=='通过')summary.append(make('span',s+' '+n));el('filter').add(new Option(s+' · '+n,s))}
+data.stages.forEach((s,i)=>el('phase').add(new Option((i+1)+'　'+s,i)))
+function update(){
+ let q=el('search').value.toLowerCase().trim(),stage=el('phase').value,state=el('filter').value
+ const items=data.items.filter(t=>(!stage||t.stage===+stage)&&(!state||t.status===state)&&[t.id,t.label,t.criteria,t.summary].join(' ').toLowerCase().includes(q))
+ el('count').textContent='共 '+items.length+' 项，展开可看验收要求和复测结果。'
+ const list=el('tasks');list.replaceChildren()
+ for(const t of items){
+  const card=make('details',''),head=make('summary',''),body=make('article',''),st=make('em',t.status)
+  card.id=t.id;st.dataset.state=t.status;head.append(make('span',t.id),make('b',t.label),st)
+  body.append(make('small',data.stages[t.stage]),make('p',t.criteria))
+  if(t.summary)body.append(make('div',t.summary))
+  const story={
+   M007:[[['ew27e','EW27 · E 出口'],['ble','东厅换乘走道'],['bl3','西厅 B3 · 前往南大']],['从 E 出口步行','place=ew27e'],['从 B3 队尾步行','place=bl3']],
+   M008:[[['b7','B7 · 157 路候车线'],['dep','端头式泊位'],['rev','倒车转向'],['arr','30 路驶入东厅'],['ble','B7–B15 候车区'],['b17','B16、B17 施工围挡']],['在 B7 排队','place=bl7'],['搭乘 157 路出站','bus=157&dir=1&stop=0'],['手动驾驶 157 路','bus=157&dir=1&stop=0&ride=0']],
+   M012:[[['lwstop','27211 · 下车后向前走'],['lwCross','穿过支路，再右转'],['lwSide','The Arc · 南大北区'],['lwArc','弧形有盖坡道'],['lwEnt','入口 · 白天'],['lwNight','同一入口 · 夜间']],['在 179 路第 12 站按 F 下车','bus=179&stop=11&ride=0'],['从 27211 站出发','place=27211'],['查看教学楼入口','place=arc']]
+  }[t.id]
+  if(story){
+   const [photos,...jumps]=story,grid=make('div','');grid.className='evidence'
+   for(const [key,desc] of photos){
+    const fig=make('figure',''),img=new Image(),large=make('a','')
+    img.alt=desc;img.loading='lazy';img.src='./validation/journey/'+key+'.jpg'
+    large.href=img.src;large.target='_blank';large.rel='noopener';large.append(img)
+    fig.append(large,make('figcaption',desc));grid.append(fig)
+   }
+   body.append(grid,make('small','游戏画面 · 前往会更新本浏览器的新加坡存档。'))
+   for(const [label,href] of jumps){
+    const link=make('a',label+' ↗');link.href='./?city=sg&time=day&'+href;body.append(link)
+   }
+  }
+  if(t.id==='M014'){
+   const table=make('table','');table.className='times'
+   for(const [i,row] of [['模式','停靠','行程用时','对照 35–48 分钟'],['手动 · 白天','24','27 分 10 秒','快 7 分 50 秒'],['手动 · 夜间','24','27 分 59 秒','快 7 分 01 秒'],['搭乘 · 白天','24','41 分 35 秒','区间内'],['搭乘 · 夜间','24','41 分 35 秒','区间内']].entries()){
+    const tr=make('tr','')
+    for(const cell of row)tr.append(make(i?'td':'th',cell));table.append(tr)
+   }
+   const log=make('a','查看四次逐站开门记录 ↗');log.href='validation/loop.json'
+   body.append(table,make('small','手动模式使用测试脚本操作方向、踏板和车门，每站约停 12 秒，未模拟拥堵或等红灯。搭乘按公开行程区间中值计时。'),log)
+  }
+  if(['M017','M021'].includes(t.id)){
+   const temp=t.id==='M017',id=temp?'51011':'07551'
+   const photos=temp?[['th','候车视角 · 14 条线路'],['sh','站棚正面与施工隔离'],['t5','57 路进站']]:[['fs','候车视角 · 7 条线路'],['side','下客区至大厦入口'],['fu','57 路进站']]
+   const group=make('div','');group.className='evidence'
+   for(const [key,desc] of photos){
+    const fig=make('figure',''),img=new Image()
+    img.alt=desc;img.loading='lazy';img.src='./validation/kerbs/'+key+'.jpg'
+    fig.append(img,make('figcaption',desc));group.append(fig)
+   }
+   const jump=make('a','前往 '+id+' 候车区 ↗');jump.href='./?city=sg&place='+id+'&time=day'
+   body.append(group,make('small','2.4.1 游戏画面 · 前往会更新本浏览器的新加坡存档。抵达后按 F 选择经停线路。'),jump)
+  }
+  for(const k of t.refs){
+   const r=data.sources[k];if(!r.url.startsWith('https://'))continue
+   const link=make('a',r.date+' · '+r.grade+'　'+r.item+' ↗');link.href=r.url;link.target='_blank';link.rel='noopener';body.append(link)
+  }
+  if(t.command)body.append(make(t.command.startsWith('node ')?'code':'p',t.command))
+  card.append(head,body);list.append(card)
+ }
+}
+for(const id of ['filter','phase','search'])el(id).oninput=update
+update()
+if(location.hash){const card=el(location.hash.slice(1));if(card?.tagName==='DETAILS'){card.open=true;card.scrollIntoView()}}
+}catch(e){el('error').textContent='验收记录读取失败，请刷新重试。'}
+</script></body></html>

@@ -1,8 +1,42 @@
-# Carrick Reality · 2.3.0
+# Carrick Reality · 2.5.0
 
 2026 年 12 月 19 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.5.0 · 文礼换乘与南大步行
+
+- 先从 M 地图搜索文礼 E 出口、B3、B4 或东厅，按 W 沿候车通道走到门区，F 搭乘，5 切换线路。东厅 B7–B15 共 12 个始发方向使用端头泊位，9 个返回方向从东侧进场。手动模式先按 T 关门，按 S 倒出，向左打方向，车头摆正后刹停再按 W。B4 的 79 路在第 28 站上客。选择目的地会更新新加坡存档，选择地图继续游戏则保留原位置。
+- [文礼站厅资料](https://landtransportguru.net/boon-lay-bus-interchange/) 和 [站台更新](https://sgwiki.com/wiki/Boon_Lay_Bus_Interchange)用于核对线路和施工期。B16、B17 和 A1 按关闭处理。A1 采用 12 月 19 日社区记录，随施工复核。[从地铁站步行](https://www.nlb.gov.sg/main/main/-/media/NLBMedia/Documents/Visit-Us/Libraries/JWPL/Jurong-West-Public-Library-Wheel-Chair-Route-MRT-File.pdf)与[巴士站导览](https://www.nlb.gov.sg/main/main/-/media/NLBMedia/Documents/Visit-Us/Libraries/JWPL/Jurong-West-Library-Wheel-Chair-Route-Bus-File.pdf)核对 E 出口、裕廊坊、东厅和 Buzz 的方位。模型使用 OSM 米制轮廓，室内尺寸、进出路径和下客位为估算。
+- [南大路线照片第 15 页](https://www.ntu.edu.sg/docs/librariesprovider125/default-document-library/4ic3dcp-conference-information-18072023.pdf#page=15)及 [DCA 建筑师照片](https://www.dca-architects.com/projects/others/ntu-the-arc)用于对照站牌、扶手、有盖通道、坡道和六层立面。建筑位置及步道中心线沿用游戏 OSM 快照，短过街连接、坡度、照明、色彩和门厅细部按图估算。验收只到入口。27211 是站名，The Arc 为实际步行目标。179、179A、179B 从左侧下车后须回候车区才能返回原车。
+- 文礼用 node check-boon.mjs、node check-east.mjs、node check-wheel.mjs 验证 100 条步行测试路径、34 次上客与 29 次下客、东西进出口、相邻车身、倒车停稳和存档迁移。后视镜头沿院内角落转动，避免 B7 车尾切入站房。浏览器已验证 B7 的 157 走完倒车、停稳、前进，B4 选 79 后为 28/57。南大用 node check-arc.mjs 验证 139.6 米单程、两时段三线路的原路往返和 48 次存档恢复。浏览器验证 179 由第 12 站下车，离站后拒绝远程上车，返回原车关门后接续第 13 站。
+- 179 八处急转按连续转向重新估算，原有 24 个站位均未移动。两条线路 51 个站位与 2.4.1 对比偏移为零。node check-loop.mjs dist/validation/loop.json 使用与游戏相同的手动油门、方向和制动输入接口，以及搭乘逻辑，各两圈。测试控制器不随游戏交付。没有在游戏中加入辅助驾驶或强制红灯停车。白天、夜间各用 25、20 毫秒步长运行，物理时间按实际步长累加。未引入现实拥堵或红灯延误。
+- [179 参考用时](https://landtransportguru.net/bus179/)为 35 至 48 分钟。手动模式自动化测试分别为 27 分 10 秒、27 分 59 秒，较下限短 7 分 50 秒、7 分 1 秒。搭乘均为 41 分 34.6 秒，采用区间中值安排配速。四轮 96 次开门，车身对地面建筑和站厅共 958,600 个采样点。路缘、立杆、动态车流和同班次实车时长仍待核。M014 暂不计通过。
+- 复测 179 和 199 时先生成 record.json，再按下文命令渲染。每个机位都有同位置的夜间版本。更换时刻、相机、站序或照明后须重建对应证据。M014 页表格列出四次用时。完整报告保存在 validation/loop.json。新版存档标记 26，用站号和坐标重定位发生调整的旧行程。
+
+## 2.4.1 · 路侧站牌、找车与续玩
+
+- M 地图中搜索站号 51011 或 07551，前往后按 F 或 5 看经停线路，选择驾驶或搭乘。按 1 切回出租车。巴士停稳后 F 从左侧下车，5 可换乘，F 可回原车。车道旁站牌根据同一份经停表绘制。
+- [LTA 施工改道通告](https://t.me/LTASingapore/3421)说明 51011 临时迁站。公交数据源记录的 [51011](https://buslah.com/stop/51011/) 和 [07551](https://buslah.com/stop/07551/) 与游戏线路的原始偏移分别为 47.7 m 和 43.6 m。前者保留早期坐标并将游戏停靠点前移 16.8 m，至原始坐标相差 55.6 m。新位置为躲开弯道和出入口所做的估算。后者依据[大厦交通指南](https://fulushoucomplex.com/getting-there/fu-lu-shou-complex-bus-stop/)和建筑轮廓搭建沿街入口及站牌。建筑层高、饰面、树木、步道和站棚位置待进一步测量，未建室内。按实际进站方向取消上下客范围内的连续护栏。
+- node check-kerbs.mjs 测试 21 条经停记录的上下游、地图落点、门区走廊和开门计站，覆盖 12、30、60 Hz，共 63 次，反向、邻道、驶过和重复计站均应被拦截。复测模型使用 render-sg.mjs，57 路方向 1、下标 38 和 29。两站画面分别附在验收页 M017 和 M021。
+- [Tower Transit](https://www.towertransit.sg/route/169)、[169A](https://landtransportguru.net/bus169a/)、[169B](https://landtransportguru.net/bus169b/)和[单双层登记](https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169A)用于核对工作日 06:52、06:59、07:29、07:42。前后班按单双层选择线路实拍出现的 A22 和 A95，具体班次车型未知。node check-dispatch.mjs 逐分复测 12 月 21 日至 27 日的班次窗口，四个班次不可计入逐班车型已核。
+- 在地面场停好后用 F 下车，显示车位、直线距离和相对朝向，进店后不比较不同坐标系。K 回车后再次按 K 解锁。node check-resume.mjs 用实际游戏存取函数复测 120 组双城场景、旧版存档、站位迁移和释放车位。按原位恢复车辆时先将速度归零。
+
+## 2.4.0 · 文礼西厅与行程复测
+
+- 在地图中选「文礼地铁站」或「裕廊坊」，沿地面标线走到 B3 或 B4 的前门。F 开始自由搭乘，5 查看对应线路与驾驶选项。候车区显示的车辆是自由出发预览，不代表下一班到站预测。进入 179 或 199 的首站时，也可在公交列表选择步行前往候车区。
+- 文礼站台按 [Boon Lay Bus Interchange](https://landtransportguru.net/boon-lay-bus-interchange/) 和 [2026 年 11 月标识图册](https://cdn.dementia.org.sg/uploads/2026/11/DSG-Find-Your-Way-Documentation-Nov-2026.pdf#page=39) 交叉比对。图册旧图仅用于空间关系和颜色。西厅 B3 上 179、B4 上 199。临时变更已结束。西厅下客位在东侧。连廊和入口几何根据公开地图拟合，柜台、门宽、排队栏杆、下客位具体分配和司机调头轨迹仍是模拟。12 个东厅始发方向待补。sg-boon.js 的 OSM 衍生坐标与其他地图数据按 ODbL 1.0 提供。
+- [SimplyGo 179 站序及累计里程](https://travelguide.simplygo.com.sg/Bus/Info/179) 在本版数据日包含首尾共 24 个停靠位置，9.6 公里。Pioneer 去程 22521 在 A 口，回程 22529 在 B 口。对照 [179 路线和车辆照片](https://landtransportguru.net/bus179/) 和 [NTU 交通说明](https://www.ntu.edu.sg/about-us/visiting-ntu)。[SMRT 增站通知](https://www.smrt.com.sg/news-publications/newsroom/service-announcements/bus-services-179,-179a-and-179b-to-serve-additional-bus-stop/) 的新站 27111 计划 2026 年 12 月 27 日生效，当前版本未提前加站。179 的首末时间、班距和参考配车不可用作实际逐班记录。
+- 两城按 K 选择车头或倒车入位。车身四角必须全部进入车位，车身方向偏差不超过 12 度，留出 4 厘米余量，速度低于 0.045 米每秒保持 0.72 秒。M102 斜坡边界按车身倾角注入，尚无实际多层车库。
+- 已用隔离的浏览器预览验证。地图选 B3，步行后按 F，界面显示 179、B3、1/24 和开门。文礼 BNL-02 手动车头入位越线后修正并驻车，刷新保持。用 2.2.1 旧版在南大，两份新版分别停 BNL-01 和 BNL-03。先关两个新版再退出旧版，重开使用 BNL-03。单文件版由预览加载，在文礼 B4 上 199 路，实际进入第 2/27 站，切图后深圳 CLD-03 仍驻车。未断开系统网络，未做 90 分钟稳定性或触屏验收。
+
+### 如何复测
+
+1. qa/v230/baseline.json 记录地图快照、完整提交号、两城合成测试存档和同机位执行命令。切回旧版时用站点历史版本 25 或在隔离目录读取该提交，保留现有存档。原版回归输出和截图在同级目录。
+2. node audit-island.mjs 输出 dist/validation/roads.json.gz 和 bus.json.gz。道路权限标签依次为 motor 一般车、walk 步行、bus 公交、restricted 受限、unknown 待查。以原始记录行号关联，地图 POI 仅是定位候选。基础同坐标端点 544 处，加公交补充段后 547 处。桥隧内部按层聚合，端点连接和方向疑点还需现场核查。车道推算、足迹和程序化立面不计入实景核验。逐线台账用本地服务日分钟，缺失有效期记为空，线路类别按数字和后缀分开，未按名字推断运营性质。
+3. node check-boon.mjs /tmp/cr-check dist/validation/record.json 逐段复跑，发现第一处驾驶、站台或时间差异就记录并以失败状态退出。行驶动力学按 25 毫秒分步。已验证 41 条走廊路径和 89,364 个车身边角及中段样本，检查范围为西厅模型。游戏时长含起终停站。每 100 米、每次停靠和转向前中后采样。转向按前后 12 米方向变化至少 0.36 弧度的局部峰值归组，取转向点前后各 18 米。模拟相机位于车道轨迹上方 1.97 米，非车窗实拍。
+4. 确认路径变化后运行 node check-boon.mjs dist/validation，再用 RECORD=dist/validation/record.json WEBP=1 WIDTH=512 node render-sg.mjs dist/validation/frames 出图。影像和验收清单只在独立复测页加载，游戏本体和离线游戏不额外打包这些测试图。
+5. npm run verify:release 执行版本回归。node verify-milestones.mjs --all 单独判断是否可宣告全部完成。当前后者应返回 2。若官方资料、地图快照或游戏规则发生改变，保留旧证据再更新对应期望值和检查依据。
 
 ## 2.3.0 · 地图选择和停车
 
@@ -65,7 +99,7 @@
 5. 地面站场由 `python3 extract-sg-aprons.py DATA_DIR` 生成，使用 Shapely 2.1 和 GEOS 3.10 或更高版本。兀兰区间在 sg-bays.py 之后执行 `python3 sg-wood.py`。地图升级后重新核对车道编号和端点，不能直接沿用旧编号。运行 `node check-woodlands.mjs` 验证站台、坡道与净空，`node check-road-index.mjs` 对照附近道路的结果。30 米网格仅缓存近处的候选路段，超过 24 米或没有合适道路时执行原范围检索。
 6. 运行 `node check-sg.mjs` 检查线路、停靠和出租车。测试覆盖所有方向、26960 个站序位置的开关门，以及 95、179、199、36 和 123 双向的全程搭乘。实际路线的不同时段和所有道路碰撞没有逐段验证。运行 `node render-sg.mjs /tmp/views bay nus ntu sentosa changi` 可预览场景。
 7. 运行 `node check-dispatch.mjs --network` 验证全部可选班次发车、节假日、运营商和车型，并逐方向跑完全线。
-8. 运行 `node check-retail.mjs`、`node check-cloud.mjs`、`node check-journey.mjs`、`node check-launch.mjs` 校验深圳商铺、通行、存档及加速。运行 `node offline.mjs /path/to/Carrick-Reality-2.3.0-Offline.html` 打包单文件版。离线版使用内嵌资源，需支持 DecompressionStream 和 WebAssembly 的现代浏览器，存档依赖浏览器对本地文件存储的支持。
+8. 运行 `node check-retail.mjs`、`node check-cloud.mjs`、`node check-journey.mjs`、`node check-launch.mjs` 校验深圳商铺、通行、存档及加速。运行 `node offline.mjs /path/to/Carrick-Reality-2.4.0-Offline.html` 打包单文件版。离线版使用内嵌资源，需支持 DecompressionStream 和 WebAssembly 的现代浏览器，存档依赖浏览器对本地文件存储的支持。
 
 # 深圳 · 坂田街道｜三维漫游与模型说明
 
