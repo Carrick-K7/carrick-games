@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.9.0'
-import {Tape,action} from '../dist/tape.js?v=2.9.0'
+import {Round} from '../dist/sim.js?v=2.9.1'
+import {Tape,action} from '../dist/tape.js?v=2.9.1'
 const check=r=>[r.time,r.left,r.over,r.win,r.shots,r.hits,r.tickets,r.phase,r.progress,r.supply,r.reserve,r.vehicle.hp,r.boxes.filter(b=>b.type==='car').map(b=>b.armor),r.load.y,r.eyeX,r.eye,r.eyeZ,r.units.map(a=>[a.x,a.y,a.z,a.yaw,a.pitch,a.hp,a.kills,a.deaths,a.crouched,a.duck,a.prone,a.lean,a.slideTime])]
 for(const team of [0,1]){
  const tape=new Tape({kit:team?5:0,team,level:1,seed:879421+team})

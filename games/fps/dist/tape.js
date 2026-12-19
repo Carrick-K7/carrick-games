@@ -1,5 +1,5 @@
-import {readMods} from './attachments.js?v=2.9.0'
-import {hotKey} from './loadout.js?v=2.9.0'
+import {readMods} from './attachments.js?v=2.9.1'
+import {hotKey} from './loadout.js?v=2.9.1'
 // A tape contains only in-game controls at 60 Hz. It never reads raw key
 // events, and is kept in memory for the current page session.
 const controls=['fire','tap','jump','KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyC','ControlLeft','ShiftLeft','ShiftRight','run','ControlRight','KeyQ','KeyE','KeyZ','proneTap','crouchTap','ctrlTap','KeyF','inspectHold']

@@ -1,22 +1,53 @@
-import {media} from './resources.js?v=2.9.0'
-import {fetchModels} from './collection.js?v=2.9.0'
-import {galleryItems} from './world.js?v=2.9.0'
+import {media} from './resources.js?v=2.9.1'
+import {decodeModels} from './collection.js?v=2.9.1'
+import {galleryItems} from './world.js?v=2.9.1'
 const cache=new Map(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
-export function once(key,fn,timeout=13000){
+// A large model can take longer than the idle timeout on a healthy connection.
+// Keep a ceiling even when a connection only delivers a trickle.
+export function once(key,fn,timeout=13000,limit=10*60_000){
  if(cache.has(key))return cache.get(key)
- let timer
+ let timer,deadline,progress
  const ctrl=new AbortController(),expired=new Promise((_,bad)=>{
-  timer=setTimeout(()=>{ctrl.abort();bad(Error('资源超时 '+key))},timeout)
+  const expire=()=>{bad(Error('资源超时 '+key));ctrl.abort()}
+  progress=()=>{
+   if(ctrl.signal.aborted)return
+   clearTimeout(timer)
+   timer=setTimeout(expire,timeout)
+  }
+  deadline=setTimeout(expire,limit)
+  progress()
  })
- const job=Promise.race([Promise.resolve().then(()=>fn(ctrl.signal)),expired])
-  .catch(e=>{cache.delete(key);throw e}).finally(()=>clearTimeout(timer))
+ const job=Promise.race([Promise.resolve().then(()=>fn(ctrl.signal,progress)),expired])
+  .catch(e=>{cache.delete(key);throw e}).finally(()=>{clearTimeout(timer);clearTimeout(deadline)})
  cache.set(key,job);return job
 }
+// Browsers can queue a request behind other downloads for the same origin.
+// After its first byte, only the file's own progress can extend its idle timer.
+const awaitingFirstByte=new Set()
+async function download(file,signal,progress){
+ awaitingFirstByte.add(progress)
+ try{
+  const response=await fetch(media(file),{signal})
+  if(!response.ok||!response.body)throw Error('资源不可用 '+file)
+  const stream=response.body.pipeThrough(new TransformStream({
+   transform(chunk,controller){
+    if(chunk.byteLength){
+     awaitingFirstByte.delete(progress)
+     progress()
+     for(const queued of awaitingFirstByte)queued()
+    }
+    controller.enqueue(chunk)
+   }
+  }))
+  const body=new Response(stream,{headers:{'Content-Type':response.headers.get('Content-Type')||'application/octet-stream'}})
+  return file.endsWith('.bin')?await body.arrayBuffer():await body.blob()
+ }finally{awaitingFirstByte.delete(progress)}
+}
 function mesh(k){
- return once('mesh:'+k,async signal=>{
-  const set=await fetchModels(k,signal)
+ return once('mesh:'+k,async(signal,progress)=>{
+  const set=await decodeModels(await download(k+'.bin',signal,progress))
   if(!signal.aborted)Object.assign(art.meshes,set)
   return set
  })
@@ -31,10 +62,11 @@ export async function propDetail(id){
  return result.includes(false)?null:art
 }
 function map(k,optional=false){
- return once('tex:'+k,async signal=>{
+ return once('tex:'+k,async(signal,progress)=>{
+  const image=await download(k+(/^(ak47|mosin)-/.test(k)?'.jpg':'.webp'),signal,progress)
   const img=new Image()
-  img.src=media(k+(/^(ak47|mosin)-/.test(k)?'.jpg':'.webp'))
-  await img.decode()
+  const url=URL.createObjectURL(image)
+  try{img.src=url;await img.decode()}finally{URL.revokeObjectURL(url)}
   if(!signal.aborted)art[k]=img
  },8000).catch(e=>{
   console.warn('Using base finish',k,e)

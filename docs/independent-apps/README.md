@@ -9,7 +9,7 @@
 | 目标及初始版本 | 来源与目录 | 迁移范围 |
 | --- | --- | --- |
 | portal 1.0.0 | `apps/portal` | 七张本地封面、品牌、原生链接、双语、主题、版本和源提交日期 |
-| fps 2.9.0 | `games/fps`，原 Breakwater | 保存版本 24，`36b4d3cc7a6ca1409ae47a5de28c0ebcc0160f00`。四种模式、永久掩体、AI、回廊、模型、声音、工具与测试 |
+| fps 2.9.1 | `games/fps`，原 Breakwater | 保存版本 24，`36b4d3cc7a6ca1409ae47a5de28c0ebcc0160f00`。沿用 2.9.0 四种模式、永久掩体、AI、回廊、模型、声音与工具，修正慢速下载中断开局 |
 | villa 1.26.6 | `games/villa`，从 1.26.5 | 保留 Three.js、住宅、庄园、飞行、宠物、资产和模型来源 |
 | reality 2.5.0 | `games/reality`，原 City | 保存版本 28，`7f69ca9bd6b1edb04b0feda8224c9717dcab4209`。两张城市图、WASM、公交、[回放与验收](../../games/reality/HANDOFF.md) |
 | utopia 1.1.0-dev | `games/utopia`，原 Metropolis | 以保存版本 13 的 1.0.0 为基线，合入[开发交接包](../../games/utopia/HANDOFF.md)中的 Development。Next 的未集成模块单独保留 |
@@ -23,7 +23,7 @@ Reality 上游 verify 引用了 M097 已退役的自动刹停接口。保留玩�
 
 ## 归档和依赖
 
-28 个历史游戏保留在原目录，原 Shell、旧测试与历史发布工具也保留为迁移证据。根 npm、Vitest、Playwright、类型检查和新选择器仅使用显式的八个目标。共享 SDK 和页面库影响四个实际消费者，weapon-art 的活动消费者只有 Fortune，lifecycle 保留给旧项目。历史 CS、CS Kimi、Armory、Bus Sim 等依赖的实现和证据仍可在历史检出复原。旧项目复现应连同旧锁和对应工作流使用 `c8c6e98`，不要在新工作区长期维护第二套发布工具。线上保留范围以实际目录和下架状态为准。
+28 个历史游戏保留在原目录，原 Shell、旧测试与历史发布工具也保留为迁移证据。根 npm、Vitest、Playwright、类型检查和新选择器仅使用显式的八个目标。共享 SDK 和页面库影响四个实际消费者，weapon-art 的活动消费者只有 Fortune，lifecycle 保留给旧项目。历史 CS、CS Kimi、Armory、Bus Sim 等依赖的实现和证据仍可在历史检出复原。旧项目复现应连同旧锁和对应工作流使用 `c8c6e98`，不要在新工作区长期维护第二套发布工具。线上保留范围以实际目录和下架状态为准。本轮按所有者要求单独下架枪械展示台，保留[原 CS](https://games.carrick7.com/legacy/#/cs)。原始版本文件继续供历史会话读取。
 
 ## 存档与兼容
 

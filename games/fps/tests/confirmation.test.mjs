@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {Confirmation,contact,confirmationDuration} from '../dist/confirmation.js?v=2.9.0'
+import {Confirmation,contact,confirmationDuration} from '../dist/confirmation.js?v=2.9.1'
 let strokes=0,arcs=0,depth=0
 const c={globalAlpha:1,save(){depth++},restore(){depth--},translate(){},rotate(){},scale(){},
  beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){strokes++},rect(){},arc(){arcs++},

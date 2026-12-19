@@ -1,12 +1,11 @@
-import {fallState} from './fallen.js?v=2.9.0'
-import {media} from './resources.js?v=2.9.0'
-import {deckAt} from './layout.js?v=2.9.0'
-import {characterPose,hanging} from './motion.js?v=2.9.0'
-import {mannequin} from './skin.js?v=2.9.0'
+import {fallState} from './fallen.js?v=2.9.1'
+import {deckAt} from './layout.js?v=2.9.1'
+import {characterPose,hanging} from './motion.js?v=2.9.1'
+import {mannequin} from './skin.js?v=2.9.1'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.9.0';
-import {clamp,trace} from './world.js?v=2.9.0';
+import {texImage,texture} from './geo.js?v=2.9.1';
+import {clamp,trace} from './world.js?v=2.9.1';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 export function unpack(raw){
  const view=new DataView(raw);
@@ -36,10 +35,7 @@ export function unpack(raw){
  if(offset!==raw.byteLength)throw Error('Incomplete mesh archive');
  return out
 }
-export async function fetchModels(pack,signal){
- const response=await fetch(media(pack+'.bin'),{signal});
- if(!response.ok)throw Error('Model unavailable: '+pack)
- let buffer=await response.arrayBuffer();
+export async function decodeModels(buffer){
  if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  return unpack(buffer)
 }
