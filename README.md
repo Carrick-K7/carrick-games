@@ -13,6 +13,10 @@ Carrick Games 是七款游戏的独立门户。每款游戏有自己的文档、
 | Carrick Poker | `/poker/` | [texashold](games/texashold/) | 无限注德州扑克，Canvas |
 | Carrick Fortune | `/fortune/` | [gacha](games/gacha/) | 开箱与收藏，Canvas |
 
+## 后续开发
+
+每个应用目录均有 `AGENTS.md` 和 `HANDOFF.md`。从[八个对话的索引](AGENTS.md#八个长期工作范围)进入对应应用。先核实正在运行的 `current.json`，再以远端主分支的最新提交创建新工作树。历史研究与长期计划按各自交接保留。
+
 ## 本地运行
 
 使用 Node.js ≥22.18 和 npm。在根目录选择一个 ID，以下以 `poker` 为例。首次浏览器检查前安装 Chromium，Villa 还要 WebKit。Linux CI 使用 Playwright 的 `--with-deps`。每个 Worktree 使用独立端口。

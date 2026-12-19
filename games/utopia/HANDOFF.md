@@ -4,10 +4,11 @@
 
 ## 当前版本
 
-- 从仓库根运行 `npm run dev -- utopia` 或 `npm run test:e2e -- utopia`。本机离线构建用 `npm run pack:offline --workspace games/utopia`，输出 `games/utopia/dist/Carrick-Utopia-V1.1.0-dev.html`。运行需要 WebGL 2。换域名前先导出城市 JSON。在独立浏览器配置试读，确认无误再切换。
+- 先查[当前版本](https://games.carrick7.com/utopia/current.json)。从仓库根运行 `npm run dev -- utopia` 或 `npm run test:e2e -- utopia`。本机离线构建用 `npm run pack:offline --workspace games/utopia`，输出 `games/utopia/dist/Carrick-Utopia-V1.1.0-dev.html`。运行需要 WebGL 2。换域名前先导出城市 JSON。在独立浏览器配置试读，确认无误再切换。
 - 欢迎页可继续城市、打开看板、从空地或示范城开始。新建前尝试保留上次备份。`?qa=welcome` 在确定性测试时仍走欢迎页。测试核对 432 个地块和 43 个固定设施，含新增智造岛和海滨项目。
-- `src/breakfast.ts`、`src/cafeArt.ts` 和 `src/supply.ts` 已接入。117 号冷链车占用车辆索引 16。保留交接版本的排班与真实库存约束。晴天样本早发 03:25，07:45 到店，常客易一凡购餐成功。常规班次 04:18 出库，08:52 到店，常客约 08:06 到柜台，已错过这批餐点。延误班次 07:32 出库，约 11:12 抵达。没有凭空发放库存。
+- `src/breakfast.ts`、`src/cafeArt.ts` 和 `src/supply.ts` 已接入。117 号冷链车占用车辆索引 16。保留三班发车时刻与真实库存约束。原交接包晴天样本到店约 07:45、08:52、11:12。迁入后修正自动派车与接驳桥让行，车流会改变到店时间。当前晴天样本早班 03:25 出库，08:01 到店，易一凡 08:06 购餐。常规班 04:18 出库，09:11 到店，常客已经错过早餐。延误班 07:32 出库，12:18 到店，常客 16:02 再次消费仍正常扣减库存，09:38 后的订单不能补记为早餐。
 - `npm run test:unit -- utopia` 覆盖三班车距、回库、批次守恒和早发成功购餐。早发路径在桥面、转弯、卸货、用餐和回库分别经 snapshot、JSON、parse、两次 restore 和继续一步检查批次、车辆与购买状态。这不代表完整居民动画及所有车辆轨迹都能逐帧复原。
+- [自动派车](src/distribution.ts)按路口世界坐标判断距离，并在派车前沿实际道路方向试走接送两段。保留手动叫车。配送车进出 89 号路口都要让行。[全天回归](tests/valley.mjs)保留变化天气和原时限，固定能复现故障的天气种子 10，检查 528 名城区居民全部到家，另有 8 位岛民。
 - 尚待补足排班控制、玩家点餐及批次追踪界面、搬箱动画、柜台手部接触与店铺搬迁场景。常规排班是否调整由后续玩法工作决定。
 
 ## 保留的后续工作

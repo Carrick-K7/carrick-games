@@ -4,6 +4,8 @@
 
 `tools/` 存放制作工具和输入，`tests/` 有原生回归与真实开局。按 [README](README.md) 维护资源清单，修改版本从本目录运行 `node tools/version.mjs --patch` 或合适级别，检查 VERSION、查询参数、package.json 和根锁。保留 `breakwater-settings-v1`、`breakwater-career-v1` 及档案导入导出。保留 art、vendor 和 tools 下所有署名。本次项目方已确认两份源模型和衍生素材可随游戏与源码公开。新增素材需另核来源、分发范围及署名。
 
+继续开发前先读[本轮交接](HANDOFF.md)，核实当前线上版本和本应用的待办。
+
 ## 常用验证
 
 从仓库根目录执行。先按[公共约定](../../AGENTS.md)在独立 Worktree 安装依赖。

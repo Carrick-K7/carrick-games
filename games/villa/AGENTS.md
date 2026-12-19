@@ -6,6 +6,8 @@
 
 需要 Chromium 和 WebKit。`tests/` 持有场景、输入与审计。构建后可用 `node games/villa/tests/check-browser.mjs core --list` 查看本地集合，正式验证始终跑完整目标。`VILLA_MIRROR_GL=1` 的着色器实测需浏览器锁。旧站现场研究、烘焙工具若要求 v1 清单，使用历史检出和相应证据，不能混作新发布收据。
 
+继续开发前先读[本轮交接](HANDOFF.md)，核实当前线上版本和本应用的待办。
+
 ## 常用验证
 
 从仓库根目录执行。先按[公共约定](../../AGENTS.md)在独立 Worktree 安装依赖。本目标使用随应用打包的可选 game-page 和 game-sdk。玩法与私有诊断留在本工作区。

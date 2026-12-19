@@ -4,7 +4,7 @@
 
 ## 复测
 
-- 仓库根运行 `npm run dev -- reality`，打开 [地图选择](https://games.carrick7.com/reality/)。按 M 打开地图，K 选择停车场，F 上下车，5 查看公交，T 控制车门。
+- 先查[当前版本](https://games.carrick7.com/reality/current.json)，仓库根运行 `npm run dev -- reality`，打开 [地图选择](https://games.carrick7.com/reality/)。按 M 打开地图，K 选择停车场，F 上下车，5 查看公交，T 控制车门。
 - 在[文礼东厅 B7](https://games.carrick7.com/reality/?city=sg&place=bl7&time=day)沿队列到门区按 F，观察 157 路倒车、停稳、换挡。再选 B4，按 5 选 79 路，检查第 28 站上车。切回深圳后检查停车、刷新和两地续玩。
 - 从根运行 `npm run verify:release --workspace games/reality` 和 `npm run test:unit -- reality`，另用 `npm run test:e2e -- reality` 进入两张图、读取旧键并检查[验收页与回放](https://games.carrick7.com/reality/?milestones)。测试读取已提交的验收记录，修改状态后在本目录执行 `node verify-milestones.mjs` 并审查差异。
 - 交接快照含 804 个模拟公交方向、26,960 次模拟停靠，51 个车位的 270 次泊车测试，179、199 路保留 511 个机位和 1,022 帧昼夜画面。公开班距与模拟配车不能替代逐班实证。修改 `engine.ts` 后用 `npm run engine --workspace games/reality` 复建并审查 render.wasm。

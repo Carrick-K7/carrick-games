@@ -4,17 +4,18 @@
 
 ## 八个长期工作范围
 
-| 对话 | 目录与局部规则 | 命令 ID |
-| --- | --- | --- |
-| 平台 · Carrick Games | [apps/portal](apps/portal/AGENTS.md)，公共工具需单独协调 | portal |
-| Carrick FPS | [games/fps](games/fps/AGENTS.md) | fps |
-| Carrick Villa | [games/villa](games/villa/AGENTS.md) | villa |
-| Carrick Reality | [games/reality](games/reality/AGENTS.md) | reality |
-| Carrick Utopia | [games/utopia](games/utopia/AGENTS.md) | utopia |
-| Carrick Snooker | [games/snooker](games/snooker/AGENTS.md) | snooker |
-| Carrick Poker | [games/texashold](games/texashold/AGENTS.md) | poker |
-| Carrick Fortune | [games/gacha](games/gacha/AGENTS.md) | fortune |
+| 对话 | 目录与局部规则 | 命令 ID | 本轮交接 |
+| --- | --- | --- | --- |
+| 平台 · Carrick Games | [apps/portal](apps/portal/AGENTS.md)，公共工具需单独协调 | portal | [接手说明](apps/portal/HANDOFF.md) |
+| Carrick FPS | [games/fps](games/fps/AGENTS.md) | fps | [接手说明](games/fps/HANDOFF.md) |
+| Carrick Villa | [games/villa](games/villa/AGENTS.md) | villa | [接手说明](games/villa/HANDOFF.md) |
+| Carrick Reality | [games/reality](games/reality/AGENTS.md) | reality | [接手说明](games/reality/HANDOFF.md) |
+| Carrick Utopia | [games/utopia](games/utopia/AGENTS.md) | utopia | [接手说明](games/utopia/HANDOFF.md) |
+| Carrick Snooker | [games/snooker](games/snooker/AGENTS.md) | snooker | [接手说明](games/snooker/HANDOFF.md) |
+| Carrick Poker | [games/texashold](games/texashold/AGENTS.md) | poker | [接手说明](games/texashold/HANDOFF.md) |
+| Carrick Fortune | [games/gacha](games/gacha/AGENTS.md) | fortune | [接手说明](games/gacha/HANDOFF.md) |
 
+- 新对话先读本表对应的局部规则和交接，再查本应用的 `current.json` 和 `/release-state/<命令 ID>.json`。交接版本只代表接手起点。用最新 `origin/main` 建自己的工作树，保留已有对话未发布的分支。
 - 一个任务一个分支及独立 Worktree，默认使用 `codex/` 前缀。开始前核对机器、路径、`git status -sb`、`git worktree list`、origin、远端默认分支及完整 SHA。不要只信本地跟踪分支。普通游戏任务只改本目录。不要覆盖、隐藏、清理或提交其他任务的修改。
 - 公共库、根配置、工作流、跨游戏测试和锁文件先协调单一写入者。更新版本后在合并基线上用 npm 重算根锁，按工作区核对差异。禁止整份取用另一分支的锁。每个 Worktree 单独安装，分别设置 `CG_PREVIEW_PORT`，不共享 out、node_modules、浏览器结果和 .ci。
 - 只保留三个根项目文档。跨组件记录在 [docs/independent-apps](docs/independent-apps/)，游戏内部设计、图像基准、操作脚本、数据审计和测试由各游戏拥有。参考图由被测界面的所有者维护，禁止测试时自行重写期望。
