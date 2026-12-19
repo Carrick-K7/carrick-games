@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
-import {serviceRecord,modeTiles} from '../dist/deck.js?v=2.10.3'
-import {formats} from '../dist/matches.js?v=2.10.3'
+import {serviceRecord,modeTiles} from '../dist/deck.js?v=2.10.4'
+import {formats} from '../dist/matches.js?v=2.10.4'
 const home=readFileSync('dist/index.html','utf8')
 assert.match(home,/<title>Carrick FPS<\/title>/)
 assert.match(home,/alt="Carrick FPS"/)

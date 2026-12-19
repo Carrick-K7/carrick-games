@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.10.3'
-import {galleryItems} from './world.js?v=2.10.3'
+import {media} from './resources.js?v=2.10.4'
+import {galleryItems} from './world.js?v=2.10.4'
 const cache=new Map(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
@@ -92,16 +92,23 @@ function retryState(file,active){
  else if(!retrying.delete(file))return
  for(const report of observers)report()
 }
+// A broken transfer can succeed on retry. A completed but undecodable
+// immutable pack will return the same bytes, so use its originals at once.
+async function decodeArchive(file,buffer,decode){
+ try{return await decode(buffer)}catch(cause){
+  throw Object.assign(Error('无法解码 '+file,{cause}),{permanent:true})
+ }
+}
 function mesh(k,required=false){
  const file=k+'.bin'
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.10.3').catch(cause=>{
-    throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true})
+   import('./collection.js?v=2.10.4').catch(cause=>{
+    throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
-  const set=await decodeModels(buffer)
+  const set=await decodeArchive(file,buffer,decodeModels)
   if(!signal.aborted){
    if(k==='field-units'||k==='field-gear'){
     // Reuse the original medium meshes for nearby actors until their full
@@ -133,18 +140,22 @@ async function decodeTexture(blob){
 // Each entry is an original texture's small mip level. A single transfer
 // replaces 17 simultaneous requests during a slow cold start.
 const previews=new WeakMap()
+async function decodeSurfaces(buffer){
+ let offset=4+new DataView(buffer).getUint32(0,true)
+ const table=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,offset-4)))
+ const levels=await Promise.all(table.map(async([key,count])=>{
+  const block=new Uint8Array(buffer,offset,count)
+  offset+=count
+  return [key,await decodeTexture(new Blob([block],{type:'image/webp'}))]
+ }))
+ if(offset!==buffer.byteLength)throw Error('Incomplete texture archive')
+ return levels
+}
 function fieldSurfaces(){
  const file='field-surfaces.bin'
  const result=once('tex:field',async(signal,progress)=>{
   const buffer=await download(file,signal,progress,'high')
-  let offset=4+new DataView(buffer).getUint32(0,true)
-  const table=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,offset-4)))
-  const levels=await Promise.all(table.map(async([key,count])=>{
-   const block=new Uint8Array(buffer,offset,count)
-   offset+=count
-   return [key,await decodeTexture(new Blob([block],{type:'image/webp'}))]
-  }))
-  if(offset!==buffer.byteLength)throw Error('Incomplete texture archive')
+  const levels=await decodeArchive(file,buffer,decodeSurfaces)
   if(!signal.aborted)for(const [key,img] of levels){
    if(art[key] instanceof Image)continue
    art[key]=img;previews.set(img,[])
@@ -190,21 +201,38 @@ export async function prepare(which,ids=[],progress=()=>{}){
  const maps=which==='rack'?ids.map(propAtlas).filter(Boolean):['ak47','mosin']
  const files=new Set()
  const required=k=>{files.add(k+'.bin');return mesh(k,true)}
- // The two kit archives decode to exactly the same geometry. Share any
- // existing load across the armory and battlefield in either direction.
- const packed=!cache.has('mesh:kit')&&(which==='field'||cache.has('mesh:field-kit'))
- const jobs={},kit=packed?required('field-kit').catch(()=>required('kit')):required('kit')
+ // A broken archive should only cost its own originals. Keep successful
+ // groups in the cache, including any full models already in the armory.
+ const group=(packed,names)=>{
+  const originals=()=>Promise.all(names.map(required))
+  if(names.every(name=>cache.has('mesh:'+name)))return originals()
+  return required(packed).catch(error=>{
+   // All archives need the same decoder.
+   if(error.decoder)throw error
+   console.warn('Using original models for '+packed,error)
+   return originals()
+  })
+ }
+ // Both kit files decode identically, including on fast connections.
+ const jobs={},kit=group('field-kit',['kit'])
+ const gear=['arms','addons'],units=['recon','atlas','flight']
+ const finishes=[...common,...maps.map(k=>k+'-base')]
+ const images=keys=>Promise.all(keys.map(k=>map(k)))
  if(which==='field'){
   jobs['武器']=kit
-  jobs['动作与配件']=required('field-gear')
-  jobs['小队与载具']=required('field-units')
+  jobs['动作与配件']=group('field-gear',gear)
+  jobs['小队与载具']=group('field-units',units)
   files.add('field-surfaces.bin')
-  jobs['东岬港']=fieldSurfaces()
+  const surfaces=[...finishes,...landscape]
+  jobs['东岬港']=surfaces.every(k=>art[k] instanceof Image)?Promise.resolve():fieldSurfaces().catch(error=>{
+   console.warn('Using original textures for field-surfaces',error)
+   return images(surfaces)
+  })
  }else{
-  jobs['动作与装备']=Promise.all([kit,required('arms'),required('addons')])
-  if(which!=='rack')jobs['小队与载具']=Promise.all(['recon','atlas','flight'].map(required))
-  jobs['表面材质']=Promise.all([...common,...maps.map(k=>k+'-base')].map(k=>map(k)))
-  if(which!=='rack')jobs['东岬港']=Promise.all(landscape.map(k=>map(k)))
+  jobs['动作与装备']=Promise.all([kit,...gear.map(required)])
+  if(which!=='rack')jobs['小队与载具']=Promise.all(units.map(required))
+  jobs['表面材质']=images(finishes)
+  if(which!=='rack')jobs['东岬港']=images(landscape)
   if(which==='catalog')ids=galleryItems
   // A match has all silhouettes. Display.equip requests close-ups on demand.
   if(which!=='play'&&ids.length)jobs['近景模型']=Promise.all([...new Set(ids)].map(detailFor))
@@ -218,14 +246,8 @@ export async function prepare(which,ids=[],progress=()=>{}){
   await job;pending.delete(stage);report()
  })
  // No late status writes from a failed attempt.
- const results=await Promise.allSettled(work),failed=results.findIndex(x=>x.status==='rejected')
+ const failed=(await Promise.allSettled(work)).find(x=>x.status==='rejected')
  observers.delete(report)
- if(failed>=0){
-  const error=results[failed].reason
-  // The kit has already tried the original archive by this point.
-  if(which!=='field'||Object.values(jobs)[failed]===kit)throw error
-  console.warn('Falling back to original field assets',error)
-  return prepare('play',ids,progress)
- }
+ if(failed)throw failed.reason
  return art
 }

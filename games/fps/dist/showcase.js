@@ -1,17 +1,17 @@
-import {Inspection,inspectDuration} from './inspection.js?v=2.10.3'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.10.3'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.10.3'
-import {mannequin} from './skin.js?v=2.10.3'
-import {dress} from './collection.js?v=2.10.3';
+import {Inspection,inspectDuration} from './inspection.js?v=2.10.4'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.10.4'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.10.4'
+import {mannequin} from './skin.js?v=2.10.4'
+import {dress} from './collection.js?v=2.10.4';
 import * as T from './vendor/three.module.js';
-import {viewmodel,cycleProp} from './models.js?v=2.10.3';
-import {Raster} from './raster.js?v=2.10.3';
-import {paint} from './geo.js?v=2.10.3';
-import {poseHands,Carriage} from './models.js?v=2.10.3'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.10.3'
-import {drawSight} from './hud.js?v=2.10.3'
-import {fitModel} from './mounts.js?v=2.10.3'
-import {customize} from './attachments.js?v=2.10.3'
+import {viewmodel,cycleProp} from './models.js?v=2.10.4';
+import {Raster} from './raster.js?v=2.10.4';
+import {paint} from './geo.js?v=2.10.4';
+import {poseHands,Carriage} from './models.js?v=2.10.4'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.10.4'
+import {drawSight} from './hud.js?v=2.10.4'
+import {fitModel} from './mounts.js?v=2.10.4'
+import {customize} from './attachments.js?v=2.10.4'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -196,9 +196,9 @@ export function showcase(art,parent,id,sfx,mask=0){
  return close
 }
 
-import {collect} from './collection.js?v=2.10.3';
-import {helicopter} from './models.js?v=2.10.3';
-import {kits,clamp} from './world.js?v=2.10.3';
+import {collect} from './collection.js?v=2.10.4';
+import {helicopter} from './models.js?v=2.10.4';
+import {kits,clamp} from './world.js?v=2.10.4';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],

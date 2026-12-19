@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {confirmationDuration} from '../dist/confirmation.js?v=2.10.3'
-import {Interface} from '../dist/hud.js?v=2.10.3'
+import {confirmationDuration} from '../dist/confirmation.js?v=2.10.4'
+import {Interface} from '../dist/hud.js?v=2.10.4'
 
 const hud=new Interface(createCanvas(96,96),false),c=hud.c,fx=hud.confirmation
 const p={hp:100},v={}

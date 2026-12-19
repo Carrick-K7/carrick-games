@@ -3,8 +3,8 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.3'
-import {AudioEngine} from '../dist/sound.js?v=2.10.3'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.4'
+import {AudioEngine} from '../dist/sound.js?v=2.10.4'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
 // Advance a deterministic clock instead of waiting out real network stalls.
@@ -125,29 +125,29 @@ try{
  assert.equal(await silent,null)
  assert.equal(signals.get('art/harbor.mp3').aborted,true)
 
- // A fresh page starts a preload, then a match joins while kit.bin retries.
+ // A fresh page starts a preload, then a match joins while field-kit.bin retries.
  // A 503, a broken stream and a stalled transfer all recover in the same launch.
- const {prepare:load}=await import('../dist/preparation.js?v=2.10.3#retry')
+ const {prepare:load}=await import('../dist/preparation.js?v=2.10.4#retry')
  const attempts=new Map(),events=[]
  globalThis.fetch=async(path,options)=>{
   const file=path.split('?')[0],n=(attempts.get(file)||0)+1
   attempts.set(file,n)
-  if(file==='art/kit.bin'&&n===1)return new Response(null,{status:503})
-  return serve(path,options,(file==='art/kit.bin'&&n===2)||(file==='art/recon.bin'&&n===1))
+  if(file==='art/field-kit.bin'&&n===1)return new Response(null,{status:503})
+  return serve(path,options,(file==='art/field-kit.bin'&&n===2)||(file==='art/recon.bin'&&n===1))
  }
  const background=load('play',[0])
  await drain()
  const match=load('play',[0],(pending,total,retry)=>events.push({pending,total,retry}))
- assert.equal(events[0].retry,'kit.bin')
+ assert.equal(events[0].retry,'field-kit.bin')
  const stalledModel=signals.get('art/recon.bin')
  mock.timers.tick(500);await drain()
- const cut=streams.get('art/kit.bin')
+ const cut=streams.get('art/field-kit.bin')
  cut.controller.enqueue(cut.data.subarray(0,512))
  await drain()
  cut.controller.error(new TypeError('connection lost'))
  await drain()
  mock.timers.tick(1000);await drain()
- assert.equal(attempts.get('art/kit.bin'),3)
+ assert.equal(attempts.get('art/field-kit.bin'),3)
  mock.timers.tick(40000);await drain()
  assert.equal(stalledModel.aborted,false)
  mock.timers.tick(6000);await drain()
@@ -158,11 +158,11 @@ try{
  assert.ok(loaded.meshes.recon2?.length)
  assert.ok(events.some(e=>e.retry==='recon.bin'))
  assert.deepEqual(events.at(-1),{pending:[],total:4,retry:undefined})
- for(const [file,n] of attempts)assert.equal(n,file==='art/kit.bin'?3:file==='art/recon.bin'?2:1,file)
+ for(const [file,n] of attempts)assert.equal(n,file==='art/field-kit.bin'?3:file==='art/recon.bin'?2:1,file)
 
  // Missing models fail immediately. Temporary failures get two retries, and a
  // later manual launch reuses all the other assets, including the rack close-up.
- const {prepare:rack}=await import('../dist/preparation.js?v=2.10.3#rack')
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.10.4#rack')
  attempts.clear()
  let status=404
  globalThis.fetch=async(path,options)=>{

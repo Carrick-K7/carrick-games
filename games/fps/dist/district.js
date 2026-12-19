@@ -1,8 +1,8 @@
-import {ramps} from './harbour.js?v=2.10.3'
+import {ramps} from './harbour.js?v=2.10.4'
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.10.3'
-import {frontage} from './gallery.js?v=2.10.3'
-import {halls} from './layout.js?v=2.10.3'
+import {Pack,texture,PI} from './geo.js?v=2.10.4'
+import {frontage} from './gallery.js?v=2.10.4'
+import {halls} from './layout.js?v=2.10.4'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){

@@ -250,6 +250,32 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   expect(errors).toEqual([]);
 });
 
+test('a corrupt gear pack only downloads its two original models and the round still opens', async ({ page }) => {
+  test.setTimeout(100000);
+  const errors: string[] = [], files: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.setViewportSize({ width: 960, height: 540 });
+  page.on('request', request => {
+    const file = new URL(request.url()).pathname.split('/art/')[1];
+    if (file && /\.(bin|jpg|webp)$/.test(file)) files.push(file);
+  });
+  await page.route(/\/art\/field-gear\.bin\?v=/, route => route.fulfill({
+    status: 200, contentType: 'application/octet-stream', body: 'truncated',
+  }));
+  await page.goto('/fps/');
+  await page.locator('#formats button').nth(2).click();
+  await page.locator('[data-do=play]').click();
+  await expect(page.locator('#field')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+  expect(files.sort()).toEqual([
+    'addons.bin', 'arms.bin', 'field-gear.bin', 'field-kit.bin', 'field-surfaces.bin', 'field-units.bin', 'lobby.webp',
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test('compact textures can be upgraded after the first upload without invalidating materials', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
   await page.goto('/fps/');

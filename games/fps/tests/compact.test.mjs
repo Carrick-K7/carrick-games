@@ -3,15 +3,16 @@ import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {gunzipSync} from 'node:zlib'
 import {loadImage} from '@napi-rs/canvas'
-import {compactStart,prepare,refineField} from '../dist/preparation.js?v=2.10.3'
-import {cues} from '../dist/cues.js?v=2.10.3'
-import {fieldCues} from '../dist/field-cues.js?v=2.10.3'
-import {texImage} from '../dist/geo.js?v=2.10.3'
-import {fullMask} from '../dist/attachments.js?v=2.10.3'
-import {equipment} from '../dist/loadout.js?v=2.10.3'
-import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.10.3'
+import {compactStart,prepare,refineField} from '../dist/preparation.js?v=2.10.4'
+import {cues} from '../dist/cues.js?v=2.10.4'
+import {fieldCues} from '../dist/field-cues.js?v=2.10.4'
+import {texImage} from '../dist/geo.js?v=2.10.4'
+import {fullMask} from '../dist/attachments.js?v=2.10.4'
+import {equipment} from '../dist/loadout.js?v=2.10.4'
+import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.10.4'
 import {MeshStandardMaterial} from '../dist/vendor/three.module.js'
-import {restoreGeometry} from '../dist/collection.js?v=2.10.3'
+import {restoreGeometry} from '../dist/collection.js?v=2.10.4'
+import {loadArt} from '../tools/framebench.cjs'
 
 assert(!compactStart(350))
 assert(!compactStart(250,{downlink:10,effectiveType:'4g'}))
@@ -52,6 +53,9 @@ function checkPack(file,sources,include){
 checkPack('kit',['kit'],()=>true)
 checkPack('gear',['arms','addons'],name=>name.endsWith('1'))
 checkPack('units',['recon','atlas','flight'],name=>!name.endsWith('2'))
+const full=await loadArt()
+assert(full.meshes.recon2?.length&&full.meshes.gear0_2?.length)
+assert(full['ak47-base'].width>512)
 assert.deepEqual(Object.keys(fieldCues),Object.keys(cues.entries))
 let last=0
 for(const [name,regions] of Object.entries(fieldCues)){
@@ -131,32 +135,59 @@ try{
  assert.equal(m.assets.recon2,high)
  assert.equal(requests.length,n)
 
- // An unavailable kit can fall back independently of all the other assets.
+ // Failure in any one group must not re-fetch other groups at full size.
  const serve=globalThis.fetch
  const missing=new Set(['field-gear.bin'])
  globalThis.fetch=(url,opts)=>missing.has(url.split('?')[0].slice(4))?new Response(null,{status:404}):serve(url,opts)
- const {prepare:recover}=await import('../dist/preparation.js?v=2.10.3#fallback')
+ const {prepare:recover}=await import('../dist/preparation.js?v=2.10.4#fallback')
  const warn=console.warn,warnings=[]
  console.warn=(...args)=>warnings.push(args[0])
  try{
+  requests.length=0
   const restored=await recover('field')
   assert(restored.meshes.addon_case_2.length)
-  assert.notEqual(restored.meshes.atlas1,restored.meshes.atlas2)
-  assert.deepEqual(warnings,['Falling back to original field assets'])
+  assert.equal(restored.meshes.atlas1,restored.meshes.atlas2)
+  const originals=()=>requests.map(r=>r.file).filter(f=>!f.startsWith('field-')).sort()
+  assert.deepEqual(originals(),['addons.bin','arms.bin'])
+  assert.deepEqual(warnings,['Using original models for field-gear'])
+  missing.clear()
+  missing.add('field-units.bin')
+  const {prepare:units}=await import('../dist/preparation.js?v=2.10.4#units')
+  requests.length=0
+  const squad=await units('field')
+  assert.notEqual(squad.meshes.atlas1,squad.meshes.atlas2)
+  assert.equal(squad.meshes.hands1_1,squad.meshes.hands1_2)
+  assert.deepEqual(originals(),['atlas.bin','flight.bin','recon.bin'])
+  missing.clear()
+  missing.add('field-surfaces.bin')
+  const {prepare:maps}=await import('../dist/preparation.js?v=2.10.4#surfaces')
+  requests.length=0
+  const field=await maps('field')
+  assert(field['ak47-base'].bytes===read('ak47-base.jpg').length)
+  assert.equal(originals().length,17)
+  assert(originals().every(file=>/\.(webp|jpg)$/.test(file)))
+  requests.length=0
+  await maps('field')
+  assert.equal(requests.length,0)
+
+  missing.clear()
+  missing.add('field-kit.bin')
+  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.10.4#kit')
+  requests.length=0
+  const rescued=await kitFallback('field')
+  assert(rescued.meshes.gear0_1?.length)
+  assert.equal(requests.length,4)
+  assert(requests.some(r=>r.file==='kit.bin'))
+  const {prepare:broken}=await import('../dist/preparation.js?v=2.10.4#missing')
+  missing.add('kit.bin')
+  requests.length=0
+  await assert.rejects(broken('field'),/kit.bin.*404/)
+  assert.equal(requests.length,3)
+  assert.deepEqual(warnings.slice(1),[
+   'Using original models for field-units','Using original textures for field-surfaces',
+   'Using original models for field-kit','Using original models for field-kit'
+  ])
  }finally{console.warn=warn}
- missing.clear()
- missing.add('field-kit.bin')
- const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.10.3#kit')
- requests.length=0
- const rescued=await kitFallback('field')
- assert(rescued.meshes.gear0_1?.length)
- assert.equal(requests.length,4)
- assert(requests.some(r=>r.file==='kit.bin'))
- const {prepare:broken}=await import('../dist/preparation.js?v=2.10.3#missing')
- missing.add('kit.bin')
- requests.length=0
- await assert.rejects(broken('field'),/kit.bin.*404/)
- assert.equal(requests.length,3)
 }finally{
  globalThis.fetch=originalFetch
  if(originalImage===undefined)delete globalThis.Image
