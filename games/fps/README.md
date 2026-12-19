@@ -8,7 +8,7 @@
 
 主版本只在引入重大新特性时提升。小功能升次版本，修复问题、音画调优和性能改进升修订号。以 2.1.0 为基准，小修复发布为 2.1.1，新增一般功能发布为 2.2.0。构建、测试和重新部署不改变游戏版本。
 
-VERSION 是游戏版本的唯一来源。用 `node tools/version.mjs --patch` 或 `node tools/version.mjs --minor` 更新常规版本。重大特性发布时用 `--major-feature "重大特性名称"`。执行 `node tools/version.mjs --check` 可验证大厅、资源缓存标记和文档。历史开发编号沿用当时记录。
+VERSION 与工作区 package.json 必须一致。版本工具同步两者，随后在仓库根目录用 npm 更新唯一的根锁。下文的工具命令均从 games/fps 运行。用 `node tools/version.mjs --patch` 或 `node tools/version.mjs --minor` 更新常规版本。重大特性发布时用 `--major-feature "重大特性名称"`。执行 `node tools/version.mjs --check` 可验证大厅、资源缓存标记和文档。历史开发编号沿用当时记录。
 
 ## 运行与测试
 

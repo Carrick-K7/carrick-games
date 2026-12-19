@@ -174,7 +174,9 @@ function pathImpact(paths, index, lockChanges, runtimeOnly = false, manifestChan
     const local = dir ? path.slice(dir.length + 1) : path;
     // Vite copies the whole public tree. Served bytes stay runtime inputs even
     // when named tests, fixtures, README.md or foo.test.json; not test sources.
-    const publicAsset = !!dir && (local === 'public' || local.startsWith('public/'));
+    const publicAsset = !!dir && (local === 'public' || local.startsWith('public/')
+      || ((dir === 'games/fps' || dir === 'games/reality') && local.startsWith('dist/'))
+      || path === 'games/reality/DATA.md');
     if (!publicAsset && (ignoredPath(local) || RELEASE_NEUTRAL.has(path))) continue;
     if (dir) {
       const owner = index.byDir.get(dir);

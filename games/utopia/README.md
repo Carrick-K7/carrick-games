@@ -167,7 +167,7 @@
 
 ## 工程与验证
 
-开发使用 Node.js 22.18+ 或 24 和 npm。先执行 `npm ci`，随后执行 `npm run dev` 并访问命令给出的本机地址。执行 `npm run build` 会类型检查，并同时生成静态网站目录 `dist` 和根目录独立 HTML。首次安装开发依赖需要可用的 npm 源。打包后的游戏不依赖 CDN。
+开发使用 Node.js 22.18+ 或 24 和 npm。在仓库根目录运行 `npm ci`、`npm run dev -- utopia`。类型、单元、构建各用 `npm run typecheck -- utopia`、`npm run test:unit -- utopia` 和 `npm run build -- utopia`。网站位于根目录 `out/utopia/`，离线版另用上文的打包命令。游戏不依赖 CDN。
 
 - `src/units.ts`、`living.ts`、`venues.ts` 和 `journey.ts` 分别定义户型、室内陈设、在店行为以及空港出行。
 - `src/valley.ts` 定义新河岸与路网。`terraces.ts` 搭建联排住宅。`routines.ts` 安排居民日程与行踪。`parking.ts` 管理车场、车位和出入动线。
@@ -180,7 +180,7 @@
 - `src/highrise.ts`、`designs.ts` 实现楼体与样式选择。`water.ts` 定义水面网格、岸线距离场、船舶轨迹和反射相机。`catalog.ts`、`catalog.css`、`thumbs.ts`、`landmarks.ts` 负责建筑总览、缩略图与固定设施定位。
 - `npm test` 运行完整通勤日、五站行车及间距测试、六处地标步行测试、A1 停靠与航线连续性检查、车道净空扫描、存档迁移、分区生长、驾驶与室内回归、模拟 DOM 操作测试，以及楼体边界、反射相机、尾流、看板和外观存档测试。`tests/coast.mjs` 检查海上航线、跑道分配、岛民全天作息、步道和缆车净空、碰碰车碰撞与通关。`tests/valley.mjs` 验证面积、全天作息、六座停车场、住户迁移与重载。`tests/rope.mjs` 对车厢做 3,801 个位置的净空采样。界面测试保留真实控制器和镜头，替换了音频输出与 GPU 绘制。
 - `node --expose-gc --experimental-transform-types tests/prepare.mjs` 采样 CPU 场景准备、内存和每帧模拟及动态建模用时。指标不含浏览器、着色器编译和 GPU 绘制。
-- 本地如有 Chrome 或 Edge，可设环境变量 `CHROME_PATH` 为浏览器可执行文件路径。先构建，再执行 `npm run test:browser` 和 `npm run bench`。实际显示帧率以游戏内采样为准。
+- 完整浏览器检查使用根命令 `npm run test:e2e -- utopia`。另测离线包时，打包后在此工作区运行 `npm run test:browser` 或 `npm run bench`，可通过 CHROME_PATH 指定浏览器。真实显示帧率要用目标机器实测。
 - 下载包中的 `QA` 收录回归日志、CPU 采样和离屏测试图。生成测试图时，以 `node --experimental-transform-types tests/offscreen.mjs north world rows villas baypark rope-8.48 rope-36 citynight` 导出场景，再以 `python tests/render.py north world rows villas baypark rope-8.48 rope-36 citynight` 用 EGL 绘制。要生成本版封面，先用上述命令渲染 `dusk`，再用 `node tests/poster.mjs` 排版，需 Inkscape、ImageMagick 和 Manrope 字体。离屏渲染需 Linux、OpenGL、Noto CJK 字体及 Python 的 moderngl、numpy、Pillow。全城视角的中间文件较大，建议预留 3 GB 临时空间。
 - 在有 Mesa EGL 和 OpenGL ES 3 的 Linux 上执行 `python tests/gles.py`，可检查五组着色器能否作为 GLSL ES 3.00 编译并链接。重做模型预览图时执行 `node --experimental-transform-types tests/atlas.mjs` 与 `python tests/render.py catalog`，将 `shots/catalog.webp` 复制到 `src/catalog.webp`，然后重建。
 - 本次云端预览的 Chrome 禁用了 WebGL，无法创建图形上下文。未实测浏览器内的看板排版或 RTX 5070 的 1080p 高画质帧率。随包的离屏图由游戏场景、镜头与经桌面 GLSL 适配的着色器生成，包含镜像反射。图中不含操作界面、雨线和透明灯晕，噪声采样和阴影分辨率与浏览器有差异。

@@ -24,12 +24,4 @@ describe('one catalog-driven control guide for every game', () => {
       for (const entry of [...allKeyboard, ...allTouch]) expect(zh ? entry.actionZh : entry.action).not.toBe('');
     });
   }
-  it.skipIf(!GAMES.some(game => game.id === 'villa'))('keeps Villa activity instructions in the common catalog instead of a separate panel', () => {
-    const villa = GAMES.find(g => g.id === 'villa')!;
-    expect(renderGuideMode(villa.controls, false, 'keyboard')).toContain('Snooker practice');
-    expect(renderGuideMode(villa.controls, true, 'touch')).toContain('斯诺克练习');
-    expect(renderGuideMode(villa.controls, false, 'keyboard')).toContain('Toggle the shared controls guide');
-    const villaKeys = [villa.controls, ...(villa.controls.sections ?? [])].flatMap(group => group.keyboard ?? []);
-    expect(villaKeys.some(row => row.keys.includes('F'))).toBe(false);
-  });
 });

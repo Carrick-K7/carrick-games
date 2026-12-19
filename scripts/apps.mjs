@@ -69,7 +69,7 @@ async function serve(app, dev) {
     const config = viteOptions(app, app.prefix);
     const server = await vite.createServer({ ...config, server: { ...config.server, ...http } });
     await server.listen();
-    server.printUrls();
+    console.log(`Developing http://${host}:${port}${app.prefix}`);
     return;
   }
   // Preview raw static ESM in development. Production tests only see the selected app(s).

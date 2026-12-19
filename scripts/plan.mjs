@@ -17,17 +17,11 @@ export const graph = () => ({
 
 export function pathsForApps(paths, components) {
   // Legacy projects remain at their historical paths, outside the active workspaces.
-  return paths
-    .filter(
-      (path) =>
-        !path.startsWith('apps/shell/') &&
-        (!path.startsWith('games/') || components.some((app) => path.startsWith(app.dir + '/'))),
-    )
-    .map((path) =>
-      path === 'games/reality/DATA.md'
-        ? 'games/reality/public/DATA.md'
-        : path.replace(/^(games\/(?:fps|reality))\/dist\//, '$1/public/'),
-    );
+  return paths.filter(
+    (path) =>
+      !path.startsWith('apps/shell/') &&
+      (!path.startsWith('games/') || components.some((app) => path.startsWith(app.dir + '/'))),
+  );
 }
 
 function compareInputs(base, records, working) {
