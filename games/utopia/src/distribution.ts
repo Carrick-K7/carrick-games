@@ -98,7 +98,8 @@ export class Distribution {
       return
     if (p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63) return
     const drop = hub(p.goal)
-    if (dist(p, drop) < 30 || drop.rotary || drop.fillet || !drop.drives.length) return
+    // Both ends must use world coordinates, including on the rotated north grid.
+    if (dist(p, drop.center) < 30 || drop.rotary || drop.fillet || !drop.drives.length) return
     let nearest = 8,
       start: Node | undefined
     for (const n of nodes) {
@@ -123,7 +124,7 @@ export class Distribution {
       if (!stop) continue
       for (const c of free) {
         const d = dist(c.to.center, stop.pickup.center) + dist(c, c.to.center)
-        if (d < best) {
+        if (d < best && (customer || w.hasDirectCabRoute(c, stop.pickup, stop.drop))) {
           best = d
           booking = { p, c, ...stop }
         }

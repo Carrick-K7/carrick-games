@@ -72,8 +72,11 @@ export class Breakfast {
      this.place(c,false)
    }
  }
+ private breakfastTime(m:number){
+   return m>=this.morningAt&&m<578
+ }
  schedule(p:Person,m:number,s:ReturnType<typeof routine>){
-   if(!this.shop||p!==this.guest||p.skip===this.shop||m<this.morningAt||m>=578)return s
+   if(!this.shop||p!==this.guest||p.skip===this.shop||!this.breakfastTime(m))return s
    return {...s,time:this.morningAt,place:this.shop,previous:p.home,purpose:'去海风咖啡吃早餐',at:'窗边早餐',next:'09:38 · '+(p.job||'回到日程')}
  }
  place(c:Car,back:boolean){
@@ -98,7 +101,8 @@ export class Breakfast {
     item.cold--;item.served++;this.sold++;this.receipt=item.id;this.lastPaid=p?.id??-2;this.lastSale=w.minutes
     this.cook=5.8
     if(p){p.bought='海风三明治';this.eaters.add(p.id)}
-    if(p&&p===this.guest)this.guestPaid=true
+    // A return visit later in the day still consumes stock, but cannot fulfill breakfast.
+    if(p&&p===this.guest&&this.breakfastTime(w.minutes))this.guestPaid=true
     return true
  }
  order(w:Simulation){
@@ -166,7 +170,7 @@ export class Breakfast {
      const near=path.span-this.distance
      const bridge=!back&&near<=13
      if(bridge&&w.occupied.get(89)!==c.id){
-        if(w.occupied.has(89)||w.cars.some(b=>b!==c&&dist(b,nodes[89].center)<10)){c.speed=0;c.action='路口让行';return true}
+        if(w.junctionBusy(89)||w.cars.some(b=>b!==c&&dist(b,nodes[89].center)<10)){c.speed=0;c.action='路口让行';return true}
         w.occupied.set(89,c.id)
      }
      if(back&&this.distance>13&&w.occupied.get(89)===c.id)w.occupied.delete(89)
@@ -198,7 +202,7 @@ export class Breakfast {
          this.phase='unload';this.elapsed=0;c.speed=0;c.action='靠边卸货';return true
       }
       if(this.phase==='return'&&c.from.id===88&&c.to.id===89&&c.run>=between(c.from,c.to).span-margin(c.to)-.65){
-          if(w.occupied.has(89)){c.speed=0;return true}
+          if(w.junctionBusy(89)){c.speed=0;c.action='路口让行';return true}
           w.occupied.set(89,c.id);this.phase='dock';this.distance=0;this.elapsed=0
           return true
       }

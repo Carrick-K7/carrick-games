@@ -167,7 +167,7 @@ for (const k of nodes)
     for (const b of nodes)
       routes[a.id][b.id] = Math.min(routes[a.id][b.id], routes[a.id][k.id] + routes[k.id][b.id])
 const opposite = (n: Node) => nodes.find((v) => through(n, v))!
-export const incoming = (c: Car) => (isSlip(c.from, c.to) ? opposite(c.to) : c.from)
+export const incoming = (c: Pick<Car, 'from' | 'to'>) => (isSlip(c.from, c.to) ? opposite(c.to) : c.from)
 const direction = (a: Node, b: Node) => (isSlip(a, b) ? opposite(a) : b)
 export function choices(c: Car) {
   const a = incoming(c),
@@ -200,7 +200,7 @@ const shuttleNodes = [
   [69, 14],
 ].map(([x, z]) => nodes.find((n) => n.x === x && n.z === z)!)
 const stopLabel = (n: Node) => (n === shuttleNodes[5] ? '湾区空港 · 航站楼' : '白沙路 · 海滨换乘站')
-function route(c: Car) {
+function route(c: Pick<Car, 'from' | 'to' | 'goal' | 'shuttle'>) {
   if (c.shuttle) {
     const i = shuttleNodes.indexOf(c.to)
     const next = shuttleNodes[(i + 1) % shuttleNodes.length]
@@ -317,6 +317,21 @@ export class Simulation {
   breakfast = new Breakfast()
   supply = new Supply()
   fleet = new Distribution()
+  // A nearby cab may be facing the wrong way. Follow its actual turn rules
+  // through pickup and drop-off without moving it or changing the passenger.
+  hasDirectCabRoute(c: Pick<Car, 'from' | 'to'>, pickup: Node, drop: Node) {
+    const leg = { from: c.from, to: c.to, goal: pickup }
+    for (const goal of [pickup, drop]) {
+      leg.goal = goal
+      while (leg.to !== goal) {
+        const next = route(leg)
+        if (routes[next.id][goal.id] >= routes[leg.to.id][goal.id]) return false
+        leg.from = leg.to
+        leg.to = next
+      }
+    }
+    return true
+  }
   hail(p?: Person) {
     return this.fleet.hail(this, route, p)
   }
@@ -1184,6 +1199,9 @@ export class Simulation {
       if (path) add(-c.to.id - 1, c)
     }
   }
+  junctionBusy(id: number) {
+    return this.occupied.has(id) || this.crossing.has(id)
+  }
   private hasExit(c: Car) {
     const out = this.lanes.get(
       c.to.id * 1024 + (through(c.to, c.next) || isSlip(c.to, c.next) ? 999 : c.next.id),
@@ -1355,8 +1373,7 @@ export class Simulation {
       const permitted = green(c.to, this.t, eastWest(c.to, before))
       let free =
         permitted &&
-        !this.occupied.has(c.to.id) &&
-        !this.crossing.has(c.to.id) &&
+        !this.junctionBusy(c.to.id) &&
         (lead < 0 || lead === c.id) &&
         (last - c.run >= 8 || this.hasExit(c))
       if (this.walker && !(through(c.from, c.to) && c.y > 2)) {

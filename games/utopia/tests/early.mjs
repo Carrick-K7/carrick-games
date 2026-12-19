@@ -8,6 +8,7 @@ const mode=Number(process.argv[2]??1)
 const w=new Simulation(sample(),Math.min(250,dispatchTimes[mode]-8),0),c=w.cars[16],b=w.breakfast,p=b.guest
 b.mode=mode;w.supply.setWeather(w,Number(process.argv[3]??0))
 let last='',min=999,hit,travel=0,link=false
+let breakfastSale, laterSale, sales=0
 const checked=new Set()
 function checkSave(label){
  if(checked.has(label))return
@@ -32,6 +33,15 @@ function checkSave(label){
 for(let i=0;i<18500;i++){
  const x=c.x,z=c.z
  w.step(.075)
+ if(w.occupied.get(89)===c.id)assert(!w.crossing.has(89),'the delivery truck must yield on both bridge approaches')
+ if(b.sold>sales){
+   sales=b.sold
+   if(b.lastPaid===p.id){
+     if(b.lastSale>=b.morningAt&&b.lastSale<578)breakfastSale=b.lastSale
+     else laterSale=b.lastSale
+   }
+ }
+ assert.equal(b.guestPaid,breakfastSale!==undefined)
  const speed=dist({x,z},c); if(speed>.85)console.log("jump",speed,x,z,c.x,c.z)
  travel+=speed
  const key=[b.phase,b.cold,c.to.id,p.action].join(' ')
@@ -57,4 +67,9 @@ if(!w.weather&&mode===0){
  assert.equal(b.guestPaid,true)
  assert.deepEqual([...checked],['bridge','corner','unload','meal','return'])
 }
-if(!w.weather&&mode===2)assert(!b.guestPaid&&b.shortage>0)
+if(!w.weather&&mode===2){
+ assert(!b.guestPaid&&b.shortage>0)
+ assert(b.batch[0].arrive>=578)
+ if(laterSale!==undefined)assert(laterSale>=b.batch[0].arrive&&b.batch[0].served>0)
+}
+console.log('Regular customer', {breakfastSale,laterSale})
