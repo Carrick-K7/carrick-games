@@ -1,5 +1,5 @@
-import {media} from './resources.js?v=2.10.2'
-import {galleryItems} from './world.js?v=2.10.2'
+import {media} from './resources.js?v=2.10.3'
+import {galleryItems} from './world.js?v=2.10.3'
 const cache=new Map(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
@@ -79,6 +79,12 @@ async function download(file,signal,progress,priority='auto'){
   return buffer
  }finally{awaitingFirstByte.delete(progress)}
 }
+// Web Audio takes ownership of the buffer. Reuse the download, but give
+// each decoder its own buffer, even after a previous one has been detached.
+export function loadBank(file,priority){
+ return once('audio:'+file,(signal,progress)=>download(file,signal,progress,priority),45000)
+  .then(blob=>blob.arrayBuffer())
+}
 // A foreground match can join a background preload in the middle of a retry.
 const retrying=new Set(),observers=new Set()
 function retryState(file,active){
@@ -91,13 +97,13 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.10.2').catch(cause=>{
+   import('./collection.js?v=2.10.3').catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true})
    })
   ])
   const set=await decodeModels(buffer)
   if(!signal.aborted){
-   if(k.startsWith('field-')){
+   if(k==='field-units'||k==='field-gear'){
     // Reuse the original medium meshes for nearby actors until their full
     // models arrive. Never downgrade an armory or a previously loaded match.
     for(const [key,value] of Object.entries(set)){
@@ -184,7 +190,10 @@ export async function prepare(which,ids=[],progress=()=>{}){
  const maps=which==='rack'?ids.map(propAtlas).filter(Boolean):['ak47','mosin']
  const files=new Set()
  const required=k=>{files.add(k+'.bin');return mesh(k,true)}
- const jobs={},kit=required('kit')
+ // The two kit archives decode to exactly the same geometry. Share any
+ // existing load across the armory and battlefield in either direction.
+ const packed=!cache.has('mesh:kit')&&(which==='field'||cache.has('mesh:field-kit'))
+ const jobs={},kit=packed?required('field-kit').catch(()=>required('kit')):required('kit')
  if(which==='field'){
   jobs['武器']=kit
   jobs['动作与配件']=required('field-gear')
@@ -213,7 +222,7 @@ export async function prepare(which,ids=[],progress=()=>{}){
  observers.delete(report)
  if(failed>=0){
   const error=results[failed].reason
-  // Both routes share kit.bin. Retrying the full set cannot repair that file.
+  // The kit has already tried the original archive by this point.
   if(which!=='field'||Object.values(jobs)[failed]===kit)throw error
   console.warn('Falling back to original field assets',error)
   return prepare('play',ids,progress)

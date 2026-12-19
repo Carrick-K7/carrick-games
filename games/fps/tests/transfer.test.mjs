@@ -3,7 +3,8 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.2'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.3'
+import {AudioEngine} from '../dist/sound.js?v=2.10.3'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
 // Advance a deterministic clock instead of waiting out real network stalls.
@@ -17,7 +18,7 @@ try{
   const type=file.endsWith('.bin')?'application/octet-stream':file.endsWith('.jpg')?'image/jpeg':'image/webp'
   requests.push({file,priority})
   signals.set(file,signal)
-  const slow=streaming&&(file.endsWith('.bin')||file==='art/airframe.webp')
+  const slow=streaming&&(file.endsWith('.bin')||file.endsWith('.mp3')||file==='art/airframe.webp')
   const body=slow?new ReadableStream({start(controller){
    streams.set(file,{controller,data})
    signal.addEventListener('abort',()=>controller.error(signal.reason),{once:true})
@@ -98,9 +99,35 @@ try{
  assert.equal(await once('stall',()=>1),1)
  assert.equal(await once('trickle',()=>2),2)
 
+ // Healthy audio downloads can run longer than the former 75s deadline.
+ // Decoding takes ownership of the buffer and must not break the cache.
+ const audio=new AudioEngine({},true).preload()
+ await drain()
+ const bank='art/field-bank.mp3'
+ const cue=streams.get(bank)
+ for(let i=0;i<4;i++){
+  mock.timers.tick(30000)
+  assert.equal(signals.get(bank).aborted,false)
+  cue.controller.enqueue(cue.data.subarray(Math.floor(i*cue.data.length/4),Math.floor((i+1)*cue.data.length/4)))
+  await drain()
+ }
+ cue.controller.close()
+ const bytes=await audio
+ assert.equal(bytes.byteLength,cue.data.length)
+ structuredClone(bytes,{transfer:[bytes]})
+ const secondBank=await new AudioEngine({},true).preload()
+ assert(Buffer.from(secondBank).equals(cue.data))
+ assert.equal(requests.filter(r=>r.file===bank).length,1)
+ const offline=new AudioEngine({})
+ const silent=offline.preload()
+ await drain()
+ mock.timers.tick(46000)
+ assert.equal(await silent,null)
+ assert.equal(signals.get('art/harbor.mp3').aborted,true)
+
  // A fresh page starts a preload, then a match joins while kit.bin retries.
  // A 503, a broken stream and a stalled transfer all recover in the same launch.
- const {prepare:load}=await import('../dist/preparation.js?v=2.10.2#retry')
+ const {prepare:load}=await import('../dist/preparation.js?v=2.10.3#retry')
  const attempts=new Map(),events=[]
  globalThis.fetch=async(path,options)=>{
   const file=path.split('?')[0],n=(attempts.get(file)||0)+1
@@ -135,7 +162,7 @@ try{
 
  // Missing models fail immediately. Temporary failures get two retries, and a
  // later manual launch reuses all the other assets, including the rack close-up.
- const {prepare:rack}=await import('../dist/preparation.js?v=2.10.2#rack')
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.10.3#rack')
  attempts.clear()
  let status=404
  globalThis.fetch=async(path,options)=>{

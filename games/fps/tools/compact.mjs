@@ -19,8 +19,22 @@ function header(meta){
  text.copy(result,4)
  return result
 }
+// Keep every bit of the selected meshes. Adjacent positions, colours and
+// indices tend to be close, so gzip their byte-wise differences in planes.
+function planes(blocks,stride){
+ const src=Buffer.concat(blocks),out=Buffer.alloc(src.length)
+ let offset=0
+ for(let b=0;b<stride;b++){
+  let previous=0
+  for(let i=b;i<src.length;i+=stride){
+   out[offset++]=src[i]-previous
+   previous=src[i]
+  }
+ }
+ return out
+}
 function geometry(file,archives,accept){
- const rows=[],blocks=[]
+ const rows=[],points=[],faces=[],bounds=[]
  for(const name of archives){
   const src=gunzipSync(readFileSync(art+name+'.bin'))
   let offset=4+src.readUInt32LE()
@@ -29,18 +43,25 @@ function geometry(file,archives,accept){
    const end=offset+vertices*16+(indices+chunks)*4
    if(accept(model)){
     rows.push(row)
-    blocks.push(src.subarray(offset,end))
+    const start=offset+vertices*16
+    points.push(src.subarray(offset,start))
+    faces.push(src.subarray(start,start+indices*4))
+    bounds.push(src.subarray(start+indices*4,end))
    }
    offset=end
   }
   assert.equal(src.length,offset)
  }
- save(file+'.bin',gzipSync(Buffer.concat([header(rows),...blocks]),{level:9}))
+ const meta=header(rows)
+ meta[3]|=128 // High bit of header size marks the planar layout.
+ save(file+'.bin',gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),...bounds]),{level:9}))
 }
+geometry('field-kit',['kit'],()=>true)
 geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2'))
 geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
 
 const ffmpeg=(args,input)=>execFileSync('ffmpeg',['-loglevel','error','-nostdin','-threads','1',...args],{maxBuffer:32<<20,input})
+save('lobby.webp',ffmpeg(['-i',art+'carrick-fps.webp','-vf','scale=896:-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality','67','-f','image2pipe','pipe:1']))
 // Keep the entire sheet. The renderer still extracts the individual facade tiles.
 const images=[],table=[]
 for(const key of ['sky','ground','plate','graphite','cement','ripstop','oxide','hide','alloy','grain','patina',

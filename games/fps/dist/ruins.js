@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js'
-import {texture} from './geo.js?v=2.10.2'
-import {deckAt} from './layout.js?v=2.10.2'
-import {dist} from './world.js?v=2.10.2'
+import {texture} from './geo.js?v=2.10.3'
+import {deckAt} from './layout.js?v=2.10.3'
+import {dist} from './world.js?v=2.10.3'
 // Only the freight landing scatters loose rubble. Fixed cover stays intact.
 // Their trajectories depend on event time so even missed frames end in the same pose.
 const obj=new T.Object3D()

@@ -1,24 +1,24 @@
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.10.2'
-import {deploy} from './spawn.js?v=2.10.2'
-import {Inspection} from './inspection.js?v=2.10.2'
-import {rememberFall,updateFallen} from './fallen.js?v=2.10.2'
-import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.10.2'
-import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.10.2'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.10.2'
-import {firstContact} from './body.js?v=2.10.2'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.10.2'
-import {spanAt,overhang} from './elevation.js?v=2.10.2'
-import {cast,advanceHands,advanceProp,loadPlan,extract} from './handling.js?v=2.10.2'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.10.2'
-import {planControl} from './control.js?v=2.10.2'
-import {interiorRoof,galleries} from './gallery.js?v=2.10.2'
-import {roofs,stairCeiling} from './roofs.js?v=2.10.2'
-import {deckAt} from './layout.js?v=2.10.2'
-import {advanceGait} from './motion.js?v=2.10.2';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,clamp,cycleCues,surfaceOf} from './world.js?v=2.10.2';
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.10.3'
+import {deploy} from './spawn.js?v=2.10.3'
+import {Inspection} from './inspection.js?v=2.10.3'
+import {rememberFall,updateFallen} from './fallen.js?v=2.10.3'
+import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.10.3'
+import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.10.3'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.10.3'
+import {firstContact} from './body.js?v=2.10.3'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.10.3'
+import {spanAt,overhang} from './elevation.js?v=2.10.3'
+import {cast,advanceHands,advanceProp,loadPlan,extract} from './handling.js?v=2.10.3'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.10.3'
+import {planControl} from './control.js?v=2.10.3'
+import {interiorRoof,galleries} from './gallery.js?v=2.10.3'
+import {roofs,stairCeiling} from './roofs.js?v=2.10.3'
+import {deckAt} from './layout.js?v=2.10.3'
+import {advanceGait} from './motion.js?v=2.10.3';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,clamp,cycleCues,surfaceOf} from './world.js?v=2.10.3';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.10.2'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.10.3'
 export const redeployTime=5
 
 export class Round{

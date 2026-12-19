@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.10.2'
-import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.10.2'
-import {cues} from '../dist/cues.js?v=2.10.2'
+import {Round} from '../dist/sim.js?v=2.10.3'
+import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.10.3'
+import {cues} from '../dist/cues.js?v=2.10.3'
 const dt=1/60,run={ShiftLeft:true,KeyW:true}
 const tick=(r,count,k={})=>{for(let i=0;i<count;i++)r.update(dt,{...k})}
 const make=()=>{

@@ -1,6 +1,6 @@
 // Shared linear blend skinning for WebGL, the CPU renderer and the model exporter.
 import * as T from './vendor/three.module.js'
-import {bind,boneNames,hierarchy} from './motion.js?v=2.10.2'
+import {bind,boneNames,hierarchy} from './motion.js?v=2.10.3'
 const V=(...a)=>new T.Vector3(...a),M=()=>new T.Matrix4(),ids=Object.fromEntries(boneNames.map((k,i)=>[k,i]))
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
 const templates=new WeakMap()

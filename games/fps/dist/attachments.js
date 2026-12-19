@@ -1,7 +1,7 @@
 // A serializable choice per gun. Each bit identifies a socket, never a
 // particular inventory slot. Model names refer to our own display meshes.
-import {kits} from './world.js?v=2.10.2'
-import {galleryItems} from './loadout.js?v=2.10.2'
+import {kits} from './world.js?v=2.10.3'
+import {galleryItems} from './loadout.js?v=2.10.3'
 const parts={
  compact:['SLx 3×','Primary Arms SLx 3× 微型棱镜','3× 马蹄形分划 · 开镜速度 −2%'],
  enclosed:['509T','Holosun HE509T-GR X2 封闭式绿点镜','1× 绿色环点 · 开镜速度 +18%'],

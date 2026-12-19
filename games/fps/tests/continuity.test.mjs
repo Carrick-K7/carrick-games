@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {chart} from '../dist/hud.js?v=2.10.2'
-import {Round} from '../dist/sim.js?v=2.10.2'
-import {firstContact} from '../dist/body.js?v=2.10.2'
-import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.10.2'
-import {cues} from '../dist/cues.js?v=2.10.2'
-import {stations} from '../dist/matches.js?v=2.10.2'
-import {longarms,secondaries} from '../dist/loadout.js?v=2.10.2'
+import {chart} from '../dist/hud.js?v=2.10.3'
+import {Round} from '../dist/sim.js?v=2.10.3'
+import {firstContact} from '../dist/body.js?v=2.10.3'
+import {footstepAudibility,stepSurface,createFootstepState,planFootsteps} from '../dist/footsteps.js?v=2.10.3'
+import {cues} from '../dist/cues.js?v=2.10.3'
+import {stations} from '../dist/matches.js?v=2.10.3'
+import {longarms,secondaries} from '../dist/loadout.js?v=2.10.3'
 const labels=(format,full=true,station=null,p={x:0,z:0})=>{
  const printed=[]
  const c=new Proxy({fillText:(s,x,y)=>printed.push({s,x,y})},{get:(a,k)=>a[k]??(()=>{})})
