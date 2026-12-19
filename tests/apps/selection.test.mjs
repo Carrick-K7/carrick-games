@@ -83,6 +83,19 @@ test('scoped locks and uncertain dependency inputs cannot be confused', () => {
   next.packages['node_modules/vite'].version = '300.0.0';
   assert(classifyLockChanges(lock, next, records).global);
 });
+test('the initial integration gate survives a docs push and a partially completed migration', () => {
+  const docs = { paths: ['README.md'] };
+  for (const seed of [ids, ['portal', 'utopia'], ['portal']]) {
+    const pending = Object.fromEntries(ids.map((id) => [id, { paths: [], initial: seed.includes(id) }]));
+    const plan = selectApps(records, docs, pending);
+    assert.equal(plan.full, true);
+    assert.deepEqual(plan.targets.map((t) => t.id), ids);
+    assert.deepEqual(plan.targets.filter((t) => t.runtime).map((t) => t.id), seed);
+    assert.ok(plan.targets.every((t) => !t.error && t.reasons.includes('initial:integration')));
+  }
+  assert.deepEqual(selectApps(records, docs, {}), { targets: [], full: false });
+});
+
 test('a docs push retries pending runtime independently and forgets past tests', () => {
   const plan = selectApps(
     records,

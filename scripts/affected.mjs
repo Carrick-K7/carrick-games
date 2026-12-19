@@ -350,7 +350,7 @@ export function classifyProfileDiff(diff) {
 /**
  * selectAffected({components, libraries=[], pendingPathsById={}, triggerPaths=[],
  *   lockChangesById={}, triggerLockChanges=null, manifestChangesById={},
- *   triggerManifestChanges=null, unknownBaseIds=[], bootstrap=false, mode='main', triggerProfileIds=null})
+ *   triggerManifestChanges=null, unknownBaseIds=[], initialIds=[], bootstrap=false, mode='main', triggerProfileIds=null})
  * -> {targets:[{id, runtime, test, publish, full, error?, reasons:string[]}], full}
  *
  * Main: inspect EACH component's own handledRevision..HEAD paths for runtime only;
@@ -372,7 +372,7 @@ export function selectAffected({
   components, libraries = [], pendingPathsById = {}, triggerPaths = [],
   lockChangesById = {}, triggerLockChanges = null, unknownBaseIds = [],
   manifestChangesById = {}, triggerManifestChanges = null,
-  bootstrap = false, mode = 'main', triggerProfileIds = null,
+  initialIds = [], bootstrap = false, mode = 'main', triggerProfileIds = null,
 }) {
   if (!['main', 'pr'].includes(mode)) throw new TypeError(`Unknown selection mode: ${mode}`);
   if (!object(pendingPathsById) || !object(lockChangesById) || !object(manifestChangesById) || !Array.isArray(unknownBaseIds)) throw new TypeError('Invalid baseline inputs');
@@ -401,6 +401,13 @@ export function selectAffected({
   }
   for (const [id, target] of trigger.targets) merge(id, target, 'trigger', mode === 'pr' && target.runtime);
   if (mode === 'main') {
+    // A retry after partial activation still needs the integration gate. Do not
+    // re-publish already handled targets unless their own runtime has changed.
+    if (initialIds.length) verifyAll('initial:integration');
+    for (const id of initialIds) {
+      if (!index.byId.get(id)?.component) throw new TypeError(`Unknown initial component: ${id}`);
+      addImpact(targets, id, true, 'initial:publication');
+    }
     for (const { id } of components) {
       const pending = pathImpact(own(pendingPathsById, id) ? pendingPathsById[id] : [], index,
         own(lockChangesById, id) ? lockChangesById[id] : null, true,

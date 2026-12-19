@@ -66,6 +66,7 @@ export function selectApps(records, trigger, pending, state = {}) {
     pendingPathsById: by('paths'),
     lockChangesById: by('lock'),
     manifestChangesById: by('manifest'),
+    initialIds: Object.keys(pending ?? {}).filter((id) => pending[id].initial === true),
     unknownBaseIds: Object.keys(pending ?? {}).filter((id) => pending[id].blocked),
   });
   const targets = selection.targets.map(({ id, runtime, reasons, error }) => {
@@ -131,7 +132,7 @@ export function createAppPlan({ base, snapshot, working = false }) {
         prior.handledVersion === null &&
         !prior.active
       ) {
-        pending[app.id] = { paths: [app.dir + '/package.json'] };
+        pending[app.id] = { paths: [], initial: true };
         continue;
       }
       try {
