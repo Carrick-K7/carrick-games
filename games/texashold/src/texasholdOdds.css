@@ -1,0 +1,139 @@
+[data-texashold-odds], [data-texashold-analysis] {
+  --paper:#fffefa; --ink:#202b28; --soft:#53605b; --line:#dbe2dc; --box:#edf3ee;
+  --win:#0d7059; --tie:#96641f; --loss:#7f8b91; --rule:#c4d8cf;
+  box-sizing:border-box; font:450 15px/1.45 var(--table-type); font-variant-numeric:tabular-nums;
+  text-align:left; color:var(--ink); touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+[data-texashold-odds][data-dark], [data-texashold-analysis][data-dark] {
+  --paper:#151d1f; --ink:#f9f7ef; --soft:#b0bebb; --line:#34403f; --box:#202f2e;
+  --win:#94dec4; --tie:#eed2a2; --loss:#6c7c85; --rule:#365049;
+}
+[data-texashold-odds] {
+  position:absolute; z-index:2; display:flex; align-items:center; justify-content:center; gap:7px;
+  padding:0; height:44px; border:1px solid var(--rule); border-radius:11px;
+  cursor:pointer; white-space:nowrap; background:var(--box); font-size:14px;
+}
+[data-texashold-odds][hidden] {display:none}
+[data-texashold-odds] b {font-size:16px; font-weight:670; color:var(--win)}
+[data-texashold-odds] i {
+  width:16px; height:16px; border-radius:50%; background:conic-gradient(var(--win) var(--angle),var(--rule) 0);
+  mask:radial-gradient(transparent 42%,#000 46%);
+}
+[data-texashold-odds] svg {color:var(--soft); margin:0 -3px 0 -4px}
+[data-texashold-odds][data-tight] {font-size:13px; gap:5px}
+[data-texashold-odds][data-tight] b {font-size:14px}
+[data-texashold-odds][data-tight] i {display:none}
+[data-texashold-odds]:enabled:hover {border-color:var(--win)}
+[data-texashold-odds]:disabled {cursor:default; opacity:.75}
+@media (max-width:799px), (max-height:549px), (orientation:portrait) {
+  [data-texashold-odds] {background:transparent; border:0}
+  [data-texashold-odds]::before {
+    content:''; position:absolute; z-index:-1; inset:4px 0; background:var(--box);
+    border:1px solid var(--rule); border-radius:9px;
+  }
+  [data-texashold-odds]:enabled:hover::before {border-color:var(--win)}
+}
+[data-texashold-odds]:focus-visible, [data-texashold-analysis] :focus-visible {outline:2px solid var(--win); outline-offset:-2px}
+
+[data-texashold-analysis] {
+  --pad:28px;
+  position:fixed; inset:0; margin:auto; padding:0; max-width:none;
+  width:min(564px,100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  background:var(--paper); border:1px solid var(--line); border-radius:20px;
+  overflow:hidden; box-shadow:0 24px 80px #0004; overscroll-behavior:contain;
+}
+[data-texashold-analysis][open] {display:flex; flex-direction:column}
+[data-texashold-analysis]::backdrop {background:#050a0ba6; backdrop-filter:blur(8px)}
+[data-texashold-analysis] * {box-sizing:border-box}
+[data-texashold-analysis] b {font-weight:620}
+[data-texashold-analysis] small, [data-texashold-analysis] p {font:430 13px/1.6 var(--table-type); color:var(--soft); margin:0}
+[data-texashold-analysis] header {
+  display:flex; align-items:center; gap:10px; flex:none; padding:15px calc(var(--pad) - 10px) 10px var(--pad);
+}
+[data-texashold-analysis] h2 {font:665 26px/1.3 var(--display-type); margin:0 auto 0 0; white-space:nowrap}
+[data-texashold-analysis] header small {text-align:right; line-height:1.45}
+[data-texashold-analysis] h2:lang(zh) {letter-spacing:.08em}
+[data-texashold-analysis] header button {
+  display:grid; place-items:center; flex:none; width:44px; height:44px; cursor:pointer; border-radius:50%;
+  background:transparent; border:0; color:var(--soft); padding:0;
+}
+[data-texashold-analysis] header button:hover {background:var(--box); color:var(--ink)}
+[data-texashold-analysis] .odds-content {
+  overflow:auto; touch-action:pan-y; overscroll-behavior:contain; padding:2px var(--pad) 22px;
+}
+[data-texashold-analysis] .holding {display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px}
+[data-texashold-analysis] .holding > span {color:var(--soft); font-size:14px}
+[data-texashold-analysis] .mini-cards {display:flex; gap:4px; flex-wrap:wrap}
+[data-texashold-analysis] .mini-cards span {
+  display:flex; align-items:center; justify-content:center; gap:1px; min-width:32px;
+  height:32px; border-radius:5px; padding:0 3px; background:#fffef9;
+  box-shadow:0 0 0 1px #24333129; font:710 15px/1 var(--table-type);
+}
+[data-texashold-analysis] .mini-cards i {font:normal 14px/1 var(--table-type)}
+[data-texashold-analysis] .outcomes {display:grid; grid-template-columns:repeat(3,1fr); margin:20px 0 9px}
+[data-texashold-analysis] .outcomes span {font-size:14px; color:var(--soft)}
+[data-texashold-analysis] .outcomes span::before {
+  content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--key); margin:0 7px 1px 0;
+}
+[data-texashold-analysis] .outcomes strong {display:block; font:665 32px/1.3 var(--display-type)}
+[data-texashold-analysis] .outcomes > div:first-child strong {color:var(--win)}
+[data-texashold-analysis] .split {height:8px; border-radius:4px; overflow:hidden; display:flex}
+[data-texashold-analysis] .equity {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 9px;
+  padding:14px 0 16px; border-bottom:1px solid var(--line);
+}
+[data-texashold-analysis] .equity b {color:var(--tie); font-size:17px}
+[data-texashold-analysis] details {border-bottom:1px solid var(--line)}
+[data-texashold-analysis] summary, [data-texashold-analysis] .draw-row > div:first-child {
+  display:flex; gap:10px; align-items:center; font-weight:525;
+}
+[data-texashold-analysis] summary {min-height:50px; list-style:none; cursor:pointer}
+[data-texashold-analysis] summary::-webkit-details-marker {display:none}
+[data-texashold-analysis] summary::after {
+  content:''; width:7px; height:7px; border:solid var(--soft); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 4px 4px;
+}
+[data-texashold-analysis] details[open] summary::after {transform:rotate(225deg); margin-block:4px 0}
+[data-texashold-analysis] details b {margin-left:auto; color:var(--win)}
+[data-texashold-analysis] .draw-row {margin:13px 0 16px; font-size:14px}
+[data-texashold-analysis] .draw-row .mini-cards {margin-top:6px}
+[data-texashold-analysis] .draw-row .mini-cards span {min-width:29px; height:26px; font-size:14px}
+[data-texashold-analysis] h3 {display:flex; align-items:center; justify-content:space-between; margin:16px 0 9px; font-size:15px; font-weight:550}
+[data-texashold-analysis] .hand-row {display:flex; align-items:center; gap:12px; min-height:28px; font-size:14px}
+[data-texashold-analysis] .hand-row > span {width:112px}
+[data-texashold-analysis] .hand-row:lang(zh) > span {width:58px}
+[data-texashold-analysis] .hand-row b {text-align:right; min-width:55px; font-weight:555}
+[data-texashold-analysis] .track {height:6px; flex:1; background:var(--line); border-radius:4px}
+[data-texashold-analysis] .track span {display:block; height:100%; min-width:1px; background:var(--win); border-radius:4px}
+[data-texashold-analysis] footer {margin-top:16px; padding-top:14px; border-top:1px solid var(--line); font-size:13px}
+[data-texashold-analysis] [data-odds-history] {margin-top:14px; border-top:1px solid var(--line)}
+[data-texashold-analysis] .streets {display:flex; gap:4px}
+[data-texashold-analysis] .streets > div {flex:1}
+[data-texashold-analysis] .streets b {display:block; font-size:16px}
+[data-texashold-analysis] .streets > div:last-child b {color:var(--win)}
+@media (max-width:535px), (max-height:650px) {
+  [data-texashold-analysis] {--pad:16px; font-size:14px; border-radius:16px}
+  [data-texashold-analysis] header {padding-block:6px; gap:5px}
+  [data-texashold-analysis] h2 {font-size:21px}
+  [data-texashold-analysis] h3 {font-size:14px}
+  [data-texashold-analysis] .outcomes {margin-top:14px}
+  [data-texashold-analysis] .outcomes strong {font-size:clamp(20px,6.3vw,28px)}
+  [data-texashold-analysis] .odds-content {padding-bottom:16px}
+  [data-texashold-analysis] .hand-row {gap:6px}
+  [data-texashold-analysis] .equity {padding-block:10px}
+  [data-texashold-analysis] .equity small {flex-basis:100%}
+  [data-texashold-analysis] .holding {gap:8px 10px}
+  [data-texashold-analysis] .holding .mini-cards span {min-width:29px; height:29px; font-size:14px}
+}
+@media (max-width:370px) {
+  [data-texashold-analysis] {--pad:12px}
+  [data-texashold-analysis] .mini-cards {gap:3px}
+  [data-texashold-analysis] .hand-row > span {width:98px; font-size:13px}
+  [data-texashold-analysis] .outcomes strong {font-size:19px}
+  [data-texashold-analysis] summary {gap:6px}
+  [data-texashold-analysis] h3 {flex-wrap:wrap; gap:4px}
+  [data-texashold-analysis] header small {font-size:12px}
+  [data-texashold-analysis] h2 {font-size:18px}
+  [data-texashold-analysis] .streets b {font-size:13px}
+}

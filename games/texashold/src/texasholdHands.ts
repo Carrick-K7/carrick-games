@@ -8,7 +8,7 @@ export interface PokerHandValue {
   bestFive: PokerCard[];
 }
 
-const LABELS = [
+export const HAND_LABELS = [
   ['High Card', '高牌'], ['Pair', '一对'], ['Two Pair', '两对'],
   ['Three of a Kind', '三条'], ['Straight', '顺子'], ['Flush', '同花'],
   ['Full House', '葫芦'], ['Four of a Kind', '四条'], ['Straight Flush', '同花顺'],
@@ -59,7 +59,7 @@ export function evaluateBestHand(cards: readonly PokerCard[]): PokerHandValue {
   const straightCards = (high: number, pool: readonly PokerCard[]) =>
     [0, 1, 2, 3, 4].map((offset) => pool.find((card) => card.rank === (high - offset === 1 ? 14 : high - offset))!);
   const value = (category: number, tiebreakers: number[], bestFive: PokerCard[]): PokerHandValue => ({
-    category, tiebreakers, label: LABELS[category][0], labelZh: LABELS[category][1], bestFive,
+    category, tiebreakers, label: HAND_LABELS[category][0], labelZh: HAND_LABELS[category][1], bestFive,
   });
 
   if (flush) {

@@ -17,6 +17,7 @@ import { PokerMotion } from './texasholdMotion.js';
 import { AI_PERSONAS, chooseAiDecision, type AiPersona } from './texasholdAi.js';
 import { loadTable, saveTable, type TableSettings } from './texasholdTable.js';
 import { PokerTablePicker } from './texasholdPicker.js';
+import { PokerOddsView } from './texasholdOddsView.js';
 import { PokerAudio } from './texasholdAudio.js';
 import {
   chipText,
@@ -90,6 +91,7 @@ interface SeatLayout {
 export class TexasHoldGame extends BaseGame {
   private settings = loadTable();
   private picker: PokerTablePicker | null = null;
+  private odds: PokerOddsView | null = null;
   score: number = this.settings.stack;
 
   override getShellSnapshot(): GameShellSnapshot {
@@ -200,8 +202,8 @@ export class TexasHoldGame extends BaseGame {
       },
       {
         id: 'hand-hint',
-        label: 'Live hand hint',
-        labelZh: '牌力提示',
+        label: 'Hand hints & win odds',
+        labelZh: '牌力与胜率提示',
         checked: this.prefs.handHint,
         run: () => {
           this.prefs.handHint = !this.prefs.handHint;
@@ -237,7 +239,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private openSettings() {
-    if (!this.picker || this.presentationPaused || this.picker.open) return;
+    if (!this.picker || this.presentationPaused || this.picker.open || this.odds?.open) return;
     this.pendingAllIn = null;
     this.detailsOpen = false;
     this.sizingPopoverOpen = false;
@@ -261,6 +263,7 @@ export class TexasHoldGame extends BaseGame {
 
   init() {
     this.picker?.close();
+    this.odds?.reset();
     this.audio.setPaused(this.presentationPaused);
     this.players = this.createPlayers();
     this.seatLayout.length = 0;
@@ -291,7 +294,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   update(dt: number) {
-    if (this.presentationPaused || this.picker?.open) return;
+    if (this.presentationPaused || this.picker?.open || this.odds?.open) return;
     this.motion.update(dt);
     if (this.reducedMotion.matches) this.motion.settle();
     this.validateConfirmation();
@@ -325,6 +328,7 @@ export class TexasHoldGame extends BaseGame {
   override setPresentationPaused(paused: boolean) {
     if (paused) {
       this.picker?.close();
+      this.odds?.close();
       this.pendingAllIn = null;
       this.detailsOpen = false;
       this.sizingPopoverOpen = false;
@@ -382,15 +386,17 @@ export class TexasHoldGame extends BaseGame {
     this.drawCommunity(ctx, theme, zh, layout);
     this.drawStreetBets(ctx, theme, layout);
     this.drawPlayers(ctx, theme, zh, layout);
-    this.drawStatusBar(ctx, theme, zh, layout);
+    const oddsWidth = this.oddsWidth(layout);
+    this.drawStatusBar(ctx, theme, zh, layout, oddsWidth);
     this.drawChipFlights(ctx, theme, layout);
     if (!this.reducedMotion.matches) this.particles.draw(ctx);
     if (this.state === 'gameOver') this.drawOverlay(ctx, theme, zh);
     this.syncActions(layout, zh);
+    this.syncOdds(layout, theme, zh, oddsWidth);
   }
 
   handleInput(e: KeyboardEvent | TouchEvent | MouseEvent) {
-    if (this.presentationPaused || this.picker?.open) return;
+    if (this.presentationPaused || this.picker?.open || this.odds?.open) return;
     if (e.type === 'mousedown' || e.type === 'touchstart' || e.type === 'keydown') {
       this.audio.unlock();
     }
@@ -444,6 +450,8 @@ export class TexasHoldGame extends BaseGame {
     this.audio.dispose();
     this.picker?.destroy();
     this.picker = null;
+    this.odds?.destroy();
+    this.odds = null;
     this.renderer.dispose();
     this.actions?.destroy();
     this.actions = null;
@@ -529,7 +537,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private validateConfirmation() {
-    if (this.picker?.open) return;
+    if (this.picker?.open || this.odds?.open) return;
     const key = this.confirmationKey();
     if (this.pendingAllIn && (!this.isHumanTurn() || this.pendingAllIn !== key)) {
       this.pendingAllIn = null;
@@ -574,7 +582,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private isHumanTurn(): boolean {
-    return !this.picker?.open && this.state === 'playing' &&
+    return !this.picker?.open && !this.odds?.open && this.state === 'playing' &&
       this.pendingSystemAction === null &&
       this.currentPlayerIndex === 0 &&
       !this.players[0].folded &&
@@ -583,6 +591,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private startNewHand() {
+    this.odds?.reset();
     this.pendingAllIn = null;
     this.detailsOpen = false;
     this.sizingPopoverOpen = false;
@@ -1418,7 +1427,7 @@ export class TexasHoldGame extends BaseGame {
     const cy = y + h * 0.48;
     const selected = this.highlightedSeat === 0;
     const balance = zh ? '你的筹码' : 'Your stack';
-    const showHand = this.prefs.handHint && !human.folded && human.hole.length === 2;
+    const showHand = this.prefs.handHint && !human.folded && this.cardsRevealed();
     const caption = this.state === 'playing'
       ? showHand ? describeLiveHand(human.hole, this.community, zh) : this.playerStatus(human, zh)
       : `${zh ? '净收益' : 'Net'} ${this.signed(human.wonThisHand - human.committed)}`;
@@ -1545,7 +1554,49 @@ export class TexasHoldGame extends BaseGame {
     return this.isHumanTurn() && !this.pendingAllIn && this.getRaiseBounds(this.players[0]).canRaise;
   }
 
-  private drawStatusBar(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
+  private cardsRevealed() {
+    return this.players[0].hole.length === 2 &&
+      this.motion.card('hole:0:0') === 1 && this.motion.card('hole:0:1') === 1 &&
+      this.community.every((_, i) => this.motion.card(`board:${i}`) === 1);
+  }
+
+  private showOdds() {
+    const hero = this.players[0];
+    return this.prefs.handHint && this.state === 'playing' && !hero.folded && !hero.out;
+  }
+
+  private oddsWidth(l: PokerLayout) {
+    if (!this.showOdds() || this.pendingAllIn || (!l.sizing && this.sizingPopoverOpen)) return 0;
+    return l.status.w < 330 ? 118 : l.status.w < 400 ? 128 : 154;
+  }
+
+  // Use only the human's visible cards and public information. The actual
+  // pack and the opponents' cards never enter the calculator.
+  private oddsInput() {
+    if (!this.showOdds() || !this.cardsRevealed()) return null;
+    const opponents = this.players.reduce((n, p) => n + Number(!p.isHuman && !p.folded && !p.out), 0);
+    return opponents > 0 ? { hole: this.players[0].hole, board: this.community, opponents } : null;
+  }
+
+  private syncOdds(l: PokerLayout, theme: PokerPalette, zh: boolean, width: number) {
+    this.odds ??= new PokerOddsView(this.canvas, () => {
+      if (this.presentationPaused || this.picker?.open || this.odds?.open) return;
+      this.odds?.show(this.getStreetLabel(this.isZh()), this.getTheme());
+      if (this.odds?.open) {
+        this.audio.setPaused(true);
+        this.renderFrame();
+      }
+    }, () => {
+      this.odds?.close();
+      this.audio.setPaused(this.presentationPaused);
+      this.canvas.focus({ preventScroll: true });
+      this.renderFrame();
+    });
+    const hidden = this.presentationPaused || this.picker?.open;
+    this.odds.sync(this.oddsInput(), zh, theme.dark, l.status.x, l.statusY - 22, hidden ? 0 : width);
+  }
+
+  private drawStatusBar(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout, oddsWidth: number) {
     if (this.detailsOpen) return;
     const sizing = this.canSizeBet();
     const adjust = !l.sizing && sizing;
@@ -1554,11 +1605,13 @@ export class TexasHoldGame extends BaseGame {
     const color = this.pendingAllIn ? (theme.dark ? '#ffacb0' : '#a01727')
       : this.state !== 'playing' ? (theme.dark ? '#efcf8b' : '#734605')
       : this.isHumanTurn() ? theme.primary : theme.text;
-    const w = (inline ? l.status.w : l.dock.w) - (adjust ? 56 : 0);
+    const offset = oddsWidth ? oddsWidth + (l.status.w >= 400 ? 18 : 8) : 0;
+    const x = l.dock.x + offset;
+    const w = (inline ? l.status.w : l.dock.w) - (adjust ? 56 : 0) - offset;
     const size = l.wide ? Math.max(15, Math.min(25, l.width * 0.0135)) : w < 340 ? 13 : 15;
     const settled = this.state === 'betweenHands' && l.columns === 2;
     const waiting = !l.wide && l.sizing && !sizing;
-    const y = waiting && !settled ? (l.status.y + l.dock.y) / 2 : l.statusY;
+    const y = waiting && !settled && !oddsWidth ? (l.status.y + l.dock.y) / 2 : l.statusY;
     if (sizing) {
       // The native controls already name the legal actions and their prices.
       // Keep the full announcement in the live region for assistive technology.
@@ -1568,7 +1621,12 @@ export class TexasHoldGame extends BaseGame {
       ctx.font = tableFont(size);
       const hintW = hint ? ctx.measureText(hint).width + size * 1.3 : 0;
       const turnW = ctx.measureText(turn).width;
-      const start = l.dock.x + (inline ? size * 0.9 : (w - turnW - hintW + size) / 2);
+      if (hint && turnW + hintW + size > w) {
+        this.text(ctx, turn, x + w / 2, y - 3, 13, theme.text, 'center', 535);
+        this.text(ctx, hint, x + w / 2, y + 14, 12, theme.muted);
+        return;
+      }
+      const start = x + (inline ? size * 0.9 : (w - turnW - hintW + size) / 2);
       ctx.beginPath();
       ctx.arc(start - size * 0.74, y, size * 0.19, 0, Math.PI * 2);
       ctx.fillStyle = color;
@@ -1576,7 +1634,7 @@ export class TexasHoldGame extends BaseGame {
       this.text(ctx, turn, start, y + size * 0.35, size, theme.text, 'left', 500);
       if (hint) this.text(ctx, hint, start + turnW + size * 1.3, y + size * 0.35, size, theme.muted, 'left');
     } else {
-      this.renderer.fitText(ctx, this.status(zh), l.dock.x + w / 2, y + size * 0.35, size, color, w - 4);
+      this.renderer.fitText(ctx, this.status(zh), x + w / 2, y + size * 0.35, size, color, w - 4);
     }
     if (settled) {
       // The second row vacated by betting controls can show the settlement
@@ -1653,7 +1711,7 @@ export class TexasHoldGame extends BaseGame {
       id => this.activateAction(id),
       amount => this.setCustomRaiseSize(amount, false),
       () => {
-        if (this.presentationPaused || this.layout().sizing || !this.canSizeBet()) return;
+        if (this.presentationPaused || this.odds?.open || this.layout().sizing || !this.canSizeBet()) return;
         this.sizingPopoverOpen = !this.sizingPopoverOpen;
         this.renderFrame();
       },
@@ -1672,7 +1730,7 @@ export class TexasHoldGame extends BaseGame {
         : undefined,
       columns: this.state === 'playing' ? l.columns : 2,
       dark: this.isDarkTheme(),
-      hidden: this.presentationPaused || this.picker.open,
+      hidden: this.presentationPaused || this.picker.open || this.odds?.open === true,
       status: this.status(zh),
       details: this.detailsOpen && this.state !== 'playing' ? this.resultDetails(zh) : undefined,
       sizing: this.buildSizingOptions(l, zh),
@@ -1680,7 +1738,7 @@ export class TexasHoldGame extends BaseGame {
   }
 
   private activateAction(id: PokerActionId) {
-    if (this.presentationPaused || this.picker?.open) return;
+    if (this.presentationPaused || this.picker?.open || this.odds?.open) return;
     this.audio.unlock();
     if (id === 'cancel') {
       this.pendingAllIn = null;

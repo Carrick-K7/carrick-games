@@ -179,6 +179,17 @@ test('menu preferences toggle felt theme, 4-color deck and live hint without red
   expect(burg.diag.feltStyle).toBe('burgundy');
   expect(burg.pixels).not.toBe(mid.pixels);
   await page.screenshot({ path: testInfo.outputPath('burgundy-salon.png') });
+  const odds = page.locator('[data-texashold-odds]');
+  await expect(odds).toBeEnabled();
+  const toggleHints = () => page.evaluate(() => {
+    const w = window as any;
+    w.menuBatches.at(-1).find((a: any) => a.id === 'hand-hint').run();
+    return JSON.stringify(w.poker.players[0].hole);
+  });
+  expect(await toggleHints()).toBe(before.hole);
+  await expect(odds).toBeHidden();
+  expect(await toggleHints()).toBe(before.hole);
+  await expect(odds).toBeEnabled();
 });
 
 test('multi-hand automated tournament conserves all 800 chips across variable NLHE AI betting', async ({ page }) => {

@@ -64,7 +64,7 @@ export function pokerLayout(width: number, height: number, safe = { top: 0, righ
   const status = wide
     ? { x: dock.x, y: barY, w: dockW - barW - 16, h: barH }
     : inline
-      ? { x: dock.x, y: barY - 38, w: dockW, h: 38 }
+      ? { x: dock.x, y: barY - 44, w: dockW, h: 44 }
       : { x: dock.x, y: barY, w: dockW, h: barH };
   const statusY = status.y + status.h / 2;
   const ty = top + (wide ? Math.round(clamp(vh * 0.062, 40, 78)) : compact ? 22 : 30);

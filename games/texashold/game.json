@@ -32,7 +32,9 @@
         { "text": "Open Table settings to choose players, hands, starting chips and AI difficulty. Starting a new game ends the current one and saves your choices.", "textZh": "在左上角「牌局设置」选择同桌人数、局数上限、起始筹码和 AI 难度。确认重开会结束当前牌局并记住设置。", "audience": "all" },
         { "text": "Everyone starts with the same stack. Blinds stay at 10/20. Play ends at the hand limit, when you bust or when you win all the chips.", "textZh": "所有人起始筹码相同，盲注固定为 10/20。达到局数上限、你出局或赢得全部筹码时结束。", "audience": "all" },
         { "text": "All AI levels see only their own cards and public information. Expert estimates equity from hypothetical deals. Each hand uses one independent shuffle.", "textZh": "所有难度下，每位 AI 都只能看到自己的底牌和公开信息。高手通过模拟未知牌估算胜率。每局独立洗牌一次。", "audience": "all" },
-        { "text": "Switch table felt style, 4-color deck, live hand hints, pace and table sounds in the game menu.", "textZh": "可在游戏菜单切换桌布配色、四色花色牌、牌力提示、节奏与牌桌音效。", "audience": "all" }
+        { "text": "Tap Win to pause and explore your chances of winning outright, splitting or losing. Odds update as cards appear and opponents fold. ≈ marks a simulation.", "textZh": "点「胜率」暂停牌局，查看独赢、平局和落败概率。亮牌或有人弃牌时自动更新，≈ 表示模拟估算。", "audience": "all" },
+        { "text": "On the flop or turn, expand Improve on next card to see which cards raise your hand category. Toggle hand hints and win odds together in the game menu.", "textZh": "翻牌或转牌后，展开「下一张提升牌型」查看具体牌张。游戏菜单可一并开关牌力与胜率提示。", "audience": "all" },
+        { "text": "Switch table felt style, 4-color deck, pace and table sounds in the game menu.", "textZh": "可在游戏菜单切换桌布配色、四色花色牌、节奏与牌桌音效。", "audience": "all" }
       ]
     }]
   }

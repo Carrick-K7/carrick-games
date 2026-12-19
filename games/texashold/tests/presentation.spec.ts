@@ -320,7 +320,111 @@ test('real betting state cover capture', async ({ page }, testInfo) => {
   expect(state.communityCount).toBe(3);
   expect(state.currentPlayer).toBe(0);
   expect(state.chips).toHaveLength(6);
+  await expect(page.locator('[data-texashold-odds]')).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath('cover.png') });
+});
+
+test('win odds wait for visible cards and exclude the pack, other hands and folded seats', async ({ page }) => {
+  await fixture(page);
+  const odds = page.locator('[data-texashold-odds]');
+  await expect(odds).toBeEnabled();
+  const snapshot = await page.evaluate(() => {
+    const g = (window as any).poker;
+    g.players[1].allIn = true;
+    g.players[2].folded = true;
+    g.players[3].out = true;
+    const deny = () => { throw Error('Estimator used hidden cards'); };
+    const deck = g.deck;
+    const others = g.players.slice(1);
+    const hands = others.map((p: any) => p.hole);
+    Object.defineProperty(g, 'deck', { configurable: true, get: deny });
+    for (const p of others) Object.defineProperty(p, 'hole', { configurable: true, get: deny });
+    const view = g.oddsInput();
+    Object.defineProperty(g, 'deck', { configurable: true, writable: true, value: deck });
+    others.forEach((p: any, i: number) =>
+      Object.defineProperty(p, 'hole', { configurable: true, writable: true, value: hands[i] }));
+    g.renderFrame();
+    return view;
+  });
+  expect(snapshot).toEqual({
+    hole: [{ rank: 14, suit: 0 }, { rank: 13, suit: 3 }],
+    board: [{ rank: 14, suit: 3 }, { rank: 10, suit: 1 }, { rank: 7, suit: 2 }],
+    opponents: 1,
+  });
+  const dialog = page.locator('[data-texashold-analysis]');
+  await odds.click();
+  await expect(dialog).toContainText('1 位对手');
+  await expect(dialog).toContainText('20,000');
+  await dialog.locator('summary').click();
+  await expect(dialog.locator('[data-odds-draws]')).toContainText('/ 47');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const g = (window as any).poker;
+    g.stage = 'turn';
+    g.community.push({ rank: 3, suit: 0 });
+    g.motion.deal('board:3', 0, true);
+    g.renderFrame();
+    if (g.oddsInput() !== null) throw Error('Unrevealed turn');
+  });
+  await expect(odds).toBeDisabled();
+  await expect(odds).not.toContainText('%');
+  await page.evaluate(() => {
+    const g = (window as any).poker;
+    g.motion.settle();
+    g.renderFrame();
+  });
+  await odds.click();
+  await expect(dialog).toContainText('45,540');
+  await expect(dialog.locator('[data-odds-draws]')).toContainText('/ 46');
+  await expect(dialog.locator('.streets b')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const g = (window as any).poker;
+    g.stage = 'river';
+    g.community.push({ rank: 3, suit: 3 });
+    g.renderFrame();
+  });
+  await odds.click();
+  await expect(dialog).toContainText('990');
+  await expect(dialog).toContainText('能击败你的对手牌型');
+  await expect(dialog.locator('summary')).toHaveCount(0);
+  await expect(dialog.locator('.streets b')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await button(page, 'fold').click();
+  await expect(odds).toBeHidden();
+});
+
+test('a newer hand cancels stale calculations and a forced split is never a win', async ({ page }) => {
+  await fixture(page, false, false);
+  const odds = page.locator('[data-texashold-odds]');
+  await page.evaluate(() => {
+    const g = (window as any).poker;
+    g.init();
+    g.motion.settle();
+    g.renderFrame();
+    g.stage = 'river';
+    g.players[0].hole = [{ rank: 2, suit: 1 }, { rank: 3, suit: 2 }];
+    g.community = [10, 11, 12, 13, 14].map(rank => ({ suit: 0, rank }));
+    g.renderFrame();
+  });
+  await odds.click();
+  const dialog = page.locator('[data-texashold-analysis]');
+  await expect(dialog.locator('.outcomes strong')).toHaveText(['0%', '100%', '0%']);
+  await expect(dialog.locator('.equity b')).toHaveText('25.0%');
+  await expect(dialog.locator('.streets')).toHaveCount(0);
+  await page.evaluate(() => (window as any).poker.setPresentationPaused(true));
+  await expect(dialog).toBeHidden();
+  await expect(odds).toBeHidden();
+  await page.evaluate(() => {
+    const g = (window as any).poker;
+    g.setPresentationPaused(false);
+    g.init();
+    g.motion.settle();
+    g.renderFrame();
+    g.destroy();
+  });
+  await expect(odds).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
 });
 
 test('long English showdown labels stay within narrow seats', async ({ page }, testInfo) => {
