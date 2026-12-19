@@ -1,7 +1,7 @@
 import { ease, makeSprite, shade, withAlpha } from '@carrick/game-sdk/fx';
 import type { PokerLayout, PokerPoint, PokerRect } from './texasholdLayout.js';
 import type { PokerCard } from './texasholdRules.js';
-import type { PokerPalette } from './texasholdTheme.js';
+import { chipText, INDEX_FONT, tableFont, type PokerPalette } from './texasholdTheme.js';
 import type { AiPersona } from './texasholdAi.js';
 
 export type Suit = 0 | 1 | 2 | 3;
@@ -121,7 +121,7 @@ function drawSuitGlyph(ctx: CanvasRenderingContext2D, suit: number, cx: number, 
 
 /** Pip rows run from the top of the card to the bottom. Pips below the centre face away. */
 function drawPips(ctx: CanvasRenderingContext2D, rank: number, suit: Suit, x: number, y: number, w: number, h: number, ink: string) {
-  const size = w * (rank < 4 ? 0.30 : rank < 8 ? 0.204 : 0.184);
+  const size = w * (rank < 4 ? 0.265 : rank < 8 ? 0.184 : 0.163);
   const pip = (dx: number, dy: number) => {
     ctx.save();
     ctx.translate(x + dx * w, y + dy * h);
@@ -132,7 +132,7 @@ function drawPips(ctx: CanvasRenderingContext2D, rank: number, suit: Suit, x: nu
   const rows = rank < 6 ? [0.205, 0.795] : rank < 9 ? [0.175, 0.5, 0.825] : [0.155, 0.385, 0.615, 0.845];
   for (const dy of rows) {
     if (rank < 4) pip(0.5, dy);
-    else { pip(0.355, dy); pip(0.645, dy); }
+    else { pip(0.375, dy); pip(0.625, dy); }
   }
   if (rank === 3 || rank === 5 || rank === 9) pip(0.5, 0.5);
   if (rank === 7 || rank === 8) pip(0.5, 0.337);
@@ -142,9 +142,9 @@ function drawPips(ctx: CanvasRenderingContext2D, rank: number, suit: Suit, x: nu
 
 function drawCourt(ctx: CanvasRenderingContext2D, image: HTMLImageElement, rank: number, x: number, y: number, w: number, h: number) {
   const cell = image.naturalWidth / 3;
-  const side = w * 0.508;
+  const side = w * 0.482;
   ctx.save();
-  ctx.translate(x + w * 0.51, y + h * 0.5);
+  ctx.translate(x + w * 0.5, y + h * 0.5);
   ctx.imageSmoothingQuality = 'high';
   for (let i = 0; i < 2; i++) {
     ctx.drawImage(image, (rank - 11) * cell, 0, cell, image.naturalHeight, -side / 2, -side, side, side + 0.25);
@@ -252,8 +252,8 @@ export class PokerRenderer {
     const cy = y + th / 2;
     const depth = Math.min(tw, th);
     const radius = depth * (l.wide ? 0.5 : l.compact ? 0.31 : 0.21);
-    const rim = depth * (l.wide ? 0.068 : 0.052);
-    const wood = rim * 0.28;
+    const rim = depth * (l.wide ? 0.056 : 0.045);
+    const wood = rim * 0.22;
 
     return makeSprite(w, h, ctx => {
       const contour = (inset: number) => {
@@ -272,21 +272,9 @@ export class PokerRenderer {
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, w, h);
 
-      // Satin chevrons in the surround. Draw once, including the large soft contact shadow.
-      ctx.save();
-      ctx.strokeStyle = theme.dark ? 'rgba(237,202,143,0.02)' : 'rgba(95,68,34,0.025)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let i = -h; i < w / 2 + h; i += 14) {
-        ctx.moveTo(i, 0); ctx.lineTo(i - cy, cy); ctx.lineTo(i, cy * 2);
-        ctx.moveTo(w - i, 0); ctx.lineTo(w - i + cy, cy); ctx.lineTo(w - i, cy * 2);
-      }
-      ctx.stroke();
-      ctx.restore();
-
       contour(0);
       ctx.save();
-      ctx.shadowColor = theme.dark ? '#000' : '#2d1c0b82';
+      ctx.shadowColor = theme.dark ? '#000b' : '#241d143b';
       ctx.shadowBlur = rim * scale;
       ctx.shadowOffsetY = rim * 0.35 * scale;
       ctx.fillStyle = '#160e0b';
@@ -296,8 +284,8 @@ export class PokerRenderer {
       // Separate highlights along the lacquered wood and the chamfered brass fillet.
       const metal = ctx.createLinearGradient(x, y, x + tw, y + th * 0.12);
       for (const [position, color] of [
-        [0, '#a8864b'], [0.09, '#fff1c4'], [0.26, '#9e6b31'], [0.41, '#f3d298'],
-        [0.52, '#9f7448'], [0.74, '#e5c38d'], [0.9, '#916638'], [1, '#ffedb4'],
+        [0, '#8d7856'], [0.12, '#d3bc91'], [0.34, '#645239'], [0.66, '#c1a679'],
+        [0.86, '#705d43'], [1, '#cdb587'],
       ] as const) metal.addColorStop(position, color);
       const walnut = ctx.createLinearGradient(0, y, 0, y + th);
       walnut.addColorStop(0, theme.woodHighlight);
@@ -306,9 +294,8 @@ export class PokerRenderer {
       walnut.addColorStop(1, theme.woodMid);
       ctx.fillStyle = walnut;
       ctx.fill();
-      edge(0.5, '#ffdb9a63', 1);
-      edge(wood * 0.42, '#1d0c0470', wood * 0.3);
-      edge(wood * 0.77, metal, Math.max(0.7, wood * 0.14));
+      edge(0.5, '#d4ba8359', 1);
+      edge(wood * 0.78, metal, Math.max(0.65, wood * 0.12));
 
       // Successive contours model the curved cross-section of the padded rail.
       contour(wood);
@@ -326,11 +313,10 @@ export class PokerRenderer {
       }
       ctx.globalAlpha = 1;
       edge(wood + 1, '#090606bb', 1.6);
-      edge(rim * 0.5, '#fff1cd21', 1);
       ctx.setLineDash([Math.max(2, rim * 0.13), Math.max(2, rim * 0.09)]);
       edge(rim * 0.76, theme.railStitch, 1);
       ctx.setLineDash([]);
-      edge(rim - 1, metal, 1.7);
+      edge(rim - 1, metal, 1.1);
 
       ctx.save();
       contour(rim);
@@ -348,45 +334,32 @@ export class PokerRenderer {
       ctx.restore();
       const weave = this.ensureWeavePattern(ctx);
       if (weave) {
+        ctx.globalAlpha = 0.56;
         ctx.fillStyle = weave;
         ctx.fillRect(x, y, tw, th);
       }
-      // Recessed lip, then an inset rule with diamond sights.
+      // Recessed lip and a single fine brass line following the rail.
       for (let i = 0; i < 24; i++) {
-        ctx.globalAlpha = 0.08 * (1 - i / 24);
+        ctx.globalAlpha = 0.055 * (1 - i / 24);
         edge(rim, '#05070a', rim * (i + 1) / 12);
       }
       ctx.globalAlpha = 1;
-      const track = rim + depth * (l.wide ? 0.057 : 0.039);
-      edge(track, theme.inlayLine, 1.25);
-      edge(track + 4, withAlpha(theme.gold, 0.14), 1);
+      const track = rim + depth * (l.wide ? 0.033 : 0.044);
+      // The hand readout sits directly on the lower felt. Fade the inlay
+      // before it reaches the narrow layouts where the text can wrap.
+      const inlay = ctx.createLinearGradient(0, y, 0, y + th);
+      inlay.addColorStop(0.65, theme.inlayLine);
+      inlay.addColorStop(0.85, l.wide ? theme.inlayLine : 'transparent');
+      edge(track, inlay, 1);
       if (l.wide) {
         for (const dx of [-0.22, 0.22]) {
           for (const dy of [-1, 1]) {
-            const sx = cx + dx * tw;
-            const sy = cy + dy * (th / 2 - track - 2);
-            drawSuitGlyph(ctx, 1, sx, sy, rim * 0.42, theme.inlayAccent);
+            drawSuitGlyph(ctx, 1, cx + dx * tw, cy + dy * (th / 2 - track), rim * 0.24, theme.inlayAccent);
           }
         }
-        this.drawDeckShoe(ctx, l.deckAnchor.x, l.deckAnchor.y, l.potHeight * 0.69, l.potHeight * 0.96, theme);
       }
       ctx.restore();
     }, scale);
-  }
-
-  private drawDeckShoe(ctx: CanvasRenderingContext2D, cx: number, cy: number, cw: number, ch: number, theme: PokerPalette): void {
-    const back = this.getCardBackSprite(theme);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-0.08);
-    // Stack depth edge.
-    for (let layer = 4; layer >= 1; layer -= 1) {
-      roundRectPath(ctx, -cw / 2 + layer * 0.5, -ch / 2 + layer * 1.1, cw, ch, 4);
-      ctx.fillStyle = layer === 4 ? 'rgba(0,0,0,0.34)' : '#ebe6db';
-      ctx.fill();
-    }
-    ctx.drawImage(back, -cw / 2, -ch / 2, cw, ch);
-    ctx.restore();
   }
 
   private getChipSprite(spec: ChipSpec): HTMLCanvasElement {
@@ -480,31 +453,20 @@ export class PokerRenderer {
     }
   }
 
-  /** Renders a live seat street bet on the felt (chip stack + crisp pill value). */
+  /** Keep the amount beside the actual chips without a second nameplate. */
   drawStreetBet(ctx: CanvasRenderingContext2D, anchor: PokerPoint, amount: number, theme: PokerPalette, compact: boolean): void {
     if (amount <= 0) return;
-    const scale = compact ? 0.78 : 1.25;
-    const chipOffset = compact ? -14 : -24;
-    this.drawChipStack(ctx, anchor.x + chipOffset, anchor.y + 1, amount, scale, 2);
-
-    const text = String(amount);
+    const scale = compact ? 0.78 : 1.16;
+    const text = chipText(amount);
     ctx.save();
-    ctx.font = `600 ${compact ? 11 : 15}px system-ui, -apple-system, sans-serif`;
-    const tw = ctx.measureText(text).width;
-    const pw = Math.max(26, tw + 12);
-    const ph = compact ? 18 : 25;
-    const px = anchor.x + (compact ? -2 : 0);
-    const py = anchor.y - ph / 2;
-    roundRectPath(ctx, px, py, pw, ph, ph / 2);
-    ctx.fillStyle = 'rgba(8, 16, 13, 0.76)';
-    ctx.fill();
-    ctx.strokeStyle = withAlpha(theme.gold, 0.45);
-    ctx.lineWidth = 0.85;
-    ctx.stroke();
-    ctx.fillStyle = '#f6efd8';
+    ctx.font = tableFont(compact ? 12 : 16, 600);
+    const width = Math.min(scale * 33, ctx.measureText(text).width);
+    const chips = decomposeChips(amount, 2).length > 1 ? 38 : 22;
+    this.drawChipStack(ctx, anchor.x - (width + 6) / 2, anchor.y + 1, amount, scale, 2);
+    ctx.fillStyle = theme.textOnFelt;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, px + pw / 2, py + ph / 2 + 0.5);
+    ctx.fillText(text, anchor.x + (chips * scale + 6) / 2, anchor.y + 0.5, width);
     ctx.restore();
   }
 
@@ -539,7 +501,7 @@ export class PokerRenderer {
       c.stroke();
       // Bold engraved D
       c.fillStyle = '#182420';
-      c.font = '800 11px system-ui, -apple-system, sans-serif';
+      c.font = tableFont(12, 600);
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText('D', cx, cy + 0.5);
@@ -562,19 +524,19 @@ export class PokerRenderer {
     ctx.fill();
 
     const g = ctx.createRadialGradient(x - 2, y - 2, 1, x, y, r);
-    g.addColorStop(0, isBB ? '#3b82b8' : '#d69e3a');
-    g.addColorStop(1, isBB ? '#1d496e' : '#8f6218');
+    g.addColorStop(0, isBB ? '#415658' : '#866c46');
+    g.addColorStop(1, isBB ? '#1e3135' : '#55462e');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = isBB ? '#b4dbf8' : '#f7e1ad';
+    ctx.strokeStyle = isBB ? '#b6c7c7' : '#ead2a8';
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 ${Math.round(size * 0.44)}px system-ui, -apple-system, sans-serif`;
+    ctx.font = tableFont(size * 0.44, 600);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x, y + 0.5);
@@ -595,7 +557,7 @@ export class PokerRenderer {
       c.stroke();
 
       // Rich lacquered back panel
-      const pad = 4.5;
+      const pad = 3;
       roundRectPath(c, pad, pad, sw - pad * 2, sh - pad * 2, 4.5);
       const grad = c.createLinearGradient(0, pad, sw, sh - pad);
       grad.addColorStop(0, theme.cardBackMid);
@@ -608,7 +570,7 @@ export class PokerRenderer {
       c.save();
       roundRectPath(c, pad + 1, pad + 1, sw - pad * 2 - 2, sh - pad * 2 - 2, 3.8);
       c.clip();
-      c.strokeStyle = withAlpha(theme.cardBackAccent, 0.24);
+      c.strokeStyle = withAlpha(theme.cardBackAccent, 0.15);
       c.lineWidth = 0.7;
       for (let d = -sh; d < sw + sh; d += 8) {
         c.beginPath();
@@ -622,7 +584,7 @@ export class PokerRenderer {
 
       // Inner champagne filigree frame
       roundRectPath(c, pad + 3.5, pad + 3.5, sw - (pad + 3.5) * 2, sh - (pad + 3.5) * 2, 3);
-      c.strokeStyle = withAlpha(theme.cardBackAccent, 0.65);
+      c.strokeStyle = withAlpha(theme.cardBackAccent, 0.5);
       c.lineWidth = 0.9;
       c.stroke();
 
@@ -631,13 +593,13 @@ export class PokerRenderer {
       const cy = sh / 2;
       c.fillStyle = theme.cardBack;
       c.beginPath();
-      c.ellipse(cx, cy, 13, 18, 0, 0, Math.PI * 2);
+      c.ellipse(cx, cy, 14, 19, 0, 0, Math.PI * 2);
       c.fill();
       c.strokeStyle = withAlpha(theme.cardBackAccent, 0.85);
       c.lineWidth = 1.1;
       c.stroke();
 
-      drawSuitGlyph(c, 3, cx, cy, 14, theme.cardBackAccent);
+      drawSuitGlyph(c, 3, cx, cy, 19, theme.cardBackAccent);
     }, 2);
     this.cardBackCache.set(key, sprite);
     return sprite;
@@ -656,7 +618,6 @@ export class PokerRenderer {
     dim: boolean,
   ): void {
     ctx.save();
-
 
     const r = Math.max(4, Math.min(8, w * 0.12));
 
@@ -699,33 +660,34 @@ export class PokerRenderer {
     const suit = card.suit as Suit;
     const color = theme.suits[suit] ?? theme.black;
     const rankStr = rankLabel(card.rank);
-    // Compact cards use the whole face for the index. At table scale both
-    // corners are readable across the felt, with a larger upright index.
+    // Compact cards use the whole face for the index. Both corners mirror at table scale.
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (h < 78) {
-      ctx.font = `750 ${Math.max(11, Math.round(h * 0.39))}px system-ui, sans-serif`;
+      ctx.font = tableFont(Math.max(11, h * 0.41), 600);
       ctx.fillText(rankStr, x + w / 2, y + h * 0.285, w * 0.92);
       drawSuitGlyph(ctx, suit, x + w / 2, y + h * 0.704, w * 0.53, color);
     } else {
       const indexed = card.rank !== 14 && (h >= 96 || card.rank >= 11);
-      const drawIndex = (scale: number) => {
-        const height = h * scale;
-        const indexX = w * (indexed ? 0.128 : 0.197) * scale;
-        ctx.font = `750 ${Math.round(height * (indexed ? 0.201 : 0.247))}px system-ui, sans-serif`;
-        ctx.fillText(rankStr, indexX, height * (indexed ? 0.115 : 0.149), indexX * 1.69);
-        drawSuitGlyph(ctx, suit, indexX, height * (indexed ? 0.258 : 0.325), height * (indexed ? 0.111 : 0.129), color);
+      // Measure from the cap line so the suit clears the rank on each platform.
+      ctx.textBaseline = 'alphabetic';
+      const indexX = w * (indexed ? 0.146 : 0.189);
+      ctx.font = `700 ${Math.round(h * (indexed ? 0.199 : 0.231))}px ${INDEX_FONT}`;
+      const offset = ctx.measureText('A').actualBoundingBoxAscent;
+      const drawIndex = () => {
+        ctx.fillText(rankStr, indexX, h * 0.061 + offset, indexX * 1.55);
+        drawSuitGlyph(ctx, suit, indexX, h * (indexed ? 0.27 : 0.31), h * (indexed ? 0.11 : 0.125), color);
       };
       ctx.save();
       ctx.translate(x, y);
-      drawIndex(1);
+      drawIndex();
       ctx.translate(w, h);
       ctx.rotate(Math.PI);
-      drawIndex(indexed ? 0.86 : 0.77);
+      drawIndex();
       ctx.restore();
-      const centerX = x + w * 0.53;
-      const centerY = y + h * 0.52;
+      const centerX = x + w / 2;
+      const centerY = y + h / 2;
       if (indexed && card.rank <= 10) {
         drawPips(ctx, card.rank, suit, x, y, w, h, color);
       } else if (indexed && this.court?.complete && this.court.naturalWidth) {
@@ -735,10 +697,10 @@ export class PokerRenderer {
           ctx.strokeStyle = '#bf934b99';
           ctx.lineWidth = Math.max(1, h * 0.008);
           ctx.beginPath();
-          ctx.ellipse(centerX, centerY, w * 0.284, h * 0.24, 0, 0, Math.PI * 2);
+          ctx.ellipse(centerX, centerY, w * 0.253, h * 0.217, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        drawSuitGlyph(ctx, suit, centerX, centerY, w * 0.518, color);
+        drawSuitGlyph(ctx, suit, centerX, centerY, w * 0.44, color);
       }
     }
 
@@ -783,40 +745,24 @@ export class PokerRenderer {
     roundRectPath(ctx, x, y, w, h, r);
     ctx.fillStyle = theme.surfaceMuted;
     ctx.fill();
-    ctx.strokeStyle = withAlpha(theme.gold, theme.dark ? 0.24 : 0.3);
+    ctx.strokeStyle = 'rgba(241, 229, 200, 0.19)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     // Subtle diamond center pip on empty slot
-    drawSuitGlyph(ctx, 1, x + w / 2, y + h / 2, Math.min(w, h) * 0.16, withAlpha(theme.gold, 0.22));
+    drawSuitGlyph(ctx, 1, x + w / 2, y + h / 2, Math.min(w, h) * 0.117, 'rgba(245, 232, 203, 0.22)');
     ctx.restore();
   }
 
-  fitText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number, color: string, width: number): void {
-    ctx.textAlign = 'center';
+  fitText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number,
+    color: string, width: number, weight = 500, align: CanvasTextAlign = 'center'): void {
+    ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
-    ctx.font = `650 ${Math.round(size)}px system-ui, sans-serif`;
+    ctx.font = tableFont(size, weight);
     const measured = ctx.measureText(text).width;
-    if (measured > width) ctx.font = `650 ${Math.max(10, Math.floor(size * width / measured))}px system-ui, sans-serif`;
+    if (measured > width) ctx.font = tableFont(Math.max(10, Math.floor(size * width / measured)), weight);
     ctx.fillText(text, x, baseline, width);
-  }
-
-  drawPlaque(ctx: CanvasRenderingContext2D, box: PokerRect, active: boolean, selected: boolean) {
-    const { x, y, w, h } = box;
-    const r = Math.min(h * 0.32, w * 0.16);
-    roundRectPath(ctx, x, y + h * 0.055, w, h, r);
-    ctx.fillStyle = 'rgba(0,0,0,.36)';
-    ctx.fill();
-    const enamel = ctx.createLinearGradient(x, y, x, y + h);
-    enamel.addColorStop(0, selected ? '#524027' : active ? '#173d39' : '#233038');
-    enamel.addColorStop(1, '#091117');
-    roundRectPath(ctx, x, y, w, h, r);
-    ctx.fillStyle = enamel;
-    ctx.fill();
-    ctx.lineWidth = active || selected ? 2 : 1;
-    ctx.strokeStyle = selected ? '#fbd481' : active ? '#6deccf' : '#c3a574bd';
-    ctx.stroke();
   }
 
   drawSeat(ctx: CanvasRenderingContext2D, box: PokerRect, persona: AiPersona, label: string, stack: number,
@@ -824,35 +770,43 @@ export class PokerRenderer {
     const { x, y, w, h } = box;
     const cy = y + h / 2;
     ctx.save();
-    // On a small screen a long settlement delta can use the full nameplate.
-    ctx.font = '650 11px system-ui, sans-serif';
+    // Keep the portrait and its two lines of type on one optical centre.
+    // A compact settlement can use the whole plaque for a long net result.
+    ctx.font = tableFont(11);
     const space = w - ctx.measureText(label).width - 6;
-    const diameter = !inlineStatus && w >= 72 && h >= 30 && space >= 14
-      ? Math.min(w * 0.425, h * 1.11, Math.max(27, space)) : 0;
-    const indent = diameter * 0.95;
-    const middle = x + (w + indent) / 2;
-    if (dim) ctx.globalAlpha = 0.9;
-    this.drawPlaque(ctx, { x: x + indent / 2, y, w: w - indent / 2, h }, active, selected);
+    const diameter = !inlineStatus && w >= 70 && h >= 30 && space >= 13
+      ? Math.min(w * 0.4, h, Math.max(27, space)) : 0;
+    const pad = w < 100 ? 3 : Math.min(14, w * 0.071);
+    const indent = diameter + pad;
+    const room = w - indent - pad;
+    const start = x + indent;
+    const align = w >= 118 && diameter > 0 ? 'left' : 'center';
+    const tx = align === 'left' ? start : start + room / 2;
+    if (dim) ctx.globalAlpha = 0.77;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, [diameter ? h / 2 : h * 0.22, h * 0.22, h * 0.22, diameter ? h / 2 : h * 0.22]);
+    ctx.fillStyle = active || selected ? '#25332f' : '#101a1b';
+    ctx.fill();
+    ctx.strokeStyle = selected ? '#f3d39a' : active ? '#edd6ae' : '#e7edda26';
+    ctx.lineWidth = active || selected ? 1.5 : 1;
+    ctx.stroke();
     if (diameter) {
-      this.drawAvatarMedallion(ctx, x + diameter / 2, cy, diameter / 2, persona, active, dim);
+      this.drawAvatarMedallion(ctx, x + diameter / 2, cy, diameter / 2 - 1, persona, active, dim);
     }
-    const color = dim ? '#cad3d3' : selected ? '#ffd476' : '#fff7ea';
-    const size = Math.max(11, Math.min(26, h * 0.25));
-    this.fitText(ctx, label, middle, y + h * 0.385, size, color, w - indent - (w < 110 ? 4 : 12));
-    const amountSize = Math.max(14, Math.min(44, h * 0.377));
-    ctx.font = `750 ${Math.round(amountSize)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = dim ? '#c0c6c7' : '#ffe1a0';
+    const nameSize = Math.max(11, Math.min(22, h * 0.248));
+    // Reserve five digits plus the separator on the tightest plaques, so
+    // posting a blind does not change the type size from 10,000 to 9,980.
+    const amountSize = w < 100 ? Math.min(13, room / 3.2) : Math.max(14, Math.min(37, h * 0.36));
+    this.fitText(ctx, label, tx, y + h * 0.405, nameSize, selected ? '#ffe2ae' : '#d6ddda', room, 400, align);
     if (inlineStatus) {
-      this.fitText(ctx, `${stack} · ${inlineStatus}`, middle, y + h * 0.846, Math.min(13, h * 0.41),
-        ctx.fillStyle, w - 4);
+      this.fitText(ctx, `${chipText(stack)} · ${inlineStatus}`, tx, y + h * 0.83, Math.min(13, h * 0.41), '#fff9ee', w - 4);
     } else {
-      ctx.fillText(String(stack), middle, y + h * 0.846, w - indent - 6);
+      this.fitText(ctx, chipText(stack), tx, y + h * 0.835, amountSize, '#fff9ee', room, 600, align);
     }
     if (active) {
-      const length = w * (0.26 + 0.14 * (1 - emphasis));
-      ctx.fillStyle = '#82ffe1';
-      ctx.fillRect(middle - length / 2, y + h - 1, length, 3);
+      const length = room * (0.5 + 0.5 * (1 - emphasis));
+      ctx.fillStyle = '#efd6a7';
+      ctx.fillRect(start + (room - length) / 2, y + h - 1, length, 2);
     }
     ctx.restore();
   }
@@ -878,8 +832,8 @@ export class PokerRenderer {
     ctx.fillStyle = g;
     ctx.fill();
 
-    ctx.strokeStyle = active ? '#65efcf' : withAlpha(persona.accent, 0.95);
-    ctx.lineWidth = Math.max(3, radius * (active ? 0.19 : 0.12));
+    ctx.strokeStyle = active ? '#f5deae' : '#c9b890aa';
+    ctx.lineWidth = Math.max(1.75, radius * (active ? 0.13 : 0.067));
     ctx.stroke();
 
     const image = persona.seat > 3 ? this.extraPortraits : this.portraits;
@@ -895,7 +849,7 @@ export class PokerRenderer {
     }
     // Initials remain usable while artwork decodes or if the asset is unavailable.
     ctx.fillStyle = '#faf7f0';
-    ctx.font = `700 ${Math.round(radius * 0.96)}px system-ui, -apple-system, sans-serif`;
+    ctx.font = tableFont(radius * 0.96, 600);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(persona.monogram, cx, cy + 0.5);
@@ -911,35 +865,25 @@ export class PokerRenderer {
     const scale = 1 + pulse * 0.045;
     ctx.scale(scale, scale);
     const label = count > 1 ? (zh ? `${count} 个底池` : `${count} pots`) : (zh ? '底池' : 'Pot');
-    const fontSize = Math.max(11, height * 0.39);
-    const valueSize = Math.max(14, height * 0.67);
-    const labelFont = `600 ${fontSize}px system-ui, sans-serif`;
-    const valueFont = `750 ${valueSize}px system-ui, sans-serif`;
+    const labelFont = tableFont(Math.max(12, height * 0.39));
+    const valueFont = tableFont(Math.max(16, height * 0.76), 600);
     ctx.font = labelFont;
     const labelW = ctx.measureText(label).width;
     ctx.font = valueFont;
-    const valueW = ctx.measureText(String(pot)).width;
-    const chipW = height * 1.35;
-    const gap = height * 0.24;
-    const w = chipW + labelW + valueW + gap * 4.8;
-    const half = w / 2;
-    roundRectPath(ctx, -half, -height / 2, w, height, height / 2);
-    const ink = ctx.createLinearGradient(0, -height / 2, 0, height / 2);
-    ink.addColorStop(0, 'rgba(3,10,15,0.78)');
-    ink.addColorStop(1, 'rgba(3,10,15,0.49)');
-    ctx.fillStyle = ink;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#eec27a6e';
-    ctx.stroke();
-    this.drawChipStack(ctx, -half + gap + chipW / 2, height * 0.09, pot, height / 30, 2);
+    const amount = chipText(pot);
+    const valueW = ctx.measureText(amount).width;
+    const factor = height / 32;
+    const chipW = (decomposeChips(pot, 2).length > 1 ? 38 : 22) * factor;
+    const gap = height * 0.28;
+    const half = (chipW + labelW + valueW + 2 * gap) / 2;
+    this.drawChipStack(ctx, -half + chipW / 2, height * 0.075, pot, factor, 2);
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffe1a1';
-    ctx.fillText(String(pot), half - gap * 1.6, 0);
+    ctx.fillStyle = '#ffebc5';
+    ctx.fillText(amount, half, 0);
     ctx.font = labelFont;
-    ctx.fillStyle = '#f9f2df';
-    ctx.fillText(label, half - valueW - gap * 2.6, 0);
+    ctx.fillStyle = '#f6f3e8';
+    ctx.fillText(label, half - valueW - gap, 0);
     ctx.restore();
   }
 
@@ -957,11 +901,11 @@ export class PokerRenderer {
     if (!text) return;
     ctx.save();
     let size = fontSize;
-    ctx.font = `600 ${size}px system-ui, -apple-system, sans-serif`;
+    ctx.font = tableFont(size, 500);
     let tw = ctx.measureText(text).width;
     while (tw > maxWidth - 10 && size > 9) {
       size -= 0.5;
-      ctx.font = `600 ${size}px system-ui, -apple-system, sans-serif`;
+      ctx.font = tableFont(size, 500);
       tw = ctx.measureText(text).width;
     }
     const pw = Math.min(maxWidth, tw + 12);

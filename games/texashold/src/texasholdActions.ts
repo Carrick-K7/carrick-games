@@ -1,3 +1,5 @@
+import { chipText, TABLE_FONT } from './texasholdTheme.js';
+
 export type PokerActionId = 'fold' | 'call' | 'raise' | 'all-in' | 'next' | 'cancel' | 'details';
 
 export interface PokerAction {
@@ -49,7 +51,7 @@ function icon(doc: Document, action: keyof typeof glyphs) {
   const path = doc.createElementNS(ns, 'path');
   path.setAttribute('d', glyphs[action]);
   path.setAttribute('stroke', 'currentColor');
-  path.setAttribute('stroke-width', '2');
+  path.setAttribute('stroke-width', '1.6');
   path.setAttribute('fill', 'none');
   path.setAttribute('stroke-linecap', 'round');
   path.setAttribute('stroke-linejoin', 'round');
@@ -96,44 +98,41 @@ export class PokerActions {
       [data-texashold-actions] > button,
       [data-texashold-sizing] button, [data-texashold-adjust] {
         appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;touch-action:manipulation;
-        margin:0;padding:0 5px;border:1px solid var(--poker-border);border-radius:10px;
-        background:var(--poker-surface);color:var(--poker-text);font:650 14px/1.2 system-ui,sans-serif;
+        margin:0;padding:0 5px;border:1px solid transparent;border-radius:8px;
+        background:transparent;color:var(--poker-text);font:500 14px/1.2 ${TABLE_FONT};
         font-variant-numeric:tabular-nums;
       }
       [data-texashold-actions] > button {
-        width:100%;height:var(--target);align-items:center;justify-content:center;gap:0.52em;
-        font-size:var(--label);border-radius:calc(var(--target) * 0.24);
-        box-shadow:0 3px 6px #0002,inset 0 1px 0 #ffffff30,inset 0 -3px 0 #0002;
-        background:linear-gradient(#ffffff0d, #00000008),var(--poker-surface);
+        width:100%;height:var(--target);align-items:center;justify-content:center;gap:0.48em;
+        font-size:var(--label);border-radius:clamp(9px,1.3vh,15px);letter-spacing:0.015em;
+        background:var(--poker-surface);border-color:var(--poker-border);
       }
+      [data-texashold-actions] > button span {pointer-events:none}
+      [data-texashold-actions] > button strong {font-size:1.08em;font-weight:600;letter-spacing:0}
       [data-texashold-actions] svg, [data-texashold-adjust] svg {
-        height:1.2em;width:1.2em;pointer-events:none;flex:none;
+        height:1.06em;width:1.06em;pointer-events:none;flex:none;
       }
       [data-texashold-actions][data-tight] > button svg { display:none; }
       [data-texashold-actions] > button[data-tone="raise"]:enabled {
-        background:linear-gradient(165deg,#ffebbb 0%,#efcc86 62%,#dbad66);
-        border-color:#f8d792;color:#38270f;
+        border-color:var(--poker-gold-border);color:var(--poker-gold-text);
       }
-      [data-texashold-actions] > button[data-tone="all-in"]:enabled {
-        background:linear-gradient(155deg,#6f3039,#491925);border-color:#a65b64;color:#ffdfdc;
-      }
+      [data-texashold-actions] > button[data-tone="all-in"]:enabled {color:var(--poker-risk)}
       [data-texashold-actions] > button[data-primary]:enabled {
-        background:linear-gradient(165deg,#198978,#08655b);
-        border-color:#3cb3a0;color:#fff;
+        background:var(--poker-accent);border-color:transparent;color:var(--poker-on-accent);
       }
       [data-texashold-actions] > button[data-tone="confirm-allin"]:enabled {
-        background:linear-gradient(165deg,#d33b46,#9b2034);border-color:#f78b8b;color:white;
+        background:#a83440;border-color:transparent;color:white;
       }
       [data-texashold-actions] > button:enabled:hover, [data-texashold-adjust]:hover,
-      [data-texashold-sizing] button:enabled:hover { filter:brightness(1.12);border-color:var(--poker-gold-accent); }
-      [data-texashold-actions] > button:enabled:active { filter:brightness(.93);box-shadow:inset 0 2px 5px #0004; }
+      [data-texashold-sizing] button:enabled:hover { border-color:var(--poker-gold-accent);filter:brightness(1.06) }
+      [data-texashold-actions] > button:enabled:active { filter:brightness(.92) }
       [data-texashold-actions] > button:disabled {
         background:var(--poker-disabled);color:var(--poker-muted);border-color:var(--poker-border);
         box-shadow:none;cursor:not-allowed;opacity:1;
       }
       [data-texashold-actions] > button:focus-visible, [data-texashold-adjust]:focus-visible,
       [data-texashold-sizing] button:focus-visible, [data-texashold-details]:focus-visible {
-        outline:3px solid var(--poker-accent);outline-offset:2px;
+        outline:2px solid var(--poker-focus);outline-offset:2px;
       }
       @media (prefers-reduced-motion: no-preference) {
         [data-texashold-actions] > button, [data-texashold-sizing] button {
@@ -149,32 +148,32 @@ export class PokerActions {
       [data-texashold-sizing] {
         position:absolute;box-sizing:border-box;z-index:3;display:none;align-items:center;gap:12px;
         border-radius:12px;color:var(--poker-text);
-        font:500 14px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+        font:500 14px/1 ${TABLE_FONT};font-variant-numeric:tabular-nums;
       }
       [data-texashold-sizing] .poker-sr-only {
         position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
         clip-path:inset(50%);white-space:nowrap;border:0;
       }
-      [data-texashold-sizing] .poker-presets { display:flex;align-items:center;gap:6px;flex:none; }
+      [data-texashold-sizing] .poker-presets { display:flex;align-items:center;gap:2px;flex:none;border-radius:9px;background:var(--poker-surface); }
       [data-texashold-sizing] .poker-presets button {
         align-items:center;justify-content:center;height:44px;min-width:clamp(48px,5vw,90px);
-        font-size:clamp(14px,1.12vw,18px);font-weight:600;white-space:nowrap;
+        font-size:clamp(14px,1.12vw,18px);font-weight:400;color:var(--poker-muted);white-space:nowrap;
       }
       [data-texashold-sizing] .poker-presets button[aria-pressed="true"] {
-        background:var(--poker-gold-pill-bg);border-color:var(--poker-gold-border);color:var(--poker-gold-text);
-        box-shadow:inset 0 -2px 0 var(--poker-gold-border);
+        background:var(--poker-selected);color:var(--poker-gold-text);font-weight:600;
       }
       [data-texashold-sizing] .poker-presets button:disabled { opacity:0.42;cursor:not-allowed; }
       [data-texashold-sizing] .poker-readout {
-        flex-shrink:0;min-width:2.4em;text-align:center;font-weight:740;font-size:clamp(16px,1.5vw,26px);
+        flex-shrink:0;min-width:2.1em;text-align:right;font-weight:600;font-size:clamp(16px,1.42vw,24px);
         color:var(--poker-gold-text);
       }
       [data-texashold-sizing][data-tight] {gap:6px;}
-      [data-texashold-sizing][data-tight] .poker-presets {gap:3px;}
+      [data-texashold-sizing][data-tight] .poker-presets {gap:1px;}
+      [data-texashold-sizing][data-tight] .poker-readout {font-size:14px}
       [data-texashold-sizing][data-tight] .poker-presets button {font-size:12px;min-width:44px;padding:0 3px;}
       [data-texashold-sizing] input[type="range"] {
-        --slider-track-size: 6px;
-        --slider-thumb-size: 24px;
+        --slider-track-size: 4px;
+        --slider-thumb-size: 21px;
         --slider-track-radius: 999px;
         --slider-thumb-radius: 50%;
         --slider-track-color: var(--poker-slider-track);
@@ -228,7 +227,7 @@ export class PokerActions {
         box-shadow:0 1px 4px rgba(0,0,0,0.35);
       }
       [data-texashold-sizing] input[type="range"]:focus-visible {
-        outline:3px solid var(--poker-accent);outline-offset:2px;border-radius:6px;
+        outline:2px solid var(--poker-focus);outline-offset:-2px;border-radius:6px;
       }
     `;
 
@@ -250,12 +249,12 @@ export class PokerActions {
     this.details.setAttribute('aria-labelledby', `${detailsId}-title`);
     this.details.tabIndex = 0;
     this.details.hidden = true;
-    this.details.style.cssText = 'position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:100%;max-width:min(100%,560px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--poker-border) transparent;padding:16px 18px;border:1px solid var(--poker-gold-border);border-radius:10px;background:var(--poker-surface);color:var(--poker-text);box-shadow:0 8px 24px rgba(0,0,0,0.28);font:400 14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;';
+    this.details.style.cssText = `position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:100%;max-width:min(100%,560px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--poker-border) transparent;padding:16px 18px;border:1px solid var(--poker-gold-border);border-radius:10px;background:var(--poker-surface);color:var(--poker-text);box-shadow:0 8px 24px rgba(0,0,0,0.28);font:400 14px/1.65 ${TABLE_FONT};font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere;`;
     this.detailsTitle = document.createElement('div');
     this.detailsTitle.id = `${detailsId}-title`;
-    this.detailsTitle.style.cssText = 'font-size:14px;font-weight:700;line-height:1.4;color:var(--poker-gold-text);';
+    this.detailsTitle.style.cssText = 'font-size:16px;font-weight:600;line-height:1.45;color:var(--poker-gold-text);';
     this.detailsBody = document.createElement('div');
-    this.detailsBody.style.cssText = 'margin-top:4px;color:var(--poker-muted);white-space:pre-line;';
+    this.detailsBody.style.cssText = 'margin-top:8px;color:var(--poker-muted);white-space:pre-line;';
     this.details.append(this.detailsTitle, this.detailsBody);
     this.root.append(style, this.details, this.status);
 
@@ -373,7 +372,7 @@ export class PokerActions {
     const layout: Record<string, string> = {
       display: hidden ? 'none' : 'grid',
       '--target': `${options.buttonHeight}px`,
-      '--label': `${width / columns < 125 ? 13 : Math.min(Math.floor(width / columns / 9.2), Math.max(15, Math.round(options.buttonHeight * 0.315)))}px`,
+      '--label': `${width / columns < 125 ? 13 : Math.min(23, Math.floor(width / columns / 8.8), Math.max(15, Math.round(options.buttonHeight * 0.306)))}px`,
       'column-gap': `${Math.max(8, Math.round(width * 0.012))}px`,
       left: `${x}px`,
       top: `${y}px`,
@@ -388,17 +387,20 @@ export class PokerActions {
     if (this.dark !== dark) {
       this.dark = dark;
       const palette: Record<string, string> = {
-        surface: dark ? '#202b32' : '#fffbf4',
-        text: dark ? '#edf5f1' : '#14231f',
-        border: dark ? '#445057' : '#bbae9a',
-        accent: dark ? '#5eead4' : '#0f766e',
-        disabled: dark ? '#192228' : '#e7e4db',
-        muted: dark ? '#acbabb' : '#565b5d',
-        'gold-accent': dark ? '#e2bd6c' : '#b88224',
-        'gold-border': dark ? 'rgba(226, 189, 108, 0.56)' : 'rgba(184, 130, 36, 0.55)',
-        'gold-text': dark ? '#f3d48c' : '#85580f',
-        'gold-pill-bg': dark ? 'rgba(226, 189, 108, 0.18)' : 'rgba(226, 189, 108, 0.24)',
-        'slider-track': dark ? '#344b42' : '#c6d3cc',
+        surface: dark ? '#1a2224' : '#fafaf7',
+        text: dark ? '#f6f4ee' : '#212b2b',
+        border: dark ? '#303839' : '#d5d6d0',
+        accent: dark ? '#edd6ad' : '#253e38',
+        'on-accent': dark ? '#27231b' : '#fffdf8',
+        focus: dark ? '#f5dfad' : '#286554',
+        risk: dark ? '#efb9b5' : '#8c3743',
+        disabled: dark ? '#151c1d' : '#e6e7e2',
+        muted: dark ? '#b2bdbc' : '#535e5b',
+        'gold-accent': dark ? '#e2c79b' : '#866330',
+        'gold-border': dark ? '#8a795c' : '#ac966c',
+        'gold-text': dark ? '#eed7ae' : '#765323',
+        selected: dark ? '#3b3831' : '#e9e3d7',
+        'slider-track': dark ? '#3e4a49' : '#b9c3bf',
       };
       for (const [name, value] of Object.entries(palette)) {
         this.root.style.setProperty(`--poker-${name}`, value);
@@ -453,7 +455,8 @@ export class PokerActions {
         this.sizingSlider.setAttribute('aria-valuetext', sizing.valueText);
       }
       this.syncSliderVars();
-      if (this.sizingReadout.textContent !== valStr) this.sizingReadout.textContent = valStr;
+      const displayed = chipText(sizing.value);
+      if (this.sizingReadout.textContent !== displayed) this.sizingReadout.textContent = displayed;
 
       const presetIds = new Set(sizing.presets.map(p => p.id));
       for (const [id, btn] of this.presetButtons) {
@@ -527,10 +530,18 @@ export class PokerActions {
           button.setAttribute('aria-controls', this.details.id);
           button.setAttribute('aria-expanded', String(!detailsHidden));
         }
-        button.append(icon(this.root.ownerDocument, action.id), action.label);
+        button.append(icon(this.root.ownerDocument, action.id), this.root.ownerDocument.createElement('span'));
         this.buttons.set(action.id, button);
       }
-      if (button.textContent !== action.label) button.lastChild!.textContent = action.label;
+      if (button.textContent !== action.label) {
+        const label = button.lastElementChild!;
+        const amount = action.label.match(/[\d,]+$/)?.[0];
+        if (amount) {
+          const value = this.root.ownerDocument.createElement('strong');
+          value.textContent = amount;
+          label.replaceChildren(action.label.slice(0, -amount.length), value);
+        } else label.textContent = action.label;
+      }
       if (button.hidden) button.hidden = false;
       const disabled = hidden || !action.enabled;
       if (button.disabled !== disabled) button.disabled = disabled;

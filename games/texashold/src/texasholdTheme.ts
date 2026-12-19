@@ -1,5 +1,20 @@
 export type FeltStyle = 'emerald' | 'midnight' | 'burgundy';
 
+// Canvas and the native controls share the same Latin numerals and Chinese
+// fallbacks. Only the indices printed on the cards use a contrasting serif.
+export const TABLE_FONT = '"Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Ubuntu Sans", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+export const INDEX_FONT = 'Georgia, "Times New Roman", "Liberation Serif", serif';
+
+const chips = new Intl.NumberFormat('en-US');
+
+export function chipText(amount: number) {
+  return Math.abs(amount) < 1000 ? String(amount) : chips.format(amount);
+}
+
+export function tableFont(size: number, weight = 400) {
+  return `${weight} ${Math.round(size)}px ${TABLE_FONT}`;
+}
+
 export interface PokerPreferences {
   sound: boolean;
   fourColorDeck: boolean;
@@ -137,18 +152,18 @@ const FELT_SPECS: Record<FeltStyle, {
 }> = {
   emerald: {
     dark: {
-      bg: '#070e12', bgInner: '#243537',
-      felt: '#0c5146', feltCenter: '#20816a', feltEdge: '#061f20',
-      woodOuter: '#22150d', woodMid: '#442817', woodHighlight: '#6b4228',
-      railOuter: '#141a18', railMid: '#242e2a', railHighlight: '#49443c', railStitch: 'rgba(214, 184, 124, 0.28)',
-      cardBack: '#112634', cardBackMid: '#25465b', cardBackAccent: '#d6b87c',
+      bg: '#0c1113', bgInner: '#192422',
+      felt: '#104c41', feltCenter: '#226653', feltEdge: '#09221f',
+      woodOuter: '#211912', woodMid: '#36281d', woodHighlight: '#544032',
+      railOuter: '#0c1213', railMid: '#1b2322', railHighlight: '#343c38', railStitch: 'rgba(213, 195, 156, 0.24)',
+      cardBack: '#152528', cardBackMid: '#243a3d', cardBackAccent: '#d6bc8c',
     },
     light: {
-      bg: '#d6cbb9', bgInner: '#fff8e7',
-      felt: '#126753', feltCenter: '#299576', feltEdge: '#072f2c',
-      woodOuter: '#4c321e', woodMid: '#724d30', woodHighlight: '#9b7049',
-      railOuter: '#23302b', railMid: '#31423c', railHighlight: '#4b6159', railStitch: 'rgba(232, 208, 155, 0.36)',
-      cardBack: '#142632', cardBackMid: '#2a4a5b', cardBackAccent: '#e4c785',
+      bg: '#efeee9', bgInner: '#fcfbf7',
+      felt: '#13584b', feltCenter: '#276e5b', feltEdge: '#0d302b',
+      woodOuter: '#3d2b21', woodMid: '#634735', woodHighlight: '#79573f',
+      railOuter: '#192322', railMid: '#303a36', railHighlight: '#44504a', railStitch: 'rgba(236, 216, 177, 0.30)',
+      cardBack: '#152528', cardBackMid: '#243a3d', cardBackAccent: '#d6bc8c',
     },
   },
   midnight: {
@@ -187,10 +202,10 @@ const FELT_SPECS: Record<FeltStyle, {
 
 export function createPokerPalette(dark: boolean, feltStyle: FeltStyle, fourColorDeck: boolean): PokerPalette {
   const spec = FELT_SPECS[feltStyle][dark ? 'dark' : 'light'];
-  const red = '#c72840';
-  const black = '#142331';
+  const red = '#b3283c';
+  const black = '#192326';
   const suits: readonly [string, string, string, string] = fourColorDeck
-    ? ['#c72840', '#1d5fb8', '#167547', '#142331']
+    ? [red, '#1d5fb8', '#167547', black]
     : [red, red, black, black];
 
   return {
@@ -209,23 +224,23 @@ export function createPokerPalette(dark: boolean, feltStyle: FeltStyle, fourColo
     feltCenter: spec.feltCenter,
     feltEdge: spec.feltEdge,
     feltWeave: dark ? 'rgba(255, 255, 255, 0.025)' : 'rgba(255, 255, 255, 0.032)',
-    inlayLine: dark ? 'rgba(218, 192, 134, 0.24)' : 'rgba(236, 216, 168, 0.32)',
+    inlayLine: 'rgba(238, 217, 173, 0.22)',
     inlayAccent: dark ? 'rgba(218, 192, 134, 0.42)' : 'rgba(244, 224, 174, 0.5)',
     watermark: dark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(255, 255, 255, 0.065)',
     surface: dark ? 'rgba(14, 24, 21, 0.88)' : 'rgba(252, 253, 252, 0.94)',
     surfaceElevated: dark ? 'rgba(21, 35, 30, 0.94)' : 'rgba(255, 255, 255, 0.97)',
-    surfaceMuted: dark ? 'rgba(10, 22, 18, 0.42)' : 'rgba(10, 32, 24, 0.28)',
+    surfaceMuted: 'rgba(0, 12, 14, 0.085)',
     border: dark ? 'rgba(165, 206, 189, 0.22)' : 'rgba(20, 44, 34, 0.16)',
     borderStrong: dark ? 'rgba(222, 196, 138, 0.45)' : 'rgba(182, 142, 68, 0.45)',
-    primary: dark ? '#70ecd4' : '#005e53',
-    gold: dark ? '#e8c474' : '#c9932e',
+    primary: dark ? '#efdab2' : '#765323',
+    gold: dark ? '#e9cca0' : '#a56a26',
     goldSoft: dark ? 'rgba(232, 196, 116, 0.22)' : 'rgba(201, 147, 46, 0.2)',
-    text: dark ? '#f2f7f4' : '#142620',
+    text: dark ? '#f6f4ee' : '#192624',
     textOnFelt: '#f4f8f5',
-    muted: dark ? '#a1b8ad' : '#4f665c',
-    mutedOnFelt: 'rgba(228, 240, 234, 0.78)',
-    cardFace: '#fdfcf8',
-    cardFaceShade: '#efeae0',
+    muted: dark ? '#b1b9b7' : '#535f5d',
+    mutedOnFelt: '#cedbd5',
+    cardFace: '#fffefa',
+    cardFaceShade: '#f6f3eb',
     cardBorder: '#d3cec2',
     cardBack: spec.cardBack,
     cardBackMid: spec.cardBackMid,
@@ -234,18 +249,19 @@ export function createPokerPalette(dark: boolean, feltStyle: FeltStyle, fourColo
     suits,
     red,
     black,
-    badgeCheckBg: dark ? 'rgba(42, 68, 60, 0.86)' : 'rgba(236, 243, 239, 0.95)',
-    badgeCheckText: dark ? '#cde2d8' : '#254237',
-    badgeCallBg: dark ? 'rgba(15, 118, 110, 0.34)' : 'rgba(215, 244, 238, 0.96)',
-    badgeCallText: dark ? '#8ef5e4' : '#0d5e57',
-    badgeRaiseBg: dark ? 'rgba(180, 125, 32, 0.36)' : 'rgba(254, 241, 214, 0.96)',
-    badgeRaiseText: dark ? '#f6d58e' : '#8a580e',
-    badgeAllInBg: dark ? 'rgba(176, 40, 56, 0.48)' : 'rgba(253, 224, 228, 0.98)',
-    badgeAllInText: dark ? '#ffb4bd' : '#9b1c2c',
-    badgeFoldBg: dark ? 'rgba(30, 38, 36, 0.65)' : 'rgba(226, 232, 229, 0.85)',
-    badgeFoldText: dark ? '#8d9e96' : '#5f7068',
-    badgeWinBg: dark ? 'rgba(214, 168, 64, 0.32)' : 'rgba(255, 246, 214, 0.98)',
-    badgeWinText: dark ? '#fbe098' : '#7a520a',
+    // Both modes use dark felt. Keep action text equally legible on all three cloths.
+    badgeCheckBg: '#09171b73',
+    badgeCheckText: '#edf3ef',
+    badgeCallBg: '#09171b73',
+    badgeCallText: '#edf3ef',
+    badgeRaiseBg: '#09171b8a',
+    badgeRaiseText: '#ffdda6',
+    badgeAllInBg: '#411d26ce',
+    badgeAllInText: '#ffcfca',
+    badgeFoldBg: '#09171b73',
+    badgeFoldText: '#bfcac6',
+    badgeWinBg: '#281f17c9',
+    badgeWinText: '#ffe5b2',
     shadow: 'rgba(0, 0, 0, 0.34)',
   };
 }

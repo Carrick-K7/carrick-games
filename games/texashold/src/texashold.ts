@@ -4,7 +4,6 @@ import {
   Particles,
   fx,
   ease,
-  withAlpha,
 } from '@carrick/game-sdk/fx';
 import {
   dealPack,
@@ -20,7 +19,9 @@ import { loadTable, saveTable, type TableSettings } from './texasholdTable.js';
 import { PokerTablePicker } from './texasholdPicker.js';
 import { PokerAudio } from './texasholdAudio.js';
 import {
+  chipText,
   createPokerPalette,
+  tableFont,
   feltStyleLabel,
   loadPokerPreferences,
   nextFeltStyle,
@@ -735,11 +736,11 @@ export class TexasHoldGame extends BaseGame {
         player.lastActionKind = 'check';
         this.audio.checkKnock();
       } else if (amount < toCall) {
-        player.lastAction = { en: `Call all-in ${player.bet}`, zh: `跟注全下 ${player.bet}` };
+        player.lastAction = { en: `Call all-in ${chipText(player.bet)}`, zh: `跟注全下 ${chipText(player.bet)}` };
         player.lastActionKind = 'all-in';
         this.audio.allInSplash();
       } else {
-        player.lastAction = { en: `Call ${toCall}`, zh: `跟注 ${toCall}` };
+        player.lastAction = { en: `Call ${chipText(toCall)}`, zh: `跟注 ${chipText(toCall)}` };
         player.lastActionKind = 'call';
         this.audio.chipBet(amount);
       }
@@ -758,11 +759,11 @@ export class TexasHoldGame extends BaseGame {
       player.acted = true;
       this.motion.badge(playerIndex);
       if (player.allIn) {
-        player.lastAction = { en: `All-in ${player.bet}`, zh: `全下 ${player.bet}` };
+        player.lastAction = { en: `All-in ${chipText(player.bet)}`, zh: `全下 ${chipText(player.bet)}` };
         player.lastActionKind = 'all-in';
         this.audio.allInSplash();
       } else {
-        player.lastAction = { en: `Raise to ${player.bet}`, zh: `加注到 ${player.bet}` };
+        player.lastAction = { en: `Raise to ${chipText(player.bet)}`, zh: `加注到 ${chipText(player.bet)}` };
         player.lastActionKind = 'raise';
         this.audio.chipBet(amount);
       }
@@ -784,7 +785,7 @@ export class TexasHoldGame extends BaseGame {
       }
       player.acted = true;
       this.motion.badge(playerIndex);
-      player.lastAction = { en: `All-in ${target}`, zh: `全下 ${target}` };
+      player.lastAction = { en: `All-in ${chipText(target)}`, zh: `全下 ${chipText(target)}` };
       player.lastActionKind = 'all-in';
       this.audio.allInSplash();
     }
@@ -1045,7 +1046,7 @@ export class TexasHoldGame extends BaseGame {
     for (const player of this.players) {
       player.out = player.chips <= 0;
       if (player.wonThisHand > 0) {
-        player.lastAction = { en: `Won ${player.wonThisHand}`, zh: `赢得 ${player.wonThisHand}` };
+        player.lastAction = { en: `Won ${chipText(player.wonThisHand)}`, zh: `赢得 ${chipText(player.wonThisHand)}` };
         player.lastActionKind = 'win';
       } else if (player.folded) {
         player.lastAction = player.lastAction ?? { en: 'Folded', zh: '已弃牌' };
@@ -1107,7 +1108,7 @@ export class TexasHoldGame extends BaseGame {
     const player = this.players[index];
     const posted = Math.min(player.chips, amount);
     this.commitChips(player, posted);
-    player.lastAction = { en: `${label} ${posted}`, zh: `${labelZh} ${posted}` };
+    player.lastAction = { en: `${label} ${chipText(posted)}`, zh: `${labelZh} ${chipText(posted)}` };
     player.lastActionKind = 'call';
   }
 
@@ -1264,7 +1265,7 @@ export class TexasHoldGame extends BaseGame {
     align: CanvasTextAlign = 'center',
     weight = 400,
   ) {
-    ctx.font = `${weight} ${size}px system-ui, -apple-system, sans-serif`;
+    ctx.font = tableFont(size, weight);
     ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
@@ -1273,42 +1274,24 @@ export class TexasHoldGame extends BaseGame {
 
   private drawHeader(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
     const hand = Math.max(1, Math.min(this.settings.hands, this.completedHands + (this.state === 'playing' ? 1 : 0)));
-    const size = l.wide ? Math.max(14, Math.min(22, l.width / 81)) : l.width < 380 ? 12 : l.compact ? 13 : 15;
-    const y = l.top + size * 0.95;
+    const size = l.wide ? Math.max(14, Math.min(21, l.width / 85)) : l.width < 380 ? 12 : l.compact ? 13 : 14;
+    const y = l.top + Math.round((l.table.y - l.top) * 0.36 + size * 0.32);
+    const cx = l.left + l.width / 2;
     const handText = zh ? `第 ${hand} / ${this.settings.hands} 局` : `Hand ${hand} / ${this.settings.hands}`;
     const blindText = zh ? `盲注 ${SMALL_BLIND} / ${BIG_BLIND}` : `Blinds ${SMALL_BLIND} / ${BIG_BLIND}`;
-    const inset = l.wide ? size * 1.3 : 3;
-    this.text(ctx, handText, l.dock.x + inset, y, size, theme.text, 'left', 650);
-    this.text(ctx, blindText, l.dock.x + l.dock.w - inset, y, size, theme.text, 'right', 600);
-    const cx = l.left + l.width / 2;
-    const accent = theme.dark ? '#f6d791' : '#784700';
-    if (!l.wide) {
-      this.text(ctx, this.getStreetLabel(zh), cx, y, size, accent, 'center', 700);
-      return;
+    const stage = this.getStreetLabel(zh);
+    const offset = Math.min(l.width * 0.215, size * (l.wide ? 6.8 : 4.6));
+    const gap = Math.min(size * 0.9, l.width * 0.02);
+    ctx.font = tableFont(size, 600);
+    const half = ctx.measureText(stage).width / 2;
+    this.text(ctx, handText, cx - offset, y, size, theme.muted, 'right');
+    this.text(ctx, blindText, cx + offset, y, size, theme.muted, 'left');
+    this.text(ctx, stage, cx, y, size, theme.primary, 'center', 600);
+    ctx.fillStyle = theme.border;
+    for (const side of [-1, 1]) {
+      const rule = offset - half - gap * 2;
+      if (rule > 0) ctx.fillRect(cx + side * (half + gap), y - Math.round(size * 0.37), side * rule, 1);
     }
-
-    const streets: readonly [Street, string, string][] = [
-      ['preflop', 'Preflop', '翻牌前'], ['flop', 'Flop', '翻牌'], ['turn', 'Turn', '转牌'],
-      ['river', 'River', '河牌'], ['showdown', 'Showdown', '摊牌'],
-    ];
-    const gap = Math.min(size * 2.25, l.width / 27);
-    ctx.font = `650 ${size}px system-ui, sans-serif`;
-    const widths = streets.map(([, en, cn]) => ctx.measureText(zh ? cn : en).width);
-    let start = cx - (widths.reduce((sum, value) => sum + value, 0) + gap * 4) / 2;
-    streets.forEach(([key, en, cn], i) => {
-      const active = this.stage === key;
-      const middle = start + widths[i] / 2;
-      this.text(ctx, zh ? cn : en, middle, y, size, active ? accent : theme.muted, 'center', active ? 700 : 500);
-      if (active) {
-        ctx.fillStyle = accent;
-        ctx.fillRect(middle - widths[i] * 0.44, y + 7, widths[i] * 0.88, 2);
-      }
-      start += widths[i] + gap;
-      if (i < 4) {
-        ctx.fillStyle = withAlpha(theme.muted, 0.55);
-        ctx.fillRect(start - gap * 0.76, y - size * 0.4, gap * 0.52, 1);
-      }
-    });
   }
 
   private drawCommunity(ctx: CanvasRenderingContext2D, theme: PokerPalette, zh: boolean, l: PokerLayout) {
@@ -1382,8 +1365,12 @@ export class TexasHoldGame extends BaseGame {
       const roleLabel = many && !l.wide && role ? role + ' ' : '';
       const label = `${roleLabel}${active ? '› ' : selected ? '✓ ' : ''}${name}${delta}`;
       const status = this.playerStatus(player, zh);
+      // On wide tables the chips already show the amount, and the puck marks the blind.
+      const blindPosted = l.betAnchors[index] && this.state === 'playing' && this.stage === 'preflop' && player.bet > 0 &&
+        !player.acted && !player.allIn && !dim && (index === this.smallBlindIndex || index === this.bigBlindIndex);
       const street = many && this.state === 'playing' && player.bet > 0 && !dim
-        ? (player.allIn ? (zh ? '全下 ' : 'All-in ') : (zh ? '下注 ' : 'Bet ')) + player.bet : status;
+        ? (player.allIn ? (zh ? '全下 ' : 'All-in ') : (zh ? '下注 ' : 'Bet ')) + chipText(player.bet)
+        : blindPosted ? '' : status;
 
       this.renderer.drawSeat(ctx, plaque, persona, label, player.chips, active, selected, dim,
         this.reducedMotion.matches ? 1 : this.motion.turnProgress(), seat.inlineStatus ? street : '');
@@ -1398,19 +1385,23 @@ export class TexasHoldGame extends BaseGame {
       }
       if (street && !seat.inlineStatus) {
         const size = l.wide ? Math.min(22, Math.max(13, ch * 0.17)) : Math.min(16, Math.max(11, ch * 0.22));
-        const badgeX = l.compact && !many ? plaque.x + plaque.w / 2 : seat.x;
+        const badgeX = (l.compact && !many) || (l.wide && many) ? plaque.x + plaque.w / 2 : seat.x;
         this.renderer.drawPill(ctx, badgeX, seat.badgeY, street, this.actionBadgeTone(player, theme),
-          size, seat.width - 4, selected ? '#f0cb72' : undefined);
+          size, (l.wide && many ? plaque.w : seat.width) - 4, selected ? '#f0cb72' : undefined);
       }
 
       const markerSize = l.wide ? Math.min(40, Math.max(22, ch * 0.36)) : Math.min(26, Math.max(17, ch * 0.39));
       // Two markers can belong to one player heads-up. Keep them off the card indices.
-      const markerX = many ? plaque.x + (cards.x > plaque.x ? 0 : plaque.w) : l.wide
+      const outsideLeft = many && cards.x > plaque.x;
+      const markerX = many ? plaque.x + (outsideLeft ? markerSize * 0.33 : plaque.w + markerSize * 0.28) : l.wide
         ? cards.x > plaque.x + plaque.w ? seat.x + seat.width / 2 + markerSize * 0.81 : plaque.x + plaque.w
         : l.compact ? plaque.x + markerSize * 0.14 : seat.x + ch * 0.76 + markerSize / 2;
-      const markerY = l.wide ? plaque.y + plaque.h / 2 : l.compact
+      const markerY = l.wide ? plaque.y + plaque.h * (outsideLeft ? 0.89 : 0.5) : l.compact
         ? plaque.y + plaque.h * 0.62 : cards.y + ch / 2;
-      if (!many || l.wide) this.drawSeatMarkers(ctx, index, markerX, markerY, markerSize);
+      if (!many || l.wide) {
+        const maxX = this.width - (this.viewport?.safeArea.right ?? 0) - markerSize * 0.59 - 1;
+        this.drawSeatMarkers(ctx, index, Math.min(markerX, maxX), markerY, markerSize);
+      }
       this.seatLayout[index] = { x: cards.x, y: cards.y + ch / 2 };
     }
     this.drawHuman(ctx, theme, zh, l, highlighting);
@@ -1420,16 +1411,15 @@ export class TexasHoldGame extends BaseGame {
     const human = this.players[0];
     const { x, y, w, h } = l.human;
     const cx = x + w / 2;
-    const cy = y + h / 2;
+    const cy = y + h * 0.48;
     const selected = this.highlightedSeat === 0;
-    const active = this.isHumanTurn();
     const balance = zh ? '你的筹码' : 'Your stack';
     const showHand = this.prefs.handHint && !human.folded && human.hole.length === 2;
     const caption = this.state === 'playing'
       ? showHand ? describeLiveHand(human.hole, this.community, zh) : this.playerStatus(human, zh)
       : `${zh ? '净收益' : 'Net'} ${this.signed(human.wonThisHand - human.committed)}`;
     const playing = this.state === 'playing';
-    const color = selected ? '#ffe29c' : active ? '#79f1d0' : '#f6eddb';
+    const color = selected ? '#ffe2a8' : theme.textOnFelt;
     const cardGap = h * 0.045;
     const cw = h * 0.71;
     const pairW = 2 * cw + cardGap;
@@ -1437,32 +1427,29 @@ export class TexasHoldGame extends BaseGame {
     const marker = Math.min(l.splitHand ? 44 : 25, Math.max(18, h * 0.23));
     if (l.splitHand) {
       const wing = (w - pairW) / 2;
-      const plaqueH = h * 0.66;
-      const size = Math.max(13, Math.min(24, h * 0.095));
-      this.renderer.drawPlaque(ctx, { x, y: cy - plaqueH / 2, w, h: plaqueH }, active, selected);
-      const amountX = x + wing * 0.5;
-      const infoX = x + w - wing * 0.5;
-      this.text(ctx, balance, amountX, cy - h * 0.087, size, theme.mutedOnFelt, 'center', 500);
-      this.renderer.fitText(ctx, String(human.chips), amountX, cy + h * 0.192, h * 0.235, '#ffdf9d', wing - 14);
+      const size = Math.max(13, Math.min(23, h * 0.095));
+      const amountX = x + wing * 0.51;
+      const infoX = x + w - wing * 0.51;
+      this.text(ctx, balance, amountX, cy - h * 0.09, size, theme.mutedOnFelt);
+      this.renderer.fitText(ctx, chipText(human.chips), amountX, cy + h * 0.158, h * 0.224, '#ffebc5', wing - 18, 600);
       const title = !playing ? (zh ? '本局结算' : 'This hand')
         : showHand ? (zh ? '当前牌型' : 'Your hand') : (zh ? '本轮行动' : 'Your action');
-      this.text(ctx, title, infoX, cy - h * 0.087, size, theme.mutedOnFelt, 'center', 500);
-      this.renderer.fitText(ctx, caption || '—', infoX, cy + h * 0.147, Math.max(17, h * 0.158), color, wing - 22);
+      this.text(ctx, title, infoX, cy - h * 0.09, size, theme.mutedOnFelt);
+      this.renderer.fitText(ctx, caption || '—', infoX, cy + h * 0.127, Math.max(17, h * 0.157), color, wing - 22, 500);
       this.drawSeatMarkers(ctx, 0, x, cy, marker);
     } else {
       const infoX = x + pairW + Math.min(10, h * 0.08);
       const infoW = w - (infoX - x);
       const mid = infoX + infoW / 2;
       const size = Math.min(16, Math.max(11, h * 0.143));
-      this.renderer.drawPlaque(ctx, { x: infoX, y, w: infoW, h }, active, selected);
-      this.renderer.fitText(ctx, balance, mid, y + h * 0.23, size, theme.mutedOnFelt, infoW - 8);
-      this.renderer.fitText(ctx, String(human.chips), mid, y + h * 0.615, Math.min(34, h * 0.344), '#ffdf9d', infoW - 8);
+      this.renderer.fitText(ctx, balance, mid, y + h * 0.204, size, theme.mutedOnFelt, infoW - 8, 400);
+      this.renderer.fitText(ctx, chipText(human.chips), mid, y + h * 0.558, Math.min(36, h * 0.335), '#ffebc5', infoW - 8, 600);
       const divider = caption.lastIndexOf(' · ');
       if (divider > 0 && h >= 85 && caption.length * size * 0.59 > infoW - 6) {
         this.renderer.fitText(ctx, caption.slice(0, divider), mid, y + h * 0.78, size * 0.9, color, infoW - 8);
         this.renderer.fitText(ctx, caption.slice(divider + 3), mid, y + h * 0.93, size * 0.9, color, infoW - 8);
       } else {
-        this.renderer.fitText(ctx, caption, mid, y + h * 0.885, size, color, infoW - 8);
+        this.renderer.fitText(ctx, caption, mid, y + h * 0.788, size, color, infoW - 8);
       }
       this.drawSeatMarkers(ctx, 0, x - marker * 0.68, cy, marker);
     }
@@ -1483,9 +1470,10 @@ export class TexasHoldGame extends BaseGame {
     if (player.out) return zh ? '出局' : 'Out';
     if (player.folded) return zh ? '已弃牌' : 'Folded';
     if (hand) return zh ? hand.labelZh : hand.label;
-    if (player.allIn) return player.lastAction ? (zh ? player.lastAction.zh : player.lastAction.en) : (zh ? '全下' : 'All-in');
-    if (player.bet > 0 && !player.lastAction) return zh ? `下注 ${player.bet}` : `Bet ${player.bet}`;
-    return player.lastAction ? (zh ? player.lastAction.zh : player.lastAction.en) : '';
+    if (player.allIn && !player.lastAction) return zh ? '全下' : 'All-in';
+    if (player.bet > 0 && !player.lastAction) return zh ? `下注 ${chipText(player.bet)}` : `Bet ${chipText(player.bet)}`;
+    const last = player.lastAction;
+    return last ? (zh ? last.zh : last.en) : '';
   }
 
   private drawSeatMarkers(ctx: CanvasRenderingContext2D, index: number, x: number, y: number, size: number) {
@@ -1504,6 +1492,13 @@ export class TexasHoldGame extends BaseGame {
     });
   }
 
+  private callPrice() {
+    const player = this.players[0];
+    const amount = Math.min(Math.max(0, this.currentBet - player.bet), player.chips);
+    const odds = amount ? Math.round(100 * amount / (this.getPotSize() + amount)) : 0;
+    return { amount, odds };
+  }
+
   private status(zh: boolean): string {
     if (this.state !== 'playing') {
       const actualPots = this.handPots.filter(pot => !pot.refund);
@@ -1518,17 +1513,15 @@ export class TexasHoldGame extends BaseGame {
     }
     if (this.pendingAllIn) {
       return zh
-        ? `确认投入剩余 ${this.players[0].chips} 筹码？`
-        : `Commit your remaining ${this.players[0].chips} chips?`;
+        ? `确认投入剩余 ${chipText(this.players[0].chips)} 筹码？`
+        : `Commit your remaining ${chipText(this.players[0].chips)} chips?`;
     }
     if (this.isHumanTurn()) {
-      const toCall = Math.min(Math.max(0, this.currentBet - this.players[0].bet), this.players[0].chips);
+      const { amount: toCall, odds } = this.callPrice();
       if (toCall > 0) {
-        const pot = this.getPotSize();
-        const odds = Math.round((toCall / Math.max(1, pot + toCall)) * 100);
         return zh
-          ? `轮到你 · 跟注 ${toCall} · 底池赔率 ${odds}%`
-          : `Your turn · Call ${toCall} · ${odds}% pot odds`;
+          ? `轮到你 · 跟注 ${chipText(toCall)} · 底池赔率 ${odds}%`
+          : `Your turn · Call ${chipText(toCall)} · ${odds}% pot odds`;
       }
       return zh ? '轮到你 · 可过牌或下注' : 'Your turn · Check or bet';
     }
@@ -1557,7 +1550,25 @@ export class TexasHoldGame extends BaseGame {
     const settled = this.state === 'betweenHands' && l.columns === 2;
     const waiting = !l.wide && l.sizing && !sizing;
     const y = waiting && !settled ? (l.status.y + l.dock.y) / 2 : l.statusY;
-    this.renderer.fitText(ctx, this.status(zh), l.dock.x + w / 2, y + size * 0.35, size, color, w - 4);
+    if (sizing) {
+      // The native controls already name the legal actions and their prices.
+      // Keep the full announcement in the live region for assistive technology.
+      const { amount: call, odds } = this.callPrice();
+      const turn = zh ? '轮到你' : 'Your turn';
+      const hint = call ? (zh ? `底池赔率 ${odds}%` : `${odds}% pot odds`) : '';
+      ctx.font = tableFont(size);
+      const hintW = hint ? ctx.measureText(hint).width + size * 1.3 : 0;
+      const turnW = ctx.measureText(turn).width;
+      const start = l.dock.x + (inline ? size * 0.9 : (w - turnW - hintW + size) / 2);
+      ctx.beginPath();
+      ctx.arc(start - size * 0.74, y, size * 0.19, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      this.text(ctx, turn, start, y + size * 0.35, size, theme.text, 'left', 500);
+      if (hint) this.text(ctx, hint, start + turnW + size * 1.3, y + size * 0.35, size, theme.muted, 'left');
+    } else {
+      this.renderer.fitText(ctx, this.status(zh), l.dock.x + w / 2, y + size * 0.35, size, color, w - 4);
+    }
     if (settled) {
       // The second row vacated by betting controls can show the settlement
       // without moving the board or opening the detailed pot breakdown.
@@ -1567,7 +1578,7 @@ export class TexasHoldGame extends BaseGame {
       [human.committed, human.wonThisHand].forEach((amount, i) => {
         const cx = l.dock.x + l.dock.w * (0.25 + i * 0.5);
         this.text(ctx, label[i], cx, rowY - 3, 13, theme.muted, 'center', 500);
-        this.text(ctx, String(amount), cx, rowY + 20, 20, theme.text, 'center', 700);
+        this.text(ctx, chipText(amount), cx, rowY + 20, 20, theme.text, 'center', 700);
       });
     }
   }
@@ -1621,7 +1632,7 @@ export class TexasHoldGame extends BaseGame {
       step: bounds.min % 5 === 0 && bounds.max % 5 === 0 ? 5 : 1,
       value,
       label: zh ? '加注金额' : 'Raise amount',
-      valueText: zh ? `加注到 ${value}` : `Raise to ${value}`,
+      valueText: zh ? `加注到 ${chipText(value)}` : `Raise to ${chipText(value)}`,
       presets,
       floating: !l.sizing,
     };
@@ -1693,18 +1704,18 @@ export class TexasHoldGame extends BaseGame {
     if (this.pendingAllIn) {
       return [
         { id: 'cancel', label: zh ? '取消' : 'Cancel', enabled: true, tone: 'neutral' },
-        { id: 'call', label: toCall === 0 ? (zh ? '过牌' : 'Check') : `${zh ? '跟注' : 'Call'} ${toCall}`, enabled: false, tone: 'call' },
+        { id: 'call', label: toCall === 0 ? (zh ? '过牌' : 'Check') : `${zh ? '跟注' : 'Call'} ${chipText(toCall)}`, enabled: false, tone: 'call' },
         { id: 'raise', label: zh ? '加注' : 'Raise', enabled: false, tone: 'raise' },
-        { id: 'all-in', label: zh ? `确认全下 ${human.chips}` : `Confirm ${human.chips}`, enabled: true, primary: true, tone: 'confirm-allin' },
+        { id: 'all-in', label: zh ? `确认全下 ${chipText(human.chips)}` : `Confirm ${chipText(human.chips)}`, enabled: true, primary: true, tone: 'confirm-allin' },
       ];
     }
     return [
       { id: 'fold', label: zh ? '弃牌' : 'Fold', enabled: canAct, tone: 'fold' },
-      { id: 'call', label: toCall === 0 ? (zh ? '过牌' : 'Check') : `${zh ? '跟注' : 'Call'} ${toCall}`, enabled: canAct, primary: true, tone: 'call' },
+      { id: 'call', label: toCall === 0 ? (zh ? '过牌' : 'Check') : `${zh ? '跟注' : 'Call'} ${chipText(toCall)}`, enabled: canAct, primary: true, tone: 'call' },
       {
         id: 'raise',
         label: canRaise
-          ? (this.currentBet === 0 ? `${zh ? '下注' : 'Bet'} ${raiseTarget}` : `${zh ? '加到' : 'Raise to'} ${raiseTarget}`)
+          ? (this.currentBet === 0 ? `${zh ? '下注' : 'Bet'} ${chipText(raiseTarget)}` : `${zh ? '加到' : 'Raise to'} ${chipText(raiseTarget)}`)
           : (zh ? '加注' : 'Raise'),
         enabled: canAct && canRaise,
         tone: 'raise',
@@ -1717,12 +1728,12 @@ export class TexasHoldGame extends BaseGame {
     this.drawResultOverlay(ctx, {
       title: zh ? '牌局结束' : 'Tournament complete',
       tone: this.players[0].chips > 0 ? 'success' : 'danger',
-      details: [`${zh ? '筹码' : 'Chips'} ${this.score}`, `${zh ? '完成局数' : 'Hands'} ${this.completedHands}/${this.settings.hands}`],
+      details: [`${zh ? '筹码' : 'Chips'} ${chipText(this.score)}`, `${zh ? '完成局数' : 'Hands'} ${this.completedHands}/${this.settings.hands}`],
       hint: zh ? '点击、空格或回车重新开始' : 'Click, Space or Enter to play again',
     });
   }
 
-  private signed(amount: number) { return amount > 0 ? `+${amount}` : amount < 0 ? `−${Math.abs(amount)}` : '0'; }
+  private signed(amount: number) { return amount > 0 ? `+${chipText(amount)}` : amount < 0 ? `−${chipText(Math.abs(amount))}` : '0'; }
 
   private revealHole(player: Player) {
     return (player.isHuman && !player.folded) || (this.state !== 'playing' && !player.folded && this.showdownHands.has(player.seat));
@@ -1739,15 +1750,15 @@ export class TexasHoldGame extends BaseGame {
     const hand = selected && this.showdownHands.get(selected.seat);
     const title = selected && hand ? `${zh ? selected.nameZh : selected.name} · ${zh ? hand.labelZh : hand.label}` : (zh ? '本手结算' : 'Hand settlement');
     const rows = [zh
-      ? `你的投入 ${human.committed} · 收回 ${human.wonThisHand} · 净收益 ${this.signed(human.wonThisHand - human.committed)}`
-      : `You committed ${human.committed} · Returned ${human.wonThisHand} · Net ${this.signed(human.wonThisHand - human.committed)}`];
+      ? `你的投入 ${chipText(human.committed)} · 收回 ${chipText(human.wonThisHand)} · 净收益 ${this.signed(human.wonThisHand - human.committed)}`
+      : `You committed ${chipText(human.committed)} · Returned ${chipText(human.wonThisHand)} · Net ${this.signed(human.wonThisHand - human.committed)}`];
     if (hand?.bestFive) {
       rows.push(`${zh ? '高亮最佳五张' : 'Highlighted best five'}: ${hand.bestFive.map(card => `${rankLabel(card.rank)}${suitSymbol(card.suit)}`).join(' ')}`);
     }
     this.handPots.forEach((pot, i) => {
       const label = pot.refund ? (zh ? '退回' : 'Return') : i === 0 ? (zh ? '主池' : 'Main pot') : (zh ? `边池 ${i}` : `Side pot ${i}`);
-      const names = pot.winners.map(index => `${zh ? this.players[index].nameZh : this.players[index].name} ${pot.payouts[index]}`).join(' / ');
-      rows.push(`${label} ${pot.amount} → ${names}. ${zh ? pot.explanation.zh : pot.explanation.en}`);
+      const names = pot.winners.map(index => `${zh ? this.players[index].nameZh : this.players[index].name} ${chipText(pot.payouts[index])}`).join(' / ');
+      rows.push(`${label} ${chipText(pot.amount)} → ${names}. ${zh ? pot.explanation.zh : pot.explanation.en}`);
     });
     return { title, body: rows.join('\n') };
   }

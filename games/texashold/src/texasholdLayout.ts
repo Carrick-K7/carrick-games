@@ -159,10 +159,11 @@ function manySeats(table: PokerRect, count: number, wide: boolean, compact: bool
   const sides = wide ? (count - lanes) / 2 : 0;
   const rows = Math.ceil(count / lanes);
   const cols = Math.ceil(count / rows);
-  const pitch = wide ? w * 0.53 / lanes : w / cols;
+  // Leave a distinct break between a player's cards and the next portrait.
+  const pitch = wide ? w * (lanes === 3 ? 0.60 : 0.53) / lanes : w / cols;
   const rowH = wide ? h * 0.285 : (potTop - y - 3) / rows;
   const inlineStatus = rowH < 53;
-  const available = wide ? Math.min(pitch - 8, w * 0.214) : pitch - 5;
+  const available = wide ? Math.min(w * 0.53 / lanes - 8, w * 0.214) : pitch - 5;
   const ch = Math.floor(Math.min(
     wide ? h * 0.103 : rowH * (inlineStatus ? 0.74 : 0.55),
     Math.max(18, available * (wide ? 0.235 : 0.222)),

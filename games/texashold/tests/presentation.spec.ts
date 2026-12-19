@@ -456,3 +456,41 @@ test('split one pot once across folded contribution levels and give the odd chip
   });
   expect(splits).toEqual([[{ 0: 30, 1: 30 }], [{ 0: 30, 1: 31 }]]);
 });
+
+for (const [width, height, zh] of [[320, 480, false], [480, 320, true], [390, 844, true], [1280, 800, false]] as const) {
+  test(`deep stack amounts fit and the amount itself activates the button at ${width}x${height}`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await fixture(page, zh, zh);
+    await page.evaluate(() => {
+      const game = (window as any).poker;
+      game.settings = { seats: 10, hands: 100, stack: 10000, difficulty: 'standard' };
+      game.init();
+      game.motion.settle();
+      game.renderFrame();
+    });
+    const sizing = page.locator('[data-texashold-sizing]');
+    if (!await sizing.isVisible()) await page.locator('[data-texashold-adjust]').click();
+    const slider = sizing.locator('input');
+    await slider.focus();
+    await page.keyboard.press('End');
+    await expect(slider).toHaveValue('10000');
+    await expect(slider).toHaveAttribute('aria-valuetext', zh ? '加注到 10,000' : 'Raise to 10,000');
+    await expect(sizing.locator('.poker-readout')).toHaveText('10,000');
+    await expect(button(page, 'raise')).toHaveText(zh ? '加到 10,000' : 'Raise to 10,000');
+    const checkFit = async () => {
+      const overflow = await page.locator('[data-texashold-actions] button:visible, [data-texashold-sizing]:visible')
+        .evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight)
+          .map(n => n.textContent));
+      expect(overflow).toEqual([]);
+    };
+    await checkFit();
+    await page.screenshot({ path: testInfo.outputPath('deep-stack.png') });
+    const amount = (await button(page, 'raise').locator('strong').boundingBox())!;
+    await page.mouse.click(amount.x + amount.width / 2, amount.y + amount.height / 2);
+    await expect(button(page, 'all-in')).toHaveText(zh ? '确认全下 10,000' : 'Confirm 10,000');
+    await checkFit();
+    await page.screenshot({ path: testInfo.outputPath('confirmation.png') });
+    await button(page, 'cancel').click();
+    expect(await page.evaluate(() => (window as any).poker.getDiagnostics().chips[0])).toBe(10000);
+  });
+}
