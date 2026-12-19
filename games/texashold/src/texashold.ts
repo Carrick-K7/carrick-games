@@ -1263,7 +1263,7 @@ export class TexasHoldGame extends BaseGame {
     size: number,
     color: string,
     align: CanvasTextAlign = 'center',
-    weight = 400,
+    weight: number | 'display' = 440,
   ) {
     ctx.font = tableFont(size, weight);
     ctx.textAlign = align;
@@ -1282,11 +1282,15 @@ export class TexasHoldGame extends BaseGame {
     const stage = this.getStreetLabel(zh);
     const offset = Math.min(l.width * 0.215, size * (l.wide ? 6.8 : 4.6));
     const gap = Math.min(size * 0.9, l.width * 0.02);
-    ctx.font = tableFont(size, 600);
-    const half = ctx.measureText(stage).width / 2;
     this.text(ctx, handText, cx - offset, y, size, theme.muted, 'right');
     this.text(ctx, blindText, cx + offset, y, size, theme.muted, 'left');
-    this.text(ctx, stage, cx, y, size, theme.primary, 'center', 600);
+    const stageSize = l.compact ? size : Math.round(size * 1.17);
+    ctx.save();
+    ctx.letterSpacing = `${stageSize * (zh ? 0.12 : 0.025)}px`;
+    this.text(ctx, stage, cx, y + Math.round((stageSize - size) * 0.35), stageSize,
+      theme.primary, 'center', stageSize >= 16 ? 'display' : 570);
+    const half = ctx.measureText(stage).width / 2;
+    ctx.restore();
     ctx.fillStyle = theme.border;
     for (const side of [-1, 1]) {
       const rule = offset - half - gap * 2;
@@ -1430,26 +1434,31 @@ export class TexasHoldGame extends BaseGame {
       const size = Math.max(13, Math.min(23, h * 0.095));
       const amountX = x + wing * 0.51;
       const infoX = x + w - wing * 0.51;
-      this.text(ctx, balance, amountX, cy - h * 0.09, size, theme.mutedOnFelt);
-      this.renderer.fitText(ctx, chipText(human.chips), amountX, cy + h * 0.158, h * 0.224, '#ffebc5', wing - 18, 600);
       const title = !playing ? (zh ? '本局结算' : 'This hand')
         : showHand ? (zh ? '当前牌型' : 'Your hand') : (zh ? '本轮行动' : 'Your action');
+      ctx.save();
+      ctx.letterSpacing = `${size * (zh ? 0.08 : 0.025)}px`;
+      this.text(ctx, balance, amountX, cy - h * 0.09, size, theme.mutedOnFelt);
       this.text(ctx, title, infoX, cy - h * 0.09, size, theme.mutedOnFelt);
-      this.renderer.fitText(ctx, caption || '—', infoX, cy + h * 0.127, Math.max(17, h * 0.157), color, wing - 22, 500);
+      ctx.restore();
+      this.renderer.fitText(ctx, chipText(human.chips), amountX, cy + h * 0.172, h * 0.24, '#ffebc5', wing - 18, 'display');
+      this.renderer.fitText(ctx, caption || '—', infoX, cy + h * 0.14, Math.max(17, h * 0.163), color, wing - 22,
+        playing && showHand ? 'display' : 530);
       this.drawSeatMarkers(ctx, 0, x, cy, marker);
     } else {
       const infoX = x + pairW + Math.min(10, h * 0.08);
       const infoW = w - (infoX - x);
       const mid = infoX + infoW / 2;
       const size = Math.min(16, Math.max(11, h * 0.143));
-      this.renderer.fitText(ctx, balance, mid, y + h * 0.204, size, theme.mutedOnFelt, infoW - 8, 400);
-      this.renderer.fitText(ctx, chipText(human.chips), mid, y + h * 0.558, Math.min(36, h * 0.335), '#ffebc5', infoW - 8, 600);
+      this.renderer.fitText(ctx, balance, mid, y + h * 0.204, size, theme.mutedOnFelt, infoW - 8, 440);
+      this.renderer.fitText(ctx, chipText(human.chips), mid, y + h * 0.558, Math.min(37, h * 0.335), '#ffebc5', infoW - 8, 'display');
       const divider = caption.lastIndexOf(' · ');
       if (divider > 0 && h >= 85 && caption.length * size * 0.59 > infoW - 6) {
         this.renderer.fitText(ctx, caption.slice(0, divider), mid, y + h * 0.78, size * 0.9, color, infoW - 8);
         this.renderer.fitText(ctx, caption.slice(divider + 3), mid, y + h * 0.93, size * 0.9, color, infoW - 8);
       } else {
-        this.renderer.fitText(ctx, caption, mid, y + h * 0.788, size, color, infoW - 8);
+        // Clear the comma in a five-digit stack even if the cards are only 45px tall.
+        this.renderer.fitText(ctx, caption, mid, y + h * (h < 70 ? 0.875 : 0.81), size, color, infoW - 8);
       }
       this.drawSeatMarkers(ctx, 0, x - marker * 0.68, cy, marker);
     }

@@ -100,15 +100,17 @@ export class PokerActions {
         appearance:none;box-sizing:border-box;min-width:0;cursor:pointer;touch-action:manipulation;
         margin:0;padding:0 5px;border:1px solid transparent;border-radius:8px;
         background:transparent;color:var(--poker-text);font:500 14px/1.2 ${TABLE_FONT};
-        font-variant-numeric:tabular-nums;
+        font-variant-numeric:tabular-nums;font-synthesis:none;
       }
       [data-texashold-actions] > button {
         width:100%;height:var(--target);align-items:center;justify-content:center;gap:0.48em;
-        font-size:var(--label);border-radius:clamp(9px,1.3vh,15px);letter-spacing:0.015em;
+        font-size:var(--label);font-weight:535;border-radius:clamp(9px,1.3vh,15px);
         background:var(--poker-surface);border-color:var(--poker-border);
       }
-      [data-texashold-actions] > button span {pointer-events:none}
-      [data-texashold-actions] > button strong {font-size:1.08em;font-weight:600;letter-spacing:0}
+      [data-texashold-actions] > button span {pointer-events:none;word-break:keep-all}
+      [data-texashold-actions] > button[data-tone="confirm-allin"] {font-size:min(var(--label),var(--confirmation))}
+      [data-texashold-actions]:not([data-tight]) > button span:lang(zh) {letter-spacing:0.065em}
+      [data-texashold-actions] > button strong {font-size:1.06em;font-weight:630;letter-spacing:0}
       [data-texashold-actions] svg, [data-texashold-adjust] svg {
         height:1.06em;width:1.06em;pointer-events:none;flex:none;
       }
@@ -157,17 +159,17 @@ export class PokerActions {
       [data-texashold-sizing] .poker-presets { display:flex;align-items:center;gap:2px;flex:none;border-radius:9px;background:var(--poker-surface); }
       [data-texashold-sizing] .poker-presets button {
         align-items:center;justify-content:center;height:44px;min-width:clamp(48px,5vw,90px);
-        font-size:clamp(14px,1.12vw,18px);font-weight:400;color:var(--poker-muted);white-space:nowrap;
+        font-size:clamp(14px,1.12vw,18px);font-weight:455;color:var(--poker-muted);white-space:nowrap;
       }
       [data-texashold-sizing] .poker-presets button[aria-pressed="true"] {
-        background:var(--poker-selected);color:var(--poker-gold-text);font-weight:600;
+        background:var(--poker-selected);color:var(--poker-gold-text);font-weight:555;
       }
       [data-texashold-sizing] .poker-presets button:disabled { opacity:0.42;cursor:not-allowed; }
       [data-texashold-sizing] .poker-readout {
-        flex-shrink:0;min-width:2.1em;text-align:right;font-weight:600;font-size:clamp(16px,1.42vw,24px);
+        flex-shrink:0;min-width:3.6em;margin-right:6px;text-align:right;font-weight:610;font-size:clamp(16px,1.42vw,24px);
         color:var(--poker-gold-text);
       }
-      [data-texashold-sizing][data-tight] {gap:6px;}
+      [data-texashold-sizing][data-tight] {gap:5px;}
       [data-texashold-sizing][data-tight] .poker-presets {gap:1px;}
       [data-texashold-sizing][data-tight] .poker-readout {font-size:14px}
       [data-texashold-sizing][data-tight] .poker-presets button {font-size:12px;min-width:44px;padding:0 3px;}
@@ -185,7 +187,7 @@ export class PokerActions {
         --control-value: 20;
         --slider-progress: calc(progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%);
 
-        appearance:none;flex:1 1 72px;min-width:54px;inline-size:100%;block-size:44px;
+        appearance:none;flex:1 1 72px;min-width:44px;inline-size:100%;block-size:44px;
         margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;
         touch-action:pan-y;
       }
@@ -373,6 +375,7 @@ export class PokerActions {
       display: hidden ? 'none' : 'grid',
       '--target': `${options.buttonHeight}px`,
       '--label': `${width / columns < 125 ? 13 : Math.min(23, Math.floor(width / columns / 8.8), Math.max(15, Math.round(options.buttonHeight * 0.306)))}px`,
+      '--confirmation': `${Math.max(13, Math.floor(width / columns / 10.8))}px`,
       'column-gap': `${Math.max(8, Math.round(width * 0.012))}px`,
       left: `${x}px`,
       top: `${y}px`,

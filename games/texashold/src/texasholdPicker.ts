@@ -1,5 +1,5 @@
 import type { GameViewport } from '@carrick/game-sdk/game';
-import { chipText, TABLE_FONT } from './texasholdTheme.js';
+import { chipText, DISPLAY_FONT, TABLE_FONT } from './texasholdTheme.js';
 import { TABLE_OPTIONS, tableSettings, type TableSettings } from './texasholdTable.js';
 
 const fields = {
@@ -24,7 +24,7 @@ const styles = `
   [data-texashold-settings], [data-texashold-picker] {
     --paper:#fffefa; --ink:#202b28; --muted:#53605b; --line:#dadcd4; --box:#f0f1eb;
     --accent:#264239; --on-accent:#fffefa; --gold:#745326; --tint:#f9f9f6;
-    font:400 15px/1.45 ${TABLE_FONT}; font-variant-numeric:tabular-nums; box-sizing:border-box;
+    font:440 15px/1.45 ${TABLE_FONT}; font-variant-numeric:tabular-nums; box-sizing:border-box;
     color:var(--ink); background:var(--paper); border:1px solid var(--line);
   }
   [data-texashold-settings][data-dark], [data-texashold-picker][data-dark] {
@@ -60,13 +60,14 @@ const styles = `
     display:flex;align-items:center;gap:12px;padding:16px 26px;flex-shrink:0;
   }
   [data-texashold-picker] header {padding-block:24px 14px}
-  [data-texashold-picker] h2 {font:500 25px/1.35 ${TABLE_FONT};letter-spacing:0.02em;margin:0}
+  [data-texashold-picker] h2 {font:665 26px/1.35 ${DISPLAY_FONT};margin:0}
+  [data-texashold-picker] h2:lang(zh) {letter-spacing:0.085em}
   [data-texashold-picker] header span {margin-left:auto;font-size:14px;color:var(--muted)}
   [data-texashold-picker] .table-fields {
     padding:8px 26px 16px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
   }
   [data-texashold-picker] fieldset {min-width:0;border:0;padding:0;margin:0 0 19px}
-  [data-texashold-picker] legend {font-weight:500;font-size:15px;width:100%;margin:0 0 8px;padding:0}
+  [data-texashold-picker] legend {font-weight:545;font-size:15px;width:100%;margin:0 0 8px;padding:0}
   [data-texashold-picker] output {float:right;color:var(--muted);font-size:14px;font-weight:400}
   [data-texashold-picker] .choices {
     display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:3px;
@@ -79,12 +80,12 @@ const styles = `
   [data-texashold-picker] label span, [data-texashold-picker] button {
     display:flex;align-items:center;justify-content:center;min-height:44px;touch-action:manipulation;
     background:transparent;border:1px solid transparent;border-radius:8px;
-    font:400 16px/1.2 ${TABLE_FONT};font-variant-numeric:tabular-nums;
+    font:485 16px/1.2 ${TABLE_FONT};font-variant-numeric:tabular-nums;
     cursor:pointer;color:var(--ink);padding:0 3px;margin:0;
   }
   [data-texashold-picker] label:hover span {background:var(--tint)}
   [data-texashold-picker] input:checked + span {
-    background:var(--tint);color:var(--gold);border-color:var(--gold);font-weight:600;
+    background:var(--tint);color:var(--gold);border-color:var(--gold);font-weight:620;
   }
   [data-texashold-picker] input:focus-visible + span, [data-texashold-picker] button:focus-visible,
   [data-texashold-settings]:focus-visible {outline:2px solid var(--gold);outline-offset:1px}

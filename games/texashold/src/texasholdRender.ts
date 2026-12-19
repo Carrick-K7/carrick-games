@@ -1,7 +1,8 @@
 import { ease, makeSprite, shade, withAlpha } from '@carrick/game-sdk/fx';
 import type { PokerLayout, PokerPoint, PokerRect } from './texasholdLayout.js';
 import type { PokerCard } from './texasholdRules.js';
-import { chipText, INDEX_FONT, tableFont, type PokerPalette } from './texasholdTheme.js';
+import { CardIndices } from './texasholdIndices.js';
+import { chipText, loadTableFonts, tableFont, type PokerPalette } from './texasholdTheme.js';
 import type { AiPersona } from './texasholdAi.js';
 
 export type Suit = 0 | 1 | 2 | 3;
@@ -172,12 +173,15 @@ export class PokerRenderer {
   private chipSprites = new Map<number, HTMLCanvasElement>();
   private cardBackCache = new Map<string, HTMLCanvasElement>();
   private dealerSprite: HTMLCanvasElement | null = null;
+  private readonly fonts: FontFace[];
+  private readonly indices = new CardIndices();
 
   private portraits?: HTMLImageElement;
   private extraPortraits?: HTMLImageElement;
   private court?: HTMLImageElement;
 
   constructor(assetUrl?: (path: string) => string) {
+    this.fonts = assetUrl ? loadTableFonts(assetUrl) : [];
     // Instance-owned images need no load callback. The live canvas picks up decoded
     // artwork on its next frame and keeps rank/suit or initials on a failed load.
     if (!assetUrl) return;
@@ -190,6 +194,7 @@ export class PokerRenderer {
   }
 
   dispose(): void {
+    for (const face of this.fonts) document.fonts.delete(face);
     this.portraits = undefined;
     this.extraPortraits = undefined;
     this.court = undefined;
@@ -499,12 +504,6 @@ export class PokerRenderer {
       c.strokeStyle = 'rgba(115, 88, 42, 0.35)';
       c.lineWidth = 0.7;
       c.stroke();
-      // Bold engraved D
-      c.fillStyle = '#182420';
-      c.font = tableFont(12, 600);
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('D', cx, cy + 0.5);
     }, 2);
     return this.dealerSprite;
   }
@@ -512,6 +511,14 @@ export class PokerRenderer {
   drawDealerButton(ctx: CanvasRenderingContext2D, x: number, y: number, size = 22): void {
     const sprite = this.getDealerSprite();
     ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+    // Keep a fallback letter out of the sprite cache while the face loads.
+    ctx.save();
+    ctx.fillStyle = '#182420';
+    ctx.font = tableFont(size * 0.5, 650);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('D', x, y + size * 0.17);
+    ctx.restore();
   }
 
   drawBlindChip(ctx: CanvasRenderingContext2D, x: number, y: number, label: 'SB' | 'BB', size = 20): void {
@@ -659,25 +666,18 @@ export class PokerRenderer {
 
     const suit = card.suit as Suit;
     const color = theme.suits[suit] ?? theme.black;
-    const rankStr = rankLabel(card.rank);
     // Compact cards use the whole face for the index. Both corners mirror at table scale.
     ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     if (h < 78) {
-      ctx.font = tableFont(Math.max(11, h * 0.41), 600);
-      ctx.fillText(rankStr, x + w / 2, y + h * 0.285, w * 0.92);
+      this.indices.draw(ctx, card.rank, x + w / 2, y + h * 0.28, h * 0.34);
       drawSuitGlyph(ctx, suit, x + w / 2, y + h * 0.704, w * 0.53, color);
     } else {
       const indexed = card.rank !== 14 && (h >= 96 || card.rank >= 11);
-      // Measure from the cap line so the suit clears the rank on each platform.
-      ctx.textBaseline = 'alphabetic';
       const indexX = w * (indexed ? 0.146 : 0.189);
-      ctx.font = `700 ${Math.round(h * (indexed ? 0.199 : 0.231))}px ${INDEX_FONT}`;
-      const offset = ctx.measureText('A').actualBoundingBoxAscent;
+      const indexH = h * (indexed ? 0.147 : 0.17);
       const drawIndex = () => {
-        ctx.fillText(rankStr, indexX, h * 0.061 + offset, indexX * 1.55);
-        drawSuitGlyph(ctx, suit, indexX, h * (indexed ? 0.27 : 0.31), h * (indexed ? 0.11 : 0.125), color);
+        this.indices.draw(ctx, card.rank, indexX, h * 0.056 + indexH / 2, indexH);
+        drawSuitGlyph(ctx, suit, indexX, h * (indexed ? 0.282 : 0.315), h * (indexed ? 0.11 : 0.125), color);
       };
       ctx.save();
       ctx.translate(x, y);
@@ -755,13 +755,14 @@ export class PokerRenderer {
   }
 
   fitText(ctx: CanvasRenderingContext2D, text: string, x: number, baseline: number, size: number,
-    color: string, width: number, weight = 500, align: CanvasTextAlign = 'center'): void {
+    color: string, width: number, weight: number | 'display' = 500, align: CanvasTextAlign = 'center'): void {
     ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = color;
-    ctx.font = tableFont(size, weight);
+    const fit = (px: number) => tableFont(px, weight === 'display' && px < 18 ? 540 : weight);
+    ctx.font = fit(size);
     const measured = ctx.measureText(text).width;
-    if (measured > width) ctx.font = tableFont(Math.max(10, Math.floor(size * width / measured)), weight);
+    if (measured > width) ctx.font = fit(Math.max(10, Math.floor(size * width / measured)));
     ctx.fillText(text, x, baseline, width);
   }
 
@@ -793,15 +794,15 @@ export class PokerRenderer {
     if (diameter) {
       this.drawAvatarMedallion(ctx, x + diameter / 2, cy, diameter / 2 - 1, persona, active, dim);
     }
-    const nameSize = Math.max(11, Math.min(22, h * 0.248));
+    const nameSize = Math.max(11, Math.min(22, h * 0.256));
     // Reserve five digits plus the separator on the tightest plaques, so
     // posting a blind does not change the type size from 10,000 to 9,980.
     const amountSize = w < 100 ? Math.min(13, room / 3.2) : Math.max(14, Math.min(37, h * 0.36));
-    this.fitText(ctx, label, tx, y + h * 0.405, nameSize, selected ? '#ffe2ae' : '#d6ddda', room, 400, align);
+    this.fitText(ctx, label, tx, y + h * 0.394, nameSize, selected ? '#ffe2ae' : '#d6ddda', room, 445, align);
     if (inlineStatus) {
       this.fitText(ctx, `${chipText(stack)} · ${inlineStatus}`, tx, y + h * 0.83, Math.min(13, h * 0.41), '#fff9ee', w - 4);
     } else {
-      this.fitText(ctx, chipText(stack), tx, y + h * 0.835, amountSize, '#fff9ee', room, 600, align);
+      this.fitText(ctx, chipText(stack), tx, y + h * 0.825, amountSize, '#fff9ee', room, 610, align);
     }
     if (active) {
       const length = room * (0.5 + 0.5 * (1 - emphasis));
@@ -865,8 +866,8 @@ export class PokerRenderer {
     const scale = 1 + pulse * 0.045;
     ctx.scale(scale, scale);
     const label = count > 1 ? (zh ? `${count} 个底池` : `${count} pots`) : (zh ? '底池' : 'Pot');
-    const labelFont = tableFont(Math.max(12, height * 0.39));
-    const valueFont = tableFont(Math.max(16, height * 0.76), 600);
+    const labelFont = tableFont(Math.max(12, height * 0.39), 455);
+    const valueFont = tableFont(Math.max(16, height * 0.8), height >= 28 ? 'display' : 575);
     ctx.font = labelFont;
     const labelW = ctx.measureText(label).width;
     ctx.font = valueFont;
@@ -883,7 +884,7 @@ export class PokerRenderer {
     ctx.fillText(amount, half, 0);
     ctx.font = labelFont;
     ctx.fillStyle = '#f6f3e8';
-    ctx.fillText(label, half - valueW - gap, 0);
+    ctx.fillText(label, half - valueW - gap, height * 0.035);
     ctx.restore();
   }
 

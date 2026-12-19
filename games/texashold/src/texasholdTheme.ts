@@ -1,9 +1,25 @@
 export type FeltStyle = 'emerald' | 'midnight' | 'burgundy';
 
-// Canvas and the native controls share the same Latin numerals and Chinese
-// fallbacks. Only the indices printed on the cards use a contrasting serif.
-export const TABLE_FONT = '"Avenir Next", "Segoe UI Variable Text", "Segoe UI", "Ubuntu Sans", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-export const INDEX_FONT = 'Georgia, "Times New Roman", "Liberation Serif", serif';
+// The Latin subset maps digits to tabular figures even on canvas, where the
+// CSS font-variant-numeric setting on the controls doesn't apply.
+export const TABLE_FONT = '"Holdem Latin", "Holdem SC", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+export const DISPLAY_FONT = '"Holdem Display", Georgia, "Songti SC", "Noto Serif CJK SC", serif';
+
+export function loadTableFonts(assetUrl: (path: string) => string): FontFace[] {
+  if (typeof FontFace === 'undefined' || !document.fonts) return [];
+  return [
+    ['Holdem Latin', 'table-latin', '200 800'],
+    ['Holdem SC', 'table-sc', '100 900'],
+    ['Holdem Display', 'display', '665'],
+  ].map(([family, file, weight]) => {
+    const url = assetUrl(`fonts/${file}.ttf`);
+    const face = new FontFace(family, `url(${JSON.stringify(url)})`, { weight, display: 'swap' });
+    document.fonts.add(face);
+    // Keep the system fallbacks playable on a slow or failed download.
+    void face.load().catch(() => {});
+    return face;
+  });
+}
 
 const chips = new Intl.NumberFormat('en-US');
 
@@ -11,8 +27,10 @@ export function chipText(amount: number) {
   return Math.abs(amount) < 1000 ? String(amount) : chips.format(amount);
 }
 
-export function tableFont(size: number, weight = 400) {
-  return `${weight} ${Math.round(size)}px ${TABLE_FONT}`;
+export function tableFont(size: number, weight: number | 'display' = 440) {
+  return weight === 'display'
+    ? `665 ${Math.round(size)}px ${DISPLAY_FONT}`
+    : `${weight} ${Math.round(size)}px ${TABLE_FONT}`;
 }
 
 export interface PokerPreferences {

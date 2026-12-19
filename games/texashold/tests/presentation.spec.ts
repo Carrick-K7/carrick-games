@@ -8,6 +8,7 @@ async function fixture(page: Page, zh = true, dark = true) {
     const { TexasHoldGame } = await import(url);
     const w = window as any;
     w.scores = [];
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
     document.documentElement.dataset.lang = zh ? 'zh' : 'en';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     const game = new TexasHoldGame({
@@ -19,6 +20,7 @@ async function fixture(page: Page, zh = true, dark = true) {
     });
     w.poker = game;
     await Promise.all([game.renderer.portraits.decode(), game.renderer.extraPortraits.decode(), game.renderer.court.decode()]);
+    await document.fonts.ready;
     game.init();
     game.setViewport({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
     game.currentPlayerIndex = 0;
@@ -34,6 +36,59 @@ async function fixture(page: Page, zh = true, dark = true) {
 }
 
 const button = (page: Page, id: string) => page.locator(`[data-texashold-actions] button[data-action="${id}"]`);
+
+test('the table owns its fonts and uses equal-width digits even on canvas', async ({ page }) => {
+  const loaded: string[] = [];
+  page.on('response', res => {
+    if (res.request().resourceType() === 'font' && res.ok()) loaded.push(res.url());
+  });
+  await fixture(page);
+  const base = new URL('fonts/', new URL(gameModuleUrl('texashold'), page.url()));
+  expect(loaded.sort()).toEqual(['display.ttf', 'table-latin.ttf', 'table-sc.ttf'].map(name => new URL(name, base).href));
+  const metrics = await page.evaluate(() => {
+    const faces = Array.from(document.fonts);
+    const amount = document.querySelector('[data-action=call] strong')!;
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `610 32px ${getComputedStyle(amount).fontFamily}`;
+    const widths = Array.from('0123456789', ch => ctx.measureText(ch).width);
+    (window as any).poker.destroy();
+    return { widths, loaded: faces.filter(f => f.status === 'loaded').length, leaked: faces.some(f => document.fonts.has(f)) };
+  });
+  expect(metrics.loaded).toBe(3);
+  expect(metrics.leaked).toBe(false);
+  expect(new Set(metrics.widths).size).toBe(1);
+});
+
+test('without fonts every card index is distinct and betting still works', async ({ page }) => {
+  await page.route('**/fonts/*.ttf', route => route.abort());
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await fixture(page);
+  const results = await page.evaluate(() => {
+    const g = (window as any).poker;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    return [34, 130].map(h => {
+      const w = Math.round(h * 0.71);
+      canvas.width = w;
+      canvas.height = h;
+      const marks = new Set<string>();
+      for (let rank = 2; rank <= 14; rank++) {
+        ctx.clearRect(0, 0, w, h);
+        g.renderer.drawCard(ctx, 0, 0, w, h, { suit: 3, rank }, true, g.getTheme(), false);
+        // Sample only the upper index, excluding the centre pips and portrait.
+        const { data } = ctx.getImageData(2, 2, h < 78 ? w - 4 : 21, h < 78 ? 14 : 26);
+        const mask = data.filter((_, i) => i % 4 === 0).map(v => Number(v < 140));
+        if (mask.includes(1)) marks.add(mask.join(''));
+      }
+      return marks.size;
+    });
+  });
+  expect(results).toEqual([13, 13]);
+  await button(page, 'call').click();
+  expect(await page.evaluate(() => (window as any).poker.players[0].bet)).toBe(20);
+  expect(errors).toEqual([]);
+});
 
 for (const view of [
   { width: 1440, height: 900, zh: true, dark: true },
@@ -173,6 +228,7 @@ test('pause, resize, theme/language and teardown preserve the live hand', async 
   const after = await page.evaluate(() => {
     const g = (window as any).poker;
     document.documentElement.dataset.lang = 'en';
+    document.documentElement.lang = 'en';
     document.documentElement.dataset.theme = 'light';
     g.setViewport({ width: innerWidth, height: innerHeight, dpr: 2, safeArea: { top: 0, left: 44, right: 44, bottom: 21 } });
     g.setPresentationPaused(false);
@@ -471,9 +527,11 @@ for (const [width, height, zh] of [[320, 480, false], [480, 320, true], [390, 84
     const sizing = page.locator('[data-texashold-sizing]');
     if (!await sizing.isVisible()) await page.locator('[data-texashold-adjust]').click();
     const slider = sizing.locator('input');
+    const track = await slider.boundingBox();
     await slider.focus();
     await page.keyboard.press('End');
     await expect(slider).toHaveValue('10000');
+    expect(await slider.boundingBox()).toEqual(track);
     await expect(slider).toHaveAttribute('aria-valuetext', zh ? '加注到 10,000' : 'Raise to 10,000');
     await expect(sizing.locator('.poker-readout')).toHaveText('10,000');
     await expect(button(page, 'raise')).toHaveText(zh ? '加到 10,000' : 'Raise to 10,000');
