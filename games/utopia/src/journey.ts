@@ -46,8 +46,15 @@ export class AirportTrip {
       (p) => p.home && p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63,
     )
     if (!p?.home) return '东麓联排住宅暂时没有住户'
+    if (p.cab || p.ride) return '住户正在乘车，请在到站后再出发'
     const pool = w.cars.filter(
-      (c) => !c.ev && c !== w.driver && c.parking?.phase === 'park' && c.parking.space.garage === east,
+      (c) =>
+        !c.ev &&
+        !c.delivery &&
+        !w.drivers.book[c.id].order &&
+        c !== w.driver &&
+        c.parking?.phase === 'park' &&
+        c.parking.space.garage === east,
     )
     const c = pool.find((c) => c.id === 56) ?? pool[0]
     if (!c) return '东麓车场暂时没有停放的私家车，请稍后再试'
@@ -115,14 +122,27 @@ export class AirportTrip {
         remaining: this.remaining,
       }
   }
-  restore(w: Simulation, a?: Away) {
+  restore(w: Simulation, a?: Away, traffic = false) {
     if (!a) return
     const p = w.people.find((p) => p.id === a.id)
-    if (!p?.home) return
+    if (!p?.home || p.cab) return
+    const saved = traffic
+      ? w.cars.find(
+          (c) =>
+            c.id === a.vehicle &&
+            !c.ev &&
+            !c.delivery &&
+            c.parking?.phase === 'park' &&
+            c.parking.space.garage === bay &&
+            c.parking.space.slot === a.slot,
+        )
+      : undefined
     const car =
+      saved ??
       w.cars.find((c) => !c.ev && c.id === a.vehicle && c.parking?.space.garage === east) ??
       w.cars.find((c) => !c.ev && c.parking?.space.garage === east)
     const spot =
+      saved?.parking?.space ??
       spaces.find((s) => s.garage === bay && s.slot === a.slot && !w.parking.taken.has(s)) ??
       spaces.find((s) => s.garage === bay && !w.parking.taken.has(s))
     if (!car || !spot) return

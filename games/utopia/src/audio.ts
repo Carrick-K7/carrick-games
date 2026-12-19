@@ -1,3 +1,5 @@
+import { bark } from './companion.ts'
+import type { Dog } from './pets.ts'
 import type { Simulation } from './simulation.ts'
 import type { Vector3 } from 'three'
 import { dist, clamp } from './math.ts'
@@ -68,11 +70,15 @@ export class Soundscape {
   }
   private lastService = ''
   private nextMix = 0
-  update(w: Simulation, eye: Vector3, room?: { kind: string }) {
+  private barking?: Dog
+  update(w: Simulation, eye: Vector3, room?: { kind: string }, pet?: Dog) {
     if (!this.ctx || !this.playing) return
     const t = this.ctx.currentTime
     if (t < this.nextMix) return
     this.nextMix = t + 0.058
+    const voice = w.speed && pet?.phase === 'bark' ? pet : undefined
+    if (voice && this.barking !== voice) bark(this.ctx, this.mix, 0.1)
+    this.barking = voice
     const outside = room ? 0.34 : 1
     if (room && w.rooms.message !== this.lastService) {
       this.lastService = w.rooms.message

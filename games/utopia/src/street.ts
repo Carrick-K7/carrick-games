@@ -12,6 +12,8 @@ import { isSite, precinctPath } from './quarters.ts'
 import { unit, unitCount, dwelling, homeSeat, entrance } from './units.ts'
 import { banks } from './valley.ts'
 import { worksOutline, onLink, farmOutline, beachOutline, trailGround, ridgeY } from './places.ts'
+import { cycleArea, cycleWalk } from './cycleArt.ts'
+import { play } from './pets.ts'
 import { lotAngle, near, nearest } from './curves.ts'
 import { wood } from './botany.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
@@ -28,7 +30,7 @@ const isGreen = (l: Lot) => l.kind === 'park' || l.kind === 'garden'
 const corners = nodes.filter((n) => n.fillet),
   rotaries = nodes.filter((n) => n.rotary)
 function ground(p: Point) {
-  if (onLink(p) || inside(p, worksOutline)) return 0.183
+  if (onLink(p) || cycleArea(p) || inside(p, worksOutline)) return 0.183
   const h = trailGround(p)
   if (h >= 0) return h + 0.048
   if (p.x < -250 && p.z > -224) return 0.087
@@ -46,6 +48,7 @@ function ground(p: Point) {
   return highway(p.x, p.z) + (n < 3.03 ? 0.102 : 0.232)
 }
 export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
+  if (cycleArea(p) && !cycleWalk(p)) return false
   let wharf = false
   for (const l of w.lots) {
     if (Math.abs(p.x - l.x) > 28 || Math.abs(p.z - l.z) > 28 || !isSite(l.kind)) continue
@@ -59,6 +62,7 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
     (p.x > 9.18 && p.x < 13.19 && p.z > -20.91 && p.z < 0.76) ||
     wharf ||
     onLink(p) ||
+    cycleArea(p) ||
     inside(p, worksOutline) ||
     (p.x > 262 && p.x < 284 && p.z > -54 && p.z < 22) ||
     onBridge(p)
@@ -295,6 +299,7 @@ export class Street {
       this.yaw = lotAngle(zone)
       best = 0
     } else if (
+      cycleArea(origin) ||
       inside(origin, worksOutline) ||
       onLink(origin) ||
       inside(origin, farmOutline) ||
@@ -303,11 +308,13 @@ export class Street {
     ) {
       const start = canWalk(origin, this.w, this.blocks)
         ? origin
-        : origin.x > 330
-          ? { x: 430, z: -332 }
-          : origin.x < 0
-            ? { x: -310, z: 0 }
-            : { x: 95, z: 94 }
+        : cycleArea(origin)
+          ? { x: 396, z: -231.3 }
+          : origin.x > 330
+            ? { x: 430, z: -332 }
+            : origin.x < 0
+              ? { x: -310, z: 0 }
+              : { x: 95, z: 94 }
       this.x = start.x
       this.z = start.z
       this.yaw = 0
@@ -351,6 +358,18 @@ export class Street {
     this.yaw = lotAngle(l) + (dwelling(l) ? -0.24 * unit(l, this.unit).mirror : 0.148)
     this.pitch = 0.087
     this.y = dwelling(l) ? 1.109 : 1.18
+    const dog = this.w.pets.at(l, this.unit)
+    if (dog) this.facePet(dog)
+  }
+  facePet(point = play) {
+    const l = this.building
+    if (!l || !dwelling(l) || this.upstairs) return
+    const u = unit(l, this.unit)
+    const aim = street(l, u.x + u.mirror * point.x, u.front - point.back)
+    const dx = this.x - aim.x,
+      dz = this.z - aim.z
+    this.yaw = Math.atan2(dx, dz)
+    this.pitch = Math.min(1.05, Math.atan2(this.y - 0.44, Math.hypot(dx, dz)))
   }
   leave() {
     const l = this.building
@@ -438,6 +457,7 @@ export class Street {
       }
   }
   drive(c: Car) {
+    if (this.w.reserved(c)) return
     this.sitting = false
     this.nearby = this.building = null
     this.hall = false

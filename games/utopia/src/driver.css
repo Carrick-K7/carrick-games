@@ -1,0 +1,36 @@
+.drvInfo {
+  display: grid;
+  gap: 0.46rem;
+  line-height: 1.44;
+}
+.drvRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.drvRow > small {
+  font-size: 0.8rem;
+  opacity: 0.72;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.drvRow > span {
+  text-align: right;
+  font-size: 0.855rem;
+  overflow-wrap: anywhere;
+}
+.drvRow button.drvLink {
+  padding: 4px 9px;
+  border: 0;
+  background: rgba(39, 154, 138, 0.12);
+  color: inherit;
+  border-radius: 9px;
+  font-weight: 650;
+  min-height: 24px;
+  cursor: pointer;
+}
+.drvRow button.drvLink:hover,
+.drvRow button.drvLink:focus-visible {
+  background: rgba(39, 154, 138, 0.24);
+}

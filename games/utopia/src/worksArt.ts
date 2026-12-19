@@ -2,6 +2,7 @@ import { TorusGeometry } from 'three'
 import { type Kit, custom, ink, paper, iron, gold, cream, labels, sign } from './kit.ts'
 import { cos, sin, pi, TAU, rand, smooth } from './math.ts'
 import { tree, palm, shrub, grass } from './botany.ts'
+import { loadingBay } from './courier.ts'
 
 const arch = custom(new TorusGeometry(0.5, 0.008, 6, 36, Math.PI))
 const sea = 0x237974,
@@ -552,8 +553,30 @@ function orchard(k: Kit) {
   }
   plaque(k, 391, 4.071, -277.672, 9.13, '生态温室')
   for (const x of [386.887, 395.113]) k.cyl(x, 1.734, -277.763, 0.165, 3.214, deep)
+  // Keep the hand-truck route clear between the sorting table and the road.
+  const { x: bay, z: front } = loadingBay
+  k.box(bay, 0.105, front - 3.1, 4.77, 0.111, 13.4, 0xc4cfc0)
+  k.box(bay - 1.17, 0.115, front + 2.8, 4.83, 0.096, 1.54, 0xc4cfc0)
+  k.box(bay, 0.504, front - 1.2, 3.24, 0.695, 0.77, deep)
+  k.box(bay, 0.87, front - 1.2, 3.38, 0.104, 0.86, paper)
+  for (const side of [-1, 1]) {
+    const x = bay + 1.81 * side
+    for (const z of [front - 1.88, front - 0.34]) k.cyl(x, 1.17, z, 0.086, 2.01, deep)
+    k.box(x, 0.172, front + 0.22, 0.09, 0.019, 4.57, gold)
+    for (let j = 0; j < 2; j++) {
+      const bx = bay + side * (0.555 + j * 0.49)
+      k.add('round', bx, 1.05, front - 1.11, 0.43, 0.255, 0.39, cream)
+      k.add('round', bx, 1.189, front - 1.11, 0.45, 0.047, 0.405, sea)
+      k.box(bx, 1.083, front - 0.91, 0.29, 0.042, 0.018, saffron)
+    }
+  }
+  for (let i = 0; i < 12; i++)
+    k.box(bay + (i - 5.5) * 0.36, 2.203, front - 1.13, 0.363, 0.149, 2.32, i % 2 === 0 ? sea : cream)
+  k.box(bay, 2.086, front - 0.93, 3.58, 0.062, 0.152, 0xffedbb, 9)
+  plaque(k, bay, 2.295, front + 0.045, 2.37, '温室冷链', sea)
   for (let i = 0; i < 12; i++) {
     const x = 363 + i * 5
+    if (Math.abs(x - bay) < 2.4) continue
     tree(k, x, -268, 2.17 + 1.23 * r(), r, 0.06, i === 1)
     shrub(k, x + 1, -266.75, 1.721, r)
     shrub(k, x + 2, -268, 1.413, r)

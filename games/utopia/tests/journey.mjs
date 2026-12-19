@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
 import { sample } from '../src/city.ts'
-import { snapshot, parse } from '../src/save.ts'
+import { snapshot, parse, restoreCity } from '../src/save.ts'
 import { garages } from '../src/parking.ts'
 import { diary } from '../src/routines.ts'
 const w = new Simulation(sample())
@@ -28,6 +28,13 @@ assert.notEqual(slot, source)
 assert.equal(w.parking.taken.size, w.cars.filter((c) => !!c.parking).length)
 console.log(diary(p, w.lots))
 const s = parse(JSON.stringify(snapshot(w, new Set(), 2, true)))
+const connected = restoreCity(s)
+assert.equal(connected.trip.car.id, c.id)
+assert.equal(connected.trip.owner.id, p.id)
+assert.equal(connected.trip.car.parking.space, slot)
+assert(!connected.trip.owner.cab && !connected.trip.owner.visit && !connected.trip.owner.ride)
+assert.equal(connected.parking.taken.size, connected.cars.filter((c) => c.parking).length)
+assert.equal(restoreCity(parse(JSON.stringify(snapshot(connected, new Set(), 2, true)))).trip.slot, slot)
 const u = new Simulation(s.buildings, s.time, s.weather, s.profiles)
 u.trip.restore(u, s.away)
 assert.equal(u.trip.owner.id, p.id)

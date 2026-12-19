@@ -17,12 +17,13 @@ import { CameraRig, isLot, type Target } from './camera.ts'
 import { Soundscape } from './audio.ts'
 import { landscape } from './landscape.ts'
 import { building } from './architecture.ts'
-import { Simulation, type Person } from './simulation.ts'
+import type { Simulation, Person, Car } from './simulation.ts'
+import { carLength } from './fleet.ts'
 import { move } from './motion.ts'
 import { atmosphere } from './atmosphere.ts'
 import { Kit } from './kit.ts'
 import { available, check, makeLot, size, plans, type Lot, type Kind } from './city.ts'
-import { snapshot, read, write, fresh, type State } from './save.ts'
+import { snapshot, read, write, fresh, restoreCity, type State } from './save.ts'
 export type Tool = 'browse' | 'build' | 'move' | 'remove'
 const qa = new URLSearchParams(location.search).has('qa')
 function localStorageSafe(report: string) {
@@ -231,24 +232,7 @@ export class Game {
     if (qa) s.quality = new URLSearchParams(location.search).get('quality') === '2' ? 2 : 1
     d.resize(s.quality)
     d.fx.dof.value = Number(s.dof)
-    if (preview) this.world = preview
-    else {
-      this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
-      this.world.minutes = s.time
-      if (s.supply) {
-        this.world.supply.state = structuredClone(s.supply)
-        this.world.fleet.cabs.forEach((c) => (c.ev!.soc = s.supply!.cells[c.ev!.id]))
-        this.world.supply.history = []
-        this.world.supply.sample = 0
-        this.world.supply.step(this.world, 0)
-      }
-      this.world.locked = s.locked
-      this.world.weather = s.weather
-      this.world.growth = s.growth
-      Object.assign(this.world.rooms.pocket, s.pocket)
-      this.world.trip.restore(this.world, s.away)
-    this.world.breakfast.restore(this.world,s.breakfast)
-    }
+    this.world = preview ?? restoreCity(s)
     this.stars = new Set(s.favorites)
     const map = d.kit(false, true)
     landscape(map)
@@ -287,21 +271,7 @@ export class Game {
     this.prev = []
     this.next = []
     this.stars = new Set(s.favorites)
-    this.world = new Simulation(s.buildings, s.time, s.weather, s.profiles)
-    this.world.minutes = s.time
-    if (s.supply) {
-      this.world.supply.state = structuredClone(s.supply)
-      this.world.fleet.cabs.forEach((c) => (c.ev!.soc = s.supply!.cells[c.ev!.id]))
-      this.world.supply.history = []
-      this.world.supply.sample = 0
-      this.world.supply.step(this.world, 0)
-    }
-    this.world.locked = s.locked
-    this.world.weather = s.weather
-    this.world.growth = s.growth
-    Object.assign(this.world.rooms.pocket, s.pocket)
-    this.world.trip.restore(this.world, s.away)
-    this.world.breakfast.restore(this.world,s.breakfast)
+    this.world = restoreCity(s)
     if (s.quality !== this.display.level) this.display.resize(s.quality)
     this.display.fx.dof.value = Number(s.dof)
     this.camera.reset()
@@ -599,7 +569,7 @@ export class Game {
       const v = this.section
       v.prepare(w, dt, d.canvas?.width || innerWidth, d.canvas?.height || innerHeight)
       if (d.r) v.draw(d)
-      this.sound.update(w, d.cam.position, v.lot)
+      this.sound.update(w, d.cam.position, v.lot, v.floor ? undefined : w.pets.at(v.lot, v.unit))
       this.tick()
       return
     }
@@ -621,7 +591,12 @@ export class Game {
         f.x + (person?.ox ?? 0),
         f.y + (f.type === 'train' ? 1.15 : 0.66),
         f.z + (person?.oz ?? 0),
-        f.type === 'train' ? 1.4 : f.type === 'car' ? 0.93 : 0.65,
+        // The occluder mask must stop outside the rear doors of long vehicles.
+        f.type === 'train'
+          ? 1.4
+          : f.type === 'car'
+            ? Math.max(0.93, (carLength((f as Car).kind) / 2 + 0.44) / 1.65)
+            : 0.65,
       )
     else d.u.subject.value.w = 0
     const indoor = street?.building || w.rooms.watching?.visit?.l
@@ -645,7 +620,11 @@ export class Game {
       this.preview.root.visible = !!(this.kind || this.moving || this.selected)
       this.drawPreview()
     }
-    this.sound.update(w, d.cam.position, indoor)
+    const pet =
+      indoor && !street?.upstairs
+        ? w.pets.at(indoor, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0)
+        : undefined
+    this.sound.update(w, d.cam.position, indoor, pet)
     const rain = [0, 0.36, 0.67, 1, 0.18][w.weather],
       wet = [0, 0, 0.63, 1, 0.89][w.weather]
     d.draw(w.t, w.minutes, rain, wet, this.camera.now.d)

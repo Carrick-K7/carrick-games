@@ -1,6 +1,7 @@
 import { banks } from './valley.ts'
 import { ferry } from './places.ts'
 import { worksOutline, beachOutline, mountainFoot, farmOutline } from './places.ts'
+import { cycleOutline } from './cycleArt.ts'
 import { mod } from './math.ts'
 import * as T from 'three'
 import { west, east, airIsland, hills, headland } from './map.ts'
@@ -49,6 +50,7 @@ export function coastTexture() {
     east,
     airport,
     worksOutline,
+    cycleOutline,
     beachOutline,
     mountainFoot,
     farmOutline,
@@ -82,6 +84,7 @@ const shipping = [
   [344, 38],
   [554, 17],
   [1, 0],
+  [74, 12],
 ]
 const phaseAt = (i: number, t: number) =>
   i === 3 ? t : mod(t + shipping[i][1], shipping[i][0]) / shipping[i][0]
@@ -91,6 +94,7 @@ export function portCalls(t: number) {
     return phase < 0.012 || phase > 0.988 ? '靠港' : phase < 0.5 ? out : back
   }
   return {
+    recycle: '回收驳船 · ' + leg(4, '智造岛 → 分选码头', '分选码头 → 智造岛'),
     freight: '货轮 · ' + leg(2, '西港 → 白鹭港', '白鹭港 → 西港'),
     river: '客船 · ' + leg(1, '晴屿湾 → 岚川', '岚川 → 晴屿湾'),
   }
@@ -110,7 +114,13 @@ export function vessels(t: number) {
     z: -71 + 352 * (1 - cos(p * 2 * Math.PI)),
   })
   const merchant = (p: number) => ({ x: -818 + 1130 * p, z: 148 + 620 * p ** 5.7 })
-  return [merchant, channel, westbound, ferry].map((path, i) => {
+  // Stay clear of the viaduct and both quays even at the turning circles.
+  const recycler = (p: number) => {
+    const a = p * Math.PI * 2
+    const u = 0.5 - 0.5 * cos(a)
+    return { x: 468 - 11 * u * u + 2.2 * sin(a), z: -246 + 35 * u }
+  }
+  return [merchant, channel, westbound, ferry, recycler].map((path, i) => {
     const loop = shipping[i][0],
       p = phaseAt(i, t)
     const a = path(p),

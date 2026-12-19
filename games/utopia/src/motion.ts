@@ -1,5 +1,8 @@
-import { cafeMotion, cafePose } from './cafeArt.ts'
-import {lotAngle} from './curves.ts'
+import { cafeMotion, cafeHands } from './cafeArt.ts'
+import { petScene } from './petView.ts'
+import { courier } from './courier.ts'
+import { cycleMotion } from './cycleArt.ts'
+import { lotAngle } from './curves.ts'
 import { working } from './works.ts'
 import { parkMotion } from './parkArt.ts'
 import { liftCars } from './stationModels.ts'
@@ -79,9 +82,12 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
   }
   k.box(0, 0.204, 0, L - 0.11, 0.166, w * 0.968, 0x243844)
   const occupant = (x: number, y: number, z: number, h: number, side: number) => {
-    const skin = [0xb5a58b, 0xceab8b, 0x916c5d, 0xaf9982][c.id % 4]
-    const hair = c.id % 2 ? 0x1b2d37 : 0x3d393c
-    k.ball(x, y - h * 0.26, z, 0.295, h * 0.54, 0.038, 0x38586a)
+    const rider = c.ev?.order?.aboard ? c.ev.order.p : c.onboard
+    const person = side > 0 === (!!c.ev || c.kind === 1 || bus) ? rider : undefined
+    const index = person?.id ?? c.id
+    const skin = [0xb5a58b, 0xceab8b, 0x916c5d, 0xaf9982][index % 4]
+    const hair = index % 2 ? 0x1b2d37 : 0x3d393c
+    k.ball(x, y - h * 0.26, z, 0.295, h * 0.54, 0.038, person?.clothes ?? 0x38586a)
     k.ball(x, y + h * 0.04, z, 0.171, h * 0.51, 0.041, skin)
     k.ball(x - 0.021, y + h * 0.17, z + side * 0.007, 0.187, h * 0.35, 0.045, hair)
     k.ball(x + 0.049, y + h * 0.042, z + side * 0.021, 0.021, 0.026, 0.011, ink)
@@ -89,6 +95,7 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
   }
   if (bus) {
     if (close) occupant(L * 0.5 - 0.34, 1.052, -w * 0.496, 0.46, -1)
+    if (close && c.onboard) occupant(-0.38, 1.052, w * 0.496, 0.46, 1)
     const h = t === 11 ? 1.96 : t === 13 ? 1.28 : 1.48
     k.box(0, (h + belt) / 2, 0, L - 0.075, h - belt, w - 0.032, black, [
       1,
@@ -136,6 +143,15 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
     k.box(-0.573, 0.82, 0, L - 1.11, 0.136, w + 0.032, t === 10 ? paper : col)
     if (close) occupant(L * 0.5 - 0.536, 0.98, -w * 0.48, 0.55, -1)
     if (t === 10) k.box(L * 0.5 - 1.06, 1.471, 0, 0.34, 0.249, 0.97, cream)
+    if (c.delivery && close) {
+      const label = labels.indexOf('鲜送 117')
+      k.box(-L / 2 - 0.061, 1.164, 0, 0.032, 0.305, 0.987, 0x117269)
+      sign(k, -L / 2 - 0.082, 1.164, 0, 1.02, 0.285, 0x117269, label, -pi / 2)
+      for (const side of [-1, 1]) {
+        k.box(-0.6, 1.198, side * w * 0.539, 1.75, 0.418, 0.025, 0x117269)
+        sign(k, -0.6, 1.198, side * w * 0.555, 1.76, 0.396, 0x117269, label, side > 0 ? 0 : pi)
+      }
+    }
     if (close)
       for (let j of [-1, 1]) {
         k.box(-L * 0.5 - 0.028, 1, j * 0.27, 0.042, 0.98, 0.039, iron)
@@ -173,7 +189,7 @@ function car(k: Kit, c: Car, close: boolean, far = false) {
     )
     if (close && c.parking?.phase !== 'park') {
       if (!c.ev) occupant(cx + 0.146, belt + ch * 0.49, -w * 0.457, ch, -1)
-      else if (c.ev.order?.aboard) occupant(cx - 0.237, belt + ch * 0.49, w * 0.457, ch, 1)
+      if (c.onboard || c.ev?.order?.aboard) occupant(cx - 0.237, belt + ch * 0.49, w * 0.457, ch, 1)
     }
     if (t === 1) k.box(0, roof + 0.123, 0, 0.316, 0.155, 0.444, cream, 9)
     if (sports) {
@@ -298,6 +314,19 @@ export function boat(k: Kit, x: number, z: number, a: number, t: number, style: 
     k.box(0.2, 2.89, 0, 0.57, 0.29, 0.04, red)
     return
   }
+  if (style === 5) {
+    k.add('round', 0, 0.08, 0, 5.48, 0.63, 2.14, 0x156d70)
+    k.box(0, 0.43, 0, 5.24, 0.12, 2.02, cream)
+    k.add('round', -1.8, 1.04, 0, 1.36, 1.09, 1.62, paper)
+    k.box(-1.8, 1.2, 0, 1.38, 0.43, 1.64, glass, [1, 3, 1, 3])
+    k.box(-1.8, 1.64, 0, 1.52, 0.13, 1.78, gold)
+    for (let j = 0; j < 3; j++) {
+      const x = -0.44 + j * 1.14
+      k.box(x, 0.855, 0, 0.99, 0.74, 1.8, [0x4475a0, 0xd98943, 0x579868][j])
+      k.box(x, 1.24, 0, 1.05, 0.08, 1.84, iron)
+    }
+    return
+  }
   if (style === 4) {
     k.add('round', 0, 0.13, 0, 10.28, 1.23, 3.57, 0x194959)
     k.add('round', 0, 0.013, 0, 10.34, 0.27, 3.6, red)
@@ -330,7 +359,7 @@ export function boat(k: Kit, x: number, z: number, a: number, t: number, style: 
 }
 function surroundings(k: Kit, t: number) {
   vessels(t).forEach((v, i) =>
-    boat(k, v.x, v.y, i === 3 ? ferry(t).a : Math.atan2(-v.w, v.z), t, [2, 0, 4, 3][i]),
+    boat(k, v.x, v.y, i === 3 ? ferry(t).a : Math.atan2(-v.w, v.z), t, [2, 0, 4, 3, 5][i]),
   )
   traffic(k, t)
 }
@@ -344,22 +373,34 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
     return
   }
   const enclosed = cam.userData.closedRoom
-  const shop=w.breakfast.shop
-  const cafe=shop && ((enclosed && shop===enclosed) || (!enclosed && Math.hypot(eye.x-shop.x,eye.z-shop.z,eye.y)<18)) ? w.breakfast.scene(w) : undefined
-  if(cafe&&shop){k.at(shop.x,0,shop.z,lotAngle(shop));cafeMotion(k,cafe);k.at()}
-  const hands=cafe?.worker!==undefined?cafePose(cafe).hands:undefined
+  const shop = w.breakfast.shop
+  const cafe =
+    shop &&
+    ((enclosed && shop === enclosed) || (!enclosed && Math.hypot(eye.x - shop.x, eye.z - shop.z, eye.y) < 18))
+      ? w.breakfast.scene(w)
+      : undefined
+  if (cafe && shop) {
+    k.at(shop.x, 0, shop.z, lotAngle(shop))
+    cafeMotion(k, cafe)
+    k.at()
+  }
   if (enclosed) {
     const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
-    if (dwelling(enclosed)) household(k, w, enclosed, j)
-    else building(k, enclosed)
+    if (dwelling(enclosed)) {
+      household(k, w, enclosed, j)
+      const pet = !street?.upstairs && w.pets.at(enclosed, j)
+      if (pet) petScene(k, pet)
+    } else building(k, enclosed)
     for (const p of w.rooms.blocks.get(enclosed.id) ?? [])
-      if (p.visit?.unit === j && !p.visit.waiting && visible(p, 1.84)) pedestrian(k, p, 4, false, w.t,cafe?.worker===p.id?hands:undefined)
+      if (p.visit?.unit === j && !p.visit.waiting && visible(p, 1.84))
+        pedestrian(k, p, 4, false, w.t, cafeHands(cafe, p.id))
     k.flush()
     return
   }
   const near = (a: { x: number; z: number }, d: number) =>
     (eye.x - a.x) ** 2 + (eye.z - a.z) ** 2 + eye.y * eye.y < d * d
   for (const c of w.cars) if (c !== w.driver && visible(c, 3.2)) car(k, c, near(c, 50), !near(c, 132))
+  if (near(w.breakfast.truck, 80) && visible(w.breakfast.truck, 32)) courier(k, w.breakfast)
   for (const p of w.people)
     if ((!p.hidden || (p.visit && near(p, 28))) && visible(p, 1.84))
       pedestrian(
@@ -367,20 +408,26 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
         p,
         (eye.x - p.x) ** 2 + (eye.y - p.y) ** 2 + (eye.z - p.z) ** 2,
         !p.visit && !(w.trip.owner === p && w.trip.indoor) && (w.weather === 2 || w.weather === 3),
-        w.t,cafe?.worker===p.id?hands:undefined,
+        w.t,
+        cafeHands(cafe, p.id),
       )
   if (visible({ x: 174, y: 0, z: 246 }, 111)) {
     k.at()
     w.rides.breakers.draw(k, w.rides.mode, w.t)
   }
   if (visible({ x: 428, y: 12, z: -325 }, 125)) working(k, w, eye)
+  if (visible({ x: 398, y: 3, z: -209 }, 69)) cycleMotion(k, w.supply, eye)
   if (visible({ x: 162, y: 10, z: 145 }, 108)) parkMotion(k, w.t, eye)
   liftCars(k, w.t, eye.x, eye.z)
   for (const tr of w.trains) if (visible(tr, 13)) express(k, tr, near(tr, 76))
   for (const l of w.lots) if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
   const current = street?.building ?? w.rooms.watching?.visit?.l
-  if (current && dwelling(current))
-    household(k, w, current, street?.unit ?? w.rooms.watching?.visit?.unit ?? 0)
+  if (current && dwelling(current)) {
+    const j = street?.unit ?? w.rooms.watching?.visit?.unit ?? 0
+    household(k, w, current, j)
+    const pet = !street?.upstairs && w.pets.at(current, j)
+    if (pet) petScene(k, pet)
+  }
   if (street?.car) cabin(k, street)
   signals(k, w.t, (n) => visible({ ...n.center, y: 1 }, 6.6))
   surroundings(k, w.t)

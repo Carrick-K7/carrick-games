@@ -1,3 +1,4 @@
+import type { Dog } from './pets.ts'
 import type { Game } from './game.ts'
 import { icon } from './icons.ts'
 import { room } from './interiors.ts'
@@ -29,7 +30,7 @@ function levels(l: Lot, v: Section) {
   const names = roomsOf(l)
   return names.map((name, i) => button('cutFloor-' + i, name, '', name, i === v.floor)).join('')
 }
-export function sectionHTML(v: Section) {
+export function sectionHTML(v: Section, pet?: Dog) {
   const l = v.lot,
     units = unitCount(l),
     live = room(l)
@@ -55,6 +56,18 @@ export function sectionHTML(v: Section) {
  <div class="cutLevel"><div class="cutRow">${live ? '' : '<em>示意</em>'}${levels(l, v)}</div>${selects}</div>
  <div id="cutPerson" hidden><button data-do="cutFollow" type="button"><b></b><small></small>${icon('follow', 16)}</button></div>
  <footer class="cutControls">
+ ${
+   pet
+     ? '<div class="cutPet cutRow"><div><b>' +
+       pet.name +
+       '</b><small id="dogStatus"></small></div>' +
+       button('pet-come', '唤来') +
+       button('pet-pat', '摸摸') +
+       button('pet-ball', '抛球') +
+       button('pet-food', '喂食', '', '消耗一份鲜食') +
+       '</div>'
+     : ''
+ }
  <div class="cutActions">
   ${button('cutLeft', '', 'spin', '向左转 90° · Q')}${button('cutRight', '', 'spin', '向右转 90° · R')}
   <i></i>${button('cutMinus', '', 'minus', '缩小')}${button('cutReset', '', 'full', '重置视角')}${button('cutPlus', '', 'plus', '放大')}
@@ -98,6 +111,8 @@ export function tickSection(g: Game, refresh: boolean) {
   }
   el.querySelector('[data-do="cutLight"]')?.classList.toggle('current', v.nearLight)
   const l = v.lot
+  const pet = !v.floor && w.pets.at(l, v.unit)
+  if (pet) text('#dogStatus', pet.label)
   let status = ''
   if (room(l)) {
     if (!dwelling(l)) status = (opened(l, w.minutes) ? '营业中' : '休息中') + '　·　'

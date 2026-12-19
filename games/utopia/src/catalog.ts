@@ -6,6 +6,7 @@ import { design, category, titleOf, numberOf } from './designs.ts'
 import { facilities, type Facility } from './landmarks.ts'
 import { banks } from './valley.ts'
 import { worksOutline, beachOutline, farmOutline, mountainFoot } from './places.ts'
+import { cycleOutline } from './cycleArt.ts'
 import { zoneYaw } from './curves.ts'
 import { airIsland, east, west, nodes, edges, rail, length } from './map.ts'
 import { icon } from './icons.ts'
@@ -130,7 +131,17 @@ function select(key: string, choices: string[], pos: number, label: string) {
     '</label>'
   )
 }
-const patches = [west, east, airIsland, beachOutline, farmOutline, mountainFoot, worksOutline, ...banks]
+const patches = [
+  west,
+  east,
+  airIsland,
+  beachOutline,
+  farmOutline,
+  mountainFoot,
+  worksOutline,
+  cycleOutline,
+  ...banks,
+]
   .map((poly) => '<polygon points="' + poly.map((q) => q.join(',')).join(' ') + '"/>')
   .join('')
 const streetMap = (walking: boolean) =>
@@ -174,6 +185,9 @@ export function miniMap(items: RecordItem[], visible: RecordItem[]) {
  <g fill="#f2eddb" stroke="#fffbee" stroke-width="2.4">${patches}<rect x="-163" y="-53" width="23" height="50"/></g>
  <path d="M277 -318L342 -328H511 M350 -262V-382H511V-262Z M373 -120V108M411 -120V108M457 -120V108M495 -120V108M342 -91V79M294 -68V36" fill="none" stroke="#ced9d9" stroke-width="7"/>
  <path d="${walks}" stroke="#a1c49b" stroke-width="4" stroke-dasharray="3 1" fill="none"/>
+ <path d="M396 -262V-231M349 -231H446" fill="none" stroke="#ced9d9" stroke-width="7"/>
+ <path d="M468 -247Q472 -218 456 -211" stroke="#258897" fill="none" stroke-width="2.5" stroke-dasharray="4 2"/>
+ <g data-cycle fill="#157971"><rect x="347" y="-226" width="100" height="33" rx="5"/><text x="397" y="-205" fill="white" font-size="13" text-anchor="middle">海上循环站</text></g>
  <path d="${road}" fill="none" stroke="#fff" stroke-width="6"/>${circles}
  <path d="M-60 -165V-106M-90 -136H-25 M-60 -164Q-59 -136 -29 -136Q-60 -136 -60 -108Q-60 -136 -91 -136Q-60 -136 -60 -164" stroke-width="3" stroke="#adbdc3" fill="none"/>
  <polygon points="${train}" fill="none" stroke="#fff" stroke-width="4"/><polygon points="${train}" fill="none" stroke="#738b94" stroke-width="2" stroke-dasharray="4 3"/>

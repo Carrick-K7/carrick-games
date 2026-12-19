@@ -10,6 +10,8 @@ export type CafeState = {
   seats: number[]
   wet: boolean
   worker?: number
+  customer?: number
+  sandwich?: boolean
   lot?: number
 }
 
@@ -356,7 +358,7 @@ function choreography(s:CafeState,k?:Kit) {
     const workingHand=toward(point(tx+.127,1.067,-1.117),point(ox-.064,oy+.053,bz-.048),reach)
     grip=[workingHand,point(bx+.118,.934+levels[pass],bz-.089)]
     hold=v(.066,.157)-v(.912,.993)
-  } else if(k && phase>3) tray(k,trayX+.159,top,trayZ,0,false)
+  } else if(k && phase>3 && s.sandwich) tray(k,trayX+.159,top,trayZ,0,false)
   const knifeHome=point(-.874,.842,-1.075)
   let blade=knifeHome, tilt=1
   if(cut) {
@@ -372,7 +374,7 @@ function choreography(s:CafeState,k?:Kit) {
     grip=[point(bx-.109,board+.158,bz-.037),blade]
   }
   if(k) knife(k,blade.x,blade.y,blade.z,tilt)
-  const slide=serve?v(.686,.989):0
+  const slide=serve?v(.686,.928):0
   const trayBase=top+.027, mealZ=bz+.225*slide
   if(k) {
     k.add('round',-.532,top+.012,mealZ,.766,.026,.417,walnut)
@@ -382,7 +384,7 @@ function choreography(s:CafeState,k?:Kit) {
   }
   if(cut) {
     if(k) sandwich(k,bx,board,bz,.013*v(.669,.84))
-  } else if(phase>=5) {
+  } else if(phase>=5 && s.sandwich) {
     const go=plate?v(.163,.838):1
     const ox=lerp(bx,px,go),oy=lerp(board,trayBase+.02,go)+.097*sin(pi*go)
     if(plate) {
@@ -424,6 +426,17 @@ function choreography(s:CafeState,k?:Kit) {
   return {x,y,z,a,hands}
 }
 export function cafePose(state:CafeState) {return choreography(state)}
+// Both views use the very same tray edge. The customer faces -Z at the
+// pickup mark. During the last slide the two hands meet the front lip.
+export function cafeHands(s:CafeState|undefined, id:number):CafeHands|undefined {
+  if(!s)return
+  if(id===s.worker)return cafePose(s).hands
+  if(id!==s.customer || s.stage!=='serve')return
+  const reach=shift(s.u,.52,.88)
+  const edge=bz+.225*shift(s.u,.686,.928)+.207
+  return [-1,1].map(side=>toward(point(.18,.435,side*.172),
+    point(-.26-edge,top+.024-.224,side*.228),reach)) as CafeHands
+}
 export function cafeMotion(k:Kit,state:CafeState) {choreography(state,k)}
 // The resident renderer already owns the head, torso, apron and gait. Only replace
 // its default arm swing when this resident is the one operating the work station.

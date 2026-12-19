@@ -375,7 +375,7 @@ export const waterFrag =
 varying vec3 P;
 uniform mat4 mirrorPV;
 uniform sampler2D reflection,coast;
-uniform vec4 traffic[4];
+uniform vec4 traffic[5];
 uniform float refl;
 
 float rings(vec2 p,float t){
@@ -390,6 +390,7 @@ float trail(vec2 p,vec4 boat,float chop){
  float speed=max(.01,length(boat.zw));
  vec2 dir=boat.zw/speed;
  float aft=1.-dot(d,dir);
+ if(aft<=0.||aft>=7.+3.9*speed||speed<=.085)return 0.;
  float side=abs(dot(d,vec2(dir.y,-dir.x)));
  float span=smoothstep(.0,3.4,aft)*(1.-smoothstep(4.,7.+3.9*speed,aft))*smoothstep(.085,1.,speed);
  float edge=abs(side-.41-.297*aft+chop*.51);
@@ -423,7 +424,7 @@ void main(){
    slope+=drops*vec2(chop,crossW)*.24;
  }
  float wake=0.;
- for(int i=0;i<4;i++)wake+=trail(p,traffic[i],chop);
+ for(int i=0;i<5;i++)wake+=trail(p,traffic[i],chop);
  wake*=1.-max(smoothstep(290.,495.,p.y),smoothstep(448.,690.,-p.x));
  slope+=vec2(chop,ripple)*wake*.14;
  vec3 n=normalize(vec3(slope.x,1.,slope.y));
@@ -439,9 +440,11 @@ void main(){
  water=mix(water,vec3(.19,.334,.411),dusk*.46);
  water=mix(water,haze*.49,rain*.35);
  // Bent sunlit ribbons over the sandy shelf. Warped noise avoids a tiled grid at the quay.
- float lens=noise(p*.00273+vec2(swell,ripple)*.0039+vec2(-.00083,.0005)*time);
- float caustic=(1.-smoothstep(.014,.106,abs(lens-.54)))*(.23+.77*scatter);
- water+=vec3(.126,.138,.079)*caustic*day*shoal*shoal*nearW*(.45+beach*.55)*sh;
+ if(day>0.){
+   float lens=noise(p*.00273+vec2(swell,ripple)*.0039+vec2(-.00083,.0005)*time);
+   float caustic=(1.-smoothstep(.014,.106,abs(lens-.54)))*(.23+.77*scatter);
+   water+=vec3(.126,.138,.079)*caustic*day*shoal*shoal*nearW*(.45+beach*.55)*sh;
+ }
  // Reproject the flat plane. Distort the image independently in the two
  // horizontal axes so the reflected skyline stays anchored as the camera pans.
  vec4 proj=mirrorPV*vec4(P.x,-.87,P.z,1.);

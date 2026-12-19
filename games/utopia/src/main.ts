@@ -5,6 +5,8 @@ import { Game } from './game.ts'
 import { Interface } from './ui.ts'
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 import './release.css'
+import './driver.css'
+import './social.css'
 import { welcome } from './start.ts'
 import { navigate } from './navigation.ts'
 import type { State } from './save.ts'

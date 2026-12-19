@@ -29,7 +29,11 @@ p.on('console', (m) => {
     console.error(m.text())
   }
 })
-const url = (process.env.CG_UTOPIA_URL || pathToFileURL('dist/Carrick-Utopia-V' + JSON.parse(fs.readFileSync('package.json', 'utf8')).version + '.html').href) + '?qa=welcome'
+const url =
+  (process.env.CG_UTOPIA_URL ||
+    pathToFileURL(
+      'dist/Carrick-Utopia-V' + JSON.parse(fs.readFileSync('package.json', 'utf8')).version + '.html',
+    ).href) + '?qa=welcome'
 const ev = (js) => p.evaluate(js)
 const btn = (key) =>
   p
@@ -42,6 +46,12 @@ const shot = async (name) => {
 const snap = async () => ev('game.camera.update(0,game.world,true)')
 const coords = async (x, y, z) => ev('game.camera.screen(' + [x, y, z] + ')')
 const click = async (pos) => p.mouse.click(pos.x, pos.y)
+const nav = (key) =>
+  p
+    .locator('[data-nav="' + key + '"]:visible')
+    .first()
+    .click()
+const draw = () => ev('game.frame(0);ui.tick(true)')
 const count = () => ev('game.world.lots.length')
 const enterCity = async (choice) => {
   if (choice !== 'resume') {
@@ -258,6 +268,105 @@ try {
   await ev('for(let i=0;i<910;i++)game.record(1/60)')
   assert.ok(await ev('game.report.includes("60.0 FPS")'))
   console.log('PASS manual reload and FPS arithmetic with a synthetic 60 Hz clock')
+  await btn('files')
+  await enterCity('demo')
+  await btn('board')
+  await nav('tab8')
+  await nav('shift0')
+  await nav('morning')
+  assert.deepEqual(await ev('[game.world.minutes,game.selected.id,game.world.breakfast.cargo]'), [202, 16, 0])
+  await snap()
+  await ev('game.world.step(7)')
+  await draw()
+  assert.equal(await ev('game.world.breakfast.phase'), 'crate')
+  await shot('packing')
+  await p.evaluate(() => {
+    const w = game.world,
+      b = w.breakfast
+    for (let i = 0; i < 750 && (!b.cold || b.cook > 0 || b.stockTime > 0 || w.minutes < 420); i++) w.step(1)
+  })
+  const cold = await ev('game.world.breakfast.cold')
+  assert(cold > 0)
+  await draw()
+  await btn('board-8')
+  assert.match(await p.locator('.bManifest').textContent(), /#1/)
+  await nav('inside-shop')
+  await draw()
+  await btn('sandwich')
+  assert.equal(await ev('game.world.rooms.purchase?.batch'), 1)
+  await btn('sandwich')
+  assert.equal(await ev('game.world.breakfast.cold'), cold - 1)
+  console.log('PASS truck, cold stock and one charge for a repeated click')
+  await shot('sandwich')
+  await btn('exitView')
+  await btn('board')
+  await nav('tab9')
+  const store = await ev('game.world.supply.state.store.slice()')
+  await nav('grid-run2')
+  assert.match(await p.locator('.bProjection').textContent(), /末周均量/)
+  assert.deepEqual(await ev('game.world.supply.state.store'), store)
+  await shot('circulation')
+  await nav('cycle-walk')
+  await snap()
+  await draw()
+  assert.equal(await p.locator('#streetName').textContent(), '海上循环站')
+  await shot('water-works')
+  console.log('PASS projection and recycling walk')
+  await btn('exitView')
+  await btn('board')
+  await nav('tab10')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.locator('.scPeople [data-social]').first().click()
+  await shot('journal-phone')
+  const dog = p.locator('.scPortrait [data-nav^=dog]')
+  const owner = Number((await dog.getAttribute('data-nav')).slice(3))
+  await dog.click()
+  await draw()
+  assert.equal(await ev('game.section.lot.id'), await ev('game.world.profiles[' + owner + '].home.id'))
+  await btn('pet-ball')
+  await ev('game.world.step(4)')
+  await draw()
+  assert.equal(await ev('game.world.pets.dogs.get(' + owner + ').games'), 1)
+  await shot('dog-phone')
+  console.log('PASS journal and pet in cutaway')
+  for (const [width, height] of [
+    [320, 600],
+    [568, 320],
+    [844, 390],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await draw()
+    const visible = await p.locator('.cutPet button, [data-do="cutWalk"]').evaluateAll((buttons) =>
+      buttons.every((b) => {
+        const r = b.getBoundingClientRect()
+        return (
+          r.left >= 0 &&
+          r.top >= 0 &&
+          r.right <= innerWidth &&
+          r.bottom <= innerHeight &&
+          b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        )
+      }),
+    )
+    assert(visible, 'pet controls outside viewport at ' + width + ' x ' + height)
+  }
+  await btn('cutWalk')
+  await draw()
+  await btn('pet-come')
+  await btn('stairs')
+  assert.equal(await p.locator('[data-do="pet-come"]').count(), 0)
+  await btn('stairs')
+  await btn('exitView')
+  await p.setViewportSize({ width: 1200, height: 740 })
+  await ev('game.save()')
+  await p.reload()
+  await enterCity('resume')
+  assert.equal(await ev('game.world.pets.dogs.get(' + owner + ').games'), 1)
+  assert.equal(await ev('game.world.breakfast.receipt'), 1)
+  console.log(
+    'PASS first truck, counter, projection, recycling station, journal, touch layouts and persistent pet',
+  )
   assert.deepEqual(errors, [])
   console.log('PASS tour, UI toggle, Web Audio, automatic save, reload, favorites. No JS or shader errors')
 } finally {

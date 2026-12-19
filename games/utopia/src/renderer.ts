@@ -134,6 +134,12 @@ export class Display {
     this.water.position.y = sea
     this.water.renderOrder = 1
     this.scene.add(this.water, this.sky, this.weather)
+    // All moving geometry supplies world-space instance matrices. The sea is
+    // the only mesh with a fixed nonidentity placement in the city scene.
+    this.scene.updateMatrixWorld(true)
+    this.scene.matrixWorldAutoUpdate = false
+    this.cam.layers.enable(1)
+    this.light.layers.enable(3)
     const d = this.shadow.depthTexture!
     d.compareFunction = T.LessEqualCompare
     d.minFilter = d.magFilter = T.LinearFilter
@@ -232,6 +238,7 @@ export class Display {
       l.lookAt(48, 0, -217)
       l.updateMatrixWorld()
       u.lightPV.value.multiplyMatrices(l.projectionMatrix, l.matrixWorldInverse)
+      for (const kit of this.staticKits) kit.clip(l, 3)
       this.showMoving(false)
       this.scene.overrideMaterial = this.shadowMat
       this.sky.visible = this.water.visible = this.weather.visible = false
@@ -266,7 +273,12 @@ export class Display {
       u.mirrorPV.value.copy(reflectCamera(c, m))
       u.capture.value = 1
       this.water.visible = this.weather.visible = false
-      for (const kit of this.staticKits) kit.detail(c.position, 0)
+      m.layers.set(0)
+      m.layers.enable(2)
+      for (const kit of this.staticKits) {
+        kit.detail(c.position, 0)
+        kit.clip(m, 2)
+      }
       r.setRenderTarget(this.reflection)
       r.render(this.scene, m)
       u.capture.value = 0
@@ -278,6 +290,7 @@ export class Display {
     if (enclosed || diving)
       for (const kit of this.staticKits) kit.root.visible = !!diving && kit === this.reef
     this.weather.visible = this.water.visible = !enclosed && !diving
+    for (const kit of this.staticKits) if (kit.root.visible) kit.clip(c, 1)
     r.setRenderTarget(this.target)
     r.render(this.scene, c)
     if (enclosed || diving)

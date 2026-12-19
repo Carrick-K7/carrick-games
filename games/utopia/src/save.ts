@@ -28,6 +28,11 @@ export type State = {
   quality: number
   dof: boolean
   breakfast?: unknown
+  pets?: unknown
+  social?: unknown
+  traffic?: unknown
+  passengerTrips?: number
+  handovers?: number
   supply?: Reserve
   stamp: number
 }
@@ -190,7 +195,12 @@ export function parse(json: string): State {
     growth: o.growth !== false,
     buildings: lots,
     time: o.time,
-    breakfast:o.breakfast,
+    breakfast: o.breakfast,
+    social: o.social,
+    pets: o.pets,
+    traffic: Array.isArray(o.traffic) ? o.traffic : undefined,
+    passengerTrips: Number.isSafeInteger(o.passengerTrips) && o.passengerTrips > 0 ? o.passengerTrips : 0,
+    handovers: Number.isSafeInteger(o.handovers) && o.handovers > 0 ? o.handovers : 0,
     supply: parseSupply(o.supply),
     locked: !!o.locked,
     weather: [0, 1, 2, 3, 4].includes(o.weather) ? o.weather : 0,
@@ -262,7 +272,12 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     growth: w.growth,
     buildings: w.lots,
     time: w.minutes,
-    breakfast:w.breakfast.save(),
+    breakfast: w.breakfast.save(w),
+    social: w.social.snapshot(),
+    pets: w.pets.snapshot(),
+    traffic: w.drivers.save(w),
+    passengerTrips: w.drivers.trips,
+    handovers: w.drivers.changes,
     supply: parseSupply(w.supply.state),
     weather: w.weather,
     locked: w.locked,
@@ -271,6 +286,31 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     dof,
     stamp: Date.now(),
   }
+}
+// Start-page preview, full entry and in-game imports must reconnect the same
+// objects in the same order. The cold-chain truck owns its own bridge reservation.
+export function restoreCity(s: State) {
+  const oldDay = (s.breakfast as { day?: number } | undefined)?.day
+  const calendar = s.social ?? (oldDay ? { day: oldDay } : undefined)
+  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar)
+  w.locked = s.locked
+  w.growth = s.growth
+  Object.assign(w.rooms.pocket, s.pocket)
+  if (s.supply) {
+    w.supply.state = structuredClone(s.supply)
+    for (const c of w.fleet.cabs) c.ev!.soc = s.supply.cells[c.ev!.id]
+    w.supply.history = []
+    w.supply.sample = 0
+  }
+  w.drivers.trips = s.passengerTrips ?? 0
+  w.drivers.changes = s.handovers ?? 0
+  const traffic = w.drivers.restore(w, s.traffic)
+  w.trip.restore(w, s.away, traffic)
+  w.breakfast.restore(w, s.breakfast)
+  w.pets.restore(s.pets)
+  w.supply.reconcile(w)
+  w.supply.step(w, 0)
+  return w
 }
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob),

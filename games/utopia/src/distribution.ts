@@ -21,7 +21,7 @@ export const operator = (w: Simulation, c: Car) =>
       ? '星环智行 · 无人驾驶'
       : c === w.trip.car && w.trip.owner
         ? w.trip.owner.name
-        : c.operator
+        : w.drivers.who(c)
 export function vehicleTask(c: Car) {
   const ev = c.ev
   if (!ev) return c.action
@@ -77,7 +77,12 @@ export class Distribution {
     }
   }
   cancel(w: Simulation) {
-    for (const c of this.cabs) if (c.ev!.order) this.release(w, c, true)
+    for (const c of this.cabs) {
+      const o = c.ev!.order
+      if (!o) continue
+      this.release(w, c)
+      if (o.aboard) w.startDay(o.p)
+    }
   }
   eligible(w: Simulation, p: Person) {
     if (
@@ -110,7 +115,7 @@ export class Distribution {
         nearest = d
       }
     }
-    if (start) return { pickup: start, drop }
+    if (start && start !== drop) return { pickup: start, drop }
   }
   hail(w: Simulation, replan: (v: Car) => Node, customer?: Person) {
     const free = this.cabs.filter(
@@ -120,6 +125,7 @@ export class Distribution {
     let best = customer ? 800 : 160,
       booking: { c: Car; p: Person; pickup: Node; drop: Node } | undefined
     for (const p of customer ? [customer] : w.people) {
+      if (!customer && p.walkInstead) continue
       const stop = this.eligible(w, p)
       if (!stop) continue
       for (const c of free) {
@@ -197,11 +203,14 @@ export class Distribution {
       const ev = c.ev!,
         o = ev.order
       if (o) {
-        if (!o.aboard && w.t - o.time > 135) this.release(w, c)
+        if (!o.aboard && w.t - o.time > 75) {
+          o.p.walkInstead = true
+          this.release(w, c)
+        }
       }
       if (c.parking?.phase === 'park') {
         ev.toPlug = undefined
-        ev.soc = Math.min(98, ev.soc + dt * 1.3 * w.supply.service)
+        ev.soc = Math.min(98, ev.soc + dt * 1.3 * w.supply.chargeRate(ev.soc))
         c.parking.rest = ev.soc < 98 ? 2 : 0
       } else {
         ev.soc = clamp(ev.soc - c.speed * dt * 0.012, 0, 100)

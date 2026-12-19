@@ -1,7 +1,7 @@
 import type { Lot } from './city.ts'
 import { design, isCoffee } from './designs.ts'
 import { clock, pi, clamp, dist } from './math.ts'
-import type { Person } from './simulation.ts'
+import type { Person, Simulation } from './simulation.ts'
 import { room, street, local, depth, tables } from './interiors.ts'
 import { lotAngle } from './curves.ts'
 import { unit, unitCount, homeSeat, dwelling, entrance } from './units.ts'
@@ -24,6 +24,7 @@ export type Visit = {
   a: number
   unit: number
   lamp: boolean
+  ordered?: boolean
 }
 export type Pocket = { loan: boolean; purchases: number; last: string }
 const service = ['现磨咖啡', '可颂', '郁金香', '诗集', '蜜橘', '汤面', '茉莉茶', '爵士唱片', '冰淇淋']
@@ -81,7 +82,7 @@ export class Rooms {
   orders = new Map<number, number>()
   lamps = new Map<string, boolean>()
   pocket: Pocket = { loan: false, purchases: 0, last: '' }
-  purchase?: { l: Lot; remain: number; item: string }
+  purchase?: { l: Lot; remain: number; item: string; batch?: number }
   message = ''
   light(l: Lot, j: number, m: number) {
     const manual = this.lamps.get(l.id + '-' + j)
@@ -131,7 +132,7 @@ export class Rooms {
             : '图书已归还'
           : p.l.kind === 'clinic'
             ? '健康咨询完成'
-            : '已取到' + p.item
+            : '已取到' + p.item + (p.batch ? ' · 批次 #' + p.batch : '')
       this.purchase = undefined
     }
   }
@@ -143,6 +144,113 @@ export class Rooms {
       if (!taken) return i
     }
     return -1
+  }
+  // Keep the pickup queue, food and occupied seats together across a save.
+  // Only interior coordinates and known cafe phases may be restored.
+  saveCounter(l: Lot) {
+    return [...(this.blocks.get(l.id) ?? [])].flatMap((p) => {
+      const v = p.visit
+      if (!v || v.employee || v.waiting || v.leaving) return []
+      const { seat, slot, time, phase, duration, seated, still, x, z, a, ordered } = v
+      return [
+        {
+          id: p.id,
+          seat,
+          slot,
+          time,
+          phase,
+          duration,
+          seated,
+          still,
+          x,
+          z,
+          a,
+          ordered: !!ordered,
+          path: v.path.map((q) => [...q]),
+        },
+      ]
+    })
+  }
+  restoreCounter(w: Simulation, l: Lot, rows: unknown) {
+    if (!Array.isArray(rows)) return
+    const phases = ['排队等候', '点单', '等待取餐', '等候空座', '坐下喝咖啡']
+    const seen = new Set<number>(),
+      occupied = new Set<number>()
+    const local = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 4
+    for (const row of rows.slice(0, 4) as ReturnType<Rooms['saveCounter']>) {
+      if (
+        !row ||
+        !Number.isInteger(row.id) ||
+        seen.has(row.id) ||
+        !phases.includes(row.phase) ||
+        ![-1, 0, 1].includes(row.seat) ||
+        (row.seat >= 0 &&
+          (occupied.has(row.seat) || (this.player?.l === l && this.player.seat === row.seat))) ||
+        ![0, 1, 2, 3].includes(row.slot) ||
+        ![row.time, row.duration].every((v) => Number.isFinite(v) && v >= 0 && v <= 30) ||
+        ![row.x, row.z, row.a].every(local) ||
+        !Array.isArray(row.path) ||
+        row.path.length > 3 ||
+        !row.path.every((pt) => Array.isArray(pt) && (pt.length === 2 || pt.length === 3) && pt.every(local))
+      )
+        continue
+      const p = w.profiles[row.id]
+      if (
+        !p?.home ||
+        p.farm !== undefined ||
+        p.cab ||
+        p.ride ||
+        p === w.trip.owner ||
+        p.work === l ||
+        (p.at !== l && p.goal !== l)
+      )
+        continue
+      seen.add(p.id)
+      if (row.seat >= 0) {
+        occupied.add(row.seat)
+        for (const other of this.blocks.get(l.id) ?? []) {
+          const v = other.visit
+          if (other !== p && v?.seat === row.seat) {
+            v.seat = -1
+            set(v, '等候空座', 3, [0.55, 1.32, pi / 2])
+          }
+        }
+      }
+      if (p.visit?.l !== l) {
+        this.drop(p)
+        p.route = []
+        p.at = p.goal = l
+        this.enter(p, w.minutes)
+      }
+      const v = p.visit!
+      const { seat, slot, time, phase, duration, x, z, a } = row
+      Object.assign(v, {
+        seat,
+        slot,
+        time,
+        phase,
+        duration,
+        x,
+        z,
+        a,
+        waiting: false,
+        leaving: false,
+        path: row.path.map((pt) => [...pt]),
+        seated: !!row.seated,
+        still: !!row.still,
+        ordered: !!row.ordered,
+      })
+      Object.assign(p, street(l, x, z), {
+        a: lotAngle(l) + a,
+        y: 0.224,
+        ox: 0,
+        oz: 0,
+        hidden: true,
+        speed: 0,
+        action: phase,
+      })
+      if (phase === '点单' || phase === '等待取餐') this.orders.set(l.id, Math.max(0.01, duration - time))
+    }
   }
   drop(p: Person) {
     if (!p.visit) return
@@ -373,7 +481,7 @@ export class Rooms {
     }
     if (phase === '点单' || phase === '选购商品' || phase === '问诊挂号') {
       set(v, l.kind === 'clinic' ? '健康咨询' : isCoffee(l) ? '等待取餐' : '结账取货', 4, [
-        -0.81,
+        isCoffee(l) ? -0.532 : -0.81,
         -0.26,
         pi / 2,
       ])

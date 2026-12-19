@@ -1,9 +1,10 @@
-import { cafeMotion, cafePose } from './cafeArt.ts'
+import { cafeMotion, cafeHands } from './cafeArt.ts'
 import * as T from 'three'
 import type { Lot } from './city.ts'
 import { Kit } from './kit.ts'
-import { unitCount } from './units.ts'
+import { unit, unitCount } from './units.ts'
 import { room } from './interiors.ts'
+import { petScene } from './petView.ts'
 import { pedestrian } from './residents.ts'
 import { type Person, type Simulation } from './simulation.ts'
 import { clamp, sin, cos, mod, pi, smooth } from './math.ts'
@@ -34,6 +35,7 @@ export class Section {
   scale = 1
   panX = 0
   panY = 0
+  focusPet = false
   size: ReturnType<typeof layout>
   builtKey = ''
   hot: Person | null = null
@@ -106,21 +108,25 @@ export class Section {
     this.people.length = 0
   }
   roll(delta: number) {
+    this.focusPet = false
     this.turn += delta
     this.panX = 0
     this.panY = 0
   }
   level(f: number) {
+    if (this.focusPet) this.home()
     this.floor = clamp(f, 0, roomsOf(this.lot).length - 1)
     this.hot = null
   }
   select(j: number) {
+    if (this.focusPet) this.home()
     this.unit = mod(j, unitCount(this.lot))
     this.hot = null
     this.panX = 0
     this.panY = 0
   }
   home() {
+    this.focusPet = false
     this.turn = Math.round(this.turn / 4) * 4
     this.zoom = 1
     this.panX = 0
@@ -129,6 +135,7 @@ export class Section {
     this.low = false
   }
   magnify(delta: number, x = 0.5, y = 0.5) {
+    this.focusPet = false
     const old = this.zoom
     this.zoom = clamp(old * Math.exp(-delta * 0.00165), 0.74, 3.8)
     const change = this.zoom / old
@@ -136,6 +143,7 @@ export class Section {
     this.panY = clamp((this.panY - y + 0.5) * change + y - 0.5, -0.7, 0.7)
   }
   pan(dx: number, dy: number) {
+    this.focusPet = false
     this.panX = clamp(this.panX + dx, -0.7, 0.7)
     this.panY = clamp(this.panY + dy, -0.7, 0.7)
   }
@@ -200,10 +208,20 @@ export class Section {
     const tall = ratio < 0.93
     const screenH = typeof innerHeight === 'number' ? innerHeight : height
     const available = clamp(1 - (screenH < 556 && ratio > 1 ? 118 : tall ? 245 : 200) / screenH, 0.42, 0.87)
+    // The journal opens on the play rug. Keep the point of interest anchored
+    // across resizes until the player takes control of the cutaway camera.
+    if (this.focusPet) this.scale = this.zoom = tall ? 2.32 : 1.68
     const span = Math.max(hp / available, wp / (ratio * (tall ? 0.89 : 0.832))) / this.scale
+    const targetY = m.height * 0.45
+    if (this.focusPet) {
+      const u = unit(l, j),
+        x = u.x - m.cx,
+        z = u.front - 2.1 - m.cz
+      this.panX = -(cos(yaw) * x - sin(yaw) * z) / (span * ratio)
+      this.panY = ((0.44 - targetY) * cos(b) - (sin(yaw) * x + cos(yaw) * z) * sin(b)) / span - 0.045
+    }
     const cx = -this.panX * span * ratio,
       cy = (this.panY + (tall ? 0.02 : 0.015)) * span
-    const targetY = m.height * 0.45
     Object.assign(c, {
       left: cx - (span * ratio) / 2,
       right: cx + (span * ratio) / 2,
@@ -217,8 +235,16 @@ export class Section {
     this.output.perPixel.value = span / height
     this.output.pixel.value.set(1 / width, 1 / height)
     this.peopleKit.reset()
-    const cafe=!f && l===w.breakfast.shop?w.breakfast.scene(w):undefined
-    if(cafe){cafeMotion(this.peopleKit,cafe);this.shadowDirty=true}
+    const cafe = !f && l === w.breakfast.shop ? w.breakfast.scene(w) : undefined
+    if (cafe) {
+      cafeMotion(this.peopleKit, cafe)
+      this.shadowDirty = true
+    }
+    const pet = !f && w.pets.at(l, j)
+    if (pet) {
+      petScene(this.peopleKit, pet, m)
+      this.shadowDirty = true
+    }
     this.people.length = 0
     // Only show guests actually assigned to this room. Residents currently use
     // the ground floor for their daily routine. No actors are cloned upstairs.
@@ -230,7 +256,7 @@ export class Section {
           z = v.z - m.cz
         if (Math.abs(x) > m.width * 0.5 || Math.abs(z) > m.depth * 0.5 + 0.25) continue
         const local = { ...p, x, z, a: v.a, ox: 0, oz: 0 }
-        pedestrian(this.peopleKit, local, 1, false, w.t,cafe?.worker===p.id?cafePose(cafe).hands:undefined)
+        pedestrian(this.peopleKit, local, 1, false, w.t, cafeHands(cafe, p.id))
         const pos = new T.Vector3(x, p.y, z)
         const head = pos
           .clone()
