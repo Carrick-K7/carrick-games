@@ -49,4 +49,4 @@ export function cycleChoice(c,group,step=1){
 }
 export const hotKey=['slot1','slot2','slot3']
 export const nextKey=(r,dir)=>hotKey[(r.slotOrder.indexOf(r.slot)+Math.sign(dir)+hotKey.length)%hotKey.length]
-export const knifeTime={duration:.53,contact:.19,inspect:2.24,drawCatch:.49,drawEnd:.63}
+export const knifeTime={duration:.53,contact:.19,inspect:2.24,drawCatch:.63,drawEnd:.79}

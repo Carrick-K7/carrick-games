@@ -10,8 +10,8 @@ export const sites={
 }
 // [sector, south deployment, north deployment, approaches (x, south z, north z)]
 const lanes=[
- ['rail',[0,207],[0,66],[[-34,133,120],[0,141,114],[34,136,120],[16,130,126]]],
- ['lock',[0,107],[-16,-24],[[-22,45,40],[0,56,33],[19,49,40],[10.8,45,41]]],
+ ['rail',[0,207],[0,66],[[-34,133,120],[0,141,114],[34,136,120],[18,133,132]]],
+ ['lock',[0,107],[-16,-24],[[-22,45,40],[0,56,33],[19,45,42],[10.8,45,41]]],
  ['transfer',[41,49],[34,-69],[[-8,3,-7],[8,2,-18],[26,-1,-5],[17,9,-21]]],
  ['office',[-41,4],[-14,-121],[[-22,-54,-63],[-6,-55,-71],[11,-58,-62],[1,-52,-70]]],
  ['tanks',[-60,-46],[-50,-178],[[-79,-105,-114],[-53,-109,-113],[-31,-102,-114],[-63,-104,-125]]],
@@ -21,8 +21,6 @@ export const breakthrough={
  seconds:540,tickets:150,timeBonus:70,ticketBonus:50,
  zones:lanes.map(([site,south,north,routes],i)=>({...sites[site],site,id:String.fromCharCode(65+i),south,north,routes}))
 }
-// The loading platform under the dispatch canopy has two short access stairs.
-export const ramps=[{x:17.5,z:44,w:6.2,flat:7,run:5,h:2.4}]
 export const tracks=[-22,22]
 export const tracksZ=143
 export function sectorName(p){
