@@ -44,7 +44,7 @@ describe('Fortune simulated USD', () => {
   it('starts new accounts once, with no check-in or prizes', () => {
     expect(TICKETS).toEqual({ case: 50, scratch: 20, dice: 30 });
     expect(START_BALANCE).toBe(1_000);
-    expect(DAILY_BONUS).toBe(60);
+    expect(DAILY_BONUS).toBe(2_000);
     const stats = parseGachaStats(null);
     expect(stats.wealth).toMatchObject({
       total: 1_000, peak: 1_000, curve: [1_000], today: 0, best: 0, checkIns: 0,
@@ -120,7 +120,7 @@ describe('Fortune simulated USD', () => {
     expect(exact.wealth.rounds[mode]).toBe(1);
     expect(parseGachaStats(JSON.stringify(exact))).toEqual(exact);
     expect(checkIn(exact, midnight)).toBe(true);
-    expect(exact.wealth.total).toBe(60);
+    expect(exact.wealth.total).toBe(2_000);
   });
 
   it('allows a manual grant once per local date, even after reload or clock rollback', () => {
@@ -130,7 +130,7 @@ describe('Fortune simulated USD', () => {
     expect(todayEarned(stats.wealth, beforeMidnight)).toBe(-30);
     expect(checkIn(stats, beforeMidnight)).toBe(true);
     expect(stats.wealth).toMatchObject({
-      total: 1_030, day: '2026-12-31', today: 30, checkIns: 1, lastCheckIn: '2026-12-31',
+      total: 2_970, day: '2026-12-31', today: 1_970, checkIns: 1, lastCheckIn: '2026-12-31',
     });
     writeGachaStats(stats, storage);
     const restored = loadGachaStats(storage);
@@ -141,11 +141,24 @@ describe('Fortune simulated USD', () => {
     expect(checkIn(restored, midnight)).toBe(true);
     expect(checkIn(restored, beforeMidnight)).toBe(false);
     expect(restored.wealth).toMatchObject({
-      total: 1_090, peak: 1_090, today: 60, best: 0, bestNet: 0, checkIns: 2,
-      day: '2027-01-01', lastCheckIn: '2027-01-01', curve: [1_000, 970], closes: { '2026-12-31': 1_030, '2027-01-01': 1_090 },
+      total: 4_970, peak: 4_970, today: 2_000, best: 0, bestNet: 0, checkIns: 2,
+      day: '2027-01-01', lastCheckIn: '2027-01-01', curve: [1_000, 970], closes: { '2026-12-31': 2_970, '2027-01-01': 4_970 },
       rounds: { case: 0, scratch: 0, dice: 1 }, earned: { case: 0, scratch: 0, dice: 0 },
     });
-    expect(restored.wealth.history[0]).toEqual({ mode: 'checkin', amount: 60, cost: 0, at: midnight });
+    expect(restored.wealth.history[0]).toEqual({ mode: 'checkin', amount: 2_000, cost: 0, at: midnight });
+  });
+
+  it('keeps a previous $60 check-in and grants $2,000 only from the next local date', () => {
+    const legacy = { mode: 'checkin', amount: 60, cost: 0, at: beforeMidnight };
+    const stats = parseGachaStats(JSON.stringify({ wealth: {
+      total: 1_060, lastCheckIn: '2026-12-31', checkIns: 1, history: [legacy],
+    } }));
+    expect(checkIn(stats, beforeMidnight)).toBe(false);
+    expect(stats.wealth.total).toBe(1_060);
+    expect(checkIn(stats, midnight)).toBe(true);
+    expect(stats.wealth).toMatchObject({
+      total: 3_060, checkIns: 2, history: [{ amount: 2_000 }, legacy],
+    });
   });
 
   it('tracks strictly profitable runs across modes with independent length and profit records', () => {
@@ -163,12 +176,12 @@ describe('Fortune simulated USD', () => {
     expect(settle(stats, 'case', 160, midnight, 'ruby')).toBe(true);
     expect(settle(stats, 'dice', 0, midnight)).toBe(true);
     expect(stats.wealth).toMatchObject({
-      total: 1_148, today: 148, best: 160, peak: 1_178, bestNet: 110,
+      total: 3_088, today: 2_088, best: 160, peak: 3_118, bestNet: 110,
       streak: 0, streakProfit: 0, bestStreak: 3, bestStreakProfit: 110,
       earned: { case: 215, scratch: 42, dice: 31 },
       spent: { case: 100, scratch: 40, dice: 60 },
       rounds: { case: 2, scratch: 2, dice: 2 },
-      curve: [1_000, 1_002, 1_007, 1_068, 1_068, 1_178, 1_148],
+      curve: [1_000, 1_002, 1_007, 3_008, 3_008, 3_118, 3_088],
     });
     expect(stats.totalPulls).toBe(0);
     expect(stats.itemCounts).toEqual({});
@@ -183,14 +196,14 @@ describe('Fortune simulated USD', () => {
     const restored = parseGachaStats(JSON.stringify(stats));
     expect(restored).toEqual(stats);
     expect(restored.wealth).toMatchObject({
-      peak: 1_060, total: 930, earned: { scratch: 2_470 }, spent: { scratch: 2_600 },
+      peak: 3_000, total: 2_870, earned: { scratch: 2_470 }, spent: { scratch: 2_600 },
     });
     expect(restored.wealth.history).toHaveLength(50);
     expect(restored.wealth.history[0].at).toBe(midnight + 130);
     expect(restored.wealth.history[49].at).toBe(midnight + 81);
     expect(restored.wealth.curve).toHaveLength(101);
-    expect(restored.wealth.curve[0]).toBe(1_030);
-    expect(restored.wealth.curve[100]).toBe(930);
+    expect(restored.wealth.curve[0]).toBe(2_970);
+    expect(restored.wealth.curve[100]).toBe(2_870);
     expect(checkIn(restored, midnight + 131)).toBe(false);
   });
 

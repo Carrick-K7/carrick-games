@@ -6,7 +6,7 @@ import { TICKETS } from '../src/fortuneLedger';
 
 describe('scratch tickets', () => {
   it('charges once on the first stroke, without drawing or charging on entry', () => {
-    const random = vi.fn().mockReturnValueOnce(.12).mockReturnValueOnce(.89).mockReturnValueOnce(.999);
+    const random = vi.fn().mockReturnValueOnce(120).mockReturnValueOnce(890).mockReturnValueOnce(999);
     const ticket = new FortuneRound('scratch', random);
     const accept = vi.fn(() => true);
     expect(ticket.ticket).toEqual([]);
@@ -18,16 +18,16 @@ describe('scratch tickets', () => {
     expect(ticket.settle(accept)).toBe(false);
     expect(ticket.dollars).toBe(510);
     expect(accept).toHaveBeenCalledExactlyOnceWith(510);
-    expect(random).toHaveBeenCalledTimes(3);
+    expect(random.mock.calls).toEqual([[1000], [1000], [1000]]);
   });
 
   it('keeps the ticket and both dice hidden when the ledger declines payment', () => {
     const reject = () => false;
-    const scratch = new FortuneRound('scratch', () => .999);
+    const scratch = new FortuneRound('scratch', () => 999);
     expect(scratch.settle(reject)).toBe(false);
     expect(scratch.ticket).toEqual([]);
     expect(scratch.dollars).toBeUndefined();
-    const dice = new FortuneRound('dice', () => .999);
+    const dice = new FortuneRound('dice', () => 5);
     expect(dice.settle(reject, 'high')).toBe(false);
     expect(dice.first).toBeUndefined();
     expect(dice.second).toBeUndefined();
@@ -48,14 +48,14 @@ describe('scratch tickets', () => {
   it('checks every one of the 1,000 draw slots, then the weighted totals of all 343 prize triples', () => {
     const histogram = new Map<number, number>();
     for (let i = 0; i < 1000; i++) {
-      const round = new FortuneRound('scratch', () => (i + .5) / 1000);
+      const round = new FortuneRound('scratch', () => i);
       round.settle(() => true);
       histogram.set(round.ticket[0], (histogram.get(round.ticket[0]) ?? 0) + 1);
     }
     expect([...histogram]).toEqual(SCRATCH_PRIZES.map(({ amount, weight }) => [amount, weight]));
     let cursor = 0;
     const samples = SCRATCH_PRIZES.map(({ amount, weight }) => {
-      const random = (cursor + .5) / 1000;
+      const random = cursor;
       cursor += weight;
       return { random, amount, weight };
     });
@@ -96,7 +96,7 @@ describe('all wagers on two fair dice', () => {
       let total = 0;
       for (let first = 1; first <= 6; first++) {
         for (let second = 1; second <= 6; second++) {
-          const random = vi.fn().mockReturnValueOnce((first - .5) / 6).mockReturnValueOnce((second - .5) / 6);
+          const random = vi.fn().mockReturnValueOnce(first - 1).mockReturnValueOnce(second - 1);
           const dice = new FortuneRound('dice', random);
           const accept = vi.fn(() => true);
           expect(dice.first).toBeUndefined();
@@ -115,7 +115,7 @@ describe('all wagers on two fair dice', () => {
           expect(dice.settle(accept, 'seven')).toBe(false);
           expect(dice.dollars).toBe(expected);
           expect(accept).toHaveBeenCalledExactlyOnceWith(expected);
-          expect(random).toHaveBeenCalledTimes(2);
+          expect(random.mock.calls).toEqual([[6], [6]]);
           total += dice.dollars!;
         }
       }

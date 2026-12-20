@@ -81,17 +81,17 @@ describe('Gem vault distribution', () => {
   it('selects the higher grade exactly at each cumulative boundary', () => {
     let start = 0;
     for (const { id, basis } of grades) {
-      expect(rollGachaTier(() => start / 10_000)).toBe(id);
+      expect(rollGachaTier(() => start)).toBe(id);
       start += basis;
-      expect(rollGachaTier(() => start / 10_000 - Number.EPSILON)).toBe(id);
+      expect(rollGachaTier(() => start - 1)).toBe(id);
     }
     expect(start).toBe(10_000);
     expect(rollGachaItem(() => 0).item.id).toBe('quartz');
-    expect(rollGachaItem(() => 1 - Number.EPSILON).item.id).toBe('aurora');
+    expect(rollGachaItem(size => size - 1).item.id).toBe('aurora');
   });
 
   it('exhausts the two independent draws and verifies the exact gross and net expectation', () => {
-    // One midpoint per basis point and 60 equal subintervals (LCM of 5, 4, 3, 2).
+    // Each basis point and 60 equal subintervals (LCM of 5, 4, 3, 2).
     // Each pair carries identical weight. No Monte Carlo tolerance is needed.
     const subintervals = 60;
     const pairs = 10_000 * subintervals;
@@ -100,10 +100,10 @@ describe('Gem vault distribution', () => {
     for (let i = 0; i < 10_000; i++) {
       for (let j = 0; j < subintervals; j++) {
         let first = true;
-        const { item } = rollGachaItem(() => {
-          if (!first) return (j + .5) / subintervals;
+        const { item } = rollGachaItem(size => {
+          if (!first) return Math.floor(j * size / subintervals);
           first = false;
-          return (i + .5) / 10_000;
+          return i;
         });
         counts.set(item.id, (counts.get(item.id) ?? 0) + 1);
         payout += item.reward;

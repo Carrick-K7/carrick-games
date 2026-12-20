@@ -1,12 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
+import { scriptDraws } from './draws';
 
 const wallet = (page: Page) => page.locator('[data-value=balance]');
 const save = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('gacha-stats')!).wealth);
-async function start(page: Page, random: number) {
-  await page.addInitScript(value => {
-    Math.random = () => value;
-    localStorage.setItem('cg:gacha:lang', 'zh');
-  }, random);
+async function start(page: Page, words: number[] = []) {
+  await scriptDraws(page, words);
+  await page.addInitScript(() => localStorage.setItem('cg:gacha:lang', 'zh'));
   await page.goto('/fortune/');
   await expect(page.getByTestId('gacha-case')).toBeVisible();
 }
@@ -18,9 +17,45 @@ async function setFactor(page: Page, n: number) {
   await expect(page.getByTestId('leverage')).toHaveText(new RegExp(n + '×'));
 }
 
+test('opposite choices and different stakes evaluate the same two dice', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, [2, 5, 2, 5]);
+  const id = (name: string) => page.getByTestId(name);
+  await id('gacha-dice').click();
+  await id('dice-high').click();
+  await expect(id('dice-result')).toContainText('3 + 6 = 9');
+  await expect(id('dice-result')).toHaveAttribute('data-dollars', '66');
+  await id('dice-next').click();
+  await id('dice-group-sum').click();
+  await id('dice-sum-12').click();
+  await id('dice-group-range').click();
+  await setFactor(page, 7);
+  await id('dice-low').click();
+  await expect(id('dice-result')).toContainText('3 + 6 = 9');
+  await expect(id('dice-result')).toHaveAttribute('data-dollars', '0');
+  expect(await save(page)).toMatchObject({ total: 826, rounds: { dice: 2 }, spent: { dice: 240 } });
+});
+
+for (const [mode, action] of [['case', 'gacha-open'], ['scratch', 'scratch-reveal'], ['dice', 'dice-low']]) {
+  test(`an interrupted ${mode} draw costs nothing and can be retried`, async ({ page }) => {
+    await start(page, [1]);
+    const before = await save(page);
+    await page.getByTestId('gacha-' + mode).click();
+    const button = page.getByTestId(action);
+    await button.click();
+    await expect(page.getByRole('alert')).toHaveText('暂时不能开奖，未扣费');
+    await expect(wallet(page)).toHaveText('$1,000');
+    expect(await save(page)).toEqual(before);
+    await page.evaluate(() => Reflect.deleteProperty(crypto, 'getRandomValues'));
+    await button.click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect((await save(page)).rounds[mode]).toBe(1);
+  });
+}
+
 test('an exact-cost miss reaches zero and stays there in the single browser save', async ({ page }) => {
   await page.setViewportSize({width:320,height:568});
-  await start(page, .1);
+  await start(page, [0, 0, 0]);
   await page.getByTestId('gacha-scratch').click();
   await page.getByTestId('leverage').click();
   const input = page.getByTestId('leverage-input');
@@ -44,7 +79,7 @@ test('an exact-cost miss reaches zero and stays there in the single browser save
 });
 
 test('a leveraged case pays multiple medals once and leaves one round on the chart', async ({ page }) => {
-  await start(page, .999999);
+  await start(page, [9999, 1]);
   const id = (name: string) => page.getByTestId(name);
   await id('gacha-case').click();
   await id('leverage').click();
@@ -79,7 +114,7 @@ test('a leveraged case pays multiple medals once and leaves one round on the cha
 
 test('dice lock the chosen stake and the next ticket can fall back to 1×', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
-  await start(page, .1);
+  await start(page, [0, 0, 0, 0]);
   const id = (name: string) => page.getByTestId(name);
   await id('gacha-dice').click();
   await setFactor(page, 20);
@@ -102,7 +137,7 @@ test('dice lock the chosen stake and the next ticket can fall back to 1×', asyn
 });
 
 test('a paid scratch ticket keeps its original factor and its three amounts after browsing', async ({page}) => {
-  await start(page, .99);
+  await start(page, [990, 990, 990]);
   await page.getByTestId('gacha-scratch').click();
   await setFactor(page, 4);
   await page.getByTestId('scratch-foil').click();
@@ -118,7 +153,7 @@ test('a paid scratch ticket keeps its original factor and its three amounts afte
 
 test('medals and products retain a decodable preview when the larger images cannot load', async ({page}) => {
   await page.route('**/assets/*.webp', route => route.abort());
-  await start(page, .5);
+  await start(page);
   await page.getByTestId('gacha-stats').click();
   const art = page.locator('.ft-emblem, .ft-unlocks .ft-tile, .ft-vault-art i');
   await expect(art).toHaveCount(21);

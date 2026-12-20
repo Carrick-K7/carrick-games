@@ -1,3 +1,5 @@
+import { randomIndex, type DrawIndex } from './fortuneRandom.js';
+
 export type FortunePlay = 'scratch' | 'dice';
 
 export const DICE_REWARDS = { low: 66, seven: 165, high: 66, odd: 55, pair: 165, even: 55 } as const;
@@ -41,17 +43,17 @@ const totalWeight = SCRATCH_PRIZES.reduce((sum, row) => sum + row.weight, 0);
 export const SCRATCH_EXPECTED =
   CELLS * SCRATCH_PRIZES.reduce((sum, row) => sum + row.weight * row.amount, 0) / totalWeight;
 
-function scratchAmount(random: () => number): number {
-  let sample = Math.floor(random() * totalWeight);
+function scratchAmount(draw: DrawIndex): number {
+  let sample = draw(totalWeight);
   for (const { amount, weight } of SCRATCH_PRIZES) {
     if (sample < weight) return amount;
     sample -= weight;
   }
-  return SCRATCH_PRIZES[SCRATCH_PRIZES.length - 1].amount;
+  throw new RangeError('Invalid scratch draw');
 }
 
-function die(random: () => number) {
-  return 1 + Math.min(5, Math.floor(random() * 6));
+function rollDice(draw: DrawIndex) {
+  return [draw(6) + 1, draw(6) + 1] as const;
 }
 
 /** Only an accepted transaction can expose any part of the result. */
@@ -63,7 +65,7 @@ export class FortuneRound {
   dollars?: number;
   private busy = false;
 
-  constructor(readonly mode: FortunePlay, private readonly random: () => number) {}
+  constructor(readonly mode: FortunePlay, private readonly draw: DrawIndex = randomIndex) {}
 
   /** The first stroke, reveal button or dice choice settles exactly once, even on a miss. */
   settle(accept: (gross: number) => boolean, guess?: Guess): boolean {
@@ -71,8 +73,7 @@ export class FortuneRound {
     this.busy = true;
     try {
       if (guess) {
-        const first = die(this.random);
-        const second = die(this.random);
+        const [first, second] = rollDice(this.draw);
         const gross = hits(guess, first, second) ? dicePrize(guess) : 0;
         if (!accept(gross)) return false;
         this.first = first;
@@ -80,7 +81,7 @@ export class FortuneRound {
         this.guess = guess;
         this.dollars = gross;
       } else {
-        const ticket = Array.from({ length: CELLS }, () => scratchAmount(this.random));
+        const ticket = Array.from({ length: CELLS }, () => scratchAmount(this.draw));
         const gross = ticket.reduce((sum, amount) => sum + amount, 0);
         if (!accept(gross)) return false;
         this.ticket = ticket;

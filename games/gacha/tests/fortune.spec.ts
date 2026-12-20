@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { scriptDraws } from './draws';
 
 const screen = (page: Page) => page.locator('#gameCanvas');
 const state = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('gacha-stats') ?? 'null'));
@@ -209,7 +210,7 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
 
 test('zero prizes stay at $0 while the balance and activity reflect both paid tickets', async ({ page }) => {
   // Three empty spots followed by a roll of 1 + 1.
-  await page.addInitScript(() => { Math.random = () => .1; });
+  await scriptDraws(page, [0, 0, 0, 0, 0]);
   await start(page);
   await page.getByTestId('gacha-scratch').click();
   await page.getByTestId('scratch-reveal').click();
@@ -279,7 +280,7 @@ test.describe('touch and keyboard alternatives', () => {
 
 test('single totals preview freely, roll once, pause in place and count the payout after landing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => { Math.random = () => .1; });
+  await scriptDraws(page, [0, 0, 0, 0]);
   await start(page);
   const balance = page.locator('[data-value=balance]');
   const id = (name: string) => page.getByTestId('dice-' + name);
@@ -368,15 +369,12 @@ test('the embedded currency face aligns dollars with tabular figures and separat
 
 test('each settled die shows exactly its rolled pips, including with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(() => {
-    Math.random = () => (Number(document.documentElement?.dataset.roll ?? 1) - .5) / 6;
-  });
+  await scriptDraws(page, [0, 1, 2, 3, 4, 5].flatMap(n => [n, n]));
   await start(page);
   await page.getByTestId('gacha-dice').click();
   await page.getByTestId('dice-group-parity').click();
   for (let value = 1; value <= 6; value++) {
     if (value > 1) await page.getByTestId('dice-next').click();
-    await page.evaluate(n => { document.documentElement.dataset.roll = String(n); }, value);
     await page.getByTestId('dice-pair').click();
     await expect(page.getByTestId('dice-result')).toHaveAttribute('data-dollars', '165');
     for (const name of ['first', 'second']) {

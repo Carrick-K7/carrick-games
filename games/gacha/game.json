@@ -23,7 +23,7 @@
         "title": "Tickets and play",
         "titleZh": "票价和玩法",
         "notes": [
-          { "audience": "all", "text": "Start with $1,000 and claim $60 once each local day. Each round settles once even if you leave early.", "textZh": "初始 $1,000，每个本地自然日可手动签到领取 $60。开局后扣票和奖金同时结算，中途退出不退票。" },
+          { "audience": "all", "text": "Start with $1,000 and claim $2,000 once each local day. Each round settles once even if you leave early.", "textZh": "初始 $1,000，每个本地自然日可手动签到领取 $2,000。开局后扣票和奖金同时结算，中途退出不退票。" },
           { "audience": "all", "text": "Before playing, choose a whole multiplier up to 10,000×. Tickets and prizes scale together. You need the full price up front. Prices below are for 1×.", "textZh": "开局前点左上角调杠杆，最高 10,000 倍。须能付清票价，票价与奖金同时放大。下列金额按 1 倍计算。" },
           { "audience": "all", "text": "Gem Vault costs $50. The five grades have odds of 55%, 35%, 9%, 0.99%, 0.01%. Gems in each grade are equally likely.", "textZh": "秘匣每次 $50。晶石、珍稀、典藏、御藏、传世的概率依次为 55%、35%、9%、0.99%、0.01%，同档宝石等概率。" },
           { "audience": "all", "text": "Scratch costs $20 on the first stroke or Reveal all. Add three independent prizes.", "textZh": "刮刮乐每次 $20，首次刮擦或一键揭晓时扣票。三格独立开奖，奖金相加。" },

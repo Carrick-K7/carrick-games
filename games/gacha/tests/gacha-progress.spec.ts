@@ -55,21 +55,25 @@ test('daily claim, curve and wealth milestones survive reload, including a playe
   await page.keyboard.press('2');
   await page.keyboard.press('3');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen','menu');
+  await page.getByTestId('gacha-stats').click();
+  await expect(page.locator('.ft-unlocks')).toContainText('曾达到');
+  await page.getByTestId('gacha-back').click();
+  await expect(page.getByTestId('gacha-daily')).toContainText('签到 +$2,000');
   const credit = await page.getByTestId('gacha-daily').evaluate((button: HTMLButtonElement) => {
     button.click();
     return [document.querySelector('[data-value=balance]')?.textContent, document.querySelector('.ft-gain')?.textContent];
   });
-  expect(credit).toEqual(['$10', '+$60']);
-  await expect(page.locator('[data-value=balance]')).toHaveText('$70');
+  expect(credit).toEqual(['$10', '+$2,000']);
+  await expect(page.locator('[data-value=balance]')).toHaveText('$2,010');
   await expect(page.getByTestId('gacha-daily')).toBeDisabled();
   await page.reload();
   await expect(page.getByTestId('gacha-daily')).toBeDisabled();
   await expect(page.getByTestId('gacha-case')).toBeEnabled();
   await page.getByTestId('gacha-stats').click();
-  await expect(page.getByTestId('metric-peak')).toContainText('$1,200');
+  await expect(page.getByTestId('metric-peak')).toContainText('$2,010');
   await expect(page.getByTestId('metric-streak')).toContainText('3 局');
   await expect(page.getByTestId('metric-profit')).toContainText('+$200');
-  await expect(page.locator('.ft-unlocks')).toContainText('曾达到');
+  await expect(page.locator('.ft-unlocks')).toContainText('买得起');
   const slider = page.getByRole('slider');
   await slider.focus();
   await expect(slider).toHaveValue('63');
@@ -78,7 +82,7 @@ test('daily claim, curve and wealth milestones survive reload, including a playe
   await expect(slider).toHaveValue('62');
   await expect(page.locator('.ft-chart output')).toContainText('$20 · 减少 $20');
   await page.getByTestId('curve-day').click();
-  await expect(page.locator('.ft-chart output')).toContainText('$70');
+  await expect(page.locator('.ft-chart output')).toContainText('$2,010');
   await page.getByTestId('wealth-stats').click();
   await expect(page.locator('.ft-log > div')).toHaveCount(1);
   await expect(page.locator('.ft-log')).toContainText('签到');

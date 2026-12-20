@@ -1,3 +1,4 @@
+import { DrawUnavailable } from './fortuneRandom.js';
 import { TICKETS, usd } from './fortuneLedger.js';
 import {
   BRUSH_RADIUS, FOIL_HEIGHT, FOIL_WIDTH, FortuneRound, ScratchMask,
@@ -107,7 +108,6 @@ export class FortuneGames {
   constructor(
     container: HTMLElement,
     private readonly mode: FortunePlay,
-    private readonly rng: () => number,
     private readonly award: (dollars: number) => boolean,
     private readonly sound: () => void,
     private zh: boolean,
@@ -204,7 +204,7 @@ export class FortuneGames {
       this.mask = new ScratchMask();
       coat(this.foil);
     }
-    return new FortuneRound(this.mode, this.rng);
+    return new FortuneRound(this.mode);
   }
 
   private startStroke(event: PointerEvent) {
@@ -264,7 +264,15 @@ export class FortuneGames {
 
   private commit(guess?: Guess) {
     if (!this.funded) return false;
-    if (this.round.settle(this.award, guess)) return true;
+    try {
+      if (this.round.settle(this.award, guess)) return true;
+    } catch (error) {
+      if (!(error instanceof DrawUnavailable)) throw error;
+      const warning = this.get('.ftg-warning');
+      warning.textContent = error.messageFor(this.zh);
+      warning.hidden = false;
+      return false;
+    }
     this.rejected = true;
     this.render();
     return false;

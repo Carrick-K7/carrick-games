@@ -95,6 +95,17 @@ export class GachaNavigationHud {
     }
   }
 
+  alert(message: string) {
+    if (!this.element) return;
+    this.notice = undefined;
+    this.element.querySelector('.ft-toast')?.remove();
+    const warning = document.createElement('div');
+    warning.className = 'ft-toast';
+    warning.setAttribute('role', 'alert');
+    warning.textContent = message;
+    this.element.append(warning);
+  }
+
   ownsTarget(target: EventTarget | null) {
     return !!this.element && !!target && target instanceof Node && this.element.contains(target);
   }

@@ -48,9 +48,9 @@ describe('affordable leverage and one-time awards', () => {
 
   it('recognises old peaks and cascades through thresholds after claims, without advancing the round count', () => {
     const stats = defaultGachaStats();
-    stats.wealth = emptyLedger(49_440);
+    stats.wealth = emptyLedger(47_500);
     expect(checkIn(stats, jan(1))).toBe(true);
-    expect(stats.wealth).toMatchObject({ honors: 2, total: 52_500, curve: [49_440], today: 3060, streak: 0 });
+    expect(stats.wealth).toMatchObject({ honors: 2, total: 52_500, curve: [47_500], today: 5000, streak: 0 });
     const old = parseGachaStats(JSON.stringify({wealth: {total: 0, peak: 100_000}}));
     expect(grantHonors(old.wealth, jan(1))).toBe(8000);
     expect(old.wealth.peak).toBe(100_000);
@@ -68,13 +68,13 @@ describe('net worth series', () => {
     for (let i = 0; i < 120; i++) settle(stats, 'case', 51, jan(32));
     const { wealth } = parseGachaStats(JSON.stringify(stats));
     expect(series(wealth, 'round')).toHaveLength(101);
-    expect(series(wealth, 'round')[100]).toEqual({label: '#123', value: 1150});
-    expect(series(wealth, 'day').map(p => p.value)).toEqual([1010,1060,1030,1150]);
+    expect(series(wealth, 'round')[100]).toEqual({label: '#123', value: 3090});
+    expect(series(wealth, 'day').map(p => p.value)).toEqual([1010,3000,2970,3090]);
     expect(series(wealth, 'week')).toEqual([
-      {label:'2026-12-28', value:1060}, {label:'2027-01-04', value:1030}, {label:'2027-02-01', value:1150},
+      {label:'2026-12-28', value:3000}, {label:'2027-01-04', value:2970}, {label:'2027-02-01', value:3090},
     ]);
     expect(series(wealth, 'month')).toEqual([
-      {label:'2026-12', value:1010}, {label:'2027-01', value:1030}, {label:'2027-02', value:1150},
+      {label:'2026-12', value:1010}, {label:'2027-01', value:2970}, {label:'2027-02', value:3090},
     ]);
   });
 

@@ -4,7 +4,7 @@ import type { GachaStats } from './gachaStorage.js';
 
 export const TICKETS = { case: 50, scratch: 20, dice: 30 } as const;
 export const START_BALANCE = 1_000;
-export const DAILY_BONUS = 60;
+export const DAILY_BONUS = 2_000;
 export const FORTUNE_HISTORY_LIMIT = 50;
 // One opening balance followed by up to 100 settled rounds. Keep calendar data independently.
 export const FORTUNE_CURVE_LIMIT = 101;

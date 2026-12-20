@@ -81,6 +81,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function mockWords(...words: number[]) {
+  const read = vi.fn((buffer: Uint32Array) => {
+    buffer[0] = words.shift() ?? 0;
+    return buffer;
+  });
+  vi.stubGlobal('crypto', { getRandomValues: read });
+  return read;
+}
+
 function fixture() {
   const canvas = new Canvas();
   let zh = false;
@@ -94,14 +103,14 @@ function fixture() {
   let panel: {
     box: Parameters<FortuneSurface['update']>[1];
     route: Parameters<FortuneSurface['update']>[2];
-    settle: Parameters<FortuneSurface['update']>[7];
+    settle: Parameters<FortuneSurface['update']>[6];
     paused: boolean;
   };
   vi.spyOn(GachaNavigationHud.prototype, 'update').mockImplementation(
     (_canvas, screen, _stats, zh, paused, navigate, prize) => { hud = { screen, zh, paused, navigate, prize }; },
   );
   vi.spyOn(FortuneSurface.prototype, 'update').mockImplementation(
-    (_canvas, box, route, _stats, _zh, paused, _random, settle) => { panel = { box, route, paused, settle }; },
+    (_canvas, box, route, _stats, _zh, paused, settle) => { panel = { box, route, paused, settle }; },
   );
   const game = new GachaGame(host);
   games.add(game);
@@ -166,14 +175,13 @@ describe('Carrick Fortune controls', () => {
   });
 
   it.each([
-    [0, 'milspec', 'quartz', 5], [.55, 'restricted', 'topaz', 50],
-    [.9, 'classified', 'tanzanite', 75], [.99, 'covert', 'ruby', 160],
-    [.9999, 'rarespecial', 'sunburst', 3_000],
+    [0, 'milspec', 'quartz', 5], [5500, 'restricted', 'topaz', 50],
+    [9000, 'classified', 'tanzanite', 75], [9900, 'covert', 'ruby', 160],
+    [9999, 'rarespecial', 'sunburst', 3_000],
   ] as const)('charges a single case ticket at the %s grade boundary', (roll, tier, itemId, amount) => {
     const f = fixture();
     const save = vi.spyOn(localStorage, 'setItem');
-    const random = vi.fn().mockReturnValueOnce(roll).mockReturnValue(0);
-    f.game.random = random;
+    const random = mockWords(roll, 0);
     const { navigate } = f.hud();
     navigate('case');
     expect(f.hud().screen).toBe('vault');
@@ -211,7 +219,7 @@ describe('Carrick Fortune controls', () => {
 
   it('retains an interrupted reveal and records a repeated gem as a second paid opening', () => {
     const f = fixture();
-    f.game.random = () => 0;
+    mockWords(0);
     key(f.game, '1');
     key(f.game, ' ');
     expect(internals(f.game).isNewItem).toBe(true);
@@ -238,8 +246,7 @@ describe('Carrick Fortune controls', () => {
 
   it('ignores blank canvas clicks, touches, held keys, native controls and modified shortcuts', () => {
     const f = fixture();
-    const random = vi.fn(() => 0);
-    f.game.random = random;
+    const random = mockWords(0);
     const clickBlank = () => {
       f.canvas.dispatchEvent(Object.assign(new Mouse('mousedown'), { clientX: 320, clientY: 240 }));
       f.canvas.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [{ clientX: 320, clientY: 240 }] }));
@@ -269,17 +276,17 @@ describe('Carrick Fortune controls', () => {
   it('requires an affordable ticket on the native and keyboard entry paths', () => {
     localStorage.setItem(GACHA_STATS_STORAGE_KEY, JSON.stringify({ wealth: { total: 19 } }));
     const f = fixture();
-    f.game.random = vi.fn(() => 0);
+    const random = mockWords(0);
     const initial = structuredClone(f.game.stats);
     for (const mode of ['case', 'scratch', 'dice'] as const) f.hud().navigate(mode);
     for (const k of ['1', '2', '3', ' ']) key(f.game, k);
     expect(f.hud().screen).toBe('menu');
-    expect(f.game.random).not.toHaveBeenCalled();
+    expect(random).not.toHaveBeenCalled();
     expect(f.game.stats).toEqual(initial);
     f.hud().navigate('daily');
     f.hud().navigate('case');
     f.hud().navigate('open');
-    expect(f.game.stats.wealth.total).toBe(19 + 60 - TICKETS.case + 5);
+    expect(f.game.stats.wealth.total).toBe(19 + 2_000 - TICKETS.case + 5);
     expect(f.game.stats.totalPulls).toBe(1);
   });
 
@@ -296,7 +303,7 @@ describe('Carrick Fortune controls', () => {
     navigate('daily');
     navigate('daily');
     key(f.game, 'R', { shiftKey: true });
-    expect(f.game.stats.wealth.total).toBe(1_060);
+    expect(f.game.stats.wealth.total).toBe(3_000);
     expect(save).toHaveBeenCalledOnce();
     f.game.restart();
     navigate('daily');
@@ -304,10 +311,10 @@ describe('Carrick Fortune controls', () => {
     now += 1_000;
     f.game.renderFrame();
     navigate('daily');
-    expect(f.game.stats.wealth.total).toBe(1_060);
+    expect(f.game.stats.wealth.total).toBe(3_000);
     navigate('back');
     navigate('daily');
-    expect(f.game.stats.wealth).toMatchObject({ total: 1_120, today: 60, checkIns: 2 });
+    expect(f.game.stats.wealth).toMatchObject({ total: 5_000, today: 2_000, checkIns: 2 });
     expect(save).toHaveBeenCalledTimes(2);
   });
 

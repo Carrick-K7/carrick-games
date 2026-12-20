@@ -14,6 +14,8 @@ const PADDING = 18;
 const START_INDEX = 4;
 const WIN_INDEX = 26;
 const STRIP_CARDS = 34;
+// Cosmetic cards never consume draws from the prize source.
+const visualIndex = (size: number) => Math.floor(Math.random() * size);
 
 function layout(width: number, height: number) {
   // Five whole cards on desktop. On narrow screens keep prices readable
@@ -55,7 +57,7 @@ export class CsgoStripMode implements GachaOpenMode {
   start() {
     if (this.cards.length) return;
     for (let i = 0; i < STRIP_CARDS; i++) {
-      this.cards.push(i === WIN_INDEX ? this.ctx.roll : rollGachaItem());
+      this.cards.push(i === WIN_INDEX ? this.ctx.roll : rollGachaItem(visualIndex));
     }
     this.ctx.sfx.spinStart();
   }

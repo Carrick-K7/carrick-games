@@ -1,3 +1,5 @@
+import { randomIndex, type DrawIndex } from './fortuneRandom.js';
+
 // Keep the five original storage keys so historic tier counts survive the new vault.
 export type GachaTierId = 'milspec' | 'restricted' | 'classified' | 'covert' | 'rarespecial';
 
@@ -69,21 +71,20 @@ export const CASE_EXPECTED = GACHA_TIERS.reduce((sum, tier) => {
 
 export interface GachaRoll { tier: GachaTier; item: GachaItem }
 
-export function rollGachaTier(rng = Math.random): GachaTierId {
-  // Use integer cumulative boundaries so a roll at 0.9999 enters the final grade.
-  const value = rng() * 10000;
+export function rollGachaTier(draw: DrawIndex = randomIndex): GachaTierId {
+  const value = draw(10_000);
   let cursor = 0;
   for (const tier of GACHA_TIERS) {
     cursor += Math.round(tier.odds * 10000);
     if (value < cursor) return tier.id;
   }
-  return 'rarespecial';
+  throw new RangeError('Invalid vault draw');
 }
 
-export function rollGachaItem(rng = Math.random): GachaRoll {
-  const tier = GACHA_TIER_MAP.get(rollGachaTier(rng))!;
+export function rollGachaItem(draw: DrawIndex = randomIndex): GachaRoll {
+  const tier = GACHA_TIER_MAP.get(rollGachaTier(draw))!;
   const pool = GACHA_POOL[tier.id];
-  return { tier, item: pool[Math.min(pool.length - 1, Math.floor(Math.max(0, rng()) * pool.length))] };
+  return { tier, item: pool[draw(pool.length)] };
 }
 
 export function gachaOddsAreValid() {

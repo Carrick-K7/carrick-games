@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { scriptDraws } from './draws';
 import { gameModuleUrl } from '../../../tests/support/releases';
 
 test('all grades keep their frame, name and full prize through spin, resize, landing and reveal', async ({ page }) => {
+  await scriptDraws(page, [0, 0, 5500, 0, 9000, 0, 9900, 0, 9999, 1]);
   await page.goto('/fortune/');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   const draws = await page.evaluate(async url => {
@@ -48,10 +50,8 @@ test('all grades keep their frame, name and full prize through spin, resize, lan
       return rows;
     };
     try {
-      return [0, .55, .9, .99, .9999].map((rng, i) => {
+      return Array.from({ length: 5 }, () => {
         resize(1280, 800);
-        const random = [rng, i === 4 ? .99 : 0];
-        game.random = () => random.shift() ?? 0;
         game.play('case');
         game.startUnlock();
         game.update(1.1);

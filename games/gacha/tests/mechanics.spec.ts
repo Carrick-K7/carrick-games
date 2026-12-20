@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { scriptDraws } from './draws';
 import { gameModuleUrl } from '../../../tests/support/releases';
 
 if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
   test.describe('Game rules', () => {
     test('Gem awards are reproducible and neither animation nor legacy reset can mint funds', async ({ page }) => {
+      await scriptDraws(page, [9999, 0, 9999, 0]);
       await page.goto('/fortune/');
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
 
@@ -13,10 +15,6 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
         const game = new GachaGame() as any;
         game.init();
         game.sfx.enabled = false;
-
-        // Force a gold (rarespecial) roll: tier rng=0.9999, item rng=0 → gold 1.
-        const sequence = [0.9999, 0];
-        game.random = () => sequence.shift() ?? 0;
 
         game.play('case');
         game.startUnlock();
@@ -34,8 +32,6 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
 
         // Pull the very same item again: the NEW badge is only for the
         // first-ever pull of an item.
-        const sequence2 = [0.9999, 0];
-        game.random = () => sequence2.shift() ?? 0;
         game.play('case');
         game.startUnlock();
         const repeatPullIsNew = game.isNewItem;

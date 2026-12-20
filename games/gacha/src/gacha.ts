@@ -4,6 +4,7 @@ import { GachaSfx } from './gachaAudio.js';
 import { GachaNavigationHud, type NavAction } from './gachaProgress.js';
 import { rollGachaItem, type GachaRoll } from './gachaData.js';
 import { TICKETS, canPlay, checkIn, grantHonors, settle, usd } from './fortuneLedger.js';
+import { DrawUnavailable } from './fortuneRandom.js';
 import { FortuneSurface, type Panel } from './fortuneSurface.js';
 import type { FortunePlay } from './fortuneGamesModel.js';
 import {
@@ -56,11 +57,6 @@ type GachaPalette = typeof palette;
 
 export class GachaGame extends BaseGame {
   private readonly navigationHud = new GachaNavigationHud();
-  /**
-   * Injectable RNG for deterministic tests. Use a sequence to cover the
-   * tier roll and the item roll: 0 → blue (first item), 0.9999 → gold.
-   */
-  random: () => number = Math.random;
   /** Stat snapshot (public read for tests and debugging). */
   stats: GachaStats;
 
@@ -197,13 +193,20 @@ export class GachaGame extends BaseGame {
   /** Only activation of the chest may roll, record, and play the unlock prelude. */
   private startUnlock() {
     if (this.presentationPaused || this.screen !== 'vault' || !canPlay(this.stats.wealth.total, 'case', this.factor)) return;
-    this.roll = rollGachaItem(this.random);
-    const roll = this.roll;
+    let roll: GachaRoll;
+    try {
+      roll = rollGachaItem();
+    } catch (error) {
+      if (!(error instanceof DrawUnavailable)) throw error;
+      this.navigationHud.alert(error.messageFor(this.isZhLang()));
+      return;
+    }
 
     // Record the pull before the first frame so leaving cannot undo the award.
     const at = Date.now();
     const paidBalance = this.stats.wealth.total - TICKETS.case * this.factor;
     if (!settle(this.stats, 'case', roll.item.reward, at, roll.item.id, this.factor)) return;
+    this.roll = roll;
     this.pendingPrize = this.stats.wealth.total - paidBalance;
     const hadItem = (this.stats.itemCounts[roll.item.id] ?? 0) > 0;
     this.stats.totalPulls++;
@@ -613,7 +616,7 @@ export class GachaGame extends BaseGame {
         width: this.unlockCaseW() / this.width, centerY: this.unlockCaseY() / this.height,
       }, this.factor, this.ticketPaid, this.setFactor);
     this.surface.update(this.canvas, box, this.panel, this.stats, zh, this.presentationPaused,
-      this.random, this.award, () => this.sfx.click(), this.revealPrize, this.factor, this.nextTicket);
+      this.award, () => this.sfx.click(), this.revealPrize, this.factor, this.nextTicket);
   }
 
   private drawCase(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, lidOpen = 0, shake = 0) {
