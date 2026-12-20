@@ -66,14 +66,24 @@ export function checkPlan(id, plan, state) {
   return app;
 }
 
-async function download(path) {
-  const response = await fetch(origin + path, {
-    headers: { 'cache-control': 'no-cache' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(30000),
-  });
-  if (!response.ok) fail('HTTP_ERROR', path + ' HTTP ' + response.status);
-  return Buffer.from(await response.arrayBuffer());
+// A slow trailer can take longer than a state lookup. Retry interrupted
+// transfers once, always from byte zero. A bad digest is never retried.
+export async function download(path, request = fetch) {
+  const timeout = path.includes('/releases/') ? 240000 : 30000;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await request(origin + path, {
+        headers: { 'cache-control': 'no-cache' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (response.status !== 200) fail('HTTP_ERROR', path + ' HTTP ' + response.status);
+      return Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      if (!['TimeoutError', 'TypeError'].includes(error.name)) throw error;
+      if (attempt === 2) fail('HTTP_ERROR', path + ' ' + error.message);
+    }
+  }
 }
 const stateOf = async (id) => validateState(id, JSON.parse(await download('/release-state/' + id + '.json')));
 

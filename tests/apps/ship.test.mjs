@@ -6,6 +6,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  download,
   releaseTarget,
   recomputeLock,
   checkScope,
@@ -17,6 +18,36 @@ import {
 import { graph } from '../../scripts/plan.mjs';
 import { readSnapshot } from '../../scripts/ci-apps.mjs';
 import { ids, workspacePath } from '../../scripts/targets.mjs';
+
+test('probe retries interrupted transfers once and rejects partial or missing responses', async () => {
+  let calls = 0;
+  const result = await download('/releases/file.mp4', async () => {
+    if (++calls === 1) throw new DOMException('timeout', 'TimeoutError');
+    return new Response('complete');
+  });
+  assert.equal(result.toString(), 'complete');
+  assert.equal(calls, 2);
+  for (const status of [206, 404]) {
+    calls = 0;
+    await assert.rejects(
+      download('/entry', async () => {
+        calls++;
+        return new Response('bad', { status });
+      }),
+      { code: 'HTTP_ERROR' },
+    );
+    assert.equal(calls, 1);
+  }
+  calls = 0;
+  await assert.rejects(
+    download('/entry', async () => {
+      calls++;
+      throw new TypeError('interrupted');
+    }),
+    { code: 'HTTP_ERROR' },
+  );
+  assert.equal(calls, 2);
+});
 
 const records = graph();
 const lock = JSON.parse(readFileSync('package-lock.json'));
