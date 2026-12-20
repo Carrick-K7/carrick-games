@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.11.2'
-import {tricks} from './tricks.js?v=2.11.2'
-import {knifeTime} from './loadout.js?v=2.11.2'
-import {footstepAudibility} from './footsteps.js?v=2.11.2'
-import {loadBank} from './preparation.js?v=2.11.2'
-import {overhang} from './elevation.js?v=2.11.2'
-import {Score,scoreScene} from './score.js?v=2.11.2'
-import {roomAt,deckAt,halls} from './layout.js?v=2.11.2'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.11.2'
-import {loadPlan} from './handling.js?v=2.11.2'
-import {cues} from './cues.js?v=2.11.2'
-import {fieldCues} from './field-cues.js?v=2.11.2'
+import {inspectDuration} from './inspection.js?v=2.12.0'
+import {tricks} from './tricks.js?v=2.12.0'
+import {knifeTime} from './loadout.js?v=2.12.0'
+import {footstepAudibility} from './footsteps.js?v=2.12.0'
+import {loadBank} from './preparation.js?v=2.12.0'
+import {overhang} from './elevation.js?v=2.12.0'
+import {Score,scoreScene} from './score.js?v=2.12.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.12.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.12.0'
+import {loadPlan} from './handling.js?v=2.12.0'
+import {cues} from './cues.js?v=2.12.0'
+import {fieldCues} from './field-cues.js?v=2.12.0'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -45,6 +45,14 @@ export class AudioEngine{
   const file=this.compact?'field-bank.mp3':'harbor.mp3'
   // Don't queue the effects bank ahead of the first frame or a music cue.
   return this.bytes??=loadBank(file,'low').catch(()=>{this.bytes=null;return null})
+ }
+ effects(){
+  if(!this.ctx||this.bank)return
+  return this.ready??=this.preload().then(async bytes=>{
+   // A failed background fetch must not leave the entire session silent.
+   if(!bytes){this.compact=true;await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
+   return bytes?this.ctx.decodeAudioData(bytes):null
+  }).then(b=>this.bank=b).catch(()=>null)
  }
  init(context,bank){
   if(this.ctx){if(this.suspended)this.unlock=this.ctx.resume().catch(()=>{});return}
@@ -97,12 +105,8 @@ export class AudioEngine{
    this.out.gain.value=this.cfg.mute?0:this.cfg.volume*.01
    this.score=new Score(c,this.out,this.cfg,()=>this.onTrack?.(),this.scene)
    c.addEventListener?.('statechange',()=>this.onTrack?.())
-   this.ready=bank?Promise.resolve(bank):this.preload().then(async bytes=>{
-    // A failed background fetch must not leave the entire session silent.
-    if(!bytes){this.compact=true;await new Promise(done=>setTimeout(done,750));bytes=await this.preload()}
-    return bytes?c.decodeAudioData(bytes):null
-   })
-     .then(b=>this.bank=b).catch(()=>null)
+   // Lobby clicks are synthesized. Reserve network capacity for music.
+   if(this.scene==='loading')this.effects()
    this.level()
   }catch(e){this.ctx=null;console.warn('Audio output unavailable',e)}
  }
@@ -115,6 +119,7 @@ export class AudioEngine{
  music(mode){
   this.scene=mode
   if(this.score&&mode!==this.score.scene)this.score.update(mode)
+  if(mode==='loading')this.effects()
  }
  ambient(on){
   if(this.ctx)this.ambience.gain.setTargetAtTime(on?.104:0,this.now,.13)
@@ -334,6 +339,7 @@ export class AudioEngine{
   }else{
    layer('Grip',.215,.036,.17);layer('Pass',.26,.235,.09)
    if(hinge)layer('Hinge',.21,.32,.13)
+   layer('Pass',hinge?.14:.18,.414,-.11,1.25)
    layer(hinge?'Catch':'Grip',.23,knifeTime.drawCatch,.11)
   }
  }
@@ -349,7 +355,7 @@ export class AudioEngine{
   if(detail?.chain)this.lastDown=prior
   const token=this.generation
   if(!this.ctx||this.cfg.mute||!this.cfg.volume)return 'muted'
-  await this.ready
+  await this.effects()
   if(this.suspended&&this.unlock)await Promise.race([this.unlock,new Promise(ok=>setTimeout(ok,240))])
   if(token!==this.generation)return 'cancelled'
   if(!this.bank||this.suspended)return 'unavailable'

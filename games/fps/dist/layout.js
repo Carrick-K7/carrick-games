@@ -1,8 +1,8 @@
-import {buildYards} from './yards.js?v=2.11.2'
-import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.11.2'
-import {elevation,raise} from './elevation.js?v=2.11.2'
-import {ramps,expand} from './harbour.js?v=2.11.2'
-import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage} from './gallery.js?v=2.11.2'
+import {buildYards} from './yards.js?v=2.12.0'
+import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.12.0'
+import {elevation,raise,dispatchFloor} from './elevation.js?v=2.12.0'
+import {expand} from './harbour.js?v=2.12.0'
+import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage} from './gallery.js?v=2.12.0'
 // Shared harbor architecture: collision, navigation, reverb and art read the same footprint.
 export const halls=[
  {id:0,x:-20,z:44,w:16,d:22,h:8.2,gap:6,coat:0xa54229,code:'01',sign:'FERRY  /  REPAIR'},
@@ -18,8 +18,8 @@ export function roomAt(x,z){
 export function deckAt(x,z,feet=Infinity){
  const roof=roofAt(x,z)
  if(roof)return roofFloor(roof,x,z)
- for(const r of ramps)if(Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.flat+r.run)
-  return r.h*Math.min(1,(r.flat+r.run-Math.abs(z-r.z))/r.run)
+ const dock=dispatchFloor(x,z)
+ if(dock!==undefined)return dock
  const room=galleryAt(x,z)
  return room?indoorFloor(room,x,z,feet):elevation(x,z,feet)
 }
@@ -71,11 +71,10 @@ export function buildDistrict(boxes,put){
   }
  }
  wall('bridge',0,56.8,6.5,2.45,.42,5.89)
- // Smooth stair envelope for the passenger platform beside the booth.
- for(const {x,z,w,flat,run,h} of ramps){
-  wall('deck',x,z,w,flat*2,h)
-  for(const s of [-1,1])for(let i=0;i<run;i++)
-   wall('deck',x,z+s*(flat+i+.5),w,1,(run-i)*h/run).incline=s*h/run
+ // Staggered freight at the former pump crossing and the cargo wall.
+ for(const [x,z] of [[9,-125],[27.5,-8.37],[13,-61]]){
+  put('crate',x,z,1.65,1.65,1.48,1)
+  put('crate',x+1.68,z,1.65,1.65,2.96,2)
  }
  put('crate',-2.5,46,1.65,1.65,1.48,1)
  put('crate',3.5,42,1.65,1.65,1.48,1)

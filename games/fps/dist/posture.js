@@ -1,7 +1,7 @@
-import {coast} from './harbour.js?v=2.11.2'
+import {coast} from './harbour.js?v=2.12.0'
 // All posture and collision decisions are made on the 60 Hz simulation clock.
 // Camera and listener use the result even on frames that draw multiple ticks.
-import {clamp} from './world.js?v=2.11.2'
+import {clamp} from './world.js?v=2.12.0'
 
 const duration=.74
 const approach=(a,b,h)=>a+(b-a)*(1-Math.exp(-h))
@@ -46,7 +46,7 @@ export function posture(round,dt,k,f){
   endSlide(round)
  }else if(p.flat&&(startRun||k.jump||crouch))p.flat=false
  if(wasFlat!==p.flat){
-  p.diveTime=p.flat&&round.sprint>.43&&p.moving>4.65?.31:0
+  p.diveTime=p.flat&&round.sprint>.43&&p.moving>4.25?.31:0
   round.event('prone',{down:p.flat})
   if(wasFlat)k.jump=false
  }
@@ -54,8 +54,9 @@ export function posture(round,dt,k,f){
  if(p.slideTime&&(k.jump||!onFloor))endSlide(round)
  // The press that initiates a slide is consumed by it.
  if(crouch&&!prone&&!wasFlat&&!k.jump&&p.prone<.18&&onFloor&&!p.slideTime&&round.time>=p.readyAt
-    &&p.moving>4.65&&round.sprint>.43){
+    &&p.moving>4.25&&round.sprint>.43){
   const speed=Math.hypot(p.vx,p.vz)||1
+  p.slideSpeed=speed
   p.slideX=p.vx/speed;p.slideZ=p.vz/speed
   p.slideTime=duration;p.readyAt=round.time+1.26;p.stayLow=true;p.crouched=false
   round.event('slide',{})
@@ -83,7 +84,7 @@ export function slideVelocity(p,dt,strafe){
  const angle=clamp(strafe,-1,1)*.53*dt,c=Math.cos(angle),s=Math.sin(angle)
  const dx=p.slideX*c-p.slideZ*s
  p.slideZ=p.slideX*s+p.slideZ*c;p.slideX=dx
- const v=2.26+8.45*(p.slideTime/duration)**1.29
+ const v=p.slideSpeed*(.26+.98*(p.slideTime/duration)**1.29)
  p.vx=p.slideX*v;p.vz=p.slideZ*v
 }
 export function slideTravel(round,dt){
