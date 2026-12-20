@@ -1,10 +1,12 @@
 import { Pets } from './pets.ts'
+import type { Footpaths } from './footpaths.ts'
 import { Social } from './social.ts'
 import { Breakfast } from './breakfast.ts'
 import { Drivers } from './driver.ts'
 import { Distribution, type RoboCab } from './distribution.ts'
 import { Supply, freightNetwork } from './supply.ts'
 import { stationStep, type Landing } from './stationAccess.ts'
+import { crossOnDeck } from './bridges.ts'
 import { clockRate } from './math.ts'
 import {
   makeTransfer,
@@ -53,6 +55,7 @@ import {
   highway,
   phase,
   green,
+  greenEnd,
   signalized,
   yieldsToMain,
   stations,
@@ -164,8 +167,11 @@ const northNodes = nodes.filter((n) => n.z < -224),
 const routes = nodes.map((a) =>
   nodes.map((b) => (a === b ? 0 : a.drives.includes(b.id) ? cost(a, b) : Infinity)),
 )
+function speedFactor(a: Node, b: Node) {
+  return isSlip(a, b) ? 1.21 : through(a, b) ? 1.95 : between(a, b)?.rapid ? 1.45 : 1
+}
 function cost(a: Node, b: Node) {
-  return len(a, b) * (through(a, b) ? 0.68 : isSlip(a, b) ? 0.81 : 1) + 5
+  return len(a, b) * (through(a, b) ? 0.68 : isSlip(a, b) || between(a, b)?.rapid ? 0.81 : 1) + 5
 }
 for (const k of nodes)
   for (const a of nodes)
@@ -367,17 +373,19 @@ export class Simulation {
     return exit && this.hasDirectCabRoute(c, c.to, exit) ? exit : undefined
   }
   // Travel time in city hours. Count the actual directed lanes, turns and
-  // expected waits. A 26 s light has 18 s of red for either approach.
+  // expected waits for each approach, including the reassigned crossing time.
   private freightHours(c: Car, goal: Node) {
     const leg = { from: c.from, to: c.to, goal }
     let elapsed = 1.6
     for (let i = 0; i < nodes.length && leg.to !== goal; i++) {
       const at = leg.to
       const next = route(leg)
-      if (signalized(at)) elapsed += (18 * 18) / (2 * 26)
-      else if (at.drives.length > 2) elapsed += yieldsToMain(at, leg.from) ? 3 : 1
-      const factor = isSlip(at, next) ? 1.21 : through(at, next) ? 1.95 : 1
-      elapsed += laneSpan(at, next) / (c.limit * factor)
+      if (signalized(at)) {
+        const ew = greenEnd(at, true)
+        const stop = 26 - (eastWest(at, leg.from) ? ew : greenEnd(at, false) - ew - 1)
+        elapsed += (stop * stop) / (2 * 26)
+      } else if (at.drives.length > 2) elapsed += yieldsToMain(at, leg.from) ? 3 : 1
+      elapsed += laneSpan(at, next) / (c.limit * speedFactor(at, next))
       leg.from = at
       leg.to = next
     }
@@ -462,6 +470,7 @@ export class Simulation {
   private approachAge = new Float64Array(fleetCount)
   private blocked = new Float64Array(fleetCount)
   walker: Point | null = null
+  footpaths?: Footpaths
   constructor(lots: Lot[], minute = 980, weather = 0, profiles: Profile[] = [], calendar?: unknown) {
     this.minutes = minute
     this.weather = weather
@@ -941,6 +950,7 @@ export class Simulation {
     // Advance a small timetable copy only during the platform/rail part.
     const stepPath = () => {
       while (p.route.length && elapsed > 0) {
+        this.footpaths?.prepare(p)
         const b = p.route[0]
         const d = Math.hypot(p.x - b.x, p.z - b.z, b.level !== undefined ? b.level - p.y : 0)
         if (b.level !== undefined) {
@@ -1063,7 +1073,12 @@ export class Simulation {
     }
     if (p.skip && place !== p.home) p.skip = undefined
     if (p.at === place) {
-      p.action = s.at
+      // The schedule can change while walking to the exit. If the trip
+      // was cancelled at the doorstep, enter again before resuming indoors.
+      if (!p.hidden && room(place)) {
+        p.goal = place
+        this.arrive(p)
+      } else p.action = s.at
       return
     }
     if (
@@ -1085,7 +1100,8 @@ export class Simulation {
     const u = 3.79 + (p.id % 4) * 0.117
     let here: Point = { x: p.x, z: p.z }
     const push = (pt: Point, cross?: number) => {
-      if (dist(pt, here) > 0.02) p.route.push({ x: pt.x, z: pt.z, cross })
+      if (dist(pt, here) > 0.02 && (cross === undefined || !crossOnDeck(cross, here, pt, p.route)))
+        p.route.push({ x: pt.x, z: pt.z, cross })
       here = pt
     }
     for (const pt of p.back ?? []) push(pt)
@@ -1214,6 +1230,7 @@ export class Simulation {
       p.speed = 0
       return
     }
+    if (!spawn) this.footpaths?.prepare(p)
     const b = p.route[0]
     if (!b) {
       if (!spawn && (p.nextCheck ?? 0) <= this.t) this.plan(p)
@@ -1223,6 +1240,7 @@ export class Simulation {
       if (stationStep(p, b as Landing, dt, this.t) === 1) {
         p.route.shift()
         if (!p.route.length) this.arrive(p)
+        else if (b.bridge && !p.route[0].bridge) p.action = p.purpose ?? '前往目的地'
       }
       return
     }
@@ -1434,7 +1452,7 @@ export class Simulation {
     const L = laneSpan(c.from, c.to),
       last = L - margin(c.to),
       manual = c === this.driver,
-      limit = c.limit * (isSlip(c.from, c.to) ? 1.21 : through(c.from, c.to) ? 1.95 : 1)
+      limit = c.limit * speedFactor(c.from, c.to)
     if (c.turn >= 0) {
       c.action = c.to.rotary ? '环岛通行' : '通过路口'
       c.speed = Math.min(c.to.rotary ? 4.66 : c.limit, c.speed + dt * 2.8)
@@ -1612,7 +1630,7 @@ export class Simulation {
             ? '通过匝道'
             : through(c.from, c.to)
               ? '快速路行驶'
-              : '行驶中'
+              : (between(c.from, c.to)?.rapid ?? '行驶中')
           : c.wait > 0
             ? '到站停靠'
             : gap < 1
@@ -1660,6 +1678,7 @@ export class Simulation {
           const group = nearby.get(id + i + j * stride)
           if (!group) continue
           for (const b of group) {
+            if (Math.abs(a.y - b.y) > 0.8) continue
             let dx = a.x + a.ox - b.x - b.ox,
               dz = a.z + a.oz - b.z - b.oz
             if (Math.abs(dx) > 0.66 || Math.abs(dz) > 0.66) continue
@@ -1678,6 +1697,17 @@ export class Simulation {
       if (!nearby.has(id)) nearby.set(id, [])
       nearby.get(id)!.push(a)
     }
+    for (const p of this.people)
+      if (p.route[0]?.bridge) {
+        p.ox = clamp(p.ox, -0.31, 0.31)
+        p.oz = clamp(p.oz, -0.31, 0.31)
+      }
+    // Crowd separation must not push a clear walker into a fence or trunk.
+    if (this.footpaths)
+      for (const p of this.people) {
+        if (p.hidden || (!p.ox && !p.oz)) continue
+        if (this.footpaths.blocked({ x: p.x + p.ox, z: p.z + p.oz }, p.y)) p.ox = p.oz = 0
+      }
   }
   step(delta: number) {
     let remaining = delta * this.speed

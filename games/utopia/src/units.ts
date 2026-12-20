@@ -27,6 +27,12 @@ export const entrance = (l: Lot, index = 0) =>
   dwelling(l)
     ? { x: unit(l, index).entry, z: unit(l, index).front }
     : { x: 0, z: l.kind === 'library' ? 5.8 : 2.18 }
+// Houses use separate exterior shells and furnished rooms. Transfer between the
+// two sides of the closed door, leaving room for shoes and a backpack.
+export function doorstep(l: Lot, index: number) {
+  const e = entrance(l, index)
+  return { x: e.x, z: e.z + (dwelling(l) ? 0.52 : 0.18) }
+}
 export function homeSeat(l: Lot, i: number, seat = 0) {
   const u = unit(l, i),
     s = u.mirror
@@ -36,5 +42,5 @@ export function homeSeat(l: Lot, i: number, seat = 0) {
       z: u.front - 2.48 + [0, 0, 0.448, -0.448][seat],
       a: s === 1 ? Math.PI : 0,
     }
-  return { x: u.x + s * (u.w * 0.5 - 0.48), z: u.front - 1.05, a: -Math.PI / 2 }
+  return { x: u.x + s * (u.w * 0.5 - 0.48), z: u.front - 1.14, a: -Math.PI / 2 }
 }

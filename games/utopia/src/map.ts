@@ -126,8 +126,21 @@ export const east = [
 ]
 export const xs = [-120, -90, -60, -30, 0, 69, 99, 129],
   zs = [-76, -46, -16, 14, 44, 74, -106, -136, -166, -196]
-export type Node = Junction & { next: number[]; drives: number[] }
-export type Edge = Path & { a: Node; b: Node; bridge: boolean; walkOnly: boolean }
+export type Node = Junction & { next: number[]; drives: number[]; footbridge?: string }
+export type Edge = Path & { a: Node; b: Node; bridge: boolean; walkOnly: boolean; rapid?: string }
+// Keep the walking network along the outer pavements. Only these two
+// uninterrupted links have a fenced carriageway and a higher speed limit.
+function rapidLink(a: Node, b: Node) {
+  if (a.x === -60 && b.x === -60 && a.z === -76 && b.z === -46) return '青岚南接线'
+  if (a.z === -46 && b.z === -46 && a.x === 0 && b.x === 69) return '北桥快速路'
+}
+function footbridge(n: Node) {
+  if (n.x === -30 && n.z === -16) return '中环天桥'
+  if (n.x === -60 && n.z === -76) return '青岚天桥'
+  if (n.x === -60 && n.z === -46) return '林荫天桥'
+  if (n.z === -46 && n.x === 0) return '北桥西天桥'
+  if (n.z === -46 && n.x === 69) return '北桥东天桥'
+}
 export const nodes: Node[] = [],
   edges: Edge[] = []
 for (let z of zs)
@@ -192,7 +205,7 @@ for (const n of nodes) {
 }
 for (const { a, b, bridge } of connections) {
   const walkOnly = promenades.has([a.x, a.z, b.x === a.x ? 'S' : 'E'].join(','))
-  const e = { a, b, ...trace(a, b, bridge), bridge, walkOnly }
+  const e = { a, b, ...trace(a, b, bridge), bridge, walkOnly, rapid: rapidLink(a, b) }
   edges.push(e)
   byKey.set(a.id * 1024 + b.id, e)
   byKey.set(b.id * 1024 + a.id, e)
@@ -200,6 +213,7 @@ for (const { a, b, bridge } of connections) {
 // Only traffic takes the expressway. Sidewalks use the parallel neighbourhood streets.
 for (const a of nodes) {
   a.drives = a.next.filter((id) => !between(a, nodes[id]).walkOnly)
+  a.footbridge = footbridge(a)
   if (arm(a) >= 0) a.drives.push(nodes.find((b) => isSlip(a, b))!.id)
 }
 export const hub = (p: Point) => nodes.reduce((a, b) => (dist(a.center, p) < dist(b.center, p) ? a : b))
@@ -249,10 +263,16 @@ export function yieldsToMain(n: Node, from: Node) {
   return !n.rotary && n.drives.length > 2 && !signalized(n) && eastWest(n, from) !== mainEW[n.id]
 }
 export const phase = (n: Node, t: number) => mod(t + n.id * 2.1, 26)
+// Where all four crossings are elevated, reassign the pedestrian interval
+// to the two vehicle phases. Keep an all-red clearance on both transitions.
+export function greenEnd(n: Node, horizontal: boolean) {
+  if (!n.footbridge) return horizontal ? 8 : 17
+  return horizontal ? (n.z === -46 && n.x >= 0 ? 14 : 10) : 25
+}
 export function green(n: Node, t: number, horizontal: boolean) {
   if (!signalized(n)) return true
   const f = phase(n, t)
-  return horizontal ? f < 8 : f >= 9 && f < 17
+  return horizontal ? f < greenEnd(n, true) : f >= greenEnd(n, true) + 1 && f < greenEnd(n, false)
 }
 // Rounded elevated loop. Arc length is the common parameter of rails and carriage bogies.
 const rx = 19,

@@ -128,7 +128,7 @@ export function paths(k: Site, id: number, worker: boolean) {
         [side * (9.8 + j), 10.4],
         [side * 11.7, 4.8],
         [side * 9.19, -1.52],
-        [side * (1.41 + j * 8), -3.74],
+        [side * (1.41 + j * 8), -3.48],
       )
       break
     case 'market':

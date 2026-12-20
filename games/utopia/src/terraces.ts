@@ -81,7 +81,8 @@ export function terraces(k: Kit, l: Lot, r: () => number) {
     k.box(4.08 * s, 0.39, 0.04, 0.26, 0.43, 7.9, 0x577f46, 4)
     k.box(4.08 * s, 0.55, 3.9, 0.27, 0.79, 0.28, cream)
   }
-  if (r() > 0.35) tree(k, 3.17, 2.89, 2.33, r, 0.2, style === 1)
+  // On a two-unit terrace, keep the trunk off the right-hand doorstep.
+  if (r() > 0.35) tree(k, n === 2 ? 3.66 : 3.17, n === 2 ? 3.12 : 2.89, 2.33, r, 0.2, style === 1)
   k.box(0, 0.414, -4.07, 8.3, 0.54, 0.24, 0x759652, 4)
 }
 

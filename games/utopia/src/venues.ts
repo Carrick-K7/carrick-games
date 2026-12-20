@@ -4,7 +4,7 @@ import { clock, pi, clamp, dist } from './math.ts'
 import type { Person, Simulation } from './simulation.ts'
 import { room, street, local, depth, tables } from './interiors.ts'
 import { lotAngle } from './curves.ts'
-import { unit, unitCount, homeSeat, dwelling, entrance } from './units.ts'
+import { unit, unitCount, homeSeat, dwelling, entrance, doorstep } from './units.ts'
 
 export type Visit = {
   l: Lot
@@ -25,6 +25,7 @@ export type Visit = {
   unit: number
   lamp: boolean
   ordered?: boolean
+  furniture?: { x: number; z: number; a: number; standX: number; standZ: number }
 }
 export type Pocket = { loan: boolean; purchases: number; last: string }
 const service = ['现磨咖啡', '可颂', '郁金香', '诗集', '蜜橘', '汤面', '茉莉茶', '爵士唱片', '冰淇淋']
@@ -60,6 +61,11 @@ const countStaff = (l: Lot) => (l.kind === 'library' ? 2 : 1)
 export const hoursText = (l: Lot) => hours(l).map(clock).join(' – ')
 type Way = number[]
 function set(v: Visit, phase: string, duration: number, ...path: Way[]) {
+  if (v.furniture && v.still) {
+    v.x = v.furniture.standX
+    v.z = v.furniture.standZ
+  }
+  v.furniture = undefined
   v.phase = phase
   v.time = 0
   v.duration = duration
@@ -67,12 +73,35 @@ function set(v: Visit, phase: string, duration: number, ...path: Way[]) {
   v.still = false
   v.seated = false
 }
+// Keep the walking path on the floor. Enter and leave each pose on the aisle
+// side, crossing the bedroom divider only at the centre of its opening.
+function homeRest(v: Visit, phase: string) {
+  const u = unit(v.l, v.unit),
+    s = u.mirror,
+    edge = u.x + (s * u.w) / 2,
+    bed = phase === '就寝休息',
+    dining = v.seat === 0
+  const seat = homeSeat(v.l, v.unit, v.seat)
+  const x = bed ? edge - s * (v.slot % 2 ? 0.84 : 0.396) : dining ? seat.x : seat.x - s * 0.16
+  const z = bed ? u.front - 4.47 : dining ? seat.z + 0.085 : seat.z
+  const standX = edge - s * (bed ? 1.425 : 1.07)
+  const standZ = dining ? seat.z : z
+  const a = bed ? (s === 1 ? pi : 0) : seat.a
+  const fromZ = v.still && v.furniture ? v.furniture.standZ : v.z
+  set(v, phase, 20, [u.x, fromZ], [u.x, standZ], [standX, standZ, a])
+  v.furniture = { x, z, a, standX, standZ }
+}
 function kiosk(l: Lot) {
   return l.kind === 'library' ? [0, -0.76, pi / 2] : [-0.08, -0.29, pi / 2]
 }
 function chair(l: Lot, i: number) {
-  if (l.kind === 'clinic') return [i ? 1.83 : -1.83, 0.85, pi / 2]
-  return [tables(l.kind === 'library')[i], depth(l) - 1.46, -pi / 2]
+  if (l.kind === 'clinic') {
+    const x = i ? 1.87 : -1.87
+    return { x, z: 0.77, a: pi / 2, standX: x, standZ: 0.31 }
+  }
+  const x = tables(l.kind === 'library')[i],
+    z = depth(l) - 1.4
+  return { x, z, a: -pi / 2, standX: x - Math.sign(x) * 0.57, standZ: z - 0.09 }
 }
 export class Rooms {
   watching?: Person
@@ -239,6 +268,7 @@ export class Rooms {
         seated: !!row.seated,
         still: !!row.still,
         ordered: !!row.ordered,
+        furniture: seat >= 0 ? chair(l, seat) : undefined,
       })
       Object.assign(p, street(l, x, z), {
         a: lotAngle(l) + a,
@@ -299,7 +329,7 @@ export class Rooms {
       path: [],
       still: false,
       x: e.x,
-      z: e.z + 0.18,
+      z: dwelling(l) ? e.z - 0.49 : e.z + 0.18,
       a: pi / 2,
       unit: j,
       lamp: false,
@@ -309,7 +339,7 @@ export class Rooms {
     group.add(p)
     if (dwelling(l)) {
       const u = unit(l, j)
-      set(v, '进门换鞋', 1.25, [e.x, e.z - 0.49], [u.x, e.z - 0.68, pi / 2])
+      set(v, '进门换鞋', 1.25, [u.x, e.z - 0.68, pi / 2])
     } else if (employee) {
       if (l.kind === 'library')
         set(v, '整理书架', 7, [0, 2], [slot ? 1.82 : -1.82, 1], [slot ? 1.82 : -1.82, -1.6, slot ? pi : 0])
@@ -319,8 +349,8 @@ export class Rooms {
           isCoffee(l) ? '开门亮灯' : '准备营业',
           2.2,
           [0, 0.14],
-          [1.41, -0.15],
-          [1.43, -1.37],
+          [l.kind === 'clinic' ? 2.15 : 1.41, -0.15],
+          [l.kind === 'clinic' ? 2.15 : 1.43, -1.37],
           [-0.74, -1.38, -pi / 2],
         )
     } else if (!opened(l, m) || slot >= seats(l) + 2) {
@@ -345,49 +375,53 @@ export class Rooms {
     v.seat = -1
     const l = v.l,
       e = entrance(l, v.unit)
+    const x = v.still && v.furniture ? v.furniture.standX : v.x
     let path: Way[] = []
     if (dwelling(l)) {
       const u = unit(l, v.unit)
       path = [
-        [u.x, v.z],
+        [u.x, v.still && v.furniture ? v.furniture.standZ : v.z],
         [u.x, e.z - 0.68],
-        [e.x, e.z - 0.49],
+        [e.x, e.z - 0.49, -pi / 2],
       ]
     } else if (v.employee && l.kind !== 'library')
       path = [
-        [1.42, -1.36],
-        [1.44, -0.12],
+        [l.kind === 'clinic' ? 2.15 : 1.42, -1.36],
+        [l.kind === 'clinic' ? 2.15 : 1.44, -0.12],
         [0, 0.14],
       ]
     else if (l.kind === 'library')
       path = [
-        [v.x, 2.4],
+        [x, 2.4],
         [0, 2.65],
       ]
     else if (!v.waiting)
       path = [
-        [v.x, 0.03],
+        [x, 0.03],
         [0, 0.19],
       ]
-    set(v, v.employee ? '打烊离店' : '准备出门', 0, ...path, [e.x, e.z + 0.18, -pi / 2])
+    if (!dwelling(l)) path.push([e.x, e.z + 0.18, -pi / 2])
+    set(v, v.employee ? '打烊离店' : '准备出门', 0, ...path)
   }
   next(p: Person, v: Visit, m: number) {
     const { l, phase } = v
     if (v.leaving) {
+      if (dwelling(l)) {
+        const out = doorstep(l, v.unit)
+        Object.assign(p, street(l, out.x, out.z), { y: 0.24 })
+      }
+      p.hidden = false
       this.drop(p)
       p.nextCheck = 0
       return
     }
     if (dwelling(l)) {
-      const u = unit(l, v.unit),
-        d = u.front,
-        s = u.mirror,
-        h = homeSeat(l, v.unit)
+      const u = unit(l, v.unit)
       const evening = m > 974 && m < 1320,
         breakfast = m > 332 && m < 479
       if (phase === '进门换鞋' && (evening || m < 410 || m > 1320)) {
         v.lamp = true
-        set(v, '打开门厅灯', 1.7, [u.x, d - 0.96, pi / 2])
+        set(v, '打开门厅灯', 1.7, [u.x, u.front - 0.96, pi / 2])
         return
       }
       if (
@@ -399,11 +433,10 @@ export class Rooms {
       ) {
         if (this.free(l, v.unit) === 0 && v.slot === 0) {
           v.seat = 0
-          set(v, '在家用餐', 20, [u.x, d - 1.45], [h.x, d - 1.45], [h.x, h.z, h.a])
+          homeRest(v, '在家用餐')
           return
         }
       }
-      v.seat = -1
       const rest = m >= 1330 || m < 330
       const act = rest
         ? '就寝休息'
@@ -415,14 +448,13 @@ export class Rooms {
               ? '沙发小憩'
               : '在家阅读'
       v.lamp = !rest && (m >= 990 || m < 440)
+      if (phase === act) {
+        v.time = 0
+        return
+      }
+      v.seat = -1
       if (!rest) v.seat = this.free(l, v.unit, 1)
-      const seat = homeSeat(l, v.unit, v.seat)
-      const couple = (this.blocks.get(l.id)?.size ?? 0) > 1
-      const x = rest ? u.x + s * (u.w / 2 - 0.618 + (couple ? (v.slot % 2 ? 0.207 : -0.207) : 0)) : seat.x
-      const z = rest ? d - 4.48 : seat.z
-      if (phase !== act || Math.abs(v.z - z) > 0.06)
-        set(v, act, 20, [u.x, v.z], [u.x, z], [x, z, s === 1 ? pi : 0])
-      else v.time = 0
+      homeRest(v, act)
       return
     }
     if (v.employee) {
@@ -496,27 +528,23 @@ export class Rooms {
         return
       }
       v.seat = i
-      const a = chair(l, i)
+      const seat = chair(l, i)
+      const aisle = l.kind === 'library' ? 2.56 : 0.05
       const reading = l.kind === 'library' || (l.kind === 'shop' && design(l) === 3)
       set(
         v,
         reading ? '靠窗阅读' : l.kind === 'clinic' ? '候诊休息' : isCoffee(l) ? '坐下喝咖啡' : '坐下休息',
         30,
-        ...(l.kind === 'library'
-          ? [
-              [0, 2.56],
-              [a[0], 2.56],
-            ]
-          : [
-              [0, 0.05],
-              [a[0], 0.07],
-            ]),
-        a,
+        [0, aisle],
+        [seat.standX, aisle],
+        [seat.standX, seat.standZ, seat.a],
       )
+      v.furniture = seat
     } else v.time = 0
   }
   advance(p: Person, dt: number, m: number) {
     const v = p.visit!
+    const wasStill = v.still
     const b = v.path[0]
     if (b) {
       const d = Math.hypot(v.x - b[0], v.z - b[1]),
@@ -530,14 +558,12 @@ export class Rooms {
       }
       p.walk += step * 6.9
       p.speed = 0.97
-      const pose = street(v.l, v.x, v.z)
-      p.x = pose.x
-      p.z = pose.z
-      p.a = lotAngle(v.l) + v.a
-      p.ox = p.oz = 0
-      p.y = v.employee && v.z < -1.13 && v.l.kind !== 'library' ? 0.291 : 0.224
     } else {
       p.speed = 0
+      if (!v.still && v.furniture) {
+        const { x, z, a } = v.furniture
+        Object.assign(v, { x, z, a })
+      }
       v.still = true
       v.seated =
         v.seat >= 0 ||
@@ -552,7 +578,14 @@ export class Rooms {
       if (v.employee && this.orders.has(v.l.id) && v.phase === '招呼来客') v.time = v.duration
       if ((v.time += dt) >= v.duration) this.next(p, v, m)
     }
-    if (p.visit) p.action = v.path.length && v.seat >= 0 ? '走向座位' : v.phase
+    if (!p.visit || (wasStill && v.still)) return
+    const pose = street(v.l, v.x, v.z)
+    p.x = pose.x
+    p.z = pose.z
+    p.a = lotAngle(v.l) + v.a
+    p.ox = p.oz = 0
+    p.y = dwelling(v.l) ? 0.235 : v.employee && v.z < -1.13 && v.l.kind !== 'library' ? 0.291 : 0.224
+    p.action = v.path.length && v.seat >= 0 ? '走向座位' : v.phase
   }
   // Fast forward only the visit that is underway when loading a saved clock.
   warm(p: Person, elapsed: number, m: number) {
@@ -570,16 +603,18 @@ export class Rooms {
 }
 // Walk around the plot perimeter when an entrance faces away from the nearest street.
 export function approach(l: Lot, j: number, origin: { x: number; z: number }) {
-  const e = entrance(l, j),
-    front = e.z + 0.6
+  const e = doorstep(l, j)
+  // Cross the frontage outside hedges, fences and terrace furniture first.
+  // Only turn onto the garden path once aligned with this unit's own door.
+  const front = l.kind === 'library' ? 6.4 : 4.53
   const q = local(l, origin),
-    outer = l.kind === 'library' ? 7.16 : 3.94,
+    outer = l.kind === 'library' ? 7.16 : 4.54,
     side = q.x < 0 ? -outer : outer
   const path = []
-  if (q.z < front - 0.41) {
+  if (q.z < front) {
     if (Math.abs(q.x) < outer && q.z < 0) path.push(street(l, side, Math.min(q.z, -outer)))
     path.push(street(l, side, front))
   }
-  path.push(street(l, e.x, front), street(l, e.x, e.z + 0.18))
+  path.push(street(l, e.x, front), street(l, e.x, e.z))
   return path
 }
