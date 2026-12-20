@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { indexVillaRigidSurfaces } from '../src/villaIndexedSurface.js';
 import { describe,it,expect } from 'vitest';
 import {addVillaValleyAirfield,createVillaApronService,VILLA_AIRFIELD_OBSTACLES} from '../src/villaValleyAirfield.js';
 import {VILLA_AIRFIELD as field,VILLA_PRIVATE_STANDS,VILLA_HANGAR as hangar,
@@ -32,9 +33,12 @@ describe('the estate runway, paved taxi lanes and private hangar',()=>{
   });
   it('keeps the rigid hangar panels clear of both wingtips after opening and couples the tug to the nose',()=>{
     const scene=new THREE.Scene(),update=createVillaApronService(scene);
+    // Exercise the same post-processing step as VillaScene before checking
+    // the visible door and the clearance through it.
+    indexVillaRigidSurfaces(scene);
     const tug=scene.getObjectByName('G700 / ground tug')!;
     const ray=(x:number)=>new THREE.Raycaster(new THREE.Vector3(hangar.x-35,6,hangar.z+x),new THREE.Vector3(1,0,0),0,25);
-    for(const opening of [0,.5,1]){
+    for(const opening of [1,.5,0,1]){
       update(opening,false,160,60,0);
       scene.updateMatrixWorld(true);
       const hit=(dx:number)=>ray(dx).intersectObject(scene,true).length>0;

@@ -153,7 +153,11 @@ export function createVillaApronService(scene:THREE.Scene){
   const tracks:{p:THREE.BufferAttribute;home:Float32Array;side:number;panel:number;start:number;end:number}[]=[];
   stock.finish().traverse(o=>{
     if(!(o instanceof THREE.Mesh))return;
+    // Panel offsets own these vertices for the life of the scene. The
+    // rigid-surface indexer would replace this attribute and weld the
+    // coincident panel edges before the first call to update().
     const p=o.geometry.getAttribute('position') as THREE.BufferAttribute;
+    p.setUsage(THREE.DynamicDrawUsage);
     const home=new Float32Array(p.array);
     // Each panel consists of four boxes with dedicated vertices.
     const count=p.count/20;
