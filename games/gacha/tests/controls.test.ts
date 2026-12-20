@@ -5,8 +5,7 @@ import { GachaGame } from '../src/gacha';
 import { GachaSfx } from '../src/gachaAudio';
 import { GachaNavigationHud, type NavAction } from '../src/gachaProgress';
 import { FortuneSurface } from '../src/fortuneSurface';
-import { CASE_EXPECTED } from '../src/gachaData';
-import { DICE_EXPECTED, FortuneRound, SCRATCH_EXPECTED } from '../src/fortuneGamesModel';
+import { FortuneRound } from '../src/fortuneGamesModel';
 import { TICKETS, checkIn } from '../src/fortuneLedger';
 import { GACHA_STATS_STORAGE_KEY, defaultGachaStats, writeGachaStats } from '../src/gachaStorage';
 import metadata from '../game.json';
@@ -458,11 +457,16 @@ describe('Carrick Fortune controls', () => {
     expect(keys).toEqual(expect.arrayContaining(['Space', '1', '2', '3', 'C', 'S', 'M', 'Escape', 'R', '←', '→']));
     expect(keys).not.toContain('Shift');
     const tickets = sections.find(section => section.id === 'tickets')?.notes ?? [];
-    for (const [cost, gross] of [
-      [TICKETS.case, CASE_EXPECTED], [TICKETS.scratch, SCRATCH_EXPECTED], [TICKETS.dice, DICE_EXPECTED],
-    ]) {
-      const values = ['$' + cost, '$' + gross.toFixed(2), '$' + (cost - gross).toFixed(2)];
-      expect(tickets.some(note => values.every(value => note.text.includes(value) && note.textZh.includes(value)))).toBe(true);
+    for (const cost of Object.values(TICKETS)) {
+      expect(tickets.some(note => note.text.includes('$' + cost) && note.textZh.includes('$' + cost))).toBe(true);
+    }
+    for (const language of ['text', 'textZh'] as const) {
+      const rules = tickets.map(note => note[language]).join(' ');
+      expect(rules).not.toMatch(/平均|average|模拟美元|simulated USD/i);
+      for (const odds of ['0.01%', '49.5%', '15/36']) {
+        const value = language === 'text' && odds === '15/36' ? '15 of 36' : odds;
+        expect(rules).toContain(value);
+      }
     }
     for (const section of sections) {
       expect(section.title).toBeTruthy();

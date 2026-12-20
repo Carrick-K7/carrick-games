@@ -1,13 +1,11 @@
-import { CASE_EXPECTED } from './gachaData.js';
-import { DICE_EXPECTED, EXACT_SUMS, SCRATCH_EXPECTED, dicePrize, sumWays } from './fortuneGamesModel.js';
+import { adjustStake, stakeButton } from './fortuneStake.js';
+import { HONORS } from './fortuneHonors.js';
 import { balanceChange, canCheckIn, DAILY_BONUS, TICKETS, todayEarned, usd, type FortuneMode } from './fortuneLedger.js';
 import { lobbyArt } from './fortuneLobbyArt.js';
 import type { GachaStats } from './gachaStorage.js';
 import './gachaProgress.css';
 
 export type NavAction = 'wealth' | 'stats' | 'back' | 'daily' | 'open' | FortuneMode;
-const expected = { case: CASE_EXPECTED, scratch: SCRATCH_EXPECTED, dice: DICE_EXPECTED };
-const minDicePayout = Math.min(...EXACT_SUMS.map(sum => dicePrize(sum) * sumWays(sum) / 36));
 const symbols = {
   wealth: 'M4 6.5V5a2 2 0 012-2h12v4M4 7h16v14H5a2 2 0 01-2-2V6q0 1 1 1Zm16 5h-5v4h5',
   stats: 'M6 3h12v5a6 6 0 01-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v5m-5 2h10',
@@ -43,9 +41,7 @@ function activity(mode: FortuneMode, zh: boolean, balance: number) {
   return `<button class="ft-game" type="button" data-testid="gacha-${mode}" data-nav="${mode}" aria-label="${title} · ${titleText} ${cost}" ${locked ? 'disabled' : ''}>
     <span class="ft-frame"></span>
     <span class="ft-illustration" aria-hidden="true">${lobbyArt(mode)}</span>
-    <span class="ft-game-copy"><strong>${title}</strong>
-      <small>${zh ? '平均返还' : 'Avg. payout'} ${mode === 'dice' ? '$' + minDicePayout.toFixed(2) + '–' : ''}$${expected[mode].toFixed(2)}</small>
-    </span>
+    <strong class="ft-game-name">${title}</strong>
     <span class="ft-entry"><span>${titleText}</span>${ticketLine(zh, ticket)}</span>
   </button>`;
 }
@@ -59,6 +55,10 @@ export class GachaNavigationHud {
   private credit?: { from: number; delta: number; elapsed: number };
   private digits?: HTMLElement;
   private gain?: HTMLElement;
+  private honors?: number;
+  private notice?: { first: number; elapsed: number };
+
+  get adjusting() { return !!this.element?.querySelector('.ft-stake[open]'); }
 
   private syncAmount(balance: number) {
     if (balance === this.target) return;
@@ -73,6 +73,10 @@ export class GachaNavigationHud {
   // Use the game's clock so a help overlay also pauses the wallet. The
   // accessible value changes only once, independently of the visible digits.
   advance(dt: number) {
+    if (this.notice && !this.element?.inert && (this.notice.elapsed += dt) >= 4) {
+      this.element?.querySelector('.ft-toast')?.remove();
+      this.notice = undefined;
+    }
     const credit = this.credit;
     if (!credit || this.target === undefined || !this.digits || !this.gain || this.element?.inert) return;
     credit.elapsed += dt;
@@ -97,7 +101,7 @@ export class GachaNavigationHud {
 
   update(canvas: HTMLCanvasElement, screen: string, stats: GachaStats, zh: boolean, paused: boolean,
     navigate: (id: NavAction) => void, prize?: number, pending = 0,
-    chest?: { width: number; centerY: number }) {
+    chest?: { width: number; centerY: number }, factor = 1, paid = false, setFactor?: (factor: number) => void) {
     const parent = canvas.closest('#gameApp');
     if (!parent) return;
     if (!this.element) {
@@ -106,6 +110,7 @@ export class GachaNavigationHud {
       for (const type of ['keydown', 'keyup']) {
         nav.addEventListener(type, event => {
           const key = (event as KeyboardEvent).key;
+          if (this.adjusting) { event.stopPropagation(); return; }
           if (key === ' ' || key === 'Enter') {
             event.stopPropagation();
             if ((event as KeyboardEvent).repeat) event.preventDefault();
@@ -135,13 +140,24 @@ export class GachaNavigationHud {
       nav.style.setProperty('--chest-offset', `${(chest.centerY - .5) * height}px`);
     }
     const balance = wealth.total - pending;
-    const key = [screen, zh, balance, stats.totalPulls, today, daily, wealth.streak].join(':');
+    const mode = screen === 'vault' ? 'case' : screen === 'dice' || screen === 'scratch' ? screen : undefined;
+    const ticket = TICKETS.case * (screen === 'result' && balance < TICKETS.case * factor ? 1 : factor);
+    const key = [screen, zh, balance, stats.totalPulls, today, daily, wealth.streak, factor, paid, pending, wealth.honors].join(':');
     if (this.signature === key) return;
     this.signature = key;
     nav.dataset.gachaScreen = screen;
     nav.setAttribute('aria-label', zh ? 'Carrick Fortune 导航' : 'Carrick Fortune navigation');
     const wallet = zh ? '财富中心' : 'Wealth center';
     const wall = zh ? '成就墙' : 'Achievements';
+    if (!pending) {
+      if (this.honors !== undefined && this.honors < wealth.honors) this.notice = { first: this.honors, elapsed: 0 };
+      this.honors = wealth.honors;
+    }
+    const earned = this.notice && !pending ? HONORS.slice(this.notice.first, wealth.honors) : [];
+    const top = earned[earned.length - 1];
+    // The prize is announced first. The extra award has its own live region.
+    const toast = top ? `<div class="ft-toast" role="status">${zh ? top.zh : top.en}${earned.length > 1 ? ' · ' + earned.length + (zh ? ' 枚勋章' : ' medals') : ''}
+      <b>+${usd(earned.reduce((sum, h) => sum + h.bonus, 0))}</b></div>` : '';
     this.syncAmount(balance);
     const amount = `<strong aria-hidden="true" data-value="balance" style="--digits:${usd(balance).length}"${this.credit ? ' data-credit' : ''}>${usd(this.shown)}</strong>
       <span class="ft-gain" aria-hidden="true" ${this.credit ? '' : 'hidden'}>+${usd(this.credit?.delta ?? 0)}</span>`;
@@ -151,6 +167,7 @@ export class GachaNavigationHud {
     const focus = nav.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.nav : '';
     nav.innerHTML = `<header class="ft-bar">
       ${home ? brand(zh) : `<button type="button" data-testid="gacha-back" data-nav="back" aria-label="${back}">${icon('back')}<span>${back}</span></button>`}
+      ${mode ? stakeButton(zh, factor, paid || balance < TICKETS[mode]) : ''}
       <span data-value="pulls" hidden>${stats.totalPulls}</span>
       ${home ? '' : `<span class="ft-small-balance" aria-live="polite"><span class="ft-sr">${usd(balance)}</span>${amount}</span>`}
       <span class="ft-spacer"></span>
@@ -160,22 +177,21 @@ export class GachaNavigationHud {
     </header>
     ${home ? `<div class="ft-lobby" data-testid="gacha-progress"><div class="ft-lobby-inner">
       <div class="ft-hero">
-        <div class="ft-kicker">${zh ? '我的身家' : 'NET WORTH'} · USD</div>
+        <div class="ft-kicker">${zh ? '我的身家' : 'NET WORTH'}</div>
         <button type="button" class="ft-amount" data-nav="wealth" aria-label="${wallet} ${usd(balance)}" aria-live="polite">${amount}</button>
         <div class="ft-quick">
-          <span>${zh ? '今日净值变化' : 'Today'} <b data-value="today" data-down="${today < 0}">${balanceChange(today, zh)}</b></span>
+          <span>${zh ? '今日' : 'Today'} <b data-value="today" data-down="${today < 0}">${balanceChange(today, zh)}</b></span>
           <span>${zh ? '历史最高' : 'Peak'} <b>${usd(wealth.peak)}</b></span>
         </div>
       </div>
       <div class="ft-row">${(['case','scratch','dice'] as const).map(mode => activity(mode, zh, balance)).join('')}</div>
-      <div class="ft-caption">${balance < Math.min(...Object.values(TICKETS))
-        ? (daily ? (zh ? '余额不足，可领取今日签到金' : 'Low balance. Your daily gift is available.') : (zh ? '余额不足，明天可再签到' : 'Low balance. A new gift is available tomorrow.'))
-        : zh ? '仅使用模拟美元 · 入场券按局扣除 · 不可充值或提现' : 'Simulated USD only · One ticket per round · No deposits or withdrawals'}</div>
     </div></div>` : ''}
     ${screen === 'vault' ? `<button class="ft-chest" type="button" data-testid="gacha-open" data-nav="open"
-      ${balance < TICKETS.case ? 'disabled' : ''}><span class="ft-prompt">${balance < TICKETS.case ? (zh ? '余额不足' : 'Insufficient funds') : (zh ? '点击宝箱开启' : 'Tap the chest to open')}
-        ${ticketLine(zh, TICKETS.case)}</span></button>` : ''}
-    ${screen === 'result' ? `<div class="ft-again"><span role="status" class="ft-sr">${usd(prize ?? 0)}</span><button data-testid="gacha-case" type="button" data-nav="case" ${wealth.total < TICKETS.case ? 'disabled' : ''}><span>${again}</span>${ticketLine(zh, TICKETS.case)}</button></div>` : ''}`;
+      ${balance < ticket ? 'disabled' : ''}><span class="ft-prompt">${balance < ticket ? (zh ? '余额不足' : 'Insufficient funds') : (zh ? '开箱' : 'Open chest')}
+        ${ticketLine(zh, ticket)}</span></button>` : ''}
+    ${screen === 'result' ? `<div class="ft-again"><span role="status" class="ft-sr">${usd(prize ?? 0)}</span><button data-testid="gacha-case" type="button" data-nav="case" ${wealth.total < TICKETS.case ? 'disabled' : ''}><span>${again}</span>${ticketLine(zh, ticket)}</button></div>` : ''}
+    ${toast}`;
+    if (mode && setFactor) adjustStake(nav, mode, zh, balance, factor, setFactor);
     this.digits = nav.querySelector<HTMLElement>('[data-value=balance]')!;
     this.gain = nav.querySelector<HTMLElement>('.ft-gain')!;
     this.advance(0);
@@ -189,6 +205,8 @@ export class GachaNavigationHud {
     this.digits = undefined;
     this.gain = undefined;
     this.target = undefined;
+    this.honors = undefined;
+    this.notice = undefined;
     this.signature = '';
   }
 }

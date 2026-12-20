@@ -1,3 +1,4 @@
+import { HONORS } from './fortuneHonors.js';
 /*
  * Case statistics and the shared simulated dollar ledger use a single write.
  * Storage failures must never interrupt play.
@@ -5,6 +6,7 @@
 
 import type { GachaTierId } from './gachaData.js';
 import {
+  DAILY_LIMIT,
   emptyLedger,
   FORTUNE_CURVE_LIMIT,
   FORTUNE_HISTORY_LIMIT,
@@ -116,9 +118,16 @@ function normalizeLedger(value: Partial<FortuneLedger>): FortuneLedger {
   const legacyTotal = value.spent === undefined
     ? amountOrZero(wealth.earned.case + wealth.earned.scratch + wealth.earned.dice) : 0;
   wealth.total = isAmount(value.total) ? value.total : curve[curve.length - 1] ?? legacyTotal;
-  if (curve[curve.length - 1] !== wealth.total) curve.push(wealth.total);
+  const hasCloses = value.closes && typeof value.closes === 'object' && !Array.isArray(value.closes);
+  if (!curve.length || (!hasCloses && curve[curve.length - 1] !== wealth.total)) curve.push(wealth.total);
   wealth.curve = curve.slice(-FORTUNE_CURVE_LIMIT);
-  wealth.peak = Math.max(amountOrZero(value.peak), ...wealth.curve);
+  wealth.peak = Math.max(wealth.total, amountOrZero(value.peak), ...wealth.curve);
+  wealth.honors = Math.min(amountOrZero(value.honors), HONORS.filter(h => h.target <= wealth.peak).length);
+  if (hasCloses) {
+    for (const [day, amount] of Object.entries(value.closes!).sort(([a], [b]) => a.localeCompare(b)).slice(-DAILY_LIMIT)) {
+      if (validDay(day) && isAmount(amount)) wealth.closes[day] = amount;
+    }
+  }
   wealth.best = amountOrZero(value.best);
   wealth.bestNet = Math.min(wealth.best, amountOrZero(value.bestNet));
   const played = wealth.rounds.case + wealth.rounds.scratch + wealth.rounds.dice;
@@ -142,6 +151,8 @@ function normalizeLedger(value: Partial<FortuneLedger>): FortuneLedger {
       if (mode === 'checkin') {
         if (cost !== 0 || amount === 0) continue;
         if (!wealth.lastCheckIn) wealth.lastCheckIn = localDay(at);
+      } else if (mode === 'milestone') {
+        if (cost || !HONORS.slice(0, wealth.honors).some(h => h.bonus === amount)) continue;
       } else if (mode !== 'case' && mode !== 'dice' && mode !== 'scratch') continue;
       const normalized: FortuneEntry = { mode, amount, cost, at };
       if (mode === 'case' && typeof itemId === 'string' && itemId) normalized.itemId = itemId;
@@ -150,6 +161,22 @@ function normalizeLedger(value: Partial<FortuneLedger>): FortuneLedger {
     }
   }
   if (wealth.lastCheckIn) wealth.checkIns = Math.max(wealth.checkIns, 1);
+  if (!hasCloses) {
+    // Legacy curves include daily claims. Match only the dated, consistent tail.
+    let closing = wealth.total;
+    const claims = new Set<number>();
+    for (const [i, row] of wealth.history.entries()) {
+      const index = wealth.curve.length - 1 - i;
+      if (index < 0 || wealth.curve[index] !== closing) break;
+      const opening = closing - (row.amount - row.cost);
+      if (index && wealth.curve[index - 1] !== opening) break;
+      wealth.closes[localDay(row.at)] ??= closing;
+      if (index && row.mode === 'checkin') claims.add(index);
+      closing = opening;
+    }
+    wealth.curve = wealth.curve.filter((_, i) => !claims.has(i));
+    if (validDay(wealth.day)) wealth.closes[wealth.day] = wealth.total;
+  }
   return wealth;
 }
 
@@ -187,7 +214,10 @@ export function parseGachaStats(raw: string | null): GachaStats {
 export function loadGachaStats(storage?: Storage): GachaStats {
   try {
     const source = storage ?? localStorage;
-    return readStats(source.getItem(GACHA_STATS_STORAGE_KEY), source);
+    const raw = source.getItem(GACHA_STATS_STORAGE_KEY);
+    const current = readStats(raw, source);
+    if (raw === null) writeGachaStats(current, source);
+    return current;
   } catch {
     return defaultGachaStats();
   }
