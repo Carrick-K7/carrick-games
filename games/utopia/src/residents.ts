@@ -157,10 +157,21 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   const phase = p.walk * 1.36,
     moving = p.speed > 0.01,
     sw = moving ? sin(phase) : 0
-  k.at(p.x + p.ox, p.y - (seated ? 0.11 : 0), p.z + p.oz, p.a)
+  // The top of each cushion supports the underside of the thighs. Shoes
+  // remain on the floor for both tall and short residents.
+  const room = p.visit?.l.kind
+  const cushion = room === 'villa' || room === 'flats' ? (p.visit?.seat === 0 ? 0.48 : 0.555)
+    : room === 'clinic' ? 0.48 : 0.452
+  const baseY = seated ? cushion - (0.39 - 0.057) * height : p.y
+  k.at(p.x + p.ox, baseY, p.z + p.oz, p.a)
   if (p.visit?.phase === '就寝休息' && p.visit.still) {
-    const angle = p.a - p.visit.a
-    k.at(p.x, p.y + 0.624, p.z + 0.48, angle - pi / 2).grade(pi / 2)
+    // Rest the heels on the duvet, inclining the back towards the pillows.
+    // A horizontal pose at head height leaves the legs floating in the air.
+    const angle = p.a - p.visit.a,
+      feet = 0.51 * height,
+      duvet = 0.231 + 0.37 + 0.133 / 2
+    k.at(p.x + feet * sin(angle), duvet + 0.058 * height, p.z + feet * cos(angle), angle - pi / 2)
+      .grade(pi / 2 - 0.19)
   }
   k.base.scale(scale.set(height, height, height))
   if (distance2 > 47 * 47) {
@@ -238,9 +249,9 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     const swing = s * sw,
       lift = moving ? Math.max(0, cos(phase) * s) : 0
     const z = 0.073 * s,
-      foot = seated ? 0.192 : swing * 0.136,
-      ankle = seated ? 0.185 : 0.078 + 0.076 * lift,
-      knee = seated ? 0.202 : foot * 0.46 + 0.053 * lift + 0.006,
+      foot = seated ? 0.25 : swing * 0.136,
+      ankle = seated ? 0.078 + (p.y - baseY) / height : 0.078 + 0.076 * lift,
+      knee = seated ? 0.222 : foot * 0.46 + 0.053 * lift + 0.006,
       kneeH = seated ? 0.386 : 0.239 + lift * 0.028
     // Articulated knees, heel lift, a separate sole and a cuff.
     k.rod(0, 0.39 + bob, z, knee, kneeH, z, 0.114, pants)

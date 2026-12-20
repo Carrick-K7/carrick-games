@@ -1,10 +1,10 @@
 # Carrick Utopia
 
-**晴屿湾 · V2.0.0**　从一辆送早餐的小货车出发，看看海湾里的居民怎样通勤、赴约、养狗，整座城市又怎样供应每天的水、电和食物。版本与测试记录见[开发交接](HANDOFF.md)。
+**晴屿湾 · V2.1.0**　从一辆送早餐的小货车出发，看看海湾里的居民怎样通勤、赴约、养狗，整座城市又怎样供应每天的水、电和食物。详见[更新记录](#更新记录)和[验收记录](ACCEPTANCE.md)。
 
 ## 试玩
 
-打开 [Carrick Utopia](https://games.carrick7.com/utopia/)，或按交接说明生成单文件。建议使用开启图形加速的 Windows Edge 或 Chrome，运行需要 WebGL 2。游戏使用本地模型、建筑预览图和程序化音效，中文使用系统字体。离线游玩无需联网或安装开发工具。
+打开 [Carrick Utopia](https://games.carrick7.com/utopia/)，或按[构建说明](#工程与验证)生成离线单文件。建议使用开启图形加速的 Windows Edge 或 Chrome，运行需要 WebGL 2。游戏使用本地模型、建筑预览图和程序化音效，中文使用系统字体。离线游玩无需联网或安装开发工具。
 
 ### 第一次进入晴屿湾
 
@@ -103,6 +103,10 @@
 
 第一次来到北湾，可以打开底部的 **漫游**，点 **青岚立交** 观察车辆上下匝道。选择 **开上快速路** 接管一辆车，按 Q 让它巡航。从驾驶座按 F 下车。想安静坐一会儿，回到 **漫游** 选择 **海风咖啡**，按 F 坐到窗边，再按 H 隐藏界面。点击上方时钟可以切换天气、设置黄昏和锁定时刻。
 
+### 从天桥看车流
+
+打开 **漫游 → 人行天桥**，可以从中环、青岚南接线或北桥快速路出发。上桥后拖动鼠标环顾，直梯按运行时刻自动接送。下桥后可以继续步行。靠近桥下的直梯，面朝要去的街道对面，按 **E** 或点击 **过街**。按 Esc 退出漫游。
+
 ## 操作
 
 | 场景 | 操作 |
@@ -119,6 +123,13 @@
 | 声音和性能 | 右上角开启声音。偏好设置内可切换三档画质、景深和钢琴曲，或采样 15 秒帧率 |
 
 ## 更新记录
+
+### V2.1.0　步行过街与快速路
+
+- 中环和两条快速路的出入口新建了五座环形人行天桥，每个街角都有直梯。桥下取消斑马线，把过街时段分配给两个方向的车流，换向时仍有一秒全红。
+- 青岚南接线连通立交南口，北桥快速路跨过河面。护栏分隔车道和人行道，步行只能从天桥过街。住宅街保留斑马线和车辆礼让。
+- 居民步行时会绕开绿篱、站牌和栏杆。回家时先沿屋前走到自家门口，行程临时取消也会重新进屋。
+- 修正进出门时镜头穿过墙壁、用餐和休息时身体陷进家具、起床时从床中走过的问题。镜像户型和转向后的房屋也按各自的家具位置安排动作。
 
 ### V2.0.0　海湾的一天
 
@@ -234,11 +245,13 @@
 在仓库根使用 Node.js ≥22.18 和 npm。执行 `npm run install:app -- utopia`、`npm run dev -- utopia`，访问 `/utopia/`。用 `npm run typecheck -- utopia` 检查类型，`npm run build -- utopia` 生成 `out/utopia/`。另用 `npm run pack:offline --workspace games/utopia` 生成本目录 `dist/` 中的单文件 HTML。打包后的游戏不依赖 CDN。以下直接调用脚本的示例从 `games/utopia/` 执行。
 
 - `src/units.ts`、`living.ts`、`venues.ts` 和 `journey.ts` 分别定义户型、室内陈设、在店行为以及空港出行。
+- `src/footpaths.ts` 按场景中的障碍物修正步行路线。[步行与室内回归](tests/footpaths.mjs)检查示范城各户入口、跟随镜头和居民一天的步行轨迹，包含马雨桐的镜像户型。
 - `src/valley.ts` 定义新河岸与路网。`terraces.ts` 搭建联排住宅。`routines.ts` 安排居民日程与行踪。`parking.ts` 管理车场、车位和出入动线。
 - `src/places.ts` 定义地形和路线。`heights.ts`、`village.ts`、`park.ts` 负责场景。`islanders.ts` 和 `rides.ts` 分别管理岛民日程及游玩状态。
 - `src/botany.ts` 定义树冠、树干与枝叶。 `airport.ts`、`aircraft.ts`、`flights.ts` 分别负责空港设施、飞机和航迹。 `shops.ts` 定义商铺款式和关键字。
 - `src/map.ts`、`curves.ts`、`avenues.ts`、`express.ts`、`viaduct.ts` 定义地图、道路曲线、标高及立交模型。车辆与模型使用同一组曲线。
 - `src/sectionView.ts`、`sectionRooms.ts`、`sectionPanel.ts`、`sectionShaders.ts` 管理室内剖视。执行 `node --experimental-transform-types tests/sections.mjs cafe villa-1 library` 后，运行 `python tests/section_gl.py cafe villa-1 library` 可重现无界面的室内图。
+- `src/bridges.ts` 和 `bridgeModels.ts` 共用桥面、转角平台与直梯位置。[过街测试](tests/bridges.mjs)检查快速路禁入、直梯时刻、双向通行和桥上转弯。
 - `src/stationAccess.ts`、`stationModels.ts` 共用站厅坐标、扶梯方向和直梯时刻。`tests/stations.mjs` 按实际三维网格包围盒检查通道，`tests/cutaway.mjs` 验证多户型、选层、人物投影和拾取。
 - `src/commute.ts` 管理岗位和通勤，`northLine.ts` 与 `riverRail.ts` 分别负责行车和线路建模。`quarters.ts` 与 `districtModels.ts` 存放六处目的地的动线与模型。`postcard.ts` 生成玩家明信片。
 - `src/simulation.ts`、`growth.ts`、`fleet.ts`、`city.ts` 管理角色、交通、地块和生长。 `Simulation.plan` 是居民行为接入点。
@@ -253,6 +266,10 @@
 - 下载包中的 `QA` 收录回归日志、CPU 采样和离屏测试图。生成测试图时，以 `node --experimental-transform-types tests/offscreen.mjs north world rows villas baypark rope-8.48 rope-36 citynight` 导出场景，再以 `python tests/render.py north world rows villas baypark rope-8.48 rope-36 citynight` 用 EGL 绘制。要生成本版封面，先用上述命令渲染 `dusk`，再用 `node tests/poster.mjs` 排版，需 Inkscape、ImageMagick 和 Manrope 字体。离屏渲染需 Linux、OpenGL、Noto CJK 字体及 Python 的 moderngl、numpy、Pillow。全城视角的中间文件较大，建议预留 3 GB 临时空间。
 - 在有 Mesa EGL 和 OpenGL ES 3 的 Linux 上执行 `python tests/gles.py`，可检查七组着色器能否作为 GLSL ES 3.00 编译并链接。重做模型预览图时执行 `node --experimental-transform-types tests/atlas.mjs` 与 `python tests/render.py catalog`，将 `shots/catalog.webp` 复制到 `src/catalog.webp`，然后重建。
 - [验收记录](ACCEPTANCE.md)包含长测命令和 RTX 5070 四景巡测。离屏图省略界面、雨线和透明灯晕，噪声与阴影分辨率也可能和浏览器不同。
-- 室内开发见 [室内约定](INTERIORS.md)。自由铺路、桥梁和轨道编辑留待后续版本。
+- 室内开发见 [室内约定](INTERIORS.md)。自由铺路、桥梁、轨道和街区编辑留待后续版本。
+
+### 源码来源
+
+V1.1.0-dev 的线上基线为 `2aa4daf982b52ae52e94055c663c34d191ec41af`。源码来自 `Carrick-Utopia-V1.1.0-dev-Handoff.zip` 的 Development 目录，159 条文件校验记录均已核对。压缩包的 SHA-256 为 `3870dea9ffce72c1a38feb6c3da618d4a3b36e31b56d9c2555ac073cd9fc1496`。
 
 游戏模型和音景由本项目程序生成。Three.js 的 MIT 声明见 `LICENSE-THREE.txt`，独立版内也有副本。

@@ -10,7 +10,13 @@ export const concourse = 7.58,
   pavement = 0.24
 export type Gate = { station: number; id: number }
 export type Shaft = Point & { base: number; top: number; offset: number }
-export type Landing = Point & { level: number; shaft?: Shaft; board?: number; belt?: boolean }
+export type Landing = Point & {
+  level: number
+  shaft?: Shaft
+  board?: number
+  belt?: boolean
+  bridge?: string
+}
 export type Link = Point & { high: number; low: number; run: number; side: number }
 export const widthAt = (i: number) => (i === 0 || i === 4 ? 2.58 : 4.1)
 export const liftAt = (i: number, side: number): Shaft => ({
@@ -120,7 +126,7 @@ export function stationStep(p: Traveller, b: Landing, dt: number, now: number) {
     }
     if (now < b.board) {
       p.speed = 0
-      p.action = '等候直梯'
+      p.action = b.bridge ? '等候天桥直梯' : '等候直梯'
       return 0
     }
     const t = now - b.board
@@ -145,15 +151,19 @@ export function stationStep(p: Traveller, b: Landing, dt: number, now: number) {
   p.x += dx * f
   p.z += dz * f
   p.y += dy * f
-  p.action = b.belt
-    ? dy > 0
-      ? '乘扶梯上行'
-      : '乘扶梯下行'
-    : b.level === platform
-      ? '步行经过站台'
-      : b.level === concourse
-        ? '步行经过站厅连廊'
-        : '步行经过出入口'
+  p.action = b.bridge
+    ? b.level === pavement
+      ? '走出天桥'
+      : '步行过天桥'
+    : b.belt
+      ? dy > 0
+        ? '乘扶梯上行'
+        : '乘扶梯下行'
+      : b.level === platform
+        ? '步行经过站台'
+        : b.level === concourse
+          ? '步行经过站厅连廊'
+          : '步行经过出入口'
   p.speed = b.belt ? 0 : v
   if (!b.belt) p.walk += d * f * 6.9
   return f

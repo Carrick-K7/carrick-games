@@ -3,6 +3,7 @@ import { socialCard } from './social.ts'
 import { play } from './pets.ts'
 import { cycleArea } from './cycleArt.ts'
 import { inside } from './map.ts'
+import { bridges } from './bridges.ts'
 import { onLink, worksOutline } from './places.ts'
 import { Board } from './board.ts'
 import { navigate } from './navigation.ts'
@@ -471,6 +472,11 @@ export class Interface {
         btn('airshow', '跟看起降', 'tour', 'cta') +
         btn('shuttle', '接驳巴士', 'car', 'ghost') +
         '</div>' +
+        '<h4>人行天桥</h4><div class="row">' +
+        btn('overpass-0', '步行过中环', 'walk', 'ghost') +
+        btn('overpass-1', '青岚南接线', 'walk', 'ghost') +
+        btn('overpass-2', '北桥快速路', 'walk', 'ghost') +
+        '</div><p>快速路禁止横穿。靠近直梯，面朝想去的方向按 E 过街。</p>' +
         '<h4>北湾新区</h4><div class="row">' +
         btn('view-6', '青岚立交', 'layers', 'ghost') +
         btn('ride', '开上快速路', 'car', 'ghost') +
@@ -1133,8 +1139,9 @@ export class Interface {
         if (drive) {
           drive.hidden = !!v.guide
         }
-        act('enter').hidden = !v.nearby && !v.stationDoor && !onPlatform
+        act('enter').hidden = !v.nearby && !v.stationDoor && !v.bridgeDoor && !onPlatform
         if (onPlatform) act('enter').textContent = '扶梯出站 · E'
+        else if (v.bridgeDoor) act('enter').textContent = v.bridgeDoor.name + ' · 过街 · E'
         else if (v.stationDoor)
           act('enter').textContent =
             stops[v.stationDoor.gate.station].name +
@@ -1666,6 +1673,15 @@ export class Interface {
         this.note(p.ride ? '北河线 · ' + p.name + '的通勤途中' : '当前不在通勤途中，可从漫游选择早晚高峰')
         return
       }
+      case 'overpass': {
+        this.panel = ''
+        g.mode('browse')
+        if (!w.speed) w.speed = 1
+        const name = ['中环天桥', '青岚天桥', '北桥西天桥'][i]
+        const b = bridges.find((b) => b.name === name)!
+        c.explore(w).crossRoad(b, b.lifts[3], i === 2 ? 0 : Math.PI / 2)
+        break
+      }
       case 'stationWalk': {
         this.panel = ''
         g.mode('browse')
@@ -1684,7 +1700,8 @@ export class Interface {
       case 'ride':
       case 'drive': {
         if (c.street?.guide) {
-          if (!c.street.guide.route.length) c.street.rideStation(c.street.guide.gate, true, true)
+          if (c.street.guide.gate && !c.street.guide.route.length)
+            c.street.rideStation(c.street.guide.gate, true, true)
           break
         }
         const point = c.street || c.now
@@ -1742,8 +1759,11 @@ export class Interface {
       case 'liftExit':
       case 'enter':
         if (c.street?.guide) {
-          if (!c.street.guide.route.length)
+          if (c.street.guide.gate && !c.street.guide.route.length)
             c.street.rideStation(c.street.guide.gate, true, cmd === 'liftExit')
+        } else if (c.street?.bridgeDoor) {
+          if (!w.speed) w.speed = 1
+          c.street.crossRoad(c.street.bridgeDoor)
         } else if (c.street?.stationDoor) {
           if (!w.speed) w.speed = 1
           c.street.rideStation(c.street.stationDoor.gate, false, c.street.stationDoor.lift)

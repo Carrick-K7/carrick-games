@@ -98,6 +98,7 @@ export class Distribution {
       p.hidden ||
       p.route.length < 10 ||
       p.route[0]?.started ||
+      p.route[0]?.bridge ||
       p.y > 1
     )
       return

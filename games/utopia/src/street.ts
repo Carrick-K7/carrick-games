@@ -17,7 +17,8 @@ import { play } from './pets.ts'
 import { lotAngle, near, nearest } from './curves.ts'
 import { wood } from './botany.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
-import { inside, east, west, edges, nodes, highway, len, sample, onBridge } from './map.ts'
+import { inside, east, west, edges, nodes, highway, len, sample, onBridge, between } from './map.ts'
+import { protectedRoad, nearestBridge, crossOnFoot, insideShaft, type bridges } from './bridges.ts'
 import { type Lot, size } from './city.ts'
 import { through, inJunction, arm, isSlip, lead } from './express.ts'
 import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
@@ -48,6 +49,7 @@ function ground(p: Point) {
   return highway(p.x, p.z) + (n < 3.03 ? 0.102 : 0.232)
 }
 export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
+  if (protectedRoad(p) || insideShaft(p)) return false
   if (cycleArea(p) && !cycleWalk(p)) return false
   let wharf = false
   for (const l of w.lots) {
@@ -160,7 +162,7 @@ export class BlockGrid {
           continue
         if (Math.abs(y - 0.35) < 0.005 && w > 1) continue
         const s = [x, z, y, h / 2, w / 2 + 0.15, d / 2 + 0.15, m[j] / w, m[j + 2] / w]
-        const r = Math.hypot(w, d) / 2 + 0.2
+        const r = Math.hypot(w, d) / 2 + 0.38
         for (let u = Math.floor((x - r) / 4); u <= Math.floor((x + r) / 4); u++)
           for (let v = Math.floor((z - r) / 4); v <= Math.floor((z + r) / 4); v++) {
             const key = u + 500 * v
@@ -170,16 +172,32 @@ export class BlockGrid {
       }
     }
   }
-  hit(p: Point, y: number) {
-    const v = this.cells.get(Math.floor(p.x / 4) + 500 * Math.floor(p.z / 4))
-    if (!v) return false
-    return v.some(
-      ([x, z, h, r, w, d, c, s]) =>
-        h - r < y + 0.98 &&
-        h + r > y + 0.24 &&
-        Math.abs((p.x - x) * c + (p.z - z) * s) < w &&
-        Math.abs((p.z - z) * c - (p.x - x) * s) < d,
-    )
+  hit(p: Point, y: number, extra = 0) {
+    return this.intersects(p, p, y, extra)
+  }
+  // Test the complete step against each oriented footprint. The separating
+  // axes are the two local box axes and the normal of the walking segment.
+  intersects(a: Point, b: Point, y: number, extra: number) {
+    const dx = (b.x - a.x) / 2,
+      dz = (b.z - a.z) / 2
+    const right = Math.floor(Math.max(a.x, b.x) / 4)
+    const bottom = Math.floor(Math.max(a.z, b.z) / 4)
+    for (let u = Math.floor(Math.min(a.x, b.x) / 4); u <= right; u++)
+      for (let v = Math.floor(Math.min(a.z, b.z) / 4); v <= bottom; v++) {
+        const items = this.cells.get(u + 500 * v)
+        if (!items) continue
+        for (const [x, z, h, r, w, d, c, s] of items) {
+          if (h - r >= y + 0.98 || h + r <= y + 0.24) continue
+          const rx = a.x + dx - x,
+            rz = a.z + dz - z
+          const along = Math.abs(dx * c + dz * s),
+            across = Math.abs(dz * c - dx * s)
+          if (Math.abs(rx * c + rz * s) >= w + extra + along) continue
+          if (Math.abs(rz * c - rx * s) >= d + extra + across) continue
+          if (Math.abs(rx * dz - rz * dx) <= (w + extra) * across + (d + extra) * along) return true
+        }
+      }
+    return false
   }
 }
 export class Street {
@@ -196,8 +214,10 @@ export class Street {
   unit = 0
   hall = false
   stationDoor?: { gate: Gate; lift: boolean }
+  bridgeDoor?: (typeof bridges)[number]
   guide?: {
-    gate: Gate
+    gate?: Gate
+    bridge?: string
     out: boolean
     route: Landing[]
     clock: number
@@ -206,6 +226,14 @@ export class Street {
   rideStation(gate: Gate, out = true, lift = false) {
     const route = skyway(gate, -1, 2, out, lift)
     if (!out && !lift && gate.station === 4) route.splice(0, 2)
+    this.beginGuide(route, out, gate)
+  }
+  crossRoad(b: (typeof bridges)[number], origin: Point = this, yaw = this.yaw) {
+    const { from, route } = crossOnFoot(b, origin, yaw)
+    const start = origin === this ? { x: this.x, z: this.z } : from
+    this.beginGuide([{ ...start, level: 0.24 }, ...route], true, undefined, b.name)
+  }
+  private beginGuide(route: Landing[], out: boolean, gate?: Gate, bridge?: string) {
     const start = route.shift()!,
       to = route[0]
     const body = {
@@ -215,15 +243,16 @@ export class Street {
       a: Math.atan2(start.z - to.z, to.x - start.x),
       speed: 0,
       walk: 0,
-      action: out ? '站台 · 准备出站' : '正在进站',
+      action: bridge ? '前往天桥直梯' : out ? '站台 · 准备出站' : '正在进站',
     }
-    this.guide = { gate, out, route, body, clock: this.w.t }
+    this.guide = { gate, bridge, out, route, body, clock: this.w.t }
+    this.bridgeDoor = undefined
     this.w.walker = null
     this.nearby = null
     this.stationDoor = undefined
     this.x = start.x
     this.z = start.z
-    this.y = start.level + 0.887
+    this.y = start.level + 0.885
     this.yaw = body.a - pi / 2
     this.pitch = 0.133
     this.glance = 0
@@ -231,7 +260,7 @@ export class Street {
   get stationText() {
     const q = this.guide
     return q
-      ? stops[q.gate.station].name +
+      ? (q.gate ? stops[q.gate.station].name : q.bridge) +
           ' · ' +
           (!q.route.length ? '站台候车' : !this.w.speed ? '已暂停' : q.body.action)
       : ''
@@ -251,7 +280,12 @@ export class Street {
     this.x = p.x
     this.z = p.z
     this.y = p.y + 0.885 + 0.008 * Math.sin(p.walk)
-    const a = p.a - pi / 2 - this.yaw + this.glance
+    // Turn towards the bridge during the ascent instead of looking out
+    // through the back of the lift until the first step on the deck.
+    const next = g.route[1]
+    const facing =
+      g.bridge && g.route[0]?.shaft && next && p.y > 1 ? Math.atan2(p.z - next.z, next.x - p.x) : p.a
+    const a = facing - pi / 2 - this.yaw + this.glance
     this.yaw += Math.atan2(sin(a), cos(a)) * (1 - Math.exp(-dt * 8.4))
     this.glance *= Math.exp(-dt * 0.435)
     if (!g.route.length && g.out) {
@@ -430,6 +464,7 @@ export class Street {
     this.pitch = this.sitting ? 0.126 : 0.023
   }
   scan() {
+    this.bridgeDoor = nearestBridge(this)
     this.stationDoor = undefined
     for (const gate of gates) {
       const s = stops[gate.station]
@@ -555,6 +590,7 @@ export class Street {
     const arrow = (id: keyof typeof can, label: string) =>
       can[id] ? (can[id] === c.next ? '【' + label + '】' : label) : ''
     return [
+      between(c.from, c.to)?.rapid ?? '',
       arrow('left', 'A 左'),
       arrow('straight', '↑ 直'),
       arrow('right', 'D 右'),

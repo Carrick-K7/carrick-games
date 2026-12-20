@@ -6,6 +6,7 @@ import { lotAngle } from './curves.ts'
 import { working } from './works.ts'
 import { parkMotion } from './parkArt.ts'
 import { liftCars } from './stationModels.ts'
+import { bridgeCars } from './bridgeModels.ts'
 import { trainPoint } from './northLine.ts'
 import { building } from './architecture.ts'
 import { household } from './living.ts'
@@ -407,7 +408,10 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
         k,
         p,
         (eye.x - p.x) ** 2 + (eye.y - p.y) ** 2 + (eye.z - p.z) ** 2,
-        !p.visit && !(w.trip.owner === p && w.trip.indoor) && (w.weather === 2 || w.weather === 3),
+        !p.visit &&
+          !p.route[0]?.shaft &&
+          !(w.trip.owner === p && w.trip.indoor) &&
+          (w.weather === 2 || w.weather === 3),
         w.t,
         cafeHands(cafe, p.id),
       )
@@ -419,6 +423,7 @@ export function move(k: Kit, w: Simulation, cam: PerspectiveCamera, street: Stre
   if (visible({ x: 398, y: 3, z: -209 }, 69)) cycleMotion(k, w.supply, eye)
   if (visible({ x: 162, y: 10, z: 145 }, 108)) parkMotion(k, w.t, eye)
   liftCars(k, w.t, eye.x, eye.z)
+  bridgeCars(k, w.t, eye)
   for (const tr of w.trains) if (visible(tr, 13)) express(k, tr, near(tr, 76))
   for (const l of w.lots) if (l.kind === 'wheel' && visible({ ...l, y: 8 }, 13)) spin(k, l, w.t)
   const current = street?.building ?? w.rooms.watching?.visit?.l

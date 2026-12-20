@@ -1,5 +1,6 @@
 import { forestClearance } from './quarters.ts'
 import { garageAt, parkingReserve } from './parking.ts'
+import { gates, gateLayout } from './stationAccess.ts'
 import * as T from 'three'
 import { Kit, custom, iron, paper, cream, gold, ink } from './kit.ts'
 import { tree, grass, shrub } from './botany.ts'
@@ -7,6 +8,7 @@ import { edges, nodes, east, inside, type Edge, type Node } from './map.ts'
 import { through } from './express.ts'
 import {
   margin,
+  localPoint,
   offset,
   sampleAt,
   moon,
@@ -122,21 +124,24 @@ function deck(k: Kit, m: Ribbons, e: Edge) {
       s > 0 ? -0.26 : -0.05,
       scenic ? 0x348b93 : iron,
     )
-    m.strip(e, edge - 0.066, edge + 0.066, 0.73, 0.73, cream, 3, 4, e.span - 4)
-    m.strip(e, edge, edge, s > 0 ? 0.73 : 0.61, s > 0 ? 0.61 : 0.73, cream, 3, 4, e.span - 4)
-    m.strip(
-      e,
-      edge - 0.05 * s,
-      edge - 0.05 * s,
-      s > 0 ? 0.61 : 0.73,
-      s > 0 ? 0.73 : 0.61,
-      cream,
-      3,
-      4,
-      e.span - 4,
-    )
-    m.strip(e, edge - 0.05, edge + 0.05, 0.45, 0.45, iron, 0, 4, e.span - 4)
-    for (let j = 4; j < e.span - 3.8; j += 1.45) {
+    // The station lifts open onto the bridge. End both rails and posts beside
+    // each lift instead of running them across the entrance.
+    let from = 4,
+      to = e.span - 4
+    for (const gate of gates) {
+      if (gate.id !== e.a.id && gate.id !== e.b.id) continue
+      const { lift } = gateLayout(gate)
+      const { d, gap } = nearest(lift, e)
+      const q = sampleAt(e, d)
+      if (Math.abs(gap - 4.53) > 0.6 || s * localPoint(lift, q, q.a).z < 0) continue
+      if (gate.id === e.a.id) from = d + 0.89
+      else to = d - 0.89
+    }
+    m.strip(e, edge - 0.066, edge + 0.066, 0.73, 0.73, cream, 3, from, to)
+    m.strip(e, edge, edge, s > 0 ? 0.73 : 0.61, s > 0 ? 0.61 : 0.73, cream, 3, from, to)
+    m.strip(e, edge - 0.05 * s, edge - 0.05 * s, s > 0 ? 0.61 : 0.73, s > 0 ? 0.73 : 0.61, cream, 3, from, to)
+    m.strip(e, edge - 0.05, edge + 0.05, 0.45, 0.45, iron, 0, from, to)
+    for (let j = from; j <= to; j += 1.45) {
       follow(k, e, j)
       k.box(0, 0.43, edge, 0.084, 0.51, 0.084, iron)
     }
@@ -167,6 +172,18 @@ export function avenues(k: Kit, r: () => number) {
     const start = margin(a),
       end = span - margin(b)
     m.strip(e, -3.08, 3.08, 0.078, 0.078, road, 7, a.fillet ? 5.74 : 3, span - (b.fillet ? 5.74 : 3))
+    if (e.rapid) {
+      for (const side of [-1, 1]) {
+        const z = 3.04 * side
+        m.strip(e, z - 0.042, z + 0.042, 0.74, 0.74, cream, 3, 5.27, span - 5.27)
+        m.strip(e, z, z, 0.45, 0.74, 0x286766, 0, 5.27, span - 5.27)
+        m.strip(e, z, z, 0.74, 0.45, 0x286766, 0, 5.27, span - 5.27)
+        for (let d = 5.4; d < span - 5.3; d += 1.72) {
+          follow(k, e, d)
+          k.box(0, 0.435, z, 0.096, 0.626, 0.088, iron)
+        }
+      }
+    }
     const count = Math.max(1, Math.round((end - start) / 2.84))
     for (let j = 0; j < count; j++) {
       const d = start + ((j + 0.5) * (end - start)) / count
@@ -212,7 +229,8 @@ export function avenues(k: Kit, r: () => number) {
           k.box(0, 1.17, s * 5, 3.1, 1.73, 0.13, 0x5f9da0)
           k.box(0, 2.12, s * 4.65, 3.37, 0.24, 1.29, 0x2c7779)
           k.box(0, 1.993, s * 4.031, 3.131, 0.059, 0.066, 0xffdfa2, 3)
-          k.box(-1.37, 1.25, s * 4.12, 0.16, 1.41, 0.16, gold, 3)
+          // Keep the lit post in the shelter, behind the through footpath.
+          k.box(-1.37, 1.25, s * 4.81, 0.16, 1.41, 0.16, gold, 3)
           k.box(0, 0.49, 4.62 * s, 1.94, 0.16, 0.49, 0xb2754c)
         } else {
           k.box(0, 0.29, 4.72 * s, 1.34, 0.19, 1.01, 0xb6bc99)
