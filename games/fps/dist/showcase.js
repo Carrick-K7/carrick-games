@@ -1,17 +1,17 @@
-import {Inspection,inspectDuration} from './inspection.js?v=2.13.0'
-import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.13.0'
-import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.13.0'
-import {mannequin} from './skin.js?v=2.13.0'
-import {dress} from './collection.js?v=2.13.0';
+import {Inspection,inspectDuration} from './inspection.js?v=2.13.1'
+import {equipment as galleryItems,knifeTime} from './loadout.js?v=2.13.1'
+import {bind,characterPose,hanging,strideLength} from './motion.js?v=2.13.1'
+import {mannequin} from './skin.js?v=2.13.1'
+import {dress} from './collection.js?v=2.13.1';
 import * as T from './vendor/three.module.js';
-import {viewmodel,cycleProp} from './models.js?v=2.13.0';
-import {Raster} from './raster.js?v=2.13.0';
-import {paint} from './geo.js?v=2.13.0';
-import {poseHands,Carriage} from './models.js?v=2.13.0'
-import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.13.0'
-import {drawSight} from './hud.js?v=2.13.0'
-import {fitModel} from './mounts.js?v=2.13.0'
-import {customize} from './attachments.js?v=2.13.0'
+import {viewmodel,cycleProp} from './models.js?v=2.13.1';
+import {Raster} from './raster.js?v=2.13.1';
+import {paint} from './geo.js?v=2.13.1';
+import {poseHands,Carriage} from './models.js?v=2.13.1'
+import {cuesForCast,cast,castPose,loadPlan} from './handling.js?v=2.13.1'
+import {drawSight} from './hud.js?v=2.13.1'
+import {fitModel,paintGlass} from './mounts.js?v=2.13.1'
+import {customize} from './attachments.js?v=2.13.1'
 function aimStage(r,q){
  const {w,h,ctx:c}=r,x=w/2,y=h/2,g=q.visualGun
  c.save();c.globalCompositeOperation='destination-over'
@@ -87,6 +87,7 @@ export function showcase(art,parent,id,sfx,mask=0){
  scene.add(model)
  function paintFrame(){
   r.clearDepth();r.buf.fill(0);r.render(scene,camera)
+  paintGlass(r.ctx,r.w,r.h,camera,model.visible?model:hands,true)
  }
  function resize(scale){
   const w=cv.clientWidth,h=cv.clientHeight
@@ -196,9 +197,9 @@ export function showcase(art,parent,id,sfx,mask=0){
  return close
 }
 
-import {collect} from './collection.js?v=2.13.0';
-import {helicopter} from './models.js?v=2.13.0';
-import {kits,clamp} from './world.js?v=2.13.0';
+import {collect} from './collection.js?v=2.13.1';
+import {helicopter} from './models.js?v=2.13.1';
+import {kits,clamp} from './world.js?v=2.13.1';
 
 export const catalog=[
  ['突击队员','RECON','步兵',-.55,.083,2.52],
@@ -316,6 +317,7 @@ export function gallery(art,parent,begin=0,mods={}){
   camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(d).add(look);
   camera.lookAt(look);
   renderer.clearDepth();renderer.buf.fill(0);renderer.render(scene,camera);
+  paintGlass(renderer.ctx,W,H,camera,model,true)
   contact()
   // Only full-scale exhibits have a ground shadow. Its projected bounds
   // would otherwise create a large invisible scroll area for small props.

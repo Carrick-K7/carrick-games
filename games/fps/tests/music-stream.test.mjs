@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {setImmediate as settle} from 'node:timers/promises'
-import {streamMusic} from '../dist/stream.js?v=2.13.0'
+import {streamMusic} from '../dist/stream.js?v=2.13.1'
 
 const track={file:'tide',bar:3},original=globalThis.fetch
 const starts=[],failures=[]

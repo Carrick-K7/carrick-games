@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.13.0'
-import {armorHP} from './armor.js?v=2.13.0'
-import {cast,fuseLeft} from './handling.js?v=2.13.0'
-import {support,sightName} from './attachments.js?v=2.13.0'
-import {badges} from './ui.js?v=2.13.0'
+import {roofs,roofAt} from './roofs.js?v=2.13.1'
+import {armorHP} from './armor.js?v=2.13.1'
+import {cast,fuseLeft} from './handling.js?v=2.13.1'
+import {support,sightName} from './attachments.js?v=2.13.1'
+import {badges} from './ui.js?v=2.13.1'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.13.0'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.13.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.13.0'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.13.0'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.13.0'
-import {roomAt,deckAt} from './layout.js?v=2.13.0'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.13.0';
+import {formats,stations,sideName} from './matches.js?v=2.13.1'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.13.1'
+import {coast,sectorName,tracks} from './harbour.js?v=2.13.1'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.13.1'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.13.1'
+import {roomAt,deckAt} from './layout.js?v=2.13.1'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.13.1';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -265,10 +265,14 @@ export function drawSight(c,x,y,w,h,r){
  c.save();c.globalAlpha=clamp((r.ads-.86)/.14)
  if(g.reticle==='vmx'){
   // Keep a small, sharp centre even over a white wall or a dark doorway.
-  const dot=clamp(h/395,1.25,4.5)
-  circle(c,x,y,dot*1.34,'#46110caf')
-  circle(c,x,y,dot,'#ff2616')
-  circle(c,x,y,dot*.46,'#ffceb3')
+  const dot=clamp(h/410,1.3,4.3)
+  const bloom=c.createRadialGradient(x,y,0,x,y,dot*4.2)
+  bloom.addColorStop(0,'#ff2a10cf');bloom.addColorStop(.27,'#ff20155e')
+  bloom.addColorStop(.56,'#ff181823');bloom.addColorStop(1,'#ff181800')
+  circle(c,x,y,dot*4.2,bloom)
+  circle(c,x,y,dot*1.28,'#6a130e98')
+  circle(c,x,y,dot,'#ff1c0c')
+  circle(c,x,y,dot*.45,'#ffad6b')
   c.restore()
   return
  }
@@ -469,6 +473,7 @@ export class Interface{
   fog.addColorStop(0,'#03132100');fog.addColorStop(.75,'#03121e0b');fog.addColorStop(1,'#01091361');c.fillStyle=fog;c.fillRect(0,0,w,h);
   if(!alive&&r.downBody&&!r.ready)return
   const operating=r.format===2&&p===r.operator
+  if(alive&&!operating&&!p.ride&&r.scopeMix<.992)view.drawGlass?.(c,w,h)
   if(alive&&!operating)drawSight(c,x,y,w,h,r)
   if(alive){
    // Nearest visible marker wins when silhouettes overlap in a scope.

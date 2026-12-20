@@ -57,37 +57,47 @@ function build(key,l){
   }
  }
  if(key==='vmx'){
-  // Show only the cut edge of the lens. The clear face never writes depth
-  // or darkens the sight picture in either renderer.
-  const edge=[[-24,13],[-36,31],[-38,62],[-36,69],[-30,74],[-22,76],[0,77],
-   [22,76],[30,74],[36,69],[38,62],[36,31],[24,13]]
-  wire(0x9fc6cf,edge.map(([x,y])=>[x,y,-14-(y-13)*.12+x*x*.003]),.62,fine?8:4,'coating')
-  box(dark,0,1,0,36,11,56,fine?2:0)
-  box(metal,0,11,-1,49,12,57,fine?3:0)
-  box(black,0,17,8,34,5,33,fine?1:0)
+  // The two clamps end below the crown of the glass. Keep the faces
+  // broad enough for their chamfers to read even on the field model.
+  const frame=(c,xy,z,width,r)=>use(c).panel(2,z,width,xy,fine?r:0)
+  const oxide=0x504336,ash=0x302d2a,steel=0x968265
+  frame(ash,[[-20,-2],[-27,3],[-27,10],[27,10],[27,3],[20,-2]],-1,59,1.3)
+  frame(0x262725,[[-24,4],[-29,8],[-27,15],[27,15],[29,8],[24,4]],5,51,1.1)
   for(const s of sides){
-   panel(0x434b52,[[9,-28],[19,-25],[27,-16],[27,-10],[17,2],[13,20],[6,24]],10,s*23,fine?1:0)
+   const face=xy=>xy.map(([x,y])=>[x*s,y])
+   frame(oxide,face([[16,10],[21,10],[40.5,29.5],[40.5,56],[39,59],[37,58],[37,31]]),-16,8,.7)
+   panel(oxide,[[8,-26],[17,-26],[17,-4],[13,21],[8,25]],9,s*24,fine?1:0)
    if(fine){
-    bolt(s*28,13,-15)
-    bolt(s*24,10,15,2)
-    stripe(s*28,16,-8,4)
-    disk(dark,s*15,10,27,4,3,2,14)
-    disk(lip,s*15,10,29,2.6,1,2,10)
-    disk(black,s*15,10,29.7,1.6,1,2,6)
-    for(let i=0;i<4;i++)box(lip,s*22,16,3+4*i,3,2,1,0)
+    // Recess the glass into a black gasket. Leave one bright cut on
+    // the inside of each jaw, away from the sight line.
+    frame(black,face([[20,14],[22,14],[38.5,30.5],[38.5,57],[37,57],[37,31]]),-12,.8,.2)
+    frame(steel,face([[22,13],[39,30],[39,57],[39.6,56],[39.6,29.6],[23,13]]),-11.85,.5,.1)
+    panel(black,[[8,-8],[14,-8],[12,13],[8,18]],1,s*28.9,.4)
+    for(let i=0;i<5;i++)box(ash,s*29.4,10.6,-5+i*3,1.1,4,1,0,.25)
+    disk(black,s*29,11,-18,4,2,0,16)
+    disk(ash,s*30,11,-18,3,1,0,14)
+    disk(black,s*30.6,11,-18,1.7,.4,0,6)
    }
   }
-  box(0x57636b,0,12,27,15,6,2,0)
-  box(black,0,12,28,12,4,2,0)
-  box(0xca6044,0,12,29,5,1,1,0,0,'edge')
-  // Scale this foot independently to clear each existing front post.
-  g.joint('riser')
-  box(dark,0,-11,0,30,21,47,fine?2:0)
-  box(metal,0,-20,0,37,6,54,fine?1:0)
-  if(fine)for(const s of sides){
-   bolt(s*15,-11,-13,2);bolt(s*15,-11,13,2)
-   box(black,s*15,-11,0,2,6,13,1)
+  frame(black,[[-23,11],[-20,17.6],[20,17.6],[23,11]],-1,44,.85)
+  frame(ash,[[-27,4],[-27,13],[27,13],[27,4],[24,2],[-24,2]],30,3,.7)
+  if(fine){
+   frame(black,[[-25,4],[-25,11],[25,11],[25,4]],31.4,1,.3)
+   box(steel,0,13,31,50,.55,1,0)
+   box(ash,0,17.6,13,38,1,4,.4)
+   for(let i=-4;i<=4;i++)box(i===0?steel:mid,i*2.5,9,32,.52,i===0?3:1,.5,0)
+   for(const s of sides){
+    for(let i=0;i<4;i++)box(black,s*24,15.1,6+i*3,5,1,1,.2)
+    for(let i=0;i<3;i++)box(ash,s*(17+i*2.2),7.4,32,.9,5,.8,0)
+   }
   }
+  // A pair of open feet keeps the tall SMG mounts from looking solid.
+  g.joint('riser')
+  for(const s of sides){
+   frame(ash,[[8,0],[17,0],[12,-17],[4,-17]].map(([x,y])=>[s*x,y]),0,44,1)
+   if(fine)for(const z of [-13,13])bolt(s*13,-11,z,2)
+  }
+  box(dark,0,-19,0,37,7,53,fine?1.3:0)
  }else if(key==='micro'){
   plate(84)
   box(metal,0,15,0,31,19,49,3)

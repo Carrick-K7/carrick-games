@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.13.0'
-import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.13.0'
-import {fitModel} from '../dist/mounts.js?v=2.13.0'
-import {unpack} from '../dist/collection.js?v=2.13.0'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.13.0'
-import {flourish} from '../dist/blade-art.js?v=2.13.0'
-import {Round} from '../dist/sim.js?v=2.13.0'
-import {Tape} from '../dist/tape.js?v=2.13.0'
-import {drawSight} from '../dist/hud.js?v=2.13.0'
-import {knifeTime,secondaries} from '../dist/loadout.js?v=2.13.0'
-import {profile,readProfile} from '../dist/profile.js?v=2.13.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.13.1'
+import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.13.1'
+import {fitModel,paintGlass} from '../dist/mounts.js?v=2.13.1'
+import {unpack} from '../dist/collection.js?v=2.13.1'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.13.1'
+import {flourish} from '../dist/blade-art.js?v=2.13.1'
+import {Round} from '../dist/sim.js?v=2.13.1'
+import {Tape} from '../dist/tape.js?v=2.13.1'
+import {drawSight} from '../dist/hud.js?v=2.13.1'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.13.1'
+import {profile,readProfile} from '../dist/profile.js?v=2.13.1'
 
 const m={assets:{}}
+const camera=new T.PerspectiveCamera(59,1.5,.015,4)
+const glass=createCanvas(600,400).getContext('2d')
 for(const file of ['kit','arms','addons',...galleryItems.map(id=>'portrait'+id)]){
  const b=gunzipSync(readFileSync(new URL('../dist/art/'+file+'.bin',import.meta.url)))
  Object.assign(m.assets,unpack(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)))
@@ -154,6 +157,7 @@ for(const id of galleryItems){
    assert.equal(new Tape(r.config).cfg.mods[id],v)
    r.ads=1;fitModel(model,m,v);poseHands(model,r,new Carriage())
    const mounted=d.accessories.filter(o=>o.userData.socket===1)
+   assert.equal(d.pane,s.key==='vmx'?mounted[0]:null)
    assert.deepEqual(mounted.map(o=>o.name),s.code&1?[s.key]:[])
    if(k.bolt)assert.equal(d.parts.factoryLens.visible,s.key==='factory')
    if(id===2)assert.equal(d.parts.backup.visible,s.key==='iron')
@@ -169,6 +173,17 @@ for(const id of galleryItems){
     if(s.key==='vmx'){
      assert.equal(r.magnification,1)
      assert.equal(r.scopeMix,0)
+     // The projected coating should catch light on the perimeter but
+     // leave the target and the centre of the reticle completely clear.
+     glass.clearRect(0,0,600,400)
+     paintGlass(glass,600,400,camera,model)
+     assert(glass.getImageData(220,140,160,120).data.some(v=>v>0))
+     assert(!glass.getImageData(299,199,2,2).data.some(v=>v>0))
+     model.visible=false
+     glass.clearRect(0,0,600,400)
+     paintGlass(glass,600,400,camera,model)
+     assert(!glass.getImageData(220,140,160,120).data.some(v=>v>0))
+     model.visible=true
      // Keep a wide rectangle clear on both sides of the reticle. Use
      // the actual view pose, including front posts and all other mods.
      const checkClear=(x,y)=>{

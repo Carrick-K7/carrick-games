@@ -1,7 +1,7 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.13.0'
-import {deckAt} from './layout.js?v=2.13.0'
-import {coast} from './harbour.js?v=2.13.0'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.13.1'
+import {deckAt} from './layout.js?v=2.13.1'
+import {coast} from './harbour.js?v=2.13.1'
 export const cast={duration:1.05,pin:.30,release:.5,fuse:1.95}
 export const seatAt=.707
 export const cuesForLoad=[[.18,'catch'],[.274,'free'],[.466,'pouch'],[.572,'cloth'],[seatAt,'seat'],[.846,'recover']]

@@ -1,5 +1,5 @@
-import {collect} from './collection.js?v=2.13.0'
-import {installed,sightCode} from './attachments.js?v=2.13.0'
+import {collect} from './collection.js?v=2.13.1'
+import {installed,sightCode} from './attachments.js?v=2.13.1'
 import * as T from './vendor/three.module.js'
 // Art-space sockets on the original models. The first-person and inspection
 // meshes use exactly the same rig. Positions are in the sculptor's coordinates.
@@ -38,7 +38,7 @@ export function fitModel(gun,m,mask){
  if(d.melee||d.mask===mask)return
  d.mask=mask
  for(const part of d.accessories||[])part.removeFromParent()
- d.accessories=[];d.legs=null;d.diode=null;d.grip=null
+ d.accessories=[];d.legs=null;d.diode=null;d.grip=null;d.pane=null
  d.cy=d.iron;d.L=d.baseLength;d.bore=mouths[id]*.001
  if(id===1||id===7)for(const container of [d.parts.pack,d.newPack]){
   if(container)for(const child of container.children)if(child.isMesh)child.visible=!(mask&16)
@@ -62,6 +62,7 @@ export function fitModel(gun,m,mask){
    const [y,z]=optics[id]
    let lift=0,scale=1
    if(key==='vmx'){
+    d.pane=part
     // Compact housings on pistols, a wider pane on the far forward mount.
     scale=d.small?.76:id===5?1.14:1
     lift=vmxLift[id]||0
@@ -103,6 +104,66 @@ export function fitModel(gun,m,mask){
   }
   add(bit===1&&d.parts.lid?d.parts.lid:gun,part)
  }
+}
+// Only the clamps are opaque. Project the cut, slightly tilted pane at
+// canvas resolution so the polished edge stays smooth on the field LOD too.
+const cut=[[-23,17],[-37,31],[-37,58],[-37,61],[-31,68],[-24,69],
+ [24,69],[31,68],[37,61],[37,58],[37,31],[23,17]]
+const tilt=.085
+const points=cut.map(()=>new T.Vector3()),eye=new T.Vector3(),matrix=new T.Matrix4()
+export function paintGlass(c,w,h,camera,gun,isolated=false){
+ const pane=gun?.userData.pane
+ if(!pane||!gun.visible||!pane.visible)return
+ matrix.copy(pane.matrixWorld).invert()
+ eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(matrix)
+ eye.y-=axes.vmx*.001;eye.z+=(16+(axes.vmx-31)*tilt)*.001;eye.normalize()
+ const side=Math.min(1,Math.hypot(eye.x,eye.y-tilt*eye.z)*1.65)
+ const fade=Math.min(1,Math.abs(eye.z+tilt*eye.y)*7)
+ matrix.multiplyMatrices(camera.matrixWorldInverse,pane.matrixWorld)
+ for(let i=0;i<cut.length;i++){
+  const [x,y]=cut[i],p=points[i]
+  p.set(x*.001,y*.001,(-16-(y-31)*tilt)*.001).applyMatrix4(matrix)
+  if(p.z>=-camera.near)return
+  p.applyMatrix4(camera.projectionMatrix)
+  p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2
+ }
+ const [a,b]=points,d=points.at(-2),e=points.at(-1)
+ const top=points.length/2,l=points[top-1],r=points[top]
+ const bx=(a.x+e.x)/2,by=(a.y+e.y)/2,tx=(l.x+r.x)/2,ty=(l.y+r.y)/2
+ const size=Math.hypot(tx-bx,ty-by)
+ if(size<2||size>h*2)return
+ c.save()
+ // In the armoury the weapon is already isolated on transparency.
+ // Composite behind its metal jaws, including on the reverse side.
+ if(isolated)c.globalCompositeOperation='destination-over'
+ c.beginPath()
+ for(const p of points)c.lineTo(p.x,p.y)
+ c.closePath()
+ // The coating reflects most strongly at grazing angles. Head-on the
+ // clear band covers the reticle and leaves contrast on the target intact.
+ const film=c.createLinearGradient(tx,ty,bx,by)
+ film.addColorStop(0,'#19152dde');film.addColorStop(.18,'#352c6784')
+ film.addColorStop(.33,'#56479400');film.addColorStop(.64,'#9663bd00')
+ film.addColorStop(.86,'#914e7175');film.addColorStop(1,'#ffc079bf')
+ c.globalAlpha=fade*(.13+side*.71);c.fillStyle=film;c.fill()
+ const shift=eye.x*.36,dx=d.x-b.x,dy=d.y-b.y
+ const gleam=c.createLinearGradient(b.x+shift*dx,b.y+shift*dy,d.x+shift*dx,d.y+shift*dy)
+ gleam.addColorStop(0,'#ffac84b0');gleam.addColorStop(.23,'#b05c9d48')
+ gleam.addColorStop(.4,'#60448000');gleam.addColorStop(.6,'#60448000')
+ gleam.addColorStop(.82,'#8e8fee55');gleam.addColorStop(1,'#9192f7a5')
+ c.globalAlpha=fade*(.16+.62*side*side);c.fillStyle=gleam;c.fill()
+ // Only the unmounted upper edge catches a narrow white highlight.
+ c.beginPath()
+ for(let i=2;i<points.length-2;i++)c.lineTo(points[i].x,points[i].y)
+ const glint=c.createLinearGradient(b.x,b.y,d.x,d.y)
+ glint.addColorStop(0,'#ffdcab');glint.addColorStop(.17,'#d5eaff85')
+ glint.addColorStop(.53,'#93b7e41e');glint.addColorStop(.92,'#e1f9ff')
+ glint.addColorStop(1,'#90b7de90')
+ c.lineWidth=Math.max(1,size*.021);c.lineJoin='round'
+ c.globalAlpha=fade*(.09+side*.26);c.strokeStyle='#251931';c.stroke()
+ c.lineWidth=Math.max(.75,size*.009)
+ c.globalAlpha=fade*(.39+side*.54);c.strokeStyle=glint;c.stroke()
+ c.restore()
 }
 const hinge=new T.Vector3()
 export function setLegs(d,k){

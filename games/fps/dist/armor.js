@@ -1,5 +1,5 @@
-import {clear,trace,dist} from './world.js?v=2.13.0'
-import {deckAt} from './layout.js?v=2.13.0'
+import {clear,trace,dist} from './world.js?v=2.13.1'
+import {deckAt} from './layout.js?v=2.13.1'
 
 // Match-specific equipment, separate from the saved four weapon slots.
 export const launcher={name:'RPG-7',weight:8,type:'反装甲',zoom:1.48,single:true,mag:1,interval:2.35,handling:.71}
