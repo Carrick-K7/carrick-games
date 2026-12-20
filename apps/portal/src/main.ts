@@ -83,7 +83,16 @@ function renderLibrary() {
     card.dataset.id = id;
     card.querySelector('h3')!.textContent = 'Carrick ' + name;
     const art = card.querySelector('img')!;
-    art.onerror = () => (art.hidden = true);
+    const hideCover = () => (art.hidden = true);
+    art.onerror = hideCover;
+    if (id === 'poker') {
+      art.srcset = import.meta.env.BASE_URL + 'covers/poker@2x.webp 2x';
+      art.onerror = () => {
+        art.onerror = hideCover;
+        if (art.currentSrc === art.src) hideCover();
+        else art.srcset = art.src + ' 1x';
+      };
+    }
     art.src = import.meta.env.BASE_URL + 'covers/' + id + '.webp';
     shelf.append(card);
 

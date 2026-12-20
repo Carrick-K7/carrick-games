@@ -3,12 +3,15 @@ import { library } from '../src/library';
 
 for (const [id, name] of library) {
   test('details, trailer and screenshots for ' + name, async ({ page }) => {
+    const hd = id === 'fps' || id === 'poker';
+    const seconds = id === 'poker' ? 36 : id === 'fps' ? 48 : 12;
+    const size = id === 'poker' ? [1920, 1080] : id === 'fps' ? [1280, 720] : [1024, 576];
     const movies: string[] = [];
     const fullSize: string[] = [];
     await page.route('**/*/current.json', (route) => route.abort());
     page.on('request', (r) => {
       if (r.resourceType() === 'media') movies.push(r.url());
-      if (/\/media\/fps\/[1-4]\.webp$/.test(r.url())) fullSize.push(r.url());
+      if (/\/media\/(?:fps|poker)\/[1-4]\.webp$/.test(r.url())) fullSize.push(r.url());
     });
     await page.goto('/');
     await page.locator('#shelf [data-id="' + id + '"]').click();
@@ -27,9 +30,13 @@ for (const [id, name] of library) {
           .slice(1)
           .map((item) => [(item as HTMLImageElement).naturalWidth, (item as HTMLImageElement).naturalHeight]),
       );
-    expect(shots).toEqual(Array(4).fill(id === 'fps' ? [416, 234] : [1024, 576]));
+    expect(shots).toEqual(Array(4).fill(hd ? [416, 234] : [1024, 576]));
     expect(fullSize).toEqual([]);
-    const seconds = id === 'fps' ? 48 : 12;
+    if (id === 'poker') {
+      const poster = page.locator('.poster img');
+      await expect(poster).toHaveAttribute('src', /\/media\/poker\/poster\.webp$/);
+      expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual(size);
+    }
     await expect(page.locator('.legend time')).toHaveText('0:' + seconds);
     await expect(page.locator('.legend time')).toHaveAttribute('datetime', 'PT' + seconds + 'S');
     expect(movies).toEqual([]);
@@ -37,12 +44,10 @@ for (const [id, name] of library) {
     await page.getByRole('button', { name: '播放 · 实机预告片' }).click();
     await expect(video).toBeVisible();
     await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
-    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual(
-      id === 'fps' ? [1280, 720, 48] : [1024, 576, 12],
-    );
-    if (id === 'fps') {
-      await video.evaluate((v) => { v.currentTime = 42; });
-      await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(42);
+    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual([...size, seconds]);
+    if (hd) {
+      await video.evaluate((v, time) => { v.currentTime = time; }, seconds - 6);
+      await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(seconds - 6);
     }
     expect(movies[0]).toContain('/media/' + id + '/trailer.mp4');
     const thumbnails = page.locator('.reel button');
@@ -59,14 +64,14 @@ for (const [id, name] of library) {
     await expect(viewer.locator('img')).toHaveAttribute('src', /\/1\.webp$/);
     await page.keyboard.press('ArrowLeft');
     await expect(viewer.locator('img')).toHaveAttribute('src', /\/4\.webp$/);
-    if (id === 'fps') {
+    if (hd) {
       for (const index of [4, 1, 2, 3]) {
         const photo = viewer.locator('img');
-        await expect(photo).toHaveAttribute('src', new RegExp('/fps/' + index + '\\.webp$'));
+        await expect(photo).toHaveAttribute('src', new RegExp('/' + id + '/' + index + '\\.webp$'));
         expect(await photo.evaluate(async (img) => {
           await img.decode();
           return [img.naturalWidth, img.naturalHeight];
-        })).toEqual([2560, 1440]);
+        })).toEqual(id === 'poker' ? [3840, 2160] : [2560, 1440]);
         await page.keyboard.press('ArrowRight');
       }
     }
@@ -80,6 +85,27 @@ for (const [id, name] of library) {
     await expect(page.locator('#title')).toHaveText('Library');
   });
 }
+
+test('Poker keeps the same card size on high-density screens and falls back if the larger image fails', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, deviceScaleFactor: 2 });
+  try {
+    await page.route('**/*/current.json', route => route.abort());
+    await page.goto('/');
+    const cover = page.locator('#shelf [data-id=poker] img');
+    const loaded = () => cover.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      return [image.currentSrc.split('/').pop(), image.naturalWidth, image.naturalHeight];
+    });
+    await expect.poll(loaded).toEqual(['poker@2x.webp', 640, 400]);
+    await page.route('**/covers/poker@2x.webp', route => route.abort());
+    await page.reload();
+    await expect(cover).not.toHaveAttribute('srcset', /2x/);
+    await expect.poll(loaded).toEqual(['poker.webp', 640, 400]);
+    await expect(cover).toBeVisible();
+  } finally {
+    await page.close();
+  }
+});
 
 test('unknown details and media failure keep the library and game reachable', async ({ page }) => {
   await page.goto('/?game=other');

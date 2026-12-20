@@ -188,7 +188,7 @@ export const guides = {
   },
   poker: {
     zh: {
-      shots: ['四人桌与底牌', '翻牌圈', '河牌圈', '摊牌结算'],
+      shots: ['十人桌，红桃同花听牌', '转牌圈，跟注 335 还是弃牌？', '独赢率与下一张牌的提升机会', '河牌翻出 A，两副葫芦摊牌'],
       steps: [
         [
           '开一桌牌',
@@ -205,7 +205,7 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Four seats and hole cards', 'The flop', 'The river', 'Showdown'],
+      shots: ['A heart flush draw at a table of ten', 'Call 335 or fold on the turn?', 'Win probability and cards that improve your hand', 'An ace on the river and two full houses'],
       steps: [
         [
           'Set the table',

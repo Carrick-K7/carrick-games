@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.3。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.4。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -19,7 +19,7 @@
 
 ## 素材来源
 
-[封面](public/covers/)为七张 640×400 实机画面。[主视觉](public/scenes/)是门户持有的静态副本，以下记录对应 `2aa4daf982b52ae52e94055c663c34d191ec41af`。不读取游戏目录、游戏代码或可变线上图片。
+[封面](public/covers/)为七张 640×400 实机画面，Poker 另为高像素密度屏幕提供 1280×800 的 2 倍图。[主视觉](public/scenes/)是门户持有的静态副本，以下记录对应 `2aa4daf982b52ae52e94055c663c34d191ec41af`。不读取游戏目录、游戏代码或可变线上图片。
 
 | 作品 | 来源 |
 | --- | --- |
@@ -37,7 +37,11 @@
 
 FPS 的素材取自 2.14.0（`5851e4c8d9edd71a93107f7ecab63d8ac22542d4`）。48 秒实机预告片采用 1280×720、30 fps 的 H.264/AAC，包含在游戏引擎内安排的交火、运镜和武器展示。片中文字使用 Noto Sans CJK、Barlow Condensed 与原作字标。配乐剪自原作《破浪》，枪声、动作及命中取自原作 CC0 音效，另合成了鼓点、转场和计时提示，见[声音来源](../../games/fps/dist/art/AUDIO-CREDITS.txt)。4 张截图在 Chromium 用游戏的 WebGL 渲染器单独以 2560×1440 取景，列表用 416×234 缩略图，选择后加载大图。
 
-其余六款除下表标注的补拍截图外，使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Chromium 的空白用户环境中逐帧记录。每款保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为按作品分别编写的合成器旋律，无第三方录音。均为门户的静态副本，游戏更新后可单独替换。
+Poker 的[预告片和图库](public/media/poker/)取自 2.4.3。使用 `ba1a6770b991732943192f22a0b7d18080f6631b` 的独立构建，实机代码与线上 `90ba153b0d74e545715c076b36f91bc745cff2db` 相同。36 秒预告片采用 1920×1080、30 fps 的 H.264/AAC。实机片段按原游戏的牌桌、发牌、决策及结算流程逐帧录制，剪辑压缩了等待时间。片头、筹码、河牌特写及片尾海报是原创三维渲染。片中使用游戏自带的字体、Noto Serif/Sans CJK SC、Ubuntu 和 Liberation Serif。配乐及发牌、筹码音效均为本次合成，无第三方录音。
+
+录制采用与牌桌测试一致的隔离环境。六人桌每人 1,000 筹码，标准难度。录制时用 xorshift32（13、17、5）给洗牌器提供可复现的随机序列，六人桌种子 5716111，十人桌种子 315710。六人桌首轮加注到 40，随后跟注。转牌时的 88.2% 源于实机按已知牌计算的 45,540 种组合，直到摊牌才展示对手底牌。该录制设置不进入游戏。四张实机图以 1920×1080、DPR 2 拍摄，画布与文件均为 3840×2160。详情页使用单独的 1920×1080 海报与 416×234 缩略图，按需加载原图和视频。
+
+其余五款除下表标注的补拍截图外，使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Chromium 的空白用户环境中逐帧记录。每款保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为按作品分别编写的合成器旋律，无第三方录音。均为门户的静态副本，游戏更新后可单独替换。
 
 | 作品 | 录制内容 | 截图帧号，从 0 起 |
 | --- | --- | --- |
@@ -46,7 +50,7 @@ FPS 的素材取自 2.14.0（`5851e4c8d9edd71a93107f7ecab63d8ac22542d4`）。48 
 | Reality | 坂田驾驶舱与跟随视角、新加坡富丽敦路。保留画面内署名和[数据来源](../../games/reality/DATA.md) | 34、93、145、208 |
 | Utopia | 原生 QA 模拟时钟，晴屿湾漫游、跟随列车、渡轮和傍晚 | 10、90、149、201 |
 | Snooker | 三维场馆和俯视开球，第二张截图取自 `37d040f1f669719f7349f2bb76d4c359fc10e02d` 的包间智能视角 | 5、单独补拍、128、181 |
-| Poker | 四人桌底牌、翻牌、河牌、摊牌 | 3、90、152、222 |
+| Poker | 十人桌红桃听牌、转牌跟注、胜率拆解、葫芦摊牌 | 独立 4K 取景 |
 | Fortune | 解锁、转轮、揭晓和收藏册 | 40、106、179、224 |
 
 [字体目录](public/fonts/)含 [Outfit](https://github.com/google/fonts/tree/main/ofl/outfit)、[Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 和 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 的本地 WOFF2 子集和各自的 OFL 许可。使用 fontTools 从可变字体裁出拉丁字符、页面中文与标点、Villa 和 Poker 字标及牌面所需字母。新增文案检查字符覆盖，保留系统字体回退。构建和浏览器都不依赖字体服务。
