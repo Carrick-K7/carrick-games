@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { destination, library, versionLabel } from '../src/library';
 
@@ -10,6 +12,15 @@ describe('navigation', () => {
     expect(destination('#city', '?place=arts')).toBe('/reality/?place=arts');
     expect(destination('#snake')).toBe('/legacy/#/snake');
     expect(destination('#//example.org')).toBeUndefined();
+  });
+  it('provides four distinct screenshots for every game', () => {
+    for (const [id] of library) {
+      const hashes = [1, 2, 3, 4].map((n) => {
+        const file = new URL(`../public/media/${id}/${n}.webp`, import.meta.url);
+        return createHash('sha256').update(readFileSync(file)).digest('hex');
+      });
+      expect(new Set(hashes).size, id).toBe(4);
+    }
   });
   it('ignores mismatched release identities', () => {
     const revision = 'a'.repeat(40);
