@@ -115,3 +115,23 @@ test('a paid scratch ticket keeps its original factor and its three amounts afte
   await expect(page.getByTestId('scratch-result')).toHaveAttribute('data-dollars','600');
   expect(await save(page)).toMatchObject({total:1520, rounds:{scratch:1}, earned:{scratch:600}, spent:{scratch:80}});
 });
+
+test('medals and products retain a decodable preview when the larger images cannot load', async ({page}) => {
+  await page.route('**/assets/*.webp', route => route.abort());
+  await start(page, .5);
+  await page.getByTestId('gacha-stats').click();
+  const art = page.locator('.ft-emblem, .ft-unlocks .ft-tile, .ft-vault-art i');
+  await expect(art).toHaveCount(21);
+  const sizes = await art.evaluateAll(async nodes => {
+    const previews = new Set(nodes.map(node => getComputedStyle(node).backgroundImage.match(/data:image\/webp;base64,[\w+/=]+/)?.[0]));
+    return Promise.all([...previews].map(async src => {
+      if (!src) return 0;
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return img.naturalWidth;
+    }));
+  });
+  expect(sizes).toHaveLength(3);
+  expect(Math.min(...sizes)).toBeGreaterThan(100);
+});

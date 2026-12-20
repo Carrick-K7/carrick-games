@@ -1,6 +1,6 @@
 # Carrick Fortune 交接
 
-1.4.0 保留 1.3.3 的公共启动画面，新增杠杆、勋章奖励和多周期净值图。发布情况以[线上入口](https://games.carrick7.com/fortune/)、[当前版本](https://games.carrick7.com/fortune/current.json)和[目标收据](https://games.carrick7.com/release-state/fortune.json)为准。命令使用 `fortune`，目录、模块和历史分数继续用 `gacha`。
+1.4.1 为勋章、商品和黄金陈列加入内嵌预览图，保留 1.4.0 的杠杆、勋章奖励和多周期净值图，以及 1.3.3 的公共启动画面。发布情况以[线上入口](https://games.carrick7.com/fortune/)、[当前版本](https://games.carrick7.com/fortune/current.json)和[目标收据](https://games.carrick7.com/release-state/fortune.json)为准。命令使用 `fortune`，目录、模块和历史分数继续用 `gacha`。
 
 ## 玩法与存档
 
