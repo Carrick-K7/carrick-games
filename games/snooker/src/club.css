@@ -1,0 +1,546 @@
+/* Entry and table use the same green-black lacquer and brass details. */
+#gameApp {
+  --brass: #f3d69e;
+  --felt: #071d1c;
+  --ivory: #fff8e7;
+  --hairline: #e6f3e433;
+}
+#gameApp :is(.game-menu-trigger, .site-brand) {
+  color: var(--ivory);
+  border-color: var(--hairline);
+  background: #081f20ed;
+  box-shadow: 0 2px 9px #0002;
+}
+#gameApp :is(.game-menu-trigger, .site-brand):is(:focus-visible, :hover, [aria-expanded='true']) {
+  color: var(--brass);
+  border-color: var(--brass);
+}
+#overflowBtn svg,
+.snk-lobby svg,
+#gameMenuTitle svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+}
+.snk-lobby:not([hidden]) ~ .snk-hud {
+  display: none;
+}
+.snk-lobby {
+  --accent: var(--brass);
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  isolation: isolate;
+  overflow: hidden auto;
+  background: var(--felt);
+  color: var(--ivory);
+  display: flex;
+  align-items: safe center;
+  padding: calc(68px + var(--safe-top)) calc(24px + var(--safe-right)) calc(44px + var(--safe-bottom))
+    calc(clamp(32px, 8vw, 190px) + var(--safe-left));
+  touch-action: pan-y;
+  user-select: none;
+}
+.snk-photo,
+.snk-lobby::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 69% 53%;
+  pointer-events: none;
+}
+.snk-lobby::before {
+  content: '';
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #041917fa, #041917e8 21%, #041917a8 39%, #031e1814 68%, transparent),
+    linear-gradient(0deg, #001714c9, #04171522 32%, #081d1429 67%, #030e14a8);
+}
+.snk-entry {
+  width: clamp(360px, 31vw, 490px);
+  max-width: 100%;
+}
+.snk-sign {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font: 650 14px/1 var(--font-ui);
+  letter-spacing: 0.36em;
+  color: var(--brass);
+}
+.snk-sign svg {
+  width: 34px;
+  height: 31px;
+}
+.snk-sign::after {
+  content: '';
+  width: 68px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+#snk-title {
+  margin: 10px 0 clamp(32px, 6vh, 78px) -0.045em;
+  font:
+    italic 500 clamp(100px, 9.8vw, 155px) / 0.98 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.048em;
+  text-shadow: 0 4px 28px #04171544;
+}
+.snk-lobby button {
+  min-height: 46px;
+  color: inherit;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.snk-camera .snk-row > span {
+  display: none;
+}
+.snk-segment {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  padding: 3px;
+  background: #0415116b;
+}
+.snk-segment button {
+  min-width: 44px;
+  min-height: 44px;
+  flex: 1 1 0;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  color: #bdd0c8;
+  font-weight: 550;
+  font-size: 14px;
+}
+.snk-segment button[aria-pressed='true'] {
+  background: #d0ffe51c;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--brass);
+  font-weight: 700;
+}
+.snk-start,
+.snk-films {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.snk-start {
+  margin-block: 16px clamp(20px, 4vh, 46px);
+}
+.snk-start button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-inline: clamp(14px, 1.6vw, 24px);
+  min-height: clamp(56px, 7.8vh, 72px);
+  border-radius: 12px;
+  border: 1px solid #fff8e752;
+  background: #0e2d28ad;
+  font-size: clamp(17px, 1.3vw, 21px);
+}
+.snk-start [data-start='resume'] {
+  grid-column: 1/-1;
+}
+.snk-start :is([data-start='resume'], [hidden] + button) {
+  background: var(--brass);
+  color: #102824;
+  border-color: transparent;
+}
+.snk-films {
+  padding-top: clamp(15px, 3vh, 32px);
+  border-top: 1px solid #fff8e739;
+}
+.snk-films button {
+  display: grid;
+  grid-template-columns: max-content auto;
+  align-items: center;
+  gap: 2px 12px;
+  text-align: left;
+  padding: 4px 0;
+}
+.snk-films svg {
+  grid-row: span 2;
+  color: var(--brass);
+  width: 26px;
+  height: 26px;
+}
+.snk-films small {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 450;
+  color: #c8d6cd;
+  font-variant-numeric: tabular-nums;
+}
+.snk-films button:disabled {
+  opacity: 0.72;
+}
+.snk-films button:disabled svg {
+  color: #c8d6cd;
+}
+@media (hover: hover) {
+  .snk-start button:hover {
+    background: #245349;
+  }
+  .snk-start :is([data-start='resume'], [hidden] + button):hover {
+    background: #ffe9bb;
+  }
+  .snk-films button:enabled:hover,
+  .snk-segment button:enabled:hover {
+    color: var(--accent);
+  }
+}
+@media (max-aspect-ratio: 9/10) {
+  .snk-lobby {
+    padding: calc(76px + var(--safe-top)) calc(22px + var(--safe-right)) calc(5vh + var(--safe-bottom))
+      calc(22px + var(--safe-left));
+    justify-content: center;
+  }
+  .snk-photo {
+    object-position: 77% 50%;
+  }
+  .snk-lobby::before {
+    background: linear-gradient(180deg, #031612bd, #03161252 29%, #03161200 46%, #031612a8 62%, #031612f7 82%);
+  }
+  .snk-entry {
+    width: min(100%, 490px);
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  #snk-title {
+    font-size: min(23vw, 126px);
+    margin-bottom: max(12px, 2vh);
+  }
+  .snk-camera {
+    margin-top: auto;
+  }
+  .snk-camera .snk-segment {
+    background: #071e1bf5;
+  }
+  .snk-sign {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .snk-sign svg {
+    width: 28px;
+  }
+  .snk-start {
+    margin-block: 12px 20px;
+  }
+  .snk-start button {
+    background: #0e2d28ed;
+  }
+  .snk-films {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 395px) {
+  .snk-films button {
+    font-size: 14px;
+    gap: 2px 7px;
+  }
+  .snk-films svg {
+    width: 21px;
+  }
+  .snk-films small {
+    font-size: 12px;
+  }
+  .snk-start button {
+    font-size: 16px;
+    padding-inline: 12px;
+  }
+}
+@media (max-height: 600px) {
+  .snk-start {
+    margin-block: 10px 14px;
+    gap: 8px;
+  }
+  .snk-start button {
+    min-height: 48px;
+  }
+  .snk-films {
+    padding-top: 8px;
+  }
+  #snk-title {
+    font-size: min(74px, 21vw);
+    margin: 3px 0 18px;
+  }
+  .snk-sign {
+    font-size: 11px;
+    gap: 10px;
+  }
+  .snk-sign svg {
+    width: 25px;
+    height: 24px;
+  }
+}
+@media (max-height: 535px) and (min-aspect-ratio: 9/10) {
+  .snk-lobby {
+    padding-block: calc(14px + var(--safe-top)) calc(14px + var(--safe-bottom));
+    padding-left: calc(5vw + var(--safe-left));
+  }
+  .snk-entry {
+    width: min(340px, 64vw);
+  }
+  #snk-title {
+    font-size: min(14vh, 72px);
+    margin-bottom: 10px;
+  }
+  .snk-lobby::before {
+    background: linear-gradient(90deg, #031612fa, #031612bb 45%, transparent 82%);
+  }
+  .snk-start button {
+    font-size: 16px;
+  }
+  .snk-films button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 365px) {
+  .snk-sign {
+    display: none;
+  }
+  .snk-entry:has([data-start='resume']:not([hidden])) #snk-title {
+    display: none;
+  }
+}
+
+/* The page shell handles focus trapping and modal pausing. */
+#gameApp :is(#shellBackdrop, #guideBackdrop) {
+  background: #02120ea6;
+}
+#gameApp #overflowMenu {
+  width: 790px;
+  right: calc(12px + var(--safe-right));
+  border-radius: 18px;
+  background: var(--surface);
+}
+#overflowMenu .app-header {
+  background: linear-gradient(110deg, #0b302a, #0b2220);
+  border-color: #f3d69e40;
+}
+#overflowMenu .app-header :is(#gameMenuTitle, #menuCloseBtn) {
+  color: #fff8e7;
+}
+#overflowMenu .app-header #menuCloseBtn:hover {
+  background: #ffffff1f;
+}
+#gameMenuTitle {
+  font-size: 20px;
+  gap: 12px;
+}
+#gameMenuTitle svg {
+  width: 30px;
+  height: 30px;
+  color: var(--brass);
+}
+#overflowMenu .menu-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 16px 26px;
+  padding: 22px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.snk-options {
+  grid-row: span 2;
+  display: grid;
+  gap: 16px;
+}
+.snk-options .snk-row {
+  display: grid;
+  gap: 7px;
+}
+#overflowMenu .menu-group-title,
+#restartBtn,
+#overflowMenu .picker-current,
+#overflowMenu .picker-shortcut {
+  display: none;
+}
+#overflowMenu .menu-group + .menu-group,
+#overflowMenu .menu-section {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#overflowMenu .menu-label,
+.snk-options .snk-row > span {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 550;
+  margin: 0;
+}
+#overflowMenu :is(.menu-options, .snk-segment) {
+  background: var(--inset);
+  border-color: var(--border);
+  gap: 3px;
+  padding: 3px;
+}
+#overflowMenu :is(.menu-options, .snk-segment) button {
+  background: none;
+  box-shadow: none;
+  border: 1px solid transparent;
+  color: var(--muted);
+  line-height: 1.25;
+  font-size: 14px;
+  padding: 4px 2px;
+}
+#overflowMenu :is(.menu-options, .snk-segment) [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-raised);
+  font-weight: 650;
+}
+#overflowMenu :is(.menu-options, .snk-segment) button:enabled:hover {
+  color: var(--accent);
+}
+#overflowMenu [data-menu-group='page'] {
+  display: grid;
+  gap: 16px;
+}
+#overflowMenu .menu-options {
+  margin-top: 7px;
+}
+#currentGameActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#currentGameActions button {
+  background: var(--inset);
+  font-size: 14px;
+  padding: 9px;
+  line-height: 1.35;
+  font-weight: 550;
+  justify-content: center;
+  text-align: center;
+}
+#currentGameActions button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+#currentGameActions :is([data-action-id='snooker-home'], [data-action-id='snooker-return']) {
+  background: var(--brass);
+  color: var(--felt);
+}
+#currentGameActions button:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+#overflowMenu .menu-versions {
+  align-self: center;
+  border: none;
+  padding: 0;
+}
+#overflowMenu .game-picker-trigger {
+  padding: 6px 8px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+#overflowMenu .picker-heading {
+  font-size: 14px;
+}
+@media (min-width: 711px) {
+  #overflowMenu .menu-body:has(#currentGameActions[hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  #overflowMenu .menu-body:has(#currentGameActions[hidden]) :is(.snk-options, [data-menu-group='page']) {
+    display: contents;
+  }
+  #overflowMenu [data-menu-group='game']:has(#currentGameActions[hidden]) {
+    display: none;
+  }
+}
+@media (max-width: 710px) {
+  #gameApp #overflowMenu {
+    width: auto;
+    max-width: none;
+    left: var(--safe-left);
+    right: var(--safe-right);
+    border-radius: 18px 18px 0 0;
+  }
+  #overflowMenu .menu-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px 16px;
+  }
+  #overflowMenu .menu-body > * {
+    flex-shrink: 0;
+  }
+  #overflowMenu .snk-options,
+  #overflowMenu [data-menu-group='page'] {
+    gap: 14px;
+  }
+  #overflowMenu [data-menu-group='game']:has(#currentGameActions[hidden]) {
+    display: none;
+  }
+  #overflowMenu [data-menu-group='game'] {
+    order: -1;
+  }
+  #overflowMenu .menu-versions {
+    order: 2;
+  }
+}
+#gameApp :is(#overflowMenu, #helpOverlay) {
+  --surface: #0d2524;
+  --inset: #071d1c;
+  --text: #fff8e7;
+  --muted: #c1d4ce;
+  --accent: #f3d69e;
+  --surface-raised: #27413e;
+  --border: #ffffff26;
+}
+#gameApp.snk-light :is(#overflowMenu, #helpOverlay) {
+  --surface: #faf9f3;
+  --inset: #e8ece4;
+  --text: #112b26;
+  --muted: #445c55;
+  --accent: #085347;
+  --surface-raised: #fffefa;
+  --border: #d8dfd7;
+}
+#gameApp.snk-light #overflowMenu :is(.menu-options, .snk-segment) button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--ivory);
+}
+#gameApp:has(.snk-lobby:not([hidden])) {
+  --settings-width: 134px;
+}
+#gameApp:lang(zh):has(.snk-lobby:not([hidden])) {
+  --settings-width: 96px;
+}
+#gameApp:has(.snk-lobby:not([hidden])) #overflowBtn {
+  width: var(--settings-width);
+  gap: 9px;
+}
+#gameApp:has(.snk-lobby:not([hidden])) #overflowBtn::after {
+  content: 'Settings';
+  font-size: 14px;
+  font-weight: 550;
+}
+#gameApp:lang(zh):has(.snk-lobby:not([hidden])) #overflowBtn::after {
+  content: '设置';
+}
+#gameApp:has(.snk-lobby:not([hidden])) #helpBtn {
+  right: calc(20px + var(--settings-width) + var(--safe-right));
+}
+#gameApp:has(.snk-lobby:not([hidden])) #siteBrand {
+  right: calc(72px + var(--settings-width) + var(--safe-right));
+}

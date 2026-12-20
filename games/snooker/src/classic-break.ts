@@ -46,7 +46,25 @@ export function validateRecording(data: ClassicBreak) {
   });
 }
 
+export function playbackCue(shot: BreakStroke, elapsed: number, ready: boolean, pose: CuePose) {
+  const follow = !ready && elapsed < 0.22;
+  const delivery = elapsed + strokeDuration(shot.power);
+  // Approach the ball, draw back and deliver. This affects only the cue
+  // mesh. Impact always occurs on the recorded simulation tick.
+  const draw = Math.max(0, 1 + delivery / 0.32);
+  const travel = follow
+    ? -followTravel(pose, launchSpeed(pose, shot.power), elapsed)
+    : delivery < 0
+      ? 0.007 + ((pose.draw * shot.power) / 100) * draw * draw * (3 - 2 * draw)
+      : strokeTravel(pose, shot.power, delivery);
+  return { pose, follow, travel, addressing: ready && elapsed >= -1.6 };
+}
+
 export class ReplaySession {
+  readonly kind = 'classic';
+  get count() {
+    return this.data.strokes.length;
+  }
   readonly data: ClassicBreak;
   game!: SnookerGame;
   paused = false;
@@ -107,20 +125,9 @@ export class ReplaySession {
   }
   get cue() {
     const shot = this.shot;
-    const elapsed = (this.frame - shot.at) * DT;
     const ready = this.game.status === 'ready';
     const pose = !ready && this.pose ? this.pose : cuePose(this.game.balls, shot.angle, shot.spin, shot.lift);
-    const follow = !ready && elapsed < 0.22;
-    const delivery = elapsed + strokeDuration(shot.power);
-    // Approach the ball, draw back and deliver. This affects only the cue
-    // mesh. Impact always occurs on the recorded simulation tick.
-    const draw = Math.max(0, 1 + delivery / 0.32);
-    const travel = follow
-      ? -followTravel(pose, launchSpeed(pose, shot.power), elapsed)
-      : delivery < 0
-        ? 0.007 + ((pose.draw * shot.power) / 100) * draw * draw * (3 - 2 * draw)
-        : strokeTravel(pose, shot.power, delivery);
-    return { pose, follow, travel, addressing: ready && elapsed >= -1.6 };
+    return playbackCue(shot, (this.frame - shot.at) * DT, ready, pose);
   }
   private fail(number: number) {
     this.failedAt = number;

@@ -473,9 +473,31 @@
   .snk-views button:first-child {
     width: 44px;
   }
+  .snk-views [data-view='smart'] {
+    width: 44px;
+    gap: 2px;
+    padding-inline: 2px;
+  }
+  .snk-views [data-view='smart'] svg {
+    width: 16px;
+    height: 16px;
+  }
+  .snk-views [data-view='smart']::after {
+    content: '3D';
+    font-size: 12px;
+  }
 }
 @container snooker (max-width: 960px) {
   .snk-setup span {
+    display: none;
+  }
+  .snk-setup .snk-history:lang(zh) {
+    padding-inline: 8px;
+  }
+  .snk-setup .snk-history:lang(zh) span {
+    display: inline;
+  }
+  .snk-setup .snk-history:lang(zh) svg {
     display: none;
   }
   .snk-board {
@@ -814,4 +836,37 @@
   .snk-hud .snk-playback input {
     margin-inline: 4px;
   }
+}
+
+.snk-hud.is-over :is(.snk-views, .snk-board, .snk-bottom, .snk-message, .snk-choice, .snk-undo) {
+  display: none;
+}
+.snk-top .snk-history {
+  color: var(--gold);
+}
+@container snooker (min-width: 560px) {
+  .snk-top .snk-history {
+    position: absolute;
+    top: 0;
+    right: 156px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .snk-top .snk-history:enabled:hover { background: #264044; }
+}
+@container snooker (min-width: 560px) and (max-width: 799px) {
+  .snk-top .snk-history {
+    right: auto;
+    top: 50px;
+    left: 0;
+  }
+  .snk-top .snk-history span { display: inline; }
+}
+@container snooker (max-width: 359px) {
+  .snk-top:has(.snk-undo:not([hidden])) .snk-history {
+    position: absolute;
+    top: 102px;
+    background: var(--panel);
+  }
+  .snk-study { gap: 8px; }
 }
