@@ -798,3 +798,35 @@ test('practice undo removes the discarded replay and unavailable storage leaves 
   expect(await state(page)).toMatchObject({ history: 1, screen: 'table' });
   expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });
+test('a slow lobby photo never blocks portal handoff or controls', async ({ page, baseURL }) => {
+  const errors = await collectErrors(page);
+  let release!: () => void;
+  const paused = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/lobby.webp', async (route) => {
+    await paused;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    window.addEventListener('carrick:ready', () => {
+      document.documentElement.dataset.launchAtReady = String(!!document.getElementById('cg-launch'));
+    });
+  });
+  const photo = page.locator('.snk-photo');
+  try {
+    const requested = page.waitForRequest('**/lobby.webp');
+    await page.goto('/snooker/', { referer: new URL('/', baseURL).href, waitUntil: 'commit' });
+    await requested;
+    await expect(page.locator('html')).toHaveAttribute('data-launch-at-ready', 'true');
+    await expect(page.locator('#cg-launch')).toHaveCount(0);
+    await expect(photo).toHaveCSS('background-image', /data:image\/webp/);
+    expect(await photo.evaluate((el: HTMLImageElement) => el.complete)).toBe(false);
+    await page.locator('#overflowBtn').click();
+    await expect(page.locator('#overflowMenu')).toBeVisible();
+    await page.keyboard.press('Escape');
+  } finally {
+    release();
+  }
+  await photo.evaluate((el: HTMLImageElement) => el.decode());
+  expect(await photo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1920);
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});

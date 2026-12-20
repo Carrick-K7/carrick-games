@@ -54,7 +54,7 @@ export class Club {
     lobby.className = 'snk-lobby';
     lobby.setAttribute('aria-labelledby', 'snk-title');
     lobby.innerHTML = `
-      <img class="snk-photo" alt="" fetchpriority="high">
+      <img class="snk-photo" alt="" loading="lazy" decoding="async" fetchpriority="high">
       <div class="snk-entry">
         <div class="snk-sign"></div>
         <h1 id="snk-title" lang="en">Snooker</h1>

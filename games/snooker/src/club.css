@@ -54,8 +54,14 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 69% 53%;
   pointer-events: none;
+}
+/* The portal waits for window.load. Paint the same camera immediately,
+   then let the high resolution photo replace it without delaying input. */
+.snk-photo {
+  --focus: 69% 53%;
+  object-position: var(--focus);
+  background: url('./lobby-preview.webp?inline') var(--focus) / cover no-repeat;
 }
 .snk-lobby::before {
   content: '';
@@ -212,7 +218,7 @@
     justify-content: center;
   }
   .snk-photo {
-    object-position: 77% 50%;
+    --focus: 77% 50%;
   }
   .snk-lobby::before {
     background: linear-gradient(180deg, #031612bd, #03161252 29%, #03161200 46%, #031612a8 62%, #031612f7 82%);
