@@ -102,8 +102,8 @@ export async function checkLive(id, candidate, get = download) {
     }),
   );
   const current = JSON.parse(await get(root + 'current.json'));
-  if (current.digest !== candidate.digest || current.revision !== candidate.revision || current.base !== base)
-    fail('CHANGED_DURING_PROBE', id);
+  for (const key of ['schema', 'id', 'version', 'revision', 'base', 'updated', 'digest'])
+    if (current[key] !== candidate[key]) fail('CHANGED_DURING_PROBE', id);
 }
 
 function jobs(run) {
@@ -130,18 +130,27 @@ export function resultOf(id, state, run, checks) {
   if (!run) return { ...row, status: 'NO_RECENT_JOB' };
   const job = checks.find((j) => j.name === 'verify-' + id);
   let status = 'VERIFYING';
-  if (active?.revision === run.head_sha && state.handledRevision === run.head_sha) status = 'LIVE';
-  else if (state.handledRevision === run.head_sha) status = 'ROLLED_BACK';
-  else if (
+  if (
     (job?.conclusion && job.conclusion !== 'success') ||
+    checks.some(
+      (j) => j.name.startsWith('verify-') && j.conclusion && !['success', 'failure'].includes(j.conclusion),
+    ) ||
     checks.some((j) => j.name === 'integration' && j.conclusion && !['success', 'skipped'].includes(j.conclusion)) ||
     (checks.some((j) => j.name === 'integration' && j.conclusion === 'success') && run.conclusion === 'failure') ||
     checks.some((j) => j.name === 'plan' && j.conclusion && j.conclusion !== 'success') ||
     (run.status === 'completed' && (!job || !['success', 'failure'].includes(run.conclusion)))
   )
     status = 'CI_FAILED';
-  else if (job?.conclusion === 'success' && !checks.some((j) => j.name === 'integration' && !j.conclusion))
+  else if (
+    job?.conclusion === 'success' &&
+    !checks.some(
+      (j) =>
+        j.name === 'integration' && (!j.conclusion || (j.conclusion === 'success' && run.status !== 'completed')),
+    )
+  ) {
     status = 'VERIFIED';
+    if (state.handledRevision === run.head_sha) status = active?.revision === run.head_sha ? 'LIVE' : 'ROLLED_BACK';
+  }
   return { ...row, status, candidate: run.head_sha, attempt: run.run_attempt, ci: run.html_url };
 }
 
@@ -161,16 +170,60 @@ async function status(keys) {
   );
 }
 
-async function track(id, commit, runtime) {
+export function releaseTarget(id, run, plan) {
+  if (
+    plan.schema !== 3 ||
+    plan.mode !== 'main' ||
+    plan.main !== true ||
+    plan.repository !== repo ||
+    plan.event !== 'push' ||
+    plan.ref !== 'refs/heads/main' ||
+    plan.revision !== run.head_sha ||
+    plan.run !== String(run.id) ||
+    plan.attempt !== String(run.run_attempt)
+  )
+    fail('INVALID_PLAN', run.html_url);
+  const matches = plan.targets.filter((t) => t.id === id);
+  if (matches.length > 1 || matches.some((t) => typeof t.runtime !== 'boolean' || t.error))
+    fail('INVALID_PLAN', run.html_url);
+  return matches[0];
+}
+
+function readRunPlan(run) {
+  const dir = mkdtempSync(join(tmpdir(), 'cg-plan-'));
+  try {
+    command('gh', [
+      'run',
+      'download',
+      String(run.id),
+      '--repo',
+      repo,
+      '--name',
+      'app-plan-' + run.run_attempt,
+      '--dir',
+      dir,
+    ]);
+    return JSON.parse(readFileSync(join(dir, 'apps.json')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function track(id, commit) {
   const deadline = Date.now() + 120 * 60 * 1000;
-  let last;
+  let last, plan;
   while (Date.now() < deadline) {
     const state = await stateOf(id);
     const run = runs(commit)[0];
     if (run) {
       const checks = jobs(run);
+      const planned = checks.some((j) => j.name === 'plan' && j.conclusion === 'success');
+      if (planned && (plan?.run !== String(run.id) || plan?.attempt !== String(run.run_attempt)))
+        plan = readRunPlan(run);
+      const target = planned ? releaseTarget(id, run, plan) : null;
       if (
-        runtime === undefined &&
+        planned &&
+        !target &&
         run.status === 'completed' &&
         run.conclusion === 'success' &&
         !checks.some((j) => j.name === 'verify-' + id)
@@ -181,15 +234,33 @@ async function track(id, commit, runtime) {
       last = row.status;
       if (['CI_FAILED', 'ROLLED_BACK'].includes(row.status))
         fail(row.status, row.ci, { candidate: commit, ci: row.ci });
-      if (row.status === 'LIVE') {
+      if (row.status === 'LIVE' && target) {
+        if (state.active.version !== target.version) fail('BAD_IDENTITY', id);
         await checkLive(id, state.active);
         const final = await stateOf(id);
-        if (final.generation !== state.generation || final.active?.revision !== commit)
+        const latest = runs(commit)[0];
+        if (
+          !latest ||
+          latest.id !== run.id ||
+          latest.run_attempt !== run.run_attempt ||
+          resultOf(id, final, latest, jobs(latest)).status !== 'LIVE'
+        )
+          continue;
+        if (
+          final.generation !== state.generation ||
+          final.active?.revision !== commit ||
+          final.active.digest !== state.active.digest
+        )
           fail('CHANGED_DURING_PROBE', id);
         return { ...row, status: 'RELEASE_SUCCESS' };
       }
-      if (!runtime && run.status === 'completed' && run.conclusion === 'success')
+      if (target?.runtime === false && row.status === 'VERIFIED' && (!plan.full || run.conclusion === 'success'))
         return { ...row, status: 'CHECKS_ONLY' };
+      if (target?.runtime && state.handledRevision !== commit && state.generation !== target.generation)
+        fail('STALE_GENERATION', 'The active generation changed. Check release:status before retrying.', {
+          candidate: commit,
+          ci: row.ci,
+        });
       const recent = runs();
       if (recent[0]?.head_sha !== commit) {
         for (const newer of recent) {
@@ -297,10 +368,10 @@ async function ship(id) {
       cwd: ROOT,
       stdio: ['ignore', 2, 2],
     });
-    if (pushed.status === 0) return track(id, revision, app?.runtime);
+    if (pushed.status === 0) return track(id, revision);
     fetchMain();
     const remote = git('rev-parse', main);
-    if (git('merge-base', remote, revision) === revision) return track(id, revision, app?.runtime);
+    if (git('merge-base', remote, revision) === revision) return track(id, revision);
     if (remote === base) fail('PUSH_FAILED', id);
   }
   fail('MAIN_ADVANCED', 'Retry after concurrent pushes finish');

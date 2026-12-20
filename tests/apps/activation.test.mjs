@@ -28,7 +28,7 @@ const candidate = {
   base: '/reality/releases/' + version + '/' + revision + '/',
 };
 const plan = {
-  schema: 2,
+  schema: 3,
   mode: 'rehearsal',
   revision,
   targets: [
@@ -50,6 +50,7 @@ const digestOf = (plan) =>
     .digest('hex');
 const receipt = {
   ...candidate,
+  protocol: 3,
   generation: 4,
   baseline,
   mode: plan.mode,

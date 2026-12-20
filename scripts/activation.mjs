@@ -6,7 +6,8 @@ import { compareSemver } from './affected.mjs';
 
 export function promote(state, plan, evidence, rebuilt, policy) {
   // Only the trusted verifier provides these fields. No receipt can attest to its own run.
-  assert.equal(plan.schema, 2);
+  assert.equal(plan.schema, 3);
+  assert.equal(evidence.protocol, 3);
   assert.equal(evidence.mode, plan.mode);
   assert.equal(
     evidence.planDigest,

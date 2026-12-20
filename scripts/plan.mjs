@@ -100,7 +100,7 @@ export function selectApps(records, trigger, pending, state = {}) {
     if (prior && Object.hasOwn(prior, 'delisted')) error = 'Delisted or invalid state';
     return {
       id,
-      version: pkg.version,
+      version: pkg.version ?? null,
       runtime,
       reasons,
       generation: prior?.generation ?? null,
@@ -109,6 +109,15 @@ export function selectApps(records, trigger, pending, state = {}) {
     };
   });
   return { full: selection.full, targets };
+}
+
+function validVersion(value) {
+  try {
+    compareSemver(value, value);
+    return value;
+  } catch {
+    return null;
+  }
 }
 
 export function createAppPlan({ base, snapshot, working = false, eventOnly = false }) {
@@ -120,7 +129,8 @@ export function createAppPlan({ base, snapshot, working = false, eventOnly = fal
     git(['rev-parse', '--verify', '--end-of-options', base + '^{commit}']),
     revision,
   ]);
-  const records = graph(JSON.parse(git(['show', triggerBase + ':package-lock.json'])));
+  const previousLock = JSON.parse(git(['show', triggerBase + ':package-lock.json']));
+  const records = graph(previousLock);
   const cache = new Map();
   const diff = (from) => {
     if (!cache.has(from)) cache.set(from, compareInputs(from, records, working));
@@ -137,14 +147,13 @@ export function createAppPlan({ base, snapshot, working = false, eventOnly = fal
       if (!touched.has(id)) continue;
       const path = triggerBase + ':' + dir + '/package.json';
       if (!git(['ls-tree', triggerBase, '--', dir + '/package.json'])) continue;
+      let version;
       try {
-        state[id] = { handledVersion: JSON.parse(git(['show', path])).version };
+        version = validVersion(JSON.parse(git(['show', path])).version);
       } catch {
         // A repair can start from a malformed application manifest.
-        state[id] = {
-          handledVersion: JSON.parse(git(['show', triggerBase + ':package-lock.json'])).packages[dir]?.version,
-        };
       }
+      state[id] = { handledVersion: version ?? validVersion(previousLock.packages[dir]?.version) };
     }
   }
   if (snapshot) {
@@ -192,13 +201,13 @@ export function createAppPlan({ base, snapshot, working = false, eventOnly = fal
     if (unavailable.has(item.id)) item.error = 'Release state or handled revision unavailable';
     const trigger = affected.targets.find((t) => t.id === item.id);
     if (eventOnly && trigger?.runtime && item.runtime && item.baseline !== revision) {
-      const prior = JSON.parse(git(['show', triggerBase + ':package-lock.json'])).packages[workspacePath(item.id)];
-      if (prior?.version && compareSemver(item.version, prior.version) <= 0)
+      const prior = previousLock.packages[workspacePath(item.id)];
+      if (!item.error && validVersion(prior?.version) && compareSemver(item.version, prior.version) <= 0)
         item.error = item.id + ' requires a version above ' + prior.version;
     }
   }
   return {
-    schema: 2,
+    schema: 3,
     mode: working ? 'local' : snapshot ? 'rehearsal' : 'verification',
     revision,
     triggerBase,

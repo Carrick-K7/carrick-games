@@ -5,7 +5,15 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { recomputeLock, checkScope, checkPlan, checkLive, resultOf, cli } from '../../scripts/ship.mjs';
+import {
+  releaseTarget,
+  recomputeLock,
+  checkScope,
+  checkPlan,
+  checkLive,
+  resultOf,
+  cli,
+} from '../../scripts/ship.mjs';
 import { graph } from '../../scripts/plan.mjs';
 import { readSnapshot } from '../../scripts/ci-apps.mjs';
 import { ids, workspacePath } from '../../scripts/targets.mjs';
@@ -48,6 +56,11 @@ test('a green job alone cannot prove a live release, and rollback is distinct', 
   const run = { head_sha: 'a'.repeat(40), status: 'completed', conclusion: 'success' };
   const checks = [{ name: 'verify-fps', conclusion: 'success' }];
   assert.equal(resultOf('fps', {}, run, checks).status, 'VERIFIED');
+  const live = { handledRevision: run.head_sha, active: { revision: run.head_sha } };
+  assert.equal(
+    resultOf('fps', live, { ...run, conclusion: 'failure' }, [{ name: 'verify-fps', conclusion: 'failure' }]).status,
+    'CI_FAILED',
+  );
   assert.equal(resultOf('fps', { handledRevision: run.head_sha }, run, checks).status, 'ROLLED_BACK');
   assert.equal(
     resultOf('fps', { active: { revision: run.head_sha }, handledRevision: run.head_sha }, run, checks).status,
@@ -69,10 +82,41 @@ test('live check verifies pointer, entry, release and every immutable resource',
     [base + 'release.json']: manifest,
   };
   await checkLive('fps', id, async (p) => map[p]);
+  for (const field of ['schema', 'id', 'version', 'updated'])
+    await assert.rejects(
+      checkLive('fps', id, async (path) =>
+        path === '/fps/current.json' ? JSON.stringify({ ...id, [field]: 'bad' }) : map[path],
+      ),
+    );
   for (const key of Object.keys(map))
     await assert.rejects(checkLive('fps', id, async (p) => (key === p ? '{}' : map[p])));
 });
 
+test('the actual main attempt decides if pending runtime is publishable after a test-only fix', () => {
+  const run = { id: 17, run_attempt: 2, head_sha: 'a'.repeat(40) };
+  const plan = {
+    schema: 3,
+    mode: 'main',
+    main: true,
+    repository: 'Carrick-K7/carrick-games',
+    event: 'push',
+    ref: 'refs/heads/main',
+    run: '17',
+    attempt: '2',
+    revision: run.head_sha,
+    targets: [{ id: 'villa', runtime: true }],
+  };
+  assert.equal(releaseTarget('villa', run, plan).runtime, true);
+  assert.equal(releaseTarget('poker', run, plan), undefined);
+  for (const change of [
+    { attempt: '1' },
+    { revision: 'b'.repeat(40) },
+    { mode: 'verification' },
+    { schema: 2 },
+    { targets: [...plan.targets, ...plan.targets] },
+  ])
+    assert.throws(() => releaseTarget('villa', run, { ...plan, ...change }), { code: 'INVALID_PLAN' });
+});
 test('lock calculation uses only the owned manifest plus locked siblings and leaves the checkout intact', () => {
   const start = readFileSync('package-lock.json');
   const isolated = recomputeLock('portal', (cmd, args, cwd) => {
@@ -212,6 +256,20 @@ test('two pushes, a failed sibling, docs, sparse checkout and a shared gate', as
   assert.equal(broken.full, false);
   assert.ok(broken.targets.find((x) => x.id === 'villa').error);
   assert.ok(!broken.targets.find((x) => x.id === 'fps').error);
+  const prior = git('rev-parse', 'HEAD');
+  put('games/fps/test-runtime.js', 'window.test = 1');
+  updated.packages['games/villa'].version = 'broken';
+  put('package-lock.json', JSON.stringify(updated));
+  bump('poker');
+  commit();
+  const malformed = plan(prior);
+  assert.ok(malformed.targets.find((t) => t.id === 'fps').error.includes('above'));
+  assert.ok(malformed.targets.find((t) => t.id === 'villa').error);
+  assert.ok(!malformed.targets.find((t) => t.id === 'poker').error);
+  const damaged = git('rev-parse', 'HEAD');
+  bump('villa');
+  commit();
+  assert.equal(plan(damaged).targets.find((t) => t.id === 'villa').error, undefined);
   const prev = git('rev-parse', 'HEAD');
   put('scripts/ci-apps.mjs', readFileSync('scripts/ci-apps.mjs', 'utf8') + '\n// global check\n');
   commit();
