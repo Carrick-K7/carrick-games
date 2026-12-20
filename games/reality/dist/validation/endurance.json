@@ -1,0 +1,1095 @@
+{
+ "version": "2.7.0",
+ "sha256": "e82d25eca9d1046060817ee31e2cd94f5856960d085388a3f4e1e52fedac1d04",
+ "smoke": false,
+ "browser": "147.0.7727.15",
+ "renderer": "cpu",
+ "offline": true,
+ "started": "2026-12-20T07:03:18.488Z",
+ "seconds": 5547.2,
+ "switches": 11,
+ "parked": [
+  {
+   "at": 27.4,
+   "city": "sg",
+   "code": "BNL-01"
+  },
+  {
+   "at": 116.2,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 296.7,
+   "city": "sz",
+   "code": "VAN-01"
+  },
+  {
+   "at": 383.9,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 3083.6,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 3110.5,
+   "city": "sz",
+   "code": "VAN-01"
+  },
+  {
+   "at": 3197.9,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 3387,
+   "city": "sg",
+   "code": "BNL-01"
+  },
+  {
+   "at": 3476.2,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 3655.5,
+   "city": "sz",
+   "code": "VAN-01"
+  },
+  {
+   "at": 3744.1,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 3934.3,
+   "city": "sg",
+   "code": "BNL-01"
+  },
+  {
+   "at": 4022.5,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 4201.9,
+   "city": "sz",
+   "code": "VAN-01"
+  },
+  {
+   "at": 4290.6,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 4480.3,
+   "city": "sg",
+   "code": "BNL-01"
+  },
+  {
+   "at": 4568.8,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 4747.8,
+   "city": "sz",
+   "code": "VAN-01"
+  },
+  {
+   "at": 4836.9,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 5027.5,
+   "city": "sg",
+   "code": "BNL-01"
+  },
+  {
+   "at": 5115.6,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 5295.2,
+   "city": "sz",
+   "code": "VAN-01"
+  },
+  {
+   "at": 5383.7,
+   "city": "sz",
+   "code": "CLD-03"
+  }
+ ],
+ "resumed": [
+  {
+   "at": 561,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 3103.2,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 3373.2,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 3648.4,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 3920.6,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 4194.8,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 4466.6,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 4740.7,
+   "city": "sz",
+   "code": "CLD-03"
+  },
+  {
+   "at": 5013.6,
+   "city": "sg",
+   "code": "WDL-02"
+  },
+  {
+   "at": 5287.9,
+   "city": "sz",
+   "code": "CLD-03"
+  }
+ ],
+ "memory": [
+  {
+   "at": 116.4,
+   "city": "sg",
+   "stage": "parked",
+   "collected": true,
+   "heap": 276879176,
+   "buffers": 92301877,
+   "documents": 2,
+   "nodes": 1193,
+   "listeners": 295
+  },
+  {
+   "at": 270.6,
+   "city": "sg",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 288036928,
+   "buffers": 120498635,
+   "documents": 2,
+   "nodes": 1205,
+   "listeners": 295
+  },
+  {
+   "at": 276.1,
+   "city": "sg",
+   "stage": "selector",
+   "collected": true,
+   "heap": 276446768,
+   "buffers": 92330894,
+   "documents": 2,
+   "nodes": 1189,
+   "listeners": 35
+  },
+  {
+   "at": 384,
+   "city": "sz",
+   "stage": "parked",
+   "collected": true,
+   "heap": 104713780,
+   "buffers": 90723790,
+   "documents": 2,
+   "nodes": 6163,
+   "listeners": 956
+  },
+  {
+   "at": 544.7,
+   "city": "sz",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 191496308,
+   "buffers": 104967423,
+   "documents": 2,
+   "nodes": 6164,
+   "listeners": 953
+  },
+  {
+   "at": 547.4,
+   "city": "sz",
+   "stage": "selector",
+   "collected": true,
+   "heap": 3752124,
+   "buffers": 73699789,
+   "documents": 2,
+   "nodes": 6096,
+   "listeners": 34
+  },
+  {
+   "at": 570.3,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 335642936,
+   "buffers": 104283959,
+   "documents": 2,
+   "nodes": 1090,
+   "listeners": 254
+  },
+  {
+   "at": 696.6,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 276383032,
+   "buffers": 140732219,
+   "documents": 2,
+   "nodes": 1090,
+   "listeners": 254
+  },
+  {
+   "at": 818.4,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 280900428,
+   "buffers": 138345901,
+   "documents": 2,
+   "nodes": 1098,
+   "listeners": 254
+  },
+  {
+   "at": 940.6,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 286207532,
+   "buffers": 140351049,
+   "documents": 2,
+   "nodes": 1099,
+   "listeners": 254
+  },
+  {
+   "at": 1062.8,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 282703704,
+   "buffers": 141208722,
+   "documents": 2,
+   "nodes": 1099,
+   "listeners": 254
+  },
+  {
+   "at": 1189.3,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 269802516,
+   "buffers": 141900582,
+   "documents": 2,
+   "nodes": 1099,
+   "listeners": 254
+  },
+  {
+   "at": 1315.8,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 267505572,
+   "buffers": 120555011,
+   "documents": 2,
+   "nodes": 1106,
+   "listeners": 254
+  },
+  {
+   "at": 1441.1,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 282350704,
+   "buffers": 140465414,
+   "documents": 2,
+   "nodes": 1091,
+   "listeners": 254
+  },
+  {
+   "at": 1562.6,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 283292036,
+   "buffers": 135877909,
+   "documents": 2,
+   "nodes": 1090,
+   "listeners": 254
+  },
+  {
+   "at": 1684.6,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 268895668,
+   "buffers": 105481867,
+   "documents": 2,
+   "nodes": 1099,
+   "listeners": 254
+  },
+  {
+   "at": 1808.1,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 325465636,
+   "buffers": 190404953,
+   "documents": 2,
+   "nodes": 1566,
+   "listeners": 255
+  },
+  {
+   "at": 1933.9,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 283587272,
+   "buffers": 103384389,
+   "documents": 2,
+   "nodes": 1098,
+   "listeners": 254
+  },
+  {
+   "at": 2056.9,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 272268156,
+   "buffers": 102860120,
+   "documents": 2,
+   "nodes": 1104,
+   "listeners": 255
+  },
+  {
+   "at": 2182.2,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 319707320,
+   "buffers": 102860015,
+   "documents": 2,
+   "nodes": 1099,
+   "listeners": 254
+  },
+  {
+   "at": 2308.3,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 283622548,
+   "buffers": 103122262,
+   "documents": 2,
+   "nodes": 1098,
+   "listeners": 259
+  },
+  {
+   "at": 2434.9,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 332266052,
+   "buffers": 141437382,
+   "documents": 2,
+   "nodes": 1107,
+   "listeners": 255
+  },
+  {
+   "at": 2561.6,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 458596564,
+   "buffers": 142486116,
+   "documents": 2,
+   "nodes": 1108,
+   "listeners": 255
+  },
+  {
+   "at": 2683.7,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 292838988,
+   "buffers": 108551301,
+   "documents": 2,
+   "nodes": 1098,
+   "listeners": 261
+  },
+  {
+   "at": 2809.5,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 296465740,
+   "buffers": 140520230,
+   "documents": 2,
+   "nodes": 1098,
+   "listeners": 262
+  },
+  {
+   "at": 2931.3,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 268968088,
+   "buffers": 143796967,
+   "documents": 2,
+   "nodes": 1099,
+   "listeners": 254
+  },
+  {
+   "at": 3056.7,
+   "city": "sg",
+   "stage": "ride",
+   "collected": false,
+   "heap": 280756736,
+   "buffers": 146418409,
+   "documents": 2,
+   "nodes": 1090,
+   "listeners": 258
+  },
+  {
+   "at": 3083.8,
+   "city": "sg",
+   "stage": "parked",
+   "collected": true,
+   "heap": 267367688,
+   "buffers": 102915190,
+   "documents": 2,
+   "nodes": 1217,
+   "listeners": 295
+  },
+  {
+   "at": 3085,
+   "city": "sg",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 268394140,
+   "buffers": 102915232,
+   "documents": 2,
+   "nodes": 1223,
+   "listeners": 295
+  },
+  {
+   "at": 3090.2,
+   "city": "sg",
+   "stage": "selector",
+   "collected": true,
+   "heap": 266973344,
+   "buffers": 102915103,
+   "documents": 2,
+   "nodes": 1213,
+   "listeners": 35
+  },
+  {
+   "at": 3198,
+   "city": "sz",
+   "stage": "parked",
+   "collected": true,
+   "heap": 104738936,
+   "buffers": 90723571,
+   "documents": 2,
+   "nodes": 6172,
+   "listeners": 953
+  },
+  {
+   "at": 3358.9,
+   "city": "sz",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 191464840,
+   "buffers": 104967153,
+   "documents": 2,
+   "nodes": 6173,
+   "listeners": 953
+  },
+  {
+   "at": 3361.6,
+   "city": "sz",
+   "stage": "selector",
+   "collected": true,
+   "heap": 3828688,
+   "buffers": 73699797,
+   "documents": 2,
+   "nodes": 6105,
+   "listeners": 34
+  },
+  {
+   "at": 3476.3,
+   "city": "sg",
+   "stage": "parked",
+   "collected": true,
+   "heap": 266378336,
+   "buffers": 102565394,
+   "documents": 2,
+   "nodes": 1218,
+   "listeners": 295
+  },
+  {
+   "at": 3631.2,
+   "city": "sg",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 275486140,
+   "buffers": 102958522,
+   "documents": 2,
+   "nodes": 1230,
+   "listeners": 295
+  },
+  {
+   "at": 3636.5,
+   "city": "sg",
+   "stage": "selector",
+   "collected": true,
+   "heap": 266322120,
+   "buffers": 102565278,
+   "documents": 2,
+   "nodes": 1214,
+   "listeners": 35
+  },
+  {
+   "at": 3744.3,
+   "city": "sz",
+   "stage": "parked",
+   "collected": true,
+   "heap": 104732148,
+   "buffers": 90724833,
+   "documents": 2,
+   "nodes": 6184,
+   "listeners": 953
+  },
+  {
+   "at": 3905.2,
+   "city": "sz",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 191520504,
+   "buffers": 104967242,
+   "documents": 2,
+   "nodes": 6185,
+   "listeners": 953
+  },
+  {
+   "at": 3907.9,
+   "city": "sz",
+   "stage": "selector",
+   "collected": true,
+   "heap": 3886268,
+   "buffers": 73699803,
+   "documents": 2,
+   "nodes": 6117,
+   "listeners": 34
+  },
+  {
+   "at": 4022.6,
+   "city": "sg",
+   "stage": "parked",
+   "collected": true,
+   "heap": 266650272,
+   "buffers": 102565425,
+   "documents": 2,
+   "nodes": 1230,
+   "listeners": 295
+  },
+  {
+   "at": 4177.4,
+   "city": "sg",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 275021244,
+   "buffers": 130864207,
+   "documents": 2,
+   "nodes": 1237,
+   "listeners": 295
+  },
+  {
+   "at": 4182.9,
+   "city": "sg",
+   "stage": "selector",
+   "collected": true,
+   "heap": 266301500,
+   "buffers": 102565289,
+   "documents": 2,
+   "nodes": 1226,
+   "listeners": 35
+  },
+  {
+   "at": 4290.7,
+   "city": "sz",
+   "stage": "parked",
+   "collected": true,
+   "heap": 104545940,
+   "buffers": 90723520,
+   "documents": 2,
+   "nodes": 6196,
+   "listeners": 956
+  },
+  {
+   "at": 4451.5,
+   "city": "sz",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 191539620,
+   "buffers": 104967152,
+   "documents": 2,
+   "nodes": 6198,
+   "listeners": 953
+  },
+  {
+   "at": 4454.2,
+   "city": "sz",
+   "stage": "selector",
+   "collected": true,
+   "heap": 3861616,
+   "buffers": 73699797,
+   "documents": 2,
+   "nodes": 6129,
+   "listeners": 34
+  },
+  {
+   "at": 4569,
+   "city": "sg",
+   "stage": "parked",
+   "collected": true,
+   "heap": 266742384,
+   "buffers": 102541596,
+   "documents": 2,
+   "nodes": 1242,
+   "listeners": 295
+  },
+  {
+   "at": 4723.7,
+   "city": "sg",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 268596200,
+   "buffers": 103983348,
+   "documents": 2,
+   "nodes": 1254,
+   "listeners": 295
+  },
+  {
+   "at": 4729.3,
+   "city": "sg",
+   "stage": "selector",
+   "collected": true,
+   "heap": 266411328,
+   "buffers": 102541498,
+   "documents": 2,
+   "nodes": 1238,
+   "listeners": 35
+  },
+  {
+   "at": 4837.1,
+   "city": "sz",
+   "stage": "parked",
+   "collected": true,
+   "heap": 104501932,
+   "buffers": 90723520,
+   "documents": 2,
+   "nodes": 6208,
+   "listeners": 956
+  },
+  {
+   "at": 4998,
+   "city": "sz",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 191541496,
+   "buffers": 104967199,
+   "documents": 2,
+   "nodes": 6209,
+   "listeners": 953
+  },
+  {
+   "at": 5000.7,
+   "city": "sz",
+   "stage": "selector",
+   "collected": true,
+   "heap": 3863316,
+   "buffers": 73699797,
+   "documents": 2,
+   "nodes": 6141,
+   "listeners": 34
+  },
+  {
+   "at": 5115.8,
+   "city": "sg",
+   "stage": "parked",
+   "collected": true,
+   "heap": 266770824,
+   "buffers": 102541633,
+   "documents": 2,
+   "nodes": 1254,
+   "listeners": 295
+  },
+  {
+   "at": 5270.3,
+   "city": "sg",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 268025356,
+   "buffers": 130709343,
+   "documents": 2,
+   "nodes": 1260,
+   "listeners": 295
+  },
+  {
+   "at": 5275.7,
+   "city": "sg",
+   "stage": "selector",
+   "collected": true,
+   "heap": 266625532,
+   "buffers": 102541498,
+   "documents": 2,
+   "nodes": 1250,
+   "listeners": 35
+  },
+  {
+   "at": 5383.8,
+   "city": "sz",
+   "stage": "parked",
+   "collected": true,
+   "heap": 104802724,
+   "buffers": 90723694,
+   "documents": 2,
+   "nodes": 6220,
+   "listeners": 953
+  },
+  {
+   "at": 5544.5,
+   "city": "sz",
+   "stage": "before switch",
+   "collected": false,
+   "heap": 191530280,
+   "buffers": 104967242,
+   "documents": 2,
+   "nodes": 6222,
+   "listeners": 953
+  },
+  {
+   "at": 5547.2,
+   "city": "sz",
+   "stage": "selector",
+   "collected": true,
+   "heap": 3883320,
+   "buffers": 73699797,
+   "documents": 2,
+   "nodes": 6153,
+   "listeners": 34
+  }
+ ],
+ "ride": [
+  {
+   "at": 570.3,
+   "index": 0,
+   "stop": "22009",
+   "metres": 0,
+   "done": false
+  },
+  {
+   "at": 577,
+   "index": 1,
+   "stop": "22501",
+   "metres": 5,
+   "done": false
+  },
+  {
+   "at": 790.3,
+   "index": 2,
+   "stop": "22511",
+   "metres": 784,
+   "done": false
+  },
+  {
+   "at": 918.8,
+   "index": 3,
+   "stop": "22521",
+   "metres": 1092,
+   "done": false
+  },
+  {
+   "at": 1040.9,
+   "index": 4,
+   "stop": "22451",
+   "metres": 1359,
+   "done": false
+  },
+  {
+   "at": 1113.1,
+   "index": 5,
+   "stop": "27301",
+   "metres": 1674,
+   "done": false
+  },
+  {
+   "at": 1162,
+   "index": 6,
+   "stop": "27321",
+   "metres": 1956,
+   "done": false
+  },
+  {
+   "at": 1349.6,
+   "index": 7,
+   "stop": "27281",
+   "metres": 2468,
+   "done": false
+  },
+  {
+   "at": 1836.5,
+   "index": 8,
+   "stop": "27291",
+   "metres": 3240,
+   "done": false
+  },
+  {
+   "at": 1874.6,
+   "index": 9,
+   "stop": "27311",
+   "metres": 3522,
+   "done": false
+  },
+  {
+   "at": 1906.6,
+   "index": 10,
+   "stop": "27061",
+   "metres": 3733,
+   "done": false
+  },
+  {
+   "at": 1946,
+   "index": 11,
+   "stop": "27211",
+   "metres": 3991,
+   "done": false
+  },
+  {
+   "at": 1999.7,
+   "index": 12,
+   "stop": "27221",
+   "metres": 4416,
+   "done": false
+  },
+  {
+   "at": 2051.4,
+   "index": 13,
+   "stop": "27231",
+   "metres": 4783,
+   "done": false
+  },
+  {
+   "at": 2117.5,
+   "index": 14,
+   "stop": "27241",
+   "metres": 5270,
+   "done": false
+  },
+  {
+   "at": 2176.7,
+   "index": 15,
+   "stop": "27251",
+   "metres": 5731,
+   "done": false
+  },
+  {
+   "at": 2210.5,
+   "index": 16,
+   "stop": "27261",
+   "metres": 5978,
+   "done": false
+  },
+  {
+   "at": 2275.4,
+   "index": 17,
+   "stop": "27329",
+   "metres": 6439,
+   "done": false
+  },
+  {
+   "at": 2380.2,
+   "index": 18,
+   "stop": "27309",
+   "metres": 7399,
+   "done": false
+  },
+  {
+   "at": 2457.8,
+   "index": 19,
+   "stop": "22459",
+   "metres": 7820,
+   "done": false
+  },
+  {
+   "at": 2585.5,
+   "index": 20,
+   "stop": "22529",
+   "metres": 8140,
+   "done": false
+  },
+  {
+   "at": 2656.1,
+   "index": 21,
+   "stop": "22519",
+   "metres": 8389,
+   "done": false
+  },
+  {
+   "at": 2728.5,
+   "index": 22,
+   "stop": "22509",
+   "metres": 8688,
+   "done": false
+  },
+  {
+   "at": 2854.4,
+   "index": 23,
+   "stop": "22009",
+   "metres": 9049,
+   "done": false
+  },
+  {
+   "at": 3068.4,
+   "index": 23,
+   "stop": "22009",
+   "metres": 9599,
+   "done": true
+  }
+ ],
+ "progress": [
+  {
+   "at": 570.3,
+   "stop": "22009",
+   "metres": 0
+  },
+  {
+   "at": 696.5,
+   "stop": "22501",
+   "metres": 460
+  },
+  {
+   "at": 818.2,
+   "stop": "22511",
+   "metres": 870
+  },
+  {
+   "at": 940.5,
+   "stop": "22521",
+   "metres": 1159
+  },
+  {
+   "at": 1062.7,
+   "stop": "22451",
+   "metres": 1465
+  },
+  {
+   "at": 1189.1,
+   "stop": "27321",
+   "metres": 2040
+  },
+  {
+   "at": 1315.6,
+   "stop": "27321",
+   "metres": 2413
+  },
+  {
+   "at": 1441.1,
+   "stop": "27281",
+   "metres": 2601
+  },
+  {
+   "at": 1562.6,
+   "stop": "27281",
+   "metres": 2619
+  },
+  {
+   "at": 1684.5,
+   "stop": "27281",
+   "metres": 2636
+  },
+  {
+   "at": 1808,
+   "stop": "27281",
+   "metres": 3059
+  },
+  {
+   "at": 1933.8,
+   "stop": "27061",
+   "metres": 3972
+  },
+  {
+   "at": 2056.9,
+   "stop": "27231",
+   "metres": 4818
+  },
+  {
+   "at": 2182.1,
+   "stop": "27251",
+   "metres": 5776
+  },
+  {
+   "at": 2308.1,
+   "stop": "27329",
+   "metres": 6762
+  },
+  {
+   "at": 2434.8,
+   "stop": "27309",
+   "metres": 7692
+  },
+  {
+   "at": 2561.5,
+   "stop": "22459",
+   "metres": 8138
+  },
+  {
+   "at": 2683.6,
+   "stop": "22519",
+   "metres": 8521
+  },
+  {
+   "at": 2809.4,
+   "stop": "22509",
+   "metres": 8897
+  },
+  {
+   "at": 2931.2,
+   "stop": "22009",
+   "metres": 9286
+  },
+  {
+   "at": 3056.7,
+   "stop": "22009",
+   "metres": 9599
+  }
+ ],
+ "errors": [],
+ "complete": true
+}

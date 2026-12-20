@@ -3,6 +3,7 @@
 // See DATA.md for the NTU walking guide and DCA project photographs.
 import {base,arcPath,arcUV,arcXZ} from './sg-arc.js'
 import {cell,db} from './sg-net.js'
+import {levelPlot} from './sg-hills.js'
 import {local,plane,pole,box,face,wall,blob,PI,WHITE,T,S,C} from './geo.js'
 import {surface,LIT} from './render.js'
 import {rect,txt} from './paint.js'
@@ -186,7 +187,10 @@ function path(){
 }
 export function drawArc(o,near,tree){
  const id=cell(o.x,o.z)
- if(id===cell(-15398.5,263.3))local(base[0],0,base[1],base[2],()=>{shell(near);portal(near)})
+ if(id===cell(-15398.5,263.3))local(base[0],0,base[1],base[2],()=>{
+  levelPlot(-15398.5,263.3,()=>shell(near))
+  portal(near)
+ })
  if(near&&id===cell(...arcXZ(-57,-6))){
   local(base[0],0,base[1],base[2],path)
   const row=(n,x,z,dx,dz,w)=>{

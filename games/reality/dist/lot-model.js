@@ -37,12 +37,13 @@ function paint(){
   for(let y of [.24,.49])box(x,y,-3.63,.19,.11,.21,amber)
  }
 }
-export function drawLots(city,cam,car){
+export function drawLots(city,cam,car,placement){
  for(const lot of lots[city]){
   if((cam[0]-lot.x)**2+(cam[2]-lot.z)**2>310**2)continue
   if(!mesh)mesh=model(paint)
   const y=city==='sg'?.06:.016
-  draw(mesh,lot.x,y,lot.z,lot.h)
+  const place=placement?placement(lot.x,y,lot.z):draw
+  place(mesh,lot.x,y,lot.z,lot.h)
   if(!car?.parkingAim?.startsWith(lot.id+'-'))continue
   if(!highlight)highlight=model(()=>{
    for(const k of [-1,1]){
@@ -51,6 +52,6 @@ export function drawLots(city,cam,car){
    }
   })
   const offset=(Number(car.parkingAim.at(-1))-2)*W
-  draw(highlight,lot.x+lot.c*offset,y,lot.z+lot.s*offset,lot.h)
+  place(highlight,lot.x+lot.c*offset,y,lot.z+lot.s*offset,lot.h)
  }
 }

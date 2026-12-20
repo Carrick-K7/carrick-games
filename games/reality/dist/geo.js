@@ -23,6 +23,9 @@ export function model(f,adjust){
  const prior=batch;batch=new Map();f();if(adjust)adjust(batch);
  let o=bake(batch);batch=prior;return o
 }
+// An adjustment can operate on one layer of a model without a second mesh.
+export const meshOffsets=()=>new Map(Array.from(batch,([id,vertices])=>[id,vertices.length]))
+export const adjustGeometry=fn=>fn(batch)
 export function finalize(){
  for(let g of chunks.values()){g.mesh=bake(g.batch);ready.push(g)}
  chunks.clear();return ready

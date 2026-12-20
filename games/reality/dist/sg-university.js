@@ -9,6 +9,7 @@
 import {PI,T,S,C,WHITE,box,local,pole,face,plane,wall,blob} from './geo.js'
 import {surface,LIT,materials} from './render.js'
 import {db,cell,nearRoad,inBlock} from './sg-net.js'
+import {levelPlot} from './sg-hills.js'
 
 // Match the *centroids* only, including the overlap at the library. Keep
 // unrelated neighbouring buildings and all the existing street geometry.
@@ -56,12 +57,12 @@ function glazing(timber,night){
   fill(g,timber?'#daaf80':'#f7f4e9',0,110,256,4)
  },night?2:8)
 }
-function lettering(nus){
+function lettering(){
  return surface(128,128,g=>{
   fill(g,'#eef1eb',0,0,128,128);fill(g,navy,0,0,128,29)
-  type(g,nus?'NUS':'NTU',64,16,23,110)
-  fill(g,nus?orange:'#c82539',0,28,128,5)
-  type(g,nus?'95':'179',64,81,64,116,navy)
+  type(g,'NUS',64,16,23,110)
+  fill(g,orange,0,28,128,5)
+  type(g,'95',64,81,64,116,navy)
  },2)
 }
 function entrance(letter){
@@ -106,7 +107,7 @@ export function prepareUniversity(){
  tex.gaia=plaque('GAIA','#644932','#fff2d9','NANYANG BUSINESS SCHOOL',2)
  tex.chc=plaque('华  裔  馆','#682e24','#ffe297','CHINESE HERITAGE CENTRE')
  tex.A=entrance('A');tex.B=entrance('B')
- tex.nus=lettering(true);tex.ntu=lettering(false)
+ tex.nus=lettering()
  tex.pioneer=surface(512,256,g=>{
   fill(g,'#eef0ec',0,0,512,256);fill(g,'#bd1a42',0,204,512,52)
   type(g,'NANYANG',256,53,50,450,navy)
@@ -417,11 +418,7 @@ function wave(near){
 const bays={
  16191:[-5523.7,5954.87,-3.367],16181:[-5281.8,5908,-3.907],
  16171:[-5078.8,5649.36,-4.192],18301:[-4348.1,5817.4,-3.163],
- 18311:[-4674.2,5810.9,3.486],
- 27291:[-14859.6,252.1,-1.468],27061:[-15149.9,16.6,-3.668],
- 27211:[-15525,228.9,-3.649],27221:[-15742.6,417.8,1.417],
- 27231:[-15663.2,875.7,1.492],27251:[-15173.65,978.1,-.706],
- 27261:[-14811.44,686.3,-.546]
+ 18311:[-4674.2,5810.9,3.486]
 }
 export function universityStop(id){return !!bays[id]}
 function bay(id){
@@ -448,11 +445,10 @@ function bay(id){
 function boarding(o){
  for(const [x,z,,,id] of o.t){
   const nus=x>-5750&&x<-3900&&z>5500&&z<6200
-  const ntu=x>-15800&&x<-14550&&z>-50&&z<1150
-  if(id==='27211'||!(nus||ntu)||!db.stopServices.get(id)?.has(nus?'95':'179'))continue
+  if(!nus||!db.stopServices.get(id)?.has('95'))continue
   if(universityStop(id)){
    const [u,v,h]=bays[id]
-   local(u,0,v,h,()=>{bay(id);fittings(nus)})
+   local(u,0,v,h,()=>{bay(id);fittings()})
    continue
   }
   const q=nearRoad(x,z,1,true)
@@ -460,17 +456,18 @@ function boarding(o){
   const sign=(x-q.x)*q.v-(z-q.z)*q.u>0?1:-1,r=sign*(q.w[1]*.05+1.74)
   const u=q.x+q.v*r,v=q.z-q.u*r,h=q.h-sign*PI/2
   if(inBlock(u,v))continue
-  local(u,0,v,h,()=>fittings(nus))
+  local(u,0,v,h,fittings)
  }
 }
-function fittings(nus){
-   const color=nus?0xef7325:0xbb2340
+function fittings(){
+   const color=0xef7325
    box(0,3.22,1.432,9.95,.12,.074,color)
    box(-4.24,2.19,.02,.112,1.1,1.073,0x405863)
    box(-4.24,1.54,.61,.087,3.08,.09,0x405863)
-   box(-4.24,2.38,.72,1.05,1.06,.12,0x102c58)
-   wall(-4.24,2.38,.797,1,1,0,WHITE,nus?tex.nus:tex.ntu)
-   for(const s of [1,-1])wall(-4.24+s*.065,2.19,.02,1.02,1.02,-s*PI/2,WHITE,nus?tex.nus:tex.ntu)
+   box(-4.24,2.19,.02,.124,1.055,1.052,0x102c58)
+   // The route number faces approaching traffic. Leave the narrow edge
+   // facing the carriageway solid to avoid two adjacent copies in the cab.
+   for(const s of [1,-1])wall(-4.24+s*.065,2.19,.02,1.02,1.02,-s*PI/2,WHITE,tex.nus)
    for(let i=0;i<5;i++)box(1.28,2.54-i*.17,-.91,5.34,.073,.13,steel)
    for(let i=-5;i<=5;i++)box(i*.81,.23,.93,.74,.035,.33,0xe4b438)
 }
@@ -483,8 +480,8 @@ const sites=[
 ]
 export function universityTile(o,near){
  const tile=cell(o.x,o.z)
- for(const [x,z,h,build] of sites)if(cell(x,z)===tile)local(x,0,z,h,()=>build(near))
- if(tile===cell(-15209,884.9))gaia(near)
+ for(const [x,z,h,build] of sites)if(cell(x,z)===tile)levelPlot(x,z,()=>local(x,0,z,h,()=>build(near)))
+ if(tile===cell(-15209,884.9))levelPlot(-15209,884.9,()=>gaia(near))
  if(near)boarding(o)
 }
 

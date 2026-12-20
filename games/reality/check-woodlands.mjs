@@ -8,7 +8,7 @@ import {aprons} from './dist/sg-aprons.js'
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {busPose}=await import('./dist/sg-service.js')
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'))
+const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'),load('volumes'))
 db.links=load('links')
 let peak=0,off=0,count=0,stats=0,out=0,berths=0,sections=0,drift=0
 const errors=new Set()
@@ -16,6 +16,11 @@ const services=new Set()
 for(const line of db.lines){
  const b=busTrip(line)
  for(const stop of b.list){
+  if(stop.stand){
+   assert(!['46009','46008'].includes(stop.id))
+   assert(Math.abs(busPose(b,stop.d).elev-.072)<.15)
+   continue
+  }
   if(distTo(stop,stop.bay)>42){
    stats++
    if(stop.berth&&stop.id!=='22009')out++

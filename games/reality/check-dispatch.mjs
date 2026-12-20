@@ -9,7 +9,7 @@ import {indexData,busTrip,tiles,nearRoad} from './dist/sg-net.js'
 globalThis.document={getElementById(){},createElement:()=>createCanvas(1,1)}
 const {busTick,busPose}=await import('./dist/sg-service.js')
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'))
+const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'),load('volumes'))
 db.links=load('links')
 const sat=Date.UTC(2026,11,19),mon=sat+2*dayMS
 const dates=[Date.UTC(2026,11,25),Date.UTC(2027,1,8),Date.UTC(2027,9,28)]

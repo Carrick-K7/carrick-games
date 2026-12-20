@@ -1,0 +1,16 @@
+{
+ "summary": {
+  "crossingsRun": 1383,
+  "directions": 6331,
+  "frames": 112916,
+  "limited": 5,
+  "lowest": 2.721,
+  "peak": 0.0030463468070611732,
+  "strips": 16505,
+  "triangles": 1147743,
+  "checks": 5114443,
+  "underpasses": 443418,
+  "failures": 0
+ },
+ "issues": {}
+}

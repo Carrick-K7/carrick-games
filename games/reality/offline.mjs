@@ -33,9 +33,11 @@ for(const [id,name] of links){
  extras.push('document.getElementById('+JSON.stringify(id)+').addEventListener("click",function(){this.href=URL.createObjectURL(new Blob(['+JSON.stringify(src(name))+'],{type:"text/html;charset=utf-8"}))},{once:true})')
 }
 const safe=code=>code.replace(/<\/script/gi,'<\\/script')
+const embedRecovery=doc=>doc.replace('<script src="./recovery.js"></script>',()=>'<script>'+safe(src('recovery.js'))+'</script>')
+html=embedRecovery(html)
 html=html.replace('<script type="module" src="./game.js"></script>',()=>'<script type="module">\n'+safe(js)+'\n'+safe(extras.join('\n'))+'\n</script>')
 assert(!/<(?:link|script|img)[^>]+(?:src|href)="\.\//.test(html))
-assert.equal((html.match(/<\/script>/g)||[]).length,2)
+assert.equal((html.match(/<\/script>/g)||[]).length,3)
 assert(html.includes('data:application/wasm;base64,'))
 assert(html.includes('<title>Carrick Reality</title>'))
 assert(!/["']\.\/(?:[^'"]+\.(?:js|wasm|css|webp|html))["']/.test(html))
@@ -46,17 +48,17 @@ const sg=await build({
 const code=sg.outputFiles[0].text.replaceAll('./render.wasm',data('render.wasm','application/wasm'))
 new Script(code)
 const pack={}
-for(let k of ['roads','blocks','land','transit','places','links','streets']){
+for(let k of ['roads','blocks','land','transit','places','links','streets','areas','volumes']){
  const b=readFileSync(new URL('sg/'+k+'.bin',root))
  assert(JSON.parse(gunzipSync(b)))
  pack[k]=b.toString('base64')
 }
 const sgStyle=src('singapore.css').replace('./sg-cover.webp',data('sg-cover.webp','image/webp'))
-let singapore=src('singapore.html')
+let singapore=embedRecovery(src('singapore.html'))
  .replace('<link rel="stylesheet" href="./singapore.css">',()=>'<style>'+sgStyle+'</style>')
  .replace('<script type="module" src="./singapore.js"></script>',()=>'<script>window.sgPacked='+JSON.stringify(pack)+'</script><script type="module">'+safe(code)+'</script>')
 for(let k of Object.keys(pack))singapore=singapore.replace('href="./sg/'+k+'.bin" download','href="data:application/octet-stream;base64,'+pack[k]+'" download="'+k+'.bin"')
-for(const file of ['sg-priority.js','sg-passages.js','sg-stations.js','sg-aprons.js','sg-wood-data.js','sg-boon.js','sg-kerbs.js']){
+for(const file of ['sg-priority.js','sg-passages.js','sg-stations.js','sg-aprons.js','sg-wood-data.js','sg-boon.js','sg-kerbs.js','sg-walk-data.js','sg-nodes.js','sg-deck-data.js','sg-tunnel-data.js']){
  const token='href="./'+file+'" download'
  assert(singapore.includes(token))
  singapore=singapore.replace(token,()=>'href="'+data(file,'application/octet-stream')+'" download="'+file+'"')
@@ -76,9 +78,10 @@ const chunks=[html,singapore].map(x=>{
 })
 const wrap=`
 const cities=${JSON.stringify(chunks)}
-let frame
+let frame,currentCity,currentSearch
 window.launchOffline=async(i,search)=>{
  if(window.inGame)return
+ currentCity=i;currentSearch=search
  window.inGame=true
  document.querySelector('.start span').textContent='正在加载…'
  try{
@@ -102,18 +105,29 @@ window.launchOffline=async(i,search)=>{
  }
 }
 window.addEventListener('message',e=>{
- if(!frame||e.source!==frame.contentWindow||e.data!=='carrick-home')return
+ if(!frame||e.source!==frame.contentWindow)return
+ const retry=e.data?.action==='carrick-retry'
+ if(!retry&&e.data!=='carrick-home')return
  frame.remove();frame=null;window.inGame=false
+ if(retry){
+  const search=new URLSearchParams(e.data.ready?'':currentSearch)
+  if(e.data.cpu)search.set('cpu','1')
+  else search.delete('cpu')
+  window.launchOffline(currentCity,search.toString())
+  return
+ }
  document.querySelector('main').inert=false
  select(city)
 })
 `
 new Script(wrap)
 let main=src('index.html')
+ .replace(/<a href="\/" title="返回 Carrick Games"[\s\S]*?<\/a>/,'')
  .replaceAll('./bantian.webp',data('bantian.webp','image/webp'))
  .replaceAll('./sg-cover.webp',data('sg-cover.webp','image/webp'))
  .replace('<script>',()=>'<script>'+safe(wrap)+'\n')
 for(const m of main.matchAll(/<script>([\s\S]*?)<\/script>/gi))new Script(m[1])
 assert(main.includes('window.launchOffline')&&main.includes('iframe'))
+assert(!main.includes('href="/"'))
 writeFileSync(out,main)
 console.log(pkg.version,Buffer.byteLength(main),'bytes, both playable maps, WebAssembly, all map data and artwork embedded')

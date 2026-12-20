@@ -1,5 +1,11 @@
 import {createCanvas,ImageData,GlobalFonts} from '@napi-rs/canvas'
 import fs from 'node:fs'
+// The masked tour uses the exact production geometry and textures, with
+// lettering suppressed before the canvas atlases are rasterised.
+if(process.env.HIDE_NAMES==='1'){
+ const context=Object.getPrototypeOf(createCanvas(1,1).getContext('2d'))
+ context.fillText=context.strokeText=()=>{}
+}
 GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc','Noto Sans CJK SC')
 GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc','Microsoft YaHei')
 let dom=new Map()
@@ -18,13 +24,19 @@ const {staticWorld}=await import('./dist/render.js')
 const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true})
 await init()
 console.time('index')
-const db=indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'))
+const db=indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'),load('volumes'))
 db.links=load('links')
 console.timeEnd('index')
 const W=Number(process.env.WIDTH)||870,H=Math.round(W*9/16)
 resize(W,H);sky.width=W;sky.height=H
 const buffer=createCanvas(W,H),g=buffer.getContext('2d')
-prepareSGFleet();createWorld();upload(new Uint8Array(4096**2))
+const {districtLight}=await import('./dist/sg-sun.js')
+prepareSGFleet();createWorld();upload(districtLight())
+if(process.env.FILM){
+ const {record}=await import('./qa/film.mjs')
+ record(process.env.FILM,dir,buffer)
+ process.exit(0)
+}
 const poses=process.env.RECORD?JSON.parse(fs.readFileSync(process.env.RECORD)).cameras:JSON.parse(process.env.CAMS||'{}')
 const option=process.argv.slice(3)
 for(let t of process.env.RECORD?[]:marks){
@@ -39,12 +51,12 @@ for(let t of process.env.RECORD?[]:marks){
 }
 const {busPose}=await import('./dist/sg-service.js')
 const {vehicle}=await import('./dist/sg-dispatch.js')
-for(const [name,[id,dir,station,shift=0,view='street',mode=0]] of Object.entries(JSON.parse(process.env.RUNS||'{}'))){
+for(const [name,[id,dir,station,shift=0,view='street',mode=0,pan=0,tilt=0]] of Object.entries(JSON.parse(process.env.RUNS||'{}'))){
  const b=busTrip(db.lines.find(l=>l[0]===id&&l[1]===dir))
  const row=b.list.at(station),p=busPose(b,row.d+shift)
  const pose={...p,...vehicle(id),spec:'bus',route:id,dest:b.list.at(-1).name,door:shift===0?1:0,travel:row.d+shift,v:0,clock:'14:27'}
  const {h,x,z,elev}=pose
- const cam=view==='cab'?[...sgEye(pose,0,0,1,mode,W/H),.5]:[x-Math.sin(h)*13,elev+4.7,z+Math.cos(h)*13,h,.19,mode,1.02,.5]
+ const cam=view==='cab'?[...sgEye(pose,pan,tilt,1,mode,W/H),.5]:[x-Math.sin(h)*13,elev+4.7,z+Math.cos(h)*13,h,.19,mode,1.02,.5]
  poses[name]=[...cam,pose,view==='cab'?'bus':null]
 }
 for(const [name,cam] of Object.entries(poses)){
@@ -53,7 +65,7 @@ for(const [name,cam] of Object.entries(poses)){
  const [q,cab]=cam.slice(8);const c=q?.spec?q:q?{...q,spec:cab==='bus'?'bus':'taxi',steer:.11,v:0,travel:0,door:0,clock:'12:46',elev:q.elev+.065}:null
  console.time(name)
  startFrame(cam.slice(0,8));staticWorld(cam.slice(0,8),()=>drawWorld(cam,W/H,false,c))
- if(c){if(c.elev>-.13)trafficAt(c,6,cam[5]===2);drawSGVehicle(c,!!cab)}
+ if(c){trafficAt(c,6,cam[5]===2);drawSGVehicle(c,!!cab)}
  finish()
  g.drawImage(sky,0,0);g.drawImage(view,0,0)
  if(process.env.WEBP)fs.writeFileSync(dir+'/'+name+'.webp',buffer.toBuffer('image/webp',74))
