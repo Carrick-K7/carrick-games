@@ -64,6 +64,38 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
 button:active:not(:disabled) { transition-duration: 60ms; }
 [hidden] { display: none !important; }
 
+/* The initial HTML centers the title even before this sheet is available.
+   mountGame replaces this entire status when it mounts the real canvas. */
+.game-opening {
+  justify-items: center;
+  font: 700 clamp(27px, 5vw, 40px)/1.4 var(--font-ui);
+  letter-spacing: -.045em;
+  text-align: center;
+}
+.game-opening strong { font-weight: inherit; }
+.game-opening::before {
+  content: "";
+  width: 60px;
+  height: 34px;
+  background: currentColor;
+  mask: url("./logo.svg") center / 60px 60px no-repeat;
+  margin-bottom: 20px;
+}
+.game-opening::after {
+  content: "";
+  width: 126px;
+  height: 2px;
+  margin-top: 28px;
+  background: linear-gradient(currentColor 0 0) 0 0 / 40% 100% no-repeat #062e3030;
+  animation: opening-slide 1.35s ease-in-out infinite alternate;
+}
+@keyframes opening-slide { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .game-opening::after { animation: none; background-size: 100% 100%; }
+}
+/* The portal transfer already supplies its own live status. */
+#cg-launch ~ body .game-opening { visibility: hidden; }
+
 /* The canvas stays in one edge-to-edge viewport. Overlays never reserve space. */
 .game-app {
   --safe-top: env(safe-area-inset-top, 0px);
