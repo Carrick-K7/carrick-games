@@ -3,14 +3,13 @@ import { guides } from './guides';
 import './detail.css';
 
 type Language = 'zh' | 'en';
-const number = (value: number) => String(value).padStart(2, '0');
 type GameId = (typeof library)[number][0];
-
-// Galleries with separate thumbnails fetch the full screenshot only on selection.
-const hdGalleries: Partial<Record<GameId, { seconds: number; poster?: string }>> = {
-  fps: { seconds: 48 },
-  poker: { seconds: 36, poster: 'poster.webp' },
+const mediaOptions: Partial<Record<GameId, { seconds: number; thumbnails: boolean; poster?: string }>> = {
+  fps: { seconds: 48, thumbnails: true },
+  utopia: { seconds: 40, thumbnails: true },
+  poker: { seconds: 36, thumbnails: true, poster: 'poster.webp' },
 };
+const number = (value: number) => String(value).padStart(2, '0');
 
 export function detail(index: number, statusText: (id: string) => Promise<string>) {
   const [id, name, copy] = library[index];
@@ -94,9 +93,8 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
   const next = viewer.querySelector<HTMLButtonElement>('.next')!;
   const base = import.meta.env.BASE_URL;
   const dir = base + 'media/' + id + '/';
-  const hd = hdGalleries[id];
-  const art = hd?.poster ? dir + hd.poster : base + 'scenes/' + id + '.webp';
-  const seconds = hd?.seconds ?? 12;
+  const { seconds, thumbnails, poster: posterFile } = mediaOptions[id] ?? { seconds: 12, thumbnails: false };
+  const art = posterFile ? dir + posterFile : base + 'scenes/' + id + '.webp';
   const duration = poster.querySelector('time')!;
   duration.dateTime = 'PT' + seconds + 'S';
   duration.textContent = '0:' + number(seconds);
@@ -105,7 +103,8 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
     const button = document.createElement('button');
     const image = new Image();
     image.alt = '';
-    image.src = hd && n > 0 ? dir + n + '-thumb.webp' : src;
+    // Request high-resolution screenshots only when selected.
+    image.src = thumbnails && n > 0 ? dir + n + '-thumb.webp' : src;
     image.onerror = () => {
       image.hidden = true;
     };

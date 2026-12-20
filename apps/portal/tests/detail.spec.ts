@@ -1,17 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { library } from '../src/library';
 
+const hdMedia: Partial<Record<(typeof library)[number][0], { video: number[]; photo: number[] }>> = {
+  fps: { video: [1280, 720, 48], photo: [2560, 1440] },
+  utopia: { video: [1920, 1080, 40], photo: [3840, 2160] },
+  poker: { video: [1920, 1080, 36], photo: [3840, 2160] },
+};
+
 for (const [id, name] of library) {
   test('details, trailer and screenshots for ' + name, async ({ page }) => {
-    const hd = id === 'fps' || id === 'poker';
-    const seconds = id === 'poker' ? 36 : id === 'fps' ? 48 : 12;
-    const size = id === 'poker' ? [1920, 1080] : id === 'fps' ? [1280, 720] : [1024, 576];
+    const hd = hdMedia[id];
     const movies: string[] = [];
     const fullSize: string[] = [];
     await page.route('**/*/current.json', (route) => route.abort());
     page.on('request', (r) => {
       if (r.resourceType() === 'media') movies.push(r.url());
-      if (/\/media\/(?:fps|poker)\/[1-4]\.webp$/.test(r.url())) fullSize.push(r.url());
+      if (/\/media\/(fps|utopia|poker)\/[1-4]\.webp$/.test(r.url())) fullSize.push(r.url());
     });
     await page.goto('/');
     await page.locator('#shelf [data-id="' + id + '"]').click();
@@ -35,8 +39,10 @@ for (const [id, name] of library) {
     if (id === 'poker') {
       const poster = page.locator('.poster img');
       await expect(poster).toHaveAttribute('src', /\/media\/poker\/poster\.webp$/);
-      expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual(size);
+      expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1920, 1080]);
     }
+    const expectedVideo = hd?.video ?? [1024, 576, 12];
+    const seconds = expectedVideo[2];
     await expect(page.locator('.legend time')).toHaveText('0:' + seconds);
     await expect(page.locator('.legend time')).toHaveAttribute('datetime', 'PT' + seconds + 'S');
     expect(movies).toEqual([]);
@@ -44,9 +50,9 @@ for (const [id, name] of library) {
     await page.getByRole('button', { name: '播放 · 实机预告片' }).click();
     await expect(video).toBeVisible();
     await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
-    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual([...size, seconds]);
+    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual(expectedVideo);
     if (hd) {
-      await video.evaluate((v, time) => { v.currentTime = time; }, seconds - 6);
+      await video.evaluate((v, target) => { v.currentTime = target; }, seconds - 6);
       await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(seconds - 6);
     }
     expect(movies[0]).toContain('/media/' + id + '/trailer.mp4');
@@ -54,6 +60,10 @@ for (const [id, name] of library) {
     await thumbnails.nth(1).click();
     await expect(video).toBeHidden();
     expect(await video.evaluate((v) => v.paused)).toBe(true);
+    if (hd) {
+      await page.locator('.poster img').evaluate((img: HTMLImageElement) => img.decode());
+      expect(fullSize.map((url) => new URL(url).pathname.split('/media/').pop())).toEqual([id + '/1.webp']);
+    }
     await thumbnails.nth(1).press('ArrowRight');
     await expect(thumbnails.nth(2)).toHaveAttribute('aria-pressed', 'true');
     await page.locator('.poster').click();
@@ -71,7 +81,7 @@ for (const [id, name] of library) {
         expect(await photo.evaluate(async (img) => {
           await img.decode();
           return [img.naturalWidth, img.naturalHeight];
-        })).toEqual(id === 'poker' ? [3840, 2160] : [2560, 1440]);
+        })).toEqual(hd.photo);
         await page.keyboard.press('ArrowRight');
       }
     }
