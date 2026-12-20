@@ -74,7 +74,7 @@ export function expand(boxes,put){
   for(const x of [6,26]){
    screen(x,-151+17*s);bar(x,-151+23*s,5)
   }
-  bar(15+18*s,-151,1,5)
+  bar(15+18*s,-151+s*6,1,5)
   for(const z of [-150,-136,-182])load(s>0?(z===-136?64:68):-50,z,s>0?1:5,true)
   load(89*s,-166,2,true,2)
   add(87*s,-184,21,12,9.8,3)

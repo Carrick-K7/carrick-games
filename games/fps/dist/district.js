@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.13.1'
-import {frontage} from './gallery.js?v=2.13.1'
-import {halls} from './layout.js?v=2.13.1'
+import {Pack,texture,PI} from './geo.js?v=2.14.0'
+import {frontage,doorHead} from './gallery.js?v=2.14.0'
+import {halls} from './layout.js?v=2.14.0'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -86,8 +86,13 @@ function shed(g,a){
     g.box(u,5.07,F-.36*s,width,.15,.18,ink)
    }
   })
-  g.box(0,5.29,F+s*.37,gap+2,.18,1.42,ink)
-  g.box(0,5.13,F+s*.83,3,.075,.25,id===1?0xb3ffff:0xffd69b,'light')
+  const head=doorHead(a,false),sideHead=doorHead(a,true)
+  if(head<4.6){
+   g.box(0,(head+4.6)/2,F,gap,4.6-head,.45,beam,'plate')
+   g.box(0,head+.15,F,gap+.6,.3,.58,coat)
+  }
+  g.box(0,head+.09,F+s*.37,gap+1,.18,1.42,ink)
+  g.box(0,head-.04,F+s*.83,3,.075,.25,id===1?0xb3ffff:0xffd69b,'light')
   g.add('plane',0,6.42,F+s*.28,7.66,1.77,1,white,'tag'+id,0,s<0?PI:0)
   for(const k of [-1,1]){
    let l=(w-gap)*.5-Math.min(3,(w-gap)*.5-1.12)
@@ -106,7 +111,9 @@ function shed(g,a){
   }
   g.box(s*W,(h+3.95)*.5,0,.42,h-3.95,d,0x99a4a6,'hangar',0,0,0,2,1)
   g.box(s*W,4.1,0,.74,.39,d,coat)
-  g.box(s*W,3.91,0,.72,.11,2.36,0xffe2ae,'light')
+  if(sideHead<3.95)g.box(s*W,(sideHead+3.95)/2,0,.47,3.95-sideHead,5,beam,'plate')
+  g.box(s*W,sideHead+.07,0,.72,.14,5.42,ink)
+  g.box(s*W,sideHead-.04,0,.72,.08,2.36,0xffe2ae,'light')
   // Clerestories, deep mullions and mechanical roof trim.
   for(let i=-D+1.5;i<D-.42;i+=2.6){
    for(const k of [-1,1])g.box(s*W+.228*k,h-1.47,i,.06,1.44,2.42,(Math.floor(i*2)+id)%4===0?0xa39273:glass)

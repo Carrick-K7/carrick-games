@@ -202,7 +202,7 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
         if (scoped) this.chooseKit(2);
         this.bot = () => {};
       }
-      if (this.ready && this.p.dead > 0) return;
+      if (this.ready && this.p.dead > 0 && !document.querySelector('#deployment.held')) return;
       update.apply(this, args);
       if (scoped && this.p.hp > 0 && this.p.deaths) {
         this.slot = 1;
@@ -230,7 +230,11 @@ for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${sco
   await expect(page.locator('#deployStage')).toHaveCount(0);
   await panel.locator('[data-edit]').click();
   await expect(panel.locator('.deployLoadout')).toBeVisible();
-  await expect(panel.locator('.deployTime')).toContainText('对局已暂停');
+  await expect(panel.locator('.deployTime')).toContainText('战斗进行中');
+  const timer = panel.locator('.deployTime b');
+  const initialTime = await timer.textContent();
+  await expect(timer).not.toHaveText(initialTime!, { timeout: 8000 });
+  await expect(panel.locator('.deployLoadout')).toBeVisible();
   await expect(page.locator('#deployStage')).toBeVisible();
   await page.keyboard.press('Digit3');
   await expect(panel.locator('.deployName')).toContainText('爪子刀');

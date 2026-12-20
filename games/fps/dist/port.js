@@ -1,20 +1,20 @@
-import {onFullSize} from './preparation.js?v=2.13.1'
-import {galleryArt} from './gallery-art.js?v=2.13.1'
-import {roofArt} from './roof-art.js?v=2.13.1'
-import {roofAt} from './roofs.js?v=2.13.1'
-import {galleries,landingAt,upperLevel} from './gallery.js?v=2.13.1'
-import {control} from './control.js?v=2.13.1'
-import {viaducts} from './viaduct.js?v=2.13.1'
-import {spanAt} from './elevation.js?v=2.13.1'
-import {coast} from './harbour.js?v=2.13.1'
-import {quays} from './quays.js?v=2.13.1'
-import {district,screenPanel,hoist} from './district.js?v=2.13.1'
-import {halls,roomAt,deckAt} from './layout.js?v=2.13.1'
-import {marker} from './fabric.js?v=2.13.1'
-import {rover} from './models.js?v=2.13.1';
+import {onFullSize} from './preparation.js?v=2.14.0'
+import {galleryArt} from './gallery-art.js?v=2.14.0'
+import {roofArt} from './roof-art.js?v=2.14.0'
+import {roofAt} from './roofs.js?v=2.14.0'
+import {galleries,landingAt,upperLevel} from './gallery.js?v=2.14.0'
+import {control} from './control.js?v=2.14.0'
+import {viaducts} from './viaduct.js?v=2.14.0'
+import {spanAt} from './elevation.js?v=2.14.0'
+import {coast} from './harbour.js?v=2.14.0'
+import {quays} from './quays.js?v=2.14.0'
+import {district,screenPanel,hoist} from './district.js?v=2.14.0'
+import {halls,roomAt,deckAt} from './layout.js?v=2.14.0'
+import {marker} from './fabric.js?v=2.14.0'
+import {rover} from './models.js?v=2.14.0';
 import * as T from './vendor/three.module.js';
-import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.13.1';
-import {zones,rand} from './world.js?v=2.13.1';
+import {Pack,V,PI,lighter as lit,texture,texImage} from './geo.js?v=2.14.0';
+import {zones,rand} from './world.js?v=2.14.0';
 
 const steel=0x434b4a,dark=0x1e292b,yellow=0xe69836,rust=0xc14e2a,light=0xffdb8f;
 // Faded marine paint. Reserve the stronger cyan and vermilion for combatants.
@@ -110,11 +110,13 @@ function depot(g,b){
   g.add('plane',0,h*.5,front,w,h,1,0xe5e6e3,'hangar',0,s>0?0:PI)
   g.add('plane',0,1.95,front+.066*s,w*.49,3.89,1,0xffffff,'shutter',0,s>0?0:PI)
   g.box(0,1.92,front+.019*s,w*.49,3.81,.065,steel)
-  g.box(0,4,front+.24*s,w*.5,.16,.66,yellow);
+  g.box(0,4,front+.14*s,w*.5,.16,.36,steel);
+  // A striped locking bar distinguishes closed shutters from open passages.
+  g.box(0,1.23,front+.16*s,w*.54,.31,.14,dark)
+  for(let j=-3;j<=3;j++)g.box(j*w*.069,1.23,front+.24*s,w*.039,.19,.03,yellow)
   for(const k of [-1,1]){
    g.box((w/2-.13)*k,h/2,front,.3,h,.32,steel);
    g.box(w*.293*k,1.7,front,.24,3.4,.24,steel);
-   g.box(w*.293*k,3.5,front,.25,.1,.25,light,'light')
   }
   g.add('plane',w*.37*s,2.92,front+.25*s,2.5,.82,1,0xffffff,'depot'+c,0,s>0?0:PI);
   g.add('plane',s*(w/2+.04),h/2,0,d,h,1,0xd4dada,'hangar',0,s*PI/2)

@@ -1,14 +1,36 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.13.1'
-import {zones,free,clear,move} from '../dist/world.js?v=2.13.1'
-import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.13.1'
-import {finish} from '../dist/finish.js?v=2.13.1'
+import {Round} from '../dist/sim.js?v=2.14.0'
+import {zones,free,clear,move} from '../dist/world.js?v=2.14.0'
+import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.14.0'
+import {finish} from '../dist/finish.js?v=2.14.0'
 import * as T from '../dist/vendor/three.module.js'
 let seed=6279
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const dt=1/60
 const step=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(dt,k)}
 const solo=(cfg={},fn)=>{const r=new Round(cfg,fn);r.units=[r.p];return r}
+{
+ const {boxes}=solo()
+ // Walk three lanes both ways at all 16 entrances, from the street into
+ // the room. A doorway can be clear at its threshold and still face a wall.
+ for(const a of halls)for(const side of [false,true])for(const s of [-1,1]){
+  const dx=side?s:0,dz=side?0:s
+  const door=(d,u=0)=>({x:a.x+dx*(a.w/2+d)+(side?0:u),y:0,z:a.z+dz*(a.d/2+d)+(side?u:0)})
+  for(const u of [-1,0,1]){
+   const out=door(5,u),inside=door(-3,u),p={...out}
+   assert(clear(boxes,out,inside),a.sign+' doorway sightline')
+   for(const dir of [-1,1]){
+    for(let j=0;j<64;j++)move(boxes,p,dir*dx/8,dir*dz/8)
+    assert.deepEqual(p,dir<0?inside:out,a.sign+' approach')
+   }
+  }
+  if(a.id<3&&side===(a.id===2)){
+   const out=door(1),inside=door(-1)
+   assert(clear(boxes,out,inside,3.2,3.2))
+   for(const h of [3.42,3.86])assert(!clear(boxes,out,inside,h,h),a.sign+' exposed slab edge')
+  }
+ }
+}
 {
  const r=solo(),grid=r.nav
  assert.deepEqual(halls.map(h=>roomAt(h.x,h.z)),[0,1,2,3])

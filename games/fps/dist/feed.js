@@ -1,8 +1,8 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.module.js'
-import {collect} from './collection.js?v=2.13.1'
-import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.13.1'
+import {collect} from './collection.js?v=2.14.0'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.14.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 const hinge=new T.Vector3()

@@ -31,7 +31,7 @@
 .deployChoices [aria-pressed=true]{color:var(--gold);background:#e8b85a12;box-shadow:inset 0 -2px #d4af6b}
 #deployment.held{align-items:center;overflow:auto;padding:max(3vh,env(safe-area-inset-top)) 5vw;background:linear-gradient(180deg,#06121ad9,#0b1b2799 42%,#081621b3 70%,#05101ae6);backdrop-filter:blur(2px)}
 .held .deployInner{width:min(1420px,100%);background:none;box-shadow:none;border:0;padding:0;margin:auto}
-.held .deployTime span:before{content:"";display:inline-block;border-inline:3px solid var(--gold);width:.2em;height:.8em;margin-right:.75em}
+.held .deployTime span:before{content:"";display:inline-block;border-radius:50%;background:var(--gold);width:.5em;height:.5em;margin-right:.65em;vertical-align:.12em}
 .held .deployTime b{color:#aec0ca;font:500 1em var(--cn);letter-spacing:.12em}
 .held .deployTrack{height:1px;margin:1.4em 0 2em}
 .held .deployLoadout{display:grid;grid-template-columns:minmax(175px,21%) minmax(0,1fr);gap:4vw}
@@ -117,7 +117,7 @@
 /* A match closes over the quay. Keep the skyline and soldier visible. */
 #overlay[data-outcome]{--medal:#c2d3dc;--wash:#0f1b25a6;--sheet:min(590px,44vw);justify-content:flex-start;background:#07121c;backdrop-filter:none;isolation:isolate}
 #overlay[data-outcome]::before,#overlay[data-outcome]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
-#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.13.1) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
+#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.14.0) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
 #overlay[data-outcome]::after{background:linear-gradient(90deg,#04111cf5, #081923c9 34%,#0a1b2661 61%,#0c182000 90%),linear-gradient(0deg,#03101bed,transparent 48%),var(--wash)}
 #overlay[data-outcome=victory]{--medal:#f6d492;--wash:transparent}
 #overlay[data-outcome=victory]::before{filter:sepia(.21) saturate(1.1) brightness(.99)}
