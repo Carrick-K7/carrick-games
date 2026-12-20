@@ -13,7 +13,7 @@ import { createVillaGlassWalkway } from '../src/villaGlassWalkway.js';
 import { createVillaGarden, VILLA_GARDEN_TREES } from '../src/villaGarden.js';
 import { villaSupportAt, VILLA_WALL_COLLIDERS, POOL, type VillaCollider } from '../src/villaWorld.js';
 import { createVillaTerrainGeometry, createVillaEstateFence } from '../src/villaTerrainModel.js';
-import { createVillaDrivingCourse, VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE, VILLA_SOUTH_ROAD_SAMPLES, villaDistanceToRoad } from '../src/villaDrivingCourse.js';
+import { createVillaDrivingCourse, VILLA_ESTATE_ROAD_PATHS, VILLA_FRONT_LINK, VILLA_GARAGE_DRIVE, VILLA_SOUTH_ROAD_SAMPLES, villaDistanceToRoad } from '../src/villaDrivingCourse.js';
 import { villaDrivingPoseBlocked, villaCarAnchors, villaCarExitClear, createVillaDriving, advanceVillaDriving, VILLA_SCENIC_ROAD } from '../src/villaDriving.js';
 import { villaPickupPoseBlocked } from '../src/villaPickup.js';
 import { requiredCasters } from './bake-exterior-sun.mjs';
@@ -155,7 +155,7 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
     try { const f = furnishVilla(scene); const g = createVillaGarden(scene); colliders = [...VILLA_WALL_COLLIDERS, ...f.colliders, ...g.colliders]; }
     finally { vi.unstubAllGlobals(); }
     colliders = [...colliders, ...createVillaEstateModel(new THREE.Group()).colliders];
-    const names = ['scenic-oval', 'south-road', 'garage-drive', 'front-link', 'east-link', 'entry-spur'];
+    const names = ['scenic-oval', 'south-road', 'garage-drive', 'front-link', 'east-link'];
     const blocked: string[] = [];
     VILLA_ESTATE_ROAD_PATHS.forEach((path, index) => {
       const half = ((path === VILLA_GARAGE_DRIVE ? VILLA_SCENIC_ROAD.drivewayWidth : VILLA_SCENIC_ROAD.width) / 2) + .45;
@@ -179,12 +179,18 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
       }
     });
     expect([...new Set(blocked)]).toEqual([]);
-    // Ends must reach another path, except the garage drive, which ends on the
-    // paved apron in front of its own bays by design.
+    // The front drive is now a single ribbon. Its last station must reach
+    // the entrance stonework in villaForecourt, including the final bend.
+    const entrance = VILLA_FRONT_LINK.at(-1)!;
+    expect(Math.abs(entrance.x)).toBeLessThan(1.96);
+    expect(entrance.z).toBeGreaterThan(9.135);
+    expect(entrance.z).toBeLessThan(15.05);
+    // Every other end must join another road or the garage apron.
     for (const [index, path] of VILLA_ESTATE_ROAD_PATHS.entries()) {
       for (const end of [path[0]!, path[path.length - 1]!]) {
+        if (path === VILLA_FRONT_LINK && end === entrance) continue;
         if (path === VILLA_GARAGE_DRIVE && end.z <= 3) continue;
-        // The east-link's north end now terminates on the four-bay apron at the
+        // The east-link's north end now terminates on the collection garage apron at the
         // SUV's door, exactly like the garage drive: both are apron-fed.
         if (names[index] === 'east-link' && end.z <= 4) continue;
         let nearest = Infinity;
