@@ -1,0 +1,124 @@
+import { villaOutdoor, villaRegression } from './villaBrowserCases';
+import { test, expect, type Page } from '@playwright/test';
+import { VILLA_RACING } from '../src/villaActivities';
+import { VILLA_HOME_LIGHTS } from '../src/villaHome';
+import { canvas, terminal, mount, tick, cleanup } from './villaSmartHomeFixture';
+
+async function feedStats(page: Page) {
+  return page.locator('canvas[data-villa-security-feed]').evaluate((c: HTMLCanvasElement) => {
+    const pixels = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, colors = new Set<number>(); let hash = 2166136261, luminance = 0, samples = 0;
+    for (let y = 4; y < c.height - 4; y += 7) for (let x = 4; x < c.width - 4; x += 9) {
+      const i = (y * c.width + x) * 4; colors.add((pixels[i] >> 3) * 1024 + (pixels[i + 1] >> 3) * 32 + (pixels[i + 2] >> 3));
+      hash = Math.imul(hash ^ pixels[i] ^ (pixels[i + 1] << 8) ^ (pixels[i + 2] << 16), 16777619);
+      luminance += pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722; samples++;
+    }
+    return { width: c.width, height: c.height, colors: colors.size, hash: hash >>> 0, mean: luminance / samples };
+  });
+}
+
+villaRegression('Villa1.1 terminal: native P releases capture, clears held walking/rally input, and closes without recapture', async ({ page }) => {
+  test.setTimeout(120_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await mount(page);
+  try {
+    await page.evaluate(() => (window as any).__villaSmart.pose({ x: 0, y: 0, z: 20 }));
+    await canvas(page).click({ position: { x: 450, y: 320 } });
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('villa-smart-home-test');
+    await page.keyboard.down('w'); await tick(page, 4); const before = await canvas(page).getAttribute('data-villa-position');
+    await page.keyboard.down('p'); await expect(terminal(page)).toBeVisible(); await expect(canvas(page)).toHaveAttribute('data-villa-terminal', 'true');
+    await page.keyboard.down('p'); // Native repeat=true while P is still held must not toggle the terminal.
+    expect(await page.evaluate(() => (window as any).__villaSmart.pRepeats)).toEqual([false, true]);
+    await expect(terminal(page)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await expect(page.locator('[data-villa-terminal-close]')).toBeFocused();
+    await tick(page, 20); expect(await canvas(page).getAttribute('data-villa-position')).toBe(before);
+    await page.keyboard.up('w'); expect(await page.evaluate(() => (window as any).__villaSmart.keyups.includes('w'))).toBe(true);
+    await page.locator('[data-villa-terminal-close]').click(); await tick(page, 10);
+    await expect(terminal(page)).toBeHidden(); await expect(canvas(page)).toBeFocused(); expect(await canvas(page).getAttribute('data-villa-position')).toBe(before);
+    expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+    await page.keyboard.down('p'); await tick(page, 2); // Repeat now reaches the focused canvas after the internal close.
+    await expect(terminal(page)).toBeHidden(); await page.keyboard.up('p');
+    await page.keyboard.press('p'); await page.keyboard.press('Escape'); await tick(page, 2);
+    await expect(terminal(page)).toBeHidden(); expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+    // A genuinely driven simulator must also brake on terminal entry, not merely stop walking.
+    await page.evaluate(p => (window as any).__villaSmart.pose(p), VILLA_RACING.exit);
+    await page.keyboard.press('e'); await tick(page, 12); await expect(canvas(page)).toHaveAttribute('data-villa-seat', 'racing');
+    await page.keyboard.down('w'); await tick(page, 20); expect(await page.evaluate(() => (window as any).__villaSmart.g.state.race.speed)).toBeGreaterThan(0);
+    await page.keyboard.press('p'); await tick(page, 2); expect(await page.evaluate(() => (window as any).__villaSmart.g.state.race.speed)).toBe(0);
+    await page.keyboard.up('w'); await page.locator('[data-villa-terminal-close]').click(); await tick(page, 10);
+    expect(await page.evaluate(() => (window as any).__villaSmart.g.state.race.speed)).toBe(0); expect(errors).toEqual([]);
+  } finally { await cleanup(page); }
+});
+
+villaOutdoor('Villa1.1 terminal: real camera feeds differ, preserve the main view, and native light/weather commands fade gradually', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(await page.evaluate(()=>new Date(2026,5,18,18,0).getTime()));
+  await mount(page);
+  try {
+    const main = await page.evaluate(() => { const f = (window as any).__villaSmart; return { view: f.g.view(), position: { ...f.g.position }, camera: f.g.scene.camera.matrixWorld.toArray() }; });
+    await page.keyboard.press('p'); await expect(terminal(page)).toBeVisible(); const hashes: number[] = []; let garageMean = 0;
+    for (const id of ['entrance', 'living', 'garage']) {
+      await page.locator(`[data-villa-camera="${id}"]`).click(); await tick(page, 0, true); const stats = await feedStats(page);
+      expect(stats.width).toBe(512); expect(stats.height).toBe(288); expect(stats.colors, `${id} must not be the connecting placeholder`).toBeGreaterThan(35); hashes.push(stats.hash); if (id === 'garage') garageMean = stats.mean;
+      await expect(page.locator(`[data-villa-camera="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(new Set(hashes).size).toBe(3);
+    expect(await page.evaluate(() => { const f = (window as any).__villaSmart; return { view: f.g.view(), position: { ...f.g.position }, camera: f.g.scene.camera.matrixWorld.toArray() }; })).toEqual(main);
+    const feedPath = test.info().outputPath('villa-live-garage-camera.png'); await page.locator('canvas[data-villa-security-feed]').screenshot({ path: feedPath });
+    await test.info().attach('villa-live-garage-camera', { path: feedPath, contentType: 'image/png' });
+    await page.locator('[data-villa-terminal-tab="home"]').click();
+    for (const id of ['living', 'gallery-1', 'terrace', 'garage']) {
+      await page.locator(`[data-villa-room-light="${id}"]`).click(); await expect(page.locator(`[data-villa-room-light="${id}"]`)).toHaveAttribute('aria-pressed', 'false');
+    }
+    const lights = JSON.parse((await canvas(page).getAttribute('data-villa-lights'))!);
+    expect(Object.keys(lights)).toHaveLength(VILLA_HOME_LIGHTS.length); expect(lights.kitchen).toBe(true); expect(lights.living).toBe(false); expect(lights.terrace).toBe(false);
+    expect(await page.evaluate(() => (window as any).__villaSmart.g.state.home.lightLevels.living)).toBe(1);
+    await tick(page, 2); const dimming = await page.evaluate(() => (window as any).__villaSmart.g.state.home.lightLevels.living);
+    expect(dimming).toBeGreaterThan(0); expect(dimming).toBeLessThan(1);
+    await page.locator('[data-villa-terminal-tab="weather"]').click();
+    const atmosphere = () => canvas(page).getAttribute('data-villa-atmosphere').then(s => JSON.parse(s!));
+    const original = await atmosphere(); await page.locator('[data-villa-time="night"]').click(); await page.locator('[data-villa-weather="rain"]').click();
+    await expect(canvas(page)).toHaveAttribute('data-villa-time', 'night'); await expect(canvas(page)).toHaveAttribute('data-villa-weather', 'rain'); expect(await atmosphere()).toEqual(original);
+    await tick(page, 20); const midway = await atmosphere(); expect(midway.darkness).toBeGreaterThan(original.darkness); expect(midway.darkness).toBeLessThan(1); expect(midway.rain).toBeGreaterThan(0); expect(midway.rain).toBeLessThan(1);
+    await page.locator('[data-villa-terminal-tab="cameras"]').click(); await tick(page, 0, true);
+    expect((await feedStats(page)).mean, 'Night/rain plus switched-off garage lamps must change actual rendered lighting').toBeLessThan(garageMean - 1);
+    await page.locator('[data-villa-terminal-tab="weather"]').click();
+    await page.locator('[data-villa-time="day"]').click(); await page.locator('[data-villa-weather="clear"]').click(); expect(await atmosphere()).toEqual(midway);
+    await tick(page, 20); const reversed = await atmosphere(); expect(reversed.darkness).toBeLessThan(midway.darkness); expect(reversed.rain).toBeLessThan(midway.rain);
+    await tick(page, 360); expect(await atmosphere()).toEqual({ darkness: 0, rain: 0 });
+    await page.locator('[data-villa-terminal-close]').click(); await tick(page, 0, true); expect(await page.evaluate(() => (window as any).__villaSmart.g.view())).toEqual(main.view);
+  } finally { await cleanup(page); }
+});
+
+villaRegression('Villa1.1 terminal: coarse portrait/landscape entry and native controls fit without stealing touch or keyboard input', async ({ browser }, testInfo) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  try {
+    await mount(page);
+    for (const viewport of [{ width: 360, height: 780 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(viewport); await page.evaluate(() => { const f = (window as any).__villaSmart; f.resize(); f.render(); });
+      const entry = await page.evaluate(() => {
+        const f = (window as any).__villaSmart, button = f.g.buttons().find((b: any) => b.id === 'terminal');
+        if (!button) throw new Error('The painted native-terminal entry is missing');
+        const r = f.g.canvas.getBoundingClientRect(); return { x: r.x + (button.x + button.w / 2) * r.width / f.g.width, y: r.y + (button.y + button.h / 2) * r.height / f.g.height };
+      });
+      await page.keyboard.down('w'); await tick(page, 3); const position = await canvas(page).getAttribute('data-villa-position');
+      await page.touchscreen.tap(entry.x, entry.y); await expect(terminal(page)).toBeVisible(); await page.keyboard.up('w'); await tick(page, 5);
+      expect(await canvas(page).getAttribute('data-villa-position')).toBe(position); await expect(page.locator('[data-villa-terminal-close]')).toBeFocused();
+      const panel = await terminal(page).locator('[role="dialog"]').boundingBox(); expect(panel).not.toBeNull();
+      expect(panel!.x).toBeGreaterThanOrEqual(0); expect(panel!.y, 'Terminal must stay below the shared utility row').toBeGreaterThanOrEqual(64); expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width + 1); expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height + 1);
+      for (const id of ['home', 'weather', 'pets', 'settings', 'cameras']) {
+        const tab = page.locator(`[data-villa-terminal-tab="${id}"]`); await tab.tap(); await expect(tab).toHaveAttribute('aria-selected', 'true'); expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        if(id==='weather'){const real=page.locator('[data-villa-clock-mode="real"]');await page.locator('[data-villa-clock-mode="custom"]').tap();await real.tap();await expect(real).toHaveAttribute('aria-pressed','true');}
+        if(id==='pets'){const auto=page.locator('[data-villa-automatic-feed]');await auto.tap();await expect(auto).toHaveAttribute('aria-pressed','false');await auto.tap();await expect(auto).toHaveAttribute('aria-pressed','true');}
+      }
+      const overflow = await terminal(page).locator('.vt-panel').evaluate((el: HTMLElement) => el.scrollWidth > el.clientWidth + 1); expect(overflow).toBe(false);
+      await page.locator('[data-villa-camera="drive"]').tap(); await tick(page, 0, true); expect((await feedStats(page)).colors).toBeGreaterThan(35);
+      const image = test.info().outputPath(`villa-terminal-${viewport.width}x${viewport.height}.png`); await page.screenshot({ path: image }); await test.info().attach('villa-coarse-terminal', { path: image, contentType: 'image/png' });
+      await page.locator('[data-villa-terminal-close]').tap(); await expect(terminal(page)).toBeHidden(); await tick(page, 5);
+      expect(await canvas(page).getAttribute('data-villa-position')).toBe(position);
+      expect(await page.evaluate(() => { const f = (window as any).__villaSmart; return !!f.g.joystick || !!f.g.lookTouch || !!document.pointerLockElement; })).toBe(false);
+    }
+  } finally {
+    try { if (!page.isClosed()) await cleanup(page); } finally { await context.close(); }
+  }
+});

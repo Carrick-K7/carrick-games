@@ -54,58 +54,77 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
   test.use({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
   test.setTimeout(90_000);
 
-  villaRegression('captured play → ? → read → close continues directly without held movement or an extra Resume', async ({ page }, testInfo) => {
+  villaRegression('help restores captured play only on trusted close and leaves fullscreen to the browser', async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      (window as any).__nativeCalls = 0;
+      Element.prototype.requestFullscreen = async () => {
+        (window as any).__nativeCalls++;
+        throw new DOMException('The app must not request fullscreen', 'NotAllowedError');
+      };
+    });
     const errors = captureErrors(page), canvas = await startVilla(page, false);
     await assertWindow(page);
     const prepared = await canvas.getAttribute('data-game-prepare-count');
-    await page.keyboard.down('w');
-    await page.keyboard.press('Shift+Slash');
-    await expect(page.locator('#helpOverlay')).toBeVisible();
-    await expect(page.locator('#helpCloseBtn')).toBeFocused();
-    await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
-    await waitForPointerLock(page, null);
-    const position = await canvas.getAttribute('data-villa-position');
-    const look = await canvas.getAttribute('data-villa-look');
-    await page.keyboard.up('w');
-    await page.waitForTimeout(400);
-    await expect(canvas).toHaveAttribute('data-villa-position', position!);
-    await assertRenderedCamera(page);
-    await page.screenshot({ path: testInfo.outputPath('villa-direct-help.png') });
-    await page.locator('#helpCloseBtn').click();
-    await Promise.all([
-      expect(canvas).toBeFocused(),
-      expect(canvas).toHaveAttribute('data-game-presentation', 'active'),
-      // Software rasterisation can hold the page's main thread past the helper's
-      // default budget while the native lock is already changing; the owner check
-      // is unchanged, only the wall-clock budget fits a slow shard.
-      waitForPointerLock(page, 'gameCanvas', 30_000),
-    ]);
-    await page.waitForTimeout(250);
-    await Promise.all([
-      expect(canvas).toHaveAttribute('data-villa-position', position!),
-      expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!),
-      expect(canvas).toHaveAttribute('data-villa-look', look!),
-    ]);
-    expect(errors).toEqual([]);
-  });
-
-  villaRegression('closing help with ? restores capture while Escape leaves the cursor free', async ({ page }) => {
-    const errors = captureErrors(page);
-    await startVilla(page, false);
-    await page.keyboard.press('Shift+Slash');
-    await expect(page.locator('#helpOverlay')).toBeVisible();
-    await waitForPointerLock(page, null);
-    await page.keyboard.press('Shift+Slash');
-    await Promise.all([
-      expect(page.locator('#helpOverlay')).toBeHidden(),
-      waitForPointerLock(page, 'gameCanvas', 30_000),
-    ]);
-    await page.keyboard.press('/'); // The retained Villa alias uses the same capture ownership.
-    await expect(page.locator('#helpOverlay')).toBeVisible();
-    await waitForPointerLock(page, null);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#helpOverlay')).toBeHidden();
-    await waitForPointerLock(page, null);
+    await test.step('Close clears held movement and continues without a separate Resume', async () => {
+      await page.keyboard.down('w');
+      await page.keyboard.press('Shift+Slash');
+      await expect(page.locator('#helpOverlay')).toBeVisible();
+      await expect(page.locator('#helpCloseBtn')).toBeFocused();
+      await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
+      await waitForPointerLock(page, null);
+      const position = await canvas.getAttribute('data-villa-position');
+      const look = await canvas.getAttribute('data-villa-look');
+      await page.keyboard.up('w');
+      await page.waitForTimeout(400);
+      await expect(canvas).toHaveAttribute('data-villa-position', position!);
+      await assertRenderedCamera(page);
+      await page.screenshot({ path: testInfo.outputPath('villa-direct-help.png') });
+      await page.locator('#helpCloseBtn').click();
+      await Promise.all([
+        expect(canvas).toBeFocused(),
+        expect(canvas).toHaveAttribute('data-game-presentation', 'active'),
+        // Software rasterisation can hold the page's main thread past the helper's
+        // default budget while the native lock is already changing; the owner check
+        // is unchanged, only the wall-clock budget fits a slow shard.
+        waitForPointerLock(page, 'gameCanvas', 30_000),
+      ]);
+      await page.waitForTimeout(250);
+      await Promise.all([
+        expect(canvas).toHaveAttribute('data-villa-position', position!),
+        expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!),
+        expect(canvas).toHaveAttribute('data-villa-look', look!),
+      ]);
+    });
+    await test.step('Question mark restores capture while Escape leaves the cursor free', async () => {
+      await page.keyboard.press('Shift+Slash');
+      await expect(page.locator('#helpOverlay')).toBeVisible();
+      await waitForPointerLock(page, null);
+      await page.keyboard.press('Shift+Slash');
+      await Promise.all([
+        expect(page.locator('#helpOverlay')).toBeHidden(),
+        waitForPointerLock(page, 'gameCanvas', 30_000),
+      ]);
+      await page.keyboard.press('/'); // The retained Villa alias uses the same capture ownership.
+      await expect(page.locator('#helpOverlay')).toBeVisible();
+      await waitForPointerLock(page, null);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#helpOverlay')).toBeHidden();
+      await waitForPointerLock(page, null);
+    });
+    await test.step('F never requests fullscreen and the guide offers no such action', async () => {
+      await page.keyboard.press('f');
+      await assertWindow(page); await assertRenderedCamera(page);
+      await expect(canvas).not.toHaveAttribute('aria-label', /fullscreen|全屏/i);
+      await page.locator('#helpBtn').click();
+      // Browser-owned F11 may be explained in notes, never offered as a game action.
+      const actionRows = page.locator('#keyboardPanel .input-map-row');
+      await expect(actionRows).not.toHaveCount(0);
+      await expect(actionRows.filter({ hasText: /fullscreen|全屏/i })).toHaveCount(0);
+      await page.locator('#helpBtn').click();
+      await expect(canvas).toBeFocused();
+      expect(await page.evaluate(() => (window as any).__nativeCalls)).toBe(0);
+    });
+    await expect(canvas).toHaveAttribute('data-game-prepare-count', prepared!);
     expect(errors).toEqual([]);
   });
 
@@ -126,29 +145,6 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
     } finally {
       await page.unrouteAll({ behavior: 'wait' });
     }
-    expect(errors).toEqual([]);
-  });
-
-  villaRegression('the retired F shortcut never requests fullscreen, even when its API rejects', async ({ page }) => {
-    await page.addInitScript(() => {
-      (window as any).__nativeCalls = 0;
-      Element.prototype.requestFullscreen = async () => {
-        (window as any).__nativeCalls++;
-        throw new DOMException('The app must not request fullscreen', 'NotAllowedError');
-      };
-    });
-    const errors = captureErrors(page), canvas = await startVilla(page);
-    await page.keyboard.press('f');
-    await assertWindow(page); await assertRenderedCamera(page);
-    await expect(canvas).not.toHaveAttribute('aria-label', /fullscreen|全屏/i);
-    await page.locator('#helpBtn').click();
-    // Browser-owned F11 may be explained in notes, never offered as a game action.
-    const actionRows = page.locator('#keyboardPanel .input-map-row');
-    await expect(actionRows).not.toHaveCount(0);
-    await expect(actionRows.filter({ hasText: /fullscreen|全屏/i })).toHaveCount(0);
-    await page.locator('#helpBtn').click();
-    await expect(canvas).toBeFocused();
-    expect(await page.evaluate(() => (window as any).__nativeCalls)).toBe(0);
     expect(errors).toEqual([]);
   });
 });
