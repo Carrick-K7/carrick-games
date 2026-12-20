@@ -1,8 +1,8 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.module.js'
-import {collect} from './collection.js?v=2.12.0'
-import {smooth as ramp,seatAt} from './handling.js?v=2.12.0'
+import {collect} from './collection.js?v=2.13.0'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.13.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 const hinge=new T.Vector3()
@@ -157,7 +157,7 @@ export function topLoad(gun,r,f,k,impact,plan){
   const travel=(f-begin)/(end-begin)
   const u=index<0?ramp(f,seatAt,.803)*.68:index===0?1-ramp(travel,.15,1):ramp(travel,.065,.405)*(1-ramp(travel,.48,.995))
   x=.085*u;h=y+.009+.09*u*u*u
-  if(id===5&&r.gun.scope){
+  if(id===5&&hasOptic(r.gun)){
    // Clear the side mount below the tube before reaching centre.
    x=.084*Math.min(1,1.65*u)
    h=y+.005+.103*ramp(u,.52,1)

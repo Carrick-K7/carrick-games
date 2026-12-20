@@ -1,4 +1,4 @@
-import {spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.12.0'
+import {spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.13.0'
 const dark=0x24343d,grey=0x677474,gold=0xeeb552,white=0xe8e4cd,light=0xffedb6
 const paints={rail:0x357b84,lock:0x285665,tanks:0x883d29}
 // A compact stair core with one metre of level landing on taller crossings.

@@ -1,8 +1,9 @@
 // A serializable choice per gun. Each bit identifies a socket, never a
 // particular inventory slot. Model names refer to our own display meshes.
-import {kits} from './world.js?v=2.12.0'
-import {galleryItems} from './loadout.js?v=2.12.0'
+import {kits} from './world.js?v=2.13.0'
+import {galleryItems} from './loadout.js?v=2.13.0'
 const parts={
+ vmx:['VMX 无框','VMX 无框反射瞄具','1× 开放视野 · 精细红点 · 开镜速度 +20%'],
  compact:['SLx 3×','Primary Arms SLx 3× 微型棱镜','3× 马蹄形分划 · 开镜速度 −2%'],
  enclosed:['509T','Holosun HE509T-GR X2 封闭式绿点镜','1× 绿色环点 · 开镜速度 +18%'],
  micro:['Micro T-2','Aimpoint Micro T-2 红点镜','1× 红点 · 开镜速度 +22%'],
@@ -32,6 +33,7 @@ const parts={
  pad:['缓冲垫','橡胶枪托缓冲垫','后坐力 −12% · 开镜速度 −3%']
 }
 const opticModes={
+ vmx:['vmx',1,1.2],
  compact:['horse',3,.98],enclosed:['green',1,1.18],
  micro:['dot',1,1.22],holo:['ring',1,1.18],reflex:['dot',1,1.25],
  prism:['chevron',4,.92],precision:['mil',6,.91],variable:['grid',8,.88]
@@ -57,16 +59,17 @@ export const sockets=Object.fromEntries(galleryItems.map(id=>[id,rows[id].map((k
 })]))
 export const fullMask=id=>Object.hasOwn(sockets,id)?(1<<sockets[id].length)-1:0
 // The original six bits and the original scope defaults are save/replay compatible.
-// The high bits disambiguate the alternate optic and a detached factory lens.
+// Bits 6 and 7 select the fitted optic when bit 0 is set. Without bit 0,
+// code 128 still means the bare iron sight on a bolt-action rifle.
 const alternate={0:'prism',1:'compact',2:'prism',3:'enclosed',5:'compact',6:'micro',7:'prism',8:'compact',9:'enclosed'}
 const ironNames=['表尺缺口与护翼准星','翻转照门与环形护圈','备用觇孔与护翼准星','缺口照门与片状准星','','弧形表尺与环形护圈','后觇孔与双护翼准星','折叠照门与护翼准星','缺口照门与环形护圈','三点式照门与准星']
 const choices=Object.fromEntries(galleryItems.map(id=>{
- const k=kits[id],key=alternate[id],[short,name,effect]=parts[key]
+ const k=kits[id]
  const modes=[{key:'iron',code:k.bolt?128:0,short:'机瞄',name:ironNames[id],effect:k.bolt?'拆下镜组 · 开镜速度 +20%':'机械瞄具'}]
  if(k.bolt)modes.push({key:'factory',code:0,short:'原配 '+k.zoom+'×',name:k.name+' 原配镜',effect:k.zoom+'× 光学瞄准镜'})
- for(const p of [sockets[id][0],{key,short,name,effect,bit:1,slot:'瞄具'}]){
-  const zoom=opticModes[p.key][1]
-  modes.push({...p,code:p.key===key?65:1,short:p.short.includes('×')?p.short:p.short+' '+zoom+'×'})
+ for(const [key,code] of [[rows[id][0],1],[alternate[id],65],['vmx',129]]){
+  const [short,name,effect]=parts[key],zoom=opticModes[key][1]
+  modes.push({key,code,name,effect,bit:1,slot:'瞄具',short:short.includes('×')?short:short+' '+zoom+'×'})
  }
  return [id,modes]
 }))
@@ -101,7 +104,7 @@ export function customize(id,mask=0){
   const [reticle,zoom,speed]=opticModes[optic(id,mask).key]
   Object.assign(gun,{reticle,zoom,scope:zoom>1,handling:speed})
  }
- if(mask&128)Object.assign(gun,{scope:false,zoom:id===2?1.78:1.85,handling:1.2})
+ if(sightCode(mask)===128)Object.assign(gun,{scope:false,zoom:id===2?1.78:1.85,handling:1.2})
  if(mask&2){
   switch(rows[id][1]){
    case 'brake':gun.kick*=.82;gun.handling*=.97;break
@@ -138,6 +141,7 @@ export function dispersion(r){
    (1-a.duck*.28)*(1-a.prone*.28)*(1+.55*a.slideMix)*(1-.35*support(r))*(r.laserOn?1-.25*(1-r.ads):1)
 }
 export function sightName(g){
+ if(g.reticle==='vmx')return 'VMX 1×'
  if(g.reticle==='green')return '绿点'
  if(g.reticle==='dot')return '红点'
  if(g.reticle==='ring')return '全息'

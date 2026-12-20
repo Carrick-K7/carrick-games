@@ -3,7 +3,7 @@
 import {Sculpt,TAU,cos,sin} from './mesh.mjs'
 const metal=0x3a4249,dark=0x1c252e,black=0x12191f,lip=0x778188,pale=0xabb8be,
  brass=0xcd9b5e,clay=0x9b805d,honey=0xf2ba48,green=0x626744,mid=0x51595c
-const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case']
+const keys=['micro','holo','reflex','enclosed','compact','prism','precision','variable','can','pbs','shortCan','brake','comp','flash','grip','pod','wrap','beam','miniBeam','extended','curve','drum','belt','loops','pouch','pull','pad','chargerCase','strip','enbloc','cartridge','link','case','vmx']
 export function accessories(){
  return keys.flatMap(key=>[build(key,1),build(key,2)])
 }
@@ -56,7 +56,39 @@ function build(key,l){
    box(lip,x+X,y+Y,z+sin(a)*r,axis?1:6,axis?6:1,1,0)
   }
  }
- if(key==='micro'){
+ if(key==='vmx'){
+  // Show only the cut edge of the lens. The clear face never writes depth
+  // or darkens the sight picture in either renderer.
+  const edge=[[-24,13],[-36,31],[-38,62],[-36,69],[-30,74],[-22,76],[0,77],
+   [22,76],[30,74],[36,69],[38,62],[36,31],[24,13]]
+  wire(0x9fc6cf,edge.map(([x,y])=>[x,y,-14-(y-13)*.12+x*x*.003]),.62,fine?8:4,'coating')
+  box(dark,0,1,0,36,11,56,fine?2:0)
+  box(metal,0,11,-1,49,12,57,fine?3:0)
+  box(black,0,17,8,34,5,33,fine?1:0)
+  for(const s of sides){
+   panel(0x434b52,[[9,-28],[19,-25],[27,-16],[27,-10],[17,2],[13,20],[6,24]],10,s*23,fine?1:0)
+   if(fine){
+    bolt(s*28,13,-15)
+    bolt(s*24,10,15,2)
+    stripe(s*28,16,-8,4)
+    disk(dark,s*15,10,27,4,3,2,14)
+    disk(lip,s*15,10,29,2.6,1,2,10)
+    disk(black,s*15,10,29.7,1.6,1,2,6)
+    for(let i=0;i<4;i++)box(lip,s*22,16,3+4*i,3,2,1,0)
+   }
+  }
+  box(0x57636b,0,12,27,15,6,2,0)
+  box(black,0,12,28,12,4,2,0)
+  box(0xca6044,0,12,29,5,1,1,0,0,'edge')
+  // Scale this foot independently to clear each existing front post.
+  g.joint('riser')
+  box(dark,0,-11,0,30,21,47,fine?2:0)
+  box(metal,0,-20,0,37,6,54,fine?1:0)
+  if(fine)for(const s of sides){
+   bolt(s*15,-11,-13,2);bolt(s*15,-11,13,2)
+   box(black,s*15,-11,0,2,6,13,1)
+  }
+ }else if(key==='micro'){
   plate(84)
   box(metal,0,15,0,31,19,49,3)
   window(42,0,27,27,5,71,1,dark)

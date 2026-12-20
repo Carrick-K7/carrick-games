@@ -2,17 +2,17 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.12.0'
-import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.12.0'
-import {fitModel} from '../dist/mounts.js?v=2.12.0'
-import {unpack} from '../dist/collection.js?v=2.12.0'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.12.0'
-import {flourish} from '../dist/blade-art.js?v=2.12.0'
-import {Round} from '../dist/sim.js?v=2.12.0'
-import {Tape} from '../dist/tape.js?v=2.12.0'
-import {drawSight} from '../dist/hud.js?v=2.12.0'
-import {knifeTime,secondaries} from '../dist/loadout.js?v=2.12.0'
-import {profile,readProfile} from '../dist/profile.js?v=2.12.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.13.0'
+import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.13.0'
+import {fitModel} from '../dist/mounts.js?v=2.13.0'
+import {unpack} from '../dist/collection.js?v=2.13.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.13.0'
+import {flourish} from '../dist/blade-art.js?v=2.13.0'
+import {Round} from '../dist/sim.js?v=2.13.0'
+import {Tape} from '../dist/tape.js?v=2.13.0'
+import {drawSight} from '../dist/hud.js?v=2.13.0'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.13.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.13.0'
 
 const m={assets:{}}
 for(const file of ['kit','arms','addons',...galleryItems.map(id=>'portrait'+id)]){
@@ -121,7 +121,8 @@ const noReticle=new Proxy({},{get(){throw Error('Unexpected HUD marking on iron 
 for(const id of galleryItems){
  const sights=opticChoices(id),k=kits[id],bare=sights[0].code
  assert.equal(sights[0].key,'iron')
- assert.equal(sights.length,k.bolt?4:3)
+ assert.equal(sights.length,k.bolt?5:4)
+ assert.equal(sights.filter(s=>s.key==='vmx').length,1)
  assert.equal(new Set(sights.map(p=>p.key)).size,sights.length)
  const known=new Set()
  for(const s of sights){
@@ -137,6 +138,12 @@ for(const id of galleryItems){
    assert.deepEqual(mods.map(p=>p.bit),sockets[id].filter(p=>v&p.bit).map(p=>p.bit))
    if(v&1)assert.equal(mods[0].key,s.key)
    if(s.key==='iron')assert(!g.scope&&!g.reticle)
+   if(s.key==='vmx'){
+    assert.equal(g.reticle,'vmx')
+    assert.equal(g.zoom,1)
+    assert.equal(g.scope,false)
+    if(!other)assert.equal(g.handling,1.2)
+   }
   }
  }
  for(let v=0;v<256;v++)if(!known.has(v))assert.throws(()=>readMods({[id]:v},true))
@@ -159,6 +166,18 @@ for(const id of galleryItems){
     model.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
     const probe=y=>new T.Raycaster(new T.Vector3(0,y,0),new T.Vector3(0,0,-1),.023,1.65).intersectObjects(meshes,false)
     assert.equal(probe(0).length,0,'Blocked '+id+' '+s.key+' level '+level)
+    if(s.key==='vmx'){
+     assert.equal(r.magnification,1)
+     assert.equal(r.scopeMix,0)
+     // Keep a wide rectangle clear on both sides of the reticle. Use
+     // the actual view pose, including front posts and all other mods.
+     const checkClear=(x,y)=>{
+      const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(x,y,-1).normalize(),.023,1.65)
+      assert.equal(ray.intersectObjects(meshes,false).length,0,'VMX obstruction '+id+' '+level+' '+x+' '+y)
+     }
+     for(const x of [-.042,-.022,0,.022,.042])for(const y of [-.037,-.025,0,.025,.035])checkClear(x,y)
+     if(id===1||id===8)checkClear(0,-.052)
+    }
     if(s.key==='iron'){
      const below=probe(-.0012)
      assert(below.length,'Missing front post '+id+' level '+level)
@@ -168,7 +187,7 @@ for(const id of galleryItems){
   }
  }
 }
-assert.equal(configurations,832)
+assert.equal(configurations,1088)
 for(const v of [256,-1,1.5,'65',null,Infinity,NaN,2**32+65])assert.throws(()=>readMods({0:v},true))
 console.log(configurations,'validated builds and',pictures,'unobstructed open sight pictures')
 assert.deepEqual(readMods({0:1,1:-2,3:32,4:1,10:1}),{0:1})
@@ -180,6 +199,8 @@ assert.deepEqual(readProfile(JSON.stringify(p)).settings.mods,all)
 const mixed=Object.fromEntries(galleryItems.map(id=>[id,withSight(id,fullMask(id),kits[id].bolt?128:65)]))
 const envelope=profile({...settings,mods:mixed},p.career)
 assert.deepEqual(readProfile(JSON.stringify(envelope)).settings.mods,mixed)
+const vmx=Object.fromEntries(galleryItems.map(id=>[id,withSight(id,fullMask(id),129)]))
+assert.deepEqual(readProfile(JSON.stringify(profile({...settings,mods:vmx},p.career))).settings.mods,vmx)
 const r=match(0,8),baseline=match(0)
 assert(Math.abs(dispersion(r)/dispersion(baseline)-.75)<1e-6)
 const tape=new Tape(r.config),next=match(0,8)
