@@ -66,6 +66,33 @@
 .poster:hover svg { color: #08121f; background: var(--tint); border-color: var(--tint); transform: scale(1.06); }
 .poster .expand { right: 14px; bottom: 14px; width: 42px; height: 42px; padding: 10px; }
 .poster:not(.still) .expand, .still :is(.start-film, time) { display: none; }
+.poster:disabled :is(.start-film, .legend) { display: none; }
+.film-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  grid-template-columns: min(76%, 310px);
+  gap: 12px;
+  color: white;
+  background: #030b17bb;
+  font-size: clamp(14px, 1.25vw, 17px);
+  font-weight: 550;
+}
+.film-loading div { display: flex; justify-content: space-between; align-items: baseline; }
+.film-size { font-family: Outfit, sans-serif; font-variant-numeric: tabular-nums; }
+.film-loading progress { width: 100%; height: 7px; accent-color: #5be2ce; color-scheme: dark; }
+.film-loading button {
+  justify-self: center;
+  margin-top: 4px;
+  width: auto;
+  padding: 0 20px;
+  border-radius: 24px;
+  border: 1px solid #ffffff70;
+  font-size: 14px;
+}
+.film-loading button:hover { background: #ffffff24; }
+.film-loading button:focus-visible { outline-color: #5be2ce; }
 .legend {
   position: absolute;
   z-index: 1;

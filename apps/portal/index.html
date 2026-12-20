@@ -131,6 +131,11 @@
                 </svg>
                 <span class="legend"><span></span><time></time></span>
               </button>
+              <div class="film-loading" hidden>
+                <div><span id="film-status"></span><span class="film-size"></span></div>
+                <progress max="100" aria-labelledby="film-status"></progress>
+                <button type="button" aria-describedby="film-status"></button>
+              </div>
             </div>
             <div class="reel"></div>
             <p class="media-error" role="status"></p>

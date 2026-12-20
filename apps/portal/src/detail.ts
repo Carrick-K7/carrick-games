@@ -1,6 +1,7 @@
 import { library } from './library';
 import { guides } from './guides';
 import { media } from './media';
+import { trailerPlayer } from './trailer';
 import './detail.css';
 
 type Language = 'zh' | 'en';
@@ -89,6 +90,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
   const next = viewer.querySelector<HTMLButtonElement>('.next')!;
   const base = import.meta.env.BASE_URL;
   const dir = base + 'media/' + id + '/';
+  const trailer = trailerPlayer(video, poster, error, dir + 'trailer.mp4');
   const { video: [, , seconds], poster: hasPoster, zh: captionsZh, en: captionsEn } = media[id];
   const art = hasPoster ? dir + 'poster.webp' : base + 'scenes/' + id + '.webp';
   const duration = poster.querySelector('time')!;
@@ -126,6 +128,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
     poster.querySelector('.legend span')!.textContent = label;
     poster.setAttribute('aria-label', (current ? (zh ? '放大' : 'Enlarge') : zh ? '播放' : 'Play') + ' · ' + label);
     video.setAttribute('aria-label', names[0]);
+    trailer.describe(zh);
     zoom.alt = label;
     viewer.setAttribute('aria-label', zh ? '实机截图' : 'Screenshots');
     viewer.querySelector('span')!.textContent = label;
@@ -135,9 +138,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
   };
   function select(n: number) {
     current = n;
-    video.pause();
-    video.hidden = true;
-    poster.hidden = false;
+    trailer.stop();
     poster.classList.toggle('still', !!n);
     error.textContent = '';
     photo.hidden = false;
@@ -152,29 +153,14 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
       error.textContent = zh ? '图片暂时无法显示' : 'Image unavailable';
     }
   };
-  function unavailable() {
-    if (current) return;
-    video.hidden = true;
-    poster.hidden = false;
-    error.textContent = zh ? '视频暂时无法播放，可重试或浏览截图。' : 'Video unavailable. Retry or browse screenshots.';
-  }
-  video.onerror = unavailable;
   poster.onclick = () => {
     if (current) {
       zoom.src = sources[current];
       viewer.showModal();
       return;
     }
-    error.textContent = '';
-    poster.hidden = true;
-    video.hidden = false;
-    if (!video.src || video.error) video.src = dir + 'trailer.mp4';
-    video.focus();
-    void video.play().catch((reason) => {
-      if (reason.name !== 'AbortError') unavailable();
-    });
+    trailer.start();
   };
-  addEventListener('pagehide', () => video.pause());
 
   function step(by: number) {
     const first = viewer.open ? 1 : 0;
@@ -196,7 +182,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
     };
   }
   let touch: Touch | undefined;
-  for (const surface of [poster, zoom]) {
+  for (const surface of [poster, trailer.loading, zoom]) {
     surface.ontouchstart = (event) => {
       touch = event.touches.length === 1 ? event.touches[0] : undefined;
     };
