@@ -10,6 +10,7 @@ export interface GachaOpenContext {
   zh: boolean;
   sfx: GachaSfx;
   roll: GachaRoll;
+  factor?: number;
   assetUrl?: (relativePath: string) => string;
 }
 

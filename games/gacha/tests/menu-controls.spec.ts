@@ -29,9 +29,13 @@ for (const lang of ['en', 'zh']) {
     await expect(canvas).toHaveAccessibleName(/Carrick Fortune/);
     await expect(page.locator('#siteBrand,#gamePickerBtn,#overflowBtn,#overflowMenu,.theme-btn,.lang-btn')).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Carrick Games/ })).toHaveAttribute('href', '/');
+    const lobby = page.getByTestId('gacha-progress');
+    await expect(lobby.locator('.ft-cost')).toHaveCount(3);
+    await expect(lobby).not.toContainText(/平均|模拟|不可充值|Avg\.|payout|simulated|deposit|withdrawal/i);
+    await expect(lobby.locator('.ft-caption,.ft-game-copy small')).toHaveCount(0);
     await page.locator('#helpBtn').click();
     await expect(page.locator('#helpGameName')).toHaveText('Carrick Fortune');
-    await expect(page.locator('#keyboardPanel')).toContainText(lang === 'zh' ? '票价与回报' : 'Tickets and returns');
+    await expect(page.locator('#keyboardPanel')).toContainText(lang === 'zh' ? '票价和玩法' : 'Tickets and play');
     await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
     await page.keyboard.press('Escape');
     await expect(canvas).toBeFocused();

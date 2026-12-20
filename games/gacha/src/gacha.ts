@@ -3,7 +3,7 @@ import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } fro
 import { GachaSfx } from './gachaAudio.js';
 import { GachaNavigationHud, type NavAction } from './gachaProgress.js';
 import { rollGachaItem, type GachaRoll } from './gachaData.js';
-import { TICKETS, checkIn, settle, usd } from './fortuneLedger.js';
+import { TICKETS, canPlay, checkIn, grantHonors, settle, usd } from './fortuneLedger.js';
 import { FortuneSurface, type Panel } from './fortuneSurface.js';
 import type { FortunePlay } from './fortuneGamesModel.js';
 import {
@@ -33,7 +33,7 @@ import {
 import { drawTierFrame, framePath } from './fortuneFrame.js';
 import { drawTierLight } from './fortuneLight.js';
 import { drawGem } from './fortuneGem.js';
-import { displayFont, textFont } from './fortuneType.js';
+import { currencyFont, displayFont, goldInk, textFont } from './fortuneType.js';
 
 type Screen = 'menu' | 'vault' | 'unlock' | 'opening' | 'result' | Panel;
 
@@ -74,6 +74,8 @@ export class GachaGame extends BaseGame {
   private returnMode?: FortunePlay | 'vault';
   // The ledger is atomic. Only the visible wallet waits for the reveal.
   private pendingPrize = 0;
+  private factor = 1;
+  private ticketPaid = false;
   private navKey = '';
   private lastTick = -1;
   private unlockT = 0;
@@ -142,6 +144,8 @@ export class GachaGame extends BaseGame {
   init() {
     this.stats = loadGachaStats();
     this.screen = 'menu';
+    this.factor = 1;
+    this.ticketPaid = false;
     this.pendingPrize = 0;
     this.returnMode = undefined;
     this.navKey = '';
@@ -155,6 +159,10 @@ export class GachaGame extends BaseGame {
     this.unlockT = 0;
     this.isNewItem = false;
     this.syncNavigation();
+    if (grantHonors(this.stats.wealth, Date.now())) {
+      writeGachaStats(this.stats);
+      this.syncNavigation();
+    }
   }
 
   override onStart() {
@@ -188,14 +196,15 @@ export class GachaGame extends BaseGame {
 
   /** Only activation of the chest may roll, record, and play the unlock prelude. */
   private startUnlock() {
-    if (this.presentationPaused || this.screen !== 'vault' || this.stats.wealth.total < TICKETS.case) return;
+    if (this.presentationPaused || this.screen !== 'vault' || !canPlay(this.stats.wealth.total, 'case', this.factor)) return;
     this.roll = rollGachaItem(this.random);
     const roll = this.roll;
 
     // Record the pull before the first frame so leaving cannot undo the award.
     const at = Date.now();
-    if (!settle(this.stats, 'case', roll.item.reward, at, roll.item.id)) return;
-    this.pendingPrize = roll.item.reward;
+    const paidBalance = this.stats.wealth.total - TICKETS.case * this.factor;
+    if (!settle(this.stats, 'case', roll.item.reward, at, roll.item.id, this.factor)) return;
+    this.pendingPrize = this.stats.wealth.total - paidBalance;
     const hadItem = (this.stats.itemCounts[roll.item.id] ?? 0) > 0;
     this.stats.totalPulls++;
     this.stats.tierCounts[roll.tier.id]++;
@@ -230,7 +239,7 @@ export class GachaGame extends BaseGame {
       zh: this.isZhLang(),
       sfx: this.sfx,
       assetUrl: this.host.assetUrl,
-      roll,
+      roll, factor: this.factor,
     };
   }
 
@@ -279,6 +288,8 @@ export class GachaGame extends BaseGame {
   private gotoMenu() {
     this.sfx.spinStop();
     this.screen = 'menu';
+    this.factor = 1;
+    this.ticketPaid = false;
     this.pendingPrize = 0;
     this.returnMode = undefined;
     this.animMode = null;
@@ -514,18 +525,37 @@ export class GachaGame extends BaseGame {
     this.sfx.click();
     this.roll = null;
     this.animMode = null;
+    if (this.screen === 'menu' || mode !== 'case' || !canPlay(this.stats.wealth.total, mode, this.factor)) this.factor = 1;
+    this.ticketPaid = false;
     this.screen = mode === 'case' ? 'vault' : mode;
     delete this.canvas.dataset.gachaTier;
     this.renderFrame();
   }
 
   private readonly award = (mode: FortunePlay, amount: number) => {
-    if (this.presentationPaused || mode !== this.screen) return false;
-    if (!settle(this.stats, mode, amount, Date.now())) return false;
-    this.pendingPrize = amount;
+    if (this.presentationPaused || mode !== this.screen || this.ticketPaid) return false;
+    const paidBalance = this.stats.wealth.total - TICKETS[mode] * this.factor;
+    if (!settle(this.stats, mode, amount, Date.now(), undefined, this.factor)) return false;
+    this.pendingPrize = this.stats.wealth.total - paidBalance;
+    this.ticketPaid = true;
     writeGachaStats(this.stats);
     this.syncNavigation();
     return true;
+  };
+
+  private readonly setFactor = (factor: number) => {
+    const mode = this.screen === 'vault' ? 'case' : this.screen;
+    if (this.presentationPaused || this.ticketPaid || (mode !== 'case' && mode !== 'scratch' && mode !== 'dice')
+      || !canPlay(this.stats.wealth.total, mode, factor)) return;
+    this.factor = factor;
+    this.syncNavigation();
+  };
+
+  private readonly nextTicket = () => {
+    if (this.screen !== 'scratch' && this.screen !== 'dice') return;
+    this.ticketPaid = false;
+    if (!canPlay(this.stats.wealth.total, this.screen, this.factor)) this.factor = 1;
+    this.syncNavigation();
   };
 
   private readonly revealPrize = () => {
@@ -569,7 +599,7 @@ export class GachaGame extends BaseGame {
     const zh = this.isZhLang();
     const { wealth } = this.stats;
     const key = [box.x, box.y, box.w, box.h, this.screen, this.returnMode, zh, this.presentationPaused,
-      this.pendingPrize, wealth.total, wealth.history[0]?.at, this.stats.totalPulls].join(':');
+      this.pendingPrize, this.factor, this.ticketPaid, wealth.total, wealth.history[0]?.at, this.stats.totalPulls].join(':');
     // Avoid reflow and markup work in the case animation. The clock keeps
     // the local 'today' figure correct even if the game is open at midnight.
     const tick = Math.floor(Date.now() / 1000);
@@ -579,11 +609,11 @@ export class GachaGame extends BaseGame {
     if (this.panel || this.screen === 'menu') this.ctx.clearRect(0, 0, this.width, this.height);
     this.canvas.dataset.gachaScreen = this.screen;
     this.navigationHud.update(this.canvas, this.screen, this.stats, zh, this.presentationPaused, this.navigate,
-      this.roll?.item.reward, this.pendingPrize, {
+      this.roll ? this.roll.item.reward * this.factor : undefined, this.pendingPrize, {
         width: this.unlockCaseW() / this.width, centerY: this.unlockCaseY() / this.height,
-      });
+      }, this.factor, this.ticketPaid, this.setFactor);
     this.surface.update(this.canvas, box, this.panel, this.stats, zh, this.presentationPaused,
-      this.random, this.award, () => this.sfx.click(), this.revealPrize);
+      this.random, this.award, () => this.sfx.click(), this.revealPrize, this.factor, this.nextTicket);
   }
 
   private drawCase(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, lidOpen = 0, shake = 0) {
@@ -864,7 +894,7 @@ export class GachaGame extends BaseGame {
       disc(28, brass);
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.font = textFont(39);
+      c.font = currencyFont(39);
       c.fillStyle = '#fff0bc';
       c.fillText('$', 0, 3);
       c.fillStyle = '#59351e';
@@ -1156,9 +1186,11 @@ export class GachaGame extends BaseGame {
     ctx.font = displayFont(clamp(chh * .069, 12, 22));
     ctx.fillStyle = p.text;
     ctx.fillText(zh ? item.nameZh : item.name, 0, chh * .14, cw - 24);
-    ctx.fillStyle = '#ffe1a4';
-    ctx.font = textFont(clamp(chh * .142, 20, 49));
-    ctx.fillText(usd(item.reward), 0, chh * .307, cw - 32);
+    const prizeSize = clamp(chh * .155, 20, 57);
+    const prizeY = chh * .307;
+    ctx.font = currencyFont(prizeSize);
+    ctx.fillStyle = goldInk(ctx, prizeY, prizeSize);
+    ctx.fillText(usd(item.reward * this.factor), 0, prizeY, cw - 32);
 
     // Diagonal shine sweep across the card, looping with a rest period
     const sweepT = (this.revealT - 0.4) % 3.6;
@@ -1189,6 +1221,7 @@ export class GachaGame extends BaseGame {
   handleInput(e: KeyboardEvent | TouchEvent | MouseEvent) {
     if (this.presentationPaused) return;
     if (e instanceof KeyboardEvent) {
+      if (this.navigationHud.adjusting) return;
       if (this.navigationHud.ownsTarget(e.target) && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.type !== 'keydown' || e.repeat) return;
       if (e.key === 'Shift' || e.ctrlKey || e.altKey || e.metaKey) return;

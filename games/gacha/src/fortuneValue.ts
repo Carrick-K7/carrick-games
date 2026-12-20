@@ -1,3 +1,5 @@
+import { HONORS } from './fortuneHonors.js';
+
 // Fixed, offline USD comparisons. Dated price sources and units are listed in HANDOFF.md.
 export const snapshot = { date: '2025-06-30', goldOz: 3287.45, btc: 107135.33, wti: 66.30 };
 const troyGrams = 31.1034768;
@@ -22,11 +24,7 @@ const titles: [number, string, string][] = [
   [0, '初来乍到', 'New arrival'],
   [550, '小有积蓄', 'Saver'],
   [1199, '初露锋芒', 'On the rise'],
-  [1e4, '财力渐丰', 'Prosperous'],
-  [1e5, '初有身家', 'Rising star'],
-  [1e6, '百万富翁', 'Millionaire'],
-  [1e7, '千万富翁', 'Multimillionaire'],
-  [1e8, '亿万富翁', 'Centimillionaire'],
+  ...HONORS.map(({target, zh, en}): [number, string, string] => [target, zh, en]),
   [1e9, '十亿富翁', 'Billionaire'],
   [1e10, '商业巨头', 'Tycoon'],
   [1e11, '财富大亨', 'Magnate'],

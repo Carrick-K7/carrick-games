@@ -9,7 +9,7 @@ for (const viewport of [{ width:1280,height:800 }, { width:320,height:568 }, { w
     const balance = page.locator('[data-value=balance]');
     const canvas = page.locator('#gameCanvas');
     await expect(balance).toHaveText('$1,000');
-    await expect(page.getByTestId('gacha-case')).toContainText('$45.75');
+    await expect(page.getByTestId('gacha-case').locator('.ft-cost')).toContainText('$50');
     await canvas.focus();
     await page.keyboard.press('Space');
     await expect(page.getByTestId('gacha-open')).toBeVisible();
@@ -21,9 +21,9 @@ for (const viewport of [{ width:1280,height:800 }, { width:320,height:568 }, { w
     await expect(balance).toHaveText('$950');
     await expect(canvas).toHaveAttribute('data-gacha-screen','result',{timeout:15000});
     const saved = await page.evaluate(()=>JSON.parse(localStorage.getItem('gacha-stats')!));
-    const prize = saved.wealth.history[0];
+    const prize = saved.wealth.history.find((row: {mode:string})=>row.mode==='case');
     expect(prize.cost).toBe(50);
-    expect(saved.wealth.total).toBe(950+prize.amount);
+    expect(saved.wealth.total).toBe(950+prize.amount+(prize.amount===20000?500:0));
     const final = '$'+saved.wealth.total.toLocaleString('en-US');
     await expect(balance).toHaveText(final);
     await expect(page.locator('.ft-again [role=status]')).toHaveText('$' + prize.amount.toLocaleString('en-US'));
@@ -72,11 +72,13 @@ test('daily claim, curve and wealth milestones survive reload, including a playe
   await expect(page.locator('.ft-unlocks')).toContainText('曾达到');
   const slider = page.getByRole('slider');
   await slider.focus();
-  await page.keyboard.press('ArrowLeft');
   await expect(slider).toHaveValue('63');
   await expect(page.locator('.ft-chart output')).toContainText('$10 · 减少 $10');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.ft-chart output')).toContainText('+$60');
+  await page.keyboard.press('ArrowLeft');
+  await expect(slider).toHaveValue('62');
+  await expect(page.locator('.ft-chart output')).toContainText('$20 · 减少 $20');
+  await page.getByTestId('curve-day').click();
+  await expect(page.locator('.ft-chart output')).toContainText('$70');
   await page.getByTestId('wealth-stats').click();
   await expect(page.locator('.ft-log > div')).toHaveCount(1);
   await expect(page.locator('.ft-log')).toContainText('签到');

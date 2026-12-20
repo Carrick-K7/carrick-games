@@ -98,6 +98,7 @@ export class FortuneGames {
   private stroke?: Stroke;
   private round: FortuneRound;
   private balance = 0;
+  private factor = 1;
   private rejected = false;
   private revealed = false;
   private paused = false;
@@ -111,6 +112,7 @@ export class FortuneGames {
     private readonly sound: () => void,
     private zh: boolean,
     private readonly onReveal: () => void,
+    nextTicket: () => void,
   ) {
     this.root.className = 'ftg';
     this.root.dataset.mode = mode;
@@ -134,6 +136,7 @@ export class FortuneGames {
       if (this.blocked || !this.revealed || !this.funded) return;
       this.round = this.deal();
       this.revealed = false;
+      nextTicket();
       this.render();
       this.sound();
       if (!event.detail) this.get(this.table ? '[data-guess]' : '.ftg-actions button').focus({ preventScroll: true });
@@ -179,7 +182,7 @@ export class FortuneGames {
   }
 
   private get funded() {
-    return !this.rejected && this.balance >= TICKETS[this.mode];
+    return !this.rejected && this.balance >= TICKETS[this.mode] * (this.revealed ? 1 : this.factor);
   }
 
   // A paid ticket stays playable even when it used the last dollars available.
@@ -284,10 +287,10 @@ export class FortuneGames {
   private render() {
     const { zh, round } = this;
     const { first, second } = round;
-    const dollars = this.revealed ? round.dollars : undefined;
-    const cost = TICKETS[this.mode];
+    const dollars = this.revealed ? round.dollars! * this.factor : undefined;
+    const cost = TICKETS[this.mode] * this.factor;
     const locked = !this.scratching && !this.rolling && !this.funded;
-    this.table?.render(zh, this.rolling, round.guess, first, second);
+    this.table?.render(zh, this.rolling, round.guess, first, second, this.factor);
     this.root.dataset.rolling = String(this.rolling);
     this.root.lang = zh ? 'zh-CN' : 'en';
     this.root.dataset.settled = String(this.revealed);
@@ -299,7 +302,7 @@ export class FortuneGames {
     this.next.hidden = !this.revealed;
     const warning = this.get('.ftg-warning');
     warning.hidden = !locked;
-    warning.textContent = locked ? (zh ? '余额不足，可前往签到。' : 'Insufficient funds. Visit daily check-in.') : '';
+    warning.textContent = locked ? (zh ? '余额不足' : 'Insufficient funds') : '';
     this.get('.ftg-price').textContent = (round.dollars === undefined
       ? (zh ? '票价 ' : 'Ticket ') : (zh ? '已付 ' : 'Paid ')) + usd(cost);
     const heading = this.get('h2');
@@ -317,36 +320,34 @@ export class FortuneGames {
       heading.textContent = zh ? '刮刮乐' : 'Scratch card';
       this.foil.hidden = this.revealed;
       const amounts = this.get('.ftg-amounts');
+      const digits = Math.max(6, ...round.ticket.map(v => usd(v * this.factor).length));
+      amounts.style.fontSize = `${40 / digits}cqi`;
       amounts.setAttribute('aria-hidden', String(!this.revealed));
       amounts.querySelectorAll('b').forEach((cell, i) => {
-        cell.textContent = round.ticket[i] === undefined ? '' : usd(round.ticket[i]);
+        cell.textContent = round.ticket[i] === undefined ? '' : usd(round.ticket[i] * this.factor);
       });
-      message.textContent = !this.revealed
-        ? (zh ? '首次刮开即付票价，三格金额相加。' : 'First scratch pays for the ticket. All three amounts add up.')
-        : '';
       this.get('.ftg-actions button').innerHTML = `${zh ? '一键揭晓' : 'Reveal all'}
         <small class="ft-cost">${this.scratching ? (zh ? '已付' : 'Paid') : (zh ? '票价' : 'Ticket')} ${usd(cost)}</small>`;
       this.next.textContent = zh ? '下一张' : 'New ticket';
     } else {
       heading.textContent = zh ? '猜大小' : 'High or low';
-      this.get('.ftg-pick').textContent = round.guess === undefined
-        ? (zh ? '猜两骰之和或对子，确认后扣票' : 'Pick a sum or a pair. A roll costs one ticket.')
-        : guessName(round.guess, zh) + (this.rolling ? (zh ? ' · 掷骰中…' : ' · Rolling…') : '');
+      this.get('.ftg-pick').textContent = round.guess === undefined ? '' : guessName(round.guess, zh);
       message.textContent = !this.revealed || !first || !second ? ''
         : `${first} + ${second} = ${first + second}  ·  ` + (dollars ? (zh ? '猜中' : 'Hit') : (zh ? '未中' : 'Miss'));
       this.next.textContent = zh ? '下一局' : 'Next round';
     }
   }
 
-  update(zh: boolean, paused: boolean, balance: number) {
+  update(zh: boolean, paused: boolean, balance: number, factor: number) {
     if (this.destroyed) return;
     if (this.paused !== paused) {
       this.paused = paused;
       this.root.inert = paused;
       if (paused) this.endStroke();
     }
-    if (zh !== this.zh || this.balance !== balance) {
-      if (this.balance !== balance) this.rejected = false;
+    if (zh !== this.zh || this.balance !== balance || this.factor !== factor) {
+      if (this.balance !== balance || this.factor !== factor) this.rejected = false;
+      this.factor = factor;
       this.balance = balance;
       this.zh = zh;
       this.render();
