@@ -7,6 +7,7 @@ type GameId = (typeof library)[number][0];
 const mediaOptions: Partial<Record<GameId, { seconds: number; thumbnails: boolean; poster?: string }>> = {
   fps: { seconds: 48, thumbnails: true },
   utopia: { seconds: 40, thumbnails: true },
+  fortune: { seconds: 32, thumbnails: true },
   poker: { seconds: 36, thumbnails: true, poster: 'poster.webp' },
 };
 const number = (value: number) => String(value).padStart(2, '0');

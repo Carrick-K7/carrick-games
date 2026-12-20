@@ -86,7 +86,7 @@ function renderLibrary() {
     const hideCover = () => (art.hidden = true);
     art.onerror = hideCover;
     if (id === 'poker') {
-      art.srcset = import.meta.env.BASE_URL + 'covers/poker@2x.webp 2x';
+      art.srcset = import.meta.env.BASE_URL + 'covers/poker-2x.webp 2x';
       art.onerror = () => {
         art.onerror = hideCover;
         if (art.currentSrc === art.src) hideCover();

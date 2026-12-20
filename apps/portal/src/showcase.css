@@ -53,11 +53,11 @@
 #showcase[data-id='reality'] { --shade: #061e2c; --art-width: 83%; --art-y: 57%; }
 #showcase[data-id='utopia'] { --shade: #231b25; --art-width: 86%; --art-y: 25%; }
 #showcase[data-id='snooker'] { --shade: #081817; --art-width: 69%; --art-y: 54%; }
-#showcase[data-id='fortune'] { --shade: #0d1522; --art-width: 57%; --art-y: 48%; }
+#showcase[data-id='fortune'] { --shade: #081e19; --art-width: 57%; --art-y: 50%; }
 #showcase[data-id='poker'] { --shade: #0d1d20; }
 
 /* Keep the in-game status bar above the visible portion of the canvas. */
-:is([data-id='villa'], [data-id='fortune']) .scene img {
+[data-id='villa'] .scene img {
   position: absolute;
   top: -10%;
   height: 110%;
@@ -295,7 +295,6 @@ button#next { right: max(var(--inset), env(safe-area-inset-right)); }
   .meter { gap: 8px; }
   #enter { padding-inline: 1.5em; }
   #showcase[data-id='fps'] { --art-x: 63%; }
-  #showcase[data-id='fortune'] { --art-x: 43%; }
 }
 @media (min-width: 681px) and (max-height: 510px) {
   #showcase { --mark: min(39vw, 80svh); }
@@ -327,7 +326,6 @@ button#next { right: max(var(--inset), env(safe-area-inset-right)); }
       linear-gradient(180deg, transparent calc(var(--picture) - 1px), var(--shade) var(--picture));
   }
   #showcase[data-id='fps'] { --art-x: 86%; --art-y: 0%; }
-  #showcase[data-id='fortune'] { --art-x: 50%; --art-y: 42%; }
   [data-id='poker'] .scene { align-items: flex-start; padding-top: calc(var(--picture) * .23); font-size: 16px; }
   [data-id='poker'] .scene div { width: min(22.5%, 132px); }
   .stage {

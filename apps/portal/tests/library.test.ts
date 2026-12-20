@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { destination, library, versionLabel } from '../src/library';
 
@@ -20,6 +21,13 @@ describe('navigation', () => {
         return createHash('sha256').update(readFileSync(file)).digest('hex');
       });
       expect(new Set(hashes).size, id).toBe(4);
+    }
+  });
+  it('keeps public asset paths compatible with the release unpacker', () => {
+    const root = new URL('../public/', import.meta.url);
+    for (const path of readdirSync(root, { recursive: true })) {
+      expect(path.length, path).toBeLessThanOrEqual(255);
+      for (const part of path.split(sep)) expect(part, path).toMatch(/^[A-Za-z0-9_-][A-Za-z0-9_+.-]*$/);
     }
   });
   it('ignores mismatched release identities', () => {

@@ -4,6 +4,7 @@ import { library } from '../src/library';
 const hdMedia: Partial<Record<(typeof library)[number][0], { video: number[]; photo: number[] }>> = {
   fps: { video: [1280, 720, 48], photo: [2560, 1440] },
   utopia: { video: [1920, 1080, 40], photo: [3840, 2160] },
+  fortune: { video: [1920, 1080, 32], photo: [2560, 1440] },
   poker: { video: [1920, 1080, 36], photo: [3840, 2160] },
 };
 
@@ -15,7 +16,8 @@ for (const [id, name] of library) {
     await page.route('**/*/current.json', (route) => route.abort());
     page.on('request', (r) => {
       if (r.resourceType() === 'media') movies.push(r.url());
-      if (/\/media\/(fps|utopia|poker)\/[1-4]\.webp$/.test(r.url())) fullSize.push(r.url());
+      const shot = new URL(r.url()).pathname.match(/\/media\/([^/]+)\/[1-4]\.webp$/);
+      if (shot && Object.hasOwn(hdMedia, shot[1])) fullSize.push(r.url());
     });
     await page.goto('/');
     await page.locator('#shelf [data-id="' + id + '"]').click();
@@ -52,8 +54,9 @@ for (const [id, name] of library) {
     await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
     expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual(expectedVideo);
     if (hd) {
-      await video.evaluate((v, target) => { v.currentTime = target; }, seconds - 6);
-      await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(seconds - 6);
+      const seek = id === 'fortune' ? 30 : seconds - 6;
+      await video.evaluate((v, target) => { v.currentTime = target; }, seek);
+      await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(seek);
     }
     expect(movies[0]).toContain('/media/' + id + '/trailer.mp4');
     const thumbnails = page.locator('.reel button');
@@ -106,8 +109,8 @@ test('Poker keeps the same card size on high-density screens and falls back if t
       await image.decode();
       return [image.currentSrc.split('/').pop(), image.naturalWidth, image.naturalHeight];
     });
-    await expect.poll(loaded).toEqual(['poker@2x.webp', 640, 400]);
-    await page.route('**/covers/poker@2x.webp', route => route.abort());
+    await expect.poll(loaded).toEqual(['poker-2x.webp', 640, 400]);
+    await page.route('**/covers/poker-2x.webp', route => route.abort());
     await page.reload();
     await expect(cover).not.toHaveAttribute('srcset', /2x/);
     await expect.poll(loaded).toEqual(['poker.webp', 640, 400]);

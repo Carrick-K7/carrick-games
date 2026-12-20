@@ -224,36 +224,36 @@ export const guides = {
   },
   fortune: {
     zh: {
-      shots: ['箱子解锁', '转轮揭晓', '本次藏品', '收藏册'],
+      shots: ['指针停在皇家蓝宝石', '刮开第一格', '猜正好 7', '身家里程碑'],
       steps: [
         [
-          '打开第一箱',
-          '点击箱子或按空格开箱。锁扣打开后，转轮会从指针下方划过。等它慢下来，看看最后停在哪一件藏品上。',
+          '打开宝石秘匣',
+          '初始虚拟余额为 $1,000，每日签到可领 $2,000。点一下箱子，等指针下的宝石停稳。开箱的基础票价为 $50。',
         ],
         [
-          '查一查还缺什么',
-          '点击顶部的收藏进度或按 C 打开收藏册。按稀有度切换分组，对照已收集的物品和未解锁的轮廓，找到还缺的那一件。',
+          '刮票或猜点数',
+          '花 $20 刮开三格奖券，或花 $30 猜两颗骰子的点数和。调整倍率会同时改变票价和奖金，余额必须够付整张票。',
         ],
         [
-          '回看抽取记录',
-          '从菜单打开统计，对照总次数和各档稀有度的记录。每次开箱在开始时记一次，中途查看收藏册不会重复累计。',
+          '点亮七枚勋章',
+          '在财富中心查看购买力，在成就墙查看净值曲线。身家首次达到每档目标时，可获得该档金额 5% 的游戏奖励。',
         ],
       ],
     },
     en: {
-      shots: ['Unlocking the case', 'The spinning reel', 'Item reveal', 'The collection'],
+      shots: ['The reel stops on a royal sapphire', 'Revealing the first panel', 'Rolling for seven', 'Wealth milestones'],
       steps: [
         [
-          'Open a case',
-          'Click the case or press Space. Once the lock opens, watch the reel move past the pointer. See which item lands under it as the reel slows.',
+          'Open the Gem Vault',
+          'Start with $1,000 in virtual funds and claim $2,000 each day. Tap the vault and watch the gem reel slow to a stop. A base ticket costs $50.',
         ],
         [
-          'Find the gaps',
-          'Click the collection progress at the top or press C. Browse each rarity tier and compare the unlocked items with the silhouettes of the pieces you are missing.',
+          'Scratch or roll',
+          'Reveal three panels for $20 or call the sum of two dice for $30. A multiplier scales both the ticket price and the prize. Your balance must cover the full ticket.',
         ],
         [
-          'Check the history',
-          'Open statistics from the menu to compare the total number of draws with the count in each tier. A draw is recorded once when it starts, even if you open the collection during the reveal.',
+          'Light up seven medals',
+          'Check your purchasing power in the Wealth Center and track your balance on the achievement wall. Each new milestone awards 5% of its target in game funds.',
         ],
       ],
     },

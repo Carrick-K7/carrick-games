@@ -106,15 +106,15 @@ export const library = [
     'Fortune',
     {
       zh: {
-        genre: '模拟开箱',
-        feature: '收藏图鉴',
-        description: '打开箱子，等转轮停下揭晓藏品。对照图鉴补齐收藏，查看各稀有度的抽取记录。',
+        genre: '开箱与竞猜',
+        feature: '身家里程碑',
+        description: '宝石转轮会停在哪一格？刮一张奖券，猜一把骰子，看看你的虚拟身家能点亮几枚勋章。',
       },
       en: {
-        genre: 'Case collecting',
-        feature: 'Item gallery',
+        genre: 'Games of chance',
+        feature: 'Wealth milestones',
         description:
-          'Open a case and see where the reel stops. Browse your collection for missing items and check your draw history by rarity.',
+          'Where will the gem reel stop? Scratch a ticket, call the dice and see how many medals your virtual balance can unlock.',
       },
     },
   ],
