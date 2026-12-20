@@ -37,13 +37,32 @@ it('cleans the cue tail and retains the body across repeated shots', () => {
     prepareImpact(name, pcm, 48000);
     assert.ok(energy(pcm.subarray(4800)) < oldTail * 0.08);
   }
-  assert.equal(impactLayer('cue', 1), 0);
-  assert.ok(impactLayer('cue', 3) > 0);
-  assert.ok(impactLayer('cue', 5) < 0.2);
+  assert.equal(impactLayer('cue', 0.5), 0.045);
+  assert.equal(impactLayer('cue', 1), 0.1135);
+  assert.equal(impactLayer('cue', 3), 0.3875);
+  assert.equal(impactLayer('cue', 5), 0.525);
   assert.equal(impactLayer('ball', 0.15), 0);
   assert.equal(impactLayer('ball', 3.15), 2);
   assert.equal(impactLayer('cushion', 3), 1);
   assert.equal(impactLayer('pot', 4), 0);
+});
+
+it('gives hard strokes a more pronounced first 10 ms while retaining the cue body', () => {
+  const [body, tip] = soundSamples.cue.map((name) => {
+    const pcm = recording(name);
+    prepareImpact(name, pcm, 48000);
+    return pcm.subarray(0, 4096);
+  });
+  const ratios = [1, 3, 5].map((speed) => {
+    const mix = impactLayer('cue', speed);
+    const weight = Math.sqrt(1 - mix * mix);
+    assert.ok(weight > 0.85);
+    const hit = body.map((sample, i) => weight * sample + mix * tip[i]);
+    assert.ok(hit.every((sample) => Math.abs(sample) < 0.75));
+    return 10 * Math.log10(energy(hit.subarray(0, 480)) / energy(hit.subarray(480)));
+  });
+  assert.ok(ratios[0] > 8 && ratios[0] < ratios[1] && ratios[1] < ratios[2]);
+  assert.ok(ratios[2] - ratios[0] > 1.3);
 });
 
 it('keeps a repeatable attack with a brighter hard stroke and distinct off-centre hits', () => {

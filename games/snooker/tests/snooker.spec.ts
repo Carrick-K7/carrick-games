@@ -300,6 +300,7 @@ async function localFrame(page: Page) {
       scores: number[] = [];
     const app = create({
       canvas,
+      assetUrl: (path: string) => new URL(path, new URL(url, location.href)).href,
       logicalWidth: 980,
       logicalHeight: 620,
       isZhLang: () => true,
@@ -314,6 +315,57 @@ async function localFrame(page: Page) {
     return { app, scores };
   }, gameModuleUrl('snooker'));
 }
+
+test('a pack split keeps the first ball attack and frees complete layers when muted', async ({ page }) => {
+  const frame = await localFrame(page);
+  await frame.evaluate(({ app }) => {
+    app.audio.enabled = true;
+    app.audio.unlock();
+  });
+  await expect.poll(() => frame.evaluate(({ app }) => app.audio.buffers.size)).toBe(8);
+  const results = await frame.evaluate(({ app }) => {
+    const { audio, game } = app;
+    const ctx = audio.context as AudioContext;
+    // All contacts below are delivered in a single playback quantum.
+    let now = ctx.currentTime;
+    Object.defineProperty(ctx, 'currentTime', { get: () => now });
+    const active = () => Array.from(audio.impacts, (hit: any) => [...hit.sources]).flat();
+    const apex = game.balls.find((b: { id: number }) => b.id === 8);
+    const angle = Math.atan2(apex.y - game.cue.y, apex.x - game.cue.x);
+    const world = game.world;
+    let count = 0;
+    let first: AudioBufferSourceNode[] = [];
+    world.onEvent = (event: { type: string }) => {
+      if (event.type !== 'ball') return;
+      audio.play(event, 0);
+      if (count++ === 0) first = active();
+    };
+    world.strike(angle, 80, { x: 0, y: 0 });
+    for (let i = 0; i < 500 && !count; i++) world.tick();
+    world.tick();
+    const pack = active();
+    // Even unrelated rail impacts cannot cut off a fresh velocity blend.
+    for (let a = 1; a < 20; a++) audio.play({ type: 'cushion', speed: 1, a }, 0);
+    const crowded = active();
+    now += 0.06;
+    audio.play({ type: 'pot', speed: 1, a: 8 }, 0);
+    const later = active();
+    audio.silence();
+    const silent = active().length;
+    app.destroy();
+    return {
+      count,
+      first: first.length,
+      pack: pack.length,
+      crowded: crowded.length,
+      preserved: first.every((s) => crowded.includes(s)),
+      retired: first.every((s) => !later.includes(s)),
+      silent,
+    };
+  });
+  expect(results.count).toBeGreaterThan(16);
+  expect(results).toMatchObject({ first: 2, pack: 6, crowded: 16, preserved: true, retired: true, silent: 0 });
+});
 
 test('only a committed pot lights the object line and pocket when the player changes power', async ({ page }) => {
   const frame = await localFrame(page);
