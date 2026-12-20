@@ -1,12 +1,13 @@
-import {media} from './resources.js?v=2.11.0'
-import {galleryItems} from './world.js?v=2.11.0'
+import {media} from './resources.js?v=2.11.1'
+import {galleryItems} from './world.js?v=2.11.1'
 const cache=new Map(),art={meshes:{}}
 const common=['ripstop','oxide','hide','alloy','sky','grain','patina']
 const landscape=['airframe','pier','operator','recovery','ground','plate','graphite','cement']
-// Decide before starting the media requests. The native module graph is a
-// useful real transfer sample even when NetworkInformation isn't supported.
+// The lobby's module graph is our first real transfer sample. A nominal
+// 4G / 10 Mbps connection can still stall on a burst of large models.
 export function compactStart(milliseconds,link){
- return milliseconds>=3200||!!link?.saveData||link?.downlink>0&&link.downlink<=5||
+ const budget=link?.downlink>10?3200:600
+ return milliseconds>=budget||!!link?.saveData||link?.downlink>0&&link.downlink<=5||
   ['slow-2g','2g','3g'].includes(link?.effectiveType)
 }
 // A large model can take longer than the idle timeout on a healthy connection.
@@ -104,7 +105,7 @@ function mesh(k,required=false){
  const job=once('mesh:'+k,async(signal,progress)=>{
   const [buffer,{decodeModels}]=await Promise.all([
    download(file,signal,progress,required?'high':'auto'),
-   import('./collection.js?v=2.11.0').catch(cause=>{
+   import('./collection.js?v=2.11.1').catch(cause=>{
     throw Object.assign(Error('模型解码器不可用',{cause}),{permanent:true,decoder:true})
    })
   ])
