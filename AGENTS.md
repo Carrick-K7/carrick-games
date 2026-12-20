@@ -10,7 +10,7 @@
 | Carrick FPS | [games/fps](games/fps/AGENTS.md) | fps | [接手说明](games/fps/HANDOFF.md) |
 | Carrick Villa | [games/villa](games/villa/AGENTS.md) | villa | [接手说明](games/villa/HANDOFF.md) |
 | Carrick Reality | [games/reality](games/reality/AGENTS.md) | reality | [接手说明](games/reality/HANDOFF.md) |
-| Carrick Utopia | [games/utopia](games/utopia/AGENTS.md) | utopia | [接手说明](games/utopia/HANDOFF.md) |
+| Carrick Utopia | [games/utopia](games/utopia/AGENTS.md) | utopia | 已完成 · [验收记录](games/utopia/ACCEPTANCE.md) |
 | Carrick Snooker | [games/snooker](games/snooker/AGENTS.md) | snooker | [接手说明](games/snooker/HANDOFF.md) |
 | Carrick Poker | [games/texashold](games/texashold/AGENTS.md) | poker | [接手说明](games/texashold/HANDOFF.md) |
 | Carrick Fortune | [games/gacha](games/gacha/AGENTS.md) | fortune | [接手说明](games/gacha/HANDOFF.md) |

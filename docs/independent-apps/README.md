@@ -12,7 +12,7 @@
 | fps 2.9.1 | `games/fps`，原 Breakwater | 保存版本 24，`36b4d3cc7a6ca1409ae47a5de28c0ebcc0160f00`。沿用 2.9.0 四种模式、永久掩体、AI、回廊、模型、声音与工具，修正慢速下载中断开局 |
 | villa 1.26.6 | `games/villa`，从 1.26.5 | 保留 Three.js、住宅、庄园、飞行、宠物、资产和模型来源 |
 | reality 2.5.0 | `games/reality`，原 City | 保存版本 28，`7f69ca9bd6b1edb04b0feda8224c9717dcab4209`。两张城市图、WASM、公交、[回放与验收](../../games/reality/HANDOFF.md) |
-| utopia 1.1.0-dev | `games/utopia`，原 Metropolis | 以保存版本 13 的 1.0.0 为基线，合入[开发交接包](../../games/utopia/HANDOFF.md)中的 Development。Next 的未集成模块单独保留 |
+| utopia 1.1.0-dev | `games/utopia`，原 Metropolis | 以保存版本 13 的 1.0.0 为基线，合入[开发交接包](../../games/utopia/README.md#源码来源)中的 Development。Next 的未集成模块单独保留 |
 | snooker 2.1.2 | `games/snooker`，从 2.1.1 | 保留已提交物理、球台、视角、AI 和声音。暂停中的 2.2.0 单独保存，未混入 |
 | poker 2.3.2 | `games/texashold`，从 2.3.1 | 牌局和数据 ID 不变。多局测试在出现确认操作时真实确认全押，继续核对筹码守恒 |
 | fortune 1.1.6 | `games/gacha`，从 1.1.5 | 保留概率、库存、图标、声音和存档 |
