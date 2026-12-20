@@ -52,6 +52,8 @@ npm run test:integration
 npm run preview -- --port=8080
 ```
 
+单应用完成开发并提交后，在干净的任务分支运行 `npm run ship -- poker`。可替换为上表任一命令 ID。工具会同步、验证、快进推送主线并核验线上文件。用 `npm run release:status -- poker` 或 `npm run release:status -- all --json` 只读查询。命令行契约与故障恢复见[发布说明](docs/independent-apps/cutover.md)。
+
 完整预览地址为 [本地游戏库](http://127.0.0.1:8080/)。单独预览门户时，版本信息可缺省。`npm run test:e2e` 运行所有活动应用，软件渲染环境按需分别运行单款。`npm run test:legacy -- dist` 需另有原站的完整 v1 构建，独立校验历史资源和入口。没有旧构建时使用独立历史检出准备，不要从现有生产目录取文件。
 
 ## 目录和版本

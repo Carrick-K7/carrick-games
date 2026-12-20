@@ -1,0 +1,219 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { recomputeLock, checkScope, checkPlan, checkLive, resultOf, cli } from '../../scripts/ship.mjs';
+import { graph } from '../../scripts/plan.mjs';
+import { readSnapshot } from '../../scripts/ci-apps.mjs';
+import { ids, workspacePath } from '../../scripts/targets.mjs';
+
+const records = graph();
+const lock = JSON.parse(readFileSync('package-lock.json'));
+test('ship requires a single named workspace, including the lock and historical aliases', async () => {
+  for (const id of ids) {
+    const path = workspacePath(id),
+      after = structuredClone(lock);
+    after.packages[path].version = '77.1.5';
+    checkScope(id, [path + '/index.html', 'package-lock.json'], lock, after, records);
+    const other = id === 'portal' ? 'fps' : 'portal';
+    assert.throws(() => checkScope(other, ['package-lock.json'], lock, after, records), { code: 'UNRELATED_LOCK' });
+    for (const bad of ['scripts/check.mjs', 'README.md', workspacePath(other) + '/index.html', 'games/legacy/a'])
+      assert.throws(() => checkScope(id, [bad], lock, lock, records), { code: 'OUTSIDE_APP' });
+  }
+  await assert.rejects(cli(['ship', 'fps', '--force']), { code: 'INVALID_ARGUMENTS' });
+  await assert.rejects(cli(['ship', 'all']), { code: 'INVALID_ARGUMENTS' });
+  const targets = [{ id: 'fps', version: '1.0.0', runtime: true }];
+  assert.throws(() => checkPlan('fps', { targets }, { handledVersion: '1.0.0' }), {
+    code: 'VERSION_NOT_INCREMENTED',
+  });
+  assert.throws(() => checkPlan('fps', { targets, full: true }), { code: 'OUTSIDE_APP' });
+});
+test('missing scoped state stays explicit, no seed and no unrelated state requests', async () => {
+  const seen = [];
+  const snap = await readSnapshot(
+    async (url) => {
+      seen.push(url);
+      return new Response('', { status: 503 });
+    },
+    ['villa'],
+    true,
+  );
+  assert.deepEqual(snap, { schema: 2, apps: { villa: null } });
+  assert.deepEqual(seen, ['https://games.carrick7.com/release-state/villa.json']);
+});
+test('a green job alone cannot prove a live release, and rollback is distinct', () => {
+  const run = { head_sha: 'a'.repeat(40), status: 'completed', conclusion: 'success' };
+  const checks = [{ name: 'verify-fps', conclusion: 'success' }];
+  assert.equal(resultOf('fps', {}, run, checks).status, 'VERIFIED');
+  assert.equal(resultOf('fps', { handledRevision: run.head_sha }, run, checks).status, 'ROLLED_BACK');
+  assert.equal(
+    resultOf('fps', { active: { revision: run.head_sha }, handledRevision: run.head_sha }, run, checks).status,
+    'LIVE',
+  );
+});
+test('live check verifies pointer, entry, release and every immutable resource', async () => {
+  const hash = (b) => createHash('sha256').update(b).digest('hex');
+  const revision = 'a'.repeat(40),
+    base = '/fps/releases/1.0.0/' + revision + '/';
+  const id = { schema: 2, id: 'fps', updated: '2026-12-20', version: '1.0.0', revision, base };
+  const manifest = JSON.stringify({ ...id, files: { 'index.html': hash('entry'), 'texture.bin': hash('pixels') } });
+  id.digest = hash(manifest);
+  const map = {
+    '/fps/': 'entry',
+    '/fps/current.json': JSON.stringify(id),
+    [base + 'index.html']: 'entry',
+    [base + 'texture.bin']: 'pixels',
+    [base + 'release.json']: manifest,
+  };
+  await checkLive('fps', id, async (p) => map[p]);
+  for (const key of Object.keys(map))
+    await assert.rejects(checkLive('fps', id, async (p) => (key === p ? '{}' : map[p])));
+});
+
+test('lock calculation uses only the owned manifest plus locked siblings and leaves the checkout intact', () => {
+  const start = readFileSync('package-lock.json');
+  const isolated = recomputeLock('portal', (cmd, args, cwd) => {
+    assert.equal(cmd, 'npm');
+    assert(args.includes('--ignore-scripts') && args.includes('--package-lock-only'));
+    assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'games/villa/package.json'))), lock.packages['games/villa']);
+    assert.notEqual(cwd, process.cwd());
+    writeFileSync(join(cwd, 'package-lock.json'), '{}');
+  });
+  assert.equal(isolated.toString(), '{}');
+  assert.deepEqual(readFileSync('package-lock.json'), start);
+});
+test('a sibling failure does not hide the successful job unless integration is required', () => {
+  const run = { head_sha: 'a'.repeat(40), status: 'completed', conclusion: 'failure' };
+  const checks = [
+    { name: 'verify-portal', conclusion: 'success' },
+    { name: 'verify-villa', conclusion: 'failure' },
+  ];
+  for (const [integration, expected] of [
+    ['success', 'CI_FAILED'],
+    ['failure', 'CI_FAILED'],
+    ['skipped', 'VERIFIED'],
+  ])
+    assert.equal(
+      resultOf('portal', {}, run, [...checks, { name: 'integration', conclusion: integration }]).status,
+      expected,
+    );
+});
+// Use real Git ancestry, not a mocked name-only diff. No network or node_modules.
+test('two pushes, a failed sibling, docs, sparse checkout and a shared gate', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'cg-events-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'Fixture',
+    GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+    GIT_COMMITTER_NAME: 'Fixture',
+    GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+  };
+  delete env.GITHUB_SHA;
+  for (const name of Object.keys(env))
+    if (name.startsWith('GIT_') && !/^GIT_(AUTHOR|COMMITTER)_/.test(name)) delete env[name];
+  const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: root, env, encoding: 'utf8' }).trim();
+  const git = (...a) => run('git', ...a);
+  const put = (name, content) => writeFileSync(join(root, name), content);
+  const commit = () => {
+    git('add', '-A');
+    git('commit', '-qm', 'fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  for (const item of ['package.json', 'package-lock.json']) cpSync(item, join(root, item));
+  for (const dir of ['scripts', 'packages'])
+    cpSync(dir, join(root, dir), { recursive: true, filter: (p) => !p.includes('node_modules') });
+  for (const { dir, pkg } of records.components) {
+    mkdirSync(join(root, dir), { recursive: true });
+    put(dir + '/package.json', JSON.stringify(pkg));
+  }
+  const initial = commit();
+  const state = Object.fromEntries(
+    records.components.map(({ id, pkg }) => {
+      const active = {
+        schema: 2,
+        id,
+        version: pkg.version,
+        revision: initial,
+        digest: 'a'.repeat(64),
+        updated: '2026-12-20',
+        base: (id === 'portal' ? '/' : '/' + id + '/') + 'releases/' + pkg.version + '/' + initial + '/',
+      };
+      return [
+        id,
+        {
+          schema: 2,
+          id,
+          initial: false,
+          generation: 1,
+          handledVersion: pkg.version,
+          handledRevision: initial,
+          active,
+          previous: null,
+        },
+      ];
+    }),
+  );
+  const updated = structuredClone(lock);
+  function bump(id) {
+    const path = workspacePath(id),
+      pkg = updated.packages[path];
+    pkg.version = '90.0.1';
+    put(path + '/package.json', JSON.stringify({ ...pkg, private: true }));
+    put('package-lock.json', JSON.stringify(updated));
+  }
+  function plan(base, failId = '') {
+    const job = {
+      GITHUB_SHA: git('rev-parse', 'HEAD'),
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REPOSITORY: 'Carrick-K7/carrick-games',
+      GITHUB_REF: 'refs/heads/main',
+      GITHUB_RUN_ID: '101',
+      GITHUB_RUN_ATTEMPT: '1',
+      CG_BASE: base,
+    };
+    const code = `import {eventPlan,forRun} from './scripts/ci-apps.mjs';
+    const rows=${JSON.stringify(state)},env=${JSON.stringify(job)};
+    const p=await eventPlan(env,async url=>{const id=url.split('/').pop().split('.')[0];
+     return id===${JSON.stringify(failId)}?new Response(null,{status:503}):Response.json(rows[id]);});
+    if(JSON.stringify(p)!==JSON.stringify(forRun(env,p.snapshot)))throw Error('Plan mismatch');
+    console.log(JSON.stringify(p))`;
+    return JSON.parse(run('node', '--input-type=module', '-e', code));
+  }
+  bump('villa');
+  const first = commit();
+  assert.deepEqual(
+    plan(initial).targets.map((x) => x.id),
+    ['villa'],
+  );
+  bump('portal');
+  const second = commit();
+  const p = plan(first, 'villa');
+  assert.equal(p.schema, 3);
+  assert.deepEqual(
+    p.targets.map((x) => [x.id, x.runtime, !!x.error]),
+    [['portal', true, false]],
+  );
+  assert.deepEqual(Object.keys(p.snapshot.apps), ['portal']);
+  run('node', 'scripts/ci-apps.mjs', '--scope', 'portal');
+  assert.deepEqual(plan(first), p);
+  git('sparse-checkout', 'disable');
+  put('README.md', 'docs');
+  const doc = commit();
+  assert.deepEqual(plan(second).targets, []);
+  put('games/villa/package.json', '{');
+  bump('fps');
+  commit();
+  const broken = plan(doc, 'villa');
+  assert.equal(broken.full, false);
+  assert.ok(broken.targets.find((x) => x.id === 'villa').error);
+  assert.ok(!broken.targets.find((x) => x.id === 'fps').error);
+  const prev = git('rev-parse', 'HEAD');
+  put('scripts/ci-apps.mjs', readFileSync('scripts/ci-apps.mjs', 'utf8') + '\n// global check\n');
+  commit();
+  assert.equal(plan(prev).full, true);
+});

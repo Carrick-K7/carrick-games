@@ -66,6 +66,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24.14.1
+      - run: node scripts/ci-apps.mjs --scope "$TARGET"
       - uses: actions/download-artifact@v4
         with:
           name: app-plan-${{ github.run_attempt }}

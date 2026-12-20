@@ -12,7 +12,7 @@ const receiptFile = `.ci/${app.id}.receipt.json`;
 rmSync(receiptFile, { force: true });
 const bytes = readFileSync('.ci/apps.json');
 const plan = JSON.parse(bytes);
-assert.equal(plan.schema, 2);
+assert.equal(plan.schema, 3);
 assert.equal(plan.targets.filter((t) => t.id === app.id).length, 1, 'Missing or duplicate target');
 if (process.env.GITHUB_ACTIONS) {
   const { forRun } = await import('./ci-apps.mjs');
@@ -35,6 +35,7 @@ checkCheckout();
 const identity = await auditApp(app, plan.revision);
 const receipt = {
   ...identity,
+  protocol: 3,
   generation: selected.generation,
   baseline: selected.baseline,
   mode: plan.mode,

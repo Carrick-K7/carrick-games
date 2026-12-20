@@ -101,6 +101,7 @@ function testPath(path) {
 function verificationPath(path) {
   return testPath(path)
     || path === 'scripts/ci-apps.mjs'
+    || path === 'scripts/ship.mjs'
     || ['scripts/check.mjs', 'scripts/plan.mjs', 'scripts/activation.mjs', 'scripts/verify-app.mjs', 'scripts/application-check.mjs', 'scripts/ci.mjs', 'scripts/ci-browser.mjs', 'scripts/affected.mjs', 'scripts/release-store.mjs'].includes(path)
     || path.startsWith('.github/');
 }

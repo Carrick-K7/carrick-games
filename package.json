@@ -27,6 +27,8 @@
     "test:e2e": "node scripts/apps.mjs test:e2e",
     "verify": "node scripts/apps.mjs verify",
     "install:app": "node scripts/apps.mjs install:app",
+    "ship": "node scripts/ship.mjs ship",
+    "release:status": "node scripts/ship.mjs status",
     "plan": "node scripts/plan.mjs",
     "test:release": "node --experimental-test-isolation=none --test tests/release/affected.test.mjs tests/apps/*.test.mjs",
     "test:legacy": "node tests/with-browser-lock.mjs node tests/apps/legacy.mjs",

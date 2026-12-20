@@ -63,24 +63,29 @@ test('legacy saves and preferences survive new per-game settings', async ({ page
   });
   await page.goto('/fortune/');
   await expect(page.locator('[data-value=pulls]')).toHaveText('17');
-  await page.locator('#overflowBtn').click();
-  await page.locator('.lang-btn[data-lang=en]').click();
-  await page.locator('.theme-btn[data-set=dark]').click();
   await page.goto('/poker/');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-lang', 'zh');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.locator('#overflowBtn').click();
+  await page.locator('.lang-btn[data-lang=en]').click();
+  await page.locator('.theme-btn[data-set=dark]').click();
   await page.goto('/fortune/');
+  await expect(page.locator('[data-value=pulls]')).toHaveText('17');
+  await expect(page.locator('html')).toHaveAttribute('data-lang', 'zh');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.goto('/poker/');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-lang', 'en');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('[data-value=pulls]')).toHaveText('17');
   expect(
     await page.evaluate(() => [
       localStorage.getItem('cg-records'),
       localStorage.getItem('carrick.snooker.preferences.v1'),
       localStorage.getItem('cg-lang'),
+      localStorage.getItem('cg-theme'),
     ]),
-  ).toEqual(['{"texashold":25,"snake":100}', '{"view":"2d","sound":false}', 'zh']);
+  ).toEqual(['{"texashold":25,"snake":100}', '{"view":"2d","sound":false}', 'zh', 'light']);
 });
 
 test('no wildcard HTML fallback for missing files', async ({ request }) => {

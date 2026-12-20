@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { graph, pathsForApps, selectApps } from '../../scripts/plan.mjs';
-import { ids, target, closure, read, baseFor } from '../../scripts/targets.mjs';
+import { ids, canonicalId, target, closure, read, baseFor } from '../../scripts/targets.mjs';
 import { classifyLockChanges } from '../../scripts/affected.mjs';
 
 const records = graph();
+const indexed = id => records.components.find(t => t.id === id);
 const select = (...paths) => selectApps(records, { paths: pathsForApps(paths, records.components) });
 const chosen = (...paths) => select(...paths).targets.map((t) => t.id);
 
@@ -24,12 +25,12 @@ test('eight separate workspaces, including the historical ids, with declared lin
     ['texashold', 'poker'],
     ['gacha', 'fortune'],
   ])
-    assert.equal(target(alias).id, key);
+    assert.equal(canonicalId(alias), key);
   for (const unknown of ['shell', 'snake', '../fps', null]) assert.throws(() => target(unknown));
-  assert.throws(() => baseFor(target('fps'), '../../escape'));
+  assert.throws(() => baseFor(indexed('fps'), '../../escape'));
   for (const id of ['fps', 'utopia', 'reality', 'portal'])
     assert.deepEqual(
-      closure([target(id)]).map((t) => t.id),
+      closure([indexed(id)]).map((t) => t.id),
       [id],
     );
 });
@@ -62,6 +63,7 @@ test('only actual reverse consumers use shared code and art', () => {
     'scripts/plan.mjs',
     'scripts/affected.mjs',
     'scripts/ci-apps.mjs',
+    'scripts/ship.mjs',
     '.github/workflows/deploy.yml',
     'tests/apps/integration.spec.ts',
   ]) {
@@ -105,7 +107,7 @@ test('a docs push retries pending runtime independently and forgets past tests',
       reality: { paths: ['games/reality/dist/index.html'] },
       fps: { paths: ['games/fps/tests/play.spec.ts'] },
     },
-    { poker: { handledVersion: target('poker').pkg.version }, reality: { handledVersion: '0.0.1' } },
+    { poker: { handledVersion: indexed('poker').pkg.version }, reality: { handledVersion: '0.0.1' } },
   );
   assert.deepEqual(
     plan.targets.map((t) => [t.id, t.runtime, !!t.error]),

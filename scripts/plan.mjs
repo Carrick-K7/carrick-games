@@ -3,17 +3,35 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { classifyLockChanges, classifyManifestChanges, compareSemver, selectAffected } from './affected.mjs';
-import { ids, libraries, target, read } from './targets.mjs';
+import { ids, libraries, workspacePath, read } from './targets.mjs';
 import { ROOT } from './files.mjs';
 
 const git = (args) =>
-  execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 32 * 1024 * 1024,
+  }).trimEnd();
 const sha = /^[a-f0-9]{40}$/;
 const workspace = ({ id, path, pkg }) => ({ id, dir: path, pkg });
-export const graph = () => ({
-  components: ids.map((id) => workspace(target(id))),
-  libraries: libraries().map(workspace),
-});
+// The lock is available even in an app-only checkout. Include old dependency
+// edges too: removing a consumer must not hide it from the transition.
+export function graph(before) {
+  const lock = read(resolve(ROOT, 'package-lock.json')).packages;
+  const previous = before?.packages ?? {};
+  const record = (id, dir, pkg = lock[dir]) => ({
+    id,
+    dir,
+    pkg: { ...pkg, dependencies: { ...previous[dir]?.dependencies, ...pkg?.dependencies } },
+  });
+  return {
+    components: ids.map((id) => record(id, workspacePath(id))),
+    libraries: libraries()
+      .map(workspace)
+      .map(({ id, dir, pkg }) => record(id, dir, pkg)),
+  };
+}
 
 export function pathsForApps(paths, components) {
   // Legacy projects remain at their historical paths, outside the active workspaces.
@@ -93,41 +111,59 @@ export function selectApps(records, trigger, pending, state = {}) {
   return { full: selection.full, targets };
 }
 
-export function createAppPlan({ base, snapshot, working = false }) {
+export function createAppPlan({ base, snapshot, working = false, eventOnly = false }) {
   const revision = git(['rev-parse', 'HEAD']);
   if (process.env.GITHUB_SHA && process.env.GITHUB_SHA !== revision) throw Error('Checkout does not match event');
   if (!working && git(['status', '--porcelain'])) throw Error('Verification requires a clean checkout');
-  const records = graph();
   const triggerBase = git([
     'merge-base',
     git(['rev-parse', '--verify', '--end-of-options', base + '^{commit}']),
     revision,
   ]);
+  const records = graph(JSON.parse(git(['show', triggerBase + ':package-lock.json'])));
   const cache = new Map();
   const diff = (from) => {
     if (!cache.has(from)) cache.set(from, compareInputs(from, records, working));
     return cache.get(from);
   };
+  const affected = selectApps(records, diff(triggerBase));
+  const touched = new Set(affected.targets.map((t) => t.id));
+  const unavailable = new Set();
   let pending;
   const state = snapshot?.apps ?? {};
   if (!snapshot) {
     // PRs also catch missing bumps. The first adoption of a new package has no predecessor.
     for (const { id, dir } of records.components) {
+      if (!touched.has(id)) continue;
       const path = triggerBase + ':' + dir + '/package.json';
       if (!git(['ls-tree', triggerBase, '--', dir + '/package.json'])) continue;
-      state[id] = { handledVersion: JSON.parse(git(['show', path])).version };
+      try {
+        state[id] = { handledVersion: JSON.parse(git(['show', path])).version };
+      } catch {
+        // A repair can start from a malformed application manifest.
+        state[id] = {
+          handledVersion: JSON.parse(git(['show', triggerBase + ':package-lock.json'])).packages[dir]?.version,
+        };
+      }
     }
   }
   if (snapshot) {
     if (working || snapshot.schema !== 2 || !snapshot.apps) throw Error('Expected an exact checkout and v2 snapshot');
     pending = {};
     for (const app of records.components) {
+      if (eventOnly && !touched.has(app.id) && !Object.hasOwn(state, app.id)) continue;
       const prior = state[app.id];
+      if (eventOnly && !prior) {
+        unavailable.add(app.id);
+        pending[app.id] = { paths: [] };
+        continue;
+      }
       const from = prior?.handledRevision;
       // New targets require explicit initial state. A missing or malformed row is not a seed.
       if (
         prior?.initial === true &&
-        (prior.generation === 0 || (prior.recovered === true && Number.isSafeInteger(prior.generation) && prior.generation > 0)) &&
+        (prior.generation === 0 ||
+          (prior.recovered === true && Number.isSafeInteger(prior.generation) && prior.generation > 0)) &&
         from === null &&
         prior.handledVersion === null &&
         !prior.active
@@ -146,8 +182,19 @@ export function createAppPlan({ base, snapshot, working = false }) {
           throw Error();
         pending[app.id] = diff(from);
       } catch {
-        pending[app.id] = { paths: [], blocked: true };
+        if (eventOnly) unavailable.add(app.id);
+        pending[app.id] = { paths: [], blocked: !eventOnly };
       }
+    }
+  }
+  const selection = selectApps(records, diff(triggerBase), pending, state);
+  for (const item of selection.targets) {
+    if (unavailable.has(item.id)) item.error = 'Release state or handled revision unavailable';
+    const trigger = affected.targets.find((t) => t.id === item.id);
+    if (eventOnly && trigger?.runtime && item.runtime && item.baseline !== revision) {
+      const prior = JSON.parse(git(['show', triggerBase + ':package-lock.json'])).packages[workspacePath(item.id)];
+      if (prior?.version && compareSemver(item.version, prior.version) <= 0)
+        item.error = item.id + ' requires a version above ' + prior.version;
     }
   }
   return {
@@ -155,7 +202,7 @@ export function createAppPlan({ base, snapshot, working = false }) {
     mode: working ? 'local' : snapshot ? 'rehearsal' : 'verification',
     revision,
     triggerBase,
-    ...selectApps(records, diff(triggerBase), pending, state),
+    ...selection,
   };
 }
 
