@@ -6,6 +6,8 @@
 
 继续开发前先读[本轮交接](HANDOFF.md)，核实当前线上版本和本应用的待办。
 
+媒体发布启用后，各游戏只维护[约定路径](../../docs/independent-apps/portal-media.md)中本款文件。片长、尺寸、可选播放器封面和中英图注在 `public/media/<id>/media.json`。共享组件、画面裁切、交互、玩法说明和测试仍由平台维护。禁止用媒体预览代替页面验证。
+
 ## 常用验证
 
 从仓库根目录执行。先按[公共约定](../../AGENTS.md)在独立 Worktree 安装依赖。
@@ -18,4 +20,4 @@ npm run build -- portal
 npm run test:e2e -- portal
 ```
 
-打开 `/`。开发服务器单独运行。正式候选用 `npm run verify -- portal` 完整检查。
+打开 `/`。开发服务器单独运行。页面改动用 `npm run verify -- portal` 完整检查。仅本款媒体的本地预览可用 `node scripts/verify-app.mjs --local-media reality`，替换为实际 ID。正式发布由工具计算验证范围。

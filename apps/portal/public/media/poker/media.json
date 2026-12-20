@@ -1,0 +1,17 @@
+{
+  "video": [1920, 1080, 36],
+  "photo": [3840, 2160],
+  "poster": [1920, 1080],
+  "zh": [
+    "十人桌，红桃同花听牌",
+    "转牌圈，跟注 335 还是弃牌？",
+    "独赢率与下一张牌的提升机会",
+    "河牌翻出 A，两副葫芦摊牌"
+  ],
+  "en": [
+    "A heart flush draw at a table of ten",
+    "Call 335 or fold on the turn?",
+    "Win probability and cards that improve your hand",
+    "An ace on the river and two full houses"
+  ]
+}

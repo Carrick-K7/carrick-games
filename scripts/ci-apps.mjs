@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compareSemver } from './affected.mjs';
-import { createAppPlan } from './plan.mjs';
+import { createAppPlan, portalMedia } from './plan.mjs';
 import { ids, workspacePath } from './targets.mjs';
 
 const sha = /^[0-9a-f]{40}$/;
@@ -102,8 +102,10 @@ export function forRun(env, snapshot) {
   assert.equal(plan.revision, run.revision);
   if (run.main) assert.equal(plan.triggerBase, env.CG_BASE, 'Main push must be fast-forward');
   const lockDigest = createHash('sha256').update(readFileSync('package-lock.json')).digest('hex');
+  const media = run.main ? portalMedia(plan, snapshot.apps.portal) : [];
   return {
     ...plan,
+    ...(media.length ? { media } : {}),
     schema: 3,
     ...run,
     lockDigest,
@@ -151,6 +153,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const targets = plan.targets.map((t) => t.id);
   mkdirSync('.ci', { recursive: true });
   writeFileSync('.ci/apps.json', JSON.stringify(plan, null, 2) + '\n');
+  appendFileSync(env.GITHUB_OUTPUT, `media=${Boolean(plan.media?.length)}\n`);
   appendFileSync(env.GITHUB_OUTPUT, `targets=${JSON.stringify(targets)}\nfull=${plan.full}\n`);
   console.log({ mode: plan.mode, revision: plan.revision, full: plan.full, targets });
 }

@@ -1,14 +1,12 @@
 import type { library } from './library';
 
 type Guide = {
-  shots: [string, string, string, string];
   steps: [string, string][];
 };
 
 export const guides = {
   fps: {
     zh: {
-      shots: ['突破 · 小队夺点', '东岬港上空', '跨轨天桥 · AWP 狙击', '爆破 · B 区手枪守点'],
       steps: [
         [
           '选一场战斗',
@@ -25,7 +23,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Breakthrough · Taking the objective', 'Above East Cape', 'AWP on the rail overpass', 'Bomb mode · Holding B with a pistol'],
       steps: [
         [
           'Choose a battle',
@@ -44,7 +41,6 @@ export const guides = {
   },
   villa: {
     zh: {
-      shots: ['傍晚回家', '草坪上的伙伴', '茶席上出汤', '壁炉边的小憩'],
       steps: [
         [
           '去草坪上打个招呼',
@@ -61,7 +57,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Coming home at dusk', 'Friends on the lawn', 'Pouring the tea', 'A fireside nap'],
       steps: [
         [
           'Say hello on the lawn',
@@ -80,7 +75,6 @@ export const guides = {
   },
   reality: {
     zh: {
-      shots: ['新加坡 · 179 路双层巴士', '新加坡 · 滨海湾花园', '深圳 · 坂田黄昏', '深圳 · 驾驶舱视角'],
       steps: [
         [
           '选一座城市',
@@ -97,7 +91,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Singapore · Service 179', 'Singapore · Gardens by the Bay', 'Shenzhen · Bantian at dusk', 'Shenzhen · Driver’s view'],
       steps: [
         [
           'Pick a city',
@@ -116,7 +109,6 @@ export const guides = {
   },
   utopia: {
     zh: {
-      shots: ['晴屿湾全景', '海风咖啡的早晨', '海滨过山车前排', '落日列车'],
       steps: [
         [
           '规划第一条街',
@@ -133,7 +125,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Qingyu Bay from above', 'Morning at Sea Breeze Café', 'Front row on the seaside coaster', 'Sunset express'],
       steps: [
         [
           'Plan a street',
@@ -152,7 +143,6 @@ export const guides = {
   },
   snooker: {
     zh: {
-      shots: ['比赛馆全景', '私人包间 · 贴杆瞄准', '俯视练习 · 进袋提示', '经典对局 · 147 回放'],
       steps: [
         [
           '先摆一盘球',
@@ -169,7 +159,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Tournament arena', 'Private room · Cue view', 'Overhead practice · Pot guide', 'Classic match · 147 replay'],
       steps: [
         [
           'Set up a practice rack',
@@ -188,7 +177,6 @@ export const guides = {
   },
   poker: {
     zh: {
-      shots: ['十人桌，红桃同花听牌', '转牌圈，跟注 335 还是弃牌？', '独赢率与下一张牌的提升机会', '河牌翻出 A，两副葫芦摊牌'],
       steps: [
         [
           '开一桌牌',
@@ -205,7 +193,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['A heart flush draw at a table of ten', 'Call 335 or fold on the turn?', 'Win probability and cards that improve your hand', 'An ace on the river and two full houses'],
       steps: [
         [
           'Set the table',
@@ -224,7 +211,6 @@ export const guides = {
   },
   fortune: {
     zh: {
-      shots: ['指针停在皇家蓝宝石', '刮开第一格', '猜正好 7', '身家里程碑'],
       steps: [
         [
           '打开宝石秘匣',
@@ -241,7 +227,6 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['The reel stops on a royal sapphire', 'Revealing the first panel', 'Rolling for seven', 'Wealth milestones'],
       steps: [
         [
           'Open the Gem Vault',

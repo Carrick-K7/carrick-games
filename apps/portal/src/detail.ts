@@ -1,18 +1,10 @@
 import { library } from './library';
 import { guides } from './guides';
+import { media } from './media';
 import './detail.css';
 
 type Language = 'zh' | 'en';
 type GameId = (typeof library)[number][0];
-const mediaOptions: Partial<Record<GameId, { seconds: number; thumbnails: boolean; poster?: string }>> = {
-  fps: { seconds: 48, thumbnails: true },
-  villa: { seconds: 36, thumbnails: true, poster: 'poster.webp' },
-  reality: { seconds: 60, thumbnails: true },
-  utopia: { seconds: 40, thumbnails: true },
-  snooker: { seconds: 48, thumbnails: true },
-  fortune: { seconds: 32, thumbnails: true },
-  poker: { seconds: 36, thumbnails: true, poster: 'poster.webp' },
-};
 const number = (value: number) => String(value).padStart(2, '0');
 
 export function detail(index: number, statusText: (id: string) => Promise<string>) {
@@ -59,7 +51,7 @@ export function detail(index: number, statusText: (id: string) => Promise<string
   turn(1);
   find('.turn span').textContent = number(index + 1) + ' / ' + number(library.length);
 
-  const media = gallery(find('.media'), find<HTMLDialogElement>('.viewer'), id);
+  const renderMedia = gallery(find('.media'), find<HTMLDialogElement>('.viewer'), id);
   return (lang: Language) => {
     const zh = lang === 'zh';
     find('#back span').textContent = zh ? '返回游戏库' : 'Back to library';
@@ -81,7 +73,7 @@ export function detail(index: number, statusText: (id: string) => Promise<string
         return li;
       }),
     );
-    media(lang);
+    renderMedia(lang);
   };
 }
 
@@ -97,18 +89,18 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
   const next = viewer.querySelector<HTMLButtonElement>('.next')!;
   const base = import.meta.env.BASE_URL;
   const dir = base + 'media/' + id + '/';
-  const { seconds, thumbnails, poster: posterFile } = mediaOptions[id] ?? { seconds: 12, thumbnails: false };
-  const art = posterFile ? dir + posterFile : base + 'scenes/' + id + '.webp';
+  const { video: [, , seconds], poster: hasPoster, zh: captionsZh, en: captionsEn } = media[id];
+  const art = hasPoster ? dir + 'poster.webp' : base + 'scenes/' + id + '.webp';
   const duration = poster.querySelector('time')!;
   duration.dateTime = 'PT' + seconds + 'S';
   duration.textContent = Math.floor(seconds / 60) + ':' + number(seconds % 60);
-  const sources = [art, ...guides[id].zh.shots.map((_, n) => dir + (n + 1) + '.webp')];
+  const sources = [art, ...captionsZh.map((_, n) => dir + (n + 1) + '.webp')];
   const thumbs = sources.map((src, n) => {
     const button = document.createElement('button');
     const image = new Image();
     image.alt = '';
     // Request high-resolution screenshots only when selected.
-    image.src = thumbnails && n > 0 ? dir + n + '-thumb.webp' : src;
+    image.src = n > 0 ? dir + n + '-thumb.webp' : src;
     image.onerror = () => {
       image.hidden = true;
     };
@@ -121,7 +113,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
 
   let current = 0;
   let zh = true;
-  const labels = () => [zh ? '实机预告片' : 'Gameplay trailer', ...guides[id][zh ? 'zh' : 'en'].shots];
+  const labels = () => [zh ? '实机预告片' : 'Gameplay trailer', ...(zh ? captionsZh : captionsEn)];
   const describe = () => {
     const names = labels();
     const label = names[current];

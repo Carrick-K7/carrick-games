@@ -1,0 +1,17 @@
+{
+  "video": [1920, 1080, 36],
+  "photo": [3840, 2160],
+  "poster": [1920, 1080],
+  "zh": [
+    "傍晚回家",
+    "草坪上的伙伴",
+    "茶席上出汤",
+    "壁炉边的小憩"
+  ],
+  "en": [
+    "Coming home at dusk",
+    "Friends on the lawn",
+    "Pouring the tea",
+    "A fireside nap"
+  ]
+}

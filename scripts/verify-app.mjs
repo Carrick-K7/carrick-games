@@ -3,8 +3,29 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { auditApp } from './application-build.mjs';
-import { target } from './targets.mjs';
+import { ids, target } from './targets.mjs';
 import { strict as assert } from 'node:assert';
+
+async function verifyMedia(names) {
+  assert.ok(names.length && names.every(name => name !== 'portal' && ids.includes(name)));
+  const app = target('portal');
+  execFileSync(process.execPath, ['scripts/apps.mjs', 'build', app.id], { stdio: 'inherit' });
+  const before = await auditApp(app);
+  execFileSync(process.execPath, [
+    'tests/with-browser-lock.mjs', process.execPath, 'scripts/apps.mjs', 'browser', app.id,
+  ], {
+    stdio: 'inherit',
+    env: { ...process.env, CG_INTEGRATION: '0', CG_PORTAL_MEDIA: names.join(',') },
+  });
+  assert.equal((await auditApp(app)).digest, before.digest, 'Tested media build changed');
+}
+
+// Local preview cannot issue an application receipt.
+if (process.argv[2] === '--local-media') {
+  assert.ok(!process.env.GITHUB_ACTIONS);
+  await verifyMedia(process.argv.slice(3));
+  process.exit(0);
+}
 
 const app = target(process.argv[2]);
 const receiptFile = `.ci/${app.id}.receipt.json`;
@@ -30,7 +51,14 @@ function checkCheckout() {
   assert(!selected.error, selected.error);
 }
 checkCheckout();
-execFileSync(process.execPath, ['scripts/apps.mjs', 'verify', app.id], { stdio: 'inherit' });
+if (plan.media) {
+  assert.ok(plan.main && !plan.full && app.id === 'portal' && plan.targets.length === 1 && selected.runtime);
+  await verifyMedia(plan.media);
+} else {
+  execFileSync(process.execPath, ['scripts/apps.mjs', 'verify', app.id], {
+    stdio: 'inherit', env: { ...process.env, CG_PORTAL_MEDIA: '' },
+  });
+}
 checkCheckout();
 const identity = await auditApp(app, plan.revision);
 const receipt = {

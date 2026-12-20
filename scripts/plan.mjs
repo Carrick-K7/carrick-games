@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { classifyLockChanges, classifyManifestChanges, compareSemver, selectAffected } from './affected.mjs';
 import { ids, libraries, workspacePath, read } from './targets.mjs';
 import { ROOT } from './files.mjs';
@@ -14,6 +15,65 @@ const git = (args) =>
     maxBuffer: 32 * 1024 * 1024,
   }).trimEnd();
 const sha = /^[a-f0-9]{40}$/;
+// A media-only plan is derived from Git, never a flag supplied by a publisher.
+// Keep both the push and the outstanding portal changes in scope.
+const portalPackage = 'apps/portal/package.json';
+export function mediaOwner(path) {
+  const match = /^apps\/portal\/public\/(?:media\/([a-z]+)\/(?:media\.json|(?:[1-4](?:-thumb)?|poster)\.webp|trailer\.mp4)|(?:covers|scenes)\/([a-z]+)\.webp)$/.exec(path);
+  if (path === 'apps/portal/public/covers/poker-2x.webp') return 'poker';
+  const id = match?.[1] ?? match?.[2];
+  return id !== 'portal' && ids.includes(id) ? id : undefined;
+}
+
+export function mediaDiff(from, to) {
+  const rows = git(['diff', '--no-renames', '--raw', '-z', from, to, '--']).split('\0');
+  const changes = [];
+  for (let i = 0; i + 1 < rows.length; i += 2) {
+    const mode = rows[i].split(' ')[1];
+    changes.push({ path: rows[i + 1], regular: mode === '100644' || mode === '000000' });
+  }
+  return changes;
+}
+
+export function portalMedia(plan, state) {
+  const [app] = plan.targets;
+  if (plan.full || plan.targets.length !== 1 || app.id !== 'portal' || !app.runtime || app.error ||
+      !state?.active || state.active.revision !== state.handledRevision || state.active.version !== state.handledVersion)
+    return [];
+  const { revision, triggerBase } = plan;
+  const at = (ref, path) => JSON.parse(git(['show', ref + ':' + path]));
+  const names = new Set();
+  for (const from of new Set([triggerBase, state.handledRevision])) {
+    if (!sha.test(from) || !sha.test(revision)) return [];
+    const diff = mediaDiff(from, revision);
+    let found = false;
+    for (const { path, regular } of diff) {
+      // A different game may have shipped between two portal revisions.
+      if (from !== triggerBase && path.startsWith('games/')) continue;
+      if (!regular) return [];
+      if (path === portalPackage || path === 'package-lock.json') continue;
+      const owner = mediaOwner(path);
+      if (!owner) return [];
+      names.add(owner);
+      found = true;
+    }
+    if (!found) return [];
+    const oldPackage = at(from, portalPackage);
+    const pkg = at(revision, portalPackage);
+    if (pkg.version !== app.version || compareSemver(pkg.version, oldPackage.version) <= 0 ||
+        !isDeepStrictEqual({ ...oldPackage, version: pkg.version }, pkg)) return [];
+    const oldLock = at(from, 'package-lock.json');
+    const lock = at(revision, 'package-lock.json');
+    for (const id of from === triggerBase ? ['portal'] : ids) {
+      const path = workspacePath(id);
+      if (!oldLock.packages[path] || !lock.packages[path]) return [];
+      oldLock.packages[path].version = lock.packages[path].version;
+    }
+    if (lock.packages['apps/portal'].version !== pkg.version || !isDeepStrictEqual(oldLock, lock)) return [];
+  }
+  return [...names].sort();
+}
+
 const workspace = ({ id, path, pkg }) => ({ id, dir: path, pkg });
 // The lock is available even in an app-only checkout. Include old dependency
 // edges too: removing a consumer must not hide it from the transition.

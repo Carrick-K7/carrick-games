@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.10。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+1.2.10（`72b84c4e`）已包含七款更新后的预告片和图库。1.3.0 是[独立维护媒体](../../docs/independent-apps/portal-media.md)的候选版本。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -13,7 +13,7 @@
 ### 游戏详情与跨页加载
 
 - [详情页](src/detail.ts)使用可分享的 `/?game=fps` 等链接。未知值回到游戏库。只请求当前作品的版本、封面和截图，点击播放才请求短片。左右键或滑动切换媒体，点击截图放大，Esc 关闭。浏览器返回和“返回游戏库”均可用。
-- [玩法与截图说明](src/guides.ts)含七款的中英文本。素材在 [media](public/media/)，以公开 ID 为目录名，四张 WebP 按文案顺序编号。片长有变时同步更新[时长显示](src/detail.ts) 和 [媒体测试](tests/detail.spec.ts)。
+- [玩法说明](src/guides.ts)与[媒体数据](src/media.ts)分开维护。[媒体目录](public/media/)按公开 ID 分组。每款的 `media.json` 保存实际规格与双语图注，四张 WebP 和缩略图按图注顺序编号。[详情页](src/detail.ts)和[媒体测试](tests/media.spec.ts)从同一份数据取值，测试另行解码实物核实。
 - [打包器](../../scripts/application-build.mjs)把[跳转提示](../../scripts/launch.js)内联进每个入口。门户的 `data-launch` 链接沿用原生导航。同标签页意图 `cg:portal:launch` 仅存于 sessionStorage，按路径消费。同源来源页可以在禁用存储及新标签页中识别来自门户的导航。游戏入口等待自身的 `carrick:ready`、浏览器 load 和绘制。异常恢复由 `carrick:failed` 让出遮罩。12 秒后慢连接可返回，等待没有强制结束时间。
 - FPS 大厅解除 inert、Reality 选图事件绑定、Utopia 欢迎页创建、四个画布各自启动后发出事件。改启动顺序时复核就绪时机。各页面的返回均为指向 `/` 的链接，不改游戏存档。门户与各游戏可以独立运行，无跨应用脚本、共享实例或 iframe。
 

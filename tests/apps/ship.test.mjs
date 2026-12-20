@@ -9,15 +9,54 @@ import {
   download,
   releaseTarget,
   recomputeLock,
+  checkMediaScope,
   checkScope,
   checkPlan,
   checkLive,
   resultOf,
   cli,
 } from '../../scripts/ship.mjs';
-import { graph } from '../../scripts/plan.mjs';
+import { graph, mediaOwner, portalMedia } from '../../scripts/plan.mjs';
 import { readSnapshot } from '../../scripts/ci-apps.mjs';
 import { ids, workspacePath } from '../../scripts/targets.mjs';
+
+test('media task ownership is limited to the named game and refuses a stale edit', async () => {
+  const file = (path) => ({ regular: true, path: 'apps/portal/public/' + path });
+  const change = [file('media/villa/media.json'), file('media/villa/trailer.mp4'), file('covers/villa.webp')];
+  checkMediaScope('villa', change, [file('scenes/reality.webp')]);
+  assert.throws(() => checkMediaScope('villa', change, [file('media/villa/3.webp')]), { code: 'STALE_MEDIA' });
+  assert.throws(() => checkMediaScope('reality', change, []), { code: 'OUTSIDE_MEDIA' });
+  assert.throws(() => checkMediaScope('villa', [{ ...change[0], regular: false }], []));
+  assert.equal(mediaOwner(file('covers/poker-2x.webp').path), 'poker');
+  for (const path of ['media/fps/5.webp', 'media/portal/1.webp', 'media/other/media.json',
+    'media/fps/../villa/trailer.mp4', 'media/fps/style.css', 'media/fps/1.webp\n', 'scenes/fps.svg', 'covers/poker@2x.webp'])
+    assert.equal(mediaOwner(file(path).path), undefined, path);
+  await assert.rejects(cli(['ship', 'media:portal']), { code: 'INVALID_ARGUMENTS' });
+  await assert.rejects(cli(['ship', 'media:gacha']), { code: 'INVALID_ARGUMENTS' });
+});
+
+test('video probe reassembles exact bytes and retries only an interrupted range', async () => {
+  const path = '/releases/1.3.0/' + 'f'.repeat(40) + '/media/fps/trailer.mp4';
+  const size = 1024 * 1024;
+  const calls = [];
+  const range = (bytes, value) => new Response(bytes, { status: 206, headers: { 'content-range': value } });
+  const bytes = await download(path, async (url, { headers }) => {
+    calls.push(headers.range);
+    if (calls.length === 1) return range(Buffer.alloc(size, 7), 'bytes 0-1048575/1048579');
+    if (calls.length === 2) throw new TypeError('disconnected');
+    return range('end', 'bytes 1048576-1048578/1048579');
+  });
+  assert.deepEqual(calls, ['bytes=0-1048575', 'bytes=1048576-2097151', 'bytes=1048576-2097151']);
+  assert.deepEqual(bytes, Buffer.concat([Buffer.alloc(size, 7), Buffer.from('end')]));
+  for (const bound of ['bytes 0-4/5', 'bytes 1-3/4', 'bytes 0-2/4', 'wrong', 'bytes 0-2/200000000'])
+    await assert.rejects(download(path, async () => range('end', bound)), { code: 'HTTP_ERROR' });
+  let first = true;
+  await assert.rejects(download(path, async () => {
+    if (!first) return range('end', 'bytes 1048576-1048578/1048579');
+    first = false;
+    return range(Buffer.alloc(size), 'bytes 0-1048575/1048580');
+  }), { code: 'HTTP_ERROR' });
+});
 
 test('probe retries interrupted transfers once and rejects partial or missing responses', async () => {
   let calls = 0;
@@ -259,12 +298,50 @@ test('two pushes, a failed sibling, docs, sparse checkout and a shared gate', as
     console.log(JSON.stringify(p))`;
     return JSON.parse(run('node', '--input-type=module', '-e', code));
   }
+  // Exercise real Git diffs against both the push base and the live snapshot.
+  const portal = 'apps/portal';
+  const source = records.components.find(x => x.id === 'portal').pkg;
+  const publish = (version, game, before = lock) => {
+    const dir = portal + '/public/media/' + game;
+    mkdirSync(join(root, dir), { recursive: true });
+    put(dir + '/media.json', JSON.stringify({ version }));
+    put(portal + '/package.json', JSON.stringify({ ...source, version }));
+    const next = structuredClone(before);
+    next.packages[portal].version = version;
+    put('package-lock.json', JSON.stringify(next));
+    return commit();
+  };
+  const one = publish('81.0.1', 'fps');
+  const fps = plan(initial);
+  assert.deepEqual(fps.media, ['fps']);
+  assert.deepEqual(portalMedia(fps, { ...state.portal, active: null }), []);
+  assert.deepEqual(portalMedia(fps, { ...state.portal, handledRevision: one }), []);
+  assert.equal(plan(initial, 'portal').media, undefined);
+  const two = publish('81.0.2', 'villa');
+  assert.deepEqual(plan(one).media, ['fps', 'villa']);
+  run('node', 'scripts/ci-apps.mjs', '--scope', 'portal');
+  assert.deepEqual(plan(one).media, ['fps', 'villa']);
+  git('sparse-checkout', 'disable');
+  put(portal + '/index.html', '<main>shared page</main>');
+  const page = publish('81.0.3', 'poker');
+  assert.equal(plan(two).media, undefined);
+  publish('81.0.4', 'fortune');
+  assert.equal(plan(page).media, undefined, 'outstanding player changes require full portal checks');
+  git('switch', '--detach', '-q', initial);
+  put(portal + '/public.js', 'export default 1');
+  publish('81.0.1', 'reality');
+  assert.equal(plan(initial).media, undefined);
+  git('switch', '--detach', '-q', initial);
   bump('villa');
   const first = commit();
   assert.deepEqual(
     plan(initial).targets.map((x) => x.id),
     ['villa'],
   );
+  publish('81.0.1', 'fortune', updated);
+  assert.deepEqual(plan(first).media, ['fortune'], 'previous game releases do not force portal regression');
+  assert.equal(plan(initial).media, undefined, 'a mixed push must keep the normal workflow');
+  git('switch', '--detach', '-q', first);
   bump('portal');
   const second = commit();
   const p = plan(first, 'villa');

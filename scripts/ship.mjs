@@ -9,7 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { classifyLockChanges, compareSemver } from './affected.mjs';
 import { validateState } from './ci-apps.mjs';
 import { ROOT } from './files.mjs';
-import { createAppPlan, graph } from './plan.mjs';
+import { createAppPlan, graph, mediaDiff, mediaOwner, portalMedia } from './plan.mjs';
 import { ids, libraries, workspacePath } from './targets.mjs';
 
 const repo = 'Carrick-K7/carrick-games';
@@ -66,24 +66,45 @@ export function checkPlan(id, plan, state) {
   return app;
 }
 
-// A slow trailer can take longer than a state lookup. Retry interrupted
-// transfers once, always from byte zero. A bad digest is never retried.
-export async function download(path, request = fetch) {
+// Retry a transport error once for the same bytes. Integrity errors never retry.
+async function transfer(path, request, range) {
   const timeout = path.includes('/releases/') ? 240000 : 30000;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const response = await request(origin + path, {
-        headers: { 'cache-control': 'no-cache' },
+        headers: { 'cache-control': 'no-cache', ...(range ? { range } : {}) },
         redirect: 'error',
         signal: AbortSignal.timeout(timeout),
       });
-      if (response.status !== 200) fail('HTTP_ERROR', path + ' HTTP ' + response.status);
-      return Buffer.from(await response.arrayBuffer());
+      if (response.status !== (range ? 206 : 200)) fail('HTTP_ERROR', path + ' HTTP ' + response.status);
+      return { bytes: Buffer.from(await response.arrayBuffer()), range: response.headers.get('content-range') };
     } catch (error) {
       if (!['TimeoutError', 'TypeError'].includes(error.name)) throw error;
       if (attempt === 2) fail('HTTP_ERROR', path + ' ' + error.message);
     }
   }
+}
+
+export async function download(path, request = fetch) {
+  if (!/^\/releases\/[^/]+\/[a-f0-9]{40}\/media\/[a-z]+\/trailer\.mp4$/.test(path))
+    return (await transfer(path, request)).bytes;
+  // The deadline applies per range. checkLive still verifies the full SHA-256.
+  const parts = [];
+  let total, start = 0;
+  do {
+    const end = start + 1024 * 1024 - 1;
+    const part = await transfer(path, request, `bytes=${start}-${end}`);
+    const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(part.range ?? '');
+    if (!match) fail('HTTP_ERROR', path + ' invalid Content-Range');
+    total ??= Number(match[3]);
+    const last = Math.min(end, total - 1);
+    if (total > 100 * 1024 * 1024 || total <= start || Number(match[3]) !== total ||
+        Number(match[1]) !== start || Number(match[2]) !== last || part.bytes.length !== last - start + 1)
+      fail('HTTP_ERROR', path + ' incomplete or inconsistent range');
+    parts.push(part.bytes);
+    start = last + 1;
+  } while (start < total);
+  return Buffer.concat(parts, total);
 }
 const stateOf = async (id) => validateState(id, JSON.parse(await download('/release-state/' + id + '.json')));
 
@@ -289,38 +310,44 @@ function execute(cmd, args, cwd = ROOT, env = {}) {
   execFileSync(cmd, args, { cwd, stdio: ['ignore', 2, 2], env: { ...process.env, ...env } });
 }
 const fetchMain = () => git('fetch', '--no-tags', 'origin', 'refs/heads/main:' + main);
-function verifyIsolated(id, head) {
+function isolated(id, head, perform) {
   const dir = mkdtempSync(join(tmpdir(), 'cg-ship-'));
   git('worktree', 'add', '--detach', '--no-checkout', dir, head);
   try {
     const run = (...args) => execute('git', args, dir);
     run('sparse-checkout', 'set', '--cone', '.github', 'scripts', 'tests', 'packages', workspacePath(id));
     run('checkout', '--detach', head);
-    execute('npm', ['run', 'install:app', '--', id], dir);
-    execute('npm', ['run', 'verify', '--', id], dir, {
-      CG_PREVIEW_PORT: String(22000 + ids.indexOf(id)),
-      CG_FULL_RENDER: '1',
-    });
-    if (command('git', ['status', '--porcelain'], dir)) fail('DIRTY_VERIFICATION', id);
+    return perform(dir);
   } finally {
     git('worktree', 'remove', dir);
   }
 }
 
+function verifyIsolated(id, head, media) {
+  isolated(id, head, dir => {
+    execute('npm', ['run', 'install:app', '--', id], dir);
+    const env = { CG_PREVIEW_PORT: String(22000 + ids.indexOf(id)), CG_FULL_RENDER: '1', CG_PORTAL_MEDIA: '' };
+    if (media.length) execute(process.execPath, ['scripts/verify-app.mjs', '--local-media', ...media], dir, env);
+    else execute('npm', ['run', 'verify', '--', id], dir, env);
+    if (command('git', ['status', '--porcelain'], dir) || command('git', ['rev-parse', 'HEAD'], dir) !== head)
+      fail('DIRTY_VERIFICATION', id);
+  });
+}
+
 // npm discovers every workspace even with --workspace. Recreate only the
 // manifest tree and use the lock's own records for unrelated apps. A broken
 // sibling checkout cannot affect the selected install or rewrite its lock.
-export function recomputeLock(id, install = execute) {
+export function recomputeLock(id, install = execute, root = ROOT) {
   if (!ids.includes(id)) fail('INVALID_APP', id);
   const dir = mkdtempSync(join(tmpdir(), 'cg-lock-'));
   try {
-    const { packages } = JSON.parse(readFileSync(join(ROOT, 'package-lock.json')));
+    const { packages } = JSON.parse(readFileSync(join(root, 'package-lock.json')));
     for (const path of ['package.json', '.npmrc', 'package-lock.json'])
-      copyFileSync(join(ROOT, path), join(dir, path));
+      copyFileSync(join(root, path), join(dir, path));
     for (const path of [...ids.map(workspacePath), ...libraries().map((l) => l.path)]) {
       mkdirSync(join(dir, path), { recursive: true });
       const file = join(path, 'package.json');
-      if (path === workspacePath(id) || path.startsWith('packages/')) copyFileSync(join(ROOT, file), join(dir, file));
+      if (path === workspacePath(id) || path.startsWith('packages/')) copyFileSync(join(root, file), join(dir, file));
       else writeFileSync(join(dir, file), JSON.stringify(packages[path]));
     }
     install('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], dir);
@@ -330,7 +357,37 @@ export function recomputeLock(id, install = execute) {
   }
 }
 
-async function ship(id) {
+export function checkMediaScope(owner, changes, upstream) {
+  if (!owner || owner === 'portal' || !ids.includes(owner) || !changes.length ||
+      changes.some(({ path, regular }) => !regular || mediaOwner(path) !== owner))
+    fail('OUTSIDE_MEDIA', 'Only the selected game’s media may be included: ' + owner);
+  if (upstream.some(({ path }) => mediaOwner(path) === owner))
+    fail('STALE_MEDIA', 'New media for ' + owner + ' is already on main. Reconcile it before shipping.');
+}
+
+// The submitted branch contains only the author's assets. A racing push can
+// discard this temporary version commit and recompute it against the new base.
+export function mediaCandidate(owner, base, head) {
+  checkMediaScope(owner, mediaDiff(base, head), []);
+  return isolated('portal', head, dir => {
+    const file = 'apps/portal/package.json';
+    const pkg = JSON.parse(readFileSync(join(dir, file)));
+    const [major, minor, patch] = pkg.version.split('.');
+    pkg.version = [major, minor, Number(patch) + 1].join('.');
+    compareSemver(pkg.version, pkg.version);
+    writeFileSync(join(dir, file), JSON.stringify(pkg, null, 2) + '\n');
+    writeFileSync(join(dir, 'package-lock.json'), recomputeLock('portal', execute, dir));
+    execute('git', ['commit', '-m', 'chore(portal): publish ' + owner + ' media in ' + pkg.version,
+      '--', file, 'package-lock.json'], dir);
+    const revision = command('git', ['rev-parse', 'HEAD'], dir);
+    const plan = JSON.parse(command(process.execPath, ['scripts/plan.mjs', base], dir));
+    if (plan.revision !== revision) fail('CHECKOUT_CHANGED', owner);
+    scope('portal', base, revision);
+    return plan;
+  });
+}
+
+async function ship(id, owner) {
   if (!git('branch', '--show-current').startsWith('codex/')) fail('TASK_BRANCH_REQUIRED', 'Use a codex/ task branch');
   for (const args of [
     ['get-url', 'origin'],
@@ -349,6 +406,7 @@ async function ship(id) {
     const start = git('rev-parse', 'HEAD');
     const from = git('merge-base', base, start);
     if (from === start) return { id, status: 'ALREADY_MERGED', revision: start };
+    if (owner) checkMediaScope(owner, mediaDiff(from, start), mediaDiff(from, base));
     scope(id, from, start);
     if (from !== base) {
       const trial = spawnSync('git', ['merge-tree', '--write-tree', start, base], { cwd: ROOT, encoding: 'utf8' });
@@ -358,22 +416,27 @@ async function ship(id) {
     const head = git('rev-parse', 'HEAD');
     clean();
     scope(id, base, head);
-    const lock = recomputeLock(id);
-    scope(id, base, head, JSON.parse(lock));
-    clean();
-    if (git('rev-parse', 'HEAD') !== head) fail('CHECKOUT_CHANGED', id);
-    if (!lock.equals(readFileSync(join(ROOT, 'package-lock.json')))) {
-      writeFileSync(join(ROOT, 'package-lock.json'), lock);
-      git('commit', '-m', 'chore(' + id + '): synchronize workspace lock', '--', 'package-lock.json');
+    if (!owner) {
+      const lock = recomputeLock(id);
+      scope(id, base, head, JSON.parse(lock));
+      clean();
+      if (git('rev-parse', 'HEAD') !== head) fail('CHECKOUT_CHANGED', id);
+      if (!lock.equals(readFileSync(join(ROOT, 'package-lock.json')))) {
+        writeFileSync(join(ROOT, 'package-lock.json'), lock);
+        git('commit', '-m', 'chore(' + id + '): synchronize workspace lock', '--', 'package-lock.json');
+      }
     }
     clean();
-    const revision = git('rev-parse', 'HEAD');
-    const plan = createAppPlan({ base });
-    const app = checkPlan(id, plan, plan.targets.length ? await stateOf(id) : null);
-    execute('npm', ['run', 'test:release']);
-    if (app) verifyIsolated(id, revision);
+    const source = git('rev-parse', 'HEAD');
+    const plan = owner ? mediaCandidate(owner, base, source) : createAppPlan({ base });
+    const revision = plan.revision;
+    const state = plan.targets.length ? await stateOf(id) : null;
+    const app = checkPlan(id, plan, state);
+    const media = portalMedia(plan, state);
+    if (!media.length) execute('npm', ['run', 'test:release']);
+    if (app) verifyIsolated(id, revision, media);
     clean();
-    if (git('rev-parse', 'HEAD') !== revision) fail('CHECKOUT_CHANGED', id);
+    if (git('rev-parse', 'HEAD') !== source) fail('CHECKOUT_CHANGED', id);
     const pushed = spawnSync('git', ['push', 'origin', revision + ':refs/heads/main'], {
       cwd: ROOT,
       stdio: ['ignore', 2, 2],
@@ -388,13 +451,15 @@ async function ship(id) {
 }
 
 export async function cli([action, id, ...rest]) {
+  const owner = action === 'ship' && id?.startsWith('media:') ? id.slice(6) : null;
+  if (owner !== null && owner !== 'portal' && ids.includes(owner)) id = 'portal';
   if (
     !['ship', 'status'].includes(action) ||
     (!ids.includes(id) && !(action === 'status' && id === 'all')) ||
     (rest.length && (rest.length !== 1 || rest[0] !== '--json'))
   )
     fail('INVALID_ARGUMENTS', ids.join(', '));
-  const result = action === 'ship' ? [await ship(id)] : await status(id === 'all' ? ids : [id]);
+  const result = action === 'ship' ? [await ship(id, owner)] : await status(id === 'all' ? ids : [id]);
   if (rest.length) console.log(JSON.stringify(result));
   else console.table(result);
 }

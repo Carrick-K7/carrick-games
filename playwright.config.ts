@@ -2,10 +2,17 @@ import { defineConfig, devices } from '@playwright/test';
 import { ids, target } from './scripts/targets.mjs';
 
 const selected = (process.env.CG_APPS?.split(',') ?? ids).map(target);
+// The normal npm suites always run their entire selection. Only the portal
+// media verifier invokes the browser runner with a computed media selection.
+if (['verify', 'test:e2e', 'test:integration'].includes(process.env.npm_lifecycle_event ?? ''))
+  delete process.env.CG_PORTAL_MEDIA;
+const portalMedia = process.env.CG_APPS === 'portal' && process.env.CG_PORTAL_MEDIA;
 const matches =
   process.env.CG_INTEGRATION === '1'
     ? ['tests/apps/integration.spec.ts']
-    : [...selected.map((app: { path: string }) => app.path + '/tests/**/*.spec.ts'), 'tests/apps/standalone.spec.ts'];
+    : portalMedia
+      ? ['apps/portal/tests/media.spec.ts']
+      : [...selected.map((app: { path: string }) => app.path + '/tests/**/*.spec.ts'), 'tests/apps/standalone.spec.ts'];
 
 // The preview port is overridable so two checkouts on one machine can run their
 // suites side by side. The server is never reused: a foreign listener on this

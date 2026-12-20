@@ -1,0 +1,17 @@
+{
+  "video": [1920, 1080, 60],
+  "photo": [3840, 2160],
+  "poster": null,
+  "zh": [
+    "新加坡 · 179 路双层巴士",
+    "新加坡 · 滨海湾花园",
+    "深圳 · 坂田黄昏",
+    "深圳 · 驾驶舱视角"
+  ],
+  "en": [
+    "Singapore · Service 179",
+    "Singapore · Gardens by the Bay",
+    "Shenzhen · Bantian at dusk",
+    "Shenzhen · Driver’s view"
+  ]
+}
