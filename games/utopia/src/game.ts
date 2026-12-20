@@ -12,6 +12,7 @@ import { isCoffee, titleOf, design } from './designs.ts'
 import { type Zone } from './city.ts'
 import { zoneLot } from './growth.ts'
 import { BlockGrid } from './street.ts'
+import { Footpaths } from './footpaths.ts'
 import { Display } from './renderer.ts'
 import { CameraRig, isLot, type Target } from './camera.ts'
 import { Soundscape } from './audio.ts'
@@ -60,6 +61,7 @@ export class Game {
   camera: CameraRig
   sound = new Soundscape()
   world: Simulation
+  private buildings = new BlockGrid()
   zone: Zone | null = null
   evolving: Kit
   growthRevision = 0
@@ -283,6 +285,7 @@ export class Game {
     const k = this.scene
     k.reset()
     for (const lot of this.world.lots) if (!lot.growth && lot.id !== this.moving?.id) building(k, lot)
+    this.buildings = new BlockGrid(k)
     k.flush()
     this.rebuildGrowth()
   }
@@ -291,6 +294,7 @@ export class Game {
     const k = this.evolving
     k.reset()
     for (const lot of this.world.lots) if (lot.growth && lot.id !== this.moving?.id) building(k, lot)
+    this.world.footpaths = new Footpaths([this.camera.blocks, this.buildings, new BlockGrid(k)])
     k.flush()
     this.display.dirty = true
     this.needsSave = true

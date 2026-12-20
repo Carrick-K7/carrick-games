@@ -1,4 +1,5 @@
 import { Pets } from './pets.ts'
+import type { Footpaths } from './footpaths.ts'
 import { Social } from './social.ts'
 import { Breakfast } from './breakfast.ts'
 import { Drivers } from './driver.ts'
@@ -462,6 +463,7 @@ export class Simulation {
   private approachAge = new Float64Array(fleetCount)
   private blocked = new Float64Array(fleetCount)
   walker: Point | null = null
+  footpaths?: Footpaths
   constructor(lots: Lot[], minute = 980, weather = 0, profiles: Profile[] = [], calendar?: unknown) {
     this.minutes = minute
     this.weather = weather
@@ -941,6 +943,7 @@ export class Simulation {
     // Advance a small timetable copy only during the platform/rail part.
     const stepPath = () => {
       while (p.route.length && elapsed > 0) {
+        this.footpaths?.prepare(p)
         const b = p.route[0]
         const d = Math.hypot(p.x - b.x, p.z - b.z, b.level !== undefined ? b.level - p.y : 0)
         if (b.level !== undefined) {
@@ -1063,7 +1066,12 @@ export class Simulation {
     }
     if (p.skip && place !== p.home) p.skip = undefined
     if (p.at === place) {
-      p.action = s.at
+      // The schedule can change while walking to the exit. If the trip
+      // was cancelled at the doorstep, enter again before resuming indoors.
+      if (!p.hidden && room(place)) {
+        p.goal = place
+        this.arrive(p)
+      } else p.action = s.at
       return
     }
     if (
@@ -1214,6 +1222,7 @@ export class Simulation {
       p.speed = 0
       return
     }
+    if (!spawn) this.footpaths?.prepare(p)
     const b = p.route[0]
     if (!b) {
       if (!spawn && (p.nextCheck ?? 0) <= this.t) this.plan(p)
@@ -1678,6 +1687,12 @@ export class Simulation {
       if (!nearby.has(id)) nearby.set(id, [])
       nearby.get(id)!.push(a)
     }
+    // Crowd separation must not push a clear walker into a fence or trunk.
+    if (this.footpaths)
+      for (const p of this.people) {
+        if (p.hidden || (!p.ox && !p.oz)) continue
+        if (this.footpaths.blocked({ x: p.x + p.ox, z: p.z + p.oz }, p.y)) p.ox = p.oz = 0
+      }
   }
   step(delta: number) {
     let remaining = delta * this.speed

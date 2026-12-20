@@ -160,7 +160,7 @@ export class BlockGrid {
           continue
         if (Math.abs(y - 0.35) < 0.005 && w > 1) continue
         const s = [x, z, y, h / 2, w / 2 + 0.15, d / 2 + 0.15, m[j] / w, m[j + 2] / w]
-        const r = Math.hypot(w, d) / 2 + 0.2
+        const r = Math.hypot(w, d) / 2 + 0.38
         for (let u = Math.floor((x - r) / 4); u <= Math.floor((x + r) / 4); u++)
           for (let v = Math.floor((z - r) / 4); v <= Math.floor((z + r) / 4); v++) {
             const key = u + 500 * v
@@ -170,16 +170,32 @@ export class BlockGrid {
       }
     }
   }
-  hit(p: Point, y: number) {
-    const v = this.cells.get(Math.floor(p.x / 4) + 500 * Math.floor(p.z / 4))
-    if (!v) return false
-    return v.some(
-      ([x, z, h, r, w, d, c, s]) =>
-        h - r < y + 0.98 &&
-        h + r > y + 0.24 &&
-        Math.abs((p.x - x) * c + (p.z - z) * s) < w &&
-        Math.abs((p.z - z) * c - (p.x - x) * s) < d,
-    )
+  hit(p: Point, y: number, extra = 0) {
+    return this.intersects(p, p, y, extra)
+  }
+  // Test the complete step against each oriented footprint. The separating
+  // axes are the two local box axes and the normal of the walking segment.
+  intersects(a: Point, b: Point, y: number, extra: number) {
+    const dx = (b.x - a.x) / 2,
+      dz = (b.z - a.z) / 2
+    const right = Math.floor(Math.max(a.x, b.x) / 4)
+    const bottom = Math.floor(Math.max(a.z, b.z) / 4)
+    for (let u = Math.floor(Math.min(a.x, b.x) / 4); u <= right; u++)
+      for (let v = Math.floor(Math.min(a.z, b.z) / 4); v <= bottom; v++) {
+        const items = this.cells.get(u + 500 * v)
+        if (!items) continue
+        for (const [x, z, h, r, w, d, c, s] of items) {
+          if (h - r >= y + 0.98 || h + r <= y + 0.24) continue
+          const rx = a.x + dx - x,
+            rz = a.z + dz - z
+          const along = Math.abs(dx * c + dz * s),
+            across = Math.abs(dz * c - dx * s)
+          if (Math.abs(rx * c + rz * s) >= w + extra + along) continue
+          if (Math.abs(rz * c - rx * s) >= d + extra + across) continue
+          if (Math.abs(rx * dz - rz * dx) <= (w + extra) * across + (d + extra) * along) return true
+        }
+      }
+    return false
   }
 }
 export class Street {

@@ -148,7 +148,7 @@ export function household(
         j % 2 ? gold : 0xcc7044,
       )
     }
-    k.add('round', h.x, 0.419, h.z, 0.394, 0.363, 0.379, c)
+    k.add('round', h.x, 0.354, h.z, 0.394, 0.252, 0.379, c)
     // Bedroom with a sliding divider, staircase and a small loft studio.
     for (const side of [-1, 1]) {
       const a = X(side * (0.405 + (R - 0.405) / 2))

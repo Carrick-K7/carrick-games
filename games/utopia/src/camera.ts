@@ -3,7 +3,7 @@ import { machine } from './works.ts'
 import { courierPose } from './courier.ts'
 import { spots, type Experience } from './leisure.ts'
 import { isSite } from './quarters.ts'
-import { street } from './interiors.ts'
+import { local, street } from './interiors.ts'
 import { unit, dwelling, entrance } from './units.ts'
 import { pony, arena, type Activity, type Rides } from './rides.ts'
 import { trailLength, ferry, gondola, ridgeY } from './places.ts'
@@ -352,6 +352,7 @@ export class CameraRig {
   update(dt: number, w: Simulation, snap = false) {
     this.cam.userData.closedRoom = undefined
     const n = this.now
+    const wasInside = w.rooms?.watching === this.following
     if (w.rooms) w.rooms.watching = undefined
     if (this.following?.type === 'person' && !this.street) {
       const p = this.following as Person,
@@ -379,15 +380,21 @@ export class CameraRig {
         const u = unit(v.l, v.unit),
           house = dwelling(v.l),
           lib = v.l.kind === 'library'
+        // The entrance is on the stair side of a mirrored row house. Look
+        // back from the divider until the resident has cleared that corner.
+        const back = u.front - v.z
+        const bedroom = house && back > 3.5
+        const byDoor = house && back < 1.38 && (v.x - u.x) * u.mirror < 0.31
+        const side = u.mirror * (u.w * 0.5 - 0.36)
         const eye = house
-          ? street(v.l, u.x - u.mirror * (u.w * 0.24), v.z < u.front - 3.4 ? u.front - 3.72 : u.front - 0.32)
+          ? street(v.l, u.x + (byDoor ? side : -side), u.front - (bedroom ? 3.72 : byDoor ? 3.13 : 0.34))
           : lib
             ? street(v.l, v.x < 0 ? 1.32 : -1.32, 1.62)
             : street(v.l, v.x > 0 ? -2.49 : 2.49, 1.68)
-        const target = { x: p.x, y: p.y + 0.63, z: p.z }
-        this.cam.position.set(eye.x, house ? 1.43 : 1.62, eye.z)
+        const target = { x: p.x, y: p.y + 0.58, z: p.z }
+        this.cam.position.set(eye.x, house ? 1.57 : 1.62, eye.z)
         this.cam.lookAt(target.x, target.y, target.z)
-        this.cam.rotateY(this.offset * 0.35)
+        this.cam.rotateY(clamp(this.offset - (this.frontView ? pi : 0.31), -0.64, 0.64) * 0.35)
         if (this.cam.near !== 0.055 || this.cam.fov !== 64) {
           this.cam.near = 0.055
           this.cam.fov = 64
@@ -398,6 +405,9 @@ export class CameraRig {
         this.enclosure(v.l)
         return
       }
+      // Cut back to the street instead of interpolating the eye through the
+      // inside of the home's solid exterior shell.
+      if (wasInside) snap = true
     }
     if (this.street) {
       const v = this.street
@@ -476,6 +486,18 @@ export class CameraRig {
       g.y = f.y + (f.type === 'train' ? 1.09 : person ? (umbrella ? 0.8 : 0.588) : 0.71)
       g.yaw = f.a - pi / 2 + this.offset
       g.pitch = clamp((f.type === 'train' ? 0.35 : 0.455) + this.tilt, 0.072, 1.52)
+      if (person?.home && !person.hidden && dwelling(person.home)) {
+        const l = person.home
+        if (Math.abs(l.x - g.x) < 8 && Math.abs(l.z - g.z) < 8) {
+          const q = local(l, g)
+          if (Math.abs(q.x) < 4.5 && q.z >= entrance(l, person.id).z && q.z < 6) {
+            // Face the doorway from the street, especially when exiting with
+            // the resident's back to the wall.
+            const angle = lotAngle(l) + clamp(this.offset, -0.47, 0.47)
+            g.yaw += wrap(angle - g.yaw) * clamp((6 - q.z) / 1.65)
+          }
+        }
+      }
       if (f === w.breakfast.truck) {
         const porter = courierPose(w.breakfast)
         if (porter) {
@@ -511,7 +533,7 @@ export class CameraRig {
         g.pitch = 0.33
         g.yaw = f.a + this.offset + 0.32
       } else if (person?.gate && g.d >= 25.8) g.d = 8.4
-      if (person?.hidden && person.at) {
+      if (person?.hidden && person.at && !person.visit) {
         if (!this.indoorDistance) this.indoorDistance = g.d
         const l = person.at
         g.x = l.x

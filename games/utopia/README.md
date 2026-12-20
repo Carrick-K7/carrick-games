@@ -1,6 +1,6 @@
 # Carrick Utopia
 
-**晴屿湾 · V2.0.0**　从一辆送早餐的小货车出发，看看海湾里的居民怎样通勤、赴约、养狗，整座城市又怎样供应每天的水、电和食物。详见[更新记录](#更新记录)和[验收记录](ACCEPTANCE.md)。
+**晴屿湾 · V2.0.2**　从一辆送早餐的小货车出发，看看海湾里的居民怎样通勤、赴约、养狗，整座城市又怎样供应每天的水、电和食物。详见[更新记录](#更新记录)和[验收记录](ACCEPTANCE.md)。
 
 ## 试玩
 
@@ -120,6 +120,11 @@
 
 ## 更新记录
 
+### V2.0.2　跟随居民散步与回家
+
+- 居民步行时会绕开绿篱、站牌和栏杆。回家时先沿屋前走到自家门口，行程临时取消也会重新进屋。
+- 修正进出门时镜头穿过墙壁、用餐和休息时身体陷进家具、起床时从床中走过的问题。镜像户型和转向后的房屋也按各自的家具位置安排动作。
+
 ### V2.0.0　海湾的一天
 
 - 集成 V1.1 的三班冷链、批次表、搬箱、柜台互动、玩家点餐和店铺搬迁。V1.2 连接家庭用车、驾驶员交班、公交与乘客的读档和定位。
@@ -234,6 +239,7 @@
 在仓库根使用 Node.js ≥22.18 和 npm。执行 `npm run install:app -- utopia`、`npm run dev -- utopia`，访问 `/utopia/`。用 `npm run typecheck -- utopia` 检查类型，`npm run build -- utopia` 生成 `out/utopia/`。另用 `npm run pack:offline --workspace games/utopia` 生成本目录 `dist/` 中的单文件 HTML。打包后的游戏不依赖 CDN。以下直接调用脚本的示例从 `games/utopia/` 执行。
 
 - `src/units.ts`、`living.ts`、`venues.ts` 和 `journey.ts` 分别定义户型、室内陈设、在店行为以及空港出行。
+- `src/footpaths.ts` 按场景中的障碍物修正步行路线。[步行与室内回归](tests/footpaths.mjs)检查示范城各户入口、跟随镜头和居民一天的步行轨迹，包含马雨桐的镜像户型。
 - `src/valley.ts` 定义新河岸与路网。`terraces.ts` 搭建联排住宅。`routines.ts` 安排居民日程与行踪。`parking.ts` 管理车场、车位和出入动线。
 - `src/places.ts` 定义地形和路线。`heights.ts`、`village.ts`、`park.ts` 负责场景。`islanders.ts` 和 `rides.ts` 分别管理岛民日程及游玩状态。
 - `src/botany.ts` 定义树冠、树干与枝叶。 `airport.ts`、`aircraft.ts`、`flights.ts` 分别负责空港设施、飞机和航迹。 `shops.ts` 定义商铺款式和关键字。
