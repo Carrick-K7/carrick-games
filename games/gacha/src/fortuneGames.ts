@@ -1,11 +1,11 @@
 import { TICKETS, usd } from './fortuneLedger.js';
 import {
-  BRUSH_RADIUS, DICE_REWARDS, FOIL_HEIGHT, FOIL_WIDTH, FortuneRound, ScratchMask,
+  BRUSH_RADIUS, FOIL_HEIGHT, FOIL_WIDTH, FortuneRound, ScratchMask,
   type FortunePlay, type Guess, type Point,
 } from './fortuneGamesModel.js';
+import { dice, DiceTable, guessName } from './fortuneDice.js';
 import './fortuneGames.css';
 
-const choices: Guess[] = ['low', 'seven', 'high'];
 const ticket = `
   <div class="ftg-ticket">
     <div class="ftg-ticket-face" aria-hidden="true">
@@ -15,21 +15,12 @@ const ticket = `
       <div class="ftg-amounts" aria-hidden="true"><b></b><b></b><b></b></div>
       <canvas data-testid="scratch-foil" aria-hidden="true"></canvas>
     </div>
-    <div class="ftg-perforation" aria-hidden="true">✦</div>
+    <div class="ftg-perforation" aria-hidden="true">
+      <svg width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0Q13 11 24 12Q13 13 12 24Q11 13 0 12Q11 11 12 0Z"/></svg>
+    </div>
   </div>
   <div class="ftg-actions">
     <button class="ftg-primary" type="button" data-testid="scratch-reveal"></button>
-  </div>`;
-
-const dice = `
-  <div class="ftg-tray">
-    <div class="ftg-die" data-testid="dice-first" role="img"></div>
-    <span aria-hidden="true">+</span>
-    <div class="ftg-die" data-testid="dice-second" role="img"></div>
-  </div>
-  <div class="ftg-actions ftg-choices">
-    ${choices.map(guess => `<button type="button" data-testid="dice-${guess}">
-      <strong></strong><span>${usd(DICE_REWARDS[guess])}</span></button>`).join('')}
   </div>`;
 
 // Draw the coating once per new ticket. A fixed supersampled surface preserves
@@ -100,6 +91,8 @@ type Stroke = { id: number; point: Point };
 export class FortuneGames {
   private readonly root = document.createElement('section');
   private readonly next: HTMLButtonElement;
+  private readonly table?: DiceTable;
+  private keyboardRoll = false;
   private readonly foil?: HTMLCanvasElement;
   private mask?: ScratchMask;
   private stroke?: Stroke;
@@ -117,19 +110,21 @@ export class FortuneGames {
     private readonly award: (dollars: number) => boolean,
     private readonly sound: () => void,
     private zh: boolean,
+    private readonly onReveal: () => void,
   ) {
     this.root.className = 'ftg';
     this.root.dataset.mode = mode;
+    const result = `<div role="status" aria-live="polite" aria-atomic="true" data-testid="${mode}-result">
+      <span class="ftg-message"></span> <strong class="ftg-prize"></strong>
+    </div>`;
+    const next = `<button type="button" class="ftg-primary ftg-next" data-testid="${mode}-next"></button>`;
     this.root.innerHTML = `<div class="ftg-table">
       <header>
         <div class="ftg-heading"><h2></h2><span class="ftg-price"></span></div>
-        <div role="status" aria-live="polite" aria-atomic="true" data-testid="${mode}-result">
-          <span class="ftg-message"></span> <strong class="ftg-prize"></strong>
-        </div>
+        ${mode === 'scratch' ? result : '<p class="ftg-pick" aria-live="polite"></p>'}
         <p role="alert" class="ftg-warning" data-testid="${mode}-insufficient" hidden></p>
       </header>
-      ${mode === 'scratch' ? ticket : dice}
-      <button type="button" class="ftg-primary ftg-next" data-testid="${mode}-next"></button>
+      ${mode === 'scratch' ? ticket + next : dice + `<div class="ftg-outcome">${result}${next}</div>`}
     </div>`;
     this.root.addEventListener('keydown', event => {
       if (event.repeat && (event.key === ' ' || event.key === 'Enter')) event.preventDefault();
@@ -141,7 +136,7 @@ export class FortuneGames {
       this.revealed = false;
       this.render();
       this.sound();
-      if (!event.detail) this.get('.ftg-actions button').focus({ preventScroll: true });
+      if (!event.detail) this.get(this.table ? '[data-guess]' : '.ftg-actions button').focus({ preventScroll: true });
     };
     if (mode === 'scratch') {
       this.foil = this.get<HTMLCanvasElement>('canvas');
@@ -159,10 +154,15 @@ export class FortuneGames {
       this.foil.onpointercancel = this.foil.onlostpointercapture = (event: PointerEvent) => {
         if (event.pointerId === this.stroke?.id) this.endStroke();
       };
-      this.get('.ftg-actions button').onclick = event => this.reveal(undefined, !event.detail);
+      this.get('.ftg-actions button').onclick = event => this.reveal(!event.detail);
     } else {
-      choices.forEach(guess => {
-        this.get(`[data-testid="dice-${guess}"]`).onclick = event => this.reveal(guess, !event.detail);
+      this.table = new DiceTable(this.root, (guess, keyboard) => {
+        if (this.blocked || this.rolling || this.revealed || !this.commit(guess)) return;
+        this.root.scrollTop = 0;
+        this.keyboardRoll = keyboard;
+        this.table!.start(this.round.first!, this.round.second!);
+        this.sound();
+        this.render();
       });
     }
     this.round = this.deal();
@@ -185,6 +185,15 @@ export class FortuneGames {
   // A paid ticket stays playable even when it used the last dollars available.
   private get scratching() {
     return this.mode === 'scratch' && this.round.dollars !== undefined && !this.revealed;
+  }
+
+  private get rolling() {
+    return !!this.table && this.round.dollars !== undefined && !this.revealed;
+  }
+
+  advance(dt: number) {
+    if (this.blocked || !this.rolling) return;
+    if (this.table!.advance(dt, this.round.first!, this.round.second!)) this.finish(this.keyboardRoll);
   }
 
   private deal() {
@@ -258,29 +267,18 @@ export class FortuneGames {
     return false;
   }
 
-  private reveal(guess?: Guess, keyboard = false) {
-    if (this.blocked || this.revealed || (!this.scratching && !this.commit(guess))) return;
+  private reveal(keyboard = false) {
+    if (this.blocked || this.revealed || (!this.scratching && !this.commit())) return;
+    this.finish(keyboard);
+  }
+
+  private finish(keyboard: boolean) {
     this.revealed = true;
     this.endStroke();
     this.render();
+    this.onReveal();
     this.sound();
     if (keyboard) this.next.focus({ preventScroll: true });
-  }
-
-  private renderDie(target: 'first' | 'second', value?: number) {
-    const die = this.get(`[data-testid="dice-${target}"]`);
-    const label = target === 'first' ? (this.zh ? '第一颗' : 'First die') : (this.zh ? '第二颗' : 'Second die');
-    if (!value) {
-      delete die.dataset.value;
-      die.textContent = '?';
-      die.setAttribute('aria-label', label + (this.zh ? '未揭晓' : ' hidden'));
-      return;
-    }
-    die.setAttribute('aria-label', this.zh ? `${label} ${value} 点` : `${label} shows ${value}`);
-    if (die.dataset.value === String(value)) return;
-    die.dataset.value = String(value);
-    const pips = [[], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
-    die.innerHTML = pips[value].map(pos => `<i style="grid-area:${Math.ceil(pos / 3)} / ${(pos - 1) % 3 + 1}"></i>`).join('');
   }
 
   private render() {
@@ -288,13 +286,16 @@ export class FortuneGames {
     const { first, second } = round;
     const dollars = this.revealed ? round.dollars : undefined;
     const cost = TICKETS[this.mode];
-    const locked = !this.scratching && !this.funded;
+    const locked = !this.scratching && !this.rolling && !this.funded;
+    this.table?.render(zh, this.rolling, round.guess, first, second);
+    this.root.dataset.rolling = String(this.rolling);
     this.root.lang = zh ? 'zh-CN' : 'en';
     this.root.dataset.settled = String(this.revealed);
     this.root.dataset.scratching = String(this.scratching);
     this.root.dataset.locked = String(locked);
-    this.get('.ftg-actions').hidden = this.revealed;
-    this.root.querySelectorAll('button').forEach(button => { button.disabled = locked; });
+    if (this.table) this.get('.ftg-actions').inert = this.revealed;
+    else this.get('.ftg-actions').hidden = this.revealed;
+    this.root.querySelectorAll('button').forEach(button => { button.disabled = locked || this.rolling; });
     this.next.hidden = !this.revealed;
     const warning = this.get('.ftg-warning');
     warning.hidden = !locked;
@@ -310,7 +311,7 @@ export class FortuneGames {
       prize.textContent = '';
     } else {
       result.dataset.dollars = String(dollars);
-      prize.textContent = (zh ? '奖金 ' : 'Prize ') + usd(dollars);
+      prize.textContent = usd(dollars);
     }
     if (this.foil) {
       heading.textContent = zh ? '刮刮乐' : 'Scratch card';
@@ -323,16 +324,15 @@ export class FortuneGames {
       message.textContent = !this.revealed
         ? (zh ? '首次刮开即付票价，三格金额相加。' : 'First scratch pays for the ticket. All three amounts add up.')
         : '';
-      this.get('.ftg-actions button').textContent = zh ? '一键揭晓' : 'Reveal all';
+      this.get('.ftg-actions button').innerHTML = `${zh ? '一键揭晓' : 'Reveal all'}
+        <small class="ft-cost">${this.scratching ? (zh ? '已付' : 'Paid') : (zh ? '票价' : 'Ticket')} ${usd(cost)}</small>`;
       this.next.textContent = zh ? '下一张' : 'New ticket';
     } else {
       heading.textContent = zh ? '猜大小' : 'High or low';
-      this.renderDie('first', first);
-      this.renderDie('second', second);
-      const names = zh ? ['小 · 2–6', '正好 7', '大 · 8–12'] : ['Low · 2–6', 'Exactly 7', 'High · 8–12'];
-      this.root.querySelectorAll('.ftg-choices strong').forEach((item, i) => { item.textContent = names[i]; });
-      message.textContent = !first || !second
-        ? (zh ? '猜两颗骰子的点数之和，选择后即付票价。' : 'Guess the sum of both dice. Your choice pays for the roll.')
+      this.get('.ftg-pick').textContent = round.guess === undefined
+        ? (zh ? '猜两骰之和或对子，确认后扣票' : 'Pick a sum or a pair. A roll costs one ticket.')
+        : guessName(round.guess, zh) + (this.rolling ? (zh ? ' · 掷骰中…' : ' · Rolling…') : '');
+      message.textContent = !this.revealed || !first || !second ? ''
         : `${first} + ${second} = ${first + second}  ·  ` + (dollars ? (zh ? '猜中' : 'Hit') : (zh ? '未中' : 'Miss'));
       this.next.textContent = zh ? '下一局' : 'Next round';
     }

@@ -18,6 +18,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
         const sequence = [0.9999, 0];
         game.random = () => sequence.shift() ?? 0;
 
+        game.play('case');
         game.startUnlock();
         const screenDuringUnlock = game.screen;
         const openStats = JSON.parse(JSON.stringify(game.stats));
@@ -35,6 +36,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
         // first-ever pull of an item.
         const sequence2 = [0.9999, 0];
         game.random = () => sequence2.shift() ?? 0;
+        game.play('case');
         game.startUnlock();
         const repeatPullIsNew = game.isNewItem;
         while (game.screen !== 'result' && guard < 8000) {

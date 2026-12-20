@@ -27,7 +27,7 @@ test('all grades keep their frame, name and full prize through spin, resize, lan
       fill.apply(this, args);
     };
     // Read both sides of the lower rail, clear of the pointer's 24px
-    // glow. The window stops above the legend on both viewports.
+    // glow. The window stops above the dynamic prize on both viewports.
     const railRows = () => {
       const { width, height } = canvas;
       const rgb = parseInt(game.roll.tier.color.slice(1), 16);
@@ -52,9 +52,19 @@ test('all grades keep their frame, name and full prize through spin, resize, lan
         resize(1280, 800);
         const random = [rng, i === 4 ? .99 : 0];
         game.random = () => random.shift() ?? 0;
+        game.play('case');
         game.startUnlock();
         game.update(1.1);
-        game.update(4.55);
+        const samples = [];
+        for (let frame = 0; frame < 6; frame++) {
+          game.update(.17);
+          labels.length = 0;
+          game.renderFrame();
+          const mode = game.animMode;
+          const index = Math.round(mode.position);
+          samples.push({ index, shown: labels.at(-1), expected: '$' + mode.cards[index].item.reward.toLocaleString('en-US') });
+        }
+        game.update(4.55 - .17 * 6);
         labels.length = 0;
         game.renderFrame();
         const moving = railRows();
@@ -64,11 +74,12 @@ test('all grades keep their frame, name and full prize through spin, resize, lan
         game.update(.08);
         game.renderFrame();
         const landed = railRows();
+        const finalQuote = labels.at(-1);
         game.update(.6);
         game.update(2);
         labels.length = 0;
         game.renderFrame();
-        return { color: game.roll.tier.color, moving, reel, portrait, landed, result: railRows(), win: labels.slice(),
+        return { color: game.roll.tier.color, moving, reel, samples, finalQuote, portrait, landed, result: railRows(), win: labels.slice(),
           live: root.querySelector('[role=status]')?.textContent, pulls: game.stats.totalPulls };
       });
     } finally {
@@ -85,13 +96,19 @@ test('all grades keep their frame, name and full prize through spin, resize, lan
   for (const [i, [rgb, name, prize]] of expected.entries()) {
     const draw = draws[i];
     expect(draw.pulls).toBe(i + 1);
-    expect(draw.reel).toEqual(expect.arrayContaining([...tiers, name, prize]));
+    expect(new Set(draw.samples.map((sample: { index: number }) => sample.index)).size).toBeGreaterThan(4);
+    for (const sample of draw.samples) expect(sample.shown).toBe(sample.expected);
+    expect(draw.reel).toContain('本次预期收益');
+    expect(draw.reel.some((text: string) => tiers.includes(text) || text.endsWith(' 起'))).toBe(false);
+    expect(draw.reel.at(-1)).toBe(prize);
+    expect(draw.finalQuote).toBe(prize);
     expect(draw.color).toBe('#' + rgb.toString(16));
     for (const stage of ['moving', 'portrait', 'landed', 'result'] as const) {
       expect(draw[stage], name + ' ' + stage).toBeGreaterThanOrEqual(2);
     }
-    expect(draw.win).toEqual(expect.arrayContaining([tiers[i], name, prize, '本次奖金']));
+    expect(draw.win).toEqual(expect.arrayContaining([tiers[i], name, prize]));
     expect(draw.win.filter(text => text.includes('$'))).toEqual([prize]);
-    expect(draw.live).toBe('本次奖金 ' + prize);
+    expect(draw.win).not.toContain('本次奖金');
+    expect(draw.live).toBe(prize);
   }
 });

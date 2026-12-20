@@ -11,11 +11,11 @@
   "canvasSize": { "width": 640, "height": 480 },
   "controls": {
     "keyboard": [
-      { "keys": ["Space"], "action": "Buy a $50 ticket and open the vault", "actionZh": "支付 $50 开箱或再开一次" },
-      { "keys": ["1", "2", "3"], "action": "Open vault, enter scratch or enter dice", "actionZh": "开箱、进入刮刮乐、进入猜大小" }
+      { "keys": ["Space"], "action": "Enter Gem Vault. Press again to spend $50 and open the chest", "actionZh": "进入宝石秘匣，再按一次花 $50 开箱" },
+      { "keys": ["1", "2", "3"], "action": "Enter the vault, scratch card or dice table", "actionZh": "进入秘匣、刮刮乐或猜大小" }
     ],
     "touch": [
-      { "icon": "tap", "action": "Tap Open to spend $50. Scratch and dice charge on the first scratch or guess.", "actionZh": "点开箱即花费 $50，刮票和猜大小分别在首次刮开和提交猜测时扣票。" }
+      { "icon": "tap", "action": "Tap the chest to spend $50. The reel shows the indicated gem until it stops. Pay on first scratch or confirmed guess.", "actionZh": "点击宝箱花 $50 开启。预期收益跟随指针，停稳后揭晓。首次刮开或提交猜测时扣票。" }
     ],
     "sections": [
       {
@@ -27,7 +27,8 @@
           { "audience": "all", "text": "Gem Vault costs $50. The five grades have odds of 55%, 35%, 9%, 0.99%, 0.01%. Gems in each grade are equally likely. Average prize $45.75, average loss $4.25.", "textZh": "秘匣每次 $50。晶石、珍稀、典藏、御藏、传世的概率依次为 55%、35%、9%、0.99%、0.01%，同档宝石等概率。平均奖金 $45.75，平均净亏 $4.25。" },
           { "audience": "all", "text": "Scratch costs $20 on the first stroke or Reveal all. Add three independent prizes. Average prize $18.30, average loss $1.70.", "textZh": "刮刮乐每次 $20，首次刮擦或一键揭晓时扣票。三格独立开奖，合计平均奖金 $18.30，平均净亏 $1.70。" },
           { "audience": "all", "text": "Each spot pays $0, $5, $10, $20, $50, $100 or $500 with respective odds of 49.5%, 24%, 18%, 6%, 2%, 0.4% and 0.1%.", "textZh": "每格奖金为 $0、$5、$10、$20、$50、$100、$500，概率依次为 49.5%、24%、18%、6%、2%、0.4%、0.1%。" },
-          { "audience": "all", "text": "Dice costs $30. Low (2–6) and high (8–12) each pay $66 on 15 of 36 rolls. Exactly seven pays $165 on 6 of 36. Average prize $27.50, average loss $2.50.", "textZh": "猜大小每次 $30。两颗骰子之和为小（2–6）或大（8–12）各占 15/36，猜中奖 $66。正好 7 占 6/36，猜中奖 $165。平均奖金 $27.50，平均净亏 $2.50。" }
+          { "audience": "all", "text": "Dice costs $30. Low (2–6) and high (8–12) each pay $66 on 15 of 36 rolls. Exactly seven pays $165 on 6 of 36. Odd and even pay $55 each on 18 of 36. Pairs pay $165 on 6 of 36. Average prize $27.50, average loss $2.50.", "textZh": "猜大小每次 $30。两颗骰子之和为小（2–6）或大（8–12）各占 15/36，猜中奖 $66。正好 7 占 6/36，猜中奖 $165。单双各占 18/36，猜中奖 $55。对子占 6/36，猜中奖 $165。平均奖金 $27.50，平均净亏 $2.50。" },
+          { "audience": "all", "text": "Exact sum. Pick 2–12, then confirm for $30. The prize is $990 divided by the number of winning pairs and rounded down. Sums 5 and 9 average $27.44. Other sums average $27.50. Multipliers include the ticket.", "textZh": "单吊点数。先选两骰之和 2–12，再确认花 $30 掷骰。奖金为 $990 除以命中组合数，向下取整。单吊 5 和 9 平均返还 $27.44，其余点数 $27.50。倍数按含票价的总奖金计算。" }
         ]
       },
       {

@@ -133,6 +133,7 @@ describe('Carrick Fortune controls', () => {
     const prepared = f.canvas.dataset.gamePrepareCount;
     expect(prepared).toBe('1');
     key(f.game, ' ');
+    key(f.game, ' ');
     const stats = structuredClone(f.game.stats);
     const roll = internals(f.game).roll;
     for (const v of [
@@ -176,6 +177,11 @@ describe('Carrick Fortune controls', () => {
     f.game.random = random;
     const { navigate } = f.hud();
     navigate('case');
+    expect(f.hud().screen).toBe('vault');
+    expect(random).not.toHaveBeenCalled();
+    expect(f.game.stats.wealth.total).toBe(1000);
+    navigate('open');
+    navigate('open');
     expect(f.canvas.dataset.gachaTier).toBe(tier);
     expect(f.hud()).toMatchObject({ screen: 'unlock', prize: amount });
     expect(f.game.stats.tierCounts[tier]).toBe(1);
@@ -208,6 +214,7 @@ describe('Carrick Fortune controls', () => {
     const f = fixture();
     f.game.random = () => 0;
     key(f.game, '1');
+    key(f.game, ' ');
     expect(internals(f.game).isNewItem).toBe(true);
     f.hud().navigate('wealth');
     expect(f.panel().route).toBe('wealth');
@@ -216,6 +223,7 @@ describe('Carrick Fortune controls', () => {
     expect(f.panel().route).toBe('stats');
     f.hud().navigate('back');
     expect(f.game.stats.wealth.total).toBe(955);
+    key(f.game, ' ');
     key(f.game, ' ');
     finish(f.game, f.canvas);
     expect(internals(f.game).isNewItem).toBe(false);
@@ -248,6 +256,11 @@ describe('Carrick Fortune controls', () => {
     expect(random).not.toHaveBeenCalled();
     expect(f.game.stats).toEqual(defaultGachaStats());
     key(f.game, ' ');
+    clickBlank();
+    key(f.game, ' ', { repeat: true });
+    expect(random).not.toHaveBeenCalled();
+    expect(f.hud().screen).toBe('vault');
+    key(f.game, 'Enter');
     finish(f.game, f.canvas);
     clickBlank();
     expect(f.hud().screen).toBe('result');
@@ -266,6 +279,7 @@ describe('Carrick Fortune controls', () => {
     expect(f.game.stats).toEqual(initial);
     f.hud().navigate('daily');
     f.hud().navigate('case');
+    f.hud().navigate('open');
     expect(f.game.stats.wealth.total).toBe(19 + 60 - TICKETS.case + 5);
     expect(f.game.stats.totalPulls).toBe(1);
   });
@@ -375,6 +389,7 @@ describe('Carrick Fortune controls', () => {
     const f = fixture();
     expect(audioBase).toHaveBeenCalledExactlyOnceWith(f.host.assetUrl);
     key(f.game, ' ');
+    key(f.game, ' ');
     f.game.update(1.1);
     f.game.renderFrame();
     const { sfx } = internals(f.game);
@@ -401,6 +416,7 @@ describe('Carrick Fortune controls', () => {
 
   it('pauses simulation and callback input without restarting or resuming a stopped game', () => {
     const f = fixture();
+    key(f.game, ' ');
     key(f.game, ' ');
     const prepared = f.canvas.dataset.gamePrepareCount;
     f.game.setPresentationPaused(true);
