@@ -3,6 +3,7 @@ import { it } from 'vitest';
 import { ReplaySession, validateRecording, type ReplayEvent } from '../src/classic-break';
 import { RECORDING } from '../src/classic-recording';
 import { DT, SPOTS } from '../src/geometry';
+import { powerGuide } from '../src/engine';
 
 it('plays the full maximum using live frame rules with no ball writes between strokes', () => {
   const replay = new ReplaySession(RECORDING);
@@ -34,12 +35,20 @@ it('plays the full maximum using live frame rules with no ball writes between st
       'spin',
     ]);
     assert.equal(replay.cue.pose.blocked, false);
+    const forecasts = [35, 100, 500].map((length) =>
+      powerGuide(g.balls, stroke.angle, stroke.power, stroke.spin, length, stroke.lift, g.world.pace),
+    );
     replay.advance(((RECORDING.strokes[i + 1]?.at ?? 320 / DT) - stroke.at) * DT);
     assert.equal(replay.failedAt, undefined);
     assert.equal(g.lastFoul, null);
     const pots = events.filter((e) => e.type === 'pot' && e.shot === i + 1);
     assert.equal(pots.length, 1);
     const pot = pots[0];
+    for (const forecast of forecasts) {
+      assert.equal(forecast.ball?.id, pot.a);
+      assert.equal(forecast.outcome?.kind, 'pot');
+      assert.equal(forecast.outcome.pocket, pot.pocket);
+    }
     assert.ok(Number.isInteger(pot.pocket));
     assert.equal(g.world.first[0], pot.a);
     potted.push(g.balls.find((b) => b.id === pot.a)!.value);

@@ -2,7 +2,8 @@ import { BallReflections } from './optics';
 import { MechanicalRest } from './rest';
 import { shaftPosition } from './stroke';
 import * as THREE from 'three';
-import { W, H, R, BAULK, DR, POCKETS, Vec, SnookerGame, powerGuide, clamp } from './engine';
+import { W, H, R, BAULK, DR, POCKETS, Vec, SnookerGame, type Guide, clamp } from './engine';
+import { objectLine } from './guide-feedback';
 import type { ViewState, TableSize, TableRenderer } from './view2d';
 import { buildTable, buildCue, buildVenues, updateVenue, studioEnvironment } from './table-scene';
 import { Software3D } from './software3d';
@@ -46,7 +47,7 @@ export class View3D implements TableRenderer {
   private elevation = 0.79;
   private zoom = 1;
   private baseDistance = 4;
-  private guideKey = '';
+  private displayedGuide?: Guide;
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private venues: ReturnType<typeof buildVenues>;
   private lights: ReturnType<typeof buildMatchLighting>;
@@ -167,13 +168,11 @@ export class View3D implements TableRenderer {
     return ball;
   }
   private tracks: THREE.Line<THREE.BufferGeometry, THREE.LineDashedMaterial>[] = [];
-  private markers = new Map<string, THREE.Mesh>();
+  private ghost?: THREE.Mesh;
 
-  private updateGuides(game: SnookerGame, s: ViewState) {
-    const key = [s.angle, s.guideLength, s.power, s.spin.x, s.spin.y, s.lift, s.position, game.world.pace].join('|');
-    if (key === this.guideKey) return;
-    this.guideKey = key;
-    const guide = powerGuide(game.balls, s.angle, s.power, s.spin, s.guideLength, s.lift, game.world.pace);
+  private updateGuides(guide: Guide) {
+    if (guide === this.displayedGuide) return;
+    this.displayedGuide = guide;
     for (const child of this.guideGroup.children) child.visible = false;
     // Re-aiming changes endpoints every frame. Reuse GPU buffers and shaders.
     guide.segments.forEach(({ a, b, kind }, i) => {
@@ -202,35 +201,29 @@ export class View3D implements TableRenderer {
       const length = line.geometry.getAttribute('lineDistance');
       length.setX(1, Math.hypot(a.x - b.x, a.y - b.y));
       length.needsUpdate = true;
-      line.material.color.setHex(kind === 'object' ? 0xe1e9bc : kind === 'tangent' ? 0xbbdbde : 0xf0f5dc);
-      line.material.opacity = kind === 'tangent' ? 0.5 : 0.82;
-      line.material.dashSize = kind === 'cue' ? 0.032 : 0.016;
+      line.material.color.set(kind === 'object' ? objectLine(guide) : kind === 'tangent' ? 0xbbdbde : 0xf0f5dc);
+      line.material.opacity = kind === 'object' ? 1 : kind === 'tangent' ? 0.5 : 0.82;
+      line.material.dashSize = kind === 'cue' ? 0.032 : kind === 'object' ? 0.026 : 0.016;
+      line.material.gapSize = kind === 'object' ? (guide.outcome?.kind === 'pot' ? 0 : 0.012) : 0.02;
     });
-    if (guide.ghost) this.mark('ghost', guide.ghost);
-    if (guide.outcome) this.mark(guide.outcome.kind === 'pot' ? 'pot' : 'stop', guide.outcome.point);
-  }
-
-  private mark(kind: 'ghost' | 'pot' | 'stop', p: Vec) {
-    let marker = this.markers.get(kind);
-    if (!marker) {
-      const geometry =
-        kind === 'pot' ? new THREE.CircleGeometry(0.007, 24) : new THREE.RingGeometry(R - 0.001, R + 0.0008, 48);
+    if (!guide.ghost) return;
+    if (!this.ghost) {
+      const geometry = new THREE.RingGeometry(R - 0.001, R + 0.0008, 48);
       geometry.rotateX(-Math.PI / 2);
-      marker = new THREE.Mesh(
+      this.ghost = new THREE.Mesh(
         geometry,
         new THREE.MeshBasicMaterial({
-          color: kind === 'pot' ? 0xd9e6ad : 0xeff5dc,
+          color: 0xeff5dc,
           transparent: true,
-          opacity: kind === 'stop' ? 0.45 : 0.8,
+          opacity: 0.8,
           side: THREE.DoubleSide,
           depthWrite: false,
         }),
       );
-      this.markers.set(kind, marker);
-      this.guideGroup.add(marker);
+      this.guideGroup.add(this.ghost);
     }
-    marker.visible = true;
-    marker.position.set(p.x - W / 2, R, p.y - H / 2);
+    this.ghost.visible = true;
+    this.ghost.position.set(guide.ghost.x - W / 2, R, guide.ghost.y - H / 2);
   }
 
   render(game: SnookerGame, state: ViewState) {
@@ -327,7 +320,7 @@ export class View3D implements TableRenderer {
     }
     this.reflections.update(this.ballMeshes, this.camera, this.lights.areas[0].position.y);
     this.cue.visible = (state.aim || state.follow) && !state.placing && game.cue.active;
-    this.guideGroup.visible = state.aim && this.cue.visible;
+    this.guideGroup.visible = !!state.guide;
     this.rest.visible = this.cue.visible && state.pose.rest;
     if (this.cue.visible) {
       const pose = state.pose,
@@ -336,7 +329,7 @@ export class View3D implements TableRenderer {
       this.cue.rotation.set(0, -state.angle, -pose.elevation, 'YXZ');
       this.cue.getObjectByName('cue-extension')!.visible = pose.extension;
       if (this.rest.visible) this.rest.place(pose, state.angle);
-      if (this.guideGroup.visible) this.updateGuides(game, state);
+      if (state.guide) this.updateGuides(state.guide);
     }
     const selected = game.balls.find((b) => b.id === state.selected);
     this.ring.visible = !!selected && selected.active;

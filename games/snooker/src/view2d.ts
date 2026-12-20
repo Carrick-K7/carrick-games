@@ -1,20 +1,5 @@
-import {
-  TABLE,
-  W,
-  H,
-  R,
-  BAULK,
-  DR,
-  CUSHIONS,
-  POCKETS,
-  SPOTS,
-  COLOURS,
-  SnookerGame,
-  Guide,
-  Vec,
-  powerGuide,
-  clamp,
-} from './engine';
+import { TABLE, W, H, R, BAULK, DR, CUSHIONS, POCKETS, SPOTS, COLOURS, SnookerGame, Guide, Vec, clamp } from './engine';
+import { objectLine } from './guide-feedback';
 import { BallFinish } from './ball-finish';
 import { CuePaint, paintRest } from './cue-paint';
 import { bridgeSeat, shaftPosition, type CuePose } from './stroke';
@@ -36,19 +21,15 @@ export type ViewState = {
   instantCamera: boolean;
   cameraMode: 'table' | 'smart';
   angle: number;
-  power: number;
-  spin: Vec;
-  guideLength: number;
+  guide?: Guide;
   placing: boolean;
   aim: boolean;
   selected: number | null;
   pose: CuePose;
   travel: number;
-  lift: number;
   follow: boolean;
   now: number;
   revision: number;
-  position: number;
 };
 export interface TableRenderer {
   render(game: SnookerGame, state: ViewState): void | boolean;
@@ -72,8 +53,6 @@ export class View2D implements TableRenderer {
   private pan = { x: 0, y: 0 };
   private size!: TableSize;
   private vertical = false;
-  private cachedGuide: Guide | null = null;
-  private guideKey = '';
   private venue: ViewState['venue'] = 'masters';
   private dirty = true;
 
@@ -228,31 +207,7 @@ export class View2D implements TableRenderer {
       c.closePath();
       c.fill();
     }
-    if (state.aim && !state.placing && game.status !== 'moving') {
-      const key = [
-        state.angle,
-        state.guideLength,
-        state.power,
-        state.spin.x,
-        state.spin.y,
-        state.lift,
-        state.position,
-        game.world.pace,
-      ].join('|');
-      if (key !== this.guideKey) {
-        this.guideKey = key;
-        this.cachedGuide = powerGuide(
-          game.balls,
-          state.angle,
-          state.power,
-          state.spin,
-          state.guideLength,
-          state.lift,
-          game.world.pace,
-        );
-      }
-      this.drawGuide(this.cachedGuide!);
-    }
+    if (state.guide) this.drawGuide(state.guide);
     for (const b of game.balls) {
       let scale = 1 + clamp(b.z, -0.04, 0.2) * 0.5,
         alpha = 1,
@@ -296,31 +251,21 @@ export class View2D implements TableRenderer {
   private drawGuide(g: Guide) {
     const c = this.ctx;
     c.save();
-    c.lineWidth = Math.max(0.0014, 1 / this.scale);
     c.lineCap = 'round';
     for (const s of g.segments) {
-      c.strokeStyle = s.kind === 'object' ? '#d9e6adac' : s.kind === 'tangent' ? '#bdd6d680' : '#e7efdb90';
-      c.setLineDash(s.kind === 'object' ? [0.018, 0.015] : s.kind === 'tangent' ? [0.01, 0.014] : [0.035, 0.02]);
+      c.lineWidth = Math.max(0.0014, (s.kind === 'object' ? 1.6 : 1) / this.scale);
+      c.strokeStyle = s.kind === 'object' ? objectLine(g) : s.kind === 'tangent' ? '#bdd6d680' : '#e7efdb90';
+      const pot = s.kind === 'object' && g.outcome?.kind === 'pot';
+      c.setLineDash(
+        pot ? [] : s.kind === 'object' ? [0.026, 0.012] : s.kind === 'tangent' ? [0.01, 0.014] : [0.035, 0.02],
+      );
       c.beginPath();
       c.moveTo(s.a.x, s.a.y);
       c.lineTo(s.b.x, s.b.y);
       c.stroke();
     }
-    if (g.outcome) {
-      const p = g.outcome.point,
-        pot = g.outcome.kind === 'pot';
-      c.setLineDash([]);
-      c.beginPath();
-      c.arc(p.x, p.y, pot ? 0.007 : R, 0, Math.PI * 2);
-      if (pot) {
-        c.fillStyle = '#d9e6adcc';
-        c.fill();
-      } else {
-        c.strokeStyle = '#c0c8bc73';
-        c.stroke();
-      }
-    }
     if (g.ghost) {
+      c.lineWidth = Math.max(0.0014, 1 / this.scale);
       c.setLineDash([]);
       c.strokeStyle = '#e7efdbac';
       c.beginPath();
