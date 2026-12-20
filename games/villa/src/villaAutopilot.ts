@@ -1,6 +1,7 @@
+import { bayLink, DRIVE_LOOP } from './villaAirportAlignment.js';
 import { VILLA_ESTATE_ROAD_PATHS } from './villaDrivingCourse.js';
 import { VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, villaEstateContains } from './villaEstateLayout.js';
-import { VILLA_AIRPORT_APPROACH_STATIONS, VILLA_AIRPORT_DROPOFF as head, villaAirportApproachContains, villaApproachOffset, type VillaApproachStation } from './villaAirportApproachLayout.js';
+import { VILLA_AIRPORT_APPROACH_STATIONS, villaAirportApproachContains } from './villaAirportApproachLayout.js';
 import type { VillaDrivingInput, VillaDrivingPose } from './villaDriving.js';
 
 /** One-key parking: build a route from wherever a car stands to its own bay and
@@ -162,7 +163,7 @@ export function villaParkRoute(vehicle: VillaParkVehicle, pose: VillaDrivingPose
     return [{ x: pose.x, z: pose.z }, { x: door.x, z: pose.z }, { x: door.x, z: apron.z }, ...tail];
   }
   // On the apron or the drive: straight in through the bay's own door.
-  if (pose.x > VILLA_GARAGE_EXTENT.minX - 2 && pose.z < VILLA_GARAGE_EXTENT.maxZ + 8) return [{ x: pose.x, z: pose.z }, ...tail];
+  if (!exterior && pose.x > VILLA_GARAGE_EXTENT.minX - 2 && pose.z < VILLA_GARAGE_EXTENT.maxZ + 8) return [{ x: pose.x, z: pose.z }, ...tail];
   const { nodes, edges } = graph();
   // The original graph is unchanged: do not connect a close-looking point
   // on the east side to a road on the other side of the property fence.
@@ -170,40 +171,13 @@ export function villaParkRoute(vehicle: VillaParkVehicle, pose: VillaDrivingPose
   const start = nearestNode(nodes, join.x, join.z), goal = nearestNode(nodes, apron.x, apron.z);
   const route = shortestPath(nodes, edges, start, goal).map(index => ({ x: nodes[index]!.x, z: nodes[index]!.z }));
   if (!exterior) return [{ x: pose.x, z: pose.z }, ...smoothRoute(route), ...tail];
-  const approach: VillaParkPoint[] = [{ x:pose.x,z:pose.z }];
-  let near=nearestNode(spur,pose.x,pose.z),shunt=0;
-  const at=spur[near]!,last=spur.length-1;
-  const lane=(p:VillaApproachStation,side:number)=>{
-    const t=Math.max(0,Math.min(1,(head.z+22-p.z)/22)),fade=Math.max(0,Math.min(1,(p.s-4)/12));
-    return villaApproachOffset(p,side*fade*(2.45+4.25*t*t*(3-2*t)));
-  };
-  const add=(p:VillaParkPoint)=>{const prev=approach[approach.length-1]!;if(Math.hypot(p.x-prev.x,p.z-prev.z)>.16)approach.push(p);};
-  const outbound=-at.nz*Math.sin(pose.yaw)+at.nx*Math.cos(pose.yaw)>0;
-  if(outbound){
-    // A car facing away from home uses the public turning head, not a kilometre
-    // in reverse or an impossible full-size U-turn across the narrow highway.
-    if(Math.abs(pose.x-head.x)<5.6 && pose.z<head.z+13 && at.x>head.x-2){
-      // Near the terminal nose-first, a pickup 2 m off centre does not have
-      // the turning diameter of its bay. Back onto the straight approach lane
-      // first, come to rest, then take the same six-metre-radius swept turn.
-      near=nearestNode(spur,head.x,head.z+27);const stage=lane(spur[near]!,-1);
-      const steps=Math.ceil(Math.hypot(stage.x-pose.x,stage.z-pose.z)/2);
-      for(let i=1;i<=steps;i++){const t=i/steps;add({x:pose.x+(stage.x-pose.x)*t*t*(3-2*t),z:pose.z+(stage.z-pose.z)*t});}
-      shunt=approach.length-1;
-    }
-    for(let i=near+1;i<=last;i++)add(lane(spur[i]!,-1));
-    const t0=near===last?Math.max(0,Math.min(Math.PI,Math.atan2(head.z-pose.z,pose.x-head.x))):0;
-    for(let i=1;i<=24;i++){const t=t0+(Math.PI-t0)*i/24;add({x:head.x+6.7*Math.cos(t),z:head.z-6.7*Math.sin(t)});}
+  const approach:VillaParkPoint[]=[{x:pose.x,z:pose.z}];
+  if(pose.x>96||Math.sin(pose.yaw)>.3) {
+    const nearest=nearestNode(DRIVE_LOOP,pose.x,pose.z);
+    approach.push(...DRIVE_LOOP.slice(pose.x<96?0:nearest));
   }
-  const initialOffset=(pose.x-at.x)*at.nx+(pose.z-at.z)*at.nz;
-  for(let i=outbound?last:near-1;i>=0;i--){
-    const p=spur[i]!,goal=lane(p,1);
-    if(!outbound && at.s-p.s<30){ // merge smoothly from either side of the broad turning head
-      const first=villaApproachOffset(p,initialOffset),u=Math.max(0,Math.min(1,(at.s-p.s)/30)),t=u*u*(3-2*u);
-      add({x:first.x+(goal.x-first.x)*t,z:first.z+(goal.z-first.z)*t});
-    }else add(goal);
-  }
-  const plan=[...approach,...smoothRoute(route),...tail];if(shunt)shunts.set(plan,shunt);return plan;
+  return [...approach,{x:60,z:13},...bayLink(bay.x).reverse(),{x:bay.x,z:bay.z}];
+
 }
 /** Auto-park needs a car that is out on the estate or already sitting in its
  *  bay. One left sideways on the garage floor has to be driven out first: no

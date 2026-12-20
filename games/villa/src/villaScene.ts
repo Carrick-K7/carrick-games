@@ -32,7 +32,7 @@ import {createVillaExecutiveJetModel} from './villaExecutiveJetModel.js';
 import {createVillaGrandJetModel} from './villaGrandJetModel.js';
 import {VILLA_GRAND_JET_GEAR} from './villaGrandJetModelDatums.js';
 import {GRAND_JET_CONTACT, createVillaJetGroundContact} from './villaJetGroundContact.js';
-import { VILLA_PRIVATE_APRON, villaPrivateFootContains } from './villaAirfieldLayout.js';
+import { VILLA_PRIVATE_APRON, VILLA_PRIVATE_G700, villaTugPath, villaPrivateFootContains } from './villaAirfieldLayout.js';
 import type {VillaJetVisit} from './villaJetVisit.js';
 import type {VillaGrandJetVisit} from './villaGrandJetVisit.js';
 import {createVillaAlpineRetreat} from './villaAlpineRetreat.js';
@@ -43,7 +43,7 @@ import { addVillaRegionalGround, addVillaRollingDowns } from './villaRollingDown
 import { addVillaAirportApproach } from './villaAirportApproach.js';
 import { villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
 import { createVillaSouthGate } from './villaSouthGate.js';
-import { addVillaValleyAirfield } from './villaValleyAirfield.js';
+import { addVillaValleyAirfield,createVillaApronService } from './villaValleyAirfield.js';
 import { VillaStaticView } from './villaStaticView.js';
 import { indexVillaRigidSurfaces } from './villaIndexedSurface.js';
 import { VillaFrameReadback } from './villaFrameReadback.js';
@@ -86,7 +86,7 @@ export type VillaSceneState = VillaFurnishingState & VillaActivityState & {
   pickup?: VillaPickupState; suv?: VillaSuvState;
   home?: VillaHomeState; outdoor?: VillaOutdoorState; feeders?: VillaPetFeeders;
   flight?:VillaFlightState; jet?:VillaFlightState; jetVisit?:Pick<VillaJetVisit,'phase'|'door'>;
-  grandJet?:VillaFlightState; grandJetVisit?:Pick<VillaGrandJetVisit,'phase'|'door'>; badminton?:ReturnType<typeof createVillaBadminton>;
+  grandJet?:VillaFlightState; grandJetVisit?:Pick<VillaGrandJetVisit,'phase'|'door'> & Partial<Pick<VillaGrandJetVisit,'suite'>>; badminton?:ReturnType<typeof createVillaBadminton>;
   snooker: VillaSnookerState; snookerActive: boolean; pets: VillaPetsState;
 };
 
@@ -100,7 +100,7 @@ export function villaSceneInputKey(state: VillaSceneState): string {
   // obey the same bounded animation cadence as wardrobes and vehicles.
   const doors = `${!!state.bathDoors?.west},${!!state.bathDoors?.east}`;
   const grills = (state.grillLids ?? [false, false, false]).map(Number).join(',');
-  return `${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
+  return `${state.grandJetVisit?.suite?.revision??0}/${state.jetVisit?.phase??'outside'}/${state.jet?.autopilot??false}/${state.jet?.phase??'parked'}/${state.grandJetVisit?.phase??'outside'}/${state.grandJet?.autopilot??false}/${state.grandJet?.phase??'parked'}/${state.flight?.autopilot??false}/${state.flight?.phase??'parked'}/${state.badminton?.phase??'idle'}/${state.teaRoom?.leaf??''}/${state.teaRoom?.phase??'idle'}/${state.evening}/${state.gaming}/${state.fireplace}/${state.carDoorOpen}/${!!state.pickupDoorOpen}/${!!state.suvDoorOpen}/${state.seated}/${state.screenSource}/${state.displayLights}/${state.elevator.phase}/${state.elevator.target}/${state.snookerActive}/${!!state.faucetOn}/${state.pets?.feedSequence ?? 0}/${state.feeders?.ledgerRevision??0}/${state.teaUntil ?? 0}/${state.home?.revision ?? 0}/${state.tea?.phase ?? 'idle'}/${wardrobes}/${state.snooker.aimAssist !== false}/${state.aquariumOn !== false}/${camping}/${doors}/${grills}`;
 }
 
 export const VILLA_SECURITY_FEED_SIZE = { width: 384, height: 216, intervalMs: 500 } as const;
@@ -235,6 +235,7 @@ export class VillaScene {
   private readonly sun = new THREE.DirectionalLight(0xffddad, 2.4);
   private readonly hemi = new THREE.HemisphereLight(0xe1e6e5, 0x8f775e, 2);
   private readonly ambient = new THREE.AmbientLight(0xffe2bd, 0.34);
+  private readonly apronService:ReturnType<typeof createVillaApronService>;
   private readonly homeModel: ReturnType<typeof createVillaHomeModel>;
   private readonly outdoorModel: ReturnType<typeof createVillaOutdoorModel>;
   private readonly stream: ReturnType<typeof createVillaStreamModel>;
@@ -465,7 +466,7 @@ export class VillaScene {
     addVillaBrookReaches(this.scene, this.stream.water);
     createVillaBrookWalk(this.scene, this.groundSwatches.maps.gravel);
     createVillaPastureBlooms(this.scene, villaBrookBankClearance);
-    addVillaValleyAirfield(this.scene); // existing three airframes remain static, the tourer is its own moving rig
+    addVillaValleyAirfield(this.scene);this.apronService=createVillaApronService(this.scene);
     this.privatePlane=createVillaPrivatePlane(this.scene);this.colliders.push(...this.privatePlane.colliders);
     addVillaAirportApproach(this.scene);
     dressSurveyedHardscape(this.scene,this.groundSwatches.maps);
@@ -594,8 +595,10 @@ export class VillaScene {
       const boxes=this.grandJet.colliders;
       for(const list of [this.colliders,this.petObstacles,this.drivingObstacles,this.pickupObstacles,this.suvObstacles,this.scooterObstacles])list.push(...boxes);
     }
-    const rig=this.grandJet;
-    if(nearby || jet!==this.lastGrandJetState || rig.root.visible)rig.update(jet,state.grandJetVisit?.door??0,night,occupied);
+    const rig=this.grandJet,sys=state.grandJetVisit?.suite?.systems;
+    const pushback = jet.phase==='taxi' && jet.tow>0 && jet.tow<villaTugPath(VILLA_PRIVATE_G700).length;
+    this.apronService?.(sys?.opening??1,!!sys?.towing||pushback,jet.x,jet.z,jet.heading);
+    if(nearby || jet!==this.lastGrandJetState || rig.root.visible)rig.update(jet,state.grandJetVisit?.door??0,night,occupied,state.grandJetVisit?.suite);
     this.grandJetFootprint?.update(jet,nearby);rig.root.visible=nearby;this.lastGrandJetState=jet;
   }
   /** Advance collisions even between cached frames or while terminal tabs skip

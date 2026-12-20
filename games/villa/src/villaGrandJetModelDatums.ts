@@ -1,30 +1,6 @@
-/** Grand Jet: Gulfstream G650ER class large-cabin business jet. One metre
- * drawing shared by airframe, cabin, boarding and flight.
- * +X starboard, +Y up, -Z nose. The origin is on the three tyre contact plane,
- * NOT on the cabin floor or at an eyeball. This module has no rendering imports.
- *
- * Published figures used (metres): length 30.41, span 30.36, height 7.82,
- * cabin length 14.27, 16 oval panoramic windows (8 per side, 0.71 x 0.52),
- * 36 deg quarter-chord wing sweep, raked wingtip, T tail, two aft Rolls-Royce
- * BR725 A1-12 turbofans, PlaneView II with four 14 inch displays.
- * Sources: https://en.wikipedia.org/wiki/Gulfstream_G650 (length, span, cabin
- * width 2.59 m, cabin height 1.91 m, eight oval windows each side at 28 in
- * wide), https://www.gulfstream.com/en/aircraft/gulfstream-g650/ , and the
- * G650ER spec tables at https://www.airport-technology.com/?p=114335 ,
- * https://myauthority.com and https://www.myvipaviation.org/aircraft/gulfstream-g650
- * (cabin cross section, sweep, window size 28 x 20.5 in, four 14 in displays).
- *
- * CABIN CROSS SECTION - two public figures exist and both are used by
- * operators: 2.59 x 1.96 m (8 ft 6 in x 6 ft 5 in) and 2.49 x 1.91 m
- * (8 ft 2 in x 6 ft 3 in). This drawing takes 2.59 x 1.96 m: the width is
- * corroborated by the Wikipedia cabin sentence and by the independent spec
- * tables above, the height follows the Gulfstream brochure reproduction, and
- * the larger pair gives the passenger room rather than a tight cabin. The
- * interior envelope below is therefore 2.59 m across at the belt line and
- * 1.96 m from carpet to headliner.
- *
- * NOTHING in this file states or implies a performance figure. */
-
+/** Gulfstream G700, forward galley and Grand Suite. Metres, -Z forward.
+ * Envelope and capacity: https://www.gulfstream.com/en/aircraft/gulfstream-g700/
+ * The loft, gear, fittings and window stations are estimates, not manufacturer CAD. */
 export const VILLA_GRAND_JET_GEAR = [
   { x: 0, z: -8.33, r: .250, trunnion: [0, 1.27, -8.17] },
   { x: -1.93, z: 3.60, r: .425, trunnion: [-1.66, 1.43, 3.37] },
@@ -36,15 +12,15 @@ export const VILLA_GRAND_JET_GEAR = [
  * Barrel section: cy 2.300, rx 1.380, ry 1.300 -> belly 1.00, crown 3.60,
  * widest point 2.300 (the cabin belt line, 0.760 m above the carpet). */
 export const GRAND_JET_SECTIONS = [
-  [-15.205, 2.100, .020, .020], [-14.950, 2.110, .105, .090], [-14.650, 2.130, .215, .195],
-  [-14.300, 2.155, .350, .320], [-13.950, 2.175, .510, .450], [-13.600, 2.195, .650, .575],
-  [-13.250, 2.215, .780, .700], [-12.850, 2.240, .905, .810], [-12.450, 2.265, 1.030, .905],
-  [-12.050, 2.285, 1.150, 1.000], [-11.600, 2.296, 1.255, 1.095], [-11.100, 2.302, 1.335, 1.205],
-  [-10.500, 2.302, 1.375, 1.270], [-10.000, 2.300, 1.380, 1.300],
-  [5.200, 2.300, 1.380, 1.300], [6.600, 2.335, 1.370, 1.282], [8.000, 2.390, 1.330, 1.230],
-  [9.400, 2.470, 1.248, 1.145], [10.700, 2.570, 1.120, 1.025], [11.900, 2.690, .950, .880],
-  [12.900, 2.820, .760, .720], [13.800, 2.955, .540, .540], [14.550, 3.090, .340, .350],
-  [15.205, 3.220, .110, .120],
+  [-16.74, 2.100, .020, .020], [-16.485, 2.110, .105, .090], [-16.185, 2.130, .215, .195],
+  [-15.835, 2.155, .350, .320], [-15.485, 2.175, .510, .450], [-15.135, 2.195, .650, .575],
+  [-14.785, 2.215, .780, .700], [-14.385, 2.240, .905, .810], [-13.985, 2.265, 1.030, .905],
+  [-13.585, 2.285, 1.150, 1.000], [-13.135, 2.296, 1.255, 1.095], [-12.635, 2.302, 1.335, 1.205],
+  [-12.035, 2.302, 1.375, 1.270], [-11.535, 2.300, 1.380, 1.300],
+  [7.500, 2.300, 1.380, 1.300], [8.135, 2.335, 1.370, 1.282], [9.535, 2.390, 1.330, 1.230],
+  [10.935, 2.470, 1.248, 1.145], [12.235, 2.570, 1.120, 1.025], [13.435, 2.690, .950, .880],
+  [14.435, 2.820, .760, .720], [15.335, 2.955, .540, .540], [16.085, 3.090, .340, .350],
+  [16.74, 3.220, .110, .120],
 ] as const;
 
 /** Shape-preserving cubic interpolation: a line of cabin frames is straight,
@@ -74,11 +50,11 @@ export function grandJetSkinX(y: number, z: number): number {
   return rx * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2));
 }
 
-const floorY = 1.54, doorZ = -7.60, sillX = -grandJetSkinX(floorY, doorZ);
+const floorY = 1.54, doorZ = -9.05, sillX = -grandJetSkinX(floorY, doorZ);
 export const VILLA_GRAND_JET = {
-  noseZ: -15.205, tailZ: 15.205, halfSpan: 15.18, floorY, finishedCeilingY: 3.50,
-  eye: { x: -.455, y: 2.84, z: -11.20, gaze: -.115 },
-  pilotPfd: { x: -.455, y: 2.40, z: -12.15 },
+  noseZ: -16.74, tailZ: 16.74, halfSpan: 15.695, floorY, finishedCeilingY: 3.45,
+  eye: { x: -.455, y: 2.84, z: -12.735, gaze: -.115 },
+  pilotPfd: { x: -.455, y: 2.40, z: -13.685 },
   /** One half of the wraparound flight deck in [station z, meridian radians].
    * theta=0 at the broadest cheek, +pi/2 at the crown; mirror for port.
    * The forward screen is ONE large panel a side: it starts on the glareshield
@@ -88,11 +64,11 @@ export const VILLA_GRAND_JET = {
    * instead of into a wall of paint. The quarter light beside the pilot is a
    * separate opening in the cheek, clear of the screen's aft pillar. */
   flightPanes: [
-    { outline: [[-12.26, .44], [-12.26, 1.5506], [-14.28, Math.PI / 2], [-14.28, .95], [-14.05, .42], [-13.40, .30], [-12.80, .30]], cornerFraction: .030 },
-    { outline: [[-12.05, .30], [-11.58, .58], [-10.72, .54], [-10.58, .20], [-10.96, .06], [-11.68, .10]], cornerFraction: .070 },
+    { outline: [[-13.795, .44], [-13.795, 1.5506], [-15.815, Math.PI / 2], [-15.815, .95], [-15.585, .42], [-14.935, .30], [-14.335, .30]], cornerFraction: .030 },
+    { outline: [[-13.585, .30], [-13.115, .58], [-12.255, .54], [-12.115, .20], [-12.495, .06], [-13.215, .10]], cornerFraction: .070 },
   ],
-  /** Sixteen panoramic ovals, eight a side. 0.71 m wide x 0.52 m high. */
-  windows: { z: [-5.20, -3.80, -2.40, -1.00, .40, 1.80, 3.20, 4.60], y: 2.78, width: .71, height: .52 },
+  cabin: { start: -10, end: 7.35, width: 2.49, height: 1.91, seats: 13, sleeps: 8 },
+  windows: { z: [-5.94,-4.60,-3.26,-1.92,-.58,.76,2.10,3.44,4.78,6.12], y: 2.78, width: .7137, height: .5232 },
   door: { z: doorZ, width: .92, bottom: floorY, top: 3.34, radius: .16,
     sill: { x: sillX, y: floorY, z: doorZ }, foot: { x: sillX - 2.67, y: 0, z: doorZ }, angle: 2.26 },
   gear: VILLA_GRAND_JET_GEAR,

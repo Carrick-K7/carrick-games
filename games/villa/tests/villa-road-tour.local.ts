@@ -151,8 +151,8 @@ async function ride(page: Page, id: Car, mark: Mark) {
       }
       if (car.distance >= sampleAt) { samples.push({ x: car.x, z: car.z, yaw: car.yaw, speed: car.speed }); sampleAt = car.distance + 2; }
       const done = mark === 'arrived' ? !r.active : mark === 'east-leg' ? car.x > 17 && car.z > 76 :
-        mark === 'west-leg' ? car.x < 8 && car.z > 56 : mark === 'gate' ? Math.abs(car.x - gate.x) < 6 && car.z > gate.z - 7 :
-        car.x > 990 && car.z > 100 && car.speed > 1;
+        mark === 'west-leg' ? car.x < 8 && car.z > 56 : mark === 'gate' ? car.x>63 && Math.abs(car.z-13)<1 :
+        car.x < 92 && car.z < 15 && car.speed > 1;
       if (done) {
         if (mark === 'arrived' ? r.phase !== 'arrived' || car.speed !== 0 : !r.active) fail('unexpected stop');
         if (others.some(([k, d]) => state(k).distance !== d)) fail('an empty vehicle departed');
@@ -232,7 +232,7 @@ villaRegression('a pickup carries its driver around both sides of the estate and
 
 test.describe('phone cabin navigation', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 }, deviceScaleFactor: 1 });
-  villaRegression('a touch passenger changes a live SUV route at the terminal, crosses the opening gate, alights at the airport and takes over the return', async ({ page }) => {
+  villaRegression('a touch passenger changes a live SUV route at the terminal, uses the internal drive, alights at the apron and takes over the return', async ({ page }) => {
     test.setTimeout(90_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await mount(page, 'suv');
     try {
       await board(page, 'suv', true); await keyframe(page, 'suv-cabin');
@@ -259,21 +259,20 @@ test.describe('phone cabin navigation', () => {
       });
       await page.touchscreen.tap(pt.x, pt.y); await page.locator('[data-villa-terminal-tab="vehicles"]').tap();
       await expect(page.locator('[data-villa-car-takeover]')).toBeVisible(); await useRoute(page, 'airport', 'touch');
-      const approach = await ride(page, 'suv', 'gate'); await keyframe(page, 'suv-south-gate');
+      const approach = await ride(page, 'suv', 'gate'); await keyframe(page, 'suv-east-drive');
       const country = await ride(page, 'suv', 'arrived'); onSurvey([...approach.samples, ...country.samples]);
-      expect(first.gateClosed && approach.gateOpening && country.gatePass && country.gateClosed).toBe(true);
-      expect(country.travelled).toBeGreaterThan(1070); expect(country.turns).toBeGreaterThan(20);
-      // Survey tangents point gate → terminal (+X through the vales, then north), independent of the driver's planned points.
-      for (const x of [300, 550, 820]) {
+      expect(first.gateClosed && approach.gateClosed && !country.gatePass && country.gateClosed).toBe(true);
+      expect(country.travelled).toBeGreaterThan(59); expect(country.turns).toBeGreaterThan(20);
+      for (const x of [68, 81, 94]) {
         const p = country.samples.reduce((a, b) => Math.abs(a.x - x) < Math.abs(b.x - x) ? a : b);
         const station = VILLA_AIRPORT_APPROACH_STATIONS.reduce((a, b) => Math.hypot(a.x-p.x,a.z-p.z) < Math.hypot(b.x-p.x,b.z-p.z) ? a : b);
         expect(Math.abs(p.x - x)).toBeLessThan(3); expect(-station.nz * Math.sin(p.yaw) + station.nx * Math.cos(p.yaw)).toBeGreaterThan(.9);
       }
-      expect(country.samples.some(p => Math.abs(p.x - head.x) < 7 && p.z > 98 && p.z < 114 && Math.cos(p.yaw) < -.85)).toBe(true);
-      expect(Math.hypot(country.end.x - head.x, country.end.z - head.z)).toBeLessThan(head.radius); expect(Math.sin(country.end.yaw)).toBeLessThan(-.8);
-      await keyframe(page, 'suv-terminal-stop'); await exit(page, 'suv', true); await expect(page.locator('#tour-canvas')).toHaveAttribute('data-villa-room', 'airport-terminal');
+      expect(country.samples.some(p => Math.abs(p.x - head.x) < 7 && p.z >= 12 && p.z <= 16 && Math.sin(p.yaw) > .8)).toBe(true);
+      expect(Math.hypot(country.end.x - head.x, country.end.z - head.z)).toBeLessThan(head.radius); expect(Math.cos(country.end.yaw)).toBeGreaterThan(.8);
+      await keyframe(page, 'suv-terminal-stop'); await exit(page, 'suv', true); await expect(page.locator('#tour-canvas')).toHaveAttribute('data-villa-room', 'private-stand');
       await board(page, 'suv', true); await page.evaluate(() => (window as any).journey.draw()); await nav.tap(); await useRoute(page, 'garage', 'touch');
-      const inbound = await ride(page, 'suv', 'leaving-terminal'); expect(Math.cos(inbound.end.yaw)).toBeGreaterThan(.8);
+      const inbound = await ride(page, 'suv', 'leaving-terminal'); expect(Math.sin(inbound.end.yaw)).toBeLessThan(-.8);
       // A genuine held mobile stick must take the wheel, not walk the avatar out of the SUV.
       const input = await page.context().newCDPSession(page); const finger = { id: 4, x: 64, y: 483 };
       try {

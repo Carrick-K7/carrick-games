@@ -384,6 +384,33 @@ describe('Villa responsive input and contextual targets', () => {
     }
   });
 
+  it('separates the G700 equipment strip from the terminal, AP and touch controls in both orientations',()=>{
+    const {game}=fixture();
+    game.touchMode=true;
+    game.position={x:130,y:.04,z:43};
+    for(const seated of [null,'grand-jet-cabin','grand-jet']){
+      game.state.seated=seated;
+      const v=game.state.grandJetVisit;
+      v.phase='cabin';v.eye={x:0,y:3.04,z:-5.89};
+      Object.assign(game.state.grandJet,{phase:'taxi',autopilot:true});
+      for(const [width,height,inset] of [[320,568,0],[320,568,20],[390,844,0],[568,320,0],[844,390,47]]){
+        game.setViewport({width,height,dpr:2,safeArea:{...zeroSafe,left:inset,right:inset}});
+        const buttons=game.buttons();
+        const strip=buttons.filter(b=>/^(suite|sys)-/.test(b.id));
+        expect(strip).toHaveLength(3);
+        for(const a of strip){
+          expect(a.x).toBeGreaterThanOrEqual(inset);
+          expect(a.x+a.w).toBeLessThanOrEqual(width-inset);
+          expect(Math.min(a.w,a.h)).toBeGreaterThanOrEqual(44);
+          for(const b of buttons)if(b!==a){
+            const overlap=a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+            expect(overlap,[width,height,a.id,b.id].join('/')).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
   it('preserves direct walking, vehicle, elevator and snooker interaction targets', () => {
     const { game, canvas } = fixture();
     expect(game.buttons().filter(button => ['crouch', 'jump'].includes(button.id))).toMatchObject([

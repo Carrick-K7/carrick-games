@@ -91,8 +91,8 @@ describe('continuous grass downs outside the villa, airfield and public approach
   it('keeps whole triangles clear of lawn, banks, full airfield, and the measured approach including a 12 m verge',()=>{
     const b=VILLA_ESTATE_BOUNDS, r=VILLA_AIRPORT_DROPOFF, stations=VILLA_AIRPORT_APPROACH_STATIONS;
     const air=VILLA_AIRFIELD;
-    const footprints=[rect(b.minX-2.22,b.maxX+2.22,b.minZ-2.22,b.maxZ+2.22),rect(73,163,-87,104),
-      rect(air.apron.minX-9,air.runway.maxX+15,air.runway.minZ-18,air.runway.maxZ+17)];
+    const footprints=[rect(b.minX-2.22,b.maxX+2.22,b.minZ-2.22,b.maxZ+2.22),rect(73,186,-15,105),
+      rect(air.runway.minX-15,air.runway.maxX+15,air.runway.minZ-18,air.runway.maxZ+17)];
     for (let i=1;i<stations.length;i++) { const a=stations[i-1]!,c=stations[i]!; footprints.push([
       villaApproachOffset(a,-a.half-12),villaApproachOffset(a,a.half+12),villaApproachOffset(c,c.half+12),villaApproachOffset(c,-c.half-12),
     ]); }

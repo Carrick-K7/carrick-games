@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { villaApproachOffset, villaApproachStationAt } from './villaAirportApproachLayout.js';
+
 import { easeDowns as ease, villaFlightGroundHeight, villaGrassTriangleHeight, villaHomeDownsSurvey, villaRegionalGrassSurvey, type VillaGrassSurvey } from './villaDownlandRelief.js';
 import { VILLA_ESTATE_BOUNDS } from './villaEstateLayout.js';
 import { villaBrookTurfHeight } from './villaBrookLandscape.js';
@@ -128,7 +128,7 @@ function shelterbelts(root:THREE.Group,mat:THREE.Material){
   const join=(lo:number,hi:number,n=6)=>{for(let j=0;j<n;j++){const k=(j+1)%n;index.push(lo+j,hi+j,lo+k,lo+k,hi+j,hi+k);}};
   for(const [s,side,width,count] of [[103,-1,29,10],[205,1,41,11],[349,-1,36,8],[443,1,67,16],[577,-1,39,12],[691,1,46,10],[765,-1,53,16],[867,1,31,13],[944,-1,43,8]]){
     for(let j=0;j<count;j++){
-      const h=seed(s,j),k=seed(j,s),station=villaApproachStationAt(s+j*(3+1.4*k)),{x,z}=villaApproachOffset(station,side*(width+3.5*Math.sin(j*.48)+4*h));
+      const h=seed(s,j),k=seed(j,s),x=295+s*1.87+j*(3+1.4*k),z=260+side*(123+width+3.5*Math.sin(j*.48)+4*h);
       const y=villaFlightGroundHeight(x,z),height=3.4+4.6*h,rad=height*(.26+.15*k),a=k*4;
       const foot=ring(x,y-.19,z,.13+.15*h,.14+.12*h,a,0x665d4d),shoulder=ring(x+.16*h,y+.57*height,z,.13,.12,a,0x82715a);join(foot,shoulder);
       for(const hand of [-1,1]){const ox=x+hand*.39*rad,oz=z+.26*hand*k*rad,cy=y+(.50+.12*k-hand*.05)*height,r=rad*(hand>0?.88:.76);

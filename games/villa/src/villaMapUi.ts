@@ -5,7 +5,7 @@ import { VILLA_PRIVATE_TAXI_OUT } from './villaAirfieldLayout.js';
 import { drawVillaApronGuide } from './villaApronGuide.js';
 import { VILLA_BADMINTON, villaBadmintonContains } from './villaBadmintonLayout.js';
 import { VILLA_GLASS_WALKWAY } from './villaGlassWalkway.js';
-import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
+import { VILLA_AIRPORT_ASPHALT_OUTLINE, VILLA_FLIGHT_MAP_BOUNDS, VILLA_AIRPORT_MAP_BOUNDS } from './villaAirportApproachLayout.js';
 import { VILLA_ESTATE_ROAD_PATHS, VILLA_GARAGE_DRIVE } from './villaDrivingCourse.js';
 import { VILLA_ELEVATOR } from './villaElevator.js';
 import {
@@ -85,7 +85,7 @@ function eased(progress: number): number {
 
 function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOptions) {
   const { zh, dark, compact, scale: s, panel, position, yaw, state } = opts;
-  const estate=VILLA_ESTATE_BOUNDS,r=VILLA_AIRPORT_MAP_BOUNDS;
+  const estate=VILLA_ESTATE_BOUNDS,r=position.y>12||position.x>220||position.z>210?VILLA_FLIGHT_MAP_BOUNDS:VILLA_AIRPORT_MAP_BOUNDS;
   const regional=opts.journey?.destination==='airport' || position.x>estate.maxX || position.x<estate.minX || position.z>estate.maxZ || position.z<estate.minZ || position.y>12;
   const b=regional?{minX:Math.min(r.minX,position.x-12),maxX:Math.max(r.maxX,position.x+12),minZ:Math.min(r.minZ,position.z-12),maxZ:Math.max(r.maxZ,position.z+12)}
     :{minX:estate.minX-10,maxX:estate.maxX+10,minZ:estate.minZ-7,maxZ:estate.maxZ+9};
@@ -114,10 +114,8 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     // On the regional sheet label only the actual road endpoints. Garage, pets
     // and garden labels that would overlap at this scale belong to the home map.
     rect(runway.minX,runway.maxX,runway.minZ,runway.maxZ,dark?'#84978e':'#7a897e');
-    const mid=(runway.minX+runway.maxX)/2;
-    for(let z=runway.minZ+6;z<runway.maxZ-5;z+=14)rect(mid-.6,mid+.6,z,z+6,dark?'#d5ded7':'#e5e9df');
-    // The whole field reads on one sheet: public apron, private apron, the
-    // parallel taxiway, the five connectors and the reserved stands.
+    const mid=(runway.minZ+runway.maxZ)/2;
+    for(let x=runway.minX+6;x<runway.maxX-5;x+=42)rect(x,x+24,mid-.6,mid+.6,dark?'#d5ded7':'#e5e9df');
     const paved=dark?'#7c8a85':'#8f9c93';
     rect(apron.minX,apron.maxX,apron.minZ,apron.maxZ,dark?'#7d8a86':'#96a39b');
     rect(privateApron.minX,privateApron.maxX,privateApron.minZ,privateApron.maxZ,dark?'#839089':'#9aa79e');
@@ -135,8 +133,8 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     VILLA_AIRPORT_ASPHALT_OUTLINE.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.closePath();ctx.fill();
     ctx.font=`600 ${Math.max(11,Math.min(14,12*s))}px ${UI_FONT}`;ctx.fillStyle=dark?'#fff4dc':'#294234';
     ctx.textAlign='left';ctx.fillText(zh?'主屋':'Home',mx(estate.minX),mz(estate.minZ)-6);
-    ctx.textAlign='right';ctx.fillText(zh?'机场航站楼':'Airport terminal',mx(terminal.x)-4,mz(terminal.z)-9);
-    const bar=200;ctx.textAlign='left';ctx.font=`${Math.max(10,11*s)}px ${UI_FONT}`;
+    ctx.textAlign='right';ctx.fillText(zh?'私人停机坪':'Private apron',mx(terminal.x)-4,mz(terminal.z)-9);
+    const bar=r===VILLA_FLIGHT_MAP_BOUNDS?200:50;ctx.textAlign='left';ctx.font=`${Math.max(10,11*s)}px ${UI_FONT}`;
     const bx=left+7,by=top+(b.maxZ-b.minZ)*scale-7;ctx.fillRect(bx,by,bar*scale,2);ctx.fillText(`${bar} m`,bx,by-3);
   } else {
   ctx.strokeStyle = dark ? '#9eab86' : '#bac895'; ctx.lineWidth = Math.max(1, scale * .35);
@@ -212,7 +210,7 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   ctx.fillStyle = dark ? '#d1d4c0' : '#5b6654'; ctx.font = `${12 * s}px ${UI_FONT}`; ctx.textAlign = 'left';
   ctx.fillText(zh ? '↑ 北 N' : '↑ N', panel.x + 14 * s, top + 17 * s);
   ctx.fillText(zh ? '南 S ↓' : 'S ↓', panel.x + 14 * s, top + 39 * s);
-  const legend=trip ? `${zh?'导航路线：':'Route: '}${villaCarNavigationLabel(trip.destination,zh)} · ${zh?'圆圈为终点':'Circle marks arrival'}` : regional?(zh?'南门 → 山谷公路 → 机场落客区':'South gate → valley highway → airport drop-off'):(zh?'北溪 · 西泳池 · 东车库 · 南田园池塘与环路':'N stream · W pool · E garage · S fields, pond & loop');
+  const legend=trip ? `${zh?'导航路线：':'Route: '}${villaCarNavigationLabel(trip.destination,zh)} · ${zh?'圆圈为终点':'Circle marks arrival'}` : regional?(zh?'车库 → 庄园内路 → 私人停机坪':'Garage → estate drive → private apron'):(zh?'北溪 · 西泳池 · 东车库 · 南田园池塘与环路':'N stream · W pool · E garage · S fields, pond & loop');
   ctx.fillText(legend, panel.x + 8 * s, panel.y + panel.h - 12 * s, panel.w - 16 * s);
 }
 

@@ -1,4 +1,4 @@
-import { VILLA_AIRFIELD as FIELD, VILLA_AIRFIELD_TOUCHDOWN_Z, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_TAXI_BACK,
+import { VILLA_AIRFIELD as FIELD, VILLA_TOUCHDOWN, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_TAXI_BACK,
   VILLA_PRIVATE_TAXI_OUT } from './villaAirfieldLayout.js';
 import { flightPath, limit, type FlightPoint, type FlightTrack } from './villaFlightPath.js';
 
@@ -6,12 +6,7 @@ export { flightArc, flightPath, flightAngle, flightBearing, flightDistance, limi
 export type { FlightPoint, FlightTrack } from './villaFlightPath.js';
 
 export const VILLA_FLIGHT_RUNWAY_X = (FIELD.runway.minX + FIELD.runway.maxX) / 2;
-const cx = VILLA_FLIGHT_RUNWAY_X;
-
-/** The published ground route of the Willow, read from the private apron
- * layout: a straight lead-in lane onto the parallel taxiway, north to the
- * connector, east and onto the runway centre line. Home again it runs the same
- * corridor backwards and finishes where the aeroplane turns on its main gear. */
+export const VILLA_FLIGHT_RUNWAY_Z = VILLA_TOUCHDOWN.z;
 export const VILLA_FLIGHT_TAXI_OUT = flightPath(VILLA_PRIVATE_TAXI_OUT.willow);
 export const VILLA_FLIGHT_TAXI_NORTH = flightPath(VILLA_PRIVATE_TAXI_BACK.willow);
 export const VILLA_FLIGHT_TAXI_SOUTH = flightPath(VILLA_PRIVATE_TAXI_BACK.willow);
@@ -47,22 +42,16 @@ export function flightTrackTarget(track: FlightTrack, pos: FlightPoint, previous
 
 type Post = FlightPoint & { y: number; en: string; zh: string };
 const post=(x:number,z:number,y:number,en:string,zh:string):Post=>({x,z,y,en,zh});
-/** The westbound pass follows the valley towards home; the NW leg frames the high
- * snowy saddle from the valley, not from inside the mountain. No scenery billboards.
- *
- * The field is 900 m long now, so the tour goes AROUND it: the first waypoint stands
- * on the extended centre line north of the north threshold, every other leg is west
- * of the parallel taxiway, and the home waypoints line up north of the whole field.
- * The meadow and gardens legs are placed so the tour really crosses the northern
- * flowering pasture and the occupied cockpit really looks down the eastern one. */
+// The home pass looks back over the house before the wide eastern circuit.
 export const VILLA_FLIGHT_SCENIC: readonly Post[] = [
-  post(cx,-400,70,'Airfield green','机场草甸'), post(cx-118,-210,80,'Valley bend','河谷转弯'),
-  post(685,-65,92,'Long road','山间长路'), post(80,30,96,'Meadow roofs','牧场屋顶'),
-  post(88,-60,90,'Villa gardens','别墅庭园'), post(-31,-160,88,'Snow saddle','雪峰山口'),
-  post(213,-193,92,'Northern meadows','北麓草甸'), post(625,-169,77,'Coming home','归途'),
+  post(1120,260,96,'East meadow','东草甸'),post(1500,590,118,'The downs','丘陵'),
+  post(1090,860,135,'Southern pasture','南牧场'),post(230,640,118,'The estate','庄园'),
+  post(-122,260,112,'Orchard','果园'),post(80,-60,94,'Villa gardens','主宅屋顶'),
+  post(720,-134,123,'Snow saddle','北麓雪峰'),post(1730,-194,135,'Valley','河谷')
 ];
 export const VILLA_FLIGHT_RETURN: readonly Post[] = [
-  post(cx-212,-493,73,'North valley','北侧山谷'), post(cx-128,-587,66,'Homeward bend','归航弯道'),
-  post(cx-57,-622,55,'Runway in view','跑道在望'), post(cx,-559,48,'Line up','对准跑道'),
+  post(2680,-240,121,'East valley','东侧河谷'),post(3130,-92,90,'Homeward bend','返航转弯'),
+  post(3210,174,76,'Runway in view','跑道在望'),post(2910,260,60,'Line up','对准跑道'),
+  post(2640,260,52,'Final','最后进近')
 ];
-export const VILLA_FLIGHT_TOUCHDOWN = { x: cx, z: VILLA_AIRFIELD_TOUCHDOWN_Z };
+export const VILLA_FLIGHT_TOUCHDOWN=VILLA_TOUCHDOWN;

@@ -356,8 +356,8 @@
             "textZh": "轿车、SUV、皮卡与电动车刹停后可倒车；拉力模拟器仅刹车，不倒车。完全停稳后才能打开车辆车门或下车。"
           },
           {
-            "text": "Car navigation offers an estate loop, the airport terminal and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Terminal → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",
-            "textZh": "车载导航可选庄园兜风、机场航站楼或返回自己的车位。车辆会为弯道减速、遇阻让行，到达后停稳。要改目的地，打开终端 → 车辆。原有一键泊车仍可在车外使用。",
+            "text": "Car navigation offers an estate loop, the private apron and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Terminal → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",
+            "textZh": "车载导航可选庄园兜风、私人停机坪或返回自己的车位。车辆会为弯道减速、遇阻让行，到达后停稳。要改目的地，打开终端 → 车辆。原有一键泊车仍可在车外使用。",
             "audience": "all"
           },
           {
@@ -471,15 +471,15 @@
       },
       {
         "id": "private-flight",
-        "title": "Private aircraft · Willow and Skylark",
-        "titleZh": "私人飞行 · 柳莺旅行机与云雀公务机",
+        "title": "Private flights · G700, Willow and Skylark",
+        "titleZh": "私人飞行 · 湾流 G700、柳莺与云雀",
         "keyboard": [
           {
             "keys": [
               "E"
             ],
-            "action": "Board at the stairs. On Skylark, walk forward in the cabin and use the left pilot seat. Stand up only after parking at its own stand.",
-            "actionZh": "机位登机。乘云雀时，沿过道走向机头，再按一次坐进左驾驶位。回到本机机位停稳后方可起身。"
+            "action": "Board at the stairs. Walk forward on either jet and use the pilot seat. On the G700 you can also stand during an automatic scenic pass.",
+            "actionZh": "从舷梯登机。乘喷气机时沿过道走向机头，再按一次坐进驾驶位。G700 在自动飞行的观景阶段也能起身。"
           },
           {
             "keys": [
@@ -528,8 +528,23 @@
         "notes": [
           {
             "audience": "all",
-            "text": "Drive or use car navigation to the airport terminal. From the drop-off, the north walk leads to the Willow propeller tourer; the south walk from the east edge leads to the Skylark executive jet. The apron map shows both. Explore the jet’s cabin while parked; leave through its left entry. The three display aircraft are not flyable.",
-            "textZh": "手动开车或用车载导航到机场航站楼。落客区向北的人行线去柳莺螺旋桨机；从落客区东侧向南走，到云雀公务机。机坪导览图标出了两条步道。云雀停稳时可参观客舱，由左侧舱门下机。其余三架停场飞机仅供观赏。"
+            "text": "Choose Private apron in car navigation. Follow the estate drive, then walk south from the drop-off. Turn east at the first branch for the G700 or continue to the Willow and Skylark branch.",
+            "textZh": "在车载导航选私人停机坪，沿庄园内路到落客区。沿步道向南，在第一个岔口向东走到湾流 G700。继续南行可到柳莺和云雀的岔口。"
+          },
+          {
+            "audience": "keyboard",
+            "text": "On the G700, cycle cabin actions with Q or Shift+Q and use E. At the first branch and on the flight deck, use Q and F for ground or flight controls. Press G during automatic taxi to toggle 4× speed.",
+            "textZh": "G700 客舱内用 Q 或 Shift+Q 切换操作，E 执行。在第一个岔口和驾驶舱用 Q 选择地勤或飞行设备，F 执行。自动滑行时按 G 切换四倍速。"
+          },
+          {
+            "audience": "touch",
+            "text": "Use the arrows and centre button to operate ground services at the first branch or the G700 cabin and flight deck controls on board. Tap Taxi during automatic taxi to toggle 4× speed.",
+            "textZh": "在第一个岔口、G700 客舱和驾驶舱，点左右箭头选择设备，点中间的按钮执行。自动滑行时点滑行按钮切换四倍速。"
+          },
+          {
+            "audience": "all",
+            "text": "Stow tables and berths and turn off water before flying. During an automatic scenic pass, leave the seat to tour the suite while the crew brings you home.",
+            "textZh": "起飞前收好桌板和卧铺，关好用水设备。自动观景时可离座逛套房，由机组接手返场。"
           }
         ]
       },

@@ -34,11 +34,11 @@ beforeAll(() => {
 afterAll(() => jet.dispose());
 
 describe('Grand Jet pressure airframe and mechanisms, actual CPU triangles', () => {
-  it('is a 30.41 x 30.36 m large-cabin jet with three exterior draws inside the derived triangle budget', () => {
+  it('is a 33.48 x 31.39 m large-cabin jet with three exterior draws inside the derived triangle budget', () => {
     place(); const all = meshes(), exterior = [hull, panes, rig], bounds = new THREE.Box3().setFromObject(hull);
     expect(bounds.min.z).toBeCloseTo(D.noseZ, 3); expect(bounds.max.z).toBeCloseTo(D.tailZ, 3);
     expect(bounds.max.x - bounds.min.x).toBeCloseTo(D.halfSpan * 2, 1);
-    expect(bounds.max.y).toBeCloseTo(7.82, 1);
+    expect(bounds.max.y).toBeCloseTo(7.75, 2);
     expect(exterior.every(m => m.parent === jet.root)).toBe(true);
     expect(all.length).toBeLessThanOrEqual(budget.shellMeshes);
     const tris = exterior.reduce((sum, m) => sum + m.geometry.index!.count / 3, 0);
@@ -61,10 +61,10 @@ describe('Grand Jet pressure airframe and mechanisms, actual CPU triangles', () 
       expect(hull.geometry.userData.partRanges[label].triangleCount).toBeGreaterThan(300);
   });
 
-  it('has sixteen flush sealed ovals, eight a side, that are real openings on both faces', () => {
+  it('has twenty flush sealed ovals, ten a side, that are real openings on both faces', () => {
     place(); const all = meshes(), other = all.filter(m => m !== panes);
-    expect(D.windows.z).toHaveLength(8);
-    expect(D.windows.width).toBeCloseTo(.71, 3); expect(D.windows.height).toBeCloseTo(.52, 3);
+    expect(D.windows.z).toHaveLength(10);
+    expect(D.windows.width).toBeCloseTo(.7137, 4); expect(D.windows.height).toBeCloseTo(.5232, 4);
     for (const side of [-1, 1]) for (const z of D.windows.z) {
       for (const [dz, dy] of [[0, 0], [-.14, .073], [.14, -.073]]) {
         const y = D.windows.y + dy, zz = z + dz, nominal = grandJetSkinX(y, zz);

@@ -91,7 +91,7 @@ describe('occupied-car navigation in the real Vehicles page', () => {
   for (const vehicle of ['car', 'suv', 'pickup'] as const) it.each([false, true])(`offers exactly three native route actions in the ${vehicle} (Chinese=%s)`, zh => {
     const f = fixture(); f.show({ vehicle }, zh); const choices = f.nav.all().filter(n => n.dataset.villaCarRoute);
     expect(f.nav.hidden).toBe(false); expect(f.tab('vehicles').getAttribute('aria-selected')).toBe('true'); expect(f.terminal.cameraId).toBeNull();
-    expect(choices.map(n => n.textContent)).toEqual(zh ? ['庄园兜风', '机场航站楼', '返回车库'] : ['Estate drive', 'Airport terminal', 'Return to garage']);
+    expect(choices.map(n => n.textContent)).toEqual(zh ? ['庄园兜风', '私人停机坪', '返回车库'] : ['Estate drive', 'Private apron', 'Return to garage']);
     expect(choices.every(n => n.tag === 'button' && n.type === 'button')).toBe(true);
     const h = f.nav.all().find(n => n.id === f.nav.getAttribute('aria-labelledby'))!; expect(h.tag).toBe('h3'); expect(h.textContent).toContain(zh ? '车载导航' : 'Car navigation');
     expect(f.nav.all().find(n => n.id === choices[0].getAttribute('aria-describedby'))?.textContent).toContain(zh ? '自动出发' : 'self-driving');
@@ -119,18 +119,18 @@ describe('occupied-car navigation in the real Vehicles page', () => {
   it('shows the actual destination while yielding and keeps the current trip after a rejected replacement', () => {
     const f = fixture(true), active = { vehicle: 'suv', phase: 'driving', destination: 'airport', remainingMetres: 1244 } as const;
     f.show(active); expect(f.doc.activeElement).toBe(f.takeover); expect(f.takeover.hidden).toBe(false);
-    expect(f.status.getAttribute('role')).toBe('status'); expect(f.status.textContent).toContain('Self-driving · Airport terminal');
+    expect(f.status.getAttribute('role')).toBe('status'); expect(f.status.textContent).toContain('Self-driving · Private apron');
     expect(f.distance.textContent).toBe('1.2 km left'); expect(f.status.all()).not.toContain(f.distance);
     f.update({ ...active, phase: 'yielding', remainingMetres: 84 }); expect(f.distance.textContent).toBe('84 m left');
-    expect(f.status.textContent).toContain('Yielding · Airport terminal');
+    expect(f.status.textContent).toContain('Yielding · Private apron');
     expect(f.route('airport').getAttribute('aria-current')).toBe('true'); expect(f.route('airport').getAttribute('aria-disabled')).toBe('true');
     f.route('airport').click(); expect(f.start).not.toHaveBeenCalled();
     const reason = 'No safe turn here: <crossing>.'; f.start.mockReturnValueOnce(reason); f.route('garage').click();
     f.update({ ...active, phase: 'yielding', remainingMetres: 83 });
-    expect(f.status.textContent).toContain(reason); expect(f.status.textContent).toContain('Yielding · Airport terminal');
+    expect(f.status.textContent).toContain(reason); expect(f.status.textContent).toContain('Yielding · Private apron');
     expect(f.close).not.toHaveBeenCalled(); expect(f.takeover.hidden).toBe(false);
     f.route('garage').click(); expect(f.start.mock.calls).toEqual([['garage'], ['garage']]); expect(f.close).toHaveBeenCalledTimes(1);
-    f.show(active, true); expect(f.status.textContent).toContain('自动驾驶中 · 机场航站楼'); expect(f.status.textContent).not.toContain(reason);
+    f.show(active, true); expect(f.status.textContent).toContain('自动驾驶中 · 私人停机坪'); expect(f.status.textContent).not.toContain(reason);
     expect(f.distance.textContent).toBe('剩余 1.2 公里'); f.stop.mockReturnValueOnce(false); f.takeover.click();
     expect(f.status.textContent).toContain('暂时无法接管'); expect(f.terminal.visible).toBe(true);
     f.takeover.click(); f.takeover.click(); expect(f.stop).toHaveBeenCalledTimes(2); expect(f.terminal.visible).toBe(false);
@@ -143,7 +143,7 @@ describe('occupied-car navigation in the real Vehicles page', () => {
     expect(f.status.textContent).toBe('已到达车库'); expect(f.distance.textContent).toBe('');
     expect(f.takeover.hidden).toBe(true); expect(f.doc.activeElement).toBe(f.route('estate')); expect(f.route('garage').getAttribute('aria-disabled')).toBeNull();
     f.update({ vehicle: 'pickup', phase: 'arrived', destination: 'estate' }); expect(f.status.textContent).toBe('Estate drive complete');
-    f.update({ vehicle: 'pickup', phase: 'arrived', destination: 'airport' }, true); expect(f.status.textContent).toBe('已到站 · 机场航站楼');
+    f.update({ vehicle: 'pickup', phase: 'arrived', destination: 'airport' }, true); expect(f.status.textContent).toBe('已到站 · 私人停机坪');
     f.update({ vehicle: 'pickup', phase: 'failed', reason: 'lost' }, true); expect(f.status.textContent).toBe('已偏离路线，自动驾驶已停止');
     f.update({ vehicle: 'pickup', phase: 'failed', reason: 'blocked', destination: 'airport' }); expect(f.status.textContent).toContain('route blocked');
     f.start.mockReturnValueOnce(false); f.route('estate').click(); expect(f.status.textContent).toContain('Cannot start this route from here.');

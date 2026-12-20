@@ -73,7 +73,7 @@ describe('Grand Jet cabin: installed geometry, physical apertures and live ink',
 
   it('supports ordinary feet and a swept shoulder width along the flat carpet and the open vestibule', () => {
     const list = meshes(cabin.root), F = jet.floorY;
-    const floorFeet: [number, number][] = [[0, jet.door.z], [0, -6.10], [0, -4.30], [0, -2.20], [0, -.10], [0, 2.00], [0, 4.10]];
+    const floorFeet: [number, number][] = [[0, jet.door.z], [0, -6.10], [0, -4.30], [0, -2.20], [.169, -.10], [.169, 2.00], [.169, 4.10],[0,5.45],[0,6.7]];
     let leastHeadroom = Infinity;
     for (const [x, z] of floorFeet) {
       const support = cpuRay(list, v(x, F + .055, z), v(0, -1, 0), .10)[0];
@@ -99,7 +99,7 @@ describe('Grand Jet cabin: installed geometry, physical apertures and live ink',
     // Even live-stick diagonal input into the club table stays in the union.
     let r = layout.entry as { x: number; z: number };
     for (let i = 0; i < 125; i++) r = stepGrandJetCabinWalk(r, .075, .075);
-    expect(r.x).toBeLessThanOrEqual(layout.walk.aisle.maxX);
+    expect(r.x).toBeLessThanOrEqual(.169+.069);
     expect(r.z).toBeLessThanOrEqual(layout.walk.aisle.maxZ);
   });
 
@@ -220,13 +220,13 @@ describe('Grand Jet cabin: installed geometry, physical apertures and live ink',
   });
 
   it('seats the club rows facing each other and shows four separate PlaneView displays', () => {
-    expect(GRAND_JET_CLUB_ROWS).toHaveLength(4);
+    expect(GRAND_JET_CLUB_ROWS).toHaveLength(2);
     expect(GRAND_JET_DISPLAYS).toHaveLength(4);
     expect(new Set(GRAND_JET_DISPLAYS.map(d => d.id)).size).toBe(4);
     // Rows pair off: two facing pairs, not four seats looking the same way.
-    for (const [a, b] of [[0, 1], [2, 3]] as const) {
+    for (const [a, b] of [[0, 1]] as const) {
       expect(GRAND_JET_CLUB_ROWS[a].facing).toBe(-GRAND_JET_CLUB_ROWS[b].facing);
-      expect(Math.abs(GRAND_JET_CLUB_ROWS[a].z - GRAND_JET_CLUB_ROWS[b].z)).toBeCloseTo(2, 3);
+      expect(Math.abs(GRAND_JET_CLUB_ROWS[a].z - GRAND_JET_CLUB_ROWS[b].z)).toBeCloseTo(1.77, 3);
     }
     // Every PlaneView display carries its own printed face, at its own station.
     const print = mesh(cabin.root, 'grandjet-avionics-print').geometry.userData.cabinSections as { name: string; count: number }[];

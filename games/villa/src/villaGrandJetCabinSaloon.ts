@@ -1,29 +1,25 @@
+import { VILLA_FLIGHT_SCENIC, VILLA_FLIGHT_RETURN } from './villaFlightRoute.js';
+import { G700_TABLES } from './villaG700Suite.js';
 import { VILLA_GRAND_JET as jet, grandJetSection, grandJetSkinX } from './villaGrandJetModelDatums.js';
-import { GRAND_JET_CLUB_ROWS, GRAND_JET_CLUB_SEAT_X } from './villaGrandJetCabinLayout.js';
+import { G700_ZONES, GRAND_JET_CLUB_ROWS, G700_BERTHS, G700_SEATS } from './villaGrandJetCabinLayout.js';
 import { CabinBatch, type CabinShop, type P3, TAU, ellipseInPlan, mix, mount, palette as C, plan, trimPlate } from './villaExecutiveCabinStock.js';
-import { ovalLoop, roundedLoop } from './villaVehicleSections.js';
+import { ovalLoop } from './villaVehicleSections.js';
 import { upholsteredSeat } from './villaExecutiveCabinSaloon.js';
 
-/** Shape references only (no downloaded pixels in the model):
- * https://en.wikipedia.org/wiki/Gulfstream_G650 - oval cabin section, eight
- * panoramic windows a side, the wide flat-sided Gulfstream cabin.
- * https://www.gulfstream.com/en/aircraft/gulfstream-g650/ - window light,
- * continuous cornice and the forward galley.
- * The finishes, marquetry and both upholstery patterns here are original. */
 const F = jet.floorY, WAL = jet.windows;
-const first = -8.60, last = 5.20, capY = 3.10;
+const first = jet.cabin.start, last = jet.cabin.end, capY = 3.10;
 /** The passenger lining stops BEHIND the flight deck. Its head liner and side
  * walls must not reach forward into the windscreen, and they must leave the
  * pilot's own side light open. */
-const deckFront = -10.40;
-const cheek = (y: number, z: number) => grandJetSkinX(y, z) - .085;
+const deckFront = -11.935;
+const cheek = (y: number, z: number) => grandJetSkinX(y, z) - .135;
 /** The headliner may never rise through the pressure crown. The nose crown
  * falls away forward of the flight deck, so the roof lift is scaled by the
  * local section height instead of using one flat cabin height. */
 const crownOf = (z: number) => { const s = grandJetSection(z); return s.cy + s.ry; };
 const roofLift = (z: number) => Math.max(0, Math.min(1, (crownOf(z) - .10 - capY) / (jet.finishedCeilingY - capY)));
 const yOfRoof = (u: number, z: number) => capY + (jet.finishedCeilingY - capY) * (1 - u * u) * roofLift(z);
-const wall = (sg: number, y: number, z: number, inset = .085): P3 => [sg * (grandJetSkinX(y, z) - inset), y - F, z];
+const wall = (sg: number, y: number, z: number, inset = .135): P3 => [sg * (grandJetSkinX(y, z) - inset), y - F, z];
 const oval = (z: number, rz: number, ry: number, a: number) => [z + Math.cos(a) * rz, WAL.y + Math.sin(a) * ry];
 
 /** Mirror-moulded shell liners. Each window bay is an actual pierced annulus;
@@ -31,7 +27,7 @@ const oval = (z: number, rz: number, ry: number, a: number) => [z + Math.cos(a) 
 function cabinLining({ soft: b, satin, light }: CabinShop) {
   const lower = WAL.y - .40, upper = capY;
   for (const sg of [-1, 1]) {
-    const sidePatch = (z0: number, z1: number, h0: number, h1: number, col: number, rows = 5, inset = .085) =>
+    const sidePatch = (z0: number, z1: number, h0: number, h1: number, col: number, rows = 5, inset = .135) =>
       b.patch(Math.max(2, Math.ceil((z1 - z0) * 2)), rows, (u, v) => wall(sg, mix(h0, h1, v), mix(z0, z1, u), inset), col, [-sg, 0, 0], (_, v) => .90 + .10 * v);
     const door = jet.door;
     const doorLo = door.z - door.width / 2 - .015, doorHi = door.z + door.width / 2 + .015;
@@ -40,7 +36,7 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
     // The flight deck keeps a dark dado below the quarter light: the wall
     // beside the captain is a finished moulding, not bare shell. It stops
     // under the window sill, so the light itself stays open.
-    sidePatch(-12.24, deckFront, F, 2.28, C.basalt, 6);
+    sidePatch(-13.775, deckFront, F, 2.28, C.basalt, 6);
     if (sg < 0) {
       sidePatch(deckFront, doorLo, F, upper, C.mould);
     } else sidePatch(deckFront, first, F, upper, C.mould);
@@ -53,7 +49,7 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
         if (kind === 0) { const t = 1 / Math.max(Math.abs(c), Math.abs(s)); return wall(sg, WAL.y + (s > 0 ? upper - WAL.y : WAL.y - lower) * s * t, z + (c > 0 ? z1 - z : z - z0) * c * t); }
         // The thinnest part stays 22 mm inside the exterior skin. The interior
         // mould opens OUT towards the visitor; its aperture never caps the sky.
-        const [rz, ry, offset] = kind === 1 ? [.453, .331, .085] : kind === 2 ? [.421, .306, .093] : kind === 3 ? [.383, .278, .063] : [WAL.width * .487, WAL.height * .482, .022];
+        const [rz, ry, offset] = kind === 1 ? [.453, .331, .135] : kind === 2 ? [.421, .306, .115] : kind === 3 ? [.383, .278, .063] : [WAL.width * .487, WAL.height * .482, .022];
         const [zz, yy] = oval(z, rz, ry, a); return wall(sg, yy, zz, offset);
       };
       b.part(`window-${sg < 0 ? 'port' : 'starboard'}-${j}`, () => {
@@ -75,7 +71,11 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
     if (sg === 1) roofPatch(.84, 1, deckFront, last, 0, C.chalk);
     else { roofPatch(.84, 1, deckFront, door.z - door.width / 2 - .015, 0, C.chalk); roofPatch(.84, 1, door.z + door.width / 2 + .015, last, 0, C.chalk); }
     // Shielded linear source, not a freestanding lamp or world-scale glow.
-    light.patch(1, 10, (u, v) => roof(.520 + .019 * u, mix(deckFront + .06, 5.06, v), .009), C.pool, [0, -1, 0]);
+    light.patch(1, 2, (u,v)=>roof(.520+.019*u,mix(deckFront+.06,first,v),.009),C.pool,[0,-1,0]);
+    G700_ZONES.forEach(({start},i)=>{
+      const end=G700_ZONES[i+1]?.start??last-.14;
+      light.part('zone-'+i,()=>light.patch(1, 4, (u,v)=>roof(.516+.032*u,mix(start+.022,end-.022,v),.011),C.pool,[0,-1,0]));
+    });
     // Escutcheons sit on the actual arched ceiling mould. Eyeball lamp + air nozzle
     // per seating station; concentric turned lips have a dark recessed throat.
     for (const [j, row] of GRAND_JET_CLUB_ROWS.entries()) for (const vent of [false, true]) {
@@ -89,7 +89,7 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
   }
   // The aft pressure bulkhead has a real bottom, cheeks and curved top. A closed
   // wardrobe terminates the tour without a false passage into the tail cone.
-  const aft = 5.20, half = cheek(capY, aft);
+  const aft = last, half = cheek(capY, aft);
   const rim: P3[] = [[-cheek(F, aft), 0, aft], [cheek(F, aft), 0, aft], wall(1, 1.65, aft), wall(1, 2.15, aft), wall(1, 2.58, aft), wall(1, capY, aft)];
   for (let i = 1; i < 16; i++) { const u = 1 - 2 * i / 16; rim.push([u * half, yOfRoof(u, aft) - F, aft]); }
   rim.push(wall(-1, capY, aft), wall(-1, 2.58, aft), wall(-1, 2.15, aft), wall(-1, 1.65, aft));
@@ -111,130 +111,19 @@ function cabinLining({ soft: b, satin, light }: CabinShop) {
     b.face(back, C.mould, [0, 0, -1]);
   }
   // Level cut-pile carpet; slight warp and bounded pile variation (no external map).
-  const floorStart = -12.30;
+  const floorStart = -13.835;
   b.patch(24, 92, (u, v) => { const z = mix(floorStart, aft, v); return [(2 * u - 1) * Math.max(.2, cheek(F, z)), 0, z]; }, C.wool, [0, 1, 0], (u, v) => {
     const z = mix(floorStart, aft, v), x = Math.abs(2 * u - 1);
     const shade = Math.min(1, GRAND_JET_CLUB_ROWS.reduce((t, s) => Math.min(t, Math.abs(s.z - z) * 1.7), 1));
     return .73 + .105 * Math.sin(u * 43 + 1.5 * Math.cos(v * 63)) ** 2 + .035 * Math.sin(v * 153) ** 2 + .12 * (1 - Math.min(1, x) * (.44 + .56 * (1 - shade)));
   });
   for (const sg of [-1, 1]) for (const [off, w] of [[.278, .009], [.297, .004]])
-    b.patch(1, 1, (u, v) => [sg * (off + w * u), .0009, mix(-5.10, 5.04, v)], C.border, [0, 1, 0]);
+    b.patch(1, 1, (u, v) => [sg * (off + w * u), .0009, mix(first, last, v)], C.border, [0, 1, 0]);
   // The structural floor finishes just inside the shell; bridge the last few
   // cm only in the door, to the shared sill datum (not a plate through closed skin).
   b.patch(1, 1, (u, v) => [mix(jet.door.sill.x, -cheek(F, jet.door.z), u), 0, jet.door.z + (v - .5) * .81], C.wool, [0, 1, 0]);
 }
 
-/** Outer rim of a rectangular counter cut, sampled on the same 24 radials
- * as the rolled circular socket so both rings meet without T-junctions. */
-function ringsAroundWell(x: number, y: number, z: number, halfWidth: number, halfDepth: number): P3[] {
-  return Array.from({ length: 24 }, (_, i) => { const a = i * TAU / 24, c = Math.cos(a), s = Math.sin(a), t = 1 / Math.max(Math.abs(c), Math.abs(s));
-    return [x + halfWidth * c * t, y, z + halfDepth * s * t]; });
-}
-function furniture(shop: CabinShop) {
-  const { soft: b, satin, light } = shop;
-  const mould = { soft: new CabinBatch(), satin: new CabinBatch(), light: new CabinBatch() }; upholsteredSeat(mould);
-  for (const [row, r] of GRAND_JET_CLUB_ROWS.entries()) for (const sg of [-1, 1])
-    mount(shop, `club-${row}-${sg < 0 ? 'port' : 'starboard'}`, sg * GRAND_JET_CLUB_SEAT_X, 0, r.z, r.facing === 1 ? Math.PI : 0, () => {
-      b.stamp(mould.soft); satin.stamp(mould.satin);
-    });
-  for (const sg of [-1, 1]) {
-    const front = -6.20, end = 5.20;
-    // Sideboard profile: the outer face follows the wider fuselage at elbow
-    // height, then rolls under towards the narrower foot of the section. No
-    // base sticks through the shell.
-    const profile: readonly (readonly [number, number])[] = [
-      [.06, .17], [.13, .15], [.42, .12], [.56, .11], [.62, .12], [.68, .11], [.69, .09], [.62, .08],
-    ];
-    // The sideboard dies into the aft bulkhead: its last ring collapses onto
-    // the shell so the closing cap is a zero-area sliver, not a dark slab.
-    const ledge = (z: number, collapse = false): P3[] => [
-      ...profile.map(([h, ins]) => [sg * (grandJetSkinX(F + h, z) - (collapse ? .085 : ins)), h, z] as P3),
-      wall(sg, F + .62, z), wall(sg, F + .08, z),
-    ];
-    b.loft([ledge(front), ledge(-4.40), ledge(1.60), ledge(4.84), ledge(end, true)], C.basalt, [0, 0, 1]);
-    // The counter sits far enough inboard that the rolled well lip and the
-    // drawer slats stay inside the pressure skin at the widest station.
-    const inner = grandJetSkinX(F + .70, 0) - .195, outer = grandJetSkinX(F + .70, 0) - .075;
-    const cx = (inner + outer) / 2;
-    const plank = (a: number, d: number) => satin.patch(5, Math.max(2, Math.ceil((d - a) * 13)), (u, v) => [sg * mix(inner, outer, u), .712, mix(a, d, v)],
-      C.burl, [0, 1, 0], (u, v) => grain(u, (mix(a, d, v) - front) * .62));
-    satin.patch(1, 3, (u, v) => [sg * (inner - .001 + u * .002), .700 + u * .012, mix(front, end, v)], C.champagne, [-sg, .2, 0]);
-    let before = front;
-    for (const z of [-5.50, sg < 0 ? -3.80 : -3.20, -1.20, 1.10, 3.00, 4.40]) {
-      plank(before, z - .075); before = z + .075;
-      const ring = (w: number, y: number) => ellipseInPlan(sg * cx, y, z, w, w, 24);
-      // The counter itself is pierced. These are deep, socketed cupholders, not
-      // black disks laid over uninterrupted timber.
-      const outside = ringsAroundWell(sg * cx, .712, z, (outer - inner) / 2, .075);
-      satin.loft([outside, ring(.082, .712)], C.burl, [0, 1, 0], false, false);
-      satin.loft([ring(.082, .712), ring(.080, .718), ring(.070, .722), ring(.063, .714), ring(.058, .656)], C.champagne, [0, 1, 0], false, false);
-      b.face(ring(.058, .656), C.seal, [0, 1, 0]);
-    }
-    plank(before, end);
-    for (const z of [-5.20, -2.60, .30, 3.30]) for (let i = 0; i < 4; i++)
-      satin.box(sg * (outer + .004 + .016 * i), .715, z, .006, .003, .34, C.root);
-    // Port counterpart: the other leaf is unmistakably stowed in its slot.
-    if (sg < 0) { b.box(-outer + .020, .590, -3.50, .018, .082, .73, C.ink); satin.box(-outer + .033, .603, -3.50, .017, .043, .67, C.walnut);
-      satin.tube([[-outer + .036, .598, -3.568], [-outer + .051, .586, -3.551], [-outer + .051, .586, -3.446], [-outer + .036, .598, -3.429]], .006, C.champagne); }
-  }
-  // Cantilevered starboard club desk: a framed walnut writing surface, buried
-  // knuckle at the sidewall and two triangulated under-brackets, no aisle leg.
-  const tx = .700, tz = -.80;
-  trimPlate(satin, tx, .700, tz, .660, .050, .840, .090, C.walnut);
-  const leaf = (u: number, v: number): P3 => [mix(.402, 1.010, u), .726, mix(tz - .357, tz + .357, v)];
-  satin.patch(20, 22, leaf, C.burl, [0, 1, 0], (u, v) => grain(Math.abs(2 * u - 1), v));
-  for (const x of [.420, .992]) satin.box(x, .7272, tz, .003, .0015, .681, C.edge);
-  for (const side of [-1, 1]) {
-    const zz = tz + side * .236;
-    satin.tube([[.965, .402, zz], [.755, .600, zz], [.512, .663, zz]], .013, C.silver);
-    satin.box(.982, .665, zz, .06, .044, .163, C.champagne);
-  }
-  // A slim closed folio (paper edges, stitched dark cover and a brass clip) gives
-  // the desk a use without hiding its timber or putting objects into the aisle.
-  mount(shop, 'desk-folio', .760, .7241, tz + .025, -.16, () => {
-    trimPlate(b, 0, .008, 0, .20, .012, .276, .014, C.pool); trimPlate(b, 0, .018, 0, .208, .011, .283, .014, C.seal);
-    satin.box(-.074, .026, -.020, .004, .004, .201, C.champagne);
-  });
-  // Forward refreshment centre opposite the door. Cabinet faces flank an OPEN
-  // coffee niche with its own backsplash, counter, tap and lipped ceramic cup.
-  const z0 = -7.55, z1 = -6.37, mid = (z0 + z1) / 2;
-  const cabinet = (a: number, d: number, lo: number, hi: number) => {
-    const row = (z: number): P3[] => [[.610, lo, z], [.592, lo + .026, z], [.594, hi - .015, z], [.622, hi, z],
-      wall(1, F + hi, z, .096), wall(1, F + lo, z, .096)];
-    satin.loft([row(a), row(d)], C.walnut, [0, 0, 1]);
-    satin.patch(20, 9, (u, v) => [.589, mix(lo + .035, hi - .024, v), mix(a + .014, d - .014, u)], C.burl, [-1, 0, 0], (u, v) => grain(u, v));
-  };
-  cabinet(z0, z1, .088, .69);
-  b.loft([plan(.772, .015, mid, .264, z1 - z0 - .12, .035), plan(.794, .105, mid, .353, z1 - z0 - .05, .045)], C.seal, [0, 1, 0]);
-  trimPlate(satin, .888, .726, mid, .616, .038, z1 - z0, .06, C.parchment);
-  for (const zz of [-7.28, -6.91, -6.57]) {
-    satin.box(.586, .387, zz, .006, .54, .007, C.root);
-    satin.tube([[.590, .613, zz + .033], [.566, .604, zz + .036], [.566, .604, zz + .120], [.590, .613, zz + .124]], .005, C.champagne);
-  }
-  // High cupboard ends curve IN below the shrinking crown, not through it.
-  cabinet(z0, z0 + .105, .727, 1.438); cabinet(z1 - .105, z1, .727, 1.438); cabinet(z0 + .102, z1 - .102, 1.222, 1.438);
-  b.patch(6, 4, (u, v) => wall(1, F + .728 + v * .495, mix(z0 + .10, z1 - .10, u), .114), C.basalt, [-1, 0, 0]);
-  light.box(.728, 1.211, mid, .022, .011, .77, C.pool);
-  // Espresso boiler, side handle, turned spout, open cup and saucer.
-  const carafe = (x: number, y: number, z: number, stations: number[][], col: number, target: CabinBatch) =>
-    target.loft(stations.map(([h, r]) => ellipseInPlan(x, y + h, z, r * 2, r * 2, 20)), col, [0, 1, 0]);
-  carafe(.922, .747, -7.255, [[0, .076], [.028, .092], [.168, .081], [.211, .064], [.224, .048]], C.silver, satin);
-  carafe(.922, .960, -7.255, [[0, .067], [.019, .064], [.032, .028]], C.seal, b);
-  b.tube([[.922, .939, -7.307], [.919, .943, -7.370], [.905, .922, -7.400], [.897, .825, -7.395], [.911, .805, -7.320]], .012, C.seal);
-  satin.tube([[.911, .952, -7.210], [.902, .966, -7.169], [.892, .998, -7.141]], .013, C.silver);
-  carafe(.808, .746, -6.821, [[0, .066], [.007, .077], [.011, .074]], C.chalk, b);
-  const cup = (y: number, r: number) => ellipseInPlan(.808, y, -6.821, r * 2, r * 2, 20);
-  b.loft([cup(.758, .033), cup(.772, .036), cup(.831, .044), cup(.835, .042), cup(.831, .0385), cup(.771, .031)], C.chalk, [0, 1, 0], true, false);
-  b.face(cup(.772, .030), C.walnut, [0, 1, 0]); b.tube([[.811, .823, -6.782], [.808, .827, -6.759], [.807, .812, -6.747], [.808, .788, -6.756], [.809, .787, -6.784]], .0056, C.chalk);
-  // Aft wall: bookmatched paired wardrobe and linen drawers. Purposeful storage
-  // in front of the tail pressure wall, never a painted gateway.
-  for (const sg of [-1, 1]) {
-    const ring = (z: number, k: number) => roundedLoop(.690 * k, 1.33 * k, .087, 4).map(([x, y]): P3 => [sg * (.365 + x), .80 + y, z]);
-    satin.loft([ring(5.192, .98), ring(5.127, 1), ring(5.110, .966)], C.walnut, [0, 0, -1]);
-    satin.patch(19, 14, (u, v) => [sg * (.062 + .60 * u), .203 + 1.182 * v, 5.108], C.burl, [0, 0, -1], (u, v) => grain(u, v * .75));
-    satin.tube([[sg * .117, .828, 5.105], [sg * .109, .820, 5.080], [sg * .109, .706, 5.080], [sg * .117, .700, 5.105]], .0065, C.champagne);
-  }
-}
 function grain(u: number, v: number) {
   // Figure at veneer scale. Grain follows the cabinet's cut, not world axes.
   const s = u + .045 * Math.sin(v * 5 + .8 * Math.cos(u * 4)) + .028 * Math.sin(v * 2.7 + u * 6);
@@ -243,4 +132,232 @@ function grain(u: number, v: number) {
 export function fitGrandJetSaloon(shop: CabinShop) {
   mount(shop, 'pierced saloon and carpet', 0, F, 0, 0, () => cabinLining(shop));
   mount(shop, 'finished salon', 0, F, 0, 0, () => furniture(shop));
+}
+// Custom upholstery on club chairs, compact double benches in the conference
+// group. Positions are shared with the passenger camera and task picker.
+function furniture(shop:CabinShop) {
+  const {soft:b,satin:w,light}=shop;
+  const mould={soft:new CabinBatch(),satin:new CabinBatch(),light:new CabinBatch()};
+  upholsteredSeat(mould);
+  const cushion=(x:number,y:number,z:number,width:number,h:number,d:number,c:number)=>{
+    const r=Math.min(width,d)*.14;
+    b.loft([plan(x,y-h*.5,z,width*.91,d*.93,r),plan(x,y-h*.3,z,width,d,r),
+      plan(x,y+h*.21,z,width,d,r),plan(x,y+h*.5,z,width*.91,d*.94,r)],c,[0,1,0],true,true,[.79,.94,1,.99]);
+  };
+  G700_BERTHS.forEach(({x,z,width},i)=>mount(shop,'berth-'+i,x,0,z,0,()=>{
+    trimPlate(w,0,.203,0,width-.044,.382,1.97,.048,C.walnut);
+    cushion(0,.467,0,width,.178,2.02,C.ivory);
+    cushion(0,.579,-.69,width-.042,.135,.388,C.chalk);
+    trimPlate(b,0,.56,.296,width-.012,.047,1.35,.021,C.parchment);
+    b.box(0,.585,.678,width-.015,.006,.161,0x527671);
+  }));
+  G700_SEATS.forEach(({x,z,yaw},i)=>mount(shop,'seat-'+i,x,0,z,yaw,()=>{
+    if(i<4){b.stamp(mould.soft);w.stamp(mould.satin);return;}
+    const sofa=i<7,width=sofa?.691:i<9?.563:.515;
+    trimPlate(w,0,.184,0,width-.03,.31,.54,.056,C.walnut);
+    cushion(0,.431,0,width,.174,.66,C.ivory);
+    cushion(0,.716,.261,width,.574,.168,C.oatmeal);
+    cushion(0,.994,.276,width-.067,.133,.19,C.chalk);
+    for(const k of [-1,1]){
+      w.tube([[k*(width/2-.034),.51,-.265],[k*(width/2-.034),.515,.15],
+        [k*(width/2-.034),.922,.177]],.004,C.thread);
+      if(!sofa)trimPlate(b,k*(width/2-.032),.588,-.024,.054,.118,.51,.02,C.hide);
+    }
+  }));
+  for(let i=0;i<4;i++){
+    const p=G700_SEATS[i];
+    mount(shop,'footrest-'+i,p.x,.35,p.z,p.yaw,()=>{
+      trimPlate(b,0,0,-.48,.437,.094,.32,.038,C.oatmeal);
+      w.box(0,-.055,-.37,.26,.033,.28,C.silver);
+    });
+  }
+  const counter=(x:number,z:number,d:number,width:number,h:number,zone:number)=>{
+    const inner=x-Math.sign(x)*width*.5;
+    trimPlate(w,x,h/2,z,width,h,d,.047,C.walnut);
+    trimPlate(w,x,h,z,width+.028,.039,d+.014,.048,C.parchment);
+    w.patch(20,7,(u,v)=>[inner-Math.sign(x)*.004,.062+(h-.115)*v,z+(u-.5)*(d-.1)],C.burl,
+      [-Math.sign(x),0,0],(u,v)=>grain(u,v));
+    w.part('drawer-'+zone,()=>{
+      trimPlate(w,inner-Math.sign(x)*.032,h-.148,z,.06,.2,d-.14,.02,C.root);
+      w.box(inner-Math.sign(x)*.072,h-.14,z,.035,.017,.2,C.champagne);
+    });
+    light.part('zone-'+zone,()=>light.box(inner,.053,z,.017,.014,d-.12,C.pool));
+  };
+  // Galley, espresso dispenser, inset basin, pull-out chill box and oven.
+  counter(.77,-7.62,2.17,.57,.78,0);
+  trimPlate(w,-.76,.412,-7.5,.565,.824,1.87,.05,C.walnut);
+  trimPlate(w,-.76,.838,-7.5,.585,.032,1.92,.05,C.ivory);
+  w.part('coat',()=>{
+    w.tube([[-.87,1.34,-8.04],[-.87,1.43,-7.88],[-.87,1.34,-7.70]],.014,C.champagne);
+    trimPlate(w,-.84,1.127,-7.88,.089,.476,.429,.032,C.slate);
+  });
+  w.part('fridge',()=>{
+    trimPlate(w,-.477,.42,-7.99,.042,.692,.81,.014,C.burl);
+    w.box(-.44,.682,-7.99,.032,.03,.36,C.silver);
+  });
+  w.box(-.467,.48,-7.06,.035,.39,.74,C.seal);
+  w.part('oven',()=>w.box(-.444,.48,-7.06,.016,.25,.59,0xcb8248));
+  trimPlate(w,.83,1,-7.48,.334,.399,.433,.06,C.ink);
+  w.box(.61,1.101,-7.48,.16,.058,.31,C.silver);
+  w.box(.575,1.055,-7.48,.046,.059,.044,C.champagne);
+  w.part('cup',()=>{
+    w.loft([ellipseInPlan(.579,.804,-7.48,.085,.085),ellipseInPlan(.579,.93,-7.48,.124,.124),
+      ellipseInPlan(.579,.931,-7.48,.11,.11),ellipseInPlan(.579,.82,-7.48,.079,.079)],C.chalk,[0,1,0],true,false);
+    w.tube([[.575,.90,-7.427],[.575,.89,-7.38],[.575,.844,-7.38],[.575,.838,-7.44]],.009,C.chalk);
+  });
+  w.part('ice',()=>{for(const dz of [-.022,.019])w.box(.582,.917,-7.48+dz,.031,.03,.028,0xd2eaeb);});
+  w.part('coffee',()=>w.face(ellipseInPlan(.579,.912,-7.48,.102,.102),0x593624,[0,1,0]));
+  // Recessed cabin controls and drink wells in the window ledges.
+  for(const side of [-1,1]) {
+    for(const [z,d,zone] of [[-5.03,2.65,1],[-2.24,2.32,2],[.54,2.57,3],[3.30,2.48,4]]){
+      const x=side*1.121;
+      trimPlate(w,x,.678,z,.211,.093,d,.041,C.walnut);
+      trimPlate(w,x,.731,z,.214,.018,d-.016,.034,C.burl);
+      w.box(side*1.014,.702,z,.006,.009,d-.082,C.champagne);
+      light.part('zone-'+zone,()=>light.box(side*1.018,.628,z,.016,.013,d-.104,C.pool));
+      if(zone===1||zone===3){
+        for(const k of [-1,1]){
+          const cz=z+k*.422;
+          w.face(ellipseInPlan(x,.744,cz,.129,.129,20),C.champagne,[0,1,0]);
+          w.face(ellipseInPlan(x,.746,cz,.114,.114,20),C.seal,[0,1,0]);
+        }
+        trimPlate(w,x,.743,z,.148,.013,.244,.018,C.ink);
+        for(const k of [-1,0,1])w.box(x,.751,z+k*.054,.078,.004,.016,C.slate);
+        light.part('charging',()=>light.box(x,.755,z,.083,.004,.017,0x6fdec6));
+      }
+    }
+  }
+  G700_TABLES.forEach(({x,z},i)=>{
+    const width=i===3?.927:.55;
+    w.part('table-'+i,()=>{
+      trimPlate(w,x,.71,z,width,.048,.623,.05,C.walnut);
+      trimPlate(w,x,.737,z,width-.032,.01,.595,.03,C.burl);
+      w.box(x,.41,z,.065,.59,.075,C.champagne);
+      for(const side of [-1,1])w.face(ellipseInPlan(x,.745,z+side*.2,.085,.085,12),C.root,[0,1,0]);
+    });
+  });
+  w.part('places',()=>{
+    for(const x of [-.79,-.328,.755])for(const z of [.41,.69]){
+      w.face(ellipseInPlan(x,.751,z,.217,.217,20),C.chalk,[0,1,0]);
+      w.face(ellipseInPlan(x,.753,z,.164,.164,20),C.parchment,[0,1,0]);
+      for(const side of [-1,1])w.box(x+side*.138,.752,z,.014,.007,.154,C.silver);
+    }
+  });
+  w.part('meal',()=>{
+    trimPlate(w,-.52,.76,.55,.365,.029,.48,.044,C.silver);
+    w.face(ellipseInPlan(-.52,.778,.55,.31,.31),C.chalk,[0,1,0]);
+    trimPlate(w,-.52,.798,.55,.14,.036,.19,.042,0xb9683b);
+  });
+  counter(.852,-2.23,2.22,.42,.63,2);
+  // A low credenza opposite the permanent queen bed and an inset end screen.
+  counter(.86,3.27,2.33,.414,.56,4);
+  const screen=(name:string,x:number,y:number,z:number,angle:number,size:number)=>{
+    mount(shop,name,x,y,z,angle,()=>{
+      if(name==='cinema'){
+        w.box(0,-.341,-.032,.22,.186,.042,C.silver);
+        w.box(0,-.374,-.07,.37,.021,.173,C.ink);
+      }
+      w.box(0,0,0,size,.57*size,.036,C.ink);
+      w.box(0,0,.02,size-.036,size*.57-.036,.009,0x224449);
+      // Layered hills and a moving brass sun, rendered in the screen plane.
+      for(let j=0;j<3;j++)w.patch(20,1,(u,v)=>[(u-.5)*(size-.055),size*(-.25+v*(.30-.068*j+.046*Math.sin(u*7+j*3))),.027+.002*j],
+        [0x497478,0x477273,0x284f56][j],[0,0,1]);
+      light.part('sun-'+name,()=>light.face(ovalLoop(.048,.048,16).map(([a,d])=>[a,.129+d,.036]),0xffdda4,[0,0,1]));
+    });
+  };
+  screen('cinema',.59,1.014,-2.2,-Math.PI/2,1.03);
+  // Inboard-facing moving map in metres, on the same lift as the film.
+  light.at(.59,1.014,-2.2,-Math.PI/2,()=>{
+    light.part('chart',()=>{
+      light.box(0,0,.041,.997,.544,.005,0x12303b);
+      const plot=({x,z}:{x:number;z:number}):P3=>[(x-1500)*.000269,(260-z)*.000269,.051];
+      const points=[{x:160,z:60},{x:330,z:260},...VILLA_FLIGHT_SCENIC,...VILLA_FLIGHT_RETURN,{x:2005,z:260}];
+      light.tube(points.map(plot),.003,0x65cdbc,5);
+      light.box(-.0538,0,.057,.538,.011,.004,0xf5f2d3);
+      for(const p of points){const [x,y]=plot(p);light.box(x,y,.056,.011,.011,.005,0xffdea2);}
+    });
+    light.part('aircraft-marker',()=>light.face([[0,.018,.064],[-.014,-.016,.064],[.014,-.016,.064]],0xff9c42,[0,0,1]));
+  });
+  for(const z of [1.95,4.64]){
+    for(const [x,width] of [[-.586,.82],[.739,.48]]) {
+      trimPlate(w,x,.757,z,width,1.512,.061,.025,C.walnut);
+      // Scribed arch, contrasting veneer inlays and a recessed door jamb.
+      const inner=x<0?-.176:.499, outer=x<0?-.988:.97;
+      for(const side of [-1,1]){
+        const plane=z+side*.0316;
+        w.patch(24,5,(u,v)=>[mix(inner,outer,u),.092+1.372*v,plane],C.burl,[0,0,side],grain);
+        w.patch(14,2,(u,v)=>{
+          const px=mix(inner,outer*.944,u),roof=yOfRoof(px/cheek(capY,z),z)-F-.029;
+          return [px,mix(1.49,roof,v),plane];
+        },C.walnut,[0,0,side]);
+        for(const py of [.1,1.423,1.455])w.box(x,py,plane+side*.003,width-.046,.007,.005,C.champagne);
+      }
+      w.box(inner, .832,z,.023,1.654,.084,C.edge);
+      w.box(x,.071,z,width-.033,.072,.074,C.root);
+    }
+    w.box(.161,1.793,z,.688,.147,.065,C.walnut);
+    light.part('zone-'+(z<3?4:5),()=>light.box(.16,1.718,z,.57,.014,.053,C.pool));
+    w.part(z<3?'suite-door':'bath-door',()=>{
+      w.box(.16,.866,z,.71,1.732,.042,C.burl);w.box(.417,.9,z,.022,.292,.073,C.champagne);
+    });
+  }
+  trimPlate(w,-.575,.23,3.29,1.011,.441,2.26,.102,C.root);
+  cushion(-.575,.504,3.29,1.03,.222,2.26,C.ivory);
+  cushion(-.575,.605,3.516,1.022,.143,1.82,C.chalk);
+  for(const x of [-.77,-.318])cushion(x,.664,2.492,.421,.155,.402,C.parchment);
+  trimPlate(b,-.574,.681,3.98,1.018,.05,.336,.021,0x527671);
+  for(const z of [3.85,4.11])b.box(-.532,.709,z,.94,.005,.014,C.champagne);
+  screen('bed-tv',-.505,1.12,4.58,Math.PI,.74);
+  for(const [x,z,h] of [[.806,-8.224,.815],[.772,5.396,.789]]){
+    w.face(ellipseInPlan(x,h,z,.387,.474),C.silver,[0,1,0]);
+    w.face(ellipseInPlan(x,h+.004,z,.35,.423),C.ivory,[0,1,0]);
+    w.tube([[x+.166,h,z],[x+.167,h+.17,z],[x+.083,h+.211,z],[x,h+.174,z],[x,h+.117,z]],.014,C.silver);
+    w.part('tap-'+(z<0?0:5),()=>w.tube([[x,h+.118,z],[x,h,z]],.008,0x9ddfea));
+  }
+  counter(.75,5.37,1.19,.51,.74,5);
+  w.box(1.02,1.166,5.373,.024,.599,.73,0x92afae);
+  light.part('mirror',()=>light.box(.999,1.485,5.373,.019,.021,.728,C.pool));
+  for(const [x,z] of [[-.707,5.467],[.702,-9.39]]){
+    w.part('lid-'+(z>0?1:0),()=>trimPlate(w,x,.491,z,.421,.027,.492,.14,C.parchment));
+    w.loft([ellipseInPlan(x,.04,z,.344,.407),ellipseInPlan(x,.427,z,.443,.531)],C.ivory,[0,1,0]);
+    trimPlate(b,x,.452,z,.44,.051,.529,.15,C.chalk);
+  }
+  w.part('privacy',()=>{
+    for(let i=0;i<14;i++)w.box(.303,.749,6.182+i*.073,.021,1.416,.069,0xb9cbca);
+    w.box(.273,.779,6.21,.021,.26,.026,C.champagne);
+  });
+  // Separate rain shower at the starboard aft corner.
+  trimPlate(w,.674,.052,6.66,.743,.097,1.072,.11,C.mould);
+  w.tube([[.932,.67,6.56],[.932,1.34,6.56],[.692,1.456,6.56]],.015,C.silver);
+  w.face(ellipseInPlan(.692,1.442,6.56,.26,.26),C.silver,[0,-1,0]);
+  w.part('shower',()=>{for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    w.tube([[.692+.088*Math.sin(a),1.435,6.56+.088*Math.cos(a)],
+      [.692+.157*Math.sin(a),.106,6.56+.16*Math.cos(a)]],.0039,0xbadce1,4);
+  }});
+  // The aft shower has a slatted drain, mixer, shelf and a towel rail.
+  for(let i=0;i<9;i++)w.box(.663,.104,6.313+i*.083,.525,.012,.051,C.parchment);
+  w.box(.688,.114,7.09,.312,.01,.028,C.slate);
+  w.box(.94,.942,6.627,.044,.223,.232,C.slate);
+  for(const z of [6.575,6.682])w.box(.902,.942,z,.047,.059,.056,C.silver);
+  w.tube([[-.226,1.166,7.313],[-.226,1.166,7.242],[.386,1.166,7.242],[.386,1.166,7.313]],.013,C.champagne);
+  for(const x of [-.052,.208]){
+    trimPlate(b,x,.96,7.214,.225,.456,.05,.021,C.chalk);
+    for(const y of [.777,.802])b.box(x,y,7.187,.212,.006,.004,C.oatmeal);
+  }
+  trimPlate(w,-.7,.62,6.676,.564,1.24,1.046,.055,C.walnut);
+  trimPlate(w,-.7,1.24,6.676,.589,.032,1.066,.036,C.parchment);
+  w.patch(16,5,(u,v)=>[-.95+.50*u,.085+1.117*v,6.151],C.burl,[0,0,-1],grain);
+  for(const y of [.093,.46,.827,1.191]){
+    w.box(-.701,y,6.148,.489,.011,.01,C.champagne);
+    if(y>.1)w.box(-.701,y-.059,6.127,.167,.019,.029,C.edge);
+  }
+  w.box(-.415,.684,6.59,.026,.187,.037,C.champagne);
+  w.part('bag',()=>{trimPlate(w,-.336,.289,6.66,.17,.526,.65,.049,C.hide);
+    w.tube([[-.331,.55,6.56],[-.331,.609,6.56],[-.331,.609,6.76],[-.331,.55,6.76]],.014,C.champagne);});
+  for(const side of [-1,1])WAL.z.forEach((z,i)=>{
+    const slot=i+(side<0?0:10);
+    b.part('shade-'+slot,()=>b.patch(8,12,(u,v)=>wall(side,WAL.y+(v-.5)*.549,z+.747*(u-.5),.074),
+      C.chalk,[-side,0,0]));
+  });
 }

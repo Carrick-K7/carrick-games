@@ -1,3 +1,4 @@
+import { flyPrivateCircuit } from './privateCircuit.js';
 import { describe, expect, it } from 'vitest';
 import { advanceVillaFlight as step, createVillaFlight, toggleVillaFlightAutopilot as toggle, villaFlightAligned,
   villaFlightBoardPoint, villaFlightCanBoard, villaFlightControls as controls, villaFlightExit, villaFlightHud,
@@ -6,14 +7,14 @@ import { createVillaGrandJetFlight, VILLA_GRAND_JET_MAX_SPEED } from '../src/vil
 import { GRAND_JET_CABIN_LAYOUT } from '../src/villaGrandJetCabinLayout.js';
 import { VillaGrandJetVisit } from '../src/villaGrandJetVisit.js';
 import { VILLA_GRAND_JET as jet, VILLA_GRAND_JET_GEAR, VILLA_GRAND_JET_STEPS } from '../src/villaGrandJetModelDatums.js';
-import { VILLA_AIRFIELD as field, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_G650, VILLA_PRIVATE_PIVOT,
+import { VILLA_AIRFIELD as field, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_G700, VILLA_PRIVATE_PIVOT, VILLA_PRIVATE_WALK_PANELS,
   villaAirfieldPavementContains, villaPrivateTaxiFits, villaPrivateWalkContains } from '../src/villaAirfieldLayout.js';
 import { VILLA_FLIGHT_RUNWAY_X as rx, flightAngle, flightBearing, flightDistance } from '../src/villaFlightRoute.js';
 
 const neutral=controls(0,0,false,false);
-/** The Grand Jet stands on its own reserved stand in the private apron, nose east. */
-const stand=VILLA_PRIVATE_G650;
-const aircraft=VILLA_PRIVATE_AIRCRAFT.g650;
+/** The Grand Jet stands on its own reserved stand in the private apron, nose north. */
+const stand=VILLA_PRIVATE_G700;
+const aircraft=VILLA_PRIVATE_AIRCRAFT.g700;
 /** It may only roll where its own stand's corridor allows, and every wheel has to stand on pavement. */
 const taxiFits=(x:number,z:number,h:number)=>villaPrivateTaxiFits(x,z,h,stand,aircraft);
 const axis=(v:number,gap=.008)=>Math.abs(v)<gap?0:Math.sign(v);
@@ -41,7 +42,7 @@ function observe(s:VillaFlightState) {
 describe('Grand Jet — a third, independently occupied aircraft',()=>{
   it('stands on its own reserved stand, on its own walk, with its own eye and identity',()=>{
     const grand=createVillaGrandJetFlight(),willow=createVillaFlight(),skylark=createVillaFlight('skylark');
-    expect(grand).not.toBe(willow);expect(grand).not.toBe(skylark);expect(grand.aircraft).toBe('g650');
+    expect(grand).not.toBe(willow);expect(grand).not.toBe(skylark);expect(grand.aircraft).toBe('g700');
     expect(grand.x).toBe(stand.x);expect(grand.z).toBe(stand.z);
     // The board point comes from the airframe's own door sill, the stand's
     // boarding place from the transcribed outboard figure; they agree to a
@@ -51,8 +52,8 @@ describe('Grand Jet — a third, independently occupied aircraft',()=>{
     expect(villaFlightCanBoard(grand,{...stand.boarding,y:field.pavementY})).toBe(true);
     expect(villaFlightCanBoard(willow,{...stand.boarding,y:field.pavementY})).toBe(false);
     expect(villaFlightCanBoard(skylark,{...stand.boarding,y:field.pavementY})).toBe(false);
-    expect(villaFlightHud(grand,true).title).toContain('G650');expect(villaFlightHud(grand,false,true).title).toContain('G650');
-    expect(villaFlightTelemetry(grand)).toMatchObject({aircraft:'g650',canExit:true,autopilot:false});
+    expect(villaFlightHud(grand,true).title).toContain('G700');expect(villaFlightHud(grand,false,true).title).toContain('G700');
+    expect(villaFlightTelemetry(grand)).toMatchObject({aircraft:'g700',canExit:true,autopilot:false});
     const eye=GRAND_JET_CABIN_LAYOUT.driverEye;
     expect(villaFlightView(grand)).toMatchObject(villaFlightLocalPoint(grand,eye.x,eye.y,eye.z));
     const cold={...grand};expect(toggle(grand,false)).toBe(false);step(grand,controls(1,1,true,false),.22,false);expect(grand).toEqual(cold);
@@ -60,27 +61,26 @@ describe('Grand Jet — a third, independently occupied aircraft',()=>{
   });
   it('tours, flares, loads three tyres and turns on the main gear back to its own door',()=>{
     const s=createVillaGrandJetFlight(),watch=observe(s),other=createVillaFlight();toggle(s);
-    let t=0;for(;t<400 && s.phase!=='parked';t+=1/60){step(s,neutral,1/60);watch.tick(1/60);}
+    let t=0;for(;t<480 && s.phase!=='parked';t+=1/60){step(s,neutral,1/60);watch.tick(1/60);}
     const d=watch.read();
     expect([...watch.phases],JSON.stringify(s)).toEqual(['parked','taxi','roll','takeoff','scenic','return','approach','landing','parking']);
     expect(s.phase,JSON.stringify({s,d})).toBe('parked');expect([s.flights,s.landings]).toEqual([1,1]);
-    expect(t).toBeGreaterThan(65);expect(t).toBeLessThan(280);
+    expect(t).toBeGreaterThan(65);expect(t).toBeLessThan(455);
     expect(d.minX).toBeLessThan(70);expect(d.bank).toBeGreaterThan(.42);expect(d.peak).toBeGreaterThan(78);
     expect(d.maxSpeed).toBeGreaterThan(40);expect(d.maxSpeed).toBeLessThan(VILLA_GRAND_JET_MAX_SPEED+.01);
     expect(d.exitAway+d.badSupport).toBe(0);expect(d.held,JSON.stringify(d.firstHold)).toBe(0);expect(d.gearRate).toBeLessThan(.49);
     expect([...watch.gear]).toEqual(['down','moving','up']);expect(watch.touch).toHaveLength(1);expect(watch.touch[0].gearExtension).toBe(1);
-    // The whole take-off roll and the whole landing roll stay on the 900 m runway.
-    const rollZ=s.phase==='parked'?0:0;
-    expect(watch.touch[0].z).toBeGreaterThan(field.runway.minZ+8);expect(watch.touch[0].z).toBeLessThan(0);
+    // The whole take-off roll and the whole landing roll stay on the 2000 m runway.
+    expect(watch.touch[0].z).toBeGreaterThan(field.runway.minZ+8);expect(watch.touch[0].z).toBeLessThan(field.runway.maxZ-8);
     expect(d.minX).toBeLessThan(70);
-    // It parks on its own stand, nose east, and the exit is its own door.
+    // It parks on its own stand, nose north, and the exit is its own door.
     expect(flightDistance(s,stand)).toBeLessThan(.05);expect(Math.abs(flightAngle(s.heading-stand.heading))).toBeLessThan(.02);
     const exit=villaFlightExit(s)!;expect(exit).not.toBeNull();
     expect(villaPrivateWalkContains(exit.x,exit.z,.24)).toBe(true);expect(villaFlightCanBoard(s,exit)).toBe(true);
     expect(other).toEqual(createVillaFlight());
     if(process.env.VILLA_AIRPORT_AUDIT)console.info('Grand Jet auto',{time:t,peak:d.peak,touchZ:watch.touch[0].z,standError:flightDistance(s,stand),gearError:d.gearError});
   });
-  it('keeps its take-off and landing rolls inside the surveyed 900 m runway',()=>{
+  it('keeps its take-off and landing rolls inside the surveyed 2000 m runway',()=>{
     const s=createVillaGrandJetFlight();toggle(s);
     let rollStart:VillaFlightState|null=null,rotate:VillaFlightState|null=null,touch:VillaFlightState|null=null,stop:VillaFlightState|null=null;
     let previous={...s};
@@ -93,55 +93,18 @@ describe('Grand Jet — a third, independently occupied aircraft',()=>{
       previous={...s};
     }
     expect(s.phase).toBe('parked');
-    const takeOff=rollStart&&rotate?rollStart.z-rotate.z:0;
-    const landing=touch&&stop?stop.z-touch.z:0;
+    const takeOff=rollStart&&rotate?rotate.x-rollStart.x:0;
+    const landing=touch&&stop?touch.x-stop.x:0;
     expect(takeOff).toBeGreaterThan(40);expect(takeOff).toBeLessThan(400);
-    expect(landing).toBeGreaterThan(40);expect(landing).toBeLessThan(400);
+    expect(landing).toBeGreaterThan(40);expect(landing).toBeLessThan(1900);
     // Both ends of every roll are on the paved runway, never past a threshold.
-    expect(rollStart!.z).toBeLessThan(field.runway.maxZ);expect(rotate!.z).toBeGreaterThan(field.runway.minZ);
-    expect(touch!.z).toBeGreaterThan(field.runway.minZ);expect(stop!.z).toBeLessThan(field.runway.maxZ);
+    expect(rollStart!.x).toBeGreaterThan(field.runway.minX);expect(rotate!.x).toBeLessThan(field.runway.maxX);
+    expect(touch!.x).toBeLessThan(field.runway.maxX);expect(stop!.x).toBeGreaterThan(field.runway.minX);
     if(process.env.VILLA_AIRPORT_AUDIT)console.info('Grand Jet rolls',{takeOff,landing,rollStart:rollStart!.z,rotate:rotate!.z,touch:touch!.z,stop:stop!.z});
   });
   it('can be hand-flown from the cold stand back to the same stand using ordinary digital controls only',()=>{
-    const s=createVillaGrandJetFlight(),dt=1/30,watch=observe(s);
-    const hand=(pitch:number,bank:number,wanted:number,brake=false)=>{
-      const d=wanted-s.throttle;step(s,controls(axis(pitch),axis(bank),d>.007,d<-.007,brake),dt);watch.tick(dt);
-      if(s.autopilot)throw Error('pilot did not fly this segment');
-    };
-    function taxi(x:number,z:number,speed=3){
-      for(let i=0;i<3600;i++){
-        const d=flightDistance(s,{x,z}),err=flightAngle(flightBearing(s,{x,z})-s.heading);
-        if(d<.27 && s.speed<.14)return;
-        const turning=Math.abs(err)>.39;
-        hand(0,d<.27?0:clip(err*4),turning?0:Math.min(speed,d*1.18)/VILLA_GRAND_JET_MAX_SPEED,turning||d<.27);
-      }
-      throw Error(`manual taxi missed (${x},${z}): ${JSON.stringify(s)}`);
-    }
-    // Out along the straight lead-in lane, up the parallel taxiway, through the
-    // connector and onto the runway centre line, then a northbound roll and the lift.
-    taxi(1113.5,72);taxi(1121.5,64);taxi(1121.5,43);taxi(1129.5,35);taxi(1163.5,35);taxi(1171.5,27);
-    for(let i=0;i<600 && Math.abs(s.heading)>.028;i++)hand(0,clip(-s.heading*3.2),0,true);
-    for(let i=0;i<1500 && s.y<67;i++)hand(1,clip(-s.heading*.010),.96);
-    expect(s.airborne,JSON.stringify(s)).toBe(true);expect(s.y).toBeGreaterThan(66);
-    for(const [x,z] of [[800,-203],[711,-453],[860,-590],[1004,-621],[rx,-501]]) {
-      let hit=false;for(let i=0;i<2400;i++){
-        if(flightDistance(s,{x,z})<52){hit=true;break;}
-        const turn=flightAngle(flightBearing(s,{x,z})-s.heading);hand(axis(76-s.y,1.5),axis(turn,.045),.52);
-      }expect(hit,`missed manual turn ${x},${z}: ${JSON.stringify(s)}`).toBe(true);
-    }
-    for(let i=0;i<2400 && s.airborne;i++){
-      const aim=flightAngle(flightBearing(s,{x:rx,z:s.z+46})-s.heading),height=(-148-s.z)*.127;
-      hand(axis(height-s.y,.55),axis(aim,.016),.20);
-    }
-    expect(s.airborne,JSON.stringify(s)).toBe(false);expect(s.landings).toBe(1);expect(villaFlightAligned(s)).toBe(true);
-    // Home again: back along the runway, west through the connector, down the
-    // taxiway and west along the lane to the stand.
-    taxi(1171.5,27,8);taxi(1163.5,35);taxi(1129.5,35);taxi(1121.5,43);taxi(1121.5,64);taxi(1113.5,72);taxi(stand.x,stand.z);
-    // The stand is a dead end for a nose-east aeroplane, so the pilot swings the
-    // nose round on the stand's own pavement, the same turn the automatic
-    // pilot makes on the main gear.
-    for(let i=0;i<1400 && Math.abs(flightAngle(Math.PI/2-s.heading))>.04;i++)hand(0,axis(flightAngle(Math.PI/2-s.heading),.05),0,true);
-    for(let i=0;i<40;i++)hand(0,0,0,true);
+    const s=createVillaGrandJetFlight(),watch=observe(s);
+    flyPrivateCircuit(s,watch.tick);
     expect(s.phase,JSON.stringify(s)).toBe('parked');expect(villaFlightCanBoard(s,villaFlightExit(s)!)).toBe(true);
     const d=watch.read();expect(d.exitAway+d.badSupport).toBe(0);expect(d.bank).toBeGreaterThan(.40);expect(d.maxSpeed).toBeGreaterThan(44);
     expect(s.distance).toBeGreaterThan(1500);expect(watch.gear.size).toBe(3);
@@ -155,24 +118,18 @@ describe('Grand Jet — a third, independently occupied aircraft',()=>{
     expect(villaAirfieldPavementContains(exit.x,exit.z,.24)).toBe(true);
     // The parked wing hangs 0.99 m over the pavement, so no marked walk may
     // run under it: the whole wing footprint stays off every walk panel.
-    const wing=VILLA_PRIVATE_AIRCRAFT.g650.wing;
-    const panels=[['g650Run',1035.5,1067.8,52,54],['g650Approach',1065.4,1067.8,54,68.9]] as const;
+    const wing=VILLA_PRIVATE_AIRCRAFT.g700.wing;
     for(const row of wing){
-      // The wing row in the airframe's own frame, mapped to the world with the
-      // stand's nose-east heading.
-      const z0=stand.z-row.span, z1=stand.z+row.span;
-      const x0=stand.x-row.trailing, x1=stand.x-row.leading;
-      for(const [,minX,maxX,minZ,maxZ] of panels){
-        const hit=x1>=minX&&x0<=maxX&&z1>=minZ&&z0<=maxZ;
-        expect(hit,`parked wing row ${row.span} reaches the ${minX}..${maxX} walk`).toBe(false);
+      const z0=stand.z+row.leading,z1=stand.z+row.trailing;
+      const x0=stand.x-row.span,x1=stand.x+row.span;
+      for(const {minX,maxX,minZ,maxZ} of VILLA_PRIVATE_WALK_PANELS){
+        expect(x1>=minX&&x0<=maxX&&z1>=minZ&&z0<=maxZ).toBe(false);
       }
     }
-    // The whole swung circle about the main gear keeps a metre of daylight
-    // behind the promenade's east edge.
-    const pivot=VILLA_PRIVATE_PIVOT.g650;
-    expect(pivot.x).toBeCloseTo(1055.40,2);expect(pivot.z).toBeCloseTo(72,2);
-    expect(pivot.radius).toBeCloseTo(18.805,3);
-    expect(pivot.x-pivot.radius).toBeGreaterThan(1035.5);
+    const pivot=VILLA_PRIVATE_PIVOT.g700;
+    expect(pivot.x).toBeCloseTo(stand.x,2);
+    expect(pivot.z).toBeCloseTo(stand.z+aircraft.mainGearZ,2);
+    expect(pivot.x-pivot.radius).toBeGreaterThan(131.5);
     // The stair is the eight published treads and the door sill, in that order.
     expect(VILLA_GRAND_JET_STEPS).toHaveLength(8);
     expect(jet.door.foot.x).toBeLessThan(VILLA_GRAND_JET_STEPS[0]!.x);

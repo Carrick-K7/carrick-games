@@ -90,7 +90,7 @@ test.describe('the real first-person cockpit of the three road vehicles', () => 
       } finally { await releaseWitness(page); }
     });
   });
-  test('the three-car road tour still drives itself to the airport and back to its own bay', async ({ page }) => {
+  test('the three-car road tour still drives itself to the private apron and back to its own bay', async ({ page }) => {
     test.setTimeout(300_000);
     const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
     await mountWitness(page, gameModuleUrl('villa'));
@@ -99,7 +99,7 @@ test.describe('the real first-person cockpit of the three road vehicles', () => 
         await boardRoadCar(page, car, false);
         await chooseRoadRoute(page, 'airport', false);
         const trip = await rideTo(page, car, 'arrived');
-        expect(trip.distance, `${car} did not reach the airport`).toBeGreaterThan(900);
+        expect(trip.distance, `${car} did not reach the private apron`).toBeGreaterThan(85);
         expect(trip.speed).toBe(0);
         await chooseRoadRoute(page, 'garage', false);
         const home = await rideTo(page, car, 'arrived');

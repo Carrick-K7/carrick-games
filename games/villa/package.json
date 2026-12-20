@@ -1,6 +1,6 @@
 {
   "name": "@carrick/game-villa",
-  "version": "1.26.8",
+  "version": "1.27.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",

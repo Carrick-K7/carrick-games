@@ -1,3 +1,4 @@
+import { flyPrivateCircuit } from './privateCircuit.js';
 import { describe, expect, it } from 'vitest';
 import { advanceVillaFlight as step, createVillaFlight, toggleVillaFlightAutopilot as toggle, villaFlightAligned,
   villaFlightBoardPoint, villaFlightCanBoard, villaFlightControls as controls, villaFlightExit, villaFlightHud, villaFlightLocalPoint,
@@ -11,7 +12,7 @@ import { VILLA_AIRFIELD as field, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_SKYLARK,
 import { VILLA_FLIGHT_RUNWAY_X as rx, flightAngle, flightBearing, flightDistance } from '../src/villaFlightRoute.js';
 
 const neutral=controls(0,0,false,false);
-/** The jet stands on its own reserved stand in the private apron, nose east. */
+/** The jet stands on its own reserved stand in the private apron, nose north. */
 const stand=VILLA_PRIVATE_SKYLARK;
 const aircraft=VILLA_PRIVATE_AIRCRAFT.skylark;
 /** It may only roll where its own stand's corridor allows, and every wheel has to stand on pavement. */
@@ -62,29 +63,31 @@ describe('Skylark — a second, independently occupied aircraft',()=>{
     expect(villaFlightView(jet)).toMatchObject(villaFlightLocalPoint(jet,eye.x,eye.y,eye.z));
     const cold={...jet};expect(toggle(jet,false)).toBe(false);step(jet,controls(1,1,true,false),.22,false);expect(jet).toEqual(cold);
     for(let i=0;i<30;i++)step(jet,controls(0,0,true,false),1/60);
+    expect(jet.throttle).toBe(0);expect(jet.tow).toBeGreaterThan(0);expect(jet.z).toBeGreaterThan(cold.z);
+    for(let i=0;i<1900&&jet.throttle<=.22;i++)step(jet,controls(0,0,true,false),1/60);
     expect(jet.throttle).toBeGreaterThan(.22);expect(jet.engineSpool).toBeGreaterThan(0);expect(jet.engineSpool).toBeLessThan(jet.throttle*.4);expect(jet.fanAngle).toBeGreaterThan(0);
     expect(jet.wheelAngle).not.toBe(jet.noseWheelAngle);expect(villaFlightExit(jet)).toBeNull();
     expect(willow).toEqual(createVillaFlight());const moving={...jet};
     for(let i=0;i<180;i++){step(jet,neutral,.1,false);step(willow,controls(0,0,true,false),1/60);}
     expect(jet).toEqual(moving);expect(willow.distance).toBeGreaterThan(6);
-    for(const m of [{heading:0},{airborne:true},{phase:'landing' as const},{speed:.3},{gearExtension:.8},{x:field.privateStand.x,z:field.privateStand.z}])expect(villaFlightExit({...cold,...m})).toBeNull();
+    for(const m of [{heading:1},{airborne:true},{phase:'landing' as const},{speed:.3},{gearExtension:.8},{x:field.privateStand.x,z:field.privateStand.z}])expect(villaFlightExit({...cold,...m})).toBeNull();
   });
   it.each([1/60,.085])('tours, flares, loads three tyres and rolls back to its own stand at dt=%f',dt=>{
     const s=createVillaExecutiveFlight(),watch=observe(s),other=createVillaFlight();toggle(s);
-    let t=0;for(;t<310 && s.phase!=='parked';t+=dt){step(s,neutral,dt);watch.tick(dt);}
+    let t=0;for(;t<570 && s.phase!=='parked';t+=dt){step(s,neutral,dt);watch.tick(dt);}
     const d=watch.read();
     expect([...watch.phases],JSON.stringify(s)).toEqual(['parked','taxi','roll','takeoff','scenic','return','approach','landing','parking']);
-    expect(s.phase,JSON.stringify({s,d})).toBe('parked');expect([s.flights,s.landings]).toEqual([1,1]);expect(t).toBeLessThan(270);
+    expect(s.phase,JSON.stringify({s,d})).toBe('parked');expect([s.flights,s.landings]).toEqual([1,1]);expect(t).toBeLessThan(545);
     expect(d.minX).toBeLessThan(70);expect(d.bank).toBeGreaterThan(.42);expect(d.peak).toBeGreaterThan(78);expect(d.distanceRate).toBeLessThan(VILLA_EXECUTIVE_MAX_SPEED+.01);
     expect(d.maxSpeed).toBeGreaterThan(39);expect(d.exitAway+d.badSupport).toBe(0);expect(d.held,JSON.stringify(d.firstHold)).toBe(0);expect(d.gearRate).toBeLessThan(.49);
     expect([...watch.gear]).toEqual(['down','moving','up']);expect(watch.touch).toHaveLength(1);expect(watch.touch[0].gearExtension).toBe(1);
-    expect(watch.touch[0].z).toBeGreaterThan(field.runway.minZ+8);expect(watch.touch[0].z).toBeLessThan(0);
+    expect(watch.touch[0].z).toBeGreaterThan(field.runway.minZ+8);expect(watch.touch[0].z).toBeLessThan(field.runway.maxZ-8);
     const exit= villaFlightExit(s)!;expect(exit).not.toBeNull();expect(villaPrivateWalkContains(exit.x,exit.z,.24)).toBe(true);expect(villaFlightCanBoard(s,exit)).toBe(true);
     if(process.env.VILLA_AIRPORT_AUDIT)console.info('Skylark auto',{dt,time:t,peak:d.peak,lift:watch.lift[0].speed,touchZ:watch.touch[0].z,standError:flightDistance(s,stand),gearError:d.gearError,held:d.held,firstHold:d.firstHold});
     expect(other).toEqual(createVillaFlight());
   });
   it('can hand a legally rolling jet back to guidance on either end of the ground journey',()=>{
-    for(const [x,z,h,inbound] of [[1060,108,Math.PI/2,0],[rx,-221,0,0],[1100,108,-Math.PI/2,1],[1121.5,60,Math.PI,1],[rx,-221,0,1]]){
+    for(const [x,z,h,inbound] of [[154,150,Math.PI/2,0],[360,260,Math.PI/2,0],[118,101,0,1],[260,214,0,1],[490,260,-Math.PI/2,1]]) {
       // Isolate a handover at poses the private apron really allows; the full
       // manual and full auto journeys below always start cold at the stair.
       expect(taxiFits(x,z,h)).toBe(true);
@@ -95,57 +98,19 @@ describe('Skylark — a second, independently occupied aircraft',()=>{
   });
   it('takes over without changing an axis, coasts through roll inertia and re-engages an airborne return',()=>{
     const s=createVillaExecutiveFlight();toggle(s);
-    for(let i=0;i<3200 && !(s.phase==='scenic'&&s.leg>=2);i++)step(s,neutral,1/30);
+    for(let i=0;i<6200 && !(s.phase==='scenic'&&s.leg>=2);i++)step(s,neutral,1/30);
     expect(s.phase).toBe('scenic');const save=()=>[s.x,s.y,s.z,s.heading,s.pitch,s.bank,s.speed,s.verticalSpeed,s.throttle,s.engineSpool,s.gearExtension];
     const pose=save();toggle(s);expect(save()).toEqual(pose);
     const dt=1/60,bank0=s.bank;step(s,controls(1,1,true,false),dt);expect(Math.abs(s.bank-bank0)).toBeLessThan(.024);
     for(let i=0;i<230;i++)step(s,controls(1,1,true,false),dt);
     expect(s.bank).toBeGreaterThan(.54);expect(s.speed).toBeGreaterThan(47);expect(villaFlightExit(s)).toBeNull();
     const hand=save();expect(toggle(s)).toBe(true);expect(save()).toEqual(hand);expect(s.phase).toBe('return');
-    for(let i=0;i<4500 && s.phase!=='parked';i++)step(s,neutral,.05);
+    for(let i=0;i<10900 && s.phase!=='parked';i++)step(s,neutral,.05);
     expect(villaFlightTelemetry(s),JSON.stringify(s)).toMatchObject({aircraft:'skylark',flights:1,landings:1,canExit:true});
   });
   it('leaves, turns, hand-flies an approach and brakes at its own door using ordinary digital controls only',()=>{
-    const s=createVillaExecutiveFlight(),dt=1/30,watch=observe(s);
-    const hand=(pitch:number,bank:number,wanted:number,brake=false)=>{
-      const d=wanted-s.throttle;step(s,controls(axis(pitch),axis(bank),d>.007,d<-.007,brake),dt);watch.tick(dt);
-      if(s.autopilot)throw Error('pilot did not fly this segment');
-    };
-    function taxi(x:number,z:number,speed=3){
-      for(let i=0;i<3600;i++){
-        const d=flightDistance(s,{x,z}),err=flightAngle(flightBearing(s,{x,z})-s.heading);
-        if(d<.27 && s.speed<.14)return;
-        const turning=Math.abs(err)>.39;
-        hand(0,d<.27?0:clip(err*4),turning?0:Math.min(speed,d*1.18)/VILLA_EXECUTIVE_MAX_SPEED,turning||d<.27);
-      }
-      throw Error(`manual taxi missed (${x},${z}): ${JSON.stringify(s)}`);
-    }
-    // No tour checkpoints or writes to any pose/velocity. Out along the straight
-    // lead-in lane, up the parallel taxiway, through the connector and onto the
-    // runway centre line, then a northbound roll and the lift.
-    taxi(1115.5,108);taxi(1121.5,102);taxi(1121.5,41);taxi(1127.5,35);taxi(1165.5,35);taxi(1171.5,29);
-    for(let i=0;i<600 && Math.abs(s.heading)>.028;i++)hand(0,clip(-s.heading*3.2),0,true);
-    for(let i=0;i<1250 && s.y<61;i++)hand(1,clip(-s.heading*.010),.96);
-    expect(s.airborne,JSON.stringify(s)).toBe(true);expect(s.y).toBeGreaterThan(60);
-    for(const [x,z] of [[800,-203],[711,-453],[860,-590],[1004,-621],[rx,-501]]) {
-      let hit=false;for(let i=0;i<2000;i++){
-        if(flightDistance(s,{x,z})<52){hit=true;break;}
-        const turn=flightAngle(flightBearing(s,{x,z})-s.heading);hand(axis(71-s.y,1.5),axis(turn,.045),.52);
-      }expect(hit,`missed manual turn ${x},${z}: ${JSON.stringify(s)}`).toBe(true);
-    }
-    for(let i=0;i<2000 && s.airborne;i++){
-      const aim=flightAngle(flightBearing(s,{x:rx,z:s.z+46})-s.heading),height=(-148-s.z)*.127;
-      hand(axis(height-s.y,.55),axis(aim,.016),.20);
-    }
-    expect(s.airborne,JSON.stringify(s)).toBe(false);expect(s.landings).toBe(1);expect(villaFlightAligned(s)).toBe(true);
-    // Home again: back along the runway, west through the connector, down the
-    // taxiway and west along the lane to the stand.
-    taxi(1171.5,29,8);taxi(1165.5,35);taxi(1127.5,35);taxi(1121.5,41);taxi(1121.5,102);taxi(1115.5,108);taxi(stand.x,stand.z);
-    // The stand is a dead end for a nose-east aeroplane, so the pilot swings the
-    // nose round on the stand's own pavement, the same turn the automatic
-    // pilot makes on the main gear.
-    for(let i=0;i<900 && Math.abs(flightAngle(Math.PI/2-s.heading))>.04;i++)hand(0,axis(flightAngle(Math.PI/2-s.heading),.02),0,true);
-    for(let i=0;i<40;i++)hand(0,0,0,true);
+    const s=createVillaExecutiveFlight(),watch=observe(s);
+    flyPrivateCircuit(s,watch.tick);
     expect(s.phase,JSON.stringify(s)).toBe('parked');expect(villaFlightCanBoard(s,villaFlightExit(s)!)).toBe(true);
     const d=watch.read();expect(d.exitAway+d.badSupport).toBe(0);expect(d.bank).toBeGreaterThan(.48);expect(d.maxSpeed).toBeGreaterThan(42);
     if(process.env.VILLA_AIRPORT_AUDIT)console.info('Skylark digital controls',{time:d.time,peak:d.peak,bank:d.bank,maxSpeed:d.maxSpeed,lift:watch.lift[0].speed,touchZ:watch.touch[0].z,gearError:d.gearError,standError:flightDistance(s,stand),headingError:Math.abs(flightAngle(s.heading-stand.heading)),distance:s.distance});

@@ -3,20 +3,8 @@ import { ovalLoop, type P3 } from './villaVehicleSections.js';
 import { grandJetSkinX } from './villaGrandJetModelDatums.js';
 import { J, mix, type GrandJetRig, type JetStock } from './villaGrandJetModelStock.js';
 
-/** Semi-span, wing waterline, leading and trailing stations, camber scale.
- * The leading edge holds a 36 degree sweep from the root to the last panel
- * and the tip is RAKED: no winglet, the outboard panel simply continues the
- * sweep and narrows to a blunt raked edge. */
-export const GRAND_JET_WING = [
-  [0.94, 1.14, -0.60, 6.60, .38], [2.90, 1.19, 0.811, 7.330, .355], [5.00, 1.27, 2.336, 8.049, .315],
-  [7.30, 1.36, 4.007, 8.837, .265], [9.60, 1.45, 5.678, 9.625, .215], [11.70, 1.53, 7.203, 10.344, .165],
-  [13.40, 1.60, 8.439, 10.927, .120], [14.50, 1.66, 9.239, 11.301, .082], [15.18, 1.72, 9.950, 11.600, .058],
-] as const;
-/** Horizontal stabiliser of the T tail: root at the fin head, 4.85 m semi span. */
-export const GRAND_JET_TAIL = [
-  [0.12, 7.655, 12.55, 15.05, .19], [1.30, 7.655, 12.94, 15.07, .16],
-  [2.70, 7.655, 13.39, 15.08, .125], [4.00, 7.655, 13.78, 15.09, .09], [4.85, 7.655, 14.07, 15.10, .058],
-] as const;
+import { GRAND_JET_WING, GRAND_JET_TAIL } from './villaG700Wings.js';
+export { GRAND_JET_WING, GRAND_JET_TAIL };
 type Station = readonly [number, number, number, number, number];
 const foil = [[0, 0, 0], [.014, .40, -.18], [.065, .78, -.29], [.20, 1, -.39], [.38, .90, -.36],
   [.67, .55, -.23], [.75, .40, -.17], [.92, .16, -.09], [1, .035, -.035]];
@@ -57,7 +45,7 @@ export function grandJetFlyingSurfaces(fixed: JetStock, rig: GrandJetRig) {
     panel(fixed, GRAND_JET_WING.slice(7, 9), 0, 1, J.spruce);
     panel(fixed, GRAND_JET_WING.slice(8), 0, 1, J.green);
     const lamp = new THREE.SphereGeometry(1, 10, 7); lamp.scale(.036, .056, .128);
-    fixed.put(lamp, side < 0 ? 0xc96956 : 0x6ca596, [side * 15.14, 1.735, 11.72]);
+    fixed.put(lamp, side < 0 ? 0xc96956 : 0x6ca596, [side * 15.40, 2.26, 11.81]);
     // Flap jack fairings are slender canoe sections below the hinges, not props.
     for (const s of [GRAND_JET_WING[2], GRAND_JET_WING[3]]) {
       const z = mix(s[2], s[3], .715), x = side * s[0], y = s[1] - s[4] * .21;
@@ -77,10 +65,10 @@ export function grandJetFlyingSurfaces(fixed: JetStock, rig: GrandJetRig) {
   }
   // Vertical airfoil with its own swept hinge axis. Leading dorsal fillet ends
   // at the pressure cone; the T-plane sits ON the fin, not above a floating gap.
-  const fin = [[2.90, 9.40, 13.00, 14.42, .27], [4.20, 10.50, 13.32, 14.50, .225],
-    [5.50, 11.58, 13.65, 14.56, .170], [6.60, 12.48, 13.92, 14.60, .122],
-    [7.30, 13.14, 14.12, 14.63, .086], [7.50, 13.44, 14.25, 14.66, .055],
-    [7.62, 13.72, 14.38, 14.68, .026]];
+  const fin = [[2.90, 10.935, 14.535, 15.955, .27], [4.20, 12.035, 14.855, 16.035, .225],
+    [5.50, 13.115, 15.185, 16.095, .170], [6.60, 14.015, 15.455, 16.135, .122],
+    [7.30, 14.675, 15.655, 16.165, .086], [7.50, 14.975, 15.785, 16.195, .055],
+    [7.54, 15.255, 15.915, 16.215, .026]];
   const slice = ([y, lead, hinge, end, thick]: number[], aft = false): P3[] => {
     const l = aft ? hinge + .012 : lead, r = aft ? end : hinge;
     return [[0, 0], [.048, .57], [.24, 1], [.65, .60], [1, .15], [1, -.15], [.65, -.60], [.24, -1], [.048, -.57]].map(([u, h]) => [(aft ? thick * .45 : thick) * h, y, mix(l, r, u)]);
@@ -98,8 +86,8 @@ export function grandJetPowerplants(fixed: JetStock, rig: GrandJetRig) {
   const fans: THREE.Bone[] = [];
   for (const side of [-1, 1]) {
     const firstVertex = fixed.positions.length / 3, firstTriangle = fixed.indices.length / 3;
-    const x = 2.62 * side, y = 2.48, front = 7.30, aft = 12.62;
-    const ring = (z: number, w: number, h = w, drift = 0): P3[] => ovalLoop(w, h, 32).map(([u, v]) => [x + u, y + v + drift, z]);
+    const x = 2.62 * side, y = 2.48, setback = 1.535, front = 7.30, aft = 12.62;
+    const ring = (z: number, w: number, h = w, drift = 0): P3[] => ovalLoop(w, h, 32).map(([u, v]) => [x + u, y + v + drift, z + setback]);
     // Annular lipped intake, real throat and a separate hot-section exhaust.
     const nacelle = [ring(front, .700), ring(7.58, .775), ring(8.00, .812), ring(8.70, .820), ring(9.50, .790),
       ring(10.30, .690), ring(11.05, .565), ring(11.70, .445), ring(12.25, .355), ring(aft, .310)];
@@ -113,10 +101,10 @@ export function grandJetPowerplants(fixed: JetStock, rig: GrandJetRig) {
     fixed.loft([ring(12.57, .118, .116, .018), ring(12.74, .088, .083, .018), ring(12.92, .020, .020, .018)], J.steel, [0, 0, 1]);
     // The pylon is a finite, faired cantilever running into the nacelle's side.
     const pylon = [[1.05, 9.55, 11.10, .24], [1.46, 9.30, 10.85, .22], [1.84, 9.02, 10.62, .18]];
-    fixed.loft(pylon.map(([px, zl, zr, h]) => loftAirfoil(side, [px, 2.46 + (px - 1.5) * .05, zl, zr, h], 0, 1)), J.spruce, [side, 0, 0]);
+    fixed.loft(pylon.map(([px, zl, zr, h]) => loftAirfoil(side, [px, 2.46 + (px - 1.5) * .05, zl + setback, zr + setback, h], 0, 1)), J.spruce, [side, 0, 0]);
     fixed.mark(`${side < 0 ? 'port' : 'starboard'}-nacelle`, firstVertex, firstTriangle);
-    const fan = rig.hinge(`${side < 0 ? 'port' : 'starboard'}-fan`, [x, y, 7.70]); fans.push(fan);
-    const b = rig.stock(fan), nz = 7.72, tau = Math.PI * 2;
+    const fan = rig.hinge(`${side < 0 ? 'port' : 'starboard'}-fan`, [x, y, 7.70 + setback]); fans.push(fan);
+    const b = rig.stock(fan), nz = 7.72 + setback, tau = Math.PI * 2;
     for (let i = 0; i < 22; i++) {
       const base = i * tau / 22;
       const profiles = [[.095, 0, .250, -.032], [.22, .02, .244, -.040], [.35, .090, .208, -.026], [.462, .212, .170, .001]];
@@ -125,7 +113,7 @@ export function grandJetPowerplants(fixed: JetStock, rig: GrandJetRig) {
       b.loft(rings, i % 3 ? J.graphite : J.steel, [Math.cos(base), Math.sin(base), 0]);
     }
     b.loft([ring(7.556, .026), ring(7.584, .072), ring(7.640, .110), ring(7.756, .129)], J.steel, [0, 0, 1]);
-    b.rod([x + .019, y, 7.562], [x + .060, y + .028, 7.600], .009, J.copper, .005, 6);
+    b.rod([x + .019, y, 7.562 + setback], [x + .060, y + .028, 7.600 + setback], .009, J.copper, .005, 6);
   }
   return fans;
 }

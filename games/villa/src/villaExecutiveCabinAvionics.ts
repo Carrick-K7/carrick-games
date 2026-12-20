@@ -15,7 +15,7 @@ const finite = (n:number) => Number.isFinite(n)?n:0;
 const clamp = (v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 // One metric scale on both axes: moving 100 m east must not plot longer than
 // 100 m north. The scenic and return tracks fit this fixed north-up survey.
-const plot = (x:number,z:number):P2 => [clamp((x-520)*.000136,-.171,.171),clamp(.010+(-230-z)*.000136,-.040,.063)];
+const plot = (x:number,z:number):P2 => [clamp((x-1500)*.00009,-.171,.171),clamp(.010+(370-z)*.000084,-.040,.063)];
 /** Physical face, +X is the pilot's RIGHT. Height/rake shared by bezel, face,
  * legend and actual glyphs, never a screen-space projection or depth override. */
 export const executiveDisplayPoint = (screen:number,u:number,v:number,layer=0):P3 =>
@@ -133,12 +133,12 @@ function fixedFaces() {
       // Geographic chart (north up). Terrain/airport symbols stay on the real
       // survey grid; the little aircraft moves and turns on that same projection.
       const trace=(points:P2[],w:number,col:number)=>{for(let k=1;k<points.length;k++)stroke2(b,i,plot(...points[k-1]),plot(...points[k]),w,col,.0020);};
-      const rw=VILLA_AIRFIELD.runway,rx=(rw.minX+rw.maxX)/2;
+      const rw=VILLA_AIRFIELD.runway,rz=(rw.minZ+rw.maxZ)/2;
       const route=(points:readonly {x:number;z:number}[])=>points.map(({x,z}):P2=>[x,z]);
-      const outbound:P2[]=[[rx,rw.minZ],...route(VILLA_FLIGHT_SCENIC)],inbound:P2[]=[outbound[outbound.length-1],...route(VILLA_FLIGHT_RETURN),[rx,rw.minZ]];
+      const outbound:P2[]=[[rw.maxX,rz],...route(VILLA_FLIGHT_SCENIC)],inbound:P2[]=[outbound[outbound.length-1],...route(VILLA_FLIGHT_RETURN),[rw.maxX,rz]];
       trace(outbound,.0024,ink.cyan);trace(inbound,.0016,ink.minor);
       for(const [x,z] of outbound.slice(1)){const [u,v]=plot(x,z);b.face([[u+.0027,v],[u,v+.0027],[u-.0027,v],[u,v-.0027]].map(([a,d])=>executiveDisplayPoint(i,a,d,.0022)),ink.white,[0,0,1]);}
-      trace([[rx,rw.minZ],[rx,rw.maxZ]],.0046,ink.white);
+      trace([[rw.minX,rz],[rw.maxX,rz]],.0046,ink.white);
       const t=VILLA_AIRFIELD.terminal,pt=plot(t.x,t.z);rect(b,i,pt[0]-.0037,pt[1]-.0020,pt[0]+.0037,pt[1]+.0020,ink.bug,.0024);
       const villa=plot(0,0); rect(b,i,villa[0]-.0037,villa[1]-.0025,villa[0]+.0037,villa[1]+.0025,ink.cyan,.0024);
       legend(b,i,'NAV',-.147,.091,.017,ink.cyan);legend(b,i,'N',.166,.057,.011,ink.white);

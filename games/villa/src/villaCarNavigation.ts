@@ -18,7 +18,7 @@ export interface VillaCarNavigationActions {
 }
 
 const labels = {
-  estate: ['Estate drive', '庄园兜风'], airport: ['Airport terminal', '机场航站楼'], garage: ['Return to garage', '返回车库'],
+  estate: ['Estate drive', '庄园兜风'], airport: ['Private apron', '私人停机坪'], garage: ['Return to garage', '返回车库'],
 } as const;
 
 export function villaCarNavigationLabel(destination: VillaCarNavigationDestination, zh: boolean): string {

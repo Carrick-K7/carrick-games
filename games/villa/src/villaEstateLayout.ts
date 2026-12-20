@@ -193,7 +193,8 @@ export const VILLA_ESTATE_FENCE_SEGMENTS = [
   // wall is the boundary between its north and south walls, so no rail ever
   // crosses the shell or stands inside the shell.
   { from: { x: fenceEast, z: fenceNorth }, to: { x: fenceEast, z: VILLA_GARAGE_EXTENT.minZ - .2 } },
-  { from: { x: fenceEast, z: VILLA_GARAGE_EXTENT.maxZ + .3 }, to: { x: fenceEast, z: fenceSouth } },
+  { from: { x: fenceEast, z: VILLA_GARAGE_EXTENT.maxZ + .3 }, to: { x: fenceEast, z: 8 } },
+  { from: { x: fenceEast, z: 18 }, to: { x: fenceEast, z: fenceSouth } },
   { from: { x: fenceWest, z: fenceNorth }, to: { x: fenceEast, z: fenceNorth } },
   // Terminate both the visible timber and its broad-phase chunks against the
   // masonry returns. There is no old invisible rail across the driving lane.
@@ -206,7 +207,7 @@ export const VILLA_ESTATE_FENCE_SEGMENTS = [
  *  badminton hall. */
 export const VILLA_ESTATE_HEDGE_X = VILLA_ESTATE_BOUNDS.maxX - 1.15;
 export const VILLA_ESTATE_HEDGE_SITES = [
-  ...[3.6, 5.6, 7.6, 9.6, 11.6, 13.6, 15.6, 17.6, 19.6].map(z => ({ x: VILLA_ESTATE_HEDGE_X, z })),
+  ...[3.6, 5.6].map(z => ({ x: VILLA_ESTATE_HEDGE_X, z })),
   ...[-28.4, -30.4, -32.4, -34.4].map(z => ({ x: VILLA_ESTATE_HEDGE_X, z })),
 ] as const;
 export const VILLA_POND_BOUNDS = { minX: -20, maxX: -6, minZ: 67, maxZ: 88 } as const;
@@ -277,7 +278,7 @@ export function villaVehicleLandFits(pose:XZ & {yaw:number}, footprint:readonly 
   const b=VILLA_ESTATE_BOUNDS;
   if(bounds.minX>=b.minX && bounds.maxX<=b.maxX && bounds.minZ>=b.minZ && bounds.maxZ<=b.maxZ)return true;
   if(villaPrivateApronFootprintFits(footprint))return true;
-  const seam=bounds.minZ<b.maxZ && bounds.maxZ>b.maxZ && Math.abs(pose.x-VILLA_SOUTH_GATE.x)<VILLA_SOUTH_GATE.clearHalf+halfLength;
+  const seam=bounds.minX<b.maxX && bounds.maxX>b.maxX && Math.abs(pose.z-13)<VILLA_SOUTH_GATE.clearHalf+halfLength;
   if(!seam && !villaAirportApproachContains(pose.x,pose.z))return false;
   // One inscribed disc suffices on the open road. The 20 cm also encloses
   // the pickup's tilted roof even at the maximum designed grade.

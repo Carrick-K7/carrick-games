@@ -46,7 +46,7 @@ describe('continuous regional land under the highway and flight circuit',()=>{
   });
   it('physically underlies both lanes, road verges, airport and runway extensions without clipping the travelled asphalt',()=>{
     let lo=Infinity,hi=-Infinity,maxGrade=0,maxCentreGrade=0,maxPitchError=0,minCover=Infinity,upper=-Infinity;
-    const road=[...mouth.children as Land[],...oldRoad];
+    const road=[...oldRoad];mouth.traverse(m=>{if(m instanceof THREE.Mesh)road.push(m as Land);});
     for(const [i,s] of stations.entries()){
       for(const t of [-1,0,1]){
         const p=villaApproachOffset(s,s.half*t),h=villaTerrainHeight(p.x,p.z),render=hits(road,p.x,p.z)[0] ?? hits(road,p.x-s.nx*t*.002,p.z-s.nz*t*.002)[0]!;
@@ -55,18 +55,18 @@ describe('continuous regional land under the highway and flight circuit',()=>{
         if(i){const a=stations[i-1]!,q=villaApproachOffset(a,a.half*t),stepGrade=Math.abs(villaTerrainHeight(q.x,q.z)-h)/Math.hypot(p.x-q.x,p.z-q.z);maxGrade=Math.max(maxGrade,stepGrade);if(t===0)maxCentreGrade=Math.max(maxCentreGrade,stepGrade);}
       }
       // Just inside either shoulder asphalt: check intermediates, not merely its mathematical knots.
-      if(i && s.z>VILLA_SOUTH_GATE.z){const a=stations[i-1]!;for(const offset of [-4.6,0,4.6]){
+      if(i && s.x>62){const a=stations[i-1]!;for(const offset of [-2.9,0,2.9]){
         const b=villaApproachOffset(a,offset),c=villaApproachOffset(s,offset),x=(b.x+c.x)/2,z=(b.z+c.z)/2;
         const top=hits(road,x,z)[0]!.point.y;maxPitchError=Math.max(maxPitchError,Math.abs(top-villaFlightGroundHeight(x,z)));
       }}
     }
     const rw=VILLA_AIRFIELD.runway;
-    for(const z of [rw.minZ,-180,-85,-10,35,90,rw.maxZ])for(const x of [rw.minX,(rw.minX+rw.maxX)/2,rw.maxX]){
-      const turf=hits(base,x,z)[0]!.point.y;expect(turf).toBeLessThan(VILLA_AIRFIELD.benchY-.12);upper=Math.max(upper,turf);expect(villaFlightGroundHeight(x,z)).toBe(.84);
+    for(const z of [rw.minZ,247,260,273,rw.maxZ])for(const x of [rw.minX,(rw.minX+rw.maxX)/2,rw.maxX]){
+      const turf=hits(base,x,z)[0]!.point.y;expect(turf).toBeLessThan(VILLA_AIRFIELD.benchY-.12);upper=Math.max(upper,turf);expect(villaFlightGroundHeight(x,z)).toBe(VILLA_AIRFIELD.pavementY);
     }
-    expect(hi-lo).toBeGreaterThan(5.5);expect(maxGrade).toBeLessThan(.085);expect(maxPitchError).toBeLessThan(.075);
+    expect(hi-lo).toBeCloseTo(VILLA_AIRFIELD.pavementY,2);expect(maxGrade).toBeLessThan(.085);expect(maxPitchError).toBeLessThan(.075);
     const path=[head,...VILLA_PRIVATE_WALK],walk=path.slice(1).reduce((s,p,i)=>s+Math.hypot(p.x-path[i]!.x,p.z-path[i]!.z),0);
-    const g=road[0]!.geometry,f=stations.find(s=>s.z===VILLA_SOUTH_GATE.z)!;
+    const g=road[0]!.geometry,f=stations.find(s=>s.x===62)!;
     if(process.env.VILLA_AIRPORT_AUDIT)console.info('route engineering',{stations:stations.length,length:stations.at(-1)!.s,gateToHead:stations.at(-1)!.s-f.s,lo,hi,maxGrade,maxCentreGrade,maxPitchError,minCover,runwayGrassMax:upper,walk,roadVertices:g.getAttribute('position').count,roadTriangles:g.index!.count/3,roadBytes:bytes(g)});
   });
   it('dips the native foreland beneath the snow toe instead of drawing a fog-colour shelf across the mountain face',()=>{

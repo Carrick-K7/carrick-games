@@ -15,10 +15,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /** Local airport chart. The survey is scaled from the runway's own extents so
  * the whole strip stays on the glass however long the pavement is. */
 const chart = (x: number, z: number): P2 => {
-  const rw = VILLA_AIRFIELD.runway;
-  const u = clamp((x - rw.minX) / Math.max(1, rw.maxX - rw.minX) * .25 - .125, -.125, .125);
-  const v = clamp((z - rw.minZ) / Math.max(1, rw.maxZ - rw.minZ) * .105 - .0525, -.0525, .0525);
-  return [u, v];
+  return [clamp((x-1500)*.000073,-.125,.125),clamp((290-z)*.000073,-.0525,.0525)];
 };
 /** Physical face, +X is the pilot's RIGHT. Height/rake shared by bezel, face,
  * legend and actual glyphs, never a screen-space projection or depth override. */
@@ -67,19 +64,16 @@ function deckFurniture(shop: CabinShop) {
     }
     if (i === 1 || i === 2) for (const sg of [-1, 1]) satin.tube([[sg * .142, py - .156, pz + .010], [sg * .142, py - .156, pz + .041]], .012, C.slate, 12);
   }
-  // Sculpted (not closed-wheel) yokes. The highest grip and the hood are tested
-  // against actual front-facing numeral vertices, not a nominal dashboard box.
-  for (const sg of [-1, 1]) {
-    const x = sg * Math.abs(jet.eye.x), y = .821, z = pz + .273;
-    satin.tube([[x, .697, pz - .038], [x, .733, pz + .085], [x, y, z - .038]], .025, C.slate, 10);
-    b.loft([[-.051, 0], [-.029, 1], [.009, 1], [.029, .92]].map(([d, k0]) => { const k = k0 || .72;
-      return roundedLoop(.149 * k, .070 * k, .018, 3).map(([u, v]): P3 => [x + u, y + v, z + d]); }), C.ink, [0, 0, 1]);
-    for (const side of [-1, 1]) {
-      const grip = (u: number, v: number, d: number): P3 => [x + side * u, y + v, z + d];
-      satin.tube([grip(.052, -.009, 0), grip(.094, -.039, .006), grip(.126, -.036, .014), grip(.143, -.017, .018)], .014, C.silver);
-      b.tube([grip(.130, -.030, .014), grip(.145, -.012, .016), grip(.151, .042, .021), grip(.150, .076, .016), grip(.140, .094, .010)], .0185, C.seal, 9);
-      satin.tube([grip(.144, .078, .026), grip(.144, .078, .035)], .009, C.silver, 8);
-    }
+  // Symmetry side consoles and dual active sticks, clear of the displays.
+  for(const sg of [-1,1]){
+    const x=sg*Math.abs(jet.eye.x), stick=sg*.804;
+    trimPlate(b,stick,.555,pz+.51,.168,.19,.57,.05,C.basalt);
+    satin.box(stick,.657,pz+.35,.122,.011,.148,C.ink);
+    b.part('sidestick-'+sg,()=>{
+      b.tube([[stick,.637,pz+.52],[stick,.74,pz+.52],[stick-sg*.036,.843,pz+.555]],.025,C.seal,12);
+      b.box(stick-sg*.036,.852,pz+.55,.053,.048,.071,C.ink);
+      b.box(stick-sg*.036,.881,pz+.57,.024,.01,.024,0xc96545);
+    });
     for (const side of [-1, 1]) {
       const px = x + side * .107;
       satin.tube([[px, .059, pz + .062], [px, .198, pz - .032]], .014, C.slate);
@@ -89,15 +83,15 @@ function deckFurniture(shop: CabinShop) {
   }
   // Pedestal under the panel: the levers, guards and latches lie BELOW the
   // four screens. The access corridor between seat backs remains entirely open.
-  const stations = [[-13.10, .62, .175], [-12.95, .66, .180], [-12.74, .575, .154], [-12.52, .52, .149], [-12.33, .47, .136], [-12.24, .40, .114]];
+  const stations = [[-14.635, .62, .175], [-14.485, .66, .180], [-14.275, .575, .154], [-14.055, .52, .149], [-13.865, .47, .136], [-13.775, .40, .114]];
   b.loft(stations.map(([z, h, w]): P3[] => [[-w * .78, .035, z], [-w, h - .047, z], [-w * .94, h - .007, z], [-w * .80, h, z],
     [w * .80, h, z], [w * .94, h - .007, z], [w, h - .047, z], [w * .78, .035, z]]), C.basalt, [0, 0, 1]);
   for (const sg of [-1, 1]) {
     const x = sg * .044;
-    b.tube([[x, .534, -12.53], [x, .572, -12.59], [x, .585, -12.65]], .014, C.ink);
-    satin.tube([[x, .561, -12.56], [x, .641, -12.59], [x, .667, -12.61]], .009, C.silver, 8);
-    trimPlate(b, x, .667, -12.615, .064, .040, .066, .013, C.seal);
-    satin.tube([[sg * .103, .53, -12.53], [sg * .106, .568, -12.607], [sg * .112, .582, -12.67]], .006, C.silver);
+    b.tube([[x, .534, -14.065], [x, .572, -14.125], [x, .585, -14.185]], .014, C.ink);
+    satin.tube([[x, .561, -14.095], [x, .641, -14.125], [x, .667, -14.145]], .009, C.silver, 8);
+    trimPlate(b, x, .667, -14.15, .064, .040, .066, .013, C.seal);
+    satin.tube([[sg * .103, .53, -14.065], [sg * .106, .568, -14.142], [sg * .112, .582, -14.205]], .006, C.silver);
   }
 }
 
@@ -153,7 +147,7 @@ function fixedFaces() {
       // Geographic chart (north up) scaled from the runway's own extents.
       const trace = (points: P2[], w: number, col: number) => { for (let k = 1; k < points.length; k++) stroke2(b, i, points[k - 1], points[k], w, col, .0020); };
       const rw = VILLA_AIRFIELD.runway;
-      const a = chart(rw.minX, rw.minZ), c = chart(rw.maxX, rw.maxZ);
+      const z=(rw.minZ+rw.maxZ)/2, a=chart(rw.minX,z), c=chart(rw.maxX,z);
       trace([a, c], .0034, ink.white);
       const t = VILLA_AIRFIELD.terminal, pt = chart(t.x, t.z);
       rect(b, i, pt[0] - .0040, pt[1] - .0022, pt[0] + .0040, pt[1] + .0022, ink.bug, .0024);
@@ -283,9 +277,9 @@ export function fitGrandJetAvionics(shop: CabinShop, root: THREE.Group) {
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); material.name = 'installed displays · bonded phosphor glass';
   const print = fixedFaces().build(material, 'grandjet-avionics-print'), nums = numberInk(material), attitude = director(material);
   root.add(print, attitude.mesh, nums.mesh);
-  return (s: GrandJetCabinFlightState, night: number) => {
+  return (s: GrandJetCabinFlightState, night: number, brightness = 1) => {
     const v = grandJetCabinReadings(s); nums.update(v.knots, v.aglFeet, v.heading); attitude.update(v.pitch, v.bank, s);
     // A dimmed instrument retains ratios and actual numeral shapes at night.
-    material.color.setScalar(1 - night * .42);
+    material.color.setScalar((1 - night * .42) * brightness);
   };
 }

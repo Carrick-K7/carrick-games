@@ -55,7 +55,7 @@ describe('the two dry, open flowering pastures',()=>{
       for(let i=0;i<stand.count;i++){stand.getMatrixAt(i,matrix);p.setFromMatrixPosition(matrix);const {x,y,z}=p,bed=soil(x,z);expect(bed,`soil at ${x},${z}`).toBeDefined();
         const delta=bed.point.y-y;shallow=Math.min(shallow,delta);deep=Math.max(deep,delta);habitats.add(bed.object.name);high=Math.max(high,bed.point.y);low=Math.min(low,bed.point.y);
         const extent=radius*matrix.getMaxScaleOnAxis();bank=Math.min(bank,villaBrookBankClearance(x,z)-extent);feet++;
-        const b=VILLA_ESTATE_BOUNDS;expect(Math.hypot(Math.max(0,b.minX-x,x-b.maxX),Math.max(0,b.minZ-z,z-b.maxZ))-extent).toBeGreaterThan(25);expect(x+extent).toBeLessThan(VILLA_AIRFIELD.runway.minX-550);expect(z-extent).toBeGreaterThan(VILLA_ALPINE_EXTENT.maxZ+60);
+        const b=VILLA_ESTATE_BOUNDS;expect(Math.hypot(Math.max(0,b.minX-x,x-b.maxX),Math.max(0,b.minZ-z,z-b.maxZ))-extent).toBeGreaterThan(25);expect(x+extent).toBeLessThan(VILLA_AIRFIELD.runway.minX-75);expect(z-extent).toBeGreaterThan(VILLA_ALPINE_EXTENT.maxZ+60);
         expect(villaAirportApproachEdgeDistance(x,z,36)).toBeGreaterThan(25+extent);
         // Check actual collar VERTICES too: an angled receiving triangle can
         // be lower on one side of an individual stem than under its origin.
@@ -124,7 +124,7 @@ describe('the two dry, open flowering pastures',()=>{
     // The gardens leg of the tour is read from the route itself, so the bound
     // follows the route instead of pinning the retired leg index and x.
     const gardens=VILLA_FLIGHT_SCENIC.findIndex(p=>p.en==='Villa gardens');
-    for(let i=0;i<5000&&!(s.phase==='scenic'&&s.leg===gardens&&s.x<VILLA_FLIGHT_SCENIC[gardens].x+19);i++)advanceVillaFlight(s,neutral,.05);
+    for(let i=0;i<12000&&!(s.phase==='scenic'&&s.leg===gardens&&s.x<VILLA_FLIGHT_SCENIC[gardens].x+19);i++)advanceVillaFlight(s,neutral,.05);
     expect(s.airborne&&s.phase==='scenic'&&s.leg===gardens).toBe(true);plane.update(s);plane.root.updateMatrixWorld(true);
     const seat=villaFlightView(s),aim=new THREE.Vector3(137,7,-127).sub(new THREE.Vector3(seat.x,seat.y,seat.z)).applyQuaternion(plane.root.quaternion.clone().invert()).normalize();
     const lookYaw=Math.atan2(-aim.x,-aim.z),lookPitch=Math.asin(aim.y)-VILLA_FLIGHT_EYE.gaze,eye=villaFlightView(s,lookYaw,lookPitch);

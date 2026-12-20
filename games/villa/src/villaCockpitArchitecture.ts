@@ -135,9 +135,9 @@ function estateChart(b:VillaModelBuilder,glass:THREE.MeshBasicMaterial,
   view=region;
   poly(roundedLoop(w,h,.009),0xbcc9b2,0);
   box(bounds,0xa0b792,1);box(VILLA_ESTATE_BUILDINGS[0]!,0x897c6e,2);
-  const {terminal,runway}=VILLA_AIRFIELD;
-  box(runway,0x8b8e79,2);box({minX:terminal.x-terminal.width/2,maxX:terminal.x+terminal.width/2,minZ:terminal.z-terminal.depth/2,maxZ:terminal.z+terminal.depth/2},0x897c6e,2);
-  poly(VILLA_AIRPORT_ASPHALT_OUTLINE.filter((_,i)=>i%6===0).map(p=>project(p.x,p.z)),0xfaefc8,4);
+  const {terminal,privateApron}=VILLA_AIRFIELD;
+  box(privateApron,0x8b8e79,2);box({minX:terminal.x-terminal.width/2,maxX:terminal.x+terminal.width/2,minZ:terminal.z-terminal.depth/2,maxZ:terminal.z+terminal.depth/2},0x897c6e,2);
+  poly(VILLA_AIRPORT_ASPHALT_OUTLINE.filter((_,i)=>i%3===0||i>=32).map(p=>project(p.x,p.z)),0xfaefc8,4);
   view=home;
   const g=new THREE.BufferGeometry(),p=new THREE.Float32BufferAttribute(pos,3);
   g.setAttribute('position',p);g.computeVertexNormals();g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setDrawRange(0,homeCount);

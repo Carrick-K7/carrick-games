@@ -139,7 +139,7 @@ export function grandJetPressureStock(fixed: JetStock, glazing: JetStock, leaf: 
           // not only behind the cabin liner. The flight deck has no cabin
           // lining ahead of it, so without this the pilot would look straight
           // through the skin above and beside the windscreen.
-          if (r < 5.3) patch(fixed, cell, -.039, -1, J.lining);
+          if (r <= D.cabin.end + .6) patch(fixed, cell, -.039, -1, J.lining);
         }
       }
     }

@@ -1,3 +1,4 @@
+import { bayLink } from './villaAirportAlignment.js';
 import { villaVehicleParked } from './villaAutopilot.js';
 import { VILLA_AIRPORT_DROPOFF as head, villaAirportApproachContains } from './villaAirportApproachLayout.js';
 import type { VillaDrivingPose, VillaDrivingState } from './villaDriving.js';
@@ -11,7 +12,7 @@ export type VillaRoadDestination = 'estate' | 'airport' | 'garage';
 export type RoadRefusal = 'already-there' | 'off-road' | 'unsafe-heading';
 export interface RoadPlan { legs: RoadLeg[]; fromBay: boolean }
 const flip = (dir:RoadDirection):RoadDirection=>dir===1?-1:1;
-const ESTATE=6.8, DRIVE=4.0, MOUTH=4.2, HIGHWAY=14.5, COURT=3.6;
+const ESTATE=6.8, DRIVE=4.0, MOUTH=4.2, COURT=3.6;
 
 /** One finite itinerary composed of CONTIGUOUS directed pieces. Ring wrapping
  * is done while planning, never by the runtime follower looking for more road. */
@@ -30,7 +31,12 @@ class Trip {
     const {gateFor,drop,accessFor,crossings}=villaRoadTourLayout();
     if(this.dest==='estate') {this.ringArc(s,dir,s,true);return;}
     if(this.dest==='airport') {
-      const turn=gateFor(dir,true);this.ringArc(s,dir,turn.attach);this.add(turn.path,0,turn.path.length,MOUTH);
+      if(dir===1){
+        const across=crossings.find(t=>t.from===dir)!;
+        this.ringArc(s,dir,across.attach);this.add(across.path,0,across.path.length,DRIVE);
+        s=across.join;dir=-1;
+      }
+      const turn=gateFor(true);this.ringArc(s,dir,turn.attach);this.add(turn.path,0,turn.path.length,MOUTH);
       this.motor(0,drop);return;
     }
     const own=accessFor(this.spec.id);
@@ -41,21 +47,21 @@ class Trip {
     this.ringArc(s,dir,own.attach);this.add(own.path,own.path.length,0,DRIVE);
   }
   motor(s:number,to:number) {
-    // Keep gate, bends into the court, turning head and terminal walk at local
-    // speeds. There is room for normal road speed only on the open alignment.
-    const {outboundLength,drop,highway}=villaRoadTourLayout();
-    const near=60, far=outboundLength-85, exitCourt=2*drop-far, approachGate=highway.length-near;
-    for(const [a,b,pace] of [[0,near,MOUTH],[near,far,HIGHWAY],[far,exitCourt,COURT],[exitCourt,approachGate,HIGHWAY],[approachGate,highway.length,MOUTH]]) {
-      if(to>a && s<b)this.add(highway,Math.max(s,a),Math.min(to,b),pace);
-    }
+    const {highway}=villaRoadTourLayout();
+    this.add(highway,s,to,COURT);
   }
   fromMotor(s:number) {
     const {drop,highway,accessFor,gateFor}=villaRoadTourLayout();
     if(this.dest==='airport' && s<drop) {this.motor(s,drop);return;}
     this.motor(s,highway.length);
+    if(this.dest==='garage'){
+      const bay=accessFor(this.spec.id).path.points[0];
+      const path=new RoadPath([bay,...bayLink(bay.x)]);
+      this.add(path,path.length,0,DRIVE);return;
+    }
     // A car pointing away from the requested destination first follows its
     // OWN lane through the public turning head (or through the estate loop).
-    const dir=flip(accessFor(this.spec.id).dir), turn=gateFor(flip(dir),false);
+    const dir=1,turn=gateFor(false);
     this.add(turn.path,0,turn.path.length,MOUTH);this.fromRing(turn.attach,dir);
   }
   /** A nose-in car can depart again. Back through its own aperture to a
@@ -127,6 +133,11 @@ export function planRoadTrip(spec:VillaRoadSpec,state:Readonly<VillaDrivingState
   if(inGarage || parked) {
     if(Math.abs(state.speed)>4.5)return 'unsafe-heading';
     const p=own.path.project(state,0,10), inbound=Math.cos(state.yaw)<0;
+    if(dest==='airport'&&!inbound) {
+      const path=new RoadPath([bay,...bayLink(bay.x)]);
+      t.add(path,path.project(state).s,path.length,DRIVE);t.motor(0,drop);t.finish();
+      return {legs:t.legs,fromBay:true};
+    }
     if(dest==='garage') {t.add(own.path,p.s,0,DRIVE);t.finish(inbound?1:-1);}
     else if(!inbound)t.add(own.path,p.s,own.path.length,DRIVE);
     else {

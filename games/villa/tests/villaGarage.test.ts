@@ -140,7 +140,8 @@ describe('Villa big garage: sixteen bays, one aisle and a marked walkway', () =>
       expect(inside, `fence ${minX},${minZ} -> ${maxX},${maxZ}`).toBe(false);
     }
     const east = VILLA_ESTATE_FENCE_SEGMENTS.filter(f => f.from.x === VILLA_ESTATE_BOUNDS.maxX + .3 && f.from.x === f.to.x);
-    expect(east).toHaveLength(2);
+    expect(east).toHaveLength(3);
+    expect(east.every(f=>Math.max(f.from.z,f.to.z)<=8||Math.min(f.from.z,f.to.z)>=18)).toBe(true);
     expect(east.some(f => Math.min(f.from.z, f.to.z) <= g.minZ)).toBe(true);
     expect(east.some(f => Math.min(f.from.z, f.to.z) >= g.maxZ)).toBe(true);
   });

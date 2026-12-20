@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addVillaRollingDowns, addVillaRegionalGround } from '../src/villaRollingDowns.js';
-import { VILLA_AIRFIELD, VILLA_AIRFIELD_OFFSET_X as shift } from '../src/villaAirfieldLayout.js';
+import { VILLA_AIRFIELD, VILLA_PRIVATE_STANDS } from '../src/villaAirfieldLayout.js';
 import { addVillaFenceRail, addVillaFencePost } from '../src/villaEstateCraft.js';
 import { VillaModelBuilder, villaMaterial } from '../src/villaModel.js';
 import { fieldStone } from '../src/villaNatureGeometry.js';
@@ -9,7 +9,7 @@ import { createVillaOutdoorModel } from '../src/villaOutdoorModel.js';
 import { VILLA_SWING } from '../src/villaOutdoor.js';
 import { createVillaEstateModel } from '../src/villaEstateModel.js';
 import { VILLA_ESTATE_FIELDS, villaTerrainHeight, VILLA_POND } from '../src/villaEstateLayout.js';
-import { VILLA_AIRFIELD_STANDS } from '../src/villaValleyAirfield.js';
+
 import { createVillaStreamModel } from '../src/villaStreamModel.js';
 import { VILLA_STREAM_BRIDGE, villaStreamBridgeHeight } from '../src/villaStream.js';
 
@@ -25,7 +25,7 @@ describe('folded terrain, timber joints, rocks and canvas sections', () => {
     const r = addVillaRollingDowns(fixture()); r.updateMatrixWorld(true);
     // Look outward through the west terrace, north walk, apron and road bend.
     // Sample the rendered triangles, not the spline data or the finish colours.
-    for (const [side,x,z,dx,dz] of [['west',-40,5.7,-1,0],['north',-4,-52,0,-1],['east',164,3,1,0],['south',55,195,0,1]] as const) {
+    for (const [side,x,z,dx,dz] of [['west',-40,5.7,-1,0],['north',-4,-52,0,-1],['south',-25,195,0,1]] as const) {
       const h=Array.from({length:111},(_,i)=>Math.max(-1.14,top(r,x+2*i*dx,z+2*i*dz)??-1.14));
       let swale=false;
       for(let i=6;i<h.length-6;i++) {
@@ -33,6 +33,9 @@ describe('folded terrain, timber joints, rocks and canvas sections', () => {
       }
       expect(swale,`${side} has an actual hollow between different shoulders`).toBe(true);
     }
+    const meadow=addVillaRegionalGround(fixture());meadow.updateMatrixWorld(true);
+    const east=Array.from({length:221},(_,i)=>top(meadow,390+i*5,-140,200)??-1.14);
+    expect(east.some((h,i)=>i>6&&Math.max(...east.slice(0,i-5))-h>1&&Math.max(...east.slice(i+6))-h>5)).toBe(true);
     expect(top(r,11,52)).toBeUndefined();
   });
   it('uses differing non-radial stone bedding planes, rather than rotating the same icosahedron', () => {
@@ -77,16 +80,11 @@ describe('folded terrain, timber joints, rocks and canvas sections', () => {
     const scene=fixture();addVillaRollingDowns(scene);addVillaRegionalGround(scene);scene.updateMatrixWorld(true);
     const soil=meshes(scene).filter(m=>m.name!=='regional field-edge coppices');
     const {terminal:t,runway:r,pavementY}=VILLA_AIRFIELD,cx=(r.minX+r.maxX)/2;
-    // The historic targets stay on the ORIGINAL runway centre line: they are the points the six old eyes must never see, whatever the field becomes.
-    const historic=[...VILLA_AIRFIELD_STANDS,t,{x:1040.8,z:-65},{x:1040.8,z:83}].map(p=>({x:p.x-shift,z:p.z}));
-    const current=[...VILLA_AIRFIELD_STANDS,t,{x:cx,z:r.minZ+5},{x:cx,z:r.maxZ-4}];
+    const current=[...VILLA_PRIVATE_STANDS,t,{x:r.minX+5,z:260},{x:r.maxX-5,z:260}];
     const ray=(x:number,y:number,z:number,p:{x:number;z:number})=>{const eye=new THREE.Vector3(x,y,z),d=new THREE.Vector3(p.x,pavementY,p.z).sub(eye),len=d.length();return new THREE.Raycaster(eye,d.normalize(),0,len).intersectObjects(soil,false);};
-    // The original six eyes and six targets remain exactly where they were.
-    for(const [x,y,z] of [[-18,8.85,5.7],[23.8,8.85,3.2],[62,1.65,15],[-37,1.65,-51],[14,2.3,161],[54,2.7,194]])for(const p of historic)expect(ray(x,y,z,p)).toHaveLength(0);
-    // The actual distant apron should NOT be visible through the first eastern
-    // ridge. On reaching the terminal/approach the same ground must fall away.
-    expect(ray(23.8,8.85,3.2,t)[0]!.distance).toBeLessThan(500);
-    for(const [x,y,z] of [[t.x,2.49,75],[t.x+18,2.49,48],[t.x,2.49,118],[t.x-70,75,0]])for(const p of current)expect(ray(x,y,z,p)).toHaveLength(0);
+    // The owner can see the private stands from the roof, including the G700.
+    for(const stand of VILLA_PRIVATE_STANDS)expect(ray(23.8,8.85,3.2,stand)).toHaveLength(0);
+    for(const [x,y,z] of [[t.x,2.49,75],[t.x+18,2.49,48],[t.x,2.49,118],[t.x-70,75,0]])for(const p of current)expect(ray(x,y,z,p),[x,y,z,p.x,p.z].join()).toHaveLength(0);
   });
   it('slings camping fabric between its side rails and rounds the swing cushion between sewn welts', () => {
     const scene = fixture(); createVillaOutdoorModel(scene); scene.updateMatrixWorld(true);

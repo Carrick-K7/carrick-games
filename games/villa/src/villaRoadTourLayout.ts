@@ -1,5 +1,5 @@
 import { villaParkBay } from './villaAutopilot.js';
-import { VILLA_AIRPORT_APPROACH_STATIONS, VILLA_AIRPORT_DROPOFF as head, villaApproachOffset } from './villaAirportApproachLayout.js';
+import { DRIVE_LOOP } from './villaAirportAlignment.js';
 import { VILLA_ESTATE_ROAD_PATHS, VILLA_FRONT_LINK, VILLA_GARAGE_DRIVE, VILLA_SOUTH_ROAD_SAMPLES } from './villaDrivingCourse.js';
 import { VILLA_ROAD_VEHICLES, type VillaRoadVehicle } from './villaFleet.js';
 import { RoadPath, clamp, link, reverse, rounded, type RoadDirection } from './villaRoadTourPath.js';
@@ -42,29 +42,18 @@ function access(id: VillaRoadVehicle) {
 const accesses=VILLA_ROAD_VEHICLES.map(access);
 const accessFor=(id:VillaRoadVehicle)=>accesses.find(a=>a.id===id)!;
 
-// This is the same surveyed two-lane road and R=6.7 public turnaround that
-// the airport was built for, not a second set of invented mountain-road knots.
-const stations=VILLA_AIRPORT_APPROACH_STATIONS.filter(p=>p.z>=164 || p.s>25);
-const lane=(side:RoadDirection)=>stations.map(p=>{
-  const u=clamp((head.z+22-p.z)/22,0,1);
-  return villaApproachOffset(p,side*(2.45+4.25*u*u*(3-2*u)));
-});
-const out=lane(-1),back=reverse(lane(1));
-const circle=Array.from({length:49},(_,i)=>{const t=i*Math.PI/48;return {x:head.x+6.7*Math.cos(t),z:head.z-6.7*Math.sin(t)};});
-const highway=new RoadPath([...out,...circle,...back]);
-const drop=highway.project(circle[24]!).s;
-const outboundLength=new RoadPath(out).length;
-
-/** The main-road T has distinct left/right turns. The spline uses the surveyed
- * tangents before/after the sealed flared mouth, not a diagonal to the gate. */
-function gateTurn(from:RoadDirection, outbound:boolean) {
-  const attach=ring.project(from===1?{x:25,z:146}:{x:2,z:147}).s;
-  const end=outbound?out[0]!:back[back.length-1]!;
-  const points=link(ring.at(attach,from),{...end,yaw:0},8.9,8.0);
-  return {from,attach,outbound,path:new RoadPath(outbound?points:reverse(points))};
+// Both directions share the internal driveway. The loop is one-way.
+const highway=new RoadPath([{x:60,z:13},...DRIVE_LOOP,{x:60,z:13}]);
+const drop=highway.project({x:123,z:22}).s,outboundLength=54;
+// Follow the paved SUV drive as far as the right turn into the spur.
+function gateTurn(outbound:boolean) {
+  const {path,attach}=accessFor('suv');
+  const corner=path.project({x:43,z:24}).s, entry=path.at(corner,-1);
+  const lane=[...path.slice(path.length,corner),...link(entry,{x:60,z:13,yaw:Math.PI/2},8,10)];
+  return {from:-1 as const,attach,outbound,path:new RoadPath(outbound?lane:reverse(lane))};
 }
-const gateTurns=([1,-1] as const).flatMap(d=>[gateTurn(d,true),gateTurn(d,false)]);
-const gateFor=(from:RoadDirection,outbound:boolean)=>gateTurns.find(t=>t.from===from&&t.outbound===outbound)!;
+const gateTurns=[gateTurn(true),gateTurn(false)];
+const gateFor=(outbound:boolean)=>gateTurns[outbound?0:1];
 
 /** A legal change of estate-loop direction: approach the near Y from the
  * fields, turn across the southern HALF of the little garden oval, then take

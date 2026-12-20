@@ -418,6 +418,13 @@ export class VillaAudio {
     }
   }
 
+  cabinNote(beat:number,level:number) {
+    if(!this.activeContext()||level<=0)return;
+    const hz=[220,329.63,392,493.88,246.94,370,440,329.63][beat%8];
+    this.tone(hz,.44,'sine',.018*level);
+    if(beat%4===0)this.tone(hz/2,.49,'sine',.012*level);
+  }
+
   footstep(running: boolean) {
     const ctx = this.activeContext();
     if (!ctx || ctx.currentTime - this.lastStep < (running ? 0.26 : 0.38)) return;

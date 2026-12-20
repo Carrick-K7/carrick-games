@@ -1,3 +1,4 @@
+import type { G700Suite } from './villaG700Suite.js';
 import * as THREE from 'three';
 import type { VillaFlightState } from './villaFlight.js';
 import { createGrandJetCabin } from './villaGrandJetCabin.js';
@@ -8,32 +9,7 @@ import { grandJetGear, grandJetStair } from './villaGrandJetModelMechanics.js';
 import { grandJetCollisions } from './villaGrandJetModelCollisions.js';
 import { GrandJetRig, JetStock, clamp, ease } from './villaGrandJetModelStock.js';
 
-/** Rendering budget for the Grand Jet. These are COUNTS of CPU triangles,
- * draws, materials and textures - never a performance figure.
- *
- * The Skylark in the same renderer is the measured reference: 33 546 exterior
- * triangles in three draws with six materials and no textures, and a 52 253
- * triangle interior in six draws with no lights and no textures.
- *
- * The hard ceiling is that reference scaled by the agreed limits (exterior
- * x 2.2, interior x 2.0). The derived target is what the drawing was
- * planned against, from the measured drivers below: the Grand Jet's pressure
- * body carries 1.956 times the Skylark's lateral area (218.50 m2 against
- * 111.73 m2), 2.420 times its wing planform (129.0 m2 against 53.3 m2), and
- * its cabin 2.335 times the interior surface (227.1 m2 against 97.2 m2) with
- * eight club seats instead of ten. Each part scales with its own driver and
- * the mechanisms (eight treads, forty-four fan blades, seventeen control
- * surfaces, eight bay doors) are counted as authored rather than scaled.
- *
- * shell: pressure shell 16 508 x 1.956 + wings/tail 2 508 x 2.420 +
- *        nacelles 2 868 x 1.09 + mechanisms ~12 400  = 53 900  ~ 55 000
- * cabin: lining and seats 33 653 x 1.73 + joinery 17 502 x 1.63 +
- *        light sources 144 x 1.25 + avionics 954 x 1.33 = 88 200  ~ 88 000
- *
- * Measured result: 39 536 exterior triangles (72% of the derived target, 54%
- * of the ceiling) and 63 655 cabin triangles (72% of the derived target, 61%
- * of the ceiling), with no texture and no lamp anywhere.
- */
+/** Static geometry and animated fittings share the existing draw budget. */
 export const VILLA_GRAND_JET_BUDGET = {
   /** The measured Skylark reference this budget is derived from. */
   reference: { shellTriangles: 33546, cabinTriangles: 52253, shellMeshes: 3, cabinMeshes: 6, shellMaterials: 6 },
@@ -52,7 +28,7 @@ export const VILLA_GRAND_JET_BUDGET = {
   cabinLights: 0,
 } as const;
 
-/** Grand Jet: a Gulfstream G650ER class large-cabin business jet. Call ONCE on
+/** Grand Jet: a Gulfstream G700 class large-cabin business jet. Call ONCE on
  * approaching the airport, not on entry to the estate. The caller owns
  * distance gating, registration of the stable collider refs and removal via
  * dispose(). No timers, loads, cameras, lights, environment maps or extra
@@ -61,7 +37,7 @@ export const VILLA_GRAND_JET_BUDGET = {
  * The occupied interior stays real and visible through its openings.
  * The flight state is supplied by the caller: this module never creates one. */
 export function createVillaGrandJetModel(parent: THREE.Object3D, initial: VillaFlightState) {
-  const root = new THREE.Group(); root.name = 'villa-grand-jet'; root.userData.displayName = '湾流级公务机 / Grand Jet';
+  const root = new THREE.Group(); root.name = 'villa-grand-jet'; root.userData.displayName = '湾流 G700 / Grand Suite';
   const finish = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .43, metalness: .15 });
   finish.name = 'Grand Jet / ivory lacquer, spruce, copper and machine stock';
   const tint = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc5dbd9, transparent: true, opacity: .174,
@@ -73,6 +49,10 @@ export function createVillaGrandJetModel(parent: THREE.Object3D, initial: VillaF
   const v0 = fixed.positions.length / 3, t0 = fixed.indices.length / 3;
   const controls = grandJetFlyingSurfaces(fixed, rig); fixed.mark('wings-and-tail', v0, t0);
   const fans = grandJetPowerplants(fixed, rig), gear = grandJetGear(fixed, rig), stair = grandJetStair(fixed, rig, door);
+  // Recessed lamps share the airframe draw, including when switched off.
+  const lampStart = fixed.positions.length / 3, lampTriangle = fixed.indices.length / 3;
+  for (const sign of [-1, 1]) fixed.rod([sign * 2.9, 1.19, .763], [sign * 2.9, 1.19, 1.04], .107, 0x43505a, .126, 16);
+  fixed.mark('landing-lamps', lampStart, lampTriangle);
   const hull = new THREE.Mesh(fixed.finish(), finish); hull.name = 'grandjet-pressure-airframe'; hull.castShadow = hull.receiveShadow = true;
   const panes = new THREE.Mesh(glass.finish(), tint); panes.name = 'grandjet-clear-glazing';
   const moving = new THREE.SkinnedMesh(rig.moving.finish(), finish); moving.name = 'grandjet-mechanisms'; moving.receiveShadow = true;
@@ -85,8 +65,9 @@ export function createVillaGrandJetModel(parent: THREE.Object3D, initial: VillaF
   moving.geometry.addEventListener('dispose', () => skeleton.dispose());
   const cabin = createGrandJetCabin(); root.add(cabin.root); parent.add(root);
   const collisions = grandJetCollisions(root, hull, moving, door, gear.struts, stair.rails);
+  let lampsOn = false, previousSuite: G700Suite | undefined, lastRevision = -1, lastPanel = -1;
   let previousDoor = NaN, previousGear = NaN, lastSpeed = NaN, lastGround = NaN, lastNight = NaN, disposed = false;
-  const update = (s: VillaFlightState, doorOpen = 0, night = 0, _occupied = false) => {
+  const update = (s: VillaFlightState, doorOpen = 0, night = 0, occupied = false, suite?:G700Suite) => {
     if (disposed) return;
     const opening = clamp(Number.isFinite(doorOpen) ? doorOpen : 0), down = clamp(s.gearExtension);
     const place = !Number.isFinite(previousGear) || root.position.x !== s.x || root.position.y !== s.y || root.position.z !== s.z ||
@@ -103,16 +84,31 @@ export function createVillaGrandJetModel(parent: THREE.Object3D, initial: VillaF
     }
     gear.wheels[0].rotation.set(-s.noseWheelAngle, -s.steer * .48 * down, 0, 'YXZ');
     gear.wheels[1].rotation.x = gear.wheels[2].rotation.x = -s.wheelAngle;
-    fans[0].rotation.z = s.fanAngle; fans[1].rotation.z = s.fanAngle + .19;
+    if(suite?.systems.engines[0]!==false)fans[0].rotation.z=s.fanAngle;
+    if(suite?.systems.engines[1]!==false)fans[1].rotation.z=s.fanAngle+.19;
     for (const h of controls.ailerons) h.bone.quaternion.setFromAxisAngle(h.axis, -s.stickBank * .34);
     for (const h of controls.elevators) h.bone.quaternion.setFromAxisAngle(h.axis, -h.sign * s.stickPitch * .32);
-    const flap = .51 * down * clamp(s.speed / 24);
+    const flap = suite?.systems.flaps ? .255*(suite.systems.flaps-1) : .51 * down * clamp(s.speed / 24);
     for (const h of controls.flaps) h.bone.quaternion.setFromAxisAngle(h.axis, h.sign * flap);
     controls.rudder.quaternion.setFromAxisAngle(controls.rudderAxis, s.stickBank * .27);
     if (place || gearChanged || doorChanged) {
       root.updateWorldMatrix(true, true); collisions.update(place, doorChanged, gearChanged, opening);
     }
-    if (place || lastSpeed !== s.speed || lastGround !== s.groundY || night !== lastNight) cabin.update(s, night);
+    const lights = !!suite?.systems.landingLights;
+    if (lights !== lampsOn) {
+      const color = new THREE.Color(lights ? 0xfff5cd : 0x43505a).multiplyScalar(lights ? 6 : 1);
+      const attr = hull.geometry.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = lampStart; i < attr.count; i++) attr.setXYZ(i, color.r, color.g, color.b);
+      attr.addUpdateRange(lampStart * 3, (attr.count - lampStart) * 3);
+      attr.needsUpdate = true;
+      lampsOn = lights;
+    }
+    const revision = suite?.revision ?? -1, panel = suite?.systems.version ?? -1;
+    if (place || lastSpeed !== s.speed || lastGround !== s.groundY || night !== lastNight ||
+      suite !== previousSuite || revision !== lastRevision || panel !== lastPanel || occupied || suite?.media || suite?.bedTV) {
+      cabin.update(s, night, suite);
+      previousSuite = suite; lastRevision = revision; lastPanel = panel;
+    }
     lastSpeed = s.speed; lastGround = s.groundY; lastNight = night; previousGear = down; previousDoor = opening;
   };
   update(initial);

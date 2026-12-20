@@ -15,6 +15,7 @@ const CHANGED = 40;
  * warm, so the apron's yellow stand paint stays outside this test. */
 const isTurf = (c: number[]) => c[1] - c[2] > 30 && c[0] - c[1] < 12;
 /** Paint on the dark runway asphalt is the only pale thing under the eye there. */
+const isGold = (c: number[]) => c[0] > 170 && c[1] > 130 && c[0] - c[2] > 60;
 const isPale = (c: number[]) => c[0] > 170 && c[2] > 140;
 
 /** Standing exactly on a grass-grid line or a pavement seam puts a vertex exactly on the
@@ -33,20 +34,20 @@ villaRegression('the pavement is never buried by the turf, and never eats its ow
       const { g, math } = (window as any).sight;
       const scene = g.scene.scene;
       const region = scene.getObjectByName('villa-regional-ground');
-      const surface = scene.getObjectByName('airfield / apron-runway-and-terminal/surface');
+      const surface = scene.getObjectByName('villa-valley-airfield');
       const tiles = region.children.filter((c: any) => c.isMesh && /^region\/pasture/.test(c.name));
       const at = new math.Vector3();
-      /** The exact authored z of every vertex of `mesh` inside the given world box. */
-      const lines = (mesh: any, xLo: number, xHi: number, yLo: number, yHi: number) => {
+      /** The exact authored x of every vertex of `mesh` inside the given world box. */
+      const lines = (mesh: any, zLo: number, zHi: number, yLo: number, yHi: number) => {
         const p = mesh.geometry.getAttribute('position'), idx = mesh.geometry.index, n = idx ? idx.count : p.count, s = new Set<number>();
         for (let i = 0; i < n; i++) {
           const k = idx ? idx.getX(i) : i;
           at.fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld);
-          if (at.x >= xLo && at.x <= xHi && at.y >= yLo && at.y <= yHi) s.add(at.z);
+          if (at.z >= zLo && at.z <= zHi && at.y >= yLo && at.y <= yHi) s.add(at.x);
         }
         return [...s].sort((a, b) => a - b);
       };
-      const inside = (z: number, r: { minZ: number; maxZ: number }) => z > r.minZ + 20 && z < r.maxZ - 20;
+      const inside = (z: number, r: { minX: number; maxX: number }) => z > r.minX + 20 && z < r.maxX - 20;
       const spread = (list: number[], n: number) => {
         const out: number[] = [];
         for (let i = 0; i < n && list.length; i++) out.push(list[Math.floor(i * (list.length - 1) / Math.max(1, n - 1))]);
@@ -55,20 +56,22 @@ villaRegression('the pavement is never buried by the turf, and never eats its ow
       const ray = new math.Raycaster(new math.Vector3(), new math.Vector3(0, -1, 0), 0, 20);
       const painted = (x: number, z: number) => {
         for (let d = 1; d <= 6; d++) {
-          ray.ray.origin.set(x, 3, z - d);
+          ray.ray.origin.set(z + d, 3, x);
           const hit = ray.intersectObject(surface, true)[0];
-          if (hit && hit.point.y > .84) return true;
+          if (hit && hit.point.y > .045) return true;
         }
         return false;
       };
-      const centre = (r: { minX: number; maxX: number }) => (r.minX + r.maxX) / 2;
-      const grassOver = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
-        [...new Set(tiles.flatMap((t: any) => lines(t, r.minX, r.maxX, -1, 1)))].filter(z => inside(z, r));
-      const seams = lines(surface, runway.minX, runway.maxX, .82, .84).filter(z => inside(z, runway) && painted(centre(runway), z));
+      const centre = (r:{minZ:number;maxZ:number})=>(r.minZ+r.maxZ)/2;
+      const grassOver = (r:typeof runway) =>
+        [...new Set(tiles.flatMap((t:any)=>lines(t,r.minZ-24,r.maxZ+24,-4,1)))].filter(x=>inside(x,r));
+      const all:number[]=[];
+      surface.traverse((o:any)=>{if(o.isMesh)all.push(...lines(o,259,261,.048,.06));});
+      const seams=[...new Set(all)].filter(x=>inside(x,runway)&&painted(centre(runway),x));
       return {
-        runwayGrass: spread(grassOver(runway), 8).map(z => [`runway grass line ${z.toFixed(3)}`, centre(runway), z]),
-        taxiwayGrass: spread(grassOver(taxiway), 6).map(z => [`taxiway grass line ${z.toFixed(3)}`, centre(taxiway), z]),
-        paintedSeams: spread(seams, 10).map(z => [`painted runway seam ${z.toFixed(3)}`, centre(runway), z]),
+        runwayGrass: spread(grassOver(runway), 8).map(z => [`runway grass line ${z.toFixed(3)}`, z, centre(runway)]),
+        taxiwayGrass: spread(grassOver(taxiway), 6).map(z => [`taxiway grass line ${z.toFixed(3)}`, z, centre(taxiway)]),
+        paintedSeams: spread(seams, 10).map(z => [`painted runway seam ${z.toFixed(3)}`, z, centre(runway)]),
       };
     }, { runway: VILLA_AIRFIELD.runway, taxiway: VILLA_AIRFIELD.taxiway });
     expect(stations.runwayGrass.length, 'no grass-grid line crosses the runway').toBeGreaterThan(0);
@@ -83,7 +86,7 @@ villaRegression('the pavement is never buried by the turf, and never eats its ow
           g.state.seated = null; g.state.relaxSeatId = null; g.transition = null;
           g.toast = ''; g.toastUntil = 0; g.toastTarget = ''; g.hudHintShown = true;
           Object.assign(g.motion, { offset: 0, velocity: 0, crouched: false, stance: 0 });
-          g.position = { x, y: .84, z: zz }; g.eyeY = .84; g.yaw = 0; g.pitch = 0; g.time = 12 + frame;
+          g.position = { x: zz, y: .04, z }; g.eyeY = .04; g.yaw = -Math.PI/2; g.pitch = 0; g.time = 12 + frame;
           draw();
         };
         const grab = () => {
@@ -92,7 +95,7 @@ villaRegression('the pavement is never buried by the turf, and never eats its ow
           const ctx = copy.getContext('2d')!; ctx.drawImage(canvas, 0, 0);
           return ctx.getImageData(0, 0, copy.width, copy.height);
         };
-        pose(z);
+        pose(x);
         const on = grab();
         const at = 4 * (Math.round(on.height * FOOT) * on.width + Math.round(on.width * .5));
         const pixel = [on.data[at], on.data[at + 1], on.data[at + 2]];
@@ -102,7 +105,7 @@ villaRegression('the pavement is never buried by the turf, and never eats its ow
         const shown = (o: any) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
         const hit = ray.intersectObject(g.scene.scene, true).filter((h: any) => shown(h.object))[0];
         const top = hit ? { name: hit.object.name as string, y: hit.point.y as number } : null;
-        pose(z + NUDGE);
+        pose(x + NUDGE);
         const off = grab();
         let changed = 0, changedFoot = 0;
         const footRow = Math.floor(on.height * .9);
@@ -117,9 +120,9 @@ villaRegression('the pavement is never buried by the turf, and never eats its ow
       const top = shot.top ? `${shot.top.name} at y ${shot.top.y.toFixed(3)}` : 'nothing';
       expect(isTurf(shot.pixel), `${label}: turf is drawn over ${top} (pixel ${shot.pixel})`)
         .toBe(!!shot.top && /pasture|downs/.test(shot.top.name));
-      if (shot.top && shot.top.y > .84) {
+      if (shot.top && shot.top.y > .045) {
         onPaint++;
-        expect(isPale(shot.pixel), `${label}: the paint at ${top} is not drawn (pixel ${shot.pixel})`).toBe(true);
+        expect((label.startsWith('taxiway') ? isGold : isPale)(shot.pixel), `${label}: the paint at ${top} is not drawn (pixel ${shot.pixel})`).toBe(true);
       }
       expect(shot.changed, `${label}: standing on the line draws a different picture from standing ${NUDGE} m off it (${(shot.changed * 100).toFixed(3)}% of the frame)`)
         .toBeLessThan(.001);

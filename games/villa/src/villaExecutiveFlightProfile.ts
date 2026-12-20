@@ -32,7 +32,7 @@ export const EXECUTIVE_DOCK = {
 } as const;
 
 // Fictional recreational tuning (m/s); not certified aircraft numbers or a
-// statement about real jet performance on this valley's 900 m runway.
+// statement about real jet performance on the estate runway.
 export const VILLA_EXECUTIVE_MAX_SPEED = 56;
 export const EXECUTIVE_FLIGHT_PROFILE = {
   id: 'skylark', name: ['Skylark Executive', '云雀公务机'], stand, eye: EXECUTIVE_CABIN_LAYOUT.driverEye, gear: jet.gear, board: jet.door.foot,

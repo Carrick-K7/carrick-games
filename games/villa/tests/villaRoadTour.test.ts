@@ -56,8 +56,8 @@ function drive(id:VillaRoadVehicle, car:VillaDrivingState, dest:VillaRoadDestina
     const track={car:.875,pickup:.967,suv:.858}[id];
     for(const xw of [-track,track])for(const axle of [-1,1])if(!firstOff && !villaRoadTourPaved(villaTerrainAnchor(car,xw,axle*spec.limits.wheelbase/2)))firstOff=`tyre ${fmt(car)}`;
     if(Math.abs(car.x-gate.x)<gate.clearHalf && (z-gate.z)*(car.z-gate.z)<0){if(car.z>z)crossOut++;else crossIn++;}
-    if(car.x>95 && car.x<head.x-60 && i%5===0) {const {forward,side}=laneCheck(car);
-      if(!wrongLane && (Math.abs(forward)<.94 || side*forward>-.7 || Math.abs(side)>3.7))wrongLane=`${fmt(car)}, ${forward}, ${side}`;
+    if(car.x>64 && car.x<96 && i%2===0) {const {forward,side}=laneCheck(car);
+      if(!wrongLane && (Math.abs(forward)<.94 || Math.abs(side)>.4))wrongLane=`${fmt(car)}, ${forward}, ${side}`;
       if(forward>0)out++;else back++;
     }
     if(car.z<head.z-.7&&Math.abs(car.x-head.x)<9)cap++;
@@ -71,32 +71,32 @@ function drive(id:VillaRoadVehicle, car:VillaDrivingState, dest:VillaRoadDestina
 }
 
 describe('occupied Villa road tours use the original car, not a moving camera',()=>{
-  for(const [index,id] of VILLA_ROAD_VEHICLES.entries())it(`${id} completes a finite estate lap, drops off at the public court and parks in its own bay`,()=>{
+  for(const [index,id] of VILLA_ROAD_VEHICLES.entries())it(`${id} completes a finite estate lap, drops off at the private apron and parks in its own bay`,()=>{
     const car=VILLA_ROAD_SPECS[id].create(), env=liveFor(id), frames=[[1/30],[.08,.12,1/40],[1/20,1/60,.14]][index]!;
     try {
       const lap=drive(id,car,'estate',env,frames);
       expect(lap.minX).toBeLessThan(-8);expect(lap.maxZ).toBeGreaterThan(150);expect(lap.distance).toBeGreaterThan(350);expect(lap.distance).toBeLessThan(430);
       expect(lap.minSpeed).toBe(0);expect(lap.crossOut).toBe(0);
       const airport=drive(id,car,'airport',env,frames);
-      expect(airport.crossOut).toBe(1);expect(airport.out).toBeGreaterThan(20);expect(airport.back).toBe(0);expect(airport.minSpeed).toBe(0);
-      expect(Math.hypot(car.x-head.x,car.z-(head.z-6.7))).toBeLessThan(.35);expect(Math.abs(angle(car.yaw+Math.PI/2))).toBeLessThan(.12);
+      expect(airport.crossOut).toBe(0);expect(airport.out).toBeGreaterThan(20);expect(airport.back).toBe(0);expect(airport.minSpeed).toBe(0);
+      expect(Math.hypot(car.x-head.x-9,car.z-head.z)).toBeLessThan(.35);expect(Math.abs(angle(car.yaw))).toBeLessThan(.12);
       const exit=VILLA_ROAD_SPECS[id].safeExit(car,env.live);expect(exit).not.toBeNull();expect(villaSupportAt(exit!.x,exit!.z,exit!.y)).toBeCloseTo(exit!.y);
       const home=drive(id,car,'garage',env,frames);
-      expect(home.crossIn).toBe(1);expect(home.back).toBeGreaterThan(20);expect(home.out).toBe(0);expect(home.minSpeed).toBe(0);
+      expect(home.crossIn).toBe(0);expect(home.back).toBeGreaterThan(20);expect(home.out).toBe(0);expect(home.minSpeed).toBe(0);
       expect(villaVehicleParked(id,car)).toBe(true);expect(Math.hypot(car.x-villaParkBay(id).x,car.z-villaParkBay(id).z)).toBeLessThan(.25);
     }finally{env.dispose();}
   },20_000);
-  it('returns a moving outbound pickup home via the complete public turning head, not a reverse gear or a cross-lane U-turn',()=>{
+  it('returns a moving outbound pickup home via the complete private loop, not a reverse gear or a cross-lane U-turn',()=>{
     const id='pickup', car=VILLA_ROAD_SPECS[id].create(),env=liveFor(id),first=createVillaRoadTour();
     try {
       expect(startVillaRoadTour(first,id,car,'airport',env.live)).toBe('');
-      for(let i=0;car.x<420&&i<1800;i++) {
+      for(let i=0;car.x<67&&i<1800;i++) {
         env.rig.update(i*.1,{x:0,z:0},{pickup:car},0);advanceVillaRoadTour(first,car,.1,env.live);
       }
-      expect(car.x).toBeGreaterThan(420);expect(car.speed).toBeGreaterThan(10);const pose={...car};cancelVillaRoadTour(first);expect(car).toEqual(pose);
+      expect(car.x).toBeGreaterThan(67);expect(car.speed).toBeGreaterThan(3);const pose={...car};cancelVillaRoadTour(first);expect(car).toEqual(pose);
       const home=drive(id,car,'garage',env,[.12,.04,.08]);
       expect(home.out).toBeGreaterThan(20);expect(home.back).toBeGreaterThan(20);expect(home.cap).toBeGreaterThan(15);
-      expect(home.crossIn).toBe(1);expect(home.minSpeed).toBe(0);expect(home.distance).toBeGreaterThan(1800);expect(villaVehicleParked(id,car)).toBe(true);
+      expect(home.crossIn).toBe(0);expect(home.minSpeed).toBe(0);expect(home.distance).toBeGreaterThan(140);expect(villaVehicleParked(id,car)).toBe(true);
     }finally{env.dispose();}
   },20_000);
   it('restarts from a nose-in garage and can back the short private drive into the proper bay',()=>{
@@ -131,14 +131,14 @@ describe('occupied Villa road tours use the original car, not a moving camera',(
     for(const [r,c] of [[ra,a],[rb,b]] as const)expect(startVillaRoadTour(r,'suv',c,'airport',[])).toBe('');
     for(let i=0;i<140;i++){advanceVillaRoadTour(ra,a,.2,[]);for(let j=0;j<6;j++)advanceVillaRoadTour(rb,b,1/30,[]);}
     expect(a.distance).toBeGreaterThan(85);expect(Math.hypot(a.x-b.x,a.z-b.z)).toBeLessThan(.015);expect(ra.remaining).toBeCloseTo(rb.remaining,2);
-    expect(ra.mapPath.length).toBeGreaterThan(30);expect(ra.mapPath.length).toBeLessThan(240);
+    expect(ra.mapPath.length).toBeGreaterThan(10);expect(ra.mapPath.length).toBeLessThan(240);
   });
-  it('refuses lawn, pool, sideways bays, opposing highway lane and already parked cars without changing anything',()=>{
+  it('refuses lawn, pool, sideways bays, crosswise on the spur and already parked cars without changing anything',()=>{
     const spec=VILLA_ROAD_SPECS.pickup,run=createVillaRoadTour(),state=spec.create();
     expect(startVillaRoadTour(run,'pickup',state,'garage',[])).toBe('already-there');
     const at=stations[Math.floor(stations.length*.55)]!;
     for(const [pose,reason] of [[{x:15,z:117,yaw:0},'off-road'],[{x:-33,z:0,yaw:0},'off-road'],
-      [{...VILLA_GARAGE_BAYS[1],yaw:Math.PI/2},'unsafe-heading'],[{...villaApproachOffset(at,-2.45),yaw:Math.atan2(-at.nz,at.nx)+Math.PI},'unsafe-heading']] as const) {
+      [{...VILLA_GARAGE_BAYS[1],yaw:Math.PI/2},'unsafe-heading'],[{...villaApproachOffset(at,0),yaw:0},'unsafe-heading']] as const) {
       const car={...state,...pose},snapshot={...car};expect(startVillaRoadTour(run,'pickup',car,'airport',[])).toBe(reason);expect(car).toEqual(snapshot);expect(run.active).toBe(false);
     }
   });

@@ -12,7 +12,7 @@ import type { VillaPetId } from './villaPets.js';
 import { VILLA_STREAM_BOUNDS, villaStreamContains } from './villaStream.js';
 import { POOL, VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_BAYS, VILLA_PICKUP, VILLA_SUV, villaPondContains, villaTerrainHeight } from './villaEstateLayout.js';
 import { VILLA_AIRPORT_DROPOFF, villaAirportApproachContains } from './villaAirportApproachLayout.js';
-import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, villaPrivateApronContains, villaPrivateFootContains } from './villaAirfieldLayout.js';
+import { VILLA_PRIVATE_APRON, VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, villaPrivateApronContains, villaPrivateFootContains } from './villaAirfieldLayout.js';
 import { STAIR_JOINERY, STAIR_TURN, stairFootprintTouches, stairLowestOverhead, stairWalkingY } from './villaStairLayout.js';
 
 /** Shared metre-scale architecture and walk surfaces: rendering and collision agree. */
@@ -335,9 +335,10 @@ export function villaRoomAt(p: VillaPosition): { id: string; name: string; zh: s
   if (inRect(p.x, p.z, VILLA_APRON_CAR_PARK) || inRect(p.x, p.z, VILLA_APRON_CAR_PARK_NORTH) || inRect(p.x, p.z, VILLA_APRON_CAR_PARK_MID))
     return { id: 'private-stand', name: 'Private aircraft stand', zh: '私人飞机停机位' };
   if (villaPrivateFootContains(p.x,p.z)) return { id: 'private-stand', name: 'Private aircraft stand', zh: '私人飞机停机位' };
+  if (inRect(p.x,p.z,VILLA_PRIVATE_APRON)) return { id:'private-stand', name:'Private apron', zh:'私人停机坪' };
   if ((p.z > VILLA_ESTATE_BOUNDS.maxZ || p.x > VILLA_ESTATE_BOUNDS.maxX) && villaAirportApproachContains(p.x,p.z,0,true)) {
-    return p.z < VILLA_AIRPORT_DROPOFF.z + 22 ? { id: 'airport-terminal', name: 'Airport · terminal drop-off', zh: '机场 · 航站楼落客区' }
-      : { id: 'airport-road', name: 'Airport road', zh: '机场公路' };
+    return p.x > VILLA_AIRPORT_DROPOFF.x - 14 ? { id: 'airport-terminal', name: 'Private apron · drop-off', zh: '私人机坪 · 落客区' }
+      : { id: 'airport-road', name: 'Estate drive', zh: '庄园内路' };
   }
   if (p.z >= 24) {
     if (p.x < -3.4) return p.z >= 64

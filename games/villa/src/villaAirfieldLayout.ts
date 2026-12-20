@@ -1,16 +1,12 @@
-/** Civil survey in world metres, +X east, +Z south. Original airport stock was
- * drawn on this local grid; the terminal, standing fleet and apron move together.
- * The private apron, its stands, the promenade, the service road and the car park
- * live in villaPrivateApron.ts and are re-exported here for the whole estate. */
 import {
-  villaAirfieldX, VILLA_AIRFIELD_PAVEMENT_Y, VILLA_PRIVATE_APRON, VILLA_PRIVATE_AIRCRAFT,
-  VILLA_PRIVATE_WILLOW, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G650,
+  VILLA_AIRFIELD_PAVEMENT_Y, VILLA_PRIVATE_APRON, VILLA_PRIVATE_AIRCRAFT,
+  VILLA_PRIVATE_WILLOW, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G700,
   villaPrivatePivotRadius, type VillaPrivateAircraft, type VillaPrivateStand,
 } from './villaPrivateApron.js';
 import { flightArc } from './villaFlightPath.js';
 export {
   VILLA_AIRFIELD_OFFSET_X, villaAirfieldX, VILLA_PRIVATE_APRON, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS, VILLA_PRIVATE_WILLOW,
-  VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G650, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, VILLA_PRIVATE_WALK_PANELS,
+  VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G700, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WALK_HALF, VILLA_PRIVATE_WALK_PANELS,
   VILLA_PRIVATE_BRANCHES, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_TAXI_CENTRE_X,
   VILLA_PRIVATE_TAXI_CLEARANCE, VILLA_PRIVATE_AIRCRAFT, VILLA_PRIVATE_DROPOFF_EDGE_X, VILLA_PRIVATE_WING_HEADROOM, villaPrivateWalkContains, villaPrivateWingUnderside,
   VILLA_APRON_SERVICE_ROAD, VILLA_APRON_SERVICE_ROAD_EAST, VILLA_APRON_CAR_PARK, VILLA_APRON_NORTH_LINK, VILLA_APRON_NORTH_ALLEY,
@@ -20,159 +16,70 @@ export {
 } from './villaPrivateApron.js';
 export type { VillaPrivateAircraft, VillaPrivateDoor, VillaPrivateStand, VillaPrivateWingRow } from './villaPrivateApron.js';
 
-const tx = villaAirfieldX(110), rz = 35;
-/** The five taxiway-to-runway connectors, as world z centre lines. */
-export const VILLA_TAXIWAYS = [-325, -29, 35, 130, 545] as const;
-/** Every connector is fifteen metres wide. */
-export const VILLA_CONNECTOR_HALF_WIDTH = 7.5;
-/** The painted runway markings, shared by the geometry and its tests. */
-export const VILLA_RUNWAY_MARKINGS = {
-  edgeInset: .62, edgeWidth: .2, dashWidth: .42, dashLength: 6.3, dashPitch: 12,
-} as const;
-
-export const VILLA_AIRPORT_DROPOFF = { x: tx, z: 75, radius: 10.4, footway: 1.03 } as const;
-
-export const VILLA_AIRFIELD = {
-  benchY: .755, pavementY: VILLA_AIRFIELD_PAVEMENT_Y,
-  terminal: { x: tx, z: 59, width: 25, depth: 8.4 },
-  apron: { minX: villaAirfieldX(82.1), maxX: villaAirfieldX(125.1), minZ: -44.2, maxZ: 48.8 },
-  privateApron: VILLA_PRIVATE_APRON,
-  taxiway: { minX: villaAirfieldX(214), maxX: villaAirfieldX(229), minZ: -340, maxZ: 560 },
-  runway: { minX: villaAirfieldX(256.5), maxX: villaAirfieldX(286.5), minZ: -340, maxZ: 560 },
-  connectors: VILLA_TAXIWAYS.map(z => ({
-    minX: villaAirfieldX(229), maxX: villaAirfieldX(256.5), minZ: z - VILLA_CONNECTOR_HALF_WIDTH, maxZ: z + VILLA_CONNECTOR_HALF_WIDTH,
-  })),
-  // The Willow is the flyable tourer, so it keeps the field's own stand and
-  // boarding datum. The two jets are read from VILLA_PRIVATE_STANDS.
-  privateStand: { x: VILLA_PRIVATE_WILLOW.x, z: VILLA_PRIVATE_WILLOW.z, heading: VILLA_PRIVATE_WILLOW.heading },
-  boarding: { x: VILLA_PRIVATE_WILLOW.boarding.x, z: VILLA_PRIVATE_WILLOW.boarding.z },
-  taxiZ: rz,
-} as const;
-
-export type VillaAirfieldRect = { minX: number; maxX: number; minZ: number; maxZ: number };
-/** Every paved rectangle of the field, in one list. */
-export const VILLA_AIRFIELD_PAVED: readonly VillaAirfieldRect[] = [
-  VILLA_AIRFIELD.apron, VILLA_AIRFIELD.privateApron, VILLA_AIRFIELD.taxiway, VILLA_AIRFIELD.runway,
-  ...VILLA_AIRFIELD.connectors,
-];
-
-/** The parallel taxiway's painted centre line, and the runway's. */
-export const VILLA_TAXIWAY_CENTRE_X = (VILLA_AIRFIELD.taxiway.minX + VILLA_AIRFIELD.taxiway.maxX) / 2;
-export const VILLA_RUNWAY_CENTRE_X = (VILLA_AIRFIELD.runway.minX + VILLA_AIRFIELD.runway.maxX) / 2;
-/** The one connector every private aeroplane uses, on the way out and home. */
-export const VILLA_PRIVATE_CONNECTOR_Z = 35;
-/** Where an arrival touches down, on the runway centre line. */
-export const VILLA_AIRFIELD_TOUCHDOWN_Z = -160;
-/** The tightest ground radius the track follower can hold at taxi speed. */
-const VILLA_ROUTE_RADIUS = 6;
-
-/** The main gear an arriving aeroplane turns on, and the swing it sweeps. */
-export interface VillaPrivatePivot {
-  /** The main gear, in world metres. */
-  readonly x: number;
-  readonly z: number;
-  /** The radius of the swing: the largest distance from that gear to any point
-   * of the airframe. */
-  readonly radius: number;
-  /** Where the wheel-contact reference point stands when the turn begins. */
-  readonly entry: { x: number; z: number };
+export const VILLA_RUNWAY_MARKINGS={edgeInset:1.6,edgeWidth:.32,dashWidth:.62,dashLength:24,dashPitch:42};
+export const VILLA_AIRPORT_DROPOFF={x:114,z:22,radius:12,footway:1.5};
+export const VILLA_HANGAR={x:160,z:7,width:44,depth:42};
+export const VILLA_AIRFIELD={
+  pavementY:VILLA_AIRFIELD_PAVEMENT_Y,benchY:-.06,terminal:VILLA_HANGAR,
+  apron:VILLA_PRIVATE_APRON,privateApron:VILLA_PRIVATE_APRON,
+  privateStand:VILLA_PRIVATE_WILLOW,boarding:VILLA_PRIVATE_WILLOW.boarding,
+  runway:{minX:300,maxX:2300,minZ:237.5,maxZ:282.5},taxiZ:150,
+  taxiway:{minX:60,maxX:220,minZ:134,maxZ:166},
+  connectors:[{minX:244,maxX:276,minZ:190,maxZ:220}],
+};
+export const VILLA_TAXIWAY_CENTRE_X=260,VILLA_PRIVATE_CONNECTOR_Z=150;
+export const VILLA_RUNWAY_CENTRE_X=1300, VILLA_AIRFIELD_TOUCHDOWN_Z=260;
+export const VILLA_TOUCHDOWN={x:2070,z:VILLA_AIRFIELD_TOUCHDOWN_Z};
+export const VILLA_AIRFIELD_BENCH={minX:70,maxX:2320,minZ:-16,maxZ:295};
+export type VillaAirfieldRect={minX:number;maxX:number;minZ:number;maxZ:number};
+const p=(x:number,z:number)=>({x,z});
+const arc=(x:number,z:number,r:number,a:number,b:number)=>flightArc(x,z,r,a*Math.PI/180,b*Math.PI/180,24);
+export const VILLA_TAXI_LINK=[...arc(220,190,40,-90,0),...arc(300,220,40,180,90)];
+export const VILLA_TURN_PAD=[...arc(2180,220,40,90,-180),...arc(2100,220,40,0,90)];
+export const VILLA_AIRFIELD_PAVED=[VILLA_AIRFIELD.runway,VILLA_AIRFIELD.taxiway,...VILLA_AIRFIELD.connectors,
+  VILLA_PRIVATE_G700,VILLA_PRIVATE_SKYLARK,VILLA_PRIVATE_WILLOW];
+export function villaTugPath(stand:VillaPrivateStand) {
+  const radius=stand.kind==='g700'?40:stand.kind==='skylark'?26:16;
+  const startZ=150-radius;
+  return {radius,startZ,length:startZ-stand.z+radius*Math.PI/2};
 }
-
-export interface VillaPrivateTaxiRoute {
-  /** The wheel-contact reference point, from the parked stand to the runway. */
-  readonly out: readonly { x: number; z: number }[];
-  /** The same corridor in reverse, ending where the turn on the main gear
-   * begins. */
-  readonly back: readonly { x: number; z: number }[];
-  readonly pivot: VillaPrivatePivot;
-}
-
-/** The published ground route of one stand. The reference point leaves the
- * stand on a STRAIGHT lead-in lane, turns onto the parallel taxiway, runs
- * north to the connector, crosses east and turns onto the runway centre line.
- * Coming home it runs the same corridor backwards and finishes on the main
- * gear, where the aeroplane turns on the spot to face east again.
- *
- * The turn radius is the aeroplane's own minimum, or the six metres the track
- * follower can hold on the ground, whichever is larger. */
-function privateTaxiRoute(stand: VillaPrivateStand, aircraft: VillaPrivateAircraft): VillaPrivateTaxiRoute {
-  const r = Math.max(aircraft.turnRadius, VILLA_ROUTE_RADIUS);
-  const tx = VILLA_TAXIWAY_CENTRE_X, rx = VILLA_RUNWAY_CENTRE_X, cz = VILLA_PRIVATE_CONNECTOR_Z;
-  const laneZ = stand.z;
-  const p = (x: number, z: number) => ({ x, z });
-  const entry = p(stand.x - 2 * aircraft.mainGearZ, laneZ);
+function route(stand:VillaPrivateStand,aircraft:VillaPrivateAircraft) {
+  const {x,z}=stand,{radius:r,startZ}=villaTugPath(stand);
   return {
-    out: [
-      p(stand.x, laneZ),
-      p(tx - r, laneZ),
-      ...flightArc(tx - r, laneZ - r, r, Math.PI / 2, 0, 10),
-      p(tx, cz + r),
-      ...flightArc(tx + r, cz + r, r, Math.PI, Math.PI * 1.5, 10),
-      p(rx - r, cz),
-      ...flightArc(rx - r, cz - r, r, Math.PI / 2, 0, 10),
-      p(rx, cz - r),
-    ],
-    back: [
-      p(rx, VILLA_AIRFIELD_TOUCHDOWN_Z),
-      p(rx, cz - r),
-      ...flightArc(rx - r, cz - r, r, 0, Math.PI / 2, 10),
-      p(tx + r, cz),
-      ...flightArc(tx + r, cz + r, r, -Math.PI / 2, -Math.PI, 10),
-      p(tx, laneZ - r),
-      ...flightArc(tx - r, laneZ - r, r, 0, Math.PI / 2, 10),
-      p(tx - r, laneZ),
-      p(entry.x, laneZ),
-    ],
-    pivot: { x: stand.x - aircraft.mainGearZ, z: laneZ, radius: villaPrivatePivotRadius(aircraft), entry },
+    out:[p(x,z),...arc(x-r,startZ,r,0,90),...VILLA_TAXI_LINK,p(330,260)],
+    back:[p(2300,260),...VILLA_TAXI_LINK.slice().reverse(),...arc(x+r,startZ,r,90,180),p(x,z)],
+    pivot:{x,z:z+aircraft.mainGearZ,entry:p(x,z),radius:villaPrivatePivotRadius(aircraft)}
   };
 }
-
-export const VILLA_PRIVATE_TAXI_ROUTES: Readonly<Record<'willow' | 'skylark' | 'g650', VillaPrivateTaxiRoute>> = {
-  willow: privateTaxiRoute(VILLA_PRIVATE_WILLOW, VILLA_PRIVATE_AIRCRAFT.willow),
-  skylark: privateTaxiRoute(VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_AIRCRAFT.skylark),
-  g650: privateTaxiRoute(VILLA_PRIVATE_G650, VILLA_PRIVATE_AIRCRAFT.g650),
+export const VILLA_PRIVATE_TAXI_ROUTES={
+  willow:route(VILLA_PRIVATE_WILLOW,VILLA_PRIVATE_AIRCRAFT.willow),
+  skylark:route(VILLA_PRIVATE_SKYLARK,VILLA_PRIVATE_AIRCRAFT.skylark),
+  g700:route(VILLA_PRIVATE_G700,VILLA_PRIVATE_AIRCRAFT.g700)
 };
-
-/** The declared taxi-out path of every player stand: the wheel-contact
- * reference point, from the parked stand, along the straight lead-in lane,
- * onto the parallel taxiway, through the connector and onto the runway. */
-export const VILLA_PRIVATE_TAXI_OUT: Readonly<Record<'willow' | 'skylark' | 'g650', readonly { x: number; z: number }[]>> = {
-  willow: VILLA_PRIVATE_TAXI_ROUTES.willow.out,
-  skylark: VILLA_PRIVATE_TAXI_ROUTES.skylark.out,
-  g650: VILLA_PRIVATE_TAXI_ROUTES.g650.out,
-};
-
-/** The way home: the same corridor in reverse, ending where the arriving
- * aeroplane begins its turn on the main gear. */
-export const VILLA_PRIVATE_TAXI_BACK: Readonly<Record<'willow' | 'skylark' | 'g650', readonly { x: number; z: number }[]>> = {
-  willow: VILLA_PRIVATE_TAXI_ROUTES.willow.back,
-  skylark: VILLA_PRIVATE_TAXI_ROUTES.skylark.back,
-  g650: VILLA_PRIVATE_TAXI_ROUTES.g650.back,
-};
-
-/** The main gear each arriving aeroplane turns on, and the swing it sweeps. */
-export const VILLA_PRIVATE_PIVOT: Readonly<Record<'willow' | 'skylark' | 'g650', VillaPrivatePivot>> = {
-  willow: VILLA_PRIVATE_TAXI_ROUTES.willow.pivot,
-  skylark: VILLA_PRIVATE_TAXI_ROUTES.skylark.pivot,
-  g650: VILLA_PRIVATE_TAXI_ROUTES.g650.pivot,
-};
-
-/** The ground one private aeroplane may legally occupy: its own lead-in
- * lane, the parallel taxiway, the one connector it uses and the runway. The
- * public apron, the terminal and the landside are NOT on it. */
-export function villaPrivateTaxiCorridor(x: number, z: number, stand: VillaPrivateStand): boolean {
-  const field = VILLA_AIRFIELD;
-  if (x >= field.taxiway.minX && x <= field.taxiway.maxX && z >= field.taxiway.minZ && z <= field.taxiway.maxZ) return true;
-  if (x >= field.runway.minX && x <= field.runway.maxX && z >= field.runway.minZ && z <= field.runway.maxZ) return true;
-  const connector = field.connectors.find(c => c.minZ <= VILLA_PRIVATE_CONNECTOR_Z && VILLA_PRIVATE_CONNECTOR_Z <= c.maxZ)!;
-  if (x >= connector.minX && x <= connector.maxX && z >= connector.minZ && z <= connector.maxZ) return true;
-  // The lead-in lane. Beside its own stand the lane opens out, so the
-  // aeroplane can swing round on the pavement if a pilot wants to face the
-  // other way; further out it is the painted lane and nothing else.
-  const half = x <= stand.x + 12 ? 14 : 4;
-  return Math.abs(z - stand.z) <= half && x >= stand.x - 14 && x <= field.taxiway.maxX;
+const R=VILLA_PRIVATE_TAXI_ROUTES;
+export const VILLA_PRIVATE_TAXI_OUT={willow:R.willow.out,skylark:R.skylark.out,g700:R.g700.out};
+export const VILLA_PRIVATE_TAXI_BACK={willow:R.willow.back,skylark:R.skylark.back,g700:R.g700.back};
+export const VILLA_PRIVATE_PIVOT={willow:R.willow.pivot,skylark:R.skylark.pivot,g700:R.g700.pivot};
+export const VILLA_TAXI_STRIPS=[
+  {line:VILLA_TAXI_LINK,half:16},{line:VILLA_TURN_PAD,half:16},
+  ...Object.values(R).flatMap(r=>[{line:r.out.slice(0,26),half:r.pivot.radius>12?16:10},
+    {line:r.back.slice(-26),half:r.pivot.radius>12?16:10}])
+];
+function nearLine(x:number,z:number,line:readonly {x:number;z:number}[],width:number) {
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],u=b.x-a.x,v=b.z-a.z;
+    const t=Math.min(1,Math.max(0,((x-a.x)*u+(z-a.z)*v)/(u*u+v*v||1)));
+    if((x-a.x-t*u)**2+(z-a.z-t*v)**2<=width*width)return true;
+  }
+  return false;
 }
-
+export function villaPrivateTaxiCorridor(x:number,z:number,stand:VillaPrivateStand) {
+  if(stand.kind==='mark')return false;
+  const r=R[stand.kind];
+  return (x>=300&&x<=2300&&Math.abs(z-260)<=21) ||
+    (x>2075&&nearLine(x,z,VILLA_TURN_PAD,10)) ||
+    (x<=340&&(nearLine(x,z,r.out,9)||nearLine(x,z,r.back.slice(1),9)));
+}
 /** A wheel must stand on pavement, and the aeroplane must stay inside its own
  * corridor. The reference point is the wheel-contact origin; the wheels are
  * carried with it. */
@@ -186,16 +93,6 @@ export function villaPrivateTaxiFits(x: number, z: number, heading: number,
   return true;
 }
 
-/** The turf bench that carries the whole field. Derived from the union of the
- * paved rectangles, so the drawn plinth and the reported ground height can never
- * drift apart. */
-export const VILLA_AIRFIELD_BENCH = {
-  minX: Math.min(...VILLA_AIRFIELD_PAVED.map(r => r.minX)) - 1.3,
-  maxX: Math.max(...VILLA_AIRFIELD_PAVED.map(r => r.maxX)) + 5.3,
-  minZ: Math.min(...VILLA_AIRFIELD_PAVED.map(r => r.minZ)) - 8,
-  maxZ: Math.max(...VILLA_AIRFIELD_PAVED.map(r => r.maxZ)) + 8,
-} as const;
-
 /** Wheel-point parcel, not a licence for vehicles or walkers to roam airside.
  * Test individual wheel contacts so a chassis may straddle adjacent surfaces.
  * The inset is measured from the edge of the PAVED SURFACE, not from the edge of
@@ -204,7 +101,7 @@ export const VILLA_AIRFIELD_BENCH = {
 export function villaAirfieldPavementContains(x: number, z: number, inset = 0): boolean {
   if (!(inset >= 0)) return false;
   const on = (px: number, pz: number) => VILLA_AIRFIELD_PAVED.some(
-    r => px >= r.minX && px <= r.maxX && pz >= r.minZ && pz <= r.maxZ);
+    r => px >= r.minX && px <= r.maxX && pz >= r.minZ && pz <= r.maxZ) || VILLA_TAXI_STRIPS.some(t=>nearLine(px,pz,t.line,t.half));
   if (inset === 0) return on(x, z);
   const d = inset / Math.SQRT2;
   for (const [dx, dz] of [[inset, 0], [-inset, 0], [0, inset], [0, -inset],

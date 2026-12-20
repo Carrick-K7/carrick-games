@@ -39,8 +39,8 @@ export function grandJetCollisions(root: THREE.Group, hull: THREE.Mesh, rig: THR
       return dx * dx + dz * dz < R * R && (!refine || refine(p.x, p.y, p.z, height));
     });
   };
-  const longitudinal = [-15.205, -13.95, -13.10, -12.10, -11.05, -9.60, D.door.z - D.door.width / 2,
-    D.door.z + D.door.width / 2, -6.10, -4.30, -2.20, -.10, 2.00, 4.10, 6.10, 8.10, 10.10, 12.10, 13.60, 15.205];
+  const longitudinal = [D.noseZ, -13.95, -13.10, -12.10, -11.05, -10.34, D.door.z - D.door.width / 2,
+    D.door.z + D.door.width / 2, -6.10, -4.30, -2.20, -.10, 2.00, 4.10, 6.10, 8.10, 10.10, 12.10, 13.60, D.tailZ];
   for (let i = 1; i < longitudinal.length; i++) {
     const z0 = longitudinal[i - 1], z1 = longitudinal[i], za = grandJetSection(z0), zb = grandJetSection(z1);
     const w = Math.max(za.rx, zb.rx), bottom = Math.min(za.cy - za.ry, zb.cy - zb.ry), top = Math.max(za.cy + za.ry, zb.cy + zb.ry);
@@ -68,9 +68,9 @@ export function grandJetCollisions(root: THREE.Group, hull: THREE.Mesh, rig: THR
         (x, y, z) => { const t = clamp((Math.abs(x) - a[0]) / (b[0] - a[0]));
           return z > mix(a[2], b[2], t) - PLAYER_RADIUS && z < mix(a[3], b[3], t) + PLAYER_RADIUS && y > mix(a[1] - .39 * a[4], b[1] - .39 * b[4], t); });
     }
-    const x = sg * 2.62; add('nacelle', `engine-${sg}`, [x - .822, 1.66, 7.30], [x + .822, 3.31, 12.92]);
+    const x = sg * 2.62; add('nacelle', `engine-${sg}`, [x - .822, 1.66, 8.695], [x + .822, 3.31, 14.455]);
   }
-  add('stabiliser', 'fin', [-.246, 3.00, 11.55], [.246, 7.82, 14.68]);
+  add('stabiliser', 'fin', [-.246, 3.00, 11.55], [.246, 7.75, 16.215]);
   GEAR.forEach((g, i) => {
     const k = legs[i], p = k.position, w = i ? .172 : .208;
     add('gear', `tyre-${i}`, [g.x - w - p.x, -p.y, g.z - g.r - p.z], [g.x + w - p.x, g.r * 2 - p.y, g.z + g.r - p.z], k, 'gear');

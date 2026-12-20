@@ -1,3 +1,5 @@
+import { bindG700Fittings } from './villaG700Fittings.js';
+import type { G700Suite } from './villaG700Suite.js';
 import * as THREE from 'three';
 import { fitGrandJetAvionics, type GrandJetCabinFlightState } from './villaGrandJetCabinAvionics.js';
 import { fitGrandJetSaloon } from './villaGrandJetCabinSaloon.js';
@@ -27,8 +29,9 @@ export function createGrandJetCabin() {
   const hide = finish('linen, tailored leathers and wool carpet', .82, .018), wood = finish('figured walnut and brushed fittings', .43, .12);
   const lamp = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); lamp.name = 'shielded warm diffusers';
   root.add(shop.soft.build(hide, 'grandjet-cabin-lining-and-seats'), shop.satin.build(wood, 'grandjet-cabin-joinery-and-fittings'), shop.light.build(lamp, 'grandjet-cabin-light-sources'));
+  const fittings=bindG700Fittings(root.children.filter(o=>o.name.startsWith('grandjet-cabin-')) as THREE.Mesh[]);
   let previousNight = -1, disposed = false;
-  const update = (state: GrandJetCabinFlightState, night = 0) => {
+  const update = (state: GrandJetCabinFlightState & {stickBank?:number;stickPitch?:number}, night = 0, suite?:G700Suite) => {
     if (disposed) return;
     const n = Number.isFinite(night) ? Math.min(1, Math.max(0, night)) : 0;
     if (n !== previousNight) {
@@ -37,7 +40,9 @@ export function createGrandJetCabin() {
       hide.emissiveIntensity = .035 + n * .36; wood.emissiveIntensity = .026 + n * .28;
       lamp.color.setScalar(.76 + n * .16); previousNight = n;
     }
-    flightDeck(state, n);
+    fittings(suite,state.stickBank,state.stickPitch,suite?.elapsed,state.x,state.z,state.heading);
+    lamp.color.setScalar(suite&&!suite.powered?.012:suite?.night?.13:.76+n*.16);
+    flightDeck(state, n, suite?.systems.brightness);
   };
   update({ x: 0, z: 0, y: 0, groundY: 0, speed: 0, pitch: 0, bank: 0, heading: 0 });
   const dispose = () => {

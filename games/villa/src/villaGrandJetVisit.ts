@@ -1,3 +1,4 @@
+import { G700Suite } from './villaG700Suite.js';
 import { GRAND_JET_CABIN_LAYOUT as cabin, grandJetCabinActionAt, stepGrandJetCabinWalk } from './villaGrandJetCabinLayout.js';
 import { VILLA_GRAND_JET as jet, VILLA_GRAND_JET_STEPS } from './villaGrandJetModelDatums.js';
 import type { VillaPosition } from './villaWorld.js';
@@ -7,7 +8,7 @@ const lift=(feet:VillaPosition):VillaPosition=>({...feet,y:feet.y+cabin.standing
 const to=(p:VillaPosition,q:VillaPosition)=>Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);
 const limit=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
 /** The horizontal run of the deployed stair: the standing place outboard of the
- * first nosing, to the door sill. The G650's eight treads are 0.255 m deep,
+ * first nosing, to the door sill. The G700's eight treads are 0.255 m deep,
  * so the run is the airframe's own 2.67 m, not a typed-in number. */
 const STAIR_RUN=Math.abs(jet.door.sill.x-jet.door.foot.x);
 const stairEyes=()=>[jet.door.foot,...VILLA_GRAND_JET_STEPS,jet.door.sill,cabin.entry].map(lift);
@@ -17,29 +18,44 @@ const stairEyes=()=>[jet.door.foot,...VILLA_GRAND_JET_STEPS,jet.door.sill,cabin.
 export class VillaGrandJetVisit {
   phase:VillaGrandJetVisitPhase='outside';
   door=0;
+  readonly suite=new G700Suite();
+  selection=0;
   eye:VillaPosition=lift(jet.door.foot);
   private path:readonly VillaPosition[]=[];
   private next=0;
   private startPath(phase:VillaGrandJetVisitPhase,points:readonly VillaPosition[]){this.phase=phase;this.path=points;this.next=0;}
   board(localFeet:VillaPosition,eyeHeight:number){
     if(this.phase!=='outside')return false;
+    this.suite.groundDoor=true;this.selection=0;
     this.eye={...localFeet,y:localFeet.y+eyeHeight};this.startPath('opening',stairEyes());return true;
   }
-  get action(){return this.phase==='cabin'?grandJetCabinActionAt(this.eye):null;}
+  get action(){return this.phase==='cabin'&&!this.suite.resting?grandJetCabinActionAt(this.eye):null;}
   get readyToFly(){return this.phase==='pilot'&&this.door===0;}
-  enterPilotSeat(){if(this.action!=='pilot')return false;this.startPath('sitting',cabin.pilotPath);return true;}
-  stand(){if(this.phase!=='pilot')return false;this.startPath('rising',[...cabin.pilotPath].reverse());return true;}
+  private pilotPath(){
+    const path=Array.from(cabin.pilotPath);
+    return this.suite.systems.rightSeat?path.map(p=>({...p,x:-p.x})):path;
+  }
+  enterPilotSeat(){if(this.action!=='pilot')return false;this.startPath('sitting',this.pilotPath());return true;}
+  stand(){
+    if(this.phase!=='pilot')return false;
+    const path=this.pilotPath().reverse();
+    this.eye={...path[0]};
+    this.startPath('rising',path);
+    return true;
+  }
   leave(){
-    if(this.action!=='door')return false;
+    if(this.action!=='door'||this.suite.crew)return false;
+    this.suite.groundDoor=true;
     // Already in the left vestibule: go directly onto the sill, never back
     // through a seat or forward toward the pilot before getting off.
     this.startPath('leaving',stairEyes().slice(0,-1).reverse());return true;
   }
   walk(forward:number,side:number,yaw:number,dt:number){
-    if(this.phase!=='cabin')return 0;
+    if(this.phase!=='cabin'||this.suite.resting)return 0;
     const span=Math.max(1,Math.hypot(forward,side)),step=1.18*dt/span;
-    const p=stepGrandJetCabinWalk(this.eye,(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*step,(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*step);
-    const moved=Math.hypot(p.x-this.eye.x,p.z-this.eye.z);this.eye={x:p.x,z:p.z,y:cabin.entry.y+cabin.standingEyeHeight};return moved;
+    const p=stepGrandJetCabinWalk(this.eye,(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*step,(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*step,this.suite.divider);
+    if(this.suite.lavLock&&p.z<4.87)p.z=Math.max(4.87,this.eye.z);
+    const moved=Math.hypot(p.x-this.eye.x,p.z-this.eye.z);if(moved>.001)this.selection=0;this.eye={x:p.x,z:p.z,y:cabin.entry.y+cabin.standingEyeHeight};return moved;
   }
   /** No implicit timers. Menus, lost focus or a stopped instance supply no dt.
    * Latch the stair before the first boarding step; retract only when everyone
@@ -47,7 +63,7 @@ export class VillaGrandJetVisit {
   advance(dt:number):'boarded'|'seated'|'stood'|'out'|null {
     if(!Number.isFinite(dt)||dt<=0)return null;
     dt=Math.min(.25,dt);
-    const open=this.phase!=='outside'&&this.phase!=='pilot'&&this.phase!=='sitting';
+    const open=this.suite.groundDoor&&!this.suite.crew&&this.phase!=='outside'&&this.phase!=='pilot'&&this.phase!=='sitting';
     this.door=limit(this.door+(open?1:-1)*dt/.95,0,1);
     if(this.phase==='opening'){if(this.door<1)return null;this.phase='boarding';}
     if(this.phase==='outside'||this.phase==='cabin'||this.phase==='pilot')return null;
