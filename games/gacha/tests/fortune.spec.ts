@@ -26,45 +26,46 @@ test('the upgrade preserves issued dollars, comparisons and simulated orders nev
   });
   await page.reload();
   const balance = page.locator('[data-value="balance"]');
-  await expect(balance).toHaveText('$1,375,000');
-  await expect(page.locator('[data-value="today"]')).toHaveText('$0');
+  await expect(balance).toHaveText('$1,458,000');
+  await expect(page.locator('[data-value="today"]')).toHaveText('+$83,000');
   const saved = await state(page);
   await balance.click();
-  await expect(page.getByTestId('fortune-balance')).toHaveText('$1,375,000');
+  await expect(page.getByTestId('fortune-balance')).toHaveText('$1,458,000');
   await expect(page.getByTestId('equivalent-gold')).toContainText('kg');
   await expect(page.getByTestId('equivalent-bitcoin')).toContainText('BTC');
-  await expect(page.getByTestId('equivalent-cash')).toContainText('13,750');
+  await expect(page.getByTestId('equivalent-cash')).toContainText('14,580');
   await expect(page.getByTestId('equivalent-bars')).toContainText('13 块');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('wealth-buying')).toHaveAttribute('aria-pressed', 'true');
   const car = page.locator('[data-product="car"]');
-  await expect(car).toContainText('可买 11 辆');
+  await expect(car).toContainText('可买 12 辆');
   await expect(page.locator('[data-product="island"]')).toContainText('暂时买不起');
   await page.getByTestId('affordable-only').check();
   await expect(page.locator('[data-product="island"]')).toBeHidden();
   const add = (id: string) => page.locator(`[data-product="${id}"] button`).last();
   await add('car').click();
+  await add('car').click();
   await add('luxury').click();
   await add('luxury').click();
-  await expect(page.locator('[data-total]')).toHaveText('$1,320,100');
-  await expect(page.locator('[data-remainder]')).toHaveText('$54,900');
+  await expect(page.locator('[data-total]')).toHaveText('$1,440,200');
+  await expect(page.locator('[data-remainder]')).toHaveText('$17,800');
   await expect(add('car')).toBeDisabled();
   await page.keyboard.press('s');
   await expect(page.getByTestId('wealth-wall')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-total]')).toHaveText('$1,320,100');
+  await expect(page.locator('[data-total]')).toHaveText('$1,440,200');
   await page.keyboard.press('s');
   await expect(page.getByTestId('wealth-wall')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('wealth-buying').click();
   await car.getByRole('button').first().click();
   await expect(add('car')).toBeEnabled();
   await page.getByTestId('clear-list').click();
-  await expect(page.locator('[data-remainder]')).toHaveText('$1,375,000');
+  await expect(page.locator('[data-remainder]')).toHaveText('$1,458,000');
   await page.getByTestId('wealth-stats').click();
   await expect(page.locator('.ft-log')).not.toContainText('AWP');
   await expect(page.locator('.ft-log')).toContainText('+$350,000');
   await page.reload();
-  await expect(balance).toHaveText('$1,375,000');
+  await expect(balance).toHaveText('$1,458,000');
   expect(await state(page)).toEqual(saved);
   expect(await page.evaluate(() => localStorage.getItem('other-game-save'))).toBe('intact');
 });
@@ -148,9 +149,11 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
   await page.keyboard.press('Space');
   await expect(screen(page)).toHaveAttribute('data-gacha-screen', 'unlock');
   const opened = await state(page);
-  const reward = opened.wealth.history[0].amount;
-  expect(opened.wealth.history[0]).toMatchObject({ mode: 'case', cost: 50 });
-  expect(opened.wealth.total).toBe(1000 + reward - 50);
+  const box = opened.wealth.history.find((row: {mode: string}) => row.mode === 'case');
+  const reward = box.amount;
+  const awards = reward === 20_000 ? 1 : 0;
+  expect(box).toMatchObject({ mode: 'case', cost: 50 });
+  expect(opened.wealth.total).toBe(1000 + reward - 50 + awards * 500);
   await page.keyboard.press('Escape');
   await page.keyboard.press('2');
   await page.getByTestId('scratch-reveal').click();
@@ -159,7 +162,7 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
   await page.keyboard.press('3');
   const first = page.getByTestId('dice-first');
   const second = page.getByTestId('dice-second');
-  let total = 1000 + reward + ticket - 50 - 20;
+  let total = opened.wealth.total + ticket - 20;
   let diceGross = 0;
   for (const [i, choice] of ['seven', 'high', 'low'].entries()) {
     if (i) await page.getByTestId('dice-next').click();
@@ -191,7 +194,7 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
     diceGross += amount;
     const { wealth } = await state(page);
     expect(wealth.total).toBe(total);
-    expect(wealth.history).toHaveLength(i + 3);
+    expect(wealth.history).toHaveLength(i + 3 + awards);
     expect(wealth.history[0]).toMatchObject({ mode: 'dice', amount, cost: 30 });
     expect(wealth.rounds).toEqual({ case: 1, scratch: 1, dice: i + 1 });
     expect(wealth.earned).toEqual({ case: reward, scratch: ticket, dice: diceGross });
@@ -201,7 +204,7 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
   await expect(page.locator('[data-value="balance"]')).toHaveText(dollars(total));
   await page.getByTestId('gacha-wealth').click();
   await page.getByTestId('wealth-stats').click();
-  await expect(page.locator('.ft-log > div')).toHaveCount(5);
+  await expect(page.locator('.ft-log > div')).toHaveCount(5 + awards);
 });
 
 test('zero prizes stay at $0 while the balance and activity reflect both paid tickets', async ({ page }) => {
@@ -333,13 +336,14 @@ test('the embedded currency face aligns dollars with tabular figures and separat
   const result = await page.evaluate(async () => {
     const c = document.createElement('canvas').getContext('2d')!;
     const measures = [];
-    for (const weight of [400, 700]) {
-      const font = weight + ' 100px "Fortune Text"';
+    for (const family of ['Fortune Currency', 'Fortune Currency Text']) {
+      const font = '700 100px "' + family + '"';
       const faces = await document.fonts.load(font, '$0123456789');
       c.font = font;
       const boxes = Array.from('$0123456789', digit => c.measureText(digit));
       measures.push({
         loaded: faces.length,
+        advance: c.measureText('$1,234,567.89').width,
         widths: new Set(boxes.map(box => box.width)).size,
         top: Math.abs(boxes[0].actualBoundingBoxAscent - boxes[1].actualBoundingBoxAscent),
         bottom: Math.abs(boxes[0].actualBoundingBoxDescent - boxes[1].actualBoundingBoxDescent),
@@ -350,6 +354,9 @@ test('the embedded currency face aligns dollars with tabular figures and separat
         el.querySelector('small')!.getBoundingClientRect().top >= el.querySelector('span')!.getBoundingClientRect().bottom) };
   });
   expect(result.titles).toBe(1);
+  expect(result.measures[0].advance).toBeCloseTo(result.measures[1].advance, 3);
+  await expect(page.locator('[data-value=balance]')).toHaveCSS('font-family', /^"Fortune Currency",/);
+  await expect(page.locator('.ft-cost').first()).toHaveCSS('font-family', /^"Fortune Currency Text",/);
   expect(result.separate).toBeTruthy();
   for (const row of result.measures) {
     expect(row.loaded).toBe(1);

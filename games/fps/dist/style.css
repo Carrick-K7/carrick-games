@@ -119,6 +119,7 @@ h3{font-size:1.14rem;letter-spacing:.06em}
 [data-key="frag"]{right:calc(4% + var(--gap)*2.55);bottom:calc(7% + var(--gap)*1.35)}
 [data-key="slot"]{left:calc(6% + 115px);bottom:8%}
 [data-key="ride"]{left:calc(6% + 115px);bottom:calc(8% + var(--gap))}
+#mobile [data-key="pickup"]{left:calc(3% + var(--gap));top:calc(5% + var(--gap));color:#ffe1a1;border-color:#edc381;background:#302516da}
 @media(orientation:portrait){
  #stick{bottom:24%}
  [data-key="slot"]{left:6%;bottom:8%}

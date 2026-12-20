@@ -71,6 +71,7 @@ export class DiceTable {
   private readonly dice: HTMLElement[];
   private readonly actions: HTMLElement;
   private signature = '';
+  private factor = 1;
 
   constructor(root: HTMLElement, choose: (value: Guess, keyboard: boolean) => void) {
     this.dice = Array.from(root.querySelectorAll<HTMLElement>('.ftg-die'));
@@ -92,10 +93,10 @@ export class DiceTable {
   }
 
   private options(zh: boolean) {
-    const key = [zh, this.group, this.sum].join(':');
+    const key = [zh, this.group, this.sum, this.factor].join(':');
     if (this.signature === key) return;
     this.signature = key;
-    const ticket = `<small class="ft-cost">${zh ? '票价' : 'Ticket'} ${usd(TICKETS.dice)}</small>`;
+    const ticket = `<small class="ft-cost">${zh ? '票价' : 'Ticket'} ${usd(TICKETS.dice * this.factor)}</small>`;
     const tabs = (['range', 'parity', 'sum'] as const).map((group, i) =>
       `<button type="button" data-testid="dice-group-${group}" data-group="${group}" aria-pressed="${this.group === group}">
         ${(zh ? ['大小', '单双 · 对子', '单吊点数'] : ['High / low', 'Odd / even', 'Exact sum'])[i]}
@@ -104,7 +105,7 @@ export class DiceTable {
       const prize = dicePrize(value);
       const rate = prize / TICKETS.dice;
       const rounded = Number(rate.toFixed(2));
-      return `<b>${usd(prize)} <em>${rate === rounded ? '' : '≈'}${rounded}×</em></b>`;
+      return `<b>${usd(prize * this.factor)} <em>${rate === rounded ? '' : '≈'}${rounded}×</em></b>`;
     };
     const options = this.group === 'sum'
       ? `<div class="ftg-sums">${EXACT_SUMS.map(value =>
@@ -125,7 +126,9 @@ export class DiceTable {
     this.actions.innerHTML = `<div class="ftg-tabs">${tabs}</div>${options}`;
   }
 
-  render(zh: boolean, rolling: boolean, guess?: Guess, first?: number, second?: number) {
+  render(zh: boolean, rolling: boolean, guess?: Guess, first?: number, second?: number, factor = 1) {
+    this.factor = factor;
+    this.actions.dataset.large = String(factor >= 100);
     this.options(zh);
     for (const button of this.actions.querySelectorAll<HTMLElement>('[data-guess]')) {
       button.toggleAttribute('data-chosen', rolling && button.dataset.guess === (typeof guess === 'number' ? 'exact' : guess));

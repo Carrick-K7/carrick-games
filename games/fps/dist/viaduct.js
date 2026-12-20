@@ -1,6 +1,6 @@
-import {spans,onEdges,facilities} from './elevation.js?v=2.11.2'
+import {spans,onEdges,facilities,dispatch,cabinWalls} from './elevation.js?v=2.12.0'
 const dark=0x24343d,grey=0x677474,gold=0xeeb552,white=0xe8e4cd,light=0xffedb6
-const paints=[0x357b84,0x285665,0xac532e,0x4b616d,0x883d29,0x336773,0x883d29]
+const paints={rail:0x357b84,lock:0x285665,tanks:0x883d29}
 // A compact stair core with one metre of level landing on taller crossings.
 // Render actual treads. Physics follows the continuous stair envelope.
 export function serviceSteps(g,a,s,paint){
@@ -12,7 +12,8 @@ export function serviceSteps(g,a,s,paint){
   const count=Math.max(1,Math.round((top-bottom)/.165)),depth=(end-start)/count
   for(let i=0;i<count;i++){
    const y=top-(top-bottom)*i/count,z=s*(flat+start+(i+.5)*depth)
-   g.box(0,y/2,z,w,y,depth,i%2?0x929591:0x9b9e98,'cement')
+   const base=a.base||0
+   g.box(0,(y+base)/2,z,w,y-base,depth,i%2?0x929591:0x9b9e98,'cement')
    if(i===0||i===count-1)g.box(0,y+.006,z+s*(depth*.5-.044),w-.42,.012,.07,gold)
   }
   const z0=s*(flat+start),z1=s*(flat+end),posts=Math.ceil((end-start)/2.15)
@@ -30,11 +31,11 @@ export function viaducts(g,m,word){
  dockEquipment(g,m,word)
  word(m,'crossing','↑     /     F O O T B R I D G E','#192f37','#f3d486',45)
  for(const a of spans){
-  const {w,flat,h,x,z,cross,gate,index}=a
-  const paint=paints[index]
+  const {w,flat,h,x,z,cross,gate}=a
+  const paint=paints[a.site]
   const oil=a.site==='tanks',half=w*.5
   g.at(x,0,z,cross?Math.PI/2:0)
-  if(index!==6){
+  if(!a.shared){
    g.box(0,h-.21,0,w,.42,2*flat,0xafada0,'cement',0,0,0,2,3)
    if(!gate)g.box(0,(h-.42)/2,0,w-.03,h-.42,flat*2,0x838a86,'cement',0,0,0,3,2)
   }
@@ -69,6 +70,19 @@ export function viaducts(g,m,word){
  }
 }
 function dockEquipment(g,m,word){
+ const {east,west,half,flights}=dispatch
+ g.at((west+east)/2,0,dispatch.z)
+ g.box(0,dispatch.h/2,0,east-west,dispatch.h,2*half,0x8f9391,'cement',0,0,0,3,3)
+ for(const s of [-1,1]){
+  g.box(0,dispatch.h+.01,s*(half-.14),east-west,.02,.19,gold)
+  for(const j of [-3,-1,1,3])g.box(j,dispatch.h/2,s*(half-.04),.22,dispatch.h,.14,dark)
+ }
+ g.reset()
+ for(const f of flights){
+  g.at(f.x,0,f.z,Math.PI/2)
+  serviceSteps(g,f,1,paints.lock)
+  g.reset()
+ }
  word(m,'dispatch','02   /   FREIGHT CONTROL','#153640','#fff2c5',42)
  word(m,'valves','E   /   VALVES','#773622','#fff2c5',60)
  for(const b of facilities){
@@ -92,15 +106,22 @@ function dockEquipment(g,m,word){
    g.box(0,.77,0,.61,1.54,.61,dark)
    for(let i=0;i<3;i++)g.box(0,.4+.43*i,0,.63,.21,.63,gold)
   }else if(kind==='booth'){
-   g.box(0,1.21,0,w,2.42,d,0xb1ac96,'cement',0,0,0,2,1)
-   g.box(0,3.91,0,w,2.98,d,0x2b6673,'plate',0,0,0,3,1)
-   g.box(0,5.29,0,w+.42,.26,d+.38,grey)
+   cabinWalls(b,(x,y,z,w,h,d)=>g.box(x,y,z,w,h,d,h<.3?grey:0x365961,'plate'))
+   g.box(0,h-.25,0,1.13,.04,.17,light,'light')
+   g.box(0,.036,0,w-.3,.072,d-.3,dark,'plate')
+   g.box(0,1.5,-d/2+.17,1.73,.94,.055,grey)
+   g.add('plane',0,1.55,-d/2+.201,1.57,.44,1,white,'dispatch')
+   // East-facing service window with sill, mullions and dispatch sign.
+   g.box(w/2+.02,1.59,0,.07,1.24,d-.46,0x192b34)
+   g.box(w/2+.12,.95,0,.29,.09,d-.26,gold)
+   for(const i of [-1,0,1])g.box(w/2+.065,1.59,i,.07,1.31,.065,white)
+   g.add('plane',w/2+.03,2.51,0,2.84,.48,1,white,'dispatch',0,Math.PI/2)
    for(const s of [-1,1]){
-    g.box(0,3.65,s*4.02,1.71,1.45,.06,0x203435)
-    g.box(s*1.13,3.9,0,.08,1.36,7.44,0x162b34)
-    for(let i=-3;i<=3;i++)g.box(s*1.19,3.9,i,.1,1.48,.08,white)
-    g.box(s*1.22,3.12,0,.18,.095,7.65,gold)
+    g.box(s*.84,1.14,d/2,.08,2.28,.08,grey)
+    g.box(-w/2,1.14,s*.84,.08,2.28,.08,grey)
    }
+   g.box(0,2.33,d/2,1.76,.1,.08,gold)
+   g.box(-w/2,2.33,0,.08,.1,1.76,gold)
   }else if(kind==='manifold'){
    g.box(0,h/2,0,w,h,d,0xa24a32,'plate')
    for(const s of [-1,1]){

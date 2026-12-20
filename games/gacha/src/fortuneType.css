@@ -18,9 +18,25 @@
   font-weight:550 900;
   font-display:swap;
 }
+/* Original tabular currency figures. Fine engraved counters are reserved
+   for large amounts. The solid cut has exactly the same advances. */
+@font-face {
+  font-family:"Fortune Currency";
+  src:url("./fonts/fortune-currency.woff2") format("woff2");
+  font-weight:400 900;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Fortune Currency Text";
+  src:url("./fonts/fortune-currency-text.woff2") format("woff2");
+  font-weight:400 900;
+  font-display:swap;
+}
 #gameApp, body {
   --ft-serif:"Fortune Display","Songti SC","Noto Serif CJK SC",Georgia,serif;
   --ft-text-face:"Fortune Text","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --ft-money:"Fortune Currency Text",var(--ft-text-face);
+  --ft-currency:"Fortune Currency",var(--ft-money);
   --font-ui:var(--ft-text-face);
   font-family:var(--ft-text-face);
   font-variant-numeric:lining-nums tabular-nums;
@@ -29,9 +45,28 @@
   font-family:var(--ft-serif);
   letter-spacing:.04em;
 }
-#gameApp .ft-center :is(strong, b, output), .ft-quick b, .ft-cost, .ftg-prize, .ft-gain {
-  font-family:var(--ft-text-face);
+#gameApp :is(.ft-cost, .ft-small-balance, .ft-gain, .ft-quick b, [data-nav=daily],
+  .ftg-prize, .ftg-price, [data-guess] b, .ft-vault-copy b, .ft-estimate b,
+  .ft-modes b, .ft-log b, .ft-log small, .ft-products small, .ft-eq-grid small, .ft-chart > div:last-child,
+  .ft-metric b, .ft-unlocks article :is(small, b)) {
+  font-family:var(--ft-money);
   font-variant-numeric:lining-nums tabular-nums;
   letter-spacing:0;
 }
-#gameApp .ft-center time, .ft-caption, .ftg-price, .ftg-message { letter-spacing:.025em; }
+#gameApp [data-guess] em { font-family:var(--ft-text-face); }
+#gameApp .ft-center time, .ftg-message { letter-spacing:.025em; }
+#gameApp :is(.ft-vault-copy strong, .ftg-outcome .ftg-prize) { font-family:var(--ft-currency); }
+
+/* The change in value is communicated in text even when gradients are disabled. */
+@supports (background-clip:text) or (-webkit-background-clip:text) {
+  @media (forced-colors:none) {
+    .ft-amount strong, .ft-vault-copy strong, .ftg-outcome [data-dollars]:not([data-dollars="0"]) .ftg-prize {
+      background:linear-gradient(110deg, transparent 15%, #fff9cf55 34%, transparent 49%),
+        linear-gradient(177deg,#c78d48 4%,#ffdd93 20%,#fff7d8 41%,#f4c578 55%,#ffe6a9 74%,#c4853f 91%);
+      -webkit-background-clip:text;
+      background-clip:text;
+      -webkit-text-fill-color:transparent;
+      filter:drop-shadow(0 1px 0 #7e5025) drop-shadow(0 2px 6px #05060150);
+    }
+  }
+}

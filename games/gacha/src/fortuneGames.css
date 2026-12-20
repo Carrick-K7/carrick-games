@@ -53,7 +53,7 @@
   text-wrap: balance;
 }
 .ftg [role="status"] :empty { display: none; }
-.ftg-prize { color: var(--ft-gold); font-size: 1.28em; font-variant-numeric: tabular-nums; }
+.ftg-prize { color: var(--ft-gold); font-size: clamp(26px,5.2cqh,42px); line-height:1.14; font-variant-numeric: tabular-nums; }
 .ftg [data-dollars="0"] .ftg-prize { color: var(--ft-text); }
 .ftg-warning { color: var(--ft-gold); font-size: 14px; }
 .ftg button {
@@ -130,7 +130,7 @@
   width: 14cqi;
   height: 14cqi;
   border-radius: 50%;
-  font: 700 8.4cqi/1 var(--ft-serif);
+  font: 700 8.4cqi/1 var(--ft-money);
   letter-spacing: 0;
   color: #704920;
   text-shadow: 0 1px 0 #fff1c1;
@@ -158,9 +158,9 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-items: center;
-  font: 700 6.1cqi/1.15 var(--ft-text-face);
+  font: 700 6.5cqi/1.15 var(--ft-money);
   font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: -.045em;
+  letter-spacing: 0;
   color: #103929;
   background:
     repeating-linear-gradient(50deg, #bc8b3012 0 1px, transparent 1px 4px),
@@ -355,4 +355,10 @@
   .ftg-sums { grid-template-columns:repeat(6,minmax(0,1fr)); max-width:350px; gap:4px; }
   .ftg-sums button { min-height:36px; }
   .ftg .ftg-exact { font-size:14px; padding:4px; gap:1px 12px; }
+}
+
+@container ftg (width < 550px) or (height < 470px) {
+  .ftg-choices [data-guess] b { flex-wrap:wrap; justify-content:center; gap:2px 5px; }
+  [data-large=true] .ftg-choices [data-guess] em { flex-basis:100%; }
+  [data-large=true] .ftg-choices .ft-cost { width:96%; white-space:normal; }
 }

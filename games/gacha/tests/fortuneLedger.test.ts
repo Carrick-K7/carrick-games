@@ -142,7 +142,7 @@ describe('Fortune simulated USD', () => {
     expect(checkIn(restored, beforeMidnight)).toBe(false);
     expect(restored.wealth).toMatchObject({
       total: 1_090, peak: 1_090, today: 60, best: 0, bestNet: 0, checkIns: 2,
-      day: '2027-01-01', lastCheckIn: '2027-01-01', curve: [1_000, 970, 1_030, 1_090],
+      day: '2027-01-01', lastCheckIn: '2027-01-01', curve: [1_000, 970], closes: { '2026-12-31': 1_030, '2027-01-01': 1_090 },
       rounds: { case: 0, scratch: 0, dice: 1 }, earned: { case: 0, scratch: 0, dice: 0 },
     });
     expect(restored.wealth.history[0]).toEqual({ mode: 'checkin', amount: 60, cost: 0, at: midnight });
@@ -168,7 +168,7 @@ describe('Fortune simulated USD', () => {
       earned: { case: 215, scratch: 42, dice: 31 },
       spent: { case: 100, scratch: 40, dice: 60 },
       rounds: { case: 2, scratch: 2, dice: 2 },
-      curve: [1_000, 1_002, 1_007, 1_067, 1_068, 1_068, 1_178, 1_148],
+      curve: [1_000, 1_002, 1_007, 1_068, 1_068, 1_178, 1_148],
     });
     expect(stats.totalPulls).toBe(0);
     expect(stats.itemCounts).toEqual({});

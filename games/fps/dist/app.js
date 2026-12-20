@@ -1,22 +1,22 @@
-import {outcome} from './outcome.js?v=2.11.2'
-import {readMods,customize} from './attachments.js?v=2.11.2'
-import {workbench,bindBench} from './workbench.js?v=2.11.2'
-import {modeTiles,serviceRecord} from './deck.js?v=2.11.2'
-import {transfers} from './profile.js?v=2.11.2'
-import {formats,sideName} from './matches.js?v=2.11.2'
-import {tricks} from './tricks.js?v=2.11.2'
-import {Redeploy} from './redeploy.js?v=2.11.2'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.11.2'
-import {coast,breakthrough} from './harbour.js?v=2.11.2'
-import {icon,embers,silhouette} from './ui.js?v=2.11.2';
-import {Pace,FrameLoop} from './pace.js?v=2.11.2'
-import {Tape,action as drive} from './tape.js?v=2.11.2'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.11.2'
-import {media} from './resources.js?v=2.11.2'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.11.2'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.11.2';
-import {Interface,chart} from './hud.js?v=2.11.2';
-import {AudioEngine} from './sound.js?v=2.11.2';
+import {outcome} from './outcome.js?v=2.12.0'
+import {readMods,customize} from './attachments.js?v=2.12.0'
+import {workbench,bindBench} from './workbench.js?v=2.12.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.12.0'
+import {transfers} from './profile.js?v=2.12.0'
+import {formats,sideName} from './matches.js?v=2.12.0'
+import {tricks} from './tricks.js?v=2.12.0'
+import {Redeploy} from './redeploy.js?v=2.12.0'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.12.0'
+import {coast,breakthrough} from './harbour.js?v=2.12.0'
+import {icon,embers,silhouette} from './ui.js?v=2.12.0';
+import {Pace,FrameLoop} from './pace.js?v=2.12.0'
+import {Tape,action as drive} from './tape.js?v=2.12.0'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.12.0'
+import {media} from './resources.js?v=2.12.0'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.12.0'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.12.0';
+import {Interface,chart} from './hud.js?v=2.12.0';
+import {AudioEngine} from './sound.js?v=2.12.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -72,7 +72,7 @@ const redeploy=new Redeploy(id=>{
   lock();sfx.init();sfx.ambient(true);sfx.music('deploy');loop.start(view.soft)
  }
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.11.2')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.12.0')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -133,7 +133,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.11.2'),import('./sim.js?v=2.11.2'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.12.0'),import('./sim.js?v=2.12.0'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -182,6 +182,7 @@ function visit(where,begin=null){
   else b.removeAttribute('aria-current')
  })
  if(where==='armory'){
+  sfx.effects()
   const id=featured=galleryItems.includes(begin)?begin:cfg.kit,k=customize(id,cfg.mods[id])
   const selected=equipped(cfg)
   const group=(items,slot)=>'<div class="slot"><h3><b>'+(slot+1)+'</b>'+slotNames[slot]+'</h3>'+items.map(i=>{
@@ -215,7 +216,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.11.2')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.12.0')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -227,7 +228,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.11.2')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.12.0')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -260,7 +261,7 @@ function show(id){
  let title='',content='',badge=''
  if(id==='help'){
   title='操作指南';
-  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['滑铲','冲刺时按 C'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Ctrl'],['切换单发 / 连发','B'],['换弹','R'],['主武器 / 副武器 / 刀','1 / 2 / 3'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['手雷','点按 G 快投，按住拉环，松开投出'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['倒地后换装','空格或 B，按 1 – 3 换装'],['立即复活 / 继续观战','Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
+  const keys=[['移动','W A S D'],['转动视角','鼠标 / 方向键'],['开火','左键'],['切换瞄准','右键'],['冲刺','Shift'],['跳跃','空格'],['蹲下 / 起身','点按 C'],['滑铲','冲刺时按 C'],['左右侧头','按住 Q / E'],['卧倒 / 起身','点按 Ctrl'],['切换单发 / 连发','B'],['换弹','R'],['拾取武器 / 同款补弹','X'],['主武器 / 副武器 / 刀','1 / 2 / 3'],['循环切换','滚轮'],['检视 / 连续检视','点按 / 按住 F'],['收回检视','R'],['挥击 / 检视刀具','左键 / 右键'],['开关激光','L'],['手雷','点按 G 快投，按住拉环，松开投出'],['进入 / 离开装甲车','V'],['反装甲 RPG · 突破模式','5'],['战术地图','M'],['倒地后换装','空格或 B，按 1 – 3 换装'],['立即复活 / 继续观战','Enter'],['性能详情','F8'],['对局战绩','按住 Tab'],['暂停','Esc / P']];
   content=touch?'<p>左侧摇杆移动，推到最上方冲刺。点按投掷键快投，按住拉环并计时，松手投出。点按蹲键切换蹲下和起身，冲刺时按蹲键滑铲。突破模式点按 RPG 取出或收起反装甲武器。点按卧倒后推摇杆匍匐，点起身恢复站姿，按住左探或右探侧头。滑动右侧转动视角。横屏点按底部装备栏，窄屏点按切换。点按检视看一次，按住连续检视，开火立即打断。自动武器可点按左上角的射击模式切换单发和连发。装配激光器后，点按左上角的激光键开关。建议横屏游玩。</p>':'<div class="controls">'+keys.map(([s,key])=>row(s,'<kbd>'+key+'</kbd>')).join('')+'</div>';
   content+='<p class="tip">装甲车停在初始部署点旁。上车后前后移动，左右转向，视角独立控制。友军有青色臂带和头顶标记。副武器可选一把狙击枪或手枪。脱离交火后自动回血，爆破模式显示生命值，其他模式看画面边缘的变化。</p>'
  }else if(id==='options'){
@@ -353,7 +354,8 @@ function finish(){
  // Leave the last rendered frame intact. The simulation and scoring have
  // already stopped, including when the final elimination ends a replay.
  const match=round,banner=$('verdict')
- for(const id of ['mobile','notice','telemetry','hud'])$(id).hidden=true
+ // The scope and reticle are painted on the HUD over the last world frame.
+ for(const id of ['mobile','notice','telemetry'])$(id).hidden=true
  banner.dataset.result=round.draw?'draw':round.win?'victory':'loss'
  banner.querySelector('strong').textContent=round.draw?'平局':round.win?'胜利':'失败'
  banner.querySelector('span').textContent=round.rules.title+'　·　'+(round.format?
@@ -361,7 +363,7 @@ function finish(){
  banner.hidden=false
  setTimeout(()=>{
   if(mode!=='end'||round!==match)return
-  banner.hidden=true;$('hud').hidden=false
+  banner.hidden=true
   show('end')
  },3000)
 }
@@ -371,6 +373,7 @@ function roundEvent(k,e){
  if(k==='roundStart')note('第 '+round.set+' 回合　·　'+sideName(round)+(round.set===7?'　·　已换边':''),2300)
  if(k==='deploy'&&!watching)redeploy.enter(round)
  if(k==='fireMode')shownKit=null
+ if(k==='pickup')note(kits[e.id].name+(e.rounds?'　备弹 +'+e.rounds:'　已拾取'),1050)
  if(k==='laser'){shownKit=null;note(e.on?'激光已开启':'激光已关闭',850)}
  if(k==='transfer')note(e.id+' 区炸弹已安装',1800)
  if(k==='bombDrop'&&round.attack===round.team)note('炸弹掉落，跟随金色箱标拾取',1750)
@@ -593,6 +596,7 @@ window.addEventListener('keydown',e=>{
   case 'KeyR':issue('load');break;
   case 'KeyG':issue('toss');break;
   case 'KeyV':issue('ride');break;
+  case 'KeyX':issue('pickup');break;
   case 'KeyC':keys.crouchTap=true;break;
   case 'ControlLeft':case 'ControlRight':keys.proneTap=true;break;
   case 'Tab':hud.scores=true;break;
@@ -615,6 +619,7 @@ function updateBelt(){
   prone.setAttribute('aria-pressed',String(flat))
  }
  prone.hidden=!!round.p.ride
+ mobile.querySelector('[data-key="pickup"]').hidden=!round.nearbyDrop()
  if(mobile.dataset.slot===String(slot)&&shownKit===round.items)return
  mobile.dataset.slot=String(slot)
  shownKit=round.items
@@ -659,7 +664,7 @@ mobile.addEventListener('pointerdown',e=>{
  else if(k==='aim')aim()
  if(k==='jump')keys.jump=true;if(k==='fire')keys.tap=keys.fire=true;
  if(hotKey.includes(k))issue(k)
- if(k==='laser'||k==='fireMode'||k==='launcher')issue(k)
+ if(k==='laser'||k==='fireMode'||k==='launcher'||k==='pickup')issue(k)
  if(k==='frag'){keys.KeyG=true;issue('toss')}
  if(k==='slot')swapSlot();if(k==='reload')issue('load');if(k==='ride')issue('ride');if(k==='pause')pause()
 });
@@ -736,9 +741,16 @@ lobby.removeAttribute('inert')
 route()
 window.dispatchEvent(new Event('carrick:ready'))
 if(!compact)refineCover()
-// Give the first interaction (especially streaming music) a head start.
-setTimeout(()=>{
- if(mode==='home'&&panel==='home'&&!document.hidden&&!navigator.connection?.saveData)
-  battlefield().then(refineCover).catch(error=>console.warn('Battle preload deferred',error))
-},650)
+// Optional warm-up must not monopolize the connection during a song.
+// The Play button always starts the foreground load immediately.
+function warmField(){
+ if(mode!=='home'||panel!=='home'||document.hidden||navigator.connection?.saveData)return
+ const score=sfx.score
+ if(score?.loading||score?.stream&&!score.stream.complete||compact&&score?.playing){
+  setTimeout(warmField,1500)
+  return
+ }
+ battlefield().then(refineCover).catch(error=>console.warn('Battle preload deferred',error))
+}
+setTimeout(warmField,compact?4000:650)
 window.addEventListener('hashchange',route)

@@ -29,7 +29,7 @@ describe('Fortune wealth comparisons', () => {
   it('selects the highest earned title in either locale', () => {
     expect(rank(1000, true)).toBe('小有积蓄');
     expect(rank(1199, false)).toBe('On the rise');
-    expect(rank(999999, true)).toBe('初有身家');
+    expect(rank(999999, true)).toBe('蓝钻巨擘');
     expect(rank(1000000, false)).toBe('Millionaire');
     expect(rank(1e15, true)).toBe('星际财阀');
   });

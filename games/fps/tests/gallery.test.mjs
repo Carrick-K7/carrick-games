@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.11.2'
-import {dist,trace,clear,free} from '../dist/world.js?v=2.11.2'
-import {galleries,upperLevel as H,slab,interiorRoof} from '../dist/gallery.js?v=2.11.2'
-import {deckAt} from '../dist/layout.js?v=2.11.2'
-import {advanceProp} from '../dist/handling.js?v=2.11.2'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {dist,trace,clear,free,mobility} from '../dist/world.js?v=2.12.0'
+import {galleries,upperLevel as H,slab,interiorRoof} from '../dist/gallery.js?v=2.12.0'
+import {deckAt} from '../dist/layout.js?v=2.12.0'
+import {advanceProp} from '../dist/handling.js?v=2.12.0'
 const r=new Round({format:3,seed:6}),{p,nav,boxes}=r,u=r.units[1],enemy=r.units[16]
 assert.equal(galleries.length,3)
 for(const h of galleries){
@@ -13,7 +13,7 @@ for(const h of galleries){
   r.units=[p];r.spawn(p)
   const yaw=f.cross?Math.PI/2*f.s:(f.s<0?0:Math.PI)
   Object.assign(p,f.point(back?6.9:-1),{y:back?H:0,yaw:yaw+(back?Math.PI:0)})
-  for(let i=0;i<95;i++){
+  for(let i=0;i<95/mobility(r.gun);i++){
    const y=p.y
    r.player(1/60,{KeyW:true})
    assert(Math.abs(y-p.y)<.13)

@@ -1,4 +1,4 @@
-# Carrick Fortune sound credits
+# Carrick Fortune credits
 
 The case-opening kit in `public/audio/` is built from **CC0 (public domain)**
 recordings published by [Kenney](https://kenney.nl/assets) as *Casino Audio*,
@@ -49,3 +49,15 @@ font service or runtime dependency. The subsets are renamed and stripped
 of hints and layout features. The Text faces retain tabular advances and
 fit the dollar outline to the vertical extent of zero at 90% of its original
 outline width. Source copyright and license notices accompany each release.
+
+
+Fortune Currency and Fortune Currency Text are original numeral designs for
+Carrick Fortune. Both use matching widths for the dollar sign and digits.
+The large face has engraved strokes. The small face uses solid outlines.
+
+## Wealth center artwork
+
+The medal, product and reserve atlases in `src/medals.webp`, `src/showroom.webp`
+and `src/reserves.webp` were generated for Carrick Fortune with OpenAI image
+generation. They are decorative illustrations. Product names and prices come
+from the separate in-game catalogue.

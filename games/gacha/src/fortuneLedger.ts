@@ -1,3 +1,4 @@
+import { HONORS } from './fortuneHonors.js';
 import { GACHA_POOL } from './gachaData.js';
 import type { GachaStats } from './gachaStorage.js';
 
@@ -5,13 +6,16 @@ export const TICKETS = { case: 50, scratch: 20, dice: 30 } as const;
 export const START_BALANCE = 1_000;
 export const DAILY_BONUS = 60;
 export const FORTUNE_HISTORY_LIMIT = 50;
-// One opening balance followed by up to 100 settled transactions.
+// One opening balance followed by up to 100 settled rounds. Keep calendar data independently.
 export const FORTUNE_CURVE_LIMIT = 101;
+
+export const DAILY_LIMIT = 3660;
+export const MAX_LEVERAGE = 10_000;
 
 export type FortuneMode = keyof typeof TICKETS;
 
 export interface FortuneEntry {
-  mode: FortuneMode | 'checkin';
+  mode: FortuneMode | 'checkin' | 'milestone';
   amount: number;
   cost: number;
   at: number;
@@ -36,6 +40,8 @@ export interface FortuneLedger {
   spent: Record<FortuneMode, number>;
   history: FortuneEntry[];
   curve: number[];
+  closes: Record<string, number>;
+  honors: number;
 }
 
 const rewards = new Map(Object.values(GACHA_POOL).flat().map(item => [item.id, item.reward]));
@@ -59,7 +65,7 @@ export function balanceChange(dollars: number, zh: boolean): string {
 
 export function emptyLedger(total = START_BALANCE): FortuneLedger {
   return {
-    total, peak: total, curve: [total], today: 0, day: '', lastCheckIn: '', checkIns: 0,
+    total, peak: total, curve: [total], closes: {}, honors: 0, today: 0, day: '', lastCheckIn: '', checkIns: 0,
     best: 0, bestNet: 0, streak: 0, bestStreak: 0, streakProfit: 0, bestStreakProfit: 0,
     rounds: { case: 0, scratch: 0, dice: 0 },
     earned: { case: 0, scratch: 0, dice: 0 },
@@ -87,7 +93,14 @@ export function isTimestamp(value: unknown): value is number {
   return isAmount(value) && value <= 253_402_214_399_999; // Keep local years within four digits.
 }
 
-/** Append one net balance only. There is no intermediate debit for the chart to render. */
+export function maxLeverage(balance: number, mode: FortuneMode): number {
+  return Math.min(MAX_LEVERAGE, Math.floor(balance / TICKETS[mode]));
+}
+
+export function canPlay(balance: number, mode: FortuneMode, factor: number): boolean {
+  return isAmount(balance) && isAmount(factor) && factor >= 1 && factor <= maxLeverage(balance, mode);
+}
+
 function record(wealth: FortuneLedger, entry: FortuneEntry): void {
   const delta = entry.amount - entry.cost;
   const day = localDay(entry.at);
@@ -95,10 +108,26 @@ function record(wealth: FortuneLedger, entry: FortuneEntry): void {
   wealth.day = day;
   wealth.total += delta;
   wealth.peak = Math.max(wealth.peak, wealth.total);
-  wealth.curve.push(wealth.total);
-  if (wealth.curve.length > FORTUNE_CURVE_LIMIT) wealth.curve.shift();
+  if (!(day in wealth.closes) && Object.keys(wealth.closes).length >= DAILY_LIMIT) {
+    delete wealth.closes[Object.keys(wealth.closes).sort()[0]];
+  }
+  wealth.closes[day] = wealth.total;
   wealth.history.unshift(entry);
   if (wealth.history.length > FORTUNE_HISTORY_LIMIT) wealth.history.length = FORTUNE_HISTORY_LIMIT;
+}
+
+// Paid tiers form a prefix. The durable count outlives both history buffers.
+// Run this on old saves too, using the historical high even after a drawdown.
+export function grantHonors(wealth: FortuneLedger, at: number): number {
+  if (!isTimestamp(at)) return 0;
+  const before = wealth.total;
+  while (wealth.honors < HONORS.length) {
+    const { target, bonus } = HONORS[wealth.honors];
+    if (wealth.peak < target || !isAmount(wealth.total + bonus)) break;
+    record(wealth, { mode: 'milestone', amount: bonus, cost: 0, at });
+    wealth.honors++;
+  }
+  return wealth.total - before;
 }
 
 export function canCheckIn(wealth: FortuneLedger, at: number): boolean {
@@ -113,17 +142,20 @@ export function checkIn(stats: GachaStats, at: number): boolean {
   record(wealth, { mode: 'checkin', amount: DAILY_BONUS, cost: 0, at });
   wealth.lastCheckIn = wealth.day;
   wealth.checkIns++;
+  grantHonors(wealth, at);
   return true;
 }
 
 /** Charge the full ticket before allowing any payout, even for a profitable round.
  * The caller updates case-only counters and saves the whole snapshot on success. */
 export function settle(
-  stats: GachaStats, mode: FortuneMode, amount: number, at: number, itemId?: string,
+  stats: GachaStats, mode: FortuneMode, basePrize: number, at: number, itemId?: string, factor = 1,
 ): boolean {
   const { wealth } = stats;
-  const cost = TICKETS[mode];
-  if (!isAmount(cost) || !isAmount(amount) || !isTimestamp(at) || wealth.total < cost) return false;
+  if (!canPlay(wealth.total, mode, factor) || !isAmount(basePrize) || !isTimestamp(at)) return false;
+  const amount = basePrize * factor;
+  const cost = TICKETS[mode] * factor;
+  if (!isAmount(amount)) return false;
   const net = amount - cost;
   if (!isAmount(wealth.total + net) || !isAmount(wealth.earned[mode] + amount)
     || !isAmount(wealth.spent[mode] + cost) || !isAmount(wealth.rounds[mode] + 1)
@@ -132,7 +164,12 @@ export function settle(
 
   const entry: FortuneEntry = { mode, amount, cost, at };
   if (mode === 'case' && itemId) entry.itemId = itemId;
+  if (wealth.curve.length === 1) wealth.curve[0] = wealth.total;
   record(wealth, entry);
+  grantHonors(wealth, at);
+  // One completed round, including any awards. Claims never add fictitious rounds.
+  wealth.curve.push(wealth.total);
+  if (wealth.curve.length > FORTUNE_CURVE_LIMIT) wealth.curve.shift();
   wealth.rounds[mode]++;
   wealth.earned[mode] += amount;
   wealth.spent[mode] += cost;
