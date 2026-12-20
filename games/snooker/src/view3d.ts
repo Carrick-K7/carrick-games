@@ -8,7 +8,8 @@ import type { ViewState, TableSize, TableRenderer } from './view2d';
 import { buildTable, buildCue, buildVenues, updateVenue, studioEnvironment } from './table-scene';
 import { Software3D } from './software3d';
 import { buildMatchLighting, setMatchVenue } from './match-lighting';
-import { SmartCamera, cameraPosition } from './smart-camera';
+import { SMART_FOV, SmartCamera, cameraPosition } from './smart-camera';
+import { frameFullTable, TABLE_ELEVATION, TABLE_YAW } from './table-camera';
 
 function contactShadow() {
   const canvas = document.createElement('canvas');
@@ -33,7 +34,7 @@ export class View3D implements TableRenderer {
   private gl: THREE.WebGLRenderer | null = null;
   private software: Software3D | null = null;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(35, 1, 0.015, 50);
+  private camera = new THREE.PerspectiveCamera(SMART_FOV, 1, 0.015, 50);
   private size!: TableSize;
   private ballMeshes = new Map<number, THREE.Mesh>();
   private ballShadows = new Map<number, THREE.Mesh>();
@@ -43,8 +44,8 @@ export class View3D implements TableRenderer {
   private handZone: THREE.Mesh;
   private ray = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -R);
-  private yaw = 0;
-  private elevation = 0.79;
+  private yaw = TABLE_YAW;
+  private elevation = TABLE_ELEVATION;
   private zoom = 1;
   private baseDistance = 4;
   private displayedGuide?: Guide;
@@ -221,6 +222,9 @@ export class View3D implements TableRenderer {
         const dx = this.camera.position.x - target.x,
           dz = this.camera.position.z - target.z,
           dy = this.camera.position.y - R;
+        // Match the apparent scale when switching from the broadcast lens.
+        const scale =
+          Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(SMART_FOV / 2));
         this.smart.seed({
           x: target.x,
           z: target.z,
@@ -228,8 +232,9 @@ export class View3D implements TableRenderer {
           lookZ: target.z,
           yaw: Math.atan2(dx, dz),
           elevation: Math.atan2(dy, Math.hypot(dx, dz)),
-          distance: Math.hypot(dx, dy, dz),
+          distance: Math.hypot(dx, dy, dz) * scale,
         });
+        this.setRoomLens();
       }
       this.updateCamera();
     }
@@ -324,17 +329,28 @@ export class View3D implements TableRenderer {
   resize(size: TableSize) {
     const { width: w, height: h, dpr } = size;
     if (!this.size || this.size.width < this.size.height !== w < h) {
-      this.yaw = this.overviewActive ? (w < h ? -1.525 : -0.64) : w < h ? -Math.PI / 2 : 0;
-      this.elevation = this.overviewActive ? 0.284 : w < h ? 1.12 : 0.79;
+      this.yaw = this.overviewActive ? (w < h ? -1.525 : -0.64) : TABLE_YAW;
+      this.elevation = this.overviewActive ? 0.284 : TABLE_ELEVATION;
     }
     this.size = size;
     const scale = Math.min(dpr, 2, Math.sqrt(3_000_000 / (w * h)));
     this.gl?.setSize(Math.max(1, Math.floor(w * scale)), Math.max(1, Math.floor(h * scale)), false);
     this.software?.resize(w, h, dpr);
+    if (this.overviewActive || this.smartView) this.setRoomLens();
+    if (this.overviewActive) this.fitOverview();
+    this.updateCamera();
+  }
+  private setRoomLens() {
+    const size = this.size;
+    const { width: w, height: h } = size;
     // In portrait, widen the lens inside the room. Pulling the camera
     // through a wall to fit the cloth would expose the back of the set.
-    this.camera.fov = this.overviewActive && w < h ? (2 * Math.atan((0.59 * h) / w) * 180) / Math.PI : 35;
+    this.camera.fov = this.overviewActive && w < h ? (2 * Math.atan((0.59 * h) / w) * 180) / Math.PI : SMART_FOV;
     this.camera.setViewOffset(w, h, (size.right - size.left) / 2, (size.bottom - size.top) / 2, w, h);
+  }
+  private fitOverview() {
+    const size = this.size;
+    const { width: w, height: h } = size;
     // Fit the actual playing area between the HUDs in a bounded search.
     const corners: THREE.Vector3[] = [];
     for (const x of [-W / 2 - 0.19, W / 2 + 0.19]) {
@@ -356,7 +372,6 @@ export class View3D implements TableRenderer {
       else low = this.baseDistance;
     }
     this.baseDistance = high;
-    this.updateCamera();
   }
   private updateCamera(fitting = false) {
     this.dirty = true;
@@ -367,10 +382,13 @@ export class View3D implements TableRenderer {
       this.camera.updateMatrixWorld();
       return;
     }
-    const d =
-      this.overviewActive && !fitting
-        ? Math.max(this.size.width < this.size.height ? 4.28 : 5.25, this.baseDistance * 1.06) / this.zoom
-        : this.baseDistance / (fitting ? 1 : this.zoom);
+    if (!this.overviewActive) {
+      frameFullTable(this.camera, this.size, this.yaw, this.elevation, this.zoom);
+      return;
+    }
+    const d = fitting
+      ? this.baseDistance
+      : Math.max(this.size.width < this.size.height ? 4.28 : 5.25, this.baseDistance * 1.06) / this.zoom;
     this.camera.position.set(
       Math.sin(this.yaw) * Math.cos(this.elevation) * d,
       Math.sin(this.elevation) * d,
@@ -423,8 +441,8 @@ export class View3D implements TableRenderer {
   resetCamera() {
     this.overviewActive = false;
     this.smart.resume();
-    this.yaw = this.size.width < this.size.height ? -Math.PI / 2 : 0;
-    this.elevation = this.size.width < this.size.height ? 1.12 : 0.79;
+    this.yaw = TABLE_YAW;
+    this.elevation = TABLE_ELEVATION;
     this.zoom = 1;
     this.resize(this.size);
   }
