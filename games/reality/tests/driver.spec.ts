@@ -97,21 +97,23 @@ test('driver controls on bus 179 flash and cancel indicators and call the next s
   await page.keyboard.press('n');
   await expect.poll(() => lastCall(page)).toBe('cancel');
   await page.keyboard.press('n');
+  // Reopening at the previous stop must not announce arrival at the next one.
+  await page.keyboard.press('t');
   await page.keyboard.press('r');
   await expect.poll(() => lastCall(page)).toMatch(/^en-US Next stop\. /);
   await page.keyboard.press('Escape');
   await expect.poll(() => lastCall(page)).toBe('cancel');
   await page.locator('#close').click();
-  for (const [width, height] of [[390, 844], [640, 360]]) {
+  for (const [width, height] of [[320, 600], [390, 844], [510, 336], [552, 336], [640, 360]]) {
     await page.setViewportSize({ width, height });
     await expect(left).toBeInViewport({ ratio: 1 });
     await expect(page.locator('#shiftDown')).toBeInViewport({ ratio: 1 });
     const overlap = await page.evaluate(() => {
       const rect = (id: string) => document.getElementById(id)!.getBoundingClientRect();
-      return ['signals', 'counter'].some(id => {
-        const a = rect(id), b = rect('mini');
+      return ['signals', 'counter'].some(id => ['mini', 'actions'].some(other => {
+        const a = rect(id), b = rect(other);
         return a.left < b.right && a.top < b.bottom && a.bottom > b.top;
-      });
+      }));
     });
     expect(overlap).toBe(false);
   }
@@ -136,4 +138,16 @@ test('driver controls in Shenzhen support bus announcements and sequential shift
   await page.keyboard.down('s');
   await expect(page.locator('#number')).toHaveText('0');
   await page.keyboard.up('s');
+  for (const [width, height] of [[320, 600], [390, 844], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('#shiftUp')).toBeInViewport({ ratio: 1 });
+    const layout = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      return { gap: box('.guide').top - box('#shiftPad').bottom, height: box('#service').height };
+    });
+    expect(layout.gap).toBeGreaterThan(0);
+    expect(layout.height).toBeLessThan(height / 2);
+  }
+  await page.locator('#shiftUp').click();
+  await expect(page.locator('#shiftGear')).toHaveText('N');
 });

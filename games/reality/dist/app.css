@@ -581,6 +581,24 @@ nav #openAtlas:hover{background:#213345;color:var(--lime)}
 .place{padding-inline:14px;min-height:42px}.place h1{font-size:17px}.place svg,.circle svg{width:20px}
 .guide{gap:14px;padding:9px 16px}.guide button{color:#fbfdff}.guide button:hover{color:var(--lime)}
 #service,#taxi{top:calc(var(--pad) + 55px)}
+#service{bottom:auto}
+@media(max-width:840px),(pointer:coarse){
+ #touch #shiftPad{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 8px)}
+ #mouseAxis{bottom:calc(var(--pad) + 116px)}
+ .incar .guide{left:50%;transform:translateX(-50%)}
+ .guide kbd{display:none}
+}
+@media(max-width:550px){
+ .guide,.incar .guide,.busMode:not(.incar) .guide{gap:3px;padding:10px 5px}
+ .guide button,.incar .guide button{min-width:30px;font-size:13px}
+}
+@media(max-width:360px){
+ .guide,.incar .guide,.busMode:not(.incar) .guide{gap:2px;padding-inline:3px}
+ .guide button,.incar .guide button{min-width:28px;font-size:12px}
+}
+@media(max-height:525px) and (min-width:551px){
+ #service{left:auto;right:var(--pad);transform:none;width:max-content;padding:8px 9px}
+}
 #boardBar #manualStart{flex:1;color:#142322;background:var(--lime);border-radius:11px;font-weight:650}
 #overlay.settingsOpen{background:radial-gradient(ellipse at top,#253239 0%,#101820 53%,#080e14 100%)}
 #overlay.settingsOpen #panel{background:#141d25;border-color:#ffffff1d;box-shadow:0 32px 96px #0007}
@@ -690,6 +708,8 @@ nav #openAtlas:hover{background:#213345;color:var(--lime)}
 @media(max-width:560px){
  #tabs button svg{display:none}#desk #facts small{font-size:12px}
  .place h1,.place i,.place .pin,#audio{display:none}#street{font-size:14px;max-width:33vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .place{min-height:36px;padding-inline:10px}#street{position:static}
+ #service{top:calc(var(--pad) + 46px)}
  #facts{grid-template-columns:1fr 1fr;row-gap:13px;margin-block:13px}#facts div:nth-child(2){border:0}
  #views{gap:0}#views button{padding:0 7px}
  #timeScene{height:150px}.timeCaption output{font-size:48px}

@@ -308,7 +308,8 @@ function announce(action,name){
 }
 function replay(){
  if(!bus||foot||bus.paused)return
- announce(car.open||bus.finished?'stop':'go',bus.list[bus.index].name)
+ const atStop=bus.finished||(bus.auto?bus.wait>0:bus.served===bus.index)
+ announce(atStop?'stop':'go',bus.list[bus.index].name)
 }
 function blink(side){
  if(!bus||foot)return
