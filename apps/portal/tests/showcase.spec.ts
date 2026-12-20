@@ -42,7 +42,7 @@ test('the cover rail, keyboard and arrows preview the same game without launchin
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('list mode keeps direct links, full copy and preferences without fetching a backdrop', async ({ page }) => {
+test('list mode keeps detail links, full copy and preferences without fetching a backdrop', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cg-theme', 'light'));
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -61,7 +61,7 @@ test('list mode keeps direct links, full copy and preferences without fetching a
   expect(await page.evaluate(() => localStorage.getItem('cg-theme'))).toBe('light');
   let bottom = 0;
   for (const [id, name, copy] of library) {
-    const link = page.locator('#shelf a[href="/' + id + '/"]');
+    const link = page.locator('#shelf a[href="/?game=' + id + '"]');
     await expect(link.locator('h3')).toHaveText('Carrick ' + name);
     await expect(link.locator('p')).toBeVisible();
     await expect(link.locator('p')).toHaveText(copy.en.description);
@@ -116,7 +116,11 @@ test('missing art, storage and status still leave text and real navigation', asy
   await expect(page.locator('#shelf h3').first()).toBeVisible();
   await page.route('**/fps/', (route) => route.fulfill({ contentType: 'text/html', body: '<title>FPS</title>' }));
   await page.locator('#shelf a').first().click();
+  await expect(page).toHaveURL(/\/\?game=fps$/);
+  await page.locator('#enter').click();
   await expect(page).toHaveURL(/\/fps\/$/);
+  await page.goBack();
+  await expect(page.locator('.detail')).toBeVisible();
   await page.goBack();
   await expect(page.locator('#shelf a')).toHaveCount(7);
 });

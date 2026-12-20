@@ -1,27 +1,34 @@
 // Run with node tools/framebench.cjs [0|1|2]. No browser, hardware GPU,
 // real-time pacing or audio is involved in this software-renderer comparison.
-const {createCanvas,loadImage,GlobalFonts}=require('@napi-rs/canvas')
+const {createCanvas,loadImage,GlobalFonts,Path2D}=require('@napi-rs/canvas')
 const fs=require('node:fs'),{gunzipSync}=require('node:zlib')
 const {pathToFileURL}=require('node:url'),path=require('node:path')
 const root=path.resolve(__dirname,'../dist')
 const asset=name=>path.join(root,'art',name)
 const moduleFile=name=>import(pathToFileURL(path.join(root,name+'.js')).href)
-const quality=Number(process.argv[2]??1)
-if(![0,1,2].includes(quality))throw Error('Choose quality 0, 1, or 2')
-global.document={createElement:()=>createCanvas(1,1)}
-global.innerWidth=1360;global.innerHeight=900;global.devicePixelRatio=1
-GlobalFonts.registerFromPath(asset('BarlowCondensed_700Bold.ttf'),'Barlow')
-async function main(){
- const [{Round},{Display},{Interface},{unpack}]=await Promise.all(
-  ['sim','render','hud','collection'].map(moduleFile))
+async function loadArt(){
+ const {unpack}=await moduleFile('collection')
  const art={meshes:{}}
  for(const file of fs.readdirSync(asset(''))){
-  if(file.endsWith('.webp'))art[file.slice(0,-5)]=await loadImage(asset(file))
+  // Benchmark the original full set. Field packs include compact geometry
+  // and a texture archive, neither of which uses the original mesh layout.
+  if(file.startsWith('field-'))continue
+  if(file.endsWith('.webp')||file.endsWith('-base.jpg'))art[path.parse(file).name]=await loadImage(asset(file))
   if(file.endsWith('.bin')){
    const bytes=gunzipSync(fs.readFileSync(asset(file)))
    Object.assign(art.meshes,unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)))
   }
  }
+ return art
+}
+async function main(){
+ const quality=Number(process.argv[2]??1)
+ if(![0,1,2].includes(quality))throw Error('Choose quality 0, 1, or 2')
+ global.Path2D=Path2D;global.document={createElement:()=>createCanvas(1,1)}
+ global.innerWidth=1360;global.innerHeight=900;global.devicePixelRatio=1
+ GlobalFonts.registerFromPath(asset('BarlowCondensed_700Bold.ttf'),'Barlow')
+ const [{Round},{Display},{Interface},art]=await Promise.all([
+  moduleFile('sim'),moduleFile('render'),moduleFile('hud'),loadArt()])
  let seed=20261213
  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const cfg={quality,shake:1,fov:66,kit:0,level:1,seed:20261213}
@@ -47,4 +54,5 @@ async function main(){
  console.log(JSON.stringify({renderer:'CPU',quality,screen:[innerWidth,innerHeight],frames:ms.length,
   meanWidth:avg(width),meanMs:avg(ms),p50Ms:pct(.5),p95Ms:pct(.95),hits:r.hits,deaths:r.p.deaths}))
 }
-main().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={loadArt}
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

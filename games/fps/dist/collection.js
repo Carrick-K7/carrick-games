@@ -1,12 +1,50 @@
-import {fallState} from './fallen.js?v=2.10.2'
-import {deckAt} from './layout.js?v=2.10.2'
-import {bind,characterPose,hanging} from './motion.js?v=2.10.2'
-import {mannequin} from './skin.js?v=2.10.2'
+import {fallState} from './fallen.js?v=2.10.5'
+import {deckAt} from './layout.js?v=2.10.5'
+import {bind,characterPose,hanging} from './motion.js?v=2.10.5'
+import {mannequin} from './skin.js?v=2.10.5'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.10.2';
-import {clamp,trace} from './world.js?v=2.10.2';
+import {texImage,texture} from './geo.js?v=2.10.5';
+import {clamp,trace} from './world.js?v=2.10.5';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
+// Undo tools/compact.mjs' byte planes before passing the original interleaved
+// rows to the shared decoder. Original archives take no extra copy.
+export function restoreGeometry(raw){
+ const src=new Uint8Array(raw)
+ if(!(src[3]&128))return raw
+ const size=new DataView(raw).getUint32(0,true)&0x7fffffff
+ const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
+ const header=4+size
+ let end=header
+ const spans=rows.map(([,,,vertices,indices,chunks])=>{
+  const start=end,faces=start+vertices*16,bounds=faces+indices*4
+  end=bounds+chunks*4
+  if(![vertices,indices,chunks].every(n=>Number.isSafeInteger(n)&&n>=0)||end>src.length)
+   throw Error('Invalid mesh span')
+  return [start,faces,bounds,end]
+ })
+ if(end!==src.length)throw Error('Incomplete mesh archive')
+ const dst=new Uint8Array(end)
+ dst.set(src.subarray(0,header))
+ dst[3]&=127
+ let offset=header
+ for(const [column,stride] of [[0,16],[1,4]]){
+  for(let b=0;b<stride;b++){
+   let value=0
+   for(const span of spans){
+    for(let i=span[column]+b;i<span[column+1];i+=stride){
+     value=(value+src[offset++])&255
+     dst[i]=value
+    }
+   }
+  }
+ }
+ for(const [,,start,stop] of spans){
+  dst.set(src.subarray(offset,offset+stop-start),start)
+  offset+=stop-start
+ }
+ return dst.buffer
+}
 export function unpack(raw){
  const view=new DataView(raw);
  const size=view.getUint32(0,true);
@@ -37,7 +75,7 @@ export function unpack(raw){
 }
 export async function decodeModels(buffer){
  if(new Uint8Array(buffer)[0]===31)buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
- return unpack(buffer)
+ return unpack(restoreGeometry(buffer))
 }
 export function dress(m,art){
  const create=(name,map,roughness=.75,metalness=0,detail=0,color=0xffffff)=>{

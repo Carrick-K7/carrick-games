@@ -151,6 +151,9 @@ export class Kit {
   root = new T.Group()
   private lastEye = new T.Vector3(Infinity, Infinity, Infinity)
   private lastDetail = -1
+  private readonly views = new Map<number, T.Matrix4>()
+  private readonly projection = new T.Matrix4()
+  private readonly frustum = new T.Frustum()
   originX = 0
   base = new T.Matrix4()
   near = false
@@ -187,11 +190,29 @@ export class Kit {
     rx = 0,
     rz = 0,
   ) {
-    q.setFromEuler(e.set(rx, a, rz, 'YXZ'))
-    this.part(k, x, y, z, w, h, d, c, f)
+    if (a === 0 && rx === 0 && rz === 0) {
+      // The local transform has a diagonal basis. Apply the actor's existing
+      // rotation once without constructing a quaternion for every small part.
+      const v = this.base.elements
+      temp
+        .copy(this.base)
+        .scale(s.set(w, h, d))
+        .setPosition(
+          v[0] * x + v[4] * y + v[8] * z + v[12],
+          v[1] * x + v[5] * y + v[9] * z + v[13],
+          v[2] * x + v[6] * y + v[10] * z + v[14],
+        )
+      this.instance(k, c, f)
+    } else {
+      q.setFromEuler(e.set(rx, a, rz, 'YXZ'))
+      this.part(k, x, y, z, w, h, d, c, f)
+    }
   }
   part(k: string, x: number, y: number, z: number, w: number, h: number, d: number, c: number, f: FX) {
     temp.compose(p.set(x, y, z), q, s.set(w, h, d)).premultiply(this.base)
+    this.instance(k, c, f)
+  }
+  private instance(k: string, c: number, f: FX) {
     const m = temp.elements
     let key = (this.near ? '!' : '') + k
     if (
@@ -206,7 +227,24 @@ export class Kit {
       b = { kind: k, mat: [], col: [], fx: [], cap: 0, near: this.near }
       this.buckets.set(key, b)
     }
-    for (let i = 0; i < 16; i++) b.mat.push(m[i])
+    b.mat.push(
+      m[0],
+      m[1],
+      m[2],
+      m[3],
+      m[4],
+      m[5],
+      m[6],
+      m[7],
+      m[8],
+      m[9],
+      m[10],
+      m[11],
+      m[12],
+      m[13],
+      m[14],
+      m[15],
+    )
     b.col.push((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255)
     if (typeof f === 'number') b.fx.push(f, 0, 0, 0)
     else b.fx.push(f[0], f[1] || 0, f[2] || 0, f[3] || 0)
@@ -239,10 +277,14 @@ export class Kit {
   }
   flush() {
     this.lastDetail = -1
+    this.views.clear()
     for (const b of this.buckets.values()) {
       const count = b.mat.length / 16
       if (!count) {
-        if (b.mesh) b.mesh.count = 0
+        if (b.mesh) {
+          b.mesh.count = 0
+          b.mesh.visible = false
+        }
         continue
       }
       b.levels = undefined
@@ -296,6 +338,7 @@ export class Kit {
         this.root.add(b.mesh)
       }
       const m = b.mesh!
+      m.visible = true
       m.geometry = b.full!
       m.count = count
       m.instanceMatrix.array.set(b.mat)
@@ -309,6 +352,25 @@ export class Kit {
         a.needsUpdate = true
       }
       if (!this.dynamic) m.computeBoundingSphere()
+    }
+  }
+  // Static instances have world-space bounding spheres. Cache the exact
+  // frustum result per camera. The near/far detail policy still runs separately.
+  clip(camera: T.Camera, layer: number) {
+    if (this.dynamic) return
+    const pv = this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    const last = this.views.get(layer)
+    if (last?.equals(pv)) return
+    if (last) last.copy(pv)
+    else this.views.set(layer, pv.clone())
+    this.frustum.setFromProjectionMatrix(pv)
+    for (const b of this.buckets.values()) {
+      const mesh = b.mesh
+      if (!mesh?.boundingSphere || !b.mat.length) continue
+      mesh.frustumCulled = false
+      mesh.layers.disable(0)
+      if (this.frustum.intersectsSphere(mesh.boundingSphere)) mesh.layers.enable(layer)
+      else mesh.layers.disable(layer)
     }
   }
   detail(eye: T.Vector3, dist: number) {
@@ -419,6 +481,11 @@ export const labels = [
   '珊瑚礁浮潜',
   '白浪冲浪社',
   '摩托艇码头',
+  '循环净水',
+  '再生分选',
+  '备件仓库',
+  '鲜送 117',
+  '温室冷链',
 ]
 export function signs() {
   const c = document.createElement('canvas')

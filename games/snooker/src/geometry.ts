@@ -1,10 +1,5 @@
-// All distances are metres. Ball centres and cushion geometry are shared by
-// the physics, the plan view, the 3D view, aiming and the computer player.
-export const W = 3.569,
-  H = 1.778,
-  R = 0.02625,
-  BAULK = 0.737,
-  DR = 0.292;
+import { TABLE, W, H, R, BAULK, DR, CUSHIONS, POCKETS, type Vec } from './table-spec';
+export { TABLE, W, H, R, BAULK, DR, CUSHIONS, POCKETS, type Vec };
 export const DT = 1 / 240;
 export const MAX_GUIDE_LENGTH = 500;
 export const GUIDE_PRESETS = [
@@ -23,7 +18,6 @@ export function guidePreset(value: number) {
 export function nextGuideLength(value: number) {
   return GUIDE_PRESETS[(GUIDE_PRESETS.indexOf(guidePreset(value)) + 1) % GUIDE_PRESETS.length].value;
 }
-export type Vec = { x: number; y: number };
 export type Mode = 'ai' | 'practice';
 export type Difficulty = 'easy' | 'club' | 'expert';
 export type Phase = 'red' | 'colour' | 'clear';
@@ -73,19 +67,8 @@ export const SPOTS: Record<number, Vec> = {
   4: { x: BAULK, y: H / 2 },
   5: { x: W / 2, y: H / 2 },
   6: { x: W * 0.75, y: H / 2 },
-  7: { x: W - 0.324, y: H / 2 },
+  7: { x: W - TABLE.blackOffset, y: H / 2 },
 };
-// The fall zone sits behind the rounded jaws. A visible well is larger than
-// the fall zone, and is partly covered by the cushions, as on a real table.
-// WPBSA pocket conformity is defined by templates; these are model dimensions.
-export const POCKETS = [
-  { x: -0.031, y: -0.031, r: 0.042, well: 0.055 },
-  { x: W / 2, y: -0.077, r: 0.041, well: 0.059 },
-  { x: W + 0.031, y: -0.031, r: 0.042, well: 0.055 },
-  { x: -0.031, y: H + 0.031, r: 0.042, well: 0.055 },
-  { x: W / 2, y: H + 0.077, r: 0.041, well: 0.059 },
-  { x: W + 0.031, y: H + 0.031, r: 0.042, well: 0.055 },
-];
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 export const length = (a: Vec) => Math.hypot(a.x, a.y);
 export const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y });
@@ -96,50 +79,11 @@ export const unit = (a: Vec): Vec => mul(a, 1 / (length(a) || 1));
 export const distance = (a: Vec, b: Vec) => length(sub(a, b));
 export const cloneBalls = (balls: Ball[]) => balls.map((b) => ({ ...b }));
 
-// Rounded mouths with about 89 mm corner and 92 mm middle throats.
-// The old corner curve pinched to 69 mm behind an 89 mm entry. These are
-// game geometry dimensions, not a substitute for an approved pocket template.
-const longRail: Vec[] = [
-  { x: 0.07, y: 0 },
-  { x: W / 2 - 0.059, y: 0 },
-  { x: W / 2 - 0.053, y: -0.002 },
-  { x: W / 2 - 0.049, y: -0.009 },
-  { x: W / 2 - 0.046, y: -0.018 },
-  { x: W / 2 - 0.049, y: -0.03 },
-  { x: W / 2 - 0.061, y: -0.056 },
-  { x: W / 2 - 0.074, y: -0.107 },
-  { x: 0.003, y: -0.107 },
-  { x: 0.017, y: -0.064 },
-  { x: 0.03, y: -0.043 },
-  { x: 0.041, y: -0.026 },
-  { x: 0.052, y: -0.012 },
-  { x: 0.06, y: -0.003 },
-];
-// Generate end rails from the very same corner profile to keep all four
-// corner pockets symmetric when their jaw curvature changes.
-const cornerEnd = longRail.slice(8).map((p) => ({ x: p.y, y: p.x }));
-const shortRail: Vec[] = [
-  { x: 0, y: 0.07 },
-  { x: 0, y: H - 0.07 },
-  ...cornerEnd
-    .slice()
-    .reverse()
-    .map((p) => ({ x: p.x, y: H - p.y })),
-  ...cornerEnd,
-];
-export const CUSHIONS: Vec[][] = [
-  longRail,
-  longRail.map((p) => ({ x: W - p.x, y: p.y })),
-  longRail.map((p) => ({ x: p.x, y: H - p.y })),
-  longRail.map((p) => ({ x: W - p.x, y: H - p.y })),
-  shortRail,
-  shortRail.map((p) => ({ x: W - p.x, y: p.y })),
-];
 export const EDGES = CUSHIONS.flatMap((poly) =>
   poly.map((a, i) => {
     const b = poly[(i + 1) % poly.length],
       along = sub(b, a),
-      len = length(along);
+      len = Math.sqrt(along.x * along.x + along.y * along.y);
     const tangent = mul(along, 1 / len);
     return { a, b, len, tangent, n: { x: -tangent.y, y: tangent.x } };
   }),
@@ -224,7 +168,8 @@ export function raycast(origin: Vec, dir: Vec, balls: Ball[], maxDistance = 10, 
   let result: RayHit | null = null;
   let best = maxDistance;
   POCKETS.forEach((p, index) => {
-    const d = rayCircle(origin, dir, p, p.r);
+    // The geometric guide ends when the full ball clears the cutout. Only World can award a pot.
+    const d = rayCircle(origin, dir, p, p.well - R);
     if (d < best) {
       best = d;
       const point = add(origin, mul(dir, d));

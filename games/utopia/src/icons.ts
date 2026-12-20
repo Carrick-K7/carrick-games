@@ -1,4 +1,5 @@
 const paths: Record<string, string> = {
+  time: 'M3 10h14v4a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 11h2a3 3 0 0 1 0 6h-3M7 7c2-2-2-2 0-5M12 7c2-2-2-2 0-5',
   catalog: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
   walk: 'M14 4a1.65 1.65 0 1 1-3.3 0 1.65 1.65 0 0 1 3.3 0 M5 13l2-4 4-1 4 4 4 .4 M12 8l-2 7 4 2 2 5 M10 15l-2 4-4 2',

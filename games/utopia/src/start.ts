@@ -1,8 +1,9 @@
+import metadata from '../package.json' with { type: 'json' }
 import { logo, icon } from './icons.ts'
-import { read, write, fresh, weatherNames, snapshot, type State } from './save.ts'
+import { read, write, fresh, weatherNames, snapshot, restoreCity, type State } from './save.ts'
 import { clock } from './math.ts'
 import { Board } from './board.ts'
-import { Simulation } from './simulation.ts'
+import type { Simulation } from './simulation.ts'
 const arrow =
   '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M14 5l7 7-7 7"/></svg>'
 export function emptyCity(s: State) {
@@ -20,21 +21,7 @@ export function welcome(run: (s: State, target: string, preview?: Simulation) =>
     creating = false,
     busy = false
   const world = () => {
-    if (!preview) {
-      preview = new Simulation(structuredClone(state.buildings), state.time, state.weather, state.profiles)
-      preview.locked = state.locked
-      preview.growth = state.growth
-      Object.assign(preview.rooms.pocket, state.pocket)
-      preview.trip.restore(preview, state.away)
-      preview.breakfast.restore(preview,state.breakfast)
-      if (state.supply) {
-        preview.supply.state = structuredClone(state.supply)
-        for (const c of preview.fleet.cabs) c.ev!.soc = state.supply.cells[c.ev!.id]
-        preview.supply.history = []
-        preview.supply.sample = 0
-        preview.supply.step(preview, 0)
-      }
-    }
+    if (!preview) preview = restoreCity({ ...state, buildings: structuredClone(state.buildings) })
     return preview
   }
   const board = new Board(view, world, (key) => enter('resume', key), true)
@@ -58,7 +45,12 @@ export function welcome(run: (s: State, target: string, preview?: Simulation) =>
   page.innerHTML =
     '<div class="cover dusk"></div><div class="startTint"></div><header><div>' +
     logo +
-    '<span>晴 屿 湾</span></div><small>V1.1.0-dev</small></header>' +
+    '<span>晴 屿 湾</span></div>' +
+    (window.location?.protocol === 'file:' ? '' :
+      '<a class="libraryLink" href="/" aria-label="返回 Carrick Games" title="返回 Carrick Games"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Carrick Games</span></a>') +
+    '<small>V' +
+    metadata.version +
+    '</small></header>' +
     '<div class="welcomeMain"><h1>Carrick<br>Utopia<span></span></h1><p>从山间的第一班车，到海湾的最后一盏灯</p><div id="decide"></div><div role="status" id="startNote"></div></div>' +
     '<footer><div class="scener"><span id="shotName">中环 · 日落时分</span><button data-cover="dusk" class="on" aria-label="中环日落"></button><button data-cover="park" aria-label="南湾乐园"></button><button data-cover="industry" aria-label="澄光智造岛"></button></div></footer>'
   const bar = page.querySelector('#decide')!,
@@ -147,7 +139,7 @@ export function welcome(run: (s: State, target: string, preview?: Simulation) =>
     if (e.code === 'Escape') {
       creating = false
       draw()
-    } else if (e.code === 'Enter' && !creating && (e.target as Element)?.tagName !== 'BUTTON') {
+    } else if (e.code === 'Enter' && !creating && !(e.target as Element)?.closest?.('a, button')) {
       e.preventDefault()
       enter('resume')
     }

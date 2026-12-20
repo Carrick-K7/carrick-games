@@ -12,6 +12,121 @@ async function enter(page: Page, query = '') {
 const state = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('carrick.reality.sg.1')!));
 
+test('Woodlands temporary boarding stays on the surface and lists only the chosen berth', async ({ page }) => {
+  test.setTimeout(175000);
+  await enter(page, '&bus=925A&ride=0');
+  await expect(page.locator('#task')).toContainText('B1');
+  await page.keyboard.press('5');
+  await page.locator('.departures').getByRole('button', { name: '步行前往 47009 B1 候车区' }).click();
+  expect((await state(page)).foot.waiting).toBe('47009/B1');
+  await expect(page.locator('#street')).toContainText('B1');
+  await page.keyboard.press('f');
+  const choices = page.locator('#rows .row em');
+  await expect(choices).toHaveCount(5);
+  await expect(choices.filter({ hasText: /^950$/ })).toHaveCount(0);
+  await choices.filter({ hasText: /^925A$/ }).click();
+  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+  const passenger = await state(page);
+  expect(passenger.b).toMatchObject({ no: '925A', index: 0, auto: true, stopId: '47009' });
+  expect(passenger.car.elev).toBeCloseTo(0.072, 2);
+});
+
+test('Airline Road separates the public checkpoint from the driver-only cargo loop', async ({ page }) => {
+  test.setTimeout(200000);
+  await enter(page, '&bus=9&ride=1&stop=39');
+  const visitor = await state(page);
+  expect(visitor.b).toBeNull();
+  expect(visitor.foot.name).toBe('Police Pass Off');
+  await enter(page, '&bus=9&ride=0&stop=39');
+  const driver = await state(page);
+  expect(driver.b).toMatchObject({ no: '9', index: 39, stopId: '95061', auto: false });
+  expect(driver.car.z).toBeCloseTo(-3123.2, 0);
+  await page.keyboard.press('f');
+  await expect(page.locator('#toast')).toContainText('留在驾驶室');
+  await page.keyboard.press('5');
+  await page.locator('#rows .row').filter({ hasText: '95061' }).locator('.loc').click();
+  await expect(page.locator('.departures')).toContainText('访客请在 95131');
+  await expect(page.locator('.routeAct')).not.toContainText('搭乘');
+  await page.locator('.departures').getByRole('button', { name: '前往门岗 95131' }).click();
+  expect((await state(page)).foot.name).toBe('Police Pass Off');
+});
+
+test('Gali Batu retains the empty run for the driver and boards at Blk 634 CP', async ({ page }) => {
+  test.setTimeout(220000);
+  await enter(page, '&bus=75&ride=1&stop=0');
+  await expect(page.locator('#task')).toContainText('Blk 634 CP');
+  expect((await state(page)).b).toMatchObject({ no: '75', index: 1, stopId: '44069', auto: true });
+  await enter(page, '&bus=184&ride=0&stop=0');
+  const driver = await state(page);
+  expect(driver.b).toMatchObject({ no: '184', index: 1, at: 0, stopId: '44069', auto: false });
+  expect(driver.car.open).toBe(false);
+  await page.keyboard.press('5');
+  const card = page.locator('.departures');
+  await expect(card).toContainText('Gali Batu 总站不办理上下客');
+  await page.locator('#rows .row').filter({ hasText: '44989' }).locator('.loc').click();
+  await card.getByRole('button', { name: '步行前往 44069 候车区' }).click();
+  expect((await state(page)).foot.waiting).toBe('44069');
+  await page.keyboard.press('f');
+  await page.locator('#atlas .row em').filter({ hasText: /^184$/ }).click();
+  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+  expect((await state(page)).b).toMatchObject({ no: '184', index: 1, stopId: '44069', auto: true });
+});
+
+test('walk to B7, board 157, ride the return 79 at B4 and resume across cities', async ({ page }) => {
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const walk = async (gate: number, service: string) => {
+    await enter(page, '&time=day&place=bl' + gate);
+    await page.keyboard.down('w');
+    try {
+      await expect(page.locator('#drive')).toContainText('搭乘 ' + service, { timeout: 30000 });
+    } finally {
+      await page.keyboard.up('w');
+    }
+    await expect(page.locator('#street')).toContainText('B' + gate);
+  };
+  await walk(7, '157');
+  await page.keyboard.press('f');
+  await expect(page.locator('#task strong')).toHaveText('157');
+  expect((await state(page)).b.index).toBe(0);
+  // The stationary shift lasts less than a second. Observe both fields on one frame.
+  for (const [gear, message] of [['R', '倒车出位'], ['P', '停稳换挡'], ['D', '2 / 56']]) {
+    await page.waitForFunction(([g, word]) =>
+      document.querySelector('#gear')?.textContent === g &&
+      document.querySelector('#task')?.textContent?.includes(word),
+    [gear, message], { timeout: 80000 });
+  }
+  await walk(4, '199');
+  await page.keyboard.press('5');
+  await page.locator('#atlas .row em').filter({ hasText: /^79$/ }).click();
+  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+  await expect(page.locator('#task strong')).toHaveText('79');
+  await expect(page.locator('#task small')).toContainText('28 / 57');
+  const boarding = { no: '79', index: 27, stopId: '22009' };
+  expect((await state(page)).b).toMatchObject(boarding);
+  await page.locator('#task').click();
+
+  const parked = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('carrick.reality.sz.1')!)?.car?.parked);
+  await page.goto('/reality/?city=sz&cpu=1');
+  await page.waitForURL('**/bantian.html*');
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 65000 });
+  await page.keyboard.press('k');
+  await page.locator('#lotList').selectOption('CLD');
+  await page.locator('#bays button').nth(2).click();
+  await page.locator('#parkNow').click();
+  await expect.poll(parked).toBe('CLD-03');
+  await page.reload();
+  await expect(page.locator('#boot')).toBeHidden({ timeout: 65000 });
+  expect(await parked()).toBe('CLD-03');
+  await enter(page);
+  await expect(page.locator('#task strong')).toHaveText('79');
+  expect((await state(page)).b).toMatchObject(boarding);
+  expect(await parked()).toBe('CLD-03');
+  expect(errors).toEqual([]);
+});
+
 test('Singapore bus produces audio on the first keyboard gesture and silences it while paused', async ({ page }) => {
   test.setTimeout(120000);
   const errors: string[] = [];

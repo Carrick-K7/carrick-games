@@ -5,6 +5,7 @@ let width:i32=1, height:i32=1
 let focal:f32=1, cx:f32=0, cy:f32=0, cz:f32=0, co:f32=0, sn:f32=0, cp:f32=1, sp:f32=0
 let lightR:f32=1,lightG:f32=1,lightB:f32=1, fogR:f32=1,fogG:f32=1,fogB:f32=1, fogK:f32=0
 let contrast:f32=1
+let sunX:f32=0,sunZ:f32=0,sunU:f32=0,sunV:f32=0
 export function begin(w:i32,h:i32,sh:usize,cam:usize):void {
   width=w;height=h;frame=65536;depth=frame+4*w*h;shadow=sh
   memory.fill(frame,0,8*w*h)
@@ -14,6 +15,21 @@ export function begin(w:i32,h:i32,sh:usize,cam:usize):void {
   lightR=load<f32>(cam+32);lightG=load<f32>(cam+36);lightB=load<f32>(cam+40)
   fogR=load<f32>(cam+44);fogG=load<f32>(cam+48);fogB=load<f32>(cam+52)
   fogK=load<f32>(cam+56);contrast=load<f32>(cam+60)
+  sunX=load<f32>(cam+64);sunZ=load<f32>(cam+68)
+  sunU=load<f32>(cam+72);sunV=load<f32>(cam+76)
+}
+// The district map stores height on parallel light rays. Compare each
+// sample before interpolating, matching the four depth taps in WebGL.
+@inline function districtShade(x:f32,y:f32,z:f32):f32{
+  const px=(x+sunU*y)*2+f32(511.5),pz=(z+sunV*y)*2+f32(511.5)
+  const edge=f32(511)-Mathf.max(Mathf.abs(px-511.5),Mathf.abs(pz-511.5))
+  if(edge<=0||y<-.7)return 0
+  const sx=i32(px),sz=i32(pz),dx=px-f32(sx),dz=pz-f32(sz)
+  const ip=shadow+sx+(sz<<10),test=y+f32(1.15)
+  const a=f32(f32(load<u8>(ip))>=test),b=f32(f32(load<u8>(ip+1024))>=test)
+  const c0=a+dx*(f32(f32(load<u8>(ip+1))>=test)-a)
+  const c1=b+dx*(f32(f32(load<u8>(ip+1025))>=test)-b)
+  return (c0+dz*(c1-c0))*Mathf.min(1,edge/104)*contrast
 }
 let tex:usize=0, flags:i32=0, ht:i32=0,wt:i32=0, levels:i32=0
 let baseR:f32=1,baseG:f32=1,baseB:f32=1
@@ -64,6 +80,7 @@ function triangle(a:usize,b:usize,c:usize):void {
     let q=q0+qx*dx+qy*dy,u=u0+ux*dx+uy*dy,v=v0+vx*dx+vy*dy
     let p:usize=(y*width+start)*4
     const col=(<f32>start+.5-<f32>width*.5)/focal, line=cp-sp*(sy-<f32>height*.5)/focal
+    const wy=-sp-cp*(sy-<f32>height*.5)/focal
     let wx=co*col+sn*line,wz=sn*col-co*line
     for(let x=start;x<end;x++,q+=qx,u+=ux,v+=vx,p+=4){
       if(q<=load<f32>(depth+p))continue
@@ -75,7 +92,11 @@ function triangle(a:usize,b:usize,c:usize):void {
         if((color>>24)<(blend?3:96))continue
       }
       let rr=cr*<f32>(color&255),gg=cg*<f32>((color>>8)&255),bb=cb*<f32>((color>>16)&255)
-      if(ground){
+      if(ground&&sunU!=0){
+        const k=<f32>(x-start)/focal
+        const d=districtShade((cx-sunX)+(wx+k*co)*dist,cy+wy*dist,(cz-sunZ)+(wz+k*sn)*dist)
+        rr*=f32(1)-d*.46;gg*=f32(1)-d*.37;bb*=f32(1)-d*.24
+      }else if(ground){
         const k=<f32>(x-start)/focal
         const px=(cx+2300+(wx+k*co)*dist)*f32(.79)-f32(.5),pz=(cz+5540+(wz+k*sn)*dist)*f32(.42)-f32(.5)
         const sx=i32(px),sz=i32(pz)

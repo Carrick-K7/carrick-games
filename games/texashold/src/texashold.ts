@@ -14,7 +14,7 @@ import { boardGap, pokerLayout, type PokerLayout } from './texasholdLayout.js';
 import { PokerActions, type PokerAction, type PokerActionId, type PokerSizingOptions, type PokerSizingPreset } from './texasholdActions.js';
 import { evaluateBestHand, compareHands, explainComparison, type PokerHandValue } from './texasholdHands.js';
 import { PokerMotion } from './texasholdMotion.js';
-import { AI_PERSONAS, chooseAiDecision, type AiPersona } from './texasholdAi.js';
+import { AI_PERSONAS, MIN_AI_THINK_SECONDS, chooseAiDecision, type AiPersona } from './texasholdAi.js';
 import { loadTable, saveTable, type TableSettings } from './texasholdTable.js';
 import { PokerTablePicker } from './texasholdPicker.js';
 import { PokerOddsView } from './texasholdOddsView.js';
@@ -316,7 +316,7 @@ export class TexasHoldGame extends BaseGame {
     if (this.players[this.currentPlayerIndex]?.isHuman) return;
 
     const decision = this.planAiDecision(this.currentPlayerIndex);
-    const delay = this.prefs.fastPace ? Math.max(0.22, decision.thinkSeconds * 0.48) : decision.thinkSeconds;
+    const delay = this.prefs.fastPace ? MIN_AI_THINK_SECONDS : decision.thinkSeconds;
     const actor = this.currentPlayerIndex;
     this.scheduleSystemAction(delay, () => this.executePlannedAiTurn(actor, decision));
   }

@@ -1,7 +1,10 @@
+import {docked} from './sg-terminals.js'
+import {cargoZone,cargoService,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
-import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch} from './sg-net.js'
+import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
 import {clamp,C,S} from './geo.js'
 import {personalCar} from './sg-cars.js'
+import {incline} from './sg-relief.js'
 const id=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
 // Discover a reachable fare on the directed road graph around the current cab.
 // Keeping the graph local gives short rides without allocating the island twice.
@@ -57,7 +60,9 @@ export function serviceRoad(c,rand=Math.random){
  const seg=track(path)
  return {path,seg,total:seg.total,drop:drop.road,at:0,distance:0,cash:4.4,seconds:0,boarding:2.2}
 }
-export function busPose(trip,at){
+// Geometry only. Predicting several future poses must not perform a road
+// and speed-limit search for every point on every approaching service.
+export function chassisPose(trip,at){
  const {seg,total}=trip
  const t=clamp(at,0,total),p=point(seg,t),ahead=point(seg,t+5.1),back=point(seg,t-4.7)
  p.pitch=0
@@ -75,6 +80,11 @@ export function busPose(trip,at){
  const blend=Math.min(t,total-t,4.9),u=point(seg,t+blend),v=point(seg,t-blend)
  p.x=p.x*.61+(u.x+v.x)*.195
  p.z=p.z*.61+(u.z+v.z)*.195
+ return p
+}
+export function busPose(trip,at){
+ const t=clamp(at,0,trip.total),p=chassisPose(trip,t)
+ if(p.limit)return p
  if(eastHall(p)){p.elev=.073;p.limit=12;return p}
  if(westHall(p)){p.elev=.073;p.limit=15;return p}
  const base=trip.hub
@@ -83,13 +93,14 @@ export function busPose(trip,at){
  p.elev=.072+(inHub?r?.elev||0:busHeight(trip,t));p.limit=inHub?23:r?.w?.sg?.[0]||0
  if(inHub)p.pitch=roadPitch(r?.s,p.h)
  else{
-  const a=Math.max(0,t-3),b=Math.min(total,t+3)
+  const a=Math.max(0,t-3),b=Math.min(trip.total,t+3)
   p.pitch=Math.atan2(busHeight(trip,b)-busHeight(trip,a),b-a)
  }
  return p
 }
 import {atBay} from './sg-kerbs.js'
 export function aligned(c,s){
+ if(s.stand)return docked(c,s.stand)
  if(s.platform)return atBay(c,s)
  if(s.id==='22009'&&s.berth){
   const [u,v]=uv(c.x,c.z)
@@ -100,7 +111,12 @@ export function aligned(c,s){
  }
  return Math.min(distTo(c,s.bay),distTo(c,s))<32
 }
-export function busTick(c,b,dt,signal,trafficLimit=Infinity){
+// Gravity projected along the vehicle. The terrain is independent from
+// the signed bridge / tunnel ramp stored with the current road segment.
+function uphill(c){
+ return 9.81*S(incline(c.x,c.z,c.h)+(c.pitch||0))
+}
+export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  const {seg,list,total}=b
  const next=list[b.index]
  if(!next||b.finished)return
@@ -119,8 +135,12 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity){
  if(b.paused){c.v=0;return}
  if(b.plan)b.runTime=(b.runTime||0)+dt
  if(b.wait>0){
+  if(visitor&&visitorsEnd(next,list[b.index+1])){
+   c.v=0;c.open=true;c.brake=true;b.finished=true;b.wait=0
+   signal(visitorsLimit,5400);return
+  }
   b.wait=Math.max(0,b.wait-dt)
-  c.open=b.wait>.85||b.index===list.length-1;c.v=0;c.brake=true
+  c.open=next.id!=='44989'&&(b.wait>.85||b.index===list.length-1);c.v=0;c.brake=true
   if(!b.wait){
    if(b.index===list.length-1){b.finished=true;c.open=true;signal('已到终点站');return}
    b.index++
@@ -152,9 +172,11 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity){
  const pace=left>9?Math.max(3.1,rem/Math.max(1,left-8)):16.6
  const speed=c.limit>0?Math.min(16.65,c.limit/3.6):16.65
  const target=Math.min(trafficLimit,pace,speed,16.45-11.35*bend,Math.sqrt(Math.max(0,3.04*rem)))
- const old=c.v
- c.v=Math.min(trafficLimit,clamp(target,Math.max(0,c.v-dt*2.8),Math.max(0,c.v)+dt*1.47));c.brake=old>c.v
- c.throttle=target>old?.8:0
+ const old=c.v,g=uphill(c)
+ const power=clamp(1.47-g,.58,2.24),retard=clamp(2.8+g,1.75,3.7)
+ c.v=Math.min(trafficLimit,clamp(target,Math.max(0,c.v-dt*retard),Math.max(0,c.v)+dt*power))
+ c.brake=old>c.v||g<-.4&&target<=old
+ c.throttle=c.brake?0:target>old?clamp(.8+g*.08,.58,1):clamp(g*.38,0,.58)
  const step=rem<=.035?Math.max(0,rem):Math.max(0,Math.min(c.v*dt,rem))
  b.at+=step;c.travel+=step
  const p=busPose(b,b.at),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
@@ -175,27 +197,47 @@ export function drive(c,dt,f,steer,braking){
  const wheel=spec?.wheel??(bus?5.92:2.7)
  const limit=(spec?.turn??(bus?.59:.54))/(1+(c.v/(bus?10.6:sport?14.8:13.4))**2)
  c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:sport?9:6.8)))
- const rd=nearRoad(c.x,c.z,1,false,c.elev-.07),on=rd&&rd.d<rd.w[1]*.05+1
+ const rd=drivingDeck(c.x,c.z,c.elev-.073,c.h,null,c.v<0||!c.v&&f<0),on=!!rd
  const brake=braking||f*c.v<-.2||c.door>.01
  c.brake=brake;c.throttle=brake?0:Math.abs(f)
+ const g=uphill(c)
  let v=c.v
  if(brake||!f){
   const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013:2.1
-  v=Math.sign(v)*Math.max(0,Math.abs(v)-drag*dt)
+  // Braking at rest holds the car. Releasing the pedal allows a moving
+  // vehicle to coast downhill, without reversing when crossing zero.
+  v=Math.sign(v)*Math.max(0,Math.abs(v)-(drag+Math.sign(v)*g)*dt)
  }else{
   const acc=spec?(f<0?2.7:spec.acceleration):bus?1.63:3.41
-  v+=f*acc*(1-Math.pow(Math.abs(v)/(spec?.max??(bus?22.2:48)),2))*dt
+  const thrust=f*acc*(1-Math.pow(Math.abs(v)/(spec?.max??(bus?22.2:48)),2))
+  const launch=Math.max(0,1-Math.abs(v)/4)*Math.max(0,Math.sign(f)*g-.85)
+  v+=Math.sign(f)*(Math.abs(thrust)+Math.abs(f)*launch-Math.sign(f)*g)*dt
+  if(v*f<0&&c.v*f>=0)v=0
  }
  if(!on&&Math.abs(v)>6.7)v-=Math.sign(v)*Math.min(Math.abs(v)-6.7,dt*7)
  v=clamp(v,-5.2,spec?.max??(bus?16.67:49))
  const rot=Math.tan(c.steer)/wheel*v*dt
  const [dx,dz]=distanceStep(c,v,rot,dt),x=c.x+dx,z=c.z+dz
  if(Math.abs(v)>.001){
-  const next=nearRoad(x,z,1,false,c.elev-.07,c.elev<-.23&&hubZone(x,z))
-  const road=next&&next.d<next.w[1]*.05+.35&&next.w[0]!==7
+  if(cargoZone(x,z)&&(!bus||!cargoService(c.route))&&!cargoZone(c.x,c.z)){
+   c.v=0;c.throttle=0;c.brake=true
+   return 'pass'
+  }
+  const s=rd?.s
+  const rise=s?(s[7]-s[6])*(dx*s[3]+dz*s[4])/s[5]:0
+  const next=drivingDeck(x,z,c.elev-.073+rise,c.h+rot,s)
+  const road=!!next
   const y=road?next.elev:0
+  if(bus){
+   const end=v>0?6.04:-6.04
+   // Check the leading edge, so that reversing away remains possible.
+   if(lowRoof(x+S(c.h+rot)*end,z-C(c.h+rot)*end,y,1.29)){
+    c.v=0;c.throttle=0;c.brake=true
+    return 'height'
+   }
+  }
   const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
-  const hit=hall||!road&&(!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
+  const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
   if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.brake=true;return}
   c.elev=.073+y
   c.pitch=road?roadPitch(next.s,c.h):0

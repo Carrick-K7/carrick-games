@@ -1,5 +1,32 @@
 import { expect, test, type Route } from '@playwright/test';
 
+test('lobby retains its small cover if the full image fails to decode', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+    value: { saveData: false, effectiveType: '4g', downlink: 30 },
+  }));
+  const full = /\/art\/carrick-fps\.webp\?v=/;
+  await page.route(full, route => route.fulfill({ contentType: 'image/webp', body: 'truncated image' }));
+  const failed = page.waitForResponse(full);
+  await page.goto('/fps/');
+  await (await failed).finished();
+  const keyart = page.locator('#keyart');
+  await expect(keyart).toHaveCSS('background-image', /\/art\/lobby\.webp/);
+  const width = await keyart.evaluate(async node => {
+    const img = new Image();
+    img.src = getComputedStyle(node).backgroundImage.slice(5, -2);
+    await img.decode();
+    return img.naturalWidth;
+  });
+  expect(width).toBe(896);
+  await expect(page.locator('#formats button')).toHaveCount(4);
+  await page.unroute(full);
+  await page.reload();
+  await expect(keyart).toHaveCSS('background-image', /\/art\/carrick-fps\.webp/, { timeout: 15000 });
+  expect(errors).toEqual([]);
+});
+
 test('lobby music reaches the Web Audio output, switches tracks and fades on leaving', async ({ page }) => {
   // Tap the final mix, downstream of every gain. A play() event alone cannot
   // tell us whether the actual MP3 decoded into audible samples.
@@ -94,8 +121,9 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
     await expect(page.locator('#scoreName')).toHaveAttribute('aria-pressed', 'false');
     if (index === 0) expect(attempts).toBe(2);
     else {
-      expect(assets).toEqual(expect.arrayContaining(['kit.bin', 'field-units.bin', 'field-gear.bin', 'field-surfaces.bin', 'field-bank.mp3']));
-      expect(assets.filter(file => /^(portrait|harbor|addons|recon|ak47-|pier|mist\.)/.test(file))).toEqual([]);
+      expect(assets).toEqual(expect.arrayContaining(['lobby.webp', 'field-kit.bin', 'field-units.bin', 'field-gear.bin', 'field-surfaces.bin', 'field-bank.mp3']));
+      expect(assets.filter(file => /^(kit\.|carrick-fps|portrait|harbor|addons|recon|ak47-|pier|mist\.)/.test(file))).toEqual([]);
+      expect(assets.filter(file => file === 'field-bank.mp3')).toHaveLength(1);
     }
     await Promise.all(stalled.map((route) => route.abort()));
     await expect(page.locator('#view')).toBeVisible();
@@ -219,6 +247,32 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   await page.locator('#formats button').first().click();
   await expect(music).toHaveAttribute('aria-pressed', 'false');
   expect(audio).toEqual(['mist-cue.mp3', 'field-bank.mp3']);
+  expect(errors).toEqual([]);
+});
+
+test('a corrupt gear pack only downloads its two original models and the round still opens', async ({ page }) => {
+  test.setTimeout(100000);
+  const errors: string[] = [], files: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.setViewportSize({ width: 960, height: 540 });
+  page.on('request', request => {
+    const file = new URL(request.url()).pathname.split('/art/')[1];
+    if (file && /\.(bin|jpg|webp)$/.test(file)) files.push(file);
+  });
+  await page.route(/\/art\/field-gear\.bin\?v=/, route => route.fulfill({
+    status: 200, contentType: 'application/octet-stream', body: 'truncated',
+  }));
+  await page.goto('/fps/');
+  await page.locator('#formats button').nth(2).click();
+  await page.locator('[data-do=play]').click();
+  await expect(page.locator('#field')).toBeVisible();
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+  expect(files.sort()).toEqual([
+    'addons.bin', 'arms.bin', 'field-gear.bin', 'field-kit.bin', 'field-surfaces.bin', 'field-units.bin', 'lobby.webp',
+  ]);
   expect(errors).toEqual([]);
 });
 

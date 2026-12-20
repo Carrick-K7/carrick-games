@@ -185,7 +185,15 @@ function busLens(){
 
 function focusUI(){document.activeElement?.blur()}
 function sync(){view.classList.remove('overProduct');meter?.paint(driving,time,true);view.classList.toggle('mouseDrive',options.mouse&&driving);releaseMouse();$('horn').hidden=!driving;state(driving);hud(user(),car,driving,time,true);serviceHud(car,user(),driving,time,special,true);focusUI();standing=0}
-function clearKeys(){releaseMouse();sound?.horn(false);keys={};touchId=-1;document.querySelectorAll('.pressed').forEach(n=>n.classList.remove('pressed'))}
+const heldControls=new Map()
+function clearKeys(){
+ releaseMouse();sound?.horn(false);keys={}
+ if(touchId!==-1&&view.hasPointerCapture(touchId))view.releasePointerCapture(touchId)
+ touchId=-1
+ for(const [id,el] of heldControls)if(el.hasPointerCapture(id))el.releasePointerCapture(id)
+ heldControls.clear()
+ document.querySelectorAll('.pressed').forEach(n=>n.classList.remove('pressed'))
+}
 function selectVehicle(id){
  if(car.taxi?.transfer)return
  const changed=!!car.bus||id!==car.model;
@@ -399,7 +407,7 @@ function input(){
   player:user,car:()=>car,size:()=>fleet[car.model],driving:()=>driving,save:persist,toast,board:enter,
   blocked:()=>car.bus?'公交车无法使用小客车位，请先切换车辆。':car.taxi?.state===1||car.taxi?.transfer?'载客中，请先完成行程。':inStore()?'请离开店铺后再使用停车场。':'',
   stop:()=>{clearKeys();sound.pause(true)},
-  resume:()=>{previous=performance.now();sound.pause(!!popup);standing=0},
+  resume:()=>{previous=performance.now();sound.pause(!ready||!!popup);standing=0},
   move:(q,manual)=>{
    if(popup)close()
    resetChassis(car);driverCam();driving=true;walk.shop=null
@@ -418,8 +426,8 @@ function input(){
  $('mapSwitch').onclick=$('switchCity').onclick=()=>{persist();if(window.parent!==window&&window.name==='carrick-offline')parent.postMessage('carrick-home','*');else location.href='./'}
  $('about').onclick=()=>panel('about');$('backHelp').onclick=()=>panel('help');
  const horn=$('horn');
- horn.onpointerdown=e=>{e.preventDefault();if(driving&&!popup){horn.setPointerCapture(e.pointerId);horn.classList.add('pressed');sound.horn(true)}}
- horn.onpointerup=horn.onpointercancel=horn.onlostpointercapture=()=>{horn.classList.remove('pressed');sound.horn(false)}
+ horn.onpointerdown=e=>{e.preventDefault();if(driving&&!popup){horn.setPointerCapture(e.pointerId);heldControls.set(e.pointerId,horn);horn.classList.add('pressed');sound.horn(true)}}
+ horn.onpointerup=horn.onpointercancel=horn.onlostpointercapture=e=>{heldControls.delete(e.pointerId);horn.classList.remove('pressed');sound.horn(false)}
  horn.onclick=e=>{if(!e.detail&&driving&&!popup){sound.horn(true);setTimeout(()=>sound.horn(false),240)}horn.blur()};
  $('sun').onclick=()=>panel('time')
  tickClock(true);setPlaces(go,visit,openLines,arriveOnFoot)
@@ -427,12 +435,12 @@ function input(){
  window.addEventListener('pointerdown',e=>{if(ready&&!popup&&e.isTrusted)fullCanvas()},{capture:true})
  window.addEventListener('keydown',e=>{if(ready&&!popup&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['KeyW','KeyA','KeyD','KeyS','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF'].includes(e.code))fullCanvas()},{capture:true})
  for(let b of document.querySelectorAll('[data-key]')){
-  let end=()=>{keys[b.dataset.key]=false;b.classList.remove('pressed')};
-  b.onpointerdown=e=>{e.preventDefault();b.classList.add('pressed');keys[b.dataset.key]=true;b.setPointerCapture(e.pointerId)};
+  let end=e=>{heldControls.delete(e.pointerId);keys[b.dataset.key]=false;b.classList.remove('pressed')};
+  b.onpointerdown=e=>{e.preventDefault();b.classList.add('pressed');keys[b.dataset.key]=true;b.setPointerCapture(e.pointerId);heldControls.set(e.pointerId,b)};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=end
  }
  let lastX=0,lastY=0,tap=null,hoverAt=0;
- view.onpointerdown=e=>{if(popup||car.taxi?.transfer)return;
+ view.onpointerdown=e=>{if(popup||car.taxi?.transfer||touchId!==-1||mouse.id!==null)return;
   if(special==='intro'){special='';viewpoint=0;orbit=2.425;tilt=.037;zoom=1.03}
  if(driving&&options.mouse&&e.pointerType==='mouse'&&(e.button===0||e.button===2)){
   focusUI();e.preventDefault()
@@ -623,6 +631,7 @@ function size(){
 
 let glance=0;
 function firstFrame(){
+ if(window.realityRecovery.failed)return
  ready=true;window.bantianBoot.finish();persist()
  const url=new URL(location.href)
  const links=['map','approach','store','place','view','car','bus','stop','model','dir','manual','time','pedals','test','outside','shop','taxi']
@@ -632,6 +641,7 @@ function firstFrame(){
  if(isMap)panel('map')
 }
 function loop(stamp){
+ if(window.realityRecovery.failed)return
 
  if(software){
   const delay=document.hidden||popup||marketDialog.open?115:standing>.6?50:18;
@@ -759,4 +769,8 @@ async function start(){
  setPedals(pedals,false)
  sync();previous=performance.now();requestAnimationFrame(loop)
 }
-start().catch(e=>{window.bantianBoot.fail();console.error(e)})
+window.addEventListener('reality-stop',()=>{
+ clearKeys();sound?.pause(true);persist();ready=false
+ popup='';$('overlay').hidden=true
+})
+start().catch(e=>{window.realityRecovery.fail(e);console.error(e)})

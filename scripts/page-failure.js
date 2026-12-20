@@ -25,6 +25,7 @@
       dialog.append(text, retry);
       document.body.append(dialog);
       dialog.showModal();
+      dispatchEvent(new Event('carrick:failed'));
     };
     if (document.body) show();
     else addEventListener('DOMContentLoaded', show, { once: true });

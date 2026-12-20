@@ -1,3 +1,9 @@
+import metadata from '../package.json' with { type: 'json' }
+import { socialCard } from './social.ts'
+import { play } from './pets.ts'
+import { cycleArea } from './cycleArt.ts'
+import { inside } from './map.ts'
+import { onLink, worksOutline } from './places.ts'
 import { Board } from './board.ts'
 import { navigate } from './navigation.ts'
 import { operator, vehicleTask } from './distribution.ts'
@@ -11,7 +17,7 @@ import { sites, isSite, siteKeys } from './quarters.ts'
 import { street } from './interiors.ts'
 import { size } from './city.ts'
 import { tile, imageOf } from './thumbs.ts'
-import { address, diary, routine, remoteWork } from './routines.ts'
+import { address, diary, remoteWork } from './routines.ts'
 import { garages, slotCount } from './parking.ts'
 import type { Activity } from './rides.ts'
 import { portCalls } from './water.ts'
@@ -35,6 +41,12 @@ import { clock, pi } from './math.ts'
 import { type Person } from './simulation.ts'
 import { read, parse, weatherNames, download } from './save.ts'
 const by = (s: string) => document.getElementById(s)!
+const areaName = (p: { x: number; z: number }) =>
+  cycleArea(p)
+    ? '海上循环站'
+    : p.x >= 276 && (onLink(p) || inside(p, worksOutline))
+      ? '澄光智造岛'
+      : district(p)
 const btn = (key: string, title: string, symbol = '', cls = '') =>
   `<button type="button" data-do="${key}" title="${title}" class="${cls}">${symbol ? icon(symbol) : ''}${title}</button>`
 const ib = (key: string, title: string, symbol = key) =>
@@ -345,6 +357,7 @@ export class Interface {
         '<div class="row">' +
         btn('board-7', '南湾乐园与近海', 'pin', 'cta') +
         btn('board-5', '澄光机器人', 'layers', 'ghost') +
+        btn('board-10', '生活手记与小狗', 'heart', 'ghost') +
         '</div>' +
         '<div class="row gap">' +
         btn('goto-site0', '自动化工厂', '', 'ghost') +
@@ -386,7 +399,9 @@ export class Interface {
           : '') +
         '<div class="row">' +
         (coffee
-          ? btn('inside-shop', '海风咖啡', '', 'ghost') + btn('staff', '跟随咖啡师', '', 'ghost')
+          ? btn('inside-shop', '海风咖啡', '', 'ghost') +
+            btn('staff', '跟随咖啡师', '', 'ghost') +
+            btn('board-8', '早餐配送', '', 'ghost')
           : '') +
         (books ? btn('inside-library', '图书馆', '', 'ghost') : '') +
         '</div><div class="row gap">' +
@@ -539,13 +554,17 @@ export class Interface {
           ['选择匝道', 'R'],
           ['返回', 'Esc'],
         ]) +
-        '<div class="sub">Carrick Utopia　V1.1.0-dev</div>'
+        '<div class="sub">Carrick Utopia　V' +
+        metadata.version +
+        '</div>'
     } else if (this.panel === 'files') {
       const manual = read('manual'),
         bk = read('backup')
       html =
         header('Carrick Utopia') +
-        '<div class="bayquote">晴屿湾 <span>·</span> V1.1.0-dev<br><small>从山间的第一班车，到海湾的最后一盏灯</small></div>' +
+        '<div class="bayquote">晴屿湾 <span>·</span> V' +
+        metadata.version +
+        '<br><small>从山间的第一班车，到海湾的最后一盏灯</small></div>' +
         '<div class="row gap">' +
         btn('postcard', '保存当前画面为明信片', 'camera', 'ghost') +
         '</div><h4>城市存档</h4>' +
@@ -585,7 +604,8 @@ export class Interface {
     <h4>跟随观察</h4><div class="row">${btn('trace-car', '车辆', 'car', 'ghost')}${btn('trace-person', '居民', 'people', 'ghost')}${btn('trace-train', '列车', 'train', 'ghost')}</div>
     <h4>停车场 · 已停放 / 车位</h4>${garages.map((p, i) => '<div class="bet"><span>' + p.name + '　<b id="garage' + i + '"></b></span>' + btn('garage-' + i, '定位', 'pin', 'ghost') + '</div>').join('')}
     <h4>晴屿轻轨 · 空港环线与北河线</h4><div class="stationList">${stops.map((s) => btn('riverstop-' + s.index, s.name.replace(/站$/, ''))).join('')}</div><div id="trains"></div>
-    <h4>对外航线</h4>
+    <h4>海上运输与对外航线</h4>
+    <div class="bet"><span id="recycle"></span>${btn('goto-cycle0', '循环站', '', 'ghost')}</div>
     <div class="bet"><span id="flight0"></span>${btn('airshow', '跟看起降', '', 'ghost')}</div>
     <div class="bet"><span id="flight1"></span>${btn('view-5', '空港全景', '', 'ghost')}</div>
     <div class="bet"><span id="freight"></span>${btn('view-23', '西港码头', '', 'ghost')}</div>
@@ -661,7 +681,10 @@ export class Interface {
             '</div>'
           : '') +
         (isCoffee(o)
-          ? '<div class="row" style="margin-bottom:7px">' + btn('seat', '坐到露台上', '', 'cta') + '</div>'
+          ? '<div class="row" style="margin-bottom:7px">' +
+            btn('seat', '坐到露台上', '', 'cta') +
+            btn('board-8', '早餐配送', '', 'ghost') +
+            '</div>'
           : '') +
         '<div class="row">' +
         btn('locate', '近看', 'follow', 'cta') +
@@ -698,14 +721,17 @@ export class Interface {
       p.innerHTML =
         header(o.name, 'dismiss') +
         fields(ps) +
+        (o.type === 'car' ? '<div id="vehicleDetails"></div>' : res ? '<div id="rideLinks"></div>' : '') +
         (res ? '<h4>最近行踪</h4><div id="diary"></div><p id="forth"></p>' : '') +
         (o.type === 'car'
-          ? (o as Car).ev
-            ? '<div class="row gap">' +
-              btn('board-3', '查看车队', 'car', 'ghost') +
-              btn('hail', '跟看接送', 'people', 'cta') +
-              '</div>'
-            : '<div class="row gap">' + btn('drive', '驾驶这辆车', 'car', 'cta') + '</div>'
+          ? (o as Car).delivery
+            ? '<div class="row gap">' + btn('board-8', '排班与鲜食批次', '', 'ghost') + '</div>'
+            : (o as Car).ev
+              ? '<div class="row gap">' +
+                btn('board-3', '查看车队', 'car', 'ghost') +
+                btn('hail', '跟看接送', 'people', 'cta') +
+                '</div>'
+              : '<div class="row gap">' + btn('drive', '驾驶这辆车', 'car', 'cta') + '</div>'
           : '') +
         '<div class="row">' +
         (res && g.world.fleet.eligible(g.world, a) ? btn('call', '叫无人车', 'car', 'ghost') : '') +
@@ -734,7 +760,7 @@ export class Interface {
       if (g.canvas.dataset.view !== 'section') this.transition()
       g.canvas.dataset.view = 'section'
       g.canvas.classList.remove('onfoot')
-      surface.innerHTML = sectionHTML(cut)
+      surface.innerHTML = sectionHTML(cut, cut.floor ? undefined : w.pets.at(cut.lot, cut.unit))
       this.tick(true)
       return
     }
@@ -793,7 +819,13 @@ export class Interface {
               (dwelling(person.building)
                 ? btn('stairs', person.upstairs ? '下楼' : '上楼', '', 'ghost')
                 : '') +
+              (!person.upstairs && w.pets.at(person.building, person.unit)
+                ? btn('pet-come', '唤小狗', '', 'cta') + btn('pet-ball', '抛球', '', 'ghost')
+                : '') +
               btn('buy', sales(person.building, w.rooms.pocket.loan), '', 'ghost') +
+              (person.building === w.breakfast.shop
+                ? btn('sandwich', '三明治', '', 'cta') + btn('board-8', '批次', '', 'ghost')
+                : '') +
               btn(
                 'sit',
                 person.sitting
@@ -995,7 +1027,7 @@ export class Interface {
           (f.phase >= 35 && f.phase < 161 ? ' · ' + (f.phase < 97 ? '飞往' : '来自') + f.city : ''),
       )
     }
-    put('where', district(c.now))
+    put('where', areaName(c.now))
     put('pop', n(w.people.length))
     put('dataPop', n(w.people.length))
     if (this.panel === 'census') {
@@ -1081,9 +1113,14 @@ export class Interface {
         )
         const buy = act('buy')
         if (buy && buy.textContent !== sales(l, r.pocket.loan)) buy.textContent = sales(l, r.pocket.loan)
+        if (l === w.breakfast.shop) {
+          const order = act('sandwich')
+          const label = '三明治 · ' + w.breakfast.cold + ' 份'
+          if (order && order.textContent !== label) order.textContent = label
+        }
       } else if (!v.building && !v.hall) {
         const onPlatform = !!v.guide && !v.guide.route.length
-        put('streetName', v.stationText || district(v))
+        put('streetName', v.stationText || areaName(v))
         put(
           'footHelp',
           v.guide
@@ -1152,6 +1189,7 @@ export class Interface {
       )
     if (this.panel === 'data') {
       const calls = portCalls(w.t)
+      put('recycle', calls.recycle)
       put('freight', calls.freight)
       put('river', calls.river)
       for (let i = 0; i < 2; i++) {
@@ -1198,6 +1236,14 @@ export class Interface {
     if (o && !isLot(o)) {
       if (o.type === 'person') {
         const a = o as Person
+        const own = w.drivers.owners.get(a.id)
+        const ride = a.cab ?? (a === w.trip.owner ? w.trip.car : undefined)
+        const links =
+          socialCard(w, a) +
+          (ride ? btn('goto-c' + ride.id, '定位 · ' + ride.name, 'car', 'ghost') : '') +
+          (own && own !== ride ? btn('goto-c' + own.id, '家庭车 · ' + own.name, 'car', 'ghost') : '')
+        const box = by('rideLinks')
+        if (box && box.dataset.html !== links) box.innerHTML = box.dataset.html = links
         put('lives', this.address(a))
         put(
           'works',
@@ -1217,7 +1263,7 @@ export class Interface {
               ? w.trip.detail
               : a.farm !== undefined
                 ? '农忙随天气和时刻安排'
-                : '下一站　' + routine(a, w.minutes, w.weather === 3).next,
+                : '下一站　' + w.schedule(a).next,
           )
         const portrait = document.querySelector<HTMLButtonElement>('[data-do="portrait"]')
         if (portrait) {
@@ -1228,6 +1274,11 @@ export class Interface {
       if (o.type === 'car') {
         const car = o as Car
         put('operator', operator(w, car))
+        const info = by('vehicleDetails')
+        const detail = w.drivers.html(w, car)
+        if (info && info.dataset.html !== detail) info.innerHTML = info.dataset.html = detail
+        const drive = act('drive')
+        if (drive) drive.hidden = !!w.drivers.book[car.id].order || car === w.trip.car
         if (car.ev) {
           put('dispatch', vehicleTask(car))
           put('charge', Math.floor(car.ev.soc) + '%')
@@ -1307,6 +1358,21 @@ export class Interface {
       c = g.camera,
       o = g.selected
     if (g.tourBench) g.endTourBench()
+    if (a === 'pet' && (x === 'come' || x === 'pat' || x === 'food' || x === 'ball')) {
+      const l = g.section?.lot ?? c.street?.building
+      if (!l || c.street?.upstairs || g.section?.floor) return
+      const dog = w.pets.at(l, g.section?.unit ?? c.street?.unit ?? 0)
+      if (!dog) return
+      const hint = dog.start(w, x)
+      if (hint) this.note(hint)
+      else c.street?.facePet(x === 'ball' ? { ...play, back: 2.48 } : play)
+      return
+    }
+    if (a === 'journal') {
+      this.board.resident = i
+      this.action('board-10')
+      return
+    }
     if (a === 'board') {
       c.keys.clear()
       this.panel = ''
@@ -1624,7 +1690,7 @@ export class Interface {
         const point = c.street || c.now
         const pool = w.cars.filter(
           (car) =>
-            !car.ev &&
+            !w.reserved(car) &&
             !car.parking &&
             (a !== 'ride' || through(car.from, car.to) || isSlip(car.from, car.to)),
         )
@@ -1637,7 +1703,21 @@ export class Interface {
             : list.reduce((a, b) => (dist(a, origin) < dist(b, origin) ? a : b))
         this.panel = ''
         g.mode('browse')
-        if(vehicle.delivery){this.note('冷链班车执行自动排班，可跟看配送');g.follow(vehicle);return}
+        if (vehicle.delivery) {
+          this.note('冷链班车执行自动排班，可跟看配送')
+          g.follow(vehicle)
+          return
+        }
+        if (w.supply.state.cargo.some((row) => row.car === vehicle.id)) {
+          this.note('车辆正在配送社区物资，可跟看货运')
+          g.follow(vehicle)
+          return
+        }
+        if (w.drivers.book[vehicle.id].order) {
+          this.note('车辆正在接送居民，可跟看行程')
+          g.follow(vehicle)
+          return
+        }
         if (vehicle.ev) {
           this.note('星环车辆由系统驾驶，可以跟看行程')
           g.follow(vehicle)
@@ -1713,11 +1793,17 @@ export class Interface {
       case 'stairs':
         c.street?.stairs()
         break
+      case 'sandwich':
       case 'buy': {
         const v = c.street,
           l = v?.building
         if (l && v) {
-          const msg = dwelling(l) ? w.rooms.switch(l, v.unit, w.minutes) : w.rooms.order(l, w.minutes)
+          const msg =
+            a === 'sandwich' && l === w.breakfast.shop
+              ? w.breakfast.order(w)
+              : dwelling(l)
+                ? w.rooms.switch(l, v.unit, w.minutes)
+                : w.rooms.order(l, w.minutes)
           w.rooms.message = msg
           this.note(msg)
         }
@@ -1983,7 +2069,7 @@ export class Interface {
       case 'export':
         download(
           new Blob([JSON.stringify(g.state())], { type: 'application/json' }),
-          'Carrick-Utopia-晴屿湾-V1.1.0-dev.json',
+          'Carrick-Utopia-晴屿湾-V' + metadata.version + '.json',
         )
         break
       case 'import':

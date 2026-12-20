@@ -7,6 +7,7 @@ import {local,wall,plane,box,face,patch,S,C,T,WHITE,clamp} from './geo.js'
 import {surface,LIT,materials} from './render.js'
 import {rect} from './paint.js'
 import {db,inside,nearby} from './sg-net.js'
+import {coachPath} from './sg-busway.js'
 
 const {round,min,max,abs,floor,hypot}=Math
 const mortar=0xece7d8, gun=0x354655, slate=0x596673
@@ -440,7 +441,14 @@ function frontage(b){
    gap=min(gap,road.clearance(t.x+along*t.u,t.z+along*t.v))
   }
   if(gap<.61)continue
-  const d=clamp(gap-.52,.18,home?3.4:2.8)
+  let d=clamp(gap-.52,.18,home?3.4:2.8)
+  // The top corner of a double-decker can sweep past the kerb.
+  // Recess the awning along its whole width on these bends.
+  for(let k=0;k<=n&&d>.18;k++){
+   const along=(k/n-.5)*t.w
+   const X=t.x+along*t.u,Z=t.z+along*t.v
+   while(d>.18&&coachPath(X-t.v*d,Z+t.u*d,.49))d=max(.18,d-.37)
+  }
   if(inside(b[3],t.x-t.v*d,t.z+t.u*d))continue
   edges.push({...t,d})
  }
@@ -648,11 +656,74 @@ function lobby(edge,sg,h,seed,data,kind){
   if(depth>1.38)for(let s of [1,-1])perennials(s*w*.336,.574,min(w*.16,4.2))
  }
 }
+// Jurong West 64 and 65. The station-facing gables are usually only
+// 6–7 m wide and far from the lobby on the addressed service road.
+// Keep the polyline of each HDB slab, including the recesses between bays.
+const jwPaint={
+ '608':[0xeee3d0,0x7798a0,0x365365],
+ '658C':[0xe4e8e7,0x547fa1,0xb14f43],'658D':[0xe4e8e7,0x547fa1,0xb14f43],
+ '662A':[0xf4e4c8,0xc27758,0x923f39],'662B':[0xf4e4c8,0xc27758,0x923f39],
+ '664C':[0xf5e7da,0xd9894a,0x983c2d]
+}
+export function pioneerFront(b){
+ const [kind,ht,base,a,,x,z]=b,num=b.sg?.number
+ if(x< -13400||x> -12900||z<1250||z>1484||kind!==1||base||!jwPaint[num])return
+ const sign=z>1370?-1:1,edges=[]
+ for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
+  const w=hypot(a[i]-a[j],a[i+1]-a[j+1])
+  if(w<3.4)continue
+  const X=(a[i]+a[j])*.5,Z=(a[i+1]+a[j+1])*.5
+  let u=(a[i]-a[j])/w,v=(a[i+1]-a[j+1])/w
+  if(inside(a,X-v*.15,Z+u*.15)){u=-u;v=-v}
+  if(sign*u<.68||sign*(Z-z)<3||inside(a,X-v*.69,Z+u*.69))continue
+  edges.push({X,Z,w,a:Math.atan2(v,u)})
+ }
+ edges.sort((a,b)=>sign*(b.Z-a.Z))
+ if(!edges.length)return
+ return {edges,number:num,paint:jwPaint[num],levels:b.sg.levels,h:ht*.1}
+}
+function westGable({edges,number,paint,levels,h}){
+ const [wallColour,panel,accent]=paint
+ const floor=(h-3.23)/(levels-1)
+ const main=edges.find(e=>e.w>5.8)
+ for(const edge of edges){
+  const {X,Z,w,a}=edge
+  local(X,0,Z,a,()=>{
+   const top=h-3.23,end=w*.5-.34
+   const bands=number==='664C',rail=number==='608'||bands
+   wall(0,3.23+top/2,.22,w,top,0,WHITE,rail?art.corridor:art.apartment,1,Math.max(1,round(w/7.6)),(levels-1)/(rail?1:4))
+   for(const side of [-1,1]){
+    box(side*end,3.23+top/2,.26,.59,top,.45,wallColour)
+    wall(side*end,3.23+top/2,.503,.28,top,0,panel)
+   }
+   const center=Math.min(w*.248,1.71)
+   if(!rail)box(0,3.23+top/2,.35,center,top,.18,number.startsWith('658')?accent:panel)
+   for(let j=1;j<levels;j++){
+    const y=h-j*floor
+    box(0,y+.122,.333,w,.236,.32,j%2&&bands?panel:wallColour)
+    if(!rail){
+     wall(0,y+1.13,.52,center*.69,1.17,0,0x5b7079)
+     wall(0,y+1.12,.535,.06,1.16,0,wallColour)
+     wall(0,y+1.13,.544,center*.7,.06,0,wallColour)
+    }
+   }
+   box(0,h-.08,.28,w+.061,.28,.58,panel,true)
+   if(edge!==main)return
+   for(const [y,size] of [[h-floor*1.52,.93],[number==='662A'?11.28:7.85,.74]]){
+    const width=min(5.76*size,w-.35)
+    box(0,y,.55,width,2.86*size,.17,wallColour)
+    text(number,0,y,.66,width-.24,2.16*size,accent)
+   }
+  })
+ }
+}
 export function streetFacade(b){
  const [kind,ht,base,,,x,z,hide]=b,sg=b.sg||{}
  if(hide||base||ht<39||kind===3&&sg.type!=='parking'||excluded.test(sg.type))return
  let data=premises.get(b)
  if(data===undefined){data=frontage(b)||null;premises.set(b,data)}
+ const frontage63=pioneerFront(b)
+ if(frontage63)westGable(frontage63)
  if(!data)return
  const h=ht*.1,seed=abs((round(23*x)*196613^round(z*73))|0)
  for(let i=0;i<data.edges.length;i++){

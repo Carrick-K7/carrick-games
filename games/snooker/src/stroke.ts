@@ -1,4 +1,4 @@
-import { W, H, R, clamp, powerToSpeed, type Ball, type Vec } from './geometry';
+import { TABLE, W, H, R, clamp, powerToSpeed, type Ball, type Vec } from './geometry';
 
 export const CUE_LENGTH = 1.482;
 export const TIP = 0.005;
@@ -38,7 +38,10 @@ export function cuePose(balls: Ball[], angle: number, spin: Vec, lift = 0) {
   const clears = (a: number) => {
     const c = Math.cos(a),
       s = Math.sin(a);
-    if (rail < length + 0.28 && (rail - 0.002) * s + high - (0.045 - R) * c < shaftRadius(rail + 0.09) + 0.001)
+    if (
+      rail < length + 0.28 &&
+      (rail - 0.002) * s + high - (TABLE.railTop + 0.001 - R) * c < shaftRadius(rail + 0.09) + 0.001
+    )
       return false;
     for (const b of obstacles) {
       if (b.along * c > length + 0.28) continue;
@@ -66,7 +69,7 @@ export function cuePose(balls: Ball[], angle: number, spin: Vec, lift = 0) {
     y: cy + dy * (high * s - contact * c),
     height: R + high * c + contact * s,
   };
-  const draw = Math.min(0.24, Math.max(0.035, (rail + 0.19) / c - contact));
+  const draw = Math.min(0.24, Math.max(0.035, (rail + TABLE.railWidth) / c - contact));
   // Accommodation for a rest/spider. Keep its head and handle out of
   // object balls by choosing a free bridge length and a side for the handle.
   let bridge = 0.31,

@@ -2,7 +2,7 @@
 // specify z, half beam as a fraction of body width, shoulder and centre height.
 // Each section is sampled through the wheel openings, not laid over the tyres.
 import {PI,T,S,C,clamp,model,face,patch,wall,box,blob,plane,WHITE} from './geo.js'
-import {draw,LIT,surface} from './render.js'
+import {LIT,surface} from './render.js'
 import {personalCars} from './sg-cars.js'
 import {rect,txt} from './paint.js'
 
@@ -587,7 +587,7 @@ export function prepareCars(art,rod){
   cars.set(p.id,p)
  }
 }
-export function drawCar(c,first,art,offset){
+export function drawCar(c,first,art,offset,draw){
  const p=cars.get(c.spec),h=c.h||0
  const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
  if(first){

@@ -1,0 +1,61 @@
+{
+ "controls": 24,
+ "routes": {
+  "179": {
+   "peak": 43.05171,
+   "up": 0.04635,
+   "down": -0.08462,
+   "jump": 0.04239,
+   "steps": 19198,
+   "samples": 12807
+  },
+  "199": {
+   "peak": 40.39479,
+   "up": 0.07015,
+   "down": -0.05863,
+   "jump": 0.03514,
+   "steps": 22806,
+   "samples": 11163
+  }
+ },
+ "runs": [
+  {
+   "d": 3168,
+   "pitch": 0.02272,
+   "ascending": 0.70333,
+   "descending": 0.92598,
+   "coastUp": 3.66882,
+   "coastDown": 3.89097,
+   "brakingUp": 3.2389,
+   "brakingDown": 3.46175
+  },
+  {
+   "d": 4700,
+   "pitch": 0.04387,
+   "ascending": 0.59972,
+   "descending": 1.02957,
+   "coastUp": 3.56561,
+   "coastDown": 3.99446,
+   "brakingUp": 3.13545,
+   "brakingDown": 3.56566
+  },
+  {
+   "d": 5298,
+   "pitch": -0.0843,
+   "ascending": 0.40192,
+   "descending": 1.22721,
+   "coastUp": 3.36811,
+   "coastDown": 4.19149,
+   "brakingUp": 2.93718,
+   "brakingDown": 3.76315
+  }
+ ],
+ "contact": {
+  "samples": 143820,
+  "tiles": 151,
+  "triangles": 468210,
+  "low": 0.023374038723245727,
+  "high": 0.03447261941829183,
+  "gaps": []
+ }
+}

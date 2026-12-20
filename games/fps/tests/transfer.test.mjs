@@ -3,7 +3,8 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.2'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.10.5'
+import {AudioEngine} from '../dist/sound.js?v=2.10.5'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
 // Advance a deterministic clock instead of waiting out real network stalls.
@@ -17,7 +18,7 @@ try{
   const type=file.endsWith('.bin')?'application/octet-stream':file.endsWith('.jpg')?'image/jpeg':'image/webp'
   requests.push({file,priority})
   signals.set(file,signal)
-  const slow=streaming&&(file.endsWith('.bin')||file==='art/airframe.webp')
+  const slow=streaming&&(file.endsWith('.bin')||file.endsWith('.mp3')||file==='art/airframe.webp')
   const body=slow?new ReadableStream({start(controller){
    streams.set(file,{controller,data})
    signal.addEventListener('abort',()=>controller.error(signal.reason),{once:true})
@@ -98,29 +99,55 @@ try{
  assert.equal(await once('stall',()=>1),1)
  assert.equal(await once('trickle',()=>2),2)
 
- // A fresh page starts a preload, then a match joins while kit.bin retries.
+ // Healthy audio downloads can run longer than the former 75s deadline.
+ // Decoding takes ownership of the buffer and must not break the cache.
+ const audio=new AudioEngine({},true).preload()
+ await drain()
+ const bank='art/field-bank.mp3'
+ const cue=streams.get(bank)
+ for(let i=0;i<4;i++){
+  mock.timers.tick(30000)
+  assert.equal(signals.get(bank).aborted,false)
+  cue.controller.enqueue(cue.data.subarray(Math.floor(i*cue.data.length/4),Math.floor((i+1)*cue.data.length/4)))
+  await drain()
+ }
+ cue.controller.close()
+ const bytes=await audio
+ assert.equal(bytes.byteLength,cue.data.length)
+ structuredClone(bytes,{transfer:[bytes]})
+ const secondBank=await new AudioEngine({},true).preload()
+ assert(Buffer.from(secondBank).equals(cue.data))
+ assert.equal(requests.filter(r=>r.file===bank).length,1)
+ const offline=new AudioEngine({})
+ const silent=offline.preload()
+ await drain()
+ mock.timers.tick(46000)
+ assert.equal(await silent,null)
+ assert.equal(signals.get('art/harbor.mp3').aborted,true)
+
+ // A fresh page starts a preload, then a match joins while field-kit.bin retries.
  // A 503, a broken stream and a stalled transfer all recover in the same launch.
- const {prepare:load}=await import('../dist/preparation.js?v=2.10.2#retry')
+ const {prepare:load}=await import('../dist/preparation.js?v=2.10.5#retry')
  const attempts=new Map(),events=[]
  globalThis.fetch=async(path,options)=>{
   const file=path.split('?')[0],n=(attempts.get(file)||0)+1
   attempts.set(file,n)
-  if(file==='art/kit.bin'&&n===1)return new Response(null,{status:503})
-  return serve(path,options,(file==='art/kit.bin'&&n===2)||(file==='art/recon.bin'&&n===1))
+  if(file==='art/field-kit.bin'&&n===1)return new Response(null,{status:503})
+  return serve(path,options,(file==='art/field-kit.bin'&&n===2)||(file==='art/recon.bin'&&n===1))
  }
  const background=load('play',[0])
  await drain()
  const match=load('play',[0],(pending,total,retry)=>events.push({pending,total,retry}))
- assert.equal(events[0].retry,'kit.bin')
+ assert.equal(events[0].retry,'field-kit.bin')
  const stalledModel=signals.get('art/recon.bin')
  mock.timers.tick(500);await drain()
- const cut=streams.get('art/kit.bin')
+ const cut=streams.get('art/field-kit.bin')
  cut.controller.enqueue(cut.data.subarray(0,512))
  await drain()
  cut.controller.error(new TypeError('connection lost'))
  await drain()
  mock.timers.tick(1000);await drain()
- assert.equal(attempts.get('art/kit.bin'),3)
+ assert.equal(attempts.get('art/field-kit.bin'),3)
  mock.timers.tick(40000);await drain()
  assert.equal(stalledModel.aborted,false)
  mock.timers.tick(6000);await drain()
@@ -131,11 +158,11 @@ try{
  assert.ok(loaded.meshes.recon2?.length)
  assert.ok(events.some(e=>e.retry==='recon.bin'))
  assert.deepEqual(events.at(-1),{pending:[],total:4,retry:undefined})
- for(const [file,n] of attempts)assert.equal(n,file==='art/kit.bin'?3:file==='art/recon.bin'?2:1,file)
+ for(const [file,n] of attempts)assert.equal(n,file==='art/field-kit.bin'?3:file==='art/recon.bin'?2:1,file)
 
  // Missing models fail immediately. Temporary failures get two retries, and a
  // later manual launch reuses all the other assets, including the rack close-up.
- const {prepare:rack}=await import('../dist/preparation.js?v=2.10.2#rack')
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.10.5#rack')
  attempts.clear()
  let status=404
  globalThis.fetch=async(path,options)=>{

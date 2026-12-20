@@ -1,7 +1,7 @@
 // Camera-local light transport for the apron. Red records soft projected
 // silhouettes, green is diffuse firelight, blue is its rippled reflection.
 import * as T from './vendor/three.module.js'
-import {bind} from './motion.js?v=2.10.2'
+import {bind} from './motion.js?v=2.10.5'
 const {hypot,abs,min,max,sin,cos}=Math
 const N=512,S=16,HALF=N/2
 const p=new T.Vector3(),q=new T.Vector3(),down=new T.Vector3()

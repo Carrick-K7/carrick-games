@@ -121,8 +121,8 @@ describe('Texas Hold’em multi-personality AI', () => {
         rng,
       });
       expect(['fold', 'call', 'raise', 'all-in']).toContain(decision.action);
-      expect(decision.thinkSeconds).toBeGreaterThan(0.2);
-      expect(decision.thinkSeconds).toBeLessThan(1.5);
+      expect(decision.thinkSeconds).toBeGreaterThanOrEqual(2);
+      expect(decision.thinkSeconds).toBeLessThanOrEqual(3);
       if (decision.action === 'raise') {
         expect(canRaise).toBe(true);
         expect(decision.raiseTo).toBeGreaterThanOrEqual(minRaiseTo);

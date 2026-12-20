@@ -47,9 +47,9 @@ export const remoteWork = (p: Person) =>
 export function routine(p: Person, m: number, rain: boolean) {
   const id = p.id
   const cafe = p.work && isCoffee(p.work)
-  // North River riders allow time to get through two levels at each station.
+  // Budget for the two levels at each end, plus one missed northbound connection.
   const start = p.gate
-      ? 337 + ((id * 71) % 112) - (p.gate.station === 0 ? 13 : 0)
+      ? 321 + ((id * 71) % 100) - (p.gate.station === 0 ? 13 : 0)
       : p.work?.kind === 'market'
         ? 318 + ((id * 7) % 44)
         : cafe

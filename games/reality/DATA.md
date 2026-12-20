@@ -1,8 +1,102 @@
-# Carrick Reality · 2.6.0
+# Carrick Reality · 2.7.0
 
-2026 年 12 月 19 日
+2026 年 12 月 20 日
 
 从开始页选择深圳坂田或新加坡。方向键切换，回车进入。两张地图共用浏览器标题和入口，各自保存位置、车辆和行程。设置中的「切换地图」返回开始页。未指定城市的旧版分享链接仍进入坂田。新加坡链接支持 `?city=sg&place=nus`、`?city=sg&place=ntu`、`?city=sg&place=sentosa`、`?city=sg&bus=123&stop=10&ride=0`。stop 从零起算，ride=0 为驾驶。打开指定位置或线路后，该城市从新的位置继续。封面为概念图，实际场景由游戏实时渲染。
+
+## 2.7.0 · 搭乘、转弯与恢复
+
+### 裕廊东临时巴士转换站
+
+- [车位分配](https://landtransportguru.net/jurong-east-interim-bus-interchange/)采用 2020 年 12 月迁至 17A Jurong Gateway Rd 的站场和 2026 年 3 月 8 日调整后的上客位。A1 至 A4 沿下客岛分布，B1 至 B7 在独立大厅。以 OSM 13737209475–81、8926967768、881935994 和站内道路约束站位，分道中心、各下客位分配与棚高为估算。按 [SBS 197 路](https://www.sbstransit.com.sg/Service/BusService?Dir=2&ServiceNo=197&ServiceType=Basic)复核首站。OSM 楼梯 880986675、1230580888 的上端留平段衔接天桥，避免台阶伸入车道。
+- [进出站与步行复测](dist/validation/jurong-east.json)包括 37 次停靠、32 趟模拟试驾和 74 次旧存档恢复。用 `node check-jurong-east.mjs` 重跑。
+
+### 离线长测
+
+[本轮记录](dist/validation/endurance.json)来自 2.7.0 开发中的校园构建。记录中的 SHA-256 只对应这份离线包。Chromium 无头模式关闭 WebGL，浏览器上下文全程断网，使用 CPU 渲染。检查地图切换、停车、同城恢复与 179 全程，记录回收后的脚本堆和缓冲区。数据不包括显卡显存和浏览器进程全部占用。
+
+在仓库根目录按顺序执行以下命令。第二步约需 93 分钟。输出文件与已经留存的证据分开，先检查错误、耗时、车辆位置和内存变化。
+
+```sh
+(cd games/reality && node offline.mjs ../../.ci/Carrick-Reality.html)
+node tests/with-browser-lock.mjs node games/reality/qa/endurance.mjs .ci/Carrick-Reality.html .ci/endurance.json
+```
+
+### 碧山巴士转换站
+
+- [车位分配](https://landtransportguru.net/bishan-bus-interchange/)按 B3 至 B6 上客、B1 与 B2 下客。OSM 410461836 与 13739707537–40 提供站位，出口 D 取 1699512719。保留 231917888 主体，仅在南面留出门厅。站内环路接上碧山 13 街两侧车道，车位中心、下客分位、门厅尺寸与连廊外观均为估算。
+- [进出站与步行复测](dist/validation/bishan.json)包括 23 次停靠、22 趟模拟试驾和 46 次旧存档恢复。用 `node check-bishan.mjs` 重跑。
+
+### 圣迈克尔总站
+
+- [车位分配](https://landtransportguru.net/saint-michaels-bus-terminal/)按六个端头车位布置，129 路使用东侧 6 号位。保留站表中心和咖啡店实体。雨棚取自 OSM 173713443，步行线取自 1469344646、1469344647。泊位中心、立柱、候车岛和倒车线按可用空间估算。
+- 8 条出站线路均沿 OSM 463966787、650914615、1467111010 巴士专用通道右转进入黄埔路，靠左停 52451。按 [21 路站序](https://landtransportguru.net/bus21/)和五条 OSM 巴士关系复核 52049 到 52119 的 Jalan Tenteram 回环。两处跨渠桥的路面标高是游戏估值。
+- [进出站与步行复测](dist/validation/michaels.json)包含 15 次停靠、26 趟模拟试驾及 30 次旧存档恢复。用 `node check-michaels.mjs` 重跑。倒车时车头朝向车位，停稳换挡再行驶。
+
+### 肯特岗总站
+
+- [Kent Ridge Terminal](https://landtransportguru.net/kent-ridge-bus-terminal/) 共用上下客站台，金文泰路分开进出。OSM 75044402、528511496、173767948 对应站内单行环路，142077395 是步行通道，1128417182 是雨棚。KRT 是游戏中的站台标识。中间停车位、南侧休息室的用途边界与棚架外观为估算，保留 1152980575 建筑实体。
+- [复测报告](dist/validation/kent.json)核对全部 14 次停靠。95 路回到终点与下一班出发位置相同，200 路在中途折返，不切断停站后的线路。运行 `node check-kent.mjs` 复查 18 趟进出站、行人通道、司机及乘客旧存档。
+
+### 兀兰临时总站与地铁入口
+
+- [Woodlands Temporary Bus Interchange](https://landtransportguru.net/woodlands-temporary-bus-interchange/) 列出三处锯齿形上客位和两处下客位。B1 为 925、925A、925M、961、961M，B2 为 950，B3 为 965、965A、967。OSM 节点 14205856858、14205856857、14205856860 的描述对应 B1 至 B3，标注的 47008 与游戏站表 47009 口径不同。8926967780 仅标注下客区，具体 A1 或 A2 分车、站台边缘和棚架细节为模拟。
+- 950 回程沿 46541 后的站内通道到地面下客位。旧形状只到站场外大路。引导带接 OSM 步道 442411690、442411687 和 1392732075，通向 9820210506 所示的 2 号口。地铁出入口和室内通道为模型估计。地下 46008、46009 另用原有站厅、坡道和标高。
+- [站位与步行复测](dist/validation/wood-temp.json)覆盖 16 次停靠、14 趟路测和 32 次旧存档恢复。运行 `node check-wood-temp.mjs` 与 `node check-woodlands.mjs` 同时核对地面及地下站。
+
+### Airline Road 双向车道
+
+- [9 路](https://landtransportguru.net/bus9/)、[19 路](https://landtransportguru.net/bus19/)及 [89 路](https://landtransportguru.net/bus89/)在 Police Pass Off 检查通行证。模拟访客至 95131 下车，区内保留司机行程。区域边界、标志、行车线和雨棚按游戏需要估算，不作为现实道路通行依据。
+- [LTA 站牌](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) 166692 与 166693 分别对应 B05 和 B06。两处候车点距站牌 2.66 米和 2.47 米，距 OSM 站牌 410459222 与 410459208 分别为 4.84 米和 13.69 米。原始站表坐标保持不变，方向和分隔带沿用 OSM 单行路，保留 644880602 等路段的通行限制。
+- [复测报告](dist/validation/cargo.json)保留 6 次旧车身偏移与 4 次反向停靠，含 89e 反向和 9B、89A 短线。用 `node check-cargo.mjs` 检查车身与轮胎、候车点、门岗和旧存档。
+
+### Gali Batu 空车段
+
+- [SimplyGo 75](https://travelguide.simplygo.com.sg/Bus/Info/75/Return)、[SimplyGo 184](https://travelguide.simplygo.com.sg/Bus/Info/184) 与 [Gali Batu 总站说明](https://landtransportguru.net/gali-batu-bus-terminal/)均把总站列为非载客点。驾驶从 44989 发车，乘客从 Woodlands Road 的 44069 Blk 634 CP 上车。75 返程和 184 在 43991 Opp Blk 635A 结束载客。地图中的总站保留原始站号和原始参考点，前往候车区时定位到 44069。
+- 两趟发车位置与站表相差 61.47 米。按路网保留单行出口和掉头道，模拟空驶 1,863 米。该距离不对应计费里程。修改 Jalan Gali Batu 的右转及掉头半径，实装两侧候车区。使用 LTA Bus Stop 167995、166354 与 OSM 410485743、8849737077 复核路侧。站棚、灯杆、路肩及行车轨迹按游戏车身估算。[试驾结果](dist/validation/gali.json)包括六次驾驶或搭乘、16 次旧存档恢复、21 次靠站位置核对以及车辆和行人净空。复测用 `node check-gali.mjs`。
+
+### 汤申路和梧槽路临时站
+
+- [LTA 施工公告](https://t.me/LTASingapore/3421)与[汤申路改道图](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/Road_Closures/Temporary/NSC/2025.09.29-%20Traffic%20diversion%20along%20Thomson%20Rd%20and%20Whitley%20Rd.pdf)核对 2025 年 10 月 26 日启用的改道。[51011 站牌第 13 版](https://www.openstreetmap.org/node/410478705/history/13)在同日更新。在汤申路路段 94125 左侧停车，步行接入 866496552。保留 LTA 165577 和原站表作为参照。临时站距原车道停车点沿路线约 207 米，包含绕行弯道，不能由直线距离推算。
+- [07551 站牌第 19 版](https://www.openstreetmap.org/node/1363277812/history/19)于 2025 年 11 月 5 日注明临时位置。梧槽路单向通行，朝街道两端复查站棚与路口。沿站棚后的黄色引导线走约 69 米到[福禄寿大厦](https://fulushoucomplex.com/getting-there/)。原站表及 LTA 164039 保留。两处临时站棚、隔离设施、铺装、外门和接驳距离按游戏模型估算。
+- [临时站核对](dist/validation/diversions.json)保留 47.68 米及 43.61 米原始偏移。新候车点至 OSM 站牌分别为 2.52 米及 3.77 米，距原站表 78.23 米及 82.88 米。用 `node check-kerbs.mjs` 检查 63 次进站，`node check-diversions.mjs` 复测 84 次读档、两处街景与步道，`node check-resume.mjs` 检查旧版站位迁移。
+
+### 南大西区地形、宿舍与教学区
+
+- [SLA National Map Line](https://data.gov.sg/datasets/d_10480c0b59e65663dfae1028ff4aa8bb/view) 2026-10-23 版包含 7,874 条等高线。[高度控制记录](dist/validation/relief.json)列出 179 路的 10 个交点、199 路的 14 个交点及原始文件摘要。用 `node qa/relief-lines.mjs tracks.json` 导出轨迹，再用 `python compile-relief.py NationalMapLine.geojson tracks.json output` 编译。20 米等高距无法确定每一点的坡度。曲面是局部估计，最大交点残差 0.94 米以内只描述拟合结果。桥面和隧道仍采用相对路面高度，存档使用原坐标系。[轮胎和起步检查](dist/validation/grade-contact.json)含上下坡的起步、滑行和制动。
+- LTA 的 [Bus Stop](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view)、[Lane Marking](https://data.gov.sg/datasets/d_fa71cc0c433275f4d2b0133358cc4fbf/view) 和 [Word Marking](https://data.gov.sg/datasets/d_dfd0b6e8d5e82643d8278690e576a523/view) 用于区分站表、路面巴士区及车道引导。2026-10-04 快照分别包含 5,205 个点、378,460 条线和 27,498 个点。先驱北路两处黄色港湾采用线号 13540962、13480413、13483083、13514506。李伟南图书馆前无对应校内标线记录，双线和斜纹宽度据分向道路估计。上述 SLA、LTA 资料依据 [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence) 使用。
+- [11 处站点记录](dist/validation/campus.json)按 179、179A、179B 分列。OSM 2026-12-16 的站牌、雨棚和单行进站道共同决定停车位置。五座此前当作实心建筑的站棚改为有顶的开放候车区。参考点保留原站表值，27321、27311、27241 的候车位置与它分别相距 32.49、31.44 和 99.33 米。27241 按 [Maple 旁的站棚](https://www.openstreetmap.org/way/1523908691)与[进站道](https://www.openstreetmap.org/way/1568133406)重建。这些距离并不代表实测的站牌搬迁量。原有 27211 步行入口保持可用。
+- [南大校园地图](https://www.ntu.edu.sg/media/docs/default-source/ntu-library/lib-map.pdf)、[宿舍设施](https://www.ntu.edu.sg/life-at-ntu/accommodation/hall-facilities)、[Hall 4](https://www.ntu.edu.sg/life-at-ntu/accommodation/undergraduate-housing/detail/hall-4)和[北区步行路线](https://www.ntu.edu.sg/life-at-ntu/museum/campus-art-trail)用于核对方位。八栋宿舍沿 OSM 轮廓、楼层和双坡屋顶标签建模，Maple、Hall 4 保留架空层。图书馆与 CEE 的有盖台阶依据 [490163388](https://www.openstreetmap.org/way/490163388)、[906629077](https://www.openstreetmap.org/way/906629077)。坡面、入口最后一段、雨棚、廊柱间距、绿化及配色均为推算。Opp Hall 6 同侧的步道通往 Hall 2 Block 1，Hall 6 在另一侧。步行复测只到入口前场。© OpenStreetMap contributors，ODbL 1.0。
+- `node check-campus.mjs` 复测站台、校内步道、入口和旧行程。驾驶和搭乘均保留下一站，手动驾驶保留原坐标和朝向。遮字取景在 `render-sg.mjs` 中以 `HIDE_NAMES=1` 关闭测试画布文字。游戏中的路牌和站牌照常显示。
+
+- 179 与 199 在艺术学院东侧的弯道曾发生对向车同时等待。现在按两侧车身外摆调整轨迹和路肩，间距沿路逐渐变化。[校内测试](dist/validation/campus.json)在该处复测 30,612 对车身位置。以长 12 米、宽 2.55 米的矩形验算，分离轴上的最小余量为 0.33 米。此处加宽量是模拟值。
+
+- 先驱北路与 PIE 匝道相接处，直行车辆按各自行车道和车距放行。进出匝道仍需等冲突区清空。单车道环岛入口的两列车先后汇入。用 `node qa/pie-queue.mjs` 从文礼出发，每次运行 1,300 秒。[23 次复测](dist/validation/pie-queue.json)采用 40 至 170 毫秒的渲染帧间隔，物理步长不超过 28 毫秒。车门关闭且车速低于 0.06 米每秒的累计时间平均 65.03 秒，最长连续闭门停车 21.78 秒。按游戏内时钟和模拟车流计时。
+
+### 街边雨棚
+
+- 按 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的 2026-12-16 数据与建筑索引提取 836 个有 `amenity=shelter` 的轮廓。保留独立制作的五处校园站棚，排除大型建筑、多层、受限或其他用途等 149 处。剩余 682 处有两处与组屋或地标共用轮廓，优先保留原建筑。[实装检查](dist/validation/canopies.json)覆盖其余 680 处，包括 25 座公共交通雨棚。行人可从支柱间通过，车辆仍要检查柱体、座椅与顶棚净高。
+- `python compile-shelters.py sg-261216.osm.pbf output` 需要 Python 3.11 以上及 pyosmium。导出[编号与属性](dist/sg-canopy-data.js)，沿用底图的 ODbL 署名。棚顶形式、照明、长凳优先使用公开标签，缺少的高度、材质、支柱布置和檐口按几何估算。用 `node check-canopies.mjs` 核对轮廓编号、重复设施和碰撞。
+
+### 先驱站与裕廊西 63 街
+
+- 从 179 路去程 22501、22511、22521 左侧靠站，返程依次为 22529、22519、22509。街名见 [SimplyGo](https://travelguide.simplygo.com.sg/Bus/Info/179)。HDB 地址中的 64 和 65 是楼栋所属街道，站牌上仍为 Jurong West St 63。662A、662B、664C 属 64 街，658C、658D、608 属 65 街，608 为 15 层，其余为 16 层。高度、外墙配色、窗格、号码牌与树木为估算。轮廓使用 OSM，楼号与层数用 [HDB Property Information](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view) 对照。
+- [EW28 两侧换乘](https://landtransportguru.net/pioneer-station/)与[南大访客路线](https://www.ntu.edu.sg/about-us/visiting-ntu)用于核对方向。[陆交局出入口](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)的 A 口用原坐标，B 口为给车行支路留出空间南移约 3.75 米。站台至楼梯入口单程分别为 83.21、26.68 米，验至室外入口。22501 的地图候车点与模拟站棚仍相差 16.21 米，逐站差异见[六站复测](dist/validation/pioneer.json)。未把标点当作车轮停靠位置。
+- [OSM 251582082](https://www.openstreetmap.org/way/251582082)进口左起为左转、右转、右转。179 和 241 进入第二车道右转先驱北路，192、258、258M 和 974 进入第一车道。岔路牌的地名和方向据路网推算，牌面和安装高度为模拟。升到行程格式 30 后，旧版搭乘按站号重定位，手动驾驶保留玩家位置。2.5.0 机位、帧和无车流计时单独存于 record-2.5.0.json、frames-2.5.0 和 loop.json。2.7.0 的无车流对照为 [loop-179.json](dist/validation/loop-179.json)。511 个机位中变更超过 0.4 米或车道变化的 4 处为 179 路 1,500 米与第 8 处弯道的前、中、后。199 路未变。
+- 在游戏目录用 `node check-pioneer.mjs` 重放六站。用 `FILM=pioneer WIDTH=960 FPS=20 node render-sg.mjs /tmp/cr-film` 在连续 40 Hz 物理过程里记录车流、车门和驾驶视角，分段渲染，再用 `node qa/pioneer-frames.mjs /tmp/cr-film /tmp/cr-review` 比较[帧号、位置、方向和时间](dist/validation/pioneer-film.json)。在仓库根目录用 `node tests/with-browser-lock.mjs node games/reality/qa/mix-film.mjs /tmp/cr-film` 以游戏混音器合成单声道 24 kHz PCM。车流、音效和画面均来自游戏。随机噪声、系统字体和图形库版本会影响逐字节摘要。
+
+Contains information from LTA Train Station Exit Point and HDB Property Information accessed on 20 December 2026 from [data.gov.sg](https://data.gov.sg/), made available under the [Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
+
+### 线路与设备复测
+
+- `node check-179.mjs --extended` 增加[八圈时段测试](dist/validation/coach-stress.json)，按游戏新加坡时钟 12 月 18–21 日的工作日、周六、周日复跑，模拟步长为 1/60 至 1/30 秒。标准四圈与扩展八圈合计 288 次停靠。每一步保留同一辆社会车辆与周边巴士的引用，核对下一步的位移，车辆离开模拟范围前消失即失败。先驱北路与 PIE 支路四个信号点共用路口区域，驶入前留出清空路口的空间。信号相位、路口范围与跟车策略均为模拟。
+
+- 在文礼东厅 B7 走到门区按 F 搭乘 157 路，看车辆从倒挡停稳后挂前进挡。在 B4 按 5 选择 79 路，从第 28 次停靠开始。切换回坂田停入 CLD-03 后可以返回继续搭乘。
+- 179 路保留全部 24 个停靠位置。[SimplyGo eGuide](https://svc.simplygo.com.sg/eservice/eguide/service_route.php?service=179) 在 12 月 20 日所列里程为 9.7 公里，12 月 19 日另一个页面记录为 9.6 公里。游戏沿原路线搭乘 9,598.7 米。南大转弯的铺装宽度、路缘退距、雨棚与标牌位置按轮迹和包内路网估算。路肩的变宽量沿道路渐变。对向车在 Nanyang Drive 交叉口按估算的路面加宽量靠左行驶。
+- `node check-179.mjs` 从文礼出发，按新加坡当地时间周五中午和晚间重放 179 环线。搭乘用时均为 41 分 34.6 秒，以[公开参考范围](https://landtransportguru.net/bus179/)的中值安排配速。手动模式由程序控制方向、踏板和车门，白天 29 分 29.4 秒，夜间 30 分 41.4 秒，均比 35 分钟短。自动驾驶按弯道轨迹预测车距、避让和信号，玩家仍可自行制动。四圈均按序开门 24 次。逐步检查车流、跳位及车身朝向，另以 213,272 个姿态检查 142 个分块中的实体三角面，包含前后轮、两侧后视镜和车身净空。仅对应[当次运行](dist/validation/coach-179.json)，树叶的透明贴片不计为实体。
+- 两张地图均可在网络恢复后重新加载。图形设备丢失时先暂停输入并保留已运行的行程，再按「使用兼容模式」切换到软件渲染。若浏览器允许，正式版本会在本源的 `carrick.reality.sg.blocks.1` 暂存一份成功解压的新加坡建筑数据。按完整版本路径匹配，不在缓存中保存个人进度，停用缓存仍能启动。
+- 启动记录见 [20 次浏览器运行](dist/validation/startup.json)。在仓库根目录构建后运行 `node tests/with-browser-lock.mjs node games/reality/qa/startup.mjs`。本机回环 HTTP 使用不可变资源，浏览器兼容模式 1080×690。计时从导航到可以按 M 打开地图。分别记录首次加载和同一缓存中的新页面。故障注入见 [恢复测试](tests/recovery.spec.ts)。
+- `?milestones` 展示当前清单并提供 2.5.0 快照。历史回放标明来源版本。按 M183、M184 和 M186 复查游戏内的无地图选路、遮挡地名的画面和游戏计时，保留公开运营参考。
 
 ## 2.6.0 · 新加坡街道与私家车
 
@@ -30,7 +124,7 @@
 - [南大路线照片第 15 页](https://www.ntu.edu.sg/docs/librariesprovider125/default-document-library/4ic3dcp-conference-information-18072023.pdf#page=15)及 [DCA 建筑师照片](https://www.dca-architects.com/projects/others/ntu-the-arc)用于对照站牌、扶手、有盖通道、坡道和六层立面。建筑位置及步道中心线沿用游戏 OSM 快照，短过街连接、坡度、照明、色彩和门厅细部按图估算。验收只到入口。27211 是站名，The Arc 为实际步行目标。179、179A、179B 从左侧下车后须回候车区才能返回原车。
 - 文礼用 node check-boon.mjs、node check-east.mjs、node check-wheel.mjs 验证 100 条步行测试路径、34 次上客与 29 次下客、东西进出口、相邻车身、倒车停稳和存档迁移。后视镜头沿院内角落转动，避免 B7 车尾切入站房。浏览器已验证 B7 的 157 走完倒车、停稳、前进，B4 选 79 后为 28/57。南大用 node check-arc.mjs 验证 139.6 米单程、两时段三线路的原路往返和 48 次存档恢复。浏览器验证 179 由第 12 站下车，离站后拒绝远程上车，返回原车关门后接续第 13 站。
 - 179 八处急转按连续转向重新估算，原有 24 个站位均未移动。两条线路 51 个站位与 2.4.1 对比偏移为零。node check-loop.mjs dist/validation/loop.json 使用与游戏相同的手动油门、方向和制动输入接口，以及搭乘逻辑，各两圈。测试控制器不随游戏交付。没有在游戏中加入辅助驾驶或强制红灯停车。白天、夜间各用 25、20 毫秒步长运行，物理时间按实际步长累加。未引入现实拥堵或红灯延误。
-- [179 参考用时](https://landtransportguru.net/bus179/)为 35 至 48 分钟。手动模式自动化测试分别为 27 分 10 秒、27 分 59 秒，较下限短 7 分 50 秒、7 分 1 秒。搭乘均为 41 分 34.6 秒，采用区间中值安排配速。四轮 96 次开门，车身对地面建筑和站厅共 958,600 个采样点。路缘、立杆、动态车流和同班次实车时长仍待核。M014 暂不计通过。
+- [179 参考用时](https://landtransportguru.net/bus179/)为 35 至 48 分钟。手动模式自动化测试分别为 27 分 10 秒、27 分 59 秒，较下限短 7 分 50 秒、7 分 1 秒。搭乘均为 41 分 34.6 秒，采用区间中值安排配速。四轮 96 次开门，车身对地面建筑和站厅共 958,600 个采样点。2.5.0 缺少路缘、立杆与动态车流检查，M014 在此快照未通过。
 - 复测 179 和 199 时先生成 record.json，再按下文命令渲染。每个机位都有同位置的夜间版本。更换时刻、相机、站序或照明后须重建对应证据。M014 页表格列出四次用时。完整报告保存在 validation/loop.json。新版存档标记 26，用站号和坐标重定位发生调整的旧行程。
 
 ## 2.4.1 · 路侧站牌、找车与续玩
@@ -66,10 +160,86 @@
 
 ## 新加坡 · 资料与比例
 
+### 区划、道路走查与高度来源
+
+#### 街面投影与桥梁
+
+2.7.0 在[樟宜机场巴士](https://www.changiairport.com/en/at-changi/transport-and-directions/getting-to-changi-airport.html?linkedListSection=bus)相关的 12 个游戏方向上，保留 95029 至 95129 站序，从 T1 Basement Drive 沿同一路网出口驶往 Airport Boulevard 和 T2 North Link。按同版 OSM 的路段编号 40403、11386、40398、40399、61228、139777 重接，剔除原轨迹跳往 T1 Departure Crescent 的短接。机场页面用于核对服务航站楼，车道和弯道按游戏道路估算。另在 Clementi Road 从七车道进入三车道前提前并线。在 Central Expressway 选择桥面时检查车身越界，避免错误选择旁边的窄匝道。保留修正前存档的下一站和停靠状态。
+
+[道路节点](dist/validation/junctions.json.gz)按同一版本 OSM 的 143,584 条道路顺序记录，每行第一项为节点编号，后续为相邻编号差。逐点核对 369,049 个节点，区分 8 组十厘米取整后重合的编号。开车时在 65,213 处机动车道连接保留各方向的进口与出口，其中 64 处只经过道路中间顶点。平面交叉或两个近邻信号灯不产生额外转向。是否准许通行由独立的通行规则判断。通行例外另存于补充分支，与原始编号分开处理。
+
+模型[高架标高](dist/sg-deck-data.js)按米制路网分段，以同一节点衔接上下游。根据[机动车道对照表](dist/validation/decks.json.gz)的 1,383 处有明确桥梁标记的交叉，考虑交角和交叠路幅，沿相邻道路传递所需高差。多数车道保留至少 5.5 米的路面高差。四条短服务道的五处交叉只按小客车估算，采用至少 2.72 米路面高差及 0.32 米板厚，参考 [LTA 停车设施净高](https://www.lta.gov.sg/content/dam/ltagov/industry_innovations/industry_matters/development_construction_resources/vehicle_parking/pdf/cop_on_vehicle_parking_provision_in_development_proposals_2019_edition.pdf#page=28)。现场限高、隧道与未标桥梁的地下层另核。不能将游戏估值用于现实通行判断。
+
+[桥梁复测](dist/validation/deck-probes.json)在每处交叉的两层沿行车方向驱动 E 200，按三款车的最大长、宽、高包围盒及两侧后视镜检查实体三角面。采样间距约半米，按方向重放直段，在拼缝处分别从两侧检验。把车辆正上方宽 2.56 米的空间与上层道路、桥墩、梁底比较。普通交叉检查 4.5 米的净空。标为小客车通道的五处另验 2.2 米净空、跟车相机和巴士前后端。2026 年 12 月 20 日版本有 6,331 次分段试驾，未发现跳层或车身碰撞。所有行驶里程、时间和碰撞记录均来自游戏。未标明层级的交叉和逐车道转向另验。
+
+游戏按街区生成 512 米见方的光照图。建筑退台、桥梁、轨道与有盖天桥在同一光线方向上比较高度，桥下的阴影不会直接涂到桥上。白天和黄昏按背景中的光源方向估算，夜间使用较弱的遮蔽。仅在视点离开中心范围或切换时段时重建。地形、树冠与动态物体没有全场景投影。深圳仍使用原有的固定阴影图。
+
+[天桥和楼梯](dist/sg-walk-data.js)依据同版 OSM 步行道和自行车道。逐节点匹配 2,162 个桥段，6 段标为禁止步行。结合车道宽度与标高，按相接桥面分组计算净空。[对照表](dist/validation/footbridges.json.gz)记录原始编号、层级、桥面厘米高度、4,033 处与路幅相交的分段，以及未通过坡度、接续或避障检查的楼梯候选。模型接入 770 段楼梯，按地图中的台阶数或约 16.4 厘米一级估算。位置有十厘米量化误差，未核实无障碍通行。
+
+例如[港湾有盖天桥](https://www.openstreetmap.org/way/46671394)沿 Telok Blangah Road 两侧车道之间跨越，位于 West Coast Highway 下方。[北侧楼梯](https://www.openstreetmap.org/way/166563023)接到短平台，[另一侧楼梯](https://www.openstreetmap.org/way/681732972)标记为 44 级。根据两个高架路幅及行人净空，模型取步道高 6.32 米，高架路面高 11 米。标高、梁宽与墩位是模拟参数。相邻图层过渡从邻接路段逐渐抬升，仍保留原来与地面路口衔接的坡度限制。桥墩和栏杆在道路与有盖通道周围让出净空。此处复测只覆盖指定几何、步行与行驶测试，其他交汇处的现场通行状况需另核。
+
+#### 地下道路、出口与换乘
+
+[道路纵断面](dist/sg-tunnel-data.js)和[层间约束](dist/validation/tunnels.json.gz)沿用同版 OSM 节点。在 1,141 条隧道路段及相连的地面坡道上分段建模，含 2,171 条标高曲线。标注地下交叉的 650 处中，648 处分层，2 处为同层匝道收口。相邻路面按道路等级预留至少 5.72、5.06 或 2.72 米。开口处按路面坡度裁去地形与水面，保留跨越洞口的道路。[山景连路](https://www.ura.gov.sg/land-planning/master-plan/master-plan-2025/regional-plans/west/more-convenient-and-connected-homes/)上方绿化和坎贝拉连路的行人平台单独抬高。名胜世界及兀兰的 B1 使用各自的车道模型。
+
+隧道照明、射流风机、车道控制灯和消防设施参考[陆交局资料](https://www.lta.gov.sg/content/ltagov/en/getting_around/driving_in_singapore/road_tunnel_operations_safety.html)。设施位置、纵坡、车道间距与净空均为游戏估算。出口预告[机位](dist/validation/tunnel-signs/cameras.json)同目录保存 12 处地下预告与 KPE 9A 坡外预告的游戏画面，距离由路网测算。[行车复测](dist/validation/tunnel-probes.json)检查了 71,683 个车身姿态。[相机复测](dist/validation/tunnel-views.json)比对衬墙、洞口、顶板与设备，共 161,385 个跟车视点。在不能容纳车外镜头的 1,954 个位置临时切换到车内，玩家设置不变。
+
+[站台复测](dist/validation/grade-stops.json)含 10 站、77 次停靠。樟宜机场 T1、T3 及万礼的 Opp Bird Paradise、Singapore Zoo 在模型地下层。根据 [24 路站序](https://www.sbstransit.com.sg/Service/BusService?ServiceNo=24&ServiceType=Basic)及 [OSM 路线 1147957](https://www.openstreetmap.org/relation/1147957)，T4 Crescent 通过环形匝道接 Airport Boulevard。95159 在 T4 Underpass 上方。另按 [43e](https://travelguide.simplygo.com.sg/Bus/Info/43e) 从 KPE 接回 Airport Road，红山和兀兰的进出站改用各自的匝道及站内环路。
+
+[138 路](https://www.sbstransit.com.sg/Service/BusService?ServiceNo=138)、138A、927 参考 OSM 关系 1153653、12980655、2352583，从 Mandai Lake Road 经[万礼站位 410467290](https://www.openstreetmap.org/node/410467290)停靠 48111。该点与原公交站位相距约 133 米。保留原坐标，按道路及较新的站点要素推定车门旁的候车位置。车道宽度与[平行服务道 1501287875](https://www.openstreetmap.org/way/1501287875)重叠，模型将服务道的两个非路口弯点向外侧偏移约 7.4 和 6.4 米，两端接点保持不变。此项与站台位置均待现场复核。
+
+#### 规划区与道路
+
+以 URA 2019 无海域边界 332 个分区、374 个多边形及其内环为准，按厘米储存相邻点差。地图检索支持分区名和代码。跨区道路按交点拆分，沿边界时使用排序在前的分区代码。区划只供查找和统计，不会自动放开车道或把车辆传送到分区中心。按此口径 The Hive、ADM 与 Gaia 所在的是 Murai（WCSZ01）。
+
+[覆盖表](dist/validation/areas.json)按与交接清单相同的开放道路分类汇总，另列边界外部分。三款车各自按单行方向及双向分别驶过全部路面直段。每段以 30 km/h 入段并按当前车型、路宽和坡高模拟，到端点停测。遇到阻挡、穿入实体或相对预期路面差超过 5 厘米即报错。这项测量不包含下一段的转向，不赋予现实中的通行权。无道路或建筑时不计算比例。入口总数是原清单中的候选点，其中 26,242 个仍缺通行方式。路牌分别记录候选、已安装、已对照实景的数量。建筑按最大三角形的重心归区，标注高度与两类层数换算、模型估算分列。
+
+重建时用下文同版 PBF 与 HDB 数据。交接数据中没有原始编号，`build-sg.py` 的 `--lineage` 模式逐条比对原有道路和每栋建筑的轮廓、用途、楼高与底高，全部一致才导出[来源索引](dist/validation/lineage.json.gz)。负号表示 OSM 多边形关系。建模后的净空调整不改变来源分类。以下命令在本游戏目录执行，`$work` 指向独立的原始数据与临时结果目录。重新生成的文件须单独复核。
+
+#### 建筑分层与估高排序
+
+2.7.0 以原始 86,194 个估高轮廓为基准。在开放道路上按不超过 45 米的间距及 21,982 个路口共布设 264,407 个视点，从路面上方 1.67 米处每 3° 向四周搜索 168 米。按最近立面、仰角、距离、路口与面积加权，[排序表](dist/validation/visibility.json.gz)有 78,127 个非零分，另有 8,067 个未命中。零分可能是遮挡、已由手工模型代替或采样遗漏。位置和道路索引用来复测，分数不代表现实人流。
+
+[分层修正](dist/sg/volumes.bin)另存 2,088 条记录。按楼号与街名唯一匹配 HDB 增补 37 栋。用 OSM 的建筑分部裁到原轮廓内，按不同高度合并为 3,256 段楼体，保留内院。覆盖面积至少 90% 且未与原标注高度显著冲突才视为完整。原估高项中有 750 栋获得完整分部信息，84 栋仅补局部，后者仍归估算。[港湾地铁站 823789587](https://www.openstreetmap.org/way/823789587) 标有 `underground=yes`，排除地面外墙，保留巴士转换站。[修正依据](dist/validation/volume-sources.json.gz)列出组屋楼号与街道或分部的 OSM 编号、覆盖率及高度来源。其高度单位为分米。
+
+地面 124,292 栋中 2,903 栋有标注高度，35,941 栋按层数换算（OSM 24,040 栋、HDB 11,901 栋），42 栋混合使用高度与层数，85,406 栋仍靠用途和轮廓估算。独立实测确认 0 栋。楼层间距与屋面厚度是美术参数。分部层高按用途取约 3.05–4.5 米，商场底层取约 4.85–5.4 米，住宅与办公塔楼单独计算。
+
+商场裙楼和塔楼分开建模。参考 [VivoCity 物业档案](https://links.sgx.com/FileOpen/20260630-MPACT_Annual%20Report%202025_26.ashx?App=Announcement&FileID=894759#page=50)、[ION Orchard 估值报告](https://investor.cict.com.sg/newsroom/20241009_064025_C38U_XSI60LEELVH8CTUA.4.pdf#page=99)、[Jurong Point](https://www.linkreit.com/en/business/properties/jurong-point/)、[Wisma Atria](https://www.starhillglobalreit.com/wisma-atria.html)、[Ngee Ann City](https://www.starhillglobalreit.com/ngee-ann-city.html) 与 [Marina Square 历史资料](https://links.sgx.com/FileOpen/SLL%20Offeree%20Document%2019%20Dec%2017.ashx?AnncID=ESMHLAV86VB1V6QS&App=ArchiveAnnouncement&FileID=482492#page=74)。地上、地下、附楼的层数口径不同，模型只按地面以上外轮廓表达。入口和商户另行核验。
+
+```sh
+node compile-areas.mjs "$work/zones.geojson" "$work/areas.bin"
+python3 build-sg.py "$work" --lineage "$work/lineage.json.gz"
+python3 extract-movements.py "$work/sg-261216.osm.pbf" "$work/movements.json.gz"
+node compile-junctions.mjs "$work"
+node compile-decks.mjs "$work"
+# 复核并接入桥梁标高后再算隧道标高，楼梯和车行复测读取两者。
+node compile-tunnels.mjs "$work"
+node check-junctions.mjs
+python3 extract-spans.py "$work/sg-261216.osm.pbf" "$work/walkways.json.gz"
+node compile-spans.mjs "$work"
+node audit-decks.mjs "$work/deck-probes.json"
+node audit-tunnels.mjs "$work/tunnel-probes.json"
+node audit-tunnel-views.mjs "$work/tunnel-views.json"
+node check-grade-stops.mjs "$work/grade-stops.json"
+WIDTH=840 RECORD=dist/validation/tunnel-signs/cameras.json node render-sg.mjs "$work/tunnel-signs"
+node check-spans.mjs
+node audit-heights.mjs "$work/visibility.json.gz"
+python3 compile-volumes.py "$work" --pbf "$work/sg-261216.osm.pbf"
+# 复核生成物和来源表，与 dist/sg 和 dist/validation 对照后再验证游戏实际载入的文件。
+node check-heights.mjs
+for car in e200 carrera jazz; do
+  node audit-pavement.mjs "$work/pavement-$car.json" "$car"
+done
+node audit-areas.mjs "$work"
+node check-coverage.mjs
+```
+
+### 底图与署名
+
 - 基础地理数据来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，[Geofabrik 区域提取](https://download.geofabrik.de/asia/malaysia-singapore-brunei.html) 的源数据时间戳为 2026-12-16 21:21:18 UTC。整理后的道路、建筑、海岸、地点、线路匹配等衍生数据库以 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，见新加坡设置下方的下载入口。所有 bin 文件均为 gzip JSON。渲染器和美术程序独立于地理数据库。
 - 区划取自 [URA Master Plan 2019 Subzone Boundary](https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view) 的 332 个分区。[HDB Property Information](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view) 中的街道、组屋编号和最高层数用于补充模型。资料适用 [Singapore Open Data Licence](https://data.gov.sg/open-data-licence)。HDB 记录以缩写规范化后的街名、楼号匹配，有潜在同名或附属楼误差。
 - 以东经 103.82°、北纬 1.35° 为局部原点，x 向东，z 向南。经度每度 111290 米，纬度每度 110575 米。路网、建筑位置、相机、车速均以米和秒为单位，无驾驶里程压缩。原始道路和建筑坐标量化到 0.1 米，图形按 240 米网格动态加载。47 个海岸多边形包含本岛和部分离岛，不能当作行政岛屿数量或官方国土面积。
-- 143584 条道路要素包含分段、连接道、服务道和部分步行街，共有 4683 个名称。道路未逐条实测，桥隧、坡度、车行权限、车道、树木和地形做过简化。建筑轮廓 124293 个，2849 个取标注高度，23386 个依据 OSM 层数，11864 个参考 HDB 层数，86194 个按用途和尺寸等估算。手工地标替换附近部分普通楼体，外立面、窗格和商户标识按场景生成。地点库 26210 条，不代表同样数量的可入内建筑。
+- 143584 条道路要素包含分段、连接道、服务道和部分步行街，共有 4683 个名称。道路未逐条实测，桥隧、坡度、车行权限、车道、树木和地形做过简化。原始建筑轮廓 124293 个，2849 个取标注高度，23386 个依据 OSM 层数，11864 个参考 HDB 层数，86194 个按用途和尺寸等估算。分层修正后的数量见上文。手工地标替换附近部分普通楼体，外立面、窗格和商户标识按场景生成。地点库 26210 条，不代表同样数量的可入内建筑。
 - 滨海湾金沙、艺术科学博物馆、鱼尾狮、摩天轮、滨海湾花园、星耀樟宜、樟宜控制塔、NUS University Town、NTU The Hive 和 ADM、圣淘沙 SkyHelix 和巴拉湾吊桥等为定制外观。网格基于地图轮廓与位置，[CNA](https://infographics.channelnewsasia.com/jewel-changi-airport/index.html) 提供星耀樟宜穹顶外尺寸参考。视点可能高于地面或在水面上，按 F 切换到附近道路。校园建筑和商业建筑均未开放室内。
 - 公交资料取自 [SG Bus Data](https://github.com/cheeaun/sgbusdata) 提供的站点、线路、站序和形状数据，原始来源包括 LTA、OneMap 和 OpenStreetMap。采集快照包含 5212 个站点（含本轮补录的 2 站）、605 个编号及变体、802 组方向。游戏排除 4 个新山站点，并将 160 和 950 的跨境循环线拆为境内去程和返程，保留 5208 个站点和 804 个方向。7841 组境内相邻站点中，7817 组有通用道路匹配，特殊路径按线路、方向和区间单独覆盖。之前 31 个缺少路径的区间已补齐，保留使用官方轨迹的路段。大站可能使用交通枢纽中心坐标，手动开门以车道停靠位置为准。路线、乘客、调度、到站时间和车费为模拟，不表示实时运营情况。
 - 蓝色出租车参考 [Toyota Prius](https://i.i-sgcm.com/new_cars/cars/11829/brochures/brochure_20181024032745.pdf) 外形及 [ComfortDelGro](https://zig.live/a-look-at-how-comfortdelgro-taxi-has-evolved-through-the-decades/) 涂装，绿色单层巴士参考 [MAN A22](https://landtransportguru.net/man-a22-euro-6/)。内饰和动力均为近似。均右舵，路面靠左。搭乘时可以暂停，在驾驶模式用 T 操作车门。出租车路边停稳后按 T 接客，按 M 查看目的地和路线。
@@ -87,7 +257,7 @@
 
 - 在基础路网之外增加 479 段允许公交驶入的道路，为避免私家车误入，新增路段不供出租车规划。对 18 个枢纽的 479 次进出站重算路径。这两项分别统计地图要素和公交行程。19 个楼体按通道切开底层，内部设施和净空为估算。站间匹配记录见 sg-bays-audit.json。设置页提供 ODbL 地理数据下载，除原有的 gzip JSON 外，sg-priority.js、sg-passages.js、sg-stations.js 为未混淆的静态数据模块。
 - 结合 [名胜世界交通指南](https://www.rwsentosa.com/en/about/getting-here)、[巴士站资料](https://landtransportguru.net/resorts-world-sentosa-bus-terminal/) 与 [2023 年站台照片](https://commons.wikimedia.org/wiki/File:Resorts_World_Sentosa_bus_stop_12-11-2023.jpg)，按地图线路重做 123 路经过 14519 站的匝道、地下站、出站路段，地下 7.2 米为游戏估算。直接打开 `?city=sg&bus=123&stop=40&time=day` 可体验。重点区间以米记录，格式为线路号、方向、区间。95/0/0 从 905 调到 481，179/0/22 从 905 调到 627，123/0/39 从 2545 调到 2533，123/0/40 由缺失改为 1744，502/0/76 从 60 调到 91，652/0/10 从 2212 调到 1319，854e/0/23 从 3691 调到 3909。按 [854e](https://landtransportguru.net/bus854e/) 和站序沿 PIE 至 Bedok North Road。651 两处保留经过 Blk 749 的路径，旧路线轨迹与站表存在差异。
-- [交通警察驾驶理论手册 B 部分](https://www.police.gov.sg/docs/spf/spf/knowledge-hub/traffic/bt-eng-24126.pdf#page=28) 第 42、43 段用于出口预告牌式样。219 个出口节点中，167 处可识别来车与分岔方向，161 处找到可用安装点。上游 100、200 或 300 米按游戏道路长度放样。位置、颜色、牌面内容与立牌方式尚未逐处对照街景。补充排水路缘、盲道与公交站。周边车按有向道路行驶，可排队、制动、亮灯。新增车辆参考 Corolla Altis、Sienta、Atto 3、Hiace、Isuzu NHR，车牌为生成数据。信号只约束模拟车流，玩家可自由驾驶。
+- [交通警察驾驶理论手册 B 部分](https://www.police.gov.sg/docs/spf/spf/knowledge-hub/traffic/bt-eng-24126.pdf#page=28) 第 42、43 段用于出口预告牌式样。219 个有号出口节点中，184 处可识别来车与分岔方向，178 处找到可用安装点，含 12 处隧道预告。上游 100、200 或 300 米按游戏道路长度放样。位置、颜色、牌面内容与立牌方式尚未逐处对照街景。补充排水路缘、盲道与公交站。周边车按有向道路行驶，可排队、制动、亮灯。新增车辆参考 Corolla Altis、Sienta、Atto 3、Hiace、Isuzu NHR，车牌为生成数据。信号只约束模拟车流，玩家可自由驾驶。
 - 参照 [LTA 网络图](https://www.lta.gov.sg/content/ltagov/en/map/train.html)、[文礼站出口](https://journey.smrt.com.sg/journey/station_info/boon-lay/exits/) 与 [裕廊坊](https://jurongpoint.com/location)，加入 41 座高架地铁站和 42 座轻轨站、159 组出入口楼梯、文礼至裕廊坊的连廊。补回 21 段轨道地图线，累计单线长度约 38 公里。未建运行列车。楼梯和通道为外观模型。使用 `?city=sg&place=boonlay` 查看。
 - [国大](https://nus.edu.sg/research/)、[中央图书馆](https://www.nus.edu.sg/nuslibraries/spaces/our-libraries/central-library)、[南大 Gaia](https://www.ntu.edu.sg/business/news-events/news/story-detail/welcome-to-gaia) 和 [华裔馆](https://www.ntu.edu.sg/chc/contact-us) 的外观参考校方资料。补充校园入口并调整 95、179 的 12 处候车设施。新加坡河至莱佛士坊包括浮尔顿酒店、One Fullerton、加文纳桥、桥北与河岸部分店屋、大华银行大厦等。参照 [URA 浮尔顿大厦](https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/071-fltbdg/)、[浮尔顿历史建筑群](https://www.fullertonhotels.com/the-fullerton-heritage-singapore/about-us)、[URA 桥梁资料](https://www.ura.gov.sg/conservation/find-a-building/conservation-portal/073-sbrg/)、[UOB](https://www.uob.com.sg/gallery/reachingforthesky.html)。立面、材质和周围植被为程序建模。参考照片没有打包进游戏。
 

@@ -1,0 +1,15 @@
+{
+  "source": "carrick-table.blend",
+  "blender": "4.3.2",
+  "inputHashes": {
+    "dimensions": "6a3dceb3ec8e35d710812c11954921f5b49e1839f8e8c4d363b8918b8988927f"
+  },
+  "meshCount": 42,
+  "triangles": 22344,
+  "netStrands": 192,
+  "netVertices": 3264,
+  "contactHeight": 0.02625,
+  "geometryPrecisionMetres": 1e-05,
+  "runtimeExportSha256": "4047ae5f894536a6b082d51c46526ed0667b16a3f52cf6460a1b26e5aaed2fa7",
+  "sourceBlendSha256": "686a6b2f892a4016e82f5584691606aca1f06d00af8e8b32a005456cd99e9eb9"
+}

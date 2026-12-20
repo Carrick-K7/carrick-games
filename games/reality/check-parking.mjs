@@ -15,7 +15,7 @@ const {driveStep,clearance,resetChassis}=await import('./dist/dynamics.js')
 const {initPaint}=await import('./dist/paint.js')
 const {setCollector}=await import('./dist/render.js')
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'))
+indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'),load('volumes'))
 setCollector(b=>b.clear());initPaint();makeCity()
 let state
 global.localStorage={getItem:()=>state,setItem:(k,v)=>state=v}

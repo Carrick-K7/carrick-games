@@ -1,7 +1,22 @@
 # Carrick Snooker 交接
 
-本轮保留 2.1.1 的玩法与资产，独立入口版本为 2.1.2。通过[当前版本](https://games.carrick7.com/snooker/current.json)确认[球台](https://games.carrick7.com/snooker/)的实际部署。使用 `carrick.snooker.preferences.v1` 保存视角、场馆、难度、辅助线和声音偏好。
+常驻工作树使用 `codex/snooker`。2.2.0 已整合原暂存 `d73396f3f7704e680d9729054f93e5be46f6b0b9` 中的球台和物理研究，不要再次套用。每次开发前按[本地约定](AGENTS.md)检查最新代码，并对照[当前入口](https://games.carrick7.com/snooker/current.json)和[发布状态](https://games.carrick7.com/release-state/snooker.json)。
 
-- 从根目录运行 `npm run verify -- snooker`。复测[练习摆球、撤销、开球、视角切换、触控旋转及最后一颗黑球结算](tests/snooker.spec.ts)。检查下载三维场景时已开始的拉杆，以及 WebGL 不可用时的软件场景。
-- 2.2.0 研究仍在原开发机的独立暂存中。恢复时先在原机用 `git stash list` 找到描述为 `Snooker 2.2.0 paused before independent apps` 的记录，按对象身份复核其父提交 `c8c6e98`，先看随附的临时交接。请在独立 Worktree 恢复，保留暂存，按新入口逐项合并，单独重算根锁，避免覆盖此版本的测试和接入代码。
-- 研究涉及球台源模型、碰撞轮廓、标准与快速台速、AI 线程及 147 实验回放。原记录中 36 杆取得 147 分，338 个轨迹样本整体 RMS 238.17 mm，只有 2 杆达到每杆 26.25 mm 要求。严格验收未过。先复核第 18 杆切镜、20–29 杆及第 22 杆走位。保留原始观测、容差、缺失碰撞顺序及实台量规验证要求。
+## 球台与回放
+
+- 包间和无人比赛场馆共用[球台源模型](assets/table-source/)、[几何尺寸](src/table-spec.ts)和[袋口碰撞](src/pocket-contact.ts)。底袋和中袋的胶边最窄间距约 89.10 和 92.00 mm，均为模型参数。仍缺职业底袋、中袋各自的胶边与石板量规及独立实台试验。
+- `carrick.snooker.preferences.v1` 保留原偏好。实战默认标准台速。147 实验回放用[录像估计的快台](tests/cloth.test.ts)，击球输入见 [classic-recording.ts](src/classic-recording.ts)。切换台速须重新求解 36 杆。浏览器复测见 [snooker.spec.ts](tests/snooker.spec.ts)，特别检查退出回放后原局、视角、台速与比分的恢复。
+- [原录像](https://www.youtube.com/watch?v=yg-DU7by4v8)的 [338 个观测点](tests/break-observations.json)未改。另存 [11 杆的触球时刻复核](tests/reference-sources.json)，第 18 杆原记的 153.70 秒是切镜，触球估计为 157.11 秒。按每个样本在录像中的原始绝对时刻比较。
+
+## 验收
+
+从工作树根目录分别运行常规验证与严格对照。2.2.0 的 147 严格对照仍未通过，所有者已授权本版以实验复现上线。原授权仅适用于 2.2.0。所有者另行批准在 2.2.1 的门户跳转和返回链接补丁中保留实验回放。该补丁沿用原物理和回放代码，复测仍有 11 杆达到轨迹标准。保留所有验收门槛和未通过项，常规发布验证必须完整通过。
+
+```sh
+CG_PREVIEW_PORT=8237 npm run verify -- snooker
+SNOOKER_REPORT=/tmp/snooker-report.json SNOOKER_ACCEPTANCE=1 npm run test:unit -- snooker
+```
+
+36 杆连得 147 分用时 308 秒。白球轨迹整体 RMS 从 238.17 降至 106.30 mm，达到逐杆 26.25 mm 的从 2 杆增至 11 杆。35 个可见停点中 28 个误差在 13 mm 内。优先核对第 23 杆的路径（RMS 324.8 mm）及第 28 杆停点（295.7 mm）对第 29 杆的影响。不得平移采样时刻或在杆间改写球位。
+
+12 个落袋点仍依靠推断，完整碰撞次序也缺少独立观测。第 36 杆录像在白球仍运动时切走，保留停点缺测。后续补全证据须逐项对照物理事件与实测数据，不能仅按记录条数判定通过。

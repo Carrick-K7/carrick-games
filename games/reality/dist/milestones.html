@@ -20,6 +20,11 @@ details article{padding:14px 22px 19px 74px;max-width:930px}article a{font-size:
 @media(max-width:770px){#stage{display:flex;flex-direction:column;align-items:stretch}header{height:63px}nav{gap:7px}nav button,select{padding:6px 10px}details article{padding:10px 8px 14px}summary{grid-template-columns:49px 1fr auto;font-size:14px}header small{font-size:11px}#stats{grid-template-columns:repeat(2,1fr)}#stats b{font-size:18px}#frame{gap:6px}}
 .evidence a{display:block;margin:0}.evidence figcaption{margin-top:5px}.evidence img{aspect-ratio:16/9;display:block;object-fit:cover}
 #light[aria-pressed=true]{background:#17264d;color:#deebff;border-color:#94acf4}
+.districts{max-height:400px;overflow:auto;margin:12px 0;line-height:1.35}
+.districts .times{margin:0;white-space:nowrap}.districts .times :is(td,th){padding:9px 10px;text-align:right}
+.districts .times :is(td,th):first-child{text-align:left;padding-left:0}
+.districts .times th{position:sticky;top:0;background:#172533;z-index:1}
+.districts a{display:inline-block;margin:0}.districts small{display:block;font-size:11px}
 .times{border-collapse:collapse;margin:14px 0;width:100%;font-size:14px;text-align:left}.times td,.times th{border-block-end:1px solid var(--line);padding:8px 4px}.times td{font-variant-numeric:tabular-nums}.times th{color:var(--muted);font-weight:500}
 </style></head><body><header><strong>Carrick Reality</strong><small id="version"></small><a href="./">进入游戏 ↗</a></header>
 <main><p id="error" role="alert"></p>
@@ -32,6 +37,7 @@ details article{padding:14px 22px 19px 74px;max-width:930px}article a{font-size:
 <p><span id="recordBuild"></span>画面来自游戏模拟，点位取自实际运行轨迹。开门时间为本次运行记录，车道根据道路中心线推算。</p>
 <a href="./?city=sg&place=boonlay&time=day">从文礼地铁站出发 ↗</a></div></section>
 <div id="summary" class="row"></div>
+<p><a id="previous"></a>　<a id="loop" download></a></p>
 <div class="filters"><input type="search" id="search" placeholder="搜索编号、站名或验收要求" aria-label="搜索里程碑"><select id="phase" aria-label="阶段"><option value="">全部阶段</option></select><select id="filter" aria-label="进度"><option value="">全部状态</option></select></div>
 <p id="count" aria-live="polite"></p><div id="tasks"></div>
 <footer>模拟数据依据 © OpenStreetMap contributors，衍生地理数据以 ODbL 1.0 提供。线路资料来自 LTA、SG Bus Data 及运营商。<br>
@@ -41,13 +47,26 @@ const el=id=>document.getElementById(id),make=(tag,str)=>{const v=document.creat
 const label={stop:'停靠',inside:'弯中',before:'转弯前',after:'转弯后',straight:'沿途'}
 const read=async n=>(await fetch('validation/'+n+'.json')).json()
 try{
-const [data,record]=await Promise.all(['milestones','record'].map(read))
+const historical=new URLSearchParams(location.search).get('snapshot')==='2.5.0'
+const manifest=historical?'milestones-2.5.0':'milestones'
+const loop=historical?'loop':'coach-179'
+const track=historical?'record-2.5.0':'record'
+const frameDir=historical?'frames-2.5.0':'frames'
+const [data,record,journey,coverage]=await Promise.all([manifest,track,loop].map(read).concat(historical?[]:[read('areas')]))
+document.querySelector('a[download][href="validation/record.json"]').href='validation/'+track+'.json'
+el('loop').href='validation/'+loop+'.json'
+el('loop').textContent=historical?'下载 2.5.0 版四圈记录':'下载 179 路车流与净空检查'
+el('previous').href=historical?'./milestones.html':'./milestones.html?snapshot=2.5.0'
+el('previous').textContent=historical?'返回当前验收清单':'查看 2.5.0 验收快照'
+document.querySelector('a[download][href="validation/milestones.json"]').href='validation/'+manifest+'.json'
 let no='179',frames=[],timer,night=false
-el('version').textContent='2.6.0　·　验收快照 '+data.version+'　'+data.asOf
-el('recordBuild').textContent='回放版本 '+record.version+' · '
+// The immutable page and its archived measurement data can have different versions.
+const build=location.pathname.match(/\/releases\/([\w.-]+)\/[a-f0-9]{40}\/milestones\.html$/)?.[1]
+el('version').textContent=build?'v'+build:'本地预览'
+el('recordBuild').textContent='验收快照 '+data.version+'　'+data.asOf+' · 回放版本 '+record.version+' · '
 function put(ch=0){
  const input=el('scrub'),i=Math.min(frames.length-1,Math.max(0,+input.value+ch)),r=frames[i]
- input.value=i;el('photo').src='validation/frames/'+(night?'night-':'')+r.id
+ input.value=i;el('photo').src='validation/'+frameDir+'/'+(night?'night-':'')+r.id
  el('where').textContent=r.stop?r.stop+'　'+r.place+(r.berth?' · '+r.berth:''):label[r.kind]+'　'+(r.street||'站内道路')
  el('pos').textContent=(r.m/1000).toFixed(2)+' km　·　'+(r.stop?'开门 ':'经过 ')+Math.floor(r.open/60)+' 分 '+(r.open%60).toFixed(1)+' 秒'+(r.street?'　·　估算第 '+r.lane+' 车道':'')
  el('frameNo').textContent=(i+1)+' / '+frames.length
@@ -80,9 +99,45 @@ const summary=el('summary')
 summary.append(make('strong',data.tally['通过']+' / '+data.items.length),make('b','项通过验收'))
 for(const [s,n] of Object.entries(data.tally)){if(s!=='通过')summary.append(make('span',s+' '+n));el('filter').add(new Option(s+' · '+n,s))}
 data.stages.forEach((s,i)=>el('phase').add(new Option((i+1)+'　'+s,i)))
+function coverageTable(body,t){
+ const island=t.id==='M181'
+ const rows=island?[...coverage.areas,coverage.outside]:coverage.zones.filter(r=>r.id===t.id)
+ if(!rows.length)return
+ const wrap=make('div',''),table=make('table',''),header=table.createTHead().insertRow()
+ wrap.className='districts';wrap.tabIndex=0;wrap.setAttribute('role','region')
+ wrap.setAttribute('aria-label',t.label+'分区走查')
+ table.className='times'
+ for(const k of [island?'规划区':'分区','开放道路 km','直段走查','入口点','通行待查','已核牌 / 已建','待查端点','估高比例']){
+  const th=make('th',k);th.scope='col';header.append(th)
+ }
+ const contents=table.createTBody()
+ for(const r of rows){
+  const line=contents.insertRow(),name=line.insertCell()
+  if(island&&r.id){
+   const link=make('a',r.area+' ↗')
+   link.href='#'+r.id
+   link.onclick=e=>{
+    e.preventDefault()
+    el('phase').value=el('filter').value=el('search').value=''
+    update();const card=el(r.id);card.open=true
+    location.hash=r.id;card.scrollIntoView()
+   }
+   name.append(link,make('small',r.zones+' 个分区'))
+  }else if(island)name.textContent='无海域边界外'
+  else name.append(make('span',r.name),make('small',r.code))
+  const percent=(n,total)=>total?(100*n/total).toFixed(1)+'%':'无样本'
+  for(const v of [r.metres?(r.metres/1000).toFixed(3):'无记录',percent(r.checked,r.metres),
+   r.entries,r.unknown,r.verified+' / '+r.installed,r.ends,percent(r.estimated,r.buildings)])line.insertCell().textContent=v
+ }
+ wrap.append(table)
+ body.append(wrap,make('small','直段走查只统计三款车都跑过的路段，路口转向和通行权限另核。入口点包括候选地点、站口、车站与停车点。出口牌按实际生成位置分区，只有实景核对后才计入已核。'))
+ const download=make('a','下载 55 个规划区与 332 个分区的原始统计 ↓')
+ download.href='validation/areas.json';download.download='areas.json';body.append(download)
+}
 function update(){
  let q=el('search').value.toLowerCase().trim(),stage=el('phase').value,state=el('filter').value
- const items=data.items.filter(t=>(!stage||t.stage===+stage)&&(!state||t.status===state)&&[t.id,t.label,t.criteria,t.summary].join(' ').toLowerCase().includes(q))
+ const districts=new Set(coverage?.zones.filter(r=>(r.code+' '+r.name).toLowerCase().includes(q)).map(r=>r.id))
+ const items=data.items.filter(t=>(!stage||t.stage===+stage)&&(!state||t.status===state)&&(districts.has(t.id)||[t.id,t.label,t.criteria,t.summary].join(' ').toLowerCase().includes(q)))
  el('count').textContent='共 '+items.length+' 项，展开可看验收要求和复测结果。'
  const list=el('tasks');list.replaceChildren()
  for(const t of items){
@@ -90,18 +145,109 @@ function update(){
   card.id=t.id;st.dataset.state=t.status;head.append(make('span',t.id),make('b',t.label),st)
   body.append(make('small',data.stages[t.stage]),make('p',t.criteria))
   if(t.summary)body.append(make('div',t.summary))
+  if(coverage&&t.id>='M126'&&t.id<='M181')coverageTable(body,t)
+  if(coverage&&t.id==='M058'){
+   for(const [file,label] of [['visibility','原始估高楼体的可见度排序'],['volume-sources','分部与楼层修正来源'],['lineage','道路与楼体原始编号']]){
+    const link=make('a',label+' ↓')
+    link.href='validation/'+file+'.json.gz';link.download=file+'.json.gz';body.append(link)
+   }
+  }
   const story={
+   M009:historical?null:[[
+    ['p662','00:06 · Blk 662A'],['p658','01:12 · Blk 658C'],['pEW28','02:18 · Pioneer 站 A 出口'],
+    ['pFork','02:45 · 靠右往南大'],['pLanes','02:48 · 选第二车道'],['pNorth','02:53 · 右转先驱北路']
+   ],['从 662A 驾驶','bus=179&stop=1&ride=0'],['从先驱站上车','bus=179&stop=3']],
+   M010:historical?null:[[
+    ['ntu949','27321 · Blk 949'],['ntu1','27281 · Hall 1'],['ntu6','27291 · Opp Hall 6'],
+    ['ntu2','27311 · Hall 2 进站弯道'],['ntu1entry','Hall 1 · 17 座门廊'],['ntu2entry','Hall 2 · 临草坪入口']
+   ],['从 949 座驾驶','bus=179&stop=6&ride=0'],['搭乘至宿舍区','bus=179&stop=7']],
+   M011:historical?null:[[
+    ['a12','CEE · 蓝灰色外廊'],['a10','ADM · 绿坡与弧面玻璃'],['a11','李伟南图书馆 · 拱廊与橙色栏杆'],
+    ['a11n','李伟南图书馆 · 暖色窗带'],['a12n','CEE · 台阶和有盖步道'],['a10n','ADM · 草坡屋面']
+   ],['从 Hall 2 驾驶','bus=179&stop=9&ride=0'],['从艺术学院出发','bus=179&stop=10']],
+   M013:historical?null:[[
+    ['ntuMaple','27241 · SPMS 站旁的 Maple'],['ntuGaia','27251 · Gaia'],['ntu4','27261 · Hall 4'],
+    ['ntuEW','22529 · Pioneer 站 B 出口'],['ntuBL','Jurong West Central 3 · 右转进站'],['ntuAlight','22009 · 文礼下客道']
+   ],['从 SPMS 驾驶','bus=179&stop=14&ride=0'],['从先驱站 B 口搭乘','bus=179&stop=20']],
+   M017:historical?null:[[
+    ['tapproach','5 路 · 沿改道驶入'],['taround','靠左停车'],['twalk','从汤申路步道进入'],['tshelter','反向看临时站区']
+   ],['前往 51011 候车区','place=51011'],['从上站驾驶 5 路','bus=5&dir=1&stop=18&ride=0']],
+   M018:historical?null:[[
+    ['kt95in','95 路 · 沿单行入口回场'],['kt95','同一站台再次发车'],['ktExit','出站转入金文泰路'],
+    ['ktPath','东侧步行通道'],['ktPark','中间停车区与共用站台'],['kt95night','夜间检查开门侧']
+   ],['从东北侧步行','place=16009'],['95 路返回总站','bus=95&stop=28&ride=0'],['驾驶下一班 95 路','bus=95&ride=0']],
+   M019:historical?null:[[
+    ['stmGate','沿黄埔路驶入总站'],['stm21','21 路 · 1 号位倒车线'],['stm129','129 路 · 东侧 6 号位'],
+    ['stmApron','前排车位与站内通道'],['stmPath','从黄埔路入口步行'],['stmNight','125 路 · 夜间出站前']
+   ],['步行到总站','place=52499'],['驾驶 21 路出站','bus=21&dir=1&ride=0'],['驾驶 129 路出站','bus=129&dir=1&ride=0']],
+   M020:historical?null:[[
+    ['bsh0','地铁 D 出口 · 连廊'],['bsh1','沿黄色引导带进站'],['bsh52','52 路 · B3 上客'],
+    ['bsh50','50 路 · B1 下客'],['bsh2','西侧站台与雨棚'],['bsh3','B6 站台背面']
+   ],['从 D 出口步行','place=53009'],['驾驶 52 路','bus=52&ride=0'],['乘 50 路返回碧山','bus=50&dir=1&stop=45']],
+   M016:historical?null:[[
+    ['je51','51 路 · B1 上客'],['je2','从站厅看 B1'],['je4','A1 至 A4 独立下客区'],
+    ['je0','通往天桥的第一段楼梯'],['je3','从桥上跨过巴士车道'],['je1','第二段楼梯下到上客厅']
+   ],['从站厅入口步行','place=28009'],['驾驶 51 路出站','bus=51&dir=1&ride=0'],['乘 51 路到 A1','bus=51&stop=96']],
+   M021:historical?null:[[
+    ['fapproach','48 路 · 进入梧槽路'],['faround','单行道左侧下客'],['froad','从路口回看站台'],
+    ['fshelter','站台与后侧出口'],['fwalk','沿步道前往大厦'],['fentr','福禄寿大厦外门']
+   ],['前往 07551 候车区','place=07551'],['从上站驾驶 48 路','bus=48&stop=29&ride=0']],
+   M022:historical?null:[[
+    ['cargoGate','95131 · 访客在门岗下车'],['cargoinbound','9 路 · 进入货运区'],['cargocurb','95061 · Airline Hse'],
+    ['cargooutbound','19 路 · 反向行驶'],['cargoopposite','95069 · Opp Airline Hse']
+   ],['从门岗驾驶 9 路','bus=9&stop=37&ride=0'],['从对面驾驶 19 路','bus=19&stop=31&ride=0']],
+   M028:historical?null:[[
+    ['gali','44069 · 从总站空驶至首个上客站'],['galiBack','43991 · 夜间末站下客']
+   ],['驾驶 75 路空车出场','bus=75&ride=0'],['在 44069 站搭乘 184 路','bus=184'],['步行前往 44069 站','place=44069']],
+   M029:historical?null:[[
+    ['out925','925A · B1 出发'],['wtbay','950 · B2 候车区'],['out965','965 · B3 出发'],
+    ['entry950','950 · 返回地面站场'],['wt950','A1 下客'],['wtplatform','步行换乘'],
+    ['wtlink','沿有盖通道走向地铁站'],['wtMrt','兀兰地铁站 2 号口']
+   ],['步行到地面总站','place=47009'],['B1 驾驶 925A','bus=925A&ride=0'],['驾驶 950 返回兀兰','bus=950&dir=1&stop=7&ride=0']],
    M007:[[['ew27e','EW27 · E 出口'],['ble','东厅换乘走道'],['bl3','西厅 B3 · 前往南大']],['从 E 出口步行','place=ew27e'],['从 B3 队尾步行','place=bl3']],
    M008:[[['b7','B7 · 157 路候车线'],['dep','端头式泊位'],['rev','倒车转向'],['arr','30 路驶入东厅'],['ble','B7–B15 候车区'],['b17','B16、B17 施工围挡']],['在 B7 排队','place=bl7'],['搭乘 157 路出站','bus=157&dir=1&stop=0'],['手动驾驶 157 路','bus=157&dir=1&stop=0&ride=0']],
    M012:[[['lwstop','27211 · 下车后向前走'],['lwCross','穿过支路，再右转'],['lwSide','The Arc · 南大北区'],['lwArc','弧形有盖坡道'],['lwEnt','入口 · 白天'],['lwNight','同一入口 · 夜间']],['在 179 路第 12 站按 F 下车','bus=179&stop=11&ride=0'],['从 27211 站出发','place=27211'],['查看教学楼入口','place=arc']]
   }[t.id]
+  if(t.id==='M009'&&!historical){
+   body.append(make('small','179 路游戏录像 · 由程序操作方向和踏板。时间从 692 米处开始。'))
+   for(const [file,title]of [['pioneer','查看站台、车道和步行记录'],['pioneer-film','查看录像采样与开门时间']]){
+    const report=make('a',title+' ↗')
+    report.href='validation/'+file+'.json';body.append(report)
+   }
+  }
   if(story){
    const [photos,...jumps]=story,grid=make('div','');grid.className='evidence'
-   for(const [key,desc] of photos){
+   if(['M010','M011','M013'].includes(t.id)){
+    const report=make('a','查看南大站位与步行记录 ↗')
+    report.href='validation/campus.json';body.append(report)
+   }
+   const stationReports={
+    M016:'jurong-east',
+    M020:'bishan',
+    M017:'diversions',M018:'kent',M019:'michaels',M021:'diversions',M022:'cargo',M028:'gali',M029:'wood-temp'
+   }
+   if(stationReports[t.id]){
+    const report=make('a','查看站点偏移与复测结果 ↗')
+    report.href='validation/'+stationReports[t.id]+'.json';body.append(report)
+   }
+   const quiz=t.id==='M011'
+   if(quiz){
+    body.append(make('small','图中已隐藏文字。前三张在驾驶位，后三张在步道上。试试把同一栋楼的两张图配对。'))
+    const reveal=make('button','显示地点')
+    reveal.type='button';reveal.setAttribute('aria-expanded','false')
+    reveal.onclick=()=>{
+     const show=reveal.getAttribute('aria-expanded')==='false'
+     reveal.textContent=show?'隐藏地点':'显示地点'
+     reveal.setAttribute('aria-expanded',String(show))
+     grid.querySelectorAll('figcaption').forEach((c,i)=>{c.textContent=show?photos[i][1]:'画面 '+(i+1)})
+    }
+    body.append(reveal)
+   }
+   for(const [i,[key,desc]] of photos.entries()){
     const fig=make('figure',''),img=new Image(),large=make('a','')
-    img.alt=desc;img.loading='lazy';img.src='./validation/journey/'+key+'.jpg'
+    img.alt=quiz?desc.split(' · ')[1]:desc;img.loading='lazy';img.src='./validation/journey/'+key+'.jpg'
     large.href=img.src;large.target='_blank';large.rel='noopener';large.append(img)
-    fig.append(large,make('figcaption',desc));grid.append(fig)
+    fig.append(large,make('figcaption',quiz?'画面 '+(i+1):desc));grid.append(fig)
    }
    body.append(grid,make('small','游戏画面 · 前往会更新本浏览器的新加坡存档。'))
    for(const [label,href] of jumps){
@@ -110,14 +256,32 @@ function update(){
   }
   if(t.id==='M014'){
    const table=make('table','');table.className='times'
-   for(const [i,row] of [['模式','停靠','行程用时','对照 35–48 分钟'],['手动 · 白天','24','27 分 10 秒','快 7 分 50 秒'],['手动 · 夜间','24','27 分 59 秒','快 7 分 01 秒'],['搭乘 · 白天','24','41 分 35 秒','区间内'],['搭乘 · 夜间','24','41 分 35 秒','区间内']].entries()){
+   const format=n=>Math.floor(n/60)+' 分 '+Number((n%60).toFixed(1))+' 秒'
+   const rows=[['模式','停靠','行程用时','对照 35–48 分钟']]
+   for(const r of journey.runs){
+    const n=r.seconds
+    rows.push([(r.auto?'搭乘':'手动')+' · '+(r.night?'夜间':'白天'),r.calls.length,format(n),
+     n<2100?'快 '+format(2100-n):n>2880?'慢 '+format(n-2880):'区间内'])
+   }
+   for(const [i,row] of rows.entries()){
     const tr=make('tr','')
     for(const cell of row)tr.append(make(i?'td':'th',cell));table.append(tr)
    }
-   const log=make('a','查看四次逐站开门记录 ↗');log.href='validation/loop.json'
-   body.append(table,make('small','手动模式使用测试脚本操作方向、踏板和车门，每站约停 12 秒，未模拟拥堵或等红灯。搭乘按公开行程区间中值计时。'),log)
+   const log=make('a','查看四次逐站开门记录 ↗');log.href=el('loop').href
+   const conditions=historical?'本次没有模拟拥堵或等红灯。':'本次加入周五中午和夜间的模拟车流与信号灯。'
+   body.append(table,make('small','手动模式由程序控制方向、踏板和车门。'+conditions+'搭乘以公开时长范围的中值安排配速。'),log)
+   if(!historical){
+    const extra=make('a','查看周五至周一、不同时步的另外八圈车流记录 ↗')
+    extra.href='validation/coach-stress.json';body.append(extra)
+    const queue=make('a','先驱北路与 PIE 匝道 · 23 组变帧率复测 ↗')
+    queue.href='validation/pie-queue.json';body.append(queue)
+   }
   }
-  if(['M017','M021'].includes(t.id)){
+  if(t.id==='M123'&&!historical){
+   const report=make('a','查看 20 次启动和缓存记录 ↗')
+   report.href='validation/startup.json';body.append(report)
+  }
+  if(historical&&['M017','M021'].includes(t.id)){
    const temp=t.id==='M017',id=temp?'51011':'07551'
    const photos=temp?[['th','候车视角 · 14 条线路'],['sh','站棚正面与施工隔离'],['t5','57 路进站']]:[['fs','候车视角 · 7 条线路'],['side','下客区至大厦入口'],['fu','57 路进站']]
    const group=make('div','');group.className='evidence'

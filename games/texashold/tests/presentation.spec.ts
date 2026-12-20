@@ -472,6 +472,41 @@ test('live shell overlays pause and hide actions without replacing the instance'
   await expect(page.locator('[data-texashold-actions]')).toBeVisible();
 });
 
+test('each AI waits two to three seconds of active play, including at fast pace', async ({ page }) => {
+  await fixture(page);
+  const turns = await page.evaluate(() => {
+    const g = (window as any).poker;
+    const results = [];
+    for (const difficulty of ['casual', 'standard', 'expert']) {
+      for (const fastPace of [false, true]) {
+        g.settings = { ...g.settings, difficulty };
+        g.prefs.fastPace = fastPace;
+        g.init();
+        g.handleHumanAction('call');
+        const actor = g.currentPlayerIndex;
+        g.update(0); // Schedule the first AI turn.
+        g.update(1);
+        g.setPresentationPaused(true);
+        g.update(4);
+        g.setPresentationPaused(false);
+        g.update(0.99);
+        const beforeTwo = g.currentPlayerIndex;
+        g.update(0.02);
+        const afterTwo = g.currentPlayerIndex;
+        g.update(0.99);
+        results.push({ fastPace, actor, beforeTwo, afterTwo, atThree: g.currentPlayerIndex });
+      }
+    }
+    return results;
+  });
+  for (const turn of turns) {
+    expect(turn.actor).toBe(1);
+    expect(turn.beforeTwo).toBe(turn.actor);
+    expect(turn.afterTwo).toBe(turn.fastPace ? 2 : turn.actor);
+    expect(turn.atThree).toBe(2);
+  }
+});
+
 test('all difficulties decide without reading any other hand or the remaining pack', async ({ page }) => {
   await fixture(page);
   const decisions = await page.evaluate(() => {

@@ -1,5 +1,5 @@
-import {collect} from './collection.js?v=2.10.2'
-import {installed} from './attachments.js?v=2.10.2'
+import {collect} from './collection.js?v=2.10.5'
+import {installed} from './attachments.js?v=2.10.5'
 import * as T from './vendor/three.module.js'
 // Art-space sockets on the original models. The first-person and inspection
 // meshes use exactly the same rig. Positions are in the sculptor's coordinates.

@@ -1,4 +1,7 @@
 import type { Simulation } from './simulation.ts'
+import { socialPage } from './social.ts'
+import { breakfastBoard, previewDeparture } from './breakfastBoard.ts'
+import { balance, balanceAction } from './balance.ts'
 import { inventory, miniMap } from './catalog.ts'
 import { garages, spaces } from './parking.ts'
 import { operator, vehicleTask } from './distribution.ts'
@@ -17,8 +20,20 @@ const percent = (n: number) => Math.round(n * 100) + '%'
 const chips = (s: string) => '<span class="bBadge">' + s + '</span>'
 const btn = (cmd: string, label: string, cls = '') =>
   '<button type="button" class="' + cls + '" data-nav="' + cmd + '">' + label + '</button>'
-const tabs = ['全城总览', '人员', '建筑', '车辆', '交通', '机器人', '能源与物资', '目的地']
-const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin']
+const tabs = [
+  '全城总览',
+  '人员',
+  '建筑',
+  '车辆',
+  '交通',
+  '机器人',
+  '能源与物资',
+  '目的地',
+  '早餐配送',
+  '循环供给',
+  '生活手记',
+]
+const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart']
 const header = [
   '',
   '姓名|职业|住所|当前活动|目的地',
@@ -91,7 +106,14 @@ function table(w: Simulation, tab: number): Row[] {
               : c.kind === 3 || c.kind === 10
                 ? '货运'
                 : '私家车',
-      extra: c.action + ' ' + (c.ev?.order?.p.name || '') + ' ' + c.id,
+      extra: [
+        c.action,
+        c.ev?.order?.p.name,
+        w.drivers.book[c.id].order?.p.name,
+        w.drivers.book[c.id].owner?.name,
+        w.drivers.role(c),
+        c.id,
+      ].join(' '),
     }))
   if (tab === 4)
     return [
@@ -223,9 +245,13 @@ function overview(w: Simulation) {
   const live = w.people.filter((p) => !p.at).length
   const inv = inventory(w.lots)
   const map = miniMap(inv, inv)
+    .replace('data-cycle', 'data-plot="cycle0"')
     .replaceAll('swell', 'bSwell')
     .replace('id="atlasLocator"', 'style="display:none"')
   return (
+    '<div class="bRoutes">' +
+    [8, 9, 10].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
+    '</div>' +
     '<div class="bStats">' +
     metric('tab1', '常住居民', fmt(w.people.length), live + ' 人在途', 'people') +
     metric(
@@ -254,11 +280,13 @@ function overview(w: Simulation) {
     btn('tab6', '调度 ›') +
     '</h3>' +
     plot(w) +
+    btn('tab9', '循环供给 · ' + s.cargo.length + ' 批在途  →', 'bGo') +
     '</article>' +
     '<article><h3>物资库存 ' +
     btn('tab6', '查看收支 ›') +
     '</h3>' +
     stock(w) +
+    btn('tab8', '早餐配送 · 冷藏 ' + w.breakfast.cold + ' 份  →', 'bGo') +
     '</article>' +
     '<article><h3>出行服务 ' +
     btn('tab4', '交通清单 ›') +
@@ -268,6 +296,8 @@ function overview(w: Simulation) {
       ['已停车位', w.cars.filter((c) => c.parking?.phase === 'park').length + ' / ' + spaces.length],
       ['无人车接送', w.fleet.cabs.filter((c) => c.ev?.order).length + ' 辆'],
       ['已送达', s.rides + ' 人次'],
+      ['家庭车、公交及出租', w.drivers.trips + ' 人次'],
+      ['驾驶员交班', w.drivers.changes + ' 次'],
       ['正在充电', m.charging + ' 辆'],
       ['港区配送', w.deliveries + ' 趟'],
     ]
@@ -288,7 +318,9 @@ function overview(w: Simulation) {
     clock(w.minutes) +
     '</b>' +
     btn('tab7', '去逛逛 ›') +
-    '</div></article></div>'
+    '</div>' +
+    btn('tab10', '生活手记 · ' + w.social.events.filter((e) => e.b && e.met).length + ' 组相聚  →', 'bGo') +
+    '</article></div>'
   )
 }
 function resources(w: Simulation) {
@@ -327,7 +359,9 @@ function resources(w: Simulation) {
     '<p>温室消耗净水，产线消耗备件。满仓后按消耗补货，居民、城市车辆和机器人持续消耗库存。</p><h4>本地供给连续保障 ' +
     s.selfHours.toFixed(1) +
     ' 城市小时</h4><small>从有记录时起累计，电力不足或任一库存耗尽时重新计时。</small></article>' +
-    '<article><h3>能源调度</h3><div class="bPills">' +
+    '<article><h3>能源调度' +
+    btn('tab9', '物资调度与 30 日推演 ›') +
+    '</h3><div class="bPills">' +
     btn('wind', s.wind ? '风电已并网' : '接入风电', s.wind ? 'on' : '') +
     btn('sun', s.sun ? '光伏已并网' : '接入光伏', s.sun ? 'on' : '') +
     '</div><h4>生产负荷</h4><div class="bPills">' +
@@ -343,6 +377,7 @@ export class Board {
   live = false
   open = false
   tab = 0
+  resident?: number
   page = 0
   group = ''
   term = ''
@@ -360,7 +395,13 @@ export class Board {
     el.setAttribute('aria-label', '城市看板')
     el.setAttribute('aria-modal', 'true')
     el.onclick = (e) => {
-      const b = (e.target as Element).closest<HTMLElement>('[data-nav],[data-plot]')
+      const b = (e.target as Element).closest<HTMLElement>('[data-nav],[data-plot],[data-social]')
+      if (b?.dataset.social !== undefined) {
+        this.resident = Number(b.dataset.social)
+        this.draw()
+        this.el.querySelector('.bScroll')!.scrollTop = 0
+        return
+      }
       const v = b?.dataset.nav ?? b?.dataset.plot
       if (v) this.action(v)
       if (e.target === el) this.close()
@@ -384,6 +425,8 @@ export class Board {
       return
     }
     if (cmd.startsWith('sky')) w.supply.setWeather(w, +cmd.slice(3) - 1)
+    else if (/^shift[012]$/.test(cmd)) w.breakfast.mode = Number(cmd.slice(5))
+    else if (cmd.startsWith('grid-')) balanceAction(w, cmd)
     else if (cmd === 'wind' || cmd === 'sun') s[cmd] = !s[cmd]
     else if (cmd.startsWith('load')) s.capacity = [0, 0.5, 0.75, 1][+cmd.slice(4)]
     else if (cmd.startsWith('group')) {
@@ -392,6 +435,12 @@ export class Board {
     } else if (cmd === 'next') this.page++
     else if (cmd === 'prev') this.page--
     else {
+      if (cmd === 'morning') {
+        const start = previewDeparture(w)
+        if (start === undefined) return this.draw()
+        w.setTime(start)
+        cmd = 'c' + w.breakfast.truck.id
+      }
       if (cmd === 'hail') {
         const c =
           w.fleet.cabs.find((c) => c.ev?.order?.aboard) ?? w.fleet.cabs.find((c) => c.ev?.order) ?? w.hail()
@@ -452,9 +501,10 @@ export class Board {
       }
     this.draw()
     this.el.querySelector<HTMLButtonElement>('.bClose')?.setAttribute('aria-label', '关闭看板')
+    this.el.querySelector('nav .on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }
   tick(now: number) {
-    if (this.open && now - this.last > 1250) {
+    if (this.open && now - this.last > 1250 && !this.el.querySelector('button:active')) {
       this.draw()
       this.last = now
     }
@@ -471,6 +521,9 @@ export class Board {
       clock(w.minutes)
     let html = ''
     if (tab === 0) html = overview(w)
+    else if (tab === 10) html = socialPage(w, this.resident)
+    else if (tab === 9) html = balance(w)
+    else if (tab === 8) html = breakfastBoard(w)
     else if (tab === 6) html = resources(w)
     else if (tab === 7)
       html =
@@ -494,6 +547,8 @@ export class Board {
         '</div><h3>从清晨到夜晚</h3><div class="bPills">' +
         btn('site2', '海风能源站') +
         btn('site3', '生态温室') +
+        btn('cycle0', '海上循环站') +
+        btn('cycle-walk', '沿海上连桥散步') +
         btn('view-5', '湾区空港') +
         btn('view-16', '禾风岛') +
         btn('play-lift', '栖霞索道') +
@@ -506,19 +561,7 @@ export class Board {
               .filter((c) => !c.ev)
               .map((c) => ({
                 key: 'c' + c.id,
-                fields: [
-                  operator(w, c),
-                  c.kind === 1
-                    ? '出租司机'
-                    : c.kind === 3 || c.kind === 10
-                      ? '配送司机'
-                      : [2, 11, 13].includes(c.kind)
-                        ? '公交司机'
-                        : '私家车主',
-                  c.name,
-                  c.action,
-                  c.dest,
-                ],
+                fields: [operator(w, c), w.drivers.role(c), c.name, c.action, c.dest],
                 group: '驾驶员',
               }))
           : table(w, tab),
@@ -576,7 +619,22 @@ export class Board {
     }
     const y = body.scrollTop,
       x = body.scrollLeft
+    const scrollable = '.bManifest,.bProjection,.bTable,.bPills'
+    const offsets = Array.from(body.querySelectorAll(scrollable), (e) => e.scrollLeft)
+    const focus = document.activeElement
+    const key = focus && body.contains(focus) ? focus.getAttribute('data-nav') : null
     body.innerHTML = html
+    if (tab === 10) {
+      const id = body.querySelector<HTMLElement>('.scJournal')?.dataset.resident
+      this.resident = id === undefined ? undefined : Number(id)
+    }
+    body.querySelectorAll(scrollable).forEach((e, i) => {
+      if (offsets[i]) e.scrollLeft = offsets[i]
+    })
+    if (key)
+      Array.from(body.querySelectorAll<HTMLButtonElement>('[data-nav]'))
+        .find((e) => e.dataset.nav === key)
+        ?.focus({ preventScroll: true })
     body.scrollTop = y
     body.scrollLeft = x
   }

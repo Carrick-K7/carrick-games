@@ -96,6 +96,8 @@ button:active:not(:disabled) { transition-duration: 60ms; }
 .game-menu-trigger { right: calc(12px + var(--safe-right)); width: 44px; }
 .game-help-trigger { right: calc(64px + var(--safe-right)); font-size: 21px; font-weight: 600; }
 .game-menu-trigger svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.4; }
+.site-brand svg { position: absolute; top: 2px; left: 4px; opacity: .72; }
+.site-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .site-brand:hover, .game-menu-trigger:hover { border-color: var(--accent); }
 .site-brand:active, .game-menu-trigger:active { background: var(--inset); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .12); }
 .site-brand[aria-expanded="true"], .game-menu-trigger[aria-expanded="true"] { border-color: var(--accent); background: var(--surface-raised); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent), var(--shadow-control); }

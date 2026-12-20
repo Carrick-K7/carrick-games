@@ -71,8 +71,132 @@ const northIn=[102045,-74194,102040,-74159,101998,-73573,101993,-73365,101990,-7
 const southOut=[...coastOut,101776,-73216,101852,-73210,101930,-73193,101978,-73157,102001,-73102,102003,-73038,102002,-72963,101989,-72637,101968,-71905,101964,-71811]
 const southIn=[101665,-71514,101746,-72573,101728,-72774,101698,-72863,101658,-72932,101589,-73011,...coastIn]
 
+// Leave the T1 basement on its own one-way driveway. The old connector
+// cut across the terminal to the departure ramp on the floor above.
+// OSM indices 40403 → 11386 → 40398 → 40399 → 61228 → 139777.
+// Round the corner at Airport Boulevard before joining T2 North Link.
+const changiOut=[
+ 190889,-12167,190933,-12130,190970,-12084,190989,-12033,190997,-11961,
+ 190988,-11881,190969,-11800,190463,-10521,190229,-9960,
+ 190216,-9936,190200,-9920,190177,-9908,190151,-9904,190122,-9908,
+ 189950,-9971,189806,-9977,189742,-9967,189608,-9916,189532,-9933,
+ 189412,-9992,189280,-10010,189100,-9959
+]
+// At Bukit Merah the nearest unlabelled through way is the basement
+// driveway. Use the interchange's own one-way loop on the south side
+// of the road (priority ways 143822, 143611), including the final turn.
+const merahIn=[-3039,74500,-3060,74556,-3170,74976,-3197,75111]
+const merahOut=[
+ -3197,75111,-3251,75291,-3322,75539,-3322,75578,-3294,75616,
+ -3241,75662,-3199,75672,-3164,75665,-3134,75634,-3114,75582,
+ -2866,74686,-2844,74591,-2842,74562
+]
+// Stay on the KPE until the underground split. The surface lanes
+// join Airport Road at Bartley Road East, well before Comfort Test Ctr.
+const airportExit=[
+ 88164,6618,88190,6830,88214,7148,88205,7337,88195,7514,88128,7933,
+ 88041,8254,87936,8560,87878,8723,87616,9314,87202,10095,87002,10492,
+ 86950,10596,86785,10881,86716,10967,86688,11016,86589,11239,
+ 86227,11880,86018,12249,85771,12657,85767,12690,85641,12879,85467,13076,
+ 85050,13511,84980,13587,84844,13713,84766,13773,84509,14056,84023,14555,83582,14960
+]
+// The Bird Paradise pin in the transit feed lies close to the garage
+// ramp. Relations 1153653, 2352583 and 12980655 stay on Mandai Lake Rd.
+// Join 130608 at 133938 and use the left lane at platform 410467290.
+const mandaiIn=[
+ -45390,-66150,-45181,-65931,-45010,-65769,-44870,-65598,-44641,-65314,
+ -44606,-65169,-44585,-65110,-44567,-65069,-44529,-65024,-44488,-64979,
+ -44442,-64932,-44355,-64862,-44278,-64802,-44239,-64776,-44188,-64749,
+ -44136,-64717,-44089,-64678
+]
+// Near SATS Flight Kitchen is on Airport Boulevard. Approach on its
+// left lane. From T4 Crescent continue on way 92898 to loop ramp 8969.
+// Branching off one turn earlier would reach the same location in plan
+// but on T4 Underpass, with no access to the platform or the PIE.
+const t4Return=[
+ 181116,8093,181331,7560,181461,7250,181521,7110,181549,7057,
+ 181576,7026,181609,6996,181735,6906,181788,6864,181819,6828,
+ 181839,6779,181849,6731,181846,6684,181832,6640,181807,6599,
+ 181773,6566,181727,6542,181683,6532,181642,6532,181598,6543,
+ 181563,6562,181536,6589,181518,6624,181450,6785,181380,6927,
+ 181325,7024,180203,9669
+]
 export function surfaceLink(ids,i,link){
  const from=ids[i-1],to=ids[i]
+ // EW28 westbound. OSM 175959491 → 251582082 → 711227438 has
+ // left/right + right, then left + right + right, then two rights.
+ // Split before the arrows. The left branch feeds the slip road, not NTU.
+ if(from==='22521'&&link[4]===-136966&&link[6]===-137444){
+  if(to==='22451')return [
+   ...link.slice(0,4),-136530,13854,-136720,13846,-136868,13840,
+   -136966,13839,-137280,13836,-137395,13838,-137535,13844,
+   -137710,13849,-137845,13853,...link.slice(10)
+  ]
+  if(to==='22469')return [
+   ...link.slice(0,4),-136624,13856,-136800,13861,-136966,13869,
+   -137220,13869,-137370,13868,-137444,13870,...link.slice(8)
+  ]
+ }
+ if(to==='48111'&&link.at(-6)===-45408)return [...link.slice(0,-6),...mandaiIn]
+ if(from==='48111'&&to==='48131'&&link[26]===-43859)return [...mandaiIn.slice(-2),...link.slice(26)]
+ if(from==='48131'&&to==='48119'&&link[2]===-33843)return [
+  -34089,-60381,-33948,-60476,-33874,-60519,-33815,-60543,-33748,-60550,
+  -33686,-60547,-33622,-60522,-33563,-60470,-33528,-60395,-33546,-60317,
+  -33609,-60256,-33674,-60221,-33832,-60181,...link.slice(16)
+ ]
+ if(from==='43159'&&to==='43268'&&link[6]===-61006)return [
+  -61025,-16368,-61038,-16212,-61042,-16139,-61029,-16081,-61028,-16042,
+  -61066,-15786,...link.slice(10)
+ ]
+ if(to==='95159'&&link.at(-2)===180318){
+  if(from==='95209'){
+   const start=link.indexOf(181103)
+   if(start>=0&&link[start+1]===8088)return [...link.slice(0,start),...t4Return]
+  }
+  if(from==='95019')return [...link.slice(0,16),181971,5456,181325,7024,180203,9669]
+ }
+ if(from==='95159'&&link[0]===180317){
+  const start=link.indexOf(180202)
+  if(start>=0&&link[start+1]===9673)return link.slice(start)
+ }
+ // Some arrivals used to loop down the opposing B1 exit before
+ // coming back to the same junction on Avenue 7. Turn directly onto
+ // the entrance. Keep the surveyed ramp, concourse and berth offsets.
+ if(to==='46009'||to==='46008'){
+  const a=link.indexOf(-34658),b=link.indexOf(-34745,a+2)
+  if(a>=0&&link[a+1]===-97298&&b>a&&link[b+1]===-97381&&link.includes(-97062))
+   return [...link.slice(0,a+2),-34668,-97339,-34686,-97365,-34713,-97378,...link.slice(b)]
+  const c=link.indexOf(-34639)
+  if(c>=0&&link[c+1]===-97384&&b>c&&link[b+1]===-97381&&link.includes(-97062))
+   return [...link.slice(0,c+2),...link.slice(b)]
+ }
+ if(to==='10009'){
+  if(from==='10651')return [...link.slice(0,-10),-3110,74389,-3050,74408,-3028,74430,-3026,74463,...merahIn]
+  if(link.at(-10)===-3010)return [...link.slice(0,-12),-2951,74482,-3002,74480,...merahIn]
+ }
+ if(from==='10009'&&link[0]===-3250){
+  if(to==='10659')return [...merahOut,-2850,74541,-2883,74513,-2965,74473,
+   -3010,74468,-3120,74440,-3209,74417,-4420,74087,-4490,74072,...link.slice(20)]
+  if(link[36]===-2482)return [...merahOut,-2826,74532,-2797,74523,...link.slice(36)]
+ }
+ if(from==='67731'&&to==='71029'&&link.at(-2)===83492){
+  const j=link.indexOf(88173)
+  if(j>=0&&link[j+1]===6619)return [...link.slice(0,j),...airportExit]
+ }
+ if(from==='71029'&&to==='71179')return [
+  83582,14960,83327,15193,83102,15386,82852,15572,82564,15780,
+  82378,15897,82287,15951,82125,16024,81843,16201,81673,16307,
+  80788,16795,79946,17212,79207,17496
+ ]
+ if(from==='95029'&&to==='95129'){
+  const j=link.indexOf(188995)
+  if(j>=0&&link[j+1]===-9971)return [...changiOut,...link.slice(j)]
+ }
+ // Clementi Road loses its left turn lanes at Ulu Pandan Road.
+ // Start the lane change on the seven-lane bridge, before the stop line.
+ if(from==='17111'&&to==='12061'&&link[6]===-54368&&link[14]===-54516)
+  return [...link.slice(0,8),-54396,34857,-54415,34730,-54440,34542,
+   -54453,34460,-54474,34319,-54510,34172,...link.slice(16)]
  if(from==='69009'&&to==='65719')return northOut
  if(from==='65711'&&to==='69009')return northIn
  if(from==='69009'&&to==='65721')return southOut

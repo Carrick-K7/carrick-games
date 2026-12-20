@@ -6,28 +6,28 @@
 <meta name="theme-color" content="#101820">
 <title>Carrick FPS</title>
 <meta name="description" content="Carrick FPS · 东岬港大战场。选择突破、团队竞技、爆破或占领模式，与 AI 队友并肩作战。">
-<meta name="version" content="2.10.2">
-<link rel="icon" type="image/svg+xml" href="mark.svg?v=2.10.2">
-<link rel="modulepreload" href="resources.js?v=2.10.2">
-<link rel="modulepreload" href="score.js?v=2.10.2">
-<script type="module" async>import {warmWelcome} from './score.js?v=2.10.2'
+<meta name="version" content="2.10.5">
+<link rel="icon" type="image/svg+xml" href="mark.svg?v=2.10.5">
+<link rel="modulepreload" href="resources.js?v=2.10.5">
+<link rel="modulepreload" href="score.js?v=2.10.5">
+<script type="module" async>import {warmWelcome} from './score.js?v=2.10.5'
 warmWelcome()</script>
-<link rel="preload" href="art/carrick-fps.webp?v=2.10.2" as="image" fetchpriority="low">
-<link rel="modulepreload" href="app.js?v=2.10.2">
-<link rel="modulepreload" href="world.js?v=2.10.2">
-<link rel="modulepreload" href="layout.js?v=2.10.2">
-<link rel="modulepreload" href="sound.js?v=2.10.2">
-<link rel="modulepreload" href="hud.js?v=2.10.2">
-<link rel="modulepreload" href="matches.js?v=2.10.2">
-<link rel="modulepreload" href="attachments.js?v=2.10.2">
-<link rel="modulepreload" href="loadout.js?v=2.10.2">
-<link rel="modulepreload" href="handling.js?v=2.10.2">
-<link rel="modulepreload" href="harbour.js?v=2.10.2">
-<link rel="modulepreload" href="gallery.js?v=2.10.2">
-<link rel="modulepreload" href="roofs.js?v=2.10.2">
-<link rel="stylesheet" href="style.css?v=2.10.2">
-<link rel="stylesheet" href="command.css?v=2.10.2">
-<link rel="stylesheet" href="after.css?v=2.10.2">
+<link rel="preload" href="art/lobby.webp?v=2.10.5" as="image">
+<link rel="modulepreload" href="app.js?v=2.10.5">
+<link rel="modulepreload" href="world.js?v=2.10.5">
+<link rel="modulepreload" href="layout.js?v=2.10.5">
+<link rel="modulepreload" href="sound.js?v=2.10.5">
+<link rel="modulepreload" href="hud.js?v=2.10.5">
+<link rel="modulepreload" href="matches.js?v=2.10.5">
+<link rel="modulepreload" href="attachments.js?v=2.10.5">
+<link rel="modulepreload" href="loadout.js?v=2.10.5">
+<link rel="modulepreload" href="handling.js?v=2.10.5">
+<link rel="modulepreload" href="harbour.js?v=2.10.5">
+<link rel="modulepreload" href="gallery.js?v=2.10.5">
+<link rel="modulepreload" href="roofs.js?v=2.10.5">
+<link rel="stylesheet" href="style.css?v=2.10.5">
+<link rel="stylesheet" href="command.css?v=2.10.5">
+<link rel="stylesheet" href="after.css?v=2.10.5">
 </head>
 <body>
 <main id="field" hidden>
@@ -68,7 +68,8 @@ warmWelcome()</script>
 <div id="lobby" inert>
  <div id="keyart"></div><div id="shade"></div><canvas id="embers"></canvas>
  <header>
-  <button class="brand" data-do="home" title="Carrick FPS" aria-label="Carrick FPS 主页"><img src="mark.svg?v=2.10.2" alt=""></button>
+  <a class="portal-home" href="/" aria-label="返回 Carrick Games" title="返回 Carrick Games"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Carrick Games</span></a>
+  <button class="brand" data-do="home" title="Carrick FPS" aria-label="Carrick FPS 主页"><img src="mark.svg?v=2.10.5" alt=""></button>
   <nav id="nav" aria-label="主菜单">
    <button class="active" data-do="home">作战大厅</button><button data-do="armory">武器库</button><button data-do="inspect">模型检视</button><button data-do="record">生涯战绩</button>
   </nav>
@@ -80,7 +81,7 @@ warmWelcome()</script>
   </div>
  </header>
  <section id="hero">
-  <h1><img src="art/carrick-type.svg?v=2.10.2" alt="Carrick FPS"></h1>
+  <h1><img src="art/carrick-type.svg?v=2.10.5" alt="Carrick FPS"></h1>
   <div class="tags">
    <button data-do="brief" title="查看东岬港作战简报"><i data-i="pin"></i>东岬港</button><b></b>
    <button data-do="match" title="更改阵营"><i data-i="flag"></i><span id="side"></span></button><b></b>
@@ -95,16 +96,16 @@ warmWelcome()</script>
  <section id="page" hidden></section>
  <footer>
   <div><button data-do="help"><i data-i="keyboard"></i>操作指南<kbd>H</kbd></button><b></b><button data-do="match"><i data-i="tuning"></i>对局设置</button></div>
-  <div class="soundStrip"><button id="musicNext" data-do="musicNext" aria-label="下一首配乐" title="下一首配乐"><svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3 3 12 9 3 15ZM13 3H15V15H13Z" fill="currentColor"/></svg></button><button id="scoreName" data-do="music" aria-label="播放配乐《雾港》" aria-pressed="false" title="播放配乐《雾港》"><i class="wave"><b></b><b></b><b></b><b></b><b></b></i><span id="trackTitle">雾港</span></button><b></b><span class="build">v2.10.2</span></div>
+  <div class="soundStrip"><button id="musicNext" data-do="musicNext" aria-label="下一首配乐" title="下一首配乐"><svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3 3 12 9 3 15ZM13 3H15V15H13Z" fill="currentColor"/></svg></button><button id="scoreName" data-do="music" aria-label="播放配乐《雾港》" aria-pressed="false" title="播放配乐《雾港》"><i class="wave"><b></b><b></b><b></b><b></b><b></b></i><span id="trackTitle">雾港</span></button><b></b><span class="build">v2.10.5</span></div>
   <button data-do="armory" id="kitBadge"><span id="kitArt"></span><span><small>三槽配装</small><strong id="kitName">AK47</strong></span><i data-i="edit"></i></button>
  </footer>
 </div>
 <div id="startup" role="status">
- <img src="art/carrick-type.svg?v=2.10.2" alt="Carrick FPS">
+ <img src="art/carrick-type.svg?v=2.10.5" alt="Carrick FPS">
  <span>正在载入作战大厅</span>
 </div>
 <div id="loading" hidden role="status">
- <img src="art/carrick-type.svg?v=2.10.2" alt="Carrick FPS">
+ <img src="art/carrick-type.svg?v=2.10.5" alt="Carrick FPS">
  <div id="loadingMeta"></div><b>东岬港</b><p id="loadingGoal"></p>
  <i></i><span>正在准备港区</span>
 </div>
@@ -117,6 +118,6 @@ warmWelcome()</script>
 </div>
 <canvas id="feedbackDemo" hidden width="840" height="540"></canvas>
 <div id="notice" hidden role="status"></div>
-<script type="module" src="app.js?v=2.10.2"></script>
+<script type="module" src="app.js?v=2.10.5"></script>
 </body>
 </html>

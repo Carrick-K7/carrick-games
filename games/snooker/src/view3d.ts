@@ -182,10 +182,10 @@ export class View3D implements TableRenderer {
   private markers = new Map<string, THREE.Mesh>();
 
   private updateGuides(game: SnookerGame, s: ViewState) {
-    const key = [s.angle, s.guideLength, s.power, s.spin.x, s.spin.y, s.lift, s.position].join('|');
+    const key = [s.angle, s.guideLength, s.power, s.spin.x, s.spin.y, s.lift, s.position, game.world.pace].join('|');
     if (key === this.guideKey) return;
     this.guideKey = key;
-    const guide = powerGuide(game.balls, s.angle, s.power, s.spin, s.guideLength, s.lift);
+    const guide = powerGuide(game.balls, s.angle, s.power, s.spin, s.guideLength, s.lift, game.world.pace);
     for (const child of this.guideGroup.children) child.visible = false;
     // Re-aiming changes endpoints every frame. Reuse GPU buffers and shaders.
     guide.segments.forEach(({ a, b, kind }, i) => {
@@ -281,12 +281,12 @@ export class View3D implements TableRenderer {
         venue: state.venue,
         now: state.now,
         locked: state.cameraLocked,
-        reducedMotion: !!this.software || this.reducedMotion.matches,
+        reducedMotion: state.instantCamera || !!this.software || this.reducedMotion.matches,
         placing: state.placing,
       })
     )
       this.updateCamera();
-    if (!this.dirty && this.lastRevision === state.revision) return;
+    if (!this.dirty && this.lastRevision === state.revision) return false;
     this.lastRevision = state.revision;
     this.dirty = false;
     if (this.lastVenue !== state.venue) {
@@ -376,6 +376,7 @@ export class View3D implements TableRenderer {
     if (this.gl) this.gl.render(this.scene, this.camera);
     else this.software?.render(this.scene, this.camera);
     this.target.drawImage(this.canvas, 0, 0, this.size.width, this.size.height);
+    return true;
   }
   resize(size: TableSize) {
     const { width: w, height: h, dpr } = size;

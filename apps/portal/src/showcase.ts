@@ -86,6 +86,7 @@ export function showcase(select: (index: number) => void) {
         if (id === 'fps' && !logo.src) logo.src = import.meta.env.BASE_URL + 'scenes/fps.svg';
         stage.querySelector('strong')!.textContent = name;
         enter.href = '/' + id + '/';
+        enter.dataset.launch = 'Carrick ' + name;
         meter.querySelector('b')!.textContent = number(index + 1);
         meter.style.setProperty('--progress', ((index + 1) / library.length) * 100 + '%');
       }

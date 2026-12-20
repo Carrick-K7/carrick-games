@@ -1,17 +1,18 @@
-import {db,busTrip,track,onTrack,distTo,nearRoad,roadPitch} from './sg-net.js'
+import {cargoZone,cargoStop,cargoService} from './sg-airline.js'
+import {db,busTrip,track,onTrack,distTo,nearRoad,drivingDeck,roadPitch} from './sg-net.js'
 import {busPose} from './sg-service.js'
-import {vehicle,pace} from './sg-dispatch.js'
+import {vehicle,pace,firstBoarding} from './sg-dispatch.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,stopId:bus.list[index]?.id,rev:27}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,stopId:bus.list[index]?.id,rev:33}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
-  return journey.write(JSON.stringify({car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
+  return journey.write(JSON.stringify({roadRev:29,car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
  }catch{return false}
 }
 export function readSingapore(journey){
@@ -50,22 +51,94 @@ export function readSingapore(journey){
   // A corrected surface alignment can shorten a link by more than a km.
   // Project an old trip within its own stop pair so a loop cannot skip
   // calls. Keep the position and heading of a manually driven vehicle.
-  if((s.b.rev||0)<27&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom){
+  const changed=bus.list.some(q=>q.id==='22521')?30:
+   bus.wood?.length||bus.list.some(q=>['10009','71029','95159','48111','48131','43159'].includes(q.id))?29:
+   ['95129','12061'].includes(bus.list[trip.surfaceFrom]?.id)?28:27
+  const held=bus.index===0||bus.wait>0||bus.finished||bus.served===bus.index
+  // The 179 family shares the new NTU busways. A saved odometer from
+  // before Hall 2 or SPMS cannot identify the correct side of the loop.
+  const campus=(s.b.rev||0)<31&&['179','179A','179B'].includes(bus.no)
+  const depot=(s.b.rev||0)<32&&bus.list[0].id==='44989'
+  const movedStop=(s.b.rev||0)<32&&held&&bus.auto&&target.platform&&['51011','07551'].includes(target.id)
+  const airline=(s.b.rev||0)<33&&cargoService(bus.no)
+  // A new destination hall cannot move an earlier stop. Retain the
+  // odometer on a segment that still places the player at the saved
+  // position, including a driver stopped at an old roadside pole.
+  const interchanged=(s.b.rev||0)<33&&(!!target.stand||
+   bus.list.some((s,i)=>i<bus.index&&s.stand)&&distTo(car,busPose(bus,bus.at))>.01)
+  const reroute=campus||depot||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
+  if(reroute){
    const start=bus.list[bus.index-1]?.d??0
-   const held=bus.index===0||bus.wait>0||bus.finished||bus.served===bus.index
    bus.at=held?target.d:onTrack(bus.seg,car,start,target.d)?.d??start
-   if(bus.auto)Object.assign(car,busPose(bus,bus.at))
   }
+  // Revision 24 used the end of the old link at 51011. Test against that
+  // berth before any general change of level can translate the pair.
   if(s.b.rev<=24&&target.id==='51011'&&target.platform&&
     (bus.wait>0||bus.served===bus.index||bus.auto&&bus.at>target.d)){
    bus.at=target.d;Object.assign(car,busPose(bus,bus.at))
    if(foot&&distTo(foot,target.originalBay)<9)Object.assign(foot,kerb(target.id).exit)
+  }else if(bus.auto&&(reroute||(s.b.rev||0)<29)){
+   // T3 changes level before the loop from T1 changes alignment.
+   const p=busPose(bus,bus.at)
+   if(held&&foot&&distTo(car,foot)<8){
+    const k=kerb(target.id)
+    if(k?.area&&target.platform)Object.assign(foot,k.exit)
+    else{foot.x+=p.x-car.x;foot.z+=p.z-car.z;foot.y+=p.elev-car.elev}
+   }
+   Object.assign(car,p)
   }
   bus.plan=pace(bus)
+  if(interchanged&&held&&target.stand){
+   Object.assign(car,busPose(bus,target.d))
+   if(foot&&distTo(foot,s.car)<14)Object.assign(foot,target.stand.exit,{waiting:target.stand.key})
+  }
+  // A passenger from an earlier build resumes at the public checkpoint.
+  // A short working starting inside the zone has only an outbound gate.
+  if(cargoService(bus.no)){
+   car.route=bus.no
+   if(bus.auto&&(cargoStop(target.id)||cargoZone(car.x,car.z))){
+    const index=bus.list.findIndex(s=>s.id==='95131'||s.id==='95139')
+    if(index<0)return false
+    const stop=bus.list[index]
+    Object.assign(bus,{index,at:stop.d,wait:4.6,runTime:(bus.plan?.[index]||0)-4.6,served:null,finished:stop.id==='95131'})
+    Object.assign(car,busPose(bus,stop.d),{door:1,open:true})
+    foot=null
+   }else if(airline&&held&&cargoStop(target.id))Object.assign(car,busPose(bus,target.d))
+  }
+  // Older passenger saves could start in the non-public depot. Keep the
+  // driver's position on the empty run, including after leaving the depot.
+  if(bus.list[0].id==='44989'&&bus.index<=1&&firstBoarding(bus)===1){
+   const first=bus.list[1]
+   if(bus.auto&&(bus.index===0||bus.at<first.d-.01)){
+    const time=(bus.plan?.[1]||0)-4.6
+    if(virtualTime!=null&&Number.isFinite(bus.runTime))virtualTime+=Math.max(0,time-bus.runTime)*1000
+    Object.assign(bus,{at:first.d,wait:4.6,runTime:time,served:null})
+    Object.assign(car,busPose(bus,first.d),{door:1,open:true})
+    if(foot)Object.assign(foot,kerb(first.id).exit,{waiting:first.id})
+   }else if(bus.index===0){
+    bus.wait=0;bus.served=null;car.open=false;car.door=0
+   }
+   bus.index=1
+  }
   const v=vehicle(bus.no,bus.departure?.m,bus.dir,bus.departure?.ts)
   car.model=v.model;car.operator=v.operator
  }
  if(s.j)fare={...s.j,seg:track(s.j.path)}
+ if(foot&&cargoZone(foot.x,foot.z))foot=null
+ if(cargoZone(car.x,car.z)&&!cargoService(bus?.no)){
+  const q=nearRoad(20050,-4020,1,true)
+  if(!q)return false
+  Object.assign(car,{x:q.x,z:q.z,h:q.h,elev:q.elev+.073,pitch:roadPitch(q.s,q.h),parked:null,parkingAim:null,hired:false})
+  fare=null
+ }
+ // Keep old manual saves on their original level wherever the surface
+ // still exists, including the street directly above a tunnel.
+ if(!s.roadRev&&db&&!bus?.auto&&!car.parked&&!drivingDeck(car.x,car.z,car.elev-.073,car.h)){
+  const q=nearRoad(car.x,car.z)
+  if(q?.w.tunnel&&q.d<q.w[1]*.05&&Math.abs(Math.cos(q.h-car.h))>.82){
+   car.elev=q.elev+.073;car.pitch=roadPitch(q.s,car.h)
+  }
+ }
  // A previous save may refer to the old heights at a flyover seam. Keep
  // the player's horizontal position and heading when fitting the deck.
  if(!Number.isFinite(car.pitch)){

@@ -6,7 +6,8 @@
 // https://landtransportguru.net/man-a22-euro-6/
 // Coachwork, dashboard layout, fittings and plates are original approximations.
 import {PI,T,C,S,WHITE,clamp,model,face,wall,plane,box,blob,pole,local} from './geo.js'
-import {LIT,draw,surface,materials,refreshTexture,rearPass,software} from './render.js'
+import {LIT,surface,materials,refreshTexture,rearPass,software} from './render.js'
+import {onGround,groundCamera} from './sg-hills.js'
 import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
@@ -1097,7 +1098,7 @@ function saloon(type,p,L){
   }
  }
 }
-function drawBusDoors(c,v,door,first){
+function drawBusDoors(c,v,door,first,draw){
  const positions=v.doors||doorZ,h=c.h||0
  for(let i=0;i<(first?1:positions.length);i++){
   const z=positions[i]
@@ -1242,7 +1243,7 @@ export function sgEye(c,pan=0,tilt=0,zoom=1,mode=0,aspect=1.78){
  const heading=(c.h||0)+pan-(bus?.023:personal?.095:.045)
  const pitch=tilt+(bus?.263:personal?.15:.189)-(c.pitch||0)*C(pan)
  const fov=clamp((bus?1.245:personal?1.238:1.161)+(1.7-aspect)*.335,1.13,1.376)
- return [...offset(c,x+.049*S(pan),y-.042*S(tilt),z+.049*(1-C(pan))),heading,clamp(pitch,-1.11,1.26),mode,clamp(zoom*fov,.641,1.504)]
+ return groundCamera(c,[...offset(c,x+.049*S(pan),y-.042*S(tilt),z+.049*(1-C(pan))),heading,clamp(pitch,-1.11,1.26),mode,clamp(zoom*fov,.641,1.504)])
 }
 let mirrorAt=-1,frame=0
 // Optional render callback uses the main scene without the player vehicle before startFrame.
@@ -1255,12 +1256,13 @@ export function updateSGMirrors(c,mode,time,show,pan=0){
  const screen=g.mirror[s],pos=bus?[s*1.53,2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:
   spec?s?[s*(spec.W+.133),spec.eye[1]-.16,spec.eye[2]-.55]:[0,spec.eye[1],spec.L+.01]:
   s?[s*1.09,.982,-.59]:[0,1.12,2.28]
- const cam=[...offset(c,...pos),c.h+PI-.081*s,.13+(c.pitch||0),mode,bus?.788:s?.485:.276]
+ const cam=groundCamera(c,[...offset(c,...pos),c.h+PI-.081*s,.13+(c.pitch||0),mode,bus?.788:s?.485:.276])
  rearPass(cam,screen.canvas,()=>show(cam,screen.canvas.width/screen.canvas.height))
  refreshTexture(screen.id,screen.canvas)
 }
 export function drawSGVehicle(c,first=false){
- if(personalCar(c.spec))return drawCar(c,first,g,offset)
+ const draw=onGround(c.x,c.elev||0,c.z)
+ if(personalCar(c.spec))return drawCar(c,first,g,offset,draw)
  const bus=c.spec==='bus',v=bus?(g.models[c.model]||g.bus):g.taxi,m=v.m,h=c.h||0,door=clamp(c.door||0,0,1),steer=c.steer||0
  const base=mesh=>draw(mesh,c.x,c.elev||0,c.z,h,c.pitch)
  const name=c.dest||'Kent Ridge',no=c.route||'95'
@@ -1271,7 +1273,7 @@ export function drawSGVehicle(c,first=false){
   if(!bus)g.flag.update(!!c.hired,ctx=>paintSign(ctx,c.hired?'HIRED':'TAXI',c.hired?'#ff7552':'#60ec83'))
   base(v.cab)
   draw(v.wheel,...offset(c,...m.column),h,(bus?-.745:-.245)+(c.pitch||0),steer*(bus?9.88:7.1))
-  if(bus)drawBusDoors(c,v,door,true)
+  if(bus)drawBusDoors(c,v,door,true,draw)
   for(let i=0;i<2;i++){
    const [x,y,z]=m.column,pressed=i?c.throttle??(Math.abs(c.v)>.2&&!c.brake?.18:0):c.brake?1:0
    draw(v.pedals[i],...offset(c,x+(i?.109:-.049),y-.458,z-.152-pressed*.029),h,.334+pressed*.241+(c.pitch||0))
@@ -1282,7 +1284,7 @@ export function drawSGVehicle(c,first=false){
   g.line.update(no+'/'+name,ctx=>led(ctx,no,name))
   g.number.update(no,ctx=>paintSign(ctx,no,'#ffad28'))
   if(v.op?.[c.operator])base(v.op[c.operator])
-  drawBusDoors(c,v,door,false)
+  drawBusDoors(c,v,door,false,draw)
  }else base(v.flag[c.hired?1:0])
  if(!c.studio)base(v.shadow)
  base(v.body)

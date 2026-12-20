@@ -1,4 +1,11 @@
+import {prepareTerminals,terminalTile} from './sg-terminal-art.js'
+import {terminal} from './sg-terminals.js'
 import {arcMask,arcWalk} from './sg-arc.js'
+import {canopyMesh} from './sg-canopy-art.js'
+import {groundAt,hillsNear} from './sg-relief.js'
+import {levelPlot,terrainMesh} from './sg-hills.js'
+import {prepareHalls,isHall,residence,hallTile,prepareSouth,southFront} from './sg-halls.js'
+import {prepareFaculties,faculty,academicFrontage,facultyTile,academicPath} from './sg-faculties.js'
 import {prepareArc,drawArc} from './sg-arc-art.js'
 import {kerb} from './sg-kerbs.js'
 import {prepareKerbs,shelter,fuLuShou} from './sg-kerb-art.js'
@@ -6,25 +13,27 @@ import {prepareBL,replaceBLWall,boonHall} from './sg-boon-hall.js'
 import {prepareWoodlands,drawWoodlands} from './sg-woodlands.js'
 import {prepareExits,exitTile,advanceSign,badge} from './sg-exits.js'
 import {prepareFlow,stepTraffic,signalPhase} from './sg-flow.js'
+import {coachPath} from './sg-busway.js'
 import {prepareHub,drawHub} from './sg-hub.js'
 import {prepareMetro,metroTile} from './sg-mrt.js'
 import {prepareCore,coreTile} from './sg-core.js'
 import {prepareUniversity,universityTile,universityMasks,universityStop} from './sg-university.js'
 import {prepareLocals,drawLocal} from './sg-locals.js'
 import {roadStrip,prepareRoad,infrastructure,edgeIndex} from './sg-road.js'
+import {prepareTunnels,openPortals,tunnelStrip,drawSea,trimTunnels} from './sg-tunnels.js'
 import {prepareStreets,streetFacade} from './sg-streets.js'
 import {drawSGVehicle} from './sg-fleet.js'
-import {jwStops,jwCurb,xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock,floorOf} from './sg-net.js'
+import {xy,cellSize,cell,key,tiles,nearby,db,nearRoad,inside,decimal,inBlock,floorOf} from './sg-net.js'
 import {lowerWalls,lowerRoof,openFloor,trimScenery} from './sg-clearance.js'
 import {model,meshOffsets,box,pole,wall,plane,face,patch,local,WHITE,PI,T,S,C,clamp,blob} from './geo.js'
-import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software} from './render.js'
+import {draw,surface,materials,refreshTexture,streamMeshes,dropMesh,LIT,software,setAltitude} from './render.js'
 import {initPaint,nightWindows,trees,palms,mats,rect,txt,label,facades} from './paint.js'
 import {campusMasks,nus,ntu,sentosa} from './sg-campus.js'
 import {changi,marina,marinaMasks} from './sg-marina.js'
 const {sqrt,hypot,abs,max,min,floor,round}=Math
 export const masks=[arcMask,...campusMasks,...universityMasks,...marinaMasks,[103.9897474,1.360219,23],[103.9893342,1.3591688,14]]
 const art={},interchangeText=new Map(),icons=[],signs=[],signals=[],visibleLights=[],packed=new Map()
-let tick=0,water,busStop
+let tick=0,busStop
 const asphalt=0x575e65,sand=0xe7d7ac,silver=0xb5c0c4
 const rng=n=>()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
 function seaTex(){
@@ -104,28 +113,16 @@ function turf(){
    }
   }
   for(let j=0;j<28000;j++)rect(g,rand()>.45?'#355d2432':'#ece6a730',rand()*256,rand()*256,1,rand()*2.3)
- })
+ },1)
 }
 export function createWorld(){
+ setAltitude(groundAt)
+ prepareHalls(db);prepareSouth(db)
+ prepareFaculties(db)
  initPaint(true);nightWindows();prepareBL();prepareCore();prepareUniversity();prepareArc();prepareMetro();prepareHub();prepareWoodlands();prepareLocals();prepareStreets();prepareRoad();prepareExits();prepareKerbs(db)
  art.contact=surface(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#09262077');q.addColorStop(.47,'#122f2259');q.addColorStop(1,'#09302300');rect(g,q,0,0,64,64)},4)
+ prepareTerminals()
  art.sea=seaTex();art.gr=greenRoof()
- art.jw=new Map(jwStops.map(id=>{
-  const exit=id==='22521'?'A':id==='22529'?'B':null
-  const sign=surface(512,128,g=>{
-   rect(g,'#102f3a',0,0,512,128)
-   rect(g,exit?'#147657':'#197785',0,0,512,45)
-   txt(g,'JURONG WEST ST 63',193,22,26,'#ffffff',350)
-   rect(g,'#fff',399,6,103,33);txt(g,id,450,22,23,'#174d46',91)
-   if(exit){
-    rect(g,'#167451',9,56,110,62)
-    txt(g,'EW28',64,87,35,'#fff',99)
-    txt(g,'Pioneer',243,86,40,'#fff',213)
-    rect(g,'#fac939',372,56,129,62);txt(g,'EXIT '+exit,437,88,33,'#211f1c',118)
-   }else txt(g,db.stops[id][2],256,84,45,'#ffffff',465)
-  },2)
-  return [id,sign]
- }))
  art.bus=label('SINGAPORE   •   BUS STOP','#1e413b','#f3fff0',8,'',2)
  art.stop=label('BUS','#236862','#ffffff',1,'SG',2)
  art.info=surface(128,128,g=>{
@@ -163,12 +160,15 @@ export function createWorld(){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128
   const tex=surface(512,128,()=>{},2,1)
   const panel=(w,h)=>model(()=>wall(0,0,0,w,h,0,WHITE,tex))
-  signs.push({canvas,tex,mesh:panel(3.14,.53),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),last:''})
+  signs.push({canvas,tex,mesh:panel(3.14,.53),tunnel:panel(6.35,.665),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),last:''})
  }
- water=model(()=>plane(0,-.48,0,6800,6800,WHITE,art.sea,97,97))
+ prepareTunnels(art.sea)
  for(const [lon,lat,rad,fn]of [[103.8604,1.2856,915,marina],[103.9897,1.36,420,changi],[103.7732,1.30418,410,nus],[103.683,1.345,577,ntu],[103.8177,1.258,1660,sentosa]]){
   const [x,z]=xy(lon,lat)
-  const mesh=model(fn,batch=>trimScenery(batch,db.roads,edgeIndex({x,z},Math.ceil((rad+106)/cellSize))))
+  const mesh=model(fn,batch=>{
+   trimScenery(batch,db.roads,edgeIndex({x,z},Math.ceil((rad+106)/cellSize)))
+   if(hillsNear(x,z,rad))terrainMesh(batch)
+  })
   icons.push({x,z,rad,mesh})
  }
  streamMeshes()
@@ -183,6 +183,7 @@ function tri(a,t,y,color,tex=0,uv=11){
  }
 }
 function tree(x,z,h,index){
+ if(academicPath(x,z))return
  const palm=index%7===0,tex=palm?palms[index%2]:trees[index%4]
  const trunk=palm?h*.756:h*.31
  pole(x,trunk*.5-.06,z,palm?.154:.238,trunk+.18,palm?0x836749:0x584c3d,5,.64)
@@ -331,17 +332,73 @@ function arcade(b,cut,near,tex,roof){
   }
  }
 }
+// The shared ground plan stops at the podium. Each setback above it has
+// its own wall loops (including light wells), roof and material.
+function steppedRoof(b,near,cut,seed){
+ for(const {bottom,top,a,ends,tri:indices,colour,material} of b.tiers){
+  const base=max(bottom,cut?.ceiling??0)
+  if(top<=base)continue
+  const glass=material===1||!material&&(b[0]===2||top>80)
+  const tex=facades[glass?seed%5:5+seed%7]
+  const rise=top-base,tint=colour||WHITE
+  tri(a,indices,top,glass?0x81919d:0xb4b2a6)
+  let first=0
+  for(const end of ends){
+   for(let j=first,k=2*end-2;j<2*end;k=j,j+=2){
+    const dx=a[j]-a[k],dz=a[j+1]-a[k+1],len=hypot(dx,dz)
+    if(len<.05)continue
+    const x=(a[k]+a[j])*.5,z=(a[k+1]+a[j+1])*.5,angle=Math.atan2(dz,dx)
+    const shade=.88+.14*dx/len-.09*dz/len
+    wall(x,(top+base)*.5,z,len,rise,angle,tint,tex,shade,max(.18,len/(glass?15:12)),max(.18,rise/(glass?37:25)))
+    if(!near||len<3.5||rise<1.8)continue
+    // A thin fascia makes the roof edge legible against the next storey.
+    wall(x,top+.105,z,len,.21,angle,glass?0x52626b:0xc0bfb8,0,shade)
+    if(len<7||rise<10)continue
+    const bays=Math.min(14,Math.ceil(len/(glass?4.2:6.6)))
+    const materialColour=material===3?0x855849:glass?0x92abb6:0xbebfb6
+    for(let i=1;i<bays;i++){
+     const u=i/bays-.5
+     local(x+u*dx,base,z+u*dz,angle,()=>box(0,rise*.5,0,.17,rise,.27,materialColour))
+    }
+   }
+   first=2*end
+  }
+ }
+}
 function buildings(o,near){
  for(let b of o.b){
+  // Open roofs are drawn with the other street furniture, after the
+  // main buildings, so the same road and headroom clipping applies.
+  if(b.canopy)continue
+  if(hillsNear(b[5],b[6],80))levelPlot(b[5],b[6],()=>{
+   building(b,near)
+   if(!b[7]&&faculty(b))academicFrontage(b,near)
+   if(!b[7])southFront(b,near)
+  })
+  else building(b,near)
+ }
+}
+function building(b,near){
   const [kind,ht,lo,a,t,x,z,hide]=b
-  if(hide)continue
+  if(hide)return
+  if(residence(b,near,tri))return
   const cut=floorOf(b),y=ht*.1,base=cut?cut.ceiling:lo*.1,seed=abs(round(x*.22+z*.29)),glass=kind===2||y>86
-  if(!near&&ht<89)continue
+  if(!near&&(b.peak??ht)<89)return
+  if(b.terminalRoof){
+   tri(a,t,y,0x748c83)
+   tri(a,t,base,0xd3d7ce)
+   for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
+    const dx=a[i]-a[j],dz=a[i+1]-a[j+1]
+    wall(a[j]+dx*.5,(y+base)*.5,a[j+1]+dz*.5,hypot(dx,dz),y-base,Math.atan2(dz,dx),0x1f7568)
+   }
+   return
+  }
   const idx=glass?seed%5:5+seed%7,tex=facades[idx]
   const roof=glass?0x859da3:kind===3?0x929caa:kind===0&&seed%4===0?0xb57254:0xb7b9b5
+  if(b.tiers)steppedRoof(b,near,cut,seed)
   if(cut){
    arcade(b,cut,near,tex,roof)
-   if(base>=y)continue
+   if(base>=y)return
   }
   tri(a,t,y,roof)
   for(let i=0,j=a.length-2;i<a.length;j=i,i+=2){
@@ -350,16 +407,11 @@ function buildings(o,near){
    const h=(base+y)*.5,w=glass?15:12,shade=.83+.14*l/len-.08*d/len
    wall(u+l*.5,h-.04,v+d*.5,len,y-base+.08,Math.atan2(d,l),WHITE,tex,shade,max(.2,len/w),max(.21,(y-base)/(glass?38:26)))
    if(!near)continue
-   if(!base&&len>2){
-    const k=min(y*.18,9)
-    face([u,.001,v],[u+l,.001,v+d],[u+l+k,.001,v+d+k*.46],[u+k,.001,v+k*.46],0x738368)
-   }
   }
-  if(y>=24&&a.length>=8&&inside(a,x,z)){
+  if(!b.tiers&&y>=24&&a.length>=8&&inside(a,x,z)){
    box(x,y+.73,z,5,1.53,4.39,0xa9aba5)
    if(near)for(let j=-1;j<2;j++)box(x+3.3*j,y+.29,z+3.29,2.35,.63,1.69,0x95a2a0)
   }
- }
 }
 function roadItems(o,labels,overlaps){
  for(const [x,z]of o.s){
@@ -369,21 +421,39 @@ function roadItems(o,labels,overlaps){
   for(const side of a.w[3]&1?[1]:[1,-1]){
    for(let d=r;d<=r+6;d+=.5){
     const X=a.x+side*a.v*d,Z=a.z-side*a.u*d
-    if(overlaps(a.s[0],X,a.elev,Z,.3)||inBlock(X,Z,a.elev))continue
+    if(overlaps(a.s[0],X,a.elev,Z,.3)||inBlock(X,Z,a.elev)||a.elev<4.8&&coachPath(X,Z,1.74))continue
     o.lights.push([X,Z,side===1?a.h:a.h+PI,x,z,a.elev]);break
    }
   }
 
  }
  for(const [x,z,n,st,id]of o.t){
+  if(terminal(id))continue
   if(kerb(id)){shelter(kerb(id));continue}
-  if(universityStop(id)||id==='14519'||id==='22009')continue
+  if(universityStop(id)||id==='14519'||id==='22009'||id==='44989')continue
   let a=nearRoad(x,z,1,true)
   if(!a||a.d>27)continue
-  const curb=jwCurb(id)
-  const sign=curb||((x-a.x)*a.v-(z-a.z)*a.u)>0?1:-1,r=sign*(a.w[1]*.05+1.74)
-  const u=a.x+a.v*r,v=a.z-a.u*r,h=a.h+(sign>0?-1:1)*PI/2
-  if(inBlock(u,v)||!curb&&[-4.7,-2,0,2,4.7].some(t=>overlaps(a.s[0],u+a.u*t,0,v+a.v*t,1.51)))continue
+  const canopy=db.roofStops.get(id)
+  if(canopy){
+   const [X,Z,len,h]=canopy.sides.reduce((a,b)=>b[2]>a[2]?b:a)
+   const angle=(a.z-canopy.z)*C(h)-(a.x-canopy.x)*S(h)>0?h:h+PI
+   const depth=Math.abs((Z-canopy.z)*C(h)-(X-canopy.x)*S(h))
+   local(canopy.x,0,canopy.z,angle,()=>{
+    box(0,canopy.eave-.27,depth,Math.min(5.4,len),.57,.107,0x405963)
+   })
+   labels.push({x:canopy.x-S(angle)*(depth+.08),z:canopy.z+C(angle)*(depth+.08),y:canopy.eave-.27,h:angle,name:id+'  '+n,bus:true})
+   continue
+  }
+  const sign=((x-a.x)*a.v-(z-a.z)*a.u)>0?1:-1,r=sign*(a.w[1]*.05+1.74)
+  let u=a.x+a.v*r,v=a.z-a.u*r
+  const h=a.h+(sign>0?-1:1)*PI/2
+  if(a.elev<.1){
+   for(let step=0;step<6;step++){
+    if(![-4.7,-2,0,2,4.7].some(t=>coachPath(u+a.u*t,v+a.v*t,1.48)))break
+    u+=a.v*sign*.36;v-=a.u*sign*.36
+   }
+  }
+  if(inBlock(u,v)||[-4.7,-2,0,2,4.7].some(t=>overlaps(a.s[0],u+a.u*t,0,v+a.v*t,1.51)))continue
   o.stops.push([u,v,h])
   const services=[...db.stopServices.get(id)||[]].sort((a,b)=>parseInt(a)-parseInt(b))
   if(services.length)labels.push({x:u+C(h)*4.24-S(h)*.8,z:v+S(h)*4.24+C(h)*.8,y:1.915,h,name:id,info:true,services})
@@ -392,18 +462,6 @@ function roadItems(o,labels,overlaps){
    for(let j=-10;j<10;j+=2)plane(side,.079,j,.122,1.27,0xf6c438)
    for(const d of [-1,1])plane(side+sign*1.31,.08,d*10,2.73,.13,0xf6c438)
   })
-  if(curb){
-   local(u,0,v,h,()=>{
-    const t=art.jw.get(id)
-    box(0,2.63,1.38,5.48,.91,.14,0x263943)
-    wall(0,2.63,1.46,5.42,.88,0,WHITE,t)
-    box(5.82,1.73,-.13,.1,3.34,.1,silver)
-    wall(5.82,3.34,-.13,3.21,.82,-PI/2,WHITE,t)
-    wall(5.82,3.34,-.13,3.21,.82,PI/2,WHITE,t)
-    plane(0,.066,1,9.9,.28,0xffc243)
-   })
-   continue
-  }
   labels.push({x:u-S(h)*1.36,z:v+C(h)*1.36,y:2.58,h,name:id+'  '+n,bus:true})
  }
 
@@ -419,26 +477,60 @@ function build(o,lod){
  const overlaps=edgeIndex(o)
  const mesh=model(()=>{
   ground(o,near)
-  for(const s of o.r)if(s[6]>=0&&s[7]>=0)roadStrip(s,near,o.labels,tree,overlaps)
+  openPortals()
+  const linings=[]
+  for(const s of o.r){
+   const below=min(s[6],s[7])<0
+   if(below&&!db.roads[s[0]].tunnel)continue
+   roadStrip(s,near,o.labels,tree,overlaps)
+   if(below)linings.push(s)
+  }
+  if(linings.length){
+   const before=meshOffsets()
+   for(const s of linings)tunnelStrip(s,near,overlaps)
+   trimTunnels(before,overlaps)
+  }
   buildings(o,near)
   start=meshOffsets()
   infrastructure(o,near,tree,overlaps)
-  for(const b of o.b)if(!b[7]){
+  for(const b of o.b)if(!b[7]&&!isHall(b)&&!faculty(b)){
+   if(b.canopy){
+    if(near)levelPlot(b[5],b[6],()=>canopyMesh(b,tri))
+    continue
+   }
    if(b.passage)interchange(b,near,floorOf(b))
-   if(!near||b.floor&&b.floor.ceiling>=b[1]*.1)continue
+   if(!near||b.terminalRoof||b.floor&&b.floor.ceiling>=b[1]*.1)continue
    if(b.sg?.name==='Fu Lu Shou Complex')fuLuShou(tree)
+   else if(hillsNear(b[5],b[6],80))levelPlot(b[5],b[6],()=>streetFacade(b))
    else streetFacade(b)
   }
   coreTile(o,near);universityTile(o,near);drawArc(o,near,tree);metroTile(o,near)
+  if(near){hallTile(o,tree);facultyTile(o);terminalTile(o)}
   if(near){roadItems(o,o.labels,overlaps);exitTile(o,overlaps)}
- },batch=>trimScenery(batch,db.roads,overlaps,start))
+ },batch=>{
+  trimScenery(batch,db.roads,overlaps,start)
+  if(hillsNear(o.x,o.z,max(o.radius||0,cellSize)))terrainMesh(batch)
+ })
  cached={mesh,lod,tick};packed.set(o,cached);serial++
  return cached
 }
 export function info(){return {loaded:packed.size,generated:serial}}
+// Use the same baked geometry and instance transforms as drawWorld. The
+// offline mesh collector can inspect the street without a camera frustum,
+// a 22-label budget or occlusion by a nearer tile.
+export function visitStreetMeshes(districts,visit){
+ for(const icon of icons)visit(icon.mesh,'landmark')
+ for(const o of districts){
+  visit(build(o,2).mesh,'street')
+  for(const [x,z,h] of o.stops)visit(busStop,'stop',x,groundAt(x,z),z,h)
+  for(const [x,z,h,,,y] of o.lights)visit(signals[0],'signal',x,y+groundAt(x,z),z,h)
+  for(const s of o.labels)visit(signs[0][signKind(s)],'sign',s.x,s.y+groundAt(s.x,s.z),s.z,s.h)
+ }
+}
+const signKind=s=>s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
 function signAt(s,i,x,z){
- const slot=signs[i],kind=s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
- const key=[kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side].join('|')
+ const slot=signs[i],kind=signKind(s)
+ const key=[kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side,s.fork].join('|')
  if(slot.last!==key){
   const g=slot.canvas.getContext('2d')
   g.save()
@@ -452,6 +544,17 @@ function signAt(s,i,x,z){
     const u=10+(j%3)*165,y=30+Math.floor(j/3)*12
     rect(g,'#305953',u,y,160,11)
     txt(g,s.services[j],u+80,y+5.8,11,'white',149)
+   }
+  }else if(s.fork){
+   g.save();g.translate(65,16);g.scale(.86,1);badge(g,s.ref,0,0);g.restore()
+   txt(g,s.name,340,33,37,'#fff',294,700)
+   txt(g,s.sub,228,92,36,'#fff',420,700)
+   rect(g,'#80bfab',14,61,484,2)
+   for(const d of [-1,1]){
+    g.save();g.translate(d<0?34:476,d<0?33:92);g.scale(d,1)
+    g.strokeStyle='#fff';g.lineWidth=6;g.beginPath()
+    g.moveTo(-20,0);g.lineTo(17,0);g.moveTo(1,-17);g.lineTo(18,0);g.lineTo(1,17);g.stroke()
+    g.restore()
    }
   }else if(s.board){
    if(s.ref){
@@ -468,14 +571,14 @@ function signAt(s,i,x,z){
  }
  const back=(z-s.z)*C(s.h)<(x-s.x)*S(s.h)
  if(back&&(s.advance||s.board||s.bus||s.info||s.exit))return
- draw(slot[kind],s.x,s.y,s.z,s.h+(back?PI:0))
+ draw(slot[kind],s.x,s.y+groundAt(s.x,s.z),s.z,s.h+(back?PI:0))
 }
 export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  if(!mirror)visibleLights.length=0
  if(drawWoodlands(cam,centre)||drawHub(cam,centre))return
  const [x,y,z,h]=cam,rx=S(h),rz=-C(h)
  const extent=mirror?350:software?(y>85?1380:1030):y>85?2010:1550
- draw(water,x-x%97,0,z-z%97)
+ drawSea(x,z)
  const layers=[],texts=[]
  const half=Math.atan(Math.tan(cam[6]/2)*ratio)
  for(const icon of icons){
@@ -497,7 +600,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
   const a=mirror?old:build(o,lod)
   draw(a.mesh)
   if(a.lod===2){
-   for(const [u,v,r]of o.stops)draw(busStop,u,0,v,r)
+   for(const [u,v,r]of o.stops)draw(busStop,u,groundAt(u,v),v,r)
    if(!mirror)visibleLights.push(...o.lights)
    if(!mirror)for(const q of o.labels){
     const distance=hypot(x-q.x,z-q.z)
@@ -514,7 +617,7 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  }
 }
 export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,time,obstacles)){
- for(const [u,v,r,x,z,y]of visibleLights)if(hypot(c.x-u,c.z-v)<240)draw(signals[signalPhase(x,z,r,time)],u,y,v,r)
+ for(const [u,v,r,x,z,y]of visibleLights)if(hypot(c.x-u,c.z-v)<240)draw(signals[signalPhase(x,z,r,time)],u,y+groundAt(u,v),v,r)
  for(const p of cars){
   const d=hypot(c.x-p.x,c.z-p.z)
   // Centre distance cannot tell adjacent lanes from an overlap. Depth

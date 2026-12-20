@@ -18,7 +18,7 @@ const {saveSingapore,readSingapore}=await import('./dist/sg-journey.js')
 const {prepareSGFleet,sgEye}=await import('./dist/sg-fleet.js')
 const {setCollector}=await import('./dist/render.js')
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'))
+const db=indexData(...['roads','blocks','land','transit','places'].map(load),masks,load('streets'),load('volumes'))
 db.links=load('links')
 
 // A crossroads through a low building must leave four solid corners.
@@ -61,7 +61,7 @@ assert(below&&above)
 let strips=0,points=0,raised=0
 for(const tile of tiles.values())for(const [id,x,z,u,v,len,lo,hi]of tile.r){
  const w=db.roads[id]
- if(w[0]>6||Math.min(lo,hi)<0)continue
+ if(w[0]>6||Math.min(lo,hi)<0&&!w.tunnel)continue
  strips++
  if(hi>0||lo>0)raised++
  const n=Math.ceil(len/3)
@@ -130,11 +130,14 @@ for(const [no,dir,at,way,deck]of [
  ['7',1,1456,15866,4.39], // Outer lane, Clementi Road
  ['193',0,14600,14235,0], // Tuas Crescent
  ['67',0,4990,5686,0], // Hillview
- ['10',1,8780,2809,0], // Keppel Road
+ // The new Kent Ridge exit shortens the first leg by 8.665 m.
+ // Keep the original Keppel Road probe at x=1436.11, z=8550.79.
+ ['10',1,8771.335,2809,0],
  ['30',1,22700,14393,5.5], // MCE ramp
  ['13',0,6110,54589,0],['28',1,2840,36717,5.5]
 ]){
  const c=busPose(busTrip(route(no,dir)),at)
+ if(no==='10')assert(Math.hypot(c.x-1436.11,c.z-8550.79)<.05)
  const s=nearRoad(c.x,c.z,1,false,deck)
  assert.equal(s.w[8],way,no)
  assert(s.d<s.w[1]*.05&&Math.abs(c.elev-.072-deck)<.13,no)
@@ -174,6 +177,31 @@ for(const wait of [0,3]){
  assert(distTo(restored.car,car)<.2)
 }
 
+// A basement departure must travel on T1 Basement Drive and follow its
+// exit before approaching T2. Never cut across the building to departures.
+let changi=0
+for(const l of db.lines){
+ const i=l[3].indexOf('95029')
+ if(i<0)continue
+ const t=busTrip(l),start=t.list[i].d
+ assert.equal(t.list[i+1].id,'95129')
+ for(let d=100;d<220;d+=2){
+  const p=busPose(t,start+d),q=nearRoad(p.x,p.z)
+  assert.equal(q.w[8],11386,l[0]+' T1 driveway')
+  assert(Math.abs(p.elev-q.elev-.072)<.12&&q.d<1.96)
+ }
+ const old=busTrip(l,{...db.links}),at=old.list[i+1].d
+ const car={...busPose(old,at),spec:'bus'}
+ const b={no:l[0],dir:l[1],auto:true,wait:4,at,index:i+1,rev:27,stopId:'95129'}
+ const migrated=readSingapore({read:()=>JSON.stringify({car,b})})
+ assert.equal(migrated.bus.at,t.list[i+1].d)
+ assert.equal(migrated.bus.index,i+1)
+ assert(distTo(migrated.car,car)<.05)
+ changi++
+}
+assert.equal(changi,12)
+const cte=busPose(busTrip(route('650',0)),19204)
+assert(Math.abs(cte.elev-.072-6.12)<.04)
 const trip=busTrip(route('179',0))
 const bus={...busPose(trip,0),spec:'bus'}
 for(let i=0;i<120;i++){
@@ -185,10 +213,18 @@ for(let i=0;i<120;i++){
   assert(Math.hypot(camera[0]-c.x,camera[2]-c.z)>6.25,'Camera inside following coach')
  }
 }
-let steps=0,flyovers=0
-for(const place of marks.filter(p=>!p.slug?.startsWith('bl'))){
- const p=parking(place.x,place.z)
- if(!p)continue
+// Exercise the same population at the portal, a branch inside the KPE,
+// in the full-depth bore and at the return to the surface.
+const positions=marks.filter(p=>!p.slug?.startsWith('bl')).map(({x,z})=>parking(x,z)).filter(Boolean)
+for(const [id,at] of [[58508,128],[93122,100],[2409,12],[8351,55]]){
+ const w=db.roads[id]
+ const s=w.deck.find(s=>s[8]+s[5]>=at)
+ const [,x,z,u,v,len,lo,hi,start]=s
+ positions.push({x:x+u*(at-start),z:z+v*(at-start),h:Math.atan2(u,-v),
+  elev:lo+(hi-lo)*(at-start)/len+.073,spec:'e200',v:0})
+}
+let steps=0,flyovers=0,underground=0
+for(const p of positions){
  prepareFlow()
  let previous=new Map()
  for(let i=0;i<600;i++){
@@ -200,6 +236,7 @@ for(const place of marks.filter(p=>!p.slug?.startsWith('bl'))){
     assert(distTo(c,prev)<6,'Traffic position jump')
     assert(Math.abs(c.elev-prev.elev)<.6,'Traffic elevation jump on '+c.w[8])
     if(c.elev>.13)flyovers++
+    if(c.elev< -2)underground++
    }
    previous.delete(c.id)
    current.set(c.id,{x:c.x,z:c.z,elev:c.elev})
@@ -208,5 +245,5 @@ for(const place of marks.filter(p=>!p.slug?.startsWith('bl'))){
   previous=current
  }
 }
-assert(steps>500000&&flyovers>20000)
-console.log('Singapore vehicle continuity',{steps,flyovers,velocities})
+console.log('Singapore vehicle continuity',{steps,flyovers,underground,velocities})
+assert(steps>500000&&flyovers>20000&&underground>1000)

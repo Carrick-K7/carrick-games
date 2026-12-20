@@ -1,0 +1,360 @@
+.scJournal {
+  color: #173e44;
+  line-height: 1.48;
+  font-size: 15px;
+}
+.scJournal small {
+  display: block;
+  font-size: 13px;
+}
+.scJournal i {
+  font-style: normal;
+}
+.scJournal button {
+  font: inherit;
+  color: inherit;
+}
+.scJournal button:focus-visible,
+.scInline button:focus-visible {
+  outline: 2px solid #d29839;
+  outline-offset: 2px;
+}
+.scMeta,
+.scIdentity,
+.scLabels,
+.scGrid h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scGrid h3 {
+  font-size: 17px;
+  margin: 0 0 0.9em;
+  justify-content: space-between;
+}
+.scMeta {
+  margin: 0 0 14px;
+  flex-wrap: wrap;
+  color: #4b6c70;
+}
+.scMeta b {
+  font-size: 18px;
+  color: #143c42;
+}
+.scMeta span {
+  margin-left: auto;
+  font-size: 14px;
+}
+.scGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.scGrid article {
+  min-width: 0;
+  padding: clamp(16px, 1.4vw, 22px);
+  border-radius: 18px;
+  background: white;
+  border: 1px solid #dbe8e2;
+}
+.scGrid .scPortrait {
+  background:
+    radial-gradient(
+      circle at 102% 100%,
+      #f7d27a22 0 19%,
+      transparent 19.3% 24%,
+      #f7d27a14 24.3% 38%,
+      transparent 38.5%
+    ),
+    linear-gradient(140deg, #153f48, #236b63);
+  color: white;
+}
+.scIdentity strong {
+  font-size: 23px;
+  letter-spacing: 0.06em;
+}
+.scPortrait .scIdentity small,
+.scGrid .scPortrait p {
+  color: #d9efec;
+  margin-bottom: 0;
+}
+.scIdentity i {
+  background: #fce2a6;
+  color: #173e44;
+  font: 600 24px/50px serif;
+  flex: 0 0 50px;
+  border-radius: 50%;
+  text-align: center;
+}
+.scLabels {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.scTag {
+  display: inline-block;
+  border-radius: 8px;
+  background: #def3e8;
+  color: #16685f;
+  padding: 4px 9px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.scPortrait .scTag {
+  color: #e0f8f5;
+  background: #ffffff1f;
+}
+.scPortrait > button {
+  display: inline-flex;
+  margin-top: 14px;
+  padding: 9px 15px;
+  border-radius: 12px;
+  background: #ffdfa0;
+  color: #173f43;
+  font-size: 15px;
+  font-weight: 650;
+}
+.scPortrait > button:hover {
+  background: #fff4d7;
+}
+.scDate {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(18px, 2vw, 28px);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.scDate span {
+  color: #bbb39a;
+}
+.scWhen p,
+.scBook p {
+  font-size: 14px;
+}
+.scStop button,
+.scMate button,
+.scNotes button {
+  color: #13736b;
+  font-weight: 600;
+  margin-top: 10px;
+  text-align: left;
+  line-height: 1.46;
+}
+.scMate button:hover,
+.scStop button:hover,
+.scNotes button:hover {
+  text-decoration: underline;
+}
+.scMate {
+  color: #4a6667;
+  font-size: 14px;
+}
+.scPeople,
+.scDiscover {
+  display: grid;
+  gap: 7px;
+}
+.scPeople button,
+.scDiscover button,
+.scNotes > div,
+.scInline button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+}
+.scPeople button,
+.scDiscover button {
+  padding: 10px;
+  background: #f5f8f5;
+  border-radius: 11px;
+}
+.scPeople button:hover,
+.scDiscover button:hover {
+  background: #fff2d6;
+}
+.scPeople button > span,
+.scDiscover button > i,
+.scNotes button,
+.scNotes span {
+  margin-left: auto;
+  color: #557477;
+}
+.scPeople i,
+.scDiscover i,
+.scNotes span {
+  font-size: 13px;
+}
+.scPeople i {
+  color: #197369;
+  background: #dcf0e9;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.scBook {
+  grid-column: span 2;
+}
+.scWeek {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.scWeek span {
+  text-align: center;
+  padding: 8px 2px;
+  background: #f4f7f4;
+  border-radius: 11px;
+  font-size: 14px;
+}
+.scWeek i {
+  display: block;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #517471;
+}
+.scWeek .scToday {
+  background: #fce6b5;
+  color: #533d21;
+}
+.scWeek .scToday i {
+  color: inherit;
+  font-weight: 650;
+}
+.scNotes {
+  margin-top: 12px;
+}
+.scNotes > div {
+  border-bottom: 1px solid #e8efeb;
+  padding: 11px 0;
+  line-height: 1.55;
+}
+.scNotes > div:last-child {
+  border-bottom: 0;
+}
+.scNotes b {
+  font-weight: 500;
+}
+.scNotes time,
+.scDiscover time {
+  color: #466966;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.scNotes button {
+  margin-top: 0;
+  color: #13736b;
+}
+.scInline button {
+  width: 100%;
+  color: #1e5256;
+  background: #def1ee;
+  border-radius: 11px;
+  padding: 9px 11px;
+}
+.scInline span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .scGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scBook {
+    grid-column: span 1;
+  }
+  .scWeek {
+    gap: 3px;
+  }
+  .scGrid > article:last-child {
+    grid-column: span 2;
+  }
+  .scDiscover {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 710px) {
+  .scGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .scDiscover {
+    grid-template-columns: 1fr;
+  }
+  .scMeta span {
+    margin-left: 0;
+    width: 100%;
+  }
+  .scNotes time {
+    white-space: normal;
+  }
+  .scWeek span {
+    font-size: 13px;
+  }
+}
+.scPortrait > button + button {
+  margin-left: 5px;
+  background: #e0f8f5;
+}
+.cutPet {
+  margin: 0 auto 8px;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+}
+.cutPet > div {
+  padding: 0 8px;
+  text-align: left;
+  min-width: 106px;
+}
+.cutPet b {
+  font-size: 15px;
+}
+.cutPet small {
+  display: block;
+  color: #4c706b;
+  font-size: 12px;
+}
+#cutPanel .cutPet button {
+  background: #def3e8;
+  color: #14534b;
+}
+#cutPanel .cutPet button:hover {
+  background: #ffdfa0;
+}
+@media (max-width: 450px) {
+  #cutPanel .cutPet button {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .cutPet > div {
+    padding: 0 4px;
+    min-width: 90px;
+  }
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  .cutPet {
+    position: absolute;
+    right: calc(50% - 50vw + 10px);
+    bottom: 100%;
+    flex-direction: column;
+  }
+  #cutPanel .cutPet button {
+    height: 33px;
+  }
+  .cutPet > div {
+    min-width: 82px;
+    text-align: center;
+  }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .cutPet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .cutPet > div {
+    grid-column: span 2;
+  }
+}

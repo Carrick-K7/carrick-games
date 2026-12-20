@@ -1,6 +1,6 @@
 {
   "name": "@carrick/game-reality",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "private": true,
   "type": "module",
   "devDependencies": {
@@ -13,7 +13,7 @@
     "verify:geometry": "node verify-alignment.mjs",
     "engine": "asc engine.ts -o dist/render.wasm --optimize --noAssert --runtime stub --initialMemory 512",
     "test": "node tests/run.mjs",
-    "verify:sg": "node check-baseline.mjs && node check-resume.mjs && node check-kerbs.mjs && node check-east.mjs && node check-wheel.mjs && node check-arc.mjs && node check-loop.mjs && node check-boon.mjs \"\" dist/validation/record.json && node check-sg.mjs && node check-dispatch.mjs --network && node check-singapore.mjs && node check-sg-driving.mjs && node check-woodlands.mjs",
+    "verify:sg": "node check-baseline.mjs && node check-resume.mjs && node check-areas.mjs && node check-coverage.mjs && node check-heights.mjs && node check-spans.mjs && node check-decks.mjs && node check-junctions.mjs && node check-pavement.mjs && node check-kerbs.mjs && node check-diversions.mjs && node check-gali.mjs && node check-pioneer.mjs && node check-campus.mjs && node check-canopies.mjs && node check-relief.mjs && node check-grade-stops.mjs && node check-tunnels.mjs && node check-tunnel-views.mjs && node check-east.mjs && node check-wheel.mjs && node check-arc.mjs && node check-loop.mjs && node check-179.mjs && node check-boon.mjs \"\" dist/validation/record.json && node check-sg.mjs && node check-dispatch.mjs --network && node check-singapore.mjs && node check-sg-driving.mjs && node check-woodlands.mjs",
     "verify:release": "npm run verify:sg && node check-journey.mjs && node check-parking.mjs && node verify-milestones.mjs --check"
   }
 }

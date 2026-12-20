@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { W, H, BAULK, DR, POCKETS, SPOTS, type Vec } from './engine';
+import { TABLE, W, H, BAULK, DR, POCKETS, SPOTS, type Vec } from './engine';
 import { clothCanvas, woodCanvas, cueCanvas, venueCanvas } from './materials';
 import { buildArena, loungeBay, loungeDetails } from './venues';
 import { TABLE_ASSET } from './table-asset';
@@ -130,11 +130,11 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
   wood.userData.rounded = 0.007;
   const ebony = mat(0x20181a, 0.4),
     trim = mat(0x8c7a50, 0.4, 0.65);
-  const slabG = new T.ExtrudeGeometry(s, { depth: 0.078, bevelEnabled: false, steps: 1, curveSegments: 72 });
+  const slabG = new T.ExtrudeGeometry(s, { depth: TABLE.slateDepth, bevelEnabled: false, steps: 1, curveSegments: 72 });
   slabG.rotateX(-Math.PI / 2);
   const slab = new T.Mesh(slabG, ebony);
   slab.name = 'table-slate';
-  slab.position.y = -0.08;
+  slab.position.y = -TABLE.slateDepth - TABLE.clothDepth;
   slab.castShadow = true;
   slab.receiveShadow = true;
   root.add(slab);
@@ -186,15 +186,18 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
   }
   POCKETS.forEach((p, index) => {
     // The liner starts at the slate, flush with its cutout, and stays below the cloth.
-    const well = new T.Mesh(new T.CylinderGeometry(p.well, p.well * 0.86, 0.12, 72, 1, true), liner);
-    well.position.set(p.x - W / 2, -0.06, p.y - H / 2);
+    const well = new T.Mesh(
+      new T.CylinderGeometry(p.well, p.well * p.profile.linerRatio, p.profile.linerDepth, 96, 1, true),
+      liner,
+    );
+    well.position.set(p.x - W / 2, -p.profile.linerDepth / 2, p.y - H / 2);
     well.name = 'pocket-liner-' + index;
     root.add(well);
     const dark = new T.Mesh(new T.CircleGeometry(p.well * 0.9, 72), new T.MeshBasicMaterial({ color: 0x030504 }));
     dark.name = 'pocket-bottom-' + index;
     dark.castShadow = true;
     dark.rotation.x = -Math.PI / 2;
-    dark.position.set(p.x - W / 2, -0.117, p.y - H / 2);
+    dark.position.set(p.x - W / 2, 0.003 - p.profile.linerDepth, p.y - H / 2);
     root.add(dark);
     const collector = new T.Group();
     collector.name = 'pocket-collector-' + index;
@@ -255,6 +258,9 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
     m.position.set(p.x - W / 2, 0.0015, p.y - H / 2);
     root.add(m);
   }
+  const footHeight = 0.011;
+  const capitalHeight = 0.181;
+  const capitalTop = -TABLE.slateDepth - TABLE.clothDepth;
   const profile = [
     new T.Vector2(0.085, 0),
     new T.Vector2(0.088, 0.024),
@@ -268,21 +274,21 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
     new T.Vector2(0.092, 0.49),
     new T.Vector2(0.093, 0.512),
     new T.Vector2(0.081, 0.526),
-    new T.Vector2(0.086, 0.557),
+    new T.Vector2(0.086, TABLE.bedHeight - footHeight + capitalTop - capitalHeight),
   ];
   for (const x of [-1.53, -0.53, 0.53, 1.53])
     for (const z of [-0.66, 0.66]) {
       const leg = new T.Mesh(new T.LatheGeometry(profile, 20), wood);
-      leg.position.set(x, -0.818, z);
+      leg.position.set(x, footHeight - TABLE.bedHeight, z);
       leg.name = 'table-leg';
-      const capital = box(root, 0.204, 0.181, 0.208, x, -0.1705, z, wood);
+      const capital = box(root, 0.204, capitalHeight, 0.208, x, capitalTop - capitalHeight / 2, z, wood);
       capital.name = 'table-capital';
       box(root, 0.205, 0.009, 0.209, x, -0.249, z, trim);
       if (z > 0) box(root, 0.142, 0.148, 1.32, x, -0.154, 0, ebony);
       leg.castShadow = true;
       root.add(leg);
-      const foot = new T.Mesh(new T.CylinderGeometry(0.086, 0.084, 0.011, 20), trim);
-      foot.position.set(x, -0.8235, z);
+      const foot = new T.Mesh(new T.CylinderGeometry(0.086, 0.084, footHeight, 20), trim);
+      foot.position.set(x, footHeight / 2 - TABLE.bedHeight, z);
       foot.name = 'table-foot';
       root.add(foot);
     }
@@ -338,8 +344,9 @@ export function buildVenues(scene: T.Scene) {
   scene.add(masters, club);
   masters.name = 'competition-venue';
   club.name = 'private-room';
+  const floorY = -TABLE.bedHeight;
   const floor = (root: T.Group, m: T.Material) => {
-    const f = box(root, 17.5, 0.02, 16.5, 0, -0.839, 0, m);
+    const f = box(root, 17.5, 0.02, 16.5, 0, floorY - 0.01, 0, m);
     f.name = 'venue-floor';
   };
   const surface = (kind: 'walnut' | 'carpet' | 'leather' | 'stone', roughness: number, repeat = 1) => {
@@ -371,8 +378,8 @@ export function buildVenues(scene: T.Scene) {
   // The fitted rug and boards share one finished floor datum.
   const planks = surface('walnut', 0.68, 8);
   for (const sign of [-1, 1]) {
-    box(club, 2.1, 0.02, 7.2, sign * 3.35, -0.839, 0, planks).name = 'venue-floor';
-    box(club, 4.6, 0.02, 2.15, 0, -0.839, sign * 2.525, planks).name = 'venue-floor';
+    box(club, 2.1, 0.02, 7.2, sign * 3.35, floorY - 0.01, 0, planks).name = 'venue-floor';
+    box(club, 4.6, 0.02, 2.15, 0, floorY - 0.01, sign * 2.525, planks).name = 'venue-floor';
   }
   // Flush plank joints keep the private room floor from reading as one flat slab.
   const joints = new T.LineBasicMaterial({ color: 0x302a22, transparent: true, opacity: 0.35 });
@@ -381,12 +388,15 @@ export function buildVenues(scene: T.Scene) {
     for (const s of [-1, 1])
       line(
         club,
-        [new T.Vector3(s * 4.4, -0.828, z), new T.Vector3(s * (Math.abs(z) < 1.45 ? 2.3 : 0), -0.828, z)],
+        [
+          new T.Vector3(s * 4.4, floorY + 0.001, z),
+          new T.Vector3(s * (Math.abs(z) < 1.45 ? 2.3 : 0), floorY + 0.001, z),
+        ],
         joints,
       );
     for (let x = -4.4 + (row % 2) * 0.9; x < 4.4; x += 1.8)
       if (Math.abs(z + 0.15) > 1.6 || Math.abs(x) > 2.3)
-        line(club, [new T.Vector3(x, -0.828, z), new T.Vector3(x, -0.828, z + 0.3)], joints);
+        line(club, [new T.Vector3(x, floorY + 0.001, z), new T.Vector3(x, floorY + 0.001, z + 0.3)], joints);
   }
   const navy = mat(0x353e3d, 0.92),
     edge = mat(0x525b57, 0.7),
@@ -469,10 +479,10 @@ export function buildVenues(scene: T.Scene) {
     rest.name = 'player-rest-area';
     rest.position.set(side * 1.65, 0, -2.95);
     masters.add(rest);
-    chair(rest, 0, -0.83, 0, side * 0.13);
+    chair(rest, 0, floorY, 0, side * 0.13);
     box(rest, 0.43, 0.035, 0.43, side * 0.62, -0.27, 0, stone);
     box(rest, 0.055, 0.53, 0.055, side * 0.62, -0.56, 0, metal);
-    box(rest, 0.32, 0.018, 0.32, side * 0.62, -0.819, 0, metal);
+    box(rest, 0.32, 0.018, 0.32, side * 0.62, floorY + 0.009, 0, metal);
     box(rest, 0.3, 0.012, 0.23, side * 0.62, -0.246, 0, walnut);
     for (const offset of [-0.09, 0.09]) {
       const bottle = new T.Mesh(new T.CylinderGeometry(0.025, 0.027, 0.17, 12), mat(0x99aaad, 0.35));
@@ -518,7 +528,7 @@ export function buildVenues(scene: T.Scene) {
   club.add(rearWall);
   box(rearWall, 8.8, 3.05, 0.12, 0, 0.69, -3.54, mat(0x686861, 0.95));
   for (let i = -19; i <= 19; i++) box(rearWall, 0.045, 2.9, 0.03, i * 0.2, 0.66, -3.465, walnut);
-  const rug = box(club, 4.6, 0.008, 2.9, 0, -0.833, 0, surface('carpet', 1, 7));
+  const rug = box(club, 4.6, 0.008, 2.9, 0, floorY - 0.004, 0, surface('carpet', 1, 7));
   rug.name = 'venue-rug';
   rug.receiveShadow = true;
   const rugEdge = new T.LineBasicMaterial({ color: 0xaaa18a, transparent: true, opacity: 0.4 });
@@ -530,7 +540,7 @@ export function buildVenues(scene: T.Scene) {
       [2.22, 1.37],
       [-2.22, 1.37],
       [-2.22, -1.37],
-    ].map(([x, z]) => new T.Vector3(x, -0.828, z)),
+    ].map(([x, z]) => new T.Vector3(x, floorY + 0.001, z)),
     rugEdge,
   );
   // Three-seat leather sofa: recessed seats, arms, piping and low brass feet.

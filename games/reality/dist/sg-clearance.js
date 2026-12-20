@@ -49,6 +49,15 @@ export function groundFloor(b,roads,nearby,inside,tileSize){
  const [,height,lo,a,,x,z]=b,{left,right,top,bottom}=b.bounds
  let ceiling=0
  const corridors=[]
+ // A public shopfront or station doorway can be recessed into the same
+ // solid. Cut the walk and its visible side walls with one envelope.
+ for(const [x,z,X,Z,width,top] of b.entrances||[]){
+  const l=hypot(X-x,Z-z)
+  const r=corridor([-1,x,z,(X-x)/l,(Z-z)/l,l,0,0,0,0,0],width*.5-.68)
+  r.ceiling=top
+  corridors.push(r)
+  ceiling=max(ceiling,top)
+ }
  const reach=max(x-left,right-x,z-top,bottom-z)
  nearby(x,z,o=>{
   for(const s of o.r){
@@ -56,7 +65,7 @@ export function groundFloor(b,roads,nearby,inside,tileSize){
    // Interchanges already have surveyed ground entrances. A flyover may
    // still cut across the concourse roof (West Coast Highway at HarbourFront).
    if(b.passage&&max(y,end)<.01)continue
-   if(w[0]>6||min(y,end)<0||min(y,end)>height*.1+.1||max(y,end)+6.48<lo*.1)continue
+   if(w[0]>6||(min(y,end)<0&&!w.tunnel)||min(y,end)>(b.peak??height)*.1+.1||max(y,end)+6.48<lo*.1)continue
    const pad=w[1]*.05+1+min(len*.48,max(abs(s[9]),abs(s[10]))*w[1]*.05)
    if(X<left-pad&&X+u*len<left-pad||X>right+pad&&X+u*len>right+pad||
       Z<top-pad&&Z+v*len<top-pad||Z>bottom+pad&&Z+v*len>bottom+pad)continue
@@ -149,14 +158,23 @@ export function lowerRoof(a,triangles,cut){
 // Decorative meshes (station columns, storefronts and custom landmarks)
 // extend beyond their footprints. Trim only the parts in the driving space.
 // Use the grade of each deck so a flyover leaves the street below intact.
-function envelope(s,roads){
+function envelope(s,roads,sweep){
  const [id,x,z,u,v,len,y,end]=s,w=roads[id][1]*.05+.14
  const a=x*u+z*v,b=z*u-x*v,slope=(end-y)/len
+ if(sweep){
+  const way=roads[id],top=sweep(way,s)
+  // Include nose and tail beyond the tangent point. The asphalt and
+  // lane paint end below 8 cm. A wall left at sill height can still
+  // protrude through the wheels of a vehicle over a second tunnel.
+  const pad=2.84,r=Math.max(1.32,w-.18)
+  return [[u,v,a-pad],[-u,-v,-a-len-pad],[-v,u,b-r],[v,-u,-b-r],
+   [-slope*u,-slope*v,y-slope*a+.084,1],[slope*u,slope*v,slope*a-y-top,-1]]
+ }
  return [[u,v,a-.14],[-u,-v,-a-len-.14],[-v,u,b-w],[v,-u,-b-w],
   [-slope*u,-slope*v,y-slope*a-.13,1],[slope*u,slope*v,slope*a-y-5.72,-1]]
 }
 export function trimScenery(batch,roads,index,offsets=null){
- const {cells,size}=index,cuts=new Map()
+ const {cells,size,portals,sweepHeight}=index,cuts=new Map()
  for(const [id,a]of batch){
   const start=offsets?.get(id)||0
   let out
@@ -165,7 +183,7 @@ export function trimScenery(batch,roads,index,offsets=null){
   for(let i=start;i<a.length;i+=24){
    const low=min(a[i+1],a[i+9],a[i+17]),high=max(a[i+1],a[i+9],a[i+17])
    let parts
-   if(high>.17&&low<22.23){
+   if(portals?index.deep||low<.6&&high>-.6:sweepHeight||high>.17&&low<22.23){
     const x=a[i],z=a[i+2],X=a[i+8],Z=a[i+10],m=a[i+16],n=a[i+18]
     const l=Math.floor(min(x,X,m)/size),r=Math.floor(max(x,X,m)/size)
     const t=Math.floor(min(z,Z,n)/size),b=Math.floor(max(z,Z,n)/size)
@@ -173,9 +191,9 @@ export function trimScenery(batch,roads,index,offsets=null){
      const list=cells.get(j+k*65536)
      if(!list)continue
      road:for(const s of list){
-      if(high<min(s[6],s[7])-.13||low>max(s[6],s[7])+5.72)continue
+      if(!portals&&(high<min(s[6],s[7])-(sweepHeight?.34:.13)||low>max(s[6],s[7])+5.72))continue
       let cut=cuts.get(s)
-      if(!cut){cut={planes:envelope(s,roads)};cuts.set(s,cut)}
+      if(!cut){cut={planes:portals?s:envelope(s,roads,sweepHeight)};cuts.set(s,cut)}
       if(cut.mesh===id&&cut.at===i)continue
       cut.mesh=id;cut.at=i
       for(const [u,v,c,h=0]of cut.planes){
@@ -183,7 +201,12 @@ export function trimScenery(batch,roads,index,offsets=null){
       }
       parts??=[[vertex(i),vertex(i+8),vertex(i+16)]]
       const keep=[]
-      for(const poly of parts)difference(poly,cut.planes,keep)
+      for(const poly of parts){
+       // A long terrain triangle can cover many portal strips. Keep
+       // disjoint fragments intact, including their original UVs.
+       if(parts.length>1&&cut.planes.some(([u,v,c,h=0])=>poly.every(p=>p[0]*u+p[1]*v+p[2]*h<c)))keep.push(poly)
+       else difference(poly,cut.planes,keep)
+      }
       parts=keep
      }
     }

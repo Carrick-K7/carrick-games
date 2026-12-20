@@ -2,6 +2,7 @@ import { type Kit, land, cream, iron, ink, paper } from './kit.ts'
 import { worksOutline, linkZ } from './places.ts'
 import { robotMark, robotPath, automaton, worksArt, worksMotion } from './worksArt.ts'
 import { duty } from './supply.ts'
+import { cycleArt } from './cycleArt.ts'
 import type { Simulation } from './simulation.ts'
 import { dist, lerp } from './math.ts'
 export function worksGround(k: Kit) {
@@ -31,6 +32,7 @@ export function worksGround(k: Kit) {
     for (const x of [8, 17, 26]) k.cyl(x, -0.79, side * 2.87, 0.91, 1.78, iron)
   }
   worksArt(k)
+  cycleArt(k)
 }
 const paths = Array.from({ length: 24 }, (_, i) => {
   const pts = robotPath(i),

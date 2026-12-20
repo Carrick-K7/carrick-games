@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.10.2'
-import {tricks} from './tricks.js?v=2.10.2'
-import {knifeTime} from './loadout.js?v=2.10.2'
-import {footstepAudibility} from './footsteps.js?v=2.10.2'
-import {media} from './resources.js?v=2.10.2'
-import {overhang} from './elevation.js?v=2.10.2'
-import {Score,scoreScene} from './score.js?v=2.10.2'
-import {roomAt,deckAt,halls} from './layout.js?v=2.10.2'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.10.2'
-import {loadPlan} from './handling.js?v=2.10.2'
-import {cues} from './cues.js?v=2.10.2'
-import {fieldCues} from './field-cues.js?v=2.10.2'
+import {inspectDuration} from './inspection.js?v=2.10.5'
+import {tricks} from './tricks.js?v=2.10.5'
+import {knifeTime} from './loadout.js?v=2.10.5'
+import {footstepAudibility} from './footsteps.js?v=2.10.5'
+import {loadBank} from './preparation.js?v=2.10.5'
+import {overhang} from './elevation.js?v=2.10.5'
+import {Score,scoreScene} from './score.js?v=2.10.5'
+import {roomAt,deckAt,halls} from './layout.js?v=2.10.5'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.10.5'
+import {loadPlan} from './handling.js?v=2.10.5'
+import {cues} from './cues.js?v=2.10.5'
+import {fieldCues} from './field-cues.js?v=2.10.5'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -43,10 +43,7 @@ export class AudioEngine{
  get now(){return this.ctx?.currentTime||0}
  preload(){
   const file=this.compact?'field-bank.mp3':'harbor.mp3'
-  return this.bytes??=fetch(media(file),{priority:this.compact?'auto':'low',signal:AbortSignal.timeout(75000)}).then(r=>{
-   if(!r.ok)throw Error('Cannot load sound bank')
-   return r.arrayBuffer()
-  }).catch(()=>{this.bytes=null;return null})
+  return this.bytes??=loadBank(file,this.compact?'auto':'low').catch(()=>{this.bytes=null;return null})
  }
  init(context,bank){
   if(this.ctx){if(this.suspended)this.unlock=this.ctx.resume().catch(()=>{});return}

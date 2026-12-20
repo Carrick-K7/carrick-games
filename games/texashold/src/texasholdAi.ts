@@ -122,6 +122,8 @@ export interface AiDecisionContext {
   rng?: () => number;
 }
 
+export const MIN_AI_THINK_SECONDS = 2;
+
 export interface AiDecision {
   action: 'fold' | 'call' | 'raise' | 'all-in';
   raiseTo?: number;
@@ -295,8 +297,9 @@ export function chooseAiDecision(ctx: AiDecisionContext): AiDecision {
     return { action: 'raise', raiseTo: snapped };
   };
 
+  // Leave a little room below three seconds for the next animation frame.
   const baseThink = (complexity: number) =>
-    Number((0.42 + complexity * 0.32 + rng() * 0.22).toFixed(2));
+    Number((MIN_AI_THINK_SECONDS + complexity * 0.4 + rng() * 0.5).toFixed(2));
 
   if (ctx.difficulty === 'casual') {
     // A loose, straightforward opponent: less selective, seldom raises or bluffs.

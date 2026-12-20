@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {indexData,nearby,nearRoad} from './dist/sg-net.js'
 const load=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'))
+const db=indexData(...['roads','blocks','land','transit','places'].map(load),[],load('streets'),load('volumes'))
 function scan(x,z,r=1,drive=false,last=null,hub=false){
  let cost=Infinity,match
  nearby(x,z,o=>{

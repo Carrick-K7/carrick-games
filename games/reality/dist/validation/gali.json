@@ -1,0 +1,354 @@
+{
+ "departures": [
+  {
+   "no": "75",
+   "id": "44989",
+   "originalGap": 61.47,
+   "first": "44069",
+   "last": "43991",
+   "emptyMetres": 1863.24
+  },
+  {
+   "no": "184",
+   "id": "44989",
+   "originalGap": 61.47,
+   "first": "44069",
+   "last": "43991",
+   "emptyMetres": 1863.24
+  }
+ ],
+ "bays": [
+  {
+   "id": "44069",
+   "pole": 167995,
+   "osm": 410485743,
+   "distance": 9.73,
+   "calls": [
+    {
+     "line": "75",
+     "dir": 0,
+     "i": 1,
+     "before": "44989",
+     "after": "44059"
+    },
+    {
+     "line": "160",
+     "dir": 1,
+     "i": 18,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "170",
+     "dir": 1,
+     "i": 21,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "178",
+     "dir": 0,
+     "i": 25,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "184",
+     "dir": 0,
+     "i": 1,
+     "before": "44989",
+     "after": "44059"
+    },
+    {
+     "line": "960",
+     "dir": 0,
+     "i": 19,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "961",
+     "dir": 0,
+     "i": 19,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "979",
+     "dir": 0,
+     "i": 31,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "984",
+     "dir": 1,
+     "i": 0,
+     "after": "44059"
+    },
+    {
+     "line": "961M",
+     "dir": 0,
+     "i": 19,
+     "before": "45019",
+     "after": "44059"
+    },
+    {
+     "line": "984A",
+     "dir": 0,
+     "i": 0,
+     "after": "44059"
+    }
+   ]
+  },
+  {
+   "id": "43991",
+   "pole": 166354,
+   "osm": 8849737077,
+   "distance": 4.74,
+   "calls": [
+    {
+     "line": "75",
+     "dir": 1,
+     "i": 53,
+     "before": "44051"
+    },
+    {
+     "line": "160",
+     "dir": 0,
+     "i": 19,
+     "before": "44051",
+     "after": "44061"
+    },
+    {
+     "line": "170",
+     "dir": 0,
+     "i": 43,
+     "before": "44051",
+     "after": "44061"
+    },
+    {
+     "line": "178",
+     "dir": 1,
+     "i": 46,
+     "before": "44051",
+     "after": "44061"
+    },
+    {
+     "line": "184",
+     "dir": 0,
+     "i": 55,
+     "before": "44051"
+    },
+    {
+     "line": "960",
+     "dir": 1,
+     "i": 26,
+     "before": "44051",
+     "after": "44061"
+    },
+    {
+     "line": "961",
+     "dir": 1,
+     "i": 71,
+     "before": "44051",
+     "after": "44061"
+    },
+    {
+     "line": "979",
+     "dir": 0,
+     "i": 4,
+     "before": "44051",
+     "after": "44061"
+    },
+    {
+     "line": "984",
+     "dir": 0,
+     "i": 30,
+     "before": "44051"
+    },
+    {
+     "line": "961M",
+     "dir": 1,
+     "i": 75,
+     "before": "44051",
+     "after": "44061"
+    }
+   ]
+  }
+ ],
+ "drives": [
+  {
+   "label": "75/0/0/1/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 297.1,
+   "wheel": 1862.8,
+   "maxStep": 0.2,
+   "maxDev": 0.2,
+   "samples": 46570,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "44069",
+     "time": 285.1,
+     "metres": 1862.8,
+     "x": -7002.1,
+     "z": -3964.4,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "75/0/0/2/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 40.5,
+   "wheel": 192.7,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 4820,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "44069",
+     "time": 0,
+     "metres": 0,
+     "x": -7002,
+     "z": -3964.2,
+     "offset": 0
+    },
+    {
+     "id": "44059",
+     "time": 34.8,
+     "metres": 192.7,
+     "x": -6875.6,
+     "z": -3819.1,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "75/1/52/53/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 97,
+   "wheel": 260.8,
+   "maxStep": 0.2,
+   "maxDev": 0,
+   "samples": 6520,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "44051",
+     "time": 0,
+     "metres": 0,
+     "x": -6896.4,
+     "z": -3806.5,
+     "offset": 0
+    },
+    {
+     "id": "43991",
+     "time": 85,
+     "metres": 260.8,
+     "x": -7064.4,
+     "z": -4005.5,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "184/0/0/1/0/1",
+   "night": true,
+   "auto": false,
+   "seconds": 309.4,
+   "wheel": 1862.8,
+   "maxStep": 0.2,
+   "maxDev": 0.2,
+   "samples": 46570,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "44069",
+     "time": 297.5,
+     "metres": 1862.8,
+     "x": -7002.1,
+     "z": -3964.4,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "184/0/0/2/1/0",
+   "night": false,
+   "auto": true,
+   "seconds": 31.7,
+   "wheel": 192.7,
+   "maxStep": 0.3,
+   "maxDev": 0,
+   "samples": 4820,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "44069",
+     "time": 0,
+     "metres": 0,
+     "x": -7002,
+     "z": -3964.2,
+     "offset": 0
+    },
+    {
+     "id": "44059",
+     "time": 27.1,
+     "metres": 192.7,
+     "x": -6875.6,
+     "z": -3819.1,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "184/0/54/55/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 97,
+   "wheel": 260.8,
+   "maxStep": 0.2,
+   "maxDev": 0,
+   "samples": 6520,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "44051",
+     "time": 0,
+     "metres": 0,
+     "x": -6896.4,
+     "z": -3806.5,
+     "offset": 0
+    },
+    {
+     "id": "43991",
+     "time": 85,
+     "metres": 260.8,
+     "x": -7064.4,
+     "z": -4005.5,
+     "offset": 0.2
+    }
+   ]
+  }
+ ],
+ "migrations": 16,
+ "geometry": {
+  "samples": 22634,
+  "tiles": 60,
+  "triangles": 614059,
+  "checked": 1088631,
+  "contacts": []
+ }
+}

@@ -1,0 +1,189 @@
+{
+ "version": "2.7.0",
+ "browser": "147.0.7727.15",
+ "mode": "cpu",
+ "width": 1080,
+ "height": 690,
+ "runs": [
+  {
+   "city": "singapore",
+   "warm": false,
+   "ms": 4103,
+   "resources": 63,
+   "buildings": true,
+   "cached": 0,
+   "transferred": 22729647
+  },
+  {
+   "city": "singapore",
+   "warm": true,
+   "ms": 4153,
+   "resources": 62,
+   "buildings": true,
+   "cached": 62,
+   "transferred": 0
+  },
+  {
+   "city": "singapore",
+   "warm": false,
+   "ms": 4174,
+   "resources": 63,
+   "buildings": true,
+   "cached": 0,
+   "transferred": 22729647
+  },
+  {
+   "city": "singapore",
+   "warm": true,
+   "ms": 3286,
+   "resources": 62,
+   "buildings": true,
+   "cached": 62,
+   "transferred": 0
+  },
+  {
+   "city": "singapore",
+   "warm": false,
+   "ms": 3547,
+   "resources": 63,
+   "buildings": true,
+   "cached": 0,
+   "transferred": 22729647
+  },
+  {
+   "city": "singapore",
+   "warm": true,
+   "ms": 3479,
+   "resources": 62,
+   "buildings": true,
+   "cached": 62,
+   "transferred": 0
+  },
+  {
+   "city": "singapore",
+   "warm": false,
+   "ms": 3761,
+   "resources": 63,
+   "buildings": true,
+   "cached": 0,
+   "transferred": 22729647
+  },
+  {
+   "city": "singapore",
+   "warm": true,
+   "ms": 3963,
+   "resources": 62,
+   "buildings": true,
+   "cached": 62,
+   "transferred": 0
+  },
+  {
+   "city": "singapore",
+   "warm": false,
+   "ms": 3782,
+   "resources": 63,
+   "buildings": true,
+   "cached": 0,
+   "transferred": 22729647
+  },
+  {
+   "city": "singapore",
+   "warm": true,
+   "ms": 3662,
+   "resources": 62,
+   "buildings": true,
+   "cached": 62,
+   "transferred": 0
+  },
+  {
+   "city": "bantian",
+   "warm": false,
+   "ms": 7070,
+   "resources": 69,
+   "buildings": false,
+   "cached": 0,
+   "transferred": 6598891
+  },
+  {
+   "city": "bantian",
+   "warm": true,
+   "ms": 7254,
+   "resources": 69,
+   "buildings": false,
+   "cached": 69,
+   "transferred": 0
+  },
+  {
+   "city": "bantian",
+   "warm": false,
+   "ms": 7124,
+   "resources": 69,
+   "buildings": false,
+   "cached": 0,
+   "transferred": 6598891
+  },
+  {
+   "city": "bantian",
+   "warm": true,
+   "ms": 6985,
+   "resources": 69,
+   "buildings": false,
+   "cached": 69,
+   "transferred": 0
+  },
+  {
+   "city": "bantian",
+   "warm": false,
+   "ms": 7071,
+   "resources": 69,
+   "buildings": false,
+   "cached": 0,
+   "transferred": 6598891
+  },
+  {
+   "city": "bantian",
+   "warm": true,
+   "ms": 7029,
+   "resources": 69,
+   "buildings": false,
+   "cached": 69,
+   "transferred": 0
+  },
+  {
+   "city": "bantian",
+   "warm": false,
+   "ms": 6787,
+   "resources": 69,
+   "buildings": false,
+   "cached": 0,
+   "transferred": 6598891
+  },
+  {
+   "city": "bantian",
+   "warm": true,
+   "ms": 6785,
+   "resources": 69,
+   "buildings": false,
+   "cached": 69,
+   "transferred": 0
+  },
+  {
+   "city": "bantian",
+   "warm": false,
+   "ms": 6831,
+   "resources": 69,
+   "buildings": false,
+   "cached": 0,
+   "transferred": 6598891
+  },
+  {
+   "city": "bantian",
+   "warm": true,
+   "ms": 7169,
+   "resources": 69,
+   "buildings": false,
+   "cached": 69,
+   "transferred": 0
+  }
+ ]
+}

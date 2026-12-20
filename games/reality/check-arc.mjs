@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';import{gunzipSync} from 'node:zlib'
 import {indexData,busTrip,marks,inBlock,nearRoad,point,dry,inside,track,worldStop,distTo} from './dist/sg-net.js'
 const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'));db.links=raw('links')
+const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'));db.links=raw('links')
 const line=(no,d=0)=>db.lines.find(l=>l[0]==no&&l[1]===d),trip=(no,d=0)=>busTrip(line(no,d)),p=(...x)=>console.log(...x),rd=a=>Number(a.toFixed(1)),r=a=>a.map(rd)
 
 import {origin,uv,world,gates,gateX,footBlock,inConcourse,westHall} from './dist/sg-boon.js'

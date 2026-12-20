@@ -1,21 +1,22 @@
-import {outcome} from './outcome.js?v=2.10.2'
-import {readMods,customize} from './attachments.js?v=2.10.2'
-import {workbench,bindBench} from './workbench.js?v=2.10.2'
-import {modeTiles,serviceRecord} from './deck.js?v=2.10.2'
-import {transfers} from './profile.js?v=2.10.2'
-import {formats,sideName} from './matches.js?v=2.10.2'
-import {tricks} from './tricks.js?v=2.10.2'
-import {Redeploy} from './redeploy.js?v=2.10.2'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.2'
-import {coast,breakthrough} from './harbour.js?v=2.10.2'
-import {icon,embers,silhouette} from './ui.js?v=2.10.2';
-import {Pace,FrameLoop} from './pace.js?v=2.10.2'
-import {Tape,action as drive} from './tape.js?v=2.10.2'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.10.2'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.2'
-import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.2';
-import {Interface,chart} from './hud.js?v=2.10.2';
-import {AudioEngine} from './sound.js?v=2.10.2';
+import {outcome} from './outcome.js?v=2.10.5'
+import {readMods,customize} from './attachments.js?v=2.10.5'
+import {workbench,bindBench} from './workbench.js?v=2.10.5'
+import {modeTiles,serviceRecord} from './deck.js?v=2.10.5'
+import {transfers} from './profile.js?v=2.10.5'
+import {formats,sideName} from './matches.js?v=2.10.5'
+import {tricks} from './tricks.js?v=2.10.5'
+import {Redeploy} from './redeploy.js?v=2.10.5'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.10.5'
+import {coast,breakthrough} from './harbour.js?v=2.10.5'
+import {icon,embers,silhouette} from './ui.js?v=2.10.5';
+import {Pace,FrameLoop} from './pace.js?v=2.10.5'
+import {Tape,action as drive} from './tape.js?v=2.10.5'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.10.5'
+import {media} from './resources.js?v=2.10.5'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.10.5'
+import {kits,kitSlot,zones,clamp,makePort} from './world.js?v=2.10.5';
+import {Interface,chart} from './hud.js?v=2.10.5';
+import {AudioEngine} from './sound.js?v=2.10.5';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -33,6 +34,17 @@ Object.assign(cfg,loadout(cfg))
 if(!Array.isArray(stats.byMode))stats.byMode=[{played:stats.played,wins:stats.wins,downs:stats.downs}]
 for(let i=0;i<formats.length;i++)stats.byMode[i]??={played:0,wins:0,downs:0}
 const compact=compactStart(performance.now(),navigator.connection)
+// Keep the small cover visible until the full image is decoded. On slow
+// connections let the first match finish loading before spending more data.
+let cover
+function refineCover(){
+ if(cover||mode!=='home'||navigator.connection?.saveData)return
+ const img=cover=new Image()
+ img.fetchPriority='low'
+ img.src=media('carrick-fps.webp')
+ img.decode().then(()=>{$('keyart').style.backgroundImage='url("'+img.src+'")'})
+  .catch(()=>{cover=null})
+}
 const hud=new Interface($('hud'),touch),sfx=new AudioEngine(cfg,compact)
 $('loading').classList.toggle('compact',compact)
 $('formats').innerHTML=modeTiles(formats)
@@ -60,7 +72,7 @@ const redeploy=new Redeploy(id=>{
   lock();sfx.init();sfx.ambient(true);sfx.music('deploy');loop.start(view.soft)
  }
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.2')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.5')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -121,7 +133,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.10.2'),import('./sim.js?v=2.10.2'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.10.5'),import('./sim.js?v=2.10.5'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -203,7 +215,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.2')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.10.5')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -215,7 +227,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.2')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.10.5')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -327,6 +339,7 @@ function resume(){
 }
 function leave(){
  hide();redeploy.leave();loop.stop();mode='home';round=null;watching=recording=null;$('observe').hidden=true;sfx.ambient(false);unlock();field.hidden=true;lobby.hidden=false;visit('home');sync()
+ refineCover()
 }
 function finish(){
  if(mode==='end')return;
@@ -527,7 +540,7 @@ window.addEventListener('keydown',e=>{
    if(k==='KeyF')closeGallery?.inspect?.(true)
    if(k==='KeyR')closeGallery?.cancelInspect?.()
   }
-  if(k==='Enter'&&mode==='home'&&!e.target.matches('button'))play();
+  if(k==='Enter'&&mode==='home'&&!e.target.matches('button,a'))play();
   if(k==='KeyH'&&mode==='home')show('help');
   return
  }
@@ -706,9 +719,11 @@ function route(){
 $('startup').hidden=true
 lobby.removeAttribute('inert')
 route()
+window.dispatchEvent(new Event('carrick:ready'))
+if(!compact)refineCover()
 // Give the first interaction (especially streaming music) a head start.
 setTimeout(()=>{
  if(mode==='home'&&panel==='home'&&!document.hidden&&!navigator.connection?.saveData)
-  battlefield().catch(error=>console.warn('Battle preload deferred',error))
+  battlefield().then(refineCover).catch(error=>console.warn('Battle preload deferred',error))
 },650)
 window.addEventListener('hashchange',route)

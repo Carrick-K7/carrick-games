@@ -1,5 +1,6 @@
 import { parkSeat } from './parkArt.ts'
 import { machine } from './works.ts'
+import { courierPose } from './courier.ts'
 import { spots, type Experience } from './leisure.ts'
 import { isSite } from './quarters.ts'
 import { street } from './interiors.ts'
@@ -475,6 +476,16 @@ export class CameraRig {
       g.y = f.y + (f.type === 'train' ? 1.09 : person ? (umbrella ? 0.8 : 0.588) : 0.71)
       g.yaw = f.a - pi / 2 + this.offset
       g.pitch = clamp((f.type === 'train' ? 0.35 : 0.455) + this.tilt, 0.072, 1.52)
+      if (f === w.breakfast.truck) {
+        const porter = courierPose(w.breakfast)
+        if (porter) {
+          const { p, loading } = porter
+          g.x = lerp(f.x, p.x, 0.52)
+          g.z = lerp(f.z, p.z, 0.52)
+          if (loading) g.yaw -= 0.48
+          g.pitch = clamp((loading ? 0.46 : 0.61) + this.tilt, 0.072, 1.52)
+        }
+      }
       if (person && person === w.trip.owner) {
         if (w.trip.phase === 'rail') {
           g.d = 23

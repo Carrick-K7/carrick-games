@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
+import {gunzipSync} from 'node:zlib'
 import {loadImage} from '@napi-rs/canvas'
-import {compactStart,prepare,refineField} from '../dist/preparation.js?v=2.10.2'
-import {cues} from '../dist/cues.js?v=2.10.2'
-import {fieldCues} from '../dist/field-cues.js?v=2.10.2'
-import {texImage} from '../dist/geo.js?v=2.10.2'
-import {fullMask} from '../dist/attachments.js?v=2.10.2'
-import {equipment} from '../dist/loadout.js?v=2.10.2'
-import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.10.2'
+import {compactStart,prepare,refineField} from '../dist/preparation.js?v=2.10.5'
+import {cues} from '../dist/cues.js?v=2.10.5'
+import {fieldCues} from '../dist/field-cues.js?v=2.10.5'
+import {texImage} from '../dist/geo.js?v=2.10.5'
+import {fullMask} from '../dist/attachments.js?v=2.10.5'
+import {equipment} from '../dist/loadout.js?v=2.10.5'
+import {viewmodel,rover,helicopter} from '../dist/models.js?v=2.10.5'
 import {MeshStandardMaterial} from '../dist/vendor/three.module.js'
+import {restoreGeometry} from '../dist/collection.js?v=2.10.5'
+import {loadArt} from '../tools/framebench.cjs'
 
 assert(!compactStart(350))
 assert(!compactStart(250,{downlink:10,effectiveType:'4g'}))
@@ -19,6 +22,40 @@ assert(compactStart(400,{downlink:3.5}))
 assert(compactStart(400,{effectiveType:'3g'}))
 
 const read=file=>readFileSync(new URL('../dist/art/'+file,import.meta.url))
+const cover=read('lobby.webp')
+assert.equal((await loadImage(cover)).width,896)
+assert(cover.length<read('carrick-fps.webp').length/6)
+
+// Match every retained row and the exact source bytes of all vertices,
+// indices and culling bounds, including multi-archive boundaries.
+function blocks(raw){
+ let offset=4+raw.readUInt32LE()
+ const result=JSON.parse(raw.subarray(4,offset)).map(row=>{
+  const [,,,v,i,c]=row
+  return {row,data:raw.subarray(offset,offset+=v*16+(i+c)*4)}
+ })
+ assert.equal(offset,raw.length)
+ return result
+}
+function checkPack(file,sources,include){
+ const original=sources.flatMap(name=>blocks(gunzipSync(read(name+'.bin')))).filter(({row})=>include(row[0]))
+ const packed=gunzipSync(read('field-'+file+'.bin'))
+ const raw=restoreGeometry(Uint8Array.from(packed).buffer)
+ assert.equal(restoreGeometry(raw),raw)
+ const actual=blocks(Buffer.from(raw))
+ assert.equal(actual.length,original.length)
+ for(const [i,{row,data}] of actual.entries()){
+  assert.deepEqual(row,original[i].row)
+  assert(data.equals(original[i].data),row[0]+' '+row[1])
+ }
+ assert.throws(()=>restoreGeometry(Uint8Array.from(packed.subarray(0,-1)).buffer),/mesh/)
+}
+checkPack('kit',['kit'],()=>true)
+checkPack('gear',['arms','addons'],name=>name.endsWith('1'))
+checkPack('units',['recon','atlas','flight'],name=>!name.endsWith('2'))
+const full=await loadArt()
+assert(full.meshes.recon2?.length&&full.meshes.gear0_2?.length)
+assert(full['ak47-base'].width>512)
 assert.deepEqual(Object.keys(fieldCues),Object.keys(cues.entries))
 let last=0
 for(const [name,regions] of Object.entries(fieldCues)){
@@ -63,8 +100,8 @@ try{
  assert.equal(art,again)
  assert.equal(requests.length,4)
  assert(requests.every(r=>r.priority==='high'))
- assert(requests.reduce((sum,r)=>sum+r.bytes,0)<1800000)
- assert(events.at(-1)>1600)
+ assert(requests.reduce((sum,r)=>sum+r.bytes,0)<1000000)
+ assert(events.at(-1)>900)
  assert.equal(Object.values(art).filter(value=>value instanceof Image).length,17)
  const m={assets:art.meshes}
  for(const {material} of Object.values(m.assets).flat())m[material]??=new MeshStandardMaterial({name:material})
@@ -89,6 +126,7 @@ try{
  // The full armory and a later compact launch must not replace any HD assets
  // that are already present. Re-entering a match also reuses the first transfer.
  await prepare('play')
+ assert(!requests.some(r=>r.file==='kit.bin'))
  assert.notEqual(m.assets.recon1,m.assets.recon2)
  assert.notEqual(m.assets.hands1_1,m.assets.hands1_2)
  const high=m.assets.recon2
@@ -97,25 +135,59 @@ try{
  assert.equal(m.assets.recon2,high)
  assert.equal(requests.length,n)
 
- // A missing subset can use the original archive. A missing shared model
- // must fail immediately without downloading all the large textures again.
+ // Failure in any one group must not re-fetch other groups at full size.
  const serve=globalThis.fetch
- let missing='field-gear.bin'
- globalThis.fetch=(url,opts)=>url.startsWith('art/'+missing+'?')?new Response(null,{status:404}):serve(url,opts)
- const {prepare:recover}=await import('../dist/preparation.js?v=2.10.2#fallback')
+ const missing=new Set(['field-gear.bin'])
+ globalThis.fetch=(url,opts)=>missing.has(url.split('?')[0].slice(4))?new Response(null,{status:404}):serve(url,opts)
+ const {prepare:recover}=await import('../dist/preparation.js?v=2.10.5#fallback')
  const warn=console.warn,warnings=[]
  console.warn=(...args)=>warnings.push(args[0])
  try{
+  requests.length=0
   const restored=await recover('field')
   assert(restored.meshes.addon_case_2.length)
-  assert.notEqual(restored.meshes.atlas1,restored.meshes.atlas2)
-  assert.deepEqual(warnings,['Falling back to original field assets'])
+  assert.equal(restored.meshes.atlas1,restored.meshes.atlas2)
+  const originals=()=>requests.map(r=>r.file).filter(f=>!f.startsWith('field-')).sort()
+  assert.deepEqual(originals(),['addons.bin','arms.bin'])
+  assert.deepEqual(warnings,['Using original models for field-gear'])
+  missing.clear()
+  missing.add('field-units.bin')
+  const {prepare:units}=await import('../dist/preparation.js?v=2.10.5#units')
+  requests.length=0
+  const squad=await units('field')
+  assert.notEqual(squad.meshes.atlas1,squad.meshes.atlas2)
+  assert.equal(squad.meshes.hands1_1,squad.meshes.hands1_2)
+  assert.deepEqual(originals(),['atlas.bin','flight.bin','recon.bin'])
+  missing.clear()
+  missing.add('field-surfaces.bin')
+  const {prepare:maps}=await import('../dist/preparation.js?v=2.10.5#surfaces')
+  requests.length=0
+  const field=await maps('field')
+  assert(field['ak47-base'].bytes===read('ak47-base.jpg').length)
+  assert.equal(originals().length,17)
+  assert(originals().every(file=>/\.(webp|jpg)$/.test(file)))
+  requests.length=0
+  await maps('field')
+  assert.equal(requests.length,0)
+
+  missing.clear()
+  missing.add('field-kit.bin')
+  const {prepare:kitFallback}=await import('../dist/preparation.js?v=2.10.5#kit')
+  requests.length=0
+  const rescued=await kitFallback('field')
+  assert(rescued.meshes.gear0_1?.length)
+  assert.equal(requests.length,4)
+  assert(requests.some(r=>r.file==='kit.bin'))
+  const {prepare:broken}=await import('../dist/preparation.js?v=2.10.5#missing')
+  missing.add('kit.bin')
+  requests.length=0
+  await assert.rejects(broken('field'),/kit.bin.*404/)
+  assert.equal(requests.length,3)
+  assert.deepEqual(warnings.slice(1),[
+   'Using original models for field-units','Using original textures for field-surfaces',
+   'Using original models for field-kit','Using original models for field-kit'
+  ])
  }finally{console.warn=warn}
- const {prepare:broken}=await import('../dist/preparation.js?v=2.10.2#missing')
- missing='kit.bin'
- requests.length=0
- await assert.rejects(broken('field'),/kit.bin.*404/)
- assert.equal(requests.length,3)
 }finally{
  globalThis.fetch=originalFetch
  if(originalImage===undefined)delete globalThis.Image

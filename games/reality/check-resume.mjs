@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';import{gunzipSync} from 'node:zlib'
 import {indexData,busTrip,marks,inBlock,nearRoad,point,dry,inside,track,worldStop,distTo} from './dist/sg-net.js'
 const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'));db.links=raw('links')
+const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'));db.links=raw('links')
 const line=(no,d=0)=>db.lines.find(l=>l[0]==no&&l[1]===d),trip=(no,d=0)=>busTrip(line(no,d)),p=(...x)=>console.log(...x),rd=a=>Number(a.toFixed(1)),r=a=>a.map(rd)
 import {createCanvas} from '@napi-rs/canvas';global.document={getElementById(){},createElement:()=>createCanvas(1,1)};const {busPose,aligned,busTick}=await import('./dist/sg-service.js');
 import assert from 'node:assert/strict'
@@ -71,6 +71,22 @@ sg.write(JSON.stringify(lag))
 const reload=readSingapore(sg)
 assert(aligned(reload.car,reload.bus.list[index]));assert.equal(reload.bus.at,s.d)
 assert(distTo(reload.foot,kerb('51011').exit)<.01)
+assert(Number.isFinite(reload.foot.y))
+for(const auto of [true,false]){
+ for(const away of [true,false]){
+  const foot={...lag.foot,x:lag.foot.x+(away?31:.3)}
+  assert(sg.write(JSON.stringify({...lag,b:{...lag.b,auto,served:index,wait:0},foot})))
+  const restored=readSingapore(sg)
+  assert.equal(restored.bus.auto,auto)
+  assert.equal(restored.bus.at,s.d)
+  assert(aligned(restored.car,s))
+  if(away)assert.deepEqual(restored.foot,foot)
+  else assert(distTo(restored.foot,kerb('51011').exit)<.01)
+  assert(saveSingapore(sg,restored))
+  sg=openSg()
+  assert.deepEqual(readSingapore(sg).foot,restored.foot)
+ }
+}
 for(const t of [moved,trip('179'),trip('199'),trip('169A')]){
  const i=Math.floor(t.list.length*.38),at=t.list[i].d-34.23
  Object.assign(t,{index:i,at,auto:true,wait:0,served:null})

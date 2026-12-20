@@ -2,7 +2,8 @@
 // Sections describe the sill, belt and roof separately so arches follow each axle.
 // Reference proportions: local Altis E210, Sienta XP170, Atto 3, H200 and NHR.
 import {PI,T,S,C,WHITE,model,face,patch,box,wall,plane} from './geo.js'
-import {draw,surface,LIT} from './render.js'
+import {surface,LIT} from './render.js'
+import {onGround} from './sg-hills.js'
 
 const sides=[-1,1],trim=0x121a20,chrome=0xb6c6ce,steel=0x63717a,ink=0x090e13
 const fleet=[],tiles=[],palette=[
@@ -625,6 +626,7 @@ export function prepareLocals(){
  }
 }
 export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false,pitch=0){
+ const draw=onGround(x,y,z)
  const k=Math.abs(id|0),kind=mix[k%mix.length],p=classes[kind],colors=fleet[kind]
  const car=colors[((Math.imul(k,2654435761)>>>11)%colors.length)]
  const close=distance<43,rolling=distance<101
