@@ -119,7 +119,10 @@ for (const id of ['fps', 'villa', 'reality', 'utopia', 'snooker', 'poker', 'fort
     });
     await expect(page.locator('#cg-launch')).toHaveCount(0, { timeout: 15000 });
     await expect(page.locator('#app-recovery')).toHaveCount(0);
-    const home = page.getByRole('link', { name: /Carrick Games/ });
+    // Villa exposes its collection link inside the accessible pause menu.
+    if (id === 'villa') await page.getByRole('button', { name: /庄园菜单|Villa menu/ }).click();
+    const home = page.getByRole('link', { name: id === 'villa' ? /返回游戏全集|Carrick Games/ : /Carrick Games/ });
+    await expect(home).toBeVisible();
     await expect(home).toHaveAttribute('href', '/');
     await home.press('Enter');
     await expect(page).toHaveURL('/');
