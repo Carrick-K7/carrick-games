@@ -10,7 +10,7 @@ import {daylight,asClock,phaseName,shenzhen} from './journey.js'
 const $=id=>document.getElementById(id),many=s=>[...document.querySelectorAll(s)]
 const inputKeys=[
  ['驾驶',[
- ['加速 / 制动及倒车','W','S'],['轻踩油门','Shift','W'],['左右转向','A','D'],['手刹','空格'],['转向灯','Q','E'],['鸣笛','J'],['踏板特写','O'],['泊车 / 驶离','K'],['车辆脱困','P']
+ ['油门 / 刹车','W','S'],['升挡 / 降挡','Shift','Ctrl'],['倒车','R 挡','W'],['左右转向','A','D'],['手刹','空格'],['转向灯','Q','E'],['鸣笛','J'],['踏板特写','O'],['泊车 / 驶离','K'],['车辆脱困','P']
  ]],
  ['通用',[
  ['地图','M'],['上下车','F'],['车辆预览','G'],['问界 / 特斯拉 / 雷克萨斯','1','2','3'],['出租车 / 公交 / 迈巴赫','4','5','6'],['暂停与设置','Esc','H'],['隐藏或显示界面','U'],['静音 / 音量','N','−','+']
@@ -19,10 +19,10 @@ const inputKeys=[
  ['切换视角','V','C'],['左右看','Z','B'],['视线回正','X'],['升降与复位座椅','PgUp','PgDn','Home'],['缩放视野','滚轮'],['驾驶环顾','中键拖动'],['步行环顾','左键拖动']
  ]],
  ['步行与营运',[
- ['移动 / 奔跑','WASD','Shift'],['进出商店或站台选线','E'],['出租车出车或停运','Y'],['接客或结算','T'],['公交前门 / 后门','[',']'],['公交双门','T'],['驾驶位 / 车厢 / 车门','I']
+ ['移动 / 奔跑','WASD','Shift'],['进出商店或站台选线','E'],['出租车出车或停运','Y'],['接客或结算','T'],['公交前门 / 后门','[',']'],['公交双门','T'],['重播站名','R'],['驾驶位 / 车厢 / 车门','I']
  ]],
  ['鼠标驾驶',[
- ['加速 / 制动及倒车','左键','右键'],['转向','按住左键或右键横移'],['方向回正','松开鼠标']
+ ['油门 / 刹车','W','S'],['转向','左右移动鼠标'],['方向回正','移到画面中央']
  ]]
 ]
 let pick=0,angle=2.42,shot=0,pan=0,active,choose,refreshPending=false,sceneMode=''
@@ -144,7 +144,7 @@ function drivingOptions(options){
    b.setAttribute('aria-checked',String(options[name]))
    if(name==='mouse'){
     $('sensitivity').disabled=!options.mouse
-    $('mouseTip').textContent=options.mouse?'左键加速，右键制动或倒车。按住并左右移动转向，中键拖动环顾。':'使用键盘驾驶，按住鼠标左键拖动环顾。'
+    $('mouseTip').textContent=options.mouse?'W 油门，S 刹车。横移鼠标转向，移至画面中央回正，中键拖动环顾。':'W 油门，S 刹车。A / D 转向，移动鼠标环顾。'
    }
   }
   set();b.onclick=()=>{options.change(name,!options[name]);set()}

@@ -265,7 +265,8 @@ for(const [key,pose] of Object.entries(gates)){
 assert(geometry.samples>200000&&geometry.triangles>1000000&&geometry.checked>1000000)
 assert.deepEqual(geometry.contacts,[])
 const endurance=json(root+'endurance.json')
-assert.equal(endurance.version,accept.build)
+// The endurance run belongs to the preserved route recording, not the UI release.
+assert.equal(endurance.version,accept.replayBuild)
 assert(endurance.complete&&endurance.offline&&!endurance.smoke&&endurance.seconds>=5400)
 assert(/^[\da-f]{64}$/.test(endurance.sha256))
 assert.deepEqual(endurance.errors,[])

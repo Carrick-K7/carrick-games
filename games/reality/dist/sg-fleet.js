@@ -11,6 +11,7 @@ import {onGround,groundCamera} from './sg-hills.js'
 import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
+import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
  sides=[-1,1],axBus=[-3.32,2.58],axTaxi=[-1.375,1.325],g={}
@@ -312,6 +313,12 @@ function dial(ctx,speed,bus,c){
    }
    ctx.save();ctx.translate(x,y);ctx.rotate(-2.28+Math.min(4.5,i?1.06+speed*.024:speed*.038));rect(ctx,'#ff542a',-2,-48,4,51);ctx.restore()
   }
+  if(c.flash&&c.blink){
+   ctx.save();ctx.translate(256+c.blink*102,66);ctx.scale(c.blink,1)
+   ctx.fillStyle='#93ff59';ctx.beginPath()
+   for(const [x,y] of [[-17,-8],[0,-8],[0,-18],[19,0],[0,18],[0,8],[-17,8]])ctx.lineTo(x,y)
+   ctx.closePath();ctx.fill();ctx.restore()
+  }
   txt(ctx,(fleetSpecs[c.model]?.make||'MAN')+'   '+(c.clock||''),256,19,21,'#ace4ed',184)
  }else{
   txt(ctx,'READY',55,28,21,'#6bfacb')
@@ -322,7 +329,7 @@ function dial(ctx,speed,bus,c){
  }
  txt(ctx,String(speed),bus?234:194,67,bus?61:93,'#f6f9fb',145,600)
  txt(ctx,'km/h',bus?304:291,81,bus?16:19,'#cff8ff')
- txt(ctx,c.v<-.01?'R':c.door>.1?'N':'D',bus?197:113,39,23,'#5dffaa')
+ txt(ctx,gearLabel(c),bus?197:113,39,23,'#5dffaa')
  txt(ctx,c.brake?'BRAKE':bus&&c.door>.1?'DOORS OPEN':'',bus?257:282,112,16,'#ffc184',170)
 }
 function steering(bus,mark=g.man){
@@ -1009,16 +1016,31 @@ function coachFace(type,p,L,front){
    rod([x*1.54,3.086,z-.001],[x*1.56,3.821,z-.002],.009,dark)
   }
   for(let i=0;i<3;i++){
-   const lampY=(wright?.653:p.sbs?.49:p.electric?(type==='BC12A04'?.706:.568):single?.706:.664)+.021*i
+   const lampY=headlampY(type,p)+.021*i
    const px=s*(.788+.121*i)
    if(wright){
     const pt=a=>[px+.044*C(a),lampY+.043*S(a),z]
-    for(let j=0;j<10;j++)face(pt(T*j/10),pt(T*(j+1)/10),[px,lampY,z],null,i===2?amber:0xfff4db,LIT)
-   }else lit(px,lampY,z,.098,.072,0,i===2?amber:0xf0f8ff)
+    for(let j=0;j<10;j++)face(pt(T*j/10),pt(T*(j+1)/10),[px,lampY,z],null,i===2?0x935420:0xfff4db,LIT)
+   }else lit(px,lampY,z,.098,.072,0,i===2?0x935420:0xf0f8ff)
   }
   if(man)lit(s*.901,.622,z,.334,.022,0,WHITE)
   lit(s*.98,p.height-.108,z,.072,.035,PI,WHITE)
  }
+}
+function indicatorLamps(type,p,L,s){
+ const y=headlampY(type,p)+.042
+ lit(s*1.03,y,-L-.036,.15,.103,PI,0xff9700)
+ lit(s*1.03,y,-L-.04,.108,.051,PI,0xffed84)
+ lit(s*1.019,.989,L+.053,.174,.158,0,0xff9700)
+ lit(s*1.019,.989,L+.056,.143,.075,0,0xffe468)
+ // Repeaters ahead of the front axle and near the rear corner.
+ for(const z of [p.axles[0]-.83,L-.47]){
+  lit(s*1.292,1.143,z,.228,.092,-s*PI/2,0xff9900)
+  lit(s*1.296,1.143,z,.168,.048,-s*PI/2,0xffed84)
+ }
+}
+function headlampY(type,p){
+ return type==='B9TL'?.653:p.sbs?.49:p.electric?(type==='BC12A04'?.706:.568):singleDeck(type)?.706:.664
 }
 function coachTail(type,p,L,plate){
  const volvo=type==='B9TL',single=singleDeck(type),man=!volvo&&!single
@@ -1061,7 +1083,7 @@ function coachTail(type,p,L,plate){
   wall(s*1.019,.907,z+.005,.177,volvo?1.005:.781,0,dark)
   for(let k=0;k<4;k++){
    const y=.619+k*.185
-   lit(1.019*s,y,z+.016,.149,.132,0,[0xe02f2a,0xf2e8c9,amber,0xd13431][k])
+   lit(1.019*s,y,z+.016,.149,.132,0,[0xe02f2a,0xf2e8c9,0x95521b,0xd13431][k])
    lit(1.019*s,y+.035,z+.018,.142,.019,0,0xf5d1bc)
   }
  }
@@ -1190,6 +1212,7 @@ function prepareCoaches(){
   const paint=type==='A95-3'?'A95':type
   const mask=masks[paint]??=coachMask(type,p.height)
   g.models[type]={...g.bus,m,op,doors:p.doors,rims:fronts,driveRims:axles,
+   indicators:sides.map(s=>model(()=>indicatorLamps(type,p,L,s))),
    body:model(()=>coachModel(type,p,L,front,rear),batch=>rakeFront(batch,mask,L,p.height,type)),
    cab:model(()=>local(0,0,6-L,0,()=>cab(true,mark))),
    wheel:mark===g.man?g.bus.wheel:model(()=>steering(true,mark)),
@@ -1268,7 +1291,7 @@ export function drawSGVehicle(c,first=false){
  const name=c.dest||'Kent Ridge',no=c.route||'95'
  if(first){
   const speed=Math.round(Math.abs(c.v||0)*3.6)
-  g.dial.update([bus,c.model,speed,c.v<0,c.clock,!!c.brake,door>.1].join('/'),ctx=>dial(ctx,speed,bus,c))
+  g.dial.update([bus,c.model,speed,gearLabel(c),c.clock,!!c.brake,door>.1,c.flash&&c.blink].join('/'),ctx=>dial(ctx,speed,bus,c))
   g.console.update([bus,c.hired,name,no,c.clock,door>.01].join('/'),ctx=>consoleArt(ctx,c,bus))
   if(!bus)g.flag.update(!!c.hired,ctx=>paintSign(ctx,c.hired?'HIRED':'TAXI',c.hired?'#ff7552':'#60ec83'))
   base(v.cab)
@@ -1289,6 +1312,7 @@ export function drawSGVehicle(c,first=false){
  if(!c.studio)base(v.shadow)
  base(v.body)
  if(c.brake)base(v.brake)
+ if(v.indicators&&c.flash&&c.blink)base(v.indicators[c.blink<0?0:1])
  for(let i=0;i<2;i++)for(let j=0;j<m.axles.length;j++)
   draw((j===1&&v.driveRims||v.rims)[i],...offset(c,sides[i]*m.track,m.radius,m.axles[j]),h+(j?0:steer),(c.pitch||0)-(c.travel||0)/m.radius)
 }

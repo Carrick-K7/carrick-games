@@ -26,7 +26,7 @@ const gearOf=c=>c.controls?.gear||(c.v<-.05?'R':c.v>.05||c.stopped?'D':'P')
 const effort=c=>c.v&&c.brake?-(c.controls?.brake??1):c.controls?.gas||0
 function gears(g,x,y,c,space=39){
  for(const [j,k] of [...'PRND'].entries()){
-  const u=x+(j-1.5)*space,active=gearOf(c)===k
+  const u=x+(j-1.5)*space,active=gearOf(c)===k||k==='D'&&c.gear>0
   if(active)rr(g,u-space*.45,y-17,space*.9,34,7,white)
   num(g,k,u,y+2,active?29:23,active?'#132933':grey,space,600)
  }

@@ -3,7 +3,8 @@ import {drawLots} from './lot-model.js'
 import {mountParking} from './parking-ui.js'
 import {approachPoint} from './access.js'
 import {cloudPlaces} from './cloud-district.js'
-import {restorePose,savePosition,readPosition,shenzhen,daylight,asClock,frameDuration,steering} from './journey.js'
+import {restorePose,savePosition,readPosition,shenzhen,daylight,asClock,frameDuration} from './journey.js'
+import {shiftGear,shiftKey,pedals,mouseMotion,gearLabel} from './driver.js'
 import {retail,streetParking,platformSpot} from './retail.js'
 import {cloudStart,parkView,inPark} from './cloud-park.js'
 import {updateControls} from './controls.js'
@@ -184,7 +185,7 @@ function busLens(){
 
 
 function focusUI(){document.activeElement?.blur()}
-function sync(){view.classList.remove('overProduct');meter?.paint(driving,time,true);view.classList.toggle('mouseDrive',options.mouse&&driving);releaseMouse();$('horn').hidden=!driving;state(driving);hud(user(),car,driving,time,true);serviceHud(car,user(),driving,time,special,true);focusUI();standing=0}
+function sync(){$('shiftPad').hidden=!driving;view.classList.remove('overProduct');meter?.paint(driving,time,true);view.classList.toggle('mouseDrive',options.mouse&&driving);releaseMouse();$('horn').hidden=!driving;state(driving);hud(user(),car,driving,time,true);serviceHud(car,user(),driving,time,special,true);focusUI();standing=0}
 const heldControls=new Map()
 function clearKeys(){
  releaseMouse();sound?.horn(false);keys={}
@@ -311,19 +312,16 @@ const options={
   persist()
  }
 }
-const mouse={id:null,start:0,axis:0,f:0}
+const mouse={id:null,axis:0},motion=mouseMotion(view)
 let lastSave=0,clockStamp=-1,wantsFull=true
 function releaseMouse(){
  const id=mouse.id
- mouse.id=null;mouse.axis=0;mouse.f=0
+ mouse.id=null;mouse.axis=0;motion.reset()
  if(id!==null&&view.hasPointerCapture(id))view.releasePointerCapture(id)
  $('mouseAxis').hidden=true
 }
 function mouseControl(e){
- const right=(e.buttons&2)!==0,left=(e.buttons&1)!==0
- if(!left&&!right){releaseMouse();return}
- mouse.f=right?-1:1
- mouse.axis=steering(e.clientX-mouse.start,innerWidth,options.sensitivity)
+ mouse.axis=motion.axis(e,options.sensitivity)
  $('mouseAxis').hidden=false
  $('mouseAxis').firstElementChild.style.transform='translateX('+mouse.axis*53+'px)'
 }
@@ -439,28 +437,41 @@ function input(){
   b.onpointerdown=e=>{e.preventDefault();b.classList.add('pressed');keys[b.dataset.key]=true;b.setPointerCapture(e.pointerId);heldControls.set(e.pointerId,b)};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=end
  }
+ function changeGear(step){
+  if(!driving||popup||parkingUI.visible||marketDialog.open||car.taxi?.transfer)return
+  const msg=shiftGear(car,step)
+  toast(msg||'挡位　'+gearLabel(car),1100)
+  standing=0
+ }
+ $('shiftDown').onclick=()=>changeGear(-1)
+ $('shiftUp').onclick=()=>changeGear(1)
+ view.addEventListener('pointerleave',()=>{if(mouse.id===null)releaseMouse()})
  let lastX=0,lastY=0,tap=null,hoverAt=0;
  view.onpointerdown=e=>{if(popup||car.taxi?.transfer||touchId!==-1||mouse.id!==null)return;
   if(special==='intro'){special='';viewpoint=0;orbit=2.425;tilt=.037;zoom=1.03}
  if(driving&&options.mouse&&e.pointerType==='mouse'&&(e.button===0||e.button===2)){
   focusUI();e.preventDefault()
-  mouse.id=e.pointerId;mouse.start=e.clientX
+  mouse.id=e.pointerId
   view.setPointerCapture(e.pointerId);mouseControl(e);return
  }
  tap=!driving&&e.button===0?[e.clientX,e.clientY]:null
  focusUI();view.setPointerCapture(e.pointerId);lastX=e.clientX;lastY=e.clientY;touchId=e.pointerId;hold=1.1};
  view.onpointermove=e=>{
+  if(popup||parkingUI.visible||marketDialog.open||car.taxi?.transfer||document.hidden||!document.hasFocus())return
   if(e.pointerId===mouse.id){mouseControl(e);return}
+  const free=touchId===-1&&e.pointerType==='mouse'&&!e.buttons&&driving
+  if(free&&options.mouse){mouseControl(e);return}
   if(touchId===-1&&e.pointerType==='mouse'&&!driving&&!popup&&e.timeStamp>hoverAt){
    hoverAt=e.timeStamp+55
    view.classList.toggle('overProduct',inStore()?!!productAt(e.clientX,e.clientY):glassDoor(e.clientX,e.clientY)>=0)
   }
-  if(e.pointerId!==touchId||popup)return;
+  if(!free&&e.pointerId!==touchId)return;
   if(tap){
    if(Math.hypot(e.clientX-tap[0],e.clientY-tap[1])<7)return
    tap=null
   }
-  let dx=(e.clientX-lastX)*.0057,dy=(e.clientY-lastY)*.0043;
+  const [x,y]=free?motion.delta(e):[e.clientX-lastX,e.clientY-lastY]
+  const dx=x*.0057,dy=y*.0043
   lastX=e.clientX;lastY=e.clientY;hold=1.1;
   if(driving){
    let cap=viewpoint===1?2.887:PI;orbit=clamp(orbit+dx,-cap,cap)
@@ -469,6 +480,7 @@ function input(){
   tilt=driving&&viewpoint===1?clamp(tilt+dy,-1.33,1.266):clamp(tilt+dy,-.61,.76);standing=0
  };
  view.onpointerup=e=>{
+  motion.reset()
   if(e.pointerId===mouse.id){releaseMouse();return}
   if(e.pointerId!==touchId)return
   touchId=-1
@@ -480,7 +492,10 @@ function input(){
  view.oncontextmenu=e=>e.preventDefault();
  view.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0011),.76,2.15);standing=0};
  window.addEventListener('keydown',e=>{
-  if(!ready||marketDialog.open||parkingUI.visible||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!ready||marketDialog.open||parkingUI.visible||e.metaKey||e.altKey)return
+  const shift=shiftKey(e)
+  if(shift&&!popup&&driving&&!car.taxi?.transfer){e.preventDefault();changeGear(shift);return}
+  if(e.ctrlKey)return
   const c=e.code;
   if(car.taxi?.transfer&&!['Escape','KeyN','KeyU','KeyH'].includes(c))return;
   if(e.target.tagName==='INPUT'&&c!=='Escape')return;
@@ -506,6 +521,10 @@ function input(){
   if(driving&&car.bus){
    if(c==='KeyT'||c==='BracketLeft'||c==='BracketRight'){doors(c==='KeyT'?'both':c==='BracketLeft'?'front':'rear');return}
    if(c==='KeyI'){busView();return}
+   if(c==='KeyR'){
+    const b=car.bus
+    sound.bus(b.dwell?'stop':'go',b.route.stops[b.index].name);return
+   }
   }
   if(driving&&c==='KeyO'){setPedals(!pedalsOn);return}
   if(driving&&c==='KeyP'){recover();return}
@@ -532,16 +551,16 @@ function step(dt){
  }
  const forward=!!(keys.KeyW||keys.ArrowUp),back=!!(keys.KeyS||keys.ArrowDown),
  keyboard=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),
- steer=keyboard||(driving?mouse.axis:0),intent=back||mouse.f<0?-1:forward||mouse.f>0?1:0,
- f=driving&&intent>0&&(keys.ShiftLeft||keys.ShiftRight)?.29:intent;
+ steer=keyboard||(driving&&options.mouse?mouse.axis:0),
+ f=driving?pedals(car,forward,back):Number(forward)-Number(back);
  const p=driving?car:walk;
  if(driving){
   let c=car,m=fleet[c.model],px0=c.x,pz0=c.z;c.stopped=c.stopped&&c.v===0;c.flash=(time-(c.blinkAt||0))%1.02<.51;
   if(c.blink&&Math.abs(c.h-c.turnStart)>.79&&Math.abs(c.steer)<.25)c.blink=0;
   const inLot=!c.bus&&Math.abs(c.elev||0)<.35&&locateLot('sz',c.x,c.z)
-  const controls={f:inLot&&Math.abs(c.v)<3.3?f*.4:f,steer,hand:!!keys.Space}
+  const controls={f:inLot&&Math.abs(c.v)<3.3?f*.4:f,steer,hand:!!keys.Space,brake:back}
   if(c.parked){controls.f=0;controls.steer=0;controls.hand=true;c.v=0;c.throttle=0}
-  if(c.bus&&(f||steer||controls.hand)){
+  if(c.bus&&(f||steer||controls.hand||back)){
    if(special==='intro')driverCam()
   }
   const impact=c.bus?operate(c,dt,time,controls,sound):driveStep(c,m,dt,time,controls,trafficBlocked)
@@ -550,6 +569,7 @@ function step(dt){
    if(observe('sz',c,m,dt,!f&&c.taxi?.state!==1))persist()
   }
   updateControls(c,dt,controls)
+  if($('shiftGear').textContent!==gearLabel(c))$('shiftGear').textContent=gearLabel(c)
   if(impact>1.6&&time>nextImpact){sound.impact(impact);nextImpact=time+.67}
   if(c.taxi)c.taxi.fold=decay(c.taxi.fold||0,c.taxi.state===1?1:0,15,dt)
   if(c.taxi?.state===1)tickMeter(c.taxi,Math.hypot(c.x-px0,c.z-pz0),dt,c.night);
@@ -591,7 +611,7 @@ function step(dt){
  }
  const aim=driving&&viewpoint===1?(keys.KeyZ?-1.34:keys.KeyB?1.38:0):0
  glance=decay(glance,aim,15,dt);if(Math.abs(aim-glance)<.0003)glance=aim
- if(aim!==glance||f||steer||keys.Space||Math.abs(car.v)>.05||touchId!==-1)standing=0;else standing+=dt
+ if(aim!==glance||f||back||steer||keys.Space||Math.abs(car.v)>.05||touchId!==-1)standing=0;else standing+=dt
 }
 function camera(){
  if(car.taxi?.transfer){cameraNear=false;return rideCamera(car,aspect,mode,time)}

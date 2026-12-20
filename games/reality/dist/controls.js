@@ -1,5 +1,5 @@
 // Resolve the physical control *after* the drivetrain and brake interlocks.
-// The reverse command decelerates first, then engages the accelerator in R.
+import {gearLabel} from './driver.js'
 const towards=(v,goal,d)=>v+Math.max(-d,Math.min(d,goal-v))
 export function updateControls(c,dt,{f=0,hand=false}={}){
  const p=c.controls??={gas:0,brake:0,transfer:0,signal:0,gear:c.bus?'D':'P'}
@@ -17,6 +17,6 @@ export function updateControls(c,dt,{f=0,hand=false}={}){
  p.brake=towards(p.brake,p.transfer===1?brake:0,dt*(brake?12:21))
  if(!p.gas&&!p.brake)p.transfer=towards(p.transfer,brake?1:0,dt*10)
  p.signal=towards(p.signal,c.blink||0,dt*12)
- p.gear=locked?'N':shifting?p.gear:reverse?'R':c.bus||c.stopped||c.v>.001||gas?'D':'P'
+ p.gear=c.gear!=null?gearLabel(c):locked?'N':shifting?p.gear:reverse?'R':c.bus||c.stopped||c.v>.001||gas?'D':'P'
  return p
 }

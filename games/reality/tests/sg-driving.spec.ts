@@ -223,15 +223,15 @@ test('Singapore garage, input handover, responsive tabs and save restoration', a
   await page.keyboard.press('b');
   await expect(page.locator('#inputMode')).toContainText('鼠标');
   await page.mouse.move(385, 320);
-  await page.mouse.down();
-  await page.mouse.move(564, 320);
+  await page.mouse.move(660, 320);
+  await page.keyboard.down('w');
   await expect.poll(() => page.locator('#speed').evaluate(el => Number(el.textContent)), { timeout: 12000 }).toBeGreaterThan(3);
   await page.keyboard.press('g');
   const driving = await state(page);
   expect(driving.car.steer).toBeGreaterThan(0);
   expect(driving.mouse).toBe(true);
   expect(await page.locator('#city').evaluate(c => c.hasPointerCapture(1))).toBe(false);
-  await page.mouse.up();
+  await page.keyboard.up('w');
   for (const [width, height] of [[390, 844], [820, 390]]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('#chooseCar')).toBeInViewport({ ratio: 1 });

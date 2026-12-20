@@ -68,7 +68,7 @@ export function mountParking(city,api){
   const lot=selected()
   $('reverseIn').setAttribute('aria-pressed',!noseIn)
   $('frontIn').setAttribute('aria-pressed',noseIn)
-  guide.textContent=blocked||'手动泊车从车位前开始。'+(noseIn?'按 W 前进':'按 S 倒车')+'，A / D 转向，空格制动。四角入线并停稳后自动驻车。'
+  guide.textContent=blocked||'手动泊车从车位前开始。'+(noseIn?'按 W 前进':'降至 R 挡，按 W 倒车')+'，按 S 制动。四角入线并停稳后自动驻车。'
   for(let i=1;i<=3;i++){
    const b=$('bays').children[i-1]
    b.setAttribute('aria-pressed',n===i)

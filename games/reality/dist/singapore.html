@@ -9,8 +9,14 @@
 <nav class="chip"><button id="clock" title="切换时间"></button><button id="mapBtn">地图 <kbd>M</kbd></button><button id="sound" aria-label="声音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/><path id="muted" d="M2 2l20 20"/></svg></button><button id="settings" aria-label="设置与切换地图"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></nav></header>
 <button id="task" class="chip" hidden></button><div id="toast" hidden></div>
 <button id="mini" aria-label="查看全岛地图"><canvas id="radar" width="480" height="362"></canvas></button>
+<div id="driveTools">
+<div id="signals" class="chip" role="group" aria-label="公交转向灯" hidden>
+<button id="leftTurn" aria-pressed="false" aria-label="左转向灯" title="左转向灯 (Q)"><svg viewBox="0 0 24 24"><path d="M2 12 12 3v5h10v8H12v5Z"/></svg><kbd>Q</kbd></button>
+<button id="rightTurn" aria-pressed="false" aria-label="右转向灯" title="右转向灯 (E)"><kbd>E</kbd><svg viewBox="0 0 24 24"><path d="M22 12 12 3v5H2v8h10v5Z"/></svg></button>
+</div>
 <button id="inputMode" class="chip" title="切换驾驶方式 (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="keysIcon"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.4m3.4 0h.4m3.4 0h.4m3.4 0h.4M6 12h.4m3.4 0h.4m3.4 0h.4m3.4 0h.4M8 15h8"/></g><g id="mouseIcon"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 3v7M5 10h14"/></g></svg><span>键盘</span><kbd>B</kbd></button>
-<div id="counter" class="chip"><b id="speed">0</b><span>km/h</span><em id="gear">P</em></div>
+</div>
+<div id="counter" class="chip"><b id="speed">0</b><span>km/h</span><em id="gear">1</em><div id="shifter"><button id="shiftDown" aria-label="降挡" title="降挡 (Ctrl)">−</button><button id="shiftUp" aria-label="升挡" title="升挡 (Shift)">+</button></div></div>
 <div id="actions" class="chip"><button id="drive">驾驶</button><button id="pickup"></button><button id="buses">公交 <kbd>5</kbd></button><button id="camera">视角 <kbd>V</kbd></button></div>
 <div id="touch"><div><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div><div><button data-k="KeyS">▼</button><button data-k="KeyW">▲</button></div></div>
 </main>
@@ -49,10 +55,11 @@
 <section id="controlPage" role="tabpanel" aria-labelledby="tabControl" hidden>
 <h3>驾驶方式</h3>
 <div id="steerOptions" role="group" aria-label="驾驶方式">
-<button id="keyboard"><b>键盘驾驶</b><span>W / S 加速与制动，A / D 转向</span></button>
-<button id="mouse"><b>鼠标驾驶</b><span>左键加速，右键制动，横向拖动转向</span></button>
+<button id="keyboard"><b>键盘驾驶</b><span>A / D 转向，鼠标环顾</span></button>
+<button id="mouse"><b>鼠标驾驶</b><span>横移转向，中键拖动环顾</span></button>
 </div>
 <p class="hint" id="drivingHint"></p>
+<p class="hint">W 油门，S 刹车。Shift 升挡，Ctrl 降挡。停稳降至 R 挡，按 W 倒车。</p>
 <div class="setting"><label for="sensitivity">转向灵敏度</label><input type="range" id="sensitivity" min="40" max="180" step="5"><output for="sensitivity" id="senseValue"></output></div>
 <div class="setting"><b>车辆脱困</b><button id="unstuck">移至附近路面</button></div>
 </section>
@@ -65,9 +72,11 @@
 </section>
 <section id="keyPage" role="tabpanel" aria-labelledby="tabKeys" hidden>
 <dl class="shortcuts">
-<dt>W S · A D</dt><dd>键盘驾驶，前进、制动或倒车、转向。步行时按 Shift 奔跑。</dd>
+<dt>W S · A D</dt><dd>W 油门，S 刹车，键盘驾驶用 A / D 转向。步行时按 Shift 奔跑。</dd>
 <dt>B</dt><dd>切换鼠标和键盘驾驶。步行始终使用键盘或触屏。</dd>
-<dt>鼠标</dt><dd>鼠标驾驶时按住左键给油、右键制动或倒车，横移转向。中键环顾，滚轮缩放。</dd>
+<dt>鼠标</dt><dd>键盘驾驶时移动鼠标环顾。鼠标驾驶时横移转向，中键拖动环顾。滚轮缩放。</dd>
+<dt>Shift · Ctrl</dt><dd>升挡、降挡。R 倒车，N 空挡，1 挡起步。倒车时也用 W 给油。</dd>
+<dt>Q · E · R</dt><dd>公交左、右转向灯，再按取消。R 重播站名。</dd>
 <dt>G · 1 – 4</dt><dd>打开车库，或切换出租车、E 200、911 和 Jazz。</dd>
 <dt>5 · T</dt><dd>选择公交线路。停稳后开关车门或接送出租车乘客。</dd>
 <dt>F · V · M</dt><dd>上下车、切换视角、查看地图。</dd>

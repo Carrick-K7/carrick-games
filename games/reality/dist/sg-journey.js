@@ -22,7 +22,7 @@ export function readSingapore(journey){
  if(!s?.car||!Number.isFinite(s.car.x+s.car.z+s.car.elev+s.car.h))return false
  if(s.foot&&![s.foot.x,s.foot.y,s.foot.z,s.foot.h].every(Number.isFinite))return false
  if(s.j&&(!Array.isArray(s.j.path)||s.j.path.length<4||s.j.path.length%2||!s.j.path.every(Number.isFinite)))return false
- car={...s.car,v:0,throttle:0,steer:0};foot=s.foot
+ car={...s.car,v:0,throttle:0,steer:0,gear:undefined,blink:0,flash:false};foot=s.foot
  ;({hour=-1,mouse=false,sound=true,viewMode=0,pan=0,tilt=0,zoom=1}=s)
  virtualTime=Number.isFinite(s.virtualTime)?s.virtualTime:null
  if(s.b){

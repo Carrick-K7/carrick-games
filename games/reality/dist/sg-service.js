@@ -116,8 +116,32 @@ export function aligned(c,s){
 function uphill(c){
  return 9.81*S(incline(c.x,c.z,c.h)+(c.pitch||0))
 }
+export function indicate(c,side){
+ c.blink=side;c.turnStart=c.h;c.blinkTime=0;c.flash=!!side
+}
+export function updateIndicators(c,b,dt){
+ if(b.auto){
+  // Use the same look-ahead for the passenger's bus and nearby services.
+  // The signed angle stays continuous at the -pi/pi boundary.
+  let side=0
+  if(!b.finished&&!c.open&&c.v>0){
+   const h=point(b.seg,Math.min(b.total,b.at+clamp(c.v*2,6,22))).h
+   const turn=S(h-c.h)
+   if(Math.abs(c.steer)>.16)side=Math.sign(c.steer)
+   else if(Math.abs(turn)>.47)side=Math.sign(turn)
+  }
+  if(side!==(c.blink||0))indicate(c,side)
+ }else if(c.blink&&Math.abs(c.steer)<.1&&c.blink*Math.atan2(S(c.h-c.turnStart),C(c.h-c.turnStart))>.56){
+  indicate(c,0)
+ }
+ if(c.blink){
+  c.blinkTime=(c.blinkTime+dt)%.9
+  c.flash=c.blinkTime<.45
+ }
+}
 export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  const {seg,list,total}=b
+ if(!b.paused)updateIndicators(c,b,dt)
  const next=list[b.index]
  if(!next||b.finished)return
  if(!b.auto){

@@ -1,6 +1,7 @@
 // Original Singapore right-hand-drive cars. Local -Z is forward. Body stations
 // specify z, half beam as a fraction of body width, shoulder and centre height.
 // Each section is sampled through the wheel openings, not laid over the tyres.
+import {gearLabel} from './driver.js'
 import {PI,T,S,C,clamp,model,face,patch,wall,box,blob,plane,WHITE} from './geo.js'
 import {LIT,surface} from './render.js'
 import {personalCars} from './sg-cars.js'
@@ -525,7 +526,7 @@ function interior(p,art,rod){
  }
 }
 function instruments(p,c,art){
- const speed=Math.round(Math.abs(c.v)*3.6),gear=c.v<-.05?'R':c.v>.05?'D':'P'
+ const speed=Math.round(Math.abs(c.v)*3.6),gear=gearLabel(c)
  const k=[p.id,speed,gear,c.clock,c.brake].join('/')
  art.dial.update(k,g=>{
   rect(g,'#0a141d',0,0,512,128)

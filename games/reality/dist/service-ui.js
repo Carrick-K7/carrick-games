@@ -1,3 +1,4 @@
+import {gearLabel} from './driver.js'
 import {S,C,PI,clamp} from './geo.js'
 import {markets,routeByNo,platforms,routes,shopNearby} from './network.js'
 import {shopLayout} from './shop-model.js'
@@ -134,7 +135,7 @@ export function serviceHud(c,p,drive,t,special,force=false){
  }
  $('bothDoors').disabled=Math.abs(c.v)>.09
  const km=Math.round(Math.abs(c.v)*3.6)
- write('busSpeed',km+' km/h')
+ write('busSpeed',gearLabel(c)+'　'+km+' km/h')
  const connection=b.dwell&&!b.route.rev&&info.name==='珠江旭景佳园'&&b.route.no!=='M198'
  $('connection').hidden=!connection
  write('busAt',b.done?'已到终点 · 点站名选线返程':(b.index+1)+' / '+b.route.stops.length+'　往 '+info.end+(b.dwell&&b.frontCmd?'　·　T 关门起步':''))

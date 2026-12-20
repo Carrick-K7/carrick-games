@@ -39,6 +39,9 @@ h2{font-size:23px;letter-spacing:1px}h3{font-size:16px;margin:0 0 11px;color:#b6
 .row{border-top:1px solid #ffffff17;padding:11px 0;gap:10px;font-size:15px}.row>div{gap:6px}.row kbd{font-family:inherit}
 #helpArea p{margin:10px 0;line-height:1.72;color:#c6d4dc;font-size:15px}#helpArea .note{font-size:13px;color:#92a7b3}.primary{margin-top:19px;background:var(--lime);font-weight:650;color:#142831;width:100%;height:46px;border-radius:12px}
 #touch{display:none}
+#touch #shiftPad{align-items:center;align-self:center;border-radius:16px;gap:0}
+#touch #shiftPad button{width:clamp(32px,8vw,46px);height:42px;font-size:23px;padding:0}
+#shiftGear{min-width:16px;text-align:center;font-size:16px;color:var(--lime)}
 @media(max-width:1040px){.guide{gap:8px;padding:11px 15px}.guide i{margin:0 2px}#mini{width:176px}.keys{font-size:14px}#speed{width:152px}}
 @media(max-width:840px),(pointer:coarse){
  :root{--pad:14px}.place{min-height:42px;padding:0 14px;gap:6px}.place h1{font-size:17px}#street{font-size:14px}

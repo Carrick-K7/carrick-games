@@ -1,3 +1,4 @@
+import {announcements} from './announcements.js'
 import {lines} from './voice.js'
 // Real-time mix. Only audio parameters change each frame. All sources are local.
 const TAU=2*Math.PI, {sin,cos,min,max,abs,exp,sqrt}=Math
@@ -221,7 +222,8 @@ export function createMix(c){
   drive((.078*move+.076*load)*quiet*(limo?.2:1),.63+v*.037,t)
   // LS hybrid: electric crawl, then load and speed govern the engine and gear transitions.
   const up=[9,17,24,31],down=[6,13.5,21,27]
-  if(v<.2||!hybrid)gear=0
+  if(car.gear!=null)gear=bound(car.gear-1,0,4)
+  else if(v<.2||!hybrid)gear=0
   else if(gear<4&&v>up[gear]){gear++;shiftEnd=t+.14}
   else if(gear&&v<down[gear-1])gear--
   const rpm=limo?(car.rpm||660):(835+v*[256,170,124,98,78][gear]+835*load)*(1+.005*sin(32*t)+.009*sin(13*t))
@@ -322,22 +324,13 @@ export function setupSound({button,range,amount,car,inside,notice}){
   if(prev.level>0&&prev.level<=100)level=+prev.level
   muted=prev.muted===true
  }catch{}
- let reading=null
- function silence(){if(reading){window.speechSynthesis?.cancel();reading=null}}
+ const allowed=()=>!muted&&!paused&&!background&&!document.hidden
+ const {cancel:silence,say}=announcements('zh-CN',allowed)
  function station(action,name){
   if(!allowed()||!mix)return
   mix.bus(action)
-  if(!name||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return
-  // Keep all announcements on the device. The chime and stop displays work without a voice.
-  const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&/^zh[-_]CN/i.test(v.lang))
-  if(!voice)return
-  silence()
-  const u=reading=new SpeechSynthesisUtterance(action==='go'?'下一站，'+name:name+'，到了。')
-  u.voice=voice;u.lang='zh-CN';u.rate=1.05;u.volume=.68*level/100
-  u.onend=()=>{if(reading===u)reading=null}
-  setTimeout(()=>{if(reading===u&&allowed())window.speechSynthesis.speak(u)},470)
+  if(name)say(action==='go'?'下一站，'+name:name+'，到了。',level)
  }
- const allowed=()=>!muted&&!paused&&!background&&!document.hidden
  function sync(){
   if(!allowed())silence()
   const live=!muted&&!!ctx&&ctx.state==='running'

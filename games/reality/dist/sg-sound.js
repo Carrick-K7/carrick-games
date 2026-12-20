@@ -1,5 +1,6 @@
 // Local, procedural mix. Frequencies are engine orders and road-speed cues,
 // not recorded samples. Emit higher harmonics even at idle for small speakers.
+import {announcements,stationName} from './announcements.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const electric=new Set(['LCK6126EVG','BC12A04'])
 export function driveSound(c){
@@ -7,9 +8,9 @@ export function driveSound(c){
  const sport=c.spec==='carrera',hybrid=c.spec==='jazz'||c.spec==='taxi'
  const load=c.brake||c.open?0:clamp(c.throttle||0),roll=clamp(speed/28)
  const thresholds=bus?[4,8,12,16]:sport?[15,26,38,52,67]:[8,14,22,32,43,56]
- const gear=thresholds.filter(x=>speed>x).length
- const rpm=bus?650+speed*[291,157,109,85,69][gear]+load*182:
-  hybrid?1050+3050*load+speed*26:(sport?875:760)+speed*[373,203,145,112,86,71,62][gear]+load*636
+ const gear=c.gear==null?thresholds.filter(x=>speed>x).length:Math.max(0,c.gear-1)
+ const rpm=c.gear===0?760:bus?650+speed*[291,157,109,85,69][gear]+load*182:
+  hybrid?1050+3050*load+speed*26:(sport?875:760)+speed*[373,203,145,112,86,71,62,55,49][gear]+load*636
  return {speed,load,bus,sport,roll,gear,rpm,
   combustion:ev?0:hybrid?clamp((speed-3)/5+load*.31):1,
   motor:ev?1:hybrid?.71:0}
@@ -61,7 +62,7 @@ export function createVehicleMix(ctx){
   pulse(0,.74,0,.24);pulse(.02,.22,189,.16,72)
   pulse(.591,.199,124,.243,48);pulse(.637,.095,0,.091)
  }
- let lastCar,opened,braked,reverseAt=0,level=0
+ let lastCar,opened,braked,flash,reverseAt=0,level=0
  function update(c,inside){
   const {speed,bus,roll,load,motor,combustion,rpm,sport}=driveSound(c)
   const idle=bus?.136:sport?.109:.062,working=inside?.81:1
@@ -73,6 +74,10 @@ export function createVehicleMix(ctx){
   tyres(.43*Math.sqrt(roll),195+516*roll)
   air(.093*roll*(inside?.45:1),940+456*roll)
   rub(c.brake?.132*clamp(speed/4):0,1280+speed*17)
+  if(bus&&c.blink&&(!lastCar||flash!==c.flash)){
+   pulse(0,.057,c.flash?870:613,.092,235);pulse(.012,.041,0,.072)
+  }
+  flash=c.flash
   if(c===lastCar&&bus){
    if(c.open!==opened)doors(c.open)
    if(!braked&&c.brake&&speed>.6)pulse(0,.457,0,.141)
@@ -93,6 +98,10 @@ export function createVehicleMix(ctx){
     for(const src of events)src.stop()
     lastCar=null;reverseAt=0
    }
+  },
+  station(action){
+   const notes=action==='go'?[523,784]:[830,622]
+   notes.forEach((f,i)=>pulse(i*.16,.32,f,.125))
   },
   horn(bus){
    for(const f of bus?[252,316]:[395,493])pulse(0,.386,f,.188)
@@ -123,7 +132,8 @@ export function drivingAudio(allowed,change,notice){
    ctx.resume().then(()=>{busy=false;failed=false;change()},blocked)
   }catch{blocked()}
  }
- const hush=()=>mix?.volume(0)
+ const voice=announcements('en-SG',allowed)
+ const hush=()=>{voice.cancel();mix?.volume(0)}
  const input=e=>{
   if(e.target.closest?.('#sound,#muteButton,#volume'))return
   if(e.isTrusted&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)unlock()
@@ -135,6 +145,11 @@ export function drivingAudio(allowed,change,notice){
  })
  return {
   running,unlock,hush,
+  station(action,name,level){
+   if(!allowed()||!level)return
+   mix?.station(action)
+   voice.say((action==='go'?'Next stop. ':'Now at ')+stationName(name),level)
+  },
   horn:bus=>{if(allowed())mix?.horn(bus)},
   tick(car,inside,volume){
    if(!running())return

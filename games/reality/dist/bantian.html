@@ -78,6 +78,7 @@
 <div id="foot" class="glass" hidden><svg><use href="#i-walk"/></svg>步行</div>
 <div id="touch">
  <div><button class="circle glass" data-key="KeyA"><svg style="transform:rotate(-90deg)"><use href="#i-chevron"/></svg></button><button class="circle glass" data-key="KeyD"><svg style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></button></div>
+ <div id="shiftPad" class="glass"><button id="shiftDown" aria-label="降挡">−</button><b id="shiftGear">1</b><button id="shiftUp" aria-label="升挡">+</button></div>
  <div><button class="circle glass" data-key="KeyS"><svg style="transform:rotate(180deg)"><use href="#i-chevron"/></svg></button><button class="circle glass" data-key="KeyW"><svg><use href="#i-chevron"/></svg></button></div>
 </div>
 <div id="sources"><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap 贡献者</a><span> · </span><a target="_blank" rel="noopener" href="https://doi.org/10.6084/m9.figshare.28904453.v4">3D-GloBFP</a> · <a target="_blank" rel="noopener" href="https://doi.org/10.17632/b4t2wxhn2y.5">CMAB</a></div>
@@ -133,7 +134,7 @@
     </section>
     <section id="driverPrefs" data-page="drive" role="tabpanel" aria-labelledby="driveTab" hidden>
      <div class="controlsSettings">
-      <div class="settingItem"><div><b>鼠标驾驶</b><small id="mouseTip">左键加速，右键制动或倒车，按住左右移动转向。中键拖动环顾。</small></div><button class="toggle" id="mouseSwitch" role="switch" aria-checked="true" aria-label="鼠标驾驶"></button></div>
+      <div class="settingItem"><div><b>鼠标驾驶</b><small id="mouseTip">W 油门，S 刹车。横移鼠标转向，中键拖动环顾。</small></div><button class="toggle" id="mouseSwitch" role="switch" aria-checked="true" aria-label="鼠标驾驶"></button></div>
       <div class="settingItem"><label for="sensitivity">转向灵敏度</label><input id="sensitivity" type="range" min="25" max="175" step="5" value="100"><output id="sensitivityValue" for="sensitivity">100%</output></div>
       <div class="settingItem"><div><b>踏板特写</b><small>驾驶位显示油门和制动踏板的实时行程。</small></div><button class="toggle" id="pedalSwitch" role="switch" aria-label="踏板特写" aria-checked="false"></button></div>
       <div class="settingItem"><label for="volume">游戏音量</label><input id="volume" type="range" min="0" max="100" step="1" value="76"><output id="volumeValue" for="volume">76%</output></div>
@@ -154,7 +155,7 @@
   </div>
   <div id="aboutArea" hidden>
    <button class="settingLink" id="backHelp">‹　返回设置</button>
-   <h3>Carrick Reality　2.7.0</h3>
+   <h3>Carrick Reality　2.8.0</h3>
    <p><a id="accessLink" href="./access.html" target="_blank" rel="noopener">道路可达性核查 · 查看全部 355 个原始端点</a></p>
    <p>地图放大后，红色横杠标出路尽头。核查图按游戏道路的共用节点和高度计算，包含边界截口。未核实的支路连接为游戏拟合，不代表真实车辆可通行。</p>
    <p>按 M 可直达云亭、水云间剧场、6 栋乐读书房和 11 栋下沉广场。上层步道与地面车行道分开，楼梯以金色标出。参考<a target="_blank" rel="noopener" href="https://www.gooood.cn/pavilion-c-china-by-o-office-architects.htm">云亭设计图</a>、<a target="_blank" rel="noopener" href="https://www.d-arts.cn/article/article_info/key/MTIwMzg5MTA1MzCD34FlsJyscw.html">二期景观照明</a>与公开商铺地址。立面、标高、楼梯、商铺次序及营业状态为模拟。</p>
@@ -168,7 +169,7 @@
    <p>坂雪岗大道、五和大道、吉华路和贝尔路部分路段参考<a target="_blank" rel="noopener" href="https://www.sznews.com/news/content/2020-04/16/content_23064163_0.htm">道路改造资料</a>，岗头附近按<a target="_blank" rel="noopener" href="https://www.sznews.com/news/content/mb/2020-05/26/content_23188785.htm">环城路工程</a>调整。部分站位参考<a target="_blank" rel="noopener" href="https://www.amap.com/place/BV11041895">高德公交站点</a>。道路宽度、双向站台和转弯半径为模拟值，未逐处实测。</p>
    <h3>深圳公交</h3>
    <p>按 5 打开线路表，点选始发站或任一中途站。M198 可从珠江旭景佳园直达天安云谷，反向多停岗头地铁站。坂田旭景佳园总站可先乘 M288、M453 或 M505，到珠江旭景佳园换 M198。到站点击站名即可选同站线路。</p>
-   <p>W / S 控速、A / D 转向。停稳后按 [ 或 ] 分别控制前后门，T 同时开关。开门时车辆锁止。偏离线路按 P 回到前一站。使用本机支持的普通话语音报站，无语音时播放提示音。</p>
+   <p>W 油门，S 刹车。Shift 升挡，Ctrl 降挡。R 重播站名。停稳后按 [ 或 ] 分别控制前后门，T 同时开关。开门时车辆锁止。偏离线路按 P 回到前一站。使用本机支持的普通话语音报站，无语音时播放提示音。</p>
    <p>站序参考<a href="https://jtys.sz.gov.cn/jtzx/wycx/gjcx/gjfw/content/post_12216644.html" target="_blank" rel="noopener">深圳市交通运输局公开表</a>和<a href="https://www.modiauto.com.cn/cx/bus_7077.html" target="_blank" rel="noopener">线路站表</a>。线路仅开行游戏区间，站位、行车线、停靠时长、车辆及配时均为模拟。高峰专线 221 号和高快巴士 32 号在游戏中全天开放。未接入实时调度和临时改线。</p>
    <p>选线时显示本区间的代表车型，多种配车可按「换车型」切换。982 为单组塞拉门，按 T 开关车门。车型参考<a href="https://sztrans.huijiwiki.com/wiki/M198" target="_blank" rel="noopener">深圳交通百科配车记录</a>、<a href="https://m.chinabuses.com/product/buses/9307.html" target="_blank" rel="noopener">车型参数</a>和实车照片。车身、门位、涂装、车牌和座舱为模拟。创维 8.5 米车、10.5 米车的外廓按同系列估算，8.5 米和 11 米车的轴距为估算。没有接入实时车辆调度。</p>
    <p>保留 M568 历史区间。根据<a href="https://www.lg.gov.cn/bmzz/jtysj/xxgk/qt/gzdt/content/post_12966988.html" target="_blank" rel="noopener">龙岗区线路调整公告</a>，原 M568 已更名为高峰专线 68 号，部分站点已取消。</p>
@@ -188,8 +189,8 @@
    <p>车辆轮廓、座舱和玻璃为程序建模。部分公交采用相近批次或同系列内饰参考。创维 8.5 米、10.5 米和 11 米车型的部分尺寸含估算。<a href="https://www.mercedes-benz.com.cn/content/dam/mb-vehicles-data-cn/2024brochure/oct/Mercedes-Maybach-S-Class.pdf" target="_blank" rel="noopener">迈巴赫 S 级配置资料</a></p>
    <p>从道路直接驶入草地、空地或铺装广场，按 P 返回道路。地图放大后可直接点选空地，也可以按住 Shift 点击。轮胎按接触面分别计算附着和阻力，悬架随加减速、转弯和地面高差响应。车辆动力、路面起伏与悬架参数为游戏近似值。</p>
    <p>橙线标出模拟范围。护栏、封路标志和界外延伸的道路、树丛为游戏场景。水面、建筑、树干、隔离带、桥边及陡坡会限制通行。</p>
-   <p>按 O 打开踏板特写。前进中按 S 制动，停稳后继续按住 S 切入倒挡。空格拉手刹。按 Q 或 E 操作转向灯。</p>
-   <p>按住 Shift 和 W 轻踩油门，路口请自行制动。驶入最左车道或打左转灯可查看左转信号。点击或按键后启用声音。</p>
+   <p>按 O 打开踏板特写。制动和油门踏板会随操作移动。空格拉手刹。按 Q 或 E 操作转向灯。</p>
+   <p>Shift 升挡，Ctrl 降挡。W 油门，S 刹车。停稳后降至 R 挡，按 W 倒车。驶入最左车道或打左转灯可查看左转信号。点击或按键后启用声音。</p>
    <p>车辆外观、座舱与动态表现按公开规格和照片近似重建。出租车参考<a target="_blank" rel="noopener" href="https://product.58che.com/280/279609/param.shtml">比亚迪 e6 出租版</a>和<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:(CHN-Guangdong)_Taxis_along_Fuhua_Road_2024-05-26.jpg">深圳街头实拍</a>。</p>
    <h3>坂田街道</h3>
    <p class="note">143 个地图信号点，五和路口另补 3 个模拟点。布龙路与坂雪岗大道参考<a href="https://static.nfnews.com/content/202604/13/c12332534.html?enterColumnId=79" target="_blank" rel="noopener">2026 年改造航拍图</a>。灯杆、停止线、等候区、相位和倒计时均为推算，未连接实时信控。</p>

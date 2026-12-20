@@ -27,7 +27,7 @@ function irregularity(x,z){
  return .044*S(x*1.97+z*1.29)+.031*S(3.27*z-2.92*x)+.016*C(7.3*x+4.2*z)+.009*S(12.01*z-9.03*x)
 }
 export function resetChassis(c){
- Object.assign(c,{rpm:0,gearIndex:0,controls:null,wheels:null,sprung:null,throttle:0,jolt:0,tremor:0,yawRate:0,rack:0,wheelAngle:0,roll:0,pitch:0,lift:0,buzz:0,rough:0,slip:0,shiftTime:0,load:0,deck:undefined,grade:0,bank:0,patch:0})
+ Object.assign(c,{rpm:0,gear:undefined,gearIndex:0,controls:null,wheels:null,sprung:null,throttle:0,jolt:0,tremor:0,yawRate:0,rack:0,wheelAngle:0,roll:0,pitch:0,lift:0,buzz:0,rough:0,slip:0,shiftTime:0,load:0,deck:undefined,grade:0,bank:0,patch:0})
 }
 export function worldAt(c,x,y,z){
  const tilt=-c.pitch||0,lean=c.roll||0,u=x*C(lean)+y*S(lean),k=y*C(lean)-x*S(lean),v=z*C(tilt)+k*S(tilt)
@@ -148,9 +148,10 @@ export function driveStep(c,m,dt,time,input,blocked=()=>false){
   suspension(c,m,dt,0,0)
  }
  c.stopped=false
- const stopping=f*old<0
+ const stopping=input.brake||f*old<0
  c.brake=hand||stopping
- if(stopping)c.shiftTime=.32
+ if(input.brake){c.shiftTime=0;c.throttle=0}
+ else if(stopping)c.shiftTime=.32
  else c.shiftTime=f?max(0,c.shiftTime-dt):0
  c.throttle=ease(c.throttle,hand||stopping||c.shiftTime>0?0:f,stopping||hand?30:!f?12:f<0||m.id===5?4.1:m.id===1?20:m.id===0?11:8,dt)
  c.steer=ease(c.steer,steer,steer?6.35:9.8,dt)
@@ -210,8 +211,11 @@ export function driveStep(c,m,dt,time,input,blocked=()=>false){
   const ratios=[5.5,3.33,2.31,1.66,1.21,1,.86,.72,.6]
   let n=clamp(c.gearIndex||0,0,8)
   const rev=u*71.6
-  if(n<8&&rev*ratios[n]>1760+3620*demand)n++
-  if(n&&rev*ratios[n]<885+1130*demand)n--
+  if(c.gear!=null)n=Math.max(0,c.gear-1)
+  else{
+   if(n<8&&rev*ratios[n]>1760+3620*demand)n++
+   if(n&&rev*ratios[n]<885+1130*demand)n--
+  }
   c.gearIndex=n;c.rpm=ease(c.rpm||660,max(660+810*demand,rev*ratios[n]),10,dt)
  }
  c.load=ease(c.load||0,acc,11,dt)

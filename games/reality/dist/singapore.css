@@ -49,7 +49,15 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 .scheduleFilters button{flex:1 1 auto;padding-inline:5px;white-space:normal;line-height:1.3;font-size:clamp(11px,1.04vw,13px)}
 
 /* Singapore settings and the orbitable showroom */
-#inputMode{position:fixed;right:var(--pad);bottom:calc(var(--pad) + 76px);padding:7px 13px;font-size:14px}
+#driveTools{position:fixed;right:var(--pad);bottom:calc(var(--pad) + 76px);display:flex;align-items:center;gap:8px}
+#inputMode{padding:7px 13px;font-size:14px}
+#signals{padding:2px}
+#signals button{padding:4px 9px;min-height:36px}
+#signals svg{width:22px;stroke-width:1.4}
+#signals .lit svg{fill:var(--lime);filter:drop-shadow(0 0 4px #bdfb6a80)}
+#shifter{display:flex;align-self:center}
+#shifter button{padding:0;min-height:36px;min-width:36px;font-size:22px}
+@media(max-width:910px){#shifter button{min-width:33px}#counter{gap:5px}#signals button{padding:4px 6px}}
 #inputMode svg{color:var(--lime)}
 #panel:has(#prefs:not([hidden])){width:min(890px,94vw);padding:22px 25px;overflow:hidden;display:flex;flex-direction:column}
 #panel:not([open]){display:none!important}
@@ -109,7 +117,7 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 #prefs summary{padding:12px 0;font-weight:600;color:#d1e6ec}
 #prefs details{border-top:1px solid #ffffff17}
 @media(pointer:coarse),(max-width:680px){
- #inputMode{bottom:212px}
+ #driveTools{bottom:212px}
  #counter b{font-size:30px}
 }
 @media(max-width:680px),(max-height:560px){
@@ -140,7 +148,7 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 }
 @media(max-height:535px){
  #counter b{font-size:30px}
- #inputMode{bottom:69px;right:var(--pad);min-height:32px;padding:5px 10px}
+ #driveTools{bottom:69px}#inputMode{min-height:32px;padding:5px 10px}
  #touch{bottom:113px}
 }
 #modelList .short{display:none}
