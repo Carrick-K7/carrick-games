@@ -1,3 +1,4 @@
+import { DATA_FONT, UI_FONT } from './villaTypography.js';
 import * as THREE from 'three';
 import type {VillaModelBuilder} from './villaModel.js';
 import {bentRail, roundedLoop, sectionLoft, type P3} from './villaVehicleSections.js';
@@ -9,12 +10,12 @@ export function inkKey(c:CanvasRenderingContext2D,slot:number,label:string,width
   const x=64*(slot%16), y=64*Math.floor(slot/16);
   const alpha=/^[A-Z0-9]$/.test(label), light=alpha || label===' ', esc=label==='Esc', enter=label==='Enter';
   c.fillStyle=esc?'#4e8987':enter?'#bb865b': light?'#c7c5b9':'#686f70';c.fillRect(x,y,64,64);
-  c.fillStyle=light?'#394647':'#f3ead5';c.font=`650 ${label.length>2?21:34}px system-ui,sans-serif`;
+  c.fillStyle=light?'#394647':'#f3ead5';c.font=`650 ${label.length>2?21:34}px ${UI_FONT}`;
   c.textBaseline='middle';c.textAlign='left';
   // The slot is stretched with its key. Condense only the ink on 1.5–2.75u keys.
   c.save();c.translate(x+8,y+(label.length===1?34:31));c.scale(Math.min(1,.026/width),1);c.fillText(label,0,0,53*Math.max(1,width/.026));c.restore();
   if(/^[0-9]$/.test(label)){
-    c.font='500 15px system-ui,sans-serif';c.fillText(')!@#$%^&*('[Number(label)],x+41,y+17);
+    c.font=`500 15px ${UI_FONT}`;c.fillText(')!@#$%^&*('[Number(label)],x+41,y+17);
   }
   if(label==='F'||label==='J'){c.fillStyle='#8a8f83';c.fillRect(x+24,y+52,22,3);}
 }
@@ -26,7 +27,7 @@ export function studioScreen(c:CanvasRenderingContext2D,meters:boolean,w:number,
   c.save();c.scale(w/640,h/360);
   c.fillStyle='#26383d';c.fillRect(0,0,640,360);
   c.fillStyle='#1b282e';c.fillRect(0,0,640,40);c.fillRect(0,328,640,32);
-  c.font='600 16px system-ui,sans-serif';c.fillStyle='#e3d5b6';c.fillText(meters?'MONITOR  /  INLET SESSION':'FIELD NOTES    /    INLET SESSION',18,26);
+  c.font=`600 16px ${UI_FONT}`;c.fillStyle='#e3d5b6';c.fillText(meters?'MONITOR  /  INLET SESSION':'FIELD NOTES    /    INLET SESSION',18,26);
   c.fillStyle='#7b9d96';c.fillRect(19,346,78,2);
   if(meters) {
     for(let i=0;i<12;i++){
@@ -34,12 +35,12 @@ export function studioScreen(c:CanvasRenderingContext2D,meters:boolean,w:number,
       for(let j=0;j<17;j++){
         c.fillStyle=j>=amp?'#344d51':j>11?'#d9ad70':'#90b6a6';c.fillRect(x,277-j*12,23,7);
       }
-      c.fillStyle='#708c8c';c.font='12px monospace';c.fillText(String(i+1).padStart(2,'0'),x+2,304);
+      c.fillStyle='#708c8c';c.font=`12px ${DATA_FONT}`;c.fillText(String(i+1).padStart(2,'0'),x+2,304);
     }
   } else {
     for(let j=0;j<5;j++){
       const y=65+j*49;c.fillStyle=j%2?'#33494c':'#31444a';c.fillRect(16,y,608,43);
-      c.fillStyle='#aebfb4';c.font='12px system-ui,sans-serif';c.fillText(['01   PIER','02   TIDE','03   REEDS','04   ROOM','05   PRINT'][j],25,y+25);
+      c.fillStyle='#aebfb4';c.font=`12px ${UI_FONT}`;c.fillText(['01   PIER','02   TIDE','03   REEDS','04   ROOM','05   PRINT'][j],25,y+25);
       const x0=115+(j*35)%112,end=591-(j*33)%78;c.fillStyle=['#628a83','#667c88','#97896f','#628177','#6d8690'][j];c.fillRect(x0,y+5,end-x0,33);
       c.strokeStyle='#d1d4ba';c.lineWidth=1;c.beginPath();
       for(let x=x0+3;x<end-2;x+=3){const t=(x-x0)/(end-x0),envelope=Math.sin(Math.PI*t)**.45;

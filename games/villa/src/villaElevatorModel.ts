@@ -1,3 +1,4 @@
+import { DATA_FONT } from './villaTypography.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { IndexedFittingBuilder, cabinetPull, panel, piercedPanel, surround, vessel } from './villaFittingGeometry.js';
@@ -232,10 +233,10 @@ export function createVillaElevatorModel(parent: THREE.Object3D): {
     displayKey = key;
     ctx.clearRect(0,0,256,256);
     ctx.fillStyle = '#ffde99'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 29px Arial, sans-serif';
+    ctx.font = `bold 29px ${DATA_FONT}`;
     const arrow = state.phase === 'moving' ? (state.target > state.floor ? '↑' : '↓') : '';
     ctx.fillText(`${state.floor + 1}${arrow}`,128,16);
-    ctx.font='bold 27px Arial, sans-serif';
+    ctx.font=`bold 27px ${DATA_FONT}`;
     const cell=(row:number,glyph:string)=>ctx.fillText(glyph,128,row*32+16);
     for(let floor=1;floor<=3;floor++) {
       // Inlaid numerals remain legible under an unlit directional return. The

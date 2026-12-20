@@ -1,9 +1,10 @@
+import { TITLE_FONT } from './villaTypography.js';
 import * as THREE from 'three';
 import { paintTeaRegister, TEA_REGISTER_HEIGHT } from './villaTeaLabels.js';
 
 /** All marks belong to the house: the watercourse, garden specimens and the
  * little glasshouse recur in its prints, field notes and privately bound books.
- * One opaque, scene-owned sheet; no text meshes, fonts, image fetches or decals. */
+ * One opaque, scene-owned sheet; no text meshes, separate fetches or decals. */
 export const HOUSE_TITLES = [
   'The Mill Reach', 'Under the Hornbeams', 'Stone & Sill', 'Twelve Kitchen Herbs',
   'Waders at Dusk', 'Limewash Notebook', 'Orchard Weather', 'The Long Border',
@@ -39,7 +40,7 @@ function path(c:C, pts:readonly XY[], color:string, width=1, fill=false) {
   if(fill) {c.closePath(); c.fillStyle=color; c.fill();} else {c.lineWidth=width; c.strokeStyle=color; c.stroke();}
 }
 function text(c:C,t:string,x:number,y:number,size:number,color:string,italic=false){
-  c.fillStyle=color; c.font=`${italic?'italic ':''}${size}px Georgia, serif`; c.fillText(t,x,y);
+  c.fillStyle=color; c.font=`${italic?'italic ':''}${size}px ${TITLE_FONT}`; c.fillText(t,x,y);
 }
 function oval(c:C,x:number,y:number,rx:number,ry:number,angle:number,paint:string){
   c.fillStyle=paint; c.beginPath(); c.ellipse(x,y,rx,ry,angle,0,2*Math.PI); c.fill();

@@ -1,3 +1,4 @@
+import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
 import { VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH, VILLA_PRIVATE_PROMENADE, VILLA_PRIVATE_STANDS } from './villaPrivateApron.js';
@@ -27,8 +28,6 @@ import { BROOK_WALK_ROWS } from './villaBrookWalkLayout.js';
 import { POOL, STAIR_HOLE, VILLA_BLOCKS, VILLA_ROOMS, villaFloor, type VillaPosition } from './villaWorld.js';
 import type { VillaDrivingState } from './villaDriving.js';
 import type { VillaPetsState } from './villaPets.js';
-
-const UI_FONT = 'system-ui, -apple-system, sans-serif';
 
 export interface VillaMapButton {
   id: string;
@@ -134,7 +133,7 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     ctx.font=`600 ${Math.max(11,Math.min(14,12*s))}px ${UI_FONT}`;ctx.fillStyle=dark?'#fff4dc':'#294234';
     ctx.textAlign='left';ctx.fillText(zh?'主屋':'Home',mx(estate.minX),mz(estate.minZ)-6);
     ctx.textAlign='right';ctx.fillText(zh?'私人停机坪':'Private apron',mx(terminal.x)-4,mz(terminal.z)-9);
-    const bar=r===VILLA_FLIGHT_MAP_BOUNDS?200:50;ctx.textAlign='left';ctx.font=`${Math.max(10,11*s)}px ${UI_FONT}`;
+    const bar=r===VILLA_FLIGHT_MAP_BOUNDS?200:50;ctx.textAlign='left';ctx.font=`500 ${Math.max(10,11*s)}px ${DATA_FONT}`;
     const bx=left+7,by=top+(b.maxZ-b.minZ)*scale-7;ctx.fillRect(bx,by,bar*scale,2);ctx.fillText(`${bar} m`,bx,by-3);
   } else {
   ctx.strokeStyle = dark ? '#9eab86' : '#bac895'; ctx.lineWidth = Math.max(1, scale * .35);
@@ -214,12 +213,38 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
   ctx.fillText(legend, panel.x + 8 * s, panel.y + panel.h - 12 * s, panel.w - 16 * s);
 }
 
+// Portrait plans have little room for names inside the walls. Pair the room
+// numbers with full names below the drawing, in the same order on both floors.
+function drawRoomIndex(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOptions,
+  rooms: typeof VILLA_ROOMS, start: number, columns: number, rowHeight: number) {
+  const { zh, dark, scale: s, panel: p } = opts;
+  const column = (p.w - 24 * s) / columns;
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  rooms.forEach((room, i) => {
+    const x = p.x + 12 * s + i % columns * column, y = start + Math.floor(i / columns) * rowHeight;
+    ctx.fillStyle = dark ? '#49594b' : '#d8d0bb';
+    ctx.fillRect(x, y, column - 10 * s, s);
+    ctx.fillStyle = dark ? '#e2c78c' : '#816238';
+    ctx.font = `500 ${13 * s}px ${DATA_FONT}`;
+    ctx.fillText(String(i + 1).padStart(2, '0'), x, y + rowHeight / 2);
+    ctx.fillStyle = dark ? '#fff5df' : '#344b3f';
+    ctx.font = `500 ${14 * s}px ${UI_FONT}`;
+    const label = zh ? room.zh : room.name;
+    const lines = !zh && column < 180 * s && label.length > 13 ? label.split(/ (?=& )/) : [label];
+    lines.forEach((line, j) => ctx.fillText(line, x + 24 * s,
+      y + rowHeight / 2 + (j - (lines.length - 1) / 2) * 14 * s, column - 34 * s));
+  });
+  ctx.restore();
+}
+
 export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, height: number, opts: VillaMapDrawOptions) {
   const { zh, dark, compact, touchMode, scale: s, mapFloor, panel: p, close, tabs, position, yaw, state } = opts;
   ctx.fillStyle = 'rgba(19,27,24,.66)'; ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = dark ? '#222d28' : '#f4efe4'; rounded(ctx, p.x, p.y, p.w, p.h, 12);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = dark ? '#f5eddf' : '#3e4b40';
-  if (!compact) { ctx.font = `500 25px ${UI_FONT}`; ctx.fillText(zh ? '家的导览图' : 'Find your way home', p.x + 28, p.y + 42); }
+  if (!compact) { ctx.font = `600 28px ${TITLE_FONT}`; ctx.fillText(zh ? '家的导览图' : 'Find your way home', p.x + 28, p.y + 42); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${28 * (compact ? s : 1)}px ${UI_FONT}`;
   ctx.fillText('×', close.x + close.w / 2, close.y + close.h / 2);
   for (const tab of tabs) {
@@ -227,19 +252,37 @@ export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, 
     ctx.fillStyle = selected ? (dark ? '#b9c9ad' : '#46614e') : (dark ? '#344039' : '#e2dfd2');
     rounded(ctx, tab.x, tab.y, tab.w, tab.h);
     ctx.fillStyle = selected ? (dark ? '#24342b' : '#ffffff') : (dark ? '#eee5d5' : '#4b5a4c');
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${15 * s}px ${UI_FONT}`;
-    ctx.fillText(tab.label, tab.x + tab.w / 2, tab.y + tab.h / 2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `600 ${15 * s}px ${TITLE_FONT}`;
+    ctx.fillText(tab.label, tab.x + tab.w / 2, tab.y + tab.h / 2, tab.w - 6 * s);
   }
   ctx.textBaseline = 'alphabetic';
   if (mapFloor === -1) { if(opts.apronGuide)drawVillaApronGuide(ctx,opts);else drawEstateOverview(ctx, opts); return; }
 
   const shell = { minX: WEST.outer - 2, maxX: EAST.outer + 2, minZ: NORTH.outer - 2, maxZ: SOUTH.outer + 3 };
   const groundWest = Math.min(shell.minX, POOL.minX - 2);
+  const groundNorth = Math.min(shell.minZ, VILLA_GARAGE_EXTENT.minZ - 1);
   const range = mapFloor === 0
-    ? { x: groundWest, z: shell.minZ, w: VILLA_GARAGE_EXTENT.maxX + 3 - groundWest, d: 25 - shell.minZ }
+    ? { x: groundWest, z: groundNorth, w: VILLA_GARAGE_EXTENT.maxX + 3 - groundWest, d: 25 - groundNorth }
     : { x: shell.minX, z: shell.minZ, w: shell.maxX - shell.minX, d: shell.maxZ - shell.minZ };
-  const scale = Math.min((p.w - 50) / range.w, (p.h - (compact ? 80 * s : 185)) / range.d);
-  const left = p.x + (p.w - range.w * scale) / 2, top = p.y + (compact ? 57 * s : 133);
+  const rooms = VILLA_ROOMS.filter(room => room.floor === mapFloor);
+  const rows = Math.ceil(rooms.length / 2);
+  const scale = Math.min((p.w - (compact ? 24 * s : 50)) / range.w, (p.h - (compact ? 84 * s : 185)) / range.d);
+  const extra = p.h - range.d * scale;
+  const directory = compact && rooms.length > 1 && extra >= (164 + 29 * rows) * s;
+  const left = p.x + (p.w - range.w * scale) / 2;
+  const top = p.y + (directory ? 110 * s : compact ? 57 * s + Math.max(0, extra - 84 * s) / 2 : 133);
+  if (directory) {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.font = `600 ${21 * s}px ${TITLE_FONT}`;
+    ctx.fillText(mapFloor === 0 ? (zh ? '生活与花园' : 'Living & garden') : (zh ? '卧室与阅读' : 'Bedrooms & reading'),
+      p.x + 14 * s, top - 16 * s, p.w - 85 * s);
+    ctx.restore();
+    const space = extra - 164 * s;
+    const columns = space >= 35 * s * rooms.length ? 1 : 2;
+    const step = Math.min(52 * s, space / (columns === 1 ? rooms.length : rows));
+    drawRoomIndex(ctx, opts, rooms, top + range.d * scale + 18 * s, columns, step);
+  }
   const mx = (x: number) => left + (x - range.x) * scale;
   const mz = (z: number) => top + (z - range.z) * scale;
   ctx.fillStyle = dark ? '#344736' : '#dce4ca';
@@ -269,12 +312,17 @@ export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, 
       ctx.fillStyle = '#ead9a8'; ctx.beginPath(); ctx.arc(mx(pet.x), mz(pet.z), 2.5, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = dark ? '#f3e7c4' : '#3c4b3e'; ctx.textAlign = 'center'; ctx.font = `${touchMode ? 10 * s : 12}px ${UI_FONT}`;
-    ctx.fillText(zh ? '↓ 南侧田园 · 庭院页查看' : '↓ South estate · see Estate tab', mx(6), mz(23), 25 * scale);
+    if (!directory) ctx.fillText(zh ? '↓ 南侧田园 · 庭院页查看' : '↓ South estate · see Estate tab', mx(6), mz(23), 25 * scale);
   }
-  for (const room of VILLA_ROOMS.filter(r => r.floor === mapFloor)) {
+  for (const [i, room] of rooms.entries()) {
     ctx.fillStyle = dark ? '#697465' : '#e8ddc6';
     ctx.fillRect(mx(room.minX) + 1, mz(room.minZ) + 1, (room.maxX - room.minX) * scale - 2, (room.maxZ - room.minZ) * scale - 2);
     ctx.fillStyle = dark ? '#fff6e6' : '#485442'; ctx.textAlign = 'center'; ctx.font = `500 ${touchMode ? 11 * s : 13}px ${UI_FONT}`;
+    if (directory) {
+      ctx.font = `500 ${12 * s}px ${DATA_FONT}`;
+      ctx.fillText(String(i + 1).padStart(2, '0'), mx((room.minX + room.maxX) / 2), mz((room.minZ + room.maxZ) / 2) + 4 * s);
+      continue;
+    }
     const label = zh ? room.zh.split(' · ')[0] : touchMode ? room.name.split(' ')[0] : room.name.replace(' & workshop', '').replace('Primary', 'Main');
     ctx.fillText(label, mx((room.minX + room.maxX) / 2), mz((room.minZ + room.maxZ) / 2), (room.maxX - room.minX) * scale - 6);
   }
@@ -310,11 +358,11 @@ export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, 
   ctx.fillRect(mx(STAIR_HOLE.minX + .05), mz(STAIR_HOLE.minZ), (STAIR_HOLE.maxX - STAIR_HOLE.minX - .1) * scale, (STAIR_HOLE.maxZ - STAIR_HOLE.minZ) * scale);
   ctx.strokeStyle = '#695c44'; ctx.lineWidth = 1;
   for (let z = -5.5; z < 0.5; z += 0.5) { ctx.beginPath(); ctx.moveTo(mx(-0.7), mz(z)); ctx.lineTo(mx(3.1), mz(z)); ctx.stroke(); }
-  ctx.fillStyle = '#334339'; ctx.font = `bold 18px ${UI_FONT}`; ctx.fillText('↑ ↓', mx(1.2), mz(-3));
-  ctx.font = `12px ${UI_FONT}`; ctx.fillText(zh ? '楼梯' : 'Stairs', mx(1.2), mz(1.8));
+  ctx.fillStyle = '#334339'; ctx.font = `bold ${compact ? 11 * s : 18}px ${UI_FONT}`; ctx.fillText(compact ? '↑↓' : '↑ ↓', mx(1.2), mz(-3), 4 * scale);
+  if (!compact) { ctx.font = `12px ${UI_FONT}`; ctx.fillText(zh ? '楼梯' : 'Stairs', mx(1.2), mz(1.8)); }
   ctx.fillStyle = dark ? '#c1b38d' : '#b6c6aa';
   ctx.fillRect(mx(VILLA_ELEVATOR.minX), mz(VILLA_ELEVATOR.minZ), (VILLA_ELEVATOR.maxX - VILLA_ELEVATOR.minX) * scale, (VILLA_ELEVATOR.maxZ - VILLA_ELEVATOR.minZ) * scale);
-  ctx.fillStyle = '#334339'; ctx.font = `bold 14px ${UI_FONT}`;
+  ctx.fillStyle = '#334339'; ctx.font = `bold ${compact ? 11 * s : 14}px ${UI_FONT}`;
   ctx.fillText('↕', mx(VILLA_ELEVATOR.centerX), mz(VILLA_ELEVATOR.centerZ) + 4);
   if (villaFloor(position.y) === mapFloor && position.x >= range.x && position.x <= range.x + range.w
     && position.z >= range.z && position.z <= range.z + range.d) {
@@ -326,5 +374,7 @@ export function drawVillaMapPanel(ctx: CanvasRenderingContext2D, width: number, 
   const legend = compact ? (zh ? '橙色：你 · ↑↓楼梯 · ↕电梯' : 'Orange: you · ↑↓ stairs · ↕ lift')
     : (zh ? '橙色箭头是你 · ↑↓ 楼梯 · ↕ 电梯：E 呼叫，进入后 1 / 2 / 3 选层 · 地图不传送' : 'Orange: you · ↑↓ stairs · ↕ elevator: E to call, 1 / 2 / 3 inside · Map does not teleport');
   ctx.fillText(legend, p.x + 8 * s, p.y + p.h - (compact ? 8 * s : 21), p.w - 16 * s);
-  ctx.fillText(zh ? '↑ 北 N' : '↑ N', p.x + 10 * s, top + 18 * s);
+  if (directory) ctx.textAlign = 'right';
+  ctx.fillText(zh ? '↑ 北 N' : '↑ N', directory ? p.x + p.w - 14 * s : p.x + 10 * s, top + (directory ? -16 : 18) * s);
+  ctx.textAlign = 'left';
 }

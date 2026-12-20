@@ -1,3 +1,4 @@
+import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 /** Pure, deterministic gravel rally. Distances are metres; time is seconds. */
 export interface VillaRaceState {
   speed: number;
@@ -162,7 +163,7 @@ export function drawVillaRace(ctx: CanvasRenderingContext2D, w: number, h: numbe
       const x = near.x + near.half * side * 1.28, size = 55 * near.p;
       ctx.fillStyle = '#594d39'; ctx.fillRect(x - 2 * near.p, near.y - size, 4 * near.p, size);
       ctx.fillStyle = '#ece1b9'; ctx.fillRect(x - size * .45, near.y - size * 1.4, size * .9, size * .55);
-      ctx.fillStyle = '#445344'; ctx.font = `${Math.max(1, 18 * near.p)}px Arial`; ctx.fillText('SPLIT', x - size * .38, near.y - size);
+      ctx.fillStyle = '#445344'; ctx.font = `${Math.max(1, 18 * near.p)}px ${UI_FONT}`; ctx.fillText('SPLIT', x - size * .38, near.y - size);
     }
     ctx.restore();
   }
@@ -175,21 +176,21 @@ export function drawVillaRace(ctx: CanvasRenderingContext2D, w: number, h: numbe
   for (const a of [0, Math.PI, Math.PI / 2]) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 60, Math.sin(a) * 60); } ctx.stroke();
   ctx.fillStyle = '#e7c95d'; ctx.fillRect(-5, -71, 10, 14); ctx.restore();
   ctx.fillStyle = 'rgba(20,37,34,.9)'; ctx.fillRect(0, 0, 960, 77);
-  ctx.fillStyle = '#f1f1df'; ctx.font = '500 24px Arial'; ctx.fillText('Pine Ridge · Gravel rally', 24, 31);
-  ctx.font = '18px Arial'; ctx.fillText(`Stage run ${state.laps + 1} · ${Math.floor(state.distance % VILLA_RACE_LAP_LENGTH)} / 2400 m`, 24, 59);
+  ctx.fillStyle = '#f1f1df'; ctx.font = `500 24px ${TITLE_FONT}`; ctx.fillText('Pine Ridge · Gravel rally', 24, 31);
+  ctx.font = `18px ${UI_FONT}`; ctx.fillText(`Stage run ${state.laps + 1} · ${Math.floor(state.distance % VILLA_RACE_LAP_LENGTH)} / 2400 m`, 24, 59);
   ctx.fillText(`Split ${state.checkpoint % 4} / 4 · ${note}`, 525, 30);
   ctx.fillText(`Time ${state.lapTime.toFixed(1)}s${state.bestLap === null ? '' : ` · Best ${state.bestLap.toFixed(1)}s`}`, 525, 58);
-  ctx.fillStyle = '#e7c95d'; ctx.font = '500 34px monospace'; ctx.fillText(`${Math.round(state.speed * 3.6)}`, 24, 524);
-  ctx.font = '16px Arial'; ctx.fillText('km/h', 100, 521);
-  ctx.fillStyle = '#eef2df'; ctx.font = '14px Arial'; ctx.fillText('W throttle · S brake · Space handbrake · A/D steer', 606, 523);
+  ctx.fillStyle = '#e7c95d'; ctx.font = `500 34px ${DATA_FONT}`; ctx.fillText(`${Math.round(state.speed * 3.6)}`, 24, 524);
+  ctx.font = `16px ${UI_FONT}`; ctx.fillText('km/h', 100, 521);
+  ctx.fillStyle = '#eef2df'; ctx.font = `14px ${UI_FONT}`; ctx.fillText('W throttle · S brake · Space handbrake · A/D steer', 606, 523);
   ctx.fillStyle = '#e7c95d'; ctx.fillRect(0, 75, 960 * (state.distance % VILLA_RACE_LAP_LENGTH) / VILLA_RACE_LAP_LENGTH, 3);
   if (state.crashTimer > 0) {
     ctx.strokeStyle = `rgba(226,166,105,${Math.min(.8, state.crashTimer)})`; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 948, 528);
-    ctx.fillStyle = '#fff0cf'; ctx.font = '20px Arial'; ctx.fillText('Rough shoulder · ease off and rejoin the gravel', 266, 110);
+    ctx.fillStyle = '#fff0cf'; ctx.font = `20px ${UI_FONT}`; ctx.fillText('Rough shoulder · ease off and rejoin the gravel', 266, 110);
   } else if (state.speed < .5 && state.distance < 1) {
     ctx.fillStyle = 'rgba(20,37,34,.85)'; ctx.fillRect(248, 146, 464, 68);
-    ctx.fillStyle = '#f1f1df'; ctx.font = '22px Arial'; ctx.fillText('Press W · follow the forest stage', 282, 174);
-    ctx.font = '16px Arial'; ctx.fillText('Brake before bends · handbrake for tight turns', 282, 199);
+    ctx.fillStyle = '#f1f1df'; ctx.font = `22px ${UI_FONT}`; ctx.fillText('Press W · follow the forest stage', 282, 174);
+    ctx.font = `16px ${UI_FONT}`; ctx.fillText('Brake before bends · handbrake for tight turns', 282, 199);
   }
   ctx.restore();
 }

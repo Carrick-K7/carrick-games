@@ -1,16 +1,17 @@
+import { TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { TEA_COLLECTION, TEA_FAMILIES, teaLeaf, teaSteepSeconds, type TeaFamily } from './villaTeaCollection.js';
 import type { TeaRoomState } from './villaTeaRoom.js';
 
 // Only mounted by a visitor at the cabinet. No persistent UI, global key
 // listener, pointer recapture, remote fonts, or second game simulation clock.
 const styleText = `
-dialog.villa-tea-album {box-sizing:border-box; inline-size:min(29rem,calc(100vw - 2rem - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))); max-block-size:calc(100dvh - 1.5rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); padding:0; margin:auto; border:1px solid #a59576; border-radius:12px; color:#302e25; background:#f7f1e2; font:400 1rem/1.45 system-ui,sans-serif; color-scheme:light; box-shadow:0 16px 60px #251e174d; }
+dialog.villa-tea-album {box-sizing:border-box; inline-size:min(29rem,calc(100vw - 2rem - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))); max-block-size:calc(100dvh - 1.5rem - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); padding:0; margin:auto; border:1px solid #a59576; border-radius:12px; color:#302e25; background:#f7f1e2; font:400 1rem/1.45 ${UI_FONT}; color-scheme:light; box-shadow:0 16px 60px #251e174d; }
 dialog.villa-tea-album:modal {overscroll-behavior:contain}
 dialog.villa-tea-album::backdrop {background:#26231ac2;overflow:hidden;overscroll-behavior:contain}
 .villa-tea-album * {box-sizing:border-box}
 .villa-tea-album form {margin:0;display:flex;flex-direction:column;max-block-size:inherit}
 .villa-tea-album header {padding:.85rem 1rem .65rem;border-block-end:1px solid #d0c4ad;display:flex;align-items:center;justify-content:space-between;gap:.6rem}
-.villa-tea-album h1 {margin:.06rem 0 0;font:600 1.37rem/1.2 Georgia,'Songti SC',serif}
+.villa-tea-album h1 {margin:.06rem 0 0;font:600 1.55rem/1.32 ${TITLE_FONT}}
 .villa-tea-album .vt-edition {font-size:.75rem;letter-spacing:.08em;color:#645840}
 .villa-tea-album .vt-page {overflow:auto;overscroll-behavior:contain;min-block-size:0;padding:.85rem 1rem 1rem}
 .villa-tea-album .vt-page label {display:block;font-weight:600;margin-block-end:.32rem}
@@ -18,7 +19,7 @@ dialog.villa-tea-album::backdrop {background:#26231ac2;overflow:hidden;overscrol
 .villa-tea-album select {inline-size:100%;max-inline-size:100%;padding:.38rem}
 .villa-tea-album button {cursor:pointer;padding:.4rem .85rem;touch-action:manipulation}
 .villa-tea-album :is(button,select):focus-visible {outline:3px solid #3e6355;outline-offset:2px}
-.villa-tea-album .vt-leaf {margin:1rem 0 .12rem;font:600 1.25rem/1.3 Georgia,'Songti SC',serif;overflow-wrap:anywhere}
+.villa-tea-album .vt-leaf {margin:1rem 0 .12rem;font:600 1.25rem/1.3 ${TITLE_FONT};overflow-wrap:anywhere}
 .villa-tea-album .vt-origin {color:#645840;margin:0 0 .8rem;font-size:.9rem}
 .villa-tea-album dl {display:grid;grid-template-columns:fit-content(30%) minmax(0,1fr);gap:.48rem 1rem;margin:.75rem 0 0}
 .villa-tea-album dt {color:#645840}.villa-tea-album dd {margin:0;overflow-wrap:anywhere}

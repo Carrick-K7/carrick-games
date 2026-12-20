@@ -1,3 +1,4 @@
+import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } from '@carrick/game-sdk/game';
 import { setCanvasDisplaySize } from '@carrick/game-sdk/render';
 import { VillaScene, type VillaSceneState, type VillaView } from './villaScene.js';
@@ -65,8 +66,7 @@ import { LandingLibraryDialog } from './villaLandingLibraryDialog.js';
 import { VillaTelemetryPublisher } from './villaTelemetry.js';
 
 interface Point { x: number; y: number }
-interface Button { id: string; x: number; y: number; w: number; h: number; label: string }
-const UI_FONT = 'system-ui, -apple-system, sans-serif';
+interface Button { id: string; x: number; y: number; w: number; h: number; label: string; floor?: string }
 type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
   /** The third player aeroplane: its own flight state and its own visitor. */
   grandJet:VillaFlightState; grandJetVisit:VillaGrandJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
@@ -1402,8 +1402,12 @@ export class VillaGame extends BaseGame {
     const p = this.groundPosition(), room = this.location();
     const location = this.state.snookerActive ? (zh ? '斯诺克厅' : 'Snooker') : (zh ? room.zh : room.name);
     const apron=this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'||room.id==='private-stand'||room.id==='airport-terminal';
+    const pilot = isVillaPilotSeat(this.state.seated);
+    const showFloor = !pilot && !apron && !isVillaRoadVehicle(this.state.seated);
+    const floor = `${villaFloor(p.y) + 1}F`;
+    const shortLabel = showFloor ? floor : pilot ? (zh ? '航图' : 'Fly') : (zh ? (apron ? '机坪' : '地图') : 'Map');
     const map: Button = { id: 'map', x, y: locationY, w: locationWidth, h: size,
-      label: isVillaPilotSeat(this.state.seated) ? `${compact?(zh?'航图':'Fly'):location} ▾` : apron ? `${compact?(zh?'机坪':'Map'):location} ▾` : isVillaRoadVehicle(this.state.seated) ? `${compact?(zh?'地图':'Map'):location} ▾` : compact ? `${villaFloor(p.y) + 1}F ▾` : `${villaFloor(p.y) + 1}F · ${location} ▾` };
+      label: compact ? shortLabel : location, floor: !compact && showFloor ? floor : undefined };
     const snooker = this.touchMode && this.state.snookerActive;
     const w = (snooker ? 44 : compact ? 76 : 118) * s;
     const rowX = shellLeft - gap - w;
@@ -2386,7 +2390,7 @@ export class VillaGame extends BaseGame {
     const rendered = this.scene?.render(ctx, this.width, this.height, this.pixelRatio, this.view(), this.time, this.state);
     if (!rendered) {
       ctx.textAlign = 'center'; ctx.fillStyle = dark ? '#f2e9d8' : '#493e30';
-      ctx.font = `500 27px ${UI_FONT}`;
+      ctx.font = `600 27px ${TITLE_FONT}`;
       ctx.fillText(zh ? '3D 漫游需要 WebGL 2' : 'This home needs WebGL 2', this.width / 2, this.height / 2 - 25);
       ctx.font = `17px ${UI_FONT}`;
       ctx.fillText(zh ? '请启用浏览器硬件加速，然后从菜单重新开始。' : 'Enable browser hardware acceleration, then restart from the menu.', this.width / 2, this.height / 2 + 18);
@@ -2395,6 +2399,35 @@ export class VillaGame extends BaseGame {
     this.drawVignette(ctx);
     this.drawHud(ctx);
     if (this.mapOpen) this.drawMap(ctx);
+  }
+
+  /** The floor, room and chevron share one hit target, including in immersive mode. */
+  private drawLocation(ctx: CanvasRenderingContext2D, b: Button, s: number, compact: boolean) {
+    const y = b.y + b.h / 2, right = b.x + b.w - (compact ? 11 : 19) * s;
+    const accent = '#eed6a3';
+    ctx.save();
+    ctx.fillStyle = accent;
+    if (b.floor) {
+      ctx.font = `500 ${15 * s}px ${DATA_FONT}`;
+      ctx.fillText(b.floor, b.x + 26 * s, y);
+      ctx.fillRect(b.x + 51 * s, y - 9 * s, s, 18 * s);
+    }
+    const start = b.x + (b.floor ? 66 : compact ? 3 : 18) * s;
+    const width = right - start - (compact ? 8 : 14) * s;
+    ctx.fillStyle = '#fff9ea';
+    ctx.font = compact && b.label.endsWith('F') ? `500 ${16 * s}px ${DATA_FONT}`
+      : `600 ${(compact ? 15 : 18) * s}px ${TITLE_FONT}`;
+    ctx.textAlign = compact ? 'center' : 'left';
+    ctx.fillText(b.label, compact ? start + width / 2 : start, y, width);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(right - 4 * s, y - 2 * s);
+    ctx.lineTo(right, y + 2 * s);
+    ctx.lineTo(right + 4 * s, y - 2 * s);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private drawHud(ctx: CanvasRenderingContext2D) {
@@ -2406,7 +2439,7 @@ export class VillaGame extends BaseGame {
       const f=this.state.grandJet,sys=this.state.grandJetVisit.suite.systems;
       if(sys.hud){
         ctx.save();ctx.translate(this.width/2,this.height/2);ctx.globalAlpha=.86*sys.brightness;
-        ctx.strokeStyle=ctx.fillStyle='#a5ffce';ctx.lineWidth=1.7;ctx.font='bold 15px monospace';
+        ctx.strokeStyle=ctx.fillStyle='#a5ffce';ctx.lineWidth=1.7;ctx.font=`500 15px ${DATA_FONT}`;
         ctx.fillText(Math.round(f.speed*1.94384)+' kt',-91,0);
         ctx.fillText(Math.round((f.y-f.groundY)/.3048)+' ft',91,0);
         ctx.fillText(Math.round((f.heading*180/Math.PI+360)%360)+'°',0,-54);
@@ -2418,11 +2451,18 @@ export class VillaGame extends BaseGame {
       }
     }
     for (const b of this.buttons()) {
-      ctx.fillStyle = b.id === `elevator-${this.state.elevator.target}` ? 'rgba(79,103,69,.92)' : 'rgba(33,35,31,.72)';
+      const terminal = b.id === 'terminal';
+      ctx.fillStyle = b.id === 'map' || terminal ? 'rgba(20,44,38,.88)'
+        : b.id === `elevator-${this.state.elevator.target}` ? 'rgba(79,103,69,.92)' : 'rgba(33,35,31,.76)';
       this.rounded(ctx, b.x, b.y, b.w, b.h);
-      const fontSize = b.id === 'terminal' ? (b.w <= 44 * s ? 10 : 13) * s : b.id === 'map' ? (compact ? 15 * s : 16) : compact ? 17 * s : 13;
-      ctx.fillStyle = '#fff7e9'; ctx.font = `500 ${fontSize}px ${UI_FONT}`;
-      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2, b.w - 6 * s);
+      if (b.id === 'map') {
+        this.drawLocation(ctx, b, s, compact);
+        continue;
+      }
+      const fontSize = terminal ? (b.w <= 44 * s ? 11 : compact ? 15 : 17) * s : compact ? 17 * s : 14;
+      ctx.fillStyle = '#fff9ea';
+      ctx.font = `600 ${fontSize}px ${terminal ? TITLE_FONT : UI_FONT}`;
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2, b.w - 8 * s);
     }
     if (this.immersive) { ctx.textBaseline = 'alphabetic'; return; }
     ctx.textAlign = 'center';
@@ -2434,12 +2474,12 @@ export class VillaGame extends BaseGame {
       let dx = (this.joystick?.point.x ?? origin.x) - origin.x, dy = (this.joystick?.point.y ?? origin.y) - origin.y;
       const length = Math.hypot(dx, dy); if (length > 42 * s) { dx *= 42 * s / length; dy *= 42 * s / length; }
       ctx.fillStyle = 'rgba(255,251,236,.45)'; ctx.beginPath(); ctx.arc(origin.x + dx, origin.y + dy, 20 * s, 0, Math.PI * 2); ctx.fill();
-      ctx.font = `${12 * s}px ${UI_FONT}`; ctx.fillStyle = '#fffaee'; ctx.fillText(this.drivingSeat() ? (zh ? '驾驶' : 'Drive') : (zh ? '行走' : 'Walk'), origin.x, origin.y + 68 * s);
+      ctx.font = `600 ${13 * s}px ${UI_FONT}`; ctx.fillStyle = '#fffaee'; ctx.fillText(this.drivingSeat() ? (zh ? '驾驶' : 'Drive') : (zh ? '行走' : 'Walk'), origin.x, origin.y + 68 * s);
       }
       const use = this.useCircle();
       ctx.fillStyle = this.time < this.usePressedUntil ? 'rgba(88,129,72,.95)' : 'rgba(33,35,31,.60)';
       ctx.beginPath(); ctx.arc(use.x, use.y, use.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.font = `500 ${15 * s}px ${UI_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated==='jet-cabin'?this.cabinUse(zh,true):this.state.seated==='grand-jet-cabin'?this.grandCabinUse(zh,true):this.state.seated==='jet'||this.state.seated==='grand-jet'?(zh?'离座':'Stand'):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||(zh?'练球':'Play')):(zh ? '互动' : 'Use'), use.x, use.y);
+      ctx.font = `600 ${16 * s}px ${TITLE_FONT}`; ctx.fillStyle = '#fff7e9'; ctx.fillText(this.state.seated==='jet-cabin'?this.cabinUse(zh,true):this.state.seated==='grand-jet-cabin'?this.grandCabinUse(zh,true):this.state.seated==='jet'||this.state.seated==='grand-jet'?(zh?'离座':'Stand'):this.state.seated || this.state.snookerActive ? (zh ? '离开' : 'Exit') : this.state.badminton.phase!=='idle'?(villaBadmintonPrompt(this.state.badminton,this.position,zh)||(zh?'练球':'Play')):(zh ? '互动' : 'Use'), use.x, use.y);
     } else if (!this.state.snookerActive) {
       ctx.fillStyle = 'rgba(255,251,238,.65)'; ctx.beginPath(); ctx.arc(this.width / 2, this.height / 2, 2, 0, Math.PI * 2); ctx.fill();
     }
@@ -2456,7 +2496,7 @@ export class VillaGame extends BaseGame {
     if (this.mapOpen || this.helpOpen || this.terminal?.visible || this.shellOpen() || this.time >= this.toastUntil || !this.toast) return;
     const active = this.state.relaxSeatId ?? this.state.seated ?? (this.state.snookerActive ? 'snooker' : this.inElevator() ? 'elevator' : null);
     if (active && active !== this.toastTarget) return;
-    const s = this.uiScale(), safe = this.safe(); ctx.save(); ctx.font = `500 ${13 * s}px ${UI_FONT}`;
+    const s = this.uiScale(), safe = this.safe(); ctx.save(); ctx.font = `500 ${14 * s}px ${UI_FONT}`;
     const maxWidth = Math.min(460 * s, this.width - 32 - safe.left - safe.right);
     const lines = wrapVillaTouchHint(this.toast, maxWidth - 28 * s, text => ctx.measureText(text).width);
     const width = Math.min(maxWidth, Math.max(...lines.map(line => ctx.measureText(line).width)) + 28 * s), height = (18 + 17 * lines.length) * s;
@@ -2526,8 +2566,16 @@ export class VillaGame extends BaseGame {
     const x = (this.touchMode ? 12 : 24) + safe.left, y = this.touchMode ? hudTop + 47 * s : 108 + safe.top, w = this.touchMode ? 168 * s : 294;
     const lineHeight = this.touchMode ? 13 * s : 22, pad = this.touchMode ? 6 * s : 14;
     ctx.fillStyle = 'rgba(33,35,31,.76)'; this.rounded(ctx, x, y, w, pad * 2 + lines.length * lineHeight);
-    ctx.fillStyle = '#fff7e9'; ctx.textAlign = 'left'; ctx.font = `${this.touchMode ? 11 * s : 14}px ${UI_FONT}`;
-    lines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + (i + .5) * lineHeight, w - pad * 2));
+    const road = isVillaRoadVehicle(this.state.seated) || this.state.seated === 'scooter';
+    ctx.textAlign = 'left';
+    lines.forEach((line, i) => {
+      const data = (i === 0 && road) || (i === 1 && isVillaPilotSeat(this.state.seated));
+      const title = i === 0 && !data;
+      const size = this.touchMode ? 11 * s : title ? 16 : 14;
+      ctx.fillStyle = data ? '#eed6a3' : '#fff7e9';
+      ctx.font = `${title ? 600 : 500} ${size}px ${data ? DATA_FONT : title ? TITLE_FONT : UI_FONT}`;
+      ctx.fillText(line, x + pad, y + pad + (i + .5) * lineHeight, w - pad * 2);
+    });
     ctx.textAlign = 'center';
   }
 
@@ -2564,7 +2612,7 @@ export class VillaGame extends BaseGame {
     const label = !target.id.startsWith('bath-door-') && this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
     if (this.canvas.dataset.villaPrompt !== target.id) this.canvas.dataset.villaPrompt = target.id;
-    ctx.save(); ctx.globalAlpha = Math.min(1, this.promptAlpha) * .94; ctx.font = `500 ${13 * s}px ${UI_FONT}`; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.globalAlpha = Math.min(1, this.promptAlpha) * .94; ctx.font = `500 ${14 * s}px ${UI_FONT}`; ctx.textBaseline = 'middle';
     const maxWidth = Math.max(90 * s, Math.min(440 * s, this.width - 32 - safe.left - safe.right));
     const lines = wrapVillaTouchHint(label, maxWidth - 54 * s, text => ctx.measureText(text).width);
     const width = Math.min(maxWidth, Math.max(...lines.map(line => ctx.measureText(line).width)) + 54 * s), height = (18 + 16 * lines.length) * s;
@@ -2572,7 +2620,9 @@ export class VillaGame extends BaseGame {
     const y = Math.max(112 + safe.top, Math.min(this.height - 110 - safe.bottom - height, point.y - height / 2));
     ctx.fillStyle = 'rgba(32,39,33,.82)'; this.rounded(ctx, x, y, width, height, 7 * s);
     ctx.strokeStyle = 'rgba(241,239,215,.62)'; ctx.lineWidth = s; ctx.beginPath(); ctx.roundRect(x + 6 * s, y + (height - 22 * s) / 2, 22 * s, 22 * s, 4 * s); ctx.stroke();
-    ctx.fillStyle = '#fff7e9'; ctx.textAlign = 'center'; ctx.fillText(this.touchMode ? '·' : 'E', x + 17 * s, y + height / 2);
+    ctx.fillStyle = '#eed6a3'; ctx.font = `500 ${14 * s}px ${DATA_FONT}`; ctx.textAlign = 'center';
+    ctx.fillText(this.touchMode ? '·' : 'E', x + 17 * s, y + height / 2);
+    ctx.fillStyle = '#fff7e9'; ctx.font = `500 ${14 * s}px ${UI_FONT}`;
     ctx.textAlign = 'left'; lines.forEach((line, i) => ctx.fillText(line, x + 36 * s, y + height / 2 + (i - (lines.length - 1) / 2) * 16 * s)); ctx.restore();
   }
 

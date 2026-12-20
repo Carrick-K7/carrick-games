@@ -86,6 +86,16 @@ export function registerVillaInteractionTests() {
       await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
       mark('running observed');
     });
+    // An unregistered family can pass FontFaceSet.check via system fallback.
+    // Inspect the decoded faces on the actual cold WebKit and Chromium pages.
+    const type = await page.evaluate(() => ({
+      loaded: Array.from(document.fonts).filter(f => f.status === 'loaded').map(f => f.family.replace(/["']/g, '')),
+      body: getComputedStyle(document.body).fontFamily,
+      title: getComputedStyle(document.querySelector('.help-heading h2')!).fontFamily,
+    }));
+    expect(type.loaded).toEqual(expect.arrayContaining(['Villa Display', 'Villa Song', 'Villa Sans', 'Villa Hei', 'Villa Mono']));
+    expect(type.body).toMatch(/Villa Sans.*Villa Hei/);
+    expect(type.title).toMatch(/Villa Display.*Villa Song/);
     await page.waitForFunction(() => document.getElementById('gameCanvas')?.dataset.villaTarget === 'pet-dog');
     const button = page.locator('button[data-villa-use]'); await expect(button).toBeVisible(); await button.tap();
     await page.waitForFunction(() => JSON.parse(document.getElementById('gameCanvas')!.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount === 1);

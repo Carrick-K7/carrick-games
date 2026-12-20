@@ -1,3 +1,4 @@
+import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { VILLA_HOME_LIGHTS, VILLA_SECURITY_CAMERAS, VILLA_LOOK_SENSITIVITY, type VillaHomeState, type VillaTimeOfDay, type VillaWeather } from './villaHome.js';
 import { createClockControls, createPetControls } from './villaTerminalRhythm.js';
 import { createVillaCarNavigationPanel } from './villaCarNavigationPanel.js';
@@ -58,19 +59,22 @@ export function createVillaTerminal(canvas: HTMLCanvasElement, actions: VillaTer
   const style = document.createElement('style');
   style.textContent = `
 div[data-villa-terminal][hidden]{display:none!important}
-div[data-villa-terminal]{position:absolute;inset:0;z-index:35;display:grid;place-items:center;padding:calc(64px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:#14201c66;color:var(--vt-ink);font:14px/1.45 system-ui,-apple-system,sans-serif;box-sizing:border-box}
+div[data-villa-terminal]{position:absolute;inset:0;z-index:35;display:grid;place-items:center;padding:calc(64px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:#14201c66;color:var(--vt-ink);font:14px/1.5 ${UI_FONT};box-sizing:border-box}
 div[data-villa-terminal] *{box-sizing:border-box}
 div[data-villa-terminal] .vt-panel{display:flex;flex-direction:column;width:min(960px,100%);max-height:100%;border:1px solid var(--vt-line);border-radius:18px;background:var(--vt-bg);box-shadow:0 18px 70px #0005;overflow:hidden}
 div[data-villa-terminal] .vt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--vt-line)}
-div[data-villa-terminal] h2{font-size:19px;margin:0;font-weight:650}
-div[data-villa-terminal] .vt-sub{font-size:12px;color:var(--vt-muted)}
+div[data-villa-terminal] h2{font:600 clamp(20px,3vw,24px)/1.25 ${TITLE_FONT};letter-spacing:-.015em;margin:0}
+div[data-villa-terminal] h3,div[data-villa-terminal] .vt-park-heading{font:600 18px/1.4 ${TITLE_FONT}}
+div[data-villa-terminal]:lang(zh) :is(h2,h3,.vt-park-heading){letter-spacing:.06em}
+div[data-villa-terminal] .vt-sub{font:500 11px/1.5 ${DATA_FONT};letter-spacing:.085em;text-transform:uppercase;color:var(--vt-muted);margin-top:3px}
 div[data-villa-terminal] button{min-width:44px;min-height:44px;padding:9px 14px;border:1px solid var(--vt-line);border-radius:10px;background:var(--vt-card);color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
 div[data-villa-terminal] button:hover{border-color:var(--vt-accent)}
 div[data-villa-terminal] button:focus-visible,div[data-villa-terminal] input:focus-visible{outline:3px solid var(--vt-accent);outline-offset:2px}
 div[data-villa-terminal] button[aria-pressed=true]{background:var(--vt-selected);border-color:var(--vt-accent)}
+div[data-villa-terminal]:lang(zh) .vt-tabs button{letter-spacing:.08em}
 div[data-villa-terminal] .vt-close{font-size:24px;line-height:1;width:44px;flex:0 0 44px;padding:4px}
 div[data-villa-terminal] .vt-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:10px 16px;border-bottom:1px solid var(--vt-line);flex-shrink:0}
-div[data-villa-terminal] .vt-tabs button{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+div[data-villa-terminal] .vt-tabs button{font-weight:600;min-width:0;line-height:1.25;padding:4px;overflow-wrap:anywhere;text-wrap:balance}
 div[data-villa-terminal] .vt-content{overflow:auto;padding:16px;overscroll-behavior:contain}
 div[data-villa-terminal] section[hidden]{display:none!important}
 div[data-villa-terminal] .vt-camera{display:grid;grid-template-columns:minmax(0,1fr) 155px;gap:12px}
@@ -78,13 +82,13 @@ div[data-villa-terminal] .vt-feed{margin:0;min-width:0;background:#17251f;border
 div[data-villa-terminal] canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#17251f}
 div[data-villa-terminal] figcaption{padding:9px 12px;font-size:12px}
 div[data-villa-terminal] .vt-camera-list{display:grid;grid-auto-rows:minmax(44px,auto);gap:7px}
-div[data-villa-terminal] .vt-camera-list button{width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+div[data-villa-terminal] .vt-camera-list button{width:100%;min-width:0;padding:5px;line-height:1.3;overflow-wrap:anywhere;text-wrap:balance}
 div[data-villa-terminal] .vt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 div[data-villa-terminal] .vt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
 div[data-villa-terminal] .vt-note{color:var(--vt-muted);margin:10px 0 0;font-size:12px}
 div[data-villa-terminal] .vt-settings{max-width:680px;margin:auto}
 div[data-villa-terminal] .vt-pair{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}div[data-villa-terminal] .vt-pair button{flex:1 1 120px}
-div[data-villa-terminal] .vt-clock-reading{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;margin:6px 0}div[data-villa-terminal] .vt-time-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}div[data-villa-terminal] .vt-time-row label{display:grid;gap:4px;min-width:0}div[data-villa-terminal] .vt-time-row input{min-height:44px;max-width:100%;padding:5px 10px;color:inherit;background:var(--vt-card);border:1px solid var(--vt-line);border-radius:8px;font:inherit}div[data-villa-terminal] .vt-care-fold>summary{min-height:44px;cursor:pointer;padding:12px 0}div[data-villa-terminal] .vt-care-fold>summary:focus-visible{outline:3px solid var(--vt-accent)}div[data-villa-terminal] .vt-meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px 16px}div[data-villa-terminal] .vt-pet-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}div[data-villa-terminal] .vt-pet-list li{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--vt-line);border-radius:9px;background:var(--vt-card)}div[data-villa-terminal] .vt-pet-list small{color:var(--vt-muted)}
+div[data-villa-terminal] .vt-clock-reading{font:500 18px/1.5 ${DATA_FONT};font-variant-numeric:tabular-nums;margin:6px 0}div[data-villa-terminal] .vt-time-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}div[data-villa-terminal] .vt-time-row label{display:grid;gap:4px;min-width:0}div[data-villa-terminal] .vt-time-row input{min-height:44px;max-width:100%;padding:5px 10px;color:inherit;background:var(--vt-card);border:1px solid var(--vt-line);border-radius:8px;font:500 16px/1.4 ${DATA_FONT}}div[data-villa-terminal] .vt-care-fold>summary{min-height:44px;cursor:pointer;padding:12px 0}div[data-villa-terminal] .vt-care-fold>summary:focus-visible{outline:3px solid var(--vt-accent)}div[data-villa-terminal] .vt-meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px 16px}div[data-villa-terminal] .vt-pet-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}div[data-villa-terminal] .vt-pet-list li{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--vt-line);border-radius:9px;background:var(--vt-card)}div[data-villa-terminal] .vt-pet-list small{color:var(--vt-muted)}
 @media(max-width:470px){div[data-villa-terminal] .vt-tabs{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}div[data-villa-terminal] .vt-panel,div[data-villa-terminal] .vt-content{min-height:0}}
 div[data-villa-terminal] input[type=range]{width:100%;height:44px;accent-color:var(--vt-accent)}
 div[data-villa-terminal] .vt-range-label{display:flex;justify-content:space-between;gap:12px}
@@ -104,7 +108,7 @@ div[data-villa-terminal] [data-villa-car-takeover]{margin-bottom:8px;border-colo
 div[data-villa-terminal] .vt-car-routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:7px}
 div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-selected);border-color:var(--vt-accent);cursor:default}
 @media(max-width:740px){div[data-villa-terminal] [data-villa-terminal-page=vehicles]>.vt-weather{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:620px){div[data-villa-terminal]{padding:calc(64px + env(safe-area-inset-top,0px)) max(7px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(7px,env(safe-area-inset-left,0px));font-size:13px}div[data-villa-terminal] .vt-head{padding:10px 12px}div[data-villa-terminal] .vt-content{padding:12px}div[data-villa-terminal] .vt-tabs{padding:8px;gap:5px}div[data-villa-terminal] .vt-tabs button{padding:8px 9px}div[data-villa-terminal] .vt-camera{grid-template-columns:1fr}div[data-villa-terminal] .vt-camera-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}div[data-villa-terminal] .vt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){div[data-villa-terminal]{padding:calc(64px + env(safe-area-inset-top,0px)) max(7px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(7px,env(safe-area-inset-left,0px));font-size:13px}div[data-villa-terminal] .vt-head{padding:10px 12px}div[data-villa-terminal] .vt-content{padding:12px}div[data-villa-terminal] .vt-tabs{padding:8px;gap:5px}div[data-villa-terminal] .vt-tabs button{padding:4px 3px}div[data-villa-terminal] .vt-camera{grid-template-columns:1fr}div[data-villa-terminal] .vt-camera-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}div[data-villa-terminal] .vt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(orientation:landscape) and (max-height:440px){
   div[data-villa-terminal][data-villa-terminal-section=vehicles]{padding-bottom:max(7px,env(safe-area-inset-bottom,0px))}
   div[data-villa-terminal-section=vehicles] .vt-sub{display:none}
@@ -304,7 +308,7 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     presentCamera(source) {
       const ctx = monitor.getContext('2d'); if (!ctx) return;
       if (source) { ctx.drawImage(source, 0, 0, monitor.width, monitor.height); return; }
-      ctx.fillStyle = '#17251f'; ctx.fillRect(0, 0, monitor.width, monitor.height); ctx.fillStyle = '#dbe5d8'; ctx.font = '17px system-ui'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#17251f'; ctx.fillRect(0, 0, monitor.width, monitor.height); ctx.fillStyle = '#dbe5d8'; ctx.font = `600 17px ${TITLE_FONT}`; ctx.textAlign = 'center';
       ctx.fillText(current?.zh ? '正在连接监控画面…' : 'Connecting live camera…', monitor.width / 2, monitor.height / 2);
     },
     destroy() { root.hidden = true; root.remove(); current = null; },

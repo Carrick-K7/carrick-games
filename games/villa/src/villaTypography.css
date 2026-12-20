@@ -1,0 +1,60 @@
+/* Villa owns each face and ships it with the same immutable release as the scene. */
+@font-face {
+  font-family: "Villa Display";
+  src: url("/fonts/display.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Villa Song";
+  src: url("/fonts/song.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Villa Sans";
+  src: url("/fonts/sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Villa Hei";
+  src: url("/fonts/hei.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Villa Mono";
+  src: url("/fonts/mono.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --font-ui: "Villa Sans", "Villa Hei", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --villa-title: "Villa Display", "Villa Song", "Songti SC", "Noto Serif CJK SC", serif;
+  --villa-data: "Villa Mono", "Villa Hei", ui-monospace, monospace;
+}
+
+.game-opening strong, .wordmark, .help-heading h2, .guide-section-title,
+.guide-details > summary, .selected-game-label {
+  font-family: var(--villa-title);
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.game-opening strong { letter-spacing: -.035em; }
+.wordmark { font-size: 17px; }
+.wordmark-secondary { font-weight: inherit; }
+.help-heading h2 { font-size: 24px; }
+.guide-section-title, .guide-details > summary { font-size: 16px; }
+:lang(zh):is(.help-heading h2, .guide-section-title, .guide-details > summary, .selected-game-label) {
+  letter-spacing: .06em;
+}
+.menu-group-title { font-size: 12px; letter-spacing: .12em; }
+.menu-action, .menu-options button, .guide-modes button { font-weight: 500; }
+.guide-details-content p, .guide-section-notes { line-height: 1.75; }
+.vkey, .game-version, .picker-shortcut, .menu-versions {
+  font-family: var(--villa-data);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

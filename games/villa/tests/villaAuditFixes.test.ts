@@ -175,6 +175,16 @@ describe('Villa audit fixes: interactions, rendering, lighting, mirrors, map & t
     expect(fills).toContain('#79aeb5');
     expect(fills).toContain('#5f99a1');
     expect(fills).toContain('#69705c');
+
+    // A portrait plan pairs each small room number with a readable name below.
+    for (const zh of [true, false]) {
+      texts.length = 0;
+      drawVillaMapPanel(ctx, 390, 844, { ...baseOpts, zh, mapFloor: 0, compact: true, touchMode: true,
+        panel: { x: 12, y: 68, w: 366, h: 764 } });
+      for (let i = 1; i <= 10; i++) expect(texts.filter(t => t === String(i).padStart(2, '0'))).toHaveLength(2);
+      expect(texts).toContain(zh ? '客厅 · 壁炉与茶' : 'Living room');
+      expect(texts).toContain(zh ? '车库 · 工具间' : 'Garage & workshop');
+    }
   });
 
   it('skips redundant dataset writes and JSON.stringify work on unchanged frames', () => {

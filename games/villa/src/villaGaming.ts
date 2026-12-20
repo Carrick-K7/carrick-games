@@ -1,3 +1,4 @@
+import { TITLE_FONT, UI_FONT } from './villaTypography.js';
 import * as THREE from 'three';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { VILLA_RACING, type VillaActivityState, type VillaScreenSource } from './villaActivities.js';
@@ -355,7 +356,7 @@ export function createVillaGaming(parent: THREE.Object3D): {
   // Physical 87-key TKL layout with sculpted individual caps and a shared legend atlas.
   const legend = canvas(1024, 512);
   legend.ctx.clearRect(0, 0, 1024, 512);
-  legend.ctx.fillStyle = '#e3edf0'; legend.ctx.font = '500 27px Arial, sans-serif';
+  legend.ctx.fillStyle = '#e3edf0'; legend.ctx.font = `500 27px ${UI_FONT}`;
   legend.ctx.textAlign = 'center'; legend.ctx.textBaseline = 'middle';
   const rows: { z: number; start: number; keys: [string, number][] }[] = [
     { z: -.085, start: 0, keys: [['Esc', 1], ['', .5], ...['F1', 'F2', 'F3', 'F4'].map(k => [k, 1] as [string, number]), ['', .3], ...['F5', 'F6', 'F7', 'F8'].map(k => [k, 1] as [string, number]), ['', .3], ...['F9', 'F10', 'F11', 'F12'].map(k => [k, 1] as [string, number])] },
@@ -573,8 +574,8 @@ export function createVillaGaming(parent: THREE.Object3D): {
       ctx.fillStyle = '#729ee5'; ctx.beginPath(); ctx.arc(692, 236, 130, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#b6d6ff'; ctx.lineWidth = 9; ctx.beginPath(); ctx.ellipse(692, 238, 198, 42, -.4, 0, Math.PI * 2); ctx.stroke();
       polygon(ctx, '#e0edfa', [[660, 196], [687, 225], [625, 218], [575, 225]]);
-      ctx.fillStyle = '#f2f7ff'; ctx.font = '22px Arial'; ctx.fillText('Games    Media', 40, 43); ctx.font = '37px Arial'; ctx.fillText('Beyond the blue', 42, 208); ctx.font = '18px Arial'; ctx.fillText('A new constellation awaits', 44, 245);
-      for (let i = 0; i < 5; i++) { ctx.fillStyle = ['#89abdf', '#193c73', '#a1b9dc', '#305da0', '#456fa5'][i]!; ctx.fillRect(42 + i * 174, 365, 157, 120); ctx.strokeStyle = '#e5f5ff'; ctx.lineWidth = 3; ctx.strokeRect(54 + i * 174, 382, 132, 69); ctx.fillStyle = '#eaf6ff'; ctx.font = '14px Arial'; ctx.fillText(['Continue', 'Explore', 'Library', 'Friends', 'Settings'][i]!, 61 + i * 174, 474); }
+      ctx.fillStyle = '#f2f7ff'; ctx.font = `22px ${UI_FONT}`; ctx.fillText('Games    Media', 40, 43); ctx.font = `37px ${TITLE_FONT}`; ctx.fillText('Beyond the blue', 42, 208); ctx.font = `18px ${UI_FONT}`; ctx.fillText('A new constellation awaits', 44, 245);
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = ['#89abdf', '#193c73', '#a1b9dc', '#305da0', '#456fa5'][i]!; ctx.fillRect(42 + i * 174, 365, 157, 120); ctx.strokeStyle = '#e5f5ff'; ctx.lineWidth = 3; ctx.strokeRect(54 + i * 174, 382, 132, 69); ctx.fillStyle = '#eaf6ff'; ctx.font = `14px ${UI_FONT}`; ctx.fillText(['Continue', 'Explore', 'Library', 'Friends', 'Settings'][i]!, 61 + i * 174, 474); }
     } else {
       ctx.fillStyle = '#79dce5'; ctx.fillRect(0, 0, 960, 540);
       for (let i = 0; i < 12; i++) { ctx.strokeStyle = '#b9f3ea'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse((i * 171 + t * 9) % 1040 - 40, 230 + (i * 57) % 260, 28, 5, 0, 0, Math.PI); ctx.stroke(); }
@@ -582,7 +583,7 @@ export function createVillaGaming(parent: THREE.Object3D): {
       ctx.fillStyle = '#91c866'; ctx.beginPath(); ctx.ellipse(490, 289, 232, 101, -.08, 0, Math.PI * 2); ctx.fill();
       for (const [x, y] of [[370, 205], [612, 229], [550, 172]]) { ctx.fillStyle = '#956d45'; ctx.fillRect(x - 7, y, 14, 56); ctx.fillStyle = '#4c9e67'; ctx.beginPath(); ctx.arc(x, y - 8, 35, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = '#fff2cd'; ctx.fillRect(445, 257, 79, 66); polygon(ctx, '#df8270', [[431, 259], [484, 214], [537, 259]]); ctx.fillStyle = '#967256'; ctx.fillRect(474, 284, 24, 39);
-      ctx.fillStyle = '#f8fcf1'; ctx.font = '30px Arial'; ctx.fillText('Island days', 40, 56); ctx.font = '17px Arial'; ctx.fillText('Welcome home', 43, 83);
+      ctx.fillStyle = '#f8fcf1'; ctx.font = `30px ${TITLE_FONT}`; ctx.fillText('Island days', 40, 56); ctx.font = `17px ${UI_FONT}`; ctx.fillText('Welcome home', 43, 83);
       for (let i = 0; i < 6; i++) { ctx.fillStyle = '#fff6dd'; ctx.beginPath(); ctx.arc(295 + i * 76, 480, 27, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = ['#80b665', '#e99474', '#65bbc9'][i % 3]!; ctx.fillRect(283 + i * 76, 468, 24, 24); }
     }
     ctx.restore();

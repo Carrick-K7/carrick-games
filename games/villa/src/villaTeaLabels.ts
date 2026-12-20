@@ -1,3 +1,4 @@
+import { DATA_FONT, TITLE_FONT } from './villaTypography.js';
 import type { BufferGeometry } from 'three';
 import { TEA_COLLECTION, TEA_FAMILIES, type TeaFamily } from './villaTeaCollection.js';
 
@@ -12,9 +13,9 @@ export function paintTeaRegister(ink: CanvasRenderingContext2D) {
     const x = (cell % 4) * W, y = Math.floor(cell / 4) * H;
     ink.fillStyle = '#f5ead0'; ink.fillRect(x+2,y+2,W-4,H-4); ink.fillStyle = accent; ink.fillRect(x+5,y+5,3,H-10);
     ink.textAlign = 'center'; ink.fillStyle = '#302c25';
-    ink.font = '600 25px "Songti SC", "Noto Serif CJK SC", serif'; ink.fillText(zh,x+128,y+31,236);
-    ink.font = '15px Georgia, serif'; ink.fillText(en,x+128,y+52,233);
-    if (ref) { ink.fillStyle = accent; ink.font = 'bold 10px sans-serif'; ink.fillText(ref,x+21,y+17); }
+    ink.font = `600 25px ${TITLE_FONT}`; ink.fillText(zh,x+128,y+31,236);
+    ink.font = `600 15px ${TITLE_FONT}`; ink.fillText(en,x+128,y+52,233);
+    if (ref) { ink.fillStyle = accent; ink.font = `500 10px ${DATA_FONT}`; ink.fillText(ref,x+21,y+17); }
   };
   TEA_COLLECTION.forEach((t,i)=>stamp(i,t.zh,t.name,TEA_FAMILIES[t.family].ink,String(i+1).padStart(2,'0')));
   (Object.keys(TEA_FAMILIES) as TeaFamily[]).forEach((f,i)=>stamp(18+i,f==='oolong'?'乌龙茶':TEA_FAMILIES[f].zh,TEA_FAMILIES[f].name,TEA_FAMILIES[f].ink));

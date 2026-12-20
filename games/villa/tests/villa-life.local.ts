@@ -165,10 +165,11 @@ villaRegression('villa life: immersive HUD keeps only location/map and terminal;
       const { game, press, tick, walk } = (window as any).villaLife;
       const context = game.canvas.getContext('2d') as CanvasRenderingContext2D;
       const original = context.fillText; let footerText: string[] = [];
+      const hudFonts: string[] = [];
       const hudText = () => {
         const texts: string[] = []; footerText = [];
         context.fillText = (text: string, _x: number, y: number) => {
-          texts.push(text); if (y >= game.height - 90) footerText.push(text);
+          texts.push(text); hudFonts.push(context.font); if (y >= game.height - 90) footerText.push(text);
         };
         try { game.drawHud(context); } finally { context.fillText = original; }
         return texts;
@@ -185,12 +186,15 @@ villaRegression('villa life: immersive HUD keeps only location/map and terminal;
       for (let i = 0; i < 50; i++) { tick(1); noTravel &&= game.state.elevator.phase !== 'moving' && game.state.elevator.y === y; }
       const closed = game.state.elevator.phase === 'closed' && game.state.elevator.door === 0;
       press('e'); tick(18); const reopened = game.state.elevator.phase === 'open' && game.state.elevator.y === y;
-      return { immersiveText, immersive, promptHidden, utilityIds, normalText, normalUtilityIds, footerText, restored, heldOpen, beforeTimeout, noTravel, closed, reopened };
+      return { hudFonts, immersiveText, immersive, promptHidden, utilityIds, normalText, normalUtilityIds, footerText, restored, heldOpen, beforeTimeout, noTravel, closed, reopened };
     }, { liftX: liftShaftX, landingZ: liftLandingZ, carZ: liftCarZ });
     expect(result.immersive).toBe('true'); expect(result.utilityIds).toEqual(['map', 'terminal']);
-    expect(result.immersiveText).toEqual(['1F · Welcome home ▾', 'Terminal']);
+    expect(result.immersiveText).toEqual(['1F', 'Welcome home', 'Terminal']);
+    expect(result.hudFonts[0]).toContain('Villa Mono');
+    expect(result.hudFonts[1]).toMatch(/Villa Display.*Villa Song/);
+    expect(result.hudFonts[2]).toMatch(/Villa Display.*Villa Song/);
     expect(result.normalUtilityIds).toEqual(['map', 'terminal']);
-    expect(result.normalText.length).toBeGreaterThan(1); expect(result.normalText).toContain('1F · Welcome home ▾');
+    expect(result.normalText.length).toBeGreaterThan(1); expect(result.normalText.slice(0, 2)).toEqual(['1F', 'Welcome home']);
     expect(result.normalText).toContain('Terminal');
     expect(result.footerText).toEqual([]); // No persistent shortcut footer or duplicate map/time/home controls.
     for (const flag of ['promptHidden', 'restored', 'heldOpen', 'beforeTimeout', 'noTravel', 'closed', 'reopened'] as const) expect(result[flag], flag).toBe(true);
