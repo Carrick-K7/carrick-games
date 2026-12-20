@@ -1,9 +1,19 @@
 /*
- * Safe pull-statistics persistence for the Gacha game.
+ * Case statistics and the shared simulated dollar ledger use a single write.
  * Storage failures must never interrupt play.
  */
 
 import type { GachaTierId } from './gachaData.js';
+import {
+  emptyLedger,
+  FORTUNE_CURVE_LIMIT,
+  FORTUNE_HISTORY_LIMIT,
+  isAmount,
+  isTimestamp,
+  localDay,
+  type FortuneEntry,
+  type FortuneLedger,
+} from './fortuneLedger.js';
 
 export interface GachaHistoryEntry {
   itemId: string;
@@ -16,10 +26,11 @@ export interface GachaStats {
   tierCounts: Record<GachaTierId, number>;
   itemCounts: Record<string, number>;
   history: GachaHistoryEntry[];
+  wealth: FortuneLedger;
 }
 
 export const GACHA_STATS_STORAGE_KEY = 'gacha-stats';
-export const GACHA_HISTORY_LIMIT = 50;
+export const GACHA_HISTORY_LIMIT = FORTUNE_HISTORY_LIMIT;
 export const GACHA_VALID_TIER_IDS: ReadonlySet<string> = new Set([
   'milspec', 'restricted', 'classified', 'covert', 'rarespecial',
 ]);
@@ -30,11 +41,13 @@ export function defaultGachaStats(): GachaStats {
     tierCounts: { milspec: 0, restricted: 0, classified: 0, covert: 0, rarespecial: 0 },
     itemCounts: {},
     history: [],
+    wealth: emptyLedger(),
   };
 }
 
 function normalizeCount(value: unknown): number {
-  return Number.isFinite(value) ? Math.max(0, Math.floor(Number(value))) : 0;
+  const count = typeof value === 'number' ? Math.floor(value) : 0;
+  return isAmount(count) ? count : 0;
 }
 
 function normalizeTierCounts(value: unknown): Record<GachaTierId, number> {
@@ -71,7 +84,7 @@ function normalizeHistory(value: unknown): GachaHistoryEntry[] {
     if (
       typeof itemId === 'string' && itemId &&
       typeof tierId === 'string' && GACHA_VALID_TIER_IDS.has(tierId) &&
-      Number.isFinite(at)
+      isTimestamp(at)
     ) {
       entries.push({ itemId, tierId: tierId as GachaTierId, at: Number(at) });
       if (entries.length >= GACHA_HISTORY_LIMIT) break;
@@ -80,33 +93,109 @@ function normalizeHistory(value: unknown): GachaHistoryEntry[] {
   return entries;
 }
 
-export function parseGachaStats(raw: string | null): GachaStats {
+function validDay(day: unknown): day is string {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const time = Date.parse(day);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day;
+}
+
+function amountOrZero(value: unknown): number {
+  return isAmount(value) ? value : 0;
+}
+
+function normalizeLedger(value: Partial<FortuneLedger>): FortuneLedger {
+  // A saved balance (including zero) is authoritative. Gross payouts may now
+  // exceed it since tickets are paid. Only 1.2.0 saves had no ticket expenses.
+  const wealth = emptyLedger(0);
+  for (const mode of ['case', 'scratch', 'dice'] as const) {
+    wealth.earned[mode] = amountOrZero(value.earned?.[mode]);
+    wealth.spent[mode] = amountOrZero(value.spent?.[mode]);
+    wealth.rounds[mode] = normalizeCount(value.rounds?.[mode]);
+  }
+  const curve = Array.isArray(value.curve) ? value.curve.slice(-FORTUNE_CURVE_LIMIT).filter(isAmount) : [];
+  const legacyTotal = value.spent === undefined
+    ? amountOrZero(wealth.earned.case + wealth.earned.scratch + wealth.earned.dice) : 0;
+  wealth.total = isAmount(value.total) ? value.total : curve[curve.length - 1] ?? legacyTotal;
+  if (curve[curve.length - 1] !== wealth.total) curve.push(wealth.total);
+  wealth.curve = curve.slice(-FORTUNE_CURVE_LIMIT);
+  wealth.peak = Math.max(amountOrZero(value.peak), ...wealth.curve);
+  wealth.best = amountOrZero(value.best);
+  wealth.bestNet = Math.min(wealth.best, amountOrZero(value.bestNet));
+  const played = wealth.rounds.case + wealth.rounds.scratch + wealth.rounds.dice;
+  wealth.streak = Math.min(played, amountOrZero(value.streak));
+  wealth.streakProfit = wealth.streak ? Math.min(wealth.total, amountOrZero(value.streakProfit)) : 0;
+  wealth.bestStreak = Math.max(wealth.streak, Math.min(played, amountOrZero(value.bestStreak)));
+  wealth.bestStreakProfit = Math.max(wealth.streakProfit, Math.min(wealth.peak, amountOrZero(value.bestStreakProfit)));
+  if (validDay(value.day)) {
+    wealth.day = value.day;
+    if (typeof value.today === 'number' && Number.isSafeInteger(value.today) && isAmount(wealth.total - value.today)) {
+      wealth.today = value.today;
+    }
+  }
+  wealth.lastCheckIn = validDay(value.lastCheckIn) ? value.lastCheckIn : '';
+  wealth.checkIns = amountOrZero(value.checkIns);
+  if (Array.isArray(value.history)) {
+    for (const entry of value.history) {
+      if (!entry || !isAmount(entry.amount) || !isTimestamp(entry.at)) continue;
+      const { mode, amount, at, itemId, cost = 0 } = entry;
+      if (!isAmount(cost)) continue;
+      if (mode === 'checkin') {
+        if (cost !== 0 || amount === 0) continue;
+        if (!wealth.lastCheckIn) wealth.lastCheckIn = localDay(at);
+      } else if (mode !== 'case' && mode !== 'dice' && mode !== 'scratch') continue;
+      const normalized: FortuneEntry = { mode, amount, cost, at };
+      if (mode === 'case' && typeof itemId === 'string' && itemId) normalized.itemId = itemId;
+      wealth.history.push(normalized);
+      if (wealth.history.length >= FORTUNE_HISTORY_LIMIT) break;
+    }
+  }
+  if (wealth.lastCheckIn) wealth.checkIns = Math.max(wealth.checkIns, 1);
+  return wealth;
+}
+
+function readStats(raw: string | null, storage?: Storage): GachaStats {
   if (!raw) return defaultGachaStats();
   try {
     const value = JSON.parse(raw) as Partial<GachaStats>;
-    if (!value || typeof value !== 'object') return defaultGachaStats();
-    return {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return defaultGachaStats();
+    const stats = {
       totalPulls: normalizeCount(value.totalPulls),
       tierCounts: normalizeTierCounts(value.tierCounts),
       itemCounts: normalizeItemCounts(value.itemCounts),
       history: normalizeHistory(value.history),
     };
+    const saved = value.wealth && typeof value.wealth === 'object' && !Array.isArray(value.wealth)
+      ? value.wealth : undefined;
+    // Pre-dollar saves retain their original records. Never reprice old prizes.
+    const wealth = saved ? normalizeLedger(saved) : emptyLedger();
+    if (!saved) wealth.rounds.case = stats.totalPulls;
+    const oldCases = value.wealth === undefined && stats.totalPulls > 0;
+    const freeLedger = saved && saved.spent === undefined && isAmount(saved.total);
+    if (storage && (oldCases || freeLedger)) {
+      writeGachaStats({ ...stats, ...value, wealth }, storage);
+    }
+    return { ...stats, wealth };
   } catch {
     return defaultGachaStats();
   }
 }
 
-export function loadGachaStats(storage: Storage = localStorage): GachaStats {
+export function parseGachaStats(raw: string | null): GachaStats {
+  return readStats(raw);
+}
+
+export function loadGachaStats(storage?: Storage): GachaStats {
   try {
-    return parseGachaStats(storage.getItem(GACHA_STATS_STORAGE_KEY));
+    const source = storage ?? localStorage;
+    return readStats(source.getItem(GACHA_STATS_STORAGE_KEY), source);
   } catch {
     return defaultGachaStats();
   }
 }
 
-export function writeGachaStats(stats: GachaStats, storage: Storage = localStorage): void {
+export function writeGachaStats(stats: GachaStats, storage?: Storage): void {
   try {
-    storage.setItem(GACHA_STATS_STORAGE_KEY, JSON.stringify(stats));
+    (storage ?? localStorage).setItem(GACHA_STATS_STORAGE_KEY, JSON.stringify(stats));
   } catch {
     // Persistence must never interrupt play.
   }

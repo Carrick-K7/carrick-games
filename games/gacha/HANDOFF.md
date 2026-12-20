@@ -1,7 +1,45 @@
 # Carrick Fortune 交接
 
-独立入口版本从 1.1.6 开始，沿用 1.1.5 的玩法、物品、概率和音效。查看[当前版本](https://games.carrick7.com/fortune/current.json)与[收藏入口](https://games.carrick7.com/fortune/)。命令使用 `fortune`，目录、模块、历史分数继续用 `gacha`。
+本工作树的开发版本为 1.2.0。发布情况以[线上入口](https://games.carrick7.com/fortune/)、[当前版本](https://games.carrick7.com/fortune/current.json)和[目标收据](https://games.carrick7.com/release-state/fortune.json)为准。命令使用 `fortune`，目录、模块和历史分数继续用 `gacha`。
 
-- [开箱流程](src/gacha.ts)管理抽取和结算，[存档](src/gachaStorage.ts)兼容 `gacha-stats`。测试旧档继续抽取、刷新计数、收藏与统计，重置只在测试数据上执行。常驻操作保留抽取和一个收藏按钮。
-- 从根目录运行 `npm run verify -- fortune`。重点检查[连续抽取与存档](tests/mechanics.spec.ts)、[进度](tests/gacha-progress.spec.ts)、[标签](tests/gacha-labels.spec.ts)和[声音缺失时的降级](tests/case-audio.spec.ts)。另从 `/#gacha` 进入验证旧链接。
-- [素材说明](public/CREDITS.md)随资源保存。照片、录音和缓存留在本游戏，纯轮廓工具属于 [weapon-art](../../packages/weapon-art/)。更换实机画面时与门户对话协调卡片快照，避免单款改动意外触发门户发布。
+## 玩法与存档
+
+- 本游戏只有模拟美元，不能充值、兑现或转账。新玩家初始 $1,000。首页每天可主动签到一次，增加 $60，以设备本地自然日为准。余额不足时不能买票，返回或刷新不会补发起始金。取消原 Shift+R 清空入口。本地存储未启用时只能在当前页面内保存。
+- [大厅](src/gachaProgress.ts)使用[原创矢量插画](src/fortuneLobbyArt.ts)。保留独立页面的帮助和暂停，移除切换器和设置菜单，点左上角品牌标志可返回游戏库。首页或结果页按 1、2、3 选择开箱、刮刮乐或猜大小。空格开箱，C 打开财富中心，S 查看成就墙，左右键切换栏目，M 切换音效，Esc 或 R 返回。
+- [统一账本](src/fortuneLedger.ts)将票价和奖金合并为一笔变动。开箱在点击开箱时结算，刮票在首次刮擦或一键揭晓时结算，猜大小在选择答案时结算。先看部分结果后退出、切换财富中心、旋转和暂停均不会撤销已结算的票。三种玩法均无自动续局。
+- [转轮与结果卡](src/fortuneFrame.ts)按晶石、珍稀、典藏、御藏、传世依次使用蓝、紫、粉、红、金边框与一至五枚菱形标记。[动态光效](src/fortuneLight.ts)分别为冷光扫边、紫色双向流光、粉色双星轨道、火焰余烬和旋转金芒。光效跟随游戏时钟，遵循系统减少动态效果偏好。转轮图例标明各档最低奖金。三种玩法揭晓时显示实际奖金，未中显示 $0。收支记录将票价、奖金和余额变化分开列明。
+- [存档](src/gachaStorage.ts)沿用 `gacha-stats`。旧开箱次数和历史字段继续保留。已发放的模拟美元原额继承，包括零余额，无美元账本的旧存档以 $1,000 起步。旧物品不再折算。游戏和转轮只绘制[宝石](src/fortuneGem.ts)，原照片及其许可留档。
+- [成就墙](src/fortuneWall.ts)保留历史最高余额、最大连赚局数和金额、单局最高净赚。净盈利超过零才连续计入，打平或亏损会中断，签到不参与连赚。曲线可拖动或聚焦后用左右键查看，最多显示 100 笔变动及其起点，流水保留 50 条。历史不足时从现有余额开始记录。
+- [财富中心](src/fortuneCenter.ts)按当前余额计算每件商品最多能买几件，成就墙区分当前买得起与曾达到。清单为临时估算，退出中心后清空，不扣身家。
+
+## 票价与期望
+
+所有金额以模拟美元计。平均净收益等于奖金期望减去票价，签到单独记入净值。
+
+| 玩法 | 票价 | 奖金期望 | 每局净期望 | 平均返还比例 |
+| --- | ---: | ---: | ---: | ---: |
+| 宝石秘匣 | 50 | 45.75 | −4.25 | 91.50% |
+| 刮刮乐 | 20 | 18.30 | −1.70 | 91.50% |
+| 猜大小 | 30 | 27.50 | −2.50 | 91.67% |
+
+- [秘匣奖池](src/gachaData.ts)的五档概率分别为 55%、35%、9%、0.99%、0.01%。同档内均匀抽取，五档奖金均值依次为 25、57.5、275/3、250、11,500，加权平均为 45.75。[测试](tests/architecture.test.ts)枚举 10,000 个基点与 60 个档内等分的组合。
+- [刮票与猜大小](src/fortuneGamesModel.ts)中，刮票每格金额 0、5、10、20、50、100、500 对应千分权重 495、240、180、60、20、4、1。单格均值 6.10，三格相加。两颗骰子都在选择后才掷出，小与大各有 15 种组合，七有 6 种，15 × 66 / 36 和 6 × 165 / 36 均为 27.50。[测试](tests/fortuneGamesModel.test.ts)按组合权重验证。
+- 三种玩法各玩一次的总票价为 100，平均净亏 8.45。若每天签到且按此比例玩 8 轮，平均每日净变化为 60 − 8 × 8.45 = −7.60。实际波动较大，持有签到金或少玩仍可能积累财富。
+
+## 离线价格
+
+[换算表](src/fortuneValue.ts)固定使用 2025-06-30 的美元历史价，运行时不请求外部行情。
+
+| 参考项 | 单价与出处 |
+| --- | --- |
+| 黄金 | [LBMA 下午金价](https://www.sec.gov/Archives/edgar/data/1858258/000114036125030875/ef20051639_10-q.htm)每金衡盎司 $3,287.45。按 31.1034768 克换算，一公斤金砖按整块计。 |
+| 比特币 | [CoinMarketCap 历史快照](https://coinmarketcap.com/historical/20250630/)每枚 $107,135.33。 |
+| WTI 原油 | [美国能源信息署日度现货价](https://www.eia.gov/dnav/pet/hist/rwtcD.htm)每桶 $66.30。 |
+
+商品区使用 [iPhone 16 Pro Max](https://www.apple.com/newsroom/2024/09/apple-debuts-iphone-16-pro-and-iphone-16-pro-max/) 和 [2025 Porsche 911 Carrera](https://newsroom.porsche.com/en_US/2024/products/porsche-new-911-world-premiere-hybrid-36337.html) 的美国发布起售价，分别为 $1,199 和 $120,100。其他商品采用游戏估价。钻石假设每克拉 $10,000，百元钞按整张计，每张厚度假设为 0.11 毫米。每日消费能力按每天 $10,000、每年 365 天估算。
+
+## 验证
+
+从仓库根目录运行 `npm run verify -- fortune`。重点检查[三种玩法和购买力](tests/fortune.spec.ts)、[旧档与跨日结算](tests/fortuneLedger.test.ts)、[连续开箱](tests/mechanics.spec.ts)、[进度](tests/gacha-progress.spec.ts)和[声音降级](tests/case-audio.spec.ts)。发布时另从 `/#gacha` 验证旧链接。公共 `tests/apps/integration.spec.ts` 的旧设置测试仍依赖已移除的菜单，需要由公共测试维护者同步调整。
+
+[素材说明](public/CREDITS.md)随资源保存。照片、录音和缓存留在本游戏，纯轮廓工具属于 [weapon-art](../../packages/weapon-art/)。更换门户卡片快照需与门户对话协调。

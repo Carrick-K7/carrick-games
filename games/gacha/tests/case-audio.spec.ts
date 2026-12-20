@@ -34,7 +34,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       // A trusted gesture lets the game open its audio context and fetch the kit.
-      await canvas.click({ position: { x: 20, y: 20 } });
+      await page.getByTestId('gacha-case').click();
       await expect.poll(() => audio.size, { timeout: 20000 }).toBeGreaterThan(15);
 
       const requests = [...audio.values()];
@@ -49,9 +49,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       for (const required of REQUIRED) expect([...audio.keys()], `${required} must be part of the kit`).toContain(required);
 
       // A complete pull with the recorded kit loaded stays clean.
-      const box = (await canvas.boundingBox())!;
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(canvas).toHaveAttribute('data-gacha-screen', 'unlock');
+      await expect(canvas).toHaveAttribute('data-gacha-screen', /unlock|opening|result/);
       await expect(canvas).toHaveAttribute('data-gacha-screen', 'result', { timeout: 20000 });
       expect(errors).toEqual([]);
     });
@@ -60,7 +58,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       const audio = recordAudioRequests(page);
       await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
-      await canvas.click({ position: { x: 20, y: 20 } });
+      await page.getByTestId('gacha-case').click();
       await expect.poll(() => audio.size, { timeout: 20000 }).toBeGreaterThan(15);
 
       const decoded = await page.evaluate(async (files: string[]) => {
@@ -97,10 +95,8 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
-      await canvas.click({ position: { x: 20, y: 20 } });
-      const box = (await canvas.boundingBox())!;
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(canvas).toHaveAttribute('data-gacha-screen', 'unlock');
+      await page.getByTestId('gacha-case').click();
+      await expect(canvas).toHaveAttribute('data-gacha-screen', /unlock|opening|result/);
       await expect(canvas).toHaveAttribute('data-gacha-screen', 'result', { timeout: 20000 });
       expect(errors).toEqual([]);
     });

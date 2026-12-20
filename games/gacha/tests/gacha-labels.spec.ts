@@ -1,14 +1,97 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { gameModuleUrl } from '../../../tests/support/releases';
 
-test('reel captions sit beneath each weapon without a duplicate readout; result retains the name', () => {
-  const reel = readFileSync('games/gacha/src/gachaModeCsgo.ts', 'utf8');
-  expect(reel.match(/\.fillText\(/g)).toHaveLength(1);
-  expect(reel).toContain('c.fillText(caption, this.cardW / 2, this.cardH - 17');
-  expect(reel).toContain('this.ctx.zh ? card.item.nameZh : card.item.name');
-  expect(reel).not.toContain('readoutY');
-  expect(reel).toContain('const photoH = this.cardH - 42');
-  const game = readFileSync('games/gacha/src/gacha.ts', 'utf8');
-  const result = game.slice(game.indexOf('private drawResult('), game.indexOf('private drawResult(') + 12000);
-  expect(result).toContain('ctx.fillText(truncate(item.nameZh');
+test('all grades keep their frame, name and full prize through spin, resize, landing and reveal', async ({ page }) => {
+  await page.goto('/fortune/');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+  const draws = await page.evaluate(async url => {
+    const { GachaGame } = await import(url);
+    const root = document.createElement('div');
+    root.id = 'gameApp';
+    const canvas = document.createElement('canvas');
+    root.append(canvas);
+    const game = new GachaGame({
+      canvas, logicalWidth: 640, logicalHeight: 480,
+      isDarkTheme: () => true, isZhLang: () => true, isPixelMode: () => false,
+      getRecord: () => null, reportScore: () => {}, requestShellRender: () => {},
+    });
+    const resize = (width: number, height: number) => game.setViewport({
+      width, height, dpr: 1, safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
+    });
+    game.init();
+    game.sfx.enabled = false;
+    const labels: string[] = [];
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      labels.push(args[0]);
+      fill.apply(this, args);
+    };
+    // Read both sides of the lower rail, clear of the pointer's 24px
+    // glow. The window stops above the legend on both viewports.
+    const railRows = () => {
+      const { width, height } = canvas;
+      const rgb = parseInt(game.roll.tier.color.slice(1), 16);
+      const y = game.screen === 'result' ? .68 : .54;
+      const pixels = canvas.getContext('2d')!.getImageData(width / 2 - 48, height * y, 96, height * .12);
+      const { data } = pixels;
+      const matches = (i: number) => data[i+3] === 255 &&
+        ((data[i] << 16) | (data[i+1] << 8) | data[i+2]) === rgb;
+      let rows = 0;
+      for (let row = 0; row < pixels.height; row++) {
+        let pairs = 0;
+        for (let x = 0; x < 24; x++) {
+          const offset = row * pixels.width;
+          if (matches((offset + x) * 4) && matches((offset + 95 - x) * 4)) pairs++;
+        }
+        if (pairs >= 22) rows++;
+      }
+      return rows;
+    };
+    try {
+      return [0, .55, .9, .99, .9999].map((rng, i) => {
+        resize(1280, 800);
+        const random = [rng, i === 4 ? .99 : 0];
+        game.random = () => random.shift() ?? 0;
+        game.startUnlock();
+        game.update(1.1);
+        game.update(4.55);
+        labels.length = 0;
+        game.renderFrame();
+        const moving = railRows();
+        const reel = labels.slice();
+        resize(320, 568);
+        const portrait = railRows();
+        game.update(.08);
+        game.renderFrame();
+        const landed = railRows();
+        game.update(.6);
+        game.update(2);
+        labels.length = 0;
+        game.renderFrame();
+        return { color: game.roll.tier.color, moving, reel, portrait, landed, result: railRows(), win: labels.slice(),
+          live: root.querySelector('[role=status]')?.textContent, pulls: game.stats.totalPulls };
+      });
+    } finally {
+      CanvasRenderingContext2D.prototype.fillText = fill;
+      game.destroy();
+    }
+  }, gameModuleUrl('gacha'));
+
+  const tiers = ['晶石', '珍稀', '典藏', '御藏', '传世'];
+  const expected = [
+    [0x519cff, '冰晶石', '$5'], [0xa574ff, '蓝托帕石', '$50'], [0xf45ad2, '坦桑石', '$75'],
+    [0xff5458, '鸽血红宝石', '$160'], [0xffca53, '极光蓝钻', '$20,000'],
+  ] as const;
+  for (const [i, [rgb, name, prize]] of expected.entries()) {
+    const draw = draws[i];
+    expect(draw.pulls).toBe(i + 1);
+    expect(draw.reel).toEqual(expect.arrayContaining([...tiers, name, prize]));
+    expect(draw.color).toBe('#' + rgb.toString(16));
+    for (const stage of ['moving', 'portrait', 'landed', 'result'] as const) {
+      expect(draw[stage], name + ' ' + stage).toBeGreaterThanOrEqual(2);
+    }
+    expect(draw.win).toEqual(expect.arrayContaining([tiers[i], name, prize, '本次奖金']));
+    expect(draw.win.filter(text => text.includes('$'))).toEqual([prize]);
+    expect(draw.live).toBe('本次奖金 ' + prize);
+  }
 });

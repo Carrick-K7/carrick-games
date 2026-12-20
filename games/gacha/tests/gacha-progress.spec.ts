@@ -1,49 +1,79 @@
 import { test, expect } from '@playwright/test';
 
-for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 568 }, { width: 667, height: 375 }]) {
-  test(`gacha progress stays at page top and clear of canvas/utilities ${viewport.width}`, async ({ page }) => {
+for (const viewport of [{ width:1280,height:800 }, { width:320,height:568 }, { width:667,height:375 }]) {
+  test(`case debits the ticket and announces the full prize once the reel stops at width ${viewport.width}`, async ({page})=>{
+    const assets: string[] = [];
+    page.on('request', req => assets.push(req.url()));
     await page.setViewportSize(viewport);
-    if (viewport.width === 320) await page.addInitScript(() => localStorage.setItem('cg-lang', 'en'));
     await page.goto('/fortune/');
-    const hud = page.getByTestId('gacha-progress');
-    await expect(hud).toBeVisible();
-    await expect(hud.locator('[data-value="pulls"]')).toHaveText('0');
-    await expect(hud.locator('[data-value="collection"]')).toHaveText('0.0%');
-    await expect.poll(async () => {
-      const h = (await hud.boundingBox())!;
-      const c = (await page.locator('#gameCanvas').boundingBox())!;
-      const utility = (await page.locator('#helpBtn').boundingBox())!;
-      return h.y >= 0 && h.y < 30 && h.y + h.height <= c.y && h.x + h.width <= utility.x;
-    }).toBe(true);
-    await page.locator('#gameCanvas').focus();
+    const balance = page.locator('[data-value=balance]');
+    const canvas = page.locator('#gameCanvas');
+    await expect(balance).toHaveText('$1,000');
+    await expect(page.getByTestId('gacha-case')).toContainText('$45.75');
+    await canvas.focus();
     await page.keyboard.press('Space');
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen', 'unlock');
-    await expect(hud.locator('[data-value="pulls"]')).toHaveText('1');
-    await expect(hud.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow', '0');
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen', 'opening');
-    await expect(hud).toBeVisible();
-    await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen', 'result', { timeout: 15000 });
-    await expect(hud).toBeVisible();
+    await expect(canvas).toHaveAttribute('data-gacha-screen','unlock');
+    await expect(page.locator('[data-value=pulls]')).toHaveText('1');
+    await expect(balance).toHaveText('$950');
+    await expect(canvas).toHaveAttribute('data-gacha-screen','opening');
+    await expect(balance).toHaveText('$950');
+    await expect(canvas).toHaveAttribute('data-gacha-screen','result',{timeout:15000});
+    const saved = await page.evaluate(()=>JSON.parse(localStorage.getItem('gacha-stats')!));
+    const prize = saved.wealth.history[0];
+    expect(prize.cost).toBe(50);
+    expect(saved.wealth.total).toBe(950+prize.amount);
+    const final = '$'+saved.wealth.total.toLocaleString('en-US');
+    await expect(balance).toHaveText(final);
+    await expect(page.locator('.ft-again [role=status]')).toHaveText(
+      new RegExp('^(Prize|本次奖金) \\$' + prize.amount.toLocaleString('en-US') + '$'));
     await page.reload();
-    await expect(hud.locator('[data-value="pulls"]')).toHaveText('1');
-    for (const screen of ['gallery', 'stats'] as const) {
-      if (screen === 'gallery') await page.getByTestId('gacha-collection').click();
-      else {
-        await page.locator('#overflowBtn').click();
-        await page.locator('#currentGameActions [data-action-id="gacha-stats"]').click();
-      }
-      await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen', screen);
-      await expect(hud).toBeVisible();
-      await expect(hud.locator('[data-value="pulls"]')).toHaveText('1');
-      await page.locator('#gameCanvas').focus();
-      await page.keyboard.press('Escape');
-    }
+    await expect(balance).toHaveText(final);
+    expect(assets.filter(u=>u.includes('/weapons/'))).toHaveLength(0);
     await page.keyboard.press('Shift+R');
-    await expect(hud.locator('[data-value="pulls"]')).toHaveText('0');
-    await expect(hud.locator('[data-value="collection"]')).toHaveText('0.0%');
-    await page.route('**/', r => r.fulfill({ contentType: 'text/html', body: '<title>Library destination</title>' }));
-    await page.locator('#siteBrand').click();
-    await expect(page).toHaveTitle('Library destination');
-    await expect(hud).toHaveCount(0);
+    await expect(page.locator('[data-value=pulls]')).toHaveText('1');
+    await expect(balance).toHaveText(final);
   });
 }
+
+test('daily claim, curve and wealth milestones survive reload, including a player below the ticket price', async ({page})=>{
+  await page.goto('/fortune/');
+  await page.evaluate(()=>{
+    localStorage.setItem('cg:gacha:lang','zh');
+    localStorage.setItem('gacha-stats', JSON.stringify({
+      // Three profitable tickets followed by 59 losses of $20 and one loss of $10.
+      wealth: {
+        total:10, peak:1200, best:110, bestNet:90, bestStreak:3, bestStreakProfit:200,
+        rounds:{scratch:63}, earned:{scratch:270}, spent:{scratch:1260},
+        curve:[1000,1030,1110,1200,...Array.from({length:59},(_,i)=>1180-i*20),10],
+      }
+    }));
+  });
+  await page.reload();
+  for (const mode of ['case','scratch','dice']) await expect(page.getByTestId('gacha-'+mode)).toBeDisabled();
+  await page.keyboard.press('1');
+  await page.keyboard.press('2');
+  await page.keyboard.press('3');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen','menu');
+  await page.getByTestId('gacha-daily').click();
+  await expect(page.locator('[data-value=balance]')).toHaveText('$70');
+  await expect(page.getByTestId('gacha-daily')).toBeDisabled();
+  await page.reload();
+  await expect(page.getByTestId('gacha-daily')).toBeDisabled();
+  await expect(page.getByTestId('gacha-case')).toBeEnabled();
+  await page.getByTestId('gacha-stats').click();
+  await expect(page.getByTestId('metric-peak')).toContainText('$1,200');
+  await expect(page.getByTestId('metric-streak')).toContainText('3 局');
+  await expect(page.getByTestId('metric-profit')).toContainText('+$200');
+  await expect(page.locator('.ft-unlocks')).toContainText('曾达到');
+  const slider = page.getByRole('slider');
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(slider).toHaveValue('63');
+  await expect(page.locator('.ft-chart output')).toContainText('$10 · 减少 $10');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.ft-chart output')).toContainText('+$60');
+  await page.getByTestId('wealth-stats').click();
+  await expect(page.locator('.ft-log > div')).toHaveCount(1);
+  await expect(page.locator('.ft-log')).toContainText('签到');
+  await expect(page.locator('.ft-modes')).toContainText('减少 $990');
+});

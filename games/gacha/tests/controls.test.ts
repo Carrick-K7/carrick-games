@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import type { GameHost, GameMenuAction, GameViewport } from '@carrick/game-sdk/game';
+import type { GameHost, GameViewport } from '@carrick/game-sdk/game';
 import { parseGameMeta } from '@carrick/game-sdk/catalog';
 import { GachaGame } from '../src/gacha';
-import type { GachaSfx } from '../src/gachaAudio';
-import { GachaProgressHud, gachaProgress } from '../src/gachaProgress';
-import { GACHA_TIERS } from '../src/gachaData';
-import { GACHA_STATS_STORAGE_KEY, defaultGachaStats } from '../src/gachaStorage';
+import { GachaSfx } from '../src/gachaAudio';
+import { GachaNavigationHud, type NavAction } from '../src/gachaProgress';
+import { FortuneSurface } from '../src/fortuneSurface';
+import { CASE_EXPECTED } from '../src/gachaData';
+import { DICE_EXPECTED, FortuneRound, SCRATCH_EXPECTED } from '../src/fortuneGamesModel';
+import { TICKETS, checkIn } from '../src/fortuneLedger';
+import { GACHA_STATS_STORAGE_KEY, defaultGachaStats, writeGachaStats } from '../src/gachaStorage';
 import metadata from '../game.json';
 
-// Only browser primitives are faked. The real game, BaseGame fit/lifecycle,
-// native navigation HUD, input, opening mode, RNG, and persistence all run.
+// Exercise the real BaseGame, input, reel, callbacks and persistence. The browser
+// suite handles DOM markup, focus and CSS hit targets.
 function context() {
   const gradient = { addColorStop: vi.fn() };
   return new Proxy<Record<string, unknown>>({
@@ -23,68 +25,29 @@ function context() {
   }) as unknown as CanvasRenderingContext2D;
 }
 
-class Element {
-  className = '';
-  id = '';
-  type = '';
-  textContent = '';
-  disabled = false;
+class Canvas extends EventTarget {
   width = 0;
   height = 0;
   dataset: Record<string, string> = {};
   style: Record<string, string> = {};
-  attributes = new Map<string, string>();
-  listeners = new Map<string, Array<(event: Event) => void>>();
-  children: Element[] = [];
-  parent: Element | null = null;
-  onclick: (() => void) | null = null;
   readonly ctx = context();
-  constructor(readonly tagName: string) {}
   getContext() { return this.ctx; }
-  setAttribute(name: string, value: string) { this.attributes.set(name, value); }
-  getAttribute(name: string) { return this.attributes.get(name) ?? null; }
-  append(child: Element) { child.remove(); child.parent = this; this.children.push(child); }
-  remove() {
-    if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
-    this.parent = null;
-  }
-  closest(selector: string): Element | null {
-    if (selector === '#gameApp' && this.id === 'gameApp') return this;
-    return this.parent?.closest(selector) ?? null;
-  }
-  addEventListener(type: string, callback: (event: Event) => void) {
-    this.listeners.set(type, [...this.listeners.get(type) ?? [], callback]);
-  }
-  removeEventListener(type: string, callback: (event: Event) => void) {
-    this.listeners.set(type, (this.listeners.get(type) ?? []).filter(listener => listener !== callback));
-  }
-  click() { if (!this.disabled) this.onclick?.(); }
-  // Pointer coordinates are mapped by the REAL SDK, not a game-owned mapper.
   getBoundingClientRect() {
-    return { left: parseFloat(this.style.left) || 0, top: parseFloat(this.style.top) || 0, width: parseFloat(this.style.width), height: parseFloat(this.style.height) };
+    return {
+      left: parseFloat(this.style.left), top: parseFloat(this.style.top),
+      width: parseFloat(this.style.width), height: parseFloat(this.style.height),
+    };
   }
 }
 
 class Key extends Event {
-  readonly key: string;
-  readonly shiftKey: boolean;
-  readonly repeat: boolean;
   constructor(type: string, options: KeyboardEventInit) {
     super(type, { bubbles: true });
-    this.key = options.key ?? '';
-    this.shiftKey = options.shiftKey ?? false;
-    this.repeat = options.repeat ?? false;
+    Object.assign(this, options);
   }
 }
-class Mouse extends Event {
-  readonly clientX: number;
-  readonly clientY: number;
-  constructor(type: string, options: MouseEventInit) {
-    super(type, { bubbles: true });
-    this.clientX = options.clientX ?? 0;
-    this.clientY = options.clientY ?? 0;
-  }
-}
+
+class Mouse extends Event {}
 class MemoryStorage {
   values = new Map<string, string>();
   getItem(key: string) { return this.values.get(key) ?? null; }
@@ -92,373 +55,406 @@ class MemoryStorage {
   removeItem(key: string) { this.values.delete(key); }
 }
 
-const viewport = (width: number, height: number, dpr = 1): GameViewport => ({ width, height, dpr, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } });
-let clock = 1000;
-const games: GachaGame[] = [];
+const viewport = (width: number, height: number, dpr = 1): GameViewport => ({
+  width, height, dpr, safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
+});
+let clock: number;
+let now: number;
+const games = new Set<GachaGame>();
 beforeEach(() => {
   clock = 1000;
+  now = new Date(2026, 11, 31, 23, 59, 59).getTime();
   vi.spyOn(performance, 'now').mockImplementation(() => clock);
-  vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener: vi.fn(), removeEventListener: vi.fn() });
-  vi.stubGlobal('document', { documentElement: new Element('html'), createElement: (tag: string) => new Element(tag) });
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 }));
+  vi.stubGlobal('document', { createElement: () => new Canvas(), documentElement: { getAttribute: () => null } });
   vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   vi.stubGlobal('KeyboardEvent', Key);
   vi.stubGlobal('MouseEvent', Mouse);
   vi.stubGlobal('localStorage', new MemoryStorage());
-  vi.stubGlobal('Image', class { src = ''; complete = false; naturalWidth = 0; });
   vi.stubGlobal('Path2D', class {});
-  // Progress metrics already have dedicated tests; no fake HTML parser is needed.
-  vi.spyOn(GachaProgressHud.prototype, 'update').mockImplementation(() => undefined);
 });
 afterEach(() => {
-  for (const game of games.splice(0)) game.destroy();
+  for (const game of games) game.destroy();
+  games.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-function fixture(options: { actions?: boolean; root?: boolean; zh?: boolean } = {}) {
-  const root = new Element('main');
-  root.id = 'gameApp';
-  const canvas = new Element('canvas');
-  if (options.root !== false) root.append(canvas);
-  let zh = options.zh ?? false;
-  let actions: readonly GameMenuAction[] = [];
-  const publish = vi.fn((next: readonly GameMenuAction[]) => { actions = next; });
+function fixture() {
+  const canvas = new Canvas();
+  let zh = false;
   const host: GameHost = {
     canvas: canvas as unknown as HTMLCanvasElement, logicalWidth: 640, logicalHeight: 480,
     isDarkTheme: () => true, isZhLang: () => zh, isPixelMode: () => false,
     getRecord: () => null, reportScore: vi.fn(), requestShellRender: vi.fn(),
-    assetUrl: vi.fn(path => `/games/gacha/1.0.0/${'a'.repeat(40)}/${path}`),
-    presentation: options.actions === false ? {} : { setActions: publish },
+    assetUrl: vi.fn(path => '/fortune/releases/1.0.0/' + 'a'.repeat(40) + '/' + path),
   };
+  let hud: { screen: string; zh: boolean; paused: boolean; navigate(action: NavAction): void; prize?: number };
+  let panel: {
+    box: Parameters<FortuneSurface['update']>[1];
+    route: Parameters<FortuneSurface['update']>[2];
+    settle: Parameters<FortuneSurface['update']>[7];
+    paused: boolean;
+  };
+  vi.spyOn(GachaNavigationHud.prototype, 'update').mockImplementation(
+    (_canvas, screen, _stats, zh, paused, navigate, prize) => { hud = { screen, zh, paused, navigate, prize }; },
+  );
+  vi.spyOn(FortuneSurface.prototype, 'update').mockImplementation(
+    (_canvas, box, route, _stats, _zh, paused, _random, settle) => { panel = { box, route, paused, settle }; },
+  );
   const game = new GachaGame(host);
-  games.push(game);
-  const navigation = () => root.children.filter(child => child.className === 'gacha-navigation');
-  const buttons = () => navigation().flatMap(nav => nav.children);
+  games.add(game);
+  game.start();
   return {
-    game, canvas, host, publish, navigation, buttons,
-    button: (id: string) => buttons().find(button => button.dataset.gachaAction === id)!,
-    action: (id: string) => actions.find(action => action.id === id)!,
-    actions: () => actions,
+    game, canvas, host,
+    hud: () => hud,
+    panel: () => panel,
     locale: (next: boolean) => { zh = next; game.renderFrame(); },
   };
 }
-const key = (game: GachaGame, key: string, shiftKey = false) => game.handleInput(new Key('keydown', { key, shiftKey }) as KeyboardEvent);
+
+const key = (game: GachaGame, key: string, options: KeyboardEventInit = {}) =>
+  game.handleInput(new Key('keydown', { key, ...options }) as KeyboardEvent);
 const internals = (game: GachaGame) => game as unknown as {
   unlockT: number; roll: unknown; animMode: unknown; isNewItem: boolean;
-  galleryTier: string; sfx: GachaSfx; loop(now: number): void;
+  surface: FortuneSurface; sfx: GachaSfx; loop(now: number): void;
 };
-function finish(game: GachaGame, canvas: Element) {
+function finish(game: GachaGame, canvas: Canvas) {
   for (let step = 0; step < 160 && canvas.dataset.gachaScreen !== 'result'; step++) game.update(.05);
   expect(canvas.dataset.gachaScreen).toBe('result');
   game.renderFrame();
 }
-function cssBox(button: Element) {
-  return { x: parseFloat(button.style.left), y: parseFloat(button.style.top), w: parseFloat(button.style.width), h: parseFloat(button.style.height) };
-}
-function expectContained(f: ReturnType<typeof fixture>, v: GameViewport) {
-  const nav = f.navigation()[0];
-  const box = cssBox(nav);
-  for (const button of f.buttons()) {
-    const b = cssBox(button);
-    expect(b.w).toBeGreaterThanOrEqual(44);
-    expect(b.h).toBeGreaterThanOrEqual(44);
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.y).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.w).toBeLessThanOrEqual(box.w);
-    expect(b.y + b.h).toBeLessThanOrEqual(box.h);
-    expect(box.x + b.x).toBeGreaterThanOrEqual(v.safeArea.left);
-    expect(box.y + b.y).toBeGreaterThanOrEqual(v.safeArea.top + (v.width - v.safeArea.left - v.safeArea.right < 360 ? 112 : 80));
-    expect(box.x + b.x + b.w).toBeLessThanOrEqual(v.width - v.safeArea.right);
-    expect(box.y + b.y + b.h).toBeLessThanOrEqual(v.height - v.safeArea.bottom);
-  }
-  if (f.buttons().length === 2) {
-    const [a, b] = f.buttons().map(cssBox);
-    expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
-  }
-}
 
-if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') describe('Gacha approved controls', () => {
-  it.each([
-    viewport(320, 568), viewport(390, 844, 3), viewport(844, 390, 2),
-    viewport(667, 240, 2), viewport(390, 240), viewport(320, 240),
-    { ...viewport(390, 844, 2), safeArea: { top: 47, right: 0, bottom: 34, left: 20 } },
-  ])('keeps exactly one labeled Collection at least 44 actual CSS px at $width × $height', v => {
-    const f = fixture(); f.game.init(); f.game.setViewport(v);
-    const button = f.button('collection');
-    expect(f.buttons().map(button => button.dataset.gachaAction)).toEqual(['collection']);
-    expect(button.type).toBe('button');
-    expect(button.textContent).toBe('Collection');
-    expect(button.getAttribute('aria-label')).toBe('Collection');
-    expect(button.dataset.testid).toBe('gacha-collection');
-    expect(cssBox(button)).toMatchObject({ w: 104, h: 44 });
-    expectContained(f, v);
-    expect(f.navigation()[0].style.transform).toBeUndefined();
-    expect(button.style.transform).toBeUndefined();
-    if (v.height === 240) {
-      // This is the regression case: 44 LOGICAL pixels would be less than 44 CSS.
-      expect(Number(f.canvas.dataset.logicalWidth)).toBe(300);
-      expect(parseFloat(f.canvas.style.width) / 300).toBeLessThan(1);
-    }
-    key(f.game, ' ');
-    expect(f.buttons().filter(button => button.dataset.gachaAction === 'collection')).toHaveLength(1);
-    expectContained(f, v);
-    f.game.update(1.1); f.game.renderFrame();
-    expect(f.canvas.dataset.gachaScreen).toBe('opening');
-    expectContained(f, v);
-    finish(f.game, f.canvas);
-    expect(f.buttons().map(button => button.dataset.gachaAction)).toEqual(['collection']);
-    expectContained(f, v);
-  });
-
-  it('retains the instance aspect before BaseGame fits and never reinitializes on resize', () => {
-    const f = fixture(); f.game.prepare();
+describe('Carrick Fortune controls', () => {
+  it('fits the case and unscaled panel inside safe areas without preparing or charging again', () => {
+    const f = fixture();
     const prepared = f.canvas.dataset.gamePrepareCount;
+    expect(prepared).toBe('1');
     key(f.game, ' ');
-    const stats = JSON.stringify(f.game.stats), roll = internals(f.game).roll;
-    for (const [v, aspect] of [[viewport(320, 568), .8], [viewport(667, 240), 4 / 3], [viewport(390, 844), .8]] as const) {
+    const stats = structuredClone(f.game.stats);
+    const roll = internals(f.game).roll;
+    for (const v of [
+      viewport(320, 568), viewport(390, 844, 3), viewport(844, 390, 2), viewport(1280, 720),
+      viewport(667, 240, 2), viewport(390, 240), viewport(320, 240),
+      { ...viewport(390, 844, 2), safeArea: { top: 47, right: 0, bottom: 34, left: 20 } },
+    ]) {
       f.game.setViewport(v);
-      const width = parseFloat(f.canvas.style.width), height = parseFloat(f.canvas.style.height);
-      expect(width / height).toBeCloseTo(aspect, 2);
-      expect(width).toBeLessThanOrEqual(v.width);
-      expect(height).toBeLessThanOrEqual(v.height - (v.width < 360 ? 112 : 80) + .01);
-      expect(JSON.stringify(f.game.stats)).toBe(stats);
+      const { left, right, top, bottom } = v.safeArea;
+      const header = v.width < 650 || v.height < 450 ? 64 : 80;
+      const box = f.panel().box;
+      expect(box).toEqual({
+        x: left, y: top + header,
+        w: v.width - left - right, h: v.height - top - bottom - header,
+      });
+      const rect = f.canvas.getBoundingClientRect();
+      expect(rect.width / rect.height).toBeCloseTo(v.height > v.width ? .8 : 4 / 3, 2);
+      // The canvas is centered after rounding its logical dimensions to integers.
+      expect(rect.left).toBeGreaterThanOrEqual(box.x - .5);
+      expect(rect.top).toBeGreaterThanOrEqual(box.y - .5);
+      expect(rect.left + rect.width).toBeLessThanOrEqual(v.width - right + .5);
+      expect(rect.top + rect.height).toBeLessThanOrEqual(v.height - bottom + .5);
+      expect(f.canvas.width).toBeGreaterThanOrEqual(Math.floor(rect.width));
+      expect(f.game.stats).toEqual(stats);
       expect(internals(f.game).roll).toBe(roll);
-      expect(f.canvas.dataset.gachaScreen).toBe('unlock');
+      expect(f.hud().screen).toBe('unlock');
       expect(f.canvas.dataset.gamePrepareCount).toBe(prepared);
     }
-  });
-
-  it('publishes bilingual stable actions in init/start and republishes checked Sound while paused', () => {
-    const f = fixture({ zh: true });
-    expect(f.actions()).toEqual([]);
-    f.game.init();
-    expect(f.publish).toHaveBeenCalledOnce();
-    expect(f.actions().map(({ id, label, labelZh }) => ({ id, label, labelZh }))).toEqual([
-      { id: 'gacha-stats', label: 'Stats', labelZh: '抽取统计' },
-      { id: 'gacha-sound', label: 'Sound', labelZh: '音效' },
-    ]);
-    expect(f.action('gacha-sound').checked).toBe(true);
-    f.game.start();
-    expect(f.publish.mock.calls.length).toBeGreaterThanOrEqual(3); // prepare/init + onStart
-    const count = f.publish.mock.calls.length;
-    f.game.setPresentationPaused(true);
-    const priorAction = f.action('gacha-sound'); priorAction.run();
-    expect(f.publish).toHaveBeenCalledTimes(count + 1);
-    expect(f.action('gacha-sound')).not.toBe(priorAction);
-    expect(f.action('gacha-sound').checked).toBe(false);
-    expect(internals(f.game).sfx.enabled).toBe(false);
-    expect(f.canvas.dataset.gamePresentation).toBe('paused');
-    f.action('gacha-sound').run();
-    expect(f.action('gacha-sound').checked).toBe(true);
-    expect(f.canvas.dataset.gamePresentation).toBe('paused');
-    f.game.setPresentationPaused(false); key(f.game, 'm');
-    expect(f.action('gacha-sound').checked).toBe(false);
-    expect(f.buttons().some(button => ['stats', 'sound'].includes(button.dataset.gachaAction))).toBe(false);
-  });
-
-  it.each([false, true])('uses the Carrick Fortune title and localized navigation in both languages (zh=%s)', zh => {
-    const f = fixture({ zh }); f.game.init(); f.game.setViewport(viewport(390, 844));
-    expect(zh ? metadata.nameZh : metadata.name).toBe('Carrick Fortune');
-    expect(f.canvas.ctx.fillText).toHaveBeenCalledWith('Carrick Fortune', 26, 32);
-    expect(f.navigation()[0].getAttribute('aria-label')).toBe(zh ? 'Carrick Fortune 导航' : 'Carrick Fortune navigation');
-    for (const route of ['collection', 'stats']) {
-      if (route === 'collection') f.button('collection').click();
-      else f.action('gacha-stats').run();
-      expect(f.canvas.dataset.gachaScreen).toBe(route === 'collection' ? 'gallery' : 'stats');
-      expect(f.buttons()).toHaveLength(1);
-      expect(f.button('back').textContent).toBe(zh ? '返回 Carrick Fortune' : 'Back to Carrick Fortune');
-      expect(f.button('back').getAttribute('aria-label')).toBe(f.button('back').textContent);
-      expect(f.button('back').dataset.testid).toBe('gacha-back');
-      f.button('back').click();
-      expect(f.canvas.dataset.gachaScreen).toBe('menu');
-      expect(f.button('collection').textContent).toBe(zh ? '收藏册' : 'Collection');
-      expect(f.game.stats.totalPulls).toBe(0);
-    }
-  });
-
-  it('guards active reveals from stale Stats callbacks, then enables Stats without changing the roll', () => {
-    const f = fixture(); f.game.init();
-    const statsAction = f.action('gacha-stats');
-    const random = vi.fn().mockReturnValueOnce(.9999).mockReturnValue(0);
-    f.game.random = random; key(f.game, ' ');
-    const roll = internals(f.game).roll, stats = JSON.stringify(f.game.stats);
-    expect(f.action('gacha-stats').disabled).toBe(true);
-    statsAction.run();
-    expect(f.canvas.dataset.gachaScreen).toBe('unlock');
-    f.game.update(1.1); f.game.renderFrame();
-    const animation = internals(f.game).animMode;
-    f.action('gacha-stats').run(); key(f.game, 's');
-    expect(internals(f.game).animMode).toBe(animation);
-    expect(f.canvas.dataset.gachaScreen).toBe('opening');
     finish(f.game, f.canvas);
-    expect(f.action('gacha-stats').disabled).toBe(false);
-    f.action('gacha-stats').run();
-    expect(f.canvas.dataset.gachaScreen).toBe('stats');
-    expect(internals(f.game).roll).toBe(roll);
-    expect(JSON.stringify(f.game.stats)).toBe(stats);
-    expect(random).toHaveBeenCalledTimes(2);
+    expect(f.game.stats).toEqual(stats);
   });
 
-  it.each([[0, 'milspec'], [.8, 'restricted'], [.96, 'classified'], [.992, 'covert'], [.9999, 'rarespecial']] as const)(
-    'uses the original tier interval %s → %s through the primary Draw input', (roll, tier) => {
-      const f = fixture(); f.game.init();
-      const random = vi.fn().mockReturnValueOnce(roll).mockReturnValue(0);
-      f.game.random = random; key(f.game, ' ');
-      expect(f.canvas.dataset.gachaTier).toBe(tier);
-      expect(f.game.stats.tierCounts[tier]).toBe(1);
-      expect(f.game.stats.totalPulls).toBe(1);
-      expect(random).toHaveBeenCalledTimes(2);
-    },
-  );
+  it.each([
+    [0, 'milspec', 'quartz', 5], [.55, 'restricted', 'topaz', 50],
+    [.9, 'classified', 'tanzanite', 75], [.99, 'covert', 'ruby', 160],
+    [.9999, 'rarespecial', 'sunburst', 3_000],
+  ] as const)('charges a single case ticket at the %s grade boundary', (roll, tier, itemId, amount) => {
+    const f = fixture();
+    const save = vi.spyOn(localStorage, 'setItem');
+    const random = vi.fn().mockReturnValueOnce(roll).mockReturnValue(0);
+    f.game.random = random;
+    const { navigate } = f.hud();
+    navigate('case');
+    expect(f.canvas.dataset.gachaTier).toBe(tier);
+    expect(f.hud()).toMatchObject({ screen: 'unlock', prize: amount });
+    expect(f.game.stats.tierCounts[tier]).toBe(1);
+    expect(f.game.stats.totalPulls).toBe(1);
+    expect(f.game.stats.history).toEqual([{ itemId, tierId: tier, at: now }]);
+    expect(f.game.stats.wealth).toMatchObject({
+      total: 950 + amount, today: amount - 50, earned: { case: amount }, spent: { case: 50 },
+      history: [{ mode: 'case', itemId, amount, cost: 50, at: now }],
+    });
+    const committed = structuredClone(f.game.stats);
+    navigate('case');
+    navigate('daily');
+    navigate('stats');
+    expect(f.hud().screen).toBe('unlock');
+    f.game.update(1.1);
+    f.game.renderFrame();
+    const mode = internals(f.game).animMode;
+    navigate('stats');
+    for (const k of ['1', '2', '3', ' ', 's']) key(f.game, k);
+    expect(internals(f.game).animMode).toBe(mode);
+    expect(f.hud().screen).toBe('opening');
+    finish(f.game, f.canvas);
+    expect(f.hud()).toMatchObject({ screen: 'result', prize: amount });
+    expect(f.game.stats).toEqual(committed);
+    expect(random).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenCalledExactlyOnceWith(GACHA_STATS_STORAGE_KEY, JSON.stringify(committed));
+  });
 
-  it('mutes the live reel on menu pause or Sound off, without restarting audio behind the overlay', () => {
-    const f = fixture(); f.game.start(); key(f.game, ' '); f.game.update(1.1); f.game.renderFrame();
-    const stop = vi.spyOn(internals(f.game).sfx, 'spinStop');
-    const start = vi.spyOn(internals(f.game).sfx, 'spinStart');
+  it('retains an interrupted reveal and records a repeated gem as a second paid opening', () => {
+    const f = fixture();
+    f.game.random = () => 0;
+    key(f.game, '1');
+    expect(internals(f.game).isNewItem).toBe(true);
+    f.hud().navigate('wealth');
+    expect(f.panel().route).toBe('wealth');
+    f.hud().navigate('back');
+    key(f.game, 's');
+    expect(f.panel().route).toBe('stats');
+    f.hud().navigate('back');
+    expect(f.game.stats.wealth.total).toBe(955);
+    key(f.game, ' ');
+    finish(f.game, f.canvas);
+    expect(internals(f.game).isNewItem).toBe(false);
+    expect(f.game.stats.wealth.total).toBe(910);
+    expect(f.game.stats.wealth.rounds.case).toBe(2);
+    expect(f.game.stats.itemCounts.quartz).toBe(2);
+    const saved = JSON.parse(localStorage.getItem(GACHA_STATS_STORAGE_KEY)!);
+    expect(saved).toEqual(f.game.stats);
+    f.game.restart();
+    expect(f.game.stats).toEqual(saved);
+    expect(f.hud().screen).toBe('menu');
+  });
+
+  it('ignores blank canvas clicks, touches, held keys, native controls and modified shortcuts', () => {
+    const f = fixture();
+    const random = vi.fn(() => 0);
+    f.game.random = random;
+    const clickBlank = () => {
+      f.canvas.dispatchEvent(Object.assign(new Mouse('mousedown'), { clientX: 320, clientY: 240 }));
+      f.canvas.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [{ clientX: 320, clientY: 240 }] }));
+    };
+    clickBlank();
+    key(f.game, ' ', { repeat: true });
+    key(f.game, '1', { ctrlKey: true });
+    key(f.game, ' ', { metaKey: true });
+    key(f.game, '1', { altKey: true });
+    vi.spyOn(GachaNavigationHud.prototype, 'ownsTarget').mockReturnValueOnce(true);
+    key(f.game, ' ');
+    f.game.handleInput(new Key('keyup', { key: ' ' }) as KeyboardEvent);
+    expect(random).not.toHaveBeenCalled();
+    expect(f.game.stats).toEqual(defaultGachaStats());
+    key(f.game, ' ');
+    finish(f.game, f.canvas);
+    clickBlank();
+    expect(f.hud().screen).toBe('result');
+    expect(f.game.stats.totalPulls).toBe(1);
+  });
+
+  it('requires an affordable ticket on the native and keyboard entry paths', () => {
+    localStorage.setItem(GACHA_STATS_STORAGE_KEY, JSON.stringify({ wealth: { total: 19 } }));
+    const f = fixture();
+    f.game.random = vi.fn(() => 0);
+    const initial = structuredClone(f.game.stats);
+    for (const mode of ['case', 'scratch', 'dice'] as const) f.hud().navigate(mode);
+    for (const k of ['1', '2', '3', ' ']) key(f.game, k);
+    expect(f.hud().screen).toBe('menu');
+    expect(f.game.random).not.toHaveBeenCalled();
+    expect(f.game.stats).toEqual(initial);
+    f.hud().navigate('daily');
+    f.hud().navigate('case');
+    expect(f.game.stats.wealth.total).toBe(19 + 60 - TICKETS.case + 5);
+    expect(f.game.stats.totalPulls).toBe(1);
+  });
+
+  it('only grants a manual daily claim on the active home screen and never resets with Shift+R', () => {
+    const f = fixture();
+    const save = vi.spyOn(localStorage, 'setItem');
+    const { navigate } = f.hud();
+    f.game.setPresentationPaused(true);
+    navigate('daily');
+    navigate('case');
+    navigate('dice');
+    expect(f.hud()).toMatchObject({ screen: 'menu', paused: true });
+    f.game.setPresentationPaused(false);
+    navigate('daily');
+    navigate('daily');
+    key(f.game, 'R', { shiftKey: true });
+    expect(f.game.stats.wealth.total).toBe(1_060);
+    expect(save).toHaveBeenCalledOnce();
+    f.game.restart();
+    navigate('daily');
+    navigate('wealth');
+    now += 1_000;
+    f.game.renderFrame();
+    navigate('daily');
+    expect(f.game.stats.wealth.total).toBe(1_060);
+    navigate('back');
+    navigate('daily');
+    expect(f.game.stats.wealth).toMatchObject({ total: 1_120, today: 60, checkIns: 2 });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the daily lock and balance after another tab saves, ignoring unrelated games', () => {
+    const f = fixture();
+    const other = defaultGachaStats();
+    checkIn(other, now);
+    writeGachaStats(other);
+    window.dispatchEvent(Object.assign(new Event('storage'), { key: 'unrelated' }));
+    expect(f.game.stats.wealth.total).toBe(1_000);
+    window.dispatchEvent(Object.assign(new Event('storage'), { key: GACHA_STATS_STORAGE_KEY }));
+    expect(f.game.stats).toEqual(other);
+    f.hud().navigate('daily');
+    expect(f.game.stats).toEqual(other);
+    const destroyHud = vi.spyOn(GachaNavigationHud.prototype, 'destroy');
+    const destroySurface = vi.spyOn(FortuneSurface.prototype, 'destroy');
+    f.game.destroy();
+    games.delete(f.game);
+    expect(destroyHud).toHaveBeenCalledOnce();
+    expect(destroySurface).toHaveBeenCalledOnce();
+    localStorage.removeItem(GACHA_STATS_STORAGE_KEY);
+    window.dispatchEvent(Object.assign(new Event('storage'), { key: GACHA_STATS_STORAGE_KEY }));
+    expect(f.game.stats).toEqual(other);
+  });
+
+  it.each(['scratch', 'dice'] as const)('settles the %s ticket only once, and only on its own active screen', mode => {
+    const f = fixture();
+    key(f.game, mode === 'scratch' ? '2' : '3');
+    expect(f.panel().route).toBe(mode);
+    const { settle } = f.panel();
+    const other = mode === 'scratch' ? 'dice' : 'scratch';
+    expect(settle(other, 100)).toBe(false);
+    f.game.setPresentationPaused(true);
+    expect(settle(mode, 100)).toBe(false);
+    f.game.setPresentationPaused(false);
+    key(f.game, 'c');
+    expect(f.panel().route).toBe('wealth');
+    expect(settle(mode, 100)).toBe(false);
+    key(f.game, 'Escape');
+    expect(f.panel().route).toBe(mode);
+    expect(f.game.stats).toEqual(defaultGachaStats());
+    const round = new FortuneRound(mode, () => 0);
+    const submit = () => round.settle(gross => settle(mode, gross), mode === 'dice' ? 'high' : undefined);
+    expect(submit()).toBe(true);
+    expect(submit()).toBe(false);
+    expect(f.game.stats.wealth.total).toBe(1_000 - TICKETS[mode]);
+    expect(f.game.stats.wealth.rounds[mode]).toBe(1);
+    expect(f.game.stats.wealth.history).toHaveLength(1);
+    expect(f.game.stats.totalPulls).toBe(0);
+    expect(JSON.parse(localStorage.getItem(GACHA_STATS_STORAGE_KEY)!)).toEqual(f.game.stats);
+    f.hud().navigate('back');
+    expect(settle(mode, 100)).toBe(false);
+  });
+
+  it('forwards language, supports keyboard navigation, and clears no data on return', () => {
+    const f = fixture();
+    expect(f.hud().zh).toBe(false);
+    f.locale(true);
+    expect(f.hud().zh).toBe(true);
+    const browse = vi.spyOn(internals(f.game).surface, 'browse');
+    key(f.game, 'C');
+    expect(f.hud().screen).toBe('wealth');
+    key(f.game, 'ArrowRight');
+    expect(browse).toHaveBeenLastCalledWith(1);
+    key(f.game, 'ArrowLeft');
+    expect(browse).toHaveBeenLastCalledWith(-1);
+    key(f.game, 'R');
+    expect(f.hud().screen).toBe('menu');
+    key(f.game, 'S');
+    expect(f.hud().screen).toBe('stats');
+    key(f.game, 'Escape');
+    expect(f.hud().screen).toBe('menu');
+    expect(f.game.stats).toEqual(defaultGachaStats());
+  });
+
+  it('mutes the active reel on pause or M and resumes it only when sound is enabled', () => {
+    const audioBase = vi.spyOn(GachaSfx.prototype, 'setAssetUrl');
+    const f = fixture();
+    expect(audioBase).toHaveBeenCalledExactlyOnceWith(f.host.assetUrl);
+    key(f.game, ' ');
+    f.game.update(1.1);
+    f.game.renderFrame();
+    const { sfx } = internals(f.game);
+    const stop = vi.spyOn(sfx, 'spinStop');
+    const start = vi.spyOn(sfx, 'spinStart');
     f.game.setPresentationPaused(true);
     expect(stop).toHaveBeenCalledOnce();
-    f.action('gacha-sound').run();
-    expect(f.action('gacha-sound').checked).toBe(false);
-    expect(stop).toHaveBeenCalledTimes(2);
-    f.action('gacha-sound').run();
-    expect(start).not.toHaveBeenCalled();
+    key(f.game, 'm');
+    expect(sfx.enabled).toBe(true);
     f.game.setPresentationPaused(false);
     expect(start).toHaveBeenCalledOnce();
-    f.action('gacha-sound').run();
-    expect(stop).toHaveBeenCalledTimes(3);
-    f.button('collection').click();
+    key(f.game, 'M');
+    expect(sfx.enabled).toBe(false);
+    expect(stop).toHaveBeenCalledTimes(2);
+    f.game.setPresentationPaused(true);
+    f.game.setPresentationPaused(false);
+    expect(start).toHaveBeenCalledOnce();
+    key(f.game, 'm');
+    expect(start).toHaveBeenCalledTimes(2);
+    f.hud().navigate('wealth');
     expect(stop).toHaveBeenCalledTimes(4);
     expect(f.game.stats.totalPulls).toBe(1);
   });
 
-  it('retains Draw, official odds, duplicate metrics and persisted progression through routes and restarts', () => {
-    const f = fixture(); f.game.start(); f.game.setViewport(viewport(320, 568));
-    expect(GACHA_TIERS.map(tier => tier.odds)).toEqual([.7992, .1598, .032, .0064, .0026]);
-    const random = vi.fn().mockReturnValueOnce(.9999).mockReturnValue(0);
-    f.game.random = random;
-    const rect = f.canvas.getBoundingClientRect();
-    f.game.handleInput(new Mouse('mousedown', { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }) as MouseEvent);
-    expect(f.game.stats.tierCounts.rarespecial).toBe(1);
-    expect(internals(f.game).isNewItem).toBe(true);
-    expect(f.game.stats.totalPulls).toBe(1);
-    expect(random).toHaveBeenCalledTimes(2);
-    // Collection deliberately bails a committed draw, never rolls another one.
-    f.button('collection').click();
-    expect(f.canvas.dataset.gachaScreen).toBe('gallery');
-    f.button('back').click();
-    f.action('gacha-stats').run(); f.button('back').click();
-    expect(f.game.stats.totalPulls).toBe(1);
-    f.game.random = vi.fn().mockReturnValueOnce(.9999).mockReturnValue(0);
-    key(f.game, ' '); finish(f.game, f.canvas);
-    expect(internals(f.game).isNewItem).toBe(false);
-    expect(gachaProgress(f.game.stats)).toEqual({ pulls: 2, collected: 1, total: 16, percent: 6.2 });
-    expect(JSON.parse(localStorage.getItem(GACHA_STATS_STORAGE_KEY)!)).toEqual(f.game.stats);
-    const progress = JSON.stringify(f.game.stats);
-    f.game.restart();
-    expect(JSON.stringify(f.game.stats)).toBe(progress);
-    expect(f.navigation()).toHaveLength(1);
-    expect(f.buttons().map(button => button.dataset.gachaAction)).toEqual(['collection']);
-    f.locale(true); expect(f.button('collection').textContent).toBe('收藏册');
-    f.game.destroy();
-    expect(f.navigation()).toEqual([]);
-    expect(f.actions()).toEqual([]);
-  });
-
-  it('keeps legacy keyboard Collection, tier browsing, Stats, Sound, return, and explicit reset functional', () => {
-    const f = fixture({ actions: false, root: false }); f.game.init();
-    expect(f.publish).not.toHaveBeenCalled();
-    key(f.game, 'c'); expect(f.canvas.dataset.gachaScreen).toBe('gallery');
-    const tier = internals(f.game).galleryTier;
-    key(f.game, 'ArrowRight'); expect(internals(f.game).galleryTier).not.toBe(tier);
-    key(f.game, 'r'); expect(f.canvas.dataset.gachaScreen).toBe('menu');
-    key(f.game, 's'); expect(f.canvas.dataset.gachaScreen).toBe('stats');
-    key(f.game, 'm'); expect(internals(f.game).sfx.enabled).toBe(false);
-    key(f.game, 'Escape'); key(f.game, ' ');
-    key(f.game, 'R', true); expect(f.game.stats.totalPulls).toBe(1); // no reset during reveal
-    key(f.game, 'r'); expect(f.game.stats.totalPulls).toBe(1);
-    key(f.game, 'R', true);
-    expect(f.game.stats).toEqual(defaultGachaStats());
-    expect(localStorage.getItem(GACHA_STATS_STORAGE_KEY)).toBeNull();
-  });
-
-  it('isolates native navigation keys/pointers so Space does not Draw while activating Collection', () => {
-    const f = fixture(); f.game.start();
-    const button = f.button('collection');
-    const space = new Key('keydown', { key: ' ' });
-    Object.defineProperty(space, 'target', { value: button });
-    f.game.handleInput(space as KeyboardEvent);
-    expect(f.game.stats.totalPulls).toBe(0);
-    for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
-      const event = type.startsWith('key') ? new Key(type, { key: ' ' }) : new Event(type, { bubbles: true });
-      const stop = vi.spyOn(event, 'stopPropagation');
-      for (const listener of f.navigation()[0].listeners.get(type) ?? []) listener(event);
-      expect(stop).toHaveBeenCalledOnce();
-    }
-    for (const key of ['Escape', 'ArrowRight', '?']) {
-      const event = new Key('keydown', { key });
-      const stop = vi.spyOn(event, 'stopPropagation');
-      for (const listener of f.navigation()[0].listeners.get('keydown') ?? []) listener(event);
-      expect(stop).not.toHaveBeenCalled();
-    }
-    button.click();
-    expect(f.canvas.dataset.gachaScreen).toBe('gallery');
-    expect(f.game.stats.totalPulls).toBe(0);
-    const escape = new Key('keydown', { key: 'Escape' });
-    Object.defineProperty(escape, 'target', { value: f.button('back') });
-    f.game.handleInput(escape as KeyboardEvent);
-    expect(f.canvas.dataset.gachaScreen).toBe('menu');
-  });
-
-  it('pauses real BaseGame simulation and direct input without restarting or resuming a stopped game', () => {
-    const f = fixture(); f.game.start(); key(f.game, ' ');
+  it('pauses simulation and callback input without restarting or resuming a stopped game', () => {
+    const f = fixture();
+    key(f.game, ' ');
     const prepared = f.canvas.dataset.gamePrepareCount;
     f.game.setPresentationPaused(true);
     const unlock = internals(f.game).unlockT;
-    clock += 10_000; internals(f.game).loop(clock);
+    clock += 10_000;
+    internals(f.game).loop(clock);
     expect(internals(f.game).unlockT).toBe(unlock);
-    expect(f.buttons().every(button => button.disabled)).toBe(true);
-    f.button('collection').click();
+    expect(f.hud().paused).toBe(true);
+    expect(f.panel().paused).toBe(true);
+    f.hud().navigate('wealth');
+    f.hud().navigate('back');
     for (const k of [' ', 'c', 's', 'r', 'Escape']) key(f.game, k);
-    expect(f.canvas.dataset.gachaScreen).toBe('unlock');
-    f.action('gacha-sound').run();
+    expect(f.hud().screen).toBe('unlock');
     expect(f.canvas.dataset.gamePresentation).toBe('paused');
     expect(f.game.stats.totalPulls).toBe(1);
     f.game.setPresentationPaused(false);
-    clock += 16; internals(f.game).loop(clock);
+    clock += 16;
+    internals(f.game).loop(clock);
     expect(internals(f.game).unlockT).toBeCloseTo(unlock + .016);
     expect(f.canvas.dataset.gamePrepareCount).toBe(prepared);
-    expect(f.buttons().every(button => !button.disabled)).toBe(true);
+    expect(f.hud().paused).toBe(false);
     f.game.stop();
     const stopped = internals(f.game).unlockT;
-    f.game.setPresentationPaused(true); f.game.setPresentationPaused(false);
-    clock += 1000; internals(f.game).loop(clock);
+    f.game.setPresentationPaused(true);
+    f.game.setPresentationPaused(false);
+    clock += 1_000;
+    internals(f.game).loop(clock);
     expect(internals(f.game).unlockT).toBe(stopped);
     expect(f.canvas.dataset.gamePrepareCount).toBe(prepared);
   });
 
-  it('uses supported grouped metadata, audience-specific reset help and native unscaled focusable CSS', () => {
+  it('documents the current shortcuts in both languages without a reset shortcut', () => {
     const meta = parseGameMeta(metadata);
-    expect(meta.controls.keyboard?.map(row => row.keys)).toEqual([['Space']]);
-    expect(meta.controls.sections?.map(section => section.id)).toEqual(['collection', 'stats-sound', 'return-reset']);
-    const keys = meta.controls.sections!.flatMap(section => section.keyboard ?? []).flatMap(row => row.keys);
-    expect(keys).toEqual(expect.arrayContaining(['C', 'S', 'M', 'Escape', 'R', 'Shift', '←', '→', '↑', '↓']));
-    for (const section of meta.controls.sections!) {
-      expect(section.title).toBeTruthy(); expect(section.titleZh).toBeTruthy();
+    expect(meta.name).toBe('Carrick Fortune');
+    expect(meta.nameZh).toBe('Carrick Fortune');
+    const sections = meta.controls.sections ?? [];
+    const keys = [...(meta.controls.keyboard ?? []), ...sections.flatMap(section => section.keyboard ?? [])]
+      .flatMap(row => row.keys);
+    expect(keys).toEqual(expect.arrayContaining(['Space', '1', '2', '3', 'C', 'S', 'M', 'Escape', 'R', '←', '→']));
+    expect(keys).not.toContain('Shift');
+    const tickets = sections.find(section => section.id === 'tickets')?.notes ?? [];
+    for (const [cost, gross] of [
+      [TICKETS.case, CASE_EXPECTED], [TICKETS.scratch, SCRATCH_EXPECTED], [TICKETS.dice, DICE_EXPECTED],
+    ]) {
+      const values = ['$' + cost, '$' + gross.toFixed(2), '$' + (cost - gross).toFixed(2)];
+      expect(tickets.some(note => values.every(value => note.text.includes(value) && note.textZh.includes(value)))).toBe(true);
+    }
+    for (const section of sections) {
+      expect(section.title).toBeTruthy();
+      expect(section.titleZh).toBeTruthy();
       for (const note of section.notes ?? []) {
         expect(['all', 'keyboard', 'touch']).toContain(note.audience);
-        if (note.audience !== 'keyboard') expect(`${note.text} ${note.textZh}`).not.toMatch(/Shift\+R|Escape|F11|\b[EQPSM]\b|mouse/i);
+        if (note.audience !== 'keyboard') expect(note.text + note.textZh).not.toMatch(/Shift\+R|Escape|F11|\b[EQPSM]\b|mouse/i);
       }
     }
-    const css = readFileSync(new URL('../src/gachaProgress.css', import.meta.url), 'utf8');
-    const native = css.slice(css.indexOf('.gacha-navigation'));
-    expect(native).toContain('min-width: 44px'); expect(native).toContain('min-height: 44px');
-    expect(native).toContain('box-sizing: border-box'); expect(native).toContain(':focus-visible');
-    expect(native).not.toMatch(/transform\s*:|zoom\s*:/);
-    const source = readFileSync(new URL('../src/gacha.ts', import.meta.url), 'utf8');
-    expect(source).not.toContain('getBoundingClientRect(');
-    expect(source).not.toMatch(/querySelector\(|navButtonAt\(/);
-    expect(source).toContain('this.canvasPoint(clientX, clientY)');
-    expect(source).toContain('assetUrl: this.host.assetUrl');
   });
 });

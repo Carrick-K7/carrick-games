@@ -6,63 +6,43 @@
   "cover": { "src": "cover.webp", "width": 640, "height": 400 },
   "name": "Carrick Fortune",
   "nameZh": "Carrick Fortune",
-  "desc": "CS:GO-grade case opening. Official odds, strip spin reveal, and pull statistics.",
-  "descZh": "CSGO 分级开箱:官方概率、转轮揭晓动画与抽取统计。",
+  "desc": "Open the gem vault, scratch a ticket or predict a roll. Track your net worth and achievements with simulated USD.",
+  "descZh": "开宝石秘匣、玩刮刮乐、猜骰子大小。用模拟美元购票，在成就墙回看净值与购买力。",
   "canvasSize": { "width": 640, "height": 480 },
   "controls": {
     "keyboard": [
-      { "keys": ["Space"], "action": "Open / draw again", "actionZh": "开箱 / 再抽一次" }
+      { "keys": ["Space"], "action": "Buy a $50 ticket and open the vault", "actionZh": "支付 $50 开箱或再开一次" },
+      { "keys": ["1", "2", "3"], "action": "Open vault, enter scratch or enter dice", "actionZh": "开箱、进入刮刮乐、进入猜大小" }
     ],
     "touch": [
-      { "icon": "tap", "action": "Tap the case to draw; tap Draw Again on the result to draw again", "actionZh": "点击箱子抽取；结果页点击「再抽一次」继续抽取" }
+      { "icon": "tap", "action": "Tap Open to spend $50. Scratch and dice charge on the first scratch or guess.", "actionZh": "点开箱即花费 $50，刮票和猜大小分别在首次刮开和提交猜测时扣票。" }
     ],
     "sections": [
       {
-        "id": "collection",
-        "title": "Collection",
-        "titleZh": "收藏册",
-        "keyboard": [
-          { "keys": ["C"], "action": "Open Collection", "actionZh": "打开收藏册" },
-          { "keys": ["←", "→", "↑", "↓"], "action": "Browse rarity tiers in Collection", "actionZh": "在收藏册中切换稀有度" }
-        ],
-        "touch": [
-          { "icon": "tap", "action": "Open Collection, then tap a rarity tier to browse its items", "actionZh": "打开「收藏册」，点击稀有度查看对应物品" }
-        ],
+        "id": "tickets",
+        "title": "Tickets and returns",
+        "titleZh": "票价与回报",
         "notes": [
-          { "audience": "all", "text": "Each draw is recorded once when opening begins. Browsing Collection or returning to Carrick Fortune during the reveal keeps that draw.", "textZh": "每次抽取在开箱开始时记录一次。揭晓期间浏览收藏册或返回 Carrick Fortune，不会丢失本次抽取。" }
+          { "audience": "all", "text": "Start with $1,000 and claim $60 once each local day. Simulated USD only. No deposits or cash out. Each round settles once even if you leave early.", "textZh": "初始 $1,000，每个本地自然日可手动签到领取 $60。仅使用模拟美元，不能充值或提现。开局后扣票和奖金同时结算，中途退出不退票。" },
+          { "audience": "all", "text": "Gem Vault costs $50. The five grades have odds of 55%, 35%, 9%, 0.99%, 0.01%. Gems in each grade are equally likely. Average prize $45.75, average loss $4.25.", "textZh": "秘匣每次 $50。晶石、珍稀、典藏、御藏、传世的概率依次为 55%、35%、9%、0.99%、0.01%，同档宝石等概率。平均奖金 $45.75，平均净亏 $4.25。" },
+          { "audience": "all", "text": "Scratch costs $20 on the first stroke or Reveal all. Add three independent prizes. Average prize $18.30, average loss $1.70.", "textZh": "刮刮乐每次 $20，首次刮擦或一键揭晓时扣票。三格独立开奖，合计平均奖金 $18.30，平均净亏 $1.70。" },
+          { "audience": "all", "text": "Each spot pays $0, $5, $10, $20, $50, $100 or $500 with respective odds of 49.5%, 24%, 18%, 6%, 2%, 0.4% and 0.1%.", "textZh": "每格奖金为 $0、$5、$10、$20、$50、$100、$500，概率依次为 49.5%、24%、18%、6%、2%、0.4%、0.1%。" },
+          { "audience": "all", "text": "Dice costs $30. Low (2–6) and high (8–12) each pay $66 on 15 of 36 rolls. Exactly seven pays $165 on 6 of 36. Average prize $27.50, average loss $2.50.", "textZh": "猜大小每次 $30。两颗骰子之和为小（2–6）或大（8–12）各占 15/36，猜中奖 $66。正好 7 占 6/36，猜中奖 $165。平均奖金 $27.50，平均净亏 $2.50。" }
         ]
       },
       {
-        "id": "stats-sound",
-        "title": "Stats and sound",
-        "titleZh": "统计与音效",
+        "id": "wealth",
+        "title": "Wealth and achievements",
+        "titleZh": "财富与成就",
         "keyboard": [
-          { "keys": ["S"], "action": "Open Stats", "actionZh": "打开抽取统计" },
-          { "keys": ["M"], "action": "Toggle sound", "actionZh": "音效开关" }
+          { "keys": ["C"], "action": "Wealth center", "actionZh": "财富中心" },
+          { "keys": ["S"], "action": "Achievements", "actionZh": "成就墙" },
+          { "keys": ["←", "→"], "action": "Switch tabs or inspect the focused curve", "actionZh": "切换栏目，聚焦曲线后逐笔查看" },
+          { "keys": ["M"], "action": "Toggle sound", "actionZh": "切换音效" },
+          { "keys": ["Escape", "R"], "action": "Go back", "actionZh": "返回上一页" }
         ],
         "touch": [
-          { "icon": "tap", "action": "Open the game menu for Stats or Sound; checked Sound means enabled", "actionZh": "打开游戏菜单，选择「抽取统计」或「音效」；音效勾选表示已开启" }
-        ],
-        "notes": [
-          { "audience": "all", "text": "Stats is unavailable while a case is unlocking or spinning; Sound can still be changed in the menu.", "textZh": "解锁或转轮揭晓期间无法打开统计；仍可在菜单中切换音效。" },
-          { "audience": "keyboard", "text": "In an isolated host without game-menu actions, S and M still provide Stats and Sound.", "textZh": "在没有游戏菜单操作的独立环境中，仍可用 S 查看统计、M 切换音效。" }
-        ]
-      },
-      {
-        "id": "return-reset",
-        "title": "Return and reset",
-        "titleZh": "返回与重置",
-        "keyboard": [
-          { "keys": ["Escape"], "action": "Back to Carrick Fortune", "actionZh": "返回 Carrick Fortune" },
-          { "keys": ["R"], "action": "Back to Carrick Fortune", "actionZh": "返回 Carrick Fortune" },
-          { "keys": ["Shift", "R"], "action": "Reset stats and collection outside an opening", "actionZh": "非开箱期间重置统计与收藏进度" }
-        ],
-        "touch": [
-          { "icon": "tap", "action": "Use Back to Carrick Fortune in Collection, Stats, or during an opening", "actionZh": "在收藏册、统计页或开箱期间点击「返回 Carrick Fortune」" },
-          { "icon": "tap", "action": "Use the selector beneath the case when multiple opening animations are available", "actionZh": "有多种开箱动画时，可点击箱子下方的选择器切换" }
-        ],
-        "notes": [
-          { "audience": "keyboard", "text": "Shift+R clears saved pulls and collection progress. Returning with Escape or R never resets them.", "textZh": "Shift+R 会清除已保存的抽取记录与收藏进度；Escape 或 R 返回不会重置进度。" }
+          { "icon": "tap", "action": "Tap your balance for buying power, or the trophy to inspect your net-worth curve. Shopping comparisons never spend funds.", "actionZh": "点身家查看购买力，点奖杯查看成就墙，拖动曲线查看每笔净值。模拟清单不扣钱。" }
         ]
       }
     ]

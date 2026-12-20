@@ -1,47 +1,18 @@
-/*
- * Carrick Fortune — CS:GO-style case opening with official rarity odds.
- *
- * Screens: menu (case + tier strip + hint) → unlock (case shake + lid)
- * → opening (mode-driven reel) → result (rarity reveal), plus gallery
- * (prize showcase) and stats (pull statistics). Free draws: statistics
- * are the only economy.
- *
- * Visual language: modern, minimal, premium — dark glass panels, soft
- * gradients, hairline borders, restrained glow. Not pixel art: this
- * game renders the same design in both shell style modes.
- *
- * Art direction: engineering-blueprint orthographic. The crate and the
- * weapons both use the 正视图 principal view (flat profile facing the
- * viewer), and backdrop grids/crosshairs reinforce the drafting mood.
- *
- * Opening animations are pluggable through src/games/gachaModes.ts; the
- * menu shows a mode switcher automatically once more than one exists.
- */
-
+/* Carrick Fortune. Tickets and their rewards settle together before any outcome is shown. */
 import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } from '@carrick/game-sdk/game';
-import metadata from '../game.json';
 import { GachaSfx } from './gachaAudio.js';
-import { GachaNavigationHud, GachaProgressHud, type GachaNavButton } from './gachaProgress.js';
-import {
-  GACHA_POOL,
-  GACHA_TIERS,
-  GACHA_TIER_ORDER,
-  rollGachaItem,
-  type GachaItem,
-  type GachaRoll,
-  type GachaTier,
-  type GachaTierId,
-} from './gachaData.js';
+import { GachaNavigationHud, type NavAction } from './gachaProgress.js';
+import { rollGachaItem, type GachaRoll } from './gachaData.js';
+import { TICKETS, checkIn, settle, usd } from './fortuneLedger.js';
+import { FortuneSurface, type Panel } from './fortuneSurface.js';
+import type { FortunePlay } from './fortuneGamesModel.js';
 import {
   Particles,
   ScreenShake,
   fx as fxPresets,
   drawGlow,
-  fillGlassPanel,
   fillSphere,
-  drawVignette,
   makeSprite,
-  shade as shadeFx,
   withAlpha,
   clamp,
   lerp,
@@ -50,21 +21,20 @@ import {
 } from '@carrick/game-sdk/fx';
 import {
   GACHA_STATS_STORAGE_KEY,
-  defaultGachaStats,
   loadGachaStats,
   writeGachaStats,
   type GachaStats,
 } from './gachaStorage.js';
 import {
   createOpeningMode,
-  openingModeCount,
-  openingModeLabel,
   type GachaOpenContext,
   type GachaOpenMode,
 } from './gachaModes.js';
-import { drawWeaponIcon, drawWeaponPhoto, preloadWeaponPhotos, weaponIconFitSize } from './gachaWeaponIcons.js';
+import { drawTierFrame, framePath } from './fortuneFrame.js';
+import { drawTierLight } from './fortuneLight.js';
+import { drawGem } from './fortuneGem.js';
 
-type Screen = 'menu' | 'unlock' | 'opening' | 'result' | 'gallery' | 'stats';
+type Screen = 'menu' | 'unlock' | 'opening' | 'result' | Panel;
 
 interface DustMote {
   x: number;
@@ -80,62 +50,10 @@ const UNLOCK_DURATION = 1.05; // seconds of case-unlock prelude before the reel
 
 /* ───────── Modern design tokens ───────── */
 
-interface GachaPalette {
-  bgTop: string;
-  bgBottom: string;
-  text: string;
-  textDim: string;
-  textFaint: string;
-  panel: string;       // glass panel fill
-  panelBorder: string;
-  panelBorderSoft: string;
-  accent: string;
-  accentSoft: string;
-  cardFillTop: string; // sheet for item cards
-  cardFillBottom: string;
-  stroke: string;
-  glow: string;
-}
-
-function palette(dark: boolean): GachaPalette {
-  if (dark) {
-    return {
-      bgTop: '#0c0f14',
-      bgBottom: '#10141b',
-      text: '#eef1f6',
-      textDim: 'rgba(238,241,246,0.62)',
-      textFaint: 'rgba(238,241,246,0.38)',
-      panel: 'rgba(255,255,255,0.045)',
-      panelBorder: 'rgba(255,255,255,0.10)',
-      panelBorderSoft: 'rgba(255,255,255,0.06)',
-      accent: '#7dd3fc',
-      accentSoft: 'rgba(125,211,252,0.14)',
-      cardFillTop: 'rgba(255,255,255,0.05)',
-      cardFillBottom: 'rgba(255,255,255,0.015)',
-      stroke: 'rgba(255,255,255,0.12)',
-      glow: 'rgba(125,211,252,0.16)',
-    };
-  }
-  return {
-    bgTop: '#f4f6fa',
-    bgBottom: '#e9edf3',
-    text: '#111827',
-    textDim: 'rgba(17,24,39,0.62)',
-    textFaint: 'rgba(17,24,39,0.38)',
-    panel: 'rgba(255,255,255,0.72)',
-    panelBorder: 'rgba(17,24,39,0.08)',
-    panelBorderSoft: 'rgba(17,24,39,0.05)',
-    accent: '#0284c7',
-    accentSoft: 'rgba(2,132,199,0.09)',
-    cardFillTop: 'rgba(255,255,255,0.85)',
-    cardFillBottom: 'rgba(255,255,255,0.6)',
-    stroke: 'rgba(17,24,39,0.10)',
-    glow: 'rgba(2,132,199,0.10)',
-  };
-}
+const palette = { text: '#fff5dd', textDim: '#c5d1c7' };
+type GachaPalette = typeof palette;
 
 export class GachaGame extends BaseGame {
-  private readonly progressHud = new GachaProgressHud();
   private readonly navigationHud = new GachaNavigationHud();
   /**
    * Injectable RNG for deterministic tests. Use a sequence to cover the
@@ -149,12 +67,12 @@ export class GachaGame extends BaseGame {
   private sfx = new GachaSfx();
   private roll: GachaRoll | null = null;
   private animMode: GachaOpenMode | null = null;
-  private animModeIndex = 0;
   private revealT = 0;
   private isNewItem = false;
-  private notify = '';
-  private notifyTimer = 0;
-  private galleryTier: GachaTierId = 'rarespecial';
+  private readonly surface = new FortuneSurface();
+  private returnMode?: FortunePlay;
+  private navKey = '';
+  private lastTick = -1;
   private unlockT = 0;
   private crackSparked = false; // one-shot spark burst when the lid cracks
   private startedOnce = false;
@@ -182,11 +100,11 @@ export class GachaGame extends BaseGame {
     const aspect = portrait ? 4 / 5 : 4 / 3;
     if (aspect !== this.displayAspect) {
       this.displayAspect = aspect;
-      this.height = this.width / aspect;
       this.dustMotes = [];
     }
-    // Brand + counters + utilities share the top band; narrow phones stack counters.
-    const headerHeight = viewport.width - viewport.safeArea.left - viewport.safeArea.right < 360 ? 112 : 80;
+    this.height = this.width / aspect;
+    // Keep the gameplay area clear of the native title bar.
+    const headerHeight = viewport.width < 650 || viewport.height < 450 ? 64 : 80;
     super.setViewport({ ...viewport, safeArea: { ...viewport.safeArea, top: viewport.safeArea.top + headerHeight } });
     this.syncNavigation();
   }
@@ -207,6 +125,7 @@ export class GachaGame extends BaseGame {
         this.dustMotes = []; // reseed ambient dust for the new extent
       }
     }
+    this.animMode?.resize(this.width, this.height);
     super.setDisplayScale(cssWidth);
     this.canvas.dataset.logicalWidth = String(this.width);
     this.canvas.dataset.logicalHeight = String(this.height);
@@ -215,16 +134,13 @@ export class GachaGame extends BaseGame {
     this.renderFrame();
   }
 
-  /** Narrow layout (phones): rails become chip rows, panels stack. */
-  private get compact(): boolean {
-    return this.width < 560;
-  }
-
   /* ─── Lifecycle ─── */
 
   init() {
     this.stats = loadGachaStats();
     this.screen = 'menu';
+    this.returnMode = undefined;
+    this.navKey = '';
     this.animMode = null;
     this.roll = null;
     this.revealT = 0;
@@ -234,19 +150,17 @@ export class GachaGame extends BaseGame {
     this.beamT = 0;
     this.unlockT = 0;
     this.isNewItem = false;
-    this.publishMenuActions();
     this.syncNavigation();
   }
 
   override onStart() {
-    this.publishMenuActions();
     if (!this.startedOnce) {
       this.startedOnce = true;
       // Release-owned recordings, resolved through the per-instance asset base.
       if (this.host.assetUrl) this.sfx.setAssetUrl(this.host.assetUrl);
       // Holds the audio context open so the first pull already has sound.
       this.sfx.prime();
-      preloadWeaponPhotos(this.host.assetUrl);
+      window.addEventListener('storage', this.refreshBalance);
     }
   }
 
@@ -259,9 +173,9 @@ export class GachaGame extends BaseGame {
   }
 
   destroy() {
+    this.surface.destroy();
     this.navigationHud.destroy();
-    this.host.presentation?.setActions?.([]);
-    this.progressHud.destroy();
+    window.removeEventListener('storage', this.refreshBalance);
     this.sfx.close();
     this.stop();
   }
@@ -270,17 +184,18 @@ export class GachaGame extends BaseGame {
 
   /** Menu click on the case: roll, record, and play the unlock prelude. */
   private startUnlock() {
-    // Roll once per draw (both tier and item come from the same RNG).
+    if (this.presentationPaused || this.opening || this.stats.wealth.total < TICKETS.case) return;
     this.roll = rollGachaItem(this.random);
     const roll = this.roll;
 
-    // Record the pull once, at open time (matches CS:GO: the draw settles
-    // the moment the strip starts).
+    // Record the pull before the first frame so leaving cannot undo the award.
+    const at = Date.now();
+    if (!settle(this.stats, 'case', roll.item.reward, at, roll.item.id)) return;
     const hadItem = (this.stats.itemCounts[roll.item.id] ?? 0) > 0;
     this.stats.totalPulls++;
     this.stats.tierCounts[roll.tier.id]++;
     this.stats.itemCounts[roll.item.id] = (this.stats.itemCounts[roll.item.id] ?? 0) + 1;
-    this.stats.history.unshift({ itemId: roll.item.id, tierId: roll.tier.id, at: Date.now() });
+    this.stats.history.unshift({ itemId: roll.item.id, tierId: roll.tier.id, at });
     if (this.stats.history.length > 50) this.stats.history.length = 50;
     writeGachaStats(this.stats);
     this.isNewItem = !hadItem;
@@ -290,7 +205,6 @@ export class GachaGame extends BaseGame {
     this.screen = 'unlock';
     this.canvas.dataset.gachaScreen = 'unlock';
     this.canvas.dataset.gachaTier = roll.tier.id;
-    this.publishMenuActions();
     this.syncNavigation();
     this.sfx.caseOpen();
   }
@@ -298,7 +212,7 @@ export class GachaGame extends BaseGame {
   /** Unlock prelude complete: build the reel mode and spin. */
   private beginReel() {
     if (!this.roll) return;
-    this.animMode = createOpeningMode(this.animModeIndex, this.buildModeContext(this.roll));
+    this.animMode = createOpeningMode(0, this.buildModeContext(this.roll));
     this.screen = 'opening';
     this.canvas.dataset.gachaScreen = 'opening';
   }
@@ -307,7 +221,7 @@ export class GachaGame extends BaseGame {
     return {
       width: this.width,
       height: this.height,
-      dark: this.isDarkTheme(),
+      dark: true,
       zh: this.isZhLang(),
       sfx: this.sfx,
       assetUrl: this.host.assetUrl,
@@ -318,10 +232,10 @@ export class GachaGame extends BaseGame {
   private finishOpening() {
     if (!this.roll) return;
     this.revealT = 0;
+    this.animMode = null;
     this.burst.clear();
     this.screen = 'result';
     this.canvas.dataset.gachaScreen = 'result';
-    this.publishMenuActions();
     this.syncNavigation();
 
     const tier = this.roll.tier;
@@ -359,29 +273,17 @@ export class GachaGame extends BaseGame {
   private gotoMenu() {
     this.sfx.spinStop();
     this.screen = 'menu';
+    this.returnMode = undefined;
     this.animMode = null;
     this.roll = null;
     this.canvas.dataset.gachaScreen = 'menu';
     delete this.canvas.dataset.gachaTier;
-    this.publishMenuActions();
     this.renderFrame();
-  }
-
-  private resetStats() {
-    try {
-      localStorage.removeItem(GACHA_STATS_STORAGE_KEY);
-    } catch {
-      // best-effort; in-memory reset below still applies
-    }
-    this.stats = defaultGachaStats();
-    this.notify = this.isZhLang() ? '统计已重置' : 'Stats reset';
-    this.notifyTimer = 2.2;
   }
 
   /* ─── Update ─── */
 
   update(dt: number) {
-    if (this.notifyTimer > 0) this.notifyTimer -= dt;
     this.ambientT += dt;
     this.burst.update(dt);
     this.shakeFx.update(dt);
@@ -410,7 +312,8 @@ export class GachaGame extends BaseGame {
     }
   }
 
-  /** Energy motes converge on the case mouth as the unlock charge builds. */private emitChargeParticles() {
+  /** Energy motes converge on the case mouth as the unlock charge builds. */
+  private emitChargeParticles() {
     if (this.burst.count > 150) return;
     const t = clamp(this.unlockT / UNLOCK_DURATION, 0, 1);
     if (Math.random() > 0.3 + t * 0.65) return;
@@ -478,24 +381,19 @@ export class GachaGame extends BaseGame {
 
   draw(ctx: CanvasRenderingContext2D) {
     this.syncNavigation();
-    this.progressHud.update(this.canvas, this.stats, this.isZhLang());
-    const dark = this.isDarkTheme();
-    const p = palette(dark);
-
+    if (this.panel || this.screen === 'menu') return;
+    ctx.clearRect(0, 0, this.width, this.height);
     this.shakeFx.apply(ctx, () => {
-      drawBg(ctx, this.width, this.height, p);
-      if (this.screen !== 'opening') this.drawDust(ctx, dark);
+
+      if (this.screen !== 'opening') this.drawDust(ctx);
 
       switch (this.screen) {
-        case 'menu': this.drawMenu(ctx, p); break;
-        case 'unlock': this.drawUnlock(ctx, p); break;
-        case 'opening': this.drawOpening(ctx, p); break;
-        case 'result': this.drawResult(ctx, p); break;
-        case 'gallery': this.drawGallery(ctx, p); break;
-        case 'stats': this.drawStats(ctx, p); break;
+        case 'unlock': this.drawUnlock(ctx, palette); break;
+        case 'opening': this.animMode?.draw(ctx); break;
+        case 'result': this.drawResult(ctx, palette); break;
+
       }
 
-      drawVignette(ctx, this.width, this.height, dark ? 0.3 : 0.12);
     });
 
     // Burst overlay (charge motes, shock rings, confetti)
@@ -507,20 +405,10 @@ export class GachaGame extends BaseGame {
       ctx.fillRect(0, 0, this.width, this.height);
     }
 
-    // Notification
-    if (this.notifyTimer > 0) {
-      ctx.font = '12px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = p.text;
-      ctx.globalAlpha = Math.min(1, this.notifyTimer);
-      ctx.fillText(this.notify, this.width / 2, 60);
-      ctx.globalAlpha = 1;
-    }
   }
 
   /** Slow ambient dust drifting behind the panels. */
-  private drawDust(ctx: CanvasRenderingContext2D, dark: boolean) {
+  private drawDust(ctx: CanvasRenderingContext2D) {
     if (this.dustMotes.length === 0) {
       for (let i = 0; i < 24; i++) {
         const h1 = hash01(i * 3 + 1);
@@ -539,12 +427,12 @@ export class GachaGame extends BaseGame {
     const t = this.ambientT;
     const span = this.height + 48;
     ctx.save();
-    ctx.fillStyle = dark ? '#dbe7f3' : '#8aa0b8';
+    ctx.fillStyle = '#dbe7f3';
     for (const mote of this.dustMotes) {
       const x = mote.x + Math.sin(t * mote.speed + mote.phase) * mote.drift;
       const y = (((mote.y - t * 7 * mote.speed) % span) + span) % span - 24;
       const tw = 0.5 + 0.5 * Math.sin(t * 0.9 + mote.phase * 2);
-      ctx.globalAlpha = (dark ? 0.05 : 0.07) + 0.09 * tw;
+      ctx.globalAlpha = 0.05 + 0.09 * tw;
       ctx.beginPath();
       ctx.arc(x, y, mote.r, 0, TAU);
       ctx.fill();
@@ -552,100 +440,16 @@ export class GachaGame extends BaseGame {
     ctx.restore();
   }
 
-  /* ─── Menu ─── */
-
-  private drawMenu(ctx: CanvasRenderingContext2D, p: GachaPalette) {
-    const zh = this.isZhLang();
-    const dark = this.isDarkTheme();
-    const t = performance.now() / 1000;
-
-    // Slim header: plain title + ghost chips, hairline divider.
-    ctx.font = '700 16px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = p.text;
-    ctx.fillText(zh ? metadata.nameZh : metadata.name, 26, 32);
-    ctx.strokeStyle = p.panelBorder;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(24, 58);
-    ctx.lineTo(this.width - 24, 58);
-    ctx.stroke();
-
-    // Case — hero object, centered and scaled to the actual viewport: the
-    // bigger the canvas, the grander the case. The home screen shows only
-    // the case: no odds strip, no operation hints (per design review).
-    const cx = this.width / 2;
-    const cy = 54 + (this.height - 54) / 2 - 10;
-    const caseW = Math.min(this.width * 0.56, (this.height - 84) * 0.78, 560);
-    const caseH = caseW * (220 / 330);
-
-    // Drafting reticle behind the case: a hairline circle with four
-    // cardinal ticks, echoing the blueprint art direction.
-    const reticleR = caseW * 0.6;
-    ctx.save();
-    ctx.strokeStyle = p.panelBorder;
-    ctx.globalAlpha = dark ? 0.5 : 0.8;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 7]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, reticleR, 0, TAU);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + Math.PI / 4 * 0; // cardinal points
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * (reticleR - 7), cy + Math.sin(a) * (reticleR - 7));
-      ctx.lineTo(cx + Math.cos(a) * (reticleR + 7), cy + Math.sin(a) * (reticleR + 7));
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Radar pulse: a slow expanding hairline ring invites the click.
-    const pulse = (t % 2.6) / 2.6;
-    if (pulse < 0.92) {
-      const pr = caseW * (0.45 + pulse * 0.33);
-      ctx.save();
-      ctx.globalAlpha = (1 - pulse) * 0.28 * (dark ? 1 : 0.7);
-      ctx.strokeStyle = p.accent;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, TAU);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    this.drawCase(ctx, cx, cy, caseW, caseH);
-
-    // Mode switcher (only when more than one animation exists)
-    if (openingModeCount() > 1) {
-      const label = openingModeLabel(this.animModeIndex);
-      ctx.font = '11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = p.textDim;
-      ctx.fillText(zh ? `动画 · ${label.nameZh} ◂ ▸` : `Mode · ${label.name} ◂ ▸`, cx, this.height - 30);
-      // Glowing tab underline under the active mode label
-      const tabPulse = 0.55 + 0.3 * Math.sin(t * 2.2);
-      ctx.globalAlpha = tabPulse;
-      ctx.fillStyle = p.accent;
-      roundRectPath(ctx, cx - 42, this.height - 20, 84, 2, 1);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      drawGlow(ctx, cx, this.height - 19, 34, p.accent, 0.22 * tabPulse);
-    }
-  }
-
-  /* ─── Navigation and host-owned secondary actions ─── */
+  // Storage events keep a second tab from using an obsolete daily claim or balance.
+  private readonly refreshBalance = (event: StorageEvent) => {
+    if (event.key !== GACHA_STATS_STORAGE_KEY) return;
+    this.stats = loadGachaStats();
+    this.navKey = '';
+    this.syncNavigation();
+  };
 
   private get opening(): boolean {
     return this.screen === 'unlock' || this.screen === 'opening';
-  }
-
-  private publishMenuActions() {
-    this.host.presentation?.setActions?.([
-      { id: 'gacha-stats', label: 'Stats', labelZh: '抽取统计', disabled: this.opening, run: () => this.openStats() },
-      { id: 'gacha-sound', label: 'Sound', labelZh: '音效', checked: this.sfx.enabled, run: () => this.toggleSound() },
-    ]);
   }
 
   private toggleSound() {
@@ -654,27 +458,63 @@ export class GachaGame extends BaseGame {
       this.sfx.prime();
       if (this.screen === 'opening' && !this.presentationPaused) this.sfx.spinStart();
     } else this.sfx.spinStop();
-    this.publishMenuActions();
   }
 
-  private openStats() {
-    // A stale menu callback must not interrupt or restart the committed reveal.
-    if (this.opening) return;
+  private get panel(): Panel | undefined {
+    switch (this.screen) {
+      case 'wealth': case 'stats': case 'dice': case 'scratch': return this.screen;
+      default: return undefined;
+    }
+  }
+
+  private openCenter(page: 'stats' | 'wealth') {
+    if (page === 'stats' && this.opening) return;
+    if (this.screen === page) {
+      this.surface.select(page);
+      this.navKey = '';
+    }
+    if (this.screen === 'scratch' || this.screen === 'dice') this.returnMode = this.screen;
+    if (this.opening) {
+      this.sfx.spinStop();
+      this.animMode = null;
+    }
     this.sfx.click();
-    this.screen = 'stats';
+    this.screen = page;
     this.renderFrame();
   }
 
-  private openCollection() {
-    this.sfx.spinStop();
+  private back() {
+    if (this.returnMode) {
+      this.screen = this.returnMode;
+      this.returnMode = undefined;
+      this.renderFrame();
+    } else {
+      this.gotoMenu();
+    }
+  }
+
+  private play(mode: 'case' | FortunePlay) {
+    if (this.presentationPaused || this.stats.wealth.total < TICKETS[mode] || (this.screen !== 'menu' && this.screen !== 'result')) return;
+    this.sfx.prime();
     this.sfx.click();
-    // Deliberate browsing can bail mid-spin; the pull was already recorded once.
+    if (mode === 'case') {
+      this.startUnlock();
+      return;
+    }
+    this.roll = null;
     this.animMode = null;
-    this.galleryTier = 'rarespecial';
-    this.screen = 'gallery';
-    this.publishMenuActions();
+    this.screen = mode;
+    delete this.canvas.dataset.gachaTier;
     this.renderFrame();
   }
+
+  private readonly award = (mode: FortunePlay, amount: number) => {
+    if (this.presentationPaused || mode !== this.screen) return false;
+    if (!settle(this.stats, mode, amount, Date.now())) return false;
+    writeGachaStats(this.stats);
+    this.syncNavigation();
+    return true;
+  };
 
   /** CSS geometry below the existing top band, independent of canvas fit/DPR. */
   private navigationBox() {
@@ -689,60 +529,67 @@ export class GachaGame extends BaseGame {
     };
   }
 
-  private navButtons(): GachaNavButton[] {
-    const { w, h } = this.navigationBox();
-    const backWidth = w < 400 ? 132 : 188;
-    const back: GachaNavButton = {
-      id: 'back', label: this.isZhLang() ? `返回 ${metadata.nameZh}` : `Back to ${metadata.name}`,
-      x: w - backWidth - 12, y: 8, w: backWidth, h: 44,
-      run: () => { if (!this.presentationPaused) { this.sfx.click(); this.gotoMenu(); } },
-    };
-    if (this.screen === 'gallery' || this.screen === 'stats') return [back];
-    const collection: GachaNavButton = {
-      id: 'collection', label: this.isZhLang() ? '收藏册' : 'Collection',
-      x: w - 116, y: 8, w: 104, h: 44,
-      run: () => { if (!this.presentationPaused) this.openCollection(); },
-    };
-    if (!this.opening) return [collection];
-    // Keep the centered opening caption clear, even in a height-constrained fit.
-    collection.y = h - 52;
-    back.x = 12;
-    back.y = h - (w < 272 ? 104 : 52);
-    return [collection, back];
-  }
+  private readonly navigate = (action: NavAction) => {
+    if (this.presentationPaused) return;
+    switch (action) {
+      case 'wealth': case 'stats': this.openCenter(action); return;
+      case 'back': this.sfx.click(); this.back(); return;
+      case 'daily':
+        if (this.screen === 'menu' && checkIn(this.stats, Date.now())) {
+          writeGachaStats(this.stats);
+          this.sfx.click();
+          this.syncNavigation();
+        }
+        return;
+      default: this.play(action);
+    }
+  };
 
   private syncNavigation() {
+    const box = this.navigationBox();
+    const zh = this.isZhLang();
+    const { wealth } = this.stats;
+    const key = [box.x, box.y, box.w, box.h, this.screen, this.returnMode, zh, this.presentationPaused,
+      wealth.total, wealth.history[0]?.at, this.stats.totalPulls].join(':');
+    // Avoid reflow and markup work in the case animation. The clock keeps
+    // the local 'today' figure correct even if the game is open at midnight.
+    const tick = Math.floor(Date.now() / 1000);
+    if (this.navKey === key && tick === this.lastTick) return;
+    this.navKey = key;
+    this.lastTick = tick;
+    if (this.panel || this.screen === 'menu') this.ctx.clearRect(0, 0, this.width, this.height);
     this.canvas.dataset.gachaScreen = this.screen;
-    this.navigationHud.update(this.canvas, this.navigationBox(), this.navButtons(), this.presentationPaused, this.isZhLang());
+    this.navigationHud.update(this.canvas, this.screen, this.stats, zh, this.presentationPaused, this.navigate, this.roll?.item.reward);
+    this.surface.update(this.canvas, box, this.panel, this.stats, zh, this.presentationPaused,
+      this.random, this.award, () => this.sfx.click());
   }
 
   private drawCase(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, lidOpen = 0, shake = 0) {
     const hw = w / 2;
     const hh = h / 2;
-    const dark = this.isDarkTheme();
-    const accentColor = dark ? '#7dd3fc' : '#0284c7';
+    const accentColor = '#ffc468';
     const t = this.ambientT;
     const bob = Math.sin(t * 1.55) * 3.5 + shake;
     const u = w / 330; // detail scale: art was tuned at 330px wide
 
     // Ambient halo behind the case
-    drawGlow(ctx, cx + bob, cy - 6, w * 0.72, accentColor, dark ? 0.16 + 0.05 * Math.sin(t * 1.1) : 0.1);
+    drawGlow(ctx, cx + bob, cy - 6, w * 0.72, accentColor, 0.16 + 0.05 * Math.sin(t * 1.1));
 
     ctx.save();
     ctx.translate(cx + bob, cy);
 
     // Layered ground shadow: broad soft pool + tight contact shadow
-    ctx.fillStyle = dark ? 'rgba(0,0,0,0.30)' : 'rgba(15,23,42,0.14)';
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
     ctx.beginPath();
     ctx.ellipse(0, hh - 2, hw * 0.78, 13 * u + 4, 0, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = dark ? 'rgba(0,0,0,0.4)' : 'rgba(15,23,42,0.24)';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath();
     ctx.ellipse(0, hh - 3, hw * 0.56, 8 * u + 3, 0, 0, TAU);
     ctx.fill();
 
     // Pre-rendered brushed-metal body (rebuilt on theme/size change)
-    const body = this.caseBody(dark, w, h);
+    const body = this.caseBody(w, h);
     ctx.drawImage(body, -hw - 32 * u, -hh - 32 * u, w + 64 * u, h + 64 * u);
 
     // Slow sheen sweep across the brushed shell — a light band gliding
@@ -759,7 +606,7 @@ export class GachaGame extends BaseGame {
       ctx.rotate(0.42);
       const band = ctx.createLinearGradient(-40 * u, 0, 40 * u, 0);
       band.addColorStop(0, 'rgba(255,255,255,0)');
-      band.addColorStop(0.5, dark ? 'rgba(226,238,249,0.12)' : 'rgba(255,255,255,0.4)');
+      band.addColorStop(0.5, 'rgba(226,238,249,0.12)');
       band.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = band;
       ctx.fillRect(-40 * u, -hh, 80 * u, h * 2);
@@ -770,11 +617,11 @@ export class GachaGame extends BaseGame {
     const seamPulse = clamp(0.45 + 0.3 * Math.sin(t * 2.2) + lidOpen * 0.6, 0, 1);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = seamPulse * (dark ? 0.55 : 0.4);
+    ctx.globalAlpha = seamPulse * 0.55;
     const seam = ctx.createLinearGradient(-hw, 0, hw, 0);
-    seam.addColorStop(0, 'rgba(125,211,252,0)');
-    seam.addColorStop(0.5, dark ? 'rgba(125,211,252,0.9)' : 'rgba(2,132,199,0.8)');
-    seam.addColorStop(1, 'rgba(125,211,252,0)');
+    seam.addColorStop(0, 'rgba(255,204,116,0)');
+    seam.addColorStop(0.5, 'rgba(255,204,116,0.9)');
+    seam.addColorStop(1, 'rgba(255,204,116,0)');
     ctx.fillStyle = seam;
     roundRectPath(ctx, -hw + 10 * u, -hh + 14 * u, w - 20 * u, 3.5 * u, 1.75 * u);
     ctx.fill();
@@ -804,9 +651,9 @@ export class GachaGame extends BaseGame {
       ctx.translate(0, -lidOpen * 34 * u);
     }
     const lidGrad = ctx.createLinearGradient(0, 0, 0, lidH);
-    lidGrad.addColorStop(0, dark ? '#4d5b74' : '#f2f5fa');
-    lidGrad.addColorStop(0.5, dark ? '#323d50' : '#b6c1d0');
-    lidGrad.addColorStop(1, dark ? '#202835' : '#8a97a8');
+    lidGrad.addColorStop(0, '#3c7862');
+    lidGrad.addColorStop(0.5, '#194b3d');
+    lidGrad.addColorStop(1, '#0d2e24');
     ctx.fillStyle = lidGrad;
     roundRectPath(ctx, 0, 0, w + 8 * u, lidH, 12 * u);
     ctx.fill();
@@ -826,24 +673,39 @@ export class GachaGame extends BaseGame {
     ctx.fillStyle = lidShade;
     ctx.fillRect(0, lidH * 0.62, w + 8 * u, lidH * 0.38);
     ctx.restore();
-    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.65)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
     ctx.lineWidth = 1;
     roundRectPath(ctx, 0.5, 0.5, w + 8 * u - 1, lidH - 1, 12 * u);
     ctx.stroke();
     // Recessed grip ribs on the lid
-    ctx.fillStyle = dark ? 'rgba(0,0,0,0.28)' : 'rgba(15,23,42,0.13)';
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     for (const ry of [0.34, 0.52, 0.7]) {
       roundRectPath(ctx, 16 * u, lidH * ry, w - 24 * u, 3.2 * u, 1.6 * u);
       ctx.fill();
     }
+    // The two brass catches travel with the lid.
+    for (const fraction of [.155, .845]) {
+      const x = (w + 8 * u) * fraction;
+      const catchFill = ctx.createLinearGradient(x - 11 * u, 0, x + 11 * u, 0);
+      ['#7a4b25', '#fff3ca', '#e0a956', '#9f652c', '#ffde98'].forEach((color, i) =>
+        catchFill.addColorStop(i / 4, color));
+      ctx.fillStyle = catchFill;
+      roundRectPath(ctx, x - 11 * u, 6 * u, 22 * u, 39 * u, 4 * u);
+      ctx.fill();
+      ctx.fillStyle = '#1b1b1da0';
+      roundRectPath(ctx, x - 8 * u, 10 * u, 16 * u, 22 * u, 3 * u);
+      ctx.fill();
+      ctx.fillStyle = catchFill;
+      roundRectPath(ctx, x - 6.5 * u, 13 * u, 13 * u, 16 * u, 2 * u);
+      ctx.fill();
+    }
     ctx.restore();
-
     ctx.restore();
   }
 
   /** Static case body art, pre-rendered once per theme and size. */
-  private caseBody(dark: boolean, w = 330, h = 220): HTMLCanvasElement {
-    const key = `${dark}|${w}|${h}`;
+  private caseBody(w = 330, h = 220): HTMLCanvasElement {
+    const key = `${w}|${h}`;
     if (this.caseBodyCache && this.caseBodyCache.key === key) return this.caseBodyCache.sprite;
     const u = w / 330;
     const pad = 32 * u;
@@ -856,10 +718,10 @@ export class GachaGame extends BaseGame {
 
       // Brushed-metal shell: bright crown, dark waist, near-black foot
       const grad = c.createLinearGradient(0, bodyTop, 0, hh);
-      grad.addColorStop(0, dark ? '#3b4a60' : '#dde4ee');
-      grad.addColorStop(0.38, dark ? '#232d3c' : '#a3b0c2');
-      grad.addColorStop(0.72, dark ? '#161d27' : '#7c8a9e');
-      grad.addColorStop(1, dark ? '#0d1118' : '#57657a');
+      grad.addColorStop(0, '#316555');
+      grad.addColorStop(0.38, '#163c31');
+      grad.addColorStop(0.72, '#0e2823');
+      grad.addColorStop(1, '#081815');
       c.fillStyle = grad;
       roundRectPath(c, -hw, bodyTop, w, bodyH, 18 * u);
       c.fill();
@@ -893,7 +755,7 @@ export class GachaGame extends BaseGame {
       let seed = 7;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       for (let x = -hw + 6 * u; x < hw - 4 * u; x += 2.2 * u) {
-        c.globalAlpha = (dark ? 0.028 : 0.05) + rnd() * (dark ? 0.03 : 0.045);
+        c.globalAlpha = 0.028 + rnd() * 0.03;
         c.fillStyle = rnd() > 0.5 ? '#ffffff' : '#0b0f16';
         c.fillRect(x, bodyTop + 2 * u, 1, bodyH - 4 * u);
       }
@@ -901,7 +763,7 @@ export class GachaGame extends BaseGame {
       c.restore();
 
       // Hairline outer edge
-      c.strokeStyle = dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.55)';
+      c.strokeStyle = 'rgba(255,255,255,0.18)';
       c.lineWidth = 1;
       roundRectPath(c, -hw + 0.5, bodyTop + 0.5, w - 1, bodyH - 1, 18 * u);
       c.stroke();
@@ -912,53 +774,76 @@ export class GachaGame extends BaseGame {
       const plateW = w - 52 * u;
       const plateH = bodyH - 44 * u;
       const plate = c.createLinearGradient(0, plateY, 0, plateY + plateH);
-      plate.addColorStop(0, dark ? 'rgba(0,0,0,0.3)' : 'rgba(15,23,42,0.16)');
-      plate.addColorStop(0.18, dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.3)');
-      plate.addColorStop(1, dark ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.12)');
+      plate.addColorStop(0, 'rgba(0,0,0,0.3)');
+      plate.addColorStop(0.18, 'rgba(255,255,255,0.05)');
+      plate.addColorStop(1, 'rgba(255,255,255,0.02)');
       c.fillStyle = plate;
       roundRectPath(c, plateX, plateY, plateW, plateH, 12 * u);
       c.fill();
-      c.strokeStyle = dark ? 'rgba(0,0,0,0.5)' : 'rgba(15,23,42,0.22)';
+      c.strokeStyle = 'rgba(0,0,0,0.5)';
       c.lineWidth = 1;
       roundRectPath(c, plateX + 0.5, plateY + 0.5, plateW - 1, plateH - 1, 12 * u);
       c.stroke();
-      c.strokeStyle = dark ? 'rgba(125,211,252,0.32)' : 'rgba(2,132,199,0.38)';
+      c.strokeStyle = 'rgba(255,204,116,0.32)';
       roundRectPath(c, plateX + 3.5 * u, plateY + 3.5 * u, plateW - 7 * u, plateH - 7 * u, 9 * u);
       c.stroke();
 
-      // Emblem: thin ring, diamond, and a keyhole slot underneath
-      const ey = plateY + plateH * 0.4;
-      c.strokeStyle = dark ? 'rgba(224,242,254,0.75)' : 'rgba(3,105,161,0.7)';
-      c.lineWidth = 1.4 * u;
-      c.beginPath();
-      c.arc(0, ey, 22 * u, 0, TAU);
-      c.stroke();
+      // Machined brass combination dial, baked into the reusable body sprite.
       c.save();
-      c.translate(0, ey);
-      c.rotate(Math.PI / 4);
-      const dg = c.createLinearGradient(-9 * u, -9 * u, 9 * u, 9 * u);
-      dg.addColorStop(0, dark ? 'rgba(224,242,254,0.95)' : 'rgba(3,105,161,0.9)');
-      dg.addColorStop(1, dark ? 'rgba(125,211,252,0.55)' : 'rgba(2,132,199,0.5)');
-      c.fillStyle = dg;
-      const ds = 8.5 * u;
-      roundRectPath(c, -ds, -ds, ds * 2, ds * 2, 2 * u);
-      c.fill();
+      c.scale(u, u);
+      c.translate(0, 12);
+      const brass = c.createLinearGradient(-40, -38, 38, 40);
+      ['#88572c', '#ffdf95', '#fff1bb', '#bf7736', '#fed889', '#805226'].forEach((color, i) =>
+        brass.addColorStop(i / 5, color));
+      const disc = (radius: number, fill: string | CanvasGradient) => {
+        c.beginPath();
+        c.arc(0, 0, radius, 0, TAU);
+        c.fillStyle = fill;
+        c.fill();
+      };
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(side, 1);
+        c.strokeStyle = '#e6c08688';
+        c.lineWidth = .9;
+        c.beginPath();
+        for (let row = -1; row <= 1; row++) {
+          c.moveTo(58, row * 6);
+          c.lineTo(row ? 99 : 114, row * 6);
+        }
+        c.stroke();
+        c.translate(119, 0);
+        c.rotate(Math.PI / 4);
+        c.fillStyle = brass;
+        c.fillRect(-3, -3, 6, 6);
+        c.restore();
+      }
+      c.shadowColor = '#000b';
+      c.shadowOffsetY = 4 * u;
+      c.shadowBlur = 10 * u;
+      disc(51, '#0b111b');
+      c.shadowColor = 'transparent';
+      disc(49.5, brass);
+      disc(45, '#102334');
+      for (let i = 0; i < 60; i++) {
+        c.rotate(TAU / 60);
+        c.fillStyle = i % 5 ? '#c3a26b' : '#ffeaac';
+        c.fillRect(i % 5 ? -.45 : -.9, -42, i % 5 ? .9 : 1.8, i % 5 ? 3.3 : 6.6);
+      }
+      disc(32, brass);
+      disc(29, '#8d5628');
+      disc(28, brass);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'bold 39px Georgia, serif';
+      c.fillStyle = '#fff0bc';
+      c.fillText('$', 0, 3);
+      c.fillStyle = '#59351e';
+      c.fillText('$', 0, 2);
       c.restore();
-      // Keyhole
-      c.fillStyle = dark ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.4)';
-      c.beginPath();
-      c.arc(0, ey + 34 * u, 4.2 * u, 0, TAU);
-      c.fill();
-      roundRectPath(c, -2.4 * u, ey + 34 * u, 4.8 * u, 10 * u, 2.4 * u);
-      c.fill();
-      c.strokeStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.5)';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.arc(0, ey + 34 * u, 5.4 * u, Math.PI * 1.15, Math.PI * 1.85);
-      c.stroke();
 
       // Corner bolts
-      const boltBase = dark ? '#61738c' : '#c3cddd';
+      const boltBase = '#cfa05c';
       const boltIn = 13 * u;
       const boltTop = bodyTop + 11 * u;
       const boltBot = hh - 11 * u;
@@ -966,28 +851,10 @@ export class GachaGame extends BaseGame {
         fillSphere(c, rx, ry, 3 * u, boltBase, { rim: 0.25 });
       }
 
-      // Twin lid clasps straddling the seam line
-      for (const sign of [-1, 1]) {
-        const cxp = sign * w * 0.3;
-        const clasp = c.createLinearGradient(0, bodyTop - 4 * u, 0, bodyTop + 10 * u);
-        clasp.addColorStop(0, dark ? '#55637c' : '#e6ecf4');
-        clasp.addColorStop(1, dark ? '#232c3a' : '#93a1b3');
-        c.fillStyle = clasp;
-        roundRectPath(c, cxp - 9 * u, bodyTop - 4 * u, 18 * u, 12 * u, 3 * u);
-        c.fill();
-        c.strokeStyle = dark ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.25)';
-        c.lineWidth = 1;
-        roundRectPath(c, cxp - 8.5 * u, bodyTop - 3.5 * u, 17 * u, 11 * u, 3 * u);
-        c.stroke();
-        c.fillStyle = dark ? 'rgba(125,211,252,0.5)' : 'rgba(2,132,199,0.45)';
-        roundRectPath(c, cxp - 1.5 * u, bodyTop + 1 * u, 3 * u, 4 * u, 1 * u);
-        c.fill();
-      }
     }, 2);
     this.caseBodyCache = { key, sprite };
     return sprite;
   }
-
 
   /* ─── Unlock prelude ─── */
 
@@ -999,7 +866,6 @@ export class GachaGame extends BaseGame {
   private drawUnlock(ctx: CanvasRenderingContext2D, p: GachaPalette) {
     const zh = this.isZhLang();
     const t = this.unlockT / UNLOCK_DURATION;
-    const dark = this.isDarkTheme();
 
     ctx.font = '600 13px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'center';
@@ -1024,7 +890,7 @@ export class GachaGame extends BaseGame {
       const focus = Math.min(1, t / 0.4) * (1 - lidOpen * 0.55);
       const dim = ctx.createRadialGradient(cx, cy, caseW * 0.5, cx, cy, Math.max(this.width, this.height) * 0.78);
       dim.addColorStop(0, 'rgba(6,8,12,0)');
-      dim.addColorStop(1, `rgba(6,8,12,${(dark ? 0.42 : 0.18) * focus})`);
+      dim.addColorStop(1, `rgba(6,8,12,${0.42 * focus})`);
       ctx.fillStyle = dim;
       ctx.fillRect(0, 0, this.width, this.height);
     }
@@ -1080,7 +946,7 @@ export class GachaGame extends BaseGame {
         const flicker = 0.72 + 0.28 * Math.sin(this.ambientT * 7.3 + i * 2.4);
         const len = (caseH * 0.9 + this.height * 0.52 * lidOpen) * flicker;
         const halfWidth = (7 + 13 * Math.abs(Math.sin(i * 2.1))) * (0.6 + 0.6 * lidOpen);
-        const alpha = (0.34 - Math.abs(frac - 0.5) * 0.22) * lidOpen * flicker * (dark ? 1 : 0.75);
+        const alpha = (0.34 - Math.abs(frac - 0.5) * 0.22) * lidOpen * flicker;
         const beam = ctx.createLinearGradient(mouthX, mouthY, mouthX + Math.cos(a) * len, mouthY + Math.sin(a) * len);
         beam.addColorStop(0, `rgba(255,226,158,${alpha})`);
         beam.addColorStop(0.55, `rgba(255,200,110,${alpha * 0.45})`);
@@ -1142,43 +1008,26 @@ export class GachaGame extends BaseGame {
     }
   }
 
-  /* ─── Opening (mode-driven) ─── */
-
-  private drawOpening(ctx: CanvasRenderingContext2D, p: GachaPalette) {
-    if (!this.animMode) return;
-    this.animMode.draw(ctx);
-
-    const zh = this.isZhLang();
-    ctx.font = '600 13px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = p.textDim;
-    ctx.fillText(zh ? '开箱中…' : 'OPENING…', this.width / 2, 28);
-  }
-
   /* ─── Result ─── */
 
   private drawResult(ctx: CanvasRenderingContext2D, p: GachaPalette) {
     if (!this.roll) return;
     const zh = this.isZhLang();
-    const dark = this.isDarkTheme();
     const tier = this.roll.tier;
     const item = this.roll.item;
     const cx = this.width / 2;
     const topTier = tier.id === 'covert' || tier.id === 'rarespecial';
 
-    // Landscape result card: weapons are far wider than tall, so the card
-    // and its photo panel follow the weapon instead of fighting it.
+    // Keep the whole frame clear of the repeat button.
     const cw = Math.min(this.width - 36, 580);
-    const chh = Math.min(this.height - 150, cw * 0.72);
-    const cardCy = 50 + (this.height - 50 - 72) / 2;
+    const chh = Math.min(this.height - 88, cw * .84);
+    const cardCy = (this.height - 64) / 2;
 
-    // Rarity radial wash (restrained on light theme to avoid a heavy blob)
+    // Rarity wash
     const grad = ctx.createRadialGradient(cx, cardCy, 20, cx, cardCy, Math.max(this.width, this.height) * 0.6);
     grad.addColorStop(0, tier.glow);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save();
-    ctx.globalAlpha = dark ? 1 : 0.5;
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.restore();
@@ -1192,10 +1041,9 @@ export class GachaGame extends BaseGame {
       beam.addColorStop(1, withAlpha(tier.color, 0));
       ctx.fillStyle = beam;
       ctx.fillRect(cx - cw * 0.18, 0, cw * 0.36, this.height);
-      drawGlow(ctx, cx, cardCy, cw * 0.72, tier.color, (dark ? 0.3 : 0.2) * beamA);
+      drawGlow(ctx, cx, cardCy, cw * 0.72, tier.color, 0.3 * beamA);
     }
 
-    // No tier kicker: the frame, ring, and glow colors carry the prestige.
     // Middle baseline keeps badge and caption text vertically centered.
     ctx.textBaseline = 'middle';
     // Rotating segmented rarity ring behind the card, with cardinal ticks
@@ -1242,82 +1090,44 @@ export class GachaGame extends BaseGame {
     const scale = 0.86 + 0.14 * ease('outBack', pop);
 
     // Breathing rarity halo behind the card
-    drawGlow(ctx, cx, cardCy, cw * 0.72, tier.color, (dark ? 0.28 : 0.18) * (0.7 + 0.3 * Math.sin(this.ambientT * 2.4)));
+    drawGlow(ctx, cx, cardCy, cw * 0.72, tier.color, 0.28 * (0.7 + 0.3 * Math.sin(this.ambientT * 2.4)));
 
     ctx.save();
     ctx.translate(cx, cardCy);
     ctx.scale(scale, scale);
 
-    // Glass sheet with rarity edge glow
-    fillGlassPanel(ctx, -cw / 2, -chh / 2, cw, chh, 22, {
-      fill: dark ? 'rgba(38,44,54,0.96)' : 'rgba(255,255,255,0.96)',
-      fill2: dark ? 'rgba(18,21,27,0.96)' : 'rgba(237,241,247,0.96)',
-      border: withAlpha(tier.color, 0.35),
-      glow: tier.color,
-    });
-
-    // Rarity border (gradient frame)
-    const frame = ctx.createLinearGradient(0, -chh / 2, 0, chh / 2);
-    frame.addColorStop(0, tier.color);
-    frame.addColorStop(1, shadeFx(tier.color, -0.5));
-    ctx.strokeStyle = frame;
-    ctx.lineWidth = 2;
-    roundRectPath(ctx, -cw / 2, -chh / 2, cw, chh, 22);
-    ctx.stroke();
-    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 1;
-    roundRectPath(ctx, -cw / 2 + 3, -chh / 2 + 3, cw - 6, chh - 6, 19);
-    ctx.stroke();
-
-    // NEW badge
-    if (this.isNewItem) {
-      ctx.save();
-      ctx.rotate(-0.1);
-      ctx.fillStyle = tier.color;
-      roundRectPath(ctx, cw / 2 - 66, -chh / 2 + 14, 52, 22, 11);
-      ctx.fill();
-      ctx.fillStyle = '#12151b';
-      ctx.font = '700 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('NEW', cw / 2 - 40, -chh / 2 + 25);
-      ctx.restore();
-    }
-
-    // Content — the weapon's real inventory render floating on clean glass;
-    // no blueprint grid or guides: the rarity glow alone frames it.
-    // Silhouette stands in while the texture streams in.
-    const iconId = item.icon ?? item.kind;
-    const panelY = -chh / 2 + 16;
-    const panelW = cw - 32;
-    const panelH = chh * 0.52;
-    const iconCy = panelY + panelH / 2;
-
     ctx.save();
-    ctx.shadowColor = tier.color;
-    ctx.shadowBlur = 26;
-    drawWeaponPhoto(ctx, iconId, 0, iconCy, panelW - 22, panelH - 20, {
-      assetUrl: this.host.assetUrl,
-      fallbackColor: tier.color,
-    });
+    ctx.translate(-cw / 2, -chh / 2);
+    const gemTop = Math.max(chh * .13, 29);
+    const gemH = chh * .55 - gemTop;
+    const cut = drawTierFrame(ctx, tier, cw, chh, 'result');
+    drawTierLight(ctx, tier, cw, chh, gemTop, gemH, this.revealT);
     ctx.restore();
 
-    // Caption block vertically centered in the space under the weapon:
-    // item name only — tier text is never shown, color carries the prestige.
-    const restTop = panelY + panelH;
-    const restH = chh / 2 - 16 - restTop;
-    const hasSub = item.name !== item.nameZh;
-    const nameY = restTop + restH / 2 - (hasSub ? 12 : 0);
+    const badgeX = cw / 2 - clamp(cw * .17, 46, 62);
+    const badgeY = -chh / 2 + clamp(chh * .105, 19, 34);
     ctx.textAlign = 'center';
-    ctx.font = '600 21px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = p.text;
-    ctx.fillText(truncate(item.nameZh, 14), 0, nameY);
-    // Subtitle only when the English name differs (pure-weapon names would
-    // otherwise print the same string twice).
-    if (hasSub) {
-      ctx.font = '12px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = p.textDim;
-      ctx.fillText(truncate(item.name, 30), 0, nameY + 26);
+    ctx.fillStyle = tier.color;
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.fillText(zh ? tier.nameZh : tier.name, -badgeX, badgeY, 52);
+    if (this.isNewItem) {
+      ctx.strokeStyle = withAlpha(tier.color, .6);
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, badgeX - 24, badgeY - 10, 48, 20, 10);
+      ctx.stroke();
+      ctx.fillText(zh ? '首次' : 'NEW', badgeX, badgeY);
     }
+
+    drawGem(ctx, item, 0, chh * .05 - gemH / 2, cw - 32, gemH);
+    ctx.font = `600 ${clamp(chh * .067, 11, 21)}px system-ui, sans-serif`;
+    ctx.fillStyle = p.text;
+    ctx.fillText(zh ? item.nameZh : item.name, 0, chh * .12, cw - 24);
+    ctx.fillStyle = '#ffe1a4';
+    ctx.font = `700 ${clamp(chh * .124, 15, 44)}px Georgia, serif`;
+    ctx.fillText(usd(item.reward), 0, chh * .266, cw - 24);
+    ctx.fillStyle = p.textDim;
+    ctx.font = `500 ${clamp(chh * .054, 10, 16)}px system-ui, sans-serif`;
+    ctx.fillText(zh ? '本次奖金' : 'PRIZE', 0, chh * .385, cw - 24);
 
     // Diagonal shine sweep across the card, looping with a rest period
     const sweepT = (this.revealT - 0.4) % 3.6;
@@ -1325,13 +1135,14 @@ export class GachaGame extends BaseGame {
       const k = ease('inOutQuad', sweepT / 1.2);
       const bx = lerp(-cw * 0.75, cw * 0.75, k);
       ctx.save();
-      roundRectPath(ctx, -cw / 2, -chh / 2, cw, chh, 22);
+      ctx.translate(-cw / 2, -chh / 2);
+      framePath(ctx, cw, chh, cut);
       ctx.clip();
-      ctx.translate(bx, 0);
+      ctx.translate(bx + cw / 2, chh / 2);
       ctx.rotate(0.42);
       const band = ctx.createLinearGradient(-34, 0, 34, 0);
       band.addColorStop(0, 'rgba(255,255,255,0)');
-      band.addColorStop(0.5, dark ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.5)');
+      band.addColorStop(0.5, 'rgba(255,255,255,0.13)');
       band.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = band;
       ctx.fillRect(-34, -chh, 68, chh * 2);
@@ -1340,452 +1151,6 @@ export class GachaGame extends BaseGame {
 
     ctx.restore();
 
-    // Buttons — one primary action only
-    const again = this.hitAgain();
-    this.primaryButton(ctx, again, zh ? '再抽一次' : 'DRAW AGAIN');
-  }
-
-  /* ─── Gallery (collection book: tier rail + large showcase cards) ─── */
-
-  /** Tier picker geometry: a left rail on desktop, a chip row on phones. */
-  private galleryRailRows(): { tierId: GachaTierId; x: number; y: number; w: number; h: number }[] {
-    const order = [...GACHA_TIER_ORDER].reverse();
-    if (this.compact) {
-      const gap = 8;
-      const w = (this.width - 48 - gap * (order.length - 1)) / order.length;
-      return order.map((tierId, i) => ({ tierId, x: 24 + i * (w + gap), y: 68, w, h: 46 }));
-    }
-    const rowH = 62;
-    const gap = 10;
-    const railW = clamp(this.width * 0.21, 140, 196);
-    return order.map((tierId, i) => ({
-      tierId,
-      x: 24,
-      y: 76 + i * (rowH + gap),
-      w: railW,
-      h: rowH,
-    }));
-  }
-
-  /** Showcase area beside/below the tier picker. */
-  private galleryArea() {
-    if (this.compact) {
-      return { x: 24, y: 124, w: this.width - 48, h: this.height - 124 - 34 };
-    }
-    const railW = clamp(this.width * 0.21, 140, 196);
-    const x = 24 + railW + 18;
-    return { x, y: 76, w: this.width - x - 24, h: this.height - 76 - 40 };
-  }
-
-  /**
-   * Landscape-first card grid: weapons are much wider than tall, so cards
-   * are too. Picks the column count that maximizes the displayed weapon
-   * scale (a ~2:1 silhouette inside a card with a caption strip).
-   */
-  private galleryGrid(n: number, areaW: number, areaH: number, gap: number) {
-    let best = { cols: 1, rows: n, cw: areaW, ch: (areaH - gap * (n - 1)) / n, score: -1 };
-    for (let cols = 1; cols <= n; cols++) {
-      const rows = Math.ceil(n / cols);
-      const cw = (areaW - gap * (cols - 1)) / cols;
-      const ch = (areaH - gap * (rows - 1)) / rows;
-      const score = Math.min(cw / 2.05, ch - 52);
-      if (score > best.score) best = { cols, rows, cw, ch, score };
-    }
-    return best;
-  }
-
-  private galleryRailAt(x: number, y: number): GachaTierId | null {
-    const row = this.galleryRailRows().find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
-    return row?.tierId ?? null;
-  }
-
-  private drawGallery(ctx: CanvasRenderingContext2D, p: GachaPalette) {
-    const zh = this.isZhLang();
-    const dark = this.isDarkTheme();
-    const compact = this.compact;
-
-    ctx.font = '700 16px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = p.text;
-    ctx.fillText(zh ? '收藏册' : 'COLLECTION', 26, 32);
-    ctx.strokeStyle = p.panelBorder;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(24, 58);
-    ctx.lineTo(this.width - 24, 58);
-    ctx.stroke();
-
-    // ── Tier rail/chips: pick one rarity, browse its weapons large. ──
-    for (const row of this.galleryRailRows()) {
-      const tier = GACHA_TIERS.find((t) => t.id === row.tierId)!;
-      const items = GACHA_POOL[row.tierId];
-      const ownedCount = items.filter((it) => (this.stats.itemCounts[it.id] ?? 0) > 0).length;
-      const selected = row.tierId === this.galleryTier;
-
-      ctx.save();
-      if (selected) drawGlow(ctx, row.x + row.w / 2, row.y + row.h / 2, 64, tier.color, dark ? 0.16 : 0.1);
-      ctx.fillStyle = selected
-        ? withAlpha(tier.color, dark ? 0.14 : 0.08)
-        : dark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.42)';
-      roundRectPath(ctx, row.x, row.y, row.w, row.h, 12);
-      ctx.fill();
-      ctx.strokeStyle = selected ? withAlpha(tier.color, 0.75) : p.panelBorderSoft;
-      ctx.lineWidth = selected ? 1.5 : 1;
-      roundRectPath(ctx, row.x + 0.5, row.y + 0.5, row.w - 1, row.h - 1, 12);
-      ctx.stroke();
-
-      if (compact) {
-        // Chip: rarity color bar on top, name + count centered.
-        ctx.fillStyle = tier.color;
-        roundRectPath(ctx, row.x + row.w / 2 - 14, row.y + 5, 28, 2.5, 1.25);
-        ctx.fill();
-        ctx.textAlign = 'center';
-        ctx.font = '600 10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = selected ? tier.color : p.text;
-        ctx.fillText(truncate(zh ? tier.nameZh : tier.name, zh ? 4 : 9), row.x + row.w / 2, row.y + 21);
-        ctx.font = '9px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = ownedCount > 0 ? tier.color : p.textFaint;
-        ctx.fillText(`${ownedCount}/${items.length}`, row.x + row.w / 2, row.y + 36);
-      } else {
-        // Color spine
-        ctx.fillStyle = tier.color;
-        roundRectPath(ctx, row.x + 10, row.y + 12, 3.5, row.h - 24, 1.75);
-        ctx.fill();
-
-        ctx.textAlign = 'left';
-        ctx.font = '600 14px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = selected ? tier.color : p.text;
-        ctx.fillText(zh ? tier.nameZh : tier.name, row.x + 24, row.y + 20);
-        ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = p.textFaint;
-        ctx.fillText(weaponFamilyLabel(zh, row.tierId), row.x + 24, row.y + 38);
-
-        // Owned progress, right-aligned
-        ctx.textAlign = 'right';
-        ctx.font = '600 12px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = ownedCount > 0 ? tier.color : p.textFaint;
-        ctx.fillText(`${ownedCount}/${items.length}`, row.x + row.w - 12, row.y + row.h - 16);
-      }
-      ctx.restore();
-    }
-
-    // ── Showcase cards: the selected tier's weapons in a landscape-first
-    // grid, each fitted by its true aspect — photos when owned. ──
-    const tier = GACHA_TIERS.find((t) => t.id === this.galleryTier) ?? GACHA_TIERS[GACHA_TIERS.length - 1];
-    const items = GACHA_POOL[tier.id] ?? [];
-    const n = Math.max(1, items.length);
-    const area = this.galleryArea();
-    const gap = compact ? 10 : 14;
-    const grid = this.galleryGrid(n, area.w, area.h, gap);
-    const gridH = grid.ch * grid.rows + gap * (grid.rows - 1);
-    const y0 = area.y + (area.h - gridH) / 2;
-
-    items.forEach((item, i) => {
-      const r = Math.floor(i / grid.cols);
-      const c = i % grid.cols;
-      // Center a short last row under the full rows above it.
-      const inRow = Math.min(grid.cols, n - r * grid.cols);
-      const rowW = grid.cw * inRow + gap * (inRow - 1);
-      const x0 = area.x + (area.w - rowW) / 2;
-      this.drawCollectionCard(ctx, x0 + c * (grid.cw + gap), y0 + r * (grid.ch + gap), grid.cw, grid.ch, tier, item, this.stats.itemCounts[item.id] ?? 0, p);
-    });
-
-    ctx.font = '10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillStyle = p.textFaint;
-    ctx.fillText(zh ? '← → 切换稀有度' : '← → switch tier', this.width - 26, this.height - 14);
-  }
-
-  private drawCollectionCard(
-    ctx: CanvasRenderingContext2D,
-    x: number, y: number, w: number, h: number,
-    tier: GachaTier, item: GachaItem, owned: number,
-    p: GachaPalette,
-  ) {
-    const locked = owned <= 0;
-    const dark = this.isDarkTheme();
-
-    // Sheet with a faint tier tint rising from the bottom
-    const grad = ctx.createLinearGradient(x, y, x, y + h);
-    if (locked) {
-      grad.addColorStop(0, dark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.5)');
-      grad.addColorStop(1, dark ? 'rgba(255,255,255,0.01)' : 'rgba(255,255,255,0.3)');
-    } else {
-      grad.addColorStop(0, p.cardFillTop);
-      grad.addColorStop(0.62, p.cardFillBottom);
-      grad.addColorStop(1, withAlpha(tier.color, dark ? 0.1 : 0.06));
-    }
-    ctx.fillStyle = grad;
-    roundRectPath(ctx, x, y, w, h, 14);
-    ctx.fill();
-
-    // Faint blueprint grid inside the card, echoing the result reveal
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, 14);
-    ctx.clip();
-    ctx.strokeStyle = dark ? 'rgba(255,255,255,0.045)' : 'rgba(2,132,199,0.06)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let gx = x + 16; gx < x + w; gx += 18) {
-      ctx.moveTo(gx, y);
-      ctx.lineTo(gx, y + h);
-    }
-    for (let gy = y + 16; gy < y + h; gy += 18) {
-      ctx.moveTo(x, gy);
-      ctx.lineTo(x + w, gy);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // Border: rarity gradient frame when owned, neutral hairline when locked
-    if (locked) {
-      ctx.strokeStyle = p.panelBorderSoft;
-    } else {
-      const frame = ctx.createLinearGradient(x, y, x, y + h);
-      frame.addColorStop(0, withAlpha(tier.color, 0.65));
-      frame.addColorStop(1, withAlpha(tier.color, 0.18));
-      ctx.strokeStyle = frame;
-    }
-    ctx.lineWidth = 1;
-    roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 14);
-    ctx.stroke();
-
-    // Rarity top accent
-    ctx.fillStyle = tier.color;
-    ctx.globalAlpha = locked ? 0.35 : 0.9;
-    roundRectPath(ctx, x + w / 2 - 16, y + 7, 32, 2.5, 1.25);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // Weapon art: the real inventory render once owned; a monochrome
-    // silhouette while locked. Sized by the weapon's true aspect so wide
-    // snipers fill the card and tall knives stay inside it.
-    const iconId = item.icon ?? item.kind;
-    const iconAreaH = h - 52;
-    const iconCy = y + 12 + (iconAreaH - 12) / 2;
-    if (locked) {
-      const iconSize = weaponIconFitSize(iconId, w - 28, iconAreaH - 14);
-      drawWeaponIcon(ctx, iconId, x + w / 2, iconCy, {
-        color: dark ? '#cbd5e1' : '#475569',
-        alpha: 0.55,
-        size: iconSize,
-        mono: true,
-      });
-    } else {
-      drawGlow(ctx, x + w / 2, iconCy, Math.min(w, iconAreaH) * 0.5, tier.color, dark ? 0.2 : 0.12);
-      drawWeaponPhoto(ctx, iconId, x + w / 2, iconCy, w - 24, iconAreaH - 12, {
-        assetUrl: this.host.assetUrl,
-        fallbackColor: dark ? '#eef2f8' : '#2b3648',
-      });
-    }
-
-    // Name + subtitle
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '600 13px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = locked ? p.textFaint : p.text;
-    ctx.fillText(truncate(this.isZhLang() ? item.nameZh : item.name, 14), x + w / 2, y + h - 30);
-    if (item.name !== item.nameZh) {
-      ctx.font = '10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = p.textFaint;
-      ctx.fillText(truncate(item.name, 30), x + w / 2, y + h - 13);
-    }
-
-    // Ownership badge / locked tag
-    if (locked) {
-      ctx.font = '600 9px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = p.textFaint;
-      ctx.textAlign = 'right';
-      ctx.fillText(this.isZhLang() ? '未获得' : 'LOCKED', x + w - 12, y + 16);
-    } else {
-      ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = tier.color;
-      ctx.textAlign = 'right';
-      ctx.fillText(`×${owned}`, x + w - 12, y + 17);
-    }
-  }
-
-  /* ─── Stats ─── */
-
-  private drawStats(ctx: CanvasRenderingContext2D, p: GachaPalette) {
-    const zh = this.isZhLang();
-    const total = this.stats.totalPulls;
-    const compact = this.compact;
-
-    // Slim header
-    ctx.font = '700 16px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = p.text;
-    ctx.fillText(zh ? '抽取统计' : 'PULL STATS', 26, 32);
-    ctx.strokeStyle = p.panelBorder;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(24, 58);
-    ctx.lineTo(this.width - 24, 58);
-    ctx.stroke();
-
-    // ── Donut: tier distribution, total in the middle. ──
-    const dcx = compact ? this.width * 0.26 : this.width * 0.24;
-    const dcy = compact ? 140 : 100 + (this.height - 100) * 0.42;
-    const radius = compact
-      ? clamp(Math.min(this.width, this.height) * 0.15, 44, 58)
-      : clamp(Math.min(this.width, this.height) * 0.2, 72, 118);
-    const ringW = Math.max(14, radius * 0.3);
-    const tiersHighFirst = [...GACHA_TIER_ORDER].reverse();
-
-    // Track ring
-    ctx.strokeStyle = this.isDarkTheme() ? 'rgba(255,255,255,0.06)' : 'rgba(17,24,39,0.08)';
-    ctx.lineWidth = ringW;
-    ctx.beginPath();
-    ctx.arc(dcx, dcy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    if (total > 0) {
-      let a0 = -Math.PI / 2;
-      for (const tierId of tiersHighFirst) {
-        const tier = GACHA_TIERS.find((t) => t.id === tierId)!;
-        const count = this.stats.tierCounts[tierId];
-        if (count <= 0) continue;
-        const frac = count / total;
-        const a1 = a0 + frac * Math.PI * 2;
-        ctx.strokeStyle = tier.color;
-        ctx.lineWidth = ringW;
-        ctx.lineCap = 'butt';
-        ctx.beginPath();
-        ctx.arc(dcx, dcy, radius, a0 + 0.012, Math.max(a0 + 0.012, a1 - 0.012));
-        ctx.stroke();
-        a0 = a1;
-      }
-    }
-    ctx.lineCap = 'butt';
-
-    // Center total
-    drawGlow(ctx, dcx, dcy, radius * 0.62, p.accent, this.isDarkTheme() ? 0.14 : 0.08);
-    ctx.textAlign = 'center';
-    ctx.font = `700 ${compact ? 22 : 32}px ui-monospace, SFMono-Regular, monospace`;
-    ctx.fillStyle = p.text;
-    ctx.fillText(String(total), dcx, dcy - 4);
-    ctx.font = `${compact ? 9 : 11}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`;
-    ctx.fillStyle = p.textDim;
-    ctx.fillText(zh ? '累计抽取' : 'TOTAL PULLS', dcx, dcy + (compact ? 16 : 22));
-
-    // ── Per-tier rows with thin progress bars. ──
-    const rowX = compact ? this.width * 0.5 : this.width * 0.48;
-    const rowW = this.width - rowX - (compact ? 24 : 30);
-    const step = compact ? 36 : clamp((this.height - 220) / 5, 44, 58);
-    let y = compact ? 92 : 118;
-    for (const tierId of tiersHighFirst) {
-      const tier = GACHA_TIERS.find((t) => t.id === tierId)!;
-      const count = this.stats.tierCounts[tierId];
-      const pct = total > 0 ? (count / total) * 100 : 0;
-
-      // color chip + name + count
-      ctx.fillStyle = tier.color;
-      roundRectPath(ctx, rowX, y - 6, 4, 16, 2);
-      ctx.fill();
-      ctx.textAlign = 'left';
-      ctx.font = '600 12px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = p.text;
-      ctx.fillText(zh ? tier.nameZh : tier.name, rowX + 12, y);
-      ctx.textAlign = 'right';
-      ctx.font = '600 12px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = p.text;
-      // Counts and bar lengths only — never probability numbers.
-      ctx.fillText(`${count}`, rowX + rowW, y);
-
-      // thin bar
-      ctx.fillStyle = this.isDarkTheme() ? 'rgba(255,255,255,0.06)' : 'rgba(17,24,39,0.07)';
-      roundRectPath(ctx, rowX + 12, y + 12, rowW - 12, 4, 2);
-      ctx.fill();
-      if (pct > 0) {
-        const fillW = Math.max(3, ((rowW - 12) * pct) / 100);
-        const barGrad = ctx.createLinearGradient(rowX, 0, rowX + fillW, 0);
-        barGrad.addColorStop(0, shadeFx(tier.color, -0.25));
-        barGrad.addColorStop(1, tier.color);
-        ctx.fillStyle = barGrad;
-        roundRectPath(ctx, rowX + 12, y + 12, fillW, 4, 2);
-        ctx.fill();
-      }
-      y += step;
-    }
-
-    // ── Recent pulls: real renders as colored chips. ──
-    const hy = compact ? Math.max(y + 16, this.height - 108) : this.height - 56;
-    ctx.textAlign = 'left';
-    ctx.font = '600 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = p.textDim;
-    ctx.fillText(zh ? '最近抽取' : 'RECENT PULLS', 30, hy - 14);
-    const allItems = GACHA_TIERS.flatMap((tier) => GACHA_POOL[tier.id].map((item) => ({ item, tier })));
-    const recent = this.stats.history.slice(0, 14);
-    let hx = 30;
-    const chipStep = compact ? 38 : 44;
-    const chipW = compact ? 30 : 34;
-    const chipH = compact ? 18 : 20;
-    for (const entry of recent) {
-      const tier = GACHA_TIERS.find((t) => t.id === entry.tierId);
-      const item = allItems.find((e) => e.item.id === entry.itemId)?.item;
-      if (!tier || !item) continue;
-      const iconId = item.icon ?? item.kind;
-      drawWeaponPhoto(ctx, iconId, hx + chipW / 2, hy + 6, chipW, chipH, {
-        assetUrl: this.host.assetUrl,
-        fallbackColor: p.textDim as string,
-      });
-      ctx.beginPath();
-      ctx.fillStyle = tier.color;
-      ctx.arc(hx + chipW / 2, hy + 26, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      hx += chipStep;
-      if (hx > this.width - 60) break;
-    }
-    if (recent.length === 0) {
-      ctx.font = '10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = p.textFaint;
-      ctx.fillText(zh ? '还没有抽取记录' : 'No pulls yet', 30, hy + 10);
-    }
-
-    ctx.font = '10px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillStyle = p.textFaint;
-    ctx.fillText('Shift+R ' + (zh ? '重置统计' : 'reset stats'), this.width - 26, this.height - 12);
-  }
-
-  /* ─── Shared drawing helpers ─── */
-
-  private primaryButton(
-    ctx: CanvasRenderingContext2D,
-    hit: { x: number; y: number; w: number; h: number },
-    label: string,
-  ) {
-    const dark = this.isDarkTheme();
-    const grad = ctx.createLinearGradient(0, hit.y, 0, hit.y + hit.h);
-    if (dark) {
-      grad.addColorStop(0, 'rgba(125,211,252,0.2)');
-      grad.addColorStop(1, 'rgba(125,211,252,0.08)');
-    } else {
-      grad.addColorStop(0, 'rgba(2,132,199,0.14)');
-      grad.addColorStop(1, 'rgba(2,132,199,0.05)');
-    }
-    ctx.fillStyle = grad;
-    roundRectPath(ctx, hit.x, hit.y, hit.w, hit.h, hit.h / 2);
-    ctx.fill();
-    ctx.strokeStyle = dark ? 'rgba(125,211,252,0.5)' : 'rgba(2,132,199,0.45)';
-    ctx.lineWidth = 1;
-    roundRectPath(ctx, hit.x, hit.y, hit.w, hit.h, hit.h / 2);
-    ctx.stroke();
-    ctx.font = '600 13px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = dark ? '#bae6fd' : '#075985';
-    ctx.fillText(label, hit.x + hit.w / 2, hit.y + hit.h / 2 + 1);
-  }
-
-  /* ─── Hit regions ─── */
-
-  private hitAgain() {
-    const w = Math.min(220, this.width * 0.55);
-    return { x: this.width / 2 - w / 2, y: this.height - 62, w, h: 46 };
   }
 
   /* ─── Input ─── */
@@ -1795,23 +1160,19 @@ export class GachaGame extends BaseGame {
     if (e instanceof KeyboardEvent) {
       if (this.navigationHud.ownsTarget(e.target) && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.type !== 'keydown' || e.repeat) return;
-      if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+      if (e.key === 'Shift' || e.ctrlKey || e.altKey || e.metaKey) return;
 
-      if ((e.key === 'r' || e.key === 'R') && e.shiftKey) {
-        if (this.screen !== 'unlock' && this.screen !== 'opening') this.resetStats();
-        return;
-      }
       if (e.key === 'm' || e.key === 'M') {
         this.toggleSound();
         return;
       }
-      // Keyboard access also works for isolated hosts without presentation actions.
+      // Jump straight to achievements or the wealth center.
       if (e.key === 's' || e.key === 'S') {
-        this.openStats();
+        this.openCenter('stats');
         return;
       }
       if (e.key === 'c' || e.key === 'C') {
-        this.openCollection();
+        this.openCenter('wealth');
         return;
       }
       // While a prelude or reel is running, only browsing shortcuts work:
@@ -1822,143 +1183,30 @@ export class GachaGame extends BaseGame {
         }
         return;
       }
-      if (e.key === 'Escape') {
-        if (this.screen === 'gallery' || this.screen === 'stats' || this.screen === 'result') this.gotoMenu();
+      if (e.key === 'Escape' || e.key === 'r' || e.key === 'R') {
+        if (this.screen !== 'menu') this.back();
         return;
       }
-      // Gallery: arrow keys walk the tier rail.
-      if (this.screen === 'gallery' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        const order = [...GACHA_TIER_ORDER].reverse();
-        const i = Math.max(0, order.indexOf(this.galleryTier));
-        const dir = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
-        this.galleryTier = order[(i + dir + order.length) % order.length];
-        this.sfx.click();
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') {
-        if (this.screen !== 'menu') this.gotoMenu();
-        return;
-      }
-      if (e.key === ' ') {
-        if (this.screen === 'menu') {
-          this.sfx.prime();
+      if (this.screen === 'wealth' || this.screen === 'stats') {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          this.surface.browse(e.key === 'ArrowLeft' ? -1 : 1);
           this.sfx.click();
-          this.startUnlock();
-        } else if (this.screen === 'result') {
-          this.sfx.click();
-          this.startUnlock();
+          this.navKey = '';
+          this.syncNavigation();
         }
         return;
       }
+      if (e.key === ' ' || e.key === '1') this.play('case');
+      if (e.key === '2') this.play('scratch');
+      if (e.key === '3') this.play('dice');
       return;
     }
 
-    if (e instanceof MouseEvent && e.type === 'mousemove') {
-      const pt = this.canvasPoint(e.clientX, e.clientY);
-      const overRail = this.screen === 'gallery' && pt !== null && this.galleryRailAt(pt.x, pt.y) !== null;
-      const clickable = overRail || this.screen === 'menu' || this.screen === 'result';
-      this.canvas.style.cursor = clickable ? 'pointer' : '';
-      return;
-    }
-
-    // Pointer input
-    const isDown = e instanceof MouseEvent ? e.type === 'mousedown' : e.type === 'touchstart';
-    if (!isDown) return;
-    this.sfx.prime();
-
-    let clientX: number;
-    let clientY: number;
-    if (e instanceof MouseEvent) {
-      clientX = e.clientX;
-      clientY = e.clientY;
-    } else {
-      const touch = e.changedTouches?.[0] ?? e.touches?.[0];
-      if (!touch) return;
-      clientX = touch.clientX;
-      clientY = touch.clientY;
-    }
-
-    const pt = this.canvasPoint(clientX, clientY);
-    if (!pt) return;
-    const { x, y } = pt;
-
-    switch (this.screen) {
-      case 'gallery': {
-        // Tier rail selection; clicks elsewhere on this screen are inert.
-        const tierId = this.galleryRailAt(x, y);
-        if (tierId && tierId !== this.galleryTier) {
-          this.galleryTier = tierId;
-          this.sfx.click();
-        }
-        return;
-      }
-      case 'menu': {
-        // Mode switcher (only when > 1 mode registered)
-        if (openingModeCount() > 1) {
-          if (x < this.width / 2 - 10 && x > this.width / 2 - 120 && Math.abs(y - (this.height - 30)) < 12) {
-            this.animModeIndex = (this.animModeIndex - 1 + openingModeCount()) % openingModeCount();
-            this.sfx.click();
-            return;
-          }
-          if (x > this.width / 2 + 10 && x < this.width / 2 + 120 && Math.abs(y - (this.height - 30)) < 12) {
-            this.animModeIndex = (this.animModeIndex + 1) % openingModeCount();
-            this.sfx.click();
-            return;
-          }
-        }
-        // Click the case → unlock prelude, then reel.
-        this.sfx.click();
-        this.startUnlock();
-        return;
-      }
-      case 'unlock':
-      case 'opening': {
-        // Nav already handled; the spin itself never skips ahead.
-        return;
-      }
-      case 'result': {
-        this.sfx.click();
-        this.startUnlock();
-        return;
-      }
-      default:
-        return;
-    }
+    // Paid actions require a labelled button or a deliberate keyboard shortcut.
   }
 }
 
 /* ── drawing helpers ── */
-
-function drawBg(ctx: CanvasRenderingContext2D, width: number, height: number, p: GachaPalette) {
-  const grad = ctx.createLinearGradient(0, 0, width * 0.25, height);
-  grad.addColorStop(0, p.bgTop);
-  grad.addColorStop(1, p.bgBottom);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Drafting grid, barely-there — the blueprint behind the whole scene
-  ctx.strokeStyle = p.textFaint;
-  ctx.globalAlpha = 0.1;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let gx = 24; gx < width; gx += 36) {
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, height);
-  }
-  for (let gy = 24; gy < height; gy += 36) {
-    ctx.moveTo(0, gy);
-    ctx.lineTo(width, gy);
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  // Soft ambient accent
-  const ambient = ctx.createRadialGradient(width / 2, height * 0.35, 30, width / 2, height * 0.35, width * 0.75);
-  ambient.addColorStop(0, p.glow);
-  ambient.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = ambient;
-  ctx.fillRect(0, 0, width, height);
-}
 
 function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -1978,19 +1226,4 @@ function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
 function hash01(n: number): number {
   const x = Math.sin(n * 127.1) * 43758.5453;
   return x - Math.floor(x);
-}
-
-function truncate(text: string, maxLen: number): string {
-  return text.length > maxLen ? text.slice(0, maxLen - 1) + '…' : text;
-}
-
-function weaponFamilyLabel(zh: boolean, tierId: string): string {
-  switch (tierId) {
-    case 'rarespecial': return zh ? '刀 · 手套' : 'knife · gloves';
-    case 'covert': return zh ? '狙击枪' : 'snipers';
-    case 'classified': return zh ? '步枪' : 'rifles';
-    case 'restricted': return zh ? '冲锋枪' : 'SMGs';
-    case 'milspec': return zh ? '手枪' : 'pistols';
-    default: return '';
-  }
 }

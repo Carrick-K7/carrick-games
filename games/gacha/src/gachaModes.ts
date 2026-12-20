@@ -1,12 +1,4 @@
-/*
- * Opening-animation mode abstraction for the Gacha game.
- *
- * Add future reveal styles (card flip, slot machine, portal...) by
- * implementing the GachaOpenMode interface and registering a factory in
- * OPENING_MODES below. The game renders a mode switcher automatically
- * once more than one mode exists — no game-side changes required.
- */
-
+/* Animation factories receive the already-settled award and per-instance host. */
 import type { GachaSfx } from './gachaAudio.js';
 import type { GachaRoll } from './gachaData.js';
 import { createCsgoStripMode } from './gachaModeCsgo.js';
@@ -30,6 +22,7 @@ export interface GachaOpenMode {
    * their own — there is no user-initiated stopping.
    */
   update(dt: number): boolean;
+  resize(width: number, height: number): void;
   draw(ctx: CanvasRenderingContext2D): void;
 }
 
@@ -39,7 +32,7 @@ export interface GachaOpenModeFactory {
   create(ctx: GachaOpenContext): GachaOpenMode;
 }
 
-/* Registry — register new modes here; the menu shows a switcher when > 1. */
+
 export const OPENING_MODES: GachaOpenModeFactory[] = [
   createCsgoStripMode,
 ];

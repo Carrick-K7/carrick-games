@@ -1,136 +1,135 @@
-import metadata from '../game.json';
-import { GACHA_POOL } from './gachaData.js';
+import { CASE_EXPECTED } from './gachaData.js';
+import { DICE_EXPECTED, SCRATCH_EXPECTED } from './fortuneGamesModel.js';
+import { balanceChange, canCheckIn, DAILY_BONUS, TICKETS, todayEarned, usd, type FortuneMode } from './fortuneLedger.js';
+import { lobbyArt } from './fortuneLobbyArt.js';
 import type { GachaStats } from './gachaStorage.js';
 import './gachaProgress.css';
 
-export interface GachaNavButton {
-  id: 'collection' | 'back';
-  label: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  run(): void;
+export type NavAction = 'wealth' | 'stats' | 'back' | 'daily' | FortuneMode;
+const expected = { case: CASE_EXPECTED, scratch: SCRATCH_EXPECTED, dice: DICE_EXPECTED };
+const symbols = {
+  wealth: 'M4 6.5V5a2 2 0 012-2h12v4M4 7h16v14H5a2 2 0 01-2-2V6q0 1 1 1Zm16 5h-5v4h5',
+  stats: 'M6 3h12v5a6 6 0 01-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v5m-5 2h10',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  daily: 'M4 11v10h16V11M2 7h20v4H2ZM12 7v14M12 7C1 7 7-4 12 7Zm0 0c11 0 5-11 0 0Z',
+  done: 'm4 12 5 5L20 6',
+  ticket: 'M2 5h20v4a3 3 0 0 0 0 6v4H2v-4a3 3 0 0 0 0-6Zm13 0v2m0 4v2m0 4v2',
+};
+function icon(id: keyof typeof symbols) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbols[id]}"/></svg>`;
+}
+const brand = (zh: boolean) => `<a class="ft-brand" href="/" aria-label="${zh ? '返回 Carrick Games' : 'Back to Carrick Games'}"><svg viewBox="0 0 48 48" aria-hidden="true">
+  <path fill="none" stroke="currentColor" stroke-width="1.6" d="M24 2 46 24 24 46 2 24ZM8 24 24 8 40 24 24 40Z"/>
+  <path fill="currentColor" d="M24 9c2 10 5 13 14 15-9 2-12 5-14 15-2-10-5-13-14-15 9-2 12-5 14-15Z"/></svg>
+  <span>Carrick <em>Fortune</em></span></a>`;
+
+function activity(mode: FortuneMode, zh: boolean, balance: number) {
+  const [name, label] = {
+    case: ['宝石秘匣', 'Gem Vault'],
+    scratch: ['刮刮乐', 'Scratch Card'],
+    dice: ['猜大小', 'High or Low'],
+  }[mode];
+  const ticket = TICKETS[mode];
+  const locked = balance < ticket;
+  const action = mode === 'case' ? (zh ? '开箱' : 'Open') : (zh ? '进入' : 'Play');
+  const cost = usd(ticket);
+  const title = zh ? name : label;
+  const titleText = locked ? (zh ? '余额不足' : 'Insufficient balance') : action;
+  return `<button class="ft-game" type="button" data-testid="gacha-${mode}" data-nav="${mode}" aria-label="${title} · ${titleText} ${cost}" ${locked ? 'disabled' : ''}>
+    <span class="ft-frame"></span>
+    <span class="ft-illustration" aria-hidden="true">${lobbyArt(mode)}</span>
+    <span class="ft-game-copy"><strong>${title}</strong>
+      <small>${zh ? '平均返还' : 'Avg. payout'} $${expected[mode].toFixed(2)}</small>
+    </span>
+    <span class="ft-entry">${icon('ticket')}<span>${titleText}</span> ${cost}</span>
+  </button>`;
 }
 
-/** Native buttons use CSS pixels, outside the canvas's DPR/fit/shake transforms. */
+/** All paid interactions are real, labelled buttons. Empty space never buys a ticket. */
 export class GachaNavigationHud {
-  private element: HTMLElement | null = null;
-  private readonly buttons = new Map<string, HTMLButtonElement>();
-
-  ownsTarget(target: EventTarget | null) {
-    return target !== null && (target === this.element || [...this.buttons.values()].some(button => button === target));
-  }
-
-  update(canvas: HTMLCanvasElement, box: { x: number; y: number; w: number; h: number }, buttons: GachaNavButton[], paused: boolean, zh: boolean) {
-    const root = canvas.closest('#gameApp');
-    if (!root) return;
-    if (!this.element) {
-      this.element = document.createElement('nav');
-      this.element.className = 'gacha-navigation';
-      // Keep native activation out of Draw, but allow Escape/arrows/shared help.
-      for (const type of ['keydown', 'keyup']) {
-        this.element.addEventListener(type, event => {
-          const key = (event as KeyboardEvent).key;
-          if (key === ' ' || key === 'Enter') event.stopPropagation();
-        });
-      }
-      for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
-        this.element.addEventListener(type, event => event.stopPropagation());
-      }
-      root.append(this.element);
-    }
-    this.element.setAttribute('aria-label', zh ? `${metadata.nameZh} 导航` : `${metadata.name} navigation`);
-    this.element.dataset.gachaScreen = canvas.dataset.gachaScreen;
-    // The game supplies its known safe gameplay viewport, not a DOM measurement.
-    this.element.style.left = `${box.x}px`;
-    this.element.style.top = `${box.y}px`;
-    this.element.style.width = `${box.w}px`;
-    this.element.style.height = `${box.h}px`;
-    for (const [id, button] of this.buttons) {
-      if (buttons.some(spec => spec.id === id)) continue;
-      button.remove();
-      this.buttons.delete(id);
-    }
-    for (const spec of buttons) {
-      let button = this.buttons.get(spec.id);
-      if (!button) {
-        button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'gacha-nav-button';
-        button.dataset.testid = `gacha-${spec.id}`;
-        button.dataset.gachaAction = spec.id;
-        this.element.append(button);
-        this.buttons.set(spec.id, button);
-      }
-      button.textContent = spec.label;
-      button.setAttribute('aria-label', spec.label);
-      button.disabled = paused;
-      button.onclick = spec.run;
-      button.style.left = `${spec.x}px`;
-      button.style.top = `${spec.y}px`;
-      button.style.width = `${Math.max(44, spec.w)}px`;
-      button.style.height = `${Math.max(44, spec.h)}px`;
-    }
-  }
-
-  destroy() {
-    this.element?.remove();
-    this.element = null;
-    this.buttons.clear();
-  }
-}
-
-const collectionItems = Object.values(GACHA_POOL).flat();
-
-/** Collection progress counts unique known items, never duplicate pulls. */
-export function gachaProgress(stats: GachaStats) {
-  const collected = collectionItems.filter(item => (stats.itemCounts[item.id] ?? 0) > 0).length;
-  const total = collectionItems.length;
-  // Do not round an incomplete collection up to 100%.
-  const percent = total ? Math.floor(collected / total * 1000) / 10 : 0;
-  return { pulls: stats.totalPulls, collected, total, percent };
-}
-
-/** Game-owned HUD: outside the shaking canvas, inside the persistent app root. */
-export class GachaProgressHud {
-  private element: HTMLElement | null = null;
+  private element?: HTMLElement;
   private signature = '';
 
-  update(canvas: HTMLCanvasElement, stats: GachaStats, zh: boolean) {
-    const root = canvas.closest('#gameApp');
-    if (!root) return;
+  ownsTarget(target: EventTarget | null) {
+    return !!this.element && !!target && target instanceof Node && this.element.contains(target);
+  }
+
+  update(canvas: HTMLCanvasElement, screen: string, stats: GachaStats, zh: boolean, paused: boolean,
+    navigate: (id: NavAction) => void, prize?: number) {
+    const parent = canvas.closest('#gameApp');
+    if (!parent) return;
     if (!this.element) {
-      this.element = document.createElement('section');
-      this.element.className = 'gacha-progress-hud';
-      this.element.dataset.testid = 'gacha-progress';
-      this.element.innerHTML = `<div class="gacha-progress-metric"><span data-label="pulls"></span><strong data-value="pulls"></strong></div><div class="gacha-progress-metric"><span data-label="collection"></span><strong data-value="collection"></strong><div class="gacha-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>`;
-      root.append(this.element);
+      const nav = this.element = document.createElement('nav');
+      nav.className = 'gacha-navigation';
+      for (const type of ['keydown', 'keyup']) {
+        nav.addEventListener(type, event => {
+          const key = (event as KeyboardEvent).key;
+          if (key === ' ' || key === 'Enter') {
+            event.stopPropagation();
+            if ((event as KeyboardEvent).repeat) event.preventDefault();
+          }
+        });
+      }
+      nav.onclick = event => {
+        if (nav.inert || !(event.target instanceof Element)) return;
+        const button = event.target.closest<HTMLButtonElement>('button[data-nav]');
+        if (button && !button.disabled) navigate(button.dataset.nav as NavAction);
+      };
+      parent.append(nav);
     }
-    const progress = gachaProgress(stats);
-    const signature = `${zh}:${progress.pulls}:${progress.collected}:${progress.total}`;
-    if (signature === this.signature) return;
-    this.signature = signature;
-    const locale = zh ? 'zh-CN' : 'en-US';
-    const pulls = progress.pulls.toLocaleString(locale);
-    const percent = `${progress.percent.toFixed(1)}%`;
-    this.element.setAttribute('aria-label', zh ? '开箱进度' : 'Case opening progress');
-    this.element.querySelector('[data-label="pulls"]')!.textContent = zh ? '总抽奖次数' : 'TOTAL PULLS';
-    this.element.querySelector('[data-value="pulls"]')!.textContent = pulls;
-    this.element.querySelector('[data-label="collection"]')!.textContent = zh ? '图鉴收集度' : 'COLLECTION';
-    this.element.querySelector('[data-value="collection"]')!.textContent = percent;
-    const track = this.element.querySelector<HTMLElement>('[role="progressbar"]')!;
-    track.setAttribute('aria-label', zh ? '图鉴收集度' : 'Collection progress');
-    track.setAttribute('aria-valuenow', String(progress.percent));
-    track.setAttribute('aria-valuetext', zh
-      ? `已收集 ${progress.collected} / ${progress.total}，${percent}`
-      : `${progress.collected} of ${progress.total} collected, ${percent}`);
-    track.querySelector('i')!.style.width = percent;
+    const nav = this.element;
+    if (nav.inert !== paused) nav.inert = paused;
+    const { wealth } = stats;
+    const now = Date.now();
+    const daily = canCheckIn(wealth, now);
+    const today = todayEarned(wealth, now);
+    const home = screen === 'menu';
+    const center = screen === 'wealth' || screen === 'stats';
+    const opening = screen === 'unlock' || screen === 'opening';
+    // A storage event can replace the balance during the reel.
+    const balance = opening && prize !== undefined && wealth.total >= prize ? wealth.total - prize : wealth.total;
+    const key = [screen, zh, balance, stats.totalPulls, today, daily, wealth.streak].join(':');
+    if (this.signature === key) return;
+    this.signature = key;
+    nav.dataset.gachaScreen = screen;
+    nav.setAttribute('aria-label', zh ? 'Carrick Fortune 导航' : 'Carrick Fortune navigation');
+    const wallet = zh ? '财富中心' : 'Wealth center';
+    const wall = zh ? '成就墙' : 'Achievements';
+    const amount = `<strong data-value="balance" style="--digits:${usd(balance).length}">${usd(balance)}</strong>`;
+    const sign = daily ? (zh ? '签到' : 'Claim') + ' +' + usd(DAILY_BONUS) : (zh ? '今日已签到' : 'Claimed');
+    const again = wealth.total < TICKETS.case ? (zh ? '余额不足' : 'Insufficient funds') : (zh ? '再开一次' : 'Open again');
+    const back = zh ? '返回' : 'Back';
+    const focus = nav.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.nav : '';
+    nav.innerHTML = `<header class="ft-bar">
+      ${home ? brand(zh) : `<button type="button" data-testid="gacha-back" data-nav="back">${icon('back')}${back}</button>`}
+      <span data-value="pulls" hidden>${stats.totalPulls}</span>
+      ${home ? '' : `<span class="ft-small-balance" aria-live="polite">${amount}</span>`}
+      <span class="ft-spacer"></span>
+      ${center ? '' : `<button type="button" data-testid="gacha-wealth" data-nav="wealth" aria-label="${wallet}" aria-keyshortcuts="C">${icon('wealth')}<span>${wallet}</span></button>`}
+      ${opening || center ? '' : `<button type="button" data-testid="gacha-stats" data-nav="stats" aria-label="${wall}" aria-keyshortcuts="S">${icon('stats')}<span>${wall}</span></button>`}
+      ${home ? `<button type="button" data-nav="daily" data-testid="gacha-daily" ${daily ? '' : 'disabled'}>${icon(daily ? 'daily' : 'done')}${sign}</button>` : ''}
+    </header>
+    ${home ? `<div class="ft-lobby" data-testid="gacha-progress"><div class="ft-lobby-inner">
+      <div class="ft-hero">
+        <div class="ft-kicker">${zh ? '我的身家' : 'NET WORTH'} · USD</div>
+        <button type="button" class="ft-amount" data-nav="wealth" aria-label="${wallet} ${usd(balance)}" aria-live="polite">${amount}</button>
+        <div class="ft-quick">
+          <span>${zh ? '今日净值变化' : 'Today'} <b data-value="today" data-down="${today < 0}">${balanceChange(today, zh)}</b></span>
+          <span>${zh ? '历史最高' : 'Peak'} <b>${usd(wealth.peak)}</b></span>
+        </div>
+      </div>
+      <div class="ft-row">${(['case','scratch','dice'] as const).map(mode => activity(mode, zh, balance)).join('')}</div>
+      <div class="ft-caption">${balance < Math.min(...Object.values(TICKETS))
+        ? (daily ? (zh ? '余额不足，可领取今日签到金' : 'Low balance. Your daily gift is available.') : (zh ? '余额不足，明天可再签到' : 'Low balance. A new gift is available tomorrow.'))
+        : zh ? '仅使用模拟美元 · 入场券按局扣除 · 不可充值或提现' : 'Simulated USD only · One ticket per round · No deposits or withdrawals'}</div>
+    </div></div>` : ''}
+    ${screen === 'result' ? `<div class="ft-again"><span role="status" class="ft-sr">${zh ? '本次奖金' : 'Prize'} ${usd(prize ?? 0)}</span><button data-testid="gacha-case" type="button" data-nav="case" ${wealth.total < TICKETS.case ? 'disabled' : ''}>${icon('ticket')} ${again} · ${usd(TICKETS.case)}</button></div>` : ''}`;
+    if (focus && !paused) nav.querySelector<HTMLButtonElement>(`[data-nav="${focus}"]:enabled`)?.focus({ preventScroll: true });
   }
 
   destroy() {
     this.element?.remove();
-    this.element = null;
+    this.element = undefined;
     this.signature = '';
   }
 }
