@@ -1,6 +1,7 @@
 import './style.css';
 import { library, destination, versionLabel } from './library';
 import { showcase } from './showcase';
+import { detail } from './detail';
 
 function route() {
   const url = destination(location.hash, location.search);
@@ -8,7 +9,7 @@ function route() {
   return !!url;
 }
 addEventListener('hashchange', route);
-if (!route()) renderLibrary();
+if (!route()) renderPage();
 
 function read(key: string) {
   try {
@@ -40,25 +41,57 @@ async function statusText(id: string) {
   return '';
 }
 
-function renderLibrary() {
+function renderPage() {
   const root = document.documentElement;
   const language = document.querySelector<HTMLButtonElement>('#language')!;
   const theme = document.querySelector<HTMLButtonElement>('#theme')!;
+  let lang: 'zh' | 'en' = read('lang') === 'en' ? 'en' : 'zh';
+  const stored = read('theme');
+  root.dataset.theme = stored === 'light' || stored === 'system' ? stored : 'dark';
+  const id = new URLSearchParams(location.search).get('game');
+  const index = library.findIndex(([slug]) => slug === id);
+  root.dataset.view = index >= 0 ? 'detail' : read('view') === 'list' ? 'list' : 'gallery';
+  const render = index >= 0 ? detail(index, statusText) : renderLibrary();
+
+  function paint() {
+    const zh = lang === 'zh';
+    root.lang = zh ? 'zh-CN' : 'en';
+    language.querySelector('span')!.textContent = zh ? 'English' : '中文';
+    const modes = zh ? ['跟随系统', '浅色', '深色'] : ['System', 'Light', 'Dark'];
+    const current = modes[['system', 'light', 'dark'].indexOf(root.dataset.theme!)];
+    theme.querySelector('use')!.setAttribute('href', '#' + root.dataset.theme);
+    theme.title = (zh ? '切换主题 · ' : 'Theme · ') + current;
+    theme.setAttribute('aria-label', theme.title);
+    render(lang);
+  }
+  language.onclick = () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    save('lang', lang);
+    paint();
+  };
+  theme.onclick = () => {
+    const next = root.dataset.theme === 'system' ? 'dark' : root.dataset.theme === 'dark' ? 'light' : 'system';
+    root.dataset.theme = next;
+    save('theme', next);
+    paint();
+  };
+  paint();
+}
+
+function renderLibrary() {
+  const root = document.documentElement;
   const gallery = document.querySelector<HTMLButtonElement>('#gallery')!;
   const list = document.querySelector<HTMLButtonElement>('#list')!;
   const template = document.querySelector<HTMLTemplateElement>('#card')!;
   const shelf = document.querySelector('#shelf')!;
   const stage = showcase(select);
-  let lang: 'zh' | 'en' = read('lang') === 'en' ? 'en' : 'zh';
-  const stored = read('theme');
-  root.dataset.theme = stored === 'light' || stored === 'system' ? stored : 'dark';
-  root.dataset.view = read('view') === 'list' ? 'list' : 'gallery';
+  let lang: 'zh' | 'en';
   let active = 0;
   let hover: number | undefined;
 
   const cards = library.map(([id, name, copy], index) => {
     const card = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement;
-    card.href = '/' + id + '/';
+    card.href = '/?game=' + id;
     card.dataset.id = id;
     card.querySelector('h3')!.textContent = 'Carrick ' + name;
     const art = card.querySelector('img')!;
@@ -102,7 +135,7 @@ function renderLibrary() {
         card.querySelector('.genre span')!.textContent = genre;
         card.querySelector('.genre span + span')!.textContent = feature;
         card.querySelector('p')!.textContent = description;
-        card.querySelector('.open span')!.textContent = lang === 'zh' ? '进入游戏' : 'Play now';
+        card.querySelector('.open span')!.textContent = lang === 'zh' ? '查看详情' : 'View details';
       },
     };
   });
@@ -118,20 +151,15 @@ function renderLibrary() {
     card.classList.add('selected');
     if (root.dataset.view === 'gallery') stage.render(active, lang, label.textContent ?? '');
   }
-  function paint() {
+  function paint(next: 'zh' | 'en') {
+    lang = next;
     const zh = lang === 'zh';
-    root.lang = zh ? 'zh-CN' : 'en';
     document.querySelector('#title')!.textContent = zh ? '游戏库' : 'Library';
     document.querySelector('#count')!.textContent = String(library.length);
     document.querySelector('.views')!.setAttribute('aria-label', zh ? '显示方式' : 'View');
-    language.querySelector('span')!.textContent = zh ? 'English' : '中文';
-    const modes = zh ? ['跟随系统', '浅色', '深色'] : ['System', 'Light', 'Dark'];
-    const current = modes[['system', 'light', 'dark'].indexOf(root.dataset.theme!)];
-    theme.querySelector('use')!.setAttribute('href', '#' + root.dataset.theme);
-    theme.title = (zh ? '切换主题 · ' : 'Theme · ') + current;
     gallery.title = zh ? '封面视图' : 'Cover view';
     list.title = zh ? '列表视图' : 'List view';
-    for (const button of [theme, gallery, list]) button.setAttribute('aria-label', button.title);
+    for (const button of [gallery, list]) button.setAttribute('aria-label', button.title);
     for (const button of [gallery, list]) {
       button.setAttribute('aria-pressed', String(button.id === root.dataset.view));
     }
@@ -143,20 +171,9 @@ function renderLibrary() {
       if (root.dataset.view === button.id) return;
       root.dataset.view = button.id;
       save('view', button.id);
-      paint();
+      paint(lang);
       window.scrollTo(0, 0);
     };
   }
-  language.onclick = () => {
-    lang = lang === 'zh' ? 'en' : 'zh';
-    save('lang', lang);
-    paint();
-  };
-  theme.onclick = () => {
-    const next = root.dataset.theme === 'system' ? 'dark' : root.dataset.theme === 'dark' ? 'light' : 'system';
-    root.dataset.theme = next;
-    save('theme', next);
-    paint();
-  };
-  paint();
+  return paint;
 }

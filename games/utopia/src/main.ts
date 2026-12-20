@@ -34,3 +34,4 @@ function run(s?: State, target = '', preview?: Simulation) {
 const qa = new URLSearchParams(location.search).get('qa')
 if (qa !== null && qa !== 'welcome') run()
 else welcome(run)
+window.dispatchEvent(new Event('carrick:ready'))

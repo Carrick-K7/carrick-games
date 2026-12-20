@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { readFile, writeFile, mkdir, cp, copyFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -16,6 +17,16 @@ function identityFor(app, revision, base) {
   return { schema: 2, id: app.id, version: app.pkg.version, revision, base, updated };
 }
 
+function launchScript(app) {
+  const code = readFileSync(join(ROOT, 'scripts/launch.js'), 'utf8');
+  return `<script data-app="${app.id}" data-title="${app.title}">${code}</script>`;
+}
+
+// Keep charset and the initial mobile viewport ahead of inline scripts.
+function headScripts(html, scripts) {
+  return html.replace(/<head>(?:\s*<meta (?:charset|name="viewport")[^>]*>)*/i, head => head + scripts);
+}
+
 export function viteOptions(app, base) {
   return {
     root: app.dir,
@@ -24,6 +35,11 @@ export function viteOptions(app, base) {
     logLevel: 'warn',
     configFile: app.id === 'utopia' ? join(app.dir, 'vite.config.ts') : false,
     server: { fs: { allow: [ROOT] } },
+    plugins: [{
+      name: 'carrick-launch',
+      apply: 'serve',
+      transformIndexHtml: html => headScripts(html, launchScript(app)),
+    }],
   };
 }
 
@@ -76,7 +92,8 @@ async function buildFiles(app, base, outDir) {
     // Interior documents retain their relative SVG fragments and navigations.
     const staticBase = app.format === 'static' && page === 'index.html' ? `<base href="${base}">` : '';
     const install = app.id === 'portal' ? '' : `<link rel="manifest" href="${base}app.webmanifest">`;
-    html = html.replace('<head>', () => `<head>${staticBase}${install}<script>${fallback}</script>`);
+    const launch = page === 'index.html' ? launchScript(app) : '';
+    html = headScripts(html, `${staticBase}${install}<script>${fallback}</script>${launch}`);
     await writeFile(path, html);
   }
 }

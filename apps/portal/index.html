@@ -31,7 +31,9 @@
     </svg>
 
     <header class="wrap">
-      <h1><img src="/brand/logo.svg" width="44" height="44" alt="" />Carrick Games</h1>
+      <a href="/"
+        ><h1><img src="/brand/logo.svg" width="44" height="44" alt="" />Carrick Games</h1></a
+      >
       <nav>
         <button id="language" type="button">
           <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -102,7 +104,7 @@
       <a>
         <div class="art">
           <img alt="" width="640" height="400" />
-          <svg aria-hidden="true"><use href="#play" /></svg>
+          <svg aria-hidden="true"><use href="#arrow" /></svg>
         </div>
         <div class="caption">
           <h3 lang="en"></h3>
@@ -114,6 +116,73 @@
           <span></span><svg aria-hidden="true"><use href="#arrow" /></svg>
         </div>
       </a>
+    </template>
+    <template id="detail">
+      <article class="wrap detail" aria-labelledby="game">
+        <div class="trail">
+          <a href="/" id="back"
+            ><svg aria-hidden="true"><use href="#arrow" /></svg><span></span
+          ></a>
+          <div class="turn">
+            <a id="previous"
+              ><svg aria-hidden="true"><use href="#arrow" /></svg
+            ></a>
+            <span></span>
+            <a id="next"
+              ><svg aria-hidden="true"><use href="#arrow" /></svg
+            ></a>
+          </div>
+        </div>
+        <div class="feature">
+          <section class="media">
+            <div class="screen">
+              <video controls playsinline preload="none" hidden></video>
+              <button type="button" class="poster">
+                <img alt="" />
+                <svg aria-hidden="true" class="start-film"><use href="#play" /></svg>
+                <svg aria-hidden="true" class="expand" viewBox="0 0 24 24">
+                  <path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6" />
+                </svg>
+                <span class="legend"><span></span><time datetime="PT12S">0:12</time></span>
+              </button>
+            </div>
+            <div class="reel"></div>
+            <p class="media-error" role="status"></p>
+          </section>
+          <section class="summary">
+            <h2 id="game" lang="en">
+              <span class="wordmark"><span>Carrick</span> <strong></strong></span>
+            </h2>
+            <div class="genre"><span></span><span></span></div>
+            <p></p>
+            <div class="launch">
+              <a id="enter"
+                ><svg aria-hidden="true"><use href="#play" /></svg><span></span
+              ></a>
+              <small id="release"></small>
+            </div>
+          </section>
+        </div>
+        <section class="guide" aria-labelledby="how">
+          <h2 id="how"></h2>
+          <ol></ol>
+        </section>
+        <dialog class="viewer">
+          <img alt="" />
+          <button type="button" class="close">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg>
+          </button>
+          <div>
+            <button type="button" class="prev">
+              <svg aria-hidden="true"><use href="#arrow" /></svg>
+            </button>
+            <span aria-live="polite"></span>
+            <button type="button" class="next">
+              <svg aria-hidden="true"><use href="#arrow" /></svg>
+            </button>
+          </div>
+        </dialog>
+      </article>
     </template>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,4 +1,4 @@
-import {galleries,upperLevel as H,slab} from './gallery.js?v=2.10.4'
+import {galleries,upperLevel as H,slab} from './gallery.js?v=2.10.5'
 
 const steel=0x37464b, ink=0x1e2c32, trim=0xeab551,white=0xe5e1cb
 export function galleryArt(g,m,word){

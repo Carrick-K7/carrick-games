@@ -100,7 +100,7 @@ export function mountGame(metadata: unknown, game: GameModule, assetBase: string
     const key = `${zh ? 1 : 0}:${helpOpen ? 1 : 0}`;
     if (key === lastPresentationKey) return;
     lastPresentationKey = key;
-    const brandLabel = `Carrick Games — ${zh ? '选择游戏' : 'Choose a game'}`;
+    const brandLabel = zh ? '返回 Carrick Games' : 'Back to Carrick Games';
     el.siteBrand?.setAttribute('aria-label', brandLabel);
     el.siteBrand?.setAttribute('title', brandLabel);
     const helpLabel = helpOpen ? (zh ? '收起操作指南' : 'Close controls') : zh ? '操作指南' : 'Controls';
@@ -707,7 +707,7 @@ export function mountGame(metadata: unknown, game: GameModule, assetBase: string
     if (!isCanvas) {
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('input, [contenteditable="true"]')) return;
-      if (target?.closest('button, summary') && (e.key === ' ' || e.key === 'Enter')) return;
+      if (target?.closest('a, button, summary') && (e.key === ' ' || e.key === 'Enter')) return;
     }
     // Prevent page scrolling from arrow keys and Space
     const k = e.key;
@@ -785,7 +785,10 @@ export function mountGame(metadata: unknown, game: GameModule, assetBase: string
   });
   fitGameCanvas();
 
-  el.siteBrand!.onclick = el.gamePickerBtn!.onclick = goToPortal;
+  el.siteBrand!.onclick = () => {
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  };
+  el.gamePickerBtn!.onclick = goToPortal;
   el.overflowBtn!.onclick = (event) => {
     event.stopPropagation();
     if (menuOpen) closeUiFromUser(() => setOverflowOpen(false), event);
@@ -1011,6 +1014,7 @@ export function mountGame(metadata: unknown, game: GameModule, assetBase: string
     updateGameTitle();
     renderControls();
     focusGameSurface();
+    window.dispatchEvent(new Event('carrick:ready'));
   } catch (error) {
     fail(error);
   }

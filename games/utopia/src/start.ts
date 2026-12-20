@@ -45,7 +45,10 @@ export function welcome(run: (s: State, target: string, preview?: Simulation) =>
   page.innerHTML =
     '<div class="cover dusk"></div><div class="startTint"></div><header><div>' +
     logo +
-    '<span>晴 屿 湾</span></div><small>V' +
+    '<span>晴 屿 湾</span></div>' +
+    (window.location?.protocol === 'file:' ? '' :
+      '<a class="libraryLink" href="/" aria-label="返回 Carrick Games" title="返回 Carrick Games"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Carrick Games</span></a>') +
+    '<small>V' +
     metadata.version +
     '</small></header>' +
     '<div class="welcomeMain"><h1>Carrick<br>Utopia<span></span></h1><p>从山间的第一班车，到海湾的最后一盏灯</p><div id="decide"></div><div role="status" id="startNote"></div></div>' +
@@ -136,7 +139,7 @@ export function welcome(run: (s: State, target: string, preview?: Simulation) =>
     if (e.code === 'Escape') {
       creating = false
       draw()
-    } else if (e.code === 'Enter' && !creating && (e.target as Element)?.tagName !== 'BUTTON') {
+    } else if (e.code === 'Enter' && !creating && !(e.target as Element)?.closest?.('a, button')) {
       e.preventDefault()
       enter('resume')
     }

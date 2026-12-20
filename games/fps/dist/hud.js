@@ -1,20 +1,20 @@
-import {roofs,roofAt} from './roofs.js?v=2.10.4'
-import {armorHP} from './armor.js?v=2.10.4'
-import {support,sightName} from './attachments.js?v=2.10.4'
-import {badges} from './ui.js?v=2.10.4'
+import {roofs,roofAt} from './roofs.js?v=2.10.5'
+import {armorHP} from './armor.js?v=2.10.5'
+import {support,sightName} from './attachments.js?v=2.10.5'
+import {badges} from './ui.js?v=2.10.5'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.10.4'
-import {spans,spanAt,overhang} from './elevation.js?v=2.10.4'
-import {coast,sectorName,tracks} from './harbour.js?v=2.10.4'
-import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.10.4'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.10.4'
-import {roomAt,deckAt} from './layout.js?v=2.10.4'
-import {clamp,zones,dist,clear} from './world.js?v=2.10.4';
+import {formats,stations,sideName} from './matches.js?v=2.10.5'
+import {spans,spanAt,overhang} from './elevation.js?v=2.10.5'
+import {coast,sectorName,tracks} from './harbour.js?v=2.10.5'
+import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.10.5'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.10.5'
+import {roomAt,deckAt} from './layout.js?v=2.10.5'
+import {clamp,zones,dist,clear} from './world.js?v=2.10.5';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');

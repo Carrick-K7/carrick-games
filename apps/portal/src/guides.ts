@@ -1,0 +1,261 @@
+import type { library } from './library';
+
+type Guide = {
+  shots: [string, string, string, string];
+  steps: [string, string][];
+};
+
+export const guides = {
+  fps: {
+    zh: {
+      shots: ['东岬港出发区', '跟随小队推进', '港区交火', '第一人称瞄准'],
+      steps: [
+        [
+          '选一场战斗',
+          '想熟悉地图，可以先打团队竞技。突破和爆破各有攻守目标，16 对 16 的占领战则要在三处据点之间调动。',
+        ],
+        [
+          '在武器库配装',
+          '出发前打开武器库，检查三个装备槽，试试不同的配件。进场后用 WASD 移动，移动鼠标观察，按 H 可在大厅查看操作指南。',
+        ],
+        [
+          '读懂东岬港',
+          '转运大厅的地面掩体适合短距离推进。遇到正面僵持，找楼梯上二层回廊，观察队友的位置，再决定绕侧还是回防。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['East Cape deployment', 'Moving with the squad', 'Harbour firefight', 'First-person aim'],
+      steps: [
+        [
+          'Choose a battle',
+          'Learn the harbour in Team Deathmatch. Attack or defend in Breakthrough and Bomb mode, or rotate between three objectives in 16v16 Conquest.',
+        ],
+        [
+          'Pack a loadout',
+          'Check the three slots in the armoury and try different attachments. Press H in the lobby for controls. Move with WASD and look around with the mouse.',
+        ],
+        [
+          'Find another angle',
+          'Cross the transit hall from cover to cover. If your squad stalls, take a staircase to the upper gallery. Check where your teammates are before flanking or falling back.',
+        ],
+      ],
+    },
+  },
+  villa: {
+    zh: {
+      shots: ['庄园庭院', '壁炉与水族箱', '私人车库', '驾驶座视角'],
+      steps: [
+        [
+          '从花园进屋',
+          '点击画面后移动鼠标环顾，用 WASD 漫步。手机上用左侧摇杆行走，拖动右侧转身。走近可互动的物品，留意画面里的提示。',
+        ],
+        [
+          '在客厅歇一会儿',
+          '沿着落地窗找到壁炉，看看水族箱里的鱼。到茶台泡一壶茶，找个座位坐下，或去看看宠物的食盆还剩多少。',
+        ],
+        [
+          '从车库出发',
+          '靠近驾驶座一侧，按 E 开门上车。用 A 和 D 控制方向，沿庄园道路前往机场。想换个视角，可以在跑道上驾驶飞机起飞。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['Garden entrance', 'Fireplace and aquarium', 'Private garage', 'Behind the wheel'],
+      steps: [
+        [
+          'Walk in from the garden',
+          'Click to look around with the mouse and walk with WASD. On touchscreens, use the left stick and drag on the right. Look for prompts as you approach objects.',
+        ],
+        [
+          'Settle in',
+          'Follow the windows to the fireplace and watch the fish in the aquarium. Brew tea at the counter, take a seat or check the pets’ food bowls.',
+        ],
+        [
+          'Take the scenic route',
+          'Approach the driver’s door and press E to get in. Steer with A and D. Follow the estate roads to the airfield and take a plane up for a view from above.',
+        ],
+      ],
+    },
+  },
+  reality: {
+    zh: {
+      shots: ['深圳街道', '坂田路口', '新加坡街景', '富丽敦路'],
+      steps: [
+        [
+          '选一座城市',
+          '在深圳坂田和新加坡之间切换，再按 Enter 出发。两座城市分别保存行程，下次可以接着上一次停车的位置继续。',
+        ],
+        [
+          '自己开一段',
+          '按 M 看地图，按 K 选择停车场。提前观察路口和信号灯，自己控制刹车。驶近车位时先摆正车身，再慢慢倒入。',
+        ],
+        [
+          '换乘 79 路',
+          '在新加坡文礼找到 B4 站位，按 5 查看线路并选择 79 路。沿队列靠近车门，等车辆停稳后按 F 上车，到站再下车步行。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['Shenzhen streets', 'Bantian junction', 'Singapore streets', 'Fullerton Road'],
+      steps: [
+        [
+          'Pick a city',
+          'Choose Bantian in Shenzhen or Singapore and press Enter. Each city remembers your last journey separately, so you can return to where you parked.',
+        ],
+        [
+          'Drive and park',
+          'Press M for the map and K to pick a car park. Watch the signals and brake for the junction yourself. Line up your car and ease backwards into a space.',
+        ],
+        [
+          'Catch the 79',
+          'Find bay B4 at Boon Lay in Singapore. Press 5 to select route 79. Follow the queue to the doors and press F to board once the bus has stopped. Get off and continue on foot.',
+        ],
+      ],
+    },
+  },
+  utopia: {
+    zh: {
+      shots: ['晴屿湾全景', '跨江列车', '海湾渡轮', '入夜的城区'],
+      steps: [
+        [
+          '规划第一条街',
+          '从现成的晴屿湾开始，或新建一座城市。先把道路接到地块旁，再安排建筑。按 G 打开图鉴，查找地块，试着换一种建筑外观。',
+        ],
+        [
+          '跟着早餐走',
+          '在城市看板打开早餐配送，挑一趟班次，看冷链车在哪里靠边、何时搬箱。再到咖啡馆看看排队的人和当天的订单。',
+        ],
+        [
+          '把视角放低',
+          '点选居民、车辆或列车，再选择跟随。你可以坐在桥边看车流，也可以搭上渡轮。按 H 收起界面，等海湾的灯一盏盏亮起。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['Qingyu Bay skyline', 'Train on the bridge', 'Bay ferry', 'City at dusk'],
+      steps: [
+        [
+          'Plan a street',
+          'Start with the existing bay or build a new city. Connect a road to a plot before placing a building. Press G to browse the catalogue, find a lot and try a different façade.',
+        ],
+        [
+          'Trace a breakfast order',
+          'Open breakfast deliveries on the city board. Pick a run, watch where the refrigerated truck pulls up and see the crates change hands. Check the café queue and orders.',
+        ],
+        [
+          'Come down to street level',
+          'Select a resident, vehicle or train and follow it through town. Watch traffic by the bridge or ride the ferry. Press H to hide the interface as the lights come on.',
+        ],
+      ],
+    },
+  },
+  snooker: {
+    zh: {
+      shots: ['赛场全景', '三维球台', '俯视瞄准', '开球后的走位'],
+      steps: [
+        [
+          '先摆一盘球',
+          '在菜单里打开练习模式。从一整盘红球、排成直线的球或最后六颗彩球开始。拖动球改变位置，用撤销重试同一杆。',
+        ],
+        [
+          '瞄准与出杆',
+          '移动鼠标瞄准，沿球杆向后拖再松开。也可以用左右键微调方向，上下键调力度，按空格出杆。触屏上可用力度滑块和出杆按钮。',
+        ],
+        [
+          '想好下一杆',
+          '拖动白球控件改变击球点，观察母球落位。对局中先打红球，再选彩球。清完红球和最后一颗自选彩球后，按黄、绿、棕、蓝、粉、黑收台。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['Tournament arena', 'The 3D table', 'Overhead aim', 'Position after the break'],
+      steps: [
+        [
+          'Set up a practice rack',
+          'Open practice in the menu. Start with a full rack, a line-up or the six colours. Drag balls into place and undo a shot to play it again.',
+        ],
+        [
+          'Aim and strike',
+          'Aim with the mouse, pull back along the cue and release. Or use left and right for aim, up and down for power and Space to strike. Touch players can use the power slider and strike button.',
+        ],
+        [
+          'Plan the next shot',
+          'Drag the cue-ball control to add spin. Alternate reds and colours. After the final red and a colour, clear yellow, green, brown, blue, pink and black in order.',
+        ],
+      ],
+    },
+  },
+  poker: {
+    zh: {
+      shots: ['四人桌与底牌', '翻牌圈', '河牌圈', '摊牌结算'],
+      steps: [
+        [
+          '开一桌牌',
+          '在牌桌设置里选择 2 至 10 个座位、起始筹码、手数和电脑难度。每人先拿两张底牌，留意庄家按钮和大小盲注的位置。',
+        ],
+        [
+          '观察公共牌',
+          '翻牌圈亮出三张公共牌，转牌和河牌各补一张。每轮观察对手的动作，按 C 过牌或跟注，按 R 下注或加注，按 F 弃牌。全下前还会再次确认。',
+        ],
+        [
+          '看懂摊牌',
+          '从两张底牌和五张公共牌中选出最强的五张牌。摊牌时对照双方的牌型和底池结算，看看哪一张公共牌改变了领先者。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['Four seats and hole cards', 'The flop', 'The river', 'Showdown'],
+      steps: [
+        [
+          'Set the table',
+          'Pick 2–10 seats, a starting stack, a hand limit and AI difficulty. You start with two private cards. Note the dealer button and both blinds.',
+        ],
+        [
+          'Read the board',
+          'Three cards arrive on the flop and one each on the turn and river. Press C to check or call, R to bet or raise and F to fold. Going all-in takes a separate confirmation.',
+        ],
+        [
+          'Review the showdown',
+          'Make the strongest five-card hand from the two private cards and five shared cards. Compare the hands and the pot at showdown to see which card changed the lead.',
+        ],
+      ],
+    },
+  },
+  fortune: {
+    zh: {
+      shots: ['箱子解锁', '转轮揭晓', '本次藏品', '收藏册'],
+      steps: [
+        [
+          '打开第一箱',
+          '点击箱子或按空格开箱。锁扣打开后，转轮会从指针下方划过。等它慢下来，看看最后停在哪一件藏品上。',
+        ],
+        [
+          '查一查还缺什么',
+          '点击顶部的收藏进度或按 C 打开收藏册。按稀有度切换分组，对照已收集的物品和未解锁的轮廓，找到还缺的那一件。',
+        ],
+        [
+          '回看抽取记录',
+          '从菜单打开统计，对照总次数和各档稀有度的记录。每次开箱在开始时记一次，中途查看收藏册不会重复累计。',
+        ],
+      ],
+    },
+    en: {
+      shots: ['Unlocking the case', 'The spinning reel', 'Item reveal', 'The collection'],
+      steps: [
+        [
+          'Open a case',
+          'Click the case or press Space. Once the lock opens, watch the reel move past the pointer. See which item lands under it as the reel slows.',
+        ],
+        [
+          'Find the gaps',
+          'Click the collection progress at the top or press C. Browse each rarity tier and compare the unlocked items with the silhouettes of the pieces you are missing.',
+        ],
+        [
+          'Check the history',
+          'Open statistics from the menu to compare the total number of draws with the count in each tier. A draw is recorded once when it starts, even if you open the collection during the reveal.',
+        ],
+      ],
+    },
+  },
+} satisfies Record<(typeof library)[number][0], Record<'zh' | 'en', Guide>>;

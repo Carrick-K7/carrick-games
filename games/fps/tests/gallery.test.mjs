@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.10.4'
-import {dist,trace,clear,free} from '../dist/world.js?v=2.10.4'
-import {galleries,upperLevel as H,slab,interiorRoof} from '../dist/gallery.js?v=2.10.4'
-import {deckAt} from '../dist/layout.js?v=2.10.4'
-import {advanceProp} from '../dist/handling.js?v=2.10.4'
+import {Round} from '../dist/sim.js?v=2.10.5'
+import {dist,trace,clear,free} from '../dist/world.js?v=2.10.5'
+import {galleries,upperLevel as H,slab,interiorRoof} from '../dist/gallery.js?v=2.10.5'
+import {deckAt} from '../dist/layout.js?v=2.10.5'
+import {advanceProp} from '../dist/handling.js?v=2.10.5'
 const r=new Round({format:3,seed:6}),{p,nav,boxes}=r,u=r.units[1],enemy=r.units[16]
 assert.equal(galleries.length,3)
 for(const h of galleries){

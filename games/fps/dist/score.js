@@ -1,4 +1,4 @@
-import {media} from './resources.js?v=2.10.4'
+import {media} from './resources.js?v=2.10.5'
 export const pieces=[
  {file:'mist',title:'雾港',seconds:100,bar:2.5},
  {file:'tide',title:'潮痕',seconds:120,bar:3},

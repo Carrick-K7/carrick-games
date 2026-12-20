@@ -53,6 +53,35 @@
   border-radius: 11px;
   box-shadow: 0 0 0 1px #ffffff50;
 }
+#welcome .libraryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 12px;
+  padding: 10px 6px;
+  min-width: 36px;
+  color: #f0f7f7;
+  text-shadow: 0 1px 4px #153949;
+  font: 600 13px/1.4 system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+#welcome .libraryLink:hover, #welcome .libraryLink:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 550px) {
+  #welcome .libraryLink span { display: none; }
+  #welcome .libraryLink {
+    margin-right: 5px;
+    border-radius: 50%;
+    border: 1px solid #ffffff40;
+    padding: 8px;
+    background: #1838417d;
+  }
+}
 #welcome header small {
   font:
     600 12px/1.2 'Segoe UI',

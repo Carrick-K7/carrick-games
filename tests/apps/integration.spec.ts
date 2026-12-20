@@ -26,6 +26,8 @@ test('the real portal and installed games share no runtime', async ({ page }) =>
   await expect
     .poll(() => page.locator('#shelf small').allTextContents())
     .toEqual(Array(7).fill(expect.stringMatching(/^v\d+\.\d+\.\d+/)));
+  await page.locator('#shelf a[data-id=poker]').click();
+  await expect(page).toHaveURL(/\/\?game=poker$/);
   await page.locator('a[href="/poker/"]').click();
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'texashold');
   await page.locator('#siteBrand').click();
@@ -36,8 +38,10 @@ test('the real portal and installed games share no runtime', async ({ page }) =>
 test('entry loss offers recovery, other games still play, reload returns to the same app', async ({ page }) => {
   const failed = '**/poker/releases/**/assets/page-*.js';
   await page.route(failed, (route) => route.abort());
-  await page.goto('/poker/');
+  await page.goto('/?game=poker');
+  await page.locator('#enter').click();
   await expect(page.locator('#app-recovery button')).toBeVisible();
+  await expect(page.locator('#cg-launch')).toHaveCount(0);
   const other = await page.context().newPage();
   await other.goto('/fortune/');
   await expect(other.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
@@ -85,4 +89,78 @@ test('no wildcard HTML fallback for missing files', async ({ request }) => {
     expect((await request.get(base + 'missing.js')).status()).toBe(404);
     expect((await request.get(base + 'missing.html')).status()).toBe(404);
   }
+});
+
+for (const id of ['fps', 'villa', 'reality', 'utopia', 'snooker', 'poker', 'fortune']) {
+  test('the portal hands off to ' + id + ' and Enter on its home link returns to the library', async ({ page }) => {
+    test.setTimeout(100000);
+    await page.addInitScript(() => {
+      window.addEventListener(
+        'carrick:ready',
+        () => {
+          const launch = document.getElementById('cg-launch');
+          document.documentElement.dataset.transitionAtReady =
+            launch?.shadowRoot?.querySelector('strong')?.textContent ?? '';
+        },
+        { once: true },
+      );
+    });
+    await page.goto('/?game=' + id);
+    await page.locator('#enter').click({ timeout: 75000 });
+    await expect(page).toHaveURL('/' + id + '/');
+    const name = id === 'fps' ? 'FPS' : id[0].toUpperCase() + id.slice(1);
+    await expect(page.locator('html')).toHaveAttribute('data-transition-at-ready', 'Carrick ' + name, {
+      timeout: 70000,
+    });
+    await expect(page.locator('#cg-launch')).toHaveCount(0, { timeout: 15000 });
+    await expect(page.locator('#app-recovery')).toHaveCount(0);
+    const home = page.getByRole('link', { name: /Carrick Games/ });
+    await expect(home).toHaveAttribute('href', '/');
+    await home.press('Enter');
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('#shelf a')).toHaveCount(7);
+    await expect(page.locator('#cg-launch')).toHaveCount(0);
+  });
+}
+
+test('the same launch screen spans a delayed document and entry module, then clears on Back', async ({ page }) => {
+  let documentReady!: () => void;
+  let moduleReady!: () => void;
+  const html = new Promise<void>((done) => (documentReady = done));
+  const script = new Promise<void>((done) => (moduleReady = done));
+  await page.route('**/poker/', async (route) => {
+    await html;
+    await route.continue();
+  });
+  await page.route('**/poker/releases/**/assets/page-*.js', async (route) => {
+    await script;
+    await route.continue();
+  });
+  await page.goto('/?game=poker');
+  await page.locator('#language').click();
+  const transition = page.locator('#cg-launch');
+  // Read the outgoing document in the click task. Locator assertions would
+  // wait for navigation, which is deliberately blocked by this test.
+  const outgoing = await page.locator('#enter').evaluate((a) => {
+    a.click();
+    const layer = document.getElementById('cg-launch')!;
+    return {
+      full: layer.clientHeight === innerHeight && layer.clientWidth === innerWidth,
+      color: getComputedStyle(layer).backgroundColor,
+      text: layer.shadowRoot!.querySelector('[role=status]')!.textContent,
+    };
+  });
+  expect(outgoing.full).toBe(true);
+  expect(outgoing.color).toBe('rgb(57, 197, 187)');
+  expect(outgoing.text).toContain('Opening');
+  documentReady();
+  await page.waitForURL('**/poker/', { waitUntil: 'commit' });
+  await expect(transition.getByRole('status')).toContainText('Carrick Poker');
+  await expect(page.locator('#gameCanvas')).toHaveCount(0);
+  moduleReady();
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+  await expect(transition).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('.detail')).toBeVisible();
+  await expect(transition).toHaveCount(0);
 });

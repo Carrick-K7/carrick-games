@@ -7,7 +7,7 @@ test('portal works with no game service or catalog', async ({ page }) => {
   const cards = page.locator('#shelf a');
   await expect(cards).toHaveCount(7);
   for (const [id, name] of library) {
-    await expect(cards.filter({ hasText: 'Carrick ' + name })).toHaveAttribute('href', '/' + id + '/');
+    await expect(cards.filter({ hasText: 'Carrick ' + name })).toHaveAttribute('href', '/?game=' + id);
   }
   await page.locator('#language').click();
   await expect(page.locator('#title')).toHaveText('Library');

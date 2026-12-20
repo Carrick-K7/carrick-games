@@ -1,5 +1,5 @@
-import {readMods} from './attachments.js?v=2.10.4'
-import {hotKey,loadout} from './loadout.js?v=2.10.4'
+import {readMods} from './attachments.js?v=2.10.5'
+import {hotKey,loadout} from './loadout.js?v=2.10.5'
 // A tape contains only in-game controls at 60 Hz. It never reads raw key
 // events, and is kept in memory for the current page session.
 // Leave the two retired controls at bits 19 and 22 unused.

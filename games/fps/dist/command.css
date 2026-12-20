@@ -7,7 +7,7 @@
 #startup span{display:flex;align-items:center;gap:1.25em;margin-top:clamp(20px,3vh,36px);color:var(--paper);font-size:clamp(13px,1.08vw,20px);letter-spacing:.18em;text-shadow:0 2px 4px #06101d}
 #startup span::before{content:"";height:2px;width:22%;background:linear-gradient(90deg,#ffc1393d,#ffd167,#ffc1393d) 0 0/200% 100%;animation:load 1.3s linear infinite}
 @media(prefers-reduced-motion:reduce){#startup span::before{animation:none}}
-#keyart{background:url(art/lobby.webp?v=2.10.4) 68% 34%/cover no-repeat;transition:filter .32s}
+#keyart{background:url(art/lobby.webp?v=2.10.5) 68% 34%/cover no-repeat;transition:filter .32s}
 #shade{pointer-events:none;background:linear-gradient(180deg,#030f19cb,transparent 21%,transparent 70%,#020c14dc),linear-gradient(90deg,#07172262 0%,#07182338 35%,transparent 65%)}
 #embers{opacity:.8}
 header{height:var(--navHeight);top:0;gap:clamp(27px,3.15vw,68px);border-bottom:1px solid var(--hair)}
@@ -15,6 +15,10 @@ header{height:var(--navHeight);top:0;gap:clamp(27px,3.15vw,68px);border-bottom:1
 .brand:after{content:"";position:absolute;right:0;height:77%;border-right:1px solid var(--hair)}
 .brand img{height:clamp(32px,4.8vh,54px);width:auto}
 .brand:hover img{filter:brightness(1.24)}
+.portal-home{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:36px;min-width:32px;margin-right:-1.4vw;color:#cfdbdf;text-decoration:none;font:600 14px Barlow,sans-serif;white-space:nowrap}
+.portal-home:hover,.portal-home:focus-visible{color:var(--gold,#ffc33b)}
+@media(max-width:1320px){.portal-home span{display:none}}
+@media(max-width:740px) and (orientation:landscape){.portal-home{min-width:26px;margin-left:-8px;margin-right:-2vw}}
 nav{gap:clamp(26px,3vw,64px)}
 nav button{font-weight:650;font-size:clamp(16px,1.25vw,24px);letter-spacing:.07em;color:#e1e9e9}
 nav button.active{color:var(--paper)}
@@ -82,8 +86,8 @@ footer .build{color:#c2cfd3;font:700 clamp(14px,1.05vw,20px) Barlow,sans-serif;l
 .dialog .close{top:clamp(16px,2.12vw,44px);right:clamp(16px,2vw,44px)}
 .dialog .primary,.armory .primary{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
 #notice{background:#081922ef;color:var(--paper);border-left:3px solid var(--signal)}
-#loading.compact{background-image:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/lobby.webp?v=2.10.4)}
-#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.10.4) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
+#loading.compact{background-image:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/lobby.webp?v=2.10.5)}
+#loading{background:linear-gradient(90deg,#06131df2,#0d1d2887 47%,transparent 80%),url(art/breakline.webp?v=2.10.5) 65% 40%/cover;align-items:start;gap:0;padding:var(--side)}
 #loading img{position:absolute;top:7vh;left:var(--side);width:clamp(170px,16vw,340px)}
 #loadingMeta{font-weight:650;color:var(--signal);font-size:clamp(16px,1.25vw,25px);letter-spacing:.05em}
 #loading b{font-size:clamp(42px,6vw,110px);letter-spacing:.07em}
