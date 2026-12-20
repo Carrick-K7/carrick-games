@@ -10,12 +10,13 @@
 - 普通对局、经典对局和本局回放共用[记分牌](src/scoreboard.ts)与场馆计分屏。经典对局的两侧得分和单杆来自规则引擎。1997 年世锦赛首轮第 14 局开局前，罗尼·奥沙利文以 8–5 领先米克·普莱斯，见[普莱斯对当时局分的回忆](https://www.independent.co.uk/sport/sullivan-nuneaton-bbc-stephen-hendry-b2057112.html)。打完本局记为 9–5，[全场结果 10–6](https://www.snooker.org/TRN/9697/wc_res.shtml)单独标注。
 - 去掉俯视台呢的密集线条和 3D 纹理里的周期波纹。2D 与软件 3D 共用[球面光照](src/ball-finish.ts)。[WebGL 球材质](src/optics.ts)保留台灯和邻球反射，补光只用于漫反射。开始页近景已用同一场景重新渲染。
 - [击球音频](src/impact-audio.ts)只在解码时处理录音，音量与击球力度关联。出杆以第一段为主，重杆叠加第二段短音。滚动底噪与墙面反射降低，落袋使用原录音的尾声。见[录音出处](public/audio/CREDITS.md)及[起音与电平测试](tests/impact-audio.test.ts)。
-- 本局记录与 1997 年 147 经典对局相互独立。2.3.0 没有调整球台几何、物理、录像样本或验收标准。严格对照仍为 11/36 杆轨迹达标，常规验证与严格验收分开记录。
+- 本局记录与 1997 年 147 经典对局相互独立。直达和刷新沿用主干 2.2.2 的 `.game-opening`，门户只做一次过渡。智能镜头在碰库后从当前画面重新取景，避免竖屏远景突然跳变。
 
 ## 球台与回放
 
 - 包间和无人比赛场馆共用[球台源模型](assets/table-source/)、[几何尺寸](src/table-spec.ts)和[袋口碰撞](src/pocket-contact.ts)。底袋和中袋的胶边最窄间距约 89.10 和 92.00 mm，均为模型参数。仍缺职业底袋、中袋各自的胶边与石板量规及独立实台试验。
-- `carrick.snooker.preferences.v1` 保留原偏好。实战默认标准台速。147 实验回放用[录像估计的快台](tests/cloth.test.ts)，击球输入见 [classic-recording.ts](src/classic-recording.ts)。切换台速须重新求解 36 杆。浏览器复测见 [snooker.spec.ts](tests/snooker.spec.ts)，特别检查退出回放后原局、视角、台速与比分的恢复。
+- [直库反弹](src/physics.ts)采用 [Mathavan 等的碰库研究](https://drdavepoolinfo.com/physics_articles/Mathavan_IMechE_2010.pdf#page=8)中的恢复系数 0.98、滑动摩擦系数 0.14。法向速度高于 2.5 m/s 时的衰减、旋转损失和袋角过渡仍属模型估计。实战与经典对局共用此模型，袋口形状未改。
+- `carrick.snooker.preferences.v1` 保留原偏好。实战默认标准台速。147 经典对局用[录像估计的快台](tests/cloth.test.ts)，击球输入见 [classic-recording.ts](src/classic-recording.ts)。切换台速须重新求解 36 杆。浏览器复测见 [snooker.spec.ts](tests/snooker.spec.ts)，特别检查退出回放后原局、视角、台速与比分的恢复。
 - [原录像](https://www.youtube.com/watch?v=yg-DU7by4v8)的 [338 个观测点](tests/break-observations.json)未改。另存 [11 杆的触球时刻复核](tests/reference-sources.json)，第 18 杆原记的 153.70 秒是切镜，触球估计为 157.11 秒。按每个样本在录像中的原始绝对时刻比较。
 
 ## 验收
@@ -27,6 +28,8 @@ CG_PREVIEW_PORT=8237 npm run verify -- snooker
 SNOOKER_REPORT=/tmp/snooker-report.json SNOOKER_ACCEPTANCE=1 npm run test:unit -- snooker
 ```
 
-36 杆连得 147 分用时 308 秒。白球轨迹整体 RMS 从 238.17 降至 106.30 mm，达到逐杆 26.25 mm 的从 2 杆增至 11 杆。35 个可见停点中 28 个误差在 13 mm 内。优先核对第 23 杆的路径（RMS 324.8 mm）及第 28 杆停点（295.7 mm）对第 29 杆的影响。不得平移采样时刻或在杆间改写球位。
+2.3.0 仍未通过严格验收。重新拟合开局两颗红球的位置与出杆输入，保留全部 36 个出杆时刻。由同一个规则实例从开局连续运行至清台，36 杆目标球与袋号均符合记录，147 分用时 308.10 秒。白球轨迹整体 RMS 从 106.30 降至 90.70 mm，逐杆不超过 26.25 mm 的从 11 杆增至 19 杆。35 个可见停点中仍有 28 个误差在 13 mm 内，平均误差从 27.22 降至 26.80 mm。第 23 杆的路径误差最大（324.85 mm），第 28 杆的停点误差最大（282.54 mm）。不得平移采样时刻或在杆间改写球位。
+
+[逐杆报告](tests/reference.test.ts)的 `sampleErrorsMm` 按原采样顺序记录各点偏差。`timingConflicts` 只诊断首次接触前的采样。第 28 杆停点到第 29 杆第一个样本相距 205.73 mm。按当前触球时刻与 240 Hz 仿真时钟，到 249.565 秒的样本只有 3 步，即使按最大杆速并计入台呢加速度也只能走 66.94 mm。若前杆停点误差不超过 13 mm，单这一点就使后杆 9 个样本的 RMS 至少为 41.93 mm。须用同一帧时基独立复查此处的白球位置和触球时刻。此项诊断不扣除样本，也不改变严格验收。
 
 12 个落袋点仍依靠推断，完整碰撞次序也缺少独立观测。第 36 杆录像在白球仍运动时切走，保留停点缺测。后续补全证据须逐项对照物理事件与实测数据，不能仅按记录条数判定通过。

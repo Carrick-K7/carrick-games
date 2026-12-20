@@ -3,7 +3,8 @@ import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { ReplaySession, type ReplayEvent } from '../src/classic-break';
 import { RECORDING } from '../src/classic-recording';
-import { DT } from '../src/geometry';
+import { DT, powerToSpeed } from '../src/geometry';
+import { CLOTH } from '../src/physics';
 import { TABLE } from '../src/table-spec';
 import observations from './break-observations.json';
 import { broadcast, cloth, equipment } from './reference-sources.json';
@@ -69,6 +70,7 @@ function compare() {
       simRest: [g.cue.x * 1000, g.cue.y * 1000],
       start,
       observation: path.map(([t, x, y]) => [originMs + t - strikeMs, x, y]),
+      sampleErrorsMm: errors,
       simulated: replay.path.map((p) => [Math.round(p.x * 1000), Math.round(p.y * 1000)]),
       potMs: pot.time * 1000,
       contacts: contacts.map((e) => [e.time, e.a, e.b ?? e.surface ?? e.type]),
@@ -107,7 +109,26 @@ function compare() {
     pathRmsMm: Math.sqrt(shots.reduce((n, s) => n + s.samples * s.pathRmsMm ** 2, 0) / samples),
     withinPath: shots.filter((s) => s.pathRmsMm <= limits.pathRmsMm).length,
   };
-  return { summary, limits, shots, problems, broadcast, equipment };
+  // Check the first sighting against the preceding observed stop. This is
+  // diagnostic only. Keep every sample in the original RMS comparison.
+  const timingConflicts = shots.flatMap((s, i) => {
+    const previous = shots[i - 1]?.rest;
+    if (!previous) return [];
+    const [offset, x, y] = s.observation[0];
+    const sampleMs = s.strikeMs + offset;
+    const ticks = Math.max(0, tick(sampleMs - origin) - RECORDING.strokes[i].at);
+    const seconds = ticks * DT;
+    // Before first contact even a centre strike at maximum power cannot
+    // exceed this distance. Allow slide acceleration for the entire interval.
+    if (s.contacts.some(([time]) => Number(time) <= (RECORDING.strokes[i].at + ticks) * DT)) return [];
+    const travelBoundMm = (powerToSpeed(100) + CLOTH.slide * seconds) * seconds * 1000;
+    const displacementMm = Math.hypot(x - previous[0], y - previous[1]);
+    const minRmsMm = Math.max(0, displacementMm - limits.restMm - travelBoundMm) / Math.sqrt(s.samples);
+    return minRmsMm > limits.pathRmsMm
+      ? [{ shot: s.shot, sampleMs, ticks, displacementMm, travelBoundMm, minRmsMm }]
+      : [];
+  });
+  return { summary, limits, shots, problems, timingConflicts, broadcast, equipment };
 }
 
 it('derives reviewed strike times from the player clock without consulting the simulation', () => {
@@ -147,10 +168,10 @@ it('compares 36 live shots to independent broadcast observations and identifies 
   assert.ok(result.summary.withinRest >= 28);
   // Development regressions only. Strict acceptance checks each individual
   // shot against the unchanged limits, including missing measurements.
-  assert.ok(result.summary.withinPath >= 11);
-  assert.ok(result.summary.pathRmsMm < 110);
-  assert.ok(result.summary.meanRestMm < 28);
-  assert.ok(result.summary.maxRestMm < 300);
+  assert.ok(result.summary.withinPath >= 19);
+  assert.ok(result.summary.pathRmsMm < 92);
+  assert.ok(result.summary.meanRestMm < 27);
+  assert.ok(result.summary.maxRestMm < 285);
   if (process.env.SNOOKER_REPORT) writeFileSync(process.env.SNOOKER_REPORT, JSON.stringify(result, null, 2) + '\n');
   if (process.env.SNOOKER_ACCEPTANCE === '1') {
     console.log(result.summary);

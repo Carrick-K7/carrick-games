@@ -522,8 +522,10 @@ export class SmartCamera {
         const desired = frameAction(this.forecast, this.masterYaw, aspect, venue);
         // Coverage only grows until a pot. No repeated close/wide zoom cycle.
         desired.distance = Math.max(desired.distance, destination.distance);
-        if (this.transition) this.transition.to = desired;
-        else this.move(desired, now, 550);
+        // A fresh forecast can extend well past the previous frame after a
+        // rebound. Start from the displayed pose so a late update cannot
+        // apply an almost-complete easing curve to the new destination.
+        this.move(desired, now, this.transition ? 340 : 550);
       }
     }
     this.force = false;
