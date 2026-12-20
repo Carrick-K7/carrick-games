@@ -52,6 +52,12 @@ function compare() {
     assert.equal(pots.length, 1);
     const pot = pots[0];
     const measured = g.balls.find((b) => b.id === pot.a)!;
+    // In these two shots the object ball used to rattle out of the top
+    // corner, cross the entire table and return to the same pocket.
+    if (shot === 16 || shot === 23) {
+      const cushions = contacts.filter((e) => e.a === pot.a && e.type === 'cushion');
+      assert.ok(cushions.every((e) => e.point.y < TABLE.width / 2), `Opposite cushion before pot on shot ${shot}`);
+    }
     const pathRmsMm = Math.sqrt(errors.reduce((v, e) => v + e * e, 0) / errors.length);
     const restMm = rest ? Math.hypot(g.cue.x * 1000 - rest[0], g.cue.y * 1000 - rest[1]) : null;
     const deltaMs = RECORDING.strokes[i].at * DT * 1000 + origin - strikeMs;
