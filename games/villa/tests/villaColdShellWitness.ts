@@ -52,7 +52,7 @@ export async function observeVillaColdShell(page: Page, info: TestInfo, launch: 
       if (window !== window.top) return;
       // This records a DOM state only when the browser can yield. In particular,
       // request-finished means bytes received, NOT that JS/GL preparation has run.
-      document.addEventListener('DOMContentLoaded', () => {
+      const observeCanvas = () => {
         const c = document.querySelector<HTMLCanvasElement>('#gameCanvas'); if (!c) return;
         const status = document.getElementById('loadingStatus'), error = document.getElementById('loadError'), overlay = document.getElementById('loadingOverlay');
         let previous = '', count = 0;
@@ -78,6 +78,13 @@ export async function observeVillaColdShell(page: Page, info: TestInfo, launch: 
         if (status) watcher.observe(status, { childList:true });
         if (error) watcher.observe(error, { attributes:true, attributeFilter:['hidden'] });
         inspect();
+      };
+      // A cold @font-face load can defer mountGame beyond DOMContentLoaded.
+      // Use the same readiness event as the portal, then verify the actual
+      // canvas, overlay, dimensions and WebGL state within the original deadline.
+      document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('gameCanvas')) observeCanvas();
+        else window.addEventListener('carrick:ready', observeCanvas, { once:true });
       }, { once:true });
     }, prefix);
     mark('navigate'); await launch(mark,waitForReady); ready = true;
