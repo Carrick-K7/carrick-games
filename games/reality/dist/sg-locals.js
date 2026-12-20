@@ -2,7 +2,8 @@
 // Sections describe the sill, belt and roof separately so arches follow each axle.
 // Reference proportions: local Altis E210, Sienta XP170, Atto 3, H200 and NHR.
 import {PI,T,S,C,WHITE,model,face,patch,box,wall,plane} from './geo.js'
-import {draw,surface,LIT} from './render.js'
+import {surface,LIT} from './render.js'
+import {onGround} from './sg-hills.js'
 
 const sides=[-1,1],trim=0x121a20,chrome=0xb6c6ce,steel=0x63717a,ink=0x090e13
 const fleet=[],tiles=[],palette=[
@@ -624,15 +625,19 @@ export function prepareLocals(){
   fleet.push(variants)
  }
 }
-export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false){
+export function drawLocal(id,x,y,z,h,travel,distance,brake=false,night=false,pitch=0){
+ const draw=onGround(x,y,z)
  const k=Math.abs(id|0),kind=mix[k%mix.length],p=classes[kind],colors=fleet[kind]
  const car=colors[((Math.imul(k,2654435761)>>>11)%colors.length)]
  const close=distance<43,rolling=distance<101
- draw(close?car.close:rolling?car.middle:car.far,x,y,z,h)
+ draw(close?car.close:rolling?car.middle:car.far,x,y,z,h,pitch)
  if(rolling){
   const angle=-travel/p.r,dx=-S(h),dz=C(h),axles=close?p.axles:p.smallAxles
-  for(const a of p.ax)draw(axles,x+dx*a,y+p.r,z+dz*a,h,angle)
+  for(const a of p.ax){
+   const wheelZ=a*C(pitch)+p.r*S(pitch)
+   draw(axles,x+dx*wheelZ,y+p.r*C(pitch)-a*S(pitch),z+dz*wheelZ,h,angle+pitch)
+  }
  }
- if(night)draw(p.running,x,y,z,h)
- if(brake)draw(p.brakes,x,y,z,h)
+ if(night)draw(p.running,x,y,z,h,pitch)
+ if(brake)draw(p.brakes,x,y,z,h,pitch)
 }

@@ -1,0 +1,80 @@
+import {nearLine,put} from './sg-stand-plan.js'
+import {woodTemp} from './sg-wood-temp.js'
+import {kent} from './sg-kent.js'
+import {michaels,tenteram} from './sg-michaels.js'
+import {bishan} from './sg-bishan.js'
+import {jurongEast} from './sg-jurong-east.js'
+
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast]
+const byId=new Map(terminals.map(t=>[t.id,t]))
+export const terminal=id=>byId.get(id)
+const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
+const entries=new Map(terminals.flatMap(t=>t.openings||[]))
+export function terminalHall(id,b){
+ if(entries.has(id))b.entrances=entries.get(id)
+ const t=halls.get(id)
+ if(t?.shelter===id){
+  b.terminalRoof=t.id
+  // A public overhead bridge can enter the hall below its mapped roof.
+  if(t.roof)b[1]=t.roof
+  b[2]=Math.min(b[1]-3,t.soffit??37)
+  return
+ }
+ if(!t||!b.passage)return
+ // Keep the surveyed footprint, roof, upper floors and non-public wings.
+ // The solid outline on the old ground floor included the boarding hall.
+ const [name,rings,columns,lights]=b.passage
+ const closed=rings.filter(([a])=>{
+  for(let j=2;j<a.length;j+=2){
+   const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,n=Math.ceil(Math.hypot(dx,dz))
+   for(let i=0;i<=n;i++)if(t.walk(x+dx*i/n,z+dz*i/n)!=null)return false
+  }
+  return true
+ })
+ b.passage=[name,closed,columns.filter(([x,z])=>t.walk(x,z)==null),lights]
+ b.terminal=t.id
+}
+export function terminalLink(link,links,no,dir,from,to,index,last){
+ if(from.id==='52049'&&to.id==='52119')return tenteram
+ const a=terminal(from.id),b=terminal(to.id)
+ if(!a&&!b)return link
+ const handle=(site,stop,arrival)=>{
+  const s=site.select?.(no,dir,index,arrival,stop)??site.stands.find(s=>(s.shared||s.arrival===arrival)&&s.services.includes(no))
+  if(!s)return
+  const updated=site.link(s,link,links,no,dir,arrival,from,to)
+  if(!updated||updated===link)return
+  link=updated
+  put(stop,s,no)
+  if(arrival&&index===last)stop.alight=true
+ }
+ if(a&&(index===1||a.through))handle(a,from,false)
+ if(b&&(index===last||b.through))handle(b,to,true)
+ return link
+}
+export function terminalCrossing(x,z){
+ for(const t of terminals)if(t.close(x,z)&&(
+  t.lines.some(path=>nearLine(path,x,z,.68))||
+  t.stands.some(s=>{
+   const [u,v]=s.uv(x,z)
+   return u>=-1&&u<=5.9&&v>=1.74&&v<=4.56||nearLine(s.apron,x,z,.68)
+  })))return true
+ return false
+}
+export function terminalFloor(x,z,ground){
+ if(Math.abs(ground)>.7)return
+ for(const t of terminals){
+  const y=t.walk(x,z)
+  if(y!=null)return y
+ }
+}
+export function standAt(p){
+ if(!p||Math.abs(p.y-1.67)>.7)return
+ for(const t of terminals)if(t.close(p.x,p.z))for(const s of t.stands){
+  const [u,v]=s.uv(p.x,p.z)
+  if(u> -5&&u<7.3&&v>1.75&&v<7.25)return s
+ }
+}
+export function docked(c,s){
+ const [u,v]=s.uv(c.x,c.z)
+ return Math.abs(c.elev-.073)<.48&&Math.cos(c.h-s.h)>.978&&Math.abs(u)<1.5&&Math.abs(v)<.9
+}

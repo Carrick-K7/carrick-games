@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs';import{gunzipSync} from 'node:zlib'
 import {indexData,busTrip,marks,inBlock,nearRoad,point,dry,inside,track,worldStop,distTo} from './dist/sg-net.js'
 const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'));db.links=raw('links')
+const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'));db.links=raw('links')
 const line=(no,d=0)=>db.lines.find(l=>l[0]==no&&l[1]===d),trip=(no,d=0)=>busTrip(line(no,d)),p=(...x)=>console.log(...x),rd=a=>Number(a.toFixed(1)),r=a=>a.map(rd)
 import {createCanvas} from '@napi-rs/canvas';global.document={getElementById(){},createElement:()=>createCanvas(1,1)};const {busPose,aligned,busTick}=await import('./dist/sg-service.js');
 import assert from 'node:assert/strict'
-import {kerb,atKerb,apronGap,stopObstacle}from './dist/sg-kerbs.js'
+import {kerb,atKerb,apronGap,stopObstacle,diversionWalks}from './dist/sg-kerbs.js'
 import {tiles} from './dist/sg-net.js'
 const specs=[
  ['51011','5 54 56 57 129 130 139 141 143 145 166 167 851 980',['50051','50169'],['51021','52071'],'Thomson Road'],
@@ -27,10 +27,12 @@ for(const [id,numbers,pred,succ,street] of specs){
  assert.deepEqual(tilePins[0].slice(0,2),[k.wait.x,k.wait.z])
  assert.equal(atKerb({...k.wait,y:1.67}),k);assert(!atKerb({...k.wait,y:5.4}))
  corridor(k.wait,k.front);corridor(k.exit,k.wait)
- if(id==='07551'){
-  corridor(k.exit,k);corridor(k,{x:3835.34,z:5321.27})
-  assert(stopObstacle(3834,5321.25))
+ const path=diversionWalks.find(w=>w.id===id).path.map(([x,z])=>({x,z}))
+ assert.deepEqual(path[0],{x:k.exit.x,z:k.exit.z})
+ for(let j=1;j<path.length;j++){
+  corridor(path[j-1],path[j]);corridor(path[j],path[j-1])
  }
+ if(id==='07551')assert(stopObstacle(3834,5321.25))
  for(const line of db.lines.filter(l=>l[3].includes(id))){
   const t=busTrip(line),i=line[3].indexOf(id),s=t.list[i],prior=t.list[i-1],next=t.list[i+1]
   assert.equal(s.id,id);assert.equal(s.platform,k.wait);assert.equal(distTo(s,official),0)

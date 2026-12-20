@@ -152,7 +152,9 @@ export function boonHall(){
   plane(48,.076,-38,.13,75,yellow)
   plane(-6.24,.102,12.1,134.48,20.6,WHITE,tiles,67,10)
   plane(-79.24,.102,12.84,11.52,19.12,WHITE,tiles,6,10)
-  roof(-12,12.08,146,20)
+  // Match the canopy setback to the dogleg at the west end of the hall.
+  roof(-79.24,12.84,11.52,19.12)
+  roof(-6.24,12.08,134.48,20)
   route(-15,13.1,132,.36)
   side(-74.28,22,21.4);side(-41,22,31.6);side(-9.75,22,17.9);side(24.66,22,37.67);side(59.95,22,20.1)
   side(-85,12.76,18.5,PI/2);side(61,-68.4,19.2,PI/2)
@@ -276,8 +278,9 @@ function eastConcourse(){
    for(let a of [.516,.913])pole(end,a,v+.6,.086,.164,yellow,8,1)
   }
  }
- // B16, B17 and A1 closed. No boarding trigger beyond the hoarding.
- for(const [x,z]of [[62.67,-52.33],[48.43,-69]]){
+ // Set the A1 hoarding behind the widening at the entry. Otherwise
+ // the road cut removes its front face and exposes a mirrored sign.
+ for(const [x,z]of [[62.67,-52.33],[48.89,-69]]){
   box(x,1.95,z,.19,3.89,12.54,0xd0dbda)
   for(let i=-6;i<=6;i++)box(x,1.97,z+i,.24,3.91,.04,0xa2b3b4)
   for(let y of [.83,1.22])box(x,y,z,.25,.17,12.39,0xef773b)

@@ -1,6 +1,7 @@
 {
- "snapshot": "2026-12-19",
- "build": "2.5.0",
+ "snapshot": "2026-12-20",
+ "build": "2.7.0",
+ "replayBuild": "2.7.0",
  "sources": {
   "baseline": {
    "date": "2026-12-19",
@@ -13,6 +14,108 @@
    "grade": "推算",
    "item": "道路中心线和建筑轮廓源自 OSM。转向、净高、车道及可进入性须逐段复查。",
    "url": "https://download.geofabrik.de/asia/malaysia-singapore-brunei.html"
+  },
+  "subzones": {
+   "date": "2019",
+   "grade": "已核",
+   "item": "URA Master Plan 2019 Subzone Boundary (No Sea)。分区边界用于拆分道路长度与点位归属。",
+   "url": "https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view"
+  },
+  "coverage": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "直段逐方向走查、估高来源、入口和标志计数。将无分区数据与无样本的项目分列。",
+   "url": "dist/validation/areas.json"
+  },
+  "hdb": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "HDB Property Information 的楼号、街名、最高层数。换算到米的数值仍属推算。",
+   "url": "https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view"
+  },
+  "nodes": {
+   "date": "2026-12-16",
+   "grade": "已核",
+   "item": "逐点比对同版 OSM 的有向道路节点编号。分隔带两侧及立交各层独立计数，允许的转向另行判断。",
+   "url": "dist/validation/junctions.json.gz"
+  },
+  "decks": {
+   "date": "2026-12-20",
+   "grade": "推算",
+   "item": "桥梁与车行道交叉、标高、相连坡度计算记录。高度未在现场测量。",
+   "url": "dist/validation/decks.json.gz"
+  },
+  "deckProbes": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "桥上桥下按道路方向试驾，检查车身、后视镜、桥墩、护栏与梁底净空。车库低梁另测镜头和巴士。",
+   "url": "dist/validation/deck-probes.json"
+  },
+  "tunnelProfiles": {
+   "date": "2026-12-20",
+   "grade": "推算",
+   "item": "1,141 条 OSM 隧道路段、接坡与路面高度约束。净空、覆土和标高均为模型参数。",
+   "url": "dist/validation/tunnels.json.gz"
+  },
+  "tunnelProbes": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "650 处地下交叉的上下层试驾。含 122 处低净空和 2 处共面汇流。",
+   "url": "dist/validation/tunnel-probes.json"
+  },
+  "tunnelViews": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "用实际随车视角检查隧道衬墙、顶板、设备和洞口地表，含临时车内视角。",
+   "url": "dist/validation/tunnel-views.json"
+  },
+  "tunnelSigns": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "12 个地下预告机位和 KPE 9A 地面预告机位。机位同名 JPG 位于相同目录。地点和距离按路网推算。",
+   "url": "dist/validation/tunnel-signs/cameras.json"
+  },
+  "gradeStops": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "樟宜、万礼、山景和坎贝拉共 10 处地面或地下站台，检验进出站净空、车门、候车区和楼层。",
+   "url": "dist/validation/grade-stops.json"
+  },
+  "tunnelEquipment": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "新加坡陆交局道路隧道设施概述。不能据此确定单处灯具、风机和车道指示器的位置。",
+   "url": "https://www.lta.gov.sg/content/ltagov/en/getting_around/driving_in_singapore/road_tunnel_operations_safety.html"
+  },
+  "hillview": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "市区重建局说明 Hillview Connect 穿过铁路走廊下方，顶部有绿地和步道。",
+   "url": "https://www.ura.gov.sg/land-planning/master-plan/master-plan-2025/regional-plans/west/more-convenient-and-connected-homes/"
+  },
+  "harbourFoot": {
+   "date": "2026-12-16",
+   "grade": "推算",
+   "item": "OSM 港湾有盖天桥的节点、上下层关系及楼梯。梁高、墩位、台阶高度为模拟值。",
+   "url": "https://www.openstreetmap.org/way/46671394"
+  },
+  "walkSurvey": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "天桥、道路交叉与楼梯取舍记录。",
+   "url": "dist/validation/footbridges.json.gz"
+  },
+  "heightSurvey": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "原始估高轮廓的道路可见度及复测机位。分部与楼层来源另列。",
+   "url": "dist/validation/visibility.json.gz"
+  },
+  "ngee": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "Starhill Global REIT 的义安城裙楼与办公双塔资料，其他楼体的参考来源见 DATA.md。",
+   "url": "https://www.starhillglobalreit.com/ngee-ann-city.html"
   },
   "wayfinding": {
    "date": "2026-11",
@@ -51,10 +154,34 @@
    "url": "https://sgwiki.com/wiki/Bus_Deployments_by_Service"
   },
   "game": {
-   "date": "2026-12-19",
+   "date": "2026-12-20",
    "grade": "模拟",
    "item": "游戏运行记录与程序化重建画面，用于版本间复测。",
    "url": "dist/validation/record.json"
+  },
+  "mrtExits": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "LTA Train Station Exit Point，EW28 先驱站出口 A 与 B。B 口楼梯落地位置按游戏内支路净空南移 3.75 米。",
+   "url": "https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view"
+  },
+  "ew28": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "EW28 先驱站两侧站台、出入口及到南大的公交换乘方向。",
+   "url": "https://landtransportguru.net/pioneer-station/"
+  },
+  "pioneerKerbs": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "六个站台的来源偏差、楼号、门区、两侧出口与 22521 下游六条线路的选道测试。",
+   "url": "dist/validation/pioneer.json"
+  },
+  "pioneerFilm": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "游戏驾驶位 20 帧/秒连续录像，记录开门、街名、靠站侧与转向车道。样帧在 journey 目录，用 key 查找同名 JPG。",
+   "url": "dist/validation/pioneer-film.json"
   },
   "nsc": {
    "date": "2026-12-19",
@@ -135,10 +262,214 @@
    "url": "https://www.dca-architects.com/projects/others/ntu-the-arc"
   },
   "journeyTime": {
-   "date": "2026-12-19",
+   "date": "2026-12-20",
    "grade": "已核",
-   "item": "179 环线全程公开参考范围为 35–48 分钟。未取得同班次的实车计时。",
+   "item": "179 环线全程公开参考范围为 35–48 分钟。",
    "url": "https://landtransportguru.net/bus179/"
+  },
+  "route179Dec20": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "SimplyGo eGuide 的 179 环线仍为 24 次停靠，累计里程为 9.7 公里。上次记录为 9.6 公里，保留两个数据日。",
+   "url": "https://svc.simplygo.com.sg/eservice/eguide/service_route.php?service=179"
+  },
+  "coach179": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "双层车 4 圈控制输入、站序、路侧几何及动态车流检查。模拟日期为 12 月 18 日周五，按新加坡时间 12:00 和 22:00 开始。",
+   "url": "dist/validation/coach-179.json"
+  },
+  "campus": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "校内 11 站的停车位置、8 条步行线、站点迁移和艺术学院附近的双层巴士会车。",
+   "url": "dist/validation/campus.json"
+  },
+  "campusMap": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "南大图书馆的校园平面图，核对教学区和宿舍区相对位置。",
+   "url": "https://www.ntu.edu.sg/media/docs/default-source/ntu-library/lib-map.pdf"
+  },
+  "halls": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "南洋理工大学宿舍分布及设施资料。",
+   "url": "https://www.ntu.edu.sg/life-at-ntu/accommodation/hall-facilities"
+  },
+  "relief": {
+   "date": "2026-12-20",
+   "grade": "推算",
+   "item": "新加坡土地管理局 National Map Line 等高线与 179、199 路的 24 处交点及路面高程模型。",
+   "url": "dist/validation/relief.json"
+  },
+  "gradeContact": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "沿坡道核对重力、俯仰和 143,820 个轮胎接地点。",
+   "url": "dist/validation/grade-contact.json"
+  },
+  "canopies": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "从 OSM 中分出的小型雨棚，按轮廓检查支柱、遮雨顶棚和通行空间。",
+   "url": "dist/validation/canopies.json"
+  },
+  "gali75": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "SimplyGo 75 路运营说明。Gali Batu 不办理上下客。",
+   "url": "https://travelguide.simplygo.com.sg/Bus/Info/75/Return"
+  },
+  "gali184": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "SimplyGo 184 路站序、载客限制与首末站。",
+   "url": "https://travelguide.simplygo.com.sg/Bus/Info/184"
+  },
+  "galiTerminal": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "Gali Batu 总站用途和 Woodlands Road 两侧的实际首末载客站。",
+   "url": "https://landtransportguru.net/gali-batu-bus-terminal/"
+  },
+  "gali": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "从 Gali Batu 驶往首个上客站，复查回程末站、旧档和街道净空。",
+   "url": "dist/validation/gali.json"
+  },
+  "pieQueue": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "先驱北路出入口与南大段的 23 组帧间隔、发车时刻、停车和车辆连续性复测。",
+   "url": "dist/validation/pie-queue.json"
+  },
+  "nscMap": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "LTA 改道图，汤申路北行和惠特利路路口。",
+   "url": "https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/Road_Closures/Temporary/NSC/2025.09.29-%20Traffic%20diversion%20along%20Thomson%20Rd%20and%20Whitley%20Rd.pdf"
+  },
+  "thomsonPole": {
+   "date": "2026-12-20",
+   "grade": "推算",
+   "item": "OSM 410478705，第 13 版。临时站沿改道后北段定位，设施造型为模拟。",
+   "url": "https://www.openstreetmap.org/node/410478705/history/13"
+  },
+  "rochorPole": {
+   "date": "2026-12-20",
+   "grade": "推算",
+   "item": "OSM 1363277812，第 19 版。2025 年 11 月 5 日标为临时位置。",
+   "url": "https://www.openstreetmap.org/node/1363277812/history/19"
+  },
+  "diversions": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "51011 和 07551 两站，按线路记录接入方向、停车位置、门区净空及步道。",
+   "url": "dist/validation/diversions.json"
+  },
+  "airpass": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "Land Transport Guru 19 路访客限制与门岗站号。",
+   "url": "https://landtransportguru.net/bus19/"
+  },
+  "airpoles": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "LTA Bus Stop 图层，Airline Road B05、B06，记录 166692、166693。",
+   "url": "https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view"
+  },
+  "cargo": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "货运区车道、开门侧、模拟司机与访客权限、旧行程及车身碰撞复测。",
+   "url": "dist/validation/cargo.json"
+  },
+  "wdlTemp": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "兀兰临时总站 A1、A2 与 B1 至 B3，线路及停用车位。",
+   "url": "https://landtransportguru.net/woodlands-temporary-bus-interchange/"
+  },
+  "woodTemp": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "地面站停靠、出入口、旧存档和兀兰地铁站 2 号口步行线。",
+   "url": "dist/validation/wood-temp.json"
+  },
+  "kentSource": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "Kent Ridge Terminal 的共用上落点、进出口与中部停车区。",
+   "url": "https://landtransportguru.net/kent-ridge-bus-terminal/"
+  },
+  "kent": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "95 路终点交接、200 路折返、步道及休息区。",
+   "url": "dist/validation/kent.json"
+  },
+  "stmGuide": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "圣迈克尔总站车位分配与东侧 129 路",
+   "url": "https://landtransportguru.net/saint-michaels-bus-terminal/"
+  },
+  "michael": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "黄埔路专用道、六个车位与回场转弯",
+   "url": "dist/validation/michaels.json"
+  },
+  "bishanGuide": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "碧山巴士转换站 · 车位与线路",
+   "url": "https://landtransportguru.net/bishan-bus-interchange/"
+  },
+  "bishan": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "碧山巴士转换站 · 站台、步行与进出站",
+   "url": "dist/validation/bishan.json"
+  },
+  "endurance": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "离线 92 分钟、两地停放与恢复、179 环线、内存采样",
+   "url": "dist/validation/endurance.json"
+  },
+  "jurong-eastGuide": {
+   "date": "2026-12-20",
+   "grade": "已核",
+   "item": "裕廊东临时巴士转换站 · 车位与线路",
+   "url": "https://landtransportguru.net/jurong-east-interim-bus-interchange/"
+  },
+  "jurong-east": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "裕廊东临时巴士转换站 · 站台、步行与进出站",
+   "url": "dist/validation/jurong-east.json"
+  },
+  "startup": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "本地回环 HTTP 预览，构建资源按版本缓存。Chromium 147，1080×690，CPU 兼容模式。启动到首个可用的 M 地图，含输入和菜单响应。",
+   "url": "dist/validation/startup.json"
+  },
+  "recovery": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "两城浏览器故障注入。断网、资源和模块加载失败、数据损坏、WebGL 缓冲区申请失败和上下文丢失。",
+   "url": "tests/recovery.spec.ts"
+  },
+  "cities": {
+   "date": "2026-12-20",
+   "grade": "模拟",
+   "item": "Chromium 选图与两地设置实测。触控输入使用浏览器模拟，设备性能另验。",
+   "url": "tests/cities.spec.ts"
   }
  },
  "items": {
@@ -156,7 +487,7 @@
   ],
   "003": [
    "通过",
-   "179 和 199 共 511 个机位，日夜各拍一次，合计 1,022 帧。保存 83 处转弯前、中、后，直路每 100 米和全部站台的位置、方向、高度、光照与时刻。",
+   "179 和 199 共 526 个机位，日夜各拍一次，合计 1,052 帧。保存 88 处转弯前、中、后，直路每 100 米和全部站台的位置、方向、高度、光照与时刻。",
    "node check-boon.mjs dist/validation && RECORD=dist/validation/record.json WEBP=1 WIDTH=512 node render-sg.mjs dist/validation/frames",
    "game"
   ],
@@ -204,23 +535,35 @@
    "walls"
   ],
   "009": [
-   "已修待验",
-   "按车道方向校正 22501、22511、22521 及返程三站。补充先驱站 A、B 出口标识。仍需现实驾驶录像核对车道和街景。",
-   "回放 179 第 2 至第 4 站。",
-   "route179",
-   "network"
+   "通过",
+   "179 路沿裕廊西 63 街依次靠左停 662A、658C 和先驱站 A 口。驾驶录像从 692 米处开始，三个开门点为 9.10、75.20、141.35 秒。驶离 A 口走第二车道，右转先驱北路。去返程六站 29 次停靠、两侧出口步行及六条线路的分流方向均已复测。站棚和牌面为游戏重建，22501 站棚与 OSM 候车点相差 16.21 米，B 口为避开支路南移 3.75 米。",
+   "node check-pioneer.mjs",
+   "route179Dec20",
+   "network",
+   "hdb",
+   "ew28",
+   "mrtExits",
+   "pioneerKerbs",
+   "pioneerFilm"
   ],
   "010": [
-   "已复现",
-   "复核入校和返程环岛的弯道。179 路半径调整后已测试车身对地面建筑的净空，宿舍入口、高差和路缘仍需实景复查。",
-   "回放 179 第 7 至第 10 站。",
-   "game"
+   "通过",
+   "从 949 座经 Hall 1、Opp Hall 6 到 Hall 2。按单行进站道修正弯道和港湾，沿等高线估算路面高程。补建八栋宿舍、步道和门廊。11 处站区共 29 次停靠，10,289 个车身位置和 27,150 个步行位置未与实体相交。路缘退距和入口细节为估算。",
+   "node check-campus.mjs && node check-relief.mjs && node check-canopies.mjs",
+   "campus",
+   "campusMap",
+   "halls",
+   "relief",
+   "gradeContact",
+   "canopies"
   ],
   "011": [
-   "已复现",
-   "李伟南图书馆站已接入新站棚和 The Arc 连廊。ADM、图书馆和 CEE 三处仍需逐站核对临街面，完成遮名辨识。",
-   "回放 179 第 11 至第 13 站。",
-   "game"
+   "通过",
+   "按 179 路顺序核对 ADM、李伟南图书馆、CEE。隐藏路牌、站名和楼名后，对照白天驾驶位和夜间步行的六张图，依次可见弧形玻璃和草坡、拱廊和橙色栏杆、蓝灰色外廊和有盖台阶。三段步行单程约 152、96、52 米。立面细节、照明和入口坡度按游戏环境估算。",
+   "node check-campus.mjs && node qa/campus-views.mjs ../../.ci/reality/campus-review",
+   "campus",
+   "campusMap",
+   "network"
   ],
   "012": [
    "通过",
@@ -231,39 +574,112 @@
    "network"
   ],
   "013": [
-   "已修待验",
-   "先驱站返程走 B 口并驶入文礼下客区。校园返程的景观和进场路权待现场证据。",
-   "回放 179 第 15 至第 24 站。",
-   "route179"
+   "通过",
+   "返程依次在 Maple 旁的 SPMS、Gaia、Hall 4 及先驱站 B 口左侧开门，再从 Jurong West Central 3 右转进入文礼下客道。SPMS 候车点距站表 99.33 米，保留原始坐标，另按雨棚和进站车道定位。回程用独立轨迹，复测日夜搭乘与手动进站。",
+   "node check-campus.mjs && node check-pioneer.mjs && node check-179.mjs",
+   "route179Dec20",
+   "campus",
+   "campusMap",
+   "pioneerKerbs",
+   "boarding",
+   "coach179"
   ],
   "014": [
-   "已修待验",
-   "179 环线 9,587.6 米。四轮均按序开门 24 次，车身与地面建筑、站厅未相交。8 处调整后，手动模式输入的最大中心偏离从 10.4 米降至 1.3 米。未检查全部路缘、杆件与动态车辆，也缺同班次实车计时，暂不计通过。",
-   "node check-loop.mjs",
-   "route179",
+   "通过",
+   "179 全程 9,598.7 米。昼夜搭乘均为 41 分 34.6 秒，落在公开的 35–48 分钟范围内。手动模式用程序输入油门、制动、转向和车门，白天 29 分 29.4 秒，夜间 30 分 41.4 秒，均短于参考范围。每圈 24 次停靠。按物理步检查动态车辆和跳位，另用 213,272 个姿态检查 142 个分块的车身、镜臂与轮胎净空，未检出冲突。补测八圈覆盖四个模拟日期。12 圈共 288 次停靠，所测车辆未发生跳位、近处消失或车身重叠。 另用 23 组变帧率输入复跑先驱北路与南大，最长连续闭门停车 21.78 秒。",
+   "node check-179.mjs && node check-179.mjs --extended && node check-loop.mjs && node qa/pie-queue.mjs",
+   "route179Dec20",
    "journeyTime",
-   "game"
+   "coach179",
+   "pieQueue"
+  ],
+  "016": [
+   "通过",
+   "按 2026 年 3 月车位表核对全部 37 次停靠。15 次到站原落在距站表 46.46 米的支路。51 路从 B1 上客，反向在 A1 下客。独立下客区经两段楼梯和天桥步行到上客厅，双向各 79.99 米。32 趟进出站、74 次恢复、12,411 组邻车间距检查通过，模拟最小余量 0.272 米。",
+   "node check-jurong-east.mjs",
+   "jurong-eastGuide",
+   "jurong-east"
   ],
   "017": [
-   "已修待验",
-   "保留原坐标和原始偏差 47.7 m。模拟停车点移到弯道前 16.8 m，距原坐标 55.6 m。地图和候车区跟随左门。14 条线路、2 种来向和 2 种去向共 42 次进站测试通过。浏览器实测检索站号、前往、按 F 显示 14 条线路。施工改道后的站棚与车道仍需现场定位。",
-   "node check-kerbs.mjs",
+   "通过",
+   "51011 的街边站牌于 2025 年 10 月 26 日改道当天更新。沿汤申路绕行后靠左停在临时站，候车区距 OSM 站牌 2.52 米，距原站表 78.23 米。原车道偏移 47.68 米。14 条线路、四种上下游组合和约 25 米的接驳步道已复测。站棚与隔离设施按路侧估算。",
+   "node check-kerbs.mjs && node check-diversions.mjs && node check-resume.mjs",
    "nsc",
+   "nscMap",
+   "thomsonPole",
    "t5",
-   "network"
+   "diversions"
+  ],
+  "018": [
+   "通过",
+   "肯特岗总站原有 8 次停靠落在金文泰路，距站表 44.41 米。14 次停靠现共用站内一处雨棚，距站表 7.63 米。95 路回程与下一班起点同位置同方向，200 路中途折返。18 趟进出站、步行通道及 28 次旧行程恢复复测通过。",
+   "node check-kent.mjs",
+   "kentSource",
+   "kent"
+  ],
+  "019": [
+   "通过",
+   "8 次发车原落在距站表 58.03 米的黄埔路。六个车位均可倒车经专用道驶出，下一站 52451 在 319 至 416 米外。15 次停靠、26 趟日间手动和夜间自动进出站、1,630 处步行采样与 30 次存档恢复均通过。测试覆盖 129 路后排车位及 21 路回程绕行。",
+   "node check-michaels.mjs",
+   "stmGuide",
+   "michael"
+  ],
+  "020": [
+   "通过",
+   "7 次发车原在碧山 13 街，距站表 57.59 米。四组上客位和两组下客位覆盖全部 23 次停靠。D 出口到站厅的连廊长 27.42 米，步行可达全部车位。22 趟试驾、2,589 个步行采样点和 46 次旧存档恢复通过。",
+   "node check-bishan.mjs",
+   "bishanGuide",
+   "bishan"
   ],
   "021": [
-   "已修待验",
-   "7 条线路、两种来向共 21 次进站测试通过，原坐标相差 43.6 m。在模拟步行走廊逐点采样至大厦外门，浏览器按 F 搭上 57 路第 30 站，界面显示车门已开。入口造型、步行铺装及站棚位置按照片和游戏路面估算，仍须从街道两端与路口实拍比对。",
-   "node check-kerbs.mjs",
+   "通过",
+   "福禄寿大厦站按梧槽路的单行方向和临时站牌定位。候车区距 OSM 站牌 3.77 米，距原站表 82.88 米。保留原车道偏移 43.61 米。7 条线路、两个来向均靠左停车，反向和相邻车道不能开门计站。沿站后步道往返大厦正门，单程约 69 米。铺装和外门按模型估算。",
+   "node check-kerbs.mjs && node check-diversions.mjs",
    "fu",
    "complex",
-   "network"
+   "rochorPole",
+   "diversions"
+  ],
+  "022": [
+   "通过",
+   "9、9B、19、89、89A、89e 共 6 次靠站，车身中心距站表坐标由 125.96 米降至 1.62 米。双向站台沿两条独立单行道布置，候车位置距 LTA 站牌分别为 2.66 米和 2.47 米。普通来访者在 95131 下车，区内站点只供模拟巴士司机使用。14 次行驶、20 次旧存档恢复和 88,191 个位置检查通过。",
+   "node check-cargo.mjs",
+   "airpass",
+   "airpoles",
+   "cargo"
+  ],
+  "028": [
+   "通过",
+   "44989 为非载客点，75 和 184 路均保留 61.47 米的站表偏移。驾驶从总站向外空驶约 1,863 米，搭乘从 44069 Blk 634 CP 开始。两线末个载客站为 43991。六次驾驶或搭乘、16 次旧行程恢复和 22,634 个车身与行人位置通过检查。",
+   "node check-gali.mjs",
+   "gali75",
+   "gali184",
+   "galiTerminal",
+   "gali"
+  ],
+  "029": [
+   "通过",
+   "925A 等地面服务分 B1 至 B3 上客，A1 与 A2 下客。950 回程修正至地面下客区，车身中心距站表参考点由 89.69 米降至 17.68 米。经有盖通道至兀兰地铁站 2 号口，复核 16 次停靠、14 次行驶及 32 次旧存档。地下站 42 次匹配仍在负 7.2 米站厅，地面站无混层。",
+   "node check-wood-temp.mjs && node check-woodlands.mjs",
+   "wdlTemp",
+   "woodTemp"
   ],
   "030": [
    "已复现",
-   "原 129 次逐项保留偏移记录。文礼 20 次已改道，另 15 站 109 次仍需逐站核对。兀兰 42 个分台匹配均通过回归。",
-   "node audit-island.mjs && node check-woodlands.mjs",
+   "原 129 次逐项保留偏移。文礼、两座临时站、Airline Hse、肯特岗与兀兰临时总站共 56 次已修，Gali Batu 两次为非载客点。其余 9 站 71 次待核。兀兰地下站 42 次分台匹配通过回归。",
+   "node audit-island.mjs && node check-woodlands.mjs && node check-gali.mjs && node check-diversions.mjs && node check-cargo.mjs && node check-wood-temp.mjs && node check-kent.mjs",
+   "network",
+   "gali",
+   "diversions",
+   "cargo",
+   "woodTemp",
+   "kent"
+  ],
+  "032": [
+   "通过",
+   "原始 143,584 条道路逐点对照 369,049 个 OSM 节点。65,213 处机动车道连接逐条核对了进口、出口和中间顶点，补齐 64 个仅在道路中段相接的节点。8 组取整后重合的点按原始编号分别处理，支路和分流岛未合并。桥下、隧道或隔离带两侧没有共用节点时，不建立转向连接。此项只核对拓扑，通行权及车道限制另验。",
+   "node check-junctions.mjs",
+   "nodes",
    "network"
   ],
   "033": [
@@ -283,6 +699,39 @@
    "方向检查发现 297 个单侧无入边或无出边的候选点。待按高程、转向和真实出入口复核。",
    "node audit-island.mjs",
    "network"
+  ],
+  "040": [
+   "通过",
+   "已复跑 1,383 处标注桥梁的机动车交叉，两层共 112,916 个姿态。与 1,147,743 个道路三角面核对，车身、后视镜、护栏、桥墩与梁底均未检出碰撞。常规桥下按 4.5 米、5 处低梁按 2.2 米检查，低梁另测巴士阻挡与相机。2,162 段天桥、4,033 处交叠路幅及 770 段楼梯通过几何与步行复测。标高和限高是游戏估值。隧道另验。",
+   "node check-decks.mjs && node check-spans.mjs && node check-pavement.mjs",
+   "deckProbes",
+   "harbourFoot",
+   "decks",
+   "walkSurvey",
+   "coverage"
+  ],
+  "041": [
+   "通过",
+   "1,141 条隧道路段与接坡共 2,171 条标高曲线。650 处交叉分层试驾 71,683 个车身姿态，含 2 处共面汇流。161,385 个相机位置与洞口、顶板、通风设备和衬墙复测未检出碰撞，其中 1,954 个狭窄视角临时切至车内。复看 12 处地下出口预告和 KPE 9A 坡外预告，10 处站台共 77 次停靠。标高、风机和设施位置为模拟值，实景路牌列入另项。",
+   "node check-tunnels.mjs && node check-tunnel-views.mjs && node check-grade-stops.mjs && node check-sg-driving.mjs && node check-sg.mjs",
+   "tunnelProfiles",
+   "tunnelProbes",
+   "tunnelViews",
+   "tunnelSigns",
+   "gradeStops",
+   "hillview",
+   "tunnelEquipment",
+   "network"
+  ],
+  "058": [
+   "通过",
+   "原始 86,194 个估高轮廓全部按道路可见度排序。修正大型商场裙楼与塔楼、37 栋组屋及港湾地下站，750 个估高轮廓取得完整分部数据。地面 124,292 栋中独立实测确认 0 栋，标注高度 2,903 栋，层数换算 35,941 栋，混合来源 42 栋，仍估高 85,406 栋，含 84 栋只补局部。分部覆盖、组屋楼层、原始编号及采样机位均可追溯。",
+   "node check-heights.mjs && node check-coverage.mjs",
+   "heightSurvey",
+   "network",
+   "hdb",
+   "ngee",
+   "coverage"
   ],
   "081": [
    "已修待验",
@@ -348,10 +797,10 @@
    "game"
   ],
   "118": [
-   "已修待验",
-   "浏览器实测首页鼠标和方向键选择、回车进入、M 菜单与设置返回。尚未用真实触屏复测。",
-   "在首页选图，游戏内按 M 切换。",
-   "game"
+   "通过",
+   "两城首页用鼠标点击、方向键和回车、Chromium 模拟触摸选择并进入。两张地图均从 M 菜单和设置切回，返回后保留选择，标题均为 Carrick Reality。未在实体触屏设备上测试。",
+   "npm run test:e2e -- reality",
+   "cities"
   ],
   "119": [
    "通过",
@@ -367,27 +816,42 @@
    "game",
    "baseline"
   ],
+  "122": [
+   "通过",
+   "两城分页切换车库、键位和时钟。浏览器为纽约时区时，两城在 UTC 02:13 均显示当地 10:13，切换至清晨 06:00 后可同步。选 647 路 07:35 搭乘后点时钟恢复 10:13，当前巴士保持不变。新加坡车库另测三款车的预览、转向设置和窄屏布局。",
+   "npm run test:e2e -- reality",
+   "cities"
+  ],
+  "123": [
+   "通过",
+   "两城冷启动、缓存启动各 5 次，M 地图均能操作。新加坡中位 3.782 与 3.662 秒，坂田 7.070 与 7.029 秒，缓存启动未重新传输受测程序或地图数据。8 个恢复用例通过。断网时保留行程，恢复连接后可重新加载。显存分配失败可切兼容模式，设备断开时先关地图并停止输入。限本地预览和模拟故障。",
+   "从根目录构建后运行 node tests/with-browser-lock.mjs node games/reality/qa/startup.mjs，再执行 npm run test:e2e -- reality",
+   "startup",
+   "recovery"
+  ],
   "125": [
-   "已复现",
-   "单文件版通过预览载入 B4，搭上 199 驶向第 2 站，切换坂田后恢复 CLD-03。尚未做 90 分钟、10 次切换、设备禁网实测。",
-   "node offline.mjs /tmp/Carrick-Reality.html",
-   "game"
+   "通过",
+   "2.7.0 校园离线包在 Chromium 147 中关闭 WebGL 并断网运行 5,547.2 秒。179 路全程 24 站，切换城市 11 次，10 次重进均恢复停放车辆。每城回收后测 6 次，脚本堆加缓冲区为新加坡 351.9 至 353.1 MiB、坂田 186.2 至 186.5 MiB。无页面错误或外部请求。记录列出受测包摘要。",
+   "node ../../tests/with-browser-lock.mjs node qa/endurance.mjs ../../.ci/Carrick-Reality.html ../../.ci/endurance.json",
+   "endurance"
   ],
   "181": [
-   "已复现",
-   "底图含 55 个规划区与 332 个分区。只有分区参考点，未将附近道路强行归区。",
-   "node audit-island.mjs",
+   "通过",
+   "55 个规划区、332 个分区、边界外单列。当前路网归为开放车行的 4,613.719 公里按分区边界切分，三款车分别走查 271,833 个有向直段。7 个分区无开放车行路记录，另有 5.166 公里位于无海域边界外。31,539 个入口候选中 26,242 个通行方式待查。2,522 个端点未签收。178 块已建出口牌尚无逐块实景验收。仅通过覆盖对账，各区现场复核、转向及权限独立验收。",
+   "node check-areas.mjs && node check-coverage.mjs && node check-pavement.mjs",
+   "subzones",
+   "coverage",
    "network"
   ],
   "183": [
-   "资料不足",
-   "需未参与制作的玩家按原条件进行无导航选道测试。",
+   "待核",
+   "按规划区复测两段不同来向的无导航选道，记录歧义和错误指示。",
    "",
    "game"
   ],
   "184": [
-   "资料不足",
-   "需熟悉当地的体验者进行遮名街景盲测。",
+   "待核",
+   "分区取白天、夜间、雨天画面，隐藏地名与界面后对照相似街段。",
    "",
    "game"
   ],

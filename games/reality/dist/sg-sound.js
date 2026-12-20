@@ -1,0 +1,145 @@
+// Local, procedural mix. Frequencies are engine orders and road-speed cues,
+// not recorded samples. Emit higher harmonics even at idle for small speakers.
+const clamp=x=>Math.min(1,Math.max(0,x))
+const electric=new Set(['LCK6126EVG','BC12A04'])
+export function driveSound(c){
+ const speed=Math.abs(c.v),bus=c.spec==='bus',ev=bus&&electric.has(c.model)
+ const sport=c.spec==='carrera',hybrid=c.spec==='jazz'||c.spec==='taxi'
+ const load=c.brake||c.open?0:clamp(c.throttle||0),roll=clamp(speed/28)
+ const thresholds=bus?[4,8,12,16]:sport?[15,26,38,52,67]:[8,14,22,32,43,56]
+ const gear=thresholds.filter(x=>speed>x).length
+ const rpm=bus?650+speed*[291,157,109,85,69][gear]+load*182:
+  hybrid?1050+3050*load+speed*26:(sport?875:760)+speed*[373,203,145,112,86,71,62][gear]+load*636
+ return {speed,load,bus,sport,roll,gear,rpm,
+  combustion:ev?0:hybrid?clamp((speed-3)/5+load*.31):1,
+  motor:ev?1:hybrid?.71:0}
+}
+export function createVehicleMix(ctx){
+ const output=ctx.createGain(),limit=ctx.createDynamicsCompressor()
+ output.gain.value=0;limit.threshold.value=-11;limit.ratio.value=7;limit.attack.value=.004
+ limit.connect(output);output.connect(ctx.destination)
+ const set=(param,value,decay=.052)=>param.setTargetAtTime(value,ctx.currentTime,decay)
+ const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+ const data=noise.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ function voice(harmonics,filter='lowpass'){
+  const g=ctx.createGain()
+  g.gain.value=0;g.connect(limit)
+  let src,freq
+  if(Array.isArray(harmonics)){
+   src=ctx.createOscillator()
+   src.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonics.length+1),Float32Array.from([0,...harmonics])))
+   src.connect(g);freq=src.frequency;src.start()
+  }else{
+   src=ctx.createBufferSource();src.buffer=noise;src.loop=true
+   const f=ctx.createBiquadFilter();f.type=filter;f.Q.value=.62
+   src.connect(f);f.connect(g);freq=f.frequency;src.start(0,Math.random()*2)
+  }
+  return (gain,pitch)=>{set(g.gain,gain);set(freq,pitch,.079)}
+ }
+ const engine=voice([1,.83,.69,.44,.38,.31,.19,.15,.1,.07,.05])
+ const resonance=voice([1,.52,.24,.15,.11]),inverter=voice([1,.22,.09,.035])
+ const tyres=voice(null),air=voice(null,'bandpass'),cooling=voice(null),rub=voice(null,'bandpass')
+ const events=new Set()
+ function pulse(delay,duration,hz,amp,end=hz){
+  const t=ctx.currentTime+delay,g=ctx.createGain()
+  const src=hz?ctx.createOscillator():ctx.createBufferSource()
+  if(hz){
+   src.type='triangle';src.frequency.setValueAtTime(hz,t)
+   src.frequency.exponentialRampToValueAtTime(end,t+duration)
+  }else src.buffer=noise
+  g.gain.setValueAtTime(.00001,t)
+  g.gain.exponentialRampToValueAtTime(amp,t+.018)
+  if(hz&&hz===end)g.gain.setValueAtTime(amp,t+duration*.72)
+  g.gain.exponentialRampToValueAtTime(.00001,t+duration)
+  src.connect(g);g.connect(limit);events.add(src)
+  src.onended=()=>{events.delete(src);src.disconnect();g.disconnect()}
+  src.start(t);src.stop(t+duration+.01)
+ }
+ function doors(open){
+  if(!open){pulse(0,.17,986,.075);pulse(.245,.17,986,.071)}
+  pulse(0,.74,0,.24);pulse(.02,.22,189,.16,72)
+  pulse(.591,.199,124,.243,48);pulse(.637,.095,0,.091)
+ }
+ let lastCar,opened,braked,reverseAt=0,level=0
+ function update(c,inside){
+  const {speed,bus,roll,load,motor,combustion,rpm,sport}=driveSound(c)
+  const idle=bus?.136:sport?.109:.062,working=inside?.81:1
+  const firing=rpm/60*(bus||sport?3:2)
+  engine((idle+.102*load)*working*combustion,firing)
+  resonance((.036+.068*load)*combustion,firing*2.014)
+  inverter(motor*(.017+.072*clamp(speed/6)+.03*load),117+speed*(bus?22:14))
+  cooling(bus?.256:.097,bus?493:367)
+  tyres(.43*Math.sqrt(roll),195+516*roll)
+  air(.093*roll*(inside?.45:1),940+456*roll)
+  rub(c.brake?.132*clamp(speed/4):0,1280+speed*17)
+  if(c===lastCar&&bus){
+   if(c.open!==opened)doors(c.open)
+   if(!braked&&c.brake&&speed>.6)pulse(0,.457,0,.141)
+  }
+  if(bus&&c.v<-.18){
+   if(ctx.currentTime>=reverseAt){
+    pulse(0,.292,915,.079);reverseAt=ctx.currentTime+.87
+   }
+  }else reverseAt=0
+  lastCar=c;opened=c.open;braked=c.brake
+ }
+ return {
+  update,
+  volume(value){
+   if(level===value)return
+   level=value;set(output.gain,value,value?.028:.008)
+   if(!value){
+    for(const src of events)src.stop()
+    lastCar=null;reverseAt=0
+   }
+  },
+  horn(bus){
+   for(const f of bus?[252,316]:[395,493])pulse(0,.386,f,.188)
+  }
+ }
+}
+
+// Context creation and resume stay on the trusted input stack. Never advance
+// the gain while the game is hidden, unfocused or behind a modal dialog.
+export function drivingAudio(allowed,change,notice){
+ let ctx,mix,busy=false,failed=false
+ const running=()=>ctx?.state==='running'
+ function blocked(){
+  busy=false
+  if(!failed)notice('声音未能启动，请点击扬声器重试')
+  failed=true;change()
+ }
+ function unlock(){
+  if(!allowed()||document.hidden||busy||running())return
+  try{
+   if(!ctx){
+    const Context=window.AudioContext||window.webkitAudioContext
+    const instance=new Context({latencyHint:'interactive'})
+    try{mix=createVehicleMix(instance)}catch(error){instance.close().catch(()=>{});throw error}
+    ctx=instance;ctx.onstatechange=change
+   }
+   busy=true
+   ctx.resume().then(()=>{busy=false;failed=false;change()},blocked)
+  }catch{blocked()}
+ }
+ const hush=()=>mix?.volume(0)
+ const input=e=>{
+  if(e.target.closest?.('#sound,#muteButton,#volume'))return
+  if(e.isTrusted&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey)unlock()
+ }
+ for(const event of ['pointerdown','keydown','touchend','click'])window.addEventListener(event,input,{capture:true,passive:true})
+ window.addEventListener('pagehide',e=>{
+  hush()
+  if(!e.persisted&&ctx)ctx.close().catch(()=>{})
+ })
+ return {
+  running,unlock,hush,
+  horn:bus=>{if(allowed())mix?.horn(bus)},
+  tick(car,inside,volume){
+   if(!running())return
+   if(!allowed()||!volume){hush();return}
+   mix.update(car,inside);mix.volume(volume/100)
+  }
+ }
+}

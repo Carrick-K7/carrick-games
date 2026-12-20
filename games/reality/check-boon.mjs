@@ -1,11 +1,12 @@
 import {readFileSync} from 'node:fs';import{gunzipSync} from 'node:zlib'
 import {indexData,busTrip,marks,inBlock,nearRoad,point,dry,inside,track,worldStop,distTo} from './dist/sg-net.js'
 const raw=k=>JSON.parse(gunzipSync(readFileSync('dist/sg/'+k+'.bin')))
-const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'));db.links=raw('links')
+const db=indexData(...['roads','blocks','land','transit','places'].map(raw),[],raw('streets'),raw('volumes'));db.links=raw('links')
 const line=(no,d=0)=>db.lines.find(l=>l[0]==no&&l[1]===d),trip=(no,d=0)=>busTrip(line(no,d)),p=(...x)=>console.log(...x),rd=a=>Number(a.toFixed(1)),r=a=>a.map(rd)
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
+import {incline} from './dist/sg-relief.js'
 import {pace,vehicle} from './dist/sg-dispatch.js'
 import {gates,gateAt,gateX,world,westHall,eastU,eastV,eastHall,uv,footBlock,defaults,exits,eastDoor,boardingPoint,outbound} from './dist/sg-boon.js'
 import {jwCurb,jwStops} from './dist/sg-net.js'
@@ -112,7 +113,8 @@ results.interchange={walks,steps,doors,alights,eastPending:other,eastIn,eastOut,
 p('Boon Lay',walks,steps,doors,alights,other,swept,'previously offset',corrected.length)
 function keyframe(t,d,name){
  const q=busPose(t,d),key=t.no+'-'+name
- results.cameras[key]=[rd(q.x),+(q.elev+1.97).toFixed(3),rd(q.z),+q.h.toFixed(5),.052,0,1.07,.5]
+ const pitch=.052-incline(q.x,q.z,q.h)-(q.pitch||0)
+ results.cameras[key]=[rd(q.x),+(q.elev+1.97).toFixed(3),rd(q.z),+q.h.toFixed(5),+pitch.toFixed(5),0,1.07,.5]
  return key+'.webp'
 }
 function compare(a,b){

@@ -12,7 +12,7 @@
 //   File:PE1 Cove LRT exterior.jpg
 //   File:NS3 Bukit Gombak MRT station exterior 20210217 162103.jpg
 import {stations,additionalTracks} from './sg-stations.js'
-import {cell,tiles,nearby,db,inside} from './sg-net.js'
+import {cell,tiles,nearby,db,inside,pioneerDoors,pioneerWalk} from './sg-net.js'
 import {local,face,plane,wall,box,pole,WHITE,PI,C,S,clamp} from './geo.js'
 import {surface,LIT} from './render.js'
 import {rect,txt} from './paint.js'
@@ -143,8 +143,20 @@ function setup(row){
  // stations straddling a road start at the nearest clear verge, on each side.
  for(const side of both){
   if(code==='EW27'&&side<0)continue
+  const pioneer=code==='EW28'
   const mapped=exits.filter(p=>p[1]*side>0).sort((a,b)=>abs(a[0])-abs(b[0]))
   const preferred=mapped.map(([u,v])=>[clamp(u,-len*.5+10,len*.5-10),max(abs(v),edge+3.3)])
+  if(code==='NS9'&&side===1){
+   // OSM 9820210506 marks the public threshold of exit 2. The flight
+   // extends east from it, clear of the temporary interchange passage.
+   const [u,v]=coords(-3739.6,-9588.02)
+   doors.push({u:u+9.5,v,side})
+   continue
+  }
+  if(pioneer){
+   const [u,v]=coords(...pioneerDoors[side>0?'A':'B'])
+   preferred.push([u-side*6.56,abs(v)])
+  }
   const add=(u,d)=>{
    const v=d*side
    if(doors.some(p=>abs(p.u-u)<21&&p.v*v>0)||!free(u,v,18.2,5.6))return false
@@ -270,7 +282,7 @@ function roof(t,near){
 
 // Roughly 300 mm tread and 167 mm rise. The road-spanning concourse stays
 // above 5.5 m. Stair runs and the lower vestibule are entirely on the verge.
-function entrance(t,{u,v,side}){
+function entrance(t,{u,v,side},letter){
  const {edge,metal,lrt}=t, street=v+side*2.31
  const inner=(v+edge*side)*.5, span=abs(v)-edge
  const finish=u+6, start=u-6, h=6.03
@@ -302,12 +314,18 @@ function entrance(t,{u,v,side}){
  plane(start-.53,.043,v,4.62,4.67,0xc5c1b8)
  plane(start-.57,.058,v,.48,4.53,0xeab544)
  plane(start-.46,3.34,v,1.78,.16,0xffffec,LIT)
- panel(t,start-.36,3.11,street,side,4.76)
- if(t.code==='EW28'){
-  const tex=art.letters[side>0?0:1]
-  wall(start+2.63,3.12,street,.91,.68,side<0?PI:0,WHITE,tex)
+ if(letter){
+  const tex=art.letters[letter==='A'?0:1]
+  panel(t,start-.36,3.11,v-side*2.4,-side,4.76)
+  wall(start+2.63,3.12,v-side*2.47,.91,.68,side>0?PI:0,WHITE,tex)
   wall(start-2.65,3.03,v-1.75,.76,.57,PI/2,WHITE,tex)
- }
+  plane(start-1.69,.081,v,3.14,4.67,WHITE,art.tiles,1.5,2.2)
+  plane(start-1.77,.09,v,.32,4.38,0xffcd48)
+  for(const d of both){
+   pole(start-2.35,1.68,v+d*2.17,.088,3.38,dark,8,1)
+   wall(start+1.3,1.38,v+d*2.08,1.18,1.74,d<0?PI:0,WHITE,art.louvres)
+  }
+ }else panel(t,start-.36,3.11,street,side,4.76)
  wall(start-2.64,3.077,v,4.13,.515,PI/2,WHITE,t.sign)
 }
 // At Boon Lay the entrances on the north-east side face the mall. The
@@ -349,8 +367,9 @@ function concourse(t,near){
  const n=max(2,round(len/(lrt?12:15)))
  const pillar=tracks.length>2?edge*.53:min(5,edge*.45)
  for(let k=0;k<n;k++){
-  const x=((k+.5)/n-.5)*len
+  let x=((k+.5)/n-.5)*len
   if(code==='EW27'&&abs(x+5.3)<5)continue
+  if(code==='NS9'&&abs(x+38.5)<4)x=-34.4
   for(const d of both){
    let z=pillar*d
    if(!free(x,z,1.6,1.75)){
@@ -370,6 +389,11 @@ function concourse(t,near){
  for(let k=1;k<n-1;k++){
   const x=((k+.5)/n-.5)*len
   if(lrt||!free(x,0,spacing+.14,2*edge+.29))continue
+  if(code==='NS9'&&abs(x+38.5)<spacing*.5+2.5){
+   plane(-38.5,.082,0,8,edge*2.4,WHITE,art.tiles,4,12)
+   panel(t,-38.5,3.9,-edge,-1,6.55)
+   continue
+  }
   if(code==='EW27'&&abs(x+5.3)<spacing*.5+3.3){
    plane(-5.3,.118,0,.36,edge*2.15,0xf1c038)
    continue
@@ -384,7 +408,14 @@ function concourse(t,near){
    plane(x,4.39,z+1.3*d,2.4,.12,0xfffedc,LIT)
   }
  }
- for(const door of t.doors)entrance(t,door)
+ for(const door of t.doors){
+  if(code==='EW28'&&door.side>0)local(t.x,0,t.z,t.a+PI,()=>{
+   const {u,v,side}=door
+   entrance(t,{u:-u,v:-v,side:-side},'A')
+  })
+  else if(code==='EW28')entrance(t,door,'B')
+  else entrance(t,door)
+ }
  if(code==='EW27'){
   plane(-5.3,.079,0,22,2*edge+4,WHITE,art.tiles,10,11)
   wall(-5.3,3.35,edge+.1,5.9,1.11,0,WHITE,art.mall)
@@ -444,7 +475,38 @@ function station(t,near){
  roof(t,near)
  concourse(t,near)
 }
+function pioneerLink(t){
+ for(let i=1;i<pioneerWalk.length;i++){
+  const [x,z]=pioneerWalk[i-1],[X,Z]=pioneerWalk[i]
+  const w=hypot(X-x,Z-z),bays=Math.ceil(w/5.1)
+  local(x,0,z,Math.atan2(Z-z,X-x),()=>{
+   plane(w/2,.047,0,w+.69,2.64,WHITE,art.tiles,w/2.46,1.1)
+   plane(w/2,.054,.14,w+.15,.215,0xd89b36)
+   box(w/2,3.2,0,w+.67,.174,3.01,0xb5c5ca,true)
+   for(const d of both)box(w/2,3.09,1.49*d,w+.63,.22,.076,0x355967)
+   for(let j=0;j<bays;j++){
+    const a=(j+.5)*w/bays
+    box(a,3.01,0,.148,.175,2.88,light)
+    plane(a-.34,3.06,.12,.13,1.83,0xfff5cf,LIT)
+    if(i>=4||i===2&&abs(a-w*.45)<3.36)continue
+    box(a,1.51,-1.13,.122,3.02,.145,dark)
+    box(a,.264,-1.13,.185,.51,.207,light)
+   }
+  })
+ }
+ // Keep the opening to the cycle track free of posts.
+ local(-13633,0,1395.62,-.1135,()=>{
+  for(const d of both)for(let i=0;i<8;i++)plane(d*2.15,.058,(i-3.5)*.29,.46,.145,0xe8e5d7)
+ })
+ local(-13652,0,1396.36,0,()=>{
+  panel(t,0,2.76,-1.48,-1,5.62)
+  wall(3.37,2.77,-1.46,.89,.69,PI,WHITE,art.letters[0])
+ })
+}
 export function metroTile(o,near){
  if(!o.metro)return
- for(const t of o.metro)local(t.x,0,t.z,t.a,()=>station(t,near))
+ for(const t of o.metro){
+  local(t.x,0,t.z,t.a,()=>station(t,near))
+  if(near&&t.code==='EW28')pioneerLink(t)
+ }
 }

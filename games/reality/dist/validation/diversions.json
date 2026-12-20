@@ -1,0 +1,190 @@
+{
+ "stops": [
+  {
+   "id": "51011",
+   "lta": 165577,
+   "osm": 410478705,
+   "edited": "2025-10-26",
+   "poleGap": 2.52,
+   "original": 47.68,
+   "waitToPin": 78.23,
+   "road": 94125,
+   "metres": 25,
+   "label": "Thomson Road",
+   "calls": [
+    {
+     "line": "5",
+     "dir": 1,
+     "i": 19,
+     "before": "50051",
+     "after": "52071"
+    },
+    {
+     "line": "54",
+     "dir": 1,
+     "i": 22,
+     "before": "50051",
+     "after": "51021"
+    },
+    {
+     "line": "56",
+     "dir": 1,
+     "i": 15,
+     "before": "50051",
+     "after": "52071"
+    },
+    {
+     "line": "57",
+     "dir": 1,
+     "i": 38,
+     "before": "50051",
+     "after": "52071"
+    },
+    {
+     "line": "129",
+     "dir": 1,
+     "i": 9,
+     "before": "50169",
+     "after": "52071"
+    },
+    {
+     "line": "130",
+     "dir": 1,
+     "i": 22,
+     "before": "50169",
+     "after": "51021"
+    },
+    {
+     "line": "139",
+     "dir": 1,
+     "i": 38,
+     "before": "50169",
+     "after": "52071"
+    },
+    {
+     "line": "141",
+     "dir": 0,
+     "i": 16,
+     "before": "50051",
+     "after": "51021"
+    },
+    {
+     "line": "143",
+     "dir": 1,
+     "i": 72,
+     "before": "50051",
+     "after": "52071"
+    },
+    {
+     "line": "145",
+     "dir": 1,
+     "i": 52,
+     "before": "50169",
+     "after": "52071"
+    },
+    {
+     "line": "166",
+     "dir": 1,
+     "i": 46,
+     "before": "50051",
+     "after": "51021"
+    },
+    {
+     "line": "167",
+     "dir": 1,
+     "i": 31,
+     "before": "50051",
+     "after": "51021"
+    },
+    {
+     "line": "851",
+     "dir": 1,
+     "i": 24,
+     "before": "50051",
+     "after": "51021"
+    },
+    {
+     "line": "980",
+     "dir": 1,
+     "i": 18,
+     "before": "50051",
+     "after": "51021"
+    }
+   ],
+   "traces": 4
+  },
+  {
+   "id": "07551",
+   "lta": 164039,
+   "osm": 1363277812,
+   "edited": "2025-11-05",
+   "poleGap": 3.77,
+   "original": 43.61,
+   "waitToPin": 82.88,
+   "road": 89048,
+   "metres": 69,
+   "label": "福禄寿大厦",
+   "calls": [
+    {
+     "line": "48",
+     "dir": 0,
+     "i": 30,
+     "before": "01541",
+     "after": "07531"
+    },
+    {
+     "line": "57",
+     "dir": 1,
+     "i": 29,
+     "before": "01541",
+     "after": "07531"
+    },
+    {
+     "line": "851",
+     "dir": 1,
+     "i": 15,
+     "before": "01112",
+     "after": "07531"
+    },
+    {
+     "line": "960",
+     "dir": 1,
+     "i": 6,
+     "before": "01112",
+     "after": "07531"
+    },
+    {
+     "line": "980",
+     "dir": 1,
+     "i": 9,
+     "before": "01112",
+     "after": "07531"
+    },
+    {
+     "line": "851e",
+     "dir": 1,
+     "i": 7,
+     "before": "01112",
+     "after": "07531"
+    },
+    {
+     "line": "960e",
+     "dir": 1,
+     "i": 6,
+     "before": "01112",
+     "after": "07531"
+    }
+   ],
+   "traces": 2
+  }
+ ],
+ "walking": 2708,
+ "migrations": 84,
+ "geometry": {
+  "samples": 11148,
+  "tiles": 66,
+  "triangles": 887053,
+  "checked": 438597,
+  "contacts": []
+ }
+}

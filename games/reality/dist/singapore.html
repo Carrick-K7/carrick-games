@@ -9,11 +9,12 @@
 <nav class="chip"><button id="clock" title="切换时间"></button><button id="mapBtn">地图 <kbd>M</kbd></button><button id="sound" aria-label="声音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/><path id="muted" d="M2 2l20 20"/></svg></button><button id="settings" aria-label="设置与切换地图"><svg viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button></nav></header>
 <button id="task" class="chip" hidden></button><div id="toast" hidden></div>
 <button id="mini" aria-label="查看全岛地图"><canvas id="radar" width="480" height="362"></canvas></button>
+<button id="inputMode" class="chip" title="切换驾驶方式 (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="keysIcon"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.4m3.4 0h.4m3.4 0h.4m3.4 0h.4M6 12h.4m3.4 0h.4m3.4 0h.4m3.4 0h.4M8 15h8"/></g><g id="mouseIcon"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 3v7M5 10h14"/></g></svg><span>键盘</span><kbd>B</kbd></button>
 <div id="counter" class="chip"><b id="speed">0</b><span>km/h</span><em id="gear">P</em></div>
 <div id="actions" class="chip"><button id="drive">驾驶</button><button id="pickup"></button><button id="buses">公交 <kbd>5</kbd></button><button id="camera">视角 <kbd>V</kbd></button></div>
 <div id="touch"><div><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div><div><button data-k="KeyS">▼</button><button data-k="KeyW">▲</button></div></div>
 </main>
-<dialog id="panel"><div class="bar"><h2 id="heading">新加坡</h2><div class="mapActions" id="mapActions" hidden><button id="openLots">停车场</button><button id="mapSwitch">切换地图</button></div><button id="close" aria-label="关闭">×</button></div>
+<dialog id="panel" aria-labelledby="heading"><div class="bar"><h2 id="heading">新加坡</h2><div class="mapActions" id="mapActions" hidden><button id="openLots">停车场</button><button id="mapSwitch">切换地图</button></div><button id="close" aria-label="关闭">×</button></div>
 <div id="atlas"><div id="mapbox"><canvas id="map" width="1300" height="1080"></canvas>
 <div class="tools"><button id="here">我的位置</button><button id="minus">−</button><button id="plus">+</button><button id="reset">全岛</button></div>
 <div id="pin" hidden></div></div>
@@ -21,19 +22,67 @@
 <input type="search" id="search" autocomplete="off" placeholder="搜索地标、街道、车站或线路" aria-label="搜索地图">
 <div id="rows"></div></aside></div>
 <div id="prefs" hidden>
-<div class="setting"><b>当前地图</b><span>新加坡</span><button id="home">切换地图</button></div>
-<div class="setting"><b>车辆</b><button id="taxi">蓝色出租车</button><button id="buschoose">选择公交线路</button><button id="cancelFare" hidden>取消行程</button></div>
-<div class="setting" id="hours"><b>时间</b><button data-hour="-1">同步</button><button data-hour="6">清晨</button><button data-hour="12">白天</button><button data-hour="18">傍晚</button><button data-hour="22">夜晚</button></div>
-<div class="setting"><b>驾驶</b><button id="mouse">鼠标驾驶</button><button id="unstuck">移至路面</button></div>
-<dl><dt>K</dt><dd>停车场、手动泊车与解除驻车</dd>
-<dt>W S · A D</dt><dd>前进、制动或倒车、转向。步行时按 Shift 奔跑。</dd>
-<dt>鼠标</dt><dd>左键给油，右键制动，水平拖动转向。中键环顾，滚轮缩放。</dd>
-<dt>F · V · M</dt><dd>上下车，切换视角，查看地图。点地图可以选取位置。</dd>
-<dt>1 · 5 · T</dt><dd>切换出租车，选择公交，停车后接送乘客或开关车门。</dd>
-<dt>J · 空格 · H</dt><dd>鸣笛，手刹，隐藏或显示界面。</dd>
+
+<div id="prefTabs" role="tablist" aria-label="设置分类">
+<button role="tab" id="tabGarage" aria-controls="garage">车库</button>
+<button role="tab" id="tabControl" aria-controls="controlPage">驾驶</button>
+<button role="tab" id="tabWorld" aria-controls="worldPage">视听</button>
+<button role="tab" id="tabKeys" aria-controls="keyPage">按键</button>
+<button role="tab" id="tabAbout" aria-controls="aboutPage">地图</button>
+</div>
+<div id="prefPages">
+<section id="garage" role="tabpanel" aria-labelledby="tabGarage">
+<div id="modelList" role="group" aria-label="车辆预览">
+<button id="taxi" data-car="taxi"><span><small>出租车</small>Toyota Prius</span><kbd>1</kbd></button>
+<button id="buschoose"><span><small>公共交通</small>选择公交线路</span><kbd>5</kbd></button>
+</div>
+<div id="studio">
+<div id="modelLabel"><h3 id="modelTitle"></h3><p id="modelNote"></p></div>
+<canvas id="showroom" tabindex="0" aria-label="车辆预览，水平拖动或按左右键旋转"></canvas>
+<div id="angles" role="group" aria-label="查看角度">
+<button data-angle="2.46">前侧</button><button data-angle="1.571">侧面</button><button data-angle=".72">后侧</button>
+</div>
+</div>
+<div class="vehicleInfo"><dl id="dimensions"></dl><button class="primary" id="chooseCar"></button></div>
+<p id="fareNotice" hidden>正在接送乘客，结束行程后可以换车。<button id="cancelFare">取消行程</button></p>
+</section>
+<section id="controlPage" role="tabpanel" aria-labelledby="tabControl" hidden>
+<h3>驾驶方式</h3>
+<div id="steerOptions" role="group" aria-label="驾驶方式">
+<button id="keyboard"><b>键盘驾驶</b><span>W / S 加速与制动，A / D 转向</span></button>
+<button id="mouse"><b>鼠标驾驶</b><span>左键加速，右键制动，横向拖动转向</span></button>
+</div>
+<p class="hint" id="drivingHint"></p>
+<div class="setting"><label for="sensitivity">转向灵敏度</label><input type="range" id="sensitivity" min="40" max="180" step="5"><output for="sensitivity" id="senseValue"></output></div>
+<div class="setting"><b>车辆脱困</b><button id="unstuck">移至附近路面</button></div>
+</section>
+<section id="worldPage" role="tabpanel" aria-labelledby="tabWorld" hidden>
+<h3>声音</h3>
+<div class="setting"><button id="muteButton">静音</button><input aria-label="音量" type="range" id="volume" min="0" max="100"><output for="volume" id="volValue"></output></div>
+<p class="hint" id="audioHint"></p>
+<h3>新加坡时间 <small id="localTime"></small></h3>
+<div class="setting" id="hours"><button data-hour="-1">同步</button><button data-hour="6">清晨</button><button data-hour="12">白天</button><button data-hour="18">傍晚</button><button data-hour="22">夜晚</button></div>
+</section>
+<section id="keyPage" role="tabpanel" aria-labelledby="tabKeys" hidden>
+<dl class="shortcuts">
+<dt>W S · A D</dt><dd>键盘驾驶，前进、制动或倒车、转向。步行时按 Shift 奔跑。</dd>
+<dt>B</dt><dd>切换鼠标和键盘驾驶。步行始终使用键盘或触屏。</dd>
+<dt>鼠标</dt><dd>鼠标驾驶时按住左键给油、右键制动或倒车，横移转向。中键环顾，滚轮缩放。</dd>
+<dt>G · 1 – 4</dt><dd>打开车库，或切换出租车、E 200、911 和 Jazz。</dd>
+<dt>5 · T</dt><dd>选择公交线路。停稳后开关车门或接送出租车乘客。</dd>
+<dt>F · V · M</dt><dd>上下车、切换视角、查看地图。</dd>
+<dt>K · 空格 · J</dt><dd>选择停车场或解除驻车、手刹、鸣笛。</dd>
+<dt>Esc · H · N</dt><dd>打开设置、隐藏界面、切换声音。</dd>
 </dl>
-<details><summary>地图数据与模拟范围</summary><p>地图采用米制坐标。基础道路与建筑轮廓来自 <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>，由 <a target="_blank" rel="noopener" href="https://download.geofabrik.de/asia/malaysia-singapore-brunei.html">Geofabrik</a> 提供。衍生地理数据库按 ODbL 1.0 提供。<a href="./sg/roads.bin" download>道路</a> · <a href="./sg/blocks.bin" download>建筑</a> · <a href="./sg/land.bin" download>地表</a> · <a href="./sg/places.bin" download>地点</a> · <a href="./sg/links.bin" download>线路匹配</a> · <a href="./sg/streets.bin" download>街道属性</a> · <a href="./sg/transit.bin" download>公交</a>。以上为 gzip 压缩 JSON。另附五个数据模块，含 <a href="./sg-priority.js" download>巴士通道</a> · <a href="./sg-passages.js" download>底层开口</a> · <a href="./sg-stations.js" download>高架车站</a> · <a href="./sg-aprons.js" download>站场</a> · <a href="./sg-wood-data.js" download>兀兰站台</a> · <a href="./sg-boon.js" download>文礼西厅</a> · <a href="./sg-kerbs.js" download>路侧站位</a>。</p>
-<p>区域与组屋参考 <a target="_blank" rel="noopener" href="https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view">URA 2019</a> · <a target="_blank" rel="noopener" href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB</a>，适用 <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>。公交站序、线路走向参考 <a href="https://github.com/cheeaun/sgbusdata" target="_blank" rel="noopener">SG Bus Data</a> · LTA · OneMap · OSM。</p><p>未标注的楼高、外立面、地形、车道和桥隧为模拟。部分隧道在地表展示。56 个线路号可选工作日班次，部分线路另有周末班次。可逐班匹配车型的 15 个线路号含单向区间车。其余线路仅显示已知首末班或班距。公交信息参考 LTA、运营商、Land Transport Guru 和 SgWiki。仅部分班次有具体配车记录，其余按线路、实拍或层数匹配。途中运行、到站时间与随机车流为模拟，不接入实时调度。名胜世界 B1、兀兰地下站、巴士总站及高架车站的净空和室内设施按地图及照片估算。兀兰综合交通枢纽按站厅图和线路表安排上客站台，站台位置与坡度为估算。轨道设施为静态场景。境外路段不开放。车费为游戏估算。每张地图分别在本机保存进度。</p></details>
-</div></dialog>
-<section id="loader"><div><b>CARRICK REALITY</b><h1>新加坡</h1><strong>S I N G A P O R E</strong></div><div><div id="message">正在准备地图</div><progress id="progress" max="100" value="3"></progress><button id="retry" hidden>重新加载</button><button id="back">切换地图</button></div></section>
+</section>
+<section id="aboutPage" role="tabpanel" aria-labelledby="tabAbout" hidden>
+<div class="setting"><b>新加坡</b><button id="home">切换地图</button></div>
+<p class="hint">两座城市的行程分别保存在当前浏览器中。</p>
+<details><summary>地图数据与模拟范围</summary><p>地图采用米制坐标。基础道路与建筑轮廓来自 <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>，由 <a target="_blank" rel="noopener" href="https://download.geofabrik.de/asia/malaysia-singapore-brunei.html">Geofabrik</a> 提供。衍生地理数据库按 ODbL 1.0 提供。<a href="./sg/roads.bin" download>道路</a> · <a href="./sg/volumes.bin" download>分层建筑</a> · <a href="./sg/blocks.bin" download>建筑</a> · <a href="./sg/land.bin" download>地表</a> · <a href="./sg/places.bin" download>地点</a> · <a href="./sg/links.bin" download>线路匹配</a> · <a href="./sg/streets.bin" download>街道属性</a> · <a href="./sg/transit.bin" download>公交</a>。以上为 gzip 压缩 JSON。另附地理数据模块，含 <a href="./sg-priority.js" download>巴士通道</a> · <a href="./sg-passages.js" download>底层开口</a> · <a href="./sg-stations.js" download>高架车站</a> · <a href="./sg-aprons.js" download>站场</a> · <a href="./sg-wood-data.js" download>兀兰站台</a> · <a href="./sg-boon.js" download>文礼西厅</a> · <a href="./sg-kerbs.js" download>路侧站位</a> · <a href="./sg-walk-data.js" download>天桥与楼梯</a> · <a href="./sg-nodes.js" download>路口节点</a> · <a href="./sg-deck-data.js" download>高架坡度</a> · <a href="./sg-tunnel-data.js" download>隧道坡度</a>。</p>
+<p>区域与组屋参考 <a target="_blank" rel="noopener" href="https://data.gov.sg/datasets/d_8594ae9ff96d0c708bc2af633048edfb/view">URA Master Plan 2019 Subzone Boundary (No Sea)</a>，可下载<a href="./sg/areas.bin" download>分区边界</a> · <a target="_blank" rel="noopener" href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB</a>，适用 <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>。公交站序、线路走向参考 <a href="https://github.com/cheeaun/sgbusdata" target="_blank" rel="noopener">SG Bus Data</a> · LTA · OneMap · OSM。</p><p>未标注的楼高、外立面、地形、车道和桥隧为模拟。部分隧道在地表展示。56 个线路号可选工作日班次，部分线路另有周末班次。可逐班匹配车型的 15 个线路号含单向区间车。其余线路仅显示已知首末班或班距。公交信息参考 LTA、运营商、Land Transport Guru 和 SgWiki。仅部分班次有具体配车记录，其余按线路、实拍或层数匹配。途中运行、到站时间与随机车流为模拟，不接入实时调度。名胜世界 B1、兀兰地下站、巴士总站及高架车站的净空和室内设施按地图及照片估算。兀兰综合交通枢纽按站厅图和线路表安排上客站台，站台位置与坡度为估算。轨道设施为静态场景。境外路段不开放。车费为游戏估算。每张地图分别在本机保存进度。</p></details>
+<details><summary>车辆资料</summary><p>三款车均见于新加坡 <a href="https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update/M032-Car_Cost_Update.pdf" target="_blank" rel="noopener">LTA 注册月报</a>的 2026 年 11 月版。月报链接会更新。</p>
+<p>车身尺寸参考当地车型规格 · <a href="https://www.mercedes-benz.com.sg/passengercars/models/saloon/e-class/overview.html" target="_blank" rel="noopener">E 200</a> · <a href="https://www.porsche.com/singapore/en/models/911/carrera-models/911-carrera/" target="_blank" rel="noopener">911 Carrera</a> · <a href="https://honda.com.sg/new-cars/hatchback/new-jazz.html" target="_blank" rel="noopener">Jazz Crosstar e:HEV</a>。车宽不计后视镜。曲面、内饰、行驶表现和声音为模拟，车牌为虚构。</p></details>
+</section></div></div></dialog>
+<section id="loader"><div><b>CARRICK REALITY</b><h1>新加坡</h1><strong>S I N G A P O R E</strong></div><div><div id="message" role="status" aria-live="polite">正在准备地图</div><progress id="progress" max="100" value="3" aria-label="地图加载进度"></progress><button id="retry" hidden>重新加载</button><button id="fallback" hidden>使用兼容模式</button><button id="back">切换地图</button></div></section>
+<script src="./recovery.js"></script>
 <script type="module" src="./singapore.js"></script></body></html>

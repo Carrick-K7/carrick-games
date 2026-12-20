@@ -6,12 +6,13 @@
 // tangent plane in metres. All roofs and walkways in this module are scenery.
 import { PI, T, S, C, WHITE, box, local, pole, face, plane, wall, patch } from './geo.js'
 import { surface, LIT, materials } from './render.js'
+import {levelPlot} from './sg-hills.js'
 const hive=[103.6827107,1.343233,24],adm=[103.6839002,1.3494007,45]
 const erc=[103.7728831,1.3059627,29],ngee=[103.773152,1.3055308,14],sports=[103.7724775,1.3046451,40],create=[103.7735903,1.3038278,32],museum=[103.7736123,1.301517,29]
 const helix=[103.817612,1.2549572,7],lookout=[103.8213539,1.2479983,13]
 export const campusMasks=[hive,adm,erc,ngee,sports,create,museum,helix,lookout]
 const X=x=>(x-103.82)*111290,Z=z=>(1.35-z)*110575
-const at=([x,z],a,draw)=>local(X(x),0,Z(z),a,draw)
+const at=([x,z],a,draw)=>levelPlot(X(x),Z(z),()=>local(X(x),0,Z(z),a,draw))
 const chalk=0xecebe4,silver=0xadb8b8,rail=0x506871,glass=0x245261,ink=0x1b323a,oak=0xa3643e,warm=0xffdb95
 const memo=new Map()
 function mat(key,make){
@@ -350,7 +351,20 @@ export function ntu(){
   greenWing([[-51,75],[-68,0],[36,-96],[91,-22]],[[-27,68],[-51,8],[35,-56],[68,-7]],t=>.7+19.1*S(PI*t)**1.36,t=>.54+18.98*S(PI*t)**1.53,52)
   greenWing([[-69,-4],[-53,48],[36,56],[50,-6]],[[-46,-19],[-48,17],[19,40],[38,-10]],t=>.62+16.29*S(2.1*t)**1.59,t=>.6+15.66*S(2.19*t)**1.6,40)
   greenWing([[12,50],[-55,41],[-56,-34],[.5,-46]],[[13,44],[-26,26],[-34,-24],[1.4,-43.2]],t=>.45+13.2*S(t*PI),t=>.5+13.45*S(t*PI),32)
-  for(let i=0;i<5;i++)rainTree(15+10*i,0,-54+S(i*1.6),4.9+1.2*C(i*3))
+  for(let i=0;i<3;i++)rainTree(36+12*i,0,-54+S(i*1.6),4.9+1.2*C(i*3))
+  // The low point of the third ribbon fronts Nanyang Drive. Detail the
+  // curb of the grass roof and the sheltered edge of the glass gallery.
+  local(9,0,-43.8,.04,()=>{
+   for(let i=0;i<5;i++){
+    const x=i*4.1
+    pole(x,1.66,-1.35,.106,3.34,silver,9,1)
+    box(x+2.05,3.35,.01,4.19,.26,3.8,ink,true)
+    box(x+2.05,3.48,-1.87,4.16,.22,.16,silver)
+    plane(x+2.05,3.206,-1.14,1.8,.19,0xfff6cf,LIT)
+   }
+   plane(10.25,.07,-1.1,20.7,4.6,0xc2c5b3)
+   for(let j=0;j<3;j++)box(10.4,.15+j*.175,.08+j*.36,20.71,.18,.41,0xb4b8ae)
+  })
   wall(44,4.8,13.8,17,2.1,.98,WHITE,mark('ART, DESIGN & MEDIA','#1f303a','#f7fcfa',8))
  })
 }

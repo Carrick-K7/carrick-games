@@ -1,0 +1,787 @@
+{
+ "id": "16009",
+ "platforms": [
+  {
+   "label": "KRT",
+   "services": [
+    "10",
+    "33",
+    "33A",
+    "95",
+    "95B",
+    "151",
+    "200",
+    "200A",
+    "201"
+   ],
+   "centre": [
+    -5585,
+    6161.8
+   ],
+   "heading": -2.765,
+   "wait": [
+    -5583.07,
+    6166.84
+   ]
+  }
+ ],
+ "calls": [
+  {
+   "no": "10",
+   "dir": 0,
+   "index": 73,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.69,
+   "level": 0
+  },
+  {
+   "no": "10",
+   "dir": 1,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "33",
+   "dir": 0,
+   "index": 63,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.69,
+   "level": 0
+  },
+  {
+   "no": "33",
+   "dir": 1,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "95",
+   "dir": 0,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "95",
+   "dir": 0,
+   "index": 29,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.69,
+   "level": 0
+  },
+  {
+   "no": "151",
+   "dir": 0,
+   "index": 53,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.69,
+   "level": 0
+  },
+  {
+   "no": "151",
+   "dir": 1,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "200",
+   "dir": 0,
+   "index": 22,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "201",
+   "dir": 0,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "201",
+   "dir": 0,
+   "index": 37,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.69,
+   "level": 0
+  },
+  {
+   "no": "200A",
+   "dir": 0,
+   "index": 22,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.69,
+   "level": 0
+  },
+  {
+   "no": "33A",
+   "dir": 0,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  },
+  {
+   "no": "95B",
+   "dir": 0,
+   "index": 0,
+   "stand": "KRT",
+   "pinGap": 7.63,
+   "door": 1.56,
+   "level": 0
+  }
+ ],
+ "walks": [
+  {
+   "key": "entrance 0",
+   "points": [
+    [
+     -5581.19,
+     6169.01
+    ],
+    [
+     -5572.19,
+     6146.94
+    ]
+   ],
+   "metres": 23.83
+  },
+  {
+   "key": "KRT door",
+   "points": [
+    [
+     -5584.16,
+     6167.45
+    ],
+    [
+     -5583.07,
+     6166.84
+    ],
+    [
+     -5582.18,
+     6162.77
+    ]
+   ],
+   "metres": 5.43
+  },
+  {
+   "key": "KRT",
+   "points": [
+    [
+     -5583.07,
+     6166.84
+    ],
+    [
+     -5581.19,
+     6169.01
+    ]
+   ],
+   "metres": 2.87
+  }
+ ],
+ "drives": [
+  {
+   "label": "95/0/0/1/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 165.6,
+   "wheel": 479.3,
+   "maxStep": 0.2,
+   "maxDev": 0.5,
+   "samples": 11990,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16199",
+     "time": 153.6,
+     "metres": 479.3,
+     "x": -5484,
+     "z": 5925.8,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "95/0/0/1/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 208,
+   "wheel": 479.7,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 12000,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16199",
+     "time": 164,
+     "metres": 479.7,
+     "x": -5483.8,
+     "z": 5925.7,
+     "offset": 0.1
+    }
+   ]
+  },
+  {
+   "label": "95/0/28/29/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 107.5,
+   "wheel": 269.3,
+   "maxStep": 0.1,
+   "maxDev": 0.4,
+   "samples": 6740,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16191",
+     "time": 0,
+     "metres": 0,
+     "x": -5524.6,
+     "z": 5949.8,
+     "offset": 0.1
+    },
+    {
+     "id": "16009",
+     "time": 95.5,
+     "metres": 269.3,
+     "x": -5584.9,
+     "z": 6161.6,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "95/0/28/29/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 81.3,
+   "wheel": 269.8,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 6750,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16191",
+     "time": 0,
+     "metres": 0,
+     "x": -5524.6,
+     "z": 5949.8,
+     "offset": 0.1
+    },
+    {
+     "id": "16009",
+     "time": 74.4,
+     "metres": 269.8,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "10/0/72/73/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 175.8,
+   "wheel": 795.4,
+   "maxStep": 0.2,
+   "maxDev": 0.3,
+   "samples": 19890,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16081",
+     "time": 0,
+     "metres": 0,
+     "x": -5711.9,
+     "z": 6413.2,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 163.9,
+     "metres": 795.4,
+     "x": -5584.9,
+     "z": 6161.6,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "10/0/72/73/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 103.7,
+   "wheel": 796.1,
+   "maxStep": 0.2,
+   "maxDev": 0,
+   "samples": 19910,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16081",
+     "time": 0,
+     "metres": 0,
+     "x": -5711.9,
+     "z": 6413.2,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 99.1,
+     "metres": 796.1,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "10/1/0/1/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 153.1,
+   "wheel": 398.6,
+   "maxStep": 0.2,
+   "maxDev": 0.5,
+   "samples": 9970,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16089",
+     "time": 141.1,
+     "metres": 398.6,
+     "x": -5668.1,
+     "z": 6415,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "10/1/0/1/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 55.7,
+   "wheel": 398.9,
+   "maxStep": 0.2,
+   "maxDev": 0,
+   "samples": 9980,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16089",
+     "time": 51,
+     "metres": 398.9,
+     "x": -5667.9,
+     "z": 6415,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "33/0/62/63/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 110.6,
+   "wheel": 405.6,
+   "maxStep": 0.2,
+   "maxDev": 0.2,
+   "samples": 10150,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16149",
+     "time": 0,
+     "metres": 0,
+     "x": -5580.5,
+     "z": 5769.1,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 98.7,
+     "metres": 405.6,
+     "x": -5584.9,
+     "z": 6161.6,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "33/0/62/63/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 133,
+   "wheel": 405.9,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 10150,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16149",
+     "time": 0,
+     "metres": 0,
+     "x": -5580.5,
+     "z": 5769.1,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 125.9,
+     "metres": 405.9,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "33/1/0/1/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 98.4,
+   "wheel": 205.3,
+   "maxStep": 0,
+   "maxDev": 0.5,
+   "samples": 5140,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16131",
+     "time": 86.4,
+     "metres": 205.3,
+     "x": -5627.5,
+     "z": 6097.7,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "33/1/0/1/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 85.8,
+   "wheel": 205.6,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 5140,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16131",
+     "time": 75.5,
+     "metres": 205.6,
+     "x": -5627.3,
+     "z": 6097.6,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "201/0/0/1/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 169.4,
+   "wheel": 526.4,
+   "maxStep": 0.2,
+   "maxDev": 0.5,
+   "samples": 13160,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "17011",
+     "time": 157.4,
+     "metres": 526.4,
+     "x": -5912.1,
+     "z": 6206.9,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "201/0/0/1/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 129.4,
+   "wheel": 526.8,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 13180,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16009",
+     "time": 0,
+     "metres": 0,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "17011",
+     "time": 122.7,
+     "metres": 526.8,
+     "x": -5912.1,
+     "z": 6206.7,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "201/0/36/37/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 188.8,
+   "wheel": 853.1,
+   "maxStep": 0.2,
+   "maxDev": 0.3,
+   "samples": 21330,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "17019",
+     "time": 0,
+     "metres": 0,
+     "x": -5894.8,
+     "z": 6197.3,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 176.9,
+     "metres": 853.1,
+     "x": -5584.9,
+     "z": 6161.6,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "201/0/36/37/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 206.9,
+   "wheel": 853.9,
+   "maxStep": 0.1,
+   "maxDev": 0,
+   "samples": 21350,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "17019",
+     "time": 0,
+     "metres": 0,
+     "x": -5894.8,
+     "z": 6197.3,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 200.2,
+     "metres": 853.9,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    }
+   ]
+  },
+  {
+   "label": "200/0/21/23/0/0",
+   "night": false,
+   "auto": false,
+   "seconds": 226.1,
+   "wheel": 1194.2,
+   "maxStep": 0.2,
+   "maxDev": 0.6,
+   "samples": 29860,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16081",
+     "time": 0,
+     "metres": 0,
+     "x": -5711.9,
+     "z": 6413.2,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 136.3,
+     "metres": 795.4,
+     "x": -5584.9,
+     "z": 6161.6,
+     "offset": 0.2
+    },
+    {
+     "id": "16089",
+     "time": 214.2,
+     "metres": 1194.2,
+     "x": -5668.1,
+     "z": 6415,
+     "offset": 0.2
+    }
+   ]
+  },
+  {
+   "label": "200/0/21/23/1/1",
+   "night": true,
+   "auto": true,
+   "seconds": 128.6,
+   "wheel": 1195,
+   "maxStep": 0.3,
+   "maxDev": 0,
+   "samples": 29880,
+   "blocked": [],
+   "fail": [],
+   "calls": [
+    {
+     "id": "16081",
+     "time": 0,
+     "metres": 0,
+     "x": -5711.9,
+     "z": 6413.2,
+     "offset": 0
+    },
+    {
+     "id": "16009",
+     "time": 77.5,
+     "metres": 796.1,
+     "x": -5585,
+     "z": 6161.8,
+     "offset": 0
+    },
+    {
+     "id": "16089",
+     "time": 124,
+     "metres": 1195,
+     "x": -5667.9,
+     "z": 6415,
+     "offset": 0
+    }
+   ]
+  }
+ ],
+ "migrations": 28,
+ "walking": 254,
+ "geometry": {
+  "samples": 25911,
+  "tiles": 45,
+  "triangles": 482174,
+  "checked": 1127784,
+  "contacts": []
+ },
+ "old": 44.41,
+ "originalCalls": [
+  "10/0",
+  "33/1",
+  "151/1",
+  "200/0",
+  "201/0",
+  "200A/0",
+  "33A/0",
+  "95B/0"
+ ],
+ "lounge": [
+  103003,
+  -5588.63,
+  6193.63
+ ]
+}

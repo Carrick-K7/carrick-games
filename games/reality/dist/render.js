@@ -16,13 +16,17 @@ export const tones=[
 const C=Math.cos,S=Math.sin;
 let gl,program,wasm,offset=0,sh=0,fb,param,ubo,uniform={},transparent=[],star,skyImg,oldSky;
 let W=1,H=1,fy=1,px,py,pz,yaw,pitch,mode=0;
+let district,shadowTexture
+const noSun=new Float32Array(4)
 export let software=false;
 const vs=`attribute vec3 aPos, aColor;
 attribute vec2 aUV;
 uniform vec3 cam,obj;
 uniform vec4 turn;
+uniform vec4 sun;
 uniform vec2 tilt,scale,roll,spin;
-varying vec2 uv,occ;
+varying vec2 uv;
+varying vec3 occ;
 varying vec3 direction;
 varying vec3 col;
 void main(){
@@ -33,16 +37,32 @@ void main(){
  float z=d.x*turn.y-d.z*turn.x;
  float f=z*tilt.x-d.y*tilt.y;
  gl_Position=vec4(dot(d.xz,turn.xy)*scale.x,(d.y*tilt.x+z*tilt.y)*scale.y,f*1.000049-.190005,f);
- uv=aUV; col=aColor;occ=(w.xz+vec2(2300.,5540.))*(vec2(.79,.42)/4096.);
+ uv=aUV; col=aColor;
+ if(sun.z==0.)occ=vec3((w.xz+vec2(2300.,5540.))*(vec2(.79,.42)/4096.),-1000.);
+ else occ=vec3((w.xz-sun.xy+w.y*sun.zw)*2.+511.5,w.y);
 }`;
 const fs=`precision highp float;
 uniform sampler2D tex,shadows;
 uniform vec4 flags;
 uniform vec3 light;
 uniform vec4 fog;
-varying vec2 uv,occ;
+varying vec2 uv;
+varying vec3 occ;
 varying vec3 direction;
 varying vec3 col;
+float shade(vec3 at){
+ if(at.z< -900.)return texture2D(shadows,at.xy).r;
+ vec2 uv0=(floor(at.xy)+.5)/1024.;
+ vec2 f=fract(at.xy);
+ float fade=clamp((511.-max(abs(at.x-511.5),abs(at.y-511.5)))/104.,0.,1.);
+ if(fade<=0.||at.z<-.7)return 0.;
+ vec2 offset=vec2(1./1024.,0.);
+ float h=(at.z+1.15)/255.;
+ vec4 lit=step(vec4(h),vec4(texture2D(shadows,uv0).r,
+   texture2D(shadows,uv0+offset.xy).r,texture2D(shadows,uv0+offset.yx).r,
+   texture2D(shadows,uv0+offset.xx).r));
+ return fade*mix(mix(lit.x,lit.y,f.x),mix(lit.z,lit.w,f.x),f.y);
+}
 void main(){
  vec4 p=texture2D(tex,uv);
  if(p.a<(flags.z>0.0?.01:.37))discard;
@@ -55,7 +75,7 @@ void main(){
   vec3 env=mix(vec3(.12,.23,.27),vec3(.62,.81,.94),skyline);
   rgb=mix(rgb,env*light,glass*(.24+.18*skyline+fres*.63));
  }
- if(flags.x>0.)rgb*=vec3(1.)-flags.x*texture2D(shadows,occ).r*vec3(.46,.37,.24);
+ if(flags.x>0.)rgb*=vec3(1.)-flags.x*shade(occ)*vec3(.46,.37,.24);
  if(light.r<.5&&flags.y<.5&&p.r>p.b*1.34&&p.r>.84)rgb+=p.rgb*.54;
  gl_FragColor=vec4(mix(rgb,fog.rgb,clamp((1./gl_FragCoord.w-24.)*fog.w,0.,1.)),flags.z>0.?p.a:1.);
 }`;
@@ -66,31 +86,56 @@ function setupGL(){
  ['aPos','aUV','aColor'].forEach((n,i)=>gl.bindAttribLocation(program,i,n));gl.linkProgram(program);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
- for(let k of ['cam','obj','turn','tilt','scale','roll','spin','fog','tex','shadows','light','flags'])uniform[k]=gl.getUniformLocation(program,k);
+ for(let k of ['cam','obj','turn','tilt','scale','roll','spin','fog','tex','shadows','sun','light','flags'])uniform[k]=gl.getUniformLocation(program,k);
  gl.enable(gl.DEPTH_TEST);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
  gl.uniform1i(uniform.tex,0);gl.uniform1i(uniform.shadows,1);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
 }
+let allocated=false
+function fault(code){return Object.assign(new Error(code),{code})}
+function requireGpu(handle){
+ if(!handle)throw fault('graphics')
+ allocated=true
+ return handle
+}
 export async function init(){
- if(!location.search.includes('cpu'))gl=view.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true,powerPreference:'high-performance'});
- if(gl){setupGL();view.addEventListener('webglcontextlost',e=>{e.preventDefault();{const url=new URL(location.href);url.searchParams.set('cpu',1);location.replace(url)}});return;}
+ if(!new URLSearchParams(globalThis.window?.offlineSearch||location.search).has('cpu'))gl=view.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true,powerPreference:'high-performance'});
+ if(gl){
+  try{setupGL()}catch(e){throw Object.assign(fault('graphics'),{cause:e})}
+  return
+ }
  software=true;
- const lib=await WebAssembly.instantiate(await (await fetch('./render.wasm')).arrayBuffer(),{env:{abort:()=>{throw Error('renderer')}}});
+ let bytes
+ try{
+  const response=await fetch('./render.wasm')
+  if(response.ok===false)throw fault('network')
+  bytes=await response.arrayBuffer()
+ }catch(e){throw Object.assign(fault('network'),{cause:e})}
+ const lib=await WebAssembly.instantiate(bytes,{env:{abort:()=>{throw Error('renderer')}}});
  wasm=lib.instance.exports;
- document.body.classList.add('cpu');offset=65536+16*2000000;sh=reserve(4096*4096);fb=view.getContext('2d',{alpha:true});
+ document.body.classList.add('cpu');offset=65536+16*2000000;fb=view.getContext('2d',{alpha:true});
 }
 function reserve(n){
  const a=offset;offset+=Math.ceil(n/16)*16;
- if(offset>wasm.memory.buffer.byteLength)wasm.memory.grow(Math.ceil((offset-wasm.memory.buffer.byteLength)/65536)+128)
+ if(offset>wasm.memory.buffer.byteLength){
+  try{wasm.memory.grow(Math.ceil((offset-wasm.memory.buffer.byteLength)/65536)+128)}
+  catch(e){throw Object.assign(fault('memory'),{cause:e})}
+ }
  return a
 }
 export function upload(shadow){
+ district=shadow.update?shadow:null
+ const data=district?district.data:shadow,size=district?district.size:4096
  if(gl){
   gl.activeTexture(gl.TEXTURE1);
-  let shadowTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shadowTexture);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,4096,4096,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,shadow);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  shadowTexture=requireGpu(gl.createTexture());gl.bindTexture(gl.TEXTURE_2D,shadowTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,size,size,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,district?gl.NEAREST:gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,district?gl.NEAREST:gl.LINEAR);
   gl.activeTexture(gl.TEXTURE0);
- }else new Uint8Array(wasm.memory.buffer,sh,shadow.length).set(shadow)
+ }else{
+  sh=reserve(data.length)
+  new Uint8Array(wasm.memory.buffer,sh,data.length).set(data)
+ }
  uploadMaterials(0)
 }
 // A store opened later only uploads materials added since the last scene.
@@ -99,6 +144,9 @@ export function uploadMaterials(first){
  // CPU texture wrap uses (pixel & size-1). WebGL 1 repeat and mipmaps
  // require the same power-of-two sizes. Preserve the original UV extent.
  for(const m of added){
+  // Keep lamps, translucent windows and leaf cards independent of the
+  // height map. Opaque vehicles, roofs, walls and markings receive light.
+  if(district&&!(m.flags&6))m.flags|=1
   if(!m.c)continue
   const {width:w,height:h}=m.c
   if((w&(w-1))===0&&(h&(h-1))===0)continue
@@ -112,7 +160,7 @@ export function uploadMaterials(first){
   gl.activeTexture(gl.TEXTURE0)
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
   for(let m of added){
-   m.handle=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,m.handle);
+   m.handle=requireGpu(gl.createTexture());gl.bindTexture(gl.TEXTURE_2D,m.handle);
    if(!m.c)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,m.c);
    if(aniso&&m.c)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,4);
@@ -155,6 +203,9 @@ export function refreshTexture(id,canvas){
 }
 export let meshCollector;
 export function setCollector(fn){meshCollector=fn}
+// Cameras in a region with terrain store height above the local datum.
+let altitude
+export function setAltitude(fn){altitude=fn}
 // Recycle the slots of evicted streamed districts for the CPU rasteriser.
 const pool=new Map()
 let streaming=false
@@ -173,7 +224,7 @@ export function bake(batch){
  const info={parts:[],handle:null};let n=0
  for(let [id,a] of batch){if(!a.length)continue;info.parts.push({m:materials[id],first:n/8,count:a.length/8});n+=a.length}
  if(gl){
-  info.handle=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,info.handle);gl.bufferData(gl.ARRAY_BUFFER,n*4,gl.STATIC_DRAW);
+  info.handle=requireGpu(gl.createBuffer());gl.bindBuffer(gl.ARRAY_BUFFER,info.handle);gl.bufferData(gl.ARRAY_BUFFER,n*4,gl.STATIC_DRAW);
   let i=0;for(let a of batch.values()){gl.bufferSubData(gl.ARRAY_BUFFER,i,new Float32Array(a));i+=a.length*4}
  }else{
   if(streaming){
@@ -253,6 +304,7 @@ export function staticWorld(cam,show){
 export const reflectionView=()=>({yaw,ms:performance.now()})
 export function startFrame(cam){
  [px,py,pz,yaw,pitch,mode]=cam;fy=H*.5/Math.tan(cam[6]/2);c=C(yaw);s=S(yaw);
+ if(altitude)py+=altitude(px,pz)
  const t=light=tones[mode],fogK=t.fogK*(cam[7]??1);transparent.length=0;
  const backdropKey=[W,H,mode,pitch,yaw,fy].join(':');
  if(skyKey!==backdropKey){backdrop();skyKey=backdropKey}
@@ -262,11 +314,22 @@ export function startFrame(cam){
   if(restored){const n=8*W*H;new Uint8Array(wasm.memory.buffer,65536,n).set(new Uint8Array(wasm.memory.buffer,65536+16000000,n));return}
   cacheKey=id;
  }
+ if(district?.update(px,pz,mode)){
+  const {size,data}=district
+  if(gl){
+   gl.activeTexture(gl.TEXTURE1)
+   gl.bindTexture(gl.TEXTURE_2D,shadowTexture)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,size,size,gl.LUMINANCE,gl.UNSIGNED_BYTE,data)
+   gl.activeTexture(gl.TEXTURE0)
+  }else new Uint8Array(wasm.memory.buffer,sh,data.length).set(data)
+ }
+ const sun=district?.uniforms??noSun
  if(gl){
+  gl.uniform4fv(uniform.sun,sun)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(uniform.cam,px,py,pz);gl.uniform2f(uniform.tilt,C(pitch),S(pitch));gl.uniform2f(uniform.scale,2*fy/W,2*fy/H);
   gl.uniform3fv(uniform.light,t.light);gl.uniform4f(uniform.fog,...t.fog.map(v=>v/255),fogK);
  }else{
-  new Float32Array(wasm.memory.buffer,32768,16).set([px,py,pz,c,s,C(pitch),S(pitch),fy,...t.light,...t.fog,fogK,t.shade]);
+  new Float32Array(wasm.memory.buffer,32768,20).set([px,py,pz,c,s,C(pitch),S(pitch),fy,...t.light,...t.fog,fogK,t.shade,...sun]);
   wasm.begin(W,H,sh,32768);
  }
 }
@@ -287,6 +350,11 @@ export function draw(mesh,x=0,y=0,z=0,h=0,roll=0,spin=0){
  }
 }
 export function finish(){
+ if(gl&&allocated){
+  allocated=false
+  const status=gl.getError()
+  if(status===gl.OUT_OF_MEMORY||status===gl.CONTEXT_LOST_WEBGL)throw fault('graphics')
+ }
  if(gl){gl.enable(gl.BLEND);gl.depthMask(false)}
  for(let p of transparent)part(...p)
  if(gl){gl.disable(gl.BLEND);gl.depthMask(true)}

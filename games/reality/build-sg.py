@@ -5,9 +5,16 @@ from shapely.geometry import shape,LineString,Polygon,Point,box
 from shapely.ops import transform,polygonize
 from shapely.affinity import affine_transform
 from pathlib import Path
+import argparse
+cli=argparse.ArgumentParser()
+cli.add_argument('source',type=Path)
+cli.add_argument('--lineage',type=Path,help='Only compare the current road/building files and write their origin indices here.')
+opts=cli.parse_args()
+lineage=opts.lineage.resolve() if opts.lineage else None
+block_refs=[];road_refs=[]
 path=Path(__file__).parent/'dist'/'sg'
 path.mkdir(exist_ok=True)
-os.chdir(sys.argv[1])
+os.chdir(opts.source)
 whole=Path("whole")
 def save(k,d):
  b=json.dumps(d,ensure_ascii=False,separators=(',',':')).encode()
@@ -101,18 +108,20 @@ def feature(k,i,t,p):
   hh=hdb.get((t.get('addr:housenumber','').upper(),street(t.get('addr:street',''))))
   h=val(t.get('height'))
   use=1 if hh or b in ('apartments','residential','dormitory') else 2 if b in ('commercial','office','retail','hotel','bank','hospital','mall') else 3 if b in ('industrial','warehouse','factory','hangar','parking') else 4 if b in ('school','college','university','kindergarten') else 0
-  if h>0:cnt['taggedHeight']+=1
-  elif hh:h=hh*3.05+.9;cnt['hdbFloors']+=1
-  elif lv:h=lv*(3.15 if use==1 else 3.62)+.6;cnt['osmFloors']+=1
+  if h>0:origin='taggedHeight'
+  elif hh:h=hh*3.05+.9;origin='hdbFloors'
+  elif lv:h=lv*(3.15 if use==1 else 3.62)+.6;origin='osmFloors'
   else:
-   cnt['estimated']+=1
+   origin='estimated'
    h=[(6.8+abs(i)%3) if p.area<330 else 11.6+abs(i)%6,27+3.05*(i%7),18+4*(i%6),9+i%7,12+i%4][use]
+  cnt[origin]+=1
   h=max(2.5,min(310,h))
   base=max(0,val(t.get('min_height')) or val(t.get('building:min_level'))*3.18)
   if base>=h:base=0
   if h>35 and use==0:use=1
   for a,tri in mesh(p.simplify(.28)):
    bld.append([use,round(h*10),round(base*10),a,tri])
+   if lineage:block_refs.append((i,origin))
  else:
   nature=t.get('natural');u=t.get('landuse');l=t.get('leisure')
   if nature in ('water','bay')or t.get('water') or t.get('waterway')=='riverbank' or u in ('reservoir','basin'):
@@ -140,6 +149,7 @@ def road(i,t,a):
  x=flat(a)
  if len(x)<4:return
  roads.append([cls,round(min(36,max(2.2,w))*10),n,one+2*bridge+4*tunnel+8*link+16*int(t.get('access')in ('private','restricted','customers')),nm(name),x,int(val(t.get('layer')))])
+ if lineage:road_refs.append(i)
 for k,i,t,coords in read():
  a=[meter(*q) for q in coords]
  if k=='r':road(i,t,a)
@@ -154,6 +164,23 @@ for k,i,t,coords in read():
   feature(k,i,t,Polygon(a))
 for f in multi:feature(*f)
 print('Bld',dict(cnt),'Rds',len(roads),'water',len(water),'parks',len(parks),'access',len(poi),flush=True)
+if lineage:
+ # The old data files lack source IDs. Prove the geometry, floor and height
+ # of every entry match the original snapshot before assigning any ID.
+ source_blocks=json.loads(gzip.decompress((path/'blocks.bin').read_bytes()))
+ source_names,source_roads,_,_=json.loads(gzip.decompress((path/'roads.bin').read_bytes()))
+ assert list(names)==source_names and len(source_roads)==len(roads)
+ assert len(source_blocks)==len(bld),(len(source_blocks),len(bld))
+ mismatched=[i for i,(a,b) in enumerate(zip(roads,source_roads)) if a!=b]
+ assert not mismatched,('roads',len(mismatched),mismatched[:10])
+ mismatched=[i for i,(a,b) in enumerate(zip(bld,source_blocks)) if a[:4]!=b[:4]]
+ assert not mismatched,('blocks',len(mismatched),mismatched[:10])
+ kinds=['estimated','taggedHeight','hdbFloors','osmFloors']
+ origins=dict(roads=road_refs,blocks=[i for i,_ in block_refs],kinds=kinds,
+              heights=''.join(str(kinds.index(k)) for _,k in block_refs))
+ lineage.write_bytes(gzip.compress(json.dumps(origins,separators=(',',':')).encode(),compresslevel=9,mtime=0))
+ print('Verified road IDs and height sources',len(road_refs),len(block_refs),flush=True)
+ sys.exit(0)
 save('roads',[list(names),roads,sigs,runways])
 save('blocks',bld)
 save('places',poi)

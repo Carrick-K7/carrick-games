@@ -1,0 +1,348 @@
+{
+ "walks": [
+  {
+   "id": "27321",
+   "label": "Blk 949",
+   "building": 95946289,
+   "metres": 48.22,
+   "rise": -0.17
+  },
+  {
+   "id": "27281",
+   "label": "HALL 1 · Block 17",
+   "building": 433828842,
+   "metres": 37.79,
+   "rise": 0.63
+  },
+  {
+   "id": "27291",
+   "label": "HALL 2 · Block 1",
+   "building": 494313871,
+   "metres": 27.72,
+   "rise": 0.39
+  },
+  {
+   "id": "27311",
+   "label": "HALL 2 · Block 7",
+   "building": 494313869,
+   "metres": 159.5,
+   "rise": 3.88
+  },
+  {
+   "id": "27261",
+   "label": "NTU · Hall 4",
+   "building": 648970211,
+   "metres": 25.82,
+   "rise": 0.44
+  }
+ ],
+ "facultiesWalked": [
+  {
+   "id": "27061",
+   "metres": 152.31,
+   "rise": -4.08
+  },
+  {
+   "id": "27211",
+   "metres": 95.58,
+   "rise": 2.36
+  },
+  {
+   "id": "27221",
+   "metres": 52.44,
+   "rise": 3.52
+  }
+ ],
+ "routes": [
+  {
+   "line": "179",
+   "stops": [
+    {
+     "id": "27321",
+     "node": 410472178,
+     "way": 1552341141,
+     "gap": 0.04,
+     "waitToPole": 1.47,
+     "waitToTimetable": 32.49,
+     "rise": 9.37
+    },
+    {
+     "id": "27281",
+     "node": 410467789,
+     "way": 1523908694,
+     "gap": 0.06,
+     "waitToPole": 5.88,
+     "waitToTimetable": 2.49,
+     "rise": 21.97
+    },
+    {
+     "id": "27291",
+     "node": 410467792,
+     "way": 1568133401,
+     "gap": 0.04,
+     "waitToPole": 3.14,
+     "waitToTimetable": 1.83,
+     "rise": 26.12
+    },
+    {
+     "id": "27311",
+     "node": 410467816,
+     "way": 537466758,
+     "gap": 0.02,
+     "waitToPole": 2.14,
+     "waitToTimetable": 31.44,
+     "rise": 27.31
+    },
+    {
+     "id": "27061",
+     "node": 3865151069,
+     "way": 1568133427,
+     "gap": 0.02,
+     "waitToPole": 2.26,
+     "waitToTimetable": 4.68,
+     "rise": 29.5
+    },
+    {
+     "id": "27221",
+     "node": 410467814,
+     "way": 1568133417,
+     "gap": 0.13,
+     "waitToPole": 0.54,
+     "waitToTimetable": 10.23,
+     "rise": 38.84
+    },
+    {
+     "id": "27231",
+     "node": 410467797,
+     "way": 1568133408,
+     "gap": 0.06,
+     "waitToPole": 2.15,
+     "waitToTimetable": 3.07,
+     "rise": 32.92
+    },
+    {
+     "id": "27241",
+     "node": 410467809,
+     "way": 1568133406,
+     "gap": 0.03,
+     "waitToPole": 1.83,
+     "waitToTimetable": 99.33,
+     "rise": 18.71
+    },
+    {
+     "id": "27251",
+     "node": 410467804,
+     "way": 1568133405,
+     "gap": 0.02,
+     "waitToPole": 1.79,
+     "waitToTimetable": 1.11,
+     "rise": 20.44
+    },
+    {
+     "id": "27261",
+     "node": 410467801,
+     "way": 1568133399,
+     "gap": 0.04,
+     "waitToPole": 3.44,
+     "waitToTimetable": 4.05,
+     "rise": 20.37
+    },
+    {
+     "id": "27329",
+     "node": 9721941993,
+     "way": 1552341140,
+     "gap": 0.03,
+     "waitToPole": 1.54,
+     "waitToTimetable": 6.81,
+     "rise": 8.08
+    }
+   ]
+  },
+  {
+   "line": "179A",
+   "stops": [
+    {
+     "id": "27281",
+     "node": 410467789,
+     "way": 1523908694,
+     "gap": 0.06,
+     "waitToPole": 5.88,
+     "waitToTimetable": 2.49,
+     "rise": 21.97
+    },
+    {
+     "id": "27291",
+     "node": 410467792,
+     "way": 1568133401,
+     "gap": 0.04,
+     "waitToPole": 3.14,
+     "waitToTimetable": 1.83,
+     "rise": 26.12
+    },
+    {
+     "id": "27311",
+     "node": 410467816,
+     "way": 537466758,
+     "gap": 0.02,
+     "waitToPole": 2.14,
+     "waitToTimetable": 31.44,
+     "rise": 27.31
+    },
+    {
+     "id": "27061",
+     "node": 3865151069,
+     "way": 1568133427,
+     "gap": 0.02,
+     "waitToPole": 2.26,
+     "waitToTimetable": 4.68,
+     "rise": 29.5
+    },
+    {
+     "id": "27221",
+     "node": 410467814,
+     "way": 1568133417,
+     "gap": 0.13,
+     "waitToPole": 0.54,
+     "waitToTimetable": 10.23,
+     "rise": 38.84
+    },
+    {
+     "id": "27231",
+     "node": 410467797,
+     "way": 1568133408,
+     "gap": 0.06,
+     "waitToPole": 2.15,
+     "waitToTimetable": 3.07,
+     "rise": 32.92
+    },
+    {
+     "id": "27241",
+     "node": 410467809,
+     "way": 1568133406,
+     "gap": 0.03,
+     "waitToPole": 1.83,
+     "waitToTimetable": 99.33,
+     "rise": 18.71
+    },
+    {
+     "id": "27251",
+     "node": 410467804,
+     "way": 1568133405,
+     "gap": 0.02,
+     "waitToPole": 1.79,
+     "waitToTimetable": 1.11,
+     "rise": 20.44
+    },
+    {
+     "id": "27261",
+     "node": 410467801,
+     "way": 1568133399,
+     "gap": 0.04,
+     "waitToPole": 3.44,
+     "waitToTimetable": 4.05,
+     "rise": 20.37
+    }
+   ]
+  },
+  {
+   "line": "179B",
+   "stops": [
+    {
+     "id": "27281",
+     "node": 410467789,
+     "way": 1523908694,
+     "gap": 0,
+     "waitToPole": 5.88,
+     "waitToTimetable": 2.49,
+     "rise": 21.97
+    },
+    {
+     "id": "27291",
+     "node": 410467792,
+     "way": 1568133401,
+     "gap": 0.04,
+     "waitToPole": 3.14,
+     "waitToTimetable": 1.83,
+     "rise": 26.12
+    },
+    {
+     "id": "27311",
+     "node": 410467816,
+     "way": 537466758,
+     "gap": 0.02,
+     "waitToPole": 2.14,
+     "waitToTimetable": 31.44,
+     "rise": 27.31
+    },
+    {
+     "id": "27061",
+     "node": 3865151069,
+     "way": 1568133427,
+     "gap": 0.02,
+     "waitToPole": 2.26,
+     "waitToTimetable": 4.68,
+     "rise": 29.5
+    },
+    {
+     "id": "27221",
+     "node": 410467814,
+     "way": 1568133417,
+     "gap": 0.13,
+     "waitToPole": 0.54,
+     "waitToTimetable": 10.23,
+     "rise": 38.84
+    },
+    {
+     "id": "27231",
+     "node": 410467797,
+     "way": 1568133408,
+     "gap": 0.06,
+     "waitToPole": 2.15,
+     "waitToTimetable": 3.07,
+     "rise": 32.92
+    },
+    {
+     "id": "27241",
+     "node": 410467809,
+     "way": 1568133406,
+     "gap": 0.03,
+     "waitToPole": 1.83,
+     "waitToTimetable": 99.33,
+     "rise": 18.71
+    },
+    {
+     "id": "27251",
+     "node": 410467804,
+     "way": 1568133405,
+     "gap": 0.02,
+     "waitToPole": 1.79,
+     "waitToTimetable": 1.11,
+     "rise": 20.44
+    },
+    {
+     "id": "27261",
+     "node": 410467801,
+     "way": 1568133399,
+     "gap": 0.04,
+     "waitToPole": 3.44,
+     "waitToTimetable": 4.05,
+     "rise": 20.37
+    }
+   ]
+  }
+ ],
+ "walking": 27150,
+ "approaches": 10289,
+ "migrations": 24,
+ "adm": {
+  "pairs": 30612,
+  "margin": 0.33
+ },
+ "geometry": {
+  "samples": 37439,
+  "tiles": 88,
+  "triangles": 2445310,
+  "checked": 2739203,
+  "contacts": []
+ }
+}

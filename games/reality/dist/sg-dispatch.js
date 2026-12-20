@@ -20,6 +20,20 @@ export function dayType(ts){
  return day===6?1:0
 }
 export const timetable=(no,dir)=>calendar[no+'/'+dir]||{}
+// A Gali Batu departure covers a non-revenue leg to Blk 634 CP.
+// Retain the depot in the odometer and the published stop sequence.
+export function firstBoarding(t){
+ if(t.list[0].id==='44989'&&t.list[1]?.id==='44069')return 1
+ return timetable(t.no,t.dir).boarding||0
+}
+export function departureState(t,i,auto,departure){
+ const first=firstBoarding(t),plan=pace(t)
+ const empty=!auto&&i===0&&first>0&&t.list[0].id==='44989'
+ const index=auto||empty?Math.max(i,first):i
+ const at=t.list[empty?i:index].d,wait=auto?(departure?6:4.6):0
+ return {index,at,auto,served:null,paused:false,finished:false,departure,plan,
+  runTime:(plan?.[empty?i:index]||0)-wait,wait}
+}
 export const exactCount=new Set(Object.entries(calendar).filter(([,q])=>q.times).map(([k])=>k.split('/')[0])).size
 export function specialDay(row,ts){
  const d=midnight(ts)

@@ -1,0 +1,2186 @@
+{
+ "version": "2.5.0",
+ "asOf": "2026-12-19",
+ "tally": {
+  "通过": 14,
+  "已修待验": 8,
+  "已复现": 24,
+  "资料不足": 6,
+  "待核": 136
+ },
+ "alerts": [],
+ "stages": [
+  "先固定比较方法",
+  "第一圈走文礼与南大 179 路",
+  "把待核停靠逐站查清",
+  "道路能走通，也能走对",
+  "路标要能指导真实选道",
+  "让连续街道有自己的样子",
+  "把车做到坐进去也能认出车型",
+  "让 30 个线路号经得起逐班核对",
+  "把道路、车流与停车连起来",
+  "十一条有辨识度的实测行程",
+  "开始页、存档和运行质量",
+  "西部校园与居住区",
+  "滨海湾、南岸和离岛",
+  "中央商圈与老街",
+  "东部海岸与机场",
+  "中部与东北组屋市镇",
+  "北部与西北走廊",
+  "剩余水源区、港区和外岛",
+  "全岛复验与长期维护"
+ ],
+ "items": [
+  {
+   "id": "M001",
+   "label": "锁定起点",
+   "criteria": "保存两城存档、地图日期、版本与测试结果。相同机位可复看原版，保留切回途径。",
+   "stage": 0,
+   "status": "通过",
+   "summary": "冻结 2.3.0 两城测试存档、6 张原版图、底图日期、数据指纹、回归输出和可回退版本 25。",
+   "command": "node check-baseline.mjs",
+   "refs": [
+    "baseline"
+   ]
+  },
+  {
+   "id": "M002",
+   "label": "列出实际可达范围",
+   "criteria": "把每类道路和入口标成步行、一般车辆、公交专用、受限或待查。跨境线注明境内截止站，离岛不虚构公路连接。",
+   "stage": 0,
+   "status": "通过",
+   "summary": "144,063 条道路和 31,526 个地图地点、站点及入口候选已逐项分为五类。未知项保留待查。4 条跨境线分别在 46101、46109 截止或起步，未添加跨海道路。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M003",
+   "label": "设定实景对照点",
+   "criteria": "每次转向前、路口内、路口后各留一帧。直路每 100 米补一帧，记录方向、相机高度、时段、资料日期。",
+   "stage": 0,
+   "status": "通过",
+   "summary": "179 和 199 共 511 个机位，日夜各拍一次，合计 1,022 帧。保存 83 处转弯前、中、后，直路每 100 米和全部站台的位置、方向、高度、光照与时刻。",
+   "command": "node check-boon.mjs dist/validation && RECORD=dist/validation/record.json WEBP=1 WIDTH=512 node render-sg.mjs dist/validation/frames",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M004",
+   "label": "验证米与秒",
+   "criteria": "在独立测试路段匀速 60 km/h 跑 1 km，计时应为 60 秒，建议误差不超过 1 秒。30、60、120 帧下复测，慢设备不能拖慢世界时间。",
+   "stage": 0,
+   "status": "通过",
+   "summary": "两城用游戏位移函数以 60 km/h 跑直线，60 秒行进 1,000 米。覆盖 12、30、60、120、144 帧和掉帧。",
+   "command": "node check-baseline.mjs && node check-journey.mjs",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M005",
+   "label": "定义证据等级",
+   "criteria": "道路、牌面、立面和班次分别标记为已核、推算或待查。保留来源和冲突记录，程序生成的招牌不算实景核验。",
+   "stage": 0,
+   "status": "通过",
+   "summary": "按道路、牌面、立面、班次分别记录资料日期、核验范围和冲突。单列模拟画面、暂未生效的调站。",
+   "command": "node verify-milestones.mjs",
+   "refs": [
+    "wayfinding",
+    "boarding",
+    "network",
+    "walls",
+    "route179",
+    "future179",
+    "fleet"
+   ]
+  },
+  {
+   "id": "M006",
+   "label": "建可复用的行程记录",
+   "criteria": "逐段存起终点、实际里程、选道、开门时间、错误位置与截图。复跑时能指出首次偏离的路口或站台。",
+   "stage": 0,
+   "status": "通过",
+   "summary": "两线 49 个站间区间已保留距离、车道推算、开关门时间和截图。相同输入复跑无偏离，注入 8 米偏差能定位首处差异。",
+   "command": "node check-boon.mjs /tmp/cr-check dist/validation/record.json",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M007",
+   "label": "找到文礼上车位",
+   "criteria": "从文礼地铁站或裕廊坊出发，沿真实连廊、出入口和候车通道步行至 179 上车位。车门对准站台，途中不穿墙。",
+   "stage": 1,
+   "status": "通过",
+   "summary": "从 EW27 的 E 出口经裕廊坊进入站厅，向西步行到 B3 搭乘 179。含东西两厅和返向在内的 100 条测试路径、151,689 个步行采样点通过。门位和通行已验，尺寸按站图和照片拟合。",
+   "command": "node check-boon.mjs",
+   "refs": [
+    "jpWalk",
+    "jpEast",
+    "wayfinding",
+    "boarding",
+    "walls"
+   ]
+  },
+  {
+   "id": "M008",
+   "label": "驶入和驶出文礼总站",
+   "criteria": "核对 22009 的 20 次偏差。为每个方向区分上客、下客和调头路径。179 与 199 分别实开，不能共用错误的总站中心。",
+   "stage": 1,
+   "status": "通过",
+   "summary": "文礼 20 次原偏差逐项保留新旧坐标。检查 34 次上客与 29 次下客，东厅含 12 个始发与 9 个驶入方向。179 和 199 分别用手动模式输入驶出、驶入。B4 的 79 路从中途站上车。下客分配、转向半径及工区边界为模拟值。",
+   "command": "node check-boon.mjs && node check-east.mjs && node check-wheel.mjs",
+   "refs": [
+    "boarding",
+    "jpEast",
+    "closures",
+    "walls"
+   ]
+  },
+  {
+   "id": "M009",
+   "label": "识别去程 Pioneer",
+   "criteria": "从 Blk 662A、658C 到 Pioneer Stn Exit A，依次核对街名、街边楼号、靠站侧及转向车道，录像能逐点对上。",
+   "stage": 1,
+   "status": "已修待验",
+   "summary": "按车道方向校正 22501、22511、22521 及返程三站。补充先驱站 A、B 出口标识。仍需现实驾驶录像核对车道和街景。",
+   "command": "回放 179 第 2 至第 4 站。",
+   "refs": [
+    "route179",
+    "network"
+   ]
+  },
+  {
+   "id": "M010",
+   "label": "连上宿舍与校园",
+   "criteria": "从 Blk 949 到 Hall 1、Opp Hall 6、Hall 2，补齐道路高差、弯道内侧、步道、树冠与宿舍入口，车头过弯时不穿路缘。",
+   "stage": 1,
+   "status": "已复现",
+   "summary": "复核入校和返程环岛的弯道。179 路半径调整后已测试车身对地面建筑的净空，宿舍入口、高差和路缘仍需实景复查。",
+   "command": "回放 179 第 7 至第 10 站。",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M011",
+   "label": "用建筑认路",
+   "criteria": "按 Sch of ADM、Lee Wee Nam Lib、Sch of CEE 的到站次序重做临街面。遮住地名后依靠楼体、坡道和雨棚识别三处。",
+   "stage": 1,
+   "status": "已复现",
+   "summary": "李伟南图书馆站已接入新站棚和 The Arc 连廊。ADM、图书馆和 CEE 三处仍需逐站核对临街面，完成遮名辨识。",
+   "command": "回放 179 第 11 至第 13 站。",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M012",
+   "label": "下车走到校门",
+   "criteria": "在教学区选择一个可公开到达的建筑入口，从正确侧下车，穿过走廊和过街点，再按原路回车。首轮验到入口。",
+   "stage": 1,
+   "status": "通过",
+   "summary": "27211 站从左侧下车，经过有盖步道、支路过街点和弧形坡道，至 The Arc 入口单程约 139.6 米。179、179A 和 179B 日夜往返共 33,648 步采样，恢复 48 次存档，原车原站继续计站。验收到入口，未建室内。",
+   "command": "node check-arc.mjs",
+   "refs": [
+    "arcWalk",
+    "arcSkin",
+    "network"
+   ]
+  },
+  {
+   "id": "M013",
+   "label": "还原返程",
+   "criteria": "经 SPMS、Academic Bldg Sth、Hall 4、Pioneer Stn Exit B 回总站。复查末段进场转向，不能把去程坐标倒序使用。",
+   "stage": 1,
+   "status": "已修待验",
+   "summary": "先驱站返程走 B 口并驶入文礼下客区。校园返程的景观和进场路权待现场证据。",
+   "command": "回放 179 第 15 至第 24 站。",
+   "refs": [
+    "route179"
+   ]
+  },
+  {
+   "id": "M014",
+   "label": "验收完整一圈",
+   "criteria": "手动驾驶和搭乘各跑白天、夜间一圈。24 次停靠按序完成，无漏站、穿模、强制传送或时间压缩。对照真实行程另列时长差异。",
+   "stage": 1,
+   "status": "已修待验",
+   "summary": "179 环线 9,587.6 米。四轮均按序开门 24 次，车身与地面建筑、站厅未相交。8 处调整后，手动模式输入的最大中心偏离从 10.4 米降至 1.3 米。未检查全部路缘、杆件与动态车辆，也缺同班次实车计时，暂不计通过。",
+   "command": "node check-loop.mjs",
+   "refs": [
+    "route179",
+    "journeyTime",
+    "game"
+   ]
+  },
+  {
+   "id": "M015",
+   "label": "52009 大巴窑",
+   "criteria": "19 次，49 米。区分总站内多组泊位、直列与端头车位。分别检查 142、143 及反向进站的开门侧。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 19 次停靠，当前最大偏移 49 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M016",
+   "label": "28009 裕廊东",
+   "criteria": "15 次，46 米。核对现行站场版本、上客排位与独立下客区，先验 51 路，再复查相邻巴士和乘客步道。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 15 次停靠，当前最大偏移 46.5 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M017",
+   "label": "51011 Opp Tan Tong Meng Twr",
+   "criteria": "14 次，48 米。比对站表、路侧站牌和改道日期。查两种上游、两种下游接法，避免在弯道另一侧停靠。",
+   "stage": 2,
+   "status": "已修待验",
+   "summary": "保留原坐标和原始偏差 47.7 m。模拟停车点移到弯道前 16.8 m，距原坐标 55.6 m。地图和候车区跟随左门。14 条线路、2 种来向和 2 种去向共 42 次进站测试通过。浏览器实测检索站号、前往、按 F 显示 14 条线路。施工改道后的站棚与车道仍需现场定位。",
+   "command": "node check-kerbs.mjs",
+   "refs": [
+    "nsc",
+    "t5",
+    "network"
+   ]
+  },
+  {
+   "id": "M018",
+   "label": "16009 Kent Ridge Ter",
+   "criteria": "8 次，44 米。沿 95 路从终点回到下一班起点，核对站场转弯、休息区边界和步行出入口。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 8 次停靠，当前最大偏移 44.4 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M019",
+   "label": "52499 St. Michael’s Ter",
+   "criteria": "8 次，58 米。把总站中心、发车位及回场路线分开，确认窄弯能容纳长车尾摆。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 8 次停靠，当前最大偏移 58 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M020",
+   "label": "53009 Bishan Int",
+   "criteria": "7 次，58 米。区分下客车位与各组上客位，验证乘客到轨道站入口的实际步行线。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 7 次停靠，当前最大偏移 57.6 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M021",
+   "label": "07551 Fu Lu Shou Cplx",
+   "criteria": "7 次，44 米。在同街两个方向复核站牌、雨棚、路口和沿街入口，排除吸附到相邻车道。",
+   "stage": 2,
+   "status": "已修待验",
+   "summary": "7 条线路、两种来向共 21 次进站测试通过，原坐标相差 43.6 m。在模拟步行走廊逐点采样至大厦外门，浏览器按 F 搭上 57 路第 30 站，界面显示车门已开。入口造型、步行铺装及站棚位置按照片和游戏路面估算，仍须从街道两端与路口实拍比对。",
+   "command": "node check-kerbs.mjs",
+   "refs": [
+    "fu",
+    "complex",
+    "network"
+   ]
+  },
+  {
+   "id": "M022",
+   "label": "95061 Airline Hse",
+   "criteria": "6 次，126 米。优先查最大偏差。核对门禁、道路层级和地图停靠位置，不能为缩短差值开放限制路段。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 6 次停靠，当前最大偏移 126.1 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M023",
+   "label": "84009 Bedok Int",
+   "criteria": "6 次，50 米。检查进入建筑的车道、净空、出站信号与 854e 到站方向，避免巴士出现在屋顶。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 6 次停靠，当前最大偏移 50.1 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M024",
+   "label": "43009 Bt Batok Int",
+   "criteria": "6 次，57 米。校对车位分组、变道和进出方向，跟车复跑时相邻泊位不能互相占用。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 6 次停靠，当前最大偏移 56.9 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M025",
+   "label": "67009 Sengkang Int",
+   "criteria": "4 次，62 米。分开高架、站厅、首层候车和道路，地铁入口步行到站不穿越车道隔墙。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 4 次停靠，当前最大偏移 61.5 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M026",
+   "label": "75009 Tampines Int",
+   "criteria": "3 次，49 米。核实总站与相邻站场的名称、站码、上车位置和步行联系，地图选点到正确入口。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 3 次停靠，当前最大偏移 48.7 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M027",
+   "label": "59009 Yishun Int",
+   "criteria": "3 次，80 米。复核楼下通道、转弯半径和发车口。核对本站与途经商场外路边站的区别。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 3 次停靠，当前最大偏移 79.7 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M028",
+   "label": "44989 Gali Batu Ter",
+   "criteria": "2 次，61 米。先查是否载客。非载客起点保留车辆运行路线，乘客只能从实际首个上客站搭乘。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 2 次停靠，当前最大偏移 61.5 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M029",
+   "label": "47009 兀兰临时总站",
+   "criteria": "1 次，90 米。核对 925A 等服务的地面站位、出站与前往地铁的步道，和 46008、46009 地下站分层。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "还需复核 1 次停靠，当前最大偏移 89.7 米。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M030",
+   "label": "复核全部 129 次",
+   "criteria": "每次登记为已修路径、已证实站台偏移、非载客点或仍待查。保留原始差值。待查为零且 24 次兀兰已分台记录未退化才通过。",
+   "stage": 2,
+   "status": "已复现",
+   "summary": "原 129 次逐项保留偏移记录。文礼 20 次已改道，另 15 站 109 次仍需逐站核对。兀兰 42 个分台匹配均通过回归。",
+   "command": "node audit-island.mjs && node check-woodlands.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M031",
+   "label": "确定道路清单",
+   "criteria": "用有日期的独立底图与当前路网按街、方向、端点比对。列出缺路、重复路、已改道及没有名字的小路。新增道路同步更新总数。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M032",
+   "label": "恢复路口结构",
+   "criteria": "保留同一路口的多个进口、分隔带和转向岛。仅在有实际连接的端点连边，不能因两条线在平面相交就允许转弯。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M033",
+   "label": "给每条路分配通行方式",
+   "criteria": "校核单行、专用道、公交例外、限时开放和门禁。步行、出租车、巴士分别计算路线，人工驾驶仍由玩家控制。",
+   "stage": 3,
+   "status": "已复现",
+   "summary": "完成五类初筛。服务道路中的限时通行、公交例外和实际门禁待核。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M034",
+   "label": "复核 2,522 个候选尽头",
+   "criteria": "先查与其他类别道路同坐标的 544 个，再查其余 1,978 个。分出真实尽头、权限边界、漏接、分层及数据裁切，保留现实中的死路。",
+   "stage": 3,
+   "status": "已复现",
+   "summary": "复现 2,522 个候选尽头。基础路网 544 处接触其他路类，公交补充段另有 3 处。尚未逐一判定误断。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M035",
+   "label": "找出只能进不能出的道路",
+   "criteria": "按允许行驶方向检索每个路段能否进入和离开。对停车场、服务道、单向回环另验合法出口，记录所有意外孤立路网。",
+   "stage": 3,
+   "status": "已复现",
+   "summary": "方向检查发现 297 个单侧无入边或无出边的候选点。待按高程、转向和真实出入口复核。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M036",
+   "label": "补齐支路与最后一段",
+   "criteria": "逐个核对组屋入口、学校落客区、商场车道和出租车等候点。导航终点能安全停靠并接上步行路径。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M037",
+   "label": "恢复真实路宽",
+   "criteria": "比较车道数、路缘、中央隔离带、公交港湾和停车带。按车型实宽回放，确认两辆车会车和转弯时的剩余距离。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M038",
+   "label": "把转向落实到车道",
+   "criteria": "每个进口记录能去的出口、提前并线处与禁转情况。分别从正确、错误车道进入，错误路线必须能合法绕回。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M039",
+   "label": "重建复杂交叉口",
+   "criteria": "优先查错位十字、环岛、连续分岔、右转等待与斜交支路。车流沿连续弧线走，不横穿实体岛。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M040",
+   "label": "校正高架与桥梁",
+   "criteria": "按桥面、桥下和匝道分别建高程。重叠路段在桥上桥下各走一次，检查跳层、护栏、桥墩和净空。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M041",
+   "label": "校正隧道与地下出入口",
+   "criteria": "检查入口坡道、通风区、隧道内出口与上地面后的接续。地面街道仍可独立行驶，随动相机不穿顶。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M042",
+   "label": "校正坡度与横坡",
+   "criteria": "对校园坡道、桥坡和滨水道路以实际高程约束纵断面。停坡起步、低速爬坡、减速下坡都能观察到差异。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M043",
+   "label": "完成高速互通",
+   "criteria": "对每个入口至合法出口跑通合流、分流、平行辅路与连续匝道。记录走错出口后的实际绕行距离。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M044",
+   "label": "全岛复跑",
+   "criteria": "每条开放道路至少经过一次有方向的路径检查，全部异常点用实际车型重放。跨区边界两侧同时检查，未解释的错误断路归零。",
+   "stage": 3,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M045",
+   "label": "整理出口节点",
+   "criteria": "按高速、来车方向、分支和编号去重。现有 37 个节点无编号，逐个区分实际无号、漏号和重复节点。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M046",
+   "label": "复核 52 个未形成候选牌的有号节点",
+   "criteria": "查主线方向、出口拓扑、地名缺失、相邻出口共牌或隧道条件。逐个留下取舍和影像出处。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M047",
+   "label": "处理 AYE 9",
+   "criteria": "对照 Clementi Road 分流前的实际牌面，核查支柱、桥侧和中央隔离带，确定可读的预告位置。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M048",
+   "label": "处理 CTE 1B 和 2",
+   "criteria": "逐向核对 Outram Road 与 Merchant Road、Clemenceau Avenue。检查隧道、洞口与连续出口的牌序。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M049",
+   "label": "处理 TPE 1、2、7A",
+   "criteria": "分别核对 Upper Changi、Loyang 与 Tampines 方向。解决 3 处放置冲突，保留共架、侧牌或无独立牌的证据。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M050",
+   "label": "复查已生成的 161 处",
+   "criteria": "逐点检查地名拼写、地名顺序、分支方向、编号、牌型、实际安装位置。推算距离只作初始值。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M051",
+   "label": "把箭头对准车道",
+   "criteria": "按地面标线检查直行、专用转向、共用车道和出口车道。司机从预告到分流处看到的箭头相互一致。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M052",
+   "label": "恢复街道路名牌",
+   "criteria": "同一路口各方向都查路名、缩写和支路名，处理长地名、连续两个同名路口及新旧拼写。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M053",
+   "label": "恢复管制与警示牌",
+   "criteria": "核对限速起止、让行、单行、禁转、限高、公交时段和学校周边提示。牌面规则与模拟交通行为同步。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M054",
+   "label": "还原地面标记",
+   "criteria": "按路口重画停止线、待转区、黄色网格、斑马线、公交车道和靠站标线。路面接缝不截断箭头或文字。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M055",
+   "label": "做驾驶视角可读测试",
+   "criteria": "分别用出租车和双层巴士在日夜、逆光和遮挡条件下接近路口。牌面要在最后一个合法选道点之前读清。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M056",
+   "label": "关地图导航",
+   "criteria": "沿未参与建模的抽检路线只看实景标牌开到目标区。每次错过出口都回放归因，漏牌、错牌和错误箭头全部重测。",
+   "stage": 4,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M057",
+   "label": "固定建筑轮廓和朝向",
+   "criteria": "根据门牌、临街面、出入口和高程对照建筑底座。确认转角建筑没有压到人行道或遮住路口。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M058",
+   "label": "追溯楼高",
+   "criteria": "把 86,194 个估算轮廓按可见度排序。优先补路口近景、天际线和大面积错层，标明实测、层数换算和仍估算的数量。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M059",
+   "label": "组屋街区",
+   "criteria": "按街段核对 Block 楼号、色带、架空层、停车楼、垃圾房和雨棚，至少能凭门牌与轮廓区分相邻小区。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M060",
+   "label": "店屋与五脚基",
+   "criteria": "按每间铺面的宽度、高度、檐口和连廊分段建模。玩家能连续步行，转角和台阶不封死通道。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M061",
+   "label": "店名与营业点",
+   "criteria": "核实门牌、店名、入口、招牌位置与资料日期。地图搜到的店必须对应同一地址和街侧，未核实的店不冒用真实名称。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M062",
+   "label": "商场与落客区",
+   "criteria": "还原裙楼、入口编号、车道分流、出租车排队点和接驳廊。测试从车辆到商场门口和反向找车。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M063",
+   "label": "公交站设施",
+   "criteria": "沿停靠侧布置站杆、站码、站棚、长椅、路线板与盲道。雨棚不碰后视镜，站牌从人行道与驾驶位均可读。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M064",
+   "label": "地铁与轻轨",
+   "criteria": "逐站复查现有 83 座高架站及出入口，另列地下站的地面入口。检查站名、线路色、桥墩、楼梯和站外接驳。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M065",
+   "label": "人行连通",
+   "criteria": "从任一已核站台走到对应街侧的公共入口。优先复核过街灯、天桥、地下通道、路缘坡道与无障碍绕行。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M066",
+   "label": "绿化与排水",
+   "criteria": "按路段布置树阵、中央绿带、排水沟、护栏和树池。坡道上不悬浮，树冠不盖住关键路牌，站场无穿出地面的树。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M067",
+   "label": "街区夜景",
+   "criteria": "按住宅、店屋、写字楼、码头和隧道分别配置灯光。室内灯有分布规律，玻璃、路牌、玻璃雨棚和车灯在夜间仍可分辨。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M068",
+   "label": "沿街盲测",
+   "criteria": "隐藏地图、地名提示与目的地光标，随机抽三段未参与制作的沿街画面。记录熟悉当地的测试者认错位置的原因，逐段返修。",
+   "stage": 5,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M069",
+   "label": "车身尺寸与实拍档案",
+   "criteria": "逐车存正、侧、尾、驾驶位和车门照片的出处、时间、车身版本及轴距。能查到规格的长宽高误差不超过 2%，量不到的部件列为待核。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M070",
+   "label": "Volvo B9TL",
+   "criteria": "按车身版本比对上下层窗线、车头、尾部散热格栅和楼梯。站台高度截图能认出双层结构。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M071",
+   "label": "MAN A95 双门",
+   "criteria": "比对轮轴位置、上下层前窗和后视镜。前门打开时台阶、扶手与车身留缝正常。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M072",
+   "label": "MAN A95 三门",
+   "criteria": "单独核对第三门、两侧后轮与车尾结构。三道门能分别开合，乘客路径不穿楼梯和座椅。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M073",
+   "label": "MAN A22",
+   "criteria": "复核车长、侧窗节距、车顶设备和低地板区。靠站后前后门中心都落在站台范围。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M074",
+   "label": "Mercedes-Benz Citaro",
+   "criteria": "从司机位检查 A 柱、镜面、门框和视野，再核对前脸、轮拱和尾灯。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M075",
+   "label": "Scania K230UB",
+   "criteria": "按实车批次复核车头包角、前后悬、侧窗、门位及后部机舱，夜间能辨识尾灯组合。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M076",
+   "label": "BYD B12",
+   "criteria": "校正车顶设备舱、车侧比例及驾驶屏。电驱起步、再生制动和低速提示声单独试听。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M077",
+   "label": "Zhongtong N12",
+   "criteria": "比对前后灯组、门窗、车顶和两侧设备细节。与 B12 并排时能从轮廓辨别车型。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M078",
+   "label": "巴士座舱和路牌屏",
+   "criteria": "按实际右舵车型复核司机眼点、雨刷范围、后视镜与按钮。核查车头、侧面和尾部的线路号及方向。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M079",
+   "label": "出租车与接送",
+   "criteria": "按 Prius 实车复核车顶灯、计价器、内后视镜与后排。接客、载客、下客和空车时，灯牌、车门、费用同步。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M080",
+   "label": "驾驶动作与性能",
+   "criteria": "同步方向盘、踏板、制动灯和所有车辆的车轮，保留玻璃反射，不加手脚模型。小客车实测零百或公开区间加速，巴士测起步和制停距离。",
+   "stage": 6,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M081",
+   "label": "建线路台账",
+   "criteria": "每条记录绑定线路号、方向、起讫站、站序、运营日、有效期和来源。主线与支线分别列，另报去掉后缀后有多少独立主线。",
+   "stage": 7,
+   "status": "已修待验",
+   "summary": "建档 605 个编号、804 个方向。373 个纯数字编号、232 个带后缀编号，去后缀后为 378 组。缺少有效截止日的记录保留空值。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "fleet"
+   ]
+  },
+  {
+   "id": "M082",
+   "label": "首批 11 个编号复查",
+   "criteria": "复查 647、649、667、668、670、676、680、681、684、174e、196e 的双向已收录班次。抽取工作日及停驶日，漏班、错向、车型依据过期均退回。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M083",
+   "label": "648 路",
+   "criteria": "先补 Blk 875 发出 07:33 这一班的车型和日期依据，复测另一方向的站序和末班。",
+   "stage": 7,
+   "status": "资料不足",
+   "summary": "648 工作日 07:33 班次可核，缺始发时间与车牌的同日记录。",
+   "command": "检查 46449 的配车记录。",
+   "refs": [
+    "fleet"
+   ]
+  },
+  {
+   "id": "M084",
+   "label": "654 路",
+   "criteria": "先核 Treasure Crest 07:50 的车型和调配记录。对照同一运营日的相邻班次，排除跨日混用。",
+   "stage": 7,
+   "status": "资料不足",
+   "summary": "654 工作日 07:50 的旧配车记录已过期。晚班调配记录也有冲突。",
+   "command": "复查 67649 发车记录。",
+   "refs": [
+    "fleet"
+   ]
+  },
+  {
+   "id": "M085",
+   "label": "14e 路",
+   "criteria": "先核 Blk 403 07:25 的车型，专门对照快线与普通线的停靠差异。",
+   "stage": 7,
+   "status": "资料不足",
+   "summary": "14e 工作日 07:25 缺同日车型对应资料。",
+   "command": "复查 84211 首班。",
+   "refs": [
+    "fleet"
+   ]
+  },
+  {
+   "id": "M086",
+   "label": "655 与 665",
+   "criteria": "655 查 07:40、07:50，665 查 18:15、18:30。逐班存依据，重算两个方向的覆盖。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M087",
+   "label": "656 与 679",
+   "criteria": "656 查 07:40、18:10、18:25，679 查 07:25、07:45、07:55。前四组全通过后，双向样本齐全的编号有望从 11 增到 18。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M088",
+   "label": "扩充候选",
+   "criteria": "优先复核 651、657、661、673、675、677、678、683、963e，各还有 4 个配车缺口。用 646、652、666、30e、660 及后续合格线路补足，按资料完整度决定顺序。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M089",
+   "label": "高频线路压力测试",
+   "criteria": "960e 的 105 个时刻中 36 个已关联班次车型，851e 为 17/98。按日型逐条核对，连续多班同型车也要有独立依据。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M090",
+   "label": "排除错误默认值",
+   "criteria": "复核 169A 的 06:52、06:59 和 169B 的 07:29、07:42。无证据可保留可玩示意车，不能计入车型已核。",
+   "stage": 7,
+   "status": "通过",
+   "summary": "169A 工作日 06:52、06:59 和 169B 07:29、07:42 已复核。先单层后双层，分别采用该线路实拍出现的 A22 和 A95 示意。单独检查 12 月 21 至 27 日的选班、附近车流和停驶日，四班计入精确车型的数量为 0。",
+   "command": "node check-dispatch.mjs --network",
+   "refs": [
+    "tower",
+    "picA",
+    "picB",
+    "decks"
+   ]
+  },
+  {
+   "id": "M091",
+   "label": "优先线路补时刻",
+   "criteria": "给 179、95、123 各查完整运行日、首末班和发车表。只有班距时允许模拟发车，界面须标出推算，排除在精确班次统计外。",
+   "stage": 7,
+   "status": "已复现",
+   "summary": "179 常规班次保留首末班及班距。缺精确时刻的班次按模拟处理。",
+   "command": "打开 179、95、123 路线路页。",
+   "refs": [
+    "route179"
+   ]
+  },
+  {
+   "id": "M092",
+   "label": "日历切换",
+   "criteria": "逐项复核 2026 年 12 月 24、31 日的 59 条例外记录。测跨午夜、周六、周日、假日、特殊停驶和临时改道，过期例外自动停用。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M093",
+   "label": "班次与路上车辆一致",
+   "criteria": "由同一条班次记录驱动地图列表、候车、乘车和附近车流。切换时间、走远再回来不重复发车，区分计划时刻与实际延误。",
+   "stage": 7,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M094",
+   "label": "30 条逐线签收",
+   "criteria": "至少 30 个不同编号各有完整运营日历、站序、可驾驶路径和逐班发车及配车证据。双向逐向验，环线走完一圈，单向支线单列。另报多少主线，缺一项就退回候选。",
+   "stage": 7,
+   "status": "资料不足",
+   "summary": "626 个时刻样本中仅 197 个关联到逐班车型。尚未按完整运营日签收 30 个编号。",
+   "command": "node check-dispatch.mjs --network",
+   "refs": [
+    "fleet"
+   ]
+  },
+  {
+   "id": "M095",
+   "label": "距离与时钟",
+   "criteria": "固定 30、60 km/h 各跑 60 秒，分别走 500、1,000 米，误差不超过 1%。在 12、30、60 帧以及明显掉帧条件下复测。",
+   "stage": 8,
+   "status": "通过",
+   "summary": "30、60 km/h 各行驶 60 秒，分别抵达 500、1,000 米。掉帧样本含 1.72 秒长帧，新加坡已取消可见帧的时间截断。",
+   "command": "node check-baseline.mjs && node check-journey.mjs",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M096",
+   "label": "左侧通行",
+   "criteria": "从支路左转、右转过对向车流、环岛出入口、分隔道路掉头各留样例。出租车与公交不进入对向车道。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M097",
+   "label": "红绿灯与排队",
+   "criteria": "路口各方向按相位放行，车队依次起步。玩家保留操作权，闯红灯时系统不锁死车辆。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M098",
+   "label": "车道结束与汇流",
+   "criteria": "短匝道、施工减道和靠站后重新起步都要能找空隙汇入，录像检查急跳、穿插和长时间死锁。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M099",
+   "label": "路上公交的密度",
+   "criteria": "解除附近少量班车造成的同质化。固定上班日同一站连看 30 分钟，核对顺序、车型、车牌变化与可见车辆数量。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M100",
+   "label": "上下客与步行接驳",
+   "criteria": "站台、车门、下车点和过街通道连续。出租车停在可上下客侧，车门开启不会把乘客送进墙、绿带或行驶车道。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M101",
+   "label": "核实停车设施",
+   "criteria": "给模拟场逐个找现实入口、通道、净高、收费或使用限制。无法核实的保持模拟标记，替换时保留旧存档可用的最近落点。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M102",
+   "label": "手动泊车",
+   "criteria": "覆盖直入、倒入、斜入、压线、跨格、前后悬越界、未停稳和斜坡。按实际车身四角验收，车身完整在位后才可驻车。",
+   "stage": 8,
+   "status": "通过",
+   "summary": "51 个地面车位共 270 次正向及倒车入位。车身四角投影检查覆盖斜入、跨线、前后悬越界、未停稳和坡面误驻车。斜坡用合成姿态测试。",
+   "command": "node check-parking.mjs",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M103",
+   "label": "车库与离场",
+   "criteria": "先做一个地面场、一个多层场和一个地下场。验证入闸、排队、坡道、楼层、出口方向和限高提示，公交不进入小车位。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M104",
+   "label": "停车后再找车",
+   "criteria": "下车走入商场，跨地图、关闭再打开，能凭标记回到同一楼层和车位。解锁驶出后空位立即释放。",
+   "stage": 8,
+   "status": "已修待验",
+   "summary": "两城地面车位新增找车标记，按方向和直线距离指引。店内隐藏跨坐标系距离，K 可回到原车。地面泊位在浏览器实测乌节路 ORC-02 下车步行 4 米、刷新、K 回车及解锁，车位立即可用。再切回坂田，CLD-03 驻车与找车标记保留。多层和地下车库、商场往返的连续实测仍缺。",
+   "command": "node check-resume.mjs && node check-parking.mjs",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M105",
+   "label": "环境与音效",
+   "criteria": "街道、隧道、站厅和停车楼分开核对回声。对照日落、夜晚、雨天的车灯、路牌反光及挡风玻璃视野。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M106",
+   "label": "连续通勤验收",
+   "criteria": "同一存档完成驾车、停车、步行、乘巴士、下车、返程取车。核对实际用时与游戏内里程，不用传送跳过任何一段。",
+   "stage": 8,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M107",
+   "label": "199 路第二条南大路线",
+   "criteria": "按约 11.79 公里、27 次停靠跑完一圈。与 179 交叉比对共线路段、分流点和进校园方向。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M108",
+   "label": "95 路国大环线",
+   "criteria": "约 11.29 公里、30 次停靠。Kent Ridge 终站、行政楼、Buona Vista、Holland Village、NUH、中央图书馆逐段核对。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M109",
+   "label": "123 路圣淘沙往返",
+   "criteria": "去程约 20.98 公里、43 次停靠，回程约 19.28 公里、45 次。核对乌节、名胜世界 B1、Village Hotel 两侧和 Beach Station，双向不能简单逆序。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M110",
+   "label": "169A 兀兰出站",
+   "criteria": "从兀兰地下站场到 Opp Yishun 一带，约 12.22 公里、28 次停靠。重点检查坡道、出口分流、地下定位和路面续接。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M111",
+   "label": "960e 跨区快线",
+   "criteria": "去程约 23.59 公里、回程约 24.8 公里，各 23 次停靠。核对兀兰 B14、快速路入口、跳站、车道变化和返程出口。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M112",
+   "label": "161 路东北通勤",
+   "criteria": "比对两端换乘枢纽与中间快速路，连续穿越多个分区，检查途中车流和路牌是否因地图分块消失。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M113",
+   "label": "925A 周末短线",
+   "criteria": "复核样本中约 8.82 公里、18 次停靠的兀兰至 Kranji 行程。核对周六 07:01 的 MAN A22 和 07:18 的 Citaro，确认有效日期。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M114",
+   "label": "36 路机场环线",
+   "criteria": "按约 52.61 公里、61 次停靠核对 T2、机场道路、东海岸及市区循环。重点测回到同一站区时的不同停靠序号。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M115",
+   "label": "502 路长途循环",
+   "criteria": "约 54.83 公里、78 次停靠。每 10 站记录一次车内时间和资源使用，最后一段仍能正确报站和保存。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M116",
+   "label": "651 路路径差异",
+   "criteria": "对照约 25.20 与 25.31 公里的两份路径，重点查 Blk 749 附近。以有日期的道路和运营证据判断，不按较短路线选。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M117",
+   "label": "滨海湾出租车",
+   "criteria": "在市区接客，按正确方向送达可落客点，驶往停车场，步行到滨水地标。全程关闭小地图再跑一次，记下所有需要猜路的位置。",
+   "stage": 9,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M118",
+   "label": "选地图",
+   "criteria": "首页用鼠标、触屏或方向键选择深圳坂田和新加坡。游戏中按 M 或从设置切换，浏览器标题始终为 Carrick Reality。",
+   "stage": 10,
+   "status": "已修待验",
+   "summary": "浏览器实测首页鼠标和方向键选择、回车进入、M 菜单与设置返回。尚未用真实触屏复测。",
+   "command": "在首页选图，游戏内按 M 切换。",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M119",
+   "label": "双城断点续玩",
+   "criteria": "在两地分别停入不同车位，测试关闭、刷新、走路、车内、跨图和旧版迁移。保留位置、朝向、车型和驻车状态，不自动回出生点。",
+   "stage": 10,
+   "status": "通过",
+   "summary": "浏览器实测两城分别保留 BNL-03、CLD-03，覆盖刷新、关闭、换图和重开。用实际存取模块复跑 120 组双城测试，覆盖 51 个车位、两家门店、行驶、步行、深圳 5 款车、新加坡 4 条巴士线和两城旧版迁移。恢复行驶位置后车速归零。",
+   "command": "node check-resume.mjs && node check-baseline.mjs",
+   "refs": [
+    "game",
+    "baseline"
+   ]
+  },
+  {
+   "id": "M120",
+   "label": "多标签页保护",
+   "criteria": "旧版页面、新版两个窗口同时打开同城。让旧页在后台保持一段时间，再从当前页保存并重开，确保最近操作者的进度仍在。",
+   "stage": 10,
+   "status": "通过",
+   "summary": "实际同时打开 2.2.1 和两个 2.4.0 页面。旧版在南大，两个新版先后停在 BNL-01 与 BNL-03，旧版最后退出，重开保留 BNL-03。另模拟 360 次后台迟写。",
+   "command": "node check-baseline.mjs",
+   "refs": [
+    "game",
+    "baseline"
+   ]
+  },
+  {
+   "id": "M121",
+   "label": "地图与直达",
+   "criteria": "地标、道路、站点、停车位和商铺都能定位。检查地下入口、隔离带和高架下的目标，一键前往落在可用层和正确朝向。",
+   "stage": 10,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M122",
+   "label": "设置与简洁界面",
+   "criteria": "键位可查、车型可预览、时钟可切换。默认按当地时钟，手动选班后有回到同步时间的入口。常驻界面不堆目的地按钮。",
+   "stage": 10,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M123",
+   "label": "加载与恢复",
+   "criteria": "冷启动和缓存启动各跑 5 次。记录首个可操作画面，断网、数据损坏、显存不足均要有可读提示和安全重试。",
+   "stage": 10,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M124",
+   "label": "帧率与分块",
+   "criteria": "建议桌面 1080p 标准画质以中位 60 帧、最慢 1% 不低于 30 帧为目标。分别测试市中心、双层车后视镜、校园与地下站场。",
+   "stage": 10,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M125",
+   "label": "长时与离线",
+   "criteria": "连续运行 90 分钟，跨区往返并切图 10 次，检查内存是否持续增长。离线文件断网打开两张图，复测存档和停车。",
+   "stage": 10,
+   "status": "已复现",
+   "summary": "单文件版通过预览载入 B4，搭上 199 驶向第 2 站，切换坂田后恢复 CLD-03。尚未做 90 分钟、10 次切换、设备禁网实测。",
+   "command": "node offline.mjs /tmp/Carrick-Reality.html",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M126",
+   "label": "Western Water Catchment · 3",
+   "criteria": "先核南大校园所在的 Bahar 和周边连接，再查其余道路的开放范围。校园环道、坡度、校门和真实限制边界分别记录。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M127",
+   "label": "Jurong West · 9",
+   "criteria": "从文礼、Pioneer 各走一圈。核对裕廊坊、公交换乘、轨道桥下道路、住宅入口和南大方向选道。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M128",
+   "label": "Boon Lay · 4",
+   "criteria": "区分同名车站与工业区边界。核对厂区出入口、货车转弯和公共巴士能到达的最后一站。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M129",
+   "label": "Pioneer · 5",
+   "criteria": "复核先驱路一带的重型车道、跨区匝道、尽头和货场门口，标出需许可的通道。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M130",
+   "label": "Jurong East · 11",
+   "criteria": "逐层核对地铁桥、商场、换乘区和步道。停车场入口单列，近景和泊车俯视都不能被桥墩遮住。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M131",
+   "label": "Clementi · 9",
+   "criteria": "检查金文泰路两侧校园入口、巴士站和过街点。接入大学方向时不中断，桥上桥下分层。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M132",
+   "label": "Queenstown · 15",
+   "criteria": "分开检查国大、NUH、Buona Vista、one-north 和住宅街。走通大学城到中央图书馆的驾车及步行方案。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M133",
+   "label": "Bukit Batok · 9",
+   "criteria": "从市镇中心进入坡地住宅，检查山坡挡墙、组屋平台、短支路和公园边界。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M134",
+   "label": "Tengah · 6",
+   "criteria": "按资料日期核对新交付住宅、实际开放道路和施工围挡。规划中的连接单独标注。",
+   "stage": 11,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M135",
+   "label": "Downtown Core · 13",
+   "criteria": "按楼栋核对金沙、鱼尾狮、新达城和莱佛士坊周边视线。高架落点、单行方向、落客口和滨水步道连续。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M136",
+   "label": "Marina South · 1",
+   "criteria": "区分花园、车库、地铁口与建设用地。从主路按路牌找到当前开放的游客入口。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M137",
+   "label": "Marina East · 1",
+   "criteria": "核对沿海支路、堤坝、步行骑行通道和水岸标高。驶到道路尽头后能按实际权限换步行。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M138",
+   "label": "Straits View · 1",
+   "criteria": "验证滨海南侧高架、隧道、码头方向和临时封闭范围。路线不穿海、不跳层。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M139",
+   "label": "Singapore River · 3",
+   "criteria": "逐座桥核查桥头方向与两岸高差。驳船码头、克拉码头、罗拔申码头分别检查店面连续性。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M140",
+   "label": "Outram · 4",
+   "criteria": "复核牛车水骑楼、巷口、单行路和地铁出口。下车后从正确一侧走到街铺。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M141",
+   "label": "Bukit Merah · 17",
+   "criteria": "由红山接到港湾，核对巴士终站、坡道、VivoCity 外围、落客点和进岛入口。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M142",
+   "label": "Southern Islands · 2",
+   "criteria": "分开核查 Sentosa 与 Southern Group。复跑名胜世界地下一层和海滩站，其余岛屿按可用交通方式标记。",
+   "stage": 12,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M143",
+   "label": "Orchard · 3",
+   "criteria": "沿乌节路记录商场出现顺序、单行分流、地下车库与出租车排队点，夜间从反方向复查。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M144",
+   "label": "Museum · 3",
+   "criteria": "按博物馆、学校和公园边界校准退界与地形。核对跨街步行连接和车辆禁行段。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M145",
+   "label": "Rochor · 10",
+   "criteria": "区分小印度、武吉士周边店屋。按门牌、招牌、骑楼柱距和横街核对同一侧连续门面。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M146",
+   "label": "River Valley · 5",
+   "criteria": "核对坡地公寓、商住底层、河边步道和支路转弯，验证跨河后能走回正确入口。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M147",
+   "label": "Newton · 6",
+   "criteria": "用不同来向驶入环形路口，复核出口预告、地面箭头和转入辅路的时机。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M148",
+   "label": "Novena · 5",
+   "criteria": "医院入口、急诊和访客车道分流。复核绕行临时道路，不把受限口当作公共落点。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M149",
+   "label": "Tanglin · 4",
+   "criteria": "校准林荫道路、围墙、街坊退界和植物园方向的公开入口。遮挡墙后区域保持边界。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M150",
+   "label": "Bukit Timah · 8",
+   "criteria": "检查长距离主辅路、高架、排水渠、校园和支路。相邻同名道路分方向匹配，不跨渠吸附。",
+   "stage": 13,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M151",
+   "label": "Kallang · 9",
+   "criteria": "核对体育场、河桥、加冷路和交通枢纽周边道路。活动绕行与平日车道分开记录。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M152",
+   "label": "Geylang · 5",
+   "criteria": "逐段查芽笼巷号、道路方向和店屋门牌，核对夜间招牌照明、装卸位、路边停车限制。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M153",
+   "label": "Marine Parade · 5",
+   "criteria": "检查东海岸公园出入口、跨快速路步道、组屋与购物区之间的连接，防止车辆驶入骑行道。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M154",
+   "label": "Bedok · 8",
+   "criteria": "从勿洛中心分别进入住宅街与东海岸方向。逐站查停靠侧、雨棚、步行连廊和停车楼入口。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M155",
+   "label": "Tampines · 5",
+   "criteria": "核对区域中心、商场环路、换乘场和住宅编号。绕城一周检查多车道分流和方向牌。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M156",
+   "label": "Pasir Ris · 8",
+   "criteria": "检查车站周边施工阶段、公交枢纽、滨海公园和住宅回路，核对实际可用的通路。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M157",
+   "label": "Paya Lebar · 5",
+   "criteria": "着重核对规划区边界、机场外围和工业支路，防止将同名商业中心资料误挂到机场区域。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M158",
+   "label": "Changi · 3",
+   "criteria": "从快速路连续按航站楼路牌选道，核对 T1 至 T4、Jewel 周边、出租车上客和巴士进出层。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M159",
+   "label": "Changi Bay · 1",
+   "criteria": "复核沿海道路、岸线和实际开放范围。把填海或施工中的地块与可通行道路分开处理。",
+   "stage": 14,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M160",
+   "label": "Toa Payoh · 12",
+   "criteria": "复核大巴窑换乘站、环路及组屋底层通道。追踪同一站点不同线路的停靠差异。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M161",
+   "label": "Bishan · 3",
+   "criteria": "检查地铁、公交换乘、商场和公园边界。跨河桥两端与桥下步道按高差分层。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M162",
+   "label": "Ang Mo Kio · 12",
+   "criteria": "按 Avenue 与 Street 逐条检查宏茂桥网格和楼号。验证右转袋形车道、掉头点与公交停靠侧。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M163",
+   "label": "Serangoon · 7",
+   "criteria": "核对 NEX、换乘站、巴士出口和实龙岗花园支路。检查环岛与落客回路能重新驶回干道。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M164",
+   "label": "Hougang · 10",
+   "criteria": "复核后港住宅区、换乘站和旧商业街。检查平行辅路上的同名站是否能正确选边。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M165",
+   "label": "Sengkang · 7",
+   "criteria": "逐段核对轻轨高架、河岸、组屋与停车楼。检查高架柱、天桥和地面交通是否互相穿插。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M166",
+   "label": "Punggol · 7",
+   "criteria": "按水道分段复核榜鹅住宅、商业中心、新开发片区和跨水连接，测试下车到滨水步道。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M167",
+   "label": "Seletar · 4",
+   "criteria": "验证实里达航空园周边、低层街区和公开机场入口。禁行边界与可通行的环路分开。",
+   "stage": 15,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M168",
+   "label": "Woodlands · 9",
+   "criteria": "逐层复检地下换乘站、地面入口、Causeway Point、车库与跨境方向选道。测试旧版站场存档迁移。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M169",
+   "label": "Sembawang · 9",
+   "criteria": "核对三巴旺沿海公园、住宅环路和工业外围，检查路面结束处的掉头与步行通路。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M170",
+   "label": "Yishun · 9",
+   "criteria": "核对义顺换乘场、商住综合体、水库边界和住宅环路。给短线终点与对面站分别留截图。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M171",
+   "label": "Simpang · 4",
+   "criteria": "逐条区分现有道路、规划线和限制区域，以地面可见终点为准，不为了连通统计增加捷径。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M172",
+   "label": "Mandai · 3",
+   "criteria": "检查万礼景区公开入口、接驳巴士、停车与上下客点。沿森林边缘核对弯道视野和净空。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M173",
+   "label": "Sungei Kadut · 5",
+   "criteria": "从 Kranji 沿工业街行驶，核对货车出入口、铁路和河渠交叉。验证 925A 临时走向适用日期。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M174",
+   "label": "Choa Chu Kang · 6",
+   "criteria": "核对换乘站、轻轨下道路与住宅进出路径，测试车道收窄、匝道接续和停车场回环。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M175",
+   "label": "Bukit Panjang · 7",
+   "criteria": "区分道路、轻轨和公交换乘层，检查山坡支路与商场落客口。与西北相邻分区双向连通。",
+   "stage": 16,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M176",
+   "label": "Central Water Catchment · 1",
+   "criteria": "环查蓄水区外围道路、公开步道入口、停车点和岸线。核实哪些尽头属于自然边界。",
+   "stage": 17,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M177",
+   "label": "Lim Chu Kang · 1",
+   "criteria": "复核乡间道路、农场入口和有条件开放的连接。驶到尽头要能判断能否通行和返回。",
+   "stage": 17,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M178",
+   "label": "Tuas · 6",
+   "criteria": "核对大士工业路网、重型车辆路线、桥引道和港区外侧的公开边界，确认车道合流与远端路牌。",
+   "stage": 17,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M179",
+   "label": "Western Islands · 3",
+   "criteria": "逐岛核查岸线、桥梁和通行条件。专用道路在图中可识别，普通车辆不会被导航到限制区域内部。",
+   "stage": 17,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M180",
+   "label": "North-Eastern Islands · 1",
+   "criteria": "分岛核对轮渡抵达点、内部交通方式和可步行路径。地图直达明确所在岛屿，不虚构大陆公路连接。",
+   "stage": 17,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M181",
+   "label": "全岛覆盖对账",
+   "criteria": "55 个规划区和 332 个分区逐项对账。每区列开放道路长度、已走查比例、入口总数、已核路牌、未查清端点及估算建筑比例，空白不能计入通过。",
+   "stage": 18,
+   "status": "已复现",
+   "summary": "底图含 55 个规划区与 332 个分区。只有分区参考点，未将附近道路强行归区。",
+   "command": "node audit-island.mjs",
+   "refs": [
+    "network"
+   ]
+  },
+  {
+   "id": "M182",
+   "label": "路网验收",
+   "criteria": "对可达图中每条有向边检查合法前后继，按交通方式检查进出通路。误断、假通、错误跨层、驶入水面和无故穿墙均为阻断问题。",
+   "stage": 18,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M183",
+   "label": "无导航辨路",
+   "criteria": "每个有公共车行路的规划区至少选 2 段不同来向，由未参与制作的玩家关地图试驾。记录犹豫点，要求至少 90% 首次正确选道，错误指示全部修复。",
+   "stage": 18,
+   "status": "资料不足",
+   "summary": "需未参与制作的玩家按原条件进行无导航选道测试。",
+   "command": "",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M184",
+   "label": "街景盲测",
+   "criteria": "分区抽取白天、夜间和雨天车窗画面。遮住界面和地名，让熟悉当地的体验者从 4 个相似街段辨认，建议正确率至少 85%，低分区重新取景比对。",
+   "stage": 18,
+   "status": "资料不足",
+   "summary": "需熟悉当地的体验者进行遮名街景盲测。",
+   "command": "",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M185",
+   "label": "公交整体验收",
+   "criteria": "复验首批 30 个编号的所有已公布运营日型，逐班比对发车、车型证据和站序。对每条线路实际运行至少一个完整服务日，漏停、错向、虚构精确时刻为零。",
+   "stage": 18,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M186",
+   "label": "门到门计时",
+   "criteria": "按校园、商业区、工业区、机场与离岛交通方式各取样。每条同日型同时段至少 3 个现实参考，分别看行驶、等车、步行和停车，目标总时长中位偏差不超过 15%。",
+   "stage": 18,
+   "status": "待核",
+   "summary": "",
+   "command": "",
+   "refs": []
+  },
+  {
+   "id": "M187",
+   "label": "候选版封版",
+   "criteria": "线上和离线重跑 12 条代表行程、两城切图及泊车测试。无法进入、位置丢失、错层、受困等严重问题清零，列出仍未验证的地点和证据日期。",
+   "stage": 18,
+   "status": "已复现",
+   "summary": "本轮通过两城预览、泊车、双城切换与公交数值回归。12 条行程的在线和离线全流程差异尚待复验。",
+   "command": "node verify-milestones.mjs --all",
+   "refs": [
+    "game"
+   ]
+  },
+  {
+   "id": "M188",
+   "label": "持续更新",
+   "criteria": "每轮比较道路开通、施工、站点迁移、调班和店铺更替。把过期证据退回待核，说明受影响的地图、路线与旧存档，回归后再发布。",
+   "stage": 18,
+   "status": "已复现",
+   "summary": "保留 12 月 27 日增站通知。到期后复验脚本将 179 受影响记录退回待核，其他线路和街道仍需持续补核。",
+   "command": "node verify-milestones.mjs",
+   "refs": [
+    "future179"
+   ]
+  }
+ ],
+ "sources": {
+  "baseline": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "2.3.0 版源代码、合成测试存档、原版同机位截图及回归输出",
+   "url": "qa/v230/baseline.json"
+  },
+  "network": {
+   "date": "2026-12-16",
+   "grade": "推算",
+   "item": "道路中心线和建筑轮廓源自 OSM。转向、净高、车道及可进入性须逐段复查。",
+   "url": "https://download.geofabrik.de/asia/malaysia-singapore-brunei.html"
+  },
+  "wayfinding": {
+   "date": "2026-11",
+   "grade": "已核",
+   "item": "文礼西厅 B1–B6 分组和菠萝引导标志。导览图沿用旧底图，不能用于认定当前运营商。",
+   "url": "https://cdn.dementia.org.sg/uploads/2026/11/DSG-Find-Your-Way-Documentation-Nov-2026.pdf#page=39"
+  },
+  "boarding": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "179 在 B3，199 在 B4。199 临时调整至 B2 的安排已结束。",
+   "url": "https://landtransportguru.net/boon-lay-bus-interchange/"
+  },
+  "walls": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "连廊、转弯、立面、照明与招牌几何根据站图、照片和建筑轮廓拟合。下客位按模拟分配。",
+   "url": "https://landtransportguru.net/boon-lay-bus-interchange/"
+  },
+  "route179": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "179 首末班、区间班距、24 个站序位置和累计 9.6 公里。公开班距不代表逐班实发。",
+   "url": "https://travelguide.simplygo.com.sg/Bus/Info/179"
+  },
+  "future179": {
+   "date": "2026-12-27",
+   "grade": "待生效",
+   "item": "179、179A、179B 计划在 27221 与 27231 之间增设 27111。届时重新核验并迁移旧存档。",
+   "url": "https://www.smrt.com.sg/news-publications/newsroom/service-announcements/bus-services-179,-179a-and-179b-to-serve-additional-bus-stop/"
+  },
+  "fleet": {
+   "date": "2026-12-19",
+   "grade": "待查",
+   "item": "逐班车型需要日期、始发点、时刻与车辆对应。未确认项保留为空。",
+   "url": "https://sgwiki.com/wiki/Bus_Deployments_by_Service"
+  },
+  "game": {
+   "date": "2026-12-19",
+   "grade": "模拟",
+   "item": "游戏运行记录与程序化重建画面，用于版本间复测。",
+   "url": "dist/validation/record.json"
+  },
+  "nsc": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "陆交局 • Thomson Road 施工改道及 51011 迁移通知",
+   "url": "https://t.me/LTASingapore/3421"
+  },
+  "t5": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "51011 原始站点及 14 条线路，未确认临时站棚坐标",
+   "url": "https://buslah.com/stop/51011/"
+  },
+  "fu": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "07551 原始站点及 7 条线路",
+   "url": "https://buslah.com/stop/07551/"
+  },
+  "complex": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "福禄寿大厦 • 到达方式及入口照片",
+   "url": "https://fulushoucomplex.com/getting-there/fu-lu-shou-complex-bus-stop/"
+  },
+  "tower": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "Tower Transit • 169A 和 169B 的服务时间与起讫站",
+   "url": "https://www.towertransit.sg/route/169"
+  },
+  "decks": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "SgWiki • 工作日发车表及单双层配置，未提供四个班次的固定车型",
+   "url": "https://sgwiki.com/wiki/Trunk_Services_160_-_169#Short-Trip_169A"
+  },
+  "picA": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "169A • 两个发车时刻和线路实拍",
+   "url": "https://landtransportguru.net/bus169a/"
+  },
+  "picB": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "169B • 两个发车时刻和线路实拍",
+   "url": "https://landtransportguru.net/bus169b/"
+  },
+  "jpWalk": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "国家图书馆管理局的轮椅通行图，EW27 经 E 出口、裕廊坊进入转换站。",
+   "url": "https://www.nlb.gov.sg/main/main/-/media/NLBMedia/Documents/Visit-Us/Libraries/JWPL/Jurong-West-Public-Library-Wheel-Chair-Route-MRT-File.pdf"
+  },
+  "jpEast": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "B8、Buzz 与通道方位，照片只用作位置线索。",
+   "url": "https://www.nlb.gov.sg/main/main/-/media/NLBMedia/Documents/Visit-Us/Libraries/JWPL/Jurong-West-Library-Wheel-Chair-Route-Bus-File.pdf#page=3"
+  },
+  "closures": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "站台现状补核。A1、B16 和 B17 按施工期处理，A1 以当日社区更新为准，可能随施工调整。",
+   "url": "https://sgwiki.com/wiki/Boon_Lay_Bus_Interchange"
+  },
+  "arcWalk": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "南大步行指南第 15 页，27211 站到 The Arc 的 5 个方位对照点。",
+   "url": "https://www.ntu.edu.sg/docs/librariesprovider125/default-document-library/4ic3dcp-conference-information-18072023.pdf#page=15"
+  },
+  "arcSkin": {
+   "date": "2026-12-19",
+   "grade": "推算",
+   "item": "建筑师照片和六层体量。立面细部、入口、照明和坡度由模型估算。",
+   "url": "https://www.dca-architects.com/projects/others/ntu-the-arc"
+  },
+  "journeyTime": {
+   "date": "2026-12-19",
+   "grade": "已核",
+   "item": "179 环线全程公开参考范围为 35–48 分钟。未取得同班次的实车计时。",
+   "url": "https://landtransportguru.net/bus179/"
+  }
+ }
+}

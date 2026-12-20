@@ -1,0 +1,83 @@
+{
+ "bays": [
+  {
+   "id": "95109",
+   "way": 53236,
+   "level": -6.45,
+   "calls": 12,
+   "approaches": 1
+  },
+  {
+   "id": "95029",
+   "way": 40403,
+   "level": -6.45,
+   "calls": 12,
+   "approaches": 1
+  },
+  {
+   "id": "95159",
+   "way": 13071,
+   "level": 0,
+   "calls": 10,
+   "approaches": 2
+  },
+  {
+   "id": "43069",
+   "way": 17220,
+   "level": 0,
+   "calls": 8,
+   "approaches": 2
+  },
+  {
+   "id": "43061",
+   "way": 92237,
+   "level": 0,
+   "calls": 10,
+   "approaches": 1
+  },
+  {
+   "id": "43159",
+   "way": 32984,
+   "level": 0,
+   "calls": 1,
+   "approaches": 1
+  },
+  {
+   "id": "58549",
+   "way": 54921,
+   "level": 0,
+   "calls": 8,
+   "approaches": 2
+  },
+  {
+   "id": "58541",
+   "way": 109539,
+   "level": 0,
+   "calls": 9,
+   "approaches": 1
+  },
+  {
+   "id": "48111",
+   "way": 130608,
+   "level": -6.45,
+   "calls": 3,
+   "approaches": 1
+  },
+  {
+   "id": "48131",
+   "way": 137744,
+   "level": -6.45,
+   "calls": 4,
+   "approaches": 3
+  }
+ ],
+ "calls": 77,
+ "walking": 7854,
+ "geometry": {
+  "samples": 3655,
+  "tiles": 170,
+  "triangles": 1131066,
+  "checked": 1204733,
+  "contacts": []
+ }
+}

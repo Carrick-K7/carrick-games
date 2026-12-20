@@ -1,0 +1,130 @@
+// Distances are measured along the service path, including the inside of
+// a turn. Looking down a single forward ray misses cross traffic at bends.
+import {nearby,point,busHeight} from './sg-net.js'
+import {signalPhase} from './sg-flow.js'
+const {abs,min,max,cos,sin,sqrt,atan2}=Math
+const signals=new WeakMap(),committed=new WeakMap()
+function stopLines(b){
+ if(signals.has(b.seg))return signals.get(b.seg)
+ const lines=[]
+ for(const seg of b.seg){
+  const {x,z,u,v,l,start}=seg
+  nearby(x,z,tile=>{
+   for(const [a,c] of tile.s){
+    const dx=a-x,dz=c-z,d=dx*u+dz*v
+    if(d<0||d>l||abs(dx*v-dz*u)>9||abs(busHeight(b,start+d))>1.2)continue
+    const h=point(b.seg,start+d-10).h
+    lines.push({x:a,z:c,d:start+d,h})
+   }
+  },1+Math.floor(l/240))
+ }
+ lines.sort((a,c)=>a.d-c.d)
+ // Multiple nodes on the effective stop line and the far crossing of a
+ // junction should latch a single decision before entering the junction.
+ const result=lines.filter((p,i)=>!i||p.d-lines[i-1].d>36)
+ signals.set(b.seg,result)
+ return result
+}
+const slow=gap=>gap<=.12?0:min(gap*1.3,sqrt(4.4*gap))
+function lightLimit(b,c,t){
+ if(b.reverseEnd&&b.at<b.reverseEnd||c.elev>2||c.elev< -1)return Infinity
+ const line=stopLines(b).find(q=>q.d>b.at+7.2)
+ if(!line||line.d>b.at+69)return Infinity
+ const gap=line.d-b.at-10.5
+ const pass=committed.get(b)
+ if(pass&&(pass.line!==line||b.at<pass.at-.01))committed.delete(b)
+ if(committed.has(b)||gap< -1.5)return Infinity
+ const phase=signalPhase(line.x,line.z,line.h,t)
+ if(phase===2||phase===1&&gap<c.v*1.4+.6){
+  if(gap<max(.8,c.v*1.25))committed.set(b,{line,at:b.at})
+  return Infinity
+ }
+ return slow(max(0,gap))
+}
+function lookahead(b,dist){
+ const a=b.at+dist,p=point(b.seg,a),u=point(b.seg,a+5.1),v=point(b.seg,a-4.7)
+ const h=atan2(u.x-v.x,v.z-u.z)
+ return {x:p.x*.61+(u.x+v.x)*.195,z:p.z*.61+(u.z+v.z)*.195,
+  h,s:sin(h),c:cos(h),dist,elev:.072+busHeight(b,a)}
+}
+// Project both rectangles on all four axes. Cars parallel to a coach on
+// the adjacent lane do not need to stop behind its rear bumper.
+function touches(q,p,pad=0){
+ const dx=p.x-q.x,dz=p.z-q.z
+ if(abs(dx)>14||abs(dz)>14||abs(q.elev-p.elev)>2.4)return false
+ const l=(p.spec==='bus'?6.37:2.59)+pad,w=(p.spec==='bus'?1.36:1.05)+pad
+ const s=abs(sin(p.h-q.h)),c=abs(cos(p.h-q.h))
+ return abs(dx*q.c+dz*q.s)<1.42+l*s+w*c&&abs(dx*q.s-dz*q.c)<6.58+l*c+w*s&&
+  abs(dx*cos(p.h)+dz*sin(p.h))<w+6.58*s+1.42*c&&abs(dx*sin(p.h)-dz*cos(p.h))<l+6.58*c+1.42*s
+}
+export function busPreview(c,b){
+ if(!b||b.finished||b.reverseEnd&&b.at<b.reverseEnd||c.elev<0)return
+ const forecast=[]
+ const reach=min(b.total-b.at,max(42,c.v*c.v/4.2+12))
+ // Look far enough ahead to brake, but only hold cross traffic over the
+ // distance the coach can actually enter. A stopped 179 on St 63 used to
+ // reserve the next road 42 m ahead. That held the 258 across a car queue
+ // whose tail in turn blocked the 179. Keep the physical boxes at all times.
+ const reserve=min(reach,14+abs(c.v)*2.4+c.v*c.v/4.2)
+ for(let i=0;i<reach;i++){
+  const q=lookahead(b,i+1+Math.floor(b.at)-b.at)
+  // During a manual turn the front corner can still be over the previous
+  // lane after the route tangent has turned. Start at the real chassis and
+  // blend its current steering arc into the route over one wheelbase.
+  if(!b.auto&&q.dist<5.92){
+   const turn=Math.tan(c.steer||0)*q.dist/5.92,t=1-q.dist/5.92
+   const h=c.h+turn-q.h
+   q.x+=(c.x+sin(c.h+turn*.5)*q.dist-q.x)*t
+   q.z+=(c.z-cos(c.h+turn*.5)*q.dist-q.z)*t
+   q.h+=atan2(sin(h),cos(h))*t
+   q.s=sin(q.h);q.c=cos(q.h)
+  }
+  forecast.push(q)
+ }
+ return {
+  forecast,
+  // Suppress new merges into a turning coach's swept lane. A vehicle
+  // already in that lane must be allowed to leave it first.
+  conflict(p){
+   const dx=p.x-c.x,dz=p.z-c.z
+   if(abs(dx)>65||abs(dz)>65||abs(c.elev-p.elev)>2.4)return
+   const along=dx*sin(c.h)-dz*cos(c.h)
+   // A car already alongside the front corner can leave the junction
+   // before the back of the coach swings out. Holding it here can also
+   // trap the following queue across the exit of the bend.
+   if(along> -6&&along<11&&cos(p.h-c.h)<-.94)return
+   if(along>0&&forecast.some(q=>touches(q,p,.38)))return
+   // Do not reserve the far side against a car that is already crossing.
+   // It still has to stop for the coach's actual body in coachGap.
+   if(along>13&&p.legs?.some(l=>l.box?l.box.start-l.box.stop<p.d-2.4&&l.box.last>p.d-5:
+    l.crossing&&l.end-p.d<8&&l.end-p.d> -4))return
+   if(along>5&&cos(p.h-c.h)>.89)return
+   return position=>{
+    for(let i=0;i<forecast.length;i++){
+     const q=forecast[i]
+     if(q.dist>reserve)break
+     if(touches(q,position,.38))return true
+    }
+    return false
+   }
+  }
+ }
+}
+export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
+ if(!preview)return Infinity
+ let limit=lightLimit(b,c,time)
+ const {forecast}=preview,reach=forecast.length
+ for(const p of vehicles){
+  const dx=p.x-c.x,dz=p.z-c.z
+  const offset=dx*sin(c.h)-dz*cos(c.h)
+  if(dx*dx+dz*dz>(reach+14)**2||abs(p.elev-c.elev)>3.2||offset< -7)continue
+  if(offset< -1&&cos(c.h-p.h)>-.6)continue
+  for(let i=0;i<reach;i++){
+   const q=forecast[i]
+   if(!touches(q,p))continue
+   limit=min(limit,slow(i-(cos(p.h-q.h)<.85?4.8:1.65)))
+   break
+  }
+ }
+ return limit
+}
