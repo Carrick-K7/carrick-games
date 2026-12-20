@@ -4,9 +4,11 @@ import { library } from '../src/library';
 for (const [id, name] of library) {
   test('details, trailer and screenshots for ' + name, async ({ page }) => {
     const movies: string[] = [];
+    const fullSize: string[] = [];
     await page.route('**/*/current.json', (route) => route.abort());
     page.on('request', (r) => {
       if (r.resourceType() === 'media') movies.push(r.url());
+      if (/\/media\/fps\/[1-4]\.webp$/.test(r.url())) fullSize.push(r.url());
     });
     await page.goto('/');
     await page.locator('#shelf [data-id="' + id + '"]').click();
@@ -25,13 +27,23 @@ for (const [id, name] of library) {
           .slice(1)
           .map((item) => [(item as HTMLImageElement).naturalWidth, (item as HTMLImageElement).naturalHeight]),
       );
-    expect(shots).toEqual(Array(4).fill([1024, 576]));
+    expect(shots).toEqual(Array(4).fill(id === 'fps' ? [416, 234] : [1024, 576]));
+    expect(fullSize).toEqual([]);
+    const seconds = id === 'fps' ? 48 : 12;
+    await expect(page.locator('.legend time')).toHaveText('0:' + seconds);
+    await expect(page.locator('.legend time')).toHaveAttribute('datetime', 'PT' + seconds + 'S');
     expect(movies).toEqual([]);
     const video = page.locator('video');
     await page.getByRole('button', { name: '播放 · 实机预告片' }).click();
     await expect(video).toBeVisible();
     await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
-    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual([1024, 576, 12]);
+    expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual(
+      id === 'fps' ? [1280, 720, 48] : [1024, 576, 12],
+    );
+    if (id === 'fps') {
+      await video.evaluate((v) => { v.currentTime = 42; });
+      await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(42);
+    }
     expect(movies[0]).toContain('/media/' + id + '/trailer.mp4');
     const thumbnails = page.locator('.reel button');
     await thumbnails.nth(1).click();
@@ -47,6 +59,17 @@ for (const [id, name] of library) {
     await expect(viewer.locator('img')).toHaveAttribute('src', /\/1\.webp$/);
     await page.keyboard.press('ArrowLeft');
     await expect(viewer.locator('img')).toHaveAttribute('src', /\/4\.webp$/);
+    if (id === 'fps') {
+      for (const index of [4, 1, 2, 3]) {
+        const photo = viewer.locator('img');
+        await expect(photo).toHaveAttribute('src', new RegExp('/fps/' + index + '\\.webp$'));
+        expect(await photo.evaluate(async (img) => {
+          await img.decode();
+          return [img.naturalWidth, img.naturalHeight];
+        })).toEqual([2560, 1440]);
+        await page.keyboard.press('ArrowRight');
+      }
+    }
     await page.keyboard.press('Escape');
     await expect(page.locator('.poster')).toBeFocused();
     await page.locator('#language').click();

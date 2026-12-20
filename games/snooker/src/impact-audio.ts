@@ -42,31 +42,34 @@ export function prepareImpact(name: Sample, samples: Float32Array, rate: number)
   samples.fill(0, samples.length - skip);
   if (body) {
     peakEQ(samples, rate, 195, 0.65, -5);
-    peakEQ(samples, rate, 492, 1.4, -4.8);
-    peakEQ(samples, rate, 3600, 0.74, 4.2);
-    peakEQ(samples, rate, 8400, 0.94, 3.2);
+    peakEQ(samples, rate, 492, 1.4, -1.3);
+    peakEQ(samples, rate, 1510, 2.3, -3);
+    peakEQ(samples, rate, 3600, 0.74, 2.4);
+    peakEQ(samples, rate, 8000, 0.94, 2.4);
   }
   if (tip) {
     peakEQ(samples, rate, 2100, 1.4, -6);
-    peakEQ(samples, rate, 6900, 0.85, 4.4);
+    peakEQ(samples, rate, 6900, 0.85, 1.4);
   }
   if (ball) {
     // The three velocity layers come from one take. Treat the shared
     // ringing mode before blending them, retaining the initial crack.
-    peakEQ(samples, rate, 2270, 5.5, -7.2);
-    peakEQ(samples, rate, 4950, 0.92, 3.4);
-    peakEQ(samples, rate, 8200, 0.74, 2.5);
+    peakEQ(samples, rate, 2270, 5.5, -6.8);
+    peakEQ(samples, rate, 2070, 3.4, -5.7);
+    peakEQ(samples, rate, 4050, 0.92, 4.8);
+    peakEQ(samples, rate, 7200, 0.74, 2);
   }
   if (name === 'ball-pocket') peakEQ(samples, rate, 275, 1.15, -4.5);
 
   // Retain the pocket's own secondary knocks and the cloth-covered rail.
-  // The second cue take supplies only the short tip accent on hard strokes.
-  const decayMs = body ? 46 : tip ? 7 : ball ? 48 : Infinity;
+  // A short tip accent gains weight as the stroke speeds up.
+  const decayMs = body ? 42 : tip ? 9 : ball ? 35 : Infinity;
+  const transient = body ? 0.43 : ball ? 0.36 : 0;
   let peak = 0;
   for (let i = 0; i < samples.length; i++) {
     const ms = (i * 1000) / rate;
     const decay = Math.exp(-Math.max(0, ms - (tip ? 3 : 10)) / decayMs);
-    const attack = body || ball ? 0.7 + 0.3 * Math.exp(-Math.max(0, ms - 3) / 4) : 1;
+    const attack = 1 - transient + transient * Math.exp(-Math.max(0, ms - 3) / 4);
     samples[i] *= Math.min(1, ms / 0.35) * decay * attack;
     peak = Math.max(peak, Math.abs(samples[i]));
   }
@@ -80,7 +83,7 @@ export function prepareImpact(name: Sample, samples: Float32Array, rate: number)
 export function impactLayer(type: Sound, speed: number) {
   if (type === 'ball') return Math.min(2, Math.max(0, (speed - 0.15) / 1.5));
   if (type === 'cushion') return Math.min(1, Math.max(0, (speed - 0.15) / 2.5));
-  if (type === 'cue') return Math.min(0.19, Math.max(0, (speed - 1) * 0.078));
+  if (type === 'cue') return Math.min(0.525, 0.045 + Math.max(0, speed - 0.5) * 0.137);
   return 0;
 }
 

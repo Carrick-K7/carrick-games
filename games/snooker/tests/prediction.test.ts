@@ -1,6 +1,56 @@
 import { it } from 'vitest';
 import assert from 'node:assert/strict';
-import { World, newBall, R, H, W, guide, SnookerGame, recommendShot, powerGuide } from '../src/engine';
+import { World, newBall, R, H, W, guide, SnookerGame, recommendShot, powerGuide, distance } from '../src/engine';
+
+it('separates a hanger, a jaw rebound and a committed pot past the old 62 cm cutoff', () => {
+  for (const [power, offset, expected] of [
+    [27, 0, 'hanger'],
+    [28, 0, 'pot'],
+    [44, 0.004, 'pot'],
+    [44, 0.005, 'rebound'],
+    [44, -0.005, 'rebound'],
+  ] as const) {
+    const game = new SnookerGame('practice');
+    game.world.balls = [newBall(0, 0, { x: W / 2, y: 1.54 }), newBall(8, 1, { x: W / 2, y: 1.08 })];
+    const angle = -Math.PI / 2 + offset;
+    const forecast = (length: number) => powerGuide(game.balls, angle, power, { x: 0, y: 0 }, length);
+    assert.deepEqual(forecast(0), { segments: [], ghost: null, ball: null });
+    const normal = forecast(100);
+    const short = forecast(35);
+    assert.deepEqual(short.outcome, normal.outcome);
+    assert.deepEqual(forecast(500).outcome, normal.outcome);
+    const travel = short.segments.filter((s) => s.kind === 'object').reduce((sum, s) => sum + distance(s.a, s.b), 0);
+    assert.ok(travel > 0 && travel < 0.218);
+    const outcome = normal.outcome;
+    assert.ok(outcome);
+    assert.ok(game.shoot(angle, power));
+    for (let i = 0; i < 12000 && game.status === 'moving'; i++) game.tick();
+    assert.equal(game.world.potted.includes(8), expected === 'pot');
+    if (expected === 'pot') {
+      assert.equal(outcome.kind, 'pot');
+      assert.equal(outcome.pocket, 1);
+    } else {
+      assert.equal(outcome.kind, 'stop');
+      assert.ok(distance(outcome.point, game.balls[1]) < 0.00001);
+      assert.equal(outcome.nearPocket, expected === 'hanger' ? 1 : undefined);
+      assert.equal(!!outcome.rebound, expected === 'rebound');
+    }
+  }
+});
+
+it('tracks the first object through a cannon without crediting the second ball’s pot to it', () => {
+  const balls = [1.32, 0.93, 0.46].map((y, i) => newBall(i ? i + 7 : 0, i ? 1 : 0, { x: W / 2, y }));
+  const angle = -Math.PI / 2,
+    spin = { x: 0, y: 0 };
+  const forecast = powerGuide(balls, angle, 40, spin, 100);
+  const sim = new World(balls);
+  sim.strike(angle, 40, spin);
+  for (let i = 0; i < 12000 && sim.moving(); i++) sim.tick();
+  assert.deepEqual(sim.potted, [9]);
+  assert.equal(forecast.ball?.id, 8);
+  assert.equal(forecast.outcome?.kind, 'stop');
+  assert.ok(distance(forecast.outcome.point, balls[1]) < 0.00001);
+});
 
 it('aligns the predicted and actual thin cuts and keeps frozen balls on the table', () => {
   let worst = 0;

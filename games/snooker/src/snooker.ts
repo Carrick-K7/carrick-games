@@ -8,6 +8,7 @@ import { scoreboard } from './scoreboard';
 import { RECORDING } from './classic-recording';
 import { TableAudio } from './audio';
 import { CueControls, type Stroke } from './controls';
+import { drawGuideFeedback } from './guide-feedback';
 import {
   DT,
   R,
@@ -17,8 +18,10 @@ import {
   inD,
   guidePreset,
   nextGuideLength,
+  powerGuide,
   recommendShot,
   type AIShot,
+  type Guide,
   type Mode,
   type Vec,
 } from './engine';
@@ -63,6 +66,7 @@ export class Snooker extends BaseGame {
   private controls?: CueControls;
   private revision = 0;
   private position = 0;
+  private forecast?: { key: string; guide: Guide };
   private painted = -1;
   private lang?: boolean;
   private dark?: boolean;
@@ -921,6 +925,17 @@ export class Snooker extends BaseGame {
     }
   }
 
+  private predict(shot: Stroke, power: number, lift: number) {
+    const { angle, spin } = shot;
+    const { guideLength } = this.prefs;
+    const { pace } = this.game.world;
+    const key = [this.position, angle, power, spin.x, spin.y, lift, guideLength, pace].join('|');
+    if (this.forecast?.key !== key) {
+      this.forecast = { key, guide: powerGuide(this.game.balls, angle, power, spin, guideLength, lift, pace) };
+    }
+    return this.forecast.guide;
+  }
+
   draw(ctx: CanvasRenderingContext2D) {
     const replay = this.replay,
       g = replay?.game ?? this.game,
@@ -984,6 +999,12 @@ export class Snooker extends BaseGame {
       this.painted = this.revision;
       ctx.save();
       try {
+        const aim =
+          (cue ? cue.addressing : g.status === 'ready' || !!plan) && !g.blackChoice && !g.stalemate && !pose.blocked;
+        const guide =
+          aim && !replay && !this.placing && g.cue.active && this.prefs.guideLength
+            ? this.predict(shot, pull || shot.power, lift)
+            : undefined;
         const rendered = this.view.render(g, {
           score,
           venue: this.prefs.venue,
@@ -991,14 +1012,10 @@ export class Snooker extends BaseGame {
           cameraMode: this.prefs.view === 'smart' ? 'smart' : 'table',
           cameraLocked: !!this.controls?.active || !!this.stroke || this.presentationPaused || !!this.pending,
           angle: follow?.angle ?? shot.angle,
-          power: pull || shot.power,
-          spin: shot.spin,
-          guideLength: replay ? 0 : this.prefs.guideLength,
+          guide,
           placing: !replay && this.placing,
           selected: replay ? null : this.placing ? this.selected : (g.freeBall ?? g.colour),
-          aim:
-            (cue ? cue.addressing : g.status === 'ready' || !!plan) && !g.blackChoice && !g.stalemate && !pose.blocked,
-          lift,
+          aim,
           pose,
           follow: cue?.follow ?? !!follow,
           travel: cue
@@ -1016,9 +1033,10 @@ export class Snooker extends BaseGame {
                   : 0.007 + (pose.draw * (pull ?? 0)) / 100,
           now: replay ? g.world.time * 1000 : this.gameNow(),
           revision: this.revision,
-          position: this.position,
         });
         this.instantCamera = false;
+        if (rendered !== false && guide && g.humanTurn && !this.pending)
+          drawGuideFeedback(ctx, this.size, this.view, guide, g.balls, zh);
         if (rendered !== false && replay?.trace) this.drawTrace(ctx, replay);
       } catch (error) {
         if (this.view === this.two) throw error;

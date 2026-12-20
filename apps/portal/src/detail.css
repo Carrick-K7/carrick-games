@@ -1,6 +1,6 @@
 [data-view='detail'] header { border-bottom: 1px solid var(--edge); }
 .detail {
-  --accent: light-dark(#096e66, var(--tint));
+  --accent: #096e66;
   --mark: min(28vw, 476px);
   padding-bottom: max(env(safe-area-inset-bottom), 60px);
 }
@@ -12,7 +12,7 @@
   z-index: -1;
   background:
     radial-gradient(ellipse at 65% 25%, color-mix(in srgb, var(--tint) 11%, transparent), transparent 65%),
-    radial-gradient(ellipse at 23% 30%, light-dark(#a4bbc849, #547daa33), transparent 62%);
+    radial-gradient(ellipse at 23% 30%, #a4bbc849, transparent 62%);
 }
 .trail, .trail a, .turn, .legend, .viewer div { display: flex; align-items: center; }
 .trail { justify-content: space-between; padding: 16px 0 22px; color: var(--muted); }
@@ -110,11 +110,7 @@
 .detail :is(.wordmark span, .wordmark strong) { color: inherit; }
 .detail:is([data-id=reality], [data-id=snooker]) .wordmark span,
 .detail[data-id=poker] .wordmark strong { color: var(--accent); }
-.detail[data-id=fps] #game.with-logo img { filter: drop-shadow(0 3px 12px #0005); }
-:root[data-theme=light] .detail[data-id=fps] #game.with-logo img { filter: brightness(.44); }
-@media (prefers-color-scheme: light) {
-  :root[data-theme=system] .detail[data-id=fps] #game.with-logo img { filter: brightness(.44); }
-}
+.detail[data-id=fps] #game.with-logo img { filter: brightness(.44); }
 .guide { margin-top: clamp(35px, 4vw, 70px); border-top: 1px solid var(--edge); padding-top: clamp(20px, 2vw, 36px); }
 .guide h2 { font-size: clamp(22px, 1.8vw, 32px); letter-spacing: -.02em; }
 .guide ol {

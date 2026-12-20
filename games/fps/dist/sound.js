@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.13.1'
-import {tricks} from './tricks.js?v=2.13.1'
-import {knifeTime} from './loadout.js?v=2.13.1'
-import {footstepAudibility} from './footsteps.js?v=2.13.1'
-import {loadBank} from './preparation.js?v=2.13.1'
-import {overhang} from './elevation.js?v=2.13.1'
-import {Score,scoreScene} from './score.js?v=2.13.1'
-import {roomAt,deckAt,halls} from './layout.js?v=2.13.1'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.13.1'
-import {loadPlan} from './handling.js?v=2.13.1'
-import {cues} from './cues.js?v=2.13.1'
-import {fieldCues} from './field-cues.js?v=2.13.1'
+import {inspectDuration} from './inspection.js?v=2.14.0'
+import {tricks} from './tricks.js?v=2.14.0'
+import {knifeTime} from './loadout.js?v=2.14.0'
+import {footstepAudibility} from './footsteps.js?v=2.14.0'
+import {loadBank} from './preparation.js?v=2.14.0'
+import {overhang} from './elevation.js?v=2.14.0'
+import {Score,scoreScene} from './score.js?v=2.14.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.14.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.14.0'
+import {loadPlan} from './handling.js?v=2.14.0'
+import {cues} from './cues.js?v=2.14.0'
+import {fieldCues} from './field-cues.js?v=2.14.0'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -247,7 +247,7 @@ export class AudioEngine{
    this.score?.duck(at,.48,.16)
   }
   if(!this.bank){
-   this.note(2950,475,.094,.062,0,0,true)
+   this.note(2950,475,.122,.076,0,0,true)
    if(e.kill)this.note(590,93,.141,.138,.012,0,true)
    return
   }
@@ -261,8 +261,12 @@ export class AudioEngine{
    this.voice('down',overlap?.48:.77,at,0,rand(.921,.94),'hit')
    this.voice('bladeImpact',overlap?.138:.254,at+.046,0,.75,'hit',860)
    if(!overlap)this.voice('clasp',.114,at+.088,0,.72,'hit',3100)
-  }else this.voice('hit',.493,at,0,rand(.964,1.03),'hit')
-  if(e.head)this.voice('precision',e.kill?.178:.194,at+.009,0,rand(.98,1.025),'hit')
+  }else{
+   // Leave the attack of the shot intact, then clear a short space for impact.
+   this.duck('self',at+.013,.75,.05)
+   this.voice('hit',.72,at+.012,0,rand(.98,1.025),'hit')
+  }
+  if(e.head)this.voice('precision',e.kill?.218:.278,at+.018,0,rand(.98,1.025),'hit')
  }
  cancelHands(){
   this.lastBeat=-1

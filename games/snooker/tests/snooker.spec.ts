@@ -300,6 +300,7 @@ async function localFrame(page: Page) {
       scores: number[] = [];
     const app = create({
       canvas,
+      assetUrl: (path: string) => new URL(path, new URL(url, location.href)).href,
       logicalWidth: 980,
       logicalHeight: 620,
       isZhLang: () => true,
@@ -314,6 +315,113 @@ async function localFrame(page: Page) {
     return { app, scores };
   }, gameModuleUrl('snooker'));
 }
+
+test('a pack split keeps the first ball attack and frees complete layers when muted', async ({ page }) => {
+  const frame = await localFrame(page);
+  await frame.evaluate(({ app }) => {
+    app.audio.enabled = true;
+    app.audio.unlock();
+  });
+  await expect.poll(() => frame.evaluate(({ app }) => app.audio.buffers.size)).toBe(8);
+  const results = await frame.evaluate(({ app }) => {
+    const { audio, game } = app;
+    const ctx = audio.context as AudioContext;
+    // All contacts below are delivered in a single playback quantum.
+    let now = ctx.currentTime;
+    Object.defineProperty(ctx, 'currentTime', { get: () => now });
+    const active = () => Array.from(audio.impacts, (hit: any) => [...hit.sources]).flat();
+    const apex = game.balls.find((b: { id: number }) => b.id === 8);
+    const angle = Math.atan2(apex.y - game.cue.y, apex.x - game.cue.x);
+    const world = game.world;
+    let count = 0;
+    let first: AudioBufferSourceNode[] = [];
+    world.onEvent = (event: { type: string }) => {
+      if (event.type !== 'ball') return;
+      audio.play(event, 0);
+      if (count++ === 0) first = active();
+    };
+    world.strike(angle, 80, { x: 0, y: 0 });
+    for (let i = 0; i < 500 && !count; i++) world.tick();
+    world.tick();
+    const pack = active();
+    // Even unrelated rail impacts cannot cut off a fresh velocity blend.
+    for (let a = 1; a < 20; a++) audio.play({ type: 'cushion', speed: 1, a }, 0);
+    const crowded = active();
+    now += 0.06;
+    audio.play({ type: 'pot', speed: 1, a: 8 }, 0);
+    const later = active();
+    audio.silence();
+    const silent = active().length;
+    app.destroy();
+    return {
+      count,
+      first: first.length,
+      pack: pack.length,
+      crowded: crowded.length,
+      preserved: first.every((s) => crowded.includes(s)),
+      retired: first.every((s) => !later.includes(s)),
+      silent,
+    };
+  });
+  expect(results.count).toBeGreaterThan(16);
+  expect(results).toMatchObject({ first: 2, pack: 6, crowded: 16, preserved: true, retired: true, silent: 0 });
+});
+
+test('only a committed pot lights the object line and pocket when the player changes power', async ({ page }) => {
+  const frame = await localFrame(page);
+  const feedback = await frame.evaluate(({ app }) => {
+    const g = app.game;
+    g.hand = false;
+    g.mode = 'practice';
+    const red = g.balls.find((ball: { id: number }) => ball.id === 8);
+    const x = 3.569 / 2;
+    g.world.balls = [Object.assign(g.cue, { x, y: 1.54 }), Object.assign(red, { x, y: 1.08 })];
+    app.shot.angle = -Math.PI / 2;
+    g.changed();
+    const ctx = document.querySelector('canvas')!.getContext('2d')!;
+    const labels: string[] = [];
+    const arc = ctx.arc.bind(ctx);
+    let contactRings = 0;
+    ctx.arc = (cx, cy, ...args) => {
+      // The cue meets the red one ball diameter behind its centre.
+      if (Math.hypot(cx - x, cy - (1.08 + 0.0525)) < 0.002) contactRings++;
+      arc(cx, cy, ...args);
+    };
+    const fill = ctx.fillText.bind(ctx);
+    ctx.fillText = (text, x, y) => {
+      labels.push(text);
+      fill(text, x, y);
+    };
+    function mintAt(y: number) {
+      const point = app.view.project({ x, y });
+      const ratio = ctx.canvas.width / app.width;
+      const { data } = ctx.getImageData(Math.round(point.x * ratio) - 8, Math.round(point.y * ratio) - 8, 16, 16);
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 165 && data[i + 1] > 210 && data[i + 2] > 175) return true;
+      return false;
+    }
+    function check(power: number, length = 100, offset = 0) {
+      labels.length = 0;
+      app.prefs.guideLength = length;
+      app.shot.angle = -Math.PI / 2 + offset;
+      const slider = document.querySelector<HTMLInputElement>('.snk-slider input')!;
+      slider.value = String(power);
+      slider.dispatchEvent(new Event('input'));
+      app.renderFrame();
+      return [mintAt(0.55), mintAt(-0.077), labels.includes('停在袋口'), labels.includes('袋角弹出')];
+    }
+    const samples = [check(27), check(28), check(44, 100, 0.005), check(28, 35), check(28, 0)];
+    app.destroy();
+    return { samples, contactRings };
+  });
+  expect(feedback.contactRings).toBe(0);
+  expect(feedback.samples).toEqual([
+    [false, false, true, false],
+    [true, true, false, false],
+    [false, false, false, true],
+    [false, true, false, false],
+    [false, false, false, false],
+  ]);
+});
 
 test('the score shows the inferred colour, respects a nomination and offers free balls in place', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -443,6 +551,24 @@ test('accepts a deliberate forward delivery and keeps a return to the origin can
   expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });
 
+async function checkReplayTip(page: Page, label: string) {
+  const diagram = page.locator('.snk-replay-tip');
+  await expect(diagram).toBeVisible();
+  await expect(diagram).toHaveAccessibleName(label);
+  await expect(diagram.locator('b')).toHaveText(label.split(' · ')[1]);
+  const { spin } = await state(page);
+  const offset = await diagram.evaluate((el) => {
+    const ball = el.querySelector('.snk-ball-face')!.getBoundingClientRect();
+    const dot = el.querySelector('i')!.getBoundingClientRect();
+    return {
+      x: (dot.x + dot.width / 2 - ball.x) / ball.width,
+      y: (dot.y + dot.height / 2 - ball.y) / ball.height,
+    };
+  });
+  expect(offset.x).toBeCloseTo(0.5 + 0.4 * spin.x, 2);
+  expect(offset.y).toBeCloseTo(0.5 - 0.4 * spin.y, 2);
+}
+
 test('maximum replay seeks from the start, pauses for overlays and preserves the live frame', async ({ page }) => {
   const errors = await open(page);
   expect((await state(page)).pace).toBe('standard');
@@ -465,6 +591,9 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   await expect(match).toContainText('21 Apr 1997');
   await expect(match).toContainText('147 / 5:08');
   await expect(page.locator('.snk-strike')).toBeHidden();
+  await expect(controls.locator('.snk-replay-tip')).toHaveCount(0);
+  await expect(page.locator('.snk-spin')).toBeHidden();
+  await checkReplayTip(page, 'Spin (est.) · Low left');
   await expect.poll(async () => (await state(page)).shots).toBe(1);
   await page.keyboard.press('?');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-presentation', 'paused');
@@ -475,8 +604,10 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   await step('play').click();
   await step('next').click();
   expect((await state(page)).replay).toMatchObject({ number: 2, paused: true });
+  await checkReplayTip(page, 'Spin (est.) · High left');
   await page.keyboard.press('ArrowLeft');
   expect((await state(page)).replay).toMatchObject({ number: 1, seconds: 0, paused: true });
+  await checkReplayTip(page, 'Spin (est.) · Low left');
   await page.keyboard.press('g');
   await expect(step('trace')).toHaveAttribute('aria-pressed', 'true');
   for (const [width, height] of [
@@ -501,7 +632,7 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
     const bad = await page.evaluate(() => {
       const rects = [
         ...document.querySelectorAll(
-          '.snk-hud button,.snk-hud input,.snk-progress,.snk-board,#siteBrand,#helpBtn,#overflowBtn',
+          '.snk-hud button,.snk-hud input,.snk-progress,.snk-board,.snk-replay-tip,#siteBrand,#helpBtn,#overflowBtn',
         ),
       ]
         .map((b) => b.getBoundingClientRect())
@@ -527,6 +658,7 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   await expect.poll(async () => (await state(page)).renderer).toMatch(/-3d$/);
   await page.keyboard.press('c');
   expect(await state(page)).toMatchObject({ view: 'smart', replay: { number: 14, paused: true } });
+  await checkReplayTip(page, 'Spin (est.) · Low');
   await page.keyboard.press('2');
   await controls.locator('input').fill('36');
   expect(await state(page)).toMatchObject({
@@ -539,6 +671,7 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   await expect(board.locator('.snk-side b')).toHaveText(['147', '0']);
   await expect(board.locator('.snk-frame')).toHaveText('9 (19) 5');
   await expect(page.locator('.snk-progress time')).toHaveText('5:08');
+  await checkReplayTip(page, 'Spin (est.) · Low right');
   const trace = await page.locator('#gameCanvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
   await step('trace').click();
   await expect(step('trace')).toHaveAttribute('aria-pressed', 'false');
@@ -549,6 +682,8 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   ).toBe(true);
   await step('exit').click();
   await expect(controls).toBeHidden();
+  await expect(page.locator('.snk-replay-tip')).toBeHidden();
+  await expect(page.locator('.snk-spin')).toBeVisible();
   await expect(board.locator('.snk-side span')).toHaveText(['You', 'CPU']);
   expect(await state(page)).toMatchObject({
     angle,
@@ -631,6 +766,7 @@ test('start screen exposes the cameras, frame settings and the classic match wit
   await expect(start.locator('[data-watch="classic"]')).toContainText('经典对局');
   await start.locator('[data-watch="classic"]').click();
   await expect(page.locator('.snk-board .snk-side span')).toHaveText(['罗尼·奥沙利文', '米克·普莱斯']);
+  await checkReplayTip(page, '推算击点 · 低杆左塞');
   await expect(page.locator('.snk-playback')).toBeVisible();
   expect(await state(page)).toMatchObject({ replay: { kind: 'classic', count: 36 }, history: 0 });
   await page.locator('[data-step="exit"]').click();
@@ -646,6 +782,10 @@ test('review practice shots, then resume the same frame from the start screen', 
   const errors = await lobby(page);
   await page.locator('[data-start="practice"]').click();
   for (let n = 1; n <= 2; n++) {
+    if (n === 2) {
+      await page.keyboard.press('w');
+      await page.keyboard.press('d');
+    }
     await page.locator('.snk-slider input').fill('2');
     await page.locator('.snk-strike').click();
     await expect.poll(async () => (await state(page)).history).toBe(n);
@@ -654,7 +794,9 @@ test('review practice shots, then resume the same frame from the start screen', 
   const { scores, frame, cue, angle, time, undo } = await state(page);
   await page.locator('.snk-history').click();
   await expect(page.locator('.snk-playback input')).toHaveAttribute('max', '2');
+  await checkReplayTip(page, 'Cue spin · Centre');
   await page.locator('[data-step="next"]').click();
+  await checkReplayTip(page, 'Cue spin · High right');
   await page.locator('[data-step="trace"]').click();
   expect(await state(page)).toMatchObject({
     screen: 'replay',

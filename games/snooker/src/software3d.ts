@@ -543,7 +543,7 @@ export class Software3D {
       c.strokeStyle = m.color.getStyle();
       c.globalAlpha = m.opacity;
       c.lineWidth = 1;
-      if (m.isLineDashedMaterial) c.setLineDash([5, 5]);
+      if (m.isLineDashedMaterial && m.gapSize > 0) c.setLineDash([5, 5]);
       c.beginPath();
       for (let i = 0; i < p.count; i++) {
         const v = this.project(new T.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld));

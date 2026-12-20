@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {confirmationDuration} from '../dist/confirmation.js?v=2.13.1'
-import {Interface} from '../dist/hud.js?v=2.13.1'
+import {confirmationDuration} from '../dist/confirmation.js?v=2.14.0'
+import {Interface} from '../dist/hud.js?v=2.14.0'
 
 const hud=new Interface(createCanvas(96,96),false),c=hud.c,fx=hud.confirmation
 const p={hp:100},v={}
@@ -38,9 +38,10 @@ function sample(t){
 fx.register(0,{points:200});assert.equal(sample(.01).alpha,0)
 event(1,'hit')
 const hit=sample(1.08)
-assert(hit.white&&hit.ink&&!hit.red)
+assert(hit.white>=90&&hit.top>=18&&hit.ink&&!hit.red)
 assert(sample(1.16).alpha<hit.alpha)
-assert.equal(sample(1.19).alpha,0)
+assert(sample(1.19).alpha>0)
+assert.equal(sample(1.25).alpha,0)
 event(2,'hit',{head:true})
 const precise=sample(2.08)
 assert(precise.gold&&precise.top>precise.bottom&&!precise.red)
@@ -60,7 +61,7 @@ event(4.06,'hit')
 assert(sample(4.07).red)
 const next=sample(4.1)
 assert(next.white&&!next.red&&!fx.live(4.1))
-assert.equal(sample(4.26).alpha,0)
+assert.equal(sample(4.31).alpha,0)
 event(5,'kill')
 assert(!fx.head&&fx.live(5.01))
 event(5.02,'death')

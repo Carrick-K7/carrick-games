@@ -51,7 +51,7 @@
           { "icon": "tap", "action": "Tap the active camera to reframe. Change guides in the menu.", "actionZh": "再次点按当前机位可重新取景。菜单里可调引导线。" }
         ],
         "notes": [
-          { "audience": "all", "text": "The guide estimates travel at the selected power. The ghost ring shows first contact. Only guided practice suggests a line. Switch rooms or choose Venue overview from the menu without resetting the frame.", "textZh": "引导线按当前力度预测行程，虚圈标出首次接触位置。仅开启引导线的智能机位练习提供推荐方向。可在菜单切换场地或查看场馆全景，保留当前球局。" }
+          { "audience": "all", "text": "The ring marks first contact. A solid mint line and a check at the pocket predict that the first ball hit will drop at this power. Amber marks a stop at the jaws or a bounce out. Only guided practice suggests an aim. Changing rooms or viewing the venue keeps the frame.", "textZh": "虚圈标出首次接触位置。目标球线路变成薄荷绿实线，袋口出现对勾，表示按当前力度首颗被撞的球预计进袋。停在袋口或被袋角弹出时会显示琥珀色提示。仅开启引导线的智能机位练习提供推荐方向。切换场地或查看场馆全景会保留球局。" }
         ]
       },
       {

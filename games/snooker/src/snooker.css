@@ -70,6 +70,7 @@
 .snk-board,
 .snk-power,
 .snk-tip,
+.snk-replay-tip,
 .snk-message {
   border-radius: 12px;
   background-color: var(--panel);
@@ -381,9 +382,8 @@
 .snk-tip .snk-lift[data-manual='true'] {
   color: var(--gold);
 }
-.snk-tip .snk-spin {
+.snk-hud .snk-ball-face {
   position: relative;
-  margin-inline: 7px 2px;
   width: 54px;
   height: 54px;
   border-radius: 50%;
@@ -391,10 +391,13 @@
   box-shadow:
     0 0 0 2px var(--ink),
     0 0 0 3px #e7d4aa70;
+}
+.snk-tip .snk-spin {
+  margin-inline: 7px 2px;
   cursor: crosshair;
   touch-action: none;
 }
-.snk-spin::before {
+.snk-ball-face::before {
   content: '';
   position: absolute;
   inset: 10%;
@@ -404,7 +407,7 @@
     linear-gradient(#22323b56, #22323b56) center/1px 100% no-repeat,
     linear-gradient(#22323b56, #22323b56) center/100% 1px no-repeat;
 }
-.snk-spin i {
+.snk-ball-face i {
   position: absolute;
   top: var(--y);
   left: var(--x);
@@ -798,23 +801,54 @@
 }
 
 /* Playback occupies the same two safe bands as the live controls. */
-.snk-hud:not(.is-replay) :is(.snk-match, .snk-playback),
+.snk-hud:not(.is-replay) :is(.snk-match, .snk-replay-tip, .snk-playback),
 .snk-hud.is-replay :is(.snk-setup, .snk-bottom, .snk-choice) {
   display: none;
+}
+.snk-replay-tip {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  width: 144px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px 0 12px;
+  color: var(--soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.snk-replay-tip b {
+  display: block;
+  margin-top: 2px;
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 600;
+}
+.snk-replay-tip .snk-ball-face {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+.snk-replay-tip i {
+  width: 9px;
+  height: 9px;
 }
 .snk-playback {
   display: flex;
   align-items: center;
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Centre the transport until it meets the separate tip diagram. */
+  right: max(50% - 268px, var(--edge) + 154px);
   background: var(--panel);
   box-shadow:
     inset 0 0 0 1px var(--rule),
     0 2px 6px #0002;
   border-radius: 12px;
   bottom: var(--edge);
-  width: min(536px, 100% - 24px);
+  width: min(536px, 100% - 2 * var(--edge) - 154px);
   gap: 4px;
   padding: 5px;
 }
@@ -928,7 +962,25 @@
   stroke-width: 3;
 }
 @container snooker (max-width: 559px) {
+  .snk-replay-tip {
+    top: 12px;
+    bottom: auto;
+    right: 68px;
+    width: min(132px, 100% - 220px);
+    height: 44px;
+    padding: 0 6px 0 8px;
+    font-size: 11px;
+  }
+  .snk-replay-tip b {
+    font-size: 12px;
+  }
+  .snk-replay-tip .snk-ball-face {
+    width: 36px;
+    height: 36px;
+  }
   .snk-playback {
+    inset-inline: 0;
+    margin-inline: auto;
     width: calc(100% - 8px);
     gap: 0;
     padding: 3px;
@@ -982,6 +1034,13 @@
   }
 }
 @container snooker (max-width: 359px) {
+  .snk-replay-tip div span {
+    display: none;
+  }
+  .snk-replay-tip b {
+    font-size: 11px;
+    white-space: normal;
+  }
   .snk-top:has(.snk-undo:not([hidden])) .snk-history {
     position: absolute;
     top: 102px;
