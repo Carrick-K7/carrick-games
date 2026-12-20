@@ -136,6 +136,17 @@ export function canCheckIn(wealth: FortuneLedger, at: number): boolean {
     && isAmount(wealth.checkIns + 1);
 }
 
+export function checkInCountdown(lastCheckIn: string, at: number): string {
+  if (!lastCheckIn || !isTimestamp(at)) return '';
+  // Match canCheckIn even across daylight saving changes or a clock rollback.
+  const [year, month, day] = lastCheckIn.split('-').map(Number);
+  const midnight = new Date(year, month - 1, day + 1).getTime();
+  const seconds = Math.ceil((midnight - at) / 1000);
+  if (seconds <= 0) return '';
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+}
+
 export function checkIn(stats: GachaStats, at: number): boolean {
   const { wealth } = stats;
   if (!canCheckIn(wealth, at)) return false;

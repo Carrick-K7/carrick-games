@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GACHA_POOL, GACHA_TIER_ORDER } from '../src/gachaData';
 import {
-  canCheckIn, caseReward, checkIn, DAILY_BONUS, settle, balanceChange, START_BALANCE, TICKETS, todayEarned, usd,
+  canCheckIn, caseReward, checkIn, checkInCountdown, DAILY_BONUS, settle, balanceChange, START_BALANCE, TICKETS, todayEarned, usd,
 } from '../src/fortuneLedger';
 import {
   defaultGachaStats,
@@ -52,6 +52,16 @@ describe('Fortune simulated USD', () => {
     });
     expect(canCheckIn(stats.wealth, midnight)).toBe(true);
     expect(parseGachaStats(JSON.stringify(stats))).toEqual(stats);
+  });
+
+  it('counts up to the local midnight after the last claim, even if the clock goes back', () => {
+    const day = '2026-12-31';
+    expect(checkInCountdown('', beforeMidnight)).toBe('');
+    expect(checkInCountdown(day, midnight - 27 * 3600_000)).toBe('27:00:00');
+    expect(checkInCountdown(day, midnight - 3_723_000)).toBe('01:02:03');
+    expect(checkInCountdown(day, midnight - 1)).toBe('00:00:01');
+    expect(checkInCountdown(day, midnight)).toBe('');
+    expect(checkInCountdown(day, midnight + 1)).toBe('');
   });
 
   it('retains pre-dollar pulls without selling or repricing them', () => {

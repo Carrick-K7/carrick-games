@@ -36,6 +36,40 @@ for (const viewport of [{ width:1280,height:800 }, { width:320,height:568 }, { w
   });
 }
 
+test.describe('daily countdown', () => {
+  test.use({ timezoneId: 'America/New_York', viewport: { width: 320, height: 568 } });
+
+  test('tracks a 25-hour day, survives reload and unlocks at midnight without granting money', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('cg:gacha:lang', 'zh'));
+    await page.clock.setFixedTime(new Date('2026-11-01T00:00:01-04:00'));
+    await page.goto('/fortune/');
+    const daily = page.getByTestId('gacha-daily');
+    const timer = daily.locator('[role=timer]');
+    await expect(timer).toHaveCount(0);
+    await daily.click();
+    await expect(daily).toBeDisabled();
+    await expect(daily).toContainText('下次签到');
+    await expect(timer).toHaveText('24:59:59');
+    await page.reload();
+    await expect(timer).toHaveText('24:59:59');
+    await page.clock.setFixedTime(new Date('2026-11-01T23:59:58.700-05:00'));
+    await expect(timer).toHaveText('00:00:02');
+    const original = await timer.elementHandle();
+    await page.clock.setFixedTime(new Date('2026-11-01T23:59:59.999-05:00'));
+    await expect(timer).toHaveText('00:00:01');
+    expect(await original.evaluate(el => el.isConnected)).toBe(true);
+    await page.clock.setFixedTime(new Date('2026-11-02T00:00:00-05:00'));
+    await expect(daily).toBeEnabled();
+    await expect(daily).toContainText('签到 +$2,000');
+    await expect(timer).toHaveCount(0);
+    const ledger = () => page.evaluate(() => JSON.parse(localStorage.getItem('gacha-stats')!).wealth);
+    expect(await ledger()).toMatchObject({ total: 3000, checkIns: 1 });
+    await daily.click();
+    await expect(timer).toHaveText('24:00:00');
+    expect(await ledger()).toMatchObject({ total: 5000, checkIns: 2 });
+  });
+});
+
 test('daily claim, curve and wealth milestones survive reload, including a player below the ticket price', async ({page})=>{
   await page.goto('/fortune/');
   await page.evaluate(()=>{

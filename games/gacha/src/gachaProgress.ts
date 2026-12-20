@@ -1,6 +1,6 @@
 import { adjustStake, stakeButton } from './fortuneStake.js';
 import { HONORS } from './fortuneHonors.js';
-import { balanceChange, canCheckIn, DAILY_BONUS, TICKETS, todayEarned, usd, type FortuneMode } from './fortuneLedger.js';
+import { balanceChange, canCheckIn, checkInCountdown, DAILY_BONUS, TICKETS, todayEarned, usd, type FortuneMode } from './fortuneLedger.js';
 import { lobbyArt } from './fortuneLobbyArt.js';
 import type { GachaStats } from './gachaStorage.js';
 import './gachaProgress.css';
@@ -142,6 +142,7 @@ export class GachaNavigationHud {
     const daily = canCheckIn(wealth, now);
     const today = todayEarned(wealth, now);
     const home = screen === 'menu';
+    const countdown = home && !daily ? checkInCountdown(wealth.lastCheckIn, now) : '';
     const center = screen === 'wealth' || screen === 'stats';
     const opening = screen === 'unlock' || screen === 'opening';
     if (screen === 'vault' && chest) {
@@ -153,8 +154,12 @@ export class GachaNavigationHud {
     const balance = wealth.total - pending;
     const mode = screen === 'vault' ? 'case' : screen === 'dice' || screen === 'scratch' ? screen : undefined;
     const ticket = TICKETS.case * (screen === 'result' && balance < TICKETS.case * factor ? 1 : factor);
-    const key = [screen, zh, balance, stats.totalPulls, today, daily, wealth.streak, factor, paid, pending, wealth.honors].join(':');
-    if (this.signature === key) return;
+    const key = [screen, zh, balance, stats.totalPulls, today, daily, !!countdown, wealth.streak, factor, paid, pending, wealth.honors].join(':');
+    if (this.signature === key) {
+      // Only the digits change on a clock tick. Keep focus and the lobby intact.
+      if (countdown) nav.querySelector('[role=timer]')!.textContent = countdown;
+      return;
+    }
     this.signature = key;
     nav.dataset.gachaScreen = screen;
     nav.setAttribute('aria-label', zh ? 'Carrick Fortune 导航' : 'Carrick Fortune navigation');
@@ -172,7 +177,9 @@ export class GachaNavigationHud {
     this.syncAmount(balance);
     const amount = `<strong aria-hidden="true" data-value="balance" style="--digits:${usd(balance).length}"${this.credit ? ' data-credit' : ''}>${usd(this.shown)}</strong>
       <span class="ft-gain" aria-hidden="true" ${this.credit ? '' : 'hidden'}>+${usd(this.credit?.delta ?? 0)}</span>`;
-    const sign = daily ? (zh ? '签到' : 'Claim') + ' +' + usd(DAILY_BONUS) : (zh ? '今日已签到' : 'Claimed');
+    const sign = daily ? (zh ? '签到' : 'Claim') + ' +' + usd(DAILY_BONUS)
+      : countdown ? `<span class="ft-next-claim">${zh ? '下次签到' : 'Next claim in'}<span role="timer">${countdown}</span></span>`
+      : (zh ? '不可领取' : 'Unavailable');
     const again = wealth.total < TICKETS.case ? (zh ? '余额不足' : 'Insufficient funds') : (zh ? '再开一次' : 'Open again');
     const back = zh ? '返回' : 'Back';
     const focus = nav.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.nav : '';
