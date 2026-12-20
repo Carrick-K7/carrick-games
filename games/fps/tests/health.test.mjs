@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
-import {Round} from '../dist/sim.js?v=2.11.0'
-import {Interface} from '../dist/hud.js?v=2.11.0'
+import {Round} from '../dist/sim.js?v=2.11.1'
+import {Interface} from '../dist/hud.js?v=2.11.1'
 
 Object.assign(globalThis,{innerWidth:1330,innerHeight:820,devicePixelRatio:1,Path2D})
 const hud=new Interface(createCanvas(1,1),false),c=hud.c
