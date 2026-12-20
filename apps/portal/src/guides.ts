@@ -8,7 +8,7 @@ type Guide = {
 export const guides = {
   fps: {
     zh: {
-      shots: ['突破 · 小队夺点', '东岬港上空', '西库屋顶 · AWP 狙击', '爆破 · B 区安装炸弹'],
+      shots: ['突破 · 小队夺点', '东岬港上空', '跨轨天桥 · AWP 狙击', '爆破 · B 区手枪守点'],
       steps: [
         [
           '选一场战斗',
@@ -25,7 +25,7 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Breakthrough · Taking the objective', 'Above East Cape', 'AWP on the west rooftop', 'Planting at B'],
+      shots: ['Breakthrough · Taking the objective', 'Above East Cape', 'AWP on the rail overpass', 'Bomb mode · Holding B with a pistol'],
       steps: [
         [
           'Choose a battle',

@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.8。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.9。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -35,7 +35,7 @@ Villa 与 Snooker 的取景使用本机 Chromium 的 1600×1000 视口和 DPR 1�
 
 ### 实机预告片和截图
 
-FPS 的素材取自 2.14.0（`5851e4c8d9edd71a93107f7ecab63d8ac22542d4`）。48 秒实机预告片采用 1280×720、30 fps 的 H.264/AAC，包含在游戏引擎内安排的交火、运镜和武器展示。片中文字使用 Noto Sans CJK、Barlow Condensed 与原作字标。配乐剪自原作《破浪》，枪声、动作及命中取自原作 CC0 音效，另合成了鼓点、转场和计时提示，见[声音来源](../../games/fps/dist/art/AUDIO-CREDITS.txt)。4 张截图在 Chromium 用游戏的 WebGL 渲染器单独以 2560×1440 取景，列表用 416×234 缩略图，选择后加载大图。
+FPS 的[《东岬港 · 守住 B 区》第二版](public/media/fps/)取自 2.14.0（`5851e4c8d9edd71a93107f7ecab63d8ac22542d4`）。48 秒预告片采用 1920×1080、30 fps 的 H.264/AAC，含引擎内编排的交火、运镜和连续守点片段。片中文字使用 Noto Sans CJK、Barlow Condensed 与原作字标。配乐重新剪配自《破浪》，枪声、爆炸、命中与金属碰撞选自[游戏音效](../../games/fps/dist/art/AUDIO-CREDITS.txt)，脚步声全部重新合成。门户 1.2.8 的旧片曾使用 Eelke 的 [boots on aluminum ladder 01](https://freesound.org/people/Eelke/sounds/462598/)，录音页与整理包的署名许可版本记录不同，新片已替换该采样。4 张截图使用游戏 WebGL 渲染器以 2560×1440 单独取景，预览用 416×234 缩略图，选择后加载大图。
 
 Utopia 的[《早安，晴屿湾》与截图](public/media/utopia/)取自 2.1.0（`51000b6e2c547a10ce439eb64312e8caa3f818d5`）。14 个实机镜头使用 QA 时钟、镜头调度与隐藏界面取景。成片 40 秒、1920×1080、30 fps、H.264/AAC。配乐《First Crossing》与环境声为本次合成，使用游戏图标及 Outfit、Noto Sans CJK SC 字体。四张 3840×2160 截图从 WebGL 画布独立导出，详情页先加载 416×234 缩略图，选择后再请求对应大图。
 
@@ -53,7 +53,7 @@ Villa 使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Ch
 
 | 作品 | 录制内容 | 截图帧号，从 0 起 |
 | --- | --- | --- |
-| FPS | 突破夺点、东岬港上空、西库狙击和 B 区安装 | 独立高清取景 |
+| FPS | 突破夺点、东岬港上空、跨轨天桥狙击和 B 区手枪守点 | 独立高清取景 |
 | Villa | 庭院、客厅、车库、驾驶。通过原有测试机位调用 VillaGame 绘制 | 32、70、142、217 |
 | Reality | 179 路双层巴士、滨海湾花园、坂田黄昏、深圳驾驶舱 | 独立 4K 取景 |
 | Utopia | 晴屿湾全景、海风咖啡、海滨过山车和落日列车 | 独立 4K 取景 |

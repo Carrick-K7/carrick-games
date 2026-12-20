@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { library } from '../src/library';
 
 const hdMedia: Partial<Record<(typeof library)[number][0], { video: number[]; photo: number[] }>> = {
-  fps: { video: [1280, 720, 48], photo: [2560, 1440] },
+  fps: { video: [1920, 1080, 48], photo: [2560, 1440] },
   reality: { video: [1920, 1080, 60], photo: [3840, 2160] },
   utopia: { video: [1920, 1080, 40], photo: [3840, 2160] },
   snooker: { video: [1280, 720, 48], photo: [2560, 1440] },
