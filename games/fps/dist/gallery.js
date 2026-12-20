@@ -1,6 +1,11 @@
 // Coordinates (u,v) run across the gallery and along its two opposing flights.
 // The customs office is shallower, so its flights run east/west.
 export const upperLevel=3.8, slab=.32
+// Close the strip between a loading door and the cladding wherever an
+// upper landing meets the facade. Collision and the visible beam share it.
+export function doorHead(room,side){
+ return galleries[room.id]?.cross===side ? upperLevel-slab-.14 : side?3.95:4.6
+}
 export const galleries=[]
 export function makeGalleries(halls){
  if(galleries.length)return

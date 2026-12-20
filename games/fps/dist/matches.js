@@ -1,8 +1,8 @@
-import {free,clear,trace} from './world.js?v=2.13.1'
-import {breakthrough,coast} from './harbour.js?v=2.13.1'
-import {deckAt} from './layout.js?v=2.13.1'
+import {free,clear,trace} from './world.js?v=2.14.0'
+import {breakthrough,coast} from './harbour.js?v=2.14.0'
+import {deckAt} from './layout.js?v=2.14.0'
 
-import {control,startControl,updateControl} from './control.js?v=2.13.1'
+import {control,startControl,updateControl} from './control.js?v=2.14.0'
 // All match types share the same harbour, streaming set and world simulation.
 // Only the spawn line, active objectives, roster and scoring change.
 const pier=breakthrough.zones[1],hall=breakthrough.zones[2]

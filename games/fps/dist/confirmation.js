@@ -1,4 +1,4 @@
-import {clamp,kits} from './world.js?v=2.13.1'
+import {clamp,kits} from './world.js?v=2.14.0'
 export const sourceName=id=>kits[id]?.name??(id==='frag'?'手雷':id==='rpg'?'RPG-7':'')
 export const confirmationDuration=.35
 const easeOut=u=>1-(1-clamp(u))**3
@@ -7,14 +7,14 @@ const easeOut=u=>1-(1-clamp(u))**3
 // on a headshot so its silhouette stays distinct without relying on colour.
 function mark(c,x,y,gap,end,alpha,head,kill,flash){
  c.save();c.translate(x,y);c.globalAlpha*=alpha
- const width=kill?3.75:2.18,half=width/2
+ const width=kill?4.1:3.15+flash*.7,half=width/2
  const inner=gap*Math.SQRT2,outer=end*Math.SQRT2
  const base=head?'#ffce59':'#f8fcff'
  const face=c.createRadialGradient(0,0,inner,0,0,outer+(head?5:0))
  face.addColorStop(0,head?'#fff0af':'#ffffff')
  face.addColorStop(kill?.19:.48,base)
  face.addColorStop(kill?.23:.8,kill?'#ff6842':head?'#ffc440':'#e5f7ff')
- face.addColorStop(1,kill?'#ef3824':head?'#ffad33':'#b5d6e9')
+ face.addColorStop(1,kill?'#ef3824':head?'#ffcb45':'#b5d6e9')
  c.beginPath()
  for(const sx of [-1,1])for(const sy of [-1,1]){
   const length=outer+(head&&sy<0?5:0)
@@ -29,7 +29,7 @@ function mark(c,x,y,gap,end,alpha,head,kill,flash){
    line(from-half,half*.61);c.closePath()
   }
  }
- c.lineJoin='round';c.lineWidth=1.9;c.strokeStyle='#08121dd9';c.stroke()
+ c.lineJoin='round';c.lineWidth=2.3;c.strokeStyle='#070e16eb';c.stroke()
  c.fillStyle=face;c.fill()
  if(kill&&flash>.02){
   c.globalAlpha*=flash*.75;c.fillStyle=head?'#fff1b1':'#ffe5cb'
@@ -39,8 +39,8 @@ function mark(c,x,y,gap,end,alpha,head,kill,flash){
 }
 export function contact(c,x,y,u,head){
  if(u<0||u>=1)return
- const snap=easeOut(u*3.1)
- mark(c,x,y,9-2.4*snap,16-2*snap,clamp((1-u)*2.3),head,false,0)
+ const snap=easeOut(u*2.75)
+ mark(c,x,y,10-3.8*snap,21.5-5*snap,clamp((1-u)*2.15),head,false,1-snap)
 }
 
 export class Confirmation{
@@ -56,7 +56,7 @@ export class Confirmation{
  }
  draw(c,x,y,t){
   if(!this.live(t)){
-   if(this.hitAt>this.killAt)contact(c,x,y,(t-this.hitAt)/(this.precise?.218:.185),this.precise)
+   if(this.hitAt>this.killAt)contact(c,x,y,(t-this.hitAt)/(this.precise?.275:.245),this.precise)
    return
   }
   const age=t-this.killAt,snap=easeOut(age/.1),fade=clamp((age-.16)/(confirmationDuration-.16))

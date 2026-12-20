@@ -1,8 +1,8 @@
-import {buildYards} from './yards.js?v=2.13.1'
-import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.13.1'
-import {elevation,raise,dispatchFloor} from './elevation.js?v=2.13.1'
-import {expand} from './harbour.js?v=2.13.1'
-import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage} from './gallery.js?v=2.13.1'
+import {buildYards} from './yards.js?v=2.14.0'
+import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.14.0'
+import {elevation,raise,dispatchFloor} from './elevation.js?v=2.14.0'
+import {expand} from './harbour.js?v=2.14.0'
+import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage,doorHead} from './gallery.js?v=2.14.0'
 // Shared harbor architecture: collision, navigation, reverb and art read the same footprint.
 export const halls=[
  {id:0,x:-20,z:44,w:16,d:22,h:8.2,gap:6,coat:0xa54229,code:'01',sign:'FERRY  /  REPAIR'},
@@ -39,6 +39,8 @@ export function buildDistrict(boxes,put){
   for(let s of [-1,1]){
    let front=z+s*d/2,half=(w-gap)*.5
    frontage(a,s,(u,width,lo,hi)=>wall('lintel',x+u,front,width,.45,hi-lo,lo,id))
+   const head=doorHead(a,false),sideHead=doorHead(a,true)
+   if(head<4.6)wall('lintel',x,front,gap,.45,4.6-head,head,id)
    for(const k of [-1,1]){
     // Fixed cladding on either side of the doorway.
     const wide=Math.min(3,half-1.12)
@@ -47,6 +49,7 @@ export function buildDistrict(boxes,put){
    }
    const side=x+s*w*.5
    wall('lintel',side,z,.4,d,h-3.95,3.95,id)
+   if(sideHead<3.95)wall('lintel',side,z,.4,5,3.95-sideHead,sideHead,id)
    const L=(d-5)*.5
    for(const k of [-1,1]){
     wall('pier',side,z+k*(d-L)*.5,.46,L,3.95,0,id)

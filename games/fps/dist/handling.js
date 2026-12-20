@@ -1,8 +1,9 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.13.1'
-import {deckAt} from './layout.js?v=2.13.1'
-import {coast} from './harbour.js?v=2.13.1'
-export const cast={duration:1.05,pin:.30,release:.5,fuse:1.95}
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.14.0'
+import {deckAt} from './layout.js?v=2.14.0'
+import {coast} from './harbour.js?v=2.14.0'
+// Five seconds from pin pull, including the hold and the forward swing.
+export const cast={duration:1.05,pin:.30,release:.5,fuse:5}
 export const seatAt=.707
 export const cuesForLoad=[[.18,'catch'],[.274,'free'],[.466,'pouch'],[.572,'cloth'],[seatAt,'seat'],[.846,'recover']]
 // A mounted 1× sight occupies the same space above the action as a scope.
@@ -95,7 +96,7 @@ export function release(r){
  const rate=Math.max(0,trace(r.boxes,r.eyeX,r.eye,r.eyeZ,dx,up,dz,1)-.015)
  const k=rate<.984?Math.max(0,rate-.1):1,a=p.pitch+.194
  const x=r.eyeX+dx*k,y=r.eye+up*k,worldZ=r.eyeZ+dz*k
- return {owner:p,t:cast.fuse-(r.cook||0),age:0,x,y,z:worldZ,clean:k===1,startX:x,startY:y,startZ:worldZ,
+ return {owner:p,t:cast.fuse-(cast.release-cast.pin)-(r.cook||0),age:0,x,y,z:worldZ,clean:k===1,startX:x,startY:y,startZ:worldZ,
   vx:s*Math.cos(a)*22,vy:Math.sin(a)*22+2,vz:-c*Math.cos(a)*22,
   pitch:rx+p.pitch,yaw:ry-p.yaw,roll:rz+roll,spin:12.5,impact:-1,radius}
 }
@@ -147,10 +148,8 @@ export function advanceProp(r,g,dt){
   r.event('bounce',{x:g.x,y:g.y,z:g.z,material,power:clamp(strongest/12)})
  }
 }
-// The fuse runs on simulation time during both the hold and the forward swing.
-// A quick tap retains the original travel time after leaving the hand.
 export function fuseLeft(r){
- return r.cook>0?Math.max(0,cast.fuse+cast.release-(cast.duration-r.throwTime)-r.cook):0
+ return r.cook>0?Math.max(0,cast.fuse-(cast.duration-r.throwTime-cast.pin)-r.cook):0
 }
 export function dropArmed(r){
  if(!r.cook)return

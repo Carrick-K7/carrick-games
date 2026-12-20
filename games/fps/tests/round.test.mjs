@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {Round} from '../dist/sim.js?v=2.13.1';
-import {clear,free,kits,zones,dist,primaries} from '../dist/world.js?v=2.13.1';
-import {marksmen} from '../dist/loadout.js?v=2.13.1';
+import {Round} from '../dist/sim.js?v=2.14.0';
+import {clear,free,kits,zones,dist,primaries} from '../dist/world.js?v=2.14.0';
+import {marksmen} from '../dist/loadout.js?v=2.14.0';
 let seed=102;
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const input=(r,t,k={})=>{for(let i=0;i<t*60;i++)r.update(1/60,k)};
@@ -24,7 +24,7 @@ for(const id of primaries){
  input(r,.3,{fire:true});assert.ok(r.supply[slot]<kits[id].mag);
  r.refill();input(r,4.2);assert.equal(r.supply[slot],kits[id].mag);
  r.select(1-slot);input(r,.5);assert.equal(r.gun.name,slot?'AK47':'毛瑟');
- r.throw();assert.equal(r.grenades.length,0);input(r,.52);assert.equal(r.grenades.length,1);input(r,3);assert.equal(r.grenades.length,0);
+ r.throw();assert.equal(r.grenades.length,0);input(r,.52);assert.equal(r.grenades.length,1);input(r,3);assert.equal(r.grenades.length,1);input(r,2);assert.equal(r.grenades.length,0);
  r.aim=true;input(r,.5);assert.ok(r.ads>.98);
  input(r,.34,{jump:true,KeyW:true});assert.ok(r.p.y>.85);
  input(r,.7);assert.equal(r.p.y,0);

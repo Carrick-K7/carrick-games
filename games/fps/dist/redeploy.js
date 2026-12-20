@@ -1,11 +1,10 @@
-import {installed} from './attachments.js?v=2.13.1'
-import {groups,groupIndex,equipped,slotShort} from './loadout.js?v=2.13.1'
-import {kits,clamp} from './world.js?v=2.13.1'
-import {silhouette} from './ui.js?v=2.13.1'
-import {workbench,bindBench} from './workbench.js?v=2.13.1'
+import {installed} from './attachments.js?v=2.14.0'
+import {groups,groupIndex,equipped,slotShort} from './loadout.js?v=2.14.0'
+import {kits,clamp} from './world.js?v=2.14.0'
+import {silhouette} from './ui.js?v=2.14.0'
+import {workbench,bindBench} from './workbench.js?v=2.14.0'
 
-// The waiting strip leaves the camera live. Only an explicit edit pauses
-// the round and builds the weapon preview.
+// The editor owns input while the match continues behind the preview.
 export class Redeploy{
  constructor(choose,touch,modify,hold,preview,spawn){
   Object.assign(this,{choose,touch,modify,hold,preview,spawn,held:false})
@@ -39,7 +38,7 @@ export class Redeploy{
   this.loadout.hidden=!this.held
   this.pause.innerHTML=(bomb?(this.held?'确认并观战':'继续观战'):this.held?'确认并复活':'立即复活')+' <kbd>Enter</kbd>'
   this.edit.hidden=this.held
-  this.status.textContent=this.held?'对局已暂停':bomb?'下回合部署':'自动复活'
+  this.status.textContent=this.held?'战斗进行中':bomb?'下回合部署':'自动复活'
   this.update(this.r)
  }
  editGun(){
@@ -53,9 +52,9 @@ export class Redeploy{
  confirm(){
   if(!this.r)return
   if(this.r.format!==2)this.spawn()
-  const paused=this.held
+  const editing=this.held
   this.leave()
-  if(paused)this.hold(false)
+  if(editing)this.hold(false)
  }
  toggle(){if(this.held)this.confirm();else this.editGun()}
  count(item){
@@ -92,7 +91,8 @@ export class Redeploy{
  update(r){
   if(!this.r||this.root.hidden)return
   const bomb=r.format===2
-  this.timer.textContent=this.held?'当前配装':bomb?(r.pauseLeft?'下回合 '+r.pauseLeft.toFixed(1)+' s':r.living[r.team]+' 对 '+r.living[1-r.team]):Math.max(.1,r.p.dead).toFixed(1)+' s'
+  const seconds=Math.max(0,Math.ceil(r.left))
+  this.timer.textContent=this.held&&!r.pauseLeft?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):bomb?(r.pauseLeft?'下回合 '+r.pauseLeft.toFixed(1)+' s':r.living[r.team]+' 对 '+r.living[1-r.team]):Math.max(.1,r.p.dead).toFixed(1)+' s'
   this.track.style.transform='scaleX('+(bomb?1:clamp(r.p.dead/Math.max(.1,r.respawnSeconds-(r.deploymentAt-r.p.lastDamage))))+')'
   if(this.held||!document.pointerLockElement)this.cursor.hidden=true
  }

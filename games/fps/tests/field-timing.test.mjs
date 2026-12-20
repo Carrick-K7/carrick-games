@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.13.1'
-import {kits,mobility} from '../dist/world.js?v=2.13.1'
-import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.13.1'
-import {equipment,knifeTime} from '../dist/loadout.js?v=2.13.1'
-import {Tape} from '../dist/tape.js?v=2.13.1'
+import {Round} from '../dist/sim.js?v=2.14.0'
+import {kits,mobility} from '../dist/world.js?v=2.14.0'
+import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.14.0'
+import {equipment,knifeTime} from '../dist/loadout.js?v=2.14.0'
+import {Tape} from '../dist/tape.js?v=2.14.0'
 
 const dt=1/60
 function solo(cfg={}){
@@ -58,13 +58,13 @@ for(const blade of [10,11]){
   assert.equal(live.grenades.length,other.grenades.length)
   if(i===77){
    close(cast.duration-live.throwTime,cast.pin)
-   close(fuseLeft(live),cast.fuse+cast.release-78*dt)
+   close(fuseLeft(live),4)
    assert.equal(live.frags,2);assert.equal(live.grenades.length,0)
   }
   if(i===89){
    const [g]=live.grenades
    close(g.x,castPose(cast.release)[0]);assert.ok(g.x>0)
-   close(g.t,cast.fuse-1);close(g.t,other.grenades[0].t)
+   close(g.t,3.8);close(g.t,other.grenades[0].t)
    assert.equal(live.frags,1);assert.equal(fuseLeft(live),0)
   }
  }
@@ -77,15 +77,47 @@ for(const blade of [10,11]){
  r.damage(r.p,{...r.p,i:16,team:1},200)
  assert.equal(r.frags,1);assert.equal(r.cook,0)
  assert.equal(r.grenades.length,1);close(r.grenades[0].t,left)
- tick(r,120);assert.equal(r.grenades.length,0)
+ tick(r,272);assert.equal(r.grenades.length,1)
+ tick(r,1);assert.equal(r.grenades.length,0)
 }
 {
  const r=solo(),events=[]
- r.event=k=>events.push(k)
- r.throw();tick(r,160,{KeyG:true})
+ r.event=(k,e)=>{if(k!=='boom'||e.source==='frag')events.push(k)}
+ r.throw();tick(r,317,{KeyG:true})
+ close(fuseLeft(r),dt);assert.equal(r.frags,2)
+ tick(r,1,{KeyG:true})
  assert.equal(r.cook,0);assert.equal(r.frags,1)
  assert.equal(r.grenades.length,0);assert.ok(r.p.hp<100)
  assert.equal(events.filter(k=>k==='boom').length,1)
  assert.ok(!events.includes('toss'))
 }
-console.log('Held weapon mobility, knife draw interruption, grenade timing, drop and replay passed.')
+for(const hold of [0,36,167,298]){
+ const r=solo(),events=[]
+ r.event=(k,e)=>{if(k==='boom'&&e.source==='frag')events.push(r.time)}
+ r.throw();tick(r,hold,{KeyG:true});tick(r,317-hold)
+ assert.deepEqual(events,[])
+ tick(r,1)
+ assert.equal(events.length,1)
+ close(events[0]-10-cast.pin,5)
+}
+// Browsing delays only this player's deployment. The simulation, AI and
+// match clock advance identically on replay, even past the respawn time.
+{
+ const tape=new Tape({seed:295,format:1})
+ const live=new Round(tape.cfg),other=new Round(tape.cfg)
+ for(const r of [live,other]){
+  r.time=10;r.damage(r.p,r.units[r.rules.size],200)
+  r.units[1].hp=0;r.units[1].dead=2
+ }
+ for(let i=0;i<300;i++){
+  const k={editLoadout:i>=115}
+  tape.capture(live,k);live.update(dt,k);other.update(dt,tape.read(other,i))
+ }
+ for(const r of [live,other]){
+  assert.equal(r.p.hp,0);close(r.p.dead,0);close(r.left,475)
+  assert.equal(r.units[1].hp,100)
+  r.chooseKit(1);r.respawnNow();tick(r,1)
+  assert.equal(r.p.hp,100);assert.equal(r.activeKit,1)
+ }
+}
+console.log('Held weapon mobility, knife draw interruption, five-second grenade fuse, live deployment and replay passed.')

@@ -1,6 +1,6 @@
 // Docks extended along the railway. Static details share the port's material bins.
-import {tracks,coast} from './harbour.js?v=2.13.1'
-import {PI,lighter} from './geo.js?v=2.13.1'
+import {tracks,coast} from './harbour.js?v=2.14.0'
+import {PI,lighter} from './geo.js?v=2.14.0'
 const dark=0x263036,rail=0x655d50,gold=0xeeb047,red=0x9a4933,concrete=0xb5b2a7,
  pale=0xeff2dc,blue=0x356672,rust=0x803e29,steel=0x4b595a
 function wagon(g,b){
@@ -152,7 +152,8 @@ function serviceBuilding(g,b,mats,word){
   g.box(0,1.36,front+.044*side,4.98,2.72,.15,0x48575b,'plate',0,0,0,2,1)
   for(let i=1;i<=9;i++)g.box(0,.27*i,front+.14*side,4.92,.044,.035,dark)
   g.box(0,2.79,front+.18*side,5.66,.12,.62,dark)
-  g.box(0,2.71,front+.38*side,1.54,.07,.11,0xffe7ad,'light')
+  g.box(0,1.13,front+.21*side,5.18,.31,.14,dark)
+  for(let j=-3;j<=3;j++)g.box(j*.67,1.13,front+.29*side,.39,.19,.03,gold)
  }
  for(let i=-1;i<=1;i+=2){
   g.box(i*w*.28,h+.49,0,2.03,.83,1.74,0x768280,'plate')

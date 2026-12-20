@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.13.1'
-import {armorHP} from './armor.js?v=2.13.1'
-import {cast,fuseLeft} from './handling.js?v=2.13.1'
-import {support,sightName} from './attachments.js?v=2.13.1'
-import {badges} from './ui.js?v=2.13.1'
+import {roofs,roofAt} from './roofs.js?v=2.14.0'
+import {armorHP} from './armor.js?v=2.14.0'
+import {cast,fuseLeft} from './handling.js?v=2.14.0'
+import {support,sightName} from './attachments.js?v=2.14.0'
+import {badges} from './ui.js?v=2.14.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.13.1'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.13.1'
-import {coast,sectorName,tracks} from './harbour.js?v=2.13.1'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.13.1'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.13.1'
-import {roomAt,deckAt} from './layout.js?v=2.13.1'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.13.1';
+import {formats,stations,sideName} from './matches.js?v=2.14.0'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.14.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.14.0'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.14.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.14.0'
+import {roomAt,deckAt} from './layout.js?v=2.14.0'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.14.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -553,7 +553,7 @@ export class Interface{
     c.save();c.translate(x,pos)
     fill(c,-52,-19,104,38,'#06131cce')
     circle(c,-30,0,11,'#cddde23d',2.5)
-    c.beginPath();c.arc(-30,0,11,-PI/2,PI*(2*left/(cast.fuse+cast.release-cast.pin)-.5))
+    c.beginPath();c.arc(-30,0,11,-PI/2,PI*(2*left/cast.fuse-.5))
     c.strokeStyle=color;c.lineWidth=2.5;c.stroke()
     hud(left.toFixed(1),4,0,23,color,'center','Barlow')
     hud('秒',31,0,13);c.restore()
