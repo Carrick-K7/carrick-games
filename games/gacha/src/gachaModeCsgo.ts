@@ -4,7 +4,8 @@ import { drawTierFrame, frameMetrics, framePath } from './fortuneFrame.js';
 import { drawTierLight } from './fortuneLight.js';
 import { drawGem } from './fortuneGem.js';
 import { usd } from './fortuneLedger.js';
-import { GACHA_POOL, GACHA_TIERS, rollGachaItem, type GachaRoll } from './gachaData.js';
+import { displayFont, textFont } from './fortuneType.js';
+import { GACHA_TIERS, rollGachaItem, type GachaRoll } from './gachaData.js';
 import type { GachaOpenContext, GachaOpenMode, GachaOpenModeFactory } from './gachaModes.js';
 
 const TIME_TOTAL = 4.6;
@@ -13,10 +14,6 @@ const PADDING = 18;
 const START_INDEX = 4;
 const WIN_INDEX = 26;
 const STRIP_CARDS = 34;
-const legend = GACHA_TIERS.map(tier => ({
-  tier,
-  minimum: usd(Math.min(...GACHA_POOL[tier.id].map(item => item.reward))),
-}));
 
 function layout(width: number, height: number) {
   // Five whole cards on desktop. On narrow screens keep prices readable
@@ -60,7 +57,6 @@ export class CsgoStripMode implements GachaOpenMode {
     for (let i = 0; i < STRIP_CARDS; i++) {
       this.cards.push(i === WIN_INDEX ? this.ctx.roll : rollGachaItem());
     }
-    this.ctx.sfx.caseOpen();
     this.ctx.sfx.spinStart();
   }
 
@@ -101,13 +97,14 @@ export class CsgoStripMode implements GachaOpenMode {
     c.save();
     drawGlow(c, cx, centerY, cardW * 1.6, '#719ca4', .18);
     const titleY = top - clamp(height * .105, 28, 66);
-    c.font = '600 14px system-ui, sans-serif';
+    c.font = displayFont(clamp(height * .033, 12, 19));
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#edcf93';
-    c.fillText(this.ctx.zh ? '开箱中…' : 'OPENING…', cx, titleY);
+    const title = this.ctx.zh ? '宝石秘匣' : 'GEM VAULT';
+    c.fillText(title, cx, titleY);
     for (const direction of [-1, 1]) {
-      const start = cx + direction * (this.ctx.zh ? 44 : 60);
+      const start = cx + direction * (c.measureText(title).width / 2 + 16);
       const length = direction * 56;
       const rule = c.createLinearGradient(start, 0, start + length, 0);
       rule.addColorStop(0, '#e4c089aa');
@@ -160,27 +157,20 @@ export class CsgoStripMode implements GachaOpenMode {
       c.fill();
       c.restore();
     }
-    if (height - bottom >= 68) this.drawLegend(c, bottom + clamp(height * .085, 22, 65));
+    // One coordinate drives the tick, pointer and quote, including after resize.
+    const pointed = this.cards[Math.round(this.position)];
+    const space = height - bottom;
+    const size = clamp(space * .32, 22, 54);
+    const labelY = bottom + clamp(space * .24, 25, 52);
+    c.font = textFont(clamp(space * .106, 10, 15));
+    c.fillStyle = '#d3c39e';
+    c.fillText(this.ctx.zh ? '本次预期收益' : 'INDICATED PRIZE', cx, labelY);
+    c.font = textFont(size);
+    c.shadowColor = pointed.tier.color;
+    c.shadowBlur = size * (.16 + .31 * this.markerPulse);
+    c.fillStyle = this.landed ? '#fff3cf' : '#ffe1a4';
+    c.fillText(usd(pointed.item.reward), cx, labelY + size * .86, width - 20);
     c.restore();
-  }
-
-  private drawLegend(c: CanvasRenderingContext2D, y: number) {
-    const { width } = this.geometry;
-    const slot = Math.min((width - 8) / legend.length, 112);
-    const size = clamp(slot * .18, 10, 13);
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    legend.forEach(({ tier, minimum }, index) => {
-      const x = width / 2 + (index - (legend.length - 1) / 2) * slot;
-      c.fillStyle = tier.color;
-      c.fillRect(x - slot * .37, y, slot * .74, 3);
-      c.font = `600 ${size + 1}px system-ui, sans-serif`;
-      c.fillStyle = shade(tier.color, .27);
-      c.fillText(this.ctx.zh ? tier.nameZh : tier.name, x, y + size + 4, slot - 4);
-      c.font = `500 ${size}px system-ui, sans-serif`;
-      c.fillStyle = '#bec8c6';
-      c.fillText(this.ctx.zh ? minimum + ' 起' : minimum + '+', x, y + size * 2 + 10, slot - 4);
-    });
   }
 
   // Separate reusable surfaces let the animated light pass behind the stone.
@@ -216,10 +206,10 @@ export class CsgoStripMode implements GachaOpenMode {
     c.fillRect(w * .22, h - captionH + 1, w * .56, 1);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = `550 ${clamp(h * .076, 11, 16)}px system-ui, sans-serif`;
+    c.font = displayFont(clamp(h * .076, 11, 16));
     c.fillStyle = '#f2f4f7';
     c.fillText(this.ctx.zh ? item.nameZh : item.name, w / 2, h - captionH * .79, w - 20);
-    c.font = `700 ${clamp(h * .101, 14, 22)}px system-ui, sans-serif`;
+    c.font = textFont(clamp(h * .101, 14, 22));
     c.fillStyle = shade(tier.color, .46);
     c.fillText(usd(item.reward), w / 2, h - captionH * .47, w - 28);
   }

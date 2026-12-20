@@ -33,8 +33,9 @@ import {
 import { drawTierFrame, framePath } from './fortuneFrame.js';
 import { drawTierLight } from './fortuneLight.js';
 import { drawGem } from './fortuneGem.js';
+import { displayFont, textFont } from './fortuneType.js';
 
-type Screen = 'menu' | 'unlock' | 'opening' | 'result' | Panel;
+type Screen = 'menu' | 'vault' | 'unlock' | 'opening' | 'result' | Panel;
 
 interface DustMote {
   x: number;
@@ -70,7 +71,9 @@ export class GachaGame extends BaseGame {
   private revealT = 0;
   private isNewItem = false;
   private readonly surface = new FortuneSurface();
-  private returnMode?: FortunePlay;
+  private returnMode?: FortunePlay | 'vault';
+  // The ledger is atomic. Only the visible wallet waits for the reveal.
+  private pendingPrize = 0;
   private navKey = '';
   private lastTick = -1;
   private unlockT = 0;
@@ -139,6 +142,7 @@ export class GachaGame extends BaseGame {
   init() {
     this.stats = loadGachaStats();
     this.screen = 'menu';
+    this.pendingPrize = 0;
     this.returnMode = undefined;
     this.navKey = '';
     this.animMode = null;
@@ -182,15 +186,16 @@ export class GachaGame extends BaseGame {
 
   /* ─── Opening flow ─── */
 
-  /** Menu click on the case: roll, record, and play the unlock prelude. */
+  /** Only activation of the chest may roll, record, and play the unlock prelude. */
   private startUnlock() {
-    if (this.presentationPaused || this.opening || this.stats.wealth.total < TICKETS.case) return;
+    if (this.presentationPaused || this.screen !== 'vault' || this.stats.wealth.total < TICKETS.case) return;
     this.roll = rollGachaItem(this.random);
     const roll = this.roll;
 
     // Record the pull before the first frame so leaving cannot undo the award.
     const at = Date.now();
     if (!settle(this.stats, 'case', roll.item.reward, at, roll.item.id)) return;
+    this.pendingPrize = roll.item.reward;
     const hadItem = (this.stats.itemCounts[roll.item.id] ?? 0) > 0;
     this.stats.totalPulls++;
     this.stats.tierCounts[roll.tier.id]++;
@@ -234,6 +239,7 @@ export class GachaGame extends BaseGame {
     this.revealT = 0;
     this.animMode = null;
     this.burst.clear();
+    this.pendingPrize = 0;
     this.screen = 'result';
     this.canvas.dataset.gachaScreen = 'result';
     this.syncNavigation();
@@ -273,6 +279,7 @@ export class GachaGame extends BaseGame {
   private gotoMenu() {
     this.sfx.spinStop();
     this.screen = 'menu';
+    this.pendingPrize = 0;
     this.returnMode = undefined;
     this.animMode = null;
     this.roll = null;
@@ -284,6 +291,8 @@ export class GachaGame extends BaseGame {
   /* ─── Update ─── */
 
   update(dt: number) {
+    this.navigationHud.advance(dt);
+    this.surface.advance(dt);
     this.ambientT += dt;
     this.burst.update(dt);
     this.shakeFx.update(dt);
@@ -388,6 +397,9 @@ export class GachaGame extends BaseGame {
       if (this.screen !== 'opening') this.drawDust(ctx);
 
       switch (this.screen) {
+        case 'vault':
+          this.drawCase(ctx, this.width / 2, this.unlockCaseY(), this.unlockCaseW(), this.unlockCaseH());
+          break;
         case 'unlock': this.drawUnlock(ctx, palette); break;
         case 'opening': this.animMode?.draw(ctx); break;
         case 'result': this.drawResult(ctx, palette); break;
@@ -444,6 +456,7 @@ export class GachaGame extends BaseGame {
   private readonly refreshBalance = (event: StorageEvent) => {
     if (event.key !== GACHA_STATS_STORAGE_KEY) return;
     this.stats = loadGachaStats();
+    this.pendingPrize = 0;
     this.navKey = '';
     this.syncNavigation();
   };
@@ -473,12 +486,14 @@ export class GachaGame extends BaseGame {
       this.surface.select(page);
       this.navKey = '';
     }
-    if (this.screen === 'scratch' || this.screen === 'dice') this.returnMode = this.screen;
+    if (this.screen === 'scratch' || this.screen === 'dice' || this.screen === 'vault') this.returnMode = this.screen;
     if (this.opening) {
       this.sfx.spinStop();
       this.animMode = null;
     }
     this.sfx.click();
+    // The full ledger is visible in the center, including this round.
+    this.pendingPrize = 0;
     this.screen = page;
     this.renderFrame();
   }
@@ -497,13 +512,9 @@ export class GachaGame extends BaseGame {
     if (this.presentationPaused || this.stats.wealth.total < TICKETS[mode] || (this.screen !== 'menu' && this.screen !== 'result')) return;
     this.sfx.prime();
     this.sfx.click();
-    if (mode === 'case') {
-      this.startUnlock();
-      return;
-    }
     this.roll = null;
     this.animMode = null;
-    this.screen = mode;
+    this.screen = mode === 'case' ? 'vault' : mode;
     delete this.canvas.dataset.gachaTier;
     this.renderFrame();
   }
@@ -511,9 +522,16 @@ export class GachaGame extends BaseGame {
   private readonly award = (mode: FortunePlay, amount: number) => {
     if (this.presentationPaused || mode !== this.screen) return false;
     if (!settle(this.stats, mode, amount, Date.now())) return false;
+    this.pendingPrize = amount;
     writeGachaStats(this.stats);
     this.syncNavigation();
     return true;
+  };
+
+  private readonly revealPrize = () => {
+    if (!this.pendingPrize) return;
+    this.pendingPrize = 0;
+    this.syncNavigation();
   };
 
   /** CSS geometry below the existing top band, independent of canvas fit/DPR. */
@@ -534,6 +552,7 @@ export class GachaGame extends BaseGame {
     switch (action) {
       case 'wealth': case 'stats': this.openCenter(action); return;
       case 'back': this.sfx.click(); this.back(); return;
+      case 'open': this.startUnlock(); return;
       case 'daily':
         if (this.screen === 'menu' && checkIn(this.stats, Date.now())) {
           writeGachaStats(this.stats);
@@ -550,7 +569,7 @@ export class GachaGame extends BaseGame {
     const zh = this.isZhLang();
     const { wealth } = this.stats;
     const key = [box.x, box.y, box.w, box.h, this.screen, this.returnMode, zh, this.presentationPaused,
-      wealth.total, wealth.history[0]?.at, this.stats.totalPulls].join(':');
+      this.pendingPrize, wealth.total, wealth.history[0]?.at, this.stats.totalPulls].join(':');
     // Avoid reflow and markup work in the case animation. The clock keeps
     // the local 'today' figure correct even if the game is open at midnight.
     const tick = Math.floor(Date.now() / 1000);
@@ -559,9 +578,12 @@ export class GachaGame extends BaseGame {
     this.lastTick = tick;
     if (this.panel || this.screen === 'menu') this.ctx.clearRect(0, 0, this.width, this.height);
     this.canvas.dataset.gachaScreen = this.screen;
-    this.navigationHud.update(this.canvas, this.screen, this.stats, zh, this.presentationPaused, this.navigate, this.roll?.item.reward);
+    this.navigationHud.update(this.canvas, this.screen, this.stats, zh, this.presentationPaused, this.navigate,
+      this.roll?.item.reward, this.pendingPrize, {
+        width: this.unlockCaseW() / this.width, centerY: this.unlockCaseY() / this.height,
+      });
     this.surface.update(this.canvas, box, this.panel, this.stats, zh, this.presentationPaused,
-      this.random, this.award, () => this.sfx.click());
+      this.random, this.award, () => this.sfx.click(), this.revealPrize);
   }
 
   private drawCase(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, lidOpen = 0, shake = 0) {
@@ -633,13 +655,18 @@ export class GachaGame extends BaseGame {
       glow.addColorStop(0, `rgba(255,244,205,${0.6 * lidOpen})`);
       glow.addColorStop(1, 'rgba(255,244,205,0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(-hw, -hh, w, h);
-      ctx.font = `${Math.round(58 * u)}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.globalAlpha = lidOpen;
-      ctx.fillText('✦', 0, -hh + 52 * u);
-      ctx.globalAlpha = 1;
+      ctx.fillRect(-w, -hh - w, w * 2, w * 2);
+      ctx.save();
+      ctx.translate(0, -hh + 52 * u);
+      ctx.fillStyle = withAlpha('#fff8db', lidOpen);
+      ctx.beginPath();
+      ctx.moveTo(0, -24 * u);
+      for (let i = 0; i < 4; i++) {
+        ctx.quadraticCurveTo(2 * u, -2 * u, 24 * u, 0);
+        ctx.rotate(TAU / 4);
+      }
+      ctx.fill();
+      ctx.restore();
     }
 
     // Lid — live because it tilts back around its top-left corner
@@ -647,8 +674,10 @@ export class GachaGame extends BaseGame {
     ctx.save();
     ctx.translate(-hw - 4 * u, -hh + 8 * u);
     if (lidOpen > 0) {
-      ctx.rotate(-lidOpen * 0.55);
-      ctx.translate(0, -lidOpen * 34 * u);
+      // Limit the swing on short landscape screens so the leading edge stays visible.
+      const swing = Math.max(0, (cy - hh - 12 * u) / w);
+      ctx.rotate(-lidOpen * Math.min(.46, swing));
+      ctx.translate(0, -lidOpen * 13 * u);
     }
     const lidGrad = ctx.createLinearGradient(0, 0, 0, lidH);
     lidGrad.addColorStop(0, '#3c7862');
@@ -835,7 +864,7 @@ export class GachaGame extends BaseGame {
       disc(28, brass);
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.font = 'bold 39px Georgia, serif';
+      c.font = textFont(39);
       c.fillStyle = '#fff0bc';
       c.fillText('$', 0, 3);
       c.fillStyle = '#59351e';
@@ -859,19 +888,19 @@ export class GachaGame extends BaseGame {
   /* ─── Unlock prelude ─── */
 
   /** Case geometry for the unlock stage, sized to the live viewport. */
-  private unlockCaseW() { return Math.min(this.width * 0.52, (this.height - 96) * 0.76, 520); }
+  private unlockCaseW() { return Math.min(this.width * .72, (this.height - 90) * 1.04, 410); }
   private unlockCaseH() { return this.unlockCaseW() * (206 / 310); }
-  private unlockCaseY() { return this.height * 0.47; }
+  private unlockCaseY() { return this.height * .46; }
 
   private drawUnlock(ctx: CanvasRenderingContext2D, p: GachaPalette) {
     const zh = this.isZhLang();
     const t = this.unlockT / UNLOCK_DURATION;
 
-    ctx.font = '600 13px system-ui, -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = textFont(13);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = p.textDim;
-    ctx.fillText(zh ? '解锁中…' : 'UNLOCKING…', this.width / 2, 34);
+    if (t < .32) ctx.fillText(zh ? '解锁中…' : 'UNLOCKING…', this.width / 2, 24);
 
     const cx = this.width / 2;
     const cy = this.unlockCaseY();
@@ -883,7 +912,7 @@ export class GachaGame extends BaseGame {
     const shake = t < 0.5
       ? Math.sin(t * 90) * (1.2 + 7 * charge * charge)
       : Math.sin(t * 40) * 1.5 * (1 - t);
-    const lidOpen = Math.min(1, Math.max(0, (t - 0.35) / 0.5));
+    const lidOpen = ease('inOutQuad', clamp((t - .32) / .46, 0, 1));
 
     // Cinematic focus: the room falls away as the charge builds.
     if (t > 0.08) {
@@ -914,7 +943,12 @@ export class GachaGame extends BaseGame {
       ctx.restore();
     }
 
-    this.drawCase(ctx, cx, cy, caseW, caseH, lidOpen, shake);
+    const press = 1 - .055 * Math.sin(Math.PI * Math.min(t / .2, 1));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(press, press);
+    this.drawCase(ctx, 0, 0, caseW, caseH, lidOpen, shake);
+    ctx.restore();
 
     // ── Photoreal crack lighting: hot core, volumetric shafts, anamorphic
     // flare and ground spill — all additive, all breathing with the lid. ──
@@ -1108,7 +1142,7 @@ export class GachaGame extends BaseGame {
     const badgeY = -chh / 2 + clamp(chh * .105, 19, 34);
     ctx.textAlign = 'center';
     ctx.fillStyle = tier.color;
-    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.font = textFont(12);
     ctx.fillText(zh ? tier.nameZh : tier.name, -badgeX, badgeY, 52);
     if (this.isNewItem) {
       ctx.strokeStyle = withAlpha(tier.color, .6);
@@ -1119,15 +1153,12 @@ export class GachaGame extends BaseGame {
     }
 
     drawGem(ctx, item, 0, chh * .05 - gemH / 2, cw - 32, gemH);
-    ctx.font = `600 ${clamp(chh * .067, 11, 21)}px system-ui, sans-serif`;
+    ctx.font = displayFont(clamp(chh * .069, 12, 22));
     ctx.fillStyle = p.text;
-    ctx.fillText(zh ? item.nameZh : item.name, 0, chh * .12, cw - 24);
+    ctx.fillText(zh ? item.nameZh : item.name, 0, chh * .14, cw - 24);
     ctx.fillStyle = '#ffe1a4';
-    ctx.font = `700 ${clamp(chh * .124, 15, 44)}px Georgia, serif`;
-    ctx.fillText(usd(item.reward), 0, chh * .266, cw - 24);
-    ctx.fillStyle = p.textDim;
-    ctx.font = `500 ${clamp(chh * .054, 10, 16)}px system-ui, sans-serif`;
-    ctx.fillText(zh ? '本次奖金' : 'PRIZE', 0, chh * .385, cw - 24);
+    ctx.font = textFont(clamp(chh * .142, 20, 49));
+    ctx.fillText(usd(item.reward), 0, chh * .307, cw - 32);
 
     // Diagonal shine sweep across the card, looping with a rest period
     const sweepT = (this.revealT - 0.4) % 3.6;
@@ -1194,6 +1225,10 @@ export class GachaGame extends BaseGame {
           this.navKey = '';
           this.syncNavigation();
         }
+        return;
+      }
+      if (this.screen === 'vault') {
+        if (e.key === ' ' || e.key === 'Enter') this.startUnlock();
         return;
       }
       if (e.key === ' ' || e.key === '1') this.play('case');

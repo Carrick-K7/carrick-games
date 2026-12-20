@@ -1,12 +1,13 @@
 import { CASE_EXPECTED } from './gachaData.js';
-import { DICE_EXPECTED, SCRATCH_EXPECTED } from './fortuneGamesModel.js';
+import { DICE_EXPECTED, EXACT_SUMS, SCRATCH_EXPECTED, dicePrize, sumWays } from './fortuneGamesModel.js';
 import { balanceChange, canCheckIn, DAILY_BONUS, TICKETS, todayEarned, usd, type FortuneMode } from './fortuneLedger.js';
 import { lobbyArt } from './fortuneLobbyArt.js';
 import type { GachaStats } from './gachaStorage.js';
 import './gachaProgress.css';
 
-export type NavAction = 'wealth' | 'stats' | 'back' | 'daily' | FortuneMode;
+export type NavAction = 'wealth' | 'stats' | 'back' | 'daily' | 'open' | FortuneMode;
 const expected = { case: CASE_EXPECTED, scratch: SCRATCH_EXPECTED, dice: DICE_EXPECTED };
+const minDicePayout = Math.min(...EXACT_SUMS.map(sum => dicePrize(sum) * sumWays(sum) / 36));
 const symbols = {
   wealth: 'M4 6.5V5a2 2 0 012-2h12v4M4 7h16v14H5a2 2 0 01-2-2V6q0 1 1 1Zm16 5h-5v4h5',
   stats: 'M6 3h12v5a6 6 0 01-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 2v5m-5 2h10',
@@ -23,6 +24,10 @@ const brand = (zh: boolean) => `<a class="ft-brand" href="/" aria-label="${zh ? 
   <path fill="currentColor" d="M24 9c2 10 5 13 14 15-9 2-12 5-14 15-2-10-5-13-14-15 9-2 12-5 14-15Z"/></svg>
   <span>Carrick <em>Fortune</em></span></a>`;
 
+function ticketLine(zh: boolean, price: number) {
+  return `<small class="ft-cost">${icon('ticket')}${zh ? '票价' : 'Ticket'} ${usd(price)}</small>`;
+}
+
 function activity(mode: FortuneMode, zh: boolean, balance: number) {
   const [name, label] = {
     case: ['宝石秘匣', 'Gem Vault'],
@@ -31,7 +36,7 @@ function activity(mode: FortuneMode, zh: boolean, balance: number) {
   }[mode];
   const ticket = TICKETS[mode];
   const locked = balance < ticket;
-  const action = mode === 'case' ? (zh ? '开箱' : 'Open') : (zh ? '进入' : 'Play');
+  const action = zh ? '进入' : 'Play';
   const cost = usd(ticket);
   const title = zh ? name : label;
   const titleText = locked ? (zh ? '余额不足' : 'Insufficient balance') : action;
@@ -39,9 +44,9 @@ function activity(mode: FortuneMode, zh: boolean, balance: number) {
     <span class="ft-frame"></span>
     <span class="ft-illustration" aria-hidden="true">${lobbyArt(mode)}</span>
     <span class="ft-game-copy"><strong>${title}</strong>
-      <small>${zh ? '平均返还' : 'Avg. payout'} $${expected[mode].toFixed(2)}</small>
+      <small>${zh ? '平均返还' : 'Avg. payout'} ${mode === 'dice' ? '$' + minDicePayout.toFixed(2) + '–' : ''}$${expected[mode].toFixed(2)}</small>
     </span>
-    <span class="ft-entry">${icon('ticket')}<span>${titleText}</span> ${cost}</span>
+    <span class="ft-entry"><span>${titleText}</span>${ticketLine(zh, ticket)}</span>
   </button>`;
 }
 
@@ -49,13 +54,50 @@ function activity(mode: FortuneMode, zh: boolean, balance: number) {
 export class GachaNavigationHud {
   private element?: HTMLElement;
   private signature = '';
+  private target?: number;
+  private shown = 0;
+  private credit?: { from: number; delta: number; elapsed: number };
+  private digits?: HTMLElement;
+  private gain?: HTMLElement;
+
+  private syncAmount(balance: number) {
+    if (balance === this.target) return;
+    const previous = this.target ?? balance;
+    const motion = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.target = balance;
+    this.credit = motion && balance > previous
+      ? { from: this.shown, delta: balance - previous, elapsed: 0 } : undefined;
+    if (!this.credit) this.shown = balance;
+  }
+
+  // Use the game's clock so a help overlay also pauses the wallet. The
+  // accessible value changes only once, independently of the visible digits.
+  advance(dt: number) {
+    const credit = this.credit;
+    if (!credit || this.target === undefined || !this.digits || !this.gain || this.element?.inert) return;
+    credit.elapsed += dt;
+    const t = Math.min(1, credit.elapsed / .86);
+    const next = this.target - Math.ceil((this.target - credit.from) * (1 - t) * (1 - .78 * t));
+    if (this.shown !== next) {
+      this.shown = next;
+      this.digits.textContent = usd(next);
+    }
+    this.gain.style.opacity = String(Math.min(1, (1 - t) * 3));
+    this.gain.style.transform = `translateY(${-12 * t}px)`;
+    if (t === 1) {
+      this.credit = undefined;
+      this.digits.removeAttribute('data-credit');
+      this.gain.hidden = true;
+    }
+  }
 
   ownsTarget(target: EventTarget | null) {
     return !!this.element && !!target && target instanceof Node && this.element.contains(target);
   }
 
   update(canvas: HTMLCanvasElement, screen: string, stats: GachaStats, zh: boolean, paused: boolean,
-    navigate: (id: NavAction) => void, prize?: number) {
+    navigate: (id: NavAction) => void, prize?: number, pending = 0,
+    chest?: { width: number; centerY: number }) {
     const parent = canvas.closest('#gameApp');
     if (!parent) return;
     if (!this.element) {
@@ -86,8 +128,13 @@ export class GachaNavigationHud {
     const home = screen === 'menu';
     const center = screen === 'wealth' || screen === 'stats';
     const opening = screen === 'unlock' || screen === 'opening';
-    // A storage event can replace the balance during the reel.
-    const balance = opening && prize !== undefined && wealth.total >= prize ? wealth.total - prize : wealth.total;
+    if (screen === 'vault' && chest) {
+      const width = parseFloat(canvas.style.width) || canvas.width;
+      const height = parseFloat(canvas.style.height) || canvas.height;
+      nav.style.setProperty('--chest-width', `${chest.width * width}px`);
+      nav.style.setProperty('--chest-offset', `${(chest.centerY - .5) * height}px`);
+    }
+    const balance = wealth.total - pending;
     const key = [screen, zh, balance, stats.totalPulls, today, daily, wealth.streak].join(':');
     if (this.signature === key) return;
     this.signature = key;
@@ -95,15 +142,17 @@ export class GachaNavigationHud {
     nav.setAttribute('aria-label', zh ? 'Carrick Fortune 导航' : 'Carrick Fortune navigation');
     const wallet = zh ? '财富中心' : 'Wealth center';
     const wall = zh ? '成就墙' : 'Achievements';
-    const amount = `<strong data-value="balance" style="--digits:${usd(balance).length}">${usd(balance)}</strong>`;
+    this.syncAmount(balance);
+    const amount = `<strong aria-hidden="true" data-value="balance" style="--digits:${usd(balance).length}"${this.credit ? ' data-credit' : ''}>${usd(this.shown)}</strong>
+      <span class="ft-gain" aria-hidden="true" ${this.credit ? '' : 'hidden'}>+${usd(this.credit?.delta ?? 0)}</span>`;
     const sign = daily ? (zh ? '签到' : 'Claim') + ' +' + usd(DAILY_BONUS) : (zh ? '今日已签到' : 'Claimed');
     const again = wealth.total < TICKETS.case ? (zh ? '余额不足' : 'Insufficient funds') : (zh ? '再开一次' : 'Open again');
     const back = zh ? '返回' : 'Back';
     const focus = nav.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.nav : '';
     nav.innerHTML = `<header class="ft-bar">
-      ${home ? brand(zh) : `<button type="button" data-testid="gacha-back" data-nav="back">${icon('back')}${back}</button>`}
+      ${home ? brand(zh) : `<button type="button" data-testid="gacha-back" data-nav="back" aria-label="${back}">${icon('back')}<span>${back}</span></button>`}
       <span data-value="pulls" hidden>${stats.totalPulls}</span>
-      ${home ? '' : `<span class="ft-small-balance" aria-live="polite">${amount}</span>`}
+      ${home ? '' : `<span class="ft-small-balance" aria-live="polite"><span class="ft-sr">${usd(balance)}</span>${amount}</span>`}
       <span class="ft-spacer"></span>
       ${center ? '' : `<button type="button" data-testid="gacha-wealth" data-nav="wealth" aria-label="${wallet}" aria-keyshortcuts="C">${icon('wealth')}<span>${wallet}</span></button>`}
       ${opening || center ? '' : `<button type="button" data-testid="gacha-stats" data-nav="stats" aria-label="${wall}" aria-keyshortcuts="S">${icon('stats')}<span>${wall}</span></button>`}
@@ -123,13 +172,23 @@ export class GachaNavigationHud {
         ? (daily ? (zh ? '余额不足，可领取今日签到金' : 'Low balance. Your daily gift is available.') : (zh ? '余额不足，明天可再签到' : 'Low balance. A new gift is available tomorrow.'))
         : zh ? '仅使用模拟美元 · 入场券按局扣除 · 不可充值或提现' : 'Simulated USD only · One ticket per round · No deposits or withdrawals'}</div>
     </div></div>` : ''}
-    ${screen === 'result' ? `<div class="ft-again"><span role="status" class="ft-sr">${zh ? '本次奖金' : 'Prize'} ${usd(prize ?? 0)}</span><button data-testid="gacha-case" type="button" data-nav="case" ${wealth.total < TICKETS.case ? 'disabled' : ''}>${icon('ticket')} ${again} · ${usd(TICKETS.case)}</button></div>` : ''}`;
+    ${screen === 'vault' ? `<button class="ft-chest" type="button" data-testid="gacha-open" data-nav="open"
+      ${balance < TICKETS.case ? 'disabled' : ''}><span class="ft-prompt">${balance < TICKETS.case ? (zh ? '余额不足' : 'Insufficient funds') : (zh ? '点击宝箱开启' : 'Tap the chest to open')}
+        ${ticketLine(zh, TICKETS.case)}</span></button>` : ''}
+    ${screen === 'result' ? `<div class="ft-again"><span role="status" class="ft-sr">${usd(prize ?? 0)}</span><button data-testid="gacha-case" type="button" data-nav="case" ${wealth.total < TICKETS.case ? 'disabled' : ''}><span>${again}</span>${ticketLine(zh, TICKETS.case)}</button></div>` : ''}`;
+    this.digits = nav.querySelector<HTMLElement>('[data-value=balance]')!;
+    this.gain = nav.querySelector<HTMLElement>('.ft-gain')!;
+    this.advance(0);
     if (focus && !paused) nav.querySelector<HTMLButtonElement>(`[data-nav="${focus}"]:enabled`)?.focus({ preventScroll: true });
   }
 
   destroy() {
     this.element?.remove();
     this.element = undefined;
+    this.credit = undefined;
+    this.digits = undefined;
+    this.gain = undefined;
+    this.target = undefined;
     this.signature = '';
   }
 }

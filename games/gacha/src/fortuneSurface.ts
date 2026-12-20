@@ -17,11 +17,13 @@ export class FortuneSurface {
   private modeEl?: HTMLElement;
   private route?: Panel;
 
+  advance(dt: number) { this.game?.advance(dt); }
   browse(direction: number) { this.center?.move(direction); }
   select(page: 'stats' | 'wealth') { this.center?.select(page); }
 
   update(canvas: HTMLCanvasElement, box: Box, route: Panel | undefined, stats: GachaStats,
-    zh: boolean, paused: boolean, random: () => number, settle: (mode: FortunePlay, amount: number) => boolean, sound: () => void) {
+    zh: boolean, paused: boolean, random: () => number, settle: (mode: FortunePlay, amount: number) => boolean, sound: () => void,
+    onReveal: () => void) {
     if (!route) {
       if (this.area) this.destroy();
       return;
@@ -64,7 +66,7 @@ export class FortuneSurface {
         this.modeEl.className = 'ft-play';
         area.append(this.modeEl);
         this.activeMode = route;
-        this.game = new FortuneGames(this.modeEl, route, random, value => settle(route, value), sound, zh);
+        this.game = new FortuneGames(this.modeEl, route, random, value => settle(route, value), sound, zh, onReveal);
       }
       if (this.modeEl) this.modeEl.hidden = inCenter;
       this.route = route;

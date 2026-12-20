@@ -37,3 +37,15 @@ the reverb tail are arranged at runtime in `src/gachaAudioKit.ts`.
 sample.** This kit is an original arrangement of CC0 recordings; the case,
 latch, ratchet and reveal structure is our own design. See
 `games/cs/public/CREDITS.md` for the same licensing position applied to CS.
+
+## Typography
+
+Fortune Text and Fortune Display are locally served, modified subsets of
+[Noto CJK](https://github.com/notofonts/noto-cjk), licensed under the
+[SIL Open Font License 1.1](FONT-LICENSE.txt). Fortune Text uses Noto Sans
+CJK SC 2.004 Regular and Bold. Fortune Display uses Noto Serif CJK SC 2.002
+Bold. The game embeds the SC outlines for its own bilingual copy, with no
+font service or runtime dependency. The subsets are renamed and stripped
+of hints and layout features. The Text faces retain tabular advances and
+fit the dollar outline to the vertical extent of zero at 90% of its original
+outline width. Source copyright and license notices accompany each release.
