@@ -38,11 +38,17 @@ import { sealed, visible, visibleFromD } from './visibility';
 export * from './geometry';
 export { World, type ClothPace, type PhysicsEvent } from './physics';
 
+const SHOT_LIMIT = 48;
+export type GuideOutcome =
+  | { kind: 'pot'; point: Vec; pocket: number }
+  | { kind: 'stop'; point: Vec; nearPocket?: number; rebound?: Vec }
+  | { kind: 'off'; point: Vec };
+
 export type Guide = {
   segments: { a: Vec; b: Vec; kind: 'cue' | 'object' | 'tangent' }[];
   ghost: Vec | null;
   ball: Ball | null;
-  outcome?: { kind: 'pot' | 'stop' | 'contact'; point: Vec };
+  outcome?: GuideOutcome;
 };
 export function guide(balls: Ball[], angle: number, guideLength: number): Guide {
   guideLength = clamp(Number.isFinite(guideLength) ? guideLength : 0, 0, MAX_GUIDE_LENGTH);
@@ -85,8 +91,14 @@ export function guide(balls: Ball[], angle: number, guideLength: number): Guide 
   return result;
 }
 
-// Forecast charging distance with the actual solver, without modifying the
-// live world. Each displayed track ends at its next ball contact or stop.
+// One ball diameter from the slate cut is a useful landmark for the label.
+// Only the solver can call a pot, after the entire sphere has dropped.
+function atMouth(point: Vec) {
+  return POCKETS.find((p) => distance(point, p) <= p.well + 2 * R);
+}
+
+// The line can end at a contact or its distance limit. Keep the first
+// object ball in play in the copy until its fate is known, even on a cannon.
 export function powerGuide(
   balls: Ball[],
   angle: number,
@@ -100,15 +112,16 @@ export function powerGuide(
   if (power <= 0 || guideLength <= 0 || !balls[0]?.active) return result;
   const sim = new World(cloneBalls(balls), pace);
   sim.strike(angle, power, spin, lift);
-  let target: number | null = null,
+  let target: Ball | undefined,
     cueDone = false,
     objectDone = false;
+  let rebound: Vec | undefined;
   let cueKind: 'cue' | 'tangent' = 'cue';
   let lastCue: Vec = { ...balls[0] },
     lastObject: Vec | null = null;
   const budget = {
     cue: (W * clamp(guideLength, 0, MAX_GUIDE_LENGTH)) / 100,
-    object: (0.62 * guideLength) / 100,
+    object: ((guideLength < 100 ? 0.62 : Math.hypot(W, H) + 0.2) * guideLength) / 100,
     tangent: (0.28 * guideLength) / 100,
   };
   const traces: Record<'cue' | 'object' | 'tangent', Guide['segments']> = { cue: [], object: [], tangent: [] };
@@ -123,9 +136,9 @@ export function powerGuide(
   };
   sim.onEvent = (e) => {
     if (e.type === 'ball') {
-      if (target === null && e.a === 0) {
+      if (!target && e.a === 0) {
         const object = sim.balls.find((b) => b.id === e.b)!;
-        target = object.id;
+        target = object;
         result.ball = balls.find((b) => b.id === object.id)!;
         if (budget.cue > 0) {
           append(lastCue, sim.balls[0], 'cue');
@@ -139,12 +152,20 @@ export function powerGuide(
           append(lastCue, sim.balls[0], cueKind);
           cueDone = true;
         }
-        if (!objectDone && (e.a === target || e.b === target)) {
-          const b = sim.balls.find((b) => b.id === target)!;
-          if (lastObject) append(lastObject, b, 'object');
-          if (budget.object > 0) result.outcome = { kind: 'contact', point: { x: b.x, y: b.y } };
+        if (target && !objectDone && (e.a === target.id || e.b === target.id)) {
+          if (lastObject) append(lastObject, target, 'object');
           objectDone = true;
         }
+      }
+    }
+    if (e.type === 'cushion' && e.a === target?.id) {
+      if (!rebound && atMouth(e.point)) rebound = e.point;
+      if (!objectDone && lastObject) {
+        append(lastObject, e.point, 'object');
+        lastObject = e.point;
+        // In the normal view show the direction out of the jaws or off
+        // the cushion without drawing a long return across the table.
+        if (guideLength <= 100) budget.object = Math.min(budget.object, 0.18);
       }
     }
     if (e.type === 'pot') {
@@ -152,40 +173,33 @@ export function powerGuide(
         append(lastCue, sim.balls[0], cueKind);
         cueDone = true;
       }
-      if (!objectDone && e.a === target) {
-        const b = sim.balls.find((b) => b.id === target)!;
-        if (lastObject) append(lastObject, b, 'object');
-        if (budget.object > 0) result.outcome = { kind: 'pot', point: { x: b.x, y: b.y } };
+      if (e.a === target?.id && e.pocket !== undefined) {
+        if (!objectDone && lastObject) append(lastObject, e.point, 'object');
+        result.outcome = { kind: 'pot', point: e.point, pocket: e.pocket };
         objectDone = true;
       }
     }
   };
-  for (let step = 0; step < 7200; step++) {
+  for (let step = 0; step <= SHOT_LIMIT / DT; step++) {
     sim.tick();
-    const cue = sim.balls[0],
-      object = target === null ? null : sim.balls.find((b) => b.id === target)!;
-    if (!cueDone) {
+    const cue = sim.balls[0];
+    if (!cueDone && budget[cueKind] > 0) {
       append(lastCue, cue, cueKind);
       lastCue = { x: cue.x, y: cue.y };
     }
-    if (object && !objectDone && lastObject) {
-      append(lastObject, object, 'object');
-      lastObject = { x: object.x, y: object.y };
+    if (target && !objectDone && lastObject && budget.object > 0) {
+      append(lastObject, target, 'object');
+      lastObject = { x: target.x, y: target.y };
     }
-    const cueFinished =
-      cueDone ||
-      budget[cueKind] <= 0 ||
-      !cue.active ||
-      (cue.z === 0 && Math.hypot(cue.vx, cue.vy) < 0.0001 && Math.hypot(cue.rx, cue.ry) < 0.0001);
-    const objectFinished =
-      !object ||
-      objectDone ||
-      budget.object <= 0 ||
-      !object.active ||
-      (object.z === 0 && Math.hypot(object.vx, object.vy) < 0.0001 && Math.hypot(object.rx, object.ry) < 0.0001);
-    if (object && objectFinished && object.active && !objectDone && budget.object > 0)
-      result.outcome = { kind: 'stop', point: { x: object.x, y: object.y } };
-    if (cueFinished && objectFinished) break;
+    if (!target && !cue.active) break;
+    if (target && !target.active && (cueDone || budget.tangent <= 0)) break;
+    if (!sim.moving()) break;
+  }
+  if (target && !result.outcome) {
+    const point = { x: target.x, y: target.y };
+    result.outcome = target.active
+      ? { kind: 'stop', point, nearPocket: atMouth(point)?.index, rebound }
+      : { kind: 'off', point };
   }
   result.segments = [...traces.cue, ...traces.object, ...traces.tangent];
   return result;
@@ -500,7 +514,7 @@ export class SnookerGame {
     this.world.tick(dt);
     this.elapsed += dt;
     this.quiet = this.world.moving() ? 0 : this.quiet + dt;
-    if (this.quiet > 0.18 || this.elapsed > 48) {
+    if (this.quiet > 0.18 || this.elapsed > SHOT_LIMIT) {
       this.balls.forEach((b) => {
         b.vx = b.vy = b.rx = b.ry = b.side = 0;
       });
