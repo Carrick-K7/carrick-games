@@ -43,14 +43,12 @@ const VILLA_SCENIC_ROAD_SAMPLES: readonly RoadPoint[] = Array.from({ length: 145
 export const VILLA_GARAGE_APRON = { minX: 29, maxX: 62, minZ: 2, maxZ: 5, centreX: 45.5, width: 33 } as const;
 export const VILLA_GARAGE_DRIVE: readonly RoadPoint[] = [
   {x:34,z:3},{x:34,z:12},{x:32,z:20},{x:30,z:24},{x:27,z:27},{x:23,z:29},{x:16,z:31}];
-export const VILLA_FRONT_LINK: readonly RoadPoint[] = [{x:3.4,z:28.7},{x:3.4,z:17.4}];
+export const VILLA_FRONT_LINK: readonly RoadPoint[] = [{x:3.4,z:28.7},{x:3.4,z:17.4},{x:1.6,z:12.6}];
 const VILLA_EAST_LINK: readonly RoadPoint[] = [
   {x:46.9,z:4},{x:45,z:10},{x:41,z:13},{x:36,z:15},{x:32,z:20}];
-/** Short spur from the front link to the entrance forecourt. */
-export const VILLA_ENTRY_SPUR: readonly RoadPoint[] = [{ x: 3.4, z: 17.4 }, { x: 1.6, z: 12.6 }];
 export const VILLA_ESTATE_ROAD_PATHS: readonly (readonly RoadPoint[])[] = [
   VILLA_SCENIC_ROAD_SAMPLES, VILLA_SOUTH_ROAD_SAMPLES,
-  VILLA_GARAGE_DRIVE, VILLA_FRONT_LINK, VILLA_EAST_LINK, VILLA_ENTRY_SPUR];
+  VILLA_GARAGE_DRIVE, VILLA_FRONT_LINK, VILLA_EAST_LINK];
 export function villaDistanceToRoad(x: number, z: number): number {
   let best = Infinity;
   for (const path of VILLA_ESTATE_ROAD_PATHS) for (let i = 1; i < path.length; i++) {
@@ -79,7 +77,7 @@ export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: V
     { points: VILLA_SCENIC_ROAD_SAMPLES, width: VILLA_SCENIC_ROAD.width, y: .038, verge: true },
     { points: VILLA_SOUTH_ROAD_SAMPLES, width: VILLA_SCENIC_ROAD.width, y: .040, verge: true },
     { points: [{x:33,z:14}, ...VILLA_GARAGE_DRIVE.slice(2)], width: VILLA_SCENIC_ROAD.drivewayWidth, y: .042, verge: true },
-    { points: [...VILLA_FRONT_LINK, ...VILLA_ENTRY_SPUR.slice(1)], width: VILLA_SCENIC_ROAD.width, y: .044, verge: true },
+    { points: VILLA_FRONT_LINK, width: VILLA_SCENIC_ROAD.width, y: .044, verge: true },
     { points: [{x:45.5,z:2},{x:45.5,z:3.5},{x:45.5,z:5}], width: VILLA_GARAGE_APRON.width, y: .048, verge: false },
   ];
   const mask=junctionMask(runs);

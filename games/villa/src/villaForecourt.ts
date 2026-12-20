@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VILLA_FRONT_LINK, VILLA_ENTRY_SPUR, villaRoadToe } from './villaDrivingCourse.js';
+import { VILLA_FRONT_LINK, villaRoadToe } from './villaDrivingCourse.js';
 import { stoneTint } from './villaWeatheredFinish.js';
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { subtractVillaPolygon } from './villaTerrainModel.js';
@@ -10,7 +10,8 @@ const area=(p:Point[])=>p.reduce((sum,a,i)=>{const b=p[(i+1)%p.length]!;return s
 const rect=(x0:number,x1:number,z0:number,z1:number):Point[]=>[{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}];
 const pathShoulders = () => {
   const pieces: Point[][]=[];
-  for(const path of [VILLA_FRONT_LINK,VILLA_ENTRY_SPUR]) for(let i=1;i<path.length;i++){
+  const path=VILLA_FRONT_LINK;
+  for(let i=1;i<path.length;i++){
     const [a,b]=villaRoadToe(path,i-1,VILLA_SCENIC_ROAD.width),[c,d]=villaRoadToe(path,i,VILLA_SCENIC_ROAD.width);
     const q=[a,b,d,c]; if(area(q)<0)q.reverse(); pieces.push(q);
   }

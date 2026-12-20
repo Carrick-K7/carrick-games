@@ -5,7 +5,7 @@ import { createVillaPickupModel } from '../src/villaPickupModel.js';
 import { createVillaSuvModel } from '../src/villaSuvModel.js';
 import { createVillaScooterModel } from '../src/villaScooterModel.js';
 import { createVillaActivities } from '../src/villaActivities.js';
-import { createVillaDrivingCourse, VILLA_ENTRY_SPUR, VILLA_FRONT_LINK, villaRoadCrossSection } from '../src/villaDrivingCourse.js';
+import { createVillaDrivingCourse, VILLA_FRONT_LINK, villaRoadCrossSection } from '../src/villaDrivingCourse.js';
 import { VILLA_SCENIC_ROAD } from '../src/villaDriving.js';
 
 type Point = [number, number, number];
@@ -90,7 +90,9 @@ it('uses the same verge endpoints on the bent front road and the entry spur as t
     const actual=new Set<string>(),key=(x:number,z:number)=>`${Math.fround(x)}/${Math.fround(z)}`;
     scene.traverse(o=>{if(!(o instanceof THREE.Mesh)||(o.material as THREE.Material).name!=='estate-road-asphalt')return;
       const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++)actual.add(key(p.getX(i),p.getZ(i)));});
-    for(const path of [VILLA_FRONT_LINK,VILLA_ENTRY_SPUR])for(let i=0;i<path.length;i++){
+    const path=VILLA_FRONT_LINK;
+    expect(path).toHaveLength(3);
+    for(let i=0;i<path.length;i++){
       const [lo,hi]=villaRoadCrossSection(path,i,VILLA_SCENIC_ROAD.width);
       expect((lo.x+hi.x)*.5).toBeCloseTo(path[i].x,8);expect((lo.z+hi.z)*.5).toBeCloseTo(path[i].z,8);
       expect(Math.hypot(hi.x-lo.x,hi.z-lo.z)).toBeCloseTo(VILLA_SCENIC_ROAD.width,8);

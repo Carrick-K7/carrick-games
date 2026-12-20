@@ -79,7 +79,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   coachFasciaPatch(body, hull, -2.44, -.93, .93, .09, .27, dark, .007);
   coachFasciaPatch(body, hull, -2.44, -.54, .54, .09, .15, metal, .011);
   // One continuous opaque roof, with matching inner skin and sealed edges.
-  coachPanel(body, canopy.roof, dark, [0, 1, 0], [0, -.038, 0], 28, 32);
+  coachPanel(body, canopy.roof, paint, [0, 1, 0], [0, -.038, 0], 28, 32);
   canopy.frame(roofHeaders, paint, dark);
   cabin.geometry(coachSheet(24, 24, (u, v) => { const p = canopy.roof(u, v); p[1] -= .042; return p; }, [0, -1, 0]), stitch);
   for (const side of [-1, 1]) stowedShade(cabin, canopy.roof, side, stitch, insert);
