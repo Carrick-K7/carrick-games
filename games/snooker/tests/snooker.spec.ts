@@ -315,6 +315,54 @@ async function localFrame(page: Page) {
   }, gameModuleUrl('snooker'));
 }
 
+test('only a committed pot lights the object line and pocket when the player changes power', async ({ page }) => {
+  const frame = await localFrame(page);
+  const feedback = await frame.evaluate(({ app }) => {
+    const g = app.game;
+    g.hand = false;
+    g.mode = 'practice';
+    const red = g.balls.find((ball: { id: number }) => ball.id === 8);
+    const x = 3.569 / 2;
+    g.world.balls = [Object.assign(g.cue, { x, y: 1.54 }), Object.assign(red, { x, y: 1.08 })];
+    app.shot.angle = -Math.PI / 2;
+    g.changed();
+    const ctx = document.querySelector('canvas')!.getContext('2d')!;
+    const labels: string[] = [];
+    const fill = ctx.fillText.bind(ctx);
+    ctx.fillText = (text, x, y) => {
+      labels.push(text);
+      fill(text, x, y);
+    };
+    function mintAt(y: number) {
+      const point = app.view.project({ x, y });
+      const ratio = ctx.canvas.width / app.width;
+      const { data } = ctx.getImageData(Math.round(point.x * ratio) - 8, Math.round(point.y * ratio) - 8, 16, 16);
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 165 && data[i + 1] > 210 && data[i + 2] > 175) return true;
+      return false;
+    }
+    function check(power: number, length = 100, offset = 0) {
+      labels.length = 0;
+      app.prefs.guideLength = length;
+      app.shot.angle = -Math.PI / 2 + offset;
+      const slider = document.querySelector<HTMLInputElement>('.snk-slider input')!;
+      slider.value = String(power);
+      slider.dispatchEvent(new Event('input'));
+      app.renderFrame();
+      return [mintAt(0.55), mintAt(-0.077), labels.includes('停在袋口'), labels.includes('袋角弹出')];
+    }
+    const samples = [check(27), check(28), check(44, 100, 0.005), check(28, 35), check(28, 0)];
+    app.destroy();
+    return samples;
+  });
+  expect(feedback).toEqual([
+    [false, false, true, false],
+    [true, true, false, false],
+    [false, false, false, true],
+    [false, true, false, false],
+    [false, false, false, false],
+  ]);
+});
+
 test('the score shows the inferred colour, respects a nomination and offers free balls in place', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const frame = await localFrame(page);
