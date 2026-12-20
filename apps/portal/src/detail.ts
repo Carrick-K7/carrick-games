@@ -3,6 +3,11 @@ import { guides } from './guides';
 import './detail.css';
 
 type Language = 'zh' | 'en';
+type GameId = (typeof library)[number][0];
+const mediaOptions: Partial<Record<GameId, { seconds: number; thumbnails: boolean }>> = {
+  fps: { seconds: 48, thumbnails: true },
+  utopia: { seconds: 40, thumbnails: true },
+};
 const number = (value: number) => String(value).padStart(2, '0');
 
 export function detail(index: number, statusText: (id: string) => Promise<string>) {
@@ -75,7 +80,7 @@ export function detail(index: number, statusText: (id: string) => Promise<string
   };
 }
 
-function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: (typeof library)[number][0]) {
+function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) {
   const video = container.querySelector('video')!;
   const poster = container.querySelector<HTMLButtonElement>('.poster')!;
   const photo = poster.querySelector('img')!;
@@ -88,7 +93,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: (typeof 
   const base = import.meta.env.BASE_URL;
   const dir = base + 'media/' + id + '/';
   const art = base + 'scenes/' + id + '.webp';
-  const seconds = id === 'fps' ? 48 : 12;
+  const { seconds, thumbnails } = mediaOptions[id] ?? { seconds: 12, thumbnails: false };
   const duration = poster.querySelector('time')!;
   duration.dateTime = 'PT' + seconds + 'S';
   duration.textContent = '0:' + number(seconds);
@@ -97,8 +102,8 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: (typeof 
     const button = document.createElement('button');
     const image = new Image();
     image.alt = '';
-    // The FPS gallery loads each 1440p capture only when selected.
-    image.src = id === 'fps' && n > 0 ? dir + n + '-thumb.webp' : src;
+    // Request high-resolution screenshots only when selected.
+    image.src = thumbnails && n > 0 ? dir + n + '-thumb.webp' : src;
     image.onerror = () => {
       image.hidden = true;
     };

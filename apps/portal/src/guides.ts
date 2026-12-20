@@ -116,7 +116,7 @@ export const guides = {
   },
   utopia: {
     zh: {
-      shots: ['晴屿湾全景', '跨江列车', '海湾渡轮', '入夜的城区'],
+      shots: ['晴屿湾全景', '海风咖啡的早晨', '海滨过山车前排', '落日列车'],
       steps: [
         [
           '规划第一条街',
@@ -133,7 +133,7 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Qingyu Bay skyline', 'Train on the bridge', 'Bay ferry', 'City at dusk'],
+      shots: ['Qingyu Bay from above', 'Morning at Sea Breeze Café', 'Front row on the seaside coaster', 'Sunset express'],
       steps: [
         [
           'Plan a street',
