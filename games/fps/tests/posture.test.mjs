@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.11.2'
-import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.11.2'
-import {cues} from '../dist/cues.js?v=2.11.2'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {mobility} from '../dist/world.js?v=2.12.0'
+import {Daylight,lightFrame,daylight} from '../dist/daylight.js?v=2.12.0'
+import {cues} from '../dist/cues.js?v=2.12.0'
 const dt=1/60,run={ShiftLeft:true,KeyW:true}
 const tick=(r,count,k={})=>{for(let i=0;i<count;i++)r.update(dt,{...k})}
 const make=()=>{
@@ -42,7 +43,7 @@ for(const ctrl of ['ControlLeft','ControlRight']){
 {
  const r=make()
  tick(r,1,{crouchTap:true});tick(r,28,run)
- assert.ok(!r.p.crouched&&r.eye>1.59&&r.p.moving>8)
+ assert.ok(!r.p.crouched&&r.eye>1.59&&r.p.moving>8*mobility(r.gun))
  tick(r,20);tick(r,1,{crouchTap:true});tick(r,22)
  tick(r,1,{jump:true});assert.ok(!r.p.crouched&&r.p.vy>0)
  tick(r,62);assert.ok(r.eye>1.60)
@@ -61,13 +62,13 @@ for(const key of ['KeyC','crouchTap']){
  tick(r,26,run)
  const z=r.p.z
  tick(r,1,{...run,[key]:true})
- assert.ok(r.p.slideTime>0&&r.p.moving>9)
+ assert.ok(r.p.slideTime>0&&r.p.moving>9*mobility(r.gun))
  tick(r,16)
  assert.ok(r.eye<.81)
  assert.ok(!r.p.flat)
  tick(r,30)
  assert.equal(r.p.slideTime,0)
- assert.ok(z-r.p.z>4.2&&z-r.p.z<4.85)
+ assert.ok(z-r.p.z>4.2*mobility(r.gun)&&z-r.p.z<4.85*mobility(r.gun))
  tick(r,28)
  assert.ok(r.eye>1.60)
  assert.deepEqual(r.events.map(a=>a.k).filter(k=>k!=='stride'),['slide','slideEnd'])
@@ -80,7 +81,7 @@ for(const key of ['KeyC','crouchTap']){
  tick(r,140,{...run,KeyC:true})
  assert.equal(r.events.filter(a=>a.k==='slide').length,1)
  assert.ok(r.eye<1.1&&r.p.moving<2.6)
- tick(r,22,run);assert.ok(r.p.moving>8)
+ tick(r,22,run);assert.ok(r.p.moving>8*mobility(r.gun))
  tick(r,1,{...run,jump:true});tick(r,2,{...run,KeyC:true})
  assert.ok(!r.p.slideTime&&r.p.vy>0)
  tick(r,1,{ControlLeft:true});assert.equal(r.p.flat,false)
@@ -98,7 +99,7 @@ for(const key of ['KeyC','crouchTap']){
 {
  const r=make()
  tick(r,30,{ControlLeft:true});assert.ok(r.eye<.49&&r.p.flat)
- tick(r,30,{KeyW:true});assert.ok(r.p.moving>1.23&&r.p.moving<1.29)
+ tick(r,30,{KeyW:true});assert.ok(Math.abs(r.p.moving-1.26*mobility(r.gun))<.03)
  tick(r,1,{jump:true});assert.equal(r.p.vy,0);assert.equal(r.p.flat,false)
  tick(r,26);tick(r,25,{ControlRight:true});assert.ok(r.p.flat)
  tick(r,1,run);assert.equal(r.p.flat,false)

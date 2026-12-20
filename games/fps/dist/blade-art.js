@@ -1,10 +1,10 @@
-import {tricks} from './tricks.js?v=2.11.2'
+import {tricks} from './tricks.js?v=2.12.0'
 // Stylized props in art space. Both animations share one interaction clock.
 // Keep the two handle strips independent. Bake the accent layers together
 // so the small decals don't become individual WebGL submissions.
 import * as T from './vendor/three.module.js'
-import {knifeTime} from './loadout.js?v=2.11.2'
-import {path} from './handling.js?v=2.11.2'
+import {knifeTime} from './loadout.js?v=2.12.0'
+import {path} from './handling.js?v=2.12.0'
 const tau=2*Math.PI
 const cache=new Map()
 const circle=(x,y,r,n=32)=>Array.from({length:n},(_,i)=>[x+r*Math.cos(tau*i/n),y+r*Math.sin(tau*i/n)])
@@ -83,18 +83,18 @@ function sculpt(id){
    inlay([[a,y+3.2],[a+2.7,y+3.2],[a+.3,y-3.2],[a-2.4,y-3.2]],z,col)
   }
  }
- const ice=0x6ad4de,carbon=0x162430,honey=0xf2ae46,alloy=0xb0bac2
+ const steel=0xaeb5bd,carbon=0x30363e,bronze=0x998767,alloy=0x939da7
  if(id===10){
-  // A kingfisher-blue surface, split spine motif and inset geometric windows.
+  // Broad satin grind with separate spine and cutting bevels.
   const sections=[[0,16,-12],[18,16,-14],[24,20,-21],[33,18,-18],[66,18,-19],[101,16,-19],[143,13,-17],[167,11,-14],[198,10,-6],[225,9,9]]
   facet(sections.map(([x,hi,lo])=>{
    const u=(hi-lo)/37
    return [[x,hi,0],[x,hi-3.3*u,3*u],[x,hi-17*u,5.3*u],[x,lo+3*u,1.6*u],[x,lo,0]]
-  }),[[0x9ebfcc,0xe8fbff],[0x132735,0x294453,0x305c71,0x204e60,0x35798e,0x113851,0x3b8da7,0x487893],[0x72afc8,0xa8c9d5,0x819fae,0xc5dcea,0x516c7d],[0xf0f6f3,0xcddce7]])
-  relief([[-22,-14],[-10,-18],[11,-16],[22,10],[18,17],[-18,18]],12,0x415563,1.4)
-  trim([[34,10],[75,10],[143,7],[153,6]],0x061521,4.44,2.6)
-  trim([[35,8.4],[75,8.4],[143,5.4]],ice,4.65,.85)
-  badge(27,-3,5.86,0x112732)
+  }),[[0xafb7bf,0xd5d8db],[0x59616a,0x777f88,0x69727b],[0xb2b9be,0xc5cacd,0xadb5bb],[0xf6f5ed,0xdde1e4]])
+  relief([[-22,-14],[-10,-18],[11,-16],[22,10],[18,17],[-18,18]],12,0x666e76,1.4)
+  trim([[34,10],[75,10],[143,7],[153,6]],0x232931,4.44,2.6)
+  trim([[35,8.4],[75,8.4],[143,5.4]],steel,4.65,.85)
+  badge(27,-3,5.86,0x343c42)
   for(const side of [-1,1]){
    section=side
    const mirror=poly=>poly.map(([x,y])=>[x,y*side])
@@ -104,44 +104,45 @@ function sculpt(id){
     holes.push(mirror([[x,8.6],[x+12,8.6],[x+17,16.4],[x+5,16.4]]))
    }
    const strip=mirror([[-215,6],[-210,3],[-43,3],[-29,1],[-8,1],[3,7],[3,17],[-7,24],[-33,22],[-45,20],[-204,23],[-215,19]])
-   relief(strip,20,0x586e79,1.18,0,holes)
+   relief(strip,20,0x858e96,1.18,0,holes)
    for(const sign of [-1,1])relief(strip,2,carbon,.64,sign*11.7,holes)
-   trim(mirror([[-200,19],[-154,18.5],[-44,17.9],[-27,20]]),ice,13.65,1.25)
-   trim(mirror([[-199,5.6],[-46,5.6],[-32,4.6]]),0xa49e77,13.52,.82)
+   trim(mirror([[-200,19],[-154,18.5],[-44,17.9],[-27,20]]),steel,13.65,1.25)
+   trim(mirror([[-199,5.6],[-46,5.6],[-32,4.6]]),alloy,13.52,.82)
    for(let j=0;j<7;j++){
     const x=-191+23*j
-    inlay(mirror([[x,8.3],[x+2.9,8.3],[x+7.4,16.4],[x+4.5,16.4]]),13.55,j%3===0?honey:0x337888)
+    inlay(mirror([[x,8.3],[x+2.9,8.3],[x+7.4,16.4],[x+4.5,16.4]]),13.55,j===0?bronze:0x555e66,.24)
    }
    seal(-205,side*12,5,13.5);seal(-10,side*12,8,13.5)
    badge(-38,side*12,13.5,alloy)
   }
  }else{
-  // Swept ember-colored crescent with a continuous, open ring silhouette.
+  // The narrow inner bevel follows the full curved cutting edge.
   const arc=[[0,-1,23],[21,0,24],[41,-2,25],[62,-7,25],[85,-16,24],[108,-30,22],[125,-46,19],[139,-65,16],[151,-86,12],[158,-106,7],[163,-128,0]]
   facet(arc.map(([x,y,r],i)=>{
    const angle=i*.141,dx=Math.sin(angle)*r,dy=Math.cos(angle)*r,s=r/23
    return [[x+dx,y+dy,0],[x+.84*dx,y+.84*dy,4*s],[x-.12*dx,y-.12*dy,6.5*s],[x-.83*dx,y-.83*dy,2*s],[x-dx,y-dy,0]]
-  }),[[0x737882,0xc7bdac],[0x391e2c,0x902f24,0xc75122,0xd9752d,0x914536,0x581f26,0xc7431c,0xfd8936],[0x232936,0x4f4650,0x242432,0x494457],[0xffe0ad,0xc4bbb5]])
-  for(const [x,y,len]of [[21,4,22],[35,3,20],[49,-1,17],[63,-4,14]]){
-   inlay([[x,y-3],[x+5,y+7],[x+len,y+5],[x+9,y+3]],6.61,0x321c26)
+  }),[[0x9da6ad,0xd4d7d9],[0x41484e,0x565f66,0x4a535b],[0xadb3b6,0xcbd0d3,0x969ea4],[0xfbf9ee,0xe3e6ea]])
+  for(let i=0;i<7;i++){
+   const x=24+i*4.6,y=17-i*.45
+   inlay([[x,y],[x+1.6,y],[x+4,y-6],[x+2.4,y-6]],5.54,0x22282e)
   }
   const body=[[-187,11],[-172,21],[-128,28],[-80,30],[-44,28],[-21,35],[-7,37],[16,21],[18,7],[10,-18],[5,-35],[-7,-39],[-19,-22],[-28,-17],[-44,-16],[-53,-21],[-62,-22],[-73,-16],[-90,-15],[-105,-21],[-113,-20],[-125,-15],[-137,-16],[-152,-22],[-172,-16],[-187,-10]]
-  relief(body,21,0x69636a,2)
+  relief(body,21,0x7e878e,2)
   const scale=[[-179,11],[-167,17],[-115,24],[-46,24],[-23,21],[-15,10],[-22,-11],[-46,-12],[-57,-16],[-82,-11],[-112,-15],[-138,-10],[-152,-15],[-172,-9]]
-  for(const sign of [-1,1])relief(scale,4,0x231e2a,1.44,sign*13)
-  relief(circle(-207,6,35,64),16,0x393544,2.8,0,[circle(-207,6,24,64)])
-  for(const sign of [-1,1])relief(circle(-207,6,32,64),1,0xb6763b,.72,sign*11.2,[circle(-207,6,29,64)])
+  for(const sign of [-1,1])relief(scale,4,0x21272a,1.44,sign*13)
+  relief(circle(-207,6,35,64),16,0x5c666f,2.8,0,[circle(-207,6,24,64)])
+  for(const sign of [-1,1])relief(circle(-207,6,32,64),1,steel,.72,sign*11.2,[circle(-207,6,29,64)])
   for(let i=0;i<26;i++){
    const a=tau*i/26
    dot(-207+30.5*Math.cos(a),6+30.5*Math.sin(a),.75,12.64,0x27212d,6)
   }
   for(let i=0;i<14;i++){
    const x=-155+i*8
-   inlay([[x,-8],[x-4,-3],[x+6,15],[x+11,17],[x+8,11]],16.72,i%4===0?0x955343:0x554045,.31)
+   inlay([[x,-8],[x-4,-3],[x+6,15],[x+11,17],[x+8,11]],16.72,0x3d4349,.49)
   }
-  trim([[-160,15],[-120,20],[-60,20],[-38,18]],honey,16.9,1.7)
+  trim([[-160,15],[-120,20],[-60,20],[-38,18]],alloy,16.9,1.3)
   seal(-166,5,6.3,16.8);seal(-32,4,7.8,16.8)
-  badge(-13,14,13.65,0xffcc73)
+  badge(-13,14,13.65,bronze)
  }
  return batches.map(data=>{
   const g=new T.BufferGeometry()
@@ -160,10 +161,12 @@ export function skin(id,m,studio){
   // Reuse the existing patina atlas. Tangent-scale detail stays attached
   // to each surface when the model turns or the inspection camera moves.
   mat.map=m.blued.map
-  mat.bumpMap=mat.map;mat.bumpScale=i?.002:.006
+  mat.bumpMap=mat.map;mat.bumpScale=i?.00026:.00068
   mat.userData.long=!!mat.map
-  mat.color.setScalar(mat.map?(i?1.54:1.43):1)
-  mat.vertexColors=true;mat.roughness=i?.29:.46;mat.metalness=i?.64:.34
+  mat.color.setScalar(mat.map?(i?1.65:1.36):1)
+  mat.userData.finish='steel';mat.userData.knife=true
+  mat.vertexColors=true;mat.roughness=i?.22:.36;mat.metalness=i?.94:.80
+  mat.envMapIntensity=i?1.55:1.12
   mat.side=T.DoubleSide;mat.name=i?'edge':'brushed'
   return mat
  })
@@ -239,27 +242,30 @@ const sweep=[
  [0,0,0,0,0,0,0],[.095,.059,.033,.026,-.08,.19,-.44],
  [.195,-.145,.073,-.09,-.18,.04,.45],[.263,-.263,.018,-.05,-.2,-.09,.67],
  [.369,-.118,-.046,-.016,-.18,.06,.53],[.53,0,0,0,0,0,0]]
-// The first half of the swap lowers the old weapon. The wrist then leads
-// a single opening gesture. It has no lockout or effect on inspection order.
+// Lead with the wrist, transfer around a fixed pivot, then close the fingers.
+// The whole gesture can be interrupted as soon as the normal swap ends.
 function drawKnife(obj,t,narrow,aspect){
  const d=obj.userData,claw=d.id===11
- const lift=smooth(t,.16,.32),snap=smooth(t,.22,knifeTime.drawCatch)
- const settle=1-smooth(t,.40,knifeTime.drawEnd),reach=lift*settle
- const turn=Math.sin(Math.PI*snap)
+ const lift=smooth(t,.16,.32),first=smooth(t,.18,.45),last=smooth(t,.392,knifeTime.drawCatch)
+ const reach=lift*(1-smooth(t,.54,knifeTime.drawEnd))
+ const turn=Math.sin(Math.PI*first),spin=Math.sin(Math.PI*last)
+ const catchBack=Math.sin(Math.PI*smooth(t,knifeTime.drawCatch-.02,knifeTime.drawEnd))
+ d.release=lift*(1-smooth(t,.52,knifeTime.drawCatch))
  obj.position.x+=narrow*(.078*(1-lift)-.071*reach)
- obj.position.y+=reach*(claw?.148:.086)-.018*turn
+ obj.position.y+=reach*(claw?.148:.086)-.018*turn+.026*spin-.023*catchBack
  obj.position.z-=reach*((claw?.32:.16)+.22*Math.max(0,1/aspect-1))
- obj.rotation.x+=.26*reach
- obj.rotation.y-=.35*reach
- obj.rotation.z+=reach*(claw?-.66:.44)-turn*.37
+ obj.rotation.x+=.26*reach-.14*catchBack
+ obj.rotation.y-=.35*reach-.24*spin
+ obj.rotation.z+=reach*(claw?-.66:.44)-turn*.37+spin*.27-.11*catchBack
  if(claw){
-  // The ring, not the centre of the blade, is the pivot.
-  revolve(d.profile,-.207,.006,0,-tau*snap,.38*turn)
+  revolve(d.profile,-.207,.006,0,-tau*(first+last),.47*turn-.69*spin)
   d.profile.position.x+=.101+.104*reach
  }else{
-  const open=smooth(t,.17,.37),catchUp=smooth(t,.25,knifeTime.drawCatch)
-  revolve(d.edge,-.01,-.012,0,-2.8*(1-open)+.29*turn,-.12*turn)
-  revolve(d.free,-.01,.012,0,-3.08*(1-catchUp),-.21*Math.sin(Math.PI*catchUp))
+  const open=smooth(t,.17,.37),roll=smooth(t,.28,knifeTime.drawCatch)
+  revolve(d.profile,-.108,0,0,.54*turn-.38*spin,.26*turn-.28*spin)
+  d.profile.position.x+=.101
+  revolve(d.edge,-.01,-.012,0,-2.8*(1-open)+.48*turn-.54*spin,-.12*turn)
+  revolve(d.free,-.01,.012,0,-3.08*(1-first)-tau*roll,.24*turn-.29*spin)
  }
 }
 export function poseSkin(obj,r,carrier,aspect,dead){
@@ -290,6 +296,7 @@ export function poseSkin(obj,r,carrier,aspect,dead){
  obj.position.x+=w*(claw?.034:.047)
  obj.rotation.y-=w*(claw?.37:.24)
  const age=r.time-r.changedAt
+ d.release=0
  if(age>=0&&age<knifeTime.drawEnd&&r.activeKit===d.id&&!r.swing&&!r.inspectTime&&!r.throwTime&&!r.pauseLeft)
   drawKnife(obj,age,narrow,aspect)
  carrier.transform(obj,r)

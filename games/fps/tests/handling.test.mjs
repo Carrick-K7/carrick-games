@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.11.2'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.11.2'
-import {secondaries} from '../dist/loadout.js?v=2.11.2'
-import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.11.2'
-import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.11.2'
-import {badges} from '../dist/ui.js?v=2.11.2'
-import {Tape} from '../dist/tape.js?v=2.11.2'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.12.0'
+import {secondaries} from '../dist/loadout.js?v=2.12.0'
+import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.12.0'
+import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.12.0'
+import {badges} from '../dist/ui.js?v=2.12.0'
+import {Tape} from '../dist/tape.js?v=2.12.0'
 function start(id=0){
  const events=[],side=secondaries.includes(id)
  const r=new Round({seed:78,kit:side?0:id,secondary:side?id:3},(type,e)=>events.push({type,...e}))
