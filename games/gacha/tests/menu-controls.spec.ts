@@ -67,6 +67,11 @@ test.describe('native Fortune navigation', () => {
       await id('gacha-back').tap();
       await expect(page.locator('[data-value=balance]')).toHaveText('$1,000');
       await id('gacha-case').tap();
+      await expect(canvas).toHaveAttribute('data-gacha-screen','vault');
+      await expect(page.locator('[data-value=pulls]')).toHaveText('0');
+      const amount = (await page.locator('[data-value=balance]').boundingBox())!;
+      expect(amount.x + amount.width / 2).toBeCloseTo(width / 2, 0);
+      await id('gacha-open').tap();
       await expect(canvas).toHaveAttribute('data-gacha-screen',/unlock|opening/);
       await navigationFits(page);
       await id('gacha-back').tap();
@@ -84,6 +89,7 @@ test.describe('native Fortune navigation', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-value=pulls]')).toHaveText('0');
     await page.getByTestId('gacha-case').click();
+    await page.getByTestId('gacha-open').click();
     await page.locator('#helpBtn').click();
     await expect(canvas).toHaveAttribute('data-game-presentation','paused');
     await page.keyboard.press('Space');

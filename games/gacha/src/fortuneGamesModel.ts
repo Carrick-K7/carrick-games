@@ -1,9 +1,31 @@
 export type FortunePlay = 'scratch' | 'dice';
-export type Guess = 'low' | 'seven' | 'high';
 
-export const DICE_REWARDS = { low: 66, seven: 165, high: 66 } as const;
-// Of 36 equally likely pairs, 15 are low, 6 equal seven and 15 are high.
+export const DICE_REWARDS = { low: 66, seven: 165, high: 66, odd: 55, pair: 165, even: 55 } as const;
+export const EXACT_SUMS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+export type ExactSum = typeof EXACT_SUMS[number];
+export type Guess = keyof typeof DICE_REWARDS | ExactSum;
+
+// Spread the same $990 over the winning pairs among 36 equally likely rolls.
+// Whole-dollar prizes round down only for 5 and 9 (four ways each).
 export const DICE_EXPECTED = 15 * DICE_REWARDS.low / 36;
+export const sumWays = (sum: ExactSum) => 6 - Math.abs(7 - sum);
+export function dicePrize(guess: Guess) {
+  return typeof guess === 'number' ? Math.floor(36 * DICE_EXPECTED / sumWays(guess)) : DICE_REWARDS[guess];
+}
+
+function hits(guess: Guess, first: number, second: number) {
+  const sum = first + second;
+  switch (guess) {
+    case 'low': return sum < 7;
+    case 'seven': return sum === 7;
+    case 'high': return sum > 7;
+    case 'odd': return sum % 2 === 1;
+    case 'even': return sum % 2 === 0;
+    case 'pair': return first === second;
+    default: return sum === guess;
+  }
+}
+
 export const SCRATCH_PRIZES = [
   { amount: 0, weight: 495 },
   { amount: 5, weight: 240 },
@@ -51,9 +73,7 @@ export class FortuneRound {
       if (guess) {
         const first = die(this.random);
         const second = die(this.random);
-        const sum = first + second;
-        const answer = sum < 7 ? 'low' : sum > 7 ? 'high' : 'seven';
-        const gross = guess === answer ? DICE_REWARDS[answer] : 0;
+        const gross = hits(guess, first, second) ? dicePrize(guess) : 0;
         if (!accept(gross)) return false;
         this.first = first;
         this.second = second;

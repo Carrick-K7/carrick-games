@@ -1,0 +1,37 @@
+/* The same inscription, reading and ledger styles run on desktop and mobile.
+   Matching canvas faces are declared in fortuneType.ts. */
+@font-face {
+  font-family:"Fortune Display";
+  src:url("./fonts/fortune-display.woff2") format("woff2");
+  font-weight:400 900;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Fortune Text";
+  src:url("./fonts/fortune-text.woff2") format("woff2");
+  font-weight:400 549;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Fortune Text";
+  src:url("./fonts/fortune-bold.woff2") format("woff2");
+  font-weight:550 900;
+  font-display:swap;
+}
+#gameApp, body {
+  --ft-serif:"Fortune Display","Songti SC","Noto Serif CJK SC",Georgia,serif;
+  --ft-text-face:"Fortune Text","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --font-ui:var(--ft-text-face);
+  font-family:var(--ft-text-face);
+  font-variant-numeric:lining-nums tabular-nums;
+}
+#gameApp :is(h2, h3, .guide-section-title, .ft-tabs button) {
+  font-family:var(--ft-serif);
+  letter-spacing:.04em;
+}
+#gameApp .ft-center :is(strong, b, output), .ft-quick b, .ft-cost, .ftg-prize, .ft-gain {
+  font-family:var(--ft-text-face);
+  font-variant-numeric:lining-nums tabular-nums;
+  letter-spacing:0;
+}
+#gameApp .ft-center time, .ft-caption, .ftg-price, .ftg-message { letter-spacing:.025em; }

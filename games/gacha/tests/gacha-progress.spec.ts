@@ -12,6 +12,8 @@ for (const viewport of [{ width:1280,height:800 }, { width:320,height:568 }, { w
     await expect(page.getByTestId('gacha-case')).toContainText('$45.75');
     await canvas.focus();
     await page.keyboard.press('Space');
+    await expect(page.getByTestId('gacha-open')).toBeVisible();
+    await page.keyboard.press('Space');
     await expect(canvas).toHaveAttribute('data-gacha-screen','unlock');
     await expect(page.locator('[data-value=pulls]')).toHaveText('1');
     await expect(balance).toHaveText('$950');
@@ -24,8 +26,7 @@ for (const viewport of [{ width:1280,height:800 }, { width:320,height:568 }, { w
     expect(saved.wealth.total).toBe(950+prize.amount);
     const final = '$'+saved.wealth.total.toLocaleString('en-US');
     await expect(balance).toHaveText(final);
-    await expect(page.locator('.ft-again [role=status]')).toHaveText(
-      new RegExp('^(Prize|本次奖金) \\$' + prize.amount.toLocaleString('en-US') + '$'));
+    await expect(page.locator('.ft-again [role=status]')).toHaveText('$' + prize.amount.toLocaleString('en-US'));
     await page.reload();
     await expect(balance).toHaveText(final);
     expect(assets.filter(u=>u.includes('/weapons/'))).toHaveLength(0);
@@ -54,7 +55,11 @@ test('daily claim, curve and wealth milestones survive reload, including a playe
   await page.keyboard.press('2');
   await page.keyboard.press('3');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-gacha-screen','menu');
-  await page.getByTestId('gacha-daily').click();
+  const credit = await page.getByTestId('gacha-daily').evaluate((button: HTMLButtonElement) => {
+    button.click();
+    return [document.querySelector('[data-value=balance]')?.textContent, document.querySelector('.ft-gain')?.textContent];
+  });
+  expect(credit).toEqual(['$10', '+$60']);
   await expect(page.locator('[data-value=balance]')).toHaveText('$70');
   await expect(page.getByTestId('gacha-daily')).toBeDisabled();
   await page.reload();

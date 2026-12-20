@@ -35,6 +35,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       // A trusted gesture lets the game open its audio context and fetch the kit.
       await page.getByTestId('gacha-case').click();
+      await page.getByTestId('gacha-open').click();
       await expect.poll(() => audio.size, { timeout: 20000 }).toBeGreaterThan(15);
 
       const requests = [...audio.values()];
@@ -59,6 +60,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       await page.goto('/fortune/');
       const canvas = page.locator('#gameCanvas');
       await page.getByTestId('gacha-case').click();
+      await page.getByTestId('gacha-open').click();
       await expect.poll(() => audio.size, { timeout: 20000 }).toBeGreaterThan(15);
 
       const decoded = await page.evaluate(async (files: string[]) => {
@@ -96,6 +98,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'gacha') {
       const canvas = page.locator('#gameCanvas');
       await expect(canvas).toHaveAttribute('data-game-running', 'true');
       await page.getByTestId('gacha-case').click();
+      await page.getByTestId('gacha-open').click();
       await expect(canvas).toHaveAttribute('data-gacha-screen', /unlock|opening|result/);
       await expect(canvas).toHaveAttribute('data-gacha-screen', 'result', { timeout: 20000 });
       expect(errors).toEqual([]);

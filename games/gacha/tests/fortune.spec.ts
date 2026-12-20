@@ -96,7 +96,7 @@ test('first touch pays for the scratch ticket once, with the same foil after hel
   expect(paid.wealth.total).toBe(1000 + sum - 20);
   await page.mouse.move(p.x + p.width * .32, p.y + p.height * .5, { steps: 6 });
   expect(await readFoil()).toEqual([0, 255]);
-  await expect(balance).toBeHidden();
+  await expect(balance).toHaveText('$980');
   expect(await result.getAttribute('data-dollars')).toBeNull();
   await page.keyboard.press('?');
   await expect(screen(page)).toHaveAttribute('data-game-presentation', 'paused');
@@ -117,7 +117,7 @@ test('first touch pays for the scratch ticket once, with the same foil after hel
   await page.mouse.move(next.x + next.width * .99, next.y + next.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(result).toHaveAttribute('data-dollars', String(sum));
-  await expect(result).toHaveText('Prize ' + dollars(sum));
+  await expect(result).toHaveText(dollars(sum));
   await expect(balance).toBeVisible();
   await expect(balance).toHaveText(dollars(paid.wealth.total));
   await page.getByTestId('gacha-wealth').click();
@@ -143,6 +143,8 @@ test('first touch pays for the scratch ticket once, with the same foil after hel
 test('dice stay hidden until a guess and every round debits exactly one ticket across all three games', async ({ page }) => {
   await start(page);
   await screen(page).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('gacha-open')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(screen(page)).toHaveAttribute('data-gacha-screen', 'unlock');
   const opened = await state(page);
@@ -180,7 +182,7 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
     const answer = sum < 7 ? 'low' : sum === 7 ? 'seven' : 'high';
     const amount = answer === choice ? (sum === 7 ? 165 : 66) : 0;
     await expect(page.getByTestId('dice-result')).toHaveAttribute('data-dollars', String(amount));
-    await expect(page.getByTestId('dice-result').locator('.ftg-prize')).toHaveText('奖金 ' + dollars(amount));
+    await expect(page.getByTestId('dice-result').locator('.ftg-prize')).toHaveText(dollars(amount));
     await expect(page.getByTestId('dice-result')).not.toContainText(/净额|[-−]\s*\$/);
     total += amount - 30;
     diceGross += amount;
@@ -205,12 +207,12 @@ test('zero prizes stay at $0 while the balance and activity reflect both paid ti
   await start(page);
   await page.getByTestId('gacha-scratch').click();
   await page.getByTestId('scratch-reveal').click();
-  await expect(page.getByTestId('scratch-result')).toHaveText('奖金 $0');
+  await expect(page.getByTestId('scratch-result')).toHaveText('$0');
   await expect(page.locator('.ftg-price')).toHaveText('已付 $20');
   await page.getByTestId('gacha-back').click();
   await page.getByTestId('gacha-dice').click();
   await page.getByTestId('dice-high').click();
-  await expect(page.getByTestId('dice-result')).toHaveText('1 + 1 = 2 · 未中 奖金 $0');
+  await expect(page.getByTestId('dice-result')).toHaveText('1 + 1 = 2 · 未中 $0');
   await expect(page.locator('.ftg-price')).toHaveText('已付 $30');
   await page.getByTestId('gacha-back').click();
   await expect(page.locator('[data-value=balance]')).toHaveText('$950');
@@ -267,4 +269,85 @@ test.describe('touch and keyboard alternatives', () => {
     expect(wealth.spent.scratch).toBe(20);
     await expect(page.getByTestId('scratch-result')).toHaveAttribute('data-dollars', String(wealth.earned.scratch));
   });
+});
+
+test('single totals preview freely, roll once, pause in place and count the payout after landing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { Math.random = () => .1; });
+  await start(page);
+  const balance = page.locator('[data-value=balance]');
+  const id = (name: string) => page.getByTestId('dice-' + name);
+  await page.getByTestId('gacha-dice').click();
+  await id('group-sum').click();
+  await id('sum-5').click();
+  await expect(id('exact')).toContainText('$247');
+  await id('sum-2').click();
+  await expect(id('exact')).toContainText('$990');
+  await expect(id('exact')).toContainText('33×');
+  await expect(balance).toHaveText('$1,000');
+  const tray = page.locator('.ftg-tray');
+  const startY = (await tray.boundingBox())!.y;
+  await id('exact').evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await page.keyboard.press('?');
+  await expect(screen(page)).toHaveAttribute('data-game-presentation', 'paused');
+  await expect(balance).toHaveText('$970');
+  await expect(id('exact')).toBeDisabled();
+  await expect(id('first')).not.toHaveAttribute('data-value');
+  await expect(id('result')).not.toHaveAttribute('data-dollars');
+  const rotations = () => page.locator('.ftg-cube').evaluateAll(cubes => cubes.map(node => getComputedStyle(node).transform));
+  const frozen = await rotations();
+  expect(frozen).toHaveLength(2);
+  await page.waitForTimeout(120);
+  expect(await rotations()).toEqual(frozen);
+  await page.keyboard.press('Escape');
+  await expect.poll(rotations).not.toEqual(frozen);
+  await expect(id('result')).toHaveAttribute('data-dollars', '990');
+  await expect(id('first')).toHaveAttribute('data-value', '1');
+  await expect(id('second')).toHaveAttribute('data-value', '1');
+  expect((await tray.boundingBox())!.y).toBeCloseTo(startY, 0);
+  await expect(page.locator('.ft-gain')).toHaveText('+$990');
+  await expect(balance).toHaveText('$1,960');
+  await expect(page.locator('.ft-gain')).toBeHidden();
+  const { wealth } = await state(page);
+  expect(wealth.rounds.dice).toBe(1);
+  expect(wealth.spent.dice).toBe(30);
+  await id('next').click();
+  await id('group-parity').click();
+  await id('pair').click();
+  await expect(id('result')).toHaveAttribute('data-dollars', '165');
+  await expect(balance).toHaveText('$2,095');
+});
+
+test('the embedded currency face aligns dollars with tabular figures and separates each fare', async ({ page }) => {
+  await start(page);
+  const result = await page.evaluate(async () => {
+    const c = document.createElement('canvas').getContext('2d')!;
+    const measures = [];
+    for (const weight of [400, 700]) {
+      const font = weight + ' 100px "Fortune Text"';
+      const faces = await document.fonts.load(font, '$0123456789');
+      c.font = font;
+      const boxes = Array.from('$0123456789', digit => c.measureText(digit));
+      measures.push({
+        loaded: faces.length,
+        widths: new Set(boxes.map(box => box.width)).size,
+        top: Math.abs(boxes[0].actualBoundingBoxAscent - boxes[1].actualBoundingBoxAscent),
+        bottom: Math.abs(boxes[0].actualBoundingBoxDescent - boxes[1].actualBoundingBoxDescent),
+      });
+    }
+    return { measures, titles: (await document.fonts.load('700 20px "Fortune Display"', '宝石秘匣')).length,
+      separate: Array.from(document.querySelectorAll('.ft-entry')).every(el =>
+        el.querySelector('small')!.getBoundingClientRect().top >= el.querySelector('span')!.getBoundingClientRect().bottom) };
+  });
+  expect(result.titles).toBe(1);
+  expect(result.separate).toBeTruthy();
+  for (const row of result.measures) {
+    expect(row.loaded).toBe(1);
+    expect(row.widths).toBe(1);
+    expect(row.top).toBeLessThanOrEqual(1);
+    expect(row.bottom).toBeLessThanOrEqual(1);
+  }
 });

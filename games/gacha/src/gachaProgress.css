@@ -1,3 +1,5 @@
+@import './fortuneType.css';
+
 /* Carrick Fortune owns a single midnight palette, including the controls dialog. */
 #gameApp {
   color-scheme:dark;
@@ -8,7 +10,6 @@
   --inset:#071210; --scrim:#020604ba; --text:var(--ft-text);
   --ft-bar:80px; --ft-edge:max(24px, (100% - 1152px) / 2);
   --gold-face:linear-gradient(112deg,#dbae64,#f9e2af 42%,#e8c078 85%,#f4d599);
-  --ft-serif:Georgia,'Times New Roman','Songti SC','Noto Serif CJK SC',serif;
   color:var(--ft-text);
   background:radial-gradient(ellipse 64% 64% at 50% 20%,#18342d90,transparent),
     radial-gradient(ellipse 68% 60% at 50% 110%,#14241f77,transparent),var(--ft-bg);
@@ -35,7 +36,7 @@
 }
 .gacha-navigation :is(button, a):focus-visible { outline:2px solid var(--ft-gold); outline-offset:2px; }
 .ft-bar {
-  display:flex; align-items:center; gap:clamp(8px,2vw,28px);
+  position:relative; display:flex; align-items:center; gap:clamp(8px,2vw,28px);
   height:var(--ft-bar); border-bottom:1px solid #dcc4972a; margin:0 var(--ft-edge); padding-right:56px;
 }
 .ft-bar button,.ft-entry,.ft-again button { display:inline-flex; gap:9px; justify-content:center; align-items:center; white-space:nowrap; }
@@ -45,7 +46,7 @@
 .ft-brand { display:flex; justify-content:center; min-width:44px; min-height:44px; pointer-events:auto; text-decoration:none; gap:12px; color:var(--ft-gold); align-items:center; white-space:nowrap; }
 .ft-brand svg { width:36px; height:36px; }
 .ft-brand span { font:500 25px/1 var(--ft-serif); letter-spacing:.008em; color:#fff5d8; }
-.ft-brand em { color:var(--ft-gold); }
+.ft-brand em { color:var(--ft-gold); font-style:normal; }
 .ft-spacer { flex:1; }
 .ft-bar button[data-nav=daily] {
   color:var(--ft-gold); border:1px solid #e8bd734a; border-radius:24px; background:#c690350f;
@@ -53,9 +54,35 @@
 }
 .ft-bar button[data-nav=daily]:hover:enabled { background:#edc27320; border-color:#cfb57b; }
 .ft-bar button:disabled { opacity:.77; }
-.ft-small-balance { margin-left:10px; font:normal 23px/1 var(--ft-serif); color:var(--ft-gold); }
-.ft-small-balance strong { font-weight:500; font-size:min(23px,calc(29vw / var(--digits))); }
-#gameApp:has(.ft-play:not([hidden]) .ftg[data-scratching=true]) .ft-small-balance { visibility:hidden; }
+.ft-small-balance {
+  position:absolute; left:50%; top:50%; transform:translate(-50%, -50%);
+  color:var(--ft-gold); line-height:1; white-space:nowrap;
+}
+.ft-small-balance strong {
+  display:block; font-size:min(26px,calc(49vw / var(--digits)));
+  font-weight:700; letter-spacing:.01em;
+}
+.ft-amount { position:relative; }
+.ft-gain {
+  position:absolute; left:calc(100% + 10px); top:30%; white-space:nowrap;
+  font-size:15px; line-height:1; color:#acffd1; font-weight:700;
+  text-shadow:0 1px 10px #36dd8f77; pointer-events:none;
+}
+.ft-small-balance .ft-gain { top:26%; }
+.ft-amount [data-credit],.ft-small-balance [data-credit] { filter:drop-shadow(0 0 9px #ffd27d66); }
+.ft-chest {
+  position:absolute; left:50%; top:calc(50% + var(--ft-bar) / 2 + var(--chest-offset));
+  transform:translate(-50%, -50%); width:var(--chest-width); aspect-ratio:310 / 206;
+  padding:0; border-radius:9%; cursor:pointer;
+}
+.ft-prompt {
+  position:absolute; top:calc(100% + clamp(15px,4vh,42px)); left:50%; transform:translateX(-50%);
+  color:#ffedc9; font:700 clamp(16px,3vh,24px)/1.25 var(--ft-serif);
+  white-space:nowrap; letter-spacing:.08em; pointer-events:none;
+}
+.ft-prompt .ft-cost { color:var(--ft-gold); margin-top:.5em; font-size:.68em; }
+.ft-chest:is(:hover,:focus-visible) { box-shadow:0 0 45px #f7c87540; }
+.ft-chest:active { background:#ffe19e1c; }
 .ft-lobby {
   position:absolute; inset:var(--ft-bar) 0 0; pointer-events:auto;
   overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#d6ba8244 transparent;
@@ -73,7 +100,7 @@
 .ft-kicker::before,.ft-kicker::after { content:''; width:55px; height:1px; background:linear-gradient(90deg,transparent,#c8a159bb); }
 .ft-kicker::after { transform:scaleX(-1); }
 .ft-amount strong {
-  display:block; font:500 min(clamp(58px,8.7vh,90px),calc(145vw / var(--digits)))/1.14 var(--ft-serif);
+  display:block; font:700 min(clamp(58px,8.7vh,90px),calc(145vw / var(--digits)))/1.14 var(--ft-text-face);
   color:#ffe6ae; background:linear-gradient(170deg,#f4cb87,#fff6dc 46%,#efcc84);
   -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
   letter-spacing:-.028em; margin:4px 0 10px;
@@ -111,11 +138,16 @@
 .ft-game-copy strong { color:#fff3d9; font:600 clamp(22px,2.15vw,30px)/1.2 var(--ft-serif); letter-spacing:.035em; }
 .ft-game-copy small { color:#dad3c2bc; font-weight:400; font-size:13px; }
 .ft-entry,.ft-again button {
-  font-size:15px; min-height:46px; width:min(82%,224px); border-radius:25px;
+  flex-direction:column; gap:3px; line-height:1.16; padding:7px 0;
+  font-size:16px; min-height:56px; width:min(82%,224px); border-radius:29px;
   color:#35220c; background:var(--gold-face); box-shadow:inset 0 1px 0 #fff5d6,0 3px 10px #09040038;
   font-weight:650; letter-spacing:.015em;
 }
-.ft-entry svg,.ft-again svg { color:inherit; width:19px; transform:rotate(-14deg); }
+.ft-cost {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  font-size:12px; line-height:1.2; font-weight:500; color:#573717;
+}
+.ft-cost svg { color:inherit; width:15px; height:15px; transform:rotate(-14deg); }
 @media(hover:hover){
   .ft-game:enabled:hover { transform:translateY(-4px); border-color:#ffe2a6; box-shadow:0 22px 55px #0006,0 0 30px #c9a56112; }
   .ft-game:enabled:hover .ft-illustration svg { transform:scale(1.045); }
@@ -125,6 +157,9 @@
 .ft-again { position:absolute; bottom:4%; left:0; right:0; text-align:center; }
 .ft-again button { font-weight:650; font-size:16px; min-height:50px; }
 .ft-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media(max-width:1080px) {
+  .gacha-navigation:not([data-gacha-screen=menu]) .ft-bar button span { display:none; }
+}
 @media(max-width:880px) {
   .ft-bar { gap:10px; }
   .ft-bar button:not([data-nav=daily]) span { display:none; }
@@ -170,7 +205,13 @@
   .ft-game-copy { align-self:end; gap:2px; }
   .ft-game-copy strong { font-size:clamp(19px,5.5vw,24px); letter-spacing:0; }
   .ft-game-copy small { font-size:11px; }
-  .ft-entry { align-self:start; min-height:34px; width:min(100%,146px); font-size:13px; gap:5px; }
+  .ft-entry { align-self:start; min-height:44px; width:min(100%,146px); font-size:14px; gap:1px; padding:5px 0; }
+  .ft-cost { font-size:11px; }
+  .ft-small-balance strong { font-size:min(22px, calc((100vw - 218px) * 1.6 / var(--digits))); }
+  .ft-small-balance .ft-gain { left:0; right:0; top:calc(100% + 10px); text-align:center; font-size:12px; }
+  .ft-amount .ft-gain { font-size:12px; left:calc(100% + 4px); }
+  .ft-bar [data-nav=back] { order:-2; }
+  .gacha-navigation:not([data-gacha-screen=menu]) [data-nav=stats] { order:-1; }
   .ft-entry svg { width:16px; }
   .ft-game:disabled .ft-entry { font-size:11px; }
   .ft-game:disabled .ft-entry svg { display:none; }
@@ -194,7 +235,12 @@
   .ft-game-copy { gap:0; }
   .ft-game-copy strong { font-size:18px; }
   .ft-game-copy small { font-size:11px; }
-  .ft-entry { min-height:33px; font-size:13px; }
+  .ft-entry { min-height:41px; font-size:13px; padding:4px; gap:1px; }
+  .ft-amount .ft-gain { top:1px; left:100%; font-size:11px; }
+}
+@media(max-height:449px) {
+  .ft-prompt { top:calc(100% + 9px); font-size:15px; }
+  .ft-prompt .ft-cost { margin-top:3px; font-size:12px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .gacha-navigation .ft-game,.ft-illustration svg { transition:none; }
