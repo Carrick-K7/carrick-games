@@ -97,11 +97,15 @@ function checkHome(l, id) {
   const head = local(l, new T.Vector3(0, 0.84, 0).applyMatrix4(kit.base))
   assert(Math.abs(feet.x - p.visit.x) < 1e-6 && Math.abs(head.x - p.visit.x) < 1e-6)
   assert(feet.z > p.visit.z + 0.4 && head.z < p.visit.z - 0.25)
+  const heel = new T.Vector3(-0.061, 0.016, 0).applyMatrix4(kit.base)
+  const back = new T.Vector3(-0.119, 0.39, 0).applyMatrix4(kit.base)
+  assert(Math.abs(heel.y - 0.6675) < 0.01 && Math.abs(back.y - 0.6675) < 0.025)
   advance(370, '在家用餐')
   rooms.leave(p)
   advance(480, 'outside')
   assert(!p.hidden)
   assert(local(l, p).z > u.front + 0.4)
+  if (l === ma.home) assert(Math.abs(local(l, rig.cam.position).x) < Math.abs(u.entry))
   // Cancellation during the exit leaves p.at unchanged, but the resident
   // has reached the outside. Planning for home must send them back inside.
   world.plan(p, false, l)

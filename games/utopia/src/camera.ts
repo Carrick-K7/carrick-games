@@ -25,6 +25,7 @@ const at = new T.Vector3(),
   high = new T.Vector3()
 const down = new T.Plane(new T.Vector3(0, 1, 0), 0)
 const pointer = new T.Vector2()
+const followOffset = 0.31
 const wrap = (a: number) => mod(a + pi, TAU) - pi
 export const viewpoints = [
   { name: '海桥望城', eye: [74, 18, 96], look: [4, 10, 46] },
@@ -207,7 +208,7 @@ export class CameraRig {
       }
     } else {
       this.following = t
-      this.offset = 0.31
+      this.offset = followOffset
       this.tilt = 0
       this.goal.d = t.type === 'train' ? 29 : t.type === 'car' ? 12 : 7.3
     }
@@ -394,7 +395,7 @@ export class CameraRig {
         const target = { x: p.x, y: p.y + 0.58, z: p.z }
         this.cam.position.set(eye.x, house ? 1.57 : 1.62, eye.z)
         this.cam.lookAt(target.x, target.y, target.z)
-        this.cam.rotateY(clamp(this.offset - (this.frontView ? pi : 0.31), -0.64, 0.64) * 0.35)
+        this.cam.rotateY(clamp(this.offset - (this.frontView ? pi : followOffset), -0.64, 0.64) * 0.35)
         if (this.cam.near !== 0.055 || this.cam.fov !== 64) {
           this.cam.near = 0.055
           this.cam.fov = 64
@@ -491,9 +492,9 @@ export class CameraRig {
         if (Math.abs(l.x - g.x) < 8 && Math.abs(l.z - g.z) < 8) {
           const q = local(l, g)
           if (Math.abs(q.x) < 4.5 && q.z >= entrance(l, person.id).z && q.z < 6) {
-            // Face the doorway from the street, especially when exiting with
-            // the resident's back to the wall.
-            const angle = lotAngle(l) + clamp(this.offset, -0.47, 0.47)
+            // Look down the path, slightly inwards from the trees at its edges.
+            const turn = this.offset - (this.frontView ? pi : followOffset)
+            const angle = lotAngle(l) + clamp(turn - Math.atan2(q.x * 0.25, g.d), -0.47, 0.47)
             g.yaw += wrap(angle - g.yaw) * clamp((6 - q.z) / 1.65)
           }
         }

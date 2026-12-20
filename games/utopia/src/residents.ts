@@ -165,8 +165,13 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   const baseY = seated ? cushion - (0.39 - 0.057) * height : p.y
   k.at(p.x + p.ox, baseY, p.z + p.oz, p.a)
   if (p.visit?.phase === '就寝休息' && p.visit.still) {
-    const angle = p.a - p.visit.a, feet = 0.51 * height
-    k.at(p.x + feet * sin(angle), 0.87, p.z + feet * cos(angle), angle - pi / 2).grade(pi / 2)
+    // Rest the heels on the duvet, inclining the back towards the pillows.
+    // A horizontal pose at head height leaves the legs floating in the air.
+    const angle = p.a - p.visit.a,
+      feet = 0.51 * height,
+      duvet = 0.231 + 0.37 + 0.133 / 2
+    k.at(p.x + feet * sin(angle), duvet + 0.058 * height, p.z + feet * cos(angle), angle - pi / 2)
+      .grade(pi / 2 - 0.19)
   }
   k.base.scale(scale.set(height, height, height))
   if (distance2 > 47 * 47) {
