@@ -89,11 +89,14 @@ export function registerVillaInteractionTests() {
     // An unregistered family can pass FontFaceSet.check via system fallback.
     // Inspect the decoded faces on the actual cold WebKit and Chromium pages.
     const type = await page.evaluate(() => ({
-      loaded: Array.from(document.fonts).filter(f => f.status === 'loaded').map(f => f.family.replace(/["']/g, '')),
+      faces: Array.from(document.fonts, f => ({ name: f.family.replace(/["']/g, ''), status: f.status })),
+      resources: performance.getEntriesByType('resource')
+        .filter(r => r.name.endsWith('.woff2')).map(r => new URL(r.name).pathname.split('/').pop()),
       body: getComputedStyle(document.body).fontFamily,
       title: getComputedStyle(document.querySelector('.help-heading h2')!).fontFamily,
     }));
-    expect(type.loaded).toEqual(expect.arrayContaining(['Villa Display', 'Villa Song', 'Villa Sans', 'Villa Hei', 'Villa Mono']));
+    const loaded = type.faces.filter(f => f.status === 'loaded').map(f => f.name);
+    expect(loaded, JSON.stringify(type)).toEqual(expect.arrayContaining(['Villa Display', 'Villa Song', 'Villa Sans', 'Villa Hei', 'Villa Mono']));
     expect(type.body).toMatch(/Villa Sans.*Villa Hei/);
     expect(type.title).toMatch(/Villa Display.*Villa Song/);
     await page.waitForFunction(() => document.getElementById('gameCanvas')?.dataset.villaTarget === 'pet-dog');
