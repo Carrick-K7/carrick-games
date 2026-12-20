@@ -22,6 +22,12 @@ export type Pending = 'practice' | 'ai' | 'concede' | 'layout';
 export type TextPair = [string, string];
 const names = ['White', 'Red', 'Yellow', 'Green', 'Brown', 'Blue', 'Pink', 'Black'];
 
+// Both diagrams show the playable offset as seen along the cue, independent of the camera.
+function showContact(ball: HTMLElement, { x, y }: Vec) {
+  ball.style.setProperty('--x', 50 + x * 40 + '%');
+  ball.style.setProperty('--y', 50 - y * 40 + '%');
+}
+
 function foulText(reason: string) {
   const messages: Record<string, string> = {
     未碰到目标球: 'Missed the ball on',
@@ -138,7 +144,7 @@ export class Hud {
             <svg viewBox="0 0 28 16" aria-hidden="true"><path d="M2 14h24M2 14 22 2M13 8a12 12 0 0 1 1.5 6"/></svg>
             <span></span>
           </button>
-          <button class="snk-spin"><i></i></button>
+          <button class="snk-spin snk-ball-face"><i></i></button>
         </div>
       </div>
       <section class="snk-choice" role="group" hidden><h2></h2><p></p><div></div></section>
@@ -147,6 +153,10 @@ export class Hud {
         <strong></strong>
         <button class="snk-star">${star}</button>
       </section>
+      <div class="snk-replay-tip" role="img">
+        <div><span></span><b></b></div>
+        <span class="snk-ball-face" aria-hidden="true"><i></i></span>
+      </div>
       <div class="snk-playback" role="group">
         <button data-step="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg></button>
         <button data-step="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
@@ -298,6 +308,12 @@ export class Hud {
       text('.snk-match span', labels ? labels.mode + ' · ' + labels.frame : score.event);
       text('.snk-match time', labels ? labels.date : t('21 Apr 1997', '1997 年 4 月 21 日') + ' · 147 / 5:08');
       text('.snk-match strong', labels ? labels.result : score.result);
+      const contact = r.kind === 'classic' ? t('Spin (est.)', '推算击点') : t('Cue spin', '白球击点');
+      const spin = spinName(r.shot.spin, zh);
+      this.el('.snk-replay-tip').setAttribute('aria-label', contact + ' · ' + spin);
+      text('.snk-replay-tip div span', contact);
+      text('.snk-replay-tip b', spin);
+      showContact(this.el('.snk-replay-tip .snk-ball-face'), r.shot.spin);
       const save = this.el<HTMLButtonElement>('.snk-star');
       save.hidden = !frame;
       if (frame) {
@@ -453,8 +469,7 @@ export class Hud {
       this.el('.snk-less').setAttribute('aria-label', t('Aim left', '向左微调'));
       this.el('.snk-more').setAttribute('aria-label', t('Aim right', '向右微调'));
       const { x, y } = this.shot.spin;
-      this.spinButton.style.setProperty('--x', 50 + x * 40 + '%');
-      this.spinButton.style.setProperty('--y', 50 - y * 40 + '%');
+      showContact(this.spinButton, this.shot.spin);
       this.spinButton.title = t('Spin (' + x.toFixed(2) + ', ' + y.toFixed(2) + ')', spinName(this.shot.spin));
       this.spinButton.setAttribute('aria-label', t('Cue spin', '击球点') + ' · ' + this.spinButton.title);
       this.el('.snk-power').inert = this.el('.snk-tip').inert = pull !== undefined || opts.striking;

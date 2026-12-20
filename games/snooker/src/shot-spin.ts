@@ -21,9 +21,14 @@ export function spinFromKey(spin: Vec, key: string, step = 0.1): Vec | null {
   return move ? limitSpin({ x: spin.x + move.x, y: spin.y + move.y }) : null;
 }
 
-export function spinName(spin: Vec) {
-  if (Math.hypot(spin.x, spin.y) < 0.08) return '中杆';
-  return (
-    (spin.y > 0.05 ? '高杆' : spin.y < -0.05 ? '低杆' : '') + (spin.x > 0.05 ? '右塞' : spin.x < -0.05 ? '左塞' : '')
-  );
+export function spinName({ x, y }: Vec, zh = true) {
+  if (Math.hypot(x, y) < 0.08) return zh ? '中杆' : 'Centre';
+  const high = y > 0.05,
+    low = y < -0.05;
+  const right = x > 0.05,
+    left = x < -0.05;
+  if (zh) return (high ? '高杆' : low ? '低杆' : '') + (right ? '右塞' : left ? '左塞' : '');
+  const side = right ? 'right' : left ? 'left' : '';
+  if (!high && !low) return right ? 'Right side' : 'Left side';
+  return [high ? 'High' : 'Low', side].filter(Boolean).join(' ');
 }
