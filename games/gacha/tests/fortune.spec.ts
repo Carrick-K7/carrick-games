@@ -178,6 +178,9 @@ test('dice stay hidden until a guess and every round debits exactly one ticket a
     });
     await expect(first).toHaveAttribute('data-value', /^[1-6]$/);
     await expect(second).toHaveAttribute('data-value', /^[1-6]$/);
+    for (const die of [first, second]) {
+      await expect(die.locator('.ftg-side:visible i')).toHaveCount(Number(await die.getAttribute('data-value')));
+    }
     const sum = Number(await first.getAttribute('data-value')) + Number(await second.getAttribute('data-value'));
     const answer = sum < 7 ? 'low' : sum === 7 ? 'seven' : 'high';
     const amount = answer === choice ? (sum === 7 ? 165 : 66) : 0;
@@ -307,6 +310,10 @@ test('single totals preview freely, roll once, pause in place and count the payo
   await expect(id('result')).toHaveAttribute('data-dollars', '990');
   await expect(id('first')).toHaveAttribute('data-value', '1');
   await expect(id('second')).toHaveAttribute('data-value', '1');
+  for (const die of [id('first'), id('second')]) {
+    await expect(die.locator('.ftg-side:visible')).toHaveCount(1);
+    await expect(die.locator('.ftg-side:visible i')).toHaveCount(1);
+  }
   expect((await tray.boundingBox())!.y).toBeCloseTo(startY, 0);
   await expect(page.locator('.ft-gain')).toHaveText('+$990');
   await expect(balance).toHaveText('$1,960');
@@ -349,5 +356,27 @@ test('the embedded currency face aligns dollars with tabular figures and separat
     expect(row.widths).toBe(1);
     expect(row.top).toBeLessThanOrEqual(1);
     expect(row.bottom).toBeLessThanOrEqual(1);
+  }
+});
+
+test('each settled die shows exactly its rolled pips, including with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    Math.random = () => (Number(document.documentElement?.dataset.roll ?? 1) - .5) / 6;
+  });
+  await start(page);
+  await page.getByTestId('gacha-dice').click();
+  await page.getByTestId('dice-group-parity').click();
+  for (let value = 1; value <= 6; value++) {
+    if (value > 1) await page.getByTestId('dice-next').click();
+    await page.evaluate(n => { document.documentElement.dataset.roll = String(n); }, value);
+    await page.getByTestId('dice-pair').click();
+    await expect(page.getByTestId('dice-result')).toHaveAttribute('data-dollars', '165');
+    for (const name of ['first', 'second']) {
+      const die = page.getByTestId('dice-' + name);
+      await expect(die).toHaveAttribute('data-value', String(value));
+      await expect(die.locator('.ftg-side:visible')).toHaveCount(1);
+      await expect(die.locator('.ftg-side:visible i')).toHaveCount(value);
+    }
   }
 });
