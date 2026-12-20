@@ -329,7 +329,7 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   await page.goto('/fps/');
   const music = page.locator('#scoreName');
   await expect(music).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(() => audio).toEqual(['mist-cue.mp3']);
+  await expect.poll(() => audio).toEqual(['intro.mp3']);
   await page.locator('#formats button').nth(2).click();
   await expect(music).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(signal).toBe(true);
@@ -337,7 +337,109 @@ test('a slow connection gets one short welcome cue, then silence without a full 
   await expect.poll(signal).toBe(false);
   await page.locator('#formats button').first().click();
   await expect(music).toHaveAttribute('aria-pressed', 'false');
-  expect(audio).toEqual(['mist-cue.mp3', 'field-bank.mp3']);
+  expect(audio.sort()).toEqual(['field-bank.mp3', 'intro.mp3', 'mist-cue.mp3']);
+  expect(errors).toEqual([]);
+});
+
+test('Next plays the selected bar before the song arrives, continues in time and can stop during a gap', async ({ page }) => {
+  const held: Route[] = [], errors: string[] = [], songs: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    const file = new URL(request.url()).pathname.split('/').at(-1)!;
+    if (/^(mist|tide|surge).*mp3$/.test(file)) songs.push(file);
+  });
+  await page.route(/\/art\/(tide|surge)\.mp3\?v=/, route => { held.push(route); });
+  await page.addInitScript(() => {
+    const play = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof play>) {
+      const duration = this.buffer?.duration || 0;
+      if (Math.abs(duration - 8.2) < .05 || Math.abs(duration - 120) < .05) {
+        const meter = this.context.createAnalyser();
+        this.connect(meter);
+        const data = new Float32Array(meter.fftSize);
+        Object.assign(window, {
+          sampleSong() {
+            meter.getFloatTimeDomainData(data);
+            return { offset: args[1] || 0, duration, audible: data.some(x => Math.abs(x) > .0002) };
+          },
+        });
+      }
+      return play.apply(this, args);
+    };
+  });
+  const sample = () => page.evaluate(() => (window as typeof window & {
+    sampleSong?: () => { offset: number, duration: number, audible: boolean }
+  }).sampleSong?.());
+  const warm = page.waitForResponse(/\/art\/intro\.mp3\?v=/);
+  await page.goto('/fps/');
+  await (await warm).finished();
+  const next = page.locator('#musicNext'), music = page.locator('#scoreName');
+  await next.click();
+  await expect.poll(() => held.length).toBe(1);
+  await expect.poll(async () => (await sample())?.audible).toBe(true);
+  expect((await sample())!.offset).toBeCloseTo(2.6, 2);
+  await expect(page.locator('#trackTitle')).toHaveText('潮痕');
+  await held[0].continue();
+  await expect.poll(async () => (await sample())?.duration).toBeCloseTo(120, 1);
+  expect((await sample())!.offset).toBeGreaterThan(0);
+  await expect.poll(async () => (await sample())?.audible).toBe(true);
+  await next.click();
+  await expect.poll(() => held.length).toBe(2);
+  await expect.poll(async () => (await sample())?.offset).toBeCloseTo(5.7, 2);
+  await expect.poll(async () => (await sample())?.audible).toBe(true);
+  await expect(page.locator('#trackTitle')).toHaveText('破浪');
+  await expect(music).toHaveAttribute('aria-busy', 'true');
+  await music.click();
+  await held[1].continue();
+  await expect(music).toHaveAttribute('aria-busy', 'false');
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  expect((await sample())!.audible).toBe(false);
+  expect(songs).toEqual(['tide.mp3', 'surge.mp3']);
+  expect(errors).toEqual([]);
+});
+
+test('data saver plays real MP3 frames before EOF and resumes at the last buffered beat', async ({ page }) => {
+  const errors: string[] = [], warmups: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', req => { if (req.url().includes('intro.mp3')) warmups.push(req.url()); });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+    const request = window.fetch;
+    window.fetch = async (...args) => {
+      const res = await request(...args);
+      if (!String(args[0]).includes('/tide.mp3')) return res;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes.subarray(0, 32768));
+          Object.assign(window, {
+            releaseRest() { controller.enqueue(bytes.subarray(32768)); controller.close(); },
+          });
+        },
+      }), { headers: res.headers });
+    };
+    const play = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof play>) {
+      const duration = this.buffer?.duration || 0;
+      if (duration > 1.45 && duration < 1.75) Object.assign(window, { prefixEnd: args[2] });
+      if (Math.abs(duration - 120) < .05) Object.assign(window, { resumed: args[1] });
+      return play.apply(this, args);
+    };
+  });
+  await page.goto('/fps/');
+  const music = page.locator('#scoreName');
+  await page.locator('#musicNext').click();
+  await expect(music).toHaveAttribute('aria-pressed', 'true');
+  await expect(music).toHaveAttribute('aria-busy', 'true');
+  const end = await page.evaluate(() => {
+    const probe = window as typeof window & { releaseRest: () => void, prefixEnd: number };
+    probe.releaseRest();
+    return probe.prefixEnd;
+  });
+  expect(end).toBeGreaterThan(1.3);
+  await expect(music).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => (window as typeof window & { resumed: number }).resumed)).toBeCloseTo(end, 3);
+  expect(warmups).toEqual([]);
   expect(errors).toEqual([]);
 });
 
