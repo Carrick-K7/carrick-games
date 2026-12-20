@@ -128,6 +128,26 @@ it('holds aim and reframes without changing the shot in both rooms', () => {
   assert.equal(guide(balls, 0, 0).segments.length, 0);
 });
 
+it('cuts to a slow middle pot only on the cloth where it reaches the lip', () => {
+  for (const pace of ['standard', 'fast'] as const) {
+    const g = new SnookerGame('practice', pace);
+    const red = newBall(8, 1, { x: W / 2, y: 0.3 });
+    red.ry = red.vy = -0.275;
+    g.world.balls = [g.cue, red];
+    const before = g.snapshot();
+    const view = choosePocketView(g);
+    assert.deepEqual(g.snapshot(), before);
+    for (let i = 0; i < 960 && g.world.moving(); i++) g.world.tick();
+    if (pace === 'standard') {
+      assert.ok(red.active);
+      assert.equal(view, null);
+    } else {
+      assert.equal(red.pocket, 1);
+      assert.deepEqual(view, { ballId: red.id, pocket: 1, eta: red.sunkAt });
+    }
+  }
+});
+
 it('follows physical pots, banks, cuts and pack splits without repeated camera cuts', () => {
   function setup(index = 1) {
     const g = new SnookerGame('practice'),

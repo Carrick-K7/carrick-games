@@ -32,11 +32,11 @@ import {
   type Difficulty,
   type Status,
 } from './geometry';
-import { World, departureDirection } from './physics';
+import { World, departureDirection, type ClothPace } from './physics';
 import { cuePose } from './stroke';
 import { sealed, visible, visibleFromD } from './visibility';
 export * from './geometry';
-export { World, type PhysicsEvent } from './physics';
+export { World, type ClothPace, type PhysicsEvent } from './physics';
 
 export type Guide = {
   segments: { a: Vec; b: Vec; kind: 'cue' | 'object' | 'tangent' }[];
@@ -94,10 +94,11 @@ export function powerGuide(
   spin: Vec,
   guideLength: number,
   lift = 0,
+  pace: ClothPace = 'standard',
 ): Guide {
   const result: Guide = { segments: [], ghost: null, ball: null };
   if (power <= 0 || guideLength <= 0 || !balls[0]?.active) return result;
-  const sim = new World(cloneBalls(balls));
+  const sim = new World(cloneBalls(balls), pace);
   sim.strike(angle, power, spin, lift);
   let target: number | null = null,
     cueDone = false,
@@ -277,10 +278,10 @@ export class SnookerGame {
   private touchFoul = false;
   private pushed: number[] = [];
   onChange?: () => void;
-  constructor(mode: Mode = 'ai') {
+  constructor(mode: Mode = 'ai', pace: ClothPace = 'standard') {
     this.mode = mode;
     this.hand = mode === 'ai';
-    this.world = new World(rack());
+    this.world = new World(rack(), pace);
   }
   get balls() {
     return this.world.balls;
@@ -579,7 +580,7 @@ export class SnookerGame {
       }
       b.z = b.vz = 0;
     }
-    const check = new World(cloneBalls(before.balls));
+    const check = new World(cloneBalls(before.balls), this.world.pace);
     const { angle, power, spin, lift } = this.shot;
     check.strike(angle, power, spin, lift);
     let affected = false;
@@ -722,7 +723,7 @@ export class SnookerGame {
       if (impossible) {
         // Referee approximation. Remove only the obstructing balls and
         // check the actual line and pace, including indirect routes.
-        const test = new World(cloneBalls([this.before.balls[0], ...possible]));
+        const test = new World(cloneBalls([this.before.balls[0], ...possible]), this.world.pace);
         test.strike(this.shot.angle, this.shot.power, this.shot.spin, this.shot.lift);
         for (let i = 0; i < 4800 && test.moving() && !test.first.length; i++) test.tick();
         adequate = test.first.length > 0;
@@ -992,6 +993,10 @@ export function recommendShot(game: SnookerGame): ShotSuggestion | null {
   return best;
 }
 export function planAI(game: SnookerGame, exact = false): AIShot {
+  const twiceDrag = 2 * game.world.rollDeceleration;
+  // Candidate generation discounts the initial slide. The search then plays
+  // each candidate with the complete cloth and spin model.
+  const cueDrag = 0.92 * twiceDrag;
   const deficit = game.scores[1 - game.turn] - game.scores[game.turn];
   const needFouls = deficit > game.remaining;
   const protecting = deficit < -game.remaining;
@@ -999,7 +1004,7 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     cue = balls[0];
   let placement: Vec | undefined;
   if (game.hand && game.turn === 1) {
-    const scratch = new SnookerGame();
+    const scratch = new SnookerGame('ai', game.world.pace);
     scratch.restore(game.snapshot());
     let quality = -Infinity;
     for (const radius of [0, 0.14, 0.275])
@@ -1027,7 +1032,7 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
     game.freeAvailable && game.phase !== 'colour' && ball.value !== game.onValue ? ball.id : undefined;
   const candidates: (AIShot & { preferredPower: number })[] = [];
   const simulate = (shot: AIShot) => {
-    const sim = new World(cloneBalls(balls));
+    const sim = new World(cloneBalls(balls), game.world.pace);
     sim.strike(shot.angle, shot.power, shot.spin);
     for (let t = 0; t < 4800; t++) {
       sim.tick();
@@ -1109,8 +1114,8 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
       const thrown = departureDirection(dir, out);
       const correction = unit(sub(mul(out, 2), thrown));
       const corrected = sub(sub(ball, mul(correction, 2 * R)), cue);
-      const objectSpeed = Math.sqrt(0.24 + 0.25 * d2) / 0.7;
-      const speed = Math.sqrt(Math.pow(objectSpeed / cut, 2) + 0.23 * d1) / 0.72;
+      const objectSpeed = Math.sqrt(0.24 + twiceDrag * d2) / 0.7;
+      const speed = Math.sqrt(Math.pow(objectSpeed / cut, 2) + cueDrag * d1) / 0.72;
       const power = speedToPower(speed);
       const rating = cut * 3 - d1 * 0.35 - d2 * 0.45 + (freeFor(ball) !== undefined ? game.onValue : ball.value) * 0.07;
       candidates.push({
@@ -1178,7 +1183,7 @@ export function planAI(game: SnookerGame, exact = false): AIShot {
               rating = 4 - bounce * 1.6 - total * 0.3 + (1 - cut) * 0.6;
             escapes.push({
               angle,
-              power: speedToPower(Math.sqrt(0.23 * total + 0.22) / (0.72 * Math.pow(0.8, bounce))),
+              power: speedToPower(Math.sqrt(cueDrag * total + 0.22) / (0.72 * Math.pow(0.8, bounce))),
               value: hit.ball.value,
               spin: { x: 0, y: -0.08 },
               rating,

@@ -163,13 +163,13 @@ export function choosePocketView(game: SnookerGame): PocketView | null {
     dir = { x: ball.vx / speed, y: ball.vy / speed };
   const hit = raycast(ball, dir, game.balls, 4, [ball.id]);
   if (hit?.pocket === undefined) return null;
-  const rolling = Math.hypot(ball.vx - ball.rx, ball.vy - ball.ry) < 0.04;
-  const effective = speed * (rolling ? 1 : 0.72),
-    eta = hit.distance / Math.max(0.06, effective);
-  // A late cut would hide the drop. Very slow / distant balls are better read
-  // from the master view until the approach becomes clear.
-  if (eta < 0.48 || eta > 2.6 || (effective * effective) / 0.23 < hit.distance) return null;
-  return { ballId: ball.id, pocket: hit.pocket, eta };
+  // A clear line can still stop short, catch the facing or bounce out.
+  // Forecast only the approaching ball after the obstruction checks above.
+  const rolling = { ...ball };
+  const sim = new World([rolling], game.world.pace);
+  for (let i = 0; i < 2.6 / DT && rolling.active && sim.moving(); i++) sim.tick();
+  if (rolling.active || rolling.pocket !== hit.pocket || rolling.sunkAt < 0.48) return null;
+  return { ballId: ball.id, pocket: hit.pocket, eta: rolling.sunkAt };
 }
 export function framePocket(game: SnookerGame, view: PocketView, aspect: number, venue: string): SmartPose {
   const ball = game.balls.find((b) => b.id === view.ballId)!,
@@ -232,7 +232,7 @@ export function inFrame(pose: SmartPose, point: Vec, aspect: number, margin = 0.
 // A short isolated physics forecast includes cushions, spin, collisions and
 // pockets. Reused for 100 ms; it never emits audio or mutates the live world.
 export function actionEnvelope(game: SnookerGame, cueOnly = false): Vec[] {
-  const sim = new World(game.balls.map((b) => ({ ...b }))),
+  const sim = new World(game.balls.map((b) => ({ ...b })), game.world.pace),
     points: Vec[] = [];
   const collect = () => {
     for (const b of sim.balls)
@@ -485,12 +485,14 @@ export class SmartCamera {
         this.move(frameAction(this.forecast, this.masterYaw, aspect, venue), now, 550);
       }
     } else if (!this.wide) {
-      const candidate = this.contactAt !== null && !this.usedPocket ? choosePocketView(g) : null;
-      if (candidate && candidate.eta >= 0.9) {
-        if (this.candidate?.ballId !== candidate.ballId || this.candidate?.pocket !== candidate.pocket)
-          this.candidate = { ...candidate, since: g.world.time };
-      } else this.candidate = null;
-      if (this.candidate && g.world.time - this.candidate.since >= 0.24) {
+      if (refresh) {
+        const candidate = this.contactAt !== null && !this.usedPocket ? choosePocketView(g) : null;
+        if (candidate && candidate.eta >= 0.9) {
+          if (this.candidate?.ballId !== candidate.ballId || this.candidate?.pocket !== candidate.pocket)
+            this.candidate = { ...candidate, since: g.world.time };
+        } else this.candidate = null;
+      }
+      if (refresh && this.candidate && g.world.time - this.candidate.since >= 0.24) {
         const pose = framePocket(g, this.candidate, aspect, venue);
         // Inserts must add detail without reversing the viewer's orientation.
         if (

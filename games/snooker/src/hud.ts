@@ -1,3 +1,4 @@
+import type { PlaybackCommand, ReplaySession } from './classic-break';
 import { COLOURS, NAMES, type SnookerGame, type Vec } from './engine';
 import type { Stroke } from './controls';
 import { limitSpin, spinFromKey, spinName } from './shot-spin';
@@ -48,6 +49,7 @@ function foulText(reason: string) {
 }
 
 interface Actions {
+  playback(command: PlaybackCommand): void;
   view(view: View): void;
   place(): void;
   power(value: number): void;
@@ -132,11 +134,33 @@ export class Hud {
           <button class="snk-spin"><i></i></button>
         </div>
       </div>
-      <section class="snk-choice" role="group" hidden><h2></h2><p></p><div></div></section>`;
+      <section class="snk-choice" role="group" hidden><h2></h2><p></p><div></div></section>
+      <div class="snk-study">
+        <span></span><b></b><time></time><strong></strong>
+      </div>
+      <div class="snk-playback" role="group">
+        <button data-step="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg></button>
+        <button data-step="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+        <button data-step="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+        <input type="range" min="1" max="36" step="1"/>
+        <button data-step="trace">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><path d="m6 16 6-12 6 11m-9-11h6"/><circle cx="19" cy="17" r="2"/></svg>
+          <span></span>
+        </button>
+        <button data-step="exit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          <span></span>
+        </button>
+      </div>`;
     canvas.parentElement!.append(root);
     root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((button) => {
       button.onclick = () => actions.view(button.dataset.view as View);
     });
+    root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) => {
+      button.onclick = () => actions.playback(button.dataset.step as PlaybackCommand);
+    });
+    const seek = this.el<HTMLInputElement>('.snk-playback input');
+    seek.onchange = () => actions.playback(seek.valueAsNumber);
     this.el('.snk-place').onclick = actions.place;
     this.el('.snk-undo').onclick = actions.undo;
     this.el('.snk-less').onclick = () => actions.adjust(-1);
@@ -198,6 +222,7 @@ export class Hud {
   show(
     game: SnookerGame,
     opts: {
+      replay?: ReplaySession;
       zh: boolean;
       view: View;
       loading: boolean;
@@ -223,7 +248,8 @@ export class Hud {
       const el = this.el(selector);
       if (el.textContent !== value) el.textContent = value;
     };
-    this.root.hidden = over && !pending;
+    this.root.hidden = over && !pending && !opts.replay;
+    this.root.classList.toggle('is-replay', !!opts.replay);
     if (this.root.hidden) return;
     const labelButton = (selector: string, label: string) => {
       const button = this.el<HTMLButtonElement>(selector);
@@ -237,6 +263,37 @@ export class Hud {
     for (const btn of this.root.querySelectorAll<HTMLButtonElement>('[data-view]')) {
       btn.disabled = !!pending || (opts.failed && btn.dataset.view !== '2d');
       btn.setAttribute('aria-pressed', String(btn.dataset.view === opts.view));
+    }
+    if (opts.replay) {
+      const r = opts.replay;
+      const seconds = r.complete ? Math.round(r.seconds) : Math.floor(r.seconds);
+      const button = (step: string, title: string) => {
+        const control = this.el<HTMLButtonElement>('[data-step="' + step + '"]');
+        control.title = title;
+        control.setAttribute('aria-label', title);
+        return control;
+      };
+      text('.snk-study span', r.failedAt ? t('Stopped', '模拟中断') : t('147 study', '147 实验复现'));
+      text('.snk-study b', r.number + ' / ' + r.data.strokes.length);
+      text('.snk-study time', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
+      text('.snk-study strong', String(game.scores[0]));
+      this.el('.snk-study strong').setAttribute('aria-label', t('Break ', '单杆 ') + game.scores[0]);
+      this.el('.snk-playback').setAttribute('aria-label', t('Replay', '回放'));
+      const seek = this.el<HTMLInputElement>('.snk-playback input');
+      if (!seek.matches(':active')) seek.valueAsNumber = r.number;
+      seek.setAttribute('aria-label', t('Go to shot', '跳至第几杆'));
+      button('prev', t('Previous shot', '上一杆')).disabled = r.number <= 1;
+      button('next', t('Next shot', '下一杆')).disabled = r.number >= r.data.strokes.length;
+      const play = button(
+        'play',
+        r.complete || r.failedAt ? t('Replay', '重播') : r.paused ? t('Play', '播放') : t('Pause', '暂停'),
+      );
+      play.querySelector('path')!.setAttribute('d', r.paused ? 'M7 4 20 12 7 20Z' : 'M8 5v14m8-14v14');
+      button('trace', t('Cue ball path', '白球轨迹')).setAttribute('aria-pressed', String(r.trace));
+      text('[data-step="trace"] span', t('Path', '轨迹'));
+      button('exit', t('Return to frame', '返回原球局'));
+      text('[data-step="exit"] span', t('Exit', '退出'));
+      return;
     }
     const canUndo = practice && !placing && game.undoStack.length > 0;
     this.el('.snk-setup').hidden = !ready || !!pending || !(practice || game.hand);
