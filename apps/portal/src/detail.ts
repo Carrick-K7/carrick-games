@@ -88,12 +88,17 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: (typeof 
   const base = import.meta.env.BASE_URL;
   const dir = base + 'media/' + id + '/';
   const art = base + 'scenes/' + id + '.webp';
+  const seconds = id === 'fps' ? 48 : 12;
+  const duration = poster.querySelector('time')!;
+  duration.dateTime = 'PT' + seconds + 'S';
+  duration.textContent = '0:' + number(seconds);
   const sources = [art, ...guides[id].zh.shots.map((_, n) => dir + (n + 1) + '.webp')];
   const thumbs = sources.map((src, n) => {
     const button = document.createElement('button');
     const image = new Image();
     image.alt = '';
-    image.src = src;
+    // The FPS gallery loads each 1440p capture only when selected.
+    image.src = id === 'fps' && n > 0 ? dir + n + '-thumb.webp' : src;
     image.onerror = () => {
       image.hidden = true;
     };

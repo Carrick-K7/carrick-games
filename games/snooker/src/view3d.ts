@@ -168,7 +168,6 @@ export class View3D implements TableRenderer {
     return ball;
   }
   private tracks: THREE.Line<THREE.BufferGeometry, THREE.LineDashedMaterial>[] = [];
-  private ghost?: THREE.Mesh;
 
   private updateGuides(guide: Guide) {
     if (guide === this.displayedGuide) return;
@@ -206,24 +205,6 @@ export class View3D implements TableRenderer {
       line.material.dashSize = kind === 'cue' ? 0.032 : kind === 'object' ? 0.026 : 0.016;
       line.material.gapSize = kind === 'object' ? (guide.outcome?.kind === 'pot' ? 0 : 0.012) : 0.02;
     });
-    if (!guide.ghost) return;
-    if (!this.ghost) {
-      const geometry = new THREE.RingGeometry(R - 0.001, R + 0.0008, 48);
-      geometry.rotateX(-Math.PI / 2);
-      this.ghost = new THREE.Mesh(
-        geometry,
-        new THREE.MeshBasicMaterial({
-          color: 0xeff5dc,
-          transparent: true,
-          opacity: 0.8,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        }),
-      );
-      this.guideGroup.add(this.ghost);
-    }
-    this.ghost.visible = true;
-    this.ghost.position.set(guide.ghost.x - W / 2, R, guide.ghost.y - H / 2);
   }
 
   render(game: SnookerGame, state: ViewState) {

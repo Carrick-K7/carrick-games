@@ -264,14 +264,6 @@ export class View2D implements TableRenderer {
       c.lineTo(s.b.x, s.b.y);
       c.stroke();
     }
-    if (g.ghost) {
-      c.lineWidth = Math.max(0.0014, 1 / this.scale);
-      c.setLineDash([]);
-      c.strokeStyle = '#e7efdbac';
-      c.beginPath();
-      c.arc(g.ghost.x, g.ghost.y, R, 0, Math.PI * 2);
-      c.stroke();
-    }
     c.restore();
   }
   private paint = new CuePaint();
