@@ -1,68 +1,18 @@
-import {media} from './resources.js?v=2.11.1'
+import {media} from './resources.js?v=2.11.2'
+import {cancelWelcome,streamMusic} from './stream.js?v=2.11.2'
 export const pieces=[
  {file:'mist',title:'雾港',seconds:100,bar:2.5},
  {file:'tide',title:'潮痕',seconds:120,bar:3},
  {file:'surge',title:'破浪',seconds:115.2,bar:2.4}
 ]
-// Warm only the short welcome phrase while the native module graph arrives.
-// Web Audio and audible playback still require a player gesture.
-let welcome
-export function warmWelcome(){
- if(document.hidden||navigator.connection?.saveData||location.hash)return
- try{
-  const cfg=JSON.parse(localStorage.getItem('breakwater-settings-v1')||'{}')
-  if(cfg.mute||cfg.volume===0||cfg.music===0)return
- }catch{}
- const ctrl=new AbortController()
- const timer=setTimeout(()=>ctrl.abort(),45000)
- welcome={ctrl,bytes:fetch(media('mist-cue.mp3'),{signal:ctrl.signal})
-  .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null).finally(()=>clearTimeout(timer))}
-}
-async function cueBytes(url,signal){
- const warm=welcome
- welcome=null
- if(warm){
-  const stop=()=>warm.ctrl.abort()
-  if(url===media('mist-cue.mp3')){
-   signal.addEventListener('abort',stop,{once:true})
-   const bytes=await warm.bytes
-   signal.removeEventListener('abort',stop)
-   if(bytes)return bytes
-  }else stop()
- }
- signal.throwIfAborted()
- const response=await fetch(url,{signal,priority:'high'})
- if(!response.ok)throw Error('Music unavailable')
- return response.arrayBuffer()
-}
-// Stream browser music through the same gain and ducking chain as the offline mix.
-// Discard an obsolete request immediately, even while its first bytes are pending.
-async function openTrack(ctx,track,offset,signal,short){
- const url=media(track.file+(short?'-cue':'')+'.mp3')
- if(!short&&ctx.createMediaElementSource&&typeof Audio!=='undefined'){
-  const audio=new Audio()
-  const node=ctx.createMediaElementSource(audio)
-  const release=()=>{
-   audio.onplaying=audio.onwaiting=audio.onpause=audio.onerror=audio.onended=null
-   audio.pause();audio.removeAttribute('src');audio.load();node.disconnect()
-  }
-  signal.addEventListener('abort',release,{once:true})
-  audio.src=url
-  if(offset)audio.currentTime=offset
-  try{
-   await audio.play()
-   return {node,audio,release}
-  }catch(e){
-   if(signal.aborted)throw e
-   release()
-   // A platform may allow a resumed Web Audio context but gate a new player.
-   if(e.name!=='NotAllowedError')throw e
-  }finally{signal.removeEventListener('abort',release)}
- }
- const buffer=await ctx.decodeAudioData(await cueBytes(url,signal))
+// Offline renders keep using the uncut masters.
+async function master(ctx,track,signal){
+ const res=await fetch(media(track.file+'.mp3'),{signal})
+ if(!res.ok)throw Error('Music unavailable')
+ const buffer=await ctx.decodeAudioData(await res.arrayBuffer())
  const node=ctx.createBufferSource()
  node.buffer=buffer;node.loopEnd=Math.min(buffer.duration,track.seconds)
- return {node,release:()=>node.disconnect()}
+ return {node}
 }
 const cues={
  lobby:{level:.42},opening:{level:.26,id:1,seconds:9},
@@ -81,7 +31,7 @@ export class Score{
  get title(){return pieces[this.index<0?this.wanted:this.index].title}
  get playing(){
   return !!this.source&&this.ctx.state==='running'&&!!this.gain&&
-   (!this.audio||!this.audio.paused&&this.audio.readyState>=3)
+   !this.stream?.waiting
  }
  next(){
   this.wanted=this.lobby=(this.wanted+1)%pieces.length;this.play()
@@ -93,7 +43,6 @@ export class Score{
   this.update('lobby')
  }
  retry(){
-  if(this.audio?.paused&&this.gain)this.audio.play().catch(()=>this.notify())
   this.failed.clear();this.change()
  }
  fail(id,e){
@@ -113,7 +62,8 @@ export class Score{
   const id=this.wanted,track=pieces[id]
   // Automatic playback is a phrase, never a long download. The song controls
   // can still request any entire piece. Offline mix tools use the masters.
-  const short=!!this.ctx.createMediaElementSource&&(this.scene!=='lobby'||!this.requested)
+  const live=!!this.ctx.createBuffer&&!this.ctx.startRendering
+  const short=live&&(this.scene!=='lobby'||!this.requested)
   if(this.loading){
    if(this.loading.id===id&&this.loading.short===short&&this.gain)return
    this.loading.ctrl.abort();this.loading=null
@@ -121,11 +71,16 @@ export class Score{
   if(!this.gain||this.index===id||this.failed.has(id))return
   const ctrl=new AbortController(),start=short?0:this.resume[id]
   this.loading={id,ctrl,short}
-  const timeout=setTimeout(()=>ctrl.abort(),45000)
+  const timeout=live?null:setTimeout(()=>ctrl.abort(),45000)
   try{
-   const candidate=await openTrack(this.ctx,track,start,ctrl.signal,short)
+   const barStart=pieces.slice(0,id).reduce((s,p)=>s+p.bar+.1,0)
+   const candidate=await (live?streamMusic(this.ctx,ctrl,track,start,short,barStart,(stream,error)=>{
+    if(this.stream!==stream)return
+    this.fadeOut(.06)
+    this.fail(id,error)
+   }):master(this.ctx,track,ctrl.signal))
    if(this.loading?.ctrl!==ctrl||ctrl.signal.aborted){
-    candidate.release()
+    candidate.node.disconnect()
     if(this.loading?.ctrl===ctrl)throw Error('Music loading timed out')
     return
    }
@@ -139,17 +94,18 @@ export class Score{
    this.fail(id,e)
   }finally{clearTimeout(timeout)}
  }
- transition({node,audio,release},id,start){
+ transition(candidate,id,start){
+  const {node}=candidate,stream=candidate.start?candidate:null
   const bus=this.ctx.createGain()
-  const now=this.ctx.currentTime,at=now+.04,fade=this.source?1.72:.42
+  const now=this.ctx.currentTime,at=now+.02,fade=this.source?.38:.12
   bus.gain.value=0;bus.gain.setValueAtTime(0,at);bus.gain.linearRampToValueAtTime(1,at+fade)
   node.connect(bus);bus.connect(this.fader)
-  if(!audio)node.start(at,start)
+  if(!stream)node.start(at,start)
   this.fadeOut(fade)
-  this.source=node;this.audio=audio;this.channel=bus;this.index=id;this.began=at-start
-  const dispose=()=>{release();bus.disconnect()}
+  this.source=node;this.stream=stream;this.channel=bus;this.index=id;this.began=at-start
+  const dispose=()=>{node.disconnect();bus.disconnect()}
   this.stop=delay=>{
-   if(audio)setTimeout(dispose,delay*1000)
+   if(stream){stream.stop(delay);setTimeout(dispose,delay*1000)}
    else{node.onended=dispose;node.stop(this.ctx.currentTime+delay)}
   }
   const finish=()=>{
@@ -159,15 +115,8 @@ export class Score{
    this.completed.add(this.scene)
    this.update();this.notify()
   }
-  if(audio){
-   audio.onplaying=audio.onwaiting=audio.onpause=()=>{if(this.source===node)this.notify()}
-   audio.onerror=()=>{
-    if(this.source!==node)return
-    this.fadeOut(0)
-    this.fail(id,Error('Music stream interrupted'))
-   }
-   audio.onended=finish
-  }else node.onended=finish
+  if(stream)stream.start(at,finish,()=>this.notify())
+  else node.onended=finish
   const duration=cues[this.scene].seconds
   if(duration&&!this.ctx.startRendering)this.timer=setTimeout(finish,duration*1000)
  }
@@ -175,13 +124,13 @@ export class Score{
   if(!this.source)return
   clearTimeout(this.timer)
   const now=this.ctx.currentTime,old=pieces[this.index]
-  const t=this.audio?.currentTime??Math.max(0,now-this.began)
+  const t=this.stream?.position??Math.max(0,now-this.began)
   // Resume at a phrase boundary when a player switches back to a piece.
   if(!this.short)this.resume[this.index]=t>old.seconds-5?0:Math.round(t/(2*old.bar))*2*old.bar
   const a=this.channel.gain
   a.cancelScheduledValues(now);a.setTargetAtTime(0,now,Math.max(.005,seconds*.22))
   this.stop(seconds)
-  this.source=this.audio=this.channel=this.stop=null;this.index=-1
+  this.source=this.stream=this.channel=this.stop=null;this.index=-1
  }
  update(scene=this.scene){
   const changed=this.scene!==scene,cue=cues[scene]
@@ -191,7 +140,7 @@ export class Score{
    if(scene==='loading'){
     this.completed.clear()
     this.requested=false
-    welcome?.ctrl.abort();welcome=null
+    cancelWelcome()
    }
    if(this.source&&cue)this.fadeOut(.35)
    this.scene=scene
@@ -205,7 +154,7 @@ export class Score{
   const a=this.fader.gain,now=this.ctx.currentTime
   const fade=scene==='hidden'||this.cfg.mute||this.cfg.music===0?.02:.14
   if(!gain)this.fadeOut(fade*5)
-  a.cancelScheduledValues(now);a.setTargetAtTime(gain,now,gain?.32:fade)
+  a.cancelScheduledValues(now);a.setTargetAtTime(gain,now,gain?.09:fade)
   if(changed)this.notify()
  }
  duck(at,depth=.43,duration=.21){
