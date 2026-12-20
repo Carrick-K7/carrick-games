@@ -1,6 +1,39 @@
 import { expect, test } from '@playwright/test';
 import { library } from '../src/library';
 
+test('the arrows flank the artwork without covering the game title', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#scenery img.ready')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const previous = page.getByRole('button', { name: '上一款游戏' });
+  const next = page.getByRole('button', { name: '下一款游戏' });
+  for (const [width, height] of [
+    [1440, 900],
+    [844, 390],
+    [681, 768],
+    [390, 844],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const image = (await page.locator('#scenery .scene').boundingBox())!;
+    const title = (await page.locator('#game').boundingBox())!;
+    const left = (await previous.boundingBox())!;
+    const right = (await next.boundingBox())!;
+    expect(left.x).toBeLessThan(width * 0.08);
+    expect(right.x + right.width).toBeGreaterThan(width * 0.92);
+    for (const button of [left, right]) {
+      expect(button.y + button.height / 2).toBeCloseTo(image.y + image.height / 2, 0);
+      expect(
+        button.x + button.width <= title.x || button.x >= title.x + title.width || button.y + button.height <= title.y,
+      ).toBe(true);
+    }
+  }
+  await previous.click();
+  await expect(page.locator('#enter')).toHaveAttribute('href', '/fortune/');
+  await next.click();
+  await expect(page.locator('#enter')).toHaveAttribute('href', '/fps/');
+});
+
 test('the cover rail, keyboard and arrows preview the same game without launching it', async ({ page }) => {
   const scenes = new Set<string>();
   page.on('request', (r) => {
