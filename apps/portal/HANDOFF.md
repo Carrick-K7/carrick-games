@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-1.2.10（`72b84c4e`）已包含七款更新后的预告片和图库。1.3.0 是[独立维护媒体](../../docs/independent-apps/portal-media.md)的候选版本。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+1.2.10（`72b84c4e`）已包含七款更新后的预告片和图库。1.3.0（`0ec42838`）启用[独立维护媒体](../../docs/independent-apps/portal-media.md)。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -11,6 +11,8 @@
 - `/?ref=old#/texashold` 进入 `/poker/?ref=old`。其他历史 ID 交给[旧站](https://games.carrick7.com/legacy/)，实际可用性取决于旧目录。
 
 ### 游戏详情与跨页加载
+
+- 1.3.1 起，[预告片播放器](src/trailer.ts)在点击后显示进度，整段下载完成才交给浏览器播放。取消或切换截图会中止未完成的下载。若浏览器要求再次点击，或看完截图回到预告片，复用已完成的文件。离开页面时释放文件。慢网、取消与重试见[播放器测试](tests/trailer.spec.ts)。
 
 - [详情页](src/detail.ts)使用可分享的 `/?game=fps` 等链接。未知值回到游戏库。只请求当前作品的版本、封面和截图，点击播放才请求短片。左右键或滑动切换媒体，点击截图放大，Esc 关闭。浏览器返回和“返回游戏库”均可用。
 - [玩法说明](src/guides.ts)与[媒体数据](src/media.ts)分开维护。[媒体目录](public/media/)按公开 ID 分组。每款的 `media.json` 保存实际规格与双语图注，四张 WebP 和缩略图按图注顺序编号。[详情页](src/detail.ts)和[媒体测试](tests/media.spec.ts)从同一份数据取值，测试另行解码实物核实。

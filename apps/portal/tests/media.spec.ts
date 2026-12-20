@@ -31,7 +31,7 @@ for (const [id, name] of library) {
     const fullSize: string[] = [];
     await page.route('**/*/current.json', (route) => route.abort());
     page.on('request', (r) => {
-      if (r.resourceType() === 'media') movies.push(r.url());
+      if (new URL(r.url()).pathname.endsWith('/trailer.mp4')) movies.push(r.url());
       const shot = new URL(r.url()).pathname.match(/\/media\/([^/]+)\/[1-4]\.webp$/);
       if (shot) fullSize.push(r.url());
     });
@@ -74,11 +74,13 @@ for (const [id, name] of library) {
     const video = page.locator('video');
     await page.getByRole('button', { name: '播放 · 实机预告片' }).click();
     await expect(video).toBeVisible();
+    await expect(video).toHaveAttribute('src', /^blob:/);
     await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(0);
     expect(await video.evaluate((v) => [v.videoWidth, v.videoHeight, Math.round(v.duration)])).toEqual(expectedVideo);
     const seek = Math.max(0, seconds - 2);
     await video.evaluate((v, target) => { v.currentTime = target; }, seek);
     await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(seek);
+    expect(movies).toHaveLength(1);
     expect(movies[0]).toContain('/media/' + id + '/trailer.mp4');
     const thumbnails = page.locator('.reel button');
     for (const [i, caption] of hd.zh.entries())
