@@ -6,14 +6,16 @@ import { villaStreamContains, villaStreamIntersectsPolygon } from './villaStream
 import { VILLA_ESTATE_BOUNDS, villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainAnchor, villaTerrainBounds, villaTerrainHeight, villaTerrainOrientation, villaVehicleLandFits } from './villaEstateLayout.js';
 import { villaAirportApproachContains, villaAirportGateStandingCapFits } from './villaAirportApproachLayout.js';
 import { villaPrivateApronContains } from './villaPrivateApron.js';
+import { VILLA_HANDLING, villaBrakeRate, villaManualSteering, villaManualSteerLimit, villaServiceBrake, type VillaDrivingInput } from './villaHandling.js';
+export type { VillaDrivingInput } from './villaHandling.js';
 
 export interface VillaDrivingState {
   x: number; z: number; yaw: number; speed: number; steering: number;
   /** Signed pedal that stopped this car. Neutral re-arms direction changes. */
   stoppingPedal?: number;
+  braking?: boolean;
   distance: number; collisions: number; contact: boolean; handbrake: boolean;
 }
-export interface VillaDrivingInput { throttle: number; steer: number; brake: boolean; handbrake?: boolean; automatic?: boolean }
 export const VILLA_DRIVING_BOUNDS = VILLA_ESTATE_BOUNDS;
 /** Published under a vehicle-specific name: the autopilot steers with the same
  *  envelope the sedan itself is simulated with. */
@@ -21,7 +23,7 @@ export const VILLA_DRIVING_BOUNDS = VILLA_ESTATE_BOUNDS;
 export const VILLA_CAR_LIMITS = { halfWidth: 0.96, halfLength: 2.36, height: 1.48, wheelbase: 2.92, maxSpeed: 50, maxReverse: 4.5, maxSteer: 0.56 };
 export const VILLA_SCENIC_ROAD = { x: 6, z: 39, radiusX: 15, radiusZ: 10.5, width: 8.4, drivewayWidth: 8.8 } as const;
 export interface VillaDrivingProfile {
-  readonly id: string;
+  readonly id: Exclude<keyof typeof VILLA_HANDLING, 'motorcycle'>;
   readonly limits: Readonly<typeof VILLA_CAR_LIMITS>;
   readonly spawn: { readonly x: number; readonly z: number };
   readonly seat: readonly [number, number];
@@ -156,8 +158,7 @@ export function villaDrivingPoseBlocked(pose: VillaDrivingPose, obstacles: reado
 }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const approach = (n: number, target: number, amount: number) => n + clamp(target - n, -amount, amount);
-/** Retain full lock at parking speeds; progressively constrain high-speed
- * curvature instead of imposing a walking-speed vehicle limiter. */
+/** Automatic steering must match the route planner and its clearance sweep. */
 export function villaDrivingSteerLimit(speed: number, limits = VILLA_CAR_LIMITS): number {
   const v = Number.isFinite(speed) ? Math.abs(speed) : 0;
   return Math.min(limits.maxSteer, Math.atan(limits.wheelbase * 6.5 / Math.max(.001, v * v - 64)));
@@ -176,19 +177,27 @@ export function advanceVillaDriving(state: VillaDrivingState, input: VillaDrivin
   // Bound movement of the furthest body corner, not just elapsed time. Even at
   // full highway speed a thin rail/pet/bank cannot fit between two pose samples.
   const speedBound = Math.min(Math.max(limits.maxSpeed, limits.maxReverse), Math.abs(state.speed) + Math.max(profile.acceleration, profile.reverseAcceleration) * duration);
-  const turnBound = villaDrivingSteerLimit(Math.max(0, Math.abs(state.speed) - 12.5 * duration), limits);
+  const tune = VILLA_HANDLING[profile.id];
+  const minSpeed = Math.max(0, Math.abs(state.speed) - duration * (input.automatic ? 12.5 : villaBrakeRate(speedBound,tune,true)));
+  const turnBound = input.automatic ? villaDrivingSteerLimit(minSpeed, limits) : villaManualSteerLimit(minSpeed, limits, tune);
   const cornerSpeed = speedBound * (1 + Math.hypot(limits.halfWidth, limits.halfLength) / limits.wheelbase * Math.tan(turnBound) * 1.18);
   const count = Math.max(1, Math.ceil(duration * Math.max(120, cornerSpeed / .10))), h = duration / count;
-  const pedal = Math.sign(throttle);
-  if (input.automatic || pedal !== state.stoppingPedal) state.stoppingPedal = 0;
-  if (!input.automatic && throttle * state.speed < 0) state.stoppingPedal = pedal;
-  const serviceBrake = pedal !== 0 && state.stoppingPedal === pedal;
+  const serviceBrake = villaServiceBrake(state, Math.sign(throttle), input);
+  state.braking = serviceBrake || !!input.handbrake;
   const wasContact = state.contact;
   state.contact = false; state.handbrake = !!input.handbrake;
   for (let i = 0; i < count; i++) {
-    const allowedSteer = villaDrivingSteerLimit(state.speed, limits);
-    state.steering = clamp(approach(state.steering, steer * allowedSteer, h * 1.8), -allowedSteer, allowedSteer);
-    if (input.brake || serviceBrake || state.handbrake) state.speed = approach(state.speed, 0, h * (state.handbrake ? 12.5 : serviceBrake ? 11.8 : 9.5));
+    if (input.automatic) {
+      const allowedSteer = villaDrivingSteerLimit(state.speed, limits);
+      state.steering = clamp(approach(state.steering, steer * allowedSteer, h * 1.8), -allowedSteer, allowedSteer);
+    } else {
+      const limit = villaManualSteerLimit(state.speed, limits, tune);
+      state.steering = villaManualSteering(state.steering, steer, limit, tune, h);
+    }
+    if (state.braking) {
+      const rate = input.automatic ? (state.handbrake ? 12.5 : 9.5) : villaBrakeRate(state.speed, tune, state.handbrake);
+      state.speed = approach(state.speed, 0, h * rate);
+    }
     else if (throttle === 0) state.speed = approach(state.speed, 0, h * (.32 + Math.abs(state.speed) * .06));
     else if (state.speed * throttle < 0) state.speed = approach(state.speed, 0, h * 4.5);
     else state.speed += throttle * h * (throttle > 0 ? profile.acceleration : profile.reverseAcceleration);

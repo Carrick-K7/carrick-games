@@ -139,7 +139,8 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
     const shade=(1-smooth(Math.hypot(dx/(bike?.30:halfW-track*.68),dz/(bike?.43:halfL-bodyLength*.72))))*(bike?.37:.46);
     let alpha=shade;
     for(const wx of wheelX) for(const wz of [-axle,axle]) {
-      const a=(x-wx)/tyres[0].width,b=(z-wz)/(bike?.125:.205);
+      const width=bike && wz>0 ? tyres[1].width : tyres[0].width;
+      const a=(x-wx)/width,b=(z-wz)/(bike?.125:.205);
       // Concentrate it on the compressed casing. Softer bounce occlusion reaches past each sidewall.
       const core=(1-smooth((Math.hypot(a*1.39,b)-.26)/1.16))*.67, bounce=(1-smooth(Math.hypot(a*.55,b*.44)))*.35;
       alpha=1-(1-alpha)*(1-core)*(1-bounce);

@@ -457,6 +457,8 @@ export class VillaScene {
     this.furnishings = furnishVilla(this.scene, this.homeModel.addPractical);
     const library = createVillaLandingLibrary(this.scene);
     this.colliders.push(...library.colliders);
+    // Resolve the actual paving and tyre contact on the first parked frame.
+    this.course = createVillaDrivingCourse(this.scene);
     this.vehicle = createVillaVehicle(this.scene);
     this.pickup = createVillaPickupModel(this.scene);
     this.suv = createVillaSuvModel(this.scene);
@@ -465,7 +467,6 @@ export class VillaScene {
     this.scooter = createVillaScooterModel(this.scene);
     this.gaming = createVillaGaming(this.scene);
     this.elevator = createVillaElevatorModel(this.scene);
-    this.course = createVillaDrivingCourse(this.scene);
     this.snooker = createVillaSnookerModel(this.scene);
     const garden = createVillaGarden(this.scene), estate = createVillaEstateModel(this.scene,foliage);
     this.updatePond=estate.updatePond;

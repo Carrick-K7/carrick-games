@@ -3,12 +3,13 @@
 
 import { VILLA_INTERACTION_CUES, villaAudioProximity as proximity, type VillaInteractionCue } from './villaInteractionAudio.js';
 import { VILLA_STREAM } from './villaStream.js';
+import { villaBikeDrive } from './villaHandling.js';
 
 export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'roadster' | 'cabriolet' | 'rally' | 'plane' | 'jet';
 export interface VillaAudioEngine {
   speed: number;
   throttle: number;
-  /** The sedan and scooter are electric. Omitted kinds retain the sedan default. */
+  /** Omitted kinds retain the electric sedan default. */
   kind?: VillaAudioEngineKind;
   /** Physics envelope in m/s; pitch must not saturate at the old 7m/s cap. */
   maxSpeed?: number;
@@ -308,7 +309,7 @@ export class VillaAudio {
   }
 
   private createEngine(ctx: AudioContext, kind: VillaAudioEngineKind): Engine {
-    const owner = graph(), electric = kind === 'car' || kind === 'roadster' || kind === 'scooter', turbine = kind === 'jet';
+    const owner = graph(), electric = kind === 'car' || kind === 'roadster', turbine = kind === 'jet';
     try {
       const gain = own(owner, ctx.createGain()); gain.gain.value = 0;
       const filter = own(owner, ctx.createBiquadFilter()); filter.type = 'lowpass'; filter.frequency.value = electric ? 1800 : 320;
@@ -316,7 +317,7 @@ export class VillaAudio {
       const sub = source(owner, ctx.createOscillator()); sub.type = electric || turbine ? 'sine' : 'triangle';
       // Set idle pitch before start: a default 440 Hz oscillator must not chirp
       // before the first speed target reaches the audio rendering thread.
-      osc.frequency.value = turbine ? 108 : electric ? (kind === 'scooter' ? 230 : 150) : (kind === 'pickup' ? 30 : kind === 'rally' ? 55 : 40);
+      osc.frequency.value = turbine ? 108 : electric ? 150 : (kind === 'pickup' ? 30 : kind === 'rally' ? 55 : 40);
       sub.frequency.value = osc.frequency.value * (electric ? 2 : 0.5);
       const road = own(owner, ctx.createGain()); road.gain.value = 0;
       const noise = source(owner, ctx.createBufferSource()); noise.buffer = this.noiseBuffer; noise.loop = true;
@@ -333,9 +334,9 @@ export class VillaAudio {
     const kind = drive.kind ?? 'car';
     const engine = this.engine ??= this.createEngine(ctx, kind);
     const speed = Number.isFinite(drive.speed) ? Math.min(100, Math.abs(drive.speed)) : 0;
-    const throttle = clamp01(Math.abs(drive.throttle)), electric = kind === 'car' || kind === 'roadster' || kind === 'scooter';
+    const throttle = clamp01(Math.abs(drive.throttle)), electric = kind === 'car' || kind === 'roadster';
     const scooter = kind === 'scooter', pickup = kind === 'pickup', rally = kind === 'rally', t = ctx.currentTime;
-    const limit = Number.isFinite(drive.maxSpeed) && drive.maxSpeed! > 0 ? Math.max(1, Math.min(100, drive.maxSpeed!)) : scooter ? 12 : rally ? 60 : 50;
+    const limit = Number.isFinite(drive.maxSpeed) && drive.maxSpeed! > 0 ? Math.max(1, Math.min(100, drive.maxSpeed!)) : scooter ? 260 / 3.6 : rally ? 60 : 50;
     const rev = clamp01(speed / limit), motion = clamp01(speed / (scooter ? 4 : 8));
     // Road EVs have no combustion idle or simulated automatic gears. Normalize
     // pitch over the supplied physics envelope (150–180km/h), not the old cap.
@@ -352,14 +353,17 @@ export class VillaAudio {
       this.target(engine.filter.frequency,260+680*throttle,t,.20,1);this.target(engine.road.gain,.047*rev,t,.25);
       this.target(engine.gain.gain,.018+.089*throttle,t,.15);return;
     }
-    const frequency = electric ? (scooter ? 230 : 150) + rev * 720 + throttle * 45
+    // Three combustion pulses per two rotations. Walking the 820RR back
+    // leaves the motor at idle. The selected ratio also feeds its TFT.
+    const bike = scooter && drive.speed >= 0 ? villaBikeDrive(Math.min(speed, limit)) : null;
+    const frequency = scooter ? (bike?.rpm ?? 1600) * 3 / 120 : electric ? 150 + rev * 720 + throttle * 45
       : (pickup ? 30 : rally ? 55 : 40) + rev * (rally ? 320 : 260) + throttle * 16;
     this.target(engine.osc.frequency, frequency, t, 0.12, 0.5);
     this.target(engine.sub.frequency, frequency * (electric ? 2 : 0.5), t, 0.12, 0.5);
-    this.target(engine.filter.frequency, electric ? 1300 + rev * 1500 : 220 + rev * 1100 + throttle * 160, t, 0.15, 1);
+    this.target(engine.filter.frequency, electric ? 1300 + rev * 1500 : scooter ? 300 + frequency * 3 + throttle * 450 : 220 + rev * 1100 + throttle * 160, t, 0.15, 1);
     const skid = drive.handbrake ? motion * .035 : 0;
     this.target(engine.road.gain, Math.sqrt(rev) * (scooter ? .035 : rally ? .13 : .1) + skid, t, .2);
-    this.target(engine.gain.gain, electric ? (motion * .045 + throttle * .02) * (scooter ? .75 : 1)
+    this.target(engine.gain.gain, electric ? motion * .045 + throttle * .02 : scooter ? .05 + (bike ? throttle * .065 : 0) + motion * .03
       : (pickup ? .1 : rally ? .065 : .08) + throttle * .08 + motion * .04, t, .15);
   }
 

@@ -62,7 +62,8 @@ describe('Villa authoritative estate terrain and layout', () => {
     expect(VILLA_ESTATE_BOUNDS).toEqual({ minX: -40, maxX: 62, minZ: -58, maxZ: 162 });
     for (let x = -38; x <= 60; x += 2) for (let z = -24; z <= 35; z++) expect(villaTerrainHeight(x, z)).toBe(0);
     expect(VILLA_GARAGE_ALL_BAYS.map(b => b.x)).toEqual([32.4, 38.25, 46.9, 52.8, 58.8]); expect(VILLA_GARAGE_EXTENT.maxX).toBe(62);
-    // The scooter stands on the forecourt, clear of the garage's south wall.
+    // The 820RR is by the main door, clear of the five car bays.
+    expect(VILLA_SCOOTER_PARKING.x).toBeLessThan(0);
     expect(VILLA_SCOOTER_PARKING.z).toBeGreaterThan(VILLA_GARAGE_EXTENT.maxZ + 2);
     expect(villaEstateContains(0, 151)).toBe(true); expect(villaEstateContains(62, 160, .1)).toBe(false);
     expect(POOL).toEqual({ minX: -36.4, maxX: -27.7, minZ: -7.5, maxZ: 6.5 });
@@ -281,7 +282,8 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
       for (const bay of VILLA_GARAGE_BAYS) for (let z = -2.6; z <= 9; z += .3) expect(villaPickupPoseBlocked({ x: bay.x, z, yaw: 0 }, estate.colliders)).toBe(false);
       // The open gallery row is entered from the central aisle, not a door.
       for (const bay of VILLA_GARAGE_ALL_BAYS) expect(villaPickupPoseBlocked({ x: bay.x, z: bay.z, yaw: 0 }, estate.colliders)).toBe(false);
-      for (const x of [VILLA_SCOOTER_PARKING.x - 1, VILLA_SCOOTER_PARKING.x + 1]) expect(estate.colliders.some(b => x > b.minX - .23 && x < b.maxX + .23 && 6.77 > b.minZ - .23 && 6.77 < b.maxZ + .23)).toBe(false);
+      const z = VILLA_SCOOTER_PARKING.z - .23;
+      for (const x of [VILLA_SCOOTER_PARKING.x - 1, VILLA_SCOOTER_PARKING.x + 1]) expect(estate.colliders.some(b => x > b.minX - .23 && x < b.maxX + .23 && z > b.minZ - .23 && z < b.maxZ + .23)).toBe(false);
     } finally { dispose(scene); }
   });
   it('never lets a furniture run straddle an exterior wall, which is how shelf, wardrobe, bench and board runs used to clip through the facade', () => {

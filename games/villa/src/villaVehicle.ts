@@ -171,6 +171,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
     ],
     openAngle: -1.1,
     maxSteer: .56,
+    brakeLight: taillight,
     fallbackPose: { x: VILLA_CAR.center.x, z: VILLA_CAR.center.z, yaw: 0, steering: 0, speed: 0 },
     selectPose: state => state.driving,
     isDoorOpen: state => state.carDoorOpen,

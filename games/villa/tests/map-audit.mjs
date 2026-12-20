@@ -113,7 +113,7 @@ try {
     g.state.home.darkness = 0;
     window.__auditGame = g;
     window.__tourerHome=g.state.flight?{...g.state.flight}:null;
-    window.__surveyedGarage=Object.fromEntries(['driving','pickup','suv','scooter'].map(id=>[id,{...g.state[id]}]));
+    window.__surveyedGarage=Object.fromEntries(['driving','pickup','suv','roadster','cabriolet','scooter'].map(id=>[id,{...g.state[id]}]));
     const loaded=await g.scene.groundSwatches?.ready;
     if(g.scene.groundSwatches && (!loaded || ['turf','gravel','timber'].some(k=>loaded[k]!=='decoded')))throw Error('Study requires decoded ground swatches: '+JSON.stringify(loaded));
     const field=await g.scene.surveyedSun?.ready;
@@ -173,7 +173,7 @@ try {
         }
         const s=g.state.flight;support=s.groundY;g.yaw=0;g.pitch=pitch;
       }
-      const riding = ['car','suv','pickup','scooter','racing'].includes(driver);
+      const riding = ['car','suv','pickup','roadster','cabriolet','scooter','racing'].includes(driver);
       const sitting = driver?.startsWith('sofa-') || driver?.startsWith('stool-') || driver?.startsWith('chair-');
       if (riding || sitting) {
         if (riding) {

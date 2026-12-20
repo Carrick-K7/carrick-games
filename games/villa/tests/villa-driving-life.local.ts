@@ -213,37 +213,36 @@ villaRegression('villa all furniture seats and bed poses support free look and c
   await attach('villa-lounger-facing-enlarged-pool', r.poolView);
 });
 
-villaRegression('villa electric scooter has reachable parking, handbrake, steering and safe dismount/reset', async ({ page }) => {
+villaRegression('villa 820RR at the pet lawn has both brakes, steering and safe dismount/reset', async ({ page }) => {
   test.setTimeout(90_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await fixture(page);
   const r = await page.evaluate(() => {
     const { game: g, key, tick, photo, walk, cleanup } = (window as any).__villaLife;
     const home = { ...g.state.scooter };
-    // The relocated garage-east path light stands at (51.32, 11.30), 0.2 m off the
-    // entrance's z=11.5 line: step south of it before crossing the apron.
-    key('h'); walk(0, 12.5); walk(home.x + 2.3, 12.5); walk(home.x + 2.3, home.z + 3.4);
+    // From the actual front door, follow the drive past the small path lamp.
+    key('h'); walk(0, home.z + 3.4); walk(home.x + 2.3, home.z + 3.4);
     g.yaw = Math.atan2(2.3, 3.4); g.pitch = -.23; const exterior = photo();
     walk(home.x + 1, home.z + 3.4); walk(home.x + 1, home.z - .23); const target = g.hotspot()?.id;
     key('e'); tick(12); const mounted = g.state.seated === 'scooter'; const cockpit = photo();
-    const scooter = g.scene.scene.getObjectByName('rideableElectricScooter');
+    const scooter = g.scene.scene.getObjectByName('villa-820rr');
     const self = g.scene.scooter.colliders[0], sedan = g.scene.vehicle.colliders[0];
     const colliders = g.scene.drivingObstacles.includes(self) && !g.scene.scooterObstacles.includes(self)
       && g.scene.scooterObstacles.includes(sedan) && !g.scene.drivingObstacles.includes(sedan);
-    key('w'); tick(40); const moving = g.state.scooter.speed > 1 && g.state.scooter.z > 9;
+    key('w'); tick(40); const moving = g.state.scooter.speed > 14 && g.state.scooter.z > home.z + 11 && !g.state.scooter.contact;
     key('e'); const movingExitBlocked = g.state.seated === 'scooter';
     key('d'); tick(10); key('d', false); const right = g.state.scooter.yaw < 0 && g.state.scooter.x < home.x;
     key(' '); tick(24); const handbrake = g.state.scooter.handbrake && g.state.scooter.speed === 0;
     key(' ', false); tick(12); const release = !g.state.scooter.handbrake && g.state.scooter.speed > .3;
-    key('w', false); key('s');
+    key('s'); // No lift off W. Both keys must immediately apply the service brake.
     const beforeBrake = g.state.scooter.speed; let monotonicBraking = beforeBrake > 0, brakeSteps = 0;
-    // Observe the actual 120Hz zero crossing before held S begins reverse; a
-    // coarse 1.5-second sample now legitimately ends with negative speed.
     while (g.state.scooter.speed > 0 && brakeSteps++ < 240) {
       const speed = g.state.scooter.speed; g.update(1 / 120);
       monotonicBraking &&= g.state.scooter.speed >= 0 && g.state.scooter.speed < speed;
     }
     const service = monotonicBraking && brakeSteps > 0 && g.state.scooter.speed === 0 && !g.state.scooter.contact;
-    const stopped = { ...g.state.scooter }; tick(30); key('s', false);
+    const stopped = { ...g.state.scooter }; key('w', false); tick(30);
+    const held = g.state.scooter.speed === 0 && g.state.scooter.distance === stopped.distance && g.state.scooter.braking;
+    key('s', false); tick(1); key('s'); tick(30); key('s', false);
     const reverse = g.state.scooter.speed < 0 && (g.state.scooter.x - stopped.x) * Math.sin(stopped.yaw)
       + (g.state.scooter.z - stopped.z) * Math.cos(stopped.yaw) < -.15 && g.state.scooter.wheelTravel < stopped.wheelTravel;
     key('e'); const reverseExitBlocked = g.state.seated === 'scooter';
@@ -259,10 +258,10 @@ villaRegression('villa electric scooter has reachable parking, handbrake, steeri
     g.scene.colliders.length = nc; g.scene.scooterObstacles.length = ns;
     key('w'); tick(10); key('h'); tick(10);
     const homeStops = g.state.seated === null && g.state.scooter.speed === 0 && g.position.z === 11.5;
-    return { target, mounted, colliders, moving, movingExitBlocked, right, handbrake, release, service, reverse, reverseExitBlocked, synced, reset, dismounted, alternateExit, alternateReboard, homeStops, exterior, cockpit, ...cleanup() };
+    return { target, mounted, colliders, moving, movingExitBlocked, right, handbrake, release, service, held, reverse, reverseExitBlocked, synced, reset, dismounted, alternateExit, alternateReboard, homeStops, exterior, cockpit, ...cleanup() };
   });
   expect(r.target).toBe('scooter');
-  for (const field of ['mounted', 'colliders', 'moving', 'movingExitBlocked', 'right', 'handbrake', 'release', 'service', 'reverse', 'reverseExitBlocked', 'synced', 'reset', 'dismounted', 'alternateExit', 'alternateReboard', 'homeStops', 'clean'] as const) expect(r[field], field).toBe(true);
+  for (const field of ['mounted', 'colliders', 'moving', 'movingExitBlocked', 'right', 'handbrake', 'release', 'service', 'held', 'reverse', 'reverseExitBlocked', 'synced', 'reset', 'dismounted', 'alternateExit', 'alternateReboard', 'homeStops', 'clean'] as const) expect(r[field], field).toBe(true);
   expect(r.scores).toBe(0); expect(errors).toEqual([]);
-  await attach('villa-electric-scooter-exterior', r.exterior); await attach('villa-electric-scooter-rider-view', r.cockpit);
+  await attach('villa-820rr-exterior', r.exterior); await attach('villa-820rr-rider-view', r.cockpit);
 });

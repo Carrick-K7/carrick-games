@@ -8,6 +8,7 @@ import { VILLA_ELEVATOR } from '../src/villaElevator.js';
 import { VILLA_TEA_BAR } from '../src/villaTeaBar.js';
 import { VILLA_FAUCET } from '../src/villaFaucet.js';
 import { VILLA_CAR_LIMITS } from '../src/villaDriving.js';
+import { VILLA_ROAD_VEHICLES } from '../src/villaFleet.js';
 import { VILLA_AIRFIELD as field, VILLA_PRIVATE_SKYLARK } from '../src/villaAirfieldLayout.js';
 import { VILLA_SCOOTER_LIMITS } from '../src/villaScooter.js';
 import { VILLA_RACE_MAX_SPEED } from '../src/villaRacing.js';
@@ -116,6 +117,67 @@ const toggles: { id: string; cues: [VillaInteractionCue, VillaInteractionCue]; v
   { id: 'fireplace', cues: ['fire-off', 'fire-on'], value: g => g.state.fireplace },
   { id: 'gaming', cues: ['device-off', 'device-on'], value: g => g.state.gaming },
 ];
+
+describe.each([...VILLA_ROAD_VEHICLES,'scooter'])('%s driver input at low frame rate', id => {
+  function seated() {
+    const f=fixture(), g=f.game;
+    g.state.seated=id;
+    const v=id==='scooter'?g.state.scooter:g.roadState(id);
+    Object.assign(v,{x:1300,z:900,speed:20});
+    g.safetyBrake=false;
+    const up=(key:string)=>g.handleInput(Object.assign(new KeyboardDouble(key),{type:'keyup'}));
+    return {...f,g,v,up};
+  }
+
+  it('samples a short brake and steering tap once, cuts the engine and drops stale taps on blur',()=>{
+    const {g,v,up,key,mix}=seated();
+    key('w');key('s');up('s');key('d');up('d');g.update(.05);
+    expect(v.speed).toBeLessThan(19.2);expect(v.steering).toBeGreaterThan(0);
+    expect(v.braking).toBe(true);expect(v.handbrake).toBe(false);
+    expect(mix.mock.calls.at(-1)![0].engine.throttle).toBe(0);
+    const slowed=v.speed;
+    g.update(.05);
+    expect(v.speed).toBeGreaterThan(slowed);expect(v.steering).toBe(0);
+    expect(v.braking).toBe(false);
+    key(' ');up(' ');g.update(.05);
+    expect(v.handbrake).toBe(true);expect(v.speed).toBeLessThan(slowed);
+    g.update(.05);expect(v.handbrake).toBe(false);
+    key('a');up('a');key(' ');up(' ');
+    for(const listener of windowListeners.get('blur')??[])listener();
+    g.update(.05);
+    expect(v.steering).toBe(0);expect(v.handbrake).toBe(false);
+    expect(g.drivePresses.size).toBe(0);
+  });
+
+  it('waits for the last brake key, then permits a fresh direction even between frames',()=>{
+    const {g,v,key,up}=seated();
+    key('w');key('s');key('ArrowDown');
+    for(let i=0;i<32;i++)g.update(.05);
+    expect(v.speed).toBe(0);expect(v.braking).toBe(true);
+    up('w');up('s');g.update(.05);
+    expect(v.speed).toBe(0);
+    up('ArrowDown');key('s');g.update(.05);
+    expect(v.speed).toBeLessThan(0);expect(v.braking).toBe(false);
+    up('s');key('ArrowUp');g.update(.05);
+    expect(v.speed).toBe(0);
+    up('ArrowUp');key('w');g.update(.05);
+    expect(v.speed).toBeGreaterThan(0);
+  });
+
+  it('accepts a quick touch brake over live throttle and respects touchcancel',()=>{
+    const {g,v,key}=seated();
+    g.touchMode=true;key('w');
+    const b=g.buttons().find((b:{id:string})=>b.id==='brake');
+    const touch=(type:string)=>g.handleInput(Object.assign(new TouchEvent(type),{type,preventDefault:()=>{},
+      changedTouches:[{identifier:7,clientX:b.x+b.w/2,clientY:b.y+b.h/2}]}));
+    touch('touchstart');touch('touchend');g.update(.05);
+    expect(v.handbrake).toBe(true);expect(v.speed).toBeLessThan(19.1);
+    const slow=v.speed;
+    touch('touchstart');touch('touchcancel');g.update(.05);
+    expect(v.handbrake).toBe(false);expect(v.speed).toBeGreaterThan(slow);
+    expect(g.touchActions.size).toBe(0);
+  });
+});
 
 describe('actual actionable inventory and shared dispatch', () => {
   it('accounts for every current world hotspot plus dynamic seats/openables/pets', () => {

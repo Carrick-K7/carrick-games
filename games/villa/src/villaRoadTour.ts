@@ -78,7 +78,7 @@ function tick(run:VillaRoadTour,job:Driver,state:VillaDrivingState,dt:number,obs
   if(run.failed)input=stop();
   const sense=applyVillaTourClearance(job.clearance,vehicle,state,input,dir,dt,obstacles,m=>road.at(job.s+m,dir));
   const before=state.collisions;run.input=sense.input;
-  spec.advance(state,{...run.input,automatic:true},dt,obstacles); // sole pose, distance, contact and speed authority
+  spec.advance(state,run.input,dt,obstacles); // sole pose, distance, contact and speed authority
   run.elapsed+=dt;run.remaining=Math.max(0,left+job.tail[job.leg+1]!);
   if(state.collisions>before)run.failed='blocked';
   if(run.failed){if(state.speed===0){run.phase='failed';run.active=false;run.waitingFor='';drivers.delete(run);}return;}

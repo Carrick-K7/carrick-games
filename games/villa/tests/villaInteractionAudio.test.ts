@@ -171,7 +171,12 @@ describe('local stream, faucet, elevator and rally ownership', () => {
       pitch.push(ctx.oscillators[0].frequency.value);
     }
     expect(pitch[1]).toBeGreaterThan(pitch[0]); expect(pitch[2]).toBeGreaterThan(pitch[1]); expect(pitch[3]).toBeGreaterThan(pitch[2]);
-    expect(pitch[4]).toBeGreaterThan(pitch[3]); expect(pitch[5]).toBe(pitch[4]); expect(pitch[6]).toBe(pitch[0]);
+    if (kind === 'scooter') {
+      // The 820RR shifts out of third at 46 m/s. Three pulses per two turns.
+      expect(pitch[4]).toBeLessThan(pitch[3]);
+      expect(pitch[4]).toBeCloseTo((1600 + 10900 * 50 / 55) * 3 / 120);
+    } else expect(pitch[4]).toBeGreaterThan(pitch[3]);
+    expect(pitch[5]).toBe(pitch[4]); expect(pitch[6]).toBe(pitch[0]);
     expect(Math.max(...pitch)).toBeLessThan(1100);
   });
 

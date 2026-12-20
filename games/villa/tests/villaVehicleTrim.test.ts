@@ -101,31 +101,42 @@ it('uses the same verge endpoints on the bent front road and the entry spur as t
   } finally {dispose(scene);}
 });
 
-describe('step-through pressings',()=>{
-  it('separates the pillion rise from the dished rider pocket, with real clearance behind the horn lips',()=>{
+describe('820RR fairings and rider position',()=>{
+  it('separates the pillion rise, dished 825 mm rider seat and tank with recessed filler',()=>{
     const scene=new THREE.Group();createVillaScooterModel(scene);scene.updateMatrixWorld(true);
     try {
-      const body=scene.getObjectByName('scooterBody')!,hit=(p:Point,dir:Point)=>cast(body,[body],p,dir,1)[0]!;
-      const benchY=(x:number,z:number)=>{const h=hit([x,1,z],[0,-1,0]);expect((h.object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>).material.name).toBe('saddle/grained-vinyl');return body.worldToLocal(h.point.clone()).y;};
-      expect(benchY(0,-.670)-benchY(0,-.332)).toBeGreaterThan(.055);
-      expect(benchY(.122,-.332)-benchY(0,-.332)).toBeGreaterThan(.013);
-      const slot=hit([.009,.529,.8],[0,0,-1]),hood=hit([.009,.545,.8],[0,0,-1]);
-      expect((hood.object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>).material.name).toBe('scooter/stoved-enamel');
-      expect(slot.object).not.toBe(hood.object);expect(slot.distance-hood.distance).toBeGreaterThan(.020);
+      const body=scene.getObjectByName('scooterBody')!;
+      const height=(x:number,z:number,type:string)=>{
+        const h=cast(body,[body],[x,1.3,z],[0,-1,0],1)[0]!;
+        expect((h.object as THREE.Mesh<THREE.BufferGeometry,THREE.Material>).material.name).toBe(type);
+        return body.worldToLocal(h.point.clone()).y;
+      };
+      const seat=(z:number)=>height(0,z,'saddle/grained-vinyl');
+      expect(seat(-.272)).toBeCloseTo(.825,3);
+      expect(seat(-.67)-seat(-.332)).toBeGreaterThan(.17);
+      expect(seat(-.47)-seat(-.272)).toBeGreaterThan(.03);
+      expect(height(.03,.077,'820RR/frame')).toBeLessThan(height(0,.077,'820RR/nickel'));
+      expect(height(.11,.014,'820RR/pearl')).toBeGreaterThan(.92);
     } finally {dispose(scene);}
   });
-  it('crowns the mudguard over a separate free-turning tyre and leaves the footwell open',()=>{
+  it('crowns the mudguard above a free spinning tyre and sweeps projector lamps back from the intake',()=>{
     const scene=new THREE.Group();createVillaScooterModel(scene);scene.updateMatrixWorld(true);
     try {
       const fork=scene.getObjectByName('scooterSteeringFork')!,guard=scene.getObjectByName('scooterHandlebars')!,wheel=scene.getObjectByName('scooterFrontWheel')!;
       const top=(x:number)=>fork.worldToLocal(cast(fork,[guard],[x,.37,.003],[0,-1,0],.17)[0].point.clone()).y;
       expect(top(.001)-top(.061)).toBeGreaterThan(.008);
-      const under=cast(fork,[guard],[.007,.241,.013],[0,1,0],.08)[0],tyre=cast(fork,[wheel],[.007,.241,.013],[0,-1,0],.06)[0];
-      expect(under).toBeDefined();expect(tyre).toBeDefined();expect(under.distance+tyre.distance).toBeGreaterThan(.031);
+      const under=cast(fork,[guard],[.007,.316,.013],[0,1,0],.08)[0],tyre=cast(fork,[wheel],[.007,.316,.013],[0,-1,0],.06)[0];
+      expect(under).toBeDefined();expect(tyre).toBeDefined();expect(under.distance+tyre.distance).toBeGreaterThan(.043);
       const body=scene.getObjectByName('scooterBody')!;
-      expect(cast(body,[body],[.40,.54,.025],[-1,0,0],.80)).toHaveLength(0);
-      const front=(x:number)=>body.worldToLocal(cast(body,[body],[x,.631,.68],[0,0,-1],.46)[0].point.clone()).z;
-      expect(front(0)-front(.191)).toBeGreaterThan(.08);
-    } finally { dispose(scene); }
+      const front=(x:number,y:number)=>cast(body,[body],[x,y,1.1],[0,0,-1],.5)[0]!;
+      const grille=front(0,.733);
+      expect((grille.object as THREE.Mesh).material.name).toBe('820RR/inset');
+      for(const side of [-1,1]){
+        const lamp=front(side*.102,.732);
+        expect((lamp.object as THREE.Mesh).material.name).toBe('820RR/lens');
+        expect(lamp.distance-grille.distance).toBeGreaterThan(.028);
+        expect(front(side*.19,.79).distance-lamp.distance).toBeGreaterThan(.066);
+      }
+    } finally {dispose(scene);}
   });
 });

@@ -56,7 +56,7 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     insert = villaMaterial(convertible ? 0x78442b : 0xa49a88, 0.72);
   const glass = coachGlass(0x619097, 0.56),
     roof = coachGlass(0x172830, 0.85),
-    tailLamp = villaMaterial(0xae101a, 0.21);
+    tailLamp = new THREE.MeshStandardMaterial({ color: 0xae101a, roughness: 0.21, emissive: 0xd31417, emissiveIntensity: .22 });
   const light = new THREE.MeshStandardMaterial({ color: 0xf6fbff, emissive: 0xcbeafa, emissiveIntensity: 0.6 });
   const axles = [-l.wheelbase / 2, l.wheelbase / 2],
     y = 0.346,
@@ -291,6 +291,7 @@ export function createSport(parent: THREE.Object3D, id: SportId) {
     doors,
     openAngle: -1.02,
     maxSteer: l.maxSteer,
+    brakeLight: tailLamp,
     fallbackPose,
     selectPose: (s) => s[id],
     isDoorOpen: (s) => !!s[id === 'roadster' ? 'roadsterDoorOpen' : 'cabrioletDoorOpen'],

@@ -10,6 +10,8 @@ export interface VillaRoadVehiclePose {
   readonly z: number;
   readonly yaw: number;
   readonly steering?: number;
+  readonly braking?: boolean;
+  readonly handbrake?: boolean;
 }
 
 export interface VillaRoadVehicleDoorNode {
@@ -32,6 +34,7 @@ export interface VillaRoadVehicleRigOptions<TState, TPose extends VillaRoadVehic
   isDoorOpen: (state: TState) => boolean;
   registerColliders: (colliders: readonly VillaCollider[]) => void;
   updateContact: () => void;
+  brakeLight: THREE.MeshStandardMaterial;
   updateCockpit?: (pose: TPose) => boolean;
   seedState?: TState;
 }
@@ -59,10 +62,12 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
     isDoorOpen,
     registerColliders,
     updateContact,
+    brakeLight,
     updateCockpit,
     seedState,
   } = options;
 
+  const runningLight = brakeLight.emissiveIntensity;
   const nodes = [{ root, bounds: localBody }, ...doors];
   const world = new THREE.Box3();
   const query = new THREE.Vector3();
@@ -128,6 +133,7 @@ export function bindVillaRoadVehicleRig<TState, TPose extends VillaRoadVehiclePo
     root.position.set(pose.x, terrain.y, pose.z);
     root.rotation.set(terrain.pitch, pose.yaw, terrain.roll, terrain.order);
     wheelRotor.rotation.z = wheelAngle;
+    brakeLight.emissiveIntensity = pose.braking || pose.handbrake ? 1.65 : runningLight;
 
     const cockpitChanged = updateCockpit ? updateCockpit(pose) : false;
     const target = isDoorOpen(state) ? 1 : 0;

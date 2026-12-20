@@ -448,7 +448,7 @@ export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   ...VILLA_RELAX_SEATS.map(seat => ({ id: seat.id as VillaHotspot['id'], ...seat.seat, radius: seat.kind === 'sofa' ? 1.7 : 1.35,
     name: seat.kind === 'bed' ? 'Lie on the bed' : seat.kind === 'sofa' ? 'Sit on the sofa' : seat.kind === 'lounger' ? 'Relax by the pool' : 'Sit on the chair',
     zh: seat.kind === 'bed' ? '躺在床上' : seat.kind === 'sofa' ? '坐在沙发上' : seat.kind === 'lounger' ? '躺在池畔休息' : '坐下休息' })),
-  { id: 'scooter', x: VILLA_SCOOTER.center.x + 1, y: 0, z: VILLA_SCOOTER.center.z - .23, radius: 1.15, name: 'Ride the electric scooter', zh: '骑上电动车' },
+  { id: 'scooter', x: VILLA_SCOOTER.center.x + 1, y: 0, z: VILLA_SCOOTER.center.z - .23, radius: 1.15, name: 'Ride the ZXMOTO 820RR', zh: '骑上张雪 820RR' },
   { id: 'faucet', x: -5.67, y: 0, z: -7.2, radius: 1.05, name: 'Kitchen tap on / off', zh: '开关厨房水龙头' },
   { id: 'tea-bar', ...VILLA_TEA_BAR.approach, radius: 1.1, name: 'Brew a pot of tea', zh: '冲一壶茶' },
   { id: 'gaming', x: 6.65, y: 0, z: 4.3, radius: .75, name: 'Switch the gaming setup on / off', zh: '开关电竞设备' },

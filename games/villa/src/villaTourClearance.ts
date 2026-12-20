@@ -111,7 +111,9 @@ export function applyVillaTourClearance(memory: VillaTourClearanceMemory, vehicl
   // Project exactly that pedal limit, including on the next decision frame.
   const power = acceleration[vehicle][sign > 0 ? 0 : 1];
   const limit = Math.min(1, 3.8 / power);
-  if (input.throttle > limit) input = { ...input, throttle: limit };
+  // Every result, including coast and emergency stops, uses the drivetrain
+  // model assumed by the swept-path prediction below.
+  input = { ...input, automatic: true, throttle: Math.min(limit, input.throttle) };
   const nextV = Math.min(cap, v + power * limit * h), tickTravel = (v + nextV)*h/2;
   const stopping = v*v/(2*SERVICE), brakeAt = Math.max(tickTravel + nextV*nextV/(2*SERVICE) + STANDOFF,
     memory.waiting ? stopping + HOLD_GAP : 0);

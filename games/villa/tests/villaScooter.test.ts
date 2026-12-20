@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { advanceVillaScooter, villaScooterSafeExit, createVillaScooter, isVillaScooterCollider, registerVillaScooterColliders, villaScooterAnchors, villaScooterExitClear, villaScooterFootprint, villaScooterOverlaps, villaScooterPoseBlocked, VILLA_SCOOTER, VILLA_SCOOTER_BOUNDS, VILLA_SCOOTER_LIMITS } from '../src/villaScooter.js';
+import { advanceVillaScooter, villaScooterSafeExit, villaMotorcycleLean, createVillaScooter, isVillaScooterCollider, registerVillaScooterColliders, villaScooterAnchors, villaScooterExitClear, villaScooterFootprint, villaScooterOverlaps, villaScooterPoseBlocked, VILLA_SCOOTER, VILLA_SCOOTER_BOUNDS, VILLA_SCOOTER_LIMITS } from '../src/villaScooter.js';
 import { createVillaScooterModel } from '../src/villaScooterModel.js';
-import { isVillaVehicleCollider, registerVillaVehicleColliders, villaCarOverlaps, VILLA_SCENIC_ROAD } from '../src/villaDriving.js';
+import { isVillaVehicleCollider, registerVillaVehicleColliders, villaCarOverlaps } from '../src/villaDriving.js';
 import { createVillaGarden, VILLA_GARDEN_TREES } from '../src/villaGarden.js';
-import { VILLA_CAR } from '../src/villaActivities.js';
+import { VILLA_PET_LAWN } from '../src/villaPets.js';
+import { villaMotorcycleView } from '../src/villaRoadSight.js';
 import { VILLA_EAST_WALL, VILLA_SCOOTER_PARKING, villaTerrainHeight, villaTerrainOrientation } from '../src/villaEstateLayout.js';
-import { moveVillaPlayer, villaCollides, villaSupportAt, VILLA_WALL_COLLIDERS, POOL, type VillaCollider } from '../src/villaWorld.js';
+import { VILLA_ENTRANCE, moveVillaPlayer, villaCollides, villaSupportAt, VILLA_WALL_COLLIDERS, POOL, type VillaCollider } from '../src/villaWorld.js';
 
 const idle = { throttle: 0, steer: 0, brake: false, handbrake: false };
 const open = () => ({ ...createVillaScooter(), x: 20, z: 25 });
@@ -15,24 +16,35 @@ const tick = (state: ReturnType<typeof createVillaScooter>, input = idle, second
 };
 const box = (x: number, z: number, w = .3, d = .3, height = 1): VillaCollider => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, minY: 0, maxY: height });
 
-describe('Villa electric scooter physics and safe interaction', () => {
+describe('Villa 820RR riding and safe interaction', () => {
   it('starts independently parked facing local +Z with the camera offset documented', () => {
     const a = createVillaScooter(), b = createVillaScooter();
     expect(a).toEqual({ x: VILLA_SCOOTER.center.x, z: VILLA_SCOOTER.center.z, yaw: 0, speed: 0, steering: 0, distance: 0, collisions: 0, contact: false, handbrake: false });
-    expect(VILLA_SCOOTER).toEqual({ center: VILLA_SCOOTER_PARKING, eyeHeight: 1.44, yaw: Math.PI });
+    expect(VILLA_SCOOTER).toEqual({ center: VILLA_SCOOTER_PARKING, eyeHeight: 1.34, yaw: Math.PI, pitch: -.164 });
     a.distance = 3; expect(b).toEqual(createVillaScooter()); expect(villaScooterPoseBlocked(b, [])).toBe(false);
   });
-  it('keeps the real garden spawn, positive exit and from-south mounting approach clear of the lemon tree', () => {
+  it('can be reached from the main door and the lawn, with room to mount on either side', () => {
     const scene = new THREE.Group(), garden = createVillaGarden(scene), model = createVillaScooterModel(scene), state = createVillaScooter();
     const lemonTree = VILLA_GARDEN_TREES.find(t => t.species === 'lemon')!;
     try {
       model.update(0, { scooter: state });
       const obstacles = [...VILLA_WALL_COLLIDERS, ...garden.colliders, ...model.colliders];
       const anchors = villaScooterAnchors(state), exit = anchors.exits[0]!;
-      expect(exit.x).toBeGreaterThan(state.x); expect(exit.x).toBeCloseTo(VILLA_SCOOTER_PARKING.x + 1); expect(exit.z).toBeCloseTo(6.77);
-      expect(villaScooterExitClear(state, obstacles, -1)).toBe(true); // both sides clear of the garage apron
+      expect(exit.x).toBeGreaterThan(state.x); expect(exit.x).toBeCloseTo(VILLA_SCOOTER_PARKING.x + 1); expect(exit.z).toBeCloseTo(state.z - .23);
+      expect(villaScooterExitClear(state, obstacles, -1)).toBe(true); // west exit faces the pet lawn
       expect(villaScooterPoseBlocked(state, obstacles)).toBe(false); // own model is ignored, real trees/walls are not
-      expect(model.colliders[0]!.minX).toBeGreaterThan(VILLA_CAR.center.x + VILLA_SCENIC_ROAD.drivewayWidth / 2);
+      expect(model.colliders[0]!.minX).toBeGreaterThan(VILLA_PET_LAWN.maxX);
+      expect(model.colliders[0]!.maxX).toBeLessThan(-1.6);
+      expect(anchors.exits[1]!.x - VILLA_PET_LAWN.maxX).toBeCloseTo(.15);
+      expect(state.z).toBeGreaterThan(VILLA_PET_LAWN.minZ);
+      expect(state.z).toBeLessThan(VILLA_PET_LAWN.maxZ);
+      expect(Math.hypot(state.x - VILLA_ENTRANCE.x,state.z - VILLA_ENTRANCE.z)).toBeLessThan(6.5);
+      let walk = { ...VILLA_ENTRANCE };
+      for (const target of [{ ...walk, z: exit.z },exit]) {
+        const dx=(target.x-walk.x)/60, dz=(target.z-walk.z)/60;
+        for(let i=0;i<60;i++) walk=moveVillaPlayer(walk,dx,dz,obstacles,villaSupportAt,1.8);
+        expect(walk.x).toBeCloseTo(target.x);expect(walk.z).toBeCloseTo(target.z);
+      }
       expect(villaSupportAt(exit.x, exit.z, 0, 1.8)).toBe(0);
       expect(villaCollides(exit, obstacles, 1.8)).toBe(false);
       expect(anchors.interaction).toEqual(exit);
@@ -73,18 +85,22 @@ describe('Villa electric scooter physics and safe interaction', () => {
       materials.forEach(m => m.dispose());
     }
   });
-  it('accelerates forwards under 22km/h, coasts, then brakes and reverses slowly under held S', () => {
-    const state = open(); tick(state, { ...idle, throttle: 1 }, 2);
-    expect(state.speed).toBeGreaterThan(2); expect(state.z).toBeGreaterThan(27); expect(state.distance).toBeGreaterThan(2);
-    const speed = state.speed; tick(state, idle); expect(state.speed).toBeLessThan(speed);
-    state.speed = 100; advanceVillaScooter(state, { ...idle, throttle: 1 }, .01, []);
-    expect(state.speed).toBeLessThanOrEqual(VILLA_SCOOTER_LIMITS.maxSpeed); expect(state.speed * 3.6).toBeLessThanOrEqual(22);
-    tick(state, { ...idle, throttle: -1 }, 2); expect(state.speed).toBeLessThan(0);
-    const position = { x: state.x, z: state.z }; tick(state, { ...idle, throttle: -1 }); expect(state.x).toBe(position.x); expect(state.z).toBeLessThan(position.z);
-    expect(state.speed).toBeGreaterThanOrEqual(-VILLA_SCOOTER_LIMITS.maxReverse);
+  it('launches, coasts, reaches the in-game limit and stays stopped until S is pressed afresh', () => {
+    const state = { ...open(), x:1300,z:900 };
+    tick(state, { ...idle, throttle: 1 }, 2);
+    expect(state.speed).toBeGreaterThan(14); expect(state.z).toBeGreaterThan(911);
+    const speed=state.speed; tick(state,idle); expect(state.speed).toBeLessThan(speed);
+    tick(state,{...idle,throttle:1},13);
+    expect(state.collisions).toBe(0); expect(state.speed*3.6).toBeCloseTo(260);
+    tick(state,{...idle,throttle:-1},5);
+    expect(state.speed).toBe(0); expect(state.braking).toBe(true);
+    const z=state.z;
+    tick(state,{...idle,throttle:-1},.4); expect(state.z).toBe(z);
+    tick(state,idle,.1); tick(state,{...idle,throttle:-1},2);
+    expect(state.z).toBeLessThan(z);expect(state.speed).toBe(-VILLA_SCOOTER_LIMITS.maxReverse);
   });
-  it('S/service brake and Space/handbrake override throttle, brake distinctly and release', () => {
-    const s = open(), brake = open(), hand = open(); s.speed = brake.speed = hand.speed = 6;
+  it('S and Space override throttle, brake distinctly and release', () => {
+    const s = open(), brake = open(), hand = open(); s.speed = brake.speed = hand.speed = 15;
     tick(s, { ...idle, throttle: -1 }, .5); tick(brake, { ...idle, throttle: 1, brake: true }, .5); tick(hand, { ...idle, throttle: 1, handbrake: true }, .5);
     expect(s.speed).toBeCloseTo(brake.speed); expect(hand.speed).toBeLessThan(s.speed); expect(hand.handbrake).toBe(true);
     tick(hand, { ...idle, handbrake: true }, 1); expect(hand.speed).toBe(0);
@@ -92,17 +108,18 @@ describe('Villa electric scooter physics and safe interaction', () => {
   });
   it('brakes either direction to zero before reversing, bounds reverse speed and reverses kinematic steering', () => {
     const state = open(); state.speed = 1;
-    let crossedZero = false;
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 16; i++) {
       const previous = state.speed; advanceVillaScooter(state, { ...idle, throttle: -1 }, 1 / 120, []);
-      expect(Math.abs(state.speed - previous)).toBeLessThan(.04);
-      if (state.speed === 0) crossedZero = true;
-      if (state.speed < 0) expect(crossedZero).toBe(true);
+      expect(previous-state.speed).toBeLessThan(.135);
+      expect(state.speed).toBeGreaterThanOrEqual(0);
     }
+    expect(state.speed).toBe(0);
+    tick(state,idle,.05); tick(state,{...idle,throttle:-1},2);
     expect(state.speed).toBe(-VILLA_SCOOTER_LIMITS.maxReverse); expect(state.wheelTravel).toBeLessThan(0);
     const reverse = { ...open(), speed: -1.4 }; tick(reverse, { ...idle, steer: .7 }, .25); expect(reverse.yaw).toBeGreaterThan(0);
     const previous = state.speed; advanceVillaScooter(state, { ...idle, throttle: 1 }, 1 / 120, []); expect(state.speed).toBeGreaterThan(previous); expect(state.speed).toBeLessThan(0);
-    tick(state, { ...idle, throttle: 1 }, 1); expect(state.speed).toBeGreaterThan(0);
+    tick(state, { ...idle, throttle: 1 }, 1); expect(state.speed).toBe(0);
+    tick(state,idle,.05); tick(state,{...idle,throttle:1},.4); expect(state.speed).toBeGreaterThan(0);
     for (const input of [{ ...idle, brake: true }, { ...idle, handbrake: true }]) {
       const stopped = { ...open(), speed: -1.5 }; tick(stopped, input, 1); expect(stopped.speed).toBe(0); const z = stopped.z; tick(stopped, input, 1); expect(stopped.z).toBe(z);
     }
@@ -188,46 +205,76 @@ describe('Villa electric scooter physics and safe interaction', () => {
   });
 });
 
-describe('Villa scene-owned electric scooter model', () => {
-  it('moves the analogue speed pointer on its tilted fork face, including a parked reset and reverse travel',()=>{
+describe('Villa scene-owned 820RR model', () => {
+  it('fits the road chassis and keeps the TFT, brake lever and tail light synchronized',()=>{
     const scene=new THREE.Group(),m=createVillaScooterModel(scene),s=createVillaScooter();
     try {
-      const needle=scene.getObjectByName('scooter-speed-pointer') as THREE.Mesh;expect(needle.isMesh).toBe(true);
-      const mount=needle.parent!,fork=scene.getObjectByName('scooterSteeringFork')!;expect(mount.parent).toBe(fork);
-      const p=needle.geometry.getAttribute('position'),tip=new THREE.Vector3();for(let i=0;i<p.count;i++){const q=new THREE.Vector3().fromBufferAttribute(p,i);if(q.z>tip.z)tip.copy(q);}
-      // Model +X is the rider's LEFT. Check the tip relative to its spindle in
-      // the actual seated camera, not just the sign of a local fork rotation.
-      const cam=new THREE.PerspectiveCamera(64,1.6,.01,100),seat=villaScooterAnchors(s).seat;
-      cam.position.set(seat.x,seat.y+VILLA_SCOOTER.eyeHeight,seat.z);cam.rotation.set(-.48,VILLA_SCOOTER.yaw,0,'YXZ');cam.updateMatrixWorld(true);
-      const pointer=(speed:number,steering=0)=>{m.update(12,{scooter:{...s,speed,steering},seated:'scooter'});scene.updateMatrixWorld(true);
-        const pivot=needle.getWorldPosition(new THREE.Vector3()).project(cam),ray=needle.localToWorld(tip.clone()).project(cam).sub(pivot);return new THREE.Vector2(ray.x,ray.y);};
-      const home=pointer(0),middle=pointer(12.5/3.6),rolling=pointer(6.1),back=pointer(-1.35,.24);
-      expect(home.x).toBeLessThan(-.022);expect(home.y).toBeLessThan(0);expect(Math.abs(middle.x)).toBeLessThan(.005);expect(middle.y).toBeGreaterThan(.025);
-      expect(rolling.x).toBeGreaterThan(.025);expect(home.cross(middle)).toBeLessThan(0);expect(middle.cross(rolling)).toBeLessThan(0);
-      expect(back.distanceTo(pointer(1.35,.24))).toBeLessThan(.003); // lean reverses, needle still reads speed magnitude
-      expect(m.update(400,{scooter:{...s,speed:1.35,steering:.24},seated:'scooter'})).toBe(false);expect(pointer(0).distanceTo(home)).toBeLessThan(1e-7);
-    }finally{const mats=new Set<THREE.Material>(),maps=new Set<THREE.Texture>();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();mats.add(o.material);}});mats.forEach(m=>{Object.values(m).forEach(t=>{if(t instanceof THREE.Texture)maps.add(t);});m.dispose();});maps.forEach(t=>t.dispose());}
+      const root=scene.getObjectByName('villa-820rr')!;
+      expect(root.userData).toMatchObject({electric:false,cylinders:3,displacement:818.8,model:'ZXMOTO 820RR'});
+      const bounds=new THREE.Box3().setFromObject(root,true);
+      expect(bounds.max.z-bounds.min.z).toBeCloseTo(1.42+.30+.32,3);
+      expect(bounds.min.y).toBeCloseTo(0,4);expect(bounds.max.y).toBeCloseTo(1.16,2);
+      expect(bounds.max.x).toBeLessThan(VILLA_SCOOTER_LIMITS.halfWidth);
+      const fork=root.getObjectByName('scooterSteeringFork')!,swing=root.getObjectByName('820RR/swingarm')!;
+      expect(fork.position.z-swing.position.z).toBeCloseTo(1.42,4);
+      const panel=root.getObjectByName('820RR/TFT')!;
+      expect(panel.visible).toBe(false);
+      const dial=panel.getObjectByName('bonded-driver-readouts') as THREE.Mesh;
+      const ranges=dial.userData.roadReadouts,indices=dial.geometry.index!;
+      const digits=(key:string)=>Array.from(indices.array.slice(ranges[key].start,ranges[key].start+ranges[key].count));
+      const lever=root.getObjectByName('820RR/brake-lever')!;
+      const lamps=new Map<string,THREE.MeshStandardMaterial>();
+      scene.traverse(o=>{if(o instanceof THREE.Mesh)lamps.set(o.material.name,o.material);});
+      const tail=lamps.get('820RR/tail')!,daylight=tail.emissiveIntensity;
+      const read=(speed:number,braking=false)=>{
+        m.update(1,{scooter:{...s,speed,braking},seated:'scooter'});
+        return {speed:digits('speed'),gear:digits('gear'),neutral:digits('neutral'),rpm:digits('rpm')};
+      };
+      const home=read(0);expect(panel.visible).toBe(true);
+      expect(home.speed).toHaveLength(72);expect(home.gear).toHaveLength(0);expect(home.neutral.length).toBeGreaterThan(0);
+      expect(read(-1.3).speed).toEqual(read(1.3).speed);expect(read(-1.3).gear).toEqual(home.gear);
+      const running=read(20);
+      expect(running.speed).not.toEqual(home.speed);expect(running.neutral).toHaveLength(0);
+      expect(running.gear.length).toBeGreaterThan(0);expect(running.rpm.length).toBeGreaterThan(home.rpm.length);
+      const high=read(65,true);expect(high.gear).not.toEqual(running.gear);
+      expect(lever.rotation.y).toBeLessThan(0);expect(tail.emissiveIntensity).toBeGreaterThan(daylight*3);
+      expect(lamps.get('820RR/red')!.emissiveIntensity).toBeLessThan(tail.emissiveIntensity);
+      const version=indices.version;
+      expect(m.update(123,{scooter:{...s,speed:65,braking:true},seated:'scooter'})).toBe(false);
+      expect(indices.version).toBe(version);
+      expect(read(0)).toEqual(home);expect(tail.emissiveIntensity).toBe(daylight);
+      expect(lever.rotation.y).toBe(0);m.update(0,{});expect(panel.visible).toBe(false);
+    }finally{
+      const mats=new Set<THREE.Material>(),maps=new Set<THREE.Texture>();
+      scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();mats.add(o.material);}});
+      mats.forEach(m=>{Object.values(m).forEach(t=>{if(t instanceof THREE.Texture)maps.add(t);});m.dispose();});
+      maps.forEach(t=>t.dispose());
+    }
   });
   it('animates bounded fork/lean, both tyres and folding stand with reset-safe state and stable colliders', () => {
     const scene = new THREE.Group(), model = createVillaScooterModel(scene), collider = model.colliders[0]!, reference = collider;
-    const root = scene.getObjectByName('rideableElectricScooter')!, front = scene.getObjectByName('scooterFrontWheel')!, rear = scene.getObjectByName('scooterRearWheel')!, fork = scene.getObjectByName('scooterSteeringFork')!, lean = scene.getObjectByName('scooterLean')!, stand = scene.getObjectByName('scooterFoldingStand')!;
+    const root = scene.getObjectByName('villa-820rr')!, front = scene.getObjectByName('scooterFrontWheel')!, rear = scene.getObjectByName('scooterRearWheel')!, fork = scene.getObjectByName('scooterSteeringFork')!, lean = scene.getObjectByName('scooterLean')!, stand = scene.getObjectByName('scooterFoldingStand')!;
     expect(root.userData.wheels).toBe(2); expect(isVillaScooterCollider(collider)).toBe(true);
     const state = { ...open(), speed: 6, steering: .5, distance: 5 };
     expect(model.update(1, { scooter: state, seated: 'scooter' })).toBe(true);
-    expect(fork.rotation.y).toBe(-.5); expect(lean.rotation.z).toBeGreaterThan(0); expect(Math.abs(lean.rotation.z)).toBeLessThanOrEqual(.1);
-    expect(front.rotation.x).toBe(rear.rotation.x); expect(front.rotation.x).toBeCloseTo((5 / .235) % (Math.PI * 2)); expect(stand.rotation.x).not.toBe(0);
+    const raked=new THREE.Vector3(0,0,1).applyQuaternion(fork.quaternion);
+    expect(Math.atan2(raked.x,raked.z)).toBeCloseTo(-VILLA_SCOOTER_LIMITS.maxSteer,2);
+    expect(lean.rotation.z).toBeCloseTo(villaMotorcycleLean(state));
+    expect(lean.rotation.z).toBeGreaterThan(.4);expect(lean.rotation.z).toBeLessThanOrEqual(.62);
+    expect(front.rotation.x).toBeCloseTo((5 / .3) % (Math.PI * 2));
+    expect(rear.rotation.x).toBeCloseTo((5 / .32) % (Math.PI * 2)); expect(stand.rotation.x).not.toBe(0);
     expect(model.colliders[0]).toBe(reference); expect(collider).toEqual(villaScooterAnchors(state).body);
     expect(model.update(100, { scooter: state, seated: 'scooter' })).toBe(false);
     expect(model.update(101, { scooter: createVillaScooter() })).toBe(true);
-    expect(root.position.x).toBe(VILLA_SCOOTER.center.x); expect(root.position.z).toBe(VILLA_SCOOTER.center.z); expect(front.rotation.x).toBe(0); expect(fork.rotation.y).toBe(0); expect(lean.rotation.z).toBe(0); expect(stand.rotation.x).toBe(0);
+    expect(root.position.x).toBe(VILLA_SCOOTER.center.x); expect(root.position.z).toBe(VILLA_SCOOTER.center.z); expect(front.rotation.x).toBe(0); expect(fork.rotation.y).toBeCloseTo(0,8); expect(lean.rotation.z).toBe(0); expect(stand.rotation.x).toBe(0);
     scene.traverse(node => { if (node instanceof THREE.Mesh) { node.geometry.dispose(); (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => m.dispose()); } });
   });
   it('tilts with terrain and spins both tyres backwards from signed state, without time-only invalidation', () => {
     const scene = new THREE.Group(), model = createVillaScooterModel(scene), state = { ...open(), x: 24, z: 108, yaw: .7, speed: -1.4, steering: .4, distance: 4, wheelTravel: -2 };
-    model.update(0, { scooter: state, seated: 'scooter' }); const root = scene.getObjectByName('rideableElectricScooter')!, t = villaTerrainOrientation(state.x, state.z, state.yaw);
+    model.update(0, { scooter: state, seated: 'scooter' }); const root = scene.getObjectByName('villa-820rr')!, t = villaTerrainOrientation(state.x, state.z, state.yaw);
     expect(root.position.y).toBe(t.y); expect(root.rotation.x).toBe(t.pitch); expect(root.rotation.z).toBe(t.roll); expect(root.rotation.order).toBe('YXZ');
     expect(scene.getObjectByName('scooterFrontWheel')!.rotation.x).toBeLessThan(0); expect(scene.getObjectByName('scooterRearWheel')!.rotation.x).toBeLessThan(0);
-    scene.updateMatrixWorld(true); const bounds = new THREE.Box3().setFromObject(root), collider = model.colliders[0];
+    scene.updateMatrixWorld(true); const bounds = new THREE.Box3().setFromObject(root,true), collider = model.colliders[0];
     expect(bounds.min.x).toBeGreaterThan(collider.minX); expect(bounds.max.x).toBeLessThan(collider.maxX); expect(bounds.max.y).toBeLessThan(collider.maxY);
     expect(model.update(80, { scooter: state, seated: 'scooter' })).toBe(false);
     scene.traverse(node => { if (node instanceof THREE.Mesh) { node.geometry.dispose(); (Array.isArray(node.material) ? node.material : [node.material]).forEach(m => m.dispose()); } });
@@ -235,16 +282,26 @@ describe('Villa scene-owned electric scooter model', () => {
   it('places handlebar grips below the actual seated horizon and keeps animated geometry inside the conservative collider', () => {
     const scene = new THREE.Group(), model = createVillaScooterModel(scene), state = createVillaScooter();
     model.update(0, { scooter: state, seated: 'scooter' }); scene.updateMatrixWorld(true);
-    const camera = new THREE.PerspectiveCamera(70, 16 / 9, .01, 100), seat = villaScooterAnchors(state).seat;
-    camera.position.set(seat.x, VILLA_SCOOTER.eyeHeight, seat.z); camera.lookAt(camera.position.clone().add(new THREE.Vector3(0, 0, 1))); camera.updateMatrixWorld(true);
-    const fork = scene.getObjectByName('scooterSteeringFork')!;
-    for (const side of [-1, 1]) {
-      const point = fork.localToWorld(new THREE.Vector3(side * .313, .846, -.225)).project(camera);
-      expect(point.y).toBeLessThan(0); expect(point.y).toBeGreaterThan(-1); expect(Math.abs(point.x)).toBeLessThan(1);
+    const view=villaMotorcycleView(state,Math.PI,VILLA_SCOOTER.pitch);
+    const camera=new THREE.PerspectiveCamera(view.fov,16/9,.01,100);
+    camera.position.set(view.x,view.y,view.z);camera.rotation.set(view.pitch,view.yaw,view.roll,'YXZ');camera.updateMatrixWorld(true);
+    const fork=scene.getObjectByName('scooterSteeringFork')!;
+    for(const side of [-1,1]){
+      const grip=fork.localToWorld(new THREE.Vector3(side*.255,.577,-.304)).project(camera);
+      expect(grip.y).toBeLessThan(0);expect(grip.y).toBeGreaterThan(-1);expect(Math.abs(grip.x)).toBeLessThan(1);
+      const corner={...state,speed:20,steering:side*.04};
+      const leaned=villaMotorcycleView(corner,Math.PI,VILLA_SCOOTER.pitch);
+      expect((leaned.x-state.x)*side).toBeLessThan(-.4);
+      expect(Math.abs(leaned.roll)).toBeGreaterThan(.10);expect(Math.abs(leaned.roll)).toBeLessThan(.17);
+      const mirror=box(state.x-.85*side,state.z+.45,.04,.04,1.2);
+      expect(villaScooterOverlaps(state,mirror)).toBe(false);
+      expect(villaScooterOverlaps(corner,mirror)).toBe(true);
     }
+    const center=scene.getObjectByName('820RR/TFT')!.localToWorld(new THREE.Vector3(0,.986,.537)).project(camera);
+    expect(center.y).toBeGreaterThan(-.75);expect(center.y).toBeLessThan(-.27);
     for (const steering of [-.5, 0, .5]) {
       model.update(1, { scooter: { ...state, speed: 6.1, steering, distance: 1 }, seated: 'scooter' }); scene.updateMatrixWorld(true);
-      const bounds = new THREE.Box3().setFromObject(scene), collider = model.colliders[0]!;
+      const bounds = new THREE.Box3().setFromObject(scene.getObjectByName('villa-820rr')!,true), collider = model.colliders[0]!;
       expect(bounds.min.x).toBeGreaterThanOrEqual(collider.minX); expect(bounds.max.x).toBeLessThanOrEqual(collider.maxX);
       expect(bounds.min.z).toBeGreaterThanOrEqual(collider.minZ); expect(bounds.max.z).toBeLessThanOrEqual(collider.maxZ); expect(bounds.max.y).toBeLessThanOrEqual(collider.maxY);
     }

@@ -2,6 +2,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { villaTerrainOrientation } from './villaEstateLayout.js';
 import type { VillaDrivingPose } from './villaDriving.js';
 import type { VillaRoadVehicle } from './villaFleet.js';
+import { VILLA_SCOOTER, villaMotorcycleLean, type VillaScooterState } from './villaScooter.js';
 
 /** Optical points inside the real trimmed seats. These are NOT the ground-level interaction/exit anchors. */
 export const VILLA_ROAD_SIGHT = {
@@ -28,4 +29,18 @@ export function villaRoadView(id:VillaRoadVehicle, pose:VillaDrivingPose, yaw:nu
   head.setFromEuler(angles.set(pitch,yaw-pose.yaw,0,'YXZ')).premultiply(chassis);
   angles.setFromQuaternion(head,'YXZ');
   return {x:pose.x+eye.x,y:road.y+eye.y,z:pose.z+eye.z,eyeHeight:0,yaw:angles.y,pitch:angles.x,roll:angles.z,fov:64};
+}
+
+/** The rider moves with the bike but keeps their head closer to level than
+ * the fairing. Compose with the road slope before applying free look. */
+export function villaMotorcycleView(pose: VillaScooterState, yaw: number, pitch: number) {
+  const road = villaTerrainOrientation(pose.x, pose.z, pose.yaw);
+  const bank = villaMotorcycleLean(pose);
+  chassis.setFromEuler(angles.set(road.pitch, pose.yaw, road.roll, 'YXZ'));
+  eye.set(-.91 * Math.sin(bank), VILLA_SCOOTER.eyeHeight - .91 * (1 - Math.cos(bank)), -.104).applyQuaternion(chassis);
+  chassis.setFromEuler(angles.set(road.pitch, pose.yaw, road.roll + bank * .24, 'YXZ'));
+  head.setFromEuler(angles.set(pitch, yaw - pose.yaw, 0, 'YXZ')).premultiply(chassis);
+  angles.setFromQuaternion(head, 'YXZ');
+  return { x: pose.x + eye.x, y: road.y + eye.y, z: pose.z + eye.z, eyeHeight: 0,
+    yaw: angles.y, pitch: angles.x, roll: angles.z, fov: 72 };
 }

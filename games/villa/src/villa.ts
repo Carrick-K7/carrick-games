@@ -19,6 +19,7 @@ import { createVillaDriving, type VillaDrivingState, type VillaDrivingInput } fr
 import { advanceVillaScooter, createVillaScooter, villaScooterAnchors, villaScooterSafeExit, villaScooterExitClear, villaScooterPoseBlocked, VILLA_SCOOTER, VILLA_SCOOTER_LIMITS } from './villaScooter.js';
 import { VILLA_AQUARIUM, villaRelaxSeat, resolveVillaSeatPosition, villaSeatExitCandidates, villaSeatColliderId, type VillaRelaxSeat } from './villaSeating.js';
 import { advanceVillaRace, createVillaRace, VILLA_RACE_MAX_SPEED } from './villaRacing.js';
+import { villaBikeDrive, villaDriverAxes } from './villaHandling.js';
 import { advanceVillaSnooker, createVillaSnooker, shootVillaSnooker } from './villaSnooker.js';
 import { advanceVillaPets, createVillaPets, feedVillaPet, wakeVillaPet, nearestVillaPet, villaPetLabel } from './villaPets.js';
 import { VILLA_FAUCET } from './villaFaucet.js';
@@ -36,7 +37,7 @@ import { createVillaWardrobes, advanceVillaWardrobes, toggleVillaWardrobe, villa
 import { createVillaOutdoor, advanceVillaOutdoor, villaOutdoorSeat, villaSwingSeat, villaCampingSeat, pickUpVillaCampingChair, placeVillaCampingChair, type VillaOutdoorState } from './villaOutdoor.js';
 import { createVillaPickup, type VillaPickupState } from './villaPickup.js';
 import { createVillaSuv, type VillaSuvState } from './villaSuv.js';
-import { villaEstateContains, villaTerrainOrientation } from './villaEstateLayout.js';
+import { villaEstateContains } from './villaEstateLayout.js';
 import { isVillaPoweredGateLeaf } from './villaSouthGateLayout.js';
 import { VillaAudio, type VillaAudioEngine } from './villaAudio.js';
 import { advanceVillaBathDoors, createVillaBathDoors, toggleVillaBathDoor, VILLA_BATH_DOOR_DIMENSIONS, type VillaBathDoorId, type VillaBathDoorState } from './villaBathDoors.js';
@@ -58,7 +59,7 @@ import { VillaJetVisit } from './villaJetVisit.js';
 import { createVillaGrandJetFlight, VILLA_GRAND_JET_MAX_SPEED } from './villaGrandJetFlight.js';
 import { GRAND_JET_CABIN_LAYOUT as grandCabin, g700Zone, G700_ZONES } from './villaGrandJetCabinLayout.js';
 import { VillaGrandJetVisit } from './villaGrandJetVisit.js';
-import { VILLA_ROAD_SIGHT, villaRoadView, villaRoadGear } from './villaRoadSight.js';
+import { VILLA_ROAD_SIGHT, villaMotorcycleView, villaRoadView, villaRoadGear } from './villaRoadSight.js';
 import { VILLA_BADMINTON, createVillaBadminton, interactVillaBadminton, leaveVillaBadminton, advanceVillaBadminton, villaBadmintonPrompt, villaBadmintonGuidance } from './villaBadminton.js';
 import { createTeaRoom, selectTeaRoomLeaf, interactTeaRoom, advanceTeaRoom, teaRoomPrompt, teaRoomFeedback, isTeaRoomSeat, VILLA_TEA_ROOM_ANCHORS, type TeaRoomState } from './villaTeaRoom.js';
 import { TeaRoomDialog } from './villaTeaRoomDialog.js';
@@ -118,6 +119,9 @@ export class VillaGame extends BaseGame {
   private libraryDialog: LandingLibraryDialog | null = null;
   private accessVehicle: VillaRoadVehicle = 'car';
   private readonly keys = new Set<string>();
+  /** A press and release can both arrive between frames, especially on a
+   * software renderer. Buffer one brake or steering sample, never a launch. */
+  private readonly drivePresses = new Set<string>();
   private motion = createVillaMotion();
   private readonly audio = new VillaAudio();
   /** Vehicle drive snapshot for the engine loop; null on foot. */
@@ -510,7 +514,6 @@ export class VillaGame extends BaseGame {
     this.audio.setPaused(true);
     this.cancelCarAccess();
     this.resetRoadVehicles();
-    this.state.scooter.speed = 0; this.state.scooter.handbrake = false;
     super.stop();
     this.useButton?.hide(); this.closeObjectDialogs(); this.terminal?.hide();
   }
@@ -519,11 +522,18 @@ export class VillaGame extends BaseGame {
    * newly added model cannot be forgotten by one of the reset sites. */
   private resetRoadVehicles() {
     this.state.roadTour=createVillaRoadTour();
+    this.stopVehicle(this.state.scooter);
     for (const id of VILLA_ROAD_VEHICLES) {
-      const state = this.roadState(id);
-      state.speed = 0; state.steering = 0; state.handbrake = false;
+      this.stopVehicle(this.roadState(id));
       this.state.park[id].active = false;
     }
+  }
+
+  private stopVehicle(vehicle: VillaDrivingState) {
+    if (vehicle === this.state.scooter) this.state.scooter.bank = 0;
+    vehicle.speed = vehicle.steering = 0;
+    vehicle.handbrake = vehicle.braking = false;
+    vehicle.stoppingPedal = 0;
   }
 
   private use() {
@@ -876,7 +886,6 @@ export class VillaGame extends BaseGame {
     if(takingOver)this.safetyBrake=false;
     if (open) {
       this.mapOpen = false; this.immersive = false; this.mouseLookEnabled = false;
-      this.state.scooter.speed = 0; this.state.scooter.handbrake = false;
       // A visit to in-car navigation freezes the driver's current pose, speed and
       // trip. Cancelling the destination picker must not silently park its vehicle.
       if (!isVillaRoadVehicle(this.state.seated)) this.resetRoadVehicles();
@@ -896,6 +905,7 @@ export class VillaGame extends BaseGame {
   }
 
   private clearInput() {
+    this.drivePresses.clear();
     this.keys.clear(); this.touchActions.clear(); this.safetyBrake = true; this.lastMouse = null; this.joystick = null; this.lookTouch = null;
     this.stepDistance = 0; this.rallyAudioHandbrake = false;
   }
@@ -1009,11 +1019,12 @@ export class VillaGame extends BaseGame {
     const enabled = !this.mapOpen && !this.terminal?.visible && !this.helpOpen && !this.shellOpen() && !document.hidden && !this.unavailable && !this.transition
       && this.enterCarAt === Infinity && this.exitCarAt === Infinity;
     if (enabled && !this.drivingSeat() && !this.state.snookerActive) this.yaw += (Number(this.keys.has('arrowleft')) - Number(this.keys.has('arrowright'))) * dt * 1.5;
-    let { forward, side } = enabled ? this.axes() : { forward: 0, side: 0 };
+    let { forward, side, bothPedals } = enabled ? this.axes(true) : { forward: 0, side: 0, bothPedals: false };
     const held = (id: string) => [...this.touchActions.values()].includes(id);
-    if (enabled && Math.abs(forward) > .01) this.safetyBrake = false;
+    if (enabled && (Math.abs(forward) > .01 || bothPedals)) this.safetyBrake = false;
     const brake = !enabled || this.safetyBrake;
-    const handbrake = enabled && (this.keys.has(' ') || held('brake'));
+    const handbrake = enabled && (this.keys.has(' ') || held('brake') || this.drivePresses.has(' '));
+    if (dt > 0 || !enabled) this.drivePresses.clear();
     const foreground=enabled && this.running && !this.presentationPaused && !this.audioFocusLost;
     const visit=this.state.jetVisit,grandVisit=this.state.grandJetVisit;
     if(foreground && visit.phase==='outside' && visit.door>0)visit.advance(dt);
@@ -1061,7 +1072,7 @@ export class VillaGame extends BaseGame {
     } else if (isVillaRoadVehicle(this.state.seated)) {
       const id = this.state.seated, car = this.roadState(id), oldYaw = car.yaw;
       const park=this.state.park[id], tour=this.state.roadTour, liveInput=enabled && !this.presentationPaused && !this.audioFocusLost;
-      const manual=liveInput && (Math.abs(forward)>.08 || Math.abs(side)>.08 || handbrake);
+      const manual=liveInput && (Math.abs(forward)>.08 || Math.abs(side)>.08 || handbrake || bothPedals);
       const beforeDrive = {collisions:car.collisions,handbrake:car.handbrake};
       let input:VillaDrivingInput={throttle:0,steer:0,brake:true};
       if (tour.active && (tour.vehicle!==id || !this.roadCabinSettled(id))) cancelVillaRoadTour(tour);
@@ -1084,23 +1095,24 @@ export class VillaGame extends BaseGame {
         if(control && park.failed){park.active=false;this.messageFailedPark(id,park.failed);}
         else if(control?.arrived){this.audio.cue('park-arrive');this.message(this.isZhLang()?'已自动泊入车库。':'Parked itself back in the garage.');}
         const interlock=this.roadDoorOpen(id)||this.roadDoorProgress(id)>0||this.exitCarAt!==Infinity;
-        input=control && park.active ? control.input : {throttle:interlock?0:forward,steer:side,brake:!enabled||this.safetyBrake||interlock,
+        // Taking over a trip clears the safety brake on this same frame.
+        input=control && park.active ? control.input : {throttle:interlock?0:forward,steer:side,brake:!enabled||this.safetyBrake||interlock,bothPedals,
           handbrake:handbrake || (this.state.roadTour.phase==='arrived' && !manual)};
         this.roadSpec(id).advance(car,input,dt,this.roadObstacles(id));
       }
       if (liveInput) this.driveFeedback(id,beforeDrive,car);
-      this.audioEngine=liveInput?{kind:id,speed:car.speed,throttle:input.throttle,maxSpeed:this.roadLimits(id).maxSpeed,handbrake:car.handbrake}:null;
+      this.audioEngine=liveInput?{kind:id,speed:car.speed,throttle:car.braking?0:input.throttle,maxSpeed:this.roadLimits(id).maxSpeed,handbrake:car.handbrake}:null;
       this.yaw += car.yaw - oldYaw;
       this.position = { ...this.roadAnchors(id).seat }; this.eyeY = this.position.y;
     } else if (this.state.seated === 'scooter') {
       const scooter = this.state.scooter, oldYaw = scooter.yaw, beforeDrive = { collisions: scooter.collisions, handbrake: scooter.handbrake };
-      advanceVillaScooter(scooter, { throttle: forward, steer: side, brake, handbrake }, dt, this.scene?.scooterObstacles ?? []);
+      advanceVillaScooter(scooter, { throttle: forward, steer: side, brake, handbrake, bothPedals }, dt, this.scene?.scooterObstacles ?? []);
       if (enabled) this.driveFeedback('scooter', beforeDrive, scooter);
-      this.audioEngine = enabled ? { kind: 'scooter', speed: scooter.speed, throttle: forward, maxSpeed: VILLA_SCOOTER_LIMITS.maxSpeed, handbrake: scooter.handbrake } : null;
+      this.audioEngine = enabled ? { kind: 'scooter', speed: scooter.speed, throttle: scooter.braking ? 0 : forward, maxSpeed: VILLA_SCOOTER_LIMITS.maxSpeed, handbrake: scooter.handbrake } : null;
       this.yaw += scooter.yaw - oldYaw; this.position = { ...villaScooterAnchors(scooter).seat }; this.eyeY = this.position.y;
     } else if (this.state.seated === 'racing' && enabled && this.state.screenSource === 'pc') {
       const race = this.state.race, beforeRace = { collisions: race.crashes, handbrake: this.rallyAudioHandbrake }, checkpoint = race.checkpoint, laps = race.laps;
-      advanceVillaRace(race, { throttle: forward, steer: side, brake: brake || handbrake }, dt);
+      advanceVillaRace(race, { throttle: bothPedals ? -1 : forward, steer: side, brake: brake || handbrake }, dt);
       this.driveFeedback('rally', beforeRace, { speed: race.speed, collisions: race.crashes, handbrake });
       this.rallyAudioHandbrake = handbrake;
       if (race.laps > laps) this.audio.cue('rally-finish');
@@ -1190,8 +1202,38 @@ export class VillaGame extends BaseGame {
   private canFit(height: number, base = this.groundPosition()): boolean {
     return this.supportAt(base.x, base.z, base.y, height) != null && !!this.scene && !villaCollides(base, this.scene.colliders, height);
   }
-  private axes() {
+  private manualVehicle() {
+    const seat = this.state.seated;
+    return seat === 'scooter' ? this.state.scooter : isVillaRoadVehicle(seat) ? this.roadState(seat) : null;
+  }
+
+  private pressDrivingKey(key: string) {
+    const vehicle = this.manualVehicle();
+    if (!vehicle && this.state.seated !== 'racing') return;
+    const speed = vehicle?.speed ?? this.state.race.speed;
+    if (key === ' ' || key === 'd' || key === 'a' || key === 'arrowright' || key === 'arrowleft'
+        || (speed > 0 && (key === 's' || key === 'arrowdown'))
+        || (speed < 0 && (key === 'w' || key === 'arrowup'))) this.drivePresses.add(key);
+  }
+
+  /** A very quick release and re-press at rest also counts. A second key
+   * or thumb still holding the brake must keep the direction interlock. */
+  private releaseDrivingPedal() {
+    const v = this.manualVehicle();
+    if (!v?.stoppingPedal || v.speed !== 0) return;
+    const { forward, bothPedals } = this.axes();
+    if (!bothPedals && Math.sign(forward) !== v.stoppingPedal) v.stoppingPedal = 0;
+  }
+
+  private axes(includePresses = false) {
     const flight=isVillaPilotSeat(this.state.seated);
+    if (this.drivingSeat() && !flight) {
+      const stick = this.joystick;
+      const radius = stick ? 56 * this.uiScale() : 1;
+      const keys = includePresses && this.drivePresses.size ? new Set([...this.keys, ...this.drivePresses]) : this.keys;
+      return villaDriverAxes(keys, stick ? (stick.point.x - stick.origin.x) / radius : 0,
+        stick ? (stick.origin.y - stick.point.y) / radius : 0);
+    }
     let forward = Number(this.keys.has('w') || (!flight && this.keys.has('arrowup'))) - Number(this.keys.has('s') || (!flight && this.keys.has('arrowdown')));
     let side = Number(this.keys.has('d')) - Number(this.keys.has('a'));
     if (this.drivingSeat() || this.state.snookerActive) side += Number(this.keys.has('arrowright')) - Number(this.keys.has('arrowleft'));
@@ -1200,7 +1242,7 @@ export class VillaGame extends BaseGame {
       side += (this.joystick.point.x - this.joystick.origin.x) / radius;
       forward -= (this.joystick.point.y - this.joystick.origin.y) / radius;
     }
-    return { forward: Math.max(-1, Math.min(1, forward)), side: Math.max(-1, Math.min(1, side)) };
+    return { forward: Math.max(-1, Math.min(1, forward)), side: Math.max(-1, Math.min(1, side)), bothPedals: false };
   }
   private hotspot(): VillaUseTarget | null {
     const p = this.groundPosition();
@@ -1360,13 +1402,13 @@ export class VillaGame extends BaseGame {
     pub.set(data, 'villaImmersive', String(this.immersive));
     const eyeH = villaEyeHeight(this.motion);
     pub.setJson(data, 'villaMotion', `${this.motion.offset},${this.motion.velocity},${this.motion.crouched},${this.motion.stance},${eyeH}`, () => ({ ...this.motion, eyeHeight: eyeH }));
-    const vehSig = (v: { x: number; z: number; yaw: number; speed: number; steering: number; distance: number; handbrake: boolean; contact: boolean; collisions: number }) =>
-      `${v.x},${v.z},${v.yaw},${v.speed},${v.steering},${v.distance},${v.handbrake},${v.contact},${v.collisions}`;
+    const vehSig = (v: { x: number; z: number; yaw: number; speed: number; steering: number; distance: number; handbrake: boolean; braking?: boolean; contact: boolean; collisions: number }) =>
+      `${v.x},${v.z},${v.yaw},${v.speed},${v.steering},${v.distance},${v.handbrake},${v.braking},${v.contact},${v.collisions}`;
     pub.setJson(data, 'villaDriving', vehSig(this.state.driving), () => this.state.driving);
     pub.setJson(data, 'villaPickup', vehSig(this.state.pickup), () => this.state.pickup);
     for(const id of SPORTS)pub.setJson(data,id==='roadster'?'villaRoadster':'villaCabriolet',vehSig(this.state[id]),()=>this.state[id]);
     pub.setJson(data, 'villaSuv', vehSig(this.state.suv), () => this.state.suv);
-    pub.setJson(data, 'villaScooter', vehSig(this.state.scooter), () => this.state.scooter);
+    pub.setJson(data, 'villaScooter', vehSig(this.state.scooter)+','+this.state.scooter.bank, () => this.state.scooter);
     const rc = this.state.race;
     pub.setJson(data, 'villaRace', `${rc.speed},${rc.distance},${rc.lane},${rc.laps},${rc.crashes}`, () => ({ speed: rc.speed, distance: rc.distance, lane: rc.lane, laps: rc.laps, crashes: rc.crashes }));
     const sn = this.state.snooker;
@@ -1488,7 +1530,7 @@ export class VillaGame extends BaseGame {
       buttons.push({id:'badminton-end',label:zh?'收拍':'Finish',x:this.width-safe.right-62*s,y:this.height-safe.bottom-151*s,w:48*s,h:44*s});return buttons;
     }
     if (this.touchMode && !this.inElevator()) {
-      const actions = this.drivingSeat() ? [['brake', zh ? '手刹' : 'HB'], ['reset-activity', zh ? '复位' : 'Reset']]
+      const actions = this.drivingSeat() ? [['brake', zh ? '急刹' : 'Brake'], ['reset-activity', zh ? '复位' : 'Reset']]
         : this.state.seated ? [] : [['crouch', zh ? '蹲' : 'C'], ['jump', zh ? '跳' : 'Jump']];
       actions.forEach(([id, label], i) => buttons.push({ id, label,
         x: layout.portrait ? layout.buttons[i]!.x : this.width - (this.state.seated ? 168 - i * 54 : 170 - i * 52) * s - safe.right,
@@ -1602,7 +1644,6 @@ export class VillaGame extends BaseGame {
         this.state.outdoor.camping.carried = false; this.terminal?.hide();
         this.motion = createVillaMotion(); this.state.snookerActive = false;
         this.resetRoadVehicles();
-        this.state.scooter.speed = 0; this.state.scooter.steering = 0; this.state.scooter.handbrake = false;
         this.state.elevator = createVillaElevator(); this.elevatorAudioPhase = 'closed'; this.driveAudioDirection.clear(); this.scene?.updateActivities(this.time, this.state);
         this.audio.cue('home');
         this.mapOpen = false; this.clearInput();
@@ -1654,10 +1695,10 @@ export class VillaGame extends BaseGame {
           this.scene?.updateActivities(this.time, this.state, this.groundPosition(), this.yaw);
         } else if (this.state.seated === 'scooter') {
           const parked = createVillaScooter();
-          if (villaScooterPoseBlocked(parked, this.scene?.scooterObstacles ?? [])) { this.refuse(this.isZhLang() ? '电动车原位被占用了，请先移开障碍。' : 'The scooter space is occupied. Clear it before resetting.'); break; }
+          if (villaScooterPoseBlocked(parked, this.scene?.scooterObstacles ?? [])) { this.refuse(this.isZhLang() ? '张雪 820RR 的停车位被占用，请先移开障碍。' : 'The 820RR parking spot is occupied. Clear it before resetting.'); break; }
           this.audio.cue('reset'); this.driveAudioDirection.delete('scooter');
           this.state.scooter = parked; this.position = { ...villaScooterAnchors(parked).seat };
-          this.yaw = Math.PI; this.pitch = -.12; this.transition = null; this.scene?.updateActivities(this.time, this.state);
+          this.yaw = VILLA_SCOOTER.yaw; this.pitch = VILLA_SCOOTER.pitch; this.transition = null; this.scene?.updateActivities(this.time, this.state);
         }
         break;
     }
@@ -1713,12 +1754,12 @@ export class VillaGame extends BaseGame {
       const jet=this.state.grandJet,v=this.state.grandJetVisit,p=v.suite.pose(v.eye);
       target=villaFlightView(jet,this.yaw,this.pitch,{...p,gaze:0,fov:68});
     }else if(isVillaRoadVehicle(seat))target=villaRoadView(seat,this.roadState(seat),this.yaw,this.pitch);
+    else if(seat==='scooter')target=villaMotorcycleView(this.state.scooter,this.yaw,this.pitch);
     // Stay below the 3.4m ceiling. A wider top-down view fits the complete table.
     else if(this.state.snookerActive)target={x:VILLA_SNOOKER.center.x,y:3.15,z:VILLA_SNOOKER.center.z,yaw:0,pitch:-Math.PI/2,eyeHeight:0,fov:96};
     else {
-      const rest=this.currentRelaxSeat(), eyeHeight=seat==='racing'?VILLA_RACING.eyeHeight:seat==='scooter'?VILLA_SCOOTER.eyeHeight:seat&&rest?rest.eyeHeight:villaEyeHeight(this.motion);
-      const terrain=seat==='scooter'?villaTerrainOrientation(this.position.x,this.position.z,this.yaw):{pitch:0,roll:0};
-      target={...this.position,y:seat?this.position.y:this.eyeY,yaw:this.yaw,pitch:this.pitch+terrain.pitch,roll:terrain.roll,eyeHeight,fov:seat==='racing'?70:64};
+      const rest=this.currentRelaxSeat(), eyeHeight=seat==='racing'?VILLA_RACING.eyeHeight:seat&&rest?rest.eyeHeight:villaEyeHeight(this.motion);
+      target={...this.position,y:seat?this.position.y:this.eyeY,yaw:this.yaw,pitch:this.pitch,roll:0,eyeHeight,fov:seat==='racing'?70:64};
     }
     if (!this.transition) return target;
     const t = Math.min(1, Math.max(0, (this.time - this.transition.at) / 0.45)), s = t * t * (3 - 2 * t), from = this.transition.from;
@@ -1735,13 +1776,13 @@ export class VillaGame extends BaseGame {
     this.position = { ...(road ? this.roadAnchors(seat).seat : seat === 'scooter' ? villaScooterAnchors(this.state.scooter).seat : VILLA_RACING.seat) };
     this.eyeY = this.position.y; this.motion = createVillaMotion();
     this.yaw = Math.PI + (road ? this.roadState(seat).yaw : seat === 'scooter' ? this.state.scooter.yaw : 0);
-    this.pitch = road ? VILLA_ROAD_SIGHT[seat].pitch : seat === 'scooter' ? -.12 : .225;
+    this.pitch = road ? VILLA_ROAD_SIGHT[seat].pitch : seat === 'scooter' ? VILLA_SCOOTER.pitch : .225;
     if (seat === 'racing') this.state.screenSource = 'pc';
     this.audio.cue('sit'); this.driveAudioDirection.delete(seat === 'racing' ? 'rally' : seat);
     this.transition = { from, at: this.time }; this.clearInput();
     if (road) {this.state.roadTour=createVillaRoadTour();this.state.park[seat].active=false; this.accessVehicle = seat; this.closeCarAt = this.time + .5; }
-    this.message(this.isZhLang() ? (road ? '已坐进驾驶位，车门将自动关闭。' : seat === 'scooter' ? '已骑上电动车。' : '已坐进驾驶模拟器。')
-      : (road ? 'In the driver seat. The door will close automatically.' : seat === 'scooter' ? 'On the electric scooter.' : 'Seated in the driving simulator.'));
+    this.message(this.isZhLang() ? (road ? '已坐进驾驶位，车门将自动关闭。' : seat === 'scooter' ? '已骑上张雪 820RR。' : '已坐进驾驶模拟器。')
+      : (road ? 'In the driver seat. The door will close automatically.' : seat === 'scooter' ? 'Riding the ZXMOTO 820RR.' : 'Seated in the driving simulator.'));
   }
 
   private takeRelaxSeat(id: string) {
@@ -1800,11 +1841,11 @@ export class VillaGame extends BaseGame {
     if (road) {
       this.state.roadTour=createVillaRoadTour();
       const vehicle = this.roadState(seat); this.yaw = Math.atan2(exit.x - vehicle.x, exit.z - vehicle.z);
-      vehicle.speed = 0; vehicle.handbrake = false; this.accessVehicle = seat; this.closeCarAt = this.time + .55;
+      this.stopVehicle(vehicle); this.accessVehicle = seat; this.closeCarAt = this.time + .55;
     }
     if (scooter) {
       this.yaw = Math.atan2(exit.x - this.state.scooter.x, exit.z - this.state.scooter.z);
-      this.state.scooter.speed = 0; this.state.scooter.steering = 0; this.state.scooter.handbrake = false;
+      this.stopVehicle(this.state.scooter);
     }
     this.transition = { from, at: this.time }; this.clearInput(); this.audio.cue('stand');
     this.message(this.isZhLang() ? (road ? '已下车，车门会自动关好。' : '已起身，可以继续参观。')
@@ -2055,10 +2096,10 @@ export class VillaGame extends BaseGame {
     if (isVillaRoadVehicle(this.state.seated)) {
       if(this.state.roadTour.active)return zh?'自动驾驶中 · 方向、油门或刹车可随时接管':'Autodrive · steer, accelerate or brake to take control';
       if (this.state.park[this.state.seated].active) return zh ? '自动泊车中 · 按任意驾驶键接管' : 'Auto-parking · press any driving key to take over';
-      return zh ? 'G 车载导航 · W/S 前进倒车 · A/D 转向 · 空格手刹 · 停稳后 E 下车' : 'G navigation · W/S drive/reverse · A/D steer · Space handbrake · E exit when stopped';
+      return zh ? 'G 车载导航 · W 加速 · S 刹停后再按倒车 · A/D 转向 · 空格急刹 · 停稳后 E 下车' : 'G navigation · W drive · S brake, press again to reverse · A/D steer · Space emergency brake · E exit when stopped';
     }
     if (this.state.seated === 'racing') return zh ? `拉力赛 · W 油门 / S 刹车 · A/D 转向 · 空格手刹 · E 起身 · Q ${this.state.screenSource.toUpperCase()}` : `Rally · W throttle / S brake · A/D steer · Space handbrake · E exit · Q ${this.state.screenSource.toUpperCase()}`;
-    if (this.state.seated === 'scooter') return zh ? 'W 加速 · S 刹车 · A/D 转向 · 空格手刹 · 停稳后 E 下车 · R 复位' : 'W accelerate · S brake · A/D steer · Space handbrake · E dismount when stopped · R reset';
+    if (this.state.seated === 'scooter') return zh ? 'W 加速 · S 刹停后再按后推 · A/D 转向 · 空格急刹 · 停稳后 E 下车 · R 复位' : 'W accelerate · S brake, press again to walk back · A/D steer · Space emergency brake · E dismount · R reset';
     if (this.state.seated) {
       if (isTeaRoomSeat(this.state.relaxSeatId)) {
         const prompt = teaRoomPrompt(this.state.teaRoom, 'tea-service');
@@ -2175,7 +2216,7 @@ export class VillaGame extends BaseGame {
         const clear = villaScooterAnchors(bike).exits.some((exit, i) =>
           villaScooterExitClear(bike, this.scene?.scooterObstacles ?? [], i === 0 ? 1 : -1) && this.approachClear(exit));
         if (clear) this.takeSeat('scooter');
-        else this.refuse(zh ? '请从电动车旁的空旷位置靠近。' : 'Approach a clear side of the electric scooter.');
+        else this.refuse(zh ? '请从摩托车两侧的空旷位置靠近。' : 'Approach a clear side of the 820RR.');
         break;
       }
       case 'racing':
@@ -2236,7 +2277,10 @@ export class VillaGame extends BaseGame {
     if (['keydown', 'mousedown', 'touchstart', 'touchend'].includes(e.type)) this.primeAudio(e);
     if (e instanceof KeyboardEvent) {
       const key = e.key.toLowerCase();
-      if (e.type === 'keyup') { this.keys.delete(key); return; }
+      if (e.type === 'keyup') {
+        if (this.keys.delete(key)) this.releaseDrivingPedal();
+        return;
+      }
       const target = e.target instanceof Element ? e.target : null;
       if (this.shellOpen() || target?.closest('input, textarea, select, [contenteditable="true"], .header-actions')) { this.clearInput(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2244,7 +2288,10 @@ export class VillaGame extends BaseGame {
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) {
         e.preventDefault();
         if (!this.mapOpen && !this.terminal?.visible && !this.helpOpen) {
-          if (!e.repeat && !this.keys.has(key) && key !== 'shift') this.scene?.beginMovementInput?.();
+          if (!e.repeat && !this.keys.has(key) && key !== 'shift') {
+            this.scene?.beginMovementInput?.();
+            this.pressDrivingKey(key);
+          }
           this.keys.add(key);
         }
         return;
@@ -2252,7 +2299,10 @@ export class VillaGame extends BaseGame {
       if (key === ' ') {
         e.preventDefault();
         if (!this.mapOpen && !this.terminal?.visible && !this.helpOpen) {
-          if (this.drivingSeat()) this.keys.add(key);
+          if (this.drivingSeat()) {
+            if (!e.repeat) this.pressDrivingKey(key);
+            this.keys.add(key);
+          }
           else if (!this.state.seated && !e.repeat) this.activate(this.state.snookerActive ? 'shoot' : 'jump');
         }
         return;
@@ -2329,12 +2379,14 @@ export class VillaGame extends BaseGame {
       for (const touch of Array.from(e.changedTouches)) {
         const point = this.canvasPoint(touch.clientX, touch.clientY);
         if (e.type === 'touchend' || e.type === 'touchcancel') {
+          if (e.type === 'touchcancel' && this.touchActions.get(touch.identifier) === 'brake') this.drivePresses.delete(' ');
           this.touchActions.delete(touch.identifier);
-          if (this.joystick?.id === touch.identifier) this.joystick = null;
+          if (this.joystick?.id === touch.identifier) { this.joystick = null; this.releaseDrivingPedal(); }
           if (this.lookTouch?.id === touch.identifier) this.lookTouch = null;
         } else if (e.type === 'touchstart') {
           const button = !this.mapOpen && !this.terminal?.visible && !this.helpOpen && this.buttons().find(b => this.hit(point, b));
           if (button && ['brake','flight-power-up','flight-power-down', 'aim-left', 'aim-right', 'power-up', 'power-down'].includes(button.id)) {
+            if (button.id === 'brake') this.pressDrivingKey(' ');
             this.touchActions.set(touch.identifier, button.id); continue;
           }
           if (this.clickUi(point)) continue;
@@ -2563,12 +2615,16 @@ export class VillaGame extends BaseGame {
       lines.push(zh ? '茶室 · 茶席' : 'Tea room · tea table', this.interactionHint() ?? '');
     } else if (isVillaRoadVehicle(this.state.seated) || this.state.seated === 'scooter') {
       const vehicle = this.state.seated === 'scooter' ? this.state.scooter : this.roadState(this.state.seated);
-      const gear=villaRoadGear(vehicle.speed,vehicle.handbrake);
+      const gear=this.state.seated === 'scooter'
+        ? (vehicle.speed < -.05 ? (zh ? '推行' : 'WALK') : (villaBikeDrive(vehicle.speed).gear || 'N'))
+        : villaRoadGear(vehicle.speed,vehicle.handbrake);
       lines.push(`${gear==='P'?'Ⓟ':gear}  ${Math.abs(vehicle.speed * 3.6).toFixed(0)} km/h`);
       const tour=this.state.roadTour;
       if (isVillaRoadVehicle(this.state.seated) && tour?.vehicle===this.state.seated && (tour.active || tour.phase==='arrived')) {
         lines.push(villaCabinGuidance(tour,zh,this.touchMode));
-      } else if (vehicle.handbrake) lines.push(zh ? '手刹已拉起' : 'Handbrake applied');
+      } else if (vehicle.handbrake) lines.push(zh ? '紧急制动' : 'Emergency brake');
+      else if (vehicle.braking && !this.safetyBrake) lines.push(Math.abs(vehicle.speed) > .05
+        ? (zh ? '制动中' : 'Braking') : (zh ? '已停稳' : 'Stopped'));
       else if (vehicle.contact) lines.push(zh ? '前方有障碍，请减速调整' : 'Obstacle ahead — stop and adjust');
     }
     if (!lines.length) return;
@@ -2617,7 +2673,7 @@ export class VillaGame extends BaseGame {
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
     const roofLabel: [string, string] = this.state.home.clock.mode === 'real' || this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
-    const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], roadster:['开门并入座','Open & sit'], cabriolet:['开门并入座','Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关射灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
+    const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], roadster:['开门并入座','Open & sit'], cabriolet:['开门并入座','Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑张雪 820RR', 'Ride 820RR'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关射灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
     const label = !target.id.startsWith('bath-door-') && this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
     if (this.canvas.dataset.villaPrompt !== target.id) this.canvas.dataset.villaPrompt = target.id;

@@ -214,6 +214,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
     doors,
     openAngle: -1.13,
     maxSteer: .53,
+    brakeLight: tail,
     fallbackPose: createVillaPickup(),
     selectPose: state => state.pickup,
     isDoorOpen: state => Boolean(state.pickupDoorOpen),

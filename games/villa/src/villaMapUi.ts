@@ -204,7 +204,13 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     const spec = VILLA_ROAD_SPECS[id];
     drawVehicle(spec.getState(state), spec.mapColor, spec.mapWidth, spec.mapLength);
   }
-  drawVehicle(state.scooter, '#839d8a', .8, 1.8);
+  drawVehicle(state.scooter, '#a42e26', .745, 2.05);
+  if (!regional) {
+    ctx.fillStyle = dark ? '#ffc49f' : '#7d3028';
+    ctx.font = `600 ${11*s}px ${DATA_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('820RR', mx(state.scooter.x) + 5*s, mz(state.scooter.z) + 4*s);
+  }
   if(!regional)for (const pet of state.pets.pets) { ctx.fillStyle = '#edd6a0'; ctx.beginPath(); ctx.arc(mx(pet.x), mz(pet.z), 2, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore(); // The whole arrow stays visible even at the edge of a compact chart.
   ctx.save(); ctx.translate(mx(position.x), mz(position.z)); ctx.rotate(-yaw); ctx.fillStyle = '#d1774d'; ctx.strokeStyle = '#fff8e9'; ctx.lineWidth = 1.5;

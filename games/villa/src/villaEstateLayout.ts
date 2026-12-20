@@ -130,7 +130,9 @@ export const VILLA_SUV = {
   body: { minX: suvBay.x - .99, maxX: suvBay.x + .99, minZ: suvBay.z - 2.46, maxZ: suvBay.z + 2.46, minY: 0, maxY: 1.72 },
   eyeHeight: 1.5, yaw: Math.PI,
 } as const;
-export const VILLA_SCOOTER_PARKING = { x: 54.2, y: 0, z: 7 } as const;
+// West of the front drive, between the lawn and the entry link. Keep the
+// pets' eastward corridor at z=14.5 open, with room to mount from both sides.
+export const VILLA_SCOOTER_PARKING = { x: -2.25, y: 0, z: 17.3 } as const;
 export const VILLA_ESTATE_BUILDINGS = [
   { id: 'house', minX: -24.2, maxX: 28.2, minZ: -18.2, maxZ: 9 },
   { id: 'garage', ...VILLA_GARAGE_EXTENT },

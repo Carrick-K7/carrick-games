@@ -36,7 +36,8 @@ describe('Villa driving physics', () => {
     tick(coast, idle, .25); tick(service, { ...idle, throttle: 1, brake: true }, .25); tick(hand, { ...idle, throttle: 1, handbrake: true }, .25);
     expect(hand.speed).toBeLessThan(service.speed); expect(service.speed).toBeLessThan(coast.speed); expect(coast.speed).toBeLessThan(7);
     expect(hand.handbrake).toBe(true); expect(service.handbrake).toBe(false); expect(coast.handbrake).toBe(false);
-    expect(hand.speed).toBeCloseTo(7 - 12.5 * .25); expect(service.speed).toBeCloseTo(7 - 9.5 * .25);
+    expect(hand.speed).toBeGreaterThan(2); expect(hand.speed).toBeLessThan(2.5);
+    expect(service.speed).toBeGreaterThan(2.8); expect(service.speed).toBeLessThan(3.2);
     tick(hand, { ...idle, throttle: 1, handbrake: true }, 1); expect(hand.speed).toBe(0);
     const stopped = hand.distance; tick(hand, { ...idle, throttle: 1, handbrake: true }); expect(hand.distance).toBe(stopped);
     // Omitted optional handbrake must clear it, not retain a latched brake.

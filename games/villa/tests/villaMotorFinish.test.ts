@@ -12,7 +12,7 @@ import { createVillaScooterModel } from '../src/villaScooterModel.js';
 import { createVillaDrivingCourse } from '../src/villaDrivingCourse.js';
 import { createVillaTerrainGeometry } from '../src/villaTerrainModel.js';
 import { courseSurface } from '../src/villaFloorFinish.js';
-import { VILLA_GARAGE_EXTENT as garage } from '../src/villaEstateLayout.js';
+import { VILLA_GARAGE_EXTENT as garage, VILLA_SCOOTER_PARKING as entry } from '../src/villaEstateLayout.js';
 
 const scene=new THREE.Group();
 const meshes=(root:THREE.Object3D)=>{const out:THREE.Mesh[]=[];root.traverse(o=>{if(o instanceof THREE.Mesh)out.push(o);});return out;};
@@ -21,7 +21,7 @@ const specs=[
   {id:'sedan',root:'villa-vehicle',track:.875,axle:1.46,tris:93_600,draws:53,light:[.375,.68,.692]},
   {id:'pickup',root:'villa-pickup',track:.967,axle:1.725,tris:93_480,draws:42,light:[.747,.896,1.076]},
   {id:'suv',root:'villa-suv',track:.858,axle:1.45,tris:96_000,draws:45,light:[.405,.735,.902]},
-  {id:'scooter',root:'rideableElectricScooter',track:0,axle:.65,tris:16_650,draws:24,light:null},
+  {id:'scooter',root:'villa-820rr',track:0,axle:.71,tris:22_400,draws:37,light:null},
 ] as const;
 type Move=(x:number,z:number,yaw?:number,travel?:number)=>void;
 const move={} as Record<typeof specs[number]['id'],Move>;
@@ -58,7 +58,7 @@ describe.each(specs)('$id moving exterior',spec=>{
     expect(skins).toHaveLength(spec.track?4:2);expect(shadow.castShadow).toBe(false);expect(shadow.material.depthWrite).toBe(false);
     // Actual garage tile, multi-road apron asphalt and clipped lawn; do not compare
     // against the simulation's deliberately finish-agnostic y=0 on all three sites.
-    for(const [x,z,expected] of [[37.5,-3,.015],[39.6,3.5,.048],[54.2,7,-.022]]){
+    for(const [x,z,expected] of [[37.5,-3,.015],[39.6,3.5,.048],[54.2,7,-.022],...(spec.track?[]:[[entry.x,entry.z,0]])]){
       move[spec.id](x,z,expected===.048?Math.PI/2:0);scene.updateMatrixWorld(true);
       for(const skin of skins){
         const hub=skin.getWorldPosition(new THREE.Vector3()),ground=floorY(hub.x,hub.z);
@@ -87,8 +87,12 @@ describe.each(specs)('$id moving exterior',spec=>{
     const triangles=parts.reduce((sum,m)=>sum+(m.geometry.index?.count??m.geometry.getAttribute('position').count)/3,0);
     expect(triangles).toBeLessThanOrEqual(spec.tris);expect(parts.length).toBeLessThanOrEqual(spec.draws);
     const maps=new Set<THREE.Texture>();for(const m of parts)for(const value of Object.values(m.material))if(value instanceof THREE.Texture)maps.add(value);
-    expect([...maps].reduce((sum,t)=>sum+t.image.width*t.image.height,0)).toBeLessThanOrEqual(spec.track?17_408:18_688);
-    const tyres=tyreMeshes(root);expect(new Set(tyres.map(m=>m.material)).size).toBe(1);expect(new Set(tyres.map(m=>m.geometry)).size).toBe(1);
+    expect([...maps].reduce((sum,t)=>sum+t.image.width*t.image.height,0)).toBeLessThanOrEqual(spec.track?17_408:26_880);
+    // Front and rear motorcycle tyres have different widths and rolling
+    // radii. Separate tread offsets prevent one wheel from dragging the other.
+    const tyres=tyreMeshes(root), moulds=spec.track?1:2;
+    expect(new Set(tyres.map(m=>m.material)).size).toBe(moulds);
+    expect(new Set(tyres.map(m=>m.geometry)).size).toBe(moulds);
     const tread=tyres[0].material as THREE.MeshStandardMaterial;
     expect(tread.metalness).toBe(0);expect(tread.roughness).toBeGreaterThan(.8);expect(tread.bumpMap).toBe(tread.map);
     const uv=tyres[0].geometry.getAttribute('uv');let min=Infinity,max=-Infinity;
@@ -125,33 +129,44 @@ it('loads each wheel independently when just one side is on the driveway',()=>{
   }
 });
 
-it('keeps the scooter brake drillings open and the caliper fixed as the alloy and tread pass the contact patch',()=>{
-  const root=scene.getObjectByName('rideableElectricScooter')!,rotor=root.getObjectByName('scooterFrontWheel')!,fork=root.getObjectByName('scooterSteeringFork')!;
-  const skin=tyreMeshes(rotor)[0],tread=(skin.material as THREE.MeshStandardMaterial).map!;
+it('keeps both drilled 320 mm brake tracks open and the calipers fixed as the wheels roll',()=>{
+  const root=scene.getObjectByName('villa-820rr')!,rotor=root.getObjectByName('scooterFrontWheel')!,fork=root.getObjectByName('scooterSteeringFork')!;
+  const [front,rear]=tyreMeshes(root);
+  const frontTread=(front.material as THREE.MeshStandardMaterial).map!, rearTread=(rear.material as THREE.MeshStandardMaterial).map!;
   for(const travel of [0,1.713,-.519,0]){
-    move.scooter(54.2,7,0,travel);scene.updateMatrixWorld(true);
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6,r=i%2?.095:.085,y=r*Math.sin(a),z=r*Math.cos(a);
-      expect(cast(rotor,[-.150,y,z],[1,0,0],[rotor],.102)).toHaveLength(0);
-      expect(cast(rotor,[-.150,y+.0065,z],[1,0,0],[rotor],.102)[0]).toBeDefined();
+    move.scooter(entry.x,entry.z,0,travel);scene.updateMatrixWorld(true);
+    for(const side of [-1,1]){
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI/12,r=.16*(i%2?.885:.785),y=r*Math.cos(a),z=r*Math.sin(a);
+        const hit=(f:number)=>cast(rotor,[.15*side,y*f,z*f],[-side,0,0],[rotor],.095);
+        expect(hit(1)).toHaveLength(0);
+        const edge=hit(1+.009/r)[0]!;
+        expect((edge.object as THREE.Mesh).material.name).toBe('820RR/nickel');
+        expect(rotor.worldToLocal(edge.point.clone()).x).toBeCloseTo(side*.068,4);
+      }
+      const jaw=cast(fork,[side*.15,.075,-.122],[-side,0,0],[fork.getObjectByName('scooterHandlebars')!],.07)[0]!;
+      expect(side*fork.worldToLocal(jaw.point.clone()).x).toBeGreaterThan(.106);
     }
-    const jaw=cast(fork,[-.15,.063,-.079],[1,0,0],[fork.getObjectByName('scooterHandlebars')!],.09)[0]!;
-    expect(fork.worldToLocal(jaw.point.clone()).x).toBeLessThan(-.072);
-    expect(tread.offset.y===0).toBe(travel===0);
-    expect(new THREE.Vector3(0,1,0).transformDirection(skin.matrixWorld).y).toBeCloseTo(1,7);
+    expect(frontTread.offset.y===0).toBe(travel===0);
+    expect(rearTread.offset.y===frontTread.offset.y).toBe(travel===0);
+    for(const skin of [front,rear])expect(new THREE.Vector3(0,1,0).transformDirection(skin.matrixWorld).y).toBeCloseTo(1,7);
   }
 });
 
-it('exposes the rubber step mat and the dark controller plenum between separate lanced enamel lips',()=>{
+it('exposes the cooling slits and separates the twin-plane wings from the fairings',()=>{
   const body=scene.getObjectByName('scooterBody')!;scene.updateMatrixWorld(true);
-  for(const x of [-.09,.055])for(const z of [-.17,-.059,.153]){
-    const m=(cast(body,[x,.40,z],down.toArray(),[body],.10)[0].object as THREE.Mesh).material;
-    expect(m.name).not.toBe('scooter/stoved-enamel');
-  }
-  for(const z of [-.530,-.465]){
-    const hits=Array.from({length:51},(_,i)=>cast(body,[-.40,.43+i*.002,z],[1,0,0],[body],.27)[0]);
-    const lip=hits.map(h=>(h.object as THREE.Mesh).material.name==='scooter/stoved-enamel');
-    expect(lip.filter((lit,i)=>i>0&&!lit&&lip[i-1]).length).toBeGreaterThanOrEqual(3);
-    expect(lip.filter(Boolean).length).toBeGreaterThan(22);
+  for(const side of [-1,1]){
+    const surfaces=Array.from({length:121},(_,i)=>{
+      const hit=cast(body,[side*.4,.504,.118+i*.002],[-side,0,0],[body],.19)[0];
+      return (hit?.object as THREE.Mesh)?.material.name;
+    });
+    const slots=surfaces.map(n=>n==='820RR/inset'||n==='820RR/frame');
+    expect(slots.filter((v,i)=>v&&!slots[i-1])).toHaveLength(2);
+    expect(surfaces.filter(n=>n==='820RR/pearl').length).toBeGreaterThan(60);
+    const downHit=cast(body,[side*.26,.78,.61],[0,-1,0],[body],.2)[0]!;
+    const upHit=cast(body,[side*.26,.58,.61],[0,1,0],[body],.2)[0]!;
+    expect((downHit.object as THREE.Mesh).material.name).toBe('820RR/carbon');
+    expect((upHit.object as THREE.Mesh).material.name).toBe('820RR/frame');
+    expect(.20-downHit.distance-upHit.distance).toBeCloseTo(.012,4);
   }
 });

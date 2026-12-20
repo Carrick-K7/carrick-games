@@ -34,7 +34,7 @@ export const VILLA_CAR = {
   yaw: Math.PI,
 };
 /** Park east of all four garage bays, clear of cars and the preserved lemon tree. */
-export const VILLA_SCOOTER = { center: VILLA_SCOOTER_PARKING, eyeHeight: 1.44, yaw: Math.PI };
+export const VILLA_SCOOTER = { center: VILLA_SCOOTER_PARKING, eyeHeight: 1.34, yaw: Math.PI, pitch: -.164 };
 // The full-height south window runs from x=3.5 to 11. The rig and its 3.85 m
 // media unit occupy the solid bay between the last mullion and the east wall.
 const rallyX = 14.1;

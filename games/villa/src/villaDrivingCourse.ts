@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VILLA_SCENIC_ROAD, type VillaDrivingState } from './villaDriving.js';
-import { villaTerrainHeight } from './villaEstateLayout.js';
+import { VILLA_SCOOTER_PARKING, villaTerrainHeight } from './villaEstateLayout.js';
+import { courseSurface } from './villaFloorFinish.js';
 import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { addVillaIslandTree } from './villaEstateCraft.js';
 import type { VillaCollider } from './villaWorld.js';
@@ -61,6 +62,22 @@ export function villaDistanceToRoad(x: number, z: number): number {
 export function villaRoadToe(path:readonly RoadPoint[], i:number, width:number):[RoadPoint,RoadPoint] {
   const {leftVerge,rightVerge}=shoulderStation(path,i,width,villaRoadCrossSection);return [leftVerge,rightVerge];
 }
+/** A flush stone pull-off between the entry drive and the pet lawn. Share
+ * the aggregate batch so tyres and their contact shadows read the same joint
+ * depths as the rendered slabs. The asphalt covers the tapered eastern edge. */
+function entryParking(model: VillaModelBuilder, shoulder: THREE.Material) {
+  const {x,z}=VILLA_SCOOTER_PARKING, width=2.56, length=3;
+  const add=(g: THREE.BufferGeometry, tint: number)=>{
+    const rgb=new THREE.Color(tint), p=g.getAttribute('position');
+    const color=new Float32Array(3*p.count);
+    for(let i=0;i<p.count;i++) rgb.toArray(color,3*i);
+    g.setAttribute('color',new THREE.BufferAttribute(color,3));
+    model.geometry(g,shoulder);
+  };
+  add(new THREE.BoxGeometry(width,.04,length).translate(x+.25,-.027,z),0x817665);
+  // Centre a course under the stand and keep both bearings off the bevels.
+  add(courseSurface(x+.25,0,.30,width,length,1.08,.6,.009,.006).translate(0,0,z-.30),0xd0c1ac);
+}
 /** Every road vertex samples authoritative terrain, including cross-road slope.
  * Broad ribbons are subdivided across width to avoid bridging the gentle hills. */
 export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: VillaCollider[]; update(state: VillaDrivingState): void } {
@@ -87,6 +104,7 @@ export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: V
     if(run.verge) for(const side of ['left','right'] as const) model.geometry(driveRibbon(stations,run,side,mask),shoulder);
     if(run.points===VILLA_SCENIC_ROAD_SAMPLES) model.geometry(quietEdgePaint(stations,run,mask),paint);
   }
+  entryParking(model,shoulder);
   // Preserve the three familiar island trees and their collider identities/API.
   for (const [x, z, height] of [[1, 39, 3.8], [6, 40, 4.2], [10, 38, 3.4]]) {
     const y = villaTerrainHeight(x, z);

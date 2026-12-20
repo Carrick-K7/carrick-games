@@ -154,6 +154,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
     doors,
     openAngle: -1.13,
     maxSteer: .55,
+    brakeLight: taillight,
     fallbackPose: createVillaSuv(),
     selectPose: state => state.suv,
     isDoorOpen: state => Boolean(state.suvDoorOpen),

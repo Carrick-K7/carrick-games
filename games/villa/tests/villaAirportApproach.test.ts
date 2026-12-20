@@ -1,3 +1,5 @@
+import { VILLA_HANDLING, villaManualSteerLimit } from '../src/villaHandling.js';
+import { VILLA_ROAD_SPECS } from '../src/villaFleet.js';
 import { DRIVE_LOOP } from '../src/villaAirportAlignment.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -115,6 +117,10 @@ describe('the internal road from the garage to the private apron',()=>{
   ] as const;
   const vehicles = [
     ...cars,
+    ...(['roadster','cabriolet'] as const).map(id=>{
+      const car=VILLA_ROAD_SPECS[id];
+      return { id, user:id, create:car.create, advance:car.advance, limits:car.limits, exit:car.safeExit };
+    }),
     { id: 'scooter', user: 'scooter', create: createVillaScooter, advance: advanceVillaScooter, limits: VILLA_SCOOTER_LIMITS, exit: villaScooterSafeExit },
   ] as const;
   const dt = 1 / 30, house = { x: 0, z: 0 };
@@ -135,8 +141,9 @@ describe('the internal road from the garage to the private apron',()=>{
         }
         if (i === path.length) break;
         const dx = q.x - state.x, dz = q.z - state.z, right = dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw);
-        const curvature = 2 * right / (dx * dx + dz * dz), scooterFactor = p.id === 'scooter' ? 1 + Math.abs(state.speed) * .13 : 1;
-        const steer = -Math.atan(p.limits.wheelbase * curvature * scooterFactor) / p.limits.maxSteer;
+        const curvature = 2 * right / (dx * dx + dz * dz);
+        const tune = VILLA_HANDLING[p.id === 'car' ? 'sedan' : p.id === 'scooter' ? 'motorcycle' : p.id];
+        const steer = -Math.atan(p.limits.wheelbase * curvature) / villaManualSteerLimit(state.speed,p.limits,tune);
         const stopping = !madeDropoff && i >= dropAt, pace = state.x > 90 && state.x < head.x - 100 ? 9.5 : 3.6;
         p.advance(state, { throttle: state.speed < pace ? .8 : 0, steer, brake: stopping }, dt, gateRig.colliders);
         if (stopping && state.speed === 0) {

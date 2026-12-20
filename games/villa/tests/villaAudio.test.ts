@@ -409,7 +409,7 @@ describe('Villa audio bounded ownership and synthesis', () => {
   });
 
   it.each([
-    ['car', 'sine', 150, 0], ['scooter', 'sine', 230, 0],
+    ['car', 'sine', 150, 0], ['scooter', 'sawtooth', 40, .05],
     ['suv', 'sawtooth', 40, 0.08], ['pickup', 'sawtooth', 30, 0.1],
     ['jet', 'sine', 108, .008],
   ] as const)('distinguishes %s motor timbre and idle level', (kind: VillaAudioEngineKind, type, frequency, idle) => {

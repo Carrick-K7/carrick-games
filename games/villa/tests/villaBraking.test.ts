@@ -14,8 +14,8 @@ describe('road car service brakes', () => {
         hold(-1, 5);
         expect(car.collisions).toBe(0);
         expect(car.speed).toBe(0);
-        expect(car.z - 60).toBeGreaterThan(14);
-        expect(car.z - 60).toBeLessThan(19);
+        const target = { car: 10.9, pickup: 12.4, suv: 11.4, roadster: 9.5, cabriolet: 9.4 }[id];
+        expect(Math.abs(car.z - 60 - target)).toBeLessThan(.2);
         hold(0, 1 / hz);
         hold(-1, 0.5);
         expect(car.speed).toBeLessThan(0);
