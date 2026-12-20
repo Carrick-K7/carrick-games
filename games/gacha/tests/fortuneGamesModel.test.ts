@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  DICE_EXPECTED, FortuneRound, SCRATCH_EXPECTED, SCRATCH_PRIZES, ScratchMask, type Guess,
+  DICE_EXPECTED, EXACT_SUMS, FortuneRound, SCRATCH_EXPECTED, SCRATCH_PRIZES, ScratchMask, type Guess,
 } from '../src/fortuneGamesModel';
 import { TICKETS } from '../src/fortuneLedger';
 
@@ -88,9 +88,10 @@ describe('scratch tickets', () => {
   });
 });
 
-describe('high, seven and low', () => {
-  it('reveals two dice after the choice, with one payment and the same net expectation for each option', () => {
-    const choices: Guess[] = ['low', 'seven', 'high'];
+describe('all wagers on two fair dice', () => {
+  it('reveals two dice after the choice, with one payment and the displayed payout for all 36 outcomes', () => {
+    const choices: Guess[] = ['low', 'seven', 'high', 'odd', 'even', 'pair', ...EXACT_SUMS];
+    const prizes = [990, 495, 330, 247, 198, 165, 198, 247, 330, 495, 990];
     for (const choice of choices) {
       let total = 0;
       for (let first = 1; first <= 6; first++) {
@@ -104,7 +105,10 @@ describe('high, seven and low', () => {
           expect(random).not.toHaveBeenCalled();
           const sum = first + second;
           const hit = choice === 'low' && sum <= 6 || choice === 'high' && sum >= 8;
-          const expected = hit ? 66 : choice === 'seven' && sum === 7 ? 165 : 0;
+          const expected = hit ? 66
+            : choice === 'seven' && sum === 7 || choice === 'pair' && first === second ? 165
+            : choice === 'odd' && sum % 2 === 1 || choice === 'even' && sum % 2 === 0 ? 55
+            : choice === sum ? prizes[sum - 2] : 0;
           expect(dice.settle(accept, choice)).toBe(true);
           expect(dice.first).toBe(first);
           expect(dice.second).toBe(second);
@@ -115,7 +119,7 @@ describe('high, seven and low', () => {
           total += dice.dollars!;
         }
       }
-      expect(total / 36).toBe(DICE_EXPECTED);
+      expect(total / 36).toBe(choice === 5 || choice === 9 ? 988 / 36 : DICE_EXPECTED);
       expect(DICE_EXPECTED).toBe(27.50);
       expect(DICE_EXPECTED - TICKETS.dice).toBe(-2.50);
     }

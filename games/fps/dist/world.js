@@ -1,8 +1,8 @@
-import {coast,breakthrough} from './harbour.js?v=2.11.1'
+import {coast,breakthrough} from './harbour.js?v=2.11.2'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.11.1'
-import {buildDistrict,deckAt} from './layout.js?v=2.11.1'
-import {roofs,roofAt} from './roofs.js?v=2.11.1'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.11.2'
+import {buildDistrict,deckAt} from './layout.js?v=2.11.2'
+import {roofs,roofAt} from './roofs.js?v=2.11.2'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -23,7 +23,7 @@ export const kits=[
  {name:'蝴蝶刀',weight:0.5,type:'近战',melee:true,zoom:1},
  {name:'爪子刀',weight:0.5,type:'近战',melee:true,zoom:1}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.11.1'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.11.2'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 

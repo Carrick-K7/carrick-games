@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {Round} from '../dist/sim.js?v=2.11.1';
-import {clear,free,kits,zones,dist,primaries} from '../dist/world.js?v=2.11.1';
-import {marksmen} from '../dist/loadout.js?v=2.11.1';
+import {Round} from '../dist/sim.js?v=2.11.2';
+import {clear,free,kits,zones,dist,primaries} from '../dist/world.js?v=2.11.2';
+import {marksmen} from '../dist/loadout.js?v=2.11.2';
 let seed=102;
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const input=(r,t,k={})=>{for(let i=0;i<t*60;i++)r.update(1/60,k)};
