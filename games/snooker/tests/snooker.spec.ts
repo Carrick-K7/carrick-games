@@ -236,12 +236,37 @@ test('software 3D keeps both venues, three views and the selected aim without We
   await page.keyboard.press('Shift+ArrowRight');
   const { angle, cueScreen: smart } = await state(page);
   await page.keyboard.press('3');
-  await expect.poll(async () => (await state(page)).cueScreen.x).toBeLessThan(smart.x - 60);
+  await expect.poll(async () => (await state(page)).cueScreen.y).toBeLessThan(smart.y - 60);
+  const { cueScreen: full, width, height } = await state(page);
+  // The break-off white is at the far end, just left of the centre line.
+  expect(full.y).toBeLessThan(height * 0.35);
+  expect(full.x).toBeGreaterThan(width * 0.43);
+  expect(full.x).toBeLessThan(width / 2);
   await action(page, 'venue');
+  expect((await state(page)).cueScreen).toEqual(full);
   await page.keyboard.press('2');
   await page.keyboard.press('c');
   await expect.poll(async () => (await state(page)).cueScreen.x).toBeCloseTo(smart.x, 0);
   expect(await state(page)).toMatchObject({ angle, view: 'smart', venue: 'club', frame: 1, shots: 0 });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
+test('the broadcast view maps the aim and restores the framing after zoom and orbit', async ({ page }) => {
+  const errors = await open(page, 'table');
+  await expect.poll(async () => (await state(page)).renderer, { timeout: 15000 }).toMatch(/-3d$/);
+  const { cueScreen: white, height } = await state(page);
+  await page.mouse.move(white.x + height * 0.1, white.y + height * 0.25);
+  const { angle } = await state(page);
+  expect(angle).toBeLessThan(-0.12);
+  expect(angle).toBeGreaterThan(-0.3);
+  await page.mouse.wheel(0, -180);
+  await expect.poll(async () => (await state(page)).cueScreen.y).toBeLessThan(white.y - 12);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(white.x - 40, white.y + height * 0.3);
+  await page.mouse.up({ button: 'right' });
+  expect(Math.abs((await state(page)).cueScreen.x - white.x)).toBeGreaterThan(30);
+  await page.keyboard.press('3');
+  await expect.poll(() => state(page)).toMatchObject({ cueScreen: white, angle, view: 'table', shots: 0 });
   expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });
 

@@ -42,7 +42,7 @@
         "title": "Cameras and guides",
         "titleZh": "机位与引导线",
         "keyboard": [
-          { "keys": ["2", "3", "C"], "action": "2 switches to overhead, 3 to the full 3D table and C to the smart 3D camera behind the cue.", "actionZh": "2 切到 2D 俯视，3 切到 3D 全桌，C 切到沿球杆取景的 3D 智能机位。" },
+          { "keys": ["2", "3", "C"], "action": "2 switches to overhead, 3 to the full 3D table from the black end and C to the smart 3D camera behind the cue.", "actionZh": "2 切到 2D 俯视，3 切到黑球端转播视角的 3D 全桌，C 切到沿球杆取景的 3D 智能机位。" },
           { "keys": ["Alt", "Drag"], "action": "Orbit or pan. Right-drag also works. Scroll to zoom.", "actionZh": "拖动调整视角，也可按住右键拖动。滚轮缩放。" },
           { "keys": ["R", "G"], "action": "Reset camera or cycle guide length.", "actionZh": "R 重置视角，G 切换引导线长度。" }
         ],
