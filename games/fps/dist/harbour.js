@@ -21,8 +21,8 @@ export const breakthrough={
  seconds:540,tickets:150,timeBonus:70,ticketBonus:50,
  zones:lanes.map(([site,south,north,routes],i)=>({...sites[site],site,id:String.fromCharCode(65+i),south,north,routes}))
 }
-// Only the quay has an elevated loading bay. The other service roads stay level.
-export const ramps=[{x:17.5,z:44}]
+// The loading platform under the dispatch canopy has two short access stairs.
+export const ramps=[{x:17.5,z:44,w:6.2,flat:7,run:5,h:2.4}]
 export const tracks=[-22,22]
 export const tracksZ=143
 export function sectorName(p){

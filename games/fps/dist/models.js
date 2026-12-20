@@ -1,11 +1,11 @@
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.10.5'
-import {fitModel,setLegs} from './mounts.js?v=2.10.5'
-import {support} from './attachments.js?v=2.10.5'
-import {inspectDuration} from './inspection.js?v=2.10.5'
-import {skin,poseSkin} from './blade-art.js?v=2.10.5'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.10.5'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.11.0'
+import {fitModel,setLegs} from './mounts.js?v=2.11.0'
+import {support} from './attachments.js?v=2.11.0'
+import {inspectDuration} from './inspection.js?v=2.11.0'
+import {skin,poseSkin} from './blade-art.js?v=2.11.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.11.0'
 import * as T from './vendor/three.module.js';
-import {collect} from './collection.js?v=2.10.5';
+import {collect} from './collection.js?v=2.11.0';
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
@@ -24,11 +24,13 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
   d.left=bones.sleeveL;d.right=bones.sleeveR
   d.offset=melee?0:[-.311,-.306,-.438,0,0,-.428,-.427,-.381,-.229,0][id]
   d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
+  d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
+  d.right.add(...d.gripDigits)
   d.left.add(...d.digits);d.thumb=bones.thumbL;if(d.thumb)d.left.add(d.thumb)
   d.sleeves=[sleeve(d.right,[55,-122,57],[231,-286,256]),
    sleeve(d.left,small?[-52,-136,37]:[-100,-87,48],small?[-255,-303,248]:[-378,-261,442])]
   d.left.position.z=d.offset;gun.add(hands)
-  d.ball=collect(m,'tideBall'+level);d.ball.visible=false
+  d.ball=collect(m,'tideBall'+level,true);d.ball.visible=false
   gun.add(d.ball)
  }
  fitModel(gun,m,mask)
@@ -268,26 +270,37 @@ function cameraPose(gun,obj,blend){
  obj.position.sub(gun.position).applyQuaternion(rev.copy(gun.quaternion).invert())
  obj.quaternion.premultiply(rev)
  if(blend<1){
-  obj.position.lerp(pt.set(0,0,gun.userData.offset),1-blend)
+  obj.position.lerp(pt.set(0,0,obj===gun.userData.left?gun.userData.offset:0),1-blend)
   obj.quaternion.slerp(rot.identity(),1-blend)
  }
 }
 function enactCast(gun,r,t){
- const d=gun.userData,k=ramp(t,.004,.217)*(1-ramp(t,.666,cast.duration)),grip=d.left
- gun.position.x+=k*.135;gun.position.y-=k*.286;gun.position.z+=k*.045
- gun.rotation.x-=.54*k;gun.rotation.y-=k*.12;gun.rotation.z-=k*.593
+ const d=gun.userData,k=ramp(t,.004,.217)*(1-ramp(t,.666,cast.duration)),grip=d.right
+ gun.position.x-=k*.28;gun.position.y-=k*.56;gun.position.z+=k*.045
+ gun.rotation.x-=.54*k;gun.rotation.y-=k*.12;gun.rotation.z+=k*.49
  const [x,y,z,pitch,yaw,roll]=castPose(t)
  const weight=ramp(t,.012,.159)*(1-ramp(t,.789,cast.duration))
  const fly=ramp(t,.437,.573),open=ramp(t,.455,.563)*(1-ramp(t,.728,.961))
- grip.rotation.set(.23+pitch*.64,yaw-.13,.14+roll-.32*fly,'YXZ')
- grip.position.set(x-.006,y+(d.small?.092:.017)-fly*.013,z+(d.small?.031:.015))
+ grip.rotation.set(pitch*.7,yaw+.08,roll+.32*fly,'YXZ')
+ grip.position.set(x+.004,y+.069-fly*.036,z+.016)
  cameraPose(gun,grip,weight)
- fingers(d,open)
+ for(const [j,o] of d.gripDigits.entries())
+  pivot(o,.047,-.064-j*.023,-.021,0,-open*(1.23-.08*j),-.065*j*open)
+ // The support hand pinches the ring and peels off to the left.
+ const pull=ramp(t,.235,cast.pin),withdraw=ramp(t+(r.cook||0),cast.pin,.47)
+ const reach=ramp(t,.1,.218)*(1-withdraw)
+ d.left.position.set(.021-.198*pull,.025+(d.small?.06:0)+.035*pull,-.337)
+ d.left.rotation.set(.14,-.15,.18+.44*pull,'YXZ')
+ cameraPose(gun,d.left,reach)
+ fingers(d,reach*.37)
  const ball=d.ball
  ball.visible=t>.114&&t<cast.release-1e-7
  if(ball.visible){
   ball.position.set(x,y,z);ball.rotation.set(pitch,yaw,roll,'YXZ')
   cameraPose(gun,ball,1)
+  const ring=ball.userData.parts.ring
+  ring.visible=t<=cast.pin+1e-7&&withdraw<.16
+  ring.position.set(-.21*pull,.058*pull-.52*withdraw,-.046*pull)
  }
  return k
 }
@@ -315,7 +328,7 @@ export function animateProp(gun,r,body){
  }
  // Seat the hands against each imported fore-end and wrist. Keep the
  // support hand in place during a top load while the other hand lifts.
- if(d.id===0||d.id===5){
+ if(!r.throwTime&&(d.id===0||d.id===5)){
   const hold=1-(d.id===5&&!r.throwTime?0:weight)
   if(!d.grip)d.left.position.y+=(d.id===5?.052:.024)*hold
   if(d.id===5){
@@ -364,7 +377,9 @@ function inspectionPose(gun,r,aspect){
 }
 export function poseHands(gun,r,carrier,aspect=1.7,dead=0,impulse=0){
  const ix=r.visualKit,t=r.time,d=gun.userData,small=aspect<1?.68:1
+ if(!r.throwTime)for(const o of d.gripDigits){o.position.set(0,0,0);o.rotation.set(0,0,0)}
  if(d.melee){
+  d.right.position.set(0,0,0);d.right.rotation.set(0,0,0)
   poseSkin(gun,r,carrier,aspect,dead)
   if(r.throwTime)enactCast(gun,r,cast.duration-r.throwTime)
   else fingers(d,0)

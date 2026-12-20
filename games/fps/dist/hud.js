@@ -1,20 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.10.5'
-import {armorHP} from './armor.js?v=2.10.5'
-import {support,sightName} from './attachments.js?v=2.10.5'
-import {badges} from './ui.js?v=2.10.5'
+import {roofs,roofAt} from './roofs.js?v=2.11.0'
+import {armorHP} from './armor.js?v=2.11.0'
+import {cast,fuseLeft} from './handling.js?v=2.11.0'
+import {support,sightName} from './attachments.js?v=2.11.0'
+import {badges} from './ui.js?v=2.11.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.10.5'
-import {spans,spanAt,overhang} from './elevation.js?v=2.10.5'
-import {coast,sectorName,tracks} from './harbour.js?v=2.10.5'
-import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.10.5'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.10.5'
-import {roomAt,deckAt} from './layout.js?v=2.10.5'
-import {clamp,zones,dist,clear} from './world.js?v=2.10.5';
+import {formats,stations,sideName} from './matches.js?v=2.11.0'
+import {spans,spanAt,overhang} from './elevation.js?v=2.11.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.11.0'
+import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.11.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.11.0'
+import {roomAt,deckAt} from './layout.js?v=2.11.0'
+import {clamp,zones,dist,clear} from './world.js?v=2.11.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -377,10 +378,13 @@ export class Interface{
   this.canvas=canvas;this.c=canvas.getContext('2d');this.touch=touch;this.reset()
  }
  reset(){
+  this.selector=null
   this.killfeed=[];this.msg=[];this.damage=new DamageIndicator();this.confirmation=new Confirmation();this.prompt=0;this.text='';this.map=false;this.scores=false
  }
  event(k,e,r){
   const t=r.time;
+  if(k==='fireMode')this.selector={at:t,single:e.single}
+  if(k==='death'||k==='respawn'||k==='switch'||k==='set')this.selector=null
   if(k==='death'||k==='respawn'){this.confirmation.reset();this.damage.reset()}
   if(k==='kill'){
    if(e.a===r.p&&e.v!==r.p&&r.p.hp>0)this.confirmation.register(t,e)
@@ -474,6 +478,30 @@ export class Interface{
    woundEdges(c,w,h,r)
   }
   if(alive)this.confirmation.draw(c,x,y,t)
+  if(alive&&!operating){
+   const left=fuseLeft(r),age=this.selector?t-this.selector.at:Infinity
+   const pos=y+Math.min(148,h*.21)
+   if(left>0){
+    const color=left<.7?red:gold
+    c.save();c.translate(x,pos)
+    fill(c,-52,-19,104,38,'#06131cce')
+    circle(c,-30,0,11,'#cddde23d',2.5)
+    c.beginPath();c.arc(-30,0,11,-PI/2,PI*(2*left/(cast.fuse+cast.release-cast.pin)-.5))
+    c.strokeStyle=color;c.lineWidth=2.5;c.stroke()
+    hud(left.toFixed(1),4,0,23,color,'center','Barlow')
+    hud('秒',31,0,13);c.restore()
+   }else if(age<1.25&&r.canSelectFire&&!r.throwTime){
+    c.save()
+    c.globalAlpha=clamp((1.25-age)/.28)
+    c.translate(x,pos+5*(1-clamp(age/.12)))
+    fill(c,-47,-16,94,32,'#05131cc4')
+    c.save();c.transform(1,0,-.22,1,0,0)
+    for(let j=-1;j<=1;j++)fill(c,-22+6*j,-6,3,12,j&&this.selector.single?'#ffffff36':gold)
+    c.restore()
+    hud(this.selector.single?'单发':'连发',13,0,15)
+    c.restore()
+   }
+  }
   // Sector status and local bearings
   const attackColor=r.team?red:blue,defColor=r.team?blue:red;
   const width=Math.min(454,w*(this.touch?.56:.72))
@@ -530,7 +558,7 @@ export class Interface{
    hud((ad>0?'正在占领':ad<0?'正在防守':'双方争夺')+'   '+Math.round(r.progress*100)+'%',x,107,16,ad>0?attackColor:ad<0?defColor:white)
   }
   }
-  if(w>800&&!this.touch&&!operating){
+  if(alive&&w>800&&!this.touch&&!operating){
    let deg=(p.yaw*180/PI%360+360)%360;
    for(let i=Math.floor(deg/5)-9;i<deg/5+10;i++){
     let a=(i*5+360)%360,px=x+(i*5-deg)*3.65;
@@ -636,7 +664,7 @@ export class Interface{
   });
   this.msg=this.msg.filter(m=>m.t>t);if(alive)this.msg.forEach((m,j)=>{c.globalAlpha=clamp((m.t-t)*1.7);hud(m.txt,x,h-98-24*j,16,white);c.globalAlpha=1});
 
-  if(!cfg.fps&&!r.replaying&&!this.touch&&t<4.5&&r.ads<.2&&w>910){
+  if(alive&&!cfg.fps&&!r.replaying&&!this.touch&&t<4.5&&r.ads<.2&&w>910){
    c.globalAlpha=clamp(4.5-t);fill(c,26,54,219,93,'#04141cbb');fill(c,26,54,3,93,gold)
    hud('WASD  移动     Shift  冲刺',39,75,14,white,'left')
    hud('C  蹲 / 滑铲     Ctrl  卧倒',39,100,14,white,'left')

@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.10.5'
-import {tricks} from './tricks.js?v=2.10.5'
-import {knifeTime} from './loadout.js?v=2.10.5'
-import {footstepAudibility} from './footsteps.js?v=2.10.5'
-import {loadBank} from './preparation.js?v=2.10.5'
-import {overhang} from './elevation.js?v=2.10.5'
-import {Score,scoreScene} from './score.js?v=2.10.5'
-import {roomAt,deckAt,halls} from './layout.js?v=2.10.5'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.10.5'
-import {loadPlan} from './handling.js?v=2.10.5'
-import {cues} from './cues.js?v=2.10.5'
-import {fieldCues} from './field-cues.js?v=2.10.5'
+import {inspectDuration} from './inspection.js?v=2.11.0'
+import {tricks} from './tricks.js?v=2.11.0'
+import {knifeTime} from './loadout.js?v=2.11.0'
+import {footstepAudibility} from './footsteps.js?v=2.11.0'
+import {loadBank} from './preparation.js?v=2.11.0'
+import {overhang} from './elevation.js?v=2.11.0'
+import {Score,scoreScene} from './score.js?v=2.11.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.11.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.11.0'
+import {loadPlan} from './handling.js?v=2.11.0'
+import {cues} from './cues.js?v=2.11.0'
+import {fieldCues} from './field-cues.js?v=2.11.0'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -331,8 +331,9 @@ export class AudioEngine{
    }
    layer('Grip',.187,strokes.at(-1)[1]*knifeTime.inspect+.013,.14,.86)
   }else{
-   layer('Grip',.265,0,.17);layer('Pass',.29,.044,.09)
-   if(hinge)layer('Catch',.245,.182,.11)
+   layer('Grip',.215,.036,.17);layer('Pass',.26,.235,.09)
+   if(hinge)layer('Hinge',.21,.32,.13)
+   layer(hinge?'Catch':'Grip',.23,knifeTime.drawCatch,.11)
   }
  }
  outcome(r){
@@ -545,9 +546,9 @@ export class AudioEngine{
    const pitch=rand(.961,1.032)
    const layer=(key,v,after=0,rate=1,pan=-.19,cut=5800)=>this.voice(key,v,t+after,pan,rate*pitch,'props',cut)
    switch(which){
-    case 'reach':layer('cloth',.216,0,1.025,-.25,4280);break
+    case 'reach':layer('cloth',.216,0,1.025,.25,4280);break
     case 'hold':layer('brush',.139,0,1.19,-.18,3690);layer('clasp',.228,.032,1.28,-.13,6690);layer('metal',.067,.066,1.71,-.1,5050);break
-    case 'motion':layer('sleeve',.226,0,1.02,-.18,3950);break
+    case 'motion':layer('sleeve',.226,0,1.02,.18,3950);break
     case 'toss':layer('clasp',.117,.005,1.04,.09,3640);layer('brush',.109,.023,1.18,.17,2320);break
     case 'back':layer('cloth',.119,0,1.12,-.1,2850);break
    }

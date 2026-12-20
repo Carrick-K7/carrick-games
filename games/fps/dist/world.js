@@ -1,27 +1,29 @@
-import {coast,breakthrough} from './harbour.js?v=2.10.5'
+import {coast,breakthrough} from './harbour.js?v=2.11.0'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.10.5'
-import {buildDistrict,deckAt} from './layout.js?v=2.10.5'
-import {roofs,roofAt} from './roofs.js?v=2.10.5'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.11.0'
+import {buildDistrict,deckAt} from './layout.js?v=2.11.0'
+import {roofs,roofAt} from './roofs.js?v=2.11.0'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
 // These are game-balance values and art keys. Indices 0–5 also read older saved loadouts.
+// Equipped weight is a game stat. The AK is the walking-speed reference.
+export const mobility=gun=>1+(.04*(4-gun.weight))
 export const kits=[
- {name:'AK47',type:'突击步枪',mag:30,interval:.092,damage:31,kick:.025,spread:.019,zoom:1.55,reload:1.85,stats:[65,80,78]},
- {name:'PPSH-41',type:'冲锋枪',mag:35,interval:.065,damage:23,kick:.0155,spread:.028,zoom:1.33,reload:1.68,stats:[48,98,63]},
- {name:'AWP',scope:true,bolt:true,type:'栓动狙击枪',mag:10,interval:1.15,damage:114,kick:.074,spread:.095,zoom:5.1,reload:2.32,stats:[98,18,99]},
- {name:'毛瑟',type:'手枪',single:true,mag:10,interval:.175,damage:38,kick:.039,spread:.029,zoom:1.35,reload:1.94,stats:[47,52,63]},
+ {name:'AK47',weight:4,type:'突击步枪',mag:30,interval:.092,damage:31,kick:.025,spread:.019,zoom:1.55,reload:1.85,stats:[65,80,78]},
+ {name:'PPSH-41',weight:3,type:'冲锋枪',mag:35,interval:.065,damage:23,kick:.0155,spread:.028,zoom:1.33,reload:1.68,stats:[48,98,63]},
+ {name:'AWP',weight:6.6,scope:true,bolt:true,type:'栓动狙击枪',mag:10,interval:1.15,damage:114,kick:.074,spread:.095,zoom:5.1,reload:2.32,stats:[98,18,99]},
+ {name:'毛瑟',weight:1.2,type:'手枪',single:true,mag:10,interval:.175,damage:38,kick:.039,spread:.029,zoom:1.35,reload:1.94,stats:[47,52,63]},
  {name:'装甲车',type:'载具',mag:18,interval:.2,damage:56,kick:.018,spread:.014,zoom:1.6,reload:2.9},
- {name:'莫辛纳甘',type:'栓动狙击枪',scope:true,bolt:true,mag:5,interval:1.33,damage:138,kick:.088,spread:.129,zoom:4.2,reload:2.48,stats:[100,11,100]},
- {name:'M1 加兰德',type:'半自动步枪',single:true,mag:8,interval:.23,damage:58,kick:.054,spread:.028,zoom:1.84,reload:1.93,stats:[82,42,89]},
- {name:'MG42',type:'机枪',mag:50,interval:.074,damage:26,kick:.032,spread:.043,zoom:1.39,reload:3.05,stats:[61,91,55]},
- {name:'MP40',type:'冲锋枪',mag:32,interval:.104,damage:29,kick:.018,spread:.022,zoom:1.46,reload:1.53,stats:[56,73,74]},
- {name:'沙漠之鹰',type:'手枪',single:true,mag:7,interval:.31,damage:64,kick:.078,spread:.037,zoom:1.42,reload:1.52,stats:[84,32,69]},
- {name:'蝴蝶刀',type:'近战',melee:true,zoom:1},
- {name:'爪子刀',type:'近战',melee:true,zoom:1}
+ {name:'莫辛纳甘',weight:5.3,type:'栓动狙击枪',scope:true,bolt:true,mag:5,interval:1.33,damage:138,kick:.088,spread:.129,zoom:4.2,reload:2.48,stats:[100,11,100]},
+ {name:'M1 加兰德',weight:4.6,type:'半自动步枪',single:true,mag:8,interval:.23,damage:58,kick:.054,spread:.028,zoom:1.84,reload:1.93,stats:[82,42,89]},
+ {name:'MG42',weight:8.5,type:'机枪',mag:50,interval:.074,damage:26,kick:.032,spread:.043,zoom:1.39,reload:3.05,stats:[61,91,55]},
+ {name:'MP40',weight:2.8,type:'冲锋枪',mag:32,interval:.104,damage:29,kick:.018,spread:.022,zoom:1.46,reload:1.53,stats:[56,73,74]},
+ {name:'沙漠之鹰',weight:2,type:'手枪',single:true,mag:7,interval:.31,damage:64,kick:.078,spread:.037,zoom:1.42,reload:1.52,stats:[84,32,69]},
+ {name:'蝴蝶刀',weight:0.5,type:'近战',melee:true,zoom:1},
+ {name:'爪子刀',weight:0.5,type:'近战',melee:true,zoom:1}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.10.5'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.11.0'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 
@@ -166,6 +168,15 @@ export class Navigation{
   nodes.forEach(([i,y],j)=>{this.height[size+j]=y;this.flat[j]=i})
   this.rebuild()
  }
+ // One navigation cell spans several treads. Check the half-step on
+ // steep flights so a vertical side of the same height stays blocked.
+ walkableRise(i,j){
+  const hi=this.height[i],hj=this.height[j],rise=Math.abs(hi-hj)
+  if(rise<.34)return true
+  if(rise>.51)return false
+  const mid=deckAt((i%this.w+j%this.w)/2-XMAX,((i/this.w|0)+(j/this.w|0))/2-ZMAX)
+  return Math.max(Math.abs(mid-hi),Math.abs(mid-hj))<=.33
+ }
  rebuild(b){
   const g=this.grid
   if(!b){
@@ -213,11 +224,11 @@ export class Navigation{
  flow(goal,radius=65535){
   const dest=this.idx(goal.x,goal.z,goal.y);
   const cached=this.maps.get(dest);if(cached&&cached.radius>=radius)return cached;
-  const a=new Uint16Array(this.grid.length),q=this.queue,w=this.w,g=this.grid,h=this.height;
+  const a=new Uint16Array(this.grid.length),q=this.queue,w=this.w,g=this.grid;
   a.fill(65535);a[dest]=0;q[0]=dest;let head=0,tail=1;
   while(head<tail){
    const i=q[head++];
-   const level=a[i]+1,base=h[i]
+   const level=a[i]+1
    if(level>radius)break
    const links=this.links[i]
    if(links)for(let j=0;j<links.length;j++){
@@ -227,7 +238,7 @@ export class Navigation{
    if(i>=this.floorSize)continue
    for(let j=0;j<4;j++){
     const v=i+(j===0?-1:j===1?1:j===2?-w:w)
-    if(g[v]&&a[v]===65535&&Math.abs(h[v]-base)<.34){a[v]=level;q[tail++]=v}
+    if(g[v]&&a[v]===65535&&this.walkableRise(i,v)){a[v]=level;q[tail++]=v}
    }
   }
   if(this.maps.size>64)this.maps.delete(this.maps.keys().next().value);
@@ -253,7 +264,7 @@ export class Navigation{
   if(links)for(const i of links)if(grid[i]<val){val=grid[i];best=i}
   if(idx<this.floorSize)for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
    let i=idx+dx+this.w*dz,v=grid[i];
-   if(!this.grid[i]||Math.abs(this.height[i]-this.height[idx])>.34||v>val||v>=grid[idx])continue;
+   if(!this.grid[i]||v>val||v>=grid[idx]||!this.walkableRise(idx,i))continue;
    if(dx&&dz&&(!this.grid[idx+dx]||!this.grid[idx+this.w*dz]))continue;
    let diff=(x+dx-XMAX-dest.x)**2+(z+dz-ZMAX-dest.z)**2;
    if(v<val||diff<bias){val=v;best=i;bias=diff}

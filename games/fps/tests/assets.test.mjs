@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {unpack,characterPose} from '../dist/collection.js?v=2.10.5'
+import {unpack,characterPose} from '../dist/collection.js?v=2.11.0'
 
 const db={}
 for(const file of ['recon','atlas','flight','arms','kit',...[0,1,2,3,5,6,7,8,9].map(i=>'portrait'+i)]){
@@ -53,10 +53,10 @@ for(let i=0;i<=100;i++){
 console.log('Validated',Object.keys(db).length,'mesh sets and 101 running poses.')
 
 import * as T from '../dist/vendor/three.module.js'
-import {blades,knifeTime} from '../dist/loadout.js?v=2.10.5'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.10.5'
-import {kits} from '../dist/world.js?v=2.10.5'
-import {cast} from '../dist/handling.js?v=2.10.5'
+import {blades,knifeTime} from '../dist/loadout.js?v=2.11.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.11.0'
+import {kits} from '../dist/world.js?v=2.11.0'
+import {cast} from '../dist/handling.js?v=2.11.0'
 const palette={assets:db}
 for(const key of ['edge','blued',...Object.values(db).flat().map(r=>r.material)]){
  if(!palette[key]){palette[key]=new T.MeshStandardMaterial();palette[key].name=key}
@@ -73,6 +73,18 @@ for(const id of blades){
  })
  assert(tris>1000&&submitted<10)
  const actor=new Carriage()
+ const sample=(time,extra={})=>poseHands(held,{activeKit:id,visualKit:id,visualGun:kits[id],p:{hp:100},time,changedAt:0,ads:0,swap:0,sprint:0,...extra},actor)
+ const joint=id===10?held.userData.free:held.userData.profile
+ sample(.35)
+ assert.ok(Math.abs(joint.rotation.z)>1)
+ sample(knifeTime.drawEnd+.01)
+ assert.ok(Math.abs(joint.rotation.z)<.001)
+ sample(cast.pin,{throwTime:cast.duration-cast.pin})
+ const {right,ball}=held.userData
+ const grip=new T.Vector3(.012,-.085,0).applyMatrix4(right.matrixWorld)
+ const center=ball.getWorldPosition(new T.Vector3())
+ assert.ok(center.x>0&&grip.distanceTo(center)<.067)
+ assert.ok(ball.userData.parts.ring.position.x<-.12)
  for(const ratio of [.67,1.78])for(let i=0;i<=60;i++){
   const t=i/60
   for(const pose of [{inspectTime:t*knifeTime.inspect},{swing:t*knifeTime.duration,swingSide:1},{swing:t*knifeTime.duration,swingSide:-1},{throwTime:t*cast.duration}]){

@@ -1,11 +1,11 @@
-import {fallState} from './fallen.js?v=2.10.5'
-import {deckAt} from './layout.js?v=2.10.5'
-import {bind,characterPose,hanging} from './motion.js?v=2.10.5'
-import {mannequin} from './skin.js?v=2.10.5'
+import {fallState} from './fallen.js?v=2.11.0'
+import {deckAt} from './layout.js?v=2.11.0'
+import {bind,characterPose,hanging} from './motion.js?v=2.11.0'
+import {mannequin} from './skin.js?v=2.11.0'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.10.5';
-import {clamp,trace} from './world.js?v=2.10.5';
+import {texImage,texture} from './geo.js?v=2.11.0';
+import {clamp,trace} from './world.js?v=2.11.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -168,6 +168,7 @@ export function collect(m,key,rig=false){
  const root=new T.Group();root.name=key;
  const parts={};
  for(const {part,material,g} of m.assets[key]){
+  if(!rig&&part==='ring'&&key.startsWith('tideBall'))continue
   const mesh=new T.Mesh(g,m[material]);
   if(rig&&!parts[part]){const grp=parts[part]=new T.Group();grp.name=part;root.add(grp)}
   const parent=rig?parts[part]:root;parent.add(mesh);mesh.name=part
@@ -200,26 +201,25 @@ function uniforms(m){
  const assets={...m.assets}
  for(const key of ['patrol','recon0','recon1','recon2']){
   const distant=key==='patrol',near=!distant&&key!=='recon0'
-  const helmet=tape('head',new T.Vector3(0,1.74,-.006),distant?.111:.115,near?.031:.04,new T.Vector3(0,1,.08),near,1.16)
   const sleeves=[-1,1].map(s=>{
    const a=bind['upper'+s],b=bind['elbow'+s]
    const center=a.clone().lerp(b,.46)
    if(distant){center.x=.228*s;center.y=1.36}
-   return tape(near?'upper'+s:'arms',center,.093,near?.072:.084,a.clone().sub(b),near)
+   return tape(near?'upper'+s:'arms',center,.088,near?.048:.067,a.clone().sub(b),near)
   })
-  assets[key]=[...assets[key],helmet,...sleeves]
+  assets[key]=[...assets[key],...sleeves]
  }
  return {...m,assets}
 }
 const palette=(m,side)=>{
  const dict={...m}
  const colors=side
-  ?{uniform:0xad746e,cloth:0xc06e63,rubber:0xc38e81,weave:0xb3a79f,unit:0xfc582d}
-  :{uniform:0x5c86af,cloth:0x598dbc,rubber:0x799dca,weave:0x899dbb,unit:0x37bcd9}
+  ?{uniform:0xd1b797,cloth:0xc8ae90,rubber:0xc0b59f,weave:0xb4ab99,unit:0xe45531}
+  :{uniform:0x8fa7c2,cloth:0x91afc6,rubber:0xa8b2af,weave:0x9ba89f,unit:0x45c1df}
  for(const [key,tint] of Object.entries(colors)){
   const mat=dict[key]=m[key].clone()
   mat.color.set(tint)
-  if(key==='unit'){mat.emissive.set(tint);mat.emissiveIntensity=.1;mat.roughness=.76}
+  if(key==='unit'){mat.emissiveIntensity=0;mat.roughness=.88;mat.metalness=0}
  }
  return dict
 }

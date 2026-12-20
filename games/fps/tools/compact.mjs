@@ -59,6 +59,7 @@ function geometry(file,archives,accept){
 geometry('field-kit',['kit'],()=>true)
 geometry('field-units',['recon','atlas','flight'],name=>!name.endsWith('2'))
 geometry('field-gear',['arms','addons'],name=>name.endsWith('1'))
+if(process.argv.includes('--models'))process.exit(0)
 
 const ffmpeg=(args,input)=>execFileSync('ffmpeg',['-loglevel','error','-nostdin','-threads','1',...args],{maxBuffer:32<<20,input})
 save('lobby.webp',ffmpeg(['-i',art+'carrick-fps.webp','-vf','scale=896:-2:flags=lanczos','-frames:v','1','-c:v','libwebp','-quality','67','-f','image2pipe','pipe:1']))

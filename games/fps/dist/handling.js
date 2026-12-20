@@ -1,8 +1,8 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.10.5'
-import {deckAt} from './layout.js?v=2.10.5'
-import {coast} from './harbour.js?v=2.10.5'
-export const cast={duration:1.05,release:.5}
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.11.0'
+import {deckAt} from './layout.js?v=2.11.0'
+import {coast} from './harbour.js?v=2.11.0'
+export const cast={duration:1.05,pin:.30,release:.5,fuse:1.95}
 export const seatAt=.707
 export const cuesForLoad=[[.18,'catch'],[.274,'free'],[.466,'pouch'],[.572,'cloth'],[seatAt,'seat'],[.846,'recover']]
 // A plan is frozen at reload start. Animation, foley and the ammo counters
@@ -69,17 +69,18 @@ export function path(keys,t){
  return r
 }
 const arc=[
- [0,-.18,-.49,-.46,.16,.06,-.57],
- [.154,-.2,-.32,-.44,.18,-.16,-.5],
- [.265,-.14,-.091,-.47,.43,-.1,-.32],
- [.35,-.187,-.057,-.398,.27,-.16,-.41],
- [.405,-.218,-.055,-.355,.06,-.22,-.47],
- [.466,-.128,.036,-.52,-.2,-.08,-.21],
- [cast.release,-.057,.065,-.675,-.51,.09,-.11],
- [.561,.035,.024,-.801,-.9,.32,.001],
- [.689,.003,-.18,-.68,-1.21,.45,-.15],
- [.813,-.183,-.339,-.5,-.66,.33,-.29],
- [cast.duration,-.199,-.475,-.49,-.3,.23,-.34]
+ [0,.18,-.49,-.46,.16,-.06,.57],
+ [.154,.18,-.29,-.44,.18,.16,.5],
+ [.235,.065,-.113,-.38,.17,.33,.12],
+ [cast.pin,.105,-.091,-.342,.25,.27,-.09],
+ [.35,.173,-.057,-.36,.27,.16,.41],
+ [.405,.221,-.054,-.355,.06,.22,.47],
+ [.466,.138,.036,-.52,-.2,.08,.21],
+ [cast.release,.075,.065,-.675,-.51,-.09,.11],
+ [.561,-.035,.024,-.801,-.9,-.32,-.001],
+ [.689,-.003,-.18,-.68,-1.21,-.45,.15],
+ [.813,.183,-.339,-.5,-.66,-.33,.29],
+ [cast.duration,.199,-.475,-.49,-.3,-.23,.34]
 ]
 export const castPose=t=>path(arc,t)
 const radius=.051
@@ -92,7 +93,7 @@ export function release(r){
  const rate=Math.max(0,trace(r.boxes,r.eyeX,r.eye,r.eyeZ,dx,up,dz,1)-.015)
  const k=rate<.984?Math.max(0,rate-.1):1,a=p.pitch+.194
  const x=r.eyeX+dx*k,y=r.eye+up*k,worldZ=r.eyeZ+dz*k
- return {owner:p,t:1.95,age:0,x,y,z:worldZ,clean:k===1,startX:x,startY:y,startZ:worldZ,
+ return {owner:p,t:cast.fuse-(r.cook||0),age:0,x,y,z:worldZ,clean:k===1,startX:x,startY:y,startZ:worldZ,
   vx:s*Math.cos(a)*22,vy:Math.sin(a)*22+2,vz:-c*Math.cos(a)*22,
   pitch:rx+p.pitch,yaw:ry-p.yaw,roll:rz+roll,spin:12.5,impact:-1,radius}
 }
@@ -144,14 +145,28 @@ export function advanceProp(r,g,dt){
   r.event('bounce',{x:g.x,y:g.y,z:g.z,material,power:clamp(strongest/12)})
  }
 }
-export function advanceHands(r,dt){
+// The fuse runs on simulation time during both the hold and the forward swing.
+// A quick tap retains the original travel time after leaving the hand.
+export function fuseLeft(r){
+ return r.cook>0?Math.max(0,cast.fuse+cast.release-(cast.duration-r.throwTime)-r.cook):0
+}
+export function dropArmed(r){
+ if(!r.cook)return
+ const g=release(r)
+ Object.assign(g,{born:r.time,t:fuseLeft(r),x:r.eyeX,y:r.eye-.15,z:r.eyeZ,vx:0,vy:0,vz:0,clean:false})
+ r.grenades.push(g);r.frags--;r.throwTime=r.cook=0
+}
+export function advanceHands(r,dt,holding=false){
  if(r.throwTime>0){
   const t=cast.duration-r.throwTime
-  r.throwTime=Math.max(0,r.throwTime-dt)
-  while(r.throwCue<cuesForCast.length&&cuesForCast[r.throwCue][0]<=t+dt+1e-7){
+  const elapsed=holding&&t<=cast.pin+1e-7?Math.min(dt,Math.max(0,cast.pin-t)):dt
+  if(dt-elapsed>1e-7)r.cook+=dt-elapsed
+  r.throwTime=Math.max(0,r.throwTime-elapsed)
+  if(r.cook&&fuseLeft(r)<=1e-7){dropArmed(r);return}
+  while(r.throwCue<cuesForCast.length&&cuesForCast[r.throwCue][0]<=t+elapsed+1e-7){
    const cue=cuesForCast[r.throwCue++][1]
    if(cue==='release'){
-    const g=release(r);g.born=r.time;r.grenades.push(g);r.frags--
+    const g=release(r);g.born=r.time;r.grenades.push(g);r.frags--;r.cook=0
     r.event('toss',{x:g.x,y:g.y,z:g.z})
    }else r.event('hand',{cue})
   }

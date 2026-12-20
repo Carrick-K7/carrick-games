@@ -1,10 +1,10 @@
-import {tricks} from './tricks.js?v=2.10.5'
+import {tricks} from './tricks.js?v=2.11.0'
 // Stylized props in art space. Both animations share one interaction clock.
 // Keep the two handle strips independent. Bake the accent layers together
 // so the small decals don't become individual WebGL submissions.
 import * as T from './vendor/three.module.js'
-import {knifeTime} from './loadout.js?v=2.10.5'
-import {path} from './handling.js?v=2.10.5'
+import {knifeTime} from './loadout.js?v=2.11.0'
+import {path} from './handling.js?v=2.11.0'
 const tau=2*Math.PI
 const cache=new Map()
 const circle=(x,y,r,n=32)=>Array.from({length:n},(_,i)=>[x+r*Math.cos(tau*i/n),y+r*Math.sin(tau*i/n)])
@@ -239,6 +239,29 @@ const sweep=[
  [0,0,0,0,0,0,0],[.095,.059,.033,.026,-.08,.19,-.44],
  [.195,-.145,.073,-.09,-.18,.04,.45],[.263,-.263,.018,-.05,-.2,-.09,.67],
  [.369,-.118,-.046,-.016,-.18,.06,.53],[.53,0,0,0,0,0,0]]
+// The first half of the swap lowers the old weapon. The wrist then leads
+// a single opening gesture. It has no lockout or effect on inspection order.
+function drawKnife(obj,t,narrow,aspect){
+ const d=obj.userData,claw=d.id===11
+ const lift=smooth(t,.16,.32),snap=smooth(t,.22,knifeTime.drawCatch)
+ const settle=1-smooth(t,.40,knifeTime.drawEnd),reach=lift*settle
+ const turn=Math.sin(Math.PI*snap)
+ obj.position.x+=narrow*(.078*(1-lift)-.071*reach)
+ obj.position.y+=reach*(claw?.148:.086)-.018*turn
+ obj.position.z-=reach*((claw?.32:.16)+.22*Math.max(0,1/aspect-1))
+ obj.rotation.x+=.26*reach
+ obj.rotation.y-=.35*reach
+ obj.rotation.z+=reach*(claw?-.66:.44)-turn*.37
+ if(claw){
+  // The ring, not the centre of the blade, is the pivot.
+  revolve(d.profile,-.207,.006,0,-tau*snap,.38*turn)
+  d.profile.position.x+=.101+.104*reach
+ }else{
+  const open=smooth(t,.17,.37),catchUp=smooth(t,.25,knifeTime.drawCatch)
+  revolve(d.edge,-.01,-.012,0,-2.8*(1-open)+.29*turn,-.12*turn)
+  revolve(d.free,-.01,.012,0,-3.08*(1-catchUp),-.21*Math.sin(Math.PI*catchUp))
+ }
+}
 export function poseSkin(obj,r,carrier,aspect,dead){
  const d=obj.userData,run=(r.sprint||0)*(r.inspectTime?.19:1),swap=Math.sin((r.swap||0)/.32*Math.PI)**2
  const narrow=aspect<1?.64:1,rest=Math.sin(1.72*r.time)
@@ -266,6 +289,9 @@ export function poseSkin(obj,r,carrier,aspect,dead){
  obj.position.y+=w*(claw?.063:-.013)
  obj.position.x+=w*(claw?.034:.047)
  obj.rotation.y-=w*(claw?.37:.24)
+ const age=r.time-r.changedAt
+ if(age>=0&&age<knifeTime.drawEnd&&r.activeKit===d.id&&!r.swing&&!r.inspectTime&&!r.throwTime&&!r.pauseLeft)
+  drawKnife(obj,age,narrow,aspect)
  carrier.transform(obj,r)
  obj.position.y-=1.8*dead
  d.left.visible=!!r.throwTime

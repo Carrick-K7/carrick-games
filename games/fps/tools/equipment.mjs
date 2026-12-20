@@ -48,9 +48,11 @@ export function hands(stance,l=2){
  sleeve([55,-122,57],[231,-286,256])
  hide(1.47);pod(40,-100,7,32,65,56)
  for(let i=0;i<4;i++){
+  g.joint('grip'+i)
   const h=-64-i*23;
   hide(1.54);g.tube([[47,h,-21],[29,h-3,-46+i*4],[3,h-2,-52+i*5],[-24,h,-36+i*5],[-32,h+1,-16+i*6]],[15,15,13,12,8],hi?12:7)
  }
+ g.joint('sleeveR')
  hide(1.7);g.tube([[26,-81,38],[0,-55,14],[-29,-58,1],[-36,-51,-33]],[26,19,15,9],hi?14:7)
  g.joint('sleeveL')
  if(small){
@@ -111,15 +113,33 @@ export function tossedProp(l){
  band(16,40.84,3.35,0xc39842)
  band(-31,38.46,1.2,0x77745a)
  band(43,19,4.6,0x43473d);band(49,15,2,0x787758)
- if(hi){
-  for(let j=0;j<13;j++){
-   const a=j/13*TAU
-   g.use('painted',j%4?0x4f553d:0x5d6042)
-   g.tube([[-35,36.7],[-23,40.5],[-10,42.1],[7,42],[13,41]].map(([y,r])=>[r*cos(a),y,r*sin(a)]),1.3,5)
-  }
-  for(const s of [-1,1])for(let j=-1;j<=1;j++){
-   g.use('painted',0xdcc688);g.box(j*6,-16,41*s,3.35,10,2,1,[0,0,-.48])
+ // An enamel cap, folded tab and a separate animated pull ring.
+ g.use('painted',0x565945)
+ g.box(0,55,0,32,14,24,3)
+ g.use('painted',0x90917b)
+ g.box(8,64,0,48,5,16,1)
+ g.tube([[29,64,0],[39,49,0],[47,28,0],[46,-12,0]],3.8,hi?10:6)
+ g.use('painted',0x323b33)
+ g.pin([3,56,-14],[3,56,14],5,hi?16:8)
+ g.use('painted',0xc59b53)
+ g.pin([3,56,-15],[3,56,15],2.4,hi?12:7)
+ for(let row=0;row<3;row++){
+  const y=-26+row*18,r=[39.7,42.5,42][row],count=hi?16:10
+  for(let j=0;j<count;j++){
+   const a=TAU*j/count
+   g.use('painted',(j+row)%3?0x535d42:0x62694d)
+   g.box(r*sin(a),y,r*cos(a),r*TAU/count-2,15,4,hi?1.25:0,[0,a,0])
   }
  }
+ if(hi){
+  for(const s of [-1,1])for(let j=-1;j<=1;j++){
+   g.use('painted',0xdcc688);g.box(j*5,-8,45*s,2.35,8,1.4,.4,[0,0,-.48])
+  }
+ }
+ g.joint('ring')
+ g.use('painted',0xd3c49e)
+ const steps=hi?32:14
+ g.tube(Array.from({length:steps+1},(_,i)=>[-33+16*cos(TAU*i/steps),56+16*sin(TAU*i/steps),12]),2.1,hi?8:5)
+ g.pin([-17,56,12],[0,56,12],1.8,6)
  return finish(g)
 }

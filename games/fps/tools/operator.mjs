@@ -77,7 +77,7 @@ function tailored(g,s,shoulder,elbow,hand){
  }
  cuff(.9,29,11,[1.4,1.33,1.28]);cuff(.94,27,6,[1.16,1.1,1.04])
  if(hi){
-  g.use('metal',[.96,.99,.87],null,.006)
+  g.use('cloth',0x837d66,null,.006)
   g.pod(B.x+s*17,B.y-12,B.z+3,26,28,30,18,9,.64)
   g.use('soft',[1.17,1.12,1.11],null,.007)
   const edge=centers[Math.round(K*.9)];g.box(edge.x+s*25,edge.y,edge.z,7,19,23,2)
@@ -192,19 +192,10 @@ export function buildTrooper(l){
   }),1.12,hi?6:4)
   solid(0x676247)
   ring([[44,0,-3,56,65],[51,0,-3,57.1,66.1]],hi?40:18,1,(a,k)=>[1,-lift(a,2+k),1])
-  if(hi){
-   for(const turn of [-1,1])for(let i=0;i<18;i++){
-    solid(i%3?0x716749:0x5a5740)
-    const braid=dome.slice(1,-1).map(([y,x,z,w,d],j)=>{
-     const a=TAU*(i/18+turn*j/38)+.009*sin(i*3+j)
-     return [x+(w+1.06)*cos(a),y-.5+lift(a,8-j),z+(d+1.06)*sin(a)]
-    })
-    pipe(braid,.78,5)
-   }
-   for(let i=0;i<18;i++){
-    const a=TAU*i/18
-    g.pod(56.3*cos(a),932-46-lift(a,3),-3+65.3*sin(a),1.62,1.45,1.5,7,4)
-   }
+  // Plain cloth cover with two stitched seams following the steel shell.
+  if(hi)for(const side of [-1,1]){
+   solid(0x625f4a)
+   pipe(dome.slice(2,8).map(([y,,z,w,d])=>[side*w*.61,y-.3,z-(d+1)*.79]),.65,5)
   }
  }
  // The lower face wrap has a raised bridge and gathered fabric at the jaw.
@@ -233,27 +224,25 @@ export function buildTrooper(l){
    solid(0x42392b)
    box(46*s,106,-20,6,11,13,1.7,[.21,0,s*-.37])
   }
-  if(hi){
-   g.setPivot(21*s,932-70,-61,0,-.26*s,0)
-   g.use('soft',[.66,.69,.72],null,.008)
-   g.pod(0,0,1,23,14,14,24,9,.61)
-   solid(0x111416);g.pod(0,0,-6.1,21.41,13.18,9.64,26,11,.66)
-   g.use('visor',0x32434b);g.pod(0,.24,-9.22,19.23,11.25,8,36,19,.78)
-   g.use('metal',[.97,1.01,1.09],null,.004)
-   g.tube([[-18,9.83,-11],[-11,12.1,-12],[6,12.17,-12],[16,10.75,-11.4],[20,7.19,-10.4]],.94,6)
-   g.restore()
-   solid(0x161918);box(45*s,70,-40,5,13,31,1.5,[0,-s*.205,0])
-   solid(0x545341);box(48*s,70,-46,5,15,9,1,[0,-s*.19,0])
-   solid(0x111718);box(50*s,71,-46,3,9,4,.7)
-   solid(0x29291e)
-   pipe([[s*47,69,-35],[s*49,69,-1],[s*42,69,28],[s*31,70,42],[0,71,52]],4.3,6)
-   solid(0x827654)
-   box(50*s,70,-20,4,13,6,1)
-  }else{
-   solid(0x111313);g.pod(19*s,932-70,-55,21,13,12,7,3,.61)
-   g.use('visor',0x32434b);g.pod(19*s,932-69,-59,18,11,10,8,3,.66)
+  // Exposed brow and cheek above the gaiter. Keep the eyes recessed
+  // under the brim, without mirrored eyecups or a rigid full-face shell.
+  if(s===1){
+   g.use('painted',0xb88360)
+   ring([[49,0,-15,46,44],[63,0,-15,46,49],[73,0,-17,44,49],[84,0,-18,42,50],[93,0,-17,38,42]],hi?36:mid?18:9,.77)
+   g.pod(0,932-77,-65,6,12,8,hi?14:7,hi?7:4,.93)
   }
-  if(hi){solid(0x606256);pipe([[s*39,66,-59],[s*46,70,-31],[s*43,95,-32],[s*30,117,-33]],2)}
+  if(mid){
+   g.use('painted',0xb07755)
+   g.pod(45*s,932-76,-2,6,12,7,10,6,.92)
+   g.use('painted',0x624331)
+   g.pod(17*s,932-70,-63,11,4.6,2.9,hi?16:9,5,.87)
+   g.use('painted',0x36271d)
+   pipe([[6*s,65,-66],[15*s,62,-65],[24*s,62,-62],[30*s,64,-59]],1.65,5)
+   g.use('painted',0xb4977e)
+   g.pod(s*16,932-71,-65,7,1.9,1.6,10,4)
+   g.use('painted',0x2a2119)
+   g.pod(s*15,932-71,-66,2.5,2.3,1.25,9,4)
+  }
  }
  // Alternate geometry for left and right legs, each with a separate toe and heel pivot.
  for(const s of [-1,1]){

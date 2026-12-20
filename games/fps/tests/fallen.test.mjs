@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import * as T from '../dist/vendor/three.module.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Round} from '../dist/sim.js?v=2.10.5'
-import {nextSet} from '../dist/matches.js?v=2.10.5'
-import {infantry,unpack} from '../dist/collection.js?v=2.10.5'
-import {fallState,updateFallen,restTime,fadeTime} from '../dist/fallen.js?v=2.10.5'
-import {bind,characterPose} from '../dist/motion.js?v=2.10.5'
+import {Round} from '../dist/sim.js?v=2.11.0'
+import {nextSet} from '../dist/matches.js?v=2.11.0'
+import {infantry,unpack} from '../dist/collection.js?v=2.11.0'
+import {fallState,updateFallen,restTime,fadeTime} from '../dist/fallen.js?v=2.11.0'
+import {bind,characterPose} from '../dist/motion.js?v=2.11.0'
 
 const raw=gunzipSync(readFileSync(new URL('../dist/art/recon.bin',import.meta.url)))
 const models={assets:unpack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))}

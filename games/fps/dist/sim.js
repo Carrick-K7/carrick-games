@@ -1,24 +1,24 @@
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.10.5'
-import {deploy} from './spawn.js?v=2.10.5'
-import {Inspection} from './inspection.js?v=2.10.5'
-import {rememberFall,updateFallen} from './fallen.js?v=2.10.5'
-import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.10.5'
-import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.10.5'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.10.5'
-import {firstContact} from './body.js?v=2.10.5'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.10.5'
-import {spanAt,overhang} from './elevation.js?v=2.10.5'
-import {cast,advanceHands,advanceProp,loadPlan,extract} from './handling.js?v=2.10.5'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.10.5'
-import {planControl} from './control.js?v=2.10.5'
-import {interiorRoof,galleries} from './gallery.js?v=2.10.5'
-import {roofs,stairCeiling} from './roofs.js?v=2.10.5'
-import {deckAt} from './layout.js?v=2.10.5'
-import {advanceGait} from './motion.js?v=2.10.5';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,clamp,cycleCues,surfaceOf} from './world.js?v=2.10.5';
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.11.0'
+import {deploy} from './spawn.js?v=2.11.0'
+import {Inspection} from './inspection.js?v=2.11.0'
+import {rememberFall,updateFallen} from './fallen.js?v=2.11.0'
+import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.11.0'
+import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.11.0'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.11.0'
+import {firstContact} from './body.js?v=2.11.0'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.11.0'
+import {spanAt,overhang} from './elevation.js?v=2.11.0'
+import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.11.0'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.11.0'
+import {planControl} from './control.js?v=2.11.0'
+import {interiorRoof,galleries} from './gallery.js?v=2.11.0'
+import {roofs,stairCeiling} from './roofs.js?v=2.11.0'
+import {deckAt} from './layout.js?v=2.11.0'
+import {advanceGait} from './motion.js?v=2.11.0';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,surfaceOf} from './world.js?v=2.11.0';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.10.5'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.11.0'
 export const redeployTime=5
 
 export class Round{
@@ -162,6 +162,7 @@ export class Round{
   a.tracking=a.nextRocket=0
   a.steps=createFootstepState(a,a.i%2?'R':'L')
   a.voice=[0,1,8,7,0,8,1][a.i%7];a.until=0;a.blockedLane=false
+  if(a.i)a.stride*=mobility(kits[a.voice])
   if(!a.i){
    this.launcher=false;this.rounds=2;this.rpgReady=0
    this.ready=false;this.downBody=null;this.deploymentAt=Infinity
@@ -185,21 +186,21 @@ export class Round{
    // The vehicle magazine remains at index 4, independent of personal slots.
    this.supply=[this.arsenal[this.kit].mag,this.arsenal[this.secondary].mag,0,0,kits[4].mag]
    this.reserve=this.supply.map((count,i)=>i===4?Infinity:count*5)
-   this.aim=false;this.ads=0;this.reload=0;this.cool=0;this.recoil=0;this.swap=0;this.frags=2;this.throwTime=0;this.sprint=0;this.nextSupply=0;
+   this.aim=false;this.ads=0;this.reload=0;this.cool=0;this.recoil=0;this.swap=0;this.frags=2;this.throwTime=this.cook=0;this.sprint=0;this.nextSupply=0;
    if(!initial)this.event('respawn',{kit:this.kit})
   }
  }
  toggleLauncher(){
   if(this.format||this.p.ride||this.p.hp<=0||this.throwTime||this.over||this.pauseLeft)return
   if(!this.launcher&&!this.rounds)return
-  this.launcher=!this.launcher
+  this.launcher=!this.launcher;this.changedAt=this.time
   this.cancelInspect();this.reload=this.swing=this.buffer=0;this.aim=this.reloadQueued=false
   this.swap=.4;this.cool=.4;this.previousSlot=this.slot
   this.event('switch',{id:this.activeKit})
  }
  select(slot){
   if(this.operator===this.p)return
-  if(this.p.ride||this.p.hp<=0||slot===this.slot&&!this.launcher||!this.slotOrder.includes(slot))return
+  if(this.cook||this.p.ride||this.p.hp<=0||slot===this.slot&&!this.launcher||!this.slotOrder.includes(slot))return
   this.swing=0;this.inspection.stop();this.changedAt=this.time
   this.launcher=false
   this.previousSlot=this.swap>.16?this.previousSlot:this.slot
@@ -207,7 +208,7 @@ export class Round{
   this.buffer=0;this.event('switch',{id:this.activeKit})
  }
  enter(){
-  const p=this.p,v=this.vehicle;if(p.hp<=0||v.hp<=0)return;
+  const p=this.p,v=this.vehicle;if(this.cook||p.hp<=0||v.hp<=0)return;
   if(p.ride){p.ride=false;v.v=0;Object.assign(p,this.nav.nearby(p.x+2.7,p.z,1));p.y=deckAt(p.x,p.z,p.y);p.vx=p.vz=0}
   else if(dist(p,v)<5.6){p.ride=true;p.x=v.x;p.z=v.z;p.y=v.y;p.vy=0}
   else return;
@@ -365,7 +366,7 @@ export class Round{
    move(this.boxes,v,Math.sin(v.yaw)*v.v*dt,-Math.cos(v.yaw)*v.v*dt,1.58);a.x=v.x;a.z=v.z;a.y=v.y=deckAt(v.x,v.z,v.y);
    a.moving=Math.abs(v.v)*.4;
   }else{
-   const speed=(a.flat?1.26:sprint?8.6:duck?2.55:this.aim?3.18:5.45)*(this.activeKit===1?1.07:this.activeKit===8?1.09:this.activeKit===7?.91:1)*(1-.26*Math.abs(a.lean));
+   const speed=(a.flat?1.26:sprint?8.6:duck?2.55:this.aim?3.18:5.45)*mobility(this.gun)*(1-.26*Math.abs(a.lean));
    let scale=speed/Math.max(1,Math.hypot(f,r));
    const sy=Math.sin(a.yaw),cy=Math.cos(a.yaw);
    const ox=a.x,oz=a.z;
@@ -384,7 +385,7 @@ export class Round{
    if(k.jump&&!a.flat&&a.y<=floor+.015)a.vy=6.52;
    k.jump=false;a.vy-=dt*15;a.y+=dt*a.vy;
    if(a.y+1.79>roof){a.y=roof-1.79;a.vy=Math.min(0,a.vy)}
-   if(a.y<=floor||(!k.jump&&a.vy<0&&a.vy>-.36&&a.y<floor+.065)){
+   if(a.y<=floor||(!k.jump&&a.vy<0&&a.vy>-.36&&a.y<floor+.086)){
     if(a.vy< -4.2)this.event('land',{power:clamp(-a.vy/8)})
     a.y=floor;a.vy=0
    }
@@ -392,7 +393,7 @@ export class Round{
   lean(this,dt,side)
   a.walk+=a.moving*dt*2.2;
   if(intermission)return
-  this.cool=Math.max(-dt,this.cool-dt);this.swap=Math.max(0,this.swap-dt);advanceHands(this,dt)
+  this.cool=Math.max(-dt,this.cool-dt);this.swap=Math.max(0,this.swap-dt);advanceHands(this,dt,k.KeyG)
   if(this.operator===a){this.buffer=0;this.fireHeld=!!k.fire;return}
   if(k.fire||k.tap||this.aim||this.buffer>0)this.cancelInspect()
   else{
@@ -536,6 +537,7 @@ export class Round{
   scoreDown(this,a,v);
   if(a!==v)a.kills++
   if(!v.i){
+   dropArmed(this)
    this.launcher=false;this.downBody=this.fallen.at(-1);this.ready=false
    this.deploymentAt=this.time+Math.max(1.05,this.downBody.duration+.24)
    this.ads=this.aimRate=this.sprint=this.swap=this.cycleLeft=0
