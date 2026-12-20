@@ -55,6 +55,10 @@ test('both service replays, night frames and acceptance records load under the s
   await page.waitForURL('**' + base + 'milestones.html#M012');
   await expect(page.locator('#M012')).toHaveAttribute('open', '');
   await expect(page.locator('#version')).toContainText(version);
+  const snapshot = await (await request.get(base + 'validation/milestones.json')).json();
+  const record = await (await request.get(base + 'validation/record.json')).json();
+  await expect(page.locator('#recordBuild')).toContainText('验收快照 ' + snapshot.version + '　' + snapshot.asOf);
+  await expect(page.locator('#recordBuild')).toContainText('回放版本 ' + record.version);
   await expect(page.locator('#tasks details')).toHaveCount(188);
   await expect(page.locator('#summary strong')).toHaveText('14 / 188');
   await expect(page.locator('#tasks [data-state="通过"]')).toHaveCount(14);

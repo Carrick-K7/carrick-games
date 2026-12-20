@@ -1,6 +1,8 @@
-# Carrick Reality 2.5.0 交接
+# Carrick Reality 2.5.1 交接
 
 2026 年 12 月 19 日从版本 28、提交 `7f69ca9bd6b1edb04b0feda8224c9717dcab4209` 接手。源码、地图、WebAssembly、工具及原始测试证据按同一快照核对。保留 [地理数据库、许可证与重建来源](DATA.md)。两城存档在本地按源分隔，换域前参照[存档转移说明](../../docs/independent-apps/README.md)。
+
+2.5.1 在地图选择页增加返回 Carrick Games 的链接。应用版本与验收证据分开显示。选图页和坂田设置中的应用版本与 package.json 一致，里程碑页从不可变文档地址读取应用版本，原有验收快照和行程记录保留实测版本与日期。
 
 ## 复测
 
