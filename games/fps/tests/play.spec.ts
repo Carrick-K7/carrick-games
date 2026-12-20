@@ -132,6 +132,41 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
   });
 }
 
+test('a delayed lobby on a nominal 10 Mbps link enters with the four field packs while audio is stalled', async ({ page }) => {
+  test.setTimeout(100000);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+    value: { downlink: 10, effectiveType: '4g', saveData: false },
+  }));
+  const files: string[] = [], stalled: Route[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/art/')) files.push(path.split('/').at(-1)!);
+  });
+  // Reproduce a slow first network round trip despite the fast browser estimate.
+  await page.route(/\/app\.js\?v=/, async route => {
+    await new Promise(done => setTimeout(done, 800));
+    await route.continue();
+  });
+  await page.route(/\/art\/field-bank\.mp3\?v=/, route => { stalled.push(route); });
+  await page.setViewportSize({ width: 960, height: 540 });
+  try {
+    await page.goto('/fps/');
+    await expect(page.locator('#loading')).toHaveClass(/compact/);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#field')).toBeVisible();
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: '战斗暂停' })).toBeVisible();
+    expect(stalled).toHaveLength(1);
+    expect(files.filter(f => /^field-.*\.bin$/.test(f)).sort()).toEqual([
+      'field-gear.bin', 'field-kit.bin', 'field-surfaces.bin', 'field-units.bin',
+    ]);
+    expect(files.filter(f => /^(arms|addons|recon|flight|atlas)\.bin$|^harbor\.mp3$/.test(f))).toEqual([]);
+  } finally {
+    await Promise.all(stalled.map(route => route.abort()));
+  }
+});
+
 test('the fallen camera stays visible until editing and the final frame precedes the report', async ({ page }) => {
   test.setTimeout(100000);
   const errors: string[] = [];

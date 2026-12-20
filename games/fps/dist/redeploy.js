@@ -1,8 +1,8 @@
-import {installed} from './attachments.js?v=2.11.0'
-import {groups,groupIndex,equipped,slotShort} from './loadout.js?v=2.11.0'
-import {kits,clamp} from './world.js?v=2.11.0'
-import {silhouette} from './ui.js?v=2.11.0'
-import {workbench,bindBench} from './workbench.js?v=2.11.0'
+import {installed} from './attachments.js?v=2.11.1'
+import {groups,groupIndex,equipped,slotShort} from './loadout.js?v=2.11.1'
+import {kits,clamp} from './world.js?v=2.11.1'
+import {silhouette} from './ui.js?v=2.11.1'
+import {workbench,bindBench} from './workbench.js?v=2.11.1'
 
 // The waiting strip leaves the camera live. Only an explicit edit pauses
 // the round and builds the weapon preview.
