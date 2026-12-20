@@ -1,5 +1,6 @@
 import { BallReflections } from './optics';
-import { shaftPosition, shaftRadius } from './stroke';
+import { MechanicalRest } from './rest';
+import { shaftPosition } from './stroke';
 import * as THREE from 'three';
 import { W, H, R, BAULK, DR, POCKETS, Vec, SnookerGame, powerGuide, clamp } from './engine';
 import type { ViewState, TableSize, TableRenderer } from './view2d';
@@ -14,7 +15,8 @@ function contactShadow() {
   const c = canvas.getContext('2d')!;
   const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
   gradient.addColorStop(0, '#000900fa');
-  gradient.addColorStop(0.35, '#001507b0');
+  gradient.addColorStop(0.18, '#000d03ec');
+  gradient.addColorStop(0.4, '#00150783');
   gradient.addColorStop(1, '#00150700');
   c.fillStyle = gradient;
   c.fillRect(0, 0, 64, 64);
@@ -52,10 +54,9 @@ export class View3D implements TableRenderer {
   private lastRevision = -1;
   private lastVenue = '';
   private reflections = new BallReflections();
-  private rest = new THREE.Group();
-  private restHandle: THREE.Mesh;
+  private rest: MechanicalRest;
   private overviewActive = false;
-  private sphere = new THREE.SphereGeometry(R, 48, 32);
+  private sphere = new THREE.SphereGeometry(R, 72, 48);
   private disc = new THREE.PlaneGeometry(R * 3, R * 3);
   private shadowMat = contactShadow();
   private ballMaterials = new Map<number, THREE.MeshPhysicalMaterial>();
@@ -97,22 +98,9 @@ export class View3D implements TableRenderer {
     this.cue = buildCue();
     this.guideGroup.userData.dynamic = true;
     this.scene.add(this.cue, this.guideGroup);
-    this.rest.name = 'mechanical-rest';
-    this.rest.userData.dynamic = true;
-    const brass = new THREE.MeshStandardMaterial({ color: 0xd4ab6a, metalness: 0.55, roughness: 0.3 });
-    for (const sign of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0031, 0.051, 12), brass);
-      arm.rotation.x = sign * 0.75;
-      arm.castShadow = true;
-      this.rest.add(arm);
-    }
-    this.restHandle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.007, 0.012, 1, 14),
-      new THREE.MeshStandardMaterial({ color: 0xa38158, roughness: 0.55 }),
-    );
-    this.restHandle.castShadow = true;
-    this.restHandle.userData.dynamic = true;
-    this.scene.add(this.rest, this.restHandle);
+    const shaft = this.cue.getObjectByName('ash-shaft') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+    this.rest = new MechanicalRest(shaft.material.map!, this.shadowMat);
+    this.scene.add(this.rest);
     const circle = new THREE.RingGeometry(R + 0.007, R + 0.0087, 48);
     circle.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(
@@ -337,35 +325,17 @@ export class View3D implements TableRenderer {
       shadow.position.set(b.x - W / 2, 0.0018, b.y - H / 2);
       m.quaternion.set(b.qx, b.qy, b.qz, b.qw);
     }
-    this.reflections.update(this.ballMeshes, this.camera);
+    this.reflections.update(this.ballMeshes, this.camera, this.lights.areas[0].position.y);
     this.cue.visible = (state.aim || state.follow) && !state.placing && game.cue.active;
     this.guideGroup.visible = state.aim && this.cue.visible;
-    this.rest.visible = this.restHandle.visible = this.cue.visible && state.pose.rest;
+    this.rest.visible = this.cue.visible && state.pose.rest;
     if (this.cue.visible) {
       const pose = state.pose,
         p = shaftPosition(pose, state.travel);
       this.cue.position.set(p.x - W / 2, p.height, p.y - H / 2);
       this.cue.rotation.set(0, -state.angle, -pose.elevation, 'YXZ');
       this.cue.getObjectByName('cue-extension')!.visible = pose.extension;
-      if (this.rest.visible) {
-        const c = Math.cos(pose.elevation),
-          s = Math.sin(pose.elevation);
-        const along = pose.bridge / c - pose.contact + (pose.high * s) / c;
-        const head = shaftPosition(pose, along - 0.005);
-        const top = head.height - shaftRadius(along) - 0.004;
-        this.rest.position.set(head.x - W / 2, top, head.y - H / 2);
-        this.rest.rotation.y = -state.angle;
-        this.rest.scale.y = Math.max(0.25, top / 0.01865);
-        const end = new THREE.Vector3(
-          this.rest.position.x - 1.51 * (pose.dx + pose.dy * pose.skew),
-          Math.max(0.084, top + 0.055),
-          this.rest.position.z - 1.51 * (pose.dy - pose.dx * pose.skew),
-        );
-        const delta = end.clone().sub(this.rest.position);
-        this.restHandle.position.lerpVectors(this.rest.position, end, 0.5);
-        this.restHandle.scale.y = delta.length();
-        this.restHandle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-      }
+      if (this.rest.visible) this.rest.place(pose, state.angle);
       if (this.guideGroup.visible) this.updateGuides(game, state);
     }
     const selected = game.balls.find((b) => b.id === state.selected);

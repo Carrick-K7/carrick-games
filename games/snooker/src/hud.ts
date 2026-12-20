@@ -1,5 +1,7 @@
 import type { Scoreboard } from './scoreboard';
 import type { Playback } from './frame-replay';
+import { frameLabels, type FrameInfo } from './archive';
+import { star, starLabel } from './library';
 import type { PlaybackCommand } from './classic-break';
 import { COLOURS, NAMES, type SnookerGame, type Vec } from './engine';
 import type { Stroke } from './controls';
@@ -52,6 +54,7 @@ function foulText(reason: string) {
 
 interface Actions {
   history(): void;
+  favorite(): void;
   playback(command: PlaybackCommand): void;
   view(view: View): void;
   place(): void;
@@ -139,8 +142,12 @@ export class Hud {
         </div>
       </div>
       <section class="snk-choice" role="group" hidden><h2></h2><p></p><div></div></section>
+      <section class="snk-match">
+        <div><span></span><time></time></div>
+        <strong></strong>
+        <button class="snk-star">${star}</button>
+      </section>
       <div class="snk-playback" role="group">
-        <div class="snk-match"><span></span><strong></strong></div>
         <button data-step="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg></button>
         <button data-step="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
         <button data-step="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
@@ -166,6 +173,7 @@ export class Hud {
     seek.onchange = () => actions.playback(seek.valueAsNumber);
     this.el('.snk-place').onclick = actions.place;
     this.el('.snk-history').onclick = actions.history;
+    this.el('.snk-star').onclick = actions.favorite;
     this.el('.snk-undo').onclick = actions.undo;
     this.el('.snk-less').onclick = () => actions.adjust(-1);
     this.el('.snk-more').onclick = () => actions.adjust(1);
@@ -227,6 +235,8 @@ export class Hud {
     game: SnookerGame,
     opts: {
       replay?: Playback;
+      watching?: FrameInfo;
+      archiveError: boolean;
       score: Scoreboard;
       zh: boolean;
       view: View;
@@ -281,10 +291,19 @@ export class Hud {
         control.setAttribute('aria-label', title);
         return control;
       };
-      const title = r.kind === 'classic' ? t('Classic match', '经典对局') : t('Frame replay', '本局回放');
-      this.el('.snk-match').hidden = !score.frames;
-      text('.snk-match span', score.event);
-      text('.snk-match strong', score.result + '  ·  147 / 5:08');
+      const title = r.kind === 'classic' ? t('Classic match', '经典对局') : t('Match replay', '对局回放');
+      const frame = opts.watching;
+      const labels = frame && frameLabels(frame, zh);
+      this.el('.snk-match').setAttribute('aria-label', title);
+      text('.snk-match span', labels ? labels.mode + ' · ' + labels.frame : score.event);
+      text('.snk-match time', labels ? labels.date : t('21 Apr 1997', '1997 年 4 月 21 日') + ' · 147 / 5:08');
+      text('.snk-match strong', labels ? labels.result : score.result);
+      const save = this.el<HTMLButtonElement>('.snk-star');
+      save.hidden = !frame;
+      if (frame) {
+        save.setAttribute('aria-pressed', String(frame.favorite));
+        save.setAttribute('aria-label', (save.title = starLabel(frame.favorite, zh)));
+      }
       text('.snk-progress b', r.number + ' / ' + r.count);
       text('.snk-progress time', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
       this.el('.snk-playback').setAttribute('aria-label', title);
@@ -347,6 +366,7 @@ export class Hud {
 
     let message = '';
     if (replay?.failedAt) message = t('Playback stopped', '回放中断');
+    else if (opts.watching && opts.archiveError) message = t('Could not save on this device', '无法保存到本机');
     else if (!pending) {
       if (notice) message = t(...notice);
       else if (opts.loading) message = t('Loading 3D…', '正在加载 3D…');
@@ -375,7 +395,7 @@ export class Hud {
     ball.hidden = !!score.frames || !ready || practice || !value;
     ball.style.backgroundColor = COLOURS[value];
     let status = target;
-    if (score.frames) status = replay?.complete ? score.result : score.run || score.label;
+    if (score.frames) status = score.run || score.label;
     else if (over) status = t('Frame over', '本局结束');
     else if (game.status === 'moving') status = t('In play', '走球中');
     else if (!ready) {

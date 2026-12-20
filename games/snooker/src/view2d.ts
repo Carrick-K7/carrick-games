@@ -16,7 +16,8 @@ import {
   clamp,
 } from './engine';
 import { BallFinish } from './ball-finish';
-import { shaftPosition, type CuePose } from './stroke';
+import { CuePaint, paintRest } from './cue-paint';
+import { bridgeSeat, shaftPosition, type CuePose } from './stroke';
 import { POCKET_CAPS } from './table-spec';
 import type { Scoreboard } from './scoreboard';
 export type TableSize = {
@@ -241,7 +242,13 @@ export class View2D implements TableRenderer {
       if (key !== this.guideKey) {
         this.guideKey = key;
         this.cachedGuide = powerGuide(
-          game.balls, state.angle, state.power, state.spin, state.guideLength, state.lift, game.world.pace,
+          game.balls,
+          state.angle,
+          state.power,
+          state.spin,
+          state.guideLength,
+          state.lift,
+          game.world.pace,
         );
       }
       this.drawGuide(this.cachedGuide!);
@@ -322,73 +329,34 @@ export class View2D implements TableRenderer {
     }
     c.restore();
   }
+  private paint = new CuePaint();
   private drawCue(s: ViewState) {
     const c = this.ctx,
-      p = shaftPosition(s.pose, s.travel),
-      gap = 0.004 - 0.005;
+      p = shaftPosition(s.pose, s.travel);
+    if (s.pose.rest) {
+      const { dx, dy, skew } = s.pose,
+        seat = bridgeSeat(s.pose);
+      paintRest(
+        c,
+        (x, _y, z) => ({ x: seat.x + dx * x - dy * z, y: seat.y + dy * x + dx * z }),
+        seat.hub,
+        seat.spread,
+        skew,
+        1,
+      );
+    }
     c.save();
     c.translate(p.x, p.y);
     c.rotate(s.angle);
-    c.scale(Math.cos(s.pose.elevation), 1);
+    c.scale(-Math.cos(s.pose.elevation), 1);
     if (s.pose.extension) {
       c.fillStyle = '#221e1a';
-      c.fillRect(-1.94, -0.013, 0.47, 0.026);
+      c.fillRect(1.475, -0.013, 0.47, 0.026);
     }
     c.shadowColor = '#0008';
     c.shadowBlur = 0.008 * this.scale;
     c.shadowOffsetY = 0.009 * this.scale;
-    const grad = c.createLinearGradient(0, -0.014, 0, 0.014);
-    grad.addColorStop(0, '#b08e56');
-    grad.addColorStop(0.4, '#e0ce96');
-    grad.addColorStop(1, '#7b552e');
-    c.fillStyle = grad;
-    c.beginPath();
-    c.moveTo(-gap, -0.00475);
-    c.lineTo(-gap - 1.475, -0.0147);
-    c.lineTo(-gap - 1.475, 0.0147);
-    c.lineTo(-gap, 0.00475);
-    c.closePath();
-    c.fill();
-    c.shadowColor = 'transparent';
-    c.save();
-    c.clip();
-    c.strokeStyle = '#684a294a';
-    c.lineWidth = 0.0005;
-    for (let n = -3; n < 4; n++) {
-      c.beginPath();
-      for (let x = 0; x < 1.48; x += 0.015) {
-        const y = n * 0.002 + Math.sin(x * 15 + n) * 0.0012;
-        if (x) c.lineTo(-gap - x, y);
-        else c.moveTo(-gap, y);
-      }
-      c.stroke();
-    }
-    for (const sign of [-1, 1]) {
-      c.fillStyle = '#151712';
-      c.strokeStyle = '#d6c493';
-      c.lineWidth = 0.0006;
-      c.beginPath();
-      c.moveTo(-gap - 0.81, sign * 0.007);
-      c.quadraticCurveTo(-gap - 0.99, 0, -gap - 1.1, 0);
-      c.lineTo(-gap - 1.475, 0);
-      c.lineTo(-gap - 1.475, sign * 0.016);
-      c.lineTo(-gap - 1.09, sign * 0.012);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
-    c.fillStyle = '#837144';
-    c.beginPath();
-    c.moveTo(-gap - 1.17, 0);
-    c.lineTo(-gap - 1.46, -0.008);
-    c.lineTo(-gap - 1.46, 0.008);
-    c.closePath();
-    c.fill();
-    c.restore();
-    c.fillStyle = '#b7a46b';
-    c.fillRect(-gap - 0.012, -0.0048, 0.011, 0.0096);
-    c.fillStyle = '#607c87';
-    c.fillRect(-gap, -0.00475, 0.004, 0.0095);
+    this.paint.draw(c, 1.475, 0.00475, 0.0147);
     c.restore();
   }
   point(x: number, y: number) {

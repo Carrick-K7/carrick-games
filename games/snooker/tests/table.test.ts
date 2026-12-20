@@ -4,13 +4,32 @@ import * as THREE from 'three';
 import { buildTable, buildVenues, updateVenue } from '../src/table-scene';
 import { buildMatchLighting, setMatchVenue } from '../src/match-lighting';
 import { POCKET_CAPS, shoulderAt } from '../src/table-spec';
-import { cuePose, shaftPosition, shaftRadius } from '../src/stroke';
+import { cuePose, shaftPosition, shaftRadius, bridgeSeat } from '../src/stroke';
+import { MechanicalRest } from '../src/rest';
 import { W, H, R, rack, POCKETS, CUSHIONS, World, newBall, type Vec } from '../src/engine';
 
 // Exercise the real Blender export without a browser texture backend.
 vi.mock('../src/materials', () => {
   const texture = () => document.createElement('canvas');
   return { clothCanvas: texture, woodCanvas: texture, cueCanvas: texture, arenaCanvas: texture, venueCanvas: texture };
+});
+
+it('plants both pads on the baize without stretching the cast fork when changing bridge height', () => {
+  const rest = new MechanicalRest(new THREE.Texture(), new THREE.MeshBasicMaterial());
+  const pads = rest.getObjectsByProperty('name', 'rest-pad');
+  assert.equal(pads.length, 2);
+  const fork = rest.getObjectByName('rest-saddle')!;
+  const span = new THREE.Box3().setFromObject(fork).getSize(new THREE.Vector3());
+  for (const lift of [0, 6, 12, 20, 30, 45]) {
+    const pose = cuePose([newBall(0, 0, { x: 1.6, y: 0.89 })], 0, { x: 0, y: 0 }, lift);
+    assert.ok(pose.rest);
+    rest.place(pose, 0);
+    rest.updateMatrixWorld(true);
+    for (const foot of pads) assert.ok(Math.abs(new THREE.Box3().setFromObject(foot).min.y) < 1e-7);
+    const size = new THREE.Box3().setFromObject(fork).getSize(new THREE.Vector3());
+    assert.ok(size.distanceTo(span) < 1e-7);
+    assert.ok(Math.abs(fork.getWorldPosition(new THREE.Vector3()).y - bridgeSeat(pose).hub) < 1e-7);
+  }
 });
 
 it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {

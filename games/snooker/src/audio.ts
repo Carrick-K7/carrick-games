@@ -1,5 +1,5 @@
 import { powerToSpeed, type PhysicsEvent } from './engine';
-import { impactLayer, prepareImpact, soundSamples, type Sample, type Sound } from './impact-audio';
+import { impactLayer, impactTone, prepareImpact, soundSamples, type Sample, type Sound } from './impact-audio';
 
 const samples: Sample[] = Object.values(soundSamples).flat();
 
@@ -110,14 +110,15 @@ export class TableAudio {
     pan.pan.setTargetAtTime(position * 0.75, ctx.currentTime, 0.04);
     gain.gain.setTargetAtTime(0.017 * Math.min(1, speed / 2.5), ctx.currentTime, 0.05);
   }
-  private emit(type: Sound, speed: number, key: string, position: number) {
+  private emit(type: Sound, speed: number, key: string, position: number, offset = 0) {
     const variants = soundSamples[type];
     const ctx = this.context;
     const layer = impactLayer(type, speed);
+    const tone = impactTone(type, speed, offset);
     const lower = Math.floor(layer),
       mix = layer - lower;
     const layers = [
-      { name: variants[lower], weight: 1 - mix },
+      { name: variants[lower], weight: type === 'cue' ? Math.sqrt(1 - mix * mix) : 1 - mix },
       ...(mix > 0.001 ? [{ name: variants[lower + 1], weight: mix }] : []),
     ];
     const buffer = this.buffers.get(layers[0].name);
@@ -128,11 +129,38 @@ export class TableAudio {
     if (t - (this.recent.get(key) ?? -1) < (type === 'ball' ? 0.055 : type === 'cushion' ? 0.08 : 0.025)) return;
     this.recent.set(key, t);
     if (this.recent.size > 128) for (const [k, time] of this.recent) if (t - time > 1) this.recent.delete(k);
-    const level = { cue: 0.5, ball: 0.52, cushion: 0.28, pot: 0.32 }[type];
+    const level = { cue: 0.61, ball: 0.57, cushion: 0.25, pot: 0.29 }[type];
     const strength = Math.min(1, Math.pow(Math.max(0, speed) / 4, 0.72));
     const volume = level * (type === 'pot' ? 0.42 + 0.58 * strength : strength);
     // Avoid the fizzy tail of many tiny pack contacts obscuring the main hit.
     if ((type === 'ball' || type === 'cushion') && this.voices.size >= 8 && strength < 0.18) return;
+    // One spatial image for all layers of one hit. The two first
+    // reflections arrive from opposite walls, before the room fades.
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = position * 0.72;
+    pan.connect(this.output);
+    const colour = ctx.createBiquadFilter();
+    colour.type = 'highshelf';
+    colour.frequency.value = 3200;
+    colour.gain.value = tone.treble;
+    colour.connect(pan);
+    const club = this.venue === 'club';
+    const wall = ctx.createBiquadFilter();
+    wall.type = 'lowpass';
+    wall.frequency.value = club ? 4400 : 3100;
+    colour.connect(wall);
+    const nodes: AudioNode[] = [pan, colour, wall];
+    for (const side of [-1, 1]) {
+      const delay = ctx.createDelay(0.08),
+        returnPan = ctx.createStereoPanner(),
+        send = ctx.createGain();
+      delay.delayTime.value = (club ? 0.012 : 0.027) + side * (club ? 0.003 : 0.006) - position * side * 0.004;
+      returnPan.pan.value = side * 0.69;
+      send.gain.value = (club ? 0.08 : 0.047) * (1 + 0.24 * side * position);
+      wall.connect(delay).connect(send).connect(returnPan).connect(this.output);
+      nodes.push(delay, returnPan, send);
+    }
+    let active = 0;
     for (const layer of layers) {
       const buffer = this.buffers.get(layer.name);
       if (!buffer || layer.weight < 0.001) continue;
@@ -143,31 +171,17 @@ export class TableAudio {
       }
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.playbackRate.value = 1;
+      source.playbackRate.value = tone.rate;
       const gain = ctx.createGain();
       gain.gain.value = volume * layer.weight;
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = position * 0.8;
-      source.connect(gain).connect(pan).connect(this.output);
-      // First wall reflection. A larger, upholstered arena has a later,
-      // softer return than the timber room.
-      const delay = ctx.createDelay(0.1),
-        wall = ctx.createBiquadFilter(),
-        reflection = ctx.createGain();
-      wall.type = 'lowpass';
-      wall.frequency.value = this.venue === 'club' ? 2900 : 1800;
-      delay.delayTime.value = this.venue === 'club' ? 0.024 : 0.051;
-      reflection.gain.value = this.venue === 'club' ? 0.055 : 0.028;
-      pan.connect(wall).connect(delay).connect(reflection).connect(this.output);
+      source.connect(gain).connect(colour);
+      active++;
       this.voices.add(source);
       source.onended = () => {
         this.voices.delete(source);
         source.disconnect();
         gain.disconnect();
-        pan.disconnect();
-        wall.disconnect();
-        delay.disconnect();
-        reflection.disconnect();
+        if (--active === 0) for (const node of nodes) node.disconnect();
       };
       source.start(t);
     }
@@ -176,8 +190,8 @@ export class TableAudio {
   play(e: PhysicsEvent, position: number) {
     this.emit(e.type, e.speed, `${e.type}:${Math.min(e.a, e.b ?? e.a)}:${Math.max(e.a, e.b ?? e.a)}`, position);
   }
-  strike(power: number, position: number) {
-    this.emit('cue', powerToSpeed(power), 'cue', position);
+  strike(power: number, position: number, spin: { x: number; y: number }) {
+    this.emit('cue', powerToSpeed(power), 'cue', position, Math.hypot(spin.x, spin.y));
   }
   silence() {
     this.rolling?.source.stop();

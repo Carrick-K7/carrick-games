@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { it } from 'vitest';
-import { impactLayer, prepareImpact, soundSamples, type Sample } from '../src/impact-audio';
+import { impactLayer, impactTone, prepareImpact, soundSamples, type Sample } from '../src/impact-audio';
 
 function recording(name: Sample) {
   const raw = readFileSync(new URL(`../public/audio/${name}.wav`, import.meta.url));
@@ -44,4 +44,20 @@ it('cleans the cue tail and retains the body across repeated shots', () => {
   assert.equal(impactLayer('ball', 3.15), 2);
   assert.equal(impactLayer('cushion', 3), 1);
   assert.equal(impactLayer('pot', 4), 0);
+});
+
+it('keeps a repeatable attack with a brighter hard stroke and distinct off-centre hits', () => {
+  for (const sound of ['cue', 'ball'] as const) {
+    const soft = impactTone(sound, 0.4);
+    const hard = impactTone(sound, 4);
+    assert.ok(hard.treble > soft.treble && hard.rate > soft.rate);
+    assert.deepEqual(impactTone(sound, 4), hard);
+    assert.ok(soft.rate > 0.95 && hard.rate < 1.05);
+  }
+  assert.notDeepEqual(impactTone('cue', 2, 0.85), impactTone('cue', 2, 0));
+  for (const name of ['cue-strike-1', 'ball-contact-firm'] as const) {
+    const pcm = recording(name);
+    prepareImpact(name, pcm, 48000);
+    assert.ok(energy(pcm.subarray(0, 480)) > 4 * energy(pcm.subarray(1440, 4800)), name);
+  }
 });

@@ -13,7 +13,7 @@ export class BallFinish {
   }
 
   private makeSprite(hex: string) {
-    const size = 96;
+    const size = 192;
     const sprite = document.createElement('canvas');
     sprite.width = sprite.height = size;
     const ctx = sprite.getContext('2d')!;
@@ -30,15 +30,21 @@ export class BallFinish {
         if (r2 >= 1) continue;
         const z = Math.sqrt(1 - r2);
         const key = Math.max(0, 0.74 * z - 0.61 * y - 0.28 * x);
-        const body = (0.52 + 0.65 * key) * (0.68 + 0.32 * z);
-        // Reflected direction towards a long overhead diffuser, with a
-        // softer source at the far end and baize below the horizon.
-        const rx = 2 * x * z,
-          ry = 2 * y * z;
-        const lamp = z > 0.68 ? Math.exp(-(((rx + 0.24) / 0.58) ** 4 + ((ry + 0.78) / 0.112) ** 2)) : 0;
-        const fill = Math.exp(-(((x - 0.47) / 0.18) ** 2 + ((y + 0.39) / 0.09) ** 2));
-        const gloss = Math.min(1, 0.93 * lamp + 0.37 * fill + 0.11 * key ** 12 + 0.17 * (1 - z) ** 3);
-        const bounce = Math.max(0, ry) * (1 - z) * 0.55;
+        const body = (0.45 + 0.68 * key) * (0.73 + 0.27 * z);
+        // Project two banks of three diffuser panels on the front
+        // hemisphere. Keep their edges smooth even at the outer corners.
+        const ry = 2 * y * z;
+        const u = (x + 0.18) * 1.57,
+          v = (y + 0.49) * 1.36 - 0.38 * u * u + 0.2 * u;
+        const panel = Math.min(Math.abs(u), Math.abs(Math.abs(u) - 0.323));
+        const lamp = Math.max(0, Math.min(1, (0.159 - panel) * 58, (0.061 - Math.abs(Math.abs(v) - 0.072)) * 46));
+        const glow = Math.exp(-((u / 0.53) ** 4 + (v / 0.16) ** 2));
+        const horizon = Math.exp(-(((ry - 0.23) / 0.055) ** 2));
+        const gloss = Math.min(
+          1,
+          0.77 * lamp + 0.18 * glow + 0.054 * key ** 12 + 0.045 * horizon + 0.33 * (1 - z) ** 4,
+        );
+        const bounce = Math.max(0, ry - 0.2) * (1.25 - z) * 0.61;
         const shade = body * (1 - gloss);
         const i = (row * size + col) * 4;
         pixels.data[i] = red * shade + 255 * gloss + 17 * bounce;

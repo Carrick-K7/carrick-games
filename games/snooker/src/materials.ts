@@ -45,19 +45,35 @@ export function cueCanvas() {
   canvas.width = 256;
   canvas.height = 2048;
   const c = canvas.getContext('2d')!;
-  c.fillStyle = '#cfb37b';
-  c.fillRect(0, 0, 256, 2048);
-  for (let n = 0; n < 75; n++) {
-    c.strokeStyle = n % 4 ? '#7e60383d' : '#f4db9c50';
-    c.lineWidth = n % 5 ? 0.7 : 1.2;
-    c.beginPath();
-    for (let y = 0; y <= 2048; y += 12) {
-      const x = n * 3.6 + Math.sin(y / (105 + n * 2) + n) * (3 + (n % 4));
-      if (y) c.lineTo(x, y);
-      else c.moveTo(x, y);
+  // Growth rings cut across a tapered ash shaft. Projecting the grain
+  // through the cylinder makes the narrow chevrons meet around the seam.
+  const pixels = c.createImageData(256, 2048);
+  let seed = 367;
+  for (let y = 0; y < 2048; y++) {
+    const mm = y * 0.715;
+    const radius = 4.8 + 0.0068 * mm;
+    const drift = mm * 0.036 + 0.23 * Math.sin(mm * 0.058) + 0.1 * Math.sin(mm * 0.16);
+    for (let x = 0; x < 256; x++) {
+      const phi = (x * Math.PI) / 128;
+      const depth = drift + radius * Math.cos(phi + 0.22);
+      const phase = depth * 0.79 + 0.066 * Math.sin(depth * 2.1) + 0.022 * Math.sin(phi * 22 + mm * 0.065);
+      const band = phase - Math.floor(phase);
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const pore = Math.sin(phi * 91 + mm * 0.082 + Math.sin(phi * 7 + mm * 0.23) * 0.7);
+      const fiber = Math.max(0, 1 - Math.abs(band - 0.2) * 6);
+      const grain =
+        7 * Math.sin(band * 6.28) -
+        fiber * (24 + pore * 12) -
+        5 * Math.max(0, pore) ** 7 +
+        ((seed >>> 24) / 255 - 0.5) * 8;
+      const i = (y * 256 + x) * 4;
+      pixels.data[i] = 211 + grain;
+      pixels.data[i + 1] = 174 + grain * 1.16;
+      pixels.data[i + 2] = 119 + grain * 1.24;
+      pixels.data[i + 3] = 255;
     }
-    c.stroke();
   }
+  c.putImageData(pixels, 0, 0);
   // Four hand-spliced ebony points, with fine maple veneers and olivewood faces.
   for (let n = 0; n < 4; n++) {
     const x = n * 64 + 32;

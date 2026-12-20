@@ -458,8 +458,12 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   const board = page.locator('.snk-board');
   await expect(board.locator('.snk-side span')).toHaveText(['Ronnie O’Sullivan', 'Mick Price']);
   await expect(board.locator('.snk-frame')).toHaveText('8 (19) 5');
-  await expect(controls.locator('.snk-match')).toContainText('Final 10–6');
-  await expect(controls.locator('.snk-match')).toContainText('Frame 14');
+  const match = page.locator('.snk-match');
+  await expect(controls.locator('.snk-match')).toHaveCount(0);
+  await expect(match).toContainText('Final 10–6');
+  await expect(match).toContainText('Frame 14');
+  await expect(match).toContainText('21 Apr 1997');
+  await expect(match).toContainText('147 / 5:08');
   await expect(page.locator('.snk-strike')).toBeHidden();
   await expect.poll(async () => (await state(page)).shots).toBe(1);
   await page.keyboard.press('?');
@@ -695,6 +699,7 @@ test('reviewing the final black preserves the result and submits the live score 
   await page.locator('.snk-history').click();
   await expect(page.locator('.snk-playback')).toBeVisible();
   await expect(page.locator('.snk-board .snk-side b')).toHaveText(['34', '41']);
+  await expect(page.locator('.snk-match')).toContainText('终局 34–41');
   await page.keyboard.press('Escape');
   await expect(canvas).toHaveAttribute('data-game-result-title', '电脑赢得本局');
   const result = await frame.evaluate(({ app, scores }) => {
@@ -706,4 +711,90 @@ test('reviewing the final black preserves the result and submits the live score 
     state: { status: 'over', scores: [34, 41], history: 1, replay: null, frame: 1 },
     scores: [34],
   });
+});
+test('favorites persist on this device and archived play leaves the live practice frame intact', async ({ page }) => {
+  const errors = await lobby(page);
+  const locale = page.locator('.snk-locale');
+  await expect(locale).toHaveText('中文');
+  await locale.click();
+  await expect(page.locator('[data-library]')).toContainText('历史对局');
+  await page.locator('[data-start="practice"]').click();
+  await expect(page.locator('#siteBrand')).toBeHidden();
+  await expect(page.locator('#helpBtn')).toBeHidden();
+  await page.locator('#overflowBtn').click();
+  await page.locator('.snk-guide').click();
+  await expect(page.locator('#helpOverlay')).toBeVisible();
+  await page.keyboard.press('Escape');
+  for (let i = 1; i <= 2; i++) {
+    await page.locator('.snk-slider input').fill('2');
+    await page.locator('.snk-strike').click();
+    await expect.poll(async () => (await state(page)).history).toBe(i);
+    await expect(page.locator('.snk-undo')).toBeVisible();
+    if (i === 1) {
+      await page.locator('.snk-history').click();
+      const star = page.locator('.snk-match .snk-star');
+      await expect(star).toHaveAttribute('aria-pressed', 'false');
+      await star.click();
+      await expect(star).toHaveAttribute('aria-pressed', 'true');
+      await page.locator('[data-step="exit"]').click();
+    }
+  }
+  const { cue, scores } = await state(page);
+  await action(page, 'home');
+  await page.locator('[data-library]').click();
+  await expect(page.locator('.snk-open')).toHaveCount(1);
+  await expect(page.locator('.snk-open')).toContainText('2 杆');
+  await page.reload();
+  await expect(page.locator('[data-library]')).toContainText('历史对局');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('[data-library]').click();
+  await page.locator('[data-filter="stars"]').click();
+  await expect(page.locator('.snk-open')).toContainText('2 杆');
+  await page.locator('.snk-open').click();
+  await expect(page.locator('.snk-match')).toContainText('自由练习');
+  await page.locator('[data-step="next"]').click();
+  await page.locator('[data-step="play"]').click();
+  await expect.poll(async () => (await state(page)).replay.complete).toBe(true);
+  expect(await state(page)).toMatchObject({ cue, scores, history: 0, replay: { count: 2, failedAt: null } });
+  await page.locator('[data-step="exit"]').click();
+  await expect(page.locator('.snk-saved .snk-star')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.snk-saved .snk-star').click();
+  await expect(page.locator('.snk-open')).toHaveCount(0);
+  await page.locator('[data-filter="recent"]').click();
+  await expect(page.locator('.snk-open')).toHaveCount(1);
+  await page.locator('.snk-back').click();
+  await locale.click();
+  await expect(page.locator('[data-library]')).toContainText('My matches');
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+test('practice undo removes the discarded replay and unavailable storage leaves live review usable', async ({
+  page,
+}) => {
+  const errors = await lobby(page);
+  const play = async () => {
+    await page.locator('[data-start=practice]').click();
+    await page.locator('.snk-slider input').fill('2');
+    await page.locator('.snk-strike').click();
+    await expect(page.locator('.snk-undo')).toBeVisible();
+  };
+  await play();
+  await page.locator('.snk-undo').click();
+  await action(page, 'home');
+  await page.locator('[data-library]').click();
+  await expect(page.locator('.snk-saved p')).toContainText('Play a shot');
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'indexedDB', {
+      get() {
+        throw new DOMException('Storage blocked', 'SecurityError');
+      },
+    }),
+  );
+  await page.reload();
+  await play();
+  await page.locator('.snk-history').click();
+  await expect(page.locator('.snk-message')).toContainText('Could not save');
+  await expect.poll(async () => (await state(page)).replay?.complete).toBe(true);
+  await page.locator('[data-step=exit]').click();
+  expect(await state(page)).toMatchObject({ history: 1, screen: 'table' });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });

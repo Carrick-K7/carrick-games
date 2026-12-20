@@ -153,10 +153,11 @@
   background: #0e2d28ad;
   font-size: clamp(17px, 1.3vw, 21px);
 }
-.snk-start [data-start='resume'] {
+.snk-start [data-start='resume']:has(+ [hidden]),
+.snk-start [data-start='resume'][hidden] + [data-watch='frame'] {
   grid-column: 1/-1;
 }
-.snk-start :is([data-start='resume'], [hidden] + button) {
+.snk-start :is([data-start='resume'], [data-watch='frame'][hidden] + button) {
   background: var(--brass);
   color: #102824;
   border-color: transparent;
@@ -196,7 +197,7 @@
   .snk-start button:hover {
     background: #245349;
   }
-  .snk-start :is([data-start='resume'], [hidden] + button):hover {
+  .snk-start :is([data-start='resume'], [data-watch='frame'][hidden] + button):hover {
     background: #ffe9bb;
   }
   .snk-films button:enabled:hover,
@@ -520,27 +521,274 @@
   background: var(--accent);
   color: var(--ivory);
 }
-#gameApp:has(.snk-lobby:not([hidden])) {
-  --settings-width: 134px;
-}
-#gameApp:lang(zh):has(.snk-lobby:not([hidden])) {
-  --settings-width: 96px;
-}
-#gameApp:has(.snk-lobby:not([hidden])) #overflowBtn {
-  width: var(--settings-width);
+/* One menu trigger, with language and help in its first row. */
+#gameApp #overflowBtn {
+  border-radius: 22px;
+  width: 48px;
   gap: 9px;
 }
+#gameApp:has(.snk-lobby:not([hidden])) #overflowBtn {
+  width: auto;
+  padding: 0 18px;
+}
 #gameApp:has(.snk-lobby:not([hidden])) #overflowBtn::after {
-  content: 'Settings';
-  font-size: 14px;
-  font-weight: 550;
+  content: 'Menu';
+  font: 600 14px var(--font-ui);
 }
 #gameApp:lang(zh):has(.snk-lobby:not([hidden])) #overflowBtn::after {
-  content: '设置';
+  content: '菜单';
 }
-#gameApp:has(.snk-lobby:not([hidden])) #helpBtn {
-  right: calc(20px + var(--settings-width) + var(--safe-right));
+#gameApp .snk-sign #siteBrand {
+  position: static;
+  width: auto;
+  gap: 12px;
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  color: var(--brass);
+  text-decoration: none;
+  letter-spacing: inherit;
 }
-#gameApp:has(.snk-lobby:not([hidden])) #siteBrand {
-  right: calc(72px + var(--settings-width) + var(--safe-right));
+.snk-sign #siteBrand svg {
+  position: static;
+  opacity: 1;
+}
+.snk-tools {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  left: calc(var(--safe-left) + 16px);
+  top: calc(var(--safe-top) + 12px);
+  font-size: 14px;
+}
+#gameApp .snk-tools #helpBtn,
+.snk-tools .snk-locale,
+.snk-guide {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  gap: 6px;
+  min-height: 44px;
+  width: auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font: 600 14px var(--font-ui);
+  padding: 0 12px;
+}
+.snk-tools :is(.snk-locale, #helpBtn):hover {
+  color: var(--brass);
+}
+.snk-tools::before {
+  content: '';
+  height: 14px;
+  width: 1px;
+  background: var(--hairline);
+}
+.snk-locale {
+  order: -1;
+}
+#gameApp #overflowMenu .snk-language {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  order: -2;
+}
+#overflowMenu .snk-language .menu-options {
+  margin: 0;
+  width: 190px;
+  display: flex;
+  flex: 0 1 190px;
+}
+#overflowMenu .snk-language .menu-options button {
+  flex: 1;
+  min-height: 44px;
+}
+.snk-guide {
+  margin-left: auto;
+  flex: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.snk-guide svg,
+.snk-tools #helpBtn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+#overflowMenu .menu-body {
+  grid-template-rows: auto auto 1fr auto;
+}
+#gameApp .snk-lobby [hidden] {
+  display: none;
+}
+@media (max-height: 535px) and (min-aspect-ratio: 9/10) {
+  .snk-tools {
+    left: auto;
+    top: auto;
+    bottom: calc(8px + var(--safe-bottom));
+    right: calc(8px + var(--safe-right));
+    background: var(--felt);
+    border-radius: 12px;
+  }
+}
+@media (max-width: 520px) {
+  #overflowMenu .snk-language .menu-label {
+    display: none;
+  }
+  #gameApp .snk-tools #helpBtn,
+  .snk-tools .snk-locale,
+  .snk-guide {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .snk-films small {
+    font-size: 11px;
+  }
+  .snk-start [data-watch='frame'] {
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 14px;
+  }
+  .snk-start [data-watch='frame'] svg {
+    width: 17px;
+  }
+}
+.snk-lobby.browsing {
+  padding: calc(72px + var(--safe-top)) calc(16px + var(--safe-right)) calc(26px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
+  justify-content: center;
+}
+.snk-lobby.browsing::before {
+  background: linear-gradient(130deg, #031612f2, #041e1be8);
+  backdrop-filter: blur(12px);
+}
+.snk-library {
+  width: min(100%, 600px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.snk-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 0;
+  color: var(--brass);
+}
+.snk-library h2 {
+  font-size: clamp(26px, 4vw, 42px);
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.snk-library p {
+  font-size: 13px;
+  color: #c5d3ce;
+  line-height: 1.55;
+  margin: 0;
+}
+.snk-library .snk-saved {
+  overflow: auto;
+  flex: 1;
+  min-height: 94px;
+  scrollbar-width: thin;
+}
+.snk-saved > p {
+  text-align: center;
+  margin-top: min(8vh, 64px);
+  font-size: 15px;
+}
+.snk-saved > div {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--hairline);
+  gap: 4px;
+}
+.snk-open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  padding: 17px 5px;
+  gap: 7px 4px;
+  text-align: left;
+  align-items: center;
+  font-size: 16px;
+}
+.snk-open strong,
+.snk-open small {
+  text-align: right;
+}
+.snk-open strong {
+  font-size: 15px;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+.snk-open time,
+.snk-open small {
+  color: #c5d3ce;
+  font-size: 13px;
+  font-weight: 450;
+}
+.snk-open:hover {
+  background: #fff1;
+}
+.snk-star {
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+}
+.snk-star[aria-pressed='true'] svg {
+  fill: var(--brass);
+  stroke: var(--brass);
+}
+@media (max-width: 430px) {
+  .snk-open,
+  .snk-open strong {
+    font-size: 13px;
+  }
+  .snk-open time,
+  .snk-open small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 535px) {
+  .snk-lobby.browsing {
+    padding-block: calc(12px + var(--safe-top)) calc(12px + var(--safe-bottom));
+  }
+  .snk-library {
+    gap: 6px;
+  }
+  .snk-library h2,
+  .browsing .snk-tools {
+    display: none;
+  }
+}
+.snk-tools .snk-locale {
+  min-width: 48px;
+}
+@media (max-width: 365px) {
+  .snk-films svg {
+    display: none;
+  }
+  .snk-films button {
+    grid-template-columns: auto;
+  }
+}
+@media (max-height: 535px) and (min-aspect-ratio: 9/10) and (max-width: 600px) {
+  #gameApp .snk-tools #helpBtn,
+  .snk-tools .snk-locale {
+    padding: 0 6px;
+  }
 }

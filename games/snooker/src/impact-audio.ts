@@ -12,6 +12,7 @@ export type Sample = (typeof soundSamples)[Sound][number];
 // Peaking EQ (constant-Q biquad). A narrow correction leaves the initial
 // click intact instead of dulling the entire high end with a low-pass.
 function peakEQ(samples: Float32Array, rate: number, frequency: number, q: number, db: number) {
+  if (frequency >= rate * 0.48) return;
   const w = (2 * Math.PI * frequency) / rate;
   const a = 10 ** (db / 40);
   const alpha = Math.sin(w) / (2 * q);
@@ -40,21 +41,33 @@ export function prepareImpact(name: Sample, samples: Float32Array, rate: number)
   samples.copyWithin(0, skip);
   samples.fill(0, samples.length - skip);
   if (body) {
-    peakEQ(samples, rate, 580, 0.8, -2.5);
-    peakEQ(samples, rate, 3400, 0.8, 2.5);
+    peakEQ(samples, rate, 195, 0.65, -5);
+    peakEQ(samples, rate, 492, 1.4, -4.8);
+    peakEQ(samples, rate, 3600, 0.74, 4.2);
+    peakEQ(samples, rate, 8400, 0.94, 3.2);
   }
-  if (tip) peakEQ(samples, rate, 1990, 2, -5);
-  if (ball) peakEQ(samples, rate, 2220, 3.6, -4.5);
+  if (tip) {
+    peakEQ(samples, rate, 2100, 1.4, -6);
+    peakEQ(samples, rate, 6900, 0.85, 4.4);
+  }
+  if (ball) {
+    // The three velocity layers come from one take. Treat the shared
+    // ringing mode before blending them, retaining the initial crack.
+    peakEQ(samples, rate, 2270, 5.5, -7.2);
+    peakEQ(samples, rate, 4950, 0.92, 3.4);
+    peakEQ(samples, rate, 8200, 0.74, 2.5);
+  }
   if (name === 'ball-pocket') peakEQ(samples, rate, 275, 1.15, -4.5);
 
   // Retain the pocket's own secondary knocks and the cloth-covered rail.
   // The second cue take supplies only the short tip accent on hard strokes.
-  const decayMs = body ? 55 : tip ? 10 : ball ? 65 : Infinity;
+  const decayMs = body ? 46 : tip ? 7 : ball ? 48 : Infinity;
   let peak = 0;
   for (let i = 0; i < samples.length; i++) {
     const ms = (i * 1000) / rate;
-    const decay = Math.exp(-Math.max(0, ms - (tip ? 4 : 14)) / decayMs);
-    samples[i] *= Math.min(1, ms / 0.35) * decay;
+    const decay = Math.exp(-Math.max(0, ms - (tip ? 3 : 10)) / decayMs);
+    const attack = body || ball ? 0.7 + 0.3 * Math.exp(-Math.max(0, ms - 3) / 4) : 1;
+    samples[i] *= Math.min(1, ms / 0.35) * decay * attack;
     peak = Math.max(peak, Math.abs(samples[i]));
   }
   if (!peak) return;
@@ -67,6 +80,17 @@ export function prepareImpact(name: Sample, samples: Float32Array, rate: number)
 export function impactLayer(type: Sound, speed: number) {
   if (type === 'ball') return Math.min(2, Math.max(0, (speed - 0.15) / 1.5));
   if (type === 'cushion') return Math.min(1, Math.max(0, (speed - 0.15) / 2.5));
-  if (type === 'cue') return Math.min(0.16, Math.max(0, (speed - 1.5) * 0.05));
+  if (type === 'cue') return Math.min(0.19, Math.max(0, (speed - 1) * 0.078));
   return 0;
+}
+
+// Keep the two layers phase-aligned. Use the actual impact, never the
+// camera pan, random jitter or the order in which voices were allocated.
+export function impactTone(type: Sound, speed: number, offset = 0) {
+  const energy = Math.min(1, Math.max(0, speed / 4));
+  const edge = Math.min(1, Math.max(0, offset));
+  if (type === 'cue') return { rate: 0.972 + 0.046 * energy - 0.017 * edge, treble: -3.5 + 6 * energy + 2 * edge };
+  if (type === 'ball') return { rate: 0.982 + 0.037 * energy, treble: -1 + 3 * energy };
+  if (type === 'cushion') return { rate: 0.956 + 0.066 * energy, treble: 0 };
+  return { rate: 1, treble: 0 };
 }

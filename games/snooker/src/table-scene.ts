@@ -305,27 +305,69 @@ export function buildCue() {
   root.userData.kind = 'cue';
   const shaftMat = new T.MeshPhysicalMaterial({
     map: texture(cueCanvas()),
-    roughness: 0.36,
+    roughness: 0.39,
     clearcoat: 0.5,
     clearcoatRoughness: 0.22,
     envMapIntensity: 0.4,
   });
   shaftMat.userData.softwareColor = '#cbb07a';
-  const shaft = new T.Mesh(new T.CylinderGeometry(0.00475, 0.0147, 1.465, 24, 1), shaftMat);
+  shaftMat.map!.anisotropy = 8;
+  const shaft = new T.Mesh(new T.CylinderGeometry(0.0048, 0.0147, 1.46, 48), shaftMat);
+  shaft.name = 'ash-shaft';
   shaft.rotation.z = -Math.PI / 2;
-  shaft.position.x = -0.739;
+  shaft.position.x = -0.741;
   root.add(shaft);
-  const ferrule = new T.Mesh(new T.CylinderGeometry(0.0048, 0.0048, 0.012, 20), mat(0xb6a573, 0.3, 0.72));
-  ferrule.rotation.z = -Math.PI / 2;
-  ferrule.position.x = -0.005;
-  root.add(ferrule);
-  const tip = new T.Mesh(new T.CylinderGeometry(0.00475, 0.00475, 0.004, 20), mat(0x668896, 0.97));
-  tip.rotation.z = -Math.PI / 2;
-  tip.position.x = 0.003;
-  root.add(tip);
-  const bumper = new T.Mesh(new T.CylinderGeometry(0.0146, 0.0144, 0.004, 20), mat(0x141613, 0.8));
+  // Axial profiles in mm, including the burnished edge of the leather.
+  // The chalk dome ends at the same +5 mm contact used by shaftPosition.
+  const turn = (name: string, profile: number[][], material: T.Material) => {
+    const geometry = new T.LatheGeometry(
+      profile.map(([x, r]) => new T.Vector2(r * 0.001, x * 0.001)),
+      48,
+    );
+    const part = new T.Mesh(geometry, material);
+    part.name = name;
+    part.rotation.z = -Math.PI / 2;
+    root.add(part);
+    return part;
+  };
+  const brass = mat(0xd1aa65, 0.24, 0.69);
+  brass.envMapIntensity = 1.15;
+  turn(
+    'brass-ferrule',
+    [
+      [-11.1, 4.7],
+      [-10.8, 4.84],
+      [0.74, 4.8],
+      [1, 4.7],
+    ],
+    brass,
+  );
+  turn(
+    'leather-tip',
+    [
+      [1, 4.7],
+      [1.2, 4.75],
+      [3.05, 4.69],
+      [3.46, 4.4],
+    ],
+    mat(0x433c33, 0.63),
+  );
+  turn(
+    'cue-chalk',
+    [
+      [3.26, 4.59],
+      [3.58, 4.34],
+      [3.98, 3.92],
+      [4.42, 3.11],
+      [4.77, 2.1],
+      [4.94, 1.06],
+      [5, 0],
+    ],
+    mat(0x799aaa, 0.96),
+  );
+  const bumper = new T.Mesh(new T.CylinderGeometry(0.0146, 0.0144, 0.006, 32), mat(0x141613, 0.8));
   bumper.rotation.z = -Math.PI / 2;
-  bumper.position.x = -1.475;
+  bumper.position.x = -1.474;
   root.add(bumper);
   const extension = new T.Mesh(new T.CylinderGeometry(0.0147, 0.015, 0.47, 20), mat(0x262227, 0.48));
   extension.rotation.z = -Math.PI / 2;

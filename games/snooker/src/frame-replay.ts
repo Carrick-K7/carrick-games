@@ -2,7 +2,7 @@ import { playbackCue, type BreakStroke, type ReplaySession } from './classic-bre
 import { DT, SnookerGame, type ClothPace, type Mode, type Vec } from './engine';
 import { cuePose, type CuePose } from './stroke';
 
-type FrameShot = BreakStroke & {
+export type FrameShot = BreakStroke & {
   start: ReturnType<SnookerGame['snapshot']>;
   mode: Mode;
   pace: ClothPace;
@@ -12,11 +12,13 @@ type FrameShot = BreakStroke & {
   warning: boolean;
 };
 
-// Only the current frame lives in memory. The rules engine captures "before"
+// The rules engine captures "before"
 // after resolving the nomination, before striking. It never mutates that snapshot.
 const addressTicks = Math.round(0.7 / DT);
 export class FrameHistory {
   private shots: FrameShot[] = [];
+  id = '';
+  started = 0;
   private retryAt?: number;
   get count() {
     return this.shots.length;
@@ -25,6 +27,7 @@ export class FrameHistory {
   clear() {
     this.shots = [];
     this.retryAt = undefined;
+    this.id = '';
   }
   undo() {
     // The live clock keeps running through an undo. Reuse the discarded
@@ -33,6 +36,10 @@ export class FrameHistory {
   }
   shoot(game: SnookerGame, angle: number, power: number, spin: Vec, lift = 0) {
     if (!game.shoot(angle, power, spin, lift)) return false;
+    if (!this.count) {
+      this.id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      this.started = Date.now();
+    }
     const {
       mode,
       frame,
@@ -64,13 +71,16 @@ export class FrameHistory {
   }
 
   replay() {
-    return this.count ? new FrameReplay(this.shots.slice()) : undefined;
+    return this.count ? new FrameReplay(this.snapshot()) : undefined;
+  }
+  snapshot() {
+    return this.shots.slice();
   }
 }
 
 export type Playback = ReplaySession | FrameReplay;
 
-class FrameReplay {
+export class FrameReplay {
   readonly kind = 'frame';
   number = 1;
   game!: SnookerGame;

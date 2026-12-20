@@ -123,6 +123,16 @@ export function shaftPosition(p: CuePose, pull: number) {
   };
 }
 
+// The bridge stays planted during the stroke. Only the shaft slides.
+export function bridgeSeat(p: CuePose) {
+  const c = Math.cos(p.elevation);
+  const along = p.bridge / c - p.contact + p.high * Math.tan(p.elevation);
+  const head = shaftPosition(p, along - TIP);
+  const seat = head.height - shaftRadius(along) / c;
+  const hub = Math.max(0.005, seat - 0.0075);
+  return { x: head.x, y: head.y, hub, spread: Math.min(0.025, 0.009 + hub * 0.49), raised: hub > 0.033 };
+}
+
 export function launchSpeed(p: CuePose, power: number) {
   return (powerToSpeed(power) * 1.32) / (1.32 + 2.5 * ((p.lateral / R) ** 2 + (p.high / R) ** 2));
 }

@@ -2,6 +2,7 @@ import { BaseGame, type GameHost, type GameMenuAction, type GameViewport } from 
 import { cuePose, followTravel, launchSpeed, strokeDuration, strokeTravel, type CuePose } from './stroke';
 import { ReplaySession, type PlaybackCommand } from './classic-break';
 import { FrameHistory, type Playback } from './frame-replay';
+import { FrameArchive, describeFrame, type FrameInfo } from './archive';
 import { Club } from './club';
 import { scoreboard } from './scoreboard';
 import { RECORDING } from './classic-recording';
@@ -35,6 +36,11 @@ const guideNames: Record<number, string> = { 0: 'Off', 35: 'Short', 100: 'Long',
 export class Snooker extends BaseGame {
   private game = new SnookerGame();
   private history = new FrameHistory();
+  private archive = new FrameArchive();
+  private entries: FrameInfo[] = [];
+  private archiveError = false;
+  private lastSaved = '';
+  private watching?: FrameInfo;
   private replay?: Playback;
   private club?: Club;
   private lobby = false;
@@ -91,11 +97,15 @@ export class Snooker extends BaseGame {
       this.club = new Club(app, host.assetUrl('lobby.webp'), this.prefs, {
         start: (mode) => this.enterTable(mode),
         watch: (kind) => this.startReplay(kind),
+        browse: () => this.library(this.archive.list()),
+        open: (entry) => this.openSaved(entry),
+        favorite: (entry) => this.favorite(entry),
         change: (setting) => this.configure(setting),
       });
     }
     this.hud = new Hud(this.canvas, this.shot, {
       history: () => this.startReplay('frame'),
+      favorite: () => this.favorite(this.watching),
       playback: (command) => this.playback(command),
       view: (view) => this.chooseView(view),
       place: () => this.togglePlacement(),
@@ -196,7 +206,7 @@ export class Snooker extends BaseGame {
       width: this.width,
       height: this.height,
       dpr: this.pixelRatio,
-      top: top + (narrow ? 116 : 64),
+      top: top + (narrow ? 116 : 64) + (this.replay ? 48 : 0),
       bottom: bottom + (narrow || this.height <= 450 ? 76 : 96),
       left: left + 10,
       right: right + 10,
@@ -306,6 +316,7 @@ export class Snooker extends BaseGame {
     if (this.placing) return;
     const game = this.game;
     if (!game.shotCount && this.history.count) this.history.clear();
+    if (game.status !== 'moving' && this.history.count) this.saveFrame();
     this.score = game.scores[0];
     if (game.status === 'decision' && game.foul && !game.humanTurn) {
       this.notify(['Foul · CPU +' + game.foul.points, '你犯规，电脑 +' + game.foul.points + ' · ' + game.foul.reason]);
@@ -374,6 +385,8 @@ export class Snooker extends BaseGame {
 
   private refreshClub() {
     this.club?.render({
+      entries: this.entries,
+      archiveError: this.archiveError,
       zh: this.isZhLang(),
       dark: this.isDarkTheme(),
       lobby: this.lobby,
@@ -462,10 +475,57 @@ export class Snooker extends BaseGame {
     this.host.presentation?.setActions?.(actions);
   }
 
-  private startReplay(kind: Playback['kind']) {
+  private async library(request: Promise<FrameInfo[]>) {
+    try {
+      this.entries = await request;
+      this.archiveError = false;
+      const watching = this.watching;
+      if (watching) this.watching = this.entries.find((f) => f.id === watching.id) ?? { ...watching, favorite: false };
+    } catch {
+      this.archiveError = true;
+    }
+    if (this.disposed) return;
+    this.refreshClub();
+    this.hudDirty = true;
+  }
+
+  private saveFrame() {
+    const info = describeFrame(this.history, this.game);
+    // Aiming, nominations and opening a replay must not rewrite a long frame.
+    const key = JSON.stringify(info);
+    if (!this.archiveError && key === this.lastSaved) return;
+    this.lastSaved = key;
+    void this.library(this.archive.save(info, this.history));
+  }
+
+  private favorite(entry?: FrameInfo) {
+    if (!entry || this.presentationPaused) return;
+    void this.library(this.archive.favorite(entry.id, !entry.favorite));
+  }
+
+  private async openSaved(entry: FrameInfo) {
+    try {
+      const playback = await this.archive.play(entry);
+      if (!this.lobby || !this.club?.browsing || this.disposed) return;
+      if (playback) return this.startReplay('frame', { playback, entry });
+    } catch {
+      // A stale or unreadable record must leave the live table untouched.
+    }
+    this.archiveError = true;
+    this.refreshClub();
+  }
+
+  private startReplay(kind: Playback['kind'], saved?: { playback: Playback; entry: FrameInfo }) {
     if (this.replay || this.disposed || this.pending || this.presentationPaused) return;
-    const replay = kind === 'classic' ? new ReplaySession(RECORDING) : this.history.replay();
+    const replay = saved?.playback ?? (kind === 'classic' ? new ReplaySession(RECORDING) : this.history.replay());
     if (!replay) return;
+    this.watching = saved?.entry;
+    if (kind === 'frame' && !saved) {
+      this.watching = describeFrame(this.history, this.game);
+      this.watching.favorite = !!this.entries.find((f) => f.id === this.history.id)?.favorite;
+      this.saveFrame();
+    }
+    this.needsFit = true;
     this.fromLobby = this.lobby;
     this.lobby = false;
     this.cancelInteraction();
@@ -474,7 +534,7 @@ export class Snooker extends BaseGame {
     this.audio.unlock();
     this.replay = replay;
     replay.onEvent = (event) => this.audio.play(event, this.pan(event.point));
-    replay.onStrike = (power, cue) => this.audio.strike(power, this.pan(cue));
+    replay.onStrike = (power, cue) => this.audio.strike(power, this.pan(cue), replay.shot.spin);
     this.previousView = { view: this.prefs.view, overview: this.overview };
     this.chooseView(this.prefs.view);
     this.position++;
@@ -493,6 +553,8 @@ export class Snooker extends BaseGame {
     }
     this.previousView = undefined;
     this.replay = undefined;
+    this.watching = undefined;
+    this.needsFit = true;
     this.position++;
     this.actions();
     this.changed();
@@ -579,10 +641,13 @@ export class Snooker extends BaseGame {
   }
 
   private undo() {
-    if (!this.canAct || this.placing) return;
+    if (!this.canAct || this.placing || this.game.mode !== 'practice' || !this.game.undoStack.length) return;
     this.cancelInteraction();
+    // undo() notifies positionChanged synchronously. Shorten the log before
+    // that callback can pair a restored score with the discarded shot.
+    this.history.undo();
     if (this.game.undo()) {
-      this.history.undo();
+      if (!this.history.count) this.saveFrame();
       this.actions();
       this.notify(['Shot undone', '已撤销上一杆']);
       this.suggest();
@@ -676,6 +741,14 @@ export class Snooker extends BaseGame {
   }
 
   handleInput(e: KeyboardEvent | TouchEvent | MouseEvent) {
+    if (
+      this.lobby &&
+      !this.presentationPaused &&
+      e instanceof KeyboardEvent &&
+      e.type === 'keydown' &&
+      e.key === 'Escape'
+    )
+      this.club?.back();
     if (!this.running || this.presentationPaused || this.lobby) return;
     if (
       e.target instanceof Element &&
@@ -796,7 +869,7 @@ export class Snooker extends BaseGame {
             pose: stroke.pose,
             elapsed: dt,
           };
-          this.audio.strike(stroke.power, this.pan(g.cue));
+          this.audio.strike(stroke.power, this.pan(g.cue), stroke.spin);
           this.lift = 0;
           this.actions();
           this.shot.spin = { x: 0, y: 0 };
@@ -827,7 +900,7 @@ export class Snooker extends BaseGame {
         if (this.history.shoot(g, shot.angle, shot.power, shot.spin)) {
           this.actions();
           this.following = { speed: launchSpeed(pose, shot.power), pose, angle: shot.angle, elapsed: 0 };
-          this.audio.strike(shot.power, this.pan(g.cue));
+          this.audio.strike(shot.power, this.pan(g.cue), shot.spin);
         } else {
           this.plan = null;
           this.think = 0;
@@ -887,6 +960,8 @@ export class Snooker extends BaseGame {
       this.hud.show(g, {
         score,
         replay,
+        watching: this.watching,
+        archiveError: this.archiveError,
         zh,
         view: this.prefs.view,
         loading: this.loading && this.prefs.view !== '2d',
@@ -1053,6 +1128,7 @@ export class Snooker extends BaseGame {
     this.release3D();
     this.two.release();
     this.club?.dispose();
+    this.archive.close();
     this.hud.dispose();
     this.host.presentation?.setActions?.([]);
     super.destroy();

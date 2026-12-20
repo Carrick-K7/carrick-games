@@ -2,11 +2,33 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { SnookerGame, DT, type PhysicsEvent } from '../src/engine';
 import { FrameHistory } from '../src/frame-replay';
+import { describeFrame, frameLabels, readReplay } from '../src/archive';
 
 function settle(game: SnookerGame) {
   for (let step = 0; game.status === 'moving' && step < 50 / DT; step++) game.tick(DT);
   assert.notEqual(game.status, 'moving');
 }
+
+it('round trips a saved practice shot through structured clone, validates snapshots and separates new frames', () => {
+  const log = new FrameHistory();
+  const game = new SnookerGame('practice', 'fast');
+  assert.ok(log.shoot(game, 0.04, 12, { x: 0.2, y: 0 }, 6));
+  settle(game);
+  const f = structuredClone(describeFrame(log, game));
+  const shots = structuredClone(log.snapshot());
+  assert.match(frameLabels(f, true).mode, /练习/);
+  assert.match(frameLabels(f, false).frame, /Frame 1/);
+  const playback = readReplay(f, shots)!;
+  playback.advance(50);
+  assert.ok(playback.complete);
+  assert.deepEqual(playback.game.snapshot(), game.snapshot());
+  assert.equal(readReplay(f, []), undefined);
+  shots[0].start.balls[1].pocket = 7;
+  assert.equal(readReplay(f, shots), undefined);
+  log.clear();
+  assert.ok(log.shoot(game, 0, 3, { x: 0, y: 0 }));
+  assert.notEqual(f.id, log.id);
+});
 
 it('replays the actual human foul and CPU reply without changing the live game or emitting seek sounds', () => {
   const live = new SnookerGame();

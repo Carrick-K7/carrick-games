@@ -1,3 +1,5 @@
+import { CuePaint, paintRest } from './cue-paint';
+import type { MechanicalRest } from './rest';
 import * as T from 'three';
 import { BallFinish } from './ball-finish';
 import { R } from './engine';
@@ -487,6 +489,19 @@ export class Software3D {
     this.finish.draw(c, base, p.x, p.y, r);
     c.restore();
   }
+  private paint = new CuePaint();
+  private drawRest(o: MechanicalRest) {
+    if (!o.seat) return;
+    const { hub, spread, skew } = o.seat;
+    const project = (x: number, y: number, z: number) =>
+      this.project(new T.Vector3(x, y, z).applyMatrix4(o.matrixWorld));
+    const a = project(0, hub, 0);
+    if (a.z > 1 || a.z < 0) return;
+    const b = project(0, hub, 0.02),
+      d = project(0, hub + 0.02, 0);
+    const scale = Math.max(Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(a.x - d.x, a.y - d.y)) / 0.02;
+    paintRest(this.ctx, project, hub, spread, skew, scale);
+  }
   private drawCue(o: T.Object3D) {
     const localDepth = (x: number) =>
       -o.localToWorld(new T.Vector3(x, 0, 0)).applyMatrix4(this.camera.matrixWorldInverse).z;
@@ -498,7 +513,7 @@ export class Software3D {
       end = -1.475;
     if (tipDepth < near) start = (-1.475 * (near - tipDepth)) / (buttDepth - tipDepth);
     if (buttDepth < near) end = (-1.475 * (near - tipDepth)) / (buttDepth - tipDepth);
-    const clipped = start !== 0 || end !== -1.475;
+
     const c = this.ctx,
       to = (x: number, z = 0) => this.project(o.localToWorld(new T.Vector3(x, 0, z))),
       a = to(start),
@@ -513,63 +528,10 @@ export class Software3D {
     c.save();
     c.translate(a.x, a.y);
     c.rotate(angle);
-    c.beginPath();
-    c.moveTo(0, -ar);
-    c.lineTo(len, -br);
-    c.lineTo(len, br);
-    c.lineTo(0, ar);
-    c.closePath();
     c.shadowColor = '#0007';
     c.shadowBlur = 4;
     c.shadowOffsetY = 3;
-    const g = c.createLinearGradient(0, -br, 0, br);
-    g.addColorStop(0, '#89724b');
-    g.addColorStop(0.35, '#ddc591');
-    g.addColorStop(1, '#a08455');
-    c.fillStyle = g;
-    c.fill();
-    c.shadowColor = 'transparent';
-    c.clip();
-    c.strokeStyle = '#5d43274c';
-    c.lineWidth = 0.5;
-    for (let n = -2; n < 3; n++) {
-      c.beginPath();
-      for (let x = 0; x < len; x += 5) {
-        const y = n * 0.5 + Math.sin(x / 40 + n) * 0.3;
-        if (x) c.lineTo(x, y);
-        else c.moveTo(x, y);
-      }
-      c.stroke();
-    }
-    if (!clipped) {
-      for (const sign of [-1, 1]) {
-        c.beginPath();
-        c.moveTo(len * 0.55, sign * br * 0.65);
-        c.quadraticCurveTo(len * 0.67, 0, len * 0.78, 0);
-        c.lineTo(len, 0);
-        c.lineTo(len, sign * br * 1.1);
-        c.lineTo(len * 0.72, sign * br * 0.8);
-        c.closePath();
-        c.fillStyle = '#171914';
-        c.fill();
-        c.strokeStyle = '#c9b785';
-        c.lineWidth = 0.45;
-        c.stroke();
-      }
-      c.beginPath();
-      c.moveTo(len * 0.8, 0);
-      c.lineTo(len * 0.99, -br * 0.58);
-      c.lineTo(len * 0.99, br * 0.58);
-      c.closePath();
-      c.fillStyle = '#827046';
-      c.fill();
-    }
-    if (start === 0) {
-      c.fillStyle = '#ab9b69';
-      c.fillRect(0, -ar, Math.max(2, len * 0.008), ar * 2);
-      c.fillStyle = '#698895';
-      c.fillRect(-1, -ar, 1.5, ar * 2);
-    }
+    this.paint.draw(c, len, ar, br, -start / 1.475, -end / 1.475);
     c.restore();
   }
   private drawDynamic(o: T.Object3D) {
@@ -635,6 +597,7 @@ export class Software3D {
       if (!this.visible(o) || !this.dynamic(o)) return;
       if (o.userData.kind === 'ball') balls.push(o as T.Mesh);
       else if (o.userData.kind === 'cue') cue = o;
+      else if (o.userData.kind === 'rest') this.drawRest(o as MechanicalRest);
       else if (o.parent?.userData.kind !== 'cue' && !o.userData.skipSoftware) this.drawDynamic(o);
     });
     balls.sort((a, b) => this.project(b.position).z - this.project(a.position).z);
