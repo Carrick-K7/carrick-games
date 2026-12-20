@@ -38,38 +38,17 @@ const VILLA_SCENIC_ROAD_SAMPLES: readonly RoadPoint[] = Array.from({ length: 145
   const a = i / 144 * Math.PI * 2, r = VILLA_SCENIC_ROAD;
   return { x: r.x + Math.cos(a) * r.radiusX, z: r.z + Math.sin(a) * r.radiusZ };
 });
-/** Garage driveway, now aligned with the first bay's new x after the garage
- *  moved east with the enlarged house. */
-/** The bay apron in front of the garage's south wall. It reaches from the
- *  first roller door to the last one, so every bay is entered off paved
- *  ground instead of the lawn. */
+// The motor court feeds one sweeping drive, with a single short spur
+// from the north edge of the garden oval to the front steps.
 export const VILLA_GARAGE_APRON = { minX: 29, maxX: 62, minZ: 2, maxZ: 5, centreX: 45.5, width: 33 } as const;
 export const VILLA_GARAGE_DRIVE: readonly RoadPoint[] = [
-  // Centred east of the house's east wall: the old x=32.4 line let the shoulder
-  // reach x=27.5, inside the east lounge — a real clip, not a cosmetic one.
-  // The north end stops 1 m short of the garage facade so its 8.8 m ribbon no
-  // longer overlaps the wall piers beside the 4.5 m bay opening.
-  { x: 34, z: 3 }, { x: 34, z: 12 }, { x: 31, z: 22 }, { x: 25.5, z: 29 }];
-/** A through-road across the front of the house, joining both ends of the long
- *  southern branch. With it the estate has two independent loops instead of one
- *  out-and-back line, which is the point of the added roads. */
-export const VILLA_FRONT_LINK: readonly RoadPoint[] = [
-  // The west approach swings north of the vegetable patch: the old line ran
-  // through the beds, its centreline 0.19 m from their corner, which left the
-  // asphalt growing crops and no car able to pass.
-  { x: -9, z: 33 }, { x: -2, z: 28 }, { x: 3, z: 22 }, { x: 5, z: 15.6 },
-  // The east approach swings wide of the orange tree at (23.2, 19).
-  { x: 13, z: 16.2 }, { x: 19, z: 21.2 }, { x: 25, z: 27.4 }];
-/** A second descent down the east side, so the garage apron is not a dead end. */
+  {x:34,z:3},{x:34,z:12},{x:32,z:20},{x:30,z:24},{x:27,z:27},{x:23,z:29},{x:16,z:31}];
+export const VILLA_FRONT_LINK: readonly RoadPoint[] = [{x:3.4,z:28.7},{x:3.4,z:17.4},{x:1.6,z:12.6}];
 const VILLA_EAST_LINK: readonly RoadPoint[] = [
-  // The north end now starts on the apron right at the SUV's bay-4 door instead
-  // of 7 m west of it: the old x=40 line left no road outside bay 4 at all.
-  { x: 46.9, z: 4 }, { x: 44.5, z: 13 }, { x: 40.5, z: 26 }, { x: 35, z: 45 }, { x: 31.4, z: 60 }];
-/** Short spur from the front link to the entrance forecourt. */
-export const VILLA_ENTRY_SPUR: readonly RoadPoint[] = [{ x: 3.4, z: 17.4 }, { x: 1.6, z: 12.6 }];
+  {x:46.9,z:4},{x:45,z:10},{x:41,z:13},{x:36,z:15},{x:32,z:20}];
 export const VILLA_ESTATE_ROAD_PATHS: readonly (readonly RoadPoint[])[] = [
   VILLA_SCENIC_ROAD_SAMPLES, VILLA_SOUTH_ROAD_SAMPLES,
-  VILLA_GARAGE_DRIVE, VILLA_FRONT_LINK, VILLA_EAST_LINK, VILLA_ENTRY_SPUR];
+  VILLA_GARAGE_DRIVE, VILLA_FRONT_LINK, VILLA_EAST_LINK];
 export function villaDistanceToRoad(x: number, z: number): number {
   let best = Infinity;
   for (const path of VILLA_ESTATE_ROAD_PATHS) for (let i = 1; i < path.length; i++) {
@@ -92,12 +71,15 @@ export function createVillaDrivingCourse(parent: THREE.Object3D): { colliders: V
   const paint = villaMaterial(0xffffff, .97), bark = villaMaterial(0x7c634a, .94), leaf = villaMaterial(0x526d49, .97);
   asphalt.name = 'estate-road-asphalt'; shoulder.name = 'estate-road-shoulder'; paint.name='estate-road-edge-paint';
   asphalt.map = shoulder.map = paint.map = mineralAggregate(); asphalt.vertexColors=shoulder.vertexColors=paint.vertexColors=true;
-  const runs:DriveRun[]=VILLA_ESTATE_ROAD_PATHS.map((points,i)=>({points,width:points===VILLA_GARAGE_DRIVE?VILLA_SCENIC_ROAD.drivewayWidth:VILLA_SCENIC_ROAD.width, y:.038+i*.002,verge:true}));
-  // The bay apron now serves the whole south wall of the big garage: it
-  // reaches from the first roller door to the east one, so every bay is
-  // entered off paved ground instead of the lawn.
-  runs.push({points:[{x:VILLA_GARAGE_APRON.centreX,z:VILLA_GARAGE_APRON.minZ},{x:VILLA_GARAGE_APRON.centreX,z:3.5},{x:VILLA_GARAGE_APRON.centreX,z:VILLA_GARAGE_APRON.maxZ}],width:VILLA_GARAGE_APRON.width,y:.048,verge:false},
-    {points:[{x:46.5,z:4.5},{x:44,z:13},{x:41,z:22},{x:38,z:30}],width:6.3,y:.049,verge:true});
+  // Join the approach and entry in one ribbon so their corner shares a
+  // cross-section. The internal guidance lines stay under the paved court.
+  const runs: DriveRun[] = [
+    { points: VILLA_SCENIC_ROAD_SAMPLES, width: VILLA_SCENIC_ROAD.width, y: .038, verge: true },
+    { points: VILLA_SOUTH_ROAD_SAMPLES, width: VILLA_SCENIC_ROAD.width, y: .040, verge: true },
+    { points: [{x:33,z:14}, ...VILLA_GARAGE_DRIVE.slice(2)], width: VILLA_SCENIC_ROAD.drivewayWidth, y: .042, verge: true },
+    { points: VILLA_FRONT_LINK, width: VILLA_SCENIC_ROAD.width, y: .044, verge: true },
+    { points: [{x:45.5,z:2},{x:45.5,z:3.5},{x:45.5,z:5}], width: VILLA_GARAGE_APRON.width, y: .048, verge: false },
+  ];
   const mask=junctionMask(runs);
   for(const run of runs){
     const stations=roadStations(run,villaRoadCrossSection);

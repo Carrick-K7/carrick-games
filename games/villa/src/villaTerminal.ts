@@ -47,7 +47,7 @@ export interface VillaTerminal {
   readonly visible: boolean;
   readonly cameraId: string | null;
   readonly homeSelected: boolean;
-  show(snapshot: VillaTerminalSnapshot, section?: 'pets' | 'vehicles'): void;
+  show(snapshot: VillaTerminalSnapshot, section?: 'pets' | 'vehicles' | 'home' | 'settings'): void;
   hide(): void;
   update(snapshot: VillaTerminalSnapshot): void;
   presentCamera(canvas: HTMLCanvasElement | null): void;
@@ -140,7 +140,7 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
   };
   const head = document.createElement('div'); head.className = 'vt-head'; panel.append(head);
   const heading = document.createElement('div'); head.append(heading);
-  const title = text('h2', 'Villa smart terminal', '别墅智能终端', heading);
+  const title = text('h2', 'Home controls', '住宅控制', heading);
   const titleId = `villa-terminal-title-${Math.random().toString(36).slice(2, 9)}`; title.id = titleId; panel.setAttribute('aria-labelledby', titleId);
   const sub = text('div', '', '', heading, 'vt-sub'); sub.dataset.villaTerminalVersion = '';
   const close = button('×', '×', head, actions.close); close.className = 'vt-close'; close.dataset.villaTerminalClose = '';
@@ -205,9 +205,9 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
   const carNavigation = createVillaCarNavigationPanel(vehiclesPage, tabButtons.get('vehicles')!, actions, () => !root.hidden && tab === 'vehicles' && !!current);
   const vehicleList = document.createElement('div'); vehicleList.className = 'vt-weather'; vehiclesPage.append(vehicleList);
   const vehicleRows = new Map<string, { state: HTMLElement; action: HTMLButtonElement }>();
-  // The three road vehicles are fixed, so the rows are authored once and only
+  // The road vehicles are fixed, so the rows are authored once and only
   // their state text and enabled action change with each snapshot.
-  for (const [id, en, zh] of [['car', 'Sedan', '轿车'], ['pickup', 'Pickup', '皮卡'], ['suv', 'SUV', 'SUV']] as const) {
+  for (const [id, en, zh] of [['car','Model S Plaid','Model S Plaid'],['pickup','F-150 Platinum Plus','F-150 Platinum Plus'],['suv','Cayenne Turbo GT','Cayenne Turbo GT'],['roadster','Roadster','Roadster'],['cabriolet','911 Turbo S Cabriolet','911 Turbo S 敞篷']] as const) {
     const row = document.createElement('div'); row.className = 'vt-row'; row.dataset.villaVehicle = id; vehicleList.append(row);
     text('span', en, zh, row);
     const state = text('span', '', '', row, 'vt-note');
@@ -253,7 +253,7 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     }
     for (const item of localizations) setText(item.node, snapshot.zh ? item.zh : item.en);
     setText(sub, `Warm Villa ${snapshot.version}`);
-    setAttr(close, 'aria-label', snapshot.zh ? '关闭智能终端' : 'Close smart terminal');
+    setAttr(close, 'aria-label', snapshot.zh ? '关闭住宅控制' : 'Close home controls');
     for (const [id, item] of lightButtons) setAttr(item, 'aria-pressed', String(snapshot.home.roomLights[id]));
     updateClock(snapshot.home.clock,snapshot.zh);
     if(tab==='pets')updatePets(snapshot.home.clock,snapshot.feeders,snapshot.pets,snapshot.zh,snapshot.home.weather==='rain'||snapshot.home.rain>.18);

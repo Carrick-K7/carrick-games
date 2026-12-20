@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { gameModuleUrl } from '../../../tests/support/releases';
 import { villaRegression } from './villaBrowserCases';
 import { boardRoadCar, chooseRoadRoute, draw, leaveRoadCar, mountWitness, releaseWitness, rideTo, tick, use, viewport } from './executiveCockpitWitness';
+import { TOW_SECONDS } from '../src/villaHangar.js';
 import { VILLA_HANGAR, VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_G700 } from '../src/villaAirfieldLayout.js';
 
 const wrap = (r:number) => Math.atan2(Math.sin(r), Math.cos(r));
@@ -56,17 +57,23 @@ async function grandJetLoop(page:Page, touch:boolean, driveToAirport=true) {
     const service=async (id:'next'|'prev'|'use')=>panel(page,touch,'sys',id);
     const ground=()=>page.evaluate(()=>{
       const {g}=(window as any).sight,sys=g.state.grandJetVisit.suite.systems;
-      return [g.state.grandJet.z,sys.towing,sys.opening,sys.dispatch];
+      return [g.state.grandJet.x,g.state.grandJet.z,sys.towing,sys.opening,sys.dispatch];
     });
-    await service('use');await tick(page,580);
-    expect(await ground()).toEqual([VILLA_HANGAR.z,false,1,false]);
+    const tow = async () => {
+      await service('use');
+      await tick(page, TOW_SECONDS * 20 - 10);
+      expect((await ground())[2]).toBe(true);
+      await tick(page, 20);
+    };
+    await tow();
+    expect(await ground()).toEqual([VILLA_HANGAR.x,VILLA_HANGAR.z,false,1,false]);
     await service('next');await service('use');await tick(page,90);
-    expect(await ground()).toEqual([VILLA_HANGAR.z,false,0,false]);
+    expect(await ground()).toEqual([VILLA_HANGAR.x,VILLA_HANGAR.z,false,0,false]);
     await service('prev');await service('use');await tick(page,5);
-    expect(await ground()).toEqual([VILLA_HANGAR.z,false,0,false]);
+    expect(await ground()).toEqual([VILLA_HANGAR.x,VILLA_HANGAR.z,false,0,false]);
     await service('next');await service('use');await tick(page,90);
-    await service('prev');await service('use');await tick(page,580);
-    expect(await ground()).toEqual([VILLA_PRIVATE_G700.z,false,1,true]);
+    await service('prev');await tow();
+    expect(await ground()).toEqual([VILLA_PRIVATE_G700.x,VILLA_PRIVATE_G700.z,false,1,true]);
     await walkTo(page,branch.x,branch.z);
   }
   await walkTo(page, VILLA_PRIVATE_G700.boarding.x, VILLA_PRIVATE_G700.boarding.z);

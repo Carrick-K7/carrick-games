@@ -23,7 +23,7 @@ function everydayMat(kind:'wool'|'rubber'){
 export function roomFinishes(){
   const plank=ordered('quartered-oak','white','oak','#f3e9de',.61,true),stone=ordered('honed-mineral-floor','#f1e5cf','limestone','#f3f0e8',.71,true);
   const floor:Record<FloorTrade,THREE.MeshStandardMaterial>={plank,parquet:plank,washed:plank,terrazzo:stone,wool:everydayMat('wool'),rubber:everydayMat('rubber')};
-  return {floor,wall:ordered('lime-finish','#ddd9ce','plaster','#f6f7f3',.96,true),ceiling:ordered('chalk-soffit','#e9e6dc','plaster','#fffdf9',.98),
+  return {floor,wall:ordered('lime-finish','#ddd9ce','plaster','#f6f7f3',.96,true),ceiling:ordered('chalk-soffit','#e9dcc5','plaster','#e9dcc5',.94,true),
     rail:ordered('waxed-ash','#b8a58d','oak','#e3e3da',.66),board:ordered('limed-oak-wall','#a89475','oak','#e6ddd0',.67,true),
     reveals:villaMaterial('#726b61',.91), tile:villaMaterial('#c5d1c1',.32),ceramicJoint:villaMaterial('#b9b6a7',.91)};
 }
@@ -33,24 +33,28 @@ export type RoomFinishes=ReturnType<typeof roomFinishes>;
  *  living room, a soft bedroom, a cool wet room and a dark cinema must not read
  *  as one undifferentiated white box. */
 export type InteriorTint = readonly [number, number, number];
-const NEUTRAL_TINT: InteriorTint = [1, 1, 1];
+// Linear reflectance relative to the mineral base coat. Keep the ceiling
+// bright, with just enough of the surrounding colour to soften the junction.
+const NEUTRAL_TINT: InteriorTint = [.84,.73,.59];
 const ROOM_TINT: Record<string, InteriorTint> = {
-  'living': [1.030, 1.000, .948], 'east-lounge': [1.026, 1.000, .952],
-  'kitchen': [1.014, 1.000, .980], 'tea-room': [1.004, .994, .970],
-  'master': [1.004, .970, .966], 'guest': [1.004, .970, .966],
-  'wardrobe': [1.002, .988, .978], 'ensuite': [.962, .992, 1.020],
-  'bath': [1, 1, 1], 'cinema': [1, 1, 1],
-  'gaming': [.972, .982, 1.004], 'snooker': [1.002, .994, .984],
-  'gym': [.992, 1.000, 1.000], 'utility': [.996, 1.000, .996],
-  'study': [1.000, .992, .970], 'reading-hall': [1.000, .982, .958],
-  'massage': [1.000, .986, .972], 'gallery': [1.020, 1.000, .960],
+  living:[.88,.69,.49], 'east-lounge':[.86,.67,.46], dining:[.79,.59,.41],
+  kitchen:[.91,.82,.68], 'tea-room':[.49,.58,.41],
+  master:[.69,.54,.46], guest:[.75,.64,.55],
+  wardrobe:[.72,.61,.46], ensuite:[.56,.65,.63],
+  bath:[.56,.65,.63], cinema:[1,1,1],
+  gaming:[.52,.59,.62], snooker:[.39,.52,.43],
+  gym:[.69,.74,.68], utility:[.73,.74,.66],
+  study:[.49,.51,.38], 'reading-hall':[.78,.63,.46],
+  massage:[.73,.60,.51], gallery:[.90,.81,.68],
 };
 /** The room that owns this point, and its paint. A soffit is the same room one
  *  step quieter, so the ceiling never reads as a second, colder plane. */
 export function roomTint(x:number, y:number, z:number, kind:'wall'|'ceiling'='wall'): InteriorTint {
-  const base = ROOM_TINT[villaRoomAt({x,y,z}).id] ?? NEUTRAL_TINT;
+  const room = villaRoomAt({x,y,z}).id;
+  if (kind === 'ceiling' && room === 'cinema') return [.26,.28,.27];
+  const base = ROOM_TINT[room] ?? NEUTRAL_TINT;
   return kind === 'ceiling'
-    ? [1 + (base[0]-1)*.45, 1 + (base[1]-1)*.45, 1 + (base[2]-1)*.45]
+    ? [1 + (base[0]-1)*.21, 1 + (base[1]-1)*.21, 1 + (base[2]-1)*.21]
     : base;
 }
 export function putInteriorFloor(b:VillaModelBuilder,v:VillaBlock,top:number,m:RoomFinishes){
@@ -196,6 +200,10 @@ export function fitCeiling(b:VillaModelBuilder,m:RoomFinishes){
       const section=CORNICE_SECTION.map(([d,h])=>[side*d,h] as [number,number]);
       const g=millSection(run.axis,length,section);
       const tint=roomTint(run.axis==='x'?mid:face,run.base+1.7,run.axis==='x'?face:mid,'wall');
+      // Smoked oak reveal under the cove. The return sits within the
+      // projection of the moulding and never bridges a door or glazing.
+      const trim=millSection(run.axis,length,[[0,.071],[side*.024,.071],[side*.024,.099],[0,.099]]);
+      b.geometry(tintGeometry(trim,[.59,.44,.31]),m.board,run.axis==='x'?[mid,ceilingY,face]:[face,ceilingY,mid]);
       b.geometry(tintGeometry(g,tint),m.ceiling,run.axis==='x'?[mid,ceilingY-.002,face]:[face,ceilingY-.002,mid]);
     }
   }

@@ -111,16 +111,43 @@ test.describe('Villa’s direct help and browser-owned game window', () => {
       await expect(page.locator('#helpOverlay')).toBeHidden();
       await waitForPointerLock(page, null);
     });
+    await test.step('Switching tabs pauses until an explicit dismissal and drops held input', async () => {
+      const pause = page.locator('#overflowMenu');
+      await page.keyboard.down('w');
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Reflect.deleteProperty(document, 'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await expect(pause).toBeVisible();
+      await expect(pause).toHaveAccessibleName(/已暂停|Paused/);
+      await expect(page.locator('#menuCloseBtn')).toHaveAccessibleName(/继续游玩|Resume/);
+      await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
+      await expect(page.locator('#menuCloseBtn')).toBeFocused();
+      const position = await canvas.getAttribute('data-villa-position');
+      await page.keyboard.up('w');
+      await page.waitForTimeout(300);
+      await expect(canvas).toHaveAttribute('data-villa-position', position!);
+      await waitForPointerLock(page, null);
+      await page.keyboard.press('Escape');
+      await expect(pause).toBeHidden();
+      await expect(page.locator('#helpBtn')).toHaveAccessibleName(/庄园菜单|Villa menu/);
+      await expect(canvas).toHaveAttribute('data-game-presentation', 'active');
+      await waitForPointerLock(page, null);
+    });
     await test.step('F never requests fullscreen and the guide offers no such action', async () => {
       await page.keyboard.press('f');
       await assertWindow(page); await assertRenderedCamera(page);
       await expect(canvas).not.toHaveAttribute('aria-label', /fullscreen|全屏/i);
-      await page.locator('#helpBtn').click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#menuCloseBtn')).toBeFocused();
+      await page.locator('[data-action-id="villa-guide"]').click();
       // Browser-owned F11 may be explained in notes, never offered as a game action.
       const actionRows = page.locator('#keyboardPanel .input-map-row');
       await expect(actionRows).not.toHaveCount(0);
       await expect(actionRows.filter({ hasText: /fullscreen|全屏/i })).toHaveCount(0);
-      await page.locator('#helpBtn').click();
+      await page.locator('#helpCloseBtn').click();
       await expect(canvas).toBeFocused();
       expect(await page.evaluate(() => (window as any).__nativeCalls)).toBe(0);
     });

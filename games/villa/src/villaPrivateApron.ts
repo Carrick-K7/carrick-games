@@ -1,3 +1,4 @@
+import { HANGAR_FOOTPATH } from './villaHangar.js';
 import { VILLA_GRAND_JET as jet } from './villaGrandJetModelDatums.js';
 import { GRAND_JET_WING } from './villaG700Wings.js';
 
@@ -201,7 +202,7 @@ export const VILLA_PRIVATE_BRANCHES={
   skylarkRun:panel(s.x-1.3,128.5,67.5,70.5), skylarkApproach:panel(s.x-1.3,s.x+1.3,70.5,s.z+1.3),
   willowRun:panel(w.x-1.2,s.x-1.3,67.5,70.5), willowApproach:panel(w.x-1.2,w.x+1.2,70.5,w.z+1.1)
 };
-export const VILLA_PRIVATE_WALK_PANELS=[VILLA_PRIVATE_PROMENADE,...Object.values(VILLA_PRIVATE_BRANCHES)];
+export const VILLA_PRIVATE_WALK_PANELS=[VILLA_PRIVATE_PROMENADE,...Object.values(VILLA_PRIVATE_BRANCHES),...HANGAR_FOOTPATH];
 const route=(end:{x:number;z:number},cross:number)=>[{x:123,z:22},{x:130,z:22},{x:130,z:cross},{x:end.x,z:cross},end];
 export const VILLA_PRIVATE_BOARDING_ROUTES={willow:route(w,69),skylark:route(s,69),g700:route(g,43)};
 export const VILLA_PRIVATE_WALK=VILLA_PRIVATE_BOARDING_ROUTES.willow;

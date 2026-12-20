@@ -30,6 +30,9 @@ villaCore('Villa: real viewport aspect, all screen shapes, and resize without re
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-id', 'villa');
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
   await page.keyboard.press('Escape');
+  await expect(page.locator('#overflowMenu')).toBeVisible();
+  await page.locator('#menuCloseBtn').click();
+  await expect(page.locator('#overflowMenu')).toBeHidden();
   const state = () => page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('#gameCanvas')!;
     return { position: c.dataset.villaPosition, look: c.dataset.villaLook };

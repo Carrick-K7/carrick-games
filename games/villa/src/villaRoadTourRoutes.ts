@@ -53,12 +53,17 @@ class Trip {
   fromMotor(s:number) {
     const {drop,highway,accessFor,gateFor}=villaRoadTourLayout();
     if(this.dest==='airport' && s<drop) {this.motor(s,drop);return;}
-    this.motor(s,highway.length);
+
     if(this.dest==='garage'){
       const bay=accessFor(this.spec.id).path.points[0];
       const path=new RoadPath([bay,...bayLink(bay.x)]);
-      this.add(path,path.length,0,DRIVE);return;
+      const join=path.at(path.length).x-60;
+      if(s<=highway.length-join) {
+        this.motor(s,highway.length-join);
+        this.add(path,path.length,0,DRIVE);return;
+      }
     }
+    this.motor(s,highway.length);
     // A car pointing away from the requested destination first follows its
     // OWN lane through the public turning head (or through the estate loop).
     const dir=1,turn=gateFor(false);
@@ -129,13 +134,13 @@ export function planRoadTrip(spec:VillaRoadSpec,state:Readonly<VillaDrivingState
     const cost=p.gap+3.2*angle;
     if(!best || cost<best.cost-.001)best={cost,join:()=>join(p.s)};
   };
-  const driveTurn=(a:typeof own)=>a.path.project(a.id==='suv'?{x:43,z:19}:{x:32.5,z:17}).s;
+  const driveTurn=(a:typeof own)=>a.path.project(a.id==='suv'||a.id==='roadster'||a.id==='cabriolet'?{x:32,z:20}:{x:32.5,z:17}).s;
   if(inGarage || parked) {
     if(Math.abs(state.speed)>4.5)return 'unsafe-heading';
     const p=own.path.project(state,0,10), inbound=Math.cos(state.yaw)<0;
     if(dest==='airport'&&!inbound) {
       const path=new RoadPath([bay,...bayLink(bay.x)]);
-      t.add(path,path.project(state).s,path.length,DRIVE);t.motor(0,drop);t.finish();
+      t.add(path,path.project(state).s,path.length,DRIVE);t.motor(path.at(path.length).x-60,drop);t.finish();
       return {legs:t.legs,fromBay:true};
     }
     if(dest==='garage') {t.add(own.path,p.s,0,DRIVE);t.finish(inbound?1:-1);}

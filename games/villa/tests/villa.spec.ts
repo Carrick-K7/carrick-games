@@ -40,6 +40,10 @@ test.describe('Warm Villa', () => {
       await writeFile(test.info().outputPath('villa-exterior.png'),Buffer.from(exterior.png,'base64'));
       await page.keyboard.press('Escape');
       await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
+      await expect(page.locator('#overflowMenu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#overflowMenu')).toBeHidden();
+      await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull();
       await page.keyboard.press('h');
       await expect(canvas).toHaveAttribute('data-villa-position', '{"x":0,"y":0,"z":11.5}');
       await page.keyboard.down('w');

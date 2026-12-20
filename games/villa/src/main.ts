@@ -1,3 +1,4 @@
+import { installVillaMenu } from './villaMenu.js';
 import { mountGame } from '@carrick/game-page';
 import meta from '../game.json';
 import { loadVillaType } from './villaTypography.js';
@@ -13,3 +14,4 @@ const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 
 await Promise.race([fonts, limit]);
 window.clearTimeout(timer);
 mountGame(meta, game, base);
+installVillaMenu();

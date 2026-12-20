@@ -33,6 +33,13 @@ export function opticalShell() {
       box((right + left) / 2, b.y, b.z, right - left, b.h, b.d, .35);
     } else box(b.x, b.y, b.z, b.w, b.h, b.d, albedo[b.material], b.material === 'glass' ? (b.w < b.d ? 0 : 2) : -1);
   }
+  // The collector garage now rises through the first floor. Survey
+  // opaque returns and the two continuous upper glazing bands.
+  const gw=G.maxX-G.minX,gd=G.maxZ-G.minZ,cx=(G.minX+G.maxX)/2,cz=(G.minZ+G.maxZ)/2;
+  box(cx,5.42,G.minZ,gw,4.04,.21,.21);
+  box(G.minX,5.42,-22,.21,4.04,8,.21);
+  box(cx,5.43,G.maxZ,gw,4.08,.047,.10,2);
+  box(G.maxX,5.43,cz,.047,4.08,gd,.10,0);
   // This paving is built in villaPoolside, not the house's timber slab list.
   // Without it, a downward ray in the back of the garage sees sunlit earth.
   box((G.minX+G.maxX)/2,-.015,(G.minZ+G.maxZ)/2,G.maxX-G.minX,.06,G.maxZ-G.minZ,.50);

@@ -105,16 +105,22 @@ villaRegression('villa rejects an exit across the garage wall and stops at the r
     game.scene.colliders.push(wall); game.scene.drivingObstacles.push(wall);
     key('e'); key('q'); tick(30);
     const rejectsWallExit = game.state.seated === 'car' && !game.state.carDoorOpen && game.exitCarAt === Infinity;
-    // Start well inside the plot and drive east into the real boundary fence.
-    const startX = bounds.maxX - 22;
-    Object.assign(game.state.driving, { x: startX, z: 12, yaw: Math.PI / 2, speed: 0, steering: 0 });
-    game.yaw = Math.PI * 1.5; game.scene.updateActivities(game.time, game.state);
-    key('w'); tick(120); key('w', false);
-    const fence = { x: game.state.driving.x, contact: game.state.driving.contact, speed: game.state.driving.speed };
-    game.destroy(); canvas.remove(); return { rejectsWallExit, fence };
+    // The new apron road crosses the east fence at z=13. Check both
+    // the usable drive and the first uninterrupted fence run south of it.
+    const eastbound = (z: number) => {
+      Object.assign(game.state.driving, { x: bounds.maxX - 22, z, yaw: Math.PI / 2, speed: 0, steering: 0, contact: false });
+      game.yaw = Math.PI * 1.5; game.scene.updateActivities(game.time, game.state);
+      key('w'); tick(120); key('w', false);
+      const { x, contact, speed } = game.state.driving;
+      return { x, contact, speed };
+    };
+    const drive = eastbound(13), fence = eastbound(24);
+    game.destroy(); canvas.remove(); return { rejectsWallExit, drive, fence };
   }, [villaUrl(), VILLA_CAR, VILLA_ESTATE_BOUNDS] as const);
   expect(result.rejectsWallExit).toBe(true);
-  expect(result.fence.x).toBeGreaterThan(VILLA_ESTATE_BOUNDS.maxX - 22);
+  expect(result.drive.x).toBeGreaterThan(VILLA_ESTATE_BOUNDS.maxX + 5);
+  expect(result.drive.contact).toBe(false);
+  expect(result.fence.x).toBeGreaterThan(VILLA_ESTATE_BOUNDS.maxX - 3.5);
   expect(result.fence.x).toBeLessThan(VILLA_ESTATE_BOUNDS.maxX);
   expect(result.fence.contact).toBe(true); expect(result.fence.speed).toBe(0);
 });

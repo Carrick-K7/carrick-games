@@ -158,7 +158,7 @@ villaRegression('villa life: crouching slows walking, jumping moves feet, and lo
   } finally { await dispose(page); }
 });
 
-villaRegression('villa life: immersive HUD keeps only location/map and terminal; an occupied lift stays open until departure', async ({ page }) => {
+villaRegression('villa life: immersive HUD keeps only location/map and fallback menu; an occupied lift stays open until departure', async ({ page }) => {
   test.setTimeout(90_000); await mount(page);
   try {
     const result = await page.evaluate(({ liftX, landingZ, carZ }) => {
@@ -188,12 +188,12 @@ villaRegression('villa life: immersive HUD keeps only location/map and terminal;
       press('e'); tick(18); const reopened = game.state.elevator.phase === 'open' && game.state.elevator.y === y;
       return { hudFonts, immersiveText, immersive, promptHidden, utilityIds, normalText, normalUtilityIds, footerText, restored, heldOpen, beforeTimeout, noTravel, closed, reopened };
     }, { liftX: liftShaftX, landingZ: liftLandingZ, carZ: liftCarZ });
-    expect(result.immersive).toBe('true'); expect(result.utilityIds).toEqual(['map', 'terminal']);
+    expect(result.immersive).toBe('true'); expect(result.utilityIds).toEqual(['map', 'menu']);
     expect(result.immersiveText).toEqual(['1F', 'Welcome home', 'Terminal']);
     expect(result.hudFonts[0]).toContain('Villa Mono');
     expect(result.hudFonts[1]).toMatch(/Villa Display.*Villa Song/);
     expect(result.hudFonts[2]).toMatch(/Villa Display.*Villa Song/);
-    expect(result.normalUtilityIds).toEqual(['map', 'terminal']);
+    expect(result.normalUtilityIds).toEqual(['map', 'menu']);
     expect(result.normalText.length).toBeGreaterThan(1); expect(result.normalText.slice(0, 2)).toEqual(['1F', 'Welcome home']);
     expect(result.normalText).toContain('Terminal');
     expect(result.footerText).toEqual([]); // No persistent shortcut footer or duplicate map/time/home controls.
@@ -279,13 +279,13 @@ villaRegression('villa life: coarse taps operate crouch/jump and snooker buttons
     expect(feedback.foulZh).toContain('犯规'); expect(feedback.foulZh).toContain('白球落袋');
     expect(feedback.clearEn).toContain('Cleared'); expect(feedback.clearEn).toContain('Tap Reset'); expect(feedback.clearEn).toContain('147');
     expect(feedback.clearZh).toContain('清台'); expect(feedback.clearZh).toContain('点重摆');
-    await tap('terminal');
+    await tap('menu');
     // This isolated host exposes menu actions through the native Settings fallback.
     const terminal = page.locator('div[data-villa-terminal]');
     await terminal.locator('[data-villa-terminal-tab="settings"]').tap();
     await terminal.locator('[data-villa-fallback-action="villa-immersive"]').tap();
     expect(await page.evaluate(() => (window as any).villaLife.game.canvas.dataset.villaImmersive)).toBe('true');
-    await tap('terminal');
+    await tap('menu');
     await terminal.locator('[data-villa-terminal-close]').tap();
     expect(await page.evaluate(() => (window as any).villaLife.game.buttons().some((b: any) => b.id === 'shoot'))).toBe(true);
   } finally { await context.close(); }

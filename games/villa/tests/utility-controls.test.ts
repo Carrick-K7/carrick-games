@@ -238,8 +238,10 @@ describe('Villa host menu actions', () => {
   it('registers bilingual stable actions before scene initialization work and republishes on start', () => {
     const { game, setActions, batches } = fixture();
     expect(batches[0]).toMatchObject([
+      { id:'villa-house',labelZh:'住宅控制' }, { id:'villa-map',labelZh:'庄园导览' },
       { id: 'villa-home', label: 'Return to entrance', labelZh: '回到门口' },
       { id: 'villa-immersive', label: 'Immersive mode', labelZh: '沉浸模式', checked: false },
+      { id:'villa-settings',labelZh:'偏好设置' }, { id:'villa-guide',labelZh:'操作指南' },
     ]);
     expect(setActions.mock.invocationCallOrder[0]).toBeLessThan(game.scene.updateActivities.mock.invocationCallOrder[0]);
     expect(batches).toHaveLength(1);
@@ -288,9 +290,9 @@ describe('Villa host menu actions', () => {
 });
 
 describe('Villa direct utility routes and native fallback', () => {
-  it('draws and publishes exactly the same two utility targets, with no separate map/time/home/immersive buttons', () => {
+  it('draws and publishes exactly just the location target, with no separate map/time/home/immersive buttons', () => {
     const { game, canvas } = fixture();
-    expect(game.utilityButtons().map(button => button.id)).toEqual(['map', 'terminal']);
+    expect(game.utilityButtons().map(button => button.id)).toEqual(['map']);
     expect(JSON.parse(canvas.dataset.villaUtilities)).toEqual(game.utilityButtons());
     expect(JSON.parse(canvas.dataset.villaButtons)).toEqual(game.buttons());
     const before = context.roundRect.mock.calls.length;
@@ -315,7 +317,7 @@ describe('Villa direct utility routes and native fallback', () => {
   it('keeps terminal Time and Weather routes functional and its close does not release presentation pause', () => {
     const { game, action } = fixture();
     action('villa-immersive').run();
-    expect(tap(game, game.utilityButtons()[1])).toBe(true);
+    action('villa-house').run();
     expect(game.terminal.visible).toBe(true); expect(game.immersive).toBe(false); expect(action('villa-immersive').checked).toBe(false);
     const root = game.terminal.element;
     target(root, 'villaTerminalTab', 'weather').click();
@@ -331,7 +333,7 @@ describe('Villa direct utility routes and native fallback', () => {
 
   it('retains Home and immersive touch access only in Terminal Settings for hosts without setActions', () => {
     const { game, canvas } = fixture(true);
-    expect(game.utilityButtons().map(button => button.id)).toEqual(['map', 'terminal']);
+    expect(game.utilityButtons().map(button => button.id)).toEqual(['map','menu']);
     tap(game, game.utilityButtons()[1]);
     const root = game.terminal.element;
     target(root, 'villaTerminalTab', 'settings').click();
@@ -373,12 +375,11 @@ describe('Villa responsive input and contextual targets', () => {
       game.setViewport(viewport);
       expect(game.scene.setPrimaryAspect).toHaveBeenLastCalledWith(viewport.width, viewport.height);
       expect(JSON.parse(canvas.dataset.villaUtilities)).toEqual(game.utilityButtons());
-      const map = game.utilityButtons()[0], terminal = game.utilityButtons()[1];
+      const map = game.utilityButtons()[0];
       game.handleInput(new MouseDouble(31 + map.x + map.w / 2, 19 + map.y + map.h / 2) as unknown as MouseEvent);
       expect(game.mapOpen).toBe(true); tap(game, game.closeButton());
-      game.handleInput(new TouchDouble([{ identifier: 8, clientX: 31 + terminal.x + terminal.w / 2, clientY: 19 + terminal.y + terminal.h / 2 }]) as unknown as TouchEvent);
-      expect(game.terminal.visible).toBe(true); expect(game.joystick).toBeNull(); expect(game.lookTouch).toBeNull();
-      target(game.terminal.element, 'villaTerminalClose').click();
+      game.handleInput(new TouchDouble([{ identifier: 8, clientX: 31 + map.x + map.w / 2, clientY: 19 + map.y + map.h / 2 }]) as unknown as TouchEvent);
+      expect(game.mapOpen).toBe(true); tap(game, game.closeButton()); expect(game.joystick).toBeNull(); expect(game.lookTouch).toBeNull();
       expect(game.state).toBe(state); expect(game.position).toEqual(position); expect(game.time).toBe(time);
       for (const target of [...game.mapTabs(), game.closeButton()]) { expect(target.w).toBeGreaterThanOrEqual(44); expect(target.h).toBeGreaterThanOrEqual(44); }
     }
@@ -436,7 +437,7 @@ describe('Villa responsive input and contextual targets', () => {
     ]);
     game.state.elevator.riding = false; game.state.snookerActive = true;
     const ids = game.buttons().map(button => button.id);
-    expect(ids).toEqual(['map', 'terminal', 'aim-left', 'aim-right', 'power-down', 'power-up', 'reset-activity', 'shoot']);
+    expect(ids).toEqual(['map', 'aim-left', 'aim-right', 'power-down', 'power-up', 'reset-activity', 'shoot']);
     game.draw(context);
     expect(parseFloat(use.style.left) - 31 + parseFloat(use.style.width) / 2).toBe(282);
     expect(parseFloat(use.style.top) - 19 + parseFloat(use.style.height) / 2).toBe(530);
@@ -470,7 +471,7 @@ describe('Villa device-specific expanded help metadata', () => {
     expect(drive.keyboard?.find(r=>r.keys.includes('G'))?.actionZh).toContain('车载导航');
     expect(drive.keyboard?.find(r=>r.keys.includes('V'))?.actionZh).toContain('泊车');
     expect(drive.touch?.some(r=>r.actionZh.includes('接管'))).toBe(true);
-    expect(touchText).toContain('Terminal'); expect(touchText).toContain('Return to entrance'); expect(touchText).toContain('Immersive mode');
+    expect(touchText).toContain('Home controls'); expect(touchText).toContain('Return to entrance'); expect(touchText).toContain('Immersive mode');
     const keys = [...controls.keyboard ?? [], ...sections.flatMap(section => section.keyboard ?? [])].flatMap(row => row.keys);
     for (const key of ['W', 'A', 'S', 'D', 'Mouse', 'Shift', 'C', 'Space', 'Esc', 'E', 'Q', 'P', '?', '/', '↑', '↓', '←', '→', '1', '2', '3', 'O', 'K', 'I', 'M', 'T', 'R', 'H', 'L']) expect(keys).toContain(key);
   });

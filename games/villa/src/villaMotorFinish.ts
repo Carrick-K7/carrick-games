@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { VILLA_ESTATE_BOUNDS, VILLA_GARAGE_EXTENT, villaTerrainHeight } from './villaEstateLayout.js';
+import { inSouth } from './villaSouth.js';
+import { southPaving } from './villaSouthRoads.js';
 import { VILLA_SOUTH_GATE } from './villaSouthGateLayout.js';
 import { villaStreamBridgeHeight } from './villaStream.js';
 
@@ -164,6 +166,7 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
   const meadow=parent.getObjectByName('estate-lawn');
   const inGarage=(x:number,z:number)=>x>=VILLA_GARAGE_EXTENT.minX && x<=VILLA_GARAGE_EXTENT.maxX && z>=VILLA_GARAGE_EXTENT.minZ && z<=VILLA_GARAGE_EXTENT.maxZ;
   const ground=(x:number,z:number)=>{
+    if(z>180 && inSouth(x,z))return villaTerrainHeight(x,z)+(southPaving(x,z)??-.043);
     const finish=activeAirport?.(x,z,-Infinity)??-Infinity;
     if(finish!==-Infinity && (x>VILLA_ESTATE_BOUNDS.maxX||z>VILLA_ESTATE_BOUNDS.maxZ))return finish;
     const height=Math.max(finish,inGarage(x,z) ? .015 : villaStreamBridgeHeight(x,z) ?? (villaTerrainHeight(x,z) - (meadow ? .022 : 0)));
@@ -174,7 +177,7 @@ export function motorContact(root: THREE.Object3D, tyres: MotorTyre[], track: nu
     let addedRoad=false;
     if (!road) { const r=parent.getObjectByName('garden-road'); if(r){road=roadFields.get(r)??readRoad(r);roadFields.set(r,road);addedRoad=true;} }
     const {x,y,z}=root.position, yaw=root.rotation.y, c=Math.cos(yaw),s=Math.sin(yaw);
-    const atAirport=x>VILLA_ESTATE_BOUNDS.maxX||z>VILLA_ESTATE_BOUNDS.maxZ||(z>146&&Math.abs(x-VILLA_SOUTH_GATE.x)<17);
+    const atAirport=(x>26&&x<65&&z>-2&&z<20)||x>VILLA_ESTATE_BOUNDS.maxX||z>VILLA_ESTATE_BOUNDS.maxZ||(z>146&&Math.abs(x-VILLA_SOUTH_GATE.x)<17);
     if(atAirport&&!airport){airport=airportFields.get(parent)?.();if(airport)addedRoad=true;}
     activeAirport=atAirport?airport:undefined;
     if (addedRoad||x!==prevX||z!==prevZ||yaw!==prevYaw) {

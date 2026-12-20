@@ -1,3 +1,5 @@
+import { southRailContact } from './villaSouthRoads.js';
+import { inSouth } from './villaSouth.js';
 import { VILLA_CAR } from './villaActivities.js';
 import { PLAYER_RADIUS, POOL, villaSupportAt, type VillaCollider, type VillaPosition } from './villaWorld.js';
 import { villaStreamContains, villaStreamIntersectsPolygon } from './villaStream.js';
@@ -7,9 +9,11 @@ import { villaPrivateApronContains } from './villaPrivateApron.js';
 
 export interface VillaDrivingState {
   x: number; z: number; yaw: number; speed: number; steering: number;
+  /** Signed pedal that stopped this car. Neutral re-arms direction changes. */
+  stoppingPedal?: number;
   distance: number; collisions: number; contact: boolean; handbrake: boolean;
 }
-export interface VillaDrivingInput { throttle: number; steer: number; brake: boolean; handbrake?: boolean }
+export interface VillaDrivingInput { throttle: number; steer: number; brake: boolean; handbrake?: boolean; automatic?: boolean }
 export const VILLA_DRIVING_BOUNDS = VILLA_ESTATE_BOUNDS;
 /** Published under a vehicle-specific name: the autopilot steers with the same
  *  envelope the sedan itself is simulated with. */
@@ -84,7 +88,8 @@ function villaVehicleCorridorTouchesBox(a: VillaPosition, b: VillaPosition, box:
 export function villaVehicleGroundClear(x: number, z: number, height: number, radius = 0): boolean {
   // Only dismount/standing probes have radius; their whole route may use the
   // narrow shoulder. Wheels and body edges may not drive off the asphalt.
-  if (!villaEstateContains(x, z, radius)) return villaAirportApproachContains(x,z,radius,radius>0)
+  if (southRailContact({x,z},0,radius,radius)) return false;
+  if (!villaEstateContains(x, z, radius)) return inSouth(x,z,radius) || villaAirportApproachContains(x,z,radius,radius>0)
     || villaAirportGateStandingCapFits(x,z,radius,VILLA_ESTATE_BOUNDS.maxZ)
     || villaPrivateApronContains(x,z,radius);
   if (villaPondContains(x, z, radius) || villaStreamContains(x, z, radius)) return false;
@@ -141,6 +146,7 @@ export function villaCarOverlaps(pose: VillaDrivingPose, box: VillaCollider, pro
 export function villaDrivingPoseBlocked(pose: VillaDrivingPose, obstacles: readonly VillaCollider[], profile = VILLA_SEDAN_PROFILE): boolean {
   if (!validPose(pose)) return true;
   const footprint = villaCarFootprint(pose, profile), l = profile.limits, bounds = villaTerrainBounds(pose, l.halfWidth, l.halfLength, l.height), b = VILLA_DRIVING_BOUNDS;
+  if (southRailContact(pose,pose.yaw,l.halfWidth,l.halfLength)) return true;
   if (!villaVehicleLandFits(pose,footprint,bounds,l.halfWidth,l.halfLength,l.height)) return true;
   const touchesEstate = bounds.minX <= b.maxX && bounds.minZ <= b.maxZ;
   if (touchesEstate && (!villaVehicleGroundClear(pose.x, pose.z, l.height) || footprint.some(p => !villaVehicleGroundClear(p.x, p.z, l.height))
@@ -173,12 +179,16 @@ export function advanceVillaDriving(state: VillaDrivingState, input: VillaDrivin
   const turnBound = villaDrivingSteerLimit(Math.max(0, Math.abs(state.speed) - 12.5 * duration), limits);
   const cornerSpeed = speedBound * (1 + Math.hypot(limits.halfWidth, limits.halfLength) / limits.wheelbase * Math.tan(turnBound) * 1.18);
   const count = Math.max(1, Math.ceil(duration * Math.max(120, cornerSpeed / .10))), h = duration / count;
+  const pedal = Math.sign(throttle);
+  if (input.automatic || pedal !== state.stoppingPedal) state.stoppingPedal = 0;
+  if (!input.automatic && throttle * state.speed < 0) state.stoppingPedal = pedal;
+  const serviceBrake = pedal !== 0 && state.stoppingPedal === pedal;
   const wasContact = state.contact;
   state.contact = false; state.handbrake = !!input.handbrake;
   for (let i = 0; i < count; i++) {
     const allowedSteer = villaDrivingSteerLimit(state.speed, limits);
     state.steering = clamp(approach(state.steering, steer * allowedSteer, h * 1.8), -allowedSteer, allowedSteer);
-    if (input.brake || state.handbrake) state.speed = approach(state.speed, 0, h * (state.handbrake ? 12.5 : 9.5));
+    if (input.brake || serviceBrake || state.handbrake) state.speed = approach(state.speed, 0, h * (state.handbrake ? 12.5 : serviceBrake ? 11.8 : 9.5));
     else if (throttle === 0) state.speed = approach(state.speed, 0, h * (.32 + Math.abs(state.speed) * .06));
     else if (state.speed * throttle < 0) state.speed = approach(state.speed, 0, h * 4.5);
     else state.speed += throttle * h * (throttle > 0 ? profile.acceleration : profile.reverseAcceleration);

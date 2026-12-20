@@ -15,7 +15,7 @@ import type { VillaCollider } from './villaWorld.js';
 
 /** Fixed geometry; only the pond's surface normal field advances. No base lawn,
  * old garden, garage shell or fence. Scene traversal owns every resource. */
-export function createVillaEstateModel(parent: THREE.Object3D): { colliders: VillaCollider[]; updatePond: (elapsedSeconds: number, rain?: number) => void } {
+export function createVillaEstateModel(parent: THREE.Object3D, foliage?: THREE.MeshStandardMaterial): { colliders: VillaCollider[]; updatePond: (elapsedSeconds: number, rain?: number) => void } {
   const root = new THREE.Group(); root.name = 'villa-estate-additions'; root.userData = { static: true, terrainSampled: true }; parent.add(root);
   const model = new FieldModelBuilder(root, 'estate-landscape'), soil = cultivatedSoil();
   const timber = villaMaterial(0x907451, .87), leaf = villaMaterial(0x637c46, .97), cabbage = villaMaterial(0x87a16e, .96);
@@ -213,8 +213,8 @@ export function createVillaEstateModel(parent: THREE.Object3D): { colliders: Vil
   stripe(walk.legEastX - .04, (walk.legSouthZ + walk.legNorthZ) / 2, .08, walk.legSouthZ - walk.legNorthZ, walkPaint);
   for (let x = walk.legEastX + .7; x < walk.eastX - .4; x += 1.4) stripe(x, (walk.bandNorthZ + walk.bandSouthZ) / 2, .06, walk.width - .28, walkPaint);
   for (const column of VILLA_GARAGE_COLUMNS) {
-    structure.box(column.x, 1.7, column.z, column.width, 3.375, column.width, stone, .012);
-    structure.collide(column.x, 0, column.z, column.width, 3.375, column.width);
+    structure.box(column.x, 3.70, column.z, column.width, 7.39, column.width, stone, .012);
+    structure.collide(column.x, 0, column.z, column.width, 7.39, column.width);
   }
   // The garage now reaches north past the house's north wall, so the house's
   // east wall no longer closes its west side. This return wall does, from the
@@ -224,10 +224,37 @@ export function createVillaEstateModel(parent: THREE.Object3D): { colliders: Vil
   const westWallLength = VILLA_NORTH_WALL.inner - westWallNorth;
   structure.box(westWallX, 1.7, (westWallNorth + VILLA_NORTH_WALL.inner) / 2, .22, 3.4, westWallLength, stone, .012);
   structure.collide(westWallX, 0, (westWallNorth + VILLA_NORTH_WALL.inner) / 2, .22, 3.4, westWallLength);
+  const beam=villaMaterial(0x343c3c,.33,.46),bronze=villaMaterial(0xaf9266,.28,.54);
+  const villaStone=villaMaterial(0x8e8b82,.31,.12),floor=villaMaterial(0x6d716e,.33,.1),oak=villaMaterial(0x845736,.65);
+  const pane=new THREE.MeshPhysicalMaterial({color:0x89b0bc,transparent:true,depthWrite:false,opacity:.27,roughness:.14,side:THREE.DoubleSide});
+  const ceiling=g.roofY-.11, span=g.maxX-g.minX,mid=(g.minX+g.maxX)/2;
+  // Double-height collector's gallery. Clerestory glazing wraps from the
+  // drive around to the east wall; the house side remains a fire wall.
+  structure.box(mid,.003,-12,span-.23,.016,27.76,floor,0);
+  structure.box(mid,5.42,g.minZ,span,4.04,.21,charcoal,0);
+  structure.box(g.minX,5.42,-22,.21,4.04,8,charcoal,0);
+  structure.box(mid,5.43,g.maxZ,span,4.08,.047,pane,0);
+  structure.box(g.maxX,5.43,-12,.047,4.08,28,pane,0);
+  for(const y of [3.48,6.97,7.32]){
+    structure.box(mid,y,g.maxZ,span,.18,.28,beam,0);
+    structure.box(g.maxX,y,-12,.28,.18,28,beam,0);
+  }
+  for(let j=0;j<=14;j++)structure.box(g.maxX,5.41,-26+j*2,.16,4.06,.088,beam,0);
+  for(let j=0;j<=16;j++)structure.box(g.minX+span*j/16,5.41,g.maxZ,.086,4.06,.17,beam,0);
+  for(let j=0;j<93;j++)structure.box(28.54+j*.359,5.27,-25.79,.154,3.72,.147,oak,.009);
+  for(let j=0;j<55;j++)structure.box(mid,ceiling-.055,1.7-j*.5,span,.104,.33,oak,.01);
+  for(let j=0;j<=7;j++)structure.box(mid,7.18,1.8-3.92*j,span,.22,.151,beam,.008);
+  for(const bay of VILLA_GARAGE_ALL_BAYS){
+    structure.box(bay.x,.014,bay.z,4.29,.008,6.92,villaStone,0);
+    for(const side of [-1,1]){
+      structure.box(bay.x+side*2.15,.019,bay.z,.032,.007,6.92,bronze,0);
+      structure.box(bay.x+side*1.65,7.02,bay.z,.137,.077,6.89,beam,.014);
+    }
+  }
   markings.finish(); structure.finish();
   // The creek-side pavilion and the perimeter tree belt: both are fixed estate
   // geometry, and both hand their trunk and bench colliders to the walker.
   const pavilion = createVillaStreamPavilion(root);
-  const treeRing = createVillaEstateTreeRing(root);
+  const treeRing = createVillaEstateTreeRing(root,foliage);
   return { colliders: [...model.colliders, ...workshop.colliders, ...charge.colliders, ...structure.colliders, ...pavilion.colliders, ...treeRing.colliders], updatePond: pond.update };
 }

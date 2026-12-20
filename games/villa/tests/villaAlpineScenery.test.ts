@@ -81,7 +81,8 @@ describe('continuous grass downs outside the villa, airfield and public approach
         }
       }
     }
-    expect(shared).toBeGreaterThan(70); expect(worstShading).toBe(0); expect(wrongPigment).toBe(0);
+    // The tow path and south avenue now cut through both central seams.
+    expect(shared).toBeGreaterThan(45); expect(worstShading).toBe(0); expect(wrongPigment).toBe(0);
     expect(minNormalAgreement,'shading normals actually follow the local geometry').toBeGreaterThan(.92);
     expect(grass.size,'different moisture at the SAME elevation, not contour bands').toBeGreaterThan(15);
     expect([...edges.values()].filter(e=>e.count!==2 && !(e.count===1 && e.y < -1.14))).toEqual([]);

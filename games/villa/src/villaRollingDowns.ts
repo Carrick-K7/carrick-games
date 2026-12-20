@@ -1,3 +1,6 @@
+import { growWoodlandTree } from './villaWoodland.js';
+import { woodlandMaterial } from './villaWoodlandAtlas.js';
+import { NatureMesh } from './villaNatureGeometry.js';
 import * as THREE from 'three';
 
 import { easeDowns as ease, villaFlightGroundHeight, villaGrassTriangleHeight, villaHomeDownsSurvey, villaRegionalGrassSurvey, type VillaGrassSurvey } from './villaDownlandRelief.js';
@@ -120,31 +123,22 @@ export function addVillaRollingDowns(parent:THREE.Object3D):THREE.Group {
 /** Small field-edge coppices give the drive parallax, the farm parcels scale and
  * the pilot a line to follow. Not a wall of billboards or a second forest at home. */
 function shelterbelts(root:THREE.Group,mat:THREE.Material){
-  const positions:number[]=[],colors:number[]=[],index:number[]=[],tone=new THREE.Color();
-  const ring=(x:number,y:number,z:number,rx:number,rz:number,phase:number,hex:number,n=6)=>{
-    const first=positions.length/3;tone.setHex(hex);
-    for(let j=0;j<n;j++){const a=phase+2*Math.PI*j/n;positions.push(x+rx*Math.cos(a),y,z+rz*Math.sin(a));colors.push(tone.r,tone.g,tone.b);}return first;
-  };
-  const join=(lo:number,hi:number,n=6)=>{for(let j=0;j<n;j++){const k=(j+1)%n;index.push(lo+j,hi+j,lo+k,lo+k,hi+j,hi+k);}};
+  const copse=new NatureMesh();
   for(const [s,side,width,count] of [[103,-1,29,10],[205,1,41,11],[349,-1,36,8],[443,1,67,16],[577,-1,39,12],[691,1,46,10],[765,-1,53,16],[867,1,31,13],[944,-1,43,8]]){
     for(let j=0;j<count;j++){
       const h=seed(s,j),k=seed(j,s),x=295+s*1.87+j*(3+1.4*k),z=260+side*(123+width+3.5*Math.sin(j*.48)+4*h);
-      const y=villaFlightGroundHeight(x,z),height=3.4+4.6*h,rad=height*(.26+.15*k),a=k*4;
-      const foot=ring(x,y-.19,z,.13+.15*h,.14+.12*h,a,0x665d4d),shoulder=ring(x+.16*h,y+.57*height,z,.13,.12,a,0x82715a);join(foot,shoulder);
-      for(const hand of [-1,1]){const ox=x+hand*.39*rad,oz=z+.26*hand*k*rad,cy=y+(.50+.12*k-hand*.05)*height,r=rad*(hand>0?.88:.76);
-        const low=ring(ox,cy-.21*height,oz,.40*r,.37*r,a,0x455e43),mid=ring(ox,cy+.03*height,oz,r,.91*r,a+.17,hand>0?0x60744b:0x586f4b);
-        const tip=ring(ox+.21*r,cy+.43*height,oz-.13*r,.14*r,.12*r,a+.30,hand>0?0x8d975f:0x788c5a);join(low,mid);join(mid,tip);
-        for(let n=1;n<5;n++)index.push(tip,tip+n+1,tip+n);
-      }
+      const y=villaFlightGroundHeight(x,z),height=3.4+4.6*h,rad=height*(.26+.15*k);
+      const kind = k<.21?'spruce':k<.41?'poplar':k<.68?'maple':'oak';
+      growWoodlandTree(copse,copse,[x,y,z],kind,height,kind==='poplar'?rad*.52:rad,.13+.15*h);
     }
   }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(index);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  const g=copse.geometry(true);g.computeBoundingBox();g.computeBoundingSphere();
   const mesh=new THREE.Mesh(g,mat);mesh.name='regional field-edge coppices';mesh.matrixAutoUpdate=false;root.add(mesh);
 }
-export function addVillaRegionalGround(parent:THREE.Object3D):THREE.Group {
+export function addVillaRegionalGround(parent:THREE.Object3D,foliage=woodlandMaterial()):THREE.Group {
   const root=new THREE.Group();root.name='villa-regional-ground';parent.add(root);
   const survey=villaRegionalGrassSurvey(),{xs,zs}=survey,m=grassMaterial();
   const xCuts=[0,xs.indexOf(275),xs.indexOf(1115),xs.length-1],zCuts=[0,zs.indexOf(100),zs.length-1];
   for(let j=1;j<zCuts.length;j++)for(let i=1;i<xCuts.length;i++)grassTile(root,m,survey,`region/pasture-${i}-${j}`,xCuts[i-1]!,xCuts[i]!,zCuts[j-1]!,zCuts[j]!,true);
-  shelterbelts(root,m);return root;
+  shelterbelts(root,foliage);return root;
 }

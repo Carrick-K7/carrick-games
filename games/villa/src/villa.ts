@@ -1,3 +1,4 @@
+import { SPORTS } from './villaSports.js';
 import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { BaseGame, createDefaultGameHost, type GameHost, type GameViewport } from '@carrick/game-sdk/game';
 import { setCanvasDisplaySize } from '@carrick/game-sdk/render';
@@ -14,7 +15,7 @@ import {
   EYE_HEIGHT, type VillaPosition, type VillaHotspot,
 } from './villaWorld.js';
 import { advanceVillaMotion, createVillaMotion, jumpVillaMotion, toggleVillaCrouch, villaBodyHeight, villaEyeHeight } from './villaMotion.js';
-import { createVillaDriving, type VillaDrivingInput } from './villaDriving.js';
+import { createVillaDriving, type VillaDrivingState, type VillaDrivingInput } from './villaDriving.js';
 import { advanceVillaScooter, createVillaScooter, villaScooterAnchors, villaScooterSafeExit, villaScooterExitClear, villaScooterPoseBlocked, VILLA_SCOOTER, VILLA_SCOOTER_LIMITS } from './villaScooter.js';
 import { VILLA_AQUARIUM, villaRelaxSeat, resolveVillaSeatPosition, villaSeatExitCandidates, villaSeatColliderId, type VillaRelaxSeat } from './villaSeating.js';
 import { advanceVillaRace, createVillaRace, VILLA_RACE_MAX_SPEED } from './villaRacing.js';
@@ -69,7 +70,7 @@ interface Point { x: number; y: number }
 interface Button { id: string; x: number; y: number; w: number; h: number; label: string; floor?: string }
 type VillaGameState = VillaSceneState & { feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
   /** The third player aeroplane: its own flight state and its own visitor. */
-  grandJet:VillaFlightState; grandJetVisit:VillaGrandJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
+  grandJet:VillaFlightState; grandJetVisit:VillaGrandJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; roadster:VillaDrivingState; cabriolet:VillaDrivingState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
   /** One occupied journey, distinct from the three independently dispatchable parking runs. */
   roadTour: VillaRoadTour;
   /** The existing one-key park command may send an unattended car home. */
@@ -84,12 +85,12 @@ const initialVillaState = (feeders: VillaPetFeeders, home=initialHome()): VillaG
   grandJet:createVillaGrandJetFlight(), grandJetVisit:new VillaGrandJetVisit(),
   badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
   evening: home.darkness > .2, fireplace: true, gaming: true, fedUntil: 0, ...createVillaActivities(),
-  elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), scooter: createVillaScooter(), race: createVillaRace(),
+  elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), roadster: VILLA_ROAD_SPECS.roadster.create(), cabriolet: VILLA_ROAD_SPECS.cabriolet.create(), scooter: createVillaScooter(), race: createVillaRace(),
   snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(home.clock, home.weather==='rain'), faucetOn: false, teaUntil: 0,
   home, feeders, outdoor: createVillaOutdoor(), tea: createVillaTea(), wardrobes: createVillaWardrobes(), aquariumOn: true,
   bathDoors: createVillaBathDoors(), grillLids: [false, false, false],
   roadTour: createVillaRoadTour(),
-  park: { car: createVillaParkRun(), pickup: createVillaParkRun(), suv: createVillaParkRun() },
+  park: { car: createVillaParkRun(), pickup: createVillaParkRun(), suv: createVillaParkRun(), roadster:createVillaParkRun(), cabriolet:createVillaParkRun() },
 });
 
 /** A quiet, non-scoring first-person home. All scene resources belong to this game. */
@@ -255,8 +256,12 @@ export class VillaGame extends BaseGame {
    * Do not start/restart or change presentation pause ownership from an action. */
   private publishActions() {
     this.host.presentation?.setActions?.([
+      { id: 'villa-house', label: 'Home controls', labelZh: '住宅控制', run: () => this.setTerminal(true,'home') },
+      { id: 'villa-map', label: 'Estate map', labelZh: '庄园导览', run: () => this.activate('map') },
       { id: 'villa-home', label: 'Return to entrance', labelZh: '回到门口', run: () => this.activate('home') },
       { id: 'villa-immersive', label: 'Immersive mode', labelZh: '沉浸模式', checked: this.immersive, run: () => this.activate('immersion') },
+      { id: 'villa-settings', label: 'Settings', labelZh: '偏好设置', run: () => this.setTerminal(true,'settings') },
+      { id: 'villa-guide', label: 'How to play', labelZh: '操作指南', run: () => this.activate('help') },
     ]);
   }
 
@@ -494,7 +499,7 @@ export class VillaGame extends BaseGame {
   onShellOverlayChange(open: boolean) {
     if (open) this.interruptHouseClock();
     this.shellOverlayOpen = open; this.syncAudioPause(); this.syncFeedingSession();
-    if (open) { this.closeObjectDialogs(); this.terminal?.hide(); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); }
+    if (open) { this.mapOpen=false; this.closeObjectDialogs(); this.terminal?.hide(); this.cancelCarAccess(); this.clearInput(); this.mouseLookEnabled = false; this.unlock(); }
     else this.mouseLookEnabled = !this.mapOpen && !this.terminal?.visible && !this.helpOpen;
     this.syncUseButton();
     this.publishState();
@@ -642,7 +647,7 @@ export class VillaGame extends BaseGame {
           else {
             this.mouseLookEnabled = true;
             if (this.lockGrantedAt === Infinity) this.lockGrantedAt = this.time;
-            if (!this.hudHintShown) { this.hudHintShown = true; this.message(this.isZhLang() ? '按 Tab 释放鼠标，即可点击终端与页面按钮。' : 'Press Tab to free the mouse for the terminal and page buttons.'); }
+            if (!this.hudHintShown) { this.hudHintShown = true; this.message(this.isZhLang() ? 'Esc 打开庄园菜单，Tab 释放鼠标。' : 'Esc opens the Villa menu. Tab frees the cursor.'); }
           }
         } else {
           this.skipLockRecentre = false; this.lockGrantedAt = -Infinity;
@@ -650,6 +655,7 @@ export class VillaGame extends BaseGame {
           else if (this.wantPointerLock) {
             // A native Escape or focus loss, not a deliberate panel release.
             this.wantPointerLock = false; this.mouseLookEnabled = false;
+            if (!document.hidden && document.hasFocus?.() && !this.audioFocusLost) this.openVillaMenu();
           }
         }
         this.publishState();
@@ -710,6 +716,11 @@ export class VillaGame extends BaseGame {
         if (!this.running || !this.wantPointerLock || this.mapOpen || this.terminal?.visible || this.helpOpen || this.shellOpen()) this.unlock();
       }).catch(fallback);
     } catch { fallback(); }
+  }
+
+  private openVillaMenu() {
+    if (!this.running || this.shellOpen() || this.mapOpen || this.terminal?.visible || this.objectDialogOpen()) return;
+    this.canvas.closest?.('#gameApp')?.querySelector<HTMLButtonElement>('#overflowBtn')?.click();
   }
 
   private shellOpen(): boolean {
@@ -857,7 +868,7 @@ export class VillaGame extends BaseGame {
   private interruptHouseClock() { this.state.home.clock.resync = true; }
   private houseActive() { return this.running && !this.presentationPaused && !this.shellOpen() && !this.helpOpen && !this.objectDialogOpen() && !document.hidden && !this.unavailable; }
   private syncFeedingSession() { this.feeders.setForeground(this.houseActive()); }
-  private setTerminal(open: boolean, section?: 'pets'|'vehicles') {
+  private setTerminal(open: boolean, section?: 'pets'|'vehicles'|'home'|'settings') {
     if (open && (!this.running || this.shellOpen() || this.helpOpen || this.objectDialogOpen() || this.unavailable)) return;
     if (!!this.terminal?.visible !== open) this.audio.cue(open ? 'panel-open' : 'panel-close');
     const takingOver=!open && this.terminal?.visible && this.state.roadTour.phase==='cancelled' && !this.safetyBrake;
@@ -1211,6 +1222,10 @@ export class VillaGame extends BaseGame {
     let fixture = nearestVillaHotspot(p, roadDoor('car'), approach, roadDoor('pickup'), roadDoor('suv'));
     const swing = villaSwingSeat(this.state.outdoor), camping = villaCampingSeat(this.state.outdoor);
     const extras: VillaHotspot[] = [
+      ...SPORTS.flatMap(id=>{
+        const {door,driverSide}=roadDoor(id),spec=this.roadSpec(id);
+        return driverSide?[{id,...door,radius:2.1,name:'Drive '+spec.name,zh:'驾驶 '+spec.zh}]:[];
+      }),
       { id: 'swing', ...swing.seat, radius: 1.85, name: 'Sit on the swing', zh: '坐上秋千' },
       { id: 'camping-chair', ...camping.seat, radius: 1.65, name: 'Sit · Q pick up chair', zh: '坐下 · Q 搬起露营椅' },
       ...VILLA_WARDROBES.map(wardrobe => ({ id: wardrobe.id, ...wardrobe.approach,
@@ -1272,7 +1287,6 @@ export class VillaGame extends BaseGame {
     const ly = +this.yaw.toFixed(3), lp = +this.pitch.toFixed(3);
     pub.setJson(data, 'villaLook', `${ly},${lp}`, () => ({ yaw: ly, pitch: lp }));
     pub.set(data, 'villaVersion', VILLA_VERSION);
-    pub.set(data, 'villaGateOpening', String(Math.round((this.scene?.gateOpening ?? 0)*100)));
     pub.set(data, 'villaTime', this.state.home.timeOfDay);
     const clock=this.state.home.clock;
     pub.setJson(data,'villaClock',`${clock.mode}/${clock.dayKey}/${clock.minute}/${clock.discontinuity}`,()=>({mode:clock.mode,dayKey:clock.dayKey,minute:clock.minute,discontinuity:clock.discontinuity}));
@@ -1350,6 +1364,7 @@ export class VillaGame extends BaseGame {
       `${v.x},${v.z},${v.yaw},${v.speed},${v.steering},${v.distance},${v.handbrake},${v.contact},${v.collisions}`;
     pub.setJson(data, 'villaDriving', vehSig(this.state.driving), () => this.state.driving);
     pub.setJson(data, 'villaPickup', vehSig(this.state.pickup), () => this.state.pickup);
+    for(const id of SPORTS)pub.setJson(data,id==='roadster'?'villaRoadster':'villaCabriolet',vehSig(this.state[id]),()=>this.state[id]);
     pub.setJson(data, 'villaSuv', vehSig(this.state.suv), () => this.state.suv);
     pub.setJson(data, 'villaScooter', vehSig(this.state.scooter), () => this.state.scooter);
     const rc = this.state.race;
@@ -1389,8 +1404,7 @@ export class VillaGame extends BaseGame {
     return this.touchMode || this.width - safe.left - safe.right < 1110 || this.height - safe.top - safe.bottom < 600;
   }
 
-  /** Exactly two direct utilities. The location badge IS the map target; the
-   * terminal owns time/weather. Every rectangle is at least 44 CSS pixels. */
+  /** The location badge doubles as the map target. */
   private utilityButtons(): Button[] {
     const s = this.uiScale(), size = 44 * s, safe = this.safe(), compact = this.compactHud(), zh = this.isZhLang();
     const top = (compact ? 12 : 22) * s + safe.top, gap = 12 * s;
@@ -1403,20 +1417,16 @@ export class VillaGame extends BaseGame {
     const location = this.state.snookerActive ? (zh ? '斯诺克厅' : 'Snooker') : (zh ? room.zh : room.name);
     const apron=this.state.seated==='jet-cabin'||this.state.seated==='grand-jet-cabin'||room.id==='private-stand'||room.id==='airport-terminal';
     const pilot = isVillaPilotSeat(this.state.seated);
-    const showFloor = !pilot && !apron && !isVillaRoadVehicle(this.state.seated);
+    const showFloor = !pilot && !apron && p.z<180 && room.id!=='hangar' && !isVillaRoadVehicle(this.state.seated);
     const floor = `${villaFloor(p.y) + 1}F`;
     const shortLabel = showFloor ? floor : pilot ? (zh ? '航图' : 'Fly') : (zh ? (apron ? '机坪' : '地图') : 'Map');
     const map: Button = { id: 'map', x, y: locationY, w: locationWidth, h: size,
       label: compact ? shortLabel : location, floor: !compact && showFloor ? floor : undefined };
-    const snooker = this.touchMode && this.state.snookerActive;
-    const w = (snooker ? 44 : compact ? 76 : 118) * s;
-    const rowX = shellLeft - gap - w;
-    const secondRow = locationY !== top || rowX < map.x + map.w + gap;
-    const terminal: Button = { id: 'terminal', label: zh ? '终端' : 'Terminal', w, h: size,
-      x: snooker ? this.width - 112 * s - safe.right : secondRow ? this.width - gap - safe.right - w : rowX,
-      // Snooker reuses the old immersive slot, leaving aim/power/Shot untouched.
-      y: snooker ? (compact ? 12 : 22) + safe.top + 54 * s : top + (secondRow ? 56 * s : 0) };
-    return [map, terminal];
+    // Isolated game hosts lack the page's pause control. Keep a compact
+    // route to home controls, including the two fallback actions, there.
+    if (this.host && !this.host.presentation?.setActions)
+      return [map, { id:'menu', label:'Ⅱ', x:this.width-safe.right-12*s-size, y:top, w:size, h:size }];
+    return [map];
   }
 
   private cabinNavButton():Button {
@@ -1431,13 +1441,11 @@ export class VillaGame extends BaseGame {
     if (this.immersive) return buttons;
     if (isVillaRoadVehicle(this.state.seated)) buttons.push(this.cabinNavButton());
     const target = this.hotspot()?.id;
-    // The terminal wraps below the map on narrow phones. Put the equipment
-    // strip below both utility badges, reserving the left telemetry column
-    // on wider displays. Drawing and hit testing share these rectangles.
+    // Keep the flight equipment clear of the location and telemetry.
     const available = this.width-safe.left-safe.right;
     const beside = this.touchMode && available >= 470*s;
     const left = beside ? 188*s : 0;
-    const lowerEdge = Math.max(buttons[0].y+buttons[0].h, buttons[1].y+buttons[1].h);
+    const lowerEdge = buttons[0].y+buttons[0].h;
     const stripY = Math.max(lowerEdge, this.touchMode && !beside ? top+98*s : top+44*s)+8*s;
     const equipment = (id:'sys'|'suite', label:string, index:number, count:number) => {
       const w=Math.min(204*s,available-left-114*s), h=44*s;
@@ -1574,6 +1582,7 @@ export class VillaGame extends BaseGame {
       this.publishState(); return;
     }
     switch (id) {
+      case 'menu':
       case 'terminal': this.setTerminal(!this.terminal?.visible); break;
       case 'map':
         this.terminal?.hide(); this.mapOpen = !this.mapOpen; if (this.mapOpen) this.immersive = false;
@@ -1588,7 +1597,7 @@ export class VillaGame extends BaseGame {
         if(this.state.seated==='grand-jet'||this.state.seated==='grand-jet-cabin'){this.state.grandJet=createVillaGrandJetFlight();this.state.grandJetVisit=new VillaGrandJetVisit();}
         this.position = { ...VILLA_ENTRANCE }; this.eyeY = 0; this.yaw = 0; this.pitch = 0.04;
         this.state.seated = null; this.state.relaxSeatId = null; this.state.relaxSeatPosition = this.state.relaxEntryPosition = null;
-        this.state.carDoorOpen = false; this.state.pickupDoorOpen = false; this.state.suvDoorOpen = false;
+        this.state.carDoorOpen = false; this.state.pickupDoorOpen = false; this.state.suvDoorOpen = false;this.state.roadsterDoorOpen=false;this.state.cabrioletDoorOpen=false;
         this.transition = null; this.closeCarAt = this.enterCarAt = this.exitCarAt = Infinity;
         this.state.outdoor.camping.carried = false; this.terminal?.hide();
         this.motion = createVillaMotion(); this.state.snookerActive = false;
@@ -2160,7 +2169,7 @@ export class VillaGame extends BaseGame {
           : (accepted ? 'Elevator called. Walk inside, then press 1 / 2 / 3.' : 'The elevator is busy. Please wait.'));
         break;
       }
-      case 'car': case 'pickup': case 'suv': this.requestCarAccess(hotspot.id); break;
+      case 'car': case 'pickup': case 'suv': case 'roadster': case 'cabriolet': this.requestCarAccess(hotspot.id); break;
       case 'scooter': {
         const bike = this.state.scooter;
         const clear = villaScooterAnchors(bike).exits.some((exit, i) =>
@@ -2252,6 +2261,7 @@ export class VillaGame extends BaseGame {
       if (key === 'escape') {
         if (this.terminal?.visible) { this.setTerminal(false); return; }
         const wasPanel = this.mapOpen || this.terminal?.visible || this.helpOpen;
+        if (!wasPanel) { e.preventDefault(); this.openVillaMenu(); }
         if (this.mapOpen) this.audio.cue('panel-close');
         this.mapOpen = false; this.clearInput(); this.unlock(); this.mouseLookEnabled = wasPanel;
       }
@@ -2265,7 +2275,7 @@ export class VillaGame extends BaseGame {
       // Tab again (or a click on the world) takes the lock back.
       else if (key === 'tab' && !this.mapOpen && !this.terminal?.visible && !this.helpOpen) {
         e.preventDefault();
-        if (document.pointerLockElement === this.canvas) { this.unlock(); this.mouseLookEnabled = false; this.message(this.isZhLang() ? '鼠标已释放：可以点击终端、地图和页面按钮。再按 Tab 或点击画面回到视角控制。' : 'Mouse freed: click the terminal, map or page buttons. Tab or a click on the world returns to camera control.'); }
+        if (document.pointerLockElement === this.canvas) { this.unlock(); this.mouseLookEnabled = false; this.message(this.isZhLang() ? '鼠标已释放。再按 Tab 或点击画面回到视角控制。' : 'Cursor released. Tab or a click on the world returns to camera control.'); }
         else this.lockPointer();
       }
       else if (key === 'p') { e.preventDefault(); this.activate('terminal'); }
@@ -2369,8 +2379,8 @@ export class VillaGame extends BaseGame {
     if (zh !== this.lastLang || this.touchMode !== this.lastTouchMode) {
       this.lastLang = zh; this.lastTouchMode = this.touchMode;
       this.canvas.setAttribute('aria-label', this.touchMode
-        ? (zh ? `暖居别墅 ${VILLA_VERSION}。左杆移动，右侧拖动环顾，靠近物品点互动。点位置信息打开导览图，点终端操控智能家居，点 ? 查看完整操作。` : `Warm Villa ${VILLA_VERSION}. Left stick moves, right drag looks, Use interacts nearby. Tap the location for the map, Terminal for smart controls, or ? for all controls.`)
-        : (zh ? `暖居别墅 ${VILLA_VERSION}。坐北朝南的 3D 漫游。WASD 移动，E 靠近互动，P 智能终端，M 导览图，? 查看完整操作。` : `Warm Villa ${VILLA_VERSION}. A south-facing 3D home. WASD moves, E interacts nearby, P opens the smart terminal, M opens the map, ? shows all controls.`));
+        ? (zh ? `暖居别墅 ${VILLA_VERSION}。左杆移动，右侧拖动环顾，靠近物品点互动。点位置信息打开导览图，点右上角暂停进入住宅控制或操作指南。` : `Warm Villa ${VILLA_VERSION}. Left stick moves, right drag looks, Use interacts nearby. Tap the location for the map, or pause for home controls and help.`)
+        : (zh ? `暖居别墅 ${VILLA_VERSION}。坐北朝南的 3D 漫游。WASD 移动，E 靠近互动，Esc 庄园菜单，P 住宅控制，M 导览图，? 查看完整操作。` : `Warm Villa ${VILLA_VERSION}. A south-facing 3D home. WASD moves, E interacts nearby, Esc opens the Villa menu, P opens home controls, M opens the map, ? shows all controls.`));
     }
     ctx.fillStyle = dark ? '#252e2e' : '#d9d4c9'; ctx.fillRect(0, 0, this.width, this.height);
     if (reading) {
@@ -2451,17 +2461,16 @@ export class VillaGame extends BaseGame {
       }
     }
     for (const b of this.buttons()) {
-      const terminal = b.id === 'terminal';
-      ctx.fillStyle = b.id === 'map' || terminal ? 'rgba(20,44,38,.88)'
+      ctx.fillStyle = b.id === 'map' || b.id === 'menu' ? 'rgba(20,44,38,.88)'
         : b.id === `elevator-${this.state.elevator.target}` ? 'rgba(79,103,69,.92)' : 'rgba(33,35,31,.76)';
       this.rounded(ctx, b.x, b.y, b.w, b.h);
       if (b.id === 'map') {
         this.drawLocation(ctx, b, s, compact);
         continue;
       }
-      const fontSize = terminal ? (b.w <= 44 * s ? 11 : compact ? 15 : 17) * s : compact ? 17 * s : 14;
+      const fontSize = compact ? 17 * s : 14;
       ctx.fillStyle = '#fff9ea';
-      ctx.font = `600 ${fontSize}px ${terminal ? TITLE_FONT : UI_FONT}`;
+      ctx.font = `600 ${fontSize}px ${UI_FONT}`;
       ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2, b.w - 8 * s);
     }
     if (this.immersive) { ctx.textBaseline = 'alphabetic'; return; }
@@ -2608,7 +2617,7 @@ export class VillaGame extends BaseGame {
     if (!point) { if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt = ''; return; }
     const zh = this.isZhLang(), s = this.touchMode ? this.uiScale() * .85 : 1, safe = this.safe();
     const roofLabel: [string, string] = this.state.home.clock.mode === 'real' || this.state.home.timeOfDay === 'evening' ? ['北望雪峰', 'View the northern peaks'] : ['切换天台傍晚', 'Rooftop evening'];
-    const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关射灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
+    const labels: Record<string, [string, string]> = { car: ['开门并入座', 'Open & sit'], pickup: ['开门并入座', 'Open & sit'], suv: ['开门并入座', 'Open & sit'], roadster:['开门并入座','Open & sit'], cabriolet:['开门并入座','Open & sit'], racing: ['开始拉力赛', 'Rally'], scooter: ['骑电动车', 'Ride scooter'], snooker: ['打斯诺克', 'Play snooker'], elevator: ['呼叫电梯', 'Call lift'], figures: ['开关柜灯', 'Display lights'], replicas: ['开关射灯', 'Display lights'], fireplace: ['开关壁炉', 'Fireplace'], aquarium: ['喂鱼', 'Feed fish'], gaming: ['开关电脑', 'PC power'], media: ['切换信号', 'Screen input'], tea: ['喝茶', 'Have tea'], roof: roofLabel };
     const label = !target.id.startsWith('bath-door-') && this.time < this.toastUntil && this.toastTarget === target.id ? this.toast
       : labels[target.id]?.[zh ? 0 : 1] ?? (zh ? target.zh : target.name);
     if (this.canvas.dataset.villaPrompt !== target.id) this.canvas.dataset.villaPrompt = target.id;

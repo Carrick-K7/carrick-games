@@ -25,7 +25,7 @@ async function tapUtility(page: Page, id: string) {
 if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
   test.describe('Villa direct utilities and game menu', () => {
     test.use({ hasTouch: true });
-    villaRegression('two44 CSS utilities clear chrome, open map/terminal and preserve menu pause ownership', async ({ page }) => {
+    villaRegression('44 CSS pixel controls clear chrome, open map/terminal and preserve menu pause ownership', async ({ page }) => {
       test.setTimeout(120_000);
       await page.addInitScript(() => localStorage.setItem('cg-lang', 'en'));
       await page.setViewportSize({ width: 320, height: 568 });
@@ -40,7 +40,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
         await page.setViewportSize(viewport);
         await expect(canvas).toHaveAttribute('data-logical-width', String(viewport.width));
         const buttons = await utilities(page);
-        expect(buttons.map(button => button.id)).toEqual(['map', 'terminal']);
+        expect(buttons.map(button => button.id)).toEqual(['map']);
         for (const button of buttons) {
           expect(button.w, button.id).toBeGreaterThanOrEqual(44);
           expect(button.h, button.id).toBeGreaterThanOrEqual(44);
@@ -48,30 +48,30 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
           expect(button.y, button.id).toBeGreaterThanOrEqual(0);
           expect(button.x + button.w, button.id).toBeLessThanOrEqual(viewport.width);
           expect(button.y + button.h, button.id).toBeLessThanOrEqual(viewport.height);
-          for (const selector of ['#siteBrand', '#helpBtn', '#overflowBtn']) {
+          for (const selector of ['#helpBtn']) {
             const chrome = (await page.locator(selector).boundingBox())!;
             expect(chrome, selector).toBeTruthy();
             expect(rectsOverlap(button, { x: chrome.x, y: chrome.y, w: chrome.width, h: chrome.height }), `${button.id}/${selector}`).toBe(false);
           }
         }
-        expect(rectsOverlap(buttons[0], buttons[1])).toBe(false);
-        expect(buttons[1].label).toBe('Terminal');
+        await expect(page.locator('#siteBrand')).toBeHidden();
       }
 
       await tapUtility(page, 'map');
       await expect(canvas).toHaveAttribute('data-villa-map', 'true');
       await page.keyboard.press('Escape');
       await expect(canvas).toHaveAttribute('data-villa-map', 'false');
-      await tapUtility(page, 'terminal');
+      await page.locator('#helpBtn').tap();
+      await page.locator('[data-action-id="villa-house"]').tap();
       await expect(canvas).toHaveAttribute('data-villa-terminal', 'true');
       await page.keyboard.press('Escape');
       await expect(canvas).toHaveAttribute('data-villa-terminal', 'false');
 
-      await page.locator('#overflowBtn').tap();
+      await page.locator('#helpBtn').tap();
       const menu = page.locator('#overflowMenu');
       const actions = page.locator('#currentGameActions');
       const immersive = actions.locator('[data-action-id="villa-immersive"]');
-      await expect(actions.getByRole('button')).toHaveCount(2);
+      await expect(actions.getByRole('button')).toHaveCount(6);
       await expect(immersive).toHaveAccessibleName(/Immersive mode/);
       await expect(actions.locator('[data-action-id="villa-home"]')).toHaveAccessibleName(/Return to entrance/);
       await expect(immersive).toHaveAttribute('aria-pressed', 'false');
@@ -80,7 +80,7 @@ if (!process.env.GAME_ID || process.env.GAME_ID === 'villa') {
       await expect(canvas).toHaveAttribute('data-villa-immersive', 'true');
       await expect(canvas).toHaveAttribute('data-game-presentation', 'paused');
       await expect(menu).toBeVisible();
-      expect((await utilities(page)).map(button => button.id)).toEqual(['map', 'terminal']);
+      expect((await utilities(page)).map(button => button.id)).toEqual(['map']);
       await immersive.tap();
       await expect(immersive).toHaveAttribute('aria-pressed', 'false');
       await expect(canvas).toHaveAttribute('data-villa-immersive', 'false');

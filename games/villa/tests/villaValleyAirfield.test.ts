@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { indexVillaRigidSurfaces } from '../src/villaIndexedSurface.js';
 import { describe,it,expect } from 'vitest';
 import {addVillaValleyAirfield,createVillaApronService,VILLA_AIRFIELD_OBSTACLES} from '../src/villaValleyAirfield.js';
 import {VILLA_AIRFIELD as field,VILLA_PRIVATE_STANDS,VILLA_HANGAR as hangar,
@@ -22,22 +23,25 @@ describe('the estate runway, paved taxi lanes and private hangar',()=>{
     expect(VILLA_AIRFIELD_OBSTACLES).toHaveLength(1);
     expect(hangar.width).toBeGreaterThan(31.39);expect(hangar.depth).toBeGreaterThan(33.48);
     expect(down(hangar.x,hangar.z)).toBeGreaterThan(11);
-    const gate=new THREE.Raycaster(new THREE.Vector3(160,7.76,37),new THREE.Vector3(0,0,-1),0,44);
+    const gate=new THREE.Raycaster(new THREE.Vector3(hangar.x-35,7.76,hangar.z),new THREE.Vector3(1,0,0),0,44);
     expect(gate.intersectObject(root,true)).toHaveLength(0);
     for(const stand of VILLA_PRIVATE_STANDS){
-      expect(stand.heading).toBe(0);expect(stand.minZ).toBeGreaterThan(hangar.z+hangar.depth/2);
+      expect(stand.heading).toBe(0);expect(stand.maxX+90).toBeLessThan(hangar.x-hangar.depth/2);
       for(const p of VILLA_PRIVATE_AIRCRAFT[stand.id as keyof typeof VILLA_PRIVATE_AIRCRAFT].gear)
         expect(Math.abs(down(stand.x+p.x,stand.z+p.z)-field.pavementY)).toBeLessThan(.02);
     }
   });
   it('keeps the rigid hangar panels clear of both wingtips after opening and couples the tug to the nose',()=>{
     const scene=new THREE.Scene(),update=createVillaApronService(scene);
+    // Exercise the same post-processing step as VillaScene before checking
+    // the visible door and the clearance through it.
+    indexVillaRigidSurfaces(scene);
     const tug=scene.getObjectByName('G700 / ground tug')!;
-    const ray=(x:number)=>new THREE.Raycaster(new THREE.Vector3(x,6,38),new THREE.Vector3(0,0,-1),0,25);
-    for(const opening of [0,.5,1]){
+    const ray=(x:number)=>new THREE.Raycaster(new THREE.Vector3(hangar.x-35,6,hangar.z+x),new THREE.Vector3(1,0,0),0,25);
+    for(const opening of [1,.5,0,1]){
       update(opening,false,160,60,0);
       scene.updateMatrixWorld(true);
-      const hit=(dx:number)=>ray(160+dx).intersectObject(scene,true).length>0;
+      const hit=(dx:number)=>ray(dx).intersectObject(scene,true).length>0;
       expect(hit(.3)).toBe(opening===0);
       for(const sign of [-1,1]){
         expect(hit(sign*15.7)).toBe(opening!==1);

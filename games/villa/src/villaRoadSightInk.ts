@@ -47,7 +47,8 @@ export function villaRoadInkSheet(parent:THREE.Object3D, parts:Record<string,THR
     for(let i=s.range.start;i<limit;i++)ix.array[n++]=s.offset+(s.indices?s.indices.getX(i):i);
     ranges[s.key].start=start;ranges[s.key].count=n-start;return n;
   };
-  const fixed=write(sources.find(s=>s.key==='paper')!,0),changing=sources.filter(s=>s.key!=='paper');
+  const paper=sources.find(s=>s.key==='paper');
+  const fixed=paper?write(paper,0):0,changing=sources.filter(s=>s.key!=='paper');
   const sync=()=>{let n=fixed;for(const s of changing)n=write(s,n);
     g.setDrawRange(0,n);ix.clearUpdateRanges();ix.addUpdateRange(fixed,n-fixed);ix.needsUpdate=true;};
   sync();return sync;

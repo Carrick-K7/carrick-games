@@ -97,7 +97,7 @@ villaRegression('Villa1.1 terminal: coarse portrait/landscape entry and native c
     for (const viewport of [{ width: 360, height: 780 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport); await page.evaluate(() => { const f = (window as any).__villaSmart; f.resize(); f.render(); });
       const entry = await page.evaluate(() => {
-        const f = (window as any).__villaSmart, button = f.g.buttons().find((b: any) => b.id === 'terminal');
+        const f = (window as any).__villaSmart, button = f.g.buttons().find((b: any) => b.id === 'menu');
         if (!button) throw new Error('The painted native-terminal entry is missing');
         const r = f.g.canvas.getBoundingClientRect(); return { x: r.x + (button.x + button.w / 2) * r.width / f.g.width, y: r.y + (button.y + button.h / 2) * r.height / f.g.height };
       });

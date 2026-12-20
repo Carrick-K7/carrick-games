@@ -173,7 +173,7 @@ function estateCursor(b:VillaModelBuilder,ink:THREE.MeshBasicMaterial,plane:Fram
 // Dedicated, already-budgeted cluster ink. Only the short index list of lit
 // segments changes on crossing a whole km/h. Glass/geometry/texture pixels
 // are never regenerated, and all three places share one material and draw.
-function gaugeDigits(plane:Frame,size:number,places=3,minimumDigits=1) {
+export function gaugeDigits(plane:Frame,size:number,places=3,minimumDigits=1) {
   const pos:number[]=[],perDigit:number[][][]=[];
   const segments:P2[][]=[[[1,1],[-1,1]],[[-1,1],[-1,0]],[[-1,0],[-1,-1]],[[-1,-1],[1,-1]],[[1,-1],[1,0]],[[1,0],[1,1]],[[1,0],[-1,0]]];
   const masks=[0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f];

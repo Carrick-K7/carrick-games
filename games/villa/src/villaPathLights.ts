@@ -54,7 +54,7 @@ export const VILLA_PATH_LIGHTS: readonly VillaPathLight[] = [
   site('bridge-south','hood',-2.8,-33,1.16,.87,-.49),
   site('bridge-north','hood',2.8,-43,1.16,-.86,.51),
   site('north-trail','hood',1.66,-50.80,.97,-.83,.56),
-  ...[-1,1].map(side => site(`gate-${side<0?'west':'east'}`, 'pier',G.x+side*GATE_LIGHT.offset,G.z,GATE_LIGHT.foot+GATE_LIGHT.core,-side,0)),
+  ...[-1,1].map(side => site(`avenue-${side<0?'west':'east'}`, 'wide',G.x+side*GATE_LIGHT.offset,G.z,1.36,-side,.25)),
 ];
 /** One scene-owned set of narrow feet and projecting heads. Gate piers already
  * have their own structural colliders. Never register a light pool as a solid. */

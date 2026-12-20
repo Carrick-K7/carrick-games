@@ -23,12 +23,15 @@ afterAll(()=>{const materials=new Set<THREE.Material>();scene.traverse(n=>{if(n 
 
 describe('continuous regional land under the highway and flight circuit',()=>{
   it('keeps a frustum-cullable static native base for kilometres beyond every legal flight edge',()=>{
-    expect(base).toHaveLength(6);expect(trees).toBeInstanceOf(THREE.Mesh);expect(new Set([...base,trees].map(m=>m.material)).size).toBe(1);
+    expect(base).toHaveLength(6);expect(trees).toBeInstanceOf(THREE.Mesh);expect(new Set(base.map(m=>m.material)).size).toBe(1);
     const tris=base.reduce((sum,m)=>sum+m.geometry.index!.count/3,0),uploaded=base.reduce((sum,m)=>sum+bytes(m.geometry),0);
     expect(tris).toBeLessThan(10_000);expect(uploaded).toBeLessThan(250*1024);expect(trees.geometry.index!.count/3).toBeLessThan(8000);
     for(const m of [...base,trees]){
-      expect(m.frustumCulled && !m.castShadow && !m.receiveShadow && !m.matrixAutoUpdate).toBe(true);expect(m.material.transparent).toBe(false);expect(m.material.map).toBeNull();expect(m.geometry.index!.array).toBeInstanceOf(Uint16Array);
+      expect(m.frustumCulled && !m.castShadow && !m.receiveShadow && !m.matrixAutoUpdate).toBe(true);expect(m.material.transparent).toBe(false);if(m!==trees)expect(m.material.map).toBeNull();expect(m.geometry.index!.array).toBeInstanceOf(Uint16Array);
     }
+    expect(trees.material.map?.name).toBe('woodland/branch-sprays-and-bark');
+    expect(trees.material.alphaTest).toBeGreaterThan(.2);
+    expect(trees.material.depthWrite).toBe(true);
     for(const margin of [box.minX-rim.minX,rim.maxX-box.maxX,box.minZ-rim.minZ,rim.maxZ-box.maxZ])expect(margin).toBeGreaterThan(3200);
     const survey=villaRegionalGrassSurvey(),normal=new THREE.Vector3(),p0=new THREE.Vector3(),p1=p0.clone(),p2=p0.clone(),sample=p0.clone(),weights=p0.clone(),pigment=new THREE.Color();
     let count=0,mismatch=0,shadeError=0,low=Infinity,high=-Infinity;

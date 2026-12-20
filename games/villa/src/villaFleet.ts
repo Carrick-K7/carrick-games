@@ -1,3 +1,4 @@
+import { SPORTS, SPORT_PROFILES, type SportId } from './villaSports.js';
 import {
   VILLA_CAR,
 } from './villaActivities.js';
@@ -17,11 +18,11 @@ import {
 import type { VillaCollider, VillaPosition } from './villaWorld.js';
 import type { VillaScene } from './villaScene.js';
 
-export const VILLA_ROAD_VEHICLES = ['car', 'pickup', 'suv'] as const;
+export const VILLA_ROAD_VEHICLES = ['car', 'pickup', 'suv', ...SPORTS] as const;
 export type VillaRoadVehicle = (typeof VILLA_ROAD_VEHICLES)[number];
 
 export function isVillaRoadVehicle(value: unknown): value is VillaRoadVehicle {
-  return value === 'car' || value === 'pickup' || value === 'suv';
+  return value === 'car' || value === 'pickup' || value === 'suv' || value === 'roadster' || value === 'cabriolet';
 }
 
 export interface VillaRoadVehicleAnchors {
@@ -58,19 +59,19 @@ export interface VillaRoadSpec {
     dt: number,
     obstacles: readonly VillaCollider[],
   ): void;
-  getState(state: { driving: VillaDrivingState; pickup: VillaDrivingState; suv: VillaDrivingState }): VillaDrivingState;
-  setState(state: { driving: VillaDrivingState; pickup: VillaDrivingState; suv: VillaDrivingState }, next: VillaDrivingState): void;
-  getDoorOpen(state: { carDoorOpen?: boolean; pickupDoorOpen?: boolean; suvDoorOpen?: boolean }): boolean;
-  setDoorOpen(state: { carDoorOpen?: boolean; pickupDoorOpen?: boolean; suvDoorOpen?: boolean }, open: boolean): void;
+  getState(state: { driving: VillaDrivingState; pickup: VillaDrivingState; suv: VillaDrivingState; roadster?: VillaDrivingState; cabriolet?:VillaDrivingState }): VillaDrivingState;
+  setState(state: { driving: VillaDrivingState; pickup: VillaDrivingState; suv: VillaDrivingState; roadster?: VillaDrivingState; cabriolet?:VillaDrivingState }, next: VillaDrivingState): void;
+  getDoorOpen(state: { carDoorOpen?: boolean; pickupDoorOpen?: boolean; suvDoorOpen?: boolean;roadsterDoorOpen?:boolean;cabrioletDoorOpen?:boolean }): boolean;
+  setDoorOpen(state: { carDoorOpen?: boolean; pickupDoorOpen?: boolean; suvDoorOpen?: boolean;roadsterDoorOpen?:boolean;cabrioletDoorOpen?:boolean }, open: boolean): void;
   getObstacles(scene: VillaScene | null): readonly VillaCollider[];
   getDoorProgress(scene: VillaScene | null): number;
 }
 
 export const VILLA_ROAD_SPECS: Readonly<Record<VillaRoadVehicle, VillaRoadSpec>> = {
+  roadster:sportSpec('roadster'), cabriolet:sportSpec('cabriolet'),
   car: {
     id: 'car',
-    name: 'Sedan',
-    zh: '轿车',
+    name:'Model S Plaid', zh:'Model S Plaid',
     mapColor: '#d9e3dc',
     mapWidth: 1.9,
     mapLength: 4.72,
@@ -92,8 +93,7 @@ export const VILLA_ROAD_SPECS: Readonly<Record<VillaRoadVehicle, VillaRoadSpec>>
   },
   pickup: {
     id: 'pickup',
-    name: 'Pickup',
-    zh: '皮卡',
+    name:'F-150 Platinum Plus', zh:'F-150 Platinum Plus',
     mapColor: '#a28b69',
     mapWidth: 2.4,
     mapLength: 5.72,
@@ -115,8 +115,7 @@ export const VILLA_ROAD_SPECS: Readonly<Record<VillaRoadVehicle, VillaRoadSpec>>
   },
   suv: {
     id: 'suv',
-    name: 'SUV',
-    zh: 'SUV',
+    name:'Cayenne Turbo GT', zh:'Cayenne Turbo GT',
     mapColor: '#4a6b8f',
     mapWidth: 1.98,
     mapLength: 4.92,
@@ -137,3 +136,17 @@ export const VILLA_ROAD_SPECS: Readonly<Record<VillaRoadVehicle, VillaRoadSpec>>
     getDoorProgress: scene => scene?.suvDoorProgress ?? 0,
   },
 };
+
+function sportSpec(id:SportId):VillaRoadSpec {
+  const p=SPORT_PROFILES[id],name=id==='roadster'?'Roadster':'911 Turbo S Cabriolet';
+  const door=id==='roadster'?'roadsterDoorOpen':'cabrioletDoorOpen';
+  const create=()=>createVillaDriving(p),home=villaCarAnchors(create(),p);
+  return {id,name,zh:id==='roadster'?name:'911 Turbo S 敞篷',mapColor:id==='roadster'?'#b73635':'#607e94',
+    mapWidth:p.limits.halfWidth*2,mapLength:p.limits.halfLength*2,limits:p.limits,
+    const:{center:p.spawn,door:home.door,eyeHeight:id==='roadster'?1.065:1.093},
+    create, anchors:s=>villaCarAnchors(s,p),driverSide:(s,pos)=>villaCarDriverSide(s,pos,p),
+    safeExit:(s,o)=>villaCarSafeExit(s,o,p),exitClear:(s,o)=>villaCarExitClear(s,o,p),
+    blocked:(s,o)=>villaDrivingPoseBlocked(s,o,p),advance:(s,i,dt,o)=>advanceVillaDriving(s,i,dt,o,p),
+    getState:s=>s[id]??=create(),setState:(s,next)=>{s[id]=next;},getDoorOpen:s=>!!s[door],setDoorOpen:(s,value)=>{s[door]=value;},
+    getObstacles:scene=>scene?.sportObstacles?.[id]??[],getDoorProgress:scene=>scene?.sports?.[id].doorProgress??0};
+}

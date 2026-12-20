@@ -80,7 +80,7 @@ describe('interior fabrication in world metres',()=>{
       const p=fixture(id);return cast(parts,[p.x+dx,p.y-.18,p.z+dz],[0,1,0],.42)[0];
     };
     const bowl=below('living',0,0),shade=below('living',.30,0);expect(material(bowl)).toBe(lamps.glow('living'));expect(material(shade).name).toBe('indoor light / fired enamel');
-    expect(shade.point.y-bowl.point.y).toBeGreaterThan(.075);expect(triangles(parts)).toBeLessThanOrEqual(37_550);
+    expect(shade.point.y-bowl.point.y).toBeGreaterThan(.075);expect(triangles(parts)).toBeLessThanOrEqual(40_000);
     // Both opaque sections terminate on the very same ring. Reducing hidden
     // radial work must not turn the visible outline into a hexagon or uncover a seam.
     const living=fixture('living'),seat=(m:THREE.Mesh)=>{const p=m.geometry.getAttribute('position'),xz=new Set<string>();

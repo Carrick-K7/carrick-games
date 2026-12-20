@@ -1,5 +1,5 @@
 import { UI_FONT } from './villaTypography.js';
-import { VILLA_AIRFIELD as field, VILLA_AIRPORT_DROPOFF as terminalCourt, VILLA_PRIVATE_APRON as privateApron,
+import { HANGAR_TOW_LINE,VILLA_AIRFIELD as field, VILLA_AIRPORT_DROPOFF as terminalCourt, VILLA_PRIVATE_APRON as privateApron,
   VILLA_APRON_CAR_PARK, VILLA_APRON_CAR_PARK_MID, VILLA_APRON_CAR_PARK_NORTH,
   VILLA_PRIVATE_BOARDING_ROUTES, VILLA_PRIVATE_G700, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_WALK, VILLA_PRIVATE_WILLOW } from './villaAirfieldLayout.js';
 import { VILLA_AIRPORT_ASPHALT_OUTLINE } from './villaAirportApproachLayout.js';
@@ -8,12 +8,12 @@ import type { VillaPosition } from './villaWorld.js';
 
 const GATES=[VILLA_PRIVATE_WILLOW.boarding,VILLA_PRIVATE_SKYLARK.boarding,VILLA_PRIVATE_G700.boarding];
 export function nearVillaPassengerGates(p:VillaPosition){
-  return p.y<8 && p.x>78 && p.x<190 && p.z>-14 && p.z<108;
+  return p.y<8 && p.x>78 && p.x<350 && p.z>-20 && p.z<108;
 }
 export function drawVillaApronGuide(ctx:CanvasRenderingContext2D,opts:VillaMapDrawOptions){
   const {panel,compact,scale:s,zh,dark,position,yaw}=opts;
   const y0=panel.y+(compact?57*s:133),h=Math.max(20,panel.y+panel.h-y0-31*s),w=Math.max(40,panel.w-30*s);
-  const a={minX:66,maxX:194,minZ:-18,maxZ:112};
+  const a={minX:66,maxX:354,minZ:-30,maxZ:112};
   const k=Math.min(w/(a.maxX-a.minX),h/(a.maxZ-a.minZ));
   const ox=panel.x+panel.w/2-(a.minX+a.maxX)*k/2,oz=y0+h/2-(a.minZ+a.maxZ)*k/2;
   const mx=(x:number)=>ox+x*k,mz=(z:number)=>oz+z*k;
@@ -23,7 +23,10 @@ export function drawVillaApronGuide(ctx:CanvasRenderingContext2D,opts:VillaMapDr
   rect(a.minX,a.maxX,a.minZ,a.maxZ,dark?'#34463c':'#d9dfce');
   rect(privateApron.minX,privateApron.maxX,privateApron.minZ,privateApron.maxZ,'#aaa99f');
   path(VILLA_AIRPORT_ASPHALT_OUTLINE);ctx.closePath();ctx.fillStyle='#777f7b';ctx.fill();
-  const t=field.terminal;rect(t.x-t.width/2,t.x+t.width/2,t.z-t.depth/2,t.z+t.depth/2,dark?'#958370':'#c4aa8a');
+  path([{x:130,z:20},{x:130,z:-14.5},{x:318,z:-14.5},{x:318,z:-5}]);
+  ctx.strokeStyle=dark?'#e7bb8a':'#845628';ctx.lineWidth=Math.max(1.5,3*k);ctx.stroke();
+  path(HANGAR_TOW_LINE);ctx.strokeStyle='#b69254';ctx.lineWidth=Math.max(1,3*k);ctx.stroke();
+  const t=field.terminal;rect(t.x-t.depth/2,t.x+t.depth/2,t.z-t.width/2,t.z+t.width/2,dark?'#958370':'#c4aa8a');
   // Six places beside the estate drive.
   for(const p of [VILLA_APRON_CAR_PARK,VILLA_APRON_CAR_PARK_NORTH,VILLA_APRON_CAR_PARK_MID])rect(p.minX,p.maxX,p.minZ,p.maxZ,dark?'#6c716d':'#7f837c');
   for(const [route,color] of [[VILLA_PRIVATE_WALK,dark?'#e7bb8a':'#845628'],[VILLA_PRIVATE_BOARDING_ROUTES.skylark,dark?'#99dbd3':'#226d68'],[VILLA_PRIVATE_BOARDING_ROUTES.g700,dark?'#c1d1ff':'#405899']] as const){

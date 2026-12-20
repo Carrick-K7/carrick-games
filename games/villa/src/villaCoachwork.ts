@@ -246,6 +246,14 @@ export function coachHeadlamp(b: VillaModelBuilder, face: OpticalFace, alloy: TH
     const h = style === 'utility' ? .23 : .18 - .064 * u;
     return face(coachMix(.045, .965, u), .95 - h + h * v, .009 + .007 * Math.sin(Math.PI * v));
   };
+  if(style==='touring'){
+    // Four separate light chambers, set in pairs inside a black housing.
+    for(const u of [.23,.69])for(const v of [.26,.68]){
+      b.geometry(coachSheet(6,2,(i,j)=>face(u+.28*(i-.5),v+j*.12+.053*i,.017),[0,0,1]),light);
+    }
+    coachProjector(b,face,.464,.107,alloy,light);
+    return;
+  }
   b.geometry(coachSheet(16, 4, blade, [0, 0, 1]), light);
   if (style === 'utility') {
     // Two rectangular sealed-beam chambers in a single work-light casting.
@@ -261,7 +269,6 @@ export function coachHeadlamp(b: VillaModelBuilder, face: OpticalFace, alloy: TH
     // Narrow flashed facets share a continuous, slightly cupped reflector.
     b.geometry(coachSheet(10, 4, (u, v) => face(.405 + u * .532, .17 + .205 * u + (.51 - .16 * u) * v,
       .004 + .008 * Math.sin(Math.PI * v) + .0025 * Math.cos(u * Math.PI * 10)), [0, 0, 1]), alloy);
-    if (style === 'touring') b.geometry(coachSheet(12, 2, (u, v) => face(.41 + .52 * u, .14 + .20 * u + .085 * v, .012), [0, 0, 1]), light);
   }
 }
 /** A pressure-moulded prismatic lamp in its own gasket. Each facet catches the
@@ -304,17 +311,34 @@ export function coachHatch(b: VillaModelBuilder, hull: ReturnType<typeof coachHu
  * back face transmits much more light for the actual seated view. No reflection
  * target, textures, per-frame mutation, or fake opaque cabin block is needed. */
 export function coachGlass(color: THREE.ColorRepresentation, opacity = .64): THREE.MeshPhysicalMaterial {
-  const material = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity, depthWrite: false, roughness: .19, metalness: .04, side: THREE.DoubleSide, clearcoat: .7 });
+  const material = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity, depthWrite: false, roughness: .095, metalness: .12, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness:.08 });
   material.forceSinglePass = true;
+  // Use the actual per-pane sheet chart for the ceramic frit, sun band
+  // and faint instrument-panel reflection seen from the driver's seat.
+  material.defines = { ...material.defines, USE_UV: '' };
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `
-      // The authored pane normals face out. Interior visibility is deliberately
-      // retained instead of turning the road blue with the exterior smoke tint.
-      diffuseColor.a *= gl_FrontFacing ? 1.0 : 0.20;
-      #include <alphatest_fragment>
+    // Slight blue-green laminated tint at normal incidence, with stronger
+    // highlights towards the edges. The view vector is in camera space.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float grazing = 1.0 - abs(dot(normalize(vViewPosition),normal));
+      float film = pow(clamp(grazing,0.,1.), 2.0);
+      float sky = smoothstep(.16,.88,reflect(-normalize(vViewPosition),normal).y);
+      vec3 reflection = mix(vec3(.124,.177,.176), vec3(.69,.83,.9), sky);
+      outgoingLight = mix(outgoingLight,reflection,.18+.52*film);
+      diffuseColor.a *= gl_FrontFacing ? .79+.21*film : .29+.44*film;
+      vec2 rim=min(vUv,1.0-vUv);
+      float seal=1.0-smoothstep(.006,.012,min(2.0*rim.x,rim.y));
+      float sunBand=smoothstep(.76,1.0,vUv.y);
+      float dash=1.0-smoothstep(.006,.021,abs(vUv.y-.087-.066*vUv.x*vUv.x));
+      outgoingLight=mix(outgoingLight,vec3(.024,.081,.075),.48*sunBand);
+      if(!gl_FrontFacing) outgoingLight+=dash*vec3(.044,.055,.058);
+      diffuseColor.a+=.21*sunBand;
+      outgoingLight=mix(outgoingLight,vec3(.013,.019,.021),seal);
+      diffuseColor.a=mix(diffuseColor.a,.92,seal);
+      #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey = () => 'villa-coach-glass-sided-v1';
+  material.customProgramCacheKey = () => 'villa-laminated-glass-v3';
   return material;
 }
 
@@ -376,7 +400,7 @@ export function coachWheels(builder: VillaModelBuilder, options: { axles: readon
   const { axles, x, y, radius, width, spokes } = options, rim = radius * .70;
   const touring = options.design === 'split', utility = options.design === 'utility';
   const stock = motorTyreStock(y,radius,width,options.design,(rubber as THREE.MeshStandardMaterial).color), tyres: MotorTyre[] = [];
-  const alloy = new THREE.MeshStandardMaterial({color:utility?0xb0afa3:0xb7bfc1,metalness:utility?.46:.59,roughness:utility?.42:.31});
+  const alloy = new THREE.MeshStandardMaterial({color:utility?0xb0afa3:0xb7bfc1,metalness:utility?.74:.76,roughness:utility?.28:.24});
   alloy.name='wheel/turned-alloy';
   for (const side of [-1, 1]) for (const z of axles) {
     const band = (section: [number, number][], mat: THREE.Material) => builder.geometry(

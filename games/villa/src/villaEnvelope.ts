@@ -9,7 +9,7 @@ import { VILLA_BLOCKS, VILLA_OPENING_SCHEDULE, VILLA_SKIRTING_SPANS, type VillaM
 import { VILLA_WEST_WALL as W, VILLA_EAST_WALL as E, VILLA_NORTH_WALL as N, VILLA_SOUTH_WALL as S, VILLA_GARAGE_EXTENT as G } from './villaEstateLayout.js';
 
 export type VillaSurfaces = Record<VillaMaterial, THREE.MeshStandardMaterial> & {exteriorTimber?: THREE.MeshStandardMaterial};
-const pavilion = VILLA_BLOCKS.find(v=>v.material==='roof' && v.y>7.2)!;
+const pavilion = VILLA_BLOCKS.find(v=>v.material==='roof' && v.y>9)!;
 const outerSpan = (s: VillaWallSpan) => s.base>=7.2 || (s.axis==='x' ? s.fixed===S.inner || s.fixed===N.inner || s.fixed===G.minZ || s.fixed===G.maxZ : s.fixed===W.inner || s.fixed===E.inner || s.fixed===G.maxX);
 const facadeFacing = (s: VillaWallSpan) => s.axis === 'x' ? (s.fixed === N.inner || s.fixed === G.minZ || (s.base>=7.2 && s.fixed<pavilion.z) ? Math.PI : 0)
   : s.fixed === W.inner || (s.base>=7.2 && s.fixed<pavilion.x) ? -Math.PI / 2 : Math.PI / 2;

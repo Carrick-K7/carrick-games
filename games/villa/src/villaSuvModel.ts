@@ -19,9 +19,9 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   readonly doorProgress: number;
 } {
   const root = new THREE.Group(); root.name = 'villa-suv'; root.userData = { kind: 'vehicle', style: 'coupe-suv', forward: '+Z', driverSide: '+X', hollowCabin: true }; parent.add(root);
-  const paint = new THREE.MeshPhysicalMaterial({ color: 0x496f83, metalness: .25, roughness: .34, clearcoat: .81, clearcoatRoughness: .20 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0x344d67, metalness: .43, roughness: .205, clearcoat: 1, clearcoatRoughness: .104 });
   const dark = villaMaterial(0x1d262a, .63), rubber = villaMaterial(0x191d20, .91), metal = villaMaterial(0xc7d0d3, .35, .30);
-  const leather = villaMaterial(0x966746, .82), insert = villaMaterial(0xc49163, .86), stitch = villaMaterial(0xdfc3a1, .8), wood = villaMaterial(0x82563c, .60);
+  const leather = villaMaterial(0x42362e, .63), insert = villaMaterial(0x85705d, .72), stitch = villaMaterial(0xd6ac68, .8), wood = villaMaterial(0x82563c, .60);
   const glass = coachGlass(0x465e6c, .68);
   const headlight = new THREE.MeshPhysicalMaterial({ color: 0xcfdfdf, emissive: 0xb1cbce, emissiveIntensity: .50, roughness: .22, clearcoat: .94, clearcoatRoughness: .10 });
   const taillight = new THREE.MeshPhysicalMaterial({ color: 0x8e1c30, emissive: 0xa71e30, emissiveIntensity: .21, roughness: .28, clearcoat: .96, clearcoatRoughness: .11 });
@@ -29,6 +29,13 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   paint.name = 'gentian-clearcoat'; glass.name = 'coupe-suv-glazing'; leather.name = 'suv-saddle-leather';
   const body = new VillaModelBuilder(root, 'suv-body'), cabin = new VillaModelBuilder(root, 'suv-cabin'), glazing = new VillaModelBuilder(root, 'suv-glazing');
   const roofHeaders = new VillaModelBuilder(root, 'suv-roof-headers');
+  const bronze=villaMaterial(0xb89969,.28,.55);
+  body.box(0,1.598,-1.483,1.589,.035,.225,dark,.016);
+  for(const side of [-1,1]) {
+    body.box(side*.707,1.561,-1.474,.063,.097,.146,dark,.019);
+    body.box(side*.925,.307,.06,.038,.034,1.89,bronze,.009);
+    for(const r of [.068,.054])body.cylinder(side*.128,.341,-2.406,r,r,r>.06?.088:.097,r>.06?metal:dark,[Math.PI/2,0,0],26);
+  }
   const axles = [-1.45, 1.45];
   const hull = coachHull([
     [-2.44, .79, .97], [-2.20, .91, 1.055], [-1.45, .955, 1.105], [-.65, .941, 1.10],
@@ -41,7 +48,7 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   }
   hull.deckPanel(body, paint, .92, 2.44, dark); hull.deckPanel(body, paint, -2.44, -2.08);
   const [grille, leftDuct, rightDuct, leftLamp, rightLamp] = hull.endPanel(body, paint, 2.44, [
-    { rect: [-.58, .58, .25, .73], shape: 'grille', depth: .077, stock: dark },
+    { rect: [-.58, .58, .19, .71], shape: 'grille', depth: .077, stock: dark },
     { rect: [-.61, -.975, .17, .52], shape: 'duct', depth: .105, stock: dark },
     { rect: [.61, .975, .17, .52], shape: 'duct', depth: .105, stock: dark },
     { rect: [-.39, -.996, .732, .992], shape: 'wing', depth: .034, stock: dark },
@@ -49,13 +56,18 @@ export function createVillaSuvModel(parent: THREE.Object3D): {
   ]);
   coachHatch(body, hull, -2.44, paint, dark, metal, taillight, headlight, true);
   hull.arches(body, dark, dark);
-  const tyres = coachWheels(body, { axles, x: .858, y: .42, radius: .407, width: .164, spokes: 5, design: 'split' }, rubber, dark, metal, metal);
+  const tyres = coachWheels(body, { axles, x: .858, y: .42, radius: .407, width: .164, spokes: 5, design: 'split' }, rubber, dark, metal, bronze);
   body.box(0,.296,-.10,1.60,.064,4.08,dark,.020);
   // A compact shield grille, separated corner intakes and wraparound optical
   // housings articulate the nose. Every recess follows the sculpted bumper.
   coachCoolingFins(body, grille, false, 5);
-  for (let i = 0; i < 9; i++) coachLine(body, t => grille(.06 + i * .11, coachMix(.06, .94, t), .027), metal, .0055, 5);
-  coachLine(body, t => grille(t, .98, .016), metal, .005, 20);
+  // Broad horizontal blades and black outboard air curtains, with the
+  // painted bumper tucked tightly against the lower lip.
+  for(const v of [.19,.45,.71]){
+    body.geometry(coachSheet(17,3,(u,w)=>grille(u,v+w*.082,.034+.025*Math.sin(w*Math.PI)),[0,0,1]),rubber);
+    coachLine(body,t=>grille(t,v+.055,.055),dark,.0075,14);
+  }
+  for(const side of [-1,1])coachLine(body,t=>grille(side<0?.04:.96,.015+.969*t,.061),dark,.013,6);
   const skid = coachFasciaPatch(body, hull, 2.44, -.61, .61, .08, .17, metal, .006);
   coachLine(body, t => skid(t, .02, .002), dark, .005, 20);
   for (const side of [-1, 1]) {
