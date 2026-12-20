@@ -1,9 +1,9 @@
-import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.10.5'
+import {loadout,hotKey,nextKey,cycleChoice} from '../dist/loadout.js?v=2.11.0'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.10.5'
-import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.10.5'
-import {Tape,action as drive} from '../dist/tape.js?v=2.10.5'
+import {Round} from '../dist/sim.js?v=2.11.0'
+import {sideName,checkMatch,stations} from '../dist/matches.js?v=2.11.0'
+import {Tape,action as drive} from '../dist/tape.js?v=2.11.0'
 // Drive the shipped key events, round boundary and result handlers. Only DOM,
 // pointer lock, rendering and persistent storage are stubs.
 const code=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8')
@@ -14,7 +14,7 @@ function boot(team){
   events[kind]({code,repeat,ctrlKey:kind==='keydown'&&code.startsWith('Control'),preventDefault(){prevented=true}})
   return prevented
  }
- const dom={style:{},querySelector(){return this},hidden:false}
+ const dom={style:{},dataset:{},querySelector(){return this},hidden:false}
  const stub={editGun(){},event(){},stop(){},music(){},ambient(){},enter(){},leave(){}}
  const w={addEventListener(k,f){events[k]=f}},d={querySelector:()=>dom}
  const cfg={team,seed:4884,format:2,kit:0,sidearm:3}
@@ -23,6 +23,7 @@ function boot(team){
  const redeploy=stub,hud=stub,view=stub,sfx=stub,loop=stub,touch=false,$=()=>dom
  const stats={byMode:[{},{},{played:0,wins:0,downs:0}],played:0,wins:0,points:0,downs:0,assists:0,deaths:0,seconds:0}
  const note=()=>{},sync=()=>{},show=id=>dialog=id
+ const timers=[],setTimeout=(fn,delay)=>timers.push({fn,delay})
  const round=new Round(cfg,roundEvent)
  stub.choose=id=>recording.action(round,id)
  ${section('const issue=','const waiting=')}
@@ -30,7 +31,7 @@ function boot(team){
  ${section('function clearInput(', 'function lock(')}
  ${section('function finish()', 'function renewCanvas()')}
  ${section("window.addEventListener('keydown'", "window.addEventListener('blur'")}
- return {r:round,touches,stats,get keys(){return keys},get dialog(){return dialog},get mode(){return mode},tick(n=1){
+ return {r:round,touches,stats,timers,finish,get keys(){return keys},get dialog(){return dialog},get mode(){return mode},tick(n=1){
  const step=1/60
  for(let j=0;j<n;j++){${section('const held=keys.fire;', 'clock-=step')}}
  }}`)
@@ -88,7 +89,9 @@ for(const team of [0,1])for(const dead of [true,false]){
  if(dead){assert(Math.abs(p.x)>1);s.up('KeyA')}
  else {assert(p.moving>2);assert(s.touches.has(9));assert(!s.keys.fire&&!s.keys.tap)}
  r.scores=[6,6];r.sent=true;r.station=stations[0];r.left=0
- s.tick();assert.equal(s.mode,'end');assert.equal(s.dialog,'end');assert.equal(s.stats.played,1)
+ s.tick();assert.equal(s.mode,'end');assert.equal(s.dialog,'')
+ s.finish();assert.equal(s.timers.length,1);assert.equal(s.timers[0].delay,3000)
+ s.timers[0].fn();assert.equal(s.dialog,'end');assert.equal(s.stats.played,1)
  assert.equal(r.over,true);assert.deepEqual(s.keys,{});assert.equal(s.touches.size,0)
 }
 console.log('Demolition · survivor, spectator, held/released keys, stick and match result passed')

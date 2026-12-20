@@ -2,20 +2,26 @@
 // Coordinates on a span are given across the deck, then along its centre line.
 export const spans=[
  // sector, name, x, z, width, half landing, ascent, height, transverse, clear passage
- ['rail','货站高架',16,128,6.2,7,19,5.6,0,5.5],
- ['lock','闸口东堤',10.8,43,5.2,5,15,4.2,0,0],
- ['transfer','转运连廊',26,-3,6.4,6,15,4.5,0,4.5],
- ['office','港务天桥',11,-60,7.2,5,20,6.2,0,4],
- ['tanks','油库高台',-53,-111,7.6,6,15,4.4,1,0],
- ['pump','泵房横桥',15,-130,6,6,15,4.6,1,4.5],
- ['tanks','油库高台',-53,-111,9.4,3.8,14,4.4,0,0]
+ ['rail','货站高架',16,128,6.2,7,13,5.6,0,5.5],
+ ['lock','闸口调度台',10.8,43,5.2,7,10,4.2,0,0],
+ ['transfer','转运连廊',26,-3,6.4,6,11,4.5,0,4.5],
+ ['office','港务天桥',11,-60,7.2,5,15,6.2,0,4],
+ ['tanks','油库高台',-53,-111,7.6,6,10,4.4,1,0],
+ ['pump','泵房横桥',15,-130,6,6,11,4.6,1,4.5],
+ ['tanks','油库高台',-53,-111,9.4,3.8,10,4.4,0,0]
 ].map(([site,name,x,z,w,flat,run,h,cross,gate],index)=>{
- const len=flat+run
- return {site,name,index,x,z,w,flat,run,h,cross,gate,len,slope:h/run,dx:cross?len:w/2,dz:cross?w/2:len,
+ const len=flat+run,landing=Math.floor(run/2),slope=h/(run-1)
+ // One level metre between flights. The walking surface joins the noses
+ // of the steps so neither the camera nor an AI bobs on every tread.
+ const floor=d=>Math.max(0,h-slope*Math.max(0,d-Math.min(1,Math.max(0,d-landing))))
+ return {site,name,index,x,z,w,stairWidth:Math.min(w,4.2),flat,run,h,cross,gate,len,slope,landing,floor,dx:cross?len:w/2,dz:cross?w/2:len,
   point:(u,v)=>cross?[x+v,z-u]:[x+u,z+v]}
 })
 export function spanAt(x,z){
- for(const a of spans)if(Math.abs(x-a.x)<a.dx&&Math.abs(z-a.z)<a.dz)return a
+ for(const a of spans){
+  if(Math.abs(x-a.x)>=a.dx||Math.abs(z-a.z)>=a.dz)continue
+  if(along(a,x,z)<=a.flat||Math.abs(a.cross?z-a.z:x-a.x)<a.stairWidth/2)return a
+ }
 }
 export const along=(a,x,z)=>Math.abs(a.cross?x-a.x:z-a.z)
 export function elevation(x,z,feet=Infinity){
@@ -23,7 +29,7 @@ export function elevation(x,z,feet=Infinity){
  if(!a)return 0
  const d=along(a,x,z)
  if(a.gate&&d<a.gate&&feet<a.h-.42)return 0
- return Math.min(a.h,(a.len-d)*a.slope)
+ return a.floor(d-a.flat)
 }
 export function overhang(x,z,feet){
  const a=spanAt(x,z)
@@ -51,11 +57,11 @@ for(const s of [-1,1])for(const k of [-1,1]){
  facilities.push({kind:'feed',x:-53+s*3.65,z:-111+k*4.35,w:.53,d:3.3,h:.53,y:7.185})
 }
 export function raise(boxes,put){
- // Only the original ground props in the footprint are replaced. Architecture stays.
+ // Keep a clear run-out at both ends of each flight for crossing traffic.
  const movable=new Set(['crate','drum','car','container','panel','block'])
  for(let i=boxes.length-1;i>=0;i--){
   const b=boxes[i]
-  if(movable.has(b.type)&&spans.some(a=>Math.abs(b.x-a.x)<a.dx+b.w/2+.14&&Math.abs(b.z-a.z)<a.dz+b.d/2+.14))boxes.splice(i,1)
+  if(movable.has(b.type)&&spans.some(a=>Math.abs(b.x-a.x)<a.dx+b.w/2+(a.cross?5:.14)&&Math.abs(b.z-a.z)<a.dz+b.d/2+(a.cross?.14:5)))boxes.splice(i,1)
  }
  for(const a of spans){
   const {gate,flat,h,w,run,slope,cross}=a
@@ -68,8 +74,9 @@ export function raise(boxes,put){
    for(const s of [-1,1])solid('deck',0,s*(gate+flat)*.5,w,flat-gate,h)
   }else if(a.index!==6)solid('deck',0,0,w,flat*2,h)
   for(const s of [-1,1])for(let i=0;i<run;i++){
-   const b=solid('deck',0,s*(flat+i+.5),w,1,h-i*slope)
-   b.incline=s*slope;b.transverse=cross
+   const b=solid('deck',0,s*(flat+i+.5),a.stairWidth,1,a.floor(i))
+   if(i!==a.landing)b.incline=s*slope
+   b.transverse=cross
   }
   onEdges(a,(u,v,width,length,height)=>solid('parapet',u,v,width,length,height,h))
  }

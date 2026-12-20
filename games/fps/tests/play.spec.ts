@@ -132,6 +132,62 @@ for (const [index, title] of [[0, '突破'], [3, '占领']] as const) {
   });
 }
 
+test('the fallen camera stays visible until editing and the final frame precedes the report', async ({ page }) => {
+  test.setTimeout(100000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.goto('/fps/');
+  await page.evaluate(async () => {
+    // Exercise the real DOM and simulation without depending on bot aim, GPU
+    // scheduling or a test-only hook in the shipped game.
+    const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+    const { Round } = await import(src.replace('app.js?', 'sim.js?'));
+    const update = Round.prototype.update;
+    Round.prototype.update = function (...args: unknown[]) {
+      if (!this.p.deaths) {
+        this.p.immune = 0;
+        this.damage(this.p, this.units[this.rules.size], 200);
+        this.bot = () => {};
+      }
+      if (this.ready && this.p.dead > 0) return;
+      update.apply(this, args);
+      if (this.p.hp > 0 && this.p.deaths) this.end(this.team);
+    };
+    Object.defineProperty(HTMLCanvasElement.prototype, 'requestPointerLock', { value: undefined });
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
+      apply(fn, canvas, args) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(fn, canvas, args);
+      },
+    });
+  });
+  await page.locator('#formats button').first().click();
+  await page.locator('[data-do=play]').click();
+  const panel = page.locator('#deployment');
+  await expect(panel).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('#view')).toBeVisible();
+  await expect(panel.locator('.deployTime')).toContainText('自动复活');
+  await page.mouse.click(480, 240);
+  await page.mouse.wheel(0, 80);
+  await expect(panel.locator('.deployLoadout')).toBeHidden();
+  await expect(page.locator('#deployStage')).toHaveCount(0);
+  await panel.locator('[data-edit]').click();
+  await expect(panel.locator('.deployLoadout')).toBeVisible();
+  await expect(panel.locator('.deployTime')).toContainText('对局已暂停');
+  await expect(page.locator('#deployStage')).toBeVisible();
+  await page.keyboard.press('Digit3');
+  await expect(panel.locator('.deployName')).toContainText('爪子刀');
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#verdict')).toContainText('胜利');
+  await expect(page.locator('#view')).toBeVisible();
+  await expect(page.locator('#overlay')).toBeHidden();
+  await expect(page.locator('#overlay[data-outcome=victory]')).toBeVisible({ timeout: 7000 });
+  await expect(page.locator('#verdict')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('v2 export imports on confirmation and preserves prior modes after reload', async ({ page }) => {
   const settings = {
     volume: 31, music: 45, previousMusic: 82, feedback: 80, brightness: 75, mute: false, sens: 45,

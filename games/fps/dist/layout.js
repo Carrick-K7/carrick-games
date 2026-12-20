@@ -1,8 +1,8 @@
-import {buildYards} from './yards.js?v=2.10.5'
-import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.10.5'
-import {elevation,raise} from './elevation.js?v=2.10.5'
-import {ramps,expand} from './harbour.js?v=2.10.5'
-import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage} from './gallery.js?v=2.10.5'
+import {buildYards} from './yards.js?v=2.11.0'
+import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.11.0'
+import {elevation,raise} from './elevation.js?v=2.11.0'
+import {ramps,expand} from './harbour.js?v=2.11.0'
+import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage} from './gallery.js?v=2.11.0'
 // Shared harbor architecture: collision, navigation, reverb and art read the same footprint.
 export const halls=[
  {id:0,x:-20,z:44,w:16,d:22,h:8.2,gap:6,coat:0xa54229,code:'01',sign:'FERRY  /  REPAIR'},
@@ -18,7 +18,8 @@ export function roomAt(x,z){
 export function deckAt(x,z,feet=Infinity){
  const roof=roofAt(x,z)
  if(roof)return roofFloor(roof,x,z)
- for(const r of ramps)if(Math.abs(x-r.x)<3.1&&Math.abs(z-r.z)<17)return Math.min(2.4,.24*(17-Math.abs(z-r.z)))
+ for(const r of ramps)if(Math.abs(x-r.x)<r.w/2&&Math.abs(z-r.z)<r.flat+r.run)
+  return r.h*Math.min(1,(r.flat+r.run-Math.abs(z-r.z))/r.run)
  const room=galleryAt(x,z)
  return room?indoorFloor(room,x,z,feet):elevation(x,z,feet)
 }
@@ -70,12 +71,11 @@ export function buildDistrict(boxes,put){
   }
  }
  wall('bridge',0,56.8,6.5,2.45,.42,5.89)
- // A continuous slope for motion, discretized collision slabs for the game's ray tests.
- for(const ramp of ramps){
-  wall('deck',ramp.x,ramp.z,6.2,14,2.4)
-  for(const s of [-1,1])for(let i=0;i<10;i++){
-   wall('deck',ramp.x,ramp.z+s*(7.5+i),6.2,1,(10-i)*.24).incline=s*.24
-  }
+ // Smooth stair envelope for the passenger platform beside the booth.
+ for(const {x,z,w,flat,run,h} of ramps){
+  wall('deck',x,z,w,flat*2,h)
+  for(const s of [-1,1])for(let i=0;i<run;i++)
+   wall('deck',x,z+s*(flat+i+.5),w,1,(run-i)*h/run).incline=s*h/run
  }
  put('crate',-2.5,46,1.65,1.65,1.48,1)
  put('crate',3.5,42,1.65,1.65,1.48,1)

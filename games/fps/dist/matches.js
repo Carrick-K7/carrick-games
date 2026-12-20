@@ -1,8 +1,8 @@
-import {free,clear,trace} from './world.js?v=2.10.5'
-import {breakthrough,coast} from './harbour.js?v=2.10.5'
-import {deckAt} from './layout.js?v=2.10.5'
+import {free,clear,trace} from './world.js?v=2.11.0'
+import {breakthrough,coast} from './harbour.js?v=2.11.0'
+import {deckAt} from './layout.js?v=2.11.0'
 
-import {control,startControl,updateControl} from './control.js?v=2.10.5'
+import {control,startControl,updateControl} from './control.js?v=2.11.0'
 // All match types share the same harbour, streaming set and world simulation.
 // Only the spawn line, active objectives, roster and scoring change.
 const pier=breakthrough.zones[1],hall=breakthrough.zones[2]
@@ -94,7 +94,7 @@ function winSet(r,team,why){
  r.scores[team]++;r.lastSet=(team===r.team?'回合胜利':'回合失利')+'  ·  '+why
  if(r.scores[team]>=r.rules.cap)return r.end(team)
  r.pauseLeft=3;r.grenades.length=0;r.aim=false
- r.inspection.stop();r.swing=r.cycleLeft=r.swap=r.throwTime=r.reload=r.buffer=0
+ r.inspection.stop();r.swing=r.cycleLeft=r.swap=r.cook=r.throwTime=r.reload=r.buffer=0
  r.reloadQueued=r.fireHeld=false
  r.event('set',{team,why})
 }

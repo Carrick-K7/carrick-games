@@ -1,12 +1,37 @@
-import {spans,onEdges,facilities} from './elevation.js?v=2.10.5'
+import {spans,onEdges,facilities} from './elevation.js?v=2.11.0'
 const dark=0x24343d,grey=0x677474,gold=0xeeb552,white=0xe8e4cd,light=0xffedb6
 const paints=[0x357b84,0x285665,0xac532e,0x4b616d,0x883d29,0x336773,0x883d29]
+// A compact stair core with one metre of level landing on taller crossings.
+// Render actual treads. Physics follows the continuous stair envelope.
+export function serviceSteps(g,a,s,paint){
+ const {flat,run,h,landing,stairWidth:w=a.w}=a,edge=w/2-.12
+ const floor=a.floor??(d=>h*(1-d/run))
+ const flights=landing?[0,landing,landing+1,run]:[0,run]
+ for(let j=1;j<flights.length;j++){
+  const start=flights[j-1],end=flights[j],top=floor(start),bottom=floor(end)
+  const count=Math.max(1,Math.round((top-bottom)/.165)),depth=(end-start)/count
+  for(let i=0;i<count;i++){
+   const y=top-(top-bottom)*i/count,z=s*(flat+start+(i+.5)*depth)
+   g.box(0,y/2,z,w,y,depth,i%2?0x929591:0x9b9e98,'cement')
+   if(i===0||i===count-1)g.box(0,y+.006,z+s*(depth*.5-.044),w-.42,.012,.07,gold)
+  }
+  const z0=s*(flat+start),z1=s*(flat+end),posts=Math.ceil((end-start)/2.15)
+  for(const x of [-edge,edge]){
+   g.beam([x,top-.06,z0],[x,bottom-.06,z1],.18,.28,paint)
+   for(const y of [.48,.94])g.beam([x,top+y,z0],[x,bottom+y,z1],.055,.055,grey)
+   for(let i=j===1?0:1;i<=posts;i++){
+    const t=i/posts
+    g.box(x,top+(bottom-top)*t+.42,z0+(z1-z0)*t,.079,1.06,.079,paint)
+   }
+  }
+ }
+}
 export function viaducts(g,m,word){
  dockEquipment(g,m,word)
- word(m,'crossing','↑     /     U P P E R     D E C K','#192f37','#f3d486',45)
+ word(m,'crossing','↑     /     F O O T B R I D G E','#192f37','#f3d486',45)
  for(const a of spans){
-  const {w,flat,run,h,slope,x,z,cross,gate,index}=a
-  const paint=paints[index],angle=Math.atan(slope),hyp=Math.hypot(h,run)
+  const {w,flat,h,x,z,cross,gate,index}=a
+  const paint=paints[index]
   const oil=a.site==='tanks',half=w*.5
   g.at(x,0,z,cross?Math.PI/2:0)
   if(index!==6){
@@ -28,33 +53,7 @@ export function viaducts(g,m,word){
      g.beam([u,h-1.8,s*gate],[u,h-.59,s*(gate-1.05)],.17,.18,paint)
     }
    }
-   // Recess the slab along its normal to keep its road surface on the exact plane.
-   const mid=s*(flat+run/2),theta=s*angle
-   g.box(0,h/2-.13*Math.cos(theta),mid-.13*Math.sin(theta),w,.26,hyp,0xa4a49c,'cement',theta,0,0,2,5)
-   for(let i=0;i<run;i++){
-    const ht=h-(i+1)*slope-.066
-    if(ht>.01)g.box(0,ht/2-.04,s*(flat+i+.5),w-.1,ht+.08,1,0x717975,'cement')
-   }
-   for(const k of [-1,1]){
-    const u=k*(half-.13)
-    g.box(u,h/2+.052,mid,.23,.12,hyp,gold,'flat',theta)
-    g.box(u,h/2-.23,mid,.27,.35,hyp,paint,'plate',theta,0,0,4,1)
-    g.box(u-k*.26,h/2+.015,mid,.067,.014,hyp,white,'flat',theta)
-    for(let j=0;j<run;j+=3){
-     const ht=h-j*slope,v=s*(flat+j)
-     g.box(u,ht/2,v,.31,ht,.22,dark)
-     g.box(u,ht+.121,v,.29,.115,.32,j%2===0?white:dark)
-     if(j===0)g.box(u,ht+.189,v,.19,.036,.24,light,'light')
-    }
-    for(const j of [run-2.7,run-4,run-5.3]){
-     const v=s*(flat+j)
-     g.beam([0,h-j*slope+.039,v],[k*.78,h-(j+.58)*slope+.039,v+s*.58],.129,.043,gold)
-    }
-    for(let j=1.2;j<run-6;j+=3.25){
-     const mid=s*(flat+j)
-     g.box(k*(half-.8),h-j*slope+.017,mid,.104,.021,1.4,white,'flat',theta)
-    }
-   }
+   serviceSteps(g,a,s,paint)
    if(!oil)g.box(0,h+.014,s*(flat-.1),w-.64,.029,.16,dark,'plate')
    if(gate){
     g.add('plane',s*(half+.019),h-.277,0,3.52,.48,1,white,'crossing',0,s*Math.PI/2)

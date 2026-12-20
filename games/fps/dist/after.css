@@ -1,17 +1,22 @@
 /* Deployment */
-#deployment{--gold:#f2cf8b;--edge:#d1e1ec38;position:absolute;inset:0;z-index:3;display:flex;align-items:end;justify-content:center;padding:0 4vw max(4vh,env(safe-area-inset-bottom));background:linear-gradient(transparent 39%,#05101ad6 81%,#05101af2);font-size:clamp(13px,1.05vw,19px)}
-.deployInner{width:min(1060px,100%);background:linear-gradient(135deg,#102532f7,#0c1922f5);padding:1.08em 1.4em 1.28em;border-top:1px solid #bedcee50;box-shadow:0 10px 48px #0004}
+#deployment{--gold:#f2cf8b;--edge:#d1e1ec38;position:absolute;inset:0;z-index:3;display:flex;align-items:end;justify-content:center;padding:0 4vw max(5vh,env(safe-area-inset-bottom));font-size:clamp(13px,1.05vw,19px)}
+.deployInner{width:min(48em,100%);padding:1em 1.25em 0;background:linear-gradient(105deg,#07131dd9,#112430a8);border-top:1px solid var(--edge);box-shadow:0 8px 30px #0003}
+@media(prefers-reduced-motion:no-preference){
+ #deployment:not(.held) .deployInner{animation:deployIn .23s ease-out}
+ #deployment.held .deployLoadout{animation:deployIn .18s ease-out}
+}
+@keyframes deployIn{from{opacity:0;translate:0 6px}}
 .deployTop,.deployTime,.deployActions,.deployName,.deploySlots span,.deployChoices{display:flex;align-items:center}
 .deployTop,.deployName{justify-content:space-between}
 .deployTime,.deployActions{gap:1em}
-.deployTime b{font:700 2.25em/1 Barlow,sans-serif;color:var(--gold);min-width:2.5em}
+.deployTime b{font:700 2.25em/1 Barlow,sans-serif;color:var(--gold);font-variant-numeric:tabular-nums}
 .deployTime span{font-size:1.24em;letter-spacing:.08em;font-weight:600}
 .deployActions button{min-height:3em;padding:0 1.45em;border:1px solid var(--edge);font-weight:600}
 #deployment [data-hold]{color:#15222a;background:var(--gold);border-color:var(--gold)}
 #deployment kbd{font:500 .88em/1.35 var(--cn);border:1px solid currentColor;padding:.02em .39em;border-radius:3px;opacity:.72}
 #deployment.touch kbd{display:none}
 #deployment button:is(:hover,.hover,:focus-visible):enabled{box-shadow:inset 0 0 0 1px #ffeabd;filter:brightness(1.21)}
-.deployTrack{height:2px;background:var(--edge);margin:1em 0}
+.deployTrack{height:2px;background:var(--edge);margin:1em -1.25em 0}
 .deployTrack i{display:block;height:100%;background:var(--gold);transform-origin:left}
 .deploySlots{display:grid;gap:.55em;grid-template-columns:repeat(3,minmax(0,1fr))}
 .deploySlots button{padding:.74em 1em;display:grid;grid-template-columns:1fr 43%;text-align:left;justify-items:stretch;gap:.32em;background:#b8d6e00c;color:#c2d1da;border:1px solid var(--edge)}
@@ -24,10 +29,10 @@
 .deployChoices{gap:.25em;justify-content:center;padding-top:.9em}
 .deployChoices button{padding:.7em 1.2em;color:#c0d2dd;min-width:0}
 .deployChoices [aria-pressed=true]{color:var(--gold);background:#e8b85a12;box-shadow:inset 0 -2px #d4af6b}
-#deployment.held{align-items:center;overflow:auto;padding:max(3vh,env(safe-area-inset-top)) 5vw;background:radial-gradient(ellipse at 65% 44%,#2c4555ea,#0d1c28fa 62%,#06121afa);backdrop-filter:blur(16px)}
+#deployment.held{align-items:center;overflow:auto;padding:max(3vh,env(safe-area-inset-top)) 5vw;background:linear-gradient(180deg,#06121ad9,#0b1b2799 42%,#081621b3 70%,#05101ae6);backdrop-filter:blur(2px)}
 .held .deployInner{width:min(1420px,100%);background:none;box-shadow:none;border:0;padding:0;margin:auto}
-.paused .deployTime span:before{content:"";display:inline-block;border-inline:3px solid var(--gold);width:.2em;height:.8em;margin-right:.75em}
-.held .deployTime b{color:#aec0ca;font-size:1.65em}
+.held .deployTime span:before{content:"";display:inline-block;border-inline:3px solid var(--gold);width:.2em;height:.8em;margin-right:.75em}
+.held .deployTime b{color:#aec0ca;font:500 1em var(--cn);letter-spacing:.12em}
 .held .deployTrack{height:1px;margin:1.4em 0 2em}
 .held .deployLoadout{display:grid;grid-template-columns:minmax(175px,21%) minmax(0,1fr);gap:4vw}
 .held .deploySlots{grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr))}
@@ -55,7 +60,8 @@
 }
 @media (orientation:portrait) and (max-width:820px){
  #deployment{padding-inline:2.7vw;font-size:clamp(11px,2.94vw,15px)}
- .deployInner{padding:.85em}
+ .deployInner{padding:.85em .85em 0}
+ .deployTrack{margin:.85em -.85em 0}
  .deployActions,.deployTime{gap:.55em}
  .deployTime span{font-size:1.05em}
  .deployTime b{font-size:1.65em;min-width:auto}
@@ -75,11 +81,12 @@
 }
 @media(max-height:605px) and (orientation:landscape){
  #deployment{padding:1.35vh 3vw;font-size:clamp(11px,2.5vh,14px)}
- .deployInner{padding:.6em .8em}
- .deployActions button{min-height:2.7em}
+ .deployInner{padding:.6em .8em 0}
+ .deployActions button{min-height:max(36px,2.7em)}
  .deploySlots button,.held .deploySlots button{padding:.23em .5em;gap:0}
  .deploySlots svg{height:2.25em}
- .deployTrack,.held .deployTrack{margin:.56em 0}
+ .deployTrack{margin:.56em -.8em 0}
+ .held .deployTrack{margin:.56em 0}
  .held .deployLoadout{grid-template-columns:22% minmax(0,1fr);gap:2vw}
  .held .deploySlots button{display:grid;grid-template-columns:1fr 43%;grid-template-rows:auto auto}
  .held .deploySlots svg{grid-row:1/3;grid-column:2}
@@ -92,10 +99,25 @@
  #deployment .benchHead{gap:.56em;font-size:10px}
 }
 
+/* The final frame stays visible behind the result. */
+#verdict{--accent:#efca83;position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:1em;padding-bottom:10vh;background:linear-gradient(180deg,#02111c38,#03101b9c 43%,#04131e33 81%);text-shadow:0 2px 10px #03101d;font-size:clamp(13px,1.25vw,22px)}
+#verdict[data-result=loss]{--accent:#f6a18c}
+#verdict[data-result=draw]{--accent:#d3e2ed}
+#verdict strong{display:flex;align-items:center;color:var(--accent);font-size:clamp(44px,8vh,110px);line-height:1.2;letter-spacing:.22em}
+#verdict strong:before,#verdict strong:after{content:"";height:2px;width:min(17vw,215px);background:linear-gradient(90deg,transparent,currentColor)}
+#verdict strong:before{margin-right:.52em}
+#verdict strong:after{margin-left:.3em;transform:scaleX(-1)}
+#verdict span{font-weight:600;letter-spacing:.12em}
+@media(prefers-reduced-motion:no-preference){
+ #verdict{animation:verdictFade 3s ease both}
+ #verdict strong{animation:deployIn .42s .12s ease-out both}
+}
+@keyframes verdictFade{0%,100%{opacity:0}13%,93%{opacity:1}}
+
 /* A match closes over the quay. Keep the skyline and soldier visible. */
 #overlay[data-outcome]{--medal:#c2d3dc;--wash:#0f1b25a6;--sheet:min(590px,44vw);justify-content:flex-start;background:#07121c;backdrop-filter:none;isolation:isolate}
 #overlay[data-outcome]::before,#overlay[data-outcome]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
-#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.10.5) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
+#overlay[data-outcome]::before{background:url(art/breakline.webp?v=2.11.0) 65% center/cover no-repeat;filter:saturate(.48) brightness(.83);animation:harbourEnd 9s ease-out both}
 #overlay[data-outcome]::after{background:linear-gradient(90deg,#04111cf5, #081923c9 34%,#0a1b2661 61%,#0c182000 90%),linear-gradient(0deg,#03101bed,transparent 48%),var(--wash)}
 #overlay[data-outcome=victory]{--medal:#f6d492;--wash:transparent}
 #overlay[data-outcome=victory]::before{filter:sepia(.21) saturate(1.1) brightness(.99)}
@@ -160,13 +182,10 @@
 .poses:has([data-trick]) button{padding-inline:clamp(7px,1.18vw,24px)}
 @media(max-width:700px){.poses:has([data-trick]){gap:3px}.poses:has([data-trick]) button{padding-inline:6px;font-size:11px}}
 
-#deployment:not(.paused) .deployTime b{color:var(--gold);font-variant-numeric:tabular-nums}
-#deployment.paused .deployTime b{font:500 1em var(--cn);letter-spacing:.12em}
-#deployment:not(.paused) .deployTime::after{content:'点击选装即可暂停';font-size:.95em;color:#b5c6d0}
 .deploySlots small{font:400 .76em var(--cn);color:#adbdc5;margin-left:.64em;letter-spacing:.03em}
 #mobile [data-key=fireMode]{top:5%;left:calc(3% + var(--gap)*2)}
 @media(max-width:820px){
- #deployment:not(.paused) .deployTime::after,.deploySlots small,.deployActions kbd{display:none}
+ .deploySlots small,.deployActions kbd{display:none}
  .deployActions button{white-space:nowrap}
 }
 @media(max-width:500px){

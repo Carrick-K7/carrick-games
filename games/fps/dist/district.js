@@ -1,8 +1,9 @@
-import {ramps} from './harbour.js?v=2.10.5'
+import {ramps} from './harbour.js?v=2.11.0'
+import {serviceSteps} from './viaduct.js?v=2.11.0'
 import * as T from './vendor/three.module.js'
-import {Pack,texture,PI} from './geo.js?v=2.10.5'
-import {frontage} from './gallery.js?v=2.10.5'
-import {halls} from './layout.js?v=2.10.5'
+import {Pack,texture,PI} from './geo.js?v=2.11.0'
+import {frontage} from './gallery.js?v=2.11.0'
+import {halls} from './layout.js?v=2.11.0'
 const ink=0x1b282e,beam=0x475153,safety=0xd08b27,rust=0x8c3920,ivory=0xc6c6b4,glass=0x324657,white=0xffffff
 function plaques(m){
  for(const a of [...halls,{id:4,coat:0x1f3236,code:'B',sign:'EAST  QUAY'}]){
@@ -158,22 +159,17 @@ export function district(world,m){
  const g=new Pack()
  arch(g)
  for(const a of halls)shed(g,a)
- // Raised ferry ramp with worn kerbs and expansion joints.
- for(const ramp of ramps){
- g.at(ramp.x,0,ramp.z)
- g.box(0,1.2,0,6.2,2.4,14,0x8f9391,'cement',0,0,0,3,3)
- for(const s of [-1,1]){
-  g.box(0,1.092,s*12,6.2,.22,10.29,0x9b9a90,'cement',s*Math.atan(.24),0,0,2,4)
-  for(let i=0;i<10;i++){
-   const h=(9.6-i)*.24
-   g.box(0,h*.5-.1,s*(7.5+i),6.17,h,1,0x697376,'cement')
+ // B is a covered dispatch platform adjoining the control booth.
+ for(const platform of ramps){
+  const {x,z,h,w,flat}=platform
+  g.at(x,0,z)
+  g.box(0,h/2,0,w,h,2*flat,0x8f9391,'cement',0,0,0,3,3)
+  for(const s of [-1,1]){
+   serviceSteps(g,platform,s,beam)
+   g.box(s*(w/2-.14),h+.01,0,.19,.02,2*flat,safety)
+   for(let j=-3;j<=3;j++)g.box(s*(w/2-.075),h/2,j*2,.23,h,.14,beam)
   }
-  g.box(s*2.95,2.49,0,.26,.18,14.2,safety)
-  g.box(s*2.95,1.28,12,.21,.18,10.25,safety,'flat',Math.atan(.24))
-  g.box(s*2.95,1.28,-12,.21,.18,10.25,safety,'flat',-Math.atan(.24))
-  for(let j=-3;j<=3;j++)g.box(s*3.025,1.22,j*2,.23,2.43,.14,beam)
- }
- g.reset()
+  g.reset()
  }
  world.add(g.build(m,true))
 }
