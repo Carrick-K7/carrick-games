@@ -106,6 +106,16 @@
 .summary .launch { flex-wrap: wrap; gap: 15px 20px; }
 .summary #release { position: static; color: var(--muted); text-shadow: none; white-space: nowrap; }
 .summary #release:empty { display: none; }
+.detail[data-id=villa] {
+  --ink: #30231e;
+  --muted: #675349;
+  --accent: #8a4826;
+  color: var(--ink);
+}
+.detail[data-id=villa]::before {
+  background: radial-gradient(ellipse at 35% 14%, #f6dfc7, transparent 64%), linear-gradient(#fcf6ef, transparent 85%);
+}
+.detail[data-id=villa] .summary p { text-wrap: balance; }
 .detail[data-id=villa] .wordmark { background: none; color: var(--ink); }
 .detail :is(.wordmark span, .wordmark strong) { color: inherit; }
 .detail:is([data-id=reality], [data-id=snooker]) .wordmark span,

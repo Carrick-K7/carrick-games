@@ -3,6 +3,7 @@ import { library } from '../src/library';
 
 const hdMedia: Partial<Record<(typeof library)[number][0], { video: number[]; photo: number[] }>> = {
   fps: { video: [1920, 1080, 48], photo: [2560, 1440] },
+  villa: { video: [1920, 1080, 36], photo: [3840, 2160] },
   reality: { video: [1920, 1080, 60], photo: [3840, 2160] },
   utopia: { video: [1920, 1080, 40], photo: [3840, 2160] },
   snooker: { video: [1280, 720, 48], photo: [2560, 1440] },
@@ -40,9 +41,9 @@ for (const [id, name] of library) {
       );
     expect(shots).toEqual(Array(4).fill(hd ? [416, 234] : [1024, 576]));
     expect(fullSize).toEqual([]);
-    if (id === 'poker') {
+    if (id === 'poker' || id === 'villa') {
       const poster = page.locator('.poster img');
-      await expect(poster).toHaveAttribute('src', /\/media\/poker\/poster\.webp$/);
+      await expect(poster).toHaveAttribute('src', new RegExp('/media/' + id + '/poster\\.webp$'));
       expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1920, 1080]);
     }
     const expectedVideo = hd?.video ?? [1024, 576, 12];

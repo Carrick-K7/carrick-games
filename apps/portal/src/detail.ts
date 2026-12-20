@@ -6,6 +6,7 @@ type Language = 'zh' | 'en';
 type GameId = (typeof library)[number][0];
 const mediaOptions: Partial<Record<GameId, { seconds: number; thumbnails: boolean; poster?: string }>> = {
   fps: { seconds: 48, thumbnails: true },
+  villa: { seconds: 36, thumbnails: true, poster: 'poster.webp' },
   reality: { seconds: 60, thumbnails: true },
   utopia: { seconds: 40, thumbnails: true },
   snooker: { seconds: 48, thumbnails: true },

@@ -44,36 +44,36 @@ export const guides = {
   },
   villa: {
     zh: {
-      shots: ['庄园庭院', '壁炉与水族箱', '私人车库', '驾驶座视角'],
+      shots: ['傍晚回家', '草坪上的伙伴', '茶席上出汤', '壁炉边的小憩'],
       steps: [
         [
-          '从花园进屋',
-          '点击画面后移动鼠标环顾，用 WASD 漫步。手机上用左侧摇杆行走，拖动右侧转身。走近可互动的物品，留意画面里的提示。',
+          '去草坪上打个招呼',
+          '点击画面后用鼠标环顾，按 WASD 走到宠物身旁，跟着提示喂食。手机上用左侧摇杆行走，拖动右侧转身。',
         ],
         [
-          '在客厅歇一会儿',
-          '沿着落地窗找到壁炉，看看水族箱里的鱼。到茶台泡一壶茶，找个座位坐下，或去看看宠物的食盆还剩多少。',
+          '泡一壶茶',
+          '到茶室的柜子前选茶，回到茶席泡茶、出汤，再坐下慢慢品尝。客厅里也有茶台，点燃壁炉就能窝进沙发看火。',
         ],
         [
-          '从车库出发',
-          '靠近驾驶座一侧，按 E 开门上车。用 A 和 D 控制方向，沿庄园道路前往机场。想换个视角，可以在跑道上驾驶飞机起飞。',
+          '出门兜一圈',
+          '张雪 820RR 停在正门外的宠物草坪旁，车库里还有五辆汽车。靠近按 E 上车，W 加速，A 和 D 转向，S 刹车，空格急刹。',
         ],
       ],
     },
     en: {
-      shots: ['Garden entrance', 'Fireplace and aquarium', 'Private garage', 'Behind the wheel'],
+      shots: ['Coming home at dusk', 'Friends on the lawn', 'Pouring the tea', 'A fireside nap'],
       steps: [
         [
-          'Walk in from the garden',
-          'Click to look around with the mouse and walk with WASD. On touchscreens, use the left stick and drag on the right. Look for prompts as you approach objects.',
+          'Say hello on the lawn',
+          'Click to look around with the mouse. Walk up to your pets with WASD and follow the prompt to feed them. On a touchscreen, move with the left stick and drag on the right to turn.',
         ],
         [
-          'Settle in',
-          'Follow the windows to the fireplace and watch the fish in the aquarium. Brew tea at the counter, take a seat or check the pets’ food bowls.',
+          'Brew a pot of tea',
+          'Choose leaves from the tea room cabinet, then brew and pour at the table. Take a seat to sip your tea. In the living room you can light the fire and settle into the sofa.',
         ],
         [
-          'Take the scenic route',
-          'Approach the driver’s door and press E to get in. Steer with A and D. Follow the estate roads to the airfield and take a plane up for a view from above.',
+          'Go for a spin',
+          'Find the ZXMOTO 820RR by the pet lawn outside the front door or choose one of five cars in the garage. Press E to get on board. W accelerates, A and D steer, S brakes and Space stops you faster.',
         ],
       ],
     },

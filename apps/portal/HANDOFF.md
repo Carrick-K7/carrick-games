@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.9。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.10。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -24,14 +24,14 @@
 | 作品 | 来源 |
 | --- | --- |
 | FPS | 原作大厅 `dist/art/carrick-fps.webp` 与 `dist/art/carrick-type.svg` |
-| Villa | 1.26.6 实机画布，庄园初始机位，自定义时钟 18 时 30 分 |
+| Villa | 1.29.0 的客厅炉边。封面取景于游戏内 19 时 05 分，1600×1000 主视觉取景于 19 时 50 分 |
 | Reality | 2.7.0 实机取景，跑车驶过新加坡滨海艺术中心。黄昏主视觉 2560×1440，日间封面 640×400 |
 | Utopia | 2.1.0 晴屿湾实机取景，红桥晨光主视觉 1920×1080，滨水城区封面 640×400 |
 | Snooker | 2.1.2 实机画布，三维场馆总览，使用原作封面机位 |
 | Poker | 扑克牌面 `public/court.webp`，按原图三列分别展示 |
 | Fortune | 1.4.2 宝石秘匣开启瞬间，主视觉 1664×936，封面 640×400 |
 
-Villa 与 Snooker 的取景使用本机 Chromium 的 1600×1000 视口和 DPR 1，直接按画布固有尺寸导出 WebP，质量 0.91。换图时独立复核门户，游戏发版不要求同步替换。高分屏封面沿用 `poker-2x.webp` 的命名方式，发布器不接受含 `@` 的路径。
+Villa 在 Chromium 中直接从 WebGL 画布导出封面和主视觉，WebP 质量 0.955。Snooker 的取景使用本机 Chromium 的 1600×1000 视口和 DPR 1，直接按画布固有尺寸导出 WebP，质量 0.91。换图时独立复核门户，游戏发版不要求同步替换。高分屏封面沿用 `poker-2x.webp` 的命名方式，发布器不接受含 `@` 的路径。
 
 ### 实机预告片和截图
 
@@ -49,12 +49,14 @@ Reality 的[《下一站，换你开》](public/media/reality/)取自 2.7.0（`2
 
 Snooker 的[实机预告片和截图](public/media/snooker/)取自 2.4.4（`ba1a6770b991732943192f22a0b7d18080f6631b`）。48 秒预告片采用 1280×720、24 fps 的 H.264/AAC，使用引擎内拍摄机位、慢动作、[游戏音效](../../games/snooker/public/audio/CREDITS.md)和原创配乐。147 回放为游戏模拟。四张 2560×1440 截图按需加载，预览条使用 416×234 缩略图。
 
-Villa 使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Chromium 的空白用户环境中逐帧记录。保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为原创合成器旋律，无第三方录音。
+Villa 的[《欢迎回家》与图库](public/media/villa/)取自 1.29.0（`149bdf8db908b82446b7a34738112ae71424ecc2`）。36 秒预告片以 1920×1080、30 fps 逐帧录制，编码为 H.264/AAC。九个镜头均使用游戏的 WebGL 渲染器。录制时关闭界面，安排时钟、相机与宠物位置，用游戏里的喂食、泡茶和休息动作取景。兔子进食镜头放慢播放。四张 3840×2160 截图由原相机单独绘制，详情页先载入 1920×1080 海报和 416×234 缩略图，选择后再加载原图。
 
-| 作品 | 录制内容 | 截图帧号，从 0 起 |
+片尾使用 [Villa Display](../../games/villa/assets-sources/TYPE.md) 和 [Noto Serif CJK SC](https://github.com/notofonts/noto-cjk/tree/main/Serif)。原创钢琴曲《门前到炉边》使用 [Versilian Community Sample Library](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/README.md) 的 Kawai 三角钢琴单音采样（CC0）。鸟鸣、注水、杯盏和柴火声为本次合成。
+
+| 作品 | 录制内容 | 截图来源 |
 | --- | --- | --- |
 | FPS | 突破夺点、东岬港上空、跨轨天桥狙击和 B 区手枪守点 | 独立高清取景 |
-| Villa | 庭院、客厅、车库、驾驶。通过原有测试机位调用 VillaGame 绘制 | 32、70、142、217 |
+| Villa | 黄昏归家、草坪上的兔子、大红袍出汤、炉边小憩 | 独立 4K 取景 |
 | Reality | 179 路双层巴士、滨海湾花园、坂田黄昏、深圳驾驶舱 | 独立 4K 取景 |
 | Utopia | 晴屿湾全景、海风咖啡、海滨过山车和落日列车 | 独立 4K 取景 |
 | Snooker | 比赛馆全景、私人包间贴杆瞄准、俯视练习进袋提示和经典对局 147 回放 | 独立 2560×1440 取景 |

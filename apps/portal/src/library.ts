@@ -23,13 +23,13 @@ export const library = [
       zh: {
         genre: '生活模拟',
         feature: '私人庄园',
-        description: '喂饱宠物，泡一壶茶，再开车穿过庄园。黄昏时分，驾驶私人飞机迎着落日起飞。',
+        description: '小狗摇着尾巴，在门口等你。泡一壶茶，陪它在炉边坐坐。',
       },
       en: {
         genre: 'Life sim',
         feature: 'Private estate',
         description:
-          'Feed your pets and brew a pot of tea. At dusk, drive across the estate and fly your own plane into the sunset.',
+          'Your dog greets you at the door, tail wagging. Brew a pot of tea and settle in together by the fire.',
       },
     },
   ],

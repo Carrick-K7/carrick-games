@@ -49,19 +49,13 @@
     linear-gradient(90deg, var(--shade) 1%, color-mix(in srgb, var(--shade) 85%, transparent) 32%, transparent 67%);
 }
 #showcase[data-id='fps'] { --shade: #101f2b; --art-y: 8%; }
-#showcase[data-id='villa'] { --shade: #211816; --art-width: 78%; --art-y: 48%; }
+#showcase[data-id='villa'] { --shade: #291b16; --art-width: 78%; --art-x: 97%; --art-y: 74%; }
+#showcase[data-id='villa'] .descriptions .current:lang(zh) { text-wrap: balance; }
 #showcase[data-id='reality'] { --shade: #061e2c; --art-width: 83%; --art-x: 94%; --art-y: 95%; }
 #showcase[data-id='utopia'] { --shade: #231b25; --art-width: 86%; --art-y: 25%; }
 #showcase[data-id='snooker'] { --shade: #081817; --art-width: 69%; --art-y: 54%; }
 #showcase[data-id='fortune'] { --shade: #081e19; --art-width: 57%; --art-y: 50%; }
 #showcase[data-id='poker'] { --shade: #0d1d20; }
-
-/* Keep the in-game status bar above the visible portion of the canvas. */
-[data-id='villa'] .scene img {
-  position: absolute;
-  top: -10%;
-  height: 110%;
-}
 
 /* The original poker court strip supplies the artwork on the three cards. */
 [data-id='poker'] .scene {
@@ -326,6 +320,7 @@ button#next { right: max(var(--inset), env(safe-area-inset-right)); }
       linear-gradient(180deg, transparent calc(var(--picture) - 1px), var(--shade) var(--picture));
   }
   #showcase[data-id='fps'] { --art-x: 86%; --art-y: 0%; }
+  #showcase[data-id='villa'] { --art-x: 100%; --art-y: 74%; }
   [data-id='poker'] .scene { align-items: flex-start; padding-top: calc(var(--picture) * .23); font-size: 16px; }
   [data-id='poker'] .scene div { width: min(22.5%, 132px); }
   .stage {
