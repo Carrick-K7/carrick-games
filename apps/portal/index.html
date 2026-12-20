@@ -19,6 +19,7 @@
         />
       </symbol>
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m8.5 5 7 7-7 7" /></symbol>
       <symbol id="system" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9" />
         <path fill="currentColor" d="M12 3a9 9 0 0 1 0 18z" />
@@ -67,15 +68,13 @@
             </a>
             <small id="release"></small>
           </div>
-          <div class="browse">
-            <span class="meter" aria-hidden="true"><b></b><i></i><span></span></span>
-            <button id="previous" type="button" aria-controls="game">
-              <svg aria-hidden="true"><use href="#arrow" /></svg>
-            </button>
-            <button id="next" type="button" aria-controls="game">
-              <svg aria-hidden="true"><use href="#arrow" /></svg>
-            </button>
-          </div>
+          <span class="meter" aria-hidden="true"><b></b><i></i><span></span></span>
+          <button id="previous" class="browse" type="button" aria-controls="game">
+            <svg aria-hidden="true"><use href="#chevron" /></svg>
+          </button>
+          <button id="next" class="browse" type="button" aria-controls="game">
+            <svg aria-hidden="true"><use href="#chevron" /></svg>
+          </button>
         </div>
       </section>
 

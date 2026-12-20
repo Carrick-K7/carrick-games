@@ -99,8 +99,10 @@
 [data-id='poker'] .scene div:nth-child(2)::after { background-position-x: center; }
 [data-id='poker'] .scene div:nth-child(3)::after { background-position-x: right; }
 
-/* Type and controls share a baseline across all seven scenes. */
 .stage {
+  --inset: clamp(10px, 1.25vw, 28px);
+  --previous-left: max(var(--inset), env(safe-area-inset-left));
+  position: relative;
   min-height: clamp(506px, calc(100svh - clamp(280px, 21vw, 395px)), 44vw);
   padding-top: calc(var(--top) + 42px);
   padding-bottom: 54px;
@@ -206,7 +208,7 @@
   .descriptions p:lang(zh) { white-space: pre-line; }
 }
 :lang(en).descriptions { line-height: 1.55; letter-spacing: 0; font-size: clamp(17px, 1.35vw, 23px); }
-.launch, #enter, .browse, .meter {
+.launch, #enter, .meter {
   display: flex;
   align-items: center;
 }
@@ -233,23 +235,29 @@
   text-shadow: 0 1px 6px #0007;
   white-space: pre-wrap;
 }
-.browse {
-  gap: 12px;
-  color: #fff;
+button.browse {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #ffffffbf;
+  background: #ffffff10;
+  border: 1px solid #ffffff26;
+  backdrop-filter: blur(8px) brightness(.82);
 }
-.browse button {
-  border: 1px solid #ffffff63;
-  background: #0d131b59;
-  backdrop-filter: blur(14px);
-  border-radius: 50%;
-  width: 48px;
-  height: 48px;
-}
+button#previous { left: var(--previous-left); }
+button#next { right: max(var(--inset), env(safe-area-inset-right)); }
+.browse svg { filter: drop-shadow(0 1px 3px #0007); }
 #previous svg { transform: rotate(180deg); }
-.browse button:hover { color: #16191d; background: white; }
+.browse:is(:focus-visible, :active) { color: #fff; background: #ffffff30; }
+@media (hover: hover) {
+  .browse:hover { color: #fff; background: #ffffff30; }
+}
+@media (min-width: 681px) {
+  /* Leave the previous button a clear lane beside the wordmark. */
+  .wrap.stage { padding-left: max(var(--gutter), var(--previous-left) + 60px); }
+}
 .meter {
   gap: 13px;
-  margin-right: 14px;
   font-size: 15px;
   font-weight: 500;
   color: #d8dee6;
@@ -284,8 +292,7 @@
   .stage { row-gap: 24px; padding-top: calc(var(--top) + 32px); padding-bottom: 50px; }
   .descriptions { max-width: 53%; }
   .meter i { width: 38px; }
-  .meter { gap: 8px; margin-right: 2px; }
-  .browse { gap: 8px; }
+  .meter { gap: 8px; }
   #enter { padding-inline: 1.5em; }
   #showcase[data-id='fps'] { --art-x: 63%; }
   #showcase[data-id='fortune'] { --art-x: 43%; }
@@ -300,7 +307,7 @@
   }
   #game { margin: 10px 0; }
   .descriptions, .descriptions:lang(en) { font-size: 15px; line-height: 1.55; }
-  #enter, .browse button { height: 44px; }
+  #enter { height: 44px; }
 }
 @media (max-width: 680px) {
   #showcase {
@@ -336,7 +343,7 @@
   #enter { height: 48px; padding-inline: 1.3em; gap: 9px; font-size: 15px; }
   .launch { position: relative; }
   #release { position: absolute; top: calc(100% + 8px); font-size: 12px; white-space: pre; }
-  .browse button { width: 44px; height: 44px; }
+  button.browse { top: calc(var(--picture) / 2); }
   .meter { font-size: 13px; gap: 5px; }
   .meter b { font-size: 15px; }
   .meter i { height: 13px; transform: rotate(20deg); width: 1px; }
