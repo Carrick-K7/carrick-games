@@ -132,12 +132,7 @@ test('driver controls in Shenzhen support bus announcements and sequential shift
     await page.keyboard.press(key);
     await expect(page.locator('#gear')).toHaveText(gear);
   }
-  await page.keyboard.down('w');
-  await expect.poll(async () => Number(await page.locator('#number').textContent())).toBeGreaterThan(1);
-  await page.keyboard.up('w');
-  await page.keyboard.down('s');
-  await expect(page.locator('#number')).toHaveText('0');
-  await page.keyboard.up('s');
+  // Resize before the first driving gesture enters fullscreen.
   for (const [width, height] of [[320, 600], [390, 844], [640, 360]]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('#shiftUp')).toBeInViewport({ ratio: 1 });
@@ -150,4 +145,12 @@ test('driver controls in Shenzhen support bus announcements and sequential shift
   }
   await page.locator('#shiftUp').click();
   await expect(page.locator('#shiftGear')).toHaveText('N');
+  await page.keyboard.press('Control');
+  await expect(page.locator('#gear')).toHaveText('R');
+  await page.keyboard.down('w');
+  await expect.poll(async () => Number(await page.locator('#number').textContent())).toBeGreaterThan(1);
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  await expect(page.locator('#number')).toHaveText('0');
+  await page.keyboard.up('s');
 });
