@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.7。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.8。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -45,7 +45,7 @@ Poker 的[预告片和图库](public/media/poker/)取自 2.4.3。使用 `ba1a677
 
 Fortune 的[预告片和截图](public/media/fortune/)取自 1.4.2（`e2f70c1a98cffe5bbf956deaee2bc9eedb40a89b`），在隔离浏览器中以 1280×720、DPR 2 录制。32 秒预告片采用 1920×1080、30 fps 的 H.264/AAC。片中按原值回放选取的实机结果，用测试时钟演示 60 个游戏日的成长，不代表典型收益或中奖概率。配乐《A Seventh Turn》为原创合成器乐，音效来自原创合成音和[原作的 Kenney CC0 素材](../../games/gacha/public/CREDITS.md)。标题使用 Fortune Display 和 Noto Serif CJK SC（SIL OFL）。四张 2560×1440 实机图按需加载，预览条使用 416×234 缩略图。
 
-Reality 的[实机预告片和截图](public/media/reality/)取自 2.7.0 游戏源码（`0128037892bd170e22dcdefc8b7c7fa12a1bf3e1`）。在 RTX 5070 上用 Chrome 的 WebGL 渲染器和游戏内路线安排跟拍、驾驶舱与城市全景，取景时隐藏操作界面。14 个镜头按 2560×1440 渲染，成片 32 秒、1920×1080、30 fps、H.264/AAC。配乐为原创合成器曲，车辆音轨使用游戏的 sg-sound.js 合成。字形使用 Ubuntu、Noto Sans CJK 与系统回退字体。四张 3840×2160 截图独立取景，详情页先载入 416×234 缩略图。保留画面署名和[数据来源](../../games/reality/DATA.md)。
+Reality 的[《下一站，换你开》](public/media/reality/)取自 2.7.0（`2ba7ea8bf85725b02e2fa8abc94fd85d094cd626`）。在 RTX 5070 上用 Chrome 与游戏 WebGL 引擎以 2560×1440 渲染 28 个镜头，演示换车、停车、接客和驾驶 179 路巴士。部分镜头隐藏界面，分屏、按键、路线进度和字幕由后期绘制。成片 60 秒、1920×1080、30 fps、H.264/AAC，使用原创配乐、游戏 `sg-sound.js` 合成音效、Noto Sans CJK SC 与 DejaVu Sans。画面保留地图署名，详见[数据来源](../../games/reality/DATA.md)。四张 3840×2160 截图及 416×234 缩略图沿用 `0128037892bd170e22dcdefc8b7c7fa12a1bf3e1` 取景。旧版 32 秒预告见门户 1.2.7。
 
 Snooker 的[实机预告片和截图](public/media/snooker/)取自 2.4.4（`ba1a6770b991732943192f22a0b7d18080f6631b`）。48 秒预告片采用 1280×720、24 fps 的 H.264/AAC，使用引擎内拍摄机位、慢动作、[游戏音效](../../games/snooker/public/audio/CREDITS.md)和原创配乐。147 回放为游戏模拟。四张 2560×1440 截图按需加载，预览条使用 416×234 缩略图。
 

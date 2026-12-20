@@ -6,7 +6,7 @@ type Language = 'zh' | 'en';
 type GameId = (typeof library)[number][0];
 const mediaOptions: Partial<Record<GameId, { seconds: number; thumbnails: boolean; poster?: string }>> = {
   fps: { seconds: 48, thumbnails: true },
-  reality: { seconds: 32, thumbnails: true },
+  reality: { seconds: 60, thumbnails: true },
   utopia: { seconds: 40, thumbnails: true },
   snooker: { seconds: 48, thumbnails: true },
   fortune: { seconds: 32, thumbnails: true },
@@ -100,7 +100,7 @@ function gallery(container: HTMLElement, viewer: HTMLDialogElement, id: GameId) 
   const art = posterFile ? dir + posterFile : base + 'scenes/' + id + '.webp';
   const duration = poster.querySelector('time')!;
   duration.dateTime = 'PT' + seconds + 'S';
-  duration.textContent = '0:' + number(seconds);
+  duration.textContent = Math.floor(seconds / 60) + ':' + number(seconds % 60);
   const sources = [art, ...guides[id].zh.shots.map((_, n) => dir + (n + 1) + '.webp')];
   const thumbs = sources.map((src, n) => {
     const button = document.createElement('button');

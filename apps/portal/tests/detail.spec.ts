@@ -3,7 +3,7 @@ import { library } from '../src/library';
 
 const hdMedia: Partial<Record<(typeof library)[number][0], { video: number[]; photo: number[] }>> = {
   fps: { video: [1280, 720, 48], photo: [2560, 1440] },
-  reality: { video: [1920, 1080, 32], photo: [3840, 2160] },
+  reality: { video: [1920, 1080, 60], photo: [3840, 2160] },
   utopia: { video: [1920, 1080, 40], photo: [3840, 2160] },
   snooker: { video: [1280, 720, 48], photo: [2560, 1440] },
   fortune: { video: [1920, 1080, 32], photo: [2560, 1440] },
@@ -47,7 +47,7 @@ for (const [id, name] of library) {
     }
     const expectedVideo = hd?.video ?? [1024, 576, 12];
     const seconds = expectedVideo[2];
-    await expect(page.locator('.legend time')).toHaveText('0:' + seconds);
+    await expect(page.locator('.legend time')).toHaveText(seconds === 60 ? '1:00' : '0:' + seconds);
     await expect(page.locator('.legend time')).toHaveAttribute('datetime', 'PT' + seconds + 'S');
     expect(movies).toEqual([]);
     const video = page.locator('video');
