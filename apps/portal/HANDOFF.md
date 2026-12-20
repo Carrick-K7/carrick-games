@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.2。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.3。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -13,7 +13,7 @@
 ### 游戏详情与跨页加载
 
 - [详情页](src/detail.ts)使用可分享的 `/?game=fps` 等链接。未知值回到游戏库。只请求当前作品的版本、封面和截图，点击播放才请求短片。左右键或滑动切换媒体，点击截图放大，Esc 关闭。浏览器返回和“返回游戏库”均可用。
-- [玩法与截图说明](src/guides.ts)含七款的中英文本。素材在 [media](public/media/)，以公开 ID 为目录名，四张 WebP 按文案顺序编号。片长有变时同步更新 [模板](index.html) 和 [媒体测试](tests/detail.spec.ts)。
+- [玩法与截图说明](src/guides.ts)含七款的中英文本。素材在 [media](public/media/)，以公开 ID 为目录名，四张 WebP 按文案顺序编号。片长有变时同步更新[时长显示](src/detail.ts) 和 [媒体测试](tests/detail.spec.ts)。
 - [打包器](../../scripts/application-build.mjs)把[跳转提示](../../scripts/launch.js)内联进每个入口。门户的 `data-launch` 链接沿用原生导航。同标签页意图 `cg:portal:launch` 仅存于 sessionStorage，按路径消费。同源来源页可以在禁用存储及新标签页中识别来自门户的导航。游戏入口等待自身的 `carrick:ready`、浏览器 load 和绘制。异常恢复由 `carrick:failed` 让出遮罩。12 秒后慢连接可返回，等待没有强制结束时间。
 - FPS 大厅解除 inert、Reality 选图事件绑定、Utopia 欢迎页创建、四个画布各自启动后发出事件。改启动顺序时复核就绪时机。各页面的返回均为指向 `/` 的链接，不改游戏存档。门户与各游戏可以独立运行，无跨应用脚本、共享实例或 iframe。
 
@@ -35,11 +35,13 @@
 
 ### 实机预告片和截图
 
-除下表标注的补拍截图外，使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的七个独立构建，在 Chromium 的空白用户环境中逐帧记录。每款保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为按作品分别编写的合成器旋律，无第三方录音。均为门户的静态副本，游戏更新后可单独替换。
+FPS 的素材取自 2.14.0（`5851e4c8d9edd71a93107f7ecab63d8ac22542d4`）。48 秒实机预告片采用 1280×720、30 fps 的 H.264/AAC，包含在游戏引擎内安排的交火、运镜和武器展示。片中文字使用 Noto Sans CJK、Barlow Condensed 与原作字标。配乐剪自原作《破浪》，枪声、动作及命中取自原作 CC0 音效，另合成了鼓点、转场和计时提示，见[声音来源](../../games/fps/dist/art/AUDIO-CREDITS.txt)。4 张截图在 Chromium 用游戏的 WebGL 渲染器单独以 2560×1440 取景，列表用 416×234 缩略图，选择后加载大图。
+
+其余六款除下表标注的补拍截图外，使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Chromium 的空白用户环境中逐帧记录。每款保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为按作品分别编写的合成器旋律，无第三方录音。均为门户的静态副本，游戏更新后可单独替换。
 
 | 作品 | 录制内容 | 截图帧号，从 0 起 |
 | --- | --- | --- |
-| FPS | 东岬港两次出发、掩体推进、开火和瞄准 | 1、46、76、216 |
+| FPS | 突破夺点、东岬港上空、西库狙击和 B 区安装 | 独立高清取景 |
 | Villa | 庭院、客厅、车库、驾驶。通过原有测试机位调用 VillaGame 绘制 | 32、70、142、217 |
 | Reality | 坂田驾驶舱与跟随视角、新加坡富丽敦路。保留画面内署名和[数据来源](../../games/reality/DATA.md) | 34、93、145、208 |
 | Utopia | 原生 QA 模拟时钟，晴屿湾漫游、跟随列车、渡轮和傍晚 | 10、90、149、201 |

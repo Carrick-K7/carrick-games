@@ -8,7 +8,7 @@ type Guide = {
 export const guides = {
   fps: {
     zh: {
-      shots: ['东岬港出发区', '跟随小队推进', '港区交火', '第一人称瞄准'],
+      shots: ['突破 · 小队夺点', '东岬港上空', '西库屋顶 · AWP 狙击', '爆破 · B 区安装炸弹'],
       steps: [
         [
           '选一场战斗',
@@ -25,7 +25,7 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['East Cape deployment', 'Moving with the squad', 'Harbour firefight', 'First-person aim'],
+      shots: ['Breakthrough · Taking the objective', 'Above East Cape', 'AWP on the west rooftop', 'Planting at B'],
       steps: [
         [
           'Choose a battle',
