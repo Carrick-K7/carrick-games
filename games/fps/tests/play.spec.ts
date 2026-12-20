@@ -167,27 +167,48 @@ test('a delayed lobby on a nominal 10 Mbps link enters with the four field packs
   }
 });
 
-test('the fallen camera stays visible until editing and the final frame precedes the report', async ({ page }) => {
+for (const scope of [false, true]) test(`fallen camera, loadout and frozen ${scope ? 'scope' : 'rifle'} before report`, async ({ page }) => {
   test.setTimeout(100000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 960, height: 540 });
   await page.goto('/fps/');
-  await page.evaluate(async () => {
+  await page.evaluate(async scoped => {
     // Exercise the real DOM and simulation without depending on bot aim, GPU
     // scheduling or a test-only hook in the shipped game.
     const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
     const { Round } = await import(src.replace('app.js?', 'sim.js?'));
+    const { Display } = await import(src.replace('app.js?', 'render.js?'));
+    const paint = Display.prototype.draw;
+    let framed = false;
+    Display.prototype.draw = function (r: InstanceType<typeof Round>, dt: number) {
+      paint.call(this, r, dt);
+      if (r.p.hp > 0 && r.p.deaths) framed = scoped ? r.scopeMix === 1 : !!this.held?.visible;
+    };
     const update = Round.prototype.update;
     Round.prototype.update = function (...args: unknown[]) {
+      if (framed) {
+        const layers = ['view', 'hud'].map(id => document.querySelector<HTMLCanvasElement>('#' + id)!);
+        const last = layers.map(c => c.toDataURL());
+        this.end(this.team);
+        setTimeout(() => {
+          if (layers.every((c, i) => c.toDataURL() === last[i])) document.body.dataset.frozen = 'yes';
+        }, 350);
+        return;
+      }
       if (!this.p.deaths) {
         this.p.immune = 0;
         this.damage(this.p, this.units[this.rules.size], 200);
+        if (scoped) this.chooseKit(2);
         this.bot = () => {};
       }
       if (this.ready && this.p.dead > 0) return;
       update.apply(this, args);
-      if (this.p.hp > 0 && this.p.deaths) this.end(this.team);
+      if (scoped && this.p.hp > 0 && this.p.deaths) {
+        this.slot = 1;
+        this.ads = 1;
+        this.aim = true;
+      }
     };
     Object.defineProperty(HTMLCanvasElement.prototype, 'requestPointerLock', { value: undefined });
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -196,7 +217,7 @@ test('the fallen camera stays visible until editing and the final frame precedes
         return args[0] === 'webgl2' ? null : Reflect.apply(fn, canvas, args);
       },
     });
-  });
+  }, scope);
   await page.locator('#formats button').first().click();
   await page.locator('[data-do=play]').click();
   const panel = page.locator('#deployment');
@@ -216,11 +237,59 @@ test('the fallen camera stays visible until editing and the final frame precedes
   await page.keyboard.press('Enter');
   await expect(panel).toBeHidden();
   await expect(page.locator('#verdict')).toContainText('胜利');
+  await expect(page.locator('body')).toHaveAttribute('data-frozen', 'yes');
+  await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('#view')).toBeVisible();
   await expect(page.locator('#overlay')).toBeHidden();
   await expect(page.locator('#overlay[data-outcome=victory]')).toBeVisible({ timeout: 7000 });
   await expect(page.locator('#verdict')).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test.describe('field pickup', () => {
+  test.use({ hasTouch: true, viewport: { width: 920, height: 520 } });
+  test('touch collects remaining rounds and X exchanges a gun from the field kit', async ({ page }) => {
+    test.setTimeout(90000);
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+    await page.goto('/fps/');
+    await page.evaluate(async () => {
+      const src = document.querySelector<HTMLScriptElement>('script[src*="app.js"]')!.src;
+      const { Display } = await import(src.replace('app.js?', 'render.js?'));
+      const draw = Display.prototype.draw;
+      const { Round } = await import(src.replace('app.js?', 'sim.js?'));
+      let added = false;
+      Display.prototype.draw = function (r: InstanceType<typeof Round>, dt: number) {
+        if (!added) {
+          added = true;
+          r.bot = () => {};
+          r.dropGun(r.p, 0, 7);
+          r.dropGun(r.p, 7, 13);
+        }
+        draw.call(this, r, dt);
+        const visible = this.loot.filter((obj: { visible: boolean }) => obj.visible).length;
+        document.body.dataset.gear = [r.activeKit, r.supply[0], r.reserve[0], visible].join('/');
+      };
+      const context = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = new Proxy(context, {
+        apply(fn, canvas, args) { return args[0] === 'webgl2' ? null : Reflect.apply(fn, canvas, args); },
+      });
+    });
+    await page.locator('#formats button').nth(1).click();
+    await page.locator('[data-do=play]').tap();
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 60000 });
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-gear', '0/30/150/2');
+    await page.locator('[data-key="pickup"]').tap();
+    await expect(body).toHaveAttribute('data-gear', '0/30/157/1');
+    await page.keyboard.press('KeyX');
+    await expect(body).toHaveAttribute('data-gear', '7/13/0/1');
+    await expect(page.locator('[data-key="pickup"]')).toBeVisible();
+    await page.locator('[data-key="pickup"]').tap();
+    await expect(body).toHaveAttribute('data-gear', '0/30/157/1');
+    expect(errors).toEqual([]);
+  });
 });
 
 test('v2 export imports on confirmation and preserves prior modes after reload', async ({ page }) => {
@@ -358,7 +427,7 @@ test('Next bridges a long wait for the song, continues in time and can stop duri
     const play = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof play>) {
       const duration = this.buffer?.duration || 0;
-      if (Math.abs(duration - 34.3) < .05 || Math.abs(duration - 120) < .05) {
+      if (Math.abs(duration - 34.3) < .05 || Math.abs(duration - 108.54) < .05) {
         const meter = this.context.createAnalyser();
         this.connect(meter);
         const data = new Float32Array(meter.fftSize);
@@ -389,9 +458,16 @@ test('Next bridges a long wait for the song, continues in time and can stop duri
   await expect(music).toHaveAttribute('aria-busy', 'false');
   expect((await sample())!.audible).toBe(true);
   expect(other).toEqual([]);
-  await held[0].continue();
-  await expect.poll(async () => (await sample())?.duration).toBeCloseTo(120, 1);
-  expect((await sample())!.offset).toBeGreaterThan(8);
+  const cut = 230479;
+  expect(await held[0].request().headerValue('range')).toBe(`bytes=${cut}-`);
+  const original = await held[0].fetch({ headers: { range: 'bytes=0-' } });
+  const body = await original.body();
+  await held[0].fulfill({ status: 206, body: body.subarray(cut), contentType: 'audio/mpeg',
+    headers: { 'Content-Range': `bytes ${cut}-${body.length-1}/${body.length}` } });
+  await expect.poll(async () => (await sample())?.duration).toBeCloseTo(108.54, 1);
+  const offset = (await sample())!.offset;
+  expect(offset).toBeGreaterThan(.17);
+  expect(offset).toBeLessThan(.64);
   await expect.poll(async () => (await sample())?.audible).toBe(true);
   await next.click();
   await expect.poll(() => held.length).toBe(2);

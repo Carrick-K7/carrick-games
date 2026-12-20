@@ -1,9 +1,11 @@
-import {media} from './resources.js?v=2.11.3'
-import {cancelWelcome,streamMusic} from './stream.js?v=2.11.3'
+import {media} from './resources.js?v=2.12.0'
+import {cancelWelcome,streamMusic} from './stream.js?v=2.12.0'
+// Each join starts on a full frame about half a second before the lead ends.
+// These 44.1 kHz masters have 1,105 samples of encoder/decoder delay.
 export const pieces=[
- {file:'mist',title:'雾港',seconds:100,bar:2.5,lead:10,cue:10},
- {file:'tide',title:'潮痕',seconds:120,bar:3,lead:12,cue:9},
- {file:'surge',title:'破浪',seconds:115.2,bar:2.4,lead:12,cue:12}
+ {file:'mist',title:'雾港',seconds:100,bar:2.5,lead:10,cue:10,join:{byte:190769,at:418223/44100}},
+ {file:'tide',title:'潮痕',seconds:120,bar:3,lead:12,cue:9,join:{byte:230479,at:505775/44100}},
+ {file:'surge',title:'破浪',seconds:115.2,bar:2.4,lead:12,cue:12,join:{byte:230475,at:505775/44100}}
 ]
 // Offline renders keep using the uncut masters.
 async function master(ctx,track,signal){

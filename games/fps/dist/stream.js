@@ -1,4 +1,4 @@
-import {media} from './resources.js?v=2.11.3'
+import {media} from './resources.js?v=2.12.0'
 
 // The optional opening pack doubles as the complete set of automatic cues.
 // Save an early prefix for gestures made before the download has finished.
@@ -50,10 +50,9 @@ async function opening(stream,track,from,short){
  return true
 }
 
-// MP3 frames depend on preceding frames. Decode a growing prefix, not disjoint
-// byte ranges. Retain the original file and skip intermediate decodes on a
-// fast connection. A decoder that needs EOF can still play the complete file.
-async function readMusic(stream,url,short){
+// Decode growing prefixes of a single response. With the lead already in
+// memory, request the rest of the recording plus a guard for the MP3 reservoir.
+async function readMusic(stream,url,short,join){
  const {ctx,ctrl,offset}=stream,{signal}=ctrl
  // A first click on Next also unlocks the context. Let that action choose
  // its track before starting any network I/O for the default lobby cue.
@@ -66,17 +65,22 @@ async function readMusic(stream,url,short){
  }
  reset()
  try{
-  const res=await fetch(url,{signal,priority:'high'})
+  const headers=join?{Range:'bytes='+join.byte+'-'}:undefined
+  const res=await fetch(url,{signal,priority:'high',headers})
   if(!res.ok)throw Error('Music unavailable')
+  // Static hosts may ignore Range and serve the whole recording.
+  const base=res.status===206&&join?join.at:0
+  if(base&&!res.headers.get('content-range')?.startsWith('bytes '+join.byte+'-'))throw Error('Unexpected audio range')
+  const accept=(buffer,done)=>stream.accept(buffer,done,-base)
   const reader=res.body?.getReader()
   if(!reader){
    const buffer=await ctx.decodeAudioData(await res.arrayBuffer())
    signal.throwIfAborted()
-   return stream.accept(buffer,true)
+   return accept(buffer,true)
   }
   const chunks=[],length=Number(res.headers.get('content-length'))
   const rate=short?12000:20000
-  let size=0,last=0,next=Math.ceil((offset+.75)*rate)
+  let size=0,last=0,next=Math.ceil((Math.max(0,offset-base)+.75)*rate)
   while(true){
    const {done,value}=await reader.read()
    if(!done){
@@ -98,7 +102,7 @@ async function readMusic(stream,url,short){
     continue
    }
    signal.throwIfAborted()
-   stream.accept(buffer,done)
+   accept(buffer,done)
    if(done)return
   }
  }finally{clearTimeout(timer)}
@@ -110,12 +114,13 @@ async function readMusic(stream,url,short){
 export class MusicStream{
  constructor(ctx,ctrl,offset){
   this.ctx=ctx;this.ctrl=ctrl;this.offset=offset
+  this.sources=new Set()
   this.node=ctx.createGain()
   this.ready=new Promise((ok,bad)=>{this.resolve=ok;this.reject=bad})
  }
  accept(buffer,final,from=0,limit=0){
   if(this.ctrl.signal.aborted||this.complete)return
-  const end=limit||buffer.duration-(final?0:.1)
+  const end=limit||buffer.duration-from-(final?0:.1)
   if(!final&&end<=Math.max(this.offset,this.end||0)+.15)return
   if(final&&end<=this.offset)throw Error('Invalid music duration')
   this.complete=final
@@ -136,8 +141,13 @@ export class MusicStream{
  }
  attach(buffer,from,end){
   const ctx=this.ctx,old=this.active
-  const at=Math.max(this.origin+this.offset,ctx.currentTime+.018,old?.fadeUntil||0)
-  const pos=Math.min(at-this.origin,this.end)
+  // Negative offsets denote a partial response. Let the lead play through
+  // the first 180 ms of decoded frames, even on a very fast connection.
+  const earliest=from<0?.18-from:this.offset
+  const at=Math.max(this.origin+earliest,ctx.currentTime+.018,old?.fadeUntil||0)
+  // The audio clock can advance between choosing the start time and wiring
+  // the graph. Only an already playing source has consumed any samples.
+  const pos=old?Math.min(at-this.origin,this.end):this.waiting?this.end:this.offset
   if(end<=pos){if(this.complete)this.finish();return}
   const source=ctx.createBufferSource(),gain=ctx.createGain()
   const until=at+(end-pos),overlap=.035
@@ -160,9 +170,11 @@ export class MusicStream{
   }else if(!this.complete){
    gain.gain.setValueAtTime(1,until-overlap);gain.gain.linearRampToValueAtTime(0,until)
   }
-  this.active={source,gain:gain.gain,until,fadeUntil:at+overlap}
+  const entry=this.active={source,gain:gain.gain,until,fadeUntil:at+overlap}
+  this.sources.add(entry)
   this.origin=at-pos;this.end=end
   source.onended=()=>{
+   this.sources.delete(entry)
    source.disconnect();gain.disconnect()
    if(this.active?.source!==source)return
    this.active=null
@@ -173,9 +185,9 @@ export class MusicStream{
   if(this.waiting){this.waiting=false;this.notify()}
  }
  stop(delay){
-  const active=this.active
   this.active=null;this.pending=null;this.ctrl.abort()
-  if(active)active.source.stop(Math.min(active.until,this.ctx.currentTime+delay))
+  for(const active of this.sources)active.source.stop(Math.min(active.until,this.ctx.currentTime+delay))
+  this.sources.clear()
  }
 }
 
@@ -188,6 +200,15 @@ export function streamMusic(ctx,ctrl,track,offset,short,leadStart,onFailure){
  }
  const intro=opening(stream,track,leadStart,short)
  if(short)intro.then(played=>played||readMusic(stream,media(file),true)).catch(fail)
+ else if(welcome&&!welcome.ctrl&&track.join){
+  intro.then(async played=>{
+   if(played){
+    try{return await readMusic(stream,media(file),false,track.join)}
+    catch(error){if(ctrl.signal.aborted)throw error}
+   }
+   return readMusic(stream,media(file),false)
+  }).catch(fail)
+ }
  else{
   intro.catch(fail)
   readMusic(stream,media(file),false).catch(fail)

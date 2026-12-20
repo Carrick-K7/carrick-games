@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {unpack,characterPose} from '../dist/collection.js?v=2.11.3'
+import {unpack,characterPose} from '../dist/collection.js?v=2.12.0'
 
 const db={}
 for(const file of ['recon','atlas','flight','arms','kit',...[0,1,2,3,5,6,7,8,9].map(i=>'portrait'+i)]){
@@ -53,10 +53,10 @@ for(let i=0;i<=100;i++){
 console.log('Validated',Object.keys(db).length,'mesh sets and 101 running poses.')
 
 import * as T from '../dist/vendor/three.module.js'
-import {blades,knifeTime} from '../dist/loadout.js?v=2.11.3'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.11.3'
-import {kits} from '../dist/world.js?v=2.11.3'
-import {cast} from '../dist/handling.js?v=2.11.3'
+import {blades,knifeTime} from '../dist/loadout.js?v=2.12.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.12.0'
+import {kits} from '../dist/world.js?v=2.12.0'
+import {cast} from '../dist/handling.js?v=2.12.0'
 const palette={assets:db}
 for(const key of ['edge','blued',...Object.values(db).flat().map(r=>r.material)]){
  if(!palette[key]){palette[key]=new T.MeshStandardMaterial();palette[key].name=key}
@@ -64,8 +64,10 @@ for(const key of ['edge','blued',...Object.values(db).flat().map(r=>r.material)]
 for(const id of blades){
  const held=viewmodel(id,palette),display=viewmodel(id,palette,true)
  let submitted=0,tris=0
- display.traverse(({geometry:g})=>{
+ display.traverse(({geometry:g,material})=>{
   if(!g)return
+  assert.equal(material.userData.finish,'steel')
+  assert(material.metalness>=.8&&material.roughness<=.36)
   submitted++;tris+=g.index.count/3
   const length=g.attributes.position.count
   assert(length<8192&&g.index.array.every(i=>i<length))
@@ -77,8 +79,12 @@ for(const id of blades){
  const joint=id===10?held.userData.free:held.userData.profile
  sample(.35)
  assert.ok(Math.abs(joint.rotation.z)>1)
+ assert.ok(held.userData.gripDigits[2].rotation.y<-.5)
+ sample(.56)
+ assert.ok(Math.abs(joint.rotation.z)>(id===10?5:9))
  sample(knifeTime.drawEnd+.01)
  assert.ok(Math.abs(joint.rotation.z)<.001)
+ assert.equal(held.userData.gripDigits[2].rotation.y,0)
  sample(cast.pin,{throwTime:cast.duration-cast.pin})
  const {right,ball}=held.userData
  const grip=new T.Vector3(.012,-.085,0).applyMatrix4(right.matrixWorld)

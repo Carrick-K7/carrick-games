@@ -1,27 +1,27 @@
-import {demolitionArt} from './demolition-art.js?v=2.11.3'
-import {rocketArt} from './rocket-art.js?v=2.11.3'
-import {deathView} from './fallen.js?v=2.11.3'
-import {fitModel} from './mounts.js?v=2.11.3'
-import {kits} from './world.js?v=2.11.3'
-import {createResolutionController} from './resolution-controller.js?v=2.11.3'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.11.3'
-import {overhang} from './elevation.js?v=2.11.3'
-import {cast,castPose} from './handling.js?v=2.11.3'
-import {Daylight} from './daylight.js?v=2.11.3'
-import {Ruins} from './ruins.js?v=2.11.3'
-import {finish} from './finish.js?v=2.11.3'
-import {roomAt} from './layout.js?v=2.11.3'
-import {Contacts} from './contact.js?v=2.11.3'
-import {createLights} from './relight.js?v=2.11.3'
-import {Raster} from './raster.js?v=2.11.3';
+import {demolitionArt} from './demolition-art.js?v=2.12.0'
+import {rocketArt} from './rocket-art.js?v=2.12.0'
+import {deathView} from './fallen.js?v=2.12.0'
+import {fitModel} from './mounts.js?v=2.12.0'
+import {kits} from './world.js?v=2.12.0'
+import {createResolutionController} from './resolution-controller.js?v=2.12.0'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.12.0'
+import {overhang} from './elevation.js?v=2.12.0'
+import {cast,castPose} from './handling.js?v=2.12.0'
+import {Daylight} from './daylight.js?v=2.12.0'
+import {Ruins} from './ruins.js?v=2.12.0'
+import {finish} from './finish.js?v=2.12.0'
+import {roomAt} from './layout.js?v=2.12.0'
+import {Contacts} from './contact.js?v=2.12.0'
+import {createLights} from './relight.js?v=2.12.0'
+import {Raster} from './raster.js?v=2.12.0';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.11.3';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.11.3';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.11.3';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.11.3';
-import {terrain} from './port.js?v=2.11.3';
+import {clamp,rand,dist} from './world.js?v=2.12.0';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.12.0';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.12.0';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.12.0';
+import {terrain} from './port.js?v=2.12.0';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.11.3'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.12.0'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
@@ -47,6 +47,7 @@ export class Display{
   sh.mapSize.set(2048,2048);sh.normalBias=.055;sh.bias=-.00026;
   this.gl.shadowMap.type=T.PCFShadowMap;this.gl.shadowMap.autoUpdate=false;
   this.materials=dress(paint(art),art)
+  this.loot=[]
   if(!this.soft)finish(this.materials)
   this.roof=0;this.ambient=this.vm.children.find(o=>o.isHemisphereLight)
   this.map=terrain(this.s,r,art,this.materials,this.soft);this.army=infantry(this.s,this.materials,this.soft);this.apc=rover(this.materials,this.soft);this.s.add(this.apc);
@@ -113,6 +114,26 @@ export class Display{
   const gun=this.guns.get(key)
   fitModel(gun,this.materials,this.mods[id]||0)
   return gun
+ }
+ groundGear(r){
+  // Use the field kit already in memory. No first-person rigs or downloads.
+  for(const gun of this.loot)gun.visible=false
+  if(!r.drops.length)return
+  const nearby=r.drops.filter(q=>dist(q,r.p)<14&&Math.abs(q.y-r.p.y)<5)
+  nearby.sort((a,b)=>dist(a,r.p)-dist(b,r.p))
+  for(const q of nearby.slice(0,5)){
+   const key='gear'+q.id+'_1'
+   let gun=this.loot.find(o=>!o.visible&&o.name===key)
+   if(!gun){
+    gun=new T.Group();gun.name=key
+    const mesh=collect(this.materials,key)
+    mesh.rotation.z=PI/2
+    const box=new T.Box3().setFromObject(mesh)
+    mesh.position.copy(box.getCenter(V()).negate());mesh.position.y=-box.min.y
+    gun.add(mesh);this.s.add(gun);this.loot.push(gun)
+   }
+   gun.position.set(q.x,q.y+.027,q.z);gun.rotation.y=q.yaw+1.1;gun.visible=true
+  }
  }
  resize(){
   const q=this.cfg.quality,gl=this.gl;
@@ -343,6 +364,7 @@ export class Display{
    }
   });
   this.rocketry(r,carrier)
+  this.groundGear(r)
   if(r.format===2&&!this.device)this.device=demolitionArt(this)
   const operating=this.device?.(r)
   const inHand=!p.ride&&p.hp>0&&(operating||r.scopeMix<.992);

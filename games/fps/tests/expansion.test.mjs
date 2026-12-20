@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import {Round,redeployTime} from '../dist/sim.js?v=2.11.3'
-import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.11.3'
-import {longarms} from '../dist/loadout.js?v=2.11.3'
-import {coast,ramps} from '../dist/harbour.js?v=2.11.3'
-import {Tape,action} from '../dist/tape.js?v=2.11.3'
-import {Confirmation} from '../dist/confirmation.js?v=2.11.3'
-import {scoreScene} from '../dist/score.js?v=2.11.3'
+import {Round,redeployTime} from '../dist/sim.js?v=2.12.0'
+import {kits,galleryItems,trace,free,move,zones} from '../dist/world.js?v=2.12.0'
+import {longarms} from '../dist/loadout.js?v=2.12.0'
+import {coast} from '../dist/harbour.js?v=2.12.0'
+import {dispatch} from '../dist/elevation.js?v=2.12.0'
+import {Tape,action} from '../dist/tape.js?v=2.12.0'
+import {Confirmation} from '../dist/confirmation.js?v=2.12.0'
+import {scoreScene} from '../dist/score.js?v=2.12.0'
 const r=new Round({seed:534}),{nav,boxes}=r
 assert.equal(zones.length,6)
 assert.equal(nav.w*nav.h,(2*coast.x+1)*(2*coast.z+1))
@@ -15,7 +16,7 @@ for(const q of zones){
  connected(q.x,q.z)
  for(const pt of [q.south,q.north])connected(...pt)
 }
-for(const q of ramps)connected(q.x,q.z)
+connected(dispatch.east-2,dispatch.z)
 for(const x of [-105,105])for(const z of [4-coast.z,coast.z-4])connected(x,z)
 for(const i of [-1,1]){
  const a={x:106*i,y:0,z:(coast.z-3)*i};move(boxes,a,i*3,i*6,.34)

@@ -1,15 +1,15 @@
-import {inspectDuration} from './inspection.js?v=2.11.3'
-import {tricks} from './tricks.js?v=2.11.3'
-import {knifeTime} from './loadout.js?v=2.11.3'
-import {footstepAudibility} from './footsteps.js?v=2.11.3'
-import {loadBank} from './preparation.js?v=2.11.3'
-import {overhang} from './elevation.js?v=2.11.3'
-import {Score,scoreScene} from './score.js?v=2.11.3'
-import {roomAt,deckAt,halls} from './layout.js?v=2.11.3'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.11.3'
-import {loadPlan} from './handling.js?v=2.11.3'
-import {cues} from './cues.js?v=2.11.3'
-import {fieldCues} from './field-cues.js?v=2.11.3'
+import {inspectDuration} from './inspection.js?v=2.12.0'
+import {tricks} from './tricks.js?v=2.12.0'
+import {knifeTime} from './loadout.js?v=2.12.0'
+import {footstepAudibility} from './footsteps.js?v=2.12.0'
+import {loadBank} from './preparation.js?v=2.12.0'
+import {overhang} from './elevation.js?v=2.12.0'
+import {Score,scoreScene} from './score.js?v=2.12.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.12.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.12.0'
+import {loadPlan} from './handling.js?v=2.12.0'
+import {cues} from './cues.js?v=2.12.0'
+import {fieldCues} from './field-cues.js?v=2.12.0'
 
 export const layers=kits.map((_,i)=>i)
 const tone=[
@@ -339,6 +339,7 @@ export class AudioEngine{
   }else{
    layer('Grip',.215,.036,.17);layer('Pass',.26,.235,.09)
    if(hinge)layer('Hinge',.21,.32,.13)
+   layer('Pass',hinge?.14:.18,.414,-.11,1.25)
    layer(hinge?'Catch':'Grip',.23,knifeTime.drawCatch,.11)
   }
  }

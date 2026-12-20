@@ -1,11 +1,11 @@
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.11.3'
-import {fitModel,setLegs} from './mounts.js?v=2.11.3'
-import {support} from './attachments.js?v=2.11.3'
-import {inspectDuration} from './inspection.js?v=2.11.3'
-import {skin,poseSkin} from './blade-art.js?v=2.11.3'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.11.3'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.12.0'
+import {fitModel,setLegs} from './mounts.js?v=2.12.0'
+import {support} from './attachments.js?v=2.12.0'
+import {inspectDuration} from './inspection.js?v=2.12.0'
+import {skin,poseSkin} from './blade-art.js?v=2.12.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.12.0'
 import * as T from './vendor/three.module.js';
-import {collect} from './collection.js?v=2.11.3';
+import {collect} from './collection.js?v=2.12.0';
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
@@ -382,7 +382,12 @@ export function poseHands(gun,r,carrier,aspect=1.7,dead=0,impulse=0){
   d.right.position.set(0,0,0);d.right.rotation.set(0,0,0)
   poseSkin(gun,r,carrier,aspect,dead)
   if(r.throwTime)enactCast(gun,r,cast.duration-r.throwTime)
-  else fingers(d,0)
+  else{
+   fingers(d,0)
+   if(d.release)for(const [j,o] of d.gripDigits.entries()){
+    if(j)pivot(o,.047,-.064-j*.023,-.021,0,-d.release*(.63+j*.13),-.045*j*d.release)
+   }
+  }
   d.sleeves[0](carrier.side*2,carrier.offset*6,gun,.97)
   if(r.throwTime)d.sleeves[1](0,0,gun,1)
   gun.updateMatrixWorld();return

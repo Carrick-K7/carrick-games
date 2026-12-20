@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.11.3'
-import {checkMatch,stations} from '../dist/matches.js?v=2.11.3'
-import {deckAt} from '../dist/layout.js?v=2.11.3'
-import {galleries} from '../dist/gallery.js?v=2.11.3'
-import {roofs} from '../dist/roofs.js?v=2.11.3'
-import {free} from '../dist/world.js?v=2.11.3'
-import {Tape} from '../dist/tape.js?v=2.11.3'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {checkMatch,stations} from '../dist/matches.js?v=2.12.0'
+import {deckAt} from '../dist/layout.js?v=2.12.0'
+import {galleries} from '../dist/gallery.js?v=2.12.0'
+import {roofs} from '../dist/roofs.js?v=2.12.0'
+import {free} from '../dist/world.js?v=2.12.0'
+import {Tape} from '../dist/tape.js?v=2.12.0'
 
 const [A,B]=stations,step=1/60
 function game(team=0){
@@ -21,6 +21,9 @@ const unique=r=>assert.equal([r.carrier,r.dropped,r.planted].filter(Boolean).len
  assert.equal(r.carrier,p);unique(r)
  put(ally,A);checkMatch(r,6)
  assert.equal(r.channel,0);assert.equal(r.focus,null);assert.equal(of('plantStart').length,0)
+ // The road beside the elevated dispatch station is outside the plant area.
+ put(p,{x:22,z:46});checkMatch(r,4)
+ assert.equal(r.channel,0);assert.equal(r.focus,null)
  // A team member occupying the first site cannot mask the carrier on B.
  put(p,B);checkMatch(r,1.5)
  assert.equal(r.focus,B);assert.equal(r.operator,p);assert.equal(r.channel,1.5)

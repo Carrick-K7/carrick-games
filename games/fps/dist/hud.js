@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.11.3'
-import {armorHP} from './armor.js?v=2.11.3'
-import {cast,fuseLeft} from './handling.js?v=2.11.3'
-import {support,sightName} from './attachments.js?v=2.11.3'
-import {badges} from './ui.js?v=2.11.3'
+import {roofs,roofAt} from './roofs.js?v=2.12.0'
+import {armorHP} from './armor.js?v=2.12.0'
+import {cast,fuseLeft} from './handling.js?v=2.12.0'
+import {support,sightName} from './attachments.js?v=2.12.0'
+import {badges} from './ui.js?v=2.12.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.11.3'
-import {spans,spanAt,overhang} from './elevation.js?v=2.11.3'
-import {coast,sectorName,tracks} from './harbour.js?v=2.11.3'
-import {Confirmation,DamageIndicator,sourceName} from './confirmation.js?v=2.11.3'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.11.3'
-import {roomAt,deckAt} from './layout.js?v=2.11.3'
-import {clamp,zones,dist,clear} from './world.js?v=2.11.3';
+import {formats,stations,sideName} from './matches.js?v=2.12.0'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.12.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.12.0'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.12.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.12.0'
+import {roomAt,deckAt} from './layout.js?v=2.12.0'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.12.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -161,6 +161,11 @@ export function chart(c,r,x,y,w,h,full=true){
    }
   }
   c.restore()
+ }
+ for(const f of dispatch.flights){
+  const x=ox+f.x*scale,y=oz+f.z*scale
+  fill(c,x,y-f.w*scale/2,f.run*scale,f.w*scale,'#d9aa5d99')
+  for(const s of [-1,1])line(c,x+f.run*scale*.72,y+s*scale,x+f.run*scale*.38,y,'#fff2bd',1.3)
  }
  interiorMap(c,r,ox,oz,scale,full)
  if(full&&r.format===3){
@@ -373,6 +378,46 @@ function woundEdges(c,w,h,r){
  edge.addColorStop(1,'#51060a')
  fill(c,-1,-1,2,2,edge);c.restore()
 }
+// Optical centres of the armory paths. Short weapons keep their proportions
+// and the names move closer together, without stretching the gun or blade.
+const feedShapes={
+ 0:[117,46,.32],1:[115,47,.33],2:[118,41,.35],3:[115,45,.38],4:[121,44,.31],
+ 5:[118,41,.35],6:[118,42,.33],7:[118,44,.33],8:[113,45,.32],9:[115,44,.38],
+ 10:[118,43,.29],11:[120,43,.27],frag:[117,46,.35],rpg:[118,42,.33]
+}
+function killRow(c,k,r,w,i){
+ const age=r.time-k.t,own=k.a===r.p&&k.v!==r.p
+ const key=k.source===12||k.source==='rpgBlast'?'rpg':k.source
+ const [cx,cy,scale]=feedShapes[key]||feedShapes[0]
+ const half=key==='frag'?11:key===3||key===9?24:key===11?26:Math.ceil(113*scale)
+ const accent=k.head?'#ffcf6a':own?'#ffffff':'#e1e9ed'
+ const tint=a=>a===r.p?'#fff3cd':a.team===r.team?'#a3dcff':'#ffad97'
+ c.save()
+ c.globalAlpha*=clamp((4.5-age)/.64)
+ c.translate(w-20+12*(1-clamp(age/.16))**3,49+i*31)
+ c.font='700 15px '+font
+ const end=-12,start=end-Math.ceil(c.measureText(k.v.name).width)
+ const gx=start-12-half-(k.head?20:0),ax=gx-half-12
+ const left=ax-Math.ceil(c.measureText(k.a.name).width)-24
+ const bg=c.createLinearGradient(left,0,0,0)
+ bg.addColorStop(0,'#07121c00')
+ bg.addColorStop(.17,own?'#081620ce':'#08162090')
+ bg.addColorStop(1,own?'#0d1b25de':'#07131db0')
+ fill(c,left,-14,-left,28,bg)
+ if(own)fill(c,-2,-14,2,28,gold)
+ label(c,k.a.name,ax,.5,15,tint(k.a),'right')
+ label(c,k.v.name,end,.5,15,tint(k.v),'right')
+ itemGlyph(c,key,gx-cx*scale,-cy*scale,scale,accent)
+ if(k.head){
+  const x=start-17
+  circle(c,x,0,5,accent,1.4)
+  for(const sign of [-1,1]){
+   line(c,x+sign*3,0,x+sign*8,0,accent,1.5)
+   line(c,x,sign*3,x,sign*8,accent,1.5)
+  }
+ }
+ c.restore()
+}
 export class Interface{
  constructor(canvas,touch){
   this.canvas=canvas;this.c=canvas.getContext('2d');this.touch=touch;this.reset()
@@ -469,7 +514,15 @@ export class Interface{
     circle(c,x,y,13,green,1.3);
     hud(Math.abs(r.vehicle.v*3.6).toFixed()+' km/h',x-123,y+68,17,green)
    }
-   if(p.ride||r.ads<.32&&!r.cycling&&r.vehicle.hp>0&&dist(r.vehicle,p)<5.6){
+   const drop=r.nearbyDrop()
+   if(drop){
+    const same=r.items.includes(drop.id),base=this.touch?h*.67:h-132
+    const prompt=(this.touch?'':'X   ')+(same?'备弹 +'+(drop.mag+drop.spare):'拾取')+'    '+kits[drop.id].name
+    const [cx,cy]=feedShapes[drop.id]
+    fill(c,x-128,base-17,256,34,'#07131dd9')
+    itemGlyph(c,drop.id,x-85-cx*.29,base-cy*.29,.29,gold)
+    hud(prompt,x+39,base,15)
+   }else if(p.ride||r.ads<.32&&!r.cycling&&r.vehicle.hp>0&&dist(r.vehicle,p)<5.6){
     let str=p.ride?'V   离开装甲车':'V   驾驶装甲车';
     if(this.touch)str=p.ride?'点按载具键下车':'点按载具键上车';
     fill(c,x-86,h-148,172,32,'#091720b9');hud(str,x,h-132,15)
@@ -572,7 +625,8 @@ export class Interface{
   if(alive&&!this.touch){
    const room=roomAt(p.x,p.z),roof=roofAt(p.x,p.z)
    const floor=galleries[room],storey=floor?(flightAt(floor,p.x,p.z)?' · 楼梯':p.y>=upperLevel-.25?' · 2F':' · 1F'):''
-   const local=roof?(p.y>=roof.h-.1?roof.name:roof.name.slice(0,2)+' · 外梯'):room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
+   const local=roof?(p.y>=roof.h-.1?roof.name:roof.name.slice(0,2)+' · 外梯'):room>=0?['西侧维修库','转运大厅','港务中心','北堤泵房'][room]+storey:
+    dispatchFloor(p.x,p.z)!==undefined?'闸口调度台':overhang(p.x,p.z,p.y)<Infinity?'桥下通道':deckAt(p.x,p.z,p.y)>.1?(spanAt(p.x,p.z)?.name||'引桥'):dist(p,q)<q.r?q.label:sectorName(p)
    const head=base-mini-32
    fill(c,side,head,mini,32,'#071a26e3')
    fill(c,side,head,3,32,gold)
@@ -628,7 +682,7 @@ export class Interface{
      hud(String(supply).padStart(2,'0'),-214,-27,44,low?gold:white,'left','Barlow')
      const offset=supply>=100?-148:-165
      if(r.canSelectFire)hud((this.touch?'':'B  ')+(r.isSingle?'单发':'连发'),offset,-38,12,r.isSingle?gold:'#c5d4db','left')
-     hud('/ '+(p.ride?'∞':r.reserve[r.mag]),offset,-19,21,'#c5d4db','left','Barlow')
+     hud('/ '+r.reserve[r.mag],offset,-19,21,'#c5d4db','left','Barlow')
     }
     if(p.ride){
      if(r.units.some(a=>a.tracking>.34&&a.hp>0))hud('RPG 瞄准中',-14,-26,15,red,'right')
@@ -653,15 +707,7 @@ export class Interface{
    c.restore()
   }
   this.killfeed=this.killfeed.filter(k=>t-k.t<4.5);
-  if(w>900&&!this.touch)this.killfeed.forEach((k,i)=>{
-   const yy=47+27*i,x0=w-151,own=k.a===p&&k.v!==p
-   c.globalAlpha=clamp(4.5-(t-k.t))
-   fill(c,x0-135,yy-12,270,24,own?'#09182298':'#08172068')
-   hud(k.a.name,x0-52,yy,14,k.a.team===r.team?'#b6d6e5':'#e5b4a6','right')
-   hud(k.v.name,x0+52,yy,14,k.v.team===r.team?'#b6d6e5':'#e5b4a6','left')
-   hud(sourceName(k.source),x0,yy,13,k.head?'#e3c89c':own?white:'#c4d0d3')
-   c.globalAlpha=1
-  });
+  if(w>900&&!this.touch)this.killfeed.forEach((k,i)=>killRow(c,k,r,w,i))
   this.msg=this.msg.filter(m=>m.t>t);if(alive)this.msg.forEach((m,j)=>{c.globalAlpha=clamp((m.t-t)*1.7);hud(m.txt,x,h-98-24*j,16,white);c.globalAlpha=1});
 
   if(alive&&!cfg.fps&&!r.replaying&&!this.touch&&t<4.5&&r.ads<.2&&w>910){

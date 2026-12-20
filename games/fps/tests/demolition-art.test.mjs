@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {createCanvas,Path2D} from '@napi-rs/canvas'
 import {Group} from '../dist/vendor/three.module.js'
-import {demolitionArt} from '../dist/demolition-art.js?v=2.11.3'
-import {characterPose,bind} from '../dist/motion.js?v=2.11.3'
-import {Round} from '../dist/sim.js?v=2.11.3'
-import {checkMatch,stations} from '../dist/matches.js?v=2.11.3'
-import {Interface} from '../dist/hud.js?v=2.11.3'
-import {deckAt} from '../dist/layout.js?v=2.11.3'
+import {demolitionArt} from '../dist/demolition-art.js?v=2.12.0'
+import {characterPose,bind} from '../dist/motion.js?v=2.12.0'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {checkMatch,stations} from '../dist/matches.js?v=2.12.0'
+import {Interface} from '../dist/hud.js?v=2.12.0'
+import {deckAt} from '../dist/layout.js?v=2.12.0'
 
 Object.assign(globalThis,{innerWidth:1330,innerHeight:820,devicePixelRatio:1,Path2D})
 const s=new Group(),vm=new Group(),lens={aspect:1.6}

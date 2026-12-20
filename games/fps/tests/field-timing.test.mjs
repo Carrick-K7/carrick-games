@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.11.3'
-import {kits,mobility} from '../dist/world.js?v=2.11.3'
-import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.11.3'
-import {equipment,knifeTime} from '../dist/loadout.js?v=2.11.3'
-import {Tape} from '../dist/tape.js?v=2.11.3'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {kits,mobility} from '../dist/world.js?v=2.12.0'
+import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.12.0'
+import {equipment,knifeTime} from '../dist/loadout.js?v=2.12.0'
+import {Tape} from '../dist/tape.js?v=2.12.0'
 
 const dt=1/60
 function solo(cfg={}){
@@ -20,6 +20,9 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<.0001,a+' vs '+b)
 // Compare real distances after acceleration, including diagonal movement.
 const gunIds=equipment.filter(id=>!kits[id].melee).sort((a,b)=>kits[a].weight-kits[b].weight)
 assert.equal(gunIds.length,9)
+assert.equal(mobility(kits[10]),1)
+assert.ok(mobility(kits[0])>.69&&mobility(kits[0])<.75)
+assert.ok(mobility(kits[2])<.65&&mobility(kits[7])<.56)
 for(const sprint of [false,true]){
  let last=Infinity
  for(const id of [10,...gunIds]){

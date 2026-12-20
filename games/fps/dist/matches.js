@@ -1,8 +1,8 @@
-import {free,clear,trace} from './world.js?v=2.11.3'
-import {breakthrough,coast} from './harbour.js?v=2.11.3'
-import {deckAt} from './layout.js?v=2.11.3'
+import {free,clear,trace} from './world.js?v=2.12.0'
+import {breakthrough,coast} from './harbour.js?v=2.12.0'
+import {deckAt} from './layout.js?v=2.12.0'
 
-import {control,startControl,updateControl} from './control.js?v=2.11.3'
+import {control,startControl,updateControl} from './control.js?v=2.12.0'
 // All match types share the same harbour, streaming set and world simulation.
 // Only the spawn line, active objectives, roster and scoring change.
 const pier=breakthrough.zones[1],hall=breakthrough.zones[2]
@@ -14,8 +14,8 @@ export const formats=[
   detail:'每回合一条命，先赢 7 回合获胜，第 6 回合后换边。进攻方仅一人携带炸弹，阵亡后队友靠近即可拾取。持包者在 A 或 B 区停留 4 秒安装，守方需在 40 秒内留在该区 7 秒拆除。双方在场时进度暂停。'},
  control
 ]
-export const stations=[{id:'A',x:-16,z:45,label:'西闸',r:5.7},{id:'B',x:17,z:43,label:'东坡',r:5.7}]
-export const inStation=(a,s)=>a.hp>0&&Math.hypot(a.x-s.x,a.z-s.z)<s.r&&Math.abs(a.y-deckAt(s.x,s.z))<2.55
+export const stations=[{id:'A',x:-16,z:45,label:'西闸',r:5.7},{id:'B',x:19,z:43,label:'调度台',r:5.7}]
+export const inStation=(a,s)=>a.hp>0&&Math.hypot(a.x-s.x,a.z-s.z)<s.r&&Math.abs(a.y-deckAt(s.x,s.z))<1
 export const sideName=(r,team=r.team)=>r.format===1||r.format===3?['蓝队','红队'][team]:team===r.attack?'进攻方':'防守方'
 export function beginMatch(r,index){
  r.format=formats[index]?index:0;r.rules=formats[r.format];r.zones=r.rules.zones
@@ -103,6 +103,7 @@ export function nextSet(r,dt){
  if(r.pauseLeft>1e-7)return
  r.pauseLeft=0
  if(r.fallen)r.fallen.length=0
+ if(r.drops)r.drops.length=0
  r.set++;r.attack=+(r.set>6);r.roundKey++;r.phaseTime=r.time
  r.left=r.rules.seconds;r.channel=0;r.station=r.focus=null;r.sent=r.contest=false;r.lastSet=''
  r.pressure=[Array(4).fill(-30),Array(4).fill(-30)]

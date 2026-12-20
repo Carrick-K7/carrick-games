@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.11.3'
-import {trace,clear,free,move,surfaceOf} from '../dist/world.js?v=2.11.3'
-import {launch,advanceRockets} from '../dist/armor.js?v=2.11.3'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {trace,clear,free,move,surfaceOf} from '../dist/world.js?v=2.12.0'
+import {launch,advanceRockets} from '../dist/armor.js?v=2.12.0'
 
 for(const format of [0,1,2,3]){
  const events=[]
@@ -9,7 +9,7 @@ for(const format of [0,1,2,3]){
  const p=r.p,enemy=r.units[r.rules.size],boxes=r.boxes
  r.units=[p,enemy];p.immune=Infinity;r.time=8;r.ads=1
  const parts=boxes.filter(b=>['crate','drum','panel'].includes(b.type))
- assert.equal(parts.length,148)
+ assert.equal(parts.length,157)
  // Exercise every physical dimension in isolation so a neighbouring prop
  // cannot accidentally shield a panel from a test shot.
  for(const b of parts){

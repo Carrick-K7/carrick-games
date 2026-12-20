@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {setImmediate as settle} from 'node:timers/promises'
-import {streamMusic} from '../dist/stream.js?v=2.11.3'
+import {streamMusic} from '../dist/stream.js?v=2.12.0'
 
 const track={file:'tide',bar:3},original=globalThis.fetch
 const starts=[],failures=[]
@@ -81,5 +81,26 @@ try{
  resolve({duration:1.5})
  await assert.rejects(obsolete.ready,{name:'AbortError'})
  assert.equal(starts.length,3)
+ assert.deepEqual(failures,[])
+
+ // A late first callback must still start at the selected sample. The length
+ // actually heard before a stall is also the offset used when it resumes.
+ const delayed=request(async b=>({duration:b.byteLength/20000}))
+ delayed.output.enqueue(new Uint8Array(32000))
+ const playback=await delayed.ready
+ ctx.currentTime=13.006
+ playback.start(13.02,()=>{},()=>{})
+ const first=starts.at(-1)
+ assert.equal(first.offset,0)
+ assert.equal(first.duration,1.5)
+ ctx.currentTime=15
+ first.source.onended()
+ const resumeIndex=starts.length
+ delayed.output.enqueue(new Uint8Array(64000));delayed.output.close()
+ await settle()
+ assert.equal(starts[resumeIndex].offset,first.duration)
+ // A subsequent, complete decode overlaps at the same point on the timeline.
+ const eof=starts[resumeIndex+1]
+ assert.ok(Math.abs((eof.offset-first.duration)-(eof.at-starts[resumeIndex].at))<1e-6)
  assert.deepEqual(failures,[])
 }finally{globalThis.fetch=original}

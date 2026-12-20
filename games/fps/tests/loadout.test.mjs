@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {groups,marksmen,longarms,sidearms,blades,hotKey,nextKey,cycleChoice,loadout,equipped,choose} from '../dist/loadout.js?v=2.11.3'
-import {Round} from '../dist/sim.js?v=2.11.3'
-import {action,Tape} from '../dist/tape.js?v=2.11.3'
-import {nextSet} from '../dist/matches.js?v=2.11.3'
-import {kits} from '../dist/world.js?v=2.11.3'
-import {sourceName} from '../dist/confirmation.js?v=2.11.3'
-import {detailFor} from '../dist/preparation.js?v=2.11.3'
-import {cues} from '../dist/cues.js?v=2.11.3'
+import {groups,marksmen,longarms,sidearms,blades,hotKey,nextKey,cycleChoice,loadout,equipped,choose} from '../dist/loadout.js?v=2.12.0'
+import {Round} from '../dist/sim.js?v=2.12.0'
+import {action,Tape} from '../dist/tape.js?v=2.12.0'
+import {nextSet} from '../dist/matches.js?v=2.12.0'
+import {kits} from '../dist/world.js?v=2.12.0'
+import {sourceName} from '../dist/confirmation.js?v=2.12.0'
+import {detailFor} from '../dist/preparation.js?v=2.12.0'
+import {cues} from '../dist/cues.js?v=2.12.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const solo=(config={},event)=>{
  const r=new Round({seed:62,...config},event)
@@ -69,8 +69,10 @@ for(const secondary of [...marksmen,...sidearms]){
  r.supply[1]=r.reserve[1]=0;tick(r,24)
  assert.equal(r.activeKit,r.blade)
  Object.assign(r.p,{x:r.zone.x,z:r.zone.z})
- tick(r,2)
- assert.deepEqual(r.reserve,[kits[0].mag*3,kits[secondary].mag*(sidearms.includes(secondary)?5:3),0,0,Infinity])
+ r.frags=0
+ tick(r,60*13)
+ assert.deepEqual(r.reserve,[0,0,0,0,kits[4].mag*5])
+ assert.equal(r.frags,0)
 }
 for(const name of ['sleeve','cloth','clasp','brush','timber','dirt'])assert(cues.entries[name]?.length,name)
 for(const blade of blades){
@@ -107,7 +109,7 @@ for(const blade of blades){
  r.inspect();r.throw();assert(!r.inspectTime&&r.throwTime>0)
  r.vehicle.x=r.p.x;r.vehicle.z=r.p.z
  r.enter();assert(r.p.ride);assert.equal(r.mag,4)
- assert.equal(r.supply[r.mag],kits[4].mag);assert.equal(r.reserve[r.mag],Infinity)
+ assert.equal(r.supply[r.mag],kits[4].mag);assert.equal(r.reserve[r.mag],kits[4].mag*5)
  tick(r,24);tick(r,1,{tap:true});assert.equal(r.supply[4],kits[4].mag-1)
  r.enter();assert.equal(r.number,3);assert(!r.throwTime)
  assert.equal(r.supply[2],0)
