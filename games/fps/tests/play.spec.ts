@@ -341,6 +341,41 @@ test('armory swaps a single secondary and persists three slots', async ({ page }
     .toMatchObject({ kit: 0, secondary: 2, sidearm: 9, blade: 11 });
 });
 
+test('VMX remains independent per gun, fits narrow screens and draws a centred red dot', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/fps/');
+  await page.locator('#kitBadge').click();
+  const vmx = page.getByRole('button', { name: 'VMX 无框 1×' });
+  const pick = (id: number) => page.locator('.pick[data-do=kit' + id + ']');
+  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9]) {
+    if (id) await pick(id).click();
+    await expect(vmx).toHaveAttribute('aria-pressed', 'false');
+    await vmx.click();
+    await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.locator('.sightRail button').evaluateAll(buttons =>
+      buttons.every(button => button.scrollWidth <= button.clientWidth + 1))).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await pick(2).click();
+  await page.locator('[data-fit=fill]').click();
+  await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+  await vmx.click();
+  await expect(page.locator('[data-sight="128"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-mod="2"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.locator('#kitBadge').click();
+  await pick(0).click();
+  await expect(vmx).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.stage:not([data-waiting]) #kitStage[title]')).toBeVisible();
+  await page.locator('[data-pose=aim]').click();
+  await expect.poll(() => page.locator('#kitStage').evaluate((c: HTMLCanvasElement) => {
+    const [red, green, blue] = c.getContext('2d')!.getImageData(c.width / 2, c.height / 2, 1, 1).data;
+    return red > 210 && red - green > 55 && red - blue > 55;
+  })).toBe(true);
+  await pick(2).click();
+  await expect(page.locator('[data-sight="128"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('briefing draws the complete map before spawning and after switching teams', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

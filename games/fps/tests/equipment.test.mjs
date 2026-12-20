@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.12.0'
-import {marksmen} from '../dist/loadout.js?v=2.12.0'
-import {Tape,action} from '../dist/tape.js?v=2.12.0'
-import {hull,launch,advanceRockets,trackArmor} from '../dist/armor.js?v=2.12.0'
-import {deathView} from '../dist/fallen.js?v=2.12.0'
+import {Round} from '../dist/sim.js?v=2.13.0'
+import {marksmen} from '../dist/loadout.js?v=2.13.0'
+import {Tape,action} from '../dist/tape.js?v=2.13.0'
+import {hull,launch,advanceRockets,trackArmor} from '../dist/armor.js?v=2.13.0'
+import {deathView} from '../dist/fallen.js?v=2.13.0'
 import {PerspectiveCamera} from '../dist/vendor/three.module.js'
 const step=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 function match(id=0,format=0){

@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.12.0'
-import {armorHP} from './armor.js?v=2.12.0'
-import {cast,fuseLeft} from './handling.js?v=2.12.0'
-import {support,sightName} from './attachments.js?v=2.12.0'
-import {badges} from './ui.js?v=2.12.0'
+import {roofs,roofAt} from './roofs.js?v=2.13.0'
+import {armorHP} from './armor.js?v=2.13.0'
+import {cast,fuseLeft} from './handling.js?v=2.13.0'
+import {support,sightName} from './attachments.js?v=2.13.0'
+import {badges} from './ui.js?v=2.13.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.12.0'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.12.0'
-import {coast,sectorName,tracks} from './harbour.js?v=2.12.0'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.12.0'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.12.0'
-import {roomAt,deckAt} from './layout.js?v=2.12.0'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.12.0';
+import {formats,stations,sideName} from './matches.js?v=2.13.0'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.13.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.13.0'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.13.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.13.0'
+import {roomAt,deckAt} from './layout.js?v=2.13.0'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.13.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -263,6 +263,15 @@ export function drawSight(c,x,y,w,h,r){
  // Iron sights are entirely physical. No HUD graphics on the open sight line.
  if(r.ads<.86||!g.reticle||g.scope)return
  c.save();c.globalAlpha=clamp((r.ads-.86)/.14)
+ if(g.reticle==='vmx'){
+  // Keep a small, sharp centre even over a white wall or a dark doorway.
+  const dot=clamp(h/395,1.25,4.5)
+  circle(c,x,y,dot*1.34,'#46110caf')
+  circle(c,x,y,dot,'#ff2616')
+  circle(c,x,y,dot*.46,'#ffceb3')
+  c.restore()
+  return
+ }
  const green=g.reticle==='green',ring=green||g.reticle==='ring'
  const s=clamp(h/720,.38,2.25),radius=green?10.5:14,color=green?'#67f28d':'#ff4328'
  c.translate(x,y);c.scale(s,s)

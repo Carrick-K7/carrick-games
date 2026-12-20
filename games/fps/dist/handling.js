@@ -1,15 +1,17 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.12.0'
-import {deckAt} from './layout.js?v=2.12.0'
-import {coast} from './harbour.js?v=2.12.0'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.13.0'
+import {deckAt} from './layout.js?v=2.13.0'
+import {coast} from './harbour.js?v=2.13.0'
 export const cast={duration:1.05,pin:.30,release:.5,fuse:1.95}
 export const seatAt=.707
 export const cuesForLoad=[[.18,'catch'],[.274,'free'],[.466,'pouch'],[.572,'cloth'],[seatAt,'seat'],[.846,'recover']]
+// A mounted 1× sight occupies the same space above the action as a scope.
+export const hasOptic=gun=>!!(gun.scope||gun.reticle)
 // A plan is frozen at reload start. Animation, foley and the ammo counters
 // consume the same beats, even after a partial fill or an interrupted gesture.
 export function loadPlan(id,gun,from=0,reserve=gun.mag){
  const count=Math.max(0,Math.min(gun.mag-from,reserve))
- const style=id===5?(gun.scope||count!==5?'round':'strip'):
+ const style=id===5?(hasOptic(gun)||count!==5?'round':'strip'):
   id===3?'strip':id===6?'clip':id===7?'belt':'mag'
  if(style!=='round')return {style,count,total:count+from,span:gun.reload,beats:cuesForLoad,seats:[seatAt]}
  // Each handoff takes real time. A pouch shortens the reach, not the bolt stroke.

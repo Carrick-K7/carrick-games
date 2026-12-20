@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {mock} from 'node:test'
 import {setImmediate as settle} from 'node:timers/promises'
-import {Score} from '../dist/score.js?v=2.12.0'
+import {Score} from '../dist/score.js?v=2.13.0'
 
 // Use the Web Audio fallback with a real-time context's cue timers. Keep starts
 // separate from decodes so an obsolete response cannot play even for one frame.
