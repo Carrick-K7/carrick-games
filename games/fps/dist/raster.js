@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.11.2'
-import {coast} from './harbour.js?v=2.11.2'
+import {onFullSize} from './preparation.js?v=2.12.0'
+import {coast} from './harbour.js?v=2.12.0'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.11.2'
+import {lightFrame} from './daylight.js?v=2.12.0'
 import * as T from './vendor/three.module.js';
 const textures=new WeakMap();
 function pixels(img,w=512,h=w){
@@ -179,7 +179,8 @@ export class Raster{
   const steel=mat.name==='blued'||mat.name==='edge'||mat.userData.finish==='steel',oil=mat.name==='walnut'||mat.userData.finish==='wood'
   const bright=baked&&mat.name.endsWith('_Bright')
   const finish=steel||oil||mat.name==='shellac'||coating
-  const polish=steel?(baked?.286:.173):oil?(baked?.065:.037):.026
+  const blade=mat.userData.knife
+  const polish=blade?(rough<.3?.54:.31):steel?(baked?.286:.173):oil?(baked?.065:.037):.026
   const key=this.layer?this.viewSun:null,sx=key?key.x:-.397,sy=key?key.y:.534,sz=key?key.z:-.754;
   const lx=world[0]*sx+world[1]*sy+world[2]*sz,ly=world[4]*sx+world[5]*sy+world[6]*sz,lz=world[8]*sx+world[9]*sy+world[10]*sz;
   const sideX=Math.sqrt(1+mx*mx),sideY=Math.sqrt(1+my*my)
@@ -238,10 +239,11 @@ export class Raster{
       const topBand=Math.max(0,1-Math.abs(slope-.594)*(steel?3.87:2.43))
       const lowBand=Math.max(0,1-Math.abs(slope+.173)*9)
       const fresnel=(1-eye)*(1-eye)
-      const glimmer=polish*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel)
+      const strip=blade?Math.max(0,1-Math.abs(slope-.21)*12):0
+      const glimmer=polish*(topBand*topBand*.88+.28*lowBand*lowBand+.64*fresnel+strip*strip)
       // The bright steel atlas stores a high specular albedo. On the CPU,
       // modulate it with an environment band instead of clipping it to white.
-      const contrast=bright?.384+.212*Math.max(0,horizon):baked?(steel?.94+.16*Math.max(0,horizon):1.09):steel?.822+.224*Math.max(0,horizon):.964
+      const contrast=blade?.65+.44*sky:bright?.384+.212*Math.max(0,horizon):baked?(steel?.94+.16*Math.max(0,horizon):1.09):steel?.822+.224*Math.max(0,horizon):.964
       ar[j]=contrast*ar[j]+glimmer*(oil?1.21:.87)
       ag[j]=contrast*ag[j]+glimmer
       ab0[j]=contrast*ab0[j]+glimmer*(oil?.77:1.08)

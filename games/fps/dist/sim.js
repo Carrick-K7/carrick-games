@@ -1,24 +1,24 @@
-import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.11.2'
-import {deploy} from './spawn.js?v=2.11.2'
-import {Inspection} from './inspection.js?v=2.11.2'
-import {rememberFall,updateFallen} from './fallen.js?v=2.11.2'
-import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.11.2'
-import {choose,equipped,loadout,orderFor,knifeTime} from './loadout.js?v=2.11.2'
-import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.11.2'
-import {firstContact} from './body.js?v=2.11.2'
-import {newPersonality,reactionDelay} from './bot-personality.js?v=2.11.2'
-import {spanAt,overhang} from './elevation.js?v=2.11.2'
-import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.11.2'
-import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.11.2'
-import {planControl} from './control.js?v=2.11.2'
-import {interiorRoof,galleries} from './gallery.js?v=2.11.2'
-import {roofs,stairCeiling} from './roofs.js?v=2.11.2'
-import {deckAt} from './layout.js?v=2.11.2'
-import {advanceGait} from './motion.js?v=2.11.2';
-import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,surfaceOf} from './world.js?v=2.11.2';
+import {prepareArmor,damageArmor,launcher,armorHP,advanceRockets,launch,trackArmor,hull} from './armor.js?v=2.12.0'
+import {deploy} from './spawn.js?v=2.12.0'
+import {Inspection} from './inspection.js?v=2.12.0'
+import {rememberFall,updateFallen} from './fallen.js?v=2.12.0'
+import {readMods,validMask,customize,support,dispersion} from './attachments.js?v=2.12.0'
+import {choose,equipped,loadout,orderFor,knifeTime,groupIndex} from './loadout.js?v=2.12.0'
+import {planFootsteps,createFootstepState,stepSurface,FOOTSTEP_HEARING_RADIUS} from './footsteps.js?v=2.12.0'
+import {firstContact} from './body.js?v=2.12.0'
+import {newPersonality,reactionDelay} from './bot-personality.js?v=2.12.0'
+import {spanAt,overhang} from './elevation.js?v=2.12.0'
+import {cast,advanceHands,advanceProp,dropArmed,loadPlan,extract} from './handling.js?v=2.12.0'
+import {height,resetPosture,posture,slideVelocity,slideTravel,lean} from './posture.js?v=2.12.0'
+import {planControl} from './control.js?v=2.12.0'
+import {interiorRoof,galleries} from './gallery.js?v=2.12.0'
+import {roofs,stairCeiling} from './roofs.js?v=2.12.0'
+import {deckAt} from './layout.js?v=2.12.0'
+import {advanceGait} from './motion.js?v=2.12.0';
+import {makePort,Navigation,clear,free,move,dist,trace,kits,mobility,clamp,cycleCues,surfaceOf} from './world.js?v=2.12.0';
 const names='Kiro Atlas Specter Fox Crane Echo Drift Orion Reign Mako Wisp Ember Bolt Juno Dusk Vega Flint Zephyr Frost Cairo Ash Raven Tide Rune Blink Bear North Mars Strom Pike Ace'.split(' ');
 export const forward=(yaw,pitch=0)=>({x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)});
-import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.11.2'
+import {beginMatch,checkMatch,scoreDown,nextSet,chooseLane,modeGoal,issueBomb,syncOperator} from './matches.js?v=2.12.0'
 export const redeployTime=5
 
 export class Round{
@@ -36,7 +36,7 @@ export class Round{
   this.team=config.team||0;this.level=config.level??1;
   this.time=0;this.start=this.rules.seconds;this.left=this.start;this.tickets=this.rules.tickets;this.phase=0;this.progress=0;this.secured=0;this.zone=this.zones[this.format===3?1:0];this.inside=[0,0];
   this.units=Array.from({length:this.rules.size*2},(_,i)=>({i,team:i<this.rules.size?this.team:1-this.team,name:i?names[i-1]:'Carrick',kills:0,deaths:0,assists:0,captures:0}));
-  this.p=this.units[0];this.pending=loadout(config);this.grenades=[];this.fallen=[];this.shots=0;this.hits=0;
+  this.p=this.units[0];this.pending=loadout(config);this.grenades=[];this.fallen=[];this.drops=[];this.shots=0;this.hits=0;
   const [px,pz]=this.rules.bases?.[this.team]??(this.team?this.zone.north:this.zone.south)
   this.vehicle={x:this.format?400:px-4,z:pz,y:0,hp:this.format?0:armorHP,yaw:this.team?Math.PI:0,v:0};
   prepareArmor(this)
@@ -161,8 +161,12 @@ export class Round{
   a.specialist=!this.format&&a.team!==this.team&&a.i%4===0
   a.tracking=a.nextRocket=0
   a.steps=createFootstepState(a,a.i%2?'R':'L')
-  a.voice=[0,1,8,7,0,8,1][a.i%7];a.until=0;a.blockedLane=false
-  if(a.i)a.stride*=mobility(kits[a.voice])
+  a.voice=[0,1,8,7,0,8,1,0,6,2,8,5,0,3,7,9][a.i%16];a.until=0;a.blockedLane=false
+  if(a.i){
+   const gun=kits[a.voice]
+   a.stride*=mobility(gun)
+   a.ammo=gun.mag;a.spare=5*gun.mag
+  }
   if(!a.i){
    this.launcher=false;this.rounds=2;this.rpgReady=0
    this.ready=false;this.downBody=null;this.deploymentAt=Infinity
@@ -184,9 +188,9 @@ export class Round{
    this.burst=0;this.lastShot=-10;this.lastArm=-1;this.settleAfter=0;this.shouldered=false;this.aimRate=0
    this.cycleLeft=this.cueIndex=0;this.fireHeld=this.reloadQueued=false;this.slot=0
    // The vehicle magazine remains at index 4, independent of personal slots.
-   this.supply=[this.arsenal[this.kit].mag,this.arsenal[this.secondary].mag,0,0,kits[4].mag]
-   this.reserve=this.supply.map((count,i)=>i===4?Infinity:count*5)
-   this.aim=false;this.ads=0;this.reload=0;this.cool=0;this.recoil=0;this.swap=0;this.frags=2;this.throwTime=this.cook=0;this.sprint=0;this.nextSupply=0;
+   this.supply=[this.arsenal[this.kit].mag,this.arsenal[this.secondary].mag,0,0,this.supply?.[4]??kits[4].mag]
+   this.reserve=this.supply.map((count,i)=>i===4?(this.reserve?.[4]??kits[4].mag*5):count*5)
+   this.aim=false;this.ads=0;this.reload=0;this.cool=0;this.recoil=0;this.swap=0;this.frags=2;this.throwTime=this.cook=0;this.sprint=0;
    if(!initial)this.event('respawn',{kit:this.kit})
   }
  }
@@ -198,14 +202,50 @@ export class Round{
   this.swap=.4;this.cool=.4;this.previousSlot=this.slot
   this.event('switch',{id:this.activeKit})
  }
- select(slot){
+ select(slot,replaced=false){
   if(this.operator===this.p)return
-  if(this.cook||this.p.ride||this.p.hp<=0||slot===this.slot&&!this.launcher||!this.slotOrder.includes(slot))return
+  if(this.cook||this.p.ride||this.p.hp<=0||slot===this.slot&&!this.launcher&&!replaced||!this.slotOrder.includes(slot))return
   this.swing=0;this.inspection.stop();this.changedAt=this.time
   this.launcher=false
   this.previousSlot=this.swap>.16?this.previousSlot:this.slot
   this.reloadQueued=false;this.slot=slot;this.reload=this.throwTime=0;this.swap=this.swap>.16?this.swap:.32;this.aim=false;this.cool=.15
   this.buffer=0;this.event('switch',{id:this.activeKit})
+ }
+ dropGun(pos,id,mag,spare=0){
+  if(!(mag+spare>0)||![0,1].includes(groupIndex(id)))return
+  const {x,y,z,yaw}=pos
+  this.drops.push({x,y,z,yaw,id,mag,spare,expires:this.time+45})
+  if(this.drops.length>64)this.drops.shift()
+ }
+ nearbyDrop(){
+  const p=this.p
+  if(p.hp<=0||p.ride||this.over||this.pauseLeft||this.operator===p||this.throwTime||this.cook||this.swap||this.swing||this.reload||this.cycling||this.ads>.3)return
+  let found,range=2.15
+  for(const item of this.drops){
+   const d=dist(p,item)
+   if(d>=range||Math.abs(p.y-item.y)>.9||!clear(this.boxes,p,item,p.y+.84,item.y+.18))continue
+   range=d;found=item
+  }
+  return found
+ }
+ pickup(){
+  const item=this.nearbyDrop()
+  if(!item)return
+  this.drops.splice(this.drops.indexOf(item),1)
+  const {id,mag,spare}=item,slot=groupIndex(id),total=mag+spare
+  if(this.items[slot]===id){
+   this.reserve[slot]+=total
+   this.event('pickup',{id,rounds:total})
+   return
+  }
+  // An exchange moves both inventories. Only a new life issues a fresh kit.
+  this.dropGun(item,this.items[slot],this.supply[slot],this.reserve[slot])
+  choose(this,id);this.items=equipped(this);this.sniper=this.alternate
+  this.supply[slot]=Math.min(mag,this.arsenal[id].mag)
+  this.reserve[slot]=total-this.supply[slot]
+  if(slot===1)this.cycleLeft=0
+  this.select(slot,true)
+  this.event('pickup',{id})
  }
  enter(){
   const p=this.p,v=this.vehicle;if(this.cook||p.hp<=0||v.hp<=0)return;
@@ -270,6 +310,7 @@ export class Round{
  update(dt,input={}){
   if(this.over)return;
   this.time+=dt
+  while(this.drops.length&&this.drops[0].expires<=this.time)this.drops.shift()
   if(this.fallen.length)updateFallen(this)
   if(this.p.hp<=0&&!this.ready&&this.time>=this.deploymentAt){this.ready=true;this.event('deploy',{})}
   if(this.pauseLeft){
@@ -310,13 +351,6 @@ export class Round{
   else if(adv<0)this.progress-=dt*(counts[0]?.009:.035);
   this.secured=Math.max(this.secured,Math.min(2,Math.floor(this.progress*3))/3)
   this.progress=clamp(this.progress,this.secured);
-  if(occupying&&this.time>=this.nextSupply){
-   this.nextSupply=this.time+12
-   this.reserve[0]=Math.max(this.reserve[0],this.arsenal[this.kit].mag*3)
-   this.reserve[1]=Math.max(this.reserve[1],this.arsenal[this.secondary].mag*(this.secondary===this.sidearm?5:3))
-   this.frags=Math.min(2,this.frags+1);
-   this.event('supply',{})
-  }
   if(this.progress>=1){
    if(occupying&&!this.team){this.p.captures++}
    this.phase++;
@@ -382,7 +416,11 @@ export class Round{
    let floor=deckAt(a.x,a.z,a.y);
    const roof=Math.min(overhang(a.x,a.z,a.y),interiorRoof(a.x,a.z,a.y),stairCeiling(a.x,a.z))
    for(const b of this.boxes)if(!b.dead&&b.type!=='deck'&&b.type!=='gallery'&&b.top<a.y+.12&&a.x>=b.minX-.35&&a.x<=b.maxX+.35&&a.z>=b.minZ-.35&&a.z<=b.maxZ+.35)floor=Math.max(floor,b.top);
-   if(k.jump&&!a.flat&&a.y<=floor+.015)a.vy=6.52;
+   if(k.jump&&!a.flat&&a.y<=floor+.015){
+    // A nearby crate gives a foothold for one tier, including stacked pairs.
+    const step=this.boxes.some(b=>b.type==='crate'&&!b.dead&&Math.abs(b.top-floor-1.48)<.02&&dist(a,b)<4.6)
+    a.vy=step?7.15:6.52
+   }
    k.jump=false;a.vy-=dt*15;a.y+=dt*a.vy;
    if(a.y+1.79>roof){a.y=roof-1.79;a.vy=Math.min(0,a.vy)}
    if(a.y<=floor||(!k.jump&&a.vy<0&&a.vy>-.36&&a.y<floor+.086)){
@@ -534,6 +572,18 @@ export class Round{
   if(v.hp>0)return;
   v.dead=v.i?this.rand(4,7):redeployTime;v.deaths++;
   rememberFall(this,v,a)
+  if(v.i&&v.ammo){
+   const {ground,pose}=this.fallen.at(-1),yaw=v.yaw+pose.fallAngle
+   // Leave the gun next to a shoulder, on the same surface as the body.
+   const site={x:v.x,y:ground,z:v.z,yaw}
+   for(const side of [.74,-.74]){
+    const x=v.x+side*Math.cos(yaw),z=v.z+side*Math.sin(yaw)
+    const y=deckAt(x,z,ground)
+    if(Math.abs(y-ground)>.38||!free(this.boxes,x,z,.53,y)||!clear(this.boxes,v,{x,z},ground+.3,y+.3))continue
+    Object.assign(site,{x,y,z});break
+   }
+   this.dropGun(site,v.voice,v.ammo)
+  }
   scoreDown(this,a,v);
   if(a!==v)a.kills++
   if(!v.i){
@@ -541,7 +591,7 @@ export class Round{
    this.launcher=false;this.downBody=this.fallen.at(-1);this.ready=false
    this.deploymentAt=this.time+Math.max(1.05,this.downBody.duration+.24)
    this.ads=this.aimRate=this.sprint=this.swap=this.cycleLeft=0
-   this.pending=loadout(this);this.pendingMods={...this.mods};this.swing=0;this.inspection.stop();this.reloadQueued=false;this.throwTime=this.reload=0;this.killer=a.name;this.aim=false;this.event('death',{a})}
+   this.pendingMods={...this.mods};this.swing=0;this.inspection.stop();this.reloadQueued=false;this.throwTime=this.reload=0;this.killer=a.name;this.aim=false;this.event('death',{a})}
   else if(a.i&&this.time-v.hitByPlayer<6){this.p.assists++;this.event('assist',{v})}
   this.event('kill',{a,v,head,source})
  }
@@ -621,13 +671,16 @@ export class Round{
  }
  bot(a,dt){
   a.fire-=dt;a.think-=dt;a.plan-=dt;a.stance-=dt
+  if(a.fire<=0&&!a.ammo&&a.spare){
+   a.ammo=Math.min(kits[a.voice].mag,a.spare);a.spare-=a.ammo
+  }
   if(a.plan<=0)this.plan(a)
   const zone=a.objective||this.zone,def=this.format===3?zone.owner===a.team:a.team!==this.attack,near=dist(a,zone),foe=a.team!==this.team
   if(a.think<=0)this.think(a)
   if(a.target?.hp<=0)a.target=null
   const working=this.operator===a,enemy=working?null:a.target
   a.duck+=((working||enemy&&a.low?1:0)-a.duck)*(1-Math.exp(-dt*9))
-  const below=overhang(a.x,a.z,a.y)<Infinity
+  const span=overhang(a.x,a.z,a.y)<Infinity&&spanAt(a.x,a.z)
   let [dx,dz]=this.nav.direction(a,a.goal)
   const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l
   let speed=a.stride*(foe?[.9,1,1.08][this.level]:1)
@@ -642,8 +695,11 @@ export class Round{
    pitch=Math.atan2(ty-sy,d)
    speed*=(near<zone.r||d<9?.36:def?.52:.81)*a.pace*(1-.51*a.duck)
    if(tracking)speed*=.085
-   else if(a.fire<=0&&Math.cos(yaw-a.yaw)>.92){
-    a.fire=this.rand(.145,.278)+(this.random()<1/(a.profile.burst+1)?a.profile.pause:0)
+   else if(a.fire<=0&&a.ammo>0&&Math.cos(yaw-a.yaw)>.92){
+    const gun=kits[a.voice]
+    a.ammo--
+    a.fire=Math.max(gun.interval,this.rand(.145,.278)+(this.random()<1/(a.profile.burst+1)?a.profile.pause:0))
+    if(!a.ammo&&a.spare)a.fire=gun.reload
     const chance=(.57-d*.0083)*a.skill*(foe?[.64,1,1.24][this.level]:1)*(!enemy.i?(enemy.ride?1.4:.73):1)
     const hit=this.random()<chance
     const at={x:tx+(hit?0:this.rand(-2,2)),y:ty+(hit?0:this.rand(-1.22,1.38)),z:tz+(hit?0:this.rand(-2,2))}
@@ -664,8 +720,7 @@ export class Round{
   const turn=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))
   a.yaw+=clamp(turn,-dt*9,dt*9);a.pitch+=(pitch-a.pitch)*Math.min(1,dt*12)
   if(dist(a,a.goal)<1.04&&Math.abs(a.y-(a.goal.y??deckAt(a.goal.x,a.goal.z,0)))<.85){speed=0;a.plan=Math.min(a.plan,a.arrived?1.74:.075)}
-  if(below){
-   const span=spanAt(a.x,a.z)
+  if(span?.gate){
    if(span.cross){dz=Math.sign(a.z-span.z)||1;dx=0}else{dx=Math.sign(a.x-span.x)||1;dz=0}
    speed=a.stride
   }

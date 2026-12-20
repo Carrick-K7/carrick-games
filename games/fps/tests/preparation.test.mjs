@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import {once} from '../dist/preparation.js?v=2.11.2'
-import {createResolutionController} from '../dist/resolution-controller.js?v=2.11.2'
-import {createRenderDiagnostics} from '../dist/render-diagnostics.js?v=2.11.2'
+import {once} from '../dist/preparation.js?v=2.12.0'
+import {createResolutionController} from '../dist/resolution-controller.js?v=2.12.0'
+import {createRenderDiagnostics} from '../dist/render-diagnostics.js?v=2.12.0'
 let calls=0
 const fn=()=>++calls
 const a=once('a',fn)
