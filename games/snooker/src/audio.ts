@@ -1,13 +1,6 @@
 import { powerToSpeed, type PhysicsEvent } from './engine';
+import { impactLayer, prepareImpact, soundSamples, type Sample, type Sound } from './impact-audio';
 
-type Sound = PhysicsEvent['type'] | 'cue';
-const soundSamples = {
-  cue: ['cue-strike-1', 'cue-strike-2'],
-  ball: ['ball-contact-soft', 'ball-contact', 'ball-contact-firm'],
-  cushion: ['cushion-contact-soft', 'cushion-contact'],
-  pot: ['ball-pocket'],
-} as const;
-type Sample = (typeof soundSamples)[Sound][number];
 const samples: Sample[] = Object.values(soundSamples).flat();
 
 // CC0 table recordings, decoded once. See public/audio/CREDITS.md.
@@ -24,7 +17,6 @@ export class TableAudio {
   private buffers = new Map<Sample, AudioBuffer>();
   private recent = new Map<string, number>();
   private voices = new Set<AudioBufferSourceNode>();
-  private variations = new Map<Sound, number>();
 
   private readonly controller = new AbortController();
 
@@ -69,6 +61,7 @@ export class TableAudio {
               if (!raw || this.context !== ctx) return;
               try {
                 const buffer = await ctx.decodeAudioData(raw);
+                prepareImpact(name, buffer.getChannelData(0), buffer.sampleRate);
                 if (this.context === ctx) this.buffers.set(name, buffer);
                 this.raw.delete(name);
               } catch {
@@ -115,20 +108,12 @@ export class TableAudio {
     const { gain, pan, filter } = this.rolling;
     filter.frequency.setTargetAtTime(95 + Math.min(4, speed) * 125, ctx.currentTime, 0.04);
     pan.pan.setTargetAtTime(position * 0.75, ctx.currentTime, 0.04);
-    gain.gain.setTargetAtTime(0.044 * Math.min(1, speed / 2.5), ctx.currentTime, 0.05);
+    gain.gain.setTargetAtTime(0.017 * Math.min(1, speed / 2.5), ctx.currentTime, 0.05);
   }
   private emit(type: Sound, speed: number, key: string, position: number) {
-    const variants = soundSamples[type],
-      variation = this.variations.get(type) ?? 0;
+    const variants = soundSamples[type];
     const ctx = this.context;
-    // Crossfade velocity layers of the real contact recording. A feathered
-    // touch and a forceful collision have different attacks, not just volume.
-    const layer =
-      type === 'ball'
-        ? Math.min(2, Math.max(0, (speed - 0.15) / 1.5))
-        : type === 'cushion'
-          ? Math.min(1, Math.max(0, (speed - 0.15) / 2.5))
-          : variation % variants.length;
+    const layer = impactLayer(type, speed);
     const lower = Math.floor(layer),
       mix = layer - lower;
     const layers = [
@@ -142,9 +127,8 @@ export class TableAudio {
     // Suppress repeated solver contacts for the same pair, without swallowing other balls.
     if (t - (this.recent.get(key) ?? -1) < (type === 'ball' ? 0.055 : type === 'cushion' ? 0.08 : 0.025)) return;
     this.recent.set(key, t);
-    this.variations.set(type, variation + 1);
     if (this.recent.size > 128) for (const [k, time] of this.recent) if (t - time > 1) this.recent.delete(k);
-    const level = { cue: 0.48, ball: 0.52, cushion: 0.28, pot: 0.45 }[type];
+    const level = { cue: 0.5, ball: 0.52, cushion: 0.28, pot: 0.32 }[type];
     const strength = Math.min(1, Math.pow(Math.max(0, speed) / 4, 0.72));
     const volume = level * (type === 'pot' ? 0.42 + 0.58 * strength : strength);
     // Avoid the fizzy tail of many tiny pack contacts obscuring the main hit.
@@ -168,39 +152,24 @@ export class TableAudio {
       // First wall reflection. A larger, upholstered arena has a later,
       // softer return than the timber room.
       const delay = ctx.createDelay(0.1),
+        wall = ctx.createBiquadFilter(),
         reflection = ctx.createGain();
+      wall.type = 'lowpass';
+      wall.frequency.value = this.venue === 'club' ? 2900 : 1800;
       delay.delayTime.value = this.venue === 'club' ? 0.024 : 0.051;
-      reflection.gain.value = this.venue === 'club' ? 0.16 : 0.09;
-      pan.connect(delay).connect(reflection).connect(this.output);
+      reflection.gain.value = this.venue === 'club' ? 0.055 : 0.028;
+      pan.connect(wall).connect(delay).connect(reflection).connect(this.output);
       this.voices.add(source);
       source.onended = () => {
         this.voices.delete(source);
         source.disconnect();
         gain.disconnect();
         pan.disconnect();
+        wall.disconnect();
         delay.disconnect();
         reflection.disconnect();
       };
       source.start(t);
-      if (type === 'pot') {
-        const net = ctx.createBufferSource(),
-          env = ctx.createGain(),
-          filter = ctx.createBiquadFilter();
-        net.buffer = this.bedNoise(ctx);
-        filter.type = 'bandpass';
-        filter.frequency.value = 1150;
-        env.gain.setValueAtTime(0.06, t + 0.08);
-        env.gain.exponentialRampToValueAtTime(0.0001, t + 0.33);
-        net.connect(filter).connect(env).connect(pan);
-        this.voices.add(net);
-        net.onended = () => {
-          this.voices.delete(net);
-          net.disconnect();
-          filter.disconnect();
-          env.disconnect();
-        };
-        net.start(t + 0.08, 0, 0.25);
-      }
     }
   }
 
@@ -215,14 +184,13 @@ export class TableAudio {
     this.rolling = undefined;
     for (const voice of this.voices) voice.stop();
     this.voices.clear();
+    this.recent.clear();
   }
   dispose() {
     this.controller.abort();
     this.raw.clear();
     this.silence();
     this.buffers.clear();
-    this.recent.clear();
-    this.variations.clear();
     this.output?.disconnect();
     this.output = null;
     void this.context?.close().catch(() => {});

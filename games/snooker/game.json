@@ -42,7 +42,7 @@
         "title": "Cameras and guides",
         "titleZh": "机位与引导线",
         "keyboard": [
-          { "keys": ["2", "3", "C"], "action": "Overhead, full table, or smart camera behind your current aim.", "actionZh": "切换俯视、全桌或沿当前瞄准方向智能取景。" },
+          { "keys": ["2", "3", "C"], "action": "2 switches to overhead, 3 to the full 3D table and C to the smart 3D camera behind the cue.", "actionZh": "2 切到 2D 俯视，3 切到 3D 全桌，C 切到沿球杆取景的 3D 智能机位。" },
           { "keys": ["Alt", "Drag"], "action": "Orbit or pan. Right-drag also works. Scroll to zoom.", "actionZh": "拖动调整视角，也可按住右键拖动。滚轮缩放。" },
           { "keys": ["R", "G"], "action": "Reset camera or cycle guide length.", "actionZh": "R 重置视角，G 切换引导线长度。" }
         ],
@@ -68,14 +68,15 @@
       },
       {
         "id": "replay",
-        "title": "1997 maximum study",
-        "titleZh": "1997 年 147 实验复现",
+        "title": "Frame replay and the 1997 maximum",
+        "titleZh": "本局回放与 1997 年 147",
         "keyboard": [
           { "keys": ["Space", "←", "→"], "action": "Play or pause. Use the arrows to step between shots.", "actionZh": "空格播放或暂停，左右键切换上一杆、下一杆。" },
-          { "keys": ["G", "Esc"], "action": "Toggle the cue ball path or leave the replay.", "actionZh": "G 切换白球轨迹，Esc 返回原球局。" }
+          { "keys": ["G", "Esc"], "action": "Toggle the cue ball path or leave the replay.", "actionZh": "G 切换白球轨迹，Esc 退出回放。" }
         ],
         "notes": [
-          { "audience": "all", "text": "Open the menu before your shot to watch the 5:08 study. Drag the slider to select a shot. The simulation uses estimated inputs, so ball paths and pockets can differ from the recording. Your frame and scores are preserved.", "textZh": "在你出杆前打开菜单，选择 5 分 08 秒 147。拖动进度条可选杆。模拟采用推算的出杆参数，球路和落袋与实况有差异。退出后继续原球局，回放不计分。" }
+          { "audience": "all", "text": "After a shot, choose Replay to review your frame, including CPU shots. Drag the slider to choose a shot. Leaving replay preserves the table and scores. Starting a new frame or reloading clears this history.", "textZh": "出杆后点「回放」，可逐杆查看自己和电脑的击球。拖动进度条选杆，退出时保留原局球位和比分。开新局或刷新页面会清空本局记录。" },
+          { "audience": "all", "text": "Classic match follows Ronnie O’Sullivan’s 5:08 maximum against Mick Price in frame 14 of the 1997 World Championship first round. O’Sullivan led 8–5, went 9–5 ahead and won 10–6. Frame points flank the match score, with the best-of format in brackets. Shots use estimated inputs and may differ from the footage.", "textZh": "「经典对局」重现 1997 年世锦赛首轮第 14 局，罗尼·奥沙利文面对米克·普莱斯，5 分 08 秒打出 147。奥沙利文从 8–5 领先到 9–5，全场以 10–6 获胜。记分牌两侧为本局得分，中间为局分，括号内为赛制总局数。出杆参数由录像推算，球路和落袋与实况有差异。" }
         ]
       },
       {

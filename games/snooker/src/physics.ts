@@ -30,6 +30,18 @@ export const CLOTH = { slide: 2.04, roll: 0.125, nap: 0.008, spin: 12 };
 export const ROLL_DECELERATION = { standard: CLOTH.roll, fast: 0.083 } as const;
 export type ClothPace = keyof typeof ROLL_DECELERATION;
 const friction = 0.022;
+// Mathavan, Jackson & Parkin (2010), doi:10.1243/09544062JMES1964.
+// The rigid cushion estimate applies to the full rail up to 2.5 m/s
+// normal speed. Blend into the softer jaw using the actual shoulder.
+const cushionFriction = 0.14;
+function railFraction(b: Ball) {
+  return clamp((shoulderAt(b.x, b.y) - TABLE.jawRadius) / (TABLE.shoulderRadius - TABLE.jawRadius), 0, 1);
+}
+function railRestitution(b: Ball, speed: number) {
+  const jaw = clamp(0.886 - 0.039 * speed, 0.67, 0.88);
+  const rail = clamp(0.98 - 0.12 * (speed - 2.5), 0.67, 0.98);
+  return jaw + railFraction(b) * (rail - jaw);
+}
 const tangentImpulse = (slip: number, normalImpulse: number) =>
   clamp(slip / 7, -friction * normalImpulse, friction * normalImpulse);
 export function departureDirection(incoming: Vec, normal: Vec) {
@@ -246,7 +258,7 @@ export class World {
       for (const h of hits) {
         const { a, b, nx, ny, nz, speed } = h;
         const closing = (a.vx - (b?.vx ?? 0)) * nx + (a.vy - (b?.vy ?? 0)) * ny + (a.vz - (b?.vz ?? 0)) * nz;
-        const e = b ? restitution : clamp(0.886 - 0.039 * speed, 0.67, 0.88);
+        const e = b ? restitution : railRestitution(a, speed);
         const j = Math.max(-h.impulse, (closing + e * speed) / (b ? 2 : 1));
         h.impulse += j;
         a.vx -= j * nx;
@@ -261,7 +273,7 @@ export class World {
         const jt =
           (b
             ? tangentImpulse(slip + 7 * h.shear, h.impulse)
-            : clamp(h.shear + slip / 3.5, -0.14 * h.impulse, 0.14 * h.impulse)) - h.shear;
+            : clamp(h.shear + slip / 3.5, -cushionFriction * h.impulse, cushionFriction * h.impulse)) - h.shear;
         h.shear += jt;
         a.vx += jt * ny;
         a.vy -= jt * nx;
@@ -281,8 +293,11 @@ export class World {
       // slate takes the downward impulse. A ball coming off the rubber
       // retains its spin about the cushion normal.
       const roll = (a.rx + (b?.rx ?? 0)) * nx + (a.ry + (b?.ry ?? 0)) * ny;
-      const limit = impulse * (b ? 0.065 : 0.18);
-      const grip = clamp(roll * (b ? 0.18 : 0.56), -limit, limit);
+      // rx, ry are surface speeds. Convert friction impulse into angular
+      // speed using mR²/I = 5/2 and stop at zero vertical slip.
+      const rail = b ? 0 : railFraction(a);
+      const limit = impulse * (b ? 0.065 : 0.18 + rail * (2.5 * cushionFriction - 0.18));
+      const grip = clamp(roll * (b ? 0.18 : 0.56 + rail * 0.44), -limit, limit);
       a.rx -= grip * nx;
       a.ry -= grip * ny;
       if (b) {

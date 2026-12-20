@@ -147,6 +147,27 @@ it('distinguishes nap and pace, keeps angular orientation normalized and changes
   assert.ok(bank(1, 0).vy > bank(4, 0).vy / 4);
   assert.ok(bank(2, -18).vx * bank(2, 18).vx < 0);
 });
+it('retains speed on a full cushion and progressively softens towards both pocket jaws', () => {
+  function rebound(x: number, speed = 1) {
+    const b = ball(0, x, R + 0.001);
+    b.ry = b.vy = -speed;
+    const world = new World([b]);
+    world.tick();
+    assert.ok(b.active && b.vy > 0 && b.vy < speed);
+    return b;
+  }
+  const flat = rebound(1);
+  assert.ok(Math.abs(flat.vy - 0.98) < 0.002);
+  // Tangential impulse removes spin without reversing the direction of rotation.
+  assert.ok(Math.abs(flat.ry - (-1 + 2.5 * 0.14 * 1.98)) < 0.002);
+  assert.ok(rebound(1, 3.5).vy / 3.5 < flat.vy);
+  for (const offset of [(d: number) => d, (d: number) => W / 2 - d]) {
+    const jaw = rebound(offset(0.079));
+    const shoulder = rebound(offset(0.112));
+    assert.ok(jaw.vy < shoulder.vy && shoulder.vy < flat.vy);
+    assert.ok(jaw.ry < shoulder.ry && shoulder.ry < flat.ry);
+  }
+});
 it('supports soft stops, pulls unsupported balls in and lets glancing pocket entries rebound', () => {
   for (const power of [8, 9]) {
     const b = ball(0, W / 2, 0.186),

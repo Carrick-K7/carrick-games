@@ -287,7 +287,7 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
     assert.equal(venues.club.getObjectByName('room-ceiling')!.visible, false);
     assert.equal(venues.club.getObjectByName('room-door-wall')!.visible, false);
     assert.ok(venues.club.getObjectByName('room-rear-wall')!.visible);
-    assert.ok(venues.screens.every((o) => o.userData.scoreKey === '12/7/8/0/1'));
+    assert.ok(venues.screens.every((o) => o.userData.scoreKey === 'You/CPU/12/7/Frame 1//Break 8/0'));
     const lighting = buildMatchLighting(scene, false);
     for (const venue of ['masters', 'club'])
       for (const y of [0.7, 8]) {

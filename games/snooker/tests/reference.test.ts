@@ -3,7 +3,8 @@ import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { ReplaySession, type ReplayEvent } from '../src/classic-break';
 import { RECORDING } from '../src/classic-recording';
-import { DT } from '../src/geometry';
+import { DT, powerToSpeed } from '../src/geometry';
+import { CLOTH } from '../src/physics';
 import { TABLE } from '../src/table-spec';
 import observations from './break-observations.json';
 import { broadcast, cloth, equipment } from './reference-sources.json';
@@ -11,6 +12,9 @@ import { broadcast, cloth, equipment } from './reference-sources.json';
 // The film clock is independent of the simulation clock. Compare at the
 // nearest integration tick, without fitting a per-shot time or position offset.
 const limits = { restMm: 13, pathRmsMm: 26.25, strikeMs: 250, durationMs: 250 };
+// Replay quality uses the regulation ball diameter, independent of any
+// changes to the simulated table. Keep the per-shot evidence checks below.
+const ballDiameterMm = 52.5;
 function compare() {
   const replay = new ReplaySession(RECORDING);
   const events: ReplayEvent[] = [];
@@ -48,6 +52,12 @@ function compare() {
     assert.equal(pots.length, 1);
     const pot = pots[0];
     const measured = g.balls.find((b) => b.id === pot.a)!;
+    // In these two shots the object ball used to rattle out of the top
+    // corner, cross the entire table and return to the same pocket.
+    if (shot === 16 || shot === 23) {
+      const cushions = contacts.filter((e) => e.a === pot.a && e.type === 'cushion');
+      assert.ok(cushions.every((e) => e.point.y < TABLE.width / 2), `Opposite cushion before pot on shot ${shot}`);
+    }
     const pathRmsMm = Math.sqrt(errors.reduce((v, e) => v + e * e, 0) / errors.length);
     const restMm = rest ? Math.hypot(g.cue.x * 1000 - rest[0], g.cue.y * 1000 - rest[1]) : null;
     const deltaMs = RECORDING.strokes[i].at * DT * 1000 + origin - strikeMs;
@@ -69,6 +79,7 @@ function compare() {
       simRest: [g.cue.x * 1000, g.cue.y * 1000],
       start,
       observation: path.map(([t, x, y]) => [originMs + t - strikeMs, x, y]),
+      sampleErrorsMm: errors,
       simulated: replay.path.map((p) => [Math.round(p.x * 1000), Math.round(p.y * 1000)]),
       potMs: pot.time * 1000,
       contacts: contacts.map((e) => [e.time, e.a, e.b ?? e.surface ?? e.type]),
@@ -107,7 +118,33 @@ function compare() {
     pathRmsMm: Math.sqrt(shots.reduce((n, s) => n + s.samples * s.pathRmsMm ** 2, 0) / samples),
     withinPath: shots.filter((s) => s.pathRmsMm <= limits.pathRmsMm).length,
   };
-  return { summary, limits, shots, problems, broadcast, equipment };
+  // Check the first sighting against the preceding observed stop. This is
+  // diagnostic only. Keep every sample in the original RMS comparison.
+  const timingConflicts = shots.flatMap((s, i) => {
+    const previous = shots[i - 1]?.rest;
+    if (!previous) return [];
+    const [offset, x, y] = s.observation[0];
+    const sampleMs = s.strikeMs + offset;
+    const ticks = Math.max(0, tick(sampleMs - origin) - RECORDING.strokes[i].at);
+    const seconds = ticks * DT;
+    // Before first contact even a centre strike at maximum power cannot
+    // exceed this distance. Allow slide acceleration for the entire interval.
+    if (s.contacts.some(([time]) => Number(time) <= (RECORDING.strokes[i].at + ticks) * DT)) return [];
+    const travelBoundMm = (powerToSpeed(100) + CLOTH.slide * seconds) * seconds * 1000;
+    const displacementMm = Math.hypot(x - previous[0], y - previous[1]);
+    const minRmsMm = Math.max(0, displacementMm - limits.restMm - travelBoundMm) / Math.sqrt(s.samples);
+    return minRmsMm > limits.pathRmsMm
+      ? [{ shot: s.shot, sampleMs, ticks, displacementMm, travelBoundMm, minRmsMm }]
+      : [];
+  });
+  const playback = {
+    pathRmsLimitMm: ballDiameterMm,
+    maxRestLimitMm: 2 * ballDiameterMm,
+    complete: replay.complete,
+    durationErrorMs: Math.abs(summary.seconds - broadcast.recordSeconds) * 1000,
+    maxStrikeErrorMs: Math.max(...shots.map((s) => Math.abs(s.deltaMs))),
+  };
+  return { summary, playback, limits, shots, problems, timingConflicts, broadcast, equipment };
 }
 
 it('derives reviewed strike times from the player clock without consulting the simulation', () => {
@@ -147,11 +184,17 @@ it('compares 36 live shots to independent broadcast observations and identifies 
   assert.ok(result.summary.withinRest >= 28);
   // Development regressions only. Strict acceptance checks each individual
   // shot against the unchanged limits, including missing measurements.
-  assert.ok(result.summary.withinPath >= 11);
-  assert.ok(result.summary.pathRmsMm < 110);
-  assert.ok(result.summary.meanRestMm < 28);
-  assert.ok(result.summary.maxRestMm < 300);
+  assert.ok(result.summary.withinPath >= 19);
+  assert.ok(result.summary.pathRmsMm < 92);
+  assert.ok(result.summary.meanRestMm < 27);
+  assert.ok(result.summary.maxRestMm < 285);
   if (process.env.SNOOKER_REPORT) writeFileSync(process.env.SNOOKER_REPORT, JSON.stringify(result, null, 2) + '\n');
+  const { playback, summary } = result;
+  assert.ok(playback.complete);
+  assert.ok(playback.durationErrorMs <= limits.durationMs);
+  assert.ok(playback.maxStrikeErrorMs <= limits.strikeMs);
+  assert.ok(summary.pathRmsMm <= playback.pathRmsLimitMm, `Overall cue path RMS was ${summary.pathRmsMm} mm`);
+  assert.ok(summary.maxRestMm <= playback.maxRestLimitMm, `Worst visible stop was off by ${summary.maxRestMm} mm`);
   if (process.env.SNOOKER_ACCEPTANCE === '1') {
     console.log(result.summary);
     assert.deepEqual(result.problems, [], 'Unresolved physical or film discrepancies');

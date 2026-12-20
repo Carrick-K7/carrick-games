@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { it } from 'vitest';
+import { SnookerGame, DT, type PhysicsEvent } from '../src/engine';
+import { FrameHistory } from '../src/frame-replay';
+
+function settle(game: SnookerGame) {
+  for (let step = 0; game.status === 'moving' && step < 50 / DT; step++) game.tick(DT);
+  assert.notEqual(game.status, 'moving');
+}
+
+it('replays the actual human foul and CPU reply without changing the live game or emitting seek sounds', () => {
+  const live = new SnookerGame();
+  const log = new FrameHistory();
+  assert.equal(log.replay(), undefined);
+  const spin = { x: 0.05, y: -0.18 };
+  assert.ok(!log.shoot(live, NaN, 25, spin));
+  assert.equal(log.count, 0);
+  assert.ok(log.shoot(live, -0.02, 2, spin, 6));
+  spin.x = 0;
+  settle(live);
+  assert.equal(live.status, 'decision');
+  assert.ok(live.scores[1] >= 4);
+  live.resolveFoul('accept');
+  assert.equal(live.status, 'thinking');
+  const atCPU = live.snapshot();
+  const events: PhysicsEvent[] = [];
+  live.world.onEvent = (e) => events.push(e);
+  assert.ok(log.shoot(live, 0.04, 55, spin));
+  settle(live);
+  const after = live.snapshot();
+  const replay = log.replay()!;
+  assert.equal(replay.shot.lift, 6);
+  assert.equal(replay.shot.spin.x, 0.05);
+  let strikes = 0;
+  replay.onStrike = () => strikes++;
+  const recorded: PhysicsEvent[] = [];
+  replay.onEvent = ({ shot, ...event }) => {
+    if (shot === 2) recorded.push(event);
+  };
+  replay.advance(0.1);
+  replay.toggle();
+  const t = replay.seconds;
+  replay.advance(5);
+  assert.equal(replay.seconds, t);
+  replay.seek(2);
+  assert.equal(strikes, 0);
+  assert.equal(recorded.length, 0);
+  assert.deepEqual(replay.game.snapshot(), atCPU);
+  assert.equal(replay.game.status, 'thinking');
+  replay.toggle();
+  replay.advance(60);
+  assert.ok(replay.complete && replay.paused);
+  assert.equal(strikes, 1);
+  assert.ok(events.length > 0);
+  assert.deepEqual(recorded, events);
+  assert.deepEqual(replay.game.snapshot(), after);
+  replay.toggle();
+  assert.equal(replay.number, 1);
+  replay.advance(120);
+  assert.equal(strikes, 3);
+  assert.deepEqual(replay.game.snapshot(), after);
+  assert.deepEqual(live.snapshot(), after);
+  assert.notEqual(replay.game.world, live.world);
+});
+
+it('keeps each practice placement, cloth pace and cue input, and removes undone strokes', () => {
+  const live = new SnookerGame('practice');
+  const log = new FrameHistory();
+  const spin = { x: 0, y: 0 };
+  assert.ok(log.shoot(live, 0.12, 3, spin));
+  settle(live);
+  live.cue.y -= 0.11;
+  live.world.pace = 'fast';
+  const placed = live.snapshot();
+  assert.ok(log.shoot(live, 0.06, 26, spin));
+  settle(live);
+  const replay = log.replay()!;
+  assert.equal(replay.game.world.pace, 'standard');
+  replay.seek(2);
+  assert.deepEqual(replay.game.snapshot(), placed);
+  assert.equal(replay.game.world.pace, 'fast');
+  replay.toggle();
+  replay.advance(60);
+  assert.deepEqual(replay.game.snapshot(), live.snapshot());
+  assert.ok(live.undo());
+  log.undo();
+  assert.equal(log.replay()!.count, 1);
+  assert.ok(log.shoot(live, 0.05, 3, spin));
+  const retry = log.replay()!;
+  retry.seek(2);
+  assert.equal(retry.shot.at, replay.shot.at);
+  assert.notEqual(retry.shot.power, replay.shot.power);
+  log.clear();
+  assert.equal(log.count, 0);
+  assert.equal(replay.count, 2);
+});
