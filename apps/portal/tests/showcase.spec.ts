@@ -76,10 +76,7 @@ test('the cover rail, keyboard and arrows preview the same game without launchin
 });
 
 test('list mode keeps detail links, full copy and preferences without fetching a backdrop', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('cg-theme', 'light'));
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.locator('#theme').click();
   await page.locator('#list').click();
   await page.locator('#language').click();
   const requested: string[] = [];
@@ -90,8 +87,6 @@ test('list mode keeps detail links, full copy and preferences without fetching a
   await expect(page.locator('#showcase')).toBeHidden();
   await expect(page.locator('#list')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#gallery')).toHaveAccessibleName('Cover view');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
-  expect(await page.evaluate(() => localStorage.getItem('cg-theme'))).toBe('light');
   let bottom = 0;
   for (const [id, name, copy] of library) {
     const link = page.locator('#shelf a[href="/?game=' + id + '"]');
