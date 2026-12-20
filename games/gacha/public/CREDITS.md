@@ -59,5 +59,6 @@ The large face has engraved strokes. The small face uses solid outlines.
 
 The medal, product and reserve atlases in `src/medals.webp`, `src/showroom.webp`
 and `src/reserves.webp` were generated for Carrick Fortune with OpenAI image
-generation. They are decorative illustrations. Product names and prices come
+generation. The smaller preview WebPs use the same artwork.
+They are decorative illustrations. Product names and prices come
 from the separate in-game catalogue.

@@ -53,7 +53,13 @@
 }
 .ft-vault-art { position:absolute; top:4%; bottom:4%; right:4%; width:40%; max-width:420px; z-index:-1; }
 .ft-vault-art { display:grid; align-content:center; mix-blend-mode:screen; }
-.ft-vault-art i { aspect-ratio:2; width:100%; background:url('./reserves.webp') top/100% auto no-repeat; }
+/* Opaque, same-ratio sheets. The tiny lower layer ships with CSS so an
+   empty cache or a failed request never leaves empty medal slots. */
+.ft-vault-art i,.ft-object i,.ft-emblem { background-repeat:no-repeat; }
+.ft-vault-art i,.ft-object .ft-reserve {
+  background-image:url('./reserves.webp'),url('./reserves-preview.webp?inline');
+}
+.ft-vault-art i { aspect-ratio:2; width:100%; background-position:top; background-size:100% auto; }
 .ft-tabs { display:flex; gap:clamp(12px,4vw,42px); margin-top:14px; border-bottom:1px solid var(--ft-line); }
 .ft-tabs button {
   min-height:46px; flex:none; padding:0 4px; background:transparent;
@@ -73,13 +79,16 @@
   background:radial-gradient(ellipse at 50% 82%,#dfb45e12,transparent 66%);
 }
 .ft-object i { display:block; width:100%; aspect-ratio:1.5; mix-blend-mode:screen; }
-.ft-tile { background:url('./showroom.webp') 0 0 / 400% auto no-repeat; }
+.ft-tile {
+  background-image:url('./showroom.webp'),url('./showroom-preview.webp?inline');
+  background-size:400% auto;
+}
 .ft-products [data-product=luxury] .ft-tile,.ft-unlocks [data-object=luxury] .ft-tile { clip-path:inset(4% 0 0); }
-.ft-object .ft-reserve { width:66.6667%; aspect-ratio:1; background:url('./reserves.webp') left bottom / 200% auto no-repeat; }
+.ft-object .ft-reserve { width:66.6667%; aspect-ratio:1; background-position:left bottom; background-size:200% auto; }
 .ft-object .ft-oil { background-position:right bottom; }
 .ft-products article,.ft-unlocks article,.ft-eq-grid article { isolation:isolate; }
 .ft-products article,.ft-unlocks article { background:linear-gradient(160deg,#1a2927,#0a1011 66%); }
-.ft-unlocks [data-reached=false] .ft-object { filter:saturate(.48); opacity:.7; }
+.ft-unlocks [data-reached=false] .ft-object i { filter:saturate(.55) brightness(.76); }
 .ft-eq-grid article > div:last-child { flex:1; min-width:0; }
 .ft-eq-grid strong,.ft-modes b,.ft-comparisons b { display:block; color:var(--ft-gold); font-size:clamp(18px,2vw,22px); margin:4px 0; }
 .ft-comparisons { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:14px; font-size:14px; }
@@ -235,7 +244,9 @@
 }
 .ft-emblem {
   width:min(82%,118px); aspect-ratio:1; margin-bottom:9px;
-  background:url('./medals.webp') calc(var(--col) * 100% / 3) 0 / 400% auto no-repeat;
+  background-image:url('./medals.webp'),url('./medals-preview.webp?inline');
+  background-position:calc(var(--col) * 100% / 3) 0;
+  background-size:400% auto;
   mix-blend-mode:screen; filter:saturate(.25) brightness(.57);
   clip-path:inset(0 0 9% 0);
 }
