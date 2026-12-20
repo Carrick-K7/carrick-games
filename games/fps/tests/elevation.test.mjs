@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.0'
-import {spans,overhang} from '../dist/elevation.js?v=2.14.0'
-import {deckAt} from '../dist/layout.js?v=2.14.0'
-import {zones,trace,mobility} from '../dist/world.js?v=2.14.0'
+import {Round,walkSpeed,sprintSpeed} from '../dist/sim.js?v=2.14.1'
+import {spans,overhang} from '../dist/elevation.js?v=2.14.1'
+import {deckAt} from '../dist/layout.js?v=2.14.1'
+import {zones,trace,mobility} from '../dist/world.js?v=2.14.1'
 const r=new Round({seed:234}),p=r.p,nav=r.nav,dt=1/60,ai=r.units[1]
 r.units=[p]
 function place(a,t,x,z,y,yaw){
@@ -18,7 +18,7 @@ for(const a of spans){
   const [u,v]=a.point(0,s*(len+.6))
   place(p,0,u,v,0,(s<0?Math.PI:0)-(cross?Math.PI/2:0))
   let highest=0,prev=0
-  for(let i=0;i<(len+1.2)*2*60/(8.6*mobility(r.gun))+21;i++){
+  for(let i=0;i<(len+1.2)*2*60/(sprintSpeed*mobility(r.gun))+21;i++){
    r.player(dt,{KeyW:true,ShiftLeft:true})
    highest=Math.max(highest,p.y)
    assert.ok(Math.abs(p.y-prev)<.1,name+' sudden step '+p.y+' '+prev)
@@ -51,7 +51,7 @@ for(const a of spans){
  assert.equal(deckAt(x,z,h),h)
  const [x0,z0]=a.point(-a.w/2-.61,0)
  place(p,0,x0,z0,0,cross?0:Math.PI/2)
- for(let i=0;i<Math.ceil((a.w+1.8)*60/(5.45*mobility(r.gun)))+10;i++){r.player(dt,{KeyW:true});assert.equal(p.y,0,name+' below')}
+ for(let i=0;i<Math.ceil((a.w+1.8)*60/(walkSpeed*mobility(r.gun)))+10;i++){r.player(dt,{KeyW:true});assert.equal(p.y,0,name+' below')}
  assert.ok((cross?z-p.z:p.x-x)>a.w/2,name+' crossing')
  assert.equal(trace(r.boxes,x0,1.6,z0,cross?0:1,0,cross?-1:0,a.w+1.11),a.w+1.11)
  assert.ok(trace(r.boxes,x,1,z,0,1,0,12)<h)

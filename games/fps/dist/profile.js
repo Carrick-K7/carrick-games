@@ -1,6 +1,6 @@
-import {readMods} from './attachments.js?v=2.14.0'
-import {loadout,blades,primaries,longarms,marksmen,sidearms,secondaries} from './loadout.js?v=2.14.0'
-import {formats} from './matches.js?v=2.14.0'
+import {readMods} from './attachments.js?v=2.14.1'
+import {loadout,blades,primaries,longarms,marksmen,sidearms,secondaries} from './loadout.js?v=2.14.1'
+import {formats} from './matches.js?v=2.14.1'
 
 // Browser storage is scoped to the original host. Only portable game state goes in this file.
 const ranges={volume:[0,100],music:[0,100],feedback:[0,100],brightness:[0,100],sens:[5,100],quality:[0,2],shake:[0,1],fps:[0,1],fov:[54,88],format:[0,formats.length-1],team:[0,1],level:[0,2]}

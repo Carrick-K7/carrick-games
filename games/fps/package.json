@@ -1,7 +1,7 @@
 {
   "name": "@carrick/game-fps",
   "private": true,
-  "version": "2.14.0",
+  "version": "2.14.1",
   "type": "module",
   "scripts": {
     "test": "node tools/verify.mjs"

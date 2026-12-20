@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { W, H, R, DT, World, POCKETS, guide, raycast, clamp, distance, type SnookerGame, type Vec } from './engine';
 
+export const SMART_FOV = 35;
+
 export type SmartPose = {
   x: number;
   z: number;
@@ -40,7 +42,7 @@ export function shotPoints(game: SnookerGame, angle: number): Vec[] {
   return points;
 }
 function fit(p: SmartPose, points: Vec[], aspect: number, venue: string) {
-  const camera = new T.PerspectiveCamera(35, aspect, 0.015, 50);
+  const camera = new T.PerspectiveCamera(SMART_FOV, aspect, 0.015, 50);
   for (let i = 0; i < 230; i++) {
     const position = cameraPosition(p),
       outside =
@@ -212,7 +214,7 @@ export function framePocket(game: SnookerGame, view: PocketView, aspect: number,
 }
 // Check the whole ball, including the near plane, rather than only its centre.
 export function inFrame(pose: SmartPose, point: Vec, aspect: number, margin = 0.84) {
-  const camera = new T.PerspectiveCamera(35, aspect, 0.015, 50);
+  const camera = new T.PerspectiveCamera(SMART_FOV, aspect, 0.015, 50);
   camera.position.copy(cameraPosition(pose));
   camera.lookAt(pose.lookX, R, pose.lookZ);
   camera.updateMatrixWorld();
