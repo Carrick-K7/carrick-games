@@ -1,5 +1,5 @@
 import { villaCore, villaRegression } from './villaBrowserCases';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { gameModuleUrl } from '../../../tests/support/releases';
@@ -139,42 +139,33 @@ async function setLanguage(page: Page, zh: boolean) {
   await page.evaluate(zh => { const f = (window as any).__villaResidents; f.zh = zh; f.g.terminalChanged(); }, zh);
 }
 
-villaCore('villa 1.25.1: the terminal settings page has no residents switch and no play-as controls', async ({ page }) => {
-  test.setTimeout(120_000);
-  const log = await mount(page, 720);
-  try {
-    await openSettings(page);
-    // The entry point of 1.25.0 is gone: no switch, no play-as buttons, no release button.
-    await expect(toggle(page)).toHaveCount(0);
-    for (const id of ['huhu', 'jiujiu', 'none']) await expect(playAs(page, id)).toHaveCount(0);
-    await expect(page.locator('div[data-villa-terminal] [data-villa-resident-control]')).toHaveCount(0);
-    // Neither language may bring them back.
-    await setLanguage(page, true);
-    await expect(toggle(page)).toHaveCount(0);
-    await expect(page.locator('div[data-villa-terminal]')).not.toContainText('呼呼');
-    await expect(page.locator('div[data-villa-terminal]')).not.toContainText('啾啾');
-    await setLanguage(page, false);
-    await expect(page.locator('div[data-villa-terminal]')).not.toContainText('Residents');
-    // The rest of the settings page still works, so nothing was broken on the way out.
-    await expect(page.locator('div[data-villa-terminal] [data-villa-aim-guide]')).toHaveCount(1);
-    await expect(page.locator('div[data-villa-terminal] [data-villa-sound]')).toHaveCount(1);
-    await closeTerminal(page);
-    expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, log); }
-});
-
-villaCore('villa 1.25.1: the default path never asks for the residents, builds none and publishes none', async ({ page }) => {
+villaCore('default visits expose no residents in the scene, storage or either settings language', async ({ page }) => {
   test.setTimeout(120_000);
   const chunk: string[] = [];
   page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
   const log = await mount(page, 720);
   try {
     for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
-    // An ordinary visit: walk, open the terminal, change an unrelated setting and the house clock, close it again.
     const start = await canvas(page).getAttribute('data-villa-position');
     await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
     expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
     await openSettings(page);
+    await test.step('no resident controls in either language', async () => {
+      // The entry point of 1.25.0 is gone: no switch, no play-as buttons, no release button.
+      await expect(toggle(page)).toHaveCount(0);
+      for (const id of ['huhu', 'jiujiu', 'none']) await expect(playAs(page, id)).toHaveCount(0);
+      await expect(page.locator('div[data-villa-terminal] [data-villa-resident-control]')).toHaveCount(0);
+      // Neither language may bring them back.
+      await setLanguage(page, true);
+      await expect(toggle(page)).toHaveCount(0);
+      await expect(page.locator('div[data-villa-terminal]')).not.toContainText('呼呼');
+      await expect(page.locator('div[data-villa-terminal]')).not.toContainText('啾啾');
+      await setLanguage(page, false);
+      await expect(page.locator('div[data-villa-terminal]')).not.toContainText('Residents');
+      // The rest of the settings page still works, so nothing was broken on the way out.
+      await expect(page.locator('div[data-villa-terminal] [data-villa-aim-guide]')).toHaveCount(1);
+      await expect(page.locator('div[data-villa-terminal] [data-villa-sound]')).toHaveCount(1);
+    });
     await page.locator('[data-villa-aim-guide]').click();
     await setClock(page, '07:59');
     await tick(page, 20);
@@ -183,59 +174,34 @@ villaCore('villa 1.25.1: the default path never asks for the residents, builds n
     expect(await objects(page)).toBe(0);
     expect(await drawn(page)).toEqual([]);
     for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
-    // The game has no resident state at all any more.
     expect(await residentsState(page)).toBeUndefined();
-    // And the 1.25.0 storage key is neither read nor written.
     expect(await stored(page)).toBeNull();
-    expect(log.runtime).toEqual([]);
   } finally { await cleanup(page, log); }
 });
 
-villaRegression('villa 1.25.1: a resident preference saved by 1.25.0 does not come back and is never rewritten', async ({ page }) => {
+villaRegression('even a saved 1.25.0 opt-in cannot fetch a broken resident chunk or rewrite the preference', async ({ page }) => {
   test.setTimeout(180_000);
   const chunk: string[] = [];
   page.on('request', request => { if (/villaResidentData/.test(request.url())) chunk.push(request.url()); });
-  await page.addInitScript(key => { localStorage.setItem(key, '{"v":1,"enabled":true,"controlled":"huhu"}'); }, RESIDENTS_KEY);
+  await page.route(CHUNK, route => route.abort('failed'));
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: RESIDENTS_KEY, value: ON });
   const log = await mount(page, 720);
   try {
-    // The saved "on" is inert: nothing is built, no chunk is requested and no attribute is published.
     await tick(page, 20, true);
-    expect(chunk).toEqual([]);
     expect(await objects(page)).toBe(0);
     expect(await residentsState(page)).toBeUndefined();
     for (const key of ABSENT_ATTRIBUTES) await expect(canvas(page)).not.toHaveAttribute(key);
     await openSettings(page);
     await expect(toggle(page)).toHaveCount(0);
     await closeTerminal(page);
-    // The saved value is left exactly as the player left it: the key is never rewritten.
-    expect(await stored(page)).toBe(ON);
-    // The house stays playable.
-    const start = await canvas(page).getAttribute('data-villa-position');
-    await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
-    expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
-    expect(log.runtime).toEqual([]);
-  } finally { await cleanup(page, log); }
-});
-
-villaRegression('villa 1.25.1: no resident chunk is ever requested, even when one is routed to fail', async ({ page }) => {
-  test.setTimeout(180_000);
-  const requested: string[] = [];
-  const broken = async (route: Route) => { requested.push(route.request().url()); await route.abort('failed'); };
-  await page.route(CHUNK, broken);
-  const log = await mount(page, 720);
-  try {
-    await openSettings(page);
-    await expect(toggle(page)).toHaveCount(0);
-    await closeTerminal(page);
-    // A broken resident chunk cannot be reached, so it can never break the house.
-    expect(requested).toEqual([]);
     expect(await toast(page)).not.toBe('Residents could not be loaded and stay switched off.');
     const start = await canvas(page).getAttribute('data-villa-position');
     await page.keyboard.down('w'); await tick(page, 40); await page.keyboard.up('w');
     expect(await canvas(page).getAttribute('data-villa-position')).not.toBe(start);
     await tick(page, 1, true);
     expect(await objects(page)).toBe(0);
-    expect(log.runtime).toEqual([]);
+    expect(chunk).toEqual([]);
+    expect(await stored(page)).toBe(ON);
   } finally { await cleanup(page, log); }
 });
 

@@ -19,7 +19,7 @@ async function fixture(page: Page) {
   }, url);
 }
 
-villaRegression('one-key parking drives a car from the estate back into its own bay', async ({ page }) => {
+villaRegression('one-key parking returns the sedan from the estate and scenic oval and refuses its own bay', async ({ page }) => {
   test.setTimeout(300_000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   const canvas = page.locator('canvas[data-villa-park]');
@@ -35,29 +35,35 @@ villaRegression('one-key parking drives a car from the estate back into its own 
     expect(JSON.parse((await canvas.getAttribute('data-villa-park'))!)).toEqual(initial);
   }, { timeout: 120_000 });
 
-  const before = await page.evaluate(() => {
-    const { game, canvas } = (window as any).__villaPark;
-    Object.assign(game.state.driving, { x: 34, z: 20, yaw: 0, speed: 0, steering: 0 });
-    game.publishState();
-    return JSON.parse(canvas.dataset.villaPark);
-  });
-  expect(before.filter((v: any) => v.canPark && !v.parked).map((v: any) => v.id)).toEqual(['car']);
-  await page.keyboard.press('v');
-  const result = await page.evaluate(() => {
-    const { game, canvas } = (window as any).__villaPark as { game: any; canvas: HTMLCanvasElement };
-    const engaged = game.state.park.car.active;
-    let steps = 0;
-    for (; steps < 60 * 300 && game.state.park.car.active; steps++) game.update(1 / 60);
-    const parked = { x: game.state.driving.x, z: game.state.driving.z, yaw: game.state.driving.yaw };
-    game.publishState();
-    return { engaged, steps, parked, after: JSON.parse(canvas.dataset.villaPark ?? '[]'), collisions: game.state.driving.collisions, failed: game.state.park.car.failed };
-  });
-  // Refusal must not prevent a subsequently eligible sedan from returning without a collision.
-  expect(result.engaged, JSON.stringify(result)).toBe(true);
-  expect(Math.hypot(result.parked.x - 32.4, result.parked.z - (-2.6)), JSON.stringify(result)).toBeLessThan(.1);
-  expect(result.collisions, JSON.stringify(result)).toBe(0);
-  expect(result.failed).toBe('');
-  expect(result.after.find((v: any) => v.id === 'car')).toMatchObject({ parked: true, active: false });
+  for (const { name, pose } of [
+    // This route crosses the front link that used to run through the vegetable patch.
+    { name: 'scenic oval', pose: { x: 24, z: 34, yaw: -.4 } },
+    // Finish with the original estate approach: the fixed driver-door witness
+    // below stands on the east side, whereas the oval can park nose-in.
+    { name: 'estate', pose: { x: 34, z: 20, yaw: 0 } },
+  ]) {
+    await test.step('park from the ' + name, async () => {
+      const before = await page.evaluate(pose => {
+        const { game, canvas } = (window as any).__villaPark;
+        Object.assign(game.state.driving, pose, { speed: 0, steering: 0 });
+        game.publishState();
+        return JSON.parse(canvas.dataset.villaPark);
+      }, pose);
+      expect(before.filter((v: any) => v.canPark && !v.parked).map((v: any) => v.id)).toEqual(['car']);
+      await page.keyboard.press('v');
+      const result = await page.evaluate(() => {
+        const { game, canvas } = (window as any).__villaPark;
+        const engaged = game.state.park.car.active;
+        for (let i = 0; i < 60 * 300 && game.state.park.car.active; i++) game.update(1 / 60);
+        const { x, z, collisions } = game.state.driving;
+        return { engaged, x, z, collisions, failed: game.state.park.car.failed, after: JSON.parse(canvas.dataset.villaPark) };
+      });
+      expect(result).toMatchObject({ engaged: true, collisions: 0, failed: '' });
+      expect(Math.hypot(result.x - 32.4, result.z + 2.6)).toBeLessThan(.1);
+      expect(result.after.find((v: any) => v.id === 'car')).toMatchObject({ parked: true, active: false });
+    });
+  }
+  const after = JSON.parse((await canvas.getAttribute('data-villa-park'))!);
 
   // The on-foot selector omits all parked cars. From inside this very sedan, V
   // targets it explicitly: require the actual own-bay refusal, not an unhandled key.
@@ -72,28 +78,6 @@ villaRegression('one-key parking drives a car from the estate back into its own 
   await expect(canvas).toHaveAttribute('data-villa-seat', 'car');
   await page.keyboard.press('v');
   await expect(canvas).toHaveAttribute('data-villa-use-feedback', 'That car is already in its own bay.');
-  expect(JSON.parse((await canvas.getAttribute('data-villa-park'))!)).toEqual(result.after);
+  expect(JSON.parse((await canvas.getAttribute('data-villa-park'))!)).toEqual(after);
   expect(errors).toEqual([]);
-});
-
-villaRegression('one-key parking drives home from the scenic oval now the front link is clear', async ({ page }) => {
-  test.setTimeout(300_000);
-  await fixture(page);
-  const result = await page.evaluate(() => {
-    const { game, canvas } = (window as any).__villaPark as { game: any; canvas: HTMLCanvasElement };
-    // This approach crosses the front link, whose west arm used to run through
-    // the vegetable patch and made the car refuse the whole estate.
-    Object.assign(game.state.driving, { x: 24, z: 34, yaw: -.4, speed: 0, steering: 0 });
-    game.handleInput(new KeyboardEvent('keydown', { key: 'v' }));
-    let steps = 0;
-    for (; steps < 60 * 300 && game.state.park.car.active; steps++) game.update(1 / 60);
-    return { engaged: steps > 0, steps, parked: { x: game.state.driving.x, z: game.state.driving.z },
-      collisions: game.state.driving.collisions, failed: game.state.park.car.failed,
-      telemetry: JSON.parse(canvas.dataset.villaPark ?? '[]') };
-  });
-  expect(result.engaged, JSON.stringify(result)).toBe(true);
-  expect(result.failed).toBe('');
-  expect(Math.hypot(result.parked.x - 32.4, result.parked.z + 2.6), JSON.stringify(result)).toBeLessThan(.1);
-  expect(result.collisions).toBe(0);
-  expect(result.telemetry.find((v: any) => v.id === 'car')).toMatchObject({ parked: true, active: false });
 });

@@ -97,7 +97,9 @@ export function registerVillaInteractionTests() {
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeVisible();
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);
   });
+}
 
+export function registerExtendedInteractions() {
   villaRegression('painted button activates every fixture family once, including Safari tap and native keyboard activation', async ({ page }) => {
     test.setTimeout(120_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await mount(page);
     try {
