@@ -11,14 +11,16 @@ function route() {
 addEventListener('hashchange', route);
 if (!route()) renderPage();
 
-function read(key: string) {
+type Preference = 'lang' | 'view';
+
+function read(key: Preference) {
   try {
-    return localStorage.getItem('cg:portal:' + key) ?? (key === 'view' ? null : localStorage.getItem('cg-' + key));
+    return localStorage.getItem('cg:portal:' + key) ?? (key === 'lang' ? localStorage.getItem('cg-lang') : null);
   } catch {
     return null;
   }
 }
-function save(key: string, value: string) {
+function save(key: Preference, value: string) {
   try {
     localStorage.setItem('cg:portal:' + key, value);
   } catch {
@@ -44,10 +46,7 @@ async function statusText(id: string) {
 function renderPage() {
   const root = document.documentElement;
   const language = document.querySelector<HTMLButtonElement>('#language')!;
-  const theme = document.querySelector<HTMLButtonElement>('#theme')!;
   let lang: 'zh' | 'en' = read('lang') === 'en' ? 'en' : 'zh';
-  const stored = read('theme');
-  root.dataset.theme = stored === 'light' || stored === 'system' ? stored : 'dark';
   const id = new URLSearchParams(location.search).get('game');
   const index = library.findIndex(([slug]) => slug === id);
   root.dataset.view = index >= 0 ? 'detail' : read('view') === 'list' ? 'list' : 'gallery';
@@ -57,22 +56,11 @@ function renderPage() {
     const zh = lang === 'zh';
     root.lang = zh ? 'zh-CN' : 'en';
     language.querySelector('span')!.textContent = zh ? 'English' : '中文';
-    const modes = zh ? ['跟随系统', '浅色', '深色'] : ['System', 'Light', 'Dark'];
-    const current = modes[['system', 'light', 'dark'].indexOf(root.dataset.theme!)];
-    theme.querySelector('use')!.setAttribute('href', '#' + root.dataset.theme);
-    theme.title = (zh ? '切换主题 · ' : 'Theme · ') + current;
-    theme.setAttribute('aria-label', theme.title);
     render(lang);
   }
   language.onclick = () => {
     lang = lang === 'zh' ? 'en' : 'zh';
     save('lang', lang);
-    paint();
-  };
-  theme.onclick = () => {
-    const next = root.dataset.theme === 'system' ? 'dark' : root.dataset.theme === 'dark' ? 'light' : 'system';
-    root.dataset.theme = next;
-    save('theme', next);
     paint();
   };
   paint();

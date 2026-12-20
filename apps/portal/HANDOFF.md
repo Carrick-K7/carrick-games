@@ -1,11 +1,12 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.1。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.2。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
 - 首访展示 FPS，桌面悬停、键盘聚焦卡片、左右键、前后按钮或横滑大图可以预览其他游戏。没有定时轮播。封面和列表卡片使用普通链接到详情页。主视觉的“进入游戏”保留直达。列表视图用一行介绍一款，窄屏改为上下排列。
-- [资料与路由](src/library.ts)保存双语文案、顺序和旧链接别名。[入口](src/main.ts)管理卡片、可选版本请求和 `cg:portal:lang`、`cg:portal:theme`、`cg:portal:view` 三个偏好。保留对旧语言和主题键的只读回退。游戏状态缺失、响应迟到或身份不符时，链接仍可用。
+- 门户固定亮色，页首只保留语言切换。门户忽略历史主题偏好，保留原有存储值，游戏内主题由各游戏管理。
+- [资料与路由](src/library.ts)保存双语文案、顺序和旧链接别名。[入口](src/main.ts)管理卡片、可选版本请求和 `cg:portal:lang`、`cg:portal:view` 两个偏好。保留对旧语言键的只读回退。游戏状态缺失、响应迟到或身份不符时，链接仍可用。
 - [主视觉](src/showcase.ts)与[取景样式](src/showcase.css)按需展示当前作品。前后按钮分居大图两侧，窄屏按图片高度居中。更换文字后复核两种语言下的换行和按钮位置。列表视图首次载入无需主视觉。保留焦点、减少动态效果和普通整页返回。
 - `/?ref=old#/texashold` 进入 `/poker/?ref=old`。其他历史 ID 交给[旧站](https://games.carrick7.com/legacy/)，实际可用性取决于旧目录。
 

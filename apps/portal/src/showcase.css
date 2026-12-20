@@ -1,7 +1,7 @@
 #showcase {
   --focus: #fff;
-  --fade: light-dark(#0a0e14a8, #0a0e14);
-  --shadow: light-dark(#0a0e1422, #0a0e1485);
+  --fade: #0a0e14a8;
+  --shadow: #0a0e1422;
   --shade: #0b151f;
   --art-width: 100%;
   --art-x: 50%;
