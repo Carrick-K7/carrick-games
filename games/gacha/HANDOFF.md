@@ -1,6 +1,6 @@
 # Carrick Fortune 交接
 
-本工作树的开发版本为 1.3.0。发布情况以[线上入口](https://games.carrick7.com/fortune/)、[当前版本](https://games.carrick7.com/fortune/current.json)和[目标收据](https://games.carrick7.com/release-state/fortune.json)为准。命令使用 `fortune`，目录、模块和历史分数继续用 `gacha`。
+本工作树的开发版本为 1.3.2。发布情况以[线上入口](https://games.carrick7.com/fortune/)、[当前版本](https://games.carrick7.com/fortune/current.json)和[目标收据](https://games.carrick7.com/release-state/fortune.json)为准。命令使用 `fortune`，目录、模块和历史分数继续用 `gacha`。
 
 ## 玩法与存档
 

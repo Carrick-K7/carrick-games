@@ -25,10 +25,34 @@ const pips = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6
 // The normals of opposite sides are antiparallel. Inverting a face's
 // rotation brings it to the front without swapping artwork at touchdown.
 const faces = [[0, 0], [0, 90], [90, 0], [-90, 0], [0, -90], [0, 180]];
-const cube = `<div class="ftg-cube" aria-hidden="true">${faces.map(([x, y], i) =>
-  `<div class="ftg-side" style="transform:rotateX(${x}deg) rotateY(${y}deg) translateZ(9cqi)">
-    ${pips[i].map(pos => `<i style="grid-area:${Math.ceil(pos / 3)} / ${(pos - 1) % 3 + 1}"></i>`).join('')}
+const cube = `<div class="ftg-cube" aria-hidden="true">${pips.map((spots, i) =>
+  `<div class="ftg-side" data-face="${i + 1}">
+    ${spots.map(pos => `<i style="grid-area:${Math.ceil(pos / 3)} / ${(pos - 1) % 3 + 1}"></i>`).join('')}
   </div>`).join('')}</div>`;
+
+// Project the cube onto the felt ourselves. On software WebKit a CSS 3D
+// stack may flatten, painting the back of the die over the winning face.
+// Each face is a square in local coordinates. The two projected unit axes
+// form a 2D matrix, and its normal places the center half a side from origin.
+const rad = Math.PI / 180;
+function project(cube: HTMLElement, pitch: number, yaw: number) {
+  const cosY = Math.cos(yaw * rad), sinY = Math.sin(yaw * rad);
+  faces.forEach(([x, y], i) => {
+    const side = cube.children[i] as HTMLElement;
+    const cosX = Math.cos((pitch + x) * rad), sinX = Math.sin((pitch + x) * rad);
+    const u = Math.cos(y * rad), v = Math.sin(y * rad);
+    const normalZ = u * cosX * cosY - v * sinY;
+    side.hidden = normalZ < .00001;
+    if (side.hidden) return;
+    const dx = v * cosY + u * cosX * sinY;
+    const dy = -u * sinX;
+    const a = u * cosY - v * cosX * sinY;
+    const b = v * sinX;
+    const c = sinX * sinY;
+    side.style.transform = `translate(${50 * dx}%,${50 * dy}%) matrix(${a},${b},${c},${cosX},0,0)`;
+    side.style.setProperty('--shade', String(.24 * (1 - normalZ)));
+  });
+}
 
 export const dice = `
   <div class="ftg-tray">
@@ -139,8 +163,9 @@ export class DiceTable {
       const lift = t < .54 ? arc(t / .54) : t < .84 ? .31 * arc((t - .54) / .3) : .08 * arc((t - .84) / .16);
       const spin = 720 * remaining;
       const tile = die.firstElementChild as HTMLElement;
-      tile.style.transform = `translate3d(${turn * 9 * remaining}cqi,${-lift * 8}cqi,${lift * 7}cqi)
-        rotateZ(${turn * (8 + spin / 3)}deg) rotateY(${turn * spin - y}deg) rotateX(${spin * 1.5 - x}deg)`;
+      tile.style.transform = `translate(${turn * 50 * remaining}%,${-lift * 44}%)
+        rotate(${turn * (8 + spin / 3)}deg) scale(${1.07 + lift * .075})`;
+      project(tile, spin * 1.5 - x, turn * spin - y);
       die.style.setProperty('--lift', String(lift));
     });
     return this.reduced || this.elapsed >= duration;
