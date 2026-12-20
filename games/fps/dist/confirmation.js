@@ -1,4 +1,4 @@
-import {clamp,kits} from './world.js?v=2.11.2'
+import {clamp,kits} from './world.js?v=2.11.3'
 export const sourceName=id=>kits[id]?.name??(id==='frag'?'手雷':id==='rpg'?'RPG-7':'')
 export const confirmationDuration=.35
 const easeOut=u=>1-(1-clamp(u))**3

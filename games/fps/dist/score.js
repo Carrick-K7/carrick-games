@@ -1,9 +1,9 @@
-import {media} from './resources.js?v=2.11.2'
-import {cancelWelcome,streamMusic} from './stream.js?v=2.11.2'
+import {media} from './resources.js?v=2.11.3'
+import {cancelWelcome,streamMusic} from './stream.js?v=2.11.3'
 export const pieces=[
- {file:'mist',title:'雾港',seconds:100,bar:2.5},
- {file:'tide',title:'潮痕',seconds:120,bar:3},
- {file:'surge',title:'破浪',seconds:115.2,bar:2.4}
+ {file:'mist',title:'雾港',seconds:100,bar:2.5,lead:10,cue:10},
+ {file:'tide',title:'潮痕',seconds:120,bar:3,lead:12,cue:9},
+ {file:'surge',title:'破浪',seconds:115.2,bar:2.4,lead:12,cue:12}
 ]
 // Offline renders keep using the uncut masters.
 async function master(ctx,track,signal){
@@ -73,8 +73,8 @@ export class Score{
   this.loading={id,ctrl,short}
   const timeout=live?null:setTimeout(()=>ctrl.abort(),45000)
   try{
-   const barStart=pieces.slice(0,id).reduce((s,p)=>s+p.bar+.1,0)
-   const candidate=await (live?streamMusic(this.ctx,ctrl,track,start,short,barStart,(stream,error)=>{
+   const leadStart=pieces.slice(0,id).reduce((s,p)=>s+p.lead+.1,0)
+   const candidate=await (live?streamMusic(this.ctx,ctrl,track,start,short,leadStart,(stream,error)=>{
     if(this.stream!==stream)return
     this.fadeOut(.06)
     this.fail(id,error)

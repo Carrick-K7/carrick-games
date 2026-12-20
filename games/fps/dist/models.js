@@ -1,11 +1,11 @@
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.11.2'
-import {fitModel,setLegs} from './mounts.js?v=2.11.2'
-import {support} from './attachments.js?v=2.11.2'
-import {inspectDuration} from './inspection.js?v=2.11.2'
-import {skin,poseSkin} from './blade-art.js?v=2.11.2'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.11.2'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.11.3'
+import {fitModel,setLegs} from './mounts.js?v=2.11.3'
+import {support} from './attachments.js?v=2.11.3'
+import {inspectDuration} from './inspection.js?v=2.11.3'
+import {skin,poseSkin} from './blade-art.js?v=2.11.3'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.11.3'
 import * as T from './vendor/three.module.js';
-import {collect} from './collection.js?v=2.11.2';
+import {collect} from './collection.js?v=2.11.3';
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11

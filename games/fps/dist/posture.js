@@ -1,7 +1,7 @@
-import {coast} from './harbour.js?v=2.11.2'
+import {coast} from './harbour.js?v=2.11.3'
 // All posture and collision decisions are made on the 60 Hz simulation clock.
 // Camera and listener use the result even on frames that draw multiple ticks.
-import {clamp} from './world.js?v=2.11.2'
+import {clamp} from './world.js?v=2.11.3'
 
 const duration=.74
 const approach=(a,b,h)=>a+(b-a)*(1-Math.exp(-h))

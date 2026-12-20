@@ -1,7 +1,7 @@
-import {media} from './resources.js?v=2.11.2'
+import {media} from './resources.js?v=2.11.3'
 
-// The single, optional warm-up request holds one bar of each score. Never
-// make the lobby or the first match wait for it. Decode once on a gesture.
+// The optional opening pack doubles as the complete set of automatic cues.
+// Save an early prefix for gestures made before the download has finished.
 let welcome
 export function warmWelcome(){
  if(welcome||document.hidden||navigator.connection?.saveData||location.hash)return
@@ -12,16 +12,42 @@ export function warmWelcome(){
  const ctrl=new AbortController()
  const timer=setTimeout(()=>ctrl.abort(),15000)
  const entry=welcome={ctrl}
+ let prefix
+ entry.prefix=new Promise(resolve=>{prefix=resolve})
  entry.bytes=fetch(media('intro.mp3'),{signal:ctrl.signal,priority:'high'})
-  .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
-  .finally(()=>{clearTimeout(timer);entry.ctrl=null})
+  .then(async r=>{
+   if(!r.ok)return null
+   if(!r.body)return r.arrayBuffer()
+   const reader=r.body.getReader(),chunks=[]
+   let size=0
+   while(true){
+    const {value,done}=await reader.read()
+    if(done)return new Blob(chunks).arrayBuffer()
+    chunks.push(value);size+=value.byteLength
+    if(prefix&&size>=24000){
+     prefix(new Blob(chunks).arrayBuffer());prefix=null
+    }
+   }
+  }).catch(()=>null)
+  .finally(()=>{clearTimeout(timer);entry.ctrl=null;prefix?.(null)})
 }
 export function cancelWelcome(){
  if(welcome?.ctrl){welcome.ctrl.abort();welcome=null}
 }
-function firstBar(ctx){
- if(!welcome)return
- return welcome.decoded??=welcome.bytes.then(b=>b&&ctx.decodeAudioData(b)).catch(()=>null)
+async function opening(stream,track,from,short){
+ const entry=welcome,{ctx,ctrl,offset}=stream
+ if(!entry||offset>=track.lead)return false
+ const decode=bytes=>bytes.then(b=>b&&ctx.decodeAudioData(b)).catch(()=>null)
+ if(!from&&entry.ctrl){
+  entry.partial??=decode(entry.prefix)
+  entry.partial.then(b=>{
+   if(b)stream.accept(b,false,0,Math.min(b.duration-.1,track.lead-1))
+  })
+ }
+ const buffer=await (entry.decoded??=decode(entry.bytes))
+ if(!buffer||buffer.duration<from+track.lead||ctrl.signal.aborted)return false
+ stream.accept(buffer,short,from,short?track.cue:track.lead)
+ return true
 }
 
 // MP3 frames depend on preceding frames. Decode a growing prefix, not disjoint
@@ -60,7 +86,7 @@ async function readMusic(stream,url,short){
     if(length&&size>=length)continue
     // Grow geometrically on fast links. If playback catches up to a slow
     // transfer, use the newly arrived frames before the current buffer ends.
-    if(size<next&&!(last&&size-last>=rate&&stream.started&&stream.end-stream.position<.6))continue
+    if(size<next&&!(last&&size-last>=rate*.45&&stream.started&&stream.end-stream.position<1.5))continue
     last=size
     next=Math.ceil(size*2.5)
    }
@@ -87,9 +113,9 @@ export class MusicStream{
   this.node=ctx.createGain()
   this.ready=new Promise((ok,bad)=>{this.resolve=ok;this.reject=bad})
  }
- accept(buffer,final,from=0,bar=0){
+ accept(buffer,final,from=0,limit=0){
   if(this.ctrl.signal.aborted||this.complete)return
-  const end=bar||buffer.duration-(final?0:.1)
+  const end=limit||buffer.duration-(final?0:.1)
   if(!final&&end<=Math.max(this.offset,this.end||0)+.15)return
   if(final&&end<=this.offset)throw Error('Invalid music duration')
   this.complete=final
@@ -127,7 +153,11 @@ export class MusicStream{
   }else if(this.waiting){
    gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(1,at+.015)
   }
-  if(!this.complete){
+  if(this.complete&&end<buffer.duration-.1){
+   // The shared recording has no baked-in fade. End the automatic phrase
+   // before the following track, just like the standalone short cues.
+   gain.gain.setValueAtTime(1,Math.max(at,until-1));gain.gain.linearRampToValueAtTime(0,until)
+  }else if(!this.complete){
    gain.gain.setValueAtTime(1,until-overlap);gain.gain.linearRampToValueAtTime(0,until)
   }
   this.active={source,gain:gain.gain,until,fadeUntil:at+overlap}
@@ -149,15 +179,18 @@ export class MusicStream{
  }
 }
 
-export function streamMusic(ctx,ctrl,track,offset,short,barStart,onFailure){
+export function streamMusic(ctx,ctrl,track,offset,short,leadStart,onFailure){
  const stream=new MusicStream(ctx,ctrl,offset)
- if(!offset)firstBar(ctx)?.then(buffer=>{
-  if(buffer&&buffer.duration>=barStart+track.bar)stream.accept(buffer,false,barStart,track.bar)
- })
  const file=track.file+(short?'-cue':'')+'.mp3'
- readMusic(stream,media(file),short).catch(error=>{
+ const fail=error=>{
   stream.reject(error)
   if(stream.started)onFailure(stream,error)
- })
+ }
+ const intro=opening(stream,track,leadStart,short)
+ if(short)intro.then(played=>played||readMusic(stream,media(file),true)).catch(fail)
+ else{
+  intro.catch(fail)
+  readMusic(stream,media(file),false).catch(fail)
+ }
  return stream.ready
 }
