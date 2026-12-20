@@ -7,6 +7,8 @@ import type { VillaRoadVehicle } from './villaFleet.js';
 export const VILLA_ROAD_SIGHT = {
   car:    { x: .43, y: 1.225, z: -.012, pitch: -.090 },
   pickup: { x: .52, y: 1.660, z:  .155, pitch: -.163 },
+  roadster:{x:.41,y:1.065,z:-.15,pitch:-.081},
+  cabriolet:{x:.41,y:1.093,z:-.15,pitch:-.093},
   suv:    { x: .52, y: 1.495, z: -.195, pitch: -.134 },
 } as const;
 

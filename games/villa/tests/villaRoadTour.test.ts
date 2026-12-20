@@ -51,9 +51,9 @@ function drive(id:VillaRoadVehicle, car:VillaDrivingState, dest:VillaRoadDestina
     const step=Math.hypot(x-car.x,z-car.z);maxJump=Math.max(maxJump,step);worstJump=Math.max(worstJump,step-(car.distance-distance));
     minX=Math.min(minX,car.x);maxZ=Math.max(maxZ,car.z);minZ=Math.min(minZ,car.z);minSpeed=Math.min(minSpeed,car.speed);
     if(!firstOff&&!villaRoadTourChassisFits(car,spec.limits))firstOff=fmt(car);
-    // Contact centres in the three production coach models; sample all four
+    // Contact centres in the five production coach models; sample all four
     // tyres separately, not just the centre cursor or a circular clearance.
-    const track={car:.875,pickup:.967,suv:.858}[id];
+    const track={car:.875,pickup:.967,suv:.858,roadster:.86,cabriolet:.86}[id];
     for(const xw of [-track,track])for(const axle of [-1,1])if(!firstOff && !villaRoadTourPaved(villaTerrainAnchor(car,xw,axle*spec.limits.wheelbase/2)))firstOff=`tyre ${fmt(car)}`;
     if(Math.abs(car.x-gate.x)<gate.clearHalf && (z-gate.z)*(car.z-gate.z)<0){if(car.z>z)crossOut++;else crossIn++;}
     if(car.x>64 && car.x<96 && i%2===0) {const {forward,side}=laneCheck(car);
@@ -72,7 +72,7 @@ function drive(id:VillaRoadVehicle, car:VillaDrivingState, dest:VillaRoadDestina
 
 describe('occupied Villa road tours use the original car, not a moving camera',()=>{
   for(const [index,id] of VILLA_ROAD_VEHICLES.entries())it(`${id} completes a finite estate lap, drops off at the private apron and parks in its own bay`,()=>{
-    const car=VILLA_ROAD_SPECS[id].create(), env=liveFor(id), frames=[[1/30],[.08,.12,1/40],[1/20,1/60,.14]][index]!;
+    const car=VILLA_ROAD_SPECS[id].create(), env=liveFor(id), frames=[[1/30],[.08,.12,1/40],[1/20,1/60,.14]][index%3]!;
     try {
       const lap=drive(id,car,'estate',env,frames);
       expect(lap.minX).toBeLessThan(-8);expect(lap.maxZ).toBeGreaterThan(150);expect(lap.distance).toBeGreaterThan(350);expect(lap.distance).toBeLessThan(430);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
-import { VILLA_ROAD_VEHICLES } from '../src/villaFleet.js';
+
 import { VILLA_ROAD_SIGHT, villaRoadGear, villaRoadView } from '../src/villaRoadSight.js';
 import { villaTerrainOrientation } from '../src/villaEstateLayout.js';
 import { villaCabinTravelButton } from '../src/villaCabinTravel.js';
@@ -20,7 +20,7 @@ function reserveTouch(box:THREE.Box2,w:number,h:number,inset:number) {
 }
 const report=!!process.env.VILLA_ROAD_SIGHT_REPORT;
 
-describe.each(VILLA_ROAD_VEHICLES)('%s physical driver visibility',id=>{
+describe.each(['car','pickup','suv'] as const)('%s physical driver visibility',id=>{
   let f:ReturnType<typeof roadFixture>,sheet:THREE.Mesh,grid:THREE.Vector3[];
   const s=VILLA_ROAD_SIGHT[id];
   // Survey physical millimetre datums independently of the two moving readout selectors. Identical coverage

@@ -51,7 +51,7 @@ function fixture(commands = false, legacy = false) {
   });
   const base: VillaTerminalSnapshot = { home: createVillaHome(), zh: false, dark: false, version: 'fixture', aimAssist: false,
     fireplace: false, aquarium: false, sound: false, petsSheltered: 0, petCount: 0, pets: [], feeders: new VillaPetFeeders(null, null),
-    vehicles: ['car', 'pickup', 'suv'].map(id => ({ id, name: id, zh: id, parked: true, canPark: true, driving: false })),
+    vehicles: ['car', 'pickup', 'suv','roadster','cabriolet'].map(id => ({ id, name: id, zh: id, parked: true, canPark: true, driving: false })),
   };
   const root = terminal.element as unknown as NodeDouble;
   const part = (key: string, value = '') => root.all().find(n => n.dataset[key] === value)!;
@@ -66,14 +66,15 @@ function fixture(commands = false, legacy = false) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('occupied-car navigation in the real Vehicles page', () => {
-  it('keeps the three old parking rows, labels and actions on foot, without permitting an empty-car trip', () => {
+  it('keeps five parking rows, labels and actions on foot, without permitting an empty-car trip', () => {
     const f = fixture(); f.base.vehicles[1].parked = false;
     f.terminal.show(f.base); expect(f.doc.activeElement).toBe(f.part('villaTerminalClose'));
     f.tab('vehicles').click(); expect(f.nav.hidden).toBe(true);
     const rows = f.root.all().filter(n => n.dataset.villaVehicle);
-    expect(rows.map(n => n.dataset.villaVehicle)).toEqual(['car', 'pickup', 'suv']);
+    expect(rows.map(n => n.dataset.villaVehicle)).toEqual(['car', 'pickup', 'suv','roadster','cabriolet']);
     expect(rows.map(r => r.children.map(n => n.textContent))).toEqual([
-      ['Sedan', 'In its garage bay', 'Park it'], ['Pickup', 'Out on the estate · can park itself', 'Park it'], ['SUV', 'In its garage bay', 'Park it'],
+      ['Model S Plaid', 'In its garage bay', 'Park it'], ['F-150 Platinum Plus', 'Out on the estate · can park itself', 'Park it'], ['Cayenne Turbo GT', 'In its garage bay', 'Park it'],
+      ['Roadster','In its garage bay','Park it'],['911 Turbo S Cabriolet','In its garage bay','Park it'],
     ]);
     f.part('villaParkAction', 'pickup').click(); expect(f.park.mock.calls).toEqual([['pickup']]);
     for (const vehicle of ['plane', 'scooter', 'racing', 'sofa']) {

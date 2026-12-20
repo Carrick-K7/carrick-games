@@ -111,17 +111,17 @@ async function useRoute(page: Page, dest: Destination, how: 'keyboard' | 'click'
   expect(await page.evaluate(() => { const r = (window as any).journey.g.state.roadTour; return [r.active, r.destination]; })).toEqual([true, dest]);
 }
 
-/** Advance the production game update (including the live gate and pets), not just the planner.
+/** Advance the production game update (including the pets), not just the planner.
  * No render loop / per-frame browser round trip. Keep positions every ~2 m for the independent
- * road survey; check the moving rig, signed displacement and gate collider gap on EVERY step. */
+ * road survey; check the moving rig, signed displacement and open south drive on EVERY step. */
 async function ride(page: Page, id: Car, mark: Mark) {
   return page.evaluate(({ id, mark, gate }) => {
     const { g, rig, state, checkSeat } = (window as any).journey;
     const { body, wheel, door } = rig(id), car: VillaDrivingState = state(id), r = g.state.roadTour;
     const west = g.scene.scene.getObjectByName('gate/west-sliding-wing'), east = g.scene.scene.getObjectByName('gate/east-sliding-wing');
-    const { halfWidth, halfLength } = g.roadSpec(id).limits;
+    const gateRemoved = !west && !east;
     const samples: Pose[] = [], start = car.distance;
-    let peakWheel = 0, turns = 0, sampleAt = start, gateOpening = false, gatePass = false, gateClosed = false;
+    let peakWheel = 0, turns = 0, sampleAt = start, gatePass = false;
     const fail = (why: string) => { throw Error(`${id} ${mark}: ${why}: ${JSON.stringify({ x: car.x, z: car.z, speed: car.speed, phase: r.phase, failed: r.failed })}`); };
     if (!r.active || r.vehicle !== id) fail('no passenger route on this chassis');
     const others = (['car', 'pickup', 'suv'] as Car[]).filter(k => k !== id).map(k => [k, state(k).distance] as const);
@@ -141,14 +141,8 @@ async function ride(page: Page, id: Car, mark: Mark) {
         }
       }
       peakWheel = Math.max(peakWheel, Math.abs(wheel.rotation.z));
-      gateClosed ||= west.position.x === 0 && east.position.x === 0;
-      gateOpening ||= west.position.x < -.03 && east.position.x > .03 && west.userData.openFraction < .98 && car.z < gate.z;
-      const c = Math.abs(Math.cos(car.yaw)), s = Math.abs(Math.sin(car.yaw));
-      if (Math.abs(car.x - gate.x) < gate.clearHalf && Math.abs(car.z - gate.z) < halfLength * c + halfWidth * s + .14) {
-        const half = halfWidth * c + halfLength * s;
-        if (car.x - half <= west.userData.collider.maxX || car.x + half >= east.userData.collider.minX) fail('entered occupied gate throat');
-        if (z <= gate.z && car.z > gate.z) gatePass = true;
-      }
+      if(!gateRemoved)fail('removed gate leaves returned');
+      if (Math.abs(car.x-gate.x)<gate.clearHalf && z<=gate.z && car.z>gate.z)gatePass=true;
       if (car.distance >= sampleAt) { samples.push({ x: car.x, z: car.z, yaw: car.yaw, speed: car.speed }); sampleAt = car.distance + 2; }
       const done = mark === 'arrived' ? !r.active : mark === 'east-leg' ? car.x > 17 && car.z > 76 :
         mark === 'west-leg' ? car.x < 8 && car.z > 56 : mark === 'gate' ? car.x>63 && Math.abs(car.z-13)<1 :
@@ -156,7 +150,7 @@ async function ride(page: Page, id: Car, mark: Mark) {
       if (done) {
         if (mark === 'arrived' ? r.phase !== 'arrived' || car.speed !== 0 : !r.active) fail('unexpected stop');
         if (others.some(([k, d]) => state(k).distance !== d)) fail('an empty vehicle departed');
-        return { samples, travelled: car.distance - start, turns, peakWheel, gateClosed, gateOpening, gatePass, end: { x: car.x, z: car.z, yaw: car.yaw, speed: car.speed } };
+        return { samples, travelled: car.distance - start, turns, peakWheel, gateRemoved, gatePass, end: { x: car.x, z: car.z, yaw: car.yaw, speed: car.speed } };
       }
       if (!r.active) fail('route ended before waypoint');
     }
@@ -202,7 +196,7 @@ villaRegression('a pickup carries its driver around both sides of the estate and
     expect(await page.evaluate(() => { const { g, state, tick } = (window as any).journey; tick(40);
       return [g.state.roadTour.active, ...['car', 'pickup', 'suv'].map(id => state(id).distance)]; })).toEqual([false, 0, 0, 0]);
     await page.keyboard.press('p'); await page.locator('[data-villa-terminal-tab="vehicles"]').click();
-    await expect(page.locator('[data-villa-car-navigation]')).toBeHidden(); await expect(page.locator('button[data-villa-park-action]')).toHaveCount(3);
+    await expect(page.locator('[data-villa-car-navigation]')).toBeHidden(); await expect(page.locator('button[data-villa-park-action]')).toHaveCount(5);
     await page.keyboard.press('Escape'); await page.keyboard.press('v');
     await expect(page.locator('#tour-canvas')).toHaveAttribute('data-villa-use-feedback', 'No car nearby that can park itself.');
     await board(page, 'pickup'); await page.keyboard.press('g'); await useRoute(page, 'estate', 'keyboard');
@@ -254,14 +248,14 @@ test.describe('phone cabin navigation', () => {
         return [f.g.state.roadTour.active, Math.abs(f.rig('suv').door.rotation.y), f.g.exitCarAt === Infinity]; })).toEqual([true, 0, true]);
       // The active cabin shortcut means Take over. Use the separate Terminal HUD button to actually change course.
       const pt = await page.evaluate(() => {
-        const f = (window as any).journey; f.draw(); const c = f.g.canvas, b = JSON.parse(c.dataset.villaButtons).find((b: {id:string}) => b.id === 'terminal'), r = c.getBoundingClientRect();
+        const f = (window as any).journey; f.draw(); const c = f.g.canvas, b = JSON.parse(c.dataset.villaButtons).find((b: {id:string}) => b.id === 'menu'), r = c.getBoundingClientRect();
         return { x: r.x + (b.x + b.w / 2) * r.width / f.g.width, y: r.y + (b.y + b.h / 2) * r.height / f.g.height };
       });
       await page.touchscreen.tap(pt.x, pt.y); await page.locator('[data-villa-terminal-tab="vehicles"]').tap();
       await expect(page.locator('[data-villa-car-takeover]')).toBeVisible(); await useRoute(page, 'airport', 'touch');
       const approach = await ride(page, 'suv', 'gate'); await keyframe(page, 'suv-east-drive');
       const country = await ride(page, 'suv', 'arrived'); onSurvey([...approach.samples, ...country.samples]);
-      expect(first.gateClosed && approach.gateClosed && !country.gatePass && country.gateClosed).toBe(true);
+      expect(first.gateRemoved && approach.gateRemoved && !country.gatePass && country.gateRemoved).toBe(true);
       expect(country.travelled).toBeGreaterThan(59); expect(country.turns).toBeGreaterThan(20);
       for (const x of [68, 81, 94]) {
         const p = country.samples.reduce((a, b) => Math.abs(a.x - x) < Math.abs(b.x - x) ? a : b);

@@ -6,7 +6,7 @@ import { STOREY, VILLA_BLOCKS } from './villaWorld.js';
  * stair pavilion fits in unused space above the garage in the upper atlas. */
 export const roomGrid = { x0: -24.55, z0: -21.65, pitch: .32, nx: 249, nz: 98, layers: 8, low: .045, high: 3.345,
   dx: -24 / 26, dz: 24 / 26, pavilionShift: 36, returnStep: 3 } as const;
-const pavilion = VILLA_BLOCKS.find(b => b.material === 'roof' && b.y > 2 * STOREY)!;
+const pavilion = VILLA_BLOCKS.find(b => b.material === 'roof' && b.y > G.roofY)!;
 export const indoorVolumes = [
   { x0: W.inner, x1: E.inner, z0: N.inner, z1: S.inner, bottom: -.008, top: STOREY - .1, floor: 0, bank: 0, shift: 0 },
   { x0: G.minX, x1: G.maxX, z0: G.minZ, z1: G.maxZ, bottom: -.008, top: G.roofY, floor: 0, bank: 0, shift: 0 },

@@ -4,7 +4,7 @@
 import { VILLA_INTERACTION_CUES, villaAudioProximity as proximity, type VillaInteractionCue } from './villaInteractionAudio.js';
 import { VILLA_STREAM } from './villaStream.js';
 
-export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'rally' | 'plane' | 'jet';
+export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'roadster' | 'cabriolet' | 'rally' | 'plane' | 'jet';
 export interface VillaAudioEngine {
   speed: number;
   throttle: number;
@@ -308,7 +308,7 @@ export class VillaAudio {
   }
 
   private createEngine(ctx: AudioContext, kind: VillaAudioEngineKind): Engine {
-    const owner = graph(), electric = kind === 'car' || kind === 'scooter', turbine = kind === 'jet';
+    const owner = graph(), electric = kind === 'car' || kind === 'roadster' || kind === 'scooter', turbine = kind === 'jet';
     try {
       const gain = own(owner, ctx.createGain()); gain.gain.value = 0;
       const filter = own(owner, ctx.createBiquadFilter()); filter.type = 'lowpass'; filter.frequency.value = electric ? 1800 : 320;
@@ -333,7 +333,7 @@ export class VillaAudio {
     const kind = drive.kind ?? 'car';
     const engine = this.engine ??= this.createEngine(ctx, kind);
     const speed = Number.isFinite(drive.speed) ? Math.min(100, Math.abs(drive.speed)) : 0;
-    const throttle = clamp01(Math.abs(drive.throttle)), electric = kind === 'car' || kind === 'scooter';
+    const throttle = clamp01(Math.abs(drive.throttle)), electric = kind === 'car' || kind === 'roadster' || kind === 'scooter';
     const scooter = kind === 'scooter', pickup = kind === 'pickup', rally = kind === 'rally', t = ctx.currentTime;
     const limit = Number.isFinite(drive.maxSpeed) && drive.maxSpeed! > 0 ? Math.max(1, Math.min(100, drive.maxSpeed!)) : scooter ? 12 : rally ? 60 : 50;
     const rev = clamp01(speed / limit), motion = clamp01(speed / (scooter ? 4 : 8));

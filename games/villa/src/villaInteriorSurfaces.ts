@@ -12,7 +12,7 @@ const roles = Object.keys(ROOM_FINISH_DATA) as RoomSwatch[];
  *  (../assets-sources/prepare_interior_normals.py). Their amplitude is
  *  authored, not measured: oak keeps its open grain, the terrazzo its
  *  aggregate, the plaster its trowel undulation. */
-export const ROOM_NORMAL_SCALE: Record<RoomSwatch, number> = { oak: 1.8, limestone: .9, plaster: .7 };
+export const ROOM_NORMAL_SCALE: Record<RoomSwatch, number> = { oak: 1.8, limestone: .9, plaster: .19 };
 
 export interface InteriorSwatchOptions {
   /** A normal map adds one texture fetch and one screen-space tangent frame
@@ -45,8 +45,8 @@ export function interiorSwatches(onReady: () => void, resolveAsset: (path: strin
       // Trowelled substrate under two thin limewash coats. Bare plaster's
       // full variegation makes a domestic soffit look damp at room distance.
       afterDraw: k === 'plaster' ? (ctx, w, h) => {
-        ctx.globalAlpha = .77;
-        ctx.fillStyle = '#e3dfd9';
+        ctx.globalAlpha = .935;
+        ctx.fillStyle = '#e8e0d4';
         ctx.fillRect(0, 0, w, h);
         ctx.globalAlpha = 1;
       } : undefined,
@@ -103,6 +103,9 @@ export function bindRoomSurfaces(scene: THREE.Scene, maps: Record<RoomSwatch, TH
       if (bindVillaLinenShade(m)) continue;
       const k = m.userData.villaInteriorFinish as RoomSwatch, stock = m.userData.villaMillStock;
       if (stock) { bindMillMaterial(m, maps[stock === 'limestone' ? 'limestone' : 'oak'], stock); continue; }
+      // Fine matt skim overhead. Wall trowel marks look like water stains
+      // when tiled across the whole field of a grazing ceiling.
+      if (m.name === 'inside/chalk-soffit') continue;
       if (k && roles.includes(k)) {
         m.map = maps[k];
         m.color.set(m.userData.villaInteriorSwatchTint ?? 0xffffff);

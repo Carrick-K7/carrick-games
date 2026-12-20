@@ -4,7 +4,7 @@ export { VILLA_AIRPORT_DROPOFF } from './villaAirfieldLayout.js';
 export { VILLA_AIRPORT_ROAD_WIDTH,villaApproachOffset,type VillaApproachStation } from './villaAirportAlignment.js';
 
 export const VILLA_AIRPORT_SHOULDER=.68;
-export const VILLA_AIRPORT_MAP_BOUNDS={minX:-63,maxX:204,minZ:-70,maxZ:188};
+export const VILLA_AIRPORT_MAP_BOUNDS={minX:-63,maxX:360,minZ:-70,maxZ:188};
 export const VILLA_FLIGHT_MAP_BOUNDS={minX:-80,maxX:2420,minZ:-420,maxZ:1000};
 export const VILLA_AIRPORT_APPROACH_STATIONS=surveyVillaAirportAlignment();
 export const VILLA_AIRPORT_CAP_STEPS=40;

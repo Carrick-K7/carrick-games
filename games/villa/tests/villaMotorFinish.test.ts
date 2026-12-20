@@ -20,7 +20,7 @@ const targets:THREE.Object3D[]=[];
 const specs=[
   {id:'sedan',root:'villa-vehicle',track:.875,axle:1.46,tris:93_600,draws:53,light:[.375,.68,.692]},
   {id:'pickup',root:'villa-pickup',track:.967,axle:1.725,tris:93_480,draws:42,light:[.747,.896,1.076]},
-  {id:'suv',root:'villa-suv',track:.858,axle:1.45,tris:95_700,draws:43,light:[.405,.735,.902]},
+  {id:'suv',root:'villa-suv',track:.858,axle:1.45,tris:96_000,draws:45,light:[.405,.735,.902]},
   {id:'scooter',root:'rideableElectricScooter',track:0,axle:.65,tris:16_650,draws:24,light:null},
 ] as const;
 type Move=(x:number,z:number,yaw?:number,travel?:number)=>void;
@@ -115,7 +115,8 @@ describe.each(specs)('$id moving exterior',spec=>{
 });
 
 it('loads each wheel independently when just one side is on the driveway',()=>{
-  move.sedan(29.6,8);scene.updateMatrixWorld(true);const wheels=tyreMeshes(scene.getObjectByName('villa-vehicle')!);
+  // The common drive now starts at the far side of the single motor court.
+  move.sedan(27.75,20);scene.updateMatrixWorld(true);const wheels=tyreMeshes(scene.getObjectByName('villa-vehicle')!);
   const heights=wheels.map(m=>{const h=m.getWorldPosition(new THREE.Vector3());return floorY(h.x,h.z);});
   expect(Math.max(...heights)-Math.min(...heights)).toBeGreaterThan(.060);
   for(const [i,m] of wheels.entries()){

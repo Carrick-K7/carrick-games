@@ -1,3 +1,4 @@
+import { SPORT_PROFILES } from './villaSports.js';
 import { isVillaVehicleCollider, villaDrivingSteerLimit, type VillaDrivingInput, type VillaDrivingPose, type VillaDrivingState } from './villaDriving.js';
 import { VILLA_ROAD_SPECS, type VillaRoadVehicle, type VillaRoadSpec } from './villaFleet.js';
 import { isVillaPickupCollider } from './villaPickup.js';
@@ -19,12 +20,12 @@ interface Scratch { knots: VillaTourSweepKnot[]; ranges: Range[] }
 // trip. No collider or clearance result is cached across ticks: even an old
 // ref moved from afar or a newly inserted box is visible next decision.
 const buffers = new WeakMap<VillaTourClearanceMemory, Scratch>();
-const owns = { car: isVillaVehicleCollider, pickup: isVillaPickupCollider, suv: isVillaSuvCollider };
+const owns = { car: isVillaVehicleCollider, pickup: isVillaPickupCollider, suv: isVillaSuvCollider,roadster:(b:VillaCollider)=>isVillaVehicleCollider(b,SPORT_PROFILES.roadster),cabriolet:(b:VillaCollider)=>isVillaVehicleCollider(b,SPORT_PROFILES.cabriolet) };
 const SERVICE = 9.5, HANDBRAKE = 12.5, STEER_RATE = 1.8;
 // The three drive profiles keep these accelerations private. Only the rollout
 // needs them; the actual integrator still owns speed and positive/reverse drag.
-const acceleration = { car: [3.8, 1.8], pickup: [2.8, 1.5], suv: [3.4, 1.6] } as const;
-const STANDOFF = .80, HOLD_GAP = 1.45, MAX_INTERVALS = 96, GROUP = 8;
+const acceleration = { car: [3.8, 1.8], pickup: [2.8, 1.5], suv: [3.4, 1.6],roadster:[8.9,1.8],cabriolet:[7.6,1.8] } as const;
+const STANDOFF = .80, HOLD_GAP = 1.76, MAX_INTERVALS = 96, GROUP = 8;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** The driver's own pursuit distance, also used to roll its controls forward. */
 export const villaTourSteeringLookahead = (speed: number) => clamp(2.3 + Math.abs(speed)*.34, 2.3, 6.6);
@@ -106,7 +107,12 @@ export function applyVillaTourClearance(memory: VillaTourClearanceMemory, vehicl
   const v = Math.min(cap, Math.abs(speed)), h = Number.isFinite(dt) ? clamp(dt, 0, .25) : 0;
   // Reserve a whole full-throttle decision frame AND the stop from that later
   // speed; v²/2a alone is too late when the next frame takes 250 ms.
-  const nextV = Math.min(cap, v + acceleration[vehicle][sign > 0 ? 0 : 1]*h), tickTravel = (v + nextV)*h/2;
+  // A chauffeur eases away from rest even in the two high-torque cars.
+  // Project exactly that pedal limit, including on the next decision frame.
+  const power = acceleration[vehicle][sign > 0 ? 0 : 1];
+  const limit = Math.min(1, 3.8 / power);
+  if (input.throttle > limit) input = { ...input, throttle: limit };
+  const nextV = Math.min(cap, v + power * limit * h), tickTravel = (v + nextV)*h/2;
   const stopping = v*v/(2*SERVICE), brakeAt = Math.max(tickTravel + nextV*nextV/(2*SERVICE) + STANDOFF,
     memory.waiting ? stopping + HOLD_GAP : 0);
   const horizon = brakeAt + (v > 2 ? v*.55 : 0);
@@ -143,7 +149,7 @@ export function applyVillaTourClearance(memory: VillaTourClearanceMemory, vehicl
       reason: isVillaPoweredGateLeaf(hit!) ? 'gate' : 'obstacle' };
   }
   // Let off the accelerator before the service-brake zone. Never latch a
-  // distant gate at zero speed: the stopped gap is <1.5 m from the bumper,
+  // distant gate at zero speed: the stopped gap is <1.8 m from the bumper,
   // well INSIDE its stationary 20 m approach sensor, from either direction.
   return { input: hit && sign * input.throttle > 0 ? { ...input, throttle: 0 } : input, waiting: false, reason: '' };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   VILLA_ESTATE_BOUNDS, VILLA_ESTATE_FENCE_SEGMENTS, VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS,
-  VILLA_GARAGE_COLUMNS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_GALLERY_BAYS, VILLA_GARAGE_PLAN,
+  VILLA_GARAGE_COLUMNS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_PLAN,
   VILLA_GARAGE_SERVICE_HALL, VILLA_GARAGE_WORKSHOP, VILLA_NORTH_WALL, VILLA_PICKUP, VILLA_SUV,
 } from '../src/villaEstateLayout.js';
 import { VILLA_BADMINTON } from '../src/villaBadmintonLayout.js';
@@ -20,7 +20,7 @@ import { VILLA_SUV_LIMITS, villaSuvPoseBlocked } from '../src/villaSuv.js';
 
 const plan = VILLA_GARAGE_PLAN;
 const southBays = VILLA_GARAGE_BAYS;
-const northBays = VILLA_GARAGE_GALLERY_BAYS;
+
 type VillaBay = (typeof VILLA_GARAGE_ALL_BAYS)[number];
 const bayFront = (bay: VillaBay) => bay.row === 'south' ? plan.innerMaxZ : plan.northRowFrontZ;
 const bayBack = (bay: VillaBay) => bay.row === 'south' ? plan.southRowBackZ : plan.northRowBackZ;
@@ -30,7 +30,7 @@ const bayDepth = (bay: VillaBay) => bayFront(bay) - bayBack(bay);
 const FLEET = [
   { id: 'sedan', limits: VILLA_CAR_LIMITS, blocked: villaDrivingPoseBlocked, centre: { x: 32.4, z: -2.6 },
     body: { minX: 32.4 - VILLA_CAR_LIMITS.halfWidth, maxX: 32.4 + VILLA_CAR_LIMITS.halfWidth, minZ: -2.6 - VILLA_CAR_LIMITS.halfLength, maxZ: -2.6 + VILLA_CAR_LIMITS.halfLength } },
-  { id: 'pickup', limits: VILLA_PICKUP_LIMITS, blocked: villaPickupPoseBlocked, centre: { x: 37.7, z: -2.6 }, body: VILLA_PICKUP.body },
+  { id: 'pickup', limits: VILLA_PICKUP_LIMITS, blocked: villaPickupPoseBlocked, centre: { x: 38.25, z: -2.6 }, body: VILLA_PICKUP.body },
   { id: 'suv', limits: VILLA_SUV_LIMITS, blocked: villaSuvPoseBlocked, centre: { x: 46.9, z: -2.6 }, body: VILLA_SUV.body },
 ] as const;
 
@@ -59,29 +59,13 @@ const turnRadius = (wheelbase: number, maxSteer: number) => wheelbase / Math.tan
 /** The real path into an open gallery bay: the aisle run east, the turn the
  *  vehicle's own wheelbase and lock radius allow, then the last stretch north
  *  into the bay. The swept box is checked, not just the centre point. */
-function sweepIntoBay(bay: { x: number; z: number }, wheelbase: number, maxSteer: number, halfLength: number) {
-  const R = turnRadius(wheelbase, maxSteer);
-  const centre = { x: bay.x - R, z: plan.aisleZ - R };
-  const poses: { x: number; z: number; yaw: number }[] = [];
-  // The straight run starts at the westernmost place the vehicle actually
-  // fits: its tail must stay inside the shell's west wall, so the centre
-  // cannot stand nearer than that wall plus the vehicle's own length.
-  const start = plan.innerMinX + Math.max(halfLength + .05, 1.2);
-  for (let x = start; x <= centre.x; x += .4) poses.push({ x, z: plan.aisleZ, yaw: Math.PI / 2 });
-  for (let a = 0; a <= Math.PI / 2 + 1e-9; a += Math.PI / 90) {
-    poses.push({ x: centre.x + R * Math.sin(a), z: centre.z + R * Math.cos(a), yaw: a + Math.PI / 2 });
-  }
-  for (let z = centre.z; z <= bay.z + 1e-9; z += .1) poses.push({ x: bay.x, z, yaw: Math.PI });
-  return poses;
-}
-
-describe('Villa big garage: sixteen bays, one aisle and a marked walkway', () => {
-  it('has sixteen bays in two rows, every one at least 2.8 m wide and 5.5 m deep', () => {
-    expect(VILLA_GARAGE_ALL_BAYS).toHaveLength(16);
-    expect(southBays).toHaveLength(8);
-    expect(northBays).toHaveLength(8);
+describe('Villa big garage: five displays, one aisle and a marked walkway', () => {
+  it('has five displays in one row, every one at least 4.45 m wide and 5.5 m deep', () => {
+    expect(VILLA_GARAGE_ALL_BAYS).toHaveLength(5);
+    expect(southBays).toHaveLength(6);
+    expect(VILLA_GARAGE_EXTENT.roofY-.11).toBeGreaterThanOrEqual(7.2);
     for (const bay of VILLA_GARAGE_ALL_BAYS) {
-      expect(bay.doorMaxX - bay.doorMinX, `${bay.id} width`).toBeGreaterThanOrEqual(2.8);
+      expect(bay.doorMaxX - bay.doorMinX, `${bay.id} width`).toBeGreaterThanOrEqual(4.45);
       expect(bayDepth(bay), `${bay.id} depth`).toBeGreaterThanOrEqual(5.5);
       expect(bay.doorMinX, `${bay.id} west edge`).toBeGreaterThan(plan.innerMinX);
       expect(bay.doorMaxX, `${bay.id} east edge`).toBeLessThan(plan.innerMaxX);
@@ -107,16 +91,12 @@ describe('Villa big garage: sixteen bays, one aisle and a marked walkway', () =>
     expect(VILLA_GARAGE_SERVICE_HALL.maxZ).toBe(plan.northRowBackZ);
     expect(VILLA_GARAGE_SERVICE_HALL.maxZ - VILLA_GARAGE_SERVICE_HALL.minZ).toBeGreaterThan(6);
     expect(VILLA_GARAGE_WORKSHOP.maxZ).toBe(plan.northRowFrontZ);
-    expect(VILLA_GARAGE_WORKSHOP.maxX).toBeLessThanOrEqual(northBays[0]!.doorMinX);
+    expect(VILLA_GARAGE_WORKSHOP.maxX).toBeLessThanOrEqual(southBays[1].x);
   });
 
   it('keeps the four original bays exactly where the old garage had them', () => {
-    expect(VILLA_GARAGE_BAYS.slice(0, 4).map(b => [b.id, b.x, b.z, b.doorMinX, b.doorMaxX])).toEqual([
-      ['sedan', 32.4, -2.6, 30.2, 34.7],
-      ['pickup', 37.7, -2.6, 35.5, 39.9],
-      ['reserved-1', 42.2, -2.6, 40.3, 44.2],
-      ['reserved-2', 46.9, -2.6, 44.9, 49],
-    ]);
+    expect(VILLA_GARAGE_ALL_BAYS.map(b=>b.id)).toEqual(['sedan','pickup','suv','roadster','cabriolet']);
+    for (const [i,bay] of VILLA_GARAGE_ALL_BAYS.entries()) if(i)expect(bay.x-VILLA_GARAGE_ALL_BAYS[i-1].x).toBeGreaterThanOrEqual(5.8);
     expect(VILLA_GARAGE_EXTENT.minX).toBe(28.2);
     expect(VILLA_GARAGE_EXTENT.maxZ).toBe(2);
     expect(VILLA_GARAGE_EXTENT.maxX).toBeGreaterThan(51);
@@ -184,18 +164,8 @@ describe('Villa big garage: sixteen bays, one aisle and a marked walkway', () =>
         expect(vehicle.blocked(pose, colliders), `${vehicle.id} into ${bay.id} at ${bay.x.toFixed(1)},${z.toFixed(1)}`).toBe(false);
       }
     }
-    // The gallery row is entered from the aisle on the vehicle's own turning
-    // arc: the minimum radius at full lock, with the nose that far ahead of
-    // the rear axle. A straight run into the mouth would push the nose into
-    // the east wall, which is exactly what the arc avoids.
-    for (const vehicle of FLEET) for (const bay of northBays) {
-      // The vehicle must be able to reach the turn at all: the aisle has to
-      // hold its own straight run before the arc starts.
-      const R = turnRadius(vehicle.limits.wheelbase, vehicle.limits.maxSteer);
-      expect(plan.innerMinX + vehicle.limits.halfLength + .05, `${vehicle.id} run into ${bay.id}`).toBeLessThanOrEqual(bay.x - R);
-      for (const pose of sweepIntoBay(bay, vehicle.limits.wheelbase, vehicle.limits.maxSteer, vehicle.limits.halfLength)) {
-        expect(vehicle.blocked(pose, colliders), `${vehicle.id} into ${bay.id} at ${pose.x.toFixed(1)},${pose.z.toFixed(1)}`).toBe(false);
-      }
+    for(const vehicle of FLEET)for(const x of [37,42,47,52,57]){
+      expect(vehicle.blocked({x,z:-14.7,yaw:Math.PI/2},colliders)).toBe(false);
     }
   }, 60_000);
 

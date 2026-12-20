@@ -27,7 +27,7 @@ villaRegression('one-key parking returns the sedan from the estate and scenic ov
     // The original startup snapshot and its deadline belong here, before the route fixture moves anything.
     await fixture(page);
     const initial = JSON.parse((await canvas.getAttribute('data-villa-park'))!);
-    expect(initial.map((v: any) => v.id)).toEqual(['car', 'pickup', 'suv']);
+    expect(initial.map((v: any) => v.id)).toEqual(['car', 'pickup', 'suv', 'roadster', 'cabriolet']);
     expect(initial.every((v: any) => v.parked && v.canPark && !v.active)).toBe(true);
     expect(await page.evaluate(() => (window as any).__villaPark.game.state.park.car.active)).toBe(false);
     await page.keyboard.press('v');

@@ -117,8 +117,8 @@
             "keys": [
               "Esc"
             ],
-            "action": "Free the cursor / close the map or terminal",
-            "actionZh": "释放光标 / 关闭导览图或终端"
+            "action": "Villa menu / close the current panel",
+            "actionZh": "打开庄园菜单或关闭当前面板"
           }
         ],
         "touch": [
@@ -152,8 +152,8 @@
             "keys": [
               "P"
             ],
-            "action": "Open / close the smart terminal",
-            "actionZh": "打开 / 关闭智能终端"
+            "action": "Open / close the home controls",
+            "actionZh": "打开 / 关闭住宅控制"
           },
           {
             "keys": [
@@ -202,40 +202,40 @@
           },
           {
             "icon": "tap",
-            "action": "Tap Terminal for smart-home controls",
-            "actionZh": "点终端打开智能家居控制"
+            "action": "Tap pause, then Home controls",
+            "actionZh": "点右上角暂停，再选住宅控制"
           },
           {
             "icon": "tap",
-            "action": "The game menu contains Return to entrance and Immersive mode; ? opens this guide",
-            "actionZh": "游戏菜单内可回到门口、切换沉浸模式；点 ? 打开本指南"
+            "action": "The menu also offers Return to entrance, Immersive mode and How to play",
+            "actionZh": "庄园菜单内可回到门口、切换沉浸模式或打开操作指南"
           },
           {
             "icon": "tap",
-            "action": "Map tabs select floors or the estate; × or the backdrop closes the map or terminal",
-            "actionZh": "导览图页签选择楼层或庭院；点 × 或背景关闭导览图或终端"
+            "action": "Map tabs select floors or the estate; × or the backdrop closes the map or home controls",
+            "actionZh": "导览图页签选择楼层或庭院；点 × 或背景关闭导览图或住宅控制"
           }
         ],
         "notes": [
           {
             "audience": "all",
-            "text": "Terminal pages control room/all lights, fireplace, aquarium lighting, gradual time/weather changes, one selected live camera, look sensitivity and snooker guides. Opening the map or terminal leaves immersive mode.",
-            "textZh": "终端各页可调房间/全部灯光、壁炉、鱼缸灯、渐变昼夜天气、单路实时监控、视角灵敏度和台球辅助线。打开导览图或终端会退出沉浸模式。"
+            "text": "Home control pages control room/all lights, fireplace, aquarium lighting, gradual time/weather changes, one selected live camera, look sensitivity and snooker guides. Opening the map or home controls leaves immersive mode.",
+            "textZh": "住宅控制各页可调房间/全部灯光、壁炉、鱼缸灯、渐变昼夜天气、单路实时监控、视角灵敏度和台球辅助线。打开导览图或住宅控制会退出沉浸模式。"
           },
           {
             "audience": "all",
-            "text": "The house follows your device’s local time by default. In Terminal → Time, choose real time, a familiar scene preset, or a custom start time. Night leaves warm lamps, the hearth and low garden path lights; their switches still work.",
-            "textZh": "别墅默认跟随设备当地时间。终端 → 时间天气可切回实时、选择三档预设或指定自定义起始时刻。夜间保留暖灯、炉火和庭院路径灯，各自的开关仍可使用。"
+            "text": "The house follows your device’s local time by default. In Home controls → Time, choose real time, a familiar scene preset, or a custom start time. Night leaves warm lamps, the hearth and low garden path lights; their switches still work.",
+            "textZh": "别墅默认跟随设备当地时间。住宅控制 → 时间天气可切回实时、选择三档预设或指定自定义起始时刻。夜间保留暖灯、炉火和庭院路径灯，各自的开关仍可使用。"
           },
           {
             "audience": "all",
-            "text": "Find the six feeding stations at the south edge of the front pet lawn. Use at a hopper or open Terminal → Pets for rest locations, meal times, automatic feeding and refills. An occupied dish is not topped up; skipped or offline meals are not replayed. Hand-feeding still works, and rabbit hay is available all day.",
-            "textZh": "前院宠物草坪南沿有六个喂食位。在粮仓背面点互动，或打开终端 → 宠物，即可查看作息地点、调整餐点、启停出粮、补满储仓。盘里有粮不叠加，离线或调时不补发；仍可手喂，兔子的干草全天供应。"
+            "text": "Find the six feeding stations at the south edge of the front pet lawn. Use at a hopper or open Home controls → Pets for rest locations, meal times, automatic feeding and refills. An occupied dish is not topped up; skipped or offline meals are not replayed. Hand-feeding still works, and rabbit hay is available all day.",
+            "textZh": "前院宠物草坪南沿有六个喂食位。在粮仓背面点互动，或打开住宅控制 → 宠物，即可查看作息地点、调整餐点、启停出粮、补满储仓。盘里有粮不叠加，离线或调时不补发；仍可手喂，兔子的干草全天供应。"
           },
           {
             "audience": "touch",
-            "text": "In an older or isolated host without game-menu actions, Return to entrance and Immersive mode are in Terminal → Settings.",
-            "textZh": "若旧版或独立运行环境没有游戏菜单操作，可在终端 → 设置内回到门口、进入沉浸模式。"
+            "text": "In an older or isolated host without game-menu actions, Return to entrance and Immersive mode are in Home controls → Settings.",
+            "textZh": "若旧版或独立运行环境没有游戏菜单操作，可在住宅控制 → 设置内回到门口、进入沉浸模式。"
           }
         ]
       },
@@ -282,8 +282,8 @@
               "W",
               "S"
             ],
-            "action": "Accelerate / brake first, then reverse when stopped",
-            "actionZh": "前进 / 先刹停再倒车"
+            "action": "Accelerate / brake, release and press again to reverse",
+            "actionZh": "前进 / 先刹停，松开再按可倒车"
           },
           {
             "keys": [
@@ -330,8 +330,8 @@
         "touch": [
           {
             "icon": "swipe",
-            "action": "Stick forward accelerates; back brakes then reverses; left/right steers",
-            "actionZh": "推杆向前加速，向后先刹停再倒车，左右转向"
+            "action": "Stick forward accelerates; back brakes, center then pull back again to reverse; left/right steers",
+            "actionZh": "推杆向前加速，向后刹停，回中后再向后倒车，左右转向"
           },
           {
             "icon": "hold",
@@ -356,8 +356,8 @@
             "textZh": "轿车、SUV、皮卡与电动车刹停后可倒车；拉力模拟器仅刹车，不倒车。完全停稳后才能打开车辆车门或下车。"
           },
           {
-            "text": "Car navigation offers an estate loop, the private apron and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Terminal → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",
-            "textZh": "车载导航可选庄园兜风、私人停机坪或返回自己的车位。车辆会为弯道减速、遇阻让行，到达后停稳。要改目的地，打开终端 → 车辆。原有一键泊车仍可在车外使用。",
+            "text": "Car navigation offers an estate loop, the private apron and your own garage bay. The car slows for bends, waits for a clear lane and stops on arrival. Use Home controls → Vehicles to change destination. One-key parking remains separate and also works from outside the car.",
+            "textZh": "车载导航可选庄园兜风、私人停机坪或返回自己的车位。车辆会为弯道减速、遇阻让行，到达后停稳。要改目的地，打开住宅控制 → 车辆。原有一键泊车仍可在车外使用。",
             "audience": "all"
           },
           {
@@ -602,8 +602,8 @@
           },
           {
             "audience": "all",
-            "text": "The robot vacuum cleans the ground floor in sections and returns to its charging dock. Check Terminal → Home to see which room it is in.",
-            "textZh": "扫地机器人分区清扫一楼室内，然后返回充电座。想找它时，可以在终端 → 家居查看它所在的房间。"
+            "text": "The robot vacuum cleans the ground floor in sections and returns to its charging dock. Check Home controls → Home to see which room it is in.",
+            "textZh": "扫地机器人分区清扫一楼室内，然后返回充电座。想找它时，可以在住宅控制 → 家居查看它所在的房间。"
           }
         ]
       },

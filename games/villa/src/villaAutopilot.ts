@@ -7,7 +7,7 @@ import type { VillaDrivingInput, VillaDrivingPose } from './villaDriving.js';
 /** One-key parking: build a route from wherever a car stands to its own bay and
  *  steer it home with pure pursuit. Pure data and maths, so it is testable
  *  without a scene and identical for all three road vehicles. */
-export type VillaParkVehicle = 'car' | 'pickup' | 'suv';
+export type VillaParkVehicle = 'car' | 'pickup' | 'suv' | 'roadster' | 'cabriolet';
 export interface VillaParkPoint { x: number; z: number }
 export interface VillaParkRun {
   active: boolean;
@@ -47,7 +47,7 @@ const VILLA_PARK_SAMPLE = 1.6;
  *  are 4-6 m apart, so a tighter value would split the network. */
 const VILLA_PARK_JUNCTION = 6;
 const BAY_BY_VEHICLE: Record<VillaParkVehicle, (typeof VILLA_GARAGE_BAYS)[number]> = {
-  car: VILLA_GARAGE_BAYS[0], pickup: VILLA_GARAGE_BAYS[1], suv: VILLA_GARAGE_BAYS[3],
+  car: VILLA_GARAGE_BAYS[0], pickup: VILLA_GARAGE_BAYS[1], suv: VILLA_GARAGE_BAYS[3], roadster: VILLA_GARAGE_BAYS[4], cabriolet: VILLA_GARAGE_BAYS[5],
 };
 /** The apron waypoint east of the house that every approach enters by. */
 // Leave enough straight approach for a full-size wheelbase to align before
@@ -170,13 +170,19 @@ export function villaParkRoute(vehicle: VillaParkVehicle, pose: VillaDrivingPose
   const spur = VILLA_AIRPORT_APPROACH_STATIONS, join = exterior ? spur[0]! : pose;
   const start = nearestNode(nodes, join.x, join.z), goal = nearestNode(nodes, apron.x, apron.z);
   const route = shortestPath(nodes, edges, start, goal).map(index => ({ x: nodes[index]!.x, z: nodes[index]!.z }));
-  if (!exterior) return [{ x: pose.x, z: pose.z }, ...smoothRoute(route), ...tail];
+  if (!exterior) {
+    // At the oval's east exit the nearest graph node can be behind us
+    // on the rim. Join the common driveway along its tangent instead.
+    if (pose.x>21 && pose.x<=27 && pose.z>=29 && pose.z<=38)
+      return [{ x:pose.x,z:pose.z },{x:29,z:26},{x:32,z:20},...tail];
+    return [{ x: pose.x, z: pose.z }, ...smoothRoute(route), ...tail];
+  }
   const approach:VillaParkPoint[]=[{x:pose.x,z:pose.z}];
   if(pose.x>96||Math.sin(pose.yaw)>.3) {
     const nearest=nearestNode(DRIVE_LOOP,pose.x,pose.z);
     approach.push(...DRIVE_LOOP.slice(pose.x<96?0:nearest));
   }
-  return [...approach,{x:60,z:13},...bayLink(bay.x).reverse(),{x:bay.x,z:bay.z}];
+  return [...approach,...bayLink(bay.x).reverse(),{x:bay.x,z:bay.z}];
 
 }
 /** Auto-park needs a car that is out on the estate or already sitting in its
@@ -301,5 +307,5 @@ export function advanceVillaPark(vehicle: VillaParkVehicle, pose: VillaDrivingPo
   const throttle = error > 0 ? direction * Math.min(.35, .06 + error * .45) : 0;
   if (Math.abs(speed) < .05 && Math.abs(throttle) > .1) run.stuck += dt; else run.stuck = 0;
   if (run.stuck > 6) run.failed = 'blocked';
-  return { input: { throttle, steer, brake: alongSpeed < -.04 || alongSpeed > wanted + Math.min(.12, wanted * .15), handbrake: false }, run, arrived: false };
+  return { input: { automatic:true, throttle, steer, brake: alongSpeed < -.04 || alongSpeed > wanted + Math.min(.12, wanted * .15), handbrake: false }, run, arrived: false };
 }

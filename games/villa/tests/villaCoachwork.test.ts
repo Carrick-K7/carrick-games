@@ -213,9 +213,9 @@ describe.each(specs)('$id fitted coachwork geometry', spec => {
   it('uses exterior smoke tint but retains low-opacity inner pane shader transmission', () => {
     const f = fixture(spec), hit = f.ray([0, spec.frontY, 3.5], [0, 0, -1])[0], glass = material(hit) as THREE.MeshPhysicalMaterial;
     expect(glass.transparent).toBe(true); expect(glass.opacity).toBeGreaterThanOrEqual(.60); expect(glass.depthWrite).toBe(false);
-    const shader = { vertexShader: '', fragmentShader: '#include <alphatest_fragment>', uniforms: {} } as Parameters<typeof glass.onBeforeCompile>[0];
+    const shader = { vertexShader: '', fragmentShader: '#include <opaque_fragment>', uniforms: {} } as Parameters<typeof glass.onBeforeCompile>[0];
     glass.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
-    expect(shader.fragmentShader).toContain('gl_FrontFacing ? 1.0 : 0.20');
+    expect(shader.fragmentShader).toContain('gl_FrontFacing ? .79+.21*film : .29+.44*film');
     expect(glass.forceSinglePass).toBe(true);
   });
   it('occludes upholstered door cards behind real exterior door skin from low and elevated views', () => {

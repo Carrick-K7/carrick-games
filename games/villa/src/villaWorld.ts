@@ -1,3 +1,5 @@
+import { southRailContact } from './villaSouthRoads.js';
+import { inSouth, southLocation } from './villaSouth.js';
 import { VILLA_CAR, VILLA_RACING, VILLA_SCOOTER } from './villaActivities.js';
 import { VILLA_ELEVATOR, villaElevatorShaftContains } from './villaElevator.js';
 import { VILLA_EAST_WALL as EAST, VILLA_WEST_WALL as WEST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH } from './villaEstateLayout.js';
@@ -330,6 +332,8 @@ function inRect(x: number, z: number, r: { minX: number; maxX: number; minZ: num
 export function villaFloor(y: number): number { return Math.max(0, Math.min(2, Math.floor((y + 0.15) / STOREY))); }
 export function villaRoomAt(p: VillaPosition): { id: string; name: string; zh: string } {
   const floor = villaFloor(p.y);
+  if (p.x>282 && p.x<348 && p.z>=-16 && p.z<=46) return {id:'hangar',name:'Private hangar',zh:'私人机库'};
+  if(p.z>180 && inSouth(p.x,p.z))return southLocation(p.x,p.z);
   if(p.y<3.4 && villaBadmintonContains(p.x,p.z)) return {id:'badminton-hall',name:'Indoor badminton court',zh:'室内羽毛球馆'};
   if (floor === 0 && p.z < VILLA_STREAM_BOUNDS.maxZ + 5) return { id: 'stream', name: 'North stream & woodland bridge', zh: '北侧小溪 · 林间木桥' };
   if (inRect(p.x, p.z, VILLA_APRON_CAR_PARK) || inRect(p.x, p.z, VILLA_APRON_CAR_PARK_NORTH) || inRect(p.x, p.z, VILLA_APRON_CAR_PARK_MID))
@@ -370,7 +374,7 @@ export function villaSupportAt(x: number, z: number, previousY: number, headHeig
   const bounds = VILLA_ESTATE_BOUNDS;
   if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) {
     const service = villaPrivateApronContains(x,z,PLAYER_RADIUS);
-    if (!service && !villaAirportApproachContains(x,z,PLAYER_RADIUS,true) && !villaPrivateFootContains(x,z,PLAYER_RADIUS)) return null;
+    if (!service && !inSouth(x,z,PLAYER_RADIUS) && !villaAirportApproachContains(x,z,PLAYER_RADIUS,true) && !villaPrivateFootContains(x,z,PLAYER_RADIUS)) return null;
     const y = villaTerrainHeight(x,z);
     return y <= previousY + .24 && y >= previousY - .30 ? y : null;
   }
@@ -404,6 +408,7 @@ export function villaSupportAt(x: number, z: number, previousY: number, headHeig
   return support;
 }
 export function villaCollides(p: VillaPosition, colliders: readonly VillaCollider[], height = 1.55): boolean {
+  if (southRailContact(p,0,PLAYER_RADIUS,PLAYER_RADIUS)) return true;
   return colliders.some(c => {
     if (p.y + height <= c.minY + 0.02 || p.y >= c.maxY - 0.025) return false;
     const narrow = colliderNarrowPhases.get(c);
@@ -432,7 +437,7 @@ export function moveVillaPlayer(position: VillaPosition, dx: number, dz: number,
   return p;
 }
 
-export interface VillaHotspot { id: LandingShelfId | 'pet-feeders' | 'private-plane' | 'executive-jet' | 'grand-jet' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
+export interface VillaHotspot { id: LandingShelfId | 'pet-feeders' | 'private-plane' | 'executive-jet' | 'grand-jet' | 'tea-cabinet' | 'tea-service' | 'badminton' | 'fireplace' | 'aquarium' | 'gaming' | 'tea' | 'roof' | 'car' | 'racing' | 'scooter' | 'media' | 'figures' | 'replicas' | 'elevator' | 'elevator-open' | 'elevator-close' | `elevator-floor-${number}` | 'snooker' | 'faucet' | 'tea-bar' | 'pickup' | 'suv' | 'roadster' | 'cabriolet' | 'swing' | 'camping-chair' | 'wardrobe-master' | 'fridge-freezer' | 'bath-door-west' | 'bath-door-east' | 'grill-west' | 'grill-centre' | 'grill-east' | `sofa-${string}` | `lounger-${string}` | `chair-${string}` | `stool-${string}` | `bed-${string}` | `pet-${VillaPetId}`; x: number; y: number; z: number; name: string; zh: string; radius?: number }
 export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   ...VILLA_ELEVATOR.floors.map(y => ({ id: 'elevator' as const, x: VILLA_ELEVATOR.centerX, y, z: VILLA_ELEVATOR.frontZ + 0.72, radius: 1.05, name: 'Call the elevator', zh: '呼叫电梯' })),
   ...VILLA_TEA_ROOM_HOTSPOTS,
@@ -447,9 +452,9 @@ export const VILLA_HOTSPOTS: readonly VillaHotspot[] = [
   { id: 'faucet', x: -5.67, y: 0, z: -7.2, radius: 1.05, name: 'Kitchen tap on / off', zh: '开关厨房水龙头' },
   { id: 'tea-bar', ...VILLA_TEA_BAR.approach, radius: 1.1, name: 'Brew a pot of tea', zh: '冲一壶茶' },
   { id: 'gaming', x: 6.65, y: 0, z: 4.3, radius: .75, name: 'Switch the gaming setup on / off', zh: '开关电竞设备' },
-  { id: 'car', ...VILLA_CAR.door, radius: 1.75, name: 'Open the driver door / take a seat', zh: '打开驾驶位车门 / 入座' },
-  { id: 'pickup', ...VILLA_PICKUP.door, radius: 2.15, name: 'Drive the pickup', zh: '驾驶皮卡' },
-  { id: 'suv', ...VILLA_SUV.door, radius: 2.1, name: 'Drive the SUV', zh: '驾驶 SUV' },
+  { id: 'car', ...VILLA_CAR.door, radius: 1.75, name:'Drive the Model S Plaid',zh:'驾驶 Model S Plaid' },
+  { id: 'pickup', ...VILLA_PICKUP.door, radius: 2.15, name: 'Drive the F-150 Platinum Plus', zh: '驾驶 F-150 Platinum Plus' },
+  { id: 'suv', ...VILLA_SUV.door, radius: 2.1, name: 'Drive the Cayenne Turbo GT', zh: '驾驶 Cayenne Turbo GT' },
   { id: 'racing', ...VILLA_RACING.exit, radius: 1.2, name: 'Sit in the simulator', zh: '坐进驾驶模拟器' },
   { id: 'media', ...VILLA_RACING.media, radius: 1.25, name: 'Screen input: PC / PlayStation / Switch', zh: '大屏信号源：PC / PlayStation / Switch' },
   { id: 'figures', x: 3.1, y: 0, z: 6.45, radius: 1.25, name: 'Original anime figure collection · display lights', zh: '原创动漫美少女手办 · 开关柜灯' },

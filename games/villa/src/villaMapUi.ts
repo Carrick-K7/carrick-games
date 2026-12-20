@@ -1,3 +1,5 @@
+import { inSouth } from './villaSouth.js';
+import { drawSouthMap } from './villaSouthMap.js';
 import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { VILLA_SCENIC_ROAD } from './villaDriving.js';
 import { VILLA_AIRFIELD } from './villaAirfieldLayout.js';
@@ -55,7 +57,7 @@ export interface VillaMapDrawOptions {
   state: {
     driving: VillaDrivingState;
     pickup: VillaDrivingState;
-    suv: VillaDrivingState;
+    suv: VillaDrivingState; roadster?:VillaDrivingState; cabriolet?:VillaDrivingState;
     scooter: { x: number; z: number; yaw: number };
     pets: VillaPetsState;
     bathDoors: VillaBathDoorState;
@@ -84,6 +86,7 @@ function eased(progress: number): number {
 
 function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOptions) {
   const { zh, dark, compact, scale: s, panel, position, yaw, state } = opts;
+  if (position.z>180 && inSouth(position.x,position.z))return drawSouthMap(ctx,opts);
   const estate=VILLA_ESTATE_BOUNDS,r=position.y>12||position.x>220||position.z>210?VILLA_FLIGHT_MAP_BOUNDS:VILLA_AIRPORT_MAP_BOUNDS;
   const regional=opts.journey?.destination==='airport' || position.x>estate.maxX || position.x<estate.minX || position.z>estate.maxZ || position.z<estate.minZ || position.y>12;
   const b=regional?{minX:Math.min(r.minX,position.x-12),maxX:Math.max(r.maxX,position.x+12),minZ:Math.min(r.minZ,position.z-12),maxZ:Math.max(r.maxZ,position.z+12)}
@@ -127,12 +130,12 @@ function drawEstateOverview(ctx: CanvasRenderingContext2D, opts: VillaMapDrawOpt
     rect(VILLA_PRIVATE_PROMENADE.minX,VILLA_PRIVATE_PROMENADE.maxX,VILLA_PRIVATE_PROMENADE.minZ,VILLA_PRIVATE_PROMENADE.maxZ,dark?'#b9ae8d':'#cdc2a1');
     ctx.strokeStyle=dark?'#d9c79a':'#8a6b3c';ctx.lineWidth=Math.max(1,scale*.9);ctx.lineJoin='round';
     for(const path of Object.values(VILLA_PRIVATE_TAXI_OUT)){ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.stroke();}
-    rect(terminal.x-terminal.width/2,terminal.x+terminal.width/2,terminal.z-terminal.depth/2,terminal.z+terminal.depth/2,dark?'#bdb6a3':'#decba6');
+    rect(terminal.x-terminal.depth/2,terminal.x+terminal.depth/2,terminal.z-terminal.width/2,terminal.z+terminal.width/2,dark?'#bdb6a3':'#decba6');
     ctx.fillStyle=dark?'#c9b58a':'#566454';ctx.beginPath();
     VILLA_AIRPORT_ASPHALT_OUTLINE.forEach((p,i)=>i?ctx.lineTo(mx(p.x),mz(p.z)):ctx.moveTo(mx(p.x),mz(p.z)));ctx.closePath();ctx.fill();
     ctx.font=`600 ${Math.max(11,Math.min(14,12*s))}px ${UI_FONT}`;ctx.fillStyle=dark?'#fff4dc':'#294234';
     ctx.textAlign='left';ctx.fillText(zh?'主屋':'Home',mx(estate.minX),mz(estate.minZ)-6);
-    ctx.textAlign='right';ctx.fillText(zh?'私人停机坪':'Private apron',mx(terminal.x)-4,mz(terminal.z)-9);
+    ctx.textAlign='right';ctx.fillText(zh?'私人停机坪':'Private apron',mx(160)-4,mz(60)-9);
     const bar=r===VILLA_FLIGHT_MAP_BOUNDS?200:50;ctx.textAlign='left';ctx.font=`500 ${Math.max(10,11*s)}px ${DATA_FONT}`;
     const bx=left+7,by=top+(b.maxZ-b.minZ)*scale-7;ctx.fillRect(bx,by,bar*scale,2);ctx.fillText(`${bar} m`,bx,by-3);
   } else {

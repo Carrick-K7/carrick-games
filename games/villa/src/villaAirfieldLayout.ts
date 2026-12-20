@@ -1,3 +1,4 @@
+import {hangarTow,VILLA_HANGAR} from './villaHangar.js';
 import {
   VILLA_AIRFIELD_PAVEMENT_Y, VILLA_PRIVATE_APRON, VILLA_PRIVATE_AIRCRAFT,
   VILLA_PRIVATE_WILLOW, VILLA_PRIVATE_SKYLARK, VILLA_PRIVATE_G700,
@@ -18,7 +19,8 @@ export type { VillaPrivateAircraft, VillaPrivateDoor, VillaPrivateStand, VillaPr
 
 export const VILLA_RUNWAY_MARKINGS={edgeInset:1.6,edgeWidth:.32,dashWidth:.62,dashLength:24,dashPitch:42};
 export const VILLA_AIRPORT_DROPOFF={x:114,z:22,radius:12,footway:1.5};
-export const VILLA_HANGAR={x:160,z:7,width:44,depth:42};
+export {VILLA_HANGAR};
+export const HANGAR_TOW_LINE=Array.from({length:65},(_,i)=>hangarTow(VILLA_PRIVATE_G700,i/64));
 export const VILLA_AIRFIELD={
   pavementY:VILLA_AIRFIELD_PAVEMENT_Y,benchY:-.06,terminal:VILLA_HANGAR,
   apron:VILLA_PRIVATE_APRON,privateApron:VILLA_PRIVATE_APRON,
@@ -101,7 +103,9 @@ export function villaPrivateTaxiFits(x: number, z: number, heading: number,
 export function villaAirfieldPavementContains(x: number, z: number, inset = 0): boolean {
   if (!(inset >= 0)) return false;
   const on = (px: number, pz: number) => VILLA_AIRFIELD_PAVED.some(
-    r => px >= r.minX && px <= r.maxX && pz >= r.minZ && pz <= r.maxZ) || VILLA_TAXI_STRIPS.some(t=>nearLine(px,pz,t.line,t.half));
+    r => px >= r.minX && px <= r.maxX && pz >= r.minZ && pz <= r.maxZ) || VILLA_TAXI_STRIPS.some(t=>nearLine(px,pz,t.line,t.half))
+    || (px>145 && pz<62 && (nearLine(px,pz,HANGAR_TOW_LINE,11) ||
+      Math.abs(px-VILLA_HANGAR.x)<=VILLA_HANGAR.depth/2 && Math.abs(pz-VILLA_HANGAR.z)<=VILLA_HANGAR.width/2));
   if (inset === 0) return on(x, z);
   const d = inset / Math.SQRT2;
   for (const [dx, dz] of [[inset, 0], [-inset, 0], [0, inset], [0, -inset],

@@ -1,3 +1,4 @@
+import { inSouth, southHeight } from './villaSouth.js';
 import { VILLA_STREAM_BOUNDS, villaStreamTerrainHeight, villaStreamBridgeHeight } from './villaStream.js';
 import { villaAirportApproachContains, villaAirportFootprintFits, villaAirportRoadbedHeight, villaAirportRoadbedNear } from './villaAirportApproachLayout.js';
 import { VILLA_SOUTH_GATE } from './villaSouthGateLayout.js';
@@ -6,7 +7,7 @@ import { VILLA_AIRFIELD, VILLA_APRON_SERVICE_Y, villaPrivateApronContains, villa
  * Pure game-local datums: World, vehicles and scene all consume this file.
  */
 export const VILLA_ESTATE_BOUNDS = { minX: -40, maxX: 62, minZ: -58, maxZ: 162 } as const;
-export const VILLA_GARAGE_EXTENT = { minX: 28.2, maxX: 62, minZ: -26, maxZ: 2, roofY: 3.5 } as const;
+export const VILLA_GARAGE_EXTENT = { minX: 28.2, maxX: 62, minZ: -26, maxZ: 2, roofY: 7.55 } as const;
 /** The garage's own plan, derived from the shell so the walls and the bays can
  *  never drift apart. The shell walls are 0.22 m thick on their centre line. */
 const garageInnerMaxZ = VILLA_GARAGE_EXTENT.maxZ - .11;
@@ -33,9 +34,8 @@ const northRowBackZ = mm(garageInnerMaxZ - southRowDepth - aisleWidth - galleryR
 /** The drive line through the central aisle, clear of the columns and of
  *  the marked walkway band. */
 const aisleZ = mm(garageInnerMaxZ - southRowDepth - aisleWidth / 2);
-/** Where a vehicle stands in an open gallery bay: the middle of the row, so
- *  every vehicle in the fleet parks wholly inside every one of the eight. */
-const galleryBayZ = mm((northRowFrontZ + northRowBackZ) / 2);
+
+
 export const VILLA_GARAGE_PLAN = {
   innerMinX: VILLA_GARAGE_EXTENT.minX + .11,
   innerMaxX: VILLA_GARAGE_EXTENT.maxX - .11,
@@ -61,39 +61,17 @@ export const VILLA_GARAGE_PLAN = {
     eastX: 61.2,
   },
 } as const;
-/** The eight roller-door bays along the garage's south wall. The south wall cuts
- *  one doorway per bay in THIS list, so the list must hold the row that has
- *  doors and nothing else: two overlapping doorways leave their timber jambs
- *  standing inside one another, and those jambs block the cars in the real
- *  doors. The first four keep the pickup's own anchors and every approach. */
+// One display line, with a separate, car-free passage for the pet path.
+// All five driving positions have a clear approach at least 4.45 m wide.
 export const VILLA_GARAGE_BAYS = [
-  { id: 'sedan', row: 'south', x: 32.4, z: -2.6, doorMinX: 30.2, doorMaxX: 34.7 },
-  { id: 'pickup', row: 'south', x: 37.7, z: -2.6, doorMinX: 35.5, doorMaxX: 39.9 },
-  { id: 'reserved-1', row: 'south', x: 42.2, z: -2.6, doorMinX: 40.3, doorMaxX: 44.2 },
-  { id: 'reserved-2', row: 'south', x: 46.9, z: -2.6, doorMinX: 44.9, doorMaxX: 49 },
-  { id: 'bay-05', row: 'south', x: 50.65, z: -2.6, doorMinX: 49.2, doorMaxX: 52.1 },
-  { id: 'bay-06', row: 'south', x: 53.75, z: -2.6, doorMinX: 52.3, doorMaxX: 55.2 },
-  { id: 'bay-07', row: 'south', x: 56.85, z: -2.6, doorMinX: 55.4, doorMaxX: 58.3 },
-  { id: 'bay-08', row: 'south', x: 59.95, z: -2.6, doorMinX: 58.5, doorMaxX: 61.4 },
+  { id:'sedan', row:'south', x:32.4, z:-2.6, doorMinX:30.1, doorMaxX:34.8 },
+  { id:'pickup', row:'south', x:38.25, z:-2.6, doorMinX:35.8, doorMaxX:40.7 },
+  { id:'passage', row:'south', x:42.65, z:-2.6, doorMinX:41, doorMaxX:44.3 },
+  { id:'suv', row:'south', x:46.9, z:-2.6, doorMinX:44.6, doorMaxX:49.2 },
+  { id:'roadster', row:'south', x:52.8, z:-2.6, doorMinX:50.3, doorMaxX:55.3 },
+  { id:'cabriolet', row:'south', x:58.8, z:-2.6, doorMinX:56.3, doorMaxX:61.3 },
 ] as const;
-/** The eight open gallery bays on the north side of the central aisle. They face
- *  the aisle and carry no roller door, so the one south drive reaches every one.
- *  The row stops 1.09 m short of the shell's east wall: the pickup's own outer
- *  front corner sweeps 1.75 m east of a bay's centre line on the turn out of
- *  the aisle, so the easternmost bay's centre has to stand at x <= 60.14 for
- *  that corner to clear the wall at 61.89. */
-export const VILLA_GARAGE_GALLERY_BAYS = [
-  { id: 'north-01', row: 'north', x: 38.1, z: galleryBayZ, doorMinX: 36.65, doorMaxX: 39.55 },
-  { id: 'north-02', row: 'north', x: 41.2, z: galleryBayZ, doorMinX: 39.75, doorMaxX: 42.65 },
-  { id: 'north-03', row: 'north', x: 44.3, z: galleryBayZ, doorMinX: 42.85, doorMaxX: 45.75 },
-  { id: 'north-04', row: 'north', x: 47.4, z: galleryBayZ, doorMinX: 45.95, doorMaxX: 48.85 },
-  { id: 'north-05', row: 'north', x: 50.5, z: galleryBayZ, doorMinX: 49.05, doorMaxX: 51.95 },
-  { id: 'north-06', row: 'north', x: 53.6, z: galleryBayZ, doorMinX: 52.15, doorMaxX: 55.05 },
-  { id: 'north-07', row: 'north', x: 56.7, z: galleryBayZ, doorMinX: 55.25, doorMaxX: 58.15 },
-  { id: 'north-08', row: 'north', x: 59.8, z: galleryBayZ, doorMinX: 58.35, doorMaxX: 61.25 },
-] as const;
-/** All sixteen bays, the roller-door row first. */
-export const VILLA_GARAGE_ALL_BAYS = [...VILLA_GARAGE_BAYS, ...VILLA_GARAGE_GALLERY_BAYS] as const;
+export const VILLA_GARAGE_ALL_BAYS = VILLA_GARAGE_BAYS.filter(b=>b.id!=='passage');
 /** The workshop corner: the north-west strip the gallery row leaves free for
  *  the benches, the tool board and the charging pedestal. No bay reaches it. */
 export const VILLA_GARAGE_WORKSHOP = {
@@ -264,6 +242,7 @@ export function villaTerrainGroundHeight(x: number, z: number): number {
 }
 /** Traversable surface includes timber, while the lawn mesh uses raw ground. */
 export function villaTerrainHeight(x: number, z: number): number {
+  if(z>180 && inSouth(x,z))return z<224?villaTerrainGroundHeight(x,z)*(224-z)/44:southHeight(x,z);
   if (z > VILLA_ESTATE_BOUNDS.maxZ || x > VILLA_ESTATE_BOUNDS.maxX) {
     if (villaPrivateApronContains(x,z)) return VILLA_APRON_SERVICE_Y;
     if (villaPrivateWalkContains(x,z)) return VILLA_AIRFIELD.pavementY;
@@ -277,6 +256,7 @@ type XZ = { x:number; z:number };
 export function villaVehicleLandFits(pose:XZ & {yaw:number}, footprint:readonly XZ[], bounds:{ minX:number;maxX:number;minZ:number;maxZ:number }, halfWidth:number, halfLength:number, height:number) {
   const b=VILLA_ESTATE_BOUNDS;
   if(bounds.minX>=b.minX && bounds.maxX<=b.maxX && bounds.minZ>=b.minZ && bounds.maxZ<=b.maxZ)return true;
+  if(bounds.minZ>=156 && footprint.every(p=>inSouth(p.x,p.z)))return true;
   if(villaPrivateApronFootprintFits(footprint))return true;
   const seam=bounds.minX<b.maxX && bounds.maxX>b.maxX && Math.abs(pose.z-13)<VILLA_SOUTH_GATE.clearHalf+halfLength;
   if(!seam && !villaAirportApproachContains(pose.x,pose.z))return false;

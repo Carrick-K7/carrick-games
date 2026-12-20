@@ -106,6 +106,7 @@ export function registerVillaInteractionTests() {
     await page.waitForFunction(() => /吃饱|full/.test(document.getElementById('gameCanvas')!.dataset.villaUseFeedback!));
     expect(await page.locator('#gameCanvas').evaluate(c => JSON.parse(c.dataset.villaPets!).find((p: any) => p.id === 'dog').feedCount)).toBe(1);
     await installVillaSwitchTarget(page);
+    await page.locator('#helpBtn').tap();
     await page.locator('#siteBrand').tap();
     await expect(page.locator('#' + VILLA_SWITCH_ID)).toBeVisible();
     await expect(page.locator('[data-villa-use]')).toHaveCount(0); expect(errors).toEqual([]);

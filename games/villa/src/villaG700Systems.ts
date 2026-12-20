@@ -1,5 +1,6 @@
+import {hangarTow,TOW_SECONDS} from './villaHangar.js';
 import type { VillaFlightState } from './villaFlight.js';
-import { VILLA_HANGAR, VILLA_PRIVATE_G700 as stand, VILLA_TOUCHDOWN } from './villaAirfieldLayout.js';
+import { VILLA_PRIVATE_G700 as stand, VILLA_TOUCHDOWN } from './villaAirfieldLayout.js';
 
 type Control={id:string;label:string};
 const approach=(x:number,target:number,d:number)=>x+Math.sign(target-x)*Math.min(d,Math.abs(target-x));
@@ -24,7 +25,9 @@ export class G700Systems {
   brightness=1;
   version=0;
   blocksWalk(x:number,z:number) {
-    return this.towing && Math.abs(x-stand.x)<17 && z>VILLA_HANGAR.z-18 && z<stand.z+18;
+    if(!this.towing)return false;
+    const jet=hangarTow(stand,this.towProgress);
+    return Math.hypot(x-jet.x,z-jet.z)<18;
   }
   get towing(){return this.towProgress!==Number(this.stored);}
   get dispatch(){return this.engines.every(Boolean)&&this.fuel>0&&!this.towing&&!this.stored;}
@@ -35,11 +38,11 @@ export class G700Systems {
     if(s.phase==='parked'){
       if(this.towing&&this.opening===1&&!door){
         const before=this.towProgress;
-        this.towProgress=approach(before,Number(this.stored),dt/28);
-        const z=stand.z+(VILLA_HANGAR.z-stand.z)*this.towProgress;
-        const travel=z-s.z;
-        s.wheelAngle-=travel/.425;s.noseWheelAngle-=travel/.25;
-        s.z=z;
+        this.towProgress=approach(before,Number(this.stored),dt/TOW_SECONDS);
+        const pose=hangarTow(stand,this.towProgress);
+        const travel=pose.s-hangarTow(stand,before).s;
+        s.wheelAngle+=travel/.425;s.noseWheelAngle+=travel/.25;
+        s.x=pose.x;s.z=pose.z;s.heading=pose.heading;
         if(!this.towing){this.groundPower=true;this.version++;}
       }
       return;

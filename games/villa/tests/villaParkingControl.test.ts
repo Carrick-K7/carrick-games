@@ -60,7 +60,11 @@ describe.each(profiles)('$id automatic parking with the real high-speed drivetra
 
 it('keeps legitimate away-from-bay road travel progressing instead of cancelling reverse on a timer', () => {
   const state = { ...createVillaDriving(), x: 40, z: 26, yaw: 2.6 }, run = createVillaParkRun();
-  run.active = true; run.points = villaParkRoute('car', state);
+  // The common motor court now goes directly home here. Feed the
+  // controller the original long diversion to exercise reverse hysteresis.
+  run.active = true;
+  const diversion=Array.from({length:35},(_,i)=>({x:40-.25*i,z:26+i}));
+  run.points=[...diversion,...villaParkRoute('car',{x:31.5,z:60,yaw:2.6})];
   const bay = villaParkBay('car'), startDistance = Math.hypot(state.x - bay.x, state.z - bay.z);
   let firstRemaining = Infinity;
   for (let step = 0; step < 60 * 12; step++) {

@@ -15,7 +15,7 @@ import { villaCollides } from '../src/villaWorld.js';
 import { villaCarOverlaps } from '../src/villaDriving.js';
 import { villaPickupOverlaps } from '../src/villaPickup.js';
 import { fitExteriorGlass } from '../src/villaExteriorBuildEnvelope.js';
-import { VILLA_GARAGE_BAYS, VILLA_GARAGE_GALLERY_BAYS } from '../src/villaEstateLayout.js';
+import { VILLA_GARAGE_BAYS, VILLA_GARAGE_ALL_BAYS } from '../src/villaEstateLayout.js';
 import { VILLA_ESTATE_ROAD_PATHS } from '../src/villaDrivingCourse.js';
 import { VILLA_PET_VISIT_ROUTE } from '../src/villaPets.js';
 
@@ -90,7 +90,7 @@ describe('Villa night optics, field and existing lamp budget',()=>{
     for(const b of VILLA_GARAGE_BAYS)for(let z=-2;z<=8;z+=.25){
       const pose={x:b.x,z,yaw:0};expect(boxes.some(c=>villaPickupOverlaps(pose,c)),b.id).toBe(false);
     }
-    for(const b of VILLA_GARAGE_GALLERY_BAYS)for(let z=-10.5;z<=-6.5;z+=.25){
+    for(const b of VILLA_GARAGE_ALL_BAYS)for(let z=-10.5;z<=-6.5;z+=.25){
       const pose={x:b.x,z,yaw:0};expect(boxes.some(c=>villaPickupOverlaps(pose,c)),b.id).toBe(false);
     }
     for(const path of VILLA_ESTATE_ROAD_PATHS)for(let i=1;i<path.length;i++) {

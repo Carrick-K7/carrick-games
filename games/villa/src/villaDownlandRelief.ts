@@ -1,3 +1,4 @@
+import { inSouth, southHeight } from './villaSouth.js';
 import { brookIndex, excavateBrookValley, VILLA_BROOK_STATIONS } from './villaBrookSurvey.js';
 import { brookTriangleY, surveyBrookLand, VILLA_BROOK_TURF, villaBrookTurfHeight } from './villaBrookLandscape.js';
 import { VILLA_AIRFIELD, VILLA_APRON_SERVICE_Y, villaAirfieldPavementContains, villaPrivateApronContains, villaPrivateWalkContains } from './villaAirfieldLayout.js';
@@ -139,7 +140,9 @@ function meadowDistance(x:number,z:number){
 function estateGrade(x:number,z:number){
   const field=Math.hypot(Math.max(68-x,x-202,0),Math.max(-18-z,z-192,0));
   const strip=Math.hypot(Math.max(85-x,x-2420,0),Math.max(70-z,z-356,0));
-  return easeDowns(0,113,Math.min(field,strip));
+  const drive=Math.min(Math.hypot(x-14,Math.max(213-z,0)),Math.hypot(Math.max(0,x-14),z-Math.min(340,291-.26*x)));
+  const pad=Math.hypot(Math.max(160-x,x-353,0),Math.max(-16-z,z-49,0));
+  return easeDowns(0,113,Math.min(field,strip))*easeDowns(0,58,pad)*easeDowns(11,94,drive);
 }
 let home:VillaGrassSurvey|undefined, region:VillaGrassSurvey|undefined;
 export function villaHomeDownsSurvey():VillaGrassSurvey {
@@ -149,7 +152,9 @@ export function villaHomeDownsSurvey():VillaGrassSurvey {
     const site=meadowDistance(x,z)-10;if(site<=0)return -1.43;
     const road= villaAirportApproachEdgeDistance(x,z,85)-25;if(road<=0)return -1.43;
     const h=relief(i,j), roadInfluence=road<60?(h/gradeCap(road))**4*(1-easeDowns(42,60,road)):0;
-    return -1.43+estateGrade(x,z)*easeDowns(0,49,Math.min(x+315,365-x,z+267,412-z))*h/(1+(h/gradeCap(site))**4+roadInfluence)**.25;
+    // A low shoulder frames the south avenue without intruding on the runway.
+    const shoulder=14*Math.exp(-(((x-101)/32)**2+((z-372)/25)**2));
+    return -1.43+shoulder*easeDowns(0,20,412-z)+estateGrade(x,z)*easeDowns(0,49,Math.min(x+315,365-x,z+267,412-z))*h/(1+(h/gradeCap(site))**4+roadInfluence)**.25;
   });
 }
 /** Safe flight box is INSET from the rendered horizon; it is not a clipping
@@ -201,7 +206,12 @@ export function villaRegionalGrassSurvey():VillaGrassSurvey {
     const foot=x>0?1-easeDowns(625,825,x):1-easeDowns(645,908,-x);
     const basin=foot*easeDowns(-909,-752,z)*(1-easeDowns(-310,-151,z));
     const foreland=altitude+( -.58+.31*Math.sin(x/133)-altitude)*basin;
-    return -1.46+(foreland+1.46)*beyondHome*estateGrade(x,z);
+    const natural=-1.46+(foreland+1.46)*beyondHome*estateGrade(x,z);
+    // Shape the supporting ground too, leaving clearance for the finer
+    // surface and avoiding a deep gully below the southern fairways.
+    if(z<=230 || x>=1900 || x<=-9600)return natural;
+    const deck=southHeight(x,z)-1.46;
+    return Math.min(deck,Math.max(natural,Math.min(26,deck)*easeDowns(395,608,z)));
   });
 }
 const bracket=(points:number[],v:number)=>{let lo=0,hi=points.length-1;while(lo+1<hi){const m=(lo+hi)>>>1;if(points[m]!<=v)lo=m;else hi=m;}return lo;};
@@ -242,6 +252,7 @@ export function villaBrookedGroundHeight(x:number,z:number){
  * snow massif are obstacles, not alternative landing surfaces. */
 export function villaFlightGroundHeight(x:number,z:number):number {
   if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
+  if(z>180&&inSouth(x,z))return villaTerrainHeight(x,z);
   if(villaPrivateApronContains(x,z))return VILLA_APRON_SERVICE_Y;
   if(villaAirfieldPavementContains(x,z)||villaPrivateWalkContains(x,z))return VILLA_AIRFIELD.pavementY;
   if(villaEstateContains(x,z))return villaTerrainHeight(x,z);

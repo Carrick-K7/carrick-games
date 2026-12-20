@@ -134,21 +134,12 @@ describe('maintained estate sward', () => {
       expect(bytes(g.index!.array).equals(bytes(replay.index!.array))).toBe(true);
       expect(g.index!.count / 3).toBeLessThanOrEqual(57_705); // previous single tiller batch
       const p = g.getAttribute('position'), c = g.getAttribute('color'), cells = new Set<string>(), cut: number[] = [], meadow: number[] = [];
-      // Reference: the blade field of this 1.26.0 build. The generator itself is
-      // unchanged since bec75b77, but its random stream shifts whenever a station
-      // is cleared (plantLawn skips the draws of a blocked site), so the enlarged
-      // garage — which now reaches the east edge band — its bay apron, the glass
-      // walkway's deck, the pavilion's flags and apron, the bent creek's banks and
-      // the moved garage drive re-drew every later station. Measured against the
-      // 1.25.0 field: every retained five-vertex record still matched byte for
-      // byte, with zero root or tip displacement (4,614 retained; 11,899 added and
-      // 13,210 omitted behind the shifted stream). These hashes pin zero root or
-      // tip displacement against THIS field; the pigment assertions below are
-      // unchanged. The relocated hall and the tree belt clear no station: they
-      // only trim submitted triangles, which the camera budget below covers.
+      // 1.28.0 restores planting where the diagonal drives used to be.
+      // The reviewed field contains 17,036 five-vertex blades. Keep their
+      // survey fixed independently of the pigments and growth checks below.
       const digest = (values: ArrayBufferView) => createHash('sha256').update(bytes(values)).digest('hex');
-      expect(digest(p.array)).toBe('2d5ee46d1fced1b286a9ec3a5902a2d33d266e80a1374e650d2c538761f220f3');
-      expect(digest(g.getAttribute('normal').array)).toBe('6d859b25078a1ab24fbb63909a3e1ac9f99d8a3b21cc8cc8acf64fcb504551aa');
+      expect(digest(p.array)).toBe('211b06d0bffa0c5de9526f4631f1d26e25558d4c39dfa4bb71506efc1e0fe91f');
+      expect(digest(g.getAttribute('normal').array)).toBe('690f28d0efa3658503afa3789cec88d74736742c3586ae9491d5807ce75fa3ce');
       const freshRG: number[] = [], wornRG: number[] = [];
       let interior = 0, openInterior = 0, southBlades = 0, maxHueShift = 0, minGreenLead = Infinity, cutEdge = Infinity, footHits = 0;
       for (let i = 0; i < p.count; i++) {

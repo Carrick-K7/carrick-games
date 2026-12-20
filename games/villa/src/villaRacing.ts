@@ -89,6 +89,26 @@ export function advanceVillaRace(state: VillaRaceState, input: { throttle: numbe
   }
 }
 
+// The rally is painted on a small in-world monitor. Keep the tiers irregular
+// but fixed to each tree while the camera approaches it.
+function rallyPine(ctx:CanvasRenderingContext2D,x:number,y:number,size:number,id:number){
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+  const lean=.038*Math.sin(id*1.8);
+  ctx.fillStyle='#664f3b';ctx.fillRect(-.03,-1.68,.06,1.68);
+  for(const side of [-1,1]){
+    for(let j=0;j<14;j++){
+      const b=.36+j*.115, v=Math.sin(id*3+j*11+side*9);
+      const reach=side*(.51-.034*j)*(.85+.17*v);
+      const top=lean*b,tip=-b+.055+v*.07;
+      ctx.fillStyle=side===1?(j%2?'#365f48':'#41694b'):(j%2?'#244736':'#2f5540');
+      ctx.beginPath();ctx.moveTo(top,-b-.26);ctx.quadraticCurveTo(top+reach*.4,-b-.02,reach,tip-.08);
+      for(let k=7;k>=1;k--)ctx.lineTo(reach*k/8,tip+(k%2?.012:-.072)+.022*Math.sin(k*j));
+      ctx.lineTo(top,-b);ctx.closePath();ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 /** In-world 16:9 screen, not an overlay. Drawing never advances the session. */
 export function drawVillaRace(ctx: CanvasRenderingContext2D, w: number, h: number, state: VillaRaceState): void {
   ctx.save(); ctx.scale(w / 960, h / 540);
@@ -145,11 +165,7 @@ export function drawVillaRace(ctx: CanvasRenderingContext2D, w: number, h: numbe
     if (slice % 3 === 0) for (const side of [-1, 1]) {
       const x = near.x + near.half * side * (1.5 + .5 * (1 + Math.sin(slice * 7 + side)));
       const size = (105 + 30 * Math.sin(slice * 3)) * near.p;
-      ctx.fillStyle = '#63533e'; ctx.fillRect(x - size * .045, near.y - size, size * .09, size);
-      for (let crown = 0; crown < 3; crown++) {
-        const y = near.y - size * (.35 + crown * .42), width = size * (.57 - crown * .1);
-        poly(crown % 2 ? '#345640' : '#294c3d', [[x, y - size], [x - width, y], [x + width, y]]);
-      }
+      rallyPine(ctx,x,near.y,size,slice+side);
     }
     for (const rock of state.obstacles) {
       const z = (rock.distance - state.distance % VILLA_RACE_LAP_LENGTH + VILLA_RACE_LAP_LENGTH) % VILLA_RACE_LAP_LENGTH;

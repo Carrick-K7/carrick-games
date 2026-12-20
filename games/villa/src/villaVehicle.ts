@@ -24,9 +24,9 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   const car = new THREE.Group(); car.name = 'villa-vehicle';
   car.position.set(VILLA_CAR.center.x, VILLA_CAR.center.y, VILLA_CAR.center.z);
   car.userData = { kind: 'vehicle', style: 'electric-fastback-sedan', forward: '+Z', driverSide: '+X', hollowCabin: true }; parent.add(car);
-  const paint = new THREE.MeshPhysicalMaterial({ color: 0xd3ddda, roughness: .34, metalness: .20, clearcoat: .86, clearcoatRoughness: .19 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0xf0f0ed, roughness: .222, metalness: .28, clearcoat: 1, clearcoatRoughness: .10 });
   const dark = villaMaterial(0x20292d, .64), rubber = villaMaterial(0x151719, .91), silver = villaMaterial(0xc2cdcf, .35, .28);
-  const upholstery = villaMaterial(0xe2dfd1, .86), insert = villaMaterial(0xb8c0b5, .90), seam = villaMaterial(0x88948e, .78), wood = villaMaterial(0xa1704a, .64);
+  const upholstery = villaMaterial(0xe2dfd1, .86), insert = villaMaterial(0xc4bba8, .72), seam = villaMaterial(0x88948e, .78), wood = villaMaterial(0x50362c, .51);
   const glass = coachGlass(0x526974, .65);
   const roofGlass = new THREE.MeshPhysicalMaterial({ color: 0x243238, roughness: .23, metalness: .23, clearcoat: 1, clearcoatRoughness: .16 });
   const headlight = new THREE.MeshPhysicalMaterial({ color: 0xc9dfea, emissive: 0xb8d9e8, emissiveIntensity: .55, roughness: .24, clearcoat: .94, clearcoatRoughness: .10 });
@@ -56,7 +56,7 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   ]);
   coachHatch(body, hull, -2.34, paint, dark, silver, taillight, headlight);
   hull.arches(body, paint, dark);
-  const tyres = coachWheels(body, { axles, x: .875, y: .355, radius: .347, width: .15, spokes: 5, design: 'aero' }, rubber, dark, silver, paint);
+  const tyres = coachWheels(body, { axles, x: .875, y: .355, radius: .347, width: .15, spokes: 5, design: 'aero' }, rubber, dark, silver, dark);
   // Tucked aerodynamic closeout under the sill; no visible road through the rear valance.
   body.box(0,.222,-.10,1.60,.048,3.97,dark,.018);
   // A wrapped, swept-back nose with actual front-facing lamp recesses. The
@@ -64,6 +64,8 @@ export function createVillaVehicle(parent: THREE.Object3D): {
   coachCoolingFins(body, intake, true, 13);
   coachLine(body, t => intake(t, .10, .022), silver, .004, 24);
   for (const lamp of [left, right]) coachHeadlamp(body, lamp, silver, headlight, 'fastback');
+  // Slim front camera surround below the hood joint and dark forged wheels.
+  body.geometry(coachSheet(16,3,(u,v)=>hull.fascia(2.34,(u-.5)*.743,.806+.047*v+.041*(2*u-1)**2,.004),[0,0,1]),dark);
   coachFasciaPatch(body, hull, -2.34, -.91, .91, .12, .29, dark, .007);
   coachPanel(glazing, canopy.roof, roofGlass, [0, 1, 0], [0, -.033, 0], 28, 30);
   canopy.frame(body, paint, dark);

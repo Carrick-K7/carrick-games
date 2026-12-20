@@ -1,3 +1,4 @@
+import {VILLA_GARAGE_ALL_BAYS} from './villaEstateLayout.js';
 import * as THREE from 'three';
 import {villaBadmintonRoofAt} from './villaBadmintonLayout.js';
 import {villaGlassWalkwayRoofAt} from './villaGlassWalkway.js';
@@ -52,7 +53,7 @@ export function villaRainFloor(x: number, z: number): number {
   if (villaStreamContains(x, z, 0, true)) floor = Math.max(floor, VILLA_STREAM.waterY);
   for (const building of VILLA_ESTATE_BUILDINGS) {
     if (x < building.minX - .3 || x > building.maxX + .3 || z < building.minZ - .3 || z > building.maxZ + .3) continue;
-    floor = Math.max(floor, building.id === 'garage' ? 3.63 : 7.24);
+    floor = Math.max(floor, building.id === 'garage' ? building.roofY+.13 : 7.24);
   }
   const head = VILLA_HEADHOUSE;
   if (x >= head.minX && x <= head.maxX && z >= head.minZ && z <= head.maxZ) floor = Math.max(floor, head.roofTop);
@@ -91,6 +92,8 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
     register(room,s.bulb,'path',s.id,'#ffce9f',pier?19:wide?.85:low?.73:1.8,pier?12:wide?2.65:low?2.6:3.9,pier?36:15);
   }
   const b = new VillaModelBuilder(root, 'villa-room-light-fixtures');
+  for(const bay of VILLA_GARAGE_ALL_BAYS)for(const side of [-1,1])
+    b.box(bay.x+side*1.65,6.973,bay.z,.084,.018,6.77,glow('garage'),.004);
   const metal = villaMaterial('#504b44', .64, .3), pale = villaMaterial('#d8d3c4', .78);
   for (const room of VILLA_HOME_LIGHTS) for (const [index, p] of room.fixtures.entries()) {
     const light = glow(room.id), marker = new THREE.Object3D();
@@ -110,7 +113,7 @@ export function createVillaHomeModel(parent: THREE.Object3D): VillaHomeModel {
       register(room,bulb,'ceiling',room.id,bedroom?'#ffcfab':domestic?'#ffd4ac':room.id==='garage'?'#ffe3c3':'#ffe0bc',15,
         room.id==='garage'?17:bedroom?10.4:COMPACT_ENCLOSED_ROOMS.has(room.id)?10.5:14,32);
       if(room.id!=='terrace') {
-        const ceiling = room.id === 'gallery-2' ? 10.48 : room.id === 'garage' ? 3.38 : room.floor * 3.6 + 3.39;
+        const ceiling = room.id === 'gallery-2' ? 10.48 : room.id === 'garage' ? 7.18 : room.floor * 3.6 + 3.39;
         makeCeilingFixture(b,room.id,p,ceiling,metal,pale,light);
       }
     }

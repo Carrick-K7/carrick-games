@@ -1,0 +1,255 @@
+/* One quiet, always reachable pause control. All navigation is inside it. */
+#overflowBtn,
+#overflowMenu :is(.menu-game-switch, .menu-group-title),
+.game-app:has(
+    #overflowMenu:not([hidden]),
+    #helpOverlay:not([hidden]),
+    div[data-villa-terminal]:not([hidden]),
+    #gameCanvas[data-villa-map='true'],
+    dialog[open]
+  )
+  #helpBtn {
+  display: none;
+}
+#helpBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  top: calc(var(--safe-top) + 12px);
+  right: calc(var(--safe-right) + 14px);
+  background: rgba(19, 40, 34, 0.74);
+  border: 1px solid #eddbab66;
+  border-radius: 50%;
+  box-shadow: none;
+  color: #fff4db;
+  backdrop-filter: blur(6px);
+}
+#helpBtn::before,
+#helpBtn::after {
+  content: '';
+  height: 14px;
+  width: 2px;
+  background: currentColor;
+}
+#helpBtn:is(:hover, :focus-visible) {
+  background: #264639;
+  color: #ffe0a4;
+}
+@media (pointer: fine) and (min-width: 1110px) {
+  #helpBtn {
+    top: calc(var(--safe-top) + 22px);
+    right: calc(var(--safe-right) + 24px);
+  }
+  #helpBtn::before {
+    content: 'Esc';
+    background: none;
+    width: auto;
+    height: auto;
+    font: 500 13px var(--villa-data);
+  }
+  #helpBtn::after {
+    display: none;
+  }
+}
+#shellBackdrop {
+  background: linear-gradient(90deg, #0a171973, #0a171942, #102220bb);
+  backdrop-filter: blur(5px);
+}
+#overflowMenu {
+  --gold: #e6cc98;
+  --ink: #fbf4e4;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) auto;
+  margin-block: auto;
+  width: clamp(368px, 35vw, 530px);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: clamp(14px, 5vh, 70px) clamp(22px, 3.5vw, 60px);
+  justify-content: center;
+  background: linear-gradient(158deg, #263f36fc, #102a25fd 53%, #10241ffd);
+  color: var(--ink);
+  border: 0;
+  border-left: 1px solid #f1d69a55;
+  border-radius: 0;
+  box-shadow: -16px 0 70px #111b193d;
+  animation: none;
+}
+#overflowMenu .app-header {
+  padding: 0 0 22px;
+  min-height: 0;
+  border: 0;
+}
+#overflowMenu .wordmark {
+  display: grid;
+  gap: 9px;
+  color: var(--ink);
+  font: 600 clamp(30px, 3vw, 44px) / 1.22 var(--villa-title);
+}
+#overflowMenu .wordmark:lang(zh) {
+  letter-spacing: 0.13em;
+}
+#overflowMenu .wordmark::before {
+  content: 'CARRICK   /   VILLA';
+  white-space: pre;
+  color: var(--gold);
+  font: 500 11px var(--villa-data);
+  letter-spacing: 0.31em;
+}
+#overflowMenu .menu-body {
+  flex: 0 1 auto;
+  margin: 0 -10px;
+  padding: 4px 10px;
+  scrollbar-width: thin;
+}
+#overflowMenu .menu-section {
+  padding: 0;
+  border: 0;
+}
+#overflowMenu #currentGameActions {
+  display: grid;
+  gap: 0;
+}
+#overflowMenu :is(.menu-action, #menuCloseBtn, #siteBrand) {
+  color: inherit;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  position: static;
+  width: 100%;
+  min-height: clamp(46px, 6.5vh, 64px);
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid #f7e3bc29;
+  background: none;
+  box-shadow: none;
+  font: 500 16px/1.45 var(--font-ui);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+}
+#overflowMenu :is(.menu-action, #menuCloseBtn, #siteBrand):lang(zh) {
+  letter-spacing: 0.1em;
+}
+#overflowMenu #menuCloseBtn {
+  margin-bottom: 8px;
+  color: #142d26;
+  background: var(--gold);
+  font: 600 20px var(--villa-title);
+}
+#overflowMenu :is(.menu-action, #menuCloseBtn, #siteBrand)::after {
+  color: var(--gold);
+  font: 500 12px var(--villa-data);
+  letter-spacing: 0;
+}
+#overflowMenu #menuCloseBtn::after {
+  content: 'Esc';
+  color: #394930;
+}
+#overflowMenu [data-action-id='villa-house']::after {
+  content: 'P';
+}
+#overflowMenu [data-action-id='villa-map']::after {
+  content: 'M';
+}
+#overflowMenu [data-action-id='villa-home']::after {
+  content: 'H';
+}
+#overflowMenu [data-action-id='villa-immersive']::after {
+  content: 'I';
+}
+#overflowMenu [data-action-id='villa-immersive'][aria-pressed='true']::after {
+  content: '✓   I';
+}
+#overflowMenu [data-action-id='villa-guide']::after {
+  content: '?';
+}
+#overflowMenu [data-action-id='villa-settings']::after {
+  content: '›';
+  font-size: 20px;
+}
+#overflowMenu #siteBrand {
+  color: var(--gold);
+  font-size: 14px;
+  border: 0;
+  margin-top: 10px;
+}
+#overflowMenu #siteBrand::after {
+  content: '↗';
+  font-size: 18px;
+}
+#overflowMenu :is(.menu-action, #siteBrand):is(:hover, :focus-visible) {
+  background: #f8e9c213;
+}
+#overflowMenu :focus-visible {
+  outline: 2px solid #fff2c7;
+  outline-offset: 1px;
+}
+#overflowMenu #menuVersions {
+  margin: 6px 12px;
+  padding: 0;
+  border: 0;
+  color: #b1c6bb;
+  font-size: 11px;
+}
+#overflowMenu #restartBtn {
+  display: none;
+}
+.vt-settings .menu-group-title {
+  display: none;
+}
+.vt-settings .menu-label {
+  color: inherit;
+}
+@media (max-width: 550px) {
+  #overflowMenu {
+    width: 100%;
+    max-width: none;
+    inset: 0;
+    padding: calc(22px + var(--safe-top)) calc(24px + var(--safe-right)) calc(20px + var(--safe-bottom))
+      calc(24px + var(--safe-left));
+  }
+}
+@media (max-height: 540px) {
+  #overflowMenu {
+    width: 100%;
+    max-width: none;
+    inset: 0;
+    padding: calc(10px + var(--safe-top)) calc(24px + var(--safe-right)) calc(10px + var(--safe-bottom))
+      calc(24px + var(--safe-left));
+  }
+  #overflowMenu .app-header {
+    padding-bottom: 8px;
+  }
+  #overflowMenu .wordmark {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    font-size: 22px;
+  }
+  #overflowMenu #currentGameActions {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 22px;
+  }
+  #overflowMenu #menuVersions {
+    display: none;
+  }
+  #overflowMenu #siteBrand {
+    margin: 0;
+  }
+}
+@media (pointer: coarse) {
+  #overflowMenu #menuCloseBtn::after {
+    content: '›';
+    font-size: 20px;
+  }
+  #overflowMenu .menu-action[data-action-id]::after {
+    content: '›';
+    font-size: 20px;
+  }
+  #overflowMenu .menu-action[aria-pressed='true']::after {
+    content: '✓';
+  }
+}

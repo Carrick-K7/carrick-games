@@ -8,7 +8,7 @@ import { VILLA_SOUTH_GATE as G, registerVillaPoweredGateLeaf } from './villaSout
 import type { VillaCollider } from './villaWorld.js';
 
 type Traveller={x:number;z:number;speed?:number};
-interface RoadUsers {driving?:Traveller;pickup?:Traveller;suv?:Traveller;scooter?:Traveller}
+interface RoadUsers {driving?:Traveller;pickup?:Traveller;suv?:Traveller;roadster?:Traveller;cabriolet?:Traveller;scooter?:Traveller}
 const stroke=G.clearHalf+.19, travelSeconds=2.35, dwellSeconds=2.4;
 const ease=(v:number)=>v*v*(3-2*v);
 const detect=(p:Traveller|undefined,vehicle:boolean)=>{
@@ -63,7 +63,7 @@ export function createVillaSouthGate(parent:THREE.Object3D,stoneMap?:THREE.Textu
     update(time:number,eye:Traveller,users:RoadUsers,darkness:number,gardenLevel=1){
       if(!Number.isFinite(time))return false;
       opal.emissiveIntensity=gardenLevel*villaPathCircuit(darkness)*1.12;
-      const here=detect(eye,false)||detect(users.driving,true)||detect(users.pickup,true)||detect(users.suv,true)||detect(users.scooter,true);
+      const here=detect(eye,false)||detect(users.driving,true)||detect(users.pickup,true)||detect(users.suv,true)||detect(users.roadster,true)||detect(users.cabriolet,true)||detect(users.scooter,true);
       const reset=!Number.isFinite(last)||time<last;
       if(reset)lastPresence=-Infinity;
       if(here)lastPresence=time;

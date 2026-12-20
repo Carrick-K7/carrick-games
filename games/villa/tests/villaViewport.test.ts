@@ -34,7 +34,7 @@ describe('villaUseCircle safe-area placement', () => {
   });
 });
 
-describe('Villa HUD clears the brand/help/menu cluster', () => {
+describe('Villa HUD clears the menu', () => {
   // Exercise the actual HUD-only methods without creating a canvas, renderer or game loop.
   function hud(width: number, height: number, safe: typeof VIEWPORTS[number]['safe'], touchMode: boolean, immersive: boolean, snookerActive = false, activity: 'walking'|'badminton'|'plane'|'jet'|'car' = 'walking') {
     return Object.assign(Object.create(VillaGame.prototype), {
@@ -62,8 +62,8 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
               expect(button.y + button.h, button.id).toBeLessThanOrEqual(height - safe.bottom);
               for (const other of buttons) if (button !== other) expect(rectsOverlap(button, other), `${button.id}/${other.id}`).toBe(false);
             }
-            expect(game.utilityButtons().map(b => b.id)).toEqual(['map', 'terminal']);
-            expect(buttons.filter(b => ['map', 'terminal'].includes(b.id))).toHaveLength(2);
+            expect(game.utilityButtons().map(b => b.id)).toEqual(['map']);
+            expect(buttons.filter(b => ['map','terminal'].includes(b.id))).toHaveLength(1);
             expect(buttons.some(b => ['time', 'home', 'immersion'].includes(b.id))).toBe(false);
           }
         });
@@ -76,7 +76,7 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
       const layout=villaDrivingTouchLayout(width,height,1,{top:safe.top,right:safe.right,bottom:safe.bottom,left:safe.left},mode!=='badminton');
       const controls=hud(width,height,safe,true,false,false,mode).buttons(), use=layout.use;
       const expected=mode==='badminton'?['badminton-end']:['flight-ap','flight-power-down','flight-power-up','brake'];
-      expect(controls.map(b=>b.id)).toEqual(['map','terminal',...expected]);
+      expect(controls.map(b=>b.id)).toEqual(['map',...expected]);
       for(const b of controls){expect(b.w).toBeGreaterThanOrEqual(44);expect(b.h).toBeGreaterThanOrEqual(44);
         expect(b.x).toBeGreaterThanOrEqual(safe.left);expect(b.y).toBeGreaterThanOrEqual(safe.top);
         expect(b.x+b.w).toBeLessThanOrEqual(width-safe.right);expect(b.y+b.h).toBeLessThanOrEqual(height-safe.bottom);
@@ -113,26 +113,26 @@ describe('Villa HUD clears the brand/help/menu cluster', () => {
       expect(hud(width,height,safe,touch,true,false,'car').buttons().some(b=>b.id==='road-nav')).toBe(false);
     }
   });
-  it('makes the location card the map and wraps only the terminal on narrow phones', () => {
+  it('makes the location card the map in each safe area', () => {
     const safe = VIEWPORTS[0].safe;
     expect(hud(320, 568, safe, true, false).utilityButtons()).toMatchObject([
-      { id: 'map', x: 12, y: 12, w: 56, h: 44 }, { id: 'terminal', label: 'Terminal', x: 232, y: 68, w: 76, h: 44 },
+      { id: 'map', x: 12, y: 12, w: 56, h: 44 },
     ]);
     expect(hud(390, 844, safe, true, false).utilityButtons()).toMatchObject([
-      { id: 'map', x: 12, y: 12, w: 56, h: 44 }, { id: 'terminal', x: 90, y: 12, w: 76, h: 44 },
+      { id: 'map', x: 12, y: 12, w: 56, h: 44 },
     ]);
     expect(hud(844, 390, VIEWPORTS[3].safe, true, false).utilityButtons()).toMatchObject([
-      { id: 'map', x: 59, y: 12, w: 56, h: 44 }, { id: 'terminal', x: 497, y: 12, w: 76, h: 44 },
+      { id: 'map', x: 59, y: 12, w: 56, h: 44 },
     ]);
     expect(hud(1280, 720, safe, false, false).utilityButtons()).toMatchObject([
-      { id: 'map', x: 24, y: 22, w: 294, h: 44 }, { id: 'terminal', x: 938, y: 22, w: 118, h: 44 },
+      { id: 'map', x: 24, y: 22, w: 294, h: 44 },
     ]);
     expect(hud(320, 568, safe, true, true).utilityButtons()).toEqual(hud(320, 568, safe, true, false).utilityButtons());
   });
 
-  it('keeps snooker aim/power/Shot geometry and uses the old immersive slot for Terminal', () => {
+  it('keeps snooker aim/power/Shot geometry clear of the map', () => {
     expect(hud(320, 568, VIEWPORTS[0].safe, true, false, true).buttons()).toMatchObject([
-      { id: 'map', x: 12, y: 12, w: 56, h: 44 }, { id: 'terminal', x: 208, y: 66, w: 44, h: 44 },
+      { id: 'map', x: 12, y: 12, w: 56, h: 44 },
       { id: 'aim-left', x: 12, y: 66, w: 44, h: 44 }, { id: 'aim-right', x: 64, y: 66, w: 44, h: 44 },
       { id: 'power-down', x: 12, y: 118, w: 44, h: 44 }, { id: 'power-up', x: 64, y: 118, w: 44, h: 44 },
       { id: 'reset-activity', x: 12, y: 513, w: 44, h: 44 }, { id: 'shoot', x: 256, y: 66, w: 44, h: 44 },

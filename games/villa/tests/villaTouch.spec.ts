@@ -47,7 +47,7 @@ villaCore('villa coarse-pointer map and real multi-touch use usable targets and 
   await canvas.screenshot({ path: test.info().outputPath('villa-mobile-map.png') });
   await page.touchscreen.tap(geometry.close.x, geometry.close.y);
   await expect(canvas).toHaveAttribute('data-villa-map', 'false');
-  await page.locator('#overflowBtn').tap();
+  await page.locator('#helpBtn').tap();
   await page.locator('#currentGameActions [data-action-id="villa-home"]').tap();
   await expect(canvas).toHaveAttribute('data-villa-position', '{"x":0,"y":0,"z":11.5}');
 

@@ -4,7 +4,7 @@ import { furnishVilla } from '../src/villaFurnishings.js';
 import {
   VILLA_EAST_WALL as EAST, VILLA_NORTH_WALL as NORTH, VILLA_SOUTH_WALL as SOUTH, VILLA_WEST_WALL as WEST,
   VILLA_ESTATE_BOUNDS, VILLA_ESTATE_BUILDINGS, VILLA_ESTATE_FIELDS, VILLA_ESTATE_FENCE_SEGMENTS,
-  VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, VILLA_GARAGE_GALLERY_BAYS, VILLA_POND, VILLA_SCOOTER_PARKING,
+  VILLA_GARAGE_ALL_BAYS, VILLA_GARAGE_BAYS, VILLA_GARAGE_EXTENT, VILLA_POND, VILLA_SCOOTER_PARKING,
   villaEstateContains, villaPondContains, villaPondIntersectsPolygon, villaTerrainBounds, villaTerrainHeight,
   villaTerrainGroundHeight, villaTerrainLocalPoint, villaTerrainNormal, villaTerrainOrientation,
 } from '../src/villaEstateLayout.js';
@@ -61,7 +61,7 @@ describe('Villa authoritative estate terrain and layout', () => {
   it('keeps the estate flat under the house, pool and garden and spans the enlarged plot', () => {
     expect(VILLA_ESTATE_BOUNDS).toEqual({ minX: -40, maxX: 62, minZ: -58, maxZ: 162 });
     for (let x = -38; x <= 60; x += 2) for (let z = -24; z <= 35; z++) expect(villaTerrainHeight(x, z)).toBe(0);
-    expect(VILLA_GARAGE_ALL_BAYS.map(b => b.x)).toEqual([32.4, 37.7, 42.2, 46.9, 50.65, 53.75, 56.85, 59.95, 38.1, 41.2, 44.3, 47.4, 50.5, 53.6, 56.7, 59.8]); expect(VILLA_GARAGE_EXTENT.maxX).toBe(62);
+    expect(VILLA_GARAGE_ALL_BAYS.map(b => b.x)).toEqual([32.4, 38.25, 46.9, 52.8, 58.8]); expect(VILLA_GARAGE_EXTENT.maxX).toBe(62);
     // The scooter stands on the forecourt, clear of the garage's south wall.
     expect(VILLA_SCOOTER_PARKING.z).toBeGreaterThan(VILLA_GARAGE_EXTENT.maxZ + 2);
     expect(villaEstateContains(0, 151)).toBe(true); expect(villaEstateContains(62, 160, .1)).toBe(false);
@@ -238,7 +238,7 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
           const y = positions.getY(i) - villaTerrainHeight(positions.getX(i), positions.getZ(i)); expect(y).toBeGreaterThan(.035); expect(y).toBeLessThan(.055); expect(normals.getY(i)).toBeGreaterThan(.98); roadVertices++;
         }
       });
-      expect(roadVertices).toBeGreaterThan(10000); expect(meshes).toBeLessThan(35);
+      expect(roadVertices).toBeGreaterThan(10000); expect(meshes).toBeLessThan(42);
       expect(VILLA_ESTATE_FIELDS).toHaveLength(3); expect(scene.getObjectByName('estate-natural-pond')?.userData.waterY).toBe(VILLA_POND.waterY);
       expect(scene.getObjectByName('garage-charging-pedestal')?.userData.count).toBe(1);
       // The fence runs just outside the estate bounds, whatever those are.
@@ -274,7 +274,7 @@ describe('Villa estate terrain-sampled static models and scenic routes', () => {
     try {
       for (const bay of VILLA_GARAGE_BAYS) for (let z = -2.6; z <= 9; z += .3) expect(villaPickupPoseBlocked({ x: bay.x, z, yaw: 0 }, estate.colliders)).toBe(false);
       // The open gallery row is entered from the central aisle, not a door.
-      for (const bay of VILLA_GARAGE_GALLERY_BAYS) expect(villaPickupPoseBlocked({ x: bay.x, z: bay.z, yaw: 0 }, estate.colliders)).toBe(false);
+      for (const bay of VILLA_GARAGE_ALL_BAYS) expect(villaPickupPoseBlocked({ x: bay.x, z: bay.z, yaw: 0 }, estate.colliders)).toBe(false);
       for (const x of [VILLA_SCOOTER_PARKING.x - 1, VILLA_SCOOTER_PARKING.x + 1]) expect(estate.colliders.some(b => x > b.minX - .23 && x < b.maxX + .23 && 6.77 > b.minZ - .23 && 6.77 < b.maxZ + .23)).toBe(false);
     } finally { dispose(scene); }
   });

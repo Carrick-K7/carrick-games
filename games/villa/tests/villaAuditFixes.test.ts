@@ -240,7 +240,7 @@ describe('Villa audit fixes: interactions, rendering, lighting, mirrors, map & t
   }, 20_000);
 
   it('declares complete road-fleet specs for sedan, pickup and SUV', () => {
-    expect(VILLA_ROAD_VEHICLES).toEqual(['car', 'pickup', 'suv']);
+    expect(VILLA_ROAD_VEHICLES).toEqual(['car', 'pickup', 'suv','roadster','cabriolet']);
     for (const id of VILLA_ROAD_VEHICLES) {
       const spec = VILLA_ROAD_SPECS[id];
       expect(spec.limits.maxSpeed).toBeGreaterThan(20);

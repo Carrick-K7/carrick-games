@@ -1,3 +1,4 @@
+import {VILLA_GARAGE_ALL_BAYS} from './villaEstateLayout.js';
 import type { VillaPosition } from './villaWorld.js';
 import { VILLA_PATH_LIGHTS } from './villaPathLights.js';
 import { POOL, VILLA_WEST_WALL, VILLA_GARAGE_EXTENT } from './villaEstateLayout.js';
@@ -23,7 +24,7 @@ export const VILLA_HOME_LIGHTS: readonly VillaHomeLight[] = [
   { id: 'gym', name: 'Gym & hobby room', zh: '健身多功能房', floor: 0, fixtures: [{ x: 11.3, y: 3.1, z: -13.6 }] },
   { id: 'cinema', name: 'Home cinema', zh: '影音室', floor: 0, fixtures: [{ x: 22.6, y: 3.1, z: -13.6 }] },
   { id: 'east-lounge', name: 'Living & media lounge', zh: '起居厅', floor: 0, fixtures: [{ x: 22.6, y: 3.1, z: -4.5 }, { x: 22.6, y: 3.1, z: 5 }] },
-  { id: 'garage', name: 'Garage & workshop', zh: '车库工坊', floor: 0, fixtures: [{ x: 32.4, y: 3.24, z: -2.8 }, { x: 40, y: 3.24, z: -2.8 }, { x: 47, y: 3.24, z: -2.8 }] },
+  { id: 'garage', name: 'Garage & workshop', zh: '车库工坊', floor: 0, fixtures: VILLA_GARAGE_ALL_BAYS.map(b=>({x:b.x,y:7.04,z:b.z})) },
   { id: 'gallery-0', name: 'Ground floor hall', zh: '一楼走廊', floor: 0, fixtures: [{ x: 0, y: 3.14, z: 5.8 }, { x: 0, y: 3.14, z: -8.0 }, { x: 0, y: 3.14, z: -15.5 }] },
   { id: 'master', name: 'Primary bedroom', zh: '主卧', floor: 1, fixtures: [{ x: -19.5, y: 6.72, z: 3 }, { x: -9.3, y: 6.72, z: 4.8 }] },
   // Swapped west wing: the guest bedroom now owns the north strip, the dressing

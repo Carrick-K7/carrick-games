@@ -21,9 +21,9 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   readonly doorProgress: number;
 } {
   const root = new THREE.Group(); root.name = 'villa-pickup'; root.userData = { kind: 'vehicle', style: 'utility-pickup', forward: '+Z', driverSide: '+X', hollowCabin: true, openCargoBed: true }; parent.add(root);
-  const paint = new THREE.MeshPhysicalMaterial({ color: 0x829b88, metalness: .07, roughness: .46, clearcoat: .48, clearcoatRoughness: .31 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0x233747, metalness: .39, roughness: .23, clearcoat: 1, clearcoatRoughness: .11 });
   const dark = villaMaterial(0x27302e, .65), rubber = villaMaterial(0x1d2221, .92), metal = villaMaterial(0xc2cac4, .38, .28);
-  const fabric = villaMaterial(0x5f6c60, .88), insert = villaMaterial(0xc1aa87, .96), stitch = villaMaterial(0xd6c9b0, .84);
+  const fabric = villaMaterial(0x874e36, .64), insert = villaMaterial(0xb88964, .68), stitch = villaMaterial(0xd6c9b0, .84);
   const glass = coachGlass(0x597277, .62);
   const headlight = new THREE.MeshStandardMaterial({ color: 0xf2ecd2, emissive: 0xe7e4c4, emissiveIntensity: .44, roughness: .26 });
   const tail = new THREE.MeshPhysicalMaterial({ color: 0xa6352d, emissive: 0xa02d24, emissiveIntensity: .20, roughness: .36, clearcoat: .86, clearcoatRoughness: .16 });
@@ -47,7 +47,7 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
   }
   hull.deckPanel(body, paint, 1.21, 2.78, dark);
   const [grille, leftLamp, rightLamp] = hull.endPanel(body, paint, 2.78, [
-    { rect: [-.61, .61, .382, .810], shape: 'grille', depth: .057, stock: dark },
+    { rect: [-.61, .61, .276, .83], shape: 'grille', depth: .057, stock: dark },
     { rect: [-.625, -.987, .54, .938], shape: 'wing', depth: .036, stock: dark },
     { rect: [.625, .987, .54, .938], shape: 'wing', depth: .036, stock: dark },
   ]);
@@ -126,7 +126,19 @@ export function createVillaPickupModel(parent: THREE.Object3D): {
     coachMix(-2.827 + .006 * u, -2.752, v)], metal, [0, 1, 0], [0, -.008, 0], 4, 3);
   // A softly wrapped utility face rather than a cab-width rectangular block.
   // The lamp housings, slats and textured lower bumper share its curved skin.
-  coachCoolingFins(body, grille, true, 12);
+  coachCoolingFins(body, grille, false, 11);
+  // Full-height satin surround, dark centre medallion and a body-colour
+  // lower return distinguish the Platinum grille from the work truck.
+  for(const v of [.035,.966])coachLine(body,t=>grille(t,v,.04),metal,.019,16);
+  for(const u of [.018,.982])coachLine(body,t=>grille(u,t,.04),metal,.019,7);
+  const crest=grille(.5,.5,.045);
+  for(const [r,d,stock] of [[1,.004,metal],[.9,.01,paint]] as const)
+    body.geometry(new THREE.CircleGeometry(1, 24).scale(.112*r, .052*r, 1), stock, [crest[0], crest[1], crest[2]+d+.004]);
+
+  for(const side of [-1,1]) {
+    for(const v of [.08,.89])coachLine(body,t=>(side===1?rightLamp:leftLamp)(t,v,.021),headlight,.014,9);
+    coachLine(body,t=>(side===1?rightLamp:leftLamp)(.91,.08+.81*t,.021),headlight,.014,12);
+  }
   for (const v of [.13, .42, .71]) body.geometry(coachSheet(18, 3, (u, h) => grille(u, v + h * .060,
     .015 + .015 * Math.sin(Math.PI * h)), [0, 0, 1]), metal);
   for (const lamp of [leftLamp, rightLamp]) coachHeadlamp(body, lamp, metal, headlight, 'utility');

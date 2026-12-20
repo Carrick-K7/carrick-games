@@ -1,8 +1,9 @@
+import {VILLA_HANGAR as h} from './villaHangar.js';
 import { VILLA_AIRFIELD as field } from './villaAirfieldLayout.js';
 import { VILLA_EXECUTIVE_JET as jet } from './villaExecutiveJetModelDatums.js';
 
 // Private hangar and the west stand. Heights are relative to the apron.
-const solids=[[160,7,22.1,21.1,0,12],[90,90,5.6,6,0,3.59]] as const;
+const solids=[[h.x,h.z,h.depth/2+1,h.width/2+1,0,h.height],[h.x,-7,22,4.4,0,5.8],[90,90,5.6,6,0,3.59]] as const;
 // Local boxes around the shell and swept/turned-up wing sections. Do not use
 // a 21-m wide, 6-m tall ground-height box: it would seal even the centreline
 // by the terminal signs. Geometry-based CPU tests independently enclose the
@@ -22,7 +23,7 @@ for (const side of [-1,1]) for (const [l,r,b,t,n,a] of [
  * here changes the pose. Outside the campus or well above its tallest mast no
  * work is needed. A tilted wing and aft T-plane have different clearances. */
 export function villaExecutiveObstacleFloor(x:number,z:number,heading:number,pitch:number,bank:number,y:number):number {
-  if (x<55 || x>212 || z< -40 || z>126 || y>28) return -Infinity;
+  if (x<55 || x>h.x+60 || z< -40 || z>126 || y>28) return -Infinity;
   const c=Math.cos(heading),s=Math.sin(heading),ac=Math.abs(c),as=Math.abs(s);
   const cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch);
   let floor=-Infinity;

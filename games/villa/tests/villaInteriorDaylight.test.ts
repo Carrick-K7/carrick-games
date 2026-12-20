@@ -86,13 +86,15 @@ describe('surveyed room daylight', () => {
     // The far gallery point stands NORTH of the stair void (its north end moved
     // to z=-12.9 with the four-way stair), not beside its skylight.
     expect(sample(5.4,4.6,8).sky).toBeGreaterThan(sample(6.8,4.8,-13.8).sky*4);
-    // The paving blocks the lower hemisphere: no bright 'outside ground' leaking up into rear bays.
-    expect(sample(46,.23,.8).sky).toBeGreaterThan(sample(46,.8,-8.2).sky*3);
+    // The new clerestory lights the central aisle. Compare the deep rear
+    // wall and the open door at equal height, and bound the aisle separately.
+    expect(sample(46,.8,.8).sky).toBeGreaterThan(sample(46,.8,-20).sky*3);
+    expect(sample(46,.8,-8.2).sky).toBeLessThan(.17);
     expect(sample(-22.3,3.34,3.2).bounce).toBeGreaterThan(sample(-15,3.34,3).bounce*1.7);
   });
 
   it('keeps balcony, courtyard, terrace, garage roof and space beneath the floors neutral', () => {
-    for (const p of [[-8,3.63,10.3],[-17,1.65,19.5],[-24.41,.6,3],[12,7.22,-4],[44,3.62,-2],[45,1.3,3],[0,-.11,2]])
+    for (const p of [[-8,3.63,10.3],[-17,1.65,19.5],[-24.41,.6,3],[12,7.22,-4],[44,7.69,-2],[45,1.3,3],[0,-.11,2]])
       expect(sample(p[0],p[1],p[2])).toEqual({ direct:1, sky:1, bounce:0, inside:false });
     expect(sample(2.2,8.5,.65).inside).toBe(true); expect(sample(2.2,8.5,.65).direct).toBeGreaterThan(.9);
     expect(sample(2.2,10.72,.65).inside).toBe(false); // roof surface above stair pavilion

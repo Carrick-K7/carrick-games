@@ -8,12 +8,12 @@ export function addVillaAirportApproach(parent:THREE.Object3D){
   const root=new THREE.Group();root.name='villa-airport-approach';parent.add(root);
   const b=new AirportStock(root,'estate / east drive',new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}));
   const asphalt=0x777972,kerb=0xddd0b8;
-  // Retain the original south gate as a short garden drive.
+  // The south avenue extends the open south spur.
   b.sheet(10,30,(u,v)=>{
     const x=7.9+12.2*u,z=150+30*v;
     return [x,villaTerrainGroundHeight(x,z)+.022,z];
   },asphalt,[0,1,0]);
-  b.box(46.5,.005,18.5,11,.024,5.02,asphalt);
+
   b.box(45.5,.006,9,33,.024,14,asphalt);
   b.sheet(52,1,(u,v)=>{
     const x=62+u*52;return [x,.015+villaAirportRoadbedHeight(x,13,()=>0),10+6*v];
