@@ -3,6 +3,7 @@ import { planAI, type AIShot, type SnookerGame } from './engine';
 export interface Position {
   snapshot: ReturnType<SnookerGame['snapshot']>;
   difficulty: SnookerGame['difficulty'];
+  pace: SnookerGame['world']['pace'];
 }
 
 /** At most one search in flight. A reset or difficulty change retires its worker. */
@@ -37,7 +38,11 @@ export class Planner {
           if (worker === this.worker) this.fallback();
         };
         this.pending = true;
-        worker.postMessage({ snapshot: game.snapshot(), difficulty: game.difficulty } satisfies Position);
+        worker.postMessage({
+          snapshot: game.snapshot(),
+          difficulty: game.difficulty,
+          pace: game.world.pace,
+        } satisfies Position);
         return null;
       } catch {
         this.fallback();

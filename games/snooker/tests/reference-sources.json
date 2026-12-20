@@ -1,0 +1,55 @@
+{
+  "equipment": {
+    "rules": "https://wpbsa.com/wp-content/uploads/2198_WPBSA-Rulebook-2024-25.pdf#page=11",
+    "sections": ["Section 1.1(a–g)", "Section 1.2"],
+    "fitter": "https://blog.betway.com/snooker/are-the-pockets-on-snooker-tables-really-getting-bigger/",
+    "manufacturer": "https://www.xingpaibilliard.com/news/hydt/2026/04/27/32203.html",
+    "gaugeDrawing": "https://patentimages.storage.googleapis.com/3a/2a/c4/4bc68f75ed5de9/GB2418490A.pdf#page=8",
+    "scope": "The published playing dimensions and marks are testable. The drawing and interview explain gauge use but give no calibrated WST cut coordinates. The contemporary model supplies its own jaws, leather and circular slate openings.",
+    "verifiedTemplates": [],
+    "realTableTrials": []
+  },
+  "cloth": {
+    "standard": "https://ru-billiards.ucoz.ru/Books/Addition01/2009_Mathavan.pdf#page=6",
+    "fast": "Estimate from the cue-ball run-outs in the broadcast below. See cloth.test.ts for the two sample groups and the estimator. Neither preset is a tournament specification.",
+    "replayPace": "fast"
+  },
+  "broadcast": {
+    "video": "https://www.youtube.com/watch?v=yg-DU7by4v8",
+    "durationSource": "https://www.guinnessworldrecords.com/world-records/fastest-147-break-in-snooker",
+    "event": "1997 World Championship, first round, O’Sullivan v Price",
+    "firstStrikeMs": 760,
+    "timingMethod": "Slow playback at 0.22x. Each sample is [player start ms, player end ms, white centre x, y] in a video viewport normalized to 1257 px width. The impact estimate is the midpoint between the last stationary and first moving capture midpoints, rounded to 10 ms. The third capture confirms motion. Pixel coordinates from cutaways are for timing only. The original sample clock and XY observations remain unchanged.",
+    "strikeReviews": [
+      {"shot":2,"originalMs":10390,"strikeMs":10490,"samples":[[10458,10485,536.37,468.46],[10494,10520,544,468.97],[10526,10566,577.36,476.95]]},
+      {"shot":4,"originalMs":27240,"strikeMs":27130,"samples":[[27106,27130,649.13,447.2],[27136,27162,647.58,447.74],[27170,27192,612.99,454.05]]},
+      {"shot":8,"originalMs":62070,"strikeMs":62240,"samples":[[62214,62238,479.79,436.98],[62243,62268,493.96,442.94],[62273,62297,511.9,450.89]]},
+      {"shot":9,"originalMs":69500,"strikeMs":69690,"samples":[[69652,69680,448.47,302.95],[69691,69722,448.94,303.78],[69736,69771,456.73,314.25]]},
+      {"shot":18,"originalMs":153700,"strikeMs":157110,"samples":[[157086,157108,443.7,257.6],[157114,157134,446.06,261.64],[157163,157183,453.67,278.33]]},
+      {"shot":20,"originalMs":171920,"strikeMs":171990,"samples":[[171970,171989,707.33,471.65],[171997,172018,698.23,475.74],[172050,172065,680.19,485.59]]},
+      {"shot":22,"originalMs":192030,"strikeMs":192240,"samples":[[192217,192239,405.94,463.39],[192247,192273,411.86,462.31],[192284,192310,447.78,461.37]]},
+      {"shot":29,"originalMs":249530,"strikeMs":249550,"samples":[[249529,249549,772.79,402.69],[249555,249573,752.45,396.87],[249605,249626,712.81,386.93]]},
+      {"shot":30,"originalMs":258550,"strikeMs":258470,"samples":[[258450,258468,530,442.99],[258474,258495,541.48,452.16],[258525,258546,561.3,469.54]]},
+      {"shot":32,"originalMs":279940,"strikeMs":280050,"samples":[[280019,280055,611.93,215.9],[280060,280078,622.36,204.66],[280084,280105,642.38,184.75]]},
+      {"shot":36,"originalMs":308130,"strikeMs":308280,"samples":[[308254,308275,791.76,464.64],[308281,308301,774.88,469.6],[308331,308351,743.38,478.51]]}
+    ],
+    "recordSeconds": 308,
+    "units": "Milliseconds on the published player clock. Millimetres from the baulk cushion and the green side cushion. Each path tuple contains milliseconds since that strike, x, y. Null rest means unobserved.",
+    "pockets": ["green corner", "green side middle", "black end green side", "yellow corner", "yellow side middle", "black end yellow side"],
+    "pocketBasis": "Direction means visible ball travel toward the pocket. Inferred means the entry is obscured or the camera changes. Neither establishes a full ordered contact list.",
+    "sampling": "White connected components on the main view, filtered by size, cloth area and fixed blue or black spot. Timestamp at the midpoint of the capture interval. Time gaps and cuts are left empty. Stationary runs and spot checks supply the resting coordinates.",
+    "projection": {
+      "videoWidthPx": 1257,
+      "referenceOriginPx": [31,12],
+      "whiteVerticalCorrectionPx": 1.45,
+      "stationMetres": [0.737,1.7845,2.67675,3.245],
+      "stationYPx": [125.75,261.75,399.2,503.2],
+      "mapping": "With relative pixel centres u,v after correction, X=(v-B)/(A+C*v) and Y=0.889-(u-587.8-0.0112*(v-125))*(1-C*X)/(267.5*(1-C*0.737)). X,Y in metres.",
+      "A": 99.8488722853914,
+      "B": 44.68706773574404,
+      "C": 0.082209509049612
+    },
+    "limits": "Broadcast estimates have unknown camera, timing and occlusion error. They were used for fitting. The 1997 equipment, cloth speed, initial spin and striking forces are unmeasured. The 1997 film does not validate modern table geometry.",
+    "verifiedContactOrders": []
+  }
+}

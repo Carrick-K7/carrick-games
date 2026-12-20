@@ -1,3 +1,4 @@
+import { TABLE } from './table-spec';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -33,7 +34,7 @@ function joinery(root: T.Object3D) {
 }
 const matte = (color: number) => new T.MeshStandardMaterial({ color, roughness: 0.76 });
 const glow = (color: number) => new T.MeshBasicMaterial({ color, toneMapped: false });
-const floor = -0.829;
+const floor = -TABLE.bedHeight;
 
 function sign(
   parent: T.Object3D,

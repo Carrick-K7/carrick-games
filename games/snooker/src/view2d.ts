@@ -1,4 +1,5 @@
 import {
+  TABLE,
   W,
   H,
   R,
@@ -15,7 +16,7 @@ import {
   clamp,
 } from './engine';
 import { shaftPosition, type CuePose } from './stroke';
-import { POCKET_CAPS } from './pocket-shape';
+import { POCKET_CAPS } from './table-spec';
 export type TableSize = {
   width: number;
   height: number;
@@ -28,6 +29,7 @@ export type TableSize = {
 export type ViewState = {
   venue: 'masters' | 'club';
   cameraLocked: boolean;
+  instantCamera: boolean;
   cameraMode: 'table' | 'smart';
   angle: number;
   power: number;
@@ -45,7 +47,7 @@ export type ViewState = {
   position: number;
 };
 export interface TableRenderer {
-  render(game: SnookerGame, state: ViewState): void;
+  render(game: SnookerGame, state: ViewState): void | boolean;
   resize(size: TableSize): void;
   point(x: number, y: number): Vec | null;
   project(p: Vec): Vec;
@@ -111,7 +113,8 @@ export class View2D implements TableRenderer {
     c.shadowOffsetY = this.scale * 0.09;
     c.fillStyle = '#211b16';
     c.beginPath();
-    c.roundRect(-0.178, -0.178, W + 0.356, H + 0.356, 0.09);
+    const rim = TABLE.railWidth;
+    c.roundRect(-rim, -rim, W + 2 * rim, H + 2 * rim, 0.04);
     c.fill();
     c.restore();
     const wood = c.createLinearGradient(0, -0.18, 0, H + 0.18);
@@ -121,7 +124,7 @@ export class View2D implements TableRenderer {
     wood.addColorStop(1, '#68383a');
     c.fillStyle = wood;
     c.beginPath();
-    c.roundRect(-0.167, -0.167, W + 0.334, H + 0.334, 0.078);
+    c.roundRect(-rim, -rim, W + 2 * rim, H + 2 * rim, 0.04);
     c.fill();
     c.lineWidth = 0.002;
     c.strokeStyle = '#9b805b44';
@@ -133,7 +136,8 @@ export class View2D implements TableRenderer {
     cloth.addColorStop(0.55, '#30813a');
     cloth.addColorStop(1, '#2e7e38');
     c.fillStyle = cloth;
-    c.fillRect(-0.103, -0.103, W + 0.206, H + 0.206);
+    const edge = TABLE.rubberDepth;
+    c.fillRect(-edge, -edge, W + 2 * edge, H + 2 * edge);
     // Fine, directional baize texture at a constant physical scale.
     c.globalAlpha = 0.045;
     c.lineWidth = 0.00065;
@@ -178,8 +182,8 @@ export class View2D implements TableRenderer {
       c.closePath();
       const surface =
         index < 4
-          ? c.createLinearGradient(0, index < 2 ? 0 : H, 0, index < 2 ? -0.107 : H + 0.107)
-          : c.createLinearGradient(index === 4 ? 0 : W, 0, index === 4 ? -0.107 : W + 0.107, 0);
+          ? c.createLinearGradient(0, index < 2 ? 0 : H, 0, index < 2 ? -TABLE.rubberDepth : H + TABLE.rubberDepth)
+          : c.createLinearGradient(index === 4 ? 0 : W, 0, index === 4 ? -TABLE.rubberDepth : W + TABLE.rubberDepth, 0);
       surface.addColorStop(0, '#286a30');
       surface.addColorStop(0.18, '#317c38');
       surface.addColorStop(0.75, '#34813b');
@@ -239,10 +243,13 @@ export class View2D implements TableRenderer {
         state.spin.y,
         state.lift,
         state.position,
+        game.world.pace,
       ].join('|');
       if (key !== this.guideKey) {
         this.guideKey = key;
-        this.cachedGuide = powerGuide(game.balls, state.angle, state.power, state.spin, state.guideLength, state.lift);
+        this.cachedGuide = powerGuide(
+          game.balls, state.angle, state.power, state.spin, state.guideLength, state.lift, game.world.pace,
+        );
       }
       this.drawGuide(this.cachedGuide!);
     }

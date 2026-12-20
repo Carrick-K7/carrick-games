@@ -1,5 +1,7 @@
 import { BaseGame, type GameHost, type GameMenuAction, type GameViewport } from '@carrick/game-sdk/game';
 import { cuePose, followTravel, launchSpeed, strokeDuration, strokeTravel, type CuePose } from './stroke';
+import { ReplaySession, type PlaybackCommand } from './classic-break';
+import { RECORDING } from './classic-recording';
 import { TableAudio } from './audio';
 import { CueControls, type Stroke } from './controls';
 import {
@@ -36,6 +38,9 @@ const levelNames: Record<Difficulty, TextPair> = {
 
 export class Snooker extends BaseGame {
   private game = new SnookerGame();
+  private replay?: ReplaySession;
+  private previousView?: { view: View; overview: boolean };
+  private instantCamera = false;
   private prefs = readPreferences();
   private planner = new Planner();
   private audio: TableAudio;
@@ -80,6 +85,7 @@ export class Snooker extends BaseGame {
     this.game.world.onEvent = (event) => this.audio.play(event, this.pan(event.point));
     this.game.onChange = () => this.positionChanged();
     this.hud = new Hud(this.canvas, this.shot, {
+      playback: (command) => this.playback(command),
       view: (view) => this.chooseView(view),
       place: () => this.togglePlacement(),
       power: (value) => {
@@ -121,6 +127,7 @@ export class Snooker extends BaseGame {
     return (
       this.running &&
       !this.presentationPaused &&
+      !this.replay &&
       !this.pending &&
       !this.stroke &&
       this.game.humanTurn &&
@@ -141,6 +148,7 @@ export class Snooker extends BaseGame {
   }
 
   init() {
+    this.endReplay();
     this.cancelInteraction();
     this.planner.cancel();
     this.notify();
@@ -156,6 +164,7 @@ export class Snooker extends BaseGame {
     this.resetScoreReport();
     Object.assign(this.shot, freshShot());
     this.game.difficulty = this.prefs.difficulty;
+    this.game.world.pace = this.prefs.pace;
     this.game.frame = this.rackNumber++;
     this.game.reset(this.game.mode, this.layout);
     this.size = this.tableSize();
@@ -257,7 +266,8 @@ export class Snooker extends BaseGame {
     this.overview = false;
     const same = this.prefs.view === view;
     this.prefs.view = view;
-    savePreferences(this.prefs);
+    if (this.replay) this.instantCamera = true;
+    else savePreferences(this.prefs);
     this.load3D();
     if (view === '2d') this.two.resize(this.size);
     else if (this.three) this.two.release();
@@ -330,6 +340,13 @@ export class Snooker extends BaseGame {
     const actions: GameMenuAction[] = [];
     const add = (id: string, label: string, labelZh: string, run: () => void, checked?: boolean) =>
       actions.push({ id: 'snooker-' + id, label, labelZh, run, checked, disabled: !!this.pending });
+    if (this.replay) {
+      add('return', 'Return to frame', '返回原球局', () => this.playback('exit'));
+      this.host.presentation?.setActions?.(actions);
+      return;
+    }
+    if (g.status === 'ready' && g.humanTurn && !g.blackChoice && !g.stalemate && !this.placing)
+      add('replay', '5:08 maximum · experimental replay', '5 分 08 秒 147 · 实验复现', () => this.startReplay());
     add('mode', practice ? 'Play against CPU' : 'Free practice', practice ? '人机对战' : '自由练习', () =>
       this.requestFrame(practice ? 'ai' : 'practice'),
     );
@@ -364,6 +381,14 @@ export class Snooker extends BaseGame {
         this.settingsChanged();
       },
     );
+    if (g.status === 'ready' && !this.stroke && !this.placing && (practice || !g.shotCount)) {
+      const fast = prefs.pace === 'fast';
+      add('pace', fast ? 'Cloth · Fast' : 'Cloth · Standard', fast ? '台速 · 快' : '台速 · 标准', () => {
+        if (this.replay || this.stroke || g.status !== 'ready' || (g.mode !== 'practice' && g.shotCount)) return;
+        prefs.pace = g.world.pace = fast ? 'standard' : 'fast';
+        this.settingsChanged();
+      });
+    }
     if (!this.failed)
       add('room', 'Venue overview', '场馆全景', () => {
         this.chooseView('table');
@@ -395,6 +420,55 @@ export class Snooker extends BaseGame {
     this.host.presentation?.setActions?.(actions);
   }
 
+  private startReplay() {
+    if (this.replay || this.disposed || this.pending || this.game.status !== 'ready' || this.placing) return;
+    this.cancelInteraction();
+    this.planner.cancel();
+    this.notify();
+    this.audio.unlock();
+    const replay = (this.replay = new ReplaySession(RECORDING));
+    replay.onEvent = (event) => this.audio.play(event, this.pan(event.point));
+    replay.onStrike = (power, cue) => this.audio.strike(power, this.pan(cue));
+    this.previousView = { view: this.prefs.view, overview: this.overview };
+    this.chooseView(this.prefs.view);
+    this.position++;
+    this.actions();
+  }
+
+  private endReplay() {
+    if (!this.replay) return;
+    this.audio.silence();
+    const previous = this.previousView!;
+    this.chooseView(this.failed ? '2d' : previous.view);
+    if (!this.failed && previous.overview) {
+      this.overview = true;
+      this.three?.overview();
+    }
+    this.previousView = undefined;
+    this.replay = undefined;
+    this.position++;
+    this.actions();
+    this.changed();
+  }
+
+  private playback(command: PlaybackCommand) {
+    const replay = this.replay;
+    if (!replay || this.disposed) return;
+    if (command === 'exit') return this.endReplay();
+    if (this.presentationPaused) return;
+    if (command === 'play') replay.toggle();
+    else if (command === 'trace') replay.trace = !replay.trace;
+    else {
+      replay.seek(typeof command === 'number' ? command : replay.number + (command === 'next' ? 1 : -1));
+      this.instantCamera = true;
+      this.three?.resumeCamera();
+    }
+    if (replay.paused) this.audio.silence();
+    this.canvas.focus({ preventScroll: true });
+    this.position++;
+    this.changed();
+  }
+
   private overview = false;
   private cycleLift() {
     const levels = [0, 6, 12, 20, 30, 45];
@@ -417,6 +491,7 @@ export class Snooker extends BaseGame {
     if (!this.canAct || (this.game.mode === 'ai' && !this.game.hand)) return;
     this.cancelInteraction();
     this.placing = !this.placing;
+    this.actions();
     this.overview = false;
     this.notify();
     this.selected = 0;
@@ -518,7 +593,12 @@ export class Snooker extends BaseGame {
       point: (x, y) => this.canvasPoint(x, y),
       view: () => this.view,
       enabled: () =>
-        this.running && !this.presentationPaused && !this.pending && !this.stroke && this.game.status !== 'over',
+        this.running &&
+        !this.presentationPaused &&
+        !this.replay &&
+        !this.pending &&
+        !this.stroke &&
+        this.game.status !== 'over',
       aiming: () => this.canAct && !this.placing,
       placing: () => this.placing && this.canAct,
       unlock: () => this.audio.unlock(),
@@ -561,6 +641,20 @@ export class Snooker extends BaseGame {
     }
     if (!(e instanceof KeyboardEvent) || e.type !== 'keydown' || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = e.key.toLowerCase();
+    if (this.replay && !['2', '3', 'c', 'r'].includes(key)) {
+      const commands: Record<string, PlaybackCommand> = {
+        ' ': 'play',
+        arrowleft: 'prev',
+        arrowright: 'next',
+        g: 'trace',
+        escape: 'exit',
+      };
+      if (!e.repeat && Object.prototype.hasOwnProperty.call(commands, key)) {
+        e.preventDefault();
+        this.playback(commands[key]);
+      }
+      return;
+    }
     if (key === 'escape') {
       if (this.pending) this.decide('cancel');
       else if (this.placing) this.togglePlacement();
@@ -612,6 +706,18 @@ export class Snooker extends BaseGame {
   update(dt: number) {
     if (this.pending || this.game.stalemate) return;
     if (this.loaded3D) this.activate3D();
+    if (this.replay) {
+      if (!this.replay.paused) {
+        const before = this.replay.number;
+        const second = Math.floor(this.replay.seconds);
+        this.replay.advance(dt);
+        const next = before !== this.replay.number;
+        if (next) this.position++;
+        this.revision++;
+        if (next || this.replay.paused || second !== Math.floor(this.replay.seconds)) this.hudDirty = true;
+      }
+      return;
+    }
     const g = this.game;
     if (this.following && (this.following.elapsed += dt) > 0.22) {
       this.following = undefined;
@@ -684,7 +790,8 @@ export class Snooker extends BaseGame {
   }
 
   draw(ctx: CanvasRenderingContext2D) {
-    const g = this.game,
+    const replay = this.replay,
+      g = replay?.game ?? this.game,
       zh = this.isZhLang(),
       dark = this.isDarkTheme();
     if (this.needsFit || this.size.dpr !== this.pixelRatio) {
@@ -701,10 +808,11 @@ export class Snooker extends BaseGame {
     }
     const pull = this.controls?.power;
     const plan = this.think > 0.65 ? this.plan : null;
-    const shot = this.stroke ?? plan ?? this.shot;
-    const lift = plan ? 0 : (this.stroke?.lift ?? this.lift);
-    const follow = this.following;
-    const pose = follow?.pose ?? this.stroke?.pose ?? cuePose(g.balls, shot.angle, shot.spin, lift);
+    const shot = replay?.shot ?? this.stroke ?? plan ?? this.shot;
+    const lift = plan ? 0 : (replay?.shot.lift ?? this.stroke?.lift ?? this.lift);
+    const follow = replay ? undefined : this.following;
+    const cue = replay?.cue;
+    const pose = cue?.pose ?? follow?.pose ?? this.stroke?.pose ?? cuePose(g.balls, shot.angle, shot.spin, lift);
     const degrees = ((pose.elevation * 180) / Math.PI).toFixed(1) + '°';
     const equipment: TextPair | undefined = pose.blocked
       ? ['Cue obstructed', '后方挡杆']
@@ -715,6 +823,7 @@ export class Snooker extends BaseGame {
         : undefined;
     if (this.hudDirty) {
       this.hud.show(g, {
+        replay,
         zh,
         view: this.prefs.view,
         loading: this.loading && this.prefs.view !== '2d',
@@ -731,41 +840,47 @@ export class Snooker extends BaseGame {
       });
       this.hudDirty = false;
     }
-    const over = g.status === 'over';
+    const over = !replay && g.status === 'over';
     const paint = this.painted !== this.revision;
     if (paint || (this.view === this.three && !over && !this.pending)) {
       this.painted = this.revision;
       ctx.save();
       try {
-        this.view.render(g, {
+        const rendered = this.view.render(g, {
           venue: this.prefs.venue,
+          instantCamera: this.instantCamera,
           cameraMode: this.prefs.view === 'smart' ? 'smart' : 'table',
           cameraLocked: !!this.controls?.active || !!this.stroke || this.presentationPaused || !!this.pending,
           angle: follow?.angle ?? shot.angle,
           power: pull || shot.power,
           spin: shot.spin,
-          guideLength: this.prefs.guideLength,
+          guideLength: replay ? 0 : this.prefs.guideLength,
           placing: this.placing,
-          selected: this.placing ? this.selected : (g.freeBall ?? g.colour),
-          aim: (g.status === 'ready' || !!plan) && !g.blackChoice && !g.stalemate && !pose.blocked,
+          selected: replay ? null : this.placing ? this.selected : (g.freeBall ?? g.colour),
+          aim:
+            (cue ? cue.addressing : g.status === 'ready' || !!plan) && !g.blackChoice && !g.stalemate && !pose.blocked,
           lift,
           pose,
-          follow: !!follow,
-          travel: follow
-            ? -followTravel(pose, follow.speed, follow.elapsed)
-            : this.stroke
-              ? strokeTravel(pose, shot.power, this.stroke.elapsed)
-              : plan
-                ? strokeTravel(
-                    pose,
-                    shot.power * clamp((this.think - 0.65) / 0.57, 0, 1),
-                    Math.max(0, this.think - 1.45 + strokeDuration(shot.power)),
-                  )
-                : 0.007 + (pose.draw * (pull ?? 0)) / 100,
-          now: this.gameNow(),
+          follow: cue?.follow ?? !!follow,
+          travel: cue
+            ? cue.travel
+            : follow
+              ? -followTravel(pose, follow.speed, follow.elapsed)
+              : this.stroke
+                ? strokeTravel(pose, shot.power, this.stroke.elapsed)
+                : plan
+                  ? strokeTravel(
+                      pose,
+                      shot.power * clamp((this.think - 0.65) / 0.57, 0, 1),
+                      Math.max(0, this.think - 1.45 + strokeDuration(shot.power)),
+                    )
+                  : 0.007 + (pose.draw * (pull ?? 0)) / 100,
+          now: replay ? g.world.time * 1000 : this.gameNow(),
           revision: this.revision,
           position: this.position,
         });
+        this.instantCamera = false;
+        if (rendered !== false && replay?.trace) this.drawTrace(ctx, replay);
       } catch (error) {
         if (this.view === this.two) throw error;
         this.fallback();
@@ -786,12 +901,47 @@ export class Snooker extends BaseGame {
     }
   }
 
+  private drawTrace(ctx: CanvasRenderingContext2D, replay: ReplaySession) {
+    // Table renderers leave different transforms. Projected coordinates
+    // already include the camera and portrait rotation, in logical pixels.
+    ctx.setTransform(this.size.dpr, 0, 0, this.size.dpr, 0, 0);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 255, 245, 0.82)';
+    ctx.beginPath();
+    for (const point of replay.path) {
+      const p = this.view.project(point);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#f3d59b';
+    for (const point of replay.contacts) {
+      const p = this.view.project(point);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   override getShellSnapshot() {
     return { score: this.score };
   }
   getDiagnostics() {
-    const g = this.game;
+    const replay = this.replay,
+      g = replay?.game ?? this.game;
+    const shot = replay?.shot ?? this.shot,
+      lift = replay?.shot.lift ?? this.lift;
     return {
+      replay: replay
+        ? {
+            number: replay.number,
+            seconds: replay.seconds,
+            paused: replay.paused,
+            complete: replay.complete,
+            failedAt: replay.failedAt ?? null,
+            trace: replay.trace,
+          }
+        : null,
       mode: g.mode,
       frame: g.frame,
       status: g.status,
@@ -799,8 +949,8 @@ export class Snooker extends BaseGame {
       shots: g.shotCount,
       first: [...g.world.first],
       nominated: g.freeBall ?? g.colour,
-      elevation: (cuePose(g.balls, this.shot.angle, this.shot.spin, this.lift).elevation * 180) / Math.PI,
-      lift: this.lift,
+      elevation: (cuePose(g.balls, shot.angle, shot.spin, lift).elevation * 180) / Math.PI,
+      lift,
       overview: this.overview,
       hand: g.hand,
       scores: [...g.scores],
@@ -811,13 +961,15 @@ export class Snooker extends BaseGame {
       cue: { x: g.cue.x, y: g.cue.y },
       cueScreen: this.view.project(g.cue),
       moving: g.world.moving(),
-      angle: this.shot.angle,
-      power: this.shot.power,
-      spin: { ...this.shot.spin },
+      angle: shot.angle,
+      power: shot.power,
+      spin: { ...shot.spin },
       pull: this.controls?.power ?? null,
       placing: this.placing,
       undo: g.undoStack.length,
       ...this.prefs,
+      pace: g.world.pace,
+      rollDeceleration: g.world.rollDeceleration,
       loading: this.loading,
       renderer: this.view === this.two ? '2d' : this.three?.canvas.dataset.renderer,
       time: g.world.time,

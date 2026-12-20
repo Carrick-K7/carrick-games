@@ -160,18 +160,30 @@ it('supports soft stops, pulls unsupported balls in and lets glancing pocket ent
     world = new World([lip]);
   for (let i = 0; i < 120; i++) world.tick();
   assert.deepEqual(world.potted, [8]);
-  const a = -0.5,
-    b = ball(0, W / 2 - 0.033 - 0.118 * Math.tan(a), 0.1),
-    w = new World([b]);
-  b.vx = b.rx = 3.5 * Math.sin(a);
-  b.vy = b.ry = -3.5 * Math.cos(a);
-  let min = 0;
-  for (let i = 0; i < 100; i++) {
-    w.tick();
-    min = Math.min(b.z, min);
+  // The rounded front jaw now catches the original grazing line before
+  // the lip. Also require an actual below-bed rattle back onto the cloth.
+  for (const [offset, a, speed, depth] of [
+    [-0.033, -0.5, 3.5, 0],
+    [-0.019, -0.3, 5.3, 0.001],
+  ]) {
+    const b = ball(0, W / 2 + offset - 0.118 * Math.tan(a), 0.1),
+      w = new World([b]);
+    b.vx = b.rx = speed * Math.sin(a);
+    b.vy = b.ry = -speed * Math.cos(a);
+    let min = 0,
+      contacts = 0;
+    w.onEvent = (e) => {
+      if (e.type === 'cushion') contacts++;
+    };
+    for (let i = 0; i < 100; i++) {
+      w.tick();
+      min = Math.min(b.z, min);
+    }
+    assert.ok(contacts >= 2 && b.y > R && b.active);
+    if (depth) assert.ok(min < -depth);
+    else assert.equal(min, 0);
+    assert.deepEqual(w.potted, []);
   }
-  assert.ok(min < -0.001 && b.y > R && b.active);
-  assert.deepEqual(w.potted, []);
 });
 it('contains a matrix of 3128 oblique middle-pocket entries without trapping or tunnelling through the liner', () => {
   for (let mm = -45; mm <= 45; mm += 2)
@@ -286,7 +298,13 @@ it('changes the expert safety search when behind with snookers required', () => 
   const level = planAI(g, true);
   g.scores = [0, 48];
   const chasing = planAI(g, true);
-  assert.notEqual(chasing.angle, level.angle);
+  assert.notDeepEqual([chasing.angle, chasing.power, chasing.spin], [level.angle, level.power, level.spin]);
+  g.applyPlan(chasing);
+  assert.ok(g.shoot(chasing.angle, chasing.power, chasing.spin));
+  while (g.status === 'moving') g.tick();
+  assert.equal(g.lastFoul, null);
+  assert.equal(g.turn, 1);
+  assert.ok(g.isSnookered());
   assert.equal(chasing.intent, 'safety');
   const ai = new SnookerGame();
   ai.turn = 1;

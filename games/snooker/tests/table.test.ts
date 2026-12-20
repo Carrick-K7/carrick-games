@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildTable, buildVenues, updateVenue } from '../src/table-scene';
 import { buildMatchLighting, setMatchVenue } from '../src/match-lighting';
-import { POCKET_CAPS } from '../src/pocket-shape';
+import { POCKET_CAPS, shoulderAt } from '../src/table-spec';
 import { cuePose, shaftPosition, shaftRadius } from '../src/stroke';
 import { W, H, R, rack, POCKETS, CUSHIONS, World, newBall, type Vec } from '../src/engine';
 
@@ -62,6 +62,48 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
       );
     }
 
+    // Cast at every edge midpoint on every rail and return. Start just
+    // outside the face, accounting for winding changes under reflection.
+    for (const poly of CUSHIONS) {
+      const area = poly.reduce((a, u, i) => {
+        const v = poly[(i + 1) % poly.length];
+        return a + u.x * v.y - v.x * u.y;
+      }, 0);
+      for (const [i, u] of poly.entries()) {
+        const v = poly[(i + 1) % poly.length];
+        const n = new THREE.Vector3(v.y - u.y, 0, u.x - v.x).normalize().multiplyScalar(Math.sign(area));
+        for (const height of [0.005, R]) {
+          const start = new THREE.Vector3((u.x + v.x - W) / 2, height, (u.y + v.y - H) / 2).addScaledVector(n, 0.002);
+          ray.set(start, n.clone().negate());
+          const hit = ray.intersectObjects(cushions, false)[0];
+          assert.ok(
+            hit && Math.abs(hit.distance - 0.002) < 0.0001,
+            `Export drift at ${u.x}, ${u.y} height ${height}, distance ${hit?.distance}`,
+          );
+        }
+      }
+    }
+
+    // The former globally clamped Blender bevel was almost vertical for
+    // the first 10 mm above contact. Check all six full-height straight
+    // sections against an independent 17 mm section at three elevations.
+    for (const poly of CUSHIONS) {
+      const [a, b] = poly,
+        x = (a.x + b.x) / 2,
+        y = (a.y + b.y) / 2;
+      assert.equal(shoulderAt(x, y), 0.017);
+      const inward = new THREE.Vector3(x === 0 ? 1 : x === W ? -1 : 0, 0, y === 0 ? 1 : y === H ? -1 : 0);
+      for (const angle of [Math.PI / 8, Math.PI / 4, (3 * Math.PI) / 8]) {
+        const start = new THREE.Vector3(x - W / 2, R + 0.017 * Math.sin(angle), y - H / 2).addScaledVector(
+          inward,
+          0.05,
+        );
+        ray.set(start, inward.clone().negate());
+        const hit = ray.intersectObjects(cushions, false)[0];
+        assert.ok(hit && Math.abs(hit.distance - 0.05 - 0.017 * (1 - Math.cos(angle))) < 0.00005);
+      }
+    }
+
     function inside(p: Vec, poly: Vec[]) {
       let result = false;
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -83,7 +125,7 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
         }
     }
 
-    const throat = (W / 2 - CUSHIONS[0][4].x) * 2;
+    const throat = (W / 2 - Math.max(...CUSHIONS[0].map((p) => p.x))) * 2;
     assert.ok(throat / (R * 2) > 1.7 && throat / (R * 2) < 1.8);
     for (const side of [-1, 1])
       for (const offset of [-0.017, 0, 0.017])
@@ -143,7 +185,7 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
       capitals = bounds('table-capital');
     for (const parts of [feet, legs, capitals]) assert.equal(parts.length, 8);
     for (let i = 0; i < 8; i++) {
-      assert.ok(Math.abs(feet[i].min.y + 0.829) < 1e-6);
+      assert.ok(Math.abs(feet[i].min.y + 0.82) < 1e-6);
       assert.ok(Math.abs(feet[i].max.y - legs[i].min.y) < 1e-6);
       assert.ok(Math.abs(legs[i].max.y - capitals[i].min.y) < 1e-6);
       assert.ok(Math.abs(capitals[i].max.y - bounds('table-slate')[0].min.y) < 1e-6);
@@ -185,6 +227,18 @@ it('keeps the six wells clear, cloth noses aligned and both rooms lit', () => {
       if (o instanceof THREE.Mesh) chairMeshes.push(o);
     });
     scene.updateMatrixWorld(true);
+    const rails = meshes.filter((m) => /^rail-(long|end)-/.test(m.name));
+    assert.equal(rails.length, 6);
+    for (const root of [venues.masters, venues.club]) {
+      const floors = root.getObjectsByProperty('name', 'venue-floor');
+      if (root === venues.club) floors.push(root.getObjectByName('venue-rug')!);
+      assert.ok(floors.length);
+      for (const floor of floors) {
+        const top = new THREE.Box3().setFromObject(floor).max.y;
+        assert.ok(Math.abs(top - feet[0].min.y) < 1e-6);
+        for (const rail of rails) assert.ok(Math.abs(new THREE.Box3().setFromObject(rail).max.y - top - 0.864) < 1e-6);
+      }
+    }
     for (const seat of seating) {
       const anchor = seat.getWorldPosition(new THREE.Vector3());
       ray.set(anchor.clone().add(new THREE.Vector3(0, 0.83, 0)), new THREE.Vector3(0, -1, 0));

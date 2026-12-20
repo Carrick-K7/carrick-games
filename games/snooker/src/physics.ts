@@ -1,4 +1,6 @@
-import { W, H, R, DT, POCKETS, EDGES, clamp, dot, unit, type Ball, type Vec } from './geometry';
+import { shoulderAt } from './table-spec';
+import { rimContact } from './pocket-contact';
+import { TABLE, W, H, R, DT, POCKETS, EDGES, clamp, dot, unit, type Ball, type Vec } from './geometry';
 import { cuePose, followTravel, launchSpeed, type CuePose } from './stroke';
 
 export type PhysicsEvent = {
@@ -9,14 +11,24 @@ export type PhysicsEvent = {
   time: number;
   point: Vec;
   normal: Vec;
+  pocket?: number;
+  surface?: 'leather' | 'liner' | 'rubber';
 };
 const diameter = 2 * R;
 const gravity = 9.81;
 const eps = 1e-9;
 const restitution = 0.95;
-// Coefficients are starting values for a fast directional cloth, not rules.
-// References: Mathavan et al. AJP 77 (2009), Sports Engineering 17 (2014).
+// Transcendental functions can differ by a last bit across JS engines.
+// Quantize the initial impulse for every player at 1e-11 SI precision.
+// Integration and collision normals use bounded squared norms and sqrt.
+// Never round positions or re-anchor a trajectory between strokes.
+const impulseComponent = (v: number) => Math.round(v * 1e11) / 1e11;
+// Standard rolling deceleration is from Mathavan et al., AJP 77 (2009).
+// Fast is an estimate from straight run-outs in the 1997 broadcast.
+// Both are in m/s². The preset is independent of venue and game mode.
 export const CLOTH = { slide: 2.04, roll: 0.125, nap: 0.008, spin: 12 };
+export const ROLL_DECELERATION = { standard: CLOTH.roll, fast: 0.083 } as const;
+export type ClothPace = keyof typeof ROLL_DECELERATION;
 const friction = 0.022;
 const tangentImpulse = (slip: number, normalImpulse: number) =>
   clamp(slip / 7, -friction * normalImpulse, friction * normalImpulse);
@@ -26,10 +38,10 @@ export function departureDirection(incoming: Vec, normal: Vec) {
   return unit({ x: normal.x * j - normal.y * jt, y: normal.y * j + normal.x * jt });
 }
 
-function cloth(b: Ball, dt: number) {
+function cloth(b: Ball, dt: number, roll: number) {
   const sx = b.vx - b.rx,
     sy = b.vy - b.ry,
-    slip = Math.hypot(sx, sy);
+    slip = Math.sqrt(sx * sx + sy * sy);
   const sliding = Math.min(dt, slip / (3.5 * CLOTH.slide));
   if (slip > 0) {
     const k = (CLOTH.slide * sliding) / slip;
@@ -39,8 +51,8 @@ function cloth(b: Ball, dt: number) {
     b.ry += sy * k * 2.5;
   }
   if (sliding < dt) {
-    const v = Math.hypot(b.vx, b.vy);
-    const drag = CLOTH.roll * (1 - (CLOTH.nap * b.vx) / (v || 1));
+    const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+    const drag = roll * (1 - (CLOTH.nap * b.vx) / (v || 1));
     const k = v > 0 ? Math.max(0, 1 - (drag * (dt - sliding)) / v) : 0;
     b.vx *= k;
     b.vy *= k;
@@ -88,8 +100,11 @@ export class World {
   private earliest = Infinity;
   private active: Ball[] = [];
   onEvent?: (event: PhysicsEvent) => void;
-  constructor(balls: Ball[]) {
+  constructor(balls: Ball[], public pace: ClothPace = 'standard') {
     this.balls = balls;
+  }
+  get rollDeceleration() {
+    return ROLL_DECELERATION[this.pace];
   }
   resetEvents() {
     this.first = [];
@@ -119,12 +134,12 @@ export class World {
       dy = Math.sin(a);
     const c = Math.cos(pose.elevation),
       s = Math.sin(pose.elevation);
-    cue.vx = dx * speed * c;
-    cue.vy = dy * speed * c;
-    cue.rx = 2.5 * speed * (dx * y - dy * x * s);
-    cue.ry = 2.5 * speed * (dy * y + dx * x * s);
-    cue.side = (-x * speed * 2.5 * c) / R;
-    cue.vz = Math.max(0, speed * s - 0.55) * 0.33;
+    cue.vx = impulseComponent(dx * speed * c);
+    cue.vy = impulseComponent(dy * speed * c);
+    cue.rx = impulseComponent(2.5 * speed * (dx * y - dy * x * s));
+    cue.ry = impulseComponent(2.5 * speed * (dy * y + dx * x * s));
+    cue.side = impulseComponent((-x * speed * 2.5 * c) / R);
+    cue.vz = impulseComponent(Math.max(0, speed * s - 0.55) * 0.33);
   }
 
   tick(dt = DT) {
@@ -151,7 +166,14 @@ export class World {
     this.contacts.push({ a, b, nx, ny, nz, speed, impulse: 0, shear: 0 });
   }
   private railHit(b: Ball, dt: number) {
-    if (b.z < -0.002 || b.z > 0.044) return;
+    const centre = R + b.z;
+    if (b.z > TABLE.railTop || centre + R < TABLE.rubberBottom) return;
+    // Beneath the nose the face is vertical. Above it the sphere sweeps
+    // the rounded shoulder. The lower edge meets the slate at the throat.
+    const shoulder = b.z > 0 ? shoulderAt(b.x, b.y) : 0;
+    const z = shoulder ? -b.z : Math.max(TABLE.rubberBottom - centre, 0);
+    const sweep = R + shoulder;
+    const vz = shoulder || z ? -b.vz : 0;
     const ex = b.x + b.vx * dt,
       ey = b.y + b.vy * dt;
     for (const e of rails) {
@@ -163,18 +185,23 @@ export class World {
       if (Math.abs(rate) > 1e-9) {
         const sign = Math.sign(rate),
           gap = sign * (x * e.n.x + y * e.n.y);
-        const t = Math.max(0, (gap - R) / Math.abs(rate));
+        const t = z
+          ? arrival(gap + shoulder, 0, z, -Math.abs(rate), 0, vz, sweep)
+          : Math.max(0, (gap - R) / Math.abs(rate));
         if (gap > 0 && t <= this.earliest + eps) {
           const s = (b.vx * t - x) * e.tangent.x + (b.vy * t - y) * e.tangent.y;
-          if (s >= 0 && s <= e.len) this.consider(t, b, undefined, e.n.x * sign, e.n.y * sign);
+          const nz = clamp((z + vz * t) / sweep, -1, 1);
+          const normal = sign * Math.sqrt(1 - nz * nz);
+          if (s >= 0 && s <= e.len) this.consider(t, b, undefined, e.n.x * normal, e.n.y * normal, nz);
         }
       }
-      const t = arrival(x, y, 0, -b.vx, -b.vy, 0, R);
+      const t = arrival(x, y, z, -b.vx, -b.vy, vz, R);
       if (t <= this.earliest + eps) {
         const ax = x - b.vx * t,
           ay = y - b.vy * t,
-          d = Math.hypot(ax, ay) || 1;
-        this.consider(t, b, undefined, ax / d, ay / d);
+          az = z + vz * t,
+          d = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+        this.consider(t, b, undefined, ax / d, ay / d, az / d);
       }
     }
   }
@@ -201,7 +228,7 @@ export class World {
         const ax = x + vx * t,
           ay = y + vy * t,
           az = z + vz * t,
-          d = Math.hypot(ax, ay, az) || 1;
+          d = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
         if (b.id === 0 || (a.id !== 0 && b.id < a.id)) this.consider(t, b, a, -ax / d, -ay / d, -az / d);
         else this.consider(t, a, b, ax / d, ay / d, az / d);
       }
@@ -275,6 +302,7 @@ export class World {
       }
       this.onEvent?.({
         type: b ? 'ball' : 'cushion',
+        surface: b ? undefined : 'rubber',
         speed,
         a: a.id,
         b: b?.id,
@@ -304,7 +332,7 @@ export class World {
     for (const b of this.active) {
       if (!b.active) continue;
       if (b.z === 0 && !b.vz) {
-        if (b.vx || b.vy || b.rx || b.ry || b.side) cloth(b, dt);
+        if (b.vx || b.vy || b.rx || b.ry || b.side) cloth(b, dt, this.rollDeceleration);
       } else b.vz -= gravity * dt;
     }
     let remaining = dt;
@@ -371,50 +399,25 @@ export class World {
       const d = Math.sqrt(d2) || 1e-12,
         nx = dx / d,
         ny = dy / d;
-      const depth = p.well - d;
-      // A ball balances on the circular slate lip until the contact
-      // normal rotates out from underneath it. Fast crossings can skip
-      // this support and rebound from the back leather.
       if (b.z === 0 && !b.vz) {
-        b.vz = -gravity * dt;
-        b.z = b.vz * dt;
+        // Integrate only the part of this step spent beyond the slate edge.
+        const speed = Math.max(0, -nx * b.vx - ny * b.vy);
+        const falling = speed > 0 ? Math.min(dt, (p.well - d) / speed) : dt;
+        b.vz = -gravity * falling;
+        b.z = 0.5 * b.vz * falling;
       }
-      const h = R + b.z;
-      const towardsBed = ((W / 2 - p.x) * nx + (H / 2 - p.y) * ny) / Math.hypot(W / 2 - p.x, H / 2 - p.y);
-      if (towardsBed >= 0.45 && depth < R && h > 0 && h * h + depth * depth < R * R) {
-        const up = Math.sqrt(R * R - depth * depth);
-        b.z = up - R;
-        const inward = -(b.vx * nx + b.vy * ny);
-        const radial = depth / R,
-          vertical = up / R;
-        const into = inward * radial + b.vz * vertical;
-        if (into < 0) {
-          b.vx += nx * into * radial;
-          b.vy += ny * into * radial;
-          b.vz -= vertical * into;
-        }
-      }
-      const outward = b.vx * nx + b.vy * ny;
-      // Below the lip the liner surrounds the ball on all sides.
-      // The radius tapers to 86% at 120 mm, matching the mesh.
-      const liner = p.well * (1 - 0.14 * clamp(-h / 0.12, 0, 1)) - R;
-      if (outward > 0 && d > liner && (towardsBed < 0.45 || h <= 0) && b.z < 0.044) {
-        const loss = 1.37 * outward;
-        b.vx -= nx * loss;
-        b.vy -= ny * loss;
-        b.vz -= outward * 0.44;
-        b.x = p.x + nx * liner;
-        b.y = p.y + ny * liner;
+      const hit = rimContact(b, p, nx, ny, d);
+      if (hit)
         this.onEvent?.({
           type: 'cushion',
+          ...hit,
           a: b.id,
           time: this.time,
-          speed: outward,
+          pocket: i,
           point: { x: b.x, y: b.y },
-          normal: { x: nx, y: ny },
         });
-      }
-      if (b.z <= -R * 1.7) this.remove(b, i);
+      // Commit only after the entire sphere has descended below the lip.
+      if (b.z <= -diameter && b.vz < 0) this.remove(b, i);
       return true;
     }
     return false;
@@ -428,6 +431,7 @@ export class World {
       else this.potted.push(b.id);
       this.onEvent?.({
         type: 'pot',
+        pocket,
         a: b.id,
         time: this.time,
         speed: Math.hypot(b.vx, b.vy, b.vz),

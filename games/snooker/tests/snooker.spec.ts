@@ -107,6 +107,27 @@ test('aim, cancel, shoot, pause, resume and let the computer reply', async ({ pa
   expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });
 
+test('cloth pace survives a room change and reload and stays fixed during competitive play', async ({ page }) => {
+  const errors = await open(page);
+  const { cue, frame, scores, angle } = await state(page);
+  expect(await state(page)).toMatchObject({ pace: 'standard', rollDeceleration: 0.125 });
+  await action(page, 'pace');
+  await action(page, 'venue');
+  const fast = { pace: 'fast', rollDeceleration: 0.083, venue: 'club', cue, frame, scores, angle };
+  expect(await state(page)).toMatchObject(fast);
+  await page.reload();
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-running', 'true');
+  expect(await state(page)).toMatchObject(fast);
+  await page.locator('.snk-slider input').fill('2');
+  await page.locator('.snk-strike').click();
+  await expect.poll(async () => (await state(page)).shots).toBe(1);
+  await page.locator('#overflowBtn').click();
+  await expect(page.locator('[data-action-id="snooker-venue"]')).toBeVisible();
+  await expect(page.locator('[data-action-id="snooker-pace"]')).toHaveCount(0);
+  expect((await state(page)).pace).toBe('fast');
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
 test('practice placement, shot undo, rack changes, and score preservation on cancel', async ({ page }) => {
   const errors = await open(page);
   await action(page, 'mode');
@@ -124,6 +145,9 @@ test('practice placement, shot undo, rack changes, and score preservation on can
   await page.locator('.snk-slider input').fill('2');
   await page.locator('.snk-strike').click();
   await expect(page.locator('.snk-undo')).toBeVisible({ timeout: 5000 });
+  const stopped = await state(page);
+  await action(page, 'pace');
+  expect(await state(page)).toMatchObject({ pace: 'fast', shots: 1, cue: stopped.cue, undo: stopped.undo });
   await expect(page.locator('.snk-frame')).toHaveText('Practice');
   for (const [w, h] of [
     [320, 568],
@@ -397,5 +421,105 @@ test('accepts a deliberate forward delivery and keeps a return to the origin can
   await expect.poll(async () => (await state(page)).shots).toBe(1);
   await page.mouse.up();
   expect(await state(page)).toMatchObject({ shots: 1, power: peak, pull: null });
+  expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
+});
+
+test('maximum replay seeks from the start, pauses for overlays and preserves the live frame', async ({ page }) => {
+  const errors = await open(page);
+  expect((await state(page)).pace).toBe('standard');
+  await page.keyboard.press('s');
+  await page.keyboard.press('e');
+  await page.keyboard.press('ArrowUp');
+  const { angle, power, spin, frame, lift, cue } = await state(page);
+  await action(page, 'replay');
+  expect((await state(page)).pace).toBe('fast');
+  const controls = page.locator('.snk-playback');
+  const step = (key: string) => controls.locator(`[data-step="${key}"]`);
+  await expect(controls).toBeVisible();
+  await expect(page.locator('.snk-strike')).toBeHidden();
+  await expect.poll(async () => (await state(page)).shots).toBe(1);
+  await page.keyboard.press('?');
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-game-presentation', 'paused');
+  const frozen = (await state(page)).replay;
+  await page.waitForTimeout(150);
+  expect((await state(page)).replay).toEqual(frozen);
+  await page.keyboard.press('Escape');
+  await step('play').click();
+  await step('next').click();
+  expect((await state(page)).replay).toMatchObject({ number: 2, paused: true });
+  await page.keyboard.press('ArrowLeft');
+  expect((await state(page)).replay).toMatchObject({ number: 1, seconds: 0, paused: true });
+  await page.keyboard.press('g');
+  await expect(step('trace')).toHaveAttribute('aria-pressed', 'true');
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [820, 600],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await state(page)).width).toBe(width);
+    const bad = await page.evaluate(() => {
+      const rects = [
+        ...document.querySelectorAll('.snk-hud button,.snk-hud input,.snk-study,#siteBrand,#helpBtn,#overflowBtn'),
+      ]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width && r.height);
+      return rects
+        .filter(
+          (r, i) =>
+            r.width < 44 ||
+            r.height < 44 ||
+            r.left < 0 ||
+            r.right > innerWidth ||
+            r.bottom > innerHeight ||
+            rects
+              .slice(i + 1)
+              .some((b) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top),
+        )
+        .map((r) => r.toJSON());
+    });
+    expect(bad).toEqual([]);
+  }
+  await controls.locator('input').fill('14');
+  await page.keyboard.press('3');
+  await expect.poll(async () => (await state(page)).renderer).toMatch(/-3d$/);
+  await page.keyboard.press('c');
+  expect(await state(page)).toMatchObject({ view: 'smart', replay: { number: 14, paused: true } });
+  await page.keyboard.press('2');
+  await controls.locator('input').fill('36');
+  expect(await state(page)).toMatchObject({
+    shots: 35,
+    scores: [140, 0],
+    replay: { number: 36, paused: true, failedAt: null },
+  });
+  await step('play').click();
+  await expect.poll(async () => (await state(page)).replay.complete, { timeout: 12000 }).toBe(true);
+  await expect(page.locator('.snk-study strong')).toHaveText('147');
+  await expect(page.locator('.snk-study time')).toHaveText('5:08');
+  const trace = await page.locator('#gameCanvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+  await step('trace').click();
+  await expect(step('trace')).toHaveAttribute('aria-pressed', 'false');
+  expect(
+    await page
+      .locator('#gameCanvas')
+      .evaluate((canvas, previous) => (canvas as HTMLCanvasElement).toDataURL() !== previous, trace),
+  ).toBe(true);
+  await step('exit').click();
+  await expect(controls).toBeHidden();
+  expect(await state(page)).toMatchObject({
+    angle,
+    power,
+    spin,
+    frame,
+    lift,
+    cue,
+    shots: 0,
+    scores: [0, 0],
+    view: '2d',
+    replay: null,
+    pace: 'standard',
+  });
   expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });
