@@ -12,6 +12,9 @@ import { broadcast, cloth, equipment } from './reference-sources.json';
 // The film clock is independent of the simulation clock. Compare at the
 // nearest integration tick, without fitting a per-shot time or position offset.
 const limits = { restMm: 13, pathRmsMm: 26.25, strikeMs: 250, durationMs: 250 };
+// Replay quality uses the regulation ball diameter, independent of any
+// changes to the simulated table. Keep the per-shot evidence checks below.
+const ballDiameterMm = 52.5;
 function compare() {
   const replay = new ReplaySession(RECORDING);
   const events: ReplayEvent[] = [];
@@ -128,7 +131,14 @@ function compare() {
       ? [{ shot: s.shot, sampleMs, ticks, displacementMm, travelBoundMm, minRmsMm }]
       : [];
   });
-  return { summary, limits, shots, problems, timingConflicts, broadcast, equipment };
+  const playback = {
+    pathRmsLimitMm: ballDiameterMm,
+    maxRestLimitMm: 2 * ballDiameterMm,
+    complete: replay.complete,
+    durationErrorMs: Math.abs(summary.seconds - broadcast.recordSeconds) * 1000,
+    maxStrikeErrorMs: Math.max(...shots.map((s) => Math.abs(s.deltaMs))),
+  };
+  return { summary, playback, limits, shots, problems, timingConflicts, broadcast, equipment };
 }
 
 it('derives reviewed strike times from the player clock without consulting the simulation', () => {
@@ -173,6 +183,12 @@ it('compares 36 live shots to independent broadcast observations and identifies 
   assert.ok(result.summary.meanRestMm < 27);
   assert.ok(result.summary.maxRestMm < 285);
   if (process.env.SNOOKER_REPORT) writeFileSync(process.env.SNOOKER_REPORT, JSON.stringify(result, null, 2) + '\n');
+  const { playback, summary } = result;
+  assert.ok(playback.complete);
+  assert.ok(playback.durationErrorMs <= limits.durationMs);
+  assert.ok(playback.maxStrikeErrorMs <= limits.strikeMs);
+  assert.ok(summary.pathRmsMm <= playback.pathRmsLimitMm, `Overall cue path RMS was ${summary.pathRmsMm} mm`);
+  assert.ok(summary.maxRestMm <= playback.maxRestLimitMm, `Worst visible stop was off by ${summary.maxRestMm} mm`);
   if (process.env.SNOOKER_ACCEPTANCE === '1') {
     console.log(result.summary);
     assert.deepEqual(result.problems, [], 'Unresolved physical or film discrepancies');
