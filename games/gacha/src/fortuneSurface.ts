@@ -23,7 +23,7 @@ export class FortuneSurface {
 
   update(canvas: HTMLCanvasElement, box: Box, route: Panel | undefined, stats: GachaStats,
     zh: boolean, paused: boolean, random: () => number, settle: (mode: FortunePlay, amount: number) => boolean, sound: () => void,
-    onReveal: () => void) {
+    onReveal: () => void, factor: number, next: () => void) {
     if (!route) {
       if (this.area) this.destroy();
       return;
@@ -66,7 +66,7 @@ export class FortuneSurface {
         this.modeEl.className = 'ft-play';
         area.append(this.modeEl);
         this.activeMode = route;
-        this.game = new FortuneGames(this.modeEl, route, random, value => settle(route, value), sound, zh, onReveal);
+        this.game = new FortuneGames(this.modeEl, route, random, value => settle(route, value), sound, zh, onReveal, next);
       }
       if (this.modeEl) this.modeEl.hidden = inCenter;
       this.route = route;
@@ -75,7 +75,7 @@ export class FortuneSurface {
     area.style.top = box.y + 'px';
     area.style.width = box.w + 'px';
     area.style.height = Math.max(1, box.h) + 'px';
-    this.game?.update(zh, paused || inCenter, stats.wealth.total);
+    this.game?.update(zh, paused || inCenter, stats.wealth.total, factor);
     this.center?.update(stats, todayEarned(stats.wealth, Date.now()), zh, paused);
     if (area.inert !== paused) area.inert = paused;
   }

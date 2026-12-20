@@ -4,7 +4,7 @@ import { drawTierFrame, frameMetrics, framePath } from './fortuneFrame.js';
 import { drawTierLight } from './fortuneLight.js';
 import { drawGem } from './fortuneGem.js';
 import { usd } from './fortuneLedger.js';
-import { displayFont, textFont } from './fortuneType.js';
+import { currencyFont, displayFont, goldInk, textFont } from './fortuneType.js';
 import { GACHA_TIERS, rollGachaItem, type GachaRoll } from './gachaData.js';
 import type { GachaOpenContext, GachaOpenMode, GachaOpenModeFactory } from './gachaModes.js';
 
@@ -160,16 +160,17 @@ export class CsgoStripMode implements GachaOpenMode {
     // One coordinate drives the tick, pointer and quote, including after resize.
     const pointed = this.cards[Math.round(this.position)];
     const space = height - bottom;
-    const size = clamp(space * .32, 22, 54);
+    const size = clamp(space * .34, 22, 60);
     const labelY = bottom + clamp(space * .24, 25, 52);
     c.font = textFont(clamp(space * .106, 10, 15));
     c.fillStyle = '#d3c39e';
     c.fillText(this.ctx.zh ? '本次预期收益' : 'INDICATED PRIZE', cx, labelY);
-    c.font = textFont(size);
+    const prizeY = labelY + size * .86;
+    c.font = currencyFont(size);
     c.shadowColor = pointed.tier.color;
     c.shadowBlur = size * (.16 + .31 * this.markerPulse);
-    c.fillStyle = this.landed ? '#fff3cf' : '#ffe1a4';
-    c.fillText(usd(pointed.item.reward), cx, labelY + size * .86, width - 20);
+    c.fillStyle = goldInk(c, prizeY, size);
+    c.fillText(usd(pointed.item.reward * (this.ctx.factor ?? 1)), cx, prizeY, width - 20);
     c.restore();
   }
 
@@ -209,9 +210,9 @@ export class CsgoStripMode implements GachaOpenMode {
     c.font = displayFont(clamp(h * .076, 11, 16));
     c.fillStyle = '#f2f4f7';
     c.fillText(this.ctx.zh ? item.nameZh : item.name, w / 2, h - captionH * .79, w - 20);
-    c.font = textFont(clamp(h * .101, 14, 22));
+    c.font = currencyFont(clamp(h * .106, 15, 24));
     c.fillStyle = shade(tier.color, .46);
-    c.fillText(usd(item.reward), w / 2, h - captionH * .47, w - 28);
+    c.fillText(usd(item.reward * (this.ctx.factor ?? 1)), w / 2, h - captionH * .47, w - 28);
   }
 }
 

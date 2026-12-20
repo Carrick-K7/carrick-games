@@ -59,7 +59,7 @@
   color:var(--ft-gold); line-height:1; white-space:nowrap;
 }
 .ft-small-balance strong {
-  display:block; font-size:min(26px,calc(49vw / var(--digits)));
+  display:block; font-size:min(30px,calc(47vw / var(--digits)));
   font-weight:700; letter-spacing:.01em;
 }
 .ft-amount { position:relative; }
@@ -100,10 +100,8 @@
 .ft-kicker::before,.ft-kicker::after { content:''; width:55px; height:1px; background:linear-gradient(90deg,transparent,#c8a159bb); }
 .ft-kicker::after { transform:scaleX(-1); }
 .ft-amount strong {
-  display:block; font:700 min(clamp(58px,8.7vh,90px),calc(145vw / var(--digits)))/1.14 var(--ft-text-face);
-  color:#ffe6ae; background:linear-gradient(170deg,#f4cb87,#fff6dc 46%,#efcc84);
-  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
-  letter-spacing:-.028em; margin:4px 0 10px;
+  display:block; font:700 min(clamp(64px,10.4vh,108px),calc(134vw / var(--digits)))/1.14 var(--ft-currency);
+  color:#ffe5a7; white-space:nowrap; letter-spacing:.004em; margin:6px 0 12px;
 }
 .ft-quick { display:flex; justify-content:center; align-items:center; font-size:13px; color:var(--ft-muted); }
 .ft-quick b { color:#f3e6cc; margin-left:6px; font-weight:580; }
@@ -134,9 +132,7 @@
 }
 .ft-illustration { width:100%; display:grid; place-items:center; pointer-events:none; }
 .ft-illustration svg { display:block; width:100%; height:clamp(148px,28vh,266px); transition:transform .32s; }
-.ft-game-copy { display:grid; gap:5px; z-index:1; }
-.ft-game-copy strong { color:#fff3d9; font:600 clamp(22px,2.15vw,30px)/1.2 var(--ft-serif); letter-spacing:.035em; }
-.ft-game-copy small { color:#dad3c2bc; font-weight:400; font-size:13px; }
+.ft-game-name { display:block; z-index:1; color:#fff3d9; font:600 clamp(22px,2.15vw,30px)/1.2 var(--ft-serif); letter-spacing:.035em; }
 .ft-entry,.ft-again button {
   flex-direction:column; gap:3px; line-height:1.16; padding:7px 0;
   font-size:16px; min-height:56px; width:min(82%,224px); border-radius:29px;
@@ -153,7 +149,6 @@
   .ft-game:enabled:hover .ft-illustration svg { transform:scale(1.045); }
 }
 .ft-game:enabled:active { transform:scale(.984); }
-.ft-caption { margin-top:clamp(20px,4vh,46px); color:#95a39f; font-size:12px; letter-spacing:.035em; }
 .ft-again { position:absolute; bottom:4%; left:0; right:0; text-align:center; }
 .ft-again button { font-weight:650; font-size:16px; min-height:50px; }
 .ft-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -163,7 +158,7 @@
 @media(max-width:880px) {
   .ft-bar { gap:10px; }
   .ft-bar button:not([data-nav=daily]) span { display:none; }
-  .ft-game-copy strong { font-size:21px; }
+  .ft-game-name { font-size:21px; }
   .ft-illustration svg { height:clamp(118px,22vw,196px); }
 }
 @media(max-width:649px),(max-height:449px) {
@@ -176,7 +171,6 @@
   .ft-quick { font-size:12px; }
   .ft-bar svg { width:20px; }
   .ft-bar [data-nav=back] { gap:4px; font-size:13px; }
-  .ft-caption { line-height:1.5; font-size:11px; }
 }
 @media(max-width:500px) {
   .ft-brand span { font-size:17px; }
@@ -202,12 +196,10 @@
   .ft-frame { inset:5px; border-radius:12px; }
   .ft-illustration { grid-row:1 / 3; grid-column:1; }
   .ft-illustration svg { height:clamp(96px,17vh,155px); width:100%; }
-  .ft-game-copy { align-self:end; gap:2px; }
-  .ft-game-copy strong { font-size:clamp(19px,5.5vw,24px); letter-spacing:0; }
-  .ft-game-copy small { font-size:11px; }
+  .ft-game-name { align-self:end; font-size:clamp(19px,5.8vw,26px); letter-spacing:.025em; }
   .ft-entry { align-self:start; min-height:44px; width:min(100%,146px); font-size:14px; gap:1px; padding:5px 0; }
   .ft-cost { font-size:11px; }
-  .ft-small-balance strong { font-size:min(22px, calc((100vw - 218px) * 1.6 / var(--digits))); }
+  .ft-small-balance strong { font-size:min(24px, calc((100vw - 216px) * 1.52 / var(--digits))); }
   .ft-small-balance .ft-gain { left:0; right:0; top:calc(100% + 10px); text-align:center; font-size:12px; }
   .ft-amount .ft-gain { font-size:12px; left:calc(100% + 4px); }
   .ft-bar [data-nav=back] { order:-2; }
@@ -215,14 +207,12 @@
   .ft-entry svg { width:16px; }
   .ft-game:disabled .ft-entry { font-size:11px; }
   .ft-game:disabled .ft-entry svg { display:none; }
-  .ft-amount strong { font-size:min(51px,calc(143vw / var(--digits))); }
-  .ft-caption { margin-top:18px; }
+  .ft-amount strong { font-size:min(62px,calc(130vw / var(--digits))); }
 }
 @media(max-height:670px) {
   .ft-lobby-inner { padding:12px 0; }
   .ft-hero { margin-bottom:14px; }
-  .ft-caption { margin-top:12px; }
-  .ft-amount strong { font-size:min(39px,calc(140vw / var(--digits))); margin:0 0 4px; }
+  .ft-amount strong { font-size:min(46px,calc(130vw / var(--digits))); margin:0 0 4px; }
   .ft-kicker { font-size:10px; }
   .ft-again { bottom:8px; }
   .ft-again button { min-height:44px; }
@@ -232,9 +222,7 @@
   .ft-quick span + span,.ft-kicker::before,.ft-kicker::after { display:none; }
   .gacha-navigation .ft-game { gap:6px; padding:9px 6px 14px; }
   .ft-illustration svg { height:clamp(80px,25vh,128px); }
-  .ft-game-copy { gap:0; }
-  .ft-game-copy strong { font-size:18px; }
-  .ft-game-copy small { font-size:11px; }
+  .ft-game-name { font-size:18px; }
   .ft-entry { min-height:41px; font-size:13px; padding:4px; gap:1px; }
   .ft-amount .ft-gain { top:1px; left:100%; font-size:11px; }
 }
@@ -245,4 +233,53 @@
 @media(prefers-reduced-motion:reduce) {
   .gacha-navigation .ft-game,.ft-illustration svg { transition:none; }
   .ft-game:enabled:hover,.ft-game:enabled:hover .ft-illustration svg,.ft-game:enabled:active { transform:none; }
+}
+
+/* One control for the next ticket, always outside the playing surface. */
+.ft-bar .ft-factor {
+  font-family:var(--ft-text-face); color:var(--ft-gold); gap:7px; padding:0 14px;
+  border:1px solid #cba05d73; background:linear-gradient(145deg,#dfb45e1c,#2b261830);
+  border-radius:24px; box-shadow:inset 0 1px #ffedc81c;
+}
+.ft-factor b,.ft-stake output,.ft-toast b { font-family:var(--ft-money); }
+.ft-factor svg { width:11px; height:8px; }
+.ft-factor:disabled svg { display:none; }
+.ft-stake {
+  margin:auto; color:var(--ft-text); border:1px solid #dbba7d88; border-radius:18px;
+  width:min(92vw,350px); max-height:94dvh; padding:0; pointer-events:auto;
+  background:linear-gradient(145deg,#1f322e,#0a1313 70%); box-shadow:0 24px 60px #0009;
+}
+.ft-stake::backdrop { background:#030908bc; backdrop-filter:blur(5px); }
+.ft-stake form { display:grid; gap:12px; text-align:center; padding:12px 18px 18px; }
+.ft-stake header { display:flex; align-items:center; justify-content:space-between; margin-right:-10px; }
+.ft-stake header button { font-size:24px; }
+.ft-stake label {
+  display:flex; justify-content:center; align-items:center; gap:6px; border-radius:10px;
+  font:700 34px/1 var(--ft-money); color:var(--ft-gold); background:#060b0b; padding:11px 0;
+  border:1px solid #e4ce9655;
+}
+.ft-stake label:focus-within { border-color:var(--ft-gold); }
+.ft-stake input { font:inherit; color:inherit; background:transparent; width:4em; border:none; text-align:center; outline:none; }
+.ft-stake form > div { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; }
+.ft-stake div button { color:var(--ft-gold); border:1px solid var(--ft-line); border-radius:9px; font-size:14px; }
+.ft-stake button[aria-pressed=true] { background:#ccac6a30; border-color:var(--ft-gold); }
+.ft-stake button:disabled { opacity:.38; }
+.ft-stake output { font-size:14px; white-space:pre; color:var(--ft-text); }
+.ft-stake [type=submit] { background:var(--gold-face); color:#261b0b; border-radius:10px; }
+.ft-toast {
+  position:absolute; left:50%; transform:translateX(-50%); top:calc(var(--ft-bar) + 14px);
+  max-width:95%; width:max-content; color:#fff2c9; border:1px solid #ebc07599; padding:10px 18px;
+  background:linear-gradient(105deg,#65441c,#251a0e 35%,#3e2e1c); border-radius:28px; z-index:1;
+  font:700 15px/1.4 var(--ft-serif); box-shadow:0 8px 26px #0007;
+}
+.ft-toast b { color:#ffdf94; margin-left:10px; }
+@media (max-width:649px) {
+  .ft-bar .ft-factor { padding:0 5px; gap:2px; font-size:12px; max-width:56px; border-radius:12px; }
+  .ft-factor svg { width:8px; }
+  .ft-bar:has(.ft-factor) [data-nav=stats] { display:none; }
+  .ft-bar:has(.ft-factor) .ft-small-balance strong { font-size:min(24px,calc((100vw - 236px) * 1.58 / var(--digits))); }
+}
+@media (max-height:420px) {
+  .ft-stake form { gap:7px; padding-block:4px 9px; }
+  .ft-stake label { font-size:25px; padding-block:7px; }
 }
