@@ -1,3 +1,4 @@
+import type { Scoreboard } from './scoreboard';
 import type { Playback } from './frame-replay';
 import type { PlaybackCommand } from './classic-break';
 import { COLOURS, NAMES, type SnookerGame, type Vec } from './engine';
@@ -138,13 +139,12 @@ export class Hud {
         </div>
       </div>
       <section class="snk-choice" role="group" hidden><h2></h2><p></p><div></div></section>
-      <div class="snk-study">
-        <span></span><b></b><time></time><strong></strong>
-      </div>
       <div class="snk-playback" role="group">
+        <div class="snk-match"><span></span><strong></strong></div>
         <button data-step="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14-14L9 12l10 7Z"/></svg></button>
         <button data-step="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
         <button data-step="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+        <div class="snk-progress"><b></b><time></time></div>
         <input type="range" min="1" max="36" step="1"/>
         <button data-step="trace">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2"/><path d="m6 16 6-12 6 11m-9-11h6"/><circle cx="19" cy="17" r="2"/></svg>
@@ -227,6 +227,7 @@ export class Hud {
     game: SnookerGame,
     opts: {
       replay?: Playback;
+      score: Scoreboard;
       zh: boolean;
       view: View;
       loading: boolean;
@@ -247,7 +248,8 @@ export class Hud {
     const practice = game.mode === 'practice',
       over = game.status === 'over';
     const ready = game.status === 'ready' && game.humanTurn && !game.blackChoice && !game.stalemate;
-    const canShoot = ready && !placing && !pending;
+    const { score, replay } = opts;
+    const canShoot = ready && !placing && !pending && !replay;
     const text = (selector: string, value: string) => {
       const el = this.el(selector);
       if (el.textContent !== value) el.textContent = value;
@@ -270,8 +272,8 @@ export class Hud {
       btn.disabled = !!pending;
       btn.setAttribute('aria-pressed', String(btn.dataset.view === opts.view));
     }
-    if (opts.replay) {
-      const r = opts.replay;
+    if (replay) {
+      const r = replay;
       const seconds = r.complete ? Math.round(r.seconds) : Math.floor(r.seconds);
       const button = (step: string, title: string) => {
         const control = this.el<HTMLButtonElement>('[data-step="' + step + '"]');
@@ -279,31 +281,13 @@ export class Hud {
         control.setAttribute('aria-label', title);
         return control;
       };
-      const classic = r.kind === 'classic';
-      const player = classic
-        ? ''
-        : practice
-          ? t('Practice', '练习')
-          : r.shot.start.turn
-            ? t('CPU', '电脑')
-            : t('You', '你');
-      text(
-        '.snk-study span',
-        r.failedAt
-          ? t('Stopped', '模拟中断')
-          : classic
-            ? t('147 study', '147 实验复现')
-            : t('Replay · ', '回放 · ') + player,
-      );
-      text('.snk-study b', r.number + ' / ' + r.count);
-      text('.snk-study time', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
-      const score = classic || practice ? String(game.scores[0]) : game.scores.join('–');
-      text('.snk-study strong', score);
-      this.el('.snk-study strong').setAttribute(
-        'aria-label',
-        (classic ? t('Break ', '单杆 ') : t('Score ', '比分 ')) + score,
-      );
-      this.el('.snk-playback').setAttribute('aria-label', t('Replay', '回放'));
+      const title = r.kind === 'classic' ? t('Classic match', '经典对局') : t('Frame replay', '本局回放');
+      this.el('.snk-match').hidden = !score.frames;
+      text('.snk-match span', score.event);
+      text('.snk-match strong', score.result + '  ·  147 / 5:08');
+      text('.snk-progress b', r.number + ' / ' + r.count);
+      text('.snk-progress time', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
+      this.el('.snk-playback').setAttribute('aria-label', title);
       const seek = this.el<HTMLInputElement>('.snk-playback input');
       seek.max = String(r.count);
       if (!seek.matches(':active')) seek.valueAsNumber = r.number;
@@ -319,12 +303,11 @@ export class Hud {
       text('[data-step="trace"] span', t('Path', '轨迹'));
       button('exit', t('Exit replay', '退出回放'));
       text('[data-step="exit"] span', t('Exit', '退出'));
-      return;
     }
     const canUndo = canShoot && practice && game.undoStack.length > 0;
     const canPlace = ready && !pending && (practice || game.hand);
     const canWatch = !!opts.history && !pending;
-    this.el('.snk-setup').hidden = !canPlace && !canWatch;
+    this.el('.snk-setup').hidden = !!replay || (!canPlace && !canWatch);
     this.el('.snk-place').hidden = !canPlace;
     this.el('.snk-history').hidden = !canWatch;
     labelButton('.snk-history', t('Replay', '回放'));
@@ -362,26 +345,26 @@ export class Hud {
       select.value = String((colour ? game.colour : game.freeBall) ?? '');
     }
 
-    const message = pending
-      ? ''
-      : notice
-        ? t(...notice)
-        : opts.loading
-          ? t('Loading 3D…', '正在加载 3D…')
-          : placing
-            ? practice
-              ? t('Drag a ball into position', '拖动球调整球位')
-              : t('Place the white in the D', '在 D 区内摆放白球')
-            : game.warning && ready
-              ? t('Another miss could lose the frame', '再次未解到目标球可能判负')
-              : ready && opts.equipment
-                ? t(...opts.equipment)
-                : '';
+    let message = '';
+    if (replay?.failedAt) message = t('Playback stopped', '回放中断');
+    else if (!pending) {
+      if (notice) message = t(...notice);
+      else if (opts.loading) message = t('Loading 3D…', '正在加载 3D…');
+      else if (!replay) {
+        if (placing)
+          message = practice
+            ? t('Drag a ball into position', '拖动球调整球位')
+            : t('Place the white in the D', '在 D 区内摆放白球');
+        else if (game.warning && ready) message = t('Another miss could lose the frame', '再次未解到目标球可能判负');
+        else if (ready && opts.equipment) message = t(...opts.equipment);
+      }
+    }
     this.el('.snk-message').hidden = !message;
     text('.snk-message', message);
     // Preview exactly the colour the rules would infer if the cue were
     // delivered now. Looking at a ball never changes a manual nomination.
-    const inferred = ready && colour && !game.colour ? game.indicatedColour(this.shot.angle) : null;
+    const inferred =
+      ready && colour && !game.colour ? game.indicatedColour(replay?.shot.angle ?? this.shot.angle) : null;
     const value = game.balls.find((b) => b.id === game.freeBall)?.value ?? inferred ?? game.onValue;
     const target = practice
       ? t('Any ball', '任意球')
@@ -389,46 +372,45 @@ export class Hud {
         ? t('Colour', '报彩')
         : t(names[value], NAMES[value]);
     const ball = this.el('.snk-status i');
-    ball.hidden = !ready || practice || !value;
+    ball.hidden = !!score.frames || !ready || practice || !value;
     ball.style.backgroundColor = COLOURS[value];
-    const status = ready
-      ? target
-      : game.status === 'moving'
-        ? t('In play', '走球中')
-        : game.humanTurn
-          ? t('Your call', '请选择')
-          : game.foul
-            ? t('Foul +', '犯规 +') + game.foul.points
-            : t('Thinking', '电脑思考中');
-    const heading = game.break
-      ? t('Break ', '单杆 ') + game.break
-      : practice
-        ? t('Practice', '练习')
-        : t('Frame ' + game.frame, '第 ' + game.frame + ' 局');
+    let status = target;
+    if (score.frames) status = replay?.complete ? score.result : score.run || score.label;
+    else if (over) status = t('Frame over', '本局结束');
+    else if (game.status === 'moving') status = t('In play', '走球中');
+    else if (!ready) {
+      if (game.humanTurn) status = t('Your call', '请选择');
+      else if (game.foul) status = t('Foul +', '犯规 +') + game.foul.points;
+      else status = t('Thinking', '电脑思考中');
+    }
+    const heading = score.frames || score.run || score.event;
     const board = this.el('.snk-board');
     board.dataset.turn = practice ? 'practice' : String(game.turn);
-    const left = practice ? t('Score', '得分') : t('You', '你');
-    const right = practice ? t('Best', '最高') : t('CPU', '电脑');
-    const second = practice ? game.highest[0] : game.scores[1];
+    board.classList.toggle('is-classic', !!score.frames);
+    const [left, right] = score.names;
+    const [first, second] = score.points;
     text('.snk-side:first-child span', left);
     text('.snk-side:last-child span', right);
-    text('.snk-side:first-child b', String(game.scores[0]));
+    text('.snk-side:first-child b', String(first));
     text('.snk-side:last-child b', String(second));
     text('.snk-status span', status);
+    board.title = [score.event, score.result].filter(Boolean).join(' · ');
     text('.snk-frame', !select.hidden && game.freeAvailable ? t('Free ball', '自由球') : heading);
     board.setAttribute(
       'aria-label',
       [
         left,
-        game.scores[0],
+        first,
         right,
         second,
         heading,
         status,
-        practice ? '' : game.turn === 0 ? t('Your turn', '你击球') : t('CPU turn', '电脑击球'),
+        score.frames ? board.title : '',
+        practice || over ? '' : score.names[game.turn] + t(' to play', '击球'),
       ].join(' '),
     );
     this.el('.snk-power').hidden = this.el('.snk-tip').hidden = !canShoot;
+    if (replay) return;
     if (canShoot) {
       const power = Math.round(pull ?? this.shot.power),
         label = t('Power', '力度');

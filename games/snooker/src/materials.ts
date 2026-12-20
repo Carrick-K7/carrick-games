@@ -5,15 +5,11 @@ export function clothCanvas() {
   const c = canvas.getContext('2d')!,
     image = c.createImageData(256, 256);
   let seed = 1947;
-  // At the table's eight repeats per metre each texel is about half a
-  // millimetre. Keep the directional wool nap below a visible woven grid.
+  // Low contrast, aperiodic fibres avoid moiré when the table recedes.
   for (let y = 0; y < 256; y++)
     for (let x = 0; x < 256; x++) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
-      const fibre = ((seed >>> 24) / 255 - 0.5) * 10.5;
-      const nap = Math.sin((y * Math.PI) / 16 + Math.sin((x * Math.PI) / 32) * 0.35) * 1.2;
-      const variation = Math.sin((x * Math.PI) / 128) * Math.sin((y * Math.PI) / 64) * 0.95;
-      const n = fibre + nap + variation,
+      const n = ((seed >>> 24) / 255 - 0.5) * 6,
         i = (y * 256 + x) * 4;
       image.data[i] = 47 + n * 0.65;
       image.data[i + 1] = 123 + n;

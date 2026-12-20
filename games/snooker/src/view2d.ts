@@ -15,8 +15,10 @@ import {
   powerGuide,
   clamp,
 } from './engine';
+import { BallFinish } from './ball-finish';
 import { shaftPosition, type CuePose } from './stroke';
 import { POCKET_CAPS } from './table-spec';
+import type { Scoreboard } from './scoreboard';
 export type TableSize = {
   width: number;
   height: number;
@@ -27,6 +29,7 @@ export type TableSize = {
   right: number;
 };
 export type ViewState = {
+  score: Scoreboard;
   venue: 'masters' | 'club';
   cameraLocked: boolean;
   instantCamera: boolean;
@@ -59,6 +62,7 @@ export interface TableRenderer {
 }
 
 export class View2D implements TableRenderer {
+  private finish = new BallFinish();
   private background = document.createElement('canvas');
   private scale = 1;
   private ox = 0;
@@ -138,17 +142,6 @@ export class View2D implements TableRenderer {
     c.fillStyle = cloth;
     const edge = TABLE.rubberDepth;
     c.fillRect(-edge, -edge, W + 2 * edge, H + 2 * edge);
-    // Fine, directional baize texture at a constant physical scale.
-    c.globalAlpha = 0.045;
-    c.lineWidth = 0.00065;
-    c.strokeStyle = '#d0e3bb';
-    c.beginPath();
-    for (let y = -0.1; y < H + 0.1; y += 0.0032) {
-      c.moveTo(-0.1, y);
-      c.lineTo(W + 0.1, y);
-    }
-    c.stroke();
-    c.globalAlpha = 1;
     POCKETS.forEach((p, index) => {
       const cap = POCKET_CAPS[index];
       const leather = c.createLinearGradient(0, p.y - 0.1, 0, p.y + 0.1);
@@ -270,33 +263,17 @@ export class View2D implements TableRenderer {
       c.save();
       c.globalAlpha = alpha;
       const rr = R * scale;
-      c.shadowColor = '#021507b0';
-      c.shadowBlur = 0.016 * this.scale;
-      c.shadowOffsetY = 0.01 * this.scale;
-      c.shadowOffsetX = 0.003 * this.scale;
-      c.beginPath();
-      c.arc(x, y, rr, 0, Math.PI * 2);
-      c.fillStyle = COLOURS[b.value];
-      c.fill();
+      c.shadowColor = '#011405c0';
+      c.shadowBlur = 0.014 * this.scale;
+      c.shadowOffsetY = 0.008 * this.scale;
+      c.shadowOffsetX = 0.002 * this.scale;
+      c.imageSmoothingQuality = 'medium';
+      c.save();
+      c.translate(x, y);
+      if (this.vertical) c.rotate(Math.PI / 2);
+      this.finish.draw(c, COLOURS[b.value], 0, 0, rr);
+      c.restore();
       c.shadowColor = 'transparent';
-      const shade = c.createRadialGradient(
-        x - rr * 0.32,
-        y - rr * 0.4,
-        rr * 0.08,
-        x + rr * 0.2,
-        y + rr * 0.25,
-        rr * 1.2,
-      );
-      shade.addColorStop(0, '#ffffff85');
-      shade.addColorStop(0.2, '#ffffff18');
-      shade.addColorStop(0.5, '#ffffff00');
-      shade.addColorStop(1, '#00000090');
-      c.fillStyle = shade;
-      c.fill();
-      c.fillStyle = '#fff9';
-      c.beginPath();
-      c.ellipse(x - rr * 0.27, y - rr * 0.45, rr * 0.24, rr * 0.105, -0.3, 0, Math.PI * 2);
-      c.fill();
       if (b.id === state.selected) {
         c.strokeStyle = '#e4edc3';
         c.lineWidth = 0.002;

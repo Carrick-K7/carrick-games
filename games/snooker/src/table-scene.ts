@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TABLE, W, H, BAULK, DR, POCKETS, SPOTS, type Vec } from './engine';
 import { clothCanvas, woodCanvas, cueCanvas, venueCanvas } from './materials';
+import { scoreboard } from './scoreboard';
 import { buildArena, loungeBay, loungeDetails } from './venues';
 import { TABLE_ASSET } from './table-asset';
 
@@ -74,7 +75,7 @@ export function buildTable(root: T.Object3D, anisotropy = 4) {
     map: ct,
     roughness: 1,
     bumpMap: ct,
-    bumpScale: 0.00018,
+    bumpScale: 0.00005,
     envMapIntensity: 0.08,
   });
   cloth.userData.softwareColor = '#2b7533';
@@ -719,6 +720,7 @@ export function updateVenue(
   camera: T.PerspectiveCamera,
   game: { scores: number[]; break: number; turn: number; frame: number },
   venue: string,
+  score = scoreboard(game, false),
 ) {
   for (const o of venues.cutaways) {
     if (o.userData.roof !== undefined) o.visible = camera.position.y < o.userData.roof;
@@ -732,7 +734,7 @@ export function updateVenue(
         (camera.position.y > 2.2 && camera.position[cut.axis as 'x' | 'z'] * cut.sign > 0)
       );
   }
-  const key = [...game.scores, game.break, game.turn, game.frame].join('/');
+  const key = [...score.names, ...score.points, score.event, score.frames, score.run, game.turn].join('/');
   for (const screen of venues.screens) {
     if (screen.userData.scoreKey === key) continue;
     screen.userData.scoreKey = key;
@@ -747,22 +749,24 @@ export function updateVenue(
     c.textBaseline = 'middle';
     c.fillStyle = '#b7bfbb';
     c.font = '24px Arial';
-    c.fillText('CARRICK   /   FRAME ' + game.frame, 384, 48);
-    c.font = '22px Arial';
-    c.fillText('YOU', 185, 114);
-    c.fillText('COMPUTER', 583, 114);
+    c.fillText(score.event, 384, 48);
+    c.font = 'bold 27px Arial, sans-serif';
+    c.fillText(score.names[0], 185, 114, 330);
+    c.fillText(score.names[1], 583, 114, 330);
     c.fillStyle = '#f0efe7';
     c.font = 'bold 112px Arial';
-    c.fillText(String(game.scores[0]), 185, 210);
-    c.fillText(String(game.scores[1]), 583, 210);
+    c.fillText(String(score.points[0]), 185, 210);
+    c.fillText(String(score.points[1]), 583, 210);
     c.fillStyle = '#b6a778';
     c.fillRect(game.turn === 0 ? 80 : 478, 276, 210, 5);
     c.font = '24px Arial';
-    c.fillText('BREAK  ' + game.break, 384, 325);
+    c.fillText(score.frames, 384, 210);
+    c.fillText(score.run, 384, 325);
     material.map!.needsUpdate = true;
   }
   venues.masters.visible = venue === 'masters';
   venues.club.visible = venue === 'club';
+  return key;
 }
 
 export function studioEnvironment(gl: T.WebGLRenderer) {

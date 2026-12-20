@@ -20,10 +20,10 @@ export class BallReflections {
   material(value: number) {
     const mat = new T.MeshPhysicalMaterial({
       color: COLOURS[value],
-      roughness: 0.175,
-      clearcoat: 0.78,
-      clearcoatRoughness: 0.115,
-      envMapIntensity: value === 0 ? 0.68 : 1.1,
+      roughness: 0.18,
+      clearcoat: 0.74,
+      clearcoatRoughness: 0.105,
+      envMapIntensity: value === 0 ? 1.5 : 2.7,
     });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.sphereCenters = { value: this.centres };
@@ -35,9 +35,19 @@ export class BallReflections {
         uniform vec3 sphereColours[22];
         uniform int activeCount;
         ` +
-        shader.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `
+        shader.fragmentShader
+          .replace(
+            '#include <lights_fragment_begin>',
+            `
+          // Directional fills stand in for diffuse spill. Only the physical
+          // rectangular lights and environment should reflect as lamps.
+          #undef RE_Direct
+          #define RE_Direct(light, pos, n, v, coat, mat, lit) lit.directDiffuse += saturate(dot(n, light.direction)) * light.color * BRDF_Lambert(diffuseColor.rgb)
+          #include <lights_fragment_begin>`,
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `
           vec3 ray=reflect(-normalize(vViewPosition),normal);
           float nearDist=.55;
           vec3 ballRef=vec3(0.);
@@ -55,9 +65,16 @@ export class BallReflections {
             fade=(1.-smoothstep(.52,1.,r2))*(1.-smoothstep(.18,.55,t));
           }
           float grazing=1.-max(dot(normal,normalize(vViewPosition)),0.);
-          outgoingLight=mix(outgoingLight,ballRef,(.095+.31*grazing*grazing)*fade);
+          // The environment map contains the lighting rig. Complete its lower
+          // hemisphere with a soft green reflection from the actual table.
+          float bed=smoothstep(.0,.54,-inverseTransformDirection(ray,viewMatrix).y);
+          float bottom=smoothstep(.0,.85,-inverseTransformDirection(normal,viewMatrix).y);
+          outgoingLight+=bed*(.55+grazing*grazing)*vec3(.006,.025,.01)
+                        +bottom*diffuseColor.rgb*vec3(.063,.102,.067);
+          outgoingLight=mix(outgoingLight,ballRef,(.14+.36*grazing*grazing)*fade);
+          outgoingLight*=1.-.36*smoothstep(.68,1.,bottom);
           #include <opaque_fragment>`,
-        );
+          );
     };
     return mat;
   }

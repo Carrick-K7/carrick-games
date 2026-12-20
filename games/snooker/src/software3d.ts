@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { BallFinish } from './ball-finish';
 import { R } from './engine';
 
 // A depth-buffered projection of the same scene for devices without WebGL.
@@ -19,6 +20,7 @@ type Texels = { rgba: Uint8ClampedArray; width: number; height: number };
 type Surface = { levels: Texels[]; repeatX: number; repeatY: number; version: number };
 export class Software3D {
   canvas: HTMLCanvasElement;
+  private finish = new BallFinish();
   private ctx: CanvasRenderingContext2D;
   private cache: HTMLCanvasElement;
   private width = 1;
@@ -466,7 +468,7 @@ export class Software3D {
       r = Math.hypot(edge.x - p.x, edge.y - p.y);
     if (r < 0.15 || p.z > 1 || p.z < 0) return;
     const m = o.material as T.MeshPhysicalMaterial,
-      base = m.color.getStyle();
+      base = '#' + m.color.getHexString();
     const ground = this.project(new T.Vector3(world.x, 0.001, world.z));
     if (world.y >= 0) {
       c.save();
@@ -481,25 +483,8 @@ export class Software3D {
     }
     c.save();
     c.globalAlpha = 1;
-    c.fillStyle = base;
-    c.beginPath();
-    c.arc(p.x, p.y, r, 0, Math.PI * 2);
-    c.fill();
-    const g = c.createRadialGradient(p.x - r * 0.3, p.y - r * 0.45, r * 0.1, p.x + r * 0.22, p.y + r * 0.24, r * 1.25);
-    g.addColorStop(0, '#fff7');
-    g.addColorStop(0.21, '#fff1');
-    g.addColorStop(0.5, '#0000');
-    g.addColorStop(1, '#000c');
-    c.fillStyle = g;
-    c.fill();
-    c.fillStyle = '#fff9';
-    c.beginPath();
-    c.ellipse(p.x - r * 0.27, p.y - r * 0.49, r * 0.25, r * 0.08, -0.15, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#fff4';
-    c.beginPath();
-    c.ellipse(p.x + r * 0.23, p.y - r * 0.5, r * 0.12, r * 0.045, -0.12, 0, Math.PI * 2);
-    c.fill();
+    c.imageSmoothingQuality = 'medium';
+    this.finish.draw(c, base, p.x, p.y, r);
     c.restore();
   }
   private drawCue(o: T.Object3D) {

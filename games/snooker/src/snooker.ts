@@ -3,6 +3,7 @@ import { cuePose, followTravel, launchSpeed, strokeDuration, strokeTravel, type 
 import { ReplaySession, type PlaybackCommand } from './classic-break';
 import { FrameHistory, type Playback } from './frame-replay';
 import { Club } from './club';
+import { scoreboard } from './scoreboard';
 import { RECORDING } from './classic-recording';
 import { TableAudio } from './audio';
 import { CueControls, type Stroke } from './controls';
@@ -456,7 +457,7 @@ export class Snooker extends BaseGame {
         add('lift', 'Cue lift · ' + (angle ?? 'Auto'), '抬杆角度 · ' + (angle ?? '自动'), () => this.cycleLift());
       }
       if (this.history.count) add('history', 'Frame replay', '本局回放', () => this.startReplay('frame'));
-      add('replay', '147 study · 5:08', '147 实验复现 · 5:08', () => this.startReplay('classic'));
+      add('replay', 'Classic match · 147', '经典对局 · 147', () => this.startReplay('classic'));
     }
     this.host.presentation?.setActions?.(actions);
   }
@@ -759,12 +760,19 @@ export class Snooker extends BaseGame {
     if (this.replay) {
       if (!this.replay.paused) {
         const before = this.replay.number;
+        const status = this.replay.game.status;
         const second = Math.floor(this.replay.seconds);
         this.replay.advance(dt);
         const next = before !== this.replay.number;
         if (next) this.position++;
         this.revision++;
-        if (next || this.replay.paused || second !== Math.floor(this.replay.seconds)) this.hudDirty = true;
+        if (
+          next ||
+          this.replay.paused ||
+          status !== this.replay.game.status ||
+          second !== Math.floor(this.replay.seconds)
+        )
+          this.hudDirty = true;
       }
       return;
     }
@@ -859,6 +867,7 @@ export class Snooker extends BaseGame {
       this.changed();
     }
     if (this.lobby) return;
+    const score = scoreboard(g, zh, replay?.kind === 'classic', replay?.complete);
     const pull = this.controls?.power;
     const plan = !replay && this.think > 0.65 ? this.plan : null;
     const shot = replay?.shot ?? this.stroke ?? plan ?? this.shot;
@@ -876,6 +885,7 @@ export class Snooker extends BaseGame {
         : undefined;
     if (this.hudDirty) {
       this.hud.show(g, {
+        score,
         replay,
         zh,
         view: this.prefs.view,
@@ -900,6 +910,7 @@ export class Snooker extends BaseGame {
       ctx.save();
       try {
         const rendered = this.view.render(g, {
+          score,
           venue: this.prefs.venue,
           instantCamera: this.instantCamera,
           cameraMode: this.prefs.view === 'smart' ? 'smart' : 'table',

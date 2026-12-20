@@ -189,7 +189,7 @@ export class Club {
     button('[data-start="resume"]', zh ? '继续本局' : 'Resume').hidden = !resume;
     button('[data-start="ai"]', zh ? '人机对战' : 'Play CPU');
     button('[data-start="practice"]', zh ? '自由练习' : 'Practice');
-    button('[data-watch="classic"]', zh ? '经典 147' : 'Classic 147', zh ? '5:08 · 实验复现' : '5:08 · Study');
+    button('[data-watch="classic"]', zh ? '经典对局' : 'Classic match', zh ? '1997 世锦赛 · 147' : '1997 Worlds · 147');
     button(
       '[data-watch="frame"]',
       zh ? '本局回放' : 'Frame replay',

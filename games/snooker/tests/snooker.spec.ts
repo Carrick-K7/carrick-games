@@ -115,7 +115,7 @@ test('aim, cancel, shoot, pause, resume and let the computer reply', async ({ pa
   await page.locator('.snk-history').click();
   await page.locator('[data-step="next"]').click();
   expect(await state(page)).toMatchObject({ history: 2, turn: 1, replay: { kind: 'frame', number: 2, paused: true } });
-  await expect(page.locator('.snk-study span')).toContainText('CPU');
+  await expect(page.locator('.snk-board[data-turn="1"] .snk-side:last-child span')).toHaveText('CPU');
   await page.keyboard.press('Escape');
   expect(await state(page)).toMatchObject({ shots: 2, replay: null });
   expect(urls.some((url) => url.includes(base!) && url.includes('planner-worker'))).toBe(true);
@@ -257,6 +257,7 @@ test.describe('touch', () => {
       [456, 920],
       [568, 320],
       [844, 390],
+      [1201, 760],
       [390, 844],
     ]) {
       await checkLayout(page, width, height);
@@ -454,6 +455,11 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   const controls = page.locator('.snk-playback');
   const step = (key: string) => controls.locator(`[data-step="${key}"]`);
   await expect(controls).toBeVisible();
+  const board = page.locator('.snk-board');
+  await expect(board.locator('.snk-side span')).toHaveText(['Ronnie O’Sullivan', 'Mick Price']);
+  await expect(board.locator('.snk-frame')).toHaveText('8 (19) 5');
+  await expect(controls.locator('.snk-match')).toContainText('Final 10–6');
+  await expect(controls.locator('.snk-match')).toContainText('Frame 14');
   await expect(page.locator('.snk-strike')).toBeHidden();
   await expect.poll(async () => (await state(page)).shots).toBe(1);
   await page.keyboard.press('?');
@@ -472,15 +478,27 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   for (const [width, height] of [
     [320, 568],
     [390, 844],
+    [560, 320],
     [568, 320],
     [820, 600],
     [1280, 800],
   ]) {
     await page.setViewportSize({ width, height });
     await expect.poll(async () => (await state(page)).width).toBe(width);
+    expect(
+      await board
+        .locator('.snk-side')
+        .evaluateAll((sides) => sides.every((side) => side.querySelector('span')!.scrollWidth <= side.clientWidth)),
+    ).toBe(true);
+    if (width < 560) {
+      const bounds = await board.boundingBox();
+      expect(Math.abs(bounds!.x + bounds!.width / 2 - width / 2)).toBeLessThan(1);
+    }
     const bad = await page.evaluate(() => {
       const rects = [
-        ...document.querySelectorAll('.snk-hud button,.snk-hud input,.snk-study,#siteBrand,#helpBtn,#overflowBtn'),
+        ...document.querySelectorAll(
+          '.snk-hud button,.snk-hud input,.snk-progress,.snk-board,#siteBrand,#helpBtn,#overflowBtn',
+        ),
       ]
         .map((b) => b.getBoundingClientRect())
         .filter((r) => r.width && r.height);
@@ -514,8 +532,9 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   });
   await step('play').click();
   await expect.poll(async () => (await state(page)).replay.complete, { timeout: 12000 }).toBe(true);
-  await expect(page.locator('.snk-study strong')).toHaveText('147');
-  await expect(page.locator('.snk-study time')).toHaveText('5:08');
+  await expect(board.locator('.snk-side b')).toHaveText(['147', '0']);
+  await expect(board.locator('.snk-frame')).toHaveText('9 (19) 5');
+  await expect(page.locator('.snk-progress time')).toHaveText('5:08');
   const trace = await page.locator('#gameCanvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
   await step('trace').click();
   await expect(step('trace')).toHaveAttribute('aria-pressed', 'false');
@@ -526,6 +545,7 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   ).toBe(true);
   await step('exit').click();
   await expect(controls).toBeHidden();
+  await expect(board.locator('.snk-side span')).toHaveText(['You', 'CPU']);
   expect(await state(page)).toMatchObject({
     angle,
     power,
@@ -542,7 +562,7 @@ test('maximum replay seeks from the start, pauses for overlays and preserves the
   expect(errors).toEqual({ consoleErrors: [], pageErrors: [] });
 });
 
-test('start screen exposes the cameras, frame settings and the 147 study without starting a match', async ({
+test('start screen exposes the cameras, frame settings and the classic match without starting a game', async ({
   page,
 }) => {
   const errors = await lobby(page, 'smart');
@@ -604,7 +624,9 @@ test('start screen exposes the cameras, frame settings and the 147 study without
     guideLength: 35,
     sound: false,
   });
+  await expect(start.locator('[data-watch="classic"]')).toContainText('经典对局');
   await start.locator('[data-watch="classic"]').click();
+  await expect(page.locator('.snk-board .snk-side span')).toHaveText(['罗尼·奥沙利文', '米克·普莱斯']);
   await expect(page.locator('.snk-playback')).toBeVisible();
   expect(await state(page)).toMatchObject({ replay: { kind: 'classic', count: 36 }, history: 0 });
   await page.locator('[data-step="exit"]').click();
@@ -672,7 +694,7 @@ test('reviewing the final black preserves the result and submits the live score 
   await expect(canvas).toHaveAttribute('data-game-result-title', '电脑赢得本局');
   await page.locator('.snk-history').click();
   await expect(page.locator('.snk-playback')).toBeVisible();
-  await expect(page.locator('.snk-study strong')).toHaveText('34–41');
+  await expect(page.locator('.snk-board .snk-side b')).toHaveText(['34', '41']);
   await page.keyboard.press('Escape');
   await expect(canvas).toHaveAttribute('data-game-result-title', '电脑赢得本局');
   const result = await frame.evaluate(({ app, scores }) => {

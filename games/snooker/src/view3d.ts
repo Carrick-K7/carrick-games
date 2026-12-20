@@ -13,8 +13,8 @@ function contactShadow() {
   canvas.width = canvas.height = 64;
   const c = canvas.getContext('2d')!;
   const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, '#001507e6');
-  gradient.addColorStop(0.45, '#00150785');
+  gradient.addColorStop(0, '#000900fa');
+  gradient.addColorStop(0.35, '#001507b0');
   gradient.addColorStop(1, '#00150700');
   c.fillStyle = gradient;
   c.fillRect(0, 0, 64, 64);
@@ -55,7 +55,7 @@ export class View3D implements TableRenderer {
   private rest = new THREE.Group();
   private restHandle: THREE.Mesh;
   private overviewActive = false;
-  private sphere = new THREE.SphereGeometry(R, 32, 24);
+  private sphere = new THREE.SphereGeometry(R, 48, 32);
   private disc = new THREE.PlaneGeometry(R * 3, R * 3);
   private shadowMat = contactShadow();
   private ballMaterials = new Map<number, THREE.MeshPhysicalMaterial>();
@@ -294,9 +294,8 @@ export class View3D implements TableRenderer {
       this.lastVenue = state.venue;
     }
     if (this.gl) this.gl.shadowMap.needsUpdate = true;
-    updateVenue(this.venues, this.camera, game, state.venue);
+    this.scene.userData.scoreRevision = updateVenue(this.venues, this.camera, game, state.venue, state.score);
     this.scene.userData.venue = state.venue;
-    this.scene.userData.scoreRevision = [...game.scores, game.break, game.turn, game.frame].join('/');
     this.gl?.setClearColor(state.venue === 'masters' ? 0x10202d : 0x343033);
     const ids = new Set(game.balls.map((b) => b.id));
     for (const [id, mesh] of this.ballMeshes)
