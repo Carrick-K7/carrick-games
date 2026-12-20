@@ -1,6 +1,6 @@
 # Carrick Games 门户交接
 
-本轮源码版本为 1.2.6。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
+本轮源码版本为 1.2.7。接手时核对[首页](https://games.carrick7.com/)、[当前版本](https://games.carrick7.com/current.json)与[发布状态](https://games.carrick7.com/release-state/portal.json)。游戏旁的日期来自该游戏源提交的 UTC 日期。
 
 ## 页面与交互
 
@@ -25,7 +25,7 @@
 | --- | --- |
 | FPS | 原作大厅 `dist/art/carrick-fps.webp` 与 `dist/art/carrick-type.svg` |
 | Villa | 1.26.6 实机画布，庄园初始机位，自定义时钟 18 时 30 分 |
-| Reality | 新加坡选城画面 `dist/sg-cover.webp` |
+| Reality | 2.7.0 实机取景，跑车驶过新加坡滨海艺术中心。黄昏主视觉 2560×1440，日间封面 640×400 |
 | Utopia | 2.1.0 晴屿湾实机取景，红桥晨光主视觉 1920×1080，滨水城区封面 640×400 |
 | Snooker | 2.1.2 实机画布，三维场馆总览，使用原作封面机位 |
 | Poker | 扑克牌面 `public/court.webp`，按原图三列分别展示 |
@@ -45,15 +45,19 @@ Poker 的[预告片和图库](public/media/poker/)取自 2.4.3。使用 `ba1a677
 
 Fortune 的[预告片和截图](public/media/fortune/)取自 1.4.2（`e2f70c1a98cffe5bbf956deaee2bc9eedb40a89b`），在隔离浏览器中以 1280×720、DPR 2 录制。32 秒预告片采用 1920×1080、30 fps 的 H.264/AAC。片中按原值回放选取的实机结果，用测试时钟演示 60 个游戏日的成长，不代表典型收益或中奖概率。配乐《A Seventh Turn》为原创合成器乐，音效来自原创合成音和[原作的 Kenney CC0 素材](../../games/gacha/public/CREDITS.md)。标题使用 Fortune Display 和 Noto Serif CJK SC（SIL OFL）。四张 2560×1440 实机图按需加载，预览条使用 416×234 缩略图。
 
-其余三款除下表标注的补拍截图外，使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Chromium 的空白用户环境中逐帧记录。每款保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为按作品分别编写的合成器旋律，无第三方录音。均为门户的静态副本，游戏更新后可单独替换。
+Reality 的[实机预告片和截图](public/media/reality/)取自 2.7.0 游戏源码（`0128037892bd170e22dcdefc8b7c7fa12a1bf3e1`）。在 RTX 5070 上用 Chrome 的 WebGL 渲染器和游戏内路线安排跟拍、驾驶舱与城市全景，取景时隐藏操作界面。14 个镜头按 2560×1440 渲染，成片 32 秒、1920×1080、30 fps、H.264/AAC。配乐为原创合成器曲，车辆音轨使用游戏的 sg-sound.js 合成。字形使用 Ubuntu、Noto Sans CJK 与系统回退字体。四张 3840×2160 截图独立取景，详情页先载入 416×234 缩略图。保留画面署名和[数据来源](../../games/reality/DATA.md)。
+
+Snooker 的[实机预告片和截图](public/media/snooker/)取自 2.4.4（`ba1a6770b991732943192f22a0b7d18080f6631b`）。48 秒预告片采用 1280×720、24 fps 的 H.264/AAC，使用引擎内拍摄机位、慢动作、[游戏音效](../../games/snooker/public/audio/CREDITS.md)和原创配乐。147 回放为游戏模拟。四张 2560×1440 截图按需加载，预览条使用 416×234 缩略图。
+
+Villa 使用 `7535c2bb8401d9f147faf1588a63b58c0ff3fbad` 的独立构建，在 Chromium 的空白用户环境中逐帧记录。保留 4 张原始 WebP 与 12 秒、1024×576、20 fps 的 H.264/AAC MP4。时间步进和剪辑仅用于取景。片头片尾使用 DejaVu Sans 字形，配乐为原创合成器旋律，无第三方录音。
 
 | 作品 | 录制内容 | 截图帧号，从 0 起 |
 | --- | --- | --- |
 | FPS | 突破夺点、东岬港上空、西库狙击和 B 区安装 | 独立高清取景 |
 | Villa | 庭院、客厅、车库、驾驶。通过原有测试机位调用 VillaGame 绘制 | 32、70、142、217 |
-| Reality | 坂田驾驶舱与跟随视角、新加坡富丽敦路。保留画面内署名和[数据来源](../../games/reality/DATA.md) | 34、93、145、208 |
+| Reality | 179 路双层巴士、滨海湾花园、坂田黄昏、深圳驾驶舱 | 独立 4K 取景 |
 | Utopia | 晴屿湾全景、海风咖啡、海滨过山车和落日列车 | 独立 4K 取景 |
-| Snooker | 三维场馆和俯视开球，第二张截图取自 `37d040f1f669719f7349f2bb76d4c359fc10e02d` 的包间智能视角 | 5、单独补拍、128、181 |
+| Snooker | 比赛馆全景、私人包间贴杆瞄准、俯视练习进袋提示和经典对局 147 回放 | 独立 2560×1440 取景 |
 | Poker | 十人桌红桃听牌、转牌跟注、胜率拆解、葫芦摊牌 | 独立 4K 取景 |
 | Fortune | 皇家蓝宝石、刮开第一格、猜正好 7 和身家里程碑 | 独立 2560×1440 取景 |
 

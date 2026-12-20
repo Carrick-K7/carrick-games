@@ -50,7 +50,7 @@
 }
 #showcase[data-id='fps'] { --shade: #101f2b; --art-y: 8%; }
 #showcase[data-id='villa'] { --shade: #211816; --art-width: 78%; --art-y: 48%; }
-#showcase[data-id='reality'] { --shade: #061e2c; --art-width: 83%; --art-y: 57%; }
+#showcase[data-id='reality'] { --shade: #061e2c; --art-width: 83%; --art-x: 94%; --art-y: 95%; }
 #showcase[data-id='utopia'] { --shade: #231b25; --art-width: 86%; --art-y: 25%; }
 #showcase[data-id='snooker'] { --shade: #081817; --art-width: 69%; --art-y: 54%; }
 #showcase[data-id='fortune'] { --shade: #081e19; --art-width: 57%; --art-y: 50%; }

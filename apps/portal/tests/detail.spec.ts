@@ -3,7 +3,9 @@ import { library } from '../src/library';
 
 const hdMedia: Partial<Record<(typeof library)[number][0], { video: number[]; photo: number[] }>> = {
   fps: { video: [1280, 720, 48], photo: [2560, 1440] },
+  reality: { video: [1920, 1080, 32], photo: [3840, 2160] },
   utopia: { video: [1920, 1080, 40], photo: [3840, 2160] },
+  snooker: { video: [1280, 720, 48], photo: [2560, 1440] },
   fortune: { video: [1920, 1080, 32], photo: [2560, 1440] },
   poker: { video: [1920, 1080, 36], photo: [3840, 2160] },
 };

@@ -80,7 +80,7 @@ export const guides = {
   },
   reality: {
     zh: {
-      shots: ['深圳街道', '坂田路口', '新加坡街景', '富丽敦路'],
+      shots: ['新加坡 · 179 路双层巴士', '新加坡 · 滨海湾花园', '深圳 · 坂田黄昏', '深圳 · 驾驶舱视角'],
       steps: [
         [
           '选一座城市',
@@ -97,7 +97,7 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Shenzhen streets', 'Bantian junction', 'Singapore streets', 'Fullerton Road'],
+      shots: ['Singapore · Service 179', 'Singapore · Gardens by the Bay', 'Shenzhen · Bantian at dusk', 'Shenzhen · Driver’s view'],
       steps: [
         [
           'Pick a city',
@@ -152,7 +152,7 @@ export const guides = {
   },
   snooker: {
     zh: {
-      shots: ['赛场全景', '三维球台', '俯视瞄准', '开球后的走位'],
+      shots: ['比赛馆全景', '私人包间 · 贴杆瞄准', '俯视练习 · 进袋提示', '经典对局 · 147 回放'],
       steps: [
         [
           '先摆一盘球',
@@ -169,7 +169,7 @@ export const guides = {
       ],
     },
     en: {
-      shots: ['Tournament arena', 'The 3D table', 'Overhead aim', 'Position after the break'],
+      shots: ['Tournament arena', 'Private room · Cue view', 'Overhead practice · Pot guide', 'Classic match · 147 replay'],
       steps: [
         [
           'Set up a practice rack',
