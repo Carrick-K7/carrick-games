@@ -17,7 +17,8 @@ import { play } from './pets.ts'
 import { lotAngle, near, nearest } from './curves.ts'
 import { wood } from './botany.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
-import { inside, east, west, edges, nodes, highway, len, sample, onBridge } from './map.ts'
+import { inside, east, west, edges, nodes, highway, len, sample, onBridge, between } from './map.ts'
+import { protectedRoad, nearestBridge, crossOnFoot, insideShaft, type bridges } from './bridges.ts'
 import { type Lot, size } from './city.ts'
 import { through, inJunction, arm, isSlip, lead } from './express.ts'
 import { type Simulation, type Car, choices, onExpress } from './simulation.ts'
@@ -48,6 +49,7 @@ function ground(p: Point) {
   return highway(p.x, p.z) + (n < 3.03 ? 0.102 : 0.232)
 }
 export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
+  if (protectedRoad(p) || insideShaft(p)) return false
   if (cycleArea(p) && !cycleWalk(p)) return false
   let wharf = false
   for (const l of w.lots) {
@@ -212,8 +214,10 @@ export class Street {
   unit = 0
   hall = false
   stationDoor?: { gate: Gate; lift: boolean }
+  bridgeDoor?: (typeof bridges)[number]
   guide?: {
-    gate: Gate
+    gate?: Gate
+    bridge?: string
     out: boolean
     route: Landing[]
     clock: number
@@ -222,6 +226,14 @@ export class Street {
   rideStation(gate: Gate, out = true, lift = false) {
     const route = skyway(gate, -1, 2, out, lift)
     if (!out && !lift && gate.station === 4) route.splice(0, 2)
+    this.beginGuide(route, out, gate)
+  }
+  crossRoad(b: (typeof bridges)[number], origin: Point = this, yaw = this.yaw) {
+    const { from, route } = crossOnFoot(b, origin, yaw)
+    const start = origin === this ? { x: this.x, z: this.z } : from
+    this.beginGuide([{ ...start, level: 0.24 }, ...route], true, undefined, b.name)
+  }
+  private beginGuide(route: Landing[], out: boolean, gate?: Gate, bridge?: string) {
     const start = route.shift()!,
       to = route[0]
     const body = {
@@ -231,15 +243,16 @@ export class Street {
       a: Math.atan2(start.z - to.z, to.x - start.x),
       speed: 0,
       walk: 0,
-      action: out ? '站台 · 准备出站' : '正在进站',
+      action: bridge ? '前往天桥直梯' : out ? '站台 · 准备出站' : '正在进站',
     }
-    this.guide = { gate, out, route, body, clock: this.w.t }
+    this.guide = { gate, bridge, out, route, body, clock: this.w.t }
+    this.bridgeDoor = undefined
     this.w.walker = null
     this.nearby = null
     this.stationDoor = undefined
     this.x = start.x
     this.z = start.z
-    this.y = start.level + 0.887
+    this.y = start.level + 0.885
     this.yaw = body.a - pi / 2
     this.pitch = 0.133
     this.glance = 0
@@ -247,7 +260,7 @@ export class Street {
   get stationText() {
     const q = this.guide
     return q
-      ? stops[q.gate.station].name +
+      ? (q.gate ? stops[q.gate.station].name : q.bridge) +
           ' · ' +
           (!q.route.length ? '站台候车' : !this.w.speed ? '已暂停' : q.body.action)
       : ''
@@ -267,7 +280,12 @@ export class Street {
     this.x = p.x
     this.z = p.z
     this.y = p.y + 0.885 + 0.008 * Math.sin(p.walk)
-    const a = p.a - pi / 2 - this.yaw + this.glance
+    // Turn towards the bridge during the ascent instead of looking out
+    // through the back of the lift until the first step on the deck.
+    const next = g.route[1]
+    const facing =
+      g.bridge && g.route[0]?.shaft && next && p.y > 1 ? Math.atan2(p.z - next.z, next.x - p.x) : p.a
+    const a = facing - pi / 2 - this.yaw + this.glance
     this.yaw += Math.atan2(sin(a), cos(a)) * (1 - Math.exp(-dt * 8.4))
     this.glance *= Math.exp(-dt * 0.435)
     if (!g.route.length && g.out) {
@@ -446,6 +464,7 @@ export class Street {
     this.pitch = this.sitting ? 0.126 : 0.023
   }
   scan() {
+    this.bridgeDoor = nearestBridge(this)
     this.stationDoor = undefined
     for (const gate of gates) {
       const s = stops[gate.station]
@@ -571,6 +590,7 @@ export class Street {
     const arrow = (id: keyof typeof can, label: string) =>
       can[id] ? (can[id] === c.next ? '【' + label + '】' : label) : ''
     return [
+      between(c.from, c.to)?.rapid ?? '',
       arrow('left', 'A 左'),
       arrow('straight', '↑ 直'),
       arrow('right', 'D 右'),

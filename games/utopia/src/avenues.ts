@@ -172,6 +172,18 @@ export function avenues(k: Kit, r: () => number) {
     const start = margin(a),
       end = span - margin(b)
     m.strip(e, -3.08, 3.08, 0.078, 0.078, road, 7, a.fillet ? 5.74 : 3, span - (b.fillet ? 5.74 : 3))
+    if (e.rapid) {
+      for (const side of [-1, 1]) {
+        const z = 3.04 * side
+        m.strip(e, z - 0.042, z + 0.042, 0.74, 0.74, cream, 3, 5.27, span - 5.27)
+        m.strip(e, z, z, 0.45, 0.74, 0x286766, 0, 5.27, span - 5.27)
+        m.strip(e, z, z, 0.74, 0.45, 0x286766, 0, 5.27, span - 5.27)
+        for (let d = 5.4; d < span - 5.3; d += 1.72) {
+          follow(k, e, d)
+          k.box(0, 0.435, z, 0.096, 0.626, 0.088, iron)
+        }
+      }
+    }
     const count = Math.max(1, Math.round((end - start) / 2.84))
     for (let j = 0; j < count; j++) {
       const d = start + ((j + 0.5) * (end - start)) / count

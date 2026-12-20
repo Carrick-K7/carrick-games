@@ -11,7 +11,8 @@ import { airport } from './airport.ts'
 import { viaduct } from './viaduct.ts'
 import { avenues, island } from './avenues.ts'
 import { bearing, eastWest, project, nearest, near } from './curves.ts'
-import { phase, signalized, yieldsToMain } from './map.ts'
+import { phase, signalized, greenEnd, yieldsToMain } from './map.ts'
+import { overpasses } from './bridgeModels.ts'
 import * as T from 'three'
 import { Kit, cream, iron, ink, paper, glass, gold, sign, land, custom, labels } from './kit.ts'
 import { edges, nodes, east, west, rail, between, length, stations, green, segmentDist } from './map.ts'
@@ -70,6 +71,7 @@ const clearOfStreet = (x: number, z: number, d: number) =>
   !edges.some((e) => near({ x, z }, e, d) && nearest({ x, z }, e).gap < d)
 function roads(k: Kit, r: () => number) {
   avenues(k, r)
+  overpasses(k)
   for (const n of nodes) {
     k.at(n.center.x, 0, n.center.z, n.yaw)
     if (n.rotary) island(k, n, r)
@@ -80,8 +82,9 @@ function roads(k: Kit, r: () => number) {
       if (between(n, b).walkOnly) continue
       if (n.rotary)
         for (let j = -2; j <= 2; j++) k.box(7.82, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
-      for (let j = -4; j <= 4; j++)
-        k.box(n.rotary || n.fillet ? 6.83 : 3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc)
+      if (!n.footbridge)
+        for (let j = -4; j <= 4; j++)
+          k.box(n.rotary || n.fillet ? 6.83 : 3.89, 0.113, j * 0.574, 1.08, 0.025, 0.31, 0xfaf4dc)
       if (yieldsToMain(n, b)) {
         for (let j = -2; j <= 2; j++) k.box(4.92, 0.117, -1.43 + j * 0.49, 0.135, 0.02, 0.296, cream)
       }
@@ -109,7 +112,7 @@ export function signals(k: Kit, t: number, visible: (n: (typeof nodes)[number]) 
         k.at(n.center.x, 0, n.center.z, bearing(n, b))
         const go = green(n, t, eastWest(n, b))
         const stage = phase(n, t)
-        const amber = go && (eastWest(n, b) ? stage > 6.85 : stage > 15.85)
+        const amber = go && stage > greenEnd(n, eastWest(n, b)) - 1.15
         k.add(
           'c',
           3.39,

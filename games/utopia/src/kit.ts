@@ -486,6 +486,13 @@ export const labels = [
   '备件仓库',
   '鲜送 117',
   '温室冷链',
+  '青岚南接线',
+  '北桥快速路',
+  '中环天桥',
+  '青岚天桥',
+  '林荫天桥',
+  '北桥西天桥',
+  '北桥东天桥',
 ]
 export function signs() {
   const c = document.createElement('canvas')

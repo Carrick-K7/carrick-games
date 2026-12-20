@@ -6,6 +6,7 @@ import { landscape } from '../src/landscape.ts'
 import { building } from '../src/architecture.ts'
 import { Kit } from '../src/kit.ts'
 import { BlockGrid } from '../src/street.ts'
+import { bridges, deck, protectedRoad } from '../src/bridges.ts'
 import { Footpaths } from '../src/footpaths.ts'
 import { CameraRig } from '../src/camera.ts'
 import { pedestrian } from '../src/residents.ts'
@@ -124,6 +125,7 @@ for (const l of [
 // Sample actual rendered centres including crowd displacement.
 w.setTime(300)
 w.supply.setWeather(w, 0)
+const bridgeTrips = new Set()
 let revision = -1,
   checks = 0,
   tracked = 0,
@@ -137,15 +139,21 @@ for (let i = 0; i < 12000; i++) {
     w.footpaths = new Footpaths([streetGrid, lots, growth])
   }
   w.step(0.15)
+  for (const id of w.crossing)
+    assert(!bridges.some((b) => b.n.id === id), 'zebra crossing on a protected road')
   for (const p of w.people) {
+    const step = p.route[0]
+    if (step?.bridge && p.y === deck && p.action === '步行过天桥') bridgeTrips.add(step.bridge)
     if (p.hidden || p.visit || p.farm !== undefined || p.cab || p.ride || p.y > 1 || !p.speed) continue
     const q = { x: p.x + p.ox, z: p.z + p.oz }
+    assert(!protectedRoad(q), p.name + ' in a protected lane')
     if (streetGrid.hit(q, p.y, 0.07) || lots.hit(q, p.y, 0.07) || growth.hit(q, p.y, 0.07))
       assert.fail([p.name, w.minutes, p.action, q.x, q.z].join(' '))
     checks++
     if (p === ma) tracked++
   }
 }
+assert.equal(bridgeTrips.size, bridges.length)
 assert(tracked > 500 && checks > 500000)
 assert.equal(ma.at, ma.home)
 console.log('PASS door clearance, sleep, seating, camera and outdoor routes', { doors, checks, tracked })

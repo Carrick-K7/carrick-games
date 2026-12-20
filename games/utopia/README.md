@@ -1,6 +1,6 @@
 # Carrick Utopia
 
-**晴屿湾 · V2.0.2**　从一辆送早餐的小货车出发，看看海湾里的居民怎样通勤、赴约、养狗，整座城市又怎样供应每天的水、电和食物。详见[更新记录](#更新记录)和[验收记录](ACCEPTANCE.md)。
+**晴屿湾 · V2.1.0**　从一辆送早餐的小货车出发，看看海湾里的居民怎样通勤、赴约、养狗，整座城市又怎样供应每天的水、电和食物。详见[更新记录](#更新记录)和[验收记录](ACCEPTANCE.md)。
 
 ## 试玩
 
@@ -103,6 +103,10 @@
 
 第一次来到北湾，可以打开底部的 **漫游**，点 **青岚立交** 观察车辆上下匝道。选择 **开上快速路** 接管一辆车，按 Q 让它巡航。从驾驶座按 F 下车。想安静坐一会儿，回到 **漫游** 选择 **海风咖啡**，按 F 坐到窗边，再按 H 隐藏界面。点击上方时钟可以切换天气、设置黄昏和锁定时刻。
 
+### 从天桥看车流
+
+打开 **漫游 → 人行天桥**，可以从中环、青岚南接线或北桥快速路出发。上桥后拖动鼠标环顾，直梯按运行时刻自动接送。下桥后可以继续步行。靠近桥下的直梯，面朝要去的街道对面，按 **E** 或点击 **过街**。按 Esc 退出漫游。
+
 ## 操作
 
 | 场景 | 操作 |
@@ -120,8 +124,10 @@
 
 ## 更新记录
 
-### V2.0.2　跟随居民散步与回家
+### V2.1.0　步行过街与快速路
 
+- 中环和两条快速路的出入口新建了五座环形人行天桥，每个街角都有直梯。桥下取消斑马线，把过街时段分配给两个方向的车流，换向时仍有一秒全红。
+- 青岚南接线连通立交南口，北桥快速路跨过河面。护栏分隔车道和人行道，步行只能从天桥过街。住宅街保留斑马线和车辆礼让。
 - 居民步行时会绕开绿篱、站牌和栏杆。回家时先沿屋前走到自家门口，行程临时取消也会重新进屋。
 - 修正进出门时镜头穿过墙壁、用餐和休息时身体陷进家具、起床时从床中走过的问题。镜像户型和转向后的房屋也按各自的家具位置安排动作。
 
@@ -245,6 +251,7 @@
 - `src/botany.ts` 定义树冠、树干与枝叶。 `airport.ts`、`aircraft.ts`、`flights.ts` 分别负责空港设施、飞机和航迹。 `shops.ts` 定义商铺款式和关键字。
 - `src/map.ts`、`curves.ts`、`avenues.ts`、`express.ts`、`viaduct.ts` 定义地图、道路曲线、标高及立交模型。车辆与模型使用同一组曲线。
 - `src/sectionView.ts`、`sectionRooms.ts`、`sectionPanel.ts`、`sectionShaders.ts` 管理室内剖视。执行 `node --experimental-transform-types tests/sections.mjs cafe villa-1 library` 后，运行 `python tests/section_gl.py cafe villa-1 library` 可重现无界面的室内图。
+- `src/bridges.ts` 和 `bridgeModels.ts` 共用桥面、转角平台与直梯位置。[过街测试](tests/bridges.mjs)检查快速路禁入、直梯时刻、双向通行和桥上转弯。
 - `src/stationAccess.ts`、`stationModels.ts` 共用站厅坐标、扶梯方向和直梯时刻。`tests/stations.mjs` 按实际三维网格包围盒检查通道，`tests/cutaway.mjs` 验证多户型、选层、人物投影和拾取。
 - `src/commute.ts` 管理岗位和通勤，`northLine.ts` 与 `riverRail.ts` 分别负责行车和线路建模。`quarters.ts` 与 `districtModels.ts` 存放六处目的地的动线与模型。`postcard.ts` 生成玩家明信片。
 - `src/simulation.ts`、`growth.ts`、`fleet.ts`、`city.ts` 管理角色、交通、地块和生长。 `Simulation.plan` 是居民行为接入点。

@@ -367,6 +367,30 @@ try {
   console.log(
     'PASS first truck, counter, projection, recycling station, journal, touch layouts and persistent pet',
   )
+  await btn('explore')
+  await btn('overpass-0')
+  const completeCrossing = async () => {
+    const result = await p.evaluate(() => {
+      const v = game.camera.street
+      const bridge = v.guide?.bridge
+      let high = 0
+      for (let i = 0; i < 500 && v.guide; i++) {
+        game.world.step(0.04)
+        game.camera.update(0.04, game.world)
+        high = Math.max(high, v.y)
+      }
+      return [bridge, high > 4.8, v.y < 1.2, game.world.walker === v, v.bridgeDoor?.name]
+    })
+    assert.deepEqual(result, ['中环天桥', true, true, true, '中环天桥'])
+    await draw()
+  }
+  await completeCrossing()
+  assert.match(await p.locator('[data-do="enter"]:visible').innerText(), /中环天桥/)
+  await p.keyboard.press('e')
+  await completeCrossing()
+  await p.keyboard.press('Escape')
+  assert.equal(await ev('game.camera.street'), null)
+  console.log('PASS first-person pedestrian bridge, lift, re-entry and exit')
   assert.deepEqual(errors, [])
   console.log('PASS tour, UI toggle, Web Audio, automatic save, reload, favorites. No JS or shader errors')
 } finally {
