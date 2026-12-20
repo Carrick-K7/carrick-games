@@ -1,14 +1,14 @@
-import {coast,breakthrough} from './harbour.js?v=2.14.0'
+import {coast,breakthrough} from './harbour.js?v=2.14.1'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.14.0'
-import {buildDistrict,deckAt} from './layout.js?v=2.14.0'
-import {roofs,roofAt} from './roofs.js?v=2.14.0'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.14.1'
+import {buildDistrict,deckAt} from './layout.js?v=2.14.1'
+import {roofs,roofAt} from './roofs.js?v=2.14.1'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
 // These are game-balance values and art keys. Indices 0–5 also read older saved loadouts.
-// The knife sets the pace. Even light firearms need a steadier carriage.
-export const mobility=gun=>gun.melee?1:Math.max(.52,1.04-.11*Math.sqrt(gun.weight)-.022*gun.weight)
+// The knife sets the pace. Carrying a gun costs 2% plus 3.5 points per kg.
+export const mobility=gun=>gun.melee?1:Math.max(.65,.98-.035*gun.weight)
 export const kits=[
  {name:'AK47',weight:4,type:'突击步枪',mag:30,interval:.092,damage:31,kick:.025,spread:.019,zoom:1.55,reload:1.85,stats:[65,80,78]},
  {name:'PPSH-41',weight:3,type:'冲锋枪',mag:35,interval:.065,damage:23,kick:.0155,spread:.028,zoom:1.33,reload:1.68,stats:[48,98,63]},
@@ -23,7 +23,7 @@ export const kits=[
  {name:'蝴蝶刀',weight:0.5,type:'近战',melee:true,zoom:1},
  {name:'爪子刀',weight:0.5,type:'近战',melee:true,zoom:1}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.14.0'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.14.1'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 

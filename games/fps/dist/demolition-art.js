@@ -1,7 +1,7 @@
-import {caseHeight} from './motion.js?v=2.14.0'
-import {Pack,PI} from './geo.js?v=2.14.0'
-import {smooth} from './handling.js?v=2.14.0'
-import {clamp} from './world.js?v=2.14.0'
+import {caseHeight} from './motion.js?v=2.14.1'
+import {Pack,PI} from './geo.js?v=2.14.1'
+import {smooth} from './handling.js?v=2.14.1'
+import {clamp} from './world.js?v=2.14.1'
 
 // Local +Z faces the operator. The case and its lights share geometry
 // between the close-up in the player's hands and the one world prop.

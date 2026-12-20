@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.0'
-import {kits,mobility} from '../dist/world.js?v=2.14.0'
-import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.14.0'
-import {equipment,knifeTime} from '../dist/loadout.js?v=2.14.0'
-import {Tape} from '../dist/tape.js?v=2.14.0'
+import {Round} from '../dist/sim.js?v=2.14.1'
+import {kits,mobility} from '../dist/world.js?v=2.14.1'
+import {cast,castPose,fuseLeft} from '../dist/handling.js?v=2.14.1'
+import {equipment,knifeTime} from '../dist/loadout.js?v=2.14.1'
+import {Tape} from '../dist/tape.js?v=2.14.1'
 
 const dt=1/60
 function solo(cfg={}){
@@ -20,9 +20,11 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<.0001,a+' vs '+b)
 // Compare real distances after acceleration, including diagonal movement.
 const gunIds=equipment.filter(id=>!kits[id].melee).sort((a,b)=>kits[a].weight-kits[b].weight)
 assert.equal(gunIds.length,9)
-assert.equal(mobility(kits[10]),1)
-assert.ok(mobility(kits[0])>.69&&mobility(kits[0])<.75)
-assert.ok(mobility(kits[2])<.65&&mobility(kits[7])<.56)
+for(const id of [10,11])assert.equal(mobility(kits[id]),1)
+// Ratios shown in the armoury, from sidearm through heavy machine gun.
+for(const [id,percent] of [[3,94],[1,88],[0,84],[2,75],[7,68]]){
+ assert.equal(Math.round(mobility(kits[id])*100),percent,kits[id].name)
+}
 for(const sprint of [false,true]){
  let last=Infinity
  for(const id of [10,...gunIds]){
@@ -34,11 +36,23 @@ for(const sprint of [false,true]){
   const z=r.p.z
   tick(r,60,keys)
   const speed=z-r.p.z
-  close(speed,(sprint?8.6:5.45)*mobility(r.gun))
+  close(speed,(sprint?8.9:5.65)*mobility(r.gun))
   assert.ok(speed<last,kits[id].name)
   last=speed
   if(!sprint){tick(r,60,{KeyW:true,KeyD:true});close(r.p.moving,speed)}
  }
+}
+// Switching mid-sprint changes the pace of the held weapon only.
+{
+ const r=solo({kit:0,secondary:2,blade:11}),run={forward:1,run:true}
+ for(const [slot,ratio] of [[0,.84],[2,1],[1,.749],[0,.84]]){
+  r.select(slot)
+  tick(r,60,run)
+  close(r.p.moving,8.9*ratio)
+ }
+ r.toggleLauncher()
+ tick(r,60,run)
+ close(r.p.moving,8.9*.70)
 }
 for(const blade of [10,11]){
  const r=solo({blade})

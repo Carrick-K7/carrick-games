@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.0'
-import {zones,free,clear,move} from '../dist/world.js?v=2.14.0'
-import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.14.0'
-import {finish} from '../dist/finish.js?v=2.14.0'
+import {Round} from '../dist/sim.js?v=2.14.1'
+import {zones,free,clear,move} from '../dist/world.js?v=2.14.1'
+import {roomAt,deckAt,halls} from '../dist/layout.js?v=2.14.1'
+import {finish} from '../dist/finish.js?v=2.14.1'
 import * as T from '../dist/vendor/three.module.js'
 let seed=6279
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -51,23 +51,30 @@ const solo=(cfg={},fn)=>{const r=new Round(cfg,fn);r.units=[r.p];return r}
 {
  const r=solo()
  const p=r.p
- for(const sign of [-1,1]){
+ // Run to each end of the stairs. A fixed-duration sprint can carry a
+ // faster loadout across the upper deck and off its open side.
+ for(const slot of [0,2])for(const sign of [-1,1]){
+  r.select(slot)
+  const end=sign<0?10.8:27
   Object.assign(p,{x:sign<0?27:10.8,y:sign<0?0:4.2,z:43,yaw:sign*Math.PI/2,vx:0,vz:0})
   let landing=false
-  for(let i=0;i<165;i++){
+  for(let i=0;i<165&&(end-p.x)*sign>0;i++){
    const before=p.y
    r.update(dt,{KeyW:true,ShiftLeft:true})
    assert.ok(Math.abs(p.y-before)<.1&&Math.abs(p.y-deckAt(p.x,p.z))<.02)
    if(p.x>18&&p.x<21&&p.y===2.4)landing=true
   }
+  assert.ok(Math.abs(p.x-end)<.15)
   assert.ok(landing);assert.equal(p.y,sign<0?4.2:0)
  }
+ r.select(0)
  Object.assign(p,{x:18,z:52,yaw:0,vx:0,vz:0})
  step(r,46,{KeyW:true});assert.ok(p.z>=50);assert.equal(p.y,0)
  assert.equal(deckAt(17.5,52),0)
  // Walk in from the ticket counter and leave on the upper stair side.
  Object.assign(p,{x:19.1,y:2.4,z:43,yaw:0,vx:0,vz:0})
- step(r,65,{KeyW:true});step(r,16)
+ for(let i=0;i<65&&p.z>39;i++)step(r,1,{KeyW:true})
+ step(r,16)
  assert.ok(Math.abs(p.z-38.8)<.2&&free(r.boxes,p.x,p.z,.4,p.y))
  step(r,1,{jump:true});step(r,60)
  assert.equal(p.y,2.4)

@@ -1,9 +1,9 @@
 const dither=[.5,8.5,2.5,10.5,12.5,4.5,14.5,6.5,3.5,11.5,1.5,9.5,15.5,7.5,13.5,5.5]
-import {onFullSize} from './preparation.js?v=2.14.0'
-import {coast} from './harbour.js?v=2.14.0'
+import {onFullSize} from './preparation.js?v=2.14.1'
+import {coast} from './harbour.js?v=2.14.1'
 const gx=coast.groundX,gz=coast.groundZ,ux=512/gx,uz=1024/gz
 // Portable perspective rasterizer. Consumes the same indexed meshes as the accelerated path.
-import {lightFrame} from './daylight.js?v=2.14.0'
+import {lightFrame} from './daylight.js?v=2.14.1'
 import * as T from './vendor/three.module.js';
 const textures=new WeakMap();
 function pixels(img,w=512,h=w){

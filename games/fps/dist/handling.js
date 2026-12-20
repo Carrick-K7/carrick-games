@@ -1,7 +1,7 @@
 // Animation, inventory and sound share one clock in live play, recordings and the armory.
-import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.14.0'
-import {deckAt} from './layout.js?v=2.14.0'
-import {coast} from './harbour.js?v=2.14.0'
+import {kits,around,clamp,surfaceOf,trace} from './world.js?v=2.14.1'
+import {deckAt} from './layout.js?v=2.14.1'
+import {coast} from './harbour.js?v=2.14.1'
 // Five seconds from pin pull, including the hold and the forward swing.
 export const cast={duration:1.05,pin:.30,release:.5,fuse:5}
 export const seatAt=.707
