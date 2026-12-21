@@ -96,6 +96,12 @@ test('a leveraged case pays multiple medals once and leaves one round on the cha
   await expect(page.locator('.ft-toast')).toContainText('+$8,000');
   await expect(wallet(page)).toHaveText('$108,750');
   await id('gacha-stats').click();
+  const best = id('best-case');
+  await expect(best).toContainText('极光蓝钻');
+  await expect(best).toContainText('原值 $20,000');
+  await expect(best).toContainText('杠杆 5×');
+  await expect(best).toContainText('奖金 $100,000');
+  await expect(best.locator('canvas')).toBeVisible();
   await expect(page.locator('.ft-honors article')).toHaveCount(7);
   await expect(page.locator('[data-earned=true]')).toHaveCount(3);
   await expect(page.locator('[data-earned=false]')).toHaveCount(4);
@@ -149,6 +155,72 @@ test('a paid scratch ticket keeps its original factor and its three amounts afte
   await expect(page.locator('.ftg-amounts b')).toHaveText(['$200','$200','$200']);
   await expect(page.getByTestId('scratch-result')).toHaveAttribute('data-dollars','600');
   expect(await save(page)).toMatchObject({total:1520, rounds:{scratch:1}, earned:{scratch:600}, spent:{scratch:80}});
+});
+
+test('best prizes preserve the original ticket, roll and stake across reload and ranking changes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, [999, 735, 0, 995, 0, 0, 2, 3]);
+  const id = (name: string) => page.getByTestId(name);
+  await id('gacha-scratch').click();
+  await setFactor(page, 2);
+  await id('scratch-reveal').click();
+  await id('scratch-next').click();
+  await setFactor(page, 12);
+  await id('scratch-reveal').click();
+  await id('gacha-back').click();
+  await id('gacha-dice').click();
+  await setFactor(page, 4);
+  await id('dice-seven').click();
+  await expect(id('dice-result')).toHaveAttribute('data-dollars','660');
+  const before = await save(page);
+  await page.reload();
+  await id('gacha-stats').click();
+  await expect(id('best-case')).toContainText('还没有记录');
+  await expect(id('best-dice')).toContainText('正好 7 · 3 + 4');
+  await expect(id('best-dice')).toContainText('杠杆 4×');
+  const card = id('best-scratch');
+  await expect(card).toContainText('$500 + $10 + $0');
+  await expect(card).toContainText('杠杆 2×');
+  await expect(card).toContainText('奖金 $1,020');
+  await id('prizes-payout').click();
+  await expect(id('prizes-payout')).toHaveAttribute('aria-pressed','true');
+  await expect(card).toContainText('$100 + $0 + $0');
+  await expect(card).toContainText('杠杆 12×');
+  await expect(card).toContainText('奖金 $1,200');
+  await expect(card).toContainText('原值 $100');
+  await id('prizes-base').click();
+  await expect(card).toContainText('原值 $510');
+  expect(await id('best-prizes').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await save(page)).toEqual(before);
+});
+
+test('old gem counts can establish the stone, never its missing multiplier or gross payout', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => {
+    localStorage.setItem('cg:gacha:lang', 'en');
+    localStorage.setItem('gacha-stats', JSON.stringify({
+      itemCounts: { aurora: 1, ruby: 1, 'knife-karambit': 5 }, totalPulls: 7,
+      history: [{ itemId: 'aurora', at: new Date(2026, 5, 10).getTime(), tierId: 'rarespecial' }],
+      wealth: { total: 3450, spent: { case: 150 }, history: [
+        { mode: 'case', itemId: 'ruby', amount: 480, cost: 150, at: Date.now() },
+        { mode: 'dice', amount: 660, cost: 300, at: Date.now() },
+      ] },
+    }));
+  });
+  await page.goto('/fortune/');
+  await page.getByTestId('gacha-stats').click();
+  const card = page.getByTestId('best-case');
+  await expect(card).toContainText('Aurora diamond');
+  await expect(card).toContainText('2026-06-10');
+  await expect(card).toContainText('Leverage Unknown');
+  await expect(card).toContainText('Payout Unknown');
+  await expect(page.getByTestId('best-dice')).toContainText('Leverage 10×');
+  await page.getByTestId('prizes-payout').click();
+  await expect(card).toContainText('Royal ruby');
+  await expect(card).toContainText('Payout $480');
+  await expect(card).toContainText('Leverage 3×');
+  await expect(page.getByTestId('fortune-balance')).toHaveText('$3,450');
 });
 
 test('medals and products retain a decodable preview when the larger images cannot load', async ({page}) => {

@@ -6,6 +6,75 @@ import { defaultGachaStats, parseGachaStats } from '../src/gachaStorage';
 
 const jan = (date: number) => new Date(2027, 0, date, 13).getTime();
 
+describe('prize records per game', () => {
+  it('keeps the best prize and payout independently past both history limits, without bonuses', () => {
+    const stats = defaultGachaStats();
+    checkIn(stats, jan(1));
+    expect(stats.wealth.prizes).toEqual({});
+    expect(settle(stats, 'case', 20_000, jan(1), 'aurora', 2)).toBe(true);
+    expect(settle(stats, 'case', 340, jan(2), 'sapphire', 200)).toBe(true);
+    expect(settle(stats, 'dice', 0, jan(3))).toBe(true);
+    expect(stats.wealth.prizes.dice).toBeUndefined();
+    const dice = { mode: 'dice', first: 1, second: 1, guess: 2 } as const;
+    const scratch = { mode: 'scratch', ticket: [500, 5, 0] } as const;
+    expect(settle(stats, 'dice', 990, jan(4), dice, 7)).toBe(true);
+    expect(settle(stats, 'scratch', 505, jan(5), scratch, 3)).toBe(true);
+    for (let i = 0; i < 120; i++) expect(settle(stats, 'scratch', 0, jan(6))).toBe(true);
+    expect(stats.wealth.prizes).toMatchObject({
+      case: {
+        base: { itemId: 'aurora', at: jan(1), amount: 40_000, factor: 2 },
+        payout: { itemId: 'sapphire', at: jan(2), amount: 68_000, factor: 200 },
+      },
+      dice: { base: { detail: dice, at: jan(4), amount: 6930, factor: 7 } },
+      scratch: { payout: { detail: scratch, at: jan(5), amount: 1515, factor: 3 } },
+    });
+    expect(stats.wealth.history.every(row => row.amount === 0)).toBe(true);
+    expect(parseGachaStats(JSON.stringify(stats))).toEqual(stats);
+  });
+
+  it('breaks ties on the other amount, then keeps the original win and ignores rejected rounds', () => {
+    const stats = defaultGachaStats();
+    settle(stats, 'scratch', 50, jan(1), undefined, 2);
+    settle(stats, 'scratch', 50, jan(2), undefined, 4);
+    settle(stats, 'scratch', 100, jan(3), undefined, 2);
+    settle(stats, 'scratch', 100, jan(4), undefined, 2);
+    expect(settle(stats, 'scratch', 1500, jan(5), undefined, 1000)).toBe(false);
+    const win = { at: jan(3), factor: 2, amount: 200 };
+    expect(stats.wealth.prizes.scratch).toEqual({ base: win, payout: win });
+    expect(parseGachaStats(JSON.stringify(stats))).toEqual(stats);
+  });
+
+  it('recovers only supported old records and never invents missing outcomes', () => {
+    const legacy = { wealth: { total: 1500, history: [
+      { mode: 'checkin', at: jan(5), amount: 2000, cost: 0 },
+      { mode: 'dice', at: jan(4), amount: 660, cost: 300 },
+      { mode: 'scratch', at: jan(3), amount: 150, cost: 60 },
+      { mode: 'scratch', at: jan(2), amount: 4444, cost: 33 },
+      { mode: 'case', at: jan(1), amount: 160, itemId: 'ruby' },
+    ] } };
+    const { wealth } = parseGachaStats(JSON.stringify(legacy));
+    expect(wealth.total).toBe(1500);
+    expect(wealth.prizes.case?.base).toEqual({ amount: 160, at: jan(1), factor: 1, itemId: 'ruby' });
+    expect(wealth.prizes.scratch?.base).toEqual({ amount: 150, at: jan(3), factor: 3 });
+    expect(wealth.prizes.dice?.payout).toEqual({ amount: 660, at: jan(4), factor: 10 });
+    expect(Object.keys(wealth.prizes)).toHaveLength(3);
+  });
+
+  it('discards invalid multipliers, injected labels and impossible roll or ticket details', () => {
+    const win = { at: jan(1), factor: 2, amount: 132 };
+    const { wealth } = parseGachaStats(JSON.stringify({ wealth: { total: 4321, prizes: {
+      case: { base: { ...win, factor: 0 }, payout: { ...win, factor: 10001 } },
+      dice: { base: { ...win, detail: { mode: 'dice', first: 1, second: 1, guess: 'high' } },
+        payout: { ...win, detail: { mode: 'dice', first: 3, second: 6, guess: '<img>' } } },
+      scratch: { base: { ...win, detail: { mode: 'scratch', ticket: [0, 0, '<img>'] } } },
+    } } }));
+    expect(wealth.total).toBe(4321);
+    expect(wealth.prizes.case).toBeUndefined();
+    expect(wealth.prizes.dice?.base).toEqual(win);
+    expect(wealth.prizes.scratch?.base).toEqual(win);
+  });
+});
+
 describe('affordable leverage and one-time awards', () => {
   it.each(['case','dice','scratch'] as const)('scales both sides of the %s ticket and never uses credit', mode => {
     const stats = defaultGachaStats();

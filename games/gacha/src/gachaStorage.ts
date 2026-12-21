@@ -13,6 +13,8 @@ import {
   isAmount,
   isTimestamp,
   localDay,
+  rememberPrize,
+  TICKETS,
   type FortuneEntry,
   type FortuneLedger,
 } from './fortuneLedger.js';
@@ -113,6 +115,9 @@ function normalizeLedger(value: Partial<FortuneLedger>): FortuneLedger {
     wealth.earned[mode] = amountOrZero(value.earned?.[mode]);
     wealth.spent[mode] = amountOrZero(value.spent?.[mode]);
     wealth.rounds[mode] = normalizeCount(value.rounds?.[mode]);
+    const best = value.prizes?.[mode];
+    if (best?.base) rememberPrize(wealth, mode, best.base);
+    if (best?.payout) rememberPrize(wealth, mode, best.payout);
   }
   const curve = Array.isArray(value.curve) ? value.curve.slice(-FORTUNE_CURVE_LIMIT).filter(isAmount) : [];
   const legacyTotal = value.spent === undefined
@@ -161,6 +166,11 @@ function normalizeLedger(value: Partial<FortuneLedger>): FortuneLedger {
     }
   }
   if (wealth.lastCheckIn) wealth.checkIns = Math.max(wealth.checkIns, 1);
+  // Recover old wins oldest first. Free tickets predate leverage. Never reprice old items.
+  for (const { mode, cost, amount, at, itemId } of [...wealth.history].reverse()) {
+    if (mode === 'checkin' || mode === 'milestone') continue;
+    rememberPrize(wealth, mode, { amount, at, itemId, factor: cost ? cost / TICKETS[mode] : 1 });
+  }
   if (!hasCloses) {
     // Legacy curves include daily claims. Match only the dated, consistent tail.
     let closing = wealth.total;

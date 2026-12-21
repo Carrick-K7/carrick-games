@@ -1,6 +1,7 @@
 import { HONORS } from './fortuneHonors.js';
 import { chart } from './fortuneChart.js';
 import { fortuneArt } from './fortuneArt.js';
+import { prizeShelf } from './fortunePrizes.js';
 import { balanceChange, usd, type FortuneLedger } from './fortuneLedger.js';
 import { catalogue } from './fortuneValue.js';
 
@@ -54,6 +55,7 @@ function milestones(wealth: FortuneLedger, zh: boolean) {
 
 export function achievementWall(w: FortuneLedger, zh: boolean) {
   return `<section class="ft-wall">
+    ${prizeShelf(zh)}
     ${honors(w.honors, zh)}
     ${chart(zh)}
     <div class="ft-metrics">

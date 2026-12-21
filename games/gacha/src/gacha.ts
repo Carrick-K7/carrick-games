@@ -6,7 +6,7 @@ import { rollGachaItem, type GachaRoll } from './gachaData.js';
 import { TICKETS, canPlay, checkIn, grantHonors, settle, usd } from './fortuneLedger.js';
 import { DrawUnavailable } from './fortuneRandom.js';
 import { FortuneSurface, type Panel } from './fortuneSurface.js';
-import type { FortunePlay } from './fortuneGamesModel.js';
+import type { FortunePlay, RoundDetail } from './fortuneGamesModel.js';
 import {
   Particles,
   ScreenShake,
@@ -535,10 +535,10 @@ export class GachaGame extends BaseGame {
     this.renderFrame();
   }
 
-  private readonly award = (mode: FortunePlay, amount: number) => {
+  private readonly award = (mode: FortunePlay, amount: number, detail: RoundDetail) => {
     if (this.presentationPaused || mode !== this.screen || this.ticketPaid) return false;
     const paidBalance = this.stats.wealth.total - TICKETS[mode] * this.factor;
-    if (!settle(this.stats, mode, amount, Date.now(), undefined, this.factor)) return false;
+    if (!settle(this.stats, mode, amount, Date.now(), detail, this.factor)) return false;
     this.pendingPrize = this.stats.wealth.total - paidBalance;
     this.ticketPaid = true;
     writeGachaStats(this.stats);

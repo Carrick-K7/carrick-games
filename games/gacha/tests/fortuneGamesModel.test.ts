@@ -17,7 +17,7 @@ describe('scratch tickets', () => {
     expect(ticket.ticket).toEqual([0, 10, 500]);
     expect(ticket.settle(accept)).toBe(false);
     expect(ticket.dollars).toBe(510);
-    expect(accept).toHaveBeenCalledExactlyOnceWith(510);
+    expect(accept).toHaveBeenCalledExactlyOnceWith(510, { mode: 'scratch', ticket: [0, 10, 500] });
     expect(random.mock.calls).toEqual([[1000], [1000], [1000]]);
   });
 
@@ -42,7 +42,7 @@ describe('scratch tickets', () => {
     });
     expect(ticket.settle(accept)).toBe(true);
     expect(ticket.settle(accept)).toBe(false);
-    expect(accept).toHaveBeenCalledExactlyOnceWith(0);
+    expect(accept).toHaveBeenCalledExactlyOnceWith(0, { mode: 'scratch', ticket: [0, 0, 0] });
   });
 
   it('checks every one of the 1,000 draw slots, then the weighted totals of all 343 prize triples', () => {
@@ -114,7 +114,7 @@ describe('all wagers on two fair dice', () => {
           expect(dice.second).toBe(second);
           expect(dice.settle(accept, 'seven')).toBe(false);
           expect(dice.dollars).toBe(expected);
-          expect(accept).toHaveBeenCalledExactlyOnceWith(expected);
+          expect(accept).toHaveBeenCalledExactlyOnceWith(expected, { mode: 'dice', guess: choice, first, second });
           expect(random.mock.calls).toEqual([[6], [6]]);
           total += dice.dollars!;
         }

@@ -1,5 +1,6 @@
 import { HONORS } from './fortuneHonors.js';
 import { GACHA_POOL } from './gachaData.js';
+import { restoreDetail, type RoundDetail } from './fortuneGamesModel.js';
 import type { GachaStats } from './gachaStorage.js';
 
 export const TICKETS = { case: 50, scratch: 20, dice: 30 } as const;
@@ -13,6 +14,14 @@ export const DAILY_LIMIT = 3660;
 export const MAX_LEVERAGE = 10_000;
 
 export type FortuneMode = keyof typeof TICKETS;
+
+export interface PrizeRecord {
+  amount: number;
+  factor: number;
+  at: number;
+  itemId?: string;
+  detail?: RoundDetail;
+}
 
 export interface FortuneEntry {
   mode: FortuneMode | 'checkin' | 'milestone';
@@ -31,6 +40,7 @@ export interface FortuneLedger {
   peak: number;
   best: number;
   bestNet: number;
+  prizes: Partial<Record<FortuneMode, { base: PrizeRecord; payout: PrizeRecord }>>;
   streak: number;
   bestStreak: number;
   streakProfit: number;
@@ -66,7 +76,7 @@ export function balanceChange(dollars: number, zh: boolean): string {
 export function emptyLedger(total = START_BALANCE): FortuneLedger {
   return {
     total, peak: total, curve: [total], closes: {}, honors: 0, today: 0, day: '', lastCheckIn: '', checkIns: 0,
-    best: 0, bestNet: 0, streak: 0, bestStreak: 0, streakProfit: 0, bestStreakProfit: 0,
+    best: 0, bestNet: 0, prizes: {}, streak: 0, bestStreak: 0, streakProfit: 0, bestStreakProfit: 0,
     rounds: { case: 0, scratch: 0, dice: 0 },
     earned: { case: 0, scratch: 0, dice: 0 },
     spent: { case: 0, scratch: 0, dice: 0 },
@@ -157,10 +167,33 @@ export function checkIn(stats: GachaStats, at: number): boolean {
   return true;
 }
 
+// Keep at most two snapshots per game, independently of the rolling activity log.
+// Break ties on the other measure, keeping the first win when both match.
+export function rememberPrize(wealth: FortuneLedger, mode: FortuneMode, prize: PrizeRecord) {
+  const { amount, factor, at, itemId, detail } = prize;
+  if (!isAmount(amount) || !amount || !isTimestamp(at) || !Number.isInteger(factor)
+    || factor < 1 || factor > MAX_LEVERAGE || amount % factor !== 0) return;
+  const base = amount / factor;
+  const win: PrizeRecord = { amount, factor, at };
+  if (mode === 'case' && itemId && caseReward(itemId)) win.itemId = itemId;
+  if (detail?.mode === mode) {
+    const result = restoreDetail(detail, base);
+    if (result) win.detail = result;
+  }
+  const best = wealth.prizes[mode];
+  if (!best) {
+    wealth.prizes[mode] = { base: win, payout: win };
+    return;
+  }
+  const previous = best.base.amount / best.base.factor;
+  if (base > previous || (base === previous && amount > best.base.amount)) best.base = win;
+  if (amount > best.payout.amount || (amount === best.payout.amount && factor < best.payout.factor)) best.payout = win;
+}
+
 /** Charge the full ticket before allowing any payout, even for a profitable round.
  * The caller updates case-only counters and saves the whole snapshot on success. */
 export function settle(
-  stats: GachaStats, mode: FortuneMode, basePrize: number, at: number, itemId?: string, factor = 1,
+  stats: GachaStats, mode: FortuneMode, basePrize: number, at: number, result?: string | RoundDetail, factor = 1,
 ): boolean {
   const { wealth } = stats;
   if (!canPlay(wealth.total, mode, factor) || !isAmount(basePrize) || !isTimestamp(at)) return false;
@@ -174,9 +207,10 @@ export function settle(
     || (net > 0 && (!isAmount(wealth.streak + 1) || !isAmount(wealth.streakProfit + net)))) return false;
 
   const entry: FortuneEntry = { mode, amount, cost, at };
-  if (mode === 'case' && itemId) entry.itemId = itemId;
+  if (mode === 'case' && typeof result === 'string' && result) entry.itemId = result;
   if (wealth.curve.length === 1) wealth.curve[0] = wealth.total;
   record(wealth, entry);
+  rememberPrize(wealth, mode, { amount, factor, at, itemId: entry.itemId, detail: typeof result === 'object' ? result : undefined });
   grantHonors(wealth, at);
   // One completed round, including any awards. Claims never add fictitious rounds.
   wealth.curve.push(wealth.total);

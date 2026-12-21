@@ -384,7 +384,10 @@ function die(azimuth: number, elevation: number, values: [number, number, number
     <circle cx="${near[0]}" cy="${near[1]}" r="15" fill="url(#flash)"/>`;
 }
 
-function dice(): string {
+function dice(roll?: readonly [number, number]): string {
+  if (roll) return `<defs>${resin}</defs>
+    <g transform="translate(20 94) rotate(-10 88 88) scale(1.45)">${dieFace([0,0], [1,0], [0,1], 'top', roll[0])}</g>
+    <g transform="translate(230 52) rotate(12 88 88) scale(1.45)">${dieFace([0,0], [1,0], [0,1], 'top', roll[1])}</g>`;
   return `<defs>${resin}</defs>
     <g fill="none" stroke="url(#trail)" stroke-width="2">
       <path d="M11 187Q61 60 217 24"/>
@@ -405,8 +408,8 @@ function dice(): string {
 
 // IDs must be document-unique if the lobby and a preview are mounted together.
 let serial = 0;
-export function lobbyArt(mode: Mode): string {
-  const [art, phase] = mode === 'case' ? [treasure(), 0] : mode === 'scratch' ? [scratch(), 1] : [dice(), 2];
+export function lobbyArt(mode: Mode, roll?: readonly [number, number]): string {
+  const [art, phase] = mode === 'case' ? [treasure(), 0] : mode === 'scratch' ? [scratch(), 1] : [dice(roll), 2];
   const prefix = `ft-lobby-${++serial}-`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 320" aria-hidden="true" focusable="false">
     <defs>${metal}</defs>${atmosphere(phase)}${art}</svg>`.replace(/(id="|url\(#)/g, `$1${prefix}`);

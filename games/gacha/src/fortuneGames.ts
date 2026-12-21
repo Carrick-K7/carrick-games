@@ -2,7 +2,7 @@ import { DrawUnavailable } from './fortuneRandom.js';
 import { TICKETS, usd } from './fortuneLedger.js';
 import {
   BRUSH_RADIUS, FOIL_HEIGHT, FOIL_WIDTH, FortuneRound, ScratchMask,
-  type FortunePlay, type Guess, type Point,
+  type AcceptRound, type FortunePlay, type Guess, type Point,
 } from './fortuneGamesModel.js';
 import { dice, DiceTable, guessName } from './fortuneDice.js';
 import './fortuneGames.css';
@@ -108,7 +108,7 @@ export class FortuneGames {
   constructor(
     container: HTMLElement,
     private readonly mode: FortunePlay,
-    private readonly award: (dollars: number) => boolean,
+    private readonly award: AcceptRound,
     private readonly sound: () => void,
     private zh: boolean,
     private readonly onReveal: () => void,

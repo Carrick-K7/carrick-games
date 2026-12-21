@@ -1,6 +1,7 @@
 import { HONORS } from './fortuneHonors.js';
 import { bindChart } from './fortuneChart.js';
 import { achievementWall } from './fortuneWall.js';
+import { bindPrizes } from './fortunePrizes.js';
 import { fortuneArt } from './fortuneArt.js';
 import { GACHA_POOL, GACHA_TIERS } from './gachaData.js';
 import { balanceChange, usd, type FortuneMode } from './fortuneLedger.js';
@@ -184,7 +185,10 @@ export class FortuneCenter {
         if (this.el.clientHeight < 370) button.scrollIntoView({ block: 'start' });
       }
     });
-    if (this.section === 'wall') bindChart(this.el, wealth, zh);
+    if (this.section === 'wall') {
+      bindPrizes(this.el, stats, zh);
+      bindChart(this.el, wealth, zh);
+    }
     const toggle = this.el.querySelector<HTMLInputElement>('[data-testid=affordable-only]');
     if (toggle) {
       this.bindList(wealth.total);
