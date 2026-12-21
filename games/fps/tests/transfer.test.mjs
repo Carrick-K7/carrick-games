@@ -3,8 +3,8 @@ import {mock} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {resolveObjectURL} from 'node:buffer'
 import {setImmediate as drain} from 'node:timers/promises'
-import {detailFor,once,prepare} from '../dist/preparation.js?v=2.14.1'
-import {AudioEngine} from '../dist/sound.js?v=2.14.1'
+import {detailFor,once,prepare} from '../dist/preparation.js?v=2.15.0'
+import {AudioEngine} from '../dist/sound.js?v=2.15.0'
 
 // Exercise the packaged bytes through the real stream reader and model decoder.
 // Advance a deterministic clock instead of waiting out real network stalls.
@@ -128,7 +128,7 @@ try{
 
  // A fresh page starts a preload, then a match joins while field-kit.bin retries.
  // A 503, a broken stream and a stalled transfer all recover in the same launch.
- const {prepare:load}=await import('../dist/preparation.js?v=2.14.1#retry')
+ const {prepare:load}=await import('../dist/preparation.js?v=2.15.0#retry')
  const attempts=new Map(),events=[]
  globalThis.fetch=async(path,options)=>{
   const file=path.split('?')[0],n=(attempts.get(file)||0)+1
@@ -163,7 +163,7 @@ try{
 
  // Missing models fail immediately. Temporary failures get two retries, and a
  // later manual launch reuses all the other assets, including the rack close-up.
- const {prepare:rack}=await import('../dist/preparation.js?v=2.14.1#rack')
+ const {prepare:rack}=await import('../dist/preparation.js?v=2.15.0#rack')
  attempts.clear()
  let status=404
  globalThis.fetch=async(path,options)=>{

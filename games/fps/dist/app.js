@@ -1,22 +1,22 @@
-import {outcome} from './outcome.js?v=2.14.1'
-import {readMods,customize} from './attachments.js?v=2.14.1'
-import {workbench,bindBench} from './workbench.js?v=2.14.1'
-import {modeTiles,serviceRecord} from './deck.js?v=2.14.1'
-import {transfers} from './profile.js?v=2.14.1'
-import {formats,sideName} from './matches.js?v=2.14.1'
-import {tricks} from './tricks.js?v=2.14.1'
-import {Redeploy} from './redeploy.js?v=2.14.1'
-import {Confirmation,confirmationDuration} from './confirmation.js?v=2.14.1'
-import {coast,breakthrough} from './harbour.js?v=2.14.1'
-import {icon,embers,silhouette} from './ui.js?v=2.14.1';
-import {Pace,FrameLoop} from './pace.js?v=2.14.1'
-import {Tape,action as drive} from './tape.js?v=2.14.1'
-import {prepare,compactStart,refineField} from './preparation.js?v=2.14.1'
-import {media} from './resources.js?v=2.14.1'
-import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.14.1'
-import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.14.1';
-import {Interface,chart} from './hud.js?v=2.14.1';
-import {AudioEngine} from './sound.js?v=2.14.1';
+import {outcome} from './outcome.js?v=2.15.0'
+import {readMods,customize} from './attachments.js?v=2.15.0'
+import {workbench,bindBench} from './workbench.js?v=2.15.0'
+import {modeTiles,serviceRecord} from './deck.js?v=2.15.0'
+import {transfers} from './profile.js?v=2.15.0'
+import {formats,sideName} from './matches.js?v=2.15.0'
+import {tricks} from './tricks.js?v=2.15.0'
+import {Redeploy} from './redeploy.js?v=2.15.0'
+import {Confirmation,confirmationDuration} from './confirmation.js?v=2.15.0'
+import {coast,breakthrough} from './harbour.js?v=2.15.0'
+import {icon,embers,silhouette} from './ui.js?v=2.15.0';
+import {Pace,FrameLoop} from './pace.js?v=2.15.0'
+import {Tape,action as drive} from './tape.js?v=2.15.0'
+import {prepare,compactStart,refineField} from './preparation.js?v=2.15.0'
+import {media} from './resources.js?v=2.15.0'
+import {groups,equipment as galleryItems,slotShort,slotNames,groupIndex,loadout,equipped,choose,cycleChoice,hotKey,nextKey} from './loadout.js?v=2.15.0'
+import {kits,kitSlot,zones,clamp,makePort,mobility} from './world.js?v=2.15.0';
+import {Interface,chart} from './hud.js?v=2.15.0';
+import {AudioEngine} from './sound.js?v=2.15.0';
 
 const $=id=>document.getElementById(id),touch=matchMedia('(pointer:coarse)').matches;
 function restore(key,defaults){
@@ -67,7 +67,7 @@ const redeploy=new Redeploy(id=>{
  if(held)unlock()
  else{clearInput();lock()}
 },async id=>{
- const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.14.1')])
+ const [art,mod]=await Promise.all([preload('rack',[id]),import('./showcase.js?v=2.15.0')])
  return art&&((host,mask)=>mod.showcase(art,host,id,sfx,mask))
 },()=>issue('respawnNow'))
 sfx.onTrack=scoreStatus
@@ -128,7 +128,7 @@ const loadStage=document.querySelector('#loading span')
 // parallel with the art, reusing native module and per-file caches on play.
 async function battlefield(report){
  const [render,simulation,art]=await Promise.all([
-  import('./render.js?v=2.14.1'),import('./sim.js?v=2.14.1'),prepare(compact?'field':'play',[],report),
+  import('./render.js?v=2.15.0'),import('./sim.js?v=2.15.0'),prepare(compact?'field':'play',[],report),
   // Avoid a serial round trip through the renderer, then three.module, then core.
   import('./vendor/three.module.js'),import('./vendor/three.core.js')
  ])
@@ -158,7 +158,7 @@ let closeGallery,featured=cfg.kit;
 const compared=groups.map(()=>null)
 function visit(where,begin=null){
  // Clean up a direct menu link on return, so a reload opens the screen in view.
- const linked={ '#export':'record','#career':'record','#armory':'armory','#armory/ak47':'armory','#armory/mosin':'armory','#armory/deagle':'armory','#armory/butterfly':'armory','#armory/claw':'armory','#models':'inspect','#rime':'inspect','#butterfly':'inspect','#claw':'inspect' }
+ const linked={ '#export':'record','#career':'record','#armory':'armory','#armory/ak47':'armory','#armory/qbz191':'armory','#armory/mosin':'armory','#armory/deagle':'armory','#armory/butterfly':'armory','#armory/claw':'armory','#models':'inspect','#rime':'inspect','#butterfly':'inspect','#claw':'inspect' }
  if(linked[location.hash]&&linked[location.hash]!==where){
   try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  }
@@ -189,7 +189,7 @@ function visit(where,begin=null){
    const delta=other?v-other.stats[i]:0
    return '<span class="bar">'+['威力','射速','精度'][i]+'<i style="--p:'+v+'%">'+(other?'<b style="left:'+other.stats[i]+'%"></b>':'')+'</i><em class="'+(delta>0?'positive':delta<0?'negative':'')+'">'+(other?(delta>0?'+':'')+delta:v)+'</em></span>'
   }).join('')+(other?'<button data-do="compare" title="清除对比">对比　'+other.name+'　×</button>':'')
-  const credits=['同系列实录','同系列实录','多源拟音','授权混音 · Astronaut77890','','同系列实录','实地录音 · MPierluissi','授权混音 · Lubini','历史影像采样','授权混音 · vabadus']
+  const credits=['同系列实录','同系列实录','多源拟音','授权混音 · Astronaut77890','','同系列实录','实地录音 · MPierluissi','授权混音 · Lubini','历史影像采样','授权混音 · vabadus',null,null,null,'多源拟音']
   const actions=k.melee?[['swing','挥击'],['contact','击中'],['inspect','检视']]:[['fire','露天枪声'],['room','库内枪声'],['far','远处枪声']]
   const auditions=[...actions,['hit','命中提示'],['down','击杀']].map(([k,title])=>
     '<button data-sample="'+k+'" aria-label="试听'+title+'"><i class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>'+title+'</button>').join('')
@@ -211,7 +211,7 @@ function visit(where,begin=null){
   const stage=$('kitStage')
   stage.parentElement.dataset.waiting='正在加载模型'
   page.querySelector('.pick.focused')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.14.1')]).then(([art,module])=>{
+  Promise.all([preload('rack',[id]),import('./showcase.js?v=2.15.0')]).then(([art,module])=>{
    if(!stage.isConnected||mode!=='home')return
    if(!art)throw Error('Asset unavailable')
    closeGallery=module.showcase(art,page,id,sfx,cfg.mods[id]||0)
@@ -223,7 +223,7 @@ function visit(where,begin=null){
   })
  }else if(where==='inspect'){
   page.innerHTML=ribbon('LOADING')+'<h2>正在加载模型</h2>';
-  Promise.all([preload('catalog'),import('./showcase.js?v=2.14.1')]).then(([art,mod])=>{
+  Promise.all([preload('catalog'),import('./showcase.js?v=2.15.0')]).then(([art,mod])=>{
    if(panel!=='inspect')return;
    if(!art){page.innerHTML='<h2>模型加载失败</h2><button data-do="inspect">重试</button>';return}
    closeGallery?.();closeGallery=mod.gallery(art,page,begin??0,cfg.mods)
@@ -725,6 +725,7 @@ function route(){
  else if(location.hash==='#rime')visit('inspect',3+galleryItems.indexOf(5))
  else if(location.hash==='#butterfly'||location.hash==='#claw')visit('inspect',3+galleryItems.indexOf(location.hash==='#butterfly'?10:11))
  else if(location.hash==='#armory/ak47')visit('armory',0)
+ else if(location.hash==='#armory/qbz191')visit('armory',13)
  else if(location.hash==='#armory/mosin')visit('armory',5)
  else if(location.hash==='#armory/deagle')visit('armory',9)
  else if(location.hash==='#armory/butterfly')visit('armory',10)

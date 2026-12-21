@@ -1,27 +1,27 @@
-import {demolitionArt} from './demolition-art.js?v=2.14.1'
-import {rocketArt} from './rocket-art.js?v=2.14.1'
-import {deathView} from './fallen.js?v=2.14.1'
-import {fitModel,paintGlass} from './mounts.js?v=2.14.1'
-import {kits} from './world.js?v=2.14.1'
-import {createResolutionController} from './resolution-controller.js?v=2.14.1'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.14.1'
-import {overhang} from './elevation.js?v=2.14.1'
-import {cast,castPose} from './handling.js?v=2.14.1'
-import {Daylight} from './daylight.js?v=2.14.1'
-import {Ruins} from './ruins.js?v=2.14.1'
-import {finish} from './finish.js?v=2.14.1'
-import {roomAt} from './layout.js?v=2.14.1'
-import {Contacts} from './contact.js?v=2.14.1'
-import {createLights} from './relight.js?v=2.14.1'
-import {Raster} from './raster.js?v=2.14.1';
+import {demolitionArt} from './demolition-art.js?v=2.15.0'
+import {rocketArt} from './rocket-art.js?v=2.15.0'
+import {deathView} from './fallen.js?v=2.15.0'
+import {fitModel,paintGlass} from './mounts.js?v=2.15.0'
+import {kits} from './world.js?v=2.15.0'
+import {createResolutionController} from './resolution-controller.js?v=2.15.0'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.15.0'
+import {overhang} from './elevation.js?v=2.15.0'
+import {cast,castPose} from './handling.js?v=2.15.0'
+import {Daylight} from './daylight.js?v=2.15.0'
+import {Ruins} from './ruins.js?v=2.15.0'
+import {finish} from './finish.js?v=2.15.0'
+import {roomAt} from './layout.js?v=2.15.0'
+import {Contacts} from './contact.js?v=2.15.0'
+import {createLights} from './relight.js?v=2.15.0'
+import {Raster} from './raster.js?v=2.15.0';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.14.1';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.14.1';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.14.1';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.14.1';
-import {terrain} from './port.js?v=2.14.1';
+import {clamp,rand,dist} from './world.js?v=2.15.0';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.15.0';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.15.0';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.15.0';
+import {terrain} from './port.js?v=2.15.0';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.14.1'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.15.0'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
@@ -102,7 +102,7 @@ export class Display{
   }
   const sharp=!this.soft||this.cfg.quality===2
   let level=sharp&&this.materials.assets['gear'+id+'_2']?2:1
-  if(!this.saveData&&sharp&&id<10&&level===1&&!this.triedDetail.has(id)){
+  if(!this.saveData&&sharp&&!kits[id].melee&&level===1&&!this.triedDetail.has(id)){
    this.triedDetail.add(id)
    detailFor(id).then(a=>{if(!a)setTimeout(()=>this.triedDetail.delete(id),9000)})
   }

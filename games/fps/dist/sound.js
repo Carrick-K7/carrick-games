@@ -1,22 +1,23 @@
-import {inspectDuration} from './inspection.js?v=2.14.1'
-import {tricks} from './tricks.js?v=2.14.1'
-import {knifeTime} from './loadout.js?v=2.14.1'
-import {footstepAudibility} from './footsteps.js?v=2.14.1'
-import {loadBank} from './preparation.js?v=2.14.1'
-import {overhang} from './elevation.js?v=2.14.1'
-import {Score,scoreScene} from './score.js?v=2.14.1'
-import {roomAt,deckAt,halls} from './layout.js?v=2.14.1'
-import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.14.1'
-import {loadPlan} from './handling.js?v=2.14.1'
-import {cues} from './cues.js?v=2.14.1'
-import {fieldCues} from './field-cues.js?v=2.14.1'
+import {inspectDuration} from './inspection.js?v=2.15.0'
+import {tricks} from './tricks.js?v=2.15.0'
+import {knifeTime} from './loadout.js?v=2.15.0'
+import {footstepAudibility} from './footsteps.js?v=2.15.0'
+import {loadBank} from './preparation.js?v=2.15.0'
+import {overhang} from './elevation.js?v=2.15.0'
+import {Score,scoreScene} from './score.js?v=2.15.0'
+import {roomAt,deckAt,halls} from './layout.js?v=2.15.0'
+import {rand,dist,clamp,kits,trace,cycleCues} from './world.js?v=2.15.0'
+import {loadPlan} from './handling.js?v=2.15.0'
+import {cues} from './cues.js?v=2.15.0'
+import {fieldCues} from './field-cues.js?v=2.15.0'
 
-export const layers=kits.map((_,i)=>i)
+// The QBZ uses existing recordings at a lighter pitch, with a short secondary attack.
+export const layers=kits.map((_,i)=>i===13?0:i)
 const tone=[
  [1.02,.24],[.96,.18],[1.065,.343],[.956,.167],[1.03,.315],
- [1.14,.204],[1,.251],[.948,.219],[.948,.193],[1.038,.202]
+ [1.14,.204],[1,.251],[.948,.219],[.948,.193],[1.038,.202],null,null,null,[.91,.176]
 ]
-const stamp=id=>id===4?'long':'trail'+id
+const stamp=id=>id===4?'long':'trail'+(id===13?8:id)
 const surfaceLevel={metal:.267,timber:.37,stone:.322,dirt:.27}
 const panOf=(a,b)=>Math.sin(Math.atan2(b.x-a.x,a.z-b.z)-a.yaw)
 // Allow extra headroom when a close transient, a confirmation and AI voices coincide.
@@ -191,7 +192,7 @@ export class AudioEngine{
  direct(id,r,at=this.now,gun=r?.gun||kits[id]){
   this.score?.duck(at,.44,.19)
   const quiet=gun.suppressed
-  const [vol,air]=tone[id],pitch=rand(.994,1.006),tail=stamp(id),speed=id===4?.79:1
+  const [vol,air]=tone[id],pitch=rand(.994,1.006)*(id===13?1.125:1),tail=stamp(id),speed=id===4?.79:1
   if(!this.bank){
    if(quiet){this.note(2100,370,.23,.11,0,0,true);this.note(122,66,.13,.135);return}
    this.note(8400*speed,530,.72,.21,0,0,true);this.note(167*speed,51,.36,.22);return
@@ -204,12 +205,13 @@ export class AudioEngine{
   if(burst)this.fade(this.previousSelf,at,.065)
   this.duck('world',at,burst?.74:.59,burst?.043:.069)
   if(quiet){
-   this.previousSelf=this.voice('fire'+id,vol*.37,at,0,pitch*.94,'self',1830)
+   this.previousSelf=this.voice('fire'+layers[id],vol*.37,at,0,pitch*.94,'self',1830)
    this.voice('clasp',.117,at+.019,.14,1.24,'props',5530)
    this.previousTail=this.voice(tail,air*(this.room>=0?.28:.14),at+.031,-.09,pitch,'return',1440)
    this.last=at;return
   }
   this.previousSelf=this.voice('fire'+layers[id],vol*(burst?.924:1),at,0,pitch,'self')
+  if(id===13)this.voice('fire1',burst?.14:.19,at+.007,.05,.93,'self',4800)
   if(this.room>=0&&this.active.size<44){
    const size=halls[this.room]?.h??this.bridgeHeight??4.5
    this.voice(tail,burst?.115:.23,at+.0046*size,.28,.935*pitch,'return',3850)
@@ -233,7 +235,7 @@ export class AudioEngine{
   if(quiet){gain*=.35;blocked=true}
   const distanceMix=clamp((distance-5)/50),amp=gain*(blocked?.215:.5)/(1+distance*.069)
   const arrival=at+.00285*distance,cutoff=blocked?1080:Math.max(1680,10800-distance*165)
-  this.voice('fire'+id,amp*(1-.64*distanceMix),arrival,pan,rand(.987,1.013),'world',cutoff)
+  this.voice('fire'+layers[id],amp*(1-.64*distanceMix),arrival,pan,rand(.987,1.013)*(id===13?1.125:1),'world',cutoff)
   if(this.active.size<46)this.voice(stamp(id),amp*(.22+distanceMix*.71),arrival+.012,pan*.63,1,'world',cutoff*.77)
  }
  confirm(e,at){
@@ -289,7 +291,7 @@ export class AudioEngine{
  loadBeat(id,name,when,empty=false){
   const at=this.beatTime(when)
   const play=(key,volume,pan,after=0)=>this.handVoice(key,volume,at+after,pan)
-  const accent=(volume,pan)=>play('load'+id+'-'+name,volume,pan)
+  const accent=(volume,pan)=>play('load'+layers[id]+'-'+name,volume,pan)
   switch(name){
    case 'load':play('sleeve',.09,.08);break
    case 'catch':accent(.251,-.12);break
@@ -372,7 +374,7 @@ export class AudioEngine{
   }
   if(kits[id]?.melee&&['swing','contact','inspect'].includes(mode))this.bladeCue(mode,id,start,-1,mode==='inspect'?((this.trickIndex=(this.trickIndex??-1)+1)%3):0)
   else if(mode==='fire'||mode==='room'||mode==='far'){
-   const count=id===0||id===8?3:id===1||id===7?4:1
+   const count=id===0||id===8||id===13?3:id===1||id===7?4:1
    const {x,z,w,d,h}=halls[1]
    const demo=this.room===1?{p:{x,z:z+4,yaw:0},eye:1.61,
     boxes:[-1,1].map(s=>({minX:x+s*w/2-.23,maxX:x+s*w/2+.23,minZ:z-d/2,maxZ:z+d/2,y:0,top:h}))}:null

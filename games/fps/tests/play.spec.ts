@@ -345,13 +345,37 @@ test('armory swaps a single secondary and persists three slots', async ({ page }
     .toMatchObject({ kit: 0, secondary: 2, sidearm: 9, blade: 11 });
 });
 
+test('QBZ-191 preview keeps the saved primary until selected and retains all six attachments', async ({ page }) => {
+  await page.goto('/fps/#armory/qbz191');
+  const pick = page.locator('.pick[data-do=kit13]');
+  const stage = page.locator('.rack[data-model="13"] .stage:not([data-waiting]) #kitStage[title]');
+  await expect(stage).toBeVisible();
+  await expect(pick).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.pick[data-do=kit0]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.benchHead output')).toContainText('弧形弹匣 · 30 发');
+  await pick.click();
+  await expect(stage).toBeVisible();
+  await expect(page.locator('.sightRail button')).toHaveText(['机瞄', 'EXPS3 1×', 'SLx 3×', 'VMX 无框 1×']);
+  await page.locator('[data-sight="129"]').click();
+  await page.locator('[data-fit=fill]').click();
+  await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 42 发');
+  await page.reload();
+  await expect(stage).toBeVisible();
+  await expect(pick).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-sight="129"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.sockets [aria-pressed=true]')).toHaveCount(5);
+  await expect(page.locator('.pick[aria-pressed=true]')).toHaveCount(3);
+  await page.locator('[data-fit=clear]').click();
+  await expect(page.locator('[data-pose=load]')).toHaveAttribute('title', '弧形弹匣 · 30 发');
+});
+
 test('VMX remains independent per gun, fits narrow screens and draws a centred red dot', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/fps/');
   await page.locator('#kitBadge').click();
   const vmx = page.getByRole('button', { name: 'VMX 无框 1×' });
   const pick = (id: number) => page.locator('.pick[data-do=kit' + id + ']');
-  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9]) {
+  for (const id of [0, 1, 2, 3, 5, 6, 7, 8, 9, 13]) {
     if (id) await pick(id).click();
     await expect(vmx).toHaveAttribute('aria-pressed', 'false');
     await vmx.click();

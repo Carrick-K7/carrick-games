@@ -1,8 +1,8 @@
-import {coast,breakthrough} from './harbour.js?v=2.14.1'
+import {coast,breakthrough} from './harbour.js?v=2.15.0'
 const {x:XMAX,z:ZMAX}=coast
-import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.14.1'
-import {buildDistrict,deckAt} from './layout.js?v=2.14.1'
-import {roofs,roofAt} from './roofs.js?v=2.14.1'
+import {galleries,galleryAt,flightAt,landingAt} from './gallery.js?v=2.15.0'
+import {buildDistrict,deckAt} from './layout.js?v=2.15.0'
+import {roofs,roofAt} from './roofs.js?v=2.15.0'
 // All distances are game-space units. The x,z plane is shared by physics, AI, map and renderer.
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x)), rand=(a,b)=>a+Math.random()*(b-a), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const zones=breakthrough.zones;
@@ -21,9 +21,12 @@ export const kits=[
  {name:'MP40',weight:2.8,type:'冲锋枪',mag:32,interval:.104,damage:29,kick:.018,spread:.022,zoom:1.46,reload:1.53,stats:[56,73,74]},
  {name:'沙漠之鹰',weight:2,type:'手枪',single:true,mag:7,interval:.31,damage:64,kick:.078,spread:.037,zoom:1.42,reload:1.52,stats:[84,32,69]},
  {name:'蝴蝶刀',weight:0.5,type:'近战',melee:true,zoom:1},
- {name:'爪子刀',weight:0.5,type:'近战',melee:true,zoom:1}
+ {name:'爪子刀',weight:0.5,type:'近战',melee:true,zoom:1},
+ // 12 is the existing Breakthrough launcher ID. It stays outside the loadout.
+ {name:'RPG-7',weight:8,type:'反装甲',zoom:1.48,single:true,mag:1,interval:2.35,handling:.71},
+ {name:'QBZ-191',weight:3.4,type:'突击步枪',mag:30,interval:.083,damage:28,kick:.019,spread:.016,zoom:1.5,reload:1.78,stats:[59,87,85]}
 ]
-export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.14.1'
+export {primaries,sidearms,galleryItems,kitSlot} from './loadout.js?v=2.15.0'
 export const cycleCues=[[.285,'lift'],[.411,'brush'],[.682,'clasp'],[.868,'seat']]
 export const surfaceOf=type=>type==='crate'?'timber':['truss','wagon','tank','car','container','drum','panel','freight','pillar','bridge','deck','lintel','gallery','guard','stringer','plant'].includes(type)?'metal':type==='ground'?'dirt':'stone'
 

@@ -1,4 +1,5 @@
 import {imported} from './props/import.mjs'
+import {qbz191} from './qbz191.mjs'
 import {portrait} from './portrait.mjs'
 import {Sculpt,PI,TAU,cos,sin,abs,sp,min,max,mix} from './mesh.mjs'
 // Carrick FPS kit: all dimensions are in local sculpt units.
@@ -11,7 +12,7 @@ function finish(g){
  }
  g.radius=.052;return g
 }
-export function buildProp(id,l=2){return finish(id===0||id===5?imported(id,l,()=>portrait(id,l)):portrait(id,l))}
+export function buildProp(id,l=2){return finish(id===13?qbz191(l):id===0||id===5?imported(id,l,()=>portrait(id,l)):portrait(id,l))}
 export function hands(stance,l=2){
  const hi=l===2,small=stance===1,g=new Sculpt('hands'+stance+'_'+l,l)
  const hide=(m=1.35)=>g.use('soft',[m*1.08,m*1.06,m],null,.0055)

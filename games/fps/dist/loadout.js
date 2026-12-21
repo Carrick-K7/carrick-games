@@ -1,14 +1,14 @@
 // Stable inventory IDs keep earlier profiles and recorded matches usable.
 export const marksmen=[5,2]
-export const longarms=[0,6,1,8,7]
+export const longarms=[0,13,6,1,8,7]
 export const sidearms=[3,9]
 export const blades=[10,11]
 export const secondaries=[...marksmen,...sidearms]
 export const groups=[longarms,secondaries,blades]
 export const slotNames=['步枪 / 冲锋枪 / 机枪','狙击枪 / 手枪','刀']
 export const slotShort=['主武器','副武器','近战']
-export const primaries=[5,0,2,6,1,7,8]
-// The recorded firearm catalog is also the manifest for the audio bank.
+export const primaries=[5,0,2,6,1,7,8,13]
+// Keep gallery and equipment selections separate from the vehicle and RPG.
 export const galleryItems=[...primaries,...sidearms]
 export const equipment=[...galleryItems,...blades]
 export const groupIndex=id=>groups.findIndex(list=>list.includes(id))

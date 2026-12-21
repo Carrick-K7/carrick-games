@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.1'
-import {marksmen} from '../dist/loadout.js?v=2.14.1'
-import {Tape,action} from '../dist/tape.js?v=2.14.1'
-import {hull,launch,advanceRockets,trackArmor} from '../dist/armor.js?v=2.14.1'
-import {deathView} from '../dist/fallen.js?v=2.14.1'
+import {Round} from '../dist/sim.js?v=2.15.0'
+import {marksmen} from '../dist/loadout.js?v=2.15.0'
+import {Tape,action} from '../dist/tape.js?v=2.15.0'
+import {hull,launch,advanceRockets,trackArmor} from '../dist/armor.js?v=2.15.0'
+import {deathView} from '../dist/fallen.js?v=2.15.0'
 import {PerspectiveCamera} from '../dist/vendor/three.module.js'
 const step=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 function match(id=0,format=0){
@@ -14,7 +14,7 @@ function match(id=0,format=0){
  assert.equal(r.activeKit,id)
  return r
 }
-for(const id of [0,1,7,8]){
+for(const id of [0,1,7,8,13]){
  const a=match(id),b=match(id),tape=new Tape(a.config)
  const tick=(n,fire)=>{for(let i=0;i<n;i++){
   const k={fire};tape.capture(a,k);a.update(1/60,k);b.update(1/60,tape.read(b,tape.frames.length-1))
@@ -53,7 +53,7 @@ for(const format of [0,1,2]){
 {
  const r=match(),p=r.p,v=r.vehicle,a=r.units[16];r.enter()
  assert(p.ride&&a.specialist)
- for(const kind of [0,1,2,3,4,5,6,7,8,9,'frag','drum','rpgBlast'])r.damage(p,a,800,true,null,kind)
+ for(const kind of [0,1,2,3,4,5,6,7,8,9,13,'frag','drum','rpgBlast'])r.damage(p,a,800,true,null,kind)
  assert.equal(v.hp,330);assert.equal(p.hp,100)
  r.boxes=[];Object.assign(a,{x:v.x,y:0,z:v.z+17,yaw:0,target:p})
  assert(hull(v,a.x,1,a.z,0,0,-1,40)<16)

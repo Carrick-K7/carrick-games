@@ -1,18 +1,19 @@
-import {fallState} from './fallen.js?v=2.14.1'
-import {deckAt} from './layout.js?v=2.14.1'
-import {bind,characterPose,hanging} from './motion.js?v=2.14.1'
-import {mannequin} from './skin.js?v=2.14.1'
+import {fallState} from './fallen.js?v=2.15.0'
+import {deckAt} from './layout.js?v=2.15.0'
+import {bind,characterPose,hanging} from './motion.js?v=2.15.0'
+import {mannequin} from './skin.js?v=2.15.0'
 export {characterPose}
 import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.14.1';
-import {clamp,trace} from './world.js?v=2.14.1';
+import {texImage,texture} from './geo.js?v=2.15.0';
+import {clamp,trace} from './world.js?v=2.15.0';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
 export function restoreGeometry(raw){
  const src=new Uint8Array(raw)
  if(!(src[3]&128))return raw
- const size=new DataView(raw).getUint32(0,true)&0x7fffffff
+ const colourDelta=src[3]&0x40
+ const size=new DataView(raw).getUint32(0,true)&0x3fffffff
  const rows=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)))
  const header=4+size
  let end=header
@@ -26,7 +27,7 @@ export function restoreGeometry(raw){
  if(end!==src.length)throw Error('Incomplete mesh archive')
  const dst=new Uint8Array(end)
  dst.set(src.subarray(0,header))
- dst[3]&=127
+ dst[3]&=0x3f
  let offset=header
  for(const [column,stride] of [[0,16],[1,4]]){
   for(let b=0;b<stride;b++){
@@ -37,6 +38,13 @@ export function restoreGeometry(raw){
      dst[i]=value
     }
    }
+  }
+ }
+ // The earlier byte-plane format stored absolute RGB channels.
+ if(colourDelta)for(const [start,faces] of spans){
+  for(let i=start+9;i<faces;i+=16){
+   dst[i]+=dst[i+1]
+   dst[i+2]+=dst[i+1]
   }
  }
  for(const [,,start,stop] of spans){

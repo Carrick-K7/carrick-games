@@ -1,7 +1,7 @@
 // A serializable choice per gun. Each bit identifies a socket, never a
 // particular inventory slot. Model names refer to our own display meshes.
-import {kits} from './world.js?v=2.14.1'
-import {galleryItems} from './loadout.js?v=2.14.1'
+import {kits} from './world.js?v=2.15.0'
+import {galleryItems} from './loadout.js?v=2.15.0'
 const parts={
  vmx:['VMX 无框','VMX 无框反射瞄具','1× 开放视野 · 精细红点 · 开镜速度 +20%'],
  compact:['SLx 3×','Primary Arms SLx 3× 微型棱镜','3× 马蹄形分划 · 开镜速度 −2%'],
@@ -38,7 +38,7 @@ const opticModes={
  micro:['dot',1,1.22],holo:['ring',1,1.18],reflex:['dot',1,1.25],
  prism:['chevron',4,.92],precision:['mil',6,.91],variable:['grid',8,.88]
 }
-const capacities={0:45,1:71,7:100,8:45,9:10}
+const capacities={0:45,1:71,7:100,8:45,9:10,13:42}
 const rows={
  0:['micro','pbs','grip','beam','extended','pad'],
  1:['holo','comp','grip','beam','drum','pad'],
@@ -48,7 +48,8 @@ const rows={
  6:['prism','brake','pod','beam','pouch','pad'],
  7:['holo','flash','pod','beam','belt','pad'],
  8:['micro','shortCan','grip','beam','extended','pad'],
- 9:['reflex','comp','wrap','miniBeam','extended']
+ 9:['reflex','comp','wrap','miniBeam','extended'],
+ 13:['holo','can','grip','beam','extended','pad']
 }
 const slotNames=['瞄具','枪口','下挂','激光','供弹','枪托']
 export const sockets=Object.fromEntries(galleryItems.map(id=>[id,rows[id].map((key,i)=>{
@@ -61,8 +62,8 @@ export const fullMask=id=>Object.hasOwn(sockets,id)?(1<<sockets[id].length)-1:0
 // The original six bits and the original scope defaults are save/replay compatible.
 // Bits 6 and 7 select the fitted optic when bit 0 is set. Without bit 0,
 // code 128 still means the bare iron sight on a bolt-action rifle.
-const alternate={0:'prism',1:'compact',2:'prism',3:'enclosed',5:'compact',6:'micro',7:'prism',8:'compact',9:'enclosed'}
-const ironNames=['表尺缺口与护翼准星','翻转照门与环形护圈','备用觇孔与护翼准星','缺口照门与片状准星','','弧形表尺与环形护圈','后觇孔与双护翼准星','折叠照门与护翼准星','缺口照门与环形护圈','三点式照门与准星']
+const alternate={0:'prism',1:'compact',2:'prism',3:'enclosed',5:'compact',6:'micro',7:'prism',8:'compact',9:'enclosed',13:'compact'}
+const ironNames=['表尺缺口与护翼准星','翻转照门与环形护圈','备用觇孔与护翼准星','缺口照门与片状准星','','弧形表尺与环形护圈','后觇孔与双护翼准星','折叠照门与护翼准星','缺口照门与环形护圈','三点式照门与准星',null,null,null,'折叠觇孔与护翼准星']
 const choices=Object.fromEntries(galleryItems.map(id=>{
  const k=kits[id]
  const modes=[{key:'iron',code:k.bolt?128:0,short:'机瞄',name:ironNames[id],effect:k.bolt?'拆下镜组 · 开镜速度 +20%':'机械瞄具'}]

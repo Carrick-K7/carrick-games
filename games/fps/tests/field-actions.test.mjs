@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {kits,galleryItems} from '../dist/world.js?v=2.14.1'
-import {marksmen} from '../dist/loadout.js?v=2.14.1'
-import {Round} from '../dist/sim.js?v=2.14.1'
-import {Tape} from '../dist/tape.js?v=2.14.1'
-import {customize} from '../dist/attachments.js?v=2.14.1'
-import {loadPlan,loadPose,seatAt} from '../dist/handling.js?v=2.14.1'
-import {inspectDuration} from '../dist/inspection.js?v=2.14.1'
-import {pieces,Score} from '../dist/score.js?v=2.14.1'
+import {kits,galleryItems} from '../dist/world.js?v=2.15.0'
+import {marksmen} from '../dist/loadout.js?v=2.15.0'
+import {Round} from '../dist/sim.js?v=2.15.0'
+import {Tape} from '../dist/tape.js?v=2.15.0'
+import {customize} from '../dist/attachments.js?v=2.15.0'
+import {loadPlan,loadPose,seatAt} from '../dist/handling.js?v=2.15.0'
+import {inspectDuration} from '../dist/inspection.js?v=2.15.0'
+import {pieces,Score} from '../dist/score.js?v=2.15.0'
 const tick=(r,n,k={})=>{for(let i=0;i<n;i++)r.update(1/60,{...k})}
 const make=(id=0,blade=10)=>{
  const log=[],side=marksmen.includes(id)
@@ -18,14 +18,14 @@ const make=(id=0,blade=10)=>{
 }
 for(const id of galleryItems){
  const g=kits[id],plan=loadPlan(id,g)
- assert.equal(g.mag,[30,35,10,10,null,5,8,50,32,7][id])
- assert.equal(plan.style,['mag','mag','mag','strip',null,'round','clip','belt','mag','mag'][id])
+ assert.equal(g.mag,[30,35,10,10,null,5,8,50,32,7,null,null,null,30][id])
+ assert.equal(plan.style,['mag','mag','mag','strip',null,'round','clip','belt','mag','mag',null,null,null,'mag'][id])
  assert.equal(plan.count,g.mag)
  if(id!==5)assert.equal(plan.seats.at(-1),seatAt)
  else assert(Math.abs(plan.span-6.02/1.5)<1e-6)
  assert(plan.beats.every(([time],i,v)=>time>0&&time<1&&(!i||time>v[i-1][0])))
 }
-for(const [id,n]of [[0,45],[1,71],[2,10],[3,10],[5,5],[6,8],[7,100],[8,45],[9,10]])
+for(const [id,n]of [[0,45],[1,71],[2,10],[3,10],[5,5],[6,8],[7,100],[8,45],[9,10],[13,42]])
  assert.equal(customize(id,16).mag,n)
 for(const mask of [0,128,1,65,16,144,129,145])for(let missing=1;missing<=5;missing++){
  const g=customize(5,mask),s=loadPlan(5,g,5-missing)
@@ -135,4 +135,4 @@ for(const id of [7,10,11]){
   assert.deepEqual(src.map(x=>x.node.loopEnd),[100,120,115.2,120,115.2,100])
  }finally{globalThis.fetch=original}
 }
-console.log('Nine feed profiles, individual round retention, clip timing, prone movement, inspection interruption and replay, three score transitions passed.')
+console.log('Ten feed profiles, individual round retention, clip timing, prone movement, inspection interruption and replay, three score transitions passed.')

@@ -1,8 +1,8 @@
-import {layers} from '../dist/sound.js?v=2.14.1'
+import {AudioEngine,layers} from '../dist/sound.js?v=2.15.0'
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.1'
-import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.14.1'
-import {cues} from '../dist/cues.js?v=2.14.1'
+import {Round} from '../dist/sim.js?v=2.15.0'
+import {kits,primaries,galleryItems,cycleCues,surfaceOf} from '../dist/world.js?v=2.15.0'
+import {cues} from '../dist/cues.js?v=2.15.0'
 import {readFileSync} from 'node:fs'
 let state=9414
 Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
@@ -17,8 +17,8 @@ const start=(kit=5)=>{
  return r
 }
 function ticks(r,num,fire=false){for(let f=0;f<num;f++)r.update(1/60,{fire})}
-assert.deepEqual(primaries.map(i=>kits[i].name),['莫辛纳甘','AK47','AWP','M1 加兰德','PPSH-41','MG42','MP40'])
-assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,3,9])
+assert.deepEqual(primaries.map(i=>kits[i].name),['莫辛纳甘','AK47','AWP','M1 加兰德','PPSH-41','MG42','MP40','QBZ-191'])
+assert.deepEqual(galleryItems,[5,0,2,6,1,7,8,13,3,9])
 {
  const r=start()
  assert.equal(r.zoom,4.2)
@@ -78,10 +78,28 @@ for(const [kit,pitch,head,kill] of [[0,-.02,false,false],[5,-.02,false,true],[5,
  assert.equal(hit.kill,kill)
  assert.ok(b.impactPower>0)
 }
-assert.equal(kits.length,12)
-assert.deepEqual(kits.slice(10).map(k=>k.name),['蝴蝶刀','爪子刀'])
-for(const [i,k] of kits.entries())if(!k.melee)assert.ok(cues.entries['fire'+layers[i]].length>=3)
+assert.equal(kits.length,14)
+assert.deepEqual(kits.slice(10).map(k=>k.name),['蝴蝶刀','爪子刀','RPG-7','QBZ-191'])
+for(const i of [...galleryItems,4])assert.ok(cues.entries['fire'+layers[i]].length>=3)
 for(const key of ['metal','stone','timber','dirt','hit','precision','down','field','open','short','long','foot','boom',...cycleCues.map(c=>c[1])])assert.ok(cues.entries[key]?.length,key)
+// The QBZ has a layered attack and an independent tail. Every sound must
+// also be available on the first play through the compact bank.
+{
+ const rig=new AudioEngine({volume:70}),calls=[]
+ rig.duck=()=>{};rig.bank={}
+ rig.voice=(key,volume,at,pan,pitch)=>{
+  assert(cues.entries[key]&&volume>0&&Number.isFinite(at+pan+pitch),key)
+  calls.push(key)
+ }
+ rig.direct(13,null,0)
+ assert.deepEqual(calls,['fire0','fire1','trail8'])
+ calls.length=0
+ rig.direct(13,null,.4,{suppressed:true})
+ assert.deepEqual(calls,['fire0','clasp','trail8'])
+ calls.length=0
+ rig.distant(13,20,.3,false,1)
+ assert.deepEqual(calls,['fire0','trail8'])
+}
 let last=0
 const all=Object.values(cues.entries).flat().sort((a,b)=>a[0]-b[0])
 for(const [at,len] of all){

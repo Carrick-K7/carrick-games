@@ -3,17 +3,17 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from '../dist/vendor/three.module.js'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.14.1'
-import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.14.1'
-import {fitModel,paintGlass} from '../dist/mounts.js?v=2.14.1'
-import {unpack} from '../dist/collection.js?v=2.14.1'
-import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.14.1'
-import {flourish} from '../dist/blade-art.js?v=2.14.1'
-import {Round} from '../dist/sim.js?v=2.14.1'
-import {Tape} from '../dist/tape.js?v=2.14.1'
-import {drawSight} from '../dist/hud.js?v=2.14.1'
-import {knifeTime,secondaries} from '../dist/loadout.js?v=2.14.1'
-import {profile,readProfile} from '../dist/profile.js?v=2.14.1'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.15.0'
+import {sockets,fullMask,customize,readMods,installed,dispersion,support,opticChoices,withSight,sightCode} from '../dist/attachments.js?v=2.15.0'
+import {fitModel,paintGlass} from '../dist/mounts.js?v=2.15.0'
+import {unpack} from '../dist/collection.js?v=2.15.0'
+import {viewmodel,Carriage,poseHands} from '../dist/models.js?v=2.15.0'
+import {flourish} from '../dist/blade-art.js?v=2.15.0'
+import {Round} from '../dist/sim.js?v=2.15.0'
+import {Tape} from '../dist/tape.js?v=2.15.0'
+import {drawSight} from '../dist/hud.js?v=2.15.0'
+import {knifeTime,secondaries} from '../dist/loadout.js?v=2.15.0'
+import {profile,readProfile} from '../dist/profile.js?v=2.15.0'
 
 const m={assets:{}}
 const camera=new T.PerspectiveCamera(59,1.5,.015,4)
@@ -68,6 +68,14 @@ for(const id of galleryItems){
  for(const level of [1,2]){
   const model=viewmodel(id,m,false,level,mask),d=model.userData
   assert.equal(d.level,level)
+  if(id===13){
+   assert(!d.parts.cap.visible&&!d.parts.irons.visible)
+   fitModel(model,m,0)
+   assert(d.parts.cap.visible&&d.parts.irons.visible)
+   assert.equal(d.L,d.baseLength)
+   assert.equal(d.cy,d.iron)
+   fitModel(model,m,mask)
+  }
   for(const part of parts)assert(d.accessories.some(o=>o.userData.socket===part.bit&&o.children.length))
   assert(d.cy>d.iron&&d.L>d.baseLength)
   assert.equal(d.parts.factoryLens?.visible??false,false)
@@ -118,7 +126,7 @@ for(const id of galleryItems){
  }
 }
 assert.deepEqual(kits,base)
-assert.equal(total,52);assert.equal(combinations,512)
+assert.equal(total,58);assert.equal(combinations,576)
 let configurations=0,pictures=0
 const noReticle=new Proxy({},{get(){throw Error('Unexpected HUD marking on iron sight')}})
 for(const id of galleryItems){
@@ -202,7 +210,7 @@ for(const id of galleryItems){
   }
  }
 }
-assert.equal(configurations,1088)
+assert.equal(configurations,1216)
 for(const v of [256,-1,1.5,'65',null,Infinity,NaN,2**32+65])assert.throws(()=>readMods({0:v},true))
 console.log(configurations,'validated builds and',pictures,'unobstructed open sight pictures')
 assert.deepEqual(readMods({0:1,1:-2,3:32,4:1,10:1}),{0:1})

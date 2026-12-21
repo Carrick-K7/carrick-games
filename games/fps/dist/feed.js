@@ -1,8 +1,8 @@
 // Display props. The fixed underside stays part of the gun throughout the pose.
 // These meshes share materials and buffers with the rest of the accessory kit.
 import * as T from './vendor/three.module.js'
-import {collect} from './collection.js?v=2.14.1'
-import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.14.1'
+import {collect} from './collection.js?v=2.15.0'
+import {smooth as ramp,seatAt,hasOptic} from './handling.js?v=2.15.0'
 const mix=(a,b,k)=>a+(b-a)*k
 const peak=(t,a,b,c,d)=>ramp(t,a,b)*(1-ramp(t,c,d))
 const hinge=new T.Vector3()
@@ -32,7 +32,7 @@ export function assembleFeed(gun,m){
   const o=brass?brass.clone():part('case')
   if(brass)gun.add(o)
   o.visible=false
-  if(!brass)o.scale.z=[.93,.54,1.21,.57,0,1.29,1.36,1.25,.49,.83][id]
+  if(!brass)o.scale.z=[.93,.54,1.21,.57,0,1.29,1.36,1.25,.49,.83,0,0,0,.89][id]
   return {o,origin:new T.Vector3(),velocity:new T.Vector3()}
  })
  if(!d.fixed){
@@ -55,7 +55,7 @@ export function assembleFeed(gun,m){
  if(garand){d.ejected=part('enbloc');d.ejected.visible=false}
 }
 const inverse=new T.Quaternion()
-const portZ=[-.15,-.097,-.102,-.113,0,-.093,-.114,-.187,-.102,-.098]
+const portZ=[-.15,-.097,-.102,-.113,0,-.093,-.114,-.187,-.102,-.098,0,0,0,-.12]
 // Preserve the launch position in camera space so recoil and subsequent
 // handling do not drag flying props along with the weapon.
 export function poseShells(gun,r){
@@ -123,7 +123,7 @@ export function poseAction(d,r,f){
  if(p.action){
   const open=id===1||id===8
   const lock=empty&&[3,6,9].includes(id)?ramp(age,.001,.033)*(1-ramp(f,.747,.842)):0
-  const tug=empty&&id===0?peak(f,.74,.80,.81,.86):0
+  const tug=empty&&(id===0||id===13)?peak(f,.74,.80,.81,.86):0
   const spent=open&&empty?ramp(age,.003,.037)*(1-ramp(f,.755,.829)):0
   p.action.position.z=(open?-.049:id===6?.082:id===3?.045:id===9?.041:.067)*Math.max(stroke,lock,tug,spent)
  }

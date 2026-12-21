@@ -1,8 +1,8 @@
-import {buildYards} from './yards.js?v=2.14.1'
-import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.14.1'
-import {elevation,raise,dispatchFloor} from './elevation.js?v=2.14.1'
-import {expand} from './harbour.js?v=2.14.1'
-import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage,doorHead} from './gallery.js?v=2.14.1'
+import {buildYards} from './yards.js?v=2.15.0'
+import {buildRoofs,roofAt,roofFloor} from './roofs.js?v=2.15.0'
+import {elevation,raise,dispatchFloor} from './elevation.js?v=2.15.0'
+import {expand} from './harbour.js?v=2.15.0'
+import {makeGalleries,buildGalleries,galleryAt,indoorFloor,frontage,doorHead} from './gallery.js?v=2.15.0'
 // Shared harbor architecture: collision, navigation, reverb and art read the same footprint.
 export const halls=[
  {id:0,x:-20,z:44,w:16,d:22,h:8.2,gap:6,coat:0xa54229,code:'01',sign:'FERRY  /  REPAIR'},

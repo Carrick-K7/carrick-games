@@ -1,11 +1,11 @@
-import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.14.1'
-import {fitModel,setLegs} from './mounts.js?v=2.14.1'
-import {support} from './attachments.js?v=2.14.1'
-import {inspectDuration} from './inspection.js?v=2.14.1'
-import {skin,poseSkin} from './blade-art.js?v=2.14.1'
-import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.14.1'
+import {assembleFeed,poseAction,topLoad,poseShells} from './feed.js?v=2.15.0'
+import {fitModel,setLegs} from './mounts.js?v=2.15.0'
+import {support} from './attachments.js?v=2.15.0'
+import {inspectDuration} from './inspection.js?v=2.15.0'
+import {skin,poseSkin} from './blade-art.js?v=2.15.0'
+import {cast,castPose,path,seatAt,loadPlan,loadPose} from './handling.js?v=2.15.0'
 import * as T from './vendor/three.module.js';
-import {collect} from './collection.js?v=2.14.1';
+import {collect} from './collection.js?v=2.15.0';
 export function viewmodel(id,m,showcase=false,level=2,mask=0){
  if(level===2&&!m.assets['gear'+id+'_2'])level=1
  const melee=id===10||id===11
@@ -15,14 +15,14 @@ export function viewmodel(id,m,showcase=false,level=2,mask=0){
  d.id=id;d.small=melee||id===3||id===9
  if(!melee){
  d.level=level;d.studio=showcase;assembleFeed(gun,m)
- d.baseLength=[.631,.438,.779,.265,0,.877,.773,.766,.432,.233][id]
- d.iron=[.0641,.079,.094,.058,0,.0591,.069,.089,.076,.068][id]
+ d.baseLength=[.631,.438,.779,.265,0,.877,.773,.766,.432,.233,0,0,0,.64][id]
+ d.iron=[.0641,.079,.094,.058,0,.0591,.069,.089,.076,.068,0,0,0,.086][id]
  }
  if(!showcase){
   const small=d.small,hands=collect(m,'hands'+(small?1:0)+'_'+level,true)
   const bones=hands.userData.parts
   d.left=bones.sleeveL;d.right=bones.sleeveR
-  d.offset=melee?0:[-.311,-.306,-.438,0,0,-.428,-.427,-.381,-.229,0][id]
+  d.offset=melee?0:[-.311,-.306,-.438,0,0,-.428,-.427,-.381,-.229,0,0,0,0,-.33][id]
   d.digits=Array.from({length:4},(_,j)=>bones['digit'+j])
   d.gripDigits=Array.from({length:4},(_,j)=>bones['grip'+j])
   d.right.add(...d.gripDigits)
@@ -159,7 +159,8 @@ export function cycleProp(gun,t){
 }
 const docks=[
  [0,-.107,-.165],[0,-.157,-.168],[0,-.067,-.173],[0,-.044,-.115],null,
- [0,-.069,-.152],[0,-.039,-.17],[-.068,-.088,-.204],[0,-.142,-.171],[0,-.118,.017]
+ [0,-.069,-.152],[0,-.039,-.17],[-.068,-.088,-.204],[0,-.142,-.171],[0,-.118,.017],
+ null,null,null,[0,-.113,-.154]
 ]
 const outArc=[[.225,0,0,0,0,0,0],[.286,.001,-.071,.004,.045,0,-.015],
  [.352,-.043,-.168,.047,.21,.18,-.12],[.435,-.156,-.316,.115,.45,.45,-.41],[.522,-.246,-.56,.2,.73,.56,-.83]]
@@ -227,12 +228,12 @@ function enactLoad(gun,r,f,plan){
   pt.set(.019,.066,-.104).applyQuaternion(lid.quaternion).add(lid.position)
   d.right.position.set((pt.x+.03)*reach,(pt.y+.083)*reach,(pt.z+.051)*reach)
   d.right.rotation.set(-.54*reach,-.27*reach,.21*reach)
- }else if(d.id===0||d.id===2||d.id===8||d.id===1){
+ }else if(d.id===0||d.id===2||d.id===8||d.id===1||d.id===13){
   const reach=ramp(f,.725,.792)*(1-ramp(f,.835,.95))
   if(r.reloadEmpty){
    const handle=d.parts.action||d.parts.slide
    const side=d.id===8?-.049:.05
-   d.right.position.set((side-.008)*reach,.123*reach,(handle.position.z+(d.id===2?0:d.id===0?-.115:-.062))*reach)
+   d.right.position.set((side-.008)*reach,.123*reach,(handle.position.z+(d.id===2?0:d.id===0?-.115:d.id===13?-.089:-.062))*reach)
    d.right.rotation.set(.24*reach,-.18*reach,-.19*reach)
   }
  }
@@ -402,7 +403,7 @@ export function poseHands(gun,r,carrier,aspect=1.7,dead=0,impulse=0){
  if(!r.visualGun.scope&&(d.mask&1))gun.position.z+=(d.small?.152:.087)*r.ads
  // Shoulder each iron-sighted model at its own eye relief. Keep the sight
  // axis on centre and let recoil move the actual mesh, including the post.
- if(!r.visualGun.scope&&!(d.mask&1))gun.position.z+=[.103,.088,.074,.111,0,.132,.071,.095,.065,.094][ix]*r.ads
+ if(!r.visualGun.scope&&!(d.mask&1))gun.position.z+=[.103,.088,.074,.111,0,.132,.071,.095,.065,.094,0,0,0,.072][ix]*r.ads
  if(checking){
   const {amount,x,y,z,pitch,yaw,roll}=checking
   gun.position.lerp(pt.set(x,y,z),amount)

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.1'
-import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.14.1'
-import {secondaries} from '../dist/loadout.js?v=2.14.1'
-import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.14.1'
-import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.14.1'
-import {badges} from '../dist/ui.js?v=2.14.1'
-import {Tape} from '../dist/tape.js?v=2.14.1'
+import {Round} from '../dist/sim.js?v=2.15.0'
+import {kits,galleryItems,sidearms} from '../dist/world.js?v=2.15.0'
+import {secondaries} from '../dist/loadout.js?v=2.15.0'
+import {cast,seatAt,castPose,release,advanceProp} from '../dist/handling.js?v=2.15.0'
+import {sourceName,Confirmation} from '../dist/confirmation.js?v=2.15.0'
+import {badges} from '../dist/ui.js?v=2.15.0'
+import {Tape} from '../dist/tape.js?v=2.15.0'
 function start(id=0){
  const events=[],side=secondaries.includes(id)
  const r=new Round({seed:78,kit:side?0:id,secondary:side?id:3},(type,e)=>events.push({type,...e}))
@@ -15,7 +15,7 @@ function start(id=0){
 }
 const step=(r,n)=>{for(let i=0;i<n;i++)r.update(1/60,{})}
 const seen=(r,type)=>r.events.filter(e=>e.type===type)
-assert.equal(new Set(galleryItems.map(i=>badges[i])).size,9)
+assert.equal(new Set(galleryItems.map(i=>badges[i])).size,10)
 assert.deepEqual(sidearms.map(i=>kits[i].name),['毛瑟','沙漠之鹰'])
 for(const id of galleryItems){
  const r=start(id),m=r.mag,k=kits[id],enemy={...r.p,team:1,i:16,hp:100,immune:0,name:'Test'}
@@ -82,4 +82,4 @@ for(const id of galleryItems){
  }
  assert.equal(live.activeKit,9);assert.equal(replay.activeKit,9)
 }
-console.log('All nine selections, early and late interruption, release, bounce, delayed sources and 260 replay frames passed.')
+console.log('All ten selections, early and late interruption, release, bounce, delayed sources and 260 replay frames passed.')

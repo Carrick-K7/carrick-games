@@ -1,21 +1,21 @@
-import {roofs,roofAt} from './roofs.js?v=2.14.1'
-import {armorHP} from './armor.js?v=2.14.1'
-import {cast,fuseLeft} from './handling.js?v=2.14.1'
-import {support,sightName} from './attachments.js?v=2.14.1'
-import {badges} from './ui.js?v=2.14.1'
+import {roofs,roofAt} from './roofs.js?v=2.15.0'
+import {armorHP} from './armor.js?v=2.15.0'
+import {cast,fuseLeft} from './handling.js?v=2.15.0'
+import {support,sightName} from './attachments.js?v=2.15.0'
+import {badges} from './ui.js?v=2.15.0'
 const icons=new Map()
 function itemGlyph(c,id,x,y,scale,tint){
  if(typeof Path2D==='undefined'||!badges[id])return
  if(!icons.has(id))icons.set(id,new Path2D(badges[id]))
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=tint;c.fill(icons.get(id),'evenodd');c.restore()
 }
-import {formats,stations,sideName} from './matches.js?v=2.14.1'
-import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.14.1'
-import {coast,sectorName,tracks} from './harbour.js?v=2.14.1'
-import {Confirmation,DamageIndicator} from './confirmation.js?v=2.14.1'
-import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.14.1'
-import {roomAt,deckAt} from './layout.js?v=2.14.1'
-import {clamp,zones,dist,clear,kits} from './world.js?v=2.14.1';
+import {formats,stations,sideName} from './matches.js?v=2.15.0'
+import {spans,spanAt,overhang,dispatch,dispatchFloor} from './elevation.js?v=2.15.0'
+import {coast,sectorName,tracks} from './harbour.js?v=2.15.0'
+import {Confirmation,DamageIndicator} from './confirmation.js?v=2.15.0'
+import {galleries,galleryAt,flightAt,upperLevel} from './gallery.js?v=2.15.0'
+import {roomAt,deckAt} from './layout.js?v=2.15.0'
+import {clamp,zones,dist,clear,kits} from './world.js?v=2.15.0';
 const PI=Math.PI,blue='#5ad8ff',green='#6af0ad',red='#ff694d',white='#f5fafc',gray='#b6c4ce',dark='#07141cba',gold='#ffc33b';
 const font='Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 const time=t=>String(Math.max(0,t/60|0)).padStart(2,'0')+':'+String(Math.max(0,t%60|0)).padStart(2,'0');
@@ -396,7 +396,7 @@ function woundEdges(c,w,h,r){
 const feedShapes={
  0:[117,46,.32],1:[115,47,.33],2:[118,41,.35],3:[115,45,.38],4:[121,44,.31],
  5:[118,41,.35],6:[118,42,.33],7:[118,44,.33],8:[113,45,.32],9:[115,44,.38],
- 10:[118,43,.29],11:[120,43,.27],frag:[117,46,.35],rpg:[118,42,.33]
+ 10:[118,43,.29],11:[120,43,.27],13:[118,43,.31],frag:[117,46,.35],rpg:[118,42,.33]
 }
 function killRow(c,k,r,w,i){
  const age=r.time-k.t,own=k.a===r.p&&k.v!==r.p

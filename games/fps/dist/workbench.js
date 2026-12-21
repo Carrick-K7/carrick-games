@@ -1,6 +1,6 @@
-import {hasOptic,loadPlan} from './handling.js?v=2.14.1'
-import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.14.1'
-import {kits} from './world.js?v=2.14.1'
+import {hasOptic,loadPlan} from './handling.js?v=2.15.0'
+import {sockets,fullMask,customize,installed,opticChoices,sightCode,withSight} from './attachments.js?v=2.15.0'
+import {kits} from './world.js?v=2.15.0'
 
 // Small engraved side profiles for each slot. The stage uses the actual meshes.
 const outlines=[
@@ -40,7 +40,7 @@ export function bindBench(parent,id,mask,other,apply){
  const selectors=[...bench.querySelectorAll('[data-sight]')]
  const fill=()=>withSight(id,fullMask(id),mask&1?sightCode(mask):1)
  const mechanism=k=>['弧形弹匣',mask&16?'弹鼓':'弧形弹匣','栓动 · 弹匣','C96 · 桥夹','',
-  hasOptic(k)?'顶部逐发':'桥夹 / 逐发','漏夹','弹链','直弹匣','握把弹匣'][id]
+  hasOptic(k)?'顶部逐发':'桥夹 / 逐发','漏夹','弹链','直弹匣','握把弹匣',null,null,null,'弧形弹匣'][id]
  let pinned=null
  function summary(p){
   const g=customize(id,mask)

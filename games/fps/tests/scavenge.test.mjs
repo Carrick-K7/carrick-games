@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.14.1'
-import {Tape,action} from '../dist/tape.js?v=2.14.1'
-import {nextSet} from '../dist/matches.js?v=2.14.1'
-import {kits} from '../dist/world.js?v=2.14.1'
+import {Round} from '../dist/sim.js?v=2.15.0'
+import {Tape,action} from '../dist/tape.js?v=2.15.0'
+import {nextSet} from '../dist/matches.js?v=2.15.0'
+import {kits} from '../dist/world.js?v=2.15.0'
 
 const step=(r,n=22)=>{for(let i=0;i<n;i++)r.update(1/60)}
 function field(format=0){
@@ -40,11 +40,11 @@ function fallen(r,id,ammo){
  assert.deepEqual([r.supply[0],r.reserve[0],r.frags],[11,0,0])
  fallen(r,8,0);assert.equal(r.drops.length,0)
 }
-{
+for(const id of [7,13]){
  const live=field(),replay=field(),tape=new Tape(live.config)
  for(const r of [live,replay]){
   r.supply[0]=13;r.reserve[0]=22
-  fallen(r,7,6)
+  fallen(r,id,6)
  }
  for(let i=0;i<5;i++){
   action(live,tape,'pickup')
@@ -54,10 +54,10 @@ function fallen(r,id,ammo){
    live.update(1/60)
   }
   for(const r of [live,replay]){
-   assert.equal(r.activeKit,i%2?0:7)
+   assert.equal(r.activeKit,i%2?0:id)
    assert.equal(r.pendingKit,0)
    const [gun]=r.drops
-   assert.equal(gun.id,i%2?7:0)
+   assert.equal(gun.id,i%2?id:0)
    assert.equal(r.supply[0]+r.reserve[0]+gun.mag+gun.spare,41)
   }
   assert.deepEqual(replay.drops,live.drops)

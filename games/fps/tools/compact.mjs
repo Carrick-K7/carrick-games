@@ -23,6 +23,12 @@ function header(meta){
 // indices tend to be close, so gzip their byte-wise differences in planes.
 function planes(blocks,stride){
  const src=Buffer.concat(blocks),out=Buffer.alloc(src.length)
+ // The baked lighting varies across a surface but usually tints RGB together.
+ // Store R−G, G, B−G modulo 256 so all three channels round-trip exactly.
+ if(stride===16)for(let i=9;i<src.length;i+=stride){
+  src[i]-=src[i+1]
+  src[i+2]-=src[i+1]
+ }
  let offset=0
  for(let b=0;b<stride;b++){
   let previous=0
@@ -53,7 +59,7 @@ function geometry(file,archives,accept){
   assert.equal(src.length,offset)
  }
  const meta=header(rows)
- meta[3]|=128 // High bit of header size marks the planar layout.
+ meta[3]|=0xc0 // 0x80 byte planes, 0x40 colour differences.
  save(file+'.bin',gzipSync(Buffer.concat([meta,planes(points,16),planes(faces,4),...bounds]),{level:9}))
 }
 geometry('field-kit',['kit'],()=>true)
