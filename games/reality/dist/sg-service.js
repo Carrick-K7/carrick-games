@@ -1,64 +1,55 @@
 import {docked} from './sg-terminals.js'
 import {cargoZone,cargoService,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
-import {hubZone,db,nearby,nearRoad,track,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
+import {hubZone,db,nearby,nearRoad,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
 import {clamp,C,S} from './geo.js'
 import {personalCar} from './sg-cars.js'
 import {incline} from './sg-relief.js'
-const id=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
-// Discover a reachable fare on the directed road graph around the current cab.
-// Keeping the graph local gives short rides without allocating the island twice.
-export function serviceRoad(c,rand=Math.random){
- const p=nearRoad(c.x,c.z,1,true)||nearRoad(c.x,c.z)
- if(!p||p.d>21)return null
- const g=new Map(),used=new Set()
- function edge(i,j,l,w,a,b){
-  if(!g.has(i))g.set(i,[])
-  g.get(i).push([j,l,w,a,b])
- }
- nearby(c.x,c.z,o=>{
-  for(let [ix] of o.r){
-   if(used.has(ix))continue
-   used.add(ix)
-   const w=db.roads[ix],a=w[5]
-   if(w[0]>5||w[3]&16)continue
-   for(let j=2;j<a.length;j+=2){
-    const i=id(a[j-2],a[j-1]),k=id(a[j],a[j+1])
-    const len=Math.hypot(a[j]-a[j-2],a[j+1]-a[j-1])
-    if(i===k)continue
-    edge(i,k,len,w,j-2,j)
-    if(!(w[3]&1))edge(k,i,len,w,j,j-2)
+import {taxiLanding} from './sg-landing.js'
+import {roadRoute} from './sg-directions.js'
+import {routeOptions,wayOpen,openLanes,offset} from './sg-rights.js'
+// A fare starts and ends beside the left kerb, never at a junction node.
+// Confirm the door sweep first. Search on the directed graph with the
+// same clock and turn rules used by the other simulated road traffic.
+export function serviceRoad(c,rand=Math.random,now){
+ if(!taxiLanding(c)||cargoZone(c.x,c.z))return null
+ const o=routeOptions({mode:'taxi',now,local:false}),goals=[]
+ const src=drivingDeck(c.x,c.z,c.elev-.073,c.h)
+ if(!src)return null
+ const start={...c,road:src.s[0],lane:0}
+ const w=db.roads[start.road],m=S(c.h)*src.s[3]-C(c.h)*src.s[4]>0?1:-1
+ if(!wayOpen(w,m,o)||!(openLanes(w,m,o)&1))return null
+ nearby(c.x,c.z,t=>{
+  for(const [id,x,z,u,v,l,lo,hi]of t.r){
+   const w=db.roads[id]
+   if(l<10||!w[4]||w[0]<2||w[0]>5||w[3]&30||Math.abs(lo)+Math.abs(hi)>.03)continue
+   const X=x+u*l*.5,Z=z+v*l*.5,d=Math.hypot(X-c.x,Z-c.z)
+   if(d<220||d>1590)continue
+   for(const m of [1,-1]){
+    if(!wayOpen(w,m,o)||!(openLanes(w,m,o)&1))continue
+    const a=offset(w,0)*m
+    goals.push({x:X+v*a,z:Z-u*a,h:Math.atan2(m*u,-m*v),elev:.073,road:id,lane:0})
    }
   }
  },7)
- const a=p.w[5]
- let u=0,d=Infinity
- for(let j=0;j<a.length;j+=2){
-  const s=Math.hypot(a[j]-c.x,a[j+1]-c.z)
-  if(s<d){d=s;u=j}
+ // A single random seed, then sample different bearings; a deterministic
+ // random source in a replay must not repeatedly pick one distant street.
+ const seed=rand()
+ let attempts=0,cursor=0
+ while(goals.length&&attempts<32){
+  const j=Math.floor(((seed+.61803398875*cursor++)%1)*goals.length)
+  const end=goals[j]
+  goals[j]=goals.at(-1);goals.pop()
+  const landing=taxiLanding(end)
+  if(!landing)continue
+  attempts++
+  const r=roadRoute(start,end,{mode:'taxi',now:o.now,local:false,radius:2.3,maxMetres:2600})
+  if(!r||r.total<215||r.total>2650)continue
+  const {path,seg,total}=r
+  const drop=db.names[db.roads[end.road][4]]
+  return {path,seg,total,drop,landing,end,at:0,distance:0,cash:4.4,seconds:0,boarding:2.2}
  }
- const start=id(a[u],a[u+1]),queue=[start],via=new Map([[start,null]])
- const group=[]
- for(let i=0;i<queue.length&&queue.length<37000;i++){
-  const fr=queue[i],from=via.get(fr)
-  for(let [to,l,w,j,k]of g.get(fr)||[]){
-   if(via.has(to))continue
-   const x=w[5][k],z=w[5][k+1],distance=(from?.distance||0)+l
-   if(distance>2600)continue
-   const rec={fr,x,z,distance,road:db.names[w[4]],to}
-   via.set(to,rec);queue.push(to)
-   if(distance>240&&w[0]>1&&w[4]&&!(w[3]&14)&&l>14&&Math.hypot(c.x-x,c.z-z)>175)group.push(rec)
-  }
- }
- if(!group.length)return null
- const good=group.filter(o=>o.distance>740&&o.distance<1870)
- const list=good.length>3?good:group
- const drop=list[Math.floor(rand()*list.length)]
- const path=[]
- for(let node=drop;node;node=via.get(node.fr))path.push(node.z,node.x)
- path.push(a[u+1],a[u]);path.reverse()
- const seg=track(path)
- return {path,seg,total:seg.total,drop:drop.road,at:0,distance:0,cash:4.4,seconds:0,boarding:2.2}
+ return null
 }
 // Geometry only. Predicting several future poses must not perform a road
 // and speed-limit search for every point on every approaching service.
