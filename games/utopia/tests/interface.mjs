@@ -1,6 +1,7 @@
 // Real controller, DOM and camera. Audio output and the GPU driver are stubbed.
 import { parseHTML } from 'linkedom'
 import * as T from 'three'
+import { Blueprint } from '../src/blueprint.ts'
 import assert from 'node:assert/strict'
 const { window, document } = parseHTML(
   '<html><body><canvas id="game"></canvas><main id="ui"></main></body></html>',
@@ -37,6 +38,8 @@ Object.assign(g, {
   camera: new CameraRig(cam),
   world: new Simulation(sample()),
   scene: kit(),
+  streets: kit(),
+  plan: new Blueprint(),
   evolving: kit(),
   dynamic: kit(),
   preview: kit(),

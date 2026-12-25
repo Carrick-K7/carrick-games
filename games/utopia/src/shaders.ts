@@ -335,7 +335,8 @@ void main(){
  c=mix(c,c*vec3(.76,.83,.92),rain*.45);
  // Traffic leaves the playable world before its next dispatch. Ordered transparency
  // works with opaque instances and removes the distant silhouette progressively.
- float edgeFade=sty==18.?0.:P.x>343.?smoothstep(412.,624.,abs(P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
+ // Outbound aircraft pass above the new north shore before fading at sea.
+ float edgeFade=sty==18.?0.:P.x>343.?max(smoothstep(412.,624.,P.z),smoothstep(610.,755.,-P.z)):max(smoothstep(290.,495.,P.z),smoothstep(448.,690.,-P.x));
  if(edgeFade>.001&&hash(floor(gl_FragCoord.xy))<edgeFade)discard;
  gl_FragColor=vec4(mix(mist(c,P),haze,.63*edgeFade),1.);
 }`

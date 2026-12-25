@@ -1,5 +1,5 @@
 import { built, capacity, makeLot, type Lot, type Zone } from './city.ts'
-import { edges, segmentDist } from './map.ts'
+import { edges, segmentDist, type Edge } from './map.ts'
 import { clamp, dist } from './math.ts'
 export const zoneTitles = { home: '居住区', business: '商业区', office: '办公区' }
 export const zoning = { home: 'flats', business: 'shop', office: 'tower' } as const
@@ -24,7 +24,8 @@ export const status = (l: Lot) => {
             ? '发展成熟'
             : '稳定运营'
 }
-export function potential(l: Lot, lots: Lot[], traffic: { x: number; z: number; speed: number }[]) {
+export function potential(l: Lot, lots: Lot[], traffic: { x: number; z: number; speed: number }[],
+  roads: readonly Edge[] = edges) {
   let green = 0,
     services = 0,
     jobs = 0,
@@ -42,7 +43,7 @@ export function potential(l: Lot, lots: Lot[], traffic: { x: number; z: number; 
       jobs += other.h * (other.growth?.fill ?? 1)
   }
   const load = traffic.filter((c) => c.speed < 0.45 && dist(c, l) < 24).length
-  const road = clamp(1.27 - Math.min(...edges.map((e) => segmentDist(l, e.a, e.b))) / 31 - load * 0.035)
+  const road = clamp(1.27 - Math.min(...roads.map((e) => segmentDist(l, e.a, e.b))) / 31 - load * 0.035)
   const demand =
     l.growth?.zone === 'home'
       ? clamp((jobs + 18) / (residents * 0.55 + 28))

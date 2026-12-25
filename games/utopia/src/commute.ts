@@ -1,5 +1,5 @@
 import { type Lot, district } from './city.ts'
-import { nodes, hub } from './map.ts'
+import { nodes, type RoadNetwork } from './map.ts'
 import { skyway, type Gate, type Landing } from './stationAccess.ts'
 export { skyway, type Gate } from './stationAccess.ts'
 import { departureGates, stops } from './northLine.ts'
@@ -60,6 +60,7 @@ export function assignWork(
   jobs: Lot[],
   paths: number[][],
   eligible: (p: Person) => boolean,
+  { nodes, hub }: RoadNetwork,
 ) {
   const changes = new Set<Person>()
   const pool = people.filter((p) => p.home)

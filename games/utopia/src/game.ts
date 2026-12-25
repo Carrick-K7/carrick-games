@@ -5,7 +5,10 @@ import { reefArt } from './oceanArt.ts'
 import { Section } from './sectionView.ts'
 import { hasSection } from './sectionRooms.ts'
 import { isSite } from './quarters.ts'
-import { landmark } from './city.ts'
+import { blocksBridge, landmark } from './city.ts'
+import { Blueprint } from './blueprint.ts'
+import { inDistrict, type RoadLink, type PlanTool } from './planning.ts'
+import { districtStreets } from './districtArt.ts'
 import { arena, carousel } from './rides.ts'
 import { toGrid, project, zoneYaw, lotAngle } from './curves.ts'
 import { isCoffee, titleOf, design } from './designs.ts'
@@ -25,7 +28,8 @@ import { atmosphere } from './atmosphere.ts'
 import { Kit } from './kit.ts'
 import { available, check, makeLot, size, plans, type Lot, type Kind } from './city.ts'
 import { snapshot, read, write, fresh, restoreCity, type State } from './save.ts'
-export type Tool = 'browse' | 'build' | 'move' | 'remove'
+export type Tool = 'browse' | 'build' | 'move' | 'remove' | 'plan'
+type Edit = { lots: Lot[]; roads: readonly RoadLink[] }
 const qa = new URLSearchParams(location.search).has('qa')
 function localStorageSafe(report: string) {
   try {
@@ -66,6 +70,10 @@ export class Game {
   evolving: Kit
   growthRevision = 0
   scene: Kit
+  streets: Kit
+  plan = new Blueprint()
+  private lastStreets?: readonly RoadLink[]
+  private bridgeOpen = false
   dynamic: Kit
   preview: Kit
   light: (w: Simulation) => void
@@ -79,8 +87,8 @@ export class Game {
   ghost: Lot | null = null
   reason = ''
   stars = new Set<number>()
-  prev: Lot[][] = []
-  next: Lot[][] = []
+  prev: Edit[] = []
+  next: Edit[] = []
   lastX = -1
   lastY = 0
   stamp = 0
@@ -242,6 +250,7 @@ export class Game {
     this.evolving = d.kit(false, true)
     this.light = atmosphere(d, map)
     this.scene = d.kit(false, true)
+    this.streets = d.kit(false, true)
     this.dynamic = d.kit(true)
     this.preview = d.kit(true)
     this.rebuild()
@@ -274,6 +283,7 @@ export class Game {
     this.next = []
     this.stars = new Set(s.favorites)
     this.world = restoreCity(s)
+    this.plan.reset(this)
     if (s.quality !== this.display.level) this.display.resize(s.quality)
     this.display.fx.dof.value = Number(s.dof)
     this.camera.reset()
@@ -282,12 +292,25 @@ export class Game {
     this.change()
   }
   rebuild() {
+    this.rebuildStreets()
     const k = this.scene
     k.reset()
     for (const lot of this.world.lots) if (!lot.growth && lot.id !== this.moving?.id) building(k, lot)
     this.buildings = new BlockGrid(k)
     k.flush()
     this.rebuildGrowth()
+  }
+  rebuildStreets() {
+    const { roads, lots } = this.world
+    const open = !lots.some(blocksBridge)
+    if (this.lastStreets === roads && this.bridgeOpen === open) return
+    this.lastStreets = roads
+    this.bridgeOpen = open
+    const k = this.streets
+    k.reset()
+    districtStreets(k, this.world, open)
+    this.camera.blocks.overlay = new BlockGrid(k)
+    k.flush()
   }
   rebuildGrowth() {
     this.growthRevision = this.world.revision
@@ -299,16 +322,28 @@ export class Game {
     this.display.dirty = true
     this.needsSave = true
   }
-  commit(lots: Lot[], record = true) {
+  commit(lots: Lot[], record = true, roads = this.world.roads) {
     this.closeSection()
+    const old = this.world
     if (record) {
-      this.prev.push(this.world.lots)
+      this.prev.push({ lots: old.lots, roads: old.roads })
       if (this.prev.length > 80) this.prev.shift()
       this.next = []
     }
+    const sameBuildings = !this.moving && lots === old.lots
     this.selected = this.moving = null
-    this.world.connect(lots)
-    this.rebuild()
+    if (roads !== old.roads) {
+      if (this.camera.following || this.camera.street || this.camera.activity || this.camera.seat) this.camera.stop()
+      const w = restoreCity({ ...this.state(), buildings: lots, roads }, old)
+      w.speed = old.speed
+      w.t = old.t
+      this.world = w
+    } else old.connect(lots)
+    if (sameBuildings) {
+      this.rebuildStreets()
+      this.rebuildGrowth()
+    } else this.rebuild()
+    if (this.tool === 'plan' && !roads.length) this.plan.reset(this)
     this.save()
     this.change()
   }
@@ -316,9 +351,29 @@ export class Game {
     const before = redo ? this.next : this.prev,
       after = redo ? this.prev : this.next
     if (!before.length) return
-    after.push(this.world.lots)
-    this.commit(before.pop()!, false)
+    after.push({ lots: this.world.lots, roads: this.world.roads })
+    const edit = before.pop()!
+    this.commit(edit.lots, false, edit.roads)
+    if (this.tool === 'plan') this.setPlanTool(this.plan.tool)
+    if (this.kind) this.hints()
     this.notify(redo ? '已重做' : '已撤销')
+  }
+  beginPlan() {
+    this.plan.reset(this)
+    this.mode('plan')
+    const ratio = innerWidth / innerHeight
+    const d = Math.max(315, 284 / ratio, 219 / Math.max(0.42, 1 - 205 / innerHeight))
+    Object.assign(this.camera.goal, { x: 440, z: -494 + d * 0.071, y: 0, pitch: 1.31, yaw: 0, d })
+    this.camera.keys.clear()
+    this.change()
+  }
+  setPlanTool(tool: PlanTool) {
+    if (this.tool !== 'plan') return
+    this.plan.reset(this, this.world.roads.length ? tool : 'road')
+    this.change()
+  }
+  planExample() {
+    if (this.tool === 'plan') this.plan.example(this)
   }
   mode(tool: Tool, keep?: Lot) {
     this.closeSection()
@@ -330,6 +385,8 @@ export class Game {
     this.kind = null
     this.zone = null
     this.moving = keep || null
+    this.ghost = null
+    this.reason = ''
     this.turn = keep?.turn || 0
     this.tool = tool
     if (rebuild) this.rebuild()
@@ -367,7 +424,7 @@ export class Game {
   }
   hints() {
     const kind = this.moving?.kind || this.kind
-    this.pads = kind ? available(kind, this.world.lots, this.moving?.id) : []
+    this.pads = kind ? available(kind, this.world.lots, this.moving?.id, this.world.roads) : []
     this.padId = 0
   }
   findPad() {
@@ -383,6 +440,10 @@ export class Game {
       kind = l?.kind || this.kind
     this.ghost = null
     this.reason = ''
+    if (this.tool === 'plan') {
+      this.plan.inspect(this, this.lastX < 0 ? null : this.camera.ground(this.lastX, this.lastY))
+      return
+    }
     if (!kind || this.lastX < 0) return
     const p = this.camera.ground(this.lastX, this.lastY)
     if (!p) return
@@ -420,10 +481,14 @@ export class Game {
     this.ghost = l
       ? { ...l, axis: undefined, x, z, turn: this.turn }
       : makeLot(kind, x, z, Math.max(0, ...lots.map((l) => l.id)) + 1, this.turn)
-    this.reason = check(this.ghost, lots)
+    this.reason = check(this.ghost, lots, this.world.roads)
     if (x > 275 && Math.abs(z - linkZ(x)) < 5 + size(this.ghost) * 0.65)
       this.reason = '请避开澄光大桥和人行道'
     if (this.zone && !l) this.ghost = zoneLot(this.zone, x, z, this.ghost.id, this.turn)
+    if (!l && !this.turn && inDistrict(this.ghost)) {
+      const pad = this.pads.find((q) => q.x === x && q.z === z)
+      if (pad && 'turn' in pad && typeof pad.turn === 'number') this.ghost.turn = pad.turn
+    }
     if (!l && this.ghost.kind === 'shop') {
       const occupied = lots.some((b) => b.kind === 'shop' && design(b) === 0)
       this.ghost.design = occupied ? design(this.ghost) || 1 : 0
@@ -447,6 +512,7 @@ export class Game {
     this.lastX = x
     this.lastY = y
     this.updateGhost()
+    if (this.tool === 'plan') return this.plan.click(this)
     if (this.camera.seat) {
       this.camera.reset()
       this.change()
@@ -530,6 +596,7 @@ export class Game {
     this.updateGhost()
     const k = this.preview
     k.reset()
+    if (this.tool === 'plan') this.plan.draw(k, this.world.t, this.reason)
     const kind = this.moving?.kind || this.kind
     if (kind)
       for (const pad of this.pads) {
@@ -620,8 +687,8 @@ export class Game {
       d.u.terrace.value = 2
     }
     d.weather.visible = true
-    if (this.kind || this.moving || this.selected || this.ghost || this.preview.root.visible) {
-      this.preview.root.visible = !!(this.kind || this.moving || this.selected)
+    if (this.tool === 'plan' || this.kind || this.moving || this.selected || this.ghost || this.preview.root.visible) {
+      this.preview.root.visible = !!(this.tool === 'plan' || this.kind || this.moving || this.selected)
       this.drawPreview()
     }
     const pet =

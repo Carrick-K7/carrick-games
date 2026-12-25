@@ -1,4 +1,5 @@
 import { banks } from './valley.ts'
+import { tideShore } from './planning.ts'
 import { ferry } from './places.ts'
 import { worksOutline, beachOutline, mountainFoot, farmOutline } from './places.ts'
 import { cycleOutline } from './cycleArt.ts'
@@ -50,6 +51,7 @@ export function coastTexture() {
     east,
     airport,
     worksOutline,
+    tideShore,
     cycleOutline,
     beachOutline,
     mountainFoot,

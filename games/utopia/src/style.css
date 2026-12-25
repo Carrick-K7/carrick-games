@@ -1,3 +1,5 @@
+@import './planningPanel.css';
+
 * {
   box-sizing: border-box;
 }
@@ -864,9 +866,37 @@ input[type='range'] {
 #game.onfoot {
   cursor: crosshair;
 }
-@media (max-width: 1120px) {
+@media (max-width: 1170px) {
   #guide small {
     display: none;
+  }
+}
+@media (max-width: 600px) {
+  #brand span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #weather {
+    right: 102px;
+  }
+  #weather .icon {
+    width: 34px;
+  }
+  #sky > svg {
+    display: none;
+  }
+}
+@media (max-width: 780px) and (max-height: 365px) {
+  #vertical {
+    top: calc(var(--pad) + 56px);
+    bottom: auto;
+    flex-direction: row;
+    padding: 3px;
+  }
+  #vertical .sep {
+    width: 1px;
+    height: 23px;
   }
 }
 @media (max-width: 750px) {

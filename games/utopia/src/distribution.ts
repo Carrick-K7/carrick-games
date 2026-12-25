@@ -1,5 +1,5 @@
 import type { Car, Person, Simulation } from './simulation.ts'
-import { type Node, nodes, hub } from './map.ts'
+import type { Node } from './map.ts'
 import { dist, clamp, cos, sin } from './math.ts'
 import { spaces, type Garage } from './parking.ts'
 import { address } from './routines.ts'
@@ -103,6 +103,7 @@ export class Distribution {
     )
       return
     if (p.home.x > 117 && p.home.x < 121 && p.home.z > -68 && p.home.z < -63) return
+    const { nodes, hub } = w.network
     const drop = hub(p.goal)
     // Both ends must use world coordinates, including on the rotated north grid.
     if (dist(p, drop.center) < 30 || drop.rotary || drop.fillet || !drop.drives.length) return
@@ -168,6 +169,7 @@ export class Distribution {
     }
   }
   arrive(w: Simulation, c: Car) {
+    const { nodes } = w.network
     const ev = c.ev!,
       o = ev.order
     if (o) {

@@ -1,5 +1,5 @@
 import type { Car, Person, Simulation } from './simulation.ts'
-import { nodes, type Node } from './map.ts'
+import type { Node } from './map.ts'
 import { isCoffee } from './designs.ts'
 import type { Lot } from './city.ts'
 import { clock, dist, clamp } from './math.ts'
@@ -7,6 +7,7 @@ import { margin, lotAngle, nearest, measured, sampleAt } from './curves.ts'
 import { street } from './interiors.ts'
 import { opened } from './venues.ts'
 import { isSlip, through } from './express.ts'
+import { streetEdit } from './roadRouting.ts'
 import type { routine } from './routines.ts'
 import { cafePose, type CafeState } from './cafeArt.ts'
 const points = (...row: number[][]) => measured(row.map(([x, z]) => ({ x, z })))
@@ -164,6 +165,7 @@ export class Breakfast {
       return
     }
     if (previous === l) return
+    const { nodes } = w.network
     const edges = nodes
       .flatMap((a) =>
         a.drives
@@ -176,8 +178,7 @@ export class Breakfast {
               !a.fillet &&
               !b.fillet &&
               !b.rotary &&
-              dist(l, a.center) < 80 &&
-              dist(l, b.center) < 80,
+              ((a.custom && b.custom) || (dist(l, a.center) < 80 && dist(l, b.center) < 80)),
           )
           .map((b) => {
             const path = w.deliveryLane(a, b),
@@ -187,7 +188,8 @@ export class Breakfast {
               a,
               b,
               d,
-              score: dist(pos, l) + (d < margin(a) + 3 || d > path.span - margin(b) - 3 ? 80 : 0),
+              score:
+                dist(pos, l) + (!a.custom && (d < margin(a) + 3 || d > path.span - margin(b) - 3) ? 80 : 0),
             }
           }),
       )
@@ -411,6 +413,7 @@ export class Breakfast {
   }
 
   drive(w: Simulation, c: Car, dt: number, route: (c: Car) => Node) {
+    const { nodes } = w.network
     const back = this.phase === 'dock'
     this.elapsed += dt
     if (this.phase === 'ready') {
@@ -516,7 +519,7 @@ export class Breakfast {
       const via = this.phase === 'drive' ? this.goal : 88,
         end = this.phase === 'drive' ? this.final : 89
       if (c.to.id === via) {
-        if (c.from.id !== end) {
+        if (c.from.id !== end || c.to.custom) {
           c.goal = nodes[end]
           c.next = c.goal
         } else {
@@ -560,11 +563,30 @@ export class Breakfast {
       car: { x, y, z, a, speed, run, turn, slope, from: from.id, to: to.id, goal: goal.id, next: next.id },
     }
   }
-  restore(w: Simulation, raw: unknown) {
+  restore(w: Simulation, raw: unknown, previous?: Simulation) {
+    const { nodes } = w.network
     const v = raw as ReturnType<Breakfast['save']>
     if (!v || !Array.isArray(v.batch) || !Object.hasOwn(phases, v.phase) || !v.car) return
-    const c = this.truck,
-      r = v.car
+    const c = this.truck
+    let r = v.car
+    if (previous) {
+      if (previous.breakfast.offroad) {
+        // On the greenhouse connector the stored street IDs are dormant.
+        r = { ...r, from: 89, to: 88, next: nodes[88].drives[0], goal: 88 }
+      } else {
+        const leg = streetEdit(w, previous, true).leg(previous.breakfast.truck)
+        r = {
+          ...r,
+          from: leg.from.id,
+          to: leg.to.id,
+          goal: leg.goal.id,
+          next: leg.next.id,
+          run: leg.run,
+          speed: leg.speed,
+          turn: leg.turn,
+        }
+      }
+    }
     if (
       ![r.from, r.to, r.goal, r.next].every((i) => Number.isInteger(i) && nodes[i]) ||
       !nodes[r.from].drives.includes(r.to) ||
@@ -676,6 +698,7 @@ export class Breakfast {
       action: this.status,
       dest: this.phase === 'drive' || this.phase === 'link' ? '海风咖啡' : '澄光智造岛',
     })
+    if (previous && !this.offroad) w.positionCar(c)
     if (c.turn >= 0) w.occupied.set(c.to.id, c.id)
     if (
       (this.phase === 'dock' && this.distance <= 13) ||

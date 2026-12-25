@@ -13,6 +13,7 @@ import { duty } from './supply.ts'
 import { marine } from './leisure.ts'
 import { stops } from './northLine.ts'
 import { sectionHTML, switcher, tickSection } from './sectionPanel.ts'
+import { planTools, refreshPlanning, tickPlanning } from './planningPanel.ts'
 import { hasSection, roomsOf } from './sectionRooms.ts'
 import { sites, isSite, siteKeys } from './quarters.ts'
 import { street } from './interiors.ts'
@@ -64,7 +65,7 @@ const tabs = (arr: string[], selected: number, cmd: string) =>
   arr.map((n, i) => btn(cmd + '-' + i, n, '', selected === i ? 'active' : '')).join('') +
   '</div>'
 const n = (value: number) => value.toLocaleString('zh-CN')
-const toolNames: Record<Tool, string> = { browse: '浏览', build: '建造', move: '移动', remove: '拆除' }
+const toolNames: Record<Tool, string> = { browse: '浏览', build: '建造', plan: '筑路', move: '移动', remove: '拆除' }
 const act = (s: string) => document.querySelector<HTMLButtonElement>('[data-do="' + s + '"]')!
 function miniature(kind: Kind) {
   const colors: Record<Kind, string> = {
@@ -270,6 +271,7 @@ export class Interface {
    <div id="cityBoard" hidden></div><div id="waterControls" hidden></div>
    <dialog id="atlas" aria-labelledby="atlasTitle"></dialog><div id="fixedTitle" class="glass" hidden></div>
    <div id="shelf" class="window"></div><div id="toolbar" class="glass"></div>
+   <section id="planEditor" class="glass" aria-label="潮汐新城筑路" hidden></section>
    <div id="details" class="window"></div><div id="panel" class="window"></div>
    <section id="cutPanel" aria-label="室内剖视" hidden></section>
    <div id="follow"></div><div id="mark" hidden></div><div id="notice"></div>
@@ -549,6 +551,7 @@ export class Interface {
           ['旋转与俯仰', '按住右键拖动'],
           ['缩放', '滚轮'],
           ['旋转建筑', 'R'],
+          ['筑路 / 取消起点', 'L / Esc'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -890,7 +893,7 @@ export class Interface {
             ? '点击空地连续建造'
             : '选择建筑后点击空地'
     bar.innerHTML =
-      g.tool !== 'browse'
+      g.tool !== 'browse' && g.tool !== 'plan'
         ? ib('undo', '撤销 · Ctrl+Z') +
           ib('redo', '重做 · Ctrl+Y') +
           sep +
@@ -907,6 +910,7 @@ export class Interface {
             : '') +
           ib('browse', '结束编辑 · Esc', 'close')
         : ''
+    refreshPlanning(g)
     if (g.tool !== 'browse') {
       act('undo').disabled = !g.prev.length
       act('redo').disabled = !g.next.length
@@ -996,6 +1000,7 @@ export class Interface {
     if (t - this.lastTick < 200 && !force) return
     this.lastTick = t
     this.catalog.tick(w.lots, w.revision)
+    if (g.tool === 'plan') tickPlanning(g)
     this.board.tick(t)
     const put = (id: string, v: string) => {
       const el = by(id)
@@ -1057,7 +1062,7 @@ export class Interface {
       )
       if (o.growth && by('projectInfo')) {
         const h = o.growth,
-          score = potential(o, w.lots, w.cars)
+          score = potential(o, w.lots, w.cars, w.network.edges)
         const label = h.zone === 'home' ? '入住' : '入驻'
         const text =
           '<div class="bet"><b>' +
@@ -1346,7 +1351,8 @@ export class Interface {
     else if (g.camera.activity || g.camera.tour || g.camera.airwatch || g.camera.following) {
       g.camera.stop()
       g.selected = null
-    } else if (g.moving) g.mode('move')
+    } else if (g.tool === 'plan' && g.plan.start) g.setPlanTool(g.plan.tool)
+    else if (g.moving) g.mode('move')
     else if (g.zone) {
       g.zone = null
       g.mode('browse')
@@ -1492,7 +1498,8 @@ export class Interface {
     }
     if (a in toolNames) {
       this.panel = ''
-      g.mode(a as Tool)
+      if (a === 'plan') g.beginPlan()
+      else g.mode(a as Tool)
       return
     }
     if (['gear', 'time', 'files', 'data', 'grow', 'explore'].includes(a)) {
@@ -1503,6 +1510,20 @@ export class Interface {
       return
     }
     switch (a) {
+      case 'planTool': {
+        const tool = planTools.find((k) => k === x)
+        if (g.tool === 'plan' && tool && !act(cmd).disabled) g.setPlanTool(tool)
+        return
+      }
+      case 'planExample':
+        if (g.tool === 'plan') g.planExample()
+        return
+      case 'planCancel':
+        this.escape()
+        return
+      case 'planDone':
+        g.mode('browse')
+        return
       case 'visitHome':
       case 'visitWork': {
         if (!o || isLot(o) || o.type !== 'person') break
@@ -1562,7 +1583,7 @@ export class Interface {
         if (g.tool !== 'browse' || c.street) g.mode('browse')
         c.keys.clear()
         this.refresh()
-        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined)
+        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads)
         return
       }
       case 'unpin':
@@ -1896,7 +1917,12 @@ export class Interface {
       case 'stopFollow':
         c.stop()
         break
+      case 'planFocus':
       case 'home':
+        if (g.tool === 'plan') {
+          g.beginPlan()
+          return
+        }
         this.fixedName = ''
         c.reset()
         g.selected = null
@@ -2147,11 +2173,12 @@ export class Interface {
         by('fixedTitle').hidden = true
       }
       el.setPointerCapture(e.pointerId)
-      if (g.section) {
+      if (g.section || g.tool === 'plan') {
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
         if (fingers.size > 1) {
           pinch = gap()
           moved = true
+          g.lastX = -1
           return
         }
       }
@@ -2169,15 +2196,22 @@ export class Interface {
     el.onpointermove = (e) => {
       const x = e.clientX,
         y = e.clientY
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x, y })
+      if (fingers.size > 1) {
+        const current = gap()
+        if (current > 2 && pinch > 2) {
+          const zoom = -Math.log(current / pinch)
+          if (g.section) g.section.magnify(zoom / 0.00165)
+          else if (g.tool === 'plan') {
+            const [a, b] = [...fingers.values()]
+            c.zoom(zoom / 0.00134, (a.x + b.x) / 2, (a.y + b.y) / 2)
+          }
+        }
+        pinch = current
+        return
+      }
       if (g.section) {
         const v = g.section
-        if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x, y })
-        if (fingers.size > 1) {
-          const current = gap()
-          if (current > 2 && pinch > 2) v.magnify(-Math.log(current / pinch) / 0.00165)
-          pinch = current
-          return
-        }
         if (down) {
           if (Math.hypot(x - dx, y - dy) > 4) moved = true
           if (moved && !right) v.pan((x - lastX) / innerWidth, (y - lastY) / innerHeight)
@@ -2205,6 +2239,10 @@ export class Interface {
     }
     el.onpointerup = (e) => {
       fingers.delete(e.pointerId)
+      if (g.tool === 'plan' && fingers.size) {
+        down = false
+        return
+      }
       if (g.section && down) {
         if (fingers.size) {
           moved = true
@@ -2222,9 +2260,10 @@ export class Interface {
       }
       if (!down) return
       down = false
+      if (g.tool === 'plan' && (e.button === 1 || Math.hypot(e.clientX - dx, e.clientY - dy) > 4)) return
       if (!moved) {
         if (right) {
-          if (g.kind || g.moving) this.escape()
+          if (g.kind || g.moving || g.tool === 'plan') this.escape()
         } else if (!this.hidden && !c.street) g.click(e.clientX, e.clientY)
       }
     }
@@ -2275,6 +2314,10 @@ export class Interface {
         return
       }
       if (e.code === 'Escape') {
+        if (g.tool === 'plan') {
+          down = false
+          if (e.repeat) return
+        }
         this.escape()
         return
       }
@@ -2396,6 +2439,15 @@ export class Interface {
         return
       }
       if (e.altKey || e.repeat) return
+      if (g.tool === 'plan' && e.code.startsWith('Digit')) {
+        const tool = planTools[Number(e.code.slice(5)) - 1]
+        if (tool) {
+          e.preventDefault()
+          down = false
+          this.action('planTool-' + tool)
+        }
+        return
+      }
       const map: Record<string, string> = {
         KeyH: 'hide',
         KeyP: 'photo',
@@ -2405,6 +2457,7 @@ export class Interface {
         KeyT: 'tour',
         KeyM: 'board',
         KeyB: 'build',
+        KeyL: 'plan',
         KeyG: 'catalog',
       }
       if (map[e.code]) {

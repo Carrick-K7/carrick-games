@@ -493,6 +493,8 @@ export const labels = [
   '林荫天桥',
   '北桥西天桥',
   '北桥东天桥',
+  '潮汐新城',
+  '白石溪',
 ]
 export function signs() {
   const c = document.createElement('canvas')

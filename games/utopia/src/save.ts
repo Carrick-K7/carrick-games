@@ -9,6 +9,7 @@ import { project } from './curves.ts'
 import { plans, addSites, suburbs, sample, check, type Lot } from './city.ts'
 import type { Profile, Entry } from './routines.ts'
 import { Simulation } from './simulation.ts'
+import { parseRoads, type RoadLink } from './planning.ts'
 export const key = 'carrick.tiny.01'
 export const weatherNames = ['晴朗', '多云', '小雨', '大雨', '雨后']
 export type State = {
@@ -21,6 +22,7 @@ export type State = {
   utopia?: 1
   growth: boolean
   buildings: Lot[]
+  roads?: readonly RoadLink[]
   time: number
   weather: number
   locked: boolean
@@ -66,6 +68,7 @@ export function parse(json: string): State {
   )
     throw Error('请选择有效的 Carrick Utopia 存档')
   const lots: Lot[] = []
+  const roads = parseRoads(o.roads)
   for (const item of o.buildings) {
     if (!item || typeof item !== 'object') throw Error('建筑记录无效')
     const { id, h, x, z, turn, seed } = item as Lot
@@ -119,7 +122,7 @@ export function parse(json: string): State {
       l.growth = { zone, level, progress, age, fill }
     }
     if (o.layout !== 2) Object.assign(l, project(l))
-    if (check(l, lots)) throw Error('存档含有重叠的建筑或无效位置')
+    if (check(l, lots, roads, !roads.length)) throw Error('存档含有重叠的建筑或无效位置')
     lots.push(l)
   }
   // Existing saves retain every player edit. New blocks never overlap the original map.
@@ -194,6 +197,7 @@ export function parse(json: string): State {
         : undefined,
     growth: o.growth !== false,
     buildings: lots,
+    ...(roads.length ? { roads } : {}),
     time: o.time,
     breakfast: o.breakfast,
     social: o.social,
@@ -271,6 +275,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     away: w.trip.save(),
     growth: w.growth,
     buildings: w.lots,
+    ...(w.roads?.length ? { roads: w.roads } : {}),
     time: w.minutes,
     breakfast: w.breakfast.save(w),
     social: w.social.snapshot(),
@@ -289,10 +294,10 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
 }
 // Start-page preview, full entry and in-game imports must reconnect the same
 // objects in the same order. The cold-chain truck owns its own bridge reservation.
-export function restoreCity(s: State) {
+export function restoreCity(s: State, previous?: Simulation) {
   const oldDay = (s.breakfast as { day?: number } | undefined)?.day
   const calendar = s.social ?? (oldDay ? { day: oldDay } : undefined)
-  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar)
+  const w = new Simulation(s.buildings, s.time, s.weather, s.profiles, calendar, s.roads)
   w.locked = s.locked
   w.growth = s.growth
   Object.assign(w.rooms.pocket, s.pocket)
@@ -304,9 +309,9 @@ export function restoreCity(s: State) {
   }
   w.drivers.trips = s.passengerTrips ?? 0
   w.drivers.changes = s.handovers ?? 0
-  const traffic = w.drivers.restore(w, s.traffic)
+  const traffic = w.drivers.restore(w, s.traffic, previous)
   w.trip.restore(w, s.away, traffic)
-  w.breakfast.restore(w, s.breakfast)
+  w.breakfast.restore(w, s.breakfast, previous)
   w.pets.restore(s.pets)
   w.supply.reconcile(w)
   w.supply.step(w, 0)
