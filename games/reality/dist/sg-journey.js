@@ -5,11 +5,12 @@ import {vehicle,pace,firstBoarding,runKey,timetable,selectedRun} from './sg-disp
 import {restoreLine} from './sg-detour.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
+import {terminal} from './sg-terminals.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:33}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:34}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -66,8 +67,12 @@ export function readSingapore(journey){
   // A new destination hall cannot move an earlier stop. Retain the
   // odometer on a segment that still places the player at the saved
   // position, including a driver stopped at an old roadside pole.
-  const interchanged=(s.b.rev||0)<33&&(!!target.stand||
-   bus.list.some((s,i)=>i<bus.index&&s.stand)&&distTo(car,busPose(bus,bus.at))>.01)
+  const oldStand=q=>q.stand&&(s.b.rev||0)<(terminal(q.id).revision??33)
+  const interchanged=oldStand(target)||
+   bus.list.some((q,i)=>i<bus.index&&oldStand(q))&&distTo(car,busPose(bus,bus.at))>.01
+  // Check beside the old bus before translating the passenger. The new
+  // boarding hall may be more than a hundred metres from the old pole.
+  const atOldDoor=foot&&distTo(foot,car)<14
   const reroute=campus||depot||movedStop||airline||interchanged||(s.b.rev||0)<changed&&trip.surfaceFrom!=null&&bus.index>=trip.surfaceFrom
   if(reroute){
    const start=bus.list[bus.index-1]?.d??0
@@ -92,7 +97,7 @@ export function readSingapore(journey){
   bus.plan=pace(bus)
   if(interchanged&&held&&target.stand){
    Object.assign(car,busPose(bus,target.d))
-   if(foot&&distTo(foot,s.car)<14)Object.assign(foot,target.stand.exit,{waiting:target.stand.key})
+   if(atOldDoor)Object.assign(foot,target.stand.exit,{waiting:target.stand.key})
   }
   // A passenger from an earlier build resumes at the public checkpoint.
   // A short working starting inside the zone has only an outbound gate.

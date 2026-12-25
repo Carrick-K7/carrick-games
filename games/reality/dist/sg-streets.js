@@ -8,6 +8,7 @@ import {surface,LIT,materials} from './render.js'
 import {rect} from './paint.js'
 import {db,inside,nearby} from './sg-net.js'
 import {coachPath} from './sg-busway.js'
+import {terminalFrontage} from './sg-terminals.js'
 
 const {round,min,max,abs,floor,hypot}=Math
 const mortar=0xece7d8, gun=0x354655, slate=0x596673
@@ -728,6 +729,7 @@ export function streetFacade(b){
  const h=ht*.1,seed=abs((round(23*x)*196613^round(z*73))|0)
  for(let i=0;i<data.edges.length;i++){
   const edge=data.edges[i]
+  if(terminalFrontage(b,edge))continue
   local(edge.x,0,edge.z,edge.a,()=>{
    if(data.old)historicRow(edge,sg,h,seed,data)
    else if(data.home)hdbEdge(edge,sg,h,seed,data,!i)

@@ -4,12 +4,29 @@ import {kent} from './sg-kent.js'
 import {michaels,tenteram} from './sg-michaels.js'
 import {bishan} from './sg-bishan.js'
 import {jurongEast} from './sg-jurong-east.js'
+import {toa} from './sg-toa-payoh.js'
 
-export const terminals=[woodTemp,kent,michaels,bishan,jurongEast]
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa]
 const byId=new Map(terminals.map(t=>[t.id,t]))
 export const terminal=id=>byId.get(id)
 const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
 const entries=new Map(terminals.flatMap(t=>t.openings||[]))
+// The arcade mesh already draws walls around ground-floor openings.
+// Do not place a decorative shopfront across the same public entrance.
+export function terminalFrontage(b,edge){
+ if(!b.entrances)return false
+ const {x,z,u,v,w,d}=edge
+ return b.entrances.some(([a,r,A,R,width])=>{
+  const length=Math.hypot(A-a,R-r),dx=(A-a)/length,dz=(R-r)/length
+  const X=x-v*d/2-(A+a)/2,Z=z+u*d/2-(R+r)/2
+  for(const [U,V] of [[u,v],[-v,u],[dx,dz],[-dz,dx]]){
+   const span=w*Math.abs(u*U+v*V)+d*Math.abs(v*U-u*V)+
+    (length+.9)*Math.abs(dx*U+dz*V)+width*Math.abs(dz*U-dx*V)
+   if(2*Math.abs(X*U+Z*V)>span)return false
+  }
+  return true
+ })
+}
 export function terminalHall(id,b){
  if(entries.has(id))b.entrances=entries.get(id)
  const t=halls.get(id)

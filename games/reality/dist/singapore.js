@@ -89,7 +89,7 @@ function travel(t){
  if(t.id==='44989')t=worldStop('44069')
  const site=terminal(t.id)
  if(site){
-  const point=t.stand?t.stand.arrival?t.stand.exit:t.stand.wait:site.entry
+  const point=t.stand?(t.alight||t.stand.arrival?t.stand.exit:t.stand.wait):site.entry
   t={...t,...point,eye:point.y??point.eye,walk:true}
  }
  const roadside=kerb(t.id)
