@@ -6,6 +6,11 @@ const drawable=new Set(['B9TL','Citaro','A22','A95','A95-3','K230UB','LCK6126EVG
 const DD=new Set(['B9TL','A95','A95-3','E500','LCK6126EVGS','ZK6125','BC12A05'])
 const deck=m=>DD.has(m)?'DD':'SD'
 const holidays={2026:'0101 0217 0218 0321 0403 0501 0527 0531 0601 0809 0810 1108 1109 1225',2027:'0101 0206 0207 0208 0310 0326 0501 0517 0520 0809 1028 1225'}
+// MOM published holiday dates and observed Mondays. A Sunday alone does
+// not make a public-holiday exception apply to a road restriction.
+const holidayDates=new Set(Object.entries(holidays).flatMap(([year,days])=>
+ days.split(' ').map(s=>Date.UTC(+year,+s.slice(0,2)-1,+s.slice(2)))))
+export function isPublicHoliday(ts){return holidayDates.has(midnight(ts))}
 const z=n=>String(n).padStart(2,'0')
 export const dayMS=86400000
 // Game calendars always use Singapore wall time with UTC accessors, independent of the host zone.
@@ -16,7 +21,7 @@ export const hm=n=>z(Math.floor(n/60)%24)+':'+z(Math.floor(n)%60)
 export const dateStr=ts=>{const t=new Date(ts);return (t.getUTCMonth()+1)+'月'+t.getUTCDate()+'日 周'+'日一二三四五六'[t.getUTCDay()]}
 export function dayType(ts){
  const d=new Date(ts),day=d.getUTCDay()
- if(day===0||holidays[d.getUTCFullYear()]?.split(' ').includes(z(d.getUTCMonth()+1)+z(d.getUTCDate())))return 2
+ if(day===0||isPublicHoliday(ts))return 2
  return day===6?1:0
 }
 export const timetable=(no,dir)=>calendar[no+'/'+dir]||{}
