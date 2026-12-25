@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {db} from './qa/vehicles-scene.mjs'
-import {taxiLanding,busLanding} from './dist/sg-landing.js'
+import {routeOptions} from './dist/sg-rights.js'
+import {carLanding,taxiLanding,busLanding} from './dist/sg-landing.js'
 import {marks,parking,nearRoad,dry,inBlock,tiles,cell} from './dist/sg-net.js'
 
 const {sin,cos,abs}=Math
@@ -42,4 +43,21 @@ const wall=Object.assign([0,30,0,ring],{floor:null,bounds:{left:x-.6,right:x+.6,
 obstacle(solids,wall,'building')
 assert.deepEqual(taxiLanding(c),p)
 assert.equal(taxiLanding(spawn('flyer')),null,'expressway')
+// Guidance may use a public service drive where a fare pickup cannot.
+const options=routeOptions({mode:'car',now:Date.UTC(2026,11,21,8)})
+for(const id of [296,714,1008]){
+ const w=db.roads[id]
+ assert.equal(w[0],6)
+ const [x,z,X,Z]=w[5],h=Math.atan2(X-x,z-Z),d=w[1]*.05-1.48
+ const pose={x:(x+X)*.5-cos(h)*d,z:(z+Z)*.5-sin(h)*d,h,elev:.073}
+ const landing=carLanding(pose,options)
+ assert(landing&&landing.y===1.67&&dry(landing.x,landing.z)&&!inBlock(landing.x,landing.z))
+ assert.equal(taxiLanding(pose),null)
+ assert.equal(carLanding({...pose,h:h+Math.PI},options),null)
+ if(!(w[3]&1)){
+  const width=w[1]
+  w[1]=44
+  try{assert.equal(carLanding(pose,options),null)}finally{w[1]=width}
+ }
+}
 console.log('Left-side landings, obstacle sweep and grade separation passed')
