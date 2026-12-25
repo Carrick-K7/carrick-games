@@ -53,6 +53,15 @@ for(let i=0;i<refs.length;i++){
  if(w.deck)assert.equal(ids.length,w.deck.length+1)
  if(canals.has(i))assert.equal(canals.get(i).length,ids.length-2)
 }
+// Lorong 2 Toa Payoh wraps over PIE. Its two 1:11 ramps previously
+// ended at horizontal decks in a single joint, grounding a coach on
+// its middle axle. Round off each crest, preserving the joint heights,
+// shared vertices and the clearance constraints on the road beneath.
+const loop=lines[6629].ids
+for(const [i,mm]of [[1,5910],[2,6110],[3,6140],[4,5950],[5,5680],
+ [-6,5660],[-5,5940],[-4,6140],[-3,6160],[-2,5980]]){
+ level[loop.at(i)]=mm/1000
+}
 function range(id,x,r){
  const {ids,dist}=lines[id]
  // Include the endpoints of both interpolated strips touched by this
