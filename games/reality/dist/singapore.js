@@ -23,7 +23,7 @@ import {localNow,midnight,minuteAt,hm,vehicle,departureState,timetable,selectedR
 import {streetTraffic,drawServices} from './sg-traffic.js'
 import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
 import {districtLight} from './sg-sun.js'
-import {readData,worldStop,indexData,db,marks,nearRoad,parking,inBlock,dry,distTo,busTrip,roadPitch,walkwayAt,tunnelAt,hubZone} from './sg-net.js'
+import {readData,worldStop,indexData,indexGuidance,db,marks,nearRoad,parking,inBlock,dry,distTo,busTrip,roadPitch,walkwayAt,tunnelAt,hubZone} from './sg-net.js'
 import {createWorld,drawWorld,masks,trafficAt} from './sg-world.js'
 import {sgEye,prepareSGFleet,drawSGVehicle,updateSGMirrors} from './sg-fleet.js'
 import {gearLabel,shiftGear,shiftKey,pedals,mouseMotion} from './driver.js'
@@ -642,12 +642,13 @@ async function launch(){
  await progress(7,'正在读取道路、海岸与公交站点')
  await init()
  let done=0
- const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes'].map(async key=>{
+ const data=await Promise.all(['roads','blocks','land','transit','places','links','streets','areas','volumes','walk'].map(async key=>{
   const value=await readData(key);$('progress').value=10+(++done)*4;return value
  }))
  await progress(50,'正在连接全岛街区与公交线路')
- const volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
+ const walk=data.pop(),volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
  indexData(...data,masks,streets,volumes);db.links=links;db.areas=areas
+ indexGuidance(walk)
  prepareDispatch(db)
  await progress(68,'正在准备地标与车辆')
  prepareSGFleet();createWorld();upload(districtLight())
