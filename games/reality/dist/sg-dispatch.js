@@ -44,24 +44,139 @@ export function specialDay(row,ts){
  const d=midnight(ts)
  return d===Date.UTC(2026,11,24)||d===Date.UTC(2026,11,31)?row.eve:null
 }
-export function runsOn(row,ts){
- const e=specialDay(row,ts)
- if(e)return e.exact||[]
- const t=dayType(ts)
- return t===0?row.times||[]:row.departures?.[t].map(([m])=>m)||[]
+// Split peak loops. Both peaks use the same direction, so the exceptional
+// afternoon window replaces only the second group of duties. SgWiki's
+// full-route times are distinct from short workings at other origins.
+const splitDuties=new WeakMap()
+for(const no of ['177','454','455','456','460']){
+ const times=assignments[no].trips.map(([t])=>60*Number(t.slice(0,2))+Number(t.slice(-2)))
+ splitDuties.set(timetable(no,0),[times.filter(t=>t<660),times.filter(t=>t>=660)])
 }
-export function nextRun(row,now,minute=null,kind=null){
- if(!row.times)return null
- for(let i=0;i<16;i++){
-  const day=midnight(now)+dayMS*i
+export function runsOn(row,ts){
+ const eve=specialDay(row,ts),kind=dayType(ts),split=splitDuties.get(row)
+ if(split)return kind?[]:eve?split[0]:split.flat()
+ if(eve)return eve.exact||[]
+ return kind===0?row.times||[]:row.departures?.[kind]?.map(([m])=>m)||[]
+}
+export function serviceWindows(row,ts){
+ const kind=dayType(ts),eve=specialDay(row,ts),split=splitDuties.get(row)
+ const range=times=>[times[0],times.at(-1)]
+ if(split)return kind?[]:[range(split[0]),eve?.window||range(split[1])]
+ if(eve?.window)return [eve.window]
+ if(eve?.exact)return [range(eve.exact)]
+ const w=row.windows?.[kind]
+ return !w?[]:[eve?.last?[w[0],eve.last[0]]:w]
+}
+export const runKey=(no,dir,ts)=>no+'/'+dir+'/'+ts
+const boardCache=new WeakMap(),offsetCache=new WeakMap()
+// Key by recurring pattern instead of clock time. A 00:20 run belongs to
+// the previous service day, even on a Monday after a public holiday.
+export function serviceBoard(row,day){
+ let cache=boardCache.get(row)
+ if(!cache)boardCache.set(row,cache=new Map())
+ const eve=specialDay(row,day)
+ const kind=eve?4:dayType(day)===0&&new Date(day).getUTCDay()===5?3:dayType(day)
+ if(cache.has(kind))return cache.get(kind)
+ const slots=runsOn(row,day).map(minute=>({minute,exact:true,method:'schedule'}))
+ const bands=frequency(row,day)
+ for(const [first,last]of serviceWindows(row,day)){
+  if(slots.some(s=>s.minute>=first&&s.minute<=last))continue
+  // Unknown headways are simulated explicitly, including special windows
+  // with no individual times. Do not inherit the regular evening roster.
+  for(let minute=first;minute<=last;){
+   const f=!eve&&bands?.[minute<511?0:minute<1020?1:minute<1141?2:3]
+   const step=f?Math.max(1,Math.round((f[0]+f[1])/2)):12
+   slots.push({minute,exact:false,method:f?'headway':'window'})
+   if(minute===last)break
+   // Preserve the published endpoints and avoid a one-minute last gap.
+   minute=last-minute<step*1.5?last:minute+step
+  }
+ }
+ slots.sort((a,b)=>a.minute-b.minute)
+ cache.set(kind,slots)
+ return slots
+}
+function serviceOffsets(row){
+ if(offsetCache.has(row))return offsetCache.get(row)
+ if(!row.offsets?.length)return
+ const end=row.offsets.at(-1),duration=row.duration?.reduce((a,b)=>a+b,0)*30
+ const scale=duration&&end?Math.max(.75,Math.min(1.35,duration/end)):1
+ const times=row.offsets.map(v=>v*scale)
+ offsetCache.set(row,times)
+ return times
+}
+// Where only the first and last departures are available, make explicit
+// estimates based on distances between stops. This is not source evidence.
+export function prepareDispatch({lines,stops}){
+ for(const [no,dir,,ids]of lines){
+  const row=timetable(no,dir)
+  if(!row.windows||row.offsets?.length===ids.length)continue
+  const times=[0]
+  for(let i=1;i<ids.length;i++){
+   const [x,z]=stops[ids[i]],p=stops[ids[i-1]]
+   times.push(times.at(-1)+Math.round(24+Math.hypot(x-p[0],z-p[1])/7.6))
+  }
+  const duration=row.duration?.reduce((a,b)=>a+b,0)*30
+  offsetCache.set(row,duration?times.map(t=>t*duration/times.at(-1)):times)
+ }
+}
+function lowerBound(slots,time){
+ let a=0,b=slots.length
+ while(a<b){
+  const i=(a+b)>>1
+  if(slots[i].minute<time)a=i+1
+  else b=i
+ }
+ return a
+}
+function call(slot,day,offset,now){
+ const ts=day+slot.minute*60000,at=ts+Math.round(offset*1000)
+ return {...slot,day,ts,at,m:slot.minute,elapsed:(now-at)/1000}
+}
+export function dispatchAtStop(row,now,j=0){
+ const offset=j===0?0:serviceOffsets(row)?.[j]
+ if(!Number.isFinite(offset))return
+ const origin=now-Math.round(offset*1000)
+ for(const day of [midnight(origin),midnight(origin)-dayMS]){
+  const m=(origin-day)/60000,list=serviceBoard(row,day)
+  const slot=list[lowerBound(list,m-.94)]
+  if(slot&&slot.minute<=m+.05)return call(slot,day,offset,now)
+ }
+}
+export function nextCall(row,now,j=0,kind=null,minute=null,onlyExact=false){
+ const offset=j===0?0:serviceOffsets(row)?.[j]
+ if(!Number.isFinite(offset))return null
+ const origin=now-Math.round(offset*1000)
+ for(let i=-1;i<16;i++){
+  const day=midnight(origin)+dayMS*i
   if(kind!=null&&dayType(day)!==kind)continue
-  for(const m of runsOn(row,day)){
-   if(minute!=null&&m!==minute)continue
-   const ts=day+60000*m
-   if(ts>=now)return {ts,m}
+  const list=serviceBoard(row,day)
+  for(let k=lowerBound(list,(origin-day)/60000);k<list.length;k++){
+   const s=list[k]
+   if((onlyExact&&!s.exact)||(minute!=null&&s.minute!==minute))continue
+   return call(s,day,offset,now)
   }
  }
  return null
+}
+export function nextRun(row,now,minute=null,kind=null){
+ return row.times?nextCall(row,now,0,kind,minute,true):null
+}
+export function selectedRun(row,departure,j){
+ if(!departure||!Number.isFinite(departure.ts))return null
+ const day=departure.day??midnight(departure.ts),offset=j===0?0:serviceOffsets(row)?.[j]
+ if(!Number.isFinite(offset))return null
+ const slot=serviceBoard(row,day).find(s=>s.minute===departure.m)
+ if(!slot||day+60000*slot.minute!==departure.ts||day!==midnight(day))return null
+ return call(slot,day,offset,departure.ts)
+}
+export const methodLabel=r=>r.exact?'计划发车':r.method==='headway'?'班距推算':'时段推算'
+export function punctuality(bus,now){
+ if(!bus?.departure||!bus.plan||!Number.isFinite(bus.plan[bus.index]))return ''
+ const planned=bus.departure.ts+Math.round(bus.plan[bus.index]*1000)
+ const dt=Math.floor((now-planned)/1000)
+ const status=dt>=60?'模拟晚点 '+Math.floor(dt/60)+' 分':dt<-60?'预计 '+hm(minuteAt(planned)):dt<0?'还有 '+(-dt)+' 秒':'准点'
+ return methodLabel(bus.departure)+' '+hm(bus.departure.m)+' · '+status
 }
 export function vehicle(no,minute=null,dir=null,ts=null){
  const rec=assignments[no]||{operator:'',decks:[],models:[]}
@@ -88,34 +203,24 @@ export function frequency(row,ts){
  return (fri&&row.bands?.[3])||row.bands?.[d]
 }
 export function active(row,now,station=0){
- if(!row.windows||station<0||row.offsets&&station>=row.offsets.length)return null
- const origin=now-1000*(row.offsets?.[station]||0)
- // A 00:20 last departure belongs to the preceding operating day.
+ const offset=station===0?0:serviceOffsets(row)?.[station]
+ if(!Number.isFinite(offset))return null
+ const origin=now-Math.round(offset*1000)
  for(const day of [midnight(origin),midnight(origin)-dayMS]){
-  const e=specialDay(row,day)
-  const win=e?.window||row.windows[dayType(day)]
-  if(!win)continue
   const time=(origin-day)/60000
-  if(row.times){
-   const minute=runsOn(row,day).find(m=>time>=m-.18&&time<m+.22)
-   if(minute!=null)return {minute,exact:true,day}
-  }else if(time>=win[0]&&time<=(e?.last?.[0]??win[1])+.25)return {minute:Math.floor(time),exact:false,day}
+  const minute=runsOn(row,day).find(m=>time>=m-.18&&time<m+.22)
+  if(minute!=null)return {minute,exact:true,day}
+  if(row.times&&!specialDay(row,day)?.window)continue
+  if(serviceWindows(row,day).some(([a,b])=>time>=a&&time<=b+.25))return {minute:Math.floor(time),exact:false,day}
  }
  return null
 }
 export function pace(t){
- const row=timetable(t.no,t.dir)
+ const row=timetable(t.no,t.dir),times=serviceOffsets(row)
+ if(times?.length===t.list.length)return times.slice()
  const duration=row.duration?.reduce((a,b)=>a+b,0)*30
- if(row.offsets?.length===t.list.length){
-  const times=row.offsets.slice()
-  // Use the published travel time as the duration if the stop times describe
-  // a fast early/late trip. Individual intermediate calls remain simulated.
-  const scale=duration?Math.max(.75,Math.min(1.35,duration/times.at(-1))):1
-  return times.map(v=>v*scale)
- }
  return duration?t.list.map(p=>p.d/t.total*duration):null
 }
-
 
 // Check all regular service days and all known directions, including
 // unidirectional peak-hour short workings. Holiday substitutions do not
