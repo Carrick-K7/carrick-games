@@ -254,6 +254,7 @@ export function gateChooser(i){
   if(!t)continue
   const r=text('div','','row'),act=button('',()=>routeDetails(busTrip(t),t[3].indexOf('22009')))
   act.append(text('em',no),text('span',t[3].at(-1)==='22009'?t[2].split('⟲').at(-1).trim():db.stops[t[3].at(-1)][2]))
+  stationBoard(act,t,t[3].indexOf('22009'))
   r.append(act,button('候车',()=>go({...q,name:'B'+(i+1),service:no}),'loc'));rows.append(r)
  }
  rows.scrollTop=0
@@ -342,7 +343,7 @@ function routeDetails(t,i=0){
  if(current.platform&&!driverOnly)card.append(button('步行前往 '+current.id+(current.stand?' '+current.stand.label:'')+' 候车区',()=>go(current)))
  const fleet=text('div','','fleet'),when=text('div','','when'),controls=text('div','','times')
  const update=()=>{
-  const c=vehicle(t.no,selected?.exact?selected.m:null,t.dir,selected?.day)
+  const c=vehicle(t.no,selected?.m,t.dir,selected?.ts)
   fleet.textContent=(operators[c.operator]||c.operator||'')+' · '+c.note
   when.textContent=selected?dateStr(selected.ts)+' · 首站'+methodLabel(selected)+' '+hm(selected.m)+(pick?' · 本站预计 '+hm(minuteAt(selected.at)):''):pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
   for(const b of controls.children)b.setAttribute('aria-pressed',b.dataset.at?selected?.at===+b.dataset.at:b.dataset.time===(selected?String(selected.m):'free'))

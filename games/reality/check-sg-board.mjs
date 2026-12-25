@@ -113,7 +113,22 @@ for(const [key,intervals]of Object.entries(windows)){
   }
  }
 }
+for(const no of ['95','199','123']){
+ const choices=new Set()
+ for(const {minute}of serviceBoard(timetable(no,0),mon)){
+  const ts=mon+60000*minute
+  const v=vehicle(no,minute,0,ts)
+  assert.notEqual(v.grade,'trip')
+  assert.equal(v.model,vehicle(no,minute,0,dispatchAtStop(timetable(no,0),ts,0).ts).model)
+  choices.add(v.model)
+ }
+ assert(choices.size>1,no+' does not rotate simulated vehicles')
+}
 const peak=timetable('648',0),first=nextCall(peak,mon)
+assert.equal(vehicle('648',453,0,mon).model,'A22')
+assert.equal(vehicle('648',453,0,mon).grade,'trip')
+assert.notEqual(vehicle('648',453,1,mon).grade,'trip')
+assert.notEqual(vehicle('648',453,0,mon+5*dayMS).grade,'trip')
 assert.equal(first.m,435)
 assert.equal(nextCall(peak,mon+4*dayMS).day,mon+7*dayMS)
 assert.match(punctuality({departure:first,index:0,plan:[0]},first.ts+61000),/计划发车 07:15 · 模拟晚点 1 分/)

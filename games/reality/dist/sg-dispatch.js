@@ -201,7 +201,15 @@ export function vehicle(no,minute=null,dir=null,ts=null){
  const assigned=rec.models.filter(eligible)
  const photographed=(row.photoModels||rec.photoModels||[]).filter(eligible)
  const list=assigned.length?assigned:photographed
- const model=drawable.has(specific)?specific:list.length?list[(minute==null?0:Math.floor(minute/3))%list.length]:required==='DD'?'B9TL':'A22'
+ // A 6- or 12-minute headway must not always choose the same member
+ // of a mixed fleet. A run retains its simulated choice across reloads.
+ let index=minute==null?0:Math.floor(minute/3)
+ if(minute!=null&&ts!=null&&!scheduled&&list.length>1){
+  let seed=(Math.floor(ts/dayMS)*1543+minute*43+direction)|0
+  for(const char of no)seed=Math.imul(seed^char.charCodeAt(0),16777619)
+  index=(seed^(seed>>>16))>>>0
+ }
+ const model=drawable.has(specific)?specific:list.length?list[index%list.length]:required==='DD'?'B9TL':'A22'
  const grade=specific===model?'trip':specific||!list.length?'fallback':assigned.length?'line':'photo'
  const proof=grade==='trip'?'班次配车':grade==='line'?'线路配车参考':grade==='photo'?'线路实拍参考':'同层替代'
  const deckOnly=grade==='photo'&&entry&&rec.note==='deck-only'

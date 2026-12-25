@@ -203,12 +203,12 @@ function startBus(t,i,auto,departure=null){
  stop()
  const row=timetable(t.no,t.dir)
  const chosen=selectedRun(row,departure,i)
- const fleet=vehicle(t.no,chosen?.exact?chosen.m:null,t.dir,chosen?.day)
+ const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts)
  if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity;settings()}
  bus=Object.assign(t,departureState(t,i,auto,chosen))
  if(chosen&&auto&&bus.index>i)virtualTime+=(bus.plan?.[bus.index]||0)*1000
  const empty=!auto&&i<bus.index
- const q=busPose(t,bus.at)
+ const q=busPose(t,bus.at,fleet.model)
  car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:empty?0:1,open:!empty}
  if(chosen)car.runKey=runKey(t.no,t.dir,chosen.ts)
  foot=fare=null;resetCam();save()
@@ -645,7 +645,7 @@ async function launch(){
  await progress(68,'正在准备地标与车辆')
  prepareSGFleet();createWorld();upload(districtLight())
  await progress(83,'正在绘制全岛地图')
- setupMap({player,travel,startBus,route,stop,gameNow})
+ setupMap({player,travel,startBus,route,stop,gameNow,vehicle:()=>car})
  await progress(96,'正在抵达新加坡')
  const target=params.get('place')
  const spot=kerb(target)||terminal(target)||target==='44989'?worldStop(target):marks.find(t=>t.slug===target)

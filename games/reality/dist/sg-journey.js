@@ -124,7 +124,7 @@ export function readSingapore(journey){
   bus.departure=duty
   if(duty)car.runKey=runKey(bus.no,bus.dir,duty.ts)
   else delete car.runKey
-  const v=vehicle(bus.no,duty?.exact?duty.m:null,bus.dir,duty?.day)
+  const v=vehicle(bus.no,duty?.m,bus.dir,duty?.ts)
   car.model=v.model;car.operator=v.operator
  }
  if(s.j)fare={...s.j,seg:track(s.j.path)}
