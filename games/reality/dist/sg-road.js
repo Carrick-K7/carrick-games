@@ -421,7 +421,10 @@ export function roadStrip(s,detail,signs,tree,overlaps){
   const dest=d>0?way[5].slice(-2):way[5].slice(0,2)
   const stopDist=id===pioneerIn?34:crossingWidth(joint(...dest),id)
   for(let at=stopDist+min(12,max(4,(total-stopDist)*.54));at<min(total,stopDist+85);at+=36){
-   const j=(d===1?total-at:at)-start
+   // A short ramp can leave part of the painted arrow on the previous
+   // way. Fit its 4.3 m length inside this way's height profile.
+   const centre=d===1?total-at:at
+   const j=(way.deck?clamp(centre,2.15,total-2.15):centre)-start
    if(j<0||j>=len||total<6)continue
    turns.split('|').slice(0,d===1?nf:n-nf).forEach((turn,i)=>{
     const k=Number(turn.includes('left'))+2*Number(turn.includes('through'))+4*Number(turn.includes('right'))
