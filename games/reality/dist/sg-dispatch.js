@@ -53,8 +53,7 @@ for(const no of ['177','454','455','456','460']){
  splitDuties.set(timetable(no,0),[times.filter(t=>t<660),times.filter(t=>t>=660)])
 }
 export function runsOn(row,ts){
- const eve=specialDay(row,ts),kind=dayType(ts),split=splitDuties.get(row)
- if(split)return kind?[]:eve?split[0]:split.flat()
+ const eve=specialDay(row,ts),kind=dayType(ts)
  if(eve)return eve.exact||[]
  return kind===0?row.times||[]:row.departures?.[kind]?.map(([m])=>m)||[]
 }
@@ -77,7 +76,11 @@ export function serviceBoard(row,day){
  const eve=specialDay(row,day)
  const kind=eve?4:dayType(day)===0&&new Date(day).getUTCDay()===5?3:dayType(day)
  if(cache.has(kind))return cache.get(kind)
- const slots=runsOn(row,day).map(minute=>({minute,exact:true,method:'schedule'}))
+ // Only complete, reconciled calendar rows participate in the exact
+ // catalogue. A published peak table can also inform a split shift.
+ const split=splitDuties.get(row)
+ const published=split&&!dayType(day)?eve?split[0]:split.flat():runsOn(row,day)
+ const slots=published.map(minute=>({minute,exact:true,method:'schedule'}))
  const bands=frequency(row,day)
  for(const [first,last]of serviceWindows(row,day)){
   if(slots.some(s=>s.minute>=first&&s.minute<=last))continue
@@ -178,11 +181,19 @@ export function punctuality(bus,now){
  const status=dt>=60?'模拟晚点 '+Math.floor(dt/60)+' 分':dt<-60?'预计 '+hm(minuteAt(planned)):dt<0?'还有 '+(-dt)+' 秒':'准点'
  return methodLabel(bus.departure)+' '+hm(bus.departure.m)+' · '+status
 }
+// Individually rechecked after the December 19 assignment snapshot.
+// City Direct 648, Blk 875, weekday 07:33 — SMB1553A, MAN NL323F.
+const revisions={
+ '648/0/0/453':{model:'A22',source:'https://sgwiki.com/index.php?title=City_Direct_Services_646_-_649&oldid=757953#City_Direct_648'}
+}
 export function vehicle(no,minute=null,dir=null,ts=null){
  const rec=assignments[no]||{operator:'',decks:[],models:[]}
- const row=timetable(no,dir??(timetable(no,1).times?.includes(minute)?1:0))
+ const direction=dir??(timetable(no,1).times?.includes(minute)?1:0)
+ const row=timetable(no,direction)
  const kind=ts==null?0:dayType(ts)
- const entry=minute==null||ts!=null&&specialDay(row,ts)?null:
+ const scheduled=minute!=null&&(ts==null?row.times?.includes(minute):!specialDay(row,ts)&&runsOn(row,ts).includes(minute))
+ const update=scheduled&&revisions[[no,direction,kind,minute].join('/')]
+ const entry=!scheduled?null:update?update.model:
   row.departures?row.departures[kind]?.find(([m])=>m===minute)?.[1]:rec.trips?.find(([s])=>s===hm(minute))?.[1]
  const specific=entry&&entry!=='DD'&&entry!=='SD'?entry:null
  const required=specific?deck(specific):entry||((rec.decks||[]).length===1?rec.decks[0]:null)
@@ -195,7 +206,7 @@ export function vehicle(no,minute=null,dir=null,ts=null){
  const proof=grade==='trip'?'班次配车':grade==='line'?'线路配车参考':grade==='photo'?'线路实拍参考':'同层替代'
  const deckOnly=grade==='photo'&&entry&&rec.note==='deck-only'
  const note=(deckOnly?(entry==='SD'?'单层':'双层')+' · 车型未核，按线路实拍示意':proof)+' · '+models[model]+(specific&&specific!==model?'（原车 '+(models[specific]||specific)+'）':'')
- return {model,operator:rec.operator,note,grade,required,specific,operatorSource:rec.operatorSource,source:rec.source,photo:row.photoSource||rec.photoSource}
+ return {model,operator:rec.operator,note,grade,required,specific,operatorSource:rec.operatorSource,source:update?.source||rec.source,photo:row.photoSource||rec.photoSource}
 }
 export const bandNames=['06:30–08:30','08:31–16:59','17:00–19:00','19:00 后']
 export function frequency(row,ts){

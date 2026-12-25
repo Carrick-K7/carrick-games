@@ -207,3 +207,6 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 #loader #fallback{background:#18383d;color:white;box-shadow:inset 0 0 0 1px #ffffff80}
 #pin small{display:block;margin-top:3px;font:600 11px/1.3 "Segoe UI",Arial;color:#c4d7da}
 #pin button{flex-shrink:0}
+.row .nextCall{color:#d5fca2;font-variant-numeric:tabular-nums}
+#task small.serviceClock{color:#d5fca2;font-size:12px;line-height:1.25;margin-top:5px}
+@media(max-width:480px){#task small.serviceClock{max-width:66vw;white-space:normal}}

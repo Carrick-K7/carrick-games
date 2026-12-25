@@ -1,7 +1,7 @@
 import {cargoZone,cargoStop,cargoService} from './sg-airline.js'
 import {db,busTrip,track,onTrack,distTo,nearRoad,drivingDeck,roadPitch} from './sg-net.js'
 import {busPose} from './sg-service.js'
-import {vehicle,pace,firstBoarding} from './sg-dispatch.js'
+import {vehicle,pace,firstBoarding,runKey,timetable,selectedRun} from './sg-dispatch.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
@@ -120,7 +120,11 @@ export function readSingapore(journey){
    }
    bus.index=1
   }
-  const v=vehicle(bus.no,bus.departure?.m,bus.dir,bus.departure?.ts)
+  const duty=selectedRun(timetable(bus.no,bus.dir),bus.departure,0)
+  bus.departure=duty
+  if(duty)car.runKey=runKey(bus.no,bus.dir,duty.ts)
+  else delete car.runKey
+  const v=vehicle(bus.no,duty?.exact?duty.m:null,bus.dir,duty?.day)
   car.model=v.model;car.operator=v.operator
  }
  if(s.j)fare={...s.j,seg:track(s.j.path)}

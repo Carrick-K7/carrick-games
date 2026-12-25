@@ -5,7 +5,7 @@ import {kerb,diversionWalks} from './sg-kerbs.js'
 import {hallWalks} from './sg-ntu-walk.js'
 import {lots,parkingPins} from './parking.js'
 import {stations} from './sg-stations.js'
-import {runsOn,specialDay,timetable,dayType,nextRun,vehicle,operators,exactCount,fullRosters,dateStr,hm,frequency,bandNames} from './sg-dispatch.js'
+import {specialDay,timetable,dayType,midnight,dayMS,minuteAt,nextRun,nextCall,methodLabel,serviceWindows,vehicle,operators,exactCount,fullRosters,dateStr,hm,frequency,bandNames} from './sg-dispatch.js'
 let scheduledOnly=false
 import {db,marks,nearby,distTo,busTrip,worldStop,nearRoad} from './sg-net.js'
 import {clamp} from './geo.js'
@@ -267,9 +267,18 @@ export function standChooser(s){
   if(stop.stand!==s&&!s.arrival||!stop.stand||stop.alight)continue
   const row=text('div','','row'),action=button('',()=>routeDetails(b,i))
   action.append(text('em',b.no),text('span',stop.stand.label+' · '+b.title))
+  stationBoard(action,line,i)
   row.append(action,button('候车',()=>go(stop),'loc'));rows.append(row)
  }
  rows.scrollTop=0;locate({...worldStop(t.id),stand:s})
+}
+function stationBoard(action,line,i){
+ if(i>=line[3].length-1)return
+ const row=timetable(line[0],line[1]),now=callbacks.gameNow(),run=nextCall(row,now,i)
+ if(!run)return
+ const stamp=midnight(run.at)===midnight(now)?'':dateStr(run.at)+' '
+ const label=i?'预计到站':methodLabel(run)
+ action.querySelector('span')?.append(text('small',label+' '+stamp+hm(minuteAt(run.at))+(i&&!run.exact?' · '+methodLabel(run):''),'nextCall'))
 }
 function atStation(t){
  rows.replaceChildren(button('‹ 返回',renderList),text('div',t.name+' · '+t.id,'note'))
@@ -289,12 +298,14 @@ function atStation(t){
    const b=busTrip(line),s=b.list[i].stand
    if(s){
     act.append(text('em',line[0]),text('span',s.label+' · '+(b.list[i].alight?'下客区':line[2])))
+    if(!b.list[i].alight)stationBoard(act,line,i)
     r.append(act,button(b.list[i].alight?'前往':'候车',()=>go(b.list[i]),'loc'));rows.append(r)
     continue
    }
   }
   const gate=t.id==='22009'?berthIndex(line[0]):-1
   act.append(text('em',line[0]),text('span',(gate>=0?'B'+(gate+1)+' · ':'')+(t.id==='22009'&&line[3].at(-1)==='22009'?line[2].split('⟲').at(-1).trim():db.stops[line[3].at(-1)][2])))
+  stationBoard(act,line,i)
   r.append(act);rows.append(r)
  }
  rows.scrollTop=0
@@ -331,16 +342,31 @@ function routeDetails(t,i=0){
  if(current.platform&&!driverOnly)card.append(button('步行前往 '+current.id+(current.stand?' '+current.stand.label:'')+' 候车区',()=>go(current)))
  const fleet=text('div','','fleet'),when=text('div','','when'),controls=text('div','','times')
  const update=()=>{
-  const c=vehicle(t.no,selected?.m,t.dir,selected?.ts)
+  const c=vehicle(t.no,selected?.exact?selected.m:null,t.dir,selected?.day)
   fleet.textContent=(operators[c.operator]||c.operator||'')+' · '+c.note
-  when.textContent=selected?dateStr(selected.ts)+' · '+hm(selected.m)+' 从首站发车':pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
-  for(const b of controls.children)b.setAttribute('aria-pressed',String(b.dataset.time)===(selected?String(selected.m):'free'))
+  when.textContent=selected?dateStr(selected.ts)+' · 首站'+methodLabel(selected)+' '+hm(selected.m)+(pick?' · 本站预计 '+hm(minuteAt(selected.at)):''):pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
+  for(const b of controls.children)b.setAttribute('aria-pressed',b.dataset.at?selected?.at===+b.dataset.at:b.dataset.time===(selected?String(selected.m):'free'))
  }
  card.append(fleet)
+ const e=specialDay(info,now)
+ const upcoming=(kind=null)=>{
+  controls.replaceChildren()
+  let at=now
+  for(let k=0;k<3;k++){
+   const entry=nextCall(info,at,pick,kind)
+   if(!entry)break
+   const label=(midnight(entry.at)===midnight(now)?'':dateStr(entry.at)+' ')+hm(minuteAt(entry.at))
+   const b=button((pick?'预计到站':methodLabel(entry))+' '+label,()=>{selected=entry;update()})
+   b.dataset.at=entry.at;controls.append(b);at=entry.at+1
+  }
+  const free=button('自由出发',()=>{selected=null;update()})
+  free.dataset.time='free';controls.append(free)
+  if(pick)controls.append(button('回首站选班次',()=>routeDetails(t,0)))
+  update()
+ }
  if(info.times){
   const days=text('div','','times')
   const schedules=[info.times,...(info.departures?.slice(1).map(d=>d.map(a=>a[0]))||[])]
-  const e=specialDay(info,now)
   if(e)card.append(text('small','今日节前调班 · '+(e.exact?.map(hm).join(' / ')||e.window?.map(hm).join(' – ')+'，未公布逐班时间')))
   if(info.boarding)card.append(text('small','首站只发车，搭乘从 '+t.list[1].name+' 开始，约晚 3 分钟。'))
   if(info.shortStarts)card.append(text('small','此表列全程班次，不含中途站始发的区间班次。'))
@@ -351,6 +377,14 @@ function routeDetails(t,i=0){
     controls.replaceChildren()
     if(!initial)selected=nextRun(info,now,null,type)
     for(let b of days.children)b.setAttribute('aria-pressed',String(+b.dataset.kind===type))
+    if(e?.window&&type===0){
+     const entry=nextCall(info,now)
+     if(entry?.day===midnight(now)){
+      if(initial)selected=entry
+      const b=button(methodLabel(entry)+' '+hm(entry.m),()=>{selected=entry;update()})
+      b.dataset.at=entry.at;controls.append(b)
+     }
+    }
     const slots=[...schedules[type]]
     if(e?.exact&&type===0)slots.unshift(...e.exact.filter(m=>m*60000>=now%86400000))
     for(const m of new Set(slots)){
@@ -370,7 +404,7 @@ function routeDetails(t,i=0){
    }
    change(selected?dayType(selected.ts):0,true)
   }else{
-   const first=button('回首站选班次',()=>routeDetails(t,0));controls.append(first)
+   upcoming()
   }
   card.append(controls)
   if(info.review)card.append(text('small','部分时刻待复核 · 按 Land Transport Guru 表发车','review'))
@@ -378,18 +412,22 @@ function routeDetails(t,i=0){
   let day=dayType(now)
   const days=text('div','','times'),slot=text('small','','interval')
   const change=()=>{
-   const w=info.windows[day],f=day===dayType(now)?frequency(info,now):info.bands?.[day]
+   let stamp=midnight(now)
+   while(dayType(stamp)!==day)stamp+=dayMS
+   const w=serviceWindows(info,stamp),f=frequency(info,stamp)
    for(const [i,b]of Array.from(days.children).entries())b.setAttribute('aria-pressed',i===day)
-   slot.replaceChildren(text('b',w?('首站 '+hm(w[0])+' – '+(w[1]>=1440?'次日 ':'')+hm(w[1])):'当日无班次'))
-   if(w&&f)for(let j=0;j<4;j++){
+   slot.replaceChildren(text('b',w.length?('首站 '+w.map(([a,b])=>hm(a)+' – '+(b>=1440?'次日 ':'')+hm(b)).join(' / ')):'当日无班次'))
+   if(specialDay(info,stamp))slot.append(text('small',dateStr(stamp)+' 节前调班'))
+   if(w.length&&f)for(let j=0;j<4;j++){
     const a=f[j];if(!a)continue
     const item=text('span',bandNames[j])
     item.append(text('i',a[0]+(a[0]!==a[1]?'–'+a[1]:'')+' 分钟一班'));slot.append(item)
    }
-   slot.append(text('small',f?'分时班距 · 无逐班时刻':'仅有首末班资料'))
+   if(w.length)slot.append(text('small',f?'班距推算 · 非逐班时刻':'仅公布时段的班次按时段推算'))
+   selected=null;upcoming(day)
   }
   ;['工作日','周六','周日及假日'].forEach((s,i)=>days.append(button(s,()=>{day=i;change()})))
-  card.append(days,slot);change()
+  card.append(days,slot,controls);change()
  }
  card.append(when)
  const evidence=text('details',''),source=text('summary','资料来源')
@@ -404,11 +442,12 @@ function routeDetails(t,i=0){
  for(const site of new Set(t.list.map(s=>terminal(s.id)).filter(Boolean)))link(site.title+'泊位与出入口',site.source)
  if(info.lta)link('LTA 站序','https://www.lta.gov.sg/map/busService/bus_route_xml/'+t.no+'.xml')
  if(info.eve)link('节前调整','https://www.lta.gov.sg/content/dam/ltagov/Interactive_map/pdf/XmasNYEve_OpHrAdjustmentPM_20261224.pdf')
- if(info.times||info.bands)link('时刻与班距','https://landtransportguru.net/bus'+t.no.toLowerCase()+'/')
+ if(info.times||info.bands||['177','454','455','456','460'].includes(t.no))link('时刻与班距','https://landtransportguru.net/bus'+t.no.toLowerCase()+'/')
  if(t.no==='95'||t.no==='660'||t.no==='660M')link('SBS Transit','https://www.sbstransit.com.sg/Service/BusService?Dir='+(t.dir+1)+'&ServiceNo='+t.no+'&ServiceType='+(t.no==='95'?'Basic':'Non-Basic'))
  const v=vehicle(t.no,null,t.dir)
  if(v.operatorSource)link('运营商服务时段',v.operatorSource)
  if(v.source)link('配车记录',v.source)
+ if(t.no==='648'&&t.dir===0)link('工作日 07:33 配车复核',vehicle('648',453,0).source)
  if(v.photo)link('实拍',v.photo)
  evidence.append(text('small','2026.12.19 数据快照。途中用时由模拟计算，临时调车及延误未同步。'))
  card.append(evidence)

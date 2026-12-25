@@ -18,7 +18,7 @@ import {onGround} from './sg-hills.js'
 import {atHall,hallWalkGrade} from './sg-ntu-walk.js'
 import {stairGrade} from './sg-faculties.js'
 import {mountParking} from './parking-ui.js'
-import {localNow,midnight,minuteAt,hm,vehicle,departureState,timetable,runsOn,nextRun,dateStr} from './sg-dispatch.js'
+import {localNow,midnight,minuteAt,hm,vehicle,departureState,timetable,selectedRun,nextRun,dateStr,methodLabel,runKey,prepareDispatch,punctuality} from './sg-dispatch.js'
 import {streetTraffic,drawServices} from './sg-traffic.js'
 import {init,view,sky,resize,upload,startFrame,staticWorld,finish,software} from './render.js'
 import {districtLight} from './sg-sun.js'
@@ -48,7 +48,7 @@ function gameNow(){
 }
 function setTime(h){
  virtualTime=null;hour=h;manualSet=seconds
- if(bus)bus.departure=null
+ if(bus){bus.departure=null;delete car.runKey}
  lastClock=-Infinity;settings()
 }
 function stop(){
@@ -202,18 +202,19 @@ function startBus(t,i,auto,departure=null){
  if(auto&&(restrictedCall(t.list[i])||visitorsEnd(t.list[i],t.list[i+1]))){travel(worldStop('95131'));toast(visitorsLimit,5400);return}
  stop()
  const row=timetable(t.no,t.dir)
- const chosen=i===0&&departure&&runsOn(row,departure.ts).includes(departure.m)?departure:null
- const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts)
- if(chosen){virtualTime=chosen.ts-6000;lastClock=-Infinity;settings()}
+ const chosen=selectedRun(row,departure,i)
+ const fleet=vehicle(t.no,chosen?.exact?chosen.m:null,t.dir,chosen?.day)
+ if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity;settings()}
  bus=Object.assign(t,departureState(t,i,auto,chosen))
  if(chosen&&auto&&bus.index>i)virtualTime+=(bus.plan?.[bus.index]||0)*1000
  const empty=!auto&&i<bus.index
  const q=busPose(t,bus.at)
  car={...newCar(q,'bus'),elev:q.elev,model:fleet.model,operator:fleet.operator,route:t.no,dest:t.list.at(-1).name,door:empty?0:1,open:!empty}
+ if(chosen)car.runKey=runKey(t.no,t.dir,chosen.ts)
  foot=fare=null;resetCam();save()
  if(empty){toast('总站不载客　·　空车驶往 44069 Blk 634 CP',4650);return}
  if(auto&&bus.index>i&&t.list[0].id==='44989'){toast(t.no+' 路　·　已在首个载客站 44069 Blk 634 CP 上车',4650);return}
- toast(t.no+' 路 · '+fleet.note+'　'+(chosen?hm(chosen.m)+' 发车 · ':'')+(auto?'点击站名可暂停':t.reverseEnd&&i===0?'T 关门　·　降至 R 挡后按 W 倒车':'T 关门发车'),4650)
+ toast(t.no+' 路 · '+fleet.note+'　'+(chosen?methodLabel(chosen)+' '+hm(chosen.m)+' · ':'')+(auto?'点击站名可暂停':t.reverseEnd&&i===0?'T 关门　·　降至 R 挡后按 W 倒车':'T 关门发车'),4650)
 }
 function manual(){
  if(!bus?.auto)return
@@ -227,7 +228,7 @@ function pickup(){
  car.v=0
  if(bus){manual();car.open=!car.open;return}
  if(!fare){
-  fare=serviceRoad(car)
+  fare=serviceRoad(car,Math.random,gameNow())
   if(!fare){toast('请移至附近的公共道路接客');return}
   car.hired=true;car.dest=fare.drop;toast('乘客上车　·　'+fare.drop);save();return
  }
@@ -405,7 +406,7 @@ function hud(){
    const s=bus.list[bus.index];no.textContent=bus.no
    name=s.name+(s.berth?' · '+s.berth:'')
    const rem=Math.max(bus.at>s.d?distTo(car,s.bay):s.d-bus.at,distTo(car,s.bay))
-   sub.textContent=bus.finished?'已到终点　·　选择线路':(bus.index+1)+' / '+bus.list.length+'　'+(bus.departure&&bus.index===0&&car.open?hm(bus.departure.m)+' 发车':car.open?'车门已开':lengthLabel(rem))+'　'+(bus.auto?(bus.paused?'继续搭乘 ▷':'暂停搭乘 Ⅱ'):'站序 ›')
+   sub.textContent=bus.finished?'已到终点　·　选择线路':(bus.index+1)+' / '+bus.list.length+'　'+(car.open?'车门已开':lengthLabel(rem))+'　'+(bus.auto?(bus.paused?'继续搭乘 ▷':'暂停搭乘 Ⅱ'):'站序 ›')
    if(bus.auto&&bus.finished&&visitorsEnd(s,bus.list[bus.index+1]))sub.textContent='货运区门岗　·　访客在此下车'
    if(bus.reverseEnd&&(bus.at<bus.reverseEnd-1e-5||bus.gearHold>0)&&!car.open){
     const origin=bus.list[0]
@@ -417,6 +418,10 @@ function hud(){
    sub.textContent=fare.boarding>0?'乘客上车中':remaining()<32?'停车后按 T 下客':'距目的地 '+lengthLabel(remaining())+'　·　查看路线 ›'
   }
   task.replaceChildren(no,document.createTextNode(name),sub)
+  if(bus?.departure&&!bus.finished){
+   const schedule=document.createElement('small')
+   schedule.textContent=punctuality(bus,gameNow());schedule.className='serviceClock';task.append(schedule)
+  }
  }
  if(!document.body.classList.contains('hide'))radar(p,route())
 }
@@ -636,6 +641,7 @@ async function launch(){
  await progress(50,'正在连接全岛街区与公交线路')
  const volumes=data.pop(),areas=areaIndex(data.pop()),streets=data.pop(),links=data.pop()
  indexData(...data,masks,streets,volumes);db.links=links;db.areas=areas
+ prepareDispatch(db)
  await progress(68,'正在准备地标与车辆')
  prepareSGFleet();createWorld();upload(districtLight())
  await progress(83,'正在绘制全岛地图')
