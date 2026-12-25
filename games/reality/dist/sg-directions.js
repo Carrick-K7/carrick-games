@@ -1,8 +1,8 @@
 // Directed Singapore routes. A state contains the incoming arc *and* the
 // live history of via-way restrictions. The polyline follows actual lane
 // offsets. Nothing here authorises a connection at a planar intersection.
-import {db,nearby,junctionKey,track} from './sg-net.js'
-import {routeOptions,wayOpen,openLanes,turnOpen,advanceTurn,controlOpen,laneChoices,offset} from './sg-rights.js'
+import {db,nearby,junctionKey,track,footWays} from './sg-net.js'
+import {routeOptions,wayOpen,openLanes,turnOpen,advanceTurn,controlOpen,laneChoices,offset,activeWindows,permitted} from './sg-rights.js'
 const {min,max,abs,cos,sin,atan2,hypot}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const firstLane=mask=>31-Math.clz32(mask&-mask)
@@ -18,10 +18,11 @@ export function roadGraph(walk=false){
  const extra=walk&&db.walk
  const key=extra?'onFoot':'mobile'
  if(bank[key])return bank[key]
- const ways=extra?db.roads.concat(extra.ways):db.roads
+ const rows=extra?footWays():db.roads
+ const ways=extra?db.roads.concat(rows):rows
  const base=new Uint32Array(ways.length+1)
  let count=2
- for(const w of ways){
+ for(const w of rows){
   base[w[8]]=count
   count+=w[5].length-2
  }
@@ -29,7 +30,7 @@ export function roadGraph(walk=false){
  if(count>graphStride)throw Error('Singapore route index overflow')
  const ids=new Uint32Array(count),first=new Uint32Array(count),next=new Uint32Array(count)
  const heads=new Map()
- for(const w of ways){
+ for(const w of rows){
   const a=w[5],id=w[8]
   for(let j=0;j<a.length-2;j+=2){
    const i=base[id]+j
@@ -41,28 +42,53 @@ export function roadGraph(walk=false){
    }
   }
  }
- for(const w of ways)for(let j=0;j<w[5].length-2;j+=2){
+ for(const w of rows)for(let j=0;j<w[5].length-2;j+=2){
   const e=base[w[8]]+j
   first[e]=heads.get(junctionKey(w,j+2))
   first[e+1]=heads.get(junctionKey(w,j))
  }
  heads.clear()
+ // Disconnected pedestrian compounds can be close in a straight line.
+ // Prune them before a long search. Gates and level changes are still
+ // checked at traversal, never opened by this undirected prefilter.
+ let component
+ if(extra){
+  component=new Uint32Array(count)
+  const work=new Uint32Array(count)
+  for(let e=2;e<count;e+=2){
+   if(component[e])continue
+   let top=1
+   work[0]=e
+   component[e]=component[e+1]=e
+   while(top){
+    const i=work[--top]
+    for(let j=i;j<=i+1;j++)for(let b=first[j];b;b=next[b]){
+     if(component[b])continue
+     component[b]=component[b^1]=e
+     work[top++]=b&~1
+    }
+   }
+  }
+ }
  function arc(i){
   const id=ids[i],w=ways[id],m=i&1?-1:1
   const from=i-base[id]+(i&1),to=from+2*m,a=w[5]
   const x=a[from],z=a[from+1],dx=a[to]-x,dz=a[to+1]-z,l=hypot(dx,dz)
   return {i,id,w,from,to,m,x,z,u:l?dx/l:0,v:l?dz/l:0,l}
  }
- return bank[key]={ways,base,count,ids,first,next,arc}
+ return bank[key]={ways,base,count,ids,first,next,component,arc}
 }
 export function nextArcs(graph,a,context,o,accept){
  const key=junctionKey(a.w,a.to)
- if(!controlOpen(key,o)||o.bit===8&&db.walk?.blocked.has(key))return
+ if(a.w.walk){
+  if(!permitted(db.walk.gates.get(key),o.walking||o))return
+ }else if(!controlOpen(key,o))return
  for(let i=graph.first[a.i];i;i=graph.next[i]){
   if(i===(a.i^1))continue
   const w=graph.ways[graph.ids[i]],m=i&1?-1:1
   if(!wayOpen(w,m,o)||!turnOpen(a.w,a.to,a.m,w,m,context,o))continue
   const b=graph.arc(i)
+  if(o.bit===8&&abs(elevation(a,a.l)-elevation(b,0))>.34)continue
   const angle=atan2(a.u*b.v-a.v*b.u,a.u*b.u+a.v*b.v)
   // A virtual U-turn made from two disconnected carriageways happens
   // only if an explicit reversing slip or traffic island connects them.
@@ -75,7 +101,11 @@ export function nextArcs(graph,a,context,o,accept){
 }
 function elevation(a,t){
  const w=a.w
- if(w.walk)return w.level||0
+ if(w.walk){
+  if(!Array.isArray(w.level))return w.level*.01
+  const u=w.level[a.from/2],v=w.level[a.to/2]
+  return (u+(v-u)*t/max(.01,a.l))*.01
+ }
  if(!w.deck)return 0
  const d=(w.offsets[min(a.from,a.to)/2]||0)+(a.m>0?t:a.l-t)
  let lo=0,hi=w.deck.length-1
@@ -95,22 +125,27 @@ function anchor(a,t,lane,o){
 // Route endpoints are projections onto one physical road. Do not silently
 // change the chosen carriageway after a failed path search. If the caller
 // supplies a road/heading/floor, respect it even when that means no route.
-export function roadAnchor(p,options={}){
+function settings(options){
  const o=options.bit?options:routeOptions(options)
- return nearest(roadGraph(o.bit===8),p,o,options.radius??35).map(q=>q.point)
+ if(o.bit!==8||!db.walk||o.walking)return o
+ return {...o,walking:{...o,scheduled:activeWindows(db.walk.windows,o.now)}}
 }
-function nearest(graph,p,o,radius){
+export function roadAnchor(p,options={}){
+ const o=settings(options)
+ return nearest(roadGraph(o.bit===8),p,o,options.radius??35,options.limit).map(q=>q.point)
+}
+function nearest(graph,p,o,radius,limit=0){
  const ids=new Set()
  if(Number.isInteger(p.road))ids.add(p.road)
  else nearby(p.x,p.z,t=>{
-  for(const s of t.r)ids.add(s[0])
-  if(o.bit===8)for(const id of t.walkIds||[])ids.add(id)
+  if(o.bit===8&&db.walk){for(const id of t.walkIds||[])ids.add(id)}
+  else for(const s of t.r)ids.add(s[0])
  },1+Math.ceil(max(0,radius-40)/240))
  let best=Infinity
  const found=[]
  for(const id of ids){
   const w=graph.ways[id]
-  if(!w)continue
+  if(!w||!graph.base[id])continue
   for(const m of [1,-1]){
    if(!wayOpen(w,m,o))continue
    const lanes=openLanes(w,m,o)
@@ -118,13 +153,13 @@ function nearest(graph,p,o,radius){
    for(let i=graph.base[id]+(m<0?1:0);i<graph.base[id+1];i+=2){
     const a=graph.arc(i)
     if(a.l<.02)continue
-    const dot=p.h==null?1:sin(p.h)*a.u-cos(p.h)*a.v
+    const dot=o.bit===8||p.h==null?1:sin(p.h)*a.u-cos(p.h)*a.v
     if(dot<.23)continue
     const dx=p.x-a.x,dz=p.z-a.z,t=clamp(dx*a.u+dz*a.v,0,a.l)
     const gap=hypot(dx-a.u*t,dz-a.v*t)
     if(gap>radius+w[1]*.05)continue
     const level=p.elev==null?0:abs(elevation(a,t)-p.elev)
-    if(level>1.6)continue
+    if(level>(o.bit===8?.34:1.6))continue
     const side=dx*a.v-dz*a.u
     let lane=-1,err=Infinity
     for(let mask=lanes;mask;mask&=mask-1){
@@ -138,12 +173,21 @@ function nearest(graph,p,o,radius){
     const d=hypot(point.x-p.x,point.z-p.z)
     if(d>radius)continue
     const score=d+level*5+(1-dot)*5+(o.bit===8&&!w.walk&&w[0]!==7?3:0)
-    if(score>best+.01)continue
-    if(score<best-.01)found.length=0
+    if(!limit&&score>best+.01)continue
+    if(!limit&&score<best-.01)found.length=0
     best=min(best,score)
-    found.push({a,t,point,d})
+    found.push({a,t,point,d,score})
    }
   }
+ }
+ if(limit){
+  const distinct=new Set()
+  return found.sort((a,b)=>a.score-b.score).filter(q=>{
+   const key=q.a.id*2+Number(o.bit!==8&&q.a.m===-1)
+   if(distinct.has(key))return false
+   distinct.add(key)
+   return true
+  }).slice(0,limit)
  }
  return found.filter(r=>r.point.road===found[0]?.point.road)
 }
@@ -176,35 +220,52 @@ function factor(w,o){
  return w[0]===6?1.8:w[0]===5?1.23:w[0]===4?1.08:1
 }
 export function roadRoute(from,to,options={}){
- const o=routeOptions(options)
+ const o=settings(options)
  const graph=roadGraph(o.bit===8)
- const src=nearest(graph,from,o,options.radius??35)
- const dst=nearest(graph,to,o,options.radius??35)
+ // A caller can supply a list of pre-checked kerbs or pedestrian
+ // connections. Only those explicit, lane-specific candidates compete.
+ function anchors(choices,target){
+  if(!choices)return nearest(graph,target,o,options.radius??35)
+  return choices.flatMap(({point,penalty=0},index)=>nearest(graph,point,o,.26)
+   .map(q=>({...q,index,penalty})))
+ }
+ const src=anchors(options.starts,from),dst=anchors(options.ends,to)
  if(!src.length||!dst.length)return null
- const goals=new Map(dst.map(d=>[d.a.i,d]))
+ const goals=new Map(),components=new Set()
+ let margin=0
+ for(const d of dst){
+  if(!goals.has(d.a.i))goals.set(d.a.i,[])
+  goals.get(d.a.i).push(d)
+  if(graph.component)components.add(graph.component[d.a.i])
+  margin=max(margin,hypot(d.point.x-to.x,d.point.z-to.z))
+ }
  const maxMetres=options.maxMetres??Infinity
  const heap=[],seen=new Map()
  let answer=null,limit=Infinity,visited=0
- function offer(a,context,prev,angle,lanes,start=0,srcPoint=null){
-  const d=goals.get(a.i)
-  const g=(prev?.cost||0)+(o.bit===8?0:abs(angle)*3)
+ function offer(a,context,prev,angle,lanes,start=0,srcPoint=null,initial=0,srcIndex){
+  const g=(prev?.cost||initial)+(o.bit===8?0:abs(angle)*3)
   const meters=prev?.metres||0
   const f=factor(a.w,o)
-  if(d&&d.t>=start&&g+(d.t-start)*f<limit&&meters+d.t-start<=maxMetres){
-   limit=g+(d.t-start)*f
-   answer={a,prev,angle,lanes,start,end:d.t,srcPoint,dstPoint:d.point}
+  if(goals.has(a.i))for(const d of goals.get(a.i)){
+   const estimate=g+(d.t-start)*f+(d.penalty||0)
+   if(d.t<start||estimate>=limit||meters+d.t-start>maxMetres)continue
+   limit=estimate
+   answer={a,prev,angle,lanes,start,end:d.t,srcPoint,dstPoint:d.point,srcIndex,dstIndex:d.index}
   }
   const metres=meters+a.l-start
   const cost=g+(a.l-start)*f,key=a.i+graphStride*context
   if(cost>=limit||metres>maxMetres||cost>=(seen.get(key)??Infinity))return
   const dx=a.w[5][a.to]-to.x,dz=a.w[5][a.to+1]-to.z
   // The snapped terminal may differ from the caller's coordinate.
-  const rank=cost+max(0,hypot(dx,dz)-(options.radius??35)-12)
+  const rank=cost+max(0,hypot(dx,dz)-margin-12)
   if(rank>=limit)return
   seen.set(key,cost)
-  push(heap,{a,context,prev,cost,key,metres,rank,angle,lanes,start,end:a.l,srcPoint})
+  push(heap,{a,context,prev,cost,key,metres,rank,angle,lanes,start,end:a.l,srcPoint,srcIndex})
  }
- for(const {a,t,point}of src)offer(a,o.bit===8?0:advanceTurn(0,a.id),null,0,0,t,point)
+ for(const {a,t,point,penalty,index}of src){
+  if(graph.component&&!components.has(graph.component[a.i]))continue
+  offer(a,o.bit===8?0:advanceTurn(0,a.id),null,0,0,t,point,penalty,index)
+ }
  while(heap.length){
   const q=pop(heap)
   if(q.rank>=limit)break
@@ -255,5 +316,5 @@ function lanePath(tail,o){
  }
  add(end.x,end.z)
  const seg=track(path)
- return seg.length?{path,seg,total:seg.total,legs,start,end}:null
+ return seg.length?{path,seg,total:seg.total,legs,start,end,startIndex:chain[0].srcIndex,endIndex:tail.dstIndex}:null
 }

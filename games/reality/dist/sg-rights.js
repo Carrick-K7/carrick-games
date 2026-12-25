@@ -14,9 +14,7 @@ for(const r of viaNode){
 }
 export const roadControl=key=>gates.get(key)
 const bits=t=>(1<<new Date(t).getUTCDay())|(isPublicHoliday(t)?128:0)|(isPublicHoliday(t+dayMS)?256:0)
-export function routeOptions({mode='car',now=localNow(),height,width,kg,local=true}={}){
- const bit=modeBits[mode]
- if(!bit||!Number.isFinite(now))throw new RangeError('Singapore route mode or time')
+export function activeWindows(windows,now){
  const minute=minuteAt(now),day=bits(now),prev=bits(now-dayMS)
  const scheduled=new Uint8Array(windows.length)
  scheduled[0]=1
@@ -31,6 +29,12 @@ export function routeOptions({mode='car',now=localNow(),height,width,kg,local=tr
    }
   }
  }
+ return scheduled
+}
+export function routeOptions({mode='car',now=localNow(),height,width,kg,local=false}={}){
+ const bit=modeBits[mode]
+ if(!bit||!Number.isFinite(now))throw new RangeError('Singapore route mode or time')
+ const minute=minuteAt(now),day=bits(now),scheduled=activeWindows(windows,now)
  const work=!(day&129)
  const full=work&&minute>=450&&minute<1380
  const peak=work&&!(day&64)&&(minute>=450&&minute<570||minute>=1020&&minute<1200)
@@ -59,7 +63,7 @@ export function permitted(a,o,d=1){
 }
 export function wayOpen(w,m,o){
  if(o.bit!==FOOT&&m<0&&w[3]&1)return false
- if(w.walk)return o.bit===FOOT&&permitted(w.walk,o,m)
+ if(w.walk)return o.bit===FOOT&&permitted(w.walk,o.walking||o,m)
  const rule=rights.get(w[8])
  if(rule)return permitted(rule,o,m)
  if(w[8]>=143584||w.sg?.[16]==='busway')return o.bit===BUS

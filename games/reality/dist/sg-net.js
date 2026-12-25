@@ -104,6 +104,13 @@ function validData(key,data){
  const record=a=>!!a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length>0
  if(key==='links')return record(data)
  if(!Array.isArray(data)||!data.length)return false
+ if(key==='walk')return data.length===3&&data.every(Array.isArray)&&data[0].length>0&&
+  data[0].every(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Number.isInteger(r[1])&&r[1]>=0&&r[1]<=4&&
+    Array.isArray(r[2])&&r[2].length>=4&&!(r[2].length%2)&&r[2].every(Number.isSafeInteger)&&
+    (Number.isInteger(r[3])||Array.isArray(r[3])&&r[3].length*2===r[2].length&&r[3].every(Number.isInteger))&&
+    (!r[4]||Array.isArray(r[4])&&!(r[4].length%2)&&r[4].every(Number.isSafeInteger)))&&
+    data[1].every(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Array.isArray(r[1]))&&
+    data[2][0]===null&&data[2].slice(1).every(r=>Array.isArray(r)&&r.every(a=>a.length===3&&a.every(Number.isInteger)))
  if(key==='volumes')return data.every((r,i)=>Array.isArray(r)&&Number.isInteger(r[0])&&r[0]>=0&&
   (!i||r[0]>data[i-1][0])&&r[0]<124293&&Number.isInteger(r[1])&&r[1]>=0&&r[1]<=3200&&
   [1,2,3,4].includes(r[2])&&Number.isInteger(r[3])&&r[3]>=0&&Array.isArray(r[4])&&
@@ -413,6 +420,39 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
   if(!kept.has(k)){add(x,z,'p',p);kept.add(k)}
  }
  return db
+}
+// A separate graph for people on foot avoids walking in the centre of a
+// traffic lane. Its coordinates and tile index are only expanded on demand.
+export function indexGuidance(walk,markings){
+ if(walk){
+  const [rows,gates,windows]=walk
+  db.walk={rows,gates:new Map(gates),windows}
+ }
+ if(markings)db.markings=markings
+}
+export function footWays(){
+ const q=db.walk
+ if(!q||q.ways)return q?.ways
+ const open=[8]
+ const ways=[]
+ for(const [osm,kind,p,level,alias,rule]of q.rows){
+  for(let i=2;i<p.length;i++)p[i]+=p[i-2]
+  const id=db.roads.length+ways.length
+  const w=[7,20,1,0,0,decimal(p),0,0,id]
+  w.walk=rule||open;w.osm=osm;w.kind=kind;w.level=level
+  if(alias)for(let i=0;i<alias.length;i+=2)(w.aliases??={})[alias[i]]=1e12+alias[i+1]
+  let last
+  for(let j=2;j<p.length;j+=2){
+   const x=p[j-2],z=p[j-1],u=p[j]-x,v=p[j+1]-z,n=Math.ceil(dist(u,v)/120)
+   for(let k=0;k<n;k++){
+    const t=tiles.get(cell(x+u*(k+.5)/n,z+v*(k+.5)/n))
+    if(t&&last!==t){(t.walkIds??=[]).push(id);last=t}
+   }
+  }
+  ways.push(w)
+ }
+ delete q.rows
+ return q.ways=ways
 }
 export function nearby(x,z,fn,r=1){
  const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize)
