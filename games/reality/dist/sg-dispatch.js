@@ -99,7 +99,7 @@ export function serviceBoard(row,day){
  cache.set(kind,slots)
  return slots
 }
-function serviceOffsets(row){
+export function serviceOffsets(row){
  if(offsetCache.has(row))return offsetCache.get(row)
  if(!row.offsets?.length)return
  const end=row.offsets.at(-1),duration=row.duration?.reduce((a,b)=>a+b,0)*30
@@ -146,13 +146,13 @@ export function dispatchAtStop(row,now,j=0){
   if(slot&&slot.minute<=m+.05)return call(slot,day,offset,now)
  }
 }
-export function nextCall(row,now,j=0,kind=null,minute=null,onlyExact=false){
+export function nextCall(row,now,j=0,kind=null,minute=null,onlyExact=false,fromDay=-Infinity){
  const offset=j===0?0:serviceOffsets(row)?.[j]
  if(!Number.isFinite(offset))return null
  const origin=now-Math.round(offset*1000)
  for(let i=-1;i<16;i++){
   const day=midnight(origin)+dayMS*i
-  if(kind!=null&&dayType(day)!==kind)continue
+  if(day<fromDay||kind!=null&&dayType(day)!==kind)continue
   const list=serviceBoard(row,day)
   for(let k=lowerBound(list,(origin-day)/60000);k<list.length;k++){
    const s=list[k]
@@ -236,6 +236,7 @@ export function active(row,now,station=0){
 }
 export function pace(t){
  const row=timetable(t.no,t.dir),times=serviceOffsets(row)
+ if(times&&t.ordinals)return t.ordinals.map(i=>times[i])
  if(times?.length===t.list.length)return times.slice()
  const duration=row.duration?.reduce((a,b)=>a+b,0)*30
  return duration?t.list.map(p=>p.d/t.total*duration):null

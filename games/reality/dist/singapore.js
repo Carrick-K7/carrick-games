@@ -1,4 +1,5 @@
 import {terminal,standAt,terminalFloor,docked} from './sg-terminals.js'
+import {datedLine,boardingChoice} from './sg-detour.js'
 import {standChooser} from './sg-map.js'
 import {cargoZone,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {personalCar,parkingSize} from './sg-cars.js'
@@ -202,7 +203,13 @@ function startBus(t,i,auto,departure=null){
  if(auto&&(restrictedCall(t.list[i])||visitorsEnd(t.list[i],t.list[i+1]))){travel(worldStop('95131'));toast(visitorsLimit,5400);return}
  stop()
  const row=timetable(t.no,t.dir)
- const chosen=selectedRun(row,departure,i)
+ const choice=boardingChoice(t,i,gameNow(),departure)
+ const chosen=selectedRun(row,departure,choice.i)
+ if(choice.closed){toast('乌节路活动改道　·　此班不停本站');return}
+ const line=datedLine(choice.line,choice.slot)
+ if(!line){toast('活动绕行路线未接通');return}
+ if(t.detour!==line.detour)t=busTrip(line)
+ i=line.ordinals?line.ordinals.indexOf(choice.i):choice.i
  const fleet=vehicle(t.no,chosen?.m,t.dir,chosen?.ts)
  if(chosen){virtualTime=chosen.at-6000;lastClock=-Infinity;settings()}
  bus=Object.assign(t,departureState(t,i,auto,chosen))

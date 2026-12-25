@@ -62,3 +62,22 @@ test('holiday eve window does not present the ordinary afternoon as a verified d
   await page.locator('.routeAct').getByText('搭乘', { exact: true }).click();
   expect((await state(page)).b.departure).toMatchObject({ m: 792, ts: Date.UTC(2026, 11, 31, 13, 12), exact: false });
 });
+
+test('Orchard diversion removes the closed call from the playable service and survives reload', async ({ page }) => {
+  test.setTimeout(170000);
+  await timetable(page, '123', '2026-12-24T10:15:00Z');
+  await expect(page.locator('.departures')).toContainText('跳过 09048');
+  const skipped = page.locator('#rows .row.skipped');
+  await expect(skipped).toHaveCount(1);
+  await expect(skipped).toContainText('09048');
+  await skipped.locator('.loc').click();
+  await expect(page.locator('.routeAct').getByText('搭乘', { exact: true })).toBeDisabled();
+  await page.locator('.departures').getByText('回首站选班次', { exact: true }).click();
+  await page.locator('.departures [data-at]').first().click();
+  await page.locator('.routeAct').getByText('搭乘', { exact: true }).click();
+  await expect(page.locator('#task')).toContainText('1 / 42');
+  expect((await state(page)).b.detour).toBe('orchard-20261224');
+  await page.reload();
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 70000 });
+  await expect(page.locator('#task')).toContainText('/ 42');
+});

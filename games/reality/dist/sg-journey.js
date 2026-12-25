@@ -2,13 +2,14 @@ import {cargoZone,cargoStop,cargoService} from './sg-airline.js'
 import {db,busTrip,track,onTrack,distTo,nearRoad,drivingDeck,roadPitch} from './sg-net.js'
 import {busPose} from './sg-service.js'
 import {vehicle,pace,firstBoarding,runKey,timetable,selectedRun} from './sg-dispatch.js'
+import {restoreLine} from './sg-detour.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
  if(bus){
-  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,stopId:bus.list[index]?.id,rev:33}
+  const {no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour}=bus;b={no,dir,index,at,auto,wait,paused,served,finished,departure,runTime,gearHold,detour,stopId:bus.list[index]?.id,rev:33}
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
@@ -28,7 +29,8 @@ export function readSingapore(journey){
  if(s.b){
   const l=db.lines.find(v=>v[0]===s.b.no&&v[1]===s.b.dir)
   if(!l||!Number.isInteger(s.b.index)||!Number.isFinite(s.b.at))return false
-  const trip=busTrip(l)
+  const dated=restoreLine(l,s.b.detour)
+  const trip=dated&&busTrip(dated)
   if(!trip)return false
   bus=Object.assign(trip,s.b)
   if(!bus||!bus.list[bus.index])return false

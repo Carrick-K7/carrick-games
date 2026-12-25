@@ -210,3 +210,5 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 .row .nextCall{color:#d5fca2;font-variant-numeric:tabular-nums}
 #task small.serviceClock{color:#d5fca2;font-size:12px;line-height:1.25;margin-top:5px}
 @media(max-width:480px){#task small.serviceClock{max-width:66vw;white-space:normal}}
+.departures .review{margin-block:6px;font-size:13px}
+.row.skipped span{text-decoration:line-through;color:#ffd09d}

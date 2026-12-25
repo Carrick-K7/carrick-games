@@ -686,7 +686,11 @@ export function busHeight(trip,at){
 export function busTrip(line,links=db.links){
  const [no,dir,title,ids,a]=line
  const list=ids.map(worldStop)
- const linked=ids.every((id,i)=>!i||links?.[no+'/'+dir+'/'+(i-1)]||links?.[ids[i-1]+'-'+id])
+ // Event detours retain the original route-specific link numbers on
+ // both sides of the closure, even when one or more stops are skipped.
+ const key=i=>no+'/'+dir+'/'+(line.ordinals?.[i]??i)
+ const linkAt=i=>line.alternate?.start===i?line.alternate.path:links?.[key(i)]||links?.[ids[i]+'-'+ids[i+1]]
+ const linked=ids.every((id,i)=>!i||linkAt(i-1))
  let raw=linked?[]:track(a)
  if(raw.length&&distTo(point(raw,0),list[0])>distTo(point(raw,raw.total),list[0])+90){
   const rev=[];for(let i=a.length-2;i>=0;i-=2)rev.push(a[i],a[i+1]);raw=track(rev)
@@ -702,9 +706,9 @@ export function busTrip(line,links=db.links){
   cut+=direct[i]
   const next=linked?null:onTrack(raw,stop,Math.min(prev+1,raw.total),raw.total,cut/Math.max(total,1)*raw.total)
   if(i){
-   const shift=woodLinks[no+'/'+dir+'/'+(i-1)]
+   const shift=woodLinks[key(i-1)]
    if(shift&&shift[2])list[i-1].berth='B'+shift[2]
-   let link=shift?.[0]||links?.[no+'/'+dir+'/'+(i-1)]||links?.[list[i-1].id+'-'+stop.id]
+   let link=shift?.[0]||linkAt(i-1)
    if(link&&links===db.links){
     const surface=surfaceLink(ids,i,link)
     if(surface!==link)surfaceFrom??=i===1?0:i
@@ -749,7 +753,7 @@ export function busTrip(line,links=db.links){
  }
  const wood=[]
  for(let i=1;i<list.length;i++){
-  const w=woodLinks[no+'/'+dir+'/'+(i-1)]
+  const w=woodLinks[key(i-1)]
   if(w)wood.push(w[1]>0?[list[i-1].d,list[i-1].d+w[1]]:[list[i].d+w[1],list[i].d])
  }
  let hub=null
@@ -758,6 +762,6 @@ export function busTrip(line,links=db.links){
   if(stop)hub=[onTrack(seg,{x:538.6,z:10467.9},stop.d-1120,stop.d-200).d,onTrack(seg,{x:615.1,z:10595.7},stop.d+100,stop.d+940).d]
  }
  const reverseEnd=list[0].changeGear?seg[list[0].changeGear-1].end:0
- return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom}
+ return {no,dir,title,list,path,seg,total:seg.total,unmatched,hub,wood,reverseEnd,surfaceFrom,ordinals:line.ordinals,detour:line.detour}
 }
 

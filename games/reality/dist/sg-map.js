@@ -1,3 +1,4 @@
+import {boardingChoice,boardingRun} from './sg-detour.js'
 import {terminals,terminal} from './sg-terminals.js'
 import {cargoStop,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {outbound,gates,gateX,eastV,world,berthIndex,boardingPoint} from './sg-boon.js'
@@ -275,7 +276,7 @@ export function standChooser(s){
 }
 function stationBoard(action,line,i){
  if(i>=line[3].length-1)return
- const row=timetable(line[0],line[1]),now=callbacks.gameNow(),run=nextCall(row,now,i)
+ const now=callbacks.gameNow(),run=boardingRun(line,now,i)
  if(!run)return
  const stamp=midnight(run.at)===midnight(now)?'':dateStr(run.at)+' '
  const label=i?'预计到站':methodLabel(run)
@@ -316,6 +317,8 @@ function routeDetails(t,i=0){
  rows.replaceChildren()
  const action=text('div','','routeAct'),current=t.list[pick]
  const info=timetable(t.no,t.dir),now=callbacks.gameNow()
+ const {line,i:original}=boardingChoice(t,pick,now)
+ const closure=text('div','','review')
  let selected=pick===0?nextRun(info,now):null
  const run=auto=>{panel.close();callbacks.startBus(t,pick,auto,selected)}
  const driverOnly=cargoStop(current.id)||visitorsEnd(current,t.list[pick+1])
@@ -343,18 +346,26 @@ function routeDetails(t,i=0){
  if(current.platform&&!driverOnly)card.append(button('步行前往 '+current.id+(current.stand?' '+current.stand.label:'')+' 候车区',()=>go(current)))
  const fleet=text('div','','fleet'),when=text('div','','when'),controls=text('div','','times')
  const update=()=>{
+  const {gap,closed}=boardingChoice(t,pick,now,selected)
+  closure.textContent=gap?'12 月 24 日 18:00 起经 Grange Rd、Orchard Link 绕行，跳过 '+gap.skip.join('、')+'。'+(closed?'本班不停本站。':''):''
+  closure.hidden=!gap
+  for(const b of Array.from(action.children).slice(1))b.disabled=!!closed
+  for(const [j,r]of Array.from(rows.querySelectorAll('.row')).entries()){
+   const ix=t.ordinals?.[j]??j
+   r.classList.toggle('skipped',!!gap&&ix>=gap.from&&ix<=gap.to)
+  }
   const c=vehicle(t.no,selected?.m,t.dir,selected?.ts)
   fleet.textContent=(operators[c.operator]||c.operator||'')+' · '+c.note
   when.textContent=selected?dateStr(selected.ts)+' · 首站'+methodLabel(selected)+' '+hm(selected.m)+(pick?' · 本站预计 '+hm(minuteAt(selected.at)):''):pick?'从所选站自由出发':'自由出发 · 当前游戏时间'
   for(const b of controls.children)b.setAttribute('aria-pressed',b.dataset.at?selected?.at===+b.dataset.at:b.dataset.time===(selected?String(selected.m):'free'))
  }
- card.append(fleet)
+ card.append(closure,fleet)
  const e=specialDay(info,now)
  const upcoming=(kind=null)=>{
   controls.replaceChildren()
   let at=now
   for(let k=0;k<3;k++){
-   const entry=nextCall(info,at,pick,kind)
+   const entry=boardingRun(line,at,original,kind)
    if(!entry)break
    const label=(midnight(entry.at)===midnight(now)?'':dateStr(entry.at)+' ')+hm(minuteAt(entry.at))
    const b=button((pick?'预计到站':methodLabel(entry))+' '+label,()=>{selected=entry;update()})
@@ -457,7 +468,7 @@ function routeDetails(t,i=0){
   const r=addRow(s.name+(s.berth?' · '+s.berth:'')+(s.id==='44989'?' · 仅发车':''),s.street+' · '+s.id,s,j<t.list.length-1?()=>routeDetails(t,j):null,''+(j+1),j<t.list.length-1?'选为起点':'前往')
   if(j===pick)r.classList.add('selected')
  })
- rows.scrollTop=0
+ update();rows.scrollTop=0
  const xs=t.list.map(s=>(s.platform||s).x),zs=t.list.map(s=>(s.platform||s).z)
  center.x=(Math.max(...xs)+Math.min(...xs))/2;center.z=(Math.max(...zs)+Math.min(...zs))/2
  center.span=Math.max(1600,(Math.max(...xs)-Math.min(...xs))*1.32,(Math.max(...zs)-Math.min(...zs))*1.81)
