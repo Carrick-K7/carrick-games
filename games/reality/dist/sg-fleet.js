@@ -11,10 +11,12 @@ import {onGround,groundCamera} from './sg-hills.js'
 import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
+import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
+import {fleetSpecs as specifications} from './sg-coaches.js'
 import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
- sides=[-1,1],axBus=[-3.32,2.58],axTaxi=[-1.375,1.325],g={}
+ sides=[-1,1],axBus=specifications.A22.axles,axTaxi=[-1.375,1.325],g={}
 function rod(a,b,r,c,n=6,t=0){
  const [x,y,z]=b.map((u,i)=>u-a[i]),d=Math.hypot(x,y,z),u=Math.hypot(x,z)
  if(d<.00001)return
@@ -171,7 +173,7 @@ function taxiRoof(hire){
  for(let s of sides)panel(0,1.56,s*.076+.109,.463,.107,s<0?PI:0,hire?g.busy:g.free)
 }
 
-const doorZ=[-4.94,.529]
+const doorZ=specifications.A22.doors
 function coach(){
  // Chassis, glazed band, crowned roof and roof-mounted climate unit.
  box(0,.551,0,1.88,.618,11.73,black,true)
@@ -407,8 +409,15 @@ function cab(bus,mark=g.man){
  }
  cabinDetail(bus,x,near,bottom)
  // Pedal hardware below the steering column.
- box(x,bottom-.37,front+.189,.62,.43,.1,black)
- box(x,bottom-.574,z-.381,.66,.021,.718,dark)
+ const floor=bottom-.574
+ // The mat, side trim and firewall enclose the whole footwell, even with
+ // the camera fully down, so daylight cannot show beside the brake pedal.
+ box(0,floor-.035,bus?-5.293:.107,span*2,.062,bus?1.294:2.422,coal)
+ box(0,bottom-.415,front+.181,span*2,.369,.096,black)
+ for(const s of sides)box(s*span,bottom-.46,z-.015,.08,.308,bus?2.459:2.275,dark)
+ if(bus)box(.762,.47,-4.945,1.021,.31,1.456,coal)
+ box(x,floor+.006,z-.29,.613,.014,.818,0x343b45)
+ for(let i=-5;i<=5;i++)box(x+.047*i,floor+.016,z-.29,.019,.006,.73,dark)
 }
 
 // Raised lands and recesses. The wheel pivots independently of the column stalks.
@@ -606,15 +615,10 @@ const mounts={
 // https://landtransportguru.net/volvo-b9tl-wright/ (Wright Eclipse Gemini 2)
 // https://landtransportguru.net/man-a95/ and /man-a95-euro-6-3-door/ (Gemilang)
 // https://landtransportguru.net/mercedes-benz-citaro/ (C1 facelift)
-const fleetSpecs={
- B9TL:{make:'VOLVO',height:4.42,axles:[-3.31,2.00,3.42],doors:[-4.95,.06],registration:'SBS 3614 K'},
- A95:{make:'MAN',height:4.42,axles:[-3.46,1.94,3.41],doors:[-4.95,.11],registration:'SG 5929 B'},
- 'A95-3':{make:'MAN',height:4.42,axles:[-3.71,1.69,3.16],doors:[-5.20,-.14,4.47],registration:'SG 6289 X'},
- LCK6126EVG:{make:'ZHONGTONG',height:3.18,axles:[-3.29,2.61],doors:[-4.97,-.22,4.31],registration:'SG 3456 L',electric:true},
- BC12A04:{make:'BYD',height:3.23,axles:[-3.31,2.69],doors:[-4.96,.18,4.42],registration:'SG 3106 X',electric:true},
- K230UB:{make:'SCANIA',height:3.04,axles:[-3.18,2.72],doors:[-4.96,.185],registration:'SBS 8196 G',sbs:true},
- Citaro:{make:'CITARO',height:3.06,axles:[-3.24,2.60],doors:[-4.95,.49],registration:'SG 1000 G'}
-}
+// Fleet fitments, including dynamic texture handles, remain local to each
+// renderer. The same unmodified axle positions drive road contact.
+const fleetSpecs=Object.fromEntries(Object.entries(specifications)
+ .filter(([model])=>model!=='A22').map(([model,spec])=>[model,{...spec}]))
 function windowArt(color){
  // Matched pairs of passenger seats behind the glass, internal rails and
  // daylight reflections, projected onto the front and rear windscreens.
@@ -1241,9 +1245,11 @@ export function prepareSGFleet(){
    door:bus?model(leaf):null,flag:bus?null:[model(()=>taxiRoof(false)),model(()=>taxiRoof(true))],
    pedals:sides.map(s=>model(()=>{
     const w=s>0?.059:.122
-    box(0,.064,0,.018,.191,.017,metal)
-    box(0,0,.027,w,.099,.027,dark)
-    for(let j=-3;j<=3;j++)box(0,j*.012,.044,w-.01,.004,.004,0x53585c)
+    box(0,.064,0,.022,.191,.019,metal)
+    const h=s>0?.143:.091
+    box(0,0,.023,w+.009,h+.008,.027,metal)
+    box(0,0,.031,w,h,.024,black)
+    for(let j=-3;j<=3;j++)box(0,j*h*.127,.049,w-.011,.006,.01,0x818b93)
    })),
    shadow:model(()=>{for(let z of [-1,0,1])plane(0,.022,z*(bus?3.88:1.291),bus?4.477:2.988,bus?8.602:3.988,WHITE,g.glow)})
   }
@@ -1297,10 +1303,7 @@ export function drawSGVehicle(c,first=false){
   base(v.cab)
   draw(v.wheel,...offset(c,...m.column),h,(bus?-.745:-.245)+(c.pitch||0),steer*(bus?9.88:7.1))
   if(bus)drawBusDoors(c,v,door,true,draw)
-  for(let i=0;i<2;i++){
-   const [x,y,z]=m.column,pressed=i?c.throttle??(Math.abs(c.v)>.2&&!c.brake?.18:0):c.brake?1:0
-   draw(v.pedals[i],...offset(c,x+(i?.109:-.049),y-.458,z-.152-pressed*.029),h,.334+pressed*.241+(c.pitch||0))
-  }
+  drawPedals(c,v.pedals,m.column,offset,draw)
   return
  }
  if(bus){
@@ -1313,6 +1316,9 @@ export function drawSGVehicle(c,first=false){
  base(v.body)
  if(c.brake)base(v.brake)
  if(v.indicators&&c.flash&&c.blink)base(v.indicators[c.blink<0?0:1])
- for(let i=0;i<2;i++)for(let j=0;j<m.axles.length;j++)
-  draw((j===1&&v.driveRims||v.rims)[i],...offset(c,sides[i]*m.track,m.radius,m.axles[j]),h+(j?0:steer),(c.pitch||0)-(c.travel||0)/m.radius)
+ const wheelbase=(m.axles[1]+m.axles.at(-1))*.5-m.axles[0]
+ for(let i=0;i<2;i++)for(let j=0;j<m.axles.length;j++){
+  const x=sides[i]*m.track,turn=j?0:wheelAngle(steer,wheelbase,x)
+  draw((j===1&&v.driveRims||v.rims)[i],...offset(c,x,m.radius,m.axles[j]),h+turn,wheelRoll(c,x,m.radius,!j))
+ }
 }

@@ -624,6 +624,6 @@ export function trafficAt(c,time,night=false,obstacles=[],cars=stepTraffic(c,tim
   // testing handles occlusion, including a car alongside a double decker.
   if(p.id%12===0){
    drawSGVehicle({...p,spec:'taxi',travel:p.d,hired:!!(p.id%3),night})
-  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch)
+  }else drawLocal(p.id,p.x,p.elev,p.z,p.h,p.d,d,p.brake,night,p.pitch,p)
  }
 }

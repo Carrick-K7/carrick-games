@@ -176,7 +176,7 @@ export function drawServices(p,fleet){
 export function streetTraffic(p,b,t,now){
  const preview=p.spec==='bus'&&b?busPreview(p,b):null
  const coaches=serviceFleet(p,t,b,now,preview)
- const cars=inHub(p)?null:stepTraffic(p,t,coaches,preview)
+ const cars=inHub(p)?null:stepTraffic(p,t,coaches,preview,now)
  const limit=preview?busApproach(p,b,[...(cars||[]),...coaches],t,preview):Infinity
  return {coaches,cars,limit}
 }

@@ -19,7 +19,7 @@ export const personalCars=[
  car('carrera','跑车','Porsche 911 Carrera','992.2 · 8 速 PDK',[4542,1852,1302,2450],1016,[1591,1567],
   [[235,40,19],[295,35,20]],[.371,1.014,.028],.502,294,4.1),
  car('jazz','日常代步','Honda Jazz Crosstar','1.5 e:HEV · 混合动力',[4095,1725,1567,2531],832,[1496,1486],
-  [jTyre,jTyre],[.374,1.252,-.064],.537,175,9.9)
+  [jTyre,jTyre],[.374,1.252,-.064],.537,175,9.6)
 ]
 const byId=new Map(personalCars.map(v=>[v.id,v]))
 export const personalCar=id=>byId.get(id)

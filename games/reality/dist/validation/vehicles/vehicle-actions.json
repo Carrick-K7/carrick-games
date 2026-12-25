@@ -1,0 +1,540 @@
+{
+ "models": [
+  {
+   "model": "e200",
+   "gas": 1303,
+   "pedal": 1555,
+   "red": 246,
+   "steering": 5966,
+   "reverse": 6036,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 3085,
+     "turn": 7706
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 3085,
+     "turn": 8457
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3076,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3076,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "carrera",
+   "gas": 1304,
+   "pedal": 1556,
+   "red": 247,
+   "steering": 5684,
+   "reverse": 5712,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 3670,
+     "turn": 8470
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 3671,
+     "turn": 9277
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 4866,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 4866,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "jazz",
+   "gas": 1301,
+   "pedal": 1598,
+   "red": 195,
+   "steering": 4342,
+   "reverse": 4366,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 3709,
+     "turn": 5834
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 3709,
+     "turn": 6803
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3691,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3691,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "taxi",
+   "gas": 1381,
+   "pedal": 1705,
+   "red": 470,
+   "steering": 8600,
+   "reverse": 9126,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 3704,
+     "turn": 5961
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 3704,
+     "turn": 6654
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3694,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3694,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "A22",
+   "gas": 837,
+   "pedal": 1043,
+   "red": 370,
+   "steering": 6658,
+   "reverse": 6601,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 6373,
+     "turn": 8787
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 6373,
+     "turn": 9382
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 6373,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 6373,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "B9TL",
+   "gas": 837,
+   "pedal": 1043,
+   "red": 244,
+   "steering": 6759,
+   "reverse": 6693,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7996
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8462
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3561,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3561,
+     "turn": 0
+    },
+    {
+     "axle": 2,
+     "side": -1,
+     "rotate": 5366,
+     "turn": 0
+    },
+    {
+     "axle": 2,
+     "side": 1,
+     "rotate": 5366,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "A95",
+   "gas": 837,
+   "pedal": 1043,
+   "red": 244,
+   "steering": 6658,
+   "reverse": 6601,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7997
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8455
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3555,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3555,
+     "turn": 0
+    },
+    {
+     "axle": 2,
+     "side": -1,
+     "rotate": 5346,
+     "turn": 0
+    },
+    {
+     "axle": 2,
+     "side": 1,
+     "rotate": 5346,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "A95-3",
+   "gas": 837,
+   "pedal": 1043,
+   "red": 254,
+   "steering": 6658,
+   "reverse": 6601,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7997
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8455
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3555,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3555,
+     "turn": 0
+    },
+    {
+     "axle": 2,
+     "side": -1,
+     "rotate": 5346,
+     "turn": 0
+    },
+    {
+     "axle": 2,
+     "side": 1,
+     "rotate": 5346,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "LCK6126EVG",
+   "gas": 807,
+   "pedal": 1043,
+   "red": 248,
+   "steering": 6371,
+   "reverse": 6260,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7992
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8471
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3523,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3523,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "BC12A04",
+   "gas": 814,
+   "pedal": 1043,
+   "red": 246,
+   "steering": 6391,
+   "reverse": 6317,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7995
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8463
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3523,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3523,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "K230UB",
+   "gas": 824,
+   "pedal": 1043,
+   "red": 244,
+   "steering": 6462,
+   "reverse": 6402,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7992
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8471
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3523,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3523,
+     "turn": 0
+    }
+   ]
+  },
+  {
+   "model": "Citaro",
+   "gas": 837,
+   "pedal": 1043,
+   "red": 244,
+   "steering": 6651,
+   "reverse": 6592,
+   "wheels": [
+    {
+     "axle": 0,
+     "side": -1,
+     "rotate": 5313,
+     "turn": 7987
+    },
+    {
+     "axle": 0,
+     "side": 1,
+     "rotate": 5313,
+     "turn": 8470
+    },
+    {
+     "axle": 1,
+     "side": -1,
+     "rotate": 3523,
+     "turn": 0
+    },
+    {
+     "axle": 1,
+     "side": 1,
+     "rotate": 3523,
+     "turn": 0
+    }
+   ]
+  }
+ ],
+ "locals": [
+  {
+   "id": 31,
+   "d": 22,
+   "rotate": 863,
+   "turn": 810
+  },
+  {
+   "id": 31,
+   "d": 75,
+   "rotate": 997,
+   "turn": 788
+  },
+  {
+   "id": 31,
+   "d": 133,
+   "rotate": 997,
+   "turn": 788
+  },
+  {
+   "id": 1,
+   "d": 22,
+   "rotate": 735,
+   "turn": 717
+  },
+  {
+   "id": 1,
+   "d": 75,
+   "rotate": 816,
+   "turn": 694
+  },
+  {
+   "id": 1,
+   "d": 133,
+   "rotate": 816,
+   "turn": 694
+  },
+  {
+   "id": 2,
+   "d": 22,
+   "rotate": 1502,
+   "turn": 990
+  },
+  {
+   "id": 2,
+   "d": 75,
+   "rotate": 1689,
+   "turn": 987
+  },
+  {
+   "id": 2,
+   "d": 133,
+   "rotate": 1689,
+   "turn": 987
+  },
+  {
+   "id": 3,
+   "d": 22,
+   "rotate": 727,
+   "turn": 756
+  },
+  {
+   "id": 3,
+   "d": 75,
+   "rotate": 865,
+   "turn": 763
+  },
+  {
+   "id": 3,
+   "d": 133,
+   "rotate": 865,
+   "turn": 763
+  },
+  {
+   "id": 4,
+   "d": 22,
+   "rotate": 767,
+   "turn": 792
+  },
+  {
+   "id": 4,
+   "d": 75,
+   "rotate": 1030,
+   "turn": 780
+  },
+  {
+   "id": 4,
+   "d": 133,
+   "rotate": 1030,
+   "turn": 780
+  }
+ ]
+}

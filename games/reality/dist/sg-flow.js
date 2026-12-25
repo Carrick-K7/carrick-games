@@ -1,5 +1,6 @@
 // Ambient traffic follows connected OSM ways. A path is extended at nodes,
 // never recycled at the end of a short way. Only simulated traffic queues.
+import {recordArc} from './sg-running.js'
 import {db,nearby,roadPitch,junctionKey} from './sg-net.js'
 import {nanyangFlare,atPioneerBox,pioneerBox} from './sg-ntu-turns.js'
 const {min,max,sin,cos,abs,hypot,round,atan2}=Math
@@ -340,7 +341,12 @@ export function stepTraffic(c,time,obstacles=[],preview){
    a.v=min(a.v+1.92*h,max(a.v-5*h,target))
    const step=max(0,min(a.v*h,remaining,a.total-a.d))
    if(step<.01*h)a.v=0
+   const facing=a.h
    a.d+=step;pose(a)
+   const delta=atan2(sin(a.h-facing),cos(a.h-facing))
+   recordArc(a,step,delta,2.7)
+   const turn=step>1e-4?atan2(2.7*delta,step):0
+   a.steer=(a.steer||0)+min(1,9*h)*(min(.55,max(-.55,turn))-(a.steer||0))
    while(a.legs.length>1&&a.legs[0].end<a.d-4)a.legs.shift()
   }
  }

@@ -23,6 +23,12 @@ export const fleetSpecs={
 }
 
 export const coachAxles=model=>(fleetSpecs[model]||fleetSpecs.A22).axles
+export function coachWheelbase(model){
+ if(!fleetSpecs[model])return 5.92
+ const axles=coachAxles(model)
+ // Steer about the tandem centre on tri-axle double deckers.
+ return (axles[1]+axles.at(-1))*.5-axles[0]
+}
 // Synthetic registrations differentiate game runs. They must not be
 // interpreted as the observed fleet roster or identifiers of actual trips.
 export function coachPlate(model,runKey){

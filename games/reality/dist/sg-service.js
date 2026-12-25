@@ -4,6 +4,8 @@ import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg
 import {hubZone,db,nearby,nearRoad,onTrack,point,distTo,dry,inBlock,busHeight,roadPitch,drivingDeck,lowRoof} from './sg-net.js'
 import {clamp,C,S} from './geo.js'
 import {personalCar} from './sg-cars.js'
+import {coachLaunch,coachWheelbase,recovery} from './sg-coaches.js'
+import {recordArc} from './sg-running.js'
 import {incline} from './sg-relief.js'
 import {taxiLanding} from './sg-landing.js'
 import {roadRoute} from './sg-directions.js'
@@ -147,7 +149,7 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   }
   return
  }
- if(b.paused){c.v=0;return}
+ if(b.paused){c.v=0;c.throttle=0;c.brake=true;return}
  if(b.plan)b.runTime=(b.runTime||0)+dt
  if(b.wait>0){
   if(visitor&&visitorsEnd(next,list[b.index+1])){
@@ -169,7 +171,9 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   const step=rem<.012?rem:Math.min(rem,speed*dt)
   b.at+=step;c.travel-=step;c.brake=speed+.001<Math.abs(c.v)
   const p=busPose(b,b.at),angle=Math.atan2(S(p.h-c.h),C(p.h-c.h))
-  c.steer+=clamp(Math.atan2(-angle*5.92,Math.max(step,.002))-c.steer,-1.24*dt,1.24*dt)
+  const base=coachWheelbase(c.model)
+  recordArc(c,-step,angle,base)
+  c.steer+=clamp(Math.atan2(-angle*base,Math.max(step,.002))-c.steer,-1.24*dt,1.24*dt)
   c.steer=clamp(c.steer,-.59,.59)
   c.v=-speed;c.throttle=c.brake?0:.24
   Object.assign(c,p)
@@ -195,11 +199,13 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  const step=rem<=.035?Math.max(0,rem):Math.max(0,Math.min(c.v*dt,rem))
  b.at+=step;c.travel+=step
  const p=busPose(b,b.at),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
- c.steer+=clamp(delta*5.9/Math.max(step,.2)-c.steer,-1.7*dt,1.7*dt)
+ const base=coachWheelbase(c.model)
+ recordArc(c,step,delta,base)
+ c.steer+=clamp(Math.atan2(delta*base,Math.max(step,.002))-c.steer,-1.7*dt,1.7*dt)
  c.steer=clamp(c.steer,-.6,.6)
  Object.assign(c,p)
  if(rem-step<1e-6){
-  c.v=0;b.wait=b.plan?Math.max(4.6,Math.min(54,b.plan[b.index]-b.runTime)):4.6;c.open=true;c.steer=0;c.brake=true
+  c.v=0;c.throttle=0;b.wait=b.plan?Math.max(4.6,Math.min(54,b.plan[b.index]-b.runTime)):4.6;c.open=true;c.steer=0;c.brake=true
   signal(next.name)
  }
 }
@@ -209,7 +215,7 @@ export function distanceStep(c,v,rot,dt){
 }
 export function drive(c,dt,f,steer,braking){
  const bus=c.spec==='bus',spec=personalCar(c.spec),sport=spec?.id==='carrera'
- const wheel=spec?.wheel??(bus?5.92:2.7)
+ const wheel=spec?.wheel??(bus?coachWheelbase(c.model):2.7)
  const limit=(spec?.turn??(bus?.59:.54))/(1+(c.v/(bus?10.6:sport?14.8:13.4))**2)
  c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:sport?9:6.8)))
  const rd=drivingDeck(c.x,c.z,c.elev-.073,c.h,null,c.v<0||!c.v&&f<0),on=!!rd
@@ -218,19 +224,23 @@ export function drive(c,dt,f,steer,braking){
  const g=uphill(c)
  let v=c.v
  if(brake||!f){
-  const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013:2.1
+  const drag=braking?9.3:brake?5.8:on?.39+Math.abs(v)*.013+recovery(c):2.1
   // Braking at rest holds the car. Releasing the pedal allows a moving
   // vehicle to coast downhill, without reversing when crossing zero.
   v=Math.sign(v)*Math.max(0,Math.abs(v)-(drag+Math.sign(v)*g)*dt)
  }else{
-  const acc=spec?(f<0?2.7:spec.acceleration):bus?1.63:3.41
-  const thrust=f*acc*(1-Math.pow(Math.abs(v)/(spec?.max??(bus?22.2:48)),2))
+  const acc=spec?(f<0?2.7:spec.acceleration):bus?coachLaunch[c.model]??1.63:3.41
+  // The XW50's launch and highway roll-on have different slopes.
+  // Integrating dt/dv = (1 + a*r² + b*r⁴) / (3.41 * (1 - r²)), r=v/50,
+  // fits Toyota's 0–100 and 80–120 km/h times at the same peak speed.
+  const ratio=(v/(spec?.max??(bus?22.2:50)))**2
+  const thrust=f*acc*(1-ratio)/(spec||bus?1:1+.12547*ratio+6.412*ratio*ratio)
   const launch=Math.max(0,1-Math.abs(v)/4)*Math.max(0,Math.sign(f)*g-.85)
   v+=Math.sign(f)*(Math.abs(thrust)+Math.abs(f)*launch-Math.sign(f)*g)*dt
   if(v*f<0&&c.v*f>=0)v=0
  }
  if(!on&&Math.abs(v)>6.7)v-=Math.sign(v)*Math.min(Math.abs(v)-6.7,dt*7)
- v=clamp(v,-5.2,spec?.max??(bus?16.67:49))
+ v=clamp(v,-5.2,spec?.max??(bus?16.67:50))
  const rot=Math.tan(c.steer)/wheel*v*dt
  const [dx,dz]=distanceStep(c,v,rot,dt),x=c.x+dx,z=c.z+dz
  if(Math.abs(v)>.001){
@@ -253,10 +263,11 @@ export function drive(c,dt,f,steer,braking){
   }
   const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
   const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
-  if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.brake=true;return}
+  if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.throttle=0;c.brake=true;return}
   c.elev=.073+y
   c.pitch=road?roadPitch(next.s,c.h):0
  }
+ recordArc(c,v*dt,rot,wheel)
  c.travel+=v*dt;c.v=v;c.h+=rot;c.x=x;c.z=z
 }
 
