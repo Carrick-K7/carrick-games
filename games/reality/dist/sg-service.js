@@ -1,3 +1,4 @@
+import {supportCoach} from './sg-coach-grade.js'
 import {docked} from './sg-terminals.js'
 import {cargoZone,cargoService,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {eastHall,eastU,eastV,westHall,uv,gateX,inConcourse,closeToBL} from './sg-boon.js'
@@ -75,7 +76,7 @@ export function chassisPose(trip,at){
  p.z=p.z*.61+(u.z+v.z)*.195
  return p
 }
-export function busPose(trip,at){
+export function busPose(trip,at,model){
  const t=clamp(at,0,trip.total),p=chassisPose(trip,t)
  if(p.limit)return p
  if(eastHall(p)){p.elev=.073;p.limit=12;return p}
@@ -88,6 +89,10 @@ export function busPose(trip,at){
  else{
   const a=Math.max(0,t-3),b=Math.min(trip.total,t+3)
   p.pitch=Math.atan2(busHeight(trip,b)-busHeight(trip,a),b-a)
+  if(r?.w.deck||Math.abs(p.elev-.072)>.005){
+   const q=drivingDeck(p.x,p.z,p.elev-.072,p.h)
+   if(q)supportCoach(p,p.x,p.z,p.h,q,model,true)
+  }
  }
  return p
 }
@@ -170,7 +175,7 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
   const rem=b.reverseEnd-b.at,speed=Math.min(trafficLimit,1.82,Math.sqrt(2.75*rem),Math.abs(c.v)+1.09*dt)
   const step=rem<.012?rem:Math.min(rem,speed*dt)
   b.at+=step;c.travel-=step;c.brake=speed+.001<Math.abs(c.v)
-  const p=busPose(b,b.at),angle=Math.atan2(S(p.h-c.h),C(p.h-c.h))
+  const p=busPose(b,b.at,c.model),angle=Math.atan2(S(p.h-c.h),C(p.h-c.h))
   const base=coachWheelbase(c.model)
   recordArc(c,-step,angle,base)
   c.steer+=clamp(Math.atan2(-angle*base,Math.max(step,.002))-c.steer,-1.24*dt,1.24*dt)
@@ -198,7 +203,7 @@ export function busTick(c,b,dt,signal,trafficLimit=Infinity,visitor=false){
  c.throttle=c.brake?0:target>old?clamp(.8+g*.08,.58,1):clamp(g*.38,0,.58)
  const step=rem<=.035?Math.max(0,rem):Math.max(0,Math.min(c.v*dt,rem))
  b.at+=step;c.travel+=step
- const p=busPose(b,b.at),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
+ const p=busPose(b,b.at,c.model),delta=Math.atan2(S(p.h-c.h),C(p.h-c.h))
  const base=coachWheelbase(c.model)
  recordArc(c,step,delta,base)
  c.steer+=clamp(Math.atan2(delta*base,Math.max(step,.002))-c.steer,-1.7*dt,1.7*dt)
@@ -266,6 +271,7 @@ export function drive(c,dt,f,steer,braking){
   if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.throttle=0;c.brake=true;return}
   c.elev=.073+y
   c.pitch=road?roadPitch(next.s,c.h):0
+  if(bus&&road)supportCoach(c,x,z,c.h+rot,next)
  }
  recordArc(c,v*dt,rot,wheel)
  c.travel+=v*dt;c.v=v;c.h+=rot;c.x=x;c.z=z
