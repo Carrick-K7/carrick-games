@@ -12,13 +12,14 @@ import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
 import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
-import {coachPlate,fleetSpecs as specifications} from './sg-coaches.js'
-import {doorProgress,doorLeaves} from './sg-doors.js'
+import {coachPlate,coachPlateHeight,electricCoach,recovery,fleetSpecs as specifications} from './sg-coaches.js'
+import {doorCount,doorProgress,doorLeaves} from './sg-doors.js'
 import {fitSaloon} from './sg-saloon.js'
 import {rearHinge,taxiRider} from './sg-hire.js'
 import {drawRider} from './sg-rider.js'
 import {drawWindscreen,rainSurface,windscreen} from './sg-glass.js'
 import {drawLights,lamps} from './sg-lamps.js'
+import {coachLenses} from './sg-coach-lamps.js'
 import {gearLabel} from './driver.js'
 const dark=0x161b21,coal=0x242c35,black=0x090d12,metal=0x95a2ad,chrome=0xdce5eb,
  blue=0x0872c9,navy=0x044286,green=0x9bda23,lime=0xb1e637,amber=0xffb334,
@@ -81,9 +82,23 @@ function arch(side,cz,zr,y,r){
   face(f(a,0),f(b,0),f(b,0).map((v,i)=>i?v:v-side*.20),f(a,0).map((v,i)=>i?v:v-side*.20),black)
  }
 }
-function wing(bus){
+function wing(bus,ev=false,inside=false){
  for(const s of sides){
-  if(bus){
+  if(ev){
+   if(inside){
+    // Portrait screens just inside each pillar. The two feeds are the
+    // same live rear passes as the conventional mirrors.
+    const x=s>0?1.046:-.881,z=s>0?-5.732:-5.856
+    rod([x,2.421,z],[x,2.087,z],.018,black)
+    box(x,1.979,z,.174,.434,.049,coal,true)
+    panel(x,1.982,z+.031,.15,.396,-s*.046,g.mirror[s].id)
+    lit(x+.057,1.773,z+.033,.012,.004,0,0x50fec2)
+   }else{
+    rod([s*1.199,2.792,-5.559],[s*1.364,2.813,-5.642],.043,dark)
+    box(s*1.381,2.813,-5.645,.094,.087,.136,black,true)
+    wall(s*1.384,2.811,-5.575,.046,.042,0,0x475161)
+   }
+  }else if(bus){
    const z=s>0?-5.94:-6.41
    rod([s*1.20,2.64,-5.75],[s*1.44,2.54,z],.044,dark)
    rod([s*1.44,2.54,z],[s*1.46,2.12,z],.031,dark)
@@ -144,7 +159,7 @@ function taxiFlank(s,moving=false,interior=false){
   }
   for(const z of moving?[.89]:s<0?[-.059]:[-.059,.89]){
    blob(s*.874,.769,z,.018,.019,.095,0x152c3e,8,3)
-   box(s*.889,.772,z,.021,.022,.164,chrome,true)
+   box(s*.882,.772,z,.018,.022,.164,chrome,true)
   }
  if(moving){
   box(-.812,.633,.583,.071,.532,.776,coal)
@@ -228,7 +243,8 @@ function coach(){
   }
  }
  box(0,2.937,0,2.449,.105,11.81,green,true)
- box(0,3.035,-.766,1.854,.176,5.098,0xe7e9dc,true)
+ box(0,3.035,-.766,1.854,.176,5.098,lime,true)
+ for(const s of sides)for(let i=0;i<12;i++)wall(s*.934,3.033,-3.147+.075*i,.038,.112,PI/2,0x3c5929)
  for(let i=0;i<2;i++)for(let s of sides){
   let x=.482*s,z=-1.14+i*1.295
   pole(x,3.139,z,.407,.041,coal,16,1)
@@ -267,18 +283,18 @@ function coach(){
     arch(s,a,1.279,.498,.537)
    }
   }
-  panel(1.283*s,.815,-1.36,2.08,.517,side,g.sgbus)
+  panel(1.283*s,.815,-1.586,1.717,.424,side,g.sgbus)
   panel(1.279*s,.824,5.142,1.043,.234,side,g.transit)
   for(let k=0;k<6;k++)wall(s*1.28,.523+k*.07,3.936,.835,.026,side,0x445e2a)
   if(s<0){
    panel(-1.278,2.384,-3.35,1.149,.225,side,g.line.id)
-   panel(-1.283,.692,-.448,.264,.281,side,g.wchair)
+   panel(-1.287,.692,-.448,.264,.281,side,g.wchair)
   }else{
    panel(1.277,1.976,-4.941,1.221,1.213,side,g.window)
   }
   for(const k of sides){
    const a=s*k*.7854
-   local(1.222*s,0,k*5.903,a,()=>{
+   local(1.181*s,0,k*5.903,a,()=>{
     box(0,1.994,0,.185,1.795,.094,black)
     box(0,.75,0,.186,1.04,.091,green)
     box(0,2.916,0,.185,.105,.099,green)
@@ -296,28 +312,26 @@ function coach(){
   box(0,1.99,k*5.933,2.333,1.823,.119,black)
   box(0,2.917,k*5.914,2.324,.123,.145,lime)
   for(const s of sides)lit(s*1.031,2.889,k*5.991,.085,.034,0,k>0?0xfa4234:WHITE)
-  panel(0,.46,k*6.015,.493,.104,k>0?0:PI,k>0?g.busRear:g.busFront)
+  panel(0,coachPlateHeight('A22',k<0),k*6.015,.493,.104,k>0?0:PI,k>0?g.busRear:g.busFront)
  }
- panel(0,1.739,-5.996,2.242,1.364,PI,g.window)
+ panel(0,1.739,-5.996,2.242,1.364,PI,g.cabGlass)
  panel(0,2.678,-6.006,1.92,.32,PI,g.line.id)
  wall(0,.989,-5.995,2.169,.351,PI,dark)
  panel(0,.951,-6.007,.499,.202,PI,g.man)
  for(const s of sides){
-  rod([.33*s,1.116,-6.006],[.78*s,1.353,-6.015],.018,dark)
-  rod([.78*s,1.353,-6.015],[.78*s,2.134,-6.025],.013,coal,5)
   wall(.863*s,.694,-6.004,.533,.31,0,black)
   for(let k=0;k<2;k++)lit(s*(.766+k*.181),.729,-6.013,.145,.098,0,0xeef7ff)
   lit(.85*s,.609,-6.013,.364,.029,0,WHITE)
   lit(1.069*s,.795,-6.013,.088,.059,0,amber)
-  wall(1.021*s,1.089,5.997,.199,1.412,0,dark)
-  for(let k=0;k<5;k++)lit(s*1.021,.588+k*.225,6.004,.139,.113,0,[0xc52b22,0xe13e34,0xf0dea8,amber,0xd52d28][k])
+  coachLenses('A22',6,s)
   for(let k=0;k<13;k++)wall(s*1.277,.989,k*.051+4.746,.026,.257,PI/2,0x2e4924)
  }
- panel(0,2.031,5.999,1.831,1.38,0,g.window)
- panel(0,2.553,6.008,.631,.282,0,g.number.id)
+ panel(0,2.031,5.999,1.881,.76,0,g.window)
+ panel(-.592,2.553,6.008,.531,.282,0,g.number.id)
+ panel(0,1.491,6.009,.443,.136,0,g.man)
  wall(0,1.027,6.001,1.813,.574,0,green)
- panel(0,1.039,6.009,.951,.218,0,g.sgbus)
- for(let i=0;i<4;i++)wall(0,.607+.028*i,6.003,1.801,.013,0,0x4e8018)
+ panel(0,1.142,6.009,.875,.206,0,g.sgbus)
+ wall(0,.507,6.003,1.801,.013,0,0x4e8018)
  wing(true)
 }
 function leaf(){
@@ -334,7 +348,7 @@ function leaf(){
 function lights(bus){
  if(bus){
   lit(0,2.825,6.009,.847,.028,0,0xff3426)
-  for(const s of sides)lit(1.021*s,.805,6.018,.167,.218,0,0xff2c1e)
+  for(const s of sides)coachLenses('A22',6,s,'brake')
  }else{
   lit(0,1.027,2.253,.541,.021,0,0xff2520)
   for(const s of sides)rod([s*.426,.984,2.293],[s*.707,.882,2.292],.035,0xff2424,5,LIT)
@@ -343,7 +357,23 @@ function lights(bus){
 function dial(ctx,speed,bus,c){
  rect(ctx,'#071322',0,0,512,128)
  if(bus){
-  for(let i of [0,1]){
+  if(electricCoach(c.model)){
+   const byd=c.model==='BC12A04',accent=byd?'#46d6ea':'#86da7e'
+   const regen=recovery(c)||0
+   const drive=c.brake||c.open?0:clamp(c.throttle||0,0,1)
+   if(byd){
+    // Combined traction and charge indicator, centred at zero.
+    txt(ctx,'CHG',68,36,18,'#77ffbd')
+    txt(ctx,'PWR',68,105,18,accent)
+    rect(ctx,'#263955',21,60,102,14)
+    rect(ctx,regen?'#7afdae':accent,60-37*regen,60,37*regen+61*drive,14)
+    rect(ctx,'#e5f5ff',58,55,3,24)
+   }else{
+    for(let j=0;j<11;j++)rect(ctx,j/10<=speed/100?accent:'#294354',17+j*9,82-j*4,7,14+j*4)
+    txt(ctx,regen?'RECOVER':drive?'DRIVE':'READY',63,26,16,accent)
+   }
+   panelDoors(ctx,c,380,19,accent)
+  }else for(let i of [0,1]){
    const x=78+356*i,y=69
    ctx.lineWidth=4;ctx.strokeStyle='#687991';ctx.beginPath();ctx.arc(x,y,55,0,T);ctx.stroke()
    for(let k=0;k<=30;k++){
@@ -360,7 +390,14 @@ function dial(ctx,speed,bus,c){
    for(const [x,y] of [[-17,-8],[0,-8],[0,-18],[19,0],[0,18],[0,8],[-17,8]])ctx.lineTo(x,y)
    ctx.closePath();ctx.fill();ctx.restore()
   }
-  txt(ctx,(fleetSpecs[c.model]?.make||'MAN')+'   '+(c.clock||''),256,19,21,'#ace4ed',184)
+  if(c.door>.025){
+   const n=doorCount(c),w=207/n
+   for(let i=0;i<n;i++){
+    const open=doorProgress(c,i)>.025,centre=256+(i+.5-n/2)*w
+    rect(ctx,open?'#ffb845':'#183648',centre-w*.46,3,w*.92,26)
+    txt(ctx,String(i+1),centre,16,21,open?'#20170d':'#ade2df')
+   }
+  }else txt(ctx,(fleetSpecs[c.model]?.make||'MAN')+'   '+(c.clock||''),256,19,21,'#ace4ed',184)
  }else{
   txt(ctx,'READY',55,28,21,'#6bfacb')
   txt(ctx,c.clock||'',446,28,24,'#d3f9ff')
@@ -371,7 +408,16 @@ function dial(ctx,speed,bus,c){
  txt(ctx,String(speed),bus?234:194,67,bus?61:93,'#f6f9fb',145,600)
  txt(ctx,'km/h',bus?304:291,81,bus?16:19,'#cff8ff')
  txt(ctx,gearLabel(c),bus?197:113,39,23,'#5dffaa')
- txt(ctx,c.brake?'BRAKE':bus&&c.door>.1?'DOORS OPEN':'',bus?257:282,112,16,'#ffc184',170)
+ txt(ctx,bus&&c.door>.1?'DOORS OPEN':c.brake?'BRAKE':'',bus?257:282,112,16,'#ffc184',170)
+}
+function panelDoors(ctx,c,x,y,accent){
+ const n=doorCount(c),w=105/n
+ for(let i=0;i<n;i++){
+  const centre=x+(i+.5)*w,open=doorProgress(c,i)>.025,colour=open?'#ffbc67':accent
+  rect(ctx,'#152c3b',centre-w*.46,y,w*.92,77)
+  for(const s of sides)rect(ctx,centre+(open?.263:.14)*s*w-(open?.07:.116)*w,y+9,(open?.14:.232)*w,31,colour)
+  txt(ctx,String(i+1),centre,y+58,18,colour)
+ }
 }
 function steering(bus,mark=g.man){
  const r=bus?.234:.177
@@ -388,7 +434,7 @@ function steering(bus,mark=g.man){
  blob(0,0,.018,.092,.075,.035,dark,16,6)
  panel(0,.009,.056,mark===g.merc?.048:mark===g.volvo?.098:.067,mark===g.merc?.048:.036,0,bus?mark:g.toyota)
 }
-function cab(bus,mark=g.man){
+function cab(bus,mark=g.man,type){
  const x=bus?.643:.388,z=bus?-4.717:.061
  const span=bus?1.232:.815
  const near=bus?-5.273:-.618,front=bus?-5.951:-1.113
@@ -406,11 +452,10 @@ function cab(bus,mark=g.man){
   box(s*span,bottom-.151,jamb?-.239:z,.066,.38,bus?1.6:jamb?.849:1.41,coal)
   box(s*span,bottom+.046,jamb?-.239:z,.048,.061,bus?1.68:jamb?.849:1.44,black)
   box(s*span,bottom-.125,z-.202,.079,.025,.46,metal)
-  rod([s*.21,bottom+.008,front+.061],[s*.65,bottom+.022,front+.056],.009,black)
  }
- wing(bus)
+ wing(bus,electricCoach(type),true)
  // Driver instrument binnacle, power indicator and selector.
- const dx=bus?x:.126,dz=bus?front+.31:-.886,dy=bottom+(bus?.197:.079)
+ const dx=bus?x:.126,dz=bus?front+.31:-.886,dy=bottom+(bus?.223:.079)
  box(dx,dy-.046,dz,.495,.241,.127,black,true)
  box(dx,dy+.072,dz+.037,.513,.013,.176,dark,true)
  panel(dx,dy,dz+.066,.458,.115,0,g.dial.id)
@@ -545,7 +590,8 @@ function consoleArt(ctx,c,bus){
    ctx.fillStyle=x===47?'#7affb8':'#b1ddd2'
    ctx.beginPath();ctx.arc(x,179,8,0,T);ctx.fill()
   }
-  txt(ctx,c.door>.01?'DOORS OPEN':'IN SERVICE',256,222,22,'#8ceac6')
+  const opened=specifications[c.model]?.doors.map((_,i)=>doorProgress(c,i)>.025?i+1:null).filter(Boolean)
+  txt(ctx,opened?.length?'OPEN   '+opened.join(' · '):'IN SERVICE',256,222,22,opened?.length?'#ffbc67':'#8ceac6')
  }else{
   const status=c.stage==='alighting'?'ALIGHTING':c.stage==='boarding'?'BOARDING':c.hired?'ON TRIP':'AVAILABLE'
   txt(ctx,status,256,91,28,c.hired?'#ffb96e':'#73eecc',441)
@@ -855,13 +901,26 @@ function coachSide(type,p,s,L){
   for(let i=0;i<num;i++)stripe(z,y-h*.5+(i+.5)*h/num,w,.014,0x495b4a,1.28)
  }
  if(single){
-  if(!p.electric)grille(4.958,.78,1.14,.61,11)
+  if(!p.electric)grille(4.958,.78,p.sbs?1.387:1.14,p.sbs?.811:.61,p.sbs?19:11)
+  else if(type==='LCK6126EVG'){
+   grille(5.454,.649,.469,.227,4)
+   if(s>0)grille(4.842,.671,.658,.407,8)
+   stripe(5.418,1.063,.536,.016,0x527633,1.28)
+  }else{
+   // B12 has a long black side rail under the raised front equipment.
+   stripe(-2.011,2.992,6.734,.079,0x18222b,1.281)
+   stripe(-2.081,3.024,6.571,.018,0xa5bec5,1.282)
+   if(s>0)grille(5.177,.69,.772,.313,5)
+  }
   if(p.sbs){
    const q=(z,y)=>[s*1.279,y,z]
    face(q(.96,1.224),q(2.31,1.224),q(2.29,.925),q(1.64,1.016),scarlet)
    face(q(.96,1.224),q(2.25,.925),q(2.07,.3),null,pearl)
-   panel(s*1.283,.827,-1.516,1.83,.39,a,g.legacy)
-  }else panel(s*1.281,.812,-1.546,1.686,.413,a,g.sgbus)
+   panel(s*1.283,.827,-1.788,1.387,.305,a,g.legacy)
+  }else{
+   const span=doors[1]-.979-.22-(axles[0]+.701)
+   panel(s*1.281,.812,axles[0]+.701+span/2,Math.min(span,1.721),Math.min(span*.248,.413),a,g.sgbus)
+  }
  }else{
   grille(edge-.315,2.237,.377,.943,15)
   grille(edge-.315,1.521,.371,.21,4)
@@ -871,7 +930,7 @@ function coachSide(type,p,s,L){
  if(s<0){
   const z=doors[0]+1.372
   panel(-1.283,band-.222,z,1.366,.293,a,g.line.id)
-  panel(-1.283,.705,doors[1]-.979,.265,.272,a,g.wchair)
+  panel(-1.286,.705,doors[1]-.979,.265,.272,a,g.wchair)
   for(const d of doors){
    if(single)stripe(d,2.665,1.308,.49,black,1.272)
    box(-1.212,2.431,d,.104,.14,1.31,black)
@@ -1039,8 +1098,17 @@ function coachFace(type,p,L,front){
  const wright=type==='B9TL',single=singleDeck(type),man=!wright&&!single
  const fy=wright?2.709:single?2.637:2.682
  panel(0,fy,-L-.018,1.913,.353,PI,g.line.id)
- panel(0,.381,-L-.023,.498,.115,PI,front)
+ panel(0,coachPlateHeight(type,true),-L-.023,.498,.115,PI,front)
  if(type==='Citaro')panel(0,.775,-L-.022,.206,.206,PI,g.merc)
+ if(p.electric)for(const s of sides){
+  if(type==='BC12A04'){
+   face([s*.898,.646,-L-.024],[s*1.101,.672,-L-.024],[s*1.088,.326,-L-.024],null,0x152324)
+   wall(s*.377,.795,-L-.022,.742,.023,0,chrome)
+  }else{
+   rod([0,.811,-L-.023],[s*.558,.844,-L-.023],.014,chrome)
+   rod([s*.57,.473,-L-.02],[s*1.063,.527,-L-.023],.012,chrome)
+  }
+ }
  if(man)panel(0,1.032,-L-.013,.555,.118,PI,g.compact)
  panel(-.63,man?1.086:1.346,-L-.024,.146,.152,PI,g.wchair)
  for(let s of sides){
@@ -1052,7 +1120,7 @@ function coachFace(type,p,L,front){
   for(let i=0;i<3;i++){
    const lampY=headlampY(type,p)+.021*i
    const px=s*(.788+.121*i)
-   if(wright){
+   if(wright||p.electric){
     const pt=a=>[px+.044*C(a),lampY+.043*S(a),z]
     for(let j=0;j<10;j++)face(pt(T*j/10),pt(T*(j+1)/10),[px,lampY,z],null,i===2?0x935420:0xfff4db,LIT)
    }else lit(px,lampY,z,.098,.072,0,i===2?0x935420:0xf0f8ff)
@@ -1062,11 +1130,10 @@ function coachFace(type,p,L,front){
  }
 }
 function indicatorLamps(type,p,L,s){
- const y=headlampY(type,p)+.042
+ const y=type==='A22'?.795:headlampY(type,p)+.042
  lit(s*1.03,y,-L-.036,.15,.103,PI,0xff9700)
  lit(s*1.03,y,-L-.04,.108,.051,PI,0xffed84)
- lit(s*1.019,.989,L+.053,.174,.158,0,0xff9700)
- lit(s*1.019,.989,L+.056,.143,.075,0,0xffe468)
+ coachLenses(type,L,s,'turn')
  // Repeaters ahead of the front axle and near the rear corner.
  for(const z of [p.axles[0]-.83,L-.47]){
   lit(s*1.292,1.143,z,.228,.092,-s*PI/2,0xff9900)
@@ -1077,49 +1144,73 @@ function headlampY(type,p){
  return type==='B9TL'?.653:p.sbs?.49:p.electric?(type==='BC12A04'?.706:.568):singleDeck(type)?.706:.664
 }
 function coachTail(type,p,L,plate){
- const volvo=type==='B9TL',single=singleDeck(type),man=!volvo&&!single
+ const volvo=type==='B9TL',single=singleDeck(type)
  const H=p.height,z=L+.012
  wall(0,(H+.23)/2,L,2.242,H-.23,0,p.sbs?plum:green)
  wall(0,.411,z,2.24,.016,0,0x698b25)
- panel(0,.351,z+.012,.49,.106,0,plate)
+ panel(0,coachPlateHeight(type,false),z+.012,.49,.106,0,plate)
  panel(-.842,single?.949:1.084,z+.017,.136,.14,0,g.speed60)
  if(volvo){
   wall(0,3.696,z,2.032,1.073,0,black)
   panel(0,3.69,z+.005,1.918,.91,0,g.glassSeat[0])
   panel(-.58,3.759,z+.015,.584,.254,0,g.number.id)
-  wall(0,1.564,z,2.22,.059,0,0x16222b)
+  wall(0,1.564,z,1.953,.059,0,0x16222b)
+  wall(0,1.672,z,1.952,.044,0,0x16222b)
+  wall(0,3.015,z,1.871,.015,0,0x588228)
+  box(0,3.088,z+.012,.079,.096,.034,black)
   panel(0,1.037,z+.013,.992,.235,0,g.sgbus)
   for(let s of [-1,0,1]){
    wall(s*.652,2.04,z,.628,.549,0,0x243325)
    for(let i=0;i<14;i++)wall(s*.652,1.799+i*.037,z+.004,.628,.016,0,0x5d7846)
   }
+ }else if(p.electric){
+  const byd=type==='BC12A04'
+  const bottom=byd?1.62:1.747
+  wall(0,2.398,z,2.174,1.025,0,black)
+  face([-1.087,1.891,z],[1.087,1.891,z],[byd?.782:1.087,bottom,z],[byd?-.782:-1.087,bottom,z],black)
+  panel(0,byd?2.24:2.163,z+.006,1.842,byd?.913:.587,0,g.glassSeat[byd?1:2])
+  panel(-.578,2.651,z+.018,.578,.257,0,g.number.id)
+  panel(0,byd?.813:.567,z+.017,.391,.117,0,p.mark)
+  if(byd){
+   panel(0,1.32,z+.017,.959,.218,0,g.sgbus)
+   wall(0,.386,z+.007,1.472,.231,0,black)
+   wall(0,.576,z+.007,1.728,.018,0,0x486b3d)
+  }else{
+   wall(0,1.521,z+.011,.401,.062,0,0xad2818)
+   wall(0,.964,z+.007,.014,1.263,0,0x587a26)
+   for(const s of sides)for(let j=0;j<7;j++){
+    wall(s*.483,.742+j*.059,z+.009,.448-j*.008,.028,0,0x30472a)
+    wall(s*.483,.759+j*.059,z+.009,.448-j*.008,.008,0,0xc6ef74)
+   }
+  }
  }else if(single){
   wall(0,2.138,z,2.051,1.438,0,black)
   panel(0,2.095,z+.006,1.902,1.101,0,g.glassSeat[2])
   panel(-.569,2.621,z+.018,.571,.247,0,g.number.id)
-  panel(0,1.041,z+.018,1.107,.266,0,p.sbs?g.legacyBack:g.sgbus)
+  panel(0,p.sbs?.819:1.154,z+.018,p.sbs?.892:1.071,.21,0,p.sbs?g.legacyBack:g.sgbus)
   if(p.sbs){
-   wall(0,2.978,z+.009,2.239,.113,0,scarlet)
-   for(let j=0;j<9;j++)wall(0,1.422+j*.032,z+.022,1.68,.023,0,0x323432)
+   wall(0,2.951,z+.009,2.239,.177,0,scarlet)
+   wall(0,1.623,z+.013,2.23,.724,0,scarlet)
+   wall(0,1.631,z+.016,1.736,.317,0,black)
+   for(let j=0;j<7;j++)wall(0,1.516+j*.039,z+.022,1.632,.023,0,0xb8b7bc)
+   for(const s of sides)for(let i=0;i<12;i++)wall(s*(.413+i*.045),1.018,z+.016,.022,.28,0,0x552244)
   }
   if(type==='Citaro')panel(0,1.496,z+.016,.153,.152,0,g.merc)
-  else panel(0,1.783,z+.018,.425,.143,0,p.mark)
  }else{
   face([-1.025,H-.088,z],[1.025,H-.088,z],[.853,1.139,z],[-.853,1.139,z],black)
   panel(0,3.896,z+.01,1.884,.676,0,g.glassSeat[1])
   panel(-.593,3.286,z+.016,.528,.278,0,g.number.id)
   panel(0,3.256,z+.014,.424,.144,0,g.man)
   panel(0,2.565,z+.014,.741,.153,0,g.compact)
-  for(let j=0;j<6;j++)wall(0,1.257+j*.153,z+.006,1.602,.039,0,0x30373e)
+  for(let j=0;j<6;j++)wall(0,1.257+j*.153,z+.006,1.602+j*.025,.039,0,0x30373e)
+  if(type==='A95-3'){
+   wall(.624,3.103,z+.018,.333,.207,0,0x902914)
+   for(let j=0;j<3;j++)wall(.625,3.047+j*.051,z+.02,.243,.016,0,0xdcbcab)
+  }
  }
  for(const s of sides){
   lit(s*1.035,H-.126,z+.006,.113,.039,0,0xed392e)
-  wall(s*1.019,.907,z+.005,.177,volvo?1.005:.781,0,dark)
-  for(let k=0;k<4;k++){
-   const y=.619+k*.185
-   lit(1.019*s,y,z+.016,.149,.132,0,[0xe02f2a,0xf2e8c9,0x95521b,0xd13431][k])
-   lit(1.019*s,y+.035,z+.018,.142,.019,0,0xf5d1bc)
-  }
+  coachLenses(type,L,s)
  }
 }
 function drawBusDoors(c,v,first,draw){
@@ -1143,10 +1234,12 @@ function coachModel(type,p,L,front,rear){
   for(const k of sides){
    const point=(i,y)=>[s*(1.112+.162*S(i*PI/12)),y,k*(L-.2+.2*C(i*PI/12))]
    for(let i=0;i<6;i++){
-    const split=man&&k<0?[.23,1.1,H-.14,H]:k>0?[.23,H]:[.23,1.223,single?2.886:2.414,H]
+    const split=p.sbs?(k<0?[.23,.526,1.166,2.776,H]:[.23,1.201,H]):
+     man&&k<0?[.23,1.1,H-.14,H]:k>0?[.23,H]:[.23,1.223,single?2.886:2.414,H]
     for(let j=1;j<split.length;j++){
      const y=split[j-1],t=split[j]
-     face(point(i,t),point(i+1,t),point(i+1,y),point(i,y),j===2?dark:green,0,.794+.041*i)
+     const colour=p.sbs?(k<0?[plum,pearl,dark,scarlet][j-1]:j===1?plum:scarlet):j===2?dark:green
+     face(point(i,t),point(i+1,t),point(i+1,y),point(i,y),colour,0,.794+.041*i)
     }
    }
   }
@@ -1155,29 +1248,39 @@ function coachModel(type,p,L,front,rear){
  }
  if(single){
   if(p.electric){
-   for(const d of [-3.72,-1.41,1.21,3.77]){
-    box(0,H+.017,d,2.018,.051,2.065,0x859687)
-    for(const side of sides)box(side*.952,H+.048,d,.1,.027,2.095,lime)
+   const byd=type==='BC12A04'
+   const equipment=byd?[[-2.594,4.012,.21],[1.188,3.182,.109],[3.849,1.938,.084]]:
+    [[-2.537,3.412,.14],[1.429,3.149,.14]]
+   for(const [d,length,rise] of equipment){
+    const w=byd?2.117:1.947
+    box(0,H+.043,d,w,.086,length,green)
+    box(0,H+rise*.5,d,w-.199,rise,length-.153,byd&&d>0?0xe5eadd:lime)
+    for(const s of sides){
+     box(s*(w*.5-.038),H+.049,d,.082,.084,length-.129,byd?0xacdb45:green)
+     if(byd&&d<0)for(let i=0;i<11;i++)wall(s*(w*.5+.003),H+.054,d-1.45+.11*i,.067,.045,PI/2,0x507832)
+    }
+    for(let i=0;i<4;i++)plane(0,H+rise+.001,d+(i-1.5)*length*.217,w-.292,.023,0x708658)
    }
-  }else box(0,H+.086,-1.701,1.918,.187,4.021,p.sbs?scarlet:0xe9eee7,true)
+  }else box(0,H+.062,-1.701,1.918,type==='Citaro'?.136:.187,4.021,p.sbs?scarlet:0xe9eee7,true)
   for(let s of sides)for(let k=0;k<2;k++){
    if(p.electric)continue
    const z=-2.544+1.282*k
-   pole(s*.476,H+.203,z,.407,.044,coal,16,1)
-   plane(s*.476,H+.223,z,.717,.705,dark)
-   for(let i=0;i<11;i++)plane(s*.476,H+.23,z+(i-5)*.06,.717,.013,metal)
+   const y=H+(type==='Citaro'?.141:.203)
+   pole(s*.476,y,z,.407,.044,coal,16,1)
+   plane(s*.476,y+.02,z,.717,.705,dark)
+   for(let i=0;i<11;i++)plane(s*.476,y+.027,z+(i-5)*.06,.717,.013,metal)
   }
  }
  coachFace(type,p,L,front)
  coachTail(type,p,L,rear)
- local(0,0,6-L,0,()=>wing(true))
+ local(0,0,6-L,0,()=>wing(true,p.electric))
 }
 function prepareCoaches(){
  g.models={}
  g.bus.op={}
  for(const [id,key] of Object.entries(g.ops))g.bus.op[id]=model(()=>{
   for(const s of sides)panel(1.285*s,.824,5.142,1.056,.244,-s*PI/2,key)
-  panel(0,.832,6.014,.691,.142,0,key)
+  panel(0,.934,6.014,.561,.125,0,key)
  })
  const fronts=sides.map(s=>model(()=>coachWheel(s,false)))
  const axles=sides.map(s=>model(()=>coachWheel(s,true)))
@@ -1197,27 +1300,27 @@ function prepareCoaches(){
   const op={}
   for(const [id,key] of Object.entries(g.ops))op[id]=model(()=>{
    if(!p.sbs)for(const s of sides)panel(s*1.286,single?.829:.894,p.electric?1.4:single?4.021:-2.03,single?.688:.841,.189,-s*PI/2,key)
-   if(!p.sbs)panel(0,volvo?.693:single?.687:.839,L+.047,.798,.175,0,key)
+   if(!p.sbs)panel(0,volvo?.693:type==='BC12A04'?1.084:type==='LCK6126EVG'?1.305:single?.688:.902,L+.047,.731,.155,0,key)
   })
   const m={...mounts.bus,axles:p.axles,eye:[.644,1.731,p.doors[0]+.233],column:[.644,1.221,p.doors[0]-.318]}
   const paint=type==='A95-3'?'A95':type
   const mask=masks[paint]??=coachMask(type,p.height)
   g.models[type]={...g.bus,m,op,doors:p.doors,rims:fronts,driveRims:axles,
-   lights:lamps(L,[.788,headlampY(type,p),-L-.031],[1.019,.619,L+.038]),
+   lights:lamps(L,[.788,headlampY(type,p),-L-.031],(s,flare)=>coachLenses(type,L,s,'tail',flare)),
    screen:windscreen(1.232,1.185,-L+.049,2.459,-L+.077,.91,true,g.rain),
    outside:windscreen(1.12,1.158,-L-.022,2.398,-L+.017,.91,true,g.rain),
    indicators:sides.map(s=>model(()=>indicatorLamps(type,p,L,s))),
    body:model(()=>coachModel(type,p,L,front,rear),batch=>rakeFront(batch,mask,L,p.height,type)),
-   cab:model(()=>local(0,0,6-L,0,()=>cab(true,mark))),
+   cab:model(()=>local(0,0,6-L,0,()=>cab(true,mark,type))),
    wheel:mark===g.man?g.bus.wheel:model(()=>steering(true,mark)),
    brake:model(()=>{
-    for(const s of sides)lit(s*1.019,1.174,L+.049,.161,.157,0,0xff2825)
-    lit(0,single?2.961:4.354,L+.049,.813,.041,0,0xff2a1f)
+    for(const s of sides)coachLenses(type,L,s,'brake')
+    lit(0,type==='LCK6126EVG'?1.521:single?2.961:4.354,L+.049,.61,.041,0,0xff2a1f)
    })
   }
  }
 }
-export function prepareSGFleet(){
+export function prepareSGFleet(onBody){
  if(g.taxi)return
  prepareArt()
  coachArt()
@@ -1232,7 +1335,8 @@ export function prepareSGFleet(){
  for(const bus of [false,true]){
   const m=mounts[bus?'bus':'taxi']
   g[bus?'bus':'taxi']={
-   lights:bus?lamps(6,[.766,.729,-6.025],[1.021,.81,6.025]):
+   indicators:bus?sides.map(s=>model(()=>indicatorLamps('A22',specifications.A22,6,s))):null,
+   lights:bus?lamps(6,[.766,.729,-6.025],(s,flare)=>coachLenses('A22',6,s,'tail',flare)):
     lamps(2.27,[.566,.612,-2.304],[.704,.879,2.312],true),
    screen:bus?windscreen(1.232,1.185,-5.951,2.459,-5.923,.91,true,g.rain):
     windscreen(.815,.829,-1.113,1.381,-.388,.91,false,g.rain),
@@ -1253,7 +1357,12 @@ export function prepareSGFleet(){
   }
  }
  prepareCoaches()
- prepareCars(g,rod)
+ if(onBody){
+  onBody('taxi',g.taxi.body)
+  onBody('A22',g.bus.body)
+  for(const [id,v] of Object.entries(g.models))onBody(id,v.body)
+ }
+ prepareCars(g,rod,onBody)
 }
 function offset(c,x,y,z){
  const h=c.h||0
@@ -1280,10 +1389,10 @@ export function updateSGMirrors(c,mode,time,show,pan=0){
  const bus=c.spec==='bus',s=bus?sides[frame++%2]:[1,0,-1,0][frame++%4]
  if(Math.abs(pan-s*.85)>1.65)return
  const spec=personalCar(c.spec)
- const screen=g.mirror[s],pos=bus?[s*1.53,2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:
+ const screen=g.mirror[s],pos=bus?electricCoach(c.model)?[s*1.381,2.81,-5.625]:[s*1.53,2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:
   spec?s?[s*(spec.W+.133),spec.eye[1]-.16,spec.eye[2]-.55]:[0,spec.eye[1],spec.L+.01]:
   s?[s*1.09,.982,-.59]:[0,1.12,2.28]
- const cam=groundCamera(c,[...offset(c,...pos),c.h+PI-.081*s,.13+(c.pitch||0),mode,bus?.788:s?.485:.276])
+ const cam=groundCamera(c,[...offset(c,...pos),c.h+PI-.081*s,(electricCoach(c.model)?.221:.13)+(c.pitch||0),mode,bus?.788:s?.485:.276])
  rearPass(cam,screen.canvas,()=>show(cam,screen.canvas.width/screen.canvas.height))
  refreshTexture(screen.id,screen.canvas)
 }
@@ -1301,8 +1410,10 @@ export function drawSGVehicle(c,first=false){
  }
  if(first){
   const speed=Math.round(Math.abs(c.v||0)*3.6)
-  g.dial.update([bus,c.model,speed,gearLabel(c),c.clock,!!c.brake,door>.1,c.flash&&c.blink].join('/'),ctx=>dial(ctx,speed,bus,c))
-  g.console.update([bus,c.hired,c.meter,c.stage,name,no,c.clock,door>.01].join('/'),ctx=>consoleArt(ctx,c,bus))
+  const open=bus?specifications[c.model]?.doors.reduce((mask,_,i)=>doorProgress(c,i)>.025?mask|1<<i:mask,0):door>.01
+  const power=electricCoach(c.model)?Math.round(32*(c.throttle||0))+'/'+Math.round(32*recovery(c)):''
+  g.dial.update([bus,c.model,speed,gearLabel(c),c.clock,!!c.brake,open,door>.1,power,c.flash&&c.blink].join('/'),ctx=>dial(ctx,speed,bus,c))
+  g.console.update([bus,c.model,c.hired,c.meter,c.stage,name,no,c.clock,open].join('/'),ctx=>consoleArt(ctx,c,bus))
   if(!bus)g.flag.update(!!c.hired,ctx=>paintSign(ctx,c.hired?'HIRED':'TAXI',c.hired?'#ff7552':'#60ec83'))
   base(v.cab)
   draw(v.wheel,...offset(c,...m.column),h,(bus?-.745:-.245)+(c.pitch||0),steer*(bus?9.88:7.1))

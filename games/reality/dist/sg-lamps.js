@@ -43,10 +43,15 @@ export function lamps(L,front,tail,taxi=false){
  pools??=[lowBeam(false),lowBeam(true)]
  const mesh=model(()=>{
   for(const s of [-1,1]){
-   const [x,y,z]=front,[X,Y,Z]=tail
+   const [x,y,z]=front
    const lens=t=>[s*x+.045*C(t),y+.024*S(t),z]
    for(let i=0;i<12;i++)face(lens(i*T/12),lens((i+1)*T/12),[s*x,y,z],null,WHITE,LIT)
    wall(s*x,y,z-.006,.646,.423,0,0xfff6da,flare)
+   if(typeof tail==='function'){
+    tail(s,flare)
+    continue
+   }
+   const [X,Y,Z]=tail
    if(taxi){
     const a=[s*.426,.983,2.31],b=[s*.709,.876,2.312],d=[s*.805,.417,2.186]
     const rail=(p,q)=>face(p,q,[q[0]-s*.021,q[1]-.025,q[2]],[p[0]-s*.021,p[1]-.025,p[2]],0xff352d,LIT)

@@ -10,19 +10,27 @@ export function recovery(c){
 }
 
 // Longitudinal positions are signed local Z in metres, front negative.
-// Wheel centres and door positions are photographic estimates.
+// Wheel centres and door positions are photographic estimates. Height is
+// the roof edge, with the separate equipment housing above it.
 export const fleetSpecs={
  A22:{make:'MAN',height:3.04,axles:[-3.32,2.58],doors:[-4.94,.529],registration:'SG 1882 R'},
  B9TL:{make:'VOLVO',height:4.42,axles:[-3.31,2.00,3.42],doors:[-4.95,.06],registration:'SBS 3614 K'},
  A95:{make:'MAN',height:4.42,axles:[-3.46,1.94,3.41],doors:[-4.95,.11],registration:'SG 5929 B'},
  'A95-3':{make:'MAN',height:4.42,axles:[-3.71,1.69,3.16],doors:[-5.20,-.14,4.47],registration:'SG 6289 X'},
- LCK6126EVG:{make:'ZHONGTONG',height:3.18,axles:[-3.29,2.61],doors:[-4.97,-.22,4.31],registration:'SG 3456 L',electric:true},
- BC12A04:{make:'BYD',height:3.23,axles:[-3.31,2.69],doors:[-4.96,.18,4.42],registration:'SG 3106 X',electric:true},
+ LCK6126EVG:{make:'ZHONGTONG',height:3.06,axles:[-3.29,2.61],doors:[-4.97,-.22,4.31],registration:'SG 3456 L',electric:true},
+ BC12A04:{make:'BYD',height:3.04,axles:[-3.31,2.69],doors:[-4.96,.18,4.42],registration:'SG 3106 X',electric:true},
  K230UB:{make:'SCANIA',height:3.04,axles:[-3.18,2.72],doors:[-4.96,.185],registration:'SBS 8196 G',sbs:true},
- Citaro:{make:'CITARO',height:3.06,axles:[-3.24,2.60],doors:[-4.95,.49],registration:'SG 1000 G'}
+ Citaro:{make:'CITARO',height:2.95,axles:[-3.24,2.60],doors:[-4.95,.49],registration:'SG 1000 G'}
 }
 
 export const coachAxles=model=>(fleetSpecs[model]||fleetSpecs.A22).axles
+// Height of the centre of the registration plate above the road. MAN
+// mounts its rear panel in the hatch, above the bumper.
+export function coachPlateHeight(model,front){
+ if(model==='A22'||!fleetSpecs[model])return front?.431:.708
+ if(front)return .381
+ return model.startsWith('A95')?.672:model==='K230UB'?.395:.351
+}
 export function coachWheelbase(model){
  if(!fleetSpecs[model])return 5.92
  const axles=coachAxles(model)

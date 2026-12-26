@@ -1,0 +1,1170 @@
+{
+ "report": [
+  {
+   "model": "taxi",
+   "reference": [
+    4540,
+    1760,
+    1470
+   ],
+   "actual": [
+    4622,
+    1782,
+    1470
+   ],
+   "error": [
+    1.806,
+    1.25,
+    0
+   ],
+   "axles": [
+    -1375,
+    1325
+   ],
+   "spacing": [
+    2700
+   ],
+   "eye": [
+    387,
+    1191,
+    68
+   ]
+  },
+  {
+   "model": "A22",
+   "reference": [
+    12000,
+    null,
+    null
+   ],
+   "actual": [
+    12049,
+    2587,
+    3170
+   ],
+   "error": [
+    0.408,
+    null,
+    null
+   ],
+   "axles": [
+    -3320,
+    2580
+   ],
+   "spacing": [
+    5900
+   ],
+   "eye": [
+    644,
+    1731,
+    -4717
+   ]
+  },
+  {
+   "model": "B9TL",
+   "reference": [
+    12000,
+    null,
+    null
+   ],
+   "actual": [
+    12063,
+    2572,
+    4460
+   ],
+   "error": [
+    0.525,
+    null,
+    null
+   ],
+   "axles": [
+    -3310,
+    2000,
+    3420
+   ],
+   "spacing": [
+    5310,
+    1420
+   ],
+   "eye": [
+    644,
+    1731,
+    -4717
+   ]
+  },
+  {
+   "model": "A95",
+   "reference": [
+    12000,
+    null,
+    null
+   ],
+   "actual": [
+    12056,
+    2572,
+    4460
+   ],
+   "error": [
+    0.467,
+    null,
+    null
+   ],
+   "axles": [
+    -3460,
+    1940,
+    3410
+   ],
+   "spacing": [
+    5400,
+    1470
+   ],
+   "eye": [
+    644,
+    1731,
+    -4717
+   ]
+  },
+  {
+   "model": "A95-3",
+   "reference": [
+    12500,
+    null,
+    null
+   ],
+   "actual": [
+    12556,
+    2572,
+    4460
+   ],
+   "error": [
+    0.448,
+    null,
+    null
+   ],
+   "axles": [
+    -3710,
+    1690,
+    3160
+   ],
+   "spacing": [
+    5400,
+    1470
+   ],
+   "eye": [
+    644,
+    1731,
+    -4967
+   ]
+  },
+  {
+   "model": "LCK6126EVG",
+   "reference": [
+    11990,
+    2550,
+    3200
+   ],
+   "actual": [
+    12059,
+    2572,
+    3201
+   ],
+   "error": [
+    0.575,
+    0.863,
+    0.031
+   ],
+   "axles": [
+    -3290,
+    2610
+   ],
+   "spacing": [
+    5900
+   ],
+   "eye": [
+    644,
+    1731,
+    -4737
+   ]
+  },
+  {
+   "model": "BC12A04",
+   "reference": [
+    11995,
+    2550,
+    3250
+   ],
+   "actual": [
+    12051,
+    2572,
+    3251
+   ],
+   "error": [
+    0.467,
+    0.863,
+    0.031
+   ],
+   "axles": [
+    -3310,
+    2690
+   ],
+   "spacing": [
+    6000
+   ],
+   "eye": [
+    644,
+    1731,
+    -4727
+   ]
+  },
+  {
+   "model": "K230UB",
+   "reference": [
+    12000,
+    null,
+    null
+   ],
+   "actual": [
+    12056,
+    2572,
+    3270
+   ],
+   "error": [
+    0.467,
+    null,
+    null
+   ],
+   "axles": [
+    -3180,
+    2720
+   ],
+   "spacing": [
+    5900
+   ],
+   "eye": [
+    644,
+    1731,
+    -4727
+   ]
+  },
+  {
+   "model": "Citaro",
+   "reference": [
+    11950,
+    2550,
+    3076
+   ],
+   "actual": [
+    12056,
+    2572,
+    3118
+   ],
+   "error": [
+    0.887,
+    0.863,
+    1.365
+   ],
+   "axles": [
+    -3240,
+    2600
+   ],
+   "spacing": [
+    5840
+   ],
+   "eye": [
+    644,
+    1731,
+    -4717
+   ]
+  },
+  {
+   "model": "e200",
+   "reference": [
+    4949,
+    1880,
+    1468
+   ],
+   "actual": [
+    4949,
+    1898,
+    1468
+   ],
+   "error": [
+    0,
+    0.957,
+    0
+   ],
+   "axles": [
+    -1626,
+    1334
+   ],
+   "spacing": [
+    2961
+   ],
+   "eye": [
+    408,
+    1155,
+    15
+   ]
+  },
+  {
+   "model": "carrera",
+   "reference": [
+    4542,
+    1852,
+    1302
+   ],
+   "actual": [
+    4542,
+    1865,
+    1302
+   ],
+   "error": [
+    0,
+    0.702,
+    0
+   ],
+   "axles": [
+    -1255,
+    1195
+   ],
+   "spacing": [
+    2450
+   ],
+   "eye": [
+    371,
+    1014,
+    28
+   ]
+  },
+  {
+   "model": "jazz",
+   "reference": [
+    4095,
+    1725,
+    1567
+   ],
+   "actual": [
+    4095,
+    1743,
+    1567
+   ],
+   "error": [
+    0,
+    1.043,
+    0
+   ],
+   "axles": [
+    -1215,
+    1316
+   ],
+   "spacing": [
+    2531
+   ],
+   "eye": [
+    374,
+    1252,
+    -64
+   ]
+  }
+ ],
+ "doors": [
+  {
+   "id": "22501",
+   "model": "A22",
+   "door": 1,
+   "along": 4921,
+   "endMargin": 879
+  },
+  {
+   "id": "22501",
+   "model": "A22",
+   "door": 2,
+   "along": -548,
+   "endMargin": 5252
+  },
+  {
+   "id": "22501",
+   "model": "B9TL",
+   "door": 1,
+   "along": 4931,
+   "endMargin": 869
+  },
+  {
+   "id": "22501",
+   "model": "B9TL",
+   "door": 2,
+   "along": -79,
+   "endMargin": 5721
+  },
+  {
+   "id": "22501",
+   "model": "A95",
+   "door": 1,
+   "along": 4931,
+   "endMargin": 869
+  },
+  {
+   "id": "22501",
+   "model": "A95",
+   "door": 2,
+   "along": -129,
+   "endMargin": 5671
+  },
+  {
+   "id": "22501",
+   "model": "A95-3",
+   "door": 1,
+   "along": 5181,
+   "endMargin": 619
+  },
+  {
+   "id": "22501",
+   "model": "A95-3",
+   "door": 2,
+   "along": 121,
+   "endMargin": 5679
+  },
+  {
+   "id": "22501",
+   "model": "A95-3",
+   "door": 3,
+   "along": -4489,
+   "endMargin": 1311
+  },
+  {
+   "id": "22501",
+   "model": "LCK6126EVG",
+   "door": 1,
+   "along": 4951,
+   "endMargin": 849
+  },
+  {
+   "id": "22501",
+   "model": "LCK6126EVG",
+   "door": 2,
+   "along": 201,
+   "endMargin": 5599
+  },
+  {
+   "id": "22501",
+   "model": "LCK6126EVG",
+   "door": 3,
+   "along": -4329,
+   "endMargin": 1471
+  },
+  {
+   "id": "22501",
+   "model": "BC12A04",
+   "door": 1,
+   "along": 4941,
+   "endMargin": 859
+  },
+  {
+   "id": "22501",
+   "model": "BC12A04",
+   "door": 2,
+   "along": -199,
+   "endMargin": 5601
+  },
+  {
+   "id": "22501",
+   "model": "BC12A04",
+   "door": 3,
+   "along": -4439,
+   "endMargin": 1361
+  },
+  {
+   "id": "22501",
+   "model": "K230UB",
+   "door": 1,
+   "along": 4941,
+   "endMargin": 859
+  },
+  {
+   "id": "22501",
+   "model": "K230UB",
+   "door": 2,
+   "along": -204,
+   "endMargin": 5596
+  },
+  {
+   "id": "22501",
+   "model": "Citaro",
+   "door": 1,
+   "along": 4931,
+   "endMargin": 869
+  },
+  {
+   "id": "22501",
+   "model": "Citaro",
+   "door": 2,
+   "along": -509,
+   "endMargin": 5291
+  },
+  {
+   "id": "22511",
+   "model": "A22",
+   "door": 1,
+   "along": 4940,
+   "endMargin": 860
+  },
+  {
+   "id": "22511",
+   "model": "A22",
+   "door": 2,
+   "along": -529,
+   "endMargin": 5271
+  },
+  {
+   "id": "22511",
+   "model": "B9TL",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22511",
+   "model": "B9TL",
+   "door": 2,
+   "along": -60,
+   "endMargin": 5740
+  },
+  {
+   "id": "22511",
+   "model": "A95",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22511",
+   "model": "A95",
+   "door": 2,
+   "along": -110,
+   "endMargin": 5690
+  },
+  {
+   "id": "22511",
+   "model": "A95-3",
+   "door": 1,
+   "along": 5200,
+   "endMargin": 600
+  },
+  {
+   "id": "22511",
+   "model": "A95-3",
+   "door": 2,
+   "along": 140,
+   "endMargin": 5660
+  },
+  {
+   "id": "22511",
+   "model": "A95-3",
+   "door": 3,
+   "along": -4470,
+   "endMargin": 1330
+  },
+  {
+   "id": "22511",
+   "model": "LCK6126EVG",
+   "door": 1,
+   "along": 4970,
+   "endMargin": 830
+  },
+  {
+   "id": "22511",
+   "model": "LCK6126EVG",
+   "door": 2,
+   "along": 220,
+   "endMargin": 5580
+  },
+  {
+   "id": "22511",
+   "model": "LCK6126EVG",
+   "door": 3,
+   "along": -4310,
+   "endMargin": 1490
+  },
+  {
+   "id": "22511",
+   "model": "BC12A04",
+   "door": 1,
+   "along": 4960,
+   "endMargin": 840
+  },
+  {
+   "id": "22511",
+   "model": "BC12A04",
+   "door": 2,
+   "along": -180,
+   "endMargin": 5620
+  },
+  {
+   "id": "22511",
+   "model": "BC12A04",
+   "door": 3,
+   "along": -4420,
+   "endMargin": 1380
+  },
+  {
+   "id": "22511",
+   "model": "K230UB",
+   "door": 1,
+   "along": 4960,
+   "endMargin": 840
+  },
+  {
+   "id": "22511",
+   "model": "K230UB",
+   "door": 2,
+   "along": -185,
+   "endMargin": 5615
+  },
+  {
+   "id": "22511",
+   "model": "Citaro",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22511",
+   "model": "Citaro",
+   "door": 2,
+   "along": -490,
+   "endMargin": 5310
+  },
+  {
+   "id": "22521",
+   "model": "A22",
+   "door": 1,
+   "along": 4940,
+   "endMargin": 860
+  },
+  {
+   "id": "22521",
+   "model": "A22",
+   "door": 2,
+   "along": -529,
+   "endMargin": 5271
+  },
+  {
+   "id": "22521",
+   "model": "B9TL",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22521",
+   "model": "B9TL",
+   "door": 2,
+   "along": -60,
+   "endMargin": 5740
+  },
+  {
+   "id": "22521",
+   "model": "A95",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22521",
+   "model": "A95",
+   "door": 2,
+   "along": -110,
+   "endMargin": 5690
+  },
+  {
+   "id": "22521",
+   "model": "A95-3",
+   "door": 1,
+   "along": 5200,
+   "endMargin": 600
+  },
+  {
+   "id": "22521",
+   "model": "A95-3",
+   "door": 2,
+   "along": 140,
+   "endMargin": 5660
+  },
+  {
+   "id": "22521",
+   "model": "A95-3",
+   "door": 3,
+   "along": -4470,
+   "endMargin": 1330
+  },
+  {
+   "id": "22521",
+   "model": "LCK6126EVG",
+   "door": 1,
+   "along": 4970,
+   "endMargin": 830
+  },
+  {
+   "id": "22521",
+   "model": "LCK6126EVG",
+   "door": 2,
+   "along": 220,
+   "endMargin": 5580
+  },
+  {
+   "id": "22521",
+   "model": "LCK6126EVG",
+   "door": 3,
+   "along": -4310,
+   "endMargin": 1490
+  },
+  {
+   "id": "22521",
+   "model": "BC12A04",
+   "door": 1,
+   "along": 4960,
+   "endMargin": 840
+  },
+  {
+   "id": "22521",
+   "model": "BC12A04",
+   "door": 2,
+   "along": -180,
+   "endMargin": 5620
+  },
+  {
+   "id": "22521",
+   "model": "BC12A04",
+   "door": 3,
+   "along": -4420,
+   "endMargin": 1380
+  },
+  {
+   "id": "22521",
+   "model": "K230UB",
+   "door": 1,
+   "along": 4960,
+   "endMargin": 840
+  },
+  {
+   "id": "22521",
+   "model": "K230UB",
+   "door": 2,
+   "along": -185,
+   "endMargin": 5615
+  },
+  {
+   "id": "22521",
+   "model": "Citaro",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22521",
+   "model": "Citaro",
+   "door": 2,
+   "along": -490,
+   "endMargin": 5310
+  },
+  {
+   "id": "22529",
+   "model": "A22",
+   "door": 1,
+   "along": 4938,
+   "endMargin": 862
+  },
+  {
+   "id": "22529",
+   "model": "A22",
+   "door": 2,
+   "along": -531,
+   "endMargin": 5269
+  },
+  {
+   "id": "22529",
+   "model": "B9TL",
+   "door": 1,
+   "along": 4948,
+   "endMargin": 852
+  },
+  {
+   "id": "22529",
+   "model": "B9TL",
+   "door": 2,
+   "along": -62,
+   "endMargin": 5738
+  },
+  {
+   "id": "22529",
+   "model": "A95",
+   "door": 1,
+   "along": 4948,
+   "endMargin": 852
+  },
+  {
+   "id": "22529",
+   "model": "A95",
+   "door": 2,
+   "along": -112,
+   "endMargin": 5688
+  },
+  {
+   "id": "22529",
+   "model": "A95-3",
+   "door": 1,
+   "along": 5198,
+   "endMargin": 602
+  },
+  {
+   "id": "22529",
+   "model": "A95-3",
+   "door": 2,
+   "along": 138,
+   "endMargin": 5662
+  },
+  {
+   "id": "22529",
+   "model": "A95-3",
+   "door": 3,
+   "along": -4472,
+   "endMargin": 1328
+  },
+  {
+   "id": "22529",
+   "model": "LCK6126EVG",
+   "door": 1,
+   "along": 4968,
+   "endMargin": 832
+  },
+  {
+   "id": "22529",
+   "model": "LCK6126EVG",
+   "door": 2,
+   "along": 218,
+   "endMargin": 5582
+  },
+  {
+   "id": "22529",
+   "model": "LCK6126EVG",
+   "door": 3,
+   "along": -4312,
+   "endMargin": 1488
+  },
+  {
+   "id": "22529",
+   "model": "BC12A04",
+   "door": 1,
+   "along": 4958,
+   "endMargin": 842
+  },
+  {
+   "id": "22529",
+   "model": "BC12A04",
+   "door": 2,
+   "along": -182,
+   "endMargin": 5618
+  },
+  {
+   "id": "22529",
+   "model": "BC12A04",
+   "door": 3,
+   "along": -4422,
+   "endMargin": 1378
+  },
+  {
+   "id": "22529",
+   "model": "K230UB",
+   "door": 1,
+   "along": 4958,
+   "endMargin": 842
+  },
+  {
+   "id": "22529",
+   "model": "K230UB",
+   "door": 2,
+   "along": -187,
+   "endMargin": 5613
+  },
+  {
+   "id": "22529",
+   "model": "Citaro",
+   "door": 1,
+   "along": 4948,
+   "endMargin": 852
+  },
+  {
+   "id": "22529",
+   "model": "Citaro",
+   "door": 2,
+   "along": -492,
+   "endMargin": 5308
+  },
+  {
+   "id": "22519",
+   "model": "A22",
+   "door": 1,
+   "along": 4940,
+   "endMargin": 860
+  },
+  {
+   "id": "22519",
+   "model": "A22",
+   "door": 2,
+   "along": -529,
+   "endMargin": 5271
+  },
+  {
+   "id": "22519",
+   "model": "B9TL",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22519",
+   "model": "B9TL",
+   "door": 2,
+   "along": -60,
+   "endMargin": 5740
+  },
+  {
+   "id": "22519",
+   "model": "A95",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22519",
+   "model": "A95",
+   "door": 2,
+   "along": -110,
+   "endMargin": 5690
+  },
+  {
+   "id": "22519",
+   "model": "A95-3",
+   "door": 1,
+   "along": 5200,
+   "endMargin": 600
+  },
+  {
+   "id": "22519",
+   "model": "A95-3",
+   "door": 2,
+   "along": 140,
+   "endMargin": 5660
+  },
+  {
+   "id": "22519",
+   "model": "A95-3",
+   "door": 3,
+   "along": -4470,
+   "endMargin": 1330
+  },
+  {
+   "id": "22519",
+   "model": "LCK6126EVG",
+   "door": 1,
+   "along": 4970,
+   "endMargin": 830
+  },
+  {
+   "id": "22519",
+   "model": "LCK6126EVG",
+   "door": 2,
+   "along": 220,
+   "endMargin": 5580
+  },
+  {
+   "id": "22519",
+   "model": "LCK6126EVG",
+   "door": 3,
+   "along": -4310,
+   "endMargin": 1490
+  },
+  {
+   "id": "22519",
+   "model": "BC12A04",
+   "door": 1,
+   "along": 4960,
+   "endMargin": 840
+  },
+  {
+   "id": "22519",
+   "model": "BC12A04",
+   "door": 2,
+   "along": -180,
+   "endMargin": 5620
+  },
+  {
+   "id": "22519",
+   "model": "BC12A04",
+   "door": 3,
+   "along": -4420,
+   "endMargin": 1380
+  },
+  {
+   "id": "22519",
+   "model": "K230UB",
+   "door": 1,
+   "along": 4960,
+   "endMargin": 840
+  },
+  {
+   "id": "22519",
+   "model": "K230UB",
+   "door": 2,
+   "along": -185,
+   "endMargin": 5615
+  },
+  {
+   "id": "22519",
+   "model": "Citaro",
+   "door": 1,
+   "along": 4950,
+   "endMargin": 850
+  },
+  {
+   "id": "22519",
+   "model": "Citaro",
+   "door": 2,
+   "along": -490,
+   "endMargin": 5310
+  },
+  {
+   "id": "22509",
+   "model": "A22",
+   "door": 1,
+   "along": 4910,
+   "endMargin": 890
+  },
+  {
+   "id": "22509",
+   "model": "A22",
+   "door": 2,
+   "along": -559,
+   "endMargin": 5241
+  },
+  {
+   "id": "22509",
+   "model": "B9TL",
+   "door": 1,
+   "along": 4920,
+   "endMargin": 880
+  },
+  {
+   "id": "22509",
+   "model": "B9TL",
+   "door": 2,
+   "along": -90,
+   "endMargin": 5710
+  },
+  {
+   "id": "22509",
+   "model": "A95",
+   "door": 1,
+   "along": 4920,
+   "endMargin": 880
+  },
+  {
+   "id": "22509",
+   "model": "A95",
+   "door": 2,
+   "along": -140,
+   "endMargin": 5660
+  },
+  {
+   "id": "22509",
+   "model": "A95-3",
+   "door": 1,
+   "along": 5170,
+   "endMargin": 630
+  },
+  {
+   "id": "22509",
+   "model": "A95-3",
+   "door": 2,
+   "along": 110,
+   "endMargin": 5690
+  },
+  {
+   "id": "22509",
+   "model": "A95-3",
+   "door": 3,
+   "along": -4500,
+   "endMargin": 1300
+  },
+  {
+   "id": "22509",
+   "model": "LCK6126EVG",
+   "door": 1,
+   "along": 4940,
+   "endMargin": 860
+  },
+  {
+   "id": "22509",
+   "model": "LCK6126EVG",
+   "door": 2,
+   "along": 190,
+   "endMargin": 5610
+  },
+  {
+   "id": "22509",
+   "model": "LCK6126EVG",
+   "door": 3,
+   "along": -4340,
+   "endMargin": 1460
+  },
+  {
+   "id": "22509",
+   "model": "BC12A04",
+   "door": 1,
+   "along": 4930,
+   "endMargin": 870
+  },
+  {
+   "id": "22509",
+   "model": "BC12A04",
+   "door": 2,
+   "along": -210,
+   "endMargin": 5590
+  },
+  {
+   "id": "22509",
+   "model": "BC12A04",
+   "door": 3,
+   "along": -4450,
+   "endMargin": 1350
+  },
+  {
+   "id": "22509",
+   "model": "K230UB",
+   "door": 1,
+   "along": 4930,
+   "endMargin": 870
+  },
+  {
+   "id": "22509",
+   "model": "K230UB",
+   "door": 2,
+   "along": -215,
+   "endMargin": 5585
+  },
+  {
+   "id": "22509",
+   "model": "Citaro",
+   "door": 1,
+   "along": 4920,
+   "endMargin": 880
+  },
+  {
+   "id": "22509",
+   "model": "Citaro",
+   "door": 2,
+   "along": -520,
+   "endMargin": 5280
+  }
+ ]
+}

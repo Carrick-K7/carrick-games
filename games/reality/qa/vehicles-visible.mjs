@@ -8,6 +8,7 @@ import {gunzipSync} from 'node:zlib'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {prepareFlow} from '../dist/sg-flow.js'
+import {coachPlateHeight} from '../dist/sg-coaches.js'
 import {createCanvas} from '@napi-rs/canvas'
 import {db} from './vehicles-scene.mjs'
 import {dry,inBlock,drivingDeck} from '../dist/sg-net.js'
@@ -81,7 +82,8 @@ for(const [i,call] of report.calls.entries()){
  for(const s of [1,-1]){
   const d=s*7.51
   const capture=c=>{
-   const close=[c.x+sin(c.h)*d,c.elev+.414,c.z-cos(c.h)*d,c.h+(s>0?Math.PI:0),0,0,.26,.59]
+   const y=c.elev+coachPlateHeight(c.model,s>0)+d*sin(c.pitch||0)
+   const close=[c.x+sin(c.h)*d,y,c.z-cos(c.h)*d,c.h+(s>0?Math.PI:0),0,0,.26,.59]
    startFrame(close);staticWorld(close,()=>{})
    drawServices(eye,[c]);finish()
    return ctx.getImageData(0,0,w,h).data

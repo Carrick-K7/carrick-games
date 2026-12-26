@@ -1,0 +1,243 @@
+{
+  "source": "Land Transport Guru",
+  "accessed": "2026-12-26",
+  "dateMeaning": "uploaded 为站点图片存放年月，未取得原始拍摄时间。车型和交叉参照范围见 vehicles-sources.md。",
+  "models": {
+    "B9TL": [
+      {
+        "view": "正面、车门",
+        "uploaded": "2020-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2020/11/7707-51.jpg"
+      },
+      {
+        "view": "右侧",
+        "uploaded": "2021-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/06/5000-333.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2023-09",
+        "url": "https://landtransportguru.net/3763-196-sbst50-2/"
+      },
+      {
+        "view": "下层向司机位",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Volvo-B9TL-Wright-Interior-14.jpg"
+      },
+      {
+        "view": "中门",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Volvo-B9TL-Wright-Interior-13.jpg"
+      },
+      {
+        "view": "楼梯",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Volvo-B9TL-Wright-Interior-11.jpg"
+      }
+    ],
+    "A95": [
+      {
+        "view": "正面、右侧",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/5921_851e-2.jpg"
+      },
+      {
+        "view": "左侧、车门",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/5924_851e-1.jpg"
+      },
+      {
+        "view": "车尾",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/5924_851e-R.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A95-Euro-6-Interiors-19.jpg"
+      },
+      {
+        "view": "仪表",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A95-Euro-6-Interiors-20.jpg"
+      }
+    ],
+    "A95-3": [
+      {
+        "view": "正面、右侧",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/6299_119-1.jpg"
+      },
+      {
+        "view": "左侧",
+        "uploaded": "2021-01",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/01/LTA-Euro-6-3-Door-MAN-A95-2.jpg"
+      },
+      {
+        "view": "车尾",
+        "uploaded": "2021-03",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/03/6295-518A-2.jpg"
+      },
+      {
+        "view": "第三门",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/MAN-A95-3-Door-Exterior-1.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/MAN-A95-3-Door-Interior-4.jpg"
+      },
+      {
+        "view": "后楼梯",
+        "uploaded": "2021-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2021/02/MAN-A95-3-Door-Interior-9.jpg"
+      }
+    ],
+    "A22": [
+      {
+        "view": "正面、左侧",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/1750_851e-2.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2018-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/12/1807_167e-B.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-1.jpg"
+      },
+      {
+        "view": "车门",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-4.jpg"
+      },
+      {
+        "view": "通道",
+        "uploaded": "2018-05",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2018/05/MAN-A22-Euro-6-Interior-9.jpg"
+      }
+    ],
+    "Citaro": [
+      {
+        "view": "正面、左侧门",
+        "uploaded": "2020-08",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2020/08/1000-24.jpg"
+      },
+      {
+        "view": "正面、右侧",
+        "uploaded": "2016-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2016/07/1000_57.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2026-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2026/07/1000-135-rear.jpg"
+      },
+      {
+        "view": "驾驶位与前门",
+        "uploaded": "2023-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2023/06/SBST-Mercedes-Benz-Citaro-Interior-15.jpg"
+      }
+    ],
+    "K230UB": [
+      {
+        "view": "正面、左侧门",
+        "uploaded": "2017-03",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2017/03/8196_374.jpg"
+      },
+      {
+        "view": "右侧",
+        "uploaded": "2024-09",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/09/8446-194.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2017-02",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2017/02/8103-NIL-rear.jpg"
+      },
+      {
+        "view": "仪表",
+        "uploaded": "2019-06",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2019/06/Scania-K230UB-Dashboard.jpg"
+      },
+      {
+        "view": "后期车门",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/Scania-K230UB-E5-Interior-1.jpg"
+      }
+    ],
+    "BC12A04": [
+      {
+        "view": "正面、右侧",
+        "uploaded": "2024-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/10/3106-ebus.jpg"
+      },
+      {
+        "view": "左侧",
+        "uploaded": "2024-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/10/3110-ebus.jpg"
+      },
+      {
+        "view": "尾部",
+        "uploaded": "2024-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/10/3106-3110-ebus-rear.jpg"
+      },
+      {
+        "view": "车顶",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/3102-86-rear.jpg"
+      },
+      {
+        "view": "车门",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/BYD-BC12A04-Interior-13.jpg"
+      },
+      {
+        "view": "驾驶屏",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/BYD-BC12A04-Interior-17.jpg"
+      },
+      {
+        "view": "侧视屏",
+        "uploaded": "2024-12",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/12/BYD-BC12A04-Interior-18.jpg"
+      }
+    ],
+    "LCK6126EVG": [
+      {
+        "view": "正面、左侧门",
+        "uploaded": "2025-10",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/10/3456_75-1.jpg"
+      },
+      {
+        "view": "右侧",
+        "uploaded": "2025-07",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/07/3404_86B-1.jpg"
+      },
+      {
+        "view": "展车尾部",
+        "uploaded": "2024-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/11/Zhongtong-N12-SITCE-2.jpg"
+      },
+      {
+        "view": "司机位",
+        "uploaded": "2025-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/11/Zhongtong-N12-LTA-Interior-Oct25-19.jpg"
+      },
+      {
+        "view": "展车仪表",
+        "uploaded": "2024-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2024/11/Zhongtong-N12-SITCE-Interior-2.jpg"
+      },
+      {
+        "view": "通道",
+        "uploaded": "2025-11",
+        "url": "https://landtransportguru.net/web/wp-content/uploads/2025/11/Zhongtong-N12-LTA-Interior-Oct25-1.jpg"
+      }
+    ]
+  }
+}

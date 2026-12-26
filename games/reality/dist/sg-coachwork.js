@@ -141,8 +141,9 @@ function hull(p,rod){
    for(let i=1;i<seam.length;i++)rod(seam[i-1],seam[i],.0045,ink,4)
    if(j){
     const q=section(p,z-.192)
-    blob(s*(q.w+.008),q.y-.071,z-.192,.014,.022,.089,trim,12,5)
-    blob(s*(q.w+.018),q.y-.067,z-.192,.017,.015,.084,hatch?color:metal,12,5)
+    // Follow the beltline as it tapers in towards the side glazing.
+    blob(s*q.w*.984,q.y-.071,z-.192,.011,.022,.089,trim,12,5)
+    blob(s*q.w*.993,q.y-.067,z-.192,.012,.015,.084,hatch?color:metal,12,5)
    }
   }
  }
@@ -571,7 +572,7 @@ function lacquer(p){
   rect(g,glint,0,0,128,256)
  })
 }
-export function prepareCars(art,rod){
+export function prepareCars(art,rod,onBody){
  for(const spec of personalCars){
   const p={...spec,...styling[spec.id],sport:spec.id==='carrera',hatch:spec.id==='jazz'}
   const plate=(text,bg,fg)=>surface(256,64,g=>{
@@ -584,6 +585,7 @@ export function prepareCars(art,rod){
   p.bodyMesh=model(()=>{
    hull(p,rod);canopy(p,rod,art.window);ends(p,rod)
   },roundEnds(p))
+  onBody?.(p.id,p.bodyMesh)
   // The caliper follows steering lock without spinning with the rotor.
   p.calipers=p.axles.map(a=>sides.map(s=>model(()=>{
    box(s*(a.width*.5-.017),.038,.126,.018,.146,.069,p.sport?0xe22015:steel)
