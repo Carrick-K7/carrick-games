@@ -323,7 +323,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     buildings: w.lots,
     ...(w.roads?.length ? { roads: w.roads } : {}),
     ...(w.mobility && configured(w.mobility) ? { mobility: w.mobility } : {}),
-    era: w.era?.snapshot(),
+    ...(w.era?.active ? { era: w.era.snapshot() } : {}),
     life: w.life?.snapshot(),
     ledger: w.money?.snapshot(),
     civic: w.services?.snapshot(),
