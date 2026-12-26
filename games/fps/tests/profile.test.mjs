@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {profile,readProfile} from '../dist/profile.js?v=2.16.3'
+import {profile,readProfile} from '../dist/profile.js?v=2.16.4'
 const settings={volume:68,music:45,previousMusic:82,feedback:80,brightness:75,mute:false,sens:45,quality:1,shake:1,fps:0,fov:66,format:2,team:1,level:1,kit:0,sidearm:3,alternate:5,blade:10}
 const career={played:6,wins:3,downs:12,assists:2,deaths:4,points:5200,seconds:100,byMode:[0,1,2].map(()=>({played:2,wins:1,downs:4}))}
 const base=profile(settings,career)

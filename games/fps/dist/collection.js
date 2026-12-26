@@ -1,11 +1,11 @@
-import {fallState} from './fallen.js?v=2.16.3'
-import {deckAt} from './layout.js?v=2.16.3'
-import {bind,characterPose,hanging} from './motion.js?v=2.16.3'
-import {mannequin} from './skin.js?v=2.16.3'
+import {fallState} from './fallen.js?v=2.16.4'
+import {deckAt} from './layout.js?v=2.16.4'
+import {bind,characterPose,hanging} from './motion.js?v=2.16.4'
+import {mannequin} from './skin.js?v=2.16.4'
 export {characterPose}
-import * as T from './vendor/three.module.js';
-import {texImage,texture} from './geo.js?v=2.16.3';
-import {clamp,trace} from './world.js?v=2.16.3';
+import * as T from './vendor/three.core.js';
+import {texImage,texture} from './geo.js?v=2.16.4';
+import {clamp,trace} from './world.js?v=2.16.4';
 const linearColor=Float32Array.from({length:256},(_,i)=>(i/127)**2.14)
 // Undo tools/compact.mjs' byte planes before passing the original interleaved
 // rows to the shared decoder. Original archives take no extra copy.
@@ -406,16 +406,4 @@ export function infantry(world,m,software){
   }
  }
  return draw
-}
-
-// A shared prefiltered sky provides directionally consistent reflections on coated and bare surfaces.
-export function environment(renderer,art){
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
- const ctx=canvas.getContext('2d');
- const ramp=ctx.createLinearGradient(0,0,0,512);
- ramp.addColorStop(0,'#4a6b8b');ramp.addColorStop(.5,'#babfba');ramp.addColorStop(.54,'#4f5254');ramp.addColorStop(1,'#222326')
- ctx.fillStyle=ramp;ctx.fillRect(0,0,1024,512)
- ctx.save();ctx.translate(0,72);ctx.drawImage(art.sky,0,0,512,192);ctx.translate(1024,0);ctx.scale(-1,1);ctx.drawImage(art.sky,0,0,512,192);ctx.restore()
- const src=new T.CanvasTexture(canvas);src.colorSpace=T.SRGBColorSpace;
- const baker=new T.PMREMGenerator(renderer),env=baker.fromEquirectangular(src);baker.dispose();src.dispose();return env
 }

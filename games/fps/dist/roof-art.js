@@ -1,4 +1,4 @@
-import {roofs,treads,roofPanels} from './roofs.js?v=2.16.3'
+import {roofs,treads,roofPanels} from './roofs.js?v=2.16.4'
 const frame=0x344951,shadow=0x16262d,aluminium=0xa9b9b8,safety=0xf0b546,light=0xffedc7
 export function roofArt(g,m,word){
  word(m,'roofEntry','ROOF  ACCESS','#152c33','#ffda88',64)
