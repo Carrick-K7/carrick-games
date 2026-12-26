@@ -56,6 +56,7 @@ export type Period = {
   closing: number
   rent: number
   arrears: number
+  capital?: number
   medianPrice: number
 }
 export type Ledger = {
@@ -66,6 +67,7 @@ export type Ledger = {
   firms: Firm[]
   history: Period[]
   pending: number
+  committed?: number
 }
 export const wallet = (): Wallet => ({
   cash: 0,
@@ -114,7 +116,7 @@ export const period = (): Period => ({
   medianPrice: 0,
 })
 export const revenue = (b: Period) => b.income + b.sales + b.business
-export const expense = (b: Period) => b.commerce + b.housing + b.services + b.transit
+export const expense = (b: Period) => b.commerce + b.housing + b.services + b.transit + (b.capital ?? 0)
 function verify(condition: unknown): asserts condition {
   if (!condition) throw Error('城市账本损坏，未导入')
 }
@@ -154,13 +156,14 @@ export function parseLedger(raw: unknown, quarter: number, count: number): Ledge
   })
   verify(Array.isArray(data.history) && data.history.length <= 20)
   const history = data.history.map((b, i) => {
-    const entry = fields(b, period())
+    const entry = fields(b, b?.capital === undefined ? period() : { ...period(), capital: 0 }) as Period
     verify(entry.quarter === quarter - data.history.length + i + 1)
     verify(entry.opening + revenue(entry) - expense(entry) === entry.closing)
     if (i > 0) verify(entry.opening === data.history[i - 1].closing)
     return entry
   })
   const balance = integer(data.balance)
-  if (history.length) verify(balance === history.at(-1)!.closing)
-  return { quarter, balance, policy, wallets, firms, history, pending: integer(data.pending) }
+  const committed = data.committed === undefined ? 0 : integer(data.committed, 0, 1000000)
+  if (history.length) verify(balance + committed === history.at(-1)!.closing)
+  return { quarter, ...(committed ? { committed } : {}), balance, policy, wallets, firms, history, pending: integer(data.pending) }
 }

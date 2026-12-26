@@ -5,24 +5,30 @@ import { clamp, dist, type Point } from './math.ts'
 export type RoadLink = { a: Point; b: Point }
 export type PlanTool = 'road' | 'erase' | 'home' | 'business' | 'office' | 'park'
 export const gate = { x: 360, z: -484 }
-export const tideShore = [
-  [345, -584],
-  [535, -584],
-  [540, -579],
-  [540, -409],
-  [535, -404],
-  [345, -404],
-  [340, -409],
-  [340, -579],
-]
-export const inDistrict = (p: Point) => p.x >= 340 && p.x <= 540 && p.z >= -584 && p.z <= -404
+// Each charter adds a continuous strip of dry land, leaving the original
+// junction coordinates and the bridge landing untouched.
+export const eastWall = (stage: number) => stage >= 1 ? 620 : 540
+export const northWall = (stage: number) => stage >= 2 ? -644 : -584
+export function districtShore(stage: number) {
+  const x = eastWall(stage), z = northWall(stage)
+  return [
+    [345, z], [x - 5, z], [x, z + 5], [x, -409],
+    [x - 5, -404], [345, -404], [340, -409], [340, z + 5],
+  ]
+}
+export const tideShore = districtShore(0)
+export const reclaimed = (p: Point, stage: number) =>
+  p.x >= 340 && p.x <= eastWall(stage) && p.z >= northWall(stage) && p.z <= -404
+export const permitted = (p: Point, stage: number) =>
+  p.x >= 360 && p.x <= eastWall(stage) - 20 && p.z >= northWall(stage) + 20 && p.z <= -424
+export const inDistrict = (p: Point) => reclaimed(p, 2)
 export const onGrid = (p: Point) =>
   !!p &&
   Number.isInteger(p.x) &&
   Number.isInteger(p.z) &&
   p.x >= 360 &&
-  p.x <= 520 &&
-  p.z >= -564 &&
+  p.x <= 600 &&
+  p.z >= -624 &&
   p.z <= -424 &&
   p.x % 10 === 0 &&
   (p.z - gate.z) % 10 === 0
@@ -51,8 +57,8 @@ export function nearestRoad(p: Point, roads: readonly RoadLink[], radius = 5.5) 
 export const canStart = (p: Point, roads: readonly RoadLink[]) =>
   onGrid(p) && (!dist(gate, p) || !!nearestRoad(p, roads, 0.01))
 
-const key = (p: Point) => ((p.x - 360) / 10) * 32 + (p.z + 564) / 10
-const point = (k: number): Point => ({ x: 360 + 10 * (k >> 5), z: -564 + 10 * (k % 32) })
+const key = (p: Point) => ((p.x - 360) / 10) * 32 + (p.z + 624) / 10
+const point = (k: number): Point => ({ x: 360 + 10 * (k >> 5), z: -624 + 10 * (k % 32) })
 const badRoad = '请在新区网格内横向或纵向修路'
 const noAccess = '这将切断通往西侧桥头的道路'
 type Result = { roads: RoadLink[]; reason: string }
@@ -169,9 +175,9 @@ function protectedLots(result: Result, lots: readonly Point[]) {
   }
   return result
 }
-export function layStreet(roads: readonly RoadLink[], lots: readonly Point[], a: Point, b: Point) {
+export function layStreet(roads: readonly RoadLink[], lots: readonly Point[], a: Point, b: Point, stage = 0) {
   if (!canStart(a, roads)) return invalid('请从西侧桥头或已有道路起笔')
-  if (!onGrid(b) || (a.x !== b.x && a.z !== b.z)) return invalid(badRoad)
+  if (!onGrid(b) || !permitted(a, stage) || !permitted(b, stage) || (a.x !== b.x && a.z !== b.z)) return invalid(badRoad)
   if (dist(a, b) < 20) return invalid('每次至少铺设 20 米，点起点取消')
   const next = mesh([...roads, { a, b }])
   if (!next.reason && JSON.stringify(next.roads) === JSON.stringify(roads)) return invalid('这里已经有道路')

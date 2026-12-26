@@ -72,6 +72,7 @@ Object.assign(g, {
   report: '',
   display: {
     resize() {},
+    setShore(stage) { assert([0, 1, 2].includes(stage)) },
     dirty: true,
     triangles: 0,
     level: 2,

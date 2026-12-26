@@ -1,3 +1,4 @@
+import { reclaimed } from './planning.ts'
 import { localPoint, near, offset, sampleAt } from './curves.ts'
 import { arcLen, lead, ramp, through } from './express.ts'
 import { clamp, dist, type Point } from './math.ts'
@@ -67,6 +68,12 @@ export function driveMap(canvas: HTMLCanvasElement, w: Simulation) {
   const x = clamp(a, 12, 168),
     y = clamp(b, 12, 122)
   ctx.textAlign = 'center'
+  const stage = w.era?.stage ?? 0
+  if (reclaimed(car, stage)) {
+    ctx.fillStyle = '#e1f8fc'
+    ctx.font = 'bold 12px sans-serif'
+    ctx.fillText(car.z < -584 ? '星湾里' : car.x > 540 ? '东岬港' : '潮汐新城', y < 32 && Math.abs(x - 90) < 40 ? 42 : 90, 17)
+  }
   ctx.fillStyle = '#267dd0'
   ctx.fillRect(x - 9, y - 9, 18, 18)
   ctx.fillStyle = 'white'

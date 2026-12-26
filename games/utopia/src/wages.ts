@@ -50,5 +50,7 @@ export function wage(w: Simulation, p: Person): number {
   const rank = w.life.get(p.id).rank
   // Match the career progression check. Farmers work on their own plots.
   const attended = farm || (work && (p.at === work || p.log.some((e) => e[1] === work.id && e[2] === 1)))
-  return basePay(p.job) + (rank - 1) * 600 + (attended ? 600 : 0)
+  const base = basePay(p.job) + (rank - 1) * 600 + (attended ? 600 : 0)
+  if (!w.era?.active || farm || !work) return base
+  return Math.round(base * (1 + (w.era.industries.multiplier(work) - 1) * 0.25))
 }

@@ -1,3 +1,4 @@
+import { Era, type EraState } from './era.ts'
 import { inDistrict, type RoadLink } from './planning.ts'
 import { LifeBook } from './households.ts'
 import { unitCount } from './units.ts'
@@ -300,6 +301,7 @@ function placeCar(c: Car) {
     : Math.atan2(lane(c.from, c.to, c.run + 0.78).y - lane(c.from, c.to, c.run - 0.78).y, 1.56)
 }
 export class Simulation {
+  readonly era = new Era()
   readonly life = new LifeBook()
   readonly money = new Economy()
   readonly services = new Services()
@@ -485,6 +487,7 @@ export class Simulation {
     readonly roads: readonly RoadLink[] = [],
     public mobility: Mobility = emptyMobility(),
     lifeData?: unknown,
+    eraData?: EraState,
   ) {
     this.network = createRoadNetwork(roads, mobility)
     this.rooms.onService = (l,item) => {
@@ -672,6 +675,7 @@ export class Simulation {
     }
     this.lots = lots
     this.rooms.checkout = (p, l) => this.money.buy(p, l)
+    this.era.restore(eraData)
     this.life.restore(this, lifeData, profiles)
     this.money.quarter = this.life.quarter
     this.connect(lots, profiles, calendar)
@@ -726,6 +730,19 @@ export class Simulation {
     p.dest = ''
     p.purpose = undefined
     p.hidden = true
+  }
+  passFarm(from: Person, to: Person) {
+    Object.assign(to,{farm:from.farm,job:from.job,home:from.home,work:from.work})
+    from.home=from.work=from.farm=undefined
+    from.at=from.goal=undefined
+    from.hidden=true
+    islandRoutine(to,this.minutes,this.t,0,this.weather)
+  }
+  retireAddress(p: Person, away: boolean) {
+    this.leaveAddress(p)
+    p.home = p.work = p.school = p.outing = p.meal = p.shelter = undefined
+    p.action = away ? '已迁出' : '已离世'
+    p.log = []
   }
   resettle(ids: number[]) {
     const moving = new Set(ids.map((id) => this.profiles[id]).filter((p) => p && p.farm === undefined))
@@ -836,7 +853,7 @@ export class Simulation {
     const hubs = new Map(lots.map((l) => [l, this.gateOf(l)]))
     const jobs = new Map(this.jobs.map((l) => [l.id, l]))
     const initial = this.people.length === 0
-    const mainland = this.profiles.filter((p) => p.farm === undefined)
+    const mainland = this.profiles.filter((p) => p.farm === undefined && !this.life.exits.has(p.id))
     const { assigned, held, room, fits, place } = this.housing(mainland, profiles)
     // Keep existing households together across edits. Assign only the vacant
     // places, round-robin by household size, never beyond a building's capacity.

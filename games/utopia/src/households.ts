@@ -1,6 +1,8 @@
 import { capacity, district, type Lot } from './city.ts'
 import { dist } from './math.ts'
-import { citizens } from './fleet.ts'
+import { entrantsFor, archiveLimit, checkRegister, type Departure } from './register.ts'
+import { arrivals, emigrant } from './migration.ts'
+import { citizens, islandStart } from './fleet.ts'
 import { homesteads } from './islanders.ts'
 import { unitCount } from './units.ts'
 import type { Person, Simulation } from './simulation.ts'
@@ -8,7 +10,7 @@ import type { Person, Simulation } from './simulation.ts'
 export const foundingPopulation = citizens + homesteads.length
 export const populationLimit = 720
 export type LifeEvent = { quarter: number; ids: number[]; text: string; kind: string }
-export type LifeState = { quarter: number; focus: number; rows: number[][]; events: LifeEvent[] }
+export type LifeState = { quarter: number; focus: number; rows: number[][]; events: LifeEvent[]; exits?: Departure[]; arrived?: [number,number][]; farmOwners?: number[] }
 export type Member = {
   born: number
   partner?: number
@@ -26,7 +28,7 @@ const fail = () => {
   throw Error('家庭档案或亲属关系无效')
 }
 const historyLimit = 640
-const kinds = ['birth', 'school', 'career', 'date', 'wedding', 'move', 'study', 'adult', 'reunion']
+const kinds = ['birth', 'school', 'career', 'date', 'wedding', 'move', 'study', 'adult', 'reunion', 'arrival', 'departure', 'succession', 'retire']
 function ancestry(id: number, parents: (id: number) => number[]) {
   const family = new Set([id])
   for (const p of family) for (const parent of parents(p)) family.add(parent)
@@ -47,13 +49,15 @@ export function parseLife(input: unknown): LifeState | undefined {
     !data ||
     !valid(data.quarter, 40000) ||
     !Array.isArray(data.rows) ||
-    !valid(data.rows.length, populationLimit, foundingPopulation) ||
+    !valid(data.rows.length, archiveLimit, foundingPopulation) ||
     !valid(data.focus, data.rows.length - 1, -1) ||
     !Array.isArray(data.events) ||
     data.events.length > historyLimit
   )
     fail()
   const { quarter, focus, rows } = data
+  const {arrived,exits} = checkRegister(data)
+  if (rows.length - exits.size > populationLimit) fail()
   const parents = (id: number) => rows[id].slice(8).filter((n) => n !== -1)
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
@@ -73,11 +77,16 @@ export function parseLife(input: unknown): LifeState | undefined {
       fail()
     if (i < foundingPopulation) {
       if (born > -72 || a !== -1 || b !== -1) fail()
+    } else if (arrived.has(i)) {
+      const entry = arrived.get(i)!
+      if (a !== -1 || b !== -1 || entry-born<72 || entry-born>200 || (partner>=0 && since<entry)) fail()
     } else if (
       !valid(a, i - 1) ||
       !valid(b, i - 1) ||
       a === b ||
       born < 0 ||
+      born < (arrived.get(a) ?? 0) || born < (arrived.get(b) ?? 0) ||
+      born > (exits.get(a)?.at ?? quarter) || born > (exits.get(b)?.at ?? quarter) ||
       born - rows[a][0] < 72 ||
       born - rows[b][0] < 72 ||
       related(a, b, parents)
@@ -114,11 +123,13 @@ export function parseLife(input: unknown): LifeState | undefined {
       fail()
     return { kind: e.kind, ids: [...e.ids], quarter: e.quarter, text: e.text }
   })
-  return { quarter, focus, rows: rows.map((r) => r.slice()), events }
+  return { quarter, focus, rows: rows.map((r) => r.slice()), events,
+    ...(data.farmOwners ? {farmOwners:data.farmOwners.slice()}:{}),
+    ...(arrived.size ? {arrived:[...arrived]}:{}),
+    ...(exits.size ? {exits:[...exits.values()]}:{}) }
 }
 
-const birthName = (w: Simulation, parent: Person, id: number) => {
-  const used = new Set(w.profiles.map((p) => p.name))
+const birthName = (w: Simulation, parent: Person, id: number, used = new Set(w.profiles.map((p) => p.name))) => {
   const spring = [...'星小心予安闻知晓明沐初若思云景宁晴雨今语千夏乐清林月锦依']
   const coast = [...'屿禾尧新秋嘉悦桐航岚昕舟乔然辰宁竹风安阳韵湾一青语念澄帆野雅辰溪晨']
   for (let i = 0; i < spring.length * coast.length; i++) {
@@ -148,6 +159,9 @@ const newMember = (born: number): Member => ({
 export class LifeBook {
   quarter = 0
   events: LifeEvent[] = []
+  private farmOwners = homesteads.map((_,i)=>islandStart+i)
+  exits = new Map<number, Departure>()
+  arrived = new Map<number, number>()
   private focus = -1
   private totals = { wedding: 0, birth: 0, career: 0 }
   private members: Member[] = []
@@ -177,21 +191,24 @@ export class LifeBook {
     const owner = w.profiles[id]?.age < 18 ? (this.get(id).parents[0] ?? id) : id
     const r = this.get(owner)
     const adults = [owner]
-    if (r.married && r.partner !== undefined) adults.push(r.partner)
+    if (r.married && r.partner !== undefined && !this.exits.has(r.partner)) adults.push(r.partner)
     return [
       ...new Set([
         ...adults,
-        ...adults.flatMap((i) => this.children(i).filter((c) => w.profiles[c]?.age < 18)),
+        ...adults.flatMap((i) => this.children(i).filter((c) => !this.exits.has(c) && w.profiles[c]?.age < 18)),
       ]),
     ]
   }
   restore(w: Simulation, input: unknown, _profiles?: unknown) {
     const data = parseLife(input)
+    this.arrived=new Map(data?.arrived ?? [])
+    this.exits=new Map((data?.exits ?? []).map(e=>[e.id,e]))
     this.members = []
     this.offspring.clear()
     this.quarter = data?.quarter ?? 0
     this.focus = data?.focus ?? -1
     this.events = data?.events ?? []
+    const used = new Set(w.profiles.map(p=>p.name))
     for (let i = 0; i < (data?.rows.length ?? w.profiles.length); i++) {
       const row = data?.rows[i]
       if (!row) {
@@ -221,11 +238,20 @@ export class LifeBook {
         generation,
       }
       this.members.push(r)
-      const age = ageAt(r, this.quarter)
-      if (!w.profiles[i]) w.newResident(birthName(w, w.profiles[a], i), age)
+      const age = ageAt(r, this.exits.get(i)?.at ?? this.quarter)
+      if (!w.profiles[i]) {
+        const name=birthName(w, w.profiles[a<0?entrantsFor(i):a], i, used)
+        w.newResident(name, age)
+        used.add(name)
+      }
+      if(this.exits.has(i)) w.profiles[i].action = this.exits.get(i)!.away ? '已迁出' : '已离世'
       w.profiles[i].age = age
       this.indexChild(i, parents)
     }
+    this.farmOwners = data?.farmOwners?.slice() ?? homesteads.map((_,i)=>islandStart+i)
+    this.farmOwners.forEach((id,i)=>{
+      if(id!==islandStart+i)w.passFarm(w.profiles[islandStart+i],w.profiles[id])
+    })
   }
   ready(w: Simulation) {
     for (let i = this.members.length; i < w.profiles.length; i++)
@@ -248,6 +274,9 @@ export class LifeBook {
       quarter: this.quarter,
       focus: this.focus,
       rows,
+      ...(this.farmOwners.some((id,i)=>id!==islandStart+i)?{farmOwners:this.farmOwners.slice()}:{}),
+      ...(this.arrived.size ? {arrived:[...this.arrived]}:{}),
+      ...(this.exits.size ? {exits:[...this.exits.values()].map(e=>({...e}))}:{}),
       events: this.events.map((e) => ({ ...e, ids: e.ids.slice() })),
     }
   }
@@ -429,7 +458,8 @@ export class LifeBook {
       this.children(a.id).length ||
       Math.min(a.age, b.age) < 20 ||
       Math.max(a.age, b.age) > 45 ||
-      w.profiles.length >= populationLimit ||
+      w.profiles.length - this.exits.size >= populationLimit ||
+      w.profiles.length >= archiveLimit ||
       a.home !== b.home ||
       !this.options(w, ids, true).includes(a.home)
     )
@@ -443,10 +473,26 @@ export class LifeBook {
     changed.add(child.id)
     this.note('birth', [...ids, child.id], a.name + '和' + b.name + '迎来了' + child.name)
   }
+  private leave(w: Simulation,p: Person,away=false) {
+    const id=p.id, r=this.get(id)
+    const heir=away?-1:[...this.children(id),r.partner].find((n):n is number=>
+      n!==undefined && !this.exits.has(n)&&w.profiles[n].age<78)??-1
+    const a=w.money.account(id)
+    const estate=away?0:Math.max(0,a.cash-a.arrears)
+    if(heir>=0) w.money.account(heir).cash+=estate
+    a.cash=a.arrears=a.tax=a.gross=a.rent=a.aid=a.spent=0
+    this.exits.set(id,{id,at:this.quarter,heir,estate,away})
+    w.retireAddress(p,away)
+    if(this.focus===id)this.focus=heir
+    this.note(away?'departure':'succession',heir>=0?[id,heir]:[id],away?p.name+'离开海湾，前往外地生活':
+      p.name+'安详离世，享年 '+p.age+' 岁'+(heir>=0?'，'+w.profiles[heir].name+'继承 '+estate+' 湾元':''))
+  }
   private season(w: Simulation) {
     this.quarter++
+    const before=w.profiles.length
     const changed = new Set<number>()
     for (const p of w.profiles) {
+      if(this.exits.has(p.id))continue
       const r = this.get(p.id),
         age = ageAt(r, this.quarter)
       if (grade(p.age) !== grade(age)) {
@@ -487,8 +533,45 @@ export class LifeBook {
       const b = this.suitor(w, a.id)
       if (b) this.pair(a, b)
     }
-    if (changed.size) w.resettle([...changed])
+    let passed=0, movedOut=0, movedIn=0
+    if(w.era?.active){
+      for(const p of w.profiles){
+        if(this.exits.has(p.id)||p.age<80+(p.id*13%17))continue
+        if(p.farm!==undefined){
+          const farm=p.farm,id=w.profiles.length
+          if(id>=archiveLimit)continue
+          const next=w.newResident(birthName(w,w.profiles[entrantsFor(id)],id),26)
+          this.members.push(newMember(this.quarter-104))
+          this.arrived.set(id,this.quarter)
+          this.farmOwners[farm]=id
+          w.passFarm(p,next)
+          this.note('arrival',[id],next.name+'来到禾风岛，接手 '+(farm+1)+' 号农舍')
+          movedIn++
+        }
+        if(this.children(p.id).some(id=>w.profiles[id].age<18))continue
+        this.leave(w,p)
+        passed++
+      }
+      const out=emigrant(w)
+      if(out&&out.home&&available(w,out)&&!this.protected(out.id)){
+        this.leave(w,out,true)
+        movedOut++
+      }
+      const slots=Math.min(populationLimit+this.exits.size,archiveLimit)-w.profiles.length
+      for(const home of arrivals(w,slots)){
+        const id=w.profiles.length,age=21+(id*29%16)
+        const p=w.newResident(birthName(w,w.profiles[entrantsFor(id)],id),age,home)
+        this.members.push(newMember(this.quarter-4*age))
+        this.arrived.set(id,this.quarter)
+        this.note('arrival',[id],p.name+'迁入'+district(home)+' '+home.id+' 号')
+        movedIn++
+        changed.add(id)
+      }
+    }
+    if(changed.size)w.resettle([...changed])
+    else if(passed||movedOut)w.connect(w.lots)
     w.money.settle(w)
+    if(w.era?.active)w.era.census(w,w.profiles.length-before-movedIn,movedIn,movedOut,passed)
   }
   advance(w: Simulation, seasons: number) {
     if (!valid(seasons, 40, 1) || this.quarter + seasons > 40000) return '已经到达年历边界'

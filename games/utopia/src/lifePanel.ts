@@ -44,15 +44,16 @@ function portrait(p: Person) {
       ${!child && p.id % 5 === 0 ? '<path d="M22 36h15v6q-7 7-15 0Zm21 0h15v6q-7 7-15 0Zm-6 2h6" fill="none" stroke="#314d55" stroke-width="1.6"/>' : ''}
     </g></svg>`
 }
-const person = (p: Person, focus: boolean) =>
+const person = (p: Person, focus: boolean, label?: string) =>
   button((focus ? 'p' : 'life-select-') + p.id,
-    portrait(p) + '<strong>' + safe(p.name) + '</strong><small>' + occupation(p) + '</small>' +
+    portrait(p) + '<strong>' + safe(p.name) + '</strong><small>' + (label ?? occupation(p)) + '</small>' +
       '<span>' + (focus ? '跟随观察' : '查看人生') + ' ›</span>',
     'lifePerson' + (focus ? ' primary' : ''))
 
 export function lifeCard(w: Simulation, p: Person) {
   const r = w.life.get(p.id)
-  const state = p.age < 18 ? '成长记录' : r.married ? '已婚' : r.partner !== undefined ? '恋爱中' : '单身'
+  const exit = w.life.exits.get(p.id)
+  const state = r.partner !== undefined && !exit && w.life.exits.has(r.partner) ? '家庭记录' : exit ? exit.away ? '已迁出' : '家庭纪念' : p.age < 18 ? '成长记录' : r.married ? '已婚' : r.partner !== undefined ? '恋爱中' : '单身'
   return `<div class="scInline"><button type="button" data-do="life-${p.id}"><b>家庭人生</b>
     <span>第 ${r.generation} 代 · ${state}</span><b>›</b></button></div>`
 }
@@ -68,17 +69,20 @@ function scene(w: Simulation, p: Person, preview: boolean) {
   const partner = r.partner === undefined ? undefined : w.profiles[r.partner]
   const kids = life.children(p.id)
   const match = !partner ? life.suitor(w, p.id) : undefined
+  const arrived = life.arrived.get(p.id)
   const companion = partner ?? match
   const wait = Math.max(0, 2 - life.quarter + r.since)
-  const story = p.age < 18 ? (r.parents.map(i => w.profiles[i]?.name).join('和') + '的孩子，喜欢' + p.hobby + '。')
+  const departed = partner && life.exits.get(partner.id)
+  const story = departed ? partner.name + '于' + season(departed.at) + (departed.away ? '迁出了晴屿湾。' : '离世。点开头像，回顾共同的时光。')
+    : p.age < 18 ? (r.parents.map(i => w.profiles[i]?.name).join('和') + '的孩子，喜欢' + p.hobby + '。')
     : !partner ? (match ? '喜欢' + p.hobby + '的' + p.name + '，遇见了喜欢' + match.hobby + '的' + match.name + '。'
       : p.farm !== undefined ? '在禾风岛照料农田，闲时喜欢' + p.hobby + '。' : '暂时没有合适的对象，可以先专注事业。')
     : !r.married ? (wait ? '再过 ' + wait + ' 季，若有合适的家，两人将结婚并搬到一起。' : '等两人结束行程并找到可同住的房子，就能结婚。')
-    : kids.length ? '孩子' + kids.map(i => w.profiles[i].name + '今年 ' + w.profiles[i].age + ' 岁').join('、') + '，点选家人可以查看成长记录。'
+    : kids.length ? '孩子' + kids.map(i => w.profiles[i].name + (life.exits.has(i) ? life.exits.get(i)?.away ? '已迁出' : '已离世' : '今年 ' + w.profiles[i].age + ' 岁')).join('、') + '，点选家人可以查看成长记录。'
     : Math.max(p.age, partner.age) > 45 ? '从' + season(r.since) + '起，两人一起生活。'
     : wait ? '再过 ' + wait + ' 季，双方满 20 岁并有空床位，就有机会迎来孩子。'
     : '双方 20 至 45 岁、同户有空床位且结束出行后，可以迎来孩子。'
-  const arc = p.age < 18 ? progress(['童年', '小学', '中学', '成年'], grade(p))
+  const arc = departed ? '' : p.age < 18 ? progress(['童年', '小学', '中学', '成年'], grade(p))
     : companion ? progress(['相识', '相恋', '成家', '育儿'], kids.length ? 3 : r.married ? 2 : partner ? 1 : 0) : ''
   return `<article class="lifeScene">
     <div class="lifeControls">
@@ -88,10 +92,10 @@ function scene(w: Simulation, p: Person, preview: boolean) {
       ${button('life-journal', icon('book',16) + '生活手记')}
     </div>
     <div class="lifePair">${person(p,true)}
-      ${companion ? `<div class="lifeBond">${icon(partner ? 'heart' : 'sun', 23)}${r.married ? '伴侣' : partner ? '恋人' : '相识'}</div>` + person(companion,false) : ''}
+      ${companion ? `<div class="lifeBond">${icon(partner ? 'heart' : 'sun', 23)}${r.married ? '伴侣' : partner ? '恋人' : '相识'}</div>` + person(companion,false,departed ? departed.away ? '已迁出' : '已离世' : undefined) : ''}
     </div>
     ${arc}
-    <div class="lifeIntro"><span>${safe(story)}</span>
+    <div class="lifeIntro"><span>${arrived === undefined ? '' : season(arrived) + ' 迁入晴屿湾。'}${safe(story)}</span>
       ${match ? button('life-meet', icon('heart',16) + '开始交往', 'lifeMeet',preview) : ''}
     </div>
   </article>`
@@ -120,10 +124,11 @@ function career(w: Simulation, p: Person, preview: boolean) {
 
 function kin(w: Simulation, p: Person) {
   const r = w.life.get(p.id)
-  const family = [...r.parents, ...w.life.children(p.id)].map((id) => {
+  const family = [...(r.partner !== undefined && w.life.exits.has(p.id) ? [r.partner] : []), ...r.parents, ...w.life.children(p.id)].map((id) => {
     const q = w.profiles[id]
+    const exit = w.life.exits.get(id)
     return button('life-select-' + id, portrait(q) + '<span><b>' + safe(q.name) +
-      '</b><small>' + (r.parents.includes(id) ? '家长' : '子女') + ' · ' + occupation(q) + '</small></span>' + icon('forward',15),'lifeKin')
+      '</b><small>' + (id === r.partner ? '伴侣' : r.parents.includes(id) ? '家长' : '子女') + ' · ' + (exit ? exit.away ? '已迁出' : '已离世' : occupation(q)) + '</small></span>' + icon('forward',15),'lifeKin')
   })
   return family.length ? '<div class="lifeRelatives">' + family.join('') + '</div>' : ''
 }
@@ -178,6 +183,25 @@ function housing(w: Simulation, p: Person, page: number, preview: boolean) {
     </article>${list}`
 }
 
+function memory(w: Simulation, p: Person) {
+  const life = w.life, exit = life.exits.get(p.id)!
+  const heir = w.profiles[exit.heir]
+  const next = life.children(p.id).find(id => w.profiles[id]?.home && !life.exits.has(id))
+  const arrived = life.arrived.get(p.id)
+  return `<article class="lifeScene lifeMemory">
+    <div class="lifeControls">${button('life-featured','故事主角')}${button('life-journal','生活手记')}</div>
+    ${portrait(p)}<h3>${safe(p.name)} · ${exit.away ? '已迁出' : '家庭纪念'}</h3>
+    <p>${arrived === undefined ? '' : season(arrived) + ' 迁入 · '}${season(exit.at)} ${exit.away ? '迁出晴屿湾，离开时' : '离世，享年'} ${p.age} 岁</p>
+    <p>在晴屿湾的日子里，${safe(p.name)}喜欢${safe(p.hobby)}。</p>
+    ${next === undefined ? '' : button('life-select-'+next, '走近下一代 · '+safe(w.profiles[next].name), 'lifeSoft')}
+  </article>
+  <article class="lifeCareer"><h3>${exit.away ? '旧日时光' : '家庭传承'}</h3>
+    <p>${safe(p.job)} · 第 ${life.get(p.id).generation} 代</p>
+    ${exit.away ? '' : '<p>遗产 ' + amount(exit.estate) + '</p>' + (heir ? button('life-select-'+heir.id,'继承人 · '+safe(heir.name)+' ›','lifeLink') : '<p>没有继承人</p>')}
+  </article>
+  <article class="lifeHome"><h3>${icon('family')}家庭谱系</h3>${kin(w,p) || '<p>暂无亲属记录。</p>'}</article>`
+}
+
 const eventIcons: Record<string,string> = { birth:'family', school:'school', career:'career', date:'heart', wedding:'home', move:'pin', study:'book', adult:'people' }
 export class LifePanel {
   id = -1
@@ -186,7 +210,7 @@ export class LifePanel {
   private city = false
   private limit = 6
   show(w: Simulation, id?: number) {
-    this.id = id !== undefined && w.profiles[id]?.home ? id : w.life.featured(w)
+    this.id = id !== undefined && (w.profiles[id]?.home || w.life.exits.has(id)) ? id : w.life.featured(w)
     this.notice = ''
     this.page = -1
     this.city = false
@@ -196,7 +220,7 @@ export class LifePanel {
     const [, act, n] = cmd.split('-')
     const id = this.id, people = w.people
     const life = w.life
-    if (!w.profiles[id]?.home) return
+    if (!w.profiles[id]?.home && !life.exits.has(id)) return
     if (act === 'prev' || act === 'next' || act === 'featured' || act === 'select') {
       const step = act === 'prev' ? -1 : 1
       const i = (people.findIndex(p => p.id === id) + step + people.length) % people.length
@@ -212,6 +236,7 @@ export class LifePanel {
       this.limit += 6
       return
     }
+    if (life.exits.has(id) && act !== 'quarter' && act !== 'year') return
     if (act === 'homes' || act === 'page') {
       this.page = act === 'page' ? Number(n) : this.page < 0 ? 0 : -1
       return this.page < 0 ? '' : '#lifeHomes'
@@ -229,14 +254,14 @@ export class LifePanel {
     return '#lifeStatus'
   }
   render(w: Simulation, preview: boolean) {
-    if (!w.profiles[this.id]?.home) this.show(w)
+    if (!w.profiles[this.id]?.home && !w.life.exits.has(this.id)) this.show(w)
     const p = w.profiles[this.id]
     if (!p) return '<article>还没有居民。先在城里建造住宅，等第一户人家搬进来。</article>'
     const life = w.life
     const family = new Set([p.id,...life.kin(p.id)])
     const events = life.events.filter(e=>this.city || e.ids.some(id=>family.has(id)))
     const history = events.slice(0,this.limit).map(e => {
-      const actor = e.ids.find(id=>w.profiles[id]?.home)
+      const actor = e.ids.find(id=>w.profiles[id]?.home || life.exits.has(id))
       return `<li>${icon(eventIcons[e.kind] ?? 'book',17)}<time>${season(e.quarter)}</time>
         <span>${safe(e.text)}</span>${this.city && actor !== undefined ? button('life-select-'+actor,'查看','lifeLink') : ''}</li>`
     })
@@ -250,9 +275,7 @@ export class LifePanel {
         ${button('life-year','过一年','lifePrimary',preview)}
       </div>
       <div class="lifeGrid">
-        ${scene(w,p,preview)}
-        ${career(w,p,preview)}
-        ${housing(w,p,this.page,preview)}
+        ${life.exits.has(p.id) ? memory(w,p) : scene(w,p,preview) + career(w,p,preview) + housing(w,p,this.page,preview)}
         <article id="lifeEvents"><h3>${icon('book')}${this.city?'全城大事':'家庭大事'}
           ${button('life-history',this.city?'只看家人':'查看全城')}</h3>
           <ol>${history.join('')}</ol>

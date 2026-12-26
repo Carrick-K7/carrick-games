@@ -6,6 +6,10 @@ import { dist, type Point } from './math.ts'
 import { mobilityReason, type Mobility } from './mobility.ts'
 import { fixedLights } from './trafficFlow.ts'
 import {
+  eastWall,
+  northWall,
+  permitted,
+  reclaimed,
   canStart,
   closestPad,
   endPoint,
@@ -57,6 +61,7 @@ export class Blueprint {
   private cachedRoads?: readonly RoadLink[]
   private cachedMobility?: Mobility
   private points: Point[] = []
+  private stage = -1
   private blocked = false
   reset(g: Game, tool: PlanTool = 'road') {
     this.tool = tool
@@ -68,15 +73,16 @@ export class Blueprint {
   }
   private refresh(g: Game) {
     const { lots, roads } = g.world
-    if (this.cachedLots === lots && this.cachedRoads === roads && this.cachedMobility === g.world.mobility) return
+    if (this.stage === g.world.era.stage && this.cachedLots === lots && this.cachedRoads === roads && this.cachedMobility === g.world.mobility) return
+    this.stage = g.world.era.stage
     this.cachedLots = lots
     this.cachedRoads = roads
     this.cachedMobility = g.world.mobility
-    this.pads = frontages(roads, lots, g.world.mobility.raised)
+    this.pads = frontages(roads, lots, g.world.mobility.raised).filter((p) => reclaimed(p, this.stage))
     this.blocked = lots.some(blocksBridge)
     this.points = []
-    for (let x = 360; x <= 520; x += 10)
-      for (let z = -564; z <= -424; z += 10) if (canStart({ x, z }, roads)) this.points.push({ x, z })
+    for (let x = 360; x <= eastWall(this.stage) - 20; x += 10)
+      for (let z = northWall(this.stage) + 20; z <= -424; z += 10) if (canStart({ x, z }, roads)) this.points.push({ x, z })
   }
   inspect(g: Game, p: Point | null) {
     const { lots, roads } = g.world
@@ -84,6 +90,10 @@ export class Blueprint {
     this.cursor = this.erase = null
     this.segment = this.candidate = undefined
     this.hint = ''
+    if (p && inDistrict(p) && !reclaimed(p, this.stage)) {
+      g.reason = p.z < northWall(this.stage) ? '完成第二次扩建后开放北岸' : '完成首次扩建后开放东岸'
+      return
+    }
     if (this.blocked) {
       g.reason = blocked
       return
@@ -96,7 +106,7 @@ export class Blueprint {
           : '先点西侧金色桥头，再向东铺设第一条街'
       if (!p || !inDistrict(p)) return
       const cursor = this.start ? endPoint(this.start, p) : snapPoint(p)
-      if (!onGrid(cursor)) {
+      if (!onGrid(cursor) || !permitted(cursor, this.stage)) {
         g.reason = '请在网格内修路，岸边保留步道'
         return
       }
@@ -112,7 +122,7 @@ export class Blueprint {
         return
       }
       this.segment = { a: this.start, b: cursor }
-      const result = layStreet(roads, lots, this.start, cursor)
+      const result = layStreet(roads, lots, this.start, cursor, this.stage)
       g.reason = result.reason || mobilityReason(result.roads, g.world.mobility, lots, fixedLights)
       this.candidate = result.roads
       this.hint = length + ' 米 · 点击铺设并继续延伸'
@@ -208,8 +218,8 @@ export class Blueprint {
   draw(k: Kit, time: number, reason: string) {
     if (this.tool === 'road') {
       k.at()
-      for (let x = 360; x <= 520; x += 10)
-        for (let z = -564; z <= -424; z += 10) {
+      for (let x = 360; x <= eastWall(this.stage) - 20; x += 10)
+        for (let z = northWall(this.stage) + 20; z <= -424; z += 10) {
           const hot = this.start && (x === this.start.x || z === this.start.z)
           const w = hot ? 1.52 : 0.74
           k.box(x, 0.25, z, w, 0.1, w, hot ? sand : 0xdffff5, 10)

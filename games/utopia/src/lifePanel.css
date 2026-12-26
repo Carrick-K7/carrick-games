@@ -475,3 +475,21 @@
     min-width: 124px;
   }
 }
+.lifePage .lifeMemory {
+  background: #fff4df;
+  color: #63462f;
+  text-align: center;
+}
+.lifeMemory > .lifeAvatar {
+  display: block;
+  width: 76px;
+  height: 76px;
+  margin: 14px auto;
+}
+.lifeMemory h3, .lifeMemory .lifeControls {
+  justify-content: center;
+}
+.lifeMemory p {
+  margin: 9px 0;
+}
+.lifeMemory .lifeControls button { color: #63462f; }

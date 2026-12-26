@@ -16,7 +16,7 @@ import {
   type Mobility,
   type Timing,
 } from './mobility.ts'
-import { inDistrict, nearestRoad, snapPoint, sampleStreets, type RoadLink } from './planning.ts'
+import { eastWall, northWall, permitted, reclaimed, inDistrict, nearestRoad, snapPoint, sampleStreets, type RoadLink } from './planning.ts'
 import { fixedLights, TrafficFlow, trafficColor, trafficDescription, type Flow } from './trafficFlow.ts'
 
 export type TrafficTool = 'heat' | 'bridge' | 'rapid' | 'raised' | 'signal'
@@ -79,6 +79,7 @@ export class TrafficEditor {
   private remove = false
   private hover?: Flow
   private focusEdge?: Edge
+  private stage = -1
   private network?: object
   private sections: RoadLink[] = []
   private anchors: Point[] = []
@@ -86,13 +87,14 @@ export class TrafficEditor {
   private refresh(g: Game) {
     const w = g.world
     this.flow.measure(w)
-    if (this.network === w.network) return
+    if (this.network === w.network && this.stage === w.era.stage) return
+    this.stage = w.era.stage
     this.network = w.network
     this.sections = streetSections(w.roads, w.mobility)
     this.anchors = []
     this.lights = w.network.nodes.filter((n) => (n.custom ? n.drives.length >= 3 : signalized(n, w.network)))
-    for (let x = 360; x <= 520; x += 10)
-      for (let z = -564; z <= -424; z += 10)
+    for (let x = 360; x <= eastWall(this.stage) - 20; x += 10)
+      for (let z = northWall(this.stage) + 20; z <= -424; z += 10)
         if (nearestRoad({ x, z }, this.sections, 0.01)) this.anchors.push({ x, z })
     this.focusEdge = undefined
   }
@@ -103,7 +105,7 @@ export class TrafficEditor {
     g.reason = ''
     g.lastX = -1
     g.ghost = null
-    if (['bridge', 'rapid', 'raised'].includes(tool) && !inDistrict(g.camera.goal)) g.focusDistrict()
+    if (['bridge', 'rapid', 'raised'].includes(tool) && !reclaimed(g.camera.goal, g.world.era.stage)) g.focusDistrict()
     this.inspect(g, null)
   }
   focus(g: Game, target: 'city' | 'district' | 'busy') {
@@ -198,6 +200,10 @@ export class TrafficEditor {
     }
     if (this.tool === 'raised' && this.start) this.hint = '选对面街道为终点 · 跨度至少 80 米'
     if (!p) return
+    if (inDistrict(p) && !reclaimed(p, this.stage)) {
+      g.reason = '请先完成该区域的扩建'
+      return
+    }
     if (this.tool === 'signal') {
       let nearNode: Node | undefined
       let radius = Math.max(7, Math.min(15, g.camera.now.d * 0.014))
@@ -250,6 +256,10 @@ export class TrafficEditor {
         this.hint = '点击拆除高架，保留下方街道'
       } else {
         const q = snapPoint(p)
+        if (!permitted(q, this.stage)) {
+          g.reason = '请在已开放的道路网格内建造高架'
+          return
+        }
         if (!this.start) {
           if (!this.anchors.some(sameAddress(q))) return
           this.cursor = q

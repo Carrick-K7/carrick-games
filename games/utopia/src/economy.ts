@@ -29,6 +29,15 @@ export class Economy {
   private wallets: Wallet[] = []
   firms = new Map<number, Firm>()
   private pending = 0
+  committed = 0
+  // Reserve capital now so the same funds cannot be spent twice. The next
+  // closing statement includes the expense alongside ordinary programmes.
+  invest(cost: number) {
+    if (!Number.isSafeInteger(cost) || cost <= 0 || cost > this.balance) return false
+    this.balance -= cost
+    this.committed += cost
+    return true
+  }
   private starting(p: Person) {
     return { ...wallet(), cash: p.age >= 18 ? 8000 + ((p.id * 4711) % 8000) : 0 }
   }
@@ -58,6 +67,7 @@ export class Economy {
       this.balance = data.balance
       this.history = data.history.map((b) => ({ ...b }))
       this.pending = data.pending
+      this.committed = data.committed ?? 0
       this.policy = { ...data.policy }
       this.wallets = data.wallets.map((a) => ({ ...a }))
       this.firms = new Map(data.firms.map((f) => [f.id, { ...f }]))
@@ -71,6 +81,7 @@ export class Economy {
       policy: { ...this.policy },
       history: this.history.map((b) => ({ ...b })),
       pending: this.pending,
+      ...(this.committed ? { committed: this.committed } : {}),
       wallets: this.wallets.map((a) => ({ ...a })),
       firms: [...this.firms.values()].map((f) => ({ ...f })),
     }
@@ -124,7 +135,7 @@ export class Economy {
   }
   private allocate(b: Period) {
     const needs = { housing: 190, commerce: 130, transit: 170, services: 210 }
-    const funds = b.opening + b.income
+    const funds = b.opening + b.income - (b.capital ?? 0)
     const estimate = Object.keys(needs) as (keyof typeof needs)[]
     const cost = (k: keyof typeof needs) => percent(b.population * needs[k], this.policy[k])
     const total = estimate.reduce((s, k) => s + cost(k), 0)
@@ -134,8 +145,11 @@ export class Economy {
     if (this.quarter >= w.life.quarter) return
     this.quarter = w.life.quarter
     this.connect(w)
+    if (w.era?.active) w.era.industries.update(w)
     const b = period()
-    b.opening = this.balance
+    b.opening = this.balance + this.committed
+    if (this.committed) b.capital = this.committed
+    this.committed = 0
     b.quarter = this.quarter
     b.population = w.people.length
     const workers = new Map<number, number>()
@@ -215,6 +229,7 @@ export class Economy {
           (f.staff * 5300 + f.payroll * 0.48 + 1100) *
             demand *
             0.01 *
+            (w.era?.active ? w.era.industries.multiplier(l) : 1) *
             contacts *
             (0.84 + 0.1 * f.mode + f.level * 0.04),
       )

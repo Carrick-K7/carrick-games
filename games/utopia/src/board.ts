@@ -1,3 +1,4 @@
+import { EraPanel } from './eraPanel.ts'
 import type { Simulation } from './simulation.ts'
 import { civicPanel, planServices } from './civicPanel.ts'
 import { rescueKinds, vehicleName, type Rescue } from './civic.ts'
@@ -39,8 +40,9 @@ const tabs = [
   '家庭人生',
   '城市经济',
   '公共服务',
+  '城市演化',
 ]
-const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family', 'chart', 'heart']
+const symbols = ['chart', 'people', 'build', 'car', 'train', 'layers', 'sun', 'pin', 'time', 'grow', 'heart', 'family', 'chart', 'heart', 'grow']
 const header = [
   '',
   '姓名|身份|住所|当前活动|目的地',
@@ -251,13 +253,13 @@ function overview(w: Simulation) {
     cars = w.cars.filter((c) => c.speed > 0.15).length
   const live = w.people.filter((p) => !p.at).length
   const inv = inventory(w.lots)
-  const map = miniMap(inv, inv, w.roads, w.mobility)
+  const map = miniMap(inv, inv, w.roads, w.mobility, w.era?.stage ?? 0)
     .replace('data-cycle', 'data-plot="cycle0"')
     .replaceAll('swell', 'bSwell')
     .replace('id="atlasLocator"', 'style="display:none"')
   return (
     '<div class="bRoutes">' +
-    [8, 9, 10, 11, 12].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
+    [14, 11, 12, 13, 8, 9, 10, 7].map((i) => btn('tab' + i, icon(symbols[i], 16) + tabs[i])).join('') +
     '</div>' +
     '<div class="bStats">' +
     metric('tab1', '常住居民', fmt(w.people.length), live + ' 人在途', 'people') +
@@ -385,6 +387,9 @@ export class Board {
   open = false
   tab = 0
   resident?: number
+  private era = new EraPanel()
+  expandCity?: (build: boolean) => string
+  visitDistrict?: (stage: number) => void
   commitCivic?: (lots: Simulation['lots']) => void
   private life = new LifePanel()
   private econ = new EconomyPanel()
@@ -438,6 +443,23 @@ export class Board {
     }
     if (cmd === 'life-open' || cmd === 'life-journal') {
       this.show(cmd === 'life-open' ? 11 : 10)
+      return
+    }
+    if (cmd.startsWith('era-')) {
+      if (this.tab !== 14) return
+      if (/^era-person-\d+$/.test(cmd)) {
+        this.resident = +cmd.slice(11)
+        this.show(11)
+        return
+      }
+      if (this.standby || !this.saveChanges) return
+      if (/^era-visit-[12]$/.test(cmd)) {
+        this.close()
+        this.visitDistrict?.(+cmd.slice(10))
+        return
+      }
+      this.era.action(w,cmd,this.saveChanges,this.expandCity)
+      this.draw()
       return
     }
     if (cmd.startsWith('sos-')) {
@@ -524,6 +546,7 @@ export class Board {
     this.open = true
     this.el.hidden = false
     this.group = this.term = ''
+    if (tab === 14) this.era = new EraPanel()
     if (tab === 13) this.message = ''
     this.tab = tab
     this.panelMarkup = ''
@@ -595,6 +618,11 @@ export class Board {
       // Keep keyboard focus and the housing list intact while the board clock ticks.
       if (this.panelMarkup === html) return
       this.panelMarkup = html
+    }
+    else if (tab === 14) {
+      html = this.era.render(w,this.standby || !this.saveChanges)
+      if(this.panelMarkup===html)return
+      this.panelMarkup=html
     }
     else if (tab === 13) html = civicPanel(w, this.standby || !this.saveChanges, this.message)
     else if (tab === 10) html = socialPage(w, this.resident)

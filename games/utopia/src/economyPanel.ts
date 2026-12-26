@@ -54,6 +54,8 @@ function treasury(w: Simulation, preview: boolean) {
  <header>${icon('chart', 20)}市政结余 <small>湾元 · ${m.last ? when(b.quarter - 1) + ' 已结算' : '起始资金'}</small></header>
  <div class="ecoCash">${cash(m.balance)} <small>${delta > 0 ? '+' : ''}${cash(delta)}</small></div>
  <div class="ecoTotals"><span>税收 ${cash(revenue(b))}</span><span>支出 ${cash(expense(b))}</span></div>
+ ${m.committed ? '<p>已预付扩建款 ' + cash(m.committed) + ' 湾元，下季列入支出。</p>' : ''}
+ ${b.capital ? '<p>上季支出含扩建款 ' + cash(b.capital) + ' 湾元。</p>' : ''}
  ${chart(m.history)}</article>
  <article><header>${icon('people')}居民生活<small>上季 · 全城</small></header>
  ${stats('工资总额', b.payroll, '消费总额', b.spending, '支付房租', b.rent, '房价中位数', b.medianPrice)}
@@ -72,6 +74,7 @@ function firm(w: Simulation, id: number, preview: boolean) {
   return `<div class="ecoGrid"><article data-firm="${l.id}">
  <header>${icon('build')}${safe(address(l))}<small>${idx + 1} / ${list.length}</small></header>
  <div class="ecoActions">${btn('prev', '上一家')}${btn('shop', '下一家商店')}${btn('next', '下一家')}</div>
+ ${w.era?.active ? '<p>行业订单指数 ' + Math.round(w.era.industries.multiplier(l) * 100) + ' · 订单和工资随景气变动</p>' : ''}
  <p>${sector(l)} · ${f.level} 级 · ${f.staff} 人在职${f.losses ? ' · 连亏 ' + f.losses + ' 季' : ''}</p>
  ${stats('营运现金', f.cash, '上季利润', f.profit, '营业收入', f.sales, '工资支出', f.payroll, '进货与经营', f.cost, '税款', f.tax, '产业补助', f.grants, '上季零售量', f.units)}
  <button data-nav="b${l.id}">${icon('pin', 16)}前往企业</button></article>

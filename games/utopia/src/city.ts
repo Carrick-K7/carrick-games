@@ -53,7 +53,7 @@ export const residentsAt = new WeakMap<Lot, number>()
 export const population = (lots: Lot[]) =>
   lots.reduce((s, l) => s + (residentsAt.get(l) ?? Math.floor(capacity(l) * (l.growth?.fill ?? 1))), 0)
 export const district = (p: Point) =>
-  inDistrict(p) ? '潮汐新城' : p.x < -136 && p.x >= -170 && p.z > -55 && p.z < 23
+  inDistrict(p) ? (p.z < -584 ? '星湾里' : p.x > 540 ? '东岬港' : '潮汐新城') : p.x < -136 && p.x >= -170 && p.z > -55 && p.z < 23
     ? '西港'
     : inValley(p)
       ? valleyName(p)

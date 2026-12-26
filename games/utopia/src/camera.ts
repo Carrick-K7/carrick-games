@@ -571,7 +571,7 @@ export class CameraRig {
         }
       }
     }
-    g.x = clamp(g.x, -395, 550)
+    g.x = clamp(g.x, -395, 630)
     g.z = clamp(g.z, this.airwatch ? -350 : -674, this.airwatch ? 350 : 308)
     const k = snap ? 1 : 1 - Math.exp(-dt * (this.tour ? 1.4 : this.following ? 5.88 : 10.72))
     for (let j of ['x', 'z', 'y', 'pitch', 'd'] as const) n[j] = lerp(n[j], g[j], k)

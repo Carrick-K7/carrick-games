@@ -54,7 +54,7 @@ function districtSurface(p: Point, w: Simulation) {
     }
   }
   if (!inDistrict(p)) return
-  const inset = quayInset(p)
+  const inset = quayInset(p, w.era?.stage ?? 0)
   if (inset < 0.55) return null
   if (inset < 3.22) return 0.102
   let pavement = false

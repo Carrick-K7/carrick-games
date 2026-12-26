@@ -10,7 +10,9 @@ import { Blueprint } from './blueprint.ts'
 import { TrafficEditor, type TrafficTool } from './trafficEditor.ts'
 import { normalizeRapid, type Mobility } from './mobility.ts'
 import { inDistrict, type RoadLink, type PlanTool } from './planning.ts'
-import { districtStreets } from './districtArt.ts'
+import { annex } from './annex.ts'
+import { charters } from './era.ts'
+import { districtStreets, districtTerrain } from './districtArt.ts'
 import { arena, carousel } from './rides.ts'
 import { toGrid, project, zoneYaw, lotAngle } from './curves.ts'
 import { isCoffee, titleOf, design } from './designs.ts'
@@ -75,6 +77,7 @@ export class Game {
   streets: Kit
   plan = new Blueprint()
   traffic = new TrafficEditor()
+  private quayStage = -1
   private lastStreets?: readonly RoadLink[]
   private lastMobility?: Mobility
   private bridgeOpen = false
@@ -249,7 +252,7 @@ export class Game {
     this.world = preview ?? restoreCity(s)
     this.stars = new Set(s.favorites)
     const map = d.kit(false, true)
-    landscape(map)
+    landscape(map, true)
     this.camera.blocks = new BlockGrid(map)
     this.evolving = d.kit(false, true)
     this.light = atmosphere(d, map)
@@ -307,12 +310,15 @@ export class Game {
   rebuildStreets() {
     const { roads, lots } = this.world
     const open = !lots.some(blocksBridge)
-    if (this.lastStreets === roads && this.bridgeOpen === open && this.lastMobility === this.world.mobility) return
+    if (this.quayStage === this.world.era.stage && this.lastStreets === roads && this.bridgeOpen === open && this.lastMobility === this.world.mobility) return
+    this.quayStage = this.world.era.stage
+    this.display.setShore(this.quayStage)
     this.lastStreets = roads
     this.lastMobility = this.world.mobility
     this.bridgeOpen = open
     const k = this.streets
     k.reset()
+    districtTerrain(k, this.quayStage)
     districtStreets(k, this.world, open)
     this.camera.blocks.overlay = new BlockGrid(k)
     k.flush()
@@ -368,10 +374,41 @@ export class Game {
     if (this.kind) this.hints()
     this.notify(redo ? '已重做' : '已撤销')
   }
+  expandCity(build: boolean) {
+    const w = this.world
+    const project = charters[w.era.stage]
+    if (!project) return '所有城区均已开放'
+    if (w.money.balance < project.cost) return '市政结余不足，请先积累税收'
+    const plan = build ? annex(w, w.era.stage + 1) : null
+    if (plan && !plan.count) return '没有可用通道。可先扩建空地，再自行铺路'
+    this.mode('browse')
+    w.era.begin(w)
+    w.money.invest(project.cost)
+    w.era.stage++
+    // The shoreline is permanent. Undo applies only to the optional block,
+    // just as when placing a district by hand.
+    if (plan) this.commit(plan.lots, true, plan.roads)
+    else {
+      this.rebuildStreets()
+      this.rebuildGrowth()
+      this.save()
+      this.change()
+    }
+    this.visitDistrict(w.era.stage)
+    return project.name + '已开放 · ' + (plan ? '新增 ' + plan.count + ' 个地块' : '按 L 自行铺路')
+  }
+  visitDistrict(stage: number) {
+    const project = charters[stage - 1]
+    if (!project || stage > this.world.era.stage) return
+    const {x,z} = project
+    Object.assign(this.camera.goal, { x, z, y: 3, pitch: 0.73, yaw: stage === 1 ? -1.1 : 0.24, d: 134 })
+    this.camera.keys.clear()
+  }
   focusDistrict() {
     const ratio = innerWidth / innerHeight
-    const d = Math.max(338, 284 / ratio, 216 / Math.max(0.38, 1 - 283 / innerHeight))
-    Object.assign(this.camera.goal, { x: 440, z: -494 + d * 0.097, y: 0, pitch: 1.31, yaw: 0, d })
+    const stage = this.world.era.stage
+    const d = Math.max(338, (stage ? 390 : 284) / ratio, (stage === 2 ? 278 : 216) / Math.max(0.38, 1 - 283 / innerHeight))
+    Object.assign(this.camera.goal, { x: stage ? 480 : 440, z: (stage === 2 ? -524 : -494) + d * 0.097, y: 0, pitch: 1.31, yaw: 0, d })
     this.camera.keys.clear()
   }
   beginTraffic() {
@@ -669,6 +706,17 @@ export class Game {
     dt = Math.min(0.16, dt)
     this.camera.street?.before(this.camera.keys)
     w.step(dt)
+    // A season can finish at midnight or while the city board is open.
+    const target = this.camera.following
+    if (target?.type === 'person' && w.life.exits.has(target.id)) {
+      this.camera.stop()
+      this.notify(target.name + '的记录已收入家庭人生')
+    }
+    const selected = this.selected
+    if (selected && !isLot(selected) && selected.type === 'person' && w.life.exits.has(selected.id)) {
+      this.selected = null
+      this.change()
+    }
     this.traffic?.flow.measure(w)
     if (this.growthRevision !== w.revision) this.rebuildGrowth()
     if (this.section) {

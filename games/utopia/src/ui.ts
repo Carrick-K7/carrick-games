@@ -46,7 +46,7 @@ import { isLot, viewpoints } from './camera.ts'
 import { civicKinds, plans, population, district, type Kind, type Lot } from './city.ts'
 import { clock, pi } from './math.ts'
 import { type Person } from './simulation.ts'
-import { read, parse, weatherNames, download } from './save.ts'
+import { read, parse, weatherNames, download, encode } from './save.ts'
 const by = (s: string) => document.getElementById(s)!
 const areaName = (p: { x: number; z: number }) =>
   cycleArea(p)
@@ -311,6 +311,12 @@ export class Interface {
         return saved
       },
     )
+    this.board.expandCity = build => g.expandCity(build)
+    this.board.visitDistrict = stage => {
+      this.panel = ''
+      g.mode('browse')
+      g.visitDistrict(stage)
+    }
     this.board.commitCivic = (lots) => {
       g.mode('browse')
       g.commit(lots)
@@ -603,6 +609,7 @@ export class Interface {
           ['家庭人生', 'K'],
           ['城市经济', 'Y'],
           ['公共服务', 'U'],
+          ['城市演化', 'O'],
           ['建筑总览', 'G'],
           ['撤销 / 重做', 'Ctrl + Z / Y'],
           ['隐藏 / 显示界面', 'H'],
@@ -656,6 +663,7 @@ export class Interface {
           .map(([i, j]) => '<div>' + i + '<b>' + j + '</b></div>')
           .join('')}</div>
     <div class="row lifeEntry">${btn('catalog', '建筑总览', 'catalog', 'ghost')}${btn('census', '居民名册', 'people', 'ghost')}${btn('life', '家庭人生', 'family', 'ghost')}</div>
+    <div class="row gap">${btn('board-14', '城市演化 · 扩建与世代 · O', 'grow', 'ghost')}</div>
     <div class="row gap">${btn('economy', '城市经济 · Y', 'chart', 'ghost')}${btn('board-13', '公共服务 · U', 'heart', 'ghost')}</div>
     <h4 class="bet">中环通勤 <b id="cbdJobs"></b></h4>
     <div class="jobs"><div>北郊通勤<b id="workers"></b></div><div>乘车中<b id="ontrain"></b></div><div>已到岗<b id="working"></b></div></div>
@@ -1711,7 +1719,7 @@ export class Interface {
         if (g.tool !== 'browse' || c.street) g.mode('browse')
         c.keys.clear()
         this.refresh()
-        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads, w.mobility)
+        this.catalog.show(w.lots, w.revision, o && isLot(o) ? o : undefined, w.roads, w.mobility, w.era?.stage ?? 0)
         return
       }
       case 'unpin':
@@ -2230,6 +2238,10 @@ export class Interface {
       case 'train':
       case 'person':
         this.panel = ''
+        if (a === 'person' && w.life.exits.has(i)) {
+          this.action('life-' + i)
+          return
+        }
         if (a === 'person' && !w.profiles[i]?.home) {
           this.note('这位居民正在等待新住所')
           break
@@ -2288,7 +2300,7 @@ export class Interface {
         break
       case 'export':
         download(
-          new Blob([JSON.stringify(g.state())], { type: 'application/json' }),
+          new Blob([encode(g.state())], { type: 'application/json' }),
           'Carrick-Utopia-晴屿湾-V' + metadata.version + '.json',
         )
         break
@@ -2466,12 +2478,12 @@ export class Interface {
     addEventListener('keydown', (e) => {
       const field = e.target as HTMLElement | null
       const editing = field && (field.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName))
-      if ((e.code === 'KeyY' || e.code === 'KeyU') && (editing || e.isComposing)) return
+      if ((e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && (editing || e.isComposing)) return
       if (this.board.open) {
-        if ((e.code === 'KeyK' || e.code === 'KeyY' || e.code === 'KeyU') && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        if ((e.code === 'KeyK' || e.code === 'KeyY' || e.code === 'KeyU' || e.code === 'KeyO') && !e.ctrlKey && !e.metaKey && !e.altKey &&
             !e.repeat && !e.isComposing && !editing) {
           e.preventDefault()
-          const tab = e.code === 'KeyU' ? 13 : e.code === 'KeyY' ? 12 : 11
+          const tab = e.code === 'KeyO' ? 14 : e.code === 'KeyU' ? 13 : e.code === 'KeyY' ? 12 : 11
           if (this.board.tab === tab) this.board.close()
           else this.board.show(tab)
           return
@@ -2651,6 +2663,7 @@ export class Interface {
         KeyK: 'life',
         KeyY: 'economy',
         KeyU: 'board-13',
+        KeyO: 'board-14',
         KeyN: 'coupe',
         KeyB: 'build',
         KeyL: 'plan',
