@@ -207,7 +207,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
   }
   const bob = moving ? 0.016 * (1 - sw * sw) : 0.003 * cos(time * 2.9 + p.id),
     y = 0.825 + bob,
-    reading = near && !young && !hands && seated && p.visit?.phase === '在家阅读',
+    reading = near && !wet && !young && !hands && seated && p.visit?.phase === '在家阅读',
     breath = reading ? sin(time * 1.55 + p.id) : 0,
     bookY = bob + 0.058 + 0.006 * breath
   k.add(coat, 0, 0.526 + bob, 0, 0.252, 0.34, 0.331, cloth)
@@ -316,7 +316,7 @@ export function pedestrian(k: Kit, p: Person, distance2: number, rain: boolean, 
     }
     if(hands) {cafeArm(k,hands,s,skin,cloth); continue}
     if (!young && !moving && !wet && !p.visit && hobbyHands(k, p, s, bob, time, cloth, skin, near)) continue
-    const hold = !reading && wet && s === 1,
+    const hold = wet && s === 1,
       armZ = s * (reading ? 0.19 : 0.181),
       elbow = working || seated ? 0.076 : hold ? 0.037 : -0.066 * swing - 0.017,
       hand = reading ? 0.245 : young && seated ? 0.202 + 0.016 * sin(time * 2 + s) : working || seated ? 0.228 + 0.036 * sin(time * 3 + s) : hold ? 0.166 : -swing * 0.131 + 0.025,
