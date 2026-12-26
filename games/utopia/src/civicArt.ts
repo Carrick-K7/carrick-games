@@ -1,3 +1,4 @@
+import { civicInside } from './civicInside.ts'
 import type { Lot } from './city.ts'
 import { type Kit, paper, cream, ink, glass, gold, iron } from './kit.ts'
 
@@ -6,7 +7,20 @@ export function civicBuilding(k: Kit, l: Lot, kind: 'hospital' | 'fire' | 'polic
   const wall = { hospital: paper, fire: 0xe78c60, police: 0xb6cad4, school: 0xf2c780 }[kind]
   const h = l.h - 1.5
   k.box(0, 0.08, 0, 8.58, 0.18, 8.58, 0xbec3ba)
-  k.box(0, h / 2, -0.6, 7.8, h, 5.8, wall)
+  // The lower floor is a real lobby with an open portal to the street.
+  k.box(0, (h + 2.38) / 2, -0.6, 7.8, h - 2.38, 5.8, wall)
+  k.box(0, 0.2, 0, 7.8, 0.04, 4.36, 0xddd7c6)
+  k.box(0, 1.22, -2.86, 7.8, 2.44, 1.36, cream)
+  k.box(0, 2.36, 0, 7.8, 0.09, 4.5, cream)
+  for (const s of [-1, 1]) {
+    k.box(3.84 * s, 1.22, 0, 0.12, 2.44, 4.43, wall)
+    k.box(2.31 * s, 1.22, 2.24, 3.18, 2.44, 0.13, wall)
+    k.box(s * 0.88, 1.15, 2.51, 0.24, 2.3, 0.62, color)
+    k.box(s * 0.735, 1.15, 2.52, 0.05, 2.3, 0.64, iron)
+  }
+  k.near = true
+  civicInside(k, kind)
+  k.near = false
   k.box(0, h, -0.6, 8.14, 0.24, 6.14, color)
   k.box(0, h + 0.13, -0.6, 7.75, 0.08, 5.75, iron)
   for (const s of [-1, 1]) {
@@ -34,10 +48,9 @@ export function civicBuilding(k: Kit, l: Lot, kind: 'hospital' | 'fire' | 'polic
       k.add('b', 0, 4.99, -0.6 + s * 1.55, 8.25, 0.18, 3.29, color, 0, 0, s * 0.25)
     }
   }
-  k.box(0, 2.85, 2.28, 2.36, 5.7, 1.02, kind === 'school' ? cream : color)
+  k.box(0, 4.02, 2.28, 2.36, 3.36, 1.02, kind === 'school' ? cream : color)
   k.box(0, 5.82, 2.28, 2.58, 0.24, 1.27, kind === 'school' ? color : paper)
-  k.box(0, 1.19, 2.81, 1.66, 2.06, 0.11, ink)
-  for (const s of [-1, 1]) k.box(s * 0.395, 1.21, 2.88, 0.72, 1.91, 0.06, glass)
+  k.box(0, 2.19, 2.52, 1.84, 0.33, 0.62, color)
   k.box(0, 2.39, 3.17, 2.7, 0.2, 1.29, kind === 'school' ? color : cream)
   if (kind === 'hospital') {
     k.box(0, 4.17, 2.85, 1.74, 0.54, 0.15, paper)

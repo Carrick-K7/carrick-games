@@ -14,7 +14,7 @@ import { banks } from './valley.ts'
 import { worksOutline, onLink, farmOutline, beachOutline, trailGround, ridgeY } from './places.ts'
 import { cycleArea, cycleWalk } from './cycleArt.ts'
 import { play } from './pets.ts'
-import { lotAngle, near, nearest, sampleAt } from './curves.ts'
+import { localPoint, offset, lotAngle, near, nearest, sampleAt } from './curves.ts'
 import { wood } from './botany.ts'
 import { type Point, clamp, dist, cos, sin, pi, lerp } from './math.ts'
 import { inside, east, west, edges, nodes, highway, len, tideBridge, onBridge, between } from './map.ts'
@@ -175,6 +175,11 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
   }
   const y = surface ?? cityGround(p)
   if (obstacles.hit(p, y)) return false
+  const car = w.coupe
+  if (car.owned && Math.abs(car.y - y) < 1.3 && dist(car, p) < 1.5) {
+    const q = localPoint(p, car, car.a)
+    if (Math.abs(q.x) < 1.06 && Math.abs(q.z) < .7) return false
+  }
   for (const c of w.cars) {
     if (Math.abs(c.x - p.x) > 3 || Math.abs(c.z - p.z) > 3 || Math.abs(c.y - y) > 1.3) continue
     const dx = p.x - c.x,
@@ -584,6 +589,32 @@ export class Street {
         }
       }
   }
+  pilot() {
+    const c = this.w.coupe
+    this.w.mount(null)
+    this.w.walker = this.w.rooms.player = null
+    this.mode = 'drive'
+    c.active = true
+    this.glance = 0
+    this.pitch = c.cockpit ? .07 : .34
+    this.step(0, new Set())
+  }
+  dismount() {
+    const c = this.w.coupe
+    if (c.bay < 0) return false
+    this.close()
+    this.walk(c)
+    // Try both doors. If the neighbouring stall is too close, use the
+    // pedestrian side of the aisle instead of spawning inside a parked car.
+    for (const u of [0,-1.37,-2.14]) for (const v of [-.86,.86,0]) {
+      const p = offset(c,c.a,u,v)
+      if (!canWalk(p,this.w,this.blocks)) continue
+      Object.assign(this,p,{y:ground(p,this.w)+.89,yaw:c.a+pi/2})
+      this.scan()
+      return true
+    }
+    return true
+  }
   drive(c: Car) {
     if (this.w.reserved(c)) return
     this.sitting = false
@@ -599,17 +630,39 @@ export class Street {
   }
   look(dx: number, dy: number) {
     if (this.guide?.route.length) this.glance = clamp(this.glance - dx * 0.0048, -2, 2)
-    else if (this.car) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
+    else if (this.car || this.w.coupe.active) this.glance = clamp(this.glance - dx * 0.0048, -1.25, 1.25)
     else this.yaw -= dx * 0.0048
     this.pitch = clamp(this.pitch + dy * 0.0043, -0.98, 1.05)
   }
   before(keys: Set<string>) {
+    const c = this.w.coupe
+    if (c.active) {
+      const held = (k: string, alt: string) => Number(keys.has(k) || keys.has(alt))
+      c.gas = held('KeyW','ArrowUp') - held('KeyS','ArrowDown')
+      c.wheel = held('KeyA','ArrowLeft') - held('KeyD','ArrowRight')
+      c.handbrake = !!held('ShiftLeft','ShiftRight')
+      return
+    }
     this.w.throttle = keys.has('KeyS') ? -1 : keys.has('KeyW') ? 1 : 0
     if (this.w.throttle) this.w.cruise = false
   }
   step(dt: number, keys: Set<string>) {
     if (this.guide) {
       this.guideStep(dt)
+      return
+    }
+    if (this.w.coupe.active) {
+      const c = this.w.coupe
+      this.glance *= Math.exp(-dt * 2)
+      this.yaw = c.a - pi / 2 + this.glance
+      let reach = c.cockpit ? -.16 : 3.72
+      if (!c.cockpit) {
+        while (reach > 1.2 && this.blocks.intersects(c,offset(c,this.yaw+pi/2,-reach,0),c.y+.95,.14))
+          reach -= .32
+      }
+      this.x = c.x + sin(this.yaw)*reach
+      this.z = c.z + cos(this.yaw)*reach
+      this.y = c.y + (c.cockpit ? .74 : .75+reach*.42) - reach * sin(c.slope)
       return
     }
     if (this.car) {
@@ -667,6 +720,10 @@ export class Street {
     }
   }
   close() {
+    if (this.w.coupe.active) {
+      this.w.coupe.cancel(this.w)
+      this.w.coupe.active = false
+    }
     this.w.rooms.player = null
     this.w.walker = null
     this.w.mount(null)

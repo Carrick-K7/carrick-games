@@ -39,6 +39,7 @@ export type State = {
   breakfast?: unknown
   pets?: unknown
   social?: unknown
+  coupe?: unknown
   traffic?: unknown
   passengerTrips?: number
   handovers?: number
@@ -220,6 +221,7 @@ export function parse(json: string): State {
     breakfast: o.breakfast,
     social: o.social,
     pets: o.pets,
+    coupe: o.coupe,
     traffic: Array.isArray(o.traffic) ? o.traffic : undefined,
     passengerTrips: Number.isSafeInteger(o.passengerTrips) && o.passengerTrips > 0 ? o.passengerTrips : 0,
     handovers: Number.isSafeInteger(o.handovers) && o.handovers > 0 ? o.handovers : 0,
@@ -302,6 +304,7 @@ export function snapshot(w: Simulation, stars: Set<number>, quality: number, dof
     breakfast: w.breakfast.save(w),
     social: w.social.snapshot(),
     pets: w.pets.snapshot(),
+    coupe: w.coupe.save(),
     traffic: w.drivers.save(w),
     passengerTrips: w.drivers.trips,
     handovers: w.drivers.changes,
@@ -333,6 +336,7 @@ export function restoreCity(s: State, previous?: Simulation) {
   w.drivers.trips = s.passengerTrips ?? 0
   w.drivers.changes = s.handovers ?? 0
   const traffic = w.drivers.restore(w, s.traffic, previous)
+  w.coupe.restore(w,s.coupe)
   w.trip.restore(w, s.away, traffic)
   w.breakfast.restore(w, s.breakfast, previous)
   w.pets.restore(s.pets)

@@ -31,6 +31,7 @@ import { room } from './interiors.ts'
 import { design } from './designs.ts'
 import { address, record, studentRole, type Profile, type Entry } from './routines.ts'
 import { civic, residentsAt, capacity, makeLot } from './city.ts'
+import { Coupe } from './coupe.ts'
 import { Parking, garageAt, spaces, type Maneuver, type Garage, garages } from './parking.ts'
 import { Rides } from './rides.ts'
 import { islandRoutine, homesteads } from './islanders.ts'
@@ -417,6 +418,7 @@ export class Simulation {
   rides = new Rides()
   rooms = new Rooms()
   trip = new AirportTrip()
+  readonly coupe = new Coupe()
   parking = new Parking()
   minutes = 980
   speed = 1
@@ -485,6 +487,21 @@ export class Simulation {
     lifeData?: unknown,
   ) {
     this.network = createRoadNetwork(roads, mobility)
+    this.rooms.onService = (l,item) => {
+      if (!this.coupe.stamps.includes(item)) this.coupe.stamps.push(item)
+      const stamp = ' · 集章 ' + this.coupe.stamps.length + '/4'
+      if (l.kind === 'school')
+        return '公开课 · 全校 ' + this.people.filter(p => p.school === l).length + ' 人' + stamp
+      if (l.kind === 'fire') {
+        const call = this.services.state.calls.find(c=>c.kind==='fire' && c.exercise) ??
+          this.services.open(this, 'fire')
+        return (call ? '消防演练 #' + call.no + ' · U 查看' : '队伍繁忙 · 完成安全培训') + stamp
+      }
+      if (l.kind === 'hospital')
+        return '登记完成 · 出勤救护车 ' + this.services.state.calls.filter(c=>c.kind==='health' && c.car>=0).length + ' 辆' + stamp
+      const near = this.people.filter(p=>p.home).sort((a,b)=>dist(a.home!,l)-dist(b.home!,l))[0]
+      return (near ? '物品已归还给' + near.name : '物品已登记') + stamp
+    }
     this.paths = routing(this.network)
     const { nodes, edges } = this.network
     this.wave = new Float64Array(nodes.length).fill(-100)
@@ -1552,6 +1569,12 @@ export class Simulation {
     p.a = Math.atan2(p.z - b.z, b.x - p.x)
     const step = Math.min(d, dt * v)
     const t = d > 0 ? step / d : 1
+    if (!spawn && this.coupe.blocksWalker(p,b,t)) {
+      p.speed=0
+      p.action='等待车辆通过'
+      return
+    }
+    if(p.action==='等待车辆通过') p.action=p.purpose ?? '前往目的地'
     p.x += (b.x - p.x) * t
     p.z += (b.z - p.z) * t
     p.walk += step * 6.9
@@ -1732,6 +1755,7 @@ export class Simulation {
         c.dest = label(c.goal)
         c.action = '驶回街道'
       }
+      this.coupe.wake(this)
       return
     }
     const L = laneSpan(c.from, c.to),
@@ -2036,8 +2060,12 @@ export class Simulation {
           record(p, this.minutes, field ? -2 : -1, field ? (!p.at ? 0 : 1) : p.action === '回家' ? 0 : 1)
         } else this.walk(p, dt)
       }
+      this.coupe.tick(this,dt)
       for (const c of this.cars) {
-        this.drive(c, dt)
+        if (this.coupe.blocks(c,dt)) {
+          c.speed=0
+          c.action='礼让自驾车辆'
+        } else this.drive(c, dt)
         this.drivers.sync(this, c)
         const order = c.ev?.order
         if (order?.aboard) {

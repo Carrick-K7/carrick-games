@@ -23,6 +23,8 @@ import { street } from './interiors.ts'
 import { size } from './city.ts'
 import { tile, imageOf } from './thumbs.ts'
 import { address, diary, remoteWork } from './routines.ts'
+import { driveMap } from './driveMap.ts'
+import { finishes } from './coupe.ts'
 import { garages, slotCount } from './parking.ts'
 import type { Activity } from './rides.ts'
 import { portCalls } from './water.ts'
@@ -41,7 +43,7 @@ import { postcard } from './postcard.ts'
 import { icon, logo } from './icons.ts'
 import { Game, type Tool } from './game.ts'
 import { isLot, viewpoints } from './camera.ts'
-import { plans, population, district, type Kind, type Lot } from './city.ts'
+import { civicKinds, plans, population, district, type Kind, type Lot } from './city.ts'
 import { clock, pi } from './math.ts'
 import { type Person } from './simulation.ts'
 import { read, parse, weatherNames, download } from './save.ts'
@@ -282,6 +284,7 @@ export class Interface {
    <div id="utilities" class="glass">${ib('sound', '声音与音乐', 'mute')}${ib('photo', '保存无界面照片 · P', 'camera')}${ib('gear', '偏好设置与操作')}</div>
    <div id="vertical" class="glass"><button data-do="north" title="正北朝上" class="icon"><svg id="needle" width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="none" stroke="#afc5c5"/><path d="M11 17L16 4l5 13-5-2z" fill="#e66b4b"/><path d="M11 17l5-2 5 2-5 11z" fill="#54938b"/></svg></button>${ib('home', '回到全景 · Home')}${sep}${ib('plus', '拉近')}${ib('minus', '拉远')}${sep}
    <button type="button" data-do="traffic" title="交通管理 · J" aria-keyshortcuts="J">${icon('traffic')}交通</button>${ib('hide', '隐藏界面 · H')}</div>
+   <canvas id="driveMap" width="360" height="338" aria-label="车头朝上 · 蓝色 P 为最近停车场入口" hidden></canvas>
    <div id="guide"></div><div id="streetbar" class="glass"></div>
    <nav id="dock" class="glass">${(Object.entries(toolNames) as [Tool, string][]).map(([v, s]) => btn(v, s, v)).join('')}${btn('grow', '规划', 'grow')}${sep}${btn('explore', '漫游', 'walk')}${btn('tour', '巡游', 'tour')}${btn('catalog', '建筑', 'catalog')}${btn('board', '看板', 'chart')}</nav>
    <div id="cityBoard" hidden></div><div id="waterControls" hidden></div>
@@ -384,6 +387,11 @@ export class Interface {
       const books = w.lots.some((l) => l.kind === 'library')
       html =
         header('漫游晴屿湾') +
+        '<div class="lineMenu"><b>湾岸自驾</b><span>' + Math.floor(w.coupe.distance) + ' m · 泊车 ' + w.coupe.parks + ' 次</span><div class="row">' +
+        btn('coupe', w.coupe.owned ? '回到我的车' : '自由驾驶 · N', 'car', 'cta') +
+        btn('paint', '换色 · '+['赤橙','薄荷','明黄','海蓝','莓紫'][finishes.indexOf(w.coupe.color)], '', 'ghost') +
+        '</div><small>选择停车场调车 · P 自动出入库</small><div class="row">' +
+        garages.map((g,i) => btn('coupe-'+i,g.name,'','ghost')).join('')+'</div></div>' +
         '<div class="row lifeEntry">' +
         btn('board-7', '南湾乐园与近海', 'pin', 'cta') +
         btn('board-5', '澄光机器人', 'layers', 'ghost') +
@@ -445,6 +453,10 @@ export class Interface {
           .join('') +
         '</div>' +
         '<div class="row gap">' +
+        btn('board-13','公共服务 · 集章 '+w.coupe.stamps.length+'/4','','ghost') +
+        civicKinds.map((k, i) => w.lots.some((l) => l.kind === k && room(l))
+          ? btn('inside-' + k, ['医院', '消防站', '警局', '学校'][i], '', 'ghost') : '').join('') +
+        '</div><div class="row gap">' +
         btn('journey', w.trip.owner ? '继续跟随旅客' : '空港之旅', 'train', 'ghost') +
         btn('hall', '候机大厅', '', 'ghost') +
         '</div>' +
@@ -586,6 +598,8 @@ export class Interface {
           ['旋转建筑', 'R'],
           ['筑路 / 取消起点', 'L / Esc'],
           ['交通管理 / 切换工具', 'J / 1–5'],
+          ['自由驾驶 / 泊车 / 切换视角', 'N / P / V'],
+          ['转向 / 倒车 / 急停 / 下车','AD / S / Shift / F'],
           ['家庭人生', 'K'],
           ['城市经济', 'Y'],
           ['公共服务', 'U'],
@@ -846,10 +860,17 @@ export class Interface {
     g.canvas.dataset.view = mode
     g.canvas.classList.toggle('onfoot', !!person)
     by('ui').classList.toggle('first', !!person)
+    by('driveMap').hidden = !w.coupe.active
     const sbar = by('streetbar')
+    sbar.classList.toggle('coupeBar',w.coupe.active)
     if (person) {
       const car = person.car
-      sbar.innerHTML = person.hall
+      sbar.innerHTML = w.coupe.active
+        ? '<div class="speed"><b id="km"></b> km/h</div><div class="directions"><b id="turns"></b><small id="driveHelp"></small></div>' +
+          btn('parkCar', '泊车 · P', '', 'cta') +
+          btn('perspective', w.coupe.cockpit ? '跟车 · V' : '车内 · V', '', 'ghost') +
+          btn('stepOut', '下车 · F') + ib('exitView', '返回全景 · Esc', 'close')
+        : person.hall
         ? '<div class="directions"><b>湾区空港 · A3 候机厅</b><small>WASD 行走 · 拖动环顾</small></div>' +
           btn('exitView', '返回全景 · Esc')
         : car
@@ -959,8 +980,22 @@ export class Interface {
     }
     const ride = d.activity?.mode
     const pad = by('waterControls')
-    pad.hidden = !ride || !marine(ride)
-    if (!pad.hidden) {
+    const foot = !!person && !person.car && !person.guide && matchMedia('(any-pointer: coarse)').matches
+    pad.hidden = !foot && (!ride || !marine(ride))
+    pad.classList.toggle('roadPad',foot)
+    if (foot) {
+      pad.innerHTML = ['KeyA','KeyD','KeyS','KeyW',...(w.coupe.active?['ShiftLeft']:[])]
+        .map((key,i)=>'<button data-key="'+key+'">'+['左','右','退','进','刹'][i]+'</button>').join('')
+      for (const button of pad.querySelectorAll<HTMLButtonElement>('[data-key]')) {
+        const key = button.dataset.key!
+        button.onpointerdown = (event) => {
+          event.preventDefault()
+          button.setPointerCapture(event.pointerId)
+          d.keys.add(key)
+        }
+        button.onlostpointercapture = button.onpointercancel = button.onpointerup = () => d.keys.delete(key)
+      }
+    } else if (!pad.hidden) {
       pad.innerHTML =
         ['A', 'W', 'S', 'D']
           .map((s, i) => '<button data-paddle="' + s + '">' + ['←', '↑', '↓', '→'][i] + '</button>')
@@ -1154,7 +1189,18 @@ export class Interface {
     }
     if (c.street) {
       const v = c.street
-      if (v.car) {
+      if (w.coupe.active) {
+        const car = w.coupe
+        driveMap(by('driveMap') as HTMLCanvasElement,w)
+        put('km', String(Math.round(Math.abs(car.speed)*3.6)))
+        const m = car.assist
+        const status = m ? (m.phase==='exit'||m.phase==='back'?'自动出库':'自动入库') :
+          car.bay>=0 ? '已停好 · P 出库' : car.speed<0 ? '倒车' : '自由驾驶'
+        put('turns', car.message || status + ' · ' + car.road)
+        put('driveHelp', m ? 'P 取消辅助' : 'W 加速 · S 减速倒车 · AD 转向 · Shift 急停')
+        act('parkCar').textContent = (m||car.queued?'取消':car.bay>=0?'出库':'泊车')+' · P'
+        act('stepOut').hidden = car.bay<0
+      } else if (v.car) {
         put('km', String(Math.round(v.car.speed * 7.2)))
         put('turns', v.roadName)
         put('driveHelp', (v.car.speed < 0.2 ? v.car.action + ' · ' : '') + 'W 加速 · S 刹车 · Q 巡航')
@@ -1192,6 +1238,7 @@ export class Interface {
         const drive = by('streetbar').querySelector<HTMLButtonElement>('[data-do=drive]')
         if (drive) {
           drive.hidden = !!v.guide
+          if (w.coupe.owned && dist(w.coupe,v)<10) drive.textContent='回到我的车 · F'
         }
         act('enter').hidden = !v.nearby && !v.stationDoor && !v.bridgeDoor && !onPlatform
         if (onPlatform) act('enter').textContent = '扶梯出站 · E'
@@ -1799,12 +1846,41 @@ export class Interface {
         c.explore(w).walk(point)
         break
       }
+      case 'paint':
+        w.coupe.color = finishes[(finishes.indexOf(w.coupe.color)+1)%finishes.length]
+        break
+      case 'coupe': {
+        const car = w.coupe
+        if (x !== undefined ? !car.garage(w,i) : !car.owned && !garages.some((_,j)=>car.garage(w,j))) {
+          this.note('车位已满，请换一处停车场')
+          break
+        }
+        this.panel=''
+        g.mode('browse')
+        c.explore(w).pilot()
+        w.speed=1
+        this.note(car.bay>=0?'P 自动出库 · F 下车步行':'WASD 驾驶 · V 切换视角')
+        break
+      }
+      case 'perspective':
+        if (c.street && w.coupe.active) {
+          w.coupe.cockpit = !w.coupe.cockpit
+          c.street.pitch = w.coupe.cockpit ? .07 : .34
+        }
+        break
+      case 'parkCar':
+        if (w.coupe.active) this.note(w.coupe.park(w))
+        break
       case 'ride':
       case 'drive': {
         if (c.street?.guide) {
           if (c.street.guide.gate && !c.street.guide.route.length)
             c.street.rideStation(c.street.guide.gate, true, true)
           break
+        }
+        if (a==='drive' && c.street && w.coupe.owned && dist(w.coupe,c.street)<10) {
+          this.action('coupe')
+          return
         }
         const point = c.street || c.now
         const pool = w.cars.filter(
@@ -1861,7 +1937,10 @@ export class Interface {
         w.cruise = !w.cruise
         break
       case 'stepOut':
-        if (c.street?.car) c.street.walk({ ...c.street })
+        if (w.coupe.active) {
+          c.keys.clear()
+          if (!c.street?.dismount()) this.note('请先在停车场泊车')
+        } else if (c.street?.car) c.street.walk({ ...c.street })
         break
       case 'liftExit':
       case 'enter':
@@ -1994,6 +2073,7 @@ export class Interface {
       }
       case 'exitView':
         if (c.street) {
+          if (w.coupe.active && w.coupe.bay<0) this.note('15 秒后自动移车入库 · 按 N 继续驾驶')
           c.stop()
           Object.assign(c.goal, { pitch: 0.776, d: 67, y: 3 })
         } else if (c.seat) c.reset()
@@ -2485,6 +2565,13 @@ export class Interface {
       }
       if (c.street && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const v = c.street
+        if (g.world.coupe.active && ['KeyP','KeyV','KeyF','KeyE','ArrowDown'].includes(e.code)) {
+          e.preventDefault()
+          if (e.repeat) return
+          if (e.code === 'ArrowDown') c.keys.add(e.code)
+          else this.action(e.code === 'KeyP' ? 'parkCar' : e.code==='KeyV'?'perspective':'stepOut')
+          return
+        }
         if (!['KeyH', 'KeyP', 'Space', 'Home'].includes(e.code)) {
           if (e.repeat) return
           if (v.hall && ['KeyE', 'KeyF'].includes(e.code)) return
@@ -2560,6 +2647,7 @@ export class Interface {
         KeyK: 'life',
         KeyY: 'economy',
         KeyU: 'board-13',
+        KeyN: 'coupe',
         KeyB: 'build',
         KeyL: 'plan',
         KeyJ: 'traffic',

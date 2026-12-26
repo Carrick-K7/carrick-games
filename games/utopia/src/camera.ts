@@ -424,7 +424,7 @@ export class CameraRig {
       const v = this.street
       v.step(dt, this.keys)
       const yaw = v.yaw,
-        pitch = v.pitch - (v.car?.slope ?? 0)
+        pitch = v.pitch - (v.w.coupe.active ? v.w.coupe.slope : v.car?.slope ?? 0)
       this.cam.position.set(v.x, v.y, v.z)
       this.cam.rotation.set(-pitch, yaw, 0, 'YXZ')
       Object.assign(n, { x: v.x, y: v.y, z: v.z, yaw, pitch, d: 9 })

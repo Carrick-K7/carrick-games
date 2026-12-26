@@ -1,4 +1,4 @@
-import type { Lot } from './city.ts'
+import { civic, type Lot } from './city.ts'
 import { childRoutine, upperFloor } from './childhood.ts'
 import { design, isCoffee } from './designs.ts'
 import { clock, pi, clamp, dist } from './math.ts'
@@ -31,8 +31,11 @@ export type Visit = {
   furniture?: { x: number; z: number; a: number; standX: number; standZ: number; floor?: number }
 }
 export type Pocket = { loan: boolean; purchases: number; last: string }
+export const counterService = { hospital: '急诊登记', school: '旁听公开课', police: '失物招领', fire: '消防演练' }
+const shifts = { hospital: '接诊分流', school: '课堂教学', police: '接待报案', fire: '检查救援装备' }
 const service = ['现磨咖啡', '可颂', '郁金香', '诗集', '蜜橘', '汤面', '茉莉茶', '爵士唱片', '冰淇淋']
 export function hours(l: Lot) {
+  if (l.kind === 'school') return [450, 1020]
   if (l.kind === 'library') return [480, 1200]
   if (l.kind === 'clinic') return [480, 1080]
   if (l.kind === 'shop')
@@ -54,6 +57,7 @@ export const opened = (l: Lot, m: number) => {
   return m >= a && m < b
 }
 export function sales(l: Lot, loan: boolean) {
+  if (civic(l.kind)) return counterService[l.kind]
   if (dwelling(l)) return '开关灯'
   if (l.kind === 'library') return loan ? '归还图书' : '借阅图书'
   if (l.kind === 'clinic') return '挂号问诊'
@@ -114,6 +118,7 @@ function chair(l: Lot, i: number) {
   return { x, z, a: -pi / 2, standX: x - Math.sign(x) * 0.57, standZ: z - 0.09 }
 }
 export class Rooms {
+  onService?: (l: Lot, item: string) => string
   checkout?: (p: Person, l: Lot) => number
   watching?: Person
   visitors = new Set<Person>()
@@ -143,6 +148,7 @@ export class Rooms {
     if (!opened(l, m)) return '休息中 · ' + hoursText(l)
     if (this.purchase) return '正在准备，请稍候'
     const item =
+      civic(l.kind) ? counterService[l.kind] :
       l.kind === 'library'
         ? this.pocket.loan
           ? '归还图书'
@@ -166,6 +172,7 @@ export class Rooms {
       else if (p.l.kind === 'shop') this.pocket.purchases++
       this.pocket.last = p.item
       this.message =
+        civic(p.l.kind) ? this.onService?.(p.l, p.item) ?? p.item + '已完成' :
         p.l.kind === 'library'
           ? this.pocket.loan
             ? '已借阅《潮汐图志》'
@@ -356,6 +363,10 @@ export class Rooms {
       if (r.visit && r.visit.employee === employee && r.visit.unit === j) used.add(r.visit.slot)
     let slot = 0
     while (used.has(slot)) slot++
+    if (!employee && l.kind === 'school' && (slot >= seats(l) || this.free(l)<0)) {
+      p.action = '楼上上课'
+      return
+    }
     // Extra employees in larger buildings work upstairs, away from the public floor.
     if (employee && slot >= countStaff(l)) {
       p.action = '楼上办公'
@@ -411,7 +422,7 @@ export class Rooms {
       else
         set(
           v,
-          isCoffee(l) ? '开门亮灯' : '准备营业',
+          civic(l.kind) ? '准备值班' : isCoffee(l) ? '开门亮灯' : '准备营业',
           2.2,
           [0, 0.14],
           [l.kind === 'clinic' ? 2.15 : 1.41, -0.15],
@@ -427,6 +438,20 @@ export class Rooms {
   queue(p: Person, v: Visit) {
     const l = v.l
     v.waiting = false
+    if (l.kind === 'school') {
+      // Reserve a desk before walking down the aisle.
+      const i = this.free(l)
+      if (i<0) { this.waitForSeat(v); return }
+      const seat = chair(l,i)
+      v.seat=i
+      set(v,'上课中',30,[0,.08],[seat.standX,.08],[seat.standX,seat.standZ,seat.a])
+      v.furniture=seat
+      return
+    }
+    if (civic(l.kind)) {
+      set(v,counterService[l.kind],3,[0,1.21],[-.6+.52*v.slot,-.18,pi/2])
+      return
+    }
     if (l.kind === 'library') {
       set(v, p.loan ? '归还图书' : '办理借阅', 3, [0, 1.7], kiosk(l))
       return
@@ -466,7 +491,7 @@ export class Rooms {
         [0, 0.19],
       ]
     if (!dwelling(l)) path.push([e.x, e.z + 0.18, -pi / 2])
-    set(v, v.employee ? '打烊离店' : '准备出门', 0, ...path)
+    set(v, v.employee ? civic(l.kind) ? '下班离岗' : '打烊离店' : '准备出门', 0, ...path)
   }
   next(p: Person, v: Visit, m: number, preview = false) {
     const { l, phase } = v
@@ -544,6 +569,7 @@ export class Rooms {
       } else {
         const order = this.orders.has(l.id)
         const stage =
+          civic(l.kind) ? shifts[l.kind] :
           m > hours(l)[1] - 15
             ? '收拾柜台'
             : l.kind === 'clinic'
@@ -612,7 +638,7 @@ export class Rooms {
       const reading = l.kind === 'library' || (l.kind === 'shop' && design(l) === 3)
       set(
         v,
-        reading ? '靠窗阅读' : l.kind === 'clinic' ? '候诊休息' : isCoffee(l) ? '坐下喝咖啡' : '坐下休息',
+        l.kind === 'school' ? '上课中' : reading ? '靠窗阅读' : l.kind === 'clinic' ? '候诊休息' : isCoffee(l) ? '坐下喝咖啡' : '坐下休息',
         30,
         [0, aisle],
         [seat.standX, aisle],
