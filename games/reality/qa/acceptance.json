@@ -590,6 +590,36 @@
    "grade": "模拟",
    "item": "空间回声、车内与室外降雨、玻璃水滴、湿路面和灯光复测。",
    "url": "qa/weather.md"
+  },
+  "vFront": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "八款巴士的照片来源、年款、对比图、驾驶位与实测尺寸",
+   "url": "qa/vehicles-sources.md"
+  },
+  "vDoors": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "站台到车门及车内通路的开度、净距与接驳复测",
+   "url": "qa/vehicles-doors.md"
+  },
+  "vDrive": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "车辆运动与三组电驱声试听记录",
+   "url": "qa/vehicles-driving.md"
+  },
+  "vWeather": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "雨刷视野、仪表与灯光、开关门混音",
+   "url": "qa/vehicles-weather.md"
+  },
+  "vHire": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "出租车上下客侧、车门与计程记录",
+   "url": "qa/vehicles-hire.md"
   }
  },
  "items": {
@@ -888,6 +918,71 @@
    "ngee",
    "coverage"
   ],
+  "070": [
+   "通过",
+   "对照 Wright Eclipse Gemini 2 双层窗带、下沉的前风挡、后部格栅与楼梯位置。站台视角能看到上层侧窗与下层车门。轴距按模型记录，宽高留待实车规格补证。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
+   "vFront",
+   "vDoors"
+  ],
+  "071": [
+   "通过",
+   "按 Euro VI 首批双门车复核双层前窗、长臂镜、车轴和前门扶手。前门全行程抽取 101 个开度，台阶与通道无门扇阻挡。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs",
+   "vFront",
+   "vDoors"
+  ],
+  "072": [
+   "通过",
+   "三门量产型加长后悬，第三门在后轮之后，另设右后楼梯。逐门操作、联锁和存读档通过，三条乘客路径避开座椅、门扇与楼梯。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node check-sg-doors.mjs • tests/sg-doors.spec.ts",
+   "vFront",
+   "vDoors"
+  ],
+  "073": [
+   "通过",
+   "A22 车长 12.049 米。对照低地板区、侧窗和车顶设备，在 Pioneer 双向六站复核前、中门完整开口位置，均落在站台内。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-platforms.mjs",
+   "vFront",
+   "vDoors"
+  ],
+  "074": [
+   "通过",
+   "按 O530 C1 改款复核前脸、灯组、轮拱，驾驶位对照双 A 柱、外镜、前门框和雨刷视野。三项可比外形尺寸偏差最大 1.37%。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-displays.mjs && node check-sg-wipers.mjs",
+   "vFront",
+   "vWeather"
+  ],
+  "075": [
+   "通过",
+   "按 Gemilang Euro IV 车身复核前后悬、车头包角、侧窗、双门及后机舱。以同系训练车对照尾部结构，夜间制动与转向组合能辨认。后期批次的门区仅作参考。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-displays.mjs && node check-sg-wipers.mjs",
+   "vFront",
+   "vWeather"
+  ],
+  "076": [
+   "通过",
+   "B12 对照前段高舱、侧导轨、后顶盖、侧视屏和驾驶显示。将起步电机、低速提示、松油门回收三路分开试听，再查雨天与门声混音。声音为本地合成。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs • qa/mix-film.mjs --ev-stems • qa/vehicles-cues.mjs",
+   "vFront",
+   "vDrive",
+   "vWeather"
+  ],
+  "077": [
+   "通过",
+   "N12 与 B12 同机位对照。两段低顶舱、两侧格栅、三门后侧板和竖向尾灯可辨。门区、车身和司机位对照量产车，车尾细节参考展车，保留批次局限。",
+   "node qa/vehicles-measure.mjs && node qa/vehicles-views.mjs && node check-sg-coaches.mjs && node qa/vehicles-displays.mjs && node check-sg-wipers.mjs",
+   "vFront",
+   "vWeather"
+  ],
+  "078": [
+   "通过",
+   "八款右舵车复核眼点、外镜或侧视屏、雨刷与门键反馈。前、侧屏随线路和方向变化，后屏随线路号变化。实测 19 道门的独立反馈与转向灯复位。",
+   "node qa/vehicles-displays.mjs && node check-sg-wipers.mjs • tests/sg-wipers.spec.ts • tests/sg-doors.spec.ts",
+   "vFront",
+   "vWeather",
+   "vDoors"
+  ],
   "079": [
    "通过",
    "参考当地 Prius 出租车及同代右舵车厢，复核顶灯、后视镜、后座与模拟计价器。5 条线路接送、1,670 个门边位置，乘客中心与门扇最小距离 0.364 米。拆分上车计时和地图步行路线后，浏览器接客、计费、恢复、下客与空车复位通过。",
@@ -1019,6 +1114,13 @@
    "node check-sg-services.mjs",
    "visibleDec",
    "rosterDec"
+  ],
+  "100": [
+   "通过",
+   "8 款巴士在 11 座转换站、Pioneer 六站及文礼到发门复测，1,856 段接驳共 359,523 个点无阻隔。按实际停靠门落脚，复测文礼东厅回车、过街及出租车左后门。",
+   "node qa/vehicles-platforms.mjs && node check-pioneer.mjs && node check-kerbs.mjs • tests/sg-hire.spec.ts",
+   "vDoors",
+   "vHire"
   ],
   "101": [
    "通过",
