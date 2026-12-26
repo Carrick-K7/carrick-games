@@ -2,7 +2,7 @@
 // live history of via-way restrictions. The polyline follows actual lane
 // offsets. Nothing here authorises a connection at a planar intersection.
 import {db,nearby,junctionKey,track,footWays} from './sg-net.js'
-import {routeOptions,wayOpen,openLanes,turnOpen,advanceTurn,controlOpen,laneChoices,offset,activeWindows,permitted} from './sg-rights.js'
+import {routeOptions,wayOpen,openLanes,turnOpen,advanceTurn,controlOpen,laneChoices,deferredArrow,arrows,offset,activeWindows,permitted} from './sg-rights.js'
 const {min,max,abs,cos,sin,atan2,hypot}=Math
 const clamp=(x,a,b)=>max(a,min(b,x))
 const firstLane=mask=>31-Math.clz32(mask&-mask)
@@ -232,6 +232,20 @@ function factor(w,o){
  if(o.bit===8)return w.walk||w[0]===7?1:1.18
  return w[0]===6?1.8:w[0]===5?1.23:w[0]===4?1.08:1
 }
+// Carry the choice across the near carriageway of a divided road.
+// An unmarked bit of median cannot give every approach lane a free
+// choice at the second stop line. 16 denotes two right turns making a U.
+function pocket(a,b,angle,o,context){
+ if(o.bit===8||a.w===b.w||b.w[7]>30)return null
+ if(angle>.72&&angle<2.28&&b.w[2]>1&&!arrows(b.w,b.m)){
+  const marks=arrows(a.w,a.m)
+  if(marks?.some(v=>v&8)&&marks.some(v=>v&4))return {marks,kind:16}
+ }
+ const marks=deferredArrow(a.w,a.to,a.m,b.w,b.m,angle,o,context)
+ return marks&&{marks,kind:0}
+}
+const direction=(pending,angle)=>pending&16?(angle>.72?8:4):abs(angle)<.48?2:angle<0?1:4
+const finish=a=>a.to===(a.m===1?a.w[5].length-2:0)
 export function roadRoute(from,to,options={}){
  const o=localAreas(settings(options),from,to,options.ends)
  const graph=roadGraph(o.bit===8)
@@ -255,7 +269,7 @@ export function roadRoute(from,to,options={}){
  const maxMetres=options.maxMetres??Infinity
  const heap=[],seen=new Map()
  let answer=null,limit=Infinity,visited=0
- function offer(a,context,prev,angle,lanes,start=0,srcPoint=null,initial=0,srcIndex){
+ function offer(a,context,prev,angle,lanes,pending=0,start=0,srcPoint=null,initial=0,srcIndex){
   const g=(prev?.cost||initial)+(o.bit===8?0:abs(angle)*3)
   const meters=prev?.metres||0
   const f=factor(a.w,o)
@@ -266,22 +280,23 @@ export function roadRoute(from,to,options={}){
    answer={a,prev,angle,lanes,start,end:d.t,srcPoint,dstPoint:d.point,srcIndex,dstIndex:d.index}
   }
   const metres=meters+a.l-start
-  // Only the first visit is committed to the driver's current lane.
+  // Only the initial approach is committed to the driver's current lane.
   // After a legal detour the same arc and turn history may be reached
   // from another lane. Do not prune this return as the starting state.
   const cost=g+(a.l-start)*f,arc=a.i+graphStride*context
-  const key=!prev&&from.lane!=null?-arc:arc
+  const initialLane=from.lane!=null&&(!prev||prev.initialLane&&a.w===prev.a.w&&a.from===prev.a.to)
+  const key=(arc*32+pending)*(initialLane?-1:1)
   if(cost>=limit||metres>maxMetres||cost>=(seen.get(key)??Infinity))return
   const dx=a.w[5][a.to]-to.x,dz=a.w[5][a.to+1]-to.z
   // The snapped terminal may differ from the caller's coordinate.
   const rank=cost+max(0,hypot(dx,dz)-margin-12)
   if(rank>=limit)return
   seen.set(key,cost)
-  push(heap,{a,context,prev,cost,key,metres,rank,angle,lanes,start,end:a.l,srcPoint,srcIndex})
+  push(heap,{a,context,prev,cost,key,pending,initialLane,metres,rank,angle,lanes,start,end:a.l,srcPoint,srcIndex})
  }
  for(const {a,t,point,penalty,index}of src){
   if(graph.component&&!components.has(graph.component[a.i]))continue
-  offer(a,o.bit===8?0:advanceTurn(0,a.id),null,0,0,t,point,penalty,index)
+  offer(a,o.bit===8?0:advanceTurn(0,a.id),null,0,0,0,t,point,penalty,index)
  }
  while(heap.length){
   const q=pop(heap)
@@ -289,8 +304,23 @@ export function roadRoute(from,to,options={}){
   if(q.cost!==seen.get(q.key))continue
   visited++
   nextArcs(graph,q.a,q.context,o,(b,at,lanes,angle)=>{
-   if(!q.prev&&from.lane!=null&&!(lanes&(1<<from.lane)))return
-   offer(b,at,q,angle,lanes)
+   if(q.pending&&finish(q.a)&&!(q.pending&direction(q.pending,angle)))return
+   let available=lanes
+   if(q.initialLane){
+    // A shape point is not a new opportunity to change lanes. Use the
+    // same minimum approach length as the ambient driving policy.
+    const n=q.prev?min(12,max(0,Math.floor((q.metres-15)/12))):0
+    const low=max(0,from.lane-n),high=min(15,from.lane+n)
+    available&=((1<<(high+1))-1)^((1<<low)-1)
+    if(!available)return
+   }
+   const choice=pocket(q.a,b,angle,o,q.context)
+   let pending=q.a.w===b.w?q.pending:0
+   if(choice){
+    pending=choice.kind
+    for(let j=0;j<choice.marks.length;j++)if(available&1<<j)pending|=choice.marks[j]||15
+   }
+   offer(b,at,q,angle,lanes,pending)
   })
  }
  if(!answer)return null
@@ -302,16 +332,56 @@ function lanePath(tail,o){
  for(let q=tail;q;q=q.prev)chain.push(q)
  chain.reverse()
  const legs=[],path=[]
+ const choices=chain.map((q,i)=>chain[i+1]?.lanes??openLanes(q.a.w,q.a.m,o))
+ for(let i=0;i<chain.length-2;i++){
+  const next=chain[i+1]
+  if(!next.pending||chain[i].a.w===next.a.w)continue
+  let last=i+1
+  while(last+1<chain.length&&chain[last+1].a.w===next.a.w)last++
+  if(last+1===chain.length||!finish(chain[last].a))continue
+  const prior=chain[i]
+  const intent=pocket(prior.a,next.a,next.angle,o,prior.context)
+  if(!intent)continue
+  const needed=direction(next.pending,chain[last+1].angle)
+  const mask=intent.marks.reduce((bits,k,j)=>!k||k&needed?bits|1<<j:bits,0)
+  choices[i]&=mask
+  if(!choices[i])return null
+  // The marked turn pockets feed the corresponding outer lanes of
+  // the short connector. Keep parallel turning vehicles in lane order.
+  if(needed!==2){
+   const slots=lastLane(choices[i])-firstLane(choices[i])+1
+   for(let j=i+1;j<=last;j++){
+    const first=needed===1?firstLane(choices[j]):max(0,lastLane(choices[j])-slots+1)
+    choices[j]&=((1<<slots)-1)<<first
+   }
+  }
+ }
  let lane=tail.dstPoint.lane
  for(let i=chain.length-1;i>=0;i--){
   const {a,start,end}=chain[i],next=chain[i+1],angle=next?.angle??0
-  const mask=next?.lanes??openLanes(a.w,a.m,o)
+  const mask=choices[i]
   if(!(mask&(1<<lane)))lane=angle>.38?lastLane(mask):firstLane(mask)
   if(i===0&&chain[i].srcPoint.lane!=null&&mask&(1<<chain[i].srcPoint.lane))lane=chain[i].srcPoint.lane
   legs.push({id:a.id,from:a.from,to:a.to,m:a.m,metres:end-start,lane,choices:mask,
    turn:angle,start,end,arc:a.i})
  }
  legs.reverse()
+ // Do not guide a driver out of a valid pocket at an unmarked shape
+ // point, then back in again. Keep the chosen parallel track through
+ // the junction, including the short section between two right turns.
+ for(let i=0;i<legs.length;){
+  const b=legs[i]
+  let common=b.choices,j=i+1
+  while(j<legs.length&&legs[j].id===b.id)common&=legs[j++].choices
+  if(common&&i&&chain[i].pending&&j<legs.length){
+   const a=legs[i-1],shift=lastLane(a.choices)-a.lane
+   const preferred=max(firstLane(common),lastLane(common)-shift)
+   if(common&1<<preferred)b.lane=preferred
+  }
+  if(j===legs.length)common&=1<<tail.dstPoint.lane
+  if(common&1<<b.lane)for(let k=i+1;k<j;k++)legs[k].lane=b.lane
+  i=j
+ }
  function add(x,z){
   if(path.length&&hypot(x-path.at(-2),z-path.at(-1))<.05)return
   path.push(x,z)
