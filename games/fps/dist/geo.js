@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {onFullSize} from './preparation.js?v=2.16.2'
+import {onFullSize} from './preparation.js?v=2.16.3'
 const primitives={
  cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),ball:new T.SphereGeometry(.5,10,7),smooth:new T.SphereGeometry(.5,16,10),
  cyl:new T.CylinderGeometry(.5,.5,1,12),round:new T.CylinderGeometry(.5,.5,1,24),cone:new T.CylinderGeometry(.38,.5,1,10),rock:new T.DodecahedronGeometry(.5,0)
