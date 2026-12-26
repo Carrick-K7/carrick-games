@@ -58,7 +58,7 @@ let singapore=embedRecovery(src('singapore.html'))
  .replace('<link rel="stylesheet" href="./singapore.css">',()=>'<style>'+sgStyle+'</style>')
  .replace('<script type="module" src="./singapore.js"></script>',()=>'<script>window.sgPacked='+JSON.stringify(pack)+'</script><script type="module">'+safe(code)+'</script>')
 for(let k of Object.keys(pack))singapore=singapore.replace('href="./sg/'+k+'.bin" download','href="data:application/octet-stream;base64,'+pack[k]+'" download="'+k+'.bin"')
-for(const file of ['sg-priority.js','sg-passages.js','sg-stations.js','sg-aprons.js','sg-wood-data.js','sg-boon.js','sg-kerbs.js','sg-biology.js','sg-walk-data.js','sg-nodes.js','sg-deck-data.js','sg-tunnel-data.js','sg-rule-data.js','sg-kerb-links.js','sg-access-data.js','parking-guide.js']){
+for(const file of ['sg-priority.js','sg-passages.js','sg-stations.js','sg-aprons.js','sg-wood-data.js','sg-boon.js','sg-kerbs.js','sg-biology.js','sg-walk-data.js','sg-nodes.js','sg-deck-data.js','sg-tunnel-data.js','sg-rule-data.js','sg-bus-openings.js','sg-kerb-links.js','sg-access-data.js','parking-guide.js']){
  const token='href="./'+file+'" download'
  assert(singapore.includes(token))
  singapore=singapore.replace(token,()=>'href="'+data(file,'application/octet-stream')+'" download="'+file+'"')

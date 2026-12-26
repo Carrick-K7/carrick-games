@@ -11,4 +11,4 @@ export function access(w){
  return {sides,publicWay}
 }
 export const proof=['sg-deck-data.js','sg-tunnel-data.js','sg-exits.js','sg-nodes.js','sg-net.js',
- 'sg-access-data.js','sg-rights.js','sg-rule-data.js','sg-priority.js','sg-airline.js','sg-coincident.js','sg-garages.js','sg-cars.js','sg-service.js']
+ 'sg-access-data.js','sg-rights.js','sg-rule-data.js','sg-bus-openings.js','sg-priority.js','sg-airline.js','sg-coincident.js','sg-garages.js','sg-cars.js','sg-service.js']
