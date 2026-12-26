@@ -10,7 +10,7 @@ import {setupSettings} from './sg-settings.js'
 import {weather,rainOptions} from './sg-weather.js'
 import {precipitation,spaceAt,prepareRain,drawRain} from './sg-atmosphere.js'
 import {drivingAudio} from './sg-sound.js'
-import {setDoors,doorMask,doorCount,stepDoors} from './sg-doors.js'
+import {setDoors,doorMask,doorCount,openLandingDoor,stepDoors} from './sg-doors.js'
 import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
 import {taxiLanding} from './sg-landing.js'
 import {stepWipers,wiperMode,wiperModes,runningLights} from './sg-wipers.js'
@@ -163,6 +163,14 @@ function routes(){
  if(i>=0&&gates[i].length>1)return gateChooser(i)
  openAtlas('lines',i>=0?stationTrip(i):bus||null)
 }
+// An end-on Boon Lay bay is over 9 m from the centre of its bus. Reuse
+// the actual berth when returning on foot, including after a save.
+function otherGate(i){
+ if(i<0||!bus)return i>=0
+ const call=bus.list[bus.index]
+ if(call?.east&&call.gate===i&&distTo(car,call.bay)<1.9)return false
+ return distTo(car,foot)>=9
+}
 function board(){
  stop()
  if(fare?.boarding>0){toast('请等乘客上下车并关好车门');return}
@@ -173,7 +181,7 @@ function board(){
  const k=atKerb(foot)
  if(k&&foot.waiting===k.id&&!bus&&kerbServices(k.id))return
  const i=gateAt(foot)
- if(i>=0&&!(bus&&distTo(car,foot)<9)){
+ if(otherGate(i)){
   const t=stationTrip(i)
   if(t){startBus(t,t.list.findIndex(s=>s.id==='22009'),true);return}
  }
@@ -190,13 +198,13 @@ function board(){
  const call=bus?.list[bus.index]
  if(call?.stand&&docked(car,call.stand)){
   const s=call.stand
-  foot={...s.exit,base:0,ok:true,waiting:s.key};car.open=true;resetCam();save()
+  foot={...s.exit,base:0,ok:true,waiting:s.key};openLandingDoor(car,foot);resetCam();save()
   toast(s.label+'　·　沿黄色引导带步行换乘　·　F 返回车内')
   return
  }
  if(atBay(car,call)){
   const e=kerb(call.id).exit
-  foot={...e,y:e.y??1.67,base:0,ok:true};car.open=true;resetCam();save()
+  foot={...e,y:e.y??1.67,base:0,ok:true};openLandingDoor(car,foot);resetCam();save()
   if(call.id==='27211'){
    Object.assign(foot,{h:lwn[2]-PI/2,y:1.82,fromArcBus:true})
    toast('沿有盖步道直行，过支路右转，再向左上坡至 The Arc',5200)
@@ -206,7 +214,7 @@ function board(){
  if(call?.id==='22009'&&call.berth&&distTo(car,call.bay)<1.9){
   const e=call.east?boardingPoint(call.gate):null
   const [x,z]=e?[e.x,e.z]:call.alight?world(51.6,uv(call.bay.x,call.bay.z)[1]):world(gateX(call.gate),3.1)
-  foot={x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true};car.open=true;resetCam();save();return
+  foot={x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true};openLandingDoor(car,foot);resetCam();save();return
  }
  if(car.garage&&!bus){
   const spot=pedestrianExit(car)
@@ -474,7 +482,7 @@ function hud(){
  }
  const label=(id,word,key)=>{const e=$(id);if(e.dataset.word===word)return;e.dataset.word=word;e.textContent=word;const k=document.createElement('kbd');k.textContent=key;e.append(k)}
  const choose=stand&&!stand.arrival&&!(bus&&docked(car,stand))
- label('drive',choose?stand.label+' 线路':foot?.fromArcBus&&!k?'返回站台后上车':k&&foot.waiting===k.id&&!bus?'经停线路':gate>=0&&!(bus&&distTo(car,foot)<9)?'搭乘 '+selectedAt(gate):foot?'上车':'下车','F')
+ label('drive',choose?stand.label+' 线路':foot?.fromArcBus&&!k?'返回站台后上车':k&&foot.waiting===k.id&&!bus?'经停线路':otherGate(gate)?'搭乘 '+selectedAt(gate):foot?'上车':'下车','F')
  $('pickup').hidden=!!foot||!!personalCar(car.spec)
  $('inputMode').hidden=!!foot
  label('pickup',bus?(car.open?'关门':'开门'):!fare?'接客':fare.boarding>0?'请稍候':remaining()<32?'下客':'行程','T')

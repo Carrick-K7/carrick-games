@@ -12,6 +12,22 @@ export function doorMask(c){
  return c.open?(c.doorMask&allDoors(c))||allDoors(c):0
 }
 export const doorProgress=(c,i)=>clamp(c.doorPanels?.[i]??c.door??0)
+// F hands the view to a passenger already on the platform, suspending
+// vehicle physics. Finish the chosen opening as part of that handover.
+// At end-on bays the landing can line up with the front, not the centre.
+export function openLandingDoor(c,landing){
+ if(c.spec!=='bus'||abs(c.v)>.17)return false
+ const z=(landing.z-c.z)*cos(c.h)-(landing.x-c.x)*sin(c.h)
+ if(!Number.isFinite(z))return false
+ const doors=byModel(c.model).doors
+ const door=doors.reduce((best,d,i)=>abs(d-z)<abs(doors[best]-z)?i:best,0)
+ if(c.doorPanels){
+  c.doorMask=doorMask(c)|1<<door
+  c.doorPanels=doors.map((_,i)=>Number(!!(c.doorMask&1<<i)))
+ }else delete c.doorMask
+ c.v=0;c.brake=true;c.open=true;c.door=1
+ return true
+}
 export function setDoors(c,index=-1){
  if(c.spec!=='bus'||abs(c.v)>.17||index>=doorCount(c)||index< -1||!Number.isInteger(index))return false
  const mask=doorMask(c)

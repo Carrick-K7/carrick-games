@@ -40,3 +40,38 @@ test('Singapore 900 individual doors retain the interlock and fit phone controls
   expect(state.car).toMatchObject({ open: true, doorMask: 4, v: 0 });
   expect(errors).toEqual([]);
 });
+
+test('Singapore platform handover opens the aligned door after an individual door choice', async ({ page }) => {
+  test.setTimeout(170000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('carrick.reality.sg.1')!));
+  for (const [route, dir, stop, id, entry] of [
+    ['179', 0, 3, '22521', 0],
+    ['157', 1, 0, '22009', 1],
+    ['925A', 0, 0, '47009', 0],
+  ] as const) {
+    await page.goto('/reality/?city=sg&cpu=1&ride=0&bus=' + route + '&dir=' + dir + '&stop=' + stop);
+    await expect(page.locator('#door0')).toBeVisible({ timeout: 65000 });
+    expect((await state()).b.stopId).toBe(id);
+    if ((await state()).car.open) await page.keyboard.press('t');
+    await page.keyboard.press(String(6 + entry));
+    await expect(page.locator('#door' + entry)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#door' + (1 - entry))).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('f');
+    await expect.poll(async () => !!(await state()).foot).toBe(true);
+    const saved = await state();
+    expect(saved.car).toMatchObject({ v: 0, door: 1, doorMask: 3, open: true });
+    expect(saved.car.doorPanels.slice(0, 2)).toEqual([1, 1]);
+    await page.goto('/reality/?city=sg&cpu=1');
+    await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
+    await expect(page.locator('#drive')).toContainText('上车');
+    expect((await state()).car.doorPanels).toEqual(saved.car.doorPanels);
+    await page.keyboard.press('f');
+    await expect(page.locator('#door0')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#door1')).toHaveAttribute('aria-pressed', 'true');
+    expect((await state()).foot).toBeNull();
+    expect((await state()).b).toMatchObject({ no: route, dir, stopId: id, auto: false });
+  }
+  expect(errors).toEqual([]);
+});

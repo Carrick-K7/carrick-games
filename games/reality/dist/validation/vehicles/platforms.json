@@ -1,0 +1,241 @@
+{
+ "models": [
+  "A22",
+  "B9TL",
+  "A95",
+  "A95-3",
+  "LCK6126EVG",
+  "BC12A04",
+  "K230UB",
+  "Citaro"
+ ],
+ "terminals": [
+  {
+   "site": "47009",
+   "bays": 5,
+   "walk": 840
+  },
+  {
+   "site": "16009",
+   "bays": 1,
+   "walk": 840
+  },
+  {
+   "site": "52499",
+   "bays": 6,
+   "walk": 840
+  },
+  {
+   "site": "53009",
+   "bays": 6,
+   "walk": 840
+  },
+  {
+   "site": "28009",
+   "bays": 11,
+   "walk": 840
+  },
+  {
+   "site": "52009",
+   "bays": 16,
+   "walk": 840
+  },
+  {
+   "site": "84009",
+   "bays": 13,
+   "walk": 840
+  },
+  {
+   "site": "43009",
+   "bays": 17,
+   "walk": 840
+  },
+  {
+   "site": "67009",
+   "bays": 6,
+   "walk": 1152
+  },
+  {
+   "site": "75009",
+   "bays": 13,
+   "walk": 1199
+  },
+  {
+   "site": "75019",
+   "bays": 2,
+   "walk": 840
+  }
+ ],
+ "pioneer": [
+  {
+   "stop": "22501",
+   "walk": 1028
+  },
+  {
+   "stop": "22511",
+   "walk": 1034
+  },
+  {
+   "stop": "22521",
+   "walk": 1035
+  },
+  {
+   "stop": "22529",
+   "walk": 1030
+  },
+  {
+   "stop": "22519",
+   "walk": 1035
+  },
+  {
+   "stop": "22509",
+   "walk": 1034
+  }
+ ],
+ "boonLay": [
+  {
+   "no": "30",
+   "bay": "B13 end",
+   "walk": 3980
+  },
+  {
+   "no": "30",
+   "bay": "B13 start",
+   "walk": 3966
+  },
+  {
+   "no": "79",
+   "bay": "B4 start",
+   "walk": 899
+  },
+  {
+   "no": "154",
+   "bay": "B11 start",
+   "walk": 3994
+  },
+  {
+   "no": "154",
+   "bay": "B11 end",
+   "walk": 3987
+  },
+  {
+   "no": "157",
+   "bay": "B7 end",
+   "walk": 3957
+  },
+  {
+   "no": "157",
+   "bay": "B7 start",
+   "walk": 3964
+  },
+  {
+   "no": "172",
+   "bay": "下客区 end -55",
+   "walk": 3025
+  },
+  {
+   "no": "172",
+   "bay": "B6 start",
+   "walk": 897
+  },
+  {
+   "no": "174",
+   "bay": "B14 start",
+   "walk": 3994
+  },
+  {
+   "no": "174",
+   "bay": "B14 end",
+   "walk": 3987
+  },
+  {
+   "no": "178",
+   "bay": "下客区 end -27",
+   "walk": 3030
+  },
+  {
+   "no": "178",
+   "bay": "B5 start",
+   "walk": 896
+  },
+  {
+   "no": "179",
+   "bay": "B3 start",
+   "walk": 917
+  },
+  {
+   "no": "181",
+   "bay": "B1 start",
+   "walk": 890
+  },
+  {
+   "no": "181",
+   "bay": "下客区 end -41",
+   "walk": 2981
+  },
+  {
+   "no": "187",
+   "bay": "下客区 end -13",
+   "walk": 2982
+  },
+  {
+   "no": "192",
+   "bay": "B2 start",
+   "walk": 896
+  },
+  {
+   "no": "194",
+   "bay": "B8 start",
+   "walk": 3994
+  },
+  {
+   "no": "194",
+   "bay": "B8 end",
+   "walk": 3987
+  },
+  {
+   "no": "198",
+   "bay": "B9 start",
+   "walk": 3979
+  },
+  {
+   "no": "198",
+   "bay": "B9 end",
+   "walk": 3972
+  },
+  {
+   "no": "246",
+   "bay": "B15 start",
+   "walk": 3979
+  },
+  {
+   "no": "246",
+   "bay": "B15 end",
+   "walk": 3973
+  },
+  {
+   "no": "249",
+   "bay": "B12 start",
+   "walk": 3979
+  },
+  {
+   "no": "249",
+   "bay": "B12 end",
+   "walk": 3972
+  },
+  {
+   "no": "174e",
+   "bay": "B10 start",
+   "walk": 3964
+  },
+  {
+   "no": "174e",
+   "bay": "B10 end",
+   "walk": 3957
+  }
+ ],
+ "landings": 1856,
+ "samples": 359523,
+ "worstStep": 50,
+ "radius": 300
+}
