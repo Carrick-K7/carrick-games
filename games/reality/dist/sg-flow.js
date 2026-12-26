@@ -174,19 +174,36 @@ function junctionQueues(pool,time){
    crossings.get(p.crossing).push({a,p,d,hold,inside,approach})
   }
  }
+ const obstructed=new Map()
+ function waitingForLeader(a){
+  if(!obstructed.has(a))obstructed.set(a,pool.some(b=>{
+   if(a===b||b.v>=.35||abs(a.elev-b.elev)>2.4||cos(b.h-a.h)<.93)return false
+   const dx=b.x-a.x,dz=b.z-a.z,d=dx*sin(a.h)-dz*cos(a.h)
+   return d>.1&&d<10.75&&abs(dx*cos(a.h)+dz*sin(a.h))<1.97
+  }))
+  return obstructed.get(a)
+ }
  for(const list of crossings.values()){
   if(list.length<2)continue
   // Every node of one crossing uses the same priority. Sorting by the
   // distance to each node separately creates circular waits on split roads.
-  list.sort((x,y)=>Number(y.inside)-Number(x.inside)||
+  list.sort((x,y)=>Number(y.d<8)-Number(x.d<8)||Number(y.inside)-Number(x.inside)||
    (x.approach?.queuedAt??time)-(y.approach?.queuedAt??time)||
    x.a.w[0]-y.a.w[0]||x.hold-y.hold||x.a.id-y.a.id)
   for(let i=1;i<list.length;i++){
-   const {a,p,hold,inside}=list[i]
-   if(inside)continue
+   const {a,p,inside,d}=list[i]
+   // Keep the first stop line when entering. Even with priority through
+   // a divided road, a blocked car must not roll into an occupied far
+   // crossing as its own leader starts to move.
+   if(inside&&d<8)continue
+   const hold=inside?d-8.8:list[i].hold
    for(let j=0;j<i;j++){
     const q=list[j]
-    if(q.a===a||!q.inside&&q.hold>2&&q.a.v<1)continue
+    if(q.a===a||inside&&!q.inside||!q.inside&&q.hold>2&&q.a.v<1)continue
+    // A stopped follower cannot reserve a second node beyond the
+    // leading vehicle. Otherwise right of way can cycle between the
+    // follower, crossing traffic and the leader at the far stop line.
+    if(q.d>=8&&q.a.v<.35&&waitingForLeader(q.a))continue
     // A follower may be committed to an earlier node on a split road.
     // It never owns the exit ahead of the front car in its own lane.
     const dx=q.a.x-a.x,dz=q.a.z-a.z
@@ -231,7 +248,7 @@ export function coachGap(a,b,preview){
  const dx=b.x-a.x,dz=b.z-a.z
  if(abs(dx)>65||abs(dz)>65||abs(a.elev-b.elev)>2.4)return Infinity
  const side=cos(b.h),nose=sin(b.h),along=dx*sin(a.h)-dz*cos(a.h)
- if(along< -7)return Infinity
+ if(along< -9.6)return Infinity
  // Only release an opposing car once the whole coach projects outside
  // its lane. At an oblique crossing the tail can still be in front of
  // the car even when the centre of the coach is already 6 m away.
@@ -248,15 +265,21 @@ export function coachGap(a,b,preview){
    if(reserve({x:x*.7+(x0+x1)*.15,z:z*.7+(z0+z1)*.15,h:atan2(x1-x0,z0-z1),elev:a.elev}))return max(0,k-2.3)
   }
  }
+ // A slow car already passing the centre of a coach may have a safe
+ // exit even though the extra margin for a new merge is gone. Sample the
+ // entire path more closely in that case, keeping at least the full 12.5 m
+ // by 2.55 m bus and 4.90 m by 1.94 m car envelopes plus clearance.
+ const beside=along<0&&facing>.98&&a.v<5.5&&abs(b.v)<4.2
+ const W=beside?1.34:1.51,L=beside?6.42:6.67,w=beside?1:1.04,l=beside?2.49:2.55
  const upper=min(a.total-a.d,34,along+14)
- for(let k=max(0,along-12);k<upper;k+=1){
+ for(let k=max(0,along-12);k<upper;k+=beside?.25:1){
   const [x,z]=at(a,a.d+k)
   if(abs(x-b.x)>11||abs(z-b.z)>11)continue
   const [x0,z0]=at(a,a.d+k-1.75),[x1,z1]=at(a,a.d+k+2.45)
   const u=x*.7+(x0+x1)*.15-b.x,v=z*.7+(z0+z1)*.15-b.z,h=atan2(x1-x0,z0-z1)
   const s=abs(sin(h-b.h)),c=abs(cos(h-b.h))
-  if(abs(u*side+v*nose)>1.51+2.55*s+1.04*c||abs(u*nose-v*side)>6.67+2.55*c+1.04*s)continue
-  if(abs(u*cos(h)+v*sin(h))>1.04+6.67*s+1.51*c||abs(u*sin(h)-v*cos(h))>2.55+6.67*c+1.51*s)continue
+  if(abs(u*side+v*nose)>W+l*s+w*c||abs(u*nose-v*side)>L+l*c+w*s)continue
+  if(abs(u*cos(h)+v*sin(h))>w+L*s+W*c||abs(u*sin(h)-v*cos(h))>l+L*c+W*s)continue
   return max(0,k-1.63)
  }
  return Infinity
