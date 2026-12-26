@@ -349,6 +349,20 @@ function separateLanes(a,p,b,q){
  }
  return true
 }
+// The current heading of a turning car can point straight at the front
+// car of the opposing queue. A stopped car yielding at a junction is not
+// a leader if our entire swept rectangle clears its side. Use the actual
+// curved path and the same two-axle pose as the moving vehicle.
+export function clearsStoppedQueue(a,b,dist){
+ const c=cos(b.h),s=sin(b.h),limit=min(a.total-a.d,dist+7)
+ for(let d=0;d<=limit;d+=.25){
+  const t=a.d+d,[x,z]=at(a,t),[x0,z0]=at(a,t-1.75),[x1,z1]=at(a,t+2.45)
+  const u=x*.7+.15*(x0+x1)-b.x,v=z*.7+.15*(z0+z1)-b.z
+  const angle=atan2(x1-x0,z0-z1)-b.h
+  if(abs(u*c+v*s)<1.07+1.07*abs(cos(angle))+2.58*abs(sin(angle)))return false
+ }
+ return true
+}
 // The front bumper changes lanes first. Follow the actual curve through a
 // merge and project the body onto both vehicles' axes, not a centre ray.
 export function coachGap(a,b,preview){
@@ -494,6 +508,7 @@ export function stepTraffic(c,time,obstacles=[],preview,now,forecasts){
     // A stopped queue moves from its head. Each following driver first
     // sees the preceding car move, then releases the brake. This prevents
     // the whole line accelerating in the same physics step as the green.
+    if(facing<-.5&&dist<14&&b.v<.35&&b.giveWay<.25&&clearsStoppedQueue(a,b,dist))continue
     if(a.v<.35&&facing>.93&&gap<4.2){
      if(ahead<.53)a.release=time+.28
      if(time<a.release)target=0

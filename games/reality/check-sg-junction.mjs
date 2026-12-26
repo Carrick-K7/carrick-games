@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {junctionQueues} from './dist/sg-flow.js'
+import {junctionQueues,clearsStoppedQueue} from './dist/sg-flow.js'
 
 // Excerpt from a night run near Pioneer Rd N. Two crossing nodes in the
 // same signal box share their priority until both cars leave it. A third
@@ -24,3 +24,12 @@ for(const reverse of [false,true]){
  assert.equal(first.giveWay,Infinity)
 }
 console.log('Split-junction leaders both released in order, full 8.8 m yield line preserved')
+
+// At Nanyang Drive a westbound car turns south beside the northbound
+// queue. The straight line along the current nose clips an opposing car
+// 6.54 m away. Its actual outgoing lane must remain physically separate.
+const lane=(x,u)=>({d:0,total:27,legs:[{x,z:310.6,u,v:Math.sqrt(1-u*u),l:27,start:0,end:27}]})
+const north={x:-15766.842,z:315.926,h:-.093}
+assert(clearsStoppedQueue(lane(-15762.26,.097),north,6.54))
+assert(!clearsStoppedQueue(lane(-15762.26,-.62),north,6.54))
+assert(!clearsStoppedQueue(lane(-15766.8,.097),north,6.54))
