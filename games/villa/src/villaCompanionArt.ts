@@ -15,13 +15,13 @@ export function companionFoot(b: VillaModelBuilder, material: THREE.Material, si
 export function companionLegs(b: VillaModelBuilder, material: THREE.Material, id: VillaPetId, pair: number) { mammalLegs(new Surface(b, material), id, pair); }
 
 export const felineRest = { pitch: -.19, lower: -.031 } as const;
-/** Two precomputed jointed gait poses per diagonal batch. The resting cat also
- * folds her hocks under the croup while her toes stay on the supporting plane.
+/** Each diagonal limb pair has a walk. The dog and cat can extend their stride
+ * into a bounding trot and flex the returning knee past the planted pair.
  * Only scalar morph weights change during simulation. */
 export function jointedGait(group: THREE.Group, pair: number, rabbit: boolean, cat: boolean) {
   const mesh = group.children[0] as THREE.Mesh, g = mesh.geometry, p = g.getAttribute('position'), n = g.getAttribute('normal');
   const positions: THREE.Float32BufferAttribute[] = [], normals: THREE.Float32BufferAttribute[] = [];
-  for (const stroke of cat ? [-1, 1, 0] : [-1, 1]) {
+  for (const stroke of cat ? [-1, 1, 0, -2, 2, 3] : rabbit ? [-1, 1] : [-1, 1, -2, 2, 3]) {
     const dv: number[] = [], dn: number[] = [];
     for (let i = 0; i < p.count; i++) {
       const y = p.getY(i), z = p.getZ(i), side = Math.sign(p.getX(i)), fore = (pair === 0 ? side : -side) > 0;
@@ -34,11 +34,15 @@ export function jointedGait(group: THREE.Group, pair: number, rabbit: boolean, c
         dv.push(0, w * (c * padY + s * padZ - y), w * (-s * padY + c * padZ - z)); a = -felineRest.pitch * w;
       } else {
         const rootY = .202, rootZ = fore ? .101 : -.126, kneeY = fore ? .126 : .145, kneeZ = rootZ + (fore ? -.010 : .03);
-        const hip = stroke * (fore ? .26 : rabbit ? .35 : .28), blend = THREE.MathUtils.smoothstep(kneeY - y, -.022, .036),
-          knee = Math.max(0, stroke) * (fore ? -.23 : rabbit ? -.51 : -.35) * blend;
+        const running = Math.abs(stroke) > 1, tucked = stroke === 3;
+        const hip = tucked ? (fore ? -.43 : .45) : running ? Math.sign(stroke) * (fore ? .77 : .82) : stroke * (fore ? .26 : rabbit ? .35 : .28);
+        const blend = THREE.MathUtils.smoothstep(kneeY - y, -.022, .036);
+        const knee = (tucked ? (fore ? 1.32 : -1.35) : running ? -Math.sign(stroke) * .24 : Math.max(0, stroke) * (fore ? -.23 : rabbit ? -.51 : -.35)) * blend;
         const dy = y - kneeY, dz = z - kneeZ, y1 = kneeY + dy * Math.cos(knee) - dz * Math.sin(knee), z1 = kneeZ + dy * Math.sin(knee) + dz * Math.cos(knee);
         const y2 = rootY + (y1 - rootY) * Math.cos(hip) - (z1 - rootZ) * Math.sin(hip), z2 = rootZ + (y1 - rootY) * Math.sin(hip) + (z1 - rootZ) * Math.cos(hip);
-        dv.push(0, y2 - y, z2 - z); a = knee + hip;
+        const flex = running ? 1 - THREE.MathUtils.smoothstep(y, .152, .243) : 1;
+        const lift = tucked ? .047 * (1 - THREE.MathUtils.smoothstep(y, .045, .15)) : 0;
+        dv.push(0, (y2 + lift - y) * flex, (z2 - z) * flex); a = (knee + hip) * flex;
       }
       dn.push(0, ay * Math.cos(a) - az * Math.sin(a) - ay, ay * Math.sin(a) + az * Math.cos(a) - az);
     }

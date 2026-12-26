@@ -445,6 +445,38 @@ describe('Villa audio bounded ownership and synthesis', () => {
     }
   });
 
+  it('filters patter through the actual window and curtain with one shared buffer and five sources', () => {
+    const value = audio(), ctx = prime(value);
+    const sample = (roomId: string, z: number, shade = 0, rain = 1) => {
+      ctx.currentTime += .12;
+      value.update({ ...scene(), roomId, rain, listener: { x: -9, y: 1.5, z },
+        curtainShade: { living: shade, master: 0, guest: 0 } });
+      return { gain: ctx.gains[2].gain.value, cutoff: (ctx.nodes.filter(n => n instanceof Filter)[1] as Filter).frequency.value };
+    };
+    const outside = sample('garden', 9.45), near = sample('living', 8.5);
+    const drawn = sample('living', 8.5, 1), far = sample('living', 2.1);
+    for (const key of ['gain','cutoff'] as const) {
+      expect(outside[key]).toBeGreaterThan(near[key]);
+      expect(near[key]).toBeGreaterThan(drawn[key]);
+      expect(drawn[key]).toBeGreaterThan(far[key]);
+    }
+    expect(sample('living', 8.5, 0, .5).gain).toBeCloseTo(near.gain / 2);
+    expect(sample('living', 8.5, 0, 0).gain).toBe(0);
+    expect(ctx.createBuffer).toHaveBeenCalledTimes(1);
+    expect(ctx.sources).toHaveLength(5);
+    const loops = ctx.sources as unknown as AudioBufferSourceNode[];
+    const rain = loops[1];
+    expect(rain.loopEnd).toBe(rain.buffer!.duration);
+    expect(rain.loopEnd - rain.loopStart).toBeGreaterThan(3);
+    expect(ctx.sources[1].start).toHaveBeenCalledWith(0, rain.loopStart);
+    for (const loop of loops) if (loop !== rain) {
+      expect(loop.buffer).toBe(rain.buffer);
+      expect(loop.loopEnd).toBe(rain.loopStart);
+    }
+    value.setPaused(true);
+    expectStopped(ctx.sources);
+  });
+
   it('attenuates pool and fireplace leakage into unrelated indoor rooms', () => {
     const value = audio(), ctx = prime(value);
     value.update({ ...scene(), roomId: 'living', fireDistance: 0, fireplace: true });

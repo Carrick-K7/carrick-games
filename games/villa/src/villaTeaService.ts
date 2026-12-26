@@ -98,6 +98,7 @@ export function createTeaService(parent: THREE.Object3D) {
   let lastPhase:TeaRoomState['phase']|undefined,lastLeaf:string|null|undefined,lastElapsed=-1;
   let lastX=NaN,lastY=NaN,lastZ=NaN,lastEye=NaN;
   const update=(state:TeaRoomState=rest,visitor?:Visitor)=>{
+    cup.visible = !state.carried;
     const e=state.elapsed,same=lastPhase===state.phase && lastLeaf===state.leaf;
     // The primary eye can change height/position without ticking the infusion
     // (crouch, resize/view handoff). Recheck only the lifted drinking cup.

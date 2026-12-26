@@ -1,6 +1,8 @@
 import { DATA_FONT, TITLE_FONT, UI_FONT } from './villaTypography.js';
 import { VILLA_HOME_LIGHTS, VILLA_SECURITY_CAMERAS, VILLA_LOOK_SENSITIVITY, type VillaHomeState, type VillaTimeOfDay, type VillaWeather } from './villaHome.js';
 import { createClockControls, createPetControls } from './villaTerminalRhythm.js';
+import { createVillaLightingPanel, VILLA_TERMINAL_LIGHT_STYLES } from './villaTerminalLights.js';
+import type { VillaHouseLightAction } from './villaHouseLights.js';
 import { createVillaCarNavigationPanel } from './villaCarNavigationPanel.js';
 import type { VillaCarNavigationActions, VillaCarNavigationSnapshot } from './villaCarNavigation.js';
 import type { VillaClockMode } from './villaHouseClock.js';
@@ -11,6 +13,9 @@ const CLEANING_STATES: Record<string,readonly [string,string]> = {charging:['充
 export interface VillaTerminalSnapshot {
   home: VillaHomeState; zh: boolean; dark: boolean; version: string;
   aimAssist: boolean; fireplace: boolean; aquarium: boolean; petsSheltered: number; petCount: number;
+  displayLights?: boolean;
+  curtains?: Record<'living' | 'master' | 'guest', boolean>;
+  canRestoreBays?: boolean;
   sound: boolean;
   feeders: VillaPetFeeders; pets: readonly VillaPet[];
   /** Optional readout on Home only – no HUD or separate clock for the cleaner. */
@@ -24,6 +29,9 @@ export interface VillaTerminalActions extends VillaCarNavigationActions {
   close(): void;
   light(id: string, on: boolean): void;
   allLights(on: boolean): void;
+  lighting?(action: VillaHouseLightAction): void;
+  curtain?(id: 'living' | 'master' | 'guest'): void;
+  restoreBays?(): void;
   time(value: VillaTimeOfDay): void;
   clockMode(mode: VillaClockMode): void;
   clockMinute(minute: number): void;
@@ -93,8 +101,9 @@ div[data-villa-terminal] .vt-clock-reading{font:500 18px/1.5 ${DATA_FONT};font-v
 div[data-villa-terminal] input[type=range]{width:100%;height:44px;accent-color:var(--vt-accent)}
 div[data-villa-terminal] .vt-range-label{display:flex;justify-content:space-between;gap:12px}
 div[data-villa-terminal] .vt-weather{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:20px}
+${VILLA_TERMINAL_LIGHT_STYLES}
 /* Let the content pane, not the dialog, scroll when a seated trip and the garage fleet share the page. */
-div[data-villa-terminal][data-villa-terminal-section=vehicles]{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+div[data-villa-terminal]:is([data-villa-terminal-section=vehicles],[data-villa-terminal-section=home]){grid-template:minmax(0,1fr)/minmax(0,1fr)}
 div[data-villa-terminal] .vt-car-nav{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--vt-line);overflow-wrap:anywhere}
 div[data-villa-terminal] .vt-car-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
 div[data-villa-terminal] .vt-car-head h3,div[data-villa-terminal] .vt-park-heading{margin:0;font-size:16px}
@@ -110,9 +119,9 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
 @media(max-width:740px){div[data-villa-terminal] [data-villa-terminal-page=vehicles]>.vt-weather{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:620px){div[data-villa-terminal]{padding:calc(64px + env(safe-area-inset-top,0px)) max(7px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(7px,env(safe-area-inset-left,0px));font-size:13px}div[data-villa-terminal] .vt-head{padding:10px 12px}div[data-villa-terminal] .vt-content{padding:12px}div[data-villa-terminal] .vt-tabs{padding:8px;gap:5px}div[data-villa-terminal] .vt-tabs button{padding:4px 3px}div[data-villa-terminal] .vt-camera{grid-template-columns:1fr}div[data-villa-terminal] .vt-camera-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}div[data-villa-terminal] .vt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(orientation:landscape) and (max-height:440px){
-  div[data-villa-terminal][data-villa-terminal-section=vehicles]{padding-bottom:max(7px,env(safe-area-inset-bottom,0px))}
-  div[data-villa-terminal-section=vehicles] .vt-sub{display:none}
-  div[data-villa-terminal-section=vehicles] .vt-head,div[data-villa-terminal-section=vehicles] .vt-tabs{padding:4px 8px}
+  div[data-villa-terminal]:is([data-villa-terminal-section=vehicles],[data-villa-terminal-section=home]){padding-bottom:max(7px,env(safe-area-inset-bottom,0px))}
+  div:is([data-villa-terminal-section=vehicles],[data-villa-terminal-section=home]) .vt-sub{display:none}
+  div:is([data-villa-terminal-section=vehicles],[data-villa-terminal-section=home]) :is(.vt-head,.vt-tabs){padding:4px 8px}
 }
 @media(min-width:621px) and (max-height:560px){
   div[data-villa-terminal] .vt-head{padding:6px 12px}
@@ -189,17 +198,19 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     item.dataset.villaCamera = info.id; cameraButtons.set(info.id, item);
   }
   text('p', 'Live local cameras. North is behind the house; the entrance faces south.', '别墅关键位置的实时画面。屋后为北，大门朝南。', cameraPage, 'vt-note');
-  const homePage = sections.get('home')!, allRow = document.createElement('div'); allRow.className = 'vt-row'; homePage.append(allRow);
+  const homePage = sections.get('home')!, lighting = createVillaLightingPanel(homePage, actions);
+  const allRow = document.createElement('div'); allRow.className = 'vt-house-switches'; homePage.append(allRow);
+  text('h3', 'Room switches', '分区开关', allRow);
   button('All on', '全部开灯', allRow, () => actions.allLights(true)); button('All off', '全部关灯', allRow, () => actions.allLights(false));
   const lights = document.createElement('div'); lights.className = 'vt-grid'; homePage.append(lights);
   const lightButtons = new Map<string, HTMLButtonElement>();
   for (const light of VILLA_HOME_LIGHTS) {
-    const item = button(light.name, light.zh, lights, () => actions.light(light.id, !current?.home.roomLights[light.id]));
+    const item = button(light.name, light.zh, lights, () => {
+      lighting.select(light.id);
+      actions.light(light.id, !current?.home.roomLights[light.id]);
+    });
     item.dataset.villaRoomLight = light.id; lightButtons.set(light.id, item);
   }
-  const devices = document.createElement('div'); devices.className = 'vt-row'; devices.style.marginTop = '16px'; homePage.append(devices);
-  const fire = button('Fireplace', '壁炉', devices, () => actions.fireplace(!current?.fireplace)); fire.dataset.villaFireplace = '';
-  const aquarium = button('Aquarium light', '鱼缸灯', devices, () => actions.aquarium(!current?.aquarium)); aquarium.dataset.villaAquariumLight = '';
   const cleaner = document.createElement('p'); cleaner.className='vt-note'; cleaner.dataset.villaCleanerStatus=''; homePage.append(cleaner);
   const vehiclesPage = sections.get('vehicles')!;
   const carNavigation = createVillaCarNavigationPanel(vehiclesPage, tabButtons.get('vehicles')!, actions, () => !root.hidden && tab === 'vehicles' && !!current);
@@ -215,6 +226,11 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     vehicleRows.set(id, { state, action });
   }
   text('p', 'One-key parking hands a car to its own autopilot: it follows the estate roads and reverses into its own bay. A car left sideways on the garage floor has to be driven out first.', '一键泊车会把车交给自动泊车：沿庄园道路行驶并倒入自己的车位。若车横在车库地面上，需要先开出来。', vehiclesPage, 'vt-note');
+  const restoreBays = document.createElement('div'); restoreBays.hidden = true; restoreBays.style.marginTop = '14px'; vehiclesPage.append(restoreBays);
+  button('Return parked vehicles to their bays', '将停放的车辆送回原位', restoreBays, () => {
+    if (current?.canRestoreBays) actions.restoreBays?.();
+  }).dataset.villaRestoreBays = '';
+  text('p', 'Includes the motorcycle. Vehicles being driven stay where they are.', '包含摩托车。正在驾驶的车辆不会移动。', restoreBays, 'vt-note');
   const weatherPage = sections.get('weather')!;
   const updateClock=createClockControls(weatherPage,actions);
   const updatePets=createPetControls(sections.get('pets')!,actions);
@@ -258,7 +274,10 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
     updateClock(snapshot.home.clock,snapshot.zh);
     if(tab==='pets')updatePets(snapshot.home.clock,snapshot.feeders,snapshot.pets,snapshot.zh,snapshot.home.weather==='rain'||snapshot.home.rain>.18);
     for (const [id, item] of weatherButtons) setAttr(item, 'aria-pressed', String(snapshot.home.weather === id));
-    setAttr(fire, 'aria-pressed', String(snapshot.fireplace)); setAttr(aquarium, 'aria-pressed', String(snapshot.aquarium)); setAttr(guide, 'aria-pressed', String(snapshot.aimAssist));
+    setAttr(guide, 'aria-pressed', String(snapshot.aimAssist));
+    const baysHidden = !snapshot.canRestoreBays || !actions.restoreBays;
+    if (restoreBays.hidden !== baysHidden) restoreBays.hidden = baysHidden;
+    lighting.update(snapshot);
     setAttr(sound, 'aria-pressed', String(snapshot.sound));
     const sensText = String(snapshot.home.lookSensitivity);
     if (document.activeElement !== sensitivity && sensitivity.value !== sensText) sensitivity.value = sensText;
@@ -288,9 +307,9 @@ div[data-villa-terminal] .vt-car-routes [aria-current=true]{background:var(--vt-
   root.addEventListener('click', event => { if (event.target === root) actions.close(); });
   root.addEventListener('keydown', event => {
     event.stopPropagation();
-    if (event.key === 'Escape' || (event.key.toLowerCase() === 'p' && !(event.target instanceof Element && event.target.closest('input[type=time]')) && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)) { event.preventDefault(); actions.close(); return; }
+    if (event.key === 'Escape' || (event.key.toLowerCase() === 'p' && !(event.target instanceof Element && event.target.closest('input[type=time],select')) && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)) { event.preventDefault(); actions.close(); return; }
     if (event.key !== 'Tab') return;
-    const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button,input,summary')).filter(item => item.tabIndex !== -1 && !item.hasAttribute('disabled') && item.getClientRects().length > 0);
+    const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button,input,select,summary')).filter(item => item.tabIndex !== -1 && !item.hasAttribute('disabled') && item.getClientRects().length > 0);
     const first = focusable[0], last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }

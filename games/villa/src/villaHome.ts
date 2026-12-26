@@ -1,6 +1,7 @@
 import {VILLA_GARAGE_ALL_BAYS} from './villaEstateLayout.js';
 import type { VillaPosition } from './villaWorld.js';
 import { VILLA_PATH_LIGHTS } from './villaPathLights.js';
+import { createVillaHouseLights, advanceVillaHouseLights, VILLA_ENTRY_CIRCUIT, villaZoneHasLight, type VillaHouseLights } from './villaHouseLights.js';
 import { POOL, VILLA_WEST_WALL, VILLA_GARAGE_EXTENT } from './villaEstateLayout.js';
 
 import { createVillaHouseClock, changeVillaClockMode, customVillaTime, villaClockDarkness, villaClockScene, VILLA_CLOCK_PRESETS,
@@ -63,6 +64,9 @@ export interface VillaHomeState {
   rain: number;
   lightLevels: Record<string, number>;
   roomLights: Record<string, boolean>;
+  lighting: VillaHouseLights;
+  /** Animated fabric coverage. This is independent of the lamp circuits. */
+  curtainShade?: { living: number; master: number; guest: number };
   lookSensitivity: number;
   /** Discrete input revision only: do not use animation time as a cache key. */
   revision: number;
@@ -77,6 +81,7 @@ export function createVillaHome(sensitivity: number = VILLA_LOOK_SENSITIVITY.def
     clock, timeOfDay: villaClockScene(clock.minute), weather: 'clear', darkness: villaClockDarkness(clock.minute), rain: 0,
     roomLights: Object.fromEntries(VILLA_HOME_LIGHTS.map(light => [light.id, true])),
     lightLevels: Object.fromEntries(VILLA_HOME_LIGHTS.map(light => [light.id, 1])),
+    lighting: createVillaHouseLights(VILLA_HOME_LIGHTS),
     lookSensitivity: clampVillaLookSensitivity(sensitivity), revision: 0,
   };
 }
@@ -100,6 +105,10 @@ export function setVillaWeather(state: VillaHomeState, value: VillaWeather): boo
 }
 export function setVillaRoomLight(state: VillaHomeState, id: string, on: boolean): boolean {
   if (!Object.prototype.hasOwnProperty.call(state.roomLights, id) || state.roomLights[id] === on) return false;
+  if (id === VILLA_ENTRY_CIRCUIT && !on) state.lighting.entryHold = 0;
+  // A zone switched off at its very last fitting needs one working light
+  // when the visitor next uses the room switch.
+  if (on && !villaZoneHasLight(id, state.lighting.zones[id])) state.lighting.zones[id].ceiling = true;
   state.roomLights[id] = on; state.revision++; return true;
 }
 export function setVillaAllLights(state: VillaHomeState, on: boolean): void {
@@ -110,7 +119,7 @@ export function setVillaLookSensitivity(state: VillaHomeState, value: unknown): 
   if (next !== state.lookSensitivity) { state.lookSensitivity = next; state.revision++; }
 }
 /** Stable, reversible easing. Weather takes several seconds; lamps fade faster. */
-export function advanceVillaHome(state: VillaHomeState, dt: number): void {
+export function advanceVillaHome(state: VillaHomeState, dt: number, visitor?: VillaPosition): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
   dt = Math.min(dt, .25);
   const blend = (current: number, target: number, rate: number): number => {
@@ -119,9 +128,7 @@ export function advanceVillaHome(state: VillaHomeState, dt: number): void {
   };
   state.darkness = blend(state.darkness, villaClockDarkness(state.clock.minute), .62);
   state.rain = blend(state.rain, state.weather === 'rain' ? 1 : 0, .72);
-  for (const light of VILLA_HOME_LIGHTS) {
-    state.lightLevels[light.id] = blend(state.lightLevels[light.id] ?? 0, state.roomLights[light.id] ? 1 : 0, 6);
-  }
+  advanceVillaHouseLights(state, dt, visitor);
 }
 /** Readable moonlight, rather than pitch-black rooms, even with all lamps off. */
 export function villaAtmosphere(home: Pick<VillaHomeState, 'darkness' | 'rain'>) {

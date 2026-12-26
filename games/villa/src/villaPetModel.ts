@@ -1,3 +1,4 @@
+import { villaEntryFooting } from './villaEntryLevels.js';
 import * as THREE from 'three';
 import { companionBody, companionHead, companionTail, companionWing, companionFoot, companionLegs, companionDish, jointedGait, felineRest } from './villaCompanionArt.js';
 import { companionMaterial } from './villaCoatSurface.js';
@@ -5,9 +6,13 @@ import { VillaModelBuilder } from './villaModel.js';
 import { addVillaPetRestPlaces } from './villaPetRestPlaces.js';
 import { petSleepingHead, petFoldedLimbs, petPerchingToes, petSettledTorso, petSleepLower } from './villaPetSleepPose.js';
 import { createVillaPets, villaPetKind, VILLA_PET_FOOD, VILLA_PET_IDS, VILLA_PET_RADIUS, type VillaPetId, type VillaPetsState } from './villaPets.js';
+import { VILLA_STROKE_SECONDS } from './villaCompanions.js';
 import type { VillaCollider } from './villaWorld.js';
 
 type Triple = [number, number, number];
+// The hand-woven living rug rises 28–29 mm above the boards. Blend across the hem.
+const petFloor = (x: number, z: number) => villaEntryFooting(x,z) + .0285 * THREE.MathUtils.smoothstep(
+  Math.min(3.05 - Math.abs(x + 8), 2.02 - Math.abs(z - 3.9)), -.08, .14);
 interface PetRig {
   root: THREE.Group; body: THREE.Group; head: THREE.Group; tail: THREE.Group;
   legs: THREE.Group[]; strideMorphs: number[][]; wings: THREE.Group[]; shadow: THREE.Mesh;
@@ -37,7 +42,7 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
       #endif`);
   };
   shadowMaterial.customProgramCacheKey = () => 'villa-soft-contact-density-v1';
-  const softContact = () => {
+  const softContact = (kind:string) => {
     const pos = [0, 0, 0], color = [1, 1, 1, 1], indices: number[] = [], n = 20;
     const bands = [[.23, .95], [.49, .64], [.73, .26], [.91, .055], [1, 0]];
     bands.forEach(([radius, alpha], k) => {
@@ -47,6 +52,17 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
         if (!k) indices.push(0, p, q); else indices.push(p - n, p, q, p - n, q, q - n);
       }
     });
+    // Four small penumbras beneath the planted pads. Use the same geometry
+    // and material as the broad belly contact, with no additional passes.
+    if(kind==='cat'||kind==='dog')for(const side of [-1,1])for(const z of [.133,-.116]){
+      const base=pos.length/3, x=side*(kind==='cat'?.074:.087);
+      pos.push(x/.23,-z/.31,.0002);color.push(1,1,1,.87);
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        pos.push((x+.061*Math.cos(a))/.23,(-z+.071*Math.sin(a))/.31,.0002);color.push(1,1,1,0);
+        indices.push(base,base+1+i,base+1+(i+1)%12);
+      }
+    }
     const g = new THREE.BufferGeometry(); g.setIndex(indices); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(color, 4)); return g;
   };
@@ -86,7 +102,7 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
     const foodPlate = part(parent, `${id}/food-plate`, [0, 0, 0], b => companionDish(b, material, id));
     foodPlate.visible = false;
     foodPlate.userData = { petId: id, petKind: kind, food: VILLA_PET_FOOD[kind], role: 'pet-food', contents: rabbit ? ['hay', 'greens'] : bird ? ['seeds'] : ['kibble'] };
-    const shadow = new THREE.Mesh(softContact(), shadowMaterial);
+    const shadow = new THREE.Mesh(softContact(kind), shadowMaterial);
     shadow.name = `${id}/contact-shadow`; shadow.rotation.x = -Math.PI / 2;
     shadow.scale.set(bird ? 0.18 : 0.23, bird ? 0.23 : 0.31, 1);
     parent.add(shadow);
@@ -100,18 +116,26 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
       rig.root.position.set(pet.x, pet.y, pet.z); rig.root.rotation.y = pet.yaw;
       rig.root.userData.sheltered = pet.sheltered; rig.root.userData.shelterSite = pet.shelterSite;
       const moving=pet.speed>.01, happy=pet.mode==='happy', handDish=pet.mode==='eating', station=pet.mode==='bowl-eating', eating=handDish || station;
+      const companion = pet.companion;
+      const floor = companion ? petFloor(pet.x, pet.z) : 0;
       // The station already owns its physical bowl and whatever is actually in it. Never duplicate it at the animal's feet.
       if (handDish && (!rig.foodPlate.visible || rig.foodFeedCount !== pet.feedCount)) {
         // Eating begins after approach has stopped. Snapshot once, not every RAF.
         const forward = pet.kind === 'parrot' ? 0.17 : 0.275;
         rig.foodPlate.position.set(pet.x + Math.sin(pet.yaw) * forward, 0, pet.z + Math.cos(pet.yaw) * forward);
+        if (companion) rig.foodPlate.position.y = petFloor(rig.foodPlate.position.x, rig.foodPlate.position.z);
         rig.foodPlate.rotation.y = pet.yaw; rig.foodFeedCount = pet.feedCount;
       }
       rig.foodPlate.visible = handDish;
-      const w=pet.restBlend, bird=pet.kind==='parrot', cat=pet.kind==='cat', rabbit=pet.kind==='rabbit';
+      const curl = companion?.curl ?? 0;
+      const w=Math.max(pet.restBlend, curl), bird=pet.kind==='parrot', cat=pet.kind==='cat', rabbit=pet.kind==='rabbit';
+      const run = companion ? THREE.MathUtils.smoothstep(pet.speed, .7, cat ? 2.35 : 3.2) : 0;
+      const look = (companion?.attention ?? 0) * (1 - w) * (1 - run);
+      const touch = VILLA_STROKE_SECONDS - (companion?.stroke ?? 0);
+      const nuzzle = THREE.MathUtils.smoothstep(touch, 0, .38) * (1 - THREE.MathUtils.smoothstep(touch, 1.45, VILLA_STROKE_SECONDS));
       const breath=.5+.5*Math.sin(pet.gait*(bird?1.24:rabbit?1.4:1.05));
       const sitting = cat && !moving && !eating ? 1-w : 0;
-      rig.body.position.y = sitting*felineRest.lower - w*petSleepLower(pet.kind);
+      rig.body.position.y = floor + sitting*felineRest.lower - w*petSleepLower(pet.kind) + .013*run*Math.sin(pet.gait)**2;
       rig.body.rotation.x = sitting*felineRest.pitch;
       if(rig.restingBody)rig.restingBody[0]=w;
       rig.body.scale.y = 1+w*(bird?.012:.006)*breath;
@@ -131,11 +155,19 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
       }
       rig.head.rotation.z = (happy?Math.sin(t*3)*.09:0) + w*(rabbit?.06:cat?-.18:.095);
       rig.head.rotation.y = w*(bird?(pet.id==='parrot'?.78:-.86):cat?.93:pet.kind==='dog'?-.27:0);
-      rig.eyelids[0]=w;
-      // Lay the tail along the flank rather than keeping the awake tail's vertical flag. Only
-      // sleep weights alter the mammal pose; the feeding/standing/walking rigs keep their pivots.
+      // The puppy lifts his muzzle into a stroke. The cat rubs one cheek, then
+      // slowly blinks. Both can do this curled on the rug without waking a sleeper.
+      rig.head.rotation.x += -.28 * look + .042 * run * Math.cos(2 * pet.gait) - nuzzle * (cat ? .15 : .28);
+      rig.head.position.y += .02 * look + nuzzle * (cat ? .012 : .022);
+      rig.head.position.x += nuzzle * (cat ? .032 : -.012) * Math.sin(touch * 3.2);
+      rig.head.rotation.z += look * .071 * Math.sin(t * 2.6) + nuzzle * (cat ? -.29 : .19) * Math.sin(touch * 3.2);
+      rig.head.rotation.y += nuzzle * (cat ? -.35 : .11);
+      rig.eyelids[0] = Math.max(pet.restBlend, curl * (.74 + .16 * breath), nuzzle * (cat ? .97 : .61));
+      // Tuck the tail along the flank at rest. Keep spontaneous and hand-fed wag rhythms separate.
       if(cat) { rig.tail.position.x=.022*w; rig.tail.position.y=.26-.006*w; }
-      const wag=(1-w)*(pet.kind==='dog'?Math.sin(t*(happy?14:7))*(happy?.6:.3):cat?Math.sin(t*1.8)*.16:0);
+      const wag = (1 - w) * (pet.kind === 'dog'
+        ? THREE.MathUtils.lerp(Math.sin(t * 7) * .3, Math.sin(t * 14) * .6, happy ? 1 : Math.max(look, nuzzle))
+        : cat ? Math.sin(t * 1.8) * .16 + nuzzle * Math.sin(touch * 3) * .32 : 0);
       rig.tail.rotation.set(w*(cat?2.03:pet.kind==='dog'?-.93:0),wag+w*(cat?.18:pet.kind==='dog'?-.66:0),cat?-.08*w:0,'YXZ');
       const grip=bird?THREE.MathUtils.smoothstep(pet.restProgress,.83,.986):0, airborne=bird && pet.y>.025 && grip<.995;
       if (bird) {
@@ -155,9 +187,16 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
           leg.position.y = .12 + (1-grip)*(airborne ? .03 : moving ? Math.max(0, stride) * .028 : 0);
         } else {
           const stroke = moving ? stride : 0;
-          rig.strideMorphs[i][0] = Math.max(0, -stroke); rig.strideMorphs[i][1] = Math.max(0, stroke);
-          if (cat) rig.strideMorphs[i][2]=sitting;
-          rig.strideMorphs[i][cat?3:2]=w;
+          const weights = rig.strideMorphs[i];
+          weights[0] = Math.max(0, -stroke) * (1-run); weights[1] = Math.max(0, stroke) * (1-run);
+          if (cat) weights[2] = sitting;
+          if (!rabbit) {
+            const fast = cat ? 3 : 2;
+            weights[fast] = Math.max(0, -stroke) * run;
+            weights[fast+1] = Math.max(0, stroke) * run;
+            weights[fast+2] = Math.cos(pet.gait + i * Math.PI) < 0 ? (1 - Math.abs(stroke)) * run : 0;
+          }
+          weights[weights.length - 1] = w;
         }
       });
       rig.wings.forEach((wing, i) => {
@@ -169,7 +208,7 @@ export function createVillaPetModel(parent: THREE.Object3D, options: { withRestP
         wing.rotation.y = (i === 0 ? -1 : 1) * spread * (-.53 + Math.max(0, -flap) * .18);
       });
       const bedding=pet.restProgress>.98 && (cat || pet.kind==='dog');
-      rig.shadow.position.set(pet.x, .014+(bedding?pet.y:0), pet.z); rig.shadow.rotation.z=-pet.yaw;
+      rig.shadow.position.set(pet.x, .014 + floor + (bedding?pet.y:0), pet.z); rig.shadow.rotation.z=-pet.yaw;
       const c = drivingColliders[VILLA_PET_IDS.indexOf(pet.id)], r = VILLA_PET_RADIUS;
       c.minX = pet.x - r; c.maxX = pet.x + r; c.minZ = pet.z - r; c.maxZ = pet.z + r;
       c.minY = pet.y; c.maxY = pet.y + 0.61;
