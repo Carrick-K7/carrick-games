@@ -219,6 +219,11 @@
         "notes": [
           {
             "audience": "all",
+            "text": "Use F by the curtains, a fresh cup or an awake dog or cat. F also lets you sip as you walk. Call your pets with X at the front lawn or sofa. Settle into a seat and read with B. On touchscreens, tap the matching action.",
+            "textZh": "靠近窗帘、刚泡好的茶或醒着的猫狗时可按 F，端茶后也可按 F 边走边喝。在前院或沙发用 X 唤来猫狗，入座后按 B 读书。触屏点选对应的动作。"
+          },
+          {
+            "audience": "all",
             "text": "Home control pages control room/all lights, fireplace, aquarium lighting, gradual time/weather changes, one selected live camera, look sensitivity and snooker guides. Opening the map or home controls leaves immersive mode.",
             "textZh": "住宅控制各页可调房间/全部灯光、壁炉、鱼缸灯、渐变昼夜天气、单路实时监控、视角灵敏度和台球辅助线。打开导览图或住宅控制会退出沉浸模式。"
           },

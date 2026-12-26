@@ -4,6 +4,10 @@
 import { VILLA_INTERACTION_CUES, villaAudioProximity as proximity, type VillaInteractionCue } from './villaInteractionAudio.js';
 import { VILLA_STREAM } from './villaStream.js';
 import { villaBikeDrive } from './villaHandling.js';
+import { fillVillaRain, villaRainAtWindow } from './villaWeatherRain.js';
+import type { VillaPosition } from './villaWorld.js';
+import type { VillaCurtains } from './villaCurtains.js';
+import { VILLA_CIRCUITS } from './villaSouth.js';
 
 export type VillaAudioEngineKind = 'car' | 'scooter' | 'suv' | 'pickup' | 'roadster' | 'cabriolet' | 'rally' | 'plane' | 'jet';
 export interface VillaAudioEngine {
@@ -30,6 +34,9 @@ export interface VillaAudioSnapshot {
   elevator?: { moving: boolean; distance: number };
   /** 0..1 rain level from the home state. */
   rain: number;
+  /** Ear position in the same metres as the exterior window schedule. */
+  listener?: VillaPosition;
+  curtainShade?: VillaCurtains['shade'];
   /** Current vehicle; null on foot. */
   engine: VillaAudioEngine | null;
 }
@@ -45,10 +52,15 @@ interface Engine extends AudioGraph {
   filter: BiquadFilterNode;
 }
 interface LocalLoop extends AudioGraph { gain: GainNode }
-const OUTDOOR_ROOMS = new Set(['garden', 'fields', 'driving-course', 'airport-road', 'airport-terminal', 'private-apron', 'private-flight', 'pond', 'stream', 'terrace', 'balcony']);
+const OUTDOOR_ROOMS = new Set(['garden', 'fields', 'driving-course', 'airport-road', 'airport-terminal', 'private-apron', 'private-flight', 'pond', 'stream', 'terrace', 'balcony',
+  'private-stand', 'golf', 'south-drive', ...VILLA_CIRCUITS.map(c => c.id)]);
 const GESTURES = new Set(['keydown', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'click']);
 const MAX_VOICES = 24;
 const MIX_INTERVAL = 1 / 20;
+// One mono buffer. The first 1.5 seconds also leave enough headroom for
+// one-shot offsets of up to 1 s and every scheduled tail.
+const NOISE_SECONDS = 1.5;
+const RAIN_SECONDS = 4.7;
 const clamp01 = (v: number) => Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
 const graph = (): AudioGraph => ({ sources: [], nodes: [] });
 function own<T extends AudioNode>(owner: AudioGraph, node: T): T { owner.nodes.push(node); return node; }
@@ -87,6 +99,7 @@ export class VillaAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private rainFilter: BiquadFilterNode | null = null;
   private ambience: AudioGraph | null = null;
   private layers = new Map<string, GainNode>();
   private engine: Engine | null = null;
@@ -158,8 +171,9 @@ export class VillaAudio {
       this.master = ctx.createGain();
       this.master.gain.value = 0;
       this.master.connect(ctx.destination);
-      const len = Math.floor(ctx.sampleRate * 1.5);
-      this.noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const rate = Math.min(ctx.sampleRate, 48000);
+      const len = Math.floor(rate * NOISE_SECONDS);
+      this.noiseBuffer = ctx.createBuffer(1, len + Math.floor(rate * RAIN_SECONDS), rate);
       const data = this.noiseBuffer.getChannelData(0);
       // Pink-ish noise reads as wind/water better than white noise.
       let average = 0;
@@ -167,6 +181,7 @@ export class VillaAudio {
         average = average * 0.985 + (Math.random() * 2 - 1) * 0.015;
         data[i] = average * 8;
       }
+      fillVillaRain(data.subarray(len), rate);
       ctx.onstatechange = () => {
         // Device/interruption recovery must not replay pre-interruption sounds.
         if (this.ctx === ctx && ctx.state !== 'running') this.silence();
@@ -221,7 +236,7 @@ export class VillaAudio {
     // Master zero is immediate, including the delayed second elevator chime.
     // Also stop/disconnect all work so unmuting cannot resurrect that queue.
     if (this.ambience) disposeGraph(this.ambience);
-    this.ambience = null; this.layers.clear();
+    this.ambience = null; this.rainFilter = null; this.layers.clear();
     if (this.engine) disposeGraph(this.engine);
     this.engine = null;
     for (const loop of this.localLoops.values()) disposeGraph(loop);
@@ -237,9 +252,14 @@ export class VillaAudio {
     for (const [id, cutoff, q] of [['wind', 420, 0.6], ['rain', 2600, 0.5], ['water', 900, 1.6], ['fire', 340, 0.8], ['room', 190, 0.5]] as const) {
       const noise = source(owner, ctx.createBufferSource()); noise.buffer = this.noiseBuffer; noise.loop = true;
       const filter = own(owner, ctx.createBiquadFilter()); filter.type = 'lowpass'; filter.frequency.value = cutoff; filter.Q.value = q;
+      if (id === 'rain') {
+        noise.loopStart = NOISE_SECONDS;
+        noise.loopEnd = this.noiseBuffer.duration;
+        this.rainFilter = filter;
+      } else noise.loopEnd = NOISE_SECONDS;
       const gain = own(owner, ctx.createGain()); gain.gain.value = 0;
       noise.connect(filter); filter.connect(gain); gain.connect(this.master);
-      this.layers.set(id, gain); noise.start();
+      this.layers.set(id, gain); noise.start(0, id === 'rain' ? NOISE_SECONDS : 0);
     }
   }
 
@@ -276,7 +296,16 @@ export class VillaAudio {
       const fade = (id: string, value: number) => this.target(this.layers.get(id)!.gain, value, t, 0.45, 0.004);
       const breeze = 0.05 + 0.02 * Math.sin(t * 0.23) + 0.015 * Math.sin(t * 0.71 + 1.3);
       fade('wind', outdoor ? breeze * (1 - rain * 0.4) : breeze * 0.25);
-      fade('rain', rain * (outdoor ? 0.16 : 0.05));
+      // Glass filters the fast attacks before the rest of the rain recedes.
+      // The same mix automation handles crossing a doorway in either direction.
+      const open = outdoor && s.roomId !== 'private-flight' && s.roomId !== 'private-apron';
+      const pane = !open && rain ? villaRainAtWindow(s.listener, s.curtainShade) : 0;
+      const patter = rain * (open ? .172 : .038 + .064 * pane);
+      this.target(this.layers.get('rain')!.gain, patter, t, .28, rain ? .001 : 1e-6);
+      if (this.rainFilter && rain) {
+        const cutoff = open ? 5500 : 620 + 1860 * pane;
+        this.target(this.rainFilter.frequency, Math.min(cutoff, ctx.sampleRate * .45), t, .19, 12);
+      }
       const pool = proximity(s.poolDistance, 14);
       fade('water', pool * pool * 0.14 * (outdoor ? 1 : 0.2) * (0.85 + 0.15 * Math.sin(t * 0.9)));
       const fireNear = s.fireplace ? proximity(s.fireDistance, 7) * (s.roomId === 'living' ? 1 : 0.2) : 0;
@@ -301,7 +330,7 @@ export class VillaAudio {
       if (id === 'elevator') {
         const motor = source(owner, ctx.createOscillator()); motor.type = 'sine'; motor.frequency.value = 85; sound = motor;
       } else {
-        const water = source(owner, ctx.createBufferSource()); water.buffer = this.noiseBuffer; water.loop = true; sound = water;
+        const water = source(owner, ctx.createBufferSource()); water.buffer = this.noiseBuffer; water.loop = true; water.loopEnd = NOISE_SECONDS; sound = water;
       }
       sound.connect(filter); filter.connect(gain); gain.connect(this.master!); sound.start();
       const loop = { ...owner, gain }; this.localLoops.set(id, loop); return loop;
@@ -320,7 +349,7 @@ export class VillaAudio {
       osc.frequency.value = turbine ? 108 : electric ? 150 : (kind === 'pickup' ? 30 : kind === 'rally' ? 55 : 40);
       sub.frequency.value = osc.frequency.value * (electric ? 2 : 0.5);
       const road = own(owner, ctx.createGain()); road.gain.value = 0;
-      const noise = source(owner, ctx.createBufferSource()); noise.buffer = this.noiseBuffer; noise.loop = true;
+      const noise = source(owner, ctx.createBufferSource()); noise.buffer = this.noiseBuffer; noise.loop = true; noise.loopEnd = NOISE_SECONDS;
       const roadFilter = own(owner, ctx.createBiquadFilter()); roadFilter.type = 'bandpass'; roadFilter.frequency.value = turbine ? 820 : electric ? 480 : 260; roadFilter.Q.value = 0.7;
       osc.connect(filter); sub.connect(filter); filter.connect(gain); gain.connect(this.master!);
       noise.connect(roadFilter); roadFilter.connect(road); road.connect(this.master!);

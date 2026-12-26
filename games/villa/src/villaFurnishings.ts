@@ -18,6 +18,7 @@ import { VILLA_AQUARIUM, VILLA_BEDS, VILLA_RELAX_SEATS, registerVillaSeatCollide
 import { VILLA_FIREPLACE_WALL } from './villaLivingLayout.js';
 import type { VillaPracticalSink } from './villaHomeModel.js';
 import { createVillaLinenShades } from './villaLinenShades.js';
+import { tintVillaLamp } from './villaHouseLightOptics.js';
 import type { VillaHomeState } from './villaHome.js';
 import { VILLA_ESTATE_HEDGE_SITES, VILLA_WEST_WALL } from './villaEstateLayout.js';
 import { createVillaAquariumLife } from './villaAquarium.js';
@@ -41,7 +42,8 @@ import { dress, makeInteriorTextiles, measuredSheet, textileSeatKit } from './vi
 import { casedPillow } from './villaUpholsterySeats.js';
 import type { RugWeave } from './villaUpholsteryLoom.js';
 import { island, kitchenRun, placeSetting, utilityLaundry } from './villaInteriorKitchen.js';
-import { fireplace, flameTongue, HEARTH_FLAMES } from './villaInteriorHearth.js';
+import { fireplace } from './villaInteriorHearth.js';
+import { createVillaHearth } from './villaHearth.js';
 import { cinemaEquipment, recliner } from './villaInteriorCinema.js';
 import { gymEquipment } from './villaInteriorGym.js';
 import { bathFittings, spaStorage, treatmentTable, treatmentSupplies } from './villaInteriorBath.js';
@@ -68,7 +70,7 @@ export interface VillaFurnishingState {
   bathDoors?: VillaBathDoorState;
   grillLids?: boolean[];
   roomLights?: Readonly<Record<string, boolean>>;
-  home?: Pick<VillaHomeState, 'lightLevels'>;
+  home?: Pick<VillaHomeState, 'lightLevels'> & Partial<Pick<VillaHomeState, 'lighting'>>;
   nightFactor?: number;
   aquariumOn?: boolean;
   pets?: VillaPetsState;
@@ -270,15 +272,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   at(VILLA_FIREPLACE_WALL.x, 0, 0, 0, () => fireplace(kit, VILLA_FIREPLACE_WALL.backZ, artMat));
   hit(VILLA_FIREPLACE_WALL.x, 0, VILLA_FIREPLACE_WALL.centerZ, 2.5, 3.4, VILLA_FIREPLACE_WALL.depth);
   artwork(-10, 2.24, .145, 2.25, 1.08, HOUSE_PRINT.water); hit(-10, 0, 0.35, 2.88, 1.61, 0.9);
-  const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .73, depthWrite: false, blending: THREE.AdditiveBlending });
-  const flames: THREE.Mesh[] = [];
-  for (const [i,[x,y,z,w,h]] of HEARTH_FLAMES.entries()) {
-    const f=new THREE.Mesh(flameTongue(i),flameMat); f.position.set(VILLA_FIREPLACE_WALL.x+x,y,z); f.scale.set(w,h,w*.63); root.add(f); flames.push(f);
-  }
-  // The flame light sits just outside the fuel, beneath the arch. It catches
-  // the stone returns and the near parquet rather than filling the whole room.
-  const fireLight = new THREE.PointLight('#ffae62', 1.8, 5.9, 2); fireLight.name='fireplace/light';
-  fireLight.position.set(VILLA_FIREPLACE_WALL.x,.69,.62); root.add(fireLight);
+  const hearth = createVillaHearth(root, VILLA_FIREPLACE_WALL.x);
 
   // This little water finish is also used in the tea/bath fittings. The
   // three-metre aquarium has its own bounded water column and surface.
@@ -703,18 +697,18 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
       grillLids[i].userData.progress = next;
       grillLids[i].rotation.x = next === 0 ? 0 : -1.25 * next;
     }
-    for (const [i,f] of flames.entries()) {
-      f.visible = state.fireplace;
-      f.scale.y = HEARTH_FLAMES[i][4]*(.91+.13*Math.sin(t*6.8+i*1.7)+.076*Math.cos(t*8.3+i));
-      f.rotation.z = Math.sin(t*3.6+i)*.10;
-    }
     const night = state.nightFactor ?? (state.evening ? 1 : 0);
-    flameMat.color.setScalar(1 + .52 * night);
-    fireLight.intensity = state.fireplace ? (1.8 + night * 5.9) * (.93 + Math.sin(t * 4.8) * .044 + Math.sin(t * 7.3) * .026) : 0;
+    hearth.update(t, state.fireplace, night);
     const level = (id: string) => state.home?.lightLevels[id] ?? Number(state.roomLights?.[id] !== false);
-    for (const [room, glow] of roomGlows) glow.emissiveIntensity = level(room) * (.2 + night * 1.3);
-    shades.update(night,level);
-    kitchenLed.emissiveIntensity = level('kitchen') * (.18 + .66 * night);
+    const lighting = state.home?.lighting;
+    const practical = (room: string) => level(room) * (lighting?.practicalLevels[room] ?? 1);
+    for (const [room, glow] of roomGlows) {
+      tintVillaLamp(glow.emissive.setHex(0xffc679), lighting?.temperatures[room] ?? 3200);
+      glow.emissiveIntensity = practical(room) * (.2 + night * 1.3);
+    }
+    shades.update(night, practical, lighting?.temperatures);
+    tintVillaLamp(kitchenLed.emissive.setHex(0xffd497), lighting?.temperatures.kitchen ?? 3200);
+    kitchenLed.emissiveIntensity = level('kitchen') * (lighting?.ceilingLevels.kitchen ?? 1) * (.18 + .66 * night);
     aquariumLight.intensity = state.aquariumOn === false ? 0 : 1 + night * 1.1;
     return shadowChanged;
   };
