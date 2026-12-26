@@ -292,8 +292,9 @@ export function junctionQueues(pool,time){
    if(!crossings.has(p.crossing))crossings.set(p.crossing,[])
    // A car straddling the near node needs to clear it before a driver
    // still on its yield line can claim the exit of the same junction.
-   if(approach&&committed(d))occupied=approach
-   crossings.get(p.crossing).push({a,p,d,hold,inside,approach,clearing:occupied===approach&&!!approach})
+   if(approach&&committed(d))occupied=p
+   const clearing=occupied&&(occupied.junction||occupied.box)===approach&&occupied.crossing
+   crossings.get(p.crossing).push({a,p,d,hold,inside,approach,clearing})
   }
  }
  const obstructed=new Map()
@@ -310,11 +311,10 @@ export function junctionQueues(pool,time){
   // Every node of one crossing uses the same priority. Sorting by the
   // distance to each node separately creates circular waits on split roads.
   list.sort((x,y)=>Number(committed(y.d))-Number(committed(x.d))||Number(y.inside)-Number(x.inside)||
-   Number(y.clearing)-Number(x.clearing)||
    (x.approach?.queuedAt??time)-(y.approach?.queuedAt??time)||
    x.a.w[0]-y.a.w[0]||x.hold-y.hold||x.a.id-y.a.id)
   for(let i=1;i<list.length;i++){
-   const {a,p,inside,d}=list[i]
+   const {a,p,inside,d,clearing}=list[i]
    // Keep the first stop line when entering. Even with priority through
    // a divided road, a blocked car must not roll into an occupied far
    // crossing as its own leader starts to move.
@@ -323,6 +323,12 @@ export function junctionQueues(pool,time){
    for(let j=0;j<i;j++){
     const q=list[j]
     if(q.a===a||inside&&!q.inside||!q.inside&&q.hold>2&&q.a.v<1)continue
+    // Break a reciprocal stop only at the two yield lines. A moving
+    // driver may still need its full braking distance. The other car
+    // could itself be clearing a different node on the way here.
+    if(inside&&clearing&&q.inside&&hold<=1e-6&&!committed(q.d)&&
+     a.v===0&&q.a.v===0&&q.a.legs.some(e=>e.crossing===clearing&&
+      e.end<q.p.end&&abs(e.end-q.a.d-yieldLine)<=1e-6))continue
     // A stopped follower cannot reserve a second node beyond the
     // leading vehicle. Otherwise right of way can cycle between the
     // follower, crossing traffic and the leader at the far stop line.

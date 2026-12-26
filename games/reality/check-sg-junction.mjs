@@ -27,6 +27,17 @@ for(const reverse of [false,true]){
  junctionQueues(queue,1954.1)
  assert.equal(first.giveWay,0)
  assert.equal(second.giveWay,Infinity)
+ // On the outbound approach the other driver has *also* crossed
+ // a node, but its previous crossing was on another road.
+ first.legs.unshift({...first.legs[0],crossing:99,end:-3.505})
+ second.legs[0].end=.266
+ first.v=1
+ junctionQueues(queue,1954.15)
+ assert.equal(second.giveWay,0)
+ first.v=0
+ junctionQueues(queue,1954.2)
+ assert.equal(first.giveWay,0)
+ assert.equal(second.giveWay,Infinity)
  second.d=20
  junctionQueues(queue,1955)
  assert.equal(first.giveWay,Infinity)
