@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import * as T from '../dist/vendor/three.module.js'
+import {Display} from '../dist/render.js?v=2.16.2'
+import {infantry} from '../dist/collection.js?v=2.16.2'
+import {loadArt} from '../tools/framebench.cjs'
+
+const art=await loadArt(),m={assets:art.meshes}
+for(const {material} of Object.values(m.assets).flat())m[material]??=new T.MeshStandardMaterial({name:material})
+const pending=[],linked=[]
+let lost=false,parallel=true
+const gl={
+ extensions:{has:k=>parallel&&k==='KHR_parallel_shader_compile'},
+ getContext:()=>({isContextLost:()=>lost}),
+ compile:(mesh,cam,scene)=>linked.push({mesh,cam,scene})
+}
+function screen(soft=false){
+ const s=new T.Scene()
+ return Object.assign(Object.create(Display.prototype),{soft,s,gl,materials:m,
+  vm:new T.Scene(),cam:new T.PerspectiveCamera(),lens:new T.PerspectiveCamera(),
+  guns:new Map(),mods:{},cfg:{quality:2},finishes:new Set(),triedDetail:new Set(),
+  contacts:{stamps:{},batch:{metal:[{}]}},flare:{},frags:[{}],army:infantry(s,m,soft)
+ })
+}
+function advance(v,frames){
+ for(let i=0;i<frames;i++){
+  v.frame=(v.frame||0)+1
+  v.prepareShaders(11)
+ }
+}
+function idle(ms){
+ assert.equal(pending.length,1)
+ const n=linked.length
+ pending.shift()({timeRemaining:()=>ms})
+ assert(linked.length<=n+1)
+}
+globalThis.document={hidden:false}
+advance(screen(),60) // requestIdleCallback unavailable
+globalThis.requestIdleCallback=(fn,options)=>{assert(options.timeout<=100);pending.push(fn)}
+advance(screen(true),60)
+parallel=false;advance(screen(),60);parallel=true
+const v=screen()
+advance(v,1)
+assert.equal(pending.length,0)
+advance(v,13)
+assert.equal(linked.length,0)
+idle(0)
+assert.equal(linked.length,0)
+lost=true;advance(v,12);idle(20);lost=false
+document.hidden=true;advance(v,12);idle(20);document.hidden=false
+assert.equal(linked.length,0)
+advance(v,12);idle(0)
+assert.equal(linked.length,1)
+for(let i=0;i<64;i++){
+ advance(v,10)
+ if(!pending.length)break
+ idle(20)
+}
+advance(v,90)
+assert.equal(pending.length,0)
+assert(!v.combatShaders&&!v.linkQueued)
+const knife=v.equip(11)
+assert.equal(v.guns.size,1)
+assert(knife.userData.melee&&!knife.visible&&!knife.userData.ball.visible)
+assert(!v.finishes.size&&!v.triedDetail.size)
+for(const mesh of [knife,v.flare])assert(linked.some(p=>p.mesh===mesh&&p.scene===v.vm&&p.cam===v.lens))
+for(const mesh of [v.contacts.stamps,v.contacts.batch.metal[0],v.frags[0]])assert(linked.some(p=>p.mesh===mesh&&p.scene===v.s&&p.cam===v.cam))
+const fading=linked.filter(p=>p.mesh.material?.alphaHash)
+assert(fading.some(p=>p.mesh.isSkinnedMesh)&&fading.some(p=>!p.mesh.isSkinnedMesh))
+const reserved=v.s.children.filter(o=>o.name==='Fallen')
+assert.equal(reserved.length,2)
+assert(reserved.every(o=>!o.visible))
+const reused=[...v.army.reserveFallen()]
+assert.deepEqual(reused.map(o=>o.uuid),fading.map(p=>p.mesh.uuid))
+assert.equal(v.s.children.filter(o=>o.name==='Fallen').length,2)
+assert(!m.uniform.alphaHash&&!m.rubber.alphaHash)
+console.log('Idle combat shader work is bounded, optional and reuses invisible field rigs.')

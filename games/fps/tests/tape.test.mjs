@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {Round} from '../dist/sim.js?v=2.16.1'
-import {Tape,action} from '../dist/tape.js?v=2.16.1'
+import {Round} from '../dist/sim.js?v=2.16.2'
+import {Tape,action} from '../dist/tape.js?v=2.16.2'
 {
  const t=new Tape({}),r={p:{yaw:0,pitch:0},aim:false}
  t.capture(r,{ControlLeft:true,ControlRight:true,proneTap:true,crouchTap:true,KeyF:true,inspectHold:true,KeyZ:true,KeyX:true,ctrlTap:true})

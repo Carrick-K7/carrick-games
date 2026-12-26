@@ -1,33 +1,46 @@
-import {demolitionArt} from './demolition-art.js?v=2.16.1'
-import {rocketArt} from './rocket-art.js?v=2.16.1'
-import {deathView} from './fallen.js?v=2.16.1'
-import {fitModel,paintGlass} from './mounts.js?v=2.16.1'
-import {kits} from './world.js?v=2.16.1'
-import {createResolutionController} from './resolution-controller.js?v=2.16.1'
-import {createRenderDiagnostics} from './render-diagnostics.js?v=2.16.1'
-import {overhang} from './elevation.js?v=2.16.1'
-import {cast,castPose} from './handling.js?v=2.16.1'
-import {Daylight} from './daylight.js?v=2.16.1'
-import {Ruins} from './ruins.js?v=2.16.1'
-import {finish} from './finish.js?v=2.16.1'
-import {roomAt} from './layout.js?v=2.16.1'
-import {Contacts} from './contact.js?v=2.16.1'
-import {createLights} from './relight.js?v=2.16.1'
-import {Raster} from './raster.js?v=2.16.1';
+import {demolitionArt} from './demolition-art.js?v=2.16.2'
+import {rocketArt} from './rocket-art.js?v=2.16.2'
+import {deathView} from './fallen.js?v=2.16.2'
+import {fitModel,paintGlass} from './mounts.js?v=2.16.2'
+import {kits} from './world.js?v=2.16.2'
+import {createResolutionController} from './resolution-controller.js?v=2.16.2'
+import {createRenderDiagnostics} from './render-diagnostics.js?v=2.16.2'
+import {overhang} from './elevation.js?v=2.16.2'
+import {cast,castPose} from './handling.js?v=2.16.2'
+import {Daylight} from './daylight.js?v=2.16.2'
+import {Ruins} from './ruins.js?v=2.16.2'
+import {finish} from './finish.js?v=2.16.2'
+import {roomAt} from './layout.js?v=2.16.2'
+import {Contacts} from './contact.js?v=2.16.2'
+import {createLights} from './relight.js?v=2.16.2'
+import {Raster} from './raster.js?v=2.16.2';
 import * as T from './vendor/three.module.js';
-import {clamp,rand,dist} from './world.js?v=2.16.1';
-import {V,PI,paint,glow,flame} from './geo.js?v=2.16.1';
-import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.16.1';
-import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.16.1';
-import {terrain} from './port.js?v=2.16.1';
+import {clamp,rand,dist} from './world.js?v=2.16.2';
+import {V,PI,paint,glow,flame} from './geo.js?v=2.16.2';
+import {infantry,dress,environment,collect,finishProp} from './collection.js?v=2.16.2';
+import {Carriage,viewmodel,poseHands,rover,helicopter} from './models.js?v=2.16.2';
+import {terrain} from './port.js?v=2.16.2';
 
-import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.16.1'
+import {prepare,detailFor,propDetail,propAtlas} from './preparation.js?v=2.16.2'
 export const loadImages=(which='catalog',ids=[],progress)=>prepare(which,ids,progress)
 function lights(s){
  s.add(new T.HemisphereLight(0xd9eaff,0xa9a098,1.69));
  const key=new T.DirectionalLight(0xffd9aa,2.68);key.position.set(-43,58,-82);s.add(key);
  const fill=new T.DirectionalLight(0xb6dafd,.51);fill.position.set(30,22,32);s.add(fill);
  return key
+}
+// Link against the actual camera, lights and shadow settings. compile() kicks
+// off parallel linking without reading the results back or uploading a texture.
+function* warmCombat(view,blade){
+ const {gl,cam,s,vm,lens,contacts}=view
+ yield gl.compile(view.flare,lens,vm)
+ yield gl.compile(contacts.stamps,cam,s)
+ yield gl.compile(contacts.batch.metal[0],cam,s)
+ yield gl.compile(view.frags[0],cam,s)
+ // Both blades use the same finishes. The selected rig already contains
+ // the hidden grenade and gloves, and needs no additional download.
+ yield gl.compile(view.equip(blade),lens,vm)
+ for(const mesh of view.army.reserveFallen())yield gl.compile(mesh,cam,s)
 }
 export class Display{
  constructor(canvas,context,art,r,cfg){
@@ -95,6 +108,22 @@ export class Display{
   this.diagnostics=this.soft?null:createRenderDiagnostics(this.gl)
   this.resolution=createResolutionController()
   this.shake=0;this.dynamic=1;this.stamp=0;this.n=0;this.scale=0;
+ }
+ prepareShaders(blade){
+  if(this.frame===2&&!this.soft&&globalThis.requestIdleCallback&&this.gl.extensions.has('KHR_parallel_shader_compile')){
+   this.combatShaders=warmCombat(this,blade)
+  }
+  if(!this.combatShaders||this.linkQueued||this.frame%6!==3)return
+  this.linkQueued=true
+  requestIdleCallback(deadline=>{
+   this.linkQueued=false
+   if(document.hidden||this.gl.getContext().isContextLost())return
+   // On high refresh displays most idle slices round down to 0 ms. Bound
+   // deferrals so a busy frame loop can't starve the first shot indefinitely.
+   if(!deadline.didTimeout&&deadline.timeRemaining()<1&&this.frame-(this.lastLinkFrame||0)<18)return
+   this.lastLinkFrame=this.frame
+   if(this.combatShaders.next().done)this.combatShaders=null
+  },{timeout:100})
  }
  equip(id){
   const sharp=this.cfg.quality!==0&&(!this.soft||this.cfg.quality===2)
@@ -217,6 +246,7 @@ export class Display{
  }
  draw(r,dt){
   this.mods=r.mods;this.resize();this.daylight.update();this.frame++;
+  this.prepareShaders(r.blade)
   const cam=this.cam,p=r.p,t=r.time,scope=r.visualGun.scope;
   if(!this.soft){
    const sx=Math.round(p.x/24)*24,sz=Math.round(p.z/24)*24

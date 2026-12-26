@@ -2,7 +2,7 @@ import {Triangle,Vector3} from '../dist/vendor/three.module.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {unpack} from '../dist/collection.js?v=2.16.1'
+import {unpack} from '../dist/collection.js?v=2.16.2'
 
 const models={}
 for(const pack of ['recon','arms']){
