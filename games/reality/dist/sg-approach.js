@@ -3,7 +3,7 @@
 import {nearby,point,busHeight} from './sg-net.js'
 import {coachGap,signalPhase} from './sg-flow.js'
 import {signalGroup} from './sg-signals.js'
-import {terminalStopOffset} from './sg-terminals.js'
+import {terminalStopOffset,terminalGate} from './sg-terminals.js'
 const {abs,min,max,cos,sin,sqrt,atan2}=Math
 const signals=new WeakMap(),committed=new WeakMap()
 export function stopLines(b){
@@ -17,8 +17,8 @@ export function stopLines(b){
     const dx=a-x,dz=c-z,d=dx*u+dz*v
     // A signal beside an outer bend can project beyond the previous
     // segment and before this one. The common vertex is then the nearest
-    // point. A second head of the same crossing must confirm it below.
-    const corner=d<0&&previous&&dx*previous.u+dz*previous.v>0&&dx*dx+dz*dz<20.25
+    // point. Confirm it against the crossing or entrance below.
+    const corner=d<0&&previous&&dx*previous.u+dz*previous.v>0&&dx*dx+dz*dz<(terminalGate(a,c)?81:20.25)
     if(!corner&&(d<0||d>l||abs(dx*v-dz*u)>9))continue
     const at=start+(corner?0:d)
     if(abs(busHeight(b,at))>1.2)continue
@@ -30,7 +30,9 @@ export function stopLines(b){
  }
  for(const corner of corners){
   const group=signalGroup(corner.x,corner.z)
-  if(group&&lines.some(q=>q.d>corner.d&&q.d-corner.d<30&&
+  // At a mapped single-head entrance the gate confirms the corner.
+  // Preserve the two-head check at ordinary junctions.
+  if(terminalGate(corner.x,corner.z)||group&&lines.some(q=>q.d>corner.d&&q.d-corner.d<30&&
    (q.x!==corner.x||q.z!==corner.z)&&signalGroup(q.x,q.z)===group)){
    // At a kink, arc length overstates the actual nose clearance. Reserve
    // four metres ahead of a 12.5 m coach, measured on its heading.

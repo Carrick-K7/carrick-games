@@ -1,5 +1,5 @@
 import {boardingChoice,boardingRun} from './sg-detour.js'
-import {terminals,terminal} from './sg-terminals.js'
+import {terminals,terminal,streetTerminal} from './sg-terminals.js'
 import {depot,depotAccess,lastPublic} from './sg-depots.js'
 import {cargoStop,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.js'
 import {outbound,gates,gateX,eastV,world,berthIndex,boardingPoint} from './sg-boon.js'
@@ -314,7 +314,7 @@ function locate(t,zoom=true){
  if(kerb(t.id))t={...t,...kerb(t.id).wait}
  const site=terminal(t.id)
  if(t.stand)t={...t,...(t.alight||t.stand.arrival?t.stand.exit:t.stand.wait),name:site.title+' · '+t.stand.label}
- else if(site)t={...t,x:site.entry.x,z:site.entry.z,name:(site.transfer?t.id+' · ':'')+site.title+' · '+site.entry.name}
+ else if(site)t={...t,x:site.entry.x,z:site.entry.z,name:(site.transfer||site.streetStops?t.id+' · ':'')+site.title+' · '+site.entry.name}
  else if(t.berth)t={...t,...(t.gate!=null?boardingPoint(t.gate):{x:t.bay.x,z:t.bay.z}),name:t.name+' · '+t.berth}
  pending++
  pin=t
@@ -414,6 +414,18 @@ function atStation(t){
    locate(target);atStation(target)
   },'routePick'))
  }
+ if(site?.streetStops){
+  rows.append(text('div',site.note,'note'))
+  for(const id of site.streetStops){
+   const stop=worldStop(id)
+   rows.append(button('查看路边站 '+id+' '+stop.name,()=>{locate(stop);atStation(stop)},'routePick'))
+  }
+ }
+ const indoor=streetTerminal(t.id)
+ if(indoor)rows.append(button('查看 '+indoor.id+' '+indoor.title,()=>{
+  const stop=worldStop(indoor.id)
+  locate(stop);atStation(stop)
+ },'routePick'))
  if(depot(t.id))rows.append(text('div','车场内不办理上下客，请按线路前往首个载客站。','note'))
  if(cargoStop(t.id))rows.append(text('div',visitorsLimit,'note'))
  const k=kerb(t.id)

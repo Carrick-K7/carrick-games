@@ -274,3 +274,76 @@ test('Tampines pins both entrances, offers the two loop directions and links 39 
   expect((await state(page)).b).toMatchObject({ no: '291', index: 13, stopId: '75009', auto: true });
   expect(errors).toEqual([]);
 });
+
+test('Yishun separates two street stops from four alighting and eight boarding bays', async ({ page }) => {
+  test.setTimeout(210000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await enter(page, '&place=59009&map=places');
+  const first = (await state(page)).foot;
+  expect(first.x).toBeCloseTo(1735.4, 1);
+  expect(first.z).toBeCloseTo(-8647.81, 1);
+  const rows = page.locator('#rows');
+  const services = rows.locator('.row');
+  const pin = page.locator('#pin');
+  const openStation = async () => {
+    await page.locator('[data-tab="stops"]').click();
+    await page.locator('#search').fill('义顺巴士转换站');
+    await services.filter({ hasText: '59009' }).locator('button').first().click();
+    await expect(pin).toContainText('59009 · 义顺巴士转换站 · 纳福城南翼一层入口');
+    await pin.getByRole('button', { name: '经停线路' }).click();
+    await expect(rows).toContainText('59072 与 59073 在商场外');
+  };
+  await openStation();
+  const east = services.filter({ hasText: '812B1 · 东环' });
+  const west = services.filter({ hasText: '812B3 · 西环' });
+  await expect(east).toHaveCount(1);
+  await expect(west).toHaveCount(1);
+  for (const berth of ['859B3', '860B7']) {
+    await expect(services.filter({ hasText: berth })).toHaveCount(1);
+  }
+  // The station picker only lists departures. The terminal row on
+  // each individual route still opens its own rear-door landing.
+  await expect(services).toHaveCount(32);
+  await expect(services.filter({ hasText: /A[1-4] · 下客区|859T|860T/ })).toHaveCount(0);
+  for (const [id, name, count, x, z] of [
+    ['59072', 'Yishun Stn Exit E', 8, 1720.43, -8777.63],
+    ['59073', 'Opp Yishun Stn', 10, 1716.75, -8698.06],
+  ] as const) {
+    await rows.getByRole('button', { name: '查看路边站 ' + id + ' ' + name }).click();
+    await expect(services).toHaveCount(count);
+    await expect(rows).toContainText('YISHUN AVENUE 2');
+    await expect(rows).not.toContainText('812B3');
+    await expect(services.locator('em').filter({ hasText: /^(169A|858A|965A)$/ })).toHaveCount(0);
+    await pin.getByRole('button', { name: '前往', exact: true }).click();
+    const foot = (await state(page)).foot;
+    expect(foot.waiting).toBe(id);
+    expect(foot.x).toBeCloseTo(x, 1);
+    expect(foot.z).toBeCloseTo(z, 1);
+    await page.keyboard.press('f');
+    await rows.getByRole('button', { name: '查看 59009 义顺巴士转换站' }).click();
+    await expect(west).toHaveCount(1);
+  }
+  await west.getByRole('button', { name: '候车' }).click();
+  expect((await state(page)).foot.waiting).toBe('59009/B3');
+  await page.reload();
+  await expect(page.locator('#loader')).toBeHidden({ timeout: 65000 });
+  expect((await state(page)).foot.waiting).toBe('59009/B3');
+  await page.keyboard.press('f');
+  await expect(services).toHaveCount(3);
+  await west.locator('em').click();
+  await expect(page.locator('.departures')).toContainText('812 东环 B1、西环 B3');
+  await page.locator('.routeAct button').filter({ hasText: '搭乘' }).click();
+  expect((await state(page)).b).toMatchObject({ no: '812', index: 13, stopId: '59009', auto: true });
+  for (const [no, berth] of [['812', 'A3'], ['859T', 'A3'], ['860T', 'A2']]) {
+    await enter(page, '&bus=' + no + '&ride=0&time=night');
+    await page.keyboard.press('5');
+    const end = services.last();
+    await expect(end).toContainText('59009');
+    await expect(end).toContainText(' · ' + berth);
+    await expect(end.getByRole('button', { name: '候车' })).toHaveCount(0);
+    await end.locator('.loc').click();
+    expect((await state(page)).foot.waiting).toBe('59009/' + berth);
+  }
+  expect(errors).toEqual([]);
+});

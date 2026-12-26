@@ -1,4 +1,5 @@
 import {validMarkings} from './sg-marking-schema.js'
+import {yishunBasin} from './sg-yishun.js'
 import {terminalHall,terminalLink} from './sg-terminals.js'
 import {airlineLink,cargoZone} from './sg-airline.js'
 import {coachBends,campusLink,libraryLink} from './sg-ntu-turns.js'
@@ -269,6 +270,10 @@ export function indexData([names,roads,signals,runways],blocks,[ground,coast,wat
  }
  for(const f of ground){
   const a=decimal(f[1]),[x,z]=mid(a)
+  if(f[0]===5){
+   const above=yishunBasin(a,blocks[88350])
+   if(above)f[3]=above
+  }
   add(x,z,'g',f)
   const tile=tiles.get(cell(x,z))
   // Terrain chunks can be 600 m wide, larger than the 240 m rendering grid.
@@ -524,8 +529,8 @@ export function inside(a,x,z){
 }
 export function dry(x,z){
  let ground=false,wet=false
- nearby(x,z,o=>{for(const [id,a,t]of o.g){
-  if(id!==0&&id!==5||id===0&&ground)continue
+ nearby(x,z,o=>{for(const [id,a,t,above]of o.g){
+  if(above||id!==0&&id!==5||id===0&&ground)continue
   for(let i=0;i<t.length;i+=3){
    const j=t[i]*2,k=t[i+1]*2,l=t[i+2]*2
    const cr=(u,v)=>(a[v]-a[u])*(z-a[u+1])-(a[v+1]-a[u+1])*(x-a[u])

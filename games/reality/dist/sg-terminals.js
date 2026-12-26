@@ -8,11 +8,14 @@ import {toa} from './sg-toa-payoh.js'
 import {batok} from './sg-bukit-batok.js'
 import {bedok} from './sg-bedok.js'
 import {tampines,tampinesConcourse} from './sg-tampines.js'
+import {yishun,yishunApproach} from './sg-yishun.js'
 import {sengkang} from './sg-sengkang.js'
 
-export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok,sengkang,tampines,tampinesConcourse]
+export const terminals=[woodTemp,kent,michaels,bishan,jurongEast,toa,bedok,batok,sengkang,tampines,tampinesConcourse,yishun]
 const byId=new Map(terminals.map(t=>[t.id,t]))
 export const terminal=id=>byId.get(id)
+const streetStops=new Map(terminals.flatMap(t=>(t.streetStops||[]).map(id=>[id,t])))
+export const streetTerminal=id=>streetStops.get(id)
 const halls=new Map(terminals.flatMap(t=>t.halls.map(i=>[i,t])))
 const entries=new Map(terminals.flatMap(t=>t.openings||[]))
 // The arcade mesh already draws walls around ground-floor openings.
@@ -34,7 +37,13 @@ export function terminalFrontage(b,edge){
 // A driveway signal belongs to the side road even when the nearest
 // major road is the divided carriageway crossing it. Keep both heads.
 const signalKey=(x,z)=>Math.round(x*10)+Math.round(z*10)*1e6
-const heads=new Map(),setbacks=new Map()
+const heads=new Map(),setbacks=new Map(),gates=new Set()
+for(const t of terminals)for(const [x,z] of t.gates||[]){
+ const k=signalKey(x,z)
+ gates.add(k)
+ if(t.stopBack)setbacks.set(k,t.stopBack)
+}
+export const terminalGate=(x,z)=>gates.has(signalKey(x,z))
 for(const t of terminals)for(const [x,z,...head] of t.lights||[]){
  const k=signalKey(x,z)
  if(!heads.has(k))heads.set(k,[])
@@ -61,7 +70,7 @@ export function terminalHall(id,b){
  // Keep the surveyed footprint, roof, upper floors and non-public wings.
  // The solid outline on the old ground floor included the boarding hall.
  const [name,rings,columns,lights]=b.passage
- const closed=rings.filter(([a])=>{
+ const closed=(t.rooms?.(rings)??rings).filter(([a])=>{
   if(t.parkingRing?.(a))return false
   for(let j=2;j<a.length;j+=2){
    const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z,n=Math.ceil(Math.hypot(dx,dz))
@@ -75,7 +84,7 @@ export function terminalHall(id,b){
 export function terminalLink(link,links,no,dir,from,to,index,last){
  if(from.id==='52049'&&to.id==='52119')return tenteram
  const a=terminal(from.id),b=terminal(to.id)
- if(!a&&!b)return link
+ if(!a&&!b)return link&&yishunApproach(link,from.id,to.id)
  const handle=(site,stop,arrival)=>{
   const s=site.select?.(no,dir,index,arrival,stop)??site.stands.find(s=>(s.shared||s.arrival===arrival)&&s.services.includes(no))
   if(!s)return

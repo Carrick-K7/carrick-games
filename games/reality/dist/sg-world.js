@@ -201,13 +201,13 @@ function tree(x,z,h,index){
  plane(x,.012,z,h*.86,h*.83,WHITE,art.contact)
 }
 function ground(o,near){
- for(const [kind,a,t]of o.g){
+ for(const [kind,a,t,above=0]of o.g){
   if(kind===6){tri(a,t,.003,0xe6e3de,mats.road,6.9);continue}
   const water=kind===5
   if(water){
    for(let j=0;j<t.length;j+=3){
     const u=t[j]*2,v=t[j+1]*2,w=t[j+2]*2
-    const pt=i=>[a[i],.022,a[i+1],a[i]/71,a[i+1]/52]
+    const pt=i=>[a[i],above+.022,a[i+1],a[i]/71,a[i+1]/52]
     patch(pt(u),pt(v),pt(w),pt(w),art.sea)
    }
   }else tri(a,t,[-.047,-.03,-.023,-.014,-.041][kind],kind===0?0xfffff7:kind===1?0x87a6a1:kind===2?0xd8f4d1:kind===3?sand:0xacada5,kind<3?art.turf:0,12.3)

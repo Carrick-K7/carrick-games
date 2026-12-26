@@ -2,6 +2,7 @@ import {terminals} from './sg-terminals.js'
 import {batokFinger,batokHall} from './sg-bukit-batok-art.js'
 import {tampinesHall,concourseHall} from './sg-tampines-art.js'
 import {sengkangHall} from './sg-sengkang-art.js'
+import {yishunHall} from './sg-yishun-art.js'
 import {bedokHall} from './sg-bedok-art.js'
 import {cell,db,inside} from './sg-net.js'
 import {face,plane,local,box,pole,wall,WHITE,PI} from './geo.js'
@@ -418,6 +419,7 @@ export function terminalTile(o){
   if(t.id==='75009'&&k===cell(t.face.x,t.face.z))tampinesHall(t,signs,sign)
   if(t.id==='75019'&&k===cell(t.entry.x,t.entry.z))concourseHall(t,signs,sign)
   if(t.id==='67009'&&k===cell(t.face.x,t.face.z))sengkangHall(t,signs,sign)
+  if(t.id==='59009'&&k===cell(t.face.x,t.face.z))yishunHall(t,signs,sign)
   if(t.id==='84009'&&k===cell(t.face.x,t.face.z))bedokHall(t,signs,sign)
   if(t.id==='52009'&&k===cell(t.face.x,t.face.z))toaPayoh(t)
   if(t.id==='16009'&&k===cell(t.entry.x,t.entry.z))kentRidge(t)

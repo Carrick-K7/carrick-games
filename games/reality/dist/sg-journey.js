@@ -8,7 +8,7 @@ import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
 import {parkedCar} from './sg-connection.js'
 import {weather,validRain} from './sg-weather.js'
-import {terminal} from './sg-terminals.js'
+import {terminal,streetTerminal} from './sg-terminals.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
  let b=null,j=null
@@ -89,7 +89,10 @@ export function readSingapore(journey){
   // A new destination hall cannot move an earlier stop. Retain the
   // odometer on a segment that still places the player at the saved
   // position, including a driver stopped at an old roadside pole.
-  const oldStand=q=>q.stand&&(s.b.rev||0)<(terminal(q.id).revision??33)
+  const oldStand=q=>{
+   const revision=q.stand?terminal(q.id).revision??33:streetTerminal(q.id)?.revision??0
+   return (s.b.rev||0)<revision
+  }
   const interchanged=oldStand(target)||
    bus.list.some((q,i)=>i<bus.index&&oldStand(q))&&distTo(car,busPose(bus,bus.at))>.01
   // Check beside the old bus before translating the passenger. The new
