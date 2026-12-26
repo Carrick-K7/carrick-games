@@ -128,6 +128,25 @@ for(const [no,dir,,source]of original){
  cases.push({no,calls:l[3].length,previous:source.length,index:i,metres:+modern.total.toFixed(3),
   at:+stop.d.toFixed(3),serviceDay:new Date(boarding.day).toISOString().slice(0,10)})
 }
+// A 60 Hz January daytime run used to deadlock opposite the 179 near
+// Nanyang Crescent. At the last safe yield point, let the approaching
+// car keep its lane. Release after the car has cleared the turn.
+{
+ const {busPreview,busApproach}=await import('./dist/sg-approach.js')
+ const b=busTrip(db.lines.find(l=>l[0]==='179'))
+ Object.assign(b,{auto:true,at:3117.08})
+ const c={...busPose(b,b.at),v:0,spec:'bus'}
+ const p={x:-14646.73,z:565.47,h:.78,v:8.34,elev:.073,legs:[]}
+ const preview=busPreview(c,b)
+ assert.equal(preview.conflict(p),undefined)
+ assert.equal(busApproach(c,b,[p],1701.4,preview),0)
+ for(const d of [0,2,4,6,8,10,12,14,16,18,20]){
+  const x=p.x+d*Math.sin(p.h)-c.x,z=p.z-d*Math.cos(p.h)-c.z
+  const across=Math.abs(x*Math.cos(p.h)+z*Math.sin(p.h))
+  assert(across>1.04+1.51*Math.abs(Math.cos(c.h-p.h))+6.67*Math.abs(Math.sin(c.h-p.h)))
+ }
+ assert(busApproach(c,b,[{...p,x:-14625,z:545}],1704,preview)>3)
+}
 assert.equal(totals.restored,224)
 console.log('NTU 27111',cases,totals)
 if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify({cases,totals},null,1)+'\n')

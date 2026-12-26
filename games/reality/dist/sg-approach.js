@@ -113,8 +113,26 @@ export function busPreview(c,b){
   }
   forecast.push(q)
  }
+ // Yield before the front overhang sweeps across the opposing lane on
+ // a right turn. A car committed to crossing must be allowed to leave.
+ // Testing only its present position lets both vehicles enter together.
+ function priority(p){
+  if(!p.legs||cos(p.h-c.h)>-.86||sin((forecast[15]?.h??c.h)-c.h)<.63)return
+  const u=sin(p.h),v=-cos(p.h),dx=c.x-p.x,dz=c.z-p.z
+  const ahead=dx*u+dz*v,side=dx*v-dz*u
+  if(ahead<0||ahead>33||side>-.1||side< -9)return
+  // The upstream vehicle keeps priority until its rear is past the turn.
+  // Do not claim a crossing 30 m ahead against an unrelated straight lane.
+  const reach=max(8,2*p.v+2)
+  for(let i=0;i<min(forecast.length,16);i++){
+   const q=forecast[i],k=(q.x-p.x)*u+(q.z-p.z)*v
+   const margin=1.04+1.51*abs(cos(q.h-p.h))+6.67*abs(sin(q.h-p.h))
+   if(k< -5||k>reach+8||abs((q.x-p.x)*v-(q.z-p.z)*u)>margin)continue
+   return slow(i-3.4)
+  }
+ }
  return {
-  forecast,
+  forecast,priority,
   // Suppress new merges into a turning coach's swept lane. A vehicle
   // already in that lane must be allowed to leave it first.
   conflict(p){
@@ -124,6 +142,7 @@ export function busPreview(c,b){
    // A car already alongside the front corner can leave the junction
    // before the back of the coach swings out. Holding it here can also
    // trap the following queue across the exit of the bend.
+   if(priority(p)!=null)return
    if(along> -6&&along<11&&cos(p.h-c.h)<-.94)return
    if(along>0&&forecast.some(q=>touches(q,p,.38)))return
    // Do not reserve the far side against a car that is already crossing.
@@ -155,6 +174,7 @@ export function busApproach(c,b,vehicles,time,preview=busPreview(c,b)){
   const dx=p.x-c.x,dz=p.z-c.z
   const offset=dx*sin(c.h)-dz*cos(c.h)
   if(dx*dx+dz*dz>(reach+14)**2||abs(p.elev-c.elev)>3.2||offset< -7)continue
+  limit=min(limit,preview.priority?.(p)??Infinity)
   const facing=cos(c.h-p.h)
   if(offset< -1&&facing>-.6)continue
   // A car ahead on the inside lane needs room for its rear corner to
