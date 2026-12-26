@@ -33,18 +33,18 @@
   {
    "model": "A22",
    "reference": [
-    12000,
-    null,
+    11980,
+    2500,
     null
    ],
    "actual": [
     12049,
-    2587,
+    2537,
     3170
    ],
    "error": [
-    0.408,
-    null,
+    0.576,
+    1.48,
     null
    ],
    "axles": [
@@ -64,17 +64,17 @@
    "model": "B9TL",
    "reference": [
     12000,
-    null,
+    2500,
     null
    ],
    "actual": [
     12063,
-    2572,
+    2522,
     4460
    ],
    "error": [
     0.525,
-    null,
+    0.88,
     null
    ],
    "axles": [
@@ -96,7 +96,7 @@
    "model": "A95",
    "reference": [
     12000,
-    null,
+    2550,
     null
    ],
    "actual": [
@@ -106,7 +106,7 @@
    ],
    "error": [
     0.467,
-    null,
+    0.863,
     null
    ],
    "axles": [
@@ -128,8 +128,8 @@
    "model": "A95-3",
    "reference": [
     12500,
-    null,
-    null
+    2550,
+    4400
    ],
    "actual": [
     12556,
@@ -138,8 +138,8 @@
    ],
    "error": [
     0.448,
-    null,
-    null
+    0.863,
+    1.364
    ],
    "axles": [
     -3710,
@@ -220,7 +220,7 @@
    "model": "K230UB",
    "reference": [
     12000,
-    null,
+    2550,
     null
    ],
    "actual": [
@@ -230,7 +230,7 @@
    ],
    "error": [
     0.467,
-    null,
+    0.863,
     null
    ],
    "axles": [

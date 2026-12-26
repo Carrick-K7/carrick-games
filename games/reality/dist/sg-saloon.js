@@ -58,20 +58,38 @@ export function fitSaloon(model,p,rod){
  const {L,doors,stairs,seats,wells,double,floor}=coachLayout(model)
  const [fabric,priority,rail]=styles[model]
  const roof=double?2.376:2.808
- // Underside and thresholds. No axle housing or flat graphic spans an
- // aperture. The visible vestibule connects through to the central aisle.
- box(0,.286,0,2.471,.158,2*L-.394,base,true)
- plane(0,.366,0,2.43,2*L-.416,0x656b70)
+ // Each wheel housing is closed to passengers and open to the street.
+ // Carry the floor only between the wheels at each axle. In particular
+ // the raised rear floors must not cut across the recessed drive rims.
+ const inside=Math.abs(wells[0].x)-wells[0].w*.5
+ function slab(x,y,w,h,from,to,col,finish){
+  const span=(start,end,axle)=>{
+   if(end<=start)return
+   const z=(start+end)*.5,width=axle?2*inside:w,cx=axle?0:x
+   box(cx,y,z,width,h,end-start,col,true)
+   if(finish)plane(cx,y+h*.5+.001,z,width,end-start,finish)
+  }
+  for(const a of wells){
+   if(a.x>0)continue
+   const l=a.z-a.l*.5,r=a.z+a.l*.5
+   if(r<=from||l>=to)continue
+   span(from,l,false)
+   span(Math.max(from,l),Math.min(to,r),true)
+   from=r
+  }
+  span(from,to,false)
+ }
+ slab(0,.286,2.471,.158,-L+.197,L-.197,base,0x656b70)
  if(model==='K230UB'){
   for(const [z,top] of [[1.324,.525],[1.645,.685]]){
    const back=L-.19
-   box(0,top-.08,(z+back)*.5,2.405,.16,back-z,step)
+   slab(0,top-.08,2.405,.16,z,back,step)
    plane(0,top+.003,z+.028,2.377,.047,edge)
   }
  }
  if(model==='A95-3'){
   const z=3.476,end=L-.25
-  box(.132,.448,(z+end)*.5,2.158,.166,end-z,step)
+  slab(.132,.448,2.158,.166,z,end,step)
   plane(.132,.533,z+.03,2.155,.046,edge)
   plane(-.923,.533,4.47,.04,1.26,edge)
  }
@@ -79,7 +97,12 @@ export function fitSaloon(model,p,rod){
   box(0,.44,5.454,2.422,.15,.682,step)
   plane(0,.517,5.142,2.417,.05,edge)
  }
- for(const a of wells)box(a.x,.717,a.z,a.w,.71,a.l,0x3f4651)
+ for(const a of wells){
+  const inner=Math.sign(a.x)*inside
+  wall(inner,.64,a.z,a.l,.864,PI/2,base)
+  plane(a.x,1.072,a.z,a.w,a.l,0x3f4651)
+  for(const s of [-1,1])wall(a.x,.64,a.z+s*a.l*.5,a.w,.864,0,base)
+ }
  if(double){
   box(-.412,2.433,0,1.664,.12,2*L-.296,step,true)
   let z=-L+.148

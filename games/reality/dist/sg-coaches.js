@@ -13,8 +13,8 @@ export function recovery(c){
 // Wheel centres and door positions are photographic estimates. Height is
 // the roof edge, with the separate equipment housing above it.
 export const fleetSpecs={
- A22:{make:'MAN',height:3.04,axles:[-3.32,2.58],doors:[-4.94,.529],registration:'SG 1882 R'},
- B9TL:{make:'VOLVO',height:4.42,axles:[-3.31,2.00,3.42],doors:[-4.95,.06],registration:'SBS 3614 K'},
+ A22:{make:'MAN',width:2.5,height:3.04,axles:[-3.32,2.58],doors:[-4.94,.529],registration:'SG 1882 R'},
+ B9TL:{make:'VOLVO',width:2.5,height:4.42,axles:[-3.31,2.00,3.42],doors:[-4.95,.06],registration:'SBS 3614 K'},
  A95:{make:'MAN',height:4.42,axles:[-3.46,1.94,3.41],doors:[-4.95,.11],registration:'SG 5929 B'},
  'A95-3':{make:'MAN',height:4.42,axles:[-3.71,1.69,3.16],doors:[-5.20,-.14,4.47],registration:'SG 6289 X'},
  LCK6126EVG:{make:'ZHONGTONG',height:3.06,axles:[-3.29,2.61],doors:[-4.97,-.22,4.31],registration:'SG 3456 L',electric:true},
@@ -24,6 +24,9 @@ export const fleetSpecs={
 }
 
 export const coachAxles=model=>(fleetSpecs[model]||fleetSpecs.A22).axles
+// Shared outer panels use the 2.55 m nominal shell. The local Wright
+// and NL323F bodies measure 2.50 m. Keep the larger collision envelope.
+export const coachInset=model=>(2.55-((fleetSpecs[model]||fleetSpecs.A22).width??2.55))*.5
 // Height of the centre of the registration plate above the road. MAN
 // mounts its rear panel in the hatch, above the bumper.
 export function coachPlateHeight(model,front){

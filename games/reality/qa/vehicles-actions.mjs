@@ -30,6 +30,20 @@ function changed(a,b){
  }
  return {count,bright}
 }
+// Movement at the tyre edge used to pass even if the saloon floor or
+// the wheel housing covered half the hub. Compare the spoke / vent ring
+// in each quadrant, excluding the tread, hubcap and brake lights.
+function rimQuadrants(a,b){
+ const q=[0,0,0,0]
+ for(let y=-51;y<=51;y++)for(let x=-51;x<=51;x++){
+  const r=x*x+y*y
+  if(r<18*18||r>51*51)continue
+  // The axle is 22 mm below this camera, at row 111 in the side view.
+  const i=4*((h/2+3+y)*w+w/2+x)
+  if(abs(a[i]-b[i])+abs(a[i+1]-b[i+1])+abs(a[i+2]-b[i+2])>23)q[2*(y>0)+(x>0)]++
+ }
+ return min(...q)
+}
 function draw(cam,paint,index){
  startFrame(cam);staticWorld(cam,()=>{})
  paint();finish()
@@ -68,11 +82,23 @@ for(const model of models){
   const front=!j&&side<0
   const tyre=frame(cam,front?6:null)
   c.travel=.158
-  const rotate=changed(tyre,frame(cam,front?7:null)).count
+  const rolling=frame(cam,front?7:null),rotate=changed(tyre,rolling).count
   c.travel=0;c.steer=.39
-  const turn=changed(tyre,frame(cam,front?8:null)).count
+  const turned=frame(cam,front?8:null),turn=changed(tyre,turned).count
+  let visible
+  if(bus){
+   visible=[rimQuadrants(tyre,rolling)]
+   if(!j){
+    c.travel=.158
+    visible.push(rimQuadrants(turned,frame(cam)))
+    c.steer=-.39
+    const reverse=frame(cam)
+    c.travel=0
+    visible.push(rimQuadrants(reverse,frame(cam)))
+   }
+  }
   c.steer=0
-  wheels.push({axle:j,side,rotate,turn})
+  wheels.push({axle:j,side,rotate,turn,visible})
  }
  console.log(model,{gas,pedal,red,steering,reverse,roll:min(...wheels.map(q=>q.rotate)),turn:min(...wheels.filter(q=>!q.axle).map(q=>q.turn))})
  if(out)writeFileSync(out+'/'+model+'-actions.webp',screen.toBuffer('image/webp',91))
@@ -89,6 +115,10 @@ console.log(locals)
 if(out)writeFileSync(out+'/vehicle-actions.json',JSON.stringify({models:evidence,locals},null,1)+'\n')
 for(const {model,gas,pedal,red,steering,reverse,wheels} of evidence){
  assert(gas>25&&pedal>25&&red>25&&steering>300&&reverse>300,model)
- for(const {axle,rotate,turn} of wheels)assert(rotate>40&&(axle?turn===0:turn>80),model+' '+axle)
+ for(const {axle,side,rotate,turn,visible} of wheels){
+  assert(rotate>40&&(axle?turn===0:turn>80),model+' '+axle)
+  // Require motion in at least one eighth of each quarter-annulus.
+  if(visible)assert(min(...visible)>Math.PI*(51*51-18*18)/32,model+' obscured wheel '+axle+' / '+side+' '+visible)
+ }
 }
 for(const {id,d,rotate,turn} of locals)assert(rotate>25&&turn>25,id+' '+d)

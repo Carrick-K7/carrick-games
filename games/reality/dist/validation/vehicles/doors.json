@@ -4,7 +4,7 @@
   "i": 0,
   "z": -4.94,
   "leaves": 2,
-  "sweep": 1.307,
+  "sweep": 1.282,
   "opening": 1.121,
   "minimumRadius": 0.353,
   "step": 0.014
@@ -14,7 +14,7 @@
   "i": 1,
   "z": 0.529,
   "leaves": 2,
-  "sweep": 1.43,
+  "sweep": 1.405,
   "opening": 1.206,
   "minimumRadius": 0.393,
   "step": 0.014
@@ -24,7 +24,7 @@
   "i": 0,
   "z": -4.95,
   "leaves": 2,
-  "sweep": 1.307,
+  "sweep": 1.282,
   "opening": 1.121,
   "minimumRadius": 0.353,
   "step": 0.014
@@ -34,7 +34,7 @@
   "i": 1,
   "z": 0.06,
   "leaves": 2,
-  "sweep": 1.43,
+  "sweep": 1.405,
   "opening": 1.206,
   "minimumRadius": 0.496,
   "step": 0.014

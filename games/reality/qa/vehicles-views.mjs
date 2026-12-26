@@ -1,7 +1,8 @@
 // Produce new review frames outside the repo first. No image is a pass
 // threshold. Inspect the original renders before selecting evidence.
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {createCanvas} from '@napi-rs/canvas'
 import {db} from './vehicles-scene.mjs'
 import {busTrip} from '../dist/sg-net.js'
@@ -14,8 +15,11 @@ const {resize,init,upload,startFrame,staticWorld,finish,sky,view}=await import('
 const {busPose}=await import('../dist/sg-service.js')
 const {PI,sin,cos,atan2}=Math
 const models=process.argv.slice(3)
-const dir=resolve(process.argv[2])
+const base=fileURLToPath(new URL('../../../.ci/reality/',import.meta.url))
+if(!process.argv[2])mkdirSync(base,{recursive:true})
+const dir=process.argv[2]?resolve(process.argv[2]):mkdtempSync(base+'vehicles-views-')
 mkdirSync(dir,{recursive:true})
+console.log('Views',dir)
 const w=640,h=360,columns=2,rows=4
 await init()
 resize(w,h);sky.width=w;sky.height=h

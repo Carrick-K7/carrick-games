@@ -107,31 +107,31 @@
    "gas": 1381,
    "pedal": 1705,
    "red": 470,
-   "steering": 8600,
+   "steering": 8598,
    "reverse": 9126,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
      "rotate": 3704,
-     "turn": 5961
+     "turn": 5965
     },
     {
      "axle": 0,
      "side": 1,
      "rotate": 3704,
-     "turn": 6654
+     "turn": 6632
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3694,
+     "rotate": 3692,
      "turn": 0
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3694,
+     "rotate": 3693,
      "turn": 0
     }
    ]
@@ -140,33 +140,49 @@
    "model": "A22",
    "gas": 837,
    "pedal": 1043,
-   "red": 370,
-   "steering": 6658,
-   "reverse": 6601,
+   "red": 254,
+   "steering": 6567,
+   "reverse": 6626,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 6373,
-     "turn": 8787
+     "rotate": 6164,
+     "turn": 7985,
+     "visible": [
+      1251,
+      1004,
+      985
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 6373,
-     "turn": 9382
+     "rotate": 6165,
+     "turn": 8563,
+     "visible": [
+      1257,
+      944,
+      1049
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 6373,
-     "turn": 0
+     "rotate": 6165,
+     "turn": 0,
+     "visible": [
+      1251
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 6373,
-     "turn": 0
+     "rotate": 6171,
+     "turn": 0,
+     "visible": [
+      1257
+     ]
     }
    ]
   },
@@ -174,45 +190,67 @@
    "model": "B9TL",
    "gas": 837,
    "pedal": 1043,
-   "red": 244,
-   "steering": 6759,
-   "reverse": 6693,
+   "red": 150,
+   "steering": 6668,
+   "reverse": 6718,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7996
+     "rotate": 5154,
+     "turn": 7327,
+     "visible": [
+      887,
+      803,
+      776
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8462
+     "rotate": 5155,
+     "turn": 7613,
+     "visible": [
+      867,
+      747,
+      826
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3561,
-     "turn": 0
+     "rotate": 3477,
+     "turn": 0,
+     "visible": [
+      593
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3561,
-     "turn": 0
+     "rotate": 3477,
+     "turn": 0,
+     "visible": [
+      568
+     ]
     },
     {
      "axle": 2,
      "side": -1,
-     "rotate": 5366,
-     "turn": 0
+     "rotate": 5226,
+     "turn": 0,
+     "visible": [
+      887
+     ]
     },
     {
      "axle": 2,
      "side": 1,
-     "rotate": 5366,
-     "turn": 0
+     "rotate": 5228,
+     "turn": 0,
+     "visible": [
+      867
+     ]
     }
    ]
   },
@@ -220,45 +258,67 @@
    "model": "A95",
    "gas": 837,
    "pedal": 1043,
-   "red": 244,
-   "steering": 6658,
-   "reverse": 6601,
+   "red": 254,
+   "steering": 6567,
+   "reverse": 6626,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7997
+     "rotate": 5283,
+     "turn": 7503,
+     "visible": [
+      891,
+      822,
+      805
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8455
+     "rotate": 5287,
+     "turn": 7819,
+     "visible": [
+      867,
+      775,
+      842
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3555,
-     "turn": 0
+     "rotate": 3527,
+     "turn": 0,
+     "visible": [
+      592
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3555,
-     "turn": 0
+     "rotate": 3531,
+     "turn": 0,
+     "visible": [
+      584
+     ]
     },
     {
      "axle": 2,
      "side": -1,
-     "rotate": 5346,
-     "turn": 0
+     "rotate": 5318,
+     "turn": 0,
+     "visible": [
+      891
+     ]
     },
     {
      "axle": 2,
      "side": 1,
-     "rotate": 5346,
-     "turn": 0
+     "rotate": 5325,
+     "turn": 0,
+     "visible": [
+      867
+     ]
     }
    ]
   },
@@ -266,45 +326,67 @@
    "model": "A95-3",
    "gas": 837,
    "pedal": 1043,
-   "red": 254,
-   "steering": 6658,
-   "reverse": 6601,
+   "red": 272,
+   "steering": 6567,
+   "reverse": 6626,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7997
+     "rotate": 5285,
+     "turn": 7511,
+     "visible": [
+      891,
+      822,
+      805
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8455
+     "rotate": 5287,
+     "turn": 7819,
+     "visible": [
+      867,
+      775,
+      842
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3555,
-     "turn": 0
+     "rotate": 3527,
+     "turn": 0,
+     "visible": [
+      592
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3555,
-     "turn": 0
+     "rotate": 3530,
+     "turn": 0,
+     "visible": [
+      584
+     ]
     },
     {
      "axle": 2,
      "side": -1,
-     "rotate": 5346,
-     "turn": 0
+     "rotate": 5320,
+     "turn": 0,
+     "visible": [
+      891
+     ]
     },
     {
      "axle": 2,
      "side": 1,
-     "rotate": 5346,
-     "turn": 0
+     "rotate": 5328,
+     "turn": 0,
+     "visible": [
+      867
+     ]
     }
    ]
   },
@@ -312,33 +394,49 @@
    "model": "LCK6126EVG",
    "gas": 807,
    "pedal": 1043,
-   "red": 248,
-   "steering": 6371,
-   "reverse": 6260,
+   "red": 1224,
+   "steering": 6271,
+   "reverse": 6276,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7992
+     "rotate": 5285,
+     "turn": 7505,
+     "visible": [
+      891,
+      819,
+      806
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8471
+     "rotate": 5287,
+     "turn": 7832,
+     "visible": [
+      867,
+      776,
+      839
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3495,
+     "turn": 0,
+     "visible": [
+      592
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3501,
+     "turn": 0,
+     "visible": [
+      584
+     ]
     }
    ]
   },
@@ -346,33 +444,49 @@
    "model": "BC12A04",
    "gas": 814,
    "pedal": 1043,
-   "red": 246,
-   "steering": 6391,
-   "reverse": 6317,
+   "red": 167,
+   "steering": 6298,
+   "reverse": 6339,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7995
+     "rotate": 5286,
+     "turn": 7510,
+     "visible": [
+      891,
+      821,
+      808
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8463
+     "rotate": 5288,
+     "turn": 7825,
+     "visible": [
+      867,
+      778,
+      841
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3495,
+     "turn": 0,
+     "visible": [
+      592
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3501,
+     "turn": 0,
+     "visible": [
+      584
+     ]
     }
    ]
   },
@@ -380,33 +494,49 @@
    "model": "K230UB",
    "gas": 824,
    "pedal": 1043,
-   "red": 244,
-   "steering": 6462,
-   "reverse": 6402,
+   "red": 114,
+   "steering": 6374,
+   "reverse": 6429,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7992
+     "rotate": 5285,
+     "turn": 7505,
+     "visible": [
+      891,
+      819,
+      806
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8471
+     "rotate": 5287,
+     "turn": 7832,
+     "visible": [
+      867,
+      776,
+      839
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3501,
+     "turn": 0,
+     "visible": [
+      592
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3508,
+     "turn": 0,
+     "visible": [
+      584
+     ]
     }
    ]
   },
@@ -414,33 +544,49 @@
    "model": "Citaro",
    "gas": 837,
    "pedal": 1043,
-   "red": 244,
-   "steering": 6651,
-   "reverse": 6592,
+   "red": 135,
+   "steering": 6560,
+   "reverse": 6617,
    "wheels": [
     {
      "axle": 0,
      "side": -1,
-     "rotate": 5313,
-     "turn": 7987
+     "rotate": 5285,
+     "turn": 7501,
+     "visible": [
+      891,
+      821,
+      807
+     ]
     },
     {
      "axle": 0,
      "side": 1,
-     "rotate": 5313,
-     "turn": 8470
+     "rotate": 5287,
+     "turn": 7831,
+     "visible": [
+      867,
+      777,
+      841
+     ]
     },
     {
      "axle": 1,
      "side": -1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3495,
+     "turn": 0,
+     "visible": [
+      592
+     ]
     },
     {
      "axle": 1,
      "side": 1,
-     "rotate": 3523,
-     "turn": 0
+     "rotate": 3501,
+     "turn": 0,
+     "visible": [
+      584
+     ]
     }
    ]
   }

@@ -36,6 +36,7 @@ const samples=[]
 // Sample the driver's horizontal sightline on the sloping screen. A
 // measurement on the glass is longer than the vertical rise in the cab.
 for(const [id,bus,w,rise,run,x,eye] of [['bus',true,1.232,1.274,.028,.644,.546],
+ ['Wright / A22',true,1.207,1.274,.028,.644,.546],
  ['taxi',false,.815,.552,.725,.387,.362],['e200',false,.879,.564,.820,.408,.315],
  ['carrera',false,.865,.516,.747,.371,.292],['jazz',false,.8015,.566,.854,.374,.315]]){
  const h=Math.hypot(rise,run),y=eye*h/rise

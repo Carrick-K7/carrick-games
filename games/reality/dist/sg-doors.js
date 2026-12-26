@@ -1,7 +1,7 @@
 // The public T control and older saves have one door target and one scalar.
 // Store individual leaves only once a driver selects a particular doorway.
 // The largest open fraction always drives the existing traction interlock.
-import {fleetSpecs} from './sg-coaches.js'
+import {fleetSpecs,coachInset} from './sg-coaches.js'
 const {max,min,abs,sin,cos}=Math
 const half=Math.PI*.5
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v))
@@ -68,12 +68,12 @@ export function doorLeaves(model,index,fraction){
  const z=byModel(model).doors[index]
  if(z==null)return []
  const t=clamp(fraction),progress=t*t*(3-2*t)
- const pair=[-1,1]
+ const pair=[-1,1],frame=-1.267+coachInset(model)
  if(!index){
   const a=1.502*progress
-  return pair.map(s=>({x:-1.267+.322*sin(a),z:z+s*(.645-.322*cos(a)),h:s*a,half:.322}))
+  return pair.map(s=>({x:frame+.322*sin(a),z:z+s*(.645-.322*cos(a)),h:s*a,half:.322}))
  }
- const x=-1.267-.123*clamp(progress*5)
+ const x=frame-.123*clamp(progress*5)
  const travel=clamp((progress-.12)/.88)
  if(index===2&&model==='A95-3')return [{x,z:z-1.296*travel,h:0,half:.648}]
  return pair.map(s=>({x,z:z+s*(.322+.643*travel),h:0,half:.322}))

@@ -1,110 +1,110 @@
 [
  {
   "model": "e200",
-  "wet": 3625,
-  "moving": 4166,
-  "cleared": 5645,
+  "wet": 2107,
+  "moving": 3261,
+  "cleared": 4190,
   "beam": 1792,
   "front": 10939,
   "rear": 3225
  },
  {
   "model": "carrera",
-  "wet": 4224,
-  "moving": 5036,
-  "cleared": 7495,
+  "wet": 2566,
+  "moving": 4038,
+  "cleared": 5891,
   "beam": 2218,
   "front": 8597,
   "rear": 3006
  },
  {
   "model": "jazz",
-  "wet": 5278,
-  "moving": 4439,
-  "cleared": 5096,
+  "wet": 3916,
+  "moving": 3616,
+  "cleared": 3839,
   "beam": 4393,
   "front": 8290,
   "rear": 2945
  },
  {
   "model": "taxi",
-  "wet": 6064,
-  "moving": 4083,
-  "cleared": 4821,
+  "wet": 4731,
+  "moving": 3299,
+  "cleared": 3612,
   "beam": 5733,
   "front": 9045,
   "rear": 4398
  },
  {
   "model": "A22",
-  "wet": 6839,
-  "moving": 5667,
-  "cleared": 5929,
-  "beam": 6726,
+  "wet": 4896,
+  "moving": 4726,
+  "cleared": 4733,
+  "beam": 6005,
   "front": 3136,
-  "rear": 1011
+  "rear": 1338
  },
  {
   "model": "B9TL",
-  "wet": 6839,
-  "moving": 5667,
-  "cleared": 5929,
-  "beam": 6726,
+  "wet": 4896,
+  "moving": 4726,
+  "cleared": 4733,
+  "beam": 6005,
   "front": 3328,
-  "rear": 898
+  "rear": 1324
  },
  {
   "model": "A95",
-  "wet": 6839,
-  "moving": 5667,
-  "cleared": 5929,
-  "beam": 6726,
+  "wet": 4899,
+  "moving": 4726,
+  "cleared": 4740,
+  "beam": 6005,
   "front": 3353,
-  "rear": 889
+  "rear": 1334
  },
  {
   "model": "A95-3",
-  "wet": 6822,
-  "moving": 5678,
-  "cleared": 5917,
-  "beam": 6718,
+  "wet": 4908,
+  "moving": 4743,
+  "cleared": 4738,
+  "beam": 5997,
   "front": 3432,
-  "rear": 983
+  "rear": 1471
  },
  {
   "model": "LCK6126EVG",
-  "wet": 7023,
-  "moving": 5680,
-  "cleared": 6032,
-  "beam": 6898,
-  "front": 3468,
-  "rear": 885
+  "wet": 5042,
+  "moving": 4733,
+  "cleared": 4754,
+  "beam": 6154,
+  "front": 3383,
+  "rear": 1938
  },
  {
   "model": "BC12A04",
-  "wet": 6975,
-  "moving": 5678,
-  "cleared": 6004,
-  "beam": 6807,
-  "front": 3449,
-  "rear": 886
+  "wet": 4998,
+  "moving": 4756,
+  "cleared": 4769,
+  "beam": 6090,
+  "front": 3365,
+  "rear": 1370
  },
  {
   "model": "K230UB",
-  "wet": 6892,
-  "moving": 5678,
-  "cleared": 6012,
-  "beam": 6779,
+  "wet": 4952,
+  "moving": 4748,
+  "cleared": 4760,
+  "beam": 6057,
   "front": 3348,
-  "rear": 896
+  "rear": 1364
  },
  {
   "model": "Citaro",
-  "wet": 6839,
-  "moving": 5667,
-  "cleared": 5929,
-  "beam": 6726,
+  "wet": 4899,
+  "moving": 4726,
+  "cleared": 4740,
+  "beam": 6005,
   "front": 3420,
-  "rear": 889
+  "rear": 1358
  }
 ]

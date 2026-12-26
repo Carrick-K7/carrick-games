@@ -1,11 +1,12 @@
 // Measure the actual surface batches after nose rake and panel rounding.
 // Nothing in this check is read back from a stored render or a prior pass.
 import assert from 'node:assert/strict'
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {db} from './vehicles-scene.mjs'
 import {setCollector} from '../dist/render.js'
 import {prepareSGFleet,sgEye} from '../dist/sg-fleet.js'
 import {fleetSpecs} from '../dist/sg-coaches.js'
+import {doorLeaves} from '../dist/sg-doors.js'
 import {personalCars} from '../dist/sg-cars.js'
 import {kerb,platformAt,pioneerStops} from '../dist/sg-kerbs.js'
 import {busTrip} from '../dist/sg-net.js'
@@ -13,12 +14,28 @@ import {busPose} from '../dist/sg-service.js'
 
 // Individual source links and model limitations are in vehicles-sources.md.
 const dimensions={
- taxi:[4540,1760,1470],A22:[12000,null,null],B9TL:[12000,null,null],A95:[12000,null,null],
- 'A95-3':[12500,null,null],LCK6126EVG:[11990,2550,3200],BC12A04:[11995,2550,3250],
- K230UB:[12000,null,null],Citaro:[11950,2550,3076],e200:[4949,1880,1468],
+ taxi:[4540,1760,1470],A22:[11980,2500,null],B9TL:[12000,2500,null],A95:[12000,2550,null],
+ 'A95-3':[12500,2550,4400],LCK6126EVG:[11990,2550,3200],BC12A04:[11995,2550,3250],
+ K230UB:[12000,2550,null],Citaro:[11950,2550,3076],e200:[4949,1880,1468],
  carrera:[4542,1852,1302],jazz:[4095,1725,1567]
 }
 const {abs,cos,sin,max,min,round}=Math,shells=new Map()
+assert.equal(Object.values(dimensions).flat().filter(n=>n!=null).length,32)
+const gallery=JSON.parse(readFileSync(new URL('vehicles-gallery.json',import.meta.url)))
+const references={...gallery.models,...gallery.passengerCars}
+assert.deepEqual(Object.keys(references).sort(),Object.keys(dimensions).sort())
+for(const [model,photos] of Object.entries(references)){
+ assert(photos.length&&new Set(photos.map(p=>p.url)).size===photos.length,model+' photo references')
+ for(const p of photos){
+  const url=new URL(p.url)
+  assert(url.protocol==='https:'&&p.view,model+' photo provenance')
+  if(fleetSpecs[model]){
+   assert(url.hostname==='landtransportguru.net'&&/^\d{4}-(0[1-9]|1[012])$/.test(p.uploaded))
+   if(url.pathname.includes('/uploads/'))assert(url.pathname.includes('/uploads/'+p.uploaded.replace('-','/')+'/'))
+  }else assert(p.source&&(p.taken||p.published||p.modelYear),model+' source and date')
+ }
+}
+console.log('Vehicle photo references',Object.values(references).flat().length)
 const mm=v=>round(v*1000)
 setCollector(batch=>batch)
 prepareSGFleet((name,batch)=>{
@@ -41,6 +58,15 @@ const report=Object.keys(dimensions).map(model=>{
  const eye=sgEye({x:0,z:0,elev:0,h:0,spec:coach?'bus':model,model})
  const error=actual.map((v,i)=>reference[i]==null?null:+(100*(v/reference[i]-1)).toFixed(3))
  assert(eye[0]>0)
+ if(coach){
+  // The leaf centre sits 8 mm inside the nominal edge. A narrow shell
+  // with a door still mounted at the old width leaves a visible seam.
+  for(const i of coach.doors.keys()){
+   const leaves=doorLeaves(model,i,0)
+   assert.equal(leaves.length,model==='A95-3'&&i===2?1:2)
+   for(const leaf of leaves)assert(abs(mm(leaf.x)+reference[1]/2-8)<=1,model+' closure outside the body frame')
+  }
+ }
  console.log(model,actual,error)
  assert(error.every(v=>v==null||abs(v)<=2),model+' exceeds the body envelope tolerance')
  return {model,reference,actual,error,axles:axles.map(mm),spacing:axles.slice(1).map((n,j)=>mm(n-axles[j])),eye:eye.slice(0,3).map(mm)}

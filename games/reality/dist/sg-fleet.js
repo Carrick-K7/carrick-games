@@ -12,7 +12,7 @@ import {txt,rect} from './paint.js'
 import {prepareCars,drawCar} from './sg-coachwork.js'
 import {personalCar} from './sg-cars.js'
 import {drawPedals,wheelAngle,wheelRoll} from './sg-running.js'
-import {coachPlate,coachPlateHeight,electricCoach,recovery,fleetSpecs as specifications} from './sg-coaches.js'
+import {coachPlate,coachPlateHeight,coachInset,electricCoach,recovery,fleetSpecs as specifications} from './sg-coaches.js'
 import {doorCount,doorProgress,doorLeaves} from './sg-doors.js'
 import {fitSaloon} from './sg-saloon.js'
 import {rearHinge,taxiRider} from './sg-hire.js'
@@ -1275,10 +1275,23 @@ function coachModel(type,p,L,front,rear){
  coachTail(type,p,L,rear)
  local(0,0,6-L,0,()=>wing(true,p.electric))
 }
+// Keep the position of the driver controls, seats and centre aisle.
+// Move only the outer skin, blending at the corner radii.
+function shell(type,build,finish){
+ const inset=coachInset(type)
+ return model(build,batch=>{
+  finish?.(batch)
+  if(!inset)return
+  for(const v of batch.values())for(let i=0;i<v.length;i+=8){
+   const x=v[i]
+   v[i]-=Math.sign(x)*inset*clamp((Math.abs(x)-1.15)/.1,0,1)
+  }
+ })
+}
 function prepareCoaches(){
  g.models={}
  g.bus.op={}
- for(const [id,key] of Object.entries(g.ops))g.bus.op[id]=model(()=>{
+ for(const [id,key] of Object.entries(g.ops))g.bus.op[id]=shell('A22',()=>{
   for(const s of sides)panel(1.285*s,.824,5.142,1.056,.244,-s*PI/2,key)
   panel(0,.934,6.014,.561,.125,0,key)
  })
@@ -1298,20 +1311,21 @@ function prepareCoaches(){
   const mark=p.mark=p.electric||p.sbs?surface(128,128,g=>{rect(g,'#17212a',0,0,128,128);txt(g,p.make,64,63,32,'#d9dfdf',118)}):volvo?g.volvo:single?g.merc:g.man
   const front=g.busFront,rear=g.busRear
   const op={}
-  for(const [id,key] of Object.entries(g.ops))op[id]=model(()=>{
+  for(const [id,key] of Object.entries(g.ops))op[id]=shell(type,()=>{
    if(!p.sbs)for(const s of sides)panel(s*1.286,single?.829:.894,p.electric?1.4:single?4.021:-2.03,single?.688:.841,.189,-s*PI/2,key)
    if(!p.sbs)panel(0,volvo?.693:type==='BC12A04'?1.084:type==='LCK6126EVG'?1.305:single?.688:.902,L+.047,.731,.155,0,key)
   })
-  const m={...mounts.bus,axles:p.axles,eye:[.644,1.731,p.doors[0]+.233],column:[.644,1.221,p.doors[0]-.318]}
+  const inset=coachInset(type)
+  const m={...mounts.bus,track:mounts.bus.track-inset,axles:p.axles,eye:[.644,1.731,p.doors[0]+.233],column:[.644,1.221,p.doors[0]-.318]}
   const paint=type==='A95-3'?'A95':type
   const mask=masks[paint]??=coachMask(type,p.height)
   g.models[type]={...g.bus,m,op,doors:p.doors,rims:fronts,driveRims:axles,
    lights:lamps(L,[.788,headlampY(type,p),-L-.031],(s,flare)=>coachLenses(type,L,s,'tail',flare)),
-   screen:windscreen(1.232,1.185,-L+.049,2.459,-L+.077,.91,true,g.rain),
+   screen:windscreen(1.232-inset,1.185,-L+.049,2.459,-L+.077,.91,true,g.rain),
    outside:windscreen(1.12,1.158,-L-.022,2.398,-L+.017,.91,true,g.rain),
-   indicators:sides.map(s=>model(()=>indicatorLamps(type,p,L,s))),
-   body:model(()=>coachModel(type,p,L,front,rear),batch=>rakeFront(batch,mask,L,p.height,type)),
-   cab:model(()=>local(0,0,6-L,0,()=>cab(true,mark,type))),
+   indicators:sides.map(s=>shell(type,()=>indicatorLamps(type,p,L,s))),
+   body:shell(type,()=>coachModel(type,p,L,front,rear),batch=>rakeFront(batch,mask,L,p.height,type)),
+   cab:shell(type,()=>local(0,0,6-L,0,()=>cab(true,mark,type))),
    wheel:mark===g.man?g.bus.wheel:model(()=>steering(true,mark)),
    brake:model(()=>{
     for(const s of sides)coachLenses(type,L,s,'brake')
@@ -1333,15 +1347,17 @@ export function prepareSGFleet(onBody){
   wall(.03,.789,0,.611,.032,PI/2,amber)
  })
  for(const bus of [false,true]){
-  const m=mounts[bus?'bus':'taxi']
+  const inset=bus?coachInset('A22'):0
+  const m=bus?{...mounts.bus,track:mounts.bus.track-inset}:mounts.taxi
   g[bus?'bus':'taxi']={
-   indicators:bus?sides.map(s=>model(()=>indicatorLamps('A22',specifications.A22,6,s))):null,
+   indicators:bus?sides.map(s=>shell('A22',()=>indicatorLamps('A22',specifications.A22,6,s))):null,
    lights:bus?lamps(6,[.766,.729,-6.025],(s,flare)=>coachLenses('A22',6,s,'tail',flare)):
     lamps(2.27,[.566,.612,-2.304],[.704,.879,2.312],true),
-   screen:bus?windscreen(1.232,1.185,-5.951,2.459,-5.923,.91,true,g.rain):
+   screen:bus?windscreen(1.232-inset,1.185,-5.951,2.459,-5.923,.91,true,g.rain):
     windscreen(.815,.829,-1.113,1.381,-.388,.91,false,g.rain),
    outside:bus?null:windscreen(.788,.887,-1.078,1.393,-.379,.834,false,g.rain),
-   m,body:model(bus?coach:taxiBody),cab:model(()=>cab(bus)),wheel:model(()=>steering(bus)),brake:model(()=>lights(bus)),
+   m,body:bus?shell('A22',coach):model(taxiBody),cab:bus?shell('A22',()=>cab(true)):model(()=>cab(false)),
+   wheel:model(()=>steering(bus)),brake:model(()=>lights(bus)),
    rims:sides.map(s=>model(()=>rubber(s,bus))),
    door:bus?model(leaf):[false,true].map(inside=>model(()=>local(-rearHinge.x,0,-rearHinge.z,0,()=>taxiFlank(-1,true,inside)))),
    flag:bus?null:[model(()=>taxiRoof(false)),model(()=>taxiRoof(true))],
@@ -1389,7 +1405,7 @@ export function updateSGMirrors(c,mode,time,show,pan=0){
  const bus=c.spec==='bus',s=bus?sides[frame++%2]:[1,0,-1,0][frame++%4]
  if(Math.abs(pan-s*.85)>1.65)return
  const spec=personalCar(c.spec)
- const screen=g.mirror[s],pos=bus?electricCoach(c.model)?[s*1.381,2.81,-5.625]:[s*1.53,2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:
+ const screen=g.mirror[s],pos=bus?electricCoach(c.model)?[s*1.381,2.81,-5.625]:[s*(1.53-coachInset(c.model)),2.06,(g.models[c.model]?.doors||doorZ)[0]-.26]:
   spec?s?[s*(spec.W+.133),spec.eye[1]-.16,spec.eye[2]-.55]:[0,spec.eye[1],spec.L+.01]:
   s?[s*1.09,.982,-.59]:[0,1.12,2.28]
  const cam=groundCamera(c,[...offset(c,...pos),c.h+PI-.081*s,(electricCoach(c.model)?.221:.13)+(c.pitch||0),mode,bus?.788:s?.485:.276])
