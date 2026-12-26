@@ -371,9 +371,14 @@ export function coachGap(a,b,preview){
  // entire path more closely in that case, keeping at least the full 12.5 m
  // by 2.55 m bus and 4.90 m by 1.94 m car envelopes plus clearance.
  const beside=along<0&&facing>.98&&a.v<5.5&&abs(b.v)<4.2
- const W=beside?1.34:1.51,L=beside?6.42:6.67,w=beside?1:1.04,l=beside?2.49:2.55
+ // A stopped bus at a signal can also be passed crosswise. Once the
+ // car is inside that crossing, use the same physical safety margins
+ // and trace the full bend. Keep checking any active bus reservation.
+ const crossing=abs(facing)<.5&&abs(along)<9&&a.v<4.2&&abs(b.v)<.16
+ const close=beside||crossing
+ const W=close?1.34:1.51,L=close?6.42:6.67,w=close?1:1.04,l=close?2.49:2.55
  const upper=min(a.total-a.d,34,along+14)
- for(let k=max(0,along-12);k<upper;k+=beside?.25:1){
+ for(let k=max(0,along-12);k<upper;k+=crossing?.125:beside?.25:1){
   const [x,z]=at(a,a.d+k)
   if(abs(x-b.x)>11||abs(z-b.z)>11)continue
   const [x0,z0]=at(a,a.d+k-1.75),[x1,z1]=at(a,a.d+k+2.45)
