@@ -49,6 +49,7 @@ export function createVillaBedroom(parent: THREE.Object3D): { colliders: VillaCo
         [.040, .645], [.034, .65], [.039, .659], [.040, .72], [0, .73]], 14), oak, [x, 0, z]);
       b.geometry(vessel([[0, 0], [.034, 0], [.042, .005], [.044, .013], [.043, .064], [.045, .068],
         [.045, .073], [.039, .076]], 16), brass, [x, 0, z]);
+      b.geometry(vessel([[.028,.145],[.032,.147],[.033,.152],[.031,.158],[.028,.159]],12), brass, [x,0,z]);
       b.collide(x, 0, z, 0.09, 0.73, 0.09);
     }
     const braceZ = -v.depth / 2 + .068;
@@ -63,6 +64,9 @@ export function createVillaBedroom(parent: THREE.Object3D): { colliders: VillaCo
       b.box(x, .645, -faceZ + .016, drawerWidth - .055, .202, .03, shadowOak, .005);
       b.geometry(surround(drawerWidth, .24, .02, [[0, -.02], [0, .012], [.006, .017], [.024, .017], [.033, .008], [.033, -.014]], 3), oak, [x, .645, faceZ]);
       b.geometry(panel(drawerWidth - .052, .188, .017, .021, .003), sage, [x, .645, faceZ]);
+      // A fine brass string returns around the sage field inside the oak rail.
+      b.geometry(surround(drawerWidth - .098, .144, .014, [[0,.010],[0,.011],[.002,.012],[.005,.011],[.005,.010]],3),
+        brass, [x,.645,faceZ]);
       b.geometry(cabinetPull(.182, .033, .009), brass, [x, .665, faceZ + .009]);
       b.collide(x, 0.525, 0.015, drawerWidth, 0.24, v.depth - .01);
     }
@@ -147,7 +151,7 @@ export function createVillaBedroom(parent: THREE.Object3D): { colliders: VillaCo
   b.at(s.x, s.y, s.z, 0, () => {
     for (const x of [-0.205, 0.205]) for (const z of [-0.175, 0.175]) {
       b.beam([x * 1.07, 0.015, z * 1.07], [x, 0.37, z], 0.027, oak, 8);
-      b.cylinder(x * 1.07, 0.032, z * 1.07, 0.028, 0.028, 0.055, brass, [0, 0, 0], 8);
+      b.cylinder(x * 1.07, .030, z * 1.07, .028, .031, .060, brass, [0, 0, 0], 12);
     }
     const w = s.width / 2, d = s.depth / 2;
     b.geometry(vessel([[0, .326], [w - .055, .326, d - .055], [w - .029, .336, d - .029],

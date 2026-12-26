@@ -7,6 +7,8 @@ import { VillaModelBuilder, villaMaterial } from './villaModel.js';
 import { createVillaFaucet, putKitchenSpout } from './villaFaucet.js';
 import { easedInteriorBlank } from './villaEasedPanel.js';
 import { chartMillStock, insideOccupiedFabric, tagMillMaterial } from './villaMillFinish.js';
+import { chartBrass, chartTerraceCloth, satinBrass } from './villaFurnitureFinish.js';
+import { registerFurnitureReceivers } from './villaFurnitureContacts.js';
 import { createVillaBedroom } from './villaBedroom.js';
 import { createVillaTeaBar } from './villaTeaBar.js';
 import { fitTeaCabinet } from './villaTeaCabinet.js';
@@ -44,7 +46,8 @@ import type { RugWeave } from './villaUpholsteryLoom.js';
 import { island, kitchenRun, placeSetting, utilityLaundry } from './villaInteriorKitchen.js';
 import { fireplace } from './villaInteriorHearth.js';
 import { createVillaHearth } from './villaHearth.js';
-import { cinemaEquipment, recliner } from './villaInteriorCinema.js';
+import { CINEMA_PRINT, cinemaEquipment, recliner } from './villaInteriorCinema.js';
+import { panelImage, registerPanelImages } from './villaScreenReflection.js';
 import { gymEquipment } from './villaInteriorGym.js';
 import { bathFittings, spaStorage, treatmentTable, treatmentSupplies } from './villaInteriorBath.js';
 import { grillCart, grillHood, parasol, patioTable, poolLounger } from './villaFurnitureTerrace.js';
@@ -120,7 +123,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   const walnut = tagMillMaterial(mat('#73503b'),'walnut'); walnut.map = oak.map;
   const linen = mat('#ffffff', 0.93); linen.map = texture('linen');
   const sage = mat('#889583', 0.91), terra = mat('#bb7358', 0.86), cream = mat('#ede6d4', 0.7);
-  const brass = mat('#b59962', 0.3, 0.7), black = mat('#242828', 0.45, 0.35), steel = mat('#adb5b4', 0.25, 0.78);
+  const brass = satinBrass(), black = mat('#242828', 0.45, 0.35), steel = mat('#adb5b4', 0.25, 0.78);
+  sage.userData.villaTerraceCloth = terra.userData.villaTerraceCloth = true;
   const white = mat('#f5f0e5', 0.24), stone = tagMillMaterial(mat('#bdb5a6', 0.86),'limestone'), dark = mat('#302f2b', 0.9);
   const leaf = mat('#41684b', 0.87), leafLight = mat('#7d9854', 0.85), soil = mat('#453528'), blue = mat('#527a89'), coral = mat('#e1aa83');
   // A leaf is a thin, folded lamina. Back-face lighting follows its real crease
@@ -138,6 +142,14 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     const saved = frame; frame = frame.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationY(yaw)); build(); frame = saved;
   }
   const finishOrigin = new THREE.Vector3();
+  // Only these commissioned pieces use teak and outdoor canvas. A cup of
+  // tea on the terrace also uses walnut pigment, as do the hedge branches.
+  let terrace = false;
+  function terraceFurniture(build: () => void) {
+    const previous = terrace;
+    terrace = true;
+    try { build(); } finally { terrace = previous; }
+  }
   function put(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, shadeRoom?: string) {
     const transform = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
     if (material === lampGlow) {
@@ -153,11 +165,14 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
     const stock = material.userData.villaMillStock, sewn = material.name === 'interior/sewn-textiles';
     if (stock) {
       const o = finishOrigin.set(x,y,z).applyMatrix4(frame);
-      chartMillStock(g,stock,insideOccupiedFabric(o.x,o.y,o.z),Math.round(o.x*51+o.y*37+o.z*109), geometry.userData.villaFinishCharted===true);
+      const seed = Math.round(o.x*51+o.y*37+o.z*109) + (geometry.userData.villaTeakBoard ?? 0);
+      chartMillStock(g,stock,insideOccupiedFabric(o.x,o.y,o.z),seed,geometry.userData.villaFinishCharted===true,terrace);
     } else if (sewn && !g.hasAttribute('uv1')) g.setAttribute('uv1',g.getAttribute('uv').clone());
+    if (material === brass) chartBrass(g);
     if (g !== geometry) geometry.dispose(); g.applyMatrix4(frame.clone().multiply(transform));
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv' && !(key==='uv1'&&(sewn||stock)) && !(key==='color'&&material.vertexColors)) g.deleteAttribute(key);
     if (material === linen) shades.chart(g,shadeRoom);
+    if (material === sage || material === terra) chartTerraceCloth(g, terrace, material === terra);
     if (material.vertexColors && !g.hasAttribute('color')) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(count*3).fill(1),3));
     const batch = batches.get(material); if (batch) batch.push(g); else batches.set(material, [g]);
   }
@@ -179,11 +194,13 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   }
   const kit: FurnitureKit = { put, box, at, hit, m: { oak, walnut, linen, sage, terra, cream, brass, black, steel, white, stone, dark, leaf, leafLight, soil, blue, coral, lampGlow } };
   function table(w: number, d: number, h = .76, material = oak) {
-    (frame.elements[13] >= 7.19 ? joineryTable : indoorTable)(kit, w, d, h, material); hit(0, 0, 0, w, h, d);
+    if (frame.elements[13] >= 7.19) terraceFurniture(() => joineryTable(kit, w, d, h, material));
+    else indoorTable(kit, w, d, h, material);
+    hit(0, 0, 0, w, h, d);
   }
   const sewn = makeInteriorTextiles();
   function chair(material = sage, seatId?: string) {
-    if (seatId?.startsWith('chair-roof-')) diningChair(kit, material);
+    if (seatId?.startsWith('chair-roof-')) terraceFurniture(() => diningChair(kit, material));
     else cabinetChair(textileSeatKit(kit, sewn, material === linen ? 'flax' : 'velvet', material === linen ? '#d8cdb5' : '#838e7f'), sewn,
       seatId?.startsWith('chair-dining-') ? 'spindle' : seatId === 'chair-guest' ? 'ladder' : 'desk');
     hit(0, 0, 0, .65, 1.1, .68, seatId);
@@ -203,7 +220,8 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   }
   function sofa(w = 3.4, material = linen, chaise = false, seatId?: string, cushions?: number) {
     const style = seatId === 'sofa-roof' ? 'terrace' : seatId?.startsWith('sofa-library-') ? 'reading' : seatId?.includes('cinema') ? 'cinema' : 'tailored';
-    sofaFrame(kit, w, material, chaise, cushions ?? Math.max(1, Math.round(w / 1.1)), style, sewn, seatId ?? '');
+    const build = () => sofaFrame(kit, w, material, chaise, cushions ?? Math.max(1, Math.round(w / 1.1)), style, sewn, seatId ?? '');
+    if (style === 'terrace') terraceFurniture(build); else build();
     hit(0, 0, 0, w, 1.26, 1.3, seatId);
     if (chaise) hit(-w / 2 + .63, 0, -1.05, 1.24, .7, 1.4, seatId);
     if (seatId) seatMarker(seatId, w, 1.3);
@@ -347,6 +365,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   fitTeaCabinet(kit, artMat); fitTeaTable(kit);
   colliders.push(...createTeaDisplayWall(root, artMat, oak.map));
   const teaService = createTeaService(root);
+  registerFurnitureReceivers(scene,teaService.contact,{ oak, walnut, rug:rugMat, tile, black });
   // The working leaf caddy stands on the tea table, outside the baked batch.
   const teaCaddy = createTeaCaddy(root, artMat);
   at(-18.6, 0, -13.6, 0, () => {
@@ -449,8 +468,12 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // leather row — a three-seat sofa, a double loveseat and a single recliner.
   const avGlow = mat('#8fb8c9', .3); avGlow.emissive.set('#6fb3c9'); avGlow.emissiveIntensity = .8;
   const acoustic = mat('#3a3f3c', .95), cinemaLeather = sewn;
-  at(22.6, 0, -13.6, 0, () => {
+  at(CINEMA_PRINT.x, 0, CINEMA_PRINT.z, 0, () => {
     cinemaEquipment(kit, acoustic, avGlow);
+    const { x,y,z,offset,halfWidth,halfHeight }=CINEMA_PRINT;
+    const cinema=panelImage(avGlow.map!,avGlow.emissive.clone().multiplyScalar(avGlow.emissiveIntensity),
+      x,y,z+offset,halfWidth*2,halfHeight*2);
+    registerPanelImages({cinema},[cinemaLeather,acoustic,walnut,black,steel]);
     // Tiered leather seating, all three seats registered as sittable.
     at(0, 0, 0.7, 0, () => sofa(2.6, cinemaLeather, false, 'sofa-cinema-three', 3));
     at(3.3, 0, 1.0, 0.55, () => sofa(1.9, cinemaLeather, false, 'sofa-cinema-double', 2));
@@ -565,7 +588,7 @@ export function furnishVilla(scene: THREE.Scene, addPractical?: VillaPracticalSi
   // Roof terrace leaves the stair opening completely vacant.
   at(-7, 7.2, 5.5, 0, () => sofa(4.15, sage, true, 'sofa-roof')); at(-7, 7.2, 3.4, 0, () => { table(1.85, 1.05, 0.43); tea(.5, .43, 0); plant(-.3, .43, 0, 0.45, true); }); rug(-7, 7.217, 4.3, 5.8, 4.4, 0.028);
   at(-6, 7.2, -4.5, 0, () => {
-    patioTable(kit); hit(0, 0, 0, 1.76, .83, 1.76); plant(0, .821, 0, .42, true);
+    terraceFurniture(() => patioTable(kit)); hit(0, 0, 0, 1.76, .83, 1.76); plant(0, .821, 0, .42, true);
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; at(Math.sin(a) * 1.3, 0, Math.cos(a) * 1.3, a, () => chair(sage, `chair-roof-${i + 1}`)); }
   });
   // Three BBQ grills beside the east roof lounge, each with a hinged lid that

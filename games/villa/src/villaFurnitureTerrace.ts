@@ -67,7 +67,9 @@ export function patioTable(k: FurnitureKit) {
     const z0 = Math.max(-r, (i - .5) * spacing + .0035), z1 = Math.min(r, (i + .5) * spacing - .0035);
     const end = (z: number) => Math.sqrt(Math.max(.0001, r * r - z * z));
     const zs = [z0, .667 * z0 + .333 * z1, .333 * z0 + .667 * z1, z1];
-    put(casting([...zs.map(z => [end(z), z]), ...zs.slice().reverse().map(z => [-end(z), z])], .077), m.oak, 0, .782, 0, -Math.PI / 2);
+    const slat = casting([...zs.map(z => [end(z), z]), ...zs.slice().reverse().map(z => [-end(z), z])], .077);
+    slat.userData.villaTeakBoard = 31 * (i+7); // One common centre, thirteen different boards.
+    put(slat, m.oak, 0, .782, 0, -Math.PI / 2);
   }
   for (const x of [-.26, .26]) k.box(x, .724, 0, .057, .054, 1.415, m.walnut, 0);
 }

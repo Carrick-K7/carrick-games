@@ -68,6 +68,10 @@ import { LandingLibraryDialog } from './villaLandingLibraryDialog.js';
 import { VillaTelemetryPublisher } from './villaTelemetry.js';
 
 import { applyVillaHouseLightAction, loadVillaHouseLights, rememberVillaHouseLights } from './villaHouseLights.js';
+import { createVillaDecor, type VillaDecor } from './villaDecor.js';
+import { decorSupport, nearestDecorSupport } from './villaDecorLayout.js';
+import { VillaDecorDialog } from './villaDecorDialog.js';
+import { decorView } from './villaDecorScene.js';
 import { advanceVillaCurtains, createVillaCurtains, curtainNear, toggleVillaCurtain, type CurtainRoom, type VillaCurtains } from './villaCurtains.js';
 import { homeActions, type VillaHomeAction } from './villaHomeActions.js';
 import { advanceCarriedTea, createCarriedTea, putAwayTea, sipTea, takeTea, type CarriedTea } from './villaPocketTea.js';
@@ -76,7 +80,7 @@ import { awayFromBays, placeParkedVehicles, rememberParking } from './villaParki
 
 interface Point { x: number; y: number }
 interface Button { id: string; x: number; y: number; w: number; h: number; label: string; floor?: string }
-type VillaGameState = VillaSceneState & { curtains:VillaCurtains; carriedTea:CarriedTea; feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
+type VillaGameState = VillaSceneState & { decor:VillaDecor; curtains:VillaCurtains; carriedTea:CarriedTea; feeders: VillaPetFeeders; flight:VillaFlightState; jet:VillaFlightState; jetVisit:VillaJetVisit;
   /** The third player aeroplane: its own flight state and its own visitor. */
   grandJet:VillaFlightState; grandJetVisit:VillaGrandJetVisit; badminton:ReturnType<typeof createVillaBadminton>; teaRoom:TeaRoomState; home: VillaHomeState; outdoor: VillaOutdoorState; tea: VillaTeaState; wardrobes: VillaWardrobeState; pickup: VillaPickupState; suv: VillaSuvState; roadster:VillaDrivingState; cabriolet:VillaDrivingState; aquariumOn: boolean; bathDoors: VillaBathDoorState; grillLids: boolean[];
   /** One occupied journey, distinct from the three independently dispatchable parking runs. */
@@ -93,7 +97,7 @@ const initialVillaState = (feeders: VillaPetFeeders, home=initialHome()): VillaG
   grandJet:createVillaGrandJetFlight(), grandJetVisit:new VillaGrandJetVisit(),
   badminton:createVillaBadminton(), teaRoom:createTeaRoom(),
   evening: home.darkness > .2, gaming: true, fedUntil: 0, ...createVillaActivities(), ...loadVillaHouseLights(home),
-  curtains: createVillaCurtains(), carriedTea: createCarriedTea(),
+  decor:createVillaDecor(), curtains: createVillaCurtains(), carriedTea: createCarriedTea(),
   elevator: createVillaElevator(), driving: createVillaDriving(), pickup: createVillaPickup(), suv: createVillaSuv(), roadster: VILLA_ROAD_SPECS.roadster.create(), cabriolet: VILLA_ROAD_SPECS.cabriolet.create(), scooter: createVillaScooter(), race: createVillaRace(),
   snooker: createVillaSnooker(), snookerActive: false, pets: createVillaPets(home.clock, home.weather==='rain'), faucetOn: false, teaUntil: 0,
   home, feeders, outdoor: createVillaOutdoor(), tea: createVillaTea(), wardrobes: createVillaWardrobes(),
@@ -124,6 +128,7 @@ export class VillaGame extends BaseGame {
   private clockPreference = encodeVillaClockPreference(this.state.home.clock);
   private terminal: VillaTerminal | null = null;
   private teaDialog: TeaRoomDialog | null = null;
+  private readonly decorDialog=new VillaDecorDialog();
   private readonly reading = new VillaReading();
   private libraryDialog: LandingLibraryDialog | null = null;
   private accessVehicle: VillaRoadVehicle = 'car';
@@ -212,6 +217,7 @@ export class VillaGame extends BaseGame {
         if (action.type!=='tune') this.audio.cue('setting');
         this.terminalChanged();
       },
+      arrange:()=>this.arrangeHome(),
       curtain: id => this.drawCurtains(id),
       restoreBays: () => {
         if(!this.scene) return;
@@ -308,8 +314,36 @@ export class VillaGame extends BaseGame {
       ? {id:'private-flight',name:'Private flight',zh:'私人飞机 · 空中'} : {id:'private-apron',name:'Private apron',zh:'私人机坪'};
     return villaRoomAt(this.groundPosition());
   }
-  private objectDialogOpen() { return !!(this.teaDialog?.visible || this.libraryDialog?.visible || this.reading?.visible); }
-  private closeObjectDialogs() { this.teaDialog?.close(); this.libraryDialog?.close(); this.reading?.close(); }
+  private objectDialogOpen() { return !!(this.teaDialog?.visible || this.libraryDialog?.visible || this.reading?.visible || this.decorDialog?.visible); }
+  private closeObjectDialogs() { this.teaDialog?.close(); this.libraryDialog?.close(); this.reading?.close(); this.decorDialog?.close(); }
+  private arrangeHome(){
+    const s=this.state,zh=this.isZhLang();
+    if(!this.houseActive()||this.mapOpen||this.objectDialogOpen())return;
+    if(this.transition||this.doorStepBack||this.inElevator()||s.snookerActive||s.badminton.phase!=='idle'||
+      s.seated&&!s.relaxSeatId||s.outdoor.camping.carried||this.motion.offset||this.motion.velocity){
+      if(this.terminal?.visible)this.setTerminal(false);
+      this.refuse(zh?'先结束手上的活动，再布置房间。':'Finish your current activity before arranging the house.');
+      return;
+    }
+    if(this.terminal?.visible)this.setTerminal(false);
+    const host=this.canvas.closest<HTMLElement>('#gameApp')??this.canvas.parentElement??document.body;
+    this.interruptHouseClock();this.clearInput();this.unlock();this.mouseLookEnabled=false;this.useButton?.hide();
+    const refresh=()=>{this.scene?.invalidateCameraFrame?.();this.publishState();};
+    const opened=this.decorDialog.open(host,this.canvas,s.decor,nearestDecorSupport(this.groundPosition()).id,zh,refresh,
+      (native,saved,durable)=>{
+        this.clearInput();this.syncAudioPause();this.syncFeedingSession();refresh();this.syncUseButton();
+        if(native&&this.houseActive()){
+          this.canvas.focus({preventScroll:true});
+          if(saved){
+            this.audio.cue('place-chair');
+            this.message(durable?(zh?'布置已保存。':'Arrangement saved.'):(zh?'浏览器无法存档，本次布置会保留到离开。':'Storage is unavailable. Changes last for this visit.'));
+          }
+        }
+      });
+    if(opened)this.audio.cue('panel-open');
+    else this.refuse(zh?'此浏览器无法打开布置视图。':'The arrangement view could not open.');
+    this.syncAudioPause();this.syncFeedingSession();this.publishState();
+  }
   private drawCurtains(id:CurtainRoom) {
     toggleVillaCurtain(this.state.curtains,id);
     this.audio.cue(this.state.curtains.closed[id]?'slide-close':'slide-open');
@@ -1453,6 +1487,8 @@ export class VillaGame extends BaseGame {
     pub.set(data,'villaCarriedTea',this.state.carriedTea.source??'');
     pub.set(data,'villaCupsLeft',String(this.state.carriedTea.cupsLeft));
     pub.set(data,'villaReading',String(this.reading.visible));
+    pub.set(data,'villaDecorSite',this.state.decor.edit?.site??'');
+    pub.set(data,'villaCollectionSize',String(this.state.decor.items.length));
     pub.setJson(data,'villaCurtains',Object.values(this.state.curtains.closed).join(),()=>this.state.curtains.closed);
     pub.set(data,'villaDog',this.state.pets.pets.find(p=>p.kind==='dog')?.companion?.phase??'free');
     pub.set(data,'villaCat',this.state.pets.pets.find(p=>p.kind==='cat')?.companion?.phase??'free');
@@ -1859,6 +1895,8 @@ export class VillaGame extends BaseGame {
   }
 
   private view(): VillaView {
+    const arrangement=this.state.decor?.edit;
+    if(arrangement)return decorView(decorSupport(arrangement.site)!,this.width,this.height);
     const seat=this.state.seated;
     let target:VillaView;
     if(seat==='grand-jet'&&this.state.grandJetVisit.suite.systems.rightSeat){
@@ -2454,6 +2492,7 @@ export class VillaGame extends BaseGame {
         if (document.pointerLockElement === this.canvas) { this.unlock(); this.mouseLookEnabled = false; this.message(this.isZhLang() ? '鼠标已释放。再按 Tab 或点击画面回到视角控制。' : 'Cursor released. Tab or a click on the world returns to camera control.'); }
         else this.lockPointer();
       }
+      else if (key === 'j' && !this.mapOpen && !this.terminal?.visible && !this.helpOpen) { e.preventDefault(); this.arrangeHome(); }
       else if (key === 'p') { e.preventDefault(); this.activate('terminal'); }
       else if (key === 'g' && isVillaRoadVehicle(this.state.seated)) { e.preventDefault(); this.roadNavigationAction(); }
       else if (key === 'v') {
@@ -2565,6 +2604,11 @@ export class VillaGame extends BaseGame {
         : (zh ? `暖居别墅 ${VILLA_VERSION}。坐北朝南的 3D 漫游。WASD 移动，E 靠近互动，Esc 庄园菜单，P 住宅控制，M 导览图，? 查看完整操作。` : `Warm Villa ${VILLA_VERSION}. A south-facing 3D home. WASD moves, E interacts nearby, Esc opens the Villa menu, P opens home controls, M opens the map, ? shows all controls.`));
     }
     ctx.fillStyle = dark ? '#252e2e' : '#d9d4c9'; ctx.fillRect(0, 0, this.width, this.height);
+    if(this.decorDialog?.visible){
+      this.scene?.render(ctx,this.width,this.height,this.pixelRatio,this.view(),this.time,this.state);
+      this.drawVignette(ctx);
+      return;
+    }
     if (reading) {
       if (this.canvas.dataset.villaPrompt !== '') this.canvas.dataset.villaPrompt='';
       this.scene?.drawBackdrop?.(ctx,this.width,this.height,this.pixelRatio,this.view(),this.time,this.state);return;
@@ -2844,7 +2888,7 @@ export class VillaGame extends BaseGame {
   destroy() {
     this.feeders.dispose();
     this.teaDialog?.destroy();this.teaDialog=null;
-    this.reading?.close();this.libraryDialog?.destroy();this.libraryDialog=null;
+    this.decorDialog?.close();this.reading?.close();this.libraryDialog?.destroy();this.libraryDialog=null;
     this.terminal?.destroy(); this.terminal = null;
     this.useButton?.destroy();
     super.destroy(); this.audio.close(); this.scene?.dispose(); this.scene = null; this.unlock();

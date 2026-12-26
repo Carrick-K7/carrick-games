@@ -218,9 +218,24 @@
         ],
         "notes": [
           {
-            "audience": "all",
-            "text": "Use F by the curtains, a fresh cup or an awake dog or cat. F also lets you sip as you walk. Call your pets with X at the front lawn or sofa. Settle into a seat and read with B. On touchscreens, tap the matching action.",
-            "textZh": "靠近窗帘、刚泡好的茶或醒着的猫狗时可按 F，端茶后也可按 F 边走边喝。在前院或沙发用 X 唤来猫狗，入座后按 B 读书。触屏点选对应的动作。"
+            "audience": "touch",
+            "text": "Choose Arrange the house under Home controls. Pick a surface and a piece. Drag it, turn it with the two angle buttons or put it away. Save keeps every change and Cancel restores your original arrangement.",
+            "textZh": "在家居页选布置房间。选择位置和藏品后直接拖动，桌面摆件可用角度按钮旋转。点完成保存全部改动，取消恢复原样。"
+          },
+          {
+            "audience": "keyboard",
+            "text": "Press J or choose Arrange the house under Home controls. Pick a surface, choose a piece, then drag it. Arrow keys move by 1 cm and Q or E turns a tabletop piece. Save keeps all changes. Cancel or Escape puts everything back.",
+            "textZh": "按 J 或在家居页选布置房间。选择位置和藏品后可直接拖动，方向键每次微调一厘米。Q 和 E 旋转桌面摆件。点完成保存全部改动，取消或 Esc 恢复原样。"
+          },
+          {
+            "audience": "touch",
+            "text": "Use the prompts by the curtains, tea or an awake dog or cat. Take a cup, sip as you walk, call the pets in the front garden or sit down and read.",
+            "textZh": "靠近窗帘、茶具或醒着的猫狗时，点按相应动作。可端茶边走边喝，在前院呼唤猫狗或入座读书。"
+          },
+          {
+            "audience": "keyboard",
+            "text": "Use F by the curtains, a fresh cup or an awake dog or cat. F also lets you sip as you walk. Call your pets with X at the front lawn or sofa. Settle into a seat and read with B.",
+            "textZh": "靠近窗帘、刚泡好的茶或醒着的猫狗时可按 F，端茶后也可按 F 边走边喝。在前院或沙发用 X 唤来猫狗，入座后按 B 读书。"
           },
           {
             "audience": "all",
