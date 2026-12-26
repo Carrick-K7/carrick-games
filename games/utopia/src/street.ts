@@ -176,7 +176,7 @@ export function canWalk(p: Point, w: Simulation, obstacles: BlockGrid) {
   const y = surface ?? cityGround(p)
   if (obstacles.hit(p, y)) return false
   const car = w.coupe
-  if (car.owned && Math.abs(car.y - y) < 1.3 && dist(car, p) < 1.5) {
+  if (car?.owned && Math.abs(car.y - y) < 1.3 && dist(car, p) < 1.5) {
     const q = localPoint(p, car, car.a)
     if (Math.abs(q.x) < 1.06 && Math.abs(q.z) < .7) return false
   }

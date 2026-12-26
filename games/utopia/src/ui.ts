@@ -980,7 +980,7 @@ export class Interface {
     }
     const ride = d.activity?.mode
     const pad = by('waterControls')
-    const foot = !!person && !person.car && !person.guide && matchMedia('(any-pointer: coarse)').matches
+    const foot = !!person && !person.car && !person.guide && !!window.matchMedia?.('(any-pointer: coarse)').matches
     pad.hidden = !foot && (!ride || !marine(ride))
     pad.classList.toggle('roadPad',foot)
     if (foot) {
