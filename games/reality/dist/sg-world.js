@@ -16,6 +16,7 @@ import {prepareFlow,stepTraffic,signalPhase} from './sg-flow.js'
 import {coachPath} from './sg-busway.js'
 import {prepareHub,drawHub} from './sg-hub.js'
 import {prepareMetro,metroTile} from './sg-mrt.js'
+import {prepareGarages,clearGaragePortal} from './sg-garage-art.js'
 import {prepareCore,coreTile} from './sg-core.js'
 import {prepareUniversity,universityTile,universityMasks,universityStop} from './sg-university.js'
 import {prepareLocals,drawLocal} from './sg-locals.js'
@@ -167,6 +168,7 @@ export function createWorld(){
   const panel=(w,h)=>model(()=>wall(0,0,0,w,h,0,WHITE,tex))
   signs.push({canvas,tex,mesh:panel(3.14,.53),tunnel:panel(6.35,.665),advance:panel(5.71,2.9),board:panel(6.84,1.72),bus:panel(5.19,.66),info:panel(.835,1.78),exit:panel(2.27,.75),last:''})
  }
+ prepareGarages()
  prepareTunnels(art.sea)
  for(const [lon,lat,rad,fn]of [[103.8604,1.2856,915,marina],[103.9897,1.36,420,changi],[103.7732,1.30418,410,nus],[103.683,1.345,577,ntu],[103.8177,1.258,1660,sentosa]]){
   const [x,z]=xy(lon,lat)
@@ -385,7 +387,7 @@ function buildings(o,near){
 }
 function building(b,near){
   const [kind,ht,lo,a,t,x,z,hide]=b
-  if(hide)return
+  if(hide||b.sg?.name==='892C MSCP'&&abs(x+3402)<5&&abs(z+9600)<6)return
   if(residence(b,near,tri))return
   const cut=floorOf(b),y=ht*.1,base=cut?cut.ceiling:lo*.1,seed=abs(round(x*.22+z*.29)),glass=kind===2||y>86
   if(!near&&(b.peak??ht)<89)return
@@ -506,6 +508,7 @@ function build(o,lod){
    }
    if(b.passage)interchange(b,near,floorOf(b))
    if(!near||b.terminalRoof||b.floor&&b.floor.ceiling>=b[1]*.1)continue
+   if(b.sg?.name==='Waterway Point'||b.sg?.name==='892C MSCP'&&abs(b[5]+3402)<5)continue
    if(b.sg?.name==='Fu Lu Shou Complex')fuLuShou(tree)
    else if(hillsNear(b[5],b[6],80))levelPlot(b[5],b[6],()=>streetFacade(b))
    else streetFacade(b)
@@ -515,6 +518,7 @@ function build(o,lod){
   if(near){roadItems(o,o.labels,overlaps);exitTile(o,overlaps)}
  },batch=>{
   trimScenery(batch,db.roads,overlaps,start)
+  if(Math.abs(o.x-9119)<430&&Math.abs(o.z+6162)<430)clearGaragePortal(batch)
   if(hillsNear(o.x,o.z,max(o.radius||0,cellSize)))terrainMesh(batch)
  })
  cached={mesh,lod,tick};packed.set(o,cached);serial++

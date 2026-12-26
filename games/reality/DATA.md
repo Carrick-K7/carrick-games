@@ -8,6 +8,8 @@
 
 - 地图支持按方向规划车行和步行，保留驾驶控制。[道路、步道和交通限制](qa/roads-sources.md)的开放数据采用 © OpenStreetMap contributors，按 ODbL 1.0 提供。道路、步行路线、通行与转向规则和靠站轨迹在地图的资料说明中可单独下载。站间车道中心、路缘加宽、临时车道和时段内的行驶速度为模拟。
 - [停车场依据](qa/parking.md)按场列出入口、车道、限高和收费来源。K 打开停车面板，展开「查看依据」可区分现实参照和游戏内模拟车位。新加坡停车参照点来自 © OpenStreetMap contributors，按 ODbL 1.0 提供。W57 基本资料取自新加坡建屋局 HDB Carpark Information（Singapore Open Data Licence）。
+- 新加坡新增 Bayfront Plaza 地面场、兀兰 892C 的两个楼层、Waterway Point 地下一层。按 K 可选择从闸口排队入内，沿坡道到车位。按 F 步行至商场，返回原层后可取车。限高和模拟范围见[闸口与楼层](qa/parking.md#290-闸口与楼层)。
+- [盛港](qa/hubs-sengkang.md)把地铁 D 口、轻轨层与街层分开。83 从 B4 续行，83T 终到 A2。
 - [大巴窑](qa/hubs-toa-payoh.md)、[勿洛](qa/hubs-bedok.md)及[武吉巴督](qa/hubs-bukit-batok.md)分别建模。资料包含站码、泊位依据、通行方向及进出站复测。非载客端点保留司机空驶段。旧乘客存档与旧版驾驶存档分开迁移。
 - [时刻、假期、改道、逐班配车和未核差异](qa/service-days.md)覆盖 605 个编号的 804 个境内运营方向。站序以 LTA 公布的 XML 为主，校历只在收录的学期内使用。计划时刻与运行模拟分开。车牌为游戏模拟登记号，班次证据另记真实调配。站点列表、选乘与临近车流使用同一班次记录。
 - [克兰芝环路、武吉宝美环岛和靠站轨迹](qa/service-alignments.md)由道路、站点和实际车身宽度推算。[车辆操控与动力](qa/vehicles-driving.md)、[信号排队](qa/vehicles-signals.md)及[固定站观察](qa/vehicles-weekday.md)各有独立回放。小客车以适用版本为准，Jazz Crosstar 对应零百 9.6 秒。

@@ -21,6 +21,9 @@ const {createWorld,drawWorld,masks,trafficAt,info}=await import('./dist/sg-world
 const {indexData,marks,db:unused,parking,dry,busTrip,nearRoad,point,inBlock}=await import('./dist/sg-net.js')
 const {prepareSGFleet,drawSGVehicle,sgEye}=await import('./dist/sg-fleet.js')
 const {staticWorld}=await import('./dist/render.js')
+const {drawGarages}=await import('./dist/sg-garage-art.js')
+const {drawLots}=await import('./dist/lot-model.js')
+const {onGround}=await import('./dist/sg-hills.js')
 const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true})
 await init()
 console.time('index')
@@ -65,6 +68,8 @@ for(const [name,cam] of Object.entries(poses)){
  const [q,cab]=cam.slice(8);const c=q?.spec?q:q?{...q,spec:cab==='bus'?'bus':'taxi',steer:.11,v:0,travel:0,door:0,clock:'12:46',elev:q.elev+.065}:null
  console.time(name)
  startFrame(cam.slice(0,8));staticWorld(cam.slice(0,8),()=>drawWorld(cam,W/H,false,c))
+ drawLots('sg',cam,c,onGround)
+ drawGarages(cam,c,drawSGVehicle)
  if(c){trafficAt(c,6,cam[5]===2);drawSGVehicle(c,!!cab)}
  finish()
  g.drawImage(sky,0,0);g.drawImage(view,0,0)

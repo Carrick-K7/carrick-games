@@ -15,6 +15,9 @@ import {outbound,eastU,eastV,eastRow,gates,gateAt,footBlock,defaults,world,gateX
 import {chase} from './sg-chase.js'
 import {frameDuration} from './journey.js'
 import {progress as saveSlot} from './progress.js'
+import {drawGarages} from './sg-garage-art.js'
+import {garageAt,localPoint} from './sg-garages.js'
+import {pedestrianExit,garageWalk,nearParked} from './sg-garage-walk.js'
 import {observe,locateLot} from './parking.js'
 import {drawLots} from './lot-model.js'
 import {onGround} from './sg-hills.js'
@@ -129,7 +132,7 @@ function chooseVehicle(spec){
   // Switching a personal car preserves the current lane, heading and bay.
   const previous=car
   car=newCar(q,spec)
-  if(useCurrent)Object.assign(car,{elev:q.elev,v:q.v,parked:q.parked,parkingAim:q.parkingAim,released:q.released})
+  if(useCurrent)Object.assign(car,{elev:q.elev,v:q.v,garage:q.garage,parked:q.parked,parkingAim:q.parkingAim,released:q.released})
   if(previous.spec==='taxi'&&spec!=='taxi')fare=null
  }
  bus=foot=null;resetCam();save()
@@ -165,6 +168,9 @@ function board(){
   if(t){startBus(t,t.list.findIndex(s=>s.id==='22009'),true);return}
  }
  if(foot){
+  if(car.parked&&car.garage&&!nearParked(foot,car)){
+   toast('请跟随车位标记，回到同一层车旁再上车');return
+  }
   if(foot.fromArcBus&&bus&&k?.id!=='27211'){toast('沿原路返回 27211 站候车区，再按 F 上车');return}
   foot=null;resetCam();save();return
  }
@@ -191,6 +197,15 @@ function board(){
   const e=call.east?boardingPoint(call.gate):null
   const [x,z]=e?[e.x,e.z]:call.alight?world(51.6,uv(call.bay.x,call.bay.z)[1]):world(gateX(call.gate),3.1)
   foot={x,z,h:origin[2]+(e?-PI/2:PI),y:1.67,base:0,ok:true};car.open=true;resetCam();save();return
+ }
+ if(car.garage&&!bus){
+  const spot=pedestrianExit(car)
+  if(spot){
+   foot=spot;resetCam();save()
+   if(spot.garage.id==='PGL')toast('沿青色指示步行到 B1 楼梯，可上楼进入商场。',4100)
+   return
+  }
+  if(localPoint(garageAt(car),car).v>0){toast('请在平层车位停稳再下车');return}
  }
  const arrival=!bus&&!fare&&guidanceLanding(car)
  if(arrival){foot={...arrival,base:0,ok:true};resetCam();save();return}
@@ -251,6 +266,7 @@ function pickup(){
  car.v=0
  if(bus){selectDoor(-1);return}
  if(!fare){
+  if(car.garage){toast('请先驶离停车场再接客');return}
   fare=serviceRoad(car,Math.random,gameNow())
   if(!fare){toast('请移至附近的公共道路接客');return}
   car.hired=true;car.dest=fare.drop;toast('乘客上车　·　'+fare.drop);save();return
@@ -277,6 +293,11 @@ function physics(dt,trafficLimit){
   if(!f&&!s)return
   const speed=(pressed('ShiftLeft','ShiftRight')?5.4:1.65)*dt/Math.hypot(f,s)
   const x=foot.x+(f*S(foot.h)+s*C(foot.h))*speed,z=foot.z+(-f*C(foot.h)+s*S(foot.h))*speed
+  const inside=garageWalk(foot,x,z)
+  if(inside!=null){
+   if(typeof inside==='string'){toast(inside);save()}
+   return
+  }
   const inHall=foot.y<0&&Math.abs(x-96)<36&&Math.abs(z-10315)<36
   const w=nearRoad(x,z,1,false,foot.y-1.67,foot.y<0&&hubZone(x,z))
   const arc=arcWalk(x,z)
@@ -300,7 +321,7 @@ function physics(dt,trafficLimit){
   Object.assign(foot,{x,z,y:y+1.67,name:arcClose(arc)?'NTU · The Arc':sign});return
  }
  if(car.parked){car.v=0;car.throttle=0;return}
- const inLot=!bus&&!fare&&locateLot('sg',car.x,car.z)&&Math.abs(car.elev)<.35
+ const inLot=!bus&&!fare&&locateLot('sg',car.x,car.z)&&(!!car.garage||Math.abs(car.elev)<.35)
  if(bus?.auto&&(s||f||braking))manual()
  if(!bus?.auto)f=pedals(car,gas,brake)
  if(inLot&&Math.abs(car.v)<3.3)f*=.44
@@ -308,7 +329,13 @@ function physics(dt,trafficLimit){
  else car.door+=clamp((car.open?1:0)-car.door,-dt*1.62,dt*1.62)
  if(!bus?.auto){
   const hit=drive(car,dt,f,clamp(s+steering,-1,1),braking||car.open||fare?.boarding>0)
-  if(hit==='height'&&$('toast').hidden)toast('小客车通道 · 模拟限高 2.2 米，巴士请退回')
+  if(hit&&$('toast').hidden){
+   if(hit==='height')toast('小客车通道 · 限高或车辆类型不符，请退回')
+   if(hit==='gate')toast('请在读卡器前停稳，等候抬杆')
+   if(hit==='queue')toast('请排队，等前车过闸')
+   if(hit==='lane')toast('靠左行驶　·　左侧入场，另一侧离场')
+   if(hit==='kerb')toast('接近墙面，请回正或倒车')
+  }
   if(hit==='pass'&&$('toast').hidden)toast('机场货运区　·　限制通行，请掉头')
  }
  if(!bus&&!fare){
@@ -457,6 +484,11 @@ function hud(){
 }
 function camera(aspect,coaches){
  if(foot)return [foot.x,foot.y,foot.z,foot.h,clamp(foot.base+tilt,-1.35,1.4),mode,1.062*zoom,.404]
+ const garage=garageAt(car)
+ if(garage?.height&&localPoint(garage,car).v> -3.5&&viewMode!==1){
+  const a=car.h+pan,d=3.85
+  return [car.x-S(a)*d,car.elev+2.23-(car.pitch||0)*d,car.z+C(a)*d,a,clamp(.31+tilt,-.1,1),mode,1.37*zoom,.4]
+ }
  if(viewMode===2&&(car.parkingAim||car.parked)){
   const a=car.h+pan,d=5.6
   return [car.x-S(a)*d,12*zoom,car.z+C(a)*d,a,clamp(1.38+tilt,.55,1.53),mode,1.25,.61]
@@ -495,14 +527,15 @@ function paint(t,{coaches,cars}){
  const p=player()
  const pose=camera(W/H,coaches),first=!foot&&(viewMode===1||pose.cabin)
  const cam=pose.cabin?[...sgEye(car,0,tilt,zoom,mode,W/H),.59]:pose
- const traffic=()=>{
+ const traffic=a=>{
+  drawGarages(a,car,drawSGVehicle)
   drawServices(p,coaches)
   if(cars)trafficAt(p,seconds,mode===2,coaches,cars)
  }
- if(first)updateSGMirrors(car,mode,t/1000,(a,r)=>{drawWorld(a,r,true,car);drawLots('sg',a,car,onGround);traffic()},pan)
+ if(first)updateSGMirrors(car,mode,t/1000,(a,r)=>{drawWorld(a,r,true,car);drawLots('sg',a,car,onGround);traffic(a)},pan)
  startFrame(cam);staticWorld(cam,()=>drawWorld(cam,W/H,false,player()))
  drawLots('sg',cam,car,onGround)
- traffic()
+ traffic(cam)
  offerBus(coaches)
  if(!foot||distTo(foot,car)<1200)drawSGVehicle(car,first)
  finish()
@@ -538,8 +571,8 @@ function inputs(){
   move:(q,manual)=>{
    if(panel.open)panel.close()
    foot=null
-   Object.assign(car,q,{gear:1,elev:.073,pitch:0,v:0,steer:0,brake:false,throttle:0})
-   resetCam(manual?2:0);stop();save()
+   Object.assign(car,q,{garage:q.garage,gear:1,elev:q.elev??.073,pitch:0,v:0,steer:0,brake:false,throttle:0})
+   resetCam(manual?2:q.garage?.aim?1:0);stop();save()
   }
  })
  audio=drivingAudio(()=>sound&&!document.hidden&&!background,soundStatus,toast)
@@ -571,7 +604,7 @@ function inputs(){
   const p=player(),q=parking(p.x,p.z);panel.close()
   if(!q){toast('附近没有道路');return}
   foot=null
-  Object.assign(car,{gear:1,x:q.x,z:q.z,h:q.h,elev:q.elev+.073,pitch:roadPitch(q.s,q.h),v:0,steer:0,parked:null,parkingAim:null,released:false})
+  Object.assign(car,{gear:1,x:q.x,z:q.z,h:q.h,garage:null,elev:q.elev+.073,pitch:roadPitch(q.s,q.h),v:0,steer:0,parked:null,parkingAim:null,released:false})
   manual();resetCam();save()
  }
  $('clock').onclick=()=>{setTime(virtualTime!=null?-1:({[-1]:6,6:12,12:18,18:22,22:-1})[hour]??-1);toast(hour<0?'同步新加坡时间':'已切换时间',1200)}

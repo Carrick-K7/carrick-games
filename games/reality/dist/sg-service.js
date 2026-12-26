@@ -1,3 +1,4 @@
+import {garageStep,garageTick} from './sg-garages.js'
 import {servedDoor} from './sg-doors.js'
 import {supportCoach} from './sg-coach-grade.js'
 import {depot,lastPublic} from './sg-depots.js'
@@ -228,11 +229,12 @@ export function distanceStep(c,v,rot,dt){
  return [S(a)*v*dt,-C(a)*v*dt]
 }
 export function drive(c,dt,f,steer,braking){
+ if(c.garage)garageTick(c,dt)
  const bus=c.spec==='bus',spec=personalCar(c.spec),sport=spec?.id==='carrera'
  const wheel=spec?.wheel??(bus?coachWheelbase(c.model):2.7)
  const limit=(spec?.turn??(bus?.59:.54))/(1+(c.v/(bus?10.6:sport?14.8:13.4))**2)
  c.steer+=(steer*limit-c.steer)*(1-Math.exp(-dt*(bus?4.4:sport?9:6.8)))
- const rd=drivingDeck(c.x,c.z,c.elev-.073,c.h,null,c.v<0||!c.v&&f<0),on=!!rd
+ const rd=drivingDeck(c.x,c.z,c.elev-.073,c.h,null,c.v<0||!c.v&&f<0),on=!!rd||!!c.garage
  const brake=braking||f*c.v<-.2||c.door>.01
  c.brake=brake;c.throttle=brake?0:Math.abs(f)
  const g=uphill(c)
@@ -254,7 +256,7 @@ export function drive(c,dt,f,steer,braking){
   if(v*f<0&&c.v*f>=0)v=0
  }
  if(!on&&Math.abs(v)>6.7)v-=Math.sign(v)*Math.min(Math.abs(v)-6.7,dt*7)
- v=clamp(v,-5.2,spec?.max??(bus?16.67:50))
+ v=c.garage?clamp(v,-2.35,3.28):clamp(v,-5.2,spec?.max??(bus?16.67:50))
  const rot=Math.tan(c.steer)/wheel*v*dt
  const [dx,dz]=distanceStep(c,v,rot,dt),x=c.x+dx,z=c.z+dz
  if(Math.abs(v)>.001){
@@ -262,25 +264,31 @@ export function drive(c,dt,f,steer,braking){
    c.v=0;c.throttle=0;c.brake=true
    return 'pass'
   }
-  const s=rd?.s
-  const rise=s?(s[7]-s[6])*(dx*s[3]+dz*s[4])/s[5]:0
-  const next=drivingDeck(x,z,c.elev-.073+rise,c.h+rot,s)
-  const road=!!next
-  const y=road?next.elev:0
-  if(bus){
-   const end=v>0?6.04:-6.04
-   // Check the leading edge, so that reversing away remains possible.
-   if(lowRoof(x+S(c.h+rot)*end,z-C(c.h+rot)*end,y,1.29)){
-    c.v=0;c.throttle=0;c.brake=true
-    return 'height'
+  const deck=garageStep(c,x,z,c.h+rot,spec?.W??(bus?1.28:.88),spec?.L??(bus?6.22:2.27))
+  if(deck){
+   if(deck.hit){c.v=0;c.throttle=0;c.brake=true;return deck.hit}
+   c.elev=deck.elev;c.pitch=deck.pitch
+  }else{
+   const s=rd?.s
+   const rise=s?(s[7]-s[6])*(dx*s[3]+dz*s[4])/s[5]:0
+   const next=drivingDeck(x,z,c.elev-.073+rise,c.h+rot,s)
+   const road=!!next
+   const y=road?next.elev:0
+   if(bus){
+    const end=v>0?6.04:-6.04
+    // Check the leading edge, so that reversing away remains possible.
+    if(lowRoof(x+S(c.h+rot)*end,z-C(c.h+rot)*end,y,1.29)){
+     c.v=0;c.throttle=0;c.brake=true
+     return 'height'
+    }
    }
+   const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
+   const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
+   if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.throttle=0;c.brake=true;return}
+   c.elev=.073+y
+   c.pitch=road?roadPitch(next.s,c.h):0
+   if(bus&&road)supportCoach(c,x,z,c.h+rot,next)
   }
-  const hall=closeToBL(x,z)&&inConcourse(...uv(x,z))
-  const hit=hall||!road&&(c.elev<-.29||!dry(x,z)||inBlock(x,z,y)||Math.abs(c.elev-y)>1.8)
-  if(hit||Math.abs(c.elev-y)>1.8){c.v=0;c.throttle=0;c.brake=true;return}
-  c.elev=.073+y
-  c.pitch=road?roadPitch(next.s,c.h):0
-  if(bus&&road)supportCoach(c,x,z,c.h+rot,next)
  }
  recordArc(c,v*dt,rot,wheel)
  c.travel+=v*dt;c.v=v;c.h+=rot;c.x=x;c.z=z

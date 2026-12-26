@@ -542,6 +542,24 @@
    "grade": "已核",
    "item": "两城 17 个停车场的入口、通道、净高和收费资料边界，2.8.0 存档对照",
    "url": "qa/parking.md"
+  },
+  "sengkangDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "盛港 67009 站位、进出口、信号与步行断面。附运营方、公开地理资料和复跑记录。",
+   "url": "qa/hubs-sengkang.md"
+  },
+  "roadInventory": {
+   "date": "2026-12-26",
+   "grade": "已核",
+   "item": "道路、方向、无名编号与独立底图的逐条比对及差异表。",
+   "url": "qa/roads-status.md"
+  },
+  "garageDec": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "地面、多层、地下四个泊车区的闸口、通道、楼层与停车步行回归。",
+   "url": "qa/parking.md"
   }
  },
  "items": {
@@ -736,6 +754,12 @@
    "node check-batok.mjs && node check-batok-apron.mjs && node check-batok-queue.mjs && node check-batok-bridge.mjs",
    "batokDec"
   ],
+  "025": [
+   "通过",
+   "盛港 22 次停靠，原 4 次偏差复核。83 在 B4 续行、83T 在 A2 终到。44 次行驶、44 次旧档恢复和 44 次新档读回通过。D 口接驳、首层候车位和上层净空分开检查，56,114 个姿态未碰撞。",
+   "node check-sengkang.mjs && node check-sengkang-apron.mjs && node check-sengkang-lights.mjs && node check-sengkang-levels.mjs • tests/hubs.spec.ts",
+   "sengkangDec"
+  ],
   "028": [
    "通过",
    "44989 为非载客点，75 和 184 路均保留 61.47 米的站表偏移。驾驶从总站向外空驶约 1,863 米，搭乘从 44069 Blk 634 CP 开始。两线末个载客站为 43991。六次驾驶或搭乘、16 次旧行程恢复和 22,634 个车身与行人位置通过检查。",
@@ -762,6 +786,12 @@
    "cargo",
    "woodTemp",
    "kent"
+  ],
+  "031": [
+   "通过",
+   "按原编号逐路列出 161,933 条道路、4,707 个道路名称、84,920 个无名编号。对照 SLA、LTA 和 URA 的方向与端点，保留 460 项底图差异及其归类。复核 38 段重合几何和 90 个通行边界编号。",
+   "node check-road-inventory.mjs && node check-road-identity.mjs",
+   "roadInventory"
   ],
   "032": [
    "通过",
@@ -959,11 +989,18 @@
    "node check-parking.mjs",
    "game"
   ],
+  "103": [
+   "通过",
+   "地面、首层、二层、地下一层共 12 个新泊位。四种小车 16 次跟车、入闸、倒车、离场，96 个停车姿态通过。复验超高、逆行和公交禁入。16,363 个行人及车辆姿态与固定模型未相交。",
+   "node check-sg-garages.mjs • tests/sg-garages.spec.ts",
+   "parkingReview",
+   "garageDec"
+  ],
   "104": [
-   "已修待验",
-   "两城地面车位新增找车标记，按方向和直线距离指引。店内隐藏跨坐标系距离，K 可回到原车。地面泊位在浏览器实测乌节路 ORC-02 下车步行 4 米、刷新、K 回车及解锁，车位立即可用。再切回坂田，CLD-03 驻车与找车标记保留。多层和地下车库、商场往返的连续实测仍缺。",
-   "node check-resume.mjs && node check-parking.mjs",
-   "game"
+   "通过",
+   "PGB-02 停车后步行上楼至商场，保存、重读并下楼，往返 1,208 个位置、40 级台阶。浏览器在 B1 下车后跨图，再用新标签找回车位，解锁后可重新选位。保留 ORC-02、CLD-03 地面回归。",
+   "node check-sg-garages.mjs && node check-resume.mjs && node check-parking.mjs • tests/sg-garages.spec.ts",
+   "garageDec"
   ],
   "113": [
    "通过",

@@ -5,7 +5,7 @@ import {cargoStop,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.j
 import {outbound,gates,gateX,eastV,world,berthIndex,boardingPoint} from './sg-boon.js'
 import {kerb,diversionWalks} from './sg-kerbs.js'
 import {hallWalks} from './sg-ntu-walk.js'
-import {lots,parkingPins} from './parking.js'
+import {parkingLots,parkingPins} from './parking.js'
 import {stations} from './sg-stations.js'
 import {specialDay,timetable,dayType,midnight,dayMS,minuteAt,nextRun,nextCall,methodLabel,serviceWindows,vehicle,operators,exactCount,fullRosters,dateStr,hm,frequency,bandNames} from './sg-dispatch.js'
 let scheduledOnly=false
@@ -744,7 +744,8 @@ export function setupMap(api){
   if(!click)return
   const [u,v]=[e.offsetX,e.offsetY]
   if(mapView.s>.17){
-   const lot=lots.sg.find(t=>{const [x,y]=toPixels(mapView,t.x,t.z);return Math.hypot(x-u,y-v)<13})
+   const distance=t=>{const [x,y]=toPixels(mapView,t.x,t.z);return Math.hypot(x-u,y-v)}
+   const lot=parkingLots('sg').slice().sort((a,b)=>distance(a)-distance(b)).find(t=>distance(t)<13)
    if(lot){document.dispatchEvent(new CustomEvent('lotselect',{detail:lot.id}));return}
   }
   const match=hits.map(([x,y,t])=>[Math.hypot(x-u,y-v),t]).sort((a,b)=>a[0]-b[0])[0]
