@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
 
+/** Cold software-WebGL boot builds the complete Villa scene before the first
+ * frame: ~22 s locally at 1.31 (28 s at 4K / DPR 2), and slower CI workers
+ * measured about 1.5x that. Keep one finite budget for app-shell readiness;
+ * every assertion still requires the real ready canvas and usable WebGL frame. */
+export const VILLA_COLD_BOOT_MS = 90_000;
+
 /** A same-origin document for Villa's private controller/scene fixtures.
  * No shell, unrelated game, or failed-load overlay participates in native input. */
 export async function openVillaFixturePage(page: Page) {
