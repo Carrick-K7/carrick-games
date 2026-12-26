@@ -8,11 +8,19 @@ export function surface(w,h,fn,flags=0,mips=6){
 materials.push({flags:0,mips:1});
 export const SOLID=0, GROUND=surface(1,1,g=>{g.fillStyle='white';g.fillRect(0,0,1,1)},1), LIT=surface(1,1,g=>{g.fillStyle='white';g.fillRect(0,0,1,1)},2)
 export const sky=document.getElementById('sky'),view=document.getElementById('city');
-export const tones=[
+export const clearTones=[
   {light:[1,1,1],fog:[197,215,226],fogK:.00137,shade:1,sky:['#1461b0','#4b9de2','#abd2ef','#fffaed'],cloud:['#b5cde2','#edf8ff','#ffffff']},
   {light:[1.09,.754,.605],fog:[255,174,138],fogK:.00188,shade:1.18,sky:['#404791','#997cb5','#ffa89a','#ffe4af'],cloud:['#a77da0','#ffb486','#fff0cf']},
   {light:[.315,.397,.57],fog:[40,63,107],fogK:.00190,shade:.42,sky:['#050e27','#0a2250','#22457e','#92628e'],cloud:['#202f58','#344771','#485989']}
 ];
+export let tones=clearTones
+// The software depth cache and sky panorama outlive stationary frames.
+// A weather change needs to invalidate both, including the mirror pass.
+export function atmosphere(next=clearTones){
+ if(next===tones)return
+ tones=next
+ cacheKey=skyKey='';oldSky=undefined
+}
 const C=Math.cos,S=Math.sin;
 let gl,program,wasm,offset=0,sh=0,fb,param,ubo,uniform={},transparent=[],star,skyImg,oldSky;
 let W=1,H=1,fy=1,px,py,pz,yaw,pitch,mode=0;
@@ -67,6 +75,12 @@ void main(){
  vec4 p=texture2D(tex,uv);
  if(p.a<(flags.z>0.0?.01:.37))discard;
  vec3 rgb=col*p.rgb*mix(light,vec3(1.),flags.y);
+ if(flags.w<0.){
+  vec3 ray=normalize(direction);
+  float puddle=clamp((p.b-p.r)*5.+.28,.15,1.);
+  float rim=pow(1.-abs(ray.y),4.)*puddle;
+  rgb+=vec3(.19,.235,.27)*light*rim;
+ }
  if(flags.w>0.){
   vec3 ray=normalize(direction);
   float fres=pow(1.-max(abs(ray.x),abs(ray.z)),2.);
@@ -247,13 +261,16 @@ function paintSky(){
  let g=c.getContext('2d'),t=tones[mode];
  let grad=g.createLinearGradient(0,0,0,825);
  t.sky.forEach((color,i)=>grad.addColorStop([0,.56,.89,1][i],color));g.fillStyle=grad;g.fillRect(0,0,4096,1024);
- if(mode==2)for(let i=0;i<950;i++){g.fillStyle='rgba(245,247,255,'+rand()*.8+')';g.fillRect(rand()*4096,rand()*700,1.8,1.8)}
+ const cloud=t.overcast||0
+ if(mode==2&&!cloud)for(let i=0;i<950;i++){g.fillStyle='rgba(245,247,255,'+rand()*.8+')';g.fillRect(rand()*4096,rand()*700,1.8,1.8)}
+ g.globalAlpha=1-cloud
  let sx=mode==1?425:3440,sy=mode==1?715:410;
  for(let k of [-1,0,1]){
  let sun=g.createRadialGradient(sx+k*4096,sy,1,sx+k*4096,sy,405);
  sun.addColorStop(0,'#fffefa');sun.addColorStop(.052,'#fffeda');sun.addColorStop(.054,mode==2?'#bfdcff45':'#fffbc2be');sun.addColorStop(1,'#fffcd800');
  g.fillStyle=sun;g.fillRect(0,0,4096,1024)
  }
+ g.globalAlpha=1
  // Fractal cumulus cloud banks with sunlit edges.
  const lattice=new Float32Array(65536);for(let i=0;i<65536;i++)lattice[i]=rand();
  const noise=(x,y,period)=>{let a=Math.floor(x),b=Math.floor(y),f=x-a,s=y-b;f*=f*(3-2*f);s*=s*(3-2*s);
@@ -264,7 +281,7 @@ function paintSky(){
  let bands=t.cloud.map(str=>[1,3,5].map(i=>parseInt(str.slice(i,i+2),16)));
  for(let y=0;y<384;y++)for(let x=0;x<2048;x++){
   let sc=y/384,v=0;for(let i=0,f=1;i<6;i++,f*=2)v+=noise(x/64*f,(sc*sc*9+1.12)*f,32*f)/f;
-  let a=Math.min(1,Math.max(0,(v-1.34+.323*sc)*4))*Math.min(1,(384-y)/20);
+  let a=Math.min(1,Math.max(0,(v-1.34+.323*sc+.44*cloud)*4))*Math.min(1,(384-y)/20);
   let k=4*(y*2048+x),j=Math.min(1,Math.max(0,(v-1.1)*2.05));
   for(let i=0;i<3;i++)d[k+i]=bands[0][i]*(1-j)+bands[2][i]*j;d[k+3]=a*239;
  }
@@ -334,11 +351,12 @@ export function startFrame(cam){
  }
 }
 function part(handle,m,first,count,x,y,z,a,b,rc,rs,cc,ss){
+ if(light.wet&&m.wet)m=materials[m.wet];
  if(mode===2&&m.night)m=materials[m.night];
  if(gl){
   gl.bindBuffer(gl.ARRAY_BUFFER,handle);gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,32,12);gl.vertexAttribPointer(2,3,gl.FLOAT,false,32,20);
   gl.uniform2f(uniform.spin,cc,ss);gl.uniform2f(uniform.roll,rc,rs);gl.uniform3f(uniform.obj,x,y,z);gl.uniform4f(uniform.turn,c,s,a,b);
-  gl.bindTexture(gl.TEXTURE_2D,m.handle);gl.uniform4f(uniform.flags,(m.flags&1)*light.shade,m.flags&2?1:0,m.flags&4,m.flags&8);
+  gl.bindTexture(gl.TEXTURE_2D,m.handle);gl.uniform4f(uniform.flags,(m.flags&1)*light.shade,m.flags&2?1:0,m.flags&4,m.wetRoad?-1:m.flags&8);
   gl.drawArrays(gl.TRIANGLES,first,count);
  }else wasm.draw(handle+first*32,count,m.ptr,x,y,z,a,b,rc,rs,cc,ss)
 }

@@ -2,6 +2,7 @@
 // not recorded samples. Emit higher harmonics even at idle for small speakers.
 import {electricCoach,recovery} from './sg-coaches.js'
 import {doorMask} from './sg-doors.js'
+import {reflections} from './sg-acoustics.js'
 import {wiperState} from './sg-wipers.js'
 import {announcements,stationName} from './announcements.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -25,12 +26,14 @@ export function createVehicleMix(ctx,monitor){
  output.gain.value=0;limit.threshold.value=-11;limit.ratio.value=7;limit.attack.value=.004
  limit.connect(output);output.connect(ctx.destination)
  const set=(param,value,decay=.052)=>param.setTargetAtTime(value,ctx.currentTime,decay)
+ const room=reflections(ctx,limit),vehicle=ctx.createGain()
+ vehicle.connect(room.source)
  const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
  const data=noise.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
- function voice(harmonics,filter='lowpass',name){
+ function voice(harmonics,filter='lowpass',name,bus=vehicle){
   const g=ctx.createGain()
-  g.gain.value=0;g.connect(limit)
+  g.gain.value=0;g.connect(bus)
   // An optional pre-limiter tap lets offline reviews audition individual
   // EV cues without muting or rescheduling the production mix.
   if(name)monitor?.(name,g)
@@ -46,6 +49,8 @@ export function createVehicleMix(ctx,monitor){
   }
   return (gain,pitch)=>{set(g.gain,gain);set(freq,pitch,.079)}
  }
+ const ambience=voice(null,'bandpass','space',room.source)
+ const rain=voice(null,'bandpass','rain',room.source)
  const engine=voice([1,.83,.69,.44,.38,.31,.19,.15,.1,.07,.05])
  const resonance=voice([1,.52,.24,.15,.11]),inverter=voice([1,.22,.09,.035],null,'motor')
  const approachTone=voice([1,.11,.34,.048],null,'approach'),regenerator=voice([1,.35,.17],null,'regen')
@@ -64,7 +69,7 @@ export function createVehicleMix(ctx,monitor){
   g.gain.exponentialRampToValueAtTime(amp,t+.018)
   if(hz&&hz===end)g.gain.setValueAtTime(amp,t+duration*.72)
   g.gain.exponentialRampToValueAtTime(.00001,t+duration)
-  src.connect(g);g.connect(limit);events.add(src)
+  src.connect(g);g.connect(vehicle);events.add(src)
   src.onended=()=>{events.delete(src);src.disconnect();g.disconnect()}
   src.start(t);src.stop(t+duration+.01)
  }
@@ -79,7 +84,15 @@ export function createVehicleMix(ctx,monitor){
   pulse(.591,.199,124,.161,48);pulse(.637,.095,0,.071)
  }
  let lastCar,opened,braked,flash,reverseAt=0,level=0
- function update(c,inside){
+ function update(c,inside,{space='street',wet=0,walking=false,parked=false}={}){
+  room.move(space,inside)
+  set(vehicle.gain,walking||parked?0:1,.025)
+  // Distant traffic / ventilation carries into the concourse on foot.
+  // The parked engine and door cues must not follow a walking listener.
+  const sheltered=inside&&!walking
+  ambience(sheltered?.013:.026,space==='street'?408:space==='hall'?735:space==='tunnel'?235:313)
+  rain(wet*(sheltered?.07:.106),sheltered?1420:2930)
+  if(walking||parked){lastCar=null;reverseAt=0;return}
   const {speed,bus,roll,load,motor,combustion,rpm,sport,approach,regen}=driveSound(c)
   const idle=bus?.136:sport?.109:.062,working=inside?.81:1
   const firing=rpm/60*(bus||sport?3:2)
@@ -178,10 +191,10 @@ export function drivingAudio(allowed,change,notice){
    voice.say((action==='go'?'Next stop. ':'Now at ')+stationName(name),level)
   },
   horn:bus=>{if(allowed())mix?.horn(bus)},
-  tick(car,inside,volume){
+  tick(car,inside,volume,scene){
    if(!running())return
    if(!allowed()||!volume){hush();return}
-   mix.update(car,inside);mix.volume(volume/100)
+   mix.update(car,inside,scene);mix.volume(volume/100)
   }
  }
 }

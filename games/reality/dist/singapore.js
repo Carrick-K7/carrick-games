@@ -7,6 +7,8 @@ import {cargoZone,restrictedCall,visitorsEnd,visitorsLimit} from './sg-airline.j
 import {personalCar,parkingSize} from './sg-cars.js'
 import {areaIndex} from './sg-areas.js'
 import {setupSettings} from './sg-settings.js'
+import {weather,rainOptions} from './sg-weather.js'
+import {precipitation,spaceAt,prepareRain,drawRain} from './sg-atmosphere.js'
 import {drivingAudio} from './sg-sound.js'
 import {setDoors,doorMask,doorCount,stepDoors} from './sg-doors.js'
 import {applyFare,dropLanding,startTransfer,tickFare} from './sg-hire.js'
@@ -81,6 +83,7 @@ function load(){
  const data=readSingapore(journey)
  if(!data)return false
  ;({car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}=data)
+ precipitation(data.rain)
  applyFare(car,fare)
  return true
 }
@@ -407,6 +410,7 @@ function soundStatus(){
  $('audioHint').textContent=sound?'关闭设置后播放车辆和路面声音，按 N 可随时静音。':'已静音。开启声音或调高音量可恢复。'
 }
 function settings(){
+ for(const e of document.querySelectorAll('[data-rain]'))e.setAttribute('aria-pressed',rainOptions[e.dataset.rain]===weather.rain)
  for(let e of document.querySelectorAll('[data-hour]'))e.setAttribute('aria-pressed',virtualTime==null&&+e.dataset.hour===hour)
  $('mouse').setAttribute('aria-pressed',String(mouse))
  $('keyboard').setAttribute('aria-pressed',String(!mouse))
@@ -535,15 +539,19 @@ function offerBus(coaches){
  const {model,operator}=vehicle(route,null,t[1])
  drawSGVehicle({x,z,h:origin[2]-PI/2,spec:'bus',model,operator,route,dest:t[3].at(-1)==='22009'?t[2].split('⟲').at(-1).trim():db.stops[t[3].at(-1)][2],open:true,door:1,elev:.073,v:0,steer:0,travel:0,clock:clockText,night:mode===2},false)
 }
-function paint(t,{coaches,cars}){
+function exposure(c,space){
+ c.rain=weather.rain&&(space||spaceAt(c))==='street'?weather.rain:0
+}
+function paint(t,{coaches,cars},space=spaceAt(player())){
  const w=Math.max(innerWidth,1),h=Math.max(innerHeight,1)
  const moving=Math.abs(car.v)>.05||pointer||keys.size>0||touches.size>0
  const max=software?(moving?475000:1160000):Math.min(3500000,w*h*devicePixelRatio**2)
  const k=Math.min(devicePixelRatio||1,Math.sqrt(max/(w*h)))
  const W=Math.max(1,Math.floor(w*k)),H=Math.max(1,Math.floor(h*k))
  if(view.width!==W||view.height!==H){resize(W,H);sky.width=W;sky.height=H}
+ exposure(car,foot?null:space)
  car.clock=clockText;car.night=mode===2;car.dusk=mode===1
- for(const c of coaches){c.dusk=mode===1;c.night=mode===2}
+ for(const c of coaches){exposure(c);c.dusk=mode===1;c.night=mode===2}
  const p=player()
  const pose=camera(W/H,coaches),first=!foot&&(viewMode===1||pose.cabin)
  const cam=pose.cabin?[...sgEye(car,0,tilt,zoom,mode,W/H),.59]:pose
@@ -557,6 +565,7 @@ function paint(t,{coaches,cars}){
  drawLots('sg',cam,car,onGround)
  traffic(cam)
  offerBus(coaches)
+ drawRain(cam,seconds,space)
  if(!foot||distTo(foot,car)<1200)drawSGVehicle(car,first)
  finish()
 }
@@ -572,14 +581,15 @@ function frame(t){
    traffic=streetTraffic(player(),bus,seconds,gameNow())
    if(delta>0){
     physics(delta,traffic.limit)
-    if(!foot&&!bus?.paused)stepWipers(car,delta)
-    for(const c of traffic.coaches)stepWipers(c,delta)
+    if(!foot&&!bus?.paused){exposure(car);stepWipers(car,delta)}
+    for(const c of traffic.coaches){exposure(c);stepWipers(c,delta)}
    }
    elapsed-=delta
   }while(elapsed>1e-9)
   clock(t)
-  audio.tick(car,viewMode===1,foot||car.parked||bus?.paused?0:level)
-  paint(t,traffic)
+  const space=spaceAt(player())
+  audio.tick(car,!foot&&viewMode===1,bus?.paused?0:level,{space,walking:!!foot,parked:!!car.parked,wet:space==='street'?weather.rain:0})
+  paint(t,traffic,space)
   if(t-lastHUD>130){hud();lastHUD=t}
   if(t-lastSave>2250){save();lastSave=t}
  }
@@ -646,6 +656,7 @@ function inputs(){
   settings()
  }
  $('close').onclick=()=>panel.close()
+ for(const e of document.querySelectorAll('[data-rain]'))e.onclick=()=>{precipitation(rainOptions[e.dataset.rain]);settings();save()}
  for(let e of document.querySelectorAll('[data-hour]'))e.onclick=()=>setTime(+e.dataset.hour)
  panel.onclose=()=>{stop();stamp=performance.now();save();lastHUD=-1000}
  window.addEventListener('keydown',e=>{
@@ -736,7 +747,7 @@ async function launch(){
  indexGuidance(walk,markings)
  prepareDispatch(db)
  await progress(68,'正在准备地标与车辆')
- prepareSGFleet();createWorld();upload(districtLight())
+ prepareSGFleet();prepareRain();createWorld();upload(districtLight())
  await progress(83,'正在绘制全岛地图')
  setupMap({player,travel,startBus,route,stop,gameNow,vehicle:()=>car})
  await progress(96,'正在抵达新加坡')
@@ -752,6 +763,7 @@ async function launch(){
  }
  else if(spot||!restored)travel(spot||marks[0])
  if(personalCar(params.get('car'))&&!trip)chooseVehicle(params.get('car'))
+ if(params.has('rain'))precipitation(rainOptions[params.get('rain')])
  if(params.has('time'))setTime(({day:12,dusk:18,night:22,sync:-1})[params.get('time')]??hour)
  if(params.get('view')==='cab'){foot=null;resetCam(1)}
  if(location.search&&window.name!=='carrick-offline')try{history.replaceState(null,'',location.pathname)}catch{}

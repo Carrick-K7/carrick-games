@@ -2,7 +2,7 @@ import {C,S,T,box,model,patch} from './geo.js'
 import {surface,materials,refreshTexture} from './render.js'
 import {bladeAt,linkage,sweptAt,wiperState} from './sg-wipers.js'
 const {abs,atan2,floor,hypot,min}=Math
-const width=512,height=256,black=0x12191f,steel=0x33424b
+const width=1024,height=512,black=0x12191f,steel=0x33424b
 
 // Only the active driver's screen carries a live droplet texture. The
 // pane and linkages are part of the 3D vehicle, so looking at the door
@@ -44,7 +44,7 @@ function droplets(p){
  for(let i=0;i<975;i++){
   const u=rand(),v=rand(),x=(u-.5)*2*p.w,y=(1-v)*p.h
   if(abs(x)>p.w*(1-(1-p.taper)*y/p.h))continue
-  drops.push({x:u*width,y:v*height,t:sweptAt(p,x,y,0),second:p.bus?null:sweptAt(p,x,y,1),r:.57+rand()**3*1.49,
+  drops.push({x:u*width,y:v*height,t:sweptAt(p,x,y,0),second:p.bus?null:sweptAt(p,x,y,1),r:.79+rand()**3*2.05,
    delay:.42+rand()*2.27,chance:rand(),clear:0})
  }
  return drops
@@ -66,11 +66,15 @@ function rainFilm(p,s){
   if(wiped(d.t)||wiped(d.second))d.clear=s.time
   const age=s.time-d.clear
   if(d.chance>wet||age<d.delay*(d.clear?.82:.37))continue
-  const x=d.x,y=d.y+min(3,(age%d.delay)*d.r*.66),r=d.r
-  g.fillStyle='#2537476e';g.beginPath();g.ellipse(x,y,r*.87,r*1.16,0,0,T);g.fill()
-  g.fillStyle='#edfaffba';g.fillRect(x-r*.74,y-r*.81,r*.93,.81)
-  if(r>1.19){
-   g.fillStyle='#aed4ec9a';g.fillRect(x-r*.18,y+r*.59,r,.83)
+  const x=d.x,y=d.y+min(6,(age%d.delay)*d.r*.71),r=d.r
+  g.fillStyle='#25374759';g.beginPath();g.ellipse(x,y,r*.87,r*1.16,0,0,T);g.fill()
+  // Offset catchlight and a lower crescent stay soft at the driver's
+  // near plane, including the software rasteriser's nearest sample.
+  g.fillStyle='#edfaffa3';g.beginPath()
+  g.ellipse(x-r*.32,y-r*.58,r*.44,r*.23,-.36,0,T);g.fill()
+  if(r>1.39){
+   g.strokeStyle='#aed4ec91';g.lineWidth=.69;g.beginPath()
+   g.ellipse(x,y,r*.66,r*.94,0,.52,1.91);g.stroke()
   }
  }
  texture.turn=now;texture.last=s.time

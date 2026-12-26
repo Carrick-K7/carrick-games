@@ -1,3 +1,5 @@
+import {signLight} from './sg-weather.js'
+import {runningLights} from './sg-wipers.js'
 import {prepareTerminals,terminalTile} from './sg-terminal-art.js'
 import {terminal,terminalSignal} from './sg-terminals.js'
 import {arcMask,arcWalk} from './sg-arc.js'
@@ -539,9 +541,10 @@ export function visitStreetMeshes(districts,visit){
  }
 }
 const signKind=s=>s.tunnel?'tunnel':s.advance?'advance':s.board?'board':s.info?'info':s.bus?'bus':s.exit?'exit':'mesh'
-function signAt(s,i,x,z){
+function signAt(s,i,cam,lights){
+ const [x,,z]=cam,reflect=signLight(s,cam,lights)
  const slot=signs[i],kind=signKind(s)
- const key=[kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side,s.fork].join('|')
+ const key=[reflect,kind,s.name,s.sub,s.ref,s.exit,s.express,s.distance,s.side,s.fork].join('|')
  if(slot.last!==key){
   const g=slot.canvas.getContext('2d')
   g.save()
@@ -578,6 +581,7 @@ function signAt(s,i,x,z){
   }else{
    txt(g,s.name,256,66,s.exit?72:s.name.length>23?48:72,'#fff',476)
   }
+  if(reflect<1)rect(g,'rgba(9,20,31,'+(1-reflect)+')',0,0,512,128)
   g.restore();refreshTexture(slot.tex,slot.canvas);slot.last=key
  }
  const back=(z-s.z)*C(s.h)<(x-s.x)*S(s.h)
@@ -622,7 +626,8 @@ export function drawWorld(cam,ratio=1.7,mirror=false,centre=null){
  }
  if(!mirror){
   texts.sort((a,b)=>a.distance-b.distance)
-  for(let i=0;i<min(signs.length,texts.length);i++)signAt(texts[i].q,i,x,z)
+  const lamps=centre?.spec&&runningLights(centre)
+  for(let i=0;i<min(signs.length,texts.length);i++)signAt(texts[i].q,i,cam,lamps)
   for(let [o,p] of packed)if(p.tick<tick-45||p.tick<tick-2&&(packed.size>180||hypot(o.x-x,o.z-z)>extent+450)){
    dropMesh(p.mesh);packed.delete(o)
   }

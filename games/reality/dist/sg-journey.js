@@ -6,6 +6,7 @@ import {depot,lastPublic} from './sg-depots.js'
 import {restoreLine} from './sg-detour.js'
 import {boardingPoint} from './sg-boon.js'
 import {kerb} from './sg-kerbs.js'
+import {weather,validRain} from './sg-weather.js'
 import {terminal} from './sg-terminals.js'
 // Restore a complete city in isolation. Never apply half a damaged trip to the player.
 export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}){
@@ -15,7 +16,7 @@ export function saveSingapore(journey,{car,foot,bus,fare,hour,virtualTime,mouse,
  }
  if(fare){const {seg,...rest}=fare;j=rest}
  try{
-  return journey.write(JSON.stringify({roadRev:29,car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
+  return journey.write(JSON.stringify({roadRev:29,rain:weather.rain,car,foot,b,j,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}))
  }catch{return false}
 }
 export function readSingapore(journey){
@@ -198,5 +199,5 @@ export function readSingapore(journey){
  }
  const level=Number.isFinite(s.level)&&s.level>0&&s.level<=100?s.level:78
  const sensitivity=Number.isFinite(s.sensitivity)&&s.sensitivity>=40&&s.sensitivity<=180?s.sensitivity:100
- return {car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}
+ return {rain:validRain(s.rain),car,foot,bus,fare,hour,virtualTime,mouse,sound,level,sensitivity,viewMode,pan,tilt,zoom}
 }

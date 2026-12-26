@@ -21,6 +21,9 @@ const {createWorld,drawWorld,masks,trafficAt,info}=await import('./dist/sg-world
 const {indexData,indexGuidance,marks,db:unused,parking,dry,busTrip,nearRoad,point,inBlock}=await import('./dist/sg-net.js')
 const {prepareSGFleet,drawSGVehicle,sgEye}=await import('./dist/sg-fleet.js')
 const {staticWorld}=await import('./dist/render.js')
+const {spaceAt,prepareRain,precipitation,drawRain}=await import('./dist/sg-atmosphere.js')
+const {weather,rainOptions}=await import('./dist/sg-weather.js')
+const {stepWipers,runningLights}=await import('./dist/sg-wipers.js')
 const {drawGarages}=await import('./dist/sg-garage-art.js')
 const {drawLots}=await import('./dist/lot-model.js')
 const {onGround}=await import('./dist/sg-hills.js')
@@ -39,7 +42,8 @@ const W=Number(process.env.WIDTH)||870,H=Math.round(W*9/16)
 resize(W,H);sky.width=W;sky.height=H
 const buffer=createCanvas(W,H),g=buffer.getContext('2d')
 const {districtLight}=await import('./dist/sg-sun.js')
-prepareSGFleet();createWorld();upload(districtLight())
+prepareSGFleet();prepareRain();createWorld();upload(districtLight())
+precipitation(rainOptions[process.env.RAIN])
 if(process.env.FILM){
  const {record}=await import('./qa/film.mjs')
  record(process.env.FILM,dir,buffer)
@@ -72,10 +76,17 @@ for(const [name,cam] of Object.entries(poses)){
  if(option.length&&!option.includes(name))continue
  const [q,cab]=cam.slice(8);const c=q?.spec?q:q?{...q,spec:cab==='bus'?'bus':'taxi',steer:.11,v:0,travel:0,door:0,clock:'12:46',elev:q.elev+.065}:null
  console.time(name)
+ const space=spaceAt(c||{x:cam[0],y:cam[1],z:cam[2]})
+ if(c){
+  c.rain=space==='street'?weather.rain:0
+  c.night=cam[5]===2;c.dusk=cam[5]===1
+  if(c.rain)for(let i=0;i<71;i++)stepWipers(c,1/60)
+ }
  startFrame(cam.slice(0,8));staticWorld(cam.slice(0,8),()=>drawWorld(cam,W/H,false,c))
  drawLots('sg',cam,c,onGround)
  drawGarages(cam,c,drawSGVehicle)
- if(c){trafficAt(c,6,cam[5]===2);drawSGVehicle(c,!!cab)}
+ drawRain(cam,71/60,space)
+ if(c){trafficAt(c,6,runningLights(c));drawSGVehicle(c,!!cab)}
  finish()
  g.drawImage(sky,0,0);g.drawImage(view,0,0)
  if(process.env.WEBP)fs.writeFileSync(dir+'/'+name+'.webp',buffer.toBuffer('image/webp',74))

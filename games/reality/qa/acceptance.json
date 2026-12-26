@@ -584,6 +584,12 @@
    "grade": "模拟",
    "item": "淡滨尼与淡滨尼广场的站台分配、车流和步行入口。含公开资料及定位依据。",
    "url": "qa/hubs-tampines.md"
+  },
+  "sceneRain": {
+   "date": "2026-12-26",
+   "grade": "模拟",
+   "item": "空间回声、车内与室外降雨、玻璃水滴、湿路面和灯光复测。",
+   "url": "qa/weather.md"
   }
  },
  "items": {
@@ -1038,6 +1044,12 @@
    "PGB-02 停车后步行上楼至商场，保存、重读并下楼，往返 1,208 个位置、40 级台阶。浏览器在 B1 下车后跨图，再用新标签找回车位，解锁后可重新选位。保留 ORC-02、CLD-03 地面回归。",
    "node check-sg-garages.mjs && node check-resume.mjs && node check-parking.mjs • tests/sg-garages.spec.ts",
    "garageDec"
+  ],
+  "105": [
+   "通过",
+   "对照文礼与兀兰站厅、KPE 隧道、两座车库和露天道路。四组首次反射相差至少 11 毫秒，步行时保留环境音，静音实测为零。晴、阵雨、大雨分档存取，日落和夜间复核近光、湿地尾灯反射、路牌亮度及驾驶位雨刷视野。",
+   "node check-sg-weather.mjs && node check-sg-wipers.mjs • qa/space-cues.mjs • tests/sg-weather.spec.ts",
+   "sceneRain"
   ],
   "113": [
    "通过",

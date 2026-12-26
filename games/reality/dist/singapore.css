@@ -112,7 +112,7 @@ dialog:has(#prefs:not([hidden])){width:min(700px,94vw)}.setting{padding:12px 0;b
 #worldPage h3:not(:first-child){margin-top:38px}
 #localTime{font:600 17px system-ui;color:var(--lime);margin-left:10px}
 #muteButton{margin-right:auto}
-#hours button{flex:1}
+#hours button,[data-rain]{flex:1}
 .shortcuts{margin:4px 0;font-size:15px;gap:17px 28px}
 #prefs summary{padding:12px 0;font-weight:600;color:#d1e6ec}
 #prefs details{border-top:1px solid #ffffff17}

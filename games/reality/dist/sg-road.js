@@ -9,13 +9,13 @@ import {oneDirection} from './sg-rights.js'
 import {prepareMarkings,nearbySymbol,alignedStation,paintSymbol,laneSymbols,busGuide,markedAt,streetPaint} from './sg-markings.js'
 import {db,nearRoad,inBlock,nearby} from './sg-net.js'
 import {face,box,pole,wall,plane,local,patch,WHITE,PI,C,S,clamp} from './geo.js'
-import {surface,LIT} from './render.js'
+import {surface,LIT,materials} from './render.js'
 import {rect,txt,mats} from './paint.js'
 const {min,max,abs,round,hypot,atan2}=Math
 const line=0xf4f2df,yellow=0xf9c535,silver=0xacbabd,steel=0x66757a
 const arrows={},circles={}
-let stop,giveway,bus,asphalt,curb,grate,passes
-export const laneTexture=tex=>tex===asphalt||tex===mats.road
+let stop,giveway,bus,asphalt,covered,curb,grate,passes
+export const laneTexture=tex=>tex===asphalt||tex===covered||tex===mats.road
 function polygon(g,c,...p){
  g.fillStyle=c;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()
 }
@@ -90,6 +90,21 @@ export function prepareRoad(){
   g.putImageData(im,0,0)
   for(let i=0;i<175;i++)rect(g,rand()<.5?'#1519200b':'#dce1e009',rand()*256,rand()*512,rand()*2.3,rand()*130)
  },1)
+ const texture=materials[asphalt]
+ covered=surface(256,512,g=>g.drawImage(texture.c,0,0),1)
+ // Dark wet aggregate and irregular longitudinal sheen on exposed roads.
+ texture.wet=surface(256,512,g=>{
+  g.drawImage(texture.c,0,0)
+  g.fillStyle='#0814216c';g.fillRect(0,0,256,512)
+  for(let i=0;i<21;i++){
+   const x=128+102*S(i*29),y=256+235*C(i*17),r=10+13*(1+S(i*11))
+   const v=g.createRadialGradient(x,y,0,x,y,r)
+   v.addColorStop(0,'#a0c6eb32');v.addColorStop(1,'#88b4df00')
+   g.save();g.translate(0,-y*1.4);g.scale(1,2.4)
+   g.fillStyle=v;g.fillRect(x-r,y-r,2*r,2*r);g.restore()
+  }
+ },1)
+ materials[texture.wet].wetRoad=true
 }
 const joint=(x,z)=>db.joints.get(round(x*10)+1e6*round(z*10))
 const compact=s=>s.replace(/\bRoad\b/g,'Rd').replace(/\bAvenue\b/g,'Ave').replace(/\bStreet\b/g,'St').replace(/\bBoulevard\b/g,'Blvd').replace(/\bExpressway\b/g,'Expwy')
@@ -264,9 +279,9 @@ export function roadStrip(s,detail,signs,tree,overlaps){
  const b=crossingWidth(continuation?to?.filter(i=>!continuation.includes(i)):to,id)
  const pad=bore?0:ped?.08:flags&8?.15:.32
  // Keep the short joint overlap paved on both sides of each OSM node.
- strip(-w,w,-pad,len+pad,h-.004,ped?0xb6aaa0:WHITE,ped?0:asphalt,n,(len+2*pad)/8)
+ strip(-w,w,-pad,len+pad,h-.004,ped?0xb6aaa0:WHITE,ped?0:bore?covered:asphalt,n,(len+2*pad)/8)
  const paved=ped||['paving_stones','sett','cobblestone'].includes(t[9])
- repeat(-w,w,h,paved?0xf8e7d2:t[9]==='concrete'?0xfff7e9:WHITE,paved?mats.pave:t[9]==='concrete'?mats.road:asphalt,paved?3.2:lane,8)
+ repeat(-w,w,h,paved?0xf8e7d2:t[9]==='concrete'?0xfff7e9:WHITE,paved?mats.pave:t[9]==='concrete'?mats.road:bore?covered:asphalt,paved?3.2:lane,8)
  if(ped)return
  if(!start&&id===73042)libraryBuffer(db.roads,([a,b,r],[d,e,t])=>{
   const ribbon=(offset,width,height,color,tex=0)=>{

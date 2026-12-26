@@ -1,12 +1,12 @@
 // Use the actual lens locations. A low beam follows the player's road
 // deck, including its grade. Never project across gaps to a lower road.
-import {C,S,T,model,patch,face,wall,WHITE} from './geo.js'
+import {C,S,T,model,patch,face,wall,plane,WHITE} from './geo.js'
 import {surface,LIT,draw} from './render.js'
 import {db,drivingDeck,inBlock} from './sg-net.js'
 import {groundAt} from './sg-relief.js'
 import {runningLights} from './sg-wipers.js'
 
-let flare,pools
+let flare,pools,streak
 function softSpot(ctx,w,h){
  const soft=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2)
  for(const [t,colour] of [[0,'#ffffffd7'],[.16,'#ffffff81'],[.41,'#ffffff3f'],[1,'#ffffff00']])soft.addColorStop(t,colour)
@@ -60,13 +60,38 @@ export function lamps(L,front,tail,taxi=false){
    wall(s*X,Y,Z+.006,.447,.249,0,0xff3320,flare)
   }
  })
- return {L,mesh}
+ // Short, broken reflections at each rear lens on wet asphalt. They
+ // follow the vehicle's current deck, never the ground below a flyover.
+ streak??=surface(64,128,(ctx,w,h)=>{
+  const grad=ctx.createRadialGradient(32,64,0,32,64,32)
+  grad.addColorStop(0,'#fff9');grad.addColorStop(1,'#fff0')
+  ctx.save();ctx.translate(0,-64);ctx.scale(1,2)
+  ctx.fillStyle=grad;ctx.fillRect(0,32,w,64);ctx.restore()
+  ctx.globalCompositeOperation='destination-out'
+  for(let j=0;j<h;j+=3){
+   ctx.fillStyle='rgba(0,0,0,'+(.37+.23*S(j*4.12))+')';ctx.fillRect(0,j,w,1.64)
+  }
+ },6)
+ const x=typeof tail==='function'?1.016:tail[0]
+ const wet=model(()=>{
+  for(const sign of [-1,1])plane(sign*x,0,0,.66,2.25,0xff4123,streak)
+ })
+ return {L,mesh,wet}
 }
 export function drawLights(c,light,first,base){
  if(!runningLights(c))return
  if(!first)base(light.mesh)
- if(!db||!c.clock||c.runKey||!Number.isFinite(c.elev))return
+ if(!db||!Number.isFinite(c.elev))return
  const h=c.h||0,s=S(h),co=C(h)
+ if(!first&&c.rain>.05&&(c.night||c.dusk||c.brake)&&!c.garage){
+  const back=light.L+1.13,x=c.x-s*back,z=c.z+co*back
+  const y=c.elev-.073-Math.tan(c.pitch||0)*back
+  const deck=drivingDeck(x,z,y,h)
+  if(deck&&Math.abs(deck.elev-y)<.18&&!deck.w?.tunnel&&!inBlock(x,z,deck.elev+.15)){
+   draw(light.wet,x,deck.elev+groundAt(x,z)+.092,z,h,c.pitch||0)
+  }
+ }
+ if(!c.clock||c.runKey)return
  let y=c.elev-.073+Math.tan(c.pitch||0)*light.L,previous
  for(let i=0;i<=rows;i++){
   const d=light.L+.08+i*depth,x=c.x+s*d,z=c.z-co*d
